@@ -1,6 +1,6 @@
 // 광장 물건 상호작용 ④ (docs/dev/plaza.md 10장): ⛲ 분수 동전 · 🔭 망원경 — 둘 다 1코인 (서버 supabase/50_plaza_fountain.sql)
 //  · ⛲ 분수를 누르면 가장자리까지 걸어가서 탁구공(동전)을 던져 '퐁당' → 오늘의 한마디. 5%로 🍀 행운(10분 모든 코인 +30%, 하루 3번까지 — 서버가 정함)
-//  · 🔭 전망대 망원경을 누르면 앞에 서서 30초 동안 바다를 크게 봄(끌어서 둘러보기 · 휠로 확대) + 🐬 돌고래 찾기
+//  · 🔭 전망대 망원경을 누르면 앞에 서서 30초 동안 바다를 크게 봄(끌어서 둘러보기 · 휠로 확대) + 🐬 돌고래 찾기(광장 바다의 돌고래 campusFx.js makeDolphins를 보는 쪽으로 불러옴)
 //    + 다음 쉬는 시간 🔥 대박 물고기 미리 보기 (시세는 회차 씨앗으로 정해져 있어 화면이 계산 — market.js nextPeriod·prices)
 //  · 내 화면에서만 (던진 공·돌고래는 남에게 안 보임, 네트워크 0). 로그인해야 씀
 import * as THREE from 'three';
@@ -40,6 +40,7 @@ function onFountain() {
     playUI('click');
     const r = await plazaBuy('coin');
     if (!bought(r)) return;
+    hud.toast(`🪙 ${r.price}코인을 분수에 던졌어요!`, 1800);
     const me = plazaApi.view.figs.get(plazaApi.myId());
     const from = new THREE.Vector3(0.3, 1.1, -0.3);
     if (me) { me.c.body.localToWorld(from); plazaApi.view.root.worldToLocal(from); }
@@ -90,7 +91,7 @@ function throwFrame(rt) {
 // ── 🔭 망원경 ──
 const TZ = SPOTS.deck.z + DECK_TELE_Z(DECK.z1 - DECK.z0), EYE_Y = DECK.h + 1.45;
 export const SCOPE = { life: 30, fov: [16, 6, 26], yaw: 1.0, pitch: [-0.3, 0.08] }; // 초 · 화각 [처음, 가장 크게, 가장 작게] · 둘러보는 폭(라디안)
-let scope = null; // { x, t0, yaw, pitch, fov, found, el, dol }
+let scope = null; // { x, t0, yaw, pitch, fov, found, counted, el }
 const css = document.createElement('style');
 css.textContent = `
 #scope-view { position: fixed; inset: 0; z-index: 1000; pointer-events: none; transition: opacity .4s; opacity: 0; }
@@ -124,6 +125,7 @@ function onScope(sp) {
     playUI('click');
     const r = await plazaBuy('scope');
     if (!bought(r)) return;
+    hud.toast(`🪙 ${r.price}코인을 망원경에 넣었어요`, 1600);
     startScope(sp.x);
   });
 }
@@ -135,7 +137,11 @@ function startScope(x) {
   document.body.appendChild(el);
   requestAnimationFrame(() => el.classList.add('on'));
   document.body.classList.add('scope-on');
-  scope = { x, t0: performance.now() / 1000, yaw: 0, pitch: -0.12, fov: 40, found: 0, el, dol: [], nextDol: 1.2, drag: null, leftShown: -1 };
+  scope = { x, t0: performance.now() / 1000, yaw: 0, pitch: -0.12, fov: 40, found: 0, counted: new WeakSet(), el, drag: null, leftShown: -1 };
+  world.plaza?.dolphins?.setAim(() => { // 보는 쪽 바다 45~80m
+    const an = (scope?.yaw ?? 0) + (Math.random() - 0.5) * 0.5, dist = 45 + Math.random() * 35;
+    return { x: x - Math.sin(an) * dist, z: TZ + Math.cos(an) * dist };
+  });
   plazaApi.view.setCamOff(true);
   plazaApi.sendInfo();
 }
@@ -145,7 +151,7 @@ function stopScope() {
   scope = null;
   s.el.classList.remove('on'); setTimeout(() => s.el.remove(), 450);
   document.body.classList.remove('scope-on');
-  for (const d of s.dol) plazaApi.view.root.remove(d.g);
+  world.plaza?.dolphins?.setAim(null);
   const look = new THREE.Vector3(0, 0, -1).applyQuaternion(world.camera.quaternion).multiplyScalar(30).add(world.camera.position);
   plazaApi.view.blendFrom(world.camera.position, look, world.camera.fov, 0.9);
   plazaApi.view.setCamOff(false);
@@ -164,18 +170,6 @@ addEventListener('pointermove', (e) => {
 addEventListener('pointerup', () => { if (scope) scope.drag = null; });
 cv.addEventListener('wheel', (e) => { if (!scope) return; scope.zoom = Math.max(SCOPE.fov[1], Math.min(SCOPE.fov[2], (scope.zoom ?? SCOPE.fov[0]) * (e.deltaY > 0 ? 1.12 : 0.89))); }, { passive: true });
 
-// 돌고래 (회색빛 파랑 몸 + 흰 배 + 등지느러미 + 꼬리) — 멀리 있어서 2배 크기
-function dolphin() {
-  const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0x6f8fae, roughness: 0.5 }), w = new THREE.MeshStandardMaterial({ color: 0xe9eef2, roughness: 0.6 });
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 1.5, 6, 12), m); body.rotation.x = Math.PI / 2; g.add(body);
-  const belly = new THREE.Mesh(new THREE.CapsuleGeometry(0.25, 1.2, 6, 10), w); belly.rotation.x = Math.PI / 2; belly.position.y = -0.1; g.add(belly);
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.4, 10), m); nose.rotation.x = Math.PI / 2; nose.position.z = 1.2; g.add(nose);
-  const fin = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 4), m); fin.position.set(0, 0.42, -0.1); fin.rotation.x = -0.5; g.add(fin);
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 0.3), m); tail.position.z = -1.15; g.add(tail);
-  g.scale.setScalar(2);
-  return g;
-}
-const DOL = { dur: 1.6, high: 7 };
 const tmpV = new THREE.Vector3(), fwd = new THREE.Vector3();
 function scopeFrame(rt, dt) {
   const s = scope;
@@ -191,31 +185,17 @@ function scopeFrame(rt, dt) {
   cam.rotation.set(0, 0, 0, 'YXZ');
   cam.rotation.order = 'YXZ'; cam.rotation.y = Math.PI + s.yaw; cam.rotation.x = s.pitch; // 카메라 앞 = −z → 반 바퀴 돌려 +z(바다)
   if (Math.abs(cam.fov - s.fov) > 0.01) { cam.fov = s.fov; cam.updateProjectionMatrix(); }
-  // 🐬 돌고래: 2~4초마다 시야 근처 어딘가(30~80m — 더 멀면 광장 안개에 가려짐)에서 한 번 점프
-  s.nextDol -= dt;
-  if (s.nextDol <= 0) {
-    s.nextDol = 2 + Math.random() * 2;
-    const g = dolphin(), an = s.yaw + (Math.random() - 0.5) * 1.1, dist = 30 + Math.random() * 50, dir = Math.random() < 0.5 ? 1 : -1;
-    const x = s.x - Math.sin(an) * dist, z = TZ + Math.cos(an) * dist;
-    plazaApi.view.root.add(g);
-    s.dol.push({ g, x, z, t0: a, dir, seen: false });
-  }
+  // 🐬 돌고래: 광장 바다의 돌고래(campusFx.js makeDolphins)가 보는 쪽 45~80m에서 자주 뜀(startScope setAim)
+  //  화면 가운데쯤(시야의 40% 안)에서 물 위로 뛰어오른 돌고래를 보면 '찾았다!' (한 번 점프에 한 번)
   cam.getWorldDirection(fwd);
-  for (let i = s.dol.length - 1; i >= 0; i--) {
-    const d = s.dol[i], k = (a - d.t0) / DOL.dur;
-    if (k > 1) { plazaApi.view.root.remove(d.g); s.dol.splice(i, 1); continue; }
-    const span = 9;
-    d.g.position.set(d.x + d.dir * (k - 0.5) * span, SEA_Y - 1 + Math.sin(k * Math.PI) * DOL.high, d.z);
-    d.g.rotation.set(0, d.dir * Math.PI / 2, 0); d.g.rotateX(-Math.cos(k * Math.PI) * 0.9);
-    // 찾기: 화면 가운데쯤(시야의 40% 안)에서 물 위로 뛰어오른 돌고래
-    if (!d.seen && d.g.position.y > SEA_Y + 0.5) {
-      tmpV.copy(d.g.position).sub(cam.position).normalize();
-      if (tmpV.angleTo(fwd) < THREE.MathUtils.degToRad(cam.fov) * 0.4) {
-        d.seen = true; s.found++;
-        s.el.querySelector('.n').textContent = `🐬 ${s.found}마리`;
-        const f = s.el.querySelector('.found'); f.classList.add('pop'); setTimeout(() => f.classList.remove('pop'), 900);
-        playUI('coin');
-      }
+  for (const { d, key } of world.plaza?.dolphins?.seen() || []) {
+    if (s.counted.has(key)) continue;
+    d.getWorldPosition(tmpV).sub(cam.position).normalize();
+    if (tmpV.angleTo(fwd) < THREE.MathUtils.degToRad(cam.fov) * 0.4) {
+      s.counted.add(key); s.found++;
+      s.el.querySelector('.n').textContent = `🐬 ${s.found}마리`;
+      const f = s.el.querySelector('.found'); f.classList.add('pop'); setTimeout(() => f.classList.remove('pop'), 900);
+      playUI('coin');
     }
   }
 }

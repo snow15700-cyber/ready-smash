@@ -79,7 +79,7 @@ export function makeDolphins(y = -12) {
   const notes = Array.from({ length: 10 }, () => { const n = new THREE.Sprite(new THREE.SpriteMaterial({ map: noteTex, transparent: true, depthWrite: false })); n.scale.setScalar(2.2); n.visible = false; g.add(n); return { s: n, t0: -9 }; });
   const DUR = 2.0, H = 6, LEN = 14; // 보통 점프: 시간(초)·높이·거리(m)
   const DANCE_HOP = 1.5, DANCE_N = 3; // 춤: 한 번 뛰는 시간·몇 번
-  let next = 3, jumps = [], force = null;
+  let next = 3, jumps = [], force = null, aim = null;
   const splash = (x, z, t) => {
     const r = rings.find((q) => t - q.t0 > 1.2) || rings[0];
     r.t0 = t; r.m.position.set(x, y + 0.7, z); r.m.visible = true;
@@ -93,8 +93,9 @@ export function makeDolphins(y = -12) {
   function start(t) {
     // 어디서: 섬 가장자리(약 40m)에서 충분히 떨어진 바다 — 남쪽 z 85~115 또는 동쪽 x 85~115
     const south = Math.random() < 0.65;
-    const x = south ? -20 + Math.random() * 70 : 85 + Math.random() * 30;
-    const z = south ? 85 + Math.random() * 30 : -20 + Math.random() * 70;
+    let x = south ? -20 + Math.random() * 70 : 85 + Math.random() * 30;
+    let z = south ? 85 + Math.random() * 30 : -20 + Math.random() * 70;
+    if (aim) ({ x, z } = aim()); // 🔭 망원경으로 보는 중: 보는 쪽 바다에서 (plaza.md 10장 ④)
     const yaw = Math.random() * Math.PI * 2;
     const r = Math.random();
     let n = r < 0.05 ? 3 : r < 0.25 ? 2 : 1;
@@ -109,7 +110,7 @@ export function makeDolphins(y = -12) {
     }
   }
   function update(t) {
-    if (t > next) { start(t); next = t + (jumps[0]?.dance ? DANCE_HOP * DANCE_N : DUR) + 2 + Math.random() * 7; }
+    if (t > next) { start(t); next = t + (jumps[0]?.dance ? DANCE_HOP * DANCE_N : DUR) + (aim ? 0.6 + Math.random() * 2 : 2 + Math.random() * 7); }
     for (const j of jumps) {
       const dx = Math.sin(j.yaw), dz = Math.cos(j.yaw);
       const total = j.dance ? DANCE_HOP * DANCE_N : DUR;
@@ -148,7 +149,10 @@ export function makeDolphins(y = -12) {
     }
   }
   // 시험·구경용: 바로 뛰게 (n마리, 춤)
-  return { group: g, update, jumpNow: (n = 1, dance = false) => { force = { n, dance }; next = 0; } };
+  // 🔭 망원경(src/games/props/sights.js): setAim(() => ({ x, z }))면 그 근처에서 자주(0.6~2.6초 쉬고) 뜀, null이면 원래대로
+  //  seen() = 지금 물 위로 뛰어오른 돌고래 [{ d(모형), key(이번 점프) }] — '찾았다!' 세기용
+  const seen = () => jumps.filter((j) => j.d.visible && j.d.position.y > y + 0.5).map((j) => ({ d: j.d, key: j }));
+  return { group: g, update, seen, setAim: (f) => { aim = f; if (f) next = Math.min(next, 0); }, jumpNow: (n = 1, dance = false) => { force = { n, dance }; next = 0; } };
 }
 
 // ── 가로등 밤 불빛: 바닥 빛 웅덩이(동그란 노란 그림, 더하기 섞기) + 전구 빛 번짐. 밤 정도(0~1)에 맞춰 밝기

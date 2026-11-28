@@ -184,6 +184,7 @@ export function buildPlaza() {
     halos: [],
     nightFx: [],
     grass: c.ground,
+    dolphins: c.dolphins, // 🐬 바다 돌고래 (campusFx.js makeDolphins) — 🔭 망원경이 씀
     snowLayer: c.snowLayer,
     knob: root.getObjectByName('gacha-knob'),
     sky: '#cfe8fb',
