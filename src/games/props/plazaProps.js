@@ -55,6 +55,7 @@ function clean(v) {
   if (Number.isInteger(v.s) && v.s >= 0 && v.s < SEATS.length) s = v.s;
   return h || s != null ? { h, s } : null;
 }
+export const holding = () => me.h?.[0] || null; // 지금 손에 든 음식 (🥖 빵집이 씀)
 const myState = () => (me.h || me.s != null ? { h: me.h, s: me.s } : null);
 const send = () => plazaApi.sendInfo?.();
 
@@ -97,7 +98,7 @@ function standUp() {
 
 // ── 손에 들기 (날아가는 음식 → 손) ──
 const flying = []; // { g, from, to(함수), t0, dur, then }
-function giveFood(id, fromWorld, { delay = 0, drop = false } = {}) {
+export function giveFood(id, fromWorld, { delay = 0, drop = false } = {}) {
   const seed = id === 'can' ? (Math.random() * 3) | 0 : 0;
   const g = makeFood(id, seed);
   g.position.copy(fromWorld);

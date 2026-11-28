@@ -15,7 +15,6 @@ import { PLAZA } from '../arena-plaza.js';
 import { toWorld } from '../campusLayout.js';
 import { AI_NAME, KIM_ID } from '../match.js';
 import { BREADS, KIM_READY_MS } from '../plazaKim.js';
-import { breadLine, KIM_FUNNY } from '../breads.js';
 import { breakLines } from '../breaks.js';
 import { boardsFrame } from './plazaBoards.js';
 import { ic } from '../icons.js';
@@ -255,20 +254,13 @@ function stepWalk(from, to, nowMs) {
   sendInfo();
 }
 // 눌러서 뭔가 되는 곳 (광장 20장 ②)
-//  · 빵집: 김제빵이 빵집 위에서 말함 — 보통은 '이번엔 ○○을 만들어 볼까나...'(2대2 김제빵 내보내기와 같은 말), 10%는 재밌는 대사 (내 화면에서만)
+//  · 빵집: src/games/props/clockBakery.js (걸어가서 김제빵 대사 · 가끔 빵 건네주기)
 //  · 게시판: 누른 종이로 걸어가서 업데이트 / 오늘의 미션 / 치는 방법 · 낚시 게시판(계단 옆): 낚시 방법 / 팁 / 고양이
 //  · 시계탑: 쉬는 시간 안내 알림
-let lastKimLine = '';
 function onSpot(sp, at) {
   playUI('click');
   for (const a of addons()) { const f = a.spots?.[sp.id]; if (f) { f(sp, at); return; } }
-  if (sp.id === 'bakery') {
-    let line;
-    do line = Math.random() < 0.1 ? KIM_FUNNY[(Math.random() * KIM_FUNNY.length) | 0] : breadLine((Math.random() * BREADS.length) | 0);
-    while (line === lastKimLine);
-    lastKimLine = line;
-    view.spotSay(sp, '👨‍🍳 ' + line, 7.9); // 지붕 바게트 위
-  } else if (sp.id === 'board') {
+  if (sp.id === 'board') {
     const note = boardNote(at); // 왼쪽 업데이트 · 가운데 미션 · 오른쪽 치는 방법
     walkNear(sp.front(BOARD_X[note]), () => {
       if (note === 0) $('btn-updates').click();

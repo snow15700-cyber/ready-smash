@@ -721,6 +721,18 @@ export function playUI(kind = 'click') {
   }
 }
 
+// 🕰️ 시계탑 종 한 번 '데엥~' (plaza.md 10장): 낮은 울림 + 종 배음(길게 사라짐). vol = 거리에 따른 크기 0~1
+export function playBell(vol = 1) {
+  if (!ctx) return;
+  const t = at();
+  const out = chain(t, null, 0.9);
+  out.gain.value = 0.55 * vol;
+  const f = 294; // 레(D4) — 노트북 스피커에서도 들리게 너무 낮지 않게
+  [[0.5, 0.1, 1.6], [1, 0.16, 1.2], [1.19, 0.07, 0.8], [1.5, 0.05, 0.6], [2, 0.06, 0.5], [2.52, 0.03, 0.35], [3.01, 0.02, 0.25]]
+    .forEach(([r, a, d]) => mode(out, t, f * r, a, d));
+  tick(out, t, 2200, 1.5, 0.12, 0.015); // 치는 순간 '딩'
+}
+
 // ── 뽑기 연출 소리 (src/gachaShow.js) ──
 // 길게 차오르는 음 (부드럽게 시작해서 사라짐)
 function swell(dest, when, f, dur, { type = 'sine', amp = 0.1, a = 0.01, f2 = null } = {}) {
