@@ -716,6 +716,12 @@ export function playUI(kind = 'click') {
     mode(out, t + 0.012, 2630, 0.03, 0.07);
     mode(out, t + 0.11, 120, 0.15, 0.05);
     tick(out, t + 0.11, 380, 1.2, 0.22, 0.02, 'lowpass');
+  } else if (kind === 'plop') {
+    // ⛲ 분수에 탁구공 '퐁당': 아래로 미끄러지는 물방울 음 + 물 튀는 소리
+    mode(out, t, 520, 0.22, 0.09, -0.45);
+    mode(out, t + 0.03, 980, 0.06, 0.05, -0.3);
+    tick(out, t, 1600, 0.8, 0.18, 0.06, 'bandpass');
+    tick(out, t + 0.08, 3200, 1.2, 0.06, 0.05, 'bandpass');
   } else if (kind === 'win') {
     [660, 830, 990, 1320].forEach((f, i) => mode(out, t + i * 0.1, f, 0.06, 0.18));
   }

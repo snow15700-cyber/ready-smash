@@ -9,7 +9,7 @@ import { setOf, setAmount, setLabel } from './sets.js';
 import * as FR from './games/fishing/rules.js';
 import * as MK from './games/fishing/market.js';
 import * as CR from './games/cats/rules.js';
-import { FOOD_FX, FOOD_LABEL, LUCKY_CAN, foodPct } from './games/props/rules.js';
+import { FOOD_FX, FOOD_LABEL, LUCKY_CAN, PLAZA_USE, foodPct } from './games/props/rules.js';
 
 // 49 🚚 광장 음식 효과: at 시각에 남아 있으면 kind의 %
 const foodAt = (p, kind, at, won = false) => (p?.food && (p.foodUntil || 0) > at ? foodPct(p.food, kind, won) : 0);
@@ -537,8 +537,20 @@ export function localServer(fn, a) {
     }
   } else if (fn === 'pingpong_plaza_buy') { // 49 🚚 광장 음식 사기
     const p = me(), f = FOOD_FX[a.p_item];
+    const u = a.p_item === 'coin' || a.p_item === 'scope' ? PLAZA_USE[a.p_item] : null, day = new Date(now + 9 * 3600e3).toISOString().slice(0, 10);
     if (!p) out = { status: 'no_session' };
-    else if (!f) out = { status: 'bad_item' };
+    else if (u) { // 50 ⛲ 분수 · 🔭 망원경
+      if ((p.plazaAt || 0) > now - PLAZA_USE.gap) out = { status: 'busy', player: pj(p) };
+      else if ((p.coins || 0) < u.price) out = { status: 'coins', price: u.price, player: pj(p) };
+      else {
+        const n = p.luckyDay === day ? p.luckyN || 0 : 0;
+        const luck = !!u.luck && n < u.luckMax && (Math.random() < u.luck || /[?&]luck=1/.test(globalThis.location?.search || ''));
+        p.coins -= u.price; p.plazaAt = now;
+        if (luck) { p.food = 'lucky'; p.foodUntil = now + FOOD_FX.lucky.min * 60e3; p.luckyDay = day; p.luckyN = n + 1; }
+        out = { status: 'ok', item: a.p_item, price: u.price, luck, left: luck ? FOOD_FX.lucky.min * 60 : 0, player: pj(p) };
+      }
+    }
+    else if (!f || !f.price) out = { status: 'bad_item' };
     else if (p.food === a.p_item && (p.foodUntil || 0) > now + f.min * 60e3 - 2000) out = { status: 'busy', player: pj(p) };
     else {
       const lucky = a.p_item === 'can' && Math.random() < LUCKY_CAN, price = lucky ? 0 : f.price;

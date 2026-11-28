@@ -8,9 +8,12 @@ export const FOOD_FX = {
   bungeo: { price: 10, min: 10, fish: 30 },
   hotdog: { price: 10, min: 10, win: 60 }, // 이긴 1대1·2대2만
   can: { price: 3, min: 5, match: 15, ai: 15, fish: 15 }, // 1%는 '하나 더!' = 공짜
+  lucky: { min: 10, match: 30, ai: 30, fish: 30 }, // 50 🍀 행운 (⛲ 분수 동전에서 5%, 사는 것 아님)
 };
+// 50 ⛲ 분수 동전 · 🔭 망원경 (supabase/50_plaza_fountain.sql) — 1코인. 행운은 하루(한국 날짜) 3번까지, 1.5초 안에 또 누르면 busy
+export const PLAZA_USE = { coin: { price: 1, luck: 0.05, luckMax: 3 }, scope: { price: 1 }, gap: 1500 };
 export const LUCKY_CAN = 0.01;
-export const FOOD_LABEL = { coffee: '☕ 커피', ade: '🥤 에이드', bungeo: '🐟 붕어빵', hotdog: '🌭 핫도그', can: '🥫 캔 음료' };
+export const FOOD_LABEL = { coffee: '☕ 커피', ade: '🥤 에이드', bungeo: '🐟 붕어빵', hotdog: '🌭 핫도그', can: '🥫 캔 음료', lucky: '🍀 행운' };
 // kind = 'match' | 'ai' | 'fish' · won = 이긴 경기인지 (핫도그)
 export function foodPct(food, kind, won = false) {
   const f = FOOD_FX[food];

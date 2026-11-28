@@ -102,6 +102,8 @@ export const PLAZA = {
     { id: 'clock', ...SPOTS.clock, box: [-1.4, 1.4, -1.4, 1.4, 11.5] }, // 쉬는 시간 안내
     { id: 'truck', ...SPOTS.truck, box: [-2.6, 3.0, -1.15, 1.6, 3.2] }, // 🚚 간식 트럭 메뉴 (10장 ②, src/games/props/plazaProps.js) — 탁자·의자는 따로(앉기)
     { id: 'vending', ...SPOTS.vending, box: [-0.62, 0.62, -0.45, 0.5, 2.05] }, // 🥤 자판기 (분리수거함은 빼고)
+    { id: 'fountain', x: FOUNTAIN[0], z: FOUNTAIN[1], yaw: 0, box: [-3.3, 3.3, -3.3, 3.3, 3.1] }, // ⛲ 동전 던지기 (10장 ④, src/games/props/sights.js)
+    ...[-3, 3].map((dx) => ({ id: 'scope', x: SPOTS.deck.x + dx, z: SPOTS.deck.z + DECK_TELE_Z(DECK.z1 - DECK.z0), y: DECK.h, yaw: 0, box: [-0.35, 0.35, -0.45, 0.4, 1.6] })), // 🔭 망원경 2개
     { id: 'market', x: MARKET.x, z: MARKET.z, y: PIER.y, yaw: 0, box: [-MARKET.w / 2, MARKET.w / 2, -MARKET.d / 2, MARKET.d / 2 + 0.6, 4.3], door: MARKET.door }, // 🍣 횟집 (지붕 초밥을 눌러도) (낚시 14장 1b) — 문 앞으로 걸어가 횟집 창
     { id: 'market', x: BOARD.x, z: BOARD.z, y: PIER.y, yaw: 0, box: [-BOARD.w / 2, BOARD.w / 2, -0.3, 0.3, 2.1], door: MARKET.door }, // 📈 시세 칠판도 같은 창
   ],

@@ -166,15 +166,24 @@ css.textContent = `
 `;
 document.head.appendChild(css);
 let pop = null, icons = null;
+// 그림: 음식 6가지 + 🍀 행운(⛲ 분수, 음식 아님 — 이모지 그림)
+function foodIcons() {
+  const o = Object.fromEntries(Object.keys(FOOD).map((id) => [id, foodIconURL(id)]));
+  const c = document.createElement('canvas'); c.width = c.height = 96;
+  const x = c.getContext('2d'); x.font = '64px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('🍀', 48, 54);
+  o.lucky = c.toDataURL();
+  return o;
+}
+const emoOf = (id) => FOOD[id]?.emo || (id === 'lucky' ? '🍀' : '🍽️');
 function closePop() { pop?.el.remove(); pop = null; }
 function openTruck() {
   closePop();
-  icons ||= Object.fromEntries(Object.keys(FOOD).map((id) => [id, foodIconURL(id)]));
+  icons ||= foodIcons();
   const el = document.createElement('div'); el.id = 'prop-pop';
   el.addEventListener('pointerdown', (e) => e.stopPropagation());
   const coins = account.player?.coins ?? 0, cur = myFood();
   const note = !account.loggedIn ? '🔒 로그인하면 사 먹고 코인 효과를 받을 수 있어요'
-    : cur ? `지금 ${FOOD[cur.id].emo} ${foodSummary(cur.id)} 중 · 새로 사면 바뀌어요 (효과는 하나만)` : '효과는 한 번에 하나 · 경기·혼자 하기·낚시 판매 코인에 붙어요';
+    : cur ? `지금 ${emoOf(cur.id)} ${foodSummary(cur.id)} 중 · 새로 사면 바뀌어요 (효과는 하나만)` : '효과는 한 번에 하나 · 경기·혼자 하기·낚시 판매 코인에 붙어요';
   el.innerHTML = `<button class="x">×</button><h3>🚚 간식 트럭</h3><div class="cards">${TRUCK_MENU.map((id) => `<button class="card" data-id="${id}"${account.loggedIn && coins < FOOD_FX[id].price ? ' disabled' : ''}><img src="${icons[id]}" alt=""><b>${FOOD[id].name}</b><em>${FOOD[id].fx}</em><span class="coin">${FOOD_FX[id].price}</span></button>`).join('')}</div>
     <div class="sm">${note}</div>`;
   el.querySelector('.x').onclick = closePop;
@@ -226,7 +235,7 @@ function pillFrame(on) {
   if (!f) { pillEl?.remove(); pillEl = null; return; }
   if (!pillEl) { pillEl = document.createElement('div'); pillEl.id = 'food-pill'; document.body.appendChild(pillEl); }
   const left = Math.ceil((f.until - Date.now()) / 1000);
-  icons ||= Object.fromEntries(Object.keys(FOOD).map((id) => [id, foodIconURL(id)]));
+  icons ||= foodIcons();
   pillEl.innerHTML = `<img src="${icons[f.id]}" alt="">${foodSummary(f.id)} · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
 }
 // 판매창 앞에 서는 곳 (탁자와 트럭 사이는 좁아서 운전석 쪽 끝)
@@ -318,4 +327,5 @@ registerAddon({
   frame,
   hidden,
 });
+export { myFood, bought };
 export const propsDebug = { me, SEATS, sitAt, standUp, openTruck, buyTruck, useVending, get pop() { return pop; } };

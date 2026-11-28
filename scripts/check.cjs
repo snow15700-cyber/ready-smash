@@ -277,10 +277,26 @@ async function sqlCheck() {
     psql(DB, `update public.pingpong_players set food_until = now() - interval '1 second', ai_at = now() - interval '100 seconds', ai_rem = 0 where nick = '점검결과갑';`);
     must(json(`public.pingpong_ai_rally(${ta}, 30)`).food_coins === 0, '49: 시간이 끝났는데 효과가 붙어요');
     // 서버 규칙 == 화면 규칙 (rules.js foodPct)
-    for (const f of [...Object.keys(FR.FOOD_FX), null]) for (const k of ['match', 'ai', 'fish']) for (const w of [true, false]) {
+    for (const f of [...Object.keys(FR.FOOD_FX).filter((f) => f !== 'lucky'), null]) for (const k of ['match', 'ai', 'fish']) for (const w of [true, false]) { // 🍀 행운은 50에서
       const srvP = +psql(DB, `select public.pingpong__food_pct(${f ? `'${f}'` : 'null'}, now() + interval '1 minute', '${k}', now(), ${w});`);
       must(srvP === FR.foodPct(f, k, w), `49: 음식 효과 %가 서버와 화면이 달라요: ${f} ${k} ${w} 서버 ${srvP}`);
     }
+    // 50 ⛲ 분수 동전 · 🔭 망원경: 1코인 · 1.5초 안 두 번 눌림 · 🍀 행운은 하루 3번까지(효과 = 셋 모두 +30%)
+    psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '50_plaza_fountain.sql'), 'utf8'));
+    for (const k of ['match', 'ai', 'fish']) must(+psql(DB, `select public.pingpong__food_pct('lucky', now() + interval '1 minute', '${k}', now(), false);`) === FR.foodPct('lucky', k), '50: 행운 %가 서버와 화면이 달라요');
+    psql(DB, `update public.pingpong_players set coins = 500, food = 'coffee', food_until = now() + interval '5 minutes', plaza_at = null, lucky_day = null, lucky_n = 0 where nick = '점검결과갑';`);
+    const s1 = json(`public.pingpong_plaza_buy(${ta}, 'scope')`);
+    must(s1.status === 'ok' && s1.player.coins === 499 && s1.player.food === 'coffee', '50: 망원경이 이상해요: ' + JSON.stringify(s1).slice(0, 200));
+    must(json(`public.pingpong_plaza_buy(${ta}, 'coin')`).status === 'busy', '50: 1.5초 안에 또 던져졌어요');
+    let lucks = 0, firstLuck = null;
+    for (let i = 0; i < 200; i++) {
+      psql(DB, `update public.pingpong_players set plaza_at = null where nick = '점검결과갑';`);
+      const c = json(`public.pingpong_plaza_buy(${ta}, 'coin')`);
+      must(c.status === 'ok' && c.player.coins === 498 - i, '50: 동전이 이상해요: ' + JSON.stringify(c).slice(0, 200));
+      if (c.luck) { lucks++; firstLuck ||= c; }
+    }
+    must(lucks >= 1 && lucks <= FR.PLAZA_USE.coin.luckMax, '50: 행운 수가 이상해요(1~3이어야): ' + lucks);
+    must(firstLuck.player.food === 'lucky' && firstLuck.player.food_left > 590, '50: 행운이 효과로 안 들어가요: ' + JSON.stringify(firstLuck).slice(0, 200));
   }
   // 28 낚시: 기포 자리 서버 == 화면(rules.js), 던지기 → 잡기(최소 시간·코인·도감·업적·탁구채) · 랭킹
   {
