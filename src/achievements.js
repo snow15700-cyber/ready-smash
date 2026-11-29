@@ -9,7 +9,7 @@ export const REWARD = { 1: 20, 2: 50, 3: 150 };
 export const ACH_CATS = [
   ['steady', '꾸준함'], ['skill', '실력'], ['dir', '방향·스타일'], ['smash', '찬스볼·스매시'],
   ['rally', '랠리'], ['serve', '서브'], ['flow', '경기 흐름'], ['people', '사람 관계'],
-  ['ai', '혼자 하기'], ['collect', '꾸미기·수집'], ['set', '세트'], ['days', '출석·시간'], ['fish', '낚시'],
+  ['ai', '혼자 하기'], ['collect', '꾸미기·수집'], ['set', '세트'], ['days', '출석·시간'], ['fish', '낚시'], ['commute', '출근길'],
 ];
 
 const A = (id, cat, name, title, cond, grade, opt = {}) => ({ id, cat, name, title, cond, grade, live: false, ...opt });
@@ -116,6 +116,15 @@ export const ACHS = [
   A('fish_big', 'fish', '월척!', '월척 사냥꾼', '88cm 넘는 물고기 잡기', 2, L),
   A('fish_legend', 'fish', '전설을 낚다', '용왕의 친구', '전설 물고기 잡기', 3, L),
   A('fish_perf10', 'fish', '손맛', '손맛의 달인', '챔질 Perfect 10번 연속', 2, L),
+  // 🚗 09시까지 출근하세요 (supabase/53_commute_ach.sql, 사용자 확정 11/29 — 칭호도 사용자가 정함)
+  A('cm_morning', 'commute', '첫 출근', '정시 출근러', '출근길 60초 클리어', 1, L),
+  A('cm_evening', 'commute', '칼퇴', '퇴근 5분 전부터 짐싸요', '퇴근길 60초 클리어', 2, L),
+  A('cm_night', 'commute', '무사히 출국', '비행기 타고 가요', '소풍길 60초 클리어', 3, L),
+  A('cm_endless', 'commute', '지각 대장', '프로 지각러', '무한모드에서 120초 버티기', 2, L),
+  A('cm_runs50', 'commute', '프로 출근러', '워커홀릭', '09시 50판 하기', 1, L),
+  A('cm_cars', 'commute', '차고 완성', '카푸어', '차 5대 모두 모으기', 2, L),
+  A('cm_pets', 'commute', '동물 농장', '동물 농장 사장', '반려동물 6마리 모두 입양', 3, L),
+  A('cm_quit3', 'commute', '입사 3초 퇴사', '빛보다 빠른 퇴사', '3초 안에 부딪혀 끝나기', 1, L),
 ];
 
 export const ACH = Object.fromEntries(ACHS.map((a) => [a.id, a]));

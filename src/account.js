@@ -426,6 +426,11 @@ export async function commuteFinish(run, secs, stat = {}) {
   return takeCm(await call('pingpong_commute_finish', { p_token: token(), p_run: run, p_secs: Math.floor(secs * 10) / 10, p_stat: stat }));
 }
 // 52: 차 뽑기 { status: ok | coins | all, car, new, refund } · 입양 { status: ok | coins | owned, price } · 태우기·이름
+// 53: 🚗 오늘의 출근왕 (전광판) — { nick, course, mode, secs } 또는 null
+export async function commuteToday() {
+  const r = await call('pingpong_commute_today', {});
+  return r && r.nick ? r : null;
+}
 export async function commuteGacha() {
   if (!account.loggedIn) return { status: 'guest' };
   return takeCm(await call('pingpong_commute_gacha', { p_token: token() }));

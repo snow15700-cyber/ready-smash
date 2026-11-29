@@ -1,5 +1,6 @@
 // 🚗 09시 → 탁구 코인 규칙 (docs/dev/commute.md 6장, 사용자 확정 11/29) — 서버 supabase/51_commute_coins.sql과 같게
 export const CM_COURSES = ['morning', 'evening', 'night'];   // 출근길 · 퇴근길 · 소풍길
+export const CM_COURSE_NAME = { morning: '출근길', evening: '퇴근길', night: '소풍길' };
 export const CM_MODES = ['normal', 'endless'];
 export const CM_CARS = ['roadster', 'suv', 'light', 'drift', 'time'];
 export const CM_DAY_MAX = 1000;   // 하루(한국 날짜) 09시 코인 상한
@@ -28,3 +29,14 @@ export function cmRunStat(stat, secs, car) {
   return { j: Math.min(n(stat?.j), 3), sl: car === 'time' ? Math.min(n(stat?.sl), 2) : 0, q: Math.min(n(stat?.q), 1 + Math.floor(secs / 3), 60) };
 }
 export const cmCleanName = (s) => String(s || '').replace(/[^0-9A-Za-z가-힣]/g, '').slice(0, 10);
+
+// 53 업적 (판 하나에 달린 것은 cmRunAch, 저장 칸으로 보는 것은 cmSaveAch) — 서버 pingpong__cm_ach와 같게
+export const cmRunAch = (secs, mode) => [...(mode === 'endless' && secs >= 120 ? ['cm_endless'] : []), ...(secs < 3 ? ['cm_quit3'] : [])];
+export function cmSaveAch(sv) {
+  const ok = [];
+  for (const [c, id] of [['morning', 'cm_morning'], ['evening', 'cm_evening'], ['night', 'cm_night']]) if (sv.clears?.includes(c)) ok.push(id);
+  if ((sv.runs || 0) >= 50) ok.push('cm_runs50');
+  if (sv.cars.length >= 5) ok.push('cm_cars');
+  if (sv.pets.length >= 6) ok.push('cm_pets');
+  return ok;
+}

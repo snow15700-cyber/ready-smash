@@ -3,6 +3,7 @@
    (같은 주소라 바로 닿음 · /until09/를 따로 열면 탁구 계정과 안 이어짐 = 손님)
    · 판 시작 → 서버 판 번호 · 판 끝 → 서버가 버틴 초를 확인해 탁구 코인 (2초에 1, 60초까지 = 최대 30, 하루 1000까지)
    · 크레딧은 없앰: 위 알약·뽑기·입양은 탁구 코인. 가진 차·반려동물·이름·함께 달린 시간·입양 조건 기록은 서버(탁구 계정)에
+   · 업적(2-3)은 서버가 정함 → 여기는 '🏅 업적 … 달성!' 알림만 · 처음 클리어·무한 신기록 광장 알림은 광장 쪽(plazaCommute.js)이 보냄
    · 손님(로그인 안 함·따로 연 창): 기본 로드스터 + 웰시코기만, 코인·뽑기·입양 없음
    · 로그인했으면 이 브라우저 저장 칸도 계정마다 따로('racingGameData@선수번호') — 최고 기록·닉네임 등
    ⚠️ 코인·차·반려동물은 서버가 정함. 여기는 받아서 보여 주기만. */
@@ -76,11 +77,28 @@
         if (m && m.save && !S.run) S.apply(m.save, m.coins);
     };
 
-    // 서버 부르기 (계정일 때만) → 받은 차·반려동물·코인을 바로 반영
+    // 🏅 새 업적 알림 (2-3): 2.4초 간격으로 차례로 (광장 쪽 '업적 달성!' 창은 광장으로 돌아간 뒤에)
+    const achQ = [];
+    let achBusy = false;
+    function achNext() {
+        const a = achQ.shift();
+        if (!a) { achBusy = false; return; }
+        achBusy = true;
+        showToast(`🏅 업적 「${a.name}」 달성! 칭호 '${a.title}' · 🪙 +${a.coins}`);
+        setTimeout(achNext, 2400);
+    }
+    S.ach = function (list) {
+        if (!Array.isArray(list) || !list.length) return;
+        achQ.push(...list.filter(a => a && a.name));
+        if (!achBusy) setTimeout(achNext, 700);
+    };
+
+    // 서버 부르기 (계정일 때만) → 받은 차·반려동물·코인을 바로 반영 · 새 업적 알림
     function call(fn, ...args) {
         if (!api || !S.acct) return Promise.resolve(null);
         return Promise.resolve(api[fn](...args)).then(r => {
             if (r && (r.save || r.player)) S.apply(r.save, r.player ? r.player.coins : null);
+            if (r) S.ach(fn === 'finish' ? r.new : r.ach);
             return r;
         }).catch(() => null);
     }

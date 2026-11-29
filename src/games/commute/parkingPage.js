@@ -33,10 +33,13 @@ const CAMS = {
   plaza: { pos: [-10, 4.6, 26], look: [-28, 1.5, 24] }, // 광장 서쪽 끝 경기 구역에서 바라봄
   near: { pos: [-18.5, 6.5, 33], look: [-28, 1.2, 24] },
   top: { pos: [-14, 48, 42], look: [-16, 0, 18] },
+  iso: { pos: [-14, 13, 38], look: [-28.6, 2.5, 25] },
+  ramp: { pos: [-33, 9, 12], look: [-26.5, 3, 20] },
+  side: { pos: [-29, 4, 3], look: [-29, 3, 21] }, // 북쪽 옆에서 (경사로 기울기 보기) // 북쪽에서 경사로 두 칸이 보이게 // 레퍼런스 그림처럼 비스듬히 위에서 (재건축 비교용)
 };
 function setCam(k) { const c = CAMS[k] || CAMS.plaza; camera.position.set(...c.pos); controls.target.set(...c.look); controls.update(); mark('cam', k); }
 const q = new URLSearchParams(location.search);
-setLook(q.get('look') || 'garage'); setCam(q.get('cam') || 'plaza');
+setLook(q.get('look') || 'deck'); setCam(q.get('cam') || 'plaza');
 document.getElementById('bar').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.k === 'look') setLook(b.dataset.v); else setCam(b.dataset.v);

@@ -561,10 +561,21 @@ export function localServer(fn, a) {
         out = { status: 'ok', item: a.p_item, price, lucky, left: f.min * 60, player: pj(p) };
       }
     }
-  } else if (fn.startsWith('pingpong_commute_')) { // 51·52 🚗 09시 → 코인 · 차·반려동물
+  } else if (fn === 'pingpong_commute_today') { // 53 🚗 오늘의 출근왕
+    const day = koreaDay(now);
+    const best = Object.values(db.cmRuns || {}).filter((r) => r.fin && !r.dropped && r.secs > 0 && koreaDay(r.fin) === day).sort((x, y) => y.secs - x.secs || x.fin - y.fin)[0];
+    out = best ? { nick: Object.values(db.players).find((x) => x.id === best.pid)?.nick, course: best.course, mode: best.mode, secs: best.secs } : null;
+    save();
+    return out;
+  } else if (fn.startsWith('pingpong_commute_')) { // 51·52·53 🚗 09시 → 코인 · 차·반려동물 · 업적
     const p = me(), today = koreaDay(now), used = p && p.cmDay === today ? p.cmDayCoins || 0 : 0;
     const sv = p && (p.cm ||= { cars: ['roadster'], pets: ['corgi'], pet: 'corgi', names: {}, time: {}, st: { jumps: 0, slows: 0, quotes: 0, ee: 0, mclear: false }, pulls: 0 });
     const save = () => JSON.parse(JSON.stringify({ cars: sv.cars, pets: sv.pets, pet: sv.pet, names: sv.names, time: sv.time, st: sv.st }));
+    const cmGrant = (extra) => { // 53: 업적 (서버 pingpong__cm_ach)
+      p.ach ||= {}; const fresh = [];
+      for (const id of [...extra, ...CM.cmSaveAch(sv)]) if (ACH[id] && !p.ach[id]) { p.ach[id] = new Date(now).toISOString(); p.coins = (p.coins || 0) + REWARD[ACH[id].grade]; fresh.push({ id, coins: REWARD[ACH[id].grade] }); }
+      return fresh;
+    };
     if (!p) out = { status: 'no_session' };
     else if (fn === 'pingpong_commute_me') out = { status: 'ok', day_coins: used, day_max: CM.CM_DAY_MAX, player: pj(p), save: save() };
     else if (fn === 'pingpong_commute_start') {
@@ -582,7 +593,7 @@ export function localServer(fn, a) {
     } else if (fn === 'pingpong_commute_finish') {
       const r = db.cmRuns?.[a.p_run];
       if (!r || r.pid !== p.id || r.dropped) out = { status: 'none' };
-      else if (r.fin) out = { status: 'done', secs: r.secs, coins: r.coins, player: pj(p), save: save() };
+      else if (r.fin) out = { status: 'done', secs: r.secs, coins: r.coins, player: pj(p), save: save(), new: [] };
       else {
         const s = Math.floor(Math.min(Math.max(+a.p_secs || 0, 0), (now - r.at) / 1000 + CM.CM_SLACK, 3600) * 10) / 10;
         const raw = CM.cmCoins(s, r.car), give = Math.min(raw, Math.max(CM.CM_DAY_MAX - used, 0));
@@ -594,7 +605,14 @@ export function localServer(fn, a) {
         if (r.course === 'evening' && r.mode === 'endless') sv.st.ee++;
         if (r.course === 'morning' && s >= 60) sv.st.mclear = true;
         if (r.pet && sv.pets.includes(r.pet)) sv.time[r.pet] = Math.round(((sv.time[r.pet] || 0) + (r.mode === 'endless' ? s : Math.min(s, 60))) * 10) / 10;
-        out = { status: 'ok', secs: s, coins: give, raw, day_coins: used + give, day_max: CM.CM_DAY_MAX, capped: give < raw || used + give >= CM.CM_DAY_MAX, player: pj(p), save: save() };
+        // 53: 판 수 · 처음 클리어 · 무한 최고 기록 · 업적
+        sv.clears ||= []; sv.eb ||= {}; sv.runs = (sv.runs || 0) + 1;
+        const firstClear = s >= 60 && !sv.clears.includes(r.course), prev = sv.eb[r.course] || 0, rec = r.mode === 'endless' && s >= 60 && s > prev;
+        if (firstClear) sv.clears.push(r.course);
+        if (rec) sv.eb[r.course] = s;
+        const fresh = cmGrant(CM.cmRunAch(s, r.mode));
+        out = { status: 'ok', secs: s, coins: give, raw, day_coins: used + give, day_max: CM.CM_DAY_MAX, capped: give < raw || used + give >= CM.CM_DAY_MAX,
+          course: r.course, mode: r.mode, first_clear: firstClear, rec, prev, new: fresh, player: pj(p), save: save() };
       }
     } else if (fn === 'pingpong_commute_gacha') {
       if (sv.cars.length >= CM.CM_CARS.length) out = { status: 'all', player: pj(p), save: save() };
@@ -604,14 +622,15 @@ export function localServer(fn, a) {
         p.coins -= CM.CM_GACHA - (isNew ? 0 : CM.CM_REFUND);
         if (isNew) sv.cars.push(car);
         sv.pulls++;
-        out = { status: 'ok', car, new: isNew, refund: isNew ? 0 : CM.CM_REFUND, player: pj(p), save: save() };
+        const ach = cmGrant([]);
+        out = { status: 'ok', car, new: isNew, refund: isNew ? 0 : CM.CM_REFUND, ach, player: pj(p), save: save() };
       }
     } else if (fn === 'pingpong_commute_adopt') {
       const price = CM.cmPetPrice(sv.st, a.p_pet);
       if (price == null) out = { status: 'bad' };
       else if (sv.pets.includes(a.p_pet)) out = { status: 'owned', player: pj(p), save: save() };
       else if ((p.coins || 0) < price) out = { status: 'coins', price, player: pj(p), save: save() };
-      else { p.coins -= price; sv.pets.push(a.p_pet); sv.pet = a.p_pet; out = { status: 'ok', pet: a.p_pet, price, player: pj(p), save: save() }; }
+      else { p.coins -= price; sv.pets.push(a.p_pet); sv.pet = a.p_pet; const ach = cmGrant([]); out = { status: 'ok', pet: a.p_pet, price, ach, player: pj(p), save: save() }; }
     } else if (fn === 'pingpong_commute_pet') {
       if (a.p_pet != null && !sv.pets.includes(a.p_pet)) out = { status: 'not_owned', save: save() };
       else if (a.p_do === 'ride') { sv.pet = a.p_pet ?? null; out = { status: 'ok', save: save() }; }

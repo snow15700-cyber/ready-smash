@@ -7,6 +7,9 @@
 import * as THREE from 'three';
 import { account, commuteMe, commuteStart, commuteFinish, commuteGacha, commuteAdopt, commutePet } from '../../account.js';
 import { renderMe } from '../../ui/login.js';
+import { gotAch } from '../../ui/titles.js';
+import { ACH } from '../../achievements.js';
+import { CM_COURSES, CM_COURSE_NAME } from './rules.js';
 import { PARKING } from '../../campusLayout.js';
 import { hud } from '../../ui/hud.js';
 import { plazaApi, registerAddon } from '../../ui/plazaAddons.js';
@@ -41,6 +44,7 @@ function close() {
   setTimeout(() => c.remove(), 350);
   plazaApi.sendInfo?.();
   hud.toast('🏓 광장으로 돌아왔어요', 1400);
+  if (achLater.length) { const n = achLater.splice(0); setTimeout(() => gotAch({ status: 'ok', new: n }), 900); } // 덮개 동안 깬 업적은 광장에서 '🏅 업적 달성!'
 }
 addEventListener('message', (e) => {
   if (e.origin === location.origin && e.data?.smash === 'until09-back') close();
@@ -95,21 +99,52 @@ registerAddon({
   key: 'cm', // 광장 상태 칸 (⚠️ 바꾸지 않기) — 1 = 09시 게임 하는 중
   state: () => (cover ? 1 : null),
   clean: (v) => (v === 1 ? 1 : null),
+  msgKind: 'cm', // 53: 광장 소식 (처음 클리어 · 무한 신기록)
+  onMsg: onNews,
   spots: { parking: () => plazaApi.walkNear(PARKING.gate, go) },
   frame,
 });
 // 🏓 덮개 안 09시 게임 → 탁구 계정 (public/until09/js/smash-link.js가 부름). 결과는 JSON으로 복사해서 넘김(창끼리 안전하게)
 const plain = (x) => (x == null ? null : JSON.parse(JSON.stringify(x)));
 const who = () => (account.loggedIn ? plain({ id: account.player?.id, nick: account.nick, coins: account.player?.coins || 0, day: account.cmDay, save: account.cmSave }) : null);
+// 53: 새 업적 — 09시 안에서는 이름·칭호를 붙여 넘겨 토스트로, 광장 '🏅 업적 달성!' 알림은 덮개를 걷은 뒤에
+const achLater = [];
+const withAch = (list) => {
+  const l = (list || []).filter((n) => ACH[n.id]);
+  if (l.length) { achLater.push(...l); if (!cover) { const n = achLater.splice(0); gotAch({ status: 'ok', new: n }); } }
+  return l.map((n) => ({ ...n, name: ACH[n.id].name, title: ACH[n.id].title, grade: ACH[n.id].grade }));
+};
 const coinsChanged = (r) => { try { renderMe(); } catch {} return plain(r); }; // 광장 오른쪽 위 코인 카드
+// 53: 광장 모두에게 알림 (처음 클리어 · 무한모드 내 최고 기록) — 받는 쪽은 onNews
+function shareNews(r) {
+  if (r?.status !== 'ok' || !CM_COURSES.includes(r.course)) return;
+  if (r.first_clear || r.rec) plazaApi.send?.({ k: 'cm', a: 'run', c: r.course, clear: r.first_clear ? 1 : 0, ...(r.rec ? { s: r.secs } : {}) });
+}
 window.smashCommute = {
   who,
   async me() { if (account.loggedIn) await commuteMe(); return who(); },
   async start(course, mode, car, pet) { return plain(await commuteStart(course, mode, car, pet)); },
-  async finish(run, secs, stat) { return coinsChanged(await commuteFinish(run, secs, stat)); },
-  async gacha() { return coinsChanged(await commuteGacha()); },
-  async adopt(pet) { return coinsChanged(await commuteAdopt(pet)); },
+  async finish(run, secs, stat) {
+    const r = await commuteFinish(run, secs, stat);
+    shareNews(r);
+    return { ...coinsChanged(r), new: withAch(r.new) };
+  },
+  async gacha() { const r = await commuteGacha(); return { ...coinsChanged(r), ach: withAch(r.ach) }; },
+  async adopt(pet) { const r = await commuteAdopt(pet); return { ...coinsChanged(r), ach: withAch(r.ach) }; },
   async pet(what, pet, name) { return plain(await commutePet(what, pet, name)); },
 };
+// 다른 사람이 보낸 소식 → '🚗 ○○님이 퇴근길을 처음 클리어했어요!' · '⏰ ○○님 출근길 무한모드 98.3초 신기록!'
+const lastNews = new Map();
+function onNews(m, p) {
+  if (!p || !CM_COURSES.includes(m.c)) return;
+  const now = performance.now();
+  if (now - (lastNews.get(p.id ?? p.nick) ?? -1e9) < 5000) return; // 너무 자주 오면 무시
+  lastNews.set(p.id ?? p.nick, now);
+  if (m.a !== 'run') return;
+  const name = CM_COURSE_NAME[m.c], rec = Number.isFinite(m.s) && m.s >= 60 && m.s < 3600 ? (Math.floor(m.s * 10) / 10).toFixed(1) : null;
+  if (m.clear === 1 && rec) hud.toast(`🚗 ${p.nick}님이 ${name}을 처음 클리어! ⏰ 무한모드 ${rec}초 신기록`, 3600);
+  else if (m.clear === 1) hud.toast(`🚗 ${p.nick}님이 ${name}을 처음 클리어했어요!`, 3200);
+  else if (rec) hud.toast(`⏰ ${p.nick}님 ${name} 무한모드 ${rec}초 신기록!`, 3200);
+}
 
 export const commuteDebug = { go, open, close, get playing() { return !!cover; }, get signN() { return signN; }, get sign() { return sign; } };
