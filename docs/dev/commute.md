@@ -99,7 +99,16 @@ HINT 2조(김창명 · 김홍기 · 박소희 · 신재현 · 정인채 · 홍�
     - 넣는 법: `until09-export.sql`이 랭킹·전당과 함께 크레딧도 꺼냄(snap_player가 쓰는 표를 스스로 찾음, 결과 칸에 '크레딧 기기 수'·'크레딧 표') → 탁구 SQL Editor에 붙이면 `pingpong_commute_import`·`pingpong_commute_import_credits` 둘 다 실행. **옛 사이트를 닫기 직전에 한 번 더** 하면 그때까지 번 크레딧까지 들어감(여러 번 해도 됨). 규칙 `rules.js cmMoveClean`(가짜 서버도).
   - 점검(11/29, 로컬): 옛 사이트 버튼 → 탁구 로그인 → 09시 확인 창 → 옮기기 → 차·반려동물·이름·기록 들어옴 · SQL은 로컬 PostgreSQL에서 합치기·한 번만·옛 줄 잇기·anon 표 잠금 확인.
 
+- **2-6 되돌리기 (test, SQL 57)** — 잘못 옮겼을 때 운영자가 Supabase SQL Editor에서. 모두 anon은 못 부름. **처음엔 `false`(미리 보기)로 실행해 보고, 맞으면 `true`로 다시.**
+  - 옮기기(`pingpong_commute_move 'go'`)마다 표 `pingpong_commute_move_log`에 옮기기 전 사진(저장 칸·그 계정과 그 기기의 TOP 10·명예의 전당 줄·기기 연결 줄·칭호·준 코인(크레딧+업적)·새 업적). 화면은 그대로.
+  - `select * from pingpong_commute_move_list(null);`(또는 '닉네임') — 누가 언제 옮겼나, 되돌리는 방법(사진 있음 → unmove / 없음 → unlink).
+  - `select pingpong_commute_unmove('닉네임', false);` — 그 계정의 **가장 최근** 옮기기 하나를 옮기기 전으로(저장 칸·랭킹·전당 줄 사진대로, 코인 빼기(0 아래 안 감), 업적·칭호 되돌리기, 기기 연결 풀기 → 다시 옮길 수 있음). 옮긴 뒤 09시에서 한 것도 사라짐(`runs_after`로 알려 줌). 여러 번 옮겼으면 부를 때마다 하나씩 거꾸로.
+  - `select pingpong_commute_unlink('닉네임', false);` — 57 전에 옮겨서 사진이 없을 때: 기기 연결만 풀고 크레딧 코인만 뺌(합쳐진 차·기록·이어진 랭킹 줄은 그대로).
+  - `select pingpong_commute_import_reset(false);` — '옛 기록 옮기기'(until09-export) 되돌리기: 계정에 안 이어진 옛 랭킹·전당 줄 + 옛 크레딧 표 지움 → export부터 다시 하면 처음처럼.
+  - 점검(11/29, 로컬 PostgreSQL): 옮기기 → unmove로 코인·차·업적·옛 랭킹 줄이 옮기기 전과 같아짐 · 다시 옮기기 가능 · unlink · import_reset · anon 못 부름.
+
 ## 남은 일
+- SQL 57(되돌리기) 실행(사용자).
 - 2단계: 2-4·2-5 사용자 테스트(SQL 54~56 + 옛 기록·크레딧 옮기기 11/29 완료). 옛 사이트를 닫기 직전에 옮기기 한 번 더.
 - until09_new: test 브랜치의 '📦 이사하기'를 사용자가 확인한 뒤 main에 합치기(사용자) · 그 뒤 '이사했어요' 안내를 더 크게(로비 들어가자마자 창 등)는 사용자와 정하기.
 
