@@ -9,6 +9,7 @@ import { dotTex, seeded } from './arena-kit.js';
 import { ONLINE } from './net.js';
 import { LOOK, look, AO, lookGuard, createPost } from './plazaLook.js';
 import { createPlazaDust, DUST_WX } from './plazaDust.js';
+import { WX2, WXU, createRain2, createSnow2 } from './plazaWeather2.js';
 
 export const PLACE = { name: '대구', lat: 35.8714, lon: 128.6014 };
 const KST = 9 * 60; // 한국 시간 = UTC + 9시간 (분)
@@ -272,8 +273,9 @@ export function createPlazaSky(world) {
   const sunSp = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex(), color: '#fff4cc', transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
   sunSp.renderOrder = -8;
   root.add(sky, st, cl.root, sunSp);
-  const rain = precip(1400, 'rain'), snow = precip(1800, 'snow');
-  root.add(rain.obj, snow.obj);
+  // 비·눈: ?wx2=1 이면 새 모습 시안(plazaWeather2.js — 짧은 빗방울·파문·웅덩이 / 크기 다른 눈송이·지붕 눈), 아니면 예전 모습
+  const rain = WX2 ? createRain2(plaza) : precip(1400, 'rain'), snow = WX2 ? createSnow2() : precip(1800, 'snow');
+  root.add(WX2 ? rain.root : rain.obj, WX2 ? snow.root : snow.obj);
   const dust = DUST_ON ? createPlazaDust(plaza) : null;
   if (dust) root.add(dust.root);
   const grass0 = plaza.grass.material.color.clone(), snowGrass = new THREE.Color('#eef3f7');
@@ -391,8 +393,18 @@ export function createPlazaSky(world) {
       }
       // 비·눈
       const cp = world.camera.position;
-      rain.update(now, dt, cp, cur.rain);
-      snow.update(now, dt, cp, cur.snow);
+      if (WX2) {
+        // 젖은 바닥: 비가 오면 15초쯤에 걸쳐 젖고, 그치면 1분쯤에 걸쳐 마름
+        cur.wet = lerpN(cur.wet ?? 0, state.wx === 'rain' ? 1 : 0, first ? 1 : 1 - Math.exp(-dt * (state.wx === 'rain' ? 0.15 : 0.04)));
+        WXU.wet.value = cur.wet;
+        WXU.snowTop.value = cur.snowCover / 0.75;
+        c3.copy(world.scene.background).lerp(hemi.color, 0.5); WXU.wetCol.value.copy(c3); // 웅덩이·젖은 바닥에 비치는 하늘빛
+        rain.update(now, dt, world.camera, cur.rain, cur.wet, c3.lerp(c1.set('#ffffff'), 0.25), glowK);
+        snow.update(now, dt, world.camera, cur.snow);
+      } else {
+        rain.update(now, dt, cp, cur.rain);
+        snow.update(now, dt, cp, cur.snow);
+      }
       // 떠다니는 먼지 (?dust=0 이면 끔)
       if (dust) { cur.dustWx = lerpN(cur.dustWx ?? DUST_WX[state.wx], DUST_WX[state.wx], first ? 1 : 1 - Math.exp(-dt * 0.6)); dust.update(now, dt, world.camera, L, cur.dustWx, glowK); }
     },

@@ -8,6 +8,7 @@
 // 보기만 다름 — 판정·네트워크와 상관없음. 광장이 보일 때만 켜짐 (경기 화면은 그대로).
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
+import { WX2, WXU } from './plazaWeather2.js';
 
 const q = (new URLSearchParams(location.search).get('look') || '').toUpperCase();
 const FORCED = q.length === 1 && 'ABCD'.includes(q);
@@ -42,15 +43,18 @@ export function lookGuard(now) {
 
 // ───── 흉내 낸 구석 그늘 (C·D): 서 있는 면(벽·기둥·나무 밑동)의 땅에 가까운 부분을 조금 어둡게 ─────
 // 땅 높이(0)~1.1m 사이를 서서히. 바닥처럼 누운 면은 그대로, 땅보다 많이 아래(절벽·바다)는 그대로.
+// ?wx2=1 (비·눈 새 모습 시안, plazaWeather2.js): 같은 계산에 '위를 향한 면에 눈 쌓임(H)'·'젖은 바닥(C)'도 붙임 — B에서도 붙임
 const BASE = THREE.Material.prototype.onBeforeCompile;
 export function addGroundAO(mt) {
-  if (LOOK < 2 || !(mt.isMeshLambertMaterial || mt.isMeshPhongMaterial) || mt.transparent || mt.userData.ao) return mt;
+  if ((LOOK < 2 && !WX2) || !(mt.isMeshLambertMaterial || mt.isMeshPhongMaterial) || mt.transparent || mt.userData.ao) return mt;
   if (mt.onBeforeCompile !== BASE) return mt; // 바다 물결처럼 이미 자기 셰이더가 있는 것은 그대로
   mt.userData.ao = true;
+  const SW = WX2 && !mt.userData.noSnow; // 물에는 눈·젖음 안 붙임
   mt.onBeforeCompile = (sh) => {
     sh.uniforms.aoAmt = AO;
+    if (SW) Object.assign(sh.uniforms, WXU);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vAoW;\nvarying float vAoUp;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vAoW;\nvarying float vAoUp;' + (SW ? '\nvarying float vSnUp;' : ''))
       .replace('#include <project_vertex>', `#include <project_vertex>
         vec4 aoW = vec4(transformed, 1.0);
         vec3 aoN = objectNormal;
@@ -58,17 +62,28 @@ export function addGroundAO(mt) {
           aoW = instanceMatrix * aoW; aoN = mat3(instanceMatrix) * aoN;
         #endif
         vAoW = (modelMatrix * aoW).xyz;
-        vAoUp = abs(normalize(mat3(modelMatrix) * aoN).y);`);
+        vAoUp = abs(normalize(mat3(modelMatrix) * aoN).y);${SW ? '\n        vSnUp = normalize(mat3(modelMatrix) * aoN).y;' : ''}`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vAoW;\nvarying float vAoUp;\nuniform float aoAmt;')
       .replace('#include <color_fragment>', `#include <color_fragment>
         float aoH = vAoW.y;
         float aoK = (1.0 - smoothstep(0.0, 1.4, aoH)) * step(-0.2, aoH) * (1.0 - vAoUp);
-        diffuseColor.rgb *= 1.0 - aoAmt * aoK;`);
+        diffuseColor.rgb *= 1.0 - aoAmt * aoK;${SW ? SNOW_WET : ''}`)
+      .replace('#include <common>', SW ? '#include <common>\nvarying float vSnUp;\nuniform float snowTop;\nuniform float wet;\nuniform vec3 wetCol;' : '#include <common>');
   };
-  mt.customProgramCacheKey = () => 'groundAO';
+  mt.customProgramCacheKey = () => (SW ? 'groundAO2' : 'groundAO');
+  mt.needsUpdate = true; // 소품 모델은 늦게 와서 이미 한 번 그려졌을 수 있음 → 다시 준비
   return mt;
 }
+
+// H 위를 향한 면(지붕·나뭇잎·벤치 윗면·잔디밭)에 눈. 1m 칸마다 조금씩 덜 쌓여 얼룩덜룩
+// C 젖은 바닥: 누운 면 + 땅 높이(0.6m 아래)만 살짝 진하게 + 하늘빛 (어둡게 만들지 않게 0.85배까지만)
+const SNOW_WET = `
+        float snK = smoothstep(0.55, 0.85, vSnUp) * step(-0.2, vAoW.y);
+        float snN = fract(sin(dot(floor(vAoW.xz * 1.5), vec2(12.9898, 78.233))) * 43758.5453);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.94, 0.97, 1.0), snowTop * snK * (0.7 + 0.3 * snN));
+        float wK = smoothstep(0.9, 0.98, vSnUp) * (1.0 - smoothstep(0.1, 0.6, vAoW.y)) * step(-0.2, vAoW.y);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.85 + wetCol * 0.1, wet * wK);`;
 
 // ───── 마무리 그리기 (C·D) ─────
 // 장면을 한 번 그림(따로 그릇에, 계단 현상 줄이기 4배) → (D: 1/4 크기에서 밝은 곳만 뽑아 흐리게) → 한 번에 색 보정·번짐·가장자리 어둡게
