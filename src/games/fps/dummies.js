@@ -70,7 +70,7 @@ export function makeDummies(scene, { teams = true } = {}) {
     root.add(char.group);
     const glow = footGlow(TEAM[team]); root.add(glow);
     scene.add(root);
-    return { i, name: `허수아비 ${i + 1}`, char, rim, root, glow, team, home: new THREE.Vector3(x, y, z), move, hp: TUNE.hp, dead: -1, shield: 0, hitT: -9, hitDir: 0, phase: i * 1.7, vel: 0, hopV: 0 };
+    return { i, name: `허수아비 ${i + 1}`, char, rim, root, glow, team, home: new THREE.Vector3(x, y, z), move, hp: TUNE.hp, dead: -1, shield: 0, phase: i * 1.7, vel: 0, hopV: 0 };
   });
 
   const setTeams = (on) => {
@@ -106,44 +106,31 @@ export function makeDummies(scene, { teams = true } = {}) {
       } else if (d.move !== 'still') { p.lerp(d.home, Math.min(1, dt * 4)); }
       // 나를 바라봄 (캐릭터 앞쪽 = -z)
       d.root.rotation.y = Math.atan2(p.x - eye.x, p.z - eye.z);
-      // 맞은 반응: 맞은 쪽으로 살짝 젖혀졌다가 돌아옴 + 몸 빛이 하얗게 번쩍
-      const h = t - d.hitT;
-      const kick = h < 0.25 ? Math.sin((h / 0.25) * Math.PI) * (1 - h / 0.25) : 0;
-      d.char.group.rotation.x = -kick * 0.28 * d.hitDir;
       d.char.body.position.y = Math.sin(t * 2.2 + d.phase) * 0.012;
-      // 무적: 깜빡
+      // 무적: 깜빡 (규칙 표시 — 맞은 연출은 3번 '나중에 할 것'에서 새로)
       if (d.shield > 0) d.shield = Math.max(0, d.shield - dt);
-      const blink = d.shield > 0 ? (Math.sin(t * 30) > 0 ? 2.4 : 0.6) : 1;
-      d.rim.uRimK.value = blink + (h < 0.12 ? (1 - h / 0.12) * 3 : 0);
+      d.rim.uRimK.value = d.shield > 0 ? (Math.sin(t * 30) > 0 ? 2.4 : 0.6) : 1;
       d.glow.material.opacity = 0.55;
     }
   };
 
-  // 총알(반직선) vs 허수아비: 머리 공 → 몸 원기둥. 가장 가까운 것 { d, part: 'head'|'body', t, point }
-  const _o = new THREE.Vector3();
-  const raycast = (o, dir) => {
-    let best = null;
+  // 맞는 범위 = 세운 캡슐 (머리·몸 구별 없음, tune.js HITBOX)
+  // 공(가운데 point, 반지름 r)이 닿은 허수아비 (쓰러진 것 빼고)
+  const touch = (point, r) => {
     for (const d of list) {
       if (d.dead >= 0) continue;
-      const p = d.root.position;
-      // 머리 (몸이 젖혀지는 건 무시 — 작게만 움직임)
-      _o.set(p.x, p.y + HITBOX.headY, p.z).sub(o);
-      const b = _o.dot(dir), c = _o.lengthSq() - HITBOX.headR ** 2, disc = b * b - c;
-      if (disc >= 0) { const tt = b - Math.sqrt(disc); if (tt > 0 && (!best || tt < best.t)) best = { d, part: 'head', t: tt }; }
-      // 몸 (세운 원기둥)
-      const ox = o.x - p.x, oz = o.z - p.z, a2 = dir.x ** 2 + dir.z ** 2;
-      if (a2 > 1e-9) {
-        const b2 = ox * dir.x + oz * dir.z, c2 = ox * ox + oz * oz - HITBOX.bodyR ** 2, ds = b2 * b2 - a2 * c2;
-        if (ds >= 0) {
-          const tt = (-b2 - Math.sqrt(ds)) / a2, y = o.y + dir.y * tt - p.y;
-          // 머리 공이 같이 맞으면 머리가 우선 (머리가 가까우면 이미 best)
-          if (tt > 0 && y >= 0 && y <= HITBOX.bodyTop && (!best || tt < best.t - 0.02)) best = { d, part: 'body', t: tt };
-        }
-      }
+      const p = d.root.position, y = THREE.MathUtils.clamp(point.y - p.y, HITBOX.y0, HITBOX.y1);
+      const dx = point.x - p.x, dy = point.y - p.y - y, dz = point.z - p.z;
+      if (dx * dx + dy * dy + dz * dz < (HITBOX.r + r) ** 2) return d;
     }
-    if (best) best.point = o.clone().addScaledVector(dir, best.t);
-    return best;
+    return null;
+  };
+  // 조준점이 가리키는 가장 가까운 허수아비까지 거리 (공을 총구에서 조준점 쪽으로 보내려고) — 캡슐을 잘게 걸어 확인
+  const _p = new THREE.Vector3();
+  const raycast = (o, dir, far) => {
+    for (let t = 0; t < far; t += 0.1) { _p.copy(o).addScaledVector(dir, t); if (touch(_p, 0)) return t; }
+    return null;
   };
 
-  return { list, tick, raycast, setTeams };
+  return { list, tick, raycast, touch, setTeams };
 }

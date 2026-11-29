@@ -15,15 +15,23 @@ export const TUNE = {
   eye: 1.62, // 눈 높이
   radius: 0.35, // 내 몸 반지름 (벽에 부딪히는 크기)
   height: 1.8, // 내 키
-  // 총 (임시 모양 — 무기 테마는 보류)
-  fireGap: 0.1, // 쏘는 간격 (초) — 라이플처럼 연사, 1초 10발 (사용자 11/29)
-  hp: 100, body: 20, head: 50, // 몸 5방, 머리 2방 (사용자 확정 11/29)
+  // 쏘기 (사용자 확정 11/29 '기초로': 머리·몸 같은 데미지, 기본 샷 + 차지 샷. 둘 다 날아가는 공 = 투사체)
+  hp: 100,
+  shotGap: 0.25, // 좌클릭 기본 샷: 누를 때마다 한 발, 최대 1초 4발
+  shot: { dmg: 10, speed: 60, size: 0.15 }, // 기본 샷 = 차지 0초 (데미지 10 → 10방, 초속 60m, 지름 0.15m)
+  charge: { time: 10, dmg: 100, speed: 8, size: 1.5 }, // 우클릭 10초 꽉 차면: 데미지 100(한 방), 초속 8m, 지름 1.5m — 그 사이는 고르게
+  chargeWalk: 1.5, // 우클릭 누르는 동안 걷기 (m/s), 점프·대시 막음
+  shotRange: 120, // 공이 날아가는 최대 거리 (m)
   respawn: 3.0, // 쓰러지고 다시 나오기까지 (초)
   shield: 1.5, // 나온 직후 무적 (초)
-  hitstop: 0.05, // 쓰러뜨렸을 때 멈칫 (초)
-  streakGap: 4.0, // 이 시간 안에 또 쓰러뜨리면 '연속'
   fov: 72, // 세로 시야각 (16:9 화면에서 가로 약 103°)
 };
 export const CHAR_SCALE = 1.32; // 캐릭터 키 1.33m → 약 1.75m
-// 맞는 범위 (캐릭터 발 기준, 키운 뒤 크기). 머리 공은 실제 머리(반지름 0.21)보다 조금 크게
-export const HITBOX = { headY: 1.17 * CHAR_SCALE, headR: 0.25, bodyR: 0.3, bodyTop: 1.0 * CHAR_SCALE };
+// 맞는 범위 = 세운 캡슐 하나 (머리·몸 구별 없음): 발에서 반지름만큼 위 ~ 머리 가운데, 반지름 0.3m
+export const HITBOX = { r: 0.3, y0: 0.3, y1: 1.17 * CHAR_SCALE };
+// 차지 k(0~1)에 따른 공: 데미지·속도·지름을 고르게 사이값으로
+export const shotOf = (k) => ({
+  dmg: Math.round(TUNE.shot.dmg + (TUNE.charge.dmg - TUNE.shot.dmg) * k),
+  speed: TUNE.shot.speed + (TUNE.charge.speed - TUNE.shot.speed) * k,
+  size: TUNE.shot.size + (TUNE.charge.size - TUNE.shot.size) * k,
+});

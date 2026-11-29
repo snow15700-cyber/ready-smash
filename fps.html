@@ -24,12 +24,12 @@
     #panel input[type=range] { width: 200px; vertical-align: middle; accent-color: #FF8A1F; }
     #overlay { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(8, 9, 28, .45); z-index: 4; }
     #overlay.hide { display: none; }
-    .card { width: min(560px, calc(100vw - 32px)); padding: 24px 26px 22px; border-radius: 26px; text-align: center; }
+    .card { width: min(660px, calc(100vw - 32px)); padding: 24px 26px 22px; border-radius: 26px; text-align: center; }
     .card h1 { font: 34px Jua, sans-serif; margin: 0 0 4px; letter-spacing: .5px; }
     .card h1 span { color: #3ff2ff; text-shadow: 0 0 12px rgba(63, 242, 255, .6); }
     .card p { margin: 0 0 16px; color: rgba(255, 255, 255, .7); font-size: 13px; }
-    .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 10px; margin-bottom: 18px; }
-    .k { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: rgba(255, 255, 255, .8); font-weight: 600; }
+    .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 10px; margin-bottom: 18px; }
+    .k { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: rgba(255, 255, 255, .8); font-weight: 600; }
     .caps { display: flex; gap: 3px; align-items: flex-end; min-height: 42px; }
     .cap { min-width: 30px; height: 30px; padding: 0 7px; border-radius: 8px; background: linear-gradient(#f4f5fb, #cfd3e6); color: #23264a; font: 700 13px 'Pretendard Variable', system-ui, sans-serif; display: grid; place-items: center; box-shadow: 0 3px 0 #8b90b3; }
     .cap.wide { min-width: 76px; }
@@ -39,6 +39,7 @@
     .mouse { width: 26px; height: 38px; border-radius: 13px; border: 2px solid #f4f5fb; position: relative; }
     .mouse::before { content: ''; position: absolute; left: 50%; top: 0; width: 2px; height: 14px; background: #f4f5fb; }
     .mouse.left::after { content: ''; position: absolute; left: 0; top: 0; width: 11px; height: 14px; border-top-left-radius: 11px; background: #FF8A1F; }
+    .mouse.right::after { content: ''; position: absolute; right: 0; top: 0; width: 11px; height: 14px; border-top-right-radius: 11px; background: #ff4fe0; }
     #start { font: 22px Jua, sans-serif; color: #fff; border: 0; border-radius: 99px; padding: 12px 38px; cursor: pointer; background: #FF8A1F; box-shadow: 0 0 24px rgba(255, 138, 31, .55); }
     #gear2 { display: block; margin: 12px auto 0; font: 600 13px 'Pretendard Variable', system-ui, sans-serif; color: #fff; border: 0; border-radius: 99px; padding: 7px 16px; cursor: pointer; background: rgba(255, 255, 255, .14); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
     .pc { display: none; margin-top: 12px; color: #ffd84a; font-size: 13px; }
@@ -52,9 +53,6 @@
   <button id="gear" class="glass" title="시험 설정">⚙️</button>
   <div id="panel" class="glass">
     <div class="row"><div>🖱️ 마우스 감도 <span id="sensV"></span> (이 기기에 저장)</div><input id="sens" type="range" min="0.3" max="3" step="0.05" /></div>
-    <div class="row"><div>💥 반동 크기</div><button data-k="recoil" data-v="low">약</button><button data-k="recoil" data-v="mid">중</button><button data-k="recoil" data-v="high">강</button></div>
-    <div class="row"><div>🔊 총소리</div><button data-k="gunSound" data-v="A">A '퉁' 묵직</button><button data-k="gunSound" data-v="B">B '퓽' 레이저</button></div>
-    <div class="row"><div>✕ 맞힘 표시 모양</div><button data-k="mark" data-v="A">A 얇게</button><button data-k="mark" data-v="B">B 검은 테두리</button></div>
     <div class="row"><div>🎯 허수아비</div><button data-k="move" data-v="true">움직임</button><button data-k="move" data-v="false">가만히</button></div>
     <div class="row"><div>🎨 빛 테두리 색</div><button data-k="teams" data-v="true">두 팀 (빨강·파랑)</button><button data-k="teams" data-v="false">모두 적 (빨강)</button></div>
     <div class="row"><div>🔈 소리 크기</div><button data-k="vol" data-v="0">끔</button><button data-k="vol" data-v="0.4">작게</button><button data-k="vol" data-v="0.7">보통</button><button data-k="vol" data-v="1">크게</button></div>
@@ -62,11 +60,12 @@
   <div id="overlay">
     <div class="card glass">
       <h1>준비하시고, <span>쏘세요!</span></h1>
-      <p>허수아비 연습장 — 머리 2방 · 몸 5방</p>
+      <p>허수아비 연습장 — 머리·몸 같은 데미지 · 체력 100</p>
       <div class="keys">
         <div class="k"><div class="caps"><div class="wasd"><div class="cap">W</div><div class="cap">A</div><div class="cap">S</div><div class="cap">D</div></div></div>움직이기</div>
         <div class="k"><div class="caps"><div class="mouse"></div></div>둘러보기</div>
-        <div class="k"><div class="caps"><div class="mouse left"></div></div>쏘기 (누르고 있으면 계속)</div>
+        <div class="k"><div class="caps"><div class="mouse left"></div></div>기본 샷 (⚡10)</div>
+        <div class="k"><div class="caps"><div class="mouse right"></div></div>누르고 차지 → 떼면 발사<br>(최대 10초, ⚡100)</div>
         <div class="k"><div class="caps"><div class="cap wide">Space</div></div>점프</div>
         <div class="k"><div class="caps"><div class="cap wide">Shift</div></div>대시 (3초마다)</div>
         <div class="k"><div class="caps"><div class="cap">Esc</div></div>멈추고 설정 ⚙️</div>
