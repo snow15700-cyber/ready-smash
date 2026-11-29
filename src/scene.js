@@ -9,6 +9,7 @@ import { createCrowd } from './crowd.js';
 import { makeTable } from './tables.js';
 import { buildPlaza } from './arena-plaza.js';
 import { bakeArena } from './arena-bake.js';
+import { addGroundAO } from './plazaLook.js';
 
 const mat = (color, opts = {}) => new THREE.MeshLambertMaterial({ color, flatShading: true, ...opts });
 
@@ -121,6 +122,7 @@ export function createWorld(canvas) {
     const b = arena.light.shadow || 5;
     Object.assign(sun.shadow.camera, { left: -b, right: b, top: b, bottom: -b, far: arena.light.shadow ? 60 : 20 });
     sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.radius = 1; // 광장 분위기(plazaSky)가 그림자를 더 흐리게 했으면 되돌림
     bg0 = scene.background.clone();
   }
   // 광장 로비 (docs/dev/plaza.md): 배경 아이템과 상관없는 고정 배경. 처음 켤 때 한 번 짓고 합쳐서(bakeArena) 계속 둔다.
@@ -138,6 +140,9 @@ export function createWorld(canvas) {
         try { plaza.bake = { ...bakeArena(plaza, 'plaza'), ms: Math.round(performance.now() - t0) }; } catch (e) { console.warn('[광장 합치기 실패, 그대로 씀]', e); }
       }
       plaza.relink?.(); // 합친 메시는 재질을 복사하므로 밤에 켜지는 재질 목록을 다시 모음
+      // 분위기 시안 C·D(src/plazaLook.js): 흉내 낸 구석 그늘. 합치기 뒤에 붙인다(먼저 붙이면 재질이 달라져 합쳐지지 않음)
+      const ao = () => plaza.root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) addGroundAO(m); });
+      ao(); plaza.ready?.then(ao);
       scene.add(plaza.root);
     }
     if (plaza) plaza.root.visible = on;
@@ -514,7 +519,9 @@ export function createWorld(canvas) {
         if (!warm0) { warm0 = true; (renderer.compileAsync ? renderer.compileAsync(scene, camera) : Promise.resolve()).catch(() => {}).then(() => (warm = true)); }
         return;
       }
-      renderer.render(scene, camera);
+      // 광장 분위기 시안 C·D (src/plazaLook.js): 광장을 그린 프레임에만 plazaSky가 postOn을 켬
+      if (world.postOn && world.post) { world.postOn = false; world.post.render(scene, camera); }
+      else renderer.render(scene, camera);
     },
     setArena,
     setPlaza,
