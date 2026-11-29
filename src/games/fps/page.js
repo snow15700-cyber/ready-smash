@@ -14,7 +14,7 @@ const overlay = document.getElementById('overlay'), panel = document.getElementB
 
 // ── 설정 (이 기기에 저장) ──
 const SAVE = 'fps-draft-opt';
-const opt = Object.assign({ sens: 1, move: true, teams: true, vol: 0.7, zoom: 3, vig: true, recoil: 2 }, (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || {}; } catch { return {}; } })());
+const opt = Object.assign({ sens: 1, move: true, teams: true, vol: 0.7, zoom: 3, vig: true, recoil: 3, sound: 'horn' }, (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || {}; } catch { return {}; } })());
 const saveOpt = () => { try { localStorage.setItem(SAVE, JSON.stringify(opt)); } catch { /* 저장 못 해도 괜찮음 */ } };
 
 // ── 3D ──
@@ -264,8 +264,12 @@ panel.addEventListener('click', (e) => {
   opt[k] = v === 'true' ? true : v === 'false' ? false : isNaN(Number(v)) ? v : Number(v);
   if (k === 'teams') dummies.setTeams(opt.teams);
   if (k === 'vol') S.setVolume(opt.vol);
+  if (k === 'sound') S.setStyle(opt.sound);
   saveOpt(); syncPanel();
 });
+S.setStyle(opt.sound);
+// ▶ 들어 보기 (쏘지 않고 소리만)
+panel.addEventListener('click', (e) => { const b = e.target.closest('button[data-play]'); if (!b) return; S.initSound(); S.setVolume(opt.vol); S.preview(b.dataset.play); });
 syncPanel();
 dummies.setTeams(opt.teams);
 
