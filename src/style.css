@@ -1176,3 +1176,20 @@ body.is-test .lobby.plaza-on .pz-invite { top: 148px; }
 /* 광장 게시판 '오늘의 미션'을 누르면 미션 카드가 반짝 (광장 20장 ②) */
 .lb-missions.flash { animation: lm-flash 1.4s ease-out; }
 @keyframes lm-flash { 0%, 40% { box-shadow: 0 0 0 4px #ffd23f, 0 0 24px 6px rgba(255, 210, 63, .7); } 100% { box-shadow: 0 0 0 0 rgba(255, 210, 63, 0); } }
+
+/* 📦 옛 09시에서 이사 확인 창 (광장, src/games/commute/plazaCommute.js · commute.md 7장) */
+.cm-move { z-index: 60; }
+.cm-move .howto { width: min(440px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; text-align: center; }
+.cm-move-sub { margin: 0; font-size: 14px; line-height: 1.5; opacity: .92; }
+.cm-move-who { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 4px 0; }
+.cm-move-who span { flex: 1; min-width: 0; padding: 8px 6px; border-radius: 14px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22); font-weight: 700; font-size: 17px; overflow-wrap: anywhere; }
+.cm-move-who span:last-child { background: rgba(255,138,61,.28); border-color: #ff8a3d; }
+.cm-move-who i { display: block; font-style: normal; font-weight: 400; font-size: 11px; opacity: .75; margin-bottom: 2px; }
+.cm-move-who small { font-weight: 400; font-size: 12px; opacity: .75; }
+.cm-move-who em { font-style: normal; font-size: 22px; color: #ffd27a; }
+.cm-move-list { list-style: none; margin: 0; padding: 8px 12px; border-radius: 14px; background: rgba(0,0,0,.18); text-align: left; font-size: 14px; line-height: 1.7; }
+.cm-move-list small, .cm-move-warn { font-size: 12px; opacity: .8; }
+.cm-move-warn { margin: 0; line-height: 1.5; color: #ffd0c2; opacity: 1; }
+.cm-move-got { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.cm-move-got span { padding: 6px 12px; border-radius: 999px; background: rgba(255,210,122,.22); border: 1px solid #ffd27a; font-weight: 700; }
+.cm-move .cm-move-later { background: transparent; color: #fff; opacity: .8; box-shadow: none; font-size: 14px; padding: 6px; }
