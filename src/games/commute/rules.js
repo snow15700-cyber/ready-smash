@@ -54,6 +54,11 @@ export const CM_RENAME_MS = 30 * 60e3; // 이름을 남긴 뒤·무한 신기록
 
 // 55 📦 이사 링크 (2-5) — 서버 supabase/55_commute_move.sql과 같게
 // 옛 09시 데이터 다듬기: 모르는 차·반려동물·코스는 버리고, 숫자는 상한. 클리어 = 최고 60초 · 무한 60초 이상 · clears에 있음
+export const CM_MOVE_DEVICES = 3; // 56: 탁구 계정 하나에 옮길 수 있는 옛 기기 수 (같은 기기는 몇 번이든 다시)
+// 56 💰 옛 크레딧 반값 환전: min(링크 크레딧, 옛 서버 크레딧) × 50% 중 이 기기로 아직 안 받은 만큼 · 계정 합쳐 1000까지
+export const CM_MOVE_COIN_MAX = 1000;
+export const cmMoveCoins = (link, srv, devPaid, acctPaid) =>
+  Math.max(Math.min(Math.floor(Math.min(link, srv || 0) * 0.5) - devPaid, CM_MOVE_COIN_MAX - acctPaid), 0);
 const cmNum = (v, hi) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(Math.max(v, 0), hi) : 0);
 export const cmDevOk = (d) => typeof d === 'string' && /^[0-9a-f]{16,64}$/i.test(d);
 export function cmMoveClean(d) {
@@ -71,6 +76,6 @@ export function cmMoveClean(d) {
     if (e >= 60 || b >= 60 || arr(d?.clears).includes(c)) { clears.push(c); best[c] = 60; }
   }
   const st = obj(d?.st), n = (v, hi) => Math.floor(cmNum(v, hi));
-  return { cars, pets, names, time, best, eb, clears,
+  return { cars, pets, names, time, best, eb, clears, cr: Math.floor(cmNum(d?.cr, 1e8)),
     st: { runs: n(st.runs, 1e5), jumps: n(st.jumps, 1e5), quotes: n(st.quotes, 999), slows: n(st.slows, 1e5), ee: n(st.ee, 1e5) } };
 }

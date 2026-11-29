@@ -687,17 +687,24 @@ export function localServer(fn, a) {
         if (nm.length < 2) out = { status: 'bad_name', save: save() };
         else { sv.names[a.p_pet] = nm; out = { status: 'ok', save: save() }; }
       } else out = { status: 'bad' };
-    } else if (fn === 'pingpong_commute_move') { // 55 📦 이사 링크 (2-5): 옛 09시 데이터 합치기 · 옛 랭킹 줄 잇기 · 기기 하나·계정 하나에 한 번
+    } else if (fn === 'pingpong_commute_move') { // 55·56 📦 이사 링크 (2-5): 옛 09시 데이터 합치기 · 옛 랭킹 줄 잇기
       const dev = String(a.p_data?.d || '').toLowerCase();
       db.cmMoves ||= {};
-      const usedBy = db.cmMoves[dev], mine = Object.entries(db.cmMoves).find(([, x]) => x.pid === p.id);
+      // 56: 계정 하나에 기기 3대까지 · 같은 기기는 같은 계정으로 다시 옮기기 가능 · 기기 하나는 계정 하나에만
+      const usedBy = db.cmMoves[dev], again = !!usedBy && usedBy.pid === p.id, nDev = Object.values(db.cmMoves).filter((x) => x.pid === p.id).length;
       if (!['peek', 'go'].includes(a.p_do) || !CM.cmDevOk(dev)) out = { status: 'bad' };
-      else if (usedBy) out = { status: usedBy.pid === p.id ? 'done' : 'used', at: new Date(usedBy.at).toISOString() };
-      else if (mine) out = { status: 'already', at: new Date(mine[1].at).toISOString() };
+      else if (usedBy && !again) out = { status: 'used', at: new Date(usedBy.at).toISOString() };
+      else if (!again && nDev >= CM.CM_MOVE_DEVICES) out = { status: 'full', devices: nDev };
       else {
         const m = CM.cmMoveClean(a.p_data);
+        // 56 💰 옛 크레딧 반값 (옛 서버 크레딧은 db.cmOldCr[기기 ID] — 로컬에선 시험할 때 직접 넣음)
+        db.cmOldCr ||= {};
+        const srv = db.cmOldCr[dev] ?? null, devPaid = again ? usedBy.coins || 0 : 0;
+        const acctPaid = Object.values(db.cmMoves).filter((x) => x.pid === p.id).reduce((t, x) => t + (x.coins || 0), 0);
+        const give = CM.cmMoveCoins(m.cr, srv, devPaid, acctPaid);
+        const credit = (paid) => ({ give, link: m.cr, srv, paid, max: CM.CM_MOVE_COIN_MAX });
         const oldTop = db.cmTop.filter((x) => x.dev === dev), oldFame = db.cmFame.filter((x) => x.dev === dev);
-        if (a.p_do === 'peek') out = { status: 'ok', data: m, top: oldTop.length, fame: oldFame.length };
+        if (a.p_do === 'peek') out = { status: 'ok', data: m, again, devices: nDev, credit: credit(acctPaid), top: oldTop.length, fame: oldFame.length };
         else {
           sv.cars.push(...m.cars.filter((x) => !sv.cars.includes(x)));
           sv.pets.push(...m.pets.filter((x) => !sv.pets.includes(x)));
@@ -725,8 +732,9 @@ export function localServer(fn, a) {
             }
             if (!sv.clears.includes(o.course)) { sv.clears.push(o.course); sv.best[o.course] = 60; if (o.course === 'morning') sv.st.mclear = true; }
           }
-          db.cmMoves[dev] = { pid: p.id, at: now, data: m };
-          out = { status: 'ok', top: oldTop.length, fame: oldFame.length, ach: cmGrant([]), player: pj(p), save: save() };
+          db.cmMoves[dev] = { pid: p.id, at: now, data: m, coins: devPaid + give };
+          p.coins = (p.coins || 0) + give;
+          out = { status: 'ok', again, devices: nDev + (again ? 0 : 1), credit: credit(acctPaid + give), top: oldTop.length, fame: oldFame.length, ach: cmGrant([]), player: pj(p), save: save() };
         }
       }
     } else out = { status: 'bad' };

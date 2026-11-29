@@ -155,17 +155,28 @@
     // 55(2-5): 📦 옛 09시에서 이사 — 광장이 이사 링크를 받아 두었으면 확인 창 (옮기기·합치기는 서버가)
     const COURSE = { morning: '출근길', evening: '퇴근길', night: '소풍길' };
     let moveAsked = false;
+    // 💰 옛 크레딧 반값 환전 줄 (56): give = 이번에 받을 코인 · srv = 옛 서버에 남은 이 기기 크레딧(null = 아직 못 찾음)
+    function creditLine(c, again) {
+        if (!c || !(c.link > 0)) return '';
+        const box = t => `<span class="text-yellow-300 font-bold">💰 ${t}</span><br>`;
+        if (c.srv == null) return box('크레딧 환전은 옛 서버 기록을 아직 못 찾았어요') + '<span class="text-gray-400 text-xs">기록이 들어오면 다시 옮겨서 받을 수 있어요</span><br>';
+        if (c.give > 0) {
+            const base = Math.min(c.link, c.srv);
+            return box(`크레딧 ${base.toLocaleString()} → 🪙 ${c.give.toLocaleString()}코인`)
+                + (c.paid + c.give >= c.max || c.give < Math.floor(base / 2) ? `<span class="text-gray-400 text-xs">(반값 · 계정 하나에 ${c.max}코인까지${again ? ' · 전에 받은 만큼 빼고' : ''})</span><br>` : '');
+        }
+        return box(c.paid >= c.max ? `크레딧 환전은 이미 ${c.max}코인을 다 받았어요` : again ? '이 기기 크레딧은 이미 받았어요' : '바꿀 크레딧이 없어요');
+    }
     async function moveCheck() {
         if (moveAsked || !api || !S.acct || !api.movePending || !api.movePending()) return;
         moveAsked = true;
         let r = null;
         try { r = await api.movePeek(); } catch (e) {}
         const st = r && r.status;
-        if (st === 'done' || st === 'used' || st === 'already' || st === 'bad') {
+        if (st === 'used' || st === 'full' || st === 'bad') {
             api.moveLater();
-            showToast(st === 'done' ? '📦 이 데이터는 이미 이 계정으로 옮겼어요'
-                : st === 'used' ? '📦 이 데이터는 이미 다른 탁구 계정으로 옮겼어요'
-                : st === 'already' ? '📦 이 계정은 이미 이사를 한 번 받았어요'
+            showToast(st === 'used' ? '📦 이 기기 데이터는 이미 다른 탁구 계정으로 옮겼어요'
+                : st === 'full' ? '📦 이 계정에는 이미 기기 3대를 옮겼어요 (옮긴 기기는 다시 옮길 수 있어요)'
                 : '📦 이사 데이터가 깨졌어요. 옛 09시에서 다시 눌러 주세요');
             return;
         }
@@ -178,10 +189,14 @@
             r.top ? `😭 TOP 10 기록 ${r.top}개` : '', r.fame ? `👑 명예의 전당 ${r.fame}개` : ''
         ].filter(Boolean);
         document.getElementById('moveBody').innerHTML =
-            `옛 09시 기록을 탁구 계정 <b class="text-yellow-300">${esc(S.me.nick)}</b>에 합쳐요.<br>`
+            (r.again ? '전에 옮긴 이 기기의 <b>새 기록</b>을 다시 합쳐요.<br>' : '')
+            + `옛 09시 기록을 탁구 계정 <b class="text-yellow-300">${esc(S.me.nick)}</b>에 합쳐요.<br>`
             + (parts.length ? parts.join(' · ') + '<br>' : '')
+            + creditLine(r.credit, r.again)
             + '<span class="text-gray-400 text-xs">최고 기록·무한 기록·반려동물 이름·입양 조건 기록도 같이 (이미 있는 건 더 좋은 쪽으로)</span>';
-        document.getElementById('moveWarn').innerHTML = '⚠️ 이 계정에 옮기면 다른 계정으로는 다시 못 옮겨요.<br>크레딧은 옮기지 않아요 (이제 탁구 코인을 써요).';
+        document.getElementById('moveWarn').innerHTML = '⚠️ 이 기기 데이터는 이 계정에만 들어가요 (다른 계정으로는 못 옮겨요).<br>'
+            + (r.again ? '' : `기기는 3대까지 옮길 수 있어요 — 이번이 ${(r.devices || 0) + 1}번째 (휴대폰 등 다른 기기도 나중에 더 옮겨도 돼요).<br>`)
+            + '크레딧은 반값으로 탁구 코인이 돼요 (계정 하나에 1000코인까지).';
         const modal = document.getElementById('moveModal'), go = document.getElementById('moveGo'), later = document.getElementById('moveLater');
         go.disabled = false; go.textContent = '옮기기';
         later.onclick = () => { modal.classList.add('hidden'); api.moveLater(); showToast('📦 옛 09시에서 📦 이사하기를 다시 누르면 언제든 옮길 수 있어요'); };
@@ -189,13 +204,13 @@
             go.disabled = true; go.textContent = '옮기는 중…';
             let x = null;
             try { x = await api.moveGo(); } catch (e) {}
-            if (!x || !['ok', 'done', 'used', 'already', 'bad'].includes(x.status)) { go.disabled = false; go.textContent = '다시 시도'; showToast('📦 옮기지 못했어요 (연결 확인)'); return; }
+            if (!x || !['ok', 'used', 'full', 'bad'].includes(x.status)) { go.disabled = false; go.textContent = '다시 시도'; showToast('📦 옮기지 못했어요 (연결 확인)'); return; }
             modal.classList.add('hidden');
             if (x.save || x.player) S.apply(x.save, x.player ? x.player.coins : null);
-            showToast(x.status === 'ok' ? '📦 이사 끝! 옛 09시 차·반려동물·기록이 탁구 계정으로 왔어요'
-                : x.status === 'done' ? '📦 이미 이 계정으로 옮겼어요'
+            const plus = x.credit && x.credit.give > 0 ? ` · 🪙 +${x.credit.give}` : '';
+            showToast(x.status === 'ok' ? (x.again ? '📦 새 기록까지 다시 합쳤어요!' : '📦 이사 끝! 옛 09시 차·반려동물·기록이 왔어요') + plus
                 : x.status === 'used' ? '📦 이미 다른 탁구 계정으로 옮긴 데이터예요'
-                : x.status === 'already' ? '📦 이 계정은 이미 이사를 한 번 받았어요' : '📦 이사 데이터가 깨졌어요');
+                : x.status === 'full' ? '📦 이 계정에는 이미 기기 3대를 옮겼어요' : '📦 이사 데이터가 깨졌어요');
             setTimeout(() => S.ach(x.ach), 1800);   // 이사 끝 알림을 먼저 보이고 업적
         };
         modal.classList.remove('hidden');
