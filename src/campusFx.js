@@ -165,5 +165,6 @@ export function addLampGlow(lampGroup, headY = 4.15, headX = 0) {
   halo.material = halo.material.clone(); halo.material.opacity = 0; halo.position.set(headX, headY, 0);
   pool.userData.keep = halo.userData.keep = true; // 무료 모델로 바꿔도 숨기지 않음
   lampGroup.add(pool, halo);
+  lampGroup.userData.lampHead = halo; // 밤 빛 점(plazaDust.js)이 전구 둘레를 맴돎
   lampGroup.userData.nightFx = (night) => { pool.material.opacity = night; halo.material.opacity = night * 0.95; pool.visible = halo.visible = night > 0.01; };
 }
