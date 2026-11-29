@@ -51,3 +51,26 @@ export function cmFameName(raw) {
   return CM_BAD.some((w) => flat.includes(w)) ? null : n;
 }
 export const CM_RENAME_MS = 30 * 60e3; // 이름을 남긴 뒤·무한 신기록 뒤 30분 동안 이름 바꾸기
+
+// 55 📦 이사 링크 (2-5) — 서버 supabase/55_commute_move.sql과 같게
+// 옛 09시 데이터 다듬기: 모르는 차·반려동물·코스는 버리고, 숫자는 상한. 클리어 = 최고 60초 · 무한 60초 이상 · clears에 있음
+const cmNum = (v, hi) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(Math.max(v, 0), hi) : 0);
+export const cmDevOk = (d) => typeof d === 'string' && /^[0-9a-f]{16,64}$/i.test(d);
+export function cmMoveClean(d) {
+  const arr = (x) => (Array.isArray(x) ? x : []);
+  const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+  const cars = [...new Set(arr(d?.cars).filter((x) => CM_CARS.includes(x)))];
+  const pets = [...new Set(arr(d?.pets).filter((x) => CM_PETS.includes(x)))];
+  const names = {}, time = {}, best = {}, eb = {}, clears = [];
+  for (const [k, v] of Object.entries(obj(d?.names))) { const n = cmCleanName(v); if (pets.includes(k) && n.length >= 2) names[k] = n; }
+  for (const [k, v] of Object.entries(obj(d?.time))) { const t = Math.round(cmNum(v, 1e6) * 10) / 10; if (pets.includes(k) && t > 0) time[k] = t; }
+  for (const c of CM_COURSES) {
+    const b = Math.floor(cmNum(obj(d?.best)[c], 60) * 10) / 10, e = Math.floor(cmNum(obj(d?.eb)[c], 3600) * 10) / 10;
+    if (b > 0) best[c] = b;
+    if (e >= 60) eb[c] = e;
+    if (e >= 60 || b >= 60 || arr(d?.clears).includes(c)) { clears.push(c); best[c] = 60; }
+  }
+  const st = obj(d?.st), n = (v, hi) => Math.floor(cmNum(v, hi));
+  return { cars, pets, names, time, best, eb, clears,
+    st: { runs: n(st.runs, 1e5), jumps: n(st.jumps, 1e5), quotes: n(st.quotes, 999), slows: n(st.slows, 1e5), ee: n(st.ee, 1e5) } };
+}

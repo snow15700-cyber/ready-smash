@@ -687,6 +687,48 @@ export function localServer(fn, a) {
         if (nm.length < 2) out = { status: 'bad_name', save: save() };
         else { sv.names[a.p_pet] = nm; out = { status: 'ok', save: save() }; }
       } else out = { status: 'bad' };
+    } else if (fn === 'pingpong_commute_move') { // 55 📦 이사 링크 (2-5): 옛 09시 데이터 합치기 · 옛 랭킹 줄 잇기 · 기기 하나·계정 하나에 한 번
+      const dev = String(a.p_data?.d || '').toLowerCase();
+      db.cmMoves ||= {};
+      const usedBy = db.cmMoves[dev], mine = Object.entries(db.cmMoves).find(([, x]) => x.pid === p.id);
+      if (!['peek', 'go'].includes(a.p_do) || !CM.cmDevOk(dev)) out = { status: 'bad' };
+      else if (usedBy) out = { status: usedBy.pid === p.id ? 'done' : 'used', at: new Date(usedBy.at).toISOString() };
+      else if (mine) out = { status: 'already', at: new Date(mine[1].at).toISOString() };
+      else {
+        const m = CM.cmMoveClean(a.p_data);
+        const oldTop = db.cmTop.filter((x) => x.dev === dev), oldFame = db.cmFame.filter((x) => x.dev === dev);
+        if (a.p_do === 'peek') out = { status: 'ok', data: m, top: oldTop.length, fame: oldFame.length };
+        else {
+          sv.cars.push(...m.cars.filter((x) => !sv.cars.includes(x)));
+          sv.pets.push(...m.pets.filter((x) => !sv.pets.includes(x)));
+          sv.names = { ...m.names, ...sv.names };
+          for (const [k, t] of Object.entries(m.time)) sv.time[k] = Math.max(t, sv.time[k] || 0);
+          sv.best ||= {}; sv.eb ||= {}; sv.clears ||= [];
+          for (const [k, t] of Object.entries(m.best)) sv.best[k] = Math.max(t, sv.best[k] || 0);
+          for (const [k, t] of Object.entries(m.eb)) sv.eb[k] = Math.max(t, sv.eb[k] || 0);
+          for (const c of m.clears) if (!sv.clears.includes(c)) sv.clears.push(c);
+          sv.runs = Math.max(sv.runs || 0, m.st.runs);
+          for (const k of ['jumps', 'quotes', 'slows', 'ee']) sv.st[k] = Math.max(sv.st[k], m.st[k]);
+          sv.st.mclear ||= sv.clears.includes('morning');
+          for (const o of oldTop) { // 같은 코스에 둘이면 더 좋은 쪽만
+            const t = db.cmTop.find((x) => x.course === o.course && x.pid === p.id);
+            if (!t) Object.assign(o, { pid: p.id, dev: null, nick: null, tag: null });
+            else { if (o.secs > t.secs) Object.assign(t, { secs: o.secs, car: o.car, at: o.at }); db.cmTop.splice(db.cmTop.indexOf(o), 1); }
+          }
+          for (const o of oldFame) {
+            const f = db.cmFame.find((x) => x.course === o.course && x.pid === p.id);
+            if (!f) Object.assign(o, { pid: p.id, dev: null, nick: null, tag: null });
+            else {
+              const better = (o.eb || 0) > (f.eb || 0);
+              Object.assign(f, { name: o.name, clearedAt: Math.min(f.clearedAt, o.clearedAt) }, better ? { eb: o.eb, ebAt: o.ebAt, car: o.car } : {});
+              db.cmFame.splice(db.cmFame.indexOf(o), 1);
+            }
+            if (!sv.clears.includes(o.course)) { sv.clears.push(o.course); sv.best[o.course] = 60; if (o.course === 'morning') sv.st.mclear = true; }
+          }
+          db.cmMoves[dev] = { pid: p.id, at: now, data: m };
+          out = { status: 'ok', top: oldTop.length, fame: oldFame.length, ach: cmGrant([]), player: pj(p), save: save() };
+        }
+      }
     } else out = { status: 'bad' };
   } else if (fn === 'pingpong_ai_start') {
     const p = me();

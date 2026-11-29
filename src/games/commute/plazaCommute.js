@@ -5,11 +5,11 @@
 //  · 09시 게임 코드는 탁구 코드와 안 섞음(three r128 그대로, /until09/ 주소로 따로 열어도 됨)
 //  · 2-1(commute.md 6장): 덮개 안의 09시 게임이 window.parent.smashCommute로 탁구 계정·코인 서버를 부름 (같은 주소라 바로 닿음)
 import * as THREE from 'three';
-import { account, commuteMe, commuteStart, commuteFinish, commuteGacha, commuteAdopt, commutePet, commuteBoard, commuteFameJoin, commuteFameRename } from '../../account.js';
+import { account, commuteMe, commuteStart, commuteFinish, commuteGacha, commuteAdopt, commutePet, commuteBoard, commuteFameJoin, commuteFameRename, commuteMove } from '../../account.js';
 import { renderMe } from '../../ui/login.js';
 import { gotAch } from '../../ui/titles.js';
 import { ACH } from '../../achievements.js';
-import { CM_COURSES, CM_COURSE_NAME } from './rules.js';
+import { CM_COURSES, CM_COURSE_NAME, cmDevOk } from './rules.js';
 import { PARKING } from '../../campusLayout.js';
 import { hud } from '../../ui/hud.js';
 import { plazaApi, registerAddon } from '../../ui/plazaAddons.js';
@@ -83,7 +83,42 @@ function makeSign() {
   };
   return sp;
 }
+// 55 📦 이사 링크 (commute.md 6장 2-5): 옛 09시 사이트 '📦 이사하기' → /?cm_move=<옛 저장 데이터(JSON → UTF-8 → base64url)>
+//  · 주소에서 꺼내 이 탭에 보관(sessionStorage)하고 주소창에서는 지움 → 광장에서 로그인돼 있으면 09시 덮개를 저절로 열고, 09시 안 확인 창(smash-link.js)
+//  · 옮기기는 서버가 다듬고 합침(supabase/55) — 여기서는 넘겨 주기만
+const MOVE_KEY = 'smash-cm-move';
+let moveData; // undefined = 아직 안 읽음 · null = 없음
+let moveBroken = false; // 링크가 깨졌으면 광장이 보일 때 한 번 알림
+function readMoveLink() {
+  try {
+    const u = new URL(location.href), raw = u.searchParams.get('cm_move');
+    if (!raw) return;
+    u.searchParams.delete('cm_move');
+    history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+    const b = atob(raw.replace(/-/g, '+').replace(/_/g, '/'));
+    const d = JSON.parse(new TextDecoder().decode(Uint8Array.from(b, (c) => c.charCodeAt(0))));
+    if (d && cmDevOk(d.d)) { moveData = d; try { sessionStorage.setItem(MOVE_KEY, JSON.stringify(d)); } catch {} }
+    else moveBroken = true;
+  } catch { moveBroken = true; }
+}
+readMoveLink();
+const movePending = () => { if (moveData === undefined) { try { moveData = JSON.parse(sessionStorage.getItem(MOVE_KEY) || 'null'); } catch { moveData = null; } } return moveData; };
+const moveDrop = () => { moveData = null; try { sessionStorage.removeItem(MOVE_KEY); } catch {} };
+let moveOpened = false, moveGuestSaid = false;
+function moveFrame() {
+  if (moveBroken) { moveBroken = false; hud.toast('📦 이사 링크가 깨졌어요. 옛 09시에서 다시 눌러 주세요', 3200); }
+  if (moveOpened || cover || !movePending()) return;
+  if (!account.loggedIn) {
+    if (!moveGuestSaid) { moveGuestSaid = true; hud.toast('📦 옛 09시 데이터가 왔어요! 로그인하면 옮길 수 있어요', 3600); }
+    return;
+  }
+  moveOpened = true;
+  hud.toast('📦 옛 09시 데이터를 옮기러 출근길로!', 1400);
+  open();
+}
+
 function frame() {
+  moveFrame();
   const view = plazaApi.view;
   if (!view) return;
   if (!sign) { sign = makeSign(); view.root.add(sign); }
@@ -136,6 +171,17 @@ window.smashCommute = {
   async board(course) { return plain(await commuteBoard(course)); },
   async fameJoin(course, name) { return plain(await commuteFameJoin(course, name)); },
   async fameRename(course, name) { return plain(await commuteFameRename(course, name)); },
+  // 55 📦 이사 링크: 기다리는 데이터가 있나 · 미리 보기 · 옮기기 · 나중에(이 탭에서 다시 안 물음) / 끝났으면 버림
+  movePending: () => (account.loggedIn && movePending() ? true : false),
+  async movePeek() { const d = movePending(); return d ? plain(await commuteMove('peek', d)) : { status: 'none' }; },
+  async moveGo() {
+    const d = movePending();
+    if (!d) return { status: 'none' };
+    const r = await commuteMove('go', d);
+    if (['ok', 'done', 'used', 'already', 'bad'].includes(r.status)) moveDrop();
+    return { ...coinsChanged(r), ach: withAch(r.ach) };
+  },
+  moveLater() { moveDrop(); },
 };
 // 다른 사람이 보낸 소식 → '🚗 ○○님이 퇴근길을 처음 클리어했어요!' · '⏰ ○○님 출근길 무한모드 98.3초 신기록!'
 const lastNews = new Map();

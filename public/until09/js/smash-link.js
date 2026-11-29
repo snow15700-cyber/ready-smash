@@ -1,4 +1,4 @@
-/* 🏓 '준비하시고, 스매시!' 탁구 계정 잇기 (ready-smash docs/dev/commute.md 6장 — 2-1 코인 · 2-2 차·반려동물 · 2-4 랭킹·명예의 전당)
+/* 🏓 '준비하시고, 스매시!' 탁구 계정 잇기 (ready-smash docs/dev/commute.md 6장 — 2-1 코인 · 2-2 차·반려동물 · 2-4 랭킹·명예의 전당 · 2-5 이사 링크)
    광장 🚗 주차장의 덮개(iframe) 안에서 열리면, 탁구 광장 페이지(window.parent)의 smashCommute로 탁구 계정·서버를 부른다.
    (같은 주소라 바로 닿음 · /until09/를 따로 열면 탁구 계정과 안 이어짐 = 손님)
    · 판 시작 → 서버 판 번호 · 판 끝 → 서버가 버틴 초를 확인해 탁구 코인 (2초에 1, 60초까지 = 최대 30, 하루 1000까지)
@@ -151,6 +151,57 @@
             pill();
         }).catch(() => show('받지 못했어요 (연결 확인)'));
     };
+
+    // 55(2-5): 📦 옛 09시에서 이사 — 광장이 이사 링크를 받아 두었으면 확인 창 (옮기기·합치기는 서버가)
+    const COURSE = { morning: '출근길', evening: '퇴근길', night: '소풍길' };
+    let moveAsked = false;
+    async function moveCheck() {
+        if (moveAsked || !api || !S.acct || !api.movePending || !api.movePending()) return;
+        moveAsked = true;
+        let r = null;
+        try { r = await api.movePeek(); } catch (e) {}
+        const st = r && r.status;
+        if (st === 'done' || st === 'used' || st === 'already' || st === 'bad') {
+            api.moveLater();
+            showToast(st === 'done' ? '📦 이 데이터는 이미 이 계정으로 옮겼어요'
+                : st === 'used' ? '📦 이 데이터는 이미 다른 탁구 계정으로 옮겼어요'
+                : st === 'already' ? '📦 이 계정은 이미 이사를 한 번 받았어요'
+                : '📦 이사 데이터가 깨졌어요. 옛 09시에서 다시 눌러 주세요');
+            return;
+        }
+        if (st !== 'ok') { moveAsked = false; showToast('📦 서버에 닿지 않아요. 잠시 뒤 다시 열어 주세요'); return; }
+        const d = r.data || {}, cars = (d.cars || []).filter(c => c !== 'roadster'), pets = (d.pets || []).filter(p => p !== 'corgi');
+        const clears = (d.clears || []).map(c => COURSE[c]).filter(Boolean);
+        const parts = [
+            cars.length ? `🚗 차 ${cars.length}대` : '', pets.length ? `🐾 반려동물 ${pets.length}마리` : '',
+            clears.length ? `🏁 클리어 ${clears.join('·')}` : '',
+            r.top ? `😭 TOP 10 기록 ${r.top}개` : '', r.fame ? `👑 명예의 전당 ${r.fame}개` : ''
+        ].filter(Boolean);
+        document.getElementById('moveBody').innerHTML =
+            `옛 09시 기록을 탁구 계정 <b class="text-yellow-300">${esc(S.me.nick)}</b>에 합쳐요.<br>`
+            + (parts.length ? parts.join(' · ') + '<br>' : '')
+            + '<span class="text-gray-400 text-xs">최고 기록·무한 기록·반려동물 이름·입양 조건 기록도 같이 (이미 있는 건 더 좋은 쪽으로)</span>';
+        document.getElementById('moveWarn').innerHTML = '⚠️ 이 계정에 옮기면 다른 계정으로는 다시 못 옮겨요.<br>크레딧은 옮기지 않아요 (이제 탁구 코인을 써요).';
+        const modal = document.getElementById('moveModal'), go = document.getElementById('moveGo'), later = document.getElementById('moveLater');
+        go.disabled = false; go.textContent = '옮기기';
+        later.onclick = () => { modal.classList.add('hidden'); api.moveLater(); showToast('📦 옛 09시에서 📦 이사하기를 다시 누르면 언제든 옮길 수 있어요'); };
+        go.onclick = async () => {
+            go.disabled = true; go.textContent = '옮기는 중…';
+            let x = null;
+            try { x = await api.moveGo(); } catch (e) {}
+            if (!x || !['ok', 'done', 'used', 'already', 'bad'].includes(x.status)) { go.disabled = false; go.textContent = '다시 시도'; showToast('📦 옮기지 못했어요 (연결 확인)'); return; }
+            modal.classList.add('hidden');
+            if (x.save || x.player) S.apply(x.save, x.player ? x.player.coins : null);
+            showToast(x.status === 'ok' ? '📦 이사 끝! 옛 09시 차·반려동물·기록이 탁구 계정으로 왔어요'
+                : x.status === 'done' ? '📦 이미 이 계정으로 옮겼어요'
+                : x.status === 'used' ? '📦 이미 다른 탁구 계정으로 옮긴 데이터예요'
+                : x.status === 'already' ? '📦 이 계정은 이미 이사를 한 번 받았어요' : '📦 이사 데이터가 깨졌어요');
+            setTimeout(() => S.ach(x.ach), 1800);   // 이사 끝 알림을 먼저 보이고 업적
+        };
+        modal.classList.remove('hidden');
+    }
+    const refresh0 = S.refresh;
+    S.refresh = async function () { await refresh0(); moveCheck(); };
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', S.refresh); else S.refresh();
     document.addEventListener('visibilitychange', () => { if (!document.hidden) S.refresh(); });

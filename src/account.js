@@ -453,6 +453,12 @@ export async function commuteFameJoin(course, name) {
   if (!account.loggedIn) return { status: 'guest' };
   return call('pingpong_commute_fame_join', { p_token: token(), p_course: course, p_name: name });
 }
+// 55 📦 이사 링크 (commute.md 6장 2-5) — what 'peek'(옮겨질 것 보기) | 'go'(옮기기)
+//   { status: ok | done(이 계정에 이미 옮김) | used(다른 계정에 옮김) | already(이 계정은 이미 다른 데이터를 받음) | bad, data, top, fame, ach, save }
+export async function commuteMove(what, data) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeCm(await call('pingpong_commute_move', { p_token: token(), p_do: what, p_data: data }));
+}
 export async function commuteFameRename(course, name) {
   if (!account.loggedIn) return { status: 'guest' };
   return call('pingpong_commute_fame_rename', { p_token: token(), p_course: course, p_name: name });
