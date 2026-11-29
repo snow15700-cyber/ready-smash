@@ -354,6 +354,13 @@ export async function fishSell(id = null, q = null) {
   setFishDay(r);
   return r;
 }
+// 🚚🥤 광장 음식 (49_plaza_food.sql, plaza.md 10장): 서버가 값을 빼고 효과·끝나는 시각을 적음. 결과 { status: ok | coins | busy | bad_item | guest, lucky, left(초) }
+export async function plazaBuy(item) {
+  if (!account.loggedIn) return { status: 'guest' };
+  const r = await call('pingpong_plaza_buy', { p_token: token(), p_item: item });
+  if (r.player) account.player = { ...EMPTY_STATS, ...r.player };
+  return r;
+}
 // 🐱 고양이 (37_cats.sql, docs/dev/cats.md). account.cats = { id: { pts, readyAt(이 PC 시각 ms) } } · null = 모름
 function setCats(list) {
   if (!Array.isArray(list)) return;
@@ -390,4 +397,69 @@ export async function fishDex() {
 export async function getFishRank(kind) {
   const r = await call('pingpong_fish_rank', { p_kind: kind });
   return Array.isArray(r) ? r : null;
+}
+
+/* ───────── 🚗 09시까지 출근하세요 → 탁구 코인 (supabase/51_commute_coins.sql, commute.md 6장) ───────── */
+// account.cmDay = { coins: 오늘 받은 09시 코인, cap: 하루 상한 }
+account.cmDay = null;
+// account.cmSave = { cars, pets, pet, names, time, st } — 09시 차·반려동물 (52)
+account.cmSave = null;
+const takeCm = (r) => {
+  if (r.player) account.player = { ...EMPTY_STATS, ...r.player };
+  if (r.day_max) account.cmDay = { coins: r.day_coins || 0, cap: r.day_max };
+  if (r.save) account.cmSave = r.save;
+  return r;
+};
+export async function commuteMe() {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeCm(await call('pingpong_commute_me', { p_token: token() }));
+}
+// 판 시작: { status: ok, run } — 코스 morning|evening|night, 모드 normal|endless, 차 id
+export async function commuteStart(course, mode, car, pet) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return call('pingpong_commute_start', { p_token: token(), p_course: course, p_mode: mode, p_car: car, p_pet: pet || null });
+}
+// 판 끝: { status: ok | done | none, secs(서버가 인정한 초), coins, day_coins, day_max, capped }
+// stat = { j: 이번 판 점프, sl: 감속, q: 새로 본 대사 수 } (52, 서버가 판마다 상한)
+export async function commuteFinish(run, secs, stat = {}) {
+  if (!account.loggedIn || !run) return { status: 'guest' };
+  return takeCm(await call('pingpong_commute_finish', { p_token: token(), p_run: run, p_secs: Math.floor(secs * 10) / 10, p_stat: stat }));
+}
+// 52: 차 뽑기 { status: ok | coins | all, car, new, refund } · 입양 { status: ok | coins | owned, price } · 태우기·이름
+// 53: 🚗 오늘의 출근왕 (전광판) — { nick, course, mode, secs } 또는 null
+export async function commuteToday() {
+  const r = await call('pingpong_commute_today', {});
+  return r && r.nick ? r : null;
+}
+export async function commuteGacha() {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeCm(await call('pingpong_commute_gacha', { p_token: token() }));
+}
+export async function commuteAdopt(pet) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeCm(await call('pingpong_commute_adopt', { p_token: token(), p_pet: pet }));
+}
+export async function commutePet(what, pet, name = null) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeCm(await call('pingpong_commute_pet', { p_token: token(), p_do: what, p_pet: pet ?? null, p_name: name }));
+}
+// 54 🏆 09시 랭킹·명예의 전당 (commute.md 6장 2-4) — 코스 하나의 TOP 10 · 명예의 전당 · 내 순위 (손님도 볼 수 있음)
+export async function commuteBoard(course) {
+  const r = await call('pingpong_commute_board', { p_token: account.loggedIn ? token() : null, p_course: course });
+  return r && r.status === 'ok' ? r : null;
+}
+// 명예의 전당 이름 남기기 { status: ok | exists | not_cleared | bad_name } · 바꾸기 { status: ok | late | bad_name }
+export async function commuteFameJoin(course, name) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return call('pingpong_commute_fame_join', { p_token: token(), p_course: course, p_name: name });
+}
+// 55 📦 이사 링크 (commute.md 6장 2-5) — what 'peek'(옮겨질 것 보기) | 'go'(옮기기)
+//   { status: ok | used(이 기기는 다른 계정에 옮김) | full(이 계정에 이미 기기 3대, 56) | bad, again(같은 기기 다시), devices, data, top, fame, ach, save }
+export async function commuteMove(what, data) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeCm(await call('pingpong_commute_move', { p_token: token(), p_do: what, p_data: data }));
+}
+export async function commuteFameRename(course, name) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return call('pingpong_commute_fame_rename', { p_token: token(), p_course: course, p_name: name });
 }

@@ -1,5 +1,6 @@
 // 🐟 도감 (fishing.md 9장): 잡은 종·잡은 수·가장 큰 cm. 못 잡은 칸 = 검은 그림자 + 조건 아이콘. 물고기·잡동사니 탭.
 // 2단계 시안: 이 브라우저(localStorage)에만 기록. 서버·명예의 전당으로 옮기기는 3~4단계.
+import { watchIcons } from '../../emojiIcons.js';
 import * as THREE from 'three';
 import { GRADE } from './data.js';
 import { COND, JUNK, SPECIES } from './rules.js';
@@ -89,7 +90,7 @@ function build() {
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   el = document.createElement('div'); el.id = 'dex';
   el.innerHTML = `<div class="box"><div class="top"><h3>📖 도감<small></small></h3><div class="tabs"><button data-t="fish">🐟 물고기</button> <button data-t="junk">🥾 잡동사니</button></div><button class="x">✕</button></div><div class="grid"></div></div>`;
-  document.body.appendChild(el);
+  document.body.appendChild(el); watchIcons(el);
   for (const ev of ['pointerdown', 'pointerup', 'keydown']) el.addEventListener(ev, (e) => e.stopPropagation());
   el.addEventListener('click', (e) => {
     if (e.target === el || e.target.closest('.x')) return closeDex();

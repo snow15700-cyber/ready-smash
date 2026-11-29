@@ -1,0 +1,298 @@
+// 🚗 광장 주차장 → '09시까지 출근하세요' (docs/dev/commute.md 3장, 사용자 확정 11/29)
+// 2층 주차 빌딩(src/games/commute/parkingLot.js)을 누르면 정산소 앞까지 걸어가서, 같은 화면에 09시 게임(public/until09/)을 '덮개'(iframe)로 띄운다.
+//  · 광장 페이지는 떠나지 않음 → 광장 채널에 남아 내 상태 칸 'cm'(1 = 출근 중)을 알리고, 다른 사람 화면엔 주차 빌딩 위 '🚗 n명 출근 중' 말풍선
+//  · 덮개가 있는 동안 광장 3D는 그리지 않음(main.js: body.cover-on) · 09시 로비 '🏓 광장으로 돌아가기'가 postMessage → 덮개 걷기 → 주차장 앞 그 자리
+//  · 09시 게임 코드는 탁구 코드와 안 섞음(three r128 그대로, /until09/ 주소로 따로 열어도 됨)
+//  · 2-1(commute.md 6장): 덮개 안의 09시 게임이 window.parent.smashCommute로 탁구 계정·코인 서버를 부름 (같은 주소라 바로 닿음)
+import { watchIcons } from '../../emojiIcons.js';
+import * as THREE from 'three';
+import { account, commuteMe, commuteStart, commuteFinish, commuteGacha, commuteAdopt, commutePet, commuteBoard, commuteFameJoin, commuteFameRename, commuteMove } from '../../account.js';
+import { renderMe } from '../../ui/login.js';
+import { gotAch } from '../../ui/titles.js';
+import { ACH } from '../../achievements.js';
+import { CM_COURSES, CM_COURSE_NAME, cmDevOk } from './rules.js';
+import { PARKING } from '../../campusLayout.js';
+import { hud } from '../../ui/hud.js';
+import { esc } from '../../ui/state.js';
+import { playUI } from '../../audio.js';
+import { plazaApi, registerAddon } from '../../ui/plazaAddons.js';
+
+export const UNTIL09_URL = '/until09/';
+let cover = null; // 덮개 (iframe을 담은 div) — 있으면 '출근 중'
+
+function open() {
+  if (cover) return;
+  cover = document.createElement('div');
+  cover.id = 'commute-cover';
+  cover.style.cssText = 'position:fixed;inset:0;z-index:200;background:#0b1020;padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0);opacity:0;transition:opacity .35s ease-out';
+  const f = document.createElement('iframe');
+  f.src = UNTIL09_URL;
+  f.title = '09시까지 출근하세요';
+  f.allow = 'autoplay; fullscreen';
+  f.style.cssText = 'display:block;width:100%;height:100%;border:0;background:#0b1020';
+  f.addEventListener('load', () => { try { f.contentWindow.focus(); } catch { f.focus(); } });
+  cover.appendChild(f);
+  document.body.appendChild(cover);
+  requestAnimationFrame(() => { if (cover) cover.style.opacity = '1'; });
+  document.body.classList.add('cover-on'); // main.js: 덮개가 있는 동안 광장 3D를 쉬게
+  plazaApi.sendInfo?.(); // 다른 사람에게 '출근 중'
+  if (account.loggedIn) commuteMe(); // 09시가 뜨기 전에 차·반려동물·오늘 코인을 미리 (2-2)
+}
+function close() {
+  if (!cover) return;
+  const c = cover;
+  cover = null;
+  document.body.classList.remove('cover-on');
+  c.style.opacity = '0';
+  setTimeout(() => c.remove(), 350);
+  plazaApi.sendInfo?.();
+  hud.toast('🏓 광장으로 돌아왔어요', 1400);
+  if (achLater.length) { const n = achLater.splice(0); setTimeout(() => gotAch({ status: 'ok', new: n }), 900); } // 덮개 동안 깬 업적은 광장에서 '🏅 업적 달성!'
+}
+addEventListener('message', (e) => {
+  if (e.origin === location.origin && e.data?.smash === 'until09-back') close();
+});
+function go() {
+  if (cover) return;
+  hud.toast('🚗 출근길로 출발! 09시까지 출근하세요', 1200);
+  open();
+}
+
+// 주차 빌딩 위 말풍선 '🚗 n명 출근 중' (다른 사람이 덮개를 띄운 동안) — 멀리서도 같은 크기로 보임
+let sign = null, signN = -1;
+function makeSign() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 160;
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, sizeAttenuation: false }));
+  sp.renderOrder = 22;
+  sp.scale.set(0.26, 0.08125, 1);
+  sp.center.set(0.5, 0);
+  sp.position.set(PARKING.x + 4.6, 3.3, PARKING.z); // 입구 위 (가까이서도 화면 안에, 건물에 안 가리게 depthTest 끔)
+  sp.visible = false;
+  sp.draw = (n) => {
+    const g = c.getContext('2d');
+    g.clearRect(0, 0, c.width, c.height);
+    const text = `🚗 ${n}명 출근 중!`;
+    g.font = 'bold 56px Jua, sans-serif';
+    const w = Math.min(490, g.measureText(text).width + 70), h = 96, x = (c.width - w) / 2, y = 20;
+    g.fillStyle = 'rgba(255,243,220,.97)'; g.strokeStyle = '#ff8a3d'; g.lineWidth = 7;
+    g.beginPath(); g.roundRect(x, y, w, h, 34); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(c.width / 2 - 16, y + h - 2); g.lineTo(c.width / 2, c.height - 6); g.lineTo(c.width / 2 + 16, y + h - 2); g.fillStyle = '#ff8a3d'; g.fill();
+    g.fillStyle = '#2b2a33'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(text, c.width / 2, y + h / 2 + 3);
+    tex.needsUpdate = true;
+  };
+  return sp;
+}
+// 55 📦 이사 링크 (commute.md 6장 2-5 · 7장 ①): 옛 09시 사이트 '📦 이사하기' → /?cm_move=<옛 저장 데이터(JSON → UTF-8 → base64url)>
+//  · 주소에서 꺼내 이 탭에 보관(sessionStorage)하고 주소창에서는 지움 → 로그인한 채 광장이 보이면 **광장에서** 확인 창(아래 moveShow)
+//    '09시 닉네임#태그 → 탁구 닉네임' + 옮길 것 + 주의 → [이사 완료!] → 코인·차 도착 + '🚗 주차장으로 가기'(누르면 걸어감, 09시는 안 엶)
+//  · 옮기기는 서버가 다듬고 합침(supabase/55·56) — 여기서는 넘겨 주기만. 닉네임 n·t는 보여 주기만(서버는 안 씀)
+const MOVE_KEY = 'smash-cm-move';
+let moveData; // undefined = 아직 안 읽음 · null = 없음
+let moveBroken = false; // 링크가 깨졌으면 광장이 보일 때 한 번 알림
+function readMoveLink() {
+  try {
+    const u = new URL(location.href), raw = u.searchParams.get('cm_move');
+    if (!raw) return;
+    u.searchParams.delete('cm_move');
+    history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+    const b = atob(raw.replace(/-/g, '+').replace(/_/g, '/'));
+    const d = JSON.parse(new TextDecoder().decode(Uint8Array.from(b, (c) => c.charCodeAt(0))));
+    if (d && cmDevOk(d.d)) { moveData = d; try { sessionStorage.setItem(MOVE_KEY, JSON.stringify(d)); } catch {} }
+    else moveBroken = true;
+  } catch { moveBroken = true; }
+}
+readMoveLink();
+const movePending = () => { if (moveData === undefined) { try { moveData = JSON.parse(sessionStorage.getItem(MOVE_KEY) || 'null'); } catch { moveData = null; } } return moveData; };
+const moveDrop = () => { moveData = null; try { sessionStorage.removeItem(MOVE_KEY); } catch {} };
+let moveBusy = false, moveWait = 0, moveGuestSaid = false, moveSeen = 0, moveBox = null;
+function moveFrame() {
+  if (moveBroken) { moveBroken = false; hud.toast('📦 이사 링크가 깨졌어요. 옛 09시에서 다시 눌러 주세요', 3200); }
+  if (moveBusy || moveBox || cover || !movePending()) { moveSeen = 0; return; }
+  if (!account.loggedIn) {
+    if (!moveGuestSaid) { moveGuestSaid = true; hud.toast('📦 옛 09시 짐이 도착했어요! 로그인하면 옮길 수 있어요', 3600); }
+    return;
+  }
+  const now = performance.now();
+  if (now < moveWait || document.querySelector('.howto-pop:not(.hidden)')) { moveSeen = 0; return; } // '치는 방법'·업데이트 창이 닫힌 뒤에
+  if (!moveSeen) moveSeen = now;
+  if (now - moveSeen < 900) return; // 광장이 보이고 잠깐 뒤에 (카메라가 내려앉은 뒤)
+  moveAsk();
+}
+// 옛 09시 닉네임 (링크에 담겨 옴 · 보여 주기만) — 없으면(옛 버전 링크) '옛 09시'
+const oldNick = (d) => {
+  const n = String(d?.n ?? '').replace(/\s+/g, ' ').trim().slice(0, 12), t = String(d?.t ?? '').replace(/[^0-9A-Za-z]/g, '').slice(0, 6);
+  return n ? esc(n) + (t ? `<small>#${esc(t)}</small>` : '') : '옛 09시 기록';
+};
+const COURSE_LIST = (cs) => (cs || []).map((c) => CM_COURSE_NAME[c]).filter(Boolean).join('·');
+function creditLine(c, again) {
+  if (!c || !(c.link > 0)) return '';
+  if (c.srv == null) return '<li>💰 크레딧 환전은 옛 서버 기록을 아직 못 찾았어요 <small>(기록이 들어오면 다시 옮겨서 받을 수 있어요)</small></li>';
+  if (c.give > 0) {
+    const base = Math.min(c.link, c.srv);
+    return `<li>💰 크레딧 ${base.toLocaleString()} → <b>🪙 ${c.give.toLocaleString()}코인</b>${c.paid + c.give >= c.max || c.give < Math.floor(base / 2) ? ` <small>(반값 · 계정 하나에 ${c.max}코인까지${again ? ' · 전에 받은 만큼 빼고' : ''})</small>` : ''}</li>`;
+  }
+  return `<li>💰 ${c.paid >= c.max ? `크레딧 환전은 이미 ${c.max}코인을 다 받았어요` : again ? '이 기기 크레딧은 이미 받았어요' : '바꿀 크레딧이 없어요'}</li>`;
+}
+function moveShow(html) {
+  moveBox?.remove();
+  moveBox = document.createElement('div');
+  moveBox.className = 'howto-pop gx cm-move';
+  moveBox.innerHTML = `<div class="howto">${html}</div>`;
+  document.body.appendChild(moveBox); watchIcons(moveBox);
+  return moveBox;
+}
+const moveHide = () => { moveBox?.remove(); moveBox = null; };
+async function moveAsk() {
+  moveBusy = true;
+  let r = null;
+  try { r = await commuteMove('peek', movePending()); } catch {}
+  moveBusy = false;
+  const st = r?.status;
+  if (st === 'used' || st === 'full' || st === 'bad') {
+    moveDrop();
+    hud.toast(st === 'used' ? '📦 이 기기 데이터는 이미 다른 탁구 계정으로 옮겼어요'
+      : st === 'full' ? '📦 이 계정에는 이미 기기 3대를 옮겼어요 (옮긴 기기는 다시 옮길 수 있어요)'
+        : '📦 이사 데이터가 깨졌어요. 옛 09시에서 다시 눌러 주세요', 3600);
+    return;
+  }
+  if (st !== 'ok') { moveWait = performance.now() + 15000; hud.toast('📦 서버에 닿지 않아요. 잠시 뒤 다시 물어볼게요', 2600); return; }
+  const d = r.data || {}, cars = (d.cars || []).filter((c) => c !== 'roadster'), pets = (d.pets || []).filter((p) => p !== 'corgi');
+  const items = [
+    cars.length ? `<li>🚗 차 <b>${cars.length}대</b></li>` : '', pets.length ? `<li>🐾 반려동물 <b>${pets.length}마리</b></li>` : '',
+    creditLine(r.credit, r.again),
+    d.clears?.length ? `<li>🏁 클리어 ${COURSE_LIST(d.clears)}</li>` : '',
+    r.top ? `<li>😭 TOP 10 기록 ${r.top}개</li>` : '', r.fame ? `<li>👑 명예의 전당 ${r.fame}개</li>` : '',
+    '<li>⏱️ 최고 기록·무한 기록·반려동물 이름·입양 조건 기록 <small>(이미 있는 건 더 좋은 쪽으로)</small></li>',
+  ].join('');
+  const box = moveShow(`
+    <b class="howto-title">📦 옛 09시에서 이사 왔어요</b>
+    <p class="cm-move-sub">${r.again ? '전에 옮긴 이 기기의 <b>새 기록</b>을 다시 합쳐요' : "'09시까지 출근하세요'가 광장 🚗 주차장으로 이사했어요!"}</p>
+    <div class="cm-move-who"><span><i>09시 닉네임</i>${oldNick(movePending())}</span><em>→</em><span><i>준비하시고, 스매시!</i>${esc(account.nick || '')}</span></div>
+    <ul class="cm-move-list">${items}</ul>
+    <p class="cm-move-warn">⚠️ 이 기기 데이터는 <b>이 계정에만</b> 들어가요 (다른 계정으로는 못 옮겨요)<br>${r.again ? '' : `기기는 3대까지 — 이번이 ${(r.devices || 0) + 1}번째예요<br>`}크레딧은 반값으로 탁구 코인이 돼요 (계정 하나에 1000코인까지)</p>
+    <button class="big cm-move-go">이사 완료!</button>
+    <button class="cm-move-later">나중에</button>`);
+  const go = box.querySelector('.cm-move-go');
+  box.querySelector('.cm-move-later').onclick = () => {
+    playUI('click'); moveHide(); moveDrop();
+    hud.toast('📦 옛 09시에서 이사하기를 다시 누르면 언제든 옮길 수 있어요', 3000);
+  };
+  go.onclick = async () => {
+    playUI('click');
+    go.disabled = true; go.textContent = '옮기는 중…';
+    let x = null;
+    try { x = await commuteMove('go', movePending()); } catch {}
+    if (!x || !['ok', 'used', 'full', 'bad'].includes(x.status)) { go.disabled = false; go.textContent = '다시 시도'; hud.toast('📦 옮기지 못했어요 (연결 확인)', 2400); return; }
+    moveDrop();
+    if (x.status !== 'ok') {
+      moveHide();
+      hud.toast(x.status === 'used' ? '📦 이미 다른 탁구 계정으로 옮긴 데이터예요' : x.status === 'full' ? '📦 이 계정에는 이미 기기 3대를 옮겼어요' : '📦 이사 데이터가 깨졌어요', 3200);
+      return;
+    }
+    coinsChanged(x);
+    moveDone(x, cars.length, pets.length);
+  };
+}
+// 이사 끝 → 도착한 것 + '🚗 주차장으로 가기'(걸어감 · 09시는 주차 빌딩을 누르면)
+function moveDone(x, carN, petN) {
+  playUI('coin');
+  const give = x.credit?.give > 0 ? x.credit.give : 0;
+  const got = [give ? `🪙 +${give.toLocaleString()} 코인` : '', carN ? `🚗 차 ${carN}대` : '', petN ? `🐾 반려동물 ${petN}마리` : ''].filter(Boolean);
+  const box = moveShow(`
+    <b class="howto-title">🎉 이사 끝!</b>
+    <p class="cm-move-sub">${x.again ? '새 기록까지 다시 합쳤어요' : '옛 09시 짐이 모두 도착했어요'}</p>
+    ${got.length ? `<div class="cm-move-got">${got.map((g) => `<span>${g}</span>`).join('')}</div>` : ''}
+    <p class="cm-move-sub">차와 반려동물은 광장 서쪽 <b>🚗 주차 빌딩</b>에 있어요.<br>주차 빌딩을 누르면 바로 출근길로 달릴 수 있어요!</p>
+    <button class="big cm-move-park">🚗 주차장으로 가기</button>
+    <button class="cm-move-later">광장에 있을게요</button>`);
+  const ach = () => setTimeout(() => withAch(x.ach), 500); // 이사 창을 닫은 뒤 '🏅 업적 달성!'
+  box.querySelector('.cm-move-later').onclick = () => { playUI('click'); moveHide(); ach(); };
+  box.querySelector('.cm-move-park').onclick = () => {
+    playUI('click'); moveHide(); ach();
+    plazaApi.walkNear(PARKING.gate, () => hud.toast('🚗 주차 빌딩에 도착! 건물을 누르면 출근길로 출발해요', 3200));
+  };
+}
+
+function frame() {
+  moveFrame();
+  const view = plazaApi.view;
+  if (!view) return;
+  if (!sign) { sign = makeSign(); view.root.add(sign); }
+  let n = 0;
+  const me = plazaApi.myId?.();
+  for (const [id, p] of plazaApi.people?.() || []) if (id !== me && p.cm === 1) n++;
+  if (n !== signN) { signN = n; if (n) sign.draw(n); sign.visible = n > 0; }
+  if (n) sign.scale.y = 0.08125 * (1 + Math.sin(performance.now() / 260) * 0.03); // 살짝 숨쉬기
+}
+
+registerAddon({
+  id: 'commute',
+  key: 'cm', // 광장 상태 칸 (⚠️ 바꾸지 않기) — 1 = 09시 게임 하는 중
+  state: () => (cover ? 1 : null),
+  clean: (v) => (v === 1 ? 1 : null),
+  msgKind: 'cm', // 53: 광장 소식 (처음 클리어 · 무한 신기록)
+  onMsg: onNews,
+  spots: { parking: () => plazaApi.walkNear(PARKING.gate, go) },
+  frame,
+});
+// 🏓 덮개 안 09시 게임 → 탁구 계정 (public/until09/js/smash-link.js가 부름). 결과는 JSON으로 복사해서 넘김(창끼리 안전하게)
+const plain = (x) => (x == null ? null : JSON.parse(JSON.stringify(x)));
+const who = () => (account.loggedIn ? plain({ id: account.player?.id, nick: account.nick, coins: account.player?.coins || 0, day: account.cmDay, save: account.cmSave }) : null);
+// 53: 새 업적 — 09시 안에서는 이름·칭호를 붙여 넘겨 토스트로, 광장 '🏅 업적 달성!' 알림은 덮개를 걷은 뒤에
+const achLater = [];
+const withAch = (list) => {
+  const l = (list || []).filter((n) => ACH[n.id]);
+  if (l.length) { achLater.push(...l); if (!cover) { const n = achLater.splice(0); gotAch({ status: 'ok', new: n }); } }
+  return l.map((n) => ({ ...n, name: ACH[n.id].name, title: ACH[n.id].title, grade: ACH[n.id].grade }));
+};
+const coinsChanged = (r) => { try { renderMe(); } catch {} return plain(r); }; // 광장 오른쪽 위 코인 카드
+// 53: 광장 모두에게 알림 (처음 클리어 · 무한모드 내 최고 기록) — 받는 쪽은 onNews
+function shareNews(r) {
+  if (r?.status !== 'ok' || !CM_COURSES.includes(r.course)) return;
+  if (r.first_clear || r.rec) plazaApi.send?.({ k: 'cm', a: 'run', c: r.course, clear: r.first_clear ? 1 : 0, ...(r.rec ? { s: r.secs } : {}) });
+}
+window.smashCommute = {
+  who,
+  async me() { if (account.loggedIn) await commuteMe(); return who(); },
+  async start(course, mode, car, pet) { return plain(await commuteStart(course, mode, car, pet)); },
+  async finish(run, secs, stat) {
+    const r = await commuteFinish(run, secs, stat);
+    shareNews(r);
+    return { ...coinsChanged(r), new: withAch(r.new) };
+  },
+  async gacha() { const r = await commuteGacha(); return { ...coinsChanged(r), ach: withAch(r.ach) }; },
+  async adopt(pet) { const r = await commuteAdopt(pet); return { ...coinsChanged(r), ach: withAch(r.ach) }; },
+  async pet(what, pet, name) { return plain(await commutePet(what, pet, name)); },
+  // 54: 🏆 랭킹·명예의 전당 (탁구 서버) — 손님도 보기는 됨
+  async board(course) { return plain(await commuteBoard(course)); },
+  async fameJoin(course, name) { return plain(await commuteFameJoin(course, name)); },
+  async fameRename(course, name) { return plain(await commuteFameRename(course, name)); },
+};
+// 다른 사람이 보낸 소식 → '🚗 ○○님이 퇴근길을 처음 클리어했어요!' · '⏰ ○○님 출근길 무한모드 98.3초 신기록!'
+const lastNews = new Map();
+function onNews(m, p) {
+  if (!p || !CM_COURSES.includes(m.c)) return;
+  const now = performance.now();
+  if (now - (lastNews.get(p.id ?? p.nick) ?? -1e9) < 5000) return; // 너무 자주 오면 무시
+  lastNews.set(p.id ?? p.nick, now);
+  if (m.a !== 'run') return;
+  const name = CM_COURSE_NAME[m.c], rec = Number.isFinite(m.s) && m.s >= 60 && m.s < 3600 ? (Math.floor(m.s * 10) / 10).toFixed(1) : null;
+  if (m.clear === 1 && rec) hud.toast(`🚗 ${p.nick}님이 ${name}을 처음 클리어! ⏰ 무한모드 ${rec}초 신기록`, 3600);
+  else if (m.clear === 1) hud.toast(`🚗 ${p.nick}님이 ${name}을 처음 클리어했어요!`, 3200);
+  else if (rec) hud.toast(`⏰ ${p.nick}님 ${name} 무한모드 ${rec}초 신기록!`, 3200);
+}
+
+// 광장 왼쪽 아래 '"09시까지 출근하세요" 플레이' 바로가기도 주차 빌딩과 똑같이 덮개로 (11/29 사용자 요청)
+//  · 예전엔 /until09/로 그냥 넘어가서 탁구 계정과 안 이어진 '손님' 09시가 열렸음 (코인·차·반려동물·기록 없음)
+//  · 걸어가지 않고 그 자리에서 바로 열림. 덮개를 걷으면 원래 자리
+document.getElementById('lnk-until09')?.addEventListener('click', (e) => {
+  if (e.button || e.ctrlKey || e.metaKey || e.shiftKey) return; // 새 탭으로 열기는 그대로 둠
+  e.preventDefault();
+  go();
+});
+
+export const commuteDebug = { go, open, close, get playing() { return !!cover; }, get signN() { return signN; }, get sign() { return sign; } };

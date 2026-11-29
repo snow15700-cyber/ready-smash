@@ -36,7 +36,7 @@
 - 사람 3명 + 김제빵: **전적·랭킹·연승에 안 들어감**, 코인은 보통 2대2와 같게(연승 보너스만 없음). 사람 4명이 다 입장한 판은 보통 판. 자세한 건 `plaza.md` 4-2.
 
 ## 6. 업적 · 칭호 (사용자 확정)
-- 목록은 **기획서 11장** + 낚시 7개. 목록은 두 곳: `src/achievements.js`(`ACHS`)와 SQL insert. 보상 ★20 / ★★50 / ★★★150코인.
+- 목록은 **기획서 11장** + 낚시 7개 + 🚗 09시 8개(`commute.md` 6장). 목록은 두 곳: `src/achievements.js`(`ACHS`)와 SQL insert. 보상 ★20 / ★★50 / ★★★150코인.
 - **칭호는 하나만** 달고 꾸미기 '🏅 칭호' 탭에서 바꿈. 이름표 = 두 줄(칭호 알약, 남색 `#3d3b5c`). 놀림형 칭호 OK.
 - **숨은 업적 없음**: 이름·조건은 다 보이고 칭호 글자만 깨기 전 '칭호 ???'.
 - 서버: 표 `pingpong_ach`·`pingpong_ach_got`, 선수 `title`·`ach_n`(누적 숫자 jsonb). `pingpong_achievements`(목록 + 새로 깬 것) · `pingpong_set_title` · `pingpong_ach_match(token, mode, won, stats)` → 누적은 `pingpong__ach_check`, 지급은 `pingpong__ach_grant` · `pingpong_ach_people`(천적·복수·짝꿍) · 뽑기 횟수 트리거 `pingpong_count_gacha` · 출석 `ach_n.days`·`days_run`.

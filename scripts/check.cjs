@@ -253,6 +253,50 @@ async function sqlCheck() {
     let closed = false;
     try { json(`public.pingpong_match_finish(${ta}, '${m5}', true, 0, 0)`); } catch { closed = true; }
     must(closed, '33: 옛 경기 결과 함수 pingpong_match_finish가 아직 열려 있어요');
+    // 49 🚚 광장 음식: 위에서 32를 다시 실행해 덮였으니 49를 다시 → 사기(값·효과·하나만) + 경기·혼자 하기 효과가 붙는지 (쉬는 시간과 더하기)
+    psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '49_plaza_food.sql'), 'utf8'));
+    const FR = await import(path.join(ROOT, 'src', 'games', 'props', 'rules.js'));
+    psql(DB, `update public.pingpong_players set coins = 15 where nick = '점검결과갑';`);
+    must(json(`public.pingpong_plaza_buy(${ta}, 'pizza')`).status === 'bad_item', '49: 없는 음식이 팔려요');
+    const f1 = json(`public.pingpong_plaza_buy(${ta}, 'coffee')`);
+    must(f1.status === 'ok' && f1.player.coins === 15 - FR.FOOD_FX.coffee.price && f1.player.food === 'coffee' && f1.player.food_left > 590, '49: 커피 사기가 이상해요: ' + JSON.stringify(f1).slice(0, 200));
+    must(json(`public.pingpong_plaza_buy(${ta}, 'coffee')`).status === 'busy', '49: 두 번 눌러 두 번 샀어요');
+    must(json(`public.pingpong_plaza_buy(${ta}, 'hotdog')`).status === 'coins', '49: 코인이 모자란데 샀어요');
+    const m6 = '00000000-0000-4000-8000-000000000491';
+    start(m6);
+    fin(ta, m6, true); fin(tb, m6, false);
+    const a6 = fin(ta, m6, true), sum6 = (r) => r.coins.items.reduce((x, i) => x + i.coins, 0);
+    const food6 = a6.coins.items.find((i) => /커피/.test(i.label));
+    const base6 = a6.coins.items.filter((i) => !/커피|쉬는 시간/.test(i.label)).reduce((x, i) => x + i.coins, 0);
+    must(a6.status === 'ok' && food6 && food6.coins === Math.ceil(base6 * 0.3) && sum6(a6) === a6.coins.total, '49: 커피 효과(1대1 +30%)가 경기 코인에 안 붙어요: ' + JSON.stringify(a6.coins).slice(0, 300));
+    psql(DB, `update public.pingpong_players set coins = 100, food = 'ade', food_until = now() + interval '5 minutes', ai_at = now() - interval '100 seconds', ai_rem = 0, ai_day_coins = 0 where nick = '점검결과갑';`);
+    json(`public.pingpong_ai_start(${ta})`);
+    psql(DB, `update public.pingpong_players set ai_at = now() - interval '100 seconds' where nick = '점검결과갑';`);
+    const ai6 = json(`public.pingpong_ai_rally(${ta}, 30)`);
+    must(ai6.status === 'ok' && ai6.food === 'ade' && ai6.food_coins === 3 && ai6.coins === 10 + 3 + ai6.bonus, '49: 에이드 효과(혼자 하기 +30%)가 이상해요: ' + JSON.stringify(ai6).slice(0, 200));
+    psql(DB, `update public.pingpong_players set food_until = now() - interval '1 second', ai_at = now() - interval '100 seconds', ai_rem = 0 where nick = '점검결과갑';`);
+    must(json(`public.pingpong_ai_rally(${ta}, 30)`).food_coins === 0, '49: 시간이 끝났는데 효과가 붙어요');
+    // 서버 규칙 == 화면 규칙 (rules.js foodPct)
+    for (const f of [...Object.keys(FR.FOOD_FX).filter((f) => f !== 'lucky'), null]) for (const k of ['match', 'ai', 'fish']) for (const w of [true, false]) { // 🍀 행운은 50에서
+      const srvP = +psql(DB, `select public.pingpong__food_pct(${f ? `'${f}'` : 'null'}, now() + interval '1 minute', '${k}', now(), ${w});`);
+      must(srvP === FR.foodPct(f, k, w), `49: 음식 효과 %가 서버와 화면이 달라요: ${f} ${k} ${w} 서버 ${srvP}`);
+    }
+    // 50 ⛲ 분수 동전 · 🔭 망원경: 1코인 · 1.5초 안 두 번 눌림 · 🍀 행운은 하루 3번까지(효과 = 셋 모두 +30%)
+    psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '50_plaza_fountain.sql'), 'utf8'));
+    for (const k of ['match', 'ai', 'fish']) must(+psql(DB, `select public.pingpong__food_pct('lucky', now() + interval '1 minute', '${k}', now(), false);`) === FR.foodPct('lucky', k), '50: 행운 %가 서버와 화면이 달라요');
+    psql(DB, `update public.pingpong_players set coins = 500, food = 'coffee', food_until = now() + interval '5 minutes', plaza_at = null, lucky_day = null, lucky_n = 0 where nick = '점검결과갑';`);
+    const s1 = json(`public.pingpong_plaza_buy(${ta}, 'scope')`);
+    must(s1.status === 'ok' && s1.player.coins === 499 && s1.player.food === 'coffee', '50: 망원경이 이상해요: ' + JSON.stringify(s1).slice(0, 200));
+    must(json(`public.pingpong_plaza_buy(${ta}, 'coin')`).status === 'busy', '50: 1.5초 안에 또 던져졌어요');
+    let lucks = 0, firstLuck = null;
+    for (let i = 0; i < 200; i++) {
+      psql(DB, `update public.pingpong_players set plaza_at = null where nick = '점검결과갑';`);
+      const c = json(`public.pingpong_plaza_buy(${ta}, 'coin')`);
+      must(c.status === 'ok' && c.player.coins === 498 - i, '50: 동전이 이상해요: ' + JSON.stringify(c).slice(0, 200));
+      if (c.luck) { lucks++; firstLuck ||= c; }
+    }
+    must(lucks >= 1 && lucks <= FR.PLAZA_USE.coin.luckMax, '50: 행운 수가 이상해요(1~3이어야): ' + lucks);
+    must(firstLuck.player.food === 'lucky' && firstLuck.player.food_left > 590, '50: 행운이 효과로 안 들어가요: ' + JSON.stringify(firstLuck).slice(0, 200));
   }
   // 28 낚시: 기포 자리 서버 == 화면(rules.js), 던지기 → 잡기(최소 시간·코인·도감·업적·탁구채) · 랭킹
   {
@@ -803,9 +847,9 @@ async function browserChecks() {
       const to = await b.evaluate(() => { window.__smash.plaza.walkTo([4, 6]); return window.__smash.plaza.pz.myW.to; });
       await waitFor(a, ([id, x, z]) => { const f = window.__smash.plaza.view.figs.get(id); return f && Math.hypot(f.c.group.position.x - x, f.c.group.position.z - z) < 0.1; }, [bId, to[0], to[1]], 15000, '상대 화면에서 걸어간 곳에 도착');
       // 건물 안으로는 못 들어감 (가게 앞에서 멈춤)
-      // (광장 20장: 꾸미기 옷가게는 분수 북쪽 (0, −7), 앞면 z 약 −3.95 — 분수를 돌아서 가도 마지막 도착점은 가게 앞)
+      // (plaza.md 8장 11/28 구역: 명예의 전당은 분수 북쪽 (0, −7.5), 걷기 막는 네모 앞면 z −4.45 — 분수를 돌아서 가도 마지막 도착점은 가게 앞)
       const clip = await b.evaluate(() => { const pz = window.__smash.plaza.pz; window.__smash.plaza.walkTo([0, -9]); const end = pz.route.length ? pz.route[pz.route.length - 1] : pz.myW.to; return end[1]; });
-      must(clip > -4.0, '가게 건물 안으로 걸어 들어가요: z=' + clip);
+      must(clip > -4.6, '가게 건물 안으로 걸어 들어가요: z=' + clip);
       // 낚시터(fishing.md 12장·14장 1b): 광장 ↔ 전망대 밑 판은 돌계단(데크 서쪽·동쪽 2개, 가까운 쪽)으로만, 바닥 높이 · 데크에서 판으로 뛰어내리기·바다·항구로 걷기 막힘 · ㄷ자 양 팔 끝까지 걸어감
       const pier = await b.evaluate(async () => {
         const m = await import('/src/plaza.js'), { PLAZA } = await import('/src/arena-plaza.js'), h = (p) => +PLAZA.heightAt(p[0], p[1]).toFixed(2);
@@ -861,22 +905,22 @@ async function browserChecks() {
       const camPick = await b.evaluate(() => {
         const { world, plaza } = window.__smash, v = plaza.view, cam = world.camera;
         const p0 = cam.position.clone(), q0 = cam.quaternion.clone();
-        // 카메라를 옷가게 클릭 상자 안(문 앞 바로 앞)에 두고: 바닥을 누르면 바닥, 오른쪽 명예의 전당을 누르면 랭킹
+        // 카메라를 명예의 전당 클릭 상자 안(문 앞 바로 앞)에 두고: 바닥을 누르면 바닥, 서쪽 골목 옷장을 누르면 꾸미기
         cam.position.set(0, 2.2, -3.5); cam.lookAt(0.5, 0, 0); cam.updateMatrixWorld();
         const ground = v.pick(...world.toScreen(0.5, 0, 0));
-        cam.lookAt(7.1, 1.5, -3.5); cam.updateMatrixWorld();
-        const shop = v.pick(...world.toScreen(7.1, 1.5, -3.5));
+        cam.lookAt(-7.6, 1.5, -5.8); cam.updateMatrixWorld();
+        const shop = v.pick(...world.toScreen(-7.6, 1.5, -5.8));
         cam.position.copy(p0); cam.quaternion.copy(q0); cam.updateMatrixWorld();
         return [ground && Object.keys(ground)[0], shop?.shop?.id];
       });
-      must(camPick[0] === 'ground' && camPick[1] === 'rank', '카메라가 건물 앞에 있을 때 클릭이 이상해요: ' + camPick.join(', '));
+      must(camPick[0] === 'ground' && camPick[1] === 'closet', '카메라가 건물 앞에 있을 때 클릭이 이상해요: ' + camPick.join(', '));
       // 정해진 채팅: 목록 번호만, 2초에 한 번
       await b.evaluate(() => { window.__smash.plaza.say('8'); window.__smash.plaza.say('6'); });
       await waitFor(a, (id) => window.__smash.plaza.view.figs.get(id)?.bub.visible, bId, 10000, '상대 머리 위 말풍선');
       must(await b.evaluate(() => document.querySelector('#btn-say').disabled), '말하고 바로 또 말할 수 있어요 (2초에 한 번)');
       // 가게: 랭킹 건물을 클릭 → 걸어가서 랭킹 화면 → 돌아오면 다시 광장
       await a.evaluate(() => { document.querySelector('#lb-free')?.classList.add('hidden'); });
-      const pt = await a.evaluate(() => window.__smash.world.toScreen(7.1, 2.2, -3.5)); // 명예의 전당 (광장 20장: 분수 북동쪽)
+      const pt = await a.evaluate(() => window.__smash.world.toScreen(0, 2.2, -7.5)); // 명예의 전당 (plaza.md 8장: 본관 앞 가운데)
       await a.mouse.click(pt[0], pt[1]);
       await waitFor(a, () => !document.querySelector('#rank').classList.contains('hidden'), null, 20000, '랭킹 가게 → 랭킹 화면');
       must(await a.evaluate(() => !!window.__smash.plaza.pz.link), '랭킹 화면을 보는 동안 광장에서 빠졌어요');
@@ -1050,7 +1094,7 @@ async function browserChecks() {
       await viewer.click('#btn-guest');
       await waitFor(viewer, () => window.__smash.plaza.state(1).busy, null, 15000, '광장에서 2번 탁구대가 경기 중으로 보임');
       must(await viewer.evaluate(() => { window.__smash.plaza.sit(1, 1); return !window.__smash.plaza.pz.seat; }), '경기 중인 탁구대 자리에 서져요');
-      // 경기장 거품 (plaza.md 16장): 경기 중인 2번 탁구대 둘레 불꽃 고리, 원(7m) 안으로 들어가면 그 경기장으로 바뀌며 관전(듣기만)
+      // 경기장 거품 (plaza.md 16장): 경기 중인 2번 탁구대 둘레 불꽃 고리, 원(6m) 안으로 들어가면 그 경기장으로 바뀌며 관전(듣기만)
       must(await viewer.evaluate(() => window.__smash.plaza.view.frameT === null), '거품 밖인데 좌표가 바뀌어 있어요');
       await viewer.evaluate(() => window.__smash.plaza.table(1)); // 탁구대를 누르면 원 안으로 걸어 들어감
       await waitFor(viewer, () => window.__smash.plaza.bubble.phase !== 'off', null, 30000, '원 안으로 걸어 들어감 → 관전 시작');
@@ -1138,9 +1182,9 @@ async function browserChecks() {
         } finally { w.setArena = orig; }
         return { out };
       });
-      // 경기장 거품 안 걸을 수 있는 범위 (src/arenaWalls.js): 교실은 벽이 가깝고, 해변은 벽이 없음(9m)
+      // 경기장 거품 안 걸을 수 있는 범위 (src/arenaWalls.js): 교실은 벽이 가깝고, 해변은 벽이 없음(8m = 거품 나가기)
       const wl = await page.evaluate(async () => { const m = await import('/src/arenas.js'); const c = m.buildArena('classroom').walls, b = m.buildArena('beach').walls; return [c.x1, c.z1, b.x1]; });
-      must(wl[0] > 4 && wl[0] < 7 && wl[1] < 9 && wl[2] === 9, '배경 벽 재기가 이상해요: ' + wl.join(', '));
+      must(wl[0] > 4 && wl[0] < 7 && wl[1] <= 8 && wl[2] === 8, '배경 벽 재기가 이상해요: ' + wl.join(', '));
       must(!r.fail, `배경 ${r.fail}이(가) 안 바뀌어요` + (errs.length ? '\n' + [...new Set(errs.splice(0))].slice(0, 4).join('\n') : ''));
       flush();
       return '합친 물건 ' + r.out.join(', ');

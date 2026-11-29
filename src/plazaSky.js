@@ -7,6 +7,11 @@
 import * as THREE from 'three';
 import { dotTex, seeded } from './arena-kit.js';
 import { ONLINE } from './net.js';
+import { LOOK, look, AO, lookGuard, createPost } from './plazaLook.js';
+import { createPlazaDust, DUST_WX } from './plazaDust.js';
+import { CLIFF, SEA_Y } from './campusLayout.js';
+import { SEA2, SEA_U } from './campusFx.js';
+import { WX2, WXU, createRain2, createSnow2 } from './plazaWeather2.js';
 
 export const PLACE = { name: '대구', lat: 35.8714, lon: 128.6014 };
 const KST = 9 * 60; // 한국 시간 = UTC + 9시간 (분)
@@ -43,6 +48,51 @@ const P = {
   sunset: { top: '#4a5f9e', hor: '#ff9a5a', hs: '#ffc49a', hg: '#7a6060', hi: 1.05, sc: '#ff8a4a', si: 1.15, el: 4, az: 1, glow: 0.45, stars: 0 },
   evening: { top: '#1f2c66', hor: '#875a8c', hs: '#9a8ac0', hg: '#3a3550', hi: 0.75, sc: '#b0a8ff', si: 0.35, el: 40, az: 0.6, glow: 0.9, stars: 0.5 },
 };
+// 분위기(src/plazaLook.js, 기본 C · 느리면 B — plaza.md 9장)
+// 2단계(11/29): 마무리 값(밝은 곳 색·그늘 색·노출·빛 번짐)은 시간대마다 손으로 적지 않고, 위 하늘 값에서 매 프레임 계산한다(postFromSky).
+// 새 값: pp 마무리 그리기·구석 그늘 세기(0이면 예전 모습) · vg 가장자리 어둡게 · fw 해 쪽 안개를 햇빛 색으로 · fn 안개 가까이(배) · sr 그림자 흐림
+//   이상한 시간대만 손으로 덮어쓰기: exk 노출 배 · blk 번짐 배 · hlw 밝은 곳 물들이기 세기 · shw 그늘 물들이기 세기 (기본 1)
+const LOOK_DEF = { pp: 1, vg: 0.22, fw: 0, fn: 1, sr: 1, exk: 1, blk: 1, hlw: 1, shw: 1 };
+for (const k of Object.keys(P)) P[k] = { ...LOOK_DEF, ...P[k] };
+// 떠다니는 입자(plazaDust.js, plaza.md 9장): du 낮 먼지 양 · bu 밤 가로등 빛 점 양 (0~1)
+//   사용자 확정 11/29: 은은하게, 한낮은 아주 옅게, 밤은 가로등 둘레에만
+const DUST = { night: [0, 1], dawn: [0.5, 0.4], morning: [0.8, 0], noon: [0.3, 0], afternoon: [1, 0], sunset: [1, 0], evening: [0.6, 0.6] };
+for (const k of Object.keys(P)) Object.assign(P[k], { du: DUST[k][0], bu: DUST[k][1] });
+// 기본으로 켬 (사용자 확정 11/29 '좋아'), ?dust=0 이면 끔
+const DUST_ON = Q.get('dust') !== '0';
+// B 빛 (분위기 B 이상): 시간대마다 성격이 또렷하게 (1단계 오후 11/29 확정 → 3단계 다른 시간대 11/29)
+//   아침 맑고 상쾌(동쪽 낮은 금빛 해 + 옅은 아침 안개 + 풀빛 땅빛) · 한낮 쨍함(높은 흰 해 + 짙은 파란 하늘 + 또렷한 그림자)
+//   오후 따뜻한 황금빛 · 일몰 진한 주황(아주 낮은 해 + 긴 그림자 + 보랏빛 그늘) · 저녁 보랏빛 푸른 시간 · 밤 푸른 달빛(+ 따뜻한 가로등은 불빛이)
+const LIGHT_B = {
+  morning: { top: '#6db4f0', hor: '#f6e2c8', hs: '#d4e4f6', hg: '#b4c492', hi: 1.35, sc: '#ffd49a', si: 2.6, el: 16, az: 0.12, fw: 0.25, fn: 0.6, sr: 3, vg: 0.2, exk: 1.16 },
+  noon: { top: '#3a8ae0', hor: '#cfe8ff', hs: '#cddff8', hg: '#c8bc98', hi: 1.2, sc: '#fffaf0', si: 2.9, el: 62, az: 0.5, fw: 0, fn: 1.15, sr: 1.8, vg: 0.18 },
+  afternoon: { top: '#4b8fd8', hor: '#f6d9ac', hs: '#dde4f2', hg: '#d4ac7c', hi: 1.15, sc: '#ffb870', si: 2.8, el: 21, az: 0.82, fw: 0.3, fn: 0.75, sr: 3.5, vg: 0.24 },
+  sunset: { top: '#3c4c96', hor: '#ff8448', hs: '#e0a8c0', hg: '#d08a5a', hi: 1.15, sc: '#ff7a38', si: 2.8, el: 11, az: 0.96, fw: 0.55, fn: 0.6, sr: 4, vg: 0.26, exk: 1.15 },
+  evening: { top: '#1a2468', hor: '#b45e8e', hs: '#8c84d4', hg: '#4c3a5e', hi: 0.95, sc: '#d0a4ff', si: 0.55, el: 30, az: 0.7, fw: 0.2, fn: 0.8, sr: 4, vg: 0.24 },
+  night: { top: '#081032', hor: '#1a2a5a', hs: '#5a74bc', hg: '#262a40', hi: 0.85, sc: '#a8c4ff', si: 0.75, el: 50, az: 0.4, fw: 0, fn: 0.9, sr: 4, vg: 0.24 },
+};
+if (LOOK >= 1) for (const k of Object.keys(LIGHT_B)) Object.assign(P[k], LIGHT_B[k]);
+
+// ───── 마무리 값 자동 계산 (모든 시간대·날씨) ─────
+// L: 지금 섞인 시간대 값, W: 날씨 값, glowK: 불빛 정도(밤·흐림 1에 가까움)
+//   밝은 곳 색 ← 햇빛 색 sc (불빛이 켜질수록 전구 색 쪽으로) · 그늘 색 ← 하늘빛 hs (조금 차갑게)
+//   노출 ← 실제로 닿는 빛(햇빛·하늘빛 세기 × 날씨). 빛이 약할수록 올려서 밤·비도 어둡지 않게
+//   번짐 ← 불빛 정도 · 날씨 덮개(cov)가 클수록 물들이기·번짐을 줄임
+const LAMP = new THREE.Color('#ffc884'), COOL = new THREE.Color('#e4ebff'), WHITE = new THREE.Color('#ffffff');
+const tc = new THREE.Color(), tn = new THREE.Color();
+const norm = (c) => c.multiplyScalar(1 / Math.max(1e-3, c.r, c.g, c.b)); // 가장 밝은 칸을 1로 (색만 남김)
+const E_REF = 3.67, EX_REF = 1.15; // 1단계 오후(사용자 확정 C)에서 맞춘 기준: 닿는 빛 3.67 → 노출 1.15
+export function postFromSky(L, W, glowK, cov, out = {}) {
+  const E = L.si * W.si * 0.9 + L.hi * W.hi; // 해를 비스듬히 받는 면 기준 대략 밝기
+  out.ex = Math.min(3.2, Math.max(1.05, EX_REF * Math.sqrt(E_REF / Math.max(0.3, E)))) * L.exk; // 영화 색 보정(ACES)은 어두운 곳을 더 누르므로 넉넉히
+  const fade = 1 - cov * 0.6;
+  tc.set(L.sc); norm(tc).lerp(LAMP, glowK * 0.8);
+  out.high = '#' + tn.copy(WHITE).lerp(tc, 0.32 * L.hlw * fade).getHexString();
+  tc.set(L.hs); norm(tc).lerp(COOL, 0.55);
+  out.shade = '#' + tn.copy(WHITE).lerp(tc, 0.55 * L.shw * (1 - cov * 0.4)).getHexString();
+  out.bloom = (0.2 + 0.6 * glowK) * L.blk * (1 - cov * 0.6);
+  return out;
+}
 export const PHASE_NAME = { morning: '아침', noon: '한낮', afternoon: '오후', sunset: '일몰', evening: '저녁', night: '밤' };
 const PHASE_ICON = { morning: '🌅', noon: '☀️', afternoon: '🌤️', sunset: '🌇', evening: '🌆', night: '🌙' };
 
@@ -193,7 +243,7 @@ function precip(n, kind) {
   let fallen = 0;
   return {
     obj,
-    update(t, dt, cam, amount) {
+    update(t, dt, cam, amount, gy = 0) {
       obj.visible = amount > 0.02;
       if (!obj.visible) return;
       obj.material.opacity = (kind === 'rain' ? 0.5 : 0.95) * Math.min(1, amount);
@@ -205,7 +255,7 @@ function precip(n, kind) {
         // 상자를 카메라에 맞춰 감싸 돌린다 (카메라가 움직여도 빗줄기가 끊기지 않게)
         let x = ((bx - cx) % (2 * B) + 3 * B) % (2 * B) - B + cx;
         let z = ((bz - cz) % (2 * B) + 3 * B) % (2 * B) - B + cz;
-        let y = (((by - fallen * (0.8 + (i % 5) * 0.08)) % H) + H) % H;
+        let y = gy + (((by - fallen * (0.8 + (i % 5) * 0.08)) % H) + H) % H;
         if (kind === 'snow') { x += Math.sin(t * 0.8 + i) * 0.4; z += Math.cos(t * 0.6 + i * 1.3) * 0.3; }
         if (i >= shown) y = -50; // 약한 비·눈은 일부만
         if (kind === 'rain') { a.set([x, y, z, x + 0.03, y + 0.45, z], i * 6); }
@@ -225,14 +275,18 @@ export function createPlazaSky(world) {
   const sunSp = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex(), color: '#fff4cc', transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
   sunSp.renderOrder = -8;
   root.add(sky, st, cl.root, sunSp);
-  const rain = precip(1400, 'rain'), snow = precip(1800, 'snow');
-  root.add(rain.obj, snow.obj);
+  // 비·눈: ?wx2=1 이면 새 모습 시안(plazaWeather2.js — 짧은 빗방울·파문·웅덩이 / 크기 다른 눈송이·지붕 눈), 아니면 예전 모습
+  const rain = WX2 ? createRain2(plaza) : precip(1400, 'rain'), snow = WX2 ? createSnow2() : precip(1800, 'snow');
+  root.add(WX2 ? rain.root : rain.obj, WX2 ? snow.root : snow.obj);
+  const dust = DUST_ON ? createPlazaDust(plaza) : null;
+  if (dust) root.add(dust.root);
   const grass0 = plaza.grass.material.color.clone(), snowGrass = new THREE.Color('#eef3f7');
   // 지금 보이는 값 (목표로 천천히 다가감)
   const cur = { look: null, wx: { ...WX.clear }, rain: 0, snow: 0, snowCover: 0 };
   const hemi = world.scene.children.find((o) => o.isHemisphereLight);
   const sun = world.scene.children.find((o) => o.isDirectionalLight);
   const c1 = new THREE.Color(), c2 = new THREE.Color(), c3 = new THREE.Color(), gray = new THREE.Color();
+  const fwd = new THREE.Vector3();
   let lookT = -9, last = 0, target = null, tw = WX.clear;
   const state = { phase: 'noon', wx: 'clear' };
 
@@ -281,9 +335,12 @@ export function createPlazaSky(world) {
         col.setXYZ(i, hor.r + (top.r - hor.r) * t, hor.g + (top.g - hor.g) * t, hor.b + (top.b - hor.b) * t);
       }
       col.needsUpdate = true;
+      if (SEA2) { SEA_U.uSkyTop.value.copy(top); SEA_U.uSkyHor.value.copy(hor); } // 바다 2단계: 하늘 비춤
       world.scene.background.copy(hor);
       world.scene.fog.color.copy(hor);
-      world.scene.fog.near = W.fog[0]; world.scene.fog.far = W.fog[1];
+      world.scene.fog.near = W.fog[0] * L.fn; world.scene.fog.far = W.fog[1] * (0.5 + 0.5 * L.fn);
+      if (L.fw > 0) world.scene.fog.color.lerp(c3.set(L.sc), L.fw * (1 - cov)); // 해 쪽 하늘처럼 따뜻한 안개 (맑을수록)
+      if (LOOK >= 1) sun.shadow.radius = L.sr * (1 - cov * 0.5) + cov * 2; // 그림자 테두리 흐리게 (흐리면 더 흐리게)
       // 빛
       hemi.color.copy(cover(c3.set(L.hs), cov * 0.7, state.wx));
       hemi.groundColor.set(L.hg);
@@ -292,9 +349,21 @@ export function createPlazaSky(world) {
       sun.intensity = L.si * W.si;
       const el = (L.el * Math.PI) / 180, az = L.az * Math.PI;
       const dir = [Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el) * 0.6 + 0.35];
-      sun.position.set(dir[0] * 20, Math.max(2, dir[1] * 20), dir[2] * 20);
+      // 그림자 칸(±22m)을 카메라가 보는 땅 쪽으로 옮김 — 광장이 넓어서 가운데만 그리면 다른 곳엔 그림자가 없음 (11/29)
+      const cam = world.camera;
+      cam.getWorldDirection(fwd);
+      const reach = fwd.y < -0.05 ? Math.min(14, cam.position.y / -fwd.y) : 14;
+      const step = (2 * sun.shadow.camera.right) / sun.shadow.mapSize.x * 4; // 칸 단위로 움직여 그림자 테두리가 떨리지 않게
+      const tx = Math.round((cam.position.x + fwd.x * reach) / step) * step, tz = Math.round((cam.position.z + fwd.z * reach) / step) * step;
+      sun.target.position.set(tx, 0, tz); sun.target.updateMatrixWorld();
+      sun.position.set(tx + dir[0] * 40, Math.max(3, dir[1] * 40), tz + dir[2] * 40);
       // 해·달 그림 (맑을수록 잘 보임)
       sunSp.position.set(dir[0] * 80, Math.max(3, dir[1] * 80), dir[2] * 80);
+      if (SEA2) { // 바다 2단계 윤슬: 해(밤엔 달) 쪽, 흐릴수록 약하게
+        SEA_U.uSunDir.value.set(dir[0], Math.max(0.05, dir[1]), dir[2]).normalize();
+        SEA_U.uSunCol.value.set(L.stars > 0.4 ? '#dfe6ff' : L.sc);
+        SEA_U.uSunK.value = (1 - cov) * (L.stars > 0.4 ? 0.55 : Math.min(1, L.si / 2.6));
+      }
       const night = L.stars > 0.4;
       sunSp.material.color.set(night ? '#dfe6ff' : L.sc);
       sunSp.scale.setScalar(night ? 6 : 14);
@@ -320,11 +389,38 @@ export function createPlazaSky(world) {
       // 뽑기 기계 손잡이: 천천히 돈다
       if (plaza.knob) plaza.knob.rotation.z = now * 0.5;
       plaza.tick?.(now); // 분수·바다 물결·돌고래·시계 초침·굴뚝 연기 (광장 20장)
+      // 분위기 C·D: 마무리 그리기 (scene.js render가 이번 프레임만 씀). 값은 하늘 값에서 자동 계산(postFromSky)
+      const pp = look.level >= 2 ? L.pp : 0;
+      AO.value = 0.45 * pp;
+      if (pp > 0.01) {
+        const po = (world.post ||= createPost(world.renderer));
+        postFromSky(L, W, glowK, cov, po);
+        po.amt = pp; po.exposure = po.ex; po.vig = L.vg;
+        world.postOn = true;
+        lookGuard(now);
+      }
       // 비·눈
       const cp = world.camera.position;
-      rain.update(now, dt, cp, cur.rain);
-      snow.update(now, dt, cp, cur.snow);
+      // 3단계: 비·눈 상자 바닥 = 카메라가 보는 곳(앞 8.5m, 광장 카메라 거리)의 땅 높이 — 선착장(광장보다 4.35m 아래)과 바다까지 내림
+      const fl = Math.hypot(fwd.x, fwd.z) || 1, lookZ = cp.z + (fwd.z / fl) * 8.5;
+      const gyT = lookZ > CLIFF.face - 0.5 ? SEA_Y - 0.5 : -0.5;
+      cur.gy = first || cur.gy == null ? gyT : lerpN(cur.gy, gyT, 1 - Math.exp(-dt * 3));
+      if (WX2) {
+        // 젖은 바닥: 비가 오면 15초쯤에 걸쳐 젖고, 그치면 1분쯤에 걸쳐 마름
+        cur.wet = lerpN(cur.wet ?? 0, state.wx === 'rain' ? 1 : 0, first ? 1 : 1 - Math.exp(-dt * (state.wx === 'rain' ? 0.15 : 0.04)));
+        WXU.wet.value = cur.wet;
+        WXU.snowTop.value = cur.snowCover / 0.75;
+        c3.copy(world.scene.background).lerp(hemi.color, 0.5); WXU.wetCol.value.copy(c3); // 웅덩이·젖은 바닥에 비치는 하늘빛
+        rain.update(now, dt, world.camera, cur.rain, cur.wet, c3.lerp(c1.set('#ffffff'), 0.25), glowK, cur.gy);
+        snow.update(now, dt, world.camera, cur.snow, cur.gy);
+      } else {
+        rain.update(now, dt, cp, cur.rain, cur.gy);
+        snow.update(now, dt, cp, cur.snow, cur.gy);
+      }
+      // 떠다니는 먼지 (?dust=0 이면 끔)
+      if (dust) { cur.dustWx = lerpN(cur.dustWx ?? DUST_WX[state.wx], DUST_WX[state.wx], first ? 1 : 1 - Math.exp(-dt * 0.6)); dust.update(now, dt, world.camera, L, cur.dustWx, glowK); }
     },
+    dust: () => dust?.amount,
     // 화면 표시용 글자: '☀️ 한낮 · 맑음 · 대구 3°'
     label() {
       const icon = state.wx === 'clear' ? PHASE_ICON[state.phase] : WX_ICON[state.wx];

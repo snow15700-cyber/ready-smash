@@ -5,7 +5,8 @@ import { addBox, canvasTex, seeded, std } from './arena-kit.js';
 import { buildMainHall } from './campusBuilding.js';
 import { closetShop, fameShop, gachaShop } from './campusShops.js';
 import { addLampGlow, makeDolphins, makeSea } from './campusFx.js';
-import { DECK, FOUNTAIN, KIM_SPOT, SEA_Y, SHOP_SPOTS, SPAWN, SPOTS, TABLE_SPOTS } from './campusLayout.js';
+import { DECK, FOUNTAIN, KIM_SPOT, LAWNS, PARKING, PATHS, SEA_Y, SHOP_SPOTS, SPAWN, SPOTS, TABLE_SPOTS } from './campusLayout.js';
+import { buildParkingLot } from './games/commute/parkingLot.js';
 import { buildPierArea } from './campusPier.js';
 import { bakery, board, clockTower, FISH_NOTES, deck, foodTruck, fountain, photoZone, vending } from './campusProps.js';
 
@@ -120,10 +121,15 @@ export function buildCampus({ game = false } = {}) {
   const snowLayer = new THREE.Mesh(new THREE.PlaneGeometry(45, 44), new THREE.MeshLambertMaterial({ color: 0xf4f8fb, transparent: true, opacity: 0, depthWrite: false }));
   snowLayer.rotation.x = -Math.PI / 2; snowLayer.position.set(0, 0.015, 11.5); snowLayer.visible = false; snowLayer.receiveShadow = true; root.add(snowLayer);
   // 네모 잔디밭 (사진 1) + 둘레 돌 턱
-  for (const [x0, z0, x1, z1] of [[-21, -9, -17, 4], [17, -9, 21, 4], [-21, 15, -17, 23], [17, 26, 21, 30]]) {
+  for (const [x0, z0, x1, z1] of LAWNS) {
     const lawn = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshLambertMaterial({ color: 0x5faa48 }));
     lawn.rotation.x = -Math.PI / 2; lawn.position.set((x0 + x1) / 2, 0.03, (z0 + z1) / 2); lawn.receiveShadow = true; root.add(lawn);
     for (const z of [z0 + 1, (z0 + z1) / 2, z1 - 1]) cyl(root, 0.05, 0.05, 0.45, M.alu, x0 - 0.2, 0.22, z, 8); // 작은 기둥 조명
+  }
+  // 분수에서 구역으로 뻗는 길 (따뜻한 색 돌, 가장자리 줄)
+  for (const [x0, z0, x1, z1] of PATHS) {
+    const pm = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshLambertMaterial({ color: 0xd9c3a0 }));
+    pm.rotation.x = -Math.PI / 2; pm.position.set((x0 + x1) / 2, 0.012, (z0 + z1) / 2); pm.receiveShadow = true; root.add(pm);
   }
   // 서쪽 밖 축구장 (사진 2, 줄무늬)
   const pitchT = canvasTex(256, 512, (g) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#4caf50' : '#5cbf5f'; g.fillRect(0, i * 64, 256, 64); } g.strokeStyle = '#fff'; g.lineWidth = 6; g.strokeRect(8, 8, 240, 496); g.beginPath(); g.moveTo(8, 256); g.lineTo(248, 256); g.stroke(); g.beginPath(); g.arc(128, 256, 40, 0, 7); g.stroke(); });
@@ -143,7 +149,7 @@ export function buildCampus({ game = false } = {}) {
   screen.position.set(-16, 17.2, hall.frontA + 0.42); root.add(screen); screen.name = 'scoreboard'; screen.userData.noBake = true; // 실제 광장: 경기 점수·랭킹 1등 (ui/plazaBoards.js) // 세로 핀(0.06+0.11) 앞으로
   addBox(root, 15.5, 6.1, 0.2, std(0x15191c, { metalness: 0.4, roughness: 0.4 }), -16, 17.2, hall.frontA + 0.3); // 전광판 틀
 
-  // 분수 + 가게 반원 (분수 (0,2) 둘레 반지름 약 8.5)
+  // 분수 + 가게 3개 (구역 배치는 campusLayout.js)
   const place = (g, o) => { g.position.set(o.x, 0, o.z); g.rotation.y = o.yaw || 0; root.add(g); return g; };
   const fnt = fountain(anim); fnt.position.set(FOUNTAIN[0], 0, FOUNTAIN[1]); root.add(fnt);
   const BUILD = { shop: gachaShop, closet: closetShop, rank: fameShop }; // 다듬은 가게 (src/campusShops.js)
@@ -160,18 +166,23 @@ export function buildCampus({ game = false } = {}) {
   place(foodTruck(), SPOTS.truck);
   place(vending(), SPOTS.vending);
   place(deck(DECK.z1 - DECK.z0), SPOTS.deck); // 광장 끝 ~ 절벽 끝 (낚시 12장)
+  root.add(buildParkingLot()); // 🚗 2층 주차 빌딩 — '09시까지 출근하세요' 입구 (docs/dev/commute.md 3장)
   root.add(buildPierArea(anim)); // 전망대 옆 돌계단 · 바로 밑 바위 턱 · 나무 선착장 (낚시터)
   // 가장자리 가로등·벤치·소나무
   for (const sx of [-1, 1]) {
     for (const z of [-6, 6, 18, 30]) { const l = lamp(); l.position.set(sx * 22.3, 0, z); l.rotation.y = sx > 0 ? Math.PI : 0; root.add(l); }
-    for (const z of [9, 20]) { const b = bench(); b.position.set(sx * 21.6, 0, z); b.rotation.y = Math.PI / 2; root.add(b); }
-    for (let i = 0; i < 8; i++) { const t = tree(0.9 + rnd() * 0.5); t.position.set(sx * (24.5 + rnd() * 2), 0, -8 + i * 5.2 + rnd()); root.add(t); }
+    for (const z of [9, 20]) { const b = bench(); b.position.set(sx * 21.6, 0, z); b.rotation.y = sx * Math.PI / 2; root.add(b); } // 양쪽 다 광장 쪽을 봄 (11/28 사용자 — 전엔 서쪽 줄이 바깥을 봄)
+    for (let i = 0; i < 8; i++) {
+      const t = tree(0.9 + rnd() * 0.5); t.position.set(sx * (24.5 + rnd() * 2), 0, -8 + i * 5.2 + rnd());
+      if (sx < 0 && Math.abs(t.position.z - PARKING.z) < PARKING.w / 2 + 1.5) continue; // 🚗 주차장 자리(서쪽 밖)는 비움 (commute.md 3장) — rnd는 그대로 불러서 다른 나무 자리 안 바뀜
+      root.add(t);
+    }
   }
   for (let i = 0; i < 4; i++) { const t = tree(0.9 + rnd() * 0.5); t.position.set(-16.5 + i * 3.6 + rnd(), 0, 36 + rnd() * 2); root.add(t); } // 서쪽 계단 입구(x 0.5~3.7)를 안 가리게
 
   // 무료 모델로 바꿨을 때만 생기는 소품 (지금 모양에는 없는 것): 잔디밭 모서리 덤불·잔디밭 꽃·벤치 옆 쓰레기통
   const extra = (kind, x, z, ry = 0) => { const e = new THREE.Group(); e.userData.prop = kind; e.userData.extra = true; e.userData.seed = rnd(); e.position.set(x, 0, z); e.rotation.y = ry; root.add(e); };
-  for (const [x0, z0, x1, z1] of [[-21, -9, -17, 4], [17, -9, 21, 4], [-21, 15, -17, 23], [17, 26, 21, 30]]) {
+  for (const [x0, z0, x1, z1] of LAWNS) {
     for (const [x, z] of [[x0 + 0.7, z0 + 0.7], [x1 - 0.7, z0 + 0.7], [x0 + 0.7, z1 - 0.7], [x1 - 0.7, z1 - 0.7]]) extra('bush', x, z, rnd() * 6);
     for (let i = 0; i < 7; i++) extra('flower', x0 + 1 + rnd() * (x1 - x0 - 2), z0 + 1.5 + rnd() * (z1 - z0 - 3), rnd() * 6);
   }

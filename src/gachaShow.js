@@ -6,6 +6,7 @@
 //
 // 쓰는 법: openGacha(cfg) → playGacha(results, pity) (results: [{ it, grade, dup, pieces }]) → (나가기·한 번 더는 cfg.onExit·onAgain)
 //   cfg: { coins() 지금 코인, free() 남은 무료 뽑기, price {1,10}, onAgain(n), onExit(), onDone(results), start: true면 처음에 1회·10회 버튼(시안), auto: 저절로 진행 }
+import { watchIcons } from './emojiIcons.js';
 import * as THREE from 'three';
 import { easeOut as ease } from './util.js';
 import './gachaShow.css';
@@ -30,7 +31,7 @@ function build() {
     <button id="gacha-exit" class="gs-exit">← 나가기</button><div class="gs-coins gs-hide"></div>
     <div class="gs-dock"><div class="gs-hint"></div><div class="gs-btns"></div>
       <div class="gs-pity gs-hide"><span></span><span class="gauge"><i></i></span></div></div>`;
-  document.body.appendChild(root);
+  document.body.appendChild(root); watchIcons(root);
   const q = (s) => root.querySelector(s);
   Object.assign(el, { root, stage: q('.gs-stage'), three: q('.gs-three'), reveal: q('.gs-reveal'), sum: q('.gs-sum'), exit: q('.gs-exit'), coins: q('.gs-coins'),
     hint: q('.gs-hint'), btns: q('.gs-btns'), pity: q('.gs-pity'), pityTxt: q('.gs-pity span'), pityBar: q('.gs-pity i') });

@@ -1,5 +1,6 @@
 import { ic } from '../icons.js';
-import { account, fishDex, getFishRank, getRanking } from '../account.js';
+import { account, commuteBoard, fishDex, getFishRank, getRanking } from '../account.js';
+import { CM_COURSES, CM_COURSE_NAME } from '../games/commute/rules.js';
 import { CATCH } from '../games/fishing/rules.js';
 import { playUI } from '../audio.js';
 import { closeWindow, show } from './screen.js';
@@ -11,17 +12,40 @@ const RANK = {
   rally: { desc: '혼자 하기(AI 상대) 최장 랠리', unit: '회', empty: '아직 기록이 없어요. 혼자 하기로 첫 기록을 세워 보세요!', join: '혼자 하기로 기록을 세워 보세요!' },
   // 낚시 월척 (28_fishing.sql): 사람마다 가장 큰 한 마리. 이번 주(월요일마다 새로) / 역대 (사용자 확정 11/25)
   fish: { desc: '', unit: 'cm', empty: '아직 낚은 사람이 없어요. 바다 선착장에서 첫 월척을!', join: '바다 선착장에서 낚시해 보세요!' },
+  // 🚗 09시까지 출근하세요 (54_commute_rank.sql, commute.md 6장 2-4): 코스마다 👑 명예의 전당(60초 클리어 · 무한모드 기록 순) / 😭 아깝게 놓친 TOP 10
+  cm: { desc: '', unit: '초', empty: '아직 기록이 없어요. 광장 🚗 주차장에서 첫 기록을!', join: '광장 🚗 주차장에서 달려 보세요!' },
 };
+let cmCourse = 'morning', cmKind = 'fame';
+// 09시 줄 → 랭킹 줄 모양 { rank, nick, who(이름 html), title, title_x, value, me, sub }
+// 이름: 탁구 계정 줄은 탁구 닉네임, 옛 09시 줄은 '닉네임#태그' (사용자 확정 11/29) · 명예의 전당은 남긴 이름이 크게
+const cmDate = (iso) => { const d = new Date(iso); return iso ? `${d.getMonth() + 1}.${String(d.getDate()).padStart(2, '0')}` : ''; };
+const cmWho = (r) => `${esc(r.name)}${r.tag ? `<small class="cm-tag">#${esc(r.tag)}</small>` : ''}`;
+async function cmRows() {
+  const b = await commuteBoard(cmCourse);
+  if (!b) return null;
+  const one = (v) => (Math.floor(Number(v) * 10) / 10).toFixed(1);
+  const rows = cmKind === 'fame'
+    ? b.fame.map((r) => ({ rank: r.rank, nick: r.fame_name, who: esc(r.fame_name), title: r.title, title_x: r.title_x, me: r.me, value: one(r.endless_best ?? 60),
+        sub: `<small>${cmWho(r)} · ${r.endless_best != null ? '♾️ ' : ''}${cmDate(r.endless_at || r.cleared_at)}</small>` }))
+    : b.top.map((r) => ({ rank: r.rank, nick: r.name, who: cmWho(r), title: r.title, title_x: r.title_x, me: r.me, value: one(r.secs), sub: `<small>${cmDate(r.at)}</small>` }));
+  const mine = cmKind === 'fame' ? rows.find((r) => r.me) : b.me_top && { rank: b.me_top.rank, value: one(b.me_top.secs) };
+  return { rows, mine };
+}
 let fishKind = 'week';
 let rankKind = 'wins';
 let rankReq = 0;
 async function showRank(kind = rankKind) {
   rankKind = kind;
-  for (const k of ['wins', 'rally', 'fish']) $(`rank-tab-${k}`).classList.toggle('on', k === kind);
+  for (const k of ['wins', 'rally', 'fish', 'cm']) $(`rank-tab-${k}`).classList.toggle('on', k === kind);
   $('rank-desc').textContent = RANK[kind].desc;
   if (kind === 'fish') { // 이번 주 / 역대 고르기
     $('rank-desc').innerHTML = ['week', 'all'].map((k) => `<button class="rank-sub${k === fishKind ? ' on' : ''}" data-fk="${k}">${k === 'week' ? '이번 주 월척 (월요일마다 새로)' : '역대 월척'}</button>`).join(' ')
       + ' <button class="rank-sub" data-dex="1">📖 내 도감</button>'; // 도감도 명예의 전당에서 (낚시 12장 ④)
+  }
+  if (kind === 'cm') { // 코스 고르기 + 명예의 전당 / TOP 10
+    $('rank-desc').innerHTML = `<span class="cm-row">${CM_COURSES.map((c) => `<button class="rank-sub${c === cmCourse ? ' on' : ''}" data-cc="${c}">${CM_COURSE_NAME[c]}</button>`).join(' ')}</span>`
+      + `<span class="cm-row">${[['fame', '👑 명예의 전당'], ['top', '😭 아깝게 놓친 TOP 10']].map(([k, t]) => `<button class="rank-sub${k === cmKind ? ' on' : ''}" data-ck="${k}">${t}</button>`).join(' ')}</span>`
+      + `<small class="cm-hint">${cmKind === 'fame' ? '60초를 버티면 이름을 남겨요 · ♾️ 무한모드 기록 순' : '60초 직전까지 버틴 기록 (일반 모드)'}</small>`;
   }
   const list = $('rank-list'), podium = $('rank-podium'), meBar = $('rank-me');
   podium.innerHTML = '';
@@ -29,31 +53,34 @@ async function showRank(kind = rankKind) {
   list.innerHTML = '<li class="msg-row">불러오는 중…</li>';
   show('rank');
   const req = ++rankReq;
-  const rows = kind === 'fish' ? await getFishRank(fishKind) : await getRanking(kind);
+  const cm = kind === 'cm' ? await cmRows() : null;
+  const rows = kind === 'cm' ? cm?.rows : kind === 'fish' ? await getFishRank(fishKind) : await getRanking(kind);
   if (req !== rankReq) return; // 그 사이 탭을 바꿨으면 버림
   if (!rows) { list.innerHTML = '<li class="msg-row">랭킹을 불러오지 못했어요 (인터넷 연결 확인)</li>'; return; }
   const myNick = account.loggedIn ? account.nick : null;
+  const isMe = (r) => (kind === 'cm' ? !!r.me : r.nick === myNick); // 09시는 서버가 알려 줌 (옛 줄은 닉네임이 같아도 내 것이 아님)
+  const who = (r) => r.who ?? esc(r.nick);
   const unit = RANK[kind].unit;
   const MEDAL = ['', '<i class="mdl m1">1</i>', '<i class="mdl m2">2</i>', '<i class="mdl m3">3</i>']; // 금·은·동 동그라미 (새 디자인: 이모지 대신)
   const av = (nick) => `<em class="av">${esc([...nick][0] || '?')}</em>`;
-  const sub = (r) => (kind === 'wins' ? `<small>1v1 ${r.w1}승 · 2v2 ${r.w2}승</small>` : kind === 'fish' ? `<small>${CATCH[r.fish]?.emoji || '🐟'} ${esc(CATCH[r.fish]?.name || '')}${r.x != null ? ` · 보통의 ${+r.x}배` : ''}</small>` : '');
+  const sub = (r) => (kind === 'cm' ? r.sub : kind === 'wins' ? `<small>1v1 ${r.w1}승 · 2v2 ${r.w2}승</small>` : kind === 'fish' ? `<small>${CATCH[r.fish]?.emoji || '🐟'} ${esc(CATCH[r.fish]?.name || '')}${r.x != null ? ` · 보통의 ${+r.x}배` : ''}</small>` : '');
 
   // 1~3등: 시상대 (가운데 1등, 왼쪽 2등, 오른쪽 3등). 비어 있으면 '?' 자리
   const top = rows.slice(0, 3);
   podium.innerHTML = [1, 0, 2].map((i) => {
     const r = top[i];
     if (!r) return `<div class="pod p${i + 1} empty"><em class="av">?</em><b>비어 있어요</b><div class="block">${i + 1}</div></div>`;
-    const me = r.nick === myNick ? ' me' : '';
+    const me = isMe(r) ? ' me' : '';
     return `<div class="pod p${i + 1}${me}"><span class="medal">${MEDAL[r.rank] || r.rank}</span>${av(r.nick)}`
-      + `${tpill(r.title, r.title_x)}<b>${esc(r.nick)}</b><span class="val">${r.value}<small>${unit}</small></span>${sub(r)}<div class="block">${r.rank}</div></div>`;
+      + `${tpill(r.title, r.title_x)}<b>${who(r)}</b><span class="val">${r.value}<small>${unit}</small></span>${sub(r)}<div class="block">${r.rank}</div></div>`;
   }).join('');
   podium.classList.toggle('hidden', !rows.length);
 
   // 4등부터: 목록
   const rest = rows.slice(3);
   if (!rows.length) list.innerHTML = `<li class="msg-row">${RANK[kind].empty}</li>`;
-  else list.innerHTML = rest.map((r) => `<li class="${r.nick === myNick ? 'me' : ''}"><span class="no">${MEDAL[r.rank] || r.rank}</span>${av(r.nick)}`
-    + `<span class="who">${tpill(r.title, r.title_x)}${esc(r.nick)}${sub(r)}</span><span class="val">${r.value}<small>${unit}</small></span></li>`).join('');
+  else list.innerHTML = rest.map((r) => `<li class="${isMe(r) ? 'me' : ''}"><span class="no">${MEDAL[r.rank] || r.rank}</span>${av(r.nick)}`
+    + `<span class="who">${tpill(r.title, r.title_x)}${who(r)}${sub(r)}</span><span class="val">${r.value}<small>${unit}</small></span></li>`).join('');
 
   // 내 줄이 목록 아래쪽에 있으면 보이게 스크롤
   list.scrollTop = 0;
@@ -61,7 +88,7 @@ async function showRank(kind = rankKind) {
   if (myRow) list.scrollTop = Math.max(0, myRow.offsetTop - list.clientHeight / 2 + myRow.offsetHeight / 2);
 
   // 맨 아래: 내 순위
-  const mine = myNick && rows.find((r) => r.nick === myNick);
+  const mine = kind === 'cm' ? account.loggedIn && cm.mine : myNick && rows.find((r) => r.nick === myNick);
   if (!account.loggedIn) meBar.innerHTML = `${ic('user')} 로그인하면 랭킹에 이름을 올릴 수 있어요`;
   else if (mine) meBar.innerHTML = `<span>내 순위</span><b>${mine.rank}위</b><span class="val">${mine.value}${unit}</span>`;
   else meBar.innerHTML = `<span>아직 순위에 없어요</span><span class="hint">${RANK[kind].join}</span>`;
@@ -70,8 +97,11 @@ $('btn-rank').addEventListener('click', () => { playUI('click'); showRank('wins'
 $('rank-tab-wins').addEventListener('click', () => { playUI('click'); showRank('wins'); });
 $('rank-tab-rally').addEventListener('click', () => { playUI('click'); showRank('rally'); });
 $('rank-tab-fish').addEventListener('click', () => { playUI('click'); showRank('fish'); });
+$('rank-tab-cm').addEventListener('click', () => { playUI('click'); showRank('cm'); });
 $('rank-desc').addEventListener('click', (e) => {
   if (e.target.closest('[data-dex]')) { playUI('click'); openFishDex(); return; }
+  const c = e.target.closest('[data-cc],[data-ck]');
+  if (c) { playUI('click'); if (c.dataset.cc) cmCourse = c.dataset.cc; if (c.dataset.ck) cmKind = c.dataset.ck; showRank('cm'); return; }
   const b = e.target.closest('[data-fk]'); if (!b) return; playUI('click'); fishKind = b.dataset.fk; showRank('fish'); });
 // 📖 낚시 도감 (서버 기록 + 어종별 기록 1명). 손님이면 이 브라우저 기록
 async function openFishDex() {

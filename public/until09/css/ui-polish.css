@@ -1,0 +1,95 @@
+/* 2단계 앱게임 느낌: 폰트 · 버튼 눌림 · 화면 전환 · 아이콘 */
+    /* ===== 게임 폰트 =====
+       --ft: 제목·숫자·큰 버튼용 / --fb: 설명·작은 글씨용 */
+    :root { --ft: 'Jua', 'Pretendard Variable', sans-serif;
+             --fb: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+    html, body, button, input, textarea, select { font-family: var(--fb); }
+    h1, h2, h3, h4, .font-black, #lobbyTitle, .lb-tab, .lb-card b, .lb-go, .lb-gacha, .lb-adopt, .lb-modebtn,
+    .big-count, .adopt-box h3, .adopt-box button, .sp-title, #endScreen button.font-bold, .lb-pill b {
+        font-family: var(--ft) !important; font-weight: 400 !important; font-synthesis: none; letter-spacing: 0; }
+    .lb-tab small, .lb-go small, .lb-modebtn small, .lb-card span { font-family: var(--fb) !important; font-weight: 600 !important; }
+
+    /* ===== 버튼 눌림 효과 (모든 버튼 공통) =====
+       누르면 살짝 작아지고, 떼면 톡 튕기듯 돌아옴. scale 속성을 써서 버튼 위치(transform)와 충돌 안 함 */
+    button, .lb-pill, [role="button"] { scale: 1; transition: scale .22s cubic-bezier(.34, 1.8, .64, 1), filter .15s; }
+    button:active:not(:disabled):not(.locked), .lb-pill:active, [role="button"]:active { scale: .94; filter: brightness(.92); transition-duration: .06s; }
+    .lb-card:active:not(.locked), .lb-tab:active, .lb-modebtn:active:not(.locked) { scale: .97; }
+    .lb-go:active, .lb-gacha:active { scale: .96; }
+    #controls button:active { scale: .92; }
+    .lb-handle:active { scale: 1; filter: none; }
+
+    /* ===== 화면 전환 애니메이션 ===== */
+    @keyframes fxFadeIn  { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes fxFadeOut { from { opacity: 1; } to { opacity: 0; } }
+    @keyframes fxPopIn   { 0% { opacity: 0; transform: scale(.86) translateY(14px); } 65% { opacity: 1; transform: scale(1.025); } 100% { transform: scale(1); } }
+    @keyframes fxPopOut  { to { opacity: 0; transform: scale(.92) translateY(8px); } }
+    @keyframes fxUp      { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
+    @keyframes fxDown    { from { opacity: 0; transform: translateY(-22px); } to { opacity: 1; transform: none; } }
+    @keyframes fxBump    { 40% { transform: scale(1.18); } 100% { transform: scale(1); } }
+    .fx-fade     { animation: fxFadeIn .22s ease-out both; }
+    .fx-fade > .fx-box { animation: fxPopIn .34s cubic-bezier(.2, .9, .3, 1.2) both; }
+    .fx-ghost    { pointer-events: none !important; animation: fxFadeOut .2s ease-in both; }
+    .fx-ghost > .fx-box { animation: fxPopOut .2s ease-in both; }
+    .fx-ghost-slow { pointer-events: none !important; animation: fxFadeOut .35s ease-in both; }
+    .fx-stagger > * { animation: fxUp .4s cubic-bezier(.2, .9, .3, 1) both; }
+    .fx-stagger > *:nth-child(2) { animation-delay: .06s; } .fx-stagger > *:nth-child(3) { animation-delay: .12s; }
+    .fx-stagger > *:nth-child(4) { animation-delay: .18s; } .fx-stagger > *:nth-child(5) { animation-delay: .24s; }
+    .fx-stagger > *:nth-child(n+6) { animation-delay: .3s; }
+    .fx-lobby .lb-sheet { animation: fxUp .38s cubic-bezier(.2, .9, .3, 1) both; }
+    .fx-lobby > :not(.lb-sheet) { animation: fxFadeIn .35s ease-out both; }
+    .fx-down { animation: fxDown .35s cubic-bezier(.2, .9, .3, 1) both; }
+    .fx-up   { animation: fxUp .35s cubic-bezier(.2, .9, .3, 1) both; }
+    .fx-bump { display: inline-block; animation: fxBump .35s ease-out; }
+    @media (prefers-reduced-motion: reduce) { [class*="fx-"], [class*="fx-"] > * { animation: none !important; } }
+
+    /* ===== 아이콘 (이모지 대신 어느 폰에서나 똑같이 보이는 선 아이콘) ===== */
+    .ic { width: 1.15em; height: 1.15em; vertical-align: -0.2em; flex: none; display: inline-block;
+          fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+    .ic.big { width: 1.35em; height: 1.35em; vertical-align: -0.28em; }
+    .ic.gold { color: #facc15; }
+    .lb-rank .ic { color: #422006; }
+    .lb-card.locked .ic, .lb-modebtn.locked .ic { opacity: .75; }
+    .dash-shield .ic { color: #6ee7b7; width: 13px; height: 13px; }
+
+
+/* ===== 공유: 카톡 도전장 버튼 · 도전장 창 · 도전 결과 ===== */
+.sh-kakao { background: #fee500; color: #191919; font-family: var(--ft); }
+.sh-kakao .ic { stroke-width: 2.6; }
+.sh-result { margin: -6px 0 14px; padding: 8px 10px; border-radius: 10px; font-size: 13px; line-height: 1.45; }
+.sh-result.win { background: rgba(16,185,129,.15); border: 1px solid rgba(52,211,153,.5); color: #a7f3d0; }
+.sh-result.lose { background: rgba(239,68,68,.12); border: 1px solid rgba(248,113,113,.45); color: #fecaca; }
+.sh-result b { color: #fff; }
+.sh-modal { position: fixed; inset: 0; z-index: 97; display: flex; align-items: center; justify-content: center; padding: 0 16px; background: rgba(0,0,0,.8); animation: fxFadeIn .22s ease-out both; }
+.sh-modal.hidden { display: none; }
+.sh-box { width: 100%; max-width: 340px; background: #111827; border: 1px solid #f97316; border-radius: 18px; padding: 22px 18px 16px; text-align: center; color: #e5e7eb; animation: fxPopIn .34s cubic-bezier(.2,.9,.3,1.2) both; }
+.sh-box h3 { margin: 0 0 8px; font-family: var(--ft); font-weight: 400; font-size: 22px; color: #fdba74; }
+.sh-icon { font-size: 40px; margin: 0 0 4px; }
+.sh-text { margin: 0 0 14px; font-size: 14px; line-height: 1.6; }
+.sh-text b { color: #fff; }
+.sh-text small { color: #9ca3af; font-size: 12px; }
+.sh-time { display: inline-block; margin: 4px 0; font-family: var(--ft); font-size: 40px; color: #facc15; }
+.sh-btn { display: block; width: 100%; border: 0; border-radius: 12px; padding: 12px 0; margin-top: 8px; font-family: var(--ft); font-size: 17px; color: #111827; background: #fb923c; }
+.sh-btn.ghost { background: #374151; color: #e5e7eb; font-size: 14px; padding: 10px 0; }
+
+
+/* ===== 패치노트가 길어도 화면 안에서 스크롤 (확인 버튼은 항상 보이게) ===== */
+#noticeBody.patch-notes { max-height: calc(100dvh - 250px); overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; padding-right: 4px; }
+
+/* ===== 무한모드 지각 알림: 시계에서 퍼지는 파동 · 시계 아래 표시 ===== */
+#lateFxCanvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 19; pointer-events: none; }
+.seg-device.late-bump { animation: lateBump .5s cubic-bezier(.3, 1.6, .5, 1); }
+.seg-device.late-bump.red { outline: 2px solid rgba(239, 68, 68, .85); outline-offset: 1px; }
+@keyframes lateBump { 0% { transform: scale(1); } 35% { transform: scale(1.09); } 100% { transform: scale(1); } }
+.late-tag { display: none; align-self: flex-start; padding: 3px 10px 2px; border-radius: 8px; font-family: var(--ft); font-size: 14px; line-height: 1.35;
+    color: #fde68a; background: rgba(14, 18, 24, .78); border: 1px solid rgba(251, 191, 36, .55);
+    white-space: nowrap; font-variant-numeric: tabular-nums; }
+.late-tag.on { display: block; }
+.late-tag.red { color: #fecaca; border-color: rgba(248, 113, 113, .75); }
+.late-tag.pop { animation: lateTagPop .38s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes lateTagPop { 0% { transform: scale(.8); opacity: .4; } 100% { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .seg-device.late-bump, .late-tag.pop { animation: none; } }
+#game-container.late-on #lobbyScreen.hidden ~ .pet-bubble { top: calc(10.6rem + env(safe-area-inset-top, 0px)); }   /* 지각 표시와 겹치지 않게 */
+
+/* 결과 화면 '다시 시도하기' 옆 키 안내 (마우스·키보드가 있는 PC에서만) */
+.kbd-hint { display: none; margin-left: 8px; padding: 1px 7px; border-radius: 5px; font: 700 11px/1.5 'Pretendard Variable', sans-serif; background: rgba(0,0,0,.22); border: 1px solid rgba(255,255,255,.35); border-bottom-width: 2px; }
+@media (hover: hover) and (pointer: fine) { .kbd-hint { display: inline-block; } }
