@@ -1,5 +1,6 @@
 // 🐱 내 고양이 창 (docs/dev/cats.md 3c): 6마리 하트·다음 밥 시간·옷 입히기(🔔 ♥1 · 🎀 ♥2, 🎩🧥✨는 4·5단계)
 // 여는 곳: 낚시 화면 오른쪽 위 '🐱' 버튼(ui/fishing.js) · 고양이 말풍선의 '🐱 내 고양이'(plazaCats.js)
+import { watchIcons } from '../../emojiIcons.js';
 import * as THREE from 'three';
 import { account, catList, catWear } from '../../account.js';
 import { hud } from '../../ui/hud.js';
@@ -48,7 +49,7 @@ const el = document.createElement('div'); el.id = 'mycats';
 el.innerHTML = `<div class="box"><div class="top"><h3>🐱 내 고양이</h3><button class="x">닫기</button></div><div class="sub">생선을 주면 하트가 오르고, 하트가 오르면 옷이 생겨요</div><div class="page"></div>
 <div class="nav"><button class="ar prev" aria-label="이전 고양이">◀</button><div class="dots"></div><span class="pg"></span><button class="ar next" aria-label="다음 고양이">▶</button></div>
 <div class="tip">🐟 밥은 고양이마다 1시간에 한 마리 · 선착장 고양이를 눌러서 줘요 · 하트는 줄지 않아요 · 옷은 그 고양이 것이에요</div></div>`;
-document.body.appendChild(el);
+document.body.appendChild(el); watchIcons(el);
 for (const ev of ['pointerdown', 'pointerup', 'click', 'wheel']) el.addEventListener(ev, (e) => e.stopPropagation());
 el.addEventListener('click', (e) => { if (e.target === el) closeMyCats(); });
 el.querySelector('.x').onclick = () => closeMyCats();

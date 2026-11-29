@@ -4,6 +4,7 @@
 //  · 덮개가 있는 동안 광장 3D는 그리지 않음(main.js: body.cover-on) · 09시 로비 '🏓 광장으로 돌아가기'가 postMessage → 덮개 걷기 → 주차장 앞 그 자리
 //  · 09시 게임 코드는 탁구 코드와 안 섞음(three r128 그대로, /until09/ 주소로 따로 열어도 됨)
 //  · 2-1(commute.md 6장): 덮개 안의 09시 게임이 window.parent.smashCommute로 탁구 계정·코인 서버를 부름 (같은 주소라 바로 닿음)
+import { watchIcons } from '../../emojiIcons.js';
 import * as THREE from 'three';
 import { account, commuteMe, commuteStart, commuteFinish, commuteGacha, commuteAdopt, commutePet, commuteBoard, commuteFameJoin, commuteFameRename, commuteMove } from '../../account.js';
 import { renderMe } from '../../ui/login.js';
@@ -141,7 +142,7 @@ function moveShow(html) {
   moveBox = document.createElement('div');
   moveBox.className = 'howto-pop gx cm-move';
   moveBox.innerHTML = `<div class="howto">${html}</div>`;
-  document.body.appendChild(moveBox);
+  document.body.appendChild(moveBox); watchIcons(moveBox);
   return moveBox;
 }
 const moveHide = () => { moveBox?.remove(); moveBox = null; };

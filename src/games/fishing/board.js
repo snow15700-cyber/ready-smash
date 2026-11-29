@@ -1,6 +1,7 @@
 // 🪧 낚시 게시판 (전망대·서쪽 계단 옆, 광장 게시판과 같은 모양 — campusProps.js FISH_NOTES)
 //  종이 3장을 누르면 이 창: 🎣 낚시 방법 · 💡 낚시 팁 · 🐱 고양이. 위 탭으로 서로 넘겨 봄. 글만 있음(서버·네트워크 없음)
 //  ui/fishing.js의 openBoard(n)가 필요할 때 불러옴
+import { watchIcons } from '../../emojiIcons.js';
 import { FEED_GAP_MS, PER_HEART } from '../cats/rules.js';
 
 const NOTES = [
@@ -67,7 +68,7 @@ function build() {
 #fish-board .fb-tabs, #fish-board .fb-title, #fish-board .fb-close { flex: none; } /* 짧은 화면: 글 목록만 스크롤, 탭·'알겠어요!'는 늘 보이게 */
 #fish-board .fb-list b { color: #ffd36b; }`;
   document.head.appendChild(css);
-  (document.getElementById('app') || document.body).appendChild(el);
+  (document.getElementById('app') || document.body).appendChild(el); watchIcons(el);
   el.addEventListener('click', (e) => {
     const t = e.target.closest('button');
     if (e.target === el || t?.classList.contains('fb-close')) close();

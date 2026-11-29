@@ -1,6 +1,7 @@
 // 🎵 박자 맞추기 창 (fishing.md 18장): 소리와 원(판정)이 안 맞게 느껴질 때 본인이 언제든 맞춤. 값은 '소리' 하나(TUNE.lag, + = 소리를 더 일찍).
 // 직접 조절: −/+ 10ms · 들어 보기: 원이 닿는 순간에 '톡' (창이 열려 있는 동안 계속). ('박자 따라 누르기'는 11/28 사용자 요청으로 없앰)
 // 광장(ui/fishing.js 🎵 버튼)과 시안(fishing.html ⚙️) 모두 이 창을 씀. 이 기기에만 저장(sound.js setLag).
+import { watchIcons } from '../../emojiIcons.js';
 import { TUNE } from './data.js';
 import { autoLag, clickAt, initSound, setLag } from './sound.js';
 
@@ -33,7 +34,7 @@ function build() {
     <div class="rowb"><button class="sq" data-a="minus" type="button">−</button><button data-a="zero" type="button">처음대로</button><button class="sq" data-a="plus" type="button">+</button></div>
     <div class="rowb"><button data-a="close" type="button">다 됐어요</button></div>
   </div>`;
-  document.body.appendChild(root);
+  document.body.appendChild(root); watchIcons(root);
   root.addEventListener('pointerdown', (e) => e.stopPropagation());
   root.addEventListener('click', (e) => {
     e.stopPropagation();
