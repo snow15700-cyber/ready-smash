@@ -1,5 +1,5 @@
 // 광장 떠다니는 입자 2단계: 비·눈 새 모습 시안 (plaza.md 9장, 사용자 확정 11/29: 비 A+B+C · 눈 G+H)
-// 처음엔 주소에 ?wx2=1 일 때만 (아니면 예전 비·눈 plazaSky.js precip 그대로)
+// 기본으로 켬 (사용자 확정 11/29 '좋아'). ?wx2=0 이면 예전 비·눈(plazaSky.js precip)
 //  비 A 귀여운 짧은 빗방울: 길쭉한 선 대신 짧고 조금 굵은 하얀 물방울 그림(가까울수록 크게), 속도 조금씩 다르게, 바람에 살짝 흐름
 //  비 B 땅에 튀는 물방울 + 동그란 파문: 카메라가 보는 돌바닥에 잠깐 생겼다 사라짐 (그리기 2번)
 //  비 C 젖은 바닥: 바닥이 살짝 진하고 하늘빛을 띰(재질 계산, plazaLook.js addGroundAO) + 물웅덩이 그림(하늘빛, 밤엔 가로등 빛이 비침, 그리기 1번)
@@ -8,13 +8,17 @@
 // 노트북 생각: 알갱이 수는 예전과 같게(비 1400 · 눈 1800), 큰 판으로 화면을 덮지 않음, 진짜 반사는 안 씀(그림으로 흉내)
 import * as THREE from 'three';
 import { canvasTex, dotTex, seeded } from './arena-kit.js';
+import { ARMS, PIER } from './campusLayout.js';
 
-export const WX2 = new URLSearchParams(location.search).get('wx2') === '1';
+export const WX2 = new URLSearchParams(location.search).get('wx2') !== '0'; // 기본으로 켬 (사용자 확정 11/29), ?wx2=0 이면 예전 비·눈
 // 재질 계산(plazaLook.js addGroundAO)이 같이 쓰는 값: 지붕 위 눈 0~1 · 젖은 바닥 0~1 · 젖은 바닥에 비치는 하늘색
 export const WXU = { snowTop: { value: 0 }, wet: { value: 0 }, wetCol: { value: new THREE.Color('#9fb4d0') } };
 
 const FLOOR = { x0: -22, x1: 22, z0: -10, z1: 33 }; // 광장 돌바닥 (campusMock.js floor)
 const onFloor = (x, z) => x > FLOOR.x0 && x < FLOOR.x1 && z > FLOOR.z0 && z < FLOOR.z1 && Math.hypot(x, z - 2) > 5.2; // 분수 물 빼고
+// 3단계(선착장): 파문이 생기는 땅 높이 — 광장 돌바닥 0 · 선착장 앞 판·양쪽 팔 PIER.y. 아니면 null(바다·풀밭)
+const inR = (R, x, z) => x > R.x0 && x < R.x1 && z > R.z0 && z < R.z1;
+const groundY = (x, z) => (onFloor(x, z) ? 0 : inR(PIER, x, z) || ARMS.some((A) => inR(A, x, z)) ? PIER.y : null);
 
 // ── 그림
 let DROP = null, RING = null, PUDDLE = null, SOFT = null;
@@ -84,15 +88,16 @@ export function createRain2(plaza) {
     if (!onFloor(x, z) || spots.some(([a, b]) => Math.hypot(a - x, b - z) < 4)) continue;
     spots.push([x, z, 0.8 + pr() * 1.1]);
   }
+  for (const [x, z, sz] of [[6, 43.6, 1.1], [15, 44.8, 0.9], [-4, 51, 0.8], [26, 53, 0.9]]) spots.push([x, z, sz, PIER.y]); // 선착장 판 위 (3단계)
   const pGeo = new THREE.PlaneGeometry(1, 1); pGeo.rotateX(-Math.PI / 2);
   const puddles = new THREE.InstancedMesh(pGeo, new THREE.MeshBasicMaterial({ map: puddleTex(), transparent: true, opacity: 0, depthWrite: false, fog: true }), spots.length);
   puddles.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(spots.length * 3), 3);
   puddles.frustumCulled = false; puddles.userData.noFocus = true; puddles.renderOrder = 3; puddles.visible = false;
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new THREE.Vector3(), pv = new THREE.Vector3();
   let lampOf = null; // 웅덩이마다 가장 가까운 가로등까지의 가까움 0~1
-  spots.forEach(([x, z, s], i) => {
+  spots.forEach(([x, z, s, y = 0], i) => {
     q.setFromAxisAngle(sv.set(0, 1, 0), pr() * 6.28);
-    m4.compose(pv.set(x, 0.04, z), q, sv.set(s * 2.2, 1, s * 1.5)); puddles.setMatrixAt(i, m4);
+    m4.compose(pv.set(x, y + 0.04, z), q, sv.set(s * 2.2, 1, s * 1.5)); puddles.setMatrixAt(i, m4);
   });
   root.add(puddles, rings, drops, splash);
   const fwd = new THREE.Vector3(), lampC = new THREE.Color('#ffcf84'), c = new THREE.Color();
@@ -101,7 +106,8 @@ export function createRain2(plaza) {
   return {
     root,
     // amount: 비 0~1, wet: 젖은 정도 0~1, sky: 웅덩이에 비치는 하늘색, glowK: 불빛 정도
-    update(t, dt, cam, amount, wet, sky, glowK) {
+    // gy: 카메라가 보는 곳의 땅 높이(광장 0 · 선착장 쪽은 바다 높이) — 빗방울이 그 아래까지 떨어짐 (3단계)
+    update(t, dt, cam, amount, wet, sky, glowK, gy = 0) {
       const on = amount > 0.02;
       drops.visible = splash.visible = rings.visible = on;
       puddles.visible = wet > 0.02;
@@ -126,7 +132,7 @@ export function createRain2(plaza) {
       for (let i = 0; i < N; i++) {
         const sp = base[i * 4 + 3];
         let x = wrap(base[i * 4] + fallen * 0.9 * sp, cx, B), z = wrap(base[i * 4 + 2], cz, B);
-        let y = (((base[i * 4 + 1] - fallen * 9.5 * sp) % H) + H) % H;
+        let y = gy + (((base[i * 4 + 1] - fallen * 9.5 * sp) % H) + H) % H;
         if (i >= shown || (x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2 < 4.8) y = -50;
         a[i * 3] = x; a[i * 3 + 1] = y; a[i * 3 + 2] = z;
       }
@@ -141,8 +147,8 @@ export function createRain2(plaza) {
           rcyc[i] = cyc;
           const r = Math.sqrt(Math.random()) * 9, an = Math.random() * 6.28;
           const x = fx + Math.cos(an) * r, z = fz + Math.sin(an) * r;
-          const ok = onFloor(x, z) && Math.random() < amount;
-          rp.set([x, ok ? 0.05 : -50, z], i * 3);
+          const g = groundY(x, z);
+          rp.set([x, g != null && Math.random() < amount ? g + 0.05 : -50, z], i * 3);
         }
         const x = rp[i * 3], y = rp[i * 3 + 1], z = rp[i * 3 + 2];
         const s = 0.06 + age * 0.4;
@@ -184,7 +190,7 @@ export function createSnow2() {
   let fallen = 0;
   return {
     root,
-    update(t, dt, cam, amount) {
+    update(t, dt, cam, amount, gy = 0) {
       const on = amount > 0.02;
       fallen += dt;
       const cx = cam.position.x, cy = cam.position.y, cz = cam.position.z;
@@ -197,7 +203,7 @@ export function createSnow2() {
           const k = i * 6, an = t * b[k + 5] + i, r = b[k + 4];
           // 빙글빙글 내려옴 (바람에 조금 흐름)
           let x = wrap(b[k] + Math.cos(an) * r + fallen * 0.25, cx, B), z = wrap(b[k + 2] + Math.sin(an) * r * 0.8, cz, B);
-          let y = (((b[k + 1] - fallen * b[k + 3]) % H) + H) % H;
+          let y = gy + (((b[k + 1] - fallen * b[k + 3]) % H) + H) % H;
           if (i >= shown || (x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2 < L.near * L.near) y = -50;
           a[i * 3] = x; a[i * 3 + 1] = y; a[i * 3 + 2] = z;
         }

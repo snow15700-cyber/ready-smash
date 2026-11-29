@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { WX2, WXU } from './plazaWeather2.js';
+import { PIER } from './campusLayout.js';
 
 const q = (new URLSearchParams(location.search).get('look') || '').toUpperCase();
 const FORCED = q.length === 1 && 'ABCD'.includes(q);
@@ -76,13 +77,14 @@ export function addGroundAO(mt) {
   return mt;
 }
 
-// H 위를 향한 면(지붕·나뭇잎·벤치 윗면·잔디밭)에 눈. 1m 칸마다 조금씩 덜 쌓여 얼룩덜룩
-// C 젖은 바닥: 누운 면 + 땅 높이(0.6m 아래)만 살짝 진하게 + 하늘빛 (어둡게 만들지 않게 0.85배까지만)
+// H 위를 향한 면(지붕·나뭇잎·벤치 윗면·잔디밭·선착장 판·먼 산)에 눈. 1m 칸마다 조금씩 덜 쌓여 얼룩덜룩
+// C 젖은 바닥: 누운 면 + 땅 높이(광장 0 · 선착장 판 PIER.y, 0.6m 아래)만 살짝 진하게 + 하늘빛 (어둡게 만들지 않게 0.85배까지만)
 const SNOW_WET = `
-        float snK = smoothstep(0.55, 0.85, vSnUp) * step(-0.2, vAoW.y);
+        float snK = smoothstep(0.55, 0.85, vSnUp);
         float snN = fract(sin(dot(floor(vAoW.xz * 1.5), vec2(12.9898, 78.233))) * 43758.5453);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.94, 0.97, 1.0), snowTop * snK * (0.7 + 0.3 * snN));
-        float wK = smoothstep(0.9, 0.98, vSnUp) * (1.0 - smoothstep(0.1, 0.6, vAoW.y)) * step(-0.2, vAoW.y);
+        float wH = vAoW.y, wP = vAoW.y - (${PIER.y.toFixed(2)});
+        float wK = smoothstep(0.9, 0.98, vSnUp) * ((1.0 - smoothstep(0.1, 0.6, wH)) * step(-0.2, wH) + (1.0 - smoothstep(0.1, 0.6, wP)) * step(-0.2, wP));
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.85 + wetCol * 0.1, wet * wK);`;
 
 // ───── 마무리 그리기 (C·D) ─────

@@ -9,6 +9,7 @@ import { dotTex, seeded } from './arena-kit.js';
 import { ONLINE } from './net.js';
 import { LOOK, look, AO, lookGuard, createPost } from './plazaLook.js';
 import { createPlazaDust, DUST_WX } from './plazaDust.js';
+import { CLIFF, SEA_Y } from './campusLayout.js';
 import { WX2, WXU, createRain2, createSnow2 } from './plazaWeather2.js';
 
 export const PLACE = { name: '대구', lat: 35.8714, lon: 128.6014 };
@@ -241,7 +242,7 @@ function precip(n, kind) {
   let fallen = 0;
   return {
     obj,
-    update(t, dt, cam, amount) {
+    update(t, dt, cam, amount, gy = 0) {
       obj.visible = amount > 0.02;
       if (!obj.visible) return;
       obj.material.opacity = (kind === 'rain' ? 0.5 : 0.95) * Math.min(1, amount);
@@ -253,7 +254,7 @@ function precip(n, kind) {
         // 상자를 카메라에 맞춰 감싸 돌린다 (카메라가 움직여도 빗줄기가 끊기지 않게)
         let x = ((bx - cx) % (2 * B) + 3 * B) % (2 * B) - B + cx;
         let z = ((bz - cz) % (2 * B) + 3 * B) % (2 * B) - B + cz;
-        let y = (((by - fallen * (0.8 + (i % 5) * 0.08)) % H) + H) % H;
+        let y = gy + (((by - fallen * (0.8 + (i % 5) * 0.08)) % H) + H) % H;
         if (kind === 'snow') { x += Math.sin(t * 0.8 + i) * 0.4; z += Math.cos(t * 0.6 + i * 1.3) * 0.3; }
         if (i >= shown) y = -50; // 약한 비·눈은 일부만
         if (kind === 'rain') { a.set([x, y, z, x + 0.03, y + 0.45, z], i * 6); }
@@ -393,17 +394,21 @@ export function createPlazaSky(world) {
       }
       // 비·눈
       const cp = world.camera.position;
+      // 3단계: 비·눈 상자 바닥 = 카메라가 보는 곳(앞 8.5m, 광장 카메라 거리)의 땅 높이 — 선착장(광장보다 4.35m 아래)과 바다까지 내림
+      const fl = Math.hypot(fwd.x, fwd.z) || 1, lookZ = cp.z + (fwd.z / fl) * 8.5;
+      const gyT = lookZ > CLIFF.face - 0.5 ? SEA_Y - 0.5 : -0.5;
+      cur.gy = first || cur.gy == null ? gyT : lerpN(cur.gy, gyT, 1 - Math.exp(-dt * 3));
       if (WX2) {
         // 젖은 바닥: 비가 오면 15초쯤에 걸쳐 젖고, 그치면 1분쯤에 걸쳐 마름
         cur.wet = lerpN(cur.wet ?? 0, state.wx === 'rain' ? 1 : 0, first ? 1 : 1 - Math.exp(-dt * (state.wx === 'rain' ? 0.15 : 0.04)));
         WXU.wet.value = cur.wet;
         WXU.snowTop.value = cur.snowCover / 0.75;
         c3.copy(world.scene.background).lerp(hemi.color, 0.5); WXU.wetCol.value.copy(c3); // 웅덩이·젖은 바닥에 비치는 하늘빛
-        rain.update(now, dt, world.camera, cur.rain, cur.wet, c3.lerp(c1.set('#ffffff'), 0.25), glowK);
-        snow.update(now, dt, world.camera, cur.snow);
+        rain.update(now, dt, world.camera, cur.rain, cur.wet, c3.lerp(c1.set('#ffffff'), 0.25), glowK, cur.gy);
+        snow.update(now, dt, world.camera, cur.snow, cur.gy);
       } else {
-        rain.update(now, dt, cp, cur.rain);
-        snow.update(now, dt, cp, cur.snow);
+        rain.update(now, dt, cp, cur.rain, cur.gy);
+        snow.update(now, dt, cp, cur.snow, cur.gy);
       }
       // 떠다니는 먼지 (?dust=0 이면 끔)
       if (dust) { cur.dustWx = lerpN(cur.dustWx ?? DUST_WX[state.wx], DUST_WX[state.wx], first ? 1 : 1 - Math.exp(-dt * 0.6)); dust.update(now, dt, world.camera, L, cur.dustWx, glowK); }
