@@ -390,6 +390,14 @@ export function createPlazaView(world, handlers) {
     ];
   });
   const lray = new THREE.Ray();
+  // 둥근 물건(분수): 안쪽 좌표 원기둥 [반지름, 높이]에 광선이 닿는지 (옆면 또는 윗면), 닿은 점을 out에
+  function hitCyl(r, [R, H], out) {
+    const o = r.origin, v = r.direction;
+    const a = v.x * v.x + v.z * v.z, bb = o.x * v.x + o.z * v.z, c = o.x * o.x + o.z * o.z - R * R;
+    if (a > 1e-9) { const disc = bb * bb - a * c; if (disc >= 0) { const t = (-bb - Math.sqrt(disc)) / a; if (t > 0) { const y = o.y + v.y * t; if (y >= 0 && y <= H) { r.at(t, out); return true; } } } }
+    if (Math.abs(v.y) > 1e-9) { const t = (H - o.y) / v.y; if (t > 0) { r.at(t, out); if (out.x * out.x + out.z * out.z <= R * R) return true; } }
+    return false;
+  }
   // 눌러서 뭔가 되는 곳 (빵집·게시판·시계탑, 광장 20장 ②): 가게처럼 안쪽 좌표로 잼, 맞은 점(안쪽 좌표)도 같이 넘김
   const spotBoxes = (PLAZA.spots || []).map((sp) => {
     const [x0, x1, z0, z1, h] = sp.box;
@@ -421,7 +429,7 @@ export function createPlazaView(world, handlers) {
     if (!bubbleIn) for (const b of spotBoxes) {
       lray.copy(ray.ray).applyMatrix4(b.inv);
       if (b.box.containsPoint(lray.origin)) continue;
-      if (lray.intersectBox(b.box, hitP)) { const d = hitP.distanceTo(lray.origin); if (d < bd) { bd = d; best = { spot: b.sp, at: [hitP.x, hitP.y, hitP.z] }; } }
+      if (b.sp.round ? hitCyl(lray, b.sp.round, hitP) : lray.intersectBox(b.box, hitP)) { const d = hitP.distanceTo(lray.origin); if (d < bd) { bd = d; best = { spot: b.sp, at: [hitP.x, hitP.y, hitP.z] }; } }
     }
     if (!bubbleIn) for (const b of tableBoxes) {
       if (ray.ray.intersectBox(b.box, hitP)) { const d = hitP.distanceTo(ray.ray.origin); if (d < bd) { bd = d; best = b.t === 'kim' ? { kim: true } : { table: b.t }; } }
