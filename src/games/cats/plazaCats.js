@@ -12,7 +12,14 @@ const fishSpot = () => addon('fishing')?.spot?.() || null; // 낚시 중인 내 
 import { hud } from '../../ui/hud.js';
 import { esc, world } from '../../ui/state.js';
 import { SPECIES } from '../fishing/rules.js';
-import { makeCat, setCatWear } from './models.js';
+import { COATS, makeCat, setCatWear } from './models.js';
+import { playMeow } from '../../audio.js';
+// '야옹' (고양이마다 음높이 COATS.meow) — 한 마리가 1초 안에 또 울지 않게
+const meowT = {};
+function meow(id, kind = 'hi', delay = 0) {
+  const go = () => { const n = performance.now(); if (n - (meowT[id] || -1e9) < 1000) return; meowT[id] = n; playMeow(kind, COATS[id]?.meow || 1); };
+  if (delay) setTimeout(go, delay); else go();
+}
 import { CAT_IDS, CAT_NAME, MAX_HEART, OUTFITS, catAt, catCanStand, catPath, heartOf, heartProgress, heartsText } from './rules.js';
 
 const SCALE = 0.75;
@@ -76,6 +83,7 @@ document.head.appendChild(css);
 
 function openPop(c) {
   closePop();
+  meow(c.id); // 누르면 '냥?'
   const el = document.createElement('div'); el.id = 'cat-pop';
   el.addEventListener('pointerdown', (e) => e.stopPropagation());
   document.body.appendChild(el); watchIcons(el);
@@ -130,6 +138,7 @@ async function feed(c) {
     c.eatT = performance.now() / 1000; c.eatAt = c.g.position.clone(); if (!c.ov) c.ov = { mode: 'hold' };
     floatSprite(fishTex, v3.copy(c.g.position).add(new THREE.Vector3(Math.sin(c.yaw || 0) * 0.3, 0.15, Math.cos(c.yaw || 0) * 0.3)), 2.2, 0, 0.3);
     setTimeout(() => floatSprite(heartTex, c.g.position.clone().add(new THREE.Vector3(0, 0.8, 0))), 900);
+    meow(c.id, 'happy', 2700); // 다 먹고 '냐아앙~' (먹는 2.6초 뒤)
     const h = heartOf(r.pts);
     hud.toast(r.up ? `💗 ${CAT_NAME[c.id]}와(과) 더 친해졌어요! ${heartsText(r.pts)}` : `🐟 ${fishName(r.fish)}을(를) 줬어요 · ${CAT_NAME[c.id]} ${'♥'.repeat(h) || '♡'} (${heartProgress(r.pts)[0]}/10)`, 2600);
   } else if (r.status === 'no_fish') hud.toast('🎒 가방에 생선이 없어요 · 낚시해서 잡아 와요', 2400);
@@ -217,7 +226,7 @@ function frame(now, p) {
           if (Math.hypot(me[0] - ov.aim[0], me[1] - ov.aim[1]) > 2.5) { ov.path = catPath([c.cur.x, c.cur.z], me); ov.aim = me.slice(); }
           ov.path[ov.path.length - 1] = [me[0], me[1] - 0.45];
           pose = 'walk'; tailUp = true;
-          if (walkPath(c, ov.path, 2.0 * dt)) { c.ov = { mode: 'rub', t0: t, a: Math.atan2(c.cur.x - me[0], c.cur.z - me[1]), slot: ov.slot }; loveTex ||= textTex('💕', '#ff5f8f'); floatSprite(loveTex, new THREE.Vector3(c.cur.x, y + 0.7, c.cur.z), 1.4, 0.5, 0.4); }
+          if (walkPath(c, ov.path, 2.0 * dt)) { c.ov = { mode: 'rub', t0: t, a: Math.atan2(c.cur.x - me[0], c.cur.z - me[1]), slot: ov.slot }; meow(c.id, 'hi', ov.slot * 350); loveTex ||= textTex('💕', '#ff5f8f'); floatSprite(loveTex, new THREE.Vector3(c.cur.x, y + 0.7, c.cur.z), 1.4, 0.5, 0.4); }
         }
       } else if (ov.mode === 'rub') { // 다리 둘레를 한 바퀴 반 비비며 돌기
         ov.a += dt * 1.6;
@@ -349,7 +358,7 @@ function stepFollower(f, own, h, t, dt) {
   } else if (f.mode === 'greet') { // ♥4 로그인 마중: 꼬리 세우고 달려옴 → 💕 비비기
     pose = 'walk'; tailUp = true;
     if (d > 0.5) { const s = Math.min(d - 0.45, 4 * dt); f.cur.x += (dx / d) * s; f.cur.z += (dz / d) * s; f.wantYaw = Math.atan2(dx, dz); }
-    else { if (!f.t0) { f.t0 = t; loveTex ||= textTex('💕', '#ff5f8f'); floatSprite(loveTex, new THREE.Vector3(f.cur.x, y + 0.75, f.cur.z), 1.4, 0.5, 0.4); }
+    else { if (!f.t0) { f.t0 = t; meow(f.id); loveTex ||= textTex('💕', '#ff5f8f'); floatSprite(loveTex, new THREE.Vector3(f.cur.x, y + 0.75, f.cur.z), 1.4, 0.5, 0.4); }
       const a = (t - f.t0) * 1.6 + Math.atan2(-dx, -dz); f.cur.x = own.x + Math.sin(a) * 0.42; f.cur.z = own.z + Math.cos(a) * 0.42; f.wantYaw = a + Math.PI / 2;
       if (t - f.t0 > 3) f.mode = 'follow'; }
     y = gy(f.cur.x, f.cur.z);

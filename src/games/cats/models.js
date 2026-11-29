@@ -1,6 +1,6 @@
 // 🐱 선착장 고양이 6마리 모형 (docs/dev/cats.md · fishing.md 14-2). 그림체 = **B 2등신 인형** (11/26 사용자 확정):
 // 큰 머리 + 작은 몸, 큰 동그란 까만 눈 + 반짝이, ω 입, 볼터치, 굵은 테두리(물고기와 같음). 세로 동공·수염·긴 몸·가는 다리는 안 씀.
-// 모양은 하나, 털 무늬·눈 테·먹는 몸짓만 표(COATS)로 다름. 앞 = +z, 바닥 = y 0, 키 약 0.8.
+// 모양은 하나, 털 무늬·눈 테·먹는 몸짓만 표(COATS)로 다름. meow = '야옹' 음높이 배수(audio.js playMeow). 앞 = +z, 바닥 = y 0, 키 약 0.8.
 // 뼈대 없이 몸·머리·꼬리·발 4개를 돌리고 옮겨서 자세를 만듦(김제빵과 같은 방식).
 // g.userData.anim(t, pose): pose = 'sit' | 'nod'(리듬에 까딱) | 'stand'(두리번) | 'walk' | 'loaf'(식빵) | 'belly'(배 보이고 zzz)
 import * as THREE from 'three';
@@ -11,12 +11,12 @@ const { toon, basic, finish, sph, mesh, noOl, makeBlush } = KIT;
 
 // base 몸 · light 배·입가 · mark 무늬 · ring 눈 테(털이 까만 고양이는 눈이 묻히지 않게) · paws 발 색 · eat 먹는 몸짓
 export const COATS = {
-  cheese: { name: '치즈', base: 0xffb65c, light: 0xfff3dc, mark: 0xf08a2c, stripes: true, eat: 'dance', note: '먹보 · 먹을 때 춤' },
-  mackerel: { name: '고등어', base: 0xb2aea6, light: 0xf6f3ee, mark: 0x5a554f, stripes: true, backStripes: true, eat: 'gulp', note: '고등어 무늬 · 허겁지겁' },
-  calico: { name: '삼색이', base: 0xfffaf2, light: 0xfffaf2, mark: 0xf3a24f, mark2: 0x3a3433, spots: true, eat: 'slow', note: '얌전 · 천천히 냠냠' },
-  tuxedo: { name: '턱시도', base: 0x34323a, light: 0xffffff, mark: 0x34323a, ring: 0xbfe58a, paws: 0xffffff, eat: 'bow', note: '신사 · 먹기 전에 꾸벅' },
-  black: { name: '까망이', base: 0x2e2c34, light: 0x45424c, mark: 0x2e2c34, ring: 0xffd23f, eat: 'peek', note: '수줍음 · 주위를 살피고 냠' },
-  siamese: { name: '샴', base: 0xf6ead6, light: 0xfffaf0, mark: 0x6b4a38, ring: 0x9fd0ff, points: true, eat: 'turn', note: '새침 · 고개 한 번 돌렸다 먹기' },
+  cheese: { meow: 0.92, name: '치즈', base: 0xffb65c, light: 0xfff3dc, mark: 0xf08a2c, stripes: true, eat: 'dance', note: '먹보 · 먹을 때 춤' },
+  mackerel: { meow: 1.0, name: '고등어', base: 0xb2aea6, light: 0xf6f3ee, mark: 0x5a554f, stripes: true, backStripes: true, eat: 'gulp', note: '고등어 무늬 · 허겁지겁' },
+  calico: { meow: 1.06, name: '삼색이', base: 0xfffaf2, light: 0xfffaf2, mark: 0xf3a24f, mark2: 0x3a3433, spots: true, eat: 'slow', note: '얌전 · 천천히 냠냠' },
+  tuxedo: { meow: 0.84, name: '턱시도', base: 0x34323a, light: 0xffffff, mark: 0x34323a, ring: 0xbfe58a, paws: 0xffffff, eat: 'bow', note: '신사 · 먹기 전에 꾸벅' },
+  black: { meow: 1.14, name: '까망이', base: 0x2e2c34, light: 0x45424c, mark: 0x2e2c34, ring: 0xffd23f, eat: 'peek', note: '수줍음 · 주위를 살피고 냠' },
+  siamese: { meow: 1.22, name: '샴', base: 0xf6ead6, light: 0xfffaf0, mark: 0x6b4a38, ring: 0x9fd0ff, points: true, eat: 'turn', note: '새침 · 고개 한 번 돌렸다 먹기' },
 };
 export const CAT_IDS = Object.keys(COATS);
 // 고양이 옷 색 (3c): 🔔 방울 목걸이 줄 · 🎀 리본 — 털 색에 잘 보이는 색으로 고양이마다

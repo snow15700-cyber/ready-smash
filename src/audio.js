@@ -622,6 +622,47 @@ export function playRoar(pos) {
   burst(out, t + 0.08, { type: 'bandpass', f: 500, f2: 1500, q: 0.6, amp: 0.3, a: 0.06, d: 0.15, sweep: 0.3 });
 }
 
+// 🐱 고양이 '야옹' (cats.md): 톱니파 + 입 모양(포먼트 필터 셋)이 '이 → 아 → 오'로 바뀜 + 살짝 떨림
+// kind: 'hi' 짧은 '냥?'(누를 때·마중) | 'happy' 긴 '냐아앙~'(밥 먹고). voice = 음높이 배수(고양이마다, models.js COATS.meow)
+// 내가 한 일에 대한 대답이라 거리와 상관없이 같은 크기(광장 카메라가 멀어도 들리게)
+export function playMeow(kind = 'hi', voice = 1) {
+  if (!ctx) return;
+  const t = at();
+  const out = chain(t, null, 0.35);
+  const v = voice * jitter(0.04);
+  out.gain.value = 0.55 * Math.min(1, 1 / (v * v)); // 높은 목소리는 필터와 겹쳐 커지니 줄임
+  const long = kind === 'happy';
+  const P = long // [시각, 음높이 Hz]
+    ? [[0, 500], [0.09, 760], [0.32, 720], [0.62, 470]]
+    : [[0, 540], [0.06, 740], [0.24, 520]];
+  const end = P[P.length - 1][0];
+  const o = ctx.createOscillator();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(P[0][1] * v, t);
+  for (const [dt, f] of P.slice(1)) o.frequency.exponentialRampToValueAtTime(f * v, t + dt);
+  const vib = ctx.createOscillator(), vg = ctx.createGain(); // 떨림
+  vib.frequency.value = 7; vg.gain.value = 9 * v;
+  vib.connect(vg).connect(o.frequency);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.28, t + 0.03);
+  g.gain.setValueAtTime(0.26, t + end * 0.6);
+  g.gain.linearRampToValueAtTime(0, t + end + 0.04);
+  o.connect(g);
+  // 입 모양: 이(좁게) → 아(크게 벌림) → 오(오므림)
+  const F = [[[350, 950, 620], 5, 1], [[2100, 1500, 950], 7, 0.55], [[3300, 2900, 2600], 9, 0.2]];
+  for (const [[a, b, c], q, k] of F) {
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = q;
+    bp.frequency.setValueAtTime(a * Math.sqrt(v), t);
+    bp.frequency.linearRampToValueAtTime(b * Math.sqrt(v), t + end * 0.35);
+    bp.frequency.linearRampToValueAtTime(c * Math.sqrt(v), t + end);
+    const kg = ctx.createGain(); kg.gain.value = k * 2.2;
+    g.connect(bp).connect(kg).connect(out);
+  }
+  o.start(t); vib.start(t);
+  o.stop(t + end + 0.06); vib.stop(t + end + 0.06);
+}
+
 export function playToss(pos) {
   if (!ctx) return;
   const t = at();

@@ -8,6 +8,7 @@ import { liveWx } from '../../plazaSky.js';
 import { CATCH, GENRE_LABEL, SPECIES } from './rules.js';
 import { BAG_MAX, BIG_FISH, MARKET_FISH, QUAL_X, bagCount, history, nextLabel, periodLabel, priceOf, sellPlan, stars } from './market.js';
 import { modelImage } from './dex.js';
+import { playUI } from '../../audio.js';
 
 const css = `
 #fshop { position: fixed; inset: 0; z-index: 80; display: none; align-items: center; justify-content: center; background: rgba(8,16,34,.55); font-family: 'Pretendard Variable', system-ui, sans-serif; color: #fff; }
@@ -136,6 +137,7 @@ async function sell(id, q = null) {
   const r = await fishSell(id, q);
   busy = false;
   if (r.status === 'ok') {
+    playUI('coin'); // 🪙 띠링
     const big = (r.sold || []).find((s) => CATCH[s.id]?.grade !== 'common');
     const hot = (r.sold || []).find((s) => s.id === history(marketNow(), 1)[0].jackpot);
     const top = (r.sold || []).some((s) => s.q === 3);
