@@ -12,6 +12,8 @@ import { ACH } from '../../achievements.js';
 import { CM_COURSES, CM_COURSE_NAME, cmDevOk } from './rules.js';
 import { PARKING } from '../../campusLayout.js';
 import { hud } from '../../ui/hud.js';
+import { esc } from '../../ui/state.js';
+import { playUI } from '../../audio.js';
 import { plazaApi, registerAddon } from '../../ui/plazaAddons.js';
 
 export const UNTIL09_URL = '/until09/';
@@ -83,9 +85,10 @@ function makeSign() {
   };
   return sp;
 }
-// 55 📦 이사 링크 (commute.md 6장 2-5): 옛 09시 사이트 '📦 이사하기' → /?cm_move=<옛 저장 데이터(JSON → UTF-8 → base64url)>
-//  · 주소에서 꺼내 이 탭에 보관(sessionStorage)하고 주소창에서는 지움 → 광장에서 로그인돼 있으면 09시 덮개를 저절로 열고, 09시 안 확인 창(smash-link.js)
-//  · 옮기기는 서버가 다듬고 합침(supabase/55) — 여기서는 넘겨 주기만
+// 55 📦 이사 링크 (commute.md 6장 2-5 · 7장 ①): 옛 09시 사이트 '📦 이사하기' → /?cm_move=<옛 저장 데이터(JSON → UTF-8 → base64url)>
+//  · 주소에서 꺼내 이 탭에 보관(sessionStorage)하고 주소창에서는 지움 → 로그인한 채 광장이 보이면 **광장에서** 확인 창(아래 moveShow)
+//    '09시 닉네임#태그 → 탁구 닉네임' + 옮길 것 + 주의 → [이사 완료!] → 코인·차 도착 + '🚗 주차장으로 가기'(누르면 걸어감, 09시는 안 엶)
+//  · 옮기기는 서버가 다듬고 합침(supabase/55·56) — 여기서는 넘겨 주기만. 닉네임 n·t는 보여 주기만(서버는 안 씀)
 const MOVE_KEY = 'smash-cm-move';
 let moveData; // undefined = 아직 안 읽음 · null = 없음
 let moveBroken = false; // 링크가 깨졌으면 광장이 보일 때 한 번 알림
@@ -104,17 +107,113 @@ function readMoveLink() {
 readMoveLink();
 const movePending = () => { if (moveData === undefined) { try { moveData = JSON.parse(sessionStorage.getItem(MOVE_KEY) || 'null'); } catch { moveData = null; } } return moveData; };
 const moveDrop = () => { moveData = null; try { sessionStorage.removeItem(MOVE_KEY); } catch {} };
-let moveOpened = false, moveGuestSaid = false;
+let moveBusy = false, moveWait = 0, moveGuestSaid = false, moveSeen = 0, moveBox = null;
 function moveFrame() {
   if (moveBroken) { moveBroken = false; hud.toast('📦 이사 링크가 깨졌어요. 옛 09시에서 다시 눌러 주세요', 3200); }
-  if (moveOpened || cover || !movePending()) return;
+  if (moveBusy || moveBox || cover || !movePending()) { moveSeen = 0; return; }
   if (!account.loggedIn) {
-    if (!moveGuestSaid) { moveGuestSaid = true; hud.toast('📦 옛 09시 데이터가 왔어요! 로그인하면 옮길 수 있어요', 3600); }
+    if (!moveGuestSaid) { moveGuestSaid = true; hud.toast('📦 옛 09시 짐이 도착했어요! 로그인하면 옮길 수 있어요', 3600); }
     return;
   }
-  moveOpened = true;
-  hud.toast('📦 옛 09시 데이터를 옮기러 출근길로!', 1400);
-  open();
+  const now = performance.now();
+  if (now < moveWait || document.querySelector('.howto-pop:not(.hidden)')) { moveSeen = 0; return; } // '치는 방법'·업데이트 창이 닫힌 뒤에
+  if (!moveSeen) moveSeen = now;
+  if (now - moveSeen < 900) return; // 광장이 보이고 잠깐 뒤에 (카메라가 내려앉은 뒤)
+  moveAsk();
+}
+// 옛 09시 닉네임 (링크에 담겨 옴 · 보여 주기만) — 없으면(옛 버전 링크) '옛 09시'
+const oldNick = (d) => {
+  const n = String(d?.n ?? '').replace(/\s+/g, ' ').trim().slice(0, 12), t = String(d?.t ?? '').replace(/[^0-9A-Za-z]/g, '').slice(0, 6);
+  return n ? esc(n) + (t ? `<small>#${esc(t)}</small>` : '') : '옛 09시 기록';
+};
+const COURSE_LIST = (cs) => (cs || []).map((c) => CM_COURSE_NAME[c]).filter(Boolean).join('·');
+function creditLine(c, again) {
+  if (!c || !(c.link > 0)) return '';
+  if (c.srv == null) return '<li>💰 크레딧 환전은 옛 서버 기록을 아직 못 찾았어요 <small>(기록이 들어오면 다시 옮겨서 받을 수 있어요)</small></li>';
+  if (c.give > 0) {
+    const base = Math.min(c.link, c.srv);
+    return `<li>💰 크레딧 ${base.toLocaleString()} → <b>🪙 ${c.give.toLocaleString()}코인</b>${c.paid + c.give >= c.max || c.give < Math.floor(base / 2) ? ` <small>(반값 · 계정 하나에 ${c.max}코인까지${again ? ' · 전에 받은 만큼 빼고' : ''})</small>` : ''}</li>`;
+  }
+  return `<li>💰 ${c.paid >= c.max ? `크레딧 환전은 이미 ${c.max}코인을 다 받았어요` : again ? '이 기기 크레딧은 이미 받았어요' : '바꿀 크레딧이 없어요'}</li>`;
+}
+function moveShow(html) {
+  moveBox?.remove();
+  moveBox = document.createElement('div');
+  moveBox.className = 'howto-pop gx cm-move';
+  moveBox.innerHTML = `<div class="howto">${html}</div>`;
+  document.body.appendChild(moveBox);
+  return moveBox;
+}
+const moveHide = () => { moveBox?.remove(); moveBox = null; };
+async function moveAsk() {
+  moveBusy = true;
+  let r = null;
+  try { r = await commuteMove('peek', movePending()); } catch {}
+  moveBusy = false;
+  const st = r?.status;
+  if (st === 'used' || st === 'full' || st === 'bad') {
+    moveDrop();
+    hud.toast(st === 'used' ? '📦 이 기기 데이터는 이미 다른 탁구 계정으로 옮겼어요'
+      : st === 'full' ? '📦 이 계정에는 이미 기기 3대를 옮겼어요 (옮긴 기기는 다시 옮길 수 있어요)'
+        : '📦 이사 데이터가 깨졌어요. 옛 09시에서 다시 눌러 주세요', 3600);
+    return;
+  }
+  if (st !== 'ok') { moveWait = performance.now() + 15000; hud.toast('📦 서버에 닿지 않아요. 잠시 뒤 다시 물어볼게요', 2600); return; }
+  const d = r.data || {}, cars = (d.cars || []).filter((c) => c !== 'roadster'), pets = (d.pets || []).filter((p) => p !== 'corgi');
+  const items = [
+    cars.length ? `<li>🚗 차 <b>${cars.length}대</b></li>` : '', pets.length ? `<li>🐾 반려동물 <b>${pets.length}마리</b></li>` : '',
+    creditLine(r.credit, r.again),
+    d.clears?.length ? `<li>🏁 클리어 ${COURSE_LIST(d.clears)}</li>` : '',
+    r.top ? `<li>😭 TOP 10 기록 ${r.top}개</li>` : '', r.fame ? `<li>👑 명예의 전당 ${r.fame}개</li>` : '',
+    '<li>⏱️ 최고 기록·무한 기록·반려동물 이름·입양 조건 기록 <small>(이미 있는 건 더 좋은 쪽으로)</small></li>',
+  ].join('');
+  const box = moveShow(`
+    <b class="howto-title">📦 옛 09시에서 이사 왔어요</b>
+    <p class="cm-move-sub">${r.again ? '전에 옮긴 이 기기의 <b>새 기록</b>을 다시 합쳐요' : "'09시까지 출근하세요'가 광장 🚗 주차장으로 이사했어요!"}</p>
+    <div class="cm-move-who"><span><i>09시 닉네임</i>${oldNick(movePending())}</span><em>→</em><span><i>준비하시고, 스매시!</i>${esc(account.nick || '')}</span></div>
+    <ul class="cm-move-list">${items}</ul>
+    <p class="cm-move-warn">⚠️ 이 기기 데이터는 <b>이 계정에만</b> 들어가요 (다른 계정으로는 못 옮겨요)<br>${r.again ? '' : `기기는 3대까지 — 이번이 ${(r.devices || 0) + 1}번째예요<br>`}크레딧은 반값으로 탁구 코인이 돼요 (계정 하나에 1000코인까지)</p>
+    <button class="big cm-move-go">이사 완료!</button>
+    <button class="cm-move-later">나중에</button>`);
+  const go = box.querySelector('.cm-move-go');
+  box.querySelector('.cm-move-later').onclick = () => {
+    playUI('click'); moveHide(); moveDrop();
+    hud.toast('📦 옛 09시에서 이사하기를 다시 누르면 언제든 옮길 수 있어요', 3000);
+  };
+  go.onclick = async () => {
+    playUI('click');
+    go.disabled = true; go.textContent = '옮기는 중…';
+    let x = null;
+    try { x = await commuteMove('go', movePending()); } catch {}
+    if (!x || !['ok', 'used', 'full', 'bad'].includes(x.status)) { go.disabled = false; go.textContent = '다시 시도'; hud.toast('📦 옮기지 못했어요 (연결 확인)', 2400); return; }
+    moveDrop();
+    if (x.status !== 'ok') {
+      moveHide();
+      hud.toast(x.status === 'used' ? '📦 이미 다른 탁구 계정으로 옮긴 데이터예요' : x.status === 'full' ? '📦 이 계정에는 이미 기기 3대를 옮겼어요' : '📦 이사 데이터가 깨졌어요', 3200);
+      return;
+    }
+    coinsChanged(x);
+    moveDone(x, cars.length, pets.length);
+  };
+}
+// 이사 끝 → 도착한 것 + '🚗 주차장으로 가기'(걸어감 · 09시는 주차 빌딩을 누르면)
+function moveDone(x, carN, petN) {
+  playUI('coin');
+  const give = x.credit?.give > 0 ? x.credit.give : 0;
+  const got = [give ? `🪙 +${give.toLocaleString()} 코인` : '', carN ? `🚗 차 ${carN}대` : '', petN ? `🐾 반려동물 ${petN}마리` : ''].filter(Boolean);
+  const box = moveShow(`
+    <b class="howto-title">🎉 이사 끝!</b>
+    <p class="cm-move-sub">${x.again ? '새 기록까지 다시 합쳤어요' : '옛 09시 짐이 모두 도착했어요'}</p>
+    ${got.length ? `<div class="cm-move-got">${got.map((g) => `<span>${g}</span>`).join('')}</div>` : ''}
+    <p class="cm-move-sub">차와 반려동물은 광장 서쪽 <b>🚗 주차 빌딩</b>에 있어요.<br>주차 빌딩을 누르면 바로 출근길로 달릴 수 있어요!</p>
+    <button class="big cm-move-park">🚗 주차장으로 가기</button>
+    <button class="cm-move-later">광장에 있을게요</button>`);
+  const ach = () => setTimeout(() => withAch(x.ach), 500); // 이사 창을 닫은 뒤 '🏅 업적 달성!'
+  box.querySelector('.cm-move-later').onclick = () => { playUI('click'); moveHide(); ach(); };
+  box.querySelector('.cm-move-park').onclick = () => {
+    playUI('click'); moveHide(); ach();
+    plazaApi.walkNear(PARKING.gate, () => hud.toast('🚗 주차 빌딩에 도착! 건물을 누르면 출근길로 출발해요', 3200));
+  };
 }
 
 function frame() {
@@ -171,17 +270,6 @@ window.smashCommute = {
   async board(course) { return plain(await commuteBoard(course)); },
   async fameJoin(course, name) { return plain(await commuteFameJoin(course, name)); },
   async fameRename(course, name) { return plain(await commuteFameRename(course, name)); },
-  // 55 📦 이사 링크: 기다리는 데이터가 있나 · 미리 보기 · 옮기기 · 나중에(이 탭에서 다시 안 물음) / 끝났으면 버림
-  movePending: () => (account.loggedIn && movePending() ? true : false),
-  async movePeek() { const d = movePending(); return d ? plain(await commuteMove('peek', d)) : { status: 'none' }; },
-  async moveGo() {
-    const d = movePending();
-    if (!d) return { status: 'none' };
-    const r = await commuteMove('go', d);
-    if (['ok', 'used', 'full', 'bad'].includes(r.status)) moveDrop();
-    return { ...coinsChanged(r), ach: withAch(r.ach) };
-  },
-  moveLater() { moveDrop(); },
 };
 // 다른 사람이 보낸 소식 → '🚗 ○○님이 퇴근길을 처음 클리어했어요!' · '⏰ ○○님 출근길 무한모드 98.3초 신기록!'
 const lastNews = new Map();

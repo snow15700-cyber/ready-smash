@@ -7,6 +7,8 @@ import { $, esc } from './state.js';
 import { runAchCheck } from './titles.js';
 import { renderMissions } from './missions.js';
 import { renderFreeGacha } from './freeGacha.js';
+import { plazaApi } from './plazaAddons.js';
+import { PARKING } from '../campusLayout.js';
 
 /* ───────── 로그인 (PIN 계정 / 손님) ───────── */
 const LOGIN_MSG = {
@@ -59,17 +61,38 @@ const closeHowto = () => {
 $('btn-howto-close').addEventListener('click', () => { playUI('click'); closeHowto(); });
 $('howto').addEventListener('click', (e) => { if (e.target === $('howto')) closeHowto(); });
 
-// 업데이트 내역 창 (src/updates.js). 아직 못 본 최신 업데이트가 있으면 아이콘에 N 표시(자동으로 띄우지는 않음).
+// 업데이트 내역 창 (src/updates.js). 아직 못 본 최신 업데이트가 있으면 아이콘에 N 표시 + 광장이 보일 때 한 번 저절로 (autoUpdates, design.md 5장)
 const UPD_KEY = 'smash-updates-seen'; // 본 업데이트 id
 export function updSeen() {
   try { return localStorage.getItem('smash-updates-seen') === LATEST_UPDATE; } catch { return true; }
 }
-$('upd-list').innerHTML = UPDATES.map((u, i) => `
+// 📦 맨 위 이사 카드 (commute.md 7장 ③): 옛 09시로 가서(같은 탭) '코인과 데이터 싸들고 이사하기' · 주차장 바로 가기
+//  · ?smash=<이 주소> → 옛 사이트가 이사 링크를 이 주소로 보냄(옛 사이트 move-out.js가 탁구 주소인지 확인) — test 미리보기에서도 돌아옴
+const UNTIL09_OLD = 'https://until09-5zhx.vercel.app/';
+const MOVE_CARD = `
+  <section class="upd-move">
+    <b>📦 옛 '09시까지 출근하세요' 데이터 옮기기</b>
+    <p>09시 게임이 광장 🚗 주차장으로 이사 왔어요! 옛 09시에서 모은 <b>크레딧(→ 탁구 코인)·차·반려동물·기록</b>을 탁구 계정으로 옮길 수 있어요.</p>
+    <p class="upd-move-how">옛 09시에 들어가서 <b>'📦 코인과 데이터 싸들고 이사하기'</b>를 누르면 이 광장으로 돌아와요.</p>
+    <div class="upd-move-btns">
+      <button type="button" data-cm="old">📦 옛 09시에서 이사하기</button>
+      <button type="button" data-cm="park">🚗 주차장 바로 가기</button>
+    </div>
+  </section>`;
+$('upd-list').innerHTML = MOVE_CARD + UPDATES.map((u, i) => `
   <section class="upd-day">
     <h3>${u.date}${u.tag ? ` <span class="upd-tag">${u.tag}</span>` : ''}${i === 0 ? ' <span class="upd-new">NEW</span>' : ''}</h3>
     <ul class="upd-big">${u.big.map(([ico, t, d]) => `<li><i>${ico}</i><div><b>${t}</b><p>${d}</p></div></li>`).join('')}</ul>
     ${u.small.length ? `<details><summary>자잘한 변경·고침 ${u.small.length}개</summary><ul>${u.small.map((t) => `<li>${t}</li>`).join('')}</ul></details>` : ''}
   </section>`).join('');
+$('upd-list').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-cm]');
+  if (!b) return;
+  playUI('click');
+  if (b.dataset.cm === 'old') { location.href = UNTIL09_OLD + '?smash=' + encodeURIComponent(location.origin); return; }
+  closeUpdates();
+  if (plazaApi.walkNear) plazaApi.walkNear(PARKING.gate, () => hud.toast('🚗 주차 빌딩에 도착! 건물을 누르면 출근길로 출발해요', 3200));
+});
 $('btn-updates').addEventListener('click', () => {
   playUI('click');
   $('upd-list').scrollTop = 0;
@@ -77,6 +100,21 @@ $('btn-updates').addEventListener('click', () => {
   try { localStorage.setItem(UPD_KEY, LATEST_UPDATE); } catch { /* 무시 */ }
   $('upd-dot').classList.add('hidden');
 });
+// 새 업데이트를 아직 안 봤으면 광장이 보이고 잠깐 뒤 한 번 저절로 (plaza.js 매 프레임) — 다른 창(치는 방법·이사 창)이 닫힌 뒤, 이사 링크를 들고 온 탭은 이사가 먼저
+let updAutoDone = false, updAutoAt = 0;
+export function autoUpdates() {
+  if (updAutoDone) return;
+  if (updSeen()) { updAutoDone = true; return; }
+  let moving = false;
+  try { moving = !!sessionStorage.getItem('smash-cm-move'); } catch { /* 무시 */ }
+  const now = performance.now();
+  if (moving) { updAutoDone = true; return; } // 이사 링크를 들고 온 탭: 이사 창이 먼저 — 이번엔 안 띄움(N 표시는 남음)
+  if ($('lobby').classList.contains('hidden') || document.querySelector('.howto-pop:not(.hidden)')) { updAutoAt = 0; return; } // 로그인한 뒤 광장(로비)에서만
+  if (!updAutoAt) { updAutoAt = now; return; }
+  if (now - updAutoAt < 1200) return;
+  updAutoDone = true;
+  $('btn-updates').click();
+}
 const closeUpdates = () => $('updates').classList.add('hidden');
 $('btn-updates-close').addEventListener('click', () => { playUI('click'); closeUpdates(); });
 $('updates').addEventListener('click', (e) => { if (e.target === $('updates')) closeUpdates(); });
