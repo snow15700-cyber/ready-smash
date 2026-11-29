@@ -15,7 +15,8 @@ const overlay = document.getElementById('overlay'), panel = document.getElementB
 const SAVE = 'fps-draft-opt';
 const opt = Object.assign({ sens: 1, recoil: 'mid', gunSound: 'A', mark: 'A', move: true, teams: true, vol: 0.7 }, (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || {}; } catch { return {}; } })());
 const saveOpt = () => { try { localStorage.setItem(SAVE, JSON.stringify(opt)); } catch { /* 저장 못 해도 괜찮음 */ } };
-const RECOIL = { low: { pitch: 0.45, gun: 0.55, shake: 0.004 }, mid: { pitch: 1.0, gun: 1, shake: 0.008 }, high: { pitch: 1.9, gun: 1.4, shake: 0.014 } }; // pitch는 도(°)
+// 연사용 반동 (한 발씩은 작게, 계속 쏘면 위로 차오름). pitch·yaw는 한 발당 도(°), yaw는 좌우 무작위
+const RECOIL = { low: { pitch: 0.28, yaw: 0.08, gun: 0.3, shake: 0.003 }, mid: { pitch: 0.5, yaw: 0.15, gun: 0.45, shake: 0.005 }, high: { pitch: 0.85, yaw: 0.25, gun: 0.65, shake: 0.008 } };
 
 // ── 3D ──
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -37,7 +38,7 @@ await document.fonts.load('40px Jua').catch(() => {});
 const me = {
   pos: new THREE.Vector3(Number(params.get('x') ?? 0), 0, Number(params.get('z') ?? 18)),
   vel: new THREE.Vector3(), yaw: Number(params.get('yaw') ?? 0), pitch: Number(params.get('pitch') ?? 0),
-  ground: true, dashT: 0, dashCool: 0, dashDir: new THREE.Vector3(), fireCool: 0, kickPitch: 0, stepT: 0, bob: 0, shake: 0, fovK: 0,
+  ground: true, dashT: 0, dashCool: 0, dashDir: new THREE.Vector3(), fireCool: 0, kickPitch: 0, kickYaw: 0, stepT: 0, bob: 0, shake: 0, fovK: 0,
 };
 const keys = new Set();
 let firing = false, locked = false;
@@ -109,7 +110,7 @@ function dash() {
 function placeCamera(shake) {
   camera.position.set(me.pos.x, me.pos.y + TUNE.eye, me.pos.z);
   const s = shake ? me.shake : 0;
-  camera.rotation.set(me.pitch + me.kickPitch + (Math.random() - 0.5) * s, me.yaw + (Math.random() - 0.5) * s, 0);
+  camera.rotation.set(me.pitch + me.kickPitch + (Math.random() - 0.5) * s, me.yaw + me.kickYaw + (Math.random() - 0.5) * s, 0);
   camera.updateMatrixWorld();
 }
 
@@ -141,7 +142,7 @@ function shoot() {
   const R = RECOIL[opt.recoil];
   S.shot(opt.gunSound); gun.fire(R.gun);
   placeCamera(false); // 반동 전 조준 그대로 판정
-  me.kickPitch += THREE.MathUtils.degToRad(R.pitch); me.shake = Math.max(me.shake, R.shake);
+  me.kickPitch += THREE.MathUtils.degToRad(R.pitch); me.kickYaw += THREE.MathUtils.degToRad(R.yaw) * (Math.random() * 2 - 1); me.shake = Math.max(me.shake, R.shake);
   const o = camera.getWorldPosition(new THREE.Vector3()), dir = camera.getWorldDirection(new THREE.Vector3());
   // 맵 상자와 허수아비 중 가까운 것
   ray.set(o, dir); ray.far = 200;
@@ -214,6 +215,7 @@ document.addEventListener('pointerlockchange', () => {
 
 // ── 설정 창 ──
 document.getElementById('gear').addEventListener('click', () => panel.classList.toggle('open'));
+document.getElementById('gear2').addEventListener('click', () => panel.classList.add('open'));
 const sens = document.getElementById('sens'), sensV = document.getElementById('sensV');
 sens.value = opt.sens; sensV.textContent = Number(opt.sens).toFixed(2);
 sens.addEventListener('input', () => { opt.sens = Number(sens.value); sensV.textContent = opt.sens.toFixed(2); saveOpt(); });
@@ -331,7 +333,8 @@ function frame(ms) {
   moveMe(wdt);
   if (me.dashCool === 0 && !dashReadyPlayed) { S.dashReady(); dashReadyPlayed = true; } if (me.dashCool > 0) dashReadyPlayed = false;
   // 반동은 스프링처럼 돌아옴 (조준이 원래 자리로)
-  me.kickPitch *= Math.exp(-wdt * 11);
+  me.kickPitch *= Math.exp(-wdt * 7); // 연사하면 차오르고, 떼면 0.3초쯤에 돌아옴
+  me.kickYaw *= Math.exp(-wdt * 9);
   me.shake *= Math.exp(-dt * 18);
   me.fovK *= Math.exp(-dt * 5);
   placeCamera(true);

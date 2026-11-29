@@ -39,12 +39,13 @@ function tone(f, dur, { type = 'sine', f2 = null, gain = 0.3, a = 0.002, delay =
 // 총소리 — A: '퉁' 묵직한 블래스터 / B: '퓽' 가벼운 레이저
 export function shot(kind = 'A') {
   if (kind === 'A') {
-    noise(0.09, { type: 'lowpass', f: 5200, f2: 700, gain: 0.55 });
-    tone(165, 0.16, { f2: 48, gain: 0.7 });
-    noise(0.22, { type: 'bandpass', f: 900, f2: 300, q: 0.7, gain: 0.12, delay: 0.02 }); // 꼬리 울림
+    // 연사용으로 짧게 (1초 10발이 뭉개지지 않게)
+    noise(0.06, { type: 'lowpass', f: 5200, f2: 900, gain: 0.45 * (0.9 + Math.random() * 0.2) });
+    tone(150 + Math.random() * 20, 0.09, { f2: 55, gain: 0.55 });
+    noise(0.12, { type: 'bandpass', f: 900, f2: 350, q: 0.7, gain: 0.08, delay: 0.015 }); // 꼬리 울림
   } else {
-    tone(1500, 0.13, { type: 'square', f2: 220, gain: 0.16 });
-    tone(760, 0.1, { type: 'sawtooth', f2: 140, gain: 0.12 });
+    tone(1500 + Math.random() * 120, 0.08, { type: 'square', f2: 260, gain: 0.13 });
+    tone(760, 0.07, { type: 'sawtooth', f2: 160, gain: 0.1 });
     noise(0.05, { type: 'highpass', f: 3000, gain: 0.18 });
   }
 }
