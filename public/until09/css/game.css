@@ -83,6 +83,8 @@
     .lb-logo .lb-pettime:empty { display: none; }
     .lb-logo .lb-makers { margin: 6px auto 0; display: table; padding: 3px 10px; border-radius: 999px; background: rgba(0,0,0,0.45); font-size: 10.5px; line-height: 1.45; letter-spacing: 0.02em; color: rgba(255,255,255,0.9); border-radius: 12px; }   /* 탁구 게임으로 옮기며 넣음 (ready-smash docs/dev/commute.md) */
     /* 다른 게임 바로가기 (로비 전용, 새 탭) */
+    .lb-logo .lb-smash { margin: 6px auto 0; display: table; padding: 3px 10px; border-radius: 999px; background: rgba(20,40,90,0.6); font-size: 11px; color: #fff; }   /* 🏓 탁구 계정 (ready-smash commute.md 6장) */
+    .lb-logo .lb-smash:empty { display: none; }
     .lb-logo .lb-ext { pointer-events: auto; display: table; margin: 8px auto 0; padding: 5px 12px; border-radius: 999px; background: rgba(0,0,0,0.55);
         border: 1px solid rgba(253,224,71,0.55); color: #fde047; font-size: 12px; font-weight: 800; letter-spacing: 0; text-decoration: none; text-shadow: none; white-space: nowrap; }
     .lb-logo .lb-ext span { margin-left: 2px; }

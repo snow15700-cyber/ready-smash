@@ -2,8 +2,11 @@
 // 2층 주차 빌딩(src/games/commute/parkingLot.js)을 누르면 정산소 앞까지 걸어가서, 같은 화면에 09시 게임(public/until09/)을 '덮개'(iframe)로 띄운다.
 //  · 광장 페이지는 떠나지 않음 → 광장 채널에 남아 내 상태 칸 'cm'(1 = 출근 중)을 알리고, 다른 사람 화면엔 주차 빌딩 위 '🚗 n명 출근 중' 말풍선
 //  · 덮개가 있는 동안 광장 3D는 그리지 않음(main.js: body.cover-on) · 09시 로비 '🏓 광장으로 돌아가기'가 postMessage → 덮개 걷기 → 주차장 앞 그 자리
-//  · 09시 게임은 1단계라 탁구 코드와 안 섞음(three r128 그대로, /until09/ 주소로 따로 열어도 됨)
+//  · 09시 게임 코드는 탁구 코드와 안 섞음(three r128 그대로, /until09/ 주소로 따로 열어도 됨)
+//  · 2-1(commute.md 6장): 덮개 안의 09시 게임이 window.parent.smashCommute로 탁구 계정·코인 서버를 부름 (같은 주소라 바로 닿음)
 import * as THREE from 'three';
+import { account, commuteMe, commuteStart, commuteFinish } from '../../account.js';
+import { renderMe } from '../../ui/login.js';
 import { PARKING } from '../../campusLayout.js';
 import { hud } from '../../ui/hud.js';
 import { plazaApi, registerAddon } from '../../ui/plazaAddons.js';
@@ -94,4 +97,18 @@ registerAddon({
   spots: { parking: () => plazaApi.walkNear(PARKING.gate, go) },
   frame,
 });
+// 🏓 덮개 안 09시 게임 → 탁구 계정 (public/until09/js/smash-link.js가 부름). 결과는 JSON으로 복사해서 넘김(창끼리 안전하게)
+const plain = (x) => (x == null ? null : JSON.parse(JSON.stringify(x)));
+const who = () => (account.loggedIn ? plain({ nick: account.nick, coins: account.player?.coins || 0, day: account.cmDay }) : null);
+window.smashCommute = {
+  who,
+  async me() { if (account.loggedIn) await commuteMe(); return who(); },
+  async start(course, mode, car) { return plain(await commuteStart(course, mode, car)); },
+  async finish(run, secs) {
+    const r = await commuteFinish(run, secs);
+    try { renderMe(); } catch {} // 광장 오른쪽 위 코인 카드
+    return plain(r);
+  },
+};
+
 export const commuteDebug = { go, open, close, get playing() { return !!cover; }, get signN() { return signN; }, get sign() { return sign; } };

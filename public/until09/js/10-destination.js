@@ -274,6 +274,7 @@ function initGame(opts = {}) {
     player.slowLeft = SLOW_USES;
     runEndless = endlessMode && endlessUnlocked(selectedTheme);
     beginRun();   // 서버에 판 시작 기록 (기록 조작 방어 · 통계)
+    if (window.Smash) Smash.start(selectedTheme, runEndless ? 'endless' : 'normal', CAR_DB[currentCarIndex].id);   // 🏓 탁구 코인 판 번호 (smash-link.js)
     statRunStart();   // 관리자 통계용 이번 판 기록 (stats-collect.js)
     endlessAnnounced = false;
     lastEndless = null;
@@ -584,6 +585,7 @@ function onGameOver(isWin = false) {
         : isRecord && runEndless ? `<span class="text-emerald-300 font-bold">🎉 첫 무한모드 기록!</span>`
         : `내 ${runEndless ? '무한모드 ' : ''}최고 기록 ${bestNow.toFixed(1)}s`;
     document.getElementById('earnedCredit').textContent = `+${creditEarned} C`;
+    if (window.Smash) Smash.finish(secs);   // 🏓 탁구 코인 정산 (서버가 계산, smash-link.js)
     window.lastResult = { course: selectedTheme, endless: runEndless, secs, isRecord, prevBest, best: bestNow, credit: creditEarned, win: !!isWin, title: titleEl.textContent };   // 기록 카드·도전장용
     if (window.onResultShown) try { onResultShown(); } catch (e) {}
     if (runEndless) renderEndlessOnline(secs, isRecord);

@@ -398,3 +398,26 @@ export async function getFishRank(kind) {
   const r = await call('pingpong_fish_rank', { p_kind: kind });
   return Array.isArray(r) ? r : null;
 }
+
+/* ───────── 🚗 09시까지 출근하세요 → 탁구 코인 (supabase/51_commute_coins.sql, commute.md 6장) ───────── */
+// account.cmDay = { coins: 오늘 받은 09시 코인, cap: 하루 상한 }
+account.cmDay = null;
+const takeCm = (r) => {
+  if (r.player) account.player = { ...EMPTY_STATS, ...r.player };
+  if (r.day_max) account.cmDay = { coins: r.day_coins || 0, cap: r.day_max };
+  return r;
+};
+export async function commuteMe() {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeCm(await call('pingpong_commute_me', { p_token: token() }));
+}
+// 판 시작: { status: ok, run } — 코스 morning|evening|night, 모드 normal|endless, 차 id
+export async function commuteStart(course, mode, car) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return call('pingpong_commute_start', { p_token: token(), p_course: course, p_mode: mode, p_car: car });
+}
+// 판 끝: { status: ok | done | none, secs(서버가 인정한 초), coins, day_coins, day_max, capped }
+export async function commuteFinish(run, secs) {
+  if (!account.loggedIn || !run) return { status: 'guest' };
+  return takeCm(await call('pingpong_commute_finish', { p_token: token(), p_run: run, p_secs: Math.floor(secs * 10) / 10 }));
+}

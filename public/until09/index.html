@@ -122,7 +122,7 @@
             <button type="button" id="newsBtn" onclick="openUpdates()" class="lb-pill lb-news" aria-label="업데이트 소식"><svg class="ic big" aria-hidden="true"><use href="#i-scroll-text"/></svg><i class="lb-newtag">NEW</i></button>
             <button type="button" onclick="openRanking()" class="lb-pill lb-rank" aria-label="랭킹"><svg class="ic big" aria-hidden="true"><use href="#i-trophy"/></svg></button>
         </div>
-        <div class="lb-logo"><span id="lobbyTitle">09시까지 출근하세요</span><small id="lobbyWho">출근길 · 김부장이 기다려요</small><small class="lb-makers">만든 사람 · HINT 2조<br>김창명 · 김홍기 · 박소희 · 신재현 · 정인채 · 홍의성</small><small id="lobbyPetTime" class="lb-pettime"></small><a href="/" class="lb-ext" onclick="if (window.parent !== window) { parent.postMessage({ smash: 'until09-back' }, location.origin); return false; }">🏓 광장으로 돌아가기</a></div>
+        <div class="lb-logo"><span id="lobbyTitle">09시까지 출근하세요</span><small id="lobbyWho">출근길 · 김부장이 기다려요</small><small class="lb-makers">만든 사람 · HINT 2조<br>김창명 · 김홍기 · 박소희 · 신재현 · 정인채 · 홍의성</small><small id="lobbyPetTime" class="lb-pettime"></small><small id="smashWho" class="lb-smash"></small><a href="/" class="lb-ext" onclick="if (window.parent !== window) { parent.postMessage({ smash: 'until09-back' }, location.origin); return false; }">🏓 광장으로 돌아가기</a></div>
         <div class="lb-fade" id="lobbyFade"></div>
         <div class="lb-sheet open" id="lobbySheet">
             <button type="button" class="lb-handle" id="lobbyHandle" onclick="toggleLobbySheet()" aria-label="패널 접기/펼치기" aria-expanded="true"><span></span></button>
@@ -238,6 +238,10 @@
             <div class="flex justify-between text-sm text-gray-300 border-t border-gray-700 pt-3">
                 <span>획득 크레딧:</span>
                 <span id="earnedCredit" class="font-bold text-emerald-400">+0 C</span>
+            </div>
+            <div class="flex justify-between text-sm text-gray-300 pt-1">
+                <span>🏓 탁구 코인:</span>
+                <span id="smashCoin" class="font-bold text-gray-400">-</span>
             </div>
         </div>
 
@@ -359,6 +363,7 @@
 <script src="js/patch-notes.js"></script>
 <script src="js/01-data.js"></script>
 <script src="js/stats-collect.js"></script>
+<script src="js/smash-link.js"></script>
 <script src="js/02-online-ranking.js"></script>
 <script src="js/03-lobby-ui.js"></script>
 <script src="js/04-admin.js"></script>

@@ -10,6 +10,7 @@ import * as FR from './games/fishing/rules.js';
 import * as MK from './games/fishing/market.js';
 import * as CR from './games/cats/rules.js';
 import { FOOD_FX, FOOD_LABEL, LUCKY_CAN, PLAZA_USE, foodPct } from './games/props/rules.js';
+import * as CM from './games/commute/rules.js';
 
 // 49 🚚 광장 음식 효과: at 시각에 남아 있으면 kind의 %
 const foodAt = (p, kind, at, won = false) => (p?.food && (p.foodUntil || 0) > at ? foodPct(p.food, kind, won) : 0);
@@ -558,6 +559,34 @@ export function localServer(fn, a) {
       else {
         p.coins -= price; p.food = a.p_item; p.foodUntil = now + f.min * 60e3;
         out = { status: 'ok', item: a.p_item, price, lucky, left: f.min * 60, player: pj(p) };
+      }
+    }
+  } else if (fn === 'pingpong_commute_start' || fn === 'pingpong_commute_finish' || fn === 'pingpong_commute_me') { // 51 🚗 09시 → 코인
+    const p = me(), today = koreaDay(now), used = p && p.cmDay === today ? p.cmDayCoins || 0 : 0;
+    if (!p) out = { status: 'no_session' };
+    else if (fn === 'pingpong_commute_me') out = { status: 'ok', day_coins: used, day_max: CM.CM_DAY_MAX, player: pj(p) };
+    else if (fn === 'pingpong_commute_start') {
+      if (!CM.CM_COURSES.includes(a.p_course) || !CM.CM_MODES.includes(a.p_mode) || !CM.CM_CARS.includes(a.p_car)) out = { status: 'bad' };
+      else {
+        db.cmRuns ||= {};
+        for (const r of Object.values(db.cmRuns)) if (r.pid === p.id && !r.fin) r.dropped = true; // 한 번에 한 판만
+        const id = Math.random().toString(36).slice(2) + now.toString(36);
+        db.cmRuns[id] = { id, pid: p.id, course: a.p_course, mode: a.p_mode, car: a.p_car, at: now };
+        const mine = Object.values(db.cmRuns).filter((r) => r.pid === p.id).sort((x, y) => y.at - x.at);
+        for (const r of mine.slice(300)) delete db.cmRuns[r.id];
+        out = { status: 'ok', run: id };
+      }
+    } else {
+      const r = db.cmRuns?.[a.p_run];
+      if (!r || r.pid !== p.id || r.dropped) out = { status: 'none' };
+      else if (r.fin) out = { status: 'done', secs: r.secs, coins: r.coins, player: pj(p) };
+      else {
+        const s = Math.floor(Math.min(Math.max(+a.p_secs || 0, 0), (now - r.at) / 1000 + CM.CM_SLACK, 3600) * 10) / 10;
+        const raw = CM.cmCoins(s, r.car), give = Math.min(raw, Math.max(CM.CM_DAY_MAX - used, 0));
+        Object.assign(r, { fin: now, secs: s, coins: give });
+        p.cmDay = today; p.cmDayCoins = used + give;
+        p.coins = (p.coins || 0) + give;
+        out = { status: 'ok', secs: s, coins: give, raw, day_coins: used + give, day_max: CM.CM_DAY_MAX, capped: give < raw || used + give >= CM.CM_DAY_MAX, player: pj(p) };
       }
     }
   } else if (fn === 'pingpong_ai_start') {
