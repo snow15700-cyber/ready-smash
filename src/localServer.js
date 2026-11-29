@@ -697,8 +697,14 @@ export function localServer(fn, a) {
       else if (!again && nDev >= CM.CM_MOVE_DEVICES) out = { status: 'full', devices: nDev };
       else {
         const m = CM.cmMoveClean(a.p_data);
+        // 56 💰 옛 크레딧 반값 (옛 서버 크레딧은 db.cmOldCr[기기 ID] — 로컬에선 시험할 때 직접 넣음)
+        db.cmOldCr ||= {};
+        const srv = db.cmOldCr[dev] ?? null, devPaid = again ? usedBy.coins || 0 : 0;
+        const acctPaid = Object.values(db.cmMoves).filter((x) => x.pid === p.id).reduce((t, x) => t + (x.coins || 0), 0);
+        const give = CM.cmMoveCoins(m.cr, srv, devPaid, acctPaid);
+        const credit = (paid) => ({ give, link: m.cr, srv, paid, max: CM.CM_MOVE_COIN_MAX });
         const oldTop = db.cmTop.filter((x) => x.dev === dev), oldFame = db.cmFame.filter((x) => x.dev === dev);
-        if (a.p_do === 'peek') out = { status: 'ok', data: m, again, devices: nDev, top: oldTop.length, fame: oldFame.length };
+        if (a.p_do === 'peek') out = { status: 'ok', data: m, again, devices: nDev, credit: credit(acctPaid), top: oldTop.length, fame: oldFame.length };
         else {
           sv.cars.push(...m.cars.filter((x) => !sv.cars.includes(x)));
           sv.pets.push(...m.pets.filter((x) => !sv.pets.includes(x)));
@@ -726,8 +732,9 @@ export function localServer(fn, a) {
             }
             if (!sv.clears.includes(o.course)) { sv.clears.push(o.course); sv.best[o.course] = 60; if (o.course === 'morning') sv.st.mclear = true; }
           }
-          db.cmMoves[dev] = { pid: p.id, at: now, data: m };
-          out = { status: 'ok', again, devices: nDev + (again ? 0 : 1), top: oldTop.length, fame: oldFame.length, ach: cmGrant([]), player: pj(p), save: save() };
+          db.cmMoves[dev] = { pid: p.id, at: now, data: m, coins: devPaid + give };
+          p.coins = (p.coins || 0) + give;
+          out = { status: 'ok', again, devices: nDev + (again ? 0 : 1), credit: credit(acctPaid + give), top: oldTop.length, fame: oldFame.length, ach: cmGrant([]), player: pj(p), save: save() };
         }
       }
     } else out = { status: 'bad' };
