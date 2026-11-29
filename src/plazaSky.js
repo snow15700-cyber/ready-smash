@@ -10,6 +10,7 @@ import { ONLINE } from './net.js';
 import { LOOK, look, AO, lookGuard, createPost } from './plazaLook.js';
 import { createPlazaDust, DUST_WX } from './plazaDust.js';
 import { CLIFF, SEA_Y } from './campusLayout.js';
+import { SEA2, SEA_U } from './campusFx.js';
 import { WX2, WXU, createRain2, createSnow2 } from './plazaWeather2.js';
 
 export const PLACE = { name: '대구', lat: 35.8714, lon: 128.6014 };
@@ -334,6 +335,7 @@ export function createPlazaSky(world) {
         col.setXYZ(i, hor.r + (top.r - hor.r) * t, hor.g + (top.g - hor.g) * t, hor.b + (top.b - hor.b) * t);
       }
       col.needsUpdate = true;
+      if (SEA2) { SEA_U.uSkyTop.value.copy(top); SEA_U.uSkyHor.value.copy(hor); } // 바다 2단계: 하늘 비춤
       world.scene.background.copy(hor);
       world.scene.fog.color.copy(hor);
       world.scene.fog.near = W.fog[0] * L.fn; world.scene.fog.far = W.fog[1] * (0.5 + 0.5 * L.fn);
@@ -357,6 +359,11 @@ export function createPlazaSky(world) {
       sun.position.set(tx + dir[0] * 40, Math.max(3, dir[1] * 40), tz + dir[2] * 40);
       // 해·달 그림 (맑을수록 잘 보임)
       sunSp.position.set(dir[0] * 80, Math.max(3, dir[1] * 80), dir[2] * 80);
+      if (SEA2) { // 바다 2단계 윤슬: 해(밤엔 달) 쪽, 흐릴수록 약하게
+        SEA_U.uSunDir.value.set(dir[0], Math.max(0.05, dir[1]), dir[2]).normalize();
+        SEA_U.uSunCol.value.set(L.stars > 0.4 ? '#dfe6ff' : L.sc);
+        SEA_U.uSunK.value = (1 - cov) * (L.stars > 0.4 ? 0.55 : Math.min(1, L.si / 2.6));
+      }
       const night = L.stars > 0.4;
       sunSp.material.color.set(night ? '#dfe6ff' : L.sc);
       sunSp.scale.setScalar(night ? 6 : 14);
