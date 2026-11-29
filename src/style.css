@@ -23,7 +23,7 @@ button:disabled { opacity: .45; cursor: default; }
 button.big { width: 100%; font-size: 22px; padding: 16px; background: #ff8a3d; color: #fff; box-shadow: 0 5px 0 #c9621f; }
 button.small { font-size: 15px; padding: 8px 12px; }
 
-.screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(239,227,204,.55); backdrop-filter: blur(3px); z-index: 10; padding: 16px; }
+.screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(239,227,204,.55); backdrop-filter: blur(3px); z-index: 10; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
 .panel { width: min(430px, 100%); background: #fffaf0; border-radius: 24px; padding: 26px 26px 18px; box-shadow: 0 12px 40px rgba(80,50,20,.18); display: flex; flex-direction: column; gap: 12px; max-height: 100%; overflow: auto; }
 h1 { margin: 0; font-size: 40px; line-height: 1.05; color: #2a62b0; font-weight: normal; }
 h1 span { color: #ff6a2a; font-size: 52px; }
@@ -299,13 +299,14 @@ a.lb-ext { text-decoration: none; }
 a.lb-ext:hover { transform: translateY(-1px); }
 a.lb-ext .ext { display: inline-flex; font-size: 15px; opacity: .8; }
 
-.howto-pop { position: fixed; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(60,40,20,.35); backdrop-filter: blur(3px); }
-.howto-pop .howto { width: min(420px, 100%); background: var(--paper); padding: 20px 22px 18px; border-radius: 24px; box-shadow: 0 16px 40px rgba(60,40,20,.3); display: flex; flex-direction: column; gap: 8px; animation: popIn .22s ease-out; }
+.howto-pop { position: fixed; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: rgba(60,40,20,.35); backdrop-filter: blur(3px); }
+.howto-pop .howto { width: min(420px, 100%); background: var(--paper); padding: 20px 22px 18px; border-radius: 24px; box-shadow: 0 16px 40px rgba(60,40,20,.3); display: flex; flex-direction: column; gap: 8px; animation: popIn .22s ease-out;
+  max-height: 100%; overflow-y: auto; overscroll-behavior: contain; } /* 휴대폰: 보이는 화면(주소창 뺀) 안에서만 — 넘치면 창 안에서 스크롤 (100vh는 주소창까지 쳐서 위아래가 잘림) */
 .howto-title { font-weight: normal; font-size: 24px; color: var(--blue-ink); text-align: center; }
 .howto-pop .howto ul { margin: 4px 0; }
 /* 업데이트 내역 창 */
-.howto-pop .howto.upd { width: min(500px, 100%); max-height: calc(100vh - 32px); }
-.upd-list { overflow-y: auto; margin: 0 -10px; padding: 0 10px; display: flex; flex-direction: column; gap: 14px; }
+.howto-pop .howto.upd { width: min(500px, 100%); overflow: hidden; } /* 목록만 스크롤, 닫기 버튼은 늘 보임 */
+.upd-list { flex: 1 1 auto; min-height: 0; overscroll-behavior: contain; overflow-y: auto; margin: 0 -10px; padding: 0 10px; display: flex; flex-direction: column; gap: 14px; }
 .upd-day h3 { margin: 4px 0 8px; font-size: 18px; font-weight: normal; color: var(--ink); display: flex; align-items: center; gap: 6px; }
 .upd-new { font-size: 12px; color: #fff; background: #ff3b30; border-radius: 999px; padding: 2px 8px; }
 .upd-tag { font-size: 13px; color: var(--orange-ink); background: #ffe9d8; border-radius: 999px; padding: 2px 10px; }
@@ -1179,7 +1180,7 @@ body.is-test .lobby.plaza-on .pz-invite { top: 148px; }
 
 /* 📦 옛 09시에서 이사 확인 창 (광장, src/games/commute/plazaCommute.js · commute.md 7장) */
 .cm-move { z-index: 60; }
-.cm-move .howto { width: min(440px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; text-align: center; }
+.cm-move .howto { width: min(440px, 100%); text-align: center; }
 .cm-move-sub { margin: 0; font-size: 14px; line-height: 1.5; opacity: .92; }
 .cm-move-who { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 4px 0; }
 .cm-move-who span { flex: 1; min-width: 0; padding: 8px 6px; border-radius: 14px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22); font-weight: 700; font-size: 17px; overflow-wrap: anywhere; }
@@ -1204,3 +1205,20 @@ body.is-test .lobby.plaza-on .pz-invite { top: 148px; }
 .upd-move-btns button[data-cm="old"] { background: #ff8a3d; color: #fff; box-shadow: 0 3px 0 #c9621f; }
 .gx .upd-move { background: linear-gradient(180deg, rgba(255,215,106,.34), rgba(245,180,0,.22)); border-color: #ffd76a; color: #fff; }
 .gx .upd-move > b { color: #ffe28a; }
+
+/* 휴대폰 · 낮은 화면: 로그인·PIN 바꾸기 화면을 한 화면에 (주소창이 보이는 휴대폰 약 560~660px) — 로고·간격·칸을 줄임 */
+@media (max-height: 760px) {
+  .screen.left { padding-top: max(10px, env(safe-area-inset-top)); padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+  .left-col { gap: 6px; padding-bottom: 12px; }
+  .left-col .logo { font-size: 30px; } .left-col .logo span { font-size: 52px; }
+  .left-col .msg:empty { min-height: 0; margin: -4px 0; } /* 안내 글이 없을 땐 자리 안 차지 */
+  .left-col .lb-sub { font-size: 14px; margin-top: -2px; margin-bottom: 0; }
+  .left-col .lb-sound { margin: -4px 0 2px 4px; font-size: 12px; }
+  .left-col .panel { padding: 14px 16px 12px; gap: 8px; }
+  .left-col .panel-title { font-size: 19px; }
+  .left-col .stack { gap: 8px; }
+  .left-col .field input { padding-top: 9px; padding-bottom: 9px; }
+  .left-col button.big { font-size: 19px; padding: 11px; }
+  .left-col button:not(.big) { padding-top: 9px; padding-bottom: 9px; font-size: 16px; }
+  .left-col .tiny-note { font-size: 12px; }
+}
