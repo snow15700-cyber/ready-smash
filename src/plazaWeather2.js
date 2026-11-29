@@ -8,7 +8,8 @@
 // 노트북 생각: 알갱이 수는 예전과 같게(비 1400 · 눈 1800), 큰 판으로 화면을 덮지 않음, 진짜 반사는 안 씀(그림으로 흉내)
 import * as THREE from 'three';
 import { canvasTex, dotTex, seeded } from './arena-kit.js';
-import { ARMS, PIER } from './campusLayout.js';
+import { ARMS, CLIFF, PIER } from './campusLayout.js';
+import { seaHeight } from './games/fishing/world.js';
 
 export const WX2 = new URLSearchParams(location.search).get('wx2') !== '0'; // 기본으로 켬 (사용자 확정 11/29), ?wx2=0 이면 예전 비·눈
 // 재질 계산(plazaLook.js addGroundAO)이 같이 쓰는 값: 지붕 위 눈 0~1 · 젖은 바닥 0~1 · 젖은 바닥에 비치는 하늘색
@@ -19,6 +20,8 @@ const onFloor = (x, z) => x > FLOOR.x0 && x < FLOOR.x1 && z > FLOOR.z0 && z < FL
 // 3단계(선착장): 파문이 생기는 땅 높이 — 광장 돌바닥 0 · 선착장 앞 판·양쪽 팔 PIER.y. 아니면 null(바다·풀밭)
 const inR = (R, x, z) => x > R.x0 && x < R.x1 && z > R.z0 && z < R.z1;
 const groundY = (x, z) => (onFloor(x, z) ? 0 : inR(PIER, x, z) || ARMS.some((A) => inR(A, x, z)) ? PIER.y : null);
+// 바다 (절벽 남쪽 · 섬 동쪽 끝 바깥, 선착장 판 빼고) — 파문만, 물결 높이를 따라 오르내림 (11/29 사용자 요청)
+const onSea = (x, z) => (z > CLIFF.face + 0.3 || x > 34.5) && groundY(x, z) == null;
 
 // ── 그림
 let DROP = null, RING = null, PUDDLE = null, SOFT = null;
@@ -71,12 +74,12 @@ export function createRain2(plaza) {
   for (let i = 0; i < N; i++) base.set([(rnd() - 0.5) * 2 * B, rnd() * H, (rnd() - 0.5) * 2 * B, 0.8 + rnd() * 0.4], i * 4);
   const drops = pointsObj(N, new THREE.PointsMaterial({ size: 0.42, sizeAttenuation: true, map: dropTex(), color: '#e4eeff', transparent: true, opacity: 0.6, depthWrite: false }));
   // B 파문 (납작한 고리, 더하기 섞기, 점점 커지며 사라짐) + 튀는 물방울 (파문마다 3개)
-  const NR = 60, LIFE = 0.75;
+  const NR = 100, LIFE = 0.75; // 바다까지 넉넉히 (그리기는 그대로 1번)
   const ringGeo = new THREE.PlaneGeometry(1, 1); ringGeo.rotateX(-Math.PI / 2);
   const rings = new THREE.InstancedMesh(ringGeo, new THREE.MeshBasicMaterial({ map: ringTex(), color: '#dfeaff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), NR);
   rings.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(NR * 3), 3);
   rings.frustumCulled = false; rings.userData.noFocus = true; rings.renderOrder = 4;
-  const rp = new Float32Array(NR * 3), rph = new Float32Array(NR), rcyc = new Int32Array(NR).fill(-1);
+  const rp = new Float32Array(NR * 3), rph = new Float32Array(NR), rcyc = new Int32Array(NR).fill(-1), rsea = new Uint8Array(NR);
   for (let i = 0; i < NR; i++) rph[i] = rnd();
   const splash = pointsObj(NR * 3, new THREE.PointsMaterial({ size: 2.5 * Math.min(devicePixelRatio || 1, 2), sizeAttenuation: false, map: dotTex(), color: '#eef4ff', transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
   // C 물웅덩이: 돌바닥 위 정해진 자리 (모든 PC 같게) — 가로등 옆에도 몇 개 (밤에 불빛이 비치게)
@@ -100,7 +103,7 @@ export function createRain2(plaza) {
     m4.compose(pv.set(x, y + 0.04, z), q, sv.set(s * 2.2, 1, s * 1.5)); puddles.setMatrixAt(i, m4);
   });
   root.add(puddles, rings, drops, splash);
-  const fwd = new THREE.Vector3(), lampC = new THREE.Color('#ffcf84'), c = new THREE.Color();
+  const fwd = new THREE.Vector3(), lampC = new THREE.Color('#ffcf84'), c = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0), nv = new THREE.Vector3();
   let fallen = 0;
 
   return {
@@ -147,19 +150,28 @@ export function createRain2(plaza) {
           rcyc[i] = cyc;
           const r = Math.sqrt(Math.random()) * 9, an = Math.random() * 6.28;
           const x = fx + Math.cos(an) * r, z = fz + Math.sin(an) * r;
-          const g = groundY(x, z);
-          rp.set([x, g != null && Math.random() < amount ? g + 0.05 : -50, z], i * 3);
+          const g = groundY(x, z), sea = g == null && onSea(x, z);
+          rsea[i] = sea ? 1 : 0;
+          rp.set([x, (g != null || sea) && Math.random() < amount ? (g ?? 0) + 0.05 : -50, z], i * 3);
         }
-        const x = rp[i * 3], y = rp[i * 3 + 1], z = rp[i * 3 + 2];
-        const s = 0.06 + age * 0.4;
-        m4.makeScale(s, 1, s).setPosition(x, y, z); rings.setMatrixAt(i, m4);
+        const x = rp[i * 3], z = rp[i * 3 + 2];
+        let y = rp[i * 3 + 1];
+        if (rsea[i] && y > -40) y = seaHeight(x, z, t) + 0.06; // 바다: 물결 위에 (튀는 물방울은 없음 — 물 위에선 동그랗게 퍼지기만)
+        const s = rsea[i] ? 0.1 + age * 0.6 : 0.06 + age * 0.4; // 바다 파문은 조금 크게
+        if (rsea[i] && y > -40) {
+          // 바다 파문은 물결 기울기에 맞춰 눕힘 (평평하면 물결에 반쯤 묻혀 'C'처럼 보임)
+          const hx = seaHeight(x + 0.3, z, t) - seaHeight(x - 0.3, z, t), hz = seaHeight(x, z + 0.3, t) - seaHeight(x, z - 0.3, t);
+          q.setFromUnitVectors(UP, nv.set(-hx / 0.6, 1, -hz / 0.6).normalize());
+          m4.compose(pv.set(x, y, z), q, sv.set(s, 1, s));
+        } else m4.makeScale(s, 1, s).setPosition(x, y, z);
+        rings.setMatrixAt(i, m4);
         const k = Math.pow(1 - age, 2) * 0.5;
         rings.setColorAt(i, c.setRGB(k, k, k));
         // 튀는 물방울: 처음 0.3 동안 작은 포물선
         const sk = age / 0.3;
         for (let j = 0; j < 3; j++) {
           const an = (j / 3) * 6.28 + rph[i] * 6.28, d = 0.05 + sk * 0.12;
-          const hy = sk < 1 ? y + 0.02 + sk * (1 - sk) * 0.5 : -50;
+          const hy = sk < 1 && !rsea[i] ? y + 0.02 + sk * (1 - sk) * 0.5 : -50;
           sa.set([x + Math.cos(an) * d, hy, z + Math.sin(an) * d], (i * 3 + j) * 3);
         }
       }
