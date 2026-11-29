@@ -5,6 +5,7 @@ import { ONLINE, getClient } from './net.js';
 import { koreaDay } from './missions.js';
 import { nowMs } from './breaks.js';
 import { localServer } from './localServer.js'; // 서버 설정이 없을 때 쓰는 가짜 서버
+import { period, periodKey, setNewsWx, setSold } from './games/fishing/market.js';
 
 // ?acct=2 처럼 주소에 붙이면 열쇠를 따로 보관한다 (한 브라우저에서 탭마다 다른 계정으로 테스트할 때)
 const ACCT = new URLSearchParams(location.search).get('acct');
@@ -305,18 +306,36 @@ export async function fishCast(x, aim, power, rain, z) {
   return r.status === 'ok' ? r.cast : null;
 }
 // 잡았다/놓쳤다. 결과 { status, caught, coins, bonus, capped, first, rec, best, big, pieces, new: [{id, coins}], player }
-export async function fishFinish(castId, ok, perfect) {
+// q = 품질 별 0~3 (41_fish_quality.sql). 41을 아직 안 돌린 서버면 별 없이 한 번 더 (가방엔 ★로)
+export async function fishFinish(castId, ok, perfect, q = null) {
   if (!account.loggedIn || !castId) return { status: 'guest' };
-  const r = await call('pingpong_fish_finish', { p_token: token(), p_cast: castId, p_ok: !!ok, p_perfect: !!perfect });
+  const args = { p_token: token(), p_cast: castId, p_ok: !!ok, p_perfect: !!perfect };
+  let r = await call('pingpong_fish_finish', q == null ? args : { ...args, p_q: q });
+  if (r.status === 'error' && q != null && ONLINE) r = await call('pingpong_fish_finish', args);
   if (r.player) account.player = { ...EMPTY_STATS, ...r.player };
   if (Array.isArray(r.bag)) account.fishBag = r.bag;
   setFishDay(r);
   if (r.status === 'ok' && r.new?.length && account.ach) for (const n of r.new) account.ach.got.set(n.id, new Date().toISOString());
   return r;
 }
-// 🎒 가방 · 🍣 팔기 (35_fish_bag.sql, fishing.md 14-6). account.fishBag = [{ id, n }] · null = 모름(손님 또는 35 전 서버 → 횟집 숨김)
+// 🎒 가방 · 🍣 팔기 (35_fish_bag.sql, fishing.md 7장). account.fishBag = [{ id, q(별 0~3, 41 전 서버면 없음), n }] · null = 모름(손님 또는 35 전 서버 → 횟집 숨김)
 // 시세 시각: 서버면 서버 시각, 로컬 가짜 서버면 ?clock= 시험 시각
 export const marketNow = () => (ONLINE ? srvNow() : nowMs());
+// 📰 시세 소식(43, fishing.md 13-1 ④): 지금 대구 날씨(wx, 모르면 null)를 알리고 최근 회차 날씨를 받아 market.js에 넣음
+// 지금 회차 날씨를 이미 알면 다시 안 부름(force면 부름). 로그인 안 해도 됨. 43 전 서버면 조용히 실패 → 소식은 보통 소식으로
+let newsAsk = 0;
+export const newsKnown = () => account.newsP === periodKey(period(marketNow()));
+export async function fishNews(wx = null, force = false) {
+  if (!force && newsKnown()) return true;
+  if (Date.now() - newsAsk < 15000 && !force) return false;
+  newsAsk = Date.now();
+  const r = await call('pingpong_fish_news', { p_wx: wx });
+  if (r?.status !== 'ok' || !Array.isArray(r.news)) return false;
+  setNewsWx(r.news);
+  setSold(r.sold); // 44 🛒 지난 회차 팔린 수 (44 전 서버면 없음 → 시세 그대로)
+  if (r.news.some((n) => +n.p === +r.period)) account.newsP = +r.period;
+  return true;
+}
 export async function fishBagLoad() {
   if (!account.loggedIn) { account.fishBag = null; return null; }
   const r = await call('pingpong_fish_bag', { p_token: token() });
@@ -326,13 +345,20 @@ export async function fishBagLoad() {
 }
 // 오늘 물고기를 팔아 받은 코인 { coins, cap } (40_fish_price_cap.sql — 하루 1000까지). null = 모름(40 전 서버 → 한도 글자 숨김)
 function setFishDay(r) { if (Number.isFinite(r?.day_coins)) account.fishDay = { coins: r.day_coins, cap: r.day_cap || 1000 }; }
-// id = 물고기 종류(그 종류 전부) 또는 null(전부). 결과 { status: ok | capped | empty, coins, sold: [{ id, n, price }], kept(한도 때문에 남긴 수), bag }
-export async function fishSell(id = null) {
+// id = 물고기 종류 또는 null(전부) · q = 그 별만(41) 또는 null(별 상관없이). 결과 { status: ok | capped | empty, coins, sold: [{ id, q, n, price }], kept(한도 때문에 남긴 수), bag }
+export async function fishSell(id = null, q = null) {
   if (!account.loggedIn) return { status: 'guest' };
-  const r = await call('pingpong_fish_sell', { p_token: token(), p_fish: id });
+  const r = await call('pingpong_fish_sell', q == null ? { p_token: token(), p_fish: id } : { p_token: token(), p_fish: id, p_q: q });
   if (r.player) account.player = { ...EMPTY_STATS, ...r.player };
   if (Array.isArray(r.bag)) account.fishBag = r.bag;
   setFishDay(r);
+  return r;
+}
+// 🚚🥤 광장 음식 (49_plaza_food.sql, plaza.md 10장): 서버가 값을 빼고 효과·끝나는 시각을 적음. 결과 { status: ok | coins | busy | bad_item | guest, lucky, left(초) }
+export async function plazaBuy(item) {
+  if (!account.loggedIn) return { status: 'guest' };
+  const r = await call('pingpong_plaza_buy', { p_token: token(), p_item: item });
+  if (r.player) account.player = { ...EMPTY_STATS, ...r.player };
   return r;
 }
 // 🐱 고양이 (37_cats.sql, docs/dev/cats.md). account.cats = { id: { pts, readyAt(이 PC 시각 ms) } } · null = 모름
@@ -371,4 +397,69 @@ export async function fishDex() {
 export async function getFishRank(kind) {
   const r = await call('pingpong_fish_rank', { p_kind: kind });
   return Array.isArray(r) ? r : null;
+}
+
+/* ───────── 🚗 09시까지 출근하세요 → 탁구 코인 (supabase/51_commute_coins.sql, commute.md 6장) ───────── */
+// account.cmDay = { coins: 오늘 받은 09시 코인, cap: 하루 상한 }
+account.cmDay = null;
+// account.cmSave = { cars, pets, pet, names, time, st } — 09시 차·반려동물 (52)
+account.cmSave = null;
+const takeCm = (r) => {
+  if (r.player) account.player = { ...EMPTY_STATS, ...r.player };
+  if (r.day_max) account.cmDay = { coins: r.day_coins || 0, cap: r.day_max };
+  if (r.save) account.cmSave = r.save;
+  return r;
+};
+export async function commuteMe() {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeCm(await call('pingpong_commute_me', { p_token: token() }));
+}
+// 판 시작: { status: ok, run } — 코스 morning|evening|night, 모드 normal|endless, 차 id
+export async function commuteStart(course, mode, car, pet) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return call('pingpong_commute_start', { p_token: token(), p_course: course, p_mode: mode, p_car: car, p_pet: pet || null });
+}
+// 판 끝: { status: ok | done | none, secs(서버가 인정한 초), coins, day_coins, day_max, capped }
+// stat = { j: 이번 판 점프, sl: 감속, q: 새로 본 대사 수 } (52, 서버가 판마다 상한)
+export async function commuteFinish(run, secs, stat = {}) {
+  if (!account.loggedIn || !run) return { status: 'guest' };
+  return takeCm(await call('pingpong_commute_finish', { p_token: token(), p_run: run, p_secs: Math.floor(secs * 10) / 10, p_stat: stat }));
+}
+// 52: 차 뽑기 { status: ok | coins | all, car, new, refund } · 입양 { status: ok | coins | owned, price } · 태우기·이름
+// 53: 🚗 오늘의 출근왕 (전광판) — { nick, course, mode, secs } 또는 null
+export async function commuteToday() {
+  const r = await call('pingpong_commute_today', {});
+  return r && r.nick ? r : null;
+}
+export async function commuteGacha() {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeCm(await call('pingpong_commute_gacha', { p_token: token() }));
+}
+export async function commuteAdopt(pet) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeCm(await call('pingpong_commute_adopt', { p_token: token(), p_pet: pet }));
+}
+export async function commutePet(what, pet, name = null) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeCm(await call('pingpong_commute_pet', { p_token: token(), p_do: what, p_pet: pet ?? null, p_name: name }));
+}
+// 54 🏆 09시 랭킹·명예의 전당 (commute.md 6장 2-4) — 코스 하나의 TOP 10 · 명예의 전당 · 내 순위 (손님도 볼 수 있음)
+export async function commuteBoard(course) {
+  const r = await call('pingpong_commute_board', { p_token: account.loggedIn ? token() : null, p_course: course });
+  return r && r.status === 'ok' ? r : null;
+}
+// 명예의 전당 이름 남기기 { status: ok | exists | not_cleared | bad_name } · 바꾸기 { status: ok | late | bad_name }
+export async function commuteFameJoin(course, name) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return call('pingpong_commute_fame_join', { p_token: token(), p_course: course, p_name: name });
+}
+// 55 📦 이사 링크 (commute.md 6장 2-5) — what 'peek'(옮겨질 것 보기) | 'go'(옮기기)
+//   { status: ok | done(이 계정에 이미 옮김) | used(다른 계정에 옮김) | already(이 계정은 이미 다른 데이터를 받음) | bad, data, top, fame, ach, save }
+export async function commuteMove(what, data) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeCm(await call('pingpong_commute_move', { p_token: token(), p_do: what, p_data: data }));
+}
+export async function commuteFameRename(course, name) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return call('pingpong_commute_fame_rename', { p_token: token(), p_course: course, p_name: name });
 }

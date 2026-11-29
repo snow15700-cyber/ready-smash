@@ -9,6 +9,11 @@ import { setOf, setAmount, setLabel } from './sets.js';
 import * as FR from './games/fishing/rules.js';
 import * as MK from './games/fishing/market.js';
 import * as CR from './games/cats/rules.js';
+import { FOOD_FX, FOOD_LABEL, LUCKY_CAN, PLAZA_USE, foodPct } from './games/props/rules.js';
+import * as CM from './games/commute/rules.js';
+
+// 49 🚚 광장 음식 효과: at 시각에 남아 있으면 kind의 %
+const foodAt = (p, kind, at, won = false) => (p?.food && (p.foodUntil || 0) > at ? foodPct(p.food, kind, won) : 0);
 
 // 한국 월요일 0시 (이번 주 월척)
 function fishWeekStart(now) {
@@ -23,18 +28,43 @@ function fishWeekTop(db, now) {
   return top;
 }
 // 로컬 가짜 서버의 낚시 (28·34와 같은 규칙)
-const bagList = (p) => Object.entries(p.fishBag || {}).filter(([, n]) => n > 0).sort(([a], [b]) => (a < b ? -1 : 1)).map(([id, n]) => ({ id, n }));
+// 41: 가방 칸 = 종류 × 별 — 열쇠 'id|별'(41 전 열쇠 'id'는 ★ 1개). 순서 = 서버(id → 별 많은 것)
+const bagKey = (id, q) => `${id}|${q}`;
+const bagSplit = (k) => { const [id, q] = k.split('|'); return { id, q: q == null ? MK.QUAL_DEF : +q }; };
+const bagList = (p) => Object.entries(p.fishBag || {}).filter(([, n]) => n > 0).map(([k, n]) => ({ ...bagSplit(k), n }))
+  .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : b.q - a.q));
+const bagTake = (p, id, q, k) => { // 옛 열쇠('id')도 ★로 같이 셈
+  for (const key of [bagKey(id, q), ...(q === MK.QUAL_DEF ? [id] : [])]) {
+    const t = Math.min(k, p.fishBag[key] || 0); p.fishBag[key] -= t; k -= t;
+    if (p.fishBag[key] <= 0) delete p.fishBag[key];
+  }
+};
 const bagN = (p) => MK.bagCount(bagList(p));
 // 40: 오늘(한국 날짜) 물고기를 팔아 받은 코인 — 하루 MK.DAY_CAP까지
 const fishUsed = (p) => (p.fishDay === koreaDay(nowMs()) ? p.fishDayCoins || 0 : 0);
 const addFishDay = (p, c) => { const u = fishUsed(p); p.fishDay = koreaDay(nowMs()); p.fishDayCoins = u + c; };
 const FISH_ACH = ['fish10', 'fish_all', 'junk_all', 'fish_bread', 'fish_big', 'fish_legend', 'fish_perf10'];
+// 44 🛒: 회차마다 팔린 수 기록 db.fishSold[회차][물고기][사람] = 마리 (팔기 + 꽉 찬 가방)
+function addSold(db, p, id, n) {
+  const per = MK.periodKey(MK.period(nowMs()));
+  const t = ((db.fishSold ||= {})[per] ||= {});
+  (t[id] ||= {})[p.id] = (t[id][p.id] || 0) + n;
+}
+// 지난 회차들(지금 회차 빼고, 최근 9회차)의 [{ p, f, n, k }] — 서버 pingpong_fish_news의 sold
+function soldRows(db) {
+  const cur = MK.periodKey(MK.period(nowMs()));
+  const keys = Object.keys(db.fishSold || {}).map(Number).filter((k) => k < cur).sort((x, y) => y - x);
+  for (const k of keys.slice(20)) delete db.fishSold[k];
+  const out = [];
+  for (const k of keys.slice(0, 9)) for (const [f, by] of Object.entries(db.fishSold[k])) out.push({ p: k, f, n: Object.values(by).reduce((x, y) => x + y, 0), k: Object.keys(by).length });
+  return out;
+}
 function localFish(fn, a, p, db, now) {
   if (fn === 'pingpong_fish_cast') {
     const pt = FR.landingPoint(a.p_x == null ? 13 : +a.p_x, +a.p_aim || 0, a.p_power ?? 0.5, a.p_z == null ? undefined : +a.p_z); // 36: 서는 곳·판 넘기기는 landingPoint 안에서
     const near = FR.bubbleNear(pt.x, pt.z, FR.activeBubbles(nowMs() / 1000, 'normal'));
     const owned = (p.owned || []).filter((id) => FR.LEGEND_PADDLES.some(([x]) => x === id));
-    const c = FR.rollCatch(near, { owned, cond: { break: !!breakAt(nowMs()), night: FR.isNight(nowMs()), rain: !!a.p_rain } });
+    const c = FR.rollCatch(near, { owned, genre: FR.standGenre(a.p_x == null ? 13 : +a.p_x, a.p_z == null ? undefined : +a.p_z), cond: { break: !!breakAt(nowMs()), night: FR.isNight(nowMs()), rain: !!a.p_rain } });
     let size = { cm: 0, s: 0 };
     if (c.kind === 'fish') { // 34: 보통 크기 × 배율 + 행운 주사위 (초보자 10마리 3번 · 오늘 첫 3마리 2번 · 이번 주 1등이 안 깨진 날 수만큼 +1, 최대 +4)
       const day = new Date(nowMs() + 9 * 3600e3).toISOString().slice(0, 10);
@@ -58,12 +88,13 @@ function localFish(fn, a, p, db, now) {
     if ((now - c.at) / 1000 < FR.MIN_SEC[stage]) return { status: 'too_fast' };
     // 35: 물고기는 가방에, 꽉 찼으면 그 자리에서 지금 시세로 (분당 주머니는 안 씀)
     let base = 0, brk = 0, brkPct = 50, bagged = false, sold = false, capped = false;
+    const q = Math.min(3, Math.max(0, Math.round(a.p_q ?? MK.QUAL_DEF) || 0)); // 41: 별은 범위만 자름
     p.fishBag ||= {};
     if (c.kind === 'fish') {
-      if (bagN(p) < MK.BAG_MAX) { p.fishBag[c.item] = (p.fishBag[c.item] || 0) + 1; bagged = true; }
-      else { // 꽉 참 → 바로 지금 시세로 (쉬는 시간 보너스 없음), 오늘 한도(40)를 넘으면 못 팔고 놓아줌
-        base = Math.floor(MK.priceOf(c.item, nowMs()) / 10);
-        if (fishUsed(p) + base > MK.DAY_CAP) { base = 0; capped = true; } else { sold = true; addFishDay(p, base); }
+      if (bagN(p) < MK.BAG_MAX) { const k = bagKey(c.item, q); p.fishBag[k] = (p.fishBag[k] || 0) + 1; bagged = true; }
+      else { // 꽉 참 → 바로 지금 시세(× 별 배율)로 (쉬는 시간 보너스 없음), 오늘 한도(40)를 넘으면 못 팔고 놓아줌
+        base = Math.floor(MK.priceOf(c.item, nowMs(), q) / 10);
+        if (fishUsed(p) + base > MK.DAY_CAP) { base = 0; capped = true; } else { sold = true; addFishDay(p, base); addSold(db, p, c.item, 1); }
       }
     }
     const total = base + brk;
@@ -93,19 +124,20 @@ function localFish(fn, a, p, db, now) {
     const fresh = [];
     for (const id of FISH_ACH) if (ok[id] && !p.ach[id]) { p.ach[id] = new Date(now).toISOString(); p.coins += REWARD[ACH[id].grade]; fresh.push({ id, coins: REWARD[ACH[id].grade] }); }
     const { at, ...cast } = c;
-    return { status: 'ok', caught: true, cast, coins: total, bonus: Math.min(brk, total), bonus_pct: brkPct, capped, day_coins: fishUsed(p), day_cap: MK.DAY_CAP, bagged, sold, bag: bagList(p), first, rec, best, big: c.kind === 'fish' && (c.s ?? c.cm) >= FR.BIG_CM, pieces, new: fresh };
+    return { status: 'ok', caught: true, cast, q: c.kind === 'fish' ? q : null, coins: total, bonus: Math.min(brk, total), bonus_pct: brkPct, capped, day_coins: fishUsed(p), day_cap: MK.DAY_CAP, bagged, sold, bag: bagList(p), first, rec, best, big: c.kind === 'fish' && (c.s ?? c.cm) >= FR.BIG_CM, pieces, new: fresh };
   }
   if (fn === 'pingpong_fish_sell') {
-    const items = Object.entries(p.fishBag || {}).filter(([id, n]) => n > 0 && (a.p_fish == null || id === a.p_fish));
+    const items = bagList(p).filter((b) => (a.p_fish == null || b.id === a.p_fish) && (a.p_q == null || b.q === a.p_q)).map((b) => [b.id, b.n, b.q]);
     const day = { day_coins: fishUsed(p), day_cap: MK.DAY_CAP };
     if (!items.length) return { status: 'empty', bag: bagList(p), ...day };
     // 40: 오늘 한도 안에서 비싼 것부터 (쉬는 시간 보너스 없음)
     const r = MK.sellPlan(items, nowMs(), MK.DAY_CAP - fishUsed(p));
     if (!r.sold.length) return { status: 'capped', kept: r.kept, bag: bagList(p), ...day };
-    for (const [id, k] of r.sold) { p.fishBag[id] -= k; if (p.fishBag[id] <= 0) delete p.fishBag[id]; }
-    p.coins = (p.coins || 0) + r.coins;
-    addFishDay(p, r.coins);
-    return { status: 'ok', coins: r.coins, bonus: 0, bonus_pct: 0, sold: r.sold.map(([id, n, price]) => ({ id, n, price })), kept: r.kept, bag: bagList(p), day_coins: fishUsed(p), day_cap: MK.DAY_CAP };
+    for (const [id, k, , q] of r.sold) { bagTake(p, id, q, k); addSold(db, p, id, k); }
+    const fp = foodAt(p, 'fish', now), fb = fp ? Math.min(Math.ceil((r.coins * fp) / 100), Math.max(0, MK.DAY_CAP - fishUsed(p) - r.coins)) : 0; // 49 🐟·🥫
+    p.coins = (p.coins || 0) + r.coins + fb;
+    addFishDay(p, r.coins + fb);
+    return { status: 'ok', coins: r.coins + fb, bonus: 0, bonus_pct: 0, food: fb > 0 ? p.food : null, food_coins: fb, food_pct: fp, sold: r.sold.map(([id, n, price, q]) => ({ id, q, n, price })), kept: r.kept, bag: bagList(p), day_coins: fishUsed(p), day_cap: MK.DAY_CAP };
   }
   if (fn === 'pingpong_fish_bag') return { status: 'ok', bag: bagList(p), day_coins: fishUsed(p), day_cap: MK.DAY_CAP };
   if (fn === 'pingpong_fish_dex') {
@@ -210,7 +242,8 @@ export function localServer(fn, a) {
   const now = Date.now();
   db.h2h ||= {};
   const me = () => db.players[db.sessions[a.p_token]];
-  const pj = (p) => ({ id: p.id, nick: p.nick, wins_1v1: p.w1 || 0, losses_1v1: p.l1 || 0, wins_2v2: p.w2 || 0, losses_2v2: p.l2 || 0, best_rally: p.best || 0, coins: p.coins || 0, win_streak: p.streak || 0, pieces: p.pieces || 0, equip: p.equip || {}, title: p.title || null, nemesis: p.achN?.nemesis || null });
+  const pj = (p) => ({ id: p.id, nick: p.nick, wins_1v1: p.w1 || 0, losses_1v1: p.l1 || 0, wins_2v2: p.w2 || 0, losses_2v2: p.l2 || 0, best_rally: p.best || 0, coins: p.coins || 0, win_streak: p.streak || 0, pieces: p.pieces || 0, equip: p.equip || {}, title: p.title || null, nemesis: p.achN?.nemesis || null,
+    food: (p.foodUntil || 0) > now ? p.food : null, food_left: (p.foodUntil || 0) > now ? Math.ceil((p.foodUntil - now) / 1000) : 0 }); // 49
   const shopOut = (p, extra = {}) => ({ status: 'ok', player: pj(p), owned: p.owned || [], pity: { char: p.pityChar || 0, arena: p.pityArena || 0 }, free: p.free ?? 50, ...extra }); // free: 무료 뽑기 50회(25)
   const onSale = (pool, grade) => ITEMS.filter((i) => i.pool === pool && i.grade !== 'default' && (!grade || i.grade === grade));
   const h2h = (p, opp) => { const h = db.h2h[p.id + '>' + opp] || [0, 0]; return { wins: h[0], losses: h[1] }; };
@@ -262,15 +295,26 @@ export function localServer(fn, a) {
     if (!CR.CAT_IDS.includes(a.p_cat)) return { status: 'bad_cat' };
     const c = p.cats[a.p_cat];
     if (c && ms - c.fedAt < CR.FEED_GAP_MS) return { status: 'wait', wait: Math.ceil((c.fedAt + CR.FEED_GAP_MS - ms) / 1000), cats: list() };
-    const fish = MK.cheapestIn(bagList(p), ms);
+    const cheap = MK.cheapestIn(bagList(p), ms), fish = cheap?.id; // 41: 가장 싼 칸(별 값으로)
     if (!fish) return { status: 'no_fish', bag: bagList(p) };
-    p.fishBag[fish]--;
+    bagTake(p, fish, cheap.q, 1);
     const before = c?.pts || 0;
     p.cats[a.p_cat] = { ...(c || {}), pts: before + 1, fedAt: ms };
     save();
     return { status: 'ok', fish, pts: before + 1, up: CR.heartOf(before + 1) > CR.heartOf(before), cats: list(), bag: bagList(p) };
   }
+  if (fn === 'pingpong_fish_news') { // 43 📰: 회차마다 처음 알린 날씨 하나
+    const per = MK.periodKey(MK.period(nowMs()));
+    db.fishNews ||= {};
+    if (MK.WXS.includes(a.p_wx) && !db.fishNews[per]) db.fishNews[per] = a.p_wx;
+    const keys = Object.keys(db.fishNews).map(Number).sort((x, y) => y - x);
+    for (const k of keys.slice(12)) delete db.fishNews[k];
+    save();
+    return { status: 'ok', period: per, news: keys.slice(0, 12).map((k) => ({ p: k, wx: db.fishNews[k] })), sold: soldRows(db) };
+  }
   if (fn.startsWith('pingpong_fish_')) {
+    MK.setNewsWx(Object.entries(db.fishNews || {}).map(([p, wx]) => ({ p, wx }))); // 팔 때 값 = 저장된 회차 날씨로
+    MK.setSold(soldRows(db)); // 44: 지난 회차 팔린 수로
     const p = me();
     if (!p && fn !== 'pingpong_fish_rank' && fn !== 'pingpong_fish_dex') return { status: 'no_session' };
     const r = localFish(fn, a, p, db, now);
@@ -401,6 +445,9 @@ export function localServer(fn, a) {
       }
       const base = items.reduce((s, i) => s + i.coins, 0);
       const clk = nowMs() - Date.now();
+      // 49 🚚 음식 효과 (경기 시작이나 끝에 남아 있으면) — 쉬는 시간과 더하기 (둘 다 base에 붙음)
+      const fp = Math.max(foodAt(p, 'match', m.at, a.p_won), foodAt(p, 'match', now, a.p_won));
+      if (base > 0 && fp > 0) items.push({ label: `${FOOD_LABEL[p.food]} +${fp}%`, coins: Math.ceil((base * fp) / 100) });
       if (base > 0 && (breakAt(m.at + clk) || breakAt(now + clk))) items.push({ label: `☕ 쉬는 시간 +${brkPct}%`, coins: Math.ceil((base * brkPct) / 100) });
       const total = items.reduce((s, i) => s + i.coins, 0);
       p.coins = (p.coins || 0) + total;
@@ -489,6 +536,200 @@ export function localServer(fn, a) {
         }
       }
     }
+  } else if (fn === 'pingpong_plaza_buy') { // 49 🚚 광장 음식 사기
+    const p = me(), f = FOOD_FX[a.p_item];
+    const u = a.p_item === 'coin' || a.p_item === 'scope' ? PLAZA_USE[a.p_item] : null, day = new Date(now + 9 * 3600e3).toISOString().slice(0, 10);
+    if (!p) out = { status: 'no_session' };
+    else if (u) { // 50 ⛲ 분수 · 🔭 망원경
+      if ((p.plazaAt || 0) > now - PLAZA_USE.gap) out = { status: 'busy', player: pj(p) };
+      else if ((p.coins || 0) < u.price) out = { status: 'coins', price: u.price, player: pj(p) };
+      else {
+        const n = p.luckyDay === day ? p.luckyN || 0 : 0;
+        const luck = !!u.luck && n < u.luckMax && (Math.random() < u.luck || /[?&]luck=1/.test(globalThis.location?.search || ''));
+        p.coins -= u.price; p.plazaAt = now;
+        if (luck) { p.food = 'lucky'; p.foodUntil = now + FOOD_FX.lucky.min * 60e3; p.luckyDay = day; p.luckyN = n + 1; }
+        out = { status: 'ok', item: a.p_item, price: u.price, luck, left: luck ? FOOD_FX.lucky.min * 60 : 0, player: pj(p) };
+      }
+    }
+    else if (!f || !f.price) out = { status: 'bad_item' };
+    else if (p.food === a.p_item && (p.foodUntil || 0) > now + f.min * 60e3 - 2000) out = { status: 'busy', player: pj(p) };
+    else {
+      const lucky = a.p_item === 'can' && Math.random() < LUCKY_CAN, price = lucky ? 0 : f.price;
+      if ((p.coins || 0) < price) out = { status: 'coins', price, player: pj(p) };
+      else {
+        p.coins -= price; p.food = a.p_item; p.foodUntil = now + f.min * 60e3;
+        out = { status: 'ok', item: a.p_item, price, lucky, left: f.min * 60, player: pj(p) };
+      }
+    }
+  } else if (fn === 'pingpong_commute_today') { // 53 🚗 오늘의 출근왕
+    const day = koreaDay(now);
+    const best = Object.values(db.cmRuns || {}).filter((r) => r.fin && !r.dropped && r.secs > 0 && koreaDay(r.fin) === day).sort((x, y) => y.secs - x.secs || x.fin - y.fin)[0];
+    out = best ? { nick: Object.values(db.players).find((x) => x.id === best.pid)?.nick, course: best.course, mode: best.mode, secs: best.secs } : null;
+    save();
+    return out;
+  } else if (fn === 'pingpong_commute_board') { // 54 🏆 TOP 10 · 명예의 전당 · 내 순위 (손님도)
+    const p = me(), c = a.p_course;
+    if (!['morning', 'evening', 'night'].includes(c)) out = { status: 'bad' };
+    else {
+      const nickOf = (pid) => Object.values(db.players).find((q) => q.id === pid);
+      const who = (x) => { const q = x.pid ? nickOf(x.pid) : null; return { name: q ? q.nick : x.nick, tag: x.pid ? null : x.tag || null, old: !x.pid, me: !!p && x.pid === p.id, title: q?.title || null, title_x: null }; };
+      const tops = (db.cmTop || []).filter((x) => x.course === c).sort((x, y) => y.secs - x.secs || x.at - y.at);
+      const fames = (db.cmFame || []).filter((x) => x.course === c).sort((x, y) => (y.eb || 60) - (x.eb || 60) || (x.ebAt ?? Infinity) - (y.ebAt ?? Infinity) || x.clearedAt - y.clearedAt);
+      const iso = (t) => (t == null ? null : new Date(t).toISOString());
+      const mt = p && tops.find((x) => x.pid === p.id), mf = p && fames.find((x) => x.pid === p.id), sv = p?.cm;
+      out = { status: 'ok', course: c,
+        top: tops.slice(0, 10).map((x) => ({ rank: 1 + tops.filter((y) => y.secs > x.secs).length, ...who(x), secs: x.secs, car: x.car, at: iso(x.at) })),
+        fame: fames.slice(0, 1000).map((x, i) => ({ rank: i + 1, fame_name: x.name, ...who(x), car: x.car, cleared_at: iso(x.clearedAt), endless_best: x.eb, endless_at: iso(x.ebAt) })),
+        top_total: tops.length,
+        me_top: mt ? { secs: mt.secs, rank: 1 + tops.filter((y) => y.secs > mt.secs).length } : null,
+        me_fame: mf ? { fame_name: mf.name, endless_best: mf.eb, rename: mf.renameUntil > now } : null,
+        cleared: !!sv?.clears?.includes(c) };
+    }
+  } else if (fn.startsWith('pingpong_commute_')) { // 51·52·53 🚗 09시 → 코인 · 차·반려동물 · 업적
+    const p = me(), today = koreaDay(now), used = p && p.cmDay === today ? p.cmDayCoins || 0 : 0;
+    const sv = p && (p.cm ||= { cars: ['roadster'], pets: ['corgi'], pet: 'corgi', names: {}, time: {}, st: { jumps: 0, slows: 0, quotes: 0, ee: 0, mclear: false }, pulls: 0 });
+    const save = () => JSON.parse(JSON.stringify({ cars: sv.cars, pets: sv.pets, pet: sv.pet, names: sv.names, time: sv.time, st: sv.st, best: sv.best || {}, eb: sv.eb || {}, clears: sv.clears || [] }));
+    db.cmTop ||= []; db.cmFame ||= []; // 54: TOP 10 · 명예의 전당 ({ course, pid | old, nick, tag, … })
+    const cmGrant = (extra) => { // 53: 업적 (서버 pingpong__cm_ach)
+      p.ach ||= {}; const fresh = [];
+      for (const id of [...extra, ...CM.cmSaveAch(sv)]) if (ACH[id] && !p.ach[id]) { p.ach[id] = new Date(now).toISOString(); p.coins = (p.coins || 0) + REWARD[ACH[id].grade]; fresh.push({ id, coins: REWARD[ACH[id].grade] }); }
+      return fresh;
+    };
+    if (!p) out = { status: 'no_session' };
+    else if (fn === 'pingpong_commute_me') out = { status: 'ok', day_coins: used, day_max: CM.CM_DAY_MAX, player: pj(p), save: save() };
+    else if (fn === 'pingpong_commute_start') {
+      if (!CM.CM_COURSES.includes(a.p_course) || !CM.CM_MODES.includes(a.p_mode) || !CM.CM_CARS.includes(a.p_car)) out = { status: 'bad' };
+      else if (!sv.cars.includes(a.p_car)) out = { status: 'not_owned' };
+      else {
+        db.cmRuns ||= {};
+        for (const r of Object.values(db.cmRuns)) if (r.pid === p.id && !r.fin) r.dropped = true; // 한 번에 한 판만
+        const id = Math.random().toString(36).slice(2) + now.toString(36);
+        db.cmRuns[id] = { id, pid: p.id, course: a.p_course, mode: a.p_mode, car: a.p_car, pet: sv.pets.includes(a.p_pet) ? a.p_pet : null, at: now };
+        const mine = Object.values(db.cmRuns).filter((r) => r.pid === p.id).sort((x, y) => y.at - x.at);
+        for (const r of mine.slice(300)) delete db.cmRuns[r.id];
+        out = { status: 'ok', run: id };
+      }
+    } else if (fn === 'pingpong_commute_finish') {
+      const r = db.cmRuns?.[a.p_run];
+      if (!r || r.pid !== p.id || r.dropped) out = { status: 'none' };
+      else if (r.fin) out = { status: 'done', secs: r.secs, coins: r.coins, player: pj(p), save: save(), new: [] };
+      else {
+        const s = Math.floor(Math.min(Math.max(+a.p_secs || 0, 0), (now - r.at) / 1000 + CM.CM_SLACK, 3600) * 10) / 10;
+        const raw = CM.cmCoins(s, r.car), give = Math.min(raw, Math.max(CM.CM_DAY_MAX - used, 0));
+        Object.assign(r, { fin: now, secs: s, coins: give });
+        p.cmDay = today; p.cmDayCoins = used + give;
+        p.coins = (p.coins || 0) + give;
+        const st = CM.cmRunStat(a.p_stat, s, r.car); // 52: 입양 조건 기록 (판마다 상한)
+        sv.st.jumps += st.j; sv.st.slows += st.sl; sv.st.quotes = Math.min(sv.st.quotes + st.q, 999);
+        if (r.course === 'evening' && r.mode === 'endless') sv.st.ee++;
+        if (r.course === 'morning' && s >= 60) sv.st.mclear = true;
+        if (r.pet && sv.pets.includes(r.pet)) sv.time[r.pet] = Math.round(((sv.time[r.pet] || 0) + (r.mode === 'endless' ? s : Math.min(s, 60))) * 10) / 10;
+        // 53: 판 수 · 처음 클리어 · 무한 최고 기록 · 업적
+        sv.clears ||= []; sv.eb ||= {}; sv.runs = (sv.runs || 0) + 1;
+        const firstClear = s >= 60 && !sv.clears.includes(r.course), prev = sv.eb[r.course] || 0, rec = r.mode === 'endless' && s >= 60 && s > prev;
+        if (firstClear) sv.clears.push(r.course);
+        if (rec) sv.eb[r.course] = s;
+        // 54: 최고 기록 · TOP 10(일반 모드 0.1~59.9초) · 명예의 전당 무한 기록
+        sv.best ||= {};
+        if (r.mode === 'normal' && Math.min(s, 60) > (sv.best[r.course] || 0)) sv.best[r.course] = Math.min(s, 60);
+        let topNew = false, fameUp = false;
+        if (r.mode === 'normal' && s >= 0.1 && s < 60) {
+          const t = db.cmTop.find((x) => x.course === r.course && x.pid === p.id);
+          if (!t) { db.cmTop.push({ course: r.course, pid: p.id, secs: s, car: r.car, at: now }); topNew = true; }
+          else if (t.secs < s) { Object.assign(t, { secs: s, car: r.car, at: now }); topNew = true; }
+        }
+        const fm = rec && db.cmFame.find((x) => x.course === r.course && x.pid === p.id);
+        if (fm && (fm.eb || 0) < s) { Object.assign(fm, { eb: s, ebAt: now, car: r.car, renameUntil: now + CM.CM_RENAME_MS }); fameUp = true; }
+        const fresh = cmGrant(CM.cmRunAch(s, r.mode));
+        out = { status: 'ok', secs: s, coins: give, raw, day_coins: used + give, day_max: CM.CM_DAY_MAX, capped: give < raw || used + give >= CM.CM_DAY_MAX,
+          course: r.course, mode: r.mode, first_clear: firstClear, rec, prev, top_new: topNew, fame_up: fameUp, new: fresh, player: pj(p), save: save() };
+      }
+    } else if (fn === 'pingpong_commute_fame_join') { // 54 명예의 전당 이름 남기기
+      const nm = CM.cmFameName(a.p_name);
+      if (!CM.CM_COURSES.includes(a.p_course)) out = { status: 'bad' };
+      else if (!nm) out = { status: 'bad_name' };
+      else if (!(sv.clears || []).includes(a.p_course)) out = { status: 'not_cleared' };
+      else if (db.cmFame.some((x) => x.course === a.p_course && x.pid === p.id)) out = { status: 'exists' };
+      else {
+        const mine = Object.values(db.cmRuns || {}).filter((r) => r.pid === p.id && r.course === a.p_course && r.fin && r.secs >= 60).sort((x, y) => x.fin - y.fin);
+        const eb = (sv.eb || {})[a.p_course] || null, ebRun = eb && mine.find((r) => r.mode === 'endless' && r.secs === eb);
+        db.cmFame.push({ course: a.p_course, pid: p.id, name: nm, car: (ebRun || mine[mine.length - 1])?.car || null, clearedAt: mine[0]?.fin || now,
+          eb, ebAt: eb ? ebRun?.fin || now : null, renameUntil: now + CM.CM_RENAME_MS });
+        out = { status: 'ok', name: nm };
+      }
+    } else if (fn === 'pingpong_commute_fame_rename') {
+      const nm = CM.cmFameName(a.p_name), fm = db.cmFame.find((x) => x.course === a.p_course && x.pid === p.id);
+      if (!nm) out = { status: 'bad_name' };
+      else if (!fm || !(fm.renameUntil > now)) out = { status: 'late', name: nm };
+      else { fm.name = nm; out = { status: 'ok', name: nm }; }
+    } else if (fn === 'pingpong_commute_gacha') {
+      if (sv.cars.length >= CM.CM_CARS.length) out = { status: 'all', player: pj(p), save: save() };
+      else if ((p.coins || 0) < CM.CM_GACHA) out = { status: 'coins', price: CM.CM_GACHA, player: pj(p), save: save() };
+      else {
+        const car = CM.CM_CARS[Math.floor(Math.random() * CM.CM_CARS.length)], isNew = !sv.cars.includes(car);
+        p.coins -= CM.CM_GACHA - (isNew ? 0 : CM.CM_REFUND);
+        if (isNew) sv.cars.push(car);
+        sv.pulls++;
+        const ach = cmGrant([]);
+        out = { status: 'ok', car, new: isNew, refund: isNew ? 0 : CM.CM_REFUND, ach, player: pj(p), save: save() };
+      }
+    } else if (fn === 'pingpong_commute_adopt') {
+      const price = CM.cmPetPrice(sv.st, a.p_pet);
+      if (price == null) out = { status: 'bad' };
+      else if (sv.pets.includes(a.p_pet)) out = { status: 'owned', player: pj(p), save: save() };
+      else if ((p.coins || 0) < price) out = { status: 'coins', price, player: pj(p), save: save() };
+      else { p.coins -= price; sv.pets.push(a.p_pet); sv.pet = a.p_pet; const ach = cmGrant([]); out = { status: 'ok', pet: a.p_pet, price, ach, player: pj(p), save: save() }; }
+    } else if (fn === 'pingpong_commute_pet') {
+      if (a.p_pet != null && !sv.pets.includes(a.p_pet)) out = { status: 'not_owned', save: save() };
+      else if (a.p_do === 'ride') { sv.pet = a.p_pet ?? null; out = { status: 'ok', save: save() }; }
+      else if (a.p_do === 'name' && a.p_pet) {
+        const nm = CM.cmCleanName(a.p_name);
+        if (nm.length < 2) out = { status: 'bad_name', save: save() };
+        else { sv.names[a.p_pet] = nm; out = { status: 'ok', save: save() }; }
+      } else out = { status: 'bad' };
+    } else if (fn === 'pingpong_commute_move') { // 55 📦 이사 링크 (2-5): 옛 09시 데이터 합치기 · 옛 랭킹 줄 잇기 · 기기 하나·계정 하나에 한 번
+      const dev = String(a.p_data?.d || '').toLowerCase();
+      db.cmMoves ||= {};
+      const usedBy = db.cmMoves[dev], mine = Object.entries(db.cmMoves).find(([, x]) => x.pid === p.id);
+      if (!['peek', 'go'].includes(a.p_do) || !CM.cmDevOk(dev)) out = { status: 'bad' };
+      else if (usedBy) out = { status: usedBy.pid === p.id ? 'done' : 'used', at: new Date(usedBy.at).toISOString() };
+      else if (mine) out = { status: 'already', at: new Date(mine[1].at).toISOString() };
+      else {
+        const m = CM.cmMoveClean(a.p_data);
+        const oldTop = db.cmTop.filter((x) => x.dev === dev), oldFame = db.cmFame.filter((x) => x.dev === dev);
+        if (a.p_do === 'peek') out = { status: 'ok', data: m, top: oldTop.length, fame: oldFame.length };
+        else {
+          sv.cars.push(...m.cars.filter((x) => !sv.cars.includes(x)));
+          sv.pets.push(...m.pets.filter((x) => !sv.pets.includes(x)));
+          sv.names = { ...m.names, ...sv.names };
+          for (const [k, t] of Object.entries(m.time)) sv.time[k] = Math.max(t, sv.time[k] || 0);
+          sv.best ||= {}; sv.eb ||= {}; sv.clears ||= [];
+          for (const [k, t] of Object.entries(m.best)) sv.best[k] = Math.max(t, sv.best[k] || 0);
+          for (const [k, t] of Object.entries(m.eb)) sv.eb[k] = Math.max(t, sv.eb[k] || 0);
+          for (const c of m.clears) if (!sv.clears.includes(c)) sv.clears.push(c);
+          sv.runs = Math.max(sv.runs || 0, m.st.runs);
+          for (const k of ['jumps', 'quotes', 'slows', 'ee']) sv.st[k] = Math.max(sv.st[k], m.st[k]);
+          sv.st.mclear ||= sv.clears.includes('morning');
+          for (const o of oldTop) { // 같은 코스에 둘이면 더 좋은 쪽만
+            const t = db.cmTop.find((x) => x.course === o.course && x.pid === p.id);
+            if (!t) Object.assign(o, { pid: p.id, dev: null, nick: null, tag: null });
+            else { if (o.secs > t.secs) Object.assign(t, { secs: o.secs, car: o.car, at: o.at }); db.cmTop.splice(db.cmTop.indexOf(o), 1); }
+          }
+          for (const o of oldFame) {
+            const f = db.cmFame.find((x) => x.course === o.course && x.pid === p.id);
+            if (!f) Object.assign(o, { pid: p.id, dev: null, nick: null, tag: null });
+            else {
+              const better = (o.eb || 0) > (f.eb || 0);
+              Object.assign(f, { name: o.name, clearedAt: Math.min(f.clearedAt, o.clearedAt) }, better ? { eb: o.eb, ebAt: o.ebAt, car: o.car } : {});
+              db.cmFame.splice(db.cmFame.indexOf(o), 1);
+            }
+            if (!sv.clears.includes(o.course)) { sv.clears.push(o.course); sv.best[o.course] = 60; if (o.course === 'morning') sv.st.mclear = true; }
+          }
+          db.cmMoves[dev] = { pid: p.id, at: now, data: m };
+          out = { status: 'ok', top: oldTop.length, fame: oldFame.length, ach: cmGrant([]), player: pj(p), save: save() };
+        }
+      }
+    } else out = { status: 'bad' };
   } else if (fn === 'pingpong_ai_start') {
     const p = me();
     if (!p) out = { status: 'no_session' };
@@ -511,10 +752,12 @@ export function localServer(fn, a) {
       const brk = got > 0 && breakAt(nowMs()) ? Math.ceil(((got + sb) * brkPct) / 100) : 0; // 19: 쉬는 시간 +50%
       // 32: 하루 AI_DAY_MAX(250)코인까지 (한국 날짜)
       const today = koreaDay(now), used = p.aiDay === today ? p.aiDayCoins || 0 : 0;
-      const raw = got + sb + brk, give = Math.min(raw, Math.max(AI_DAY_MAX - used, 0));
+      const fp = foodAt(p, 'ai', now), fb = got > 0 && fp ? Math.ceil(((got + sb) * fp) / 100) : 0; // 49 🥤·🥫
+      const raw = got + sb + brk + fb, give = Math.min(raw, Math.max(AI_DAY_MAX - used, 0));
       p.aiDay = today; p.aiDayCoins = used + give;
       p.coins = (p.coins || 0) + give;
       out = { status: 'ok', coins: give, bonus: give < raw ? 0 : brk, bonus_pct: brkPct, set: sb && give === raw ? setLabel(st.set, st.full) : null, set_coins: give === raw ? sb : 0,
+        food: fb > 0 && give === raw ? p.food : null, food_coins: give === raw ? fb : 0, food_pct: fp,
         day_coins: used + give, day_max: AI_DAY_MAX, capped: give < raw || used + give >= AI_DAY_MAX, player: pj(p) };
     }
   } else if (fn === 'local_test_coins') {

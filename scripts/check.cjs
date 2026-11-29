@@ -253,6 +253,50 @@ async function sqlCheck() {
     let closed = false;
     try { json(`public.pingpong_match_finish(${ta}, '${m5}', true, 0, 0)`); } catch { closed = true; }
     must(closed, '33: 옛 경기 결과 함수 pingpong_match_finish가 아직 열려 있어요');
+    // 49 🚚 광장 음식: 위에서 32를 다시 실행해 덮였으니 49를 다시 → 사기(값·효과·하나만) + 경기·혼자 하기 효과가 붙는지 (쉬는 시간과 더하기)
+    psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '49_plaza_food.sql'), 'utf8'));
+    const FR = await import(path.join(ROOT, 'src', 'games', 'props', 'rules.js'));
+    psql(DB, `update public.pingpong_players set coins = 15 where nick = '점검결과갑';`);
+    must(json(`public.pingpong_plaza_buy(${ta}, 'pizza')`).status === 'bad_item', '49: 없는 음식이 팔려요');
+    const f1 = json(`public.pingpong_plaza_buy(${ta}, 'coffee')`);
+    must(f1.status === 'ok' && f1.player.coins === 15 - FR.FOOD_FX.coffee.price && f1.player.food === 'coffee' && f1.player.food_left > 590, '49: 커피 사기가 이상해요: ' + JSON.stringify(f1).slice(0, 200));
+    must(json(`public.pingpong_plaza_buy(${ta}, 'coffee')`).status === 'busy', '49: 두 번 눌러 두 번 샀어요');
+    must(json(`public.pingpong_plaza_buy(${ta}, 'hotdog')`).status === 'coins', '49: 코인이 모자란데 샀어요');
+    const m6 = '00000000-0000-4000-8000-000000000491';
+    start(m6);
+    fin(ta, m6, true); fin(tb, m6, false);
+    const a6 = fin(ta, m6, true), sum6 = (r) => r.coins.items.reduce((x, i) => x + i.coins, 0);
+    const food6 = a6.coins.items.find((i) => /커피/.test(i.label));
+    const base6 = a6.coins.items.filter((i) => !/커피|쉬는 시간/.test(i.label)).reduce((x, i) => x + i.coins, 0);
+    must(a6.status === 'ok' && food6 && food6.coins === Math.ceil(base6 * 0.3) && sum6(a6) === a6.coins.total, '49: 커피 효과(1대1 +30%)가 경기 코인에 안 붙어요: ' + JSON.stringify(a6.coins).slice(0, 300));
+    psql(DB, `update public.pingpong_players set coins = 100, food = 'ade', food_until = now() + interval '5 minutes', ai_at = now() - interval '100 seconds', ai_rem = 0, ai_day_coins = 0 where nick = '점검결과갑';`);
+    json(`public.pingpong_ai_start(${ta})`);
+    psql(DB, `update public.pingpong_players set ai_at = now() - interval '100 seconds' where nick = '점검결과갑';`);
+    const ai6 = json(`public.pingpong_ai_rally(${ta}, 30)`);
+    must(ai6.status === 'ok' && ai6.food === 'ade' && ai6.food_coins === 3 && ai6.coins === 10 + 3 + ai6.bonus, '49: 에이드 효과(혼자 하기 +30%)가 이상해요: ' + JSON.stringify(ai6).slice(0, 200));
+    psql(DB, `update public.pingpong_players set food_until = now() - interval '1 second', ai_at = now() - interval '100 seconds', ai_rem = 0 where nick = '점검결과갑';`);
+    must(json(`public.pingpong_ai_rally(${ta}, 30)`).food_coins === 0, '49: 시간이 끝났는데 효과가 붙어요');
+    // 서버 규칙 == 화면 규칙 (rules.js foodPct)
+    for (const f of [...Object.keys(FR.FOOD_FX).filter((f) => f !== 'lucky'), null]) for (const k of ['match', 'ai', 'fish']) for (const w of [true, false]) { // 🍀 행운은 50에서
+      const srvP = +psql(DB, `select public.pingpong__food_pct(${f ? `'${f}'` : 'null'}, now() + interval '1 minute', '${k}', now(), ${w});`);
+      must(srvP === FR.foodPct(f, k, w), `49: 음식 효과 %가 서버와 화면이 달라요: ${f} ${k} ${w} 서버 ${srvP}`);
+    }
+    // 50 ⛲ 분수 동전 · 🔭 망원경: 1코인 · 1.5초 안 두 번 눌림 · 🍀 행운은 하루 3번까지(효과 = 셋 모두 +30%)
+    psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '50_plaza_fountain.sql'), 'utf8'));
+    for (const k of ['match', 'ai', 'fish']) must(+psql(DB, `select public.pingpong__food_pct('lucky', now() + interval '1 minute', '${k}', now(), false);`) === FR.foodPct('lucky', k), '50: 행운 %가 서버와 화면이 달라요');
+    psql(DB, `update public.pingpong_players set coins = 500, food = 'coffee', food_until = now() + interval '5 minutes', plaza_at = null, lucky_day = null, lucky_n = 0 where nick = '점검결과갑';`);
+    const s1 = json(`public.pingpong_plaza_buy(${ta}, 'scope')`);
+    must(s1.status === 'ok' && s1.player.coins === 499 && s1.player.food === 'coffee', '50: 망원경이 이상해요: ' + JSON.stringify(s1).slice(0, 200));
+    must(json(`public.pingpong_plaza_buy(${ta}, 'coin')`).status === 'busy', '50: 1.5초 안에 또 던져졌어요');
+    let lucks = 0, firstLuck = null;
+    for (let i = 0; i < 200; i++) {
+      psql(DB, `update public.pingpong_players set plaza_at = null where nick = '점검결과갑';`);
+      const c = json(`public.pingpong_plaza_buy(${ta}, 'coin')`);
+      must(c.status === 'ok' && c.player.coins === 498 - i, '50: 동전이 이상해요: ' + JSON.stringify(c).slice(0, 200));
+      if (c.luck) { lucks++; firstLuck ||= c; }
+    }
+    must(lucks >= 1 && lucks <= FR.PLAZA_USE.coin.luckMax, '50: 행운 수가 이상해요(1~3이어야): ' + lucks);
+    must(firstLuck.player.food === 'lucky' && firstLuck.player.food_left > 590, '50: 행운이 효과로 안 들어가요: ' + JSON.stringify(firstLuck).slice(0, 200));
   }
   // 28 낚시: 기포 자리 서버 == 화면(rules.js), 던지기 → 잡기(최소 시간·코인·도감·업적·탁구채) · 랭킹
   {
@@ -277,6 +321,16 @@ async function sqlCheck() {
         must(srvL[i] === p.x.toFixed(4) + ':' + p.z.toFixed(4), `36: 찌 자리가 서버와 화면이 달라요: ${q} 서버 ${srvL[i]} 화면 ${p.x.toFixed(4)}:${p.z.toFixed(4)}`);
         must(!R.WOOD.some((w) => p.x > w.x0 && p.x < w.x1 && p.z > w.z0 && p.z < w.z1), `36: 찌가 나무 판 위에 떨어져요: ${q} → ${p.x}, ${p.z}`);
       });
+      // 46: 팔에서 가장 멀리 던진 부채꼴 끝이 둥근 원 (어느 방향이든 18m, 꺾이지 않음)
+      for (const [sx, sz] of [[-4, 45.7], [-4, 51], [26, 46], [26, 56]]) for (let k = -1; k <= 1; k += 0.25) {
+        const L = R.landingPoint(sx, k, 1, sz), d = Math.hypot(L.x - sx, L.z - sz);
+        must(Math.abs(d - 18) < 0.01 && L.z >= 43, `46: 팔 부채꼴 끝이 18m 원이 아니에요: ${sx},${sz} aim ${k} → ${d.toFixed(2)}m z ${L.z.toFixed(2)}`);
+      }
+      // 45: 팔에서는 바깥 바다 쪽으로 (서쪽 팔 → 서쪽, 동쪽 팔 → 동쪽), 절벽(z 43 밑)에는 안 떨어짐
+      for (const aim of [-1, 0, 1]) for (const pw of [0, 0.5, 1]) {
+        const w = R.landingPoint(-4, aim, pw, 52), e = R.landingPoint(26, aim, pw, 52), f = R.landingPoint(11, aim, pw, 44);
+        must(w.x < -6.5 && e.x > 28.5 && f.z > 46 && w.z >= 43 && e.z >= 43, `45: 던지는 방향이 이상해요: 서 ${w.x},${w.z} 동 ${e.x},${e.z} 앞 ${f.x},${f.z}`);
+      }
     }
     // 30: 서버 시각 (브라우저 기포 시계 맞추기) — anon으로 부를 수 있고 지금 시각
     const srvMs = JSON.parse(psql(DB, `set role anon; select public.pingpong_now()::text;`)).ms;
@@ -300,17 +354,68 @@ async function sqlCheck() {
     const MK = await import(path.join(ROOT, 'src', 'games', 'fishing', 'market.js'));
     const mts = Array.from({ length: 120 }, (_, i) => Date.UTC(2026, 10, 20) + i * 4321e3 + (i % 7) * 333e3); // 금~일·밤낮·쉬는 시간 넘나들기
     const srvP = psql(DB, `select string_agg(public.pingpong__fish_prices(to_timestamp(t / 1000.0)), ';' order by n) from unnest(array[${mts.join(',')}]::float8[]) with ordinality as x(t, n);`).split(';');
-    const badP = mts.map((t, i) => { const p = MK.period(t), pr = MK.prices(p); return [`${p.day * 10 + p.idx}:${MK.MARKET_FISH.map((id) => pr.list[id]).join(',')}`, srvP[i], new Date(t).toISOString()]; }).filter(([a, b]) => a !== b);
+    const badP = mts.map((t, i) => { const p = MK.period(t), pr = MK.prices(p); return [`${p.day * 10 + p.idx}:${[...MK.MARKET_FISH, ...MK.BIG_FISH].map((id) => pr.list[id]).join(',')}`, srvP[i], new Date(t).toISOString()]; }).filter(([a, b]) => a !== b);
     must(!badP.length, `시세가 서버와 달라요(${badP.length}곳): ` + JSON.stringify(badP.slice(0, 3)));
+    // 43 📰 소식 (13-1 ④): 회차 날씨(맑음·흐림·비·눈·모름)마다 서버 == market.js · 날씨는 회차마다 처음 것만 · anon이 부를 수 있음
+    {
+      const wxOf = (i) => [null, 'clear', 'cloudy', 'rain', 'snow'][i % 5];
+      const per = mts.map((t) => { const q = MK.period(t); return q.day * 10 + q.idx; });
+      psql(DB, `insert into public.pingpong_fish_news(period, wx) select x.p, x.w from unnest(array[${per.join(',')}]::bigint[], array[${per.map((_, i) => (wxOf(i) ? `'${wxOf(i)}'` : 'null')).join(',')}]::text[]) as x(p, w) where x.w is not null on conflict do nothing;`);
+      const got = psql(DB, `select string_agg(coalesce(n.wx, '-'), ',' order by x.o) from unnest(array[${per.join(',')}]::bigint[]) with ordinality as x(p, o) left join public.pingpong_fish_news n on n.period = x.p;`).split(',');
+      const wxP = (i) => (got[i] === '-' ? null : got[i]);
+      const srvN = psql(DB, `select string_agg(public.pingpong__fish_prices(to_timestamp(t / 1000.0)), ';' order by n) from unnest(array[${mts.join(',')}]::float8[]) with ordinality as x(t, n);`).split(';');
+      const badN = mts.map((t, i) => { const p = MK.period(t), pr = MK.prices(p, wxP(i)); return [`${p.day * 10 + p.idx}:${[...MK.MARKET_FISH, ...MK.BIG_FISH].map((id) => pr.list[id]).join(',')}`, srvN[i], wxP(i), pr.news?.text]; }).filter(([x, y]) => x !== y);
+      must(!badN.length, `소식 시세가 서버와 달라요(${badN.length}곳): ` + JSON.stringify(badN.slice(0, 3)));
+      must(mts.some((t, i) => MK.prices(MK.period(t), wxP(i)).news?.wx), '날씨 소식이 한 번도 안 나와요');
+      psql(DB, `delete from public.pingpong_fish_news;`);
+      const n1 = json(`public.pingpong_fish_news('rain')`);
+      const n2 = json(`public.pingpong_fish_news('clear')`);
+      must(n1.status === 'ok' && n2.news.length === 1 && n2.news[0].wx === 'rain' && +n2.news[0].p === n1.period, '회차 날씨가 처음 것으로 안 남아요: ' + JSON.stringify([n1, n2]));
+      MK.setNewsWx(n2.news);
+      const nowP = psql(DB, `select public.pingpong__fish_prices(now());`), pr = MK.prices(MK.period(Date.now()));
+      must(nowP === `${n1.period}:${[...MK.MARKET_FISH, ...MK.BIG_FISH].map((id) => pr.list[id]).join(',')}`, '지금 소식 시세가 서버와 달라요: ' + nowP);
+    }
+    // 44 🛒 사람들이 판 만큼 (13-1 ③): 지난 회차 팔린 수(여러 모양)마다 서버 == market.js demandOf
+    {
+      const keyOf = (q) => q.day * 10 + q.idx, pids = Array.from({ length: 5 }, (_, i) => `0000000${i}-0000-4000-8000-000000000000`);
+      const all = [...MK.MARKET_FISH, ...MK.BIG_FISH], prevs = [...new Set(mts.map((t) => keyOf(MK.prevPeriod(MK.period(t)))))];
+      const rows = [];
+      prevs.forEach((per, i) => { // i % 6: 0 아무도 안 팖 · 1 9마리(10 미만) · 2 한 명이 많이 · 3 같은 수(id 순서) · 4·5 섞임
+        const shape = i % 6;
+        if (shape === 0) return;
+        const add = (f, who, n) => rows.push([per, f, pids[who], n]);
+        if (shape === 1) { add('mackerel', 0, 5); add('mackerel', 1, 4); }
+        if (shape === 2) { add('squid', 0, 20); add('horse', 1, 3); add('horse', 2, 2); add('dragon', 3, 1); add('dragon', 4, 1); }
+        if (shape === 3) { add('puffer', 0, 4); add('puffer', 1, 4); add('flounder', 0, 4); add('flounder', 2, 4); add('seabream', 3, 2); }
+        if (shape >= 4) for (let k = 0; k < 9; k++) add(all[(i * 7 + k * 3) % all.length], (i + k) % 5, 1 + ((i * k) % 6));
+      });
+      const uniq = new Map(); for (const r of rows) { const k = r.slice(0, 3).join('|'); uniq.set(k, [...r.slice(0, 3), (uniq.get(k)?.[3] || 0) + r[3]]); }
+      psql(DB, `insert into public.pingpong_fish_sold(period, fish_id, player_id, n) values ${[...uniq.values()].map(([a, b, c, d]) => `(${a}, '${b}', '${c}', ${d})`).join(',')};`);
+      MK.clearSold();
+      MK.setSold(JSON.parse(psql(DB, `select json_agg(json_build_object('p', period, 'f', fish_id, 'n', n, 'k', k))::text from (select period, fish_id, sum(n)::int n, count(*)::int k from public.pingpong_fish_sold group by 1, 2) t;`)));
+      const srvD = psql(DB, `select string_agg(public.pingpong__fish_prices(to_timestamp(t / 1000.0)), ';' order by n) from unnest(array[${mts.join(',')}]::float8[]) with ordinality as x(t, n);`).split(';');
+      const badD = mts.map((t, i) => { const p = MK.period(t), pr = MK.prices(p); return [`${keyOf(p)}:${all.map((id) => pr.list[id]).join(',')}`, srvD[i], pr.demand]; }).filter(([x, y]) => x !== y);
+      must(!badD.length, `🛒 판매 시세가 서버와 달라요(${badD.length}곳): ` + JSON.stringify(badD.slice(0, 3)));
+      const ds = mts.map((t) => MK.prices(MK.period(t)).demand);
+      must(ds.some((d) => Object.values(d).includes(8)) && ds.some((d) => Object.values(d).includes(9)) && ds.some((d) => Object.values(d).includes(11)) && ds.some((d) => !Object.keys(d).length),
+        '🛒 ×0.8·×0.9·×1.1·그대로가 다 안 나와요');
+      psql(DB, `delete from public.pingpong_fish_sold;`);
+      MK.clearSold();
+    }
     const brkPct = 0; // 팔 때 쉬는 시간 보너스 없음(사용자 11/26)
     const want = MK.sellCoins([['dragon', 1], ['mackerel', 1]], Date.now(), brkPct);
     const sold = json(`public.pingpong_fish_sell(${tk}, null)`);
     must(sold.status === 'ok' && sold.coins === want.total && sold.bag.length === 0, '팔기 코인이 market.js와 달라요: ' + JSON.stringify([sold, want]).slice(0, 300));
     must(json(`public.pingpong_fish_sell(${tk}, null)`).status === 'empty', '빈 가방을 또 팔았어요');
+    { // 44 🛒: 판 마리 수가 지금 회차에 기록됨 · 지금 회차 판매는 브라우저에 안 보여 줌
+      const n = +psql(DB, `select coalesce(sum(n), 0) from public.pingpong_fish_sold where period = public.pingpong__fish_period(now());`);
+      const nw = json(`public.pingpong_fish_news(null)`);
+      must(n === 2 && Array.isArray(nw.sold) && !nw.sold.some((r) => +r.p === nw.period), '🛒 팔린 수 기록이 이상해요: ' + JSON.stringify([n, nw.sold]));
+    }
     psql(DB, `insert into public.pingpong_fish_bag(player_id, fish_id, n) select id, 'horse', 30 from public.pingpong_players where nick = '점검봇';`);
     setCast('fish', 'seabream', 'rare', 50);
     const f3 = json(`public.pingpong_fish_finish(${tk}, 'chk', true, true)`);
-    must(f3.sold && !f3.bagged && f3.coins === MK.priceOf('seabream', Date.now()) / 10, '가방이 꽉 찼을 때 바로 팔리지 않아요: ' + JSON.stringify(f3).slice(0, 200));
+    must(f3.sold && !f3.bagged && f3.coins === Math.floor(MK.priceOf('seabream', Date.now()) / 10), '가방이 꽉 찼을 때 바로 팔리지 않아요: ' + JSON.stringify(f3).slice(0, 200));
     const s1 = json(`public.pingpong_fish_sell(${tk}, 'horse')`);
     must(s1.coins === MK.sellCoins([['horse', 30]], Date.now(), brkPct).total, '종류별 팔기 코인이 달라요: ' + JSON.stringify(s1).slice(0, 200));
     // 40 하루 한도 1000 (fishing.md 19장): 비싼 것부터 한도 안에서만 · 나머지는 가방에 · 다 차면 capped · 꽉 찬 가방 바로 팔기도 막힘
@@ -330,6 +435,36 @@ async function sqlCheck() {
     setCast('fish', 'seabream', 'rare', 50);
     const f4 = json(`public.pingpong_fish_finish(${tk}, 'chk', true, true)`);
     must(f4.capped && !f4.sold && !f4.bagged && f4.coins === 0, '한도가 다 찼는데 꽉 찬 가방에서 바로 팔렸어요: ' + JSON.stringify(f4).slice(0, 200));
+    // 41 ⭐ 품질 별 (fishing.md 7장): qualityOf 기준 · 가방은 종류 × 별 칸 · 별 범위 자름 · 값 = 시세 × 배율 · 별마다 팔기 · 꽉 찬 가방 바로 팔기도 별 값
+    {
+      const qs = [[10, 0, 0], [7, 3, 0], [5, 5, 0], [6, 2, 2], [0, 10, 0], [2, 3, 5], [0, 7, 3], [1, 2, 7], [0, 0, 1], [0, 0, 0]].map(([p, g, m]) => MK.qualityOf(p, g, m));
+      must(qs.join('') === '3221100001', '품질 별 기준(90·75·50%)이 이상해요: ' + qs.join(''));
+      const sb = MK.priceOf('seabream', Date.now());
+      must(MK.priceOf('seabream', Date.now(), 3) === Math.floor((sb * 13 + 5) / 10) && MK.priceOf('seabream', Date.now(), 0) === Math.floor((sb * 8 + 5) / 10), '별 배율 값이 이상해요');
+      // 42 모든 물고기에 시세 (13-1 ②): 희귀 16~24 · 전설 20~60, 평균은 그대로, 대박은 일반만
+      const big = Array.from({ length: 400 }, (_, i) => MK.prices({ day: 20000 + (i >> 3), idx: (i & 7) + 1 }));
+      // 소식(43)이 건드린 회차는 빼고
+      const rs = big.filter((p) => p.news?.id !== 'seabream').map((p) => p.list.seabream), ls = big.filter((p) => p.news?.id !== 'goldball').map((p) => p.list.goldball), avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+      must(Math.min(...rs) >= 160 && Math.max(...rs) <= 240 && Math.min(...ls) >= 200 && Math.max(...ls) <= 600 && Math.abs(avg(rs) - 200) < 8 && Math.abs(avg(ls) - 400) < 25
+        && big.every((p) => MK.MARKET_FISH.includes(p.jackpot)) && new Set(ls).size > 50, '희귀·전설 시세 폭이 이상해요: ' + JSON.stringify([Math.min(...rs), Math.max(...rs), avg(rs), Math.min(...ls), Math.max(...ls), avg(ls)]));
+    }
+    psql(DB, `update public.pingpong_players set fish_day_coins = 0 where nick = '점검봇';
+      delete from public.pingpong_fish_bag where player_id = (select id from public.pingpong_players where nick = '점검봇');`);
+    for (const q of [3, 0, 9]) { setCast('fish', 'mackerel', 'common', 30); must(json(`public.pingpong_fish_finish(${tk}, 'chk', true, true, ${q})`).q === Math.min(q, 3), '별이 잡기 결과에 안 와요'); }
+    setCast('fish', 'seabream', 'rare', 50);
+    const fq = json(`public.pingpong_fish_finish(${tk}, 'chk', true, true, 2)`);
+    const bq = fq.bag.map((b) => `${b.id}${b.q}x${b.n}`).join(',');
+    must(bq === 'mackerel3x2,mackerel0x1,seabream2x1', '가방이 별마다 칸이 안 나뉘어요: ' + bq);
+    const qItems = fq.bag.map((b) => [b.id, b.n, b.q]);
+    const sq = json(`public.pingpong_fish_sell(${tk}, 'mackerel', 3)`);
+    must(sq.status === 'ok' && sq.coins === MK.sellPlan([['mackerel', 2, 3]], Date.now()).coins && sq.bag.length === 2, '별마다 팔기가 이상해요: ' + JSON.stringify(sq).slice(0, 300));
+    const sqa = json(`public.pingpong_fish_sell(${tk}, null)`);
+    const qWant = MK.sellPlan(qItems.filter(([id, , q]) => !(id === 'mackerel' && q === 3)), Date.now(), MK.DAY_CAP - sq.coins);
+    must(sqa.status === 'ok' && sqa.coins === qWant.coins && JSON.stringify(sqa.sold.map((x) => [x.id, x.n, x.price, x.q])) === JSON.stringify(qWant.sold), '별 섞인 모두 팔기가 market.js와 달라요: ' + JSON.stringify([sqa.sold, qWant]).slice(0, 400));
+    psql(DB, `insert into public.pingpong_fish_bag(player_id, fish_id, q, n) select id, 'horse', 1, 30 from public.pingpong_players where nick = '점검봇';`);
+    setCast('fish', 'seabream', 'rare', 50);
+    const fq2 = json(`public.pingpong_fish_finish(${tk}, 'chk', true, true, 3)`);
+    must(fq2.sold && fq2.coins === Math.floor(MK.priceOf('seabream', Date.now(), 3) / 10), '꽉 찬 가방 바로 팔기에 별 값이 안 들어가요: ' + JSON.stringify(fq2).slice(0, 200));
     psql(DB, `delete from public.pingpong_fish_bag where player_id = (select id from public.pingpong_players where nick = '점검봇');`);
     // 🐱 고양이 배회 (cats.md): 모든 쉬는 자리가 이어짐 · 바닥 높이를 따라감 · 계단 위 풀밭·횟집 앞까지 다님 (11/26 활동 범위 넓힘)
     {
@@ -341,10 +476,11 @@ async function sqlCheck() {
     // 37 🐱 고양이 밥 (cats.md 3a): 가방 빔 → no_fish · 가장 싼 생선 하나 빠짐 · 1시간 안에 또 → wait · 10점이면 ♥ 오름
     must(json(`public.pingpong_cat_feed(${tk}, 'cheese')`).status === 'no_fish', '빈 가방인데 고양이 밥을 줬어요');
     must(json(`public.pingpong_cat_feed(${tk}, 'dog')`).status === 'bad_cat', '없는 고양이에게 밥을 줬어요');
-    psql(DB, `insert into public.pingpong_fish_bag(player_id, fish_id, n) select id, f, 1 from public.pingpong_players, unnest(array['mackerel', 'horse', 'squid']) f where nick = '점검봇' on conflict do nothing;`);
-    const cheap = MK.cheapestIn([{ id: 'horse', n: 1 }, { id: 'mackerel', n: 1 }, { id: 'squid', n: 1 }], Date.now());
+    const catBag = [{ id: 'horse', q: 1, n: 1 }, { id: 'horse', q: 0, n: 1 }, { id: 'mackerel', q: 3, n: 1 }, { id: 'squid', q: 2, n: 1 }]; // 41: 별 값으로 가장 싼 칸
+    psql(DB, `insert into public.pingpong_fish_bag(player_id, fish_id, q, n) select id, f, q, 1 from public.pingpong_players, (values ${catBag.map((b) => `('${b.id}', ${b.q})`).join(', ')}) v(f, q) where nick = '점검봇' on conflict do nothing;`);
+    const cheap = MK.cheapestIn(catBag, Date.now());
     const cf = json(`public.pingpong_cat_feed(${tk}, 'cheese')`);
-    must(cf.status === 'ok' && cf.fish === cheap && cf.pts === 1 && cf.bag.length === 2, '고양이 밥(가장 싼 생선)이 이상해요: ' + JSON.stringify([cf, cheap]).slice(0, 300));
+    must(cf.status === 'ok' && cf.fish === cheap.id && cf.pts === 1 && cf.bag.length === 3 && !cf.bag.some((b) => b.id === cheap.id && b.q === cheap.q), '고양이 밥(가장 싼 생선)이 이상해요: ' + JSON.stringify([cf, cheap]).slice(0, 300));
     const cw = json(`public.pingpong_cat_feed(${tk}, 'cheese')`);
     must(cw.status === 'wait' && cw.wait > 3500, '1시간 안에 또 밥을 줬어요: ' + JSON.stringify(cw).slice(0, 200));
     psql(DB, `update public.pingpong_cat set pts = 9, fed_at = now() - interval '61 minutes' where cat_id = 'cheese';`);
@@ -406,9 +542,28 @@ async function sqlCheck() {
       '던지기 결과가 목록 밖이에요: ' + JSON.stringify(many.filter((c) => !R.CATCH[c.item] || (c.kind === 'fish' && +c.cm !== R.cmOfScore(c.item, +c.s))).slice(0, 3)));
     const today = +psql(DB, `select fish_day_n from public.pingpong_players where nick = '점검봇';`);
     must(today === many.filter((c) => c.kind === 'fish').length + (c1.cast.kind === 'fish') + (c2.cast.kind === 'fish'), '오늘 뽑은 물고기 수(fish_day_n)가 안 맞아요: ' + today);
+    // 48 🎷🎸🎻 장르별 물고기 (fishing.md 13-3 ⑤): 물고기 장르 서버 == rules.js ZONE · 선 자리 장르 서버 == standGenre · 그 자리 장르 물고기가 약 70%
+    {
+      const srvG = psql(DB, `select string_agg(id || ':' || coalesce(genre, '-'), ',' order by id) from public.pingpong_fish where kind = 'fish';`);
+      const jsG = R.SPECIES.map((sp) => `${sp.id}:${sp.genre || '-'}`).sort().join(',');
+      must(srvG === jsG, '물고기 장르가 서버와 달라요: ' + srvG);
+      const pts = Array.from({ length: 80 }, (_, i) => [-7 + (i * 37) % 37, 38 + ((i * 13) % 21)]);
+      const srvS = psql(DB, `select string_agg(public.pingpong__fish_genre(x.a, x.b), ',' order by x.n) from unnest(array[${pts.map((q) => q[0]).join(',')}]::float8[], array[${pts.map((q) => q[1]).join(',')}]::float8[]) with ordinality as x(a, b, n);`);
+      must(srvS === pts.map(([x, z]) => R.standGenre(x, z)).join(','), '선 자리 장르가 서버와 달라요');
+      for (const [x, z, g] of [[-4, 52, 'ballad'], [26, 52, 'rock'], [13, 44.6, 'jazz']]) {
+        const cs = JSON.parse(psql(DB, `set role anon; select json_agg(public.pingpong_fish_cast(${tk}, ${x}, ${z}, 0, 0.5, false)->'cast')::text from generate_series(1, 300);`))
+          .filter((c) => c.kind === 'fish' && R.CATCH[c.item]?.grade === 'common');
+        const share = cs.filter((c) => R.CATCH[c.item].genre === g).length / cs.length;
+        must(cs.length > 100 && share > 0.58 && share < 0.82, `${g} 자리 일반 물고기 중 그 장르가 ${Math.round(share * 100)}%예요(약 70%여야)`);
+      }
+      // 로컬 규칙(rollCatch)도 같은 비율
+      let mine = 0, all = 0;
+      for (let i = 0; i < 4000; i++) { const c = R.rollCatch(0, { genre: 'rock', cond: {} }); if (c.kind === 'fish' && c.grade === 'common') { all++; mine += c.genre === 'rock'; } }
+      must(Math.abs(mine / all - 0.7) < 0.04, 'rollCatch 장르 비율이 이상해요: ' + mine / all);
+    }
   }
   // 표는 브라우저가 직접 못 읽어야 한다 (RLS·권한)
-  for (const t of ['pingpong_players', 'pingpong_sessions', 'pingpong_inventory', 'pingpong_matches', 'pingpong_fish_dex', 'pingpong_fish_log', 'pingpong_fish_bag']) {
+  for (const t of ['pingpong_players', 'pingpong_sessions', 'pingpong_inventory', 'pingpong_matches', 'pingpong_fish_dex', 'pingpong_fish_log', 'pingpong_fish_bag', 'pingpong_fish_news', 'pingpong_fish_sold']) {
     let leaked = true;
     try { q(`select count(*) from public.${t};`); } catch { leaked = false; }
     must(!leaked, `브라우저(anon)가 표 ${t}를 직접 읽을 수 있어요`);
@@ -692,9 +847,9 @@ async function browserChecks() {
       const to = await b.evaluate(() => { window.__smash.plaza.walkTo([4, 6]); return window.__smash.plaza.pz.myW.to; });
       await waitFor(a, ([id, x, z]) => { const f = window.__smash.plaza.view.figs.get(id); return f && Math.hypot(f.c.group.position.x - x, f.c.group.position.z - z) < 0.1; }, [bId, to[0], to[1]], 15000, '상대 화면에서 걸어간 곳에 도착');
       // 건물 안으로는 못 들어감 (가게 앞에서 멈춤)
-      // (광장 20장: 꾸미기 옷가게는 분수 북쪽 (0, −7), 앞면 z 약 −3.95 — 분수를 돌아서 가도 마지막 도착점은 가게 앞)
+      // (plaza.md 8장 11/28 구역: 명예의 전당은 분수 북쪽 (0, −7.5), 걷기 막는 네모 앞면 z −4.45 — 분수를 돌아서 가도 마지막 도착점은 가게 앞)
       const clip = await b.evaluate(() => { const pz = window.__smash.plaza.pz; window.__smash.plaza.walkTo([0, -9]); const end = pz.route.length ? pz.route[pz.route.length - 1] : pz.myW.to; return end[1]; });
-      must(clip > -4.0, '가게 건물 안으로 걸어 들어가요: z=' + clip);
+      must(clip > -4.6, '가게 건물 안으로 걸어 들어가요: z=' + clip);
       // 낚시터(fishing.md 12장·14장 1b): 광장 ↔ 전망대 밑 판은 돌계단(데크 서쪽·동쪽 2개, 가까운 쪽)으로만, 바닥 높이 · 데크에서 판으로 뛰어내리기·바다·항구로 걷기 막힘 · ㄷ자 양 팔 끝까지 걸어감
       const pier = await b.evaluate(async () => {
         const m = await import('/src/plaza.js'), { PLAZA } = await import('/src/arena-plaza.js'), h = (p) => +PLAZA.heightAt(p[0], p[1]).toFixed(2);
@@ -750,22 +905,22 @@ async function browserChecks() {
       const camPick = await b.evaluate(() => {
         const { world, plaza } = window.__smash, v = plaza.view, cam = world.camera;
         const p0 = cam.position.clone(), q0 = cam.quaternion.clone();
-        // 카메라를 옷가게 클릭 상자 안(문 앞 바로 앞)에 두고: 바닥을 누르면 바닥, 오른쪽 명예의 전당을 누르면 랭킹
+        // 카메라를 명예의 전당 클릭 상자 안(문 앞 바로 앞)에 두고: 바닥을 누르면 바닥, 서쪽 골목 옷장을 누르면 꾸미기
         cam.position.set(0, 2.2, -3.5); cam.lookAt(0.5, 0, 0); cam.updateMatrixWorld();
         const ground = v.pick(...world.toScreen(0.5, 0, 0));
-        cam.lookAt(7.1, 1.5, -3.5); cam.updateMatrixWorld();
-        const shop = v.pick(...world.toScreen(7.1, 1.5, -3.5));
+        cam.lookAt(-7.6, 1.5, -5.8); cam.updateMatrixWorld();
+        const shop = v.pick(...world.toScreen(-7.6, 1.5, -5.8));
         cam.position.copy(p0); cam.quaternion.copy(q0); cam.updateMatrixWorld();
         return [ground && Object.keys(ground)[0], shop?.shop?.id];
       });
-      must(camPick[0] === 'ground' && camPick[1] === 'rank', '카메라가 건물 앞에 있을 때 클릭이 이상해요: ' + camPick.join(', '));
+      must(camPick[0] === 'ground' && camPick[1] === 'closet', '카메라가 건물 앞에 있을 때 클릭이 이상해요: ' + camPick.join(', '));
       // 정해진 채팅: 목록 번호만, 2초에 한 번
       await b.evaluate(() => { window.__smash.plaza.say('8'); window.__smash.plaza.say('6'); });
       await waitFor(a, (id) => window.__smash.plaza.view.figs.get(id)?.bub.visible, bId, 10000, '상대 머리 위 말풍선');
       must(await b.evaluate(() => document.querySelector('#btn-say').disabled), '말하고 바로 또 말할 수 있어요 (2초에 한 번)');
       // 가게: 랭킹 건물을 클릭 → 걸어가서 랭킹 화면 → 돌아오면 다시 광장
       await a.evaluate(() => { document.querySelector('#lb-free')?.classList.add('hidden'); });
-      const pt = await a.evaluate(() => window.__smash.world.toScreen(7.1, 2.2, -3.5)); // 명예의 전당 (광장 20장: 분수 북동쪽)
+      const pt = await a.evaluate(() => window.__smash.world.toScreen(0, 2.2, -7.5)); // 명예의 전당 (plaza.md 8장: 본관 앞 가운데)
       await a.mouse.click(pt[0], pt[1]);
       await waitFor(a, () => !document.querySelector('#rank').classList.contains('hidden'), null, 20000, '랭킹 가게 → 랭킹 화면');
       must(await a.evaluate(() => !!window.__smash.plaza.pz.link), '랭킹 화면을 보는 동안 광장에서 빠졌어요');
@@ -939,7 +1094,7 @@ async function browserChecks() {
       await viewer.click('#btn-guest');
       await waitFor(viewer, () => window.__smash.plaza.state(1).busy, null, 15000, '광장에서 2번 탁구대가 경기 중으로 보임');
       must(await viewer.evaluate(() => { window.__smash.plaza.sit(1, 1); return !window.__smash.plaza.pz.seat; }), '경기 중인 탁구대 자리에 서져요');
-      // 경기장 거품 (plaza.md 16장): 경기 중인 2번 탁구대 둘레 불꽃 고리, 원(7m) 안으로 들어가면 그 경기장으로 바뀌며 관전(듣기만)
+      // 경기장 거품 (plaza.md 16장): 경기 중인 2번 탁구대 둘레 불꽃 고리, 원(6m) 안으로 들어가면 그 경기장으로 바뀌며 관전(듣기만)
       must(await viewer.evaluate(() => window.__smash.plaza.view.frameT === null), '거품 밖인데 좌표가 바뀌어 있어요');
       await viewer.evaluate(() => window.__smash.plaza.table(1)); // 탁구대를 누르면 원 안으로 걸어 들어감
       await waitFor(viewer, () => window.__smash.plaza.bubble.phase !== 'off', null, 30000, '원 안으로 걸어 들어감 → 관전 시작');
@@ -1027,16 +1182,16 @@ async function browserChecks() {
         } finally { w.setArena = orig; }
         return { out };
       });
-      // 경기장 거품 안 걸을 수 있는 범위 (src/arenaWalls.js): 교실은 벽이 가깝고, 해변은 벽이 없음(9m)
+      // 경기장 거품 안 걸을 수 있는 범위 (src/arenaWalls.js): 교실은 벽이 가깝고, 해변은 벽이 없음(8m = 거품 나가기)
       const wl = await page.evaluate(async () => { const m = await import('/src/arenas.js'); const c = m.buildArena('classroom').walls, b = m.buildArena('beach').walls; return [c.x1, c.z1, b.x1]; });
-      must(wl[0] > 4 && wl[0] < 7 && wl[1] < 9 && wl[2] === 9, '배경 벽 재기가 이상해요: ' + wl.join(', '));
+      must(wl[0] > 4 && wl[0] < 7 && wl[1] <= 8 && wl[2] === 8, '배경 벽 재기가 이상해요: ' + wl.join(', '));
       must(!r.fail, `배경 ${r.fail}이(가) 안 바뀌어요` + (errs.length ? '\n' + [...new Set(errs.splice(0))].slice(0, 4).join('\n') : ''));
       flush();
       return '합친 물건 ' + r.out.join(', ');
     });
 
     await page.evaluate(() => { window.__smashPause = true; }).catch(() => {}); // 시안 페이지를 여는 동안 앞 탭은 쉬게 (헤드리스는 그래픽 카드 없이 그려서 광장 탭이 다른 탭을 느리게 함)
-    for (const [file, ready] of [['outfits.html', '몸 꾸미기 시안'], ['balls.html', '탁구공 시안'], ['tables.html', '탁구대 시안'], ['hats.html', '머리·얼굴 꾸미기 시안'], ['gacha.html', '뽑기 시안'], ['bubble.html', '경기장 거품 효과 시안'], ['campus.html', '광장 새 디자인 시안'], ['campus.html?props=1', '광장 시안 + 무료 소품 모델(glb)'], ['fishing.html', '낚시 손맛 시안'], ['fish-models.html', '물고기·잡동사니 모형 시안'], ['cats.html', '고양이 모형 시안'], ['rtc-test.html', '연결 속도 측정']]) {
+    for (const [file, ready] of [['outfits.html', '몸 꾸미기 시안'], ['balls.html', '탁구공 시안'], ['tables.html', '탁구대 시안'], ['hats.html', '머리·얼굴 꾸미기 시안'], ['gacha.html', '뽑기 시안'], ['bubble.html', '경기장 거품 효과 시안'], ['campus.html', '광장 새 디자인 시안'], ['campus.html?props=1', '광장 시안 + 무료 소품 모델(glb)'], ['fishing.html', '낚시 손맛 시안'], ['fish-models.html', '물고기·잡동사니 모형 시안'], ['cats.html', '고양이 모형 시안'], ['beat-friends.html', '박자 친구들 시안'], ['rtc-test.html', '연결 속도 측정']]) {
       await step(`화면: ${ready} 페이지 (${file})`, async () => {
         const p = await ctx.newPage();
         watch(p, file, errs);
@@ -1083,7 +1238,7 @@ async function browserChecks() {
             for (let i = 0; i < 50 && !/🪙/.test(document.querySelector('#fshop .say').textContent); i++) await new Promise((r) => setTimeout(r, 100));
             return { cards, rows, got: A.account.player.coins - c0, want, bag: A.account.fishBag.length, say: document.querySelector('#fshop .say').textContent };
           });
-          must(shop.cards === 2 && shop.rows === 7 && shop.got === shop.want && shop.bag === 0, '횟집 창·팔기가 이상해요: ' + JSON.stringify(shop));
+          must(shop.cards === 2 && shop.rows === 17 && shop.got === shop.want && shop.bag === 0, '횟집 창·팔기가 이상해요: ' + JSON.stringify(shop));
           note = `잡동사니·전설 탁구채·물고기 잡기 · 도감 17칸 · 로그인 낚시(${res.kind}${bagged ? ' → 가방' : ''}) · 횟집 모두 팔기 +${shop.got}`;
         }
         await p.close();

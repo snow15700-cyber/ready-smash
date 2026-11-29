@@ -17,6 +17,7 @@ const params = new URLSearchParams(location.search);
 if (params.get('fish')) TUNE.fish = params.get('fish');
 if (params.get('cond')) TUNE.cond = params.get('cond');
 if (params.get('bubbles')) TUNE.bubbles = params.get('bubbles');
+if (params.get('genre')) TUNE.genre = params.get('genre'); // 13-3 ⑤ 장르 시안 (?genre=jazz·rock·ballad)
 // 주변 박자 연출 시안(B): 이 시안 페이지에서는 처음에 다 켜 둠 — ⚙️에서 하나씩 끄며 비교 (?beat=0 이면 다 끔)
 for (const k of ['bSea', 'bPier', 'bBody']) TUNE[k] = params.get('beat') === '0' ? 0 : 1;
 // 음악·색 달아오름(16장 C): 기본 켬(광장도) — 시안에서는 ?heat=0 이면 끔
@@ -45,7 +46,10 @@ scene.add(root);
 let online = false;
 const F = createFishing({ scene, camera, canWalk: true, isOnline: () => online, clock: srvNow });
 const S = F.S;
-window.__fish = Object.assign(F.dbg, { S, TUNE, openDex, BEAT, scene }); // 같은 물건 (점검이 __fish.hold를 바꾸면 낚시가 바로 봄)
+const STAND_AT = { jazz: [11, 45.6], ballad: [-4, 51], rock: [26, 51] }; // ?stand=ballad 처럼 (13-3: 팔 자리 시험) 또는 ?stand=x,z
+const st = params.get('stand');
+if (st) { const p = STAND_AT[st] || st.split(',').map(Number); F.standAt(p[0], p[1]); if (STAND_AT[st] && !params.get('genre')) TUNE.genre = st; }
+window.__fish = Object.assign(F.dbg, { S, TUNE, openDex, BEAT, scene, standAt: F.standAt }); // 같은 물건 (점검이 __fish.hold를 바꾸면 낚시가 바로 봄)
 autoLogin().then(async (r) => {
   if (r !== 'ok' || !account.loggedIn) return;
   online = true;
@@ -118,8 +122,9 @@ const sync = () => panel.querySelectorAll('button').forEach((b) => b.classList.t
 panel.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'syncBtn') { if (!F.busy()) openSyncCal(); return; }
+  if (b.dataset.act) { if (F.dbg.fightAt(+b.dataset.act)) panel.classList.remove('open'); return; } // 단계 바로 시험
   const k = b.dataset.k, v = b.dataset.v;
-  TUNE[k] = k === 'fish' || k === 'bubbles' || k === 'cond' || k === 'size' ? v : k === 'sound' ? v === 'true' : +v;
+  TUNE[k] = k === 'fish' || k === 'bubbles' || k === 'cond' || k === 'size' || k === 'genre' ? v : k === 'sound' ? v === 'true' : +v;
   if (k === 'sound') { initSound(); setSoundOn(TUNE.sound); }
   sync();
 });

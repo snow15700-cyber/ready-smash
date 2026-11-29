@@ -15,7 +15,6 @@ import { PLAZA } from '../arena-plaza.js';
 import { toWorld } from '../campusLayout.js';
 import { AI_NAME, KIM_ID } from '../match.js';
 import { BREADS, KIM_READY_MS } from '../plazaKim.js';
-import { breadLine, KIM_FUNNY } from '../breads.js';
 import { breakLines } from '../breaks.js';
 import { boardsFrame } from './plazaBoards.js';
 import { ic } from '../icons.js';
@@ -255,20 +254,13 @@ function stepWalk(from, to, nowMs) {
   sendInfo();
 }
 // 눌러서 뭔가 되는 곳 (광장 20장 ②)
-//  · 빵집: 김제빵이 빵집 위에서 말함 — 보통은 '이번엔 ○○을 만들어 볼까나...'(2대2 김제빵 내보내기와 같은 말), 10%는 재밌는 대사 (내 화면에서만)
+//  · 빵집: src/games/props/clockBakery.js (걸어가서 김제빵 대사 · 가끔 빵 건네주기)
 //  · 게시판: 누른 종이로 걸어가서 업데이트 / 오늘의 미션 / 치는 방법 · 낚시 게시판(계단 옆): 낚시 방법 / 팁 / 고양이
 //  · 시계탑: 쉬는 시간 안내 알림
-let lastKimLine = '';
 function onSpot(sp, at) {
   playUI('click');
   for (const a of addons()) { const f = a.spots?.[sp.id]; if (f) { f(sp, at); return; } }
-  if (sp.id === 'bakery') {
-    let line;
-    do line = Math.random() < 0.1 ? KIM_FUNNY[(Math.random() * KIM_FUNNY.length) | 0] : breadLine((Math.random() * BREADS.length) | 0);
-    while (line === lastKimLine);
-    lastKimLine = line;
-    view.spotSay(sp, '👨‍🍳 ' + line);
-  } else if (sp.id === 'board') {
+  if (sp.id === 'board') {
     const note = boardNote(at); // 왼쪽 업데이트 · 가운데 미션 · 오른쪽 치는 방법
     walkNear(sp.front(BOARD_X[note]), () => {
       if (note === 0) $('btn-updates').click();
@@ -735,7 +727,9 @@ export const WIN_CAM = {
   // 랭킹: 명예의 전당(지붕 트로피까지)이 화면 왼쪽
   rank: { pos: shopPt(RANK_SHOP, 1.6, 3.4, 11.5), look: shopPt(RANK_SHOP, 3.9, 3.9, 0) },
   // 뽑기 탭: 뽑기방 + 지붕 위 캡슐 돔이 화면 왼쪽
-  gacha: { pos: shopPt(GACHA_SHOP, 1.6, 3.4, 11.0), look: shopPt(GACHA_SHOP, 3.9, 3.9, 0) },
+  // 11/28 상점 골목: 마주 보는 옷장에 안 막히게 골목 남동쪽에서 비스듬히, 지붕 위 뽑기 기계까지
+  // (빵집이 2층으로 높아져서(plaza.md 8장 🎨) 빵집 앞이 아니라 골목 가운데 쪽 조금 높이 — 빵집 2층에 안 가림)
+  gacha: { pos: shopPt(GACHA_SHOP, -6, 4.6, 8), look: shopPt(GACHA_SHOP, 1.95, 4.5, 2.9) },
   // 꾸미기: 내 캐릭터가 지금 카메라 쪽으로 돌아서고, 카메라는 비스듬히 앞에서 (얼굴을 고르면 정면 가까이 — 사용자 확정)
   // 로그인 화면: 광장 남쪽 높은 곳에서 가게·탁구대를 내려다보며 천천히 좌우로 (창은 왼쪽 → 광장은 화면 오른쪽).
   // 로그인하면 여기서 내 캐릭터 등 뒤로 날아 내려간다
@@ -846,7 +840,7 @@ export function plazaFrame(now) {
   gachaFrame(now);
   boardsFrame(now); // 시계탑·쉬는 시간 판·전광판 글자 (광장 20장 ②)
   if (now - skyLabelT > 1) { skyLabelT = now; $('pz-wx').textContent = sky.label(); }
-  // 경기장 거품 (plaza.md 16장): 경기 중인 탁구대 원(7m) 안으로 들어가면 그 경기장으로, 9m 밖이면 광장으로
+  // 경기장 거품 (plaza.md 16장): 경기 중인 탁구대 원(6m) 안으로 들어가면 그 경기장으로, 8m 밖이면 광장으로
   const busy = PLAZA.tables.map((_, t) => lobbyRooms.find((r) => r.pt === t && r.play && r.pl) || null);
   const dt = Math.min(0.1, now - (pz.lastNow || now));
   pz.lastNow = now;

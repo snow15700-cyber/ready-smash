@@ -29,6 +29,10 @@ import { smoothstep as ease } from './util.js';
 import { plazaDebug, plazaFrame } from './ui/plaza.js';
 import { fishAfterRender, fishDebug } from './ui/fishing.js'; // 광장 낚시 (fishing.md 12장)
 import { catsDebug } from './games/cats/plazaCats.js'; // 🐱 선착장 고양이 (cats.md)
+import { propsDebug } from './games/props/plazaProps.js'; // 🚚🥤🪑 광장 물건 상호작용 (plaza.md 10장)
+import { townDebug } from './games/props/clockBakery.js'; // 🕰️ 시계탑 종 · 🥖 빵집 빵 (plaza.md 10장 ③)
+import { sightsDebug } from './games/props/sights.js'; // ⛲ 분수 동전 · 🔭 망원경 (plaza.md 10장 ④)
+import { commuteDebug } from './games/commute/plazaCommute.js'; // 🚗 주차장 → 09시까지 출근하세요 (commute.md)
 import { aiWaveCam, bubbleArena, bubbleLook, bubbleSeated } from './ui/plazaBubble.js';
 
 const lobbyDemo = createLobbyDemo();
@@ -77,7 +81,8 @@ const camBlend = { p: 0, f: 0, x: 0, last: 0 }; // p: 0 = 로비 카메라, 1 = 
 let shadowT = -9;
 function loop() {
   // 뽑기 연출 화면(src/gachaShow.js)이 화면을 다 덮는 동안에는 뒤의 3D 장면을 쉬게 한다 (느린 PC)
-  if (!game && !match && document.body.classList.contains('gacha-on')) { requestAnimationFrame(loop); return; }
+  // 화면을 다 덮는 덮개(🚗 09시 게임 iframe, src/games/commute/plazaCommute.js)가 있는 동안도 같이 쉼 — 광장 채널 메시지는 그대로 오가고, 덮개를 걷으면 그 자리
+  if (!game && !match && (document.body.classList.contains('gacha-on') || document.body.classList.contains('cover-on'))) { requestAnimationFrame(loop); return; }
   // 점검용(scripts/check.cjs): 쉬고 있는 탭은 그리기를 멈춤 — 헤드리스 브라우저는 그래픽 카드 없이 그려서 여러 탭이 동시에 광장을 그리면 다른 탭이 멈춘다. 일반 사용자는 안 씀
   if (window.__smashPause) { requestAnimationFrame(loop); return; }
   const now = performance.now() / 1000;
@@ -230,4 +235,4 @@ const perf = new URLSearchParams(location.search).has('fps') ? (() => {
   };
 })() : null;
 requestAnimationFrame(loop);
-window.__smash = { plaza: plazaDebug, fish: fishDebug, cats: catsDebug, PV, INTRO, world, shop: { testCoins, gacha, buyItem, equipItem, myEquip }, get intro() { return intro; }, get game() { return game; }, get match() { return match; }, get room() { return room; }, get crowd() { return crowd; } };
+window.__smash = { plaza: plazaDebug, fish: fishDebug, cats: catsDebug, props: propsDebug, town: townDebug, sights: sightsDebug, commute: commuteDebug, PV, INTRO, world, shop: { testCoins, gacha, buyItem, equipItem, myEquip }, get intro() { return intro; }, get game() { return game; }, get match() { return match; }, get room() { return room; }, get crowd() { return crowd; } };

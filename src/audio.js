@@ -708,9 +708,35 @@ export function playUI(kind = 'click') {
     // '스매시!': 빠르게 올라가는 밝은 음 + 쾅
     [784, 1175, 1568, 2349].forEach((f, i) => mode(out, t + i * 0.035, f, 0.07, 0.22));
     burst(out, t, { type: 'lowpass', f: 900, q: 0.7, amp: 0.35, a: 0.002, d: 0.12 });
+  } else if (kind === 'clunk') {
+    // 🥤 자판기 캔이 떨어짐: 낮은 '덜컹' + 깡통 울림
+    mode(out, t, 140, 0.35, 0.06, 0.3);
+    tick(out, t, 420, 1.2, 0.5, 0.03, 'lowpass');
+    mode(out, t + 0.012, 1870, 0.05, 0.09);
+    mode(out, t + 0.012, 2630, 0.03, 0.07);
+    mode(out, t + 0.11, 120, 0.15, 0.05);
+    tick(out, t + 0.11, 380, 1.2, 0.22, 0.02, 'lowpass');
+  } else if (kind === 'plop') {
+    // ⛲ 분수에 탁구공 '퐁당': 아래로 미끄러지는 물방울 음 + 물 튀는 소리
+    mode(out, t, 520, 0.22, 0.09, -0.45);
+    mode(out, t + 0.03, 980, 0.06, 0.05, -0.3);
+    tick(out, t, 1600, 0.8, 0.18, 0.06, 'bandpass');
+    tick(out, t + 0.08, 3200, 1.2, 0.06, 0.05, 'bandpass');
   } else if (kind === 'win') {
     [660, 830, 990, 1320].forEach((f, i) => mode(out, t + i * 0.1, f, 0.06, 0.18));
   }
+}
+
+// 🕰️ 시계탑 종 한 번 '데엥~' (plaza.md 10장): 낮은 울림 + 종 배음(길게 사라짐). vol = 거리에 따른 크기 0~1
+export function playBell(vol = 1) {
+  if (!ctx) return;
+  const t = at();
+  const out = chain(t, null, 0.9);
+  out.gain.value = 0.55 * vol;
+  const f = 294; // 레(D4) — 노트북 스피커에서도 들리게 너무 낮지 않게
+  [[0.5, 0.1, 1.6], [1, 0.16, 1.2], [1.19, 0.07, 0.8], [1.5, 0.05, 0.6], [2, 0.06, 0.5], [2.52, 0.03, 0.35], [3.01, 0.02, 0.25]]
+    .forEach(([r, a, d]) => mode(out, t, f * r, a, d));
+  tick(out, t, 2200, 1.5, 0.12, 0.015); // 치는 순간 '딩'
 }
 
 // ── 뽑기 연출 소리 (src/gachaShow.js) ──

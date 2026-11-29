@@ -1,30 +1,40 @@
 // 광장 '경주캠퍼스 느낌' 배치 (docs/dev/plaza.md 20장) — 시안(campus.html)과 실제 광장(arena-plaza.js)이 같이 쓰는 자리.
 // 위가 북쪽(−z). 단위 m. yaw = 그 물건 그룹의 rotation.y (그룹의 +z가 앞)
 export const FOUNTAIN = [0, 2];
-export const SHOP_R = 9; // 분수에서 가게 가운데까지
-// 가게 3개: 분수 북쪽 반원 (각도: 북쪽에서 시계 반대로 −, 시계 방향 +)
+// 구역 (plaza.md 8장, 11/28 사용자 확정 '마주 보는 골목'): 북쪽 가운데 🏆 명예의 전당(본관 앞, 혼자) · 서쪽 🛍️ 상점 골목
+// (서쪽 줄 뽑기방·빵집 ↔ 동쪽 줄 옷장, 골목 남쪽 끝 김제빵 탁구대) · 남쪽 🏓 경기 구역 · 동쪽 ☕ 쉼터(시계탑·푸드트럭) · 분수에서 각 구역으로 돌길
+const E = Math.PI / 2, W = -Math.PI / 2; // 앞(문)이 동쪽 · 서쪽
 export const SHOP_SPOTS = [
-  { id: 'shop', name: '🛒 상점', deg: -52 }, // 뽑기방
-  { id: 'closet', name: '👕 꾸미기', deg: 0 }, // 옷가게
-  { id: 'rank', name: '🏆 랭킹', deg: 52 }, // 명예의 전당
-].map((s) => {
-  const a = (s.deg * Math.PI) / 180;
-  return { ...s, x: FOUNTAIN[0] + Math.sin(a) * SHOP_R, z: FOUNTAIN[1] - Math.cos(a) * SHOP_R, yaw: -a }; // 앞(+z)이 분수 쪽
-});
+  { id: 'shop', name: '🛒 상점', x: -18.5, z: -6.5, yaw: E }, // 뽑기방 (골목 서쪽 줄)
+  { id: 'closet', name: '👕 꾸미기', x: -7.6, z: -5.8, yaw: W }, // 옷장 (골목 동쪽 줄, 뽑기방과 마주 봄)
+  { id: 'rank', name: '🏆 랭킹', x: 0, z: -7.5, yaw: 0 }, // 명예의 전당 (본관 앞 가운데, 분수를 봄)
+];
 export const SPOTS = {
   clock: { x: 13.5, z: -6.5, yaw: -0.5 },
   board: { x: 5, z: 9.6, yaw: -0.35 },
-  bakery: { x: -19.5, z: 30.5, yaw: Math.PI / 2 + 0.4 },
-  photo: { x: -7, z: 19.5, yaw: 0.5 },
-  truck: { x: 19.5, z: 21, yaw: -Math.PI / 2 },
+  bakery: { x: -18.5, z: 0.6, yaw: E }, // 골목 서쪽 줄 (뽑기방 남쪽)
+  photo: { x: 5, z: 24, yaw: -0.5 }, // 경기 구역 사이 빈 곳 (불꽃 원 밖)
+  truck: { x: 18.6, z: 4.2, yaw: W }, // 동쪽 쉼터 (시계탑 아래)
   vending: { x: 20.6, z: 27, yaw: -Math.PI / 2 },
   deck: { x: 11, z: 35.65, yaw: 0 }, // 절벽 끝까지 (낚시 12장: 광장 끝 z 32.3 ~ 절벽 39)
   fishBoard: { x: -0.75, z: 35.4, yaw: Math.PI / 2 }, // 낚시 게시판: 서쪽 계단으로 가는 풀밭 길 바로 옆(길 밖 잔디), 데크 쪽(동쪽)을 봄 — 길·카메라를 안 가리게 (11/26 사용자: 전망대·계단 옆, 광장 게시판과 같은 모양)
 };
-// 탁구대: 사람 대결 1·2·3번 + 김제빵 (사용자 확정 11/25: 남쪽으로 옮김, 김제빵은 빵집 옆)
-export const TABLE_SPOTS = [[-14, 13], [14, 13], [0, 25]];
-export const KIM_SPOT = [-14, 27];
+// 탁구대: 사람 대결 1·2·3번 + 김제빵 (사용자 확정 11/28: 분수 남쪽 경기 구역. 3번은 불꽃 원이 낚시터 서쪽 계단 길(x 0.5~3.7)에 안 닿게 왼쪽으로.
+// 김제빵 탁구대는 빵집과 같이 상점 골목 남쪽 끝)
+export const TABLE_SPOTS = [[-14, 15], [14, 15], [-7, 28.5]];
+export const KIM_SPOT = [-13.2, 7.2];
 export const SPAWN = [0, 10.5];
+// 🚗 주차장 ('09시까지 출근하세요' 입구, docs/dev/commute.md 3장 — 사용자 확정 11/29 ③ 2층 주차 빌딩): 광장 서쪽 밖 풀밭(축구장 남쪽, 바다 앞).
+// 그룹 +z(앞) = 동쪽(광장 쪽). w = 남북 · d = 동서. gate = 누르면 걸어가는 곳(정산소 앞, 광장 서쪽 끝 안)
+export const PARKING = { x: -28.6, z: 25, yaw: Math.PI / 2, w: 16, d: 11.5, gate: [-21.1, 23.3] };
+// 네모 잔디밭 [x0, z0, x1, z1] · 분수에서 뻗는 길(색 다른 돌, 보기만 — 걷기는 그대로) [x0, z0, x1, z1]
+export const LAWNS = [[17, -9, 21, 1], [-21, 23, -17, 31], [17, 26, 21, 30]]; // 불꽃 원·골목 밖
+export const PATHS = [
+  [-1.4, -5.2, 1.4, -0.6], // 북: 명예의 전당
+  [-11, 0.6, -2.6, 3.4], [-15.4, -10, -11, 5], // 서: 상점 골목
+  [-1.4, 4.6, 1.4, 19], [-1.4, 19, 3.7, 21.8], [0.5, 21.8, 3.7, 32.3], // 남: 경기 구역 → 낚시터 서쪽 계단으로 곧게
+  [2.6, 0.6, 13, 3.4], [11.8, -4, 14.6, 0.6], // 동: 쉼터·시계탑
+];
 
 // 그룹 안(로컬) 점 → 광장 점. three.js rotation.y = yaw 와 같은 돌림
 export function toWorld(o, lx, lz) {
@@ -50,8 +60,8 @@ export const ARMS = [
   { side: 'east', x0: 24, x1: 28, z0: PIER.z1, z1: PIER.z1 + 11 },
 ];
 export const WOODS = [PIER, ...ARMS]; // 나무 판 전부 (걷기·찌가 떨어지는 곳 계산)
-// 등대: 팔 끝 바깥쪽에 붙은 돌 받침 위 (팔 끝에서 낚시할 때 화면을 가리지 않게). 받침도 찌가 못 떨어지는 곳(rules.js WOOD)
-export const LH_BASES = ARMS.map((A) => (A.side === 'west' ? { x0: A.x0 - 2.4, x1: A.x0, z0: A.z1 - 2.9, z1: A.z1 } : { x0: A.x1, x1: A.x1 + 2.4, z0: A.z1 - 2.9, z1: A.z1 }));
+// 등대: 팔 끝(갑판이 끝나는 곳) 바로 앞(남쪽)에 붙은 돌 받침 위 (11/27 사용자 요청 — 전에는 팔 끝 바깥 옆). 받침도 찌가 못 떨어지는 곳(rules.js WOOD)
+export const LH_BASES = ARMS.map((A) => { const cx = (A.x0 + A.x1) / 2; return { x0: cx - 1.45, x1: cx + 1.45, z0: A.z1, z1: A.z1 + 2.4 }; });
 export const LIGHTHOUSES = LH_BASES.map((B, i) => ({ side: ARMS[i].side, x: (B.x0 + B.x1) / 2, z: (B.z0 + B.z1) / 2, r: 0.8 }));
 export const HARBOR = { x0: ARMS[0].x1, x1: ARMS[1].x0, z0: PIER.z1, z1: ARMS[0].z1 }; // 팔 사이 작은 항구
 // 돌계단 2개: 데크 서쪽 옆 · 동쪽 옆(x0~x1), 광장 끝(z0, 높이 0)에서 남쪽으로 곧게 → 선착장 판(z1, 높이 PIER.y)

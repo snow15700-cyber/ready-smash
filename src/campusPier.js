@@ -4,13 +4,18 @@
 //   앞 판 서쪽 계단 아래 🍣 횟집 + 📈 시세 칠판(진짜 시세, market.js), 동쪽 계단 아래 🐾 고양이 쉼터(상자·방석·생선 바구니).
 // 시안(campus.html)·실제 광장(arena-plaza.js)·낚시 시안(fishing.html)이 모두 buildCampus로 같이 씀. 자리는 campusLayout.js.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { addBox, canvasTex, seeded, std } from './arena-kit.js';
 import { ARMS, BOARD, CAT_NOOK, CLIFF, HARBOR, LH_BASES, LIGHTHOUSES, MARKET, PIER, SEA_Y, STAIRS } from './campusLayout.js';
-import { history, nextLabel, period } from './games/fishing/market.js';
+import { BIG_FISH, MARKET_FISH, history, nextLabel, demandOf, period, wxFor } from './games/fishing/market.js';
+import { fishNews, newsKnown } from './account.js';
+import { liveWx } from './plazaSky.js';
 import { CATCH } from './games/fishing/rules.js';
 import { nowMs } from './breaks.js';
 import { makeCharacter } from './scene.js';
 import { BEAT } from './games/fishing/beat.js';
+import { addPierFriends } from './games/fishing/friendsPier.js';
 
 // ⑤ 선착장이 박자를 탐 (낚시 줄다리기 중, 내 화면에서만 — fishing.md 8장 'B' 시안): 등·등대·횟집 등 위의 빛 무리가 박마다 번쩍
 let haloTex = null;
@@ -33,6 +38,21 @@ const WAVES = [[0.3, 1.0, 26, 0.55, 1.1], [-0.6, 0.8, 15, 0.32, 1.5], [0.9, 0.4,
 });
 const seaH = (x, z, t) => WAVES.reduce((h, w) => h + w.A * Math.sin(w.k * (w.dx * x - w.dy * z) + t * w.s), SEA_Y);
 
+// 묶음 안 메시를 재질마다 하나로 합침 (재질은 복사 — 반투명으로 바꿔도 다른 물건은 그대로). 합치기(bakeArena)에서는 빠짐(noBake)
+function mergeByMat(grp, name) {
+  grp.updateMatrixWorld(true);
+  const by = new Map();
+  grp.traverse((o) => { if (o.isMesh) { if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push(o.geometry.clone().applyMatrix4(o.matrixWorld)); } });
+  const out = new THREE.Group(); out.name = name; out.userData.noBake = true;
+  for (const [m, geos] of by) {
+    const mesh = new THREE.Mesh(mergeGeometries(geos, false), m.clone());
+    mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.noBake = true;
+    out.add(mesh);
+    for (const ge of geos) ge.dispose();
+  }
+  grp.traverse((o) => o.geometry?.dispose());
+  return out;
+}
 export function buildPierArea(anim = null) {
   const g = new THREE.Group();
   g.name = 'pierArea';
@@ -79,6 +99,19 @@ export function buildPierArea(anim = null) {
   curb(HARBOR.x0, P.z1 - 0.14, HARBOR.x1, P.z1); // 항구 쪽
   curb(AW.x1 - 0.14, AW.z0, AW.x1, AW.z1); curb(AE.x0, AE.z0, AE.x0 + 0.14, AE.z1); // 팔 안쪽
   curb(AW.x0, AW.z1 - 0.14, AW.x1, AW.z1); curb(AE.x0, AE.z1 - 0.14, AE.x1, AE.z1); // 팔 끝
+  // 팔 안쪽(항구 쪽) 울타리 (11/28 사용자 요청: 팔에서는 바깥 바다로만 낚시 → 안쪽은 막아 둠).
+  // 내가 낚시하는 동안은 숨김 (ui/fishing.js setArmFence) — 합치지 않음(noBake)
+  {
+    const fence = new THREE.Group(); fence.name = 'armFence';
+    const fm = std(0x6b4a2e, { roughness: 0.85 });
+    for (const x of [AW.x1 - 0.1, AE.x0 + 0.1]) {
+      const z0 = AW.z0 + 0.15, z1 = AW.z1 - 0.15, n = Math.round((z1 - z0) / 1.4);
+      for (let i = 0; i <= n; i++) addBox(fence, 0.1, 1.0, 0.1, fm, x, top + 0.5, z0 + (z1 - z0) * i / n);
+      for (const y of [0.45, 0.92]) addBox(fence, 0.07, 0.08, z1 - z0, fm, x, top + y, (z0 + z1) / 2);
+    }
+    fence.traverse((o) => { o.userData.noBake = true; if (o.isMesh) o.castShadow = true; });
+    g.add(fence);
+  }
   // 계류 말뚝: 항구 둘레
   const bollard = (x, z) => { cyl(0.18, 0.22, 0.45, metal, x, top + 0.22, z, 12); cyl(0.26, 0.26, 0.08, metal, x, top + 0.48, z, 12); };
   for (const [x, z] of [[HARBOR.x0 + 0.5, P.z1 - 0.45], [HARBOR.x1 - 0.5, P.z1 - 0.45], [AW.x1 - 0.45, AW.z0 + 5.5], [AE.x0 + 0.45, AE.z0 + 5.5], [8, P.z1 - 0.45]]) bollard(x, z);
@@ -88,7 +121,7 @@ export function buildPierArea(anim = null) {
   const halos = [], beatSigns = []; // ⑤ 박자 빛 무리 · 들썩이는 간판
   const lamp = (x, z) => { cyl(0.06, 0.08, 3.2, metal, x, top + 1.6, z, 8); const h = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), lampMat); h.position.set(x, top + 3.3, z); g.add(h); halos.push(beatHalo(g, x, top + 3.3, z, 0xffe2a0, 1.6)); };
   lamp(STAIRS[0].x1 + 0.6, P.z0 + 0.6);
-  lamp(AW.x0 + 0.35, (AW.z0 + AW.z1) / 2); lamp(AE.x1 - 0.35, (AE.z0 + AE.z1) / 2);
+  // 팔 가운데 가로등은 뺌 (13-3: 팔에서 서·동쪽 바다로 던지면 카메라 앞을 가림) — 팔은 등대가 밝힘
   // 절벽에 건 구명 튜브
   const buoyAt = (bx) => {
     const buoy = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.11, 8, 20), red); buoy.position.set(bx, top + 1.6, C.face + 0.12); g.add(buoy);
@@ -115,9 +148,8 @@ export function buildPierArea(anim = null) {
     halos.push(beatHalo(g, L.x, yTop + 0.47, L.z, L.side === 'west' ? 0x6dffb5 : 0xffb04a, 4.5));
     const cap = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.7, 10), band); cap.position.set(L.x, yTop + 1.17, L.z); cap.castShadow = true; g.add(cap);
     cyl(0.04, 0.04, 0.4, metal, L.x, yTop + 1.65, L.z, 6);
-    const door = addBox(g, 0.5, 0.95, 0.06, woodDark, 0, 0, 0); // 문: 항구 쪽(안쪽)을 봄
-    const dx = L.side === 'west' ? 1 : -1;
-    door.position.set(L.x + dx * (L.r - 0.02), top + 0.88, L.z); door.rotation.y = Math.PI / 2;
+    const door = addBox(g, 0.5, 0.95, 0.06, woodDark, 0, 0, 0); // 문: 팔(북쪽)을 봄 — 팔 끝에서 걸어 들어가는 모양
+    door.position.set(L.x, top + 0.88, L.z - (L.r - 0.02));
   }
 
   // ── 항구의 작은 배 (물결 따라 오르내림 — 합치지 않음)
@@ -137,6 +169,8 @@ export function buildPierArea(anim = null) {
   boat.position.set(BX, SEA_Y, BZ); boat.rotation.y = 0.08;
   boat.traverse((o) => { o.userData.noBake = true; if (o.isMesh) o.castShadow = true; });
   g.add(boat);
+  // ── 🎶 박자 친구들 (fishing.md 13-3): 장르 자리마다 바라보는 바다에 (재즈 갈매기는 이 배 위)
+  addPierFriends(g, anim, { seaH, seaY: SEA_Y, pierY: top, rockMat: rock, boat });
   let lastBeat = null, hop = 0, flagK = 0, lastT = 0;
   anim?.push((t) => {
     const dt = Math.min(0.1, Math.max(0, t - lastT)); lastT = t;
@@ -155,34 +189,109 @@ export function buildPierArea(anim = null) {
     boat.rotation.x = (seaH(BX, BZ + 1, t) - seaH(BX, BZ - 1, t)) * 0.15;
   });
 
-  // ── 🍣 횟집 (서쪽 계단 아래, 정면이 남쪽)
+  // ── 🍣 횟집 (서쪽 계단 아래, 정면이 남쪽) — 11/28 새 모습: 나무 기둥·베이지 벽 일본식 가게 + 지붕 위 큰 연어·참치 초밥
+  //   빨간 초롱 4개 · 앞 양 모서리 수조(물고기 그림자가 헤엄) · 열린 미닫이문 안쪽 사장님 · 문 위 노렌 '바다 횟집'
   {
-    const M = MARKET, x0 = M.x - M.w / 2, x1 = M.x + M.w / 2, z0 = M.z - M.d / 2, z1 = M.z + M.d / 2, H = 2.7;
-    const wall = std(0xf4ecdc, { roughness: 0.85 }), navy = std(0x24406b, { roughness: 0.7 });
-    addBox(g, M.w, H, M.d - 0.9, wall, M.x, top + H / 2, z0 + (M.d - 0.9) / 2); // 뒤쪽 방
-    addBox(g, 0.18, H, M.d, wall, x0 + 0.09, top + H / 2, M.z); addBox(g, 0.18, H, M.d, wall, x1 - 0.09, top + H / 2, M.z); // 옆 벽
-    addBox(g, M.w, 0.95, 0.5, navy, M.x, top + 0.48, z1 - 0.25); // 판매대
-    addBox(g, M.w + 0.1, 0.06, 0.62, std(0xdcd6c8), M.x, top + 0.98, z1 - 0.25);
-    const tankM = new THREE.MeshStandardMaterial({ color: 0x7fd0ff, emissive: 0x2a8fd0, emissiveIntensity: 0.3, transparent: true, opacity: 0.75, roughness: 0.1 });
+    const M = MARKET, x0 = M.x - M.w / 2, x1 = M.x + M.w / 2, z0 = M.z - M.d / 2, z1 = M.z + M.d / 2, H = 2.7, T = 0.16, DW = 1.5, DH = 2.1;
+    const wall = std(0xeadcc0, { roughness: 0.9 }), beam = std(0x8a5532, { roughness: 0.85 }), base = std(0x3e3a37, { roughness: 0.9 });
+    const roofM = std(0x4d4642, { roughness: 0.8 }), rim = std(0xb9b3a9, { roughness: 0.85 }), roofTop = std(0x2e3034, { roughness: 0.9 });
+    const inside = glowMat(0xc9a77c, 0x5a3a1c, 0.15, 0.7); // 문 안쪽 (밤엔 따뜻하게 빛남)
+    const dl = M.x - DW / 2, dr = M.x + DW / 2; // 문 양 끝
+    addBox(g, M.w + 0.1, 0.16, M.d + 0.1, base, M.x, top + 0.08, M.z); // 바닥 받침
+    // 벽: 뒤·양옆 + 앞(문 자리만 비움) + 문 위 인방
+    addBox(g, M.w, H, T, wall, M.x, top + H / 2, z0 + T / 2);
+    for (const sx of [x0 + T / 2, x1 - T / 2]) addBox(g, T, H, M.d, wall, sx, top + H / 2, M.z);
+    addBox(g, dl - x0, H, T, wall, (x0 + dl) / 2, top + H / 2, z1 - T / 2);
+    addBox(g, x1 - dr, H, T, wall, (dr + x1) / 2, top + H / 2, z1 - T / 2);
+    addBox(g, DW, H - DH, T, wall, M.x, top + DH + (H - DH) / 2, z1 - T / 2);
+    addBox(g, M.w - 0.4, H - 0.2, 0.05, inside, M.x, top + H / 2, z0 + T + 0.03); // 안쪽 벽
+    addBox(g, DW + 0.2, 0.03, M.d - 0.4, inside, M.x, top + 0.18, M.z); // 안쪽 바닥
+    // 안쪽 작은 진열대 (사장님 앞)
+    addBox(g, 1.3, 0.55, 0.4, beam, M.x - 0.2, top + 0.45, z1 - 0.95);
+    addBox(g, 1.36, 0.05, 0.46, std(0xf3efe6), M.x - 0.2, top + 0.75, z1 - 0.95);
+    // 나무 기둥·보 (앞 네 기둥 + 옆 가운데, 문 높이 띠, 그 위 작은 칸 창살)
+    const pz = z1 + 0.02;
+    for (const px of [x0 + 0.07, dl - 0.06, dr + 0.06, x1 - 0.07]) addBox(g, 0.14, H, 0.14, beam, px, top + H / 2, pz);
+    for (const sx of [x0 - 0.02, x1 + 0.02]) { addBox(g, 0.14, H, 0.14, beam, sx, top + H / 2, M.z); addBox(g, 0.14, H, 0.14, beam, sx, top + H / 2, z0 + 0.07); }
+    addBox(g, M.w + 0.04, 0.12, 0.16, beam, M.x, top + DH + 0.06, pz); // 문 높이 띠 (앞)
+    for (const sx of [x0 - 0.02, x1 + 0.02]) addBox(g, 0.16, 0.12, M.d, beam, sx, top + DH + 0.06, M.z); // (옆)
+    addBox(g, M.w + 0.04, 0.1, 0.16, beam, M.x, top + H - 0.05, pz);
+    for (let x = x0 + 0.45; x < x1 - 0.2; x += 0.42) addBox(g, 0.06, H - DH - 0.2, 0.06, beam, x, top + (DH + H) / 2, pz + 0.04); // 위 작은 칸
+    for (const sx of [x0 - 0.04, x1 + 0.04]) for (let z = z0 + 0.45; z < z1 - 0.2; z += 0.42) addBox(g, 0.06, H - DH - 0.2, 0.06, beam, sx, top + (DH + H) / 2, z);
+    // 창: 앞 왼쪽 유리창 · 앞 오른쪽·동쪽 옆 격자창(창호지, 밤에 은은히 빛남)
+    const latticeTex = canvasTex(128, 128, (c) => { c.fillStyle = '#fbf3dc'; c.fillRect(0, 0, 128, 128); c.strokeStyle = '#7a4a2a'; c.lineWidth = 6; for (let i = 0; i <= 4; i++) { c.beginPath(); c.moveTo(i * 32, 0); c.lineTo(i * 32, 128); c.stroke(); c.beginPath(); c.moveTo(0, i * 32); c.lineTo(128, i * 32); c.stroke(); } });
+    const paper = new THREE.MeshStandardMaterial({ map: latticeTex, emissive: 0xffd9a0, emissiveIntensity: 0.05, roughness: 0.9 }); paper.userData.glow = [0.05, 0.6];
+    const glass = new THREE.MeshStandardMaterial({ color: 0x9fc9dc, emissive: 0x6a8fa0, emissiveIntensity: 0.1, roughness: 0.15, metalness: 0.1 }); glass.userData.glow = [0.1, 0.5];
+    const win = (m, w, h, x, y, z, ry = 0) => { const fr = addBox(g, w + 0.12, h + 0.12, 0.06, beam, x, y, z); fr.rotation.y = ry; const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); p.position.set(x + Math.sin(ry) * 0.035, y, z + Math.cos(ry) * 0.035); p.rotation.y = ry; g.add(p); };
+    win(glass, 1.0, 0.85, (x0 + dl) / 2, top + 1.5, z1 + 0.01);
+    win(paper, 0.9, 1.1, (dr + x1) / 2, top + 1.4, z1 + 0.01);
+    win(paper, 1.1, 1.0, x1 + 0.01, top + 1.45, M.z - 0.2, Math.PI / 2);
+    win(paper, 1.1, 1.0, x0 - 0.01, top + 1.45, M.z - 0.2, -Math.PI / 2);
+    // 열린 미닫이문 두 짝 (바깥으로 비스듬히)
+    for (const s of [-1, 1]) {
+      const hinge = new THREE.Group(); hinge.position.set(M.x + s * DW / 2, top + 0.16, z1); hinge.rotation.y = s * 1.95; g.add(hinge);
+      const w = DW / 2 - 0.04;
+      addBox(hinge, w, DH - 0.2, 0.06, beam, -s * w / 2, (DH - 0.2) / 2, 0.03);
+      addBox(hinge, w - 0.18, DH - 0.75, 0.02, std(0xd9c7a3, { roughness: 0.9 }), -s * w / 2, (DH - 0.2) / 2 + 0.15, 0.065);
+    }
+    // 지붕: 처마 판 + 회색 테두리 + 어두운 윗면
+    addBox(g, M.w + 0.6, 0.14, M.d + 0.5, roofM, M.x, top + H + 0.07, M.z + 0.1);
+    addBox(g, M.w - 0.1, 0.36, M.d - 0.15, rim, M.x, top + H + 0.32, M.z);
+    addBox(g, M.w - 0.45, 0.37, M.d - 0.5, roofTop, M.x, top + H + 0.325, M.z);
+    const roofY = top + H + 0.51;
+    // 🍣 지붕 위 큰 초밥 두 개 (연어 · 참치) — 박자에 맞춰 통통 (beatSigns)
+    const rice = std(0xf7f5ef, { roughness: 0.75 });
+    const salmonTex = canvasTex(256, 128, (c) => { c.fillStyle = '#f2803f'; c.fillRect(0, 0, 256, 128); c.strokeStyle = '#ffe3cc'; c.lineWidth = 9; for (let x = -100; x < 300; x += 38) { c.beginPath(); c.moveTo(x, 128); c.quadraticCurveTo(x + 30, 64, x + 70, 0); c.stroke(); } });
+    const salmon = new THREE.MeshStandardMaterial({ map: salmonTex, roughness: 0.4 });
+    const tuna = std(0xd8343f, { roughness: 0.45 }), nori = std(0x1f3a2a, { roughness: 0.8 });
+    const sushi = (topM, x, ry, withNori) => {
+      const s = new THREE.Group(); s.position.set(x, roofY, M.z + 0.05); s.rotation.y = ry; g.add(s);
+      const r = new THREE.Mesh(new RoundedBoxGeometry(1.75, 0.62, 0.95, 3, 0.26), rice); r.position.y = 0.31; s.add(r);
+      const f = new THREE.Mesh(new RoundedBoxGeometry(2.05, 0.26, 1.08, 3, 0.12), topM); f.position.y = 0.7; f.rotation.z = 0.04; s.add(f);
+      if (withNori) { const n = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.86, 1.14), nori); n.position.y = 0.43; s.add(n); n.scale.y = 1.02; addBox(s, 0.36, 0.03, 1.14, nori, 0, 0.85, 0); }
+      s.traverse((o) => { o.userData.noBake = true; if (o.isMesh) o.castShadow = true; });
+      beatSigns.push(s);
+    };
+    sushi(salmon, M.x - 1.1, 0.12, false);
+    sushi(tuna, M.x + 1.05, -0.1, true);
+    // 노렌 (문 위에 거는 천, 세 갈래) '바다 횟집' — 박자에 들썩
+    const norenTex = canvasTex(384, 120, (c) => { c.fillStyle = '#25385f'; c.fillRect(0, 0, 384, 160); c.fillStyle = '#fff8ea'; c.font = FONT(54); c.textAlign = 'center'; c.textBaseline = 'middle'; ['바다', '🍣', '횟집'].forEach((t, i) => c.fillText(t, 64 + i * 128, 64)); });
+    const noren = new THREE.Group(); noren.position.set(M.x, top + DH + 0.02, z1 + 0.09); g.add(noren);
+    for (let i = 0; i < 3; i++) {
+      const tx = norenTex.clone(); tx.repeat.set(1 / 3, 1); tx.offset.set(i / 3, 0); tx.needsUpdate = true;
+      const strip = new THREE.Mesh(new THREE.PlaneGeometry(DW / 3 - 0.04, 0.42), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.9, side: THREE.DoubleSide }));
+      strip.position.set((i - 1) * DW / 3, -0.21, 0); noren.add(strip);
+    }
+    addBox(noren, DW + 0.2, 0.05, 0.05, beam, 0, 0.01, 0);
+    noren.traverse((o) => { o.userData.noBake = true; });
+    beatSigns.push(noren);
+    // 빨간 초롱 4개: 처마 앞 두 모서리 + 양옆 처마 가운데 (박마다 빛 무리)
+    const lanternM = glowMat(0xd9302b, 0xff3a22, 0.35, 2.2), capM = std(0x1d1d1f, { roughness: 0.6 });
+    for (const [lx, lz, ly] of [[x0 - 0.15, z1 + 0.25, H - 0.55], [x1 + 0.15, z1 + 0.25, H - 0.55], [x0 - 0.2, M.z - 0.2, H - 0.55], [x1 + 0.2, M.z - 0.2, H - 0.55]]) {
+      const y = top + ly;
+      cyl(0.17, 0.17, 0.44, lanternM, lx, y, lz, 12);
+      cyl(0.12, 0.12, 0.06, capM, lx, y + 0.25, lz, 10); cyl(0.12, 0.12, 0.06, capM, lx, y - 0.25, lz, 10);
+      cyl(0.015, 0.015, top + H - y - 0.28, capM, lx, (y + 0.28 + top + H) / 2, lz, 4);
+      halos.push(beatHalo(g, lx, y, lz, 0xff5a3a, 1.4));
+    }
+    // 앞 양 모서리 수조 (어두운 받침 위, 물고기 그림자가 천천히 헤엄)
+    const tankM = new THREE.MeshStandardMaterial({ color: 0x5ab8f0, emissive: 0x1f7fd0, emissiveIntensity: 0.3, transparent: true, opacity: 0.72, roughness: 0.1 });
     tankM.userData.glow = [0.3, 1.2];
-    const tank = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.7, 0.45), tankM); tank.position.set(M.x - 1.1, top + 1.36, z1 - 0.3); g.add(tank); // 수조
-    for (let i = 0; i < 3; i++) { const f = addBox(g, 0.22, 0.08, 0.04, [std(0xff8a5c), std(0x8fb0c8), std(0xffd36b)][i], M.x - 1.5 + i * 0.4, top + 1.3 + (i % 2) * 0.15, z1 - 0.3); f.userData.noBake = true; }
-    addBox(g, M.w + 0.3, 0.14, M.d + 0.2, navy, M.x, top + H + 0.07, M.z); // 지붕
-    // 줄무늬 차양 (앞으로 기울게)
-    const awn = new THREE.Group(); awn.position.set(M.x, top + H - 0.05, z1); awn.rotation.x = 0.42; g.add(awn);
-    for (let i = 0; i < 8; i++) addBox(awn, M.w / 8 + 0.01, 0.05, 1.0, i % 2 ? white : red, x0 - M.x + M.w / 16 + i * M.w / 8, 0, 0.5);
-    for (const px of [x0 + 0.12, x1 - 0.12]) cyl(0.045, 0.045, H - 0.4, woodDark, px, top + (H - 0.4) / 2, z1 + 0.86, 6); // 차양 기둥
-    // 간판 (지붕 위, 남쪽을 봄) + 붉은 등 2개
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.78), new THREE.MeshBasicMaterial({ map: signTex('🍣 바다 횟집', '#fff8ea', '#c4382f', 360) }));
-    sign.position.set(M.x, top + H + 0.6, z1 - 0.05); g.add(sign);
-    sign.userData.noBake = true; beatSigns.push(sign); // ⑤ 박자에 들썩
-    addBox(g, 2.7, 0.86, 0.06, navy, M.x, top + H + 0.6, z1 - 0.1);
-    const lanternM = glowMat(0xff6a4a, 0xff4a2a, 0.35, 2.2);
-    for (const px of [x0 + 0.45, x1 - 0.45]) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), lanternM); l.scale.y = 1.3; l.position.set(px, top + H - 0.85, z1 + 0.62); g.add(l); halos.push(beatHalo(g, px, top + H - 0.85, z1 + 0.62, 0xff6a4a, 1.4)); }
-    // 사장님 = 기본 흰색 캐릭터 (사용자 11/26 — 문어·곰 등은 나중에). 탁구채 없이, 판매대 뒤에서 손님(남쪽)을 봄
+    const fishShape = new THREE.Shape(); fishShape.ellipse(0, 0, 0.13, 0.055, 0, Math.PI * 2); fishShape.moveTo(-0.1, 0); fishShape.lineTo(-0.22, 0.07); fishShape.lineTo(-0.22, -0.07);
+    const fishGeo = new THREE.ShapeGeometry(fishShape), fishM = new THREE.MeshBasicMaterial({ color: 0x1b4f8a, side: THREE.DoubleSide });
+    const swimmers = [];
+    for (const [tx, tw] of [[x0 + 0.5, 1.0], [x1 - 0.5, 1.0]]) {
+      const tz = z1 + 0.42;
+      addBox(g, tw, 0.5, 0.56, base, tx, top + 0.25, tz);
+      const tank = new THREE.Mesh(new THREE.BoxGeometry(tw, 0.55, 0.52), tankM); tank.position.set(tx, top + 0.78, tz); tank.userData.noBake = true; g.add(tank);
+      addBox(g, tw + 0.04, 0.04, 0.56, base, tx, top + 1.06, tz);
+      for (let i = 0; i < 2; i++) { const f = new THREE.Mesh(fishGeo, fishM); f.position.set(tx, top + 0.7 + i * 0.16, tz + 0.27); f.userData = { noBake: true, cx: tx, w: tw / 2 - 0.25, ph: i * 2.1 + tx }; g.add(f); swimmers.push(f); }
+    }
+    anim?.push((t) => { for (const f of swimmers) { const u = t * 0.5 + f.userData.ph; f.position.x = f.userData.cx + Math.sin(u) * f.userData.w; f.scale.x = Math.cos(u) >= 0 ? 1 : -1; } });
+    // 사장님 = 기본 캐릭터 (사용자 11/26 — 문어·곰 등은 나중에). 탁구채 없이, 문 안쪽 진열대 뒤에서 손님(남쪽)을 봄
     const boss = makeCharacter('#e0333c');
     boss.body.remove(boss.arm);
-    boss.group.position.set(M.x + 0.7, top + 0.5, z1 - 0.75); boss.group.rotation.y = Math.PI; boss.group.scale.setScalar(1.3); // 판매대 뒤 발판 위
+    boss.group.position.set(M.x - 0.15, top + 0.18, z1 - 1.4); boss.group.rotation.y = Math.PI; boss.group.scale.setScalar(1.1);
     g.add(boss.group);
   }
 
@@ -191,37 +300,61 @@ export function buildPierArea(anim = null) {
     const B = BOARD, frameM = woodDark;
     for (const ox of [-B.w / 2 + 0.08, B.w / 2 - 0.08]) { const leg = addBox(g, 0.07, 1.9, 0.07, frameM, B.x + ox, top + 0.95, B.z); leg.rotation.x = -0.08; }
     addBox(g, B.w, 1.18, 0.06, frameM, B.x, top + 1.25, B.z - 0.02);
-    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 360;
+    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 720; // 두 칸: 왼쪽 일반 7 · 오른쪽 희귀 8 + 전설 2 (13-1 ②)
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     const face = new THREE.Mesh(new THREE.PlaneGeometry(B.w - 0.12, 1.06), new THREE.MeshBasicMaterial({ map: tex }));
     face.position.set(B.x, top + 1.25, B.z + 0.015); face.userData.noBake = true; face.name = 'priceBoard'; g.add(face);
     let shown = '';
     const draw = () => {
-      const ms = nowMs(), p = period(ms), key = p.day + ':' + p.idx;
+      const ms = nowMs(), p = period(ms), key = p.day + ':' + p.idx + ':' + wxFor(p) + ':' + JSON.stringify(demandOf(p)); // 📰 회차 날씨·🛒 지난 회차 판매를 알게 되면 값이 바뀌어 다시 그림
       if (key === shown) return;
       shown = key;
       const h = history(ms, 2), cur = h[1], prev = h[0];
       const c = cv.getContext('2d');
-      c.fillStyle = '#23402f'; c.fillRect(0, 0, 512, 360);
-      c.fillStyle = 'rgba(255,255,255,.05)'; for (let i = 0; i < 40; i++) c.fillRect((i * 97) % 512, (i * 53) % 360, 60, 2); // 분필 자국
-      c.fillStyle = '#fffbe8'; c.font = FONT(40); c.textAlign = 'left'; c.textBaseline = 'middle';
-      c.fillText('📈 오늘의 시세', 20, 34);
-      c.font = FONT(22); c.fillStyle = 'rgba(255,251,232,.75)'; c.textAlign = 'right'; c.fillText(`다음 ${nextLabel(ms)}`, 496, 38);
-      const ids = Object.keys(cur.list).sort((a, b) => (a === cur.jackpot ? -1 : b === cur.jackpot ? 1 : cur.list[b] - cur.list[a]));
-      ids.forEach((id, i) => {
-        const y = 86 + i * 39, v = cur.list[id], d = v - (prev.list[id] ?? v);
-        if (id === cur.jackpot) { c.fillStyle = 'rgba(255,140,60,.35)'; c.fillRect(12, y - 18, 488, 36); }
-        c.textAlign = 'left'; c.font = FONT(28); c.fillStyle = '#fffbe8';
-        c.fillText(`${id === cur.jackpot ? '🔥' : CATCH[id].emoji} ${CATCH[id].name}`, 22, y);
-        c.textAlign = 'right'; c.fillText((v / 10).toFixed(1), 400, y);
-        c.font = FONT(24); c.fillStyle = d > 0 ? '#ff7a7a' : d < 0 ? '#7ac0ff' : 'rgba(255,251,232,.55)';
-        c.fillText(d > 0 ? `▲${(d / 10).toFixed(1)}` : d < 0 ? `▼${(-d / 10).toFixed(1)}` : '–', 494, y);
-      });
+      c.fillStyle = '#23402f'; c.fillRect(0, 0, 1024, 720);
+      c.fillStyle = 'rgba(255,255,255,.05)'; for (let i = 0; i < 60; i++) c.fillRect((i * 197) % 1024, (i * 113) % 720, 110, 3); // 분필 자국
+      c.fillStyle = '#fffbe8'; c.font = FONT(70); c.textAlign = 'left'; c.textBaseline = 'middle';
+      c.fillText('📈 오늘의 시세', 30, 56);
+      c.font = FONT(40); c.fillStyle = 'rgba(255,251,232,.75)'; c.textAlign = 'right'; c.fillText(`다음 ${nextLabel(ms)}`, 994, 62);
+      c.font = FONT(26); c.fillStyle = 'rgba(255,251,232,.6)'; c.fillText('🎸 록 크게 출렁 · 🎷 재즈 보통 · 🎻 발라드 잔잔', 994, 104); // 13-3 ⑤
+      c.fillStyle = 'rgba(255,251,232,.25)'; c.fillRect(511, 112, 3, 590); // 가운데 줄
+      const head = (x, y, t) => { c.textAlign = 'left'; c.font = FONT(34); c.fillStyle = '#ffe9a8'; c.fillText(t, x + 6, y); };
+      const line = (x, y, id) => {
+        const v = cur.list[id], d = v - (prev.list[id] ?? v), hot = id === cur.jackpot, leg = CATCH[id].grade === 'legend';
+        if (hot || leg) { c.fillStyle = hot ? 'rgba(255,140,60,.35)' : 'rgba(255,210,60,.2)'; c.fillRect(x, y - 24, 484, 48); }
+        c.textAlign = 'left'; c.font = FONT(38); c.fillStyle = '#fffbe8';
+        const nm = CATCH[id].name;
+        const gi = { jazz: '🎷', rock: '🎸', ballad: '🎻' }[CATCH[id].genre]; // 13-3 ⑤ 그 자리에서 잘 나오는 물고기
+        let x0 = x + 8;
+        if (gi) { c.font = FONT(26); c.fillText(gi, x0, y); x0 += 34; c.font = FONT(38); }
+        let t = `${hot ? '🔥' : cur.news?.id === id ? '📰' : cur.demand?.[id] ? '🛒' : CATCH[id].emoji} ${nm}`;
+        if (c.measureText(t).width > x + 290 - x0) { while (t.length > 2 && c.measureText(t + '…').width > x + 290 - x0) t = t.slice(0, -1); t += '…'; }
+        c.fillText(t, x0, y);
+        c.textAlign = 'right'; c.fillText((v / 10).toFixed(1), x + 372, y);
+        c.font = FONT(30); c.fillStyle = d > 0 ? '#ff7a7a' : d < 0 ? '#7ac0ff' : 'rgba(255,251,232,.55)';
+        c.fillText(d > 0 ? `▲${(d / 10).toFixed(1)}` : d < 0 ? `▼${(-d / 10).toFixed(1)}` : '–', x + 478, y);
+      };
+      const common = MARKET_FISH.slice().sort((a, b) => (a === cur.jackpot ? -1 : b === cur.jackpot ? 1 : cur.list[b] - cur.list[a]));
+      head(14, 136, '🐟 일반');
+      common.forEach((id, i) => line(14, 190 + i * 54, id));
+      const rare = BIG_FISH.filter((id) => CATCH[id].grade === 'rare'), legend = BIG_FISH.filter((id) => CATCH[id].grade === 'legend');
+      head(526, 136, '💎 희귀');
+      rare.forEach((id, i) => line(526, 184 + i * 48, id));
+      head(526, 584, '👑 전설');
+      legend.forEach((id, i) => line(526, 632 + i * 50, id));
+      // 📰 소식 (13-1 ④): 왼쪽 아래, 줄 바꿈
+      if (cur.news) {
+        head(14, 584, '📰 소식');
+        c.font = FONT(32); c.fillStyle = '#fff3c4'; c.textAlign = 'left';
+        const words = `${cur.news.text} (${cur.news.dir > 0 ? '×1.3' : '×0.7'})`.split(' '), lines = [''];
+        for (const w of words) { const t = lines.at(-1) ? lines.at(-1) + ' ' + w : w; if (c.measureText(t).width > 470 && lines.at(-1)) lines.push(w); else lines[lines.length - 1] = t; }
+        lines.slice(0, 3).forEach((l, i) => c.fillText(l, 22, 628 + i * 40));
+      }
       tex.needsUpdate = true;
     };
     draw();
     let next = 0;
-    anim?.push((t) => { if (t > next) { next = t + 20; draw(); } });
+    anim?.push((t) => { if (t > next) { next = t + 20; draw(); if (!newsKnown()) fishNews(liveWx()).then((ok) => ok && draw()); } }); // 📰 회차 날씨를 알리고 받기(알면 안 부름)
   }
 
   // ── 🐾 고양이 쉼터 (동쪽 계단 아래): 상자 더미 · 방석 · 생선 바구니 · 밥그릇 · 작은 간판 (고양이는 cats.md 3단계)
@@ -252,18 +385,20 @@ export function buildPierArea(anim = null) {
     c.font = FONT(26); c.fillStyle = '#7a5a1a'; c.fillText('시스템 도입', 128, 176); c.fillText('고민중', 128, 210);
   });
   const arrowTex = signTex('🎣 낚시터 ↓', '#e8f6fb', '#1f5f8a', 300), pole = std(0xc9ced4, { metalness: 0.5, roughness: 0.35 });
+  // 계단 디딤판·바위·손잡이는 따로 모아 재질별로 합침(그리기 몇 번) — 내가 🎷 가운데에서 낚시할 때 뒤에서 카메라를 가려서 반투명 (ui/fishing.js, 11/28 사용자 요청)
+  const sg = new THREE.Group();
   for (const S of STAIRS) {
     const n = Math.round(-top / 0.29), run = (S.z1 - S.z0) / n, w = S.x1 - S.x0, cx = (S.x0 + S.x1) / 2;
     for (let i = 0; i < n; i++) {
       const z = S.z0 + run * (i + 0.5), step = top * (i + 1) / n; // 디딤판 윗면: 0(광장) 아래 한 칸 → top(판)
-      if (i < n - 1) addBox(g, w, step - top + 0.02, run + 0.02, rock, cx, (step + top) / 2, z); // 아래까지 꽉 찬 바위
-      addBox(g, w + 0.06, 0.06, run + 0.06, stoneTop, cx, step + 0.01, z).castShadow = true;
+      if (i < n - 1) addBox(sg, w, step - top + 0.02, run + 0.02, rock, cx, (step + top) / 2, z); // 아래까지 꽉 찬 바위
+      addBox(sg, w + 0.06, 0.06, run + 0.06, stoneTop, cx, step + 0.01, z).castShadow = true;
     }
     // 양옆 손잡이 (기둥 + 비스듬한 손잡이)
     const len = Math.hypot(S.z1 - S.z0, top);
     for (const x of [S.x0 + 0.08, S.x1 - 0.08]) {
-      for (let k = 0; k <= 4; k++) { const z = S.z0 + (S.z1 - S.z0) * (k / 4), y = top * (k / 4); cyl(0.045, 0.045, 0.95, woodDark, x, y + 0.48, z, 6); }
-      const r = addBox(g, 0.06, 0.06, len, wood, x, top / 2 + 0.95, (S.z0 + S.z1) / 2);
+      for (let k = 0; k <= 4; k++) { const z = S.z0 + (S.z1 - S.z0) * (k / 4), y = top * (k / 4); cyl(0.045, 0.045, 0.95, woodDark, x, y + 0.48, z, 6, sg); }
+      const r = addBox(sg, 0.06, 0.06, len, wood, x, top / 2 + 0.95, (S.z0 + S.z1) / 2);
       r.rotation.x = Math.atan2(-top, S.z1 - S.z0);
     }
     // 계단 입구 안내 (광장에서 보이게, 북쪽을 봄) — 데크 반대쪽(바깥) 옆
@@ -275,5 +410,6 @@ export function buildPierArea(anim = null) {
     const note = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.4), new THREE.MeshBasicMaterial({ map: noteTex }));
     note.position.set(ax - 0.5, 0.92, S.z0 - 0.52); note.rotation.set(0, Math.PI, -0.12); g.add(note); // 보는 사람 기준 오른쪽 아래 (글자 안 가리게)
   }
+  g.add(mergeByMat(sg, 'pierStairs'));
   return g;
 }

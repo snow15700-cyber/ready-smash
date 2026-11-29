@@ -9,17 +9,18 @@
 //   onEvent: { k: 'cast', to: [x, z] } · { k: 'bite' } · { k: 'catch', c, cm, grade } · { k: 'miss' } · { k: 'ready' }
 import * as THREE from 'three';
 import { makeCharacter } from '../../scene.js';
-import { FISH, GRADE, STAGES, STAGE_FISH, TUNE, biteSeq, pickCatch, stageOf } from './data.js';
+import { FISH, GRADE, STAGES, TUNE, biteSeq, pickCatch, stageOf, stageRhythm } from './data.js';
 import { addPaddle, dexOpen, fishCount, modelImage, openDex, ownedPaddles, recordCatch } from './dex.js';
-import { BIG_CM, CATCH, LEGEND_PADDLES, PADDLE_DUP_PIECES, STAND, activeBubbles, bubbleNear, clampStand, cmOfScore, fishSize, isNight, landingPoint, luckDice, modelScale, sizeTier, walkStand } from './rules.js';
+import { BIG_CM, CATCH, LEGEND_PADDLES, PADDLE_DUP_PIECES, SPECIES, STAND, activeBubbles, bubbleNear, castHeading, clampStand, standGenre, cmOfScore, fishSize, isNight, landingPoint, luckDice, modelScale, sizeTier, walkStand } from './rules.js';
 import { PIER, SEA_Y } from '../../campusLayout.js';
 import { fishCast, fishFinish } from '../../account.js';
+import { QUAL_X, qualityOf } from './market.js';
 import { ACH } from '../../achievements.js';
 import { makeModel } from './models.js';
 import { ITEM, makePaddle, paddleImage } from '../../items.js';
 import { breakAt } from '../../breaks.js';
 import { audioCtx, audioLag, clockOff, initSound, quietSound, snd, tickSound } from './sound.js';
-import { makePhrase, makeSong, playBeat, playFinish, playMelody } from './rhythm.js';
+import { makePhrase, makeSong, playBeat, playFinish, playMelody, playRelease } from './rhythm.js';
 import { makeBobber, makeBubbleFx, makeFishModel, makeLine, makeRod, makeSplashes, seaHeight } from './world.js';
 import { drawHud, zoomRect } from './hud.js';
 import { BEAT } from './beat.js';
@@ -61,6 +62,11 @@ export function createFishing(opt) {
     rodPitch: -0.95, rodPitchV: 0, bend: 0, camK: 0, rodKick: 0, hitstop: 0, slow: 0, shake: 0, zshake: 0, flash: 0, cutin: null, stamp: null,
     texts: [], judge: null, bubbles: [], bubbleNote: null, seenBubbles: new Set(),
   };
+  // 던지는 쪽 (13-3 🐞 고침): 앞 판 = 남쪽 · 서쪽 팔 = 서쪽 · 동쪽 팔 = 동쪽 바다. at(r, f) = 내 자리에서 오른쪽 r · 앞으로 f 만큼 간 곳
+  const head = () => castHeading(S.standX, S.standZ);
+  const at = (r, f, h = head()) => { const fx = Math.sin(h), fz = Math.cos(h); return [S.standX - fz * r + fx * f, S.standZ + fx * r + fz * f]; };
+  const yawQ = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
+  const turnToSea = (o) => { const h = head(); if (h) o.quaternion.premultiply(yawQ.setFromAxisAngle(UP, h)); }; // 남쪽 기준으로 돌린 것을 던지는 쪽으로
   // 디버그: 리듬 없이 바로 잡기 연출 (점검·스크린샷용). 이름은 점검 스크립트가 씀
   const fakeRhythm = () => ({ perfects: 6, hits: 6, misses: 0, slack: 0, dist: 0, tilt: 0, bump: 0, reel: 0, notes: [], base: nowS(), t0: 0, spb: 0.6, side: 1 });
   const fakeCast = () => { // 준비 → 가운데로 바로 던진 것처럼 + 물고기·크기 정하기
@@ -76,6 +82,16 @@ export function createFishing(opt) {
     online: () => isOn(),
     catchNow: () => { if (S.mode !== 'ready') return; fakeCast(); S.R = fakeRhythm(); startLand(); },
     fightNow: () => { if (S.mode !== 'ready') return; const p = fakeCast(); S.cast = { to: new THREE.Vector3(p.x, 0, p.z) }; startRhythm(); },
+    // 시안 ⚙️ '단계 바로 시험': 그 등급 물고기로 그 단계 줄다리기를 바로 시작 (희귀·전설 리듬을 처음부터 해 보기)
+    fightAt: (stage) => {
+      if (S.mode !== 'ready') return false;
+      initSound();
+      const p = fakeCast(), list = SPECIES.filter((f) => f.grade === STAGES[stage]);
+      if (list.length) S.fish = list[Math.floor(Math.random() * list.length)];
+      S.cast = { to: new THREE.Vector3(p.x, 0, p.z) };
+      startRhythm(stage);
+      return true;
+    },
     hit: () => pressNote(),
     stageUp: () => S.mode === 'fight' && S.stage < 2 && stageUp(),
     cast: (aim = 0, power = 0.5) => { initSound(); castTo(aim, power); },
@@ -107,7 +123,7 @@ export function createFishing(opt) {
   };
   function catchCtx() {
     const c = TUNE.cond;
-    return { owned: ownedPaddles(), cond: c === 'auto' ? { break: !!breakAt(), night: isNight(Date.now()), rain: false } : { [c]: true } };
+    return { owned: ownedPaddles(), genre: TUNE.genre, cond: c === 'auto' ? { break: !!breakAt(), night: isNight(Date.now()), rain: false } : { [c]: true } };
   }
 
   // ── 글자·판정
@@ -129,6 +145,7 @@ export function createFishing(opt) {
   }
   function release(x) {
     S.holding = false;
+    if (S.mode === 'fight') releaseNote();
     if (S.charge && S.mode === 'ready') {
       if (x !== undefined) moveDrag(x);
       chargeNow(); S.charge = null;
@@ -136,7 +153,7 @@ export function createFishing(opt) {
     }
   }
   // 누르다가 취소(휴대폰 제스처·창 밖으로): 던지지 않고 박자도 멈춤
-  function cancel() { S.holding = false; if (S.charge) { S.charge = null; S.power = 0; if (S.mode === 'ready') S.B = null; } }
+  function cancel() { S.holding = false; if (S.mode === 'fight') releaseNote(); if (S.charge) { S.charge = null; S.power = 0; if (S.mode === 'ready') S.B = null; } }
   // 방향: 누른 곳에서 좌우로 민 거리 (화면 짧은 변의 40% = 끝까지) → 부채꼴 −1 ~ 1. 스페이스로 누르면 ←→로
   function moveDrag(x) {
     const C = S.charge; if (!C || C.key || x === undefined) return;
@@ -153,7 +170,7 @@ export function createFishing(opt) {
   // ── 던지기 전부터 흐르는 박자 (17장): 누르는 순간이 첫 박. 기 모으기·던지기·입질 기다리는 동안 드럼·베이스만 가볍게.
   //   곡은 일반 리듬(고등어 BPM) — 등급은 숨기니까 누구나 같게. 줄다리기가 시작되면 그쪽 음악이 이어받음(S.B = null)
   function startBeatClock() {
-    const song = makeSong(STAGE_FISH.common), ac = audioCtx();
+    const song = makeSong(stageRhythm(0)), ac = audioCtx(); // 장르가 있으면 그 장르 음악·빠르기 (13-3)
     S.B = { song, spb: 60 / song.bpm, base: nowS(), sched: 0, lastBeat: -1, pulse: 0, aOff: ac ? clockOff() : 0 };
   }
   function tickBeatClock(rdt) {
@@ -284,7 +301,7 @@ export function createFishing(opt) {
     const B = stage === 0 ? S.B : null; S.B = null; // 기다리는 동안의 가벼운 박자 → 줄다리기가 같은 곡·같은 박자로 이어받음 (17장)
     const prev = S.R;
     S.stage = stage;
-    const f = STAGE_FISH[STAGES[stage]], song = B ? B.song : makeSong(f, Math.random, prev?.song.key);
+    const f = stageRhythm(stage), song = B ? B.song : makeSong(f, Math.random, prev?.song.key);
     const spb = B ? B.spb : 60 / song.bpm;
     // 단계가 오를 때: 0.3초 + 새 단계 음악만 먼저 들려줌(17장, 11/27 사용자 확정: 일반→희귀 4박 · 희귀→전설 8박 — 예전 2박), "무겁다!"는 짧게 겹침
     const lead = stage === 0 ? 0.5 : 0.3, intro = stage === 2 ? 8 : 4;
@@ -303,8 +320,8 @@ export function createFishing(opt) {
     }
     // g: 이번 패턴에서 secs초 안에 나오는 노트 수(N)를 세어, N번 맞추면 거리가 g만큼 남게 → 다음이 마지막 큰 노트
     const R = S.R;
-    while (!R.queue.length || R.queue[R.queue.length - 1].beat * spb < secs) { for (const x of makePhrase(R.song)) R.queue.push({ beat: R.phrases * 16 + x }); R.phrases++; }
-    const N = Math.max(3, R.queue.filter((q) => q.beat * spb < secs).length);
+    while (!R.queue.length || R.queue[R.queue.length - 1].beat * spb < secs) pushPhrase(R);
+    const N = Math.max(3, R.queue.filter((q) => q.beat * spb < secs).reduce((a, q) => a + (q.len ? 2 : 1), 0)); // 긴 노트는 시작·끝 두 번 판정
     R.g = dist / (N + 1);
     fillQueue();
     // 맞출 때 물 위로 살짝 튀는 물고기 = 아직 무슨 물고기인지 모르게 검은 그림자. 단계가 오를수록 크게
@@ -337,10 +354,13 @@ export function createFishing(opt) {
   const heatLayers = (h) => HEAT_AT.filter((x) => h >= x).length;
   function heatAdd(R, p) { R.heat = Math.min(16, R.heat + (p ? 1.5 : 1)); }
   function heatMiss(R) { const l = heatLayers(R.heat); R.heat = l >= 2 ? HEAT_AT[l - 2] : 0; }
+  function pushPhrase(R) { for (const x of makePhrase(R.song)) R.queue.push({ beat: R.phrases * 16 + x.b, len: x.len }); R.phrases++; }
   function fillQueue() { // 앞으로 2구절치 노트 시각을 늘 준비
     const R = S.R;
-    while (R.queue.length < 12) { for (const x of makePhrase(R.song)) R.queue.push({ beat: R.phrases * 16 + x }); R.phrases++; }
+    while (R.queue.length < 12) pushPhrase(R);
   }
+  // 아직 판정 안 된 횟수 (긴 노트 = 시작 + 끝)
+  const pendingOf = (R) => R.notes.reduce((a, n) => a + (!n.res ? (n.len ? 2 : 1) : n.len && !n.tail ? 1 : 0), 0);
   function tickRhythm(rdt) {
     const R = S.R, rt = rtNow(), spb = R.spb;
     // 음악: 0.25초 앞까지 박마다 미리 걸어 둠 (오디오 시각). 소리가 늦게 들리는 만큼(lag) 먼저 틀어서 들리는 박 = 원이 닿는 순간
@@ -352,13 +372,15 @@ export function createFishing(opt) {
       while (R.queue.length) {
         const q = R.queue[0], t = beatT(q.beat);
         if (t < rt + 0.05) { R.queue.shift(); continue; } // 이미 지난 박(큰 노트를 놓친 뒤)
-        const pending = R.notes.filter((n) => !n.res).length;
+        const pending = pendingOf(R);
         const fin = R.dist - R.g * pending <= R.g * 1.02;
         const appr = (fin ? 3 : 2) * spb;
         if (t - appr > rt) break;
         R.queue.shift();
-        const n = { t, beat: q.beat, appr, res: null, fin };
+        const len = fin ? 0 : q.len || 0; // 마지막 큰 노트는 늘 '톡'
+        const n = { t, beat: q.beat, appr, res: null, fin, len, tEnd: len ? beatT(q.beat + len) : 0, tail: null };
         R.notes.push(n);
+        if (len && !R.holdTip) { R.holdTip = true; say('꾹 누르고 바깥 원에서 떼기!', { sx: 0.5, sy: 0.3, size: 26, color: '#d9c2ff', life: spb * 3, rise: 0 }); }
         if (fin) { R.fin = n; say('마지막!', { sx: 0.5, sy: 0.4, size: 40, color: '#ffd23a', life: spb * 2, rise: 0, shake: 2 }); break; }
       }
     }
@@ -380,7 +402,8 @@ export function createFishing(opt) {
     R.heatL = hl; R.heatV = (R.heatV || 0) + (hl - (R.heatV || 0)) * Math.min(1, rdt * (hl > (R.heatV || 0) ? 6 : 2.5)); // 오를 땐 빨리, 식을 땐 천천히
     R.heatFlash = Math.max(0, (R.heatFlash || 0) - rdt / 0.6);
     for (const n of R.notes) if (!n.res && rt > n.t + TUNE.noteG) noteResult(n, 'Miss');
-    R.notes = R.notes.filter((n) => !n.res || rt - n.at < 0.5);
+    if (R.hold && rt > R.hold.tEnd + TUNE.noteG) tailResult(R.hold, 'Good', TUNE.noteG); // 끝 원을 지나도 꾹 — 늦게 뗀 걸로 (Good)
+    R.notes = R.notes.filter((n) => !n.res || (n.len && !n.tail) || rt - n.at < 0.5);
     // 손맛 연출 줄어들기
     R.bump = Math.max(0, R.bump - rdt * 8); R.tilt *= 1 - Math.min(1, rdt * 4); R.reel *= 1 - Math.min(1, rdt * 3); R.slack = Math.max(0, R.slack - rdt * 1.5);
     if (R.burst) { R.burst.t += rdt; if (R.burst.t > 0.5) R.burst = null; }
@@ -395,6 +418,19 @@ export function createFishing(opt) {
     if (!near || bd > 0.25) { snd.tap(); return; } // 노트가 멀면 무시 (마구 눌러도 손해·이득 없음) — 작은 '톡'만
     noteResult(near, bd <= TUNE.noteP ? 'Perfect' : bd <= TUNE.noteG ? 'Good' : 'Miss', rt - near.t);
   }
+  // 발라드 긴 노트(13-3): 시작을 맞추면 꾹 누르는 중(R.hold) → 끝 원에서 떼면 한 번 더 판정. 너무 일찍 떼면 Miss
+  function releaseNote() {
+    const R = S.R; if (!R || !R.hold) return;
+    const d = rtNow() - R.hold.tEnd, a = Math.abs(d);
+    tailResult(R.hold, a <= TUNE.noteP ? 'Perfect' : a <= TUNE.noteG ? 'Good' : 'Miss', d);
+  }
+  function tailResult(n, res, d) {
+    const R = S.R;
+    R.hold = null; n.tail = res;
+    const tn = { t: n.tEnd, beat: n.beat + n.len, appr: n.appr, res: null, fin: false, len: 0, tailOf: n };
+    R.notes.push(tn);
+    noteResult(tn, res, d);
+  }
   // d = 누른 시각 − 노트 시각(초, 음수 = 빨리). Perfect가 아니면 '빨라요/늦어요'를 작게 알려 줌 (안 누르고 지나간 놓침은 없음)
   function noteResult(n, res, d = null) {
     const R = S.R;
@@ -403,6 +439,7 @@ export function createFishing(opt) {
     emit({ k: 'note', res }); // 고양이(cats.md 3b)가 Perfect '냥!' · 놓치면 귀 접힘
     const y = seaHeight(S.bob.x, S.bob.z, S.now);
     if (n.fin) R.fin = null;
+    if (res === 'Miss' && n.len) n.tail = 'skip'; // 긴 노트 시작을 놓치면 끝은 판정 안 함 (한 번만 놓침)
     if (res === 'Miss') {
       // 놓침: 릴이 '지이익' 거꾸로 · 줄이 늘어짐 · 화면이 살짝 기울었다 돌아옴
       R.dist = Math.min(100, R.dist + R.m); R.misses++; R.pcombo = 0; heatMiss(R);
@@ -413,9 +450,11 @@ export function createFishing(opt) {
       return;
     }
     const p = res === 'Perfect';
-    R.hits++; if (p) R.perfects++; heatAdd(R, p);
+    R.hits++; if (p) R.perfects++; heatAdd(R, p); BEAT.hit = 1; // 박자 친구들(13-3): 재즈 물개가 몸을 흔듦
     R.pcombo = p ? R.pcombo + 1 : 0; if (p && R.pcombo >= 2) n.combo = R.pcombo; // Perfect 연속: '×3' 글자
-    playMelody(R.song, n.beat, p); // 내가 누른 소리가 멜로디가 됨
+    if (n.tailOf) playRelease(R.song, n.beat, p); // 긴 노트 끝
+    else playMelody(R.song, n.beat, p, Math.random, n.len ? n.tEnd - n.t : 0); // 내가 누른 소리가 멜로디가 됨 (긴 노트는 음이 이어짐)
+    if (n.len) R.hold = n;
     if (n.fin) { // 마지막 큰 노트: 크게 당겨 바로 잡음 (아직 더 높은 등급이면 "무겁다!" → 다음 단계)
       if (S.stage < stageOf(S.fish)) return stageUp();
       R.dist = 0; playFinish(R.song);
@@ -463,10 +502,12 @@ export function createFishing(opt) {
   function tickLand() {
     const L = S.land, M = S.model;
     const k = clamp(S.t / L.T.stamp, 0, 1), e = 1 - (1 - k) ** 3;
-    const to = new THREE.Vector3(S.standX - 0.3, DECK + 1.9 + Math.max(0, L.sc - 1) * 0.25, S.standZ + 1.6 + Math.max(0, L.sc - 1) * 0.6); // 큰 놈은 조금 멀리(화면에 다 들어오게)
+    const [tx, tz] = at(0.3, 1.6 + Math.max(0, L.sc - 1) * 0.6); // 큰 놈은 조금 멀리(화면에 다 들어오게)
+    const to = new THREE.Vector3(tx, DECK + 1.9 + Math.max(0, L.sc - 1) * 0.25, tz);
     M.position.lerpVectors(L.from, to, e); M.position.y += Math.sin(k * Math.PI) * (2.2 + L.sc * 0.6);
     if (k >= 1 && L.tier) M.position.y += Math.sin(S.t * 9) * 0.04 * L.sc; // 큰 놈은 들고 있어도 퍼덕
     M.rotation.set(Math.sin(S.t * 25) * 0.25 * (1 - k), M.userData.faceZ || S.fish.kind !== 'fish' ? Math.PI + 0.3 : Math.PI / 2 + 0.5, Math.sin(S.t * 18) * 0.4 * (1 - k));
+    turnToSea(M);
     M.userData.anim?.(S.now);
     if (!L.stamped && S.t > L.T.stamp) {
       L.stamped = true;
@@ -480,12 +521,16 @@ export function createFishing(opt) {
   }
   function finishCatch() {
     const c = S.fish, R = S.R;
+    // ⭐ 품질 별(7장·13-1 ①): 줄다리기 정확도 → 별 0~3 → 횟집 값 배율. 물고기만 (잡동사니·탁구채는 별 없음)
+    const goods = R.hits - R.perfects, notes = R.hits + R.misses;
+    const q = c.kind === 'fish' ? qualityOf(R.perfects, goods, R.misses) : null;
+    const acc = notes ? Math.round(((R.perfects + goods / 2) / notes) * 100) : 100;
     let r = {};
     if (c.kind === 'paddle') { if (!c.dup && !isOn()) addPaddle(c.id); } // 로그인 안 했으면 가진 척만 (로그인: 서버가 옷장에 넣거나 조각 30개)
     else r = recordCatch(c, S.size.cm);
     if (S.castId) { // 서버에 알림 → 코인·업적이 오면 결과 카드에 더함
       const id = S.castId; S.castId = null;
-      fishFinish(id, true, S.grade === 'Perfect').then((x) => {
+      fishFinish(id, true, S.grade === 'Perfect', q).then((x) => {
         if (!S.result?.ok || S.result.c !== c) return;
         if (x.status !== 'ok') { S.result.srvNote = x.status === 'too_fast' ? '너무 빨라서 인정 안 됨' : '서버 기록 실패'; return; }
         Object.assign(S.result, { first: x.first, rec: x.rec, best: x.best, coins: x.coins, bonus: x.bonus, capped: x.capped, pieces: x.pieces, bagged: x.bagged, sold: x.sold, bagN: Array.isArray(x.bag) ? x.bag.reduce((a, b) => a + b.n, 0) : null });
@@ -496,7 +541,7 @@ export function createFishing(opt) {
     }
     const img = c.kind === 'paddle' ? Object.assign(new Image(), { src: paddleImage(ITEM[c.id], 180) }) : modelImage(c.id);
     S.model.visible = false; S.bobLanded = false;
-    S.result = { ok: true, c, img, cm: S.size.cm, big: c.kind === 'fish' && S.size.s >= BIG_CM, tier: c.kind === 'fish' ? sizeTier(S.size.s) : null, times: c.kind === 'fish' ? Math.round(S.size.s / 5) / 10 : 0, grade: S.grade, calm: S.calm, ...r, perfects: R.perfects, hits: R.hits, misses: R.misses, near: S.near };
+    S.result = { ok: true, c, img, cm: S.size.cm, big: c.kind === 'fish' && S.size.s >= BIG_CM, tier: c.kind === 'fish' ? sizeTier(S.size.s) : null, times: c.kind === 'fish' ? Math.round(S.size.s / 5) / 10 : 0, grade: S.grade, calm: S.calm, ...r, perfects: R.perfects, hits: R.hits, misses: R.misses, near: S.near, q, qx: q == null ? null : QUAL_X[q] / 10, acc };
     emit({ k: 'catch', c, cm: S.size.cm, grade: S.grade });
     setMode('result');
   }
@@ -536,13 +581,14 @@ export function createFishing(opt) {
     S.chargeV += ((S.charge ? S.power : 0) - S.chargeV) * Math.min(1, rdt * (S.charge ? 10 : 6)); // 기 모으기 연출(확대·붉어짐) — 떼면 빨리 풀림
     if (S.B) tickBeatClock(rdt);
     me.group.position.set(S.standX, DECK, S.standZ);
+    me.group.rotation.y = Math.PI + head(); // 던지는 쪽을 봄 (광장에서 처음 돌아서는 동안은 ui/fishing.js가 덮어씀)
     me.setOpacity(S.mode === 'ready' ? 1 : 0.4, 1); // 낚시하는 동안 내 캐릭터 반투명 (내 화면에서만, 사용자 요청)
     if (S.R) S.R.rt = rtNow();
     if (S.mode === 'ready' && !S.charge) S.power = Math.max(0, S.power - rdt * 0.8);
 
     // 기포 (모두가 같은 곳 — 시각으로 정함)
     S.bubbles = activeBubbles(clock() / 1000, TUNE.bubbles); // 서버 시각에 맞춘 시계 (모든 PC가 같은 기포)
-    for (const b of S.bubbles) if (!S.seenBubbles.has(b.id)) { S.seenBubbles.add(b.id); S.bubbleNote = { t: 0 }; }
+    for (const b of S.bubbles) if (!S.seenBubbles.has(b.id)) { S.seenBubbles.add(b.id); S.bubbleNote = { t: 0, genre: b.genre, mine: b.genre === standGenre(S.standX, S.standZ) }; }
     if (S.bubbleNote) { S.bubbleNote.t += rdt; if (S.bubbleNote.t > 3) S.bubbleNote = null; }
     bubbleFx.update(S.bubbles, S.now, rdt, seaHeight);
 
@@ -560,7 +606,8 @@ export function createFishing(opt) {
     if (S.mode === 'fight' && S.R) {
       const R = S.R, k = clamp(R.dist / 60, 0.06, 1.5);
       const L0 = S.cast.to;
-      const tx = S.standX + (L0.x - S.standX) * k + R.side * 0.6 * k, tz = S.standZ + 1.4 + (L0.z - S.standZ - 1.4) * k;
+      const [sx, sz] = at(0, 1.4), [ox, oz] = at(-R.side * 0.6 * k, 0); // 좌우로 휙 = 내 왼쪽·오른쪽
+      const tx = sx + (L0.x - sx) * k + ox - S.standX, tz = sz + (L0.z - sz) * k + oz - S.standZ;
       S.bob.x += (tx - S.bob.x) * Math.min(1, rdt * 6); S.bob.z += (tz - S.bob.z) * Math.min(1, rdt * 6);
     }
     // 찌: 물결 + 떨림(스프링) + 진짜는 쏙 잠김
@@ -591,11 +638,14 @@ export function createFishing(opt) {
       if (k < 1) {
         S.model.position.set(S.bob.x, seaHeight(S.bob.x, S.bob.z, S.now) - 0.2 + Math.sin(k * Math.PI) * S.hop.h, S.bob.z);
         S.model.rotation.set(0, Math.PI / 2 + (S.R ? S.R.side : 1) * 0.6, (0.5 - k) * 1.4);
+        turnToSea(S.model);
       } else S.hop = null;
     }
     // 주변 박자 (시안 ⚙️ — 켠 것만)
     if (S.mode !== 'fight' && !S.B) BEAT.on = false;
     BEAT.pulse = Math.max(0, BEAT.pulse - rdt / (BEAT.spb * 0.5));
+    BEAT.hit = Math.max(0, BEAT.hit - rdt / (BEAT.spb * 4)); // 맞추고 4박쯤 지나면 멈춤
+    BEAT.genre = standGenre(S.standX, S.standZ); // 박자 친구들은 내 자리 장르 것만 춤 (13-3)
     Object.assign(BEAT.fx, { sea: !!TUNE.bSea, pier: !!TUNE.bPier, body: !!TUNE.bBody });
     beatFx.update(rdt, { bob: S.bob, now: S.now, me, mode: S.mode });
     me.group.updateMatrixWorld(true);
@@ -628,21 +678,21 @@ export function createFishing(opt) {
   // ── 카메라: 어깨 높이 (사용자 확정 11/25)
   function placeCamera() {
     const pull = S.mode === 'land' && S.land ? S.land.pull * clamp(S.t / 0.8, 0, 1) : 0; // 큰 놈을 낚으면 카메라가 물러남
-    const back = S.standZ - 3.0 - pull, cz = Math.max(PIER.z0 + 0.4, back); // 판 뒤쪽에 서면 카메라가 절벽 안으로 안 가게 (대신 조금 높이)
-    camera.position.set(S.standX + 0.95 + pull * 0.3, DECK + 2.15 + pull * 0.55 + (cz - back) * 0.7, cz);
+    const h = head(), [bx, back] = at(-(0.95 + pull * 0.3), -3.0 - pull, h), cz = Math.max(PIER.z0 + 0.4, back); // 판 뒤쪽에 서면 카메라가 절벽 안으로 안 가게 (대신 조금 높이)
+    camera.position.set(bx, DECK + 2.15 + pull * 0.55 + (cz - back) * 0.7, cz);
     if (S.shake > 0) { camera.position.x += (Math.random() - 0.5) * S.shake * 0.012; camera.position.y += (Math.random() - 0.5) * S.shake * 0.012; }
     // 단계 카메라 (11/26 사용자 확정): 희귀 단계 = 확대 + 오른쪽으로 약간 기울기, 전설 단계 = 더 확대 + 반대로 더 기울기. 확대할 때 찌 쪽을 봄
     const cs = [0, 0.6, 1, 1.5][TUNE.cam ?? 2], k = S.camK * cs;
-    const lx = S.standX - 0.4, lz = S.mode === 'land' ? S.standZ + 7 + pull : S.standZ + 11, toBob = Math.min(1, k) * 0.35;
+    const [lx, lz] = at(0.4, S.mode === 'land' ? 7 + pull : 11, h), toBob = Math.min(1, k) * 0.35;
     S.camLook.set(lx + (S.bob.x - lx) * toBob, SEA_Y + 0.4 + pull * 1.3, lz + (S.bob.z - lz) * toBob); // 광장 카메라와 이어 붙일 때도 씀
     camera.lookAt(S.camLook);
     const roll = S.camK <= 1 ? 0.052 * S.camK : 0.052 - 0.157 * (S.camK - 1); // 0° → 3° → −6°
-    // 맞추면 순간 확대(bump) · 놓치면 살짝 기울기(tilt) · 박자마다 살짝 다가가는 '두근'(마디 첫 박은 더 세게, 단계가 오를수록 조금 더)
+    // 맞추면 순간 확대(bump) · 놓치면 살짝 기울기(tilt) · 박자마다 살짝 다가가는 '두근'(11/28 멀미 때문에 약 40% 줄임)(마디 첫 박은 더 세게, 단계가 오를수록 조금 더)
     const R = S.mode === 'fight' ? S.R : null;
     camera.rotateZ((R ? R.tilt * 0.035 : 0) + roll * cs);
-    const beat = R ? R.pulse * R.pulse * R.pulseAmp * (0.012 + S.stage * 0.004) * cs : 0;
+    const beat = R ? R.pulse * R.pulse * R.pulseAmp * (0.007 + S.stage * 0.0025) * cs : 0;
     // 기 모으기(17장): 누를수록 확대(최대 약 8%) + 박마다 두근(모을수록 세게) · 기다리는 동안은 아주 살짝
-    const pre = S.B ? S.B.pulse * S.B.pulse * (S.charge ? 0.008 + S.chargeV * 0.012 : 0.005) * cs : 0;
+    const pre = S.B ? S.B.pulse * S.B.pulse * (S.charge ? 0.005 + S.chargeV * 0.007 : 0.003) * cs : 0;
     const fov = (innerWidth < (opt.viewH?.() || innerHeight) ? 72 : 55) * (1 - (R ? R.bump : 0) * 0.025) * (1 - k * 0.045) * (1 - beat) * (1 - S.chargeV * 0.08) * (1 - pre);
     if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
   }
