@@ -9,6 +9,7 @@
 // - 정해진 채팅: 문구 번호만 보낸다({k:'say', id, c}), 한 사람 2초에 한 번, 머리 위 말풍선 약 3초.
 // - 최대 40명 (41번째부터는 '광장이 꽉 찼어요' → 혼자 광장, 30초 뒤 다시 시도).
 import { account, myEquip, myTitle } from '../account.js';
+import { autoUpdates } from './login.js';
 import { titleText } from '../achievements.js';
 import { initAudio, playUI } from '../audio.js';
 import { PLAZA } from '../arena-plaza.js';
@@ -835,6 +836,7 @@ export function plazaFrame(now) {
   view.update(now, myId);
   const walking = pz.route.length > 0 || Math.hypot(p[0] - pz.myW.to[0], p[1] - pz.myW.to[1]) > 0.05;
   for (const a of addons()) a.frame?.(now, p, walking);
+  autoUpdates();
   sky ||= createPlazaSky(world);
   sky.update(now);
   gachaFrame(now);
