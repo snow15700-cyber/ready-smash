@@ -1,4 +1,4 @@
-/* 🏓 '준비하시고, 스매시!' 탁구 계정 잇기 (ready-smash docs/dev/commute.md 6장 — 2-1 코인 · 2-2 차·반려동물)
+/* 🏓 '준비하시고, 스매시!' 탁구 계정 잇기 (ready-smash docs/dev/commute.md 6장 — 2-1 코인 · 2-2 차·반려동물 · 2-4 랭킹·명예의 전당)
    광장 🚗 주차장의 덮개(iframe) 안에서 열리면, 탁구 광장 페이지(window.parent)의 smashCommute로 탁구 계정·서버를 부른다.
    (같은 주소라 바로 닿음 · /until09/를 따로 열면 탁구 계정과 안 이어짐 = 손님)
    · 판 시작 → 서버 판 번호 · 판 끝 → 서버가 버틴 초를 확인해 탁구 코인 (2초에 1, 60초까지 = 최대 30, 하루 1000까지)
@@ -38,6 +38,15 @@
             userData.petNames = Object.assign({}, save.names || {});
             userData.petTime = Object.assign({}, save.time || {});
             S.st = save.st || null;
+            // 54(2-4): 코스별 최고 기록·무한 최고·무한모드 열림(= 서버의 클리어)도 서버 값으로
+            if (save.best && userData.best) {
+                ['morning', 'evening', 'night'].forEach(k => {
+                    const cleared = (save.clears || []).includes(k);
+                    userData.best[k] = Math.max(Number(save.best[k]) || 0, cleared ? 60 : 0);
+                    userData.endlessBest[k] = Number((save.eb || {})[k]) || 0;
+                    userData.fameDone[k] = userData.fameDone[k] && cleared;
+                });
+            }
         }
         if (!quiet) saveData();
     };
@@ -115,9 +124,16 @@
         r.p = Promise.resolve(api.start(course, mode, car, pet || null)).then(x => (r.id = x && x.status === 'ok' ? x.run : null)).catch(() => null);
     };
 
+    // 54(2-4): 🏆 랭킹·명예의 전당은 탁구 서버 (손님도 보기는 됨 · /until09/를 따로 열면 못 봄)
+    S.fin = Promise.resolve(null);   // 마지막 판 정산 결과 (랭킹은 이게 끝난 뒤에 불러옴)
+    S.board = course => api ? Promise.resolve(api.board(course)) : Promise.reject(new Error('standalone'));
+    S.fameJoin = (course, name) => api && S.acct ? Promise.resolve(api.fameJoin(course, name)) : Promise.resolve({ status: 'guest' });
+    S.fameRename = (course, name) => api && S.acct ? Promise.resolve(api.fameRename(course, name)) : Promise.resolve({ status: 'guest' });
+
     // 판 끝 (결과 화면): 서버 정산을 기다려 '🏓 탁구 코인' 줄에 보여 줌 · 이번 판 점프·감속·새 대사 수도 같이 (서버가 판마다 상한)
     S.finish = function (secs) {
         const r = S.run; S.run = null;
+        S.fin = Promise.resolve(null);
         const row = document.getElementById('smashCoin');
         const show = (h, cls) => { if (row) { row.innerHTML = h; row.className = 'font-bold ' + (cls || 'text-gray-400'); } };
         if (!api) { show('광장 주차장에서 열면 받아요'); return; }
@@ -126,7 +142,8 @@
         const st = userData.stats || {};
         const stat = { j: Math.max(0, (st.jumps || 0) - r.j), sl: Math.max(0, (st.slows || 0) - r.sl), q: Math.max(0, (st.quotes || []).length - r.q) };
         show('계산 중…');
-        r.p.then(id => (id ? call('finish', id, secs, stat) : null)).then(x => {
+        S.fin = r.p.then(id => (id ? call('finish', id, secs, stat) : null)).catch(() => null);
+        S.fin.then(x => {
             if (!x || (x.status !== 'ok' && x.status !== 'done')) { show('받지 못했어요 (연결 확인)'); return; }
             if (x.status === 'ok' && x.capped && !x.coins) show(`오늘 한도(${x.day_max})를 다 받았어요`, 'text-amber-300');
             else show(`+${x.coins} 🪙${x.day_max ? ` <span class="text-gray-400 font-normal">(오늘 ${x.day_coins}/${x.day_max})</span>` : ''}`, 'text-yellow-300');

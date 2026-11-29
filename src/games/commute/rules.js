@@ -40,3 +40,14 @@ export function cmSaveAch(sv) {
   if (sv.pets.length >= 6) ok.push('cm_pets');
   return ok;
 }
+
+// 54 랭킹·명예의 전당 (2-4) — 서버 supabase/54_commute_rank.sql과 같게
+// 명예의 전당 이름: 2~10자, 한글·영문·숫자·공백·_.- 만, 기본 금칙어 (09시 원래 규칙) → 통과하면 다듬은 이름, 아니면 null
+const CM_BAD = ['시발', '씨발', 'ㅅㅂ', '병신', 'ㅂㅅ', '좆', '존나', '개새', '새끼', '미친놈', '미친년', '지랄', '닥쳐', '꺼져', '섹스', '보지', '자지', 'fuck', 'shit', 'bitch', 'sex', 'admin', '운영자', '관리자'];
+export function cmFameName(raw) {
+  const n = String(raw || '').trim().replace(/\s+/g, ' ');
+  if (n.length < 2 || n.length > 10 || !/^[가-힣A-Za-z0-9 _.\-]+$/.test(n)) return null;
+  const flat = n.toLowerCase().replace(/[\s_.\-0-9]/g, '');
+  return CM_BAD.some((w) => flat.includes(w)) ? null : n;
+}
+export const CM_RENAME_MS = 30 * 60e3; // 이름을 남긴 뒤·무한 신기록 뒤 30분 동안 이름 바꾸기

@@ -443,3 +443,17 @@ export async function commutePet(what, pet, name = null) {
   if (!account.loggedIn) return { status: 'guest' };
   return takeCm(await call('pingpong_commute_pet', { p_token: token(), p_do: what, p_pet: pet ?? null, p_name: name }));
 }
+// 54 🏆 09시 랭킹·명예의 전당 (commute.md 6장 2-4) — 코스 하나의 TOP 10 · 명예의 전당 · 내 순위 (손님도 볼 수 있음)
+export async function commuteBoard(course) {
+  const r = await call('pingpong_commute_board', { p_token: account.loggedIn ? token() : null, p_course: course });
+  return r && r.status === 'ok' ? r : null;
+}
+// 명예의 전당 이름 남기기 { status: ok | exists | not_cleared | bad_name } · 바꾸기 { status: ok | late | bad_name }
+export async function commuteFameJoin(course, name) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return call('pingpong_commute_fame_join', { p_token: token(), p_course: course, p_name: name });
+}
+export async function commuteFameRename(course, name) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return call('pingpong_commute_fame_rename', { p_token: token(), p_course: course, p_name: name });
+}

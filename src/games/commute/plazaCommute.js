@@ -5,7 +5,7 @@
 //  · 09시 게임 코드는 탁구 코드와 안 섞음(three r128 그대로, /until09/ 주소로 따로 열어도 됨)
 //  · 2-1(commute.md 6장): 덮개 안의 09시 게임이 window.parent.smashCommute로 탁구 계정·코인 서버를 부름 (같은 주소라 바로 닿음)
 import * as THREE from 'three';
-import { account, commuteMe, commuteStart, commuteFinish, commuteGacha, commuteAdopt, commutePet } from '../../account.js';
+import { account, commuteMe, commuteStart, commuteFinish, commuteGacha, commuteAdopt, commutePet, commuteBoard, commuteFameJoin, commuteFameRename } from '../../account.js';
 import { renderMe } from '../../ui/login.js';
 import { gotAch } from '../../ui/titles.js';
 import { ACH } from '../../achievements.js';
@@ -132,6 +132,10 @@ window.smashCommute = {
   async gacha() { const r = await commuteGacha(); return { ...coinsChanged(r), ach: withAch(r.ach) }; },
   async adopt(pet) { const r = await commuteAdopt(pet); return { ...coinsChanged(r), ach: withAch(r.ach) }; },
   async pet(what, pet, name) { return plain(await commutePet(what, pet, name)); },
+  // 54: 🏆 랭킹·명예의 전당 (탁구 서버) — 손님도 보기는 됨
+  async board(course) { return plain(await commuteBoard(course)); },
+  async fameJoin(course, name) { return plain(await commuteFameJoin(course, name)); },
+  async fameRename(course, name) { return plain(await commuteFameRename(course, name)); },
 };
 // 다른 사람이 보낸 소식 → '🚗 ○○님이 퇴근길을 처음 클리어했어요!' · '⏰ ○○님 출근길 무한모드 98.3초 신기록!'
 const lastNews = new Map();

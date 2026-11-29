@@ -620,6 +620,10 @@ html.lite-glass .gx.howto-pop, html.lite-glass .gx.screen { backdrop-filter: non
 .rank-desc { margin: -2px 0 0; text-align: center; font-size: 13px; color: var(--muted); }
 .rank-desc .rank-sub { font: inherit; font-size: 12px; padding: 3px 10px; border-radius: 99px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.08); color: inherit; cursor: pointer; }
 .rank-desc .rank-sub.on { background: #FF8A1F; border-color: #FF8A1F; color: #fff; }
+/* 🚗 09시 탭: 코스 줄 · 명예의 전당/TOP 10 줄 · 작은 설명 (commute.md 6장 2-4) */
+.rank-desc .cm-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 6px; }
+.rank-desc .cm-hint { display: block; font-size: 11.5px; opacity: .8; }
+.cm-tag { font-size: .78em; opacity: .6; font-weight: 400; margin-left: 1px; }
 
 .podium { display: flex; align-items: flex-end; justify-content: center; gap: 8px; padding-top: 6px; }
 .pod { flex: 1; max-width: 150px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; animation: rise .45s ease-out backwards; }
