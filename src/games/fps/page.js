@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { TUNE, shotOf } from './tune.js';
 import { BG, buildMap } from './map.js';
 import { makeDummies } from './dummies.js';
-import { makeGun } from './gun.js';
+import { makeGun, springStep } from './gun.js';
 import * as S from './sound.js';
 
 const params = new URLSearchParams(location.search);
@@ -14,7 +14,7 @@ const overlay = document.getElementById('overlay'), panel = document.getElementB
 
 // ── 설정 (이 기기에 저장) ──
 const SAVE = 'fps-draft-opt';
-const opt = Object.assign({ sens: 1, move: true, teams: true, vol: 0.7, zoom: 2, vig: true }, (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || {}; } catch { return {}; } })());
+const opt = Object.assign({ sens: 1, move: true, teams: true, vol: 0.7, zoom: 3, vig: true, recoil: 2 }, (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || {}; } catch { return {}; } })());
 const saveOpt = () => { try { localStorage.setItem(SAVE, JSON.stringify(opt)); } catch { /* 저장 못 해도 괜찮음 */ } };
 
 // ── 3D ──
@@ -37,7 +37,7 @@ await document.fonts.load('40px Jua').catch(() => {});
 const me = {
   pos: new THREE.Vector3(Number(params.get('x') ?? 0), 0, Number(params.get('z') ?? 18)),
   vel: new THREE.Vector3(), yaw: Number(params.get('yaw') ?? 0), pitch: Number(params.get('pitch') ?? 0),
-  ground: true, dashT: 0, dashCool: 0, dashDir: new THREE.Vector3(), fireCool: 0, charge: -1, stepT: 0, bob: 0, shake: 0, fovK: 0, zoomIn: 0, zoomOut: 0, snap: 0, vig: 0,
+  ground: true, dashT: 0, dashCool: 0, dashDir: new THREE.Vector3(), fireCool: 0, charge: -1, stepT: 0, bob: 0, shake: 0, fovK: 0, zoomIn: 0, zoomOut: 0, snap: 0, vig: 0, kick: 0, kickV: 0, full: false,
 };
 const keys = new Set();
 let locked = false;
@@ -109,7 +109,8 @@ function dash() {
 function placeCamera(shake) {
   camera.position.set(me.pos.x, me.pos.y + TUNE.eye, me.pos.z);
   const s = shake ? me.shake : 0;
-  camera.rotation.set(me.pitch + (Math.random() - 0.5) * s, me.yaw + (Math.random() - 0.5) * s, 0);
+  // kick = 반동으로 화면만 위로 (겨누는 곳은 그대로)
+  camera.rotation.set(me.pitch + (shake ? me.kick : 0) + (Math.random() - 0.5) * s, me.yaw + (Math.random() - 0.5) * s, 0);
   camera.updateMatrixWorld();
 }
 
@@ -176,11 +177,23 @@ function hitDummy(d, b) {
     feed.unshift({ t: now, name: d.name, dmg: b.dmg }); feed.length = Math.min(feed.length, 5);
   }
 }
-function leftClick() { if (me.charge >= 0 || me.fireCool > 0) return; me.fireCool = TUNE.shotGap; fire(0); }
-function chargeStart() { if (me.charge < 0) me.charge = 0; }
+const kickS = { x: 0, v: 0 };
+const recoilLv = () => TUNE.recoilLevels[opt.recoil] ?? 1;
+// 반동: 화면 위로 튀기(스프링 '툭') + 무기 밀림 + (차지 샷) 흔들림. k = 차지 정도, 기본 샷은 -1
+function recoil(k) {
+  const R = TUNE.recoil, lv = recoilLv(), c = k < 0 ? 0 : k;
+  const view = k < 0 ? R.shotView : R.shotView + (R.chargeView - R.shotView) * c;
+  me.kickV += THREE.MathUtils.degToRad(view) * lv * R.spring * Math.E;
+  gun.recoil(lv * (k < 0 ? R.shotGun : R.shotGun + (R.chargeGun - R.shotGun) * c), lv * (k < 0 ? R.shotTilt : R.shotTilt + (R.chargeTilt - R.shotTilt) * c));
+  if (k >= 0) me.shake = Math.max(me.shake, R.chargeShake * lv * c);
+}
+function leftClick() { if (me.charge >= 0 || me.fireCool > 0) return; me.fireCool = TUNE.shotGap; fire(0); recoil(-1); S.shot(); }
+function chargeStart() { if (me.charge < 0) { me.charge = 0; me.full = false; S.humStart(); } }
+function chargeCancel() { if (me.charge >= 0) { me.charge = -1; S.humStop(false); } }
 function chargeRelease() {
   if (me.charge < 0) return;
   const k = chargeK(); me.charge = -1; fire(k);
+  S.humStop(true); S.chargeShot(k); recoil(k);
   // 줌아웃: 줌인이 '확' 풀리고(snap) 차지한 만큼 시야가 넓어졌다 돌아옴
   const z = TUNE.zoom, lv = zoomLv();
   me.snap = 1; me.zoomOut = Math.max(me.zoomOut, lv * (z.outMin + (z.out - z.outMin) * k));
@@ -208,7 +221,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') dash();
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
-addEventListener('blur', () => { keys.clear(); me.charge = -1; });
+addEventListener('blur', () => { keys.clear(); chargeCancel(); });
 document.getElementById('start').addEventListener('click', () => lock());
 canvas.addEventListener('mousedown', (e) => {
   if (!locked) return lock();
@@ -234,7 +247,7 @@ function lock() {
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
   overlay.classList.toggle('hide', locked);
-  if (!locked) { me.charge = -1; keys.clear(); } // 멈추면 차지는 취소
+  if (!locked) { chargeCancel(); keys.clear(); } // 멈추면 차지는 취소
   else panel.classList.remove('open');
 });
 
@@ -324,7 +337,11 @@ function frame(ms) {
   now += dt;
   const t = fixedT ?? now;
   me.fireCool = Math.max(0, me.fireCool - dt);
-  if (me.charge >= 0) me.charge += dt; // 10초 넘게 누르고 있어도 꽉 찬 채로
+  if (me.charge >= 0) { // 10초 넘게 누르고 있어도 꽉 찬 채로
+    me.charge += dt; S.humSet(chargeK());
+    if (!me.full && chargeK() >= 1) { me.full = true; S.full(); }
+  }
+  kickS.x = me.kick; kickS.v = me.kickV; springStep(kickS, TUNE.recoil.spring, dt); me.kick = kickS.x; me.kickV = kickS.v; // 반동 스프링
   moveMe(dt);
   moveBalls(dt);
   if (me.dashCool === 0 && !dashReadyPlayed) { S.dashReady(); dashReadyPlayed = true; } if (me.dashCool > 0) dashReadyPlayed = false;
