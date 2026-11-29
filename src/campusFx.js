@@ -6,13 +6,13 @@ import * as THREE from 'three';
 import { canvasTex, glowSprite, std } from './arena-kit.js';
 import { ARMS, LH_BASES, PIER } from './campusLayout.js';
 
-// ── 바다 2단계 시안 (plaza.md 9장, 사용자 확정 11/29 ①②③④, 처음엔 ?sea2=1 일 때만)
+// ── 바다 2단계 (plaza.md 9장, 사용자 확정 11/29 ①②③④, 기본으로 켬 · ?sea2=0 이면 예전 바다)
 //  ① 보는 각도에 따라: 발밑은 맑은 청록, 비스듬히 보이는 먼 바다는 하늘색을 비춤(시간대·날씨 하늘색 그대로)
 //  ② 윤슬: 해(밤엔 달) 쪽 바다에 반짝이는 빛 길
 //  ③ 얕은 곳 옥색 + 기슭 하얀 거품 줄: 섬·선착장·양쪽 팔·등대 받침 둘레 (네모 6개까지 거리 계산)
 //  ④ 잔물결 무늬: 작은 물결 그림 2장이 다른 방향으로 흘러감 (멀리는 흐리게 — 반짝임 깨짐 막기)
 //  모두 바다 판의 칸 계산(셰이더)만 — 그리기 횟수·자바스크립트 부담 그대로. 진짜 반사는 안 씀(노트북에 무거움)
-export const SEA2 = new URLSearchParams(location.search).get('sea2') === '1';
+export const SEA2 = new URLSearchParams(location.search).get('sea2') !== '0'; // 기본으로 켬 (사용자 확정 11/29 '너무 이쁘다'), ?sea2=0 이면 예전 바다
 // plazaSky.js가 매 프레임 채움
 export const SEA_U = {
   uSkyTop: { value: new THREE.Color('#4b8fd8') }, uSkyHor: { value: new THREE.Color('#cfe8ff') },
