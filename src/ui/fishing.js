@@ -16,6 +16,7 @@ import { hud as toastHud } from './hud.js';
 import { curScreen } from './screen.js';
 import { renderMe } from './login.js';
 import { $, IS_MOBILE, esc, world } from './state.js';
+import { paintSoundBtns } from './soundBtn.js';
 
 const OTHERS_OP = 0.35; // 낚시하는 동안 다른 사람 반투명 (사용자 확정)
 const CHAT_KEEP = 6, CHAT_LIFE = 14; // 화면 옆 채팅: 최근 6줄, 14초
@@ -35,12 +36,14 @@ root.innerHTML = `
   <div id="fish-bar" class="fish-bar hidden">
     <button id="fish-shop" class="hidden" type="button">🍣 횟집</button>
     <button id="fish-cats" class="hidden" type="button">🐱</button>
+    <button id="fish-snd" class="snd-btn" type="button">🔊</button>
     <button id="fish-sync" type="button" title="박자 맞추기">🎵</button>
     <button id="fish-dex" type="button">📖 도감</button>
     <button id="fish-stop" type="button">그만하기</button>
   </div>
   <div id="fish-chat" class="fish-chat hidden"></div>`;
 ($('lobby') || document.body).appendChild(root);
+paintSoundBtns(); // 🔊 단추 그림 (soundBtn.js)
 const hudCv = $('fish-hud'), hg = hudCv.getContext('2d');
 const css = document.createElement('style');
 css.textContent = `

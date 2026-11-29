@@ -1,4 +1,5 @@
 // Web Audio API로 탁구 소리를 실시간 합성 (녹음 파일 없이)
+import { onVolume } from './volume.js';
 let ctx = null;
 let master, dryBus, revSend, noiseBuf;
 let echoIn, echoFb, echoLevel = 0; // 몰입 에코 (랠리가 길어질수록 커짐)
@@ -15,7 +16,8 @@ export function initAudio() {
   }
   ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
   master = ctx.createGain();
-  master.gain.value = 0.9;
+  master.gain.value = 0;
+  onVolume((k) => master.gain.setTargetAtTime(0.9 * k, ctx.currentTime, 0.03)); // 🔊·🔉·🔇 단추 (volume.js)
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -10;
   comp.ratio.value = 3;

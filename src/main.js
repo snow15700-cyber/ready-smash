@@ -11,6 +11,7 @@ import './ui/breakPill.js';
 import './ui/missions.js';
 import './ui/freeGacha.js';
 import './ui/plaza.js';
+import './ui/soundBtn.js';
 import { autoLogin, buyItem, equipItem, gacha, myEquip, testCoins } from './account.js';
 import { initAudio, playUI, setEcho, setListener, setQuiet } from './audio.js';
 import { applyLook, arenaOf, ballOf, tableOf } from './items.js';

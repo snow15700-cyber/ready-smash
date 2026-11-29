@@ -1,12 +1,14 @@
 // 낚시 소리 (Web Audio 합성 — 녹음 파일 없음): 잔잔한 파도 · 톡 · 풍덩 · 뽁(가짜가 튀어 오름) · 물보라 · 끊어짐 · 잡음
 import { TUNE } from './data.js';
+import { onVolume, volume } from '../../volume.js';
 
 let ac = null, out = null, noiseBuf = null, sea = null;
 export function initSound() {
   if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
   try {
     ac = new (window.AudioContext || window.webkitAudioContext)();
-    out = ac.createGain(); out.gain.value = TUNE.sound ? 0.8 : 0; out.connect(ac.destination);
+    out = ac.createGain(); out.gain.value = 0; out.connect(ac.destination);
+    onVolume(() => setSoundOn(TUNE.sound)); // 🔊·🔉·🔇 단추 (volume.js)
     noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -23,7 +25,7 @@ export function quietSound() {
   if (!ac) return;
   sea.g.gain.setTargetAtTime(0, ac.currentTime, 0.4);
 }
-export function setSoundOn(on) { if (out) out.gain.setTargetAtTime(on ? 0.8 : 0, ac.currentTime, 0.05); }
+export function setSoundOn(on) { if (out) out.gain.setTargetAtTime(on ? 0.8 * volume() : 0, ac.currentTime, 0.05); }
 
 export const audioCtx = () => ac;
 export function noise(dur, { type = 'bandpass', f = 2000, f2 = null, q = 1, gain = 0.3, at = 0 } = {}) {
