@@ -14,7 +14,7 @@ const overlay = document.getElementById('overlay'), panel = document.getElementB
 
 // ── 설정 (이 기기에 저장) ──
 const SAVE = 'fps-draft-opt';
-const opt = Object.assign({ sens: 1, move: true, teams: true, vol: 0.7 }, (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || {}; } catch { return {}; } })());
+const opt = Object.assign({ sens: 1, move: true, teams: true, vol: 0.7, zoom: 2, vig: true }, (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || {}; } catch { return {}; } })());
 const saveOpt = () => { try { localStorage.setItem(SAVE, JSON.stringify(opt)); } catch { /* 저장 못 해도 괜찮음 */ } };
 
 // ── 3D ──
@@ -37,7 +37,7 @@ await document.fonts.load('40px Jua').catch(() => {});
 const me = {
   pos: new THREE.Vector3(Number(params.get('x') ?? 0), 0, Number(params.get('z') ?? 18)),
   vel: new THREE.Vector3(), yaw: Number(params.get('yaw') ?? 0), pitch: Number(params.get('pitch') ?? 0),
-  ground: true, dashT: 0, dashCool: 0, dashDir: new THREE.Vector3(), fireCool: 0, charge: -1, stepT: 0, bob: 0, shake: 0, fovK: 0,
+  ground: true, dashT: 0, dashCool: 0, dashDir: new THREE.Vector3(), fireCool: 0, charge: -1, stepT: 0, bob: 0, shake: 0, fovK: 0, zoomIn: 0, zoomOut: 0, snap: 0, vig: 0,
 };
 const keys = new Set();
 let locked = false;
@@ -178,7 +178,27 @@ function hitDummy(d, b) {
 }
 function leftClick() { if (me.charge >= 0 || me.fireCool > 0) return; me.fireCool = TUNE.shotGap; fire(0); }
 function chargeStart() { if (me.charge < 0) me.charge = 0; }
-function chargeRelease() { if (me.charge < 0) return; const k = chargeK(); me.charge = -1; fire(k); }
+function chargeRelease() {
+  if (me.charge < 0) return;
+  const k = chargeK(); me.charge = -1; fire(k);
+  // 줌아웃: 줌인이 '확' 풀리고(snap) 차지한 만큼 시야가 넓어졌다 돌아옴
+  const z = TUNE.zoom, lv = zoomLv();
+  me.snap = 1; me.zoomOut = Math.max(me.zoomOut, lv * (z.outMin + (z.out - z.outMin) * k));
+}
+const zoomLv = () => TUNE.zoomLevels[opt.zoom] ?? 1;
+// 차지 줌 (fps.md 11장 ①): 누르는 동안 시야가 좁아짐 → 떼면 확 넓어졌다 돌아옴. 결과 = 기본 시야에 더할 각도(도)
+function updateZoom(dt, t) {
+  const z = TUNE.zoom, lv = zoomLv(), k = me.charge >= 0 ? chargeK() : 0;
+  const target = me.charge >= 0 ? -lv * z.in * Math.pow(k, z.inCurve) : 0;
+  const rate = me.snap > 0 ? z.snap : z.inRate; // 막 뗐을 때는 아주 빨리 풀림 (Esc 취소는 천천히)
+  me.zoomIn += (target - me.zoomIn) * (1 - Math.exp(-dt * rate));
+  if (me.snap > 0 && Math.abs(me.zoomIn) < 0.05) me.snap = 0;
+  me.zoomOut *= Math.exp(-dt * z.back);
+  const pulse = me.charge >= 0 && k >= 1 ? Math.sin(t * 7) * z.pulse * lv : 0; // 꽉 참: 숨쉬듯
+  // 가장자리 어둡게: 차지 정도를 부드럽게 따라감
+  me.vig += ((me.charge >= 0 && opt.vig ? k : 0) - me.vig) * (1 - Math.exp(-dt * (me.charge >= 0 ? 6 : 12)));
+  return me.zoomIn + me.zoomOut + pulse;
+}
 
 // ── 입력 ──
 addEventListener('keydown', (e) => {
@@ -199,7 +219,9 @@ addEventListener('mouseup', (e) => { if (e.button === 2 && locked) chargeRelease
 addEventListener('contextmenu', (e) => e.preventDefault());
 document.addEventListener('mousemove', (e) => {
   if (!locked) return;
-  const k = TUNE.mouse * opt.sens;
+  // 줌인 중엔 확대한 만큼 감도를 낮춤 (TUNE.zoom.sens)
+  const zs = TUNE.zoom.sens ? Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.tan(THREE.MathUtils.degToRad(TUNE.fov / 2)) : 1;
+  const k = TUNE.mouse * opt.sens * Math.min(1, zs);
   me.yaw -= e.movementX * k; me.pitch = THREE.MathUtils.clamp(me.pitch - e.movementY * k, -1.5, 1.5);
   gun.look(e.movementX, e.movementY);
 });
@@ -246,6 +268,13 @@ addEventListener('resize', resize); resize();
 function drawHud() {
   const w = innerWidth, h = innerHeight, cx = w / 2, cy = h / 2;
   hx.clearRect(0, 0, w, h);
+  // 차지 중 화면 가장자리 어둡게 (TUNE.zoom.vignette) — 가운데로 눈이 모이게
+  if (me.vig > 0.01 && TUNE.zoom.vignette > 0) {
+    const R = Math.hypot(cx, cy), a = me.vig * TUNE.zoom.vignette;
+    const g = hx.createRadialGradient(cx, cy, R * (0.62 - me.vig * 0.18), cx, cy, R);
+    g.addColorStop(0, 'rgba(8,6,28,0)'); g.addColorStop(1, `rgba(8,6,28,${a})`);
+    hx.fillStyle = g; hx.fillRect(0, 0, w, h);
+  }
   // 조준점: 가운데 점 + 네 줄 (움직이면 살짝 벌어짐 — 보기만, 쏘는 방향은 늘 정가운데)
   const sp = Math.hypot(me.vel.x, me.vel.z) / TUNE.run, open = 6 + sp * 3 + (me.ground ? 0 : 4);
   hx.fillStyle = '#ffffff'; hx.strokeStyle = 'rgba(0,0,0,0.6)'; hx.lineWidth = 1;
@@ -302,7 +331,7 @@ function frame(ms) {
   me.shake *= Math.exp(-dt * 18);
   me.fovK *= Math.exp(-dt * 5);
   placeCamera(true);
-  camera.fov = TUNE.fov + me.fovK * TUNE.fovKick; camera.updateProjectionMatrix();
+  camera.fov = TUNE.fov + me.fovK * TUNE.fovKick + updateZoom(dt, t); camera.updateProjectionMatrix();
   map.tick(t, dt);
   dummies.tick(t, dt, camera.position, opt.move);
   const spd = Math.hypot(me.vel.x, me.vel.z) / TUNE.run;
