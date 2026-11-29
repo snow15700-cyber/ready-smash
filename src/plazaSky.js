@@ -55,8 +55,8 @@ for (const k of Object.keys(P)) P[k] = { ...LOOK_DEF, ...P[k] };
 //   사용자 확정 11/29: 은은하게, 한낮은 아주 옅게, 밤은 가로등 둘레에만
 const DUST = { night: [0, 1], dawn: [0.5, 0.4], morning: [0.8, 0], noon: [0.3, 0], afternoon: [1, 0], sunset: [1, 0], evening: [0.6, 0.6] };
 for (const k of Object.keys(P)) Object.assign(P[k], { du: DUST[k][0], bu: DUST[k][1] });
-// 처음엔 ?dust=1 일 때만 (사용자 확정 — 시안 확인 뒤 기본으로)
-const DUST_ON = Q.get('dust') === '1';
+// 기본으로 켬 (사용자 확정 11/29 '좋아'), ?dust=0 이면 끔
+const DUST_ON = Q.get('dust') !== '0';
 // B 빛 (분위기 B 이상): 시간대마다 성격이 또렷하게 (1단계 오후 11/29 확정 → 3단계 다른 시간대 11/29)
 //   아침 맑고 상쾌(동쪽 낮은 금빛 해 + 옅은 아침 안개 + 풀빛 땅빛) · 한낮 쨍함(높은 흰 해 + 짙은 파란 하늘 + 또렷한 그림자)
 //   오후 따뜻한 황금빛 · 일몰 진한 주황(아주 낮은 해 + 긴 그림자 + 보랏빛 그늘) · 저녁 보랏빛 푸른 시간 · 밤 푸른 달빛(+ 따뜻한 가로등은 불빛이)
@@ -393,7 +393,7 @@ export function createPlazaSky(world) {
       const cp = world.camera.position;
       rain.update(now, dt, cp, cur.rain);
       snow.update(now, dt, cp, cur.snow);
-      // 떠다니는 먼지 (?dust=1)
+      // 떠다니는 먼지 (?dust=0 이면 끔)
       if (dust) { cur.dustWx = lerpN(cur.dustWx ?? DUST_WX[state.wx], DUST_WX[state.wx], first ? 1 : 1 - Math.exp(-dt * 0.6)); dust.update(now, dt, world.camera, L, cur.dustWx, glowK); }
     },
     dust: () => dust?.amount,
