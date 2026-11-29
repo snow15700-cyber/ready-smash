@@ -178,7 +178,7 @@ window.smashCommute = {
     const d = movePending();
     if (!d) return { status: 'none' };
     const r = await commuteMove('go', d);
-    if (['ok', 'done', 'used', 'already', 'bad'].includes(r.status)) moveDrop();
+    if (['ok', 'used', 'full', 'bad'].includes(r.status)) moveDrop();
     return { ...coinsChanged(r), ach: withAch(r.ach) };
   },
   moveLater() { moveDrop(); },
