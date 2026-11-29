@@ -51,7 +51,7 @@ export function renderMissions() {
     el.classList.remove('hidden');
     el.classList.toggle('folded', folded());
     el.classList.toggle('all', all);
-    if (el.innerHTML !== html) el.innerHTML = html;
+    if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; } // 그린 글을 따로 기억 (이모지가 선 아이콘으로 바뀌어 innerHTML이 달라져도 다시 안 그림)
   });
 }
 

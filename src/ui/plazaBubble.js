@@ -1,5 +1,5 @@
-// 경기장 거품 (docs/dev/plaza.md 16장): 경기 중인 탁구대 둘레 원(7m) 안으로 걸어 들어가면 자동으로 관전 +
-// 광장이 그 경기의 방장 배경으로 바뀐다(불꽃 고리 물결, src/bubbleFx.js). 원(9m) 밖으로 나가면 다시 광장.
+// 경기장 거품 (docs/dev/plaza.md 16장): 경기 중인 탁구대 둘레 원(6m) 안으로 걸어 들어가면 자동으로 관전 +
+// 광장이 그 경기의 방장 배경으로 바뀐다(불꽃 고리 물결, src/bubbleFx.js). 원(8m) 밖으로 나가면 다시 광장.
 // - 선수 부담 0: 그 경기 채널은 듣기만(명단에도 안 들어가고 아무것도 안 보냄). 관전자 수는 관중석 채널 명단으로(선수는 듣기만).
 // - 원 안에서는 광장처럼 걸어 다니며 보고(3인칭 카메라), '🪑 관중석에 앉기'를 누르면 관중석 내 자리 1인칭.
 // - 같은 원 안 관전자끼리는 걷는 모습이 보인다(광장 채널). 응원(박수 등)은 그 사람 머리 위 말풍선.
@@ -87,7 +87,7 @@ function camClamp(me, cam) {
   }
   return Math.max(0.3, k);
 }
-// 벽에 닿아 나감: 다시 9m 밖으로 나갈 때까지 이 경기 거품에 안 들어감
+// 벽에 닿아 나감: 다시 8m 밖으로 나갈 때까지 이 경기 거품에 안 들어감
 export function bubbleLeave() {
   if (bub.phase === 'off') return;
   bub.block = bub.code;
@@ -117,6 +117,51 @@ function fireFront(R, now, on) {
   }
   pa.needsUpdate = true;
   sparks.material.opacity = Math.max(0, 1 - R / 50);
+}
+
+// 관전 범위 테두리 (11/28 사용자 요청): 원 안에서도 어디까지 걸어 다니며 볼 수 있는지 — 들어올 때 본 불꽃 고리와 같은 무늬.
+// 범위 = 벽 네모(walls) ∩ 나가기 원 8m (그 밖을 누르면 광장으로 나감). 세상 원점 = 그 탁구대
+const edge = fireBand(0.96, 1.04, 24);
+edge.rotation.x = 0; edge.visible = false; edge.material.opacity = 0;
+world.scene.add(edge);
+bub.edge = edge; // 점검용
+let edgeOf = null;
+function edgeShape(w) {
+  if (edgeOf === w) return;
+  edgeOf = w;
+  const N = 256, pos = [], uv = [], idx = [];
+  let s = 0, prev = null;
+  for (let i = 0; i <= N; i++) {
+    const a = (i / N) * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a);
+    let r = BUBBLE_OUT;
+    if (w) {
+      if (dx > 1e-6) r = Math.min(r, w.x1 / dx); else if (dx < -1e-6) r = Math.min(r, w.x0 / dx);
+      if (dz > 1e-6) r = Math.min(r, w.z1 / dz); else if (dz < -1e-6) r = Math.min(r, w.z0 / dz);
+    }
+    const p = [dx * r, dz * r];
+    if (prev) s += Math.hypot(p[0] - prev[0], p[1] - prev[1]);
+    prev = p;
+    const u = (s / (Math.PI * 2 * BUBBLE_IN)) * 4; // 들어갈 때 고리와 같은 무늬 간격
+    pos.push(dx * (r - 0.45), 0, dz * (r - 0.45), dx * (r + 0.05), 0, dz * (r + 0.05));
+    uv.push(u, 0, u, 1);
+    if (i < N) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+  }
+  edge.geometry.dispose();
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  edge.geometry = g;
+}
+let edgeT = 0;
+function edgeFrame(now, on) {
+  const dt = Math.min(0.1, Math.max(0, now - edgeT)); edgeT = now;
+  const k = on ? Math.min(1, edge.material.opacity + dt / 0.6) : 0; // 0.6초 동안 나타남
+  edge.material.opacity = k;
+  edge.visible = k > 0;
+  if (!edge.visible) return;
+  edgeShape(walls());
+  edge.material.map.offset.x = now * 0.06; // 천천히 돎
 }
 
 // 관전 경기 화면 글자는 광장 막대로 (경기 화면 #hud는 안 씀)
@@ -153,7 +198,7 @@ function beginIn() {
   world.crowd.setFirstPerson(true); // 관중석의 내 캐릭터는 숨김 (걸어 다니는 내가 나)
   view.setFrame(bub.t);
   view.setCamClamp(camClamp);
-  // 원(7m) 안이지만 방(실내 배경) 밖이면 방 안으로 몇 걸음
+  // 원(6m) 안이지만 방(실내 배경) 밖이면 방 안으로 몇 걸음
   const w = walls(), me = bub.mePos && toA(bub.t, bub.mePos);
   if (w && me && !inRect(me, w, 0.2)) bubbleHooks.walk?.(toP(bub.t, [Math.max(w.x0 + 0.6, Math.min(w.x1 - 0.6, me[0])), Math.max(w.z0 + 0.6, Math.min(w.z1 - 0.6, me[1]))]));
   prep();
@@ -191,6 +236,7 @@ export function stop() {
   if (aw) setCut(aw, false);
   resetWave();
   fireFront(-1, 0, false);
+  edgeFrame(0, false);
   renderBar();
 }
 
@@ -388,7 +434,7 @@ export function bubbleFrame(v, now, dt, me, busy, ok, plazaEnv) {
   // 들어가기
   bub.mePos = me;
   if (bub.phase === 'off') {
-    // 벽에 닿아 나온 경기는 9m 밖으로 한 번 나간 뒤에야 다시 들어감
+    // 벽에 닿아 나온 경기는 8m 밖으로 한 번 나간 뒤에야 다시 들어감
     if (bub.block && !busy.some((r, t) => r?.code === bub.block && dist(t) < BUBBLE_OUT)) bub.block = '';
     if (!ok) return;
     busy.forEach((r, t) => { if (bub.phase === 'off' && r && r.code !== bub.block && dist(t) < BUBBLE_IN && !(performance.now() - (failed.get(r.code) || -1e9) < 10000)) start(t, r); });
@@ -417,6 +463,7 @@ export function bubbleFrame(v, now, dt, me, busy, ok, plazaEnv) {
   const T = PLAZA.tables[bub.t];
   view.setFilter((f, p) => Math.hypot(p[0] - T.x, p[1] - T.z) < BUBBLE_OUT + 0.5);
   if (bub.phase === 'in' && bub.q >= 1) { bub.phase = 'inside'; renderBar(); }
+  edgeFrame(now, bub.phase === 'inside' && !bub.seated);
   if (bub.phase === 'out' && bub.q >= 1) { stop(); return; }
   // 벽 투명 구멍: 카메라와 내 캐릭터 사이를 가리는 경기장 벽·물건은 그 자리만 뚫어서 (관중석에 앉았을 땐 끔)
   if (aw) {
@@ -444,8 +491,8 @@ function renderBar() {
   const result = bub.over ? `<b class="pzb-over">🏆 ${esc(n[bub.over.winner] || '')} 승리!</b>` : '';
   el.innerHTML = `<div class="pzb-top"><span class="pzb-t">${bub.t + 1}번 탁구대</span><span class="pzb-sc"><em class="t0">${esc(n[0] || 'A팀')}</em> <b>${bub.score[0]} : ${bub.score[1]}</b> <em class="t1">${esc(n[1] || 'B팀')}</em></span><span class="pzb-eye">👀 ${cs.n}명</span>${result}</div>`
     + `<div class="pzb-row"><button type="button" class="small pzb-seat" data-bub="seat">${bub.seated ? '🚶 일어나기' : '🪑 관중석에 앉기'}</button>`
-    + [0, 1].map((t) => `<button type="button" class="small${cs.team === t ? ' on' : ''}" data-team="${t}">${t ? '💙' : '🧡'}</button>`).join('')
-    + Object.entries(CHEERS).map(([k, c]) => `<button type="button" class="small" data-cheer="${k}"${cs.cool ? ' disabled' : ''}>${c.text.slice(0, 2)}</button>`).join('') + '</div>';
+    + [0, 1].map((t) => `<button type="button" class="small${cs.team === t ? ' on' : ''}" data-team="${t}" data-emoji>${t ? '💙' : '🧡'}</button>`).join('')
+    + Object.entries(CHEERS).map(([k, c]) => `<button type="button" class="small" data-cheer="${k}" data-emoji${cs.cool ? ' disabled' : ''}>${c.text.slice(0, 2)}</button>`).join('') + '</div>';
 }
 cheerHooks.game = () => bub.game;
 cheerHooks.onList = renderBar;

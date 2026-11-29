@@ -2,11 +2,12 @@
 // 단추가 나중에 생겨도(낚시 화면) 되게 문서 전체에서 받는다.
 import { VOL_LEVELS, onVolume, setVolLevel, volLevel } from '../volume.js';
 import { initAudio, playUI } from '../audio.js';
+import { emoIc } from '../emojiIcons.js';
 
-function paint() {
+function paint() { // 단추 안 = 선 아이콘 (design.md 1장 '아이콘')
   const L = VOL_LEVELS[volLevel()];
   for (const b of document.querySelectorAll('.snd-btn')) {
-    b.textContent = L.icon; b.title = `${L.label} (눌러서 바꾸기 · M)`; b.setAttribute('aria-label', L.label); b.classList.toggle('off', L.k === 0);
+    b.innerHTML = emoIc(L.icon) || L.icon; b.title = `${L.label} (눌러서 바꾸기 · M)`; b.setAttribute('aria-label', L.label); b.classList.toggle('off', L.k === 0);
   }
 }
 function next() {

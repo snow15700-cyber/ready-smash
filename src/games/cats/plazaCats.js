@@ -3,6 +3,7 @@
 //  · 3b (내 화면에서만, 하트는 내 것): ♥1 선착장에 오면 꼬리 세우고 달려와 다리에 비비기 · ♥2 낚시하면 옆에 앉아 리듬에 까딱,
 //    Perfect '냥!' 폴짝 · 놓치면 귀 접힘 · 잡으면 앞발 툭툭. 한 번에 하트 높은 순 3마리까지. 끝나면 제자리(배회)로 돌아감
 //  · 내 고양이 창(3c)은 아직
+import { watchIcons } from '../../emojiIcons.js';
 import * as THREE from 'three';
 import { account, catFeed, catList, marketNow, syncServerClock } from '../../account.js';
 import { heightAt, onPier } from '../../campusLayout.js';
@@ -77,7 +78,7 @@ function openPop(c) {
   closePop();
   const el = document.createElement('div'); el.id = 'cat-pop';
   el.addEventListener('pointerdown', (e) => e.stopPropagation());
-  document.body.appendChild(el);
+  document.body.appendChild(el); watchIcons(el);
   pop = { c, el, t0: performance.now(), busy: false };
   renderPop();
   if (account.loggedIn && !account.cats) catList().then(renderPop);

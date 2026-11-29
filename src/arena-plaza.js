@@ -1,13 +1,13 @@
 // 광장 로비 배경 (docs/dev/plaza.md 1장·20장): 배경 아이템과 상관없이 늘 같은 '광장' 하나.
 // 20장(11/25 사용자 확정): '경주캠퍼스 느낌' — 시안(campus.html)과 같은 장면(src/campusMock.js buildCampus({ game: true }))에
-// 탁구대 4대를 더한다. 북쪽 본관(떠 있는 유리 막대·필로티), 가운데 분수 + 반원 가게 3개(뽑기방·옷가게·명예의 전당),
+// 탁구대 4대를 더한다. 북쪽 본관(떠 있는 유리 막대·필로티), 가운데 분수 + 구역(북 명예의 전당 · 서 상점 골목 · 남 경기 · 동 쉼터, plaza.md 8장),
 // 시계탑·게시판·빵집·포토존·푸드트럭·자판기·바다 전망대, 남·동쪽 바다(물결·돌고래). 자리는 src/campusLayout.js.
 // 움직이지 않는 것은 bakeArena로 합쳐서 가볍게 (scene.js의 setPlaza가 합친다). 나무·가로등·벤치 등은 무료 모델(InstancedMesh, src/campusModels.js).
 import * as THREE from 'three';
 import { addBox, std } from './arena-kit.js';
 import { buildCampus } from './campusMock.js';
 import { fillProps } from './campusModels.js';
-import { ARMS, BOARD, CAT_NOOK, DECK, FOUNTAIN, heightAt, KIM_SPOT, LIGHTHOUSES, MARKET, onPier, PIER, SHOP_SPOTS, STAIRS, SPAWN, SPOTS, TABLE_SPOTS, toWorld } from './campusLayout.js';
+import { ARMS, BOARD, CAT_NOOK, DECK, FOUNTAIN, heightAt, KIM_SPOT, LIGHTHOUSES, MARKET, onPier, PARKING, PIER, SHOP_SPOTS, STAIRS, SPAWN, SPOTS, TABLE_SPOTS, toWorld } from './campusLayout.js';
 import { DECK_TELE_Z } from './campusProps.js';
 import { GACHA_OUT, SHOP_D } from './campusShops.js';
 
@@ -20,8 +20,9 @@ const tableAt = (n, x, z) => ({
   seats: [[x - SEAT_X, z - SEAT_Z], [x - SEAT_X, z + SEAT_Z], [x + SEAT_X, z + SEAT_Z], [x + SEAT_X, z - SEAT_Z]],
   rect: { x0: x - T_HALF[0] - 0.08, x1: x + T_HALF[0] + 0.08, z0: z - T_HALF[1] - 0.08, z1: z + T_HALF[1] + 0.08 },
 });
-// 경기장 거품(plaza.md 16장): 경기 중인 탁구대 둘레 원(들어가기 7m·나가기 9m)이 겹치지 않게 탁구대끼리 18m 넘게 떨어뜨림
-export const BUBBLE_IN = 7, BUBBLE_OUT = 9;
+// 경기장 거품(plaza.md 6장): 경기 중인 탁구대 둘레 원(들어가기 6m·나가기 8m, 11/28 사용자 확정 — 전에는 7·9m)이 겹치지 않게 탁구대끼리 떨어뜨림
+// (바꾸면 arenaWalls.js WALK_MAX = BUBBLE_OUT도 같이)
+export const BUBBLE_IN = 6, BUBBLE_OUT = 8;
 const TABLES = TABLE_SPOTS.map(([x, z], i) => tableAt(i + 1, x, z));
 // 김제빵 탁구대 (③ 혼자 하기): 서쪽 끝 spot에 서면 혼자 하기, 동쪽 끝 chef에 김제빵이 늘 서 있다
 const KIM = { ...tableAt(0, KIM_SPOT[0], KIM_SPOT[1]), spot: [KIM_SPOT[0] - SEAT_X, KIM_SPOT[1]], chef: [KIM_SPOT[0] + SEAT_X, KIM_SPOT[1]] };
@@ -34,10 +35,10 @@ const box = (o, x0, x1, z0, z1, more = {}) => ({ x: o.x, z: o.z, yaw: o.yaw || 0
 const flat = (x0, x1, z0, z1) => ({ x: 0, z: 0, yaw: 0, x0, x1, z0, z1 });
 const FZ = SHOP_D / 2;
 // 가게 바닥 자리(안쪽 좌표)·문 앞(도착하면 화면이 열리는 곳)
-const SHOP_BOX = { shop: [-2.95, 2.95, -2.35, FZ + 0.95], closet: [-2.95, 2.95, -2.35, FZ + 0.85], rank: [-3.3, 3.3, -2.6, 3.45] };
+const SHOP_BOX = { shop: [-2.95, 2.95, -2.35, FZ + 0.95], closet: [-2.95, 2.95, -2.35, FZ + 0.85], rank: [-2.95, 2.95, -2.35, FZ + 0.85] }; // 11/28 2층 가게: 명예의 전당도 같은 크기
 const SHOPS = SHOP_SPOTS.map((sp) => {
   const [x0, x1, z0, z1] = SHOP_BOX[sp.id];
-  return { ...sp, h: 4.6, rect: box(sp, x0, x1, z0, z1), door: toWorld(sp, 0, z1 + 1.0) };
+  return { ...sp, h: 5.4, rect: box(sp, x0, x1, z0, z1), door: toWorld(sp, 0, z1 + 1.0) };
 });
 const GACHA = SHOPS.find((s) => s.id === 'shop');
 
@@ -55,7 +56,7 @@ export const PLAZA = {
   kim: KIM,
   // 가게 말고 걸어서 못 지나가는 곳
   blocks: [
-    { x: FOUNTAIN[0], z: FOUNTAIN[1], r: 3.65 }, // 분수 물받이
+    { x: FOUNTAIN[0], z: FOUNTAIN[1], r: 4.05 }, // 분수 (11/28 새 모습: 바깥 낮은 계단·돌멩이까지)
     ...TABLES.map((t) => flat(t.rect.x0, t.rect.x1, t.rect.z0, t.rect.z1)),
     flat(KIM.rect.x0, KIM.rect.x1, KIM.rect.z0, KIM.rect.z1),
     flat(KIM.chef[0] - 0.3, KIM.chef[0] + 0.3, KIM.z - 0.3, KIM.z + 0.3),
@@ -63,14 +64,16 @@ export const PLAZA = {
     box(SPOTS.board, -1.8, 1.8, -0.35, 0.35),
     box(SPOTS.fishBoard, -1.8, 1.8, -0.35, 0.35), // 낚시 게시판 (서쪽 계단 위 풀밭)
     { x: SPOTS.photo.x, z: SPOTS.photo.z, r: 2.1 },
-    box(SPOTS.truck, -2.4, 2.9, -1.15, 3.0),
-    box(SPOTS.vending, -0.6, 3.0, -0.45, 0.45),
-    box(SPOTS.bakery, -2.85, 2.85, -2.35, 3.4),
+    box(SPOTS.truck, -2.55, 2.95, -1.2, 1.55), // 푸드트럭 (11/28 새 모습, 앞으로 나온 계산대까지)
+    box(SPOTS.truck, -1.6, 0.6, 2.15, 3.05), // 판매창 앞 탁자·의자 (10장 ②: 트럭과 탁자 사이를 나눠서 판매창 앞(운전석 쪽 끝)에 설 수 있게)
+    box(SPOTS.vending, -0.65, 1.8, -0.5, 0.7), // 자판기 1대 + 분리수거함 2개 (11/28)
+    box(SPOTS.bakery, -2.95, 2.95, -2.35, 2.5), // 빵집 2층 (11/28, 받침·문 앞 계단까지)
     // 바다 전망대: 데크 위는 걸어 다님. 데크 양옆(광장 바닥 끝 너머)·망원경·벤치·안내 판은 막음
     // 낚시터(12장): 서쪽 계단 너머(광장 끝 너머 + 판 서쪽 바다) · 데크 바다 쪽 난간(판으로 떨어지지 않게) · 두 계단의 데크 쪽 옆(판에서 계단 옆구리로 못 오르게). 데크 양옆 풀밭 → 계단 → 판은 걸어감
     flat(-22, STAIRS[0].x0, 32.2, PIER.z0), flat(STAIRS[0].x1, STAIRS[1].x0, DECK.z1 - 0.2, DECK.z1 + 0.2),
     // 'ㄷ자' 선착장 (14장 1b): 광장 동쪽 끝 너머 풀밭 · 판 서쪽·동쪽 바다 · 팔 사이 항구 · 두 계단의 바깥 옆구리 · 등대 · 횟집 · 칠판 · 고양이 쉼터 상자
     flat(21.5, 40, -12, PIER.z0), flat(-22, PIER.x0, PIER.z0, 70), flat(PIER.x1, 40, PIER.z0, 70), flat(ARMS[0].x1, ARMS[1].x0, PIER.z1, 70),
+    flat(ARMS[0].x1 - 0.3, ARMS[0].x1, ARMS[0].z0 + 0.05, 70), flat(ARMS[1].x0, ARMS[1].x0 + 0.3, ARMS[1].z0 + 0.05, 70), // 팔 안쪽 울타리 (11/28)
     flat(STAIRS[0].x0 - 0.2, STAIRS[0].x0, PIER.z0, STAIRS[0].z1 - 0.3), flat(STAIRS[1].x1, STAIRS[1].x1 + 0.2, PIER.z0, STAIRS[1].z1 - 0.3),
     ...LIGHTHOUSES.map((L) => ({ x: L.x, z: L.z, r: L.r })),
     flat(MARKET.x - MARKET.w / 2, MARKET.x + MARKET.w / 2, PIER.z0, MARKET.z + MARKET.d / 2 + 0.55), // 횟집 + 앞 차양 기둥
@@ -84,23 +87,30 @@ export const PLAZA = {
   // 카메라가 못 들어가는 곳 (가게·건물·본관 기둥·유리 막대). 가게는 따로 더함
   camBlocks: [
     box(SPOTS.clock, -1.3, 1.3, -1.3, 1.3, { y1: 11 }),
-    box(SPOTS.bakery, -2.85, 2.85, -2.35, 2.4, { y1: 6 }),
+    box(SPOTS.bakery, -2.95, 2.95, -2.35, 2.35, { y1: 7 }), // 지붕 위 거대 바게트까지
+    box(SPOTS.truck, -2.5, 2.9, -1.05, 1.05, { y1: 3.1 }),
     box(SPOTS.fishBoard, -1.8, 1.8, -0.35, 0.35, { y1: 3.3 }), // 낚시 게시판 (계단 가는 길 옆)
     flat(-7.5, -0.5, -28.5, -19.5), flat(10, 16, -24, -16), flat(-34, -30, -27, -21), // 본관 검은 돌 기둥
-    { ...flat(MARKET.x - MARKET.w / 2, MARKET.x + MARKET.w / 2, PIER.z0, MARKET.z + MARKET.d / 2), y0: PIER.y, y1: PIER.y + 3.4 }, // 횟집 (낚시 14장 1b)
+    { ...flat(MARKET.x - MARKET.w / 2, MARKET.x + MARKET.w / 2, PIER.z0, MARKET.z + MARKET.d / 2), y0: PIER.y, y1: PIER.y + 4.3 }, // 횟집 (낚시 14장 1b, 지붕 위 초밥까지)
+    box(PARKING, -7.6, 8.6, -5.4, 3.3, { y1: 9.5 }), // 🚗 2층 주차 빌딩 (광장 서쪽 밖, commute.md 3장)
     { ...flat(-36.3, 8.3, -30.3, -16.7), y0: 12.6, y1: 26.5 }, { ...flat(-0.3, 40.3, -25.3, -14.2), y0: 8.1, y1: 19.5 }, // 유리 막대 ①·②
   ],
   // 눌러서 뭔가 되는 곳 (광장 20장 ② 기능): 안쪽 좌표 클릭 상자 [x0, x1, z0, z1, 높이] — plaza.js pick → ui/plaza.js onSpot
   spots: [
-    { id: 'bakery', ...SPOTS.bakery, box: [-2.9, 2.9, -2.4, 3.5, 6.2] }, // 김제빵 대사
+    { id: 'bakery', ...SPOTS.bakery, box: [-3.7, 3.0, -2.4, 2.9, 6.9] }, // 김제빵 대사 (옆 빵 간판·지붕 바게트까지)
     { id: 'board', ...SPOTS.board, box: [-1.85, 1.85, -0.5, 0.6, 3.3], front: (lx) => toWorld(SPOTS.board, lx, 1.4) }, // 업데이트·미션·치는 방법
     { id: 'fishBoard', ...SPOTS.fishBoard, box: [-1.85, 1.85, -0.5, 0.6, 3.3], front: (lx) => toWorld(SPOTS.fishBoard, lx, 1.9) }, // 낚시 방법·팁·고양이 (src/games/fishing/board.js)
     { id: 'clock', ...SPOTS.clock, box: [-1.4, 1.4, -1.4, 1.4, 11.5] }, // 쉬는 시간 안내
-    { id: 'market', x: MARKET.x, z: MARKET.z, y: PIER.y, yaw: 0, box: [-MARKET.w / 2, MARKET.w / 2, -MARKET.d / 2, MARKET.d / 2 + 0.6, 3.6], door: MARKET.door }, // 🍣 횟집 (낚시 14장 1b) — 문 앞으로 걸어가 횟집 창
+    { id: 'truck', ...SPOTS.truck, box: [-2.6, 3.0, -1.15, 1.6, 3.2] }, // 🚚 간식 트럭 메뉴 (10장 ②, src/games/props/plazaProps.js) — 탁자·의자는 따로(앉기)
+    { id: 'vending', ...SPOTS.vending, box: [-0.62, 0.62, -0.45, 0.5, 2.05] }, // 🥤 자판기 (분리수거함은 빼고)
+    { id: 'parking', ...PARKING, box: [-PARKING.w / 2, PARKING.w / 2, -PARKING.d / 2, PARKING.d / 2, 9.5] }, // 🚗 주차장 → '09시까지 출근하세요' (src/games/commute/plazaCommute.js)
+    { id: 'fountain', x: FOUNTAIN[0], z: FOUNTAIN[1], yaw: 0, box: [-3.62, 3.62, -3.62, 3.62, 1.05], round: [3.62, 1.05] }, // ⛲ 동전 던지기 — 1층 돌 테두리(반지름 3.62·높이 ~1m)만 눌림(11/29) (10장 ④, src/games/props/sights.js)
+    ...[-3, 3].map((dx) => ({ id: 'scope', x: SPOTS.deck.x + dx, z: SPOTS.deck.z + DECK_TELE_Z(DECK.z1 - DECK.z0), y: DECK.h, yaw: 0, box: [-0.35, 0.35, -0.45, 0.4, 1.6] })), // 🔭 망원경 2개
+    { id: 'market', x: MARKET.x, z: MARKET.z, y: PIER.y, yaw: 0, box: [-MARKET.w / 2, MARKET.w / 2, -MARKET.d / 2, MARKET.d / 2 + 0.6, 4.3], door: MARKET.door }, // 🍣 횟집 (지붕 초밥을 눌러도) (낚시 14장 1b) — 문 앞으로 걸어가 횟집 창
     { id: 'market', x: BOARD.x, z: BOARD.z, y: PIER.y, yaw: 0, box: [-BOARD.w / 2, BOARD.w / 2, -0.3, 0.3, 2.1], door: MARKET.door }, // 📈 시세 칠판도 같은 창
   ],
   // 김제빵이 뛰어나오는 곳 (빵집 문 앞) — plazaKim.js
-  kimHome: toWorld(SPOTS.bakery, -1.45, FZ + 1.3),
+  kimHome: toWorld(SPOTS.bakery, -1.55, FZ + 1.2), // 문(doorX −1.55) 앞
   // 뽑기 연출(ui/plaza.js): 캡슐 나오는 곳(뽑기방 안쪽 좌표)과 그 가게
   gacha: { shop: GACHA, out: GACHA_OUT },
 };
@@ -175,7 +185,9 @@ export function buildPlaza() {
     glow: [],
     halos: [],
     nightFx: [],
+    lamps: [], // 가로등 전구(빛 번짐 그림) — plazaDust.js 밤 빛 점
     grass: c.ground,
+    dolphins: c.dolphins, // 🐬 바다 돌고래 (campusFx.js makeDolphins) — 🔭 망원경이 씀
     snowLayer: c.snowLayer,
     knob: root.getObjectByName('gacha-knob'),
     sky: '#cfe8fb',
@@ -187,12 +199,13 @@ export function buildPlaza() {
   };
   // 밤에 켜지는 재질·가로등 빛 모으기 (합치기 뒤에도 다시 — 합친 메시는 재질을 복사하므로)
   a.relink = () => {
-    const glow = new Set(), fx = [];
+    const glow = new Set(), fx = [], lamps = [];
     root.traverse((o) => {
       for (const m of [].concat(o.material || [])) if (m.userData?.glow || m.userData?.glowBase != null) glow.add(m);
       if (o.userData.nightFx) fx.push(o.userData.nightFx);
+      if (o.userData.lampHead) lamps.push(o.userData.lampHead);
     });
-    a.glow = [...glow]; a.nightFx = fx;
+    a.glow = [...glow]; a.nightFx = fx; a.lamps = lamps;
   };
   a.relink();
   a.ready = fillProps(root, props, lightMat).then(() => a.relink()).catch((e) => console.warn('[광장 소품 모델]', e));

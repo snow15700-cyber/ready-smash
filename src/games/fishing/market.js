@@ -195,6 +195,17 @@ export function cheapestIn(bag, ms) {
   }
   return best;
 }
+// 다음 회차 (🔭 망원경 '다음 쉬는 시간 대박 미리 보기', plaza.md 10장 ④)
+export function nextPeriod(ms) {
+  const p = period(ms), today = Math.floor((ms + KST) / DAY), dow = dowOf(today), min = ((ms + KST) % DAY) / 60000;
+  if (dow >= 1 && dow <= 5) {
+    if (min < STARTS[0]) return { day: today, idx: 1 };
+    if (p.day === today && p.idx < STARTS.length) return { day: today, idx: p.idx + 1 };
+  }
+  let d = today;
+  do d++; while (dowOf(d) === 0 || dowOf(d) === 6);
+  return { day: d, idx: 1 };
+}
 // 다음 시세가 바뀌는 때 (시세표 아래 글자)
 export function nextLabel(ms) {
   const p = period(ms), today = Math.floor((ms + KST) / DAY), dow = dowOf(today);
