@@ -1,11 +1,12 @@
-// 🚗 광장 주차장 ('09시까지 출근하세요' 입구, docs/dev/commute.md 3장) — 시안 3안 (parking.html에서 고르기)
+// 🚗 광장 주차장 ('09시까지 출근하세요' 입구, docs/dev/commute.md 3장) — 시안 3안 (parking.html) 중 ③ 2층 주차 빌딩으로 확정(11/29)
 // 자리: 광장 서쪽 밖 풀밭(축구장 남쪽, 바다 앞). 그룹 가운데 = LOT, 그룹의 +z(앞) = 동쪽(광장 쪽), +x = 북쪽.
 // 차는 09시 게임의 차 5종(src/arena-cars.js) · 색은 09시 CAR_DB 색. 그림체: 낮은 폴리곤 + 둥근 모양 + 밝은 색(principles.md 2장)
 import * as THREE from 'three';
 import { addBox, canvasTex, std, textTex } from '../../arena-kit.js';
 import { makeCar } from '../../arena-cars.js';
+import { PARKING } from '../../campusLayout.js';
 
-export const LOT = { x: -28, z: 25, yaw: Math.PI / 2, w: 16, d: 11.5 }; // w = 남북(그룹 x) · d = 동서(그룹 z)
+export const LOT = PARKING; // 자리는 campusLayout.js (w = 남북(그룹 x) · d = 동서(그룹 z))
 // 09시 차 5종 (until09 js/01-data.js CAR_DB: 로드스터·SUV·해치백·드리프트·타임 컨트롤러)
 export const CARS09 = [['roadster', 0xd97706], ['santafe', 0x1d4ed8], ['pony', 0x10b981], ['sonata', 0x8b5cf6], ['grandeur', 0x333333]];
 const CAR_K = 0.62; // 광장 사람(약 1.7m)에 맞춘 차 크기
@@ -101,6 +102,19 @@ function pSign(g, x, z, h = 4.2) {
   const name = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.62, 0.1), [M.white, M.white, M.white, M.white,
     new THREE.MeshStandardMaterial({ map: textTex(['🚗 주차장', '09시까지 출근하세요'], { w: 512, h: 132, bg: '#fff3dc', color: '#2b2a33', font: 'bold 44px Jua, sans-serif', border: '#ff8a3d' }) }), M.white]);
   name.position.set(0, h - 0.55, 0.14); s.add(name);
+  return s;
+}
+
+// 만든 사람 판 (사용자 확정 11/29: 주차장 표지판에 HINT 2조 6명) — 기둥 2개 + 크림 판, 앞(+z)을 봄
+export const MAKERS = ['김창명', '김홍기', '박소희', '신재현', '정인채', '홍의성'];
+function makersBoard(g, x, z) {
+  const s = new THREE.Group(); s.position.set(x, 0, z); g.add(s);
+  for (const sx of [-1, 1]) addBox(s, 0.12, 1.7, 0.12, M.dark, sx * 1.0, 0.85, 0);
+  const tex = textTex(['🚗 09시까지 출근하세요', '만든 사람 · HINT 2조', MAKERS.slice(0, 3).join(' · '), MAKERS.slice(3).join(' · ')],
+    { w: 640, h: 400, bg: '#fff3dc', color: '#2b2a33', font: 'bold 50px Jua, sans-serif', border: '#ff8a3d' });
+  const board = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.45, 0.1), [M.cream, M.cream, M.cream, M.cream, new THREE.MeshStandardMaterial({ map: tex }), M.cream]);
+  board.position.set(0, 1.75, 0.08); board.castShadow = true; s.add(board);
+  addBox(s, 2.5, 0.14, 0.24, M.blue, 0, 2.55, 0.08);
   return s;
 }
 
@@ -204,13 +218,14 @@ function garage() {
   const name = new THREE.Mesh(new THREE.PlaneGeometry(6.5, 0.7), new THREE.MeshBasicMaterial({ map: textTex('🚗 09시 주차 빌딩', { w: 1024, h: 110, bg: '#fff3dc', color: '#2b2a33', font: 'bold 70px Jua, sans-serif', border: '#ff8a3d' }) }));
   name.position.set(0.8, F + 1.85, D / 2 + 0.02); b.add(name);
   gateBooth(g, 3.0, d / 2 - 1.1, 3.2);
+  makersBoard(g, -3.5, d / 2 - 0.5); // 입구 왼쪽 (광장 가로등(z 30)에 안 가리게)
   return g;
 }
 
 export const LOT_LOOKS = { open: openLot, under: underground, garage };
 
-export function buildParkingLot(look = 'open') {
-  const g = (LOT_LOOKS[look] || openLot)();
+export function buildParkingLot(look = 'garage') {
+  const g = (LOT_LOOKS[look] || garage)();
   g.name = 'parking-lot';
   g.position.set(LOT.x, 0, LOT.z); g.rotation.y = LOT.yaw;
   g.traverse((o) => { if (o.isMesh && o.castShadow == null) o.castShadow = false; });

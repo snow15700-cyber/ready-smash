@@ -24,6 +24,9 @@ export const SPOTS = {
 export const TABLE_SPOTS = [[-14, 15], [14, 15], [-7, 28.5]];
 export const KIM_SPOT = [-13.2, 7.2];
 export const SPAWN = [0, 10.5];
+// 🚗 주차장 ('09시까지 출근하세요' 입구, docs/dev/commute.md 3장 — 사용자 확정 11/29 ③ 2층 주차 빌딩): 광장 서쪽 밖 풀밭(축구장 남쪽, 바다 앞).
+// 그룹 +z(앞) = 동쪽(광장 쪽). w = 남북 · d = 동서. gate = 누르면 걸어가는 곳(정산소 앞, 광장 서쪽 끝 안)
+export const PARKING = { x: -28.6, z: 25, yaw: Math.PI / 2, w: 16, d: 11.5, gate: [-21.1, 23.3] };
 // 네모 잔디밭 [x0, z0, x1, z1] · 분수에서 뻗는 길(색 다른 돌, 보기만 — 걷기는 그대로) [x0, z0, x1, z1]
 export const LAWNS = [[17, -9, 21, 1], [-21, 23, -17, 31], [17, 26, 21, 30]]; // 불꽃 원·골목 밖
 export const PATHS = [

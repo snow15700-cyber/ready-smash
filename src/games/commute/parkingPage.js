@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { buildCampus } from '../../campusMock.js';
-import { buildParkingLot, LOT } from './parkingLot.js';
+import { buildParkingLot } from './parkingLot.js';
 
 await document.fonts.load('40px Jua').catch(() => {});
 const canvas = document.getElementById('c');
@@ -24,8 +24,7 @@ scene.add(hemi, sun, sun.target);
 
 const { root, anim } = buildCampus();
 scene.add(root);
-// 주차장 자리의 서쪽 소나무는 뺌 (실제 광장에서도 campusMock.js에서 뺄 예정)
-root.traverse((o) => { if (o.userData.prop === 'tree' && o.position.x < -22 && o.position.z > LOT.z - LOT.w / 2 - 1.5 && o.position.z < LOT.z + LOT.w / 2 + 1.5) o.visible = false; });
+root.remove(root.getObjectByName('parking-lot')); // 광장 모형에 들어 있는 확정안(③)은 빼고 아래에서 바꿔 끼움
 
 let lot = null;
 const mark = (k, v) => { for (const x of document.querySelectorAll(`#bar button[data-k="${k}"]`)) x.classList.toggle('on', x.dataset.v === v); };
@@ -37,7 +36,7 @@ const CAMS = {
 };
 function setCam(k) { const c = CAMS[k] || CAMS.plaza; camera.position.set(...c.pos); controls.target.set(...c.look); controls.update(); mark('cam', k); }
 const q = new URLSearchParams(location.search);
-setLook(q.get('look') || 'open'); setCam(q.get('cam') || 'plaza');
+setLook(q.get('look') || 'garage'); setCam(q.get('cam') || 'plaza');
 document.getElementById('bar').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.k === 'look') setLook(b.dataset.v); else setCam(b.dataset.v);
