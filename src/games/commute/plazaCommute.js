@@ -1,22 +1,97 @@
 // 🚗 광장 주차장 → '09시까지 출근하세요' (docs/dev/commute.md 3장, 사용자 확정 11/29)
-// 2층 주차 빌딩(src/games/commute/parkingLot.js)을 누르면 정산소 앞까지 걸어가서, 같은 화면에서 09시 게임(public/until09/)을 연다.
-// 돌아올 때는 09시 로비의 '🏓 광장으로 돌아가기'(→ /). 게임은 1단계라 탁구 코드와 안 섞음(three r128 그대로).
+// 2층 주차 빌딩(src/games/commute/parkingLot.js)을 누르면 정산소 앞까지 걸어가서, 같은 화면에 09시 게임(public/until09/)을 '덮개'(iframe)로 띄운다.
+//  · 광장 페이지는 떠나지 않음 → 광장 채널에 남아 내 상태 칸 'cm'(1 = 출근 중)을 알리고, 다른 사람 화면엔 주차 빌딩 위 '🚗 n명 출근 중' 말풍선
+//  · 덮개가 있는 동안 광장 3D는 그리지 않음(main.js: body.cover-on) · 09시 로비 '🏓 광장으로 돌아가기'가 postMessage → 덮개 걷기 → 주차장 앞 그 자리
+//  · 09시 게임은 1단계라 탁구 코드와 안 섞음(three r128 그대로, /until09/ 주소로 따로 열어도 됨)
+import * as THREE from 'three';
 import { PARKING } from '../../campusLayout.js';
 import { hud } from '../../ui/hud.js';
 import { plazaApi, registerAddon } from '../../ui/plazaAddons.js';
 
 export const UNTIL09_URL = '/until09/';
-let leaving = false;
-addEventListener('pageshow', () => { leaving = false; }); // 09시 게임에서 브라우저 '뒤로'로 돌아왔을 때 다시 누를 수 있게
+let cover = null; // 덮개 (iframe을 담은 div) — 있으면 '출근 중'
+
+function open() {
+  if (cover) return;
+  cover = document.createElement('div');
+  cover.id = 'commute-cover';
+  cover.style.cssText = 'position:fixed;inset:0;z-index:200;background:#0b1020;padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0);opacity:0;transition:opacity .35s ease-out';
+  const f = document.createElement('iframe');
+  f.src = UNTIL09_URL;
+  f.title = '09시까지 출근하세요';
+  f.allow = 'autoplay; fullscreen';
+  f.style.cssText = 'display:block;width:100%;height:100%;border:0;background:#0b1020';
+  f.addEventListener('load', () => { try { f.contentWindow.focus(); } catch { f.focus(); } });
+  cover.appendChild(f);
+  document.body.appendChild(cover);
+  requestAnimationFrame(() => { if (cover) cover.style.opacity = '1'; });
+  document.body.classList.add('cover-on'); // main.js: 덮개가 있는 동안 광장 3D를 쉬게
+  plazaApi.sendInfo?.(); // 다른 사람에게 '출근 중'
+}
+function close() {
+  if (!cover) return;
+  const c = cover;
+  cover = null;
+  document.body.classList.remove('cover-on');
+  c.style.opacity = '0';
+  setTimeout(() => c.remove(), 350);
+  plazaApi.sendInfo?.();
+  hud.toast('🏓 광장으로 돌아왔어요', 1400);
+}
+addEventListener('message', (e) => {
+  if (e.origin === location.origin && e.data?.smash === 'until09-back') close();
+});
 function go() {
-  if (leaving) return;
-  leaving = true;
-  hud.toast('🚗 출근길로 출발! 09시까지 출근하세요', 1500);
-  setTimeout(() => { location.href = UNTIL09_URL; }, 450);
+  if (cover) return;
+  hud.toast('🚗 출근길로 출발! 09시까지 출근하세요', 1200);
+  open();
+}
+
+// 주차 빌딩 위 말풍선 '🚗 n명 출근 중' (다른 사람이 덮개를 띄운 동안) — 멀리서도 같은 크기로 보임
+let sign = null, signN = -1;
+function makeSign() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 160;
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, sizeAttenuation: false }));
+  sp.renderOrder = 22;
+  sp.scale.set(0.26, 0.08125, 1);
+  sp.center.set(0.5, 0);
+  sp.position.set(PARKING.x + 4.6, 3.3, PARKING.z); // 입구 위 (가까이서도 화면 안에, 건물에 안 가리게 depthTest 끔)
+  sp.visible = false;
+  sp.draw = (n) => {
+    const g = c.getContext('2d');
+    g.clearRect(0, 0, c.width, c.height);
+    const text = `🚗 ${n}명 출근 중!`;
+    g.font = 'bold 56px Jua, sans-serif';
+    const w = Math.min(490, g.measureText(text).width + 70), h = 96, x = (c.width - w) / 2, y = 20;
+    g.fillStyle = 'rgba(255,243,220,.97)'; g.strokeStyle = '#ff8a3d'; g.lineWidth = 7;
+    g.beginPath(); g.roundRect(x, y, w, h, 34); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(c.width / 2 - 16, y + h - 2); g.lineTo(c.width / 2, c.height - 6); g.lineTo(c.width / 2 + 16, y + h - 2); g.fillStyle = '#ff8a3d'; g.fill();
+    g.fillStyle = '#2b2a33'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(text, c.width / 2, y + h / 2 + 3);
+    tex.needsUpdate = true;
+  };
+  return sp;
+}
+function frame() {
+  const view = plazaApi.view;
+  if (!view) return;
+  if (!sign) { sign = makeSign(); view.root.add(sign); }
+  let n = 0;
+  const me = plazaApi.myId?.();
+  for (const [id, p] of plazaApi.people?.() || []) if (id !== me && p.cm === 1) n++;
+  if (n !== signN) { signN = n; if (n) sign.draw(n); sign.visible = n > 0; }
+  if (n) sign.scale.y = 0.08125 * (1 + Math.sin(performance.now() / 260) * 0.03); // 살짝 숨쉬기
 }
 
 registerAddon({
   id: 'commute',
+  key: 'cm', // 광장 상태 칸 (⚠️ 바꾸지 않기) — 1 = 09시 게임 하는 중
+  state: () => (cover ? 1 : null),
+  clean: (v) => (v === 1 ? 1 : null),
   spots: { parking: () => plazaApi.walkNear(PARKING.gate, go) },
+  frame,
 });
-export const commuteDebug = { go, get leaving() { return leaving; } };
+export const commuteDebug = { go, open, close, get playing() { return !!cover; }, get signN() { return signN; }, get sign() { return sign; } };
