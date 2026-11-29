@@ -96,10 +96,10 @@ export function makeDummies(scene, { teams = true } = {}) {
       }
       if (moving) {
         const ph = t + d.phase;
-        if (d.move === 'strafe') p.x = d.home.x + Math.sin(ph * 1.3) * 2.6; // 최고 약 3.4m/s
+        if (d.move === 'strafe') p.x = d.home.x + Math.sin(ph * TUNE.strafe.speed) * TUNE.strafe.range;
         if (d.move === 'dash') { // 걷다가 가끔 대시처럼 휙
-          const c = ph % 3.2; const s = c < 0.17 ? 22 : 3.2;
-          d.vel = s * (Math.floor(ph / 3.2) % 2 ? 1 : -1);
+          const e = TUNE.dummyDash.every, c = ph % e, s = c < TUNE.dashTime ? TUNE.dashSpeed : TUNE.dummyDash.walk;
+          d.vel = s * (Math.floor(ph / e) % 2 ? 1 : -1);
           p.x = THREE.MathUtils.clamp(p.x + d.vel * dt, d.home.x - 4, d.home.x + 4);
         }
         if (d.move === 'hop') { d.hopV -= TUNE.gravity * dt; p.y += d.hopV * dt; if (p.y <= d.home.y) { p.y = d.home.y; d.hopV = (Math.floor(ph) % 3 === 0) ? 0 : TUNE.jump; } }

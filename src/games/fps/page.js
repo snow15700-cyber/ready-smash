@@ -86,22 +86,22 @@ function moveMe(dt) {
   for (const p of map.pads) {
     if (me.pos.y < 0.3 && Math.hypot(me.pos.x - p.x, me.pos.z - p.z) < 1.05 && me.vel.y <= 0.1) {
       me.vel.set(p.dir[0] * TUNE.padFwd, TUNE.padUp, p.dir[1] * TUNE.padFwd); me.ground = false; me.dashT = 0;
-      p.kick = 1; S.pad(); me.fovK = 1;
+      p.kick = 1; S.pad(); me.fovK = 1; // 시야 넓어짐 (TUNE.fovKick)
     }
   }
   // 발소리
   const sp = Math.hypot(me.vel.x, me.vel.z);
   if (me.ground && sp > 2) { me.bob += dt * sp * 1.55; me.stepT -= dt * sp; if (me.stepT <= 0) { me.stepT = 2.3; S.step(); } }
 }
-function jump() { if (me.ground && me.dashT <= 0 && me.charge < 0) { me.vel.y = TUNE.jump; me.ground = false; S.jump(); } }
+function jump() { if (me.ground && me.dashT <= 0 && (me.charge < 0 || TUNE.chargeJump)) { me.vel.y = TUNE.jump; me.ground = false; S.jump(); } }
 function dash() {
-  if (me.dashCool > 0 || me.dashT > 0 || me.charge >= 0) return; // 차지 중엔 대시 못 함
+  if (me.dashCool > 0 || me.dashT > 0 || (me.charge >= 0 && !TUNE.chargeDash)) return; // 차지 중 대시는 TUNE.chargeDash
   _f.set(-Math.sin(me.yaw), 0, -Math.cos(me.yaw)); _r.set(-_f.z, 0, _f.x);
   _w.set(0, 0, 0);
   if (keys.has('KeyW')) _w.add(_f); if (keys.has('KeyS')) _w.sub(_f);
   if (keys.has('KeyD')) _w.add(_r); if (keys.has('KeyA')) _w.sub(_r);
   if (_w.lengthSq() === 0) _w.copy(_f); // 키를 안 누르면 앞으로
-  me.dashDir.copy(_w.normalize()); me.dashT = TUNE.dashTime; me.dashCool = TUNE.dashCool; me.fovK = 0.7;
+  me.dashDir.copy(_w.normalize()); me.dashT = TUNE.dashTime; me.dashCool = TUNE.dashCool; me.fovK = 0.7; // 대시 시야는 점프대의 0.7배
   S.dash();
 }
 
@@ -121,7 +121,7 @@ const ray = new THREE.Raycaster();
 const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
 const ballGeo = new THREE.SphereGeometry(1, 20, 14);
 // 차지 정도에 따른 색: 하늘(기본) → 주황 → 분홍(꽉 참)
-const C0 = new THREE.Color('#bff8ff'), C1 = new THREE.Color('#ff8a1f'), C2 = new THREE.Color('#ff4fe0');
+const [C0, C1, C2] = TUNE.ballColors.map((c) => new THREE.Color(c));
 const chargeColor = (k, out = new THREE.Color()) => (k < 0.5 ? out.copy(C0).lerp(C1, k * 2) : out.copy(C1).lerp(C2, (k - 0.5) * 2));
 const chargeK = () => Math.min(1, Math.max(0, me.charge) / TUNE.charge.time);
 
@@ -137,14 +137,14 @@ function fire(k) {
   const aim = o.clone().addScaledVector(dir, dt ?? (wall ? wall.distance : TUNE.shotRange));
   // 총구 자리(화면 오른쪽 아래)를 세계로 — 큰 공은 눈앞 가운데 쪽에서 나가게 (총구에서 나오면 화면을 가림)
   const m = gun.muzzleNDC(new THREE.Vector2());
-  const start = new THREE.Vector3(m.x * (1 - k), m.y * (1 - k), 0.5).unproject(camera).sub(o).normalize().multiplyScalar(0.4 + sh.size / 2).add(o); // 공 가장자리가 눈앞 0.4m
+  const start = new THREE.Vector3(m.x * (1 - k), m.y * (1 - k), 0.5).unproject(camera).sub(o).normalize().multiplyScalar(TUNE.ballGap + sh.size / 2).add(o); // 공 가장자리가 눈앞 TUNE.ballGap
   const vdir = aim.clone().sub(start); if (vdir.lengthSq() < 1e-6) vdir.copy(dir); vdir.normalize();
   const color = chargeColor(k);
   const r = sh.size / 2;
   const mesh = new THREE.Mesh(ballGeo, new THREE.MeshBasicMaterial({ color: color.clone().lerp(new THREE.Color('#ffffff'), 0.35) }));
   mesh.scale.setScalar(r); mesh.position.copy(start); scene.add(mesh);
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
-  glow.scale.setScalar(r * 4.5); mesh.add(glow); glow.scale.divideScalar(r); // 공 크기를 따라감
+  glow.scale.setScalar(r * TUNE.ballGlow); mesh.add(glow); glow.scale.divideScalar(r); // 공 크기를 따라감
   balls.push({ mesh, pos: start.clone(), vel: vdir.multiplyScalar(sh.speed), r, dmg: sh.dmg, left: TUNE.shotRange });
 }
 function removeBall(i) { const b = balls[i]; scene.remove(b.mesh); b.mesh.material.dispose(); b.mesh.children[0].material.dispose(); balls.splice(i, 1); }
@@ -152,7 +152,7 @@ function removeBall(i) { const b = balls[i]; scene.remove(b.mesh); b.mesh.materi
 const _bx = new THREE.Vector3();
 function moveBalls(dt) {
   for (let i = balls.length - 1; i >= 0; i--) {
-    const b = balls[i], dist = b.vel.length() * dt, n = Math.max(1, Math.ceil(dist / 0.1));
+    const b = balls[i], dist = b.vel.length() * dt, n = Math.max(1, Math.ceil(dist / TUNE.ballStep));
     let gone = false;
     for (let s = 0; s < n && !gone; s++) {
       b.pos.addScaledVector(b.vel, dt / n); b.left -= dist / n;
@@ -199,7 +199,7 @@ addEventListener('mouseup', (e) => { if (e.button === 2 && locked) chargeRelease
 addEventListener('contextmenu', (e) => e.preventDefault());
 document.addEventListener('mousemove', (e) => {
   if (!locked) return;
-  const k = 0.0022 * opt.sens;
+  const k = TUNE.mouse * opt.sens;
   me.yaw -= e.movementX * k; me.pitch = THREE.MathUtils.clamp(me.pitch - e.movementY * k, -1.5, 1.5);
   gun.look(e.movementX, e.movementY);
 });
@@ -255,13 +255,13 @@ function drawHud() {
   if (me.charge >= 0) {
     const k = chargeK(), sh = shotOf(k), col = '#' + chargeColor(k).getHexString();
     hx.lineWidth = 5; hx.lineCap = 'round';
-    hx.strokeStyle = 'rgba(0,0,0,0.45)'; hx.beginPath(); hx.arc(cx, cy, 30, 0, Math.PI * 2); hx.stroke();
-    hx.strokeStyle = col; hx.beginPath(); hx.arc(cx, cy, 30, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); hx.stroke();
+    hx.strokeStyle = 'rgba(0,0,0,0.45)'; hx.beginPath(); hx.arc(cx, cy, TUNE.chargeRing, 0, Math.PI * 2); hx.stroke();
+    hx.strokeStyle = col; hx.beginPath(); hx.arc(cx, cy, TUNE.chargeRing, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); hx.stroke();
     hx.textAlign = 'center'; hx.textBaseline = 'middle'; hx.font = '22px Jua, sans-serif'; hx.lineWidth = 4; hx.strokeStyle = 'rgba(20,10,40,0.7)';
     const txt = k >= 1 ? `⚡ ${sh.dmg} 꽉 참!` : `⚡ ${sh.dmg}`;
-    hx.strokeText(txt, cx, cy + 56); hx.fillStyle = col; hx.fillText(txt, cx, cy + 56);
+    hx.strokeText(txt, cx, cy + TUNE.chargeRing + 26); hx.fillStyle = col; hx.fillText(txt, cx, cy + TUNE.chargeRing + 26);
     hx.font = '600 12px "Pretendard Variable", system-ui, sans-serif'; hx.fillStyle = 'rgba(255,255,255,0.8)';
-    hx.fillText(`${Math.min(me.charge, TUNE.charge.time).toFixed(1)}초 / ${TUNE.charge.time}초 · 공 ${sh.size.toFixed(2)}m · 초속 ${sh.speed.toFixed(0)}m`, cx, cy + 78);
+    hx.fillText(`${Math.min(me.charge, TUNE.charge.time).toFixed(1)}초 / ${TUNE.charge.time}초 · 공 ${sh.size.toFixed(2)}m · 초속 ${sh.speed.toFixed(0)}m`, cx, cy + TUNE.chargeRing + 48);
   }
   // 대시 쿨타임: 조준점 아래 작은 원호 (다 차면 사라짐)
   if (me.dashCool > 0 && me.charge < 0) {
@@ -302,7 +302,7 @@ function frame(ms) {
   me.shake *= Math.exp(-dt * 18);
   me.fovK *= Math.exp(-dt * 5);
   placeCamera(true);
-  camera.fov = TUNE.fov + me.fovK * 8; camera.updateProjectionMatrix();
+  camera.fov = TUNE.fov + me.fovK * TUNE.fovKick; camera.updateProjectionMatrix();
   map.tick(t, dt);
   dummies.tick(t, dt, camera.position, opt.move);
   const spd = Math.hypot(me.vel.x, me.vel.z) / TUNE.run;
@@ -319,7 +319,7 @@ window.__fps = {
   me, dummies, opt, keys, balls, jump, dash, leftClick, chargeStart, chargeRelease, fire, moveBalls,
   setLock: (v) => { locked = v; overlay.classList.toggle('hide', v); },
   aimAt(d, y = 1.0) { // 허수아비 (발에서 y m 높이)를 정확히 겨눔
-    const p = d.root.position, ty = p.y + y;
+    const p = d.root.position, ty = p.y + y; // (디버그 전용)
     const e = new THREE.Vector3(me.pos.x, me.pos.y + TUNE.eye, me.pos.z);
     me.yaw = Math.atan2(-(p.x - e.x), -(p.z - e.z)); me.pitch = Math.atan2(ty - e.y, Math.hypot(p.x - e.x, p.z - e.z));
   },

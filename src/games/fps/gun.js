@@ -2,6 +2,7 @@
 // 반동·총구 번쩍은 '기초로'(11/29)에서 뺌 → fps.md 11장 '나중에 할 것'. 차지 중에는 총구 앞에 공이 자라남
 // 화면 오른쪽 아래에 따로 그린다(벽에 파묻히지 않게 깊이를 지우고 맨 위에)
 import * as THREE from 'three';
+import { TUNE } from './tune.js';
 
 export function makeGun() {
   const scene = new THREE.Scene();
@@ -39,7 +40,7 @@ export function makeGun() {
     tick(t, dt, { bob = 0, speed = 0, air = 0, dashK = 0, charge = -1, color = null }) {
       // charge: -1 = 차지 안 함, 0~1 = 차지 정도
       ball.visible = charge >= 0;
-      if (charge >= 0) { const r = 0.012 + charge * 0.05; ball.scale.setScalar(r * (1 + Math.sin(t * 20) * 0.04)); ball.position.set(0, 0.008 * 0.6, -0.34 * 0.6 - r); if (color) ball.material.color.copy(color); glowCore.scale.setScalar(1 + charge * 1.5); } else glowCore.scale.setScalar(1);
+      if (charge >= 0) { const r = TUNE.gunBall.min + charge * (TUNE.gunBall.max - TUNE.gunBall.min); ball.scale.setScalar(r * (1 + Math.sin(t * 20) * 0.04)); ball.position.set(0, 0.008 * 0.6, -0.34 * 0.6 - r); if (color) ball.material.color.copy(color); glowCore.scale.setScalar(1 + charge * 1.5); } else glowCore.scale.setScalar(1);
       swayX *= Math.exp(-dt * 8); swayY *= Math.exp(-dt * 8);
       const b = Math.sin(bob) * 0.012 * speed, b2 = Math.abs(Math.cos(bob)) * 0.008 * speed;
       holder.position.set(REST.x + b + swayX - (charge >= 0 ? 0.03 : 0), REST.y - b2 + swayY - air * 0.015 - dashK * 0.03, REST.z + dashK * 0.04);
