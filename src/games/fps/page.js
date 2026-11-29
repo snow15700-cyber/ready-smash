@@ -6,6 +6,7 @@ import { TUNE, shotOf } from './tune.js';
 import { BG, buildMap } from './map.js';
 import { makeDummies } from './dummies.js';
 import { makeGun, springStep } from './gun.js';
+import { makeEffects } from './effects.js';
 import * as S from './sound.js';
 
 const params = new URLSearchParams(location.search);
@@ -14,7 +15,7 @@ const overlay = document.getElementById('overlay'), panel = document.getElementB
 
 // ── 설정 (이 기기에 저장) ──
 const SAVE = 'fps-draft-opt';
-const opt = Object.assign({ sens: 1, move: true, teams: true, vol: 0.7, zoom: 3, vig: true, recoil: 3, sound: 'horn' }, (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || {}; } catch { return {}; } })());
+const opt = Object.assign({ sens: 1, move: true, teams: true, vol: 0.7, zoom: 3, vig: true, recoil: 3, sound: 'heavy' }, (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || {}; } catch { return {}; } })());
 const saveOpt = () => { try { localStorage.setItem(SAVE, JSON.stringify(opt)); } catch { /* 저장 못 해도 괜찮음 */ } };
 
 // ── 3D ──
@@ -31,13 +32,14 @@ const back = new THREE.DirectionalLight(0xb0c8ff, 0.8); back.position.set(-5, 6,
 const map = buildMap(scene);
 const dummies = makeDummies(scene, { teams: opt.teams });
 const gun = makeGun();
+const fx = makeEffects(scene);
 await document.fonts.load('40px Jua').catch(() => {});
 
 // ── 나 ──
 const me = {
   pos: new THREE.Vector3(Number(params.get('x') ?? 0), 0, Number(params.get('z') ?? 18)),
   vel: new THREE.Vector3(), yaw: Number(params.get('yaw') ?? 0), pitch: Number(params.get('pitch') ?? 0),
-  ground: true, dashT: 0, dashCool: 0, dashDir: new THREE.Vector3(), fireCool: 0, charge: -1, stepT: 0, bob: 0, shake: 0, fovK: 0, zoomIn: 0, zoomOut: 0, snap: 0, vig: 0, kick: 0, kickV: 0, full: false,
+  ground: true, dashT: 0, dashCool: 0, dashDir: new THREE.Vector3(), fireCool: 0, charge: -1, stepT: 0, bob: 0, shake: 0, fovK: 0, zoomIn: 0, zoomOut: 0, snap: 0, vig: 0, kick: 0, kickV: 0, full: false, trigger: false,
 };
 const keys = new Set();
 let locked = false;
@@ -146,7 +148,7 @@ function fire(k) {
   mesh.scale.setScalar(r); mesh.position.copy(start); scene.add(mesh);
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
   glow.scale.setScalar(r * TUNE.ballGlow); mesh.add(glow); glow.scale.divideScalar(r); // 공 크기를 따라감
-  balls.push({ mesh, pos: start.clone(), vel: vdir.multiplyScalar(sh.speed), r, dmg: sh.dmg, left: TUNE.shotRange });
+  balls.push({ mesh, pos: start.clone(), vel: vdir.multiplyScalar(sh.speed), r, dmg: sh.dmg, left: TUNE.shotRange, color });
 }
 function removeBall(i) { const b = balls[i]; scene.remove(b.mesh); b.mesh.material.dispose(); b.mesh.children[0].material.dispose(); balls.splice(i, 1); }
 // 공 움직이기: 빠른 공이 얇은 벽을 뚫지 않게 10cm씩 잘게 나눠 확인
@@ -172,6 +174,9 @@ function hitDummy(d, b) {
   if (d.shield > 0) return; // 나온 직후 무적 — 공은 사라짐
   hitsN++; lastDmg = b.dmg;
   d.hp -= b.dmg;
+  // 맞은 리액션 (fps.md 11장 ③): 세기 = 데미지 ÷ 100
+  const s = Math.min(1, b.dmg / TUNE.charge.dmg), dir = b.vel.clone().normalize();
+  dummies.react(d, s, dir); fx.burst(b.pos, dir, b.color, s, b.r * 2); S.hit(s, d.hp <= 0);
   if (d.hp <= 0) {
     d.dead = 0; d.hp = 0;
     feed.unshift({ t: now, name: d.name, dmg: b.dmg }); feed.length = Math.min(feed.length, 5);
@@ -187,7 +192,8 @@ function recoil(k) {
   gun.recoil(lv * (k < 0 ? R.shotGun : R.shotGun + (R.chargeGun - R.shotGun) * c), lv * (k < 0 ? R.shotTilt : R.shotTilt + (R.chargeTilt - R.shotTilt) * c));
   if (k >= 0) me.shake = Math.max(me.shake, R.chargeShake * lv * c);
 }
-function leftClick() { if (me.charge >= 0 || me.fireCool > 0) return; me.fireCool = TUNE.shotGap; fire(0); recoil(-1); S.shot(); }
+function basicShot(gap) { if (me.charge >= 0 || me.fireCool > 0) return; me.fireCool = gap; fire(0); recoil(-1); S.shot(); }
+function leftClick() { me.trigger = true; basicShot(TUNE.shotGap); } // 꾹 누르고 있으면 매 프레임에서 TUNE.autoGap마다 연사
 function chargeStart() { if (me.charge < 0) { me.charge = 0; me.full = false; S.humStart(); } }
 function chargeCancel() { if (me.charge >= 0) { me.charge = -1; S.humStop(false); } }
 function chargeRelease() {
@@ -221,14 +227,14 @@ addEventListener('keydown', (e) => {
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') dash();
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
-addEventListener('blur', () => { keys.clear(); chargeCancel(); });
+addEventListener('blur', () => { keys.clear(); chargeCancel(); me.trigger = false; });
 document.getElementById('start').addEventListener('click', () => lock());
 canvas.addEventListener('mousedown', (e) => {
   if (!locked) return lock();
   if (e.button === 0) leftClick();
   if (e.button === 2) chargeStart();
 });
-addEventListener('mouseup', (e) => { if (e.button === 2 && locked) chargeRelease(); });
+addEventListener('mouseup', (e) => { if (e.button === 0) me.trigger = false; if (e.button === 2 && locked) chargeRelease(); });
 addEventListener('contextmenu', (e) => e.preventDefault());
 document.addEventListener('mousemove', (e) => {
   if (!locked) return;
@@ -247,7 +253,7 @@ function lock() {
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
   overlay.classList.toggle('hide', locked);
-  if (!locked) { chargeCancel(); keys.clear(); } // 멈추면 차지는 취소
+  if (!locked) { chargeCancel(); keys.clear(); me.trigger = false; } // 멈추면 차지는 취소
   else panel.classList.remove('open');
 });
 
@@ -347,7 +353,9 @@ function frame(ms) {
   }
   kickS.x = me.kick; kickS.v = me.kickV; springStep(kickS, TUNE.recoil.spring, dt); me.kick = kickS.x; me.kickV = kickS.v; // 반동 스프링
   moveMe(dt);
+  if (me.trigger && locked) basicShot(TUNE.autoGap); // 꾹 누르면 연사
   moveBalls(dt);
+  fx.tick(dt);
   if (me.dashCool === 0 && !dashReadyPlayed) { S.dashReady(); dashReadyPlayed = true; } if (me.dashCool > 0) dashReadyPlayed = false;
   me.shake *= Math.exp(-dt * 18);
   me.fovK *= Math.exp(-dt * 5);

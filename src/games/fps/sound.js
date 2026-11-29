@@ -40,7 +40,7 @@ function tone(f, dur, { type = 'sine', f2 = null, gain = 0.3, a = 0.002, delay =
 // ── 쏘는 소리 (fps.md 11장 ②). 맞힘 소리는 ③에서 ──
 // 느낌 3가지(⚙️ '소리 느낌'): light 가볍게 · heavy 묵직 · horn 뱃고동
 const N = TUNE.snd;
-let style = 'horn';
+let style = 'heavy';
 export function setStyle(s) { style = s; }
 // 묵직·뱃고동용: 살짝 찌그러뜨려 두껍게 만드는 길
 let fat = null;
@@ -116,6 +116,18 @@ export function chargeShot(k) {
     thump(f * 1.4, 24, 0.3 + 0.6 * k, g * 1.4);
     noise(0.3 + 0.6 * k, { type: 'lowpass', f: 700, f2: 60, gain: g * 0.4, a: 0.005 });
   }
+}
+// 맞힘 (쏜 나에게만 들림, fps.md 11장 ③): s = 세기(데미지 ÷ 100), kill = 쓰러뜨림
+export function hit(s, kill) {
+  if (style === 'light') {
+    tone(1900 - 600 * s, 0.06 + 0.1 * s, { type: 'triangle', f2: 900, gain: N.hit * (0.5 + 0.5 * s) });
+    if (kill) { tone(880, 0.12, { type: 'triangle', gain: N.hit * 0.6, delay: 0.05 }); tone(1320, 0.2, { type: 'triangle', gain: N.hit * 0.6, delay: 0.12 }); }
+    return;
+  }
+  // 묵직·뱃고동: '퍽' (낮은 몸통 소리 + 짧은 탁)
+  thump(170 - 80 * s, 45, 0.09 + 0.25 * s, N.hit * (0.9 + 1.1 * s));
+  noise(0.05 + 0.15 * s, { type: 'bandpass', f: 1300 - 600 * s, q: 1.1, gain: N.hit * (0.5 + 0.5 * s) });
+  if (kill) { thump(95, 28, 0.5 + 0.4 * s, N.hit * 1.6, 0.04); noise(0.45, { type: 'lowpass', f: 900, f2: 70, gain: N.hit * 0.6, delay: 0.04 }); }
 }
 // 차지 중 모이는 소리: 누르는 동안 계속, 차지할수록 높아지고(밝아지고) 떨림이 빨라짐
 let hum = null;

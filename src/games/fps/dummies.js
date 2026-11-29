@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { makeCharacter } from '../../scene.js';
 import { applyLook } from '../../items.js';
 import { TUNE, CHAR_SCALE, HITBOX } from './tune.js';
+import { springStep } from './gun.js';
 
 export const TEAM = { red: '#ff3b5c', blue: '#36b4ff' };
 
@@ -24,7 +25,7 @@ const SPOTS = [
 ];
 
 function addRim(char, color) {
-  const uniforms = { uRim: { value: new THREE.Color(color) }, uRimK: { value: 1 } };
+  const uniforms = { uRim: { value: new THREE.Color(color) }, uRimK: { value: 1 }, uFlash: { value: 0 } };
   char.group.traverse((o) => {
     if (!o.isMesh || !o.material) return;
     const mats = [].concat(o.material).map((m) => {
@@ -33,10 +34,10 @@ function addRim(char, color) {
       const prev = m.onBeforeCompile;
       c.onBeforeCompile = (sh, r) => {
         prev?.call(c, sh, r);
-        sh.uniforms.uRim = uniforms.uRim; sh.uniforms.uRimK = uniforms.uRimK;
-        sh.fragmentShader = 'uniform vec3 uRim; uniform float uRimK;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        sh.uniforms.uRim = uniforms.uRim; sh.uniforms.uRimK = uniforms.uRimK; sh.uniforms.uFlash = uniforms.uFlash;
+        sh.fragmentShader = 'uniform vec3 uRim; uniform float uRimK; uniform float uFlash;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           { float rim = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)));
-            totalEmissiveRadiance += uRim * (pow(rim, 2.2) * 1.6 + 0.06) * uRimK; }`);
+            totalEmissiveRadiance += uRim * (pow(rim, 2.2) * 1.6 + 0.06) * uRimK + vec3(uFlash); }`); // uFlash = 맞으면 하얗게 번쩍
       };
       c.customProgramCacheKey = () => 'fpsRim';
       return c;
@@ -70,7 +71,9 @@ export function makeDummies(scene, { teams = true } = {}) {
     root.add(char.group);
     const glow = footGlow(TEAM[team]); root.add(glow);
     scene.add(root);
-    return { i, name: `허수아비 ${i + 1}`, char, rim, root, glow, team, home: new THREE.Vector3(x, y, z), move, hp: TUNE.hp, dead: -1, shield: 0, phase: i * 1.7, vel: 0, hopV: 0 };
+    return { i, name: `허수아비 ${i + 1}`, char, rim, root, glow, team, home: new THREE.Vector3(x, y, z), move, hp: TUNE.hp, dead: -1, shield: 0, phase: i * 1.7, vel: 0, hopV: 0,
+      // 맞은 리액션 (보기만): 번쩍 · 젖혀짐(lean)·밀림(push)·찌그러짐 스프링 · 맞은 방향(세계) · 쓰러질 때 날아가는 거리
+      flash: 0, lean: { x: 0, v: 0 }, push: { x: 0, v: 0 }, squash: { x: 0, v: 0 }, hitDir: new THREE.Vector3(0, 0, 1), fly: 0 };
   });
 
   const setTeams = (on) => {
@@ -80,18 +83,36 @@ export function makeDummies(scene, { teams = true } = {}) {
     }
   };
 
+  // 맞은 방향(세계)을 허수아비 몸 기준으로 → 그쪽으로 각도 a만큼 젖힘, 거리 m만큼 밀림
+  const _l = new THREE.Vector3();
+  const lean = (d, a, m) => {
+    _l.copy(d.hitDir).applyAxisAngle(THREE.Object3D.DEFAULT_UP, -d.root.rotation.y);
+    d.char.group.rotation.set(_l.z * a, 0, -_l.x * a);
+    d.char.group.position.x = _l.x * m; d.char.group.position.z = _l.z * m;
+  };
+  // 맞음 (보기만): s = 세기(데미지 ÷ 100), dir = 공이 날아온 방향
+  const react = (d, s, dir) => {
+    const R = TUNE.react, w = R.spring * Math.E, f = (a, b) => a + (b - a) * s;
+    d.hitDir.set(dir.x, 0, dir.z).normalize();
+    d.flash = f(R.flash, R.flashMax);
+    d.lean.v += f(R.lean, R.leanMax) * w; d.push.v += f(R.push, R.pushMax) * w; d.squash.v += f(R.squash, R.squashMax) * w;
+    d.fly = f(R.killFly, R.killFlyMax);
+  };
+
   const tick = (t, dt, eye, moving) => {
     for (const d of list) {
       d.char.tickOutfit(t, dt);
       const p = d.root.position;
+      d.flash = Math.max(0, d.flash - dt * (d.flash / TUNE.react.flashTime + 1)); d.rim.uFlash.value = d.flash;
       if (d.dead >= 0) {
-        // 쓰러짐: 뒤로 넘어가며 가라앉음 → TUNE.respawn초 뒤 제자리에서 다시
+        // 쓰러짐: 맞은 방향으로 넘어가며 날아가고(차지가 셀수록 멀리) 가라앉음 → TUNE.respawn초 뒤 제자리에서 다시
         d.dead += dt;
-        const k = Math.min(1, d.dead / 0.35);
-        d.char.group.rotation.x = -k * k * 1.45;
+        const k = Math.min(1, d.dead / 0.35), fk = 1 - Math.exp(-d.dead * 7);
+        lean(d, k * k * 1.45, d.fly * fk);
         d.char.group.position.y = -Math.max(0, d.dead - 0.9) * 1.2;
+        d.char.group.scale.setScalar(CHAR_SCALE);
         d.glow.material.opacity = 0.55 * (1 - k);
-        if (d.dead > TUNE.respawn) { d.dead = -1; d.hp = TUNE.hp; d.shield = TUNE.shield; d.char.group.rotation.set(0, 0, 0); d.char.group.position.set(0, 0, 0); p.copy(d.home); d.hopV = 0; d.vel = 0; }
+        if (d.dead > TUNE.respawn) { d.dead = -1; d.hp = TUNE.hp; d.shield = TUNE.shield; d.char.group.rotation.set(0, 0, 0); d.char.group.position.set(0, 0, 0); p.copy(d.home); d.hopV = 0; d.vel = 0; for (const sp of [d.lean, d.push, d.squash]) sp.x = sp.v = 0; }
         continue;
       }
       if (moving) {
@@ -107,6 +128,10 @@ export function makeDummies(scene, { teams = true } = {}) {
       // 나를 바라봄 (캐릭터 앞쪽 = -z)
       d.root.rotation.y = Math.atan2(p.x - eye.x, p.z - eye.z);
       d.char.body.position.y = Math.sin(t * 2.2 + d.phase) * 0.012;
+      // 맞은 리액션: 젖혀졌다·밀렸다·찌그러졌다 스프링으로 돌아옴
+      springStep(d.lean, TUNE.react.spring, dt); springStep(d.push, TUNE.react.spring, dt); springStep(d.squash, TUNE.react.spring * 1.5, dt);
+      lean(d, d.lean.x, d.push.x);
+      const q = d.squash.x; d.char.group.scale.set(CHAR_SCALE * (1 + q * 0.5), CHAR_SCALE * (1 - q), CHAR_SCALE * (1 + q * 0.5));
       // 무적: 깜빡 (규칙 표시 — 맞은 연출은 3번 '나중에 할 것'에서 새로)
       if (d.shield > 0) d.shield = Math.max(0, d.shield - dt);
       d.rim.uRimK.value = d.shield > 0 ? (Math.sin(t * 30) > 0 ? 2.4 : 0.6) : 1;
@@ -132,5 +157,5 @@ export function makeDummies(scene, { teams = true } = {}) {
     return null;
   };
 
-  return { list, tick, raycast, touch, setTeams };
+  return { list, tick, raycast, touch, setTeams, react };
 }
