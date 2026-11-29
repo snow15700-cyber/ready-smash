@@ -50,11 +50,18 @@ const P = {
 //   이상한 시간대만 손으로 덮어쓰기: exk 노출 배 · blk 번짐 배 · hlw 밝은 곳 물들이기 세기 · shw 그늘 물들이기 세기 (기본 1)
 const LOOK_DEF = { pp: 1, vg: 0.22, fw: 0, fn: 1, sr: 1, exk: 1, blk: 1, hlw: 1, shw: 1 };
 for (const k of Object.keys(P)) P[k] = { ...LOOK_DEF, ...P[k] };
-if (LOOK >= 1) Object.assign(P.afternoon, {
-  // B 빛 (1단계 오후): 낮고 따뜻한 해(높이 25° → 21°, 주황빛) + 차가운 하늘빛(그늘이 푸르게) + 땅에서 올라오는 따뜻한 빛
-  top: '#4b8fd8', hor: '#f6d9ac', hs: '#dde4f2', hg: '#d4ac7c', hi: 1.15, sc: '#ffb870', si: 2.8, el: 21, az: 0.82,
-  fw: 0.3, fn: 0.75, sr: 3.5, vg: 0.24,
-});
+// B 빛 (분위기 B 이상): 시간대마다 성격이 또렷하게 (1단계 오후 11/29 확정 → 3단계 다른 시간대 11/29)
+//   아침 맑고 상쾌(동쪽 낮은 금빛 해 + 옅은 아침 안개 + 풀빛 땅빛) · 한낮 쨍함(높은 흰 해 + 짙은 파란 하늘 + 또렷한 그림자)
+//   오후 따뜻한 황금빛 · 일몰 진한 주황(아주 낮은 해 + 긴 그림자 + 보랏빛 그늘) · 저녁 보랏빛 푸른 시간 · 밤 푸른 달빛(+ 따뜻한 가로등은 불빛이)
+const LIGHT_B = {
+  morning: { top: '#6db4f0', hor: '#f6e2c8', hs: '#d4e4f6', hg: '#b4c492', hi: 1.35, sc: '#ffd49a', si: 2.6, el: 16, az: 0.12, fw: 0.25, fn: 0.6, sr: 3, vg: 0.2, exk: 1.16 },
+  noon: { top: '#3a8ae0', hor: '#cfe8ff', hs: '#cddff8', hg: '#c8bc98', hi: 1.2, sc: '#fffaf0', si: 2.9, el: 62, az: 0.5, fw: 0, fn: 1.15, sr: 1.8, vg: 0.18 },
+  afternoon: { top: '#4b8fd8', hor: '#f6d9ac', hs: '#dde4f2', hg: '#d4ac7c', hi: 1.15, sc: '#ffb870', si: 2.8, el: 21, az: 0.82, fw: 0.3, fn: 0.75, sr: 3.5, vg: 0.24 },
+  sunset: { top: '#3c4c96', hor: '#ff8448', hs: '#e0a8c0', hg: '#d08a5a', hi: 1.15, sc: '#ff7a38', si: 2.8, el: 11, az: 0.96, fw: 0.55, fn: 0.6, sr: 4, vg: 0.26, exk: 1.15 },
+  evening: { top: '#1a2468', hor: '#b45e8e', hs: '#8c84d4', hg: '#4c3a5e', hi: 0.95, sc: '#d0a4ff', si: 0.55, el: 30, az: 0.7, fw: 0.2, fn: 0.8, sr: 4, vg: 0.24 },
+  night: { top: '#081032', hor: '#1a2a5a', hs: '#5a74bc', hg: '#262a40', hi: 0.85, sc: '#a8c4ff', si: 0.75, el: 50, az: 0.4, fw: 0, fn: 0.9, sr: 4, vg: 0.24 },
+};
+if (LOOK >= 1) for (const k of Object.keys(LIGHT_B)) Object.assign(P[k], LIGHT_B[k]);
 
 // ───── 마무리 값 자동 계산 (모든 시간대·날씨) ─────
 // L: 지금 섞인 시간대 값, W: 날씨 값, glowK: 불빛 정도(밤·흐림 1에 가까움)
