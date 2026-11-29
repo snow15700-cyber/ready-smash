@@ -286,4 +286,13 @@ function onNews(m, p) {
   else if (rec) hud.toast(`⏰ ${p.nick}님 ${name} 무한모드 ${rec}초 신기록!`, 3200);
 }
 
+// 광장 왼쪽 아래 '"09시까지 출근하세요" 플레이' 바로가기도 주차 빌딩과 똑같이 덮개로 (11/29 사용자 요청)
+//  · 예전엔 /until09/로 그냥 넘어가서 탁구 계정과 안 이어진 '손님' 09시가 열렸음 (코인·차·반려동물·기록 없음)
+//  · 걸어가지 않고 그 자리에서 바로 열림. 덮개를 걷으면 원래 자리
+document.getElementById('lnk-until09')?.addEventListener('click', (e) => {
+  if (e.button || e.ctrlKey || e.metaKey || e.shiftKey) return; // 새 탭으로 열기는 그대로 둠
+  e.preventDefault();
+  go();
+});
+
 export const commuteDebug = { go, open, close, get playing() { return !!cover; }, get signN() { return signN; }, get sign() { return sign; } };

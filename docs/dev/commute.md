@@ -20,7 +20,7 @@ HINT 2조(김창명 · 김홍기 · 박소희 · 신재현 · 정인채 · 홍�
   - `index.html` 링크 미리보기(`og:url`·`og:image`) → `https://ready-smash.vercel.app/until09/…`
   - 로비 '"준비하시고, 스매시!" 플레이 ↗'(새 탭, 옛 주소) → **'🏓 광장으로 돌아가기'**(같은 탭, `/`)
   - 로비 제목 아래 **만든 사람 알약**(2줄: '만든 사람 · HINT 2조' / 6명 이름) — `index.html` `.lb-makers` + `css/game.css` 한 줄
-- 탁구 쪽에서 고친 곳: 로그인 화면 '"09시까지 출근하세요" 플레이' 링크 → `/until09/`(같은 탭).
+- 탁구 쪽에서 고친 곳: 광장 왼쪽 아래 '"09시까지 출근하세요" 플레이' 바로가기 → **주차 빌딩과 똑같은 덮개**(걸어가지 않고 그 자리에서 바로, `plazaCommute.js`). 11/29 사용자 요청 — 예전엔 `/until09/`로 그냥 넘어가 계정과 안 이어진 '손님' 09시가 열렸음.
 - (1단계 때는 랭킹·명예의 전당·통계가 09시 Supabase 서버(`hfqolkpghockqytdjjfn`)로 갔음 → 2-4부터 탁구 서버, 옛 서버는 관리자 화면만 — 6장)
 - 브라우저 저장 칸(탁구와 안 겹침 — 탁구는 `smash-…` 등): `localStorage` `racingGameData`(크레딧·차·반려동물·기록 전부)·`racingMuted`·`racingHiMode`, `sessionStorage` `racingChallenge`·`adminKey`.
 - 카톡 도전장·기록 카드 주소는 `location`에서 만들어서 저절로 `…/until09/`가 됨.
