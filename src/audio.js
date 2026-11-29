@@ -1,5 +1,7 @@
 // Web Audio API로 탁구 소리를 실시간 합성 (녹음 파일 없이)
 import { onVolume } from './volume.js';
+import meowShortUrl from './sounds/meow-short.mp3?url';
+import meowLongUrl from './sounds/meow-long.mp3?url';
 let ctx = null;
 let master, dryBus, revSend, noiseBuf;
 let echoIn, echoFb, echoLevel = 0; // 몰입 에코 (랠리가 길어질수록 커짐)
@@ -52,6 +54,7 @@ export function initAudio() {
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  loadMeows();
 }
 
 function makeIR(seconds, predelay) {
@@ -622,45 +625,30 @@ export function playRoar(pos) {
   burst(out, t + 0.08, { type: 'bandpass', f: 500, f2: 1500, q: 0.6, amp: 0.3, a: 0.06, d: 0.15, sweep: 0.3 });
 }
 
-// 🐱 고양이 '야옹' (cats.md): 톱니파 + 입 모양(포먼트 필터 셋)이 '이 → 아 → 오'로 바뀜 + 살짝 떨림
-// kind: 'hi' 짧은 '냥?'(누를 때·마중) | 'happy' 긴 '냐아앙~'(밥 먹고). voice = 음높이 배수(고양이마다, models.js COATS.meow)
-// 내가 한 일에 대한 대답이라 거리와 상관없이 같은 크기(광장 카메라가 멀어도 들리게)
+// 🐱 고양이 '야옹' (cats.md): 녹음 2개(src/sounds/meow-*.mp3, 출처는 cats.md)
+// kind: 'hi' 짧은 '냥?'(누를 때·비빌 때·마중) | 'happy' 긴 '냐아앙~'(밥 먹고). voice = 재생 빠르기 배수(고양이마다 목소리 높이, models.js COATS.meow)
+// 내가 한 일에 대한 대답이라 거리와 상관없이 같은 크기(광장 카메라가 멀어도 들리게). 파일은 처음 소리를 켤 때 한 번 받아 둠(합쳐 약 15KB)
+const MEOW_URL = { hi: meowShortUrl, happy: meowLongUrl };
+const meowBuf = {};
+function loadMeows() {
+  for (const [k, url] of Object.entries(MEOW_URL)) {
+    if (meowBuf[k]) continue;
+    meowBuf[k] = fetch(url).then((r) => r.arrayBuffer()).then((b) => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))) // 옛 사파리는 콜백 방식만
+      .then((buf) => (meowBuf[k] = buf)).catch(() => (meowBuf[k] = null));
+  }
+}
 export function playMeow(kind = 'hi', voice = 1) {
   if (!ctx) return;
+  const buf = meowBuf[kind];
+  if (!(buf instanceof AudioBuffer)) { if (!buf) loadMeows(); return; } // 아직 받는 중이면 이번엔 조용히
   const t = at();
-  const out = chain(t, null, 0.35);
-  const v = voice * jitter(0.04);
-  out.gain.value = 0.55 * Math.min(1, 1 / (v * v)); // 높은 목소리는 필터와 겹쳐 커지니 줄임
-  const long = kind === 'happy';
-  const P = long // [시각, 음높이 Hz]
-    ? [[0, 500], [0.09, 760], [0.32, 720], [0.62, 470]]
-    : [[0, 540], [0.06, 740], [0.24, 520]];
-  const end = P[P.length - 1][0];
-  const o = ctx.createOscillator();
-  o.type = 'sawtooth';
-  o.frequency.setValueAtTime(P[0][1] * v, t);
-  for (const [dt, f] of P.slice(1)) o.frequency.exponentialRampToValueAtTime(f * v, t + dt);
-  const vib = ctx.createOscillator(), vg = ctx.createGain(); // 떨림
-  vib.frequency.value = 7; vg.gain.value = 9 * v;
-  vib.connect(vg).connect(o.frequency);
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(0, t);
-  g.gain.linearRampToValueAtTime(0.28, t + 0.03);
-  g.gain.setValueAtTime(0.26, t + end * 0.6);
-  g.gain.linearRampToValueAtTime(0, t + end + 0.04);
-  o.connect(g);
-  // 입 모양: 이(좁게) → 아(크게 벌림) → 오(오므림)
-  const F = [[[350, 950, 620], 5, 1], [[2100, 1500, 950], 7, 0.55], [[3300, 2900, 2600], 9, 0.2]];
-  for (const [[a, b, c], q, k] of F) {
-    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = q;
-    bp.frequency.setValueAtTime(a * Math.sqrt(v), t);
-    bp.frequency.linearRampToValueAtTime(b * Math.sqrt(v), t + end * 0.35);
-    bp.frequency.linearRampToValueAtTime(c * Math.sqrt(v), t + end);
-    const kg = ctx.createGain(); kg.gain.value = k * 2.2;
-    g.connect(bp).connect(kg).connect(out);
-  }
-  o.start(t); vib.start(t);
-  o.stop(t + end + 0.06); vib.stop(t + end + 0.06);
+  const out = chain(t, null, 0.15);
+  out.gain.value = kind === 'happy' ? 0.5 : 0.3; // 긴 녹음이 원래 더 작아서 맞춤
+  const s = ctx.createBufferSource();
+  s.buffer = buf;
+  s.playbackRate.value = voice * jitter(0.03); // 들을 때마다 살짝 다르게
+  s.connect(out);
+  s.start(t);
 }
 
 export function playToss(pos) {
