@@ -3,6 +3,7 @@
 //  · 🔭 전망대 망원경을 누르면 앞에 서서 30초 동안 바다를 크게 봄(끌어서 둘러보기 · 휠로 확대) + 🐬 돌고래 찾기(광장 바다의 돌고래 campusFx.js makeDolphins를 보는 쪽으로 불러옴)
 //    + 다음 쉬는 시간 🔥 대박 물고기 미리 보기 (시세는 회차 씨앗으로 정해져 있어 화면이 계산 — market.js nextPeriod·prices)
 //  · 내 화면에서만 (던진 공·돌고래는 남에게 안 보임, 네트워크 0). 로그인해야 씀
+import { watchIcons } from '../../emojiIcons.js';
 import * as THREE from 'three';
 import { account, plazaBuy, srvNow } from '../../account.js';
 import { playUI } from '../../audio.js';
@@ -97,7 +98,7 @@ css.textContent = `
 #scope-view { position: fixed; inset: 0; z-index: 1000; pointer-events: none; transition: opacity .4s; opacity: 0; }
 #scope-view.on { opacity: 1; }
 body.scope-on #lobby { visibility: hidden; } /* 내 정보·미션 카드 등은 망원경 보는 동안 숨김 */
-#scope-view svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#scope-view svg:not(.ic) { position: absolute; inset: 0; width: 100%; height: 100%; }
 #scope-view .top { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; pointer-events: auto;
   background: rgba(43,42,51,.6); color: #fff; border-radius: 999px; padding: 6px 8px 6px 14px; font: 700 14px/1.2 'Pretendard Variable', system-ui, sans-serif; backdrop-filter: blur(8px); white-space: nowrap; }
 #scope-view .top button { border: 0; border-radius: 999px; background: #e0333c; color: #fff; font: inherit; padding: 4px 12px; cursor: pointer; }
@@ -134,7 +135,7 @@ function startScope(x) {
   el.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice"><defs><mask id="scope-holes"><rect x="-200" y="-200" width="500" height="500" fill="#fff"/><circle cx="35" cy="50" r="24"/><circle cx="65" cy="50" r="24"/></mask></defs><rect x="-200" y="-200" width="500" height="500" fill="#0b1420" fill-opacity=".95" mask="url(#scope-holes)"/></svg><div class="top"><span class="t">🔭 ${SCOPE.life}초</span><span class="n">🐬 0마리</span><span>· 끌어서 둘러보기</span><button>그만 보기</button></div><div class="card">${jackpotNote()}</div><div class="found">🐬 찾았다!</div>`;
   el.querySelector('button').onclick = () => stopScope();
   el.querySelector('.top').addEventListener('pointerdown', (e) => e.stopPropagation());
-  document.body.appendChild(el);
+  document.body.appendChild(el); watchIcons(el);
   requestAnimationFrame(() => el.classList.add('on'));
   document.body.classList.add('scope-on');
   scope = { x, t0: performance.now() / 1000, yaw: 0, pitch: -0.12, fov: 40, found: 0, counted: new WeakSet(), el, drag: null, leftShown: -1 };

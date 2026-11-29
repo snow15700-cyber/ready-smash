@@ -39,7 +39,7 @@ root.innerHTML = `
     <button id="fish-dex" type="button">📖 도감</button>
     <button id="fish-stop" type="button">그만하기</button>
   </div>
-  <div id="fish-chat" class="fish-chat hidden"></div>`;
+  <div id="fish-chat" data-emoji class="fish-chat hidden"></div>`;
 ($('lobby') || document.body).appendChild(root);
 const hudCv = $('fish-hud'), hg = hudCv.getContext('2d');
 const css = document.createElement('style');
@@ -352,7 +352,7 @@ function frame(now, p, walking) {
   if (can) {
     const dry = dryCorner(p[0], p[1]); // 'ㄷ자' 꼭짓점: 앞이 팔(나무 판)이라 물이 없음 → 버튼 꺼짐 (11/28)
     const t = dry ? '🚫 앞에 물이 없어요 · 조금 옆으로' : `🎣 낚시하기 · ${GENRE_LABEL[standGenre(p[0], p[1])]}`; // 13-3 ⑤ 이 자리 장르
-    if (startBtn.textContent !== t) startBtn.textContent = t;
+    if (startBtn.dataset.t !== t) { startBtn.dataset.t = t; startBtn.textContent = t; } // 글 속 이모지는 선 아이콘으로 바뀌므로(emojiIcons.js) 마지막 글을 따로 기억
     startBtn.disabled = dry;
   }
   if (can && !mod && !preload) preload = Promise.all([import('../games/fishing/session.js'), import('../games/fishing/dex.js')]).catch(() => {}); // 판에 들어서면 미리 불러 둠 (누를 때 멈칫하지 않게)

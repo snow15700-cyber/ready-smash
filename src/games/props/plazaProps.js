@@ -3,6 +3,7 @@
 //  · 남들도 보임: 손에 든 음식·앉은 자리는 광장 상태 칸 'pr' 하나에 (바뀔 때만 sendInfo). 받는 쪽은 clean으로 목록에 있는 값만
 //  · ②-2: 사기는 서버(supabase/49_plaza_food.sql pingpong_plaza_buy)가 코인을 빼고 효과를 적음 → 경기·혼자 하기·횟집 정산에 더해짐 (규칙 ./rules.js)
 //    로그인 안 했으면 못 삼('로그인하면…'). 내 화면 왼쪽 위에 '☕ 대결 +30% · 8:12' 알약
+import { watchIcons } from '../../emojiIcons.js';
 import * as THREE from 'three';
 import { account, plazaBuy } from '../../account.js';
 import { playUI } from '../../audio.js';
@@ -188,7 +189,7 @@ function openTruck() {
     <div class="sm">${note}</div>`;
   el.querySelector('.x').onclick = closePop;
   el.querySelectorAll('.card').forEach((b) => (b.onclick = () => buyTruck(b.dataset.id)));
-  document.body.appendChild(el);
+  document.body.appendChild(el); watchIcons(el);
   pop = { el, at: plazaApi.pos() };
 }
 const COUNTER = (() => { const [x, z] = toWorld(T, -0.27, 1.35); return new THREE.Vector3(x, 1.3, z); })(); // 판매창 계산대 위
@@ -233,7 +234,7 @@ function pillFrame(on) {
   if (key === pillKey) return;
   pillKey = key;
   if (!f) { pillEl?.remove(); pillEl = null; return; }
-  if (!pillEl) { pillEl = document.createElement('div'); pillEl.id = 'food-pill'; document.body.appendChild(pillEl); }
+  if (!pillEl) { pillEl = document.createElement('div'); pillEl.id = 'food-pill'; document.body.appendChild(pillEl); watchIcons(pillEl); }
   const left = Math.ceil((f.until - Date.now()) / 1000);
   icons ||= foodIcons();
   pillEl.innerHTML = `<img src="${icons[f.id]}" alt="">${foodSummary(f.id)} · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;

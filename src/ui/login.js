@@ -9,6 +9,7 @@ import { renderMissions } from './missions.js';
 import { renderFreeGacha } from './freeGacha.js';
 import { plazaApi } from './plazaAddons.js';
 import { PARKING } from '../campusLayout.js';
+import { iconize } from '../emojiIcons.js';
 
 /* ───────── 로그인 (PIN 계정 / 손님) ───────── */
 const LOGIN_MSG = {
@@ -79,12 +80,12 @@ const MOVE_CARD = `
       <button type="button" data-cm="park">🚗 주차장 바로 가기</button>
     </div>
   </section>`;
-$('upd-list').innerHTML = MOVE_CARD + UPDATES.map((u, i) => `
+$('upd-list').innerHTML = iconize(MOVE_CARD + UPDATES.map((u, i) => `
   <section class="upd-day">
     <h3>${u.date}${u.tag ? ` <span class="upd-tag">${u.tag}</span>` : ''}${i === 0 ? ' <span class="upd-new">NEW</span>' : ''}</h3>
     <ul class="upd-big">${u.big.map(([ico, t, d]) => `<li><i>${ico}</i><div><b>${t}</b><p>${d}</p></div></li>`).join('')}</ul>
     ${u.small.length ? `<details><summary>자잘한 변경·고침 ${u.small.length}개</summary><ul>${u.small.map((t) => `<li>${t}</li>`).join('')}</ul></details>` : ''}
-  </section>`).join('');
+  </section>`).join('')); // 이모지 → 선 아이콘 (emojiIcons.js)
 $('upd-list').addEventListener('click', (e) => {
   const b = e.target.closest('[data-cm]');
   if (!b) return;

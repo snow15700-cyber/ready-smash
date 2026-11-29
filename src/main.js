@@ -1,6 +1,7 @@
 // 게임 시작점: 화면별 파일(src/ui/)을 모두 불러오고, 매 프레임 루프를 돌린다.
 // 화면별 파일은 불러오는 순간 자기 버튼을 연결하므로, 다른 곳에서 안 쓰는 파일도 여기서 꼭 불러야 한다.
 // 글꼴 Pretendard(화면 글자용, 쓰는 글자 묶음만 받음). 로고는 Jua 그대로
+import { watchIcons } from './emojiIcons.js';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './ui/login.js';
 import './ui/rank.js';
@@ -236,3 +237,5 @@ const perf = new URLSearchParams(location.search).has('fps') ? (() => {
 })() : null;
 requestAnimationFrame(loop);
 window.__smash = { plaza: plazaDebug, fish: fishDebug, cats: catsDebug, props: propsDebug, town: townDebug, sights: sightsDebug, commute: commuteDebug, PV, INTRO, world, shop: { testCoins, gacha, buyItem, equipItem, myEquip }, get intro() { return intro; }, get game() { return game; }, get match() { return match; }, get room() { return room; }, get crowd() { return crowd; } };
+// 창·버튼의 이모지 → 단색 선 아이콘 (design.md 1장). 말하기 문구(.pz-chat)는 data-emoji로 그대로
+for (const id of ['lobby', 'login', 'pin-change', 'rank', 'dress', 'updates', 'howto']) watchIcons(document.getElementById(id));

@@ -15,6 +15,7 @@
 }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #efe3cc; font-family: 'Jua', system-ui, sans-serif; color: #2b2a33; user-select: none; }
 #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; } /* 100vh 대신: 휴대폰 주소창 때문에 3D 화면 아래가 잘리지 않게 */
+svg.ic { width: 1em; height: 1em; flex: none; vertical-align: -0.14em; } /* 선 아이콘 기본 크기 = 글자 크기 (src/icons.js · src/emojiIcons.js) */
 .hidden { display: none !important; }
 button { font-family: inherit; font-size: 18px; border: 0; border-radius: 14px; padding: 12px 16px; cursor: pointer; background: #fff; color: #2b2a33; box-shadow: 0 4px 0 #d6c6a8; transition: transform .08s; }
 button:hover:not(:disabled) { transform: translateY(-1px); }
