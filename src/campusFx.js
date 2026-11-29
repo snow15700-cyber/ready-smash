@@ -4,11 +4,85 @@
 //  · 가로등 밤 불빛: 진짜 조명(무거움) 대신 바닥에 빛 웅덩이 그림 + 전구 둘레 빛 번짐 (가벼움)
 import * as THREE from 'three';
 import { canvasTex, glowSprite, std } from './arena-kit.js';
+import { ARMS, LH_BASES, PIER } from './campusLayout.js';
+
+// ── 바다 2단계 (plaza.md 9장, 사용자 확정 11/29 ①②③④, 기본으로 켬 · ?sea2=0 이면 예전 바다)
+//  ① 보는 각도에 따라: 발밑은 맑은 청록, 비스듬히 보이는 먼 바다는 하늘색을 비춤(시간대·날씨 하늘색 그대로)
+//  ② 윤슬: 해(밤엔 달) 쪽 바다에 반짝이는 빛 길
+//  ③ 얕은 곳 옥색 + 기슭 하얀 거품 줄: 섬·선착장·양쪽 팔·등대 받침 둘레 (네모 6개까지 거리 계산)
+//  ④ 잔물결 무늬: 작은 물결 그림 2장이 다른 방향으로 흘러감 (멀리는 흐리게 — 반짝임 깨짐 막기)
+//  모두 바다 판의 칸 계산(셰이더)만 — 그리기 횟수·자바스크립트 부담 그대로. 진짜 반사는 안 씀(노트북에 무거움)
+export const SEA2 = new URLSearchParams(location.search).get('sea2') !== '0'; // 기본으로 켬 (사용자 확정 11/29 '너무 이쁘다'), ?sea2=0 이면 예전 바다
+// plazaSky.js가 매 프레임 채움
+export const SEA_U = {
+  uSkyTop: { value: new THREE.Color('#4b8fd8') }, uSkyHor: { value: new THREE.Color('#cfe8ff') },
+  uSunDir: { value: new THREE.Vector3(0.3, 0.6, 0.5).normalize() }, uSunCol: { value: new THREE.Color('#fff4e0') }, uSunK: { value: 1 },
+  uRipple: { value: null },
+  // ③ 기슭 네모들 (x0, z0, x1, z1): 섬(광장 땅) · 선착장 앞 판 · 양쪽 팔 · 등대 받침 2
+  uShore: { value: [[-36, -31, 34, 39], [PIER.x0, PIER.z0, PIER.x1, PIER.z1], ...ARMS.map((A) => [A.x0, A.z0, A.x1, A.z1]), ...LH_BASES.map((B) => [B.x0, B.z0, B.x1, B.z1])].map((r) => new THREE.Vector4(...r)) },
+};
+// ④ 잔물결 그림: 이어 붙여도 이음매 없는 사인 물결 합 → R·G = 기울기, B = 반짝임용 높이
+function rippleTex() {
+  const N = 128, data = new Uint8Array(N * N * 4);
+  const W = [[3, 1, 0.0], [-2, 3, 1.3], [5, -2, 2.1], [1, 6, 0.7], [-7, -3, 4.2], [9, 4, 3.3]];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    let h = 0, dx = 0, dy = 0;
+    for (const [kx, ky, ph] of W) {
+      const a = (2 * Math.PI * (kx * x + ky * y)) / N + ph, amp = 1 / Math.hypot(kx, ky);
+      h += Math.sin(a) * amp; dx += Math.cos(a) * kx * amp; dy += Math.cos(a) * ky * amp;
+    }
+    const i = (y * N + x) * 4;
+    data[i] = 128 + Math.max(-127, Math.min(127, dx * 22)); data[i + 1] = 128 + Math.max(-127, Math.min(127, dy * 22));
+    data[i + 2] = 128 + Math.max(-127, Math.min(127, h * 70)); data[i + 3] = 255;
+  }
+  const t = new THREE.DataTexture(data, N, N);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+  return t;
+}
+const SEA2_PARS = `
+  uniform vec3 uSkyTop, uSkyHor, uSunDir, uSunCol; uniform float uSunK; uniform sampler2D uRipple; uniform vec4 uShore[6];
+  varying vec3 vSeaW, vSeaN;
+  float sdRect(vec2 p, vec4 r) { vec2 c = (r.xy + r.zw) * 0.5, h = (r.zw - r.xy) * 0.5; vec2 d = abs(p - c) - h; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0); }`;
+const SEA2_FRAG = `
+  {
+    vec3 V = normalize(cameraPosition - vSeaW);
+    float dist = length(cameraPosition - vSeaW);
+    // ④ 잔물결: 그림 2장을 다른 방향·빠르기로 흘려 기울기를 더함 (멀리는 줄임)
+    vec4 r1 = texture2D(uRipple, vSeaW.xz / 7.0 + vec2(uTime * 0.020, uTime * 0.013));
+    vec4 r2 = texture2D(uRipple, vSeaW.xz / 4.3 + vec2(-uTime * 0.017, uTime * 0.024));
+    float near = 1.0 - smoothstep(25.0, 90.0, dist);
+    vec3 N = normalize(vSeaN + vec3((r1.r + r2.r - 1.0), 0.0, (r1.g + r2.g - 1.0)) * 0.28 * near);
+    float NdV = clamp(dot(N, V), 0.0, 1.0);
+    // ③ 기슭까지 거리
+    float d = 1e4;
+    for (int i = 0; i < 6; i++) d = min(d, sdRect(vSeaW.xz, uShore[i]));
+    // 물 색: 발밑은 맑은 청록(조금 밝게), 기슭 가까이는 옥색
+    vec3 body = outgoingLight;
+    body = mix(body, body * vec3(0.82, 1.08, 1.04) + vec3(0.0, 0.035, 0.04), NdV * 0.6);
+    float shallow = 1.0 - smoothstep(0.0, 7.0, d);
+    body = mix(body, body * 0.6 + vec3(0.16, 0.42, 0.42) * (0.5 + 0.5 * uSunK), shallow * 0.55);
+    // ① 하늘 비춤 (비스듬할수록 많이)
+    vec3 R = reflect(-V, N);
+    vec3 sky = mix(uSkyHor, uSkyTop, pow(clamp(R.y, 0.0, 1.0), 0.6));
+    float F = 0.06 + 0.94 * pow(1.0 - NdV, 4.0);
+    vec3 col = mix(body, sky, F * 0.6);
+    // ② 윤슬: 해 쪽으로 반사된 곳에 반짝임 (잔물결 높이가 높은 곳만 점점이)
+    float sd = max(dot(R, uSunDir), 0.0);
+    float spark = smoothstep(0.6, 0.85, (r1.b + r2.b) * 0.5) * (0.4 + 0.6 * near);
+    col += uSunCol * uSunK * (pow(sd, 90.0) * 0.6 + pow(sd, 18.0) * spark * 1.6);
+    // ③ 기슭 거품 줄: 찰랑이며 밀려왔다 빠짐
+    float wob = sin(uTime * 1.4 + d * 2.5) * 0.25 + (r1.b - 0.5) * 0.9;
+    float foam = (1.0 - smoothstep(0.05, 0.55, d + wob)) * step(-0.5, d);
+    foam += (1.0 - smoothstep(0.0, 0.12, abs(d - 1.6 - sin(uTime * 0.9) * 0.4 + (r2.b - 0.5) * 0.8))) * 0.5 * (1.0 - smoothstep(1.0, 3.0, d));
+    col = mix(col, vec3(0.93, 0.97, 1.0) * (0.55 + 0.45 * uSunK), clamp(foam, 0.0, 1.0) * 0.75);
+    outgoingLight = col;
+  }`;
 
 // ── 바다: 촘촘한 판을 물결 모양으로 (여러 방향 물결 4개를 더함) + 물마루는 하얗게
 export function makeSea(y = -12) {
   const uTime = { value: 0 };
   const mat = new THREE.MeshStandardMaterial({ color: 0x2f86c4, roughness: 0.22, metalness: 0.15 });
+  if (SEA2) mat.customProgramCacheKey = () => 'sea2';
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = uTime;
     const waves = `
@@ -30,6 +104,16 @@ export function makeSea(y = -12) {
       .replace('#include <common>', '#include <common>\n' + waves)
       .replace('#include <beginnormal_vertex>', `vec3 sh0 = seaH(position.xy);\nvec3 objectNormal = normalize(vec3(-sh0.y, -sh0.z, 1.0));`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed.z += sh0.x;\nvCrest = sh0.x;`); // include를 남겨 둠 (경기장 거품 셰이더가 덧붙일 수 있게)
+    if (SEA2) {
+      Object.assign(sh.uniforms, SEA_U);
+      SEA_U.uRipple.value ||= rippleTex();
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vSeaW, vSeaN;')
+        .replace('#include <project_vertex>', `#include <project_vertex>\nvSeaW = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvSeaN = normalize(mat3(modelMatrix) * objectNormal);`);
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform float uTime;' + SEA2_PARS)
+        .replace('#include <opaque_fragment>', SEA2_FRAG + '\n#include <opaque_fragment>');
+    }
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vCrest;')
       .replace('#include <color_fragment>', `#include <color_fragment>\n  diffuseColor.rgb = mix(diffuseColor.rgb * 0.85, vec3(0.8, 0.9, 0.98), smoothstep(0.75, 1.05, vCrest) * 0.35);\n  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.18, smoothstep(-0.6, 0.6, vCrest));`);
@@ -165,5 +249,6 @@ export function addLampGlow(lampGroup, headY = 4.15, headX = 0) {
   halo.material = halo.material.clone(); halo.material.opacity = 0; halo.position.set(headX, headY, 0);
   pool.userData.keep = halo.userData.keep = true; // 무료 모델로 바꿔도 숨기지 않음
   lampGroup.add(pool, halo);
+  lampGroup.userData.lampHead = halo; // 밤 빛 점(plazaDust.js)이 전구 둘레를 맴돎
   lampGroup.userData.nightFx = (night) => { pool.material.opacity = night; halo.material.opacity = night * 0.95; pool.visible = halo.visible = night > 0.01; };
 }

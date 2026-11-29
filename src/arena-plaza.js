@@ -185,6 +185,7 @@ export function buildPlaza() {
     glow: [],
     halos: [],
     nightFx: [],
+    lamps: [], // 가로등 전구(빛 번짐 그림) — plazaDust.js 밤 빛 점
     grass: c.ground,
     dolphins: c.dolphins, // 🐬 바다 돌고래 (campusFx.js makeDolphins) — 🔭 망원경이 씀
     snowLayer: c.snowLayer,
@@ -198,12 +199,13 @@ export function buildPlaza() {
   };
   // 밤에 켜지는 재질·가로등 빛 모으기 (합치기 뒤에도 다시 — 합친 메시는 재질을 복사하므로)
   a.relink = () => {
-    const glow = new Set(), fx = [];
+    const glow = new Set(), fx = [], lamps = [];
     root.traverse((o) => {
       for (const m of [].concat(o.material || [])) if (m.userData?.glow || m.userData?.glowBase != null) glow.add(m);
       if (o.userData.nightFx) fx.push(o.userData.nightFx);
+      if (o.userData.lampHead) lamps.push(o.userData.lampHead);
     });
-    a.glow = [...glow]; a.nightFx = fx;
+    a.glow = [...glow]; a.nightFx = fx; a.lamps = lamps;
   };
   a.relink();
   a.ready = fillProps(root, props, lightMat).then(() => a.relink()).catch((e) => console.warn('[광장 소품 모델]', e));

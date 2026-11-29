@@ -93,6 +93,7 @@ export function fountain(anim) {
   ripple.wrapS = ripple.wrapT = THREE.RepeatWrapping; ripple.repeat.set(3, 3);
   const water = new THREE.MeshStandardMaterial({ map: ripple, roughness: 0.15, metalness: 0.1 });
   const edgeM = new THREE.MeshStandardMaterial({ color: 0x9edcf6, roughness: 0.2 });
+  water.userData.noSnow = edgeM.userData.noSnow = true; // 분수 물에는 눈이 안 쌓임 (plazaLook.js ?wx2=1)
   const disc = (r, y, m) => { const d = new THREE.Mesh(new THREE.CircleGeometry(r, 32), m); d.rotation.x = -Math.PI / 2; d.position.y = y; g.add(d); return d; };
   const ring = (r0, r1, y) => { const d = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 32), edgeM); d.rotation.x = -Math.PI / 2; d.position.y = y; g.add(d); };
   disc(3.03, 0.6, water); ring(2.88, 3.03, 0.605); ring(2.0, 2.16, 0.605);
