@@ -11,6 +11,22 @@ import { buildPlaza } from './arena-plaza.js';
 import { bakeArena } from './arena-bake.js';
 import { addGroundAO } from './plazaLook.js';
 
+// 광장에서 그림자를 드리울 물건 고르기 (11/29): 서 있는 불투명 물건만. 바닥·길·바다처럼 납작하거나 아주 큰 것, 빛·유리(투명)·빛나는 그림, 효과는 뺌
+const _bb = new THREE.Box3(), _sz = new THREE.Vector3();
+function plazaCasters(root) {
+  root.updateMatrixWorld(true);
+  root.traverse((o) => {
+    if (!o.isMesh || o.userData.castChecked || o.isInstancedMesh && o.count > 400) return;
+    o.userData.castChecked = true;
+    if (o.castShadow || o.userData.fx || o.userData.fxKeep || o.userData.nightFx) return;
+    const ms = [].concat(o.material);
+    if (ms.some((m) => !m || m.transparent || m.isMeshBasicMaterial || m.isPointsMaterial || m.isSpriteMaterial || m.isShaderMaterial)) return;
+    _bb.setFromObject(o).getSize(_sz);
+    if (_sz.y < 0.12 || Math.max(_sz.x, _sz.z) > 40) return;
+    o.castShadow = true;
+  });
+}
+
 const mat = (color, opts = {}) => new THREE.MeshLambertMaterial({ color, flatShading: true, ...opts });
 
 // 카메라: 어깨 뒤 낮게 + 공 따라가기 + 타격 흔들림
@@ -119,9 +135,10 @@ export function createWorld(canvas) {
     const [hs, hg, hi] = arena.light.hemi;
     hemi.color.set(hs); hemi.groundColor.set(hg); hemi.intensity = hi;
     sun.color.set(arena.light.sun[0]); sun.intensity = arena.light.sun[1]; sun.position.set(...arena.light.sun[2]);
-    const b = arena.light.shadow || 5;
-    Object.assign(sun.shadow.camera, { left: -b, right: b, top: b, bottom: -b, far: arena.light.shadow ? 60 : 20 });
+    const b = a.light.shadow || 5; // (11/29 고침: 전에는 광장에서도 경기장 값을 써서 광장 그림자가 가운데 5m만 그려졌음)
+    Object.assign(sun.shadow.camera, { left: -b, right: b, top: b, bottom: -b, far: a.light.shadow ? (a === plaza ? 100 : 60) : 20 });
     sun.shadow.camera.updateProjectionMatrix();
+    sun.target.position.set(0, 0, 0); sun.target.updateMatrixWorld(); // 광장에서는 plazaSky가 그림자 칸을 카메라 앞으로 옮김
     sun.shadow.radius = 1; // 광장 분위기(plazaSky)가 그림자를 더 흐리게 했으면 되돌림
     bg0 = scene.background.clone();
   }
@@ -135,6 +152,7 @@ export function createWorld(canvas) {
     if (on && !plaza) {
       plaza = buildPlaza();
       plaza.root.traverse((o) => { if (o.isMesh && !o.castShadow) o.receiveShadow = true; });
+      plazaCasters(plaza.root); // 건물·나무·소품이 그림자를 드리움 (합치기 전에 — 합칠 때 그림자 여부로 나눔)
       if (!/[?&]nobake=1/.test(location.search)) {
         const t0 = performance.now();
         try { plaza.bake = { ...bakeArena(plaza, 'plaza'), ms: Math.round(performance.now() - t0) }; } catch (e) { console.warn('[광장 합치기 실패, 그대로 씀]', e); }
@@ -142,7 +160,7 @@ export function createWorld(canvas) {
       plaza.relink?.(); // 합친 메시는 재질을 복사하므로 밤에 켜지는 재질 목록을 다시 모음
       // 분위기 시안 C·D(src/plazaLook.js): 흉내 낸 구석 그늘. 합치기 뒤에 붙인다(먼저 붙이면 재질이 달라져 합쳐지지 않음)
       const ao = () => plaza.root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) addGroundAO(m); });
-      ao(); plaza.ready?.then(ao);
+      ao(); plaza.ready?.then(() => { plazaCasters(plaza.root); ao(); });
       scene.add(plaza.root);
     }
     if (plaza) plaza.root.visible = on;

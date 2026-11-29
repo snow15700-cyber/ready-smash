@@ -273,6 +273,7 @@ export function createPlazaSky(world) {
   const hemi = world.scene.children.find((o) => o.isHemisphereLight);
   const sun = world.scene.children.find((o) => o.isDirectionalLight);
   const c1 = new THREE.Color(), c2 = new THREE.Color(), c3 = new THREE.Color(), gray = new THREE.Color();
+  const fwd = new THREE.Vector3();
   let lookT = -9, last = 0, target = null, tw = WX.clear;
   const state = { phase: 'noon', wx: 'clear' };
 
@@ -334,7 +335,14 @@ export function createPlazaSky(world) {
       sun.intensity = L.si * W.si;
       const el = (L.el * Math.PI) / 180, az = L.az * Math.PI;
       const dir = [Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el) * 0.6 + 0.35];
-      sun.position.set(dir[0] * 20, Math.max(2, dir[1] * 20), dir[2] * 20);
+      // 그림자 칸(±22m)을 카메라가 보는 땅 쪽으로 옮김 — 광장이 넓어서 가운데만 그리면 다른 곳엔 그림자가 없음 (11/29)
+      const cam = world.camera;
+      cam.getWorldDirection(fwd);
+      const reach = fwd.y < -0.05 ? Math.min(14, cam.position.y / -fwd.y) : 14;
+      const step = (2 * sun.shadow.camera.right) / sun.shadow.mapSize.x * 4; // 칸 단위로 움직여 그림자 테두리가 떨리지 않게
+      const tx = Math.round((cam.position.x + fwd.x * reach) / step) * step, tz = Math.round((cam.position.z + fwd.z * reach) / step) * step;
+      sun.target.position.set(tx, 0, tz); sun.target.updateMatrixWorld();
+      sun.position.set(tx + dir[0] * 40, Math.max(3, dir[1] * 40), tz + dir[2] * 40);
       // 해·달 그림 (맑을수록 잘 보임)
       sunSp.position.set(dir[0] * 80, Math.max(3, dir[1] * 80), dir[2] * 80);
       const night = L.stars > 0.4;
