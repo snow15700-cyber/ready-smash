@@ -1,5 +1,5 @@
-// 광장 분위기 시안 (11/29, plaza.md 9장 '분위기' — 1단계: 오후만)
-// 주소 ?look=A|B|C|D 로 비교. 기본은 A(지금 모습 그대로) — 사용자가 고르기 전까지 기본은 안 바꾼다.
+// 광장 분위기 (11/29 사용자 확정: 기본 C, 느리면 저절로 B — plaza.md 9장. 1단계는 오후만 새 값)
+// 주소 ?look=A|B|C|D 로 고정(시험용, 이때는 저절로 내려가지 않음).
 //   A 지금 모습
 //   B 빛만 다듬기: 낮고 따뜻한 해 + 차가운 하늘빛(그늘이 푸르게) + 땅에서 올라오는 따뜻한 빛 + 부드러운 그림자 + 해 쪽으로 따뜻한 안개 (부담 거의 없음)
 //   C B + 마무리 한 번 그리기(영화 같은 색 보정 ACES · 밝은 곳 따뜻/그늘 차갑게 · 가장자리 살짝 어둡게) + 흉내 낸 구석 그늘(벽 밑동을 어둡게, 재질 안 계산이라 공짜)
@@ -9,8 +9,36 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 
-const q = (new URLSearchParams(location.search).get('look') || 'A').toUpperCase();
-export const LOOK = Math.max(0, 'ABCD'.indexOf(q)); // 0=A 1=B 2=C 3=D
+const q = (new URLSearchParams(location.search).get('look') || '').toUpperCase();
+const FORCED = q.length === 1 && 'ABCD'.includes(q);
+const LITE_KEY = 'smash-lite-look'; // 느려서 B로 내려간 브라우저 (지우면 다시 C부터)
+let saved = null; try { saved = localStorage.getItem(LITE_KEY); } catch {}
+// 0=A 1=B 2=C 3=D. 처음 정한 값(재질·시간대 값을 이걸로 지음). 느려서 내려가면 look.level만 1로 (마무리 그리기·구석 그늘 끔)
+export const LOOK = FORCED ? 'ABCD'.indexOf(q) : saved === '1' ? 1 : 2;
+export const look = { level: LOOK };
+// 구석 그늘 세기 (모든 재질이 같이 씀). plazaSky가 시간대(pp)에 맞춰 바꿈
+export const AO = { value: 0 };
+
+// ───── 느리면 저절로 B로 (유리 지킴이 main.js glassGuard와 같은 방식) ─────
+// 마무리 그리기가 켜진 동안 2초씩 프레임을 재서, 두 번 연달아 40fps 아래면 B로 내리고 이 브라우저에 기억
+const G = { t0: 0, n: 0, last: 0, on0: 0, slow: 0 };
+export function lookGuard(now) {
+  if (FORCED || look.level < 2) return;
+  if (now - G.last > 1.5) { G.t0 = 0; G.n = 0; G.on0 = now; } // 처음·탭 다녀옴·광장 밖에 있다 옴 → 다시 (아주 느린 PC도 재지게 1.5초)
+  G.last = now;
+  if (now - G.on0 < 3) return; // 막 켜진 직후(셰이더 준비)는 빼고
+  if (!G.t0) { G.t0 = now; G.n = 0; return; }
+  G.n++;
+  if (now - G.t0 < 2) return;
+  const fps = G.n / (now - G.t0);
+  G.t0 = now; G.n = 0;
+  G.slow = fps < 40 ? G.slow + 1 : 0;
+  if (G.slow >= 2) {
+    look.level = 1; AO.value = 0;
+    try { localStorage.setItem(LITE_KEY, '1'); } catch {}
+    console.info('[광장 분위기] 느려서 B로 내림 (fps ' + fps.toFixed(0) + ')');
+  }
+}
 
 // ───── 흉내 낸 구석 그늘 (C·D): 서 있는 면(벽·기둥·나무 밑동)의 땅에 가까운 부분을 조금 어둡게 ─────
 // 땅 높이(0)~1.1m 사이를 서서히. 바닥처럼 누운 면은 그대로, 땅보다 많이 아래(절벽·바다)는 그대로.
@@ -20,6 +48,7 @@ export function addGroundAO(mt) {
   if (mt.onBeforeCompile !== BASE) return mt; // 바다 물결처럼 이미 자기 셰이더가 있는 것은 그대로
   mt.userData.ao = true;
   mt.onBeforeCompile = (sh) => {
+    sh.uniforms.aoAmt = AO;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vAoW;\nvarying float vAoUp;')
       .replace('#include <project_vertex>', `#include <project_vertex>
@@ -31,11 +60,11 @@ export function addGroundAO(mt) {
         vAoW = (modelMatrix * aoW).xyz;
         vAoUp = abs(normalize(mat3(modelMatrix) * aoN).y);`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vAoW;\nvarying float vAoUp;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vAoW;\nvarying float vAoUp;\nuniform float aoAmt;')
       .replace('#include <color_fragment>', `#include <color_fragment>
         float aoH = vAoW.y;
         float aoK = (1.0 - smoothstep(0.0, 1.4, aoH)) * step(-0.2, aoH) * (1.0 - vAoUp);
-        diffuseColor.rgb *= 1.0 - 0.45 * aoK;`);
+        diffuseColor.rgb *= 1.0 - aoAmt * aoK;`);
   };
   mt.customProgramCacheKey = () => 'groundAO';
   return mt;
@@ -45,12 +74,12 @@ export function addGroundAO(mt) {
 // 장면을 한 번 그림(따로 그릇에, 계단 현상 줄이기 4배) → (D: 1/4 크기에서 밝은 곳만 뽑아 흐리게) → 한 번에 색 보정·번짐·가장자리 어둡게
 const FINAL = {
   uniforms: {
-    tScene: { value: null }, tBloom: { value: null }, bloom: { value: 0 }, exposure: { value: 1 }, vig: { value: 0.2 },
+    tScene: { value: null }, tBloom: { value: null }, bloom: { value: 0 }, amt: { value: 1 }, exposure: { value: 1 }, vig: { value: 0.2 },
     shade: { value: new THREE.Color('#ffffff') }, high: { value: new THREE.Color('#ffffff') }, aspect: { value: 1 },
   },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: `
-    uniform sampler2D tScene, tBloom; uniform float bloom, exposure, vig, aspect; uniform vec3 shade, high; varying vec2 vUv;
+    uniform sampler2D tScene, tBloom; uniform float bloom, exposure, vig, aspect, amt; uniform vec3 shade, high; varying vec2 vUv;
     vec3 RRTAndODTFit(vec3 v){ vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
     vec3 aces(vec3 c){
       const mat3 I = mat3(vec3(0.59719,0.07600,0.02840), vec3(0.35458,0.90834,0.13383), vec3(0.04823,0.01566,0.83777));
@@ -59,14 +88,13 @@ const FINAL = {
     }
     vec3 toSRGB(vec3 c){ return mix(c * 12.92, 1.055 * pow(c, vec3(1.0/2.4)) - 0.055, step(vec3(0.0031308), c)); }
     void main(){
-      vec3 c = texture2D(tScene, vUv).rgb;
-      c += texture2D(tBloom, vUv).rgb * bloom;
-      c = aces(c);
+      vec3 c0 = texture2D(tScene, vUv).rgb;
+      vec3 c = aces(c0 + texture2D(tBloom, vUv).rgb * bloom);
       float L = dot(c, vec3(0.2126, 0.7152, 0.0722));
       c *= mix(shade, high, smoothstep(0.05, 0.6, L)); // 그늘은 차갑게, 밝은 곳은 따뜻하게
       vec2 d = (vUv - 0.5) * vec2(aspect, 1.0);
       c *= 1.0 - vig * smoothstep(0.45, 1.1, length(d) * 1.25);
-      c = toSRGB(c);
+      c = toSRGB(mix(clamp(c0, 0.0, 1.0), c, amt)); // amt 0 = 예전과 같은 모습 (아직 안 맞춘 시간대)
       c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0; // 띠 무늬 막기
       gl_FragColor = vec4(c, 1.0);
     }`,
@@ -108,7 +136,7 @@ export function createPost(renderer) {
   const U = fin.material.uniforms;
   const post = {
     // 시간대 값 (plazaSky가 매 프레임 넣음)
-    exposure: 1, vig: 0.2, bloom: 0, shade: '#ffffff', high: '#ffffff',
+    exposure: 1, vig: 0.2, bloom: 0, amt: 1, shade: '#ffffff', high: '#ffffff',
     render(scene, camera) {
       renderer.getDrawingBufferSize(size);
       if (rt.width !== size.x || rt.height !== size.y) {
@@ -118,7 +146,7 @@ export function createPost(renderer) {
       }
       renderer.setRenderTarget(rt);
       renderer.render(scene, camera);
-      const useBloom = LOOK >= 3 && post.bloom > 0.01;
+      const useBloom = look.level >= 3 && post.bloom > 0.01;
       if (useBloom) {
         bright.material.uniforms.tScene.value = rt.texture;
         renderer.setRenderTarget(b1); bright.render(renderer);
@@ -133,6 +161,7 @@ export function createPost(renderer) {
       U.tBloom.value = useBloom ? b1.texture : black;
       U.bloom.value = useBloom ? post.bloom : 0;
       U.exposure.value = post.exposure;
+      U.amt.value = post.amt;
       U.vig.value = post.vig;
       U.shade.value.set(post.shade);
       U.high.value.set(post.high);

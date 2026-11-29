@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { dotTex, seeded } from './arena-kit.js';
 import { ONLINE } from './net.js';
-import { LOOK, createPost } from './plazaLook.js';
+import { LOOK, look, AO, lookGuard, createPost } from './plazaLook.js';
 
 export const PLACE = { name: '대구', lat: 35.8714, lon: 128.6014 };
 const KST = 9 * 60; // 한국 시간 = UTC + 9시간 (분)
@@ -44,15 +44,15 @@ const P = {
   sunset: { top: '#4a5f9e', hor: '#ff9a5a', hs: '#ffc49a', hg: '#7a6060', hi: 1.05, sc: '#ff8a4a', si: 1.15, el: 4, az: 1, glow: 0.45, stars: 0 },
   evening: { top: '#1f2c66', hor: '#875a8c', hs: '#9a8ac0', hg: '#3a3550', hi: 0.75, sc: '#b0a8ff', si: 0.35, el: 40, az: 0.6, glow: 0.9, stars: 0.5 },
 };
-// 분위기 시안(src/plazaLook.js, ?look=B~D). 1단계는 오후만 새 값 — 다른 시간대는 2단계에서 맞춘다.
-// 새 값: ex 노출 · vg 가장자리 어둡게 · bl 빛 번짐 · sh·hl 그늘·밝은 곳 색 보정 · fw 해 쪽 안개를 햇빛 색으로 · fn 안개 가까이(배) · sr 그림자 흐림
-const LOOK_DEF = { ex: 1, vg: 0.18, bl: 0.25, sh: '#f4f6ff', hl: '#fffaf2', fw: 0, fn: 1, sr: 1 };
+// 분위기(src/plazaLook.js, 기본 C · 느리면 B). 1단계는 오후만 새 값 — 다른 시간대는 2단계에서 맞춘다.
+// 새 값: pp 마무리 그리기·구석 그늘 세기(0이면 예전 모습 그대로) · ex 노출 · vg 가장자리 어둡게 · bl 빛 번짐 · sh·hl 그늘·밝은 곳 색 보정 · fw 해 쪽 안개를 햇빛 색으로 · fn 안개 가까이(배) · sr 그림자 흐림
+const LOOK_DEF = { pp: 0, ex: 1, vg: 0.18, bl: 0.25, sh: '#f4f6ff', hl: '#fffaf2', fw: 0, fn: 1, sr: 1 };
 for (const k of Object.keys(P)) P[k] = { ...LOOK_DEF, ...P[k] };
 if (LOOK >= 1) Object.assign(P.afternoon, {
   // 낮고 따뜻한 해(높이 25° → 16°, 주황빛) + 차가운 하늘빛(그늘이 푸르게) + 땅에서 올라오는 따뜻한 빛
   top: '#4b8fd8', hor: '#f6d9ac', hs: '#dde4f2', hg: '#d4ac7c', hi: 1.15, sc: '#ffb870', si: 2.8, el: 21, az: 0.82,
   fw: 0.3, fn: 0.75, sr: 3.5,
-  ex: 1.15, vg: 0.24, bl: 0.35, sh: '#f1f2f9', hl: '#fff0d6',
+  pp: 1, ex: 1.15, vg: 0.24, bl: 0.35, sh: '#f1f2f9', hl: '#fff0d6',
 });
 export const PHASE_NAME = { morning: '아침', noon: '한낮', afternoon: '오후', sunset: '일몰', evening: '저녁', night: '밤' };
 const PHASE_ICON = { morning: '🌅', noon: '☀️', afternoon: '🌤️', sunset: '🌇', evening: '🌆', night: '🌙' };
@@ -333,11 +333,14 @@ export function createPlazaSky(world) {
       // 뽑기 기계 손잡이: 천천히 돈다
       if (plaza.knob) plaza.knob.rotation.z = now * 0.5;
       plaza.tick?.(now); // 분수·바다 물결·돌고래·시계 초침·굴뚝 연기 (광장 20장)
-      // 분위기 시안 C·D: 마무리 그리기 (scene.js render가 이번 프레임만 씀)
-      if (LOOK >= 2) {
+      // 분위기 C·D: 마무리 그리기 (scene.js render가 이번 프레임만 씀). 아직 안 맞춘 시간대(pp 0)는 건너뜀 → 예전 모습·예전 무게
+      const pp = look.level >= 2 ? L.pp : 0;
+      AO.value = 0.45 * pp;
+      if (pp > 0.01) {
         const po = (world.post ||= createPost(world.renderer));
-        po.exposure = L.ex; po.vig = L.vg; po.bloom = L.bl * (1 - cov * 0.6); po.shade = L.sh; po.high = L.hl;
+        po.amt = pp; po.exposure = L.ex; po.vig = L.vg; po.bloom = L.bl * (1 - cov * 0.6); po.shade = L.sh; po.high = L.hl;
         world.postOn = true;
+        lookGuard(now);
       }
       // 비·눈
       const cp = world.camera.position;
