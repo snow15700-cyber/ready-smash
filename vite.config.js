@@ -2,7 +2,22 @@ import { defineConfig } from 'vite';
 import { fileURLToPath } from 'node:url';
 
 // 여러 페이지: 게임(index.html) + 몸 꾸미기 시안(outfits.html) + 탁구공 시안(balls.html) + 탁구대 시안(tables.html) + 머리 꾸미기 시안(hats.html) + 뽑기 시안(gacha.html) + 경기장 거품 효과 시안(bubble.html) + 광장 새 디자인 시안(campus.html) + 낚시 손맛 시안(fishing.html)
+// '09시까지 출근하세요'(public/until09/, docs/dev/commute.md): 개발 서버에서도 /until09 · /until09/ 가 그 게임의 index.html을 열게
+// (배포는 Vercel이 폴더의 index.html을 알아서 열고, /until09 → /until09/ 는 vercel.json redirects)
+const until09Dev = {
+  name: 'until09-dev',
+  configureServer(server) {
+    server.middlewares.use((req, res, next) => {
+      const [path, qs] = req.url.split('?');
+      if (path === '/until09') { res.statusCode = 302; res.setHeader('Location', '/until09/' + (qs ? '?' + qs : '')); return res.end(); }
+      if (path === '/until09/') req.url = '/until09/index.html' + (qs ? '?' + qs : '');
+      next();
+    });
+  },
+};
+
 export default defineConfig({
+  plugins: [until09Dev],
   build: {
     rollupOptions: {
       input: {
@@ -19,6 +34,7 @@ export default defineConfig({
         beatFriends: fileURLToPath(new URL('./beat-friends.html', import.meta.url)), // 자리마다 박자 친구들 시안 (fishing.md 13-3)
         props: fileURLToPath(new URL('./props.html', import.meta.url)), // 광장 물건 상호작용 시안 (plaza.md 10장 ①)
         look: fileURLToPath(new URL('./look.html', import.meta.url)), // 물건 4개 새 모습 비교 (plaza.md 8장 🎨)
+        parking: fileURLToPath(new URL('./parking.html', import.meta.url)), // 🚗 광장 주차장 시안 (docs/dev/commute.md 3장)
         cats: fileURLToPath(new URL('./cats.html', import.meta.url)), // 고양이 모형 시안 (docs/dev/cats.md 2단계)
         rtcTest: fileURLToPath(new URL('./rtc-test.html', import.meta.url)), // 와이파이 연결 속도 측정 (WebRTC 시험)
       },

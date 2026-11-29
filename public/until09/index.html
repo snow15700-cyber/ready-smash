@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>9시까지 출근하세요</title>
+    <!-- 링크 미리보기 (카톡·문자 등에 주소를 보냈을 때 뜨는 카드) -->
+    <meta name="description" content="출근길 60초를 버티세요. 지각하지 않도록 하세요">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="09시까지 출근하세요">
+    <meta property="og:url" content="https://ready-smash.vercel.app/until09/">
+    <meta property="og:title" content="09시까지 출근하세요">
+    <meta property="og:description" content="출근길 60초를 버티세요. 지각하지 않도록 하세요">
+    <meta property="og:image" content="https://ready-smash.vercel.app/until09/og-image.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:locale" content="ko_KR">
+    <meta name="twitter:card" content="summary_large_image">
+    <!-- Tailwind: CDN 대신 미리 빌드한 CSS (아이폰에서 대용량 페이지 스캔으로 멈추는 문제 해결) -->
+    <link rel="stylesheet" href="css/tailwind.css">
+    <script>
+        // [진단용] 아이폰 등에서 오류가 나면 검은 화면 대신 화면 위에 오류 내용을 표시
+        window.addEventListener('error', function (e) {
+            // 스크립트 오류와 스크립트/스타일 파일 로드 실패만 표시
+            if (!(e instanceof ErrorEvent) && !(e.target && e.target.tagName === 'SCRIPT')) return; // 글꼴 못 받은 건 오류 아님
+            var box = document.getElementById('errBox');
+            if (!box) { box = document.createElement('div'); box.id = 'errBox';
+                box.style.cssText = 'position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top,0px));z-index:9999;background:#7f1d1d;color:#fff;font:12px/1.4 monospace;padding:8px 10px;border-radius:8px;white-space:pre-wrap;word-break:break-all';
+                (document.body || document.documentElement).appendChild(box); }
+            var file = e.filename ? String(e.filename).split('/').pop().split('?')[0] : '';
+            var stack = e.error && e.error.stack ? String(e.error.stack).split('\n').slice(0, 2).join(' / ') : '';
+            box.textContent += '오류: ' + (e.message || e.target && (e.target.src || e.target.href) || '알 수 없음')
+                + (e.lineno ? ' (' + (file ? file + ' ' : '') + '줄 ' + e.lineno + (e.colno ? ':' + e.colno : '') + ')' : '')
+                + (stack && stack.indexOf(e.message) < 0 ? '\n  ' + stack : '') + '\n';
+        }, true);
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <!-- 게임 폰트: 제목용(Jua) + 본문용(Pretendard). 화면에 쓰인 글자 조각만 받아서 가벼움 -->
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+    <link rel="stylesheet" href="css/game.css">
+
+    <link rel="stylesheet" href="css/ui-polish.css">
+
+</head>
+<body>
+<!-- 아이콘 모음 (Lucide Icons, ISC License) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-coins" viewBox="0 0 24 24"><path d="M13.744 17.736a6 6 0 1 1-7.48-7.48" /><path d="M15 6h1v4" /><path d="m6.134 14.768.866-.5 2 3.464" /><circle cx="16" cy="8" r="6" /></symbol><symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></symbol><symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" /><path d="M20 2v4" /><path d="M22 4h-4" /><circle cx="4" cy="20" r="2" /></symbol><symbol id="i-zap" viewBox="0 0 24 24"><path d="M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z" /></symbol><symbol id="i-scroll-text" viewBox="0 0 24 24"><path d="M15 12h-5" /><path d="M15 8h-5" /><path d="M19 17V5a2 2 0 0 0-2-2H4" /><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3" /></symbol><symbol id="i-trophy" viewBox="0 0 24 24"><path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2" /><path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2" /><path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3" /><path d="M4 22h16" /><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z" /><path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3" /></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /></symbol><symbol id="i-rotate-ccw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /></symbol><symbol id="i-camera" viewBox="0 0 24 24"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z" /><circle cx="12" cy="13" r="3" /></symbol><symbol id="i-house" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></symbol><symbol id="i-volume-2" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /><path d="M16 9a5 5 0 0 1 0 6" /><path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></symbol><symbol id="i-volume-x" viewBox="0 0 24 24"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z" /><path d="m16.5 14.5 5-5" /><path d="m16.5 9.5 5 5" /></symbol><symbol id="i-dices" viewBox="0 0 24 24"><rect width="12" height="12" x="2" y="10" rx="2" ry="2" /><path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6" /><path d="M6 18h.01" /><path d="M10 14h.01" /><path d="M15 6h.01" /><path d="M18 9h.01" /></symbol><symbol id="i-crown" viewBox="0 0 24 24"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z" /><path d="M5 21h14" /></symbol><symbol id="i-infinity" viewBox="0 0 24 24"><path d="M6 16c5 0 7-8 12-8a4 4 0 0 1 0 8c-5 0-7-8-12-8a4 4 0 1 0 0 8" /></symbol><symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></symbol><symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /><path d="m15 5 4 4" /></symbol><symbol id="i-message-circle" viewBox="0 0 24 24"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" /></symbol><symbol id="i-image-down" viewBox="0 0 24 24"><path d="M10.3 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10l-3.1-3.1a2 2 0 0 0-2.814.014L6 21" /><path d="m14 19 3 3v-5.5" /><path d="m17 22 3-3" /><circle cx="9" cy="9" r="2" /></symbol></svg>
+<!-- ===== 로딩 화면 (게임이 준비되면 자동으로 사라짐) ===== -->
+<div id="splash">
+    <div class="sp-clock"><div class="sp-hand sp-h"></div><div class="sp-hand sp-m"></div></div>
+    <div class="sp-title">9시까지<br><span>출근하세요</span></div>
+    <div class="sp-bar"><div id="spFill"></div></div>
+    <div id="spTip" class="sp-tip">출근길 준비 중…</div>
+    <div class="sp-team">HINT 2조</div>
+</div>
+<style>
+    #splash { position: fixed; inset: 0; z-index: 9000; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        background: radial-gradient(circle at 50% 38%, #1e293b 0%, #0f172a 70%); color: #fff; transition: opacity .45s ease;
+        font-family: var(--fb); user-select: none; -webkit-user-select: none; }
+    #splash.hide { opacity: 0; pointer-events: none; }
+    .sp-clock { width: 74px; height: 74px; border-radius: 50%; border: 5px solid #facc15; position: relative; margin-bottom: 22px;
+        box-shadow: 0 0 28px rgba(250,204,21,.35); animation: spPulse 1.2s ease-in-out infinite; }
+    .sp-hand { position: absolute; left: 50%; bottom: 50%; width: 5px; margin-left: -2.5px; border-radius: 3px; background: #fff; transform-origin: 50% 100%; }
+    .sp-h { height: 20px; transform: rotate(270deg); }
+    .sp-m { height: 28px; background: #facc15; animation: spSpin 1.6s linear infinite; }
+    .sp-title { font-size: 34px; font-weight: 900; line-height: 1.15; text-align: center; letter-spacing: -0.02em; text-shadow: 0 4px 0 rgba(0,0,0,.35); }
+    .sp-title span { color: #facc15; font-size: 40px; }
+    .sp-bar { width: min(260px, 70vw); height: 10px; margin-top: 34px; border-radius: 6px; background: rgba(255,255,255,.12); overflow: hidden; }
+    #spFill { height: 100%; width: 0%; border-radius: 6px; background: linear-gradient(90deg, #f59e0b, #facc15); transition: width .25s ease; }
+    .sp-tip { margin-top: 14px; min-height: 18px; font-size: 13px; color: rgba(255,255,255,.65); text-align: center; padding: 0 24px; transition: opacity .3s; }
+    .sp-team { position: absolute; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); font-size: 11px; color: rgba(255,255,255,.35); letter-spacing: .1em; }
+    @keyframes spSpin { to { transform: rotate(360deg); } }
+    @keyframes spPulse { 50% { transform: scale(1.06); } }
+</style>
+<script>
+(function () {
+    var fill = document.getElementById('spFill'), tipEl = document.getElementById('spTip');
+    var tips = ['60초 동안 버티면 크레딧이 쌓여요', '크레딧으로 새 차를 뽑을 수 있어요', '펫을 입양하면 차 지붕 위에 같이 타요',
+                '코스를 클리어하면 무한모드가 열려요', '출근길 · 퇴근길 · 소풍길, 어디로 갈까요?'];
+    var p = 0, ti = Math.floor(Math.random() * tips.length), start = Date.now(), done = false;
+    // 진행률: 준비될 때까지 90%까지 천천히 차오름
+    var bar = setInterval(function () { p += (90 - p) * 0.06; fill.style.width = p + '%'; }, 120);
+    function nextTip() { tipEl.style.opacity = 0; setTimeout(function () { tipEl.textContent = tips[ti++ % tips.length]; tipEl.style.opacity = 1; }, 300); }
+    setTimeout(nextTip, 600);
+    var tipTimer = setInterval(nextTip, 2600);
+    window.__hideSplash = function () {
+        if (done) return; done = true;
+        var wait = Math.max(0, 700 - (Date.now() - start));   // 너무 빨리 깜빡이지 않게 최소 0.7초는 보여줌
+        setTimeout(function () {
+            clearInterval(bar); clearInterval(tipTimer); fill.style.width = '100%';
+            setTimeout(function () {
+                var s = document.getElementById('splash'); s.classList.add('hide');
+                setTimeout(function () { s.remove(); }, 500);
+            }, 250);
+        }, wait);
+    };
+    // 안전장치: 오류 등으로 20초가 지나도 안 닫히면 그냥 닫음 (오류 메시지가 보이도록)
+    setTimeout(function () { window.__hideSplash(); }, 20000);
+})();
+</script>
+    <!-- 3D 엔진(three.js r128): 우리 저장소의 파일을 먼저 씀. 혹시 없으면 외부 서버(cdnjs)에서 받아옴 -->
+    <script src="js/lib/three.min.js"></script>
+    <script>if (!window.THREE) document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" crossorigin="anonymous"><\/script>');</script>
+    <script>if (!window.THREE) document.write('<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0f172a;color:#fff;font:16px sans-serif;text-align:center;padding:24px;z-index:9999">3D 엔진을 불러오지 못했어요.<br>인터넷 연결을 확인하고 새로고침해 주세요.</div>');</script>
+
+<div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+    <canvas id="speedFx" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6"></canvas>
+    <div id="flashOverlay" style="position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:15"></div>
+
+    <!-- 1. 로비 화면 (시네마틱: 3D 장면이 배경, 위엔 상단 바, 아래엔 접이식 패널) -->
+    <div id="lobbyScreen">
+        <div class="lb-top">
+            <span class="lb-pill"><svg class="ic gold" aria-hidden="true"><use href="#i-coins"/></svg> <b id="lobbyCredit">0</b> C</span>
+            <button type="button" onclick="openNickname(false)" class="lb-pill lb-nick"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg> <span id="nickLabel">닉네임 설정</span></button>
+            <span class="lb-spacer"></span>
+            <button type="button" id="hiModeBtn" onclick="toggleHiMode()" class="lb-pill lb-hi on"><svg class="ic" aria-hidden="true"><use href="#i-sparkles"/></svg> 고사양 ON</button>
+            <button type="button" id="newsBtn" onclick="openUpdates()" class="lb-pill lb-news" aria-label="업데이트 소식"><svg class="ic big" aria-hidden="true"><use href="#i-scroll-text"/></svg><i class="lb-newtag">NEW</i></button>
+            <button type="button" onclick="openRanking()" class="lb-pill lb-rank" aria-label="랭킹"><svg class="ic big" aria-hidden="true"><use href="#i-trophy"/></svg></button>
+        </div>
+        <div class="lb-logo"><span id="lobbyTitle">09시까지 출근하세요</span><small id="lobbyWho">출근길 · 김부장이 기다려요</small><small id="lobbyPetTime" class="lb-pettime"></small><a href="/" class="lb-ext">🏓 광장으로 돌아가기</a></div>
+        <div class="lb-fade" id="lobbyFade"></div>
+        <div class="lb-sheet open" id="lobbySheet">
+            <button type="button" class="lb-handle" id="lobbyHandle" onclick="toggleLobbySheet()" aria-label="패널 접기/펼치기" aria-expanded="true"><span></span></button>
+            <div class="lb-tabs" role="tablist">
+                <button type="button" class="lb-tab sel" id="ltab-course" role="tab" onclick="setLobbyTab('course')">코스<small id="lsub-course">출근길</small></button>
+                <button type="button" class="lb-tab" id="ltab-car" role="tab" onclick="setLobbyTab('car')">차량<small id="lsub-car">기본 로드스터</small></button>
+                <button type="button" class="lb-tab" id="ltab-pet" role="tab" onclick="setLobbyTab('pet')">반려동물<small id="lsub-pet">웰시코기</small></button>
+            </div>
+            <div class="lb-panel" id="lobbyPanel"></div>
+            <button type="button" id="startBtn" onclick="startRace()" class="lb-go">출발!<small id="lobbyGoSub">출근길 · 60초 버티기</small></button>
+        </div>
+        <!-- 뽑기 무대가 빌려 쓰는 3D 미리보기 (평소엔 숨김) -->
+        <div id="previewHolder" style="display:none"><div style="position:relative;width:100%;height:11rem"><canvas id="previewCanvas" style="width:100%;height:100%;display:block"></canvas><div id="previewLock" class="hidden"></div></div></div>
+    </div>
+
+    <!-- 2. 게임 중 HUD -->
+    <!-- HUD: 하얀 테두리 + 까만 화면 + 7세그먼트 숫자 (왼쪽 탁상 전자시계 · 오른쪽 같은 디자인의 속도계) -->
+    <div id="hud" class="absolute top-0 left-0 w-full p-4 flex justify-between items-start pointer-events-none hidden z-20">
+        <div class="hud-col left">
+            <div class="seg-device">
+                <div class="seg-screen">
+                    <span id="clockAmPm" class="seg-unit tl">AM</span>
+                    <span id="clockDisplay" class="seg-digits" role="timer" aria-label="현재 시각"></span>
+                    <span id="clockGoal" class="hidden"></span>
+                </div>
+            </div>
+            <div class="dash-sub"><span>버틴 <b id="timeDisplay">0.0s</b></span><i></i><span id="hudBest">최고 0.0s</span></div>
+            <div id="lateTag" class="late-tag" aria-live="polite"></div>
+        </div>
+
+        <div class="hud-col right">
+            <div class="seg-device">
+                <div class="seg-screen">
+                    <span id="speedDisplay" class="seg-digits speed" aria-label="속도"></span>
+                    <span class="seg-unit br">km/h</span>
+                    <div class="seg-bar" id="speedBar" aria-hidden="true"></div>
+                </div>
+            </div>
+            <!-- 쉴드 · 점프(J) · 감속(S) 남은 횟수 -->
+            <div class="dash-under">
+                <div id="shieldIcon" class="hidden dash-shield"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></div>
+                <div id="jumpContainer" class="flex gap-1">
+                    <div class="jump-dot dash-dot bg-blue-600">J</div>
+                    <div class="jump-dot dash-dot bg-blue-600">J</div>
+                    <div class="jump-dot dash-dot bg-blue-600 hidden" id="jump3">J</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="screenFx" class="absolute inset-0 pointer-events-none hidden z-10"></div>
+
+    <!-- 시작 카운트다운 -->
+    <div id="countdown" class="absolute inset-0 flex items-center justify-center pointer-events-none hidden z-30">
+        <span id="countText" class="text-white font-black text-9xl" style="text-shadow: 0 0 25px rgba(0,0,0,0.8), 0 4px 0 #000;"></span>
+    </div>
+
+    <!-- 남은 시간 알림 / 마지막 카운트다운 -->
+    <div id="timeBanner" class="time-banner"></div>
+    <div id="bigCount" class="big-count"></div>
+
+    <!-- 반려동물 말풍선 -->
+    <div id="petBubble" class="pet-bubble"><span class="face" id="petBubbleFace">🐶</span><span class="msg"><span class="who" id="petBubbleWho"></span><span id="petBubbleText"></span></span></div>
+
+    <!-- 반려동물 입양: 이름 짓기 -->
+    <div id="adoptModal" class="adopt-modal hidden">
+        <div class="adopt-box">
+            <h3 id="adoptTitle">입양 완료!</h3>
+            <p id="adoptText">이름을 지어 주세요</p>
+            <input id="adoptName" type="text" maxlength="10" autocomplete="off">
+            <span class="err" id="adoptErr"></span>
+            <button type="button" id="adoptOk" onclick="confirmAdoptName()">이 이름으로 할래요</button>
+            <button type="button" id="adoptCancel" class="cancel hidden" onclick="closeAdoptModal()">취소</button>
+            <span class="safe">※ 게임 속 연출이에요. 실제로는 반려동물을 꼭 안전하게 태워주세요 🐾</span>
+        </div>
+    </div>
+
+    <!-- 캐릭터 잔소리 팝업 -->
+    <!-- 잔소리 팝업: HUD 박스들 바로 아래 · 오른쪽 절반 (반려동물 말풍선은 왼쪽 절반) -->
+    <div id="characterPopup" class="absolute right-4 flex items-start gap-2 opacity-0 translate-x-10 transition-all duration-500 ease-out pointer-events-none z-30" style="top: calc(7.9rem + env(safe-area-inset-top, 0px));">
+        <div class="char-msg text-black break-keep">
+            <span id="charMsg"></span>
+        </div>
+        <div id="charProfile" class="char-face w-14 h-14 rounded-full border-2 shadow-lg shrink-0 overflow-hidden bg-gray-200 flex items-center justify-center">
+            <span id="charName" class="font-black text-xs"></span>
+        </div>
+    </div>
+
+    <!-- 3. 모바일 컨트롤 -->
+    <div id="controls" class="absolute bottom-6 left-0 w-full px-4 flex justify-between items-end no-select hidden z-20">
+        <button id="leftBtn" class="btn-press bg-gray-800 bg-opacity-80 border-2 border-gray-400 rounded-full flex items-center justify-center text-white shadow-lg" style="width:7.2rem;height:7.2rem;font-size:2.7rem;line-height:1">◀</button>
+
+        <div class="flex flex-col items-center gap-2">
+            <!-- 타임 컨트롤러 스킬 버튼 (특정 차량 전용) -->
+            <button id="skillBtn" class="hidden btn-press w-14 h-14 bg-purple-700 bg-opacity-90 border-2 border-purple-300 rounded-full flex items-center justify-center text-white font-black text-xs shadow-[0_0_15px_rgba(168,85,247,0.8)]">SLOW</button>
+
+            <button id="jumpBtn" class="btn-press w-20 h-20 bg-gradient-to-t from-blue-700 to-blue-500 bg-opacity-90 border-2 border-blue-300 rounded-full flex items-center justify-center text-white font-black text-lg shadow-[0_0_20px_rgba(59,130,246,0.6)]">JUMP</button>
+        </div>
+
+        <button id="rightBtn" class="btn-press bg-gray-800 bg-opacity-80 border-2 border-gray-400 rounded-full flex items-center justify-center text-white shadow-lg" style="width:7.2rem;height:7.2rem;font-size:2.7rem;line-height:1">▶</button>
+    </div>
+
+    <!-- 4. 결과 화면 -->
+    <div id="endScreen" class="absolute inset-0 flex flex-col items-center justify-start bg-black bg-opacity-90 z-50 hidden overflow-y-auto py-14">
+        <h1 id="endTitle" class="text-4xl font-black text-white mb-4 text-center drop-shadow-2xl">게임 오버</h1>
+
+        <div class="bg-gray-800 p-6 rounded-2xl text-center shadow-2xl border border-gray-600 w-10/12 max-w-sm mb-4 relative">
+            <p id="finalCourse" class="text-gray-400 text-sm font-bold mb-1">버틴 시간</p>
+            <p id="finalTime" class="text-6xl font-mono font-black text-yellow-400 mb-1 drop-shadow-md">0.0s</p>
+            <p id="finalBest" class="text-sm text-gray-300 mb-4">내 최고 기록 0.0s</p>
+            <p id="challengeResult" class="sh-result hidden"></p>
+
+            <div class="flex justify-between text-sm text-gray-300 border-t border-gray-700 pt-3">
+                <span>획득 크레딧:</span>
+                <span id="earnedCredit" class="font-bold text-emerald-400">+0 C</span>
+            </div>
+        </div>
+
+        <!-- 온라인 랭킹 / 명예의 전당 -->
+        <div class="w-10/12 max-w-sm bg-gray-900 rounded-xl p-4 border border-gray-700 mb-2">
+            <div id="onlinePanel" class="text-sm"></div>
+        </div>
+        <button onclick="openRanking()" class="w-10/12 max-w-sm text-sm text-yellow-300 font-bold py-2 mb-3"><svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg> 전체 랭킹 보기 ›</button>
+
+        <div class="flex flex-col gap-2 w-10/12 max-w-sm">
+            <button onclick="startRace()" class="w-full py-3 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white font-black rounded-lg shadow-lg flex justify-center items-center gap-1 transition text-lg">
+                <svg class="ic" aria-hidden="true"><use href="#i-rotate-ccw"/></svg> 다시 시도하기<kbd class="kbd-hint">Space</kbd>
+            </button>
+            <button onclick="sendChallenge()" class="sh-kakao w-full py-3 rounded-lg shadow-lg flex justify-center items-center gap-1 text-base">
+                <svg class="ic" aria-hidden="true"><use href="#i-message-circle"/></svg> <span id="challengeBtnText">카톡으로 도전장 보내기</span>
+            </button>
+            <div class="flex gap-2">
+                <button onclick="shareScreenshot()" class="flex-1 py-3 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-lg shadow-lg flex justify-center items-center gap-1 transition text-sm">
+                    <svg class="ic" aria-hidden="true"><use href="#i-image-down"/></svg> 기록 카드 저장
+                </button>
+                <button onclick="backToLobby()" class="flex-1 py-3 bg-white hover:bg-gray-200 text-black font-bold rounded-lg shadow-lg transition text-sm">
+                    <svg class="ic" aria-hidden="true"><use href="#i-house"/></svg> 로비로 이동
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <button id="muteBtn" onclick="toggleMute()" class="absolute top-3 left-1/2 -translate-x-1/2 z-[60] w-10 h-10 rounded-full bg-black bg-opacity-50 border border-gray-500 text-lg flex items-center justify-center"><svg class="ic big" aria-hidden="true"><use href="#i-volume-2"/></svg></button>
+    <div id="toastMsg" class="toast">메시지</div>
+    <!-- 차량 뽑기 무대 -->
+    <div id="gachaModal" class="hidden absolute inset-0 z-[85] flex flex-col items-center justify-center px-4 overflow-hidden" style="background: radial-gradient(ellipse at 50% 38%, rgba(30,41,59,0.97) 0%, rgba(2,6,23,0.99) 70%);">
+        <p class="text-yellow-300 font-black tracking-widest text-sm mb-1"><svg class="ic" aria-hidden="true"><use href="#i-dices"/></svg> 차량 뽑기</p>
+        <div id="gachaStage" class="relative w-full max-w-sm" style="height: min(44vh, 330px);">
+            <div id="gachaRays" class="gacha-rays"></div>
+            <div id="gachaBadge" class="gacha-badge hidden">NEW!</div>
+        </div>
+        <div class="w-full max-w-sm bg-gray-900 border border-gray-700 rounded-xl px-4 py-3 text-center">
+            <p id="gachaName" class="text-2xl font-black text-white">???</p>
+            <p id="gachaDesc" class="text-sm text-emerald-300 font-bold mt-1 h-5"></p>
+            <p id="gachaMsg" class="text-sm mt-2 min-h-[1.25rem]"></p>
+        </div>
+        <div id="gachaOwned" class="flex items-center gap-3 mt-3 text-sm text-gray-300 h-5"></div>
+        <button id="gachaOk" onclick="closeGacha()" class="invisible mt-4 w-full max-w-sm py-3 rounded-xl bg-emerald-500 text-black font-black text-lg">확인</button>
+        <canvas id="gachaFx" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5"></canvas>
+        <div id="gachaFlash" style="position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:6"></div>
+    </div>
+
+    <!-- 전체 랭킹 창 -->
+    <div id="rankModal" class="hidden absolute inset-0 z-[80] bg-black bg-opacity-80 flex items-center justify-center px-4" onclick="if(event.target===this)closeRanking()">
+        <div class="w-full max-w-sm bg-gray-900 border border-gray-700 rounded-2xl p-4 flex flex-col" style="max-height:85%">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-white text-lg font-black"><svg class="ic gold" aria-hidden="true"><use href="#i-trophy"/></svg> 랭킹</h2>
+                <button onclick="closeRanking()" class="text-gray-300 text-2xl leading-none px-2">×</button>
+            </div>
+            <div class="flex gap-2 mb-3">
+                <button id="rtab-morning" class="flex-1 py-2 rounded-lg text-sm font-bold bg-gray-800 text-gray-300" onclick="rankCourse='morning';loadRankingTab()">출근길</button>
+                <button id="rtab-evening" class="flex-1 py-2 rounded-lg text-sm font-bold bg-gray-800 text-gray-300" onclick="rankCourse='evening';loadRankingTab()">퇴근길</button>
+                <button id="rtab-night" class="flex-1 py-2 rounded-lg text-sm font-bold bg-emerald-500 text-black" onclick="rankCourse='night';loadRankingTab()">소풍길</button>
+            </div>
+            <div class="overflow-y-auto min-h-0 flex-1 text-sm">
+                <h3 class="text-yellow-300 font-bold mb-1 flex justify-between"><span><svg class="ic gold" aria-hidden="true"><use href="#i-crown"/></svg> 명예의 전당 <span class="text-xs text-gray-400 font-normal">60초 클리어 · <svg class="ic" aria-hidden="true"><use href="#i-infinity"/></svg> 무한모드 기록 순</span></span><span id="rankFameCount" class="text-xs text-gray-400"></span></h3>
+                <div id="rankFame" class="mb-4"></div>
+                <h3 class="text-white font-bold mb-1">😭 아깝게 놓친 TOP 10 <span class="text-xs text-gray-400 font-normal">60초 직전까지 버틴 기록</span></h3>
+                <div id="rankTop"></div>
+                <div id="rankMe"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 업데이트 안내 창 (기존 플레이어에게 한 번만) -->
+    <div id="noticeModal" class="hidden absolute inset-0 z-[95] bg-black bg-opacity-80 flex items-center justify-center px-4">
+        <div class="w-full max-w-sm bg-gray-900 border border-yellow-500 rounded-2xl p-5 text-center">
+            <p id="noticeIcon" class="text-4xl mb-2">🎉</p>
+            <h2 id="noticeTitle" class="text-yellow-300 text-xl font-black mb-2">정식 버전이 출시됐어요!</h2>
+            <p id="noticeBody" class="text-sm text-gray-200 leading-relaxed mb-1"></p>
+            <p id="noticeGift" class="text-sm text-gray-200 leading-relaxed mb-4"></p>
+            <button onclick="closeNotice()" class="w-full py-3 rounded-xl bg-yellow-500 text-black font-black text-lg">시작하기</button>
+        </div>
+    </div>
+
+    <!-- 업데이트 소식 (지난 패치노트 모음, js/patch-notes.js) -->
+    <div id="newsModal" class="hidden absolute inset-0 z-[85] bg-black bg-opacity-80 flex items-center justify-center px-4" onclick="if(event.target===this)closeUpdates()">
+        <div class="nw-box w-full max-w-sm bg-gray-900 border border-yellow-500 rounded-2xl" role="dialog" aria-label="업데이트 소식">
+            <div class="nw-top"><b>📜 업데이트 소식</b><button type="button" onclick="closeUpdates()" aria-label="닫기">✕</button></div>
+            <div id="newsList" class="nw-list"></div>
+        </div>
+    </div>
+
+    <!-- 이스터에그: 김부장님의 빨간 넥타이 (js/patch-notes.js) -->
+    <div id="tieModal" class="hidden absolute inset-0 z-[96] bg-black bg-opacity-80 flex items-center justify-center px-4">
+        <div class="w-full max-w-sm bg-gray-900 border border-red-500 rounded-2xl p-5 text-center">
+            <p class="text-5xl mb-2">👔</p>
+            <h2 class="text-red-400 text-lg font-black mb-2">김부장님의 선물</h2>
+            <p class="text-base text-gray-100 leading-relaxed mb-2">반려동물들이 김부장님의<br><b class="text-red-400">빨간 넥타이</b>를 메게 됩니다...</p>
+            <p class="text-xs text-gray-400 mb-4">넥타이가 싫다면 'HINT 2조'를 다시 눌러 보세요</p>
+            <button onclick="closeTieModal()" class="w-full py-3 rounded-xl bg-red-500 text-white font-black text-lg">충성!</button>
+        </div>
+    </div>
+
+    <!-- 닉네임 창 -->
+    <div id="nickModal" class="hidden absolute inset-0 z-[90] bg-black bg-opacity-80 flex items-center justify-center px-4">
+        <div class="w-full max-w-sm bg-gray-900 border border-gray-700 rounded-2xl p-5">
+            <h2 id="nickTitle" class="text-white text-lg font-black mb-1">닉네임을 정해주세요</h2>
+            <p class="text-xs text-gray-400 mb-3">온라인 랭킹에 표시돼요. 2~10자, 한글·영문·숫자. 다른 사람과 겹쳐도 돼요.</p>
+            <input id="nickInput" maxlength="10" placeholder="닉네임" class="w-full px-3 py-3 rounded-lg bg-gray-800 border border-gray-600 text-white focus:outline-none focus:border-emerald-400" onkeydown="if(event.key==='Enter')saveNickname()">
+            <p id="nickMsg" class="text-xs text-red-300 mt-1 h-4"></p>
+            <div class="flex gap-2 mt-2">
+                <button id="nickCancel" onclick="document.getElementById('nickModal').classList.add('hidden')" class="flex-1 py-3 rounded-lg bg-gray-700 text-white font-bold">취소</button>
+                <button onclick="saveNickname()" class="flex-1 py-3 rounded-lg bg-emerald-500 text-black font-black">확인</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 화면 전환 페이드 -->
+    <div id="fadeOverlay" style="position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:200;transition:opacity 0.5s ease;"></div>
+</div>
+
+<!-- 게임 코드: 이 순서 그대로 불러와야 함 -->
+<script src="js/patch-notes.js"></script>
+<script src="js/01-data.js"></script>
+<script src="js/stats-collect.js"></script>
+<script src="js/02-online-ranking.js"></script>
+<script src="js/03-lobby-ui.js"></script>
+<script src="js/04-admin.js"></script>
+<script src="js/05-audio.js"></script>
+<script src="js/06-scene.js"></script>
+<script src="js/07-car-models.js"></script>
+<script src="js/08-pets.js"></script>
+<script src="js/09-game-state.js"></script>
+<script src="js/10-destination.js"></script>
+<script src="js/11-effects.js"></script>
+<script src="js/12-background-update.js"></script>
+<script src="js/13-lobby-cinema.js"></script>
+<script src="js/14-race-intro.js"></script>
+<script src="js/late-fx.js"></script>
+<script src="js/15-screenshot.js"></script>
+<script src="js/16-car-preview.js"></script>
+<script src="js/17-gacha.js"></script>
+<script src="js/ui-tap.js"></script>
+<script src="js/ui-transitions.js"></script>
+<script src="js/share.js"></script>
+<script src="js/admin-explore.js"></script>
+<script src="js/debug-fps.js"></script>
+</body>
+</html>
