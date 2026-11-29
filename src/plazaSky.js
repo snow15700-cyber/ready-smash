@@ -44,16 +44,38 @@ const P = {
   sunset: { top: '#4a5f9e', hor: '#ff9a5a', hs: '#ffc49a', hg: '#7a6060', hi: 1.05, sc: '#ff8a4a', si: 1.15, el: 4, az: 1, glow: 0.45, stars: 0 },
   evening: { top: '#1f2c66', hor: '#875a8c', hs: '#9a8ac0', hg: '#3a3550', hi: 0.75, sc: '#b0a8ff', si: 0.35, el: 40, az: 0.6, glow: 0.9, stars: 0.5 },
 };
-// 분위기(src/plazaLook.js, 기본 C · 느리면 B). 1단계는 오후만 새 값 — 다른 시간대는 2단계에서 맞춘다.
-// 새 값: pp 마무리 그리기·구석 그늘 세기(0이면 예전 모습 그대로) · ex 노출 · vg 가장자리 어둡게 · bl 빛 번짐 · sh·hl 그늘·밝은 곳 색 보정 · fw 해 쪽 안개를 햇빛 색으로 · fn 안개 가까이(배) · sr 그림자 흐림
-const LOOK_DEF = { pp: 0, ex: 1, vg: 0.18, bl: 0.25, sh: '#f4f6ff', hl: '#fffaf2', fw: 0, fn: 1, sr: 1 };
+// 분위기(src/plazaLook.js, 기본 C · 느리면 B — plaza.md 9장)
+// 2단계(11/29): 마무리 값(밝은 곳 색·그늘 색·노출·빛 번짐)은 시간대마다 손으로 적지 않고, 위 하늘 값에서 매 프레임 계산한다(postFromSky).
+// 새 값: pp 마무리 그리기·구석 그늘 세기(0이면 예전 모습) · vg 가장자리 어둡게 · fw 해 쪽 안개를 햇빛 색으로 · fn 안개 가까이(배) · sr 그림자 흐림
+//   이상한 시간대만 손으로 덮어쓰기: exk 노출 배 · blk 번짐 배 · hlw 밝은 곳 물들이기 세기 · shw 그늘 물들이기 세기 (기본 1)
+const LOOK_DEF = { pp: 1, vg: 0.22, fw: 0, fn: 1, sr: 1, exk: 1, blk: 1, hlw: 1, shw: 1 };
 for (const k of Object.keys(P)) P[k] = { ...LOOK_DEF, ...P[k] };
 if (LOOK >= 1) Object.assign(P.afternoon, {
-  // 낮고 따뜻한 해(높이 25° → 16°, 주황빛) + 차가운 하늘빛(그늘이 푸르게) + 땅에서 올라오는 따뜻한 빛
+  // B 빛 (1단계 오후): 낮고 따뜻한 해(높이 25° → 21°, 주황빛) + 차가운 하늘빛(그늘이 푸르게) + 땅에서 올라오는 따뜻한 빛
   top: '#4b8fd8', hor: '#f6d9ac', hs: '#dde4f2', hg: '#d4ac7c', hi: 1.15, sc: '#ffb870', si: 2.8, el: 21, az: 0.82,
-  fw: 0.3, fn: 0.75, sr: 3.5,
-  pp: 1, ex: 1.15, vg: 0.24, bl: 0.35, sh: '#f1f2f9', hl: '#fff0d6',
+  fw: 0.3, fn: 0.75, sr: 3.5, vg: 0.24,
 });
+
+// ───── 마무리 값 자동 계산 (모든 시간대·날씨) ─────
+// L: 지금 섞인 시간대 값, W: 날씨 값, glowK: 불빛 정도(밤·흐림 1에 가까움)
+//   밝은 곳 색 ← 햇빛 색 sc (불빛이 켜질수록 전구 색 쪽으로) · 그늘 색 ← 하늘빛 hs (조금 차갑게)
+//   노출 ← 실제로 닿는 빛(햇빛·하늘빛 세기 × 날씨). 빛이 약할수록 올려서 밤·비도 어둡지 않게
+//   번짐 ← 불빛 정도 · 날씨 덮개(cov)가 클수록 물들이기·번짐을 줄임
+const LAMP = new THREE.Color('#ffc884'), COOL = new THREE.Color('#e4ebff'), WHITE = new THREE.Color('#ffffff');
+const tc = new THREE.Color(), tn = new THREE.Color();
+const norm = (c) => c.multiplyScalar(1 / Math.max(1e-3, c.r, c.g, c.b)); // 가장 밝은 칸을 1로 (색만 남김)
+const E_REF = 3.67, EX_REF = 1.15; // 1단계 오후(사용자 확정 C)에서 맞춘 기준: 닿는 빛 3.67 → 노출 1.15
+export function postFromSky(L, W, glowK, cov, out = {}) {
+  const E = L.si * W.si * 0.9 + L.hi * W.hi; // 해를 비스듬히 받는 면 기준 대략 밝기
+  out.ex = Math.min(3.2, Math.max(1.05, EX_REF * Math.sqrt(E_REF / Math.max(0.3, E)))) * L.exk; // 영화 색 보정(ACES)은 어두운 곳을 더 누르므로 넉넉히
+  const fade = 1 - cov * 0.6;
+  tc.set(L.sc); norm(tc).lerp(LAMP, glowK * 0.8);
+  out.high = '#' + tn.copy(WHITE).lerp(tc, 0.32 * L.hlw * fade).getHexString();
+  tc.set(L.hs); norm(tc).lerp(COOL, 0.55);
+  out.shade = '#' + tn.copy(WHITE).lerp(tc, 0.55 * L.shw * (1 - cov * 0.4)).getHexString();
+  out.bloom = (0.2 + 0.6 * glowK) * L.blk * (1 - cov * 0.6);
+  return out;
+}
 export const PHASE_NAME = { morning: '아침', noon: '한낮', afternoon: '오후', sunset: '일몰', evening: '저녁', night: '밤' };
 const PHASE_ICON = { morning: '🌅', noon: '☀️', afternoon: '🌤️', sunset: '🌇', evening: '🌆', night: '🌙' };
 
@@ -333,12 +355,13 @@ export function createPlazaSky(world) {
       // 뽑기 기계 손잡이: 천천히 돈다
       if (plaza.knob) plaza.knob.rotation.z = now * 0.5;
       plaza.tick?.(now); // 분수·바다 물결·돌고래·시계 초침·굴뚝 연기 (광장 20장)
-      // 분위기 C·D: 마무리 그리기 (scene.js render가 이번 프레임만 씀). 아직 안 맞춘 시간대(pp 0)는 건너뜀 → 예전 모습·예전 무게
+      // 분위기 C·D: 마무리 그리기 (scene.js render가 이번 프레임만 씀). 값은 하늘 값에서 자동 계산(postFromSky)
       const pp = look.level >= 2 ? L.pp : 0;
       AO.value = 0.45 * pp;
       if (pp > 0.01) {
         const po = (world.post ||= createPost(world.renderer));
-        po.amt = pp; po.exposure = L.ex; po.vig = L.vg; po.bloom = L.bl * (1 - cov * 0.6); po.shade = L.sh; po.high = L.hl;
+        postFromSky(L, W, glowK, cov, po);
+        po.amt = pp; po.exposure = po.ex; po.vig = L.vg;
         world.postOn = true;
         lookGuard(now);
       }
