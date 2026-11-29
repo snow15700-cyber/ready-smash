@@ -79,7 +79,7 @@
 <script>
 (function () {
     var fill = document.getElementById('spFill'), tipEl = document.getElementById('spTip');
-    var tips = ['60초 동안 버티면 크레딧이 쌓여요', '크레딧으로 새 차를 뽑을 수 있어요', '펫을 입양하면 차 지붕 위에 같이 타요',
+    var tips = ['60초 동안 버티면 탁구 코인이 쌓여요', '탁구 코인으로 새 차를 뽑을 수 있어요', '펫을 입양하면 차 지붕 위에 같이 타요',
                 '코스를 클리어하면 무한모드가 열려요', '출근길 · 퇴근길 · 소풍길, 어디로 갈까요?'];
     var p = 0, ti = Math.floor(Math.random() * tips.length), start = Date.now(), done = false;
     // 진행률: 준비될 때까지 90%까지 천천히 차오름
@@ -115,7 +115,7 @@
     <!-- 1. 로비 화면 (시네마틱: 3D 장면이 배경, 위엔 상단 바, 아래엔 접이식 패널) -->
     <div id="lobbyScreen">
         <div class="lb-top">
-            <span class="lb-pill"><svg class="ic gold" aria-hidden="true"><use href="#i-coins"/></svg> <b id="lobbyCredit">0</b> C</span>
+            <span class="lb-pill"><svg class="ic gold" aria-hidden="true"><use href="#i-coins"/></svg> <b id="lobbyCredit">0</b></span>
             <button type="button" onclick="openNickname(false)" class="lb-pill lb-nick"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg> <span id="nickLabel">닉네임 설정</span></button>
             <span class="lb-spacer"></span>
             <button type="button" id="hiModeBtn" onclick="toggleHiMode()" class="lb-pill lb-hi on"><svg class="ic" aria-hidden="true"><use href="#i-sparkles"/></svg> 고사양 ON</button>
@@ -235,11 +235,8 @@
             <p id="finalBest" class="text-sm text-gray-300 mb-4">내 최고 기록 0.0s</p>
             <p id="challengeResult" class="sh-result hidden"></p>
 
+            <span id="earnedCredit" class="hidden"></span>
             <div class="flex justify-between text-sm text-gray-300 border-t border-gray-700 pt-3">
-                <span>획득 크레딧:</span>
-                <span id="earnedCredit" class="font-bold text-emerald-400">+0 C</span>
-            </div>
-            <div class="flex justify-between text-sm text-gray-300 pt-1">
                 <span>🏓 탁구 코인:</span>
                 <span id="smashCoin" class="font-bold text-gray-400">-</span>
             </div>

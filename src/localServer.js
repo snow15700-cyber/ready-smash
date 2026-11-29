@@ -561,34 +561,66 @@ export function localServer(fn, a) {
         out = { status: 'ok', item: a.p_item, price, lucky, left: f.min * 60, player: pj(p) };
       }
     }
-  } else if (fn === 'pingpong_commute_start' || fn === 'pingpong_commute_finish' || fn === 'pingpong_commute_me') { // 51 🚗 09시 → 코인
+  } else if (fn.startsWith('pingpong_commute_')) { // 51·52 🚗 09시 → 코인 · 차·반려동물
     const p = me(), today = koreaDay(now), used = p && p.cmDay === today ? p.cmDayCoins || 0 : 0;
+    const sv = p && (p.cm ||= { cars: ['roadster'], pets: ['corgi'], pet: 'corgi', names: {}, time: {}, st: { jumps: 0, slows: 0, quotes: 0, ee: 0, mclear: false }, pulls: 0 });
+    const save = () => JSON.parse(JSON.stringify({ cars: sv.cars, pets: sv.pets, pet: sv.pet, names: sv.names, time: sv.time, st: sv.st }));
     if (!p) out = { status: 'no_session' };
-    else if (fn === 'pingpong_commute_me') out = { status: 'ok', day_coins: used, day_max: CM.CM_DAY_MAX, player: pj(p) };
+    else if (fn === 'pingpong_commute_me') out = { status: 'ok', day_coins: used, day_max: CM.CM_DAY_MAX, player: pj(p), save: save() };
     else if (fn === 'pingpong_commute_start') {
       if (!CM.CM_COURSES.includes(a.p_course) || !CM.CM_MODES.includes(a.p_mode) || !CM.CM_CARS.includes(a.p_car)) out = { status: 'bad' };
+      else if (!sv.cars.includes(a.p_car)) out = { status: 'not_owned' };
       else {
         db.cmRuns ||= {};
         for (const r of Object.values(db.cmRuns)) if (r.pid === p.id && !r.fin) r.dropped = true; // 한 번에 한 판만
         const id = Math.random().toString(36).slice(2) + now.toString(36);
-        db.cmRuns[id] = { id, pid: p.id, course: a.p_course, mode: a.p_mode, car: a.p_car, at: now };
+        db.cmRuns[id] = { id, pid: p.id, course: a.p_course, mode: a.p_mode, car: a.p_car, pet: sv.pets.includes(a.p_pet) ? a.p_pet : null, at: now };
         const mine = Object.values(db.cmRuns).filter((r) => r.pid === p.id).sort((x, y) => y.at - x.at);
         for (const r of mine.slice(300)) delete db.cmRuns[r.id];
         out = { status: 'ok', run: id };
       }
-    } else {
+    } else if (fn === 'pingpong_commute_finish') {
       const r = db.cmRuns?.[a.p_run];
       if (!r || r.pid !== p.id || r.dropped) out = { status: 'none' };
-      else if (r.fin) out = { status: 'done', secs: r.secs, coins: r.coins, player: pj(p) };
+      else if (r.fin) out = { status: 'done', secs: r.secs, coins: r.coins, player: pj(p), save: save() };
       else {
         const s = Math.floor(Math.min(Math.max(+a.p_secs || 0, 0), (now - r.at) / 1000 + CM.CM_SLACK, 3600) * 10) / 10;
         const raw = CM.cmCoins(s, r.car), give = Math.min(raw, Math.max(CM.CM_DAY_MAX - used, 0));
         Object.assign(r, { fin: now, secs: s, coins: give });
         p.cmDay = today; p.cmDayCoins = used + give;
         p.coins = (p.coins || 0) + give;
-        out = { status: 'ok', secs: s, coins: give, raw, day_coins: used + give, day_max: CM.CM_DAY_MAX, capped: give < raw || used + give >= CM.CM_DAY_MAX, player: pj(p) };
+        const st = CM.cmRunStat(a.p_stat, s, r.car); // 52: 입양 조건 기록 (판마다 상한)
+        sv.st.jumps += st.j; sv.st.slows += st.sl; sv.st.quotes = Math.min(sv.st.quotes + st.q, 999);
+        if (r.course === 'evening' && r.mode === 'endless') sv.st.ee++;
+        if (r.course === 'morning' && s >= 60) sv.st.mclear = true;
+        if (r.pet && sv.pets.includes(r.pet)) sv.time[r.pet] = Math.round(((sv.time[r.pet] || 0) + (r.mode === 'endless' ? s : Math.min(s, 60))) * 10) / 10;
+        out = { status: 'ok', secs: s, coins: give, raw, day_coins: used + give, day_max: CM.CM_DAY_MAX, capped: give < raw || used + give >= CM.CM_DAY_MAX, player: pj(p), save: save() };
       }
-    }
+    } else if (fn === 'pingpong_commute_gacha') {
+      if (sv.cars.length >= CM.CM_CARS.length) out = { status: 'all', player: pj(p), save: save() };
+      else if ((p.coins || 0) < CM.CM_GACHA) out = { status: 'coins', price: CM.CM_GACHA, player: pj(p), save: save() };
+      else {
+        const car = CM.CM_CARS[Math.floor(Math.random() * CM.CM_CARS.length)], isNew = !sv.cars.includes(car);
+        p.coins -= CM.CM_GACHA - (isNew ? 0 : CM.CM_REFUND);
+        if (isNew) sv.cars.push(car);
+        sv.pulls++;
+        out = { status: 'ok', car, new: isNew, refund: isNew ? 0 : CM.CM_REFUND, player: pj(p), save: save() };
+      }
+    } else if (fn === 'pingpong_commute_adopt') {
+      const price = CM.cmPetPrice(sv.st, a.p_pet);
+      if (price == null) out = { status: 'bad' };
+      else if (sv.pets.includes(a.p_pet)) out = { status: 'owned', player: pj(p), save: save() };
+      else if ((p.coins || 0) < price) out = { status: 'coins', price, player: pj(p), save: save() };
+      else { p.coins -= price; sv.pets.push(a.p_pet); sv.pet = a.p_pet; out = { status: 'ok', pet: a.p_pet, price, player: pj(p), save: save() }; }
+    } else if (fn === 'pingpong_commute_pet') {
+      if (a.p_pet != null && !sv.pets.includes(a.p_pet)) out = { status: 'not_owned', save: save() };
+      else if (a.p_do === 'ride') { sv.pet = a.p_pet ?? null; out = { status: 'ok', save: save() }; }
+      else if (a.p_do === 'name' && a.p_pet) {
+        const nm = CM.cmCleanName(a.p_name);
+        if (nm.length < 2) out = { status: 'bad_name', save: save() };
+        else { sv.names[a.p_pet] = nm; out = { status: 'ok', save: save() }; }
+      } else out = { status: 'bad' };
+    } else out = { status: 'bad' };
   } else if (fn === 'pingpong_ai_start') {
     const p = me();
     if (!p) out = { status: 'no_session' };

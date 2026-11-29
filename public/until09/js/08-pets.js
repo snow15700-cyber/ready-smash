@@ -364,11 +364,11 @@ return { group: g, tie: { parent: head, type: 'head', y: 0.09, z: 0.0, r: 0.135,
 
   const PETS = [
 { id: 'corgi',   name: '웰시코기', faceSign: -1, build: buildCorgi,   cushion: 0x8ecae6, persona: '충성스러운 내 편. 앞발을 방석 끝에 올리고 앞을 보다가, 가끔 뒤돌아 주인을 봐요.', cond: '첫 펫', price: '무료', direct: '무료' },
-{ id: 'cat',     name: '치즈냥',   faceSign: 1, build: buildCat,     cushion: 0x9fdcbc, persona: '식빵 굽는 잠꾸러기. 네 발을 쏙 접어 넣고 만족스럽게 졸다가 가끔 눈을 떠요.', cond: '출근길 첫 클리어', price: '600C', direct: '1200C' },
-{ id: 'hamster', name: '햄스터',   faceSign: 1, build: buildHamster, cushion: 0xcbb8ea, prop: buildCup, holderY: 0.0, persona: '겁 많은 쫄보. 찻잔 속에서 빼꼼 내다보고, 점프하면 쏙 숨어요.', cond: '퇴근길 무한모드 플레이', price: '375C', direct: '750C' },
-{ id: 'rabbit',  name: '토끼',     faceSign: 1, build: buildRabbit,  cushion: 0xf5a9a9, persona: '활발한 점프 친구. 가끔 폴짝 뛰고, 한쪽 귀가 살짝 접혀 있어요.', cond: '누적 점프 30회', price: '375C', direct: '750C' },
-{ id: 'parrot',  name: '앵무새',   faceSign: 1, build: buildParrot,  cushion: 0xf6e3a1, persona: '수다쟁이 모란앵무. 고개를 갸웃거리며 잔소리를 따라 해요.', cond: '서로 다른 대사 20개 보기', price: '450C', direct: '900C' },
-{ id: 'turtle',  name: '거북이',   faceSign: 1, build: buildTurtle,  cushion: 0xf7c59f, persona: '느긋한 평화주의자. 머리를 천천히 넣었다 뺐다 해요.', cond: '감속 능력 20회 사용', price: '750C', direct: '1500C' }
+{ id: 'cat',     name: '치즈냥',   faceSign: 1, build: buildCat,     cushion: 0x9fdcbc, persona: '식빵 굽는 잠꾸러기. 네 발을 쏙 접어 넣고 만족스럽게 졸다가 가끔 눈을 떠요.', cond: '출근길 첫 클리어', price: '300', direct: '600' },
+{ id: 'hamster', name: '햄스터',   faceSign: 1, build: buildHamster, cushion: 0xcbb8ea, prop: buildCup, holderY: 0.0, persona: '겁 많은 쫄보. 찻잔 속에서 빼꼼 내다보고, 점프하면 쏙 숨어요.', cond: '퇴근길 무한모드 플레이', price: '190', direct: '375' },
+{ id: 'rabbit',  name: '토끼',     faceSign: 1, build: buildRabbit,  cushion: 0xf5a9a9, persona: '활발한 점프 친구. 가끔 폴짝 뛰고, 한쪽 귀가 살짝 접혀 있어요.', cond: '누적 점프 30회', price: '190', direct: '375' },
+{ id: 'parrot',  name: '앵무새',   faceSign: 1, build: buildParrot,  cushion: 0xf6e3a1, persona: '수다쟁이 모란앵무. 고개를 갸웃거리며 잔소리를 따라 해요.', cond: '서로 다른 대사 20개 보기', price: '225', direct: '450' },
+{ id: 'turtle',  name: '거북이',   faceSign: 1, build: buildTurtle,  cushion: 0xf7c59f, persona: '느긋한 평화주의자. 머리를 천천히 넣었다 뺐다 해요.', cond: '감속 능력 20회 사용', price: '375', direct: '750' }
   ];
 
 
@@ -416,17 +416,18 @@ return { group: g, tie: { parent: head, type: 'head', y: 0.09, z: 0.0, r: 0.135,
 // 입양 정보: 조건을 달성하면 할인가(price), 아니면 바로 입양가(direct)
 const PET_INFO = [
     { id: 'corgi',   species: '웰시코기', persona: '앞을 보다 가끔 뒤돌아봐요', cond: '첫 반려동물', price: 0, direct: 0, met: () => true, progress: () => '' },
-    // direct = 바로 입양가 (기존의 1.5배), price = 조건 달성 시 50% 할인가
-    { id: 'cat',     species: '치즈냥',   persona: '식빵 굽는 잠꾸러기', cond: '출근길 첫 클리어', price: 600, direct: 1200,
-      met: () => (userData.best.morning || 0) >= 60, progress: () => '미달성' },
-    { id: 'hamster', species: '햄스터',   persona: '찻잔 속에서 빼꼼', cond: '퇴근길 무한모드 플레이', price: 375, direct: 750,
-      met: () => userData.stats.eveningEndless >= 1, progress: () => `${Math.min(1, userData.stats.eveningEndless)}/1판` },
-    { id: 'rabbit',  species: '토끼',     persona: '가끔 폴짝 뛰어요', cond: '누적 점프 30회', price: 375, direct: 750,
-      met: () => userData.stats.jumps >= 30, progress: () => `${Math.min(30, userData.stats.jumps)}/30회` },
-    { id: 'parrot',  species: '앵무새',   persona: '고개를 갸웃거려요', cond: '서로 다른 대사 20개 보기', price: 450, direct: 900,
-      met: () => userData.stats.quotes.length >= 20, progress: () => `${Math.min(20, userData.stats.quotes.length)}/20개` },
-    { id: 'turtle',  species: '거북이',   persona: '느긋한 평화주의자', cond: '감속 능력 20회 사용', price: 750, direct: 1500,
-      met: () => userData.stats.slows >= 20, progress: () => `${Math.min(20, userData.stats.slows)}/20회` }
+    // direct = 바로 입양가, price = 조건 달성 시 50% 할인가 — 🏓 탁구 코인, 원래의 절반 (ready-smash commute.md 6장, 서버 52와 같게)
+    // 조건 기록은 cmSt(): 탁구 계정이면 서버가 쌓은 것, 손님이면 이 브라우저 것 (smash-link.js)
+    { id: 'cat',     species: '치즈냥',   persona: '식빵 굽는 잠꾸러기', cond: '출근길 첫 클리어', price: 300, direct: 600,
+      met: () => cmSt().mclear, progress: () => '미달성' },
+    { id: 'hamster', species: '햄스터',   persona: '찻잔 속에서 빼꼼', cond: '퇴근길 무한모드 플레이', price: 190, direct: 375,
+      met: () => cmSt().ee >= 1, progress: () => `${Math.min(1, cmSt().ee)}/1판` },
+    { id: 'rabbit',  species: '토끼',     persona: '가끔 폴짝 뛰어요', cond: '누적 점프 30회', price: 190, direct: 375,
+      met: () => cmSt().jumps >= 30, progress: () => `${Math.min(30, cmSt().jumps)}/30회` },
+    { id: 'parrot',  species: '앵무새',   persona: '고개를 갸웃거려요', cond: '서로 다른 대사 20개 보기', price: 225, direct: 450,
+      met: () => cmSt().quotes >= 20, progress: () => `${Math.min(20, cmSt().quotes)}/20개` },
+    { id: 'turtle',  species: '거북이',   persona: '느긋한 평화주의자', cond: '감속 능력 20회 사용', price: 375, direct: 750,
+      met: () => cmSt().slows >= 20, progress: () => `${Math.min(20, cmSt().slows)}/20회` }
 ];
 const PET_IDS = PET_INFO.map(p => p.id);
 

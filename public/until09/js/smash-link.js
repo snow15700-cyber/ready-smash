@@ -1,61 +1,119 @@
-/* 🏓 '준비하시고, 스매시!' 탁구 계정 잇기 (ready-smash docs/dev/commute.md 6장 — 2-1)
-   광장 🚗 주차장의 덮개(iframe) 안에서 열리면, 탁구 광장 페이지(window.parent)의 smashCommute로 탁구 계정·코인 서버를 부른다.
-   (같은 주소라 바로 닿음 · /until09/를 따로 열면 탁구 계정과 안 이어짐 → 코인 없음 안내만)
-   판 시작 → 서버 판 번호 · 판 끝 → 서버가 버틴 초를 확인해 탁구 코인 (2초에 1, 60초까지 = 최대 30, 하루 1000까지).
-   ⚠️ 코인 숫자는 서버가 정함. 여기는 보여 주기만. */
+/* 🏓 '준비하시고, 스매시!' 탁구 계정 잇기 (ready-smash docs/dev/commute.md 6장 — 2-1 코인 · 2-2 차·반려동물)
+   광장 🚗 주차장의 덮개(iframe) 안에서 열리면, 탁구 광장 페이지(window.parent)의 smashCommute로 탁구 계정·서버를 부른다.
+   (같은 주소라 바로 닿음 · /until09/를 따로 열면 탁구 계정과 안 이어짐 = 손님)
+   · 판 시작 → 서버 판 번호 · 판 끝 → 서버가 버틴 초를 확인해 탁구 코인 (2초에 1, 60초까지 = 최대 30, 하루 1000까지)
+   · 크레딧은 없앰: 위 알약·뽑기·입양은 탁구 코인. 가진 차·반려동물·이름·함께 달린 시간·입양 조건 기록은 서버(탁구 계정)에
+   · 손님(로그인 안 함·따로 연 창): 기본 로드스터 + 웰시코기만, 코인·뽑기·입양 없음
+   · 로그인했으면 이 브라우저 저장 칸도 계정마다 따로('racingGameData@선수번호') — 최고 기록·닉네임 등
+   ⚠️ 코인·차·반려동물은 서버가 정함. 여기는 받아서 보여 주기만. */
 (function () {
     function bridge() {
         try { const p = window.parent; if (p && p !== window && p.smashCommute) return p.smashCommute; } catch (e) {}
         return null;
     }
     const api = bridge();
-    const S = window.Smash = { inPlaza: !!api, run: null, me: null };
-    // 탁구에 로그인한 채로 처음 열면 09시 닉네임(랭킹에 쓰는 이름)을 탁구 닉네임으로 — '닉네임을 정해주세요' 창을 안 띄움 (이미 있으면 그대로)
-    try {
-        const w = api && api.who();
-        const n = w && String(w.nick || '').replace(/[^0-9A-Za-z가-힣]/g, '').slice(0, 10);
-        if (n && n.length >= 2 && typeof userData === 'object' && !userData.nickname) { userData.nickname = n; saveData(); }
-    } catch (e) {}
+    const first = api && api.who();
+    const S = window.Smash = { inPlaza: !!api, acct: first ? first.id : null, run: null, me: first || null, st: null };
+    S.dataKey = S.acct ? 'racingGameData@' + S.acct : null;
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const has = () => typeof userData === 'object' && userData;
 
-    // 로비 제목 아래 알약: '🏓 닉네임 · 🪙 1234 · 오늘 30/1000'
+    // 입양 조건 기록: 계정이면 서버가 쌓은 것, 손님이면 이 브라우저 것 (08-pets.js PET_INFO가 씀)
+    window.cmSt = function () {
+        if (S.acct && S.st) return S.st;
+        const st = (has() && userData.stats) || {};
+        return { mclear: has() && (userData.best.morning || 0) >= 60, ee: st.eveningEndless || 0, jumps: st.jumps || 0,
+                 quotes: (st.quotes || []).length, slows: st.slows || 0 };
+    };
+
+    // 서버에서 받은 차·반려동물·코인을 화면 데이터에 (quiet = 저장·다시 그리기 안 함)
+    S.apply = function (save, coins, quiet) {
+        if (!has()) return;
+        if (coins != null) userData.credits = coins;
+        if (save) {
+            userData.ownedCars = (save.cars || ['roadster']).slice();
+            userData.pets = (save.pets || ['corgi']).slice();
+            userData.pet = save.pet && userData.pets.includes(save.pet) ? save.pet : null;
+            userData.petNames = Object.assign({}, save.names || {});
+            userData.petTime = Object.assign({}, save.time || {});
+            S.st = save.st || null;
+        }
+        if (!quiet) saveData();
+    };
+    // 손님: 기본 로드스터 + 웰시코기만, 코인 없음
+    function applyGuest() {
+        userData.credits = 0;
+        userData.ownedCars = ['roadster'];
+        userData.pets = ['corgi'];
+        if (userData.pet !== null) userData.pet = 'corgi';
+    }
+    // 01-data.js loadData 끝에서 부름
+    S.afterLoad = function () {
+        if (!S.acct) { applyGuest(); return; }
+        // 처음 열면 09시 닉네임(랭킹 이름)을 탁구 닉네임으로 — '닉네임을 정해주세요' 창을 안 띄움 (이미 있으면 그대로)
+        const n = String(S.me.nick || '').replace(/[^0-9A-Za-z가-힣]/g, '').slice(0, 10);
+        if (!userData.nickname && n.length >= 2) userData.nickname = n;
+        if (S.me && S.me.save) S.apply(S.me.save, S.me.coins, true);
+        else userData.credits = (S.me && S.me.coins) || 0;
+    };
+
+    // 로비 제목 아래 알약: '🏓 닉네임 · 오늘 30/1000' (코인은 위 왼쪽 알약)
     function pill() {
         const el = document.getElementById('smashWho');
         if (!el) return;
         const m = S.me;
-        el.innerHTML = !api ? '🏓 광장 🚗 주차장에서 열면 탁구 코인을 받아요'
-            : !m ? '🏓 손님 · 로그인하면 탁구 코인을 받아요'
-            : `🏓 <b>${esc(m.nick)}</b> · 🪙 ${m.coins}${m.day ? ` · 오늘 ${m.day.coins}/${m.day.cap}` : ''}`;
+        el.innerHTML = !api ? '🏓 광장 🚗 주차장에서 열면 탁구 계정으로 달려요'
+            : !m ? '🏓 손님 · 로그인하면 탁구 코인·뽑기·입양'
+            : `🏓 <b>${esc(m.nick)}</b>${m.day ? ` · 오늘 받은 코인 ${m.day.coins}/${m.day.cap}` : ''}`;
     }
     S.refresh = async function () {
         if (!api) { pill(); return; }
-        S.me = api.who(); pill();
-        try { S.me = await api.me(); } catch (e) {}
-        pill();
+        let m = null;
+        try { m = await api.me(); } catch (e) { m = S.me; }
+        // 다른 계정으로 바뀌었으면(광장에서 로그아웃·로그인) 처음부터 다시
+        if ((m ? m.id : null) !== S.acct) { location.reload(); return; }
+        S.me = m; pill();
+        if (m && m.save && !S.run) S.apply(m.save, m.coins);
     };
+
+    // 서버 부르기 (계정일 때만) → 받은 차·반려동물·코인을 바로 반영
+    function call(fn, ...args) {
+        if (!api || !S.acct) return Promise.resolve(null);
+        return Promise.resolve(api[fn](...args)).then(r => {
+            if (r && (r.save || r.player)) S.apply(r.save, r.player ? r.player.coins : null);
+            return r;
+        }).catch(() => null);
+    }
+    S.gacha = () => call('gacha');
+    S.adopt = id => call('adopt', id);
+    S.pet = (what, id, name) => call('pet', what, id, name == null ? null : name);
 
     // 판 시작 (10-destination.js beginRun 옆)
-    S.start = function (course, mode, car) {
-        const r = { id: null, p: null };
+    S.start = function (course, mode, car, pet) {
+        const st = has() ? userData.stats : {};
+        const r = { id: null, p: null, j: st.jumps || 0, sl: st.slows || 0, q: (st.quotes || []).length };
         S.run = r;
-        if (!api || !api.who()) return;
-        r.p = Promise.resolve(api.start(course, mode, car)).then(x => (r.id = x && x.status === 'ok' ? x.run : null)).catch(() => null);
+        if (!api || !S.acct) return;
+        r.p = Promise.resolve(api.start(course, mode, car, pet || null)).then(x => (r.id = x && x.status === 'ok' ? x.run : null)).catch(() => null);
     };
 
-    // 판 끝 (결과 화면): 서버 정산을 기다려 '🏓 탁구 코인' 줄에 보여 줌
+    // 판 끝 (결과 화면): 서버 정산을 기다려 '🏓 탁구 코인' 줄에 보여 줌 · 이번 판 점프·감속·새 대사 수도 같이 (서버가 판마다 상한)
     S.finish = function (secs) {
         const r = S.run; S.run = null;
         const row = document.getElementById('smashCoin');
         const show = (h, cls) => { if (row) { row.innerHTML = h; row.className = 'font-bold ' + (cls || 'text-gray-400'); } };
         if (!api) { show('광장 주차장에서 열면 받아요'); return; }
-        if (!api.who()) { show('로그인하면 받아요'); return; }
+        if (!S.acct) { show('로그인하면 받아요'); return; }
         if (!r || !r.p) { show('인터넷 연결을 확인해 주세요'); return; }
+        const st = userData.stats || {};
+        const stat = { j: Math.max(0, (st.jumps || 0) - r.j), sl: Math.max(0, (st.slows || 0) - r.sl), q: Math.max(0, (st.quotes || []).length - r.q) };
         show('계산 중…');
-        r.p.then(id => (id ? api.finish(id, secs) : null)).then(x => {
+        r.p.then(id => (id ? call('finish', id, secs, stat) : null)).then(x => {
             if (!x || (x.status !== 'ok' && x.status !== 'done')) { show('받지 못했어요 (연결 확인)'); return; }
             if (x.status === 'ok' && x.capped && !x.coins) show(`오늘 한도(${x.day_max})를 다 받았어요`, 'text-amber-300');
             else show(`+${x.coins} 🪙${x.day_max ? ` <span class="text-gray-400 font-normal">(오늘 ${x.day_coins}/${x.day_max})</span>` : ''}`, 'text-yellow-300');
-            S.refresh();
+            if (x.day_max && S.me) S.me.day = { coins: x.day_coins, cap: x.day_max };
+            pill();
         }).catch(() => show('받지 못했어요 (연결 확인)'));
     };
 

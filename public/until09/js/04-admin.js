@@ -133,9 +133,11 @@ function selectPet(id) {
     if (!userData.pets.includes(id)) return;                   // 입양 전 반려동물은 선택·미리보기 불가
     if (userData.pet === id) {                                 // 함께 달리는 반려동물을 한 번 더 누르면 내리기
         hidePetBubble(); userData.pet = null; saveData(); lobbyCut(0);
+        if (window.Smash) Smash.pet('ride', null);
         showToast('반려동물 없이 달려요'); return;
     }
     userData.pet = id; saveData(); lobbyCut(1, true);
+    if (window.Smash) Smash.pet('ride', id);   // 🏓 서버에도 (태운 반려동물 = 함께 달린 시간)
     setTimeout(() => petSay('hello', true), 500);
 }
 function prevCar() {}
@@ -177,33 +179,45 @@ function petDisplayName(id) { const p = PET_INFO.find(x => x.id === id); return 
 function adoptPet(id) {
     const p = PET_INFO.find(x => x.id === id);
     if (!p || userData.pets.includes(id)) return;
+    if (!window.Smash || !Smash.acct) { showToast('🏓 탁구에 로그인하면 입양할 수 있어요'); return; }   // 손님은 웰시코기만
     const price = p.met() ? p.price : p.direct;
-    if (userData.credits < price) { showToast(`크레딧이 부족해요! (${price}C 필요)`); return; }
+    if (userData.credits < price) { showToast(`코인이 부족해요! (🪙 ${price} 필요)`); return; }
     if (adoptArm !== id) {                 // 실수로 누르지 않도록 한 번 더 확인
         adoptArm = id; clearTimeout(adoptArmTimer);
         adoptArmTimer = setTimeout(() => { adoptArm = null; renderLobbyPanel(); }, 3000);
         renderLobbyPanel(); return;
     }
     adoptArm = null; clearTimeout(adoptArmTimer);
-    userData.credits -= price;
-    userData.pets.push(id); userData.pet = id;
-    saveData();
-    adoptingId = id; renamingPet = false;
-    document.getElementById('adoptTitle').textContent = `🎉 ${p.species} 입양 완료!`;
-    document.getElementById('adoptText').textContent = '오늘부터 함께 달릴 친구예요. 이름을 지어 주세요.';
-    document.getElementById('adoptOk').textContent = '이 이름으로 할래요';
-    document.getElementById('adoptCancel').classList.add('hidden');   // 입양 땐 꼭 이름을 지음
-    const inp = document.getElementById('adoptName'); inp.value = p.species;
-    document.getElementById('adoptErr').textContent = '';
-    document.getElementById('adoptModal').classList.remove('hidden');
-    lobbyCut(1, true);
-    if (navigator.vibrate) try { navigator.vibrate([30, 30, 60]); } catch (e) {}
+    if (adoptBusy) return;
+    adoptBusy = true;
+    // 🏓 탁구 코인으로 서버가 입양 (값도 서버가 조건을 보고 정함) → 받은 차·반려동물·코인으로 바뀜
+    Smash.adopt(id).then(r => {
+        adoptBusy = false;
+        if (!r || r.status !== 'ok') {
+            showToast(r && r.status === 'coins' ? `코인이 부족해요! (🪙 ${r.price} 필요)` : '입양하지 못했어요. 다시 눌러 주세요');
+            renderLobbyPanel(); return;
+        }
+        userData.pet = id;
+        saveData();
+        adoptingId = id; renamingPet = false;
+        document.getElementById('adoptTitle').textContent = `🎉 ${p.species} 입양 완료!`;
+        document.getElementById('adoptText').textContent = '오늘부터 함께 달릴 친구예요. 이름을 지어 주세요.';
+        document.getElementById('adoptOk').textContent = '이 이름으로 할래요';
+        document.getElementById('adoptCancel').classList.add('hidden');   // 입양 땐 꼭 이름을 지음
+        const inp = document.getElementById('adoptName'); inp.value = p.species;
+        document.getElementById('adoptErr').textContent = '';
+        document.getElementById('adoptModal').classList.remove('hidden');
+        lobbyCut(1, true);
+        if (navigator.vibrate) try { navigator.vibrate([30, 30, 60]); } catch (e) {}
+    });
 }
+let adoptBusy = false;
 function confirmAdoptName() {
     const r = checkName(document.getElementById('adoptName').value);
     if (!r.ok) { document.getElementById('adoptErr').textContent = r.msg; return; }
     const id = adoptingId, wasRename = renamingPet;
     if (id) userData.petNames[id] = r.name;
+    if (id && window.Smash) Smash.pet('name', id, r.name);   // 🏓 서버에도
     adoptingId = null; renamingPet = false;
     document.getElementById('adoptModal').classList.add('hidden');
     saveData(); updateLobbyUI();
@@ -238,8 +252,8 @@ function closeAdoptModal() {
 document.getElementById('adoptName').addEventListener('keydown', e => { if (e.key === 'Enter') confirmAdoptName(); });
 
 // 정식 버전 가격
-const GACHA_COST = 50;
-const GACHA_REFUND = 20; // 중복 시 페이백 (비용의 40%)
+const GACHA_COST = 25;   // 🏓 탁구 코인 (원래 50C의 절반, ready-smash commute.md 6장)
+const GACHA_REFUND = 10; // 중복 시 돌려받음 (비용의 40%)
 
 // rollGacha()는 아래 '차량 뽑기 연출'에 있음
 

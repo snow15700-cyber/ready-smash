@@ -75,7 +75,7 @@ let pendingNotice = null, noticeFromVersion = 0;
 function loadData() {
     let hadSaved = false;
     try {
-        const saved = localStorage.getItem('racingGameData');
+        const saved = localStorage.getItem(dataKey());
         if (saved) { userData = Object.assign(userData, JSON.parse(saved)); hadSaved = true; }
     } catch (e) {} // 저장소 차단(사생활 보호 모드 등) 시 새 데이터로 시작
     ensureIdentity();
@@ -115,6 +115,7 @@ function loadData() {
         gachaPulls: Number.isFinite(st.gachaPulls) ? Math.max(0, Math.floor(st.gachaPulls)) : 0,   // 차량 뽑기 횟수 (v26.11.10부터, 관리자 통계)
         gachaNew: Number.isFinite(st.gachaNew) ? Math.max(0, Math.floor(st.gachaNew)) : 0          // 그중 새 차량
     };
+    if (window.Smash) Smash.afterLoad();   // 🏓 탁구 계정이면 차·반려동물·코인은 서버 것으로, 손님이면 기본 차·웰시코기만 (smash-link.js)
     saveData();
 }
 // 패치노트 내용(PATCH_VERSION · PATCH_NOTES_HTML)은 js/patch-notes.js 에 버전별로 모아 둠
@@ -127,11 +128,11 @@ function showNotice() {
     document.getElementById('noticeTitle').textContent = welcome ? '어서 오세요!' : '패치노트 ' + PATCH_VERSION;
     body.classList.toggle('patch-notes', !welcome);
     body.innerHTML = welcome
-        ? '출근길·퇴근길·소풍길을 60초 동안 버텨보세요.<br>버틴 시간만큼 크레딧이 쌓여요.<br>차 지붕엔 <b class="text-white">반려동물</b>이 함께 타요!'
+        ? '출근길·퇴근길·소풍길을 60초 동안 버텨보세요.<br>버틴 시간만큼 <b class="text-white">탁구 코인</b>이 쌓여요 (탁구에 로그인했을 때).<br>차 지붕엔 <b class="text-white">반려동물</b>이 함께 타요!'
         : PATCH_NOTES_HTML;
     if (!welcome) body.scrollTop = 0;
     document.getElementById('noticeGift').innerHTML = welcome
-        ? '시작 선물로 <b class="text-yellow-300">60C (뽑기 1번)</b>와 <b class="text-yellow-300">웰시코기</b>를 드렸어요.'
+        ? '첫 반려동물 <b class="text-yellow-300">웰시코기</b>를 드렸어요.'
         : noticeFromVersion < 4   // 반려동물이 없던 버전에서 온 사람에게만 웰시코기 선물 안내
           ? '첫 반려동물 <b class="text-yellow-300">🐶 웰시코기</b>를 선물로 드렸어요.<br><span class="text-xs text-gray-400">보유 차량·크레딧·기록은 그대로예요.</span>'
           : '<span class="text-xs text-gray-400">보유 차량·크레딧·기록은 그대로예요.</span>';
@@ -143,7 +144,9 @@ function closeNotice() {
     document.getElementById('noticeModal').classList.add('hidden');
 }
 
+// 🏓 탁구에 로그인했으면 계정마다 따로 저장 (smash-link.js가 Smash.dataKey를 정함) — 손님·따로 연 창은 원래 칸
+function dataKey() { return (window.Smash && Smash.dataKey) || 'racingGameData'; }
 function saveData() {
-    try { localStorage.setItem('racingGameData', JSON.stringify(userData)); } catch (e) {}
+    try { localStorage.setItem(dataKey(), JSON.stringify(userData)); } catch (e) {}
     updateLobbyUI();
 }

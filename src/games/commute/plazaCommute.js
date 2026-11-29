@@ -5,7 +5,7 @@
 //  · 09시 게임 코드는 탁구 코드와 안 섞음(three r128 그대로, /until09/ 주소로 따로 열어도 됨)
 //  · 2-1(commute.md 6장): 덮개 안의 09시 게임이 window.parent.smashCommute로 탁구 계정·코인 서버를 부름 (같은 주소라 바로 닿음)
 import * as THREE from 'three';
-import { account, commuteMe, commuteStart, commuteFinish } from '../../account.js';
+import { account, commuteMe, commuteStart, commuteFinish, commuteGacha, commuteAdopt, commutePet } from '../../account.js';
 import { renderMe } from '../../ui/login.js';
 import { PARKING } from '../../campusLayout.js';
 import { hud } from '../../ui/hud.js';
@@ -30,6 +30,7 @@ function open() {
   requestAnimationFrame(() => { if (cover) cover.style.opacity = '1'; });
   document.body.classList.add('cover-on'); // main.js: 덮개가 있는 동안 광장 3D를 쉬게
   plazaApi.sendInfo?.(); // 다른 사람에게 '출근 중'
+  if (account.loggedIn) commuteMe(); // 09시가 뜨기 전에 차·반려동물·오늘 코인을 미리 (2-2)
 }
 function close() {
   if (!cover) return;
@@ -99,16 +100,16 @@ registerAddon({
 });
 // 🏓 덮개 안 09시 게임 → 탁구 계정 (public/until09/js/smash-link.js가 부름). 결과는 JSON으로 복사해서 넘김(창끼리 안전하게)
 const plain = (x) => (x == null ? null : JSON.parse(JSON.stringify(x)));
-const who = () => (account.loggedIn ? plain({ nick: account.nick, coins: account.player?.coins || 0, day: account.cmDay }) : null);
+const who = () => (account.loggedIn ? plain({ id: account.player?.id, nick: account.nick, coins: account.player?.coins || 0, day: account.cmDay, save: account.cmSave }) : null);
+const coinsChanged = (r) => { try { renderMe(); } catch {} return plain(r); }; // 광장 오른쪽 위 코인 카드
 window.smashCommute = {
   who,
   async me() { if (account.loggedIn) await commuteMe(); return who(); },
-  async start(course, mode, car) { return plain(await commuteStart(course, mode, car)); },
-  async finish(run, secs) {
-    const r = await commuteFinish(run, secs);
-    try { renderMe(); } catch {} // 광장 오른쪽 위 코인 카드
-    return plain(r);
-  },
+  async start(course, mode, car, pet) { return plain(await commuteStart(course, mode, car, pet)); },
+  async finish(run, secs, stat) { return coinsChanged(await commuteFinish(run, secs, stat)); },
+  async gacha() { return coinsChanged(await commuteGacha()); },
+  async adopt(pet) { return coinsChanged(await commuteAdopt(pet)); },
+  async pet(what, pet, name) { return plain(await commutePet(what, pet, name)); },
 };
 
 export const commuteDebug = { go, open, close, get playing() { return !!cover; }, get signN() { return signN; }, get sign() { return sign; } };

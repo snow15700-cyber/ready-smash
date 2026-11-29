@@ -274,7 +274,7 @@ function initGame(opts = {}) {
     player.slowLeft = SLOW_USES;
     runEndless = endlessMode && endlessUnlocked(selectedTheme);
     beginRun();   // 서버에 판 시작 기록 (기록 조작 방어 · 통계)
-    if (window.Smash) Smash.start(selectedTheme, runEndless ? 'endless' : 'normal', CAR_DB[currentCarIndex].id);   // 🏓 탁구 코인 판 번호 (smash-link.js)
+    if (window.Smash) Smash.start(selectedTheme, runEndless ? 'endless' : 'normal', CAR_DB[currentCarIndex].id, userData.pet);   // 🏓 탁구 코인 판 번호 (smash-link.js)
     statRunStart();   // 관리자 통계용 이번 판 기록 (stats-collect.js)
     endlessAnnounced = false;
     lastEndless = null;
@@ -546,7 +546,7 @@ function onGameOver(isWin = false) {
     if (userData.pet) userData.petTime[userData.pet] = (userData.petTime[userData.pet] || 0) + (runEndless ? gameTime : Math.min(60, gameTime));   // 함께 달린 시간
     let creditEarned = Math.floor(Math.min(gameTime, 60)); // 1초당 1크레딧, 60초까지만 (무한모드도 동일)
     if (player.ability === 'CREDIT_BONUS') creditEarned = Math.floor(creditEarned * 1.2);   // 로드스터: 최대 72C
-    userData.credits += creditEarned;
+    // 크레딧은 없앰 → 🏓 탁구 코인은 서버가 계산 (smash-link.js Smash.finish, ready-smash commute.md 6장)
     if (RS) RS.cr = creditEarned;
     let prevBest, isRecord;
     if (runEndless) {

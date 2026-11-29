@@ -74,21 +74,24 @@ function renderOwned(highlightIdx) {
 
 function rollGacha() {
     if (gachaBusy || fading) return;
-    if (userData.ownedCars.length >= CAR_DB.length) { showToast('🏆 모든 차량을 모았어요! (크레딧은 그대로예요)'); return; }
-    if (userData.credits < GACHA_COST) { showToast(`크레딧이 부족합니다! (${GACHA_COST} 필요)`); return; }
-
-    // 결과는 먼저 정해서 저장 (연출 중에 창을 닫아도 결과가 남음)
-    userData.credits -= GACHA_COST;
-    const idx = Math.floor(Math.random() * CAR_DB.length);
-    const car = CAR_DB[idx];
-    const isNew = !userData.ownedCars.includes(car.id);
-    if (isNew) userData.ownedCars.push(car.id); else userData.credits += GACHA_REFUND;
-    userData.stats.gachaPulls = (userData.stats.gachaPulls || 0) + 1; if (isNew) userData.stats.gachaNew = (userData.stats.gachaNew || 0) + 1;   // 관리자 통계
-    gachaBusy = true;              // 연출이 끝날 때까지 로비 미리보기는 그대로
-    currentCarIndex = idx;
-    saveData();
-    playGachaSound();
-    openGacha(idx, isNew);
+    if (!window.Smash || !Smash.acct) { showToast('🏓 탁구에 로그인하면 차를 뽑을 수 있어요'); return; }   // 손님은 기본 로드스터만
+    if (userData.ownedCars.length >= CAR_DB.length) { showToast('🏆 모든 차량을 모았어요!'); return; }
+    if (userData.credits < GACHA_COST) { showToast(`코인이 부족해요! (🪙 ${GACHA_COST} 필요)`); return; }
+    gachaBusy = true;
+    // 🏓 탁구 코인으로 서버가 뽑음 (결과·코인은 서버가 정함) → 받은 차로 연출
+    Smash.gacha().then(r => {
+        if (!r || r.status !== 'ok') {
+            gachaBusy = false;
+            showToast(r && r.status === 'coins' ? `코인이 부족해요! (🪙 ${GACHA_COST} 필요)` : r && r.status === 'all' ? '🏆 모든 차량을 모았어요!' : '뽑지 못했어요. 다시 눌러 주세요');
+            updateLobbyUI(); return;
+        }
+        const idx = Math.max(0, CAR_DB.findIndex(c => c.id === r.car));
+        userData.stats.gachaPulls = (userData.stats.gachaPulls || 0) + 1; if (r.new) userData.stats.gachaNew = (userData.stats.gachaNew || 0) + 1;   // 관리자 통계
+        currentCarIndex = idx;
+        saveData();
+        playGachaSound();
+        openGacha(idx, !!r.new);
+    });
 }
 
 function openGacha(idx, isNew) {
@@ -164,7 +167,7 @@ function revealGacha(idx, isNew) {
         if (navigator.vibrate) try { navigator.vibrate([40, 30, 80]); } catch (e) {}
     } else {
         ttRing.material.color.set(0x60a5fa);
-        document.getElementById('gachaMsg').innerHTML = `<span class="text-sky-300 font-bold">이미 보유한 차량이에요 · 40% 환급 <b class="text-yellow-300">+${GACHA_REFUND}C</b></span>`;
+        document.getElementById('gachaMsg').innerHTML = `<span class="text-sky-300 font-bold">이미 보유한 차량이에요 · <b class="text-yellow-300">🪙 ${GACHA_REFUND}</b> 돌려받았어요</span>`;
         playGachaSound();
     }
     renderOwned(isNew ? idx : -1);
