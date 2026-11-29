@@ -29,6 +29,7 @@ export function addPierFriends(g, anim, { seaH, seaY, rockMat, boat }) {
     const y0 = kind === 'boat' ? 0.645 : kind === 'rock' || kind === 'sand' ? seaY + lift : seaY;
     m.position.set(x, y0, z);
     m.traverse((o) => { o.userData.noBake = true; }); // 움직이니까 합치지 않음
+    m.userData.noCast = true; // 그림자 안 드리움 — 바다 위라 거의 안 보이는데 조각이 많아 그림자 그리기가 무거움 (optimization.md 프레임 드랍 ①)
     (kind === 'boat' && boat ? boat : g).add(m);
     if (kind === 'sand') { // 완만한 모래 언덕: 물속 넓은 밑동(젖은 모래) + 위는 둥글게, 윗면 = 모형 바닥
       const r = sc * 0.8, top = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), SAND);

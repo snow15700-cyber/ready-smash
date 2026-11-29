@@ -109,6 +109,13 @@ export function buildPierArea(anim = null) {
       for (let i = 0; i <= n; i++) addBox(fence, 0.1, 1.0, 0.1, fm, x, top + 0.5, z0 + (z1 - z0) * i / n);
       for (const y of [0.45, 0.92]) addBox(fence, 0.07, 0.08, z1 - z0, fm, x, top + y, (z0 + z1) / 2);
     }
+    { // 기둥·가로대(같은 재질)를 한 메시로 합침: 그리기 22번 → 1번 (낚시 중 숨기기는 그룹째라 그대로, optimization.md 프레임 드랍 ①)
+      fence.updateMatrixWorld(true);
+      const geos = fence.children.map((o) => o.geometry.clone().applyMatrix4(o.matrix));
+      const one = new THREE.Mesh(mergeGeometries(geos, false), fm);
+      geos.forEach((gg) => gg.dispose()); for (const o of fence.children) o.geometry.dispose();
+      fence.clear(); fence.add(one);
+    }
     fence.traverse((o) => { o.userData.noBake = true; if (o.isMesh) o.castShadow = true; });
     g.add(fence);
   }

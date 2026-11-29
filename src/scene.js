@@ -10,6 +10,7 @@ import { makeTable } from './tables.js';
 import { buildPlaza } from './arena-plaza.js';
 import { bakeArena } from './arena-bake.js';
 import { addGroundAO } from './plazaLook.js';
+import { addShadowProxies } from './plazaShadow.js';
 
 // 광장에서 그림자를 드리울 물건 고르기 (11/29): 서 있는 불투명 물건만. 바닥·길·바다처럼 납작하거나 아주 큰 것, 빛·유리(투명)·빛나는 그림, 효과는 뺌
 const _bb = new THREE.Box3(), _sz = new THREE.Vector3();
@@ -19,6 +20,7 @@ function plazaCasters(root) {
     if (!o.isMesh || o.userData.castChecked || o.isInstancedMesh && o.count > 400) return;
     o.userData.castChecked = true;
     if (o.castShadow || o.userData.fx || o.userData.fxKeep || o.userData.nightFx) return;
+    for (let q = o; q; q = q.parent) if (q.userData.noCast) return; // 그림자 안 드리우게 표시한 것 (바다 위 박자 친구들)
     const ms = [].concat(o.material);
     if (ms.some((m) => !m || m.transparent || m.isMeshBasicMaterial || m.isPointsMaterial || m.isSpriteMaterial || m.isShaderMaterial)) return;
     _bb.setFromObject(o).getSize(_sz);
@@ -156,6 +158,8 @@ export function createWorld(canvas) {
       if (!/[?&]nobake=1/.test(location.search)) {
         const t0 = performance.now();
         try { plaza.bake = { ...bakeArena(plaza, 'plaza'), ms: Math.round(performance.now() - t0) }; } catch (e) { console.warn('[광장 합치기 실패, 그대로 씀]', e); }
+        // 그림자 전용 모형 (src/plazaShadow.js): 0.5초마다 다시 그리는 그림자를 가볍게. ?shadowproxy=0이면 예전처럼 (비교용)
+        if (plaza.bake && !/[?&]shadowproxy=0/.test(location.search)) try { plaza.root.userData.shadow = plaza.bake.shadow = addShadowProxies(plaza.root, sun); } catch (e) { console.warn('[그림자 전용 모형 실패, 그대로 씀]', e); }
       }
       plaza.relink?.(); // 합친 메시는 재질을 복사하므로 밤에 켜지는 재질 목록을 다시 모음
       // 분위기 시안 C·D(src/plazaLook.js): 흉내 낸 구석 그늘. 합치기 뒤에 붙인다(먼저 붙이면 재질이 달라져 합쳐지지 않음)
