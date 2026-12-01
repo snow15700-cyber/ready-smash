@@ -365,7 +365,7 @@ export async function plazaBuy(item) {
 function setCats(list) {
   if (!Array.isArray(list)) return;
   const now = Date.now();
-  account.cats = Object.fromEntries(list.map((c) => [c.id, { pts: c.pts, readyAt: now + (c.wait || 0) * 1000, outfit: c.outfit || {} }]));
+  account.cats = Object.fromEntries(list.map((c) => [c.id, { pts: c.pts, readyAt: now + (c.wait || 0) * 1000, petAt: now + (c.pw || 0) * 1000, half: !!c.half, outfit: c.outfit || {} }]));
 }
 export async function catList() {
   if (!account.loggedIn) { account.cats = null; return null; }
@@ -379,6 +379,13 @@ export async function catFeed(cat) {
   const r = await call('pingpong_cat_feed', { p_token: token(), p_cat: cat });
   setCats(r.cats);
   if (Array.isArray(r.bag)) account.fishBag = r.bag;
+  return r;
+}
+// ✋ 쓰다듬기 (58_cat_pet.sql): ½점, 고양이마다 1시간에 한 번. 결과 { status: ok | wait | guest | ..., pts, half, up, wait }
+export async function catPet(cat) {
+  if (!account.loggedIn) return { status: 'guest' };
+  const r = await call('pingpong_cat_pet', { p_token: token(), p_cat: cat });
+  setCats(r.cats);
   return r;
 }
 // 옷 입기/벗기 (38_cat_wear.sql). 결과 { status: ok | locked | ... }

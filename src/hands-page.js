@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { makeCharacter } from './scene.js';
 import { applyLook } from './items.js';
-import { holdFood, EAT } from './games/props/models.js';
+import { holdFood, EAT, FOODS } from './games/props/models.js';
 import { addHands, HAND_SIZE } from './hands.js';
 
 const params = new URLSearchParams(location.search);
@@ -22,7 +22,7 @@ const COMBOS = SIZES.flatMap(([s, sn]) => COLORS.map(([c, cn]) => ({ size: s, co
 // 팔·날개·발바닥이 이미 있는 옷
 const OWN_ARMS = new Set(['body_bear', 'body_gummy', 'body_chick', 'body_penguin']);
 const BODIES = [['body_none', '흰 몸'], ['body_uniform', '유니폼'], ['body_padding', '롱패딩'], ['body_knight', '기사 갑옷'], ['body_penguin', '펭귄'], ['body_chick', '병아리'], ['body_gummy', '곰젤리'], ['body_bear', '곰 인형탈']];
-const opt = { body: params.get('body') ? 'body_' + params.get('body') : 'body_none', view: params.get('view') || 'back', pick: Number(params.get('pick') || 1), ownArms: params.get('own') || 'hide', food: true };
+const opt = { body: params.get('body') ? 'body_' + params.get('body') : 'body_none', view: params.get('view') || 'back', pick: Number(params.get('pick') || 1), ownArms: params.get('own') || 'hide', food: true, dish: params.get('dish') || 'coffee' };
 const cells = [], people = [];
 
 function lights(scene) {
@@ -71,7 +71,7 @@ const look = (cam, pos, at) => { cam.position.set(...pos); cam.lookAt(...at); };
 function eatLoop(c, p, seed) {
   c.make = (t) => {
     c.f?.drop();
-    c.f = opt.food ? holdFood(p.c, 'coffee', 'A', t, seed) : null; c.t0 = t; // 손은 holdFood가 음식에 붙임
+    c.f = opt.food ? holdFood(p.c, opt.dish, 'A', t, seed) : null; c.t0 = t; // 손은 holdFood가 음식에 붙임
   };
   c.ticks.push((t) => {
     if (c.f === undefined || (c.f && t - c.t0 > EAT.life + 2.5)) c.make(t);
@@ -156,7 +156,8 @@ function buttons() {
   grp('팔 있는 옷(펭귄·병아리·곰젤리·곰)에서 손', [['show', '보이기'], ['hide', '숨기기']], 'ownArms', restyle);
   grp('보기', [['back', '뒤에서 (광장처럼)'], ['front', '앞에서']], 'view');
   grp('미리 보기 번호', COMBOS.map((_, i) => [i + 1, String(i + 1)]), 'pick', restyle);
-  grp('왼손', [[true, '커피 들기'], [false, '빈손']], 'food', () => { for (const c of cells) c.make?.(clock()); });
+  grp('왼손', [[true, '음식 들기'], [false, '빈손']], 'food', () => { for (const c of cells) c.make?.(clock()); });
+  grp('음식', FOODS.map((f) => [f.id, f.name]), 'dish', () => { for (const c of cells) c.make?.(clock()); });
 }
 buttons();
 restyle();
