@@ -239,7 +239,15 @@ function iconSprite(id) {
 export function holdFood(char, id, style = 'A', t0 = 0, seed = 0) {
   const st = HOLD[style];
   const root = new THREE.Group(), food = makeFood(id, seed);
-  root.add(food); char.body.add(root);
+  root.add(food);
+  // 떠 있는 손(hands.md): 반대 손이 음식 바깥쪽 아래를 쥠 → 한 입 먹으러 갈 때 손도 같이
+  const hd = char.hands;
+  if (hd) {
+    root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(food);
+    hd.holdIn(root, box.min.x * st.k + hd.off.scale.x * 0.25, (box.min.y + (box.max.y - box.min.y) * 0.3) * st.k, 0);
+  }
+  char.body.add(root);
   const icon = st.icon ? iconSprite(id) : null;
   if (icon) { icon.position.set(0, 1.62, 0); char.body.add(icon); }
   const rest = new THREE.Vector3(st.x, st.y, st.z), p = new THREE.Vector3();
@@ -249,6 +257,7 @@ export function holdFood(char, id, style = 'A', t0 = 0, seed = 0) {
     const age = t - t0, life = EAT.life;
     food.userData.tick(t);
     api.nod = 0;
+    if (!root.visible && hd?.holding === root) hd.release(); // 다 먹으면 빈손
     if (age > life + 1.6) { root.visible = false; if (icon) icon.visible = false; return; }
     if (age > life) { // 다 먹음: 살짝 커졌다가 뿅
       const k = (age - life) / 0.35;
@@ -280,7 +289,7 @@ export function holdFood(char, id, style = 'A', t0 = 0, seed = 0) {
     });
     if (icon) { icon.visible = true; icon.userData.draw(1 - age / life); }
   };
-  const drop = () => { char.body.remove(root); if (icon) char.body.remove(icon); crumbs.forEach((c) => char.body.remove(c)); };
+  const drop = () => { if (hd?.holding === root) hd.release(); char.body.remove(root); if (icon) char.body.remove(icon); crumbs.forEach((c) => char.body.remove(c)); };
   const api = { tick, drop, food, nod: 0 };
   return api;
 }

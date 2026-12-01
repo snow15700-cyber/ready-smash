@@ -116,6 +116,7 @@ export function createKimRunners(root, { path, bubble, blob, home = null }) {
         const holdBag = mode === 'run' || mode === 'leaving' || since < 1200;
         if (r.c.paddleModel) r.c.paddleModel.visible = !holdBag;
         r.c.handle.visible = r.c.blade.visible = false;
+        r.c.hands.setShown(!holdBag);
         if (holdBag) {
           const a = new THREE.Vector3(0.3, 1.05, -0.1).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y).add(g.position);
           r.bag.position.copy(a); r.bag.position.y += r.c.body.position.y;

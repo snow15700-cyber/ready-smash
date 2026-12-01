@@ -296,9 +296,6 @@ button.icon-btn:active:not(:disabled) i { transform: scale(.95); }
 .lb-help { display: inline-flex; align-items: center; gap: 8px; height: 46px; border-radius: 999px; padding: 0 20px; font-size: 15px; font-weight: 600; color: #fff; }
 .lb-help:hover { background: rgba(255,255,255,.22); }
 /* 다른 게임 바로가기(새 탭): 버튼과 같은 알약 모양 */
-a.lb-ext { text-decoration: none; }
-a.lb-ext:hover { transform: translateY(-1px); }
-a.lb-ext .ext { display: inline-flex; font-size: 15px; opacity: .8; }
 
 .howto-pop { position: fixed; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: rgba(60,40,20,.35); backdrop-filter: blur(3px); }
 .howto-pop .howto { width: min(420px, 100%); background: var(--paper); padding: 20px 22px 18px; border-radius: 24px; box-shadow: 0 16px 40px rgba(60,40,20,.3); display: flex; flex-direction: column; gap: 8px; animation: popIn .22s ease-out;
@@ -987,6 +984,19 @@ button.pz-pill:hover:not(:disabled) { background: rgba(28,38,66,.8); }
 .pz-pop > b { font-size: 18px; } .pz-pop > small { font-size: 12px; color: #c9d3ff; } .pz-pop p { margin: 0; font-size: 13px; color: rgba(255,255,255,.75); text-align: center; }
 .lobby .pz-pop button.big { width: 100%; height: 46px; border-radius: 14px; font: 700 16px var(--font-ui); color: #fff; background: var(--tt-red, #e0333c); }
 .lobby .pz-pop button.big:disabled { opacity: .5; }
+/* 👥 광장 사람 목록 (왼쪽 위 알약 아래) */
+.pz-who { position: absolute; top: calc(var(--pz-edge, 24px) + 48px); left: var(--pz-edge, 24px); pointer-events: auto; width: min(340px, calc(100vw - 32px)); max-height: min(60vh, 460px); overflow-y: auto;
+  padding: 10px; border-radius: 18px; color: #fff; background: rgba(28,38,66,.86); border: 1px solid var(--glass-line); box-shadow: 0 12px 30px rgba(0,0,0,.28); backdrop-filter: blur(10px); font: 500 14px var(--font-ui); }
+.pz-who h4 { margin: 2px 6px 8px; font-size: 15px; }
+.pz-who ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.pz-who li { display: flex; align-items: center; gap: 6px; padding: 7px 8px; border-radius: 12px; background: rgba(255,255,255,.06); }
+.pz-who li .who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pz-who li .who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pz-who li .who small { font-size: 12px; color: rgba(255,255,255,.65); }
+.lobby .pz-who button { flex: none; font: 700 13px var(--font-ui); padding: 6px 10px; border-radius: 999px; color: #fff; background: rgba(255,255,255,.14); box-shadow: none; }
+.lobby .pz-who button.inv { background: var(--tt-red, #e0333c); }
+.lobby .pz-who button:disabled { opacity: .45; }
+.pz-who p { margin: 8px 6px 2px; font-size: 12px; color: rgba(255,255,255,.65); }
 .lobby .pz-pop button.small { font-size: 13px; padding: 6px 14px; border-radius: 999px; color: #fff; background: rgba(255,255,255,.14); box-shadow: none; }
 .pz-invite { bottom: auto; top: 130px; animation: pzDrop .35s ease-out; }
 .pz-invite p { font-size: 15px; color: #fff; }
@@ -1043,7 +1053,6 @@ body.pz-seated .lobby.plaza-on .lb-free, body.pz-bubble .lobby.plaza-on .lb-free
   .lobby.plaza-on button.icon-btn i { width: 52px; height: 52px; font-size: 24px; border-radius: 16px; }
   .lobby.plaza-on .lb-bottom { position: absolute; left: 10px; bottom: 96px; flex-direction: column; align-items: flex-start; }
   .lobby.plaza-on .lb-help { height: 38px; padding: 0 14px; font-size: 13px; }
-  .lobby.plaza-on .lb-ext { display: none; }
   .lobby.plaza-on .lb-free { position: absolute; left: 10px; right: 10px; bottom: 160px; width: auto; }
   .lobby.plaza-on .break-banner { position: absolute; top: 64px; left: 50%; transform: translateX(-50%) scale(.82); transform-origin: top center; white-space: nowrap; }
   .pz-top { top: 10px; left: 10px; }
@@ -1148,16 +1157,18 @@ body.is-test .lobby.plaza-on .pz-invite { top: 148px; }
 /* 휴대폰(좁은 화면): 위 = [광장 알약] … [내 카드(접힌 미션)] / 아래 한 줄 = [❓][📢]  [💬 말하기]  [🎁50] */
 @media (max-width: 760px), (max-height: 560px) {
   .lobby.plaza-on { --pz-edge: 10px; --pz-bot: 14px; }
-  .lobby.plaza-on .pz-top { height: 36px; }
+  /* 왼쪽 위 알약: 내 카드와 안 겹치게 남은 폭만 쓰고, 모자라면 두 줄(🔊 ⛶ 📱이 아래 줄로) — 12/1 */
+  .lobby.plaza-on .pz-top { height: auto; min-height: 36px; flex-wrap: wrap; max-width: calc(100% - min(230px, 58vw) - 3 * var(--pz-edge)); border-radius: 18px; }
+  .lobby.plaza-on .pz-top .pz-pill:not(:first-child):not(.hidden)::before { display: none; }
+  .lobby.plaza-on .pz-top .snd-btn, .lobby.plaza-on .pz-top .pz-full, .lobby.plaza-on .pz-top .pz-install { padding: 0 9px; }
   .lobby.plaza-on .pz-top .pz-pill { height: 34px; padding: 0 10px; font-size: 13px; }
-  .lobby.plaza-on #pz-wx, .lobby.plaza-on #mode-note { display: none; }
+  .lobby.plaza-on #mode-note { display: none; }
   .lobby.plaza-on .lb-me { position: absolute; top: var(--pz-edge); right: var(--pz-edge); width: min(230px, 58vw); padding: 4px; border-radius: 18px; }
   .lobby.plaza-on .me-name { font-size: 15px; }
   .lobby.plaza-on .lb-missions .lm-head { padding: 4px 6px; }
   .lobby.plaza-on .lb-bottom { position: absolute; left: var(--pz-edge); bottom: calc(var(--pz-bot) + 4px); flex-direction: row; align-items: center; }
   .lobby.plaza-on .lb-help { width: 44px; height: 44px; padding: 0; justify-content: center; font-size: 0; }
   .lobby.plaza-on .lb-help .ic { font-size: 19px; }
-  .lobby.plaza-on .lb-ext { display: none; }
   .lobby.plaza-on .lb-free { position: absolute; left: auto; right: var(--pz-edge); bottom: var(--pz-bot); width: 52px; height: 52px; padding: 0; justify-content: center; border-radius: 16px; overflow: visible; }
   .lobby.plaza-on .lb-free .lf-text, .lobby.plaza-on .lb-free .lf-go { display: none; }
   .lobby.plaza-on .lb-free .lf-gift { font-size: 30px; }
@@ -1231,3 +1242,25 @@ body.is-test .lobby.plaza-on .pz-invite { top: 148px; }
   color: #fff; background: var(--hud-bg); border: 1px solid var(--hud-line); box-shadow: 0 4px 14px rgba(0,0,0,.2); opacity: .9; }
 #hud-snd:hover { opacity: 1; }
 .snd-btn.off { opacity: .75; }
+/* ⛶ 전체화면 단추 (src/ui/fullscreen.js · plaza.md 10-3 ②) */
+.pz-top .pz-full { padding: 0 12px; font-size: 17px; cursor: pointer; }
+/* 📲 앱 설치 단추 · 말풍선 · 아이폰 안내 창 (src/ui/install.js · plaza.md 10-3 ③) */
+.pz-top .pz-install { cursor: pointer; color: #ffe08a; }
+.pz-install-tip { position: absolute; top: calc(100% + 12px); right: 0; padding: 10px 14px; border-radius: 14px; font: 600 14px/1.45 var(--font-ui); color: #3a2a00; white-space: nowrap;
+  background: linear-gradient(180deg, #fff3b0, #ffd76a); border: 2px solid #f5b400; box-shadow: 0 8px 22px rgba(0,0,0,.25); pointer-events: none; animation: pzTipIn .35s ease-out; }
+.pz-install-tip::before { content: ''; position: absolute; top: -9px; right: 22px; border: 8px solid transparent; border-top: 0; border-bottom-color: #f5b400; }
+@keyframes pzTipIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.pz-install-pop { z-index: 60; }
+.pz-install-pop .howto { width: min(380px, 100%); text-align: center; }
+.pz-install-steps { margin: 0; padding: 10px 14px 10px 32px; border-radius: 14px; background: rgba(0,0,0,.18); text-align: left; font-size: 15px; line-height: 1.8; }
+.pz-install-steps .share { display: inline-block; padding: 0 6px; border-radius: 6px; background: rgba(255,255,255,.2); }
+.pz-install-sub { margin: 0; font-size: 14px; opacity: .9; }
+@media (max-width: 600px) { .pz-top .pz-install .t { display: none; } }
+@media (max-width: 760px), (max-height: 560px) { /* 휴대폰: 알약이 두 줄이라 말풍선은 왼쪽 맞춤, 화살표는 아래 줄 📱 쪽 */
+  .pz-install-tip { left: 0; right: auto; white-space: normal; width: min(260px, calc(100vw - 20px)); font-size: 13px; }
+  .pz-install-tip::before { left: 44px; right: auto; } }
+/* 🔊 낚시 소리 안내 창 (src/ui/fishing.js soundCheck · plaza.md 10-3 ①) */
+.fish-snd { z-index: 60; }
+.fish-snd .howto { width: min(380px, 100%); text-align: center; }
+.fish-snd-sub { margin: 0; font-size: 15px; line-height: 1.55; }
+.fish-snd .fish-snd-no { background: transparent; color: #fff; opacity: .8; box-shadow: none; font-size: 14px; padding: 6px; }

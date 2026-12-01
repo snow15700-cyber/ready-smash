@@ -65,7 +65,7 @@ const spawn = () => {
   return { from: p, to: p, t: Date.now() };
 };
 const pz = {
-  link: null, at: 0, people: new Map(), kimN: 0, myW: spawn(), full: false,
+  link: null, at: 0, people: new Map(), kimN: 0, kimPpl: [], myW: spawn(), full: false,
   sayT: -9, lastSay: new Map(), pending: null, route: [], face: null, // face: 서 있을 때 바라볼 쪽 (꾸미기 창에서 카메라 쪽으로 돌아섬, 걸으면 null)
   sendT: 0, sendTimer: 0, infoKey: '', infoCheckT: 0, shown: false,
   list: [], states: new Map(), known: new Set(), resendT: 0, beatT: 0, // 명단(presence) · 받은 상태 'st'(id → 걷기·자리·준비) · 이미 본 id
@@ -76,7 +76,6 @@ const pz = {
 };
 const view = createPlazaView(world, { onGround: (pt) => walkTo(pt), onShop: goShop, onSpot, onTable, onSeat, onKim, onPerson });
 let sky = null; // 시간·날씨 (src/plazaSky.js), 광장을 처음 켤 때 만든다
-let skyLabelT = -9;
 
 const myPid = () => (account.loggedIn ? account.player?.id ?? null : null);
 // 명단(presence)에는 잘 안 바뀌는 것만 (Supabase는 track을 자주 하면 채널을 끊는다, net.js TRACK_MIN)
@@ -115,7 +114,7 @@ function resendSoon() {
 function connect() {
   pz.full = false;
   pz.at = Date.now();
-  pz.people.clear();
+  pz.people.clear(); pz.kimPpl = [];
   const link = pz.link = joinPlaza((list) => onList(link, list), (m) => onMsg(link, m));
   pz.infoKey = infoKey();
   pz.sendT = 0;
@@ -132,7 +131,7 @@ function disconnect() {
   pz.resendT = 0;
   pz.link.leave();
   pz.link = null;
-  pz.people.clear();
+  pz.people.clear(); pz.kimPpl = [];
   view.sync([myFig()]);
   renderCount();
 }
@@ -193,7 +192,8 @@ function rebuild() {
   const mine = order.findIndex((p) => p.id === myId);
   if (mine >= PLAZA_MAX) { plazaFull(); return; }
   const inPlaza = order.slice(0, PLAZA_MAX).filter((p) => p.id !== myId);
-  pz.kimN = inPlaza.filter((p) => p.kim).length; // 김제빵에게 도전 중 (광장에는 안 보임)
+  pz.kimPpl = inPlaza.filter((p) => p.kim); // 김제빵에게 도전 중 (광장에는 안 보임)
+  pz.kimN = pz.kimPpl.length;
   pz.people = new Map(inPlaza.filter((p) => !p.kim && p.w).map((p) => [p.id, p]));
   view.sync([myFig(), ...[...pz.people.values()].map(figOf)]);
   renderCount();
@@ -471,32 +471,86 @@ $('pz-call').addEventListener('click', (e) => {
   onTable(+b.dataset.go);
 });
 // 다른 사람을 누르면: 이름 + '초대하기' (내가 빈자리 있는 탁구대에 서 있을 때)
+// 이 사람을 초대할 수 없는 까닭 (없으면 '') — 캐릭터 누르기·사람 목록이 같이 씀
+function inviteWhy(p) {
+  const st = pz.seat && tableState(pz.seat.t);
+  if (!st) return '탁구대에 먼저 서야 초대할 수 있어요';
+  if (st.busy || room) return '경기를 시작하는 중이에요';
+  if (st.n >= 4) return '탁구대 자리가 다 찼어요';
+  if (p.seat?.t === st.t) return '이미 같은 탁구대에 있어요';
+  if (p.mob) return '휴대폰은 사람 대결을 못 해요';
+  if (p.seat && tableState(p.seat.t)?.busy) return '경기 중이에요';
+  if (Date.now() - (pz.invT.get(p.id) || 0) < INV_GAP) return '방금 초대했어요 (15초에 한 번)';
+  return '';
+}
 function onPerson(id) {
   const p = pz.people.get(id);
   if (!p) return;
   playUI('click');
   pz.popFor = id;
   const st = pz.seat && tableState(pz.seat.t);
-  const cool = Date.now() - (pz.invT.get(id) || 0) < INV_GAP;
-  let why = '';
-  if (!st) why = '탁구대에 먼저 서야 초대할 수 있어요';
-  else if (st.busy || room) why = '경기를 시작하는 중이에요';
-  else if (st.n >= 4) why = '탁구대 자리가 다 찼어요';
-  else if (p.seat?.t === st.t) why = '이미 같은 탁구대에 있어요';
-  else if (p.mob) why = '휴대폰은 사람 대결을 못 해요';
-  else if (cool) why = '방금 초대했어요 (15초에 한 번)';
+  const why = inviteWhy(p);
   $('pz-pop').innerHTML = `<b>${esc(p.nick)}</b>${p.title ? `<small>${esc(p.title)}</small>` : ''}`
     + `<button type="button" class="big" data-inv ${why ? 'disabled' : ''}>🏓 ${st ? `${st.t + 1}번 탁구대로 ` : ''}초대하기</button>${why ? `<p>${why}</p>` : ''}<button type="button" class="small" data-x>닫기</button>`;
   $('pz-pop').classList.remove('hidden');
 }
-function sendInvite() {
-  const id = pz.popFor, st = pz.seat && tableState(pz.seat.t);
+function sendInvite(id = pz.popFor) {
+  const p = pz.people.get(id), st = pz.seat && tableState(pz.seat.t);
   $('pz-pop').classList.add('hidden');
-  if (!id || !st || Date.now() - (pz.invT.get(id) || 0) < INV_GAP) return;
+  if (!p || !st || inviteWhy(p)) return;
+  playUI('click');
   pz.invT.set(id, Date.now());
   pz.link?.send({ k: 'inv', id: myId, to: id, t: st.t });
-  hud.toast(`${pz.people.get(id)?.nick || '상대'}님에게 초대를 보냈어요`, 1800);
+  hud.toast(`${p.nick}님에게 초대를 보냈어요`, 1800);
+  renderWho();
 }
+// ───── 👥 광장 사람 목록 ('광장 N명' 누르면): 이름 · 어디 있는지 · [🚶 가기] · [🏓 초대] ─────
+function whereText(p) {
+  if (p.kim) return '🥖 김제빵과 대결 중';
+  if (p.mob) return '📱 휴대폰';
+  if (p.seat) return `🏓 ${p.seat.t + 1}번 탁구대${tableState(p.seat.t)?.busy ? ' · 경기 중' : ''}`;
+  return '광장';
+}
+function renderWho() {
+  const el = $('pz-who');
+  if (el.classList.contains('hidden')) return;
+  const st = pz.seat && tableState(pz.seat.t);
+  const ppl = [...pz.people.values()].sort((a, b) => a.nick.localeCompare(b.nick, 'ko'));
+  const row = (p) => {
+    if (p.kim) return `<li><span class="who"><b>${esc(p.nick)}</b><small>${whereText(p)}</small></span></li>`;
+    const why = inviteWhy(p);
+    return `<li><span class="who"><b>${esc(p.nick)}</b><small>${whereText(p)}</small></span>`
+      + `<button type="button" data-go="${esc(p.id)}">🚶 가기</button>`
+      + (st ? `<button type="button" class="inv" data-inv="${esc(p.id)}" ${why ? `disabled title="${esc(why)}"` : ''}>🏓 초대</button>` : '') + '</li>';
+  };
+  const me = `<li><span class="who"><b>${esc(myNick())} (나)</b><small>${pz.seat ? `🏓 ${pz.seat.t + 1}번 탁구대` : '광장'}</small></span></li>`;
+  const html = `<h4>👥 지금 광장에 ${ppl.length + pz.kimPpl.length + 1}명</h4><ul>${me}${ppl.map(row).join('')}${pz.kimPpl.map(row).join('')}</ul>`
+    + (st ? '' : '<p>탁구대에 서 있으면 [🏓 초대] 버튼이 생겨요</p>');
+  if (html !== pz.whoHtml) el.innerHTML = html;
+  pz.whoHtml = html;
+}
+function toggleWho(show = $('pz-who').classList.contains('hidden')) {
+  const el = $('pz-who'), top = document.querySelector('.pz-top');
+  el.classList.toggle('hidden', !show);
+  if (show && top && el.offsetParent) el.style.top = `${top.getBoundingClientRect().bottom - el.offsetParent.getBoundingClientRect().top + 8}px`; // 알약 바로 아래 (휴대폰은 두 줄일 수 있음)
+  pz.whoHtml = '';
+  renderWho();
+}
+$('pz-count').addEventListener('click', () => { if (pz.full) return; playUI('click'); toggleWho(); });
+$('pz-who').addEventListener('click', (e) => {
+  const inv = e.target.closest('[data-inv]');
+  if (inv) { sendInvite(inv.dataset.inv); return; }
+  const go = e.target.closest('[data-go]');
+  const p = go && pz.people.get(go.dataset.go);
+  if (!p) return;
+  playUI('click');
+  toggleWho(false);
+  // 그 사람 바로 앞(내 쪽으로 1m)까지 걸어감
+  const now = Date.now(), at = posAt(p.w, now), me = posAt(pz.myW, now);
+  const dx = me[0] - at[0], dz = me[1] - at[1], d = Math.hypot(dx, dz) || 1;
+  walkTo(d < 1.2 ? me : [at[0] + (dx / d) * 1, at[1] + (dz / d) * 1]);
+});
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('#pz-who, #pz-count')) $('pz-who').classList.add('hidden'); });
 let invTimer = 0;
 function onInvite(m) {
   if (m.to !== myId) return;
@@ -573,6 +627,7 @@ function renderTables(force = false) {
   if (!force && now - pz.tableT < 0.2) return;
   pz.tableT = now;
   view.setKim(AI_LOOK, AI_NAME, pz.link ? pz.kimN : 0);
+  renderWho(); // 목록이 열려 있으면 자리·경기 중·15초 잠금이 바뀐 것 반영 (글자가 같으면 안 건드림)
   kimCheck();
   syncKimRuns();
   for (let t = 0; t < NT; t++) {
@@ -708,6 +763,7 @@ $('pz-help').textContent = IS_MOBILE ? '탭: 걷기 · 끌기: 돌려 보기 · 
 
 function renderCount() {
   $('pz-count').textContent = pz.full ? `👥 광장이 꽉 찼어요 (${PLAZA_MAX}명)` : `👥 광장 ${pz.link ? pz.people.size + pz.kimN + 1 : 1}명`;
+  renderWho();
 }
 
 // 지금 광장이 화면에 보이나 (로비 화면)
@@ -841,7 +897,6 @@ export function plazaFrame(now) {
   sky.update(now);
   gachaFrame(now);
   boardsFrame(now); // 시계탑·쉬는 시간 판·전광판 글자 (광장 20장 ②)
-  if (now - skyLabelT > 1) { skyLabelT = now; $('pz-wx').textContent = sky.label(); }
   // 경기장 거품 (plaza.md 16장): 경기 중인 탁구대 원(6m) 안으로 들어가면 그 경기장으로, 8m 밖이면 광장으로
   const busy = PLAZA.tables.map((_, t) => lobbyRooms.find((r) => r.pt === t && r.play && r.pl) || null);
   const dt = Math.min(0.1, now - (pz.lastNow || now));

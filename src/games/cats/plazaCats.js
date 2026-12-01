@@ -66,7 +66,7 @@ function floatSprite(tex, pos, dur = 1.6, rise = 0.9, size = 0.38) {
 // ── 말풍선 창 ──
 const css = document.createElement('style');
 css.textContent = `
-#cat-pop { position: fixed; z-index: 30; transform: translate(-50%, -100%); min-width: 170px; padding: 10px 12px 12px; border-radius: 16px;
+#cat-pop { position: fixed; z-index: 30; transform: translate(-50%, -100%); min-width: 220px; padding: 10px 12px 12px; border-radius: 16px;
   background: rgba(255,255,255,.92); backdrop-filter: blur(8px); box-shadow: 0 6px 20px rgba(0,0,0,.18); text-align: center; font-size: 14px; color: #33302c; pointer-events: auto; }
 #cat-pop::after { content: ''; position: absolute; left: 50%; bottom: -8px; margin-left: -8px; border: 8px solid transparent; border-bottom: 0; border-top-color: rgba(255,255,255,.92); }
 #cat-pop .nm { font-weight: 700; font-size: 16px; }
@@ -75,6 +75,9 @@ css.textContent = `
 #cat-pop .bar i { display: block; height: 100%; background: linear-gradient(90deg, #ff9db8, #ff5f8f); }
 #cat-pop button { border: 0; border-radius: 12px; padding: 8px 14px; font: inherit; font-weight: 700; background: #ff7b54; color: #fff; cursor: pointer; }
 #cat-pop button:disabled { background: #c9c3bd; cursor: default; }
+#cat-pop .row { display: flex; gap: 6px; justify-content: center; }
+#cat-pop .row button { white-space: nowrap; padding: 8px 11px; }
+#cat-pop .pet { background: #ff9db8; }
 #cat-pop .sm { font-size: 12px; color: #7a736b; margin-top: 6px; }
 #cat-pop .my { display: block; margin: 8px auto 0; padding: 5px 10px; background: #f3ece6; color: #6b5d50; font-size: 12px; }
 #cat-pop .x { position: absolute; right: 6px; top: 2px; background: none; color: #9a928a; padding: 2px 6px; font-size: 16px; }
@@ -116,9 +119,10 @@ function renderPop() {
   else { btn = `<button class="feed"${pop.busy ? ' disabled' : ''}>🐟 주기</button>`; sm = '가방에서 지금 가장 싼 생선을 줘요'; }
   el.innerHTML = `<button class="x">×</button><div class="nm">${esc(CAT_NAME[c.id])}</div>
     <div class="ht">${heartsText(pts)}</div>${account.loggedIn ? `<div class="bar"><i style="width:${(a / b) * 100}%"></i></div>` : ''}
-    ${btn}<div class="sm">${sm}</div>${account.loggedIn ? '<button class="my">🐱 내 고양이</button>' : ''}`;
+    <div class="row">${btn}<button class="pet"${pop.busy || petting ? ' disabled' : ''}>✋ 쓰다듬기</button></div><div class="sm">${sm}</div>${account.loggedIn ? '<button class="my">🐱 내 고양이</button>' : ''}`;
   el.querySelector('.x').onclick = closePop;
   el.querySelector('.feed')?.addEventListener('click', () => feed(c));
+  el.querySelector('.pet')?.addEventListener('click', () => pet(c));
   el.querySelector('.my')?.addEventListener('click', async () => { closePop(); (await import('./myCats.js')).openMyCats(); });
   placePop();
 }
@@ -146,6 +150,61 @@ async function feed(c) {
   else if (r.status === 'guest') hud.toast('로그인하면 생선을 줄 수 있어요', 2000);
   else hud.toast('잠깐 연결이 안 돼요. 다시 눌러 주세요', 2000);
   renderPop();
+}
+
+// ── 쓰다듬기 (hands.md 5단계 · 내 화면만, 하트는 안 오름 — cats.md 14-3): 고양이 앞까지 걸어가서 → 손으로 머리를 쓱쓱 → 실눈 + 💗 + '냐아앙~'
+// 반대 손으로 (음식을 들고 있으면 탁구채 손으로). 고양이는 그 자리에 앉아 나를 봄 → 끝나면 하던 대로(배회)
+const PET = { reach: 0.4, end: 2.9, back: 3.3 }; // 초: 손 뻗기 · 쓰다듬기 끝 · 손 돌아옴
+let petting = null; // { c, t0, hand, from, f }
+const myFig = () => plazaApi.view.figs.get(plazaApi.myId());
+async function pet(c) {
+  if (!pop || pop.busy || petting) return;
+  closePop();
+  const f = myFig(); if (!f?.c?.hands) return;
+  petting = { c, t0: null, f };
+  c.ov = { mode: 'pet' }; // 기다리는 동안 그 자리에 앉아 있기
+  const p = plazaApi.pos(), q = c.g.position;
+  const d = Math.hypot(p[0] - q.x, p[1] - q.z);
+  if (d > 0.95 || d < 0.5) { // 고양이 앞 0.75m
+    const ux = d > 0.01 ? (p[0] - q.x) / d : 0, uz = d > 0.01 ? (p[1] - q.z) / d : 1;
+    await new Promise((res) => plazaApi.walkTo([q.x + ux * 0.75, q.z + uz * 0.75], { then: res }));
+  }
+  if (petting?.c !== c) return;
+  const me = plazaApi.pos();
+  if (Math.hypot(me[0] - q.x, me[1] - q.z) > 1.3) { stopPet(); return; } // 못 갔으면 그만
+  f.yaw = Math.atan2(-(q.x - me[0]), -(q.z - me[1])); // 고양이를 봄 (캐릭터 앞 = −z)
+  const h = f.c.hands, hand = h.holding ? h.paddle : h.off;
+  h.busy = true;
+  Object.assign(petting, { t0: performance.now() / 1000, hand, from: hand.position.clone(), hearts: 0 });
+  meow(c.id, 'hi');
+}
+function stopPet() {
+  if (!petting) return;
+  const { c, f, hand } = petting;
+  if (hand) { const h = f.c.hands; h.busy = false; if (hand === h.paddle) h.syncPaddle(); else if (!h.holding) hand.position.copy(h.rest); }
+  if (c.ov?.mode === 'pet') c.ov = { mode: 'return' };
+  petting = null;
+}
+const petV = new THREE.Vector3(), petD = new THREE.Vector3();
+function petFrame(t) {
+  const P = petting; if (!P || P.t0 == null) return;
+  const { c, f, hand } = P, k = t - P.t0, me = plazaApi.pos();
+  if (k > PET.back || !f.c.group.visible || Math.hypot(me[0] - c.cur.x, me[1] - c.cur.z) > 1.6) { stopPet(); return; } // 끝 · 걸어가 버림
+  // 손이 갈 곳: 고양이 머리 꼭대기, 고양이 앞뒤로 쓱쓱
+  c.m.userData.parts.head.getWorldPosition(petV);
+  petV.y += 0.26 * SCALE + hand.scale.x * 0.75; // 머리(반지름 약 0.26 × 크기) 꼭대기 + 손 반지름 조금
+  const stroke = k > PET.reach && k < PET.end ? Math.sin((k - PET.reach) * 5.2) : 0;
+  petD.set(Math.sin(c.yaw), 0, Math.cos(c.yaw)).multiplyScalar(-0.07 * stroke); // 이마 → 뒤통수
+  petV.add(petD); petV.y -= (1 - Math.abs(stroke)) * 0.012; // 쓱 지나갈 때 살짝 눌러 줌
+  hand.parent.worldToLocal(petV);
+  const e = k < PET.reach ? k / PET.reach : k < PET.end ? 1 : 1 - (k - PET.end) / (PET.back - PET.end);
+  const s = e * e * (3 - 2 * e);
+  hand.position.copy(P.from).lerp(petV, s);
+  if (k > PET.reach + 0.3 + P.hearts * 0.7 && k < PET.end) { // 💗 몇 개
+    P.hearts++;
+    floatSprite(heartTex, c.g.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.25, 0.7, 0)), 1.3, 0.5, 0.26);
+  }
+  if (k > PET.end && !P.done) { P.done = true; meow(c.id, 'happy'); }
 }
 
 // ── 3b: 다가오기 · 비비기 · 옆에 앉기 (내 화면만) ──
@@ -250,6 +309,10 @@ function frame(now, p) {
             pose = t - c.tapT < 2.5 ? 'tap' : f.mode === 'fight' || f.mode === 'land' ? 'nod' : 'sit';
           }
         }
+      } else if (ov.mode === 'pet') { // 쓰다듬기: 그 자리에 앉아 나를 봄 → 손이 닿으면 실눈
+        c.wantYaw = Math.atan2(p[0] - c.cur.x, p[1] - c.cur.z);
+        pose = petting?.c === c && petting.t0 != null && t - petting.t0 > PET.reach * 0.6 && t - petting.t0 < PET.end + 0.2 ? 'pet' : 'sit';
+        if (petting?.c !== c) c.ov = { mode: 'return' };
       } else if (ov.mode === 'hold') { // 밥 먹고 난 직후: 잠깐 그 자리 → 돌아감
         c.ov = { mode: 'return' };
       } else if (ov.mode === 'return') {
@@ -277,6 +340,7 @@ function frame(now, p) {
     v3.set(c.cur.x, y, c.cur.z); plazaApi.view.root.localToWorld(v3);
     if (v3.distanceTo(camP) < 70) c.m.userData.anim(t + c.m.id, pose);
   }
+  petFrame(t);
   followFrame(t, dt, p, sp);
   for (let i = floats.length - 1; i >= 0; i--) {
     const f = floats[i], k = (t - f.t0) / f.dur;
@@ -291,7 +355,7 @@ function frame(now, p) {
   }
 }
 // 점검·디버그: window.__smash.cats
-export const catsDebug = { get cats() { return cats; }, get follow() { return myFollow; }, get others() { return others; }, call: () => callCats(fishSpot() ? [fishSpot().x, fishSpot().z] : plazaApi.pos(), true), openPop: (id) => openPop(cats.find((c) => c.id === id)), feed: (id) => feed(cats.find((c) => c.id === id)), catAt };
+export const catsDebug = { get cats() { return cats; }, get follow() { return myFollow; }, get others() { return others; }, call: () => callCats(fishSpot() ? [fishSpot().x, fishSpot().z] : plazaApi.pos(), true), pet: (id) => { openPop(cats.find((c) => c.id === id)); pet(cats.find((c) => c.id === id)); }, get petting() { return petting; }, PET, openPop: (id) => openPop(cats.find((c) => c.id === id)), feed: (id) => feed(cats.find((c) => c.id === id)), catAt };
 
 // ── 4단계: 데리고 다니는 고양이 (♥3 따라옴 · ♥4 로그인하면 선착장 쪽에서 마중 · ♥5 가만히 있으면 어깨 위) ──
 // 배회하는 고양이와 따로 생기는 '내 고양이'(같은 종류가 광장에 여러 마리일 수 있음). 한 번에 한 마리.

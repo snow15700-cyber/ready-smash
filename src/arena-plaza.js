@@ -44,7 +44,8 @@ const GACHA = SHOPS.find((s) => s.id === 'shop');
 
 // 걸을 수 있는 곳 (m)
 export const PLAZA = {
-  minX: -21.5, maxX: ARMS[1].x1 - 0.35, minZ: -10, maxZ: ARMS[0].z1 - 0.35, // 남·동쪽은 'ㄷ자' 낚시 선착장까지 (14장 1b — 광장 동쪽 풀밭·항구·바다·계단 옆은 아래 blocks로 막음)
+  // 12/1 사용자: 광장 바깥 잔디도 눌러서 걸어감 — 서쪽 축구장·주차 빌딩 둘레 · 북쪽 본관 앞 · 동쪽 풀밭 · 남쪽 절벽 끝 앞까지 (땅 끝 언덕 바위·본관 밑은 안 감)
+  minX: -33, maxX: 31, minZ: -14, maxZ: ARMS[0].z1 - 0.35, // 남·동쪽은 'ㄷ자' 낚시 선착장까지 (14장 1b — 항구·바다·계단 옆·절벽 끝은 아래 blocks로 막음)
   floorMin: PIER.y, // 가장 낮은 바닥 (바닥 클릭 계산용)
   heightAt, // 서 있는 바닥 높이 (데크 위 0.25m · 계단 · 낚시 판 −4.35m)
   onPier, // 낚시 판 위인지 (4단계 ②: '🎣 낚시하기' 버튼)
@@ -68,11 +69,12 @@ export const PLAZA = {
     box(SPOTS.truck, -1.6, 0.6, 2.15, 3.05), // 판매창 앞 탁자·의자 (10장 ②: 트럭과 탁자 사이를 나눠서 판매창 앞(운전석 쪽 끝)에 설 수 있게)
     box(SPOTS.vending, -0.65, 1.8, -0.5, 0.7), // 자판기 1대 + 분리수거함 2개 (11/28)
     box(SPOTS.bakery, -2.95, 2.95, -2.35, 2.5), // 빵집 2층 (11/28, 받침·문 앞 계단까지)
+    box(PARKING, -PARKING.w / 2, PARKING.w / 2, -PARKING.d / 2, PARKING.d / 2), // 🚗 주차 빌딩 (광장 밖 잔디를 걸을 수 있게 된 뒤, 12/1) — 건물·정산소·만든 사람 판까지 통째로
     // 바다 전망대: 데크 위는 걸어 다님. 데크 양옆(광장 바닥 끝 너머)·망원경·벤치·안내 판은 막음
     // 낚시터(12장): 서쪽 계단 너머(광장 끝 너머 + 판 서쪽 바다) · 데크 바다 쪽 난간(판으로 떨어지지 않게) · 두 계단의 데크 쪽 옆(판에서 계단 옆구리로 못 오르게). 데크 양옆 풀밭 → 계단 → 판은 걸어감
-    flat(-22, STAIRS[0].x0, 32.2, PIER.z0), flat(STAIRS[0].x1, STAIRS[1].x0, DECK.z1 - 0.2, DECK.z1 + 0.2),
-    // 'ㄷ자' 선착장 (14장 1b): 광장 동쪽 끝 너머 풀밭 · 판 서쪽·동쪽 바다 · 팔 사이 항구 · 두 계단의 바깥 옆구리 · 등대 · 횟집 · 칠판 · 고양이 쉼터 상자
-    flat(21.5, 40, -12, PIER.z0), flat(-22, PIER.x0, PIER.z0, 70), flat(PIER.x1, 40, PIER.z0, 70), flat(ARMS[0].x1, ARMS[1].x0, PIER.z1, 70),
+    flat(-40, STAIRS[0].x0, 38.4, PIER.z0), flat(STAIRS[0].x1, STAIRS[1].x0, DECK.z1 - 0.2, DECK.z1 + 0.2), // 서쪽 절벽 끝(풀밭은 걸어 다님, 12/1) · 데크 난간
+    // 'ㄷ자' 선착장 (14장 1b): 동쪽 계단 옆 절벽 끝(풀밭은 걸어 다님, 12/1) · 판 서쪽·동쪽 바다 · 팔 사이 항구 · 두 계단의 바깥 옆구리 · 등대 · 횟집 · 칠판 · 고양이 쉼터 상자
+    flat(STAIRS[1].x1, 40, 38.4, PIER.z0), flat(-40, PIER.x0, PIER.z0, 70), flat(PIER.x1, 40, PIER.z0, 70), flat(ARMS[0].x1, ARMS[1].x0, PIER.z1, 70),
     flat(ARMS[0].x1 - 0.3, ARMS[0].x1, ARMS[0].z0 + 0.05, 70), flat(ARMS[1].x0, ARMS[1].x0 + 0.3, ARMS[1].z0 + 0.05, 70), // 팔 안쪽 울타리 (11/28)
     flat(STAIRS[0].x0 - 0.2, STAIRS[0].x0, PIER.z0, STAIRS[0].z1 - 0.3), flat(STAIRS[1].x1, STAIRS[1].x1 + 0.2, PIER.z0, STAIRS[1].z1 - 0.3),
     ...LIGHTHOUSES.map((L) => ({ x: L.x, z: L.z, r: L.r })),

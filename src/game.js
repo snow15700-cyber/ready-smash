@@ -1,6 +1,8 @@
 // 화면 쪽 게임: 이벤트를 받아 공·캐릭터·소리·링을 그리고, 내 입력을 판정해 보낸다
 import { simulate, findIdealHit, tossSegs, ballPos, judge, sideSign, HIT_Z, TY, HALF_L, WIN, WIN_LATE, winFor, rallyTier, HOLD, G } from './physics.js';
+import { Vector3 } from 'three';
 import { PADDLE_OFFSET, CHAR_Z } from './scene.js';
+import { HAND_R } from './hands.js';
 import { applyLook } from './items.js';
 import { computeShot, hitOrder, LET_LATE } from './match.js';
 import * as A from './audio.js';
@@ -544,9 +546,11 @@ export class Game {
         let tz = CHAR_Z;
         let ballY = TY + 0.25;
         let remain = 9;
+        let serving = false;
         if (sl === act) {
           const who = this.order[this.turn];
-          if (this.phase === 'serve' && who.side === s && who.slot === sl) tx = this.tossX - PADDLE_OFFSET.right * m;
+          serving = this.phase === 'serve' && who.side === s && who.slot === sl;
+          if (serving) tx = this.tossX - PADDLE_OFFSET.right * m;
           if (ex && ex.side === s && ex.slot === sl) {
             tx = ex.pos[0] - PADDLE_OFFSET.right * m;
             ballY = ex.pos[1];
@@ -563,6 +567,7 @@ export class Game {
         c.group.position.x = this.charX[s][sl];
         c.group.position.z = m * this.charZ[s][sl];
         this.animArm(c, now, remain, ballY);
+        offHandPose(c, serving ? this.tossPos(s) : null, k, now);
         c.body.position.y = Math.sin(now * 2.6 + s + sl * 1.7) * 0.006;
         c.body.rotation.z = -(tx - ox) * 0.25 * m;
         // 다른 캐릭터가 카메라 가까이(1.3m 안) 오면 흐리게: 화면을 가리지 않게
@@ -663,6 +668,16 @@ export class Game {
     const dir = Math.sign(v[2] - p[2]) || 1;
     if (this.w.hatch(p, dir)) this.hatched = this.segs;
   }
+}
+
+// 떠 있는 반대 손 (hands.md): 서브 전엔 공 바로 아래에서 받치고, 공을 띄우면 천천히 제자리로. 보기만 다름
+const handTmp = new Vector3();
+export function offHandPose(c, ballAt, k, now) {
+  const h = c.hands;
+  if (!h || h.holding || h.busy) return;
+  if (ballAt) { handTmp.set(ballAt[0], ballAt[1] - 0.02 - HAND_R, ballAt[2]); c.body.worldToLocal(handTmp); }
+  else { handTmp.copy(h.rest); handTmp.y += Math.sin(now * 2.2) * 0.008; }
+  h.off.position.lerp(handTmp, k);
 }
 
 // 팔(탁구채) 자세: 공이 오기 전 뒤로 빼고, swingT부터 휘두른 뒤 제자리로. 로비 배경 랠리도 같이 쓴다

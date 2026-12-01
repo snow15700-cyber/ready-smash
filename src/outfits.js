@@ -1270,6 +1270,8 @@ function chick(root, char, headless) {
 // 사용자 확정: B안(흰 머리를 숨기고 병아리 한 마리). A안은 chick(root, char, false)
 BUILD.chick = (root, char) => chick(root, char, true);
 const HIDE_HEAD = new Set(['chick']);
+// 팔·날개·발바닥이 이미 있는 옷: 떠 있는 손을 숨김 (사용자 확정 12/1, hands.md)
+const OWN_ARMS = new Set(['bear', 'gummy', 'chick', 'penguin']);
 // 머리 아이템 자리 (흰 머리 대신 다른 머리가 있는 옷): 머리 중심 y·크기 s(가로)·sy(세로) (사용자 확정: 병아리 위에 그대로 얹기)
 const HAT_AT = { chick: { y: 0.94, s: 1.45, sy: 1.05 } };
 
@@ -2173,5 +2175,5 @@ export function makeOutfit(id, char) {
   else if (PAINT[id]) skin(group, PAINT[id]);
   else return null;
   group.traverse((o) => { if (o.isMesh && o.userData.fx) o.castShadow = false; });
-  return { group, update, hideHead: HIDE_HEAD.has(id), hatAt: HAT_AT[id] || null, hatHide: group.userData.hatHide || [] };
+  return { group, update, ownArms: OWN_ARMS.has(id), hideHead: HIDE_HEAD.has(id), hatAt: HAT_AT[id] || null, hatHide: group.userData.hatHide || [] };
 }
