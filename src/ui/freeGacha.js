@@ -25,7 +25,7 @@ export function renderFreeGacha() {
   el.dataset.left = account.loggedIn ? left : GIFT; // 휴대폰: 선물 상자 + 숫자 딱지만 (style.css '광장 메뉴 정리')
   el.title = account.loggedIn ? `무료 뽑기 ${left}회 남음` : '로그인하면 무료 뽑기 50회';
   el.innerHTML = `<span class="lf-gift">🎁</span>`
-    + `<span class="lf-text"><span class="lf-tag">🎉 오픈 1주일 기념 선물!</span><b>무료 뽑기 <em>${GIFT}회</em></b>`
+    + `<span class="lf-text"><span class="lf-tag">${account.loggedIn && left > GIFT ? '🤝 다 같이 목표 선물!' : '🎉 오픈 1주일 기념 선물!'}</span><b>무료 뽑기 <em>${account.loggedIn ? left : GIFT}회</em></b>`
     + `<small>${account.loggedIn ? `남은 <i>${left}회</i> · 캐릭터·경기장 합쳐서` : '로그인하면 받을 수 있어요'}</small></span>`
     + `<span class="lf-go">${account.loggedIn ? '뽑기' : '로그인'}</span>`;
 }

@@ -11,6 +11,7 @@ import * as MK from './games/fishing/market.js';
 import * as CR from './games/cats/rules.js';
 import { FOOD_FX, FOOD_LABEL, LUCKY_CAN, PLAZA_USE, foodPct } from './games/props/rules.js';
 import * as CM from './games/commute/rules.js';
+import { GOAL_WEEKS, goalRunOk } from './teamGoal.js';
 
 // 49 🚚 광장 음식 효과: at 시각에 남아 있으면 kind의 %
 const foodAt = (p, kind, at, won = false) => (p?.food && (p.foodUntil || 0) > at ? foodPct(p.food, kind, won) : 0);
@@ -230,6 +231,48 @@ function localAchMatch(p, a, now, grant) {
   return { status: 'ok' };
 }
 
+// 59 🤝 다 같이 목표 (supabase/59_team_goal.sql과 같은 규칙): 그 주의 물고기·10초 넘는 09시 판을 세고, 채운 주에 거든 사람에게 무료 뽑기 + 칭호
+function goalWeeks(db, now) {
+  db.goalStart ||= {};
+  return GOAL_WEEKS.map((w) => ({ ...w, start: w.start ?? (db.goalStart[w.id] ||= now) })); // 시작 = 가짜 서버가 처음 부른 때
+}
+function goalCount(db, w) {
+  const f = (db.fishLog || []).filter((l) => l.at >= w.start && l.at < w.end);
+  const r = Object.values(db.cmRuns || {}).filter((x) => x.fin && x.fin >= w.start && x.fin < w.end && !x.dropped && goalRunOk(x.secs, w.runSecs));
+  return { fish: f.length, runs: r.length, ids: new Set([...f, ...r].map((x) => x.pid)) };
+}
+const goalDone = (c, w) => c.fish >= w.fishGoal && c.runs >= w.runGoal;
+const weekJson = (w) => ({ id: w.id, starts_at: new Date(w.start).toISOString(), ends_at: new Date(w.end).toISOString(), fish_goal: w.fishGoal, run_goal: w.runGoal, run_secs: w.runSecs, pulls: w.pulls, title: w.title });
+function localGoal(fn, a, p, db, now, pj) {
+  const weeks = goalWeeks(db, now);
+  db.goalGot ||= {};
+  const got = (w) => !!(p && db.goalGot[w.id]?.[p.id]);
+  if (fn === 'pingpong_goal_status') {
+    const w = weeks.filter((x) => x.start <= now && x.end > now).sort((x, y) => y.start - x.start)[0]
+      || weeks.filter((x) => x.end <= now).sort((x, y) => y.end - x.end)[0];
+    if (!w) return { status: 'ok', week: null, now: new Date(now).toISOString() };
+    const c = goalCount(db, w);
+    const todo = p ? weeks.filter((x) => x.start <= now && !got(x)).filter((x) => { const k = goalCount(db, x); return k.ids.has(p.id) && goalDone(k, x); })
+      .map((x) => ({ week: x.id, pulls: x.pulls, title: x.title })) : [];
+    return { status: 'ok', now: new Date(now).toISOString(), week: weekJson(w), fish: c.fish, runs: c.runs, people: c.ids.size, done: goalDone(c, w),
+      ended: w.end <= now, me: p ? { in: c.ids.has(p.id), got: got(w) } : null, todo };
+  }
+  // pingpong_goal_claim
+  if (!p) return { status: 'no_session' };
+  const w = weeks.find((x) => x.id === a.p_week);
+  if (!w || w.start > now) return { status: 'bad' };
+  const c = goalCount(db, w);
+  if (!goalDone(c, w)) return { status: 'not_done' };
+  if (!c.ids.has(p.id)) return { status: 'not_in' };
+  if (got(w)) return { status: 'already' };
+  (db.goalGot[w.id] ||= {})[p.id] = now;
+  p.free = (p.free ?? 50) + w.pulls;
+  p.ach ||= {};
+  const fresh = !p.ach[w.title];
+  if (fresh) p.ach[w.title] = new Date(now).toISOString();
+  return { status: 'ok', week: w.id, pulls: w.pulls, title: w.title, new_title: fresh, free: p.free, player: pj(p) };
+}
+
 const LOCAL_DB = 'smash-local-db';
 export function localServer(fn, a) {
   let db;
@@ -247,6 +290,11 @@ export function localServer(fn, a) {
   const shopOut = (p, extra = {}) => ({ status: 'ok', player: pj(p), owned: p.owned || [], pity: { char: p.pityChar || 0, arena: p.pityArena || 0 }, free: p.free ?? 50, ...extra }); // free: 무료 뽑기 50회(25)
   const onSale = (pool, grade) => ITEMS.filter((i) => i.pool === pool && i.grade !== 'default' && (!grade || i.grade === grade));
   const h2h = (p, opp) => { const h = db.h2h[p.id + '>' + opp] || [0, 0]; return { wins: h[0], losses: h[1] }; };
+  if (fn === 'pingpong_goal_status' || fn === 'pingpong_goal_claim') { // 59 🤝 다 같이 목표
+    const out = localGoal(fn, a, a.p_token ? me() : null, db, now, pj);
+    save();
+    return out;
+  }
   // 13의 경기 업적 함수 → 11·12의 규칙 (입장해서 결과를 낸 경기에 한 번씩만)
   if (fn === 'pingpong_ai_ach') { fn = 'pingpong_ach_match'; a = { p_token: a.p_token, p_mode: 'ai', p_won: false, p_s: a.p_s }; }
   if (fn === 'pingpong_match_ach' || fn === 'pingpong_match_people') {

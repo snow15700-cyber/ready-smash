@@ -470,3 +470,21 @@ export async function commuteFameRename(course, name) {
   if (!account.loggedIn) return { status: 'guest' };
   return call('pingpong_commute_fame_rename', { p_token: token(), p_course: course, p_name: name });
 }
+
+/* ───────── 🤝 다 같이 목표 (supabase/59_team_goal.sql, accounts.md 8-2) ───────── */
+// 지금 주 숫자 + 내 상태 + 아직 안 받은 보상(todo). 손님도 숫자는 봄. 실패하면 null
+export async function goalStatus() {
+  const r = await call('pingpong_goal_status', { p_token: account.loggedIn ? token() : null });
+  return r && r.status === 'ok' ? r : null;
+}
+// 보상 받기 → { status: ok | already | not_done | not_in | …, pulls, free, title }
+export async function goalClaim(week) {
+  if (!account.loggedIn) return { status: 'guest' };
+  const r = await call('pingpong_goal_claim', { p_token: token(), p_week: week });
+  if (r.status === 'ok') {
+    account.player = { ...EMPTY_STATS, ...r.player };
+    if (account.shop) account.shop.free = r.free;
+    if (account.ach?.got && r.title && !account.ach.got.has(r.title)) account.ach.got.set(r.title, new Date().toISOString());
+  }
+  return r;
+}

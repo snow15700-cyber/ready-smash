@@ -1,17 +1,16 @@
 // 광장 20장 ② 기능: 움직이는 글자판 (광장이 보일 때 ui/plaza.js plazaFrame이 매 프레임 부름, 실제 일은 1초에 한 번 이하)
 //  · 시계탑: 네 면 시계 = 한국 시간, 앞면 판 = 쉬는 시간 안내 (src/breaks.js — 보여 주기만, 코인은 서버가 정함)
-//  · 본관 전광판: 지금 경기 중인 탁구대 점수(로비 채널 정보, 네트워크 추가 없음) + 랭킹 1등(승수)·최장 랠리 1등 (3분에 한 번 불러옴)
-import { CM_COURSE_NAME } from '../games/commute/rules.js';
-import { getFishRank, getRanking, commuteToday } from '../account.js';
-import { CATCH } from '../games/fishing/rules.js';
+//  · 본관 전광판: 🤝 다 같이 목표만 (accounts.md 8-2, 사용자 확정 12/2 — 예전 경기 점수·랭킹 1등·월척·출근왕은 뺌)
+//    숫자는 ui/teamGoal.js가 1분마다 불러온 goal.data
+import { ACH } from '../achievements.js';
 import { canvasTex, clockTex } from '../arena-kit.js';
 import { breakLines, nowMs } from '../breaks.js';
-import { lobbyRooms } from './lobbyList.js';
+import { goalDeadline } from '../teamGoal.js';
+import { goal } from './teamGoal.js';
 import { world } from './state.js';
 
 const FONT = (px) => `bold ${px}px Jua, sans-serif`;
-let last = 0, clockKey = '', plateKey = '', boardKey = '', rankAt = -1e9, rankBusy = false;
-let top = { wins: null, rally: null };
+let last = 0, clockKey = '', plateKey = '', boardKey = '';
 const objs = { faces: [], plate: null, board: null, root: null };
 
 function find(root) {
@@ -32,16 +31,6 @@ const swapMap = (mesh, tex, emissive = false) => {
   m.needsUpdate = true;
   if (old && old !== tex) old.dispose();
 };
-
-async function loadTop() {
-  rankBusy = true;
-  try {
-    const [w, r, f, c] = await Promise.all([getRanking('wins'), getRanking('rally'), getFishRank('week'), commuteToday().catch(() => null)]);
-    top = { wins: w?.[0] || null, rally: r?.[0] || null, fish: f?.[0] || null, cm: c }; // 이번 주 월척 1등 (낚시 12장 ④) · 🚗 오늘의 출근왕 (commute.md 6장 2-3)
-  } catch { /* 못 받으면 지난 것 */ }
-  rankAt = performance.now();
-  rankBusy = false;
-}
 
 export function boardsFrame(now) {
   const root = world.plaza?.root;
@@ -69,30 +58,41 @@ export function boardsFrame(now) {
       g.fillStyle = '#9fe0ff'; g.font = FONT(38); g.fillText(lines[1], w / 2, 112, w - 20);
     }));
   }
-  // 전광판: 랭킹 1등은 3분에 한 번 (처음 광장이 보일 때 바로)
-  if (!rankBusy && performance.now() - rankAt > 180e3) loadTop();
+  // 전광판: 🤝 다 같이 목표 (제목 · 🎣·🚗 게이지 두 줄 · 보상과 함께한 사람)
   if (!objs.board) return;
-  const games = lobbyRooms.filter((r) => r.play && r.pt != null).sort((a, b) => a.pt - b.pt).slice(0, 3)
-    .map((r) => `🔥 ${r.pt + 1}번 탁구대 · ${r.mode === '2v2' ? '2대2' : '1대1'}   ${(r.score || [0, 0])[0]} : ${(r.score || [0, 0])[1]}   (방장 ${r.nick})`);
-  const rk = [top.wins ? `🏆 랭킹 1등 ${top.wins.nick} ${top.wins.value}승` : '🏆 랭킹 1등: 아직 없어요', top.rally ? `🏓 최장 랠리 ${top.rally.nick} ${top.rally.value}회` : ''].filter(Boolean).join('   ·   ');
-  // 아래 줄: 랭킹·랠리 → 이번 주 월척 → 🚗 오늘의 출근왕을 6초마다 번갈아 (있는 것만)
-  const fishLine = top.fish ? `🐟 이번 주 월척 ${top.fish.nick} · ${CATCH[top.fish.fish]?.name || '물고기'} ${top.fish.value}cm` : '';
-  const cmLine = top.cm ? `🚗 오늘의 출근왕 ${top.cm.nick} · ${CM_COURSE_NAME[top.cm.course] || ''}${top.cm.mode === 'endless' ? ' 무한' : ''} ${Number(top.cm.secs).toFixed(1)}초` : '';
-  const lines2 = [[rk, '#9fe0ff'], ...(fishLine ? [[fishLine, '#a8f0c6']] : []), ...(cmLine ? [[cmLine, '#ffd6a0']] : [])];
-  const [rk2, rkColor] = lines2[Math.floor(now / 6) % lines2.length];
-  const bk = JSON.stringify([games, rk2]);
+  const d = goal.data, wk = d?.week;
+  const bk = wk ? JSON.stringify([wk.id, d.fish, d.runs, d.people, d.done, d.ended]) : d ? 'none' : 'wait';
   if (bk === boardKey) return;
   boardKey = bk;
   swapMap(objs.board, canvasTex(1024, 384, (g, w, h) => {
     g.fillStyle = '#0b1020'; g.fillRect(0, 0, w, h);
     g.strokeStyle = '#ff8a3d'; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    const rows = games.length ? games : ['🏓 지금 경기 중인 탁구대가 없어요', '탁구대에 서서 한 판 해 볼까요?'];
-    const top0 = games.length ? 70 : 95, step = games.length ? 74 : 80;
-    g.fillStyle = '#ffe08a';
-    rows.forEach((t, i) => { g.font = FONT(games.length ? 50 : 54); g.fillStyle = i === 0 || games.length ? '#ffe08a' : '#ffd6b0'; g.fillText(t, w / 2, top0 + i * step, w - 60); });
+    if (!wk) {
+      g.fillStyle = '#ffe08a'; g.font = FONT(56); g.fillText('🤝 다 같이 목표', w / 2, 150, w - 60);
+      g.fillStyle = '#9fe0ff'; g.font = FONT(42); g.fillText(d ? '다음 목표를 준비하고 있어요' : '불러오는 중…', w / 2, 240, w - 60);
+      return;
+    }
+    // 제목 줄
+    const head = d.done ? '🎉 다 같이 목표 달성!' : d.ended ? '🤝 이번 주는 아쉽게 못 채웠어요' : `🤝 다 같이 목표 · ${goalDeadline(wk.ends_at)}`;
+    g.fillStyle = d.done ? '#ffd23d' : '#ffe08a'; g.font = FONT(50); g.fillText(head, w / 2, 58, w - 60);
+    // 게이지 두 줄
+    const bar = (y, icon, label, n, max, unit, color) => {
+      const x0 = 250, x1 = 690, r = 22, k = Math.min(n / max, 1);
+      g.textAlign = 'left'; g.fillStyle = '#ffffff'; g.font = FONT(44); g.fillText(`${icon} ${label}`, 46, y, 200);
+      g.fillStyle = 'rgba(255,255,255,.14)'; g.beginPath(); g.roundRect(x0, y - r, x1 - x0, r * 2, r); g.fill();
+      if (k > 0) { g.fillStyle = k >= 1 ? '#5ee08a' : color; g.beginPath(); g.roundRect(x0, y - r, Math.max((x1 - x0) * k, r * 2), r * 2, r); g.fill(); }
+      g.textAlign = 'right'; g.fillStyle = k >= 1 ? '#5ee08a' : '#ffffff'; g.font = FONT(44);
+      g.fillText(`${Math.min(n, 9999)} / ${max}${unit}${k >= 1 ? ' ✔' : ''}`, w - 40, y, w - 40 - x1 - 24);
+      g.textAlign = 'center';
+    };
+    bar(142, '🎣', '물고기', d.fish, wk.fish_goal, '', '#3db4ff');
+    bar(218, '🚗', '주행', d.runs, wk.run_goal, '', '#ff8a3d');
+    // 아래 줄: 보상 · 함께한 사람
     g.fillStyle = 'rgba(255,138,61,.6)'; g.fillRect(60, h - 104, w - 120, 3);
-    g.fillStyle = rkColor; g.font = FONT(46); g.fillText(rk2, w / 2, h - 56, w - 60);
+    const title = ACH[wk.title]?.title || '';
+    g.fillStyle = '#ffd6a0'; g.font = FONT(40);
+    g.fillText(`🎁 무료 뽑기 ${wk.pulls}회 + 칭호 [${title}] · 함께한 사람 ${d.people}명`, w / 2, h - 52, w - 60);
   }));
 }
 // 점검·디버그용

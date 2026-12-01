@@ -9,7 +9,7 @@ export const REWARD = { 1: 20, 2: 50, 3: 150 };
 export const ACH_CATS = [
   ['steady', '꾸준함'], ['skill', '실력'], ['dir', '방향·스타일'], ['smash', '찬스볼·스매시'],
   ['rally', '랠리'], ['serve', '서브'], ['flow', '경기 흐름'], ['people', '사람 관계'],
-  ['ai', '혼자 하기'], ['collect', '꾸미기·수집'], ['set', '세트'], ['days', '출석·시간'], ['fish', '낚시'], ['commute', '출근길'],
+  ['ai', '혼자 하기'], ['collect', '꾸미기·수집'], ['set', '세트'], ['days', '출석·시간'], ['fish', '낚시'], ['commute', '출근길'], ['event', '이벤트'],
 ];
 
 const A = (id, cat, name, title, cond, grade, opt = {}) => ({ id, cat, name, title, cond, grade, live: false, ...opt });
@@ -125,6 +125,8 @@ export const ACHS = [
   A('cm_cars', 'commute', '차고 완성', '카푸어', '차 5대 모두 모으기', 2, L),
   A('cm_pets', 'commute', '동물 농장', '동물 농장 사장', '반려동물 6마리 모두 입양', 3, L),
   A('cm_quit3', 'commute', '입사 3초 퇴사', '빛보다 빠른 퇴사', '3초 안에 부딪혀 끝나기', 1, L),
+  // 🤝 다 같이 목표 (supabase/59_team_goal.sql, accounts.md 8-2) — 코인 대신 무료 뽑기, 칭호는 금빛 반짝(GOLD_TITLES)
+  A('dreamteam', 'event', '다 같이 목표', '드림팀', '🤝 다 같이 목표를 채운 주에 물고기 1마리나 09시 1판(10초 넘게)', 3, { ...L, gift: '무료 뽑기 30' }),
 ];
 
 export const ACH = Object.fromEntries(ACHS.map((a) => [a.id, a]));
@@ -134,4 +136,7 @@ export const GAG_PADDLES = ['toast', 'baguette', 'donut', 'pizza', 'melon', 'waf
 
 // 칭호 글자 (없거나 모르는 id면 '')
 // 천적 칭호는 「(상대 닉네임) 공포증」 — x = 그 닉네임 (서버의 ach_n.nemesis)
+// 금빛 반짝 칭호 (보통 칭호 = 남색 알약과 다르게, 사용자 확정 12/2 — style.css .tpill.gold · scene.js 이름표)
+export const GOLD_TITLES = new Set(['dreamteam']);
+export const GOLD_TITLE_TEXT = new Set([...GOLD_TITLES].map((id) => ACH[id]?.title).filter(Boolean));
 export const titleText = (id, x) => (id === 'nemesis' ? `${x || '○○'} 공포증` : ACH[id]?.title || '');

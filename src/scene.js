@@ -12,6 +12,68 @@ import { bakeArena } from './arena-bake.js';
 import { addGroundAO } from './plazaLook.js';
 import { addShadowProxies } from './plazaShadow.js';
 import { makeHands, OFF_REST, OFF_MATCH } from './hands.js';
+import { GOLD_TITLE_TEXT } from './achievements.js';
+
+// 머리 위 이름표 그리기 (칭호 알약 + 이름 알약). gold = 금빛 반짝 칭호 (style.css .tpill.gold와 같은 모양·움직임, t = 초)
+const goldStar = (g, x, y, r, a) => {
+  if (a <= 0.01) return;
+  g.save(); g.translate(x, y); g.rotate(a * Math.PI / 4); g.scale(a, a);
+  g.globalAlpha = a; g.fillStyle = '#fff8c0'; g.shadowColor = '#ffd34d'; g.shadowBlur = 10;
+  g.beginPath();
+  for (let i = 0; i < 8; i++) { const rr = i % 2 ? r * 0.28 : r, an = i * Math.PI / 4 - Math.PI / 2; g.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); }
+  g.closePath(); g.fill(); g.restore();
+};
+function drawTag(tag, text, on, title, gold, t) {
+  const c = tag.material.map.image;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, c.width, c.height);
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  if (title) {
+    g.font = 'bold 46px Jua, sans-serif';
+    const tw = Math.min(500, g.measureText(title).width + 44), x0 = (c.width - tw) / 2;
+    if (gold) {
+      const y0 = 18, h = 68;
+      const grd = g.createLinearGradient(0, y0, 0, y0 + h);
+      grd.addColorStop(0, '#fff2a8'); grd.addColorStop(0.55, '#ffc93c'); grd.addColorStop(1, '#f2a20c');
+      g.save();
+      g.shadowColor = 'rgba(255,190,40,0.9)'; g.shadowBlur = 18;
+      g.fillStyle = '#c77f00'; g.beginPath(); g.roundRect(x0, y0 + 4, tw, h, h / 2); g.fill(); // 아래 그림자
+      g.shadowBlur = 0;
+      g.fillStyle = grd; g.beginPath(); g.roundRect(x0, y0, tw, h, h / 2); g.fill();
+      g.clip();
+      const k = (t % 2.4) / 2.4, p = k < 0.35 ? 0 : k > 0.75 ? 1 : (k - 0.35) / 0.4; // 빛줄기 (2.4초마다)
+      const sx = x0 - tw * 0.4 + p * tw * 1.8, sw = tw * 0.4;
+      const sh = g.createLinearGradient(sx, 0, sx + sw, 0);
+      sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.5, 'rgba(255,255,255,0.9)'); sh.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = sh; g.fillRect(sx, y0, sw, h);
+      g.restore();
+      g.strokeStyle = '#fff7d1'; g.lineWidth = 3; g.beginPath(); g.roundRect(x0 + 1.5, y0 + 1.5, tw - 3, h - 3, h / 2); g.stroke();
+      g.fillStyle = '#5a3a00';
+      g.fillText(title, c.width / 2, y0 + h / 2 + 2, 470);
+      const tw8 = (d) => { const q = ((t + d) % 1.6) / 1.6; return Math.sin(q * Math.PI); }; // 별 반짝 (1.6초, 셋이 번갈아)
+      goldStar(g, x0 + 4, y0 + 2, 14, tw8(0.53));
+      goldStar(g, x0 + tw - 6, y0 - 2, 16, tw8(0));
+      goldStar(g, x0 + tw * 0.45, y0 + h + 6, 11, tw8(1.06));
+    } else {
+      g.fillStyle = 'rgba(61,59,92,0.92)';
+      g.beginPath();
+      g.roundRect(x0, 16, tw, 72, 36);
+      g.fill();
+      g.fillStyle = '#fff3c4';
+      g.fillText(title, c.width / 2, 54, 470);
+    }
+  }
+  g.font = 'bold 64px Jua, sans-serif';
+  const w = Math.min(500, g.measureText(text).width + 56);
+  g.fillStyle = on ? 'rgba(255,214,61,0.95)' : 'rgba(43,42,51,0.55)';
+  g.beginPath();
+  g.roundRect((c.width - w) / 2, 110, w, 100, 50);
+  g.fill();
+  g.fillStyle = on ? '#2b2a33' : '#ffffff';
+  g.fillText(text, c.width / 2, 164, 470);
+  tag.material.map.needsUpdate = true;
+}
 
 // 광장에서 그림자를 드리울 물건 고르기 (11/29): 서 있는 불투명 물건만. 바닥·길·바다처럼 납작하거나 아주 큰 것, 빛·유리(투명)·빛나는 그림, 효과는 뺌
 const _bb = new THREE.Box3(), _sz = new THREE.Vector3();
@@ -811,31 +873,17 @@ export function makeCharacter(paddleColor) {
       group.add(tag);
     }
     tag.visible = true;
-    const c = tag.material.map.image;
-    const g = c.getContext('2d');
-    g.clearRect(0, 0, c.width, c.height);
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    if (title) {
-      g.font = 'bold 46px Jua, sans-serif';
-      const tw = Math.min(500, g.measureText(title).width + 44);
-      g.fillStyle = 'rgba(61,59,92,0.92)';
-      g.beginPath();
-      g.roundRect((c.width - tw) / 2, 16, tw, 72, 36);
-      g.fill();
-      g.fillStyle = '#fff3c4';
-      g.fillText(title, c.width / 2, 54, 470);
-    }
-    g.font = 'bold 64px Jua, sans-serif';
-    const w = Math.min(500, g.measureText(text).width + 56);
-    g.fillStyle = on ? 'rgba(255,214,61,0.95)' : 'rgba(43,42,51,0.55)';
-    g.beginPath();
-    g.roundRect((c.width - w) / 2, 110, w, 100, 50);
-    g.fill();
-    g.fillStyle = on ? '#2b2a33' : '#ffffff';
-    g.fillText(text, c.width / 2, 164, 470);
-    tag.material.map.needsUpdate = true;
-    tag.visible = true;
+    // 금빛 칭호(🤝 [드림팀] 등)는 빛줄기·별이 움직이므로 그려질 때 1초에 15번만 다시 그림 (보통 칭호는 한 번만)
+    const gold = !!title && GOLD_TITLE_TEXT.has(title);
+    tag.userData.draw = () => drawTag(tag, text, on, title, gold, performance.now() / 1000);
+    tag.userData.gold = gold;
+    tag.onBeforeRender = gold ? () => {
+      const t = performance.now();
+      if (t - (tag.userData.drawnAt || 0) < 66) return;
+      tag.userData.drawnAt = t;
+      tag.userData.draw();
+    } : () => {};
+    tag.userData.draw();
   };
   // 대기실: 탁구채를 몸 옆에 붙여 들기 (팔이 없어서 멀리 띄우면 어색하다). off면 경기 자세로 되돌린다
   const ARM0 = arm.position.clone();

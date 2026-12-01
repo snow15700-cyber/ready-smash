@@ -4,7 +4,7 @@ import { ACH, ACHS, ACH_CATS, REWARD, titleText } from '../achievements.js';
 import { playUI } from '../audio.js';
 import { SHOP_MSG, renderDress, setMsg } from './dress.js';
 import { renderMe } from './login.js';
-import { $, esc, myNemesis, tpill } from './state.js';
+import { $, esc, myNemesis, pillHtml, tpill } from './state.js';
 
 /* ───────── 업적·칭호 (supabase/10_achievements.sql, 기획서 11장) ─────────
    업적 달성은 서버가 정한다. 화면은 로그인 직후·경기 뒤·뽑기 뒤 등에 checkAch를 불러 새로 깬 업적을 받고
@@ -42,7 +42,7 @@ function showAchPop() {
   if (achPop.queue.length >= 2) {
     const all = [n, ...achPop.queue.splice(0)];
     const coins = all.reduce((t, x) => t + x.coins, 0);
-    el.innerHTML = `<div class="ap-head">${ic('medal')} 업적 ${all.length}개 달성!</div><div class="ap-many">${all.map((x) => `<span class="tpill">${esc(titleText(x.id, myNemesis()))}</span>`).join('')}</div>`
+    el.innerHTML = `<div class="ap-head">${ic('medal')} 업적 ${all.length}개 달성!</div><div class="ap-many">${all.map((x) => pillHtml(x.id, titleText(x.id, myNemesis()))).join('')}</div>`
       + `<div class="ap-coin"><i class="coin-dot"></i> +${coins} 코인 · 칭호는 꾸미기 → 칭호에서 달 수 있어요</div>`;
     el.className = 'show';
     playUI(all.some((x) => ACH[x.id].grade === 3) ? 'legend' : 'rare');
@@ -52,7 +52,7 @@ function showAchPop() {
   }
   const a = ACH[n.id];
   el.innerHTML = `<div class="ap-head">${ic('medal')} 업적 달성!</div><div class="ap-name">${esc(a.name)} <span class="stars">${'★'.repeat(a.grade)}</span></div>`
-    + `<span class="tpill">${esc(titleText(a.id, myNemesis()))}</span><div class="ap-coin"><i class="coin-dot"></i> +${n.coins} 코인 · 칭호는 꾸미기 → 칭호에서 달 수 있어요</div>`;
+    + `${pillHtml(a.id, titleText(a.id, myNemesis()))}<div class="ap-coin"><i class="coin-dot"></i> +${n.coins} 코인 · 칭호는 꾸미기 → 칭호에서 달 수 있어요</div>`;
   el.className = 'show';
   playUI(a.grade === 3 ? 'legend' : 'rare');
   setTimeout(() => playUI('coin'), 500);
@@ -82,11 +82,12 @@ export function renderTitles() {
       let right;
       if (on) right = `<span class="t-on">${ic('check')} 달고 있음</span>`;
       else if (have) right = `<button class="small primary" data-title="${a.id}" ${titleBusy ? 'disabled' : ''}>달기</button>`;
-      else right = `<span class="t-lock">${ic('lock')} <i class="coin-dot"></i> ${REWARD[a.grade]}${a.live ? '' : '<small>준비 중</small>'}</span>`;
+      else right = a.gift ? `<span class="t-lock">${ic('lock')} <span class="t-gift">🎁 ${esc(a.gift)}</span></span>` // 이벤트 칭호: 코인 대신 선물
+        : `<span class="t-lock">${ic('lock')} <i class="coin-dot"></i> ${REWARD[a.grade]}${a.live ? '' : '<small>준비 중</small>'}</span>`;
       html += `<li class="ach${have ? ' got' : ''}${on ? ' on' : ''}"><div class="a-main">`
         + `<div class="a-name">${esc(a.name)} <span class="stars">${'★'.repeat(a.grade)}</span></div>`
         + `<div class="a-cond">${esc(a.cond)}</div>`
-        + `<span class="tpill${have ? '' : ' off'}">${have ? esc(titleText(a.id, myNemesis())) : '칭호 ???'}</span></div>${right}</li>`;
+        + `${pillHtml(a.id, have ? titleText(a.id, myNemesis()) : '칭호 ???', !have)}</div>${right}</li>`;
     }
     html += '</ul>';
   }
