@@ -15,6 +15,11 @@
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏓</text></svg>" />
+  <!-- 📲 앱 설치(바탕화면·홈 화면 바로가기, plaza.md 10-3 ③): 아이콘 public/icons/ (🏓 모양, 사용자 확정 12/1 D안) · 미리보기 주소 보호를 지나게 use-credentials -->
+  <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <meta name="theme-color" content="#1F4E9C" />
+  <meta name="apple-mobile-web-app-title" content="스매시!" />
   <!-- 글꼴(Jua)은 화면을 막지 않게 따로 받는다: 받기 전에는 기본 글꼴, 받으면 바로 바뀜 -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -208,6 +213,9 @@
         <button id="pz-count" class="pz-pill" type="button">👥 광장 1명</button>
         <span id="mode-note" class="pz-pill hidden">🧪 로컬 테스트</span>
         <button id="pz-snd" class="pz-pill snd-btn" type="button">🔊</button>
+        <button id="pz-full" class="pz-pill pz-full" type="button" title="전체화면">⛶</button>
+        <button id="pz-install" class="pz-pill pz-install hidden" type="button" title="바탕화면에 설치">📱<span class="t"> 설치</span></button>
+        <span id="pz-install-tip" class="pz-install-tip hidden">이 단추로 <b>바탕화면에 설치</b>하면<br>링크 없이 아이콘으로 바로 들어와요!</span>
       </div>
       <!-- 탁구대 자리에 서 있을 때: 자리·준비·한 판 더·내려오기 (plaza.md 2장) -->
       <div id="pz-table" class="pz-table hidden"></div>
@@ -226,11 +234,10 @@
       </div>
     </div>
 
-    <!-- 왼쪽 아래: 안내 묶음 (치는 방법 · 업데이트 · 다른 게임) -->
+    <!-- 왼쪽 아래: 안내 묶음 (치는 방법 · 업데이트) — 09시 바로가기는 12/1 사용자 요청으로 뺌(광장 🚗 주차장으로) -->
     <div class="lb-bottom">
       <button id="btn-howto" class="lb-help"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg> 치는 방법</button>
       <button id="btn-updates" class="lb-help lb-upd"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg> 업데이트<b id="upd-dot" class="new-dot hidden">N</b></button>
-      <a id="lnk-until09" class="lb-help lb-ext" href="/until09/">"09시까지 출근하세요" 플레이 <span class="ext"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></span></a>
     </div>
     <div id="howto" class="howto-pop gx hidden">
       <div class="howto">

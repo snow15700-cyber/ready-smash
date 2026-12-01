@@ -34,6 +34,9 @@ import { catsDebug } from './games/cats/plazaCats.js'; // 🐱 선착장 고양�
 import { propsDebug } from './games/props/plazaProps.js'; // 🚚🥤🪑 광장 물건 상호작용 (plaza.md 10장)
 import { townDebug } from './games/props/clockBakery.js'; // 🕰️ 시계탑 종 · 🥖 빵집 빵 (plaza.md 10장 ③)
 import { sightsDebug } from './games/props/sights.js'; // ⛲ 분수 동전 · 🔭 망원경 (plaza.md 10장 ④)
+import { installDebug } from './ui/install.js'; // 📲 앱 설치 단추·말풍선 (plaza.md 10-3 ③)
+import { fullscreenDebug } from './ui/fullscreen.js'; // ⛶ 전체화면 단추·안내 (plaza.md 10-3)
+import { newArrowsDebug } from './ui/plazaNew.js'; // ✨ 새 게임 빛나는 화살표 (plaza.md 10-2장)
 import { commuteDebug } from './games/commute/plazaCommute.js'; // 🚗 주차장 → 09시까지 출근하세요 (commute.md)
 import { aiWaveCam, bubbleArena, bubbleLook, bubbleSeated } from './ui/plazaBubble.js';
 
@@ -237,7 +240,7 @@ const perf = new URLSearchParams(location.search).has('fps') ? (() => {
   };
 })() : null;
 requestAnimationFrame(loop);
-window.__smash = { plaza: plazaDebug, fish: fishDebug, cats: catsDebug, props: propsDebug, town: townDebug, sights: sightsDebug, commute: commuteDebug, PV, INTRO, world, shop: { testCoins, gacha, buyItem, equipItem, myEquip }, get intro() { return intro; }, get game() { return game; }, get match() { return match; }, get room() { return room; }, get crowd() { return crowd; } };
+window.__smash = { plaza: plazaDebug, fish: fishDebug, cats: catsDebug, props: propsDebug, town: townDebug, sights: sightsDebug, commute: commuteDebug, newArrows: newArrowsDebug, full: fullscreenDebug, install: installDebug, PV, INTRO, world, shop: { testCoins, gacha, buyItem, equipItem, myEquip }, get intro() { return intro; }, get game() { return game; }, get match() { return match; }, get room() { return room; }, get crowd() { return crowd; } };
 // 창·버튼의 이모지 → 단색 선 아이콘 (design.md 1장). 말하기 문구(.pz-chat)는 data-emoji로 그대로
 // 2단계: 알림 글(토스트)·업적 알림·경기 화면·VS 소개도 (응원 버튼·팀 색 하트는 data-emoji로 그대로)
 for (const id of ['lobby', 'login', 'pin-change', 'rank', 'dress', 'updates', 'howto', 'toast', 'ach-pop', 'hud', 'vs-intro']) watchIcons(document.getElementById(id));
