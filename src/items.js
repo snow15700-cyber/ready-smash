@@ -6,6 +6,7 @@ import { BALLS, makeBall } from './balls.js';
 import { TABLES, makeTable } from './tables.js';
 import { HATS, makeHat } from './hats.js';
 import { FACE_LIST, makeFace } from './faces.js';
+import { HAND_R } from './hands.js';
 
 // 상점 아이템 목록 (기획서 4장). 이름·모양은 여기, 뽑기·구매 규칙은 서버(supabase/06_shop.sql)가 정한다.
 // ⚠️ 아이템을 추가·변경하면 06_shop.sql의 pingpong_items 목록(insert)도 똑같이 고쳐야 한다.
@@ -1267,6 +1268,7 @@ export function outfitImage(it, px = 128) {
     if (o) { g.add(o.group); if (o.update) for (let i = 0; i < 10; i++) o.update(1 + i / 30, 1 / 30); }
     else mesh(new THREE.CapsuleGeometry(0.18, 0.62, 6, 16), lam('#f6f5f1'), 0, 0.5, 0, g);
     if (!o?.hideHead) mesh(new THREE.SphereGeometry(0.16, 20, 14), lam('#f6f5f1'), 0, 1.17, 0, g);
+    if (!o?.ownArms) for (const sx of [-1, 1]) mesh(new THREE.SphereGeometry(HAND_R, 16, 12), lam('#f6f5f1'), sx * 0.27, 0.8, -0.1, g); // 떠 있는 손 (hands.md, 팔 있는 옷은 없음)
     g.rotation.y = Math.PI + 0.45; // 앞(-z)이 카메라 쪽으로, 살짝 비스듬히
     thumbs[key] = snap(g, px, 0.66, 1.2);
   } catch {

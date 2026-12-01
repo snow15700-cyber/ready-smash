@@ -235,6 +235,12 @@ function iconSprite(id) {
   };
   return sp;
 }
+// 음식마다 쥐는 자리 (hands.md 3단계, 음식 원점 기준 · 실제 크기). 없으면 바깥쪽 옆 아래 30%
+const GRIP = {
+  hotdog: () => [0, -0.03, 0], // 막대를 주먹으로 (막대 −0.07~0.05, 튀김옷은 0.07부터)
+  bungeo: (box, r) => [box.min.x + r * 0.35, 0.02, 0], // 아래 종이 봉투를 옆에서
+  bread: (box, r) => [0, 0.02 - r * 0.55, 0], // 손바닥에 올려 받치기 (빵 바닥 y 0.02)
+};
 // char = makeCharacter(...) 결과. 돌려줌: { tick(t), drop(), nod } — nod = 이번 프레임 고개 까딱(몸 rotation.x에 더해 쓰기). t0 = 받은 시각(초)
 export function holdFood(char, id, style = 'A', t0 = 0, seed = 0) {
   const st = HOLD[style];
@@ -244,8 +250,9 @@ export function holdFood(char, id, style = 'A', t0 = 0, seed = 0) {
   const hd = char.hands;
   if (hd) {
     root.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(food);
-    hd.holdIn(root, box.min.x * st.k + hd.off.scale.x * 0.25, (box.min.y + (box.max.y - box.min.y) * 0.3) * st.k, 0);
+    const box = new THREE.Box3().setFromObject(food), r = hd.off.scale.x;
+    const g = GRIP[id]?.(box, r) || [box.min.x + r * 0.25 / st.k, box.min.y + (box.max.y - box.min.y) * 0.3, 0]; // 기본: 바깥쪽 옆을 감싸 쥠
+    hd.holdIn(root, g[0] * st.k, g[1] * st.k, g[2] * st.k);
   }
   char.body.add(root);
   const icon = st.icon ? iconSprite(id) : null;

@@ -5,7 +5,7 @@
 //  · 내 고양이 창(3c)은 아직
 import { watchIcons } from '../../emojiIcons.js';
 import * as THREE from 'three';
-import { account, catFeed, catList, marketNow, syncServerClock } from '../../account.js';
+import { account, catFeed, catList, catPet, marketNow, syncServerClock } from '../../account.js';
 import { heightAt, onPier } from '../../campusLayout.js';
 import { addon, plazaApi, registerAddon } from '../../ui/plazaAddons.js';
 const fishSpot = () => addon('fishing')?.spot?.() || null; // 낚시 중인 내 자리
@@ -71,6 +71,7 @@ css.textContent = `
 #cat-pop::after { content: ''; position: absolute; left: 50%; bottom: -8px; margin-left: -8px; border: 8px solid transparent; border-bottom: 0; border-top-color: rgba(255,255,255,.92); }
 #cat-pop .nm { font-weight: 700; font-size: 16px; }
 #cat-pop .ht { color: #ff5f8f; font-size: 17px; letter-spacing: 1px; margin: 2px 0; }
+#cat-pop .ht small { font-size: 12px; letter-spacing: 0; }
 #cat-pop .bar { height: 6px; border-radius: 3px; background: #f1e6ea; overflow: hidden; margin: 2px 6px 8px; }
 #cat-pop .bar i { display: block; height: 100%; background: linear-gradient(90deg, #ff9db8, #ff5f8f); }
 #cat-pop button { border: 0; border-radius: 12px; padding: 8px 14px; font: inherit; font-weight: 700; background: #ff7b54; color: #fff; cursor: pointer; }
@@ -118,8 +119,8 @@ function renderPop() {
   else if (full) { btn = `<button disabled>😴 배불러요 · ${minsLeft(c)}분 뒤</button>`; sm = '밥은 1시간에 한 번이에요'; }
   else { btn = `<button class="feed"${pop.busy ? ' disabled' : ''}>🐟 주기</button>`; sm = '가방에서 지금 가장 싼 생선을 줘요'; }
   el.innerHTML = `<button class="x">×</button><div class="nm">${esc(CAT_NAME[c.id])}</div>
-    <div class="ht">${heartsText(pts)}</div>${account.loggedIn ? `<div class="bar"><i style="width:${(a / b) * 100}%"></i></div>` : ''}
-    <div class="row">${btn}<button class="pet"${pop.busy || petting ? ' disabled' : ''}>✋ 쓰다듬기</button></div><div class="sm">${sm}</div>${account.loggedIn ? '<button class="my">🐱 내 고양이</button>' : ''}`;
+    <div class="ht">${heartsText(pts)}${me?.half ? '<small> +½</small>' : ''}</div>${account.loggedIn ? `<div class="bar"><i style="width:${(a / b) * 100}%"></i></div>` : ''}
+    <div class="row">${btn}<button class="pet"${pop.busy || petting ? ' disabled' : ''}>✋ 쓰다듬기</button></div><div class="sm">${sm}${account.loggedIn ? `<br>✋ ${me?.petAt > Date.now() ? `쓰다듬기 친밀도는 ${Math.max(1, Math.ceil((me.petAt - Date.now()) / 60000))}분 뒤` : '쓰다듬어도 친해져요 (생선의 반)'}` : ''}</div>${account.loggedIn ? '<button class="my">🐱 내 고양이</button>' : ''}`;
   el.querySelector('.x').onclick = closePop;
   el.querySelector('.feed')?.addEventListener('click', () => feed(c));
   el.querySelector('.pet')?.addEventListener('click', () => pet(c));
@@ -177,6 +178,16 @@ async function pet(c) {
   h.busy = true;
   Object.assign(petting, { t0: performance.now() / 1000, hand, from: hand.position.clone(), hearts: 0 });
   meow(c.id, 'hi');
+  // 친밀도 ½점 (58_cat_pet.sql, 사용자 12/1 — 고양이마다 1시간에 한 번). 결과는 다 쓰다듬은 뒤 알림
+  petting.res = account.loggedIn ? catPet(c.id).catch(() => null) : null;
+}
+async function petToast(c, res) {
+  const nm = CAT_NAME[c.id];
+  if (!res) { hud.toast(account.loggedIn ? `💕 ${nm}가 좋아해요` : `💕 ${nm}가 좋아해요 · 로그인하면 쓰다듬기로도 친해져요`, 2200); return; }
+  const r = await res;
+  if (r?.status === 'ok') hud.toast(r.up ? `💗 ${nm}와(과) 더 친해졌어요! ${heartsText(r.pts)}` : `💕 ${nm}가 좋아해요 · 친밀도 +½ (${(heartProgress(r.pts)[0] || '') + (r.half ? '½' : '') || 0}/10)`, 2600);
+  else if (r?.status === 'wait') hud.toast(`💕 ${nm}가 좋아해요 · 친밀도는 ${Math.max(1, Math.ceil(r.wait / 60))}분 뒤에 또 올라요`, 2400);
+  else hud.toast(`💕 ${nm}가 좋아해요`, 2000);
 }
 function stopPet() {
   if (!petting) return;
@@ -204,7 +215,7 @@ function petFrame(t) {
     P.hearts++;
     floatSprite(heartTex, c.g.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.25, 0.7, 0)), 1.3, 0.5, 0.26);
   }
-  if (k > PET.end && !P.done) { P.done = true; meow(c.id, 'happy'); }
+  if (k > PET.end && !P.done) { P.done = true; meow(c.id, 'happy'); petToast(c, P.res); }
 }
 
 // ── 3b: 다가오기 · 비비기 · 옆에 앉기 (내 화면만) ──

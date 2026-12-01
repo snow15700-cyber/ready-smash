@@ -486,6 +486,12 @@ async function sqlCheck() {
     psql(DB, `update public.pingpong_cat set pts = 9, fed_at = now() - interval '61 minutes' where cat_id = 'cheese';`);
     const cu = json(`public.pingpong_cat_feed(${tk}, 'cheese')`);
     must(cu.status === 'ok' && cu.pts === 10 && cu.up === true && json(`public.pingpong_cat_list(${tk})`).cats[0].wait > 3500, '♥ 오르기·목록이 이상해요: ' + JSON.stringify(cu).slice(0, 200));
+    // 58 ✋ 쓰다듬기: ½점(두 번 = 1점) · 고양이마다 1시간에 한 번 · 처음 쓰다듬는 고양이도 줄이 생김
+    const pt1 = json(`public.pingpong_cat_pet(${tk}, 'mackerel')`);
+    must(pt1.status === 'ok' && pt1.pts === 0 && pt1.half === true && json(`public.pingpong_cat_pet(${tk}, 'mackerel')`).status === 'wait', '쓰다듬기 첫 번·1시간 규칙이 이상해요: ' + JSON.stringify(pt1).slice(0, 200));
+    psql(DB, `update public.pingpong_cat set pet_at = now() - interval '61 minutes' where cat_id = 'mackerel';`);
+    const pt2 = json(`public.pingpong_cat_pet(${tk}, 'mackerel')`);
+    must(pt2.status === 'ok' && pt2.pts === 1 && pt2.half === false && pt2.cats.find((c) => c.id === 'mackerel').pw > 3500 && json(`public.pingpong_cat_pet(${tk}, 'dog')`).status === 'bad_cat', '쓰다듬기 두 번 = 1점이 아니에요: ' + JSON.stringify(pt2).slice(0, 200));
     // 38 옷: ♥1이면 방울 OK · 리본(♥2)은 locked · 벗기
     const w1 = json(`public.pingpong_cat_wear(${tk}, 'cheese', 'bell', true)`), w2 = json(`public.pingpong_cat_wear(${tk}, 'cheese', 'ribbon', true)`);
     must(w1.status === 'ok' && w1.cats[0].outfit.bell === true && w2.status === 'locked', '고양이 옷 입기가 이상해요: ' + JSON.stringify([w1, w2]).slice(0, 300));

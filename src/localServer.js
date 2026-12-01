@@ -273,12 +273,12 @@ export function localServer(fn, a) {
       a = { p_token: a.p_token, p_mode: m.mode, p_won: won, p_opp: m.mode === '1v1' ? other(false) : null, p_mate: m.mode === '2v2' ? other(true) : null };
     }
   }
-  if (fn === 'pingpong_cat_list' || fn === 'pingpong_cat_feed' || fn === 'pingpong_cat_wear') { // 37·38 🐱 고양이 (서버와 같은 규칙)
+  if (fn === 'pingpong_cat_list' || fn === 'pingpong_cat_feed' || fn === 'pingpong_cat_wear' || fn === 'pingpong_cat_pet') { // 37·38·58 🐱 고양이 (서버와 같은 규칙)
     const p = me();
     if (!p) return { status: 'no_session' };
     p.cats ||= {};
     const ms = nowMs(), list = () => Object.entries(p.cats).sort(([a], [b]) => (a < b ? -1 : 1))
-      .map(([id, c]) => ({ id, pts: c.pts, outfit: c.outfit || {}, wait: Math.max(0, Math.ceil((c.fedAt + CR.FEED_GAP_MS - ms) / 1000)) }));
+      .map(([id, c]) => ({ id, pts: c.pts, outfit: c.outfit || {}, wait: Math.max(0, Math.ceil(((c.fedAt || 0) + CR.FEED_GAP_MS - ms) / 1000)), pw: Math.max(0, Math.ceil(((c.petAt || 0) + CR.FEED_GAP_MS - ms) / 1000)), half: !!c.half }));
     if (fn === 'pingpong_cat_list') return { status: 'ok', cats: list() };
     if (fn === 'pingpong_cat_wear') {
       const o = CR.OUTFITS.find((x) => x.slot === a.p_slot);
@@ -294,7 +294,14 @@ export function localServer(fn, a) {
     }
     if (!CR.CAT_IDS.includes(a.p_cat)) return { status: 'bad_cat' };
     const c = p.cats[a.p_cat];
-    if (c && ms - c.fedAt < CR.FEED_GAP_MS) return { status: 'wait', wait: Math.ceil((c.fedAt + CR.FEED_GAP_MS - ms) / 1000), cats: list() };
+    if (fn === 'pingpong_cat_pet') { // 58 ✋ 쓰다듬기: ½점(두 번 = 1점), 고양이마다 1시간에 한 번
+      if (c?.petAt && ms - c.petAt < CR.FEED_GAP_MS) return { status: 'wait', wait: Math.ceil((c.petAt + CR.FEED_GAP_MS - ms) / 1000), cats: list() };
+      const before = c?.pts || 0, pts = before + (c?.half ? 1 : 0);
+      p.cats[a.p_cat] = { ...(c || {}), pts, half: !c?.half, petAt: ms };
+      save();
+      return { status: 'ok', pts, half: !c?.half, up: CR.heartOf(pts) > CR.heartOf(before), cats: list() };
+    }
+    if (c?.fedAt && ms - c.fedAt < CR.FEED_GAP_MS) return { status: 'wait', wait: Math.ceil((c.fedAt + CR.FEED_GAP_MS - ms) / 1000), cats: list() };
     const cheap = MK.cheapestIn(bagList(p), ms), fish = cheap?.id; // 41: 가장 싼 칸(별 값으로)
     if (!fish) return { status: 'no_fish', bag: bagList(p) };
     bagTake(p, fish, cheap.q, 1);
