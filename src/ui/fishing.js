@@ -216,6 +216,7 @@ function hidePaddle(c) {
   if (c.handle) c.handle.visible = false;
   if (c.blade) c.blade.visible = false;
   if (c.paddleModel) c.paddleModel.visible = false;
+  c.hands?.setShown(false); // 손은 낚싯대 손(hands.md 4단계) 전까지 숨김
 }
 
 // 낚시 한 판의 일 → 광장 사람들에게
@@ -300,6 +301,7 @@ function showPaddle(c) {
   if (model) model.visible = true;
   if (c.handle) c.handle.visible = !model;
   if (c.blade) c.blade.visible = !model;
+  c.hands?.setShown(true);
 }
 function dropOther(id) {
   const o = others.get(id); if (!o) return;

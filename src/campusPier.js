@@ -298,6 +298,7 @@ export function buildPierArea(anim = null) {
     // 사장님 = 기본 캐릭터 (사용자 11/26 — 문어·곰 등은 나중에). 탁구채 없이, 문 안쪽 진열대 뒤에서 손님(남쪽)을 봄
     const boss = makeCharacter('#e0333c');
     boss.body.remove(boss.arm);
+    boss.hands.setShown(false); // 탁구채 손이 없으니 반대 손도 숨김
     boss.group.position.set(M.x - 0.15, top + 0.18, z1 - 1.4); boss.group.rotation.y = Math.PI; boss.group.scale.setScalar(1.1);
     g.add(boss.group);
   }

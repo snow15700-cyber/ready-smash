@@ -22,7 +22,7 @@ const COMBOS = SIZES.flatMap(([s, sn]) => COLORS.map(([c, cn]) => ({ size: s, co
 // 팔·날개·발바닥이 이미 있는 옷
 const OWN_ARMS = new Set(['body_bear', 'body_gummy', 'body_chick', 'body_penguin']);
 const BODIES = [['body_none', '흰 몸'], ['body_uniform', '유니폼'], ['body_padding', '롱패딩'], ['body_knight', '기사 갑옷'], ['body_penguin', '펭귄'], ['body_chick', '병아리'], ['body_gummy', '곰젤리'], ['body_bear', '곰 인형탈']];
-const opt = { body: params.get('body') ? 'body_' + params.get('body') : 'body_none', view: params.get('view') || 'back', pick: Number(params.get('pick') || 5), ownArms: 'show', food: true };
+const opt = { body: params.get('body') ? 'body_' + params.get('body') : 'body_none', view: params.get('view') || 'back', pick: Number(params.get('pick') || 1), ownArms: params.get('own') || 'hide', food: true };
 const cells = [], people = [];
 
 function lights(scene) {
@@ -45,7 +45,7 @@ function restyle() {
     applyLook(p.c, { body: opt.body });
     p.h.setStyle(p.combo || COMBOS[opt.pick - 1]);
     const hide = opt.ownArms === 'hide' && OWN_ARMS.has(opt.body);
-    p.h.paddle.visible = p.h.off.visible = !hide;
+    p.c.hands.setOwnArms(hide);
   }
 }
 const section = (title, sub) => { const h = document.createElement('h2'); h.className = 'sec'; h.innerHTML = `${title} <small>${sub}</small>`; grid.appendChild(h); };
@@ -67,21 +67,15 @@ function cell(no, label, sub, kind, setup) {
 }
 const look = (cam, pos, at) => { cam.position.set(...pos); cam.lookAt(...at); };
 
-// 반대 손에 커피: 음식 그룹(입으로 가는 것)에 손을 붙임. 손 자리 = 음식 바깥쪽 아래
+// 반대 손에 커피 (5초마다 한 입)
 function eatLoop(c, p, seed) {
   c.make = (t) => {
-    c.f?.drop(); p.h.release();
-    c.f = opt.food ? holdFood(p.c, 'coffee', 'A', t, seed) : null; c.t0 = t;
-    if (!c.f) return;
-    const root = c.f.food.parent, box = new THREE.Box3().setFromObject(c.f.food);
-    root.updateMatrixWorld(true);
-    const lo = root.worldToLocal(box.min.clone()), hi = root.worldToLocal(box.max.clone());
-    const rr = HAND_SIZE[(p.combo || COMBOS[opt.pick - 1]).size];
-    p.h.holdIn(root, Math.min(lo.x, hi.x) + rr * 0.25, Math.min(lo.y, hi.y) + Math.abs(hi.y - lo.y) * 0.3, 0);
+    c.f?.drop();
+    c.f = opt.food ? holdFood(p.c, 'coffee', 'A', t, seed) : null; c.t0 = t; // 손은 holdFood가 음식에 붙임
   };
   c.ticks.push((t) => {
     if (c.f === undefined || (c.f && t - c.t0 > EAT.life + 2.5)) c.make(t);
-    if (c.f) { c.f.tick(t); p.c.body.rotation.x = c.f.nod; if (!c.f.food.parent.visible) p.h.release(); }
+    if (c.f) { c.f.tick(t); p.c.body.rotation.x = c.f.nod; }
     p.h.tick(t);
   });
 }
@@ -108,7 +102,7 @@ cell(0, '경기 자세 · 휘두르기', '탁구채 손이 휘두르기를 그�
     p.c.arm.rotation.y = yaw; p.c.arm.rotation.x = -0.36;
     p.c.body.rotation.y = (yaw + 0.35) * 0.25;
     p.h.tick(t);
-    p.h.off.position.set(-0.3, 0.86 - (yaw + 0.35) * 0.04, -0.18 + (yaw + 0.35) * 0.08); // 반대 손: 휘두를 때 살짝 뒤로
+    p.h.off.position.set(-0.3, 0.86 - (yaw + 0.35) * 0.04, -0.18 + (yaw + 0.35) * 0.08); // (진짜 경기는 OFF_MATCH) // 반대 손: 휘두를 때 살짝 뒤로
   });
   c.view = () => (opt.view === 'back' ? look(c.cam, [0.3, 1.8, 3.4], [0, 0.95, -0.2]) : look(c.cam, [-0.6, 1.4, -3.4], [0, 0.95, -0.2]));
 });

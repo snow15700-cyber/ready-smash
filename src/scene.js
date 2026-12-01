@@ -11,6 +11,7 @@ import { buildPlaza } from './arena-plaza.js';
 import { bakeArena } from './arena-bake.js';
 import { addGroundAO } from './plazaLook.js';
 import { addShadowProxies } from './plazaShadow.js';
+import { makeHands, OFF_REST, OFF_MATCH } from './hands.js';
 
 // 광장에서 그림자를 드리울 물건 고르기 (11/29): 서 있는 불투명 물건만. 바닥·길·바다처럼 납작하거나 아주 큰 것, 빛·유리(투명)·빛나는 그림, 효과는 뺌
 const _bb = new THREE.Box3(), _sz = new THREE.Vector3();
@@ -668,6 +669,7 @@ export function makeCharacter(paddleColor) {
       body.add(o.group);
     }
     syncHat();
+    hands?.setOwnArms(!!o?.ownArms); // 팔·날개가 있는 옷이면 떠 있는 손을 숨김 (hands.md)
     if (lastOp) { group.userData.op = null; setOpacity(...lastOp); }
   };
   // 움직이는 옷(전설)·머리 아이템의 효과: 매 프레임 불러 준다
@@ -764,7 +766,7 @@ export function makeCharacter(paddleColor) {
   let hatFxK = 1; // 머리 효과(불꽃·후광 등)의 밝기 배수 — 몸이 반투명이면 같이 흐리게
   const isPaddlePart = (o) => {
     for (let p = o; p; p = p.parent) if (p === custom) return true;
-    return o === handle || o === blade;
+    return o === handle || o === blade || o === hands.paddle; // 탁구채 쥔 손도 탁구채처럼 (경기 중 내 몸이 흐려도 손은 보이게)
   };
   const setOpacity = (bodyOp, paddleOp) => {
     lastOp = [bodyOp, paddleOp];
@@ -841,6 +843,9 @@ export function makeCharacter(paddleColor) {
     if (on) arm.position.set(0.27, 0.8, 0);
     else arm.position.copy(ARM0);
     for (const k of [handle, blade, custom]) k.position.z = on ? -0.17 : -0.4;
+    hands.syncPaddle();
+    hands.rest.copy(on ? OFF_REST : OFF_MATCH);
+    if (!hands.holding) hands.off.position.copy(hands.rest);
   };
   // 대기실: 발밑 빛 고리 (아이템 등급 색). null이면 숨김
   let glow = null;
@@ -856,7 +861,11 @@ export function makeCharacter(paddleColor) {
     glow.material.color.set(color);
     glow.visible = true;
   };
-  const api = { group, body, arm, head, handle, blade, swingT: -1, paddleModel: null, setOpacity, setPaddleColor, setPaddle, setPaddleModel, setTag, setHold, setGlow, setOutfit, tickOutfit, setHat, hatAt, setFace, react };
+  const api = { group, body, arm, head, handle, blade, hands: null, swingT: -1, paddleModel: null, setOpacity, setPaddleColor, setPaddle, setPaddleModel, setTag, setHold, setGlow, setOutfit, tickOutfit, setHat, hatAt, setFace, react };
+  // 떠 있는 손 (hands.md): 탁구채 손은 arm에, 반대 손은 몸 옆에
+  const hands = makeHands(api);
+  api.hands = hands;
+  hands.rest.copy(OFF_MATCH); hands.off.position.copy(OFF_MATCH);
   return api;
 }
 

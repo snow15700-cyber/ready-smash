@@ -45,36 +45,54 @@ export function outfitColor(char, skip = []) {
   return best ? '#' + best.getHexString() : HAND_COLOR.white;
 }
 
-// char = makeCharacter(...) 결과. 돌려줌: { paddle, off, setStyle({size, color}), holdIn(group, x, y, z), release() }
-export function addHands(char, { size = 'M', color = 'white' } = {}) {
-  const mat = new THREE.MeshLambertMaterial({ color: '#f6f5f1' });
-  const mk = () => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; return m; };
+// ── 진짜 캐릭터의 손 (makeCharacter가 부름). 사용자 확정(12/1): 1번 = 작게(4.5cm) · 흰색(몸과 같은 색) · 팔 있는 옷은 숨기기
+export const HAND_R = HAND_SIZE.S;
+export const OFF_MATCH = new THREE.Vector3(-0.3, 0.86, -0.18); // 경기 자세의 반대 손 (몸 앞 조금 왼쪽)
+// 돌려줌: { paddle, off, rest, holding, syncPaddle(), setShown(v), setOwnArms(v), holdIn(group, x, y, z), release(), sway(t, walk, phase) }
+export function makeHands(char) {
+  const mk = () => { const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: HAND_COLOR.white })); m.scale.setScalar(HAND_R); m.castShadow = true; return m; };
   const paddle = mk(), off = mk();
-  char.arm.add(paddle); // 손잡이를 쥔 주먹: 손잡이(0~0.1) 아래쪽 가운데
+  char.arm.add(paddle); // 손잡이를 쥔 주먹 (손잡이 0~0.1의 아래쪽)
   char.body.add(off);
-  const syncPaddle = () => { const z = char.handle.position.z; paddle.position.set(0, 0.035, z); };
+  let shown = true, own = false;
+  const upd = () => { paddle.visible = off.visible = shown && !own; };
+  const api = {
+    paddle, off, rest: OFF_REST.clone(), holding: null,
+    syncPaddle() { paddle.position.set(0, 0.035, char.handle.position.z); },
+    // 낚시 중·김제빵 바게트 등 탁구채를 숨길 때 같이 숨김
+    setShown(v) { shown = v; upd(); },
+    // 팔·날개가 있는 옷(곰 인형탈·곰젤리·병아리·펭귄)이면 숨김 (사용자 확정 12/1)
+    setOwnArms(v) { own = v; upd(); },
+    // 반대 손을 물건 그룹에 붙이기 (물건이 입으로 가면 손도 같이)
+    holdIn(group, x, y, z) { group.add(off); off.position.set(x, y, z); api.holding = group; },
+    release() { if (api.holding) { char.body.add(off); api.holding = null; } off.position.copy(api.rest); },
+    // 빈손: 숨쉬듯 살랑 + 걸을 때 앞뒤로 (walk 0~1, phase = 걸음 박자)
+    sway(t, walk = 0, phase = 0) {
+      if (api.holding) return;
+      off.position.set(api.rest.x, api.rest.y + Math.sin(t * 2.2) * 0.01, api.rest.z + walk * Math.sin(phase) * 0.07);
+    },
+  };
+  api.syncPaddle(); api.release();
+  return api;
+}
+
+// ── 시안 페이지용: 캐릭터의 손 모양(크기·색)만 바꿔 보기
+export function addHands(char, { size = 'S', color = 'white' } = {}) {
+  const h = char.hands;
   let style = { size, color };
   const api = {
-    paddle, off, mat,
+    paddle: h.paddle, off: h.off,
+    get holding() { return h.holding; },
     setStyle(s) {
       style = { ...style, ...s };
       const r = HAND_SIZE[style.size];
-      paddle.scale.setScalar(r); off.scale.setScalar(r);
-      mat.color.set(style.color === 'outfit' ? outfitColor(char, [paddle, off, ...(api.holding ? [api.holding] : [])]) : HAND_COLOR[style.color] || style.color);
-      syncPaddle();
+      h.paddle.scale.setScalar(r); h.off.scale.setScalar(r);
+      const col = style.color === 'outfit' ? outfitColor(char, [h.paddle, h.off, ...(h.holding ? [h.holding] : [])]) : HAND_COLOR[style.color] || style.color;
+      h.paddle.material.color.set(col); h.off.material.color.set(col);
     },
-    holding: null,
-    // 반대 손을 물건 그룹에 붙이기 (물건 원점 기준 자리) — 먹으러 입으로 가면 손도 같이 감
-    holdIn(group, x, y, z) { group.add(off); off.position.set(x, y, z); api.holding = group; },
-    release() { char.body.add(off); off.position.copy(OFF_REST); api.holding = null; },
-    // 빈손일 때 살랑살랑 (걷기·숨쉬기). walk 0~1
-    tick(t, walk = 0) {
-      syncPaddle();
-      if (api.holding) return;
-      off.position.set(OFF_REST.x, OFF_REST.y + Math.sin(t * 2.2) * 0.012, OFF_REST.z + Math.sin(t * 7) * 0.06 * walk);
-    },
+    holdIn: h.holdIn, release: h.release,
+    tick(t, walk = 0) { h.syncPaddle(); h.sway(t, walk, t * 7); },
   };
-  api.release();
   api.setStyle(style);
   return api;
 }

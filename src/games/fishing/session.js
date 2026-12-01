@@ -42,7 +42,7 @@ export function createFishing(opt) {
 
   // 나 (탁구채 대신 낚싯대)
   const me = makeCharacter('#e0333c');
-  me.handle.visible = false; me.blade.visible = false;
+  me.handle.visible = false; me.blade.visible = false; me.hands.setShown(false);
   me.group.rotation.y = Math.PI; // 바다(+z)를 봄
   scene.add(me.group);
   const rod = makeRod();

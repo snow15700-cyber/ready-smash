@@ -665,6 +665,7 @@ export function createPlazaView(world, handlers) {
         f.c.body.position.y = walkK * Math.abs(Math.sin(f.phase)) * 0.07 + Math.sin(now * 2.2 + f.phase) * 0.006;
         f.c.body.rotation.x += ((moving ? -0.13 : 0) - f.c.body.rotation.x) * (1 - Math.exp(-dt * 10));
         f.c.body.rotation.z = walkK * Math.sin(f.phase) * 0.05;
+        f.c.hands.sway(now, walkK, f.phase); // 빈손 살랑 (hands.md)
         // 먼 사람은 간단히 (이름표 생략·옷 효과 멈춤)
         const dist = toWorld(tmpV.set(f.disp[0], 1, f.disp[1])).distanceTo(camP);
         const near = f.me || dist < (f.near ? NEAR_TAG + 1 : NEAR_TAG - 1);
