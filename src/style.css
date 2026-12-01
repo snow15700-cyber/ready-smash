@@ -1144,7 +1144,10 @@ body.is-test .lobby.plaza-on .pz-invite { top: 148px; }
 /* 휴대폰(좁은 화면): 위 = [광장 알약] … [내 카드(접힌 미션)] / 아래 한 줄 = [❓][📢]  [💬 말하기]  [🎁50] */
 @media (max-width: 760px), (max-height: 560px) {
   .lobby.plaza-on { --pz-edge: 10px; --pz-bot: 14px; }
-  .lobby.plaza-on .pz-top { height: 36px; }
+  /* 왼쪽 위 알약: 내 카드와 안 겹치게 남은 폭만 쓰고, 모자라면 두 줄(🔊 ⛶ 📱이 아래 줄로) — 12/1 */
+  .lobby.plaza-on .pz-top { height: auto; min-height: 36px; flex-wrap: wrap; max-width: calc(100% - min(230px, 58vw) - 3 * var(--pz-edge)); border-radius: 18px; }
+  .lobby.plaza-on .pz-top .pz-pill:not(:first-child):not(.hidden)::before { display: none; }
+  .lobby.plaza-on .pz-top .snd-btn, .lobby.plaza-on .pz-top .pz-full, .lobby.plaza-on .pz-top .pz-install { padding: 0 9px; }
   .lobby.plaza-on .pz-top .pz-pill { height: 34px; padding: 0 10px; font-size: 13px; }
   .lobby.plaza-on #pz-wx, .lobby.plaza-on #mode-note { display: none; }
   .lobby.plaza-on .lb-me { position: absolute; top: var(--pz-edge); right: var(--pz-edge); width: min(230px, 58vw); padding: 4px; border-radius: 18px; }
@@ -1228,6 +1231,21 @@ body.is-test .lobby.plaza-on .pz-invite { top: 148px; }
 .snd-btn.off { opacity: .75; }
 /* ⛶ 전체화면 단추 (src/ui/fullscreen.js · plaza.md 10-3 ②) */
 .pz-top .pz-full { padding: 0 12px; font-size: 17px; cursor: pointer; }
+/* 📲 앱 설치 단추 · 말풍선 · 아이폰 안내 창 (src/ui/install.js · plaza.md 10-3 ③) */
+.pz-top .pz-install { cursor: pointer; color: #ffe08a; }
+.pz-install-tip { position: absolute; top: calc(100% + 12px); right: 0; padding: 10px 14px; border-radius: 14px; font: 600 14px/1.45 var(--font-ui); color: #3a2a00; white-space: nowrap;
+  background: linear-gradient(180deg, #fff3b0, #ffd76a); border: 2px solid #f5b400; box-shadow: 0 8px 22px rgba(0,0,0,.25); pointer-events: none; animation: pzTipIn .35s ease-out; }
+.pz-install-tip::before { content: ''; position: absolute; top: -9px; right: 22px; border: 8px solid transparent; border-top: 0; border-bottom-color: #f5b400; }
+@keyframes pzTipIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.pz-install-pop { z-index: 60; }
+.pz-install-pop .howto { width: min(380px, 100%); text-align: center; }
+.pz-install-steps { margin: 0; padding: 10px 14px 10px 32px; border-radius: 14px; background: rgba(0,0,0,.18); text-align: left; font-size: 15px; line-height: 1.8; }
+.pz-install-steps .share { display: inline-block; padding: 0 6px; border-radius: 6px; background: rgba(255,255,255,.2); }
+.pz-install-sub { margin: 0; font-size: 14px; opacity: .9; }
+@media (max-width: 600px) { .pz-top .pz-install .t { display: none; } }
+@media (max-width: 760px), (max-height: 560px) { /* 휴대폰: 알약이 두 줄이라 말풍선은 왼쪽 맞춤, 화살표는 아래 줄 📱 쪽 */
+  .pz-install-tip { left: 0; right: auto; white-space: normal; width: min(260px, calc(100vw - 20px)); font-size: 13px; }
+  .pz-install-tip::before { left: 44px; right: auto; } }
 /* 🔊 낚시 소리 안내 창 (src/ui/fishing.js soundCheck · plaza.md 10-3 ①) */
 .fish-snd { z-index: 60; }
 .fish-snd .howto { width: min(380px, 100%); text-align: center; }
