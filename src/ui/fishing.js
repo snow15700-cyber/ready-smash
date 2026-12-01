@@ -216,7 +216,6 @@ function hidePaddle(c) {
   if (c.handle) c.handle.visible = false;
   if (c.blade) c.blade.visible = false;
   if (c.paddleModel) c.paddleModel.visible = false;
-  c.hands?.setShown(false); // 손은 낚싯대 손(hands.md 4단계) 전까지 숨김
 }
 
 // 낚시 한 판의 일 → 광장 사람들에게
@@ -289,6 +288,7 @@ function otherOf(id, f) {
     const rod = makeRod();
     rod.root.position.set(0.24, 0.92, -0.12);
     f.c.group.add(rod.root);
+    rod.grip(f.c.hands); // 양손으로 쥐기 (hands.md 4단계)
     const bob = makeBobber(); bob.visible = false; plazaApi.view.root.add(bob);
     const line = makeLine(); line.line.visible = false; plazaApi.view.root.add(line.line);
     o = { fig: f, rod, bob, line, b: null, at: 0, pitch: CARRY_PITCH };
@@ -301,10 +301,10 @@ function showPaddle(c) {
   if (model) model.visible = true;
   if (c.handle) c.handle.visible = !model;
   if (c.blade) c.blade.visible = !model;
-  c.hands?.setShown(true);
 }
 function dropOther(id) {
   const o = others.get(id); if (!o) return;
+  o.rod.ungrip(o.fig.c.hands);
   o.fig.c.group.remove(o.rod.root);
   plazaApi.view.root.remove(o.bob, o.line.line);
   showPaddle(o.fig.c);

@@ -51,7 +51,10 @@ export function makeRod() {
       segs[i].rotation.z = side * bend * 0.12 * k;
     }
   };
-  return { root, tip, reelHandle: handle, pose };
+  // 떠 있는 손(hands.md 4단계): 탁구채 손 = 릴 손잡이 끝(감으면 같이 돎) · 반대 손 = 손잡이 아래쪽. h = char.hands
+  const gripHands = (h) => { if (!h) return; h.holdIn(segs[0], -0.005, 0.07, 0); h.gripPaddleIn(handle, 0.042, 0.1, 0); };
+  const ungripHands = (h) => { if (!h) return; if (h.holding === segs[0]) h.release(); if (h.paddleHeld === handle) h.releasePaddle(); };
+  return { root, tip, reelHandle: handle, pose, grip: gripHands, ungrip: ungripHands };
 }
 
 // ── 낚싯줄: 대 끝 → 찌, 처짐(slack)과 떨림(vib)

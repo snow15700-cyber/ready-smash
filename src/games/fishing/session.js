@@ -42,13 +42,14 @@ export function createFishing(opt) {
 
   // 나 (탁구채 대신 낚싯대)
   const me = makeCharacter('#e0333c');
-  me.handle.visible = false; me.blade.visible = false; me.hands.setShown(false);
+  me.handle.visible = false; me.blade.visible = false;
   me.group.rotation.y = Math.PI; // 바다(+z)를 봄
   scene.add(me.group);
   const rod = makeRod();
   rod.root.position.set(0.24, 0.92, -0.12);
   me.group.add(rod.root);
   rod.root.traverse((o) => { if (o.isMesh) o.userData.keepOp = true; }); // 캐릭터가 반투명해도 낚싯대는 또렷하게
+  rod.grip(me.hands); // 양손으로 쥐기 (hands.md 4단계)
   const line = makeLine(); scene.add(line.line);
   const bobber = makeBobber(); scene.add(bobber);
 

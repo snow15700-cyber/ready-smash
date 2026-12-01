@@ -48,7 +48,7 @@ export function outfitColor(char, skip = []) {
 // ── 진짜 캐릭터의 손 (makeCharacter가 부름). 사용자 확정(12/1): 1번 = 작게(4.5cm) · 흰색(몸과 같은 색) · 팔 있는 옷은 숨기기
 export const HAND_R = HAND_SIZE.S;
 export const OFF_MATCH = new THREE.Vector3(-0.3, 0.86, -0.18); // 경기 자세의 반대 손 (몸 앞 조금 왼쪽)
-// 돌려줌: { paddle, off, rest, holding, syncPaddle(), setShown(v), setOwnArms(v), holdIn(group, x, y, z), release(), sway(t, walk, phase) }
+// 돌려줌: { paddle, off, rest, holding, paddleHeld, syncPaddle(), gripPaddleIn(group, x, y, z), releasePaddle(), setShown(v), setOwnArms(v), holdIn(group, x, y, z), release(), sway(t, walk, phase) }
 export function makeHands(char) {
   const mk = () => { const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: HAND_COLOR.white })); m.scale.setScalar(HAND_R); m.castShadow = true; return m; };
   const paddle = mk(), off = mk();
@@ -58,7 +58,11 @@ export function makeHands(char) {
   const upd = () => { paddle.visible = off.visible = shown && !own; };
   const api = {
     paddle, off, rest: OFF_REST.clone(), holding: null,
-    syncPaddle() { paddle.position.set(0, 0.035, char.handle.position.z); },
+    syncPaddle() { if (!api.paddleHeld) paddle.position.set(0, 0.035, char.handle.position.z); },
+    // 탁구채 손을 다른 물건에 붙이기 (낚싯대 릴 손잡이 등) — 탁구채는 부르는 쪽이 숨김
+    paddleHeld: null,
+    gripPaddleIn(group, x, y, z) { group.add(paddle); paddle.position.set(x, y, z); api.paddleHeld = group; },
+    releasePaddle() { if (api.paddleHeld) { char.arm.add(paddle); api.paddleHeld = null; } api.syncPaddle(); },
     // 낚시 중·김제빵 바게트 등 탁구채를 숨길 때 같이 숨김
     setShown(v) { shown = v; upd(); },
     // 팔·날개가 있는 옷(곰 인형탈·곰젤리·병아리·펭귄)이면 숨김 (사용자 확정 12/1)
