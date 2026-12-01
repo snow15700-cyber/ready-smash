@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>드림팀 칭호 시안</title>
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet" />
+<style>
+  /* 🤝 다 같이 목표 보상 칭호 [드림팀] 시안 — 보통 칭호(남색 알약)와 다르게 빛나게. 고른 뒤 지움 */
+  :root { --navy: #3d3b5c; --cream: #fff3c4; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Jua, sans-serif; background: #f4efe4; color: #2b2a33; padding: 16px; }
+  h1 { font-size: 22px; margin: 4px 0 4px; }
+  .sub { color: #7a7266; margin: 0 0 16px; font-size: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
+  .card { background: #fff; border-radius: 18px; padding: 14px; box-shadow: 0 4px 14px rgba(60,40,10,.08); }
+  .card h2 { margin: 0 0 4px; font-size: 18px; }
+  .card p { margin: 0 0 10px; font-size: 13px; color: #7a7266; }
+
+  /* 광장 장면 흉내: 하늘·잔디 + 캐릭터 두 명(왼쪽 = 보통 칭호, 오른쪽 = 드림팀) */
+  .scene { position: relative; height: 210px; border-radius: 14px; overflow: hidden;
+    background: linear-gradient(#bfe6ff 0 58%, #9fd57d 58% 100%); display: flex; justify-content: space-around; align-items: flex-end; padding-bottom: 14px; }
+  .who { display: flex; flex-direction: column; align-items: center; }
+  .tag { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-bottom: 44px; }
+  .name { font-size: 17px; color: #fff; background: rgba(43,42,51,.55); padding: 2px 14px; border-radius: 999px; }
+  .body { width: 42px; height: 58px; border-radius: 21px 21px 12px 12px; background: #ff8a3d; position: relative; }
+  .body::before { content: ''; position: absolute; left: 4px; top: -34px; width: 34px; height: 34px; border-radius: 50%; background: #ffe0bd; }
+  .t { display: inline-block; white-space: nowrap; font-size: 13px; line-height: 1.5; padding: 1px 10px; border-radius: 999px; }
+  .t.normal { color: var(--cream); background: var(--navy); box-shadow: 0 2px 0 rgba(0,0,0,.15); }
+
+  /* 랭킹 줄 흉내 */
+  .rank { margin-top: 10px; background: #fbf7ef; border-radius: 12px; padding: 6px 10px; font-size: 14px; }
+  .rank li { list-style: none; display: flex; align-items: center; gap: 6px; padding: 4px 0; }
+  .rank ul { margin: 0; padding: 0; }
+  .rank .v { margin-left: auto; color: #7a7266; }
+  .rank .t { font-size: 11px; padding: 0 8px; }
+
+  /* ── A. 금빛 반짝 ── */
+  .t.A { position: relative; overflow: hidden; color: #5a3a00; font-weight: 700;
+    background: linear-gradient(180deg, #fff2a8, #ffc93c 55%, #f2a20c);
+    box-shadow: 0 0 0 1.5px #fff7d1 inset, 0 0 10px rgba(255,190,40,.85), 0 2px 0 #c77f00; }
+  .t.A::after { content: ''; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%;
+    background: linear-gradient(100deg, transparent, rgba(255,255,255,.95), transparent); animation: sweep 2.4s ease-in-out infinite; }
+  .spark { position: relative; }
+  .spark i { position: absolute; width: 8px; height: 8px; background: #fff8c0; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+    animation: twinkle 1.6s ease-in-out infinite; filter: drop-shadow(0 0 3px #ffd34d); }
+  .spark i:nth-child(1) { left: -9px; top: -5px; }
+  .spark i:nth-child(2) { right: -8px; top: 2px; animation-delay: .5s; width: 6px; height: 6px; }
+  .spark i:nth-child(3) { right: 12px; top: -9px; animation-delay: 1s; width: 7px; height: 7px; }
+  @keyframes sweep { 0%, 35% { left: -60%; } 75%, 100% { left: 130%; } }
+  @keyframes twinkle { 0%, 100% { transform: scale(.2) rotate(0); opacity: 0; } 50% { transform: scale(1) rotate(45deg); opacity: 1; } }
+
+  /* ── B. 무지개 흐름 ── */
+  .t.B { color: #fff; font-weight: 700; text-shadow: 0 1px 2px rgba(0,0,0,.35);
+    background: linear-gradient(90deg, #ff5e7e, #ff9a3d, #ffd23d, #4fd18b, #3db4ff, #9b6bff, #ff5e7e); background-size: 300% 100%;
+    animation: flow 4s linear infinite; box-shadow: 0 0 12px rgba(255,120,200,.55), 0 2px 0 rgba(0,0,0,.15); }
+  @keyframes flow { to { background-position: 300% 0; } }
+
+  /* ── C. 오로라 유리 (게임 UI '탁구 색 + 유리'에 맞춤) ── */
+  .t.C { color: #fff; font-weight: 700; text-shadow: 0 0 6px rgba(120,230,255,.9);
+    background: linear-gradient(135deg, rgba(61,59,92,.75), rgba(40,110,160,.75)); position: relative;
+    box-shadow: 0 0 0 1.5px rgba(150,240,255,.9) inset, 0 0 14px rgba(90,220,255,.8); animation: breathe 2.2s ease-in-out infinite; }
+  @keyframes breathe { 0%, 100% { box-shadow: 0 0 0 1.5px rgba(150,240,255,.9) inset, 0 0 6px rgba(90,220,255,.5); } 50% { box-shadow: 0 0 0 1.5px rgba(220,255,255,1) inset, 0 0 18px rgba(120,235,255,1), 0 0 28px rgba(170,120,255,.6); } }
+
+  /* ── D. 탁구공 팀 배지 (주황 + 하양, 🤝 붙음, 금테) ── */
+  .t.D { color: #fff; font-weight: 700; padding-left: 4px; display: inline-flex; align-items: center; gap: 4px;
+    background: linear-gradient(180deg, #ffa24a, #ff7a1f); box-shadow: 0 0 0 2px #ffd66b, 0 0 10px rgba(255,140,40,.8), 0 2px 0 #c45400; animation: pop 2.6s ease-in-out infinite; }
+  .t.D .em { background: #fff; border-radius: 50%; width: 1.35em; height: 1.35em; display: inline-grid; place-items: center; font-size: .85em; }
+  @keyframes pop { 0%, 80%, 100% { transform: scale(1); } 88% { transform: scale(1.12); } }
+
+  .note { margin-top: 18px; font-size: 13px; color: #7a7266; line-height: 1.6; }
+</style>
+</head>
+<body>
+  <h1>🤝 칭호 [드림팀] 시안</h1>
+  <p class="sub">각 칸 왼쪽 = 보통 칭호(지금 남색), 오른쪽 = 드림팀. 아래는 명예의 전당 줄. 모두 움직입니다.</p>
+  <div class="grid">
+    <div class="card"><h2>A. 금빛 반짝</h2><p>금색 알약 + 빛이 스윽 지나감 + 작은 별 반짝</p>
+      <div class="scene">
+        <div class="who"><div class="tag"><span class="t normal">탁구 신동</span><span class="name">민지</span></div><div class="body"></div></div>
+        <div class="who"><div class="tag"><span class="spark"><span class="t A">드림팀</span><i></i><i></i><i></i></span><span class="name">준호</span></div><div class="body" style="background:#4fa8ff"></div></div>
+      </div>
+      <div class="rank"><ul><li>🥇 <span class="spark"><span class="t A">드림팀</span><i></i><i></i><i></i></span> 준호<span class="v">24승</span></li><li>🥈 <span class="t normal">탁구 신동</span> 민지<span class="v">19승</span></li></ul></div>
+    </div>
+    <div class="card"><h2>B. 무지개 흐름</h2><p>여러 색이 천천히 흘러감 — 제일 눈에 띔</p>
+      <div class="scene">
+        <div class="who"><div class="tag"><span class="t normal">탁구 신동</span><span class="name">민지</span></div><div class="body"></div></div>
+        <div class="who"><div class="tag"><span class="t B">드림팀</span><span class="name">준호</span></div><div class="body" style="background:#4fa8ff"></div></div>
+      </div>
+      <div class="rank"><ul><li>🥇 <span class="t B">드림팀</span> 준호<span class="v">24승</span></li><li>🥈 <span class="t normal">탁구 신동</span> 민지<span class="v">19승</span></li></ul></div>
+    </div>
+    <div class="card"><h2>C. 오로라 유리</h2><p>남색 유리 + 하늘색 빛이 숨 쉬듯 — 지금 칭호와 같은 계열, 은은함</p>
+      <div class="scene">
+        <div class="who"><div class="tag"><span class="t normal">탁구 신동</span><span class="name">민지</span></div><div class="body"></div></div>
+        <div class="who"><div class="tag"><span class="t C">드림팀</span><span class="name">준호</span></div><div class="body" style="background:#4fa8ff"></div></div>
+      </div>
+      <div class="rank"><ul><li>🥇 <span class="t C">드림팀</span> 준호<span class="v">24승</span></li><li>🥈 <span class="t normal">탁구 신동</span> 민지<span class="v">19승</span></li></ul></div>
+    </div>
+    <div class="card"><h2>D. 탁구공 팀 배지</h2><p>탁구 주황 + 금테 + 🤝 동그라미, 가끔 톡 튐</p>
+      <div class="scene">
+        <div class="who"><div class="tag"><span class="t normal">탁구 신동</span><span class="name">민지</span></div><div class="body"></div></div>
+        <div class="who"><div class="tag"><span class="t D"><span class="em">🤝</span>드림팀</span><span class="name">준호</span></div><div class="body" style="background:#4fa8ff"></div></div>
+      </div>
+      <div class="rank"><ul><li>🥇 <span class="t D"><span class="em">🤝</span>드림팀</span> 준호<span class="v">24승</span></li><li>🥈 <span class="t normal">탁구 신동</span> 민지<span class="v">19승</span></li></ul></div>
+    </div>
+  </div>
+  <p class="note">※ 광장 머리 위 이름표는 실제로는 3D 그림이라, 고르신 모양을 거기에 맞게 다시 그립니다(움직임도 같게).</p>
+</body>
+</html>
