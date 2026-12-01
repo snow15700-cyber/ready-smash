@@ -1226,3 +1226,10 @@ body.is-test .lobby.plaza-on .pz-invite { top: 148px; }
   color: #fff; background: var(--hud-bg); border: 1px solid var(--hud-line); box-shadow: 0 4px 14px rgba(0,0,0,.2); opacity: .9; }
 #hud-snd:hover { opacity: 1; }
 .snd-btn.off { opacity: .75; }
+/* ⛶ 전체화면 단추 (src/ui/fullscreen.js · plaza.md 10-3 ②) */
+.pz-top .pz-full { padding: 0 12px; font-size: 17px; cursor: pointer; }
+/* 🔊 낚시 소리 안내 창 (src/ui/fishing.js soundCheck · plaza.md 10-3 ①) */
+.fish-snd { z-index: 60; }
+.fish-snd .howto { width: min(380px, 100%); text-align: center; }
+.fish-snd-sub { margin: 0; font-size: 15px; line-height: 1.55; }
+.fish-snd .fish-snd-no { background: transparent; color: #fff; opacity: .8; box-shadow: none; font-size: 14px; padding: 6px; }
