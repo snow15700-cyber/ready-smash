@@ -17,7 +17,7 @@
 | **게임 만들기 대원칙**(기획·디자인 전에 읽기) | `docs/dev/principles.md` |
 | 경기 규칙·조작·판정·찬스볼·동기화·WebRTC/TURN | `docs/dev/gameplay.md` |
 | 2v2·혼자 하기(김제빵)·휴대폰·관중석·응원 | `docs/dev/modes.md` |
-| 계정·전적·랭킹·코인·보안·업적·칭호·쉬는 시간 보너스 | `docs/dev/accounts.md` |
+| 계정·전적·랭킹·코인·보안·업적·칭호·쉬는 시간 보너스·🤝 다 같이 목표(주간 이벤트) | `docs/dev/accounts.md` |
 | 상점·꾸미기·탁구채·몸·머리·얼굴·세트·뽑기 연출 | `docs/dev/shop.md` |
 | 탁구공 / 탁구대 / 배경(경기장) | `balls.md` / `tables.md` / `arenas.md` |
 | 광장 로비(탁구대·김제빵·거품 관전·화면 전환·캠퍼스 디자인) | `docs/dev/plaza.md` |
