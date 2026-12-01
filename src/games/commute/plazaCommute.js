@@ -11,7 +11,7 @@ import { renderMe } from '../../ui/login.js';
 import { gotAch } from '../../ui/titles.js';
 import { ACH } from '../../achievements.js';
 import { CM_COURSES, CM_COURSE_NAME, cmDevOk } from './rules.js';
-import { PARKING } from '../../campusLayout.js';
+import { PARKING, toWorld } from '../../campusLayout.js';
 import { hud } from '../../ui/hud.js';
 import { esc } from '../../ui/state.js';
 import { playUI } from '../../audio.js';
@@ -85,6 +85,43 @@ function makeSign() {
     tex.needsUpdate = true;
   };
   return sp;
+}
+// 🚗 옥상 간판 '09시까지 출근하세요 · ▶ 누르면 바로 출발!' (12/1 사용자: 주차 빌딩을 누르면 게임이 열린다는 걸 더 알기 쉽게)
+//  · 옥상 앞쪽(광장 쪽)에 광장을 보고 서 있는 큰 판 — 광장 어디서든 보이게, 밤에도 밝게(MeshBasic). '▶' 알약은 살짝 숨쉬기
+//  · 간판을 눌러도 주차 빌딩을 누른 것과 같음 (PLAZA.spots parking 상자가 옥상 위 9.5m까지)
+let roof = null;
+function makeRoofSign() {
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 300;
+  const g = c.getContext('2d');
+  g.fillStyle = '#1b2440'; g.beginPath(); g.roundRect(8, 8, 1008, 284, 46); g.fill();
+  g.strokeStyle = '#ffc83d'; g.lineWidth = 12; g.stroke();
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = 'bold 96px Jua, sans-serif'; g.fillStyle = '#ffe08a';
+  g.fillText('🚗 09시까지 출근하세요', 512, 112, 960);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const grp = new THREE.Group();
+  const [wx, wz] = toWorld(PARKING, 0.3, 3.8); // 앞 기둥보다 조금 앞 (기둥에 안 가리게)
+  grp.position.set(wx, 5.95, wz); grp.rotation.y = PARKING.yaw; // 옥상 바닥(5.9) 바로 위 — 광장 카메라에서 안 잘리게 낮게
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(7.4, 2.17), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+  board.position.y = 1.15; grp.add(board);
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(7.4, 2.17), new THREE.MeshLambertMaterial({ color: 0x2b2a33 }));
+  back.position.set(0, 1.15, -0.02); back.rotation.y = Math.PI; grp.add(back);
+  // '▶ 누르면 바로 출발!' 알약 (따로 그려서 숨쉬기)
+  const pc = document.createElement('canvas');
+  pc.width = 640; pc.height = 120;
+  const pg = pc.getContext('2d');
+  pg.fillStyle = '#ff8a3d'; pg.beginPath(); pg.roundRect(6, 6, 628, 108, 54); pg.fill();
+  pg.strokeStyle = '#fff3dc'; pg.lineWidth = 6; pg.stroke();
+  pg.fillStyle = '#fff'; pg.font = 'bold 62px Jua, sans-serif'; pg.textAlign = 'center'; pg.textBaseline = 'middle';
+  pg.fillText('▶ 누르면 바로 출발!', 320, 63, 600);
+  const ptex = new THREE.CanvasTexture(pc);
+  ptex.colorSpace = THREE.SRGBColorSpace;
+  const pill = new THREE.Mesh(new THREE.PlaneGeometry(4.1, 0.77), new THREE.MeshBasicMaterial({ map: ptex, transparent: true }));
+  pill.position.set(0, 0.67, 0.03); grp.add(pill);
+  grp.userData.tick = (t) => { pill.scale.setScalar(1 + Math.sin(t * 4) * 0.05); };
+  return grp;
 }
 // 55 📦 이사 링크 (commute.md 6장 2-5 · 7장 ①): 옛 09시 사이트 '📦 이사하기' → /?cm_move=<옛 저장 데이터(JSON → UTF-8 → base64url)>
 //  · 주소에서 꺼내 이 탭에 보관(sessionStorage)하고 주소창에서는 지움 → 로그인한 채 광장이 보이면 **광장에서** 확인 창(아래 moveShow)
@@ -222,6 +259,8 @@ function frame() {
   const view = plazaApi.view;
   if (!view) return;
   if (!sign) { sign = makeSign(); view.root.add(sign); }
+  if (!roof) { roof = makeRoofSign(); view.root.add(roof); }
+  roof.userData.tick(performance.now() / 1000);
   let n = 0;
   const me = plazaApi.myId?.();
   for (const [id, p] of plazaApi.people?.() || []) if (id !== me && p.cm === 1) n++;
@@ -286,13 +325,4 @@ function onNews(m, p) {
   else if (rec) hud.toast(`⏰ ${p.nick}님 ${name} 무한모드 ${rec}초 신기록!`, 3200);
 }
 
-// 광장 왼쪽 아래 '"09시까지 출근하세요" 플레이' 바로가기도 주차 빌딩과 똑같이 덮개로 (11/29 사용자 요청)
-//  · 예전엔 /until09/로 그냥 넘어가서 탁구 계정과 안 이어진 '손님' 09시가 열렸음 (코인·차·반려동물·기록 없음)
-//  · 걸어가지 않고 그 자리에서 바로 열림. 덮개를 걷으면 원래 자리
-document.getElementById('lnk-until09')?.addEventListener('click', (e) => {
-  if (e.button || e.ctrlKey || e.metaKey || e.shiftKey) return; // 새 탭으로 열기는 그대로 둠
-  e.preventDefault();
-  go();
-});
-
-export const commuteDebug = { go, open, close, get playing() { return !!cover; }, get signN() { return signN; }, get sign() { return sign; } };
+export const commuteDebug = { get roof() { return roof; }, go, open, close, get playing() { return !!cover; }, get signN() { return signN; }, get sign() { return sign; } };

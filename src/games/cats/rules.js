@@ -40,12 +40,12 @@ const LINK_MAX = 9;
 const STAIR_TOP_Z = 32.8;
 const inStairLane = (x, z) => STAIRS.some((S) => x > S.x0 + 0.3 && x < S.x1 - 0.3 && z > STAIR_TOP_Z && z < S.z1 + 0.6);
 const catGround = (x, z) => inStairLane(x, z) || (onWood(x, z) && !STAIRS.some((S) => x > S.x0 - 0.3 && x < S.x1 + 0.3 && z < S.z1 + 0.3));
-// 낚시 게시판(서쪽 계단 위 풀밭, 데크 쪽을 봄) 자리
+// 낚시 게시판(서쪽 계단 위 풀밭, 광장 쪽을 봄 — 판이 동서로 김) 자리
 const FB = SPOTS.fishBoard;
 // 막히는 곳: 계단 옆구리·횟집·칠판·쉼터 상자 더미(쉼터 동쪽 끝)·낚시 게시판
 const blocked = (x, z) =>
   [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].some(([dx, dz]) => !catGround(x + dx, z + dz)) ||
-  (x < FB.x + 0.75 && z > FB.z - 2.1 && z < FB.z + 2.1) ||
+  (Math.abs(x - FB.x) < 2.1 && Math.abs(z - FB.z) < 0.75) ||
   (x > MARKET.x - MARKET.w / 2 - 0.3 && x < MARKET.x + MARKET.w / 2 + 0.3 && z < MARKET.z + MARKET.d / 2 + 0.3) ||
   (x > BOARD.x - BOARD.w / 2 - 0.3 && x < BOARD.x + BOARD.w / 2 + 0.3 && z > 43.4 && z < 44.4) ||
   (x > C.x1 - 1.6 && z < C.z0 + 1.6);
