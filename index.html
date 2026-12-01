@@ -205,8 +205,7 @@
     <!-- 광장 로비 (src/ui/plaza.js): 3D 광장 위에 이 버튼들 -->
     <div id="plaza-ui" class="plaza-ui">
       <div class="pz-top">
-        <span id="pz-count" class="pz-pill">👥 광장 1명</span>
-        <span id="pz-wx" class="pz-pill"></span>
+        <button id="pz-count" class="pz-pill" type="button">👥 광장 1명</button>
         <span id="mode-note" class="pz-pill hidden">🧪 로컬 테스트</span>
         <button id="pz-snd" class="pz-pill snd-btn" type="button">🔊</button>
       </div>
@@ -215,6 +214,8 @@
       <!-- ⑤ '○번 탁구대 2대2, 1명 구해요! [가기]' 띠 · 사람 누르면 초대하기 · 받은 초대 -->
       <div id="pz-call" class="pz-call hidden"></div>
       <div id="pz-pop" class="pz-pop hidden"></div>
+      <!-- '👥 광장 N명'을 누르면: 지금 광장에 있는 사람 목록 + [가기]·[초대] (plaza.md 5장) -->
+      <div id="pz-who" class="pz-who hidden"></div>
       <div id="pz-invite" class="pz-pop pz-invite hidden"></div>
       <!-- 경기장 거품 안 (plaza.md 16장): 점수·관전자 수·관중석에 앉기·응원 -->
       <div id="pz-bub" class="pz-bub hidden"></div>

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { addBox, canvasTex, seeded, std } from './arena-kit.js';
 import { buildMainHall } from './campusBuilding.js';
+import { floorMesh, pathMesh } from './campusFloor.js';
 import { closetShop, fameShop, gachaShop } from './campusShops.js';
 import { addLampGlow, makeDolphins, makeSea } from './campusFx.js';
 import { DECK, FOUNTAIN, KIM_SPOT, LAWNS, PARKING, PATHS, SEA_Y, SHOP_SPOTS, SPAWN, SPOTS, TABLE_SPOTS } from './campusLayout.js';
@@ -72,20 +73,6 @@ function lamp() {
   return g;
 }
 
-// ── 바닥: 큰 회색 돌판 (사진 1), 잔디는 네모
-function slabTex() {
-  const t = canvasTex(512, 512, (g) => {
-    const n = 8, s = 512 / n;
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-      const v = 150 + Math.floor(Math.random() * 30);
-      g.fillStyle = `rgb(${v - 8},${v - 2},${v + 6})`; g.fillRect(x * s, y * s, s, s);
-      g.strokeStyle = 'rgba(70,78,90,.45)'; g.lineWidth = 2; g.strokeRect(x * s + 1, y * s + 1, s - 2, s - 2);
-    }
-  });
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
-}
-
 export function buildCampus({ game = false } = {}) {
   GAME = game; rnd = seeded(2511); // 언제 지어도 같은 모습 (모든 PC가 같게)
   const root = new THREE.Group();
@@ -114,9 +101,7 @@ export function buildCampus({ game = false } = {}) {
   }
 
   // 광장 바닥 (회색 돌판)
-  const floorT = slabTex(); floorT.repeat.set(44 / 8, 44 / 8);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(45, 44), new THREE.MeshLambertMaterial({ map: floorT }));
-  floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, 11.5); floor.receiveShadow = true; root.add(floor);
+  root.add(floorMesh(45, 44, 0, 11.5)); // 막돌 화강석 (src/campusFloor.js, 12/1 사용자 참고 사진)
   // 눈이 오면 돌바닥에 쌓이는 하얀 판 (plazaSky가 투명도를 바꿈)
   const snowLayer = new THREE.Mesh(new THREE.PlaneGeometry(45, 44), new THREE.MeshLambertMaterial({ color: 0xf4f8fb, transparent: true, opacity: 0, depthWrite: false }));
   snowLayer.rotation.x = -Math.PI / 2; snowLayer.position.set(0, 0.015, 11.5); snowLayer.visible = false; snowLayer.receiveShadow = true; root.add(snowLayer);
@@ -128,8 +113,7 @@ export function buildCampus({ game = false } = {}) {
   }
   // 분수에서 구역으로 뻗는 길 (따뜻한 색 돌, 가장자리 줄)
   for (const [x0, z0, x1, z1] of PATHS) {
-    const pm = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshLambertMaterial({ color: 0xd9c3a0 }));
-    pm.rotation.x = -Math.PI / 2; pm.position.set((x0 + x1) / 2, 0.012, (z0 + z1) / 2); pm.receiveShadow = true; root.add(pm);
+    root.add(pathMesh([x0, z0, x1, z1], 0.012));
   }
   // 서쪽 밖 축구장 (사진 2, 줄무늬)
   const pitchT = canvasTex(256, 512, (g) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#4caf50' : '#5cbf5f'; g.fillRect(0, i * 64, 256, 64); } g.strokeStyle = '#fff'; g.lineWidth = 6; g.strokeRect(8, 8, 240, 496); g.beginPath(); g.moveTo(8, 256); g.lineTo(248, 256); g.stroke(); g.beginPath(); g.arc(128, 256, 40, 0, 7); g.stroke(); });
