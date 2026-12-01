@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { canvasTex, clockTex, std } from './arena-kit.js';
 import { bladeSign, box, cyl, F2, face, flat, FONT, glow, HW, lathe, litM, MAT, plate, propSpot, ROOF_Y, shell, SHOP_D, SHOP_W, signPlate, signTex, sphere, win, winGlass, withRepeat, Y1, Y2, YB } from './campusShops.js';
 import { drawFood } from './games/props/models.js';
+import { fountainPaveTex } from './campusFloor.js';
 
 const wood = (c = 0xb07a45) => std(c, { roughness: 0.75 });
 function plankTex(base = '#b98a5a', n = 8) {
@@ -66,15 +67,10 @@ export function fountain(anim) {
   const stone = stoneOf(1, 0xffffff, 8), stoneD = stoneOf(2, 0xd9d3c9, 8), stoneB = stoneOf(3, 0xeae6de, 1);
   let sd = 5;
   const rnd = () => ((sd = (sd * 9301 + 49297) % 233280) / 233280);
-  // 바닥 둘레 원형 포장 (짙은 회색 돌 + 흰 줄)
-  const ringTex = canvasTex(512, 512, (c) => {
-    c.fillStyle = '#8f949a'; c.fillRect(0, 0, 512, 512);
-    c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 3;
-    for (let r = 0; r < 4; r++) { c.beginPath(); c.arc(256, 256, 160 + r * 24, 0, 7); c.stroke(); }
-    for (let i = 0; i < 48; i++) { const a = (i / 48) * Math.PI * 2; c.beginPath(); c.moveTo(256 + Math.cos(a) * 160, 256 + Math.sin(a) * 160); c.lineTo(256 + Math.cos(a) * 256, 256 + Math.sin(a) * 256); c.stroke(); }
-  });
+  // 바닥 둘레 원형 포장: 광장 바닥과 같은 화강석을 동심원으로 (12/1 사용자, src/campusFloor.js)
+  const ringTex = fountainPaveTex(5.2);
   // 11/28: 분수에서 뻗는 길(campusMock.js PATHS, 높이 0.012)과 같은 높이라 겹쳐서 깜빡였음 → 조금 위 + 앞에 그리기(polygonOffset)
-  const pave = new THREE.Mesh(new THREE.CircleGeometry(5.2, 64), new THREE.MeshLambertMaterial({ map: ringTex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+  const pave = new THREE.Mesh(new THREE.CircleGeometry(5.2, 64), new THREE.MeshLambertMaterial({ map: ringTex.map, bumpMap: ringTex.bump, bumpScale: 1.2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
   pave.rotation.x = -Math.PI / 2; pave.position.y = 0.022; pave.receiveShadow = true; g.add(pave);
   // 둥글게 놓는 돌 블록 (바깥 = +z 쪽이 바깥)
   const ringBox = (w, h, d, m, r, y, a) => { const b = box(g, w, h, d, m, Math.cos(a) * r, y, Math.sin(a) * r); b.rotation.y = Math.PI / 2 - a; return b; };

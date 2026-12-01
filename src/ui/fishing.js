@@ -17,6 +17,9 @@ import { curScreen } from './screen.js';
 import { renderMe } from './login.js';
 import { $, IS_MOBILE, esc, world } from './state.js';
 import { paintSoundBtns } from './soundBtn.js';
+import { setVolLevel, volume } from '../volume.js';
+import { initAudio, playUI } from '../audio.js';
+import { watchIcons } from '../emojiIcons.js';
 
 const OTHERS_OP = 0.35; // 낚시하는 동안 다른 사람 반투명 (사용자 확정)
 const CHAT_KEEP = 6, CHAT_LIFE = 14; // 화면 옆 채팅: 최근 6줄, 14초
@@ -71,7 +74,7 @@ body.fishing-on #lobby > *:not(#fish-ui), body.fishing-on #lb-free, body.fishing
 document.head.appendChild(css);
 
 const startBtn = $('fish-start');
-$('fish-start').addEventListener('click', (e) => { e.stopPropagation(); start(); });
+$('fish-start').addEventListener('click', (e) => { e.stopPropagation(); soundCheck(start); });
 $('fish-stop').addEventListener('click', (e) => { e.stopPropagation(); stop(); });
 $('fish-dex').addEventListener('click', (e) => { e.stopPropagation(); if (F && !F.busy()) mod.openDex(); });
 $('fish-sync').addEventListener('click', (e) => { e.stopPropagation(); if (F && !F.busy()) mod.openSyncCal(); }); // 🎵 박자 맞추기 (fishing.md 18장) — 던지기 전·잡은 뒤에 언제든
@@ -118,6 +121,33 @@ const setArmFence = (v) => {
     o.material.needsUpdate = true;
   });
 };
+// 🔊 낚시 소리 안내 (plaza.md 10-3 ①, 사용자 확정 12/1): 낚시는 리듬(박자)을 들어야 잘 잡힘
+//  · 소리가 꺼져 있으면 '🎣 낚시하기'를 누를 때마다 큰 창: [🔊 소리 켜기](보통으로) / [그냥 할게요] → 어느 쪽이든 낚시 시작
+//  · 켜져 있으면 짧은 알림 '🔊 리듬을 들어 보세요'를 처음 3번만 (localStorage)
+const SND_TIP = 'smash-fish-sndtip';
+let sndBox = null;
+function soundCheck(go) {
+  if (on || loading || startBtn.disabled || sndBox) return;
+  if (volume() > 0) {
+    let n = 0;
+    try { n = +localStorage.getItem(SND_TIP) || 0; } catch {}
+    if (n < 3) { try { localStorage.setItem(SND_TIP, String(n + 1)); } catch {} toastHud.toast('🔊 리듬을 들어 보세요 · 박자에 맞춰 던지면 더 잘 잡혀요', 2600); }
+    go();
+    return;
+  }
+  sndBox = document.createElement('div');
+  sndBox.className = 'howto-pop gx fish-snd';
+  sndBox.innerHTML = `<div class="howto">
+    <b class="howto-title">🔇 소리가 꺼져 있어요</b>
+    <p class="fish-snd-sub">🔊 소리를 켜면 <b>리듬</b>이 들려요.<br>박자에 맞춰 던지면 더 잘 잡혀요!</p>
+    <button class="big fish-snd-on">🔊 소리 켜기</button>
+    <button class="fish-snd-no">그냥 할게요</button></div>`;
+  document.body.appendChild(sndBox); watchIcons(sndBox);
+  const done = () => { sndBox?.remove(); sndBox = null; go(); };
+  sndBox.addEventListener('pointerdown', (e) => e.stopPropagation());
+  sndBox.querySelector('.fish-snd-on').onclick = () => { initAudio(); setVolLevel(0); playUI('click'); toastHud.toast('🔊 소리를 켰어요 · 리듬을 들어 보세요', 2200); done(); };
+  sndBox.querySelector('.fish-snd-no').onclick = () => { playUI('click'); done(); };
+}
 async function start() {
   if (on || loading || startBtn.disabled) return;
   loading = true;

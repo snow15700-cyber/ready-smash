@@ -54,7 +54,6 @@ $('btn-sync').addEventListener('click', () => {
   import('../games/fishing/syncCal.js').then((m) => m.openSyncCal());
 });
 $('btn-howto').addEventListener('click', () => { playUI('click'); $('howto').classList.remove('hidden'); });
-$('lnk-until09').addEventListener('click', () => playUI('click'));
 const closeHowto = () => {
   $('howto').classList.add('hidden');
   try { localStorage.setItem(HOWTO_KEY, '1'); } catch { /* 무시 */ }
