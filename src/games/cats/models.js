@@ -2,7 +2,7 @@
 // 큰 머리 + 작은 몸, 큰 동그란 까만 눈 + 반짝이, ω 입, 볼터치, 굵은 테두리(물고기와 같음). 세로 동공·수염·긴 몸·가는 다리는 안 씀.
 // 모양은 하나, 털 무늬·눈 테·먹는 몸짓만 표(COATS)로 다름. meow = '야옹' 녹음 재생 빠르기 = 목소리 높이(audio.js playMeow). 앞 = +z, 바닥 = y 0, 키 약 0.8.
 // 뼈대 없이 몸·머리·꼬리·발 4개를 돌리고 옮겨서 자세를 만듦(김제빵과 같은 방식).
-// g.userData.anim(t, pose): pose = 'sit' | 'nod'(리듬에 까딱) | 'stand'(두리번) | 'walk' | 'loaf'(식빵) | 'belly'(배 보이고 zzz)
+// g.userData.anim(t, pose): pose = 'sit' | 'pet'(쓰다듬어 줄 때: 눈 감고 고개를 손에 비빔) | 'nod'(리듬에 까딱) | 'stand'(두리번) | 'walk' | 'loaf'(식빵) | 'belly'(배 보이고 zzz)
 import * as THREE from 'three';
 import { KIT } from '../fishing/models.js';
 import { BEAT } from '../fishing/beat.js';
@@ -188,6 +188,12 @@ function posePlay(P, t, pose, blink, C) {
     tail.rotation.y = 0.4 + Math.sin(t * 1.1) * 0.15;
     for (const e of eyes) e.scale.y = 0.1;
     zz.visible = true; zz.position.set(-0.05, 0.58 + Math.sin(t * 1.6) * 0.03, 0.3);
+  } else if (pose === 'pet') { // 쓰다듬기 (hands.md 5단계): 눈 감고 고개를 들어 손에 비비기 · 귀 살짝 눕힘 · 꼬리 천천히
+    head.position.y += breath * 0.004;
+    head.rotation.x = -0.22 + Math.sin(t * 5.2) * 0.06; head.rotation.z = Math.sin(t * 2.6) * 0.12;
+    for (const e of eyes) e.scale.y = 0.12; // 행복한 실눈
+    for (const e of P.ears) e.rotation.x = -0.35;
+    tail.rotation.x = -0.6; tail.rotation.y = Math.sin(t * 1.4) * 0.35;
   } else if (pose === 'tap') { // 잡은 물고기 툭툭 (앉아서 앞발 하나로)
     head.rotation.x = 0.25;
     paws[0].position.z += 0.07; paws[0].position.y += Math.max(0, Math.sin(t * 9)) * 0.07;

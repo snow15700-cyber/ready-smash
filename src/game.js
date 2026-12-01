@@ -674,7 +674,7 @@ export class Game {
 const handTmp = new Vector3();
 export function offHandPose(c, ballAt, k, now) {
   const h = c.hands;
-  if (!h || h.holding) return;
+  if (!h || h.holding || h.busy) return;
   if (ballAt) { handTmp.set(ballAt[0], ballAt[1] - 0.02 - HAND_R, ballAt[2]); c.body.worldToLocal(handTmp); }
   else { handTmp.copy(h.rest); handTmp.y += Math.sin(now * 2.2) * 0.008; }
   h.off.position.lerp(handTmp, k);

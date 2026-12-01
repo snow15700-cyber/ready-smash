@@ -8,11 +8,11 @@
 - **모양(사용자 확정 12/1, 시안 1번)**: 반지름 **4.5cm**(머리 16cm) · **흰색**(몸과 같은 `#f6f5f1`).
 - **팔 있는 옷은 손 숨기기**(사용자 확정 12/1): 곰 인형탈·곰젤리·병아리·펭귄 (`outfits.js OWN_ARMS` → 옷의 `ownArms`). 오리 튜브는 튜브 날개라 손 보임.
 - 가볍게: 구 모양 하나를 모두가 같이 쓰고(크기는 scale), 재질은 손마다 1개(탁구채 손은 탁구채처럼 흐려지게, 반대 손은 몸처럼).
-- 지금 손이 하는 일: 탁구채 쥐기(휘두르기 따라감) · 빈손 숨쉬기 살랑 · 광장 걸을 때 앞뒤로 · **서브 전 공 받치기**(공 바로 아래, 띄우면 천천히 제자리) · 음식 쥐고 한 입마다 입으로 · **낚싯대 양손**(탁구채 손 = 릴 손잡이 끝, 감으면 같이 돎 · 반대 손 = 손잡이 아래쪽, 나·남 모두) · 김제빵 바게트 들 때·횟집 사장님은 숨김.
+- 지금 손이 하는 일: 탁구채 쥐기(휘두르기 따라감) · 빈손 숨쉬기 살랑 · 광장 걸을 때 앞뒤로 · **서브 전 공 받치기**(공 바로 아래, 띄우면 천천히 제자리) · 음식 쥐고 한 입마다 입으로 · **낚싯대 양손**(탁구채 손 = 릴 손잡이 끝, 감으면 같이 돎 · 반대 손 = 손잡이 아래쪽, 나·남 모두) · **고양이 쓰다듬기**(머리 위에서 쓱쓱) · 김제빵 바게트 들 때·횟집 사장님은 숨김.
 
 ## 2. 코드
-- `src/hands.js` — `makeHands(char)`: `makeCharacter`(`scene.js`)가 모든 캐릭터에 붙임 → `char.hands = { paddle, off, rest, holding, paddleHeld, syncPaddle, gripPaddleIn(group,x,y,z), releasePaddle, setShown, setOwnArms, holdIn(group,x,y,z), release, sway(t, walk, phase) }`. 반대 손 자리 `OFF_REST`(광장 `setHold(true)`) · `OFF_MATCH`(경기 자세).
-- 쓰는 곳: `scene.js setOutfit`(팔 있는 옷 숨김)·`setHold`·`setOpacity`(탁구채 손 = 탁구채) · `game.js offHandPose`(서브 공 받치기) · `plaza.js`(걷기 `sway`) · `games/props/models.js holdFood`(음식 쥐기, 음식 자리 HOLD.A는 그대로) · `games/fishing/world.js makeRod`의 `grip(hands)`·`ungrip(hands)`(나 `session.js`, 남 `ui/fishing.js otherOf/dropOther`) · `plazaKim.js`·`campusPier.js`(숨김).
+- `src/hands.js` — `makeHands(char)`: `makeCharacter`(`scene.js`)가 모든 캐릭터에 붙임 → `char.hands = { paddle, off, rest, holding, paddleHeld, busy, syncPaddle, gripPaddleIn(group,x,y,z), releasePaddle, setShown, setOwnArms, holdIn(group,x,y,z), release, sway(t, walk, phase) }`. 반대 손 자리 `OFF_REST`(광장 `setHold(true)`) · `OFF_MATCH`(경기 자세).
+- 쓰는 곳: `scene.js setOutfit`(팔 있는 옷 숨김)·`setHold`·`setOpacity`(탁구채 손 = 탁구채) · `game.js offHandPose`(서브 공 받치기) · `plaza.js`(걷기 `sway`) · `games/props/models.js holdFood`(음식 쥐기, 음식 자리 HOLD.A는 그대로) · `games/fishing/world.js makeRod`의 `grip(hands)`·`ungrip(hands)`(나 `session.js`, 남 `ui/fishing.js otherOf/dropOther`) · `games/cats/plazaCats.js pet·petFrame`(쓰다듬기, `busy`로 빈손 살랑·서브 받치기를 잠깐 멈춤) · `plazaKim.js`·`campusPier.js`(숨김).
 - 시안용 `addHands(char, {size, color})`(손 모양만 바꿔 보기) · `HAND_SIZE`(S 4.5cm · M 5.8cm · L 7.2cm, 머리 16cm) · `HAND_COLOR`(흰색 · 연한 회색 · 옷 색 따라) · `outfitColor(char)`(보이는 가장 큰 옷 부품 색, 그림 재질은 그림 평균색).
 - 시안 `hands.html` + `src/hands-page.js` (주소 `?t=13` 시각 고정 · `?view=front` · `?pick=5` · `?body=bear` · `?big=3`).
 
@@ -21,7 +21,7 @@
 2. **탁구채 손 + 빈손**(12/1 test): 모든 캐릭터(`makeCharacter`). 빈손 살랑·걸을 때 앞뒤·서브 전 공 받치기 + 음식 쥐기(3단계 일부 미리).
 3. **음식 드는 손**: 쥐기·입으로는 2단계에서 됨(음식 자리 그대로). 남은 것: 음식마다 쥐는 자리 다듬기(핫도그·붕어빵 등), 앉아서 먹을 때 확인.
 4. **낚싯대 양손 + 릴 감기**(12/1 test): 낚싯대에 손을 붙여서 던지기·챔질·줄다리기 때 대를 따라 움직이고, 릴을 감으면 오른손이 돎.
-5. **고양이 쓰다듬기**(`cats.md`): 누르면 손이 고양이 머리 위로 쓱쓱.
+5. **고양이 쓰다듬기**(12/1 test): 고양이 말풍선 '✋ 쓰다듬기'(손님도) → 고양이 앞 0.75m까지 걸어가서 고양이를 봄 → 반대 손(음식을 들었으면 탁구채 손)이 머리 위로 → 2.5초 쓱쓱(이마↔뒤통수) · 고양이는 앉아서 나를 보고 실눈·고개 비비기(`models.js` 자세 'pet') · 💗 3~4개 · 끝나면 '냐아앙~' → 손 제자리, 고양이는 배회로. **내 화면에서만**, 하트 안 오름(cats.md 14-3). 걸어가 버리면 그만. 시간 `PET`(디버그 `__smash.cats.pet(id)`·`PET`).
 6. 나중: 승리 포즈 · 광장 손 흔들기 인사 · 장갑 꾸미기 아이템(상점).
 
 ## 4. 정할 것 / 조심할 것
@@ -29,7 +29,8 @@
 - 손이 생기면 아이템 목록 그림(`npm run thumbs`) 다시 찍기 — 손 단계가 끝나면 한 번에.
 
 ## 남은 일
-- 2·4단계 test(사용자 나중에 한 번에) → 3단계 음식별 쥐는 자리 → 5단계 쓰다듬기 → 목록 그림 다시 찍기.
+- 2·4·5단계 test(사용자 나중에 한 번에) → 3단계 음식별 쥐는 자리 → 목록 그림 다시 찍기.
+- 쓰다듬기를 남에게도 보이기·주인 알림('○○님이 치즈를 쓰다듬었어요 💕')은 `cats.md` 5단계에서(광장 채널 10초에 한 번).
 
 ## 안 하기로 한 것
 - 손 크기 보통·크게, 연한 회색·옷 색 따라(12/1 시안에서 1번 고름).

@@ -57,7 +57,7 @@ export function makeHands(char) {
   let shown = true, own = false;
   const upd = () => { paddle.visible = off.visible = shown && !own; };
   const api = {
-    paddle, off, rest: OFF_REST.clone(), holding: null,
+    paddle, off, rest: OFF_REST.clone(), holding: null, busy: false, // busy = 다른 곳(쓰다듬기 등)이 반대 손을 움직이는 중
     syncPaddle() { if (!api.paddleHeld) paddle.position.set(0, 0.035, char.handle.position.z); },
     // 탁구채 손을 다른 물건에 붙이기 (낚싯대 릴 손잡이 등) — 탁구채는 부르는 쪽이 숨김
     paddleHeld: null,
@@ -72,7 +72,7 @@ export function makeHands(char) {
     release() { if (api.holding) { char.body.add(off); api.holding = null; } off.position.copy(api.rest); },
     // 빈손: 숨쉬듯 살랑 + 걸을 때 앞뒤로 (walk 0~1, phase = 걸음 박자)
     sway(t, walk = 0, phase = 0) {
-      if (api.holding) return;
+      if (api.holding || api.busy) return;
       off.position.set(api.rest.x, api.rest.y + Math.sin(t * 2.2) * 0.01, api.rest.z + walk * Math.sin(phase) * 0.07);
     },
   };
