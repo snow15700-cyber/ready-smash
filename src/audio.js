@@ -770,6 +770,42 @@ export function playBell(vol = 1) {
   tick(out, t, 2200, 1.5, 0.12, 0.015); // 치는 순간 '딩'
 }
 
+// 🔀 랜덤 매칭 카운트다운 (modes.md 6장, 12/2 사용자 요청 — 레이싱 게임 시작 신호 느낌, 녹음 없이 합성)
+// 사용자가 준 참고 소리를 재 본 숫자: '삐' 3번은 1초 간격, 미(E5 ≈ 660Hz) + 아래 옥타브·배음 + 낮은 '둥', 0.25초 그대로 → 0.6초에 걸쳐 사라짐.
+// 마지막 'GO'는 한 옥타브 위 바닥음 + 시(B5 ≈ 990Hz)가 더해져 밝고, 0.4초 그대로 → 1초에 걸쳐 사라짐.
+// kind: found '매칭 성공!' 알림(띵-띠링) | beep 3·2·1 | go 출발
+function synthNote(dest, when, f, { type = 'sine', amp = 0.1, hold = 0.2, rel = 0.5, lp = 0 } = {}) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, when);
+  let last = o;
+  if (lp) { const b = ctx.createBiquadFilter(); b.type = 'lowpass'; b.frequency.value = lp; b.Q.value = 0.7; o.connect(b); last = b; }
+  g.gain.setValueAtTime(0, when);
+  g.gain.linearRampToValueAtTime(amp, when + 0.006);
+  g.gain.setValueAtTime(amp, when + hold);
+  g.gain.setTargetAtTime(0, when + hold, rel / 3);
+  last.connect(g).connect(dest); o.start(when); o.stop(when + hold + rel * 2 + 0.05);
+}
+export function playCountdown(kind = 'beep', when = null) {
+  if (!ctx) return;
+  const t = at(when == null ? null : when);
+  const out = chain(t, null, 0.5);
+  out.gain.value = 0.55;
+  const E5 = 659.25;
+  if (kind === 'found') {
+    [[E5, 0], [E5 * 1.5, 0.09], [E5 * 2, 0.18]].forEach(([f, d]) => synthNote(out, t + d, f, { type: 'triangle', amp: 0.09, hold: 0.05, rel: 0.35 }));
+  } else if (kind === 'go') {
+    synthNote(out, t, E5, { type: 'sawtooth', amp: 0.05, hold: 0.4, rel: 1.0, lp: 2400 });
+    synthNote(out, t, E5 * 1.5, { type: 'sawtooth', amp: 0.03, hold: 0.4, rel: 0.9, lp: 2600 }); // 시(B5) — 밝은 'GO'
+    synthNote(out, t, E5 / 4, { type: 'triangle', amp: 0.14, hold: 0.4, rel: 1.0 }); // 바닥음 (E3)
+    synthNote(out, t, E5 * 3, { type: 'sine', amp: 0.02, hold: 0.3, rel: 0.6 });
+    tick(out, t, 5200, 0.8, 0.05, 0.06); // 앞머리 '칙'
+  } else {
+    synthNote(out, t, E5, { type: 'square', amp: 0.045, hold: 0.22, rel: 0.6, lp: 2000 });
+    synthNote(out, t, E5 / 2, { type: 'sine', amp: 0.05, hold: 0.22, rel: 0.5 });
+    synthNote(out, t, E5 / 4, { type: 'triangle', amp: 0.1, hold: 0.18, rel: 0.4 }); // 낮은 '둥' (노트북 스피커에서도 들리게 E3)
+  }
+}
+
 // ── 뽑기 연출 소리 (src/gachaShow.js) ──
 // 길게 차오르는 음 (부드럽게 시작해서 사라짐)
 function swell(dest, when, f, dur, { type = 'sine', amp = 0.1, a = 0.01, f2 = null } = {}) {

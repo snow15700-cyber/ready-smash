@@ -2,12 +2,12 @@
 // 왼쪽 위에 늘 떠 있는 알약. 광장·낚시 중·09시 덮개 위에서도 보임(body에 바로 붙여서 광장 글자 숨기기와 상관없음).
 //  · 쉼: '🏓 랜덤 매칭' (휴대폰: '🔒 랜덤 매칭은 PC에서만')
 //  · 기다림: '🔍 0:42 · 취소' + 칩 [아무거나·1대1만·2대2만] + '기다리는 사람 1대1 N명 · 2대2 N명' (오래 기다려도 계속 흐름)
-//  · 성공: '🏓 매칭 성공!' + '하던 일을 마무리해 주세요' + 5·4·3·2·1 — 주황 테두리 깜박 (화면을 덮지 않고 왼쪽 위 작게)
-import { playUI } from '../audio.js';
+//  · 성공: '🏓 매칭 성공!' + '하던 일을 마무리해 주세요' 3초 → 3·2·1(1초씩, '삐') → GO → 이동 — 주황 테두리 깜박 (화면을 덮지 않고 왼쪽 위 작게)
+import { audioNow, playCountdown, playUI } from '../audio.js';
 import { IS_MOBILE } from './state.js';
 
 const PREFS = [['any', '아무거나'], ['1v1', '1대1만'], ['2v2', '2대2만']];
-export const rm = { st: 'idle', pref: 'any', since: 0, left: 0, wait: { '1v1': 0, '2v2': 0 }, found: null };
+export const rm = { st: 'idle', pref: 'any', since: 0, wait: { '1v1': 0, '2v2': 0 }, found: null };
 
 const css = document.createElement('style');
 css.textContent = `
@@ -38,6 +38,7 @@ body:not(.fishing-on):not(.cover-on):has(#lobby .howto-pop:not(.hidden), #pz-who
   background: rgba(28,38,66,.9); border: 3px solid #ff8a2a; animation: rmBlink .5s ease-in-out infinite alternate; backdrop-filter: blur(8px); }
 #rm .rm-hit .rm-n { width: 52px; height: 52px; flex: none; display: grid; place-items: center; border-radius: 50%; font-weight: 900; font-size: 30px; font-family: inherit;
   background: #f26b1d; box-shadow: inset 0 -3px 0 rgba(0,0,0,.18); }
+#rm .rm-hit .rm-n.ico { font-size: 26px; }
 #rm .rm-hit .rm-n span { display: inline-block; animation: rmPop .35s cubic-bezier(.3,1.6,.5,1); }
 #rm .rm-hit .rm-t1 { font-weight: 900; font-size: 19px; font-family: inherit; }
 #rm .rm-hit .rm-t2 { font-size: 14px; font-weight: 700; color: #ffc27a; margin-top: 2px; }
@@ -72,25 +73,41 @@ function render() {
       + `<div class="rm-who">기다리는 사람 · 1대1 <b>${rm.wait['1v1']}명</b> · 2대2 <b>${rm.wait['2v2']}명</b></div></div>`;
     return;
   }
-  const f = rm.found || {};
-  el.innerHTML = `<div class="rm-hit"><div class="rm-n"><span>${Math.max(1, Math.ceil(rm.left))}</span></div><div>`
+  const f = rm.found || {}, n = hitNum();
+  el.innerHTML = `<div class="rm-hit"><div class="rm-n${n === '🏓' ? ' ico' : ''}"><span>${n}</span></div><div>`
     + `<div class="rm-t1">🏓 매칭 성공!</div><div class="rm-t2">하던 일을 마무리해 주세요</div>`
     + `<div class="rm-t3">${f.t || 1}번 탁구대 · ${MODE_TXT[f.mode] || '1대1'}${f.vs ? ` · vs ${f.vs}` : ''} — 곧 이동해요</div></div></div>`;
 }
 
-let tick = 0, shownSec = -1;
+// 매칭 성공 뒤 시간표(12/2 사용자 확정): 0초 알림 → 3초 '3' → 4초 '2' → 5초 '1' → 6초 GO(이동). 참고 소리처럼 1초 간격
+export const HIT_WARN = 3, HIT_COUNT = 3, HIT_GO = HIT_WARN + HIT_COUNT, HIT_END = HIT_GO + 0.5;
+const hitEl = () => (performance.now() - rm.found.at) / 1000;
+function hitNum() {
+  const e = rm.found ? hitEl() : 0;
+  if (e < HIT_WARN) return '🏓';
+  if (e < HIT_GO) return String(HIT_COUNT - Math.floor(e - HIT_WARN));
+  return 'GO';
+}
+function hitStart(found) {
+  rm.st = 'hit'; rm.found = { ...found, at: performance.now() };
+  const t0 = audioNow(); // 소리는 처음에 한꺼번에 예약 → 탭이 뒤에 있어도 박자가 안 밀림
+  playCountdown('found', t0);
+  for (let i = 0; i < HIT_COUNT; i++) playCountdown('beep', t0 + HIT_WARN + i);
+  playCountdown('go', t0 + HIT_GO);
+  render();
+}
+
+let tick = 0, shownSec = -1, shownN = '';
 function loop() {
   if (rm.st === 'wait') {
     const s = Math.floor((performance.now() - rm.since) / 1000);
     if (s !== shownSec) { shownSec = s; const t = el.querySelector('.rm-time'); if (t) t.textContent = mmss(s); }
-  } else if (rm.st === 'hit') {
-    const before = Math.ceil(rm.left);
-    rm.left = Math.max(0, (rm.found.until - performance.now()) / 1000);
-    if (Math.ceil(rm.left) !== before) { if (rm.left > 0) { playUI('click'); render(); } else done(); }
+  } else if (rm.st === 'hit' && !rm.found.frozen) {
+    if (hitEl() >= HIT_END) done();
+    else { const n = hitNum(); if (n !== shownN) { shownN = n; render(); } }
   }
-  tick = requestAnimationFrame(loop);
 }
-tick = requestAnimationFrame(loop);
+tick = setInterval(loop, 50); // rAF 말고 타이머: 탭이 뒤에 있어도(느리게라도) 넘어감
 
 const DEMO = new URLSearchParams(location.search).has('rmdemo'); // 1단계 시험용: 주소 끝 ?rmdemo=1 → 누르고 5초 뒤 '매칭 성공!' (진짜 매칭은 2단계)
 function start() {
@@ -125,8 +142,12 @@ render();
 export const rmDebug = {
   rm,
   demo(st = 'hit', o = {}) {
-    if (st === 'wait') { rm.st = 'wait'; rm.since = performance.now() - (o.sec ?? 42) * 1000; rm.wait = { '1v1': o.w1 ?? 1, '2v2': o.w2 ?? 2 }; if (o.freeze) cancelAnimationFrame(tick); }
-    else if (st === 'hit') { rm.st = 'hit'; rm.found = { t: o.t ?? 2, mode: o.mode ?? '1v1', vs: o.vs ?? '김철수', until: performance.now() + (o.left ?? 5) * 1000 }; rm.left = o.left ?? 5; playUI('click'); if (o.freeze) cancelAnimationFrame(tick); }
+    if (st === 'wait') { rm.st = 'wait'; rm.since = performance.now() - (o.sec ?? 42) * 1000; rm.wait = { '1v1': o.w1 ?? 1, '2v2': o.w2 ?? 2 }; if (o.freeze) clearInterval(tick); }
+    else if (st === 'hit') { // o.el: 성공 뒤 몇 초인 모습으로 (스크린샷용, freeze와 같이)
+      hitStart({ t: o.t ?? 2, mode: o.mode ?? '1v1', vs: o.vs ?? '김철수' });
+      if (o.el != null) rm.found.at = performance.now() - o.el * 1000;
+      if (o.freeze) rm.found.frozen = true;
+    }
     else rm.st = 'idle';
     render();
   },
