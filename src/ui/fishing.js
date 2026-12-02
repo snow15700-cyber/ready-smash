@@ -394,7 +394,12 @@ function frame(now, p, walking) {
   othersFrame(now, lastFrameT ? Math.min(0.1, now - lastFrameT) : 0.016); lastFrameT = now; // 계단·선착장에서는 낚싯대 (나·다른 사람)
   pierBubbles(now, p);
   if (!on) return;
-  if (curScreen !== 'lobby' || plazaApi.seat()) { stop(); return; }
+  if (curScreen !== 'lobby' || plazaApi.seat()) {
+    const lost = F.S.mode === 'fight' && !!plazaApi.seat(); // 🔀 랜덤 매칭 GO로 탁구대에 섬 (줄다리기 중이었으면 물고기를 놓아줌)
+    stop();
+    if (plazaApi.seat()) toastHud.toast(lost ? '🔀 랜덤 매칭으로 탁구대에 왔어요 · 물고기는 놓아줬어요' : '🔀 랜덤 매칭으로 탁구대에 왔어요', 2600);
+    return;
+  }
   const rdt = lastT ? Math.min(0.05, now - lastT) : 0.016;
   lastT = now;
   F.frame(rdt);

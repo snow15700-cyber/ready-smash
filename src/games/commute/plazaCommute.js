@@ -38,7 +38,7 @@ function open() {
   plazaApi.sendInfo?.(); // 다른 사람에게 '출근 중'
   if (account.loggedIn) commuteMe(); // 09시가 뜨기 전에 차·반려동물·오늘 코인을 미리 (2-2)
 }
-function close() {
+function close(msg = '🏓 광장으로 돌아왔어요') {
   if (!cover) return;
   const c = cover;
   cover = null;
@@ -46,11 +46,11 @@ function close() {
   c.style.opacity = '0';
   setTimeout(() => c.remove(), 350);
   plazaApi.sendInfo?.();
-  hud.toast('🏓 광장으로 돌아왔어요', 1400);
+  hud.toast(msg, msg.length > 14 ? 2600 : 1400);
   if (achLater.length) { const n = achLater.splice(0); setTimeout(() => gotAch({ status: 'ok', new: n }), 900); } // 덮개 동안 깬 업적은 광장에서 '🏅 업적 달성!'
 }
 addEventListener('message', (e) => {
-  if (e.origin === location.origin && e.data?.smash === 'until09-back') close();
+  if (e.origin === location.origin && e.data?.smash === 'until09-back') close(e.data.why === 'rm' ? '🔀 랜덤 매칭으로 탁구대에 왔어요 · 출근길은 기록 없이 끝났어요' : undefined); // why 'rm' = 랜덤 매칭 GO (ui/plaza.js rmPlace)
 });
 function go() {
   if (cover) return;

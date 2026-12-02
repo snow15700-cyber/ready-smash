@@ -710,6 +710,7 @@ function renderPanel(st) {
   const btn = busyNow ? '<button class="big" data-pzt="ready" disabled>🏓 곧 시작해요…</button>'
     : pz.rdy ? '<button class="big on" data-pzt="ready">✅ 준비 완료 <small>누르면 취소</small></button>'
     : `<button class="big" data-pzt="ready">${r ? '🔁 한 판 더' : '✋ 준비'}</button>`;
+  const sideBtn = busyNow ? '' : addons().map((a) => a.afterBtn?.(st, !!r) || '').join(''); // 큰 버튼 옆 (🔀 다시 랜덤, ui/randomMatch.js)
   // ⑤ 사람 구하기 · 김제빵 부르기
   let extra = '';
   if (!busyNow && !st.busy && st.n < 4) {
@@ -726,7 +727,7 @@ function renderPanel(st) {
   if (st.kim) extra += '<small class="pzt-kimtip">🤖 김제빵이 한 자리를 채웠어요 · 전적엔 안 남고 코인은 보통 2대2와 같아요</small>';
   if (!busyNow) for (const a of addons()) extra += a.panelExtra?.(st) || ''; // 🔀 랜덤으로 모으기 (ui/randomMatch.js) — 버튼은 data-pzt="ad:<id>:<키>"
   const html = `<div class="pzt-head"><b>${ic('table')} ${st.t + 1}번 탁구대</b><span class="pzt-mode">${label}${st.host?.me ? ` · ${ic('crown')} 내가 방장 (내 배경으로 경기)` : ''}</span><button class="small" data-pzt="leave">내려오기</button></div>`
-    + `<div class="pzt-seats">${side(0)}<i class="pzt-vs">VS</i>${side(1)}</div>${res}${btn}${extra ? `<div class="pzt-extra">${extra}</div>` : ''}<p class="pzt-tip">${tip}</p>`;
+    + `<div class="pzt-seats">${side(0)}<i class="pzt-vs">VS</i>${side(1)}</div>${res}${sideBtn ? `<div class="pzt-btns">${btn}${sideBtn}</div>` : btn}${extra ? `<div class="pzt-extra">${extra}</div>` : ''}<p class="pzt-tip">${tip}</p>`;
   if (html === pz.panelKey) return;
   pz.panelKey = html;
   el.innerHTML = html;
@@ -1018,7 +1019,7 @@ Object.assign(plazaApi, {
   walkTo, pos: () => posAt(pz.myW, Date.now()), walkNear, boardNote, boardX: BOARD_X,
   // 🔀 랜덤 매칭 (ui/randomMatch.js)
   tables: () => Array.from({ length: NT }, (_, t) => tableState(t)), connected: () => !!pz.link, busy: () => !!room || !!game, unseat,
-  place: rmPlace, inGame: () => !!room?.inGame, table: tableState, renderTables: () => renderTables(true),
+  place: rmPlace, inGame: () => !!room?.inGame, after: () => !!pz.after, resetCam: () => view.resetCam(true), table: tableState, renderTables: () => renderTables(true),
   // 🔀 탁구대에서 모으기가 끝나면 서 있던 사람은 바로 준비 완료 (다 모이면 바로 시작)
   isReady: () => !!pz.rdy,
   setReady: () => { if (!pz.seat || room || pz.rdy) return; pz.rdy = true; pz.lastAct = Date.now(); view.put(myFig()); sendInfo(); renderTables(true); },
@@ -1026,7 +1027,7 @@ Object.assign(plazaApi, {
 // 🔀 랜덤 매칭 GO: 예약된 자리로 순간이동 + 준비 완료 (하던 낚시·09시·창은 닫힘 — 낚시는 자리가 생기면 저절로 멈춤, ui/fishing.js)
 function rmPlace(seat) {
   if (room || game || curScreen === 'login') return false;
-  if (document.body.classList.contains('cover-on')) postMessage({ smash: 'until09-back' }, location.origin); // 09시 덮개 닫기 (games/commute/plazaCommute.js)
+  if (document.body.classList.contains('cover-on')) postMessage({ smash: 'until09-back', why: 'rm' }, location.origin); // 09시 덮개 닫기 (games/commute/plazaCommute.js)
   if (curScreen === 'dress' || curScreen === 'rank') closeWindow();
   if (bubbleSeated()) setSeated(false);
   $('pz-pop').classList.add('hidden'); $('pz-invite').classList.add('hidden'); closePhrases();

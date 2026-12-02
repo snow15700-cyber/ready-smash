@@ -653,7 +653,7 @@ export function createPlazaView(world, handlers) {
     get focusP() { return focus.p; },
     showMarker(x, z) { marker.position.set(x, (PLAZA.heightAt?.(x, z) || 0) + 0.03, z); marker.visible = true; markerT = performance.now() / 1000; },
     // 카메라를 내 캐릭터 뒤로 바로 (처음 들어올 때)
-    resetCam() { cam.init = false; cam.manual = false; },
+    resetCam(cut = false) { cam.init = false; cam.manual = false; if (cut) blend.t = 1; }, // cut: 낚시 등에서 이어 오던 카메라 움직임도 끊음 (랜덤 매칭 순간이동)
     // 지금 카메라 모습(위치·방향·화각)에서 출발해 dur초 동안 3인칭 카메라로 부드럽게 넘어감
     //  pos·look = 출발 카메라 자리·보는 점 (월드), 캐릭터 둘레를 돌며 넘어감(orbitBlend)
     blendFrom(pos, look, fov, dur = 1) { blend.pos.copy(pos); blend.look.copy(look); blend.fov = fov; blend.dur = dur; blend.t = 0; },

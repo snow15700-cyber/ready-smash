@@ -1,7 +1,7 @@
 // 🔀 랜덤 매칭 (docs/dev/modes.md 6장, 12/2 사용자 확정) — 1단계: 버튼·칩·알림 모습 · 2단계: 대기열·순간이동 · ③' 짝 정하기 새로 짜기
 // 왼쪽 위에 늘 떠 있는 알약. 광장·낚시 중·09시 덮개 위에서도 보임(body에 바로 붙여서 광장 글자 숨기기와 상관없음).
 //  · 쉼: '🏓 랜덤 매칭' (휴대폰: '🔒 랜덤 매칭은 PC에서만')
-//  · 기다림: '🔍 0:42 · 취소' + 칩 [아무거나·1대1 선호·2대2 선호] + 넓혀지는 때 안내 + '기다리는 사람 1대1 N명 · 2대2 N명' (오래 기다려도 계속 흐름)
+//  · 기다림: '🔍 0:42 · 취소' + 칩 [아무거나·1대1 선호·2대2 선호] + 넓혀지는 때 안내('선호'만) + '현재 대기열 N명' (오래 기다려도 계속 흐름)
 //  · 성공: '🏓 매칭 성공!' + '하던 일을 마무리해 주세요' 3초 → 3·2·1(1초씩, '삐') → GO → 이동 — 주황 테두리 깜박 (화면을 덮지 않고 왼쪽 위 작게)
 // 따로 서버 없이 광장 채널로 (서버는 실력 숫자만, SQL 62):
 //  · 기다리는 사람은 광장 상태 메시지에 rq: {p: 고른 것, at: 줄 선 시각, k: 지금 OK인 것(1대1 1 · 2대2 2), h: 탭이 뒤에 있음}
@@ -29,7 +29,7 @@ const PLACE_WAIT = 15000; // 순간이동하고 이만큼 경기가 안 시작�
 const NT = PLAZA.tables.length;
 // rsv: 예약된 자리 {t, s, at} (성공 ~ GO) · at: 줄 선 시각(Date.now, 다른 PC와 비교) · placed: 순간이동한 때 {t, at}
 // ok: 지금 받아들일 수 있는 것 (OK1 | OK2, ui/rmRules.js okNow)
-export const rm = { st: 'idle', pref: 'any', since: 0, at: 0, wait: { '1v1': 0, '2v2': 0 }, found: null, rsv: null, placed: null, lastAct: 0, ok: 0, home: null, regather: null };
+export const rm = { st: 'idle', pref: 'any', since: 0, at: 0, wait: 0, found: null, rsv: null, placed: null, lastAct: 0, ok: 0, home: null, regather: null };
 // home: { t } = 내 탁구대로 사람 모으는 중 (방장만)
 
 const css = document.createElement('style');
@@ -86,7 +86,7 @@ document.body.appendChild(el);
 
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const MODE_TXT = { '1v1': '1대1', '2v2': '2대2' };
-const whoTxt = () => `기다리는 사람 · 1대1 <b>${rm.wait['1v1']}명</b> · 2대2 <b>${rm.wait['2v2']}명</b>`;
+const whoTxt = () => `현재 대기열 <b>${rm.wait}명</b>`; // 나 포함 (사용자 12/2: 1대1·2대2로 나누지 않음)
 // '선호'·'아무거나'가 언제 넓혀지나 — '1분이 지나면 2대2도 잡혀요' → 지나면 '이제 2대2도 잡혀요'
 function hintTxt() {
   const w = nextWiden(rm.pref);
@@ -183,15 +183,28 @@ function requeue(msg) {
   render(); plazaApi.sendInfo?.();
 }
 // GO: 예약된 자리로 순간이동 (ui/plaza.js rmPlace — 낚시·09시·창은 닫힘, 준비 완료)
+// 화면이 잠깐 어두워졌다 탁구대 앞에서 밝아짐 (사용자 12/2 — 툭 바뀌지 않게, 낚시 카메라가 되돌아가는 움직임과 안 섞이게)
+const fadeEl = Object.assign(document.createElement('div'), { id: 'rm-fade' });
+fadeEl.style.cssText = 'position:fixed;inset:0;z-index:300;background:#0b1020;opacity:0;pointer-events:none;transition:opacity .22s ease-in';
+document.body.appendChild(fadeEl);
+const FADE_IN = 220, FADE_HOLD = 160;
 function done() {
   if (!matchOk()) { requeue('같이 칠 사람이 다른 매칭으로 가서 다시 랜덤 매칭을 기다려요'); return; }
   const r = rm.rsv;
-  rm.st = 'idle'; rm.found = null; rm.rsv = null;
-  if (r) {
+  if (!r) { rm.st = 'idle'; rm.found = null; rm.rsv = null; render(); plazaApi.sendInfo?.(); return; }
+  rm.st = 'go'; // 어두워지는 동안에도 예약은 그대로 보임 (다른 PC의 이동 전 확인)
+  fadeEl.style.transition = 'opacity .22s ease-in'; fadeEl.style.opacity = '1';
+  setTimeout(() => {
+    rm.st = 'idle'; rm.found = null; rm.rsv = null;
+    render();
     if (plazaApi.place?.(r)) rm.placed = { t: r.t, at: Date.now() };
     else hud.toast('경기 중이라 매칭된 탁구대로 가지 못했어요', 2600);
-  }
-  render(); plazaApi.sendInfo?.();
+    plazaApi.sendInfo?.();
+    setTimeout(() => { // 그사이 낚시가 멈추며 걸어 둔 카메라 되돌리기를 끊고 탁구대 뒤 카메라로
+      plazaApi.resetCam?.();
+      fadeEl.style.transition = 'opacity .4s ease-out'; fadeEl.style.opacity = '0';
+    }, FADE_HOLD);
+  }, FADE_IN);
 }
 
 // ───── 대기열 · 짝 정하기 (규칙은 ui/rmRules.js) ─────
@@ -229,10 +242,9 @@ function queue() {
   return q.sort(byAt);
 }
 function countWait(q = queue()) {
-  q = q.filter((x) => !x.only);
-  const w = { '1v1': q.filter((x) => x.ok & OK1).length, '2v2': q.filter((x) => x.ok & OK2).length };
-  if (w['1v1'] === rm.wait['1v1'] && w['2v2'] === rm.wait['2v2']) return;
-  rm.wait = w;
+  const n = q.filter((x) => !x.only).length;
+  if (n === rm.wait) return;
+  rm.wait = n;
   const b = el.querySelector('.rm-who');
   if (b) b.innerHTML = whoTxt();
 }
@@ -344,13 +356,13 @@ function blinkTitle() {
 registerAddon({
   id: 'randomMatch',
   key: 'rq', // 광장 상태 메시지의 칸 이름 (바꾸지 않기)
-  state: () => (rm.st === 'wait' ? { p: rm.pref, at: rm.at, k: rm.ok, ...(document.hidden ? { h: 1 } : {}), ...(rm.home ? { g: 1 } : {}) } : rm.st === 'hit' && rm.rsv ? { r: rm.rsv } : null),
+  state: () => (rm.st === 'wait' ? { p: rm.pref, at: rm.at, k: rm.ok, ...(document.hidden ? { h: 1 } : {}), ...(rm.home ? { g: 1 } : {}) } : (rm.st === 'hit' || rm.st === 'go') && rm.rsv ? { r: rm.rsv } : null),
   clean: cleanRq,
   msgKind: 'rmm',
   onMsg: onMatchMsg,
-  reserve: (p) => (p ? p.rq?.r ?? null : rm.st === 'hit' ? rm.rsv : null), // 예약된 자리 (ui/plaza.js tableState)
+  reserve: (p) => (p ? p.rq?.r ?? null : rm.st === 'hit' || rm.st === 'go' ? rm.rsv : null), // 예약된 자리 (ui/plaza.js tableState)
   beforeSit: () => {
-    if (rm.st === 'hit') return '🔀 곧 매칭된 탁구대로 이동해요';
+    if (rm.st === 'hit' || rm.st === 'go') return '🔀 곧 매칭된 탁구대로 이동해요';
     if (rm.st === 'wait') stop(rm.home ? '자리를 옮겨서 랜덤으로 모으기를 껐어요' : '탁구대에 직접 서서 랜덤 매칭을 껐어요');
     return '';
   },
@@ -365,7 +377,10 @@ registerAddon({
     }
     return gatheringAt(st) ? `<small class="pzt-kimtip">🔀 방장이 랜덤으로 ${4 - st.n}명 더 모으는 중 · 다 모이면 바로 시작해요</small>` : '';
   },
+  // 경기 끝 자리 판: '🔁 한 판 더' 옆에 '🔀 다시 랜덤' → 탁구대에서 내려와 바로 랜덤 매칭
+  afterBtn: (st, after) => (after && !IS_MOBILE && rm.st === 'idle' ? '<button class="big rm-again" data-pzt="ad:randomMatch:again">🔀 다시 랜덤</button>' : ''),
   panelClick: (k, st) => {
+    if (k === 'again') { if (rm.st === 'idle') { plazaApi.unseat?.(); start(); } return; }
     if (k !== 'gather' || !st?.host?.me) return;
     if (rm.home) stop(); else if (rm.st === 'idle') startGather(st.t);
   },
@@ -467,7 +482,7 @@ render();
 export const rmDebug = {
   rm, decide, skill, recent, queue, matchOk, // 점검용 (짝 정하기를 바로 한 번 · 실력 바꾸기)
   demo(st = 'hit', o = {}) {
-    if (st === 'wait') { rm.st = 'wait'; rm.since = performance.now() - (o.sec ?? 42) * 1000; rm.wait = { '1v1': o.w1 ?? 1, '2v2': o.w2 ?? 2 }; if (o.freeze) clearInterval(tick); }
+    if (st === 'wait') { rm.st = 'wait'; rm.since = performance.now() - (o.sec ?? 42) * 1000; rm.wait = o.n ?? 3; if (o.freeze) clearInterval(tick); }
     else if (st === 'hit') { // o.el: 성공 뒤 몇 초인 모습으로 (스크린샷용, freeze와 같이)
       hitStart({ t: o.t ?? 2, mode: o.mode ?? '1v1', vs: o.vs ?? '김철수' });
       if (o.el != null) rm.found.at = performance.now() - o.el * 1000;
