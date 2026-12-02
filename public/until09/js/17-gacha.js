@@ -167,7 +167,7 @@ function revealGacha(idx, isNew) {
         if (navigator.vibrate) try { navigator.vibrate([40, 30, 80]); } catch (e) {}
     } else {
         ttRing.material.color.set(0x60a5fa);
-        document.getElementById('gachaMsg').innerHTML = `<span class="text-sky-300 font-bold">이미 보유한 차량이에요 · <b class="text-yellow-300">🪙 ${GACHA_REFUND}</b> 돌려받았어요</span>`;
+        document.getElementById('gachaMsg').innerHTML = `<span class="text-sky-300 font-bold">이미 보유한 차량이에요 · <b class="text-yellow-300"><i class="coin-dot"></i> ${GACHA_REFUND}</b> 돌려받았어요</span>`;
         playGachaSound();
     }
     renderOwned(isNew ? idx : -1);

@@ -321,7 +321,12 @@ function updateNickUI() {
 
 function showToast(msg) {
     const toast = document.getElementById('toastMsg');
-    toast.textContent = msg;
+    // 🪙 → 탁구 코인 동그라미(.coin-dot, 탁구 게임과 같은 모양). 나머지 글자는 그대로 글자로
+    toast.textContent = '';
+    String(msg).split('🪙').forEach((part, i) => {
+        if (i) { const c = document.createElement('i'); c.className = 'coin-dot'; toast.append(c); }
+        toast.append(part);
+    });
     toast.classList.add('show');
     setTimeout(() => toast.classList.remove('show'), 2000);
 }

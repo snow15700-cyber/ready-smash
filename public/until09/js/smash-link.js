@@ -146,7 +146,7 @@
         S.fin.then(x => {
             if (!x || (x.status !== 'ok' && x.status !== 'done')) { show('받지 못했어요 (연결 확인)'); return; }
             if (x.status === 'ok' && x.capped && !x.coins) show(`오늘 한도(${x.day_max})를 다 받았어요`, 'text-amber-300');
-            else show(`+${x.coins} 🪙${x.day_max ? ` <span class="text-gray-400 font-normal">(오늘 ${x.day_coins}/${x.day_max})</span>` : ''}`, 'text-yellow-300');
+            else show(`+${x.coins} <i class="coin-dot"></i>${x.day_max ? ` <span class="text-gray-400 font-normal">(오늘 ${x.day_coins}/${x.day_max})</span>` : ''}`, 'text-yellow-300');
             if (x.day_max && S.me) S.me.day = { coins: x.day_coins, cap: x.day_max };
             pill();
         }).catch(() => show('받지 못했어요 (연결 확인)'));

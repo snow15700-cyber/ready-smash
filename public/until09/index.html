@@ -115,14 +115,15 @@
     <!-- 1. 로비 화면 (시네마틱: 3D 장면이 배경, 위엔 상단 바, 아래엔 접이식 패널) -->
     <div id="lobbyScreen">
         <div class="lb-top">
-            <span class="lb-pill"><svg class="ic gold" aria-hidden="true"><use href="#i-coins"/></svg> <b id="lobbyCredit">0</b></span>
+            <span class="lb-pill"><i class="coin-dot" aria-hidden="true"></i> <b id="lobbyCredit">0</b></span>
             <button type="button" onclick="openNickname(false)" class="lb-pill lb-nick"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg> <span id="nickLabel">닉네임 설정</span></button>
             <span class="lb-spacer"></span>
             <button type="button" id="hiModeBtn" onclick="toggleHiMode()" class="lb-pill lb-hi on"><svg class="ic" aria-hidden="true"><use href="#i-sparkles"/></svg> 고사양 ON</button>
             <button type="button" id="newsBtn" onclick="openUpdates()" class="lb-pill lb-news" aria-label="업데이트 소식"><svg class="ic big" aria-hidden="true"><use href="#i-scroll-text"/></svg><i class="lb-newtag">NEW</i></button>
             <button type="button" onclick="openRanking()" class="lb-pill lb-rank" aria-label="랭킹"><svg class="ic big" aria-hidden="true"><use href="#i-trophy"/></svg></button>
         </div>
-        <div class="lb-logo"><span id="lobbyTitle">09시까지 출근하세요</span><small id="lobbyWho">출근길 · 김부장이 기다려요</small><small class="lb-makers">만든 사람 · HINT 2조<br>김창명 · 김홍기 · 박소희 · 신재현 · 정인채 · 홍의성</small><small id="lobbyPetTime" class="lb-pettime"></small><small id="smashWho" class="lb-smash"></small><a href="/" class="lb-ext" onclick="if (window.parent !== window) { parent.postMessage({ smash: 'until09-back' }, location.origin); return false; }">🏓 광장으로 돌아가기</a></div>
+        <div class="lb-logo"><span id="lobbyTitle">09시까지 출근하세요</span><small id="lobbyWho">출근길 · 김부장이 기다려요</small><small id="lobbyPetTime" class="lb-pettime"></small></div>
+        <a href="/" class="lb-back" onclick="if (window.parent !== window) { parent.postMessage({ smash: 'until09-back' }, location.origin); return false; }"><span aria-hidden="true">←</span> 🏓 광장으로</a>
         <div class="lb-fade" id="lobbyFade"></div>
         <div class="lb-sheet open" id="lobbySheet">
             <button type="button" class="lb-handle" id="lobbyHandle" onclick="toggleLobbySheet()" aria-label="패널 접기/펼치기" aria-expanded="true"><span></span></button>

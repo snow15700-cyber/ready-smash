@@ -5,7 +5,7 @@
    1. 데이터 구조 및 로컬 스토리지 관리
    ========================================== */
 const CAR_DB = [
-    { id: 'roadster', name: '기본 로드스터', model: 'roadster', color: 0xd97706, desc: '크레딧 획득 20% 증가', ability: 'CREDIT_BONUS' },
+    { id: 'roadster', name: '기본 로드스터', model: 'roadster', color: 0xd97706, desc: '탁구 코인 20% 더', ability: 'CREDIT_BONUS' },
     { id: 'suv', name: '튼튼한 SUV', model: 'santafe', color: 0x1d4ed8, desc: '충돌 1회 방어 (쉴드)', ability: 'SHIELD' },
     { id: 'light', name: '경량 해치백', model: 'pony', color: 0x10b981, desc: '점프 1회 추가 (총 3회)', ability: 'EXTRA_JUMP' },
     { id: 'drift', name: '드리프트 머신', model: 'sonata', color: 0x8b5cf6, desc: '좌우 이동 속도 3배', ability: 'FAST_MOVE' },
