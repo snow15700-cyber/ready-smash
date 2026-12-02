@@ -13,20 +13,46 @@ import { PIER } from './campusLayout.js';
 
 const q = (new URLSearchParams(location.search).get('look') || '').toUpperCase();
 const FORCED = q.length === 1 && 'ABCD'.includes(q);
-const LITE_KEY = 'smash-lite-look'; // 느려서 B로 내려간 브라우저 (지우면 다시 C부터)
-let saved = null; try { saved = localStorage.getItem(LITE_KEY); } catch {}
+const LITE_KEY = 'smash-lite-look'; // (예전) 느려서 B로 내려간 브라우저 — 이제는 아래 smash-lite-step으로 (읽기만)
+const STEP_KEY = 'smash-lite-step'; // 느려서 몇 단계까지 가볍게 했는지 (0~4, 지우면 다시 처음 모습부터)
+const lq = new URLSearchParams(location.search).get('lite');
+const LITE_FORCED = lq != null && /^[0-4]$/.test(lq); // ?lite=0~4 로 고정 (시험용, 이때는 저절로 안 내려감)
+let saved = 0;
+if (lq === '0') try { localStorage.removeItem(STEP_KEY); localStorage.removeItem(LITE_KEY); } catch {} // ?lite=0 = 기억 지우기 (다음부터 처음 모습에서 다시 잼)
+try { saved = Math.min(4, Math.max(0, parseInt(localStorage.getItem(STEP_KEY), 10) || (localStorage.getItem(LITE_KEY) === '1' ? 1 : 0))); } catch {}
+// 가볍게 단계 (optimization.md 프레임 드랍 6-④): 0 처음 모습 · 1 분위기 C→B · 2 화면 선명도 ¾ · 3 그림자 2048→1024 · 4 화면 선명도 1
+export const lite = { step: LITE_FORCED ? +lq : saved };
 // 0=A 1=B 2=C 3=D. 처음 정한 값(재질·시간대 값을 이걸로 지음). 느려서 내려가면 look.level만 1로 (마무리 그리기·구석 그늘 끔)
-export const LOOK = FORCED ? 'ABCD'.indexOf(q) : saved === '1' ? 1 : 2;
+export const LOOK = FORCED ? 'ABCD'.indexOf(q) : lite.step >= 1 ? 1 : 2;
 export const look = { level: LOOK };
 // 구석 그늘 세기 (모든 재질이 같이 씀). plazaSky가 시간대(pp)에 맞춰 바꿈
 export const AO = { value: 0 };
 
-// ───── 느리면 저절로 B로 (유리 지킴이 main.js glassGuard와 같은 방식) ─────
-// 마무리 그리기가 켜진 동안 2초씩 프레임을 재서, 두 번 연달아 40fps 아래면 B로 내리고 이 브라우저에 기억
+// 화면 선명도(픽셀 비율): 보통 화면 배율(최대 2). 2단계부터 ¾ (1보다는 안 낮춤), 4단계는 1
+export function pxRatio() {
+  const base = Math.min(window.devicePixelRatio || 1, 2);
+  if (base <= 1 || lite.step < 2) return base;
+  return lite.step >= 4 ? 1 : Math.max(1, base * 0.75);
+}
+// 해 그림자 그림 크기
+export const shadowSize = () => (lite.step >= 3 ? 1024 : 2048);
+// 지금 단계를 화면에 바로 적용 (선명도·그림자. 분위기는 look.level을 plazaSky가 매 프레임 봄)
+function applyLite(world) {
+  const r = world.renderer;
+  if (r.getPixelRatio() !== pxRatio()) r.setPixelRatio(pxRatio());
+  const sun = world.scene.children.find((o) => o.isDirectionalLight);
+  const n = shadowSize();
+  if (sun && sun.shadow.mapSize.x !== n) { sun.shadow.mapSize.setScalar(n); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+}
+
+// ───── 느리면 저절로 가볍게 (유리 지킴이 main.js glassGuard와 같은 방식, optimization.md 프레임 드랍 6-④) ─────
+// 광장(낚시 포함)이 보이는 동안 2초씩 프레임을 재서, 두 번 연달아 50fps 아래면 한 단계 내리고 이 브라우저에 기억.
+// 내린 뒤 다시 재서 또 느리면 다음 단계. 바뀌는 것이 없는 단계(예: 화면 배율 1인 PC의 선명도)는 건너뜀
 const G = { t0: 0, n: 0, last: 0, on0: 0, slow: 0 };
-export function lookGuard(now) {
-  if (FORCED || look.level < 2) return;
-  if (now - G.last > 1.5) { G.t0 = 0; G.n = 0; G.on0 = now; } // 처음·탭 다녀옴·광장 밖에 있다 옴 → 다시 (아주 느린 PC도 재지게 1.5초)
+const SLOW_FPS = 50;
+export function liteGuard(now, world) {
+  if (LITE_FORCED || lite.step >= 4) return;
+  if (now - G.last > 1.5) { G.t0 = 0; G.n = 0; G.on0 = now; G.slow = 0; } // 처음·탭 다녀옴·광장 밖에 있다 옴 → 다시 (아주 느린 PC도 재지게 1.5초)
   G.last = now;
   if (now - G.on0 < 3) return; // 막 켜진 직후(셰이더 준비)는 빼고
   if (!G.t0) { G.t0 = now; G.n = 0; return; }
@@ -34,12 +60,18 @@ export function lookGuard(now) {
   if (now - G.t0 < 2) return;
   const fps = G.n / (now - G.t0);
   G.t0 = now; G.n = 0;
-  G.slow = fps < 40 ? G.slow + 1 : 0;
-  if (G.slow >= 2) {
-    look.level = 1; AO.value = 0;
-    try { localStorage.setItem(LITE_KEY, '1'); } catch {}
-    console.info('[광장 분위기] 느려서 B로 내림 (fps ' + fps.toFixed(0) + ')');
+  G.slow = fps < SLOW_FPS ? G.slow + 1 : 0;
+  if (G.slow < 2) return;
+  G.slow = 0; G.t0 = 0; G.on0 = now; // 내린 뒤 3초 쉬고 다시 잼
+  while (lite.step < 4) {
+    const before = [look.level, pxRatio(), shadowSize()].join();
+    lite.step++;
+    if (lite.step === 1 && !FORCED && look.level >= 2) { look.level = 1; AO.value = 0; }
+    if ([look.level, pxRatio(), shadowSize()].join() !== before) break;
   }
+  applyLite(world);
+  try { localStorage.setItem(STEP_KEY, String(lite.step)); } catch {}
+  console.info(`[가볍게] 느려서 ${lite.step}단계로 (fps ${fps.toFixed(0)})`);
 }
 
 // ───── 흉내 낸 구석 그늘 (C·D): 서 있는 면(벽·기둥·나무 밑동)의 땅에 가까운 부분을 조금 어둡게 ─────

@@ -9,7 +9,7 @@ import { createCrowd } from './crowd.js';
 import { makeTable } from './tables.js';
 import { buildPlaza } from './arena-plaza.js';
 import { bakeArena } from './arena-bake.js';
-import { addGroundAO } from './plazaLook.js';
+import { addGroundAO, pxRatio, shadowSize } from './plazaLook.js';
 import { addShadowProxies } from './plazaShadow.js';
 import { makeHands, OFF_REST, OFF_MATCH } from './hands.js';
 import { GOLD_TITLE_TEXT } from './achievements.js';
@@ -118,9 +118,12 @@ function disposeArena(root) {
   });
 }
 
+// 금빛 이름표 다시 그리기 몫 (그리기 한 번마다 2개까지, setTag)
+const goldBudget = { frame: -1, n: 0 }, goldV = new THREE.Vector3();
+
 export function createWorld(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(pxRatio()); // 느린 PC는 저절로 낮춤 (plazaLook.js liteGuard)
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -135,7 +138,7 @@ export function createWorld(canvas) {
   const sun = new THREE.DirectionalLight('#fff1dc', 1.6);
   sun.position.set(-3, 8, 4);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.setScalar(shadowSize()); // 2048, 느린 PC는 1024 (plazaLook.js liteGuard)
   Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 20 });
   sun.shadow.bias = -0.0005;
   scene.add(sun);
@@ -430,6 +433,7 @@ export function createWorld(canvas) {
 
   function resize() {
     const w = window.innerWidth, h = window.innerHeight;
+    if (renderer.getPixelRatio() !== pxRatio()) renderer.setPixelRatio(pxRatio()); // 화면 확대·다른 모니터로 옮김
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -905,13 +909,20 @@ export function makeCharacter(paddleColor) {
       group.add(tag);
     }
     tag.visible = true;
-    // 금빛 칭호(🤝 [드림팀] 등)는 빛줄기·별이 움직이므로 그려질 때 1초에 15번만 다시 그림 (보통 칭호는 한 번만)
+    // 금빛 칭호(🤝 [드림팀] 등)는 빛줄기·별이 움직이므로 그려질 때만 다시 그림 (보통 칭호는 한 번만)
+    // 사람이 많을 때 가볍게 (optimization.md 프레임 드랍 6-①): 가까우면(8m 안) 1초에 5번, 멀면 1초에 2번,
+    // 한 번 그리는 화면에서 금빛 이름표는 2개까지만 다시 그림 (여럿이 같은 프레임에 몰리지 않게 — 나머지는 다음 프레임에)
     const gold = !!title && GOLD_TITLE_TEXT.has(title);
     tag.userData.draw = () => drawTag(tag, text, on, title, gold, performance.now() / 1000);
     tag.userData.gold = gold;
-    tag.onBeforeRender = gold ? () => {
+    tag.onBeforeRender = gold ? (r, s, cam) => {
       const t = performance.now();
-      if (t - (tag.userData.drawnAt || 0) < 66) return;
+      const gap = tag.getWorldPosition(goldV).distanceToSquared(cam.position) < 64 ? 200 : 500;
+      if (t - (tag.userData.drawnAt || 0) < gap) return;
+      const fr = r.info.render.frame;
+      if (fr !== goldBudget.frame) { goldBudget.frame = fr; goldBudget.n = 2; }
+      if (goldBudget.n <= 0) return;
+      goldBudget.n--;
       tag.userData.drawnAt = t;
       tag.userData.draw();
     } : () => {};
