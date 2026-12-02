@@ -39,7 +39,15 @@ const SAY_GAP = 2; // 한 사람 2초에 한 번
 const TRACK_GAP = 250; // 명단 정보 고치기 최소 간격(ms): 마구 클릭해도 서버에 몰리지 않게 (마지막 클릭은 꼭 보냄)
 const AFK_MS = 60000; // 탁구대에 서서 1분 동안 아무것도 안 하면 자리 비움 (plaza.md 2장)
 // 🔀 랜덤으로 사람 모으는 탁구대는 2분 (콘센트 longAfk)
-const afkMs = () => (pz.seat && addons().some((a) => a.longAfk?.(pz.seat.t)) ? AFK_MS * 2 : AFK_MS);
+// 🔀 랜덤 매칭으로 내 탁구대에 사람을 모으는 방장은 자리 비움 없음 (콘센트 noAfk — 랜덤 매칭 쪽 2분 규칙이 먼저 끝냄, 사용자 12/3)
+const afkMs = () => (!pz.seat ? AFK_MS : addons().some((a) => a.noAfk?.(pz.seat.t)) ? Infinity : addons().some((a) => a.longAfk?.(pz.seat.t)) ? AFK_MS * 2 : AFK_MS);
+// 탁구대에서 내려와 2.5m 옆(탁구대 긴 쪽 바깥)으로 걸어 나옴 — 자리 동그라미 위에 그대로 서 있으면 자리를 차지한 것처럼 보여서 (사용자 12/2·12/3)
+function stepOff() {
+  const s = pz.seat;
+  if (!s) return;
+  const tb = PLAZA.tables[s.t], [x, z] = tb.seats[s.s];
+  walkTo([x, z + Math.sign(z - tb.z) * 2.5]); // walkTo가 내려오기도 함
+}
 const AFK_WARN = 15000; // 마지막 15초는 '곧 자리 비움' 알림
 const READY_HOLD = 0.4; // 모두 준비를 이만큼(초) 계속 보면 경기 채널로 (명단이 막 바뀌는 순간에 들어가지 않게)
 // 정해진 채팅 문구 (plaza.md 6장, 사용자가 바꿀 수 있음). 보내는 건 번호만
@@ -874,7 +882,7 @@ export function plazaFrame(now) {
     sendInfo();
   }
   // 자리 비움 (1분)
-  if (pz.seat && !room && Date.now() - pz.lastAct > afkMs()) { const m = afkMs() / 60000; unseat(); hud.toast(`${m}분 동안 아무것도 안 해서 탁구대에서 내려왔어요`, 2800); }
+  if (pz.seat && !room && Date.now() - pz.lastAct > afkMs()) { const m = afkMs() / 60000; stepOff(); hud.toast(`${m}분 동안 아무것도 안 해서 탁구대에서 내려왔어요`, 2800); }
   // 꾸미기에서 배경·탁구대·탁구공을 입어 보러 들어가고 나올 때: 툭 바뀌지 않게 살짝 밝아지며
   const apv = arenaPreview();
   if (apv !== pz.apv) { pz.apv = apv; world.renderer.domElement.animate?.([{ opacity: 0.15 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' }); }
@@ -1019,13 +1027,7 @@ Object.assign(plazaApi, {
   walkTo, pos: () => posAt(pz.myW, Date.now()), walkNear, boardNote, boardX: BOARD_X,
   // 🔀 랜덤 매칭 (ui/randomMatch.js)
   tables: () => Array.from({ length: NT }, (_, t) => tableState(t)), connected: () => !!pz.link, busy: () => !!room || !!game, unseat,
-  // 🔀 다시 랜덤 등: 탁구대에서 내려와 2.5m 옆으로 걸어 나옴 (자리 동그라미 위에 그대로 서 있으면 자리를 차지한 것처럼 보여서, 사용자 12/2)
-  stepOff: () => {
-    const s = pz.seat;
-    if (!s) return;
-    const tb = PLAZA.tables[s.t], [x, z] = tb.seats[s.s];
-    walkTo([x, z + Math.sign(z - tb.z) * 2.5]); // 탁구대 옆쪽(긴 쪽과 나란히) 바깥으로 — walkTo가 내려오기도 함
-  },
+  stepOff, // 🔀 다시 랜덤 등: 탁구대에서 내려와 2.5m 옆으로
   place: rmPlace, inGame: () => !!room?.inGame, after: () => !!pz.after, resetCam: () => view.resetCam(true), table: tableState, renderTables: () => renderTables(true),
   // 🔀 탁구대에서 모으기가 끝나면 서 있던 사람은 바로 준비 완료 (다 모이면 바로 시작)
   isReady: () => !!pz.rdy,

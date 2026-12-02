@@ -16,6 +16,7 @@
 //   hidden()      광장이 안 보일 때(경기·랭킹·꾸미기 창 등) 매 프레임
 //   panelExtra(st)   탁구대 자리 판 아래 줄에 붙일 HTML (st = 내 탁구대 tableState). 버튼은 data-pzt="ad:<id>:<키>" → panelClick(키, st)
 //   longAfk(t)    true면 그 탁구대 자리 비움이 2분 (기본 1분)
+//   noAfk(t)      true면 내가 그 탁구대에서 자리 비움으로 내려오지 않음
 //   roomEnd(r, why)  경기 채널(ui/room.js)이 끝나고 광장으로 돌아왔을 때 (why: 'end'·'gone'·'quit'·'timeout'·'error')
 const list = [];
 export function registerAddon(def) {

@@ -158,6 +158,15 @@ function start(quiet = false) {
   countWait(); render(); plazaApi.sendInfo?.();
   if (DEMO) { const at = rm.since; setTimeout(() => { if (rm.st === 'wait' && rm.since === at) rmDebug.demo('hit'); }, 5000); }
 }
+// 왼쪽 위 '🏓 랜덤 매칭': 탁구대에 서 있으면 — 방장은 '🔀 랜덤으로 모으기'와 같음 · 아니면 걸어 나와서 줄 섬 (사용자 12/3)
+function goBtn() {
+  const seat = plazaApi.seat?.();
+  if (!seat) { start(); return; }
+  const st = plazaApi.table?.(seat.t);
+  if (st?.host?.me && st.n < 4 && !st.kim && !st.rsv && !st.busy && !st.soon) { startGather(seat.t); return; }
+  plazaApi.stepOff?.();
+  start();
+}
 // 🏓 내 탁구대로 사람 모으기 (방장만, 자리 판 버튼)
 function startGather(t) {
   rm.home = { t };
@@ -385,6 +394,7 @@ registerAddon({
     if (rm.home) stop(); else if (rm.st === 'idle') startGather(st.t);
   },
   longAfk: (t) => !!gatheringAt(plazaApi.table?.(t)), // 모으는 탁구대는 자리 비움 2분
+  noAfk: (t) => rm.st !== 'idle' && rm.home?.t === t, // 모으는 방장 자신은 자리 비움 없음 (기다리는 건 자리를 비운 게 아님 — 2분 움직임 없으면 랜덤 매칭이 먼저 끔)
   // 랜덤으로 온 판이 '상대와 연결하지 못했어요'(ui/room.js timeout)로 끝나면 바로 다시 줄 섬
   roomEnd: (r, why) => {
     const rg = rm.regather;
@@ -460,7 +470,7 @@ for (const ev of ['pointerdown', 'keydown', 'wheel']) addEventListener(ev, () =>
 el.addEventListener('click', (e) => {
   e.stopPropagation();
   const a = e.target.closest('[data-a]')?.dataset.a, p = e.target.closest('[data-p]')?.dataset.p;
-  if (a === 'go') start();
+  if (a === 'go') goBtn();
   else if (a === 'stop') stop();
   else if (p) { rm.pref = p; rm.ok = okNow(p, waited()); playUI('click'); render(); plazaApi.sendInfo?.(); }
 });
