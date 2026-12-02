@@ -61,7 +61,7 @@ export function boardsFrame(now) {
   // 전광판: 🤝 다 같이 목표 (제목 · 🎣·🚗 게이지 두 줄 · 보상과 함께한 사람)
   if (!objs.board) return;
   const d = goal.data, wk = d?.week;
-  const bk = wk ? JSON.stringify([wk.id, d.fish, d.runs, d.people, d.done, d.ended]) : d ? 'none' : 'wait';
+  const bk = wk ? JSON.stringify([wk.id, d.fish, d.runs, d.people, d.done, d.ended, wk.approved]) : d ? 'none' : 'wait';
   if (bk === boardKey) return;
   boardKey = bk;
   swapMap(objs.board, canvasTex(1024, 384, (g, w, h) => {
@@ -92,7 +92,8 @@ export function boardsFrame(now) {
     g.fillStyle = 'rgba(255,138,61,.6)'; g.fillRect(60, h - 104, w - 120, 3);
     const title = ACH[wk.title]?.title || '';
     g.fillStyle = '#ffd6a0'; g.font = FONT(40);
-    g.fillText(`🎁 무료 뽑기 ${wk.pulls}회 + 칭호 [${title}] · 함께한 사람 ${d.people}명`, w / 2, h - 52, w - 60);
+    const wait = d.done && wk.approved === false; // 60: 달성했지만 운영자 허락 전
+    g.fillText(wait ? `🎁 보상은 곧 나눠 드려요 · 함께한 사람 ${d.people}명` : `🎁 무료 뽑기 ${wk.pulls}회 + 칭호 [${title}] · 함께한 사람 ${d.people}명`, w / 2, h - 52, w - 60);
   }));
 }
 // 점검·디버그용

@@ -234,7 +234,7 @@ function localAchMatch(p, a, now, grant) {
 // 59 🤝 다 같이 목표 (supabase/59_team_goal.sql과 같은 규칙): 그 주의 물고기·10초 넘는 09시 판을 세고, 채운 주에 거든 사람에게 무료 뽑기 + 칭호
 function goalWeeks(db, now) {
   db.goalStart ||= {};
-  return GOAL_WEEKS.map((w) => ({ ...w, start: w.start ?? (db.goalStart[w.id] ||= now) })); // 시작 = 가짜 서버가 처음 부른 때
+  return GOAL_WEEKS.map((w) => ({ ...w, start: w.start ?? (db.goalStart[w.id] ||= now), approved: w.approved !== false || !!db.goalOk?.[w.id] })); // 시작 = 가짜 서버가 처음 부른 때
 }
 function goalCount(db, w) {
   const f = (db.fishLog || []).filter((l) => l.at >= w.start && l.at < w.end);
@@ -242,7 +242,7 @@ function goalCount(db, w) {
   return { fish: f.length, runs: r.length, ids: new Set([...f, ...r].map((x) => x.pid)) };
 }
 const goalDone = (c, w) => c.fish >= w.fishGoal && c.runs >= w.runGoal;
-const weekJson = (w) => ({ id: w.id, starts_at: new Date(w.start).toISOString(), ends_at: new Date(w.end).toISOString(), fish_goal: w.fishGoal, run_goal: w.runGoal, run_secs: w.runSecs, pulls: w.pulls, title: w.title });
+const weekJson = (w) => ({ id: w.id, starts_at: new Date(w.start).toISOString(), ends_at: new Date(w.end).toISOString(), fish_goal: w.fishGoal, run_goal: w.runGoal, run_secs: w.runSecs, pulls: w.pulls, title: w.title, approved: w.approved });
 function localGoal(fn, a, p, db, now, pj) {
   const weeks = goalWeeks(db, now);
   db.goalGot ||= {};
@@ -252,7 +252,7 @@ function localGoal(fn, a, p, db, now, pj) {
       || weeks.filter((x) => x.end <= now).sort((x, y) => y.end - x.end)[0];
     if (!w) return { status: 'ok', week: null, now: new Date(now).toISOString() };
     const c = goalCount(db, w);
-    const todo = p ? weeks.filter((x) => x.start <= now && !got(x)).filter((x) => { const k = goalCount(db, x); return k.ids.has(p.id) && goalDone(k, x); })
+    const todo = p ? weeks.filter((x) => x.start <= now && x.approved && !got(x)).filter((x) => { const k = goalCount(db, x); return k.ids.has(p.id) && goalDone(k, x); })
       .map((x) => ({ week: x.id, pulls: x.pulls, title: x.title })) : [];
     return { status: 'ok', now: new Date(now).toISOString(), week: weekJson(w), fish: c.fish, runs: c.runs, people: c.ids.size, done: goalDone(c, w),
       ended: w.end <= now, me: p ? { in: c.ids.has(p.id), got: got(w) } : null, todo };
@@ -264,6 +264,7 @@ function localGoal(fn, a, p, db, now, pj) {
   const c = goalCount(db, w);
   if (!goalDone(c, w)) return { status: 'not_done' };
   if (!c.ids.has(p.id)) return { status: 'not_in' };
+  if (!w.approved) return { status: 'wait' }; // 60
   if (got(w)) return { status: 'already' };
   (db.goalGot[w.id] ||= {})[p.id] = now;
   p.free = (p.free ?? 50) + w.pulls;

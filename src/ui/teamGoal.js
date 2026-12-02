@@ -36,7 +36,8 @@ function afterLoad() {
   const k = `smash-goal-done-${d.week.id}`;
   if (d.done && !d.ended && !store.get(k)) {
     store.set(k, '1');
-    if (!d.todo?.length) { hud.toast(`🎉 다 같이 목표 달성! 함께한 ${d.people}명 모두 🎁 무료 뽑기 ${d.week.pulls}회 + 칭호 [${ACH[d.week.title]?.title || ''}]`, 4200); playUI('rare'); }
+    if (d.week.approved === false) { hud.toast('🎉 다 같이 목표 달성! 보상은 곧 나눠 드려요', 4200); playUI('rare'); } // 60: 운영자 허락 전
+    else if (!d.todo?.length) { hud.toast(`🎉 다 같이 목표 달성! 함께한 ${d.people}명 모두 🎁 무료 뽑기 ${d.week.pulls}회 + 칭호 [${ACH[d.week.title]?.title || ''}]`, 4200); playUI('rare'); }
   }
   showGift();
 }
@@ -86,7 +87,7 @@ $('goal-gift').addEventListener('click', async (e) => {
   } else {
     b.disabled = false;
     b.textContent = '다시 받기';
-    hud.toast(r.status === 'not_in' ? '이번 주에 낚시나 09시를 한 기록이 없어요' : '보상을 받지 못했어요. 잠시 뒤 다시 눌러 주세요', 2600);
+    hud.toast(r.status === 'wait' ? '보상은 곧 나눠 드려요. 조금만 기다려 주세요' : r.status === 'not_in' ? '이번 주에 낚시나 09시를 한 기록이 없어요' : '보상을 받지 못했어요. 잠시 뒤 다시 눌러 주세요', 2600);
   }
 });
 
