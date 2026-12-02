@@ -32,7 +32,7 @@ import { TEAM_NAME, enterTable, h2hOf, leaveRoom, myId, myStreak, room, roomHook
 import { curScreen, show } from './screen.js';
 import { $, IS_MOBILE, MOBILE_MSG, esc, game, myNemesis, myNick, preview, world } from './state.js';
 import { BUBBLE_IN } from '../arena-plaza.js';
-import { aiWaveStart, bub, bubbleArena, bubbleClip, bubbleFrame, bubbleHooks, bubbleLeave, bubbleSeated, matchWaveDebug, matchWaveOut, rememberPlazaEnv, setSeated, stop as bubbleStop } from './plazaBubble.js';
+import { aiWaveStart, bub, bubbleArena, bubbleClip, bubbleFrame, bubbleHooks, bubbleLeave, bubbleSeated, matchWaveDebug, matchWaveOut, rememberPlazaEnv, setSeated, stop as bubbleStop, warmWave } from './plazaBubble.js';
 
 export const PLAZA_MAX = 40;
 const SAY_GAP = 2; // 한 사람 2초에 한 번
@@ -300,6 +300,7 @@ function onKim() {
   playUI('click');
   const p = posAt(pz.myW, Date.now()), k = PLAZA.kim.spot;
   // 혼자 하기 시작: 내 배경으로 물결 (19장 ⓓ). 끝나면 plazaFrame이 거꾸로 물결
+  warmWave(); // 경기 배경·물결 그림 준비를 미리 (걸어가는 동안 끝나게, 첫 판 멈춤 없게)
   const go = () => { aiWaveStart(); startAI(); pz.aiT = true; };
   if (Math.hypot(p[0] - k[0], p[1] - k[1]) < 1.0) { unseat(); go(); return; }
   walkTo(k, { then: go });
@@ -863,6 +864,8 @@ export function plazaFrame(now) {
   // 혼자 하기가 끝나 광장으로: 경기장이 걷히며 광장 (19장 ⓓ)
   if (pz.aiT && !inAI()) { pz.aiT = false; if (shown) matchWaveOut('kim', myEquip()); }
   world.setPlaza(shown && !bubbleArena()); // 경기장 거품 안(또는 물결 중)이면 경기장 배경 (plazaBubble.js가 둘을 섞음)
+  // 김제빵 탁구대 가까이(6m) 오면 경기 배경·물결 그림 준비를 미리 (누르자마자 시작해도 첫 판 멈춤 없게, 배경마다 한 번)
+  if (shown && !game && !room && pz.myW) { const p = posAt(pz.myW, Date.now()), k = PLAZA.kim.spot; if (Math.hypot(p[0] - k[0], p[1] - k[1]) < 6) warmWave(); }
   if (shown !== pz.shown) {
     pz.shown = shown;
     view.setVisible(shown);
