@@ -196,11 +196,14 @@ export function createWorld(canvas) {
   // 하늘·안개·빛을 배경(또는 광장)에 맞춘다
   function applyEnv(a) {
     scene.background = new THREE.Color(a.sky);
-    scene.fog = new THREE.Fog(arena.sky, arena.fog[0], arena.fog[1]);
-    camera.far = arena.far; camera.updateProjectionMatrix();
-    const [hs, hg, hi] = arena.light.hemi;
+    // 안개·빛은 지금 배경 것 그대로(광장도 — 광장 분위기 plazaSky가 따로 덮음). 배경을 아직 못 받았으면(?bg= 주소로 연 처음) 넘겨받은 것으로
+    // (12/2 고침: 전에는 이때 arena가 없어 멈춰서 ?bg= 주소로 열면 화면이 안 나왔음)
+    const e = arena || a;
+    scene.fog = new THREE.Fog(e.sky, e.fog[0], e.fog[1]);
+    camera.far = e.far; camera.updateProjectionMatrix();
+    const [hs, hg, hi] = e.light.hemi;
     hemi.color.set(hs); hemi.groundColor.set(hg); hemi.intensity = hi;
-    sun.color.set(arena.light.sun[0]); sun.intensity = arena.light.sun[1]; sun.position.set(...arena.light.sun[2]);
+    sun.color.set(e.light.sun[0]); sun.intensity = e.light.sun[1]; sun.position.set(...e.light.sun[2]);
     const b = a.light.shadow || 5; // (11/29 고침: 전에는 광장에서도 경기장 값을 써서 광장 그림자가 가운데 5m만 그려졌음)
     Object.assign(sun.shadow.camera, { left: -b, right: b, top: b, bottom: -b, far: a.light.shadow ? (a === plaza ? 100 : 60) : 20 });
     sun.shadow.camera.updateProjectionMatrix();
