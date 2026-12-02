@@ -38,6 +38,8 @@ export const PLAZA_MAX = 40;
 const SAY_GAP = 2; // 한 사람 2초에 한 번
 const TRACK_GAP = 250; // 명단 정보 고치기 최소 간격(ms): 마구 클릭해도 서버에 몰리지 않게 (마지막 클릭은 꼭 보냄)
 const AFK_MS = 60000; // 탁구대에 서서 1분 동안 아무것도 안 하면 자리 비움 (plaza.md 2장)
+// 🔀 랜덤으로 사람 모으는 탁구대는 2분 (콘센트 longAfk)
+const afkMs = () => (pz.seat && addons().some((a) => a.longAfk?.(pz.seat.t)) ? AFK_MS * 2 : AFK_MS);
 const AFK_WARN = 15000; // 마지막 15초는 '곧 자리 비움' 알림
 const READY_HOLD = 0.4; // 모두 준비를 이만큼(초) 계속 보면 경기 채널로 (명단이 막 바뀌는 순간에 들어가지 않게)
 // 정해진 채팅 문구 (plaza.md 6장, 사용자가 바꿀 수 있음). 보내는 건 번호만
@@ -687,7 +689,7 @@ function renderPanel(st) {
     if (pz.panelKey) { pz.panelKey = ''; el.classList.add('hidden'); el.innerHTML = ''; document.body.classList.remove('pz-seated'); }
     return;
   }
-  const afkLeft = Math.ceil((AFK_MS - (Date.now() - pz.lastAct)) / 1000);
+  const afkLeft = Math.ceil((afkMs() - (Date.now() - pz.lastAct)) / 1000);
   const r = pz.after;
   let tip;
   if (pz.going || room) tip = '🏓 곧 시작해요! 경기장으로 가는 중…';
@@ -722,6 +724,7 @@ function renderPanel(st) {
   }
   if (st.kim && st.host?.me && !busyNow) extra += '<button class="small kim" data-pzt="kimout">🥖 김제빵 내보내기</button>'; // 방장만
   if (st.kim) extra += '<small class="pzt-kimtip">🤖 김제빵이 한 자리를 채웠어요 · 전적엔 안 남고 코인은 보통 2대2와 같아요</small>';
+  if (!busyNow) for (const a of addons()) extra += a.panelExtra?.(st) || ''; // 🔀 랜덤으로 모으기 (ui/randomMatch.js) — 버튼은 data-pzt="ad:<id>:<키>"
   const html = `<div class="pzt-head"><b>${ic('table')} ${st.t + 1}번 탁구대</b><span class="pzt-mode">${label}${st.host?.me ? ` · ${ic('crown')} 내가 방장 (내 배경으로 경기)` : ''}</span><button class="small" data-pzt="leave">내려오기</button></div>`
     + `<div class="pzt-seats">${side(0)}<i class="pzt-vs">VS</i>${side(1)}</div>${res}${btn}${extra ? `<div class="pzt-extra">${extra}</div>` : ''}<p class="pzt-tip">${tip}</p>`;
   if (html === pz.panelKey) return;
@@ -740,6 +743,7 @@ $('pz-table').addEventListener('click', (e) => {
   else if (b.dataset.pzt === 'call') sendCall();
   else if (b.dataset.pzt === 'kim') callKim();
   else if (b.dataset.pzt === 'kimout') { playUI('click'); kimBye(0, (Math.random() * BREADS.length) | 0); renderTables(true); }
+  else if (b.dataset.pzt.startsWith('ad:')) { const [, id, k] = b.dataset.pzt.split(':'); pz.lastAct = Date.now(); addons().find((a) => a.id === id)?.panelClick?.(k, pz.seat ? tableState(pz.seat.t) : null); renderTables(true); }
 });
 // 자리 비움: 탁구대에 서 있는 동안 누르기·키 입력이 있으면 '아직 있어요'
 for (const ev of ['pointerdown', 'keydown', 'wheel']) addEventListener(ev, () => { if (pz.seat) pz.lastAct = Date.now(); }, { passive: true });
@@ -869,7 +873,7 @@ export function plazaFrame(now) {
     sendInfo();
   }
   // 자리 비움 (1분)
-  if (pz.seat && !room && Date.now() - pz.lastAct > AFK_MS) { unseat(); hud.toast('1분 동안 아무것도 안 해서 탁구대에서 내려왔어요', 2800); }
+  if (pz.seat && !room && Date.now() - pz.lastAct > afkMs()) { const m = afkMs() / 60000; unseat(); hud.toast(`${m}분 동안 아무것도 안 해서 탁구대에서 내려왔어요`, 2800); }
   // 꾸미기에서 배경·탁구대·탁구공을 입어 보러 들어가고 나올 때: 툭 바뀌지 않게 살짝 밝아지며
   const apv = arenaPreview();
   if (apv !== pz.apv) { pz.apv = apv; world.renderer.domElement.animate?.([{ opacity: 0.15 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' }); }
@@ -1014,7 +1018,9 @@ Object.assign(plazaApi, {
   walkTo, pos: () => posAt(pz.myW, Date.now()), walkNear, boardNote, boardX: BOARD_X,
   // 🔀 랜덤 매칭 (ui/randomMatch.js)
   tables: () => Array.from({ length: NT }, (_, t) => tableState(t)), connected: () => !!pz.link, busy: () => !!room || !!game, unseat,
-  place: rmPlace, inGame: () => !!room?.inGame,
+  place: rmPlace, inGame: () => !!room?.inGame, table: tableState, renderTables: () => renderTables(true),
+  // 🔀 탁구대에서 모으기가 끝나면 서 있던 사람은 바로 준비 완료 (다 모이면 바로 시작)
+  setReady: () => { if (!pz.seat || room || pz.rdy) return; pz.rdy = true; pz.lastAct = Date.now(); view.put(myFig()); sendInfo(); renderTables(true); },
 });
 // 🔀 랜덤 매칭 GO: 예약된 자리로 순간이동 + 준비 완료 (하던 낚시·09시·창은 닫힘 — 낚시는 자리가 생기면 저절로 멈춤, ui/fishing.js)
 function rmPlace(seat) {

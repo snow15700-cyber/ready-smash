@@ -11,6 +11,9 @@
 //    이동 직전에 같은 판 사람이 모두 같은 탁구대를 예약했는지 보고, 아니면(두 매칭이 겹침) 다시 줄 섬
 //  · 15초 안에 경기가 안 시작되거나 '상대와 연결하지 못했어요'면 내려와서 다시 줄 섬
 //  · 2분 동안 클릭·키보드가 없으면 줄에서 빠짐 · 탁구대에 직접 서거나 김제빵 경기를 시작하면 꺼짐 · 김제빵은 안 부름
+//  · 🏓 탁구대에서 모으기: 방장만 자리 판 '🔀 랜덤으로 모으기' → rq에 g: 1 (at = 누른 시각, 상태의 seat가 그 탁구대)
+//    혼자면 줄 선 사람과 같고(칩, 잡힌 사람이 내 탁구대로) · 2~3명이면 빈 칸만큼 먼저 채움(rmRules ①)
+//    짝이 정해지면 그 탁구대에 서 있던 사람은 모두 바로 준비 완료 → 새로 온 사람이 GO에 서면 바로 시작
 import { account, rmSkill } from '../account.js';
 import { audioNow, playCountdown, playUI } from '../audio.js';
 import { PLAZA } from '../arena-plaza.js';
@@ -26,7 +29,8 @@ const PLACE_WAIT = 15000; // 순간이동하고 이만큼 경기가 안 시작�
 const NT = PLAZA.tables.length;
 // rsv: 예약된 자리 {t, s, at} (성공 ~ GO) · at: 줄 선 시각(Date.now, 다른 PC와 비교) · placed: 순간이동한 때 {t, at}
 // ok: 지금 받아들일 수 있는 것 (OK1 | OK2, ui/rmRules.js okNow)
-export const rm = { st: 'idle', pref: 'any', since: 0, at: 0, wait: { '1v1': 0, '2v2': 0 }, found: null, rsv: null, placed: null, lastAct: 0, ok: 0 };
+export const rm = { st: 'idle', pref: 'any', since: 0, at: 0, wait: { '1v1': 0, '2v2': 0 }, found: null, rsv: null, placed: null, lastAct: 0, ok: 0, home: null };
+// home: { t } = 내 탁구대로 사람 모으는 중 (방장만)
 
 const css = document.createElement('style');
 css.textContent = `
@@ -86,7 +90,7 @@ const whoTxt = () => `기다리는 사람 · 1대1 <b>${rm.wait['1v1']}명</b> �
 // '선호'·'아무거나'가 언제 넓혀지나 — '1분이 지나면 2대2도 잡혀요' → 지나면 '이제 2대2도 잡혀요'
 function hintTxt() {
   const w = nextWiden(rm.pref);
-  if (!w) return '';
+  if (!w || rm.pref === 'any') return ''; // '아무거나'는 안내 없음 (사용자 12/2)
   const when = w.at >= 60000 ? `${w.at / 60000}분이` : `${w.at / 1000}초가`;
   return rm.ok & (w.mode === '1v1' ? OK1 : OK2) ? `이제 ${MODE_TXT[w.mode]}도 잡혀요` : `${when} 지나면 ${MODE_TXT[w.mode]}도 잡혀요`;
 }
@@ -96,9 +100,11 @@ function render() {
   if (IS_MOBILE) { el.innerHTML = '<span class="rm-btn lock">🔒 랜덤 매칭은 PC에서만</span>'; return; }
   if (rm.st === 'idle') { el.innerHTML = '<button class="rm-btn" data-a="go" type="button">🏓 랜덤 매칭</button>'; return; }
   if (rm.st === 'wait') {
-    el.innerHTML = `<div class="rm-card"><div class="rm-row"><i class="rm-spin"></i><div><div class="rm-time">${mmss((performance.now() - rm.since) / 1000)}</div><div class="rm-lbl">상대 찾는 중…</div></div>`
+    const h = homeInfo(), lbl = !h ? '상대 찾는 중…' : h.alone ? `${h.t + 1}번 탁구대로 올 상대 찾는 중…` : `${h.t + 1}번 탁구대 · ${h.need}명 더 모으는 중…`;
+    rm.homeKey = h ? `${h.alone}:${h.need}` : '';
+    el.innerHTML = `<div class="rm-card"><div class="rm-row"><i class="rm-spin"></i><div><div class="rm-time">${mmss((performance.now() - rm.since) / 1000)}</div><div class="rm-lbl">${lbl}</div></div>`
       + '<button class="rm-x" data-a="stop" type="button">취소</button></div>'
-      + `<div class="rm-chips">${PREFS.map(([k, t]) => `<button class="rm-chip${rm.pref === k ? ' on' : ''}" data-p="${k}" type="button">${t}</button>`).join('')}</div>`
+      + (h && !h.alone ? '' : `<div class="rm-chips">${PREFS.map(([k, t]) => `<button class="rm-chip${rm.pref === k ? ' on' : ''}" data-p="${k}" type="button">${t}</button>`).join('')}</div>`)
       + `<div class="rm-hint">${hintTxt()}</div><div class="rm-who">${whoTxt()}</div></div>`;
     return;
   }
@@ -152,9 +158,21 @@ function start(quiet = false) {
   countWait(); render(); plazaApi.sendInfo?.();
   if (DEMO) { const at = rm.since; setTimeout(() => { if (rm.st === 'wait' && rm.since === at) rmDebug.demo('hit'); }, 5000); }
 }
+// 🏓 내 탁구대로 사람 모으기 (방장만, 자리 판 버튼)
+function startGather(t) {
+  rm.home = { t };
+  start();
+}
+// 모으는 중인 내 탁구대: 혼자인가(칩 그대로 1대1·2대2) · 몇 명 더 필요한가
+function homeInfo() {
+  if (!rm.home) return null;
+  const st = plazaApi.table?.(rm.home.t);
+  if (!st) return null;
+  return { t: rm.home.t, alone: st.n <= 1, need: 4 - st.n, st };
+}
 function stop(msg = '') {
-  rm.st = 'idle'; rm.found = null; rm.rsv = null;
-  if (msg) hud.toast(msg, 2600); else playUI('click');
+  rm.st = 'idle'; rm.found = null; rm.rsv = null; rm.home = null;
+  if (msg.trim()) hud.toast(msg, 2600); else if (!msg) playUI('click');
   render(); plazaApi.sendInfo?.();
 }
 // 매칭이 깨짐 → 원래 줄 선 시각 그대로 다시 기다림 (먼저 기다린 차례를 잃지 않게)
@@ -178,6 +196,7 @@ function done() {
 
 // ───── 대기열 · 짝 정하기 (규칙은 ui/rmRules.js) ─────
 const byAt = (a, b) => a.at - b.at || (a.id < b.id ? -1 : 1);
+const recentT = new Map(); // 방금 짝을 보낸 탁구대 → 이 시각까지는 다시 안 고름
 const recent = new Map(); // 방금 짝지어 보낸 사람 id → 이 시각까지는 다시 안 고름 (상태가 바뀌어 오기 전에 두 번 고르지 않게)
 const waited = () => performance.now() - rm.since;
 // 내 '지금 OK인 것'이 바뀌면(30초·1분) 상태로 알림 + 카드 안내 바꾸기
@@ -189,13 +208,28 @@ function refreshOk() {
   render();
 }
 // 지금 줄 선 사람들 (나 포함, 줄 선 순서). 휴대폰·김제빵 대결 중·탁구대에 선 사람은 빼고
+// 탁구대에서 모으는 방장(rq.g)도 넣음: 혼자면 home(그 탁구대로 오게) · 2~3명이면 짝 정하기 차례만(only) — 그 탁구대는 rmRules ①
 function queue() {
   const myId = plazaApi.myId?.();
-  const q = rm.st === 'wait' && myId ? [{ id: myId, p: rm.pref, at: rm.at, ok: rm.ok, h: document.hidden, pid: account.loggedIn ? account.player?.id ?? null : null, me: true }] : [];
-  for (const p of plazaApi.people?.().values() ?? []) if (p.rq?.p && !p.mob && !p.kim && !p.seat) q.push({ id: p.id, p: p.rq.p, at: p.rq.at, ok: p.rq.k, h: !!p.rq.h, pid: p.pid });
+  const q = [];
+  const homeOf = (id, seat) => {
+    const st = seat && plazaApi.table?.(seat.t);
+    if (!st || st.host?.id !== id && !(st.host?.me && id === myId)) return null; // 방장만
+    return st.n <= 1 ? { home: { t: seat.t, s: seat.s } } : { only: true };
+  };
+  if (rm.st === 'wait' && myId) {
+    const h = rm.home ? homeOf(myId, plazaApi.seat?.()) : {};
+    if (h) q.push({ id: myId, p: rm.pref, at: rm.at, ok: rm.ok, h: document.hidden, pid: account.loggedIn ? account.player?.id ?? null : null, me: true, ...h });
+  }
+  for (const p of plazaApi.people?.().values() ?? []) {
+    if (!p.rq?.p || p.mob || p.kim || (p.seat && !p.rq.g)) continue;
+    const h = p.rq.g ? homeOf(p.id, p.seat) : {};
+    if (h) q.push({ id: p.id, p: p.rq.p, at: p.rq.at, ok: p.rq.k, h: !!p.rq.h, pid: p.pid, ...h });
+  }
   return q.sort(byAt);
 }
 function countWait(q = queue()) {
+  q = q.filter((x) => !x.only);
   const w = { '1v1': q.filter((x) => x.ok & OK1).length, '2v2': q.filter((x) => x.ok & OK2).length };
   if (w['1v1'] === rm.wait['1v1'] && w['2v2'] === rm.wait['2v2']) return;
   rm.wait = w;
@@ -223,14 +257,23 @@ function decide() {
   if (!(q.find((x) => !x.h) || q[0])?.me) return;
   askSkill(q);
   const now = Date.now();
-  const line = q.filter((x) => !((recent.get(x.id) || 0) > now)).map((x) => ({ id: x.id, at: x.at, ok: x.ok, sk: skillOf(x) }));
-  const tables = (plazaApi.tables?.() || []).map((st) => ({ free: !st.n && !st.busy && !st.soon, gather: null }));
+  const line = q.filter((x) => !x.only && !((recent.get(x.id) || 0) > now)).map((x) => ({ id: x.id, at: x.at, ok: x.ok, sk: skillOf(x), home: x.home }));
+  const ppl = plazaApi.people?.();
+  const tables = (plazaApi.tables?.() || []).map((st, t) => {
+    if ((recentT.get(t) || 0) > now) return { free: false, gather: null }; // 방금 정한 탁구대 (예약이 오기 전)
+    const h = st.host, g = h && (h.me ? (rm.home?.t === t && rm.st === 'wait' ? rm.at : null) : (ppl?.get(h.id)?.rq?.g ? ppl.get(h.id).rq.at : null));
+    const ok = !st.busy && !st.soon && !st.kim && !st.rsv;
+    return { free: ok && !st.n, gather: ok && g != null && st.n >= 2 && st.n < 4 ? { at: g, seats: st.seats.map((p) => p?.id ?? null) } : null };
+  });
   const res = decidePairs(line, tables);
   if (!res) return;
   const m = { k: 'rmm', t: res.t, p: res.p, at: now };
   for (const id of res.add) recent.set(id, now + 10000);
+  recentT.set(res.t, now + 3000);
   plazaApi.send?.(m);
-  if (res.add.includes(q.find((x) => x.me)?.id)) accept(m);
+  const me = plazaApi.myId?.();
+  if (res.add.includes(me)) accept(m);
+  else if (res.p.includes(me)) gathered(m);
 }
 // 짝이 정해짐 → 자리 예약 + '매칭 성공!'. 0칸 사람이 방장(자리 시각이 가장 이름)
 function accept(m) {
@@ -261,19 +304,30 @@ function matchOk() {
   return true;
 }
 function onMatchMsg(m, from) {
-  if (rm.st !== 'wait' || !from?.rq) return; // 줄에 선 사람이 보낸 것만 (보낸 뒤 바로 예약 상태가 될 수 있음)
+  if (!from?.rq) return; // 줄에 선 사람이 보낸 것만 (보낸 뒤 바로 예약 상태가 될 수 있음)
   if (!Array.isArray(m.p) || m.p.length !== 4 || !m.p.every((id) => id === null || (typeof id === 'string' && id.length <= 16))) return;
   const ids = m.p.filter(Boolean);
   if (ids.length < 2 || new Set(ids).size !== ids.length || !ids.includes(plazaApi.myId?.())) return;
   if (!Number.isInteger(m.t) || m.t < 0 || m.t >= NT || !fin(m.at)) return;
   if (ids.length !== 2 && ids.length !== 4) return;
-  accept({ t: m.t, p: m.p, at: m.at });
+  const seat = plazaApi.seat?.(), me = plazaApi.myId?.();
+  if (seat?.t === m.t && m.p[seat.s] === me) { gathered(m); return; } // 내 탁구대로 사람이 옴
+  if (rm.st === 'wait' && !rm.home) accept({ t: m.t, p: m.p, at: m.at });
+}
+// 🏓 탁구대에서 모으기: 짝이 정해짐 → 서 있던 사람은 모두 바로 준비 완료 (새로 온 사람이 GO에 서면 바로 시작)
+function gathered(m) {
+  plazaApi.setReady?.();
+  const seats = plazaApi.table?.(m.t)?.seats || [];
+  const n = m.p.filter((id) => id && !seats.some((p) => p?.id === id)).length; // 새로 오는 사람 수
+  if (rm.home?.t === m.t) { rm.st = 'idle'; rm.home = null; render(); plazaApi.sendInfo?.(); }
+  playCountdown('found');
+  hud.toast(`🔀 랜덤으로 ${n > 0 ? n + '명을 ' : ''}찾았어요! 곧 와요 (준비 완료로 바꿨어요)`, 3200);
 }
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 function cleanRq(v) {
   if (!v || typeof v !== 'object') return null;
   if (v.r) { const r = v.r; return Number.isInteger(r.t) && r.t >= 0 && r.t < NT && Number.isInteger(r.s) && r.s >= 0 && r.s < 4 && fin(r.at) ? { r: { t: r.t, s: r.s, at: r.at } } : null; }
-  return PREF_KEYS.includes(v.p) && fin(v.at) ? { p: v.p, at: v.at, k: Number.isInteger(v.k) ? v.k & (OK1 | OK2) : 0, h: v.h ? 1 : 0 } : null;
+  return PREF_KEYS.includes(v.p) && fin(v.at) ? { p: v.p, at: v.at, k: Number.isInteger(v.k) ? v.k & (OK1 | OK2) : 0, h: v.h ? 1 : 0, g: v.g ? 1 : 0 } : null;
 }
 // 매칭 성공인데 탭이 뒤에 있으면 탭 제목 깜박
 let blinkT = 0, title0 = '';
@@ -290,16 +344,32 @@ function blinkTitle() {
 registerAddon({
   id: 'randomMatch',
   key: 'rq', // 광장 상태 메시지의 칸 이름 (바꾸지 않기)
-  state: () => (rm.st === 'wait' ? { p: rm.pref, at: rm.at, k: rm.ok, ...(document.hidden ? { h: 1 } : {}) } : rm.st === 'hit' && rm.rsv ? { r: rm.rsv } : null),
+  state: () => (rm.st === 'wait' ? { p: rm.pref, at: rm.at, k: rm.ok, ...(document.hidden ? { h: 1 } : {}), ...(rm.home ? { g: 1 } : {}) } : rm.st === 'hit' && rm.rsv ? { r: rm.rsv } : null),
   clean: cleanRq,
   msgKind: 'rmm',
   onMsg: onMatchMsg,
   reserve: (p) => (p ? p.rq?.r ?? null : rm.st === 'hit' ? rm.rsv : null), // 예약된 자리 (ui/plaza.js tableState)
   beforeSit: () => {
     if (rm.st === 'hit') return '🔀 곧 매칭된 탁구대로 이동해요';
-    if (rm.st === 'wait') stop('탁구대에 직접 서서 랜덤 매칭을 껐어요');
+    if (rm.st === 'wait') stop(rm.home ? '자리를 옮겨서 랜덤으로 모으기를 껐어요' : '탁구대에 직접 서서 랜덤 매칭을 껐어요');
     return '';
   },
+  // 🏓 탁구대 자리 판: 방장만 '🔀 랜덤으로 모으기'(누르면 '모으기 취소'), 다른 사람은 모으는 중이라는 글
+  panelExtra: (st) => {
+    if (IS_MOBILE || !st || st.busy || st.soon) return '';
+    const mine = rm.home?.t === st.t && rm.st === 'wait';
+    if (st.host?.me) {
+      if (mine) return '<button class="small" data-pzt="ad:randomMatch:gather">🔀 모으기 취소</button>';
+      if (st.n < 4 && !st.kim && !st.rsv && rm.st !== 'hit') return '<button class="small" data-pzt="ad:randomMatch:gather">🔀 랜덤으로 모으기</button>';
+      return '';
+    }
+    return gatheringAt(st) ? `<small class="pzt-kimtip">🔀 방장이 랜덤으로 ${4 - st.n}명 더 모으는 중 · 다 모이면 바로 시작해요</small>` : '';
+  },
+  panelClick: (k, st) => {
+    if (k !== 'gather' || !st?.host?.me) return;
+    if (rm.home) stop(); else if (rm.st === 'idle') startGather(st.t);
+  },
+  longAfk: (t) => !!gatheringAt(plazaApi.table?.(t)), // 모으는 탁구대는 자리 비움 2분
   // 랜덤으로 온 판이 '상대와 연결하지 못했어요'(ui/room.js timeout)로 끝나면 바로 다시 줄 섬
   roomEnd: (r, why) => {
     const pl = rm.placed;
@@ -310,6 +380,23 @@ registerAddon({
     start(true); hud.toast('상대와 연결하지 못해서 다시 랜덤 매칭을 기다려요', 2800);
   },
 });
+// 모으기가 아직 이어지나 — 내려왔거나·방장이 아니거나·다 찼거나·경기가 시작되면 끝
+function homeOk() {
+  const seat = plazaApi.seat?.(), h = homeInfo();
+  if (!seat || seat.t !== rm.home.t || !h) { stop('탁구대에서 내려와서 랜덤으로 모으기를 껐어요'); return false; }
+  if (!h.st.host?.me) { stop('방장이 아니라서 랜덤으로 모으기를 껐어요'); return false; }
+  if (h.st.busy || h.st.soon || h.st.kim) { stop(' '); return false; }
+  if (h.st.n >= 4) { stop('자리가 다 차서 랜덤으로 모으기를 마쳤어요'); return false; }
+  if (`${h.alone}:${h.need}` !== rm.homeKey) render(); // 혼자 ↔ 여럿 바뀌면 카드 글·칩
+  return true;
+}
+// 이 탁구대 방장이 랜덤으로 모으는 중인가
+function gatheringAt(st) {
+  const h = st?.host;
+  if (!h) return false;
+  if (h.me) return rm.st === 'wait' && rm.home?.t === st.t;
+  return !!plazaApi.people?.().get(h.id)?.rq?.g;
+}
 document.addEventListener('visibilitychange', () => { if (rm.st === 'wait') plazaApi.sendInfo?.(); }); // 숨은 탭은 짝 정하는 역할을 넘김
 
 setInterval(() => {
@@ -318,6 +405,7 @@ setInterval(() => {
     // 2분 자리 비움 (09시 중엔 덮개 안 게임 입력이 여기 안 잡혀서 빼고 셈)
     if (document.body.classList.contains('cover-on')) rm.lastAct = Date.now();
     else if (Date.now() - rm.lastAct > AFK_MS) { stop('2분 동안 움직임이 없어서 랜덤 매칭에서 빠졌어요'); return; }
+    if (rm.home && !homeOk()) return;
     refreshOk();
     decide();
   }
