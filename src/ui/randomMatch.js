@@ -1,6 +1,6 @@
 // 🔀 랜덤 매칭 (docs/dev/modes.md 6장, 12/2 사용자 확정) — 1단계: 버튼·칩·알림 모습 · 2단계: 대기열·순간이동 · ③' 짝 정하기 새로 짜기
 // 왼쪽 위에 늘 떠 있는 알약. 광장·낚시 중·09시 덮개 위에서도 보임(body에 바로 붙여서 광장 글자 숨기기와 상관없음).
-//  · 쉼: '🏓 랜덤 매칭' (휴대폰: '🔒 랜덤 매칭은 PC에서만')
+//  · 쉼: '🏓 랜덤 매칭' (휴대폰: 아무것도 안 보임)
 //  · 기다림: '🔍 0:42 · 취소' + 칩 [아무거나·1대1 선호·2대2 선호] + 넓혀지는 때 안내('선호'만) + 5초마다 바뀌는 재밌는 문구(FUN, '현재 대기열 N명' 자리 — 12/2 사용자)
 //  · 성공: '🏓 매칭 성공!' + '하던 일을 마무리해 주세요' 3초 → 3·2·1(1초씩, '삐') → GO → 이동 — 주황 테두리 깜박 (화면을 덮지 않고 왼쪽 위 작게)
 // 따로 서버 없이 광장 채널로 (서버는 실력 숫자만, SQL 62):
@@ -42,7 +42,6 @@ body:not(.fishing-on):not(.cover-on):has(#lobby .howto-pop:not(.hidden), #pz-who
 #rm .rm-btn { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px; border: 0; border-radius: 999px; cursor: pointer;
   font-weight: 800; font-size: 16px; font-family: inherit; color: #fff; background: linear-gradient(180deg, #ff9a3c, #f26b1d); box-shadow: 0 8px 22px rgba(242,107,29,.35), inset 0 1px 0 rgba(255,255,255,.35); }
 #rm .rm-btn:hover { filter: brightness(1.06); }
-#rm .rm-btn.lock { background: rgba(28,38,66,.62); box-shadow: 0 8px 22px rgba(0,0,0,.2); border: 1px solid rgba(255,255,255,.22); font-weight: 600; font-size: 14px; cursor: default; }
 #rm .rm-card { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 18px; min-width: 232px;
   background: rgba(28,38,66,.82); border: 1px solid rgba(255,255,255,.22); box-shadow: 0 10px 26px rgba(0,0,0,.28); backdrop-filter: blur(8px); }
 #rm .rm-row { display: flex; align-items: center; gap: 10px; }
@@ -211,7 +210,7 @@ function hintTxt() {
 
 function render() {
   el.classList.toggle('hit', rm.st === 'hit');
-  if (IS_MOBILE) { el.innerHTML = '<span class="rm-btn lock">🔒 랜덤 매칭은 PC에서만</span>'; return; }
+  if (IS_MOBILE) { el.innerHTML = ''; return; } // 휴대폰: 아무것도 안 보임 (12/2 사용자 — 예전 '🔒 PC에서만' 안내도 없앰)
   if (rm.st === 'idle') { el.innerHTML = '<button class="rm-btn" data-a="go" type="button">🏓 랜덤 매칭</button>'; return; }
   if (rm.st === 'wait') {
     const h = homeInfo(), lbl = !h ? '상대 찾는 중…' : h.alone ? `${h.t + 1}번 탁구대로 올 상대 찾는 중…` : `${h.t + 1}번 탁구대 · ${h.need}명 더 모으는 중…`;
@@ -596,9 +595,9 @@ el.addEventListener('pointerdown', (e) => e.stopPropagation()); // 광장 바닥
 const plazaOn = (lobby) => lobby && lobby.classList.contains('plaza-on') && !lobby.classList.contains('hidden') && !document.body.classList.contains('intro');
 function vis() {
   const lobby = document.getElementById('lobby');
-  const on = IS_MOBILE ? !document.body.classList.contains('fishing-on') && plazaOn(lobby) : document.body.classList.contains('cover-on') || plazaOn(lobby);
+  const on = !IS_MOBILE && (document.body.classList.contains('cover-on') || plazaOn(lobby)); // 휴대폰은 늘 숨김
   el.classList.toggle('hidden', !on);
-  document.body.classList.toggle('rm-shown', on && !IS_MOBILE);
+  document.body.classList.toggle('rm-shown', on);
 }
 setInterval(vis, 300);
 vis();
