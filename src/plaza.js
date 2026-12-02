@@ -13,6 +13,7 @@ import { disposeTree, shared } from './util.js';
 
 export const WALK_SPEED = 5; // m/s (광장이 넓어져서 11/24 4 → 5)
 const NEAR_TAG = 16; // 이 거리(m)보다 먼 사람은 이름표 생략 (사람이 많을 때 가볍게)
+const SEEN_R = 1.8; // 사람 한 명을 감싸는 공 반지름(m, 가슴 높이 중심 — 큰 모자·탁구채까지)
 const NEAR_TICK = 24; // 이 거리보다 먼 사람은 움직이는 옷 효과도 멈춤
 export const FOCUS_DUR = 0.9; // 창을 여닫을 때 카메라가 날아가는 시간(초)
 export const CAM = { dist: 8.5, minDist: 3.2, maxDist: 15, pitch: 0.42, minPitch: 0.12, maxPitch: 1.15, lookY: 1.1, follow: 1.4 };
@@ -539,6 +540,7 @@ export function createPlazaView(world, handlers) {
   }, { passive: false });
 
   const tmpV = new THREE.Vector3();
+  const viewFr = new THREE.Frustum(), projM = new THREE.Matrix4(), viewS = new THREE.Sphere(); // 화면 밖 사람 거르기 (update)
   // 경기장 거품: 탁구대 t가 세상 원점(경기 좌표)에 오도록 광장을 돌려 놓는다 (광장 배경·사람·카메라 모두)
   const frame = { on: false, m: new THREE.Matrix4(), inv: new THREE.Matrix4(), t: -1 };
   const toWorld = (v) => (frame.on ? v.applyMatrix4(frame.m) : v);
@@ -659,6 +661,9 @@ export function createPlazaView(world, handlers) {
       last = now;
       const nowMs = Date.now();
       const camP = world.camera.position;
+      // 화면 안에 보이는 범위 (지난 프레임 카메라 — 카메라는 아래에서 움직임). 화면 밖 사람은 몸 흔들기·손·옷 효과 계산을 건너뜀
+      // (사람이 많을 때 가볍게, optimization.md 프레임 드랍 6-③. 자리·방향은 계속 계산해서 화면에 들어오면 바로 맞는 곳에)
+      viewFr.setFromProjectionMatrix(projM.multiplyMatrices(world.camera.projectionMatrix, world.camera.matrixWorldInverse));
       for (const f of figs.values()) {
         if (!f.w) continue;
         const [tx, tz] = posAt(f.w, nowMs);
@@ -687,18 +692,21 @@ export function createPlazaView(world, handlers) {
           f.yaw += d * (1 - Math.exp(-dt * 8));
         }
         g.rotation.y = f.yaw;
+        const wp = toWorld(tmpV.set(f.disp[0], 1, f.disp[1]));
+        const seen = g.visible && (f.me || viewFr.intersectsSphere(viewS.set(wp, SEEN_R)));
+        // 먼 사람은 간단히 (이름표 생략·옷 효과 멈춤)
+        const dist = wp.distanceTo(camP);
+        const near = f.me || dist < (f.near ? NEAR_TAG + 1 : NEAR_TAG - 1);
+        if (near !== f.near) { f.near = near; f.c.setTag(near ? f.nick : null, f.me, f.title); }
+        if (f.bub.visible && now - f.bubT > 3) f.bub.visible = false;
+        if (!seen) continue;
         // 걷는 모습: 통통 튀며 살짝 앞으로 기울기 (다리가 없는 캐릭터)
         const walkK = moving ? 1 : 0;
         f.c.body.position.y = walkK * Math.abs(Math.sin(f.phase)) * 0.07 + Math.sin(now * 2.2 + f.phase) * 0.006;
         f.c.body.rotation.x += ((moving ? -0.13 : 0) - f.c.body.rotation.x) * (1 - Math.exp(-dt * 10));
         f.c.body.rotation.z = walkK * Math.sin(f.phase) * 0.05;
         f.c.hands.sway(now, walkK, f.phase); // 빈손 살랑 (hands.md)
-        // 먼 사람은 간단히 (이름표 생략·옷 효과 멈춤)
-        const dist = toWorld(tmpV.set(f.disp[0], 1, f.disp[1])).distanceTo(camP);
-        const near = f.me || dist < (f.near ? NEAR_TAG + 1 : NEAR_TAG - 1);
-        if (near !== f.near) { f.near = near; f.c.setTag(near ? f.nick : null, f.me, f.title); }
         if (f.me || dist < NEAR_TICK) f.c.tickOutfit(now, dt);
-        if (f.bub.visible && now - f.bubT > 3) f.bub.visible = false;
       }
       for (const b of spotBubs.values()) if (b.visible && now - b.userData.t > 4) b.visible = false;
       runners.update(now, dt);
