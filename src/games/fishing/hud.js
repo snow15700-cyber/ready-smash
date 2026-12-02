@@ -3,6 +3,8 @@
 //  공통: 의성어 · 판정 · 집중선 컷인 · 도장 '쾅' · 결과 카드 (소리 없이도 손맛)
 import * as THREE from 'three';
 import { GRADE } from './data.js';
+// 줄어드는 원 색 (등급 색과 따로 — 희귀는 바다 파랑에 묻혀 분홍빨강, 12/2 사용자 확정)
+const RING_COLOR = { common: '#ffb02e', rare: '#ff5c8a', legend: GRADE.legend.color };
 import { GENRE_LABEL, PADDLE_DUP_PIECES, castDist, ineName, landingPoint } from './rules.js';
 import { seaHeight } from './world.js';
 import { stars } from './market.js';
@@ -193,7 +195,7 @@ export function drawHud(g, W, H, { S, TUNE, camera, zoomCam, zoom, caught }) {
         const r = br * (1 + Math.max(0, k) * (n.fin ? 3.2 : 2.4));
         g.globalAlpha = clamp((1 - k) * 3, 0, 1);
         g.lineWidth = (n.fin ? 12 : 7) * u; g.strokeStyle = 'rgba(10,25,45,.5)'; g.beginPath(); g.arc(b.x, b.y, r, 0, 7); g.stroke();
-        g.lineWidth = (n.fin ? 8 : 4) * u; g.strokeStyle = n.fin ? '#ffd23a' : R.song.grade === 'common' ? '#ffb02e' : GRADE[R.song.grade].color; g.beginPath(); g.arc(b.x, b.y, r, 0, 7); g.stroke();
+        g.lineWidth = (n.fin ? 8 : 4) * u; g.strokeStyle = n.fin ? '#ffd23a' : RING_COLOR[R.song.grade]; g.beginPath(); g.arc(b.x, b.y, r, 0, 7); g.stroke();
         if (n.fin) { g.fillStyle = 'rgba(255,210,58,.12)'; g.beginPath(); g.arc(b.x, b.y, r, 0, 7); g.fill(); }
         g.globalAlpha = 1;
       }
