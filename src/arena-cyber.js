@@ -13,6 +13,17 @@ const RX = 9, RZ = 13;          // 옥상 반폭·반길이
 const GROUND = -70;             // 빌딩 밑동 (안개에 묻혀 안 보임)
 const PINK = '#ff4fd8', CYAN = '#4ff3ff', ORANGE = '#ffb15a', VIOLET = '#b18cff';
 
+// 색 안 (1단계 시안: 주소 ?pal=1|2|3 으로 바꿔 보고 사용자가 고름. 기본 1)
+const PALETTES = {
+  1: { name: '보라 밤', sky: [[0, '#9a6ae0'], [0.08, '#7c58d4'], [0.3, '#4c3aa8'], [0.65, '#2d2580'], [1, '#1d1a62']], fog: '#4f3fa6',
+    floor: '#5b5a8e', wallA: ['#43478f', '#23265e'], wallB: ['#55408f', '#2a2060'], par: 0x6d6aae, cap: 0x6a6ac0, hemi: ['#c2b4ff', '#4a3a8a', 1.55] },
+  2: { name: '남색 밤', sky: [[0, '#5a7ae0'], [0.08, '#4462c8'], [0.3, '#2c3a98'], [0.65, '#1c2470'], [1, '#121a52']], fog: '#34479e',
+    floor: '#4f5a8e', wallA: ['#384c8f', '#1d2a5e'], wallB: ['#3e4096', '#20235e'], par: 0x5f6eae, cap: 0x5a6ec0, hemi: ['#a9c2ff', '#33407a', 1.6] },
+  3: { name: '분홍 노을 밤', sky: [[0, '#ff8ac8'], [0.08, '#d86ad0'], [0.3, '#7a44b8'], [0.65, '#3a2888'], [1, '#221a66']], fog: '#7a4cb0',
+    floor: '#6a5a92', wallA: ['#4e478f', '#2a245e'], wallB: ['#6a3f8f', '#33205e'], par: 0x7a6aae, cap: 0x7a6ac0, hemi: ['#e0b8ff', '#5a3a8a', 1.55] },
+};
+const palOf = () => { try { return PALETTES[new URLSearchParams(location.search).get('pal')] || PALETTES[1]; } catch { return PALETTES[1]; } };
+
 /* ================= 네온 글자 그림 ================= */
 // parts = [['24시', PINK], [' 김제빵', CYAN]] — 글자마다 빛 번짐 + 하얀 심
 function neonTex(parts, { w = 1024, h = 256, size = 150, border = PINK, panel = 'rgba(28,20,70,0.88)', vertical = false } = {}) {
@@ -318,11 +329,12 @@ function makeBillboard() {
 export function buildCyber() {
   const root = new THREE.Group();
   const rnd = seeded(2077);
+  const P = palOf();
 
   // ---------- 하늘 (보랏빛 밤 — 어둡지 않게) ----------
   const skyTex = canvasTex(4, 256, (g, w, h) => {
     const gr = g.createLinearGradient(0, h, 0, 0);
-    for (const [k, c] of [[0, '#9a6ae0'], [0.08, '#7c58d4'], [0.3, '#4c3aa8'], [0.65, '#2d2580'], [1, '#1d1a62']]) gr.addColorStop(k, c);
+    for (const [k, c] of P.sky) gr.addColorStop(k, c);
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
   });
   const skyGeo = new THREE.SphereGeometry(330, 32, 16);
@@ -333,7 +345,7 @@ export function buildCyber() {
   // ---------- 옥상 바닥 (젖은 콘크리트 + 헬기장 원) ----------
   const PX = 48;
   const floorTex = canvasTex(RX * 2 * PX, RZ * 2 * PX, (g, w, h) => {
-    g.fillStyle = '#5b5a8e'; g.fillRect(0, 0, w, h);
+    g.fillStyle = P.floor; g.fillRect(0, 0, w, h);
     const r2 = seeded(5);
     for (let i = 0; i < 2600; i++) { g.fillStyle = r2() < 0.5 ? 'rgba(20,18,60,0.10)' : 'rgba(200,190,255,0.07)'; g.fillRect(r2() * w, r2() * h, 2 + r2() * 5, 2 + r2() * 4); }
     for (let i = 0; i < 26; i++) { const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1); gr.addColorStop(0, 'rgba(30,26,80,0.22)'); gr.addColorStop(1, 'rgba(30,26,80,0)'); g.save(); g.translate(r2() * w, r2() * h); g.scale(60 + r2() * 140, 40 + r2() * 100); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore(); } // 젖은 얼룩
@@ -352,11 +364,11 @@ export function buildCyber() {
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(RX * 2, RZ * 2), floorM);
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; root.add(floor);
   // 옥상 아래 빌딩 몸통
-  const wallA = facadeMat(11, '#43478f', '#23265e', ['#7ff0ff', '#c9b6ff', '#ffd59a', '#9fb4ff', '#ff9ae6']);
-  const wallB = facadeMat(12, '#55408f', '#2a2060', ['#ff9ae6', '#7ff0ff', '#ffe08a', '#c9b6ff', '#9fb4ff']);
+  const wallA = facadeMat(11, ...P.wallA, ['#7ff0ff', '#c9b6ff', '#ffd59a', '#9fb4ff', '#ff9ae6']);
+  const wallB = facadeMat(12, ...P.wallB, ['#ff9ae6', '#7ff0ff', '#ffe08a', '#c9b6ff', '#9fb4ff']);
   { const b = new THREE.Mesh(facadeBox(RX * 2 + 0.6, -GROUND, RZ * 2 + 0.6), wallA); b.position.y = GROUND / 2 - 0.02; root.add(b); }
   // 난간 + 네온 띠
-  const parM = std(0x6d6aae, { roughness: 0.6 });
+  const parM = std(P.par, { roughness: 0.6 });
   const neonC = new THREE.MeshBasicMaterial({ color: 0x5ff4ff, toneMapped: false }), neonP = new THREE.MeshBasicMaterial({ color: 0xff5fd8, toneMapped: false });
   for (const sd of [-1, 1]) {
     addBox(root, 0.5, 0.9, RZ * 2 + 0.5, parM, sd * (RX + 0.05), 0.45, 0);
@@ -458,7 +470,7 @@ export function buildCyber() {
   dog.group.scale.setScalar(0.72); dog.group.position.set(2.25, 0, -0.3); dog.group.rotation.y = -Math.PI / 2 + 0.3; root.add(dog.group);
 
   // ---------- 도시 빌딩 ----------
-  const capM = std(0x6a6ac0, { roughness: 0.6 });
+  const capM = std(P.cap, { roughness: 0.6 });
   const bandMats = [neonC, neonP, new THREE.MeshBasicMaterial({ color: 0xb18cff, toneMapped: false })];
   const beacons = [];
   const building = (x, z, w, d, top, { mat = wallA, tier = rnd() < 0.5, band = rnd() < 0.45, antenna = top > 25 } = {}) => {
@@ -511,8 +523,9 @@ export function buildCyber() {
   // B팀 쪽(+z)
   signs.push(neonSign(root, neonTex([['NEON PONG', CYAN]], { border: CYAN, size: 140 }), 8.0, 2.0, -18.6, 6.8, 15.7, CYAN, { face: [-18.6, -10] }));
   signs.push(neonSign(root, neonTex([['준비하시고, ', '#fff36b'], ['스매시!', PINK]], { border: '#fff36b', size: 112 }), 9.0, 2.25, 18.6, 8.6, 14.7, '#fff36b', { face: [18.6, -10] }));
+  signs.push(neonSign(root, neonTex([['㈜정시상사 ', '#e8f0ff'], ['CYBER', CYAN], [' 지사', '#e8f0ff']], { w: 1280, border: CYAN, size: 120 }), 11, 2.2, 9, 13, 30.2, CYAN, { face: [9, 0] })); // 09시 게임의 회사
   // 세로 간판 (양옆 빌딩 모서리)
-  const vert = [[['탁구장', CYAN], CYAN, -19.6, 5.5, -6.2], [['노래방', PINK], PINK, 19.6, 5.4, 6.2], [['김제빵', PINK], PINK, -14.6, 5.8, 15.6], [['야식', ORANGE], ORANGE, 14.6, 5.0, -16.4], [['PC방', VIOLET], VIOLET, -19.6, 4.8, 7.6], [['반점', '#ff7a5a'], '#ff7a5a', 14.6, 4.8, 22]];
+  const vert = [[['탁구장', CYAN], CYAN, -19.6, 5.5, -6.2], [['오락실', PINK], PINK, 19.6, 5.4, 6.2], [['김제빵', PINK], PINK, -14.6, 5.8, 15.6], [['야식', ORANGE], ORANGE, 14.6, 5.0, -16.4], [['PC방', VIOLET], VIOLET, -19.6, 4.8, 7.6], [['반점', '#ff7a5a'], '#ff7a5a', 14.6, 4.8, 22]];
   for (const [part, col, x, y, z] of vert) signs.push(neonSign(root, neonTex([part], { w: 256, h: 768, size: 150, border: col, vertical: true }), 1.1, 3.3, x, y, z, col, { face: [0, 0], depth: 0.25 }));
 
   // ---------- 광고 전광판 (A팀 쪽 빌딩 앞면) ----------
@@ -580,10 +593,10 @@ export function buildCyber() {
   return {
     root,
     crowd: [2.2, 3.0], // 관중 앞줄·뒷줄 (탁구대 옆 가장자리에서 m): 환풍기·로봇 강아지와 안 겹치게 (crowd.js)
-    sky: '#4f3fa6',
+    sky: P.fog,
     fog: [38, 200],
     far: 360,
-    light: { hemi: ['#c2b4ff', '#4a3a8a', 1.55], sun: ['#d6dcff', 0.95, [-4, 10, 3]] },
+    light: { hemi: P.hemi, sun: ['#d6dcff', 0.95, [-4, 10, 3]] },
     tick(t, dt, ball, bounce) {
       // 비
       const a = rgeo.attributes.position, p = a.array, fall = 15 * dt;

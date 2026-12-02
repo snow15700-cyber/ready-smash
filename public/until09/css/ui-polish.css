@@ -47,6 +47,8 @@
           fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
     .ic.big { width: 1.35em; height: 1.35em; vertical-align: -0.28em; }
     .ic.gold { color: #facc15; }
+    /* 탁구 코인 = 주황 탁구공 동그라미 (탁구 게임 src/style.css .coin-dot 과 같은 모양) */
+    .coin-dot { display: inline-block; width: .8em; height: .8em; border-radius: 50%; background: #FF8A1F; box-shadow: inset 0 -2px 0 rgba(0,0,0,.18); vertical-align: -.05em; flex: none; }
     .lb-rank .ic { color: #422006; }
     .lb-card.locked .ic, .lb-modebtn.locked .ic { opacity: .75; }
     .dash-shield .ic { color: #6ee7b7; width: 13px; height: 13px; }

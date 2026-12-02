@@ -287,6 +287,15 @@ function prep() {
   pw = prepWave(world.plaza.root);
   if (awRoot !== world.arena.root) { awRoot = world.arena.root; aw = prepWave(awRoot); }
 }
+// 경기 시작 전 미리 준비 (12/2): 물결은 처음 한 번 광장·배경 재질을 물결용으로 바꾸는데(prepWave), 그 새 재질의 그림 준비(셰이더)가
+// 첫 경기 시작 순간에 몰려 화면이 1~2초 멈췄다. 대기실·김제빵 탁구대로 갈 때 재질을 먼저 바꾸고 그림 준비를 걸어 둔다 (scene.js warmArena)
+let warmedRoot = null;
+export function warmWave() {
+  if (!world.plaza || !world.arena || warmedRoot === world.arena.root || !world.plazaOn || mw.on || bub.phase !== 'off') return;
+  prep();
+  resetWave();
+  if (world.warmArena()) warmedRoot = world.arena.root;
+}
 function resetWave() {
   if (pw) applyWave(pw, 1e5, 'off');
   if (aw) applyWave(aw, 1e5, 'off');
