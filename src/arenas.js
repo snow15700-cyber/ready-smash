@@ -320,9 +320,10 @@ import { buildBakery } from './arena-bakery.js';
 import { buildClassroom } from './arena-classroom.js';
 import { buildTraining } from './arena-training.js';
 import { buildParking } from './arena-parking.js';
+import { buildCyber } from './arena-cyber.js';
 
 const ARENAS = { commute: buildCommute, evening: buildEvening, picnic: buildPicnic, beach: buildBeach, snow: buildSnow, bakery: buildBakery,
-  classroom: buildClassroom, training: buildTraining, parking: buildParking };
+  classroom: buildClassroom, training: buildTraining, parking: buildParking, cyber: buildCyber };
 
 export function buildArena(id) {
   const f = ARENAS[id];
