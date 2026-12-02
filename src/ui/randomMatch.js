@@ -1,7 +1,7 @@
 // 🔀 랜덤 매칭 (docs/dev/modes.md 6장, 12/2 사용자 확정) — 1단계: 버튼·칩·알림 모습 · 2단계: 대기열·순간이동 · ③' 짝 정하기 새로 짜기
 // 왼쪽 위에 늘 떠 있는 알약. 광장·낚시 중·09시 덮개 위에서도 보임(body에 바로 붙여서 광장 글자 숨기기와 상관없음).
 //  · 쉼: '🏓 랜덤 매칭' (휴대폰: '🔒 랜덤 매칭은 PC에서만')
-//  · 기다림: '🔍 0:42 · 취소' + 칩 [아무거나·1대1 선호·2대2 선호] + 넓혀지는 때 안내('선호'만) + '현재 대기열 N명' (오래 기다려도 계속 흐름)
+//  · 기다림: '🔍 0:42 · 취소' + 칩 [아무거나·1대1 선호·2대2 선호] + 넓혀지는 때 안내('선호'만) + 5초마다 바뀌는 재밌는 문구(FUN, '현재 대기열 N명' 자리 — 12/2 사용자)
 //  · 성공: '🏓 매칭 성공!' + '하던 일을 마무리해 주세요' 3초 → 3·2·1(1초씩, '삐') → GO → 이동 — 주황 테두리 깜박 (화면을 덮지 않고 왼쪽 위 작게)
 // 따로 서버 없이 광장 채널로 (서버는 실력 숫자만, SQL 62):
 //  · 기다리는 사람은 광장 상태 메시지에 rq: {p: 고른 것, at: 줄 선 시각, k: 지금 OK인 것(1대1 1 · 2대2 2), h: 탭이 뒤에 있음}
@@ -56,9 +56,7 @@ body:not(.fishing-on):not(.cover-on):has(#lobby .howto-pop:not(.hidden), #pz-who
 #rm .rm-chip.on { color: #fff; background: #f26b1d; }
 #rm .rm-hint { font-size: 12px; font-weight: 600; opacity: .7; margin-top: -2px; }
 #rm .rm-hint:empty { display: none; }
-#rm .rm-who { font-size: 12.5px; font-weight: 600; opacity: .85; }
-#rm .rm-who b { color: #ffc27a; }
-#rm .rm-fun { font-size: 12px; font-weight: 600; font-style: italic; color: #ffd9ae; opacity: .8; max-width: 232px; border-top: 1px dashed rgba(255,255,255,.16); padding-top: 6px; }
+#rm .rm-fun { font-size: 12px; font-weight: 600; font-style: italic; color: #ffd9ae; opacity: .8; max-width: 232px; }
 #rm .rm-fun span { display: inline-block; animation: rmFun .5s ease-out; }
 @keyframes rmFun { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 /* 매칭 성공: 주황 테두리 깜박 */
@@ -76,7 +74,7 @@ body:not(.fishing-on):not(.cover-on):has(#lobby .howto-pop:not(.hidden), #pz-who
 @keyframes rmPop { from { transform: scale(1.8); opacity: 0; } to { transform: none; opacity: 1; } }
 /* 낚시 중: 왼쪽 위 장르·잡은 수·채팅 아래로 / 09시 덮개 위: 맨 위 구석 */
 body.fishing-on #rm { --rm-top: 12px; --rm-left: 16px; }
-body.fishing-on #rm .rm-chips, body.fishing-on #rm .rm-who, body.fishing-on #rm .rm-fun, body.fishing-on #rm .rm-hint, body.fishing-on #rm .rm-lbl { display: none; } /* 낚시 중엔 한 줄로 (칩은 광장에서) */
+body.fishing-on #rm .rm-chips, body.fishing-on #rm .rm-fun, body.fishing-on #rm .rm-hint, body.fishing-on #rm .rm-lbl { display: none; } /* 낚시 중엔 한 줄로 (칩은 광장에서) */
 body.fishing-on.rm-shown .fish-genre { top: 64px; } /* 알약 자리만큼 낚시 글자를 아래로 (잡은 물고기 수는 fishing/hud.js) */
 body.fishing-on.rm-shown .fish-chat { top: 122px; }
 body.cover-on #rm { --rm-top: 12px; --rm-left: 12px; z-index: 260; } /* 09시 덮개(z 200) 위 */
@@ -89,7 +87,6 @@ document.body.appendChild(el);
 
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const MODE_TXT = { '1v1': '1대1', '2v2': '2대2' };
-const whoTxt = () => `현재 대기열 <b>${rm.wait}명</b>`; // 나 포함 (사용자 12/2: 1대1·2대2로 나누지 않음)
 // 기다리는 동안 심심하지 않게 — 5초마다 바뀌는 재밌는 문구 (사용자 12/2). 매칭 시작마다 순서를 섞음
 const FUN = [
   // 제4의 벽 뚫기
@@ -175,7 +172,7 @@ const FUN = [
   '푸드트럭 메뉴판 구경하는 중..',
   '자판기에서 음료 고르는 중..',
   '분수대에 동전 던지며 소원 비는 중..',
-  '광장 비둘기랑 눈싸움하는 중..',
+  '분수대 물줄기 몇 개인지 세어 보는 중..',
   // 09시 출근 · 낚시 연계
   '퇴근길은 왜 아무도 안 하는지 슬퍼하는 중..',
   '소풍길 다음은 뭐가 좋을지 고민하는 중..',
@@ -222,8 +219,7 @@ function render() {
     el.innerHTML = `<div class="rm-card"><div class="rm-row"><i class="rm-spin"></i><div><div class="rm-time">${mmss((performance.now() - rm.since) / 1000)}</div><div class="rm-lbl">${lbl}</div></div>`
       + '<button class="rm-x" data-a="stop" type="button">취소</button></div>'
       + (h && !h.alone ? '' : `<div class="rm-chips">${PREFS.map(([k, t]) => `<button class="rm-chip${rm.pref === k ? ' on' : ''}" data-p="${k}" type="button">${t}</button>`).join('')}</div>`)
-      + `<div class="rm-hint">${hintTxt()}</div><div class="rm-who">${whoTxt()}</div>`
-      + `<div class="rm-fun"><span>${funTxt((performance.now() - rm.since) / 1000)}</span></div></div>`;
+      + `<div class="rm-hint">${hintTxt()}</div><div class="rm-fun"><span>${funTxt((performance.now() - rm.since) / 1000)}</span></div></div>`;
     return;
   }
   const f = rm.found || {}, n = hitNum();
@@ -375,9 +371,7 @@ function queue() {
 function countWait(q = queue()) {
   const n = q.filter((x) => !x.only).length;
   if (n === rm.wait) return;
-  rm.wait = n;
-  const b = el.querySelector('.rm-who');
-  if (b) b.innerHTML = whoTxt();
+  rm.wait = n; // 화면엔 안 보임 (12/2 사용자: '현재 대기열' 자리에 재밌는 문구) — 점검용으로만 셈
 }
 // 실력 (SQL 62 pingpong_rm_skill, 0~1): 짝 정하는 PC만 서버에 물어봄. 손님·모르는 사람은 0.5(중간)
 const skill = new Map(); // pid → { v, t }
