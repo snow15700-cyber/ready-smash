@@ -441,6 +441,7 @@ roomHooks.onEnd = (r, why) => {
   view.put(myFig());
   sendInfo();
   renderTables(true);
+  for (const ad of addons()) ad.roomEnd?.(r, why); // 🔀 랜덤 매칭: 연결 못 하면 다시 줄 섬
 };
 roomHooks.onResult = (r) => { if (pz.after === r) renderTables(true); };
 
@@ -1013,9 +1014,7 @@ Object.assign(plazaApi, {
   walkTo, pos: () => posAt(pz.myW, Date.now()), walkNear, boardNote, boardX: BOARD_X,
   // 🔀 랜덤 매칭 (ui/randomMatch.js)
   tables: () => Array.from({ length: NT }, (_, t) => tableState(t)), connected: () => !!pz.link, busy: () => !!room || !!game, unseat,
-  place: rmPlace,
-  // 3명 2대2: 방장(0칸)이 매칭 성공 순간 김제빵을 부름 (6초 카운트다운 동안 빵집에서 뛰어옴)
-  callKim: (t, s) => { pz.kim = { t, s, at: Date.now(), bye: null }; sendInfo(); renderTables(true); },
+  place: rmPlace, inGame: () => !!room?.inGame,
 });
 // 🔀 랜덤 매칭 GO: 예약된 자리로 순간이동 + 준비 완료 (하던 낚시·09시·창은 닫힘 — 낚시는 자리가 생기면 저절로 멈춤, ui/fishing.js)
 function rmPlace(seat) {

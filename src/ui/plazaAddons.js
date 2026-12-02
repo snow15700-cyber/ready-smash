@@ -14,6 +14,7 @@
 //   face(사람)     다른 사람이 볼 방향(라디안) 또는 null
 //   frame(now, 내 자리, 걷는 중)  광장이 보이는 동안 매 프레임 — order 순서대로 부름
 //   hidden()      광장이 안 보일 때(경기·랭킹·꾸미기 창 등) 매 프레임
+//   roomEnd(r, why)  경기 채널(ui/room.js)이 끝나고 광장으로 돌아왔을 때 (why: 'end'·'gone'·'quit'·'timeout'·'error')
 const list = [];
 export function registerAddon(def) {
   if (list.some((a) => a.id === def.id)) throw new Error(`광장 콘텐츠 이름이 겹쳐요: ${def.id}`);

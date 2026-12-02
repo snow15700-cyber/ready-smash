@@ -786,7 +786,7 @@ function synthNote(dest, when, f, { type = 'sine', amp = 0.1, hold = 0.2, rel = 
   last.connect(g).connect(dest); o.start(when); o.stop(when + hold + rel * 2 + 0.05);
 }
 export function playCountdown(kind = 'beep', when = null) {
-  if (!ctx) return;
+  if (!ctx) return null;
   const t = at(when == null ? null : when);
   const out = chain(t, null, 0.5);
   out.gain.value = 0.55;
@@ -804,6 +804,7 @@ export function playCountdown(kind = 'beep', when = null) {
     synthNote(out, t, E5 / 2, { type: 'sine', amp: 0.05, hold: 0.22, rel: 0.5 });
     synthNote(out, t, E5 / 4, { type: 'triangle', amp: 0.1, hold: 0.18, rel: 0.4 }); // 낮은 '둥' (노트북 스피커에서도 들리게 E3)
   }
+  return out; // 랜덤 매칭이 깨지면 미리 예약한 소리를 끄려고 (ui/randomMatch.js)
 }
 
 // ── 뽑기 연출 소리 (src/gachaShow.js) ──
