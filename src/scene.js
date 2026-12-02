@@ -156,7 +156,8 @@ export function createWorld(canvas) {
   // (첫 화면 몇 초 뒤 쉬는 시간에도 미리 받아 둔다). 받는 동안·그림 준비(셰이더) 동안은 지금 배경을 그대로 보여 준다
   let arenaMod = null, arenaLoad = null, pending = null;
   const loadArenas = () => (arenaLoad ||= import('./arenas.js').then((m) => (arenaMod = m)).catch((e) => { arenaLoad = null; console.warn('[배경] 불러오기 실패', e); }));
-  setTimeout(() => (window.requestIdleCallback || setTimeout)(loadArenas), 4000);
+  // (12/2 고침: '한가할 때'만 기다리면 광장이 계속 그려져서 그때가 안 와 결국 안 받았음 → 3초 안에는 꼭 받는다)
+  setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(loadArenas, { timeout: 3000 }) : loadArenas()), 4000);
   function setArena(id) {
     if (urlBg) id = urlBg;
     id = id || 'gym';
@@ -235,6 +236,33 @@ export function createWorld(canvas) {
     if (table) table.visible = !on;
     if (on) { focusK = 0; for (const e of envMats) envMat(e).color.copy(e.c); }
     if (on || arena) applyEnv(on ? plaza : arena);
+  }
+  // 대기실에서 경기 배경 미리 준비 (12/2): 광장에서는 배경이 숨겨져 있어 그림 준비(셰이더)가 안 되어 있다가
+  // 첫 경기 시작 때 한꺼번에 되어 화면이 멈췄다. 대기실(방에 들어와 광장이 보이는 동안)에서 한 번,
+  // 잠깐 '경기 화면 상태'(배경·탁구대 보이기, 배경 빛·안개)로 바꿔 그림 준비를 걸어 두고 바로 되돌린다.
+  // 준비 자체는 그래픽 카드가 따로 하므로 화면이 멈추지 않는다. 배경마다 한 번만
+  const warmed = new WeakSet();
+  function warmArena() {
+    if (!plazaOn || !plaza || !arena || pending || warmed.has(arena) || !renderer.compileAsync) return;
+    warmed.add(arena);
+    const shown = [plaza.root.visible, arena.root.visible, table?.visible];
+    const keep = { bg: scene.background, fog: scene.fog, far: camera.far, hemi: [hemi.color.clone(), hemi.groundColor.clone(), hemi.intensity],
+      sun: [sun.color.clone(), sun.intensity, sun.position.clone(), sun.shadow.radius, { ...sun.shadow.camera }, sun.target.position.clone()] };
+    plaza.root.visible = false; arena.root.visible = true; if (table) table.visible = true;
+    const b0 = bg0;
+    applyEnv(arena);
+    // 배경 그림(텍스처)도 미리 그래픽 카드에 올려 둔다
+    arena.root.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k of ['map', 'emissiveMap', 'alphaMap', 'normalMap']) if (m[k]?.isTexture) renderer.initTexture(m[k]); });
+    renderer.compileAsync(scene, camera).catch(() => {});
+    // 되돌리기 (광장 하늘·빛은 plazaSky가 매 프레임 다시 맞춘다)
+    plaza.root.visible = shown[0]; arena.root.visible = shown[1]; if (table) table.visible = shown[2];
+    scene.background = keep.bg; scene.fog = keep.fog; camera.far = keep.far; camera.updateProjectionMatrix();
+    hemi.color.copy(keep.hemi[0]); hemi.groundColor.copy(keep.hemi[1]); hemi.intensity = keep.hemi[2];
+    const [sc, si, sp, sr, cam, tp] = keep.sun;
+    sun.color.copy(sc); sun.intensity = si; sun.position.copy(sp); sun.shadow.radius = sr;
+    for (const k of ['left', 'right', 'top', 'bottom', 'near', 'far']) sun.shadow.camera[k] = cam[k];
+    sun.shadow.camera.updateProjectionMatrix(); sun.target.position.copy(tp); sun.target.updateMatrixWorld();
+    bg0 = b0;
   }
   // 탁구대: 꾸미기로 바뀐다 (tables.js). 방에서는 방장 것, 로비·혼자 하기는 내 것 (main.js 루프). 보기만 다름
   let table = null, tableId = null;
@@ -609,6 +637,7 @@ export function createWorld(canvas) {
       else renderer.render(scene, camera);
     },
     setArena,
+    warmArena,
     setPlaza,
     get plazaOn() { return plazaOn; },
     get plaza() { return plaza; },

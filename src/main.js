@@ -179,6 +179,7 @@ function loop() {
   // 배경: 방(대기실·경기)에서는 방장이 장착한 배경을 모두에게, 그 밖(로비·꾸미기·혼자 하기)은 내 것(입어 보는 중이면 그것)
   const arenaLook = room ? room.hostM?.look : bubbleLook() || (preview && !game ? preview.look : myEquip()); // 경기장 거품 안이면 그 경기 방장 것
   world.setArena(arenaOf(arenaLook));
+  if (room) world.warmArena(); // 대기실: 경기 배경 그림 준비를 미리 (첫 경기 시작 때 멈춤 없게)
   world.setBallSkin(ballOf(arenaLook)); // 탁구공도 배경처럼: 방에서는 방장 것
   world.setTable(tableOf(arenaLook)); // 탁구대도 (방장 것)
 
