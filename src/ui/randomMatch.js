@@ -58,6 +58,9 @@ body:not(.fishing-on):not(.cover-on):has(#lobby .howto-pop:not(.hidden), #pz-who
 #rm .rm-hint:empty { display: none; }
 #rm .rm-who { font-size: 12.5px; font-weight: 600; opacity: .85; }
 #rm .rm-who b { color: #ffc27a; }
+#rm .rm-fun { font-size: 12px; font-weight: 600; font-style: italic; color: #ffd9ae; opacity: .8; max-width: 232px; border-top: 1px dashed rgba(255,255,255,.16); padding-top: 6px; }
+#rm .rm-fun span { display: inline-block; animation: rmFun .5s ease-out; }
+@keyframes rmFun { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 /* 매칭 성공: 주황 테두리 깜박 */
 #rm .rm-hit { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 16px 12px 14px; border-radius: 20px; min-width: 260px;
   background: rgba(28,38,66,.9); border: 3px solid #ff8a2a; animation: rmBlink .5s ease-in-out infinite alternate; backdrop-filter: blur(8px); }
@@ -73,7 +76,7 @@ body:not(.fishing-on):not(.cover-on):has(#lobby .howto-pop:not(.hidden), #pz-who
 @keyframes rmPop { from { transform: scale(1.8); opacity: 0; } to { transform: none; opacity: 1; } }
 /* 낚시 중: 왼쪽 위 장르·잡은 수·채팅 아래로 / 09시 덮개 위: 맨 위 구석 */
 body.fishing-on #rm { --rm-top: 12px; --rm-left: 16px; }
-body.fishing-on #rm .rm-chips, body.fishing-on #rm .rm-who, body.fishing-on #rm .rm-hint, body.fishing-on #rm .rm-lbl { display: none; } /* 낚시 중엔 한 줄로 (칩은 광장에서) */
+body.fishing-on #rm .rm-chips, body.fishing-on #rm .rm-who, body.fishing-on #rm .rm-fun, body.fishing-on #rm .rm-hint, body.fishing-on #rm .rm-lbl { display: none; } /* 낚시 중엔 한 줄로 (칩은 광장에서) */
 body.fishing-on.rm-shown .fish-genre { top: 64px; } /* 알약 자리만큼 낚시 글자를 아래로 (잡은 물고기 수는 fishing/hud.js) */
 body.fishing-on.rm-shown .fish-chat { top: 122px; }
 body.cover-on #rm { --rm-top: 12px; --rm-left: 12px; z-index: 260; } /* 09시 덮개(z 200) 위 */
@@ -87,6 +90,32 @@ document.body.appendChild(el);
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const MODE_TXT = { '1v1': '1대1', '2v2': '2대2' };
 const whoTxt = () => `현재 대기열 <b>${rm.wait}명</b>`; // 나 포함 (사용자 12/2: 1대1·2대2로 나누지 않음)
+// 기다리는 동안 심심하지 않게 — 5초마다 바뀌는 재밌는 문구 (사용자 12/2). 매칭 시작마다 순서를 섞음
+const FUN = [
+  '정정당당한 매칭을 잡기 위해 노력하는 중..',
+  '과연 지금 잡아도 되나 고민하는 중..',
+  '김제빵이 정말 빵을 만드는 게 맞나 고민하는 중..',
+  '탁구공이 왜 동그란지 생각하는 중..',
+  '라켓에 묻은 먼지 털어 주는 중..',
+  '상대가 쉬는 시간인지 확인하는 중..',
+  '네트 높이를 1mm씩 재 보는 중..',
+  '서브 연습 몰래 하는 중..',
+  '고양이한테 누가 이길지 물어보는 중..',
+  '스매시 각도를 계산하는 척하는 중..',
+  '푸드트럭 메뉴판 구경하는 중..',
+  '탁구대 닦는 중.. 반짝반짝..',
+  '물고기들이 응원하는 중..',
+  '나랑 딱 맞는 라이벌 찾는 중..',
+  '이번엔 이길 수 있다고 주문 거는 중..',
+  '공이 탁구대 밑으로 굴러가서 찾는 중..',
+  '쉬는 시간이 몇 분 남았나 세어 보는 중..',
+  '심판 호루라기 찾는 중..',
+];
+let funOrder = [];
+function shuffleFun() { funOrder = FUN.map((_, i) => i); for (let i = funOrder.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [funOrder[i], funOrder[j]] = [funOrder[j], funOrder[i]]; } }
+shuffleFun();
+const funTxt = (sec) => FUN[funOrder[Math.floor(sec / 5) % FUN.length]];
+
 // '선호'·'아무거나'가 언제 넓혀지나 — '1분이 지나면 2대2도 잡혀요' → 지나면 '이제 2대2도 잡혀요'
 function hintTxt() {
   const w = nextWiden(rm.pref);
@@ -105,7 +134,8 @@ function render() {
     el.innerHTML = `<div class="rm-card"><div class="rm-row"><i class="rm-spin"></i><div><div class="rm-time">${mmss((performance.now() - rm.since) / 1000)}</div><div class="rm-lbl">${lbl}</div></div>`
       + '<button class="rm-x" data-a="stop" type="button">취소</button></div>'
       + (h && !h.alone ? '' : `<div class="rm-chips">${PREFS.map(([k, t]) => `<button class="rm-chip${rm.pref === k ? ' on' : ''}" data-p="${k}" type="button">${t}</button>`).join('')}</div>`)
-      + `<div class="rm-hint">${hintTxt()}</div><div class="rm-who">${whoTxt()}</div></div>`;
+      + `<div class="rm-hint">${hintTxt()}</div><div class="rm-who">${whoTxt()}</div>`
+      + `<div class="rm-fun"><span>${funTxt((performance.now() - rm.since) / 1000)}</span></div></div>`;
     return;
   }
   const f = rm.found || {}, n = hitNum();
@@ -139,7 +169,11 @@ let tick = 0, shownSec = -1, shownN = '';
 function loop() {
   if (rm.st === 'wait') {
     const s = Math.floor((performance.now() - rm.since) / 1000);
-    if (s !== shownSec) { shownSec = s; const t = el.querySelector('.rm-time'); if (t) t.textContent = mmss(s); }
+    if (s !== shownSec) {
+      shownSec = s; const t = el.querySelector('.rm-time'); if (t) t.textContent = mmss(s);
+      const f = el.querySelector('.rm-fun'), txt = funTxt(s); // 5초마다 문구 바꾸기 (바뀔 때만 다시 그려 살짝 떠오르게)
+      if (f && f.textContent !== txt) f.innerHTML = `<span>${txt}</span>`;
+    }
   } else if (rm.st === 'hit' && !rm.found.frozen) {
     if (hitEl() >= HIT_CHECK && !rm.found.checked && rm.found.ids) { // 카운트다운 소리 전에 한 번 (상태가 오가기 충분한 때)
       rm.found.checked = true;
@@ -153,7 +187,7 @@ tick = setInterval(loop, 50); // rAF 말고 타이머: 탭이 뒤에 있어도(�
 
 const DEMO = new URLSearchParams(location.search).has('rmdemo'); // 1단계 시험용: 주소 끝 ?rmdemo=1 → 누르고 5초 뒤 가짜 '매칭 성공!' (이동은 안 함)
 function start(quiet = false) {
-  rm.st = 'wait'; rm.since = performance.now(); rm.at = Date.now(); rm.lastAct = Date.now(); rm.placed = null; rm.ok = okNow(rm.pref, 0); shownSec = -1;
+  rm.st = 'wait'; rm.since = performance.now(); rm.at = Date.now(); rm.lastAct = Date.now(); rm.placed = null; rm.ok = okNow(rm.pref, 0); shownSec = -1; shuffleFun();
   if (!quiet) playUI('click');
   countWait(); render(); plazaApi.sendInfo?.();
   if (DEMO) { const at = rm.since; setTimeout(() => { if (rm.st === 'wait' && rm.since === at) rmDebug.demo('hit'); }, 5000); }
