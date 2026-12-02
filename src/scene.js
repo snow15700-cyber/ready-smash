@@ -237,18 +237,20 @@ export function createWorld(canvas) {
     if (on) { focusK = 0; for (const e of envMats) envMat(e).color.copy(e.c); }
     if (on || arena) applyEnv(on ? plaza : arena);
   }
-  // 대기실에서 경기 배경 미리 준비 (12/2): 광장에서는 배경이 숨겨져 있어 그림 준비(셰이더)가 안 되어 있다가
-  // 첫 경기 시작 때 한꺼번에 되어 화면이 멈췄다. 대기실(방에 들어와 광장이 보이는 동안)에서 한 번,
+  // 대기실·김제빵 탁구대에서 경기 배경 미리 준비 (12/2): 광장에서는 배경이 숨겨져 있어 그림 준비(셰이더)가 안 되어 있다가
+  // 첫 경기 시작 때 한꺼번에 되어 화면이 멈췄다. 경기 시작 전에(plazaBubble.js warmWave가 물결 재질을 먼저 바꿔 둔 뒤) 한 번,
   // 잠깐 '경기 화면 상태'(배경·탁구대 보이기, 배경 빛·안개)로 바꿔 그림 준비를 걸어 두고 바로 되돌린다.
   // 준비 자체는 그래픽 카드가 따로 하므로 화면이 멈추지 않는다. 배경마다 한 번만
   const warmed = new WeakSet();
   function warmArena() {
-    if (!plazaOn || !plaza || !arena || pending || warmed.has(arena) || !renderer.compileAsync) return;
+    if (warmed.has(arena)) return true;
+    if (!plazaOn || !plaza || !arena || pending || !renderer.compileAsync) return false;
     warmed.add(arena);
     const shown = [plaza.root.visible, arena.root.visible, table?.visible];
     const keep = { bg: scene.background, fog: scene.fog, far: camera.far, hemi: [hemi.color.clone(), hemi.groundColor.clone(), hemi.intensity],
       sun: [sun.color.clone(), sun.intensity, sun.position.clone(), sun.shadow.radius, { ...sun.shadow.camera }, sun.target.position.clone()] };
-    plaza.root.visible = false; arena.root.visible = true; if (table) table.visible = true;
+    // 광장도 보이게 둔다: 경기 시작 물결 동안 광장·배경이 같이 보이고, 물결용으로 바뀐 광장 재질도 준비해야 함 (plazaBubble.js warmWave)
+    plaza.root.visible = true; arena.root.visible = true; if (table) table.visible = true;
     const b0 = bg0;
     applyEnv(arena);
     // 배경 그림(텍스처)도 미리 그래픽 카드에 올려 둔다
@@ -263,6 +265,7 @@ export function createWorld(canvas) {
     for (const k of ['left', 'right', 'top', 'bottom', 'near', 'far']) sun.shadow.camera[k] = cam[k];
     sun.shadow.camera.updateProjectionMatrix(); sun.target.position.copy(tp); sun.target.updateMatrixWorld();
     bg0 = b0;
+    return true;
   }
   // 탁구대: 꾸미기로 바뀐다 (tables.js). 방에서는 방장 것, 로비·혼자 하기는 내 것 (main.js 루프). 보기만 다름
   let table = null, tableId = null;
