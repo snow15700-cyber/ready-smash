@@ -82,20 +82,24 @@ function localFish(fn, a, p, db, now) {
   if (fn === 'pingpong_fish_finish') {
     const c = p.fishCast;
     if (!c || c.id !== a.p_cast) return { status: 'no_cast' };
-    p.fishCast = null;
+    p.fishCast = null; p.fishSwap = null; // 61: 지난번 물어보던 것은 놓아줌
     p.achN ||= {};
     if (!a.p_ok) { p.achN.fish_pr = 0; return { status: 'ok', caught: false, player: null }; }
     const stage = c.kind === 'junk' ? 'junk' : c.grade;
     if ((now - c.at) / 1000 < FR.MIN_SEC[stage]) return { status: 'too_fast' };
     // 35: 물고기는 가방에, 꽉 찼으면 그 자리에서 지금 시세로 (분당 주머니는 안 씀)
-    let base = 0, brk = 0, brkPct = 50, bagged = false, sold = false, capped = false;
+    let base = 0, brk = 0, brkPct = 50, bagged = false, sold = false, capped = false, swap = null;
     const q = Math.min(3, Math.max(0, Math.round(a.p_q ?? MK.QUAL_DEF) || 0)); // 41: 별은 범위만 자름
     p.fishBag ||= {};
     if (c.kind === 'fish') {
       if (bagN(p) < MK.BAG_MAX) { const k = bagKey(c.item, q); p.fishBag[k] = (p.fishBag[k] || 0) + 1; bagged = true; }
       else { // 꽉 참 → 바로 지금 시세(× 별 배율)로 (쉬는 시간 보너스 없음), 오늘 한도(40)를 넘으면 못 팔고 놓아줌
         base = Math.floor(MK.priceOf(c.item, nowMs(), q) / 10);
-        if (fishUsed(p) + base > MK.DAY_CAP) { base = 0; capped = true; } else { sold = true; addFishDay(p, base); addSold(db, p, c.item, 1); }
+        if (fishUsed(p) + base > MK.DAY_CAP) { // 61: 가방에서 가장 싼 칸보다 비싸면 놓아주기 전에 물어봄
+          base = 0; capped = true;
+          const ms = nowMs(), pin = MK.priceOf(c.item, ms, q), ch = MK.cheapestIn(bagList(p), ms);
+          if (ch && MK.priceOf(ch.id, ms, ch.q) < pin) { p.fishSwap = { item: c.item, q, at: now }; swap = { id: ch.id, q: ch.q, p: MK.priceOf(ch.id, ms, ch.q), p_in: pin }; }
+        } else { sold = true; addFishDay(p, base); addSold(db, p, c.item, 1); }
       }
     }
     const total = base + brk;
@@ -125,7 +129,21 @@ function localFish(fn, a, p, db, now) {
     const fresh = [];
     for (const id of FISH_ACH) if (ok[id] && !p.ach[id]) { p.ach[id] = new Date(now).toISOString(); p.coins += REWARD[ACH[id].grade]; fresh.push({ id, coins: REWARD[ACH[id].grade] }); }
     const { at, ...cast } = c;
-    return { status: 'ok', caught: true, cast, q: c.kind === 'fish' ? q : null, coins: total, bonus: Math.min(brk, total), bonus_pct: brkPct, capped, day_coins: fishUsed(p), day_cap: MK.DAY_CAP, bagged, sold, bag: bagList(p), first, rec, best, big: c.kind === 'fish' && (c.s ?? c.cm) >= FR.BIG_CM, pieces, new: fresh };
+    return { status: 'ok', caught: true, cast, q: c.kind === 'fish' ? q : null, coins: total, bonus: Math.min(brk, total), bonus_pct: brkPct, capped, day_coins: fishUsed(p), day_cap: MK.DAY_CAP, bagged, sold, bag: bagList(p), first, rec, best, big: c.kind === 'fish' && (c.s ?? c.cm) >= FR.BIG_CM, pieces, swap, new: fresh };
+  }
+  if (fn === 'pingpong_fish_swap') { // 61 🎒: 가방에서 가장 싼 1마리를 놓아주고 넣기 (p_yes) · 아니면 방금 잡은 것을 놓아줌
+    const s = p.fishSwap; p.fishSwap = null;
+    if (!s || p.fishCast || now - s.at > 600e3) return { status: 'none', bag: bagList(p) };
+    if (!a.p_yes) return { status: 'ok', kept: false, bag: bagList(p) };
+    const ms = nowMs();
+    let out = null;
+    if (bagN(p) >= MK.BAG_MAX) {
+      const ch = MK.cheapestIn(bagList(p), ms);
+      if (MK.priceOf(ch.id, ms, ch.q) >= MK.priceOf(s.item, ms, s.q)) return { status: 'not_cheaper', bag: bagList(p) };
+      bagTake(p, ch.id, ch.q, 1); out = { id: ch.id, q: ch.q };
+    }
+    const k = bagKey(s.item, s.q); p.fishBag[k] = (p.fishBag[k] || 0) + 1;
+    return { status: 'ok', kept: true, out, bag: bagList(p) };
   }
   if (fn === 'pingpong_fish_sell') {
     const items = bagList(p).filter((b) => (a.p_fish == null || b.id === a.p_fish) && (a.p_q == null || b.q === a.p_q)).map((b) => [b.id, b.n, b.q]);

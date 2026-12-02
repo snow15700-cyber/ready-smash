@@ -320,6 +320,14 @@ export async function fishFinish(castId, ok, perfect, q = null) {
   if (r.status === 'ok' && r.new?.length && account.ach) for (const n of r.new) account.ach.got.set(n.id, new Date().toISOString());
   return r;
 }
+// 🎒 꽉 찬 가방 + 오늘 한도 끝일 때 물어본 것에 대답 (61_fish_swap.sql): yes = 가방에서 가장 싼 1마리를 놓아주고 넣기
+// 결과 { status: ok | none(늦음) | not_cheaper(그사이 시세가 바뀜), kept, out: { id, q } | null, bag }
+export async function fishSwap(yes) {
+  if (!account.loggedIn) return { status: 'guest' };
+  const r = await call('pingpong_fish_swap', { p_token: token(), p_yes: !!yes });
+  if (Array.isArray(r.bag)) account.fishBag = r.bag;
+  return r;
+}
 // 🎒 가방 · 🍣 팔기 (35_fish_bag.sql, fishing.md 7장). account.fishBag = [{ id, q(별 0~3, 41 전 서버면 없음), n }] · null = 모름(손님 또는 35 전 서버 → 횟집 숨김)
 // 시세 시각: 서버면 서버 시각, 로컬 가짜 서버면 ?clock= 시험 시각
 export const marketNow = () => (ONLINE ? srvNow() : nowMs());

@@ -13,7 +13,7 @@ import { FISH, GRADE, STAGES, TUNE, biteSeq, pickCatch, stageOf, stageRhythm } f
 import { addPaddle, dexOpen, fishCount, modelImage, openDex, ownedPaddles, recordCatch } from './dex.js';
 import { BIG_CM, CATCH, LEGEND_PADDLES, PADDLE_DUP_PIECES, SPECIES, STAND, activeBubbles, bubbleNear, castHeading, clampStand, standGenre, cmOfScore, fishSize, ineName, isNight, landingPoint, luckDice, modelScale, sizeTier, walkStand } from './rules.js';
 import { PIER, SEA_Y } from '../../campusLayout.js';
-import { fishCast, fishFinish } from '../../account.js';
+import { fishCast, fishFinish, fishSwap } from '../../account.js';
 import { QUAL_X, qualityOf } from './market.js';
 import { ACH } from '../../achievements.js';
 import { makeModel } from './models.js';
@@ -140,7 +140,7 @@ export function createFishing(opt) {
     S.holding = true;
     const m = S.mode;
     if (m === 'ready') { S.charge = { t0: nowS(), x0: p.x ?? 0, aim0: 0, key: !!p.key, full: false, beat: 0 }; S.power = 0; S.aim = 0; startBeatClock(); snd.charge(0); }
-    else if (m === 'result') { if (S.t > 0.7) toReady(); }
+    else if (m === 'result') { if (S.t > 0.7 && !swapPress(p)) toReady(); }
     else if (m === 'wait') pressWait();
     else if (m === 'fight') pressNote();
   }
@@ -536,6 +536,7 @@ export function createFishing(opt) {
         if (x.status !== 'ok') { S.result.srvNote = x.status === 'too_fast' ? '너무 빨라서 인정 안 됨' : '서버 기록 실패'; return; }
         Object.assign(S.result, { first: x.first, rec: x.rec, best: x.best, coins: x.coins, bonus: x.bonus, capped: x.capped, pieces: x.pieces, bagged: x.bagged, sold: x.sold, bagN: Array.isArray(x.bag) ? x.bag.reduce((a, b) => a + b.n, 0) : null });
         if (x.bagged || x.sold) emit({ k: 'bag' });
+        if (x.swap) S.result.swap = { ...x.swap, state: 'ask' }; // 61 🎒 물어보기 (hud.js drawSwap)
         if (x.pieces) S.result.c = { ...c, dup: true };
         (x.new || []).forEach((n, i) => setTimeout(() => say(`🏅 업적 「${ACH[n.id]?.name || n.id}」 +${n.coins}`, { sx: 0.5, sy: 0.16, size: 26, color: '#ffe27a', life: 2.4, rise: 10 }), 600 + i * 900));
       });
@@ -545,6 +546,25 @@ export function createFishing(opt) {
     S.result = { ok: true, c, img, cm: S.size.cm, big: c.kind === 'fish' && S.size.s >= BIG_CM, tier: c.kind === 'fish' ? sizeTier(S.size.s) : null, times: c.kind === 'fish' ? Math.round(S.size.s / 5) / 10 : 0, grade: S.grade, calm: S.calm, ...r, perfects: R.perfects, hits: R.hits, misses: R.misses, near: S.near, q, qx: q == null ? null : QUAL_X[q] / 10, acc };
     emit({ k: 'catch', c, cm: S.size.cm, grade: S.grade });
     setMode('result');
+  }
+
+  // 61 🎒 바꿔 넣기 대답: 물어보는 동안엔 단추만 받음(다른 곳을 눌러도 안 닫힘) → true = 이 누름을 썼음
+  function swapPress(p) {
+    const w = S.result?.swap;
+    if (!w || w.state === 'done') return false;
+    if (w.state === 'busy') return true;
+    const b = p.x == null ? null : w.btns?.find((r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h);
+    if (!b) return true;
+    w.state = 'busy';
+    const yes = b.k === 'yes', o = CATCH[w.id], R = S.result;
+    fishSwap(yes).then((x) => {
+      if (S.result !== R) return;
+      w.state = 'done';
+      w.msg = x.status !== 'ok' ? (x.status === 'not_cheaper' ? '그사이 시세가 바뀌어서 놓아줬어요' : '놓아줬어요')
+        : !yes ? '🌊 놓아줬어요' : x.out ? `🎒 넣었어요! ${o?.name || w.id}는 놓아줬어요` : '🎒 넣었어요!';
+      if (x.status === 'ok' && x.kept) emit({ k: 'bag' });
+    });
+    return true;
   }
 
   const FAIL = {

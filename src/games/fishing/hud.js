@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { GRADE } from './data.js';
 // 줄어드는 원 색 (등급 색과 따로 — 희귀는 바다 파랑에 묻혀 연분홍, 12/2 사용자 확정)
 const RING_COLOR = { common: '#ffb02e', rare: '#F8BED7', legend: GRADE.legend.color };
-import { GENRE_LABEL, PADDLE_DUP_PIECES, castDist, ineName, landingPoint } from './rules.js';
+import { CATCH, GENRE_LABEL, PADDLE_DUP_PIECES, castDist, ineName, landingPoint } from './rules.js';
 import { seaHeight } from './world.js';
 import { stars } from './market.js';
 import { SEA_Y } from '../../campusLayout.js';
@@ -290,7 +290,7 @@ export function drawHud(g, W, H, { S, TUNE, camera, zoomCam, zoom, caught }) {
     wait: S.alertT >= 0 ? '지금!' : E || S.evI >= 0 ? "참기… '!'가 뜨면 누르기" : "기다려요… '!'가 뜨면 누르기",
     fight: S.R && (S.R.rt ?? 0) > S.R.t0 - 2 * S.R.spb ? '원이 닿을 때 누르기 · 박자에 맞춰' : '',
     land: '',
-    result: S.t > 0.7 ? '눌러서 다시 던지기' : '',
+    result: S.t > 0.7 ? (S.result?.swap && S.result.swap.state !== 'done' ? '넣을지 놓아줄지 골라 주세요' : '눌러서 다시 던지기') : '',
   };
   const hint = hints[S.mode];
   if (hint) {
@@ -311,7 +311,8 @@ export function drawHud(g, W, H, { S, TUNE, camera, zoomCam, zoom, caught }) {
 function drawResult(g, W, H, S, u) {
   const R = S.result;
   const a = clamp(S.t * 4, 0, 1), pop = 0.9 + 0.1 * Math.min(1, S.t * 5);
-  const cw = Math.min(340, W - 32), ch = R.ok ? (R.coins != null || R.srvNote ? 356 : 326) : 160;
+  const SW = R.ok && R.swap ? 92 : 0; // 61 🎒 바꿔 넣기 물어보기 칸
+  const cw = Math.min(340, W - 32), ch = R.ok ? (R.coins != null || R.srvNote ? 356 : 326) + SW : 160;
   g.save(); g.globalAlpha = a; g.translate(W / 2, H * 0.45); g.scale(pop, pop);
   glass(g, -cw / 2, -ch / 2, cw, ch, 24);
   g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -325,7 +326,7 @@ function drawResult(g, W, H, S, u) {
       g.font = UI(800, 12); const nt = '📖 NEW'; const nw = g.measureText(nt).width + 14;
       g.fillStyle = '#ff5a7a'; rr(g, cw / 2 - nw - 12, -ch / 2 + 16, nw, 22, 11); g.fill(); g.fillStyle = '#fff'; g.fillText(nt, cw / 2 - nw / 2 - 12, -ch / 2 + 27);
     }
-    g.save(); g.translate(0, -28); // 가운데 내용(그림~크기 배지)을 위로 — 별 줄이 들어가 카드가 커져서
+    g.save(); g.translate(0, -28 - SW / 2); // 가운데 내용(그림~크기 배지)을 위로 — 별 줄이 들어가 카드가 커져서
     if (R.img?.complete && R.img.naturalWidth) g.drawImage(R.img, -50, -84, 100, 100);
     else { g.font = '54px sans-serif'; g.fillText(c.emoji, 0, -34); }
     g.font = JUA(26); g.fillStyle = '#fff';
@@ -351,7 +352,8 @@ function drawResult(g, W, H, S, u) {
     g.restore();
     if (R.coins != null || R.srvNote) { // 서버(로그인)에서 받은 코인
       g.font = UI(800, 14); g.fillStyle = R.srvNote ? '#ff9a9a' : '#ffd23a';
-      g.fillText(R.srvNote || (c.kind === 'fish' ? (R.bagged ? `🎒 가방에 넣었어요 ${R.bagN}/30 · 🍣 횟집에서 팔아요` : R.capped ? '🎒 가방이 꽉 차고 오늘 판매 한도도 다 차서 놓아줬어요' : `${R.sold ? '🎒 가방이 꽉 차서 바로 팔았어요 · ' : ''}🪙 +${R.coins}코인${R.bonus ? ' (☕ +50%)' : ''}`) : c.kind === 'paddle' ? (R.pieces ? `🧩 조각 +${R.pieces}` : '🎽 옷장에 들어갔어요!') : '🪙 코인 0 (잡동사니)'), 0, ch / 2 - 22);
+      if (SW) drawSwap(g, W, H, R, cw, ch, pop);
+      else g.fillText(R.srvNote || (c.kind === 'fish' ? (R.bagged ? `🎒 가방에 넣었어요 ${R.bagN}/30 · 🍣 횟집에서 팔아요` : R.capped ? '🎒 가방이 꽉 차고 오늘 판매 한도도 다 차서 놓아줬어요' : `${R.sold ? '🎒 가방이 꽉 차서 바로 팔았어요 · ' : ''}🪙 +${R.coins}코인${R.bonus ? ' (☕ +50%)' : ''}`) : c.kind === 'paddle' ? (R.pieces ? `🧩 조각 +${R.pieces}` : '🎽 옷장에 들어갔어요!') : '🪙 코인 0 (잡동사니)'), 0, ch / 2 - 22);
     }
   } else {
     g.font = JUA(28); g.fillStyle = '#fff'; g.fillText(R.title, 0, -26);
@@ -359,6 +361,34 @@ function drawResult(g, W, H, S, u) {
     if (R.regret) { g.font = JUA(18); g.fillStyle = GRADE[R.grade].color; g.fillText(R.regret, 0, 44); }
   }
   g.restore();
+}
+
+// 61 🎒 가방이 꽉 차고 오늘 한도도 끝 + 방금 잡은 게 가방에서 가장 싼 것보다 비쌈 → [넣기] [놓아주기] (fishing.md 7장)
+// 단추 자리는 화면 좌표로 R.swap.btns에 (session.js press가 씀)
+function drawSwap(g, W, H, R, cw, ch, pop) {
+  const w = R.swap, o = CATCH[w.id], coin = (p) => `${Math.round(p) / 10}코인`;
+  const y0 = ch / 2 - 112;
+  g.font = UI(800, 13); g.fillStyle = '#ffb27a';
+  g.fillText('🎒 가방이 꽉 차고 오늘 판매 한도도 다 찼어요', 0, y0);
+  if (w.state === 'done') {
+    g.font = UI(800, 14); g.fillStyle = '#ffd23a';
+    g.fillText(w.msg, 0, y0 + 30);
+    w.btns = null; return;
+  }
+  g.font = UI(700, 13); g.fillStyle = '#fff';
+  g.fillText(`가방에서 가장 싼 ${o?.emoji || '🐟'} ${o?.name || w.id} ${stars(w.q)}(${coin(w.p)})를`, 0, y0 + 22);
+  g.fillText(`놓아주고 이걸(${coin(w.p_in)}) 넣을까요?`, 0, y0 + 41);
+  const bw = (cw - 48) / 2, bh = 34, by = y0 + 56, busy = w.state === 'busy';
+  const btn = [[-bw - 6, '🎒 넣기', '#FF8A1F', 'yes'], [6, '🌊 놓아주기', 'rgba(255,255,255,.18)', 'no']];
+  w.btns = [];
+  for (const [bx, label, col, k] of btn) {
+    g.save(); if (busy) g.globalAlpha *= 0.5;
+    g.fillStyle = col; rr(g, bx, by, bw, bh, 17); g.fill();
+    g.font = UI(800, 15); g.fillStyle = '#fff'; g.fillText(label, bx + bw / 2, by + bh / 2 + 1);
+    g.restore();
+    // 카드는 (W/2, H*0.45)에서 pop배 → 화면 좌표
+    w.btns.push({ k, x: W / 2 + bx * pop, y: H * 0.45 + by * pop, w: bw * pop, h: bh * pop });
+  }
 }
 
 // 색 달아오름 색: 겹 0~3 → 주황(1) · 분홍(2) · 금색(3) 사이를 부드럽게. 'r,g,b' 글자로 돌려줌
