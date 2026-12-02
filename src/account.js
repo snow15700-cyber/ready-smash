@@ -314,6 +314,8 @@ export async function fishFinish(castId, ok, perfect, q = null) {
   if (r.status === 'error' && q != null && ONLINE) r = await call('pingpong_fish_finish', args);
   if (r.player) account.player = { ...EMPTY_STATS, ...r.player };
   if (Array.isArray(r.bag)) account.fishBag = r.bag;
+  // 낚은 전설 탁구채: 서버는 옷장(pingpong_inventory)에 넣었지만 이 브라우저가 들고 있던 옷장 목록(account.shop)엔 없음 → 바로 더함
+  if (r.status === 'ok' && r.caught && r.cast?.kind === 'paddle' && !r.pieces) account.shop?.owned.add(r.cast.item);
   setFishDay(r);
   if (r.status === 'ok' && r.new?.length && account.ach) for (const n of r.new) account.ach.got.set(n.id, new Date().toISOString());
   return r;
