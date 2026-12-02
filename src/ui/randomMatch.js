@@ -405,7 +405,21 @@ function gatheringAt(st) {
 }
 document.addEventListener('visibilitychange', () => { if (rm.st === 'wait') plazaApi.sendInfo?.(); }); // 숨은 탭은 짝 정하는 역할을 넘김
 
+// 짝 메시지를 놓쳐도(경기 뒤 광장 채널에 다시 들어가는 순간 등) 내 탁구대에 랜덤 예약이 보이면 '찾았어요'와 똑같이
+// (랜덤 예약은 빈 탁구대·모으는 탁구대에만 생기니, 내가 서 있는 탁구대에 생겼다면 모으기로 온 사람)
+let rsvSeen = '';
+function rsvCheck() {
+  const seat = plazaApi.seat?.(), st = seat && rm.st !== 'hit' ? plazaApi.table?.(seat.t) : null;
+  const key = st?.rsv && !st.busy ? st.owners.filter((p) => p.rsv).map((p) => p.id).join() : '';
+  if (key === rsvSeen) return;
+  rsvSeen = key;
+  if (!key) return;
+  const sent = rm.home?.t === seat.t;
+  if (sent) { rm.st = 'idle'; rm.home = null; rm.regather = { t: seat.t }; render(); plazaApi.sendInfo?.(); }
+  if (sent || !plazaApi.isReady?.()) { plazaApi.setReady?.(); playCountdown('found'); hud.toast('🔀 랜덤으로 사람을 찾았어요! 곧 와요 (준비 완료로 바꿨어요)', 3200); }
+}
 setInterval(() => {
+  rsvCheck();
   if (rm.regather && plazaApi.inGame?.()) rm.regather = null;
   if (rm.st === 'wait') {
     if (game) { stop('경기를 시작해서 랜덤 매칭을 껐어요'); return; }
