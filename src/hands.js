@@ -1,13 +1,14 @@
 // 떠 있는 손 (docs/dev/hands.md). 팔 없이 동그란 손 2개만 몸 옆에 둥둥 — 보기만 다름(판정·네트워크 그대로)
 // 탁구채 손 = char.arm 그룹(손잡이 자리)에 붙어 휘두르기를 그대로 따라감 · 반대 손 = char.body에 붙고, 무언가 들면 그 물건 그룹으로 옮겨 붙음
 import * as THREE from 'three';
+import { shared } from './util.js';
 
 // 크기(반지름 m)·색 후보 — 1단계 시안에서 사용자가 고름
 export const HAND_SIZE = { S: 0.045, M: 0.058, L: 0.072 };
 export const HAND_COLOR = { white: '#f6f5f1', gray: '#d9d5cc', outfit: null }; // outfit = 입은 옷의 가장 큰 부품 색
 export const OFF_REST = new THREE.Vector3(-0.27, 0.8, -0.1); // 빈 반대 손 자리 (음식 드는 자리 HOLD.A 근처)
 
-const geo = new THREE.SphereGeometry(1, 20, 14); // 모두 같이 쓰는 모양 (크기는 scale로)
+const geo = shared(new THREE.SphereGeometry(1, 20, 14)); // 모두 같이 쓰는 모양 (크기는 scale로, 사람을 지울 때 안 버림)
 
 // 그림(무늬) 재질은 그림의 평균 색 (옷은 대부분 흰 재질 + 그림)
 const avgCache = new WeakMap();
