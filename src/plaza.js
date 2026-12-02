@@ -264,6 +264,8 @@ export function fireBand(inner, outer, dashes) {
   return m;
 }
 
+// 다른 사람 캐릭터를 누르면 이름 + '초대하기' 팝업 (plaza.md 5장) — 지금은 잠깐 끔. 끄면 그 자리 클릭은 바닥 클릭처럼 걸어감
+const PICK_PEOPLE = false;
 // handlers: onGround([x, z]) · onShop(shop) · onSpot(spot, 맞은 점[안쪽 x, y, z]) · onTable(t) · onSeat(t, s) · onKim() · onPerson(id)
 // 카메라 두 자리 사이를 '빙 돌아' 잇기: 보는 점은 곧게, 카메라는 보는 점 둘레를 (방향·높이각·거리) 나눠 섞음
 //  → 직선으로 섞을 때처럼 캐릭터 옆을 스치거나 화면이 휙 돌지 않고, 캐릭터 둘레를 돌며 내려가는 느낌 (낚시 시작·그만)
@@ -462,8 +464,8 @@ export function createPlazaView(world, handlers) {
     if (!bubbleIn) for (const b of tableBoxes) {
       if (ray.ray.intersectBox(b.box, hitP)) { const d = hitP.distanceTo(ray.ray.origin); if (d < bd) { bd = d; best = b.t === 'kim' ? { kim: true } : { table: b.t }; } }
     }
-    // 다른 사람 캐릭터 (콕 집어 초대)
-    for (const [id, f] of figs) {
+    // 다른 사람 캐릭터 (콕 집어 초대) — 12/2 사용자 요청으로 잠깐 끔(PICK_PEOPLE). 다시 살리려면 true로
+    if (PICK_PEOPLE) for (const [id, f] of figs) {
       if (f.me || !f.c.group.visible) continue;
       const gp = f.c.group.position;
       pBox.min.set(gp.x - 0.35, 0, gp.z - 0.35); pBox.max.set(gp.x + 0.35, 1.9, gp.z + 0.35);
