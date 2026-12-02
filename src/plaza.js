@@ -1,6 +1,7 @@
 // 광장 로비 3D 쪽 (docs/dev/plaza.md 1장·8장): 사람 캐릭터, 걷기, 3인칭 카메라, 바닥·가게 클릭.
 // 걷기는 {from, to, t}(t = 출발 시각, ms)만 알면 언제든 같은 자리를 계산할 수 있다 → 네트워크로는 클릭할 때 한 번만 보낸다.
 // 보기만 하는 장면이라 경기 판정과 상관없음. 네트워크·화면 흐름은 src/ui/plaza.js.
+import { bakeChar } from './charBake.js';
 import * as THREE from 'three';
 import { BUBBLE_IN, PLAZA } from './arena-plaza.js';
 import { SHOP_D } from './campusShops.js';
@@ -373,6 +374,7 @@ export function createPlazaView(world, handlers) {
       f.key = key;
       applyLook(f.c, p.look || {});
       f.c.group.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+      bakeQ.add(f); // 옷·모자·얼굴·탁구채의 안 움직이는 조각을 합쳐 그리기 줄이기 (charBake.js, 겉모습 그대로) — 한 프레임에 한 명씩
       if (f.near) f.c.setTag(p.nick, f.me, p.title || '');
       f.nick = p.nick; f.title = p.title || '';
     }
@@ -539,6 +541,7 @@ export function createPlazaView(world, handlers) {
     cam.dist = clampN(cam.dist * Math.exp(e.deltaY * 0.0012), CAM.minDist, CAM.maxDist);
   }, { passive: false });
 
+  const bakeQ = new Set(); // 아직 조각을 안 합친 사람 (update에서 한 프레임에 한 명씩)
   const tmpV = new THREE.Vector3();
   const viewFr = new THREE.Frustum(), projM = new THREE.Matrix4(), viewS = new THREE.Sphere(); // 화면 밖 사람 거르기 (update)
   // 경기장 거품: 탁구대 t가 세상 원점(경기 좌표)에 오도록 광장을 돌려 놓는다 (광장 배경·사람·카메라 모두)
@@ -606,7 +609,7 @@ export function createPlazaView(world, handlers) {
     },
     // 김제빵 모습 (꾸미기·이름표) + 도전 중인 사람 수
     setKim(look, name, n) {
-      if (!kim.look) { kim.look = true; applyLook(kim.c, look); kim.c.group.traverse((o) => { if (o.isMesh) o.castShadow = false; }); kim.c.setTag(name, false, ''); }
+      if (!kim.look) { kim.look = true; applyLook(kim.c, look); kim.c.group.traverse((o) => { if (o.isMesh) o.castShadow = false; }); bakeChar(kim.c); kim.c.setTag(name, false, ''); }
       if (n === kim.n) return;
       kim.n = n;
       drawSign(kim.sign, ['🤖 김제빵 탁구대', n > 0 ? `🔥 ${n}명 도전 중` : '누르면 혼자 하기 · 휴대폰도 OK'], n > 0 ? '#ff8a3d' : '#2f8a4e');
@@ -663,6 +666,7 @@ export function createPlazaView(world, handlers) {
       const camP = world.camera.position;
       // 화면 안에 보이는 범위 (지난 프레임 카메라 — 카메라는 아래에서 움직임). 화면 밖 사람은 몸 흔들기·손·옷 효과 계산을 건너뜀
       // (사람이 많을 때 가볍게, optimization.md 프레임 드랍 6-③. 자리·방향은 계속 계산해서 화면에 들어오면 바로 맞는 곳에)
+      for (const f of bakeQ) { bakeQ.delete(f); if (f.c.group.parent) bakeChar(f.c); break; } // 지운 사람은 건너뜀
       viewFr.setFromProjectionMatrix(projM.multiplyMatrices(world.camera.projectionMatrix, world.camera.matrixWorldInverse));
       for (const f of figs.values()) {
         if (!f.w) continue;

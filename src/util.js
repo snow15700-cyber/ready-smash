@@ -40,6 +40,7 @@ export const easeOut = (k) => 1 - Math.pow(1 - Math.min(1, Math.max(0, k)), 3);
 // 여러 곳이 같이 쓰는 모양·재질·그림(캐시)은 shared()로 표시해 두면 disposeTree가 안 버린다
 const SHARED = new WeakSet();
 export const shared = (x) => (x && SHARED.add(x), x);
+export const isShared = (x) => SHARED.has(x);
 const matsOf = (o) => (o.material ? [].concat(o.material) : []);
 function texOf(m) {
   const out = [];
