@@ -435,6 +435,28 @@ async function sqlCheck() {
     setCast('fish', 'seabream', 'rare', 50);
     const f4 = json(`public.pingpong_fish_finish(${tk}, 'chk', true, true)`);
     must(f4.capped && !f4.sold && !f4.bagged && f4.coins === 0, '한도가 다 찼는데 꽉 찬 가방에서 바로 팔렸어요: ' + JSON.stringify(f4).slice(0, 200));
+    // 61 🎒 바꿔 넣기 (fishing.md 7장): 가방에서 가장 싼 것보다 비싸면 물어봄 → 넣기 = 가장 싼 1마리 놓아주고 넣기 · 한 번만 · 싼 것은 안 물어봄
+    {
+      const bagOf = () => JSON.stringify(json(`public.pingpong_fish_bag(${tk})`).bag.map((b) => [b.id, b.n]));
+      must(f4.swap?.id === 'horse' && f4.swap.p < f4.swap.p_in, '꽉 찬 가방 + 한도 끝인데 바꿔 넣기를 안 물어봐요: ' + JSON.stringify(f4.swap));
+      const w1 = json(`public.pingpong_fish_swap(${tk}, true)`);
+      must(w1.status === 'ok' && w1.kept && w1.out?.id === 'horse' && bagOf() === '[["horse",29],["seabream",1]]', '바꿔 넣기가 이상해요: ' + JSON.stringify(w1).slice(0, 200) + bagOf());
+      must(json(`public.pingpong_fish_swap(${tk}, true)`).status === 'none', '바꿔 넣기가 두 번 됐어요');
+      setCast('fish', 'seabream', 'rare', 50); json(`public.pingpong_fish_finish(${tk}, 'chk', true, true)`);
+      must(json(`public.pingpong_fish_swap(${tk}, false)`).kept === false && bagOf() === '[["horse",29],["seabream",1]]', '놓아주기를 골랐는데 가방이 바뀌었어요');
+      setCast('fish', 'seabream', 'rare', 50); json(`public.pingpong_fish_finish(${tk}, 'chk', true, true)`);
+      setCast('fish', 'horse', 'common', 30); // 다음 물고기(가방 가장 싼 것과 같은 값 → 안 물어봄)를 잡으면 지난번 물어보던 것은 놓아줌
+      const f5 = json(`public.pingpong_fish_finish(${tk}, 'chk', true, true)`);
+      must(json(`public.pingpong_fish_swap(${tk}, true)`).status === 'none' && bagOf() === '[["horse",29],["seabream",1]]', '다음 물고기를 잡았는데 지난번 바꿔 넣기가 됐어요');
+      must(f5.swap == null && f5.capped, '가방에서 가장 싼 것과 같은 값인데 물어봤어요: ' + JSON.stringify(f5.swap));
+      setCast('fish', 'seabream', 'rare', 50); json(`public.pingpong_fish_finish(${tk}, 'chk', true, true)`);
+      psql(DB, `update public.pingpong_players set fish_cast = jsonb_build_object('id', 'x') where nick = '점검봇';`); // 다시 던짐
+      must(json(`public.pingpong_fish_swap(${tk}, true)`).status === 'none', '다시 던졌는데 바꿔 넣기가 됐어요');
+      psql(DB, `update public.pingpong_players set fish_cast = null where nick = '점검봇';
+        delete from public.pingpong_fish_dex where fish_id = 'horse' and player_id = (select id from public.pingpong_players where nick = '점검봇');
+        update public.pingpong_fish_dex set n = n - 3 where fish_id = 'seabream' and player_id = (select id from public.pingpong_players where nick = '점검봇');
+        delete from public.pingpong_fish_log where id in (select id from public.pingpong_fish_log where player_id = (select id from public.pingpong_players where nick = '점검봇') order by id desc limit 4);`); // 위에서 더 잡은 4마리 되돌림 → 아래 도감·주사위 점검 그대로
+    }
     // 41 ⭐ 품질 별 (fishing.md 7장): qualityOf 기준 · 가방은 종류 × 별 칸 · 별 범위 자름 · 값 = 시세 × 배율 · 별마다 팔기 · 꽉 찬 가방 바로 팔기도 별 값
     {
       const qs = [[10, 0, 0], [7, 3, 0], [5, 5, 0], [6, 2, 2], [0, 10, 0], [2, 3, 5], [0, 7, 3], [1, 2, 7], [0, 0, 1], [0, 0, 0]].map(([p, g, m]) => MK.qualityOf(p, g, m));
