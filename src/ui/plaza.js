@@ -29,7 +29,7 @@ import * as THREE from 'three';
 import { hud } from './hud.js';
 import { lobbyRooms } from './lobbyList.js';
 import { TEAM_NAME, enterTable, h2hOf, leaveRoom, myId, myStreak, room, roomHooks } from './room.js';
-import { curScreen, show } from './screen.js';
+import { closeWindow, curScreen, show } from './screen.js';
 import { $, IS_MOBILE, MOBILE_MSG, esc, game, myNemesis, myNick, preview, world } from './state.js';
 import { BUBBLE_IN } from '../arena-plaza.js';
 import { aiWaveStart, bub, bubbleArena, bubbleClip, bubbleFrame, bubbleHooks, bubbleLeave, bubbleSeated, matchWaveDebug, matchWaveOut, rememberPlazaEnv, setSeated, stop as bubbleStop, warmWave } from './plazaBubble.js';
@@ -308,10 +308,17 @@ function onKim() {
 
 // ───── 탁구대 (plaza.md 2장) ─────
 // 탁구대 t의 지금 모습: 모든 PC가 같은 명단으로 같은 결과를 낸다 (같은 칸 → 먼저 선 사람, 시각이 같으면 id 순)
+// 🔀 랜덤 매칭으로 예약된 자리 (ui/randomMatch.js — 매칭 성공 ~ 순간이동 6초 동안. 아직 거기 서 있진 않지만 남이 못 섬). p = null이면 나
+function rsvOf(p) { for (const a of addons()) { const r = a.reserve?.(p); if (r) return r; } return null; }
 function tableState(t) {
   const all = [];
+  const myR = pz.seat ? null : rsvOf(null);
   if (pz.seat?.t === t) all.push({ id: myId, nick: myNick(), seat: pz.seat, rdy: pz.rdy, code: pz.code, pid: myPid(), me: true });
-  for (const p of pz.people.values()) if (p.seat?.t === t) all.push(p);
+  else if (myR?.t === t) all.push({ id: myId, nick: myNick(), seat: myR, rdy: false, code: pz.code, pid: myPid(), me: true, rsv: true });
+  for (const p of pz.people.values()) {
+    if (p.seat?.t === t) all.push(p);
+    else if (!p.seat) { const r = rsvOf(p); if (r?.t === t) all.push({ ...p, seat: r, rdy: false, rsv: true }); }
+  }
   all.sort((a, b) => a.seat.at - b.seat.at || (a.id < b.id ? -1 : 1));
   const seats = [null, null, null, null], losers = [];
   for (const p of all) { if (seats[p.seat.s]) losers.push(p); else seats[p.seat.s] = p; }
@@ -330,6 +337,7 @@ function tableState(t) {
   return {
     t, seats, owners, losers, n: owners.length, n0, n1, mode, humans,
     host, // 처음 선 사람 = 방장
+    rsv: owners.some((p) => p.rsv), // 🔀 랜덤 매칭 예약됨
     kim: seats.some((p) => p?.kim),
     ready: owners.length > 0 && owners.every((p) => p.rdy),
     nReady: owners.filter((p) => p.rdy).length,
@@ -348,10 +356,11 @@ function onSeat(t, s) {
   initAudio();
   playUI('click');
   if (IS_MOBILE) { hud.toast(MOBILE_MSG, 2600); return; }
+  for (const a of addons()) { const why = a.beforeSit?.(t, s); if (why) { hud.toast(why, 2000); return; } } // 🔀 랜덤 매칭: 곧 이동하는 중이면 못 섬 · 기다리는 중이면 매칭 끄기
   const st = tableState(t);
   if (st.busy) { hud.toast(`${t + 1}번 탁구대는 경기 중이에요 · 탁구대를 누르면 관전`, 2400); return; }
   const owner = st.seats[s];
-  if (owner && !owner.me) { hud.toast(owner.kim ? '김제빵이 선 자리예요' : '그 자리에는 이미 누가 서 있어요', 1800); return; }
+  if (owner && !owner.me) { hud.toast(owner.kim ? '김제빵이 선 자리예요' : owner.rsv ? '🔀 랜덤 매칭으로 예약된 자리예요' : '그 자리에는 이미 누가 서 있어요', 1800); return; }
   if (!(pz.seat?.t === t && pz.seat.s === s)) {
     pz.seat = { t, s, at: Date.now() };
     pz.rdy = false;
@@ -374,6 +383,7 @@ function onTable(t) {
     return;
   }
   if (pz.seat?.t === t) return;
+  if (st.rsv && !pz.seat) { playUI('click'); hud.toast(`${t + 1}번 탁구대는 🔀 랜덤 매칭으로 예약됐어요`, 1800); return; }
   const p = posAt(pz.myW, Date.now());
   const free = [0, 1, 2, 3].filter((s) => !st.seats[s]);
   if (!free.length) { playUI('click'); hud.toast(`${t + 1}번 탁구대 자리가 다 찼어요`, 1800); return; }
@@ -640,7 +650,8 @@ function renderTables(force = false) {
       const sc = bub.t === t && bub.phase !== 'off' ? bub.score : st.busy.score || [0, 0]; // 거품 안이면 실시간 점수
       lines = [`${t + 1}번 · ${st.busy.mode === '2v2' ? '2대2' : '1대1'} 경기 중 ${sc[0]} : ${sc[1]}`, '👀 불꽃 원 안으로 들어가면 관전'];
       color = '#ff5a5f';
-    } else if (st.soon || (st.mode && st.ready)) { lines = [`${t + 1}번 탁구대`, '🏓 곧 시작해요!']; color = '#ffd23f'; }
+    } else if (st.rsv) { lines = [`${t + 1}번 탁구대`, '🔀 랜덤 매칭 예약됨 · 곧 시작해요']; color = '#ffd23f'; }
+    else if (st.soon || (st.mode && st.ready)) { lines = [`${t + 1}번 탁구대`, '🏓 곧 시작해요!']; color = '#ffd23f'; }
     else if (!st.n) { lines = [`${t + 1}번 탁구대`, '빈 탁구대 · 자리를 눌러 서요']; color = '#7ad35a'; }
     else { lines = [`${t + 1}번 탁구대 · ${st.mode === '2v2' ? '2대2' : st.mode ? '1대1' : '모이는 중'}`, `${st.n}명 · 준비 ${st.nReady}/${st.n}`]; color = '#ffd23f'; }
     view.setTable(t, { seats, lines, color, busy: !!st.busy });
@@ -999,7 +1010,28 @@ Object.assign(plazaApi, {
   send: (m) => pz.link?.send({ ...m, id: myId }), sendInfo,
   raining: () => !!sky && /비|소나기/.test(sky.label?.() || ''),
   walkTo, pos: () => posAt(pz.myW, Date.now()), walkNear, boardNote, boardX: BOARD_X,
+  // 🔀 랜덤 매칭 (ui/randomMatch.js)
+  tables: () => Array.from({ length: NT }, (_, t) => tableState(t)), connected: () => !!pz.link, busy: () => !!room || !!game, unseat,
+  place: rmPlace,
 });
+// 🔀 랜덤 매칭 GO: 예약된 자리로 순간이동 + 준비 완료 (하던 낚시·09시·창은 닫힘 — 낚시는 자리가 생기면 저절로 멈춤, ui/fishing.js)
+function rmPlace(seat) {
+  if (room || game || curScreen === 'login') return false;
+  if (document.body.classList.contains('cover-on')) postMessage({ smash: 'until09-back' }, location.origin); // 09시 덮개 닫기 (games/commute/plazaCommute.js)
+  if (curScreen === 'dress' || curScreen === 'rank') closeWindow();
+  if (bubbleSeated()) setSeated(false);
+  $('pz-pop').classList.add('hidden'); $('pz-invite').classList.add('hidden'); closePhrases();
+  const [x, z] = PLAZA.tables[seat.t].seats[seat.s];
+  pz.seat = { t: seat.t, s: seat.s, at: seat.at };
+  pz.rdy = true; pz.after = null; pz.readyAt = 0; pz.lastAct = Date.now(); pz.face = null;
+  pz.route = []; pz.pending = null;
+  pz.myW = { from: [x, z], to: [x, z], t: Date.now() };
+  view.resetCam();
+  view.put(myFig());
+  sendInfo();
+  renderTables(true);
+  return true;
+}
 
 export const plazaDebug = {
   pz, spot: onSpot, view, get sky() { return sky; }, walkTo, say, PHRASES, fakeList: (list) => onList(pz.link, list), fakeState: (m) => onState(m), get kimN() { return pz.kimN; },
