@@ -29,7 +29,7 @@ const PLACE_WAIT = 15000; // 순간이동하고 이만큼 경기가 안 시작�
 const NT = PLAZA.tables.length;
 // rsv: 예약된 자리 {t, s, at} (성공 ~ GO) · at: 줄 선 시각(Date.now, 다른 PC와 비교) · placed: 순간이동한 때 {t, at}
 // ok: 지금 받아들일 수 있는 것 (OK1 | OK2, ui/rmRules.js okNow)
-export const rm = { st: 'idle', pref: 'any', since: 0, at: 0, wait: { '1v1': 0, '2v2': 0 }, found: null, rsv: null, placed: null, lastAct: 0, ok: 0, home: null };
+export const rm = { st: 'idle', pref: 'any', since: 0, at: 0, wait: { '1v1': 0, '2v2': 0 }, found: null, rsv: null, placed: null, lastAct: 0, ok: 0, home: null, regather: null };
 // home: { t } = 내 탁구대로 사람 모으는 중 (방장만)
 
 const css = document.createElement('style');
@@ -319,7 +319,7 @@ function gathered(m) {
   plazaApi.setReady?.();
   const seats = plazaApi.table?.(m.t)?.seats || [];
   const n = m.p.filter((id) => id && !seats.some((p) => p?.id === id)).length; // 새로 오는 사람 수
-  if (rm.home?.t === m.t) { rm.st = 'idle'; rm.home = null; render(); plazaApi.sendInfo?.(); }
+  if (rm.home?.t === m.t) { rm.st = 'idle'; rm.home = null; rm.regather = { t: m.t }; render(); plazaApi.sendInfo?.(); } // 연결 못 하면 다시 모음 (roomEnd)
   playCountdown('found');
   hud.toast(`🔀 랜덤으로 ${n > 0 ? n + '명을 ' : ''}찾았어요! 곧 와요 (준비 완료로 바꿨어요)`, 3200);
 }
@@ -372,6 +372,12 @@ registerAddon({
   longAfk: (t) => !!gatheringAt(plazaApi.table?.(t)), // 모으는 탁구대는 자리 비움 2분
   // 랜덤으로 온 판이 '상대와 연결하지 못했어요'(ui/room.js timeout)로 끝나면 바로 다시 줄 섬
   roomEnd: (r, why) => {
+    const rg = rm.regather;
+    rm.regather = null;
+    // 모아서 연 판이 '상대와 연결하지 못했어요'면 방장은 다시 모으기 (온 사람은 아래에서 다시 줄 섬)
+    if (rg && rg.t === r.pt && why === 'timeout' && rm.st === 'idle' && plazaApi.seat?.()?.t === rg.t && plazaApi.table?.(rg.t)?.host?.me) {
+      rm.home = { t: rg.t }; start(true); hud.toast('상대와 연결하지 못해서 다시 랜덤으로 모아요', 2800); return;
+    }
     const pl = rm.placed;
     if (!pl || r.pt !== pl.t) return;
     rm.placed = null;
@@ -400,6 +406,7 @@ function gatheringAt(st) {
 document.addEventListener('visibilitychange', () => { if (rm.st === 'wait') plazaApi.sendInfo?.(); }); // 숨은 탭은 짝 정하는 역할을 넘김
 
 setInterval(() => {
+  if (rm.regather && plazaApi.inGame?.()) rm.regather = null;
   if (rm.st === 'wait') {
     if (game) { stop('경기를 시작해서 랜덤 매칭을 껐어요'); return; }
     // 2분 자리 비움 (09시 중엔 덮개 안 게임 입력이 여기 안 잡혀서 빼고 셈)
