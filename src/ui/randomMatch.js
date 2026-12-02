@@ -92,7 +92,11 @@ function loop() {
 }
 tick = requestAnimationFrame(loop);
 
-function start() { rm.st = 'wait'; rm.since = performance.now(); shownSec = -1; playUI('click'); render(); }
+const DEMO = new URLSearchParams(location.search).has('rmdemo'); // 1단계 시험용: 주소 끝 ?rmdemo=1 → 누르고 5초 뒤 '매칭 성공!' (진짜 매칭은 2단계)
+function start() {
+  rm.st = 'wait'; rm.since = performance.now(); shownSec = -1; playUI('click'); render();
+  if (DEMO) { const at = rm.since; setTimeout(() => { if (rm.st === 'wait' && rm.since === at) rmDebug.demo('hit'); }, 5000); }
+}
 function stop() { rm.st = 'idle'; playUI('click'); render(); }
 function done() { rm.st = 'idle'; rm.found = null; render(); } // 2단계: 여기서 탁구대로 순간이동
 
