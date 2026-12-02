@@ -25,6 +25,11 @@ export const lastNick = () => store.get(NICK_KEY) || '';
 export const cleanNick = (s) => String(s || '').trim().slice(0, 10);
 export const validPin = (s) => /^[0-9]{4}$/.test(s);
 
+// 🔀 랜덤 매칭 3단계: 줄 선 사람들 실력 (SQL 62, 0~1 · 판이 없으면 0.5). 실패하면 null → 모두 '중간'으로
+export async function rmSkill(ids) {
+  const r = await call('pingpong_rm_skill', { p_ids: ids });
+  return r?.status === 'ok' && r.skill && typeof r.skill === 'object' ? r.skill : null;
+}
 async function call(fn, args) {
   try {
     if (!ONLINE) return localServer(fn, args);

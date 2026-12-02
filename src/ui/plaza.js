@@ -394,7 +394,7 @@ function onTable(t) {
 }
 // 자리에서 내려오기 (경기 채널로 가는 중이었으면 그것도 그만)
 function unseat() {
-  kimBye(0);
+  if (!rsvOf(null)) kimBye(0); // 🔀 랜덤 매칭 예약 중(곧 순간이동)엔 걸어도 불러 둔 김제빵은 그대로
   if (!pz.seat) return;
   pz.seat = null;
   pz.rdy = false;
@@ -613,7 +613,8 @@ function kimBye(delay = 0, bread = null) {
 function kimCheck() {
   const k = pz.kim;
   if (!k || k.bye || room) { pz.kimBad = 0; return; }
-  const st = pz.seat?.t === k.t ? tableState(k.t) : null;
+  const mine = pz.seat || rsvOf(null); // 🔀 랜덤 매칭: 예약된 자리(곧 순간이동)에서 부른 김제빵도
+  const st = mine?.t === k.t ? tableState(k.t) : null;
   if (st && st.host?.me && st.humans === 3) { pz.kimBad = 0; return; }
   if (!st) { kimBye(0); return; } // 방장이 내려옴
   pz.kimBad ||= Date.now();
@@ -1013,6 +1014,8 @@ Object.assign(plazaApi, {
   // 🔀 랜덤 매칭 (ui/randomMatch.js)
   tables: () => Array.from({ length: NT }, (_, t) => tableState(t)), connected: () => !!pz.link, busy: () => !!room || !!game, unseat,
   place: rmPlace,
+  // 3명 2대2: 방장(0칸)이 매칭 성공 순간 김제빵을 부름 (6초 카운트다운 동안 빵집에서 뛰어옴)
+  callKim: (t, s) => { pz.kim = { t, s, at: Date.now(), bye: null }; sendInfo(); renderTables(true); },
 });
 // 🔀 랜덤 매칭 GO: 예약된 자리로 순간이동 + 준비 완료 (하던 낚시·09시·창은 닫힘 — 낚시는 자리가 생기면 저절로 멈춤, ui/fishing.js)
 function rmPlace(seat) {

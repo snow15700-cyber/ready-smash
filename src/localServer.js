@@ -901,6 +901,14 @@ export function localServer(fn, a) {
     else if (a.p_item == null) { p.equip = { ...p.equip }; delete p.equip[a.p_cat]; out = shopOut(p); }
     else if (!(p.owned || []).includes(a.p_item) || ITEM[a.p_item]?.cat !== a.p_cat) out = { status: 'not_owned' };
     else { p.equip = { ...p.equip, [a.p_cat]: a.p_item }; out = shopOut(p); }
+  } else if (fn === 'pingpong_rm_skill') { // 62 🔀 랜덤 매칭 실력: 전체 승률(2승 2패 깔고) 반 + 최근 10판(1승 1패 깔고) 반, 김제빵 판 빼고
+    const skill = {};
+    for (const id of [...new Set((a.p_ids || []).filter(Boolean))].slice(0, 8)) {
+      const rs = Object.values(db.matches || {}).filter((m) => !m.kim).map((m) => m.players[id]).filter((y) => y && y.won != null).sort((x, y) => (y.at || 0) - (x.at || 0));
+      const w = (l) => l.filter((y) => y.won).length, r10 = rs.slice(0, 10);
+      skill[id] = Math.round((((w(rs) + 2) / (rs.length + 4)) * 0.5 + ((w(r10) + 1) / (r10.length + 2)) * 0.5) * 1000) / 1000;
+    }
+    out = { status: 'ok', skill };
   } else if (fn === 'pingpong_h2h') {
     out = me() ? { status: 'ok', h2h: h2h(me(), a.p_opp) } : { status: 'no_session' };
   } else if (fn === 'pingpong_ranking') {
