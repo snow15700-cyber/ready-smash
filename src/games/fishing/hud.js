@@ -3,8 +3,8 @@
 //  공통: 의성어 · 판정 · 집중선 컷인 · 도장 '쾅' · 결과 카드 (소리 없이도 손맛)
 import * as THREE from 'three';
 import { GRADE } from './data.js';
-// 줄어드는 원 색 (등급 색과 따로 — 희귀는 바다 파랑에 묻혀 분홍빨강, 12/2 사용자 확정)
-const RING_COLOR = { common: '#ffb02e', rare: '#ff5c8a', legend: GRADE.legend.color };
+// 줄어드는 원 색 (등급 색과 따로 — 희귀는 바다 파랑에 묻혀 연분홍, 12/2 사용자 확정)
+const RING_COLOR = { common: '#ffb02e', rare: '#F8BED7', legend: GRADE.legend.color };
 import { GENRE_LABEL, PADDLE_DUP_PIECES, castDist, ineName, landingPoint } from './rules.js';
 import { seaHeight } from './world.js';
 import { stars } from './market.js';
