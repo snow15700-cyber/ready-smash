@@ -9,6 +9,7 @@ import { applyLook } from './items.js';
 import { holdPose } from './ui/stage.js';
 import { createKimRunners } from './plazaKim.js';
 import { makeCharacter } from './scene.js';
+import { disposeTree, shared } from './util.js';
 
 export const WALK_SPEED = 5; // m/s (광장이 넓어져서 11/24 4 → 5)
 const NEAR_TAG = 16; // 이 거리(m)보다 먼 사람은 이름표 생략 (사람이 많을 때 가볍게)
@@ -182,7 +183,7 @@ function blobShadow() {
     const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
     gr.addColorStop(0, 'rgba(0,0,0,.42)'); gr.addColorStop(0.6, 'rgba(0,0,0,.2)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-    BLOB = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false });
+    BLOB = shared(new THREE.MeshBasicMaterial({ map: shared(new THREE.CanvasTexture(c)), transparent: true, depthWrite: false }));
   }
   const m = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), BLOB);
   m.rotation.x = -Math.PI / 2;
@@ -301,11 +302,35 @@ export function createPlazaView(world, handlers) {
     root.add(c.group);
     return { c, bub, blob, w: null, disp: null, yaw: 0, face: null, phase: Math.random() * 6, key: '', me, near: true, bubT: -9 };
   }
+  // 지우기: 모양뿐 아니라 이름표·말풍선·옷 재질·그림도 그래픽 카드에서 내린다 (예전엔 남아서 오래 있으면 쌓였음 — optimization.md 프레임 드랍 5)
+  // 다른 사람·김제빵 등 광장에서 아직 쓰는 것과 같이 쓰는 그림(shared)은 그대로
   const drop = (id, f) => {
     root.remove(f.c.group);
-    f.c.group.traverse((o) => { if (o.geometry && o !== f.blob) o.geometry.dispose(); });
     figs.delete(id);
+    parked.delete(id);
+    disposeTree(f.c.group, root);
   };
+  // 잠깐 안 보이는 사람은 지우지 않고 숨겨 둔다 (내가 경기 갔다 오거나, 그 사람이 잠깐 나갔다 오면 새로 안 만들고 그대로 다시 씀)
+  // PARK_MS 지나도 안 돌아오면 그때 지움. 숨겨 둔 동안은 그리지 않음
+  const parked = new Map(); // id → { f, at }
+  const PARK_MS = 5 * 60000, PARK_MAX = 20; // 교육생 10~20명
+  function park(id, f) {
+    figs.delete(id);
+    f.c.group.visible = false;
+    f.bub.visible = false;
+    parked.set(id, { f, at: Date.now() });
+    if (parked.size > PARK_MAX) { const [oid, o] = parked.entries().next().value; drop(oid, o.f); }
+  }
+  function unpark(id) {
+    const pk = parked.get(id);
+    if (!pk) return null;
+    parked.delete(id);
+    const f = pk.f;
+    f.w = null; f.disp = null; // 그동안 걸어간 곳으로 바로 (미끄러지지 않게)
+    if (f.fishOp) { f.c.setOpacity(1, 1); f.fishOp = false; } // 낚시 화면이 흐리게 해 둔 채 숨었을 수 있음 (ui/fishing.js가 다시 정함)
+    figs.set(id, f);
+    return f;
+  }
   // 탁구대 자리 칸·표지판
   const tables = PLAZA.tables.map((t) => {
     const marks = t.seats.map((pt, i) => { const m = makeSeatMark(i < 2 ? 0 : 1); m.g.position.x = pt[0]; m.g.position.z = pt[1]; root.add(m.g); return m; });
@@ -338,7 +363,7 @@ export function createPlazaView(world, handlers) {
 
   // 사람 한 명 그리기 정보 p = { id, nick(이름표 글자), title(글자), look, w, me, face(서 있을 때 바라볼 쪽, 없으면 null) }
   function put(p) {
-    let f = figs.get(p.id);
+    let f = figs.get(p.id) || unpark(p.id);
     if (!f) { f = make(!!p.me); figs.set(p.id, f); }
     f.me = !!p.me;
     f.face = typeof p.face === 'number' ? p.face : null;
@@ -541,12 +566,14 @@ export function createPlazaView(world, handlers) {
     // 사람 명단 (나 포함). list = [{ id, nick, title, look, w, me }]
     sync(list) {
       const keep = new Set(list.map((p) => p.id));
-      for (const [id, f] of figs) if (!keep.has(id)) drop(id, f);
+      for (const [id, f] of figs) if (!keep.has(id)) { if (f.me) drop(id, f); else park(id, f); }
+      const old = Date.now() - PARK_MS;
+      for (const [id, pk] of parked) if (pk.at < old) drop(id, pk.f);
       for (const p of list) put(p);
     },
     put,
-    remove(id) { const f = figs.get(id); if (f) drop(id, f); },
-    clear() { for (const [id, f] of figs) drop(id, f); },
+    remove(id) { const f = figs.get(id) || parked.get(id)?.f; if (f) drop(id, f); },
+    clear() { for (const [id, f] of figs) drop(id, f); for (const [id, pk] of parked) drop(id, pk.f); },
     // 머리 위 말풍선 (약 3초)
     say(id, text) {
       const f = figs.get(id);

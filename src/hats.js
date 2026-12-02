@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { rng, canvasTex, envCube, TOON } from './outfits.js';
+import { shared } from './util.js';
 
 /* ───────────── 머리 꾸미기 (한 개씩) ─────────────
    좌표 = 캐릭터 머리 중심(scene.js makeCharacter의 head: y 1.17, 반지름 0.16). 앞 = -z, 오른쪽(탁구채 쪽) = +x.
@@ -1016,7 +1017,7 @@ BUILD.mask = (g) => {
 const fxTex = {};
 export function fxSprite(kind, color = '#ffffff', size = 0.05) {
   if (!fxTex[kind]) {
-    fxTex[kind] = canvasTex(128, 128, (c, w, h) => {
+    fxTex[kind] = shared(canvasTex(128, 128, (c, w, h) => {
       if (kind === 'glow') {
         const gr = c.createRadialGradient(64, 64, 0, 64, 64, 64);
         gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
@@ -1042,7 +1043,7 @@ export function fxSprite(kind, color = '#ffffff', size = 0.05) {
         gr.addColorStop(0, 'rgba(255,255,220,1)'); gr.addColorStop(0.3, 'rgba(255,170,40,0.9)'); gr.addColorStop(1, 'rgba(255,60,0,0)');
         c.fillStyle = gr; c.fillRect(0, 0, w, h);
       }
-    });
+    }));
   }
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: fxTex[kind], color, transparent: true, depthWrite: false, blending: kind === 'heart' || kind === 'drop' ? THREE.NormalBlending : THREE.AdditiveBlending }));
   sp.scale.setScalar(size);

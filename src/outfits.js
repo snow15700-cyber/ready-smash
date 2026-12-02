@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { rng, canvasTex } from './util.js';
+import { rng, canvasTex, shared } from './util.js';
 
 /* ───────────── 몸 꾸미기 (한 벌씩 통째로) ─────────────
    캐릭터 몸통(scene.js makeCharacter) = 캡슐 반지름 0.18, 높이 y 0.01 ~ 0.99, 머리는 y 1.17(반지름 0.16).
@@ -181,7 +181,7 @@ export const TOON = (() => {
   const t = new THREE.DataTexture(new Uint8Array([150, 210, 255]), 3, 1, THREE.RedFormat);
   t.minFilter = t.magFilter = THREE.NearestFilter;
   t.needsUpdate = true;
-  return t;
+  return shared(t); // 모두 같이 씀 (사람을 지울 때 안 버림)
 })();
 
 /* ── 반사용 주변 그림 (CubeTexture). 금속·거울이 '무언가를 비추는' 것처럼 보이게 한다. 한 번 만들어 같이 쓴다 ──
@@ -235,7 +235,7 @@ export function envCube(kind) {
   const t = new THREE.CubeTexture([0, 1, 2, 3, 4, 5].map(face));
   t.colorSpace = THREE.SRGBColorSpace;
   t.needsUpdate = true;
-  envCache[kind] = t;
+  envCache[kind] = shared(t);
   return t;
 }
 
@@ -268,7 +268,7 @@ function sprite(kind) {
       g.globalAlpha = 0.8; star(g, 0, 2, 14, 6, '#fff6c8');
     }
   });
-  spriteTex[kind] = t;
+  spriteTex[kind] = shared(t);
   return t;
 }
 function particles(root, kind, max, additive = true) {
