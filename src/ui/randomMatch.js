@@ -380,7 +380,7 @@ registerAddon({
   // 경기 끝 자리 판: '🔁 한 판 더' 옆에 '🔀 다시 랜덤' → 탁구대에서 내려와 바로 랜덤 매칭
   afterBtn: (st, after) => (after && !IS_MOBILE && rm.st === 'idle' ? '<button class="big rm-again" data-pzt="ad:randomMatch:again">🔀 다시 랜덤</button>' : ''),
   panelClick: (k, st) => {
-    if (k === 'again') { if (rm.st === 'idle') { plazaApi.unseat?.(); start(); } return; }
+    if (k === 'again') { if (rm.st === 'idle') { plazaApi.stepOff?.(); start(); } return; }
     if (k !== 'gather' || !st?.host?.me) return;
     if (rm.home) stop(); else if (rm.st === 'idle') startGather(st.t);
   },
@@ -397,7 +397,7 @@ registerAddon({
     if (!pl || r.pt !== pl.t) return;
     rm.placed = null;
     if (why !== 'timeout' || rm.st !== 'idle') return;
-    if (plazaApi.seat?.()?.t === pl.t) plazaApi.unseat?.();
+    if (plazaApi.seat?.()?.t === pl.t) plazaApi.stepOff?.();
     start(true); hud.toast('상대와 연결하지 못해서 다시 랜덤 매칭을 기다려요', 2800);
   },
 });
@@ -451,7 +451,7 @@ setInterval(() => {
     else if (plazaApi.busy?.()) { /* 경기 채널에 들어가는 중 — 안 되면 roomEnd */ }
     else if (Date.now() - rm.placed.at > PLACE_WAIT) {
       const t = rm.placed.t; rm.placed = null;
-      if (plazaApi.seat?.()?.t === t) { plazaApi.unseat?.(); start(true); hud.toast('상대가 오지 않아서 다시 랜덤 매칭을 기다려요', 2800); }
+      if (plazaApi.seat?.()?.t === t) { plazaApi.stepOff?.(); start(true); hud.toast('상대가 오지 않아서 다시 랜덤 매칭을 기다려요', 2800); }
     }
   }
 }, 500);

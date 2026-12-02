@@ -1019,6 +1019,13 @@ Object.assign(plazaApi, {
   walkTo, pos: () => posAt(pz.myW, Date.now()), walkNear, boardNote, boardX: BOARD_X,
   // 🔀 랜덤 매칭 (ui/randomMatch.js)
   tables: () => Array.from({ length: NT }, (_, t) => tableState(t)), connected: () => !!pz.link, busy: () => !!room || !!game, unseat,
+  // 🔀 다시 랜덤 등: 탁구대에서 내려와 2.5m 옆으로 걸어 나옴 (자리 동그라미 위에 그대로 서 있으면 자리를 차지한 것처럼 보여서, 사용자 12/2)
+  stepOff: () => {
+    const s = pz.seat;
+    if (!s) return;
+    const tb = PLAZA.tables[s.t], [x, z] = tb.seats[s.s];
+    walkTo([x, z + Math.sign(z - tb.z) * 2.5]); // 탁구대 옆쪽(긴 쪽과 나란히) 바깥으로 — walkTo가 내려오기도 함
+  },
   place: rmPlace, inGame: () => !!room?.inGame, after: () => !!pz.after, resetCam: () => view.resetCam(true), table: tableState, renderTables: () => renderTables(true),
   // 🔀 탁구대에서 모으기가 끝나면 서 있던 사람은 바로 준비 완료 (다 모이면 바로 시작)
   isReady: () => !!pz.rdy,
