@@ -248,7 +248,10 @@ function accept(m) {
 function matchOk() {
   const f = rm.found, r = rm.rsv, ppl = plazaApi.people?.();
   if (!f?.ids || !r || !ppl) return true;
-  for (const id of f.ids) if (ppl.get(id)?.rq?.r?.t !== r.t) return false;
+  for (const id of f.ids) { // 예약했거나, 먼저 GO가 와서 벌써 그 탁구대에 섰거나 (짝 정한 PC가 조금 먼저 성공을 받음)
+    const o = ppl.get(id);
+    if (o?.rq?.r?.t !== r.t && o?.seat?.t !== r.t) return false;
+  }
   for (const p of ppl.values()) {
     const o = p.rq?.r;
     if (!o || o.t !== r.t || f.ids.includes(p.id)) continue;
