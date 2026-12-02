@@ -87,8 +87,8 @@ const whoTxt = () => `기다리는 사람 · 1대1 <b>${rm.wait['1v1']}명</b> �
 function hintTxt() {
   const w = nextWiden(rm.pref);
   if (!w) return '';
-  const when = w.at >= 60000 ? `${w.at / 60000}분` : `${w.at / 1000}초`;
-  return rm.ok & (w.mode === '1v1' ? OK1 : OK2) ? `이제 ${MODE_TXT[w.mode]}도 잡혀요` : `${when}이 지나면 ${MODE_TXT[w.mode]}도 잡혀요`;
+  const when = w.at >= 60000 ? `${w.at / 60000}분이` : `${w.at / 1000}초가`;
+  return rm.ok & (w.mode === '1v1' ? OK1 : OK2) ? `이제 ${MODE_TXT[w.mode]}도 잡혀요` : `${when} 지나면 ${MODE_TXT[w.mode]}도 잡혀요`;
 }
 
 function render() {
