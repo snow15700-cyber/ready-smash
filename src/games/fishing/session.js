@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { makeCharacter } from '../../scene.js';
 import { FISH, GRADE, STAGES, TUNE, biteSeq, pickCatch, stageOf, stageRhythm } from './data.js';
 import { addPaddle, dexOpen, fishCount, modelImage, openDex, ownedPaddles, recordCatch } from './dex.js';
-import { BIG_CM, CATCH, LEGEND_PADDLES, PADDLE_DUP_PIECES, SPECIES, STAND, activeBubbles, bubbleNear, castHeading, clampStand, standGenre, cmOfScore, fishSize, isNight, landingPoint, luckDice, modelScale, sizeTier, walkStand } from './rules.js';
+import { BIG_CM, CATCH, LEGEND_PADDLES, PADDLE_DUP_PIECES, SPECIES, STAND, activeBubbles, bubbleNear, castHeading, clampStand, standGenre, cmOfScore, fishSize, ineName, isNight, landingPoint, luckDice, modelScale, sizeTier, walkStand } from './rules.js';
 import { PIER, SEA_Y } from '../../campusLayout.js';
 import { fishCast, fishFinish } from '../../account.js';
 import { QUAL_X, qualityOf } from './market.js';
@@ -487,7 +487,7 @@ export function createFishing(opt) {
     scene.add(S.model);
     const M = S.model; M.visible = true;
     if (c.kind === 'paddle') S.cutin = { t: 0, txt: '🏓 전설 탁구채!!', sub: c.dup ? `${c.name} — 이미 있어서 조각 ${PADDLE_DUP_PIECES}개` : c.name, color: '#ffc21a' };
-    else if (c.kind === 'junk') S.cutin = { t: 0, txt: '에이…', sub: `${c.name}네 ${c.emoji}`, color: '#9fd3c0', dur: 0.9, dim: 0.1 };
+    else if (c.kind === 'junk') S.cutin = { t: 0, txt: '에이…', sub: `${ineName(c.name)} ${c.emoji}`, color: '#9fd3c0', dur: 0.9, dim: 0.1 };
     else if (c.grade !== 'common') S.cutin = { t: 0, txt: c.grade === 'legend' ? '🌟 전설! 🌟' : '✨ 희귀!', sub: c.name, color: GRADE[c.grade].color };
     // 크기가 드라마틱하게 (fishing.md 11장): 모형 크기 = cm에 비례, 클수록 느린 동작·물보라·흔들림·카메라 물러남·늦게 도장
     const sc = c.kind === 'fish' ? modelScale(S.size.s) : 1.2, tier = c.kind === 'fish' ? sizeTier(S.size.s) : null;

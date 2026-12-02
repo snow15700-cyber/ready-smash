@@ -3,7 +3,7 @@
 //  공통: 의성어 · 판정 · 집중선 컷인 · 도장 '쾅' · 결과 카드 (소리 없이도 손맛)
 import * as THREE from 'three';
 import { GRADE } from './data.js';
-import { GENRE_LABEL, PADDLE_DUP_PIECES, castDist, landingPoint } from './rules.js';
+import { GENRE_LABEL, PADDLE_DUP_PIECES, castDist, ineName, landingPoint } from './rules.js';
 import { seaHeight } from './world.js';
 import { stars } from './market.js';
 import { SEA_Y } from '../../campusLayout.js';
@@ -327,7 +327,7 @@ function drawResult(g, W, H, S, u) {
     if (R.img?.complete && R.img.naturalWidth) g.drawImage(R.img, -50, -84, 100, 100);
     else { g.font = '54px sans-serif'; g.fillText(c.emoji, 0, -34); }
     g.font = JUA(26); g.fillStyle = '#fff';
-    g.fillText(fish ? `${c.name} ${R.cm}cm` : c.kind === 'junk' ? `에이… ${c.name}네` : `${c.name}!`, 0, 32);
+    g.fillText(fish ? `${c.name} ${R.cm}cm` : c.kind === 'junk' ? `에이… ${ineName(c.name)}` : `${c.name}!`, 0, 32);
     if (R.q != null) { // ⭐ 품질 별 (7장): 별 + 값 배율 — 크기 등급(월척·대물·괴물)과 따로
       g.font = JUA(24); const st = stars(R.q), sw = g.measureText(st).width;
       g.font = UI(800, 14); const qt = `  품질 값 ×${R.qx}`, qw = g.measureText(qt).width;
