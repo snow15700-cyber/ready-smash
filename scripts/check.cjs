@@ -564,12 +564,15 @@ async function sqlCheck() {
     const lr = json(`public.pingpong_fish_rank('week')`);
     must(lr[0]?.nick === '길이봇' && +lr[0].value === 100 && lr[1]?.nick === '점검봇', '월척 랭킹이 길이 순서가 아니에요: ' + JSON.stringify(lr).slice(0, 300));
     // 실제 던지기 200번: 잡히는 것이 목록 안 · 점수 20~999 · cm = 점수 × 보통 크기 ÷ 50 (서버 반올림 == rules.js cmOfScore)
+    const dayN0 = +psql(DB, `select fish_day_n from public.pingpong_players where nick = '점검봇';`);
     const many = JSON.parse(psql(DB, `set role anon; select json_agg(public.pingpong_fish_cast(${tk}, 13, null, 0, 0.5, true)->'cast')::text from generate_series(1, 200);`));
     const kinds = new Set(many.map((c) => c.kind));
     must(many.every((c) => (c.kind === 'paddle' ? R.LEGEND_PADDLES.some(([id]) => id === c.item) : R.CATCH[c.item]?.kind === c.kind && (c.kind === 'junk' || (c.s >= 20 && c.s <= 999 && +c.cm === R.cmOfScore(c.item, +c.s))))) && kinds.has('fish'),
       '던지기 결과가 목록 밖이에요: ' + JSON.stringify(many.filter((c) => !R.CATCH[c.item] || (c.kind === 'fish' && +c.cm !== R.cmOfScore(c.item, +c.s))).slice(0, 3)));
     const today = +psql(DB, `select fish_day_n from public.pingpong_players where nick = '점검봇';`);
-    must(today === many.filter((c) => c.kind === 'fish').length + (c1.cast.kind === 'fish') + (c2.cast.kind === 'fish'), '오늘 뽑은 물고기 수(fish_day_n)가 안 맞아요: ' + today);
+    must(today === dayN0, '66: 던지기만 했는데 오늘 잡은 물고기 수(fish_day_n)가 바뀌었어요: ' + dayN0 + ' → ' + today);
+    const lk = JSON.parse(psql(DB, `select fish_luck::text from public.pingpong_players where nick = '점검봇';`));
+    must(lk && lk.next >= 12 && lk.next <= 40 + today, '66: 다음 반복 행운 번호가 이상해요: ' + JSON.stringify(lk));
     // 48 🎷🎸🎻 장르별 물고기 (fishing.md 13-3 ⑤): 물고기 장르 서버 == rules.js ZONE · 선 자리 장르 서버 == standGenre · 그 자리 장르 물고기가 약 70%
     {
       const srvG = psql(DB, `select string_agg(id || ':' || coalesce(genre, '-'), ',' order by id) from public.pingpong_fish where kind = 'fish';`);

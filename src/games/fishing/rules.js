@@ -213,11 +213,14 @@ export const scoreOfCm = (id, cm) => round1((cm * X_BASE) / (CATCH[id]?.base || 
 export const timesOf = (s) => round1(s / X_BASE); // 배율 (보통의 ○배)
 
 // ── 행운 주사위 (사용자 확정 11/26, fishing.md 13장): 크기 난수를 여러 번 뽑아 가장 큰 것. 화면에는 안 보여 줌
-//   초보자: 처음 잡는 물고기 10마리 = 3번 · 오늘(한국 날짜) 첫 3번 물고기 = 2번 · 그 밖 1번
+//   초보자: 처음 잡는 물고기 10마리 = 3번 · 오늘(한국 날짜) 첫 3마리 + 그 뒤 10~19마리마다 1번(반복) = 2번 · 그 밖 1번
+//   (12/3 사용자 확정, SQL 66: 오늘 수는 '잡은' 물고기만 셈 — dayN = 오늘 잡은 수, next = 다음 반복 행운 번호(0부터))
 //   + 바다 술렁임: 이번 주 1등 기록이 하루 안 깨질 때마다 +1 (최대 +4, 깨지면 0 · 이번 주 기록에만)
-export const LUCK = { beginner: 10, beginnerDice: 3, day: 3, dayDice: 2, stormMax: 4 };
-export function luckDice({ caught = 0, dayN = 0, recordDays = 0 } = {}) {
-  const base = caught < LUCK.beginner ? LUCK.beginnerDice : dayN < LUCK.day ? LUCK.dayDice : 1;
+export const LUCK = { beginner: 10, beginnerDice: 3, day: 3, dayDice: 2, stormMax: 4, gap: [10, 19] };
+export const luckGap = (rnd = Math.random) => LUCK.gap[0] + Math.floor(rnd() * (LUCK.gap[1] - LUCK.gap[0] + 1));
+export const dayLucky = (dayN, next) => dayN < LUCK.day || dayN === next;
+export function luckDice({ caught = 0, dayN = 0, next = null, recordDays = 0 } = {}) {
+  const base = caught < LUCK.beginner ? LUCK.beginnerDice : dayLucky(dayN, next) ? LUCK.dayDice : 1;
   return base + Math.min(LUCK.stormMax, Math.max(0, Math.floor(recordDays)));
 }
 export function luckyU(dice, rnd = Math.random) {

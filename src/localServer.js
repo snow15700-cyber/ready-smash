@@ -69,10 +69,10 @@ function localFish(fn, a, p, db, now) {
     let size = { cm: 0, s: 0 };
     if (c.kind === 'fish') { // 34: 보통 크기 × 배율 + 행운 주사위 (초보자 10마리 3번 · 오늘 첫 3마리 2번 · 이번 주 1등이 안 깨진 날 수만큼 +1, 최대 +4)
       const day = new Date(nowMs() + 9 * 3600e3).toISOString().slice(0, 10);
-      if (p.fishDay !== day) { p.fishDay = day; p.fishDayN = 0; p.fishDayCoins = 0; } // 64: 어제 판 코인이 오늘로 넘어오지 않게
+      const dayN = p.fishDay === day ? p.fishDayN || 0 : 0; // 66: 오늘 '잡은' 수 (잡을 때 셈)
+      if (p.fishLuck?.d !== day) p.fishLuck = { d: day, next: FR.LUCK.day - 1 + FR.luckGap() }; // 66: 첫 3마리 뒤 10~19마리마다
       const top = fishWeekTop(db, now);
-      const dice = FR.luckDice({ caught: (db.fishLog || []).filter((l) => l.pid === p.id).length, dayN: p.fishDayN, recordDays: top ? (now - top.at) / 86400e3 : 0 });
-      p.fishDayN++;
+      const dice = FR.luckDice({ caught: (db.fishLog || []).filter((l) => l.pid === p.id).length, dayN, next: p.fishLuck.next, recordDays: top ? (now - top.at) / 86400e3 : 0 });
       size = FR.fishSize(c.id, dice);
     }
     p.fishCast = { id: Math.random().toString(36).slice(2), kind: c.kind, item: c.id, grade: c.grade, cm: size.cm, s: size.s, dup: !!c.dup, near, at: now };
@@ -113,7 +113,13 @@ function localFish(fn, a, p, db, now) {
       first = !e; rec = c.kind === 'fish' && (first || c.cm > e.best);
       p.fishDex[c.item] = { n: (e?.n || 0) + 1, best: Math.max(e?.best || 0, c.cm), at: rec ? now : e?.at || null };
       best = p.fishDex[c.item].best;
-      if (c.kind === 'fish') (db.fishLog ||= []).push({ pid: p.id, id: c.item, cm: c.cm, s: c.s ?? c.cm, at: now });
+      if (c.kind === 'fish') {
+        (db.fishLog ||= []).push({ pid: p.id, id: c.item, cm: c.cm, s: c.s ?? c.cm, at: now });
+        const day = koreaDay(nowMs()), dn = p.fishDay === day ? p.fishDayN || 0 : 0; // 66 🍀: 잡으면 오늘 수 +1
+        if (p.fishDay !== day) p.fishDayCoins = 0; // (64 트리거와 같게)
+        p.fishDay = day; p.fishDayN = dn + 1;
+        if (p.fishLuck?.d === day && dn >= p.fishLuck.next) while (p.fishLuck.next <= dn) p.fishLuck.next += FR.luckGap();
+      }
     }
     const run = a.p_perfect ? (p.achN.fish_pr || 0) + 1 : 0;
     p.achN.fish_pr = run;
