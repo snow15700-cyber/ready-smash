@@ -900,3 +900,60 @@ export function playCrowd(kind, vol = 1, pos = null, n = 1, clap = true) {
     if (clap) claps(t + 0.35, 6 + Math.min(10, n * 2), 0.07, 0.22 * k);
   }
 }
+
+// 😎 감정표현 고급 효과음 (docs/dev/emotes.md, 녹음 없이 합성). 동작 시간에 맞춰 emotes.js의 sfx 표가 부름
+// huff 헬스 '흡!' · beat 좌우 춤 리듬(3초) · clap 박수 한 번 · twirl 탁구채 휙휙(2.5초) · janggu 어깨춤 장구 장단(3초)
+// snore 코 고는 소리 한 번 · whirl 한 바퀴 휘익 · tada '짠!' · thud 땅 치기 '쿵'
+export function playEmoteSfx(kind) {
+  if (!ctx) return;
+  const t = at();
+  const out = chain(t, null, 0.35);
+  out.gain.value = 0.6;
+  if (kind === 'huff') {
+    hiss(out, t, 0.16, { f: 1400, f2: 700, q: 0.9, amp: 0.3, a: 0.01 }); // 숨 '흡'
+    swell(out, t, 170, 0.14, { type: 'triangle', amp: 0.12, f2: 130 }); // 힘주는 낮은 소리
+    tick(out, t, 300, 0.8, 0.15, 0.02, 'lowpass');
+  } else if (kind === 'beat') {
+    // 0.5초마다 '쿵-칙' (몸이 좌우로 기우는 박자) + 통통 튀는 베이스
+    for (let i = 0; i < 6; i++) {
+      const w = t + i * 0.5;
+      mode(out, w, 70, 0.4, 0.06, 0.8); // 쿵
+      tick(out, w + 0.25, 6000, 0.9, 0.06, 0.025); // 칙
+      synthNote(out, w, [196, 196, 247, 220, 196, 294][i], { type: 'square', amp: 0.025, hold: 0.12, rel: 0.12, lp: 1200 });
+    }
+  } else if (kind === 'clap') {
+    burst(out, t, { type: 'bandpass', f: 1300, q: 1.1, amp: 0.45, a: 0.001, d: 0.012 });
+    burst(out, t, { type: 'lowpass', f: 700, q: 0.7, amp: 0.18, a: 0.001, d: 0.02 });
+  } else if (kind === 'twirl') {
+    // 휙휙: 한 바퀴마다 바람 소리 (점점 느려짐)
+    for (let i = 0, w = t; i < 7; i++) { hiss(out, w, 0.2, { f: 700, f2: 1900, q: 1.3, amp: 0.12, a: 0.08 }); w += 0.36 + i * 0.03; }
+  } else if (kind === 'janggu') {
+    // 세마치 느낌 한 마디(0.75초) × 4: '덩'(낮은 북 + 채 소리) · '기덕'(높은 쪽 두 번) · '쿵'
+    const deong = (w) => { mode(out, w, 95, 0.45, 0.09, 0.4); tick(out, w, 2600, 1.4, 0.18, 0.02); };
+    const gi = (w, a = 0.16) => { tick(out, w, 2400, 1.6, a, 0.018); mode(out, w, 420, 0.05, 0.03); };
+    const kung = (w) => mode(out, w, 90, 0.35, 0.08, 0.4);
+    for (let i = 0; i < 4; i++) { const w = t + i * 0.75; deong(w); gi(w + 0.375); gi(w + 0.44, 0.12); kung(w + 0.5625); }
+  } else if (kind === 'snore') {
+    // 드르렁(들숨, 떨리는 낮은 소리) → 휘유(날숨)
+    const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420; lp.Q.value = 3;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.35); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+    const trem = ctx.createGain(); trem.gain.value = 0.6;
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 32; const lg = ctx.createGain(); lg.gain.value = 0.4; lfo.connect(lg).connect(trem.gain);
+    s.connect(lp).connect(trem).connect(g).connect(out); s.start(t); s.stop(t + 0.75); lfo.start(t); lfo.stop(t + 0.75);
+    swell(out, t + 0.75, 520, 0.4, { amp: 0.035, a: 0.15, f2: 380 }); // 휘유
+    hiss(out, t + 0.75, 0.4, { f: 900, q: 0.8, amp: 0.05, a: 0.12 });
+  } else if (kind === 'whirl') {
+    hiss(out, t, 0.75, { f: 400, f2: 2200, q: 1.2, amp: 0.16, a: 0.3 });
+  } else if (kind === 'tada') {
+    // 짠!: 밝은 화음 + 반짝
+    for (const f of [523.3, 659.3, 784, 1047]) synthNote(out, t, f, { type: 'triangle', amp: 0.06, hold: 0.35, rel: 0.6 });
+    synthNote(out, t, 261.6, { type: 'sine', amp: 0.1, hold: 0.3, rel: 0.5 });
+    [1568, 2093, 2637].forEach((f, i) => mode(out, t + 0.05 + i * 0.05, f, 0.03, 0.2));
+    tick(out, t, 5000, 0.8, 0.06, 0.04);
+  } else if (kind === 'thud') {
+    mode(out, t, 62, 0.6, 0.08, 0.6);
+    mode(out, t, 124, 0.18, 0.04);
+    tick(out, t, 320, 0.8, 0.3, 0.025, 'lowpass');
+  }
+}
