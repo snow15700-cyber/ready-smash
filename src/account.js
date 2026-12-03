@@ -307,7 +307,10 @@ export async function syncServerClock() {
 }
 export async function fishCast(x, aim, power, rain, z) {
   if (!account.loggedIn) return null;
-  const r = await call('pingpong_fish_cast', { p_token: token(), p_x: x, p_z: z ?? null, p_aim: aim, p_power: power, p_rain: !!rain });
+  const args = { p_token: token(), p_x: x, p_z: z ?? null, p_aim: aim, p_power: power, p_rain: !!rain };
+  let r = await call('pingpong_fish_cast', args);
+  // 연결이 잠깐 끊겨 답을 못 받으면 두 번 더 물어봄 (12/3: 답이 없으면 이 브라우저가 대신 뽑아서 서버 도감·가방에 안 남던 것)
+  for (let i = 0; i < 2 && r.status === 'error'; i++) { await new Promise((ok) => setTimeout(ok, 700)); r = await call('pingpong_fish_cast', args); }
   return r.status === 'ok' ? r.cast : null;
 }
 // 잡았다/놓쳤다. 결과 { status, caught, coins, bonus, capped, first, rec, best, big, pieces, new: [{id, coins}], player }
@@ -317,6 +320,12 @@ export async function fishFinish(castId, ok, perfect, q = null) {
   const args = { p_token: token(), p_cast: castId, p_ok: !!ok, p_perfect: !!perfect };
   let r = await call('pingpong_fish_finish', q == null ? args : { ...args, p_q: q });
   if (r.status === 'error' && q != null && ONLINE) r = await call('pingpong_fish_finish', args);
+  // 그래도 연결 오류면 잠깐 뒤 한 번 더. 'no_cast'면 앞의 것이 사실 서버에 닿았던 것 → 가방만 다시 받고 'unsure'
+  if (r.status === 'error' && ONLINE) {
+    await new Promise((ok) => setTimeout(ok, 1500));
+    r = await call('pingpong_fish_finish', q == null ? args : { ...args, p_q: q });
+    if (r.status === 'no_cast') { await fishBagLoad(); return { status: 'unsure' }; }
+  }
   if (r.player) account.player = { ...EMPTY_STATS, ...r.player };
   if (Array.isArray(r.bag)) account.fishBag = r.bag;
   // 낚은 전설 탁구채: 서버는 옷장(pingpong_inventory)에 넣었지만 이 브라우저가 들고 있던 옷장 목록(account.shop)엔 없음 → 바로 더함

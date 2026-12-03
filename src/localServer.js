@@ -69,7 +69,7 @@ function localFish(fn, a, p, db, now) {
     let size = { cm: 0, s: 0 };
     if (c.kind === 'fish') { // 34: 보통 크기 × 배율 + 행운 주사위 (초보자 10마리 3번 · 오늘 첫 3마리 2번 · 이번 주 1등이 안 깨진 날 수만큼 +1, 최대 +4)
       const day = new Date(nowMs() + 9 * 3600e3).toISOString().slice(0, 10);
-      if (p.fishDay !== day) { p.fishDay = day; p.fishDayN = 0; }
+      if (p.fishLuckDay !== day) { p.fishLuckDay = day; p.fishDayN = 0; } // 64: 판매 한도 날짜(fishDay)와 따로 — 같이 쓰면 던지기가 어제 판매량을 오늘로 넘김
       const top = fishWeekTop(db, now);
       const dice = FR.luckDice({ caught: (db.fishLog || []).filter((l) => l.pid === p.id).length, dayN: p.fishDayN, recordDays: top ? (now - top.at) / 86400e3 : 0 });
       p.fishDayN++;
