@@ -8,7 +8,7 @@ import { openGacha, playGacha, gachaState } from './gachaShow.js';
 const params = new URLSearchParams(location.search);
 const opt = { force: params.get('force') || 'random' };
 
-const POOL = ITEMS.filter((i) => i.pool === 'char' && i.grade !== 'default');
+const POOL = ITEMS.filter((i) => i.pool === 'char' && forSale(i));
 const byGrade = (g) => POOL.filter((i) => i.grade === g);
 const owned = new Set();
 let used = 26; // 천장 게이지를 보여 주려고 중간쯤에서 시작

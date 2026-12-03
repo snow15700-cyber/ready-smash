@@ -108,6 +108,15 @@ async function sqlCheck() {
   const b = json(`public.pingpong_buy(${tk}, 'paddle_gold', 'coins')`);
   must(['ok', 'owned'].includes(b.status), '직접 구매 실패: ' + JSON.stringify(b).slice(0, 200));
   must(json(`public.pingpong_equip(${tk}, 'paddle', 'paddle_gold')`).status === 'ok', '장착 실패');
+  // 67 감정표현 4칸: 안 가진 것 X · 가진 것은 칸에 · 같은 것 두 번 X · 다 비우면 equip에서 빠짐
+  must(json(`public.pingpong_equip_emotes(${tk}, array['emote_v', null, null, null])`).status === 'not_owned', '안 가진 감정표현이 장착돼요');
+  psql(DB, `insert into public.pingpong_inventory(player_id, item_id) select id, x from public.pingpong_players, unnest(array['emote_v', 'emote_siu']) x where nick = '점검봇' on conflict do nothing;`);
+  const em = json(`public.pingpong_equip_emotes(${tk}, array[null, 'emote_siu', 'emote_v'])`);
+  must(em.status === 'ok' && JSON.stringify(em.player.equip.emote) === '[null,"emote_siu","emote_v",null]', '감정표현 4칸 저장이 이상해요: ' + JSON.stringify(em).slice(0, 200));
+  must(json(`public.pingpong_equip_emotes(${tk}, array['emote_v', 'emote_v'])`).status === 'bad', '같은 감정표현을 두 칸에 넣을 수 있어요');
+  must(json(`public.pingpong_equip_emotes(${tk}, array['emote_v', null, null, null, null])`).status === 'bad', '감정표현 5칸이 돼요');
+  const em0 = json(`public.pingpong_equip_emotes(${tk}, array[null, null, null, null]::text[])`);
+  must(em0.status === 'ok' && !('emote' in em0.player.equip) && em0.player.equip.paddle === 'paddle_gold', '감정표현을 다 비웠는데 이상해요: ' + JSON.stringify(em0.player?.equip));
   must(json(`public.pingpong_achievements(${tk})`).status === 'ok', '업적 목록 실패');
   json(`public.pingpong_ranking('wins')`);
   json(`public.pingpong_ranking('rally')`);
@@ -703,7 +712,7 @@ async function browserChecks() {
       // 목록 그림
       const thumbs = new Set(fs.readdirSync(path.join(ROOT, 'src', 'thumbs')).map((f) => f.replace(/\.webp$/, '')));
       for (const it of [...web.items.map((i) => i.id), ...web.defaults]) {
-        if (/^(paddle|body|ball|table)_/.test(it) && !thumbs.has(it)) probs.push(`${it}: 목록 그림 없음 → npm run thumbs`);
+        if (/^(paddle|body|ball|table|emote)_/.test(it) && !thumbs.has(it)) probs.push(`${it}: 목록 그림 없음 → npm run thumbs`);
       }
       for (const it of web.items.filter((i) => i.cat === 'bg')) if (!fs.existsSync(path.join(ROOT, 'public', 'arenas', `${it.arena}.jpg`))) probs.push(`${it.id}: public/arenas/${it.arena}.jpg 없음`);
       must(!probs.length, probs.join('\n'));

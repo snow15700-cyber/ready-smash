@@ -1303,3 +1303,26 @@ body.is-test .lobby.plaza-on .pz-invite { top: 148px; }
   position: relative; overflow: visible; color: #5a3a00; font-weight: 700; isolation: isolate;
   background: linear-gradient(180deg, #fff2a8, #ffc93c 55%, #f2a20c);
   box-shadow: 0 0 0 1.5px #fff7d1 inset, 0 0 10px rgba(255,190,40,.85), 0 2px 0 #c77f00; }
+/* 😀 옷장 감정표현 4칸 (emotes.md 2단계) */
+.emote-slots { padding: 2px 4px 8px; }
+.emote-slots.hidden { display: none; }
+.es-head { display: flex; align-items: center; gap: 6px; font-weight: 700; color: #fff; font-size: 14px; margin: 2px 2px 6px; }
+.es-head small { color: rgba(255,255,255,.55); font-weight: 500; font-size: 12px; }
+.es-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.es-slot { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 6px; min-height: 92px; border-radius: 14px; cursor: pointer;
+  color: #fff; background: rgba(255,255,255,.09); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.22); font: inherit; }
+.es-slot.empty { background: rgba(0,0,0,.14); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.22); border: 0; }
+.es-slot.empty .nm { color: rgba(255,255,255,.4); margin-top: 22px; }
+.es-slot.g-rare { box-shadow: inset 0 0 0 1.5px rgba(185,140,240,.7); }
+.es-slot.g-legend { box-shadow: inset 0 0 0 1.5px rgba(255,208,77,.8), 0 0 12px rgba(255,190,40,.25); }
+.es-slot.pick { box-shadow: inset 0 0 0 2.5px var(--tt-ball, #ffd23f), 0 0 14px rgba(255,210,63,.45); animation: es-pick 1s ease-in-out infinite alternate; }
+@keyframes es-pick { to { transform: translateY(-2px); } }
+.es-slot .nm { font-size: 11.5px; font-weight: 600; line-height: 1.2; text-align: center; }
+.es-slot .sw.img { width: 46px; height: 46px; }
+.es-n { position: absolute; top: 4px; left: 7px; font-size: 11px; font-weight: 800; color: rgba(255,255,255,.6); }
+.es-x { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.35); color: #fff; }
+.es-x .ic { width: 12px; height: 12px; }
+.es-x:hover { background: var(--tt-red, #d7262e); }
+#btn-test-emotes { margin-top: 8px; }
+.sw.emote { font-weight: 800; color: #fff; background: rgba(255,255,255,.18); }
+.card .corner.num { font-weight: 800; font-size: 12px; }

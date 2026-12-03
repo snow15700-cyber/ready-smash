@@ -235,6 +235,16 @@ export async function equipItem(cat, item) {
   if (!account.loggedIn) return { status: 'guest' };
   return takeShop(await call('pingpong_equip', { p_token: token(), p_cat: cat, p_item: item }));
 }
+// 😀 감정표현 4칸 한꺼번에 (supabase/67_emotes.sql). items = [아이템 id | null] ×4
+export async function equipEmotes(items) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeShop(await call('pingpong_equip_emotes', { p_token: token(), p_items: items }));
+}
+// 테스트용 감정표현 모두 받기 (가짜 서버에서만, 5단계에서 뽑기 통에 넣기 전까지 시험용)
+export async function testEmotes() {
+  if (ONLINE || !account.loggedIn) return { status: 'bad' };
+  return takeShop(await call('local_test_emotes', { p_token: token() }));
+}
 // 테스트용 코인 (서버 없이 이 브라우저 안 가짜 서버로 돌 때만. 진짜 서버에는 이런 함수가 없다)
 export async function testCoins(n) {
   if (ONLINE || !account.loggedIn) return { status: 'bad' };

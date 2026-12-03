@@ -672,6 +672,9 @@ export function plazaFrame(now) {
   }
   renderTables();
   windowFrame(p, { view, pz, myFig, myLook, busy: addonBusy(), gacha: gachaFocus(performance.now() / 1000) });
+  // 😀 옷장에서 고른 감정표현을 내 캐릭터가 해 봄 (내 화면에서만, 고를 때마다 처음부터)
+  const emo = (curScreen === 'dress' && preview?.emote) || null, ek = emo ? `${emo.id}@${emo.at}` : '';
+  if (ek !== pz.emoKey) { pz.emoKey = ek; view.emote(myId, emo?.id || null, { sound: true }); }
   view.update(now, myId);
   const walking = pz.route.length > 0 || Math.hypot(p[0] - pz.myW.to[0], p[1] - pz.myW.to[1]) > 0.05;
   for (const a of addons()) a.frame?.(now, p, walking);

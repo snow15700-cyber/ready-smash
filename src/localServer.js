@@ -1,7 +1,7 @@
 // 로컬 가짜 서버: 서버 설정(VITE_SUPABASE_URL)이 없을 때(로컬 테스트·npm run check) src/account.js의 call()이 대신 부른다.
 // 브라우저 localStorage('smash-local-db')에 저장. ⚠️ 서버 SQL(supabase/NN_*.sql) 규칙을 바꾸면 여기도 같은 규칙으로.
 import { store, validPin, AI_HITS_PER_COIN, AI_DAY_MAX } from './account.js';
-import { ITEMS, ITEM, GRADES, GACHA_PRICE, PITY, poolOpen } from './items.js';
+import { ITEMS, ITEM, GRADES, GACHA_PRICE, PITY, poolOpen, forSale, EMOTE_SLOTS } from './items.js';
 import { ACH, REWARD, GAG_PADDLES } from './achievements.js';
 import { breakAt, nowMs } from './breaks.js';
 import { koreaDay, missionsOf, MISSION_ALL, MISSION_COIN } from './missions.js';
@@ -313,7 +313,7 @@ export function localServer(fn, a) {
   const pj = (p) => ({ id: p.id, nick: p.nick, wins_1v1: p.w1 || 0, losses_1v1: p.l1 || 0, wins_2v2: p.w2 || 0, losses_2v2: p.l2 || 0, best_rally: p.best || 0, coins: p.coins || 0, win_streak: p.streak || 0, pieces: p.pieces || 0, equip: p.equip || {}, title: p.title || null, nemesis: p.achN?.nemesis || null,
     food: (p.foodUntil || 0) > now ? p.food : null, food_left: (p.foodUntil || 0) > now ? Math.ceil((p.foodUntil - now) / 1000) : 0 }); // 49
   const shopOut = (p, extra = {}) => ({ status: 'ok', player: pj(p), owned: p.owned || [], pity: { char: p.pityChar || 0, arena: p.pityArena || 0 }, free: p.free ?? 50, ...extra }); // free: 무료 뽑기 50회(25)
-  const onSale = (pool, grade) => ITEMS.filter((i) => i.pool === pool && i.grade !== 'default' && (!grade || i.grade === grade));
+  const onSale = (pool, grade) => ITEMS.filter((i) => i.pool === pool && forSale(i) && (!grade || i.grade === grade));
   const h2h = (p, opp) => { const h = db.h2h[p.id + '>' + opp] || [0, 0]; return { wins: h[0], losses: h[1] }; };
   if (fn === 'pingpong_goal_status' || fn === 'pingpong_goal_claim') { // 59 🤝 다 같이 목표
     const out = localGoal(fn, a, a.p_token ? me() : null, db, now, pj);
@@ -852,6 +852,20 @@ export function localServer(fn, a) {
     const p = me();
     if (p) p.coins = (p.coins || 0) + (a.p_n | 0);
     out = p ? shopOut(p) : { status: 'no_session' };
+  } else if (fn === 'local_test_emotes') { // 시험용: 감정표현 모두 (진짜 서버는 운영자 SQL, 67 맨 아래)
+    const p = me();
+    if (p) { p.owned ||= []; for (const it of ITEMS) if (it.cat === 'emote' && !p.owned.includes(it.id)) p.owned.push(it.id); }
+    out = p ? shopOut(p) : { status: 'no_session' };
+  } else if (fn === 'pingpong_equip_emotes') { // 67: 4칸, 가진 감정표현만, 같은 것 두 번 X, 다 비우면 emote 지움
+    const p = me(), list = a.p_items;
+    if (!p) out = { status: 'no_session' };
+    else if (!Array.isArray(list) || list.length > EMOTE_SLOTS) out = { status: 'bad' };
+    else {
+      const arr = Array.from({ length: EMOTE_SLOTS }, (_, i) => list[i] ?? null), ids = arr.filter(Boolean);
+      if (new Set(ids).size !== ids.length) out = { status: 'bad' };
+      else if (ids.some((id) => !(p.owned || []).includes(id) || ITEM[id]?.cat !== 'emote')) out = { status: 'not_owned' };
+      else { p.equip = { ...p.equip }; if (ids.length) p.equip.emote = arr; else delete p.equip.emote; out = shopOut(p); }
+    }
   } else if (fn === 'pingpong_shop') {
     const p = me();
     out = p ? shopOut(p) : { status: 'no_session' };

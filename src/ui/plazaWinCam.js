@@ -24,6 +24,9 @@ export const WIN_CAM = {
   login: { r: 17, y: 7.5, cz: -1, sway: 0.32, speed: 0.07, base: 0.18, shift: 3.2 },
   dress: { r: 2.7, y: 1.45, lookY: 0.85, side: 0.75, angle: 0.6 },
   face: { r: 1.85, y: 1.32, lookY: 0.98, side: 0.5, angle: 0 },
+  // 😀 감정표현 고르기: 앞에서 몸 전체(손 동작) · 전설은 더 멀리(점프·깃발·폭죽까지)
+  emote: { r: 3.1, y: 1.45, lookY: 0.9, side: 0.75, angle: 0.2 },
+  emoteFar: { r: 5.2, y: 2.1, lookY: 1.25, side: 1.3, angle: 0.2 },
 };
 const win = { scr: '', u: [0, 1], yaw0: null, look: '' };
 // 광장이 막 보이기 시작함 → 카메라를 날리지 않고 바로 그 자리에
@@ -59,7 +62,7 @@ export function windowFrame(p, { view, pz, myFig, myLook, busy, gacha }) {
   else if (scr === 'dress') {
     const lk = JSON.stringify(myLook());
     if (lk !== win.look) { win.look = lk; view.put(myFig()); }
-    const C = preview?.front ? WIN_CAM.face : WIN_CAM.dress;
+    const C = WIN_CAM[preview?.cam] || (preview?.front ? WIN_CAM.face : WIN_CAM.dress);
     const ca = Math.cos(C.angle), sa = Math.sin(C.angle);
     const ux = win.u[0] * ca - win.u[1] * sa, uz = win.u[0] * sa + win.u[1] * ca; // 캐릭터에서 카메라 쪽
     const side = innerWidth < 760 ? 0.1 : C.side; // 창을 피해 캐릭터를 화면 왼쪽으로: 보는 점을 카메라 오른쪽(uz, -ux)으로

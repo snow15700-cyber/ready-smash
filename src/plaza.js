@@ -7,6 +7,8 @@ import { BUBBLE_IN, PLAZA } from './arena-plaza.js';
 import { SHOP_D } from './campusShops.js';
 import { bubble } from './crowd.js';
 import { applyLook } from './items.js';
+import { emoteCurve, emoteSfx, playEmote } from './emotes.js';
+import { playEmoteSfx } from './audio.js';
 import { holdPose } from './ui/stage.js';
 import { createKimRunners } from './plazaKim.js';
 import { makeCharacter } from './scene.js';
@@ -309,6 +311,7 @@ export function createPlazaView(world, handlers) {
   // 지우기: 모양뿐 아니라 이름표·말풍선·옷 재질·그림도 그래픽 카드에서 내린다 (예전엔 남아서 오래 있으면 쌓였음 — optimization.md 프레임 드랍 5)
   // 다른 사람·김제빵 등 광장에서 아직 쓰는 것과 같이 쓰는 그림(shared)은 그대로
   const drop = (id, f) => {
+    if (f.emo?.play) { f.emo.play.clear(); f.emo = null; }
     root.remove(f.c.group);
     figs.delete(id);
     parked.delete(id);
@@ -364,6 +367,19 @@ export function createPlazaView(world, handlers) {
   const spotBubs = new Map(); // 장소 말풍선 (spotSay)
   const runners = createKimRunners(root, { path: planWalk, bubble, blob: blobShadow, home: PLAZA.kimHome });
   const camObs = [...PLAZA.shops.map((s) => ({ ...s.rect, y1: s.h + 3 })), ...(PLAZA.camBlocks || [])];
+
+  // 😀 감정표현 (emotes.md): 준비 → 포즈(일반은 EMOTE_HOLD초 유지, 고급·전설은 정해진 길이) → 돌아오기, 한 번 하고 끝
+  // 걷기 흔들기 다음에 불러서 몸 자세를 감정표현이 덮어씀. sound: 고급·전설 효과음(내 것만)
+  const EMOTE_HOLD = 1.6;
+  function tickEmote(f, now) {
+    const e = f.emo;
+    if (!e.play) { e.play = playEmote(f.c, e.id); e.t0 = now; e.a = 0; }
+    const c = emoteCurve(e.id, now - e.t0, EMOTE_HOLD);
+    e.play.tick(now, c.k, c.dip, c.a);
+    if (e.sound) for (const k of emoteSfx(e.id, e.a, c.a)) playEmoteSfx(k);
+    e.a = c.a;
+    if (c.done) { e.play.clear(); f.emo = null; }
+  }
 
   // 사람 한 명 그리기 정보 p = { id, nick(이름표 글자), title(글자), look, w, me, face(서 있을 때 바라볼 쪽, 없으면 null) }
   function put(p) {
@@ -581,6 +597,13 @@ export function createPlazaView(world, handlers) {
     put,
     remove(id) { const f = figs.get(id) || parked.get(id)?.f; if (f) drop(id, f); },
     clear() { for (const [id, f] of figs) drop(id, f); for (const [id, pk] of parked) drop(id, pk.f); },
+    // 😀 감정표현 시작(emoteId) / 멈춤(null). 하는 중이면 처음부터 다시
+    emote(id, emoteId, { sound = false } = {}) {
+      const f = figs.get(id);
+      if (!f) return;
+      if (f.emo?.play) f.emo.play.clear();
+      f.emo = emoteId ? { id: emoteId, sound, play: null } : null;
+    },
     // 머리 위 말풍선 (약 3초)
     say(id, text) {
       const f = figs.get(id);
@@ -713,6 +736,7 @@ export function createPlazaView(world, handlers) {
         f.c.body.rotation.z = walkK * Math.sin(f.phase) * 0.05;
         f.c.hands.sway(now, walkK, f.phase); // 빈손 살랑 (hands.md)
         if (f.me || dist < NEAR_TICK) f.c.tickOutfit(now, dt);
+        if (f.emo) tickEmote(f, now);
       }
       for (const b of spotBubs.values()) if (b.visible && now - b.userData.t > 4) b.visible = false;
       runners.update(now, dt);
