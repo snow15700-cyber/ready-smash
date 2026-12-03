@@ -7,7 +7,7 @@
 //  · 장르(13-3 ⑤, 시안 1단계): song.genre = 'jazz'·'rock'·'ballad'면 노트 조각·화음·악기가 그 장르로 (없으면 지금 음악 그대로)
 //    재즈 = 노트 규칙 그대로 + 쉼 많음 · 세븐스 화음·걷는 베이스·브러시 드럼 / 록 = 반박 연타 많음 · 파워코드·굵은 킥
 //    발라드 = 긴 노트([박, 길이] — 시작 원에 누르고 끝 원에서 떼기) · 패드·피아노
-import { audioCtx, noise, tone } from './sound.js';
+import { audioCtx, noise, tone, initSound, quietSound } from './sound.js';
 
 // 마디(4박) 조각: 박 위치. 등급이 오를수록 8분음표(반박)가 섞임
 const BARS = {
@@ -280,6 +280,17 @@ function genreMelody(song, beat, perfect, rnd, hold) {
     if (perfect) nt(n2, 0.9, { type: 'triangle', gain: 0.1 });
   }
 }
+// 😎 감정표현 22 디스코 킹 배경 음악 (docs/dev/emotes.md, 사용자 12/3: 록 자리 비트): 이 장르 반주를 지금부터 secs초만큼
+// 낚시 소리(sound.js)를 그대로 씀 — 파도 소리는 켜지 않게 끔. heat 3 = 하이햇 촘촘·베이스 굵게·리드 기타까지
+export function playGenreBars(genre, secs, { bpm = GENRES_BPM[genre] ?? 124, heat = 3 } = {}) {
+  initSound(); quietSound();
+  const ac = audioCtx(); if (!ac) return;
+  const song = makeSong({ genre, grade: 'rare', bpm }, Math.random);
+  song.bpm = bpm;
+  const spb = 60 / bpm, t0 = ac.currentTime + 0.03;
+  for (let b = 0; b * spb < secs - 0.05; b++) playBeat(song, b, t0 + b * spb, spb, heat);
+}
+const GENRES_BPM = { rock: 124, jazz: 110, ballad: 96 }; // data.js GENRES의 희귀 단계 빠르기
 // 긴 노트를 끝 원에서 잘 뗐을 때: 화음 위 높은 음 하나 '띵'
 export function playRelease(song, beat, perfect) {
   const { base, iv } = chordAt(song, beat);

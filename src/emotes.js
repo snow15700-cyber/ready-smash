@@ -5,7 +5,8 @@
 import * as THREE from 'three';
 import { HAND_R } from './hands.js';
 import { createFx, fxTex } from './fx.js';
-import { makeRod, makeFishModel } from './games/fishing/world.js'; // 23 강태공: 낚시 게임의 낚싯대·물고기 모양 그대로
+import { makeRod } from './games/fishing/world.js'; // 23 강태공: 낚시 게임의 낚싯대
+import { makeModel } from './games/fishing/models.js'; // 23 강태공: 낚시 게임의 물고기 (🏓 황금 탁구공 물고기, 사용자 12/3)
 import t1LogoUrl from './emotes/t1-logo.webp?url'; // 25 티~원 깃발 (사용자가 준 그림, 12/3)
 
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -584,8 +585,7 @@ export const EMOTES = {
   angler: { no: 23, name: '강태공', emo: '🎣', grade: 'legend', len: 3, hands: ['fist', 'fist'], sfx: [[0, 'reel'], [1.5, 'splash'], [1.9, 'roar']],
     build: (c) => {
       const rod = makeRod(); rod.root.scale.setScalar(0.7); rod.root.userData.onBody = true; c.body.add(rod.root);
-      const fish = makeFishModel({ body: 0xffc93a, belly: 0xfff3c0 }); fish.scale.setScalar(0.75); fish.userData.onBody = true; c.body.add(fish);
-      fish.traverse((o) => { if (o.isMesh && o.material.emissive && o.material.color.getHex() !== 0xffffff && o.material.color.getHex() !== 0x111111) { o.material.emissive.set('#7a5200'); o.material.emissiveIntensity = 0.45; } });
+      const fish = makeModel('goldball'); fish.scale.setScalar(1.3); fish.userData.onBody = true; fish.userData.keep = true; c.body.add(fish); // 낚시 모형은 그림·재질을 같이 쓰므로 안 버림
       const line = c.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(0, 0, 0), V(0, 0, 0)]), new THREE.LineBasicMaterial({ color: '#f4f4f4' })));
       return { rod, rodRoot: rod.root, fish, line };
     },
@@ -608,14 +608,14 @@ export const EMOTES = {
       P.rodRoot.position.copy(root); P.rodRoot.visible = k > 0.02 && show < 0.6; P.rodRoot.scale.setScalar(0.7 * Math.max(0.001, (1 - show) * clamp01(k * 1.5)));
       const dir = V(0, Math.cos(pitch), Math.sin(pitch));
       // 물고기: 1.5에 앞 물에서 튀어나와 1.9에 머리 위로
-      const fp = clamp01((a - 1.5) / 0.4), from = c.at(0, 0.1, -2.4), top = V(0, 1.72, -0.04);
+      const fp = clamp01((a - 1.5) / 0.4), from = c.at(0, 0.1, -2.4), top = V(0, 1.78, -0.04);
       const fpos = from.clone().lerp(top, fp); fpos.y += Math.sin(Math.PI * fp) * 0.9;
       P.fish.visible = a >= 1.5 && k > 0.02; P.fish.position.copy(fpos);
-      P.fish.rotation.set(0, 0, (1 - fp) * 1.2 + Math.sin(t * 14) * 0.08 * show); P.fish.userData.tail.rotation.y = Math.sin(t * 18) * 0.5;
+      P.fish.rotation.set(0, 0, (1 - fp) * 1.2 + Math.sin(t * 14) * 0.08 * show); P.fish.userData.anim?.(t); // 낚시 모형 그대로 꼬리·지느러미 움직임
       // 손: 낚싯대 손잡이 → 물고기 몸 양옆
       const gL = root.clone().addScaledVector(dir, 0.05), gR = root.clone().addScaledVector(dir, 0.3);
-      c.L.to(gL.lerp(fpos.clone().add(V(-0.22, -0.15, -0.02)), show), [0, 0, 0.4 * show]);
-      c.R.to(gR.lerp(fpos.clone().add(V(0.22, -0.15, -0.02)), show), [0, 0, -0.4 * show]);
+      c.L.to(gL.lerp(fpos.clone().add(V(-0.38, -0.16, -0.06)), show), [0, 0, 0.4 * show]);
+      c.R.to(gR.lerp(fpos.clone().add(V(0.38, -0.16, -0.06)), show), [0, 0, -0.4 * show]);
       c.look(0, 0, (-0.05 * fight + 0.25 * show) * k);
       // 낚싯줄: 대 끝 → 앞 물 (당기면 물고기 입)
       P.line.visible = k > 0.02 && a < 1.75;
@@ -751,7 +751,7 @@ export function playEmote(char, id, { handScale = 1, run = 2 } = {}) { // run = 
     for (const s of [c.L, c.R]) if (s) for (const g of s.all) { body.remove(g); g.userData.mat.dispose(); }
     arms?.forEach((a) => a.remove());
     zs?.forEach((s) => { body.remove(s); s.material.dispose(); });
-    if (c.p) for (const o of Object.values(c.p)) if (o?.userData?.onBody) { body.remove(o); o.traverse((m) => { m.geometry?.dispose(); for (const x of [].concat(m.material || [])) x.dispose(); }); }
+    if (c.p) for (const o of Object.values(c.p)) if (o?.userData?.onBody) { body.remove(o); if (!o.userData.keep) o.traverse((m) => { m.geometry?.dispose(); for (const x of [].concat(m.material || [])) x.dispose(); }); }
     if (props) { // 전설 소품: 같이 쓰는 그림(입자·Z)은 남기고 나머지 버림
       char.group.remove(props);
       props.traverse((o) => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) m.dispose(); o.userData.ownTex?.dispose(); });

@@ -2,7 +2,8 @@
 import { onVolume } from './volume.js';
 import meowShortUrl from './sounds/meow-short.mp3?url';
 import meowLongUrl from './sounds/meow-long.mp3?url';
-import siuUrl from './sounds/siu.mp3?url'; // 😎 감정표현 17 SIUUUUUU 외침 녹음 (사용자가 준 파일, 12/3)
+import siuUrl from './sounds/siu.mp3?url';
+import { playGenreBars } from './games/fishing/rhythm.js'; // 감정표현 22 배경 음악 // 😎 감정표현 17 SIUUUUUU 외침 녹음 (사용자가 준 파일, 12/3)
 let ctx = null;
 let master, dryBus, revSend, noiseBuf;
 let echoIn, echoFb, echoLevel = 0; // 몰입 에코 (랠리가 길어질수록 커짐)
@@ -910,6 +911,7 @@ export function playEmoteSfx(kind) {
   if (kind === 'launch' || kind === 'firework') return playGacha(kind); // 전설: 뽑기 폭죽 소리 그대로
   if (kind === 'roar') return playCrowd('roar', 0.8, null, 8);
   if (kind === 'crowdClap') return playCrowd('clap', 0.9);
+  if (kind === 'disco') return playGenreBars('rock', 3); // 22 디스코 킹: 낚시 록 자리 비트 (사용자 12/3)
   const t = at();
   const out = chain(t, null, 0.35);
   out.gain.value = 0.6;
@@ -990,16 +992,6 @@ export function playEmoteSfx(kind) {
     hiss(out, t, 1.0, { f: 160, q: 0.8, amp: 0.5, a: 0.2, type: 'lowpass' });
     swell(out, t, 60, 1.0, { type: 'triangle', amp: 0.15, a: 0.2, f2: 90 });
     mode(out, t + 1.0, 80, 0.3, 0.06);
-  } else if (kind === 'disco') {
-    // 3초 디스코: 쿵(매 박) · 치(엇박 하이햇) · 옥타브 베이스 · 짧은 화음
-    const bass = [110, 220, 110, 220, 98, 196, 98, 196, 123.5, 247, 123.5, 247];
-    for (let i = 0; i < 6; i++) {
-      const w = t + i * 0.5;
-      mode(out, w, 60, 0.45, 0.07, 0.9);
-      hiss(out, w + 0.25, 0.12, { f: 8000, q: 0.8, amp: 0.08 });
-      for (let j = 0; j < 2; j++) synthNote(out, w + j * 0.25, bass[i * 2 + j], { type: 'square', amp: 0.035, hold: 0.12, rel: 0.08, lp: 900 });
-      if (i % 2 === 1) for (const f of [523.3, 659.3, 784]) synthNote(out, w + 0.25, f, { type: 'sawtooth', amp: 0.012, hold: 0.06, rel: 0.1, lp: 3000 });
-    }
   } else if (kind === 'reel') {
     // 릴 감는 소리: 딸깍딸깍 (1.5초)
     for (let i = 0; i < 26; i++) tick(out, t + i * 0.055 + Math.random() * 0.01, 3200 + Math.random() * 600, 3, 0.12, 0.006);
