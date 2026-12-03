@@ -79,7 +79,7 @@ HINT 2조(김창명 · 김홍기 · 박소희 · 신재현 · 정인채 · 홍�
   - 서버 `53_commute_ach.sql`: 저장 칸에 `runs`·`clears`·`eb`(무한 최고, 이미 한 판들로 한 번 채움) · `pingpong__cm_ach`(판·뽑기·입양 뒤) · `finish`가 `first_clear`·`rec`·`new`(새 업적), 뽑기·입양은 `ach` · `pingpong_commute_today`(오늘 한국 날짜 가장 오래 버틴 판). 규칙 `rules.js cmRunAch·cmSaveAch`(가짜 서버).
   - 09시 안: '🏅 업적 「칼퇴」 달성! 칭호 … · 🪙 +50' 알림(`smash-link.js S.ach`) · 광장 '🏅 업적 달성!' 창은 덮개를 걷은 뒤(`plazaCommute.js achLater`).
   - **광장 알림**(모두에게): 처음 클리어 '🚗 ○○님이 퇴근길을 처음 클리어했어요!' · 무한모드 내 최고 기록 '⏰ ○○님 출근길 무한모드 98.3초 신기록!' (둘 다면 한 줄). 판을 끝낸 사람의 광장 페이지가 광장 메시지 `{k:'cm', a:'run', c, clear, s}`를 보냄(`registerAddon msgKind 'cm'`), 사람마다 5초에 1번.
-  - **전광판** 아래 줄: 랭킹 → 🐟 이번 주 월척 → **🚗 오늘의 출근왕 ○○ · 퇴근길 무한 125.4초**를 6초마다 번갈아(`plazaBoards.js`, 3분마다 불러옴).
+  - **전광판**: 12/2부터 🤝 다 같이 목표만 보여요(출근왕은 뺌, `accounts.md` 8-2). 서버 `pingpong_commute_today`는 남아 있지만 화면에서 부르지 않아요.
 
 - **2-4 지금 모습 (test, SQL 54, 사용자 확정 11/29: 옛 기록은 2-5 이사 링크 때 잇기 · 이름은 옛 줄만 '#태그' · 명예의 전당 이름은 원래처럼 따로 적기 · 최고 기록·무한모드 열림도 서버로)**
   - 서버 `54_commute_rank.sql`: 표 `pingpong_commute_top`(😭 TOP 10, 코스마다 사람당 1줄) · `pingpong_commute_fame`(👑 명예의 전당). 둘 다 **옛 줄**(`old_dev` = sha256(옛 기기 ID)·`old_nick`·`old_tag`)과 **탁구 계정 줄**(`player_id`)이 섞임. 2-5 이사 링크 때 기기 ID가 같은 옛 줄을 그 계정 줄로 바꿈(같은 코스에 둘이면 더 좋은 쪽만).

@@ -78,7 +78,6 @@ export const stairY = (z, S = STAIRS[1]) => (PIER.y * Math.min(1, Math.max(0, (z
 const inRect = (R, x, z, m = 0) => x > R.x0 - m && x < R.x1 + m && z > R.z0 - m && z < R.z1 + m;
 export const onWood = (x, z, m = 0) => WOODS.some((R) => inRect(R, x, z, m));
 export const onPier = (x, z) => onWood(x, z, 0.5) && z > PIER.z0 && !STAIRS.some((S) => x > S.x0 && x <= S.x1 && z < S.z1);
-export const nearMarket = (x, z) => Math.hypot(x - MARKET.door[0], z - MARKET.door[1]) < 1.6;
 // 서 있는 바닥 높이 (걷기·카메라·다른 사람 모습·바닥 클릭이 같이 씀 — 걷기 정보는 x, z만)
 export function heightAt(x, z) {
   if (x > DECK.x0 && x < DECK.x1 && z > DECK.z0 && z < DECK.z1) return DECK.h;

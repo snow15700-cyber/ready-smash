@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { canvasTex, std, textTex } from './arena-kit.js';
 
-export const SHOP_W = 5.6, SHOP_D = 4.4, SHOP_H = 4.81; // 몸통 높이(1층 + 띠 + 2층, 받침 위)
+export const SHOP_W = 5.6, SHOP_D = 4.4;
 // 뽑기방 문 앞 노란 작은 뽑기 기계: 캡슐 나오는 곳 (가게 안쪽 좌표 [x, z], 높이 약 0.52)
 export const GACHA_OUT = [2.5 - 0.1, SHOP_D / 2 + 0.65 + 0.27];
 const FZ = SHOP_D / 2; // 앞면 z
