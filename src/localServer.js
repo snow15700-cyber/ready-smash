@@ -43,7 +43,7 @@ const bagTake = (p, id, q, k) => { // 옛 열쇠('id')도 ★로 같이 셈
 const bagN = (p) => MK.bagCount(bagList(p));
 // 40: 오늘(한국 날짜) 물고기를 팔아 받은 코인 — 하루 MK.DAY_CAP까지
 const fishUsed = (p) => (p.fishDay === koreaDay(nowMs()) ? p.fishDayCoins || 0 : 0);
-const addFishDay = (p, c) => { const u = fishUsed(p); p.fishDay = koreaDay(nowMs()); p.fishDayCoins = u + c; };
+const addFishDay = (p, c) => { const u = fishUsed(p), d = koreaDay(nowMs()); if (p.fishDay !== d) p.fishDayN = 0; p.fishDay = d; p.fishDayCoins = u + c; }; // 64: 날짜가 바뀌면 오늘 잡은 수도 0
 const FISH_ACH = ['fish10', 'fish_all', 'junk_all', 'fish_bread', 'fish_big', 'fish_legend', 'fish_perf10'];
 // 44 🛒: 회차마다 팔린 수 기록 db.fishSold[회차][물고기][사람] = 마리 (팔기 + 꽉 찬 가방)
 function addSold(db, p, id, n) {
@@ -69,7 +69,7 @@ function localFish(fn, a, p, db, now) {
     let size = { cm: 0, s: 0 };
     if (c.kind === 'fish') { // 34: 보통 크기 × 배율 + 행운 주사위 (초보자 10마리 3번 · 오늘 첫 3마리 2번 · 이번 주 1등이 안 깨진 날 수만큼 +1, 최대 +4)
       const day = new Date(nowMs() + 9 * 3600e3).toISOString().slice(0, 10);
-      if (p.fishDay !== day) { p.fishDay = day; p.fishDayN = 0; }
+      if (p.fishDay !== day) { p.fishDay = day; p.fishDayN = 0; p.fishDayCoins = 0; } // 64: 어제 판 코인이 오늘로 넘어오지 않게
       const top = fishWeekTop(db, now);
       const dice = FR.luckDice({ caught: (db.fishLog || []).filter((l) => l.pid === p.id).length, dayN: p.fishDayN, recordDays: top ? (now - top.at) / 86400e3 : 0 });
       p.fishDayN++;
