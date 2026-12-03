@@ -383,7 +383,7 @@ const FADE_IN = 220, FADE_HOLD = 160;
 const blockEl = Object.assign(document.createElement('div'), { id: 'rm-block', innerHTML: '<span>🏓 탁구대로 왔어요 · 곧 경기가 시작돼요</span>' });
 for (const ev of ['pointerdown', 'pointerup', 'click', 'contextmenu', 'wheel']) blockEl.addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); }, { passive: false });
 document.body.appendChild(blockEl);
-const BLOCK_MAX = 10000;
+const BLOCK_MAX = 4000;
 let blockAt = 0;
 function block(on) { blockAt = on ? Date.now() : 0; blockEl.classList.toggle('on', on); }
 setInterval(() => { // 풀기: 경기 소개 시작 · 시간 넘김 · 탁구대에서 내려옴(연결 실패 등)
