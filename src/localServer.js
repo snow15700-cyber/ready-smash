@@ -43,7 +43,7 @@ const bagTake = (p, id, q, k) => { // 옛 열쇠('id')도 ★로 같이 셈
 const bagN = (p) => MK.bagCount(bagList(p));
 // 40: 오늘(한국 날짜) 물고기를 팔아 받은 코인 — 하루 MK.DAY_CAP까지
 const fishUsed = (p) => (p.fishDay === koreaDay(nowMs()) ? p.fishDayCoins || 0 : 0);
-const addFishDay = (p, c) => { const u = fishUsed(p); p.fishDay = koreaDay(nowMs()); p.fishDayCoins = u + c; };
+const addFishDay = (p, c) => { const u = fishUsed(p), d = koreaDay(nowMs()); if (p.fishDay !== d) p.fishDayN = 0; p.fishDay = d; p.fishDayCoins = u + c; }; // 64: 날짜가 바뀌면 오늘 잡은 수도 0
 const FISH_ACH = ['fish10', 'fish_all', 'junk_all', 'fish_bread', 'fish_big', 'fish_legend', 'fish_perf10'];
 // 44 🛒: 회차마다 팔린 수 기록 db.fishSold[회차][물고기][사람] = 마리 (팔기 + 꽉 찬 가방)
 function addSold(db, p, id, n) {
@@ -69,10 +69,10 @@ function localFish(fn, a, p, db, now) {
     let size = { cm: 0, s: 0 };
     if (c.kind === 'fish') { // 34: 보통 크기 × 배율 + 행운 주사위 (초보자 10마리 3번 · 오늘 첫 3마리 2번 · 이번 주 1등이 안 깨진 날 수만큼 +1, 최대 +4)
       const day = new Date(nowMs() + 9 * 3600e3).toISOString().slice(0, 10);
-      if (p.fishDay !== day) { p.fishDay = day; p.fishDayN = 0; }
+      const dayN = p.fishDay === day ? p.fishDayN || 0 : 0; // 66: 오늘 '잡은' 수 (잡을 때 셈)
+      if (p.fishLuck?.d !== day) p.fishLuck = { d: day, next: FR.LUCK.day - 1 + FR.luckGap() }; // 66: 첫 3마리 뒤 10~19마리마다
       const top = fishWeekTop(db, now);
-      const dice = FR.luckDice({ caught: (db.fishLog || []).filter((l) => l.pid === p.id).length, dayN: p.fishDayN, recordDays: top ? (now - top.at) / 86400e3 : 0 });
-      p.fishDayN++;
+      const dice = FR.luckDice({ caught: (db.fishLog || []).filter((l) => l.pid === p.id).length, dayN, next: p.fishLuck.next, recordDays: top ? (now - top.at) / 86400e3 : 0 });
       size = FR.fishSize(c.id, dice);
     }
     p.fishCast = { id: Math.random().toString(36).slice(2), kind: c.kind, item: c.id, grade: c.grade, cm: size.cm, s: size.s, dup: !!c.dup, near, at: now };
@@ -82,20 +82,24 @@ function localFish(fn, a, p, db, now) {
   if (fn === 'pingpong_fish_finish') {
     const c = p.fishCast;
     if (!c || c.id !== a.p_cast) return { status: 'no_cast' };
-    p.fishCast = null;
+    p.fishCast = null; p.fishSwap = null; // 61: 지난번 물어보던 것은 놓아줌
     p.achN ||= {};
     if (!a.p_ok) { p.achN.fish_pr = 0; return { status: 'ok', caught: false, player: null }; }
     const stage = c.kind === 'junk' ? 'junk' : c.grade;
     if ((now - c.at) / 1000 < FR.MIN_SEC[stage]) return { status: 'too_fast' };
     // 35: 물고기는 가방에, 꽉 찼으면 그 자리에서 지금 시세로 (분당 주머니는 안 씀)
-    let base = 0, brk = 0, brkPct = 50, bagged = false, sold = false, capped = false;
+    let base = 0, brk = 0, brkPct = 50, bagged = false, sold = false, capped = false, swap = null;
     const q = Math.min(3, Math.max(0, Math.round(a.p_q ?? MK.QUAL_DEF) || 0)); // 41: 별은 범위만 자름
     p.fishBag ||= {};
     if (c.kind === 'fish') {
       if (bagN(p) < MK.BAG_MAX) { const k = bagKey(c.item, q); p.fishBag[k] = (p.fishBag[k] || 0) + 1; bagged = true; }
       else { // 꽉 참 → 바로 지금 시세(× 별 배율)로 (쉬는 시간 보너스 없음), 오늘 한도(40)를 넘으면 못 팔고 놓아줌
         base = Math.floor(MK.priceOf(c.item, nowMs(), q) / 10);
-        if (fishUsed(p) + base > MK.DAY_CAP) { base = 0; capped = true; } else { sold = true; addFishDay(p, base); addSold(db, p, c.item, 1); }
+        if (fishUsed(p) + base > MK.DAY_CAP) { // 61: 가방에서 가장 싼 칸보다 비싸면 놓아주기 전에 물어봄
+          base = 0; capped = true;
+          const ms = nowMs(), pin = MK.priceOf(c.item, ms, q), ch = MK.cheapestIn(bagList(p), ms);
+          if (ch && MK.priceOf(ch.id, ms, ch.q) < pin) { p.fishSwap = { item: c.item, q, at: now }; swap = { id: ch.id, q: ch.q, p: MK.priceOf(ch.id, ms, ch.q), p_in: pin }; }
+        } else { sold = true; addFishDay(p, base); addSold(db, p, c.item, 1); }
       }
     }
     const total = base + brk;
@@ -109,7 +113,13 @@ function localFish(fn, a, p, db, now) {
       first = !e; rec = c.kind === 'fish' && (first || c.cm > e.best);
       p.fishDex[c.item] = { n: (e?.n || 0) + 1, best: Math.max(e?.best || 0, c.cm), at: rec ? now : e?.at || null };
       best = p.fishDex[c.item].best;
-      if (c.kind === 'fish') (db.fishLog ||= []).push({ pid: p.id, id: c.item, cm: c.cm, s: c.s ?? c.cm, at: now });
+      if (c.kind === 'fish') {
+        (db.fishLog ||= []).push({ pid: p.id, id: c.item, cm: c.cm, s: c.s ?? c.cm, at: now });
+        const day = koreaDay(nowMs()), dn = p.fishDay === day ? p.fishDayN || 0 : 0; // 66 🍀: 잡으면 오늘 수 +1
+        if (p.fishDay !== day) p.fishDayCoins = 0; // (64 트리거와 같게)
+        p.fishDay = day; p.fishDayN = dn + 1;
+        if (p.fishLuck?.d === day && dn >= p.fishLuck.next) while (p.fishLuck.next <= dn) p.fishLuck.next += FR.luckGap();
+      }
     }
     const run = a.p_perfect ? (p.achN.fish_pr || 0) + 1 : 0;
     p.achN.fish_pr = run;
@@ -125,7 +135,21 @@ function localFish(fn, a, p, db, now) {
     const fresh = [];
     for (const id of FISH_ACH) if (ok[id] && !p.ach[id]) { p.ach[id] = new Date(now).toISOString(); p.coins += REWARD[ACH[id].grade]; fresh.push({ id, coins: REWARD[ACH[id].grade] }); }
     const { at, ...cast } = c;
-    return { status: 'ok', caught: true, cast, q: c.kind === 'fish' ? q : null, coins: total, bonus: Math.min(brk, total), bonus_pct: brkPct, capped, day_coins: fishUsed(p), day_cap: MK.DAY_CAP, bagged, sold, bag: bagList(p), first, rec, best, big: c.kind === 'fish' && (c.s ?? c.cm) >= FR.BIG_CM, pieces, new: fresh };
+    return { status: 'ok', caught: true, cast, q: c.kind === 'fish' ? q : null, coins: total, bonus: Math.min(brk, total), bonus_pct: brkPct, capped, day_coins: fishUsed(p), day_cap: MK.DAY_CAP, bagged, sold, bag: bagList(p), first, rec, best, big: c.kind === 'fish' && (c.s ?? c.cm) >= FR.BIG_CM, pieces, swap, new: fresh };
+  }
+  if (fn === 'pingpong_fish_swap') { // 61 🎒: 가방에서 가장 싼 1마리를 놓아주고 넣기 (p_yes) · 아니면 방금 잡은 것을 놓아줌
+    const s = p.fishSwap; p.fishSwap = null;
+    if (!s || p.fishCast || now - s.at > 600e3) return { status: 'none', bag: bagList(p) };
+    if (!a.p_yes) return { status: 'ok', kept: false, bag: bagList(p) };
+    const ms = nowMs();
+    let out = null;
+    if (bagN(p) >= MK.BAG_MAX) {
+      const ch = MK.cheapestIn(bagList(p), ms);
+      if (MK.priceOf(ch.id, ms, ch.q) >= MK.priceOf(s.item, ms, s.q)) return { status: 'not_cheaper', bag: bagList(p) };
+      bagTake(p, ch.id, ch.q, 1); out = { id: ch.id, q: ch.q };
+    }
+    const k = bagKey(s.item, s.q); p.fishBag[k] = (p.fishBag[k] || 0) + 1;
+    return { status: 'ok', kept: true, out, bag: bagList(p) };
   }
   if (fn === 'pingpong_fish_sell') {
     const items = bagList(p).filter((b) => (a.p_fish == null || b.id === a.p_fish) && (a.p_q == null || b.q === a.p_q)).map((b) => [b.id, b.n, b.q]);
@@ -234,7 +258,7 @@ function localAchMatch(p, a, now, grant) {
 // 59 🤝 다 같이 목표 (supabase/59_team_goal.sql과 같은 규칙): 그 주의 물고기·10초 넘는 09시 판을 세고, 채운 주에 거든 사람에게 무료 뽑기 + 칭호
 function goalWeeks(db, now) {
   db.goalStart ||= {};
-  return GOAL_WEEKS.map((w) => ({ ...w, start: w.start ?? (db.goalStart[w.id] ||= now) })); // 시작 = 가짜 서버가 처음 부른 때
+  return GOAL_WEEKS.map((w) => ({ ...w, start: w.start ?? (db.goalStart[w.id] ||= now), approved: w.approved !== false || !!db.goalOk?.[w.id] })); // 시작 = 가짜 서버가 처음 부른 때
 }
 function goalCount(db, w) {
   const f = (db.fishLog || []).filter((l) => l.at >= w.start && l.at < w.end);
@@ -242,7 +266,7 @@ function goalCount(db, w) {
   return { fish: f.length, runs: r.length, ids: new Set([...f, ...r].map((x) => x.pid)) };
 }
 const goalDone = (c, w) => c.fish >= w.fishGoal && c.runs >= w.runGoal;
-const weekJson = (w) => ({ id: w.id, starts_at: new Date(w.start).toISOString(), ends_at: new Date(w.end).toISOString(), fish_goal: w.fishGoal, run_goal: w.runGoal, run_secs: w.runSecs, pulls: w.pulls, title: w.title });
+const weekJson = (w) => ({ id: w.id, starts_at: new Date(w.start).toISOString(), ends_at: new Date(w.end).toISOString(), fish_goal: w.fishGoal, run_goal: w.runGoal, run_secs: w.runSecs, pulls: w.pulls, title: w.title, approved: w.approved });
 function localGoal(fn, a, p, db, now, pj) {
   const weeks = goalWeeks(db, now);
   db.goalGot ||= {};
@@ -252,7 +276,7 @@ function localGoal(fn, a, p, db, now, pj) {
       || weeks.filter((x) => x.end <= now).sort((x, y) => y.end - x.end)[0];
     if (!w) return { status: 'ok', week: null, now: new Date(now).toISOString() };
     const c = goalCount(db, w);
-    const todo = p ? weeks.filter((x) => x.start <= now && !got(x)).filter((x) => { const k = goalCount(db, x); return k.ids.has(p.id) && goalDone(k, x); })
+    const todo = p ? weeks.filter((x) => x.start <= now && x.approved && !got(x)).filter((x) => { const k = goalCount(db, x); return k.ids.has(p.id) && goalDone(k, x); })
       .map((x) => ({ week: x.id, pulls: x.pulls, title: x.title })) : [];
     return { status: 'ok', now: new Date(now).toISOString(), week: weekJson(w), fish: c.fish, runs: c.runs, people: c.ids.size, done: goalDone(c, w),
       ended: w.end <= now, me: p ? { in: c.ids.has(p.id), got: got(w) } : null, todo };
@@ -264,6 +288,7 @@ function localGoal(fn, a, p, db, now, pj) {
   const c = goalCount(db, w);
   if (!goalDone(c, w)) return { status: 'not_done' };
   if (!c.ids.has(p.id)) return { status: 'not_in' };
+  if (!w.approved) return { status: 'wait' }; // 60
   if (got(w)) return { status: 'already' };
   (db.goalGot[w.id] ||= {})[p.id] = now;
   p.free = (p.free ?? 50) + w.pulls;
@@ -882,6 +907,14 @@ export function localServer(fn, a) {
     else if (a.p_item == null) { p.equip = { ...p.equip }; delete p.equip[a.p_cat]; out = shopOut(p); }
     else if (!(p.owned || []).includes(a.p_item) || ITEM[a.p_item]?.cat !== a.p_cat) out = { status: 'not_owned' };
     else { p.equip = { ...p.equip, [a.p_cat]: a.p_item }; out = shopOut(p); }
+  } else if (fn === 'pingpong_rm_skill') { // 62 🔀 랜덤 매칭 실력: 전체 승률(2승 2패 깔고) 반 + 최근 10판(1승 1패 깔고) 반, 김제빵 판 빼고
+    const skill = {};
+    for (const id of [...new Set((a.p_ids || []).filter(Boolean))].slice(0, 8)) {
+      const rs = Object.values(db.matches || {}).filter((m) => !m.kim).map((m) => m.players[id]).filter((y) => y && y.won != null).sort((x, y) => (y.at || 0) - (x.at || 0));
+      const w = (l) => l.filter((y) => y.won).length, r10 = rs.slice(0, 10);
+      skill[id] = Math.round((((w(rs) + 2) / (rs.length + 4)) * 0.5 + ((w(r10) + 1) / (r10.length + 2)) * 0.5) * 1000) / 1000;
+    }
+    out = { status: 'ok', skill };
   } else if (fn === 'pingpong_h2h') {
     out = me() ? { status: 'ok', h2h: h2h(me(), a.p_opp) } : { status: 'no_session' };
   } else if (fn === 'pingpong_ranking') {

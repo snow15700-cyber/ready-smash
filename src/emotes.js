@@ -147,8 +147,8 @@ export function emoteCurve(id, age, hold) {
   return { k: 1 - easeInOut(clamp01(b)), dip: 0, done: b >= 1 };
 }
 
-// ── 캐릭터에 감정표현 걸기. 돌려줌 { tick(t, k, dip), clear() }
-export function playEmote(char, id) {
+// ── 캐릭터에 감정표현 걸기. handScale = 감정표현 동안 손 크기 배수(시안에서 비교). 돌려줌 { tick(t, k, dip), clear() }
+export function playEmote(char, id, { handScale = 1 } = {}) {
   const def = EMOTES[id], body = char.body, h = char.hands;
   char.group.updateMatrixWorld(true);
   // 시작 자리: 지금 손 자리(몸 기준)
@@ -184,7 +184,7 @@ export function playEmote(char, id) {
     const on = k > 0.02;
     // 손: 감정표현 손이 원래 손 자리에서 나와 손가락이 쑥 돋음 · 탁구채는 처음 15%에서 쏙 숨김
     h.off.visible = save.off && !(on && c.L);
-    for (const s of [c.L, c.R]) if (s) { s.g.visible = on; /* 팔 있는 옷(곰 등)도 감정표현 손은 보임 — 정할 것(emotes.md) */ s.g.userData.fingers.scale.setScalar(Math.max(0.001, clamp01((k - 0.25) / 0.5))); }
+    for (const s of [c.L, c.R]) if (s) { s.g.visible = on; /* 팔 있는 옷(곰 등)도 감정표현 손은 보임 — 정할 것(emotes.md) */ s.g.userData.fingers.scale.setScalar(Math.max(0.001, clamp01((k - 0.25) / 0.5))); s.g.scale.setScalar(lerp(1, handScale, clamp01(k))); }
     if (def.paddle !== 'raise') char.arm.visible = save.arm && !(on && k > 0.15);
     if (dip) { body.scale.set(1 + 0.03 * dip, 1 - 0.05 * dip, 1 + 0.03 * dip); }
     def.pose(c, k, t);

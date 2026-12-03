@@ -9,7 +9,7 @@ import { createCrowd } from './crowd.js';
 import { makeTable } from './tables.js';
 import { buildPlaza } from './arena-plaza.js';
 import { bakeArena } from './arena-bake.js';
-import { addGroundAO } from './plazaLook.js';
+import { addGroundAO, pxRatio, shadowSize } from './plazaLook.js';
 import { addShadowProxies } from './plazaShadow.js';
 import { makeHands, OFF_REST, OFF_MATCH } from './hands.js';
 import { GOLD_TITLE_TEXT } from './achievements.js';
@@ -118,9 +118,12 @@ function disposeArena(root) {
   });
 }
 
+// 금빛 이름표 다시 그리기 몫 (그리기 한 번마다 2개까지, setTag)
+const goldBudget = { frame: -1, n: 0 }, goldV = new THREE.Vector3();
+
 export function createWorld(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(pxRatio()); // 느린 PC는 저절로 낮춤 (plazaLook.js liteGuard)
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -135,7 +138,7 @@ export function createWorld(canvas) {
   const sun = new THREE.DirectionalLight('#fff1dc', 1.6);
   sun.position.set(-3, 8, 4);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.setScalar(shadowSize()); // 2048, 느린 PC는 1024 (plazaLook.js liteGuard)
   Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 20 });
   sun.shadow.bias = -0.0005;
   scene.add(sun);
@@ -156,7 +159,8 @@ export function createWorld(canvas) {
   // (첫 화면 몇 초 뒤 쉬는 시간에도 미리 받아 둔다). 받는 동안·그림 준비(셰이더) 동안은 지금 배경을 그대로 보여 준다
   let arenaMod = null, arenaLoad = null, pending = null;
   const loadArenas = () => (arenaLoad ||= import('./arenas.js').then((m) => (arenaMod = m)).catch((e) => { arenaLoad = null; console.warn('[배경] 불러오기 실패', e); }));
-  setTimeout(() => (window.requestIdleCallback || setTimeout)(loadArenas), 4000);
+  // (12/2 고침: '한가할 때'만 기다리면 광장이 계속 그려져서 그때가 안 와 결국 안 받았음 → 3초 안에는 꼭 받는다)
+  setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(loadArenas, { timeout: 3000 }) : loadArenas()), 4000);
   function setArena(id) {
     if (urlBg) id = urlBg;
     id = id || 'gym';
@@ -195,11 +199,14 @@ export function createWorld(canvas) {
   // 하늘·안개·빛을 배경(또는 광장)에 맞춘다
   function applyEnv(a) {
     scene.background = new THREE.Color(a.sky);
-    scene.fog = new THREE.Fog(arena.sky, arena.fog[0], arena.fog[1]);
-    camera.far = arena.far; camera.updateProjectionMatrix();
-    const [hs, hg, hi] = arena.light.hemi;
+    // 안개·빛은 지금 배경 것 그대로(광장도 — 광장 분위기 plazaSky가 따로 덮음). 배경을 아직 못 받았으면(?bg= 주소로 연 처음) 넘겨받은 것으로
+    // (12/2 고침: 전에는 이때 arena가 없어 멈춰서 ?bg= 주소로 열면 화면이 안 나왔음)
+    const e = arena || a;
+    scene.fog = new THREE.Fog(e.sky, e.fog[0], e.fog[1]);
+    camera.far = e.far; camera.updateProjectionMatrix();
+    const [hs, hg, hi] = e.light.hemi;
     hemi.color.set(hs); hemi.groundColor.set(hg); hemi.intensity = hi;
-    sun.color.set(arena.light.sun[0]); sun.intensity = arena.light.sun[1]; sun.position.set(...arena.light.sun[2]);
+    sun.color.set(e.light.sun[0]); sun.intensity = e.light.sun[1]; sun.position.set(...e.light.sun[2]);
     const b = a.light.shadow || 5; // (11/29 고침: 전에는 광장에서도 경기장 값을 써서 광장 그림자가 가운데 5m만 그려졌음)
     Object.assign(sun.shadow.camera, { left: -b, right: b, top: b, bottom: -b, far: a.light.shadow ? (a === plaza ? 100 : 60) : 20 });
     sun.shadow.camera.updateProjectionMatrix();
@@ -235,6 +242,36 @@ export function createWorld(canvas) {
     if (table) table.visible = !on;
     if (on) { focusK = 0; for (const e of envMats) envMat(e).color.copy(e.c); }
     if (on || arena) applyEnv(on ? plaza : arena);
+  }
+  // 대기실·김제빵 탁구대에서 경기 배경 미리 준비 (12/2): 광장에서는 배경이 숨겨져 있어 그림 준비(셰이더)가 안 되어 있다가
+  // 첫 경기 시작 때 한꺼번에 되어 화면이 멈췄다. 경기 시작 전에(plazaBubble.js warmWave가 물결 재질을 먼저 바꿔 둔 뒤) 한 번,
+  // 잠깐 '경기 화면 상태'(배경·탁구대 보이기, 배경 빛·안개)로 바꿔 그림 준비를 걸어 두고 바로 되돌린다.
+  // 준비 자체는 그래픽 카드가 따로 하므로 화면이 멈추지 않는다. 배경마다 한 번만
+  const warmed = new WeakSet();
+  function warmArena() {
+    if (warmed.has(arena)) return true;
+    if (!plazaOn || !plaza || !arena || pending || !renderer.compileAsync) return false;
+    warmed.add(arena);
+    const shown = [plaza.root.visible, arena.root.visible, table?.visible];
+    const keep = { bg: scene.background, fog: scene.fog, far: camera.far, hemi: [hemi.color.clone(), hemi.groundColor.clone(), hemi.intensity],
+      sun: [sun.color.clone(), sun.intensity, sun.position.clone(), sun.shadow.radius, { ...sun.shadow.camera }, sun.target.position.clone()] };
+    // 광장도 보이게 둔다: 경기 시작 물결 동안 광장·배경이 같이 보이고, 물결용으로 바뀐 광장 재질도 준비해야 함 (plazaBubble.js warmWave)
+    plaza.root.visible = true; arena.root.visible = true; if (table) table.visible = true;
+    const b0 = bg0;
+    applyEnv(arena);
+    // 배경 그림(텍스처)도 미리 그래픽 카드에 올려 둔다
+    arena.root.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k of ['map', 'emissiveMap', 'alphaMap', 'normalMap']) if (m[k]?.isTexture) renderer.initTexture(m[k]); });
+    renderer.compileAsync(scene, camera).catch(() => {});
+    // 되돌리기 (광장 하늘·빛은 plazaSky가 매 프레임 다시 맞춘다)
+    plaza.root.visible = shown[0]; arena.root.visible = shown[1]; if (table) table.visible = shown[2];
+    scene.background = keep.bg; scene.fog = keep.fog; camera.far = keep.far; camera.updateProjectionMatrix();
+    hemi.color.copy(keep.hemi[0]); hemi.groundColor.copy(keep.hemi[1]); hemi.intensity = keep.hemi[2];
+    const [sc, si, sp, sr, cam, tp] = keep.sun;
+    sun.color.copy(sc); sun.intensity = si; sun.position.copy(sp); sun.shadow.radius = sr;
+    for (const k of ['left', 'right', 'top', 'bottom', 'near', 'far']) sun.shadow.camera[k] = cam[k];
+    sun.shadow.camera.updateProjectionMatrix(); sun.target.position.copy(tp); sun.target.updateMatrixWorld();
+    bg0 = b0;
+    return true;
   }
   // 탁구대: 꾸미기로 바뀐다 (tables.js). 방에서는 방장 것, 로비·혼자 하기는 내 것 (main.js 루프). 보기만 다름
   let table = null, tableId = null;
@@ -399,6 +436,7 @@ export function createWorld(canvas) {
 
   function resize() {
     const w = window.innerWidth, h = window.innerHeight;
+    if (renderer.getPixelRatio() !== pxRatio()) renderer.setPixelRatio(pxRatio()); // 화면 확대·다른 모니터로 옮김
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -609,6 +647,7 @@ export function createWorld(canvas) {
       else renderer.render(scene, camera);
     },
     setArena,
+    warmArena,
     setPlaza,
     get plazaOn() { return plazaOn; },
     get plaza() { return plaza; },
@@ -873,13 +912,20 @@ export function makeCharacter(paddleColor) {
       group.add(tag);
     }
     tag.visible = true;
-    // 금빛 칭호(🤝 [드림팀] 등)는 빛줄기·별이 움직이므로 그려질 때 1초에 15번만 다시 그림 (보통 칭호는 한 번만)
+    // 금빛 칭호(🤝 [드림팀] 등)는 빛줄기·별이 움직이므로 그려질 때만 다시 그림 (보통 칭호는 한 번만)
+    // 사람이 많을 때 가볍게 (optimization.md 프레임 드랍 6-①): 가까우면(8m 안) 1초에 5번, 멀면 1초에 2번,
+    // 한 번 그리는 화면에서 금빛 이름표는 2개까지만 다시 그림 (여럿이 같은 프레임에 몰리지 않게 — 나머지는 다음 프레임에)
     const gold = !!title && GOLD_TITLE_TEXT.has(title);
     tag.userData.draw = () => drawTag(tag, text, on, title, gold, performance.now() / 1000);
     tag.userData.gold = gold;
-    tag.onBeforeRender = gold ? () => {
+    tag.onBeforeRender = gold ? (r, s, cam) => {
       const t = performance.now();
-      if (t - (tag.userData.drawnAt || 0) < 66) return;
+      const gap = tag.getWorldPosition(goldV).distanceToSquared(cam.position) < 64 ? 200 : 500;
+      if (t - (tag.userData.drawnAt || 0) < gap) return;
+      const fr = r.info.render.frame;
+      if (fr !== goldBudget.frame) { goldBudget.frame = fr; goldBudget.n = 2; }
+      if (goldBudget.n <= 0) return;
+      goldBudget.n--;
       tag.userData.drawnAt = t;
       tag.userData.draw();
     } : () => {};
@@ -909,7 +955,8 @@ export function makeCharacter(paddleColor) {
     glow.material.color.set(color);
     glow.visible = true;
   };
-  const api = { group, body, arm, head, handle, blade, hands: null, swingT: -1, paddleModel: null, setOpacity, setPaddleColor, setPaddle, setPaddleModel, setTag, setHold, setGlow, setOutfit, tickOutfit, setHat, hatAt, faceAt, setFace, react };
+  const parts = () => ({ outfit, hat, face }); // 지금 입은 옷·모자·얼굴 (charBake.js가 안 움직이는 조각 합치기)
+  const api = { parts, group, body, arm, head, handle, blade, hands: null, swingT: -1, paddleModel: null, setOpacity, setPaddleColor, setPaddle, setPaddleModel, setTag, setHold, setGlow, setOutfit, tickOutfit, setHat, hatAt, faceAt, setFace, react };
   // 떠 있는 손 (hands.md): 탁구채 손은 arm에, 반대 손은 몸 옆에
   const hands = makeHands(api);
   api.hands = hands;

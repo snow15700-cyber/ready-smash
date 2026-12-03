@@ -11,9 +11,9 @@ import * as THREE from 'three';
 import { makeCharacter } from '../../scene.js';
 import { FISH, GRADE, STAGES, TUNE, biteSeq, pickCatch, stageOf, stageRhythm } from './data.js';
 import { addPaddle, dexOpen, fishCount, modelImage, openDex, ownedPaddles, recordCatch } from './dex.js';
-import { BIG_CM, CATCH, LEGEND_PADDLES, PADDLE_DUP_PIECES, SPECIES, STAND, activeBubbles, bubbleNear, castHeading, clampStand, standGenre, cmOfScore, fishSize, isNight, landingPoint, luckDice, modelScale, sizeTier, walkStand } from './rules.js';
+import { BIG_CM, CATCH, LEGEND_PADDLES, PADDLE_DUP_PIECES, SPECIES, STAND, activeBubbles, bubbleNear, castHeading, clampStand, standGenre, cmOfScore, fishSize, ineName, isNight, landingPoint, luckDice, modelScale, sizeTier, walkStand } from './rules.js';
 import { PIER, SEA_Y } from '../../campusLayout.js';
-import { fishCast, fishFinish } from '../../account.js';
+import { fishCast, fishFinish, fishSwap } from '../../account.js';
 import { QUAL_X, qualityOf } from './market.js';
 import { ACH } from '../../achievements.js';
 import { makeModel } from './models.js';
@@ -109,7 +109,7 @@ export function createFishing(opt) {
   function adoptServer() { // 던질 때 서버가 정한 것 → 이번 물고기
     const c = S.srv;
     if (!c) return false;
-    if (c === 'fail') { S.fish = pickCatch(S.near, catchCtx()); S.srvSize = null; return true; } // 서버가 안 되면 이번 한 번은 이 브라우저에서
+    if (c === 'fail') { S.fish = pickCatch(S.near, catchCtx()); S.srvSize = null; S.offCatch = true; return true; } // 서버가 안 되면 이번 한 번은 이 브라우저에서 (서버 도감·가방엔 안 남음 → 결과 카드에 알림)
     S.castId = c.id; S.near = c.near;
     S.fish = c.kind === 'paddle' ? { kind: 'paddle', id: c.item, name: LEGEND_PADDLES.find(([x]) => x === c.item)?.[1] || c.item, grade: 'rare', emoji: '🏓', dup: !!c.dup } : CATCH[c.item];
     const s = c.s != null ? +c.s : +c.cm; // s = 크기 점수(배율 × 50). 옛 서버(34 전)는 cm = 점수
@@ -140,7 +140,7 @@ export function createFishing(opt) {
     S.holding = true;
     const m = S.mode;
     if (m === 'ready') { S.charge = { t0: nowS(), x0: p.x ?? 0, aim0: 0, key: !!p.key, full: false, beat: 0 }; S.power = 0; S.aim = 0; startBeatClock(); snd.charge(0); }
-    else if (m === 'result') { if (S.t > 0.7) toReady(); }
+    else if (m === 'result') { if (S.t > 0.7 && !swapPress(p)) toReady(); }
     else if (m === 'wait') pressWait();
     else if (m === 'fight') pressNote();
   }
@@ -199,7 +199,7 @@ export function createFishing(opt) {
     const from = rod.tip.getWorldPosition(new THREE.Vector3());
     S.cast = { from, to, dur: 0.55 + power * 0.3, aim, power };
     S.near = bubbleNear(p.x, p.z, S.bubbles); // 던지는 순간 기포 가까운지
-    S.srv = null; S.castId = null; S.srvSize = null;
+    S.srv = null; S.castId = null; S.srvSize = null; S.offCatch = false;
     if (isOn()) { const id = ++castSeq; fishCast(S.standX, aim, power, rainNow(), S.standZ).then((c) => { if (id === castSeq) S.srv = c || 'fail'; }); }
     setMode('cast');
     emit({ k: 'cast', to: [p.x, p.z] });
@@ -487,7 +487,7 @@ export function createFishing(opt) {
     scene.add(S.model);
     const M = S.model; M.visible = true;
     if (c.kind === 'paddle') S.cutin = { t: 0, txt: '🏓 전설 탁구채!!', sub: c.dup ? `${c.name} — 이미 있어서 조각 ${PADDLE_DUP_PIECES}개` : c.name, color: '#ffc21a' };
-    else if (c.kind === 'junk') S.cutin = { t: 0, txt: '에이…', sub: `${c.name}네 ${c.emoji}`, color: '#9fd3c0', dur: 0.9, dim: 0.1 };
+    else if (c.kind === 'junk') S.cutin = { t: 0, txt: '에이…', sub: `${ineName(c.name)} ${c.emoji}`, color: '#9fd3c0', dur: 0.9, dim: 0.1 };
     else if (c.grade !== 'common') S.cutin = { t: 0, txt: c.grade === 'legend' ? '🌟 전설! 🌟' : '✨ 희귀!', sub: c.name, color: GRADE[c.grade].color };
     // 크기가 드라마틱하게 (fishing.md 11장): 모형 크기 = cm에 비례, 클수록 느린 동작·물보라·흔들림·카메라 물러남·늦게 도장
     const sc = c.kind === 'fish' ? modelScale(S.size.s) : 1.2, tier = c.kind === 'fish' ? sizeTier(S.size.s) : null;
@@ -533,18 +533,40 @@ export function createFishing(opt) {
       const id = S.castId; S.castId = null;
       fishFinish(id, true, S.grade === 'Perfect', q).then((x) => {
         if (!S.result?.ok || S.result.c !== c) return;
+        if (x.status === 'unsure') { S.result.srvNote = '연결이 끊겼어요 · 📖 도감에서 확인해 주세요'; emit({ k: 'bag' }); return; }
         if (x.status !== 'ok') { S.result.srvNote = x.status === 'too_fast' ? '너무 빨라서 인정 안 됨' : '서버 기록 실패'; return; }
         Object.assign(S.result, { first: x.first, rec: x.rec, best: x.best, coins: x.coins, bonus: x.bonus, capped: x.capped, pieces: x.pieces, bagged: x.bagged, sold: x.sold, bagN: Array.isArray(x.bag) ? x.bag.reduce((a, b) => a + b.n, 0) : null });
         if (x.bagged || x.sold) emit({ k: 'bag' });
+        if (x.swap) S.result.swap = { ...x.swap, state: 'ask' }; // 61 🎒 물어보기 (hud.js drawSwap)
         if (x.pieces) S.result.c = { ...c, dup: true };
         (x.new || []).forEach((n, i) => setTimeout(() => say(`🏅 업적 「${ACH[n.id]?.name || n.id}」 +${n.coins}`, { sx: 0.5, sy: 0.16, size: 26, color: '#ffe27a', life: 2.4, rise: 10 }), 600 + i * 900));
       });
     }
     const img = c.kind === 'paddle' ? Object.assign(new Image(), { src: paddleImage(ITEM[c.id], 180) }) : modelImage(c.id);
     S.model.visible = false; S.bobLanded = false;
-    S.result = { ok: true, c, img, cm: S.size.cm, big: c.kind === 'fish' && S.size.s >= BIG_CM, tier: c.kind === 'fish' ? sizeTier(S.size.s) : null, times: c.kind === 'fish' ? Math.round(S.size.s / 5) / 10 : 0, grade: S.grade, calm: S.calm, ...r, perfects: R.perfects, hits: R.hits, misses: R.misses, near: S.near, q, qx: q == null ? null : QUAL_X[q] / 10, acc };
+    S.result = { ok: true, c, img, cm: S.size.cm, big: c.kind === 'fish' && S.size.s >= BIG_CM, tier: c.kind === 'fish' ? sizeTier(S.size.s) : null, times: c.kind === 'fish' ? Math.round(S.size.s / 5) / 10 : 0, grade: S.grade, calm: S.calm, ...r, perfects: R.perfects, hits: R.hits, misses: R.misses, near: S.near, q, qx: q == null ? null : QUAL_X[q] / 10, acc,
+      srvNote: S.offCatch && isOn() ? '⚠️ 서버 연결이 안 돼서 기록 안 됐어요' : undefined };
     emit({ k: 'catch', c, cm: S.size.cm, grade: S.grade });
     setMode('result');
+  }
+
+  // 61 🎒 바꿔 넣기 대답: 물어보는 동안엔 단추만 받음(다른 곳을 눌러도 안 닫힘) → true = 이 누름을 썼음
+  function swapPress(p) {
+    const w = S.result?.swap;
+    if (!w || w.state === 'done') return false;
+    if (w.state === 'busy') return true;
+    const b = p.x == null ? null : w.btns?.find((r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h);
+    if (!b) return true;
+    w.state = 'busy';
+    const yes = b.k === 'yes', o = CATCH[w.id], R = S.result;
+    fishSwap(yes).then((x) => {
+      if (S.result !== R) return;
+      w.state = 'done';
+      w.msg = x.status !== 'ok' ? (x.status === 'not_cheaper' ? '그사이 시세가 바뀌어서 놓아줬어요' : '놓아줬어요')
+        : !yes ? '🌊 놓아줬어요' : x.out ? `🎒 넣었어요! ${o?.name || w.id}는 놓아줬어요` : '🎒 넣었어요!';
+      if (x.status === 'ok' && x.kept) emit({ k: 'bag' });
+    });
+    return true;
   }
 
   const FAIL = {

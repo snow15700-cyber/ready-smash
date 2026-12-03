@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { shared } from './util.js';
 
 // 전설 탁구채 효과: 칠 때 튀어나오는 작은 그림(파티클)과 탁구채 주변 반짝임에 쓰는 그림들.
 // 보기만 다르다(판정·공 궤적과 상관없음). 그래서 여기서는 Math.random을 써도 된다.
@@ -155,7 +156,7 @@ export function fxTex(name) {
   DRAW[name](cv.getContext('2d'));
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
-  return (cache[name] = t);
+  return (cache[name] = shared(t)); // 같이 씀 (사람을 지울 때 안 버림)
 }
 
 /* ───────────── 칠 때 효과 ─────────────

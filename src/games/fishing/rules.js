@@ -133,13 +133,13 @@ export function bubbleNear(x, z, list) {
 }
 
 // ── 잡히는 것 (fishing.md 9장, 11/25 사용자 확정): 물고기 17종 · 잡동사니 9개 · 1% 전설 탁구채
-// 다섯째 값 = 보통 크기(cm, 배율 1배일 때). 실제 크기 = 보통 크기 × 배율 (34_fish_luck.sql, fishing.md 13장)
+// 다섯째 값 = 보통 크기(cm, 배율 1배일 때). 실제 크기 = 보통 크기 × 배율 (34_fish_luck.sql, 12/3 새 크기 63_fish_base_cm.sql, fishing.md 6장)
 export const SPECIES = [
-  ['mackerel', '고등어', 'common', '🐟', 30], ['horse', '전갱이', 'common', '🐟', 25], ['rockfish', '볼락', 'common', '🐟', 20], ['greenling', '노래미', 'common', '🐟', 30],
-  ['flounder', '가자미', 'common', '🐟', 30], ['squid', '오징어', 'common', '🦑', 30], ['puffer', '복어', 'common', '🐡', 25],
-  ['seabream', '참돔', 'rare', '🐠', 50], ['blackporgy', '감성돔', 'rare', '🐟', 40], ['rockcod', '우럭', 'rare', '🐟', 40], ['yellowtail', '방어', 'rare', '🐟', 70], ['octopus', '문어', 'rare', '🐙', 60],
-  ['lattegoby', '라테 망둥어', 'rare', '☕', 15, 'break'], ['moonhair', '달빛 갈치', 'rare', '🌙', 90, 'night'], ['raindrop', '빗방울 숭어', 'rare', '🌧️', 50, 'rain'],
-  ['goldball', '황금 탁구공 물고기', 'legend', '🏓', 40], ['dragon', '경주 용왕 물고기', 'legend', '🌊', 150],
+  ['mackerel', '고등어', 'common', '🐟', 85], ['horse', '전갱이', 'common', '🐟', 80], ['rockfish', '볼락', 'common', '🐟', 75], ['greenling', '노래미', 'common', '🐟', 85],
+  ['flounder', '가자미', 'common', '🐟', 85], ['squid', '오징어', 'common', '🦑', 85], ['puffer', '복어', 'common', '🐡', 80],
+  ['seabream', '참돔', 'rare', '🐠', 100], ['blackporgy', '감성돔', 'rare', '🐟', 95], ['rockcod', '우럭', 'rare', '🐟', 95], ['yellowtail', '방어', 'rare', '🐟', 120], ['octopus', '문어', 'rare', '🐙', 110],
+  ['lattegoby', '라테 망둥어', 'rare', '☕', 70, 'break'], ['moonhair', '달빛 갈치', 'rare', '🌙', 120, 'night'], ['raindrop', '빗방울 숭어', 'rare', '🌧️', 100, 'rain'],
+  ['goldball', '황금 탁구공 물고기', 'legend', '🏓', 95], ['dragon', '경주 용왕 물고기', 'legend', '🌊', 150],
 ].map(([id, name, grade, emoji, base, cond]) => ({ kind: 'fish', id, name, grade, emoji, base, cond }));
 // 13-3 ⑤ 3단계 (11/27 사용자 확정): 장르 구역 물고기 — 그 자리에서 '잘 나오는 물고기'. 전설 2종은 구역 없음(어디서나 같게)
 //   = SQL 48 pingpong_fish.genre. 시세 성격(록 크게 출렁 · 재즈 보통 · 발라드 잔잔)도 이 장르로(market.js GENRE_SWING)
@@ -154,6 +154,8 @@ export const JUNK = [
   ['stick', '나뭇가지', '🪵'], ['can', '빈 캔', '🥫'], ['boot', '장화', '👢'], ['bottle', '페트병', '🧴'], ['kelp', '해초', '🌿'],
   ['shell', '조개껍데기', '🐚'], ['oldball', '낡은 탁구공', '🏓'], ['brokenpaddle', '부러진 탁구채', '🏓'], ['baguette', '김제빵의 바게트', '🥖'],
 ].map(([id, name, emoji]) => ({ kind: 'junk', id, name, grade: 'common', emoji }));
+// '에이… 빈 캔이네' / '장화네' — 마지막 글자에 받침이 있으면 '이네'
+export const ineName = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c < 11172 && c % 28 ? '이네' : '네'); };
 export const CATCH = Object.fromEntries([...SPECIES, ...JUNK].map((c) => [c.id, c]));
 // 전설 탁구채 7종 (items.js와 같은 id). 낚시 전용 '황금 물고기 탁구채'는 나중에(사용자 11/25)
 export const LEGEND_PADDLES = [['paddle_pan', '프라이팬'], ['paddle_guitar', '통기타'], ['paddle_keyboard', '키보드'], ['paddle_mouse', '마우스'], ['paddle_phone', '스마트폰'], ['paddle_duck', '고무 오리'], ['paddle_hammer', '뿅망치']];
@@ -211,11 +213,14 @@ export const scoreOfCm = (id, cm) => round1((cm * X_BASE) / (CATCH[id]?.base || 
 export const timesOf = (s) => round1(s / X_BASE); // 배율 (보통의 ○배)
 
 // ── 행운 주사위 (사용자 확정 11/26, fishing.md 13장): 크기 난수를 여러 번 뽑아 가장 큰 것. 화면에는 안 보여 줌
-//   초보자: 처음 잡는 물고기 10마리 = 3번 · 오늘(한국 날짜) 첫 3번 물고기 = 2번 · 그 밖 1번
+//   초보자: 처음 잡는 물고기 10마리 = 3번 · 오늘(한국 날짜) 첫 3마리 + 그 뒤 10~19마리마다 1번(반복) = 2번 · 그 밖 1번
+//   (12/3 사용자 확정, SQL 66: 오늘 수는 '잡은' 물고기만 셈 — dayN = 오늘 잡은 수, next = 다음 반복 행운 번호(0부터))
 //   + 바다 술렁임: 이번 주 1등 기록이 하루 안 깨질 때마다 +1 (최대 +4, 깨지면 0 · 이번 주 기록에만)
-export const LUCK = { beginner: 10, beginnerDice: 3, day: 3, dayDice: 2, stormMax: 4 };
-export function luckDice({ caught = 0, dayN = 0, recordDays = 0 } = {}) {
-  const base = caught < LUCK.beginner ? LUCK.beginnerDice : dayN < LUCK.day ? LUCK.dayDice : 1;
+export const LUCK = { beginner: 10, beginnerDice: 3, day: 3, dayDice: 2, stormMax: 4, gap: [10, 19] };
+export const luckGap = (rnd = Math.random) => LUCK.gap[0] + Math.floor(rnd() * (LUCK.gap[1] - LUCK.gap[0] + 1));
+export const dayLucky = (dayN, next) => dayN < LUCK.day || dayN === next;
+export function luckDice({ caught = 0, dayN = 0, next = null, recordDays = 0 } = {}) {
+  const base = caught < LUCK.beginner ? LUCK.beginnerDice : dayLucky(dayN, next) ? LUCK.dayDice : 1;
   return base + Math.min(LUCK.stormMax, Math.max(0, Math.floor(recordDays)));
 }
 export function luckyU(dice, rnd = Math.random) {
@@ -241,6 +246,6 @@ export const modelScale = (s) => Math.min(5, 0.55 + (s - SIZE_MIN) * 0.015);
 // ── 코인 (사용자 확정 11/25): 일반 3 · 희귀 8 · 전설 20 · 잡동사니·탁구채 0. 쉬는 시간 +50%(세트 '휴가 중'이면 더)
 export const FISH_COINS = { common: 5, rare: 20, legend: 40 }; // 팔 때 기본 값 (11/27 사용자 확정, 전: 3 · 8 · 20). 일반은 시세 0.6~2배 — 바꾸면 SQL(40)도
 // 속임수 막기: 던진 뒤 이만큼(초) 안 지나면 인정 안 함 (실제는 일반 약 12초 · 희귀 약 20초 · 전설 약 28초)
-export const MIN_SEC = { junk: 4, common: 6, rare: 11, legend: 16 };
+export const MIN_SEC = { junk: 4, common: 6, rare: 11, legend: 11 }; // 서버 최소 시간(SQL 65: 전설 16 → 11, 리듬이 희귀와 같은 7.8초)
 // 분당 상한: 1분에 25코인씩 쌓이는 주머니(최대 60)에서만 줄 수 있음 (쉬는 시간 보너스 포함)
 export const COIN_PER_MIN = 25, COIN_POCKET = 60;

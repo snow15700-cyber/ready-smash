@@ -5,6 +5,7 @@
 //  · 밤 빛 점: 가로등 전구 둘레에만 하나에 14개씩, 날벌레·꽃가루처럼 맴돌며 깜빡임. 양은 시간대 값 bu × 불빛 정도
 //  · 비·눈엔 끔, 흐리면 조금. 그리기 2번(낮 1 + 밤 1, 안 보일 땐 0), 네트워크 0, 보기만 다름.
 import * as THREE from 'three';
+import { pxRatio } from './plazaLook.js';
 import { dotTex, seeded } from './arena-kit.js';
 
 const N = 200, B = 6, Y0 = 0.3, Y1 = 4.5; // 낮 먼지 수 · 상자 반 너비(m) · 높이
@@ -18,7 +19,7 @@ function points(n, px, rnd) {
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
   const col = new Float32Array(n * 3).fill(1);
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const m = new THREE.PointsMaterial({ size: px * Math.min(devicePixelRatio || 1, 2), sizeAttenuation: false, map: dotTex(), vertexColors: true, color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const m = new THREE.PointsMaterial({ size: px * pxRatio(), sizeAttenuation: false, map: dotTex(), vertexColors: true, color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
   const o = new THREE.Points(g, m);
   o.frustumCulled = false; o.visible = false; o.userData.noFocus = true; o.renderOrder = 3;
   const ph = new Float32Array(n * 4);

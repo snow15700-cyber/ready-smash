@@ -1,5 +1,6 @@
 // 배경(arenas)들이 같이 쓰는 도구: 정해진 난수, 캔버스 그림, 빛 번짐, 하늘, 떨어지는 알갱이
 import * as THREE from 'three';
+import { pxRatio } from './plazaLook.js';
 import { seeded, canvasTex as baseCanvasTex } from './util.js';
 
 // 같은 배경이면 모든 PC에서 똑같이 보이게 (건물 높이·창문 불빛 등)
@@ -96,7 +97,7 @@ export function makeDrift(rnd, n, box, { size = 0.08, px = 0, opacity = 0.9, fal
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: px ? px * Math.min(window.devicePixelRatio || 1, 2) : size, map: dotTex(), vertexColors: true, transparent: true, opacity, depthWrite: false, sizeAttenuation: !px, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending }));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: px ? px * pxRatio() : size, map: dotTex(), vertexColors: true, transparent: true, opacity, depthWrite: false, sizeAttenuation: !px, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending }));
   pts.frustumCulled = false;
   pts.userData.noFocus = true;
   return {

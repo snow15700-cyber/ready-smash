@@ -35,3 +35,31 @@ export function canvasTex(w, h, draw, anisotropy = 4) {
 export const smoothstep = (t) => t * t * (3 - 2 * t);
 // 부드럽게: 빨리 출발 → 천천히 멈춤 (0~1로 자름)
 export const easeOut = (k) => 1 - Math.pow(1 - Math.min(1, Math.max(0, k)), 3);
+
+// ───── 다 쓴 3D 물체 버리기 (그래픽 카드 메모리에서 내림) ─────
+// 여러 곳이 같이 쓰는 모양·재질·그림(캐시)은 shared()로 표시해 두면 disposeTree가 안 버린다
+const SHARED = new WeakSet();
+export const shared = (x) => (x && SHARED.add(x), x);
+export const isShared = (x) => SHARED.has(x);
+const matsOf = (o) => (o.material ? [].concat(o.material) : []);
+function texOf(m) {
+  const out = [];
+  for (const v of Object.values(m)) if (v?.isTexture) out.push(v);
+  if (m.uniforms) for (const u of Object.values(m.uniforms)) if (u?.value?.isTexture) out.push(u.value);
+  return out;
+}
+// obj 아래 모양·재질·그림을 버린다. keep(들) 아래에서 아직 쓰는 것과 shared 표시된 것은 그대로 둔다
+export function disposeTree(obj, ...keep) {
+  const used = new Set();
+  for (const k of keep) k?.traverse((o) => {
+    if (o.geometry) used.add(o.geometry);
+    for (const m of matsOf(o)) { used.add(m); for (const t of texOf(m)) used.add(t); }
+  });
+  const skip = (x) => SHARED.has(x) || used.has(x);
+  const done = new Set();
+  const free = (x) => { if (!x || done.has(x) || skip(x)) return; done.add(x); x.dispose(); };
+  obj.traverse((o) => {
+    free(o.geometry);
+    for (const m of matsOf(o)) { for (const t of texOf(m)) free(t); free(m); }
+  });
+}

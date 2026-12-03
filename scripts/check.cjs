@@ -435,6 +435,28 @@ async function sqlCheck() {
     setCast('fish', 'seabream', 'rare', 50);
     const f4 = json(`public.pingpong_fish_finish(${tk}, 'chk', true, true)`);
     must(f4.capped && !f4.sold && !f4.bagged && f4.coins === 0, '한도가 다 찼는데 꽉 찬 가방에서 바로 팔렸어요: ' + JSON.stringify(f4).slice(0, 200));
+    // 61 🎒 바꿔 넣기 (fishing.md 7장): 가방에서 가장 싼 것보다 비싸면 물어봄 → 넣기 = 가장 싼 1마리 놓아주고 넣기 · 한 번만 · 싼 것은 안 물어봄
+    {
+      const bagOf = () => JSON.stringify(json(`public.pingpong_fish_bag(${tk})`).bag.map((b) => [b.id, b.n]));
+      must(f4.swap?.id === 'horse' && f4.swap.p < f4.swap.p_in, '꽉 찬 가방 + 한도 끝인데 바꿔 넣기를 안 물어봐요: ' + JSON.stringify(f4.swap));
+      const w1 = json(`public.pingpong_fish_swap(${tk}, true)`);
+      must(w1.status === 'ok' && w1.kept && w1.out?.id === 'horse' && bagOf() === '[["horse",29],["seabream",1]]', '바꿔 넣기가 이상해요: ' + JSON.stringify(w1).slice(0, 200) + bagOf());
+      must(json(`public.pingpong_fish_swap(${tk}, true)`).status === 'none', '바꿔 넣기가 두 번 됐어요');
+      setCast('fish', 'seabream', 'rare', 50); json(`public.pingpong_fish_finish(${tk}, 'chk', true, true)`);
+      must(json(`public.pingpong_fish_swap(${tk}, false)`).kept === false && bagOf() === '[["horse",29],["seabream",1]]', '놓아주기를 골랐는데 가방이 바뀌었어요');
+      setCast('fish', 'seabream', 'rare', 50); json(`public.pingpong_fish_finish(${tk}, 'chk', true, true)`);
+      setCast('fish', 'horse', 'common', 30); // 다음 물고기(가방 가장 싼 것과 같은 값 → 안 물어봄)를 잡으면 지난번 물어보던 것은 놓아줌
+      const f5 = json(`public.pingpong_fish_finish(${tk}, 'chk', true, true)`);
+      must(json(`public.pingpong_fish_swap(${tk}, true)`).status === 'none' && bagOf() === '[["horse",29],["seabream",1]]', '다음 물고기를 잡았는데 지난번 바꿔 넣기가 됐어요');
+      must(f5.swap == null && f5.capped, '가방에서 가장 싼 것과 같은 값인데 물어봤어요: ' + JSON.stringify(f5.swap));
+      setCast('fish', 'seabream', 'rare', 50); json(`public.pingpong_fish_finish(${tk}, 'chk', true, true)`);
+      psql(DB, `update public.pingpong_players set fish_cast = jsonb_build_object('id', 'x') where nick = '점검봇';`); // 다시 던짐
+      must(json(`public.pingpong_fish_swap(${tk}, true)`).status === 'none', '다시 던졌는데 바꿔 넣기가 됐어요');
+      psql(DB, `update public.pingpong_players set fish_cast = null where nick = '점검봇';
+        delete from public.pingpong_fish_dex where fish_id = 'horse' and player_id = (select id from public.pingpong_players where nick = '점검봇');
+        update public.pingpong_fish_dex set n = n - 3 where fish_id = 'seabream' and player_id = (select id from public.pingpong_players where nick = '점검봇');
+        delete from public.pingpong_fish_log where id in (select id from public.pingpong_fish_log where player_id = (select id from public.pingpong_players where nick = '점검봇') order by id desc limit 4);`); // 위에서 더 잡은 4마리 되돌림 → 아래 도감·주사위 점검 그대로
+    }
     // 41 ⭐ 품질 별 (fishing.md 7장): qualityOf 기준 · 가방은 종류 × 별 칸 · 별 범위 자름 · 값 = 시세 × 배율 · 별마다 팔기 · 꽉 찬 가방 바로 팔기도 별 값
     {
       const qs = [[10, 0, 0], [7, 3, 0], [5, 5, 0], [6, 2, 2], [0, 10, 0], [2, 3, 5], [0, 7, 3], [1, 2, 7], [0, 0, 1], [0, 0, 0]].map(([p, g, m]) => MK.qualityOf(p, g, m));
@@ -542,12 +564,15 @@ async function sqlCheck() {
     const lr = json(`public.pingpong_fish_rank('week')`);
     must(lr[0]?.nick === '길이봇' && +lr[0].value === 100 && lr[1]?.nick === '점검봇', '월척 랭킹이 길이 순서가 아니에요: ' + JSON.stringify(lr).slice(0, 300));
     // 실제 던지기 200번: 잡히는 것이 목록 안 · 점수 20~999 · cm = 점수 × 보통 크기 ÷ 50 (서버 반올림 == rules.js cmOfScore)
+    const dayN0 = +psql(DB, `select fish_day_n from public.pingpong_players where nick = '점검봇';`);
     const many = JSON.parse(psql(DB, `set role anon; select json_agg(public.pingpong_fish_cast(${tk}, 13, null, 0, 0.5, true)->'cast')::text from generate_series(1, 200);`));
     const kinds = new Set(many.map((c) => c.kind));
     must(many.every((c) => (c.kind === 'paddle' ? R.LEGEND_PADDLES.some(([id]) => id === c.item) : R.CATCH[c.item]?.kind === c.kind && (c.kind === 'junk' || (c.s >= 20 && c.s <= 999 && +c.cm === R.cmOfScore(c.item, +c.s))))) && kinds.has('fish'),
       '던지기 결과가 목록 밖이에요: ' + JSON.stringify(many.filter((c) => !R.CATCH[c.item] || (c.kind === 'fish' && +c.cm !== R.cmOfScore(c.item, +c.s))).slice(0, 3)));
     const today = +psql(DB, `select fish_day_n from public.pingpong_players where nick = '점검봇';`);
-    must(today === many.filter((c) => c.kind === 'fish').length + (c1.cast.kind === 'fish') + (c2.cast.kind === 'fish'), '오늘 뽑은 물고기 수(fish_day_n)가 안 맞아요: ' + today);
+    must(today === dayN0, '66: 던지기만 했는데 오늘 잡은 물고기 수(fish_day_n)가 바뀌었어요: ' + dayN0 + ' → ' + today);
+    const lk = JSON.parse(psql(DB, `select fish_luck::text from public.pingpong_players where nick = '점검봇';`));
+    must(lk && lk.next >= 12 && lk.next <= 40 + today, '66: 다음 반복 행운 번호가 이상해요: ' + JSON.stringify(lk));
     // 48 🎷🎸🎻 장르별 물고기 (fishing.md 13-3 ⑤): 물고기 장르 서버 == rules.js ZONE · 선 자리 장르 서버 == standGenre · 그 자리 장르 물고기가 약 70%
     {
       const srvG = psql(DB, `select string_agg(id || ':' || coalesce(genre, '-'), ',' order by id) from public.pingpong_fish where kind = 'fish';`);
@@ -932,7 +957,7 @@ async function browserChecks() {
       must(await a.evaluate(() => !!window.__smash.plaza.pz.link), '랭킹 화면을 보는 동안 광장에서 빠졌어요');
       // 화면 전환 (plaza.md 19장): 랭킹 창 뒤에도 광장 그대로 + 카메라가 시상대로 날아감, 걷기 클릭은 꺼짐
       await waitFor(a, () => window.__smash.world.plazaOn && window.__smash.plaza.view.focusP > 0.99, null, 10000, '랭킹 창 뒤에 광장 + 카메라가 시상대로');
-      must(await a.evaluate(async () => { const { WIN_CAM } = await import('/src/ui/plaza.js'); const [x, y, z] = WIN_CAM.rank.pos; return window.__smash.world.camera.position.distanceTo({ x, y, z }) < 0.6; }), '랭킹 카메라가 명예의 전당 앞이 아니에요');
+      must(await a.evaluate(async () => { const { WIN_CAM } = await import('/src/ui/plazaWinCam.js'); const [x, y, z] = WIN_CAM.rank.pos; return window.__smash.world.camera.position.distanceTo({ x, y, z }) < 0.6; }), '랭킹 카메라가 명예의 전당 앞이 아니에요');
       await a.evaluate(() => document.querySelector('#btn-rank-back').click());
       await waitFor(a, () => window.__smash.world.plazaOn && !document.querySelector('#lobby').classList.contains('hidden') && window.__smash.plaza.view.focusP === 0, null, 10000, '랭킹 → 광장 (카메라가 내 뒤로)');
       // 광장 20장 ② 눌러서 되는 곳: 빵집 → 김제빵 말풍선, 게시판 오른쪽 종이 → 치는 방법 창, 시계탑 → 쉬는 시간 알림, 전광판·시계 글자, 데크 위 높이

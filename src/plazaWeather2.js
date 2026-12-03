@@ -7,6 +7,7 @@
 //  눈 H 위를 향한 면(지붕·나뭇잎·벤치 윗면)에 눈이 쌓임 (재질 계산, plazaLook.js addGroundAO)
 // 노트북 생각: 알갱이 수는 예전과 같게(비 1400 · 눈 1800), 큰 판으로 화면을 덮지 않음, 진짜 반사는 안 씀(그림으로 흉내)
 import * as THREE from 'three';
+import { pxRatio } from './plazaLook.js';
 import { canvasTex, dotTex, seeded } from './arena-kit.js';
 import { ARMS, CLIFF, PIER } from './campusLayout.js';
 import { seaHeight } from './games/fishing/world.js';
@@ -81,7 +82,7 @@ export function createRain2(plaza) {
   rings.frustumCulled = false; rings.userData.noFocus = true; rings.renderOrder = 4;
   const rp = new Float32Array(NR * 3), rph = new Float32Array(NR), rcyc = new Int32Array(NR).fill(-1), rsea = new Uint8Array(NR);
   for (let i = 0; i < NR; i++) rph[i] = rnd();
-  const splash = pointsObj(NR * 3, new THREE.PointsMaterial({ size: 2.5 * Math.min(devicePixelRatio || 1, 2), sizeAttenuation: false, map: dotTex(), color: '#eef4ff', transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const splash = pointsObj(NR * 3, new THREE.PointsMaterial({ size: 2.5 * pxRatio(), sizeAttenuation: false, map: dotTex(), color: '#eef4ff', transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
   // C 물웅덩이: 돌바닥 위 정해진 자리 (모든 PC 같게) — 가로등 옆에도 몇 개 (밤에 불빛이 비치게)
   const spots = [];
   for (const [x, z] of [[-20.6, 7], [20.6, 7], [20.4, 19], [-20.4, -5], [20.5, 30]]) spots.push([x, z, 1.3]);

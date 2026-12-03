@@ -15,7 +15,7 @@ import { closeGacha, gachaFinishNow, gachaError, gachaState, openGacha, playGach
    패널은 오른쪽, 왼쪽에는 내 캐릭터(입어 보기)와 고른 아이템을 크게 보여 주는 카드(#spot). */
 let dressTab = 'closet'; // closet | gacha | title
 export const dressTabNow = () => dressTab;
-// 광장이 연결 (ui/plaza.js): gachaIntro(count) = 뽑기 기계에서 캡슐이 굴러 나오는 연출 (Promise, 못 하면 바로 끝남)
+// 광장이 연결 (ui/plaza.js → ui/plazaGacha.js): gachaIntro(count) = 뽑기 기계에서 캡슐이 굴러 나오는 연출 (Promise, 못 하면 바로 끝남)
 export const dressHooks = { gachaIntro: null }; // 광장 카메라가 뽑기 탭이면 뽑기 기계를 비춘다 (ui/plaza.js)
 let shopTab = 'char'; // 뽑기 통 (char | arena)
 let closetCat = 'paddle'; // 옷장에서 보는 카테고리

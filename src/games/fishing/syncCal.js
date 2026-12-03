@@ -76,7 +76,6 @@ function draw() {
   raf = requestAnimationFrame(draw);
 }
 
-export const syncCalOpen = () => !!root && root.style.display !== 'none';
 export function openSyncCal(opts = {}) {
   initSound();
   if (!root) build();

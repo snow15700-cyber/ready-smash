@@ -1,5 +1,5 @@
 // 감정표현 1단계 시안 (emotes.html, docs/dev/emotes.md). 한 캔버스에 칸마다 잘라 그림 (hands.html과 같은 방식)
-// 주소: ?t=3 시각 고정 · ?hold=1 포즈에서 멈춤(스크린샷용) · ?view=back 뒤에서 · ?body=bear 몸 · ?face=happy 얼굴 · ?big=5 그 칸 크게
+// 주소: ?t=3 시각 고정 · ?hold=1 포즈에서 멈춤(스크린샷용) · ?view=back 뒤에서 · ?body=bear 몸 · ?face=happy 얼굴 · ?hand=1.3 손 크기 · ?big=5 그 칸 크게
 import * as THREE from 'three';
 import { makeCharacter } from './scene.js';
 import { applyLook } from './items.js';
@@ -22,6 +22,7 @@ const opt = {
   face: params.get('face') ? 'face_' + params.get('face') : 'face_dots',
   view: params.get('view') || 'front',
   hold: params.get('hold') === '1',
+  hand: Number(params.get('hand') || 1),
 };
 const HOLD = 2.6, IDLE = 0.6; // 한 바퀴: 쉬기 → 준비·포즈 → 유지 2.6초 → 돌아오기 → 쉬기
 const cells = [], people = [];
@@ -45,7 +46,7 @@ function restyle() {
   for (const p of people) { p.e?.clear(); p.e = null; applyLook(p.c, { body: opt.body, face: opt.face }); }
 }
 function step(p, t) {
-  if (!p.e) p.e = playEmote(p.c, p.id);
+  if (!p.e) p.e = playEmote(p.c, p.id, { handScale: opt.hand });
   const go = EMOTES[p.id].go ?? TIME.go, cycle = IDLE + TIME.ready + go + HOLD + TIME.back + IDLE;
   if (opt.hold || fixedT != null && params.get('hold') !== '0') { p.e.tick(t, 1, 0); return; }
   const { k, dip } = emoteCurve(p.id, ((t + p.offset) % cycle) - IDLE, HOLD);
@@ -114,6 +115,7 @@ function buttons() {
   grp('몸', BODIES, 'body', restyle);
   grp('얼굴', FACES, 'face', restyle);
   grp('보기', [['front', '앞에서'], ['back', '뒤에서 (광장 카메라)']], 'view');
+  grp('감정표현 때 손 크기', [[1, '그대로 4.5cm'], [1.3, '1.3배'], [1.6, '1.6배']], 'hand', restyle);
   grp('움직임', [[false, '반복 재생'], [true, '포즈에서 멈춤']], 'hold');
 }
 buttons();

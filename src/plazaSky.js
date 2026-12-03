@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { dotTex, seeded } from './arena-kit.js';
 import { ONLINE } from './net.js';
-import { LOOK, look, AO, lookGuard, createPost } from './plazaLook.js';
+import { LOOK, look, AO, liteGuard, pxRatio, createPost } from './plazaLook.js';
 import { createPlazaDust, DUST_WX } from './plazaDust.js';
 import { CLIFF, SEA_Y } from './campusLayout.js';
 import { SEA2, SEA_U } from './campusFx.js';
@@ -235,7 +235,7 @@ function precip(n, kind) {
     obj = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#cfe0f5', transparent: true, opacity: 0.5, depthWrite: false }));
   } else {
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
-    obj = new THREE.Points(g, new THREE.PointsMaterial({ size: 5 * Math.min(devicePixelRatio || 1, 2), sizeAttenuation: false, map: dotTex(), transparent: true, opacity: 0.95, depthWrite: false, color: '#ffffff' }));
+    obj = new THREE.Points(g, new THREE.PointsMaterial({ size: 5 * pxRatio(), sizeAttenuation: false, map: dotTex(), transparent: true, opacity: 0.95, depthWrite: false, color: '#ffffff' }));
   }
   obj.frustumCulled = false;
   obj.visible = false;
@@ -397,8 +397,8 @@ export function createPlazaSky(world) {
         postFromSky(L, W, glowK, cov, po);
         po.amt = pp; po.exposure = po.ex; po.vig = L.vg;
         world.postOn = true;
-        lookGuard(now);
       }
+      liteGuard(now, world); // 느리면 저절로 가볍게 (분위기 B → 화면 선명도 → 그림자)
       // 비·눈
       const cp = world.camera.position;
       // 3단계: 비·눈 상자 바닥 = 카메라가 보는 곳(앞 8.5m, 광장 카메라 거리)의 땅 높이 — 선착장(광장보다 4.35m 아래)과 바다까지 내림

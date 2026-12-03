@@ -60,8 +60,8 @@ function renderLobbyPanel() {
             const own = userData.ownedCars.includes(c.id);
             if (!own) return `<div class="lb-card locked" aria-disabled="true"><i class="sw" style="background:${hex6(c.color)}"></i><b><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg> ${esc(c.name)}</b><span>뽑기로 얻을 수 있어요</span></div>`;
             return `<button type="button" class="lb-card ${i === currentCarIndex ? 'sel' : ''}" onclick="selectCar(${i})"><i class="sw" style="background:${hex6(c.color)}"></i><b>${esc(c.name)}</b><span>${esc(c.desc)}</span></button>`;
-        }).join('') + `<button type="button" class="lb-gacha" onclick="rollGacha()"><svg class="ic" aria-hidden="true"><use href="#i-dices"/></svg> 차량 뽑기 (🪙 <span id="gachaCostLabel">${GACHA_COST}</span>)</button>` +
-            `<p class="lb-note">보유 차량 ${userData.ownedCars.length}/${CAR_DB.length} · 중복이면 🪙 ${GACHA_REFUND} 돌려받아요${window.Smash && Smash.acct ? '' : ' · 🏓 탁구에 로그인하면 뽑을 수 있어요'}</p></div>`;
+        }).join('') + `<button type="button" class="lb-gacha" onclick="rollGacha()"><svg class="ic" aria-hidden="true"><use href="#i-dices"/></svg> 차량 뽑기 (<i class="coin-dot"></i> <span id="gachaCostLabel">${GACHA_COST}</span>)</button>` +
+            `<p class="lb-note">보유 차량 ${userData.ownedCars.length}/${CAR_DB.length} · 중복이면 <i class="coin-dot"></i> ${GACHA_REFUND} 돌려받아요${window.Smash && Smash.acct ? '' : ' · 🏓 탁구에 로그인하면 뽑을 수 있어요'}</p></div>`;
     } else {
         html = '<div class="lb-grid">' + PET_INFO.map(p => {
             const own = userData.pets.includes(p.id), dot = hex6(PetKit.cushionOf(p.id));
@@ -74,7 +74,7 @@ function renderLobbyPanel() {
                     (hint ? `<span class="lb-penhint" id="renameHint">이름을 지어줄 수 있어요!</span>` : '') + `</div>`;
             }
             const met = p.met(), price = met ? p.price : p.direct, armed = adoptArm === p.id;
-            const label = armed ? `한 번 더 누르면 입양 (🪙 ${price})` : met ? `입양하기 · 🪙 ${price}` : `바로 입양 · 🪙 ${price}`;
+            const label = armed ? `한 번 더 누르면 입양 (<i class="coin-dot"></i> ${price})` : met ? `입양하기 · <i class="coin-dot"></i> ${price}` : `바로 입양 · <i class="coin-dot"></i> ${price}`;
             return `<div class="lb-card locked"><i class="sw" style="background:${dot}"></i><b><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg> ${p.species}</b>` +
                 `<span class="prog ${met ? 'ok' : ''}">${met ? '🎯 조건 달성! 할인가로 입양' : p.cond + ' · ' + p.progress()}</span>` +
                 `<button type="button" class="lb-adopt ${armed ? 'arm' : met ? 'deal' : ''}" onclick="adoptPet('${p.id}')">${label}</button></div>`;

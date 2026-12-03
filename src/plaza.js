@@ -1,6 +1,7 @@
 // 광장 로비 3D 쪽 (docs/dev/plaza.md 1장·8장): 사람 캐릭터, 걷기, 3인칭 카메라, 바닥·가게 클릭.
 // 걷기는 {from, to, t}(t = 출발 시각, ms)만 알면 언제든 같은 자리를 계산할 수 있다 → 네트워크로는 클릭할 때 한 번만 보낸다.
 // 보기만 하는 장면이라 경기 판정과 상관없음. 네트워크·화면 흐름은 src/ui/plaza.js.
+import { bakeChar } from './charBake.js';
 import * as THREE from 'three';
 import { BUBBLE_IN, PLAZA } from './arena-plaza.js';
 import { SHOP_D } from './campusShops.js';
@@ -9,9 +10,11 @@ import { applyLook } from './items.js';
 import { holdPose } from './ui/stage.js';
 import { createKimRunners } from './plazaKim.js';
 import { makeCharacter } from './scene.js';
+import { disposeTree, shared } from './util.js';
 
 export const WALK_SPEED = 5; // m/s (광장이 넓어져서 11/24 4 → 5)
 const NEAR_TAG = 16; // 이 거리(m)보다 먼 사람은 이름표 생략 (사람이 많을 때 가볍게)
+const SEEN_R = 1.8; // 사람 한 명을 감싸는 공 반지름(m, 가슴 높이 중심 — 큰 모자·탁구채까지)
 const NEAR_TICK = 24; // 이 거리보다 먼 사람은 움직이는 옷 효과도 멈춤
 export const FOCUS_DUR = 0.9; // 창을 여닫을 때 카메라가 날아가는 시간(초)
 export const CAM = { dist: 8.5, minDist: 3.2, maxDist: 15, pitch: 0.42, minPitch: 0.12, maxPitch: 1.15, lookY: 1.1, follow: 1.4 };
@@ -182,7 +185,7 @@ function blobShadow() {
     const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
     gr.addColorStop(0, 'rgba(0,0,0,.42)'); gr.addColorStop(0.6, 'rgba(0,0,0,.2)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-    BLOB = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false });
+    BLOB = shared(new THREE.MeshBasicMaterial({ map: shared(new THREE.CanvasTexture(c)), transparent: true, depthWrite: false }));
   }
   const m = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), BLOB);
   m.rotation.x = -Math.PI / 2;
@@ -261,6 +264,8 @@ export function fireBand(inner, outer, dashes) {
   return m;
 }
 
+// 다른 사람 캐릭터를 누르면 이름 + '초대하기' 팝업 (plaza.md 5장) — 지금은 잠깐 끔. 끄면 그 자리 클릭은 바닥 클릭처럼 걸어감
+const PICK_PEOPLE = false;
 // handlers: onGround([x, z]) · onShop(shop) · onSpot(spot, 맞은 점[안쪽 x, y, z]) · onTable(t) · onSeat(t, s) · onKim() · onPerson(id)
 // 카메라 두 자리 사이를 '빙 돌아' 잇기: 보는 점은 곧게, 카메라는 보는 점 둘레를 (방향·높이각·거리) 나눠 섞음
 //  → 직선으로 섞을 때처럼 캐릭터 옆을 스치거나 화면이 휙 돌지 않고, 캐릭터 둘레를 돌며 내려가는 느낌 (낚시 시작·그만)
@@ -301,11 +306,35 @@ export function createPlazaView(world, handlers) {
     root.add(c.group);
     return { c, bub, blob, w: null, disp: null, yaw: 0, face: null, phase: Math.random() * 6, key: '', me, near: true, bubT: -9 };
   }
+  // 지우기: 모양뿐 아니라 이름표·말풍선·옷 재질·그림도 그래픽 카드에서 내린다 (예전엔 남아서 오래 있으면 쌓였음 — optimization.md 프레임 드랍 5)
+  // 다른 사람·김제빵 등 광장에서 아직 쓰는 것과 같이 쓰는 그림(shared)은 그대로
   const drop = (id, f) => {
     root.remove(f.c.group);
-    f.c.group.traverse((o) => { if (o.geometry && o !== f.blob) o.geometry.dispose(); });
     figs.delete(id);
+    parked.delete(id);
+    disposeTree(f.c.group, root);
   };
+  // 잠깐 안 보이는 사람은 지우지 않고 숨겨 둔다 (내가 경기 갔다 오거나, 그 사람이 잠깐 나갔다 오면 새로 안 만들고 그대로 다시 씀)
+  // PARK_MS 지나도 안 돌아오면 그때 지움. 숨겨 둔 동안은 그리지 않음
+  const parked = new Map(); // id → { f, at }
+  const PARK_MS = 5 * 60000, PARK_MAX = 20; // 교육생 10~20명
+  function park(id, f) {
+    figs.delete(id);
+    f.c.group.visible = false;
+    f.bub.visible = false;
+    parked.set(id, { f, at: Date.now() });
+    if (parked.size > PARK_MAX) { const [oid, o] = parked.entries().next().value; drop(oid, o.f); }
+  }
+  function unpark(id) {
+    const pk = parked.get(id);
+    if (!pk) return null;
+    parked.delete(id);
+    const f = pk.f;
+    f.w = null; f.disp = null; // 그동안 걸어간 곳으로 바로 (미끄러지지 않게)
+    if (f.fishOp) { f.c.setOpacity(1, 1); f.fishOp = false; } // 낚시 화면이 흐리게 해 둔 채 숨었을 수 있음 (ui/fishing.js가 다시 정함)
+    figs.set(id, f);
+    return f;
+  }
   // 탁구대 자리 칸·표지판
   const tables = PLAZA.tables.map((t) => {
     const marks = t.seats.map((pt, i) => { const m = makeSeatMark(i < 2 ? 0 : 1); m.g.position.x = pt[0]; m.g.position.z = pt[1]; root.add(m.g); return m; });
@@ -338,7 +367,7 @@ export function createPlazaView(world, handlers) {
 
   // 사람 한 명 그리기 정보 p = { id, nick(이름표 글자), title(글자), look, w, me, face(서 있을 때 바라볼 쪽, 없으면 null) }
   function put(p) {
-    let f = figs.get(p.id);
+    let f = figs.get(p.id) || unpark(p.id);
     if (!f) { f = make(!!p.me); figs.set(p.id, f); }
     f.me = !!p.me;
     f.face = typeof p.face === 'number' ? p.face : null;
@@ -347,6 +376,7 @@ export function createPlazaView(world, handlers) {
       f.key = key;
       applyLook(f.c, p.look || {});
       f.c.group.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+      bakeQ.add(f); // 옷·모자·얼굴·탁구채의 안 움직이는 조각을 합쳐 그리기 줄이기 (charBake.js, 겉모습 그대로) — 한 프레임에 한 명씩
       if (f.near) f.c.setTag(p.nick, f.me, p.title || '');
       f.nick = p.nick; f.title = p.title || '';
     }
@@ -434,8 +464,8 @@ export function createPlazaView(world, handlers) {
     if (!bubbleIn) for (const b of tableBoxes) {
       if (ray.ray.intersectBox(b.box, hitP)) { const d = hitP.distanceTo(ray.ray.origin); if (d < bd) { bd = d; best = b.t === 'kim' ? { kim: true } : { table: b.t }; } }
     }
-    // 다른 사람 캐릭터 (콕 집어 초대)
-    for (const [id, f] of figs) {
+    // 다른 사람 캐릭터 (콕 집어 초대) — 12/2 사용자 요청으로 잠깐 끔(PICK_PEOPLE). 다시 살리려면 true로
+    if (PICK_PEOPLE) for (const [id, f] of figs) {
       if (f.me || !f.c.group.visible) continue;
       const gp = f.c.group.position;
       pBox.min.set(gp.x - 0.35, 0, gp.z - 0.35); pBox.max.set(gp.x + 0.35, 1.9, gp.z + 0.35);
@@ -513,7 +543,9 @@ export function createPlazaView(world, handlers) {
     cam.dist = clampN(cam.dist * Math.exp(e.deltaY * 0.0012), CAM.minDist, CAM.maxDist);
   }, { passive: false });
 
+  const bakeQ = new Set(); // 아직 조각을 안 합친 사람 (update에서 한 프레임에 한 명씩)
   const tmpV = new THREE.Vector3();
+  const viewFr = new THREE.Frustum(), projM = new THREE.Matrix4(), viewS = new THREE.Sphere(); // 화면 밖 사람 거르기 (update)
   // 경기장 거품: 탁구대 t가 세상 원점(경기 좌표)에 오도록 광장을 돌려 놓는다 (광장 배경·사람·카메라 모두)
   const frame = { on: false, m: new THREE.Matrix4(), inv: new THREE.Matrix4(), t: -1 };
   const toWorld = (v) => (frame.on ? v.applyMatrix4(frame.m) : v);
@@ -541,12 +573,14 @@ export function createPlazaView(world, handlers) {
     // 사람 명단 (나 포함). list = [{ id, nick, title, look, w, me }]
     sync(list) {
       const keep = new Set(list.map((p) => p.id));
-      for (const [id, f] of figs) if (!keep.has(id)) drop(id, f);
+      for (const [id, f] of figs) if (!keep.has(id)) { if (f.me) drop(id, f); else park(id, f); }
+      const old = Date.now() - PARK_MS;
+      for (const [id, pk] of parked) if (pk.at < old) drop(id, pk.f);
       for (const p of list) put(p);
     },
     put,
-    remove(id) { const f = figs.get(id); if (f) drop(id, f); },
-    clear() { for (const [id, f] of figs) drop(id, f); },
+    remove(id) { const f = figs.get(id) || parked.get(id)?.f; if (f) drop(id, f); },
+    clear() { for (const [id, f] of figs) drop(id, f); for (const [id, pk] of parked) drop(id, pk.f); },
     // 머리 위 말풍선 (약 3초)
     say(id, text) {
       const f = figs.get(id);
@@ -577,7 +611,7 @@ export function createPlazaView(world, handlers) {
     },
     // 김제빵 모습 (꾸미기·이름표) + 도전 중인 사람 수
     setKim(look, name, n) {
-      if (!kim.look) { kim.look = true; applyLook(kim.c, look); kim.c.group.traverse((o) => { if (o.isMesh) o.castShadow = false; }); kim.c.setTag(name, false, ''); }
+      if (!kim.look) { kim.look = true; applyLook(kim.c, look); kim.c.group.traverse((o) => { if (o.isMesh) o.castShadow = false; }); bakeChar(kim.c); kim.c.setTag(name, false, ''); }
       if (n === kim.n) return;
       kim.n = n;
       drawSign(kim.sign, ['🤖 김제빵 탁구대', n > 0 ? `🔥 ${n}명 도전 중` : '누르면 혼자 하기 · 휴대폰도 OK'], n > 0 ? '#ff8a3d' : '#2f8a4e');
@@ -621,7 +655,7 @@ export function createPlazaView(world, handlers) {
     get focusP() { return focus.p; },
     showMarker(x, z) { marker.position.set(x, (PLAZA.heightAt?.(x, z) || 0) + 0.03, z); marker.visible = true; markerT = performance.now() / 1000; },
     // 카메라를 내 캐릭터 뒤로 바로 (처음 들어올 때)
-    resetCam() { cam.init = false; cam.manual = false; },
+    resetCam(cut = false) { cam.init = false; cam.manual = false; if (cut) blend.t = 1; }, // cut: 낚시 등에서 이어 오던 카메라 움직임도 끊음 (랜덤 매칭 순간이동)
     // 지금 카메라 모습(위치·방향·화각)에서 출발해 dur초 동안 3인칭 카메라로 부드럽게 넘어감
     //  pos·look = 출발 카메라 자리·보는 점 (월드), 캐릭터 둘레를 돌며 넘어감(orbitBlend)
     blendFrom(pos, look, fov, dur = 1) { blend.pos.copy(pos); blend.look.copy(look); blend.fov = fov; blend.dur = dur; blend.t = 0; },
@@ -632,6 +666,10 @@ export function createPlazaView(world, handlers) {
       last = now;
       const nowMs = Date.now();
       const camP = world.camera.position;
+      // 화면 안에 보이는 범위 (지난 프레임 카메라 — 카메라는 아래에서 움직임). 화면 밖 사람은 몸 흔들기·손·옷 효과 계산을 건너뜀
+      // (사람이 많을 때 가볍게, optimization.md 프레임 드랍 6-③. 자리·방향은 계속 계산해서 화면에 들어오면 바로 맞는 곳에)
+      for (const f of bakeQ) { bakeQ.delete(f); if (f.c.group.parent) bakeChar(f.c); break; } // 지운 사람은 건너뜀
+      viewFr.setFromProjectionMatrix(projM.multiplyMatrices(world.camera.projectionMatrix, world.camera.matrixWorldInverse));
       for (const f of figs.values()) {
         if (!f.w) continue;
         const [tx, tz] = posAt(f.w, nowMs);
@@ -660,18 +698,21 @@ export function createPlazaView(world, handlers) {
           f.yaw += d * (1 - Math.exp(-dt * 8));
         }
         g.rotation.y = f.yaw;
+        const wp = toWorld(tmpV.set(f.disp[0], 1, f.disp[1]));
+        const seen = g.visible && (f.me || viewFr.intersectsSphere(viewS.set(wp, SEEN_R)));
+        // 먼 사람은 간단히 (이름표 생략·옷 효과 멈춤)
+        const dist = wp.distanceTo(camP);
+        const near = f.me || dist < (f.near ? NEAR_TAG + 1 : NEAR_TAG - 1);
+        if (near !== f.near) { f.near = near; f.c.setTag(near ? f.nick : null, f.me, f.title); }
+        if (f.bub.visible && now - f.bubT > 3) f.bub.visible = false;
+        if (!seen) continue;
         // 걷는 모습: 통통 튀며 살짝 앞으로 기울기 (다리가 없는 캐릭터)
         const walkK = moving ? 1 : 0;
         f.c.body.position.y = walkK * Math.abs(Math.sin(f.phase)) * 0.07 + Math.sin(now * 2.2 + f.phase) * 0.006;
         f.c.body.rotation.x += ((moving ? -0.13 : 0) - f.c.body.rotation.x) * (1 - Math.exp(-dt * 10));
         f.c.body.rotation.z = walkK * Math.sin(f.phase) * 0.05;
         f.c.hands.sway(now, walkK, f.phase); // 빈손 살랑 (hands.md)
-        // 먼 사람은 간단히 (이름표 생략·옷 효과 멈춤)
-        const dist = toWorld(tmpV.set(f.disp[0], 1, f.disp[1])).distanceTo(camP);
-        const near = f.me || dist < (f.near ? NEAR_TAG + 1 : NEAR_TAG - 1);
-        if (near !== f.near) { f.near = near; f.c.setTag(near ? f.nick : null, f.me, f.title); }
         if (f.me || dist < NEAR_TICK) f.c.tickOutfit(now, dt);
-        if (f.bub.visible && now - f.bubT > 3) f.bub.visible = false;
       }
       for (const b of spotBubs.values()) if (b.visible && now - b.userData.t > 4) b.visible = false;
       runners.update(now, dt);
