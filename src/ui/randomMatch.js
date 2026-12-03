@@ -216,6 +216,13 @@ const FUN = [
   '김제빵네 가게 뒷문은 열어 보지 마세요.',
   // 개발자 TMI (12/3 사용자)
   '이 게임을 만든 사람은 사실 코딩을 잘 모릅니다.',
+  '개발자의 신장은 188입니다. (아마도)',
+  '개발자의 벤치프레스 1RM은 85kg입니다.',
+  '개발자의 본가에는 3살 된 고양이 후추가 있습니다.',
+  '개발자는 커피를 잘 내립니다... (아마도)',
+  '개발자는 자기 전에 레티놀 에센스·더마 크림을 바릅니다.',
+  '개발자는 굉장히 내향적입니다......',
+  '개발자의 MBTI는 ISFP입니다.',
 ];
 let funOrder = [];
 function shuffleFun() { funOrder = FUN.map((_, i) => i); for (let i = funOrder.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [funOrder[i], funOrder[j]] = [funOrder[j], funOrder[i]]; } }
