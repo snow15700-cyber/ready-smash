@@ -109,7 +109,7 @@ export function createFishing(opt) {
   function adoptServer() { // 던질 때 서버가 정한 것 → 이번 물고기
     const c = S.srv;
     if (!c) return false;
-    if (c === 'fail') { S.fish = pickCatch(S.near, catchCtx()); S.srvSize = null; return true; } // 서버가 안 되면 이번 한 번은 이 브라우저에서
+    if (c === 'fail') { S.fish = pickCatch(S.near, catchCtx()); S.srvSize = null; S.offCatch = true; return true; } // 서버가 안 되면 이번 한 번은 이 브라우저에서 (서버 도감·가방엔 안 남음 → 결과 카드에 알림)
     S.castId = c.id; S.near = c.near;
     S.fish = c.kind === 'paddle' ? { kind: 'paddle', id: c.item, name: LEGEND_PADDLES.find(([x]) => x === c.item)?.[1] || c.item, grade: 'rare', emoji: '🏓', dup: !!c.dup } : CATCH[c.item];
     const s = c.s != null ? +c.s : +c.cm; // s = 크기 점수(배율 × 50). 옛 서버(34 전)는 cm = 점수
@@ -199,7 +199,7 @@ export function createFishing(opt) {
     const from = rod.tip.getWorldPosition(new THREE.Vector3());
     S.cast = { from, to, dur: 0.55 + power * 0.3, aim, power };
     S.near = bubbleNear(p.x, p.z, S.bubbles); // 던지는 순간 기포 가까운지
-    S.srv = null; S.castId = null; S.srvSize = null;
+    S.srv = null; S.castId = null; S.srvSize = null; S.offCatch = false;
     if (isOn()) { const id = ++castSeq; fishCast(S.standX, aim, power, rainNow(), S.standZ).then((c) => { if (id === castSeq) S.srv = c || 'fail'; }); }
     setMode('cast');
     emit({ k: 'cast', to: [p.x, p.z] });
@@ -533,6 +533,7 @@ export function createFishing(opt) {
       const id = S.castId; S.castId = null;
       fishFinish(id, true, S.grade === 'Perfect', q).then((x) => {
         if (!S.result?.ok || S.result.c !== c) return;
+        if (x.status === 'unsure') { S.result.srvNote = '연결이 끊겼어요 · 📖 도감에서 확인해 주세요'; emit({ k: 'bag' }); return; }
         if (x.status !== 'ok') { S.result.srvNote = x.status === 'too_fast' ? '너무 빨라서 인정 안 됨' : '서버 기록 실패'; return; }
         Object.assign(S.result, { first: x.first, rec: x.rec, best: x.best, coins: x.coins, bonus: x.bonus, capped: x.capped, pieces: x.pieces, bagged: x.bagged, sold: x.sold, bagN: Array.isArray(x.bag) ? x.bag.reduce((a, b) => a + b.n, 0) : null });
         if (x.bagged || x.sold) emit({ k: 'bag' });
@@ -543,7 +544,8 @@ export function createFishing(opt) {
     }
     const img = c.kind === 'paddle' ? Object.assign(new Image(), { src: paddleImage(ITEM[c.id], 180) }) : modelImage(c.id);
     S.model.visible = false; S.bobLanded = false;
-    S.result = { ok: true, c, img, cm: S.size.cm, big: c.kind === 'fish' && S.size.s >= BIG_CM, tier: c.kind === 'fish' ? sizeTier(S.size.s) : null, times: c.kind === 'fish' ? Math.round(S.size.s / 5) / 10 : 0, grade: S.grade, calm: S.calm, ...r, perfects: R.perfects, hits: R.hits, misses: R.misses, near: S.near, q, qx: q == null ? null : QUAL_X[q] / 10, acc };
+    S.result = { ok: true, c, img, cm: S.size.cm, big: c.kind === 'fish' && S.size.s >= BIG_CM, tier: c.kind === 'fish' ? sizeTier(S.size.s) : null, times: c.kind === 'fish' ? Math.round(S.size.s / 5) / 10 : 0, grade: S.grade, calm: S.calm, ...r, perfects: R.perfects, hits: R.hits, misses: R.misses, near: S.near, q, qx: q == null ? null : QUAL_X[q] / 10, acc,
+      srvNote: S.offCatch && isOn() ? '⚠️ 서버 연결이 안 돼서 기록 안 됐어요' : undefined };
     emit({ k: 'catch', c, cm: S.size.cm, grade: S.grade });
     setMode('result');
   }
