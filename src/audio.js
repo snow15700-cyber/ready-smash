@@ -2,6 +2,7 @@
 import { onVolume } from './volume.js';
 import meowShortUrl from './sounds/meow-short.mp3?url';
 import meowLongUrl from './sounds/meow-long.mp3?url';
+import siuUrl from './sounds/siu.mp3?url'; // 😎 감정표현 17 SIUUUUUU 외침 녹음 (사용자가 준 파일, 12/3)
 let ctx = null;
 let master, dryBus, revSend, noiseBuf;
 let echoIn, echoFb, echoLevel = 0; // 몰입 에코 (랠리가 길어질수록 커짐)
@@ -628,7 +629,7 @@ export function playRoar(pos) {
 // 🐱 고양이 '야옹' (cats.md): 녹음 2개(src/sounds/meow-*.mp3, 출처는 cats.md)
 // kind: 'hi' 짧은 '냥?'(누를 때·비빌 때·마중) | 'happy' 긴 '냐아앙~'(밥 먹고). voice = 재생 빠르기 배수(고양이마다 목소리 높이, models.js COATS.meow)
 // 내가 한 일에 대한 대답이라 거리와 상관없이 같은 크기(광장 카메라가 멀어도 들리게). 파일은 처음 소리를 켤 때 한 번 받아 둠(합쳐 약 15KB)
-const MEOW_URL = { hi: meowShortUrl, happy: meowLongUrl };
+const MEOW_URL = { hi: meowShortUrl, happy: meowLongUrl, siu: siuUrl }; // siu = 감정표현 녹음 (같이 받아 둠)
 const meowBuf = {};
 function loadMeows() {
   for (const [k, url] of Object.entries(MEOW_URL)) {
@@ -902,7 +903,7 @@ export function playCrowd(kind, vol = 1, pos = null, n = 1, clap = true) {
 }
 
 // 😎 감정표현 고급 효과음 (docs/dev/emotes.md, 녹음 없이 합성). 동작 시간에 맞춰 emotes.js의 sfx 표가 부름
-// huff 헬스 '흡!' · beat 좌우 춤 리듬(3초) · clap 박수 한 번 · twirl 탁구채 휙휙(2.5초) · janggu 어깨춤 장구 장단(3초)
+// siu 17번 외침 녹음 · huff 헬스 '흡!' · beat 좌우 춤 리듬(3초) · clap 박수 한 번 · twirl 탁구채 휙휙(2.5초) · janggu 어깨춤 장구 장단(3초)
 // snore 코 고는 소리 한 번 · whirl 한 바퀴 휘익 · tada '짠!' · thud 땅 치기 '쿵'
 export function playEmoteSfx(kind) {
   if (!ctx) return;
@@ -954,19 +955,11 @@ export function playEmoteSfx(kind) {
     [1568, 2093, 2637].forEach((f, i) => mode(out, t + 0.05 + i * 0.05, f, 0.03, 0.2));
     tick(out, t, 5000, 0.8, 0.06, 0.04);
   } else if (kind === 'siu') {
-    // 'SIUUUU' 외침: 's' 바람 소리 → 목소리(톱니파)가 '이' 모음에서 '우' 모음으로 (모음 = 공명 필터 3개가 움직임)
-    hiss(out, t, 0.14, { f: 5500, q: 1.2, amp: 0.3, a: 0.02 });
-    const v = t + 0.1, dur = 1.5;
-    const o = ctx.createOscillator(); o.type = 'sawtooth';
-    o.frequency.setValueAtTime(190, v); o.frequency.linearRampToValueAtTime(240, v + 0.4); o.frequency.linearRampToValueAtTime(215, v + dur);
-    const g = ctx.createGain(); g.gain.setValueAtTime(0, v); g.gain.linearRampToValueAtTime(0.32, v + 0.08); g.gain.setValueAtTime(0.32, v + dur - 0.35); g.gain.linearRampToValueAtTime(0, v + dur);
-    o.connect(g);
-    for (const [f1, f2, q, amp] of [[300, 330, 6, 1], [2300, 850, 9, 0.5], [3000, 2400, 10, 0.25]]) {
-      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = q;
-      bp.frequency.setValueAtTime(f1, v); bp.frequency.setValueAtTime(f1, v + 0.4); bp.frequency.exponentialRampToValueAtTime(f2, v + 0.65);
-      const kg = ctx.createGain(); kg.gain.value = amp; g.connect(bp).connect(kg).connect(out);
-    }
-    o.start(v); o.stop(v + dur + 0.05);
+    // 'SIUUUU' 외침: 사용자가 준 녹음을 작게 (사용자 12/3)
+    const buf = meowBuf.siu;
+    if (!(buf instanceof AudioBuffer)) { if (!buf) loadMeows(); return; }
+    out.gain.value = 0.3;
+    const src = ctx.createBufferSource(); src.buffer = buf; src.connect(out); src.start(t);
   } else if (kind === 'fanfare') {
     // 빠밤빠 빠밤~: 금관 느낌(걸러 낸 톱니파) 셋잇단 + 긴 화음
     const brass = (w, f, hold, amp = 0.05) => { synthNote(out, w, f, { type: 'sawtooth', amp, hold, rel: 0.25, lp: 2600 }); synthNote(out, w, f / 2, { type: 'triangle', amp: amp * 0.8, hold, rel: 0.25 }); };

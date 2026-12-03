@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { HAND_R } from './hands.js';
 import { createFx } from './fx.js';
+import t1LogoUrl from './emotes/t1-logo.webp?url'; // 25 티~원 깃발 (사용자가 준 그림, 12/3)
 
 const lerp = (a, b, k) => a + (b - a) * k;
 const clamp01 = (k) => Math.max(0, Math.min(1, k));
@@ -363,30 +364,37 @@ export const EMOTES = {
     } },
 
   // ─── 전설: 동작 + 내 주변 배경 효과 (1-3단계 ⓐ, 엑셀 17·18·19·25번)
-  siu: { no: 17, name: 'SIUUUUUU', emo: '⚽', grade: 'legend', len: 3, hands: ['open', 'open'], // 호날두 세리머니 참고 (사용자 12/3)
-    sfx: [[0.5, 'siu'], [1.0, 'thud'], [1.05, 'roar']],
+  // 달려와서(앞으로 run m, 기본 2m) 웅크림 → 점프 반 바퀴 → 쿵 착지 + 녹음 (사용자 12/3). 효과는 착지 자리(앞으로 run m)에
+  // 승리 포즈(4단계)는 카메라 뒤쪽에서 달려오게: 캐릭터를 카메라 쪽에 두고 카메라 반대쪽을 보게 + playEmote의 run을 크게
+  siu: { no: 17, name: 'SIUUUUUU', emo: '⚽', grade: 'legend', len: 4, hands: ['open', 'open'], // 호날두 세리머니 참고 (사용자 12/3)
+    sfx: [[1.9, 'siu'], [1.9, 'thud'], [1.95, 'roar']],
     build: (c) => ({ text: c.add(goldText('SIUUUUUU', 1.7)), ring: c.add(floorRing()), ring2: c.add(floorRing('#ffffff')) }),
-    fx: [[1.0, (c) => {
-      c.emit([0, 0.06, 0], { tex: 'puff', n: 12, color: '#efe6d2', size: 0.16, grow: 2.6, life: 0.8, speed: 2.0, up: 0.15, drag: 3, alpha: 0.6, spread: 0.2 });
-      c.emit([0, 1.95, 0], { tex: 'star4', n: 16, color: GOLD, size: 0.09, life: 1.0, speed: 1.8, up: 0.2, g: 0.8, drag: 2, add: true, spin: 4, spread: 0.3 });
+    fx: [[1.9, (c) => {
+      const z = -c.run;
+      c.emit([0, 0.06, z], { tex: 'puff', n: 12, color: '#efe6d2', size: 0.16, grow: 2.6, life: 0.8, speed: 2.0, up: 0.15, drag: 3, alpha: 0.6, spread: 0.2 });
+      c.emit([0, 1.95, z], { tex: 'star4', n: 16, color: GOLD, size: 0.09, life: 1.0, speed: 1.8, up: 0.2, g: 0.8, drag: 2, add: true, spin: 4, spread: 0.3 });
     }]],
     pose(c, k, t) {
-      const a = c.a, P = c.p;
-      const crouch = ramp(a, 0, 0.3) * (1 - ramp(a, 0.36, 0.06)); // 0~0.4 웅크림
-      const p = clamp01((a - 0.4) / 0.6), air = a > 0.4 && a < 1; // 0.4~1 점프 1m + 반 바퀴
-      const sq = a >= 1 && a < 1.3 ? Math.sin(Math.PI * (a - 1) / 0.3) : 0; // 1 쿵 착지 (멈칫)
-      tilt(c.body, (-0.28 * crouch + 0.07 * ramp(a, 1.05, 0.2)) * k, 0, Math.PI * easeInOut(p));
-      c.lift(((air ? 4 * p * (1 - p) : 0) - 0.06 * crouch - 0.07 * sq) * k);
+      const a = c.a, P = c.p, L = 1.9; // L = 착지 시각
+      const runW = 1 - ramp(a, 0.85, 0.2); // 0~0.9 달려옴
+      const go = a < 0.9 ? 0.8 * a / 0.9 : 0.8 + 0.2 * sm((a - 0.9) / 0.4); // 달린 비율 (웅크리며 조금 더 미끄러짐)
+      const crouch = ramp(a, 0.9, 0.3) * (1 - ramp(a, 1.26, 0.06)); // 0.9~1.3 웅크림
+      const p = clamp01((a - 1.3) / 0.6), air = a > 1.3 && a < L; // 1.3~1.9 점프 1m + 반 바퀴
+      const sq = a >= L && a < L + 0.3 ? Math.sin(Math.PI * (a - L) / 0.3) : 0; // 쿵 착지 (멈칫)
+      const step = Math.sin(a * Math.PI * 7); // 달리는 발걸음
+      tilt(c.body, (-0.18 * runW - 0.28 * crouch + 0.07 * ramp(a, L + 0.05, 0.2)) * k, 0.04 * step * runW * k, Math.PI * easeInOut(p));
+      c.lift(((air ? 4 * p * (1 - p) : 0) + 0.05 * Math.abs(step) * runW - 0.06 * crouch - 0.07 * sq) * k);
+      c.body.position.z -= c.run * go * k;
       c.body.scale.y *= 1 - (0.12 * crouch + 0.1 * sq) * k; c.body.scale.x *= 1 + 0.06 * (crouch + sq) * k;
-      // 손: 웅크릴 때 뒤로 → 점프 때 위·옆 → 착지하며 아래·옆으로 쫙 (손끝이 바닥 쪽)
-      const up = ramp(a, 0.36, 0.18) * (1 - ramp(a, 0.88, 0.12)), down = ramp(a, 0.92, 0.12);
-      const hand = (s, from) => from.clone().lerp(V(0.24 * s, 0.58, 0.16), crouch).lerp(V(0.4 * s, 1.3, 0), up).lerp(V(0.46 * s, 0.42, 0.06), down);
+      // 손: 달릴 때 앞뒤로 → 웅크릴 때 뒤로 → 점프 때 위·옆 → 착지하며 아래·옆으로 쫙 (손끝이 바닥 쪽)
+      const up = ramp(a, 1.26, 0.18) * (1 - ramp(a, L - 0.12, 0.12)), down = ramp(a, L - 0.08, 0.12);
+      const hand = (s, from) => from.clone().lerp(V(0.26 * s, 0.72, -0.05 + 0.16 * s * step), runW).lerp(V(0.24 * s, 0.58, 0.16), crouch).lerp(V(0.4 * s, 1.3, 0), up).lerp(V(0.46 * s, 0.42, 0.06), down);
       const rz = 0.6 * up * (1 - down) + 2.5 * down;
       c.L.to(hand(-1, c.L.from), [0, 0, rz]); c.R.to(hand(1, c.R.from), [0, 0, -rz]);
-      // 머리 위 금빛 글자 · 바닥 충격파 2겹
-      const pop = a >= 1 ? easeOutBack(clamp01((a - 1) / 0.25)) : 0;
-      P.text.visible = pop > 0.01; P.text.scale.set(1.7 * pop, 1.7 / 4 * pop, 1); P.text.position.y = 1.95 + Math.sin(t * 3) * 0.03; P.text.material.opacity = k;
-      [[P.ring, 0, 3.2], [P.ring2, 0.12, 2.4]].forEach(([r, d, big]) => { const q = clamp01((a - 1 - d) / 0.7); r.visible = q > 0 && q < 1; r.scale.setScalar(0.3 + big * q); r.material.opacity = (1 - q) * 0.9 * k; });
+      // 착지 자리 머리 위 금빛 글자 · 바닥 충격파 2겹
+      const pop = a >= L ? easeOutBack(clamp01((a - L) / 0.25)) : 0;
+      P.text.visible = pop > 0.01; P.text.scale.set(1.7 * pop, 1.7 / 4 * pop, 1); P.text.position.set(0, 1.95 + Math.sin(t * 3) * 0.03, -c.run * k); P.text.material.opacity = k;
+      [[P.ring, 0, 3.2], [P.ring2, 0.12, 2.4]].forEach(([r, d, big]) => { const q = clamp01((a - L - d) / 0.7); r.visible = q > 0 && q < 1; r.scale.setScalar(0.3 + big * q); r.position.z = -c.run; r.material.opacity = (1 - q) * 0.9 * k; });
     } },
   trophy: { no: 18, name: '트로피 번쩍', emo: '🏆', grade: 'legend', len: 3, hands: ['fist', 'fist'], sfx: [[0.5, 'fanfare']],
     build: (c) => ({ cup: (() => { const g = makeTrophy(); c.body.add(g); g.userData.onBody = true; return g; })(), pillar: c.add(lightPillar()) }),
@@ -422,7 +430,7 @@ export const EMOTES = {
       let flag = null;
       flag = makeFlag({ w: 1.7, h: 0.95, poleH: 2.55, draw(g, W, H) {
         g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
-        const img = loadImg('/emotes/t1-logo.png', () => flag?.redraw());
+        const img = loadImg(t1LogoUrl, () => flag?.redraw());
         if (img.complete && img.naturalWidth) { const w = W * 0.78, h = w * img.naturalHeight / img.naturalWidth; g.drawImage(img, (W - w) / 2, (H - h) / 2, w, h); }
       } });
       flag.group.position.set(0.85, 0, 0.6); c.add(flag.group);
@@ -465,7 +473,7 @@ export function emoteSfx(id, a0, a1) {
 }
 
 // ── 캐릭터에 감정표현 걸기. handScale = 감정표현 동안 손 크기 배수(시안에서 비교). 돌려줌 { tick(t, k, dip), clear() }
-export function playEmote(char, id, { handScale = 1 } = {}) {
+export function playEmote(char, id, { handScale = 1, run = 2 } = {}) { // run = 달려오는 거리(m, 17 SIUUUUUU)
   const def = EMOTES[id], body = char.body, h = char.hands;
   char.group.updateMatrixWorld(true);
   // 시작 자리: 지금 손 자리(몸 기준)
@@ -491,7 +499,7 @@ export function playEmote(char, id, { handScale = 1 } = {}) {
   let props = null, fx = null, lastT = null, aPrev = -1;
   const getProps = () => { if (!props) { props = new THREE.Group(); char.group.add(props); } return props; };
   const c = {
-    char, body, k: 0, t: 0, a: 0, dt: 0, elbow: null, armW: null, bulge: null, p: null,
+    char, body, run, k: 0, t: 0, a: 0, dt: 0, elbow: null, armW: null, bulge: null, p: null,
     add(o) { getProps().add(o); return o; },
     // 입자 하나 묶음 (fx.js의 emit 옵션 그대로: tex·n·color·size·grow·life·speed·up·g·drag·add·spin·spread·wob)
     emit(pos, o) { if (!fx) fx = createFx(getProps(), 320); fx.hit((e) => e(o), pos, 0, 1); },

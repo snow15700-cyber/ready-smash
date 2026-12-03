@@ -89,7 +89,7 @@ const SUB = {
   doze: '고개가 스르르 → 번쩍 2번 · Zzz · 드르렁', twirl: '제자리 한 바퀴 → 멈칫 → 양손 하늘로 · 짠!', slump: '털썩 주저앉아 바닥을 쿵쿵쿵',
 };
 Object.assign(SUB, {
-  siu: '웅크렸다 점프하며 반 바퀴 → 쿵 착지 · 양손 아래로 쫙 · 금빛 SIUUUUUU · 충격파', trophy: '아래에서 트로피를 꺼내 머리 위로 통통 · 금가루 · 빛기둥 · 팡파레',
+  siu: '달려와서 웅크렸다 점프하며 반 바퀴 → 쿵 착지 · 양손 아래로 쫙 · 금빛 SIUUUUUU · 충격파 · 외침 녹음', trophy: '아래에서 트로피를 꺼내 머리 위로 통통 · 금가루 · 빛기둥 · 팡파레',
   stage: '양손 들고 좌우로 · 뒤에서 폭죽 5발 · 색종이 · 함성', t1: '쉿! · 뒤에서 T1 깃발이 솟아 펄럭 · 폭죽',
 });
 let lastGrade = null;
@@ -99,6 +99,7 @@ for (const id of EMOTE_IDS) {
   cell(d.no, `${d.emo} ${d.name}`, SUB[id] || '', (c) => {
     floor(c.scene, d.grade === 'legend' ? 2.2 : 1.2);
     const p = person(id, 0, c); c.holder.add(p.c.group);
+    if (id === 'siu') p.c.group.position.z = 1; // 앞으로 2m 달려오므로 칸 가운데서 착지하게
     c.ticks.push((t) => step(p, t));
     c.view = () => {
       const far = d.grade === 'legend' && !opt.near; // 전설: 점프·깃발·폭죽까지 보이게 멀리
