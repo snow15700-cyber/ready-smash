@@ -957,7 +957,7 @@ async function browserChecks() {
       must(await a.evaluate(() => !!window.__smash.plaza.pz.link), '랭킹 화면을 보는 동안 광장에서 빠졌어요');
       // 화면 전환 (plaza.md 19장): 랭킹 창 뒤에도 광장 그대로 + 카메라가 시상대로 날아감, 걷기 클릭은 꺼짐
       await waitFor(a, () => window.__smash.world.plazaOn && window.__smash.plaza.view.focusP > 0.99, null, 10000, '랭킹 창 뒤에 광장 + 카메라가 시상대로');
-      must(await a.evaluate(async () => { const { WIN_CAM } = await import('/src/ui/plaza.js'); const [x, y, z] = WIN_CAM.rank.pos; return window.__smash.world.camera.position.distanceTo({ x, y, z }) < 0.6; }), '랭킹 카메라가 명예의 전당 앞이 아니에요');
+      must(await a.evaluate(async () => { const { WIN_CAM } = await import('/src/ui/plazaWinCam.js'); const [x, y, z] = WIN_CAM.rank.pos; return window.__smash.world.camera.position.distanceTo({ x, y, z }) < 0.6; }), '랭킹 카메라가 명예의 전당 앞이 아니에요');
       await a.evaluate(() => document.querySelector('#btn-rank-back').click());
       await waitFor(a, () => window.__smash.world.plazaOn && !document.querySelector('#lobby').classList.contains('hidden') && window.__smash.plaza.view.focusP === 0, null, 10000, '랭킹 → 광장 (카메라가 내 뒤로)');
       // 광장 20장 ② 눌러서 되는 곳: 빵집 → 김제빵 말풍선, 게시판 오른쪽 종이 → 치는 방법 창, 시계탑 → 쉬는 시간 알림, 전광판·시계 글자, 데크 위 높이

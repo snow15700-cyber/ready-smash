@@ -13,19 +13,19 @@ import { autoUpdates } from './login.js';
 import { titleText } from '../achievements.js';
 import { initAudio, playUI } from '../audio.js';
 import { PLAZA } from '../arena-plaza.js';
-import { toWorld } from '../campusLayout.js';
 import { AI_NAME, KIM_ID } from '../match.js';
 import { BREADS, KIM_READY_MS } from '../plazaKim.js';
 import { breakLines } from '../breaks.js';
 import { boardsFrame } from './plazaBoards.js';
 import { gachaFocus, gachaFrame, gachaIntro } from './plazaGacha.js';
+import { windowFrame, winFresh } from './plazaWinCam.js';
 import { ic } from '../icons.js';
 import { joinPlaza, makeCode } from '../net.js';
 import { cleanWalk, createPlazaView, planWalk, posAt } from '../plaza.js';
 import { addons, plazaApi } from './plazaAddons.js';
 import { createPlazaSky } from '../plazaSky.js';
 import { AI_LOOK, startAI } from './ai.js';
-import { dressHooks, dressTabNow, openDress } from './dress.js';
+import { dressHooks, openDress } from './dress.js';
 import { hud } from './hud.js';
 import { lobbyRooms } from './lobbyList.js';
 import { TEAM_NAME, enterTable, h2hOf, leaveRoom, myId, myStreak, room, roomHooks } from './room.js';
@@ -802,66 +802,6 @@ const arenaPreview = () => curScreen === 'dress' && !!preview && ARENA_CATS.some
 // (예전엔 이 사이에 옛 체육관 랠리가 잠깐 보였다가 광장으로 바뀌었음 — 11/25 사용자 제보)
 export const plazaShown = () => !game && ['', 'lobby', 'dress', 'rank', 'login', 'pin-change'].includes(curScreen) && !arenaPreview(); // 로그인 화면 배경도 광장 (19장 ⓐ')
 
-// ───── 창을 여는 동안 카메라 (plaza.md 19장) ─────
-// 랭킹: 시상대·트로피를 비춘다 (창은 오른쪽 → 시상대는 화면 왼쪽)
-const RANK_SHOP = PLAZA.shops.find((s) => s.id === 'rank'), GACHA_SHOP = PLAZA.shops.find((s) => s.id === 'shop');
-// 가게 안쪽 좌표 [x, y, z] → 광장 좌표 (가게가 분수 쪽으로 돌아 서 있어서, 광장 20장)
-const shopPt = (s, lx, y, lz) => { const [x, z] = toWorld(s, lx, lz); return [x, y, z]; };
-export const WIN_CAM = {
-  // 랭킹: 명예의 전당(지붕 트로피까지)이 화면 왼쪽
-  rank: { pos: shopPt(RANK_SHOP, 1.6, 3.4, 11.5), look: shopPt(RANK_SHOP, 3.9, 3.9, 0) },
-  // 뽑기 탭: 뽑기방 + 지붕 위 캡슐 돔이 화면 왼쪽
-  // 11/28 상점 골목: 마주 보는 옷장에 안 막히게 골목 남동쪽에서 비스듬히, 지붕 위 뽑기 기계까지
-  // (빵집이 2층으로 높아져서(plaza.md 8장 🎨) 빵집 앞이 아니라 골목 가운데 쪽 조금 높이 — 빵집 2층에 안 가림)
-  gacha: { pos: shopPt(GACHA_SHOP, -6, 4.6, 8), look: shopPt(GACHA_SHOP, 1.95, 4.5, 2.9) },
-  // 꾸미기: 내 캐릭터가 지금 카메라 쪽으로 돌아서고, 카메라는 비스듬히 앞에서 (얼굴을 고르면 정면 가까이 — 사용자 확정)
-  // 로그인 화면: 광장 남쪽 높은 곳에서 가게·탁구대를 내려다보며 천천히 좌우로 (창은 왼쪽 → 광장은 화면 오른쪽).
-  // 로그인하면 여기서 내 캐릭터 등 뒤로 날아 내려간다
-  login: { r: 17, y: 7.5, cz: -1, sway: 0.32, speed: 0.07, base: 0.18, shift: 3.2 },
-  dress: { r: 2.7, y: 1.45, lookY: 0.85, side: 0.75, angle: 0.6 },
-  face: { r: 1.85, y: 1.32, lookY: 0.98, side: 0.5, angle: 0 },
-};
-const win = { scr: '', u: [0, 1], yaw0: null, look: '' };
-function windowFrame(p) {
-  view.setInput(curScreen === 'lobby' && !addonBusy());
-  const scr = curScreen === 'dress' || curScreen === 'rank' ? curScreen : '';
-  if (scr !== win.scr) {
-    if (scr === 'dress') {
-      // 지금 카메라가 있는 쪽을 본다 (카메라가 크게 돌지 않고 그 자리에서 다가가게)
-      const c = view.cam.pos, ux = c.x - p[0], uz = c.z - p[1], L = Math.hypot(ux, uz) || 1;
-      win.u = [ux / L, uz / L];
-      if (win.scr !== 'dress') win.yaw0 = pz.seat ? null : view.figs.get(myId)?.yaw ?? null;
-      pz.face = Math.atan2(-win.u[0], -win.u[1]);
-    } else if (win.scr === 'dress' && !pz.seat) pz.face = win.yaw0; // 창을 닫으면 원래 보던 쪽으로
-    win.scr = scr;
-    view.put(myFig());
-  }
-  const login = curScreen === 'login' || curScreen === ''; // '' = 자동 로그인 기다리는 중 (로그인 화면과 같은 카메라)
-  view.setMeHidden(login || addonBusy()); // 낚시 중엔 낚시 캐릭터(낚싯대 든)가 대신 서 있음
-  const gf = gachaFocus(performance.now() / 1000);
-  if (gf) view.setFocus(gf);
-  else if (login) {
-    const L = WIN_CAM.login, a = L.base + Math.sin(performance.now() / 1000 * L.speed) * L.sway;
-    const sx = Math.sin(a), cz = Math.cos(a);
-    // 보는 점을 카메라 왼쪽으로 옮기면 광장이 화면 오른쪽에 보인다 (카메라 오른쪽 = (-cz, sx)... 휴대폰은 가운데)
-    const sh = innerWidth < 760 ? 0 : L.shift;
-    const lx = -cz * sh, lz = L.cz + sx * sh;
-    view.setFocus({ pos: [lx + sx * L.r, L.y, lz + cz * L.r], look: [lx, 1.2, lz] }, win.fresh);
-  } else if (scr === 'dress' && dressTabNow() === 'gacha') view.setFocus(WIN_CAM.gacha);
-  else if (scr === 'dress') {
-    const lk = JSON.stringify(myLook());
-    if (lk !== win.look) { win.look = lk; view.put(myFig()); }
-    const C = preview?.front ? WIN_CAM.face : WIN_CAM.dress;
-    const ca = Math.cos(C.angle), sa = Math.sin(C.angle);
-    const ux = win.u[0] * ca - win.u[1] * sa, uz = win.u[0] * sa + win.u[1] * ca; // 캐릭터에서 카메라 쪽
-    const side = innerWidth < 760 ? 0.1 : C.side; // 창을 피해 캐릭터를 화면 왼쪽으로: 보는 점을 카메라 오른쪽(uz, -ux)으로
-    const lx = p[0] + uz * side, lz = p[1] - ux * side;
-    view.setFocus({ pos: [lx + ux * C.r, C.y, lz + uz * C.r], look: [lx, C.lookY, lz] });
-  } else if (scr === 'rank') view.setFocus(WIN_CAM.rank);
-  else { view.setFocus(null); win.look = ''; }
-  win.fresh = false;
-}
-
 // 매 프레임 (main.js): 광장 채널 붙기/빠지기 + 광장이 보이면 그리기. 광장을 그렸으면 true
 export function plazaFrame(now) {
   // 광장 채널: 광장·상점·꾸미기·랭킹 화면에 있을 때만 (탁구대에서 경기 채널로 가는 중에도 — 시작할 때까지).
@@ -896,7 +836,7 @@ export function plazaFrame(now) {
   if (shown !== pz.shown) {
     pz.shown = shown;
     view.setVisible(shown);
-    win.fresh = shown; // 광장이 막 보이기 시작함 → 카메라를 날리지 않고 바로 그 자리에
+    winFresh(shown); // 광장이 막 보이기 시작함 → 카메라를 날리지 않고 바로 그 자리에
     if (shown) {
       view.put(myFig());
       world.setBall([0, -9, 0], false);
@@ -918,7 +858,7 @@ export function plazaFrame(now) {
     else if (pz.pending) { const f = pz.pending; pz.pending = null; f(); }
   }
   renderTables();
-  windowFrame(p);
+  windowFrame(p, { view, pz, myFig, myLook, busy: addonBusy(), gacha: gachaFocus(performance.now() / 1000) });
   view.update(now, myId);
   const walking = pz.route.length > 0 || Math.hypot(p[0] - pz.myW.to[0], p[1] - pz.myW.to[1]) > 0.05;
   for (const a of addons()) a.frame?.(now, p, walking);
