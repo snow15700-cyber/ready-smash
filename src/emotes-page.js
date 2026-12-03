@@ -1,0 +1,146 @@
+// 감정표현 1단계 시안 (emotes.html, docs/dev/emotes.md). 한 캔버스에 칸마다 잘라 그림 (hands.html과 같은 방식)
+// 주소: ?t=3 시각 고정 · ?hold=1 포즈에서 멈춤(스크린샷용) · ?view=back 뒤에서 · ?body=bear 몸 · ?face=happy 얼굴 · ?big=5 그 칸 크게
+import * as THREE from 'three';
+import { makeCharacter } from './scene.js';
+import { applyLook } from './items.js';
+import { FACE_LIST } from './faces.js';
+import { EMOTES, EMOTE_IDS, playEmote, emoteCurve, TIME } from './emotes.js';
+
+const params = new URLSearchParams(location.search);
+const fixedT = params.has('t') ? Number(params.get('t')) : null;
+const grid = document.getElementById('grid'), canvas = document.getElementById('c'), bar = document.getElementById('bar');
+const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+r.setPixelRatio(Math.min(devicePixelRatio, 2));
+r.outputColorSpace = THREE.SRGBColorSpace;
+r.setScissorTest(true);
+await document.fonts.load('40px Jua').catch(() => {});
+
+const BODIES = [['body_none', '흰 몸'], ['body_uniform', '유니폼'], ['body_padding', '롱패딩'], ['body_knight', '기사 갑옷'], ['body_penguin', '펭귄'], ['body_bear', '곰 인형탈']];
+const FACES = [['face_none', '없음'], ...FACE_LIST.slice(0, 5).map(({ id, name }) => ['face_' + id, name])];
+const opt = {
+  body: params.get('body') ? 'body_' + params.get('body') : 'body_none',
+  face: params.get('face') ? 'face_' + params.get('face') : 'face_dots',
+  view: params.get('view') || 'front',
+  hold: params.get('hold') === '1',
+};
+const HOLD = 2.6, IDLE = 0.6; // 한 바퀴: 쉬기 → 준비·포즈 → 유지 2.6초 → 돌아오기 → 쉬기
+const cells = [], people = [];
+
+function lights(scene) {
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xb8c8a0, 1.6));
+  const sun = new THREE.DirectionalLight(0xffffff, 2.0); sun.position.set(3, 6, -5); scene.add(sun);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.9); fill.position.set(-3, 4, 5); scene.add(fill);
+}
+function floor(scene, rad, col = 0xd9d3c6) { const f = new THREE.Mesh(new THREE.CircleGeometry(rad, 48), new THREE.MeshLambertMaterial({ color: col })); f.rotation.x = -Math.PI / 2; scene.add(f); }
+function person(id, offset = 0) {
+  const c = makeCharacter('#e0333c');
+  c.setHold(true); // 광장처럼 탁구채를 몸 옆에
+  applyLook(c, { body: opt.body, face: opt.face });
+  const p = { c, id, offset, e: null };
+  people.push(p);
+  return p;
+}
+// 옷·얼굴을 바꾸면 손 색 등이 바뀌므로 감정표현을 새로 검
+function restyle() {
+  for (const p of people) { p.e?.clear(); p.e = null; applyLook(p.c, { body: opt.body, face: opt.face }); }
+}
+function step(p, t) {
+  if (!p.e) p.e = playEmote(p.c, p.id);
+  const go = EMOTES[p.id].go ?? TIME.go, cycle = IDLE + TIME.ready + go + HOLD + TIME.back + IDLE;
+  if (opt.hold || fixedT != null && params.get('hold') !== '0') { p.e.tick(t, 1, 0); return; }
+  const { k, dip } = emoteCurve(p.id, ((t + p.offset) % cycle) - IDLE, HOLD);
+  p.e.tick(t, k, dip);
+}
+const section = (title, sub) => { const h = document.createElement('h2'); h.className = 'sec'; h.innerHTML = `${title} <small>${sub}</small>`; grid.appendChild(h); };
+function cell(no, label, sub, setup) {
+  const el = document.createElement('div'); el.className = 'cell';
+  el.innerHTML = `<span>${no ? `<i>${no}</i>` : ''}${label}</span><small>${sub}</small>`; grid.appendChild(el);
+  const scene = new THREE.Scene(); lights(scene);
+  const holder = new THREE.Group(); scene.add(holder);
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.05, 80);
+  const c = { el, no, scene, holder, cam, yaw: 0, drag: null, ticks: [], view: null };
+  setup(c);
+  el.addEventListener('pointerdown', (e) => { c.drag = e.clientX; el.setPointerCapture(e.pointerId); });
+  el.addEventListener('pointermove', (e) => { if (c.drag != null) { c.yaw += (e.clientX - c.drag) * 0.012; c.drag = e.clientX; } });
+  el.addEventListener('pointerup', () => { c.drag = null; });
+  el.addEventListener('dblclick', () => el.classList.toggle('big'));
+  if (params.get('big') === String(no)) el.classList.add('big');
+  cells.push(c);
+  return c;
+}
+const look = (cam, pos, at) => { cam.position.set(...pos); cam.lookAt(...at); };
+
+// ── 일반 9개 (캐릭터 앞 = -z → '앞에서'는 카메라가 -z 쪽)
+section('😎 일반 — 멈춘 포즈', '얼굴은 각자 낀 얼굴 그대로 · 탁구채는 동작하는 동안 쏙 숨김(탁구채 번쩍만 들고 함)');
+const SUB = {
+  v: '오른손 브이 · 몸 살짝 기울임', thumb: '오른손 엄지 척 · 왼손 허리', heart: '머리 위에서 양손 하트 · 좌우로 살랑', bow: '45° 꾸벅 · 두 손 모으기',
+  flex: '막대기 팔이 쑥 · 머리 옆 주먹 (부들부들)', paddleUp: '탁구채를 머리 위로', hello: '얼굴 옆에서 손 흔들기', backThumb: '뒤돌아 엄지로 등 가리키기 · 어깨 너머로 봄', gyaru: '거꾸로 브이 · 앞으로 숙이고 갸웃',
+};
+for (const id of EMOTE_IDS) {
+  const d = EMOTES[id];
+  cell(d.no, `${d.emo} ${d.name}`, SUB[id] || '', (c) => {
+    floor(c.scene, 1.2);
+    const p = person(id); c.holder.add(p.c.group);
+    c.ticks.push((t) => step(p, t));
+    c.view = () => (opt.view === 'back' ? look(c.cam, [0.5, 1.3, 3.4], [0, 0.82, 0]) : look(c.cam, [-0.5, 1.3, -3.4], [0, 0.82, 0]));
+  });
+}
+
+// ── 광장 거리에서 (8.5m) — 9명이 한 줄로 동시에
+section('🔭 광장 카메라 거리', '실제 광장처럼 멀리서 — 이 거리에서도 무슨 동작인지 알아보이나요?');
+cell(0, '9개 한꺼번에', '왼쪽부터 1·2·3·4·5·6·7·8·24번', (c) => {
+  c.el.classList.add('big'); c.el.style.height = '46vh';
+  floor(c.scene, 40);
+  EMOTE_IDS.forEach((id, i) => {
+    const p = person(id, i * 0.15); c.holder.add(p.c.group);
+    p.c.group.position.set((i - 4) * 1.15, 0, 0);
+    c.ticks.push((t) => step(p, t));
+  });
+  c.cam.fov = 50; c.noSpin = true;
+  c.view = () => (opt.view === 'back' ? look(c.cam, [0, 1.1 + Math.sin(0.42) * 8.5, Math.cos(0.42) * 8.5], [0, 1.1, 0]) : look(c.cam, [0, 1.1 + Math.sin(0.42) * 8.5, -Math.cos(0.42) * 8.5], [0, 1.1, 0]));
+});
+
+// ── 단추 줄
+function buttons() {
+  bar.innerHTML = '';
+  const grp = (label, list, key, after) => {
+    const b = document.createElement('b'); b.textContent = label; bar.appendChild(b);
+    for (const [v, name] of list) {
+      const e = document.createElement('button'); e.textContent = name; if (opt[key] === v) e.className = 'on';
+      e.onclick = () => { opt[key] = v; after?.(); buttons(); };
+      bar.appendChild(e);
+    }
+  };
+  grp('몸', BODIES, 'body', restyle);
+  grp('얼굴', FACES, 'face', restyle);
+  grp('보기', [['front', '앞에서'], ['back', '뒤에서 (광장 카메라)']], 'view');
+  grp('움직임', [[false, '반복 재생'], [true, '포즈에서 멈춤']], 'hold');
+}
+buttons();
+
+const wrap = canvas.parentElement;
+let simT = 0, lastMs = null;
+const clock = () => (fixedT ?? simT);
+function frame(ms) {
+  if (lastMs != null) simT += (ms - lastMs) / 1000;
+  lastMs = ms;
+  const t = clock();
+  const W = wrap.clientWidth, H = wrap.clientHeight;
+  if (canvas.width !== Math.round(W * r.getPixelRatio()) || canvas.height !== Math.round(H * r.getPixelRatio())) r.setSize(W, H, false);
+  r.setScissor(0, 0, W, H); r.clear();
+  const wr = wrap.getBoundingClientRect();
+  for (const p of people) p.c.tickOutfit(t, 1 / 60);
+  for (const c of cells) {
+    const b = c.el.getBoundingClientRect();
+    if (b.bottom < 0 || b.top > innerHeight) continue;
+    const x = b.left - wr.left, y = H - (b.bottom - wr.top);
+    r.setViewport(x, y, b.width, b.height); r.setScissor(x, y, b.width, b.height);
+    c.cam.aspect = b.width / b.height; c.view(); c.cam.updateProjectionMatrix();
+    c.holder.rotation.y = c.yaw + (c.drag == null && fixedT == null && !c.noSpin ? Math.sin(simT * 0.35) * 0.25 : 0);
+    for (const f of c.ticks) f(t);
+    r.render(c.scene, c.cam);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__emotes = { cells, opt, people, restyle };

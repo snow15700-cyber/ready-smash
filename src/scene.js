@@ -909,7 +909,7 @@ export function makeCharacter(paddleColor) {
     glow.material.color.set(color);
     glow.visible = true;
   };
-  const api = { group, body, arm, head, handle, blade, hands: null, swingT: -1, paddleModel: null, setOpacity, setPaddleColor, setPaddle, setPaddleModel, setTag, setHold, setGlow, setOutfit, tickOutfit, setHat, hatAt, setFace, react };
+  const api = { group, body, arm, head, handle, blade, hands: null, swingT: -1, paddleModel: null, setOpacity, setPaddleColor, setPaddle, setPaddleModel, setTag, setHold, setGlow, setOutfit, tickOutfit, setHat, hatAt, faceAt, setFace, react };
   // 떠 있는 손 (hands.md): 탁구채 손은 arm에, 반대 손은 몸 옆에
   const hands = makeHands(api);
   api.hands = hands;
