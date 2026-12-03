@@ -303,7 +303,7 @@ export function drawHud(g, W, H, { S, TUNE, camera, zoomCam, zoom, caught }) {
   if (S.mode === 'result' && S.result) drawResult(g, W, H, S, u);
 
   g.font = UI(600, 12); g.fillStyle = 'rgba(255,255,255,.9)'; g.textAlign = 'left'; g.textBaseline = 'top';
-  g.fillText(`잡은 물고기 ${caught}마리`, 18, document.body.classList.contains('rm-shown') ? 104 : 52); // 🔀 랜덤 매칭 알약이 왼쪽 위에 있으면 그 아래로 (ui/randomMatch.js)
+  g.fillText(`잡은 물고기 ${caught}마리`, 18, document.body.matches('.rm-shown.rm-waiting') ? 138 : document.body.classList.contains('rm-shown') ? 104 : 52); // 🔀 랜덤 매칭 알약이 왼쪽 위에 있으면 그 아래로 (ui/randomMatch.js)
 
   if (S.flash > 0) { g.fillStyle = `rgba(255,255,255,${S.flash * 0.5})`; g.fillRect(0, 0, W, H); }
 }
