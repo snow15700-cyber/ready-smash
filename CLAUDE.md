@@ -24,7 +24,7 @@
 | 낚시(리듬·물고기·도감·가방·횟집·선착장) | `docs/dev/fishing.md`(요약·장→파일 표) → `fishing/*.md` |
 | 고양이 친구 | `docs/dev/cats.md` |
 | ✋ 떠 있는 손(탁구채·음식·낚싯대·쓰다듬기·포즈) | `docs/dev/hands.md` |
-| 🚗 09시까지 출근하세요 옮겨 오기(`public/until09/`)·광장 주차장 | `docs/dev/commute.md` |
+| 🚗 09시까지 출근하세요 옮겨 오기(`public/until09/`)·광장 주차장 | `docs/dev/commute.md`(요약·장→파일 표) → `commute/*.md` |
 | 화면 디자인('탁구 색 + 유리')·업데이트 내역(`src/updates.js`) | `docs/dev/design.md` |
 | 코드 정리 / 최적화 순서표 | `cleanup.md`(10번까지 끝, 다음 7·8·9번 중 사용자와) / `optimization.md`(낚시 다음 3번 사용자 확인 먼저 · 광장 사람 많을 때 6번 ①~④ test, ⑤ 보류) |
 | **실행할 서버 SQL 목록** | `docs/dev/sql-to-run.md` |
