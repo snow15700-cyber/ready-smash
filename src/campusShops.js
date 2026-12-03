@@ -92,7 +92,7 @@ function miniGacha(p, rnd, x, z, body, withKnob = false) {
   const g = new THREE.Group(); g.position.set(x, 0.3, z); p.add(g);
   box(g, 0.55, 0.75, 0.5, std(body, { roughness: 0.4 }), 0, 0.375, 0, 0.05);
   box(g, 0.4, 0.22, 0.04, MAT.white, 0, 0.55, 0.26, 0.02);
-  // 손잡이 (돌리는 것): 실제 광장 뽑기 연출이 돌림 (ui/plaza.js gachaFrame, 이름 'gacha-knob')
+  // 손잡이 (돌리는 것): 실제 광장 뽑기 연출이 돌림 (ui/plazaGacha.js gachaFrame, 이름 'gacha-knob')
   const knob = new THREE.Group(); knob.position.set(0.08, 0.55, 0.29);
   const disc = cyl(knob, 0.09, 0.09, 0.05, MAT.alu, 0, 0, 0, 16); disc.rotation.x = Math.PI / 2;
   box(knob, 0.17, 0.035, 0.035, MAT.dark, 0, 0, 0.035);
