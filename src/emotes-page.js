@@ -79,7 +79,8 @@ const look = (cam, pos, at) => { cam.position.set(...pos); cam.lookAt(...at); };
 
 // ── 일반 9개 (캐릭터 앞 = -z → '앞에서'는 카메라가 -z 쪽)
 const sec = { common: () => section('😎 일반 — 멈춘 포즈', '얼굴은 각자 낀 얼굴 그대로 · 탁구채는 동작하는 동안 쏙 숨김(탁구채 번쩍만 들고 함)'),
-  rare: () => section('🕺 고급 — 3초 움직이는 동작 + 소리', '위 \'소리 켜기\'를 누르고 칸을 두 번 눌러 크게 보면 그 칸 소리가 나요') };
+  rare: () => section('🕺 고급 — 3초 움직이는 동작 + 소리', '위 \'소리 켜기\'를 누르고 칸을 두 번 눌러 크게 보면 그 칸 소리가 나요'),
+  legend: () => section('🌟 전설 — 동작 + 내 주변 배경 효과', '이번에 만든 4개(17·18·19·25) · 나머지 20~23은 다음 차례') };
 const SUB = {
   v: '오른손 브이 · 몸 살짝 기울임', thumb: '오른손 엄지 척 · 왼손 허리', heart: '머리 위에서 양손 하트 · 좌우로 살랑', bow: '45° 꾸벅 · 두 손 모으기',
   flex: '막대기 팔이 쑥 · 머리 옆 주먹 (부들부들)', paddleUp: '탁구채를 머리 위로', hello: '얼굴 옆에서 손 흔들기', backThumb: '뒤돌아 엄지로 등 가리키기 · 어깨 너머로 봄', gyaru: '거꾸로 브이 · 앞으로 숙이고 갸웃',
@@ -87,16 +88,21 @@ const SUB = {
   clap: '깡총 3번 · 박수 6번', spinPaddle: '손가락 끝에서 세운 탁구채가 바람개비처럼 빙글 · 휙휙', shoulder: '양손 어깨 높이 · 들썩들썩 · 장구 장단',
   doze: '고개가 스르르 → 번쩍 2번 · Zzz · 드르렁', twirl: '제자리 한 바퀴 → 멈칫 → 양손 하늘로 · 짠!', slump: '털썩 주저앉아 바닥을 쿵쿵쿵',
 };
+Object.assign(SUB, {
+  siu: '웅크렸다 점프하며 반 바퀴 → 쿵 착지 · 양손 아래로 쫙 · 금빛 SIUUUUUU · 충격파', trophy: '아래에서 트로피를 꺼내 머리 위로 통통 · 금가루 · 빛기둥 · 팡파레',
+  stage: '양손 들고 좌우로 · 뒤에서 폭죽 5발 · 색종이 · 함성', t1: '쉿! · 뒤에서 T1 깃발이 솟아 펄럭 · 폭죽',
+});
 let lastGrade = null;
 for (const id of EMOTE_IDS) {
   const d = EMOTES[id];
   if (d.grade !== lastGrade) { lastGrade = d.grade; sec[d.grade](); }
   cell(d.no, `${d.emo} ${d.name}`, SUB[id] || '', (c) => {
-    floor(c.scene, 1.2);
+    floor(c.scene, d.grade === 'legend' ? 2.2 : 1.2);
     const p = person(id, 0, c); c.holder.add(p.c.group);
     c.ticks.push((t) => step(p, t));
     c.view = () => {
-      const z = opt.near ? 2.0 : 3.4, at = opt.near ? 1.15 : 0.82, y = opt.near ? 1.35 : 1.3, s = opt.view === 'back' ? 1 : -1; // 가까이 = 윗몸·손만
+      const far = d.grade === 'legend' && !opt.near; // 전설: 점프·깃발·폭죽까지 보이게 멀리
+      const z = opt.near ? 2.0 : far ? 6.2 : 3.4, at = opt.near ? 1.15 : far ? 1.4 : 0.82, y = opt.near ? 1.35 : far ? 1.7 : 1.3, s = opt.view === 'back' ? 1 : -1; // 가까이 = 윗몸·손만
       look(c.cam, [0.15 * s * (opt.near ? 1 : 3.3), y, z * s], [0, at, 0]);
     };
   });
@@ -104,7 +110,7 @@ for (const id of EMOTE_IDS) {
 
 // ── 광장 거리에서 (8.5m) — 등급마다 한 줄로 동시에
 section('🔭 광장 카메라 거리', '실제 광장처럼 멀리서 — 이 거리에서도 무슨 동작인지 알아보이나요?');
-for (const [grade, label] of [['common', '일반 9개 한꺼번에'], ['rare', '고급 8개 한꺼번에']]) cell(0, label, '왼쪽부터 ' + EMOTE_IDS.filter((id) => EMOTES[id].grade === grade).map((id) => EMOTES[id].no).join('·') + '번', (c) => {
+for (const [grade, label] of [['common', '일반 9개 한꺼번에'], ['rare', '고급 8개 한꺼번에'], ['legend', '전설 한꺼번에']]) cell(0, label, '왼쪽부터 ' + EMOTE_IDS.filter((id) => EMOTES[id].grade === grade).map((id) => EMOTES[id].no).join('·') + '번', (c) => {
   c.el.classList.add('big'); c.el.style.height = '46vh';
   floor(c.scene, 40);
   const ids = EMOTE_IDS.filter((id) => EMOTES[id].grade === grade);

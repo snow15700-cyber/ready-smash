@@ -906,6 +906,8 @@ export function playCrowd(kind, vol = 1, pos = null, n = 1, clap = true) {
 // snore 코 고는 소리 한 번 · whirl 한 바퀴 휘익 · tada '짠!' · thud 땅 치기 '쿵'
 export function playEmoteSfx(kind) {
   if (!ctx) return;
+  if (kind === 'launch' || kind === 'firework') return playGacha(kind); // 전설: 뽑기 폭죽 소리 그대로
+  if (kind === 'roar') return playCrowd('roar', 0.8, null, 8);
   const t = at();
   const out = chain(t, null, 0.35);
   out.gain.value = 0.6;
@@ -951,6 +953,30 @@ export function playEmoteSfx(kind) {
     synthNote(out, t, 261.6, { type: 'sine', amp: 0.1, hold: 0.3, rel: 0.5 });
     [1568, 2093, 2637].forEach((f, i) => mode(out, t + 0.05 + i * 0.05, f, 0.03, 0.2));
     tick(out, t, 5000, 0.8, 0.06, 0.04);
+  } else if (kind === 'siu') {
+    // 'SIUUUU' 외침: 's' 바람 소리 → 목소리(톱니파)가 '이' 모음에서 '우' 모음으로 (모음 = 공명 필터 3개가 움직임)
+    hiss(out, t, 0.14, { f: 5500, q: 1.2, amp: 0.3, a: 0.02 });
+    const v = t + 0.1, dur = 1.5;
+    const o = ctx.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(190, v); o.frequency.linearRampToValueAtTime(240, v + 0.4); o.frequency.linearRampToValueAtTime(215, v + dur);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, v); g.gain.linearRampToValueAtTime(0.32, v + 0.08); g.gain.setValueAtTime(0.32, v + dur - 0.35); g.gain.linearRampToValueAtTime(0, v + dur);
+    o.connect(g);
+    for (const [f1, f2, q, amp] of [[300, 330, 6, 1], [2300, 850, 9, 0.5], [3000, 2400, 10, 0.25]]) {
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = q;
+      bp.frequency.setValueAtTime(f1, v); bp.frequency.setValueAtTime(f1, v + 0.4); bp.frequency.exponentialRampToValueAtTime(f2, v + 0.65);
+      const kg = ctx.createGain(); kg.gain.value = amp; g.connect(bp).connect(kg).connect(out);
+    }
+    o.start(v); o.stop(v + dur + 0.05);
+  } else if (kind === 'fanfare') {
+    // 빠밤빠 빠밤~: 금관 느낌(걸러 낸 톱니파) 셋잇단 + 긴 화음
+    const brass = (w, f, hold, amp = 0.05) => { synthNote(out, w, f, { type: 'sawtooth', amp, hold, rel: 0.25, lp: 2600 }); synthNote(out, w, f / 2, { type: 'triangle', amp: amp * 0.8, hold, rel: 0.25 }); };
+    [[0, 392], [0.11, 392], [0.22, 392], [0.36, 523.3]].forEach(([d, f]) => brass(t + d, f, 0.07));
+    [[0.6, 523.3], [0.6, 659.3], [0.6, 784]].forEach(([d, f]) => brass(t + d, f, 0.9, 0.04));
+    [1568, 2093, 2637].forEach((f, i) => mode(out, t + 0.62 + i * 0.06, f, 0.025, 0.3));
+  } else if (kind === 'shh') {
+    // 쉬잇~ (입 앞에 손가락)
+    hiss(out, t, 1.0, { f: 3800, q: 1.6, amp: 0.22, a: 0.12 });
+    hiss(out, t, 1.0, { f: 6500, q: 1.0, amp: 0.08, a: 0.15 });
   } else if (kind === 'thud') {
     mode(out, t, 62, 0.6, 0.08, 0.6);
     mode(out, t, 124, 0.18, 0.04);
