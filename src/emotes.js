@@ -85,6 +85,16 @@ function tilt(body, rx = 0, rz = 0, ry = 0, pivotY = 0.4) {
 }
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
+// 자신만만: 손 자리와 '엄지 끝이 등 한가운데를 향하는' 회전 (엄지 = 손 +y, 주먹 앞면 -z는 보는 사람(등 뒤 +z) 쪽으로)
+const BACK_HAND = V(0.22, 1.02, 0.3), BACK_MID = V(0, 0.74, 0.19);
+const BACK_ROT = (() => {
+  const y = BACK_MID.clone().sub(BACK_HAND).normalize();
+  const z = V(0, 0, -1).addScaledVector(y, y.z).normalize(); // 손 +z = 몸 쪽(-z) → 주먹 앞면이 등 뒤를 봄
+  const x = new THREE.Vector3().crossVectors(y, z);
+  const e = new THREE.Euler().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+  return [e.x, e.y, e.z];
+})();
+
 // ── 감정표현 목록. no = 엑셀 번호
 // hands: [왼손, 오른손] 모양 (null = 그 손은 안 바꿈 — 탁구채 번쩍의 오른손처럼 탁구채를 쥠)
 // paddle: 'hide' 숨김 · 'raise' 탁구채 쥐고 움직임 · go: 포즈로 가는 시간(초)
@@ -96,11 +106,11 @@ export const EMOTES = {
       c.R.to(V(0.21, 1.16, -0.15), [0, 0, -0.25 + Math.sin(t * 5) * 0.05 * k]);
       c.L.rest();
     } },
-  thumb: { no: 2, name: '엄지 척', emo: '👍', grade: 'common', hands: ['fist', 'thumb'],
+  thumb: { no: 2, name: '엄지 척', emo: '👍', grade: 'common', hands: ['ball', 'thumb'],
     pose(c, k, t) {
       tilt(c.body, 0.08 * k);
       c.R.to(V(0.09, 0.95, -0.34), [0, 0, 0.08]);
-      c.L.to(V(-0.22, 0.6, -0.08), [0, 0, 0.3]);
+      c.L.rest(); // 반대 손은 기본 손 (12/3 사용자)
     } },
   heart: { no: 3, name: '머리 위 손 하트', emo: '🫶', grade: 'common', hands: ['heart', 'heart'],
     pose(c, k, t) {
@@ -112,7 +122,7 @@ export const EMOTES = {
       tilt(c.body, -0.785 * k, 0, 0, 0.35);
       c.L.to(V(-0.06, 0.5, -0.25)); c.R.to(V(0.06, 0.5, -0.25));
     } },
-  flex: { no: 5, name: '1번 자세', emo: '💪', grade: 'common', hands: ['fist', 'fist'], arms: 'stick',
+  flex: { no: 5, name: '1번 자세', emo: '💪', grade: 'common', hands: ['ball', 'ball'], arms: 'stick',
     pose(c, k, t) {
       tilt(c.body, 0.07 * k);
       const shake = Math.sin(t * 38) * 0.003 * k; // 힘줘서 부들부들
@@ -136,14 +146,14 @@ export const EMOTES = {
     pose(c, k) {
       tilt(c.body, 0.05 * k, 0, Math.PI * k);
       c.look(-2.0 * clamp01(k * 1.4 - 0.4), 0); // 얼굴만 오른쪽 어깨 너머로
-      c.R.to(V(0.21, 0.86, 0.31), [0, Math.PI, -Math.PI / 2]); // 등 오른쪽 옆에서 엄지가 등 가운데(등번호 자리)를 가리킴
+      c.R.to(BACK_HAND, BACK_ROT); // 등 오른쪽 위에서 엄지 끝이 등 한가운데(등번호 자리)를 향함
       c.L.to(V(-0.22, 0.6, -0.02), [0, 0, 0.3]);
     } },
   gyaru: { no: 24, name: '갸루피스', emo: '✌️', grade: 'common', hands: ['ball', 'v'],
     pose(c, k, t) {
       tilt(c.body, -0.17 * k);
       c.look(0, 0.17 * k); // 고개 갸웃
-      c.R.to(V(0.08, 1.05, -0.44), [Math.PI + 0.25, 0, Math.PI / 4 + Math.sin(t * 4) * 0.04 * k]); // 거꾸로 브이를 45° 기울여 앞으로 쭉, 손등이 앞
+      c.R.to(V(0.08, 1.05, -0.44), [-Math.PI * 0.75, 0, Math.sin(t * 4) * 0.04 * k]); // 거꾸로 브이 — 손끝이 우리 쪽 아래(45°)를 향함, 손등이 위·앞
       c.L.rest();
     } },
 };
