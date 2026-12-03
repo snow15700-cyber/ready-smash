@@ -112,7 +112,7 @@ function tilt(body, rx = 0, rz = 0, ry = 0, pivotY = 0.4) {
   body.position.set(-piv.x, pivotY - piv.y, -piv.z);
 }
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), X1 = V(1, 0, 0), Y1 = V(0, 1, 0);
+const qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), Y1 = V(0, 1, 0), Z1 = V(0, 0, 1);
 
 // 자신만만: 손 자리와 '엄지 끝이 등 한가운데를 향하는' 회전 (엄지 = 손 +y, 주먹 앞면 -z는 보는 사람(등 뒤 +z) 쪽으로)
 const BACK_HAND = V(0.22, 1.02, 0.3), BACK_MID = V(0, 0.74, 0.19);
@@ -232,9 +232,9 @@ export const EMOTES = {
       const ang = w * Math.min(a, 2.5) + w * (tau - tau * tau); // 2.5초부터 천천히 멈춤
       tilt(c.body, 0.03 * k, Math.sin(t * 2.5) * 0.03 * k);
       c.look(0, 0, 0.18 * k); // 탁구채를 올려다봄
-      c.R.to(V(0.22, 1.12, -0.12));
+      c.R.to(V(0.3, 1.1, -0.14));
       c.L.to(V(-0.22, 0.6, -0.04));
-      const g = c.R.g, tip = V(-0.007, 0.108 + 0.012, 0).multiplyScalar(g.scale.x).add(g.position); // 가리키는 손가락 끝
+      const g = c.R.g, tip = V(-0.007, 0.108, 0).multiplyScalar(g.scale.x).add(g.position).add(V(0, 0, -0.012)); // 가리키는 손가락 끝 바로 앞 (판 뒷면이 손가락에 닿음)
       c.spin(tip, ang);
     } },
   shoulder: { no: 13, name: '어깨춤', emo: '🎶', grade: 'rare', len: 3, hands: ['open', 'open'], sfx: [[0, 'janggu']],
@@ -333,10 +333,10 @@ export function playEmote(char, id, { handScale = 1 } = {}) {
     look(ry, rz, rx = 0) { for (const o of [char.faceAt, char.hatAt]) if (o) o.rotation.set(rx, ry, rz); }, // rx + = 위를 봄
     lift(y) { body.position.y += y; }, // 몸 통째로 위아래 (tilt 다음에)
     at(x, y, z) { body.updateMatrix(); return V(x, y, z).applyMatrix4(inv.copy(body.matrix).invert()); }, // 발밑(캐릭터) 기준 자리 → 몸 기준 (몸이 기울어도 바닥을 짚게)
-    spin(pos, ang) { // 탁구채를 눕혀 판 가운데가 pos에 오게 하고 세로축으로 ang만큼 빙글
-      qA.setFromAxisAngle(Y1, ang).multiply(qB.setFromAxisAngle(X1, -Math.PI / 2));
+    spin(pos, ang) { // 탁구채를 세워 앞을 보게 하고 가운데(손잡이 끝 ~ 판 끝의 가운데)가 pos에 오게 해서 바람개비처럼 ang만큼 빙글 (사용자 12/3: 세워서)
+      qA.setFromAxisAngle(Z1, ang).multiply(qB.setFromAxisAngle(Y1, Math.PI)); // 반 바퀴 돌려 빨간 면이 앞
       char.arm.quaternion.slerpQuaternions(save.armQ, qA, clamp01(c.k));
-      const b = char.blade.position.clone().applyQuaternion(char.arm.quaternion); // arm 안 탁구채 판 가운데 (setHold면 앞뒤 자리가 다름)
+      const b = V(0, 0.114, char.blade.position.z).applyQuaternion(char.arm.quaternion); // arm 안 탁구채 가운데 (setHold면 앞뒤 자리가 다름)
       char.arm.position.lerpVectors(save.armPos, V(pos.x - b.x, pos.y - b.y, pos.z - b.z), clamp01(c.k));
     },
     zzz(on, a) {
