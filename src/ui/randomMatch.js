@@ -71,6 +71,19 @@ body:not(.fishing-on):not(.cover-on):has(#lobby .howto-pop:not(.hidden), #pz-who
 @keyframes rmBlink { from { border-color: #ff8a2a; box-shadow: 0 0 0 0 rgba(255,138,42,.0), 0 10px 26px rgba(0,0,0,.3); } to { border-color: rgba(255,138,42,.25); box-shadow: 0 0 0 6px rgba(255,138,42,.35), 0 10px 26px rgba(0,0,0,.3); } }
 @keyframes rmSpin { to { transform: rotate(360deg); } }
 @keyframes rmPop { from { transform: scale(1.8); opacity: 0; } to { transform: none; opacity: 1; } }
+/* 매칭 성공 파동 (12/3 사용자): 알림 원에서 퍼져 화면 끝까지 — 성공 순간 세 겹 · 3·2·1마다 한 겹 · GO는 굵게 */
+#rm-wave { position: fixed; inset: 0; z-index: 11; pointer-events: none; overflow: hidden; }
+body.cover-on #rm-wave { z-index: 259; }
+#rm-wave i { position: absolute; left: var(--x); top: var(--y); width: 0; height: 0; border-radius: 50%; transform: translate(-50%, -50%);
+  border: var(--w, 5px) solid rgba(255,150,60,.95); box-shadow: 0 0 26px 4px rgba(255,138,42,.6), inset 0 0 26px 4px rgba(255,138,42,.4);
+  background: radial-gradient(circle, transparent 55%, rgba(255,138,42,.14) 85%, rgba(255,170,90,.28) 100%);
+  animation: rmWave var(--d, 1.4s) cubic-bezier(.3,.5,.45,1) forwards; }
+@keyframes rmWave { 0% { width: 0; height: 0; opacity: 1; } 75% { opacity: .55; } 100% { width: var(--r2); height: var(--r2); opacity: 0; } }
+/* GO 뒤 ~ 경기 소개 전: 클릭이 광장 바닥(걷기)으로 새서 탁구대를 벗어나지 않게 막음 (12/3 사용자) */
+#rm-block { position: fixed; inset: 0; z-index: 301; cursor: progress; display: none; }
+#rm-block.on { display: block; }
+#rm-block span { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); padding: 8px 16px; border-radius: 999px; white-space: nowrap;
+  font: 700 14px var(--font-ui, 'Pretendard Variable', system-ui, sans-serif); color: #fff; background: rgba(28,38,66,.82); border: 1px solid rgba(255,255,255,.22); }
 /* 낚시 중: 왼쪽 위 장르·잡은 수·채팅 아래로 / 09시 덮개 위: 맨 위 구석 */
 body.fishing-on #rm { --rm-top: 12px; --rm-left: 16px; }
 body.fishing-on #rm .rm-chips, body.fishing-on #rm .rm-hint, body.fishing-on #rm .rm-lbl { display: none; } /* 낚시 중엔 시간 줄 + 재밌는 문구만 (칩은 광장에서, 문구는 12/3 사용자) */
@@ -84,8 +97,27 @@ body.cover-on #rm { --rm-top: 12px; --rm-left: 12px; z-index: 260; } /* 09시 �
 `;
 document.head.appendChild(css);
 
+const waveEl = Object.assign(document.createElement('div'), { id: 'rm-wave' }); // 파동은 알림 카드 밑에
+document.body.appendChild(waveEl);
 const el = Object.assign(document.createElement('div'), { id: 'rm', className: 'hidden' });
 document.body.appendChild(el);
+// 매칭 성공 파동: 알림의 둥근 숫자에서 시작해 화면에서 가장 먼 구석까지 퍼짐 (12/3 사용자 — 낚시·09시 중에도 매칭된 걸 알아채게)
+function wave(o = {}) {
+  if (document.hidden || el.classList.contains('hidden')) return;
+  const b = el.querySelector('.rm-n')?.getBoundingClientRect();
+  if (!b) return;
+  const x = b.left + b.width / 2, y = b.top + b.height / 2;
+  const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 40;
+  const i = document.createElement('i');
+  i.style.cssText = `--x:${x}px;--y:${y}px;--r2:${2 * r}px;--w:${o.w || 4}px;--d:${o.d || 1.2}s`;
+  i.addEventListener('animationend', () => i.remove());
+  waveEl.appendChild(i);
+}
+function waves(n) {
+  if (n === '🏓') [0, 220, 440].forEach((ms) => setTimeout(() => { if (rm.st === 'hit') wave(); }, ms)); // 성공 순간 세 겹
+  else if (n === 'GO') { wave({ w: 7, d: 1 }); setTimeout(() => wave({ w: 3, d: 1 }), 120); }
+  else wave();
+}
 
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const MODE_TXT = { '1v1': '1대1', '2v2': '2대2' };
@@ -275,7 +307,9 @@ function hitStart(found) {
   const snd = rm.found.snd = [playCountdown('found', t0)];
   for (let i = 0; i < HIT_COUNT; i++) snd.push(playCountdown('beep', t0 + HIT_WARN + i));
   snd.push(playCountdown('go', t0 + HIT_GO));
+  shownN = '🏓';
   render();
+  waves('🏓');
 }
 
 let tick = 0, shownSec = -1, shownN = '';
@@ -293,7 +327,7 @@ function loop() {
       if (!matchOk()) { requeue('같이 칠 사람이 다른 매칭으로 가서 다시 랜덤 매칭을 기다려요'); return; }
     }
     if (hitEl() >= HIT_END) done();
-    else { const n = hitNum(); if (n !== shownN) { shownN = n; render(); } }
+    else { const n = hitNum(); if (n !== shownN) { shownN = n; render(); waves(n); } }
   }
 }
 tick = setInterval(loop, 50); // rAF 말고 타이머: 탭이 뒤에 있어도(느리게라도) 넘어감
@@ -344,17 +378,29 @@ const fadeEl = Object.assign(document.createElement('div'), { id: 'rm-fade' });
 fadeEl.style.cssText = 'position:fixed;inset:0;z-index:300;background:#0b1020;opacity:0;pointer-events:none;transition:opacity .22s ease-in';
 document.body.appendChild(fadeEl);
 const FADE_IN = 220, FADE_HOLD = 160;
+// GO 직후 ~ 경기 소개(intro)가 나올 때까지 클릭 막기 (12/3 사용자 — 이동하자마자 누른 클릭이 바닥 걷기가 돼 탁구대를 벗어나던 문제)
+// 상대가 늦으면 BLOCK_MAX 뒤 풀림 (그 뒤는 예전처럼 15초 기다렸다 다시 줄 섬)
+const blockEl = Object.assign(document.createElement('div'), { id: 'rm-block', innerHTML: '<span>🏓 탁구대로 왔어요 · 곧 경기가 시작돼요</span>' });
+for (const ev of ['pointerdown', 'pointerup', 'click', 'contextmenu', 'wheel']) blockEl.addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); }, { passive: false });
+document.body.appendChild(blockEl);
+const BLOCK_MAX = 10000;
+let blockAt = 0;
+function block(on) { blockAt = on ? Date.now() : 0; blockEl.classList.toggle('on', on); }
+setInterval(() => { // 풀기: 경기 소개 시작 · 시간 넘김 · 탁구대에서 내려옴(연결 실패 등)
+  if (blockAt && (document.body.classList.contains('intro') || Date.now() - blockAt > BLOCK_MAX || (rm.st !== 'go' && !plazaApi.seat?.()))) block(false);
+}, 100);
 function done() {
   if (!matchOk()) { requeue('같이 칠 사람이 다른 매칭으로 가서 다시 랜덤 매칭을 기다려요'); return; }
   const r = rm.rsv;
   if (!r) { rm.st = 'idle'; rm.found = null; rm.rsv = null; render(); plazaApi.sendInfo?.(); return; }
   rm.st = 'go'; // 어두워지는 동안에도 예약은 그대로 보임 (다른 PC의 이동 전 확인)
+  block(true);
   fadeEl.style.transition = 'opacity .22s ease-in'; fadeEl.style.opacity = '1';
   setTimeout(() => {
     rm.st = 'idle'; rm.found = null; rm.rsv = null;
     render();
     if (plazaApi.place?.(r)) rm.placed = { t: r.t, at: Date.now() };
-    else hud.toast('경기 중이라 매칭된 탁구대로 가지 못했어요', 2600);
+    else { block(false); hud.toast('경기 중이라 매칭된 탁구대로 가지 못했어요', 2600); }
     plazaApi.sendInfo?.();
     setTimeout(() => { // 그사이 낚시가 멈추며 걸어 둔 카메라 되돌리기를 끊고 탁구대 뒤 카메라로
       plazaApi.resetCam?.();
