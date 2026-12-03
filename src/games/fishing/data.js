@@ -20,10 +20,11 @@ export const TUNE = {
 };
 
 // 13-3 ⑤ 장르 (11/27 사용자 확정): 장르 = 곡 분위기·노트 모양, 단계 = 그 안에서 점점 빠르게. bpm = 일반·희귀·전설 단계
+// secs = 단계 시간(STAGE_FISH secs)에 곱하는 배율 (12/3 사용자 확정: 박자가 달라 난이도 맞추기 — 재즈 희귀 +10%·전설 +20%, 발라드 +20%·+30%, 록 그대로)
 export const GENRES = {
-  jazz: { bpm: [96, 110, 124] },
-  rock: { bpm: [108, 124, 140] },
-  ballad: { bpm: [84, 96, 108] }, // 이름표는 rules.js GENRE_LABEL (광장 버튼도 씀)
+  jazz: { bpm: [96, 110, 124], secs: [1, 1.1, 1.2] },
+  rock: { bpm: [108, 124, 140], secs: [1, 1, 1] },
+  ballad: { bpm: [84, 96, 108], secs: [1, 1.2, 1.3] }, // 이름표는 rules.js GENRE_LABEL (광장 버튼도 씀)
 };
 
 // 단계마다 쓰는 리듬·그림자 물고기 모양 (진짜 물고기 목록은 rules.js SPECIES). 리듬: bpm(한 마리마다 ±4 흔들림), secs = 그 단계를 다 맞출 때 걸리는 시간(초, 11/26 사용자 확정: 일반 6 · 희귀 +30% · 전설 +60% → 11/27 전설도 +30%),
@@ -66,7 +67,7 @@ export const stageOf = (f) => STAGES.indexOf(f.grade);
 // 단계의 리듬 설정 + 장르 (장르가 있으면 그 장르 빠르기). 음악·노트 모양은 rhythm.js가 song.genre로 고름
 export function stageRhythm(i, genre = TUNE.genre) {
   const f = STAGE_FISH[STAGES[i]], G = GENRES[genre];
-  return G ? { ...f, bpm: G.bpm[i], genre } : f;
+  return G ? { ...f, bpm: G.bpm[i], secs: Math.round(f.secs * G.secs[i] * 100) / 100, genre } : f;
 }
 
 // 입질 순서: tok(톡 = 약한 떨림) · fake(가짜 풍덩 = 약한 떨림 2~3번) · real(진짜, 항상 마지막)
