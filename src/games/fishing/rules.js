@@ -133,13 +133,13 @@ export function bubbleNear(x, z, list) {
 }
 
 // ── 잡히는 것 (fishing.md 9장, 11/25 사용자 확정): 물고기 17종 · 잡동사니 9개 · 1% 전설 탁구채
-// 다섯째 값 = 보통 크기(cm, 배율 1배일 때). 실제 크기 = 보통 크기 × 배율 (34_fish_luck.sql, fishing.md 13장)
+// 다섯째 값 = 보통 크기(cm, 배율 1배일 때). 실제 크기 = 보통 크기 × 배율 (34_fish_luck.sql, 12/3 새 크기 63_fish_base_cm.sql, fishing.md 6장)
 export const SPECIES = [
-  ['mackerel', '고등어', 'common', '🐟', 30], ['horse', '전갱이', 'common', '🐟', 25], ['rockfish', '볼락', 'common', '🐟', 20], ['greenling', '노래미', 'common', '🐟', 30],
-  ['flounder', '가자미', 'common', '🐟', 30], ['squid', '오징어', 'common', '🦑', 30], ['puffer', '복어', 'common', '🐡', 25],
-  ['seabream', '참돔', 'rare', '🐠', 50], ['blackporgy', '감성돔', 'rare', '🐟', 40], ['rockcod', '우럭', 'rare', '🐟', 40], ['yellowtail', '방어', 'rare', '🐟', 70], ['octopus', '문어', 'rare', '🐙', 60],
-  ['lattegoby', '라테 망둥어', 'rare', '☕', 15, 'break'], ['moonhair', '달빛 갈치', 'rare', '🌙', 90, 'night'], ['raindrop', '빗방울 숭어', 'rare', '🌧️', 50, 'rain'],
-  ['goldball', '황금 탁구공 물고기', 'legend', '🏓', 40], ['dragon', '경주 용왕 물고기', 'legend', '🌊', 150],
+  ['mackerel', '고등어', 'common', '🐟', 85], ['horse', '전갱이', 'common', '🐟', 80], ['rockfish', '볼락', 'common', '🐟', 75], ['greenling', '노래미', 'common', '🐟', 85],
+  ['flounder', '가자미', 'common', '🐟', 85], ['squid', '오징어', 'common', '🦑', 85], ['puffer', '복어', 'common', '🐡', 80],
+  ['seabream', '참돔', 'rare', '🐠', 100], ['blackporgy', '감성돔', 'rare', '🐟', 95], ['rockcod', '우럭', 'rare', '🐟', 95], ['yellowtail', '방어', 'rare', '🐟', 120], ['octopus', '문어', 'rare', '🐙', 110],
+  ['lattegoby', '라테 망둥어', 'rare', '☕', 70, 'break'], ['moonhair', '달빛 갈치', 'rare', '🌙', 120, 'night'], ['raindrop', '빗방울 숭어', 'rare', '🌧️', 100, 'rain'],
+  ['goldball', '황금 탁구공 물고기', 'legend', '🏓', 95], ['dragon', '경주 용왕 물고기', 'legend', '🌊', 150],
 ].map(([id, name, grade, emoji, base, cond]) => ({ kind: 'fish', id, name, grade, emoji, base, cond }));
 // 13-3 ⑤ 3단계 (11/27 사용자 확정): 장르 구역 물고기 — 그 자리에서 '잘 나오는 물고기'. 전설 2종은 구역 없음(어디서나 같게)
 //   = SQL 48 pingpong_fish.genre. 시세 성격(록 크게 출렁 · 재즈 보통 · 발라드 잔잔)도 이 장르로(market.js GENRE_SWING)
