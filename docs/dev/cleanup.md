@@ -19,7 +19,7 @@
 | 7 | 탁구채 모양을 `items.js`에서 떼기 | 중간 | 낮음~중간 | |
 | 8 | 헷갈리는 파일 이름 바꾸기 | 중간 | 낮음 | |
 | 9 | 옛 로비 카메라 정리 (`main.js`) | 중간 | 중간 | |
-| 10 | 광장 화면 파일(`ui/plaza.js`) 나누기 — **진행 중** | 큼 | 중간 | 10-1·10-2 ✓ (12/3 test) |
+| 10 | 광장 화면 파일(`ui/plaza.js`) 나누기 | 큼 | 중간 | ✓ 10-1·10-2·10-3 (12/3 test) |
 | 11 | (나중에) `game.js` 공 소식 처리 나누기 | 중간 | 중간~높음 | |
 
 ## 7. 탁구채 모양을 `items.js`에서 떼기
@@ -51,8 +51,8 @@
 - 할 일(덩어리 단위로, 한 번에 하나씩):
   - 10-1 ✓ (12/3 test, 사용자 테스트 전) 뽑기 기계 캡슐 연출 → `ui/plazaGacha.js`(95줄). 광장은 `gachaIntro`(광장이 보일 때만)·`gachaFrame`·`gachaFocus`만 부름. `plaza.js` 1,058 → 978줄
   - 10-2 ✓ (12/3 test, 사용자 테스트 전) 창 카메라(`WIN_CAM`·`windowFrame`·`shopPt`) → `ui/plazaWinCam.js`(74줄). `plaza.js`가 매 프레임 `windowFrame(p, { view, pz, myFig, myLook, busy, gacha })`로 넘겨 줌(`busy` = 콘텐츠가 화면을 맡는 중, `gacha` = `gachaFocus()`), 광장이 막 보일 때 `winFresh(true)`. `check.cjs`의 `WIN_CAM`도 새 파일에서. `plaza.js` 978 → 918줄
-  - 10-3 **다음**: 모집 알림·초대·김제빵 부르기(약 130줄) → `ui/plazaCall.js`
-- ⚠️ 광장 상태(`pz`)를 여러 덩어리가 같이 쓰므로, 나눌 때 `ui/state.js`처럼 공용 자리에 두고 함께 써야 해요. 광장 메시지 모양은 **그대로**.
+  - 10-3 ✓ (12/3 test, 사용자 테스트 전) 모집 알림('사람 구해요')·콕 집어 초대·👥 사람 목록(초대 버튼이 있어서 같이)·김제빵 부르기 → `ui/plazaCall.js`(199줄). `plaza.js`가 처음에 `initCall({ pz, view, tableState, renderTables, onTable, walkTo, say, sendInfo, rsvOf, faceOf, kimLocal })`로 넘겨 주고, 옮긴 코드는 글자 그대로. 안 쓰던 `need`·`show` 지움. `plaza.js` 918 → 731줄
+- ⚠️ 광장 상태(`pz`)는 `plaza.js`에 두고, 떼어 낸 파일에는 `plaza.js`가 넘겨 줌(`initCall`·`windowFrame`의 인자). 새로 뗄 때도 같은 방법으로(떼어 낸 파일이 `plaza.js`를 불러오지 않게). 광장 메시지 모양은 **그대로**.
 - **좋아지는 정도**: 큼. 앞으로 광장 기능(⑥ 등)을 넣을 때 고칠 곳이 금방 보여요.
 - **고장 위험**: 중간. 광장 1대1(탭 두 개)·모집 알림·초대·김제빵·뽑기·랭킹/꾸미기 창을 모두 테스트해야 해요.
 - **크기**: 큼(덩어리 3개, 대화 2~3번으로 나눠서).
