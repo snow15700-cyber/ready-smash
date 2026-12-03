@@ -4,7 +4,8 @@
 // 얼굴은 비워 둠: 각자 낀 얼굴 아이템 그대로(사용자 12/3)
 import * as THREE from 'three';
 import { HAND_R } from './hands.js';
-import { createFx } from './fx.js';
+import { createFx, fxTex } from './fx.js';
+import { makeRod, makeFishModel } from './games/fishing/world.js'; // 23 강태공: 낚시 게임의 낚싯대·물고기 모양 그대로
 import t1LogoUrl from './emotes/t1-logo.webp?url'; // 25 티~원 깃발 (사용자가 준 그림, 12/3)
 
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -164,6 +165,57 @@ function makeFlag({ w = 1.7, h = 1.0, poleH = 2.7, draw }) {
     },
   };
 }
+// 바닥에 깔리는 둥근 빛 (fx.js 'glow' 그림, 같이 쓰는 그림이라 안 버림)
+function floorGlow(color, r = 0.8) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshBasicMaterial({ map: fxTex('glow'), color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.02; return m;
+}
+// 지글거리는 번개 오라 (몸 둘레 꺾은선 몇 가닥, 0.05초마다 새 모양)
+function makeAura(color = '#9fe8ff', n = 9, segs = 5) {
+  const pos = new Float32Array(n * segs * 2 * 3);
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const line = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  let next = 0;
+  line.userData.tick = (t, power) => {
+    line.material.opacity = power; line.visible = power > 0.02;
+    if (t < next && t > next - 1) return; next = t + 0.05;
+    let i = 0;
+    for (let b = 0; b < n; b++) {
+      const ang = Math.random() * Math.PI * 2, r = 0.24 + Math.random() * 0.1;
+      let x = Math.cos(ang) * r, y = 0.1 + Math.random() * 1.2, z = Math.sin(ang) * r;
+      for (let s = 0; s < segs; s++) {
+        const nx = x + (Math.random() - 0.5) * 0.12 + Math.cos(ang) * 0.03, ny = y + 0.06 + Math.random() * 0.08, nz = z + (Math.random() - 0.5) * 0.12 + Math.sin(ang) * 0.03;
+        pos.set([x, y, z, nx, ny, nz], i); i += 6; x = nx; y = ny; z = nz;
+      }
+    }
+    geo.attributes.position.needsUpdate = true;
+  };
+  return line;
+}
+// 2단 단상 (위 높이 0.45m, 앞에 금빛 띠)
+function makePodium() {
+  const g = new THREE.Group();
+  const navy = new THREE.MeshLambertMaterial({ color: '#2b3a67' }), white = new THREE.MeshLambertMaterial({ color: '#f4f1ea' }), gold = new THREE.MeshLambertMaterial({ color: '#f5c542', emissive: '#6b4a00', emissiveIntensity: 0.5 });
+  const a = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.62, 0.25, 32), navy); a.position.y = 0.125; g.add(a);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.615, 0.615, 0.05, 32), gold); band.position.y = 0.2; g.add(band);
+  const b = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.45, 0.2, 32), white); b.position.y = 0.35; g.add(b);
+  const band2 = new THREE.Mesh(new THREE.CylinderGeometry(0.425, 0.425, 0.03, 32), gold); band2.position.y = 0.44; g.add(band2);
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return g;
+}
+// 미러볼 (작은 거울 조각이 반짝, 줄에 매달림)
+function makeMirrorBall() {
+  const g = new THREE.Group();
+  const geo = new THREE.IcosahedronGeometry(0.2, 2).toNonIndexed();
+  const col = new Float32Array(geo.attributes.position.count * 3);
+  for (let i = 0; i < col.length; i += 9) { const v = 0.55 + Math.random() * 0.45; for (let j = 0; j < 9; j++) col[i + j] = v * (j % 3 === 2 ? 1 : 0.96); }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const ball = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: '#555566' })); g.add(ball);
+  const str = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.6, 4), new THREE.MeshBasicMaterial({ color: '#888' })); str.position.y = 0.5; g.add(str);
+  g.userData.ball = ball;
+  return g;
+}
+
 // 그림 파일 한 번만 불러 두기 (깃발 로고 등). then = 늦게 도착했을 때 다시 그리기
 const imgCache = {};
 function loadImg(url, then) {
@@ -448,6 +500,132 @@ export const EMOTES = {
       c.R.to(V(0.007, 1.0 + Math.sin(t * 2) * 0.004, -0.21)); // 손가락을 입 앞에 세워 '쉿'
       c.L.rest();
     } },
+
+  // ─── 전설 ⓑ (1-3단계, 엑셀 20~23번)
+  charge: { no: 20, name: '기 모으기', emo: '⚡', grade: 'legend', len: 3, hands: ['ball', 'ball'], sfx: [[0, 'charge'], [1, 'boom']],
+    build: (c) => ({ aura: c.add(makeAura('#9fe8ff')), aura2: c.add(makeAura('#fff27a', 5, 4)), glow: c.add(floorGlow('#6fd6ff', 1.0)), ring: c.add(floorRing('#9fe8ff')),
+      orb: c.add(new THREE.Sprite(new THREE.SpriteMaterial({ map: fxTex('glow'), color: '#bff4ff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }))) }),
+    fx: [[1, (c) => {
+      c.emit([0, 0.85, -0.2], { tex: 'glow', n: 1, color: '#ffffff', size: 0.6, grow: 4, life: 0.35, add: true, spread: 0 }); // 펑 섬광
+      c.emit([0, 0.85, 0], { tex: 'star4', n: 22, color: ['#9fe8ff', '#fff27a', '#ffffff'], size: 0.08, life: 0.8, speed: 3, up: 0.3, g: 0, drag: 2.5, add: true, spin: 5, spread: 0.1 });
+      c.emit([0, 0.1, 0], { tex: 'puff', n: 10, color: '#dff6ff', size: 0.15, grow: 2.4, life: 0.7, speed: 2.2, up: 0.1, drag: 3, alpha: 0.5, spread: 0.2 });
+    }], ...Array.from({ length: 10 }, (_, i) => [1.1 + i * 0.19, (c) => c.emit([0, 0.4 + c.lifted, 0], { tex: 'dot', n: 3, color: ['#9fe8ff', '#fff27a'], size: 0.04, life: 0.7, speed: 0.5, up: 1.2, add: true, spread: 0.3 })])],
+    pose(c, k, t) {
+      const a = c.a, P = c.p;
+      const hold = ramp(a, 0, 0.3) * (1 - ramp(a, 0.95, 0.08)); // 0~1 웅크리고 떨림
+      const boom = a >= 1 ? Math.exp(-(a - 1) * 10) : 0;
+      const fl = ramp(a, 1.0, 0.7); // 1~3 둥실
+      const shake = Math.sin(t * 70) * 0.012 * hold * (0.4 + a);
+      tilt(c.body, (-0.18 * hold + 0.08 * fl) * k, shake * 2 * k);
+      c.lifted = (0.4 * fl + Math.sin(t * 3) * 0.04 * fl) * k;
+      c.lift(c.lifted - 0.08 * hold * k + 0.1 * boom * k);
+      c.body.position.x += shake * k;
+      c.body.scale.y *= 1 - 0.1 * hold * k; c.body.scale.x *= 1 + 0.05 * hold * k;
+      const sp = 0.06 + 0.22 * boom + 0.08 * fl; // 펑 하면 손이 벌어졌다 다시 가슴 앞
+      c.L.to(V(-sp, 0.82, -0.24), [0, 0, 0.3]); c.R.to(V(sp, 0.82, -0.24), [0, 0, -0.3]);
+      c.look(0, 0, (-0.15 * hold + 0.1 * fl) * k);
+      // 손 사이 기 덩어리 · 번개 오라 · 바닥 빛
+      P.orb.position.set(0, 0.84 + c.lifted - 0.08 * hold * k, -0.26); P.orb.scale.setScalar((0.12 + 0.2 * clamp01(a) + 0.03 * Math.sin(t * 20)) * (1 - 0.6 * fl) * k); P.orb.material.opacity = k;
+      const power = (0.35 * clamp01(a) + 0.65 * (a >= 1 ? 1 : 0)) * k;
+      for (const au of [P.aura, P.aura2]) { au.userData.tick(t, power); au.position.y = c.lifted; }
+      P.glow.material.opacity = (0.25 * clamp01(a) + 0.5 * (a >= 1 ? 1 : 0) + 0.15 * Math.sin(t * 9)) * k;
+      const q = clamp01((a - 1) / 0.6); P.ring.visible = q > 0 && q < 1; P.ring.scale.setScalar(0.3 + 3 * q); P.ring.material.opacity = (1 - q) * k;
+    } },
+  mvp: { no: 21, name: 'MVP 단상', emo: '🥇', grade: 'legend', len: 3, hands: ['ball', 'open'], sfx: [[0, 'rumble'], [1, 'crowdClap'], [2, 'crowdClap']],
+    build: (c) => {
+      const flag = makeFlag({ w: 1.2, h: 0.72, poleH: 2.3, draw(g, W, H) {
+        const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#2b3a67'); gr.addColorStop(1, '#1a2448'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+        g.strokeStyle = '#f5c542'; g.lineWidth = 22; g.strokeRect(24, 24, W - 48, H - 48);
+        g.font = `bold ${Math.round(H * 0.55)}px Jua, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.lineWidth = 16; g.strokeStyle = '#6b3a00'; g.strokeText('MVP', W / 2, H * 0.54); g.fillStyle = '#ffd34d'; g.fillText('MVP', W / 2, H * 0.54);
+      } });
+      flag.group.position.set(0.8, 0, 0.5); c.add(flag.group);
+      return { podium: c.add(makePodium()), flag };
+    },
+    fx: [[1, (c) => c.emit([0, 1.8, 0], { tex: 'star4', n: 14, color: GOLD, size: 0.08, life: 1.0, speed: 1.4, up: 0.4, g: 0.8, drag: 2, add: true, spin: 4, spread: 0.3 })]],
+    pose(c, k, t) {
+      const a = c.a, P = c.p;
+      const rise = sm(a / 1.0); // 0~1 단상이 솟음
+      P.podium.position.y = -0.45 * (1 - rise * k); P.podium.visible = k > 0.02;
+      P.flag.group.position.y = -2.4 * (1 - easeOutBack(clamp01((a - 0.3) / 0.7)) * k); P.flag.group.visible = k > 0.02; P.flag.tick(t, 0.8);
+      const shake = a < 1 ? Math.sin(t * 50) * 0.004 * (1 - rise) : 0;
+      tilt(c.body, 0.04 * k, shake * k);
+      c.lift(0.45 * rise * k);
+      const wave = ramp(a, 1, 0.3); // 1~3 손 흔들기
+      c.R.to(c.R.from.clone().lerp(V(0.27, 1.2, -0.1), wave), [0, 0, (-0.15 + Math.sin(t * 9) * 0.4) * wave]);
+      c.L.rest();
+    } },
+  disco: { no: 22, name: '디스코 킹', emo: '🕺', grade: 'legend', len: 3, hands: ['ball', 'point'], sfx: [[0, 'disco']],
+    build: (c) => {
+      const ball = c.add(makeMirrorBall()); ball.position.y = 2.05;
+      const COLS = ['#ff4fd8', '#3ee0ff', '#ffe14d', '#9b6bff'];
+      const spots = COLS.map((col) => c.add(floorGlow(col, 0.42)));
+      return { ball, spots, COLS };
+    },
+    fx: Array.from({ length: 12 }, (_, i) => [i * 0.25, (c) => c.emit([0, 2.05, 0], { tex: 'star4', n: 2, color: ['#ffffff', '#bff4ff', '#ffd6f5'], size: 0.06, life: 0.5, speed: 1.2, up: -0.3, add: true, spin: 3, spread: 0.15 })]),
+    pose(c, k, t) {
+      const a = c.a, P = c.p, ph = 2 * Math.PI * a / 0.5; // 0.5초 박자
+      const hip = Math.sin(ph / 2); // 엉덩이 좌우
+      tilt(c.body, 0.04 * k, -0.11 * hip * k);
+      c.body.position.x += 0.07 * hip * k; // 아래(엉덩이)는 반대로
+      c.lift(0.03 * Math.abs(Math.sin(ph / 2)) * k);
+      const pump = Math.max(0, Math.sin(ph)) * 0.04; // 박자마다 손가락을 쿡쿡
+      c.R.to(V(0.3, 1.58 + pump, -0.05), [0, 0, -0.35]);
+      c.L.to(V(-0.2, 0.6, -0.06), [0, 0, 0.3]);
+      c.look(-0.2 * k, 0, 0.25 * k); // 하늘(손가락) 쪽을 봄
+      P.ball.userData.ball.rotation.y = t * 1.6; P.ball.visible = k > 0.02; P.ball.scale.setScalar(Math.max(0.001, clamp01(k * 1.3)));
+      P.spots.forEach((s, i) => {
+        const an = t * 1.3 + i * Math.PI / 2, r = 0.65 + 0.25 * Math.sin(t * 2 + i);
+        s.position.set(Math.cos(an) * r, 0.02 + i * 0.001, Math.sin(an) * r);
+        s.material.color.set(P.COLS[(i + Math.floor(a / 0.5)) % 4]);
+        s.material.opacity = (0.6 + 0.3 * Math.sin(ph + i)) * k;
+      });
+    } },
+  angler: { no: 23, name: '강태공', emo: '🎣', grade: 'legend', len: 3, hands: ['fist', 'fist'], sfx: [[0, 'reel'], [1.5, 'splash'], [1.9, 'roar']],
+    build: (c) => {
+      const rod = makeRod(); rod.root.scale.setScalar(0.7); rod.root.userData.onBody = true; c.body.add(rod.root);
+      const fish = makeFishModel({ body: 0xffc93a, belly: 0xfff3c0 }); fish.scale.setScalar(0.75); fish.userData.onBody = true; c.body.add(fish);
+      fish.traverse((o) => { if (o.isMesh && o.material.emissive && o.material.color.getHex() !== 0xffffff && o.material.color.getHex() !== 0x111111) { o.material.emissive.set('#7a5200'); o.material.emissiveIntensity = 0.45; } });
+      const line = c.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(0, 0, 0), V(0, 0, 0)]), new THREE.LineBasicMaterial({ color: '#f4f4f4' })));
+      return { rod, rodRoot: rod.root, fish, line };
+    },
+    fx: [[1.5, (c) => {
+      c.emit([0, 0.05, -2.4], { tex: 'drop', n: 26, color: ['#8fdcff', '#c9f0ff', '#5cc4f5'], size: 0.06, life: 0.9, speed: 1.6, up: 2.6, g: 7, spread: 0.2 }); // 물보라
+      c.emit([0, 0.05, -2.4], { tex: 'ring', n: 1, color: '#ffffff', size: 0.3, grow: 5, life: 0.6, add: true, spread: 0 });
+    }], [1.9, (c) => c.emit([0, 1.75, 0], { tex: 'star4', n: 16, color: GOLD, size: 0.09, life: 1.0, speed: 1.5, up: 0.4, g: 0.6, drag: 2, add: true, spin: 4, spread: 0.4 })]],
+    pose(c, k, t) {
+      const a = c.a, P = c.p;
+      const fight = 1 - ramp(a, 1.45, 0.1); // 0~1.5 버팀
+      const yank = ramp(a, 1.45, 0.15) * (1 - ramp(a, 1.75, 0.2)); // 1.5 확 당김
+      const show = ramp(a, 1.7, 0.3); // 물고기를 머리 위로
+      const bob = Math.sin(t * 17) * fight;
+      tilt(c.body, (0.17 * fight + 0.25 * yank - 0.05 * show) * k, 0.03 * bob * k); // 뒤로 10° 젖힘 → 확 당김
+      c.lift((0.015 * Math.abs(bob) + 0.06 * Math.max(0, Math.sin(Math.PI * clamp01((a - 1.9) / 0.4)))) * k);
+      // 낚싯대: 가슴 앞에서 앞으로 40° → 당길 때 거의 세움 → 사라짐
+      const pitch = -(Math.PI / 2 - 0.7) * (1 - yank) - 0.15 * yank;
+      P.rod.pose(pitch, (0.75 + 0.15 * bob) * fight + 0.3 * yank, 0.4 * Math.sin(t * 6) * fight, bob);
+      const root = V(0.02, 0.72, -0.2);
+      P.rodRoot.position.copy(root); P.rodRoot.visible = k > 0.02 && show < 0.6; P.rodRoot.scale.setScalar(0.7 * Math.max(0.001, (1 - show) * clamp01(k * 1.5)));
+      const dir = V(0, Math.cos(pitch), Math.sin(pitch));
+      // 물고기: 1.5에 앞 물에서 튀어나와 1.9에 머리 위로
+      const fp = clamp01((a - 1.5) / 0.4), from = c.at(0, 0.1, -2.4), top = V(0, 1.72, -0.04);
+      const fpos = from.clone().lerp(top, fp); fpos.y += Math.sin(Math.PI * fp) * 0.9;
+      P.fish.visible = a >= 1.5 && k > 0.02; P.fish.position.copy(fpos);
+      P.fish.rotation.set(0, 0, (1 - fp) * 1.2 + Math.sin(t * 14) * 0.08 * show); P.fish.userData.tail.rotation.y = Math.sin(t * 18) * 0.5;
+      // 손: 낚싯대 손잡이 → 물고기 몸 양옆
+      const gL = root.clone().addScaledVector(dir, 0.05), gR = root.clone().addScaledVector(dir, 0.3);
+      c.L.to(gL.lerp(fpos.clone().add(V(-0.22, -0.15, -0.02)), show), [0, 0, 0.4 * show]);
+      c.R.to(gR.lerp(fpos.clone().add(V(0.22, -0.15, -0.02)), show), [0, 0, -0.4 * show]);
+      c.look(0, 0, (-0.05 * fight + 0.25 * show) * k);
+      // 낚싯줄: 대 끝 → 앞 물 (당기면 물고기 입)
+      P.line.visible = k > 0.02 && a < 1.75;
+      if (P.line.visible) {
+        c.char.group.updateMatrixWorld(true);
+        const tip = c.char.group.worldToLocal(P.rod.tip.getWorldPosition(new THREE.Vector3()));
+        const end = a < 1.5 ? V(0, 0.02, -2.4) : c.char.group.worldToLocal(P.fish.localToWorld(V(0.5, 0, 0)));
+        P.line.geometry.setFromPoints([tip, end]);
+      }
+    } },
 };
 export const EMOTE_IDS = Object.keys(EMOTES);
 
@@ -499,7 +677,7 @@ export function playEmote(char, id, { handScale = 1, run = 2 } = {}) { // run = 
   let props = null, fx = null, lastT = null, aPrev = -1;
   const getProps = () => { if (!props) { props = new THREE.Group(); char.group.add(props); } return props; };
   const c = {
-    char, body, run, k: 0, t: 0, a: 0, dt: 0, elbow: null, armW: null, bulge: null, p: null,
+    char, body, run, k: 0, t: 0, a: 0, dt: 0, lifted: 0, elbow: null, armW: null, bulge: null, p: null,
     add(o) { getProps().add(o); return o; },
     // 입자 하나 묶음 (fx.js의 emit 옵션 그대로: tex·n·color·size·grow·life·speed·up·g·drag·add·spin·spread·wob)
     emit(pos, o) { if (!fx) fx = createFx(getProps(), 320); fx.hit((e) => e(o), pos, 0, 1); },

@@ -909,6 +909,7 @@ export function playEmoteSfx(kind) {
   if (!ctx) return;
   if (kind === 'launch' || kind === 'firework') return playGacha(kind); // 전설: 뽑기 폭죽 소리 그대로
   if (kind === 'roar') return playCrowd('roar', 0.8, null, 8);
+  if (kind === 'crowdClap') return playCrowd('clap', 0.9);
   const t = at();
   const out = chain(t, null, 0.35);
   out.gain.value = 0.6;
@@ -970,6 +971,44 @@ export function playEmoteSfx(kind) {
     // 쉬잇~ (입 앞에 손가락)
     hiss(out, t, 1.0, { f: 3800, q: 1.6, amp: 0.22, a: 0.12 });
     hiss(out, t, 1.0, { f: 6500, q: 1.0, amp: 0.08, a: 0.15 });
+  } else if (kind === 'charge') {
+    // 우우웅: 낮게 떨리며 차오름 (1초)
+    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(220, t + 1);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(300, t); lp.frequency.exponentialRampToValueAtTime(1800, t + 1);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.9); g.gain.linearRampToValueAtTime(0, t + 1.02);
+    const lfo = ctx.createOscillator(); lfo.frequency.setValueAtTime(8, t); lfo.frequency.linearRampToValueAtTime(30, t + 1); const lg = ctx.createGain(); lg.gain.value = 0.08; lfo.connect(lg).connect(g.gain);
+    o.connect(lp).connect(g).connect(out); o.start(t); o.stop(t + 1.05); lfo.start(t); lfo.stop(t + 1.05);
+    hiss(out, t, 1.0, { f: 800, f2: 5000, q: 2, amp: 0.06, a: 0.9 });
+  } else if (kind === 'boom') {
+    // 펑!
+    mode(out, t, 55, 0.7, 0.15, 0.8);
+    burst(out, t, { type: 'lowpass', f: 1200, q: 0.7, amp: 0.5, a: 0.002, d: 0.12 });
+    hiss(out, t, 0.6, { f: 3000, f2: 400, q: 0.6, amp: 0.2, a: 0.005 });
+    swell(out, t + 0.05, 880, 0.8, { amp: 0.04, f2: 1760 });
+  } else if (kind === 'rumble') {
+    // 단상이 솟는 소리: 낮게 우르르 (1초)
+    hiss(out, t, 1.0, { f: 160, q: 0.8, amp: 0.5, a: 0.2, type: 'lowpass' });
+    swell(out, t, 60, 1.0, { type: 'triangle', amp: 0.15, a: 0.2, f2: 90 });
+    mode(out, t + 1.0, 80, 0.3, 0.06);
+  } else if (kind === 'disco') {
+    // 3초 디스코: 쿵(매 박) · 치(엇박 하이햇) · 옥타브 베이스 · 짧은 화음
+    const bass = [110, 220, 110, 220, 98, 196, 98, 196, 123.5, 247, 123.5, 247];
+    for (let i = 0; i < 6; i++) {
+      const w = t + i * 0.5;
+      mode(out, w, 60, 0.45, 0.07, 0.9);
+      hiss(out, w + 0.25, 0.12, { f: 8000, q: 0.8, amp: 0.08 });
+      for (let j = 0; j < 2; j++) synthNote(out, w + j * 0.25, bass[i * 2 + j], { type: 'square', amp: 0.035, hold: 0.12, rel: 0.08, lp: 900 });
+      if (i % 2 === 1) for (const f of [523.3, 659.3, 784]) synthNote(out, w + 0.25, f, { type: 'sawtooth', amp: 0.012, hold: 0.06, rel: 0.1, lp: 3000 });
+    }
+  } else if (kind === 'reel') {
+    // 릴 감는 소리: 딸깍딸깍 (1.5초)
+    for (let i = 0; i < 26; i++) tick(out, t + i * 0.055 + Math.random() * 0.01, 3200 + Math.random() * 600, 3, 0.12, 0.006);
+    hiss(out, t, 1.5, { f: 1500, q: 4, amp: 0.03, a: 0.2 });
+  } else if (kind === 'splash') {
+    // 첨벙!
+    burst(out, t, { type: 'lowpass', f: 700, q: 0.6, amp: 0.45, a: 0.004, d: 0.08 });
+    hiss(out, t, 0.7, { f: 2200, f2: 900, q: 0.7, amp: 0.3, a: 0.01 });
+    for (let i = 0; i < 8; i++) mode(out, t + 0.1 + Math.random() * 0.4, 700 + Math.random() * 900, 0.04, 0.03, -0.3);
   } else if (kind === 'thud') {
     mode(out, t, 62, 0.6, 0.08, 0.6);
     mode(out, t, 124, 0.18, 0.04);
