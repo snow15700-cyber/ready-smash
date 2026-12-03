@@ -17,6 +17,8 @@ const R = HAND_R, FR = R * 0.3; // 손가락 굵기
 const capGeo = new Map();
 const cap = (len) => { const k = len.toFixed(4); if (!capGeo.has(k)) capGeo.set(k, new THREE.CapsuleGeometry(FR, len, 4, 8)); return capGeo.get(k); };
 const palmGeo = new THREE.SphereGeometry(1, 20, 14);
+const rollGeo = new THREE.CapsuleGeometry(R * 0.2, R * 0.75, 4, 8); // 주먹의 접은 손가락 한 줄
+const thumbGeo = new THREE.CapsuleGeometry(R * 0.42, R * 0.95, 4, 10); // 굵은 엄지
 export function makeHand(kind, side = 1, color = '#f6f5f1') {
   const g = new THREE.Group(), m = new THREE.MeshLambertMaterial({ color });
   const palm = new THREE.Mesh(palmGeo, m); palm.scale.setScalar(R); g.add(palm);
@@ -26,16 +28,31 @@ export function makeHand(kind, side = 1, color = '#f6f5f1') {
     const o = new THREE.Group(); o.position.set(x * side, y, z); o.rotation.set(rx, 0, a * side);
     const c = new THREE.Mesh(cap(len), m); c.position.y = len / 2; o.add(c); fingers.add(o); return o;
   };
-  const thumbIn = (a = 0.9, len = R * 0.55) => f(-R * 0.75, R * 0.05, -R * 0.15, a, len); // 몸 안쪽으로 뻗은 엄지
-  const curled = () => { for (let i = 0; i < 4; i++) f((i - 1.5) * R * 0.42, R * 0.55, -R * 0.55, 0, R * 0.12, -1.2); }; // 접은 손가락 마디
-  if (kind === 'fist') { palm.scale.set(R, R * 0.95, R * 0.9); curled(); f(-R * 0.35, R * 0.2, -R * 0.85, 1.4, R * 0.35); }
+  const thumbIn = (a = 0.9, len = R * 0.55) => f(-R * 0.75, R * 0.05, -R * 0.15, a, len); // 몸 안쪽으로 접은 엄지
+  // 주먹: 살짝 네모난 손 + 앞쪽에 접은 손가락 4줄(가로 둥근 막대) — 앞에서 보면 '주먹'으로 읽힘
+  const fist = () => {
+    palm.scale.set(R * 1.0, R * 1.08, R * 0.9);
+    for (let i = 0; i < 4; i++) {
+      const o = new THREE.Mesh(rollGeo, m); o.rotation.z = Math.PI / 2;
+      o.position.set(R * 0.12 * side, R * (0.5 - i * 0.33), -R * 0.62); fingers.add(o);
+    }
+  };
+  // 굵은 엄지 (굵기 = 손가락의 1.4배) — 뿌리 (x, y)에서 방향 a(z축)로
+  const bigThumb = (x, y, a) => {
+    const o = new THREE.Group(); o.position.set(x * side, y, -R * 0.15); o.rotation.z = a * side;
+    const c = new THREE.Mesh(thumbGeo, m); c.position.y = R * 0.65; o.add(c); fingers.add(o); return o;
+  };
+  if (kind === 'fist') { fist(); bigThumb(-R * 0.55, R * 0.1, 1.9).position.z = -R * 0.75; }
   else if (kind === 'v') { f(-R * 0.25, R * 0.7, 0, 0.22, R * 1.35); f(R * 0.25, R * 0.7, 0, -0.22, R * 1.35); thumbIn(1.6, R * 0.4); }
-  else if (kind === 'thumb') { palm.scale.set(R, R * 0.95, R * 0.9); curled(); f(-R * 0.55, R * 0.6, 0, 0.05, R * 0.95); }
+  else if (kind === 'thumb') { fist(); bigThumb(-R * 0.35, R * 0.75, 0.12); } // 따봉: 주먹 위로 굵은 엄지가 곧게
   else if (kind === 'open') { [-0.75, -0.25, 0.25, 0.75].forEach((x, i) => f(x * R, R * 0.7, 0, -0.18 + i * 0.12, R * (i === 1 || i === 2 ? 1.15 : 0.95))); thumbIn(1.0, R * 0.8); }
   else if (kind === 'point') { f(-R * 0.15, R * 0.7, 0, 0, R * 1.4); thumbIn(1.4, R * 0.45); }
-  else if (kind === 'heart') { // 손가락 넷을 모아 안쪽 위로 둥글게 + 엄지는 안쪽 아래로 → 양손을 맞대면 하트
-    for (let i = 0; i < 3; i++) f(-R * 0.15 + i * R * 0.1, R * 0.7, (i - 1) * R * 0.32, 0.75 + i * 0.12, R * 1.1);
-    f(-R * 0.8, -R * 0.2, 0, 2.3, R * 0.9);
+  else if (kind === 'heart') { // 하트 반쪽: 손가락 묶음이 위로 둥글게 말려 하트 윗부분 · 엄지가 아래 뾰족한 끝으로 (양손을 맞대면 하트 한 개)
+    const P = (x, y) => new THREE.Vector3(x * side, y, 0);
+    const tube = (pts, rad) => { const o = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, rad, 8), m); fingers.add(o); const cap = (v) => { const e = new THREE.Mesh(palmGeo, m); e.scale.setScalar(rad); e.position.copy(v); fingers.add(e); }; cap(pts.at(-1)); return o; };
+    // 손 = 하트 바깥 옆. 하트 가운데는 손에서 안쪽(-x)으로 8.5cm
+    tube([P(0, 0), P(0.004, 0.045), P(-0.025, 0.08), P(-0.06, 0.078), P(-0.082, 0.045)], R * 0.38);
+    tube([P(-0.004, -0.02), P(-0.04, -0.05), P(-0.082, -0.075)], R * 0.32);
   }
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   g.userData = { kind, fingers, palm, mat: m };
@@ -82,14 +99,13 @@ export const EMOTES = {
   thumb: { no: 2, name: '엄지 척', emo: '👍', grade: 'common', hands: ['fist', 'thumb'],
     pose(c, k, t) {
       tilt(c.body, 0.08 * k);
-      c.R.to(V(0.07, 0.93, -0.3), [0, 0, 0.1]);
+      c.R.to(V(0.09, 0.95, -0.34), [0, 0, 0.08]);
       c.L.to(V(-0.22, 0.6, -0.08), [0, 0, 0.3]);
     } },
   heart: { no: 3, name: '머리 위 손 하트', emo: '🫶', grade: 'common', hands: ['heart', 'heart'],
     pose(c, k, t) {
       tilt(c.body, 0, Math.sin(t * 2.6) * 0.05 * k, 0, 0.2);
-      c.L.to(V(-0.062, 1.47, -0.03), [0, 0, -0.35]);
-      c.R.to(V(0.062, 1.47, -0.03), [0, 0, 0.35]);
+      c.L.to(V(-0.083, 1.5, -0.03)); c.R.to(V(0.083, 1.5, -0.03)); // 두 반쪽이 머리 위 가운데서 만나 하트
     } },
   bow: { no: 4, name: '꾸벅 인사', emo: '🙇', grade: 'common', hands: ['ball', 'ball'], go: 0.5, back: true,
     pose(c, k) {
@@ -120,14 +136,14 @@ export const EMOTES = {
     pose(c, k) {
       tilt(c.body, 0.05 * k, 0, Math.PI * k);
       c.look(-2.0 * clamp01(k * 1.4 - 0.4), 0); // 얼굴만 오른쪽 어깨 너머로
-      c.R.to(V(0.2, 1.03, -0.02), [2.1, 0, 0.25]); // 엄지가 등(+z) 아래쪽을 가리킴
+      c.R.to(V(0.21, 0.86, 0.31), [0, Math.PI, -Math.PI / 2]); // 등 오른쪽 옆에서 엄지가 등 가운데(등번호 자리)를 가리킴
       c.L.to(V(-0.22, 0.6, -0.02), [0, 0, 0.3]);
     } },
   gyaru: { no: 24, name: '갸루피스', emo: '✌️', grade: 'common', hands: ['ball', 'v'],
     pose(c, k, t) {
       tilt(c.body, -0.17 * k);
       c.look(0, 0.17 * k); // 고개 갸웃
-      c.R.to(V(0.1, 1.07, -0.3), [Math.PI, 0, 0.15 + Math.sin(t * 4) * 0.04 * k]); // 거꾸로 브이, 손등이 앞
+      c.R.to(V(0.08, 1.05, -0.44), [Math.PI + 0.25, 0, Math.PI / 4 + Math.sin(t * 4) * 0.04 * k]); // 거꾸로 브이를 45° 기울여 앞으로 쭉, 손등이 앞
       c.L.rest();
     } },
 };
@@ -189,7 +205,7 @@ export function playEmote(char, id, { handScale = 1 } = {}) {
     if (dip) { body.scale.set(1 + 0.03 * dip, 1 - 0.05 * dip, 1 + 0.03 * dip); }
     def.pose(c, k, t);
     if (arms && c.elbow) {
-      const r = 0.011 * clamp01(k * 1.5); // 막대기 팔 굵기 1.1cm
+      const r = 0.018 * clamp01(k * 1.5); // 막대기 팔 굵기 1.8cm (12/3 사용자: 조금 더 두껍게)
       [c.L, c.R].forEach((s, i) => {
         const sh = V(i ? 0.15 : -0.15, 0.84, 0);
         arms[i].set(sh, sh.clone().lerp(c.elbow[i], clamp01(k)), s.g.position, Math.max(r, 0.0001));

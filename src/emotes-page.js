@@ -1,5 +1,5 @@
 // 감정표현 1단계 시안 (emotes.html, docs/dev/emotes.md). 한 캔버스에 칸마다 잘라 그림 (hands.html과 같은 방식)
-// 주소: ?t=3 시각 고정 · ?hold=1 포즈에서 멈춤(스크린샷용) · ?view=back 뒤에서 · ?body=bear 몸 · ?face=happy 얼굴 · ?hand=1.3 손 크기 · ?big=5 그 칸 크게
+// 주소: ?t=3 시각 고정 · ?hold=1 포즈에서 멈춤(스크린샷용) · ?view=back 뒤에서 · ?body=bear 몸 · ?face=happy 얼굴 · ?hand=1.3 손 크기 · ?near=1 가까이 · ?big=5 그 칸 크게
 import * as THREE from 'three';
 import { makeCharacter } from './scene.js';
 import { applyLook } from './items.js';
@@ -23,6 +23,7 @@ const opt = {
   view: params.get('view') || 'front',
   hold: params.get('hold') === '1',
   hand: Number(params.get('hand') || 1),
+  near: params.get('near') === '1',
 };
 const HOLD = 2.6, IDLE = 0.6; // 한 바퀴: 쉬기 → 준비·포즈 → 유지 2.6초 → 돌아오기 → 쉬기
 const cells = [], people = [];
@@ -83,7 +84,10 @@ for (const id of EMOTE_IDS) {
     floor(c.scene, 1.2);
     const p = person(id); c.holder.add(p.c.group);
     c.ticks.push((t) => step(p, t));
-    c.view = () => (opt.view === 'back' ? look(c.cam, [0.5, 1.3, 3.4], [0, 0.82, 0]) : look(c.cam, [-0.5, 1.3, -3.4], [0, 0.82, 0]));
+    c.view = () => {
+      const z = opt.near ? 2.0 : 3.4, at = opt.near ? 1.15 : 0.82, y = opt.near ? 1.35 : 1.3, s = opt.view === 'back' ? 1 : -1; // 가까이 = 윗몸·손만
+      look(c.cam, [0.15 * s * (opt.near ? 1 : 3.3), y, z * s], [0, at, 0]);
+    };
   });
 }
 
@@ -115,6 +119,7 @@ function buttons() {
   grp('몸', BODIES, 'body', restyle);
   grp('얼굴', FACES, 'face', restyle);
   grp('보기', [['front', '앞에서'], ['back', '뒤에서 (광장 카메라)']], 'view');
+  grp('거리', [[false, '온몸'], [true, '가까이 (손)']], 'near');
   grp('감정표현 때 손 크기', [[1, '그대로 4.5cm'], [1.3, '1.3배'], [1.6, '1.6배']], 'hand', restyle);
   grp('움직임', [[false, '반복 재생'], [true, '포즈에서 멈춤']], 'hold');
 }
