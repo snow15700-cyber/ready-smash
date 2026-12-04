@@ -162,7 +162,7 @@ async function saveSlots(slots, msg) {
 function emoteCard(it) {
   select(it.id);
   const slots = emoteSlots(myEquip()), n = slots.indexOf(it.id);
-  if (!owns(it.id)) { setMsg('🔒 아직 없어요 · 곧 캐릭터 뽑기에 들어가요'); pickSlot = -1; renderDress(); return; }
+  if (!owns(it.id)) { setMsg('🔒 아직 없어요. 왼쪽 카드에서 바로 사거나 캐릭터 뽑기로 얻을 수 있어요'); pickSlot = -1; renderDress(); return; }
   if (n >= 0 && pickSlot < 0) { setMsg(`${n + 1}번 칸에 들어 있어요`); renderDress(); return; }
   putEmote(it, pickSlot);
 }
@@ -209,21 +209,24 @@ function renderSpot() {
   let acts = '';
   if (isOn) acts += `<span class="pill">${ic('check')} 장착 중</span>`;
   else if (have) acts += `<button class="small primary" data-act="equip" ${shopBusy ? 'disabled' : ''}>장착하기</button>`;
-  else if (it.grade !== 'default') {
-    const p = account.player || {};
-    const g = GRADES[it.grade];
-    const b = (pay, label, cost, has) => {
-      const key = `${it.id}/${pay}`;
-      const sure = sureId === key;
-      return `<button class="small${pay === 'coins' ? ' primary' : ''}${sure ? ' sure' : ''}" data-buy="${it.id}" data-pay="${pay}" ${has < cost || shopBusy ? 'disabled' : ''}>${sure ? '정말 살까요?' : `${label} ${cost.toLocaleString()}`}</button>`;
-    };
-    acts += b('coins', '<i class="coin-dot"></i>', g.buy, p.coins ?? 0) + b('pieces', ic('puzzle'), g.pieces, p.pieces ?? 0);
-  }
+  else acts += buyButtons(it);
   if (it.cat === 'paddle' || it.cat === 'ball') acts += '<button class="small" data-act="sound" title="소리 들어 보기">' + ic('volume') + '</button>';
   $('spot-acts').innerHTML = acts;
 }
 
-// 감정표현 크게 보기: 다시 보기 · 칸에 넣기 / 빼기
+// 사기 단추 2개(코인 · 조각). 한 번 더 눌러야 삼('정말 살까요?')
+function buyButtons(it) {
+  if (it.grade === 'default') return '';
+  const p = account.player || {};
+  const g = GRADES[it.grade];
+  const b = (pay, label, cost, has) => {
+    const sure = sureId === `${it.id}/${pay}`;
+    return `<button class="small${pay === 'coins' ? ' primary' : ''}${sure ? ' sure' : ''}" data-buy="${it.id}" data-pay="${pay}" ${has < cost || shopBusy ? 'disabled' : ''}>${sure ? '정말 살까요?' : `${label} ${cost.toLocaleString()}`}</button>`;
+  };
+  return b('coins', '<i class="coin-dot"></i>', g.buy, p.coins ?? 0) + b('pieces', ic('puzzle'), g.pieces, p.pieces ?? 0);
+}
+
+// 감정표현 크게 보기: 다시 보기 · 칸에 넣기 / 빼기 · (없으면) 사기
 function renderEmoteSpot(it) {
   const have = owns(it.id), n = emoteSlots(myEquip()).indexOf(it.id);
   $('spot').className = `spot g-${it.grade}`;
@@ -235,6 +238,7 @@ function renderEmoteSpot(it) {
   let acts = `<button class="small" data-act="replay">${ic('play')} 다시 보기</button>`;
   if (n >= 0) acts += `<button class="small" data-act="unslot" ${shopBusy ? 'disabled' : ''}>칸에서 빼기</button>`;
   else if (have) acts += `<button class="small primary" data-act="slot" ${shopBusy ? 'disabled' : ''}>${pickSlot >= 0 ? `${pickSlot + 1}번 칸에 넣기` : '칸에 넣기'}</button>`;
+  else acts += buyButtons(it);
   $('spot-acts').innerHTML = acts;
 }
 
@@ -371,7 +375,7 @@ async function doBuy(id, pay) {
   if (r.status === 'ok') {
     runAchCheck(900);
     playUI(ITEM[id].grade === 'common' ? 'card' : ITEM[id].grade);
-    setMsg(`🎉 ${esc(ITEM[id].name)}을(를) 얻었어요! '장착하기'를 누르면 바로 써요`, true);
+    setMsg(`🎉 ${esc(ITEM[id].name)}을(를) 얻었어요! ${ITEM[id].cat === 'emote' ? "'칸에 넣기'를 누르면 광장·승리 포즈에 써요" : "'장착하기'를 누르면 바로 써요"}`, true);
   } else setMsg(SHOP_MSG[r.status] || SHOP_MSG.error);
   renderDress();
 }

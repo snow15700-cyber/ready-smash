@@ -75,7 +75,15 @@ function imgOf(it) {
 }
 // 전설 등장용 큰 그림 (탁구채는 3D로 따로)
 const BIG = { body: outfitImage, head: headImage, face: faceImage, ball: ballImage, table: tableImage };
+// 😀 전설 감정표현은 그 포즈를 크게 새로 찍음(시간이 걸려서 뽑기를 시작할 때 미리, emoteThumb.js)
+const EMO_BIG = {};
+function preEmote(it) {
+  if (it?.cat !== 'emote' || it.grade !== 'legend' || it.id in EMO_BIG) return;
+  EMO_BIG[it.id] = '';
+  import('./emoteThumb.js').then((m) => m.emoteImage(it, 512)).then((u) => { EMO_BIG[it.id] = u || ''; }).catch(() => {});
+}
 function bigImage(it) {
+  if (it.cat === 'emote') return EMO_BIG[it.id] || imgOf(it)?.src;
   try { if (BIG[it.cat]) return BIG[it.cat](it, 512) || imgOf(it)?.src; } catch { /* 작은 그림으로 */ }
   return imgOf(it)?.src;
 }
@@ -178,7 +186,7 @@ function start(list, newPity) {
   count = list.length;
   nextPity = newPity;
   const n = count;
-  for (const r of list) imgOf(r.it);
+  for (const r of list) { imgOf(r.it); preEmote(r.it); }
   const r0 = ballR(n);
   results.forEach((res, i) => {
     const b = {

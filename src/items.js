@@ -45,7 +45,7 @@ export const CATS = {
 };
 
 // 😀 감정표현 (docs/dev/emotes.md). key = src/emotes.js EMOTES의 키(동작 표), no = 엑셀 번호. 이름·등급은 여기 한 곳(emotes.js가 가져다 씀)
-// sale: false = 아직 뽑기·직접 구매에 안 들어감(SQL 67도 on_sale = false) — 5단계에서 뽑기 통에 넣을 때 뺀다
+// 캐릭터 뽑기 통에 같이 들어감(5단계, SQL 68 on_sale = true). 직접 구매·조각도 다른 아이템과 같음
 export const EMOTE_SLOTS = 4; // 옷장에서 고르는 칸 수 (사용자 확정 12/3)
 export const EMOTE_LIST = [
   ['v', 1, '브이', '✌️', 'common'], ['thumb', 2, '엄지 척', '👍', 'common'], ['heart', 3, '머리 위 손 하트', '🫶', 'common'],
@@ -127,8 +127,8 @@ export const ITEMS = [
   ...BALLS.map((b) => ({ id: 'ball_' + b.id, cat: 'ball', name: b.name, grade: b.grade, ball: b.id, ...(b.sound ? { sound: b.sound } : {}), ...(b.hatch ? { hatch: b.hatch } : {}) })),
   // 탁구대 (경기장 뽑기). table = tables.js의 TABLES id. 방에서는 방장 것이 모두에게 보인다. 공 튀는 소리는 안 바뀜(공이 정함)
   ...TABLES.map((t) => ({ id: 'table_' + t.id, cat: 'table', name: t.grade === 'default' ? '파랑' : t.name, grade: t.grade, table: t.id })),
-  // 감정표현 (캐릭터 뽑기, 5단계부터). emote = src/emotes.js EMOTES 키
-  ...EMOTE_LIST.map((e) => ({ id: 'emote_' + e.key, cat: 'emote', name: e.name, grade: e.grade, emote: e.key, no: e.no, emo: e.emo, sale: false })),
+  // 감정표현 (캐릭터 뽑기). emote = src/emotes.js EMOTES 키
+  ...EMOTE_LIST.map((e) => ({ id: 'emote_' + e.key, cat: 'emote', name: e.name, grade: e.grade, emote: e.key, no: e.no, emo: e.emo })),
 ];
 for (const it of ITEMS) it.pool = CATS[it.cat].pool;
 export const ITEM = Object.fromEntries(ITEMS.map((it) => [it.id, it]));

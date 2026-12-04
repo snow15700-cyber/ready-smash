@@ -51,7 +51,11 @@
 
 - ~~`66_fish_luck_repeat.sql`~~ 실행 완료(12/3 사용자) (12/3, main) — 🍀 오늘의 행운(크기 주사위 2번)을 '잡은' 물고기로 세기 + 첫 3마리 뒤 10~19마리마다 반복(fishing.md 6장). 던지기·잡기 함수가 바뀜. 65 다음에(61·65를 다시 실행했다면 66도 다시).
 
-- `67_emotes.sql` (12/3, test) — 😀 감정표현 2단계(emotes.md): 감정표현 아이템 25개(아직 뽑기·구매엔 안 들어감) + 옷장 감정표현 4칸 저장 함수. 안 하면 test 옷장의 감정표현 칸에 넣을 때 '서버에 연결하지 못했어요'. 언제든(06 뒤).
-  - **테스트하려면 내 닉네임에 감정표현 모두 주기**(아직 뽑기로 못 얻음): `insert into public.pingpong_inventory(player_id, item_id) select p.id, i.id from public.pingpong_players p, public.pingpong_items i where p.nick_key = lower('닉네임') and i.cat = 'emote' on conflict do nothing;`
+- ~~`67_emotes.sql`~~ 실행 완료(12/4 사용자) (12/3, test) — 😀 감정표현 2단계(emotes.md): 감정표현 아이템 25개 + 옷장 감정표현 4칸 저장 함수.
+  - 내 닉네임에 감정표현 모두 주기(테스트용): `insert into public.pingpong_inventory(player_id, item_id) select p.id, i.id from public.pingpong_players p, public.pingpong_items i where p.nick_key = lower('닉네임') and i.cat = 'emote' on conflict do nothing;`
 
-(새 SQL 파일을 만들면 여기에 순서·이유를 적는다. 다음 번호는 `68_...sql`)
+- `68_emotes_on_sale.sql` (12/4, test) — 😀 감정표현 5단계(emotes.md): 감정표현 25개를 **캐릭터 뽑기 통·직접 구매에 넣기**. 67 다음에.
+  - ⚠️ **main에 감정표현이 합쳐진 뒤에(또는 합치는 그때) 실행.** 진짜 사이트(main)는 아직 감정표현을 몰라서, 먼저 실행하면 main에서 뽑은 사람이 '이름 없는 아이템'을 받음. 안 하면 test에서도 감정표현이 뽑기·사기에 안 나옴(옷장엔 🔒 + 사기 단추가 보이지만 사면 '팔지 않는 아이템').
+  - 되돌리기: `update public.pingpong_items set on_sale = false where cat = 'emote';`
+
+(새 SQL 파일을 만들면 여기에 순서·이유를 적는다. 다음 번호는 `69_...sql`)
