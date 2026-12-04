@@ -6,6 +6,7 @@ import { HAND_R } from './hands.js';
 import { applyLook } from './items.js';
 import { computeShot, hitOrder, LET_LATE } from './match.js';
 import * as A from './audio.js';
+import { endVictory, startVictory, tickVictory, victoryCam } from './victory.js';
 
 // 스윙 동작은 '클릭 직전 0.15초 ~ 클릭 직후 HOLD초' 동안의 마우스 움직임으로 판단한다.
 // 위로 올렸으면 스윙(아니면 블록), 그 움직임이 왼쪽 위/위/오른쪽 위 중 어디냐로 방향을 정한다.
@@ -24,10 +25,13 @@ const TIER_TOAST = ['', '🔥 랠리 20! 판정이 빡빡해져요', '🔥🔥 �
 export class Game {
   // authority: 이 PC가 경기를 계산하는지 (혼자 모드, 방장). 아니면 방장 이벤트를 받아 그리고 내 타격은 예측해서 먼저 보여준다
   // playerNames[side][slot]: 2v2 이름표용
-  constructor(world, { mySide, mySlot = 0, mode, send, hud, authority = true, names = ['나', '상대'], playerNames = null, playerTitles = null, best = 0, onBest = null, onRally = null, looks = null, spectator = false }) {
+  constructor(world, { mySide, mySlot = 0, mode, send, hud, authority = true, names = ['나', '상대'], playerNames = null, playerTitles = null, best = 0, onBest = null, onRally = null, looks = null, spectator = false, code = '' }) {
     // spectator: 관전(광장 경기장 거품) — 입력 없음, 모든 선수가 '남'(불투명·이름표)
     // view: 'free' 걸어 다니며 보기(카메라는 광장이 정함) | 'me' 관중석 내 자리 1인칭 (src/ui/plazaBubble.js가 바꿈)
     this.spectator = spectator;
+    this.code = code; // 방(경기 채널) 코드 — 승리 포즈 고르기 (모든 화면에서 같게)
+    this.looks = looks; // [side][slot] 꾸미기 (승리 포즈 = 감정표현 4칸)
+    this.vic = null; // 경기 끝 승리 포즈 (src/victory.js)
     this.view = 'free';
     if (spectator) { authority = false; mySlot = -1; }
     this.authority = authority;
@@ -115,6 +119,8 @@ export class Game {
     window.removeEventListener('pointermove', this.onMove);
     window.removeEventListener('pointerdown', this.onDown);
     for (const side of [0, 1]) for (const slot of [0, 1]) this.w.team[side][slot].setTag(null);
+    endVictory(this.vic);
+    this.vic = null;
   }
 
   // 2v2: 이제 내가 칠 차례면 크게 알려 준다 (서브는 '내 서브!')
@@ -503,9 +509,10 @@ export class Game {
       case 'gameOver':
         this.focusRally = 0;
         this.phase = 'over';
+        this.vic = startVictory(this, ev.winner, ev.score); // 🏆 이긴 사람 승리 포즈 (emotes.md 4단계)
         if (this.spectator) { A.playUI('win'); this.hud.watchOver(ev.winner, ev.score); break; }
         A.playUI(ev.winner === me ? 'win' : 'lose');
-        this.hud.gameOver(ev.winner === me, ev.score);
+        this.hud.gameOver(ev.winner === me, ev.score, this.vic.dur);
         break;
     }
   }
@@ -588,9 +595,14 @@ export class Game {
       }
     }
 
+    if (this.vic) tickVictory(this, this.vic, now); // 승리 포즈는 걷기·팔 움직임 다음에 덮어씀
+
     // 카메라 / 소리 위치
     const cam = w.camera;
-    if (this.spectator) {
+    if (this.vic && !this.spectator) {
+      victoryCam(this, this.vic, dt); // 선수 화면: 이긴 쪽 앞으로
+      A.setListener([cam.position.x, cam.position.y, cam.position.z], me === 0 ? [1, 0, 0] : [-1, 0, 0]);
+    } else if (this.spectator) {
       // 관전(광장 경기장 거품, src/ui/plazaBubble.js): 'free'면 카메라·소리 위치는 걸어 다니는 3인칭 카메라가 정한다
       if (this.view === 'me') {
         // 관중석에 앉기: 내 자리에서 (관중석 내 캐릭터 눈높이, 1인칭)

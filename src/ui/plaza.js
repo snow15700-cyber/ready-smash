@@ -28,7 +28,7 @@ import { doEmote, emotePanelHtml } from './plazaEmote.js';
 import { createPlazaSky } from '../plazaSky.js';
 import { AI_LOOK, startAI } from './ai.js';
 import { dressHooks, openDress } from './dress.js';
-import { hud } from './hud.js';
+import { coinsHTML, hud } from './hud.js';
 import { lobbyRooms } from './lobbyList.js';
 import { TEAM_NAME, enterTable, h2hOf, leaveRoom, myId, myStreak, room, roomHooks } from './room.js';
 import { closeWindow, curScreen } from './screen.js';
@@ -494,16 +494,6 @@ function renderTables(force = false) {
   renderPanel(st);
 }
 
-// 방금 받은 코인 (경기 결과 아래)
-function coinsHTML(r) {
-  if (!account.loggedIn) return '<small>로그인하면 경기마다 코인을 모을 수 있어요</small>';
-  const c = r.coins;
-  if (!c) return r.checking ? '<small>상대 결과 확인 중…</small>' : '<small>코인 정산 중…</small>';
-  const line = (list) => list.map((i) => `${esc(i.label).replace(/^☕\s*/, ic('coffee') + ' ')}${i.coins ? ` +${i.coins}` : ''}`).join(' · ');
-  const mis = c.items.filter((i) => i.mission);
-  return `<b><i class="coin-dot"></i> +${c.total} 코인</b><small>${line(c.items.filter((i) => !i.mission))}</small>`
-    + (mis.length ? `<span class="rc-mission">${ic('target')} 미션 달성! ${line(mis)}</span>` : '');
-}
 // 내 자리 판 (탁구대에 서 있을 때만): 누가 어디 섰는지 · 준비 · 한 판 더 · 내려오기
 function renderPanel(st) {
   const el = $('pz-table');

@@ -192,9 +192,9 @@ function beginIn() {
   bub.q = 0;
   const pl = bub.r.pl;
   const n = names();
-  bub.game = new Game(world, { mySide: 0, mode: bub.r.mode, hud: quietHud, spectator: true, names: n.names, playerNames: n.per, playerTitles: n.tl, looks: [[{}, {}], [{}, {}]], send: { toss() {}, swing() {} } });
+  bub.game = new Game(world, { mySide: 0, mode: bub.r.mode, hud: quietHud, spectator: true, names: n.names, playerNames: n.per, playerTitles: n.tl, looks: [[{}, {}], [{}, {}]], code: bub.code, send: { toss() {}, swing() {} } });
   bub.game.view = 'free';
-  for (const p of pl) applyLook(world.team[p.side][p.slot], lookOf(p.id));
+  setLooks();
   world.crowd.setFirstPerson(true); // 관중석의 내 캐릭터는 숨김 (걸어 다니는 내가 나)
   view.setFrame(bub.t);
   view.setCamClamp(camClamp);
@@ -248,9 +248,13 @@ function onMembers(list) {
   if (bub.game) {
     const n = names();
     bub.game.names = n.names; bub.game.playerNames = n.per; bub.game.playerTitles = n.tl;
-    for (const p of bub.r.pl) applyLook(world.team[p.side][p.slot], lookOf(p.id));
+    setLooks();
   }
   renderBar();
+}
+// 선수 꾸미기 입히기 + 경기에도 알려 줌 (승리 포즈 = 감정표현 4칸, src/victory.js)
+function setLooks() {
+  for (const p of bub.r.pl) { const lk = lookOf(p.id); applyLook(world.team[p.side][p.slot], lk); bub.game.looks[p.side][p.slot] = lk; }
 }
 const lookOf = (id) => (id === KIM_ID ? AI_LOOK : bub.members.find((m) => m.id === id)?.look || {});
 function names() {
