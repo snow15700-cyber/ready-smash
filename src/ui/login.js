@@ -3,6 +3,7 @@ import { initAudio, playUI } from '../audio.js';
 import { LATEST_UPDATE, UPDATES } from '../updates.js';
 import { hud } from './hud.js';
 import { HOWTO_KEY, show } from './screen.js';
+import { openTutorial } from './tutorial.js';
 import { $, esc } from './state.js';
 import { runAchCheck } from './titles.js';
 import { renderMissions } from './missions.js';
@@ -38,7 +39,7 @@ export function renderMe() {
   renderFreeGacha();
 }
 
-// 로비: ⚙️ 내 계정 메뉴 (PIN 바꾸기·박자 맞추기·로그아웃), ❓ 치는 방법 창
+// 로비: ⚙️ 내 계정 메뉴 (PIN 바꾸기·박자 맞추기·로그아웃), 📖 튜토리얼 창
 $('btn-me-menu').addEventListener('click', (e) => {
   e.stopPropagation();
   playUI('click');
@@ -53,7 +54,7 @@ $('btn-sync').addEventListener('click', () => {
   $('me-menu').classList.add('hidden');
   import('../games/fishing/syncCal.js').then((m) => m.openSyncCal());
 });
-$('btn-howto').addEventListener('click', () => { playUI('click'); $('howto').classList.remove('hidden'); });
+$('btn-howto').addEventListener('click', () => { playUI('click'); openTutorial(0); }); // 📖 튜토리얼 (ui/tutorial.js)
 const closeHowto = () => {
   $('howto').classList.add('hidden');
   try { localStorage.setItem(HOWTO_KEY, '1'); } catch { /* 무시 */ }

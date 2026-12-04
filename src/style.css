@@ -1366,3 +1366,16 @@ body.is-test .lobby.plaza-on .pz-invite { top: 148px; }
 body.fishing-on #lobby > #pz-log-wrap { visibility: visible !important; opacity: 1 !important; left: 16px; bottom: 16px; } /* 낚시 중: 왼쪽 아래 (위쪽은 장르 자리·잡은 수) */
 body.fishing-on .pz-log { pointer-events: none; }
 @media (max-width: 560px) { .pz-log-wrap { display: none !important; } }
+
+/* 📖 튜토리얼 창 (ui/tutorial.js, docs/dev/tutorial.md) — 낚시 게시판처럼 위 탭 + 글 목록만 스크롤 */
+#howto .howto.tu { width: min(480px, 100%); overflow: hidden; }
+.tu-tabs { flex: none; display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.tu-tabs button { height: 34px; padding: 0 12px; border: 0; border-radius: 999px; font: 700 14px var(--font-ui, system-ui); color: #fff; background: rgba(255,255,255,.16); cursor: pointer; }
+.tu-tabs button.on { background: #2ea3e6; }
+.tu-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; }
+.tu-title { margin-top: 4px; }
+.tu-pic:empty { display: none; }
+#howto .tu-list { margin: 2px 0 4px; padding-left: 20px; line-height: 1.6; font-size: 15px; color: #fff; }
+.tu-list li { margin: 3px 0; }
+.gx .tu-list b { color: #ffd36b; }
+#howto .tu > .big { flex: none; }
