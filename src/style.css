@@ -1351,3 +1351,13 @@ body.is-test .lobby.plaza-on .pz-invite { top: 148px; }
 .lobby .pz-phrases button.pz-emo-go { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 6px; color: #fff; background: rgba(255,255,255,.14); text-align: center; }
 .lobby .pz-phrases button.pz-emo-go:hover { background: rgba(255,255,255,.22); }
 .pz-emo-msg { grid-column: 1 / -1; margin: 10px 0; text-align: center; color: rgba(255,255,255,.75); font-size: 14px; }
+
+/* 📜 광장 채팅 기록 창 (plaza/basics.md 2-2, ui/plazaLog.js): 왼쪽 아래 반투명, 안내 알약 위. 휴대폰에선 안 보임 */
+.pz-log { position: absolute; left: var(--pz-edge, 24px); bottom: calc(var(--pz-bot, 22px) + 58px); width: min(340px, 32vw); max-height: 150px; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 3px; padding: 8px 11px; border-radius: 14px; background: rgba(14,22,44,.36); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  font: 500 13px/1.35 var(--font-ui); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.35); scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.3) transparent; }
+.pz-log b { color: #ffd36b; font-weight: 700; margin-right: 6px; }
+.pz-log .news { color: rgba(196,224,255,.95); font-size: 12.5px; }
+.pz-log.empty, .lobby:not(.plaza-on) .pz-log { display: none; }
+body.fishing-on #lobby > #pz-log { visibility: visible !important; opacity: 1 !important; left: 16px; bottom: 20px; pointer-events: none; } /* 낚시 중: 왼쪽 아래 (위쪽은 장르 자리·잡은 수) */
+@media (max-width: 560px) { .pz-log { display: none !important; } }

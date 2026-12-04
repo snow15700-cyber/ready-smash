@@ -26,6 +26,7 @@ import { cleanWalk, createPlazaView, planWalk, posAt } from '../plaza.js';
 import { addons, plazaApi } from './plazaAddons.js';
 import { doEmote, emotePanelHtml } from './plazaEmote.js';
 import { CHAT_CATS, PHRASES, myPhrase, phraseHint, phraseText } from './plazaChat.js';
+import { logDebug, logNews, logSay } from './plazaLog.js';
 import { createPlazaSky } from '../plazaSky.js';
 import { AI_LOOK, startAI } from './ai.js';
 import { dressHooks, openDress } from './dress.js';
@@ -74,7 +75,8 @@ const spawn = () => {
 };
 const pz = {
   link: null, at: 0, people: new Map(), kimN: 0, kimPpl: [], myW: spawn(), full: false,
-  sayT: -9, lastSay: new Map(), pending: null, route: [], face: null, // face: 서 있을 때 바라볼 쪽 (꾸미기 창에서 카메라 쪽으로 돌아섬, 걸으면 null)
+  sayT: -9, lastSay: new Map(), seen: new Map(), gone: new Map(), away: new Map(), resOut: null, myRes: '', // seen·gone·away·resOut·myRes = 📜 기록 창(들어옴·나감·경기 결과)
+  pending: null, route: [], face: null, // face: 서 있을 때 바라볼 쪽 (꾸미기 창에서 카메라 쪽으로 돌아섬, 걸으면 null)
   sendT: 0, sendTimer: 0, infoKey: '', infoCheckT: 0, shown: false,
   list: [], states: new Map(), known: new Set(), resendT: 0, beatT: 0, // 명단(presence) · 받은 상태 'st'(id → 걷기·자리·준비) · 이미 본 id
   // 탁구대: 내 자리 {t, s, at} · 준비 · 경기 채널 코드(내가 방장이면 이걸로) · 방금 끝난 경기(결과·코인) · 경기 채널로 가는 중
@@ -130,6 +132,7 @@ function connect() {
   pz.list = [];
   pz.states.clear();
   pz.known = new Set([myId]);
+  pz.seen = new Map(); // 📜 들어옴·나감은 붙은 뒤부터
   link.track(myInfo());
   setTimeout(() => { if (pz.link === link) sendInfo(); }, 600); // 붙은 뒤 내 상태 알리기
 }
@@ -165,10 +168,49 @@ function onList(link, list) {
   const ids = new Set(list.map((m) => m?.id).filter((id) => typeof id === 'string'));
   if ([...ids].some((id) => !pz.known.has(id))) resendSoon();
   pz.known = ids.add(myId);
+  trackJoins(list);
+  if (pz.resOut) { const m = pz.resOut; pz.resOut = null; setTimeout(() => { if (pz.link === link) link.send(m); }, 1500); } // 📜 방장: 방금 끝난 경기 결과를 광장에
   // 나간 사람 상태는 2분 뒤에 버림 (명단에서 잠깐 빠졌다 돌아오는 사람은 바로 다시 보이게 — 상태 메시지는 15초마다만 다시 옴)
   const old = Date.now() - 120000;
   for (const [id, st] of pz.states) if (!ids.has(id) && st._t < old) pz.states.delete(id);
   rebuild();
+}
+// 📜 기록 창의 '들어옴·나감' (plaza/basics.md 2-2): 광장 명단(presence)이 바뀔 때
+// - 내가 막 붙은 4초 동안은 이미 있던 사람이라 안 적음 · 잠깐 끊겼다 10초 안에 돌아오면 둘 다 안 적음
+// - 탁구대에 서 있다가 빠진 사람 = 경기하러 간 것 → 나감·돌아옴 둘 다 안 적음 (경기 결과는 따로 'res')
+const LEAVE_WAIT = 10000, AWAY_KEEP = 30 * 60e3;
+function trackJoins(list) {
+  const now = Date.now(), quiet = now - pz.at < 4000;
+  const cur = new Map();
+  for (const m of list) if (m && typeof m.id === 'string' && m.id && m.id.length <= 16 && m.id !== myId) cur.set(m.id, str(m.nick, 10) || '플레이어');
+  for (const [id, nick] of cur) {
+    if (pz.seen.has(id)) continue;
+    if (pz.gone.has(id)) { clearTimeout(pz.gone.get(id)); pz.gone.delete(id); } // 잠깐 끊겼다 돌아옴
+    else if (!quiet && !pz.away.has(id)) logNews(`👋 ${nick}님이 광장에 왔어요`);
+    pz.away.delete(id);
+  }
+  for (const [id, nick] of pz.seen) {
+    if (cur.has(id) || pz.gone.has(id)) continue;
+    if (pz.states.get(id)?.seat) { pz.away.set(id, now); continue; }
+    pz.gone.set(id, setTimeout(() => { pz.gone.delete(id); logNews(`🚪 ${nick}님이 나갔어요`); }, LEAVE_WAIT));
+  }
+  for (const [id, t] of pz.away) if (now - t > AWAY_KEEP) pz.away.delete(id);
+  pz.seen = cur;
+}
+// 📜 경기 결과 한 줄: '🏓 가가님이 나나님을 이겼어요 (11:7)' · 2대2 '🏓 가가·나나 팀이 다다·라라 팀을 이겼어요'
+const resLine = (w, l, s) => (w.length > 1 ? `🏓 ${w.join('·')} 팀이 ${l.join('·')} 팀을 이겼어요 (${s[0]}:${s[1]})` : `🏓 ${w[0]}님이 ${l[0]}님을 이겼어요 (${s[0]}:${s[1]})`);
+const lastRes = new Map(); // 보낸 사람 id → 받은 때 (너무 자주 오면 무시)
+function onRes(m) {
+  const p = pz.people.get(m.id);
+  if (!p) return;
+  const names = (a) => (Array.isArray(a) && a.length >= 1 && a.length <= 2 && a.every((x) => typeof x === 'string' && x.trim() && x.length <= 10) ? a.map((x) => x.trim()) : null);
+  const w = names(m.w), l = names(m.l);
+  if (!w || !l || w.length !== l.length || !Array.isArray(m.s) || m.s.length !== 2 || !m.s.every((x) => Number.isInteger(x) && x >= 0 && x <= 99)) return;
+  const now = performance.now();
+  if (now - (lastRes.get(m.id) ?? -1e9) < 20000) return;
+  lastRes.set(m.id, now);
+  const t = resLine(w, l, m.s);
+  if (t !== pz.myRes) logNews(t); // 그 경기를 한 사람은 이미 적었음
 }
 // 받은 상태 'st' 다듬어 두기 (명단에 아직 없는 사람 것도 잠시 둔다: 메시지가 명단보다 먼저 올 수 있음)
 function onState(m) {
@@ -221,6 +263,7 @@ function onMsg(link, m) {
   if (m.k === 'st') { onState(m); return; }
   if (m.k === 'call') { onCall(m); return; }
   if (m.k === 'inv') { onInvite(m); return; }
+  if (m.k === 'res') { if (typeof m.id === 'string') onRes(m); return; }
   const ad = addons().find((a) => a.msgKind && a.msgKind === m.k);
   if (ad) { if (typeof m.id === 'string' && pz.people.has(m.id)) ad.onMsg?.(m, pz.people.get(m.id)); return; }
   if (m.k !== 'say' || typeof m.id !== 'string') return;
@@ -230,6 +273,7 @@ function onMsg(link, m) {
   if (now - (pz.lastSay.get(m.id) ?? -9) < SAY_GAP * 0.9) return; // 너무 자주 오면 무시
   pz.lastSay.set(m.id, now);
   view.say(m.id, text);
+  logSay(pz.people.get(m.id).nick, text); // 📜 기록 창
   for (const a of addons()) a.onSay?.(pz.people.get(m.id), text);
 }
 
@@ -445,6 +489,15 @@ roomHooks.onEnd = (r, why) => {
   pz.lastAct = Date.now();
   if (why === 'quit' || why === 'error') unseat();
   if (why === 'end' || why === 'gone') pz.after = r.inGame || r.result ? r : null;
+  if (why === 'end' && r.final) { // 📜 경기 결과 한 줄 (내 기록 창 + 방장이 광장에 'res' 한 번)
+    const f = r.final, ws = f.win ? f.me : 1 - f.me;
+    const w = f.names[ws].filter(Boolean).map((x) => String(x).slice(0, 10)), l = f.names[1 - ws].filter(Boolean).map((x) => String(x).slice(0, 10)), sc = [f.score[ws], f.score[1 - ws]];
+    if (w.length && w.length === l.length) {
+      pz.myRes = resLine(w, l, sc);
+      logNews(pz.myRes);
+      if (r.host) pz.resOut = { k: 'res', id: myId, w, l, s: sc };
+    }
+  }
   if (r.inGame && r.pt != null) matchWaveOut(r.pt, r.hostM?.look || null); // 경기장이 걷히고 광장으로 (plaza.md 19장 ⓑ)
   kimBye(2000); // 경기가 끝나면 김제빵은 '앗, 빵 타겠다!' 하고 돌아감 (다시 하려면 다시 부름)
   view.put(myFig());
@@ -576,6 +629,7 @@ function say(c) {
   pz.sayT = now;
   pz.link?.send(p.v ? { k: 'say', id: myId, c: +c, v: p.v } : { k: 'say', id: myId, c: +c });
   view.say(myId, p.text);
+  logSay(myNick(), p.text);
   closePhrases();
   const b = $('btn-say');
   b.disabled = true;
@@ -729,6 +783,6 @@ function rmPlace(seat) {
 }
 
 export const plazaDebug = {
-  pz, spot: onSpot, view, get sky() { return sky; }, walkTo, say, PHRASES, phraseText, fakeList: (list) => onList(pz.link, list), fakeState: (m) => onState(m), get kimN() { return pz.kimN; },
+  pz, spot: onSpot, view, get sky() { return sky; }, walkTo, say, PHRASES, phraseText, log: logDebug, fakeList: (list) => onList(pz.link, list), fakeState: (m) => onState(m), get kimN() { return pz.kimN; },
   bubble: bub, get mwave() { return matchWaveDebug(); }, seat: setSeated, call: sendCall, callKim, person: onPerson, invite: sendInvite, sit: onSeat, table: onTable, kim: onKim, ready: toggleReady, unseat, state: tableState, afk: () => { pz.lastAct -= AFK_MS + 1000; },
 };

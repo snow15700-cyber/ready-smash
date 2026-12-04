@@ -13,7 +13,8 @@ import { ACH } from '../../achievements.js';
 import { CM_COURSES, CM_COURSE_NAME, cmDevOk } from './rules.js';
 import { PARKING, toWorld } from '../../campusLayout.js';
 import { hud } from '../../ui/hud.js';
-import { esc } from '../../ui/state.js';
+import { esc, myNick } from '../../ui/state.js';
+import { logNews } from '../../ui/plazaLog.js';
 import { playUI } from '../../audio.js';
 import { plazaApi, registerAddon } from '../../ui/plazaAddons.js';
 
@@ -292,7 +293,10 @@ const coinsChanged = (r) => { try { renderMe(); } catch {} return plain(r); }; /
 // 53: 광장 모두에게 알림 (처음 클리어 · 무한모드 내 최고 기록) — 받는 쪽은 onNews
 function shareNews(r) {
   if (r?.status !== 'ok' || !CM_COURSES.includes(r.course)) return;
-  if (r.first_clear || r.rec) plazaApi.send?.({ k: 'cm', a: 'run', c: r.course, clear: r.first_clear ? 1 : 0, ...(r.rec ? { s: r.secs } : {}) });
+  if (!r.first_clear && !r.rec) return;
+  const m = { k: 'cm', a: 'run', c: r.course, clear: r.first_clear ? 1 : 0, ...(r.rec ? { s: r.secs } : {}) };
+  plazaApi.send?.(m);
+  const t = newsText(myNick(), m); if (t) logNews(t); // 📜 내 소식도 광장 기록 창에 (토스트는 다른 사람 화면에만)
 }
 window.smashCommute = {
   who,
@@ -319,10 +323,15 @@ function onNews(m, p) {
   if (now - (lastNews.get(p.id ?? p.nick) ?? -1e9) < 5000) return; // 너무 자주 오면 무시
   lastNews.set(p.id ?? p.nick, now);
   if (m.a !== 'run') return;
+  const t = newsText(p.nick, m);
+  if (t) { hud.toast(t, m.clear === 1 && m.s ? 3600 : 3200); logNews(t); } // + 📜 광장 기록 창 (plaza/basics.md 2-2)
+}
+function newsText(nick, m) {
   const name = CM_COURSE_NAME[m.c], rec = Number.isFinite(m.s) && m.s >= 60 && m.s < 3600 ? (Math.floor(m.s * 10) / 10).toFixed(1) : null;
-  if (m.clear === 1 && rec) hud.toast(`🚗 ${p.nick}님이 ${name}을 처음 클리어! ⏰ 무한모드 ${rec}초 신기록`, 3600);
-  else if (m.clear === 1) hud.toast(`🚗 ${p.nick}님이 ${name}을 처음 클리어했어요!`, 3200);
-  else if (rec) hud.toast(`⏰ ${p.nick}님 ${name} 무한모드 ${rec}초 신기록!`, 3200);
+  if (m.clear === 1 && rec) return `🚗 ${nick}님이 ${name}을 처음 클리어! ⏰ 무한모드 ${rec}초 신기록`;
+  if (m.clear === 1) return `🚗 ${nick}님이 ${name}을 처음 클리어했어요!`;
+  if (rec) return `⏰ ${nick}님 ${name} 무한모드 ${rec}초 신기록!`;
+  return null;
 }
 
 export const commuteDebug = { get roof() { return roof; }, go, open, close, get playing() { return !!cover; }, get signN() { return signN; }, get sign() { return sign; } };

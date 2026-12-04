@@ -5,7 +5,7 @@ import { tierOf } from '../physics.js';
 import { breakAt } from '../breaks.js';
 import { aiCoins } from './ai.js';
 import { crowdRoar } from './cheer.js';
-import { backToRoom, room, saveResult } from './room.js';
+import { backToRoom, playerNames, room, saveResult } from './room.js';
 import { $, esc, game } from './state.js';
 
 const GRADE_TEXT = { perfect: 'PERFECT!', good: 'GOOD', bad: 'BAD', block: 'BLOCK', miss: 'MISS' };
@@ -95,6 +95,7 @@ export const hud = {
     resultTimer = setTimeout(() => { el.classList.add('hidden'); $('hud').classList.remove('over'); clearInterval(resultTick); }, dur * 1000 - 100);
     if (room) {
       saveResult(room.mode, win, game.stats, game.achSummary(score));
+      room.final = { win, me, score: [score[0], score[1]], names: playerNames() }; // 📜 광장 기록 창 '○○님이 ○○님을 이겼어요' (ui/plaza.js onEnd)
       room.result = win ? `🏆 승리! ${score[me]} : ${score[1 - me]}` : `😢 패배 ${score[me]} : ${score[1 - me]}`;
       setTimeout(() => { if (room && room.inGame) backToRoom(); }, dur * 1000);
     }
