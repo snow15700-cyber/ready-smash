@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>특수효과 시안</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet" />
+  <style>
+    :root { --orange: #ff8a3d; --blue: #2f6fe0; --paper: #fff8ee; --ink: #2b2a33; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Jua, sans-serif; background: #f3e6cf; color: var(--ink); }
+    .wrap { display: flex; gap: 16px; padding: 16px; min-height: 100vh; }
+    .view { position: sticky; top: 16px; flex: 1 1 620px; height: calc(100vh - 32px); max-height: 760px; background: var(--paper); border-radius: 20px; box-shadow: 0 4px 0 rgba(0,0,0,0.08); overflow: hidden; display: flex; flex-direction: column; }
+    .view canvas { flex: 1; width: 100%; min-height: 0; display: block; }
+    .cap { padding: 10px 16px; display: flex; align-items: center; gap: 10px; font-size: 20px; }
+    .perf { margin-left: auto; font-size: 14px; color: #8a7f70; }
+    .btns { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 10px; }
+    button { font-family: inherit; font-size: 15px; border: 0; border-radius: 99px; padding: 6px 12px; background: #eadcc4; color: var(--ink); cursor: pointer; }
+    button.on { background: var(--orange); color: #fff; }
+    .list { flex: 0 0 380px; }
+    h2 { margin: 6px 4px 8px; font-size: 20px; }
+    .fx { background: var(--paper); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; box-shadow: 0 3px 0 rgba(0,0,0,0.07); border: 3px solid transparent; cursor: pointer; }
+    .fx.on { border-color: var(--orange); }
+    .fx .t { font-size: 17px; display: flex; gap: 8px; align-items: center; }
+    .fx .t .k { margin-left: auto; font-size: 13px; padding: 2px 9px; border-radius: 99px; background: #eadcc4; }
+    .fx.on .t .k { background: var(--orange); color: #fff; }
+    .fx .d { font-size: 13px; color: #8a7f70; margin-top: 3px; line-height: 1.4; }
+    .fx .sub { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+    .fx .sub button { font-size: 13px; padding: 3px 9px; }
+    @media (max-width: 900px) { .wrap { flex-direction: column; } .view { position: relative; flex: none; height: 480px; } .list { flex: none; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="view">
+      <canvas id="c"></canvas>
+      <div class="cap"><span id="nm">특수효과 시안</span><span class="perf" id="perf"></span></div>
+      <div class="btns">
+        <button data-k="mode" data-v="smash">💥 스매시</button><button data-k="mode" data-v="normal">🏓 보통 랠리</button>
+        <span style="width:8px"></span>
+        <button data-k="cam" data-v="side">📷 옆에서</button><button data-k="cam" data-v="game">🎮 경기 시점</button>
+        <span style="width:8px"></span>
+        <button data-k="bg" data-v="light">☀️ 밝게</button><button data-k="bg" data-v="dark">🌙 어둡게</button>
+        <span style="width:8px"></span>
+        <button id="all">전부 켜기</button><button id="none">전부 끄기</button>
+      </div>
+    </div>
+    <div class="list">
+      <h2>✨ 효과 고르기 (눌러서 켜고 끄기)</h2>
+      <div id="fxlist"></div>
+    </div>
+  </div>
+  <script type="module" src="/src/vfx-page.js"></script>
+</body>
+</html>
