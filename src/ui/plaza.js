@@ -34,6 +34,7 @@ import { coinsHTML, hud } from './hud.js';
 import { lobbyRooms } from './lobbyList.js';
 import { TEAM_NAME, enterTable, h2hOf, leaveRoom, myId, myStreak, room, roomHooks } from './room.js';
 import { closeWindow, curScreen } from './screen.js';
+import { openTutorial } from './tutorial.js'; // 📖 튜토리얼 (게시판 오른쪽 종이 → 🏓 탁구 탭)
 import { $, IS_MOBILE, MOBILE_MSG, esc, game, myNemesis, myNick, preview, world } from './state.js';
 import { BUBBLE_IN } from '../arena-plaza.js';
 import { aiWaveStart, bub, bubbleArena, bubbleClip, bubbleFrame, bubbleHooks, bubbleLeave, bubbleSeated, matchWaveDebug, matchWaveOut, rememberPlazaEnv, setSeated, stop as bubbleStop, warmWave } from './plazaBubble.js';
@@ -318,7 +319,7 @@ function onSpot(sp, at) {
     const note = boardNote(at); // 왼쪽 업데이트 · 가운데 미션 · 오른쪽 치는 방법
     walkNear(sp.front(BOARD_X[note]), () => {
       if (note === 0) $('btn-updates').click();
-      else if (note === 2) $('btn-howto').click();
+      else if (note === 2) openTutorial(1); // 종이 이름은 '치는 방법' 그대로 → 튜토리얼 🏓 탁구 탭
       else showMissions();
     });
   } else if (sp.id === 'clock') {
