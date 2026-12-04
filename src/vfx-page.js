@@ -1,4 +1,4 @@
-// 특수효과 시안 (vfx.html): threejs-game-skills의 효과 도구(src/vfx/)를 탁구대 위에서 시험해 보는 페이지.
+// 특수효과 도구 시안 (vfx-kit.html): threejs-game-skills의 효과 도구(src/vfx/)를 탁구대 위에서 시험해 보는 페이지.
 // 게임 본체와는 상관없음(저장·네트워크 없음). 효과는 모두 '보기만' — 공 궤적은 이 페이지 안의 가짜 랠리.
 // 주소 옵션: ?fx=ribbon,ring (켤 효과), &mode=normal, &cam=game, &bg=dark
 import * as THREE from 'three';

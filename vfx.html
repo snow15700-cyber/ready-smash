@@ -3,54 +3,73 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>특수효과 시안</title>
+  <title>특수효과 비교 — 지금 vs 바꾼 것</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet" />
   <style>
     :root { --orange: #ff8a3d; --blue: #2f6fe0; --paper: #fff8ee; --ink: #2b2a33; }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: Jua, sans-serif; background: #f3e6cf; color: var(--ink); }
-    .wrap { display: flex; gap: 16px; padding: 16px; min-height: 100vh; }
-    .view { position: sticky; top: 16px; flex: 1 1 620px; height: calc(100vh - 32px); max-height: 760px; background: var(--paper); border-radius: 20px; box-shadow: 0 4px 0 rgba(0,0,0,0.08); overflow: hidden; display: flex; flex-direction: column; }
-    .view canvas { flex: 1; width: 100%; min-height: 0; display: block; }
-    .cap { padding: 10px 16px; display: flex; align-items: center; gap: 10px; font-size: 20px; }
-    .perf { margin-left: auto; font-size: 14px; color: #8a7f70; }
-    .btns { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 10px; }
+    .top { display: flex; align-items: center; gap: 12px; padding: 12px 16px 4px; flex-wrap: wrap; }
+    .top h1 { margin: 0; font-size: 22px; font-weight: normal; }
+    .top .fps { margin-left: auto; font-size: 16px; background: var(--paper); border-radius: 99px; padding: 4px 14px; }
+    .pair { display: flex; gap: 12px; padding: 8px 16px; }
+    .side { flex: 1 1 0; min-width: 0; background: var(--paper); border-radius: 20px; box-shadow: 0 4px 0 rgba(0,0,0,0.08); overflow: hidden; display: flex; flex-direction: column; border: 4px solid transparent; }
+    .side.new { border-color: var(--orange); }
+    .side canvas { width: 100%; height: min(52vh, 520px); display: block; }
+    .side.off canvas { opacity: 0.25; }
+    .cap { padding: 8px 14px; display: flex; align-items: center; gap: 10px; font-size: 19px; }
+    .cap .perf { margin-left: auto; font-size: 14px; color: #8a7f70; text-align: right; }
+    .rows { padding: 4px 16px 16px; display: flex; flex-direction: column; gap: 8px; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .row .lb { width: 112px; font-size: 15px; color: #8a7f70; }
     button { font-family: inherit; font-size: 15px; border: 0; border-radius: 99px; padding: 6px 12px; background: #eadcc4; color: var(--ink); cursor: pointer; }
     button.on { background: var(--orange); color: #fff; }
-    .list { flex: 0 0 380px; }
-    h2 { margin: 6px 4px 8px; font-size: 20px; }
-    .fx { background: var(--paper); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; box-shadow: 0 3px 0 rgba(0,0,0,0.07); border: 3px solid transparent; cursor: pointer; }
-    .fx.on { border-color: var(--orange); }
-    .fx .t { font-size: 17px; display: flex; gap: 8px; align-items: center; }
-    .fx .t .k { margin-left: auto; font-size: 13px; padding: 2px 9px; border-radius: 99px; background: #eadcc4; }
-    .fx.on .t .k { background: var(--orange); color: #fff; }
-    .fx .d { font-size: 13px; color: #8a7f70; margin-top: 3px; line-height: 1.4; }
-    .fx .sub { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-    .fx .sub button { font-size: 13px; padding: 3px 9px; }
-    @media (max-width: 900px) { .wrap { flex-direction: column; } .view { position: relative; flex: none; height: 480px; } .list { flex: none; } }
+    .note { font-size: 14px; color: #8a7f70; line-height: 1.5; padding: 0 16px 20px; }
+    @media (max-width: 800px) { .pair { flex-direction: column; } .side canvas { height: 36vh; } .row .lb { width: 100%; } }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <div class="view">
-      <canvas id="c"></canvas>
-      <div class="cap"><span id="nm">특수효과 시안</span><span class="perf" id="perf"></span></div>
-      <div class="btns">
-        <button data-k="mode" data-v="smash">💥 스매시</button><button data-k="mode" data-v="normal">🏓 보통 랠리</button>
-        <span style="width:8px"></span>
-        <button data-k="cam" data-v="side">📷 옆에서</button><button data-k="cam" data-v="game">🎮 경기 시점</button>
-        <span style="width:8px"></span>
-        <button data-k="bg" data-v="light">☀️ 밝게</button><button data-k="bg" data-v="dark">🌙 어둡게</button>
-        <span style="width:8px"></span>
-        <button id="all">전부 켜기</button><button id="none">전부 끄기</button>
-      </div>
+  <div class="top">
+    <h1>✨ 특수효과 비교 — 1단계 (공 꼬리 + 퍼지는 고리)</h1>
+    <span class="fps" id="fps"></span>
+  </div>
+  <div class="pair">
+    <div class="side old" id="sideOld"><canvas id="cOld"></canvas><div class="cap">지금<span class="perf" id="pOld"></span></div></div>
+    <div class="side new" id="sideNew"><canvas id="cNew"></canvas><div class="cap">바꾼 것<span class="perf" id="pNew"></span></div></div>
+  </div>
+  <div class="rows">
+    <div class="row"><span class="lb">장면</span>
+      <button data-k="scene" data-v="trail">🏓 공 꼬리만</button>
+      <button data-k="scene" data-v="guitar">🎸 기타 채</button>
+      <button data-k="scene" data-v="mouse">🖱️ 마우스 채</button>
+      <button data-k="scene" data-v="hammer">🔨 뿅망치 채</button>
+      <button data-k="scene" data-v="asteroid">☄️ 소행성 공</button>
+      <button data-k="scene" data-v="sun">☀️ 미니 태양 공</button>
+      <button data-k="scene" data-v="egg">🥚 알 깨짐</button>
     </div>
-    <div class="list">
-      <h2>✨ 효과 고르기 (눌러서 켜고 끄기)</h2>
-      <div id="fxlist"></div>
+    <div class="row"><span class="lb">공</span>
+      <button data-k="mode" data-v="normal">🏓 보통 랠리</button><button data-k="mode" data-v="smash">💥 스매시</button>
+      <span style="width:8px"></span>
+      <button data-k="speed" data-v="1">▶ 보통 빠르기</button><button data-k="speed" data-v="0.25">🐢 느리게(¼)</button>
+    </div>
+    <div class="row"><span class="lb">보기</span>
+      <button data-k="cam" data-v="game">🎮 경기 시점</button><button data-k="cam" data-v="side">📷 옆에서</button><button data-k="cam" data-v="far">🔭 건너편 시점</button><button data-k="cam" data-v="near">🔍 가까이</button>
+      <span style="width:8px"></span>
+      <button data-k="bg" data-v="light">☀️ 밝게</button><button data-k="bg" data-v="dark">🌙 어둡게</button>
+    </div>
+    <div class="row"><span class="lb">공중 고리<br><small>(탁구채로 칠 때)</small></span>
+      <button data-k="air" data-v="stand">🎯 공 나가는 쪽 보고 서기</button><button data-k="air" data-v="air">🪽 친 높이에 눕기</button><button data-k="air" data-v="floor">⬇️ 땅바닥에 눕기</button>
+    </div>
+    <div class="row"><span class="lb">무게 재기</span>
+      <button data-k="draw" data-v="both">둘 다 그리기</button><button data-k="draw" data-v="old">지금만</button><button data-k="draw" data-v="new">바꾼 것만</button>
     </div>
   </div>
-  <script type="module" src="/src/vfx-page.js"></script>
+  <div class="note">
+    · 두 화면은 같은 공 길을 같은 순간에 보여 줍니다. 퍼지는 고리는 그 장면에서만 나옵니다(기타·뿅망치는 퍼펙트 때, 미니 태양은 스매시 때).<br />
+    · '그리기 N번'은 그 화면 한 장을 그리는 데 그래픽 카드에 시킨 횟수(적을수록 가벼움), 'ms'는 그 화면을 준비하는 데 든 시간입니다. fps는 두 화면을 합친 값이라, 한쪽 무게만 보려면 '무게 재기'에서 하나만 고르세요.<br />
+    · 전설 공의 꼬리(불꽃·운석)와 탁구대 자국은 다음 단계(B·D)라 두 화면 모두 지금 그대로입니다.
+  </div>
+  <script type="module" src="/src/vfx-compare.js"></script>
 </body>
 </html>

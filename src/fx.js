@@ -207,7 +207,10 @@ const HITS = {
 };
 const LEVEL = { perfect: 2, good: 1 };
 
-export function createFx(scene, max = 120) {
+// opts.ground = { rings: createGroundRings(scene) (src/vfx/groundRing.js), at(pos) → { p: [x, 바닥 y, z], stand: 서서 퍼지나 } }:
+//   주면 'ring'(서 있는 동그라미)을 탁구대·땅에 누워 퍼지는 고리 + 바닥 빛으로 바꿔 그린다 (docs/dev/vfx.md 3장 C)
+export function createFx(scene, max = 120, opts = {}) {
+  const ground = opts.ground || null;
   const pool = [];
   let next = 0;
   let alive = 0;
@@ -236,6 +239,12 @@ export function createFx(scene, max = 120) {
       const fn = typeof kind === 'function' ? kind : HITS[kind];
       if (!fn || !pos) return;
       const emit = (o) => {
+        if (ground && o.tex === 'ring') { // 그림 지름 × 56/128 = 동그라미 반지름인데, 누우면 납작해 보여 조금 크게(× 0.5)
+          const g = ground.at(pos);
+          ground.rings.spawn(g.p, { stand: g.stand, color: pick(o.color), r: (o.size || 0.04) * (o.grow ?? 1) * 0.5, life: (o.life || 0.6) * 1.3, wait: o.wait || 0, alpha: o.alpha ?? 1 });
+          alive = 1;
+          return;
+        }
         for (let i = 0; i < (o.n || 1); i++) {
           const p = get();
           const sp = (o.speed || 0) * rnd(0.45, 1), a = rnd(0, Math.PI * 2);
@@ -265,6 +274,7 @@ export function createFx(scene, max = 120) {
       alive = 1;
     },
     update(dt) {
+      ground?.rings.update(dt);
       if (!alive) return;
       alive = 0;
       for (const p of pool) {
