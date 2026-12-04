@@ -38,7 +38,7 @@ function build() {
   const box = new THREE.Box3(), hit = new THREE.Vector3();
   plazaApi.view.addPicker((ray) => {
     let best = null;
-    for (const c of cats) {
+    for (const c of myFollow ? [...cats, myFollow] : cats) { // 데리고 다니는 내 고양이도 누를 수 있게
       if (!c.g.visible) continue;
       const p = c.g.position;
       box.min.set(p.x - 0.5, p.y, p.z - 0.5); box.max.set(p.x + 0.5, p.y + 0.85, p.z + 0.5);
@@ -418,6 +418,12 @@ const tmpV = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), UP = new THREE.
 // 한 마리 움직이기. own = { x, z, yaw(캐릭터), moving, fish(낚시 자리|null), vis }
 function stepFollower(f, own, h, t, dt) {
   const gy = (x, z) => heightAt(x, z) || 0;
+  if (f.mode === 'greet' && !f.cur) { // ♥4 마중 시작: 화면 안쪽(카메라 반대편) 7m에서 달려옴 — 들어오자마자 보이게
+    if (!own.vis) { f.g.visible = false; return; } // 내 캐릭터가 아직 안 나타남 → 기다림
+    tmpV.copy(world.camera.position); plazaApi.view.root.worldToLocal(tmpV);
+    let ax = own.x - tmpV.x, az = own.z - tmpV.z; const L = Math.hypot(ax, az) || 1; ax /= L; az /= L;
+    f.cur = { x: own.x + ax * 7, z: own.z + az * 7 };
+  }
   if (!f.cur || Math.hypot(f.cur.x - own.x, f.cur.z - own.z) > 25) f.cur = { x: own.x + 0.6, z: own.z + 0.6 };
   f.idleT = own.moving ? 0 : f.idleT + dt;
   f.walkT = own.moving ? f.walkT + dt : 0;
@@ -433,8 +439,9 @@ function stepFollower(f, own, h, t, dt) {
   } else if (f.mode === 'greet') { // ♥4 로그인 마중: 꼬리 세우고 달려옴 → 💕 비비기
     pose = 'walk'; tailUp = true;
     if (d > 0.5) { const s = Math.min(d - 0.45, 4 * dt); f.cur.x += (dx / d) * s; f.cur.z += (dz / d) * s; f.wantYaw = Math.atan2(dx, dz); }
-    else { if (!f.t0) { f.t0 = t; meow(f.id); loveTex ||= textTex('💕', '#ff5f8f'); floatSprite(loveTex, new THREE.Vector3(f.cur.x, y + 0.75, f.cur.z), 1.4, 0.5, 0.4); }
-      const a = (t - f.t0) * 1.6 + Math.atan2(-dx, -dz); f.cur.x = own.x + Math.sin(a) * 0.42; f.cur.z = own.z + Math.cos(a) * 0.42; f.wantYaw = a + Math.PI / 2;
+    else { if (!f.t0) { f.t0 = t; f.a0 = Math.atan2(-dx, -dz); meow(f.id); loveTex ||= textTex('💕', '#ff5f8f'); floatSprite(loveTex, new THREE.Vector3(f.cur.x, y + 0.75, f.cur.z), 1.4, 0.5, 0.4); }
+      const a = (t - f.t0) * 1.6 + f.a0; // 처음 닿은 자리부터 천천히 (예전엔 매 프레임 각도가 더해져 아주 빠르게 돌았음)
+      f.cur.x = own.x + Math.sin(a) * 0.42; f.cur.z = own.z + Math.cos(a) * 0.42; f.wantYaw = a + Math.PI / 2;
       if (t - f.t0 > 3) f.mode = 'follow'; }
     y = gy(f.cur.x, f.cur.z);
   } else if (f.mode === 'shoulder' || f.jump) { // ♥5 어깨 위 (뛰어오르기 0.45초)
@@ -475,6 +482,18 @@ function stepFollower(f, own, h, t, dt) {
   fx.tailUp = tailUp;
   if (own.vis) f.m.userData.anim(t + f.m.id, pose);
 }
+// 말풍선에서 밥 주기·쓰다듬기 하는 동안 데리고 다니는 고양이는 그 자리에 앉아 나를 봄 (배회 고양이의 'pet'·먹기와 같은 몸짓)
+function holdFollower(f, p, t) {
+  const eating = t - (f.eatT ?? -9) < 2.6, pet = petting?.c === f;
+  if ((!eating && !pet) || !f.cur || f.mode === 'shoulder' || f.jump) return false;
+  const want = Math.atan2(p[0] - f.cur.x, p[1] - f.cur.z);
+  let dy = want - f.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); f.yaw += dy * 0.15; f.g.rotation.y = f.yaw;
+  const k = pet && petting.t0 != null ? t - petting.t0 : -1;
+  f.g.visible = true; f.g.position.set(f.cur.x, heightAt(f.cur.x, f.cur.z) || 0, f.cur.z);
+  f.m.userData.fx.tailUp = false;
+  f.m.userData.anim(t + f.m.id, eating ? 'nod' : k > PET.reach * 0.6 && k < PET.end + 0.2 ? 'pet' : 'sit');
+  return true;
+}
 function syncWear(f, o) { const k = Object.keys(o || {}).sort().join(); if (f.wearKey !== k) { f.wearKey = k; setCatWear(f.m, o || {}); } }
 function followFrame(t, dt, p, sp) {
   const figs = plazaApi.view.figs, myId = plazaApi.myId();
@@ -485,7 +504,7 @@ function followFrame(t, dt, p, sp) {
     dropFollower(myFollow); myFollow = st ? makeFollower(st.c) : null;
     if (myFollow) {
       // ♥4: 이번에 로그인해서 처음 나타나면 선착장 쪽(동쪽 계단 위)에서 뛰어옴
-      if (st.h >= 4 && greetFor !== account.player?.id) { myFollow.cur = { x: 20, z: 37.5 }; myFollow.mode = 'greet'; }
+      if (st.h >= 4 && greetFor !== account.player?.id) myFollow.mode = 'greet'; // 시작 자리는 stepFollower가 (내 캐릭터가 보일 때)
       greetFor = account.player?.id;
     }
   }
@@ -494,7 +513,7 @@ function followFrame(t, dt, p, sp) {
     syncWear(myFollow, st.o);
     const moving = !!me && me.last && Math.hypot(me.disp[0] - me.last[0], me.disp[1] - me.last[1]) > 0.002;
     if (me?.disp) me.last = [me.disp[0], me.disp[1]];
-    stepFollower(myFollow, { x: p[0], z: p[1], yaw: me?.yaw || 0, moving, fish: sp, vis: !!sp || !!me?.c.group.visible }, st.h, t, dt);
+    if (!holdFollower(myFollow, p, t)) stepFollower(myFollow, { x: p[0], z: p[1], yaw: me?.yaw || 0, moving, fish: sp, vis: !!sp || !!me?.c.group.visible }, st.h, t, dt);
   }
   // 다른 사람들
   const seen = new Set();
