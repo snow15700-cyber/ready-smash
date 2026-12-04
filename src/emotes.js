@@ -656,6 +656,10 @@ export function emoteSfx(id, a0, a1) {
 // ── 캐릭터에 감정표현 걸기. handScale = 감정표현 동안 손 크기 배수(시안에서 비교). 돌려줌 { tick(t, k, dip), clear() }
 export function playEmote(char, id, { handScale = 1, run = 2 } = {}) { // run = 달려오는 거리(m, 17 SIUUUUUU)
   const def = EMOTES[id], body = char.body, h = char.hands;
+  // 팔 있는 옷(곰 인형탈·곰젤리·병아리·펭귄): 손 없이 몸 동작만 + 포즈 순간·효과음 박자마다 옷이 '짠!' 반응(char.cheerT, outfits.js) — 사용자 확정 12/4
+  const own = !!h.own;
+  let cheered = false, sPrev = -1;
+  const cheer = () => { char.cheerT = (char.cheerT || 0) + 1; };
   char.group.updateMatrixWorld(true);
   // 시작 자리: 지금 손 자리(몸 기준)
   const L0 = h.off.parent === body ? h.off.position.clone() : V(-0.27, 0.8, -0.1);
@@ -740,12 +744,18 @@ export function playEmote(char, id, { handScale = 1, run = 2 } = {}) { // run = 
     if (def.paddle === 'spin') h.paddle.visible = save.pad && !(on && k > 0.15); // 탁구채만 손끝 위로 (쥔 손은 가리키는 손으로)
     if (dip) { body.scale.set(1 + 0.03 * dip, 1 - 0.05 * dip, 1 + 0.03 * dip); }
     def.pose(c, k, t);
-    for (const s of [c.L, c.R]) if (s) for (const g of s.all) g.visible = on && g === s.g; /* 팔 있는 옷(곰 등)도 감정표현 손은 보임 — 정할 것(emotes.md) */
+    for (const s of [c.L, c.R]) if (s) for (const g of s.all) g.visible = on && g === s.g && !own; // 팔 있는 옷은 손 없음 (탁구채 두 개는 탁구채만 공중에)
+    if (own) {
+      if (k >= 0.95 && !cheered) { cheered = true; cheer(); } // 포즈에 닿는 순간
+      if (k < 0.05) cheered = false; // 시안 반복 재생
+      if (a < sPrev - 0.001) sPrev = -1;
+      if (def.sfx && on) { for (const [s] of def.sfx) if (s > 0.05 && s > sPrev && s <= a) cheer(); sPrev = a; } // 고급·전설: 효과음 박자마다
+    }
     if (arms && c.elbow) {
       const r = (def.armR ?? 0.018) * clamp01(k * 1.5); // 막대기 팔 굵기 1.8cm (12/3 사용자: 조금 더 두껍게) · 근육 팔 2.2cm
       [c.L, c.R].forEach((s, i) => {
         const sh = V(i ? 0.15 : -0.15, 0.84, 0), w = c.armW?.[i] ?? 1;
-        arms[i].set(sh, sh.clone().lerp(c.elbow[i], clamp01(k)), s.g.position, r * w > 0.001 ? r * w : 0, (c.bulge?.[i] ?? 0) * clamp01(k));
+        arms[i].set(sh, sh.clone().lerp(c.elbow[i], clamp01(k)), s.g.position, !own && r * w > 0.001 ? r * w : 0, (c.bulge?.[i] ?? 0) * clamp01(k));
       });
     }
   };

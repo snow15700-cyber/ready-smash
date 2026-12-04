@@ -68,6 +68,7 @@ export function makeHands(char) {
     setShown(v) { shown = v; upd(); },
     // 팔·날개가 있는 옷(곰 인형탈·곰젤리·병아리·펭귄)이면 숨김 (사용자 확정 12/1)
     setOwnArms(v) { own = v; upd(); },
+    get own() { return own; }, // 감정표현: 팔 있는 옷이면 손 없이 몸 동작 + 옷 반응(emotes.md)
     // 반대 손을 물건 그룹에 붙이기 (물건이 입으로 가면 손도 같이)
     holdIn(group, x, y, z) { group.add(off); off.position.set(x, y, z); api.holding = group; },
     release() { if (api.holding) { char.body.add(off); api.holding = null; } off.position.copy(api.rest); },

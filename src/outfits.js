@@ -316,6 +316,11 @@ function swingWatch(char) {
   let last = char.swingT;
   return () => { const hit = char.swingT !== last && char.swingT > 0; last = char.swingT; return hit; };
 }
+// 😀 감정표현 '짠!' 순간 (팔 있는 옷이 손 대신 반응, emotes.js가 char.cheerT를 올림)
+function cheerWatch(char) {
+  let last = char.cheerT || 0;
+  return () => { const c = (char.cheerT || 0) !== last; last = char.cheerT || 0; return c; };
+}
 // 캐릭터가 움직이는 속도 (월드 기준, m/s)
 function motionWatch(char) {
   const prev = new THREE.Vector3(), cur = new THREE.Vector3(), v = new THREE.Vector3();
@@ -969,7 +974,7 @@ BUILD.banana = (root) => {
 };
 
 // 펭귄: 검정 몸 + 흰 배 + 날개 + 노란 발
-BUILD.penguin = (root) => {
+BUILD.penguin = (root, char) => {
   skin(root, (g) => {
     band(g, BY0, BY1, '#25262e');
     g.fillStyle = '#fbfaf5';
@@ -982,11 +987,16 @@ BUILD.penguin = (root) => {
     g.strokeStyle = 'rgba(0,0,0,0.05)'; g.lineWidth = 2;
     for (let y = 0.15; y < 0.85; y += 0.04) { g.beginPath(); g.arc(FX, py(y), M(0.04), 0.3, Math.PI - 0.3); g.stroke(); }
   }, (t) => phong('#ffffff', { map: t, shininess: 20, specular: '#333' }));
-  // 날개 (팔락 각도)
+  // 날개 (팔락 각도) — 어깨(위 끝)를 축으로 묶음: 감정표현 때 파닥
+  const flippers = [];
   for (const s of [-1, 1]) {
-    const w = mesh(new THREE.SphereGeometry(0.1, 16, 12), phong('#25262e', { shininess: 20 }), s * 0.18, 0.55, 0.01, root);
+    const pv = new THREE.Group();
+    pv.position.set(s * 0.14, 0.69, 0.01);
+    root.add(pv);
+    const w = mesh(new THREE.SphereGeometry(0.1, 16, 12), phong('#25262e', { shininess: 20 }), s * 0.04, -0.14, 0, pv);
     w.scale.set(0.22, 1.5, 0.6);
     w.rotation.z = s * 0.28;
+    flippers.push(pv);
   }
   // 꼬리
   const tail = mesh(new THREE.ConeGeometry(0.05, 0.1, 10), lam('#25262e'), 0, 0.1, 0.18, root);
@@ -1002,6 +1012,16 @@ BUILD.penguin = (root) => {
     b.rotation.set(0, 0, s * Math.PI / 2);
   }
   mesh(new THREE.SphereGeometry(0.012, 8, 6), lam('#b8242c'), 0, 0.93, -0.17, root);
+  // 😀 감정표현 '짠!': 양 날개를 옆으로 펴고 파닥파닥 → 천천히 내림 + 꼬리 살랑 (평소엔 가만히)
+  const cheer = cheerWatch(char);
+  let fl = 0;
+  return (t, dt) => {
+    if (cheer()) fl = 1;
+    fl = Math.max(0, fl - dt * 1.1);
+    const up = Math.min(1, fl * 2.2); // 펴는 정도 (처음엔 쭉 폈다가 끝에 내려옴)
+    flippers.forEach((pv, i) => { pv.rotation.z = (i ? 1 : -1) * (up * 0.95 + Math.abs(Math.sin(t * 22 + i)) * fl * 0.45); });
+    tail.rotation.z = Math.sin(t * 14) * fl * 0.5;
+  };
 };
 
 // 하와이안 셔츠 + 꽃목걸이(레이)
@@ -1252,10 +1272,10 @@ function chick(root, char, headless) {
   }
   // 테두리 크기는 모양을 다 잡은 뒤(scale 바꾼 뒤) 맞춘다
   shape.traverse((m) => { const o = m.userData.line; if (o) o.scale.copy(m.scale).multiplyScalar(o.userData.k); });
-  const hit = swingWatch(char);
+  const hit = swingWatch(char), cheer = cheerWatch(char); // 😀 감정표현 '짠!'도 칠 때와 같은 반응
   let flap = 0, hop = 0, hopV = 0;
   return (t, dt) => {
-    if (hit()) { flap = 1; hopV += 2.4; }
+    if (hit() || cheer()) { flap = 1; hopV += 2.4; }
     flap = Math.max(0, flap - dt * 2.5);
     hopV += (-hop * 120 - hopV * 9) * dt;
     hop += hopV * dt;
@@ -1276,7 +1296,7 @@ const OWN_ARMS = new Set(['bear', 'gummy', 'chick', 'penguin']);
 const HAT_AT = { chick: { y: 0.94, s: 1.45, sy: 1.05 } };
 
 // 곰젤리: 반투명 빨간 젤리 곰 몸 (배·팔·다리), 설탕 반짝
-BUILD.gummy = (root) => {
+BUILD.gummy = (root, char) => {
   const jelly = phong('#ff3d5a', { shininess: 120, specular: '#ffffff', emissive: '#6a0010', emissiveIntensity: 0.4, transparent: true, opacity: 0.78 });
   jelly.userData.baseOp = 0.78;
   const core = lam('#ff8a9a', { emissive: '#a01a30', emissiveIntensity: 0.25 });
@@ -1289,10 +1309,15 @@ BUILD.gummy = (root) => {
   // 배 볼록
   const belly = mesh(new THREE.SphereGeometry(0.13, 20, 14), jelly, 0, 0.42, -0.12, root);
   belly.scale.set(1, 1.1, 0.6);
-  // 팔 (위로 살짝 들고 있음)
+  // 팔 (위로 살짝 들고 있음) — 어깨(안쪽 끝)를 축으로 묶음: 감정표현 때 번쩍
+  const arms = [];
   for (const s of [-1, 1]) {
-    const a = mesh(new THREE.CapsuleGeometry(0.06, 0.12, 6, 12), jelly, s * 0.23, 0.68, -0.02, root);
+    const pv = new THREE.Group();
+    pv.position.set(s * 0.14, 0.61, -0.02);
+    root.add(pv);
+    const a = mesh(new THREE.CapsuleGeometry(0.06, 0.12, 6, 12), jelly, s * 0.09, 0.07, 0, pv);
     a.rotation.z = s * -0.9;
+    arms.push(pv);
   }
   // 다리 (앞으로 쭉)
   for (const s of [-1, 1]) {
@@ -1308,6 +1333,22 @@ BUILD.gummy = (root) => {
     sg.rotation.set(r() * 3, r() * 3, 0);
     sg.castShadow = false;
   }
+  // 😀 감정표현 '짠!': 두 팔 번쩍(머리 위로) 흔들흔들 → 천천히 내림 + 젤리 몸이 말랑 출렁 (평소엔 가만히)
+  const cheer = cheerWatch(char);
+  let up = 0, wob = 0, wobV = 0;
+  return (t, dt) => {
+    if (cheer()) { up = 1; wobV -= 5; }
+    up = Math.max(0, up - dt * 1.0);
+    wobV += (-wob * 110 - wobV * 6) * dt;
+    wob += wobV * dt;
+    const k = Math.min(1, up * 2.5);
+    arms.forEach((pv, i) => { // 어깨가 몸 밖·위로 나오며 팔이 거의 위로 (그냥 돌리면 몸속에 파묻힘)
+      const sd = i ? 1 : -1;
+      pv.position.set(sd * (0.14 + 0.08 * k), 0.61 + 0.1 * k, -0.02);
+      pv.rotation.z = sd * (k * 0.6 + Math.sin(t * 12 + i * Math.PI) * up * 0.15);
+    });
+    root.scale.set(1 - wob * 0.12, 1, 1 - wob * 0.12);
+  };
 };
 
 // 마카롱: 분홍·민트·라벤더 마카롱 세 개가 층층이
@@ -2102,7 +2143,7 @@ BUILD.bear = (root, char) => {
     tl.rotation.z = sd * 0.35;
   }
   mesh(new THREE.SphereGeometry(0.016, 10, 8), phong('#e8456f', { shininess: 80 }), 0, 0.002, -0.006, bow);
-  const hit = swingWatch(char), motion = motionWatch(char);
+  const hit = swingWatch(char), motion = motionWatch(char), cheer = cheerWatch(char); // 😀 감정표현 '짠!'도 칠 때와 같은 반응
   const hearts = particles(root, 'heart', 24, false);
   const rr = rng(8);
   let sq = 0, sqV = 0, idle = 1.5, jig = 0, jigV = 0, lastSp = 0;
@@ -2111,7 +2152,7 @@ BUILD.bear = (root, char) => {
     for (let i = 0; i < 5; i++) hearts.spawn(V((rr() - 0.5) * 0.3, 0.9 + rr() * 0.2, -0.1 + (rr() - 0.5) * 0.2), V((rr() - 0.5) * 0.4, 0.5 + rr() * 0.4, (rr() - 0.5) * 0.3), 1.1, 0.06 + rr() * 0.04);
   };
   return (t, dt) => {
-    if (hit()) { sqV -= 6; puff(); }
+    if (hit() || cheer()) { sqV -= 6; puff(); }
     sqV += (-sq * 90 - sqV * 7) * dt;
     sq += sqV * dt;
     // 걸을 때 출렁 (속도가 바뀌면 옆으로 말랑)
