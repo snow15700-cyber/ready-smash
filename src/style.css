@@ -1326,3 +1326,15 @@ body.is-test .lobby.plaza-on .pz-invite { top: 148px; }
 #btn-test-emotes { margin-top: 8px; }
 .sw.emote { font-weight: 800; color: #fff; background: rgba(255,255,255,.18); }
 .card .corner.num { font-weight: 800; font-size: 12px; }
+/* 😀 광장 말하기 창: 💬 말 / 😀 감정표현 칸 (emotes.md 3단계) */
+.pz-say-tabs { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px; border-radius: 12px; background: rgba(0,0,0,.25); }
+.lobby .pz-say-tabs button { font: 700 14px var(--font-ui); color: rgba(255,255,255,.75); background: transparent; box-shadow: none; border-radius: 9px; padding: 7px 4px; text-align: center; }
+.lobby .pz-say-tabs button.on { color: #2b2a33; background: #fff; }
+.lobby .pz-phrases button.pz-emo { display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 6px; min-height: 58px; }
+.pz-emo .sw.img { width: 46px; height: 46px; }
+.lobby .pz-phrases button.pz-emo.g-rare { box-shadow: inset 0 0 0 2px rgba(155,93,229,.55); }
+.lobby .pz-phrases button.pz-emo.g-legend { box-shadow: inset 0 0 0 2px rgba(240,176,30,.8); background: #fff6dc; }
+.lobby .pz-phrases button.pz-emo.empty { justify-content: center; color: rgba(255,255,255,.45); background: rgba(255,255,255,.08); }
+.lobby .pz-phrases button.pz-emo-go { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 6px; color: #fff; background: rgba(255,255,255,.14); text-align: center; }
+.lobby .pz-phrases button.pz-emo-go:hover { background: rgba(255,255,255,.22); }
+.pz-emo-msg { grid-column: 1 / -1; margin: 10px 0; text-align: center; color: rgba(255,255,255,.75); font-size: 14px; }

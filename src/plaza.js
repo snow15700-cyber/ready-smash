@@ -311,7 +311,7 @@ export function createPlazaView(world, handlers) {
   // 지우기: 모양뿐 아니라 이름표·말풍선·옷 재질·그림도 그래픽 카드에서 내린다 (예전엔 남아서 오래 있으면 쌓였음 — optimization.md 프레임 드랍 5)
   // 다른 사람·김제빵 등 광장에서 아직 쓰는 것과 같이 쓰는 그림(shared)은 그대로
   const drop = (id, f) => {
-    if (f.emo?.play) { f.emo.play.clear(); f.emo = null; }
+    stopEmote(f);
     root.remove(f.c.group);
     figs.delete(id);
     parked.delete(id);
@@ -371,9 +371,10 @@ export function createPlazaView(world, handlers) {
   // 😀 감정표현 (emotes.md): 준비 → 포즈(일반은 EMOTE_HOLD초 유지, 고급·전설은 정해진 길이) → 돌아오기, 한 번 하고 끝
   // 걷기 흔들기 다음에 불러서 몸 자세를 감정표현이 덮어씀. sound: 고급·전설 효과음(내 것만)
   const EMOTE_HOLD = 1.6;
+  function stopEmote(f) { if (f.emo?.play) f.emo.play.clear(); f.emo = null; }
   function tickEmote(f, now) {
     const e = f.emo;
-    if (!e.play) { e.play = playEmote(f.c, e.id); e.t0 = now; e.a = 0; }
+    if (!e.play) { e.play = playEmote(f.c, e.id); e.a = 0; }
     const c = emoteCurve(e.id, now - e.t0, EMOTE_HOLD);
     e.play.tick(now, c.k, c.dip, c.a);
     if (e.sound) for (const k of emoteSfx(e.id, e.a, c.a)) playEmoteSfx(k);
@@ -598,12 +599,14 @@ export function createPlazaView(world, handlers) {
     remove(id) { const f = figs.get(id) || parked.get(id)?.f; if (f) drop(id, f); },
     clear() { for (const [id, f] of figs) drop(id, f); for (const [id, pk] of parked) drop(id, pk.f); },
     // 😀 감정표현 시작(emoteId) / 멈춤(null). 하는 중이면 처음부터 다시
-    emote(id, emoteId, { sound = false } = {}) {
+    emote(id, emoteId, { sound = false, faceCam = false } = {}) {
       const f = figs.get(id);
       if (!f) return;
-      if (f.emo?.play) f.emo.play.clear();
-      f.emo = emoteId ? { id: emoteId, sound, play: null } : null;
+      stopEmote(f);
+      // faceCam: 내 캐릭터가 하는 동안 카메라 쪽으로 돌아섬 (광장은 카메라가 내 뒤라 — 내 화면에서만)
+      if (emoteId) f.emo = { id: emoteId, sound, faceCam, play: null, t0: performance.now() / 1000 };
     },
+    emoting(id) { return !!figs.get(id)?.emo; },
     // 머리 위 말풍선 (약 3초)
     say(id, text) {
       const f = figs.get(id);
@@ -715,8 +718,9 @@ export function createPlazaView(world, handlers) {
           }
           f.phase += dt * 11;
         }
-        else if (f.face != null) { // 탁구대 자리에 서 있으면 탁구대 쪽을 본다
-          let d = f.face - f.yaw;
+        else if (f.face != null || f.emo?.faceCam) { // 탁구대 자리에 서 있으면 탁구대 쪽을 본다 · 내 감정표현 중이면 카메라 쪽
+          const want = f.emo?.faceCam ? Math.atan2(-(cam.pos.x - f.disp[0]), -(cam.pos.z - f.disp[1])) : f.face;
+          let d = want - f.yaw;
           d = Math.atan2(Math.sin(d), Math.cos(d));
           f.yaw += d * (1 - Math.exp(-dt * 8));
         }
@@ -728,6 +732,8 @@ export function createPlazaView(world, handlers) {
         const near = f.me || dist < (f.near ? NEAR_TAG + 1 : NEAR_TAG - 1);
         if (near !== f.near) { f.near = near; f.c.setTag(near ? f.nick : null, f.me, f.title); }
         if (f.bub.visible && now - f.bubT > 3) f.bub.visible = false;
+        // 😀 감정표현: 걷기 시작하면 멈춤 · 안 보이는 동안 끝날 시간이 지나면 치움
+        if (f.emo && (moving || (!seen && now - f.emo.t0 > 6))) stopEmote(f);
         if (!seen) continue;
         // 걷는 모습: 통통 튀며 살짝 앞으로 기울기 (다리가 없는 캐릭터)
         const walkK = moving ? 1 : 0;
@@ -771,7 +777,7 @@ export function createPlazaView(world, handlers) {
       if (!cam.init) { cam.yaw = me.yaw; }
       else if (!cam.manual && !focus.want && focus.p <= 0) {
         const moving = me.w && Math.hypot(me.w.to[0] - me.disp[0], me.w.to[1] - me.disp[1]) > 0.3;
-        if (moving || me.face != null) { // 탁구대 자리에 서면 탁구대 쪽을 보는 내 뒤로
+        if (moving || (me.face != null && !me.emo?.faceCam)) { // 탁구대 자리에 서면 탁구대 쪽을 보는 내 뒤로 (감정표현으로 돌아선 동안은 그대로)
           let d = me.yaw - cam.yaw;
           d = Math.atan2(Math.sin(d), Math.cos(d));
           cam.yaw += d * (1 - Math.exp(-dt * CAM.follow));

@@ -62,10 +62,11 @@ function select(id) {
   setPreview({ look: id ? { ...myEquip(), [ITEM[id].cat]: id } : myEquip(), front });
 }
 
-export async function openDress(tab) {
+export async function openDress(tab, cat = null) { // cat: 옷장 칩 (광장 말하기 → '옷장에서 고르기'는 'emote')
   if (needLogin()) return;
   playUI('click');
   dressTab = tab;
+  if (cat && CATS[cat]) { closetCat = cat; pickSlot = -1; }
   sureId = null;
   select(null);
   $('gacha-result').innerHTML = '';

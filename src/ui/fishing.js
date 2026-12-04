@@ -431,6 +431,7 @@ registerAddon({
     market: (sp) => plazaApi.walkNear(sp.door, openMarket), // 🍣 횟집·📈 칠판 (14장 1b): 문 앞으로 걸어가서 횟집 창
   },
   takesOver: () => on,
+  noEmote: (p) => ((p ? p.fi : on) ? '낚시 중에는 감정표현을 할 수 없어요' : null), // 😀 emotes.md
   face: (p) => (p.fi ? Math.PI + (p.w?.to ? castHeading(p.w.to[0], p.w.to[1]) : 0) : null), // 낚시 중이면 던지는 쪽 바다를 봄 (팔에서는 서·동쪽)
   spot: () => (on && F ? { x: F.S.standX, z: F.S.standZ, mode: F.S.mode } : null), // 고양이가 옆에 앉을 자리
   frame,

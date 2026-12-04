@@ -24,6 +24,7 @@ import { ic } from '../icons.js';
 import { joinPlaza, makeCode } from '../net.js';
 import { cleanWalk, createPlazaView, planWalk, posAt } from '../plaza.js';
 import { addons, plazaApi } from './plazaAddons.js';
+import { doEmote, emotePanelHtml } from './plazaEmote.js';
 import { createPlazaSky } from '../plazaSky.js';
 import { AI_LOOK, startAI } from './ai.js';
 import { dressHooks, openDress } from './dress.js';
@@ -571,8 +572,12 @@ $('pz-table').addEventListener('click', (e) => {
 for (const ev of ['pointerdown', 'keydown', 'wheel']) addEventListener(ev, () => { if (pz.seat) pz.lastAct = Date.now(); }, { passive: true });
 
 // ───── 정해진 채팅 ─────
+// 말하기 창 위 칸: 💬 말 / 😀 감정표현 (emotes.md 3단계, 감정표현은 ui/plazaEmote.js)
+let sayTab = 'say';
 function renderPhrases() {
-  $('pz-phrases').innerHTML = Object.entries(PHRASES).map(([k, t]) => `<button type="button" data-say="${k}">${esc(t)}</button>`).join('');
+  const tabs = `<div class="pz-say-tabs">${[['say', '💬 말'], ['emo', '😀 감정표현']].map(([k, t]) => `<button type="button" class="${sayTab === k ? 'on' : ''}" data-say-tab="${k}">${t}</button>`).join('')}</div>`;
+  $('pz-phrases').innerHTML = tabs + (sayTab === 'emo' ? emotePanelHtml()
+    : Object.entries(PHRASES).map(([k, t]) => `<button type="button" data-say="${k}">${esc(t)}</button>`).join(''));
 }
 const closePhrases = () => $('pz-phrases').classList.add('hidden');
 function say(c) {
@@ -591,9 +596,15 @@ renderPhrases();
 $('btn-say').addEventListener('click', (e) => {
   e.stopPropagation();
   playUI('click');
+  if ($('pz-phrases').classList.contains('hidden')) renderPhrases(); // 감정표현 칸은 옷장에서 바꿨을 수 있어서 열 때마다 새로
   $('pz-phrases').classList.toggle('hidden');
 });
 $('pz-phrases').addEventListener('click', (e) => {
+  const t = e.target.closest('[data-say-tab]');
+  if (t) { if (sayTab !== t.dataset.sayTab) { playUI('click'); sayTab = t.dataset.sayTab; renderPhrases(); } return; }
+  const em = e.target.closest('[data-emo]');
+  if (em) { initAudio(); playUI('click'); if (doEmote(em.dataset.emo)) closePhrases(); return; }
+  if (e.target.closest('[data-emo-dress]')) { playUI('click'); closePhrases(); openDress('closet', 'emote'); return; }
   const b = e.target.closest('[data-say]');
   if (b) { playUI('click'); say(b.dataset.say); }
 });
