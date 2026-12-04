@@ -6,7 +6,7 @@ import { HAND_R } from './hands.js';
 import { applyLook } from './items.js';
 import { computeShot, hitOrder, LET_LATE } from './match.js';
 import * as A from './audio.js';
-import { endVictory, startVictory, tickVictory, victoryCam, victoryCamOn } from './victory.js';
+import { endVictory, startVictory, tickVictory, victoryCam, victoryCamOn, victoryOwns } from './victory.js';
 
 // 스윙 동작은 '클릭 직전 0.15초 ~ 클릭 직후 HOLD초' 동안의 마우스 움직임으로 판단한다.
 // 위로 올렸으면 스윙(아니면 블록), 그 움직임이 왼쪽 위/위/오른쪽 위 중 어디냐로 방향을 정한다.
@@ -512,7 +512,7 @@ export class Game {
         this.vic = startVictory(this, ev.winner, ev.score); // 🏆 이긴 사람 승리 포즈 (emotes.md 4단계)
         if (this.spectator) { A.playUI('win'); this.hud.watchOver(ev.winner, ev.score); break; }
         A.playUI(ev.winner === me ? 'win' : 'lose');
-        this.hud.gameOver(ev.winner === me, ev.score, this.vic.dur);
+        this.hud.gameOver(ev.winner === me, ev.score, this.vic.dur, this.vic.line);
         break;
     }
   }
@@ -549,6 +549,7 @@ export class Game {
       const act = this.activeSlot(s);
       for (let sl = 0; sl < (two ? 2 : 1); sl++) {
         const c = this.charOf(s, sl);
+        if (victoryOwns(this.vic, c)) continue; // 경기 끝: 이긴 사람은 승리 화면이 움직임 (도열 → 포즈)
         let tx = -PADDLE_OFFSET.right * m * 0.5;
         let tz = CHAR_Z;
         let ballY = TY + 0.25;

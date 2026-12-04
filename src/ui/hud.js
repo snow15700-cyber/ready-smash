@@ -13,7 +13,7 @@ let toastTimer = 0;
 
 let lastScore = null; // 점수가 바뀐 쪽 숫자만 통통 튀게
 export const resetScore = () => { lastScore = null; };
-let resultTimer = 0, resultTick = 0;
+let resultTimer = 0, resultTick = 0, resultUp = 0;
 
 // 방금 받은 코인 (경기 결과 아래 — 경기 끝 결과 화면과 광장 탁구대 자리 판이 같이 씀)
 export function coinsHTML(r) {
@@ -74,14 +74,16 @@ export const hud = {
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.classList.remove('show'), ms);
   },
-  // 경기 끝 결과 화면 (emotes.md 4단계): 이긴 사람 승리 포즈(3D, src/victory.js)를 보면서 아래에 결과 + 내 정산.
-  // dur = 결과 화면 길이(초, 포즈 길이에 맞춤 — 포즈가 없으면 2.8초). 끝나면 광장으로
-  gameOver(win, score, dur = 2.8) {
+  // 경기 끝 결과 화면 (emotes.md 4단계): ① 가운데 결과 띠(결과 + 내 정산) + 이긴 사람 도열 → ② upAt초에 띠가 위로 올라가 작고 살짝 투명하게,
+  // 이긴 사람 승리 포즈 (3D는 src/victory.js). dur = 결과 화면 길이(초). upAt = null이면 안 올라감(아무도 포즈가 없을 때). 끝나면 광장으로
+  gameOver(win, score, dur = 2.8, upAt = null) {
     const me = game.mySide;
     const el = $('result');
     hud.hint(''); // 결과 띠 뒤로 '서브 토스' 안내가 비치지 않게
     $('hud').classList.add('over'); // 결과 화면 동안 위 점수판·랠리 칸 숨김 (점수는 아래 띠에, 승리 포즈 글자가 가려지지 않게)
     el.className = win ? 'win' : 'lose';
+    clearTimeout(resultUp);
+    if (upAt != null) resultUp = setTimeout(() => el.classList.add('up'), upAt * 1000);
     $('result-title').textContent = win ? '🏆 승리!' : '😢 아쉬워요';
     $('result-score').textContent = `${score[me]} : ${score[1 - me]}`;
     const r0 = room;
