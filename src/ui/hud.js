@@ -80,6 +80,7 @@ export const hud = {
     const me = game.mySide;
     const el = $('result');
     hud.hint(''); // 결과 띠 뒤로 '서브 토스' 안내가 비치지 않게
+    $('hud').classList.add('over'); // 결과 화면 동안 위 점수판·랠리 칸 숨김 (점수는 아래 띠에, 승리 포즈 글자가 가려지지 않게)
     el.className = win ? 'win' : 'lose';
     $('result-title').textContent = win ? '🏆 승리!' : '😢 아쉬워요';
     $('result-score').textContent = `${score[me]} : ${score[1 - me]}`;
@@ -89,7 +90,7 @@ export const hud = {
     showCoins();
     clearTimeout(resultTimer); clearInterval(resultTick);
     resultTick = setInterval(showCoins, 250); // 정산이 늦게 오면 '정산 중…' → 코인으로 바뀜
-    resultTimer = setTimeout(() => { el.classList.add('hidden'); clearInterval(resultTick); }, dur * 1000 - 100);
+    resultTimer = setTimeout(() => { el.classList.add('hidden'); $('hud').classList.remove('over'); clearInterval(resultTick); }, dur * 1000 - 100);
     if (room) {
       saveResult(room.mode, win, game.stats, game.achSummary(score));
       room.result = win ? `🏆 승리! ${score[me]} : ${score[1 - me]}` : `😢 패배 ${score[me]} : ${score[1 - me]}`;

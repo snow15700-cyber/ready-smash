@@ -12,6 +12,7 @@ import { initAudio, playUI } from '../audio.js';
 import { BUBBLE_IN, BUBBLE_OUT, PLAZA } from '../arena-plaza.js';
 import { WAVE_DUR, applyWave, prepWave, setCut, waveR } from '../bubbleFx.js';
 import { Game } from '../game.js';
+import { victoryCamOn } from '../victory.js';
 import { applyLook, arenaOf } from '../items.js';
 import { AI_LOOK, AI_NAME, KIM_ID } from '../match.js';
 import { joinRoom } from '../net.js';
@@ -175,7 +176,7 @@ const quietHud = {
 function start(t, r) {
   stop();
   initAudio();
-  Object.assign(bub, { phase: 'join', t, r, code: r.code, q: 0, members: [], hostM: null, sawHost: false, offs: [], live: false, seated: false, score: r.score || [0, 0], over: null, joinAt: performance.now(), gone: 0 });
+  Object.assign(bub, { phase: 'join', t, r, code: r.code, q: 0, members: [], hostM: null, sawHost: false, offs: [], live: false, seated: false, score: r.score || [0, 0], over: null, joinAt: performance.now(), gone: 0, vicCam: false });
   const me = { id: myId, nick: myNick(), at: Date.now() };
   const code = r.code;
   bub.link = joinRoom(code, me, {
@@ -486,6 +487,9 @@ export function bubbleFrame(v, now, dt, me, busy, ok, plazaEnv) {
   }
   // 경기 그리기 (공·선수·관중석 시점)
   if (bub.game) {
+    // 🏆 승리 포즈 동안은 경기 쪽이 카메라를 잡음 (모든 사람이 같은 구도, src/victory.js) — 끝나면 원래대로
+    const vc = victoryCamOn(bub.game.vic, now + bub.game.offset);
+    if (vc !== !!bub.vicCam) { bub.vicCam = vc; view.setCamOff(vc || bub.seated); }
     bub.game.update(now + bub.game.offset);
     for (const side of world.team) for (const c of side) if (c.group.visible) c.tickOutfit(now, dt);
   }

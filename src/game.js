@@ -6,7 +6,7 @@ import { HAND_R } from './hands.js';
 import { applyLook } from './items.js';
 import { computeShot, hitOrder, LET_LATE } from './match.js';
 import * as A from './audio.js';
-import { endVictory, startVictory, tickVictory, victoryCam } from './victory.js';
+import { endVictory, startVictory, tickVictory, victoryCam, victoryCamOn } from './victory.js';
 
 // 스윙 동작은 '클릭 직전 0.15초 ~ 클릭 직후 HOLD초' 동안의 마우스 움직임으로 판단한다.
 // 위로 올렸으면 스윙(아니면 블록), 그 움직임이 왼쪽 위/위/오른쪽 위 중 어디냐로 방향을 정한다.
@@ -599,9 +599,9 @@ export class Game {
 
     // 카메라 / 소리 위치
     const cam = w.camera;
-    if (this.vic && !this.spectator) {
-      victoryCam(this, this.vic, dt); // 선수 화면: 이긴 쪽 앞으로
-      A.setListener([cam.position.x, cam.position.y, cam.position.z], me === 0 ? [1, 0, 0] : [-1, 0, 0]);
+    if (victoryCamOn(this.vic, now)) {
+      victoryCam(this, this.vic, dt); // 승리 포즈: 모든 화면(선수·관전)이 이긴 팀 탁구대 뒤쪽 시점 (관전 거품은 plazaBubble이 광장 카메라를 잠깐 끔)
+      if (!this.spectator) A.setListener([cam.position.x, cam.position.y, cam.position.z], me === 0 ? [1, 0, 0] : [-1, 0, 0]);
     } else if (this.spectator) {
       // 관전(광장 경기장 거품, src/ui/plazaBubble.js): 'free'면 카메라·소리 위치는 걸어 다니는 3인칭 카메라가 정한다
       if (this.view === 'me') {

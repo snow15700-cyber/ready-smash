@@ -944,6 +944,7 @@ body.intro #hud { visibility: hidden; }
 @keyframes resultUp { 0% { opacity: 0; transform: translateY(40px); } 100% { opacity: 1; transform: none; } }
 #result b { font-size: 44px; }
 #result span { font-size: 24px; }
+#hud.over #scoreboard, #hud.over #stats { opacity: 0; transition: opacity .3s; }
 .result-coins { margin: 4px 0 0; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
 .result-coins:empty { display: none; }
 .result-coins b { font-size: 22px; color: #ffd23f; text-shadow: 0 2px 0 rgba(0,0,0,.2); }
