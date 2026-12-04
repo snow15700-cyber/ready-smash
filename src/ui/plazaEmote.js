@@ -44,7 +44,7 @@ export function doEmote(key) {
   const now = performance.now() / 1000;
   if (now - lastSend < GAP) return false;
   lastSend = now;
-  plazaApi.view.emote(plazaApi.myId(), key, { sound: true, faceCam: true });
+  plazaApi.view.emote(plazaApi.myId(), key, { sound: true });
   plazaApi.send({ k: 'emo', e: key });
   return true;
 }

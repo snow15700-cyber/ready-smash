@@ -599,12 +599,11 @@ export function createPlazaView(world, handlers) {
     remove(id) { const f = figs.get(id) || parked.get(id)?.f; if (f) drop(id, f); },
     clear() { for (const [id, f] of figs) drop(id, f); for (const [id, pk] of parked) drop(id, pk.f); },
     // 😀 감정표현 시작(emoteId) / 멈춤(null). 하는 중이면 처음부터 다시
-    emote(id, emoteId, { sound = false, faceCam = false } = {}) {
+    emote(id, emoteId, { sound = false } = {}) {
       const f = figs.get(id);
       if (!f) return;
       stopEmote(f);
-      // faceCam: 내 캐릭터가 하는 동안 카메라 쪽으로 돌아섬 (광장은 카메라가 내 뒤라 — 내 화면에서만)
-      if (emoteId) f.emo = { id: emoteId, sound, faceCam, play: null, t0: performance.now() / 1000 };
+      if (emoteId) f.emo = { id: emoteId, sound, play: null, t0: performance.now() / 1000 }; // 바라보던 쪽 그대로 (카메라는 오른쪽 끌기로 돌려 봄, 사용자 12/4)
     },
     emoting(id) { return !!figs.get(id)?.emo; },
     // 머리 위 말풍선 (약 3초)
@@ -718,9 +717,8 @@ export function createPlazaView(world, handlers) {
           }
           f.phase += dt * 11;
         }
-        else if (f.face != null || f.emo?.faceCam) { // 탁구대 자리에 서 있으면 탁구대 쪽을 본다 · 내 감정표현 중이면 카메라 쪽
-          const want = f.emo?.faceCam ? Math.atan2(-(cam.pos.x - f.disp[0]), -(cam.pos.z - f.disp[1])) : f.face;
-          let d = want - f.yaw;
+        else if (f.face != null) { // 탁구대 자리에 서 있으면 탁구대 쪽을 본다
+          let d = f.face - f.yaw;
           d = Math.atan2(Math.sin(d), Math.cos(d));
           f.yaw += d * (1 - Math.exp(-dt * 8));
         }
@@ -777,7 +775,7 @@ export function createPlazaView(world, handlers) {
       if (!cam.init) { cam.yaw = me.yaw; }
       else if (!cam.manual && !focus.want && focus.p <= 0) {
         const moving = me.w && Math.hypot(me.w.to[0] - me.disp[0], me.w.to[1] - me.disp[1]) > 0.3;
-        if (moving || (me.face != null && !me.emo?.faceCam)) { // 탁구대 자리에 서면 탁구대 쪽을 보는 내 뒤로 (감정표현으로 돌아선 동안은 그대로)
+        if (moving || me.face != null) { // 탁구대 자리에 서면 탁구대 쪽을 보는 내 뒤로
           let d = me.yaw - cam.yaw;
           d = Math.atan2(Math.sin(d), Math.cos(d));
           cam.yaw += d * (1 - Math.exp(-dt * CAM.follow));
