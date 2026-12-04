@@ -7,7 +7,8 @@ import { hud } from '../../ui/hud.js';
 import { esc } from '../../ui/state.js';
 import { CAT_NAME, CAT_IDS, OUTFITS, canWear, heartOf, heartProgress, heartsText } from './rules.js';
 import { COATS, makeCat, setCatWear } from './models.js';
-import { followChoice, setFollowChoice } from './plazaCats.js';
+import { followChoice, setFollowing } from './plazaCats.js';
+import { isFollowing } from './follow.js';
 
 const css = document.createElement('style');
 css.textContent = `
@@ -122,8 +123,8 @@ function render() {
       if (o.later) return `<button disabled title="곧 나와요">${o.icon} 곧 나와요</button>`;
       return `<button class="${on ? 'on' : ''}" data-cat="${id}" data-slot="${o.slot}">${o.icon} ${esc(o.name)}${on ? ' ✓' : ''}</button>`;
     }).join('');
-    const fol = followChoice() === id;
-    const go = heartOf(pts) >= 3 ? `<button class="go${fol ? ' on' : ''}" data-go="${id}">🐾 ${fol ? '같이 다니는 중' : '데리고 다니기'}</button>` : `<button disabled title="♥3에 열려요">🔒 ♥3 🐾 데리고 다니기</button>`;
+    const fol = isFollowing(id);
+    const go = heartOf(pts) >= 3 ? `<button class="go${fol ? ' on' : ''}" data-go="${id}">${fol ? '🐾 같이 다니는 중 · 🏠 집에 두기' : '🐾 데리고 다니기'}</button>` : `<button disabled title="♥3에 열려요">🔒 ♥3 🐾 데리고 다니기</button>`;
     return `<div class="card${me ? '' : ' new'}"><div class="pic"><img alt="" src="${catPic(id, out)}"></div>
       <div class="nm">${esc(CAT_NAME[id])}</div><div class="note">${esc(COATS[id].note)}</div>
       <div class="ht">${heartsText(pts)}</div><div class="bar"><i style="width:${(a / b) * 100}%"></i></div>
@@ -133,10 +134,10 @@ function render() {
   el.querySelectorAll('.dots button').forEach((d, i) => d.classList.toggle('on', i === page));
   el.querySelector('.pg').textContent = `${page + 1} / ${CAT_IDS.length}`;
   for (const bt of el.querySelectorAll('.wear button[data-slot]')) bt.onclick = () => toggle(bt.dataset.cat, bt.dataset.slot);
-  for (const bt of el.querySelectorAll('.wear button[data-go]')) bt.onclick = () => { // 한 번에 한 마리 · 다시 누르면 집(선착장)으로
-    const id = bt.dataset.go, fol = followChoice() === id;
-    setFollowChoice(fol ? null : id);
-    hud.toast(fol ? `🏠 ${CAT_NAME[id]}는 선착장으로 돌아갔어요` : `🐾 ${CAT_NAME[id]}가 따라다녀요${heartOf(account.cats[id].pts) >= 5 ? ' · 가만히 있으면 어깨 위로!' : ''}`, 2200);
+  for (const bt of el.querySelectorAll('.wear button[data-go]')) bt.onclick = () => { // ♥3 이상은 모두 따라옴(12/4) · 누르면 집(선착장)에 두기 ↔ 다시 데리고 다니기
+    const id = bt.dataset.go, fol = isFollowing(id);
+    setFollowing(id, !fol);
+    hud.toast(fol ? `🏠 ${CAT_NAME[id]}는 선착장으로 돌아갔어요` : `🐾 ${CAT_NAME[id]}가 따라다녀요${heartOf(account.cats[id].pts) >= 5 ? ' · 탁구할 때 탁구대 옆에서 응원해요!' : ''}`, 2200);
     render();
   };
 }

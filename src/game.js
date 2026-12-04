@@ -6,6 +6,7 @@ import { HAND_R } from './hands.js';
 import { applyLook } from './items.js';
 import { computeShot, hitOrder, LET_LATE } from './match.js';
 import * as A from './audio.js';
+import { matchCatStart, matchCatEvent, matchCatFrame, matchCatStop } from './games/cats/matchCat.js'; // 🐱 ♥5 고양이 응원 (내 화면만, cats.md)
 
 // 스윙 동작은 '클릭 직전 0.15초 ~ 클릭 직후 HOLD초' 동안의 마우스 움직임으로 판단한다.
 // 위로 올렸으면 스윙(아니면 블록), 그 움직임이 왼쪽 위/위/오른쪽 위 중 어디냐로 방향을 정한다.
@@ -109,9 +110,11 @@ export class Game {
     };
     window.addEventListener('pointermove', this.onMove);
     window.addEventListener('pointerdown', this.onDown);
+    if (!spectator) matchCatStart(world, mySide);
   }
 
   destroy() {
+    if (!this.spectator) matchCatStop();
     window.removeEventListener('pointermove', this.onMove);
     window.removeEventListener('pointerdown', this.onDown);
     for (const side of [0, 1]) for (const slot of [0, 1]) this.w.team[side][slot].setTag(null);
@@ -354,6 +357,7 @@ export class Game {
   onEvent(ev) {
     this.trackAch(ev);
     const me = this.mySide;
+    if (!this.spectator) matchCatEvent(ev, me);
     switch (ev.type) {
       case 'start':
         this.net.seed = ev.seed;
@@ -518,6 +522,7 @@ export class Game {
 
     this.decideHit(now);
     this.updateFocus(dt);
+    if (!this.spectator) matchCatFrame(w.ball.position);
     // 공
     if (!this.segs || this.holdPos) w.chanceFx(null);
     if (this.holdPos) {
