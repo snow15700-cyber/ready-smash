@@ -550,6 +550,10 @@ async function sqlCheck() {
     must(json(`public.pingpong_fish_finish(${tk}, '${c2.cast.id}', false, false)`).caught === false, '놓쳤다고 알리기 실패');
     const dex = json(`public.pingpong_fish_dex(${tk})`);
     must(dex.dex.length === 5 && dex.records.some((r) => r.id === 'dragon' && r.nick === '점검봇' && +r.cm === 95), '도감이 이상해요: ' + JSON.stringify(dex).slice(0, 300));
+    // 69 💬 채팅 숫자 문구: 가장 긴 물고기 = 도감 최고 · 오늘 승패 숫자 · 손님이면 no_session
+    const cme = json(`public.pingpong_chat_me(${tk})`);
+    must(cme.status === 'ok' && cme.fish?.id === 'dragon' && +cme.fish.cm === 95 && cme.fish_n >= 1 && Number.isInteger(cme.w) && typeof cme.eb === 'object', '채팅 숫자(pingpong_chat_me)가 이상해요: ' + JSON.stringify(cme));
+    must(json(`public.pingpong_chat_me('nope')`).status === 'no_session', '채팅 숫자: 없는 열쇠인데 결과가 나와요');
     const wk = json(`public.pingpong_fish_rank('week')`), al = json(`public.pingpong_fish_rank('all')`);
     must(wk[0]?.nick === '점검봇' && +wk[0].value === 95 && wk[0].fish === 'dragon' && al.length === 1, '월척 랭킹이 이상해요: ' + JSON.stringify([wk, al]).slice(0, 300));
     // 29 크기 '최대 없음 + 긴 꼬리': 서버 식 == 화면 식(rules.js cmOf)
@@ -958,7 +962,7 @@ async function browserChecks() {
       });
       must(camPick[0] === 'ground' && camPick[1] === 'closet', '카메라가 건물 앞에 있을 때 클릭이 이상해요: ' + camPick.join(', '));
       // 정해진 채팅: 목록 번호만, 2초에 한 번
-      await b.evaluate(() => { window.__smash.plaza.say('8'); window.__smash.plaza.say('6'); });
+      await b.evaluate(() => { window.__smash.plaza.say('12'); window.__smash.plaza.say('13'); });
       await waitFor(a, (id) => window.__smash.plaza.view.figs.get(id)?.bub.visible, bId, 10000, '상대 머리 위 말풍선');
       must(await b.evaluate(() => document.querySelector('#btn-say').disabled), '말하고 바로 또 말할 수 있어요 (2초에 한 번)');
       // 가게: 랭킹 건물을 클릭 → 걸어가서 랭킹 화면 → 돌아오면 다시 광장

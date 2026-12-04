@@ -11,6 +11,7 @@ import { activeBubbles, CATCH, dryCorner, GENRE_LABEL, LEGEND_PADDLES, standGenr
 import { makeBobber, makeBubbleFx, makeLine, makeRod, makeSplashes, seaHeight } from '../games/fishing/world.js';
 import { PIER, STAIRS, stairAt } from '../campusLayout.js';
 import { addon, plazaApi, registerAddon } from './plazaAddons.js';
+import { noteCatch } from './plazaChat.js';
 import { easeInOut, orbitBlend } from '../plaza.js';
 import { hud as toastHud } from './hud.js';
 import { curScreen } from './screen.js';
@@ -226,6 +227,7 @@ function onEvent(ev) {
     me.b = null; plazaApi.sendInfo();
     const c = ev.c;
     plazaApi.send({ k: 'fish', a: 'catch', item: c.id, cm: c.kind === 'fish' ? ev.cm : 0 });
+    noteCatch(c, ev.cm); // 💬 채팅 '방금 Ocm 잡았어요'·'오늘 O마리' (ui/plazaChat.js)
     setTimeout(() => renderMe(), 2500); // 서버가 준 코인을 오른쪽 위 카드에
   } else if (ev.k === 'bag') { bagBtn(); renderMe();
   } else if (ev.k === 'miss' || ev.k === 'ready') { if (me.b) { me.b = null; plazaApi.sendInfo(); } }

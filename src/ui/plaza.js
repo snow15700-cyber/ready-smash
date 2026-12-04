@@ -6,7 +6,7 @@
 //   선수마다 경기 채널로(room.js enterTable) → 방장이 'go' → 지금 경기 화면. 경기가 시작되면 광장 채널에서 빠지고(선수 부담 0),
 //   끝나면 다시 붙어서 그 탁구대 앞에 그대로 서 있다('🔁 한 판 더'). 1분 동안 아무것도 안 하면 자리에서 내려온다.
 // - 경기 중인 탁구대는 방장이 로비 채널에 올린 정보(lobbyList.js)로 안다 → 점수 표지판, 누르면 관전.
-// - 정해진 채팅: 문구 번호만 보낸다({k:'say', id, c}), 한 사람 2초에 한 번, 머리 위 말풍선 약 3초.
+// - 정해진 채팅: 문구 번호(+ 숫자 몇 개)만 보낸다({k:'say', id, c, v} — 문구는 ui/plazaChat.js), 한 사람 2초에 한 번, 머리 위 말풍선 약 3초.
 // - 최대 40명 (41번째부터는 '광장이 꽉 찼어요' → 혼자 광장, 30초 뒤 다시 시도).
 import { account, myEquip, myTitle } from '../account.js';
 import { autoUpdates } from './login.js';
@@ -25,6 +25,7 @@ import { joinPlaza, makeCode } from '../net.js';
 import { cleanWalk, createPlazaView, planWalk, posAt } from '../plaza.js';
 import { addons, plazaApi } from './plazaAddons.js';
 import { doEmote, emotePanelHtml } from './plazaEmote.js';
+import { CHAT_CATS, PHRASES, myPhrase, phraseHint, phraseText } from './plazaChat.js';
 import { createPlazaSky } from '../plazaSky.js';
 import { AI_LOOK, startAI } from './ai.js';
 import { dressHooks, openDress } from './dress.js';
@@ -52,11 +53,6 @@ function stepOff() {
 }
 const AFK_WARN = 15000; // 마지막 15초는 '곧 자리 비움' 알림
 const READY_HOLD = 0.4; // 모두 준비를 이만큼(초) 계속 보면 경기 채널로 (명단이 막 바뀌는 순간에 들어가지 않게)
-// 정해진 채팅 문구 (plaza.md 6장, 사용자가 바꿀 수 있음). 보내는 건 번호만
-export const PHRASES = {
-  1: '🏓 1대1 한판 하실래요?', 2: '👥 2대2 한판 하실래요?', 3: '🙋 저 낄게요!', 4: '⏳ 잠깐만요!', 5: '👏 잘 치시네요!',
-  6: '😂 ㅋㅋㅋ', 7: '🔁 한 판 더?', 8: '👋 안녕하세요', 9: '🙏 다음에 해요', 10: '🔔 곧 쉬는 시간 끝나요!',
-};
 const SHOP_OPEN = {
   shop: () => openDress('gacha'),
   closet: () => openDress('closet'),
@@ -228,13 +224,13 @@ function onMsg(link, m) {
   const ad = addons().find((a) => a.msgKind && a.msgKind === m.k);
   if (ad) { if (typeof m.id === 'string' && pz.people.has(m.id)) ad.onMsg?.(m, pz.people.get(m.id)); return; }
   if (m.k !== 'say' || typeof m.id !== 'string') return;
-  const c = String(m.c);
-  if (!Object.hasOwn(PHRASES, c) || !pz.people.has(m.id)) return; // 목록에 있는 문구·광장에 있는 사람만
+  const text = phraseText(String(m.c), m.v); // 목록에 있는 문구 + 문구마다 정한 범위의 숫자만 (ui/plazaChat.js)
+  if (!text || !pz.people.has(m.id)) return; // 광장에 있는 사람만
   const now = performance.now() / 1000;
   if (now - (pz.lastSay.get(m.id) ?? -9) < SAY_GAP * 0.9) return; // 너무 자주 오면 무시
   pz.lastSay.set(m.id, now);
-  view.say(m.id, PHRASES[c]);
-  for (const a of addons()) a.onSay?.(pz.people.get(m.id), PHRASES[c]);
+  view.say(m.id, text);
+  for (const a of addons()) a.onSay?.(pz.people.get(m.id), text);
 }
 
 // ───── 걷기 ─────
@@ -562,21 +558,24 @@ $('pz-table').addEventListener('click', (e) => {
 for (const ev of ['pointerdown', 'keydown', 'wheel']) addEventListener(ev, () => { if (pz.seat) pz.lastAct = Date.now(); }, { passive: true });
 
 // ───── 정해진 채팅 ─────
-// 말하기 창 위 칸: 💬 말 / 😀 감정표현 (emotes.md 3단계, 감정표현은 ui/plazaEmote.js)
-let sayTab = 'say';
+// 채팅 창 위 분류 5칸: 👋 인사 · 🏓 탁구 · 🎣 낚시 · 🚗 09시 · 😀 감정표현 (plaza/basics.md 2-2, 감정표현은 ui/plazaEmote.js)
+// 처음엔 인사, 그 뒤로는 마지막에 본 분류. 숫자가 없는 문구(오늘 안 쳤음 등)는 흐리게
+let sayTab = 'hi';
 function renderPhrases() {
-  const tabs = `<div class="pz-say-tabs">${[['say', '💬 말'], ['emo', '😀 감정표현']].map(([k, t]) => `<button type="button" class="${sayTab === k ? 'on' : ''}" data-say-tab="${k}">${t}</button>`).join('')}</div>`;
-  $('pz-phrases').innerHTML = tabs + (sayTab === 'emo' ? emotePanelHtml()
-    : Object.entries(PHRASES).map(([k, t]) => `<button type="button" data-say="${k}">${esc(t)}</button>`).join(''));
+  const tabs = `<div class="pz-say-tabs">${CHAT_CATS.map(([k, t]) => `<button type="button" class="${sayTab === k ? 'on' : ''}" data-say-tab="${k}">${t}</button>`).join('')}</div>`;
+  const cat = CHAT_CATS.find(([k]) => k === sayTab) || CHAT_CATS[0];
+  $('pz-phrases').innerHTML = tabs + (!cat[2] ? emotePanelHtml()
+    : cat[2].map((c) => { const p = myPhrase(c); return p ? `<button type="button" class="pz-line" data-say="${c}">${esc(p.text)}</button>` : `<button type="button" class="pz-line off" disabled>${esc(phraseHint(c))}</button>`; }).join(''));
 }
 const closePhrases = () => $('pz-phrases').classList.add('hidden');
 function say(c) {
-  if (!Object.hasOwn(PHRASES, c)) return;
+  const p = myPhrase(String(c));
+  if (!p) return;
   const now = performance.now() / 1000;
   if (now - pz.sayT < SAY_GAP) return;
   pz.sayT = now;
-  pz.link?.send({ k: 'say', id: myId, c: +c });
-  view.say(myId, PHRASES[c]);
+  pz.link?.send(p.v ? { k: 'say', id: myId, c: +c, v: p.v } : { k: 'say', id: myId, c: +c });
+  view.say(myId, p.text);
   closePhrases();
   const b = $('btn-say');
   b.disabled = true;
@@ -730,6 +729,6 @@ function rmPlace(seat) {
 }
 
 export const plazaDebug = {
-  pz, spot: onSpot, view, get sky() { return sky; }, walkTo, say, PHRASES, fakeList: (list) => onList(pz.link, list), fakeState: (m) => onState(m), get kimN() { return pz.kimN; },
+  pz, spot: onSpot, view, get sky() { return sky; }, walkTo, say, PHRASES, phraseText, fakeList: (list) => onList(pz.link, list), fakeState: (m) => onState(m), get kimN() { return pz.kimN; },
   bubble: bub, get mwave() { return matchWaveDebug(); }, seat: setSeated, call: sendCall, callKim, person: onPerson, invite: sendInvite, sit: onSeat, table: onTable, kim: onKim, ready: toggleReady, unseat, state: tableState, afk: () => { pz.lastAct -= AFK_MS + 1000; },
 };

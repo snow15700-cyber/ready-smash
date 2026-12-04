@@ -52,6 +52,8 @@ function setUser(player, token) {
   account.loggedIn = true;
   if (token) store.set(TOKEN_KEY, token);
   store.set(NICK_KEY, player.nick);
+  account.chat = null;
+  chatMe(); // 💬 채팅 숫자 문구 — 로그인할 때 한 번
 }
 
 // 자동 로그인. 'ok' | 'none'(열쇠 없음·만료) | 'error'(서버 연결 실패 — 열쇠는 그대로 둔다)
@@ -82,7 +84,7 @@ export function playAsGuest(nick) {
   account.player = null;
   account.nick = cleanNick(nick) || '플레이어';
   account.guest = true;
-  account.loggedIn = false;
+  account.loggedIn = false; account.chat = null;
   store.set(NICK_KEY, account.nick);
 }
 
@@ -90,7 +92,7 @@ export async function logout() {
   const token = store.get(TOKEN_KEY);
   store.set(TOKEN_KEY, null);
   account.guest = true;
-  account.loggedIn = false;
+  account.loggedIn = false; account.chat = null;
   account.player = null;
   account.shop = null;
   account.ach = null;
@@ -144,8 +146,20 @@ export async function matchFinish(matchId, won, bonus, onWait = null) {
     onWait?.(r);
     await new Promise((ok) => setTimeout(ok, 1500));
   }
-  if (r.status === 'ok') account.player = { ...EMPTY_STATS, ...r.player };
+  if (r.status === 'ok') { account.player = { ...EMPTY_STATS, ...r.player }; chatMe(); } // 💬 '오늘 O승 O패' 새로
   return r;
+}
+
+// 💬 광장 채팅 숫자 문구 (69_chat_me.sql, plaza/basics.md 2-2): 로그인할 때·내 경기가 끝났을 때만 한 번씩 (채팅 창을 열 때는 안 부름)
+// account.chat = { w, l (오늘 승패), fishN (오늘 잡은 수), fish: { id, cm } | null (가장 긴 물고기), eb: { 코스: 무한모드 최고 초 } } · null = 모름(손님·69 전 서버)
+account.chat = null;
+export async function chatMe() {
+  if (!account.loggedIn) return null;
+  const r = await call('pingpong_chat_me', { p_token: token() });
+  if (r.status !== 'ok' || !account.loggedIn) return null;
+  const n = (x) => Math.max(0, Math.floor(+x || 0));
+  account.chat = { w: n(r.w), l: n(r.l), fishN: n(r.fish_n), fish: r.fish?.id ? { id: r.fish.id, cm: +r.fish.cm || 0 } : null, eb: r.eb && typeof r.eb === 'object' ? r.eb : {} };
+  return account.chat;
 }
 
 // 하루 첫 접속 코인. 결과 받은 코인 수 (오늘 이미 받았거나 실패하면 0)

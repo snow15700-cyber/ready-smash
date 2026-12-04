@@ -420,6 +420,16 @@ export function localServer(fn, a) {
     else { const p = db.players[key(n)] = { id: 'local-' + key(n), nick: n, pin: a.p_pin }; out = { status: 'ok', token: newToken(key(n)), player: pj(p) }; }
   } else if (fn === 'pingpong_me') {
     out = me() ? { status: 'ok', player: pj(me()) } : { status: 'no_session' };
+  } else if (fn === 'pingpong_chat_me') { // 69 💬 채팅 숫자 문구: 오늘 승패·오늘 잡은 수·가장 긴 물고기·09시 무한 최고
+    const p = me();
+    if (!p) out = { status: 'no_session' };
+    else {
+      const dayStart = Date.parse(koreaDay(now) + 'T00:00:00+09:00');
+      let w = 0, l = 0, fish = null;
+      for (const m of Object.values(db.matches || {})) { const y = m.players?.[p.id]; if (y && y.at >= dayStart && typeof y.won === 'boolean') { if (y.won) w++; else l++; } }
+      for (const [id, e] of Object.entries(p.fishDex || {})) if (FR.CATCH[id]?.kind === 'fish' && e.best > 0 && (!fish || e.best > fish.cm)) fish = { id, cm: e.best };
+      out = { status: 'ok', w, l, fish_n: p.fishDay === koreaDay(now) ? p.fishDayN || 0 : 0, fish, eb: p.cm?.eb || {} };
+    }
   } else if (fn === 'pingpong_change_pin') {
     const p = me();
     if (!p) out = { status: 'no_session' };
