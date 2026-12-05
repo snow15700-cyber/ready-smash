@@ -184,7 +184,7 @@ async function start() {
   F.me.group.rotation.y = camFrom.yaw;
   document.body.classList.add('fish-fade');
   plazaApi.view.setCamOff(true);
-  if (account.loggedIn) { syncServerClock(); fishDex().then((d) => { if (d) dexMod.setServerDex(d); }); fishBagLoad().then(bagBtn); }
+  if (account.loggedIn) { syncServerClock(); dexMod.useServerDex(fishDex); fishBagLoad().then(bagBtn); }
   bagBtn();
   plazaApi.sendInfo();
   resize();

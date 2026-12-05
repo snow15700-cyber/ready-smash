@@ -106,7 +106,7 @@ $('rank-desc').addEventListener('click', (e) => {
 // 📖 낚시 도감 (서버 기록 + 어종별 기록 1명). 손님이면 이 브라우저 기록
 async function openFishDex() {
   const dex = await import('../games/fishing/dex.js');
-  if (account.loggedIn) { const d = await fishDex(); if (d) dex.setServerDex(d); }
+  if (account.loggedIn) dex.useServerDex(fishDex); // 받아 오는 동안엔 '불러오는 중…' (이 브라우저 기록은 안 보임)
   dex.openDex();
 }
 $('btn-rank-back').addEventListener('click', () => { playUI('click'); closeWindow(); });
