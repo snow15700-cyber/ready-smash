@@ -26,6 +26,20 @@ export function drawNoteRing(g, x, y, r, u, color, { big = false, alpha = 1, fil
   g.globalAlpha = 1;
 }
 
+// 긴 원(꾹 누르고 끝 원에서 떼기 — 혼자 낚시 발라드 · 대어잡이 2막 줄 풀림): rIn(시작 원 또는 기본 원) ~ rOut(끝 원) 사이 보라 띠 + 점선 끝 원
+// held = 꾹 누르는 중(띠가 밝고 가운데 '꾹~') · tail = 끝 원(점선)을 그릴지 (가까워지면)
+export function drawHoldBand(g, x, y, rIn, rOut, u, { held = false, tail = true } = {}) {
+  g.fillStyle = held ? 'rgba(217,194,255,.42)' : 'rgba(217,194,255,.2)';
+  g.beginPath(); g.arc(x, y, rOut, 0, Math.PI * 2); g.moveTo(x + rIn, y); g.arc(x, y, rIn, Math.PI * 2, 0, true); g.fill(); // 2π로 딱 한 바퀴 (7을 쓰면 안쪽 구멍이 오른쪽 아래에서 덜 뚫림)
+  if (tail) {
+    g.setLineDash([10 * u, 7 * u]);
+    g.lineWidth = 7 * u; g.strokeStyle = 'rgba(10,25,45,.45)'; g.beginPath(); g.arc(x, y, rOut, 0, 7); g.stroke();
+    g.lineWidth = 4 * u; g.strokeStyle = '#d9c2ff'; g.beginPath(); g.arc(x, y, rOut, 0, 7); g.stroke();
+    g.setLineDash([]);
+  }
+  if (held) outText(g, '꾹~', x, y, 22 * u, '#fff', 4);
+}
+
 // Perfect: 원이 터지며 불꽃 (k = 0 → 1 지난 정도, br = 기본 원 반지름)
 export function drawBurst(g, x, y, br, u, k, big = false) {
   const n = big ? 24 : 14;

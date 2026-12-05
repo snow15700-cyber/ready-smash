@@ -9,7 +9,7 @@ import { CATCH, GENRE_LABEL, PADDLE_DUP_PIECES, castDist, ineName, landingPoint 
 import { seaHeight } from './world.js';
 import { stars } from './market.js';
 import { SEA_Y } from '../../campusLayout.js';
-import { drawBaseRing, drawBurst, drawNoteRing, glass, outText, rr } from './ring.js';
+import { drawBaseRing, drawBurst, drawHoldBand, drawNoteRing, glass, outText, rr } from './ring.js';
 
 const JUA = (px) => `${Math.round(px)}px Jua, 'Pretendard Variable', sans-serif`;
 const UI = (w, px) => `${w} ${Math.round(px)}px 'Pretendard Variable', system-ui, sans-serif`;
@@ -176,15 +176,7 @@ export function drawHud(g, W, H, { S, TUNE, camera, zoomCam, zoom, caught }) {
           const held = R.hold === n, rad = (k) => br * (1 + clamp(k, 0, 1.15) * 2.4);
           const rIn = held || n.res ? br : rad(kH), rOut = rad(kT);
           g.globalAlpha = clamp((1 - kH) * 3, 0, 1);
-          g.fillStyle = held ? 'rgba(217,194,255,.42)' : 'rgba(217,194,255,.2)';
-          g.beginPath(); g.arc(b.x, b.y, rOut, 0, Math.PI * 2); g.moveTo(b.x + rIn, b.y); g.arc(b.x, b.y, rIn, Math.PI * 2, 0, true); g.fill(); // 2π로 딱 한 바퀴 (7을 쓰면 안쪽 구멍이 오른쪽 아래에서 덜 뚫림)
-          if (kT <= 1.15) {
-            g.setLineDash([10 * u, 7 * u]);
-            g.lineWidth = 7 * u; g.strokeStyle = 'rgba(10,25,45,.45)'; g.beginPath(); g.arc(b.x, b.y, rOut, 0, 7); g.stroke();
-            g.lineWidth = 4 * u; g.strokeStyle = '#d9c2ff'; g.beginPath(); g.arc(b.x, b.y, rOut, 0, 7); g.stroke();
-            g.setLineDash([]);
-          }
-          if (held) out('꾹~', b.x, b.y, 22 * u, '#fff', 4);
+          drawHoldBand(g, b.x, b.y, rIn, rOut, u, { held, tail: kT <= 1.15 }); // ring.js (대어잡이 2막과 같이 씀)
           g.globalAlpha = 1;
         }
         if (n.res) continue;

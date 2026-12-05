@@ -24,6 +24,12 @@ export function tenseBeat(k, when, spb) {
   if (k === 3) for (let i = 0; i < 4; i++) noise(0.06, { type: 'highpass', f: 1600, gain: 0.07 + i * 0.04, at: at + spb * (0.5 + i / 8) });
 }
 
+// 2막 줄 풀림: 꾹 누르는 동안 릴이 거꾸로 '지르르르' (dur초) — 딸깍 소리가 점점 빨라졌다가 + 줄 긁히는 쉬익
+export function reelOut(dur) {
+  noise(dur, { type: 'bandpass', f: 2400, f2: 1400, q: 2, gain: 0.05 });
+  for (let t = 0, k = 0; t < dur - 0.03; k++) { tone(2600, 2400, 0.015, { type: 'square', gain: 0.025, at: t }); t += Math.max(0.035, 0.09 - k * 0.006); }
+}
+
 // 한 방 결과
 export function bangHit(last) {
   for (const f of last ? [392, 523, 659, 784, 1047] : [392, 523, 659, 784]) tone(f, f, 0.8, { type: 'triangle', gain: 0.09 });

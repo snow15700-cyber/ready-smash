@@ -67,7 +67,7 @@ for (const b of document.querySelectorAll('#vote button')) {
   b.addEventListener('pointerdown', (e) => e.stopPropagation());
   b.addEventListener('click', () => G.castVote(b.dataset.v));
 }
-// ⏭️ 연습 건너뛰기 (탁구 인트로와 같은 모양): 사람 모두 누르면 바로 진짜 막 · 점 = 누른 사람 수(CPU 안 셈) · 키보드 Enter
+// ⏭️ 연습 건너뛰기 (탁구 인트로와 같은 모양): 사람 모두 누르면 바로 진짜 막 · 점 = 누른 사람 수(CPU 안 셈)
 $('skipBtn').addEventListener('pointerdown', (e) => e.stopPropagation());
 $('skipBtn').addEventListener('click', () => G.skip());
 function syncSkip() {
@@ -77,7 +77,7 @@ function syncSkip() {
   const n = G.humans.length, k = R.skips.size, mine = R.skips.has(ME);
   const key = `${n}/${k}/${mine}`; if ($('skip').dataset.k === key) return; $('skip').dataset.k = key;
   $('skipBtn').disabled = mine;
-  $('skipBtn').innerHTML = mine ? '다른 사람 기다리는 중' : '건너뛰기 <span class="ar">▶▶</span><kbd>Enter</kbd>';
+  $('skipBtn').innerHTML = mine ? '다른 사람 기다리는 중' : '건너뛰기 <span class="ar">▶▶</span>';
   $('skipDots').innerHTML = Array.from({ length: n }, (_, i) => `<i class="${i < k ? 'on' : ''}"></i>`).join('');
 }
 function syncVote() {
@@ -93,7 +93,6 @@ addEventListener('keydown', (e) => {
     if (e.code === 'ArrowLeft' || e.key === '1') G.castVote('back');
     if (e.code === 'ArrowRight' || e.key === '2') G.castVote('go');
   }
-  if (e.code === 'Enter' && G.mode === 'play') { e.preventDefault(); G.skip(); }
   if (e.code === 'Space') {
     e.preventDefault(); if (e.repeat) return;
     if (G.mode === 'play') G.press();
@@ -101,6 +100,11 @@ addEventListener('keydown', (e) => {
   }
 });
 canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); if (G.mode === 'play') G.press(); });
+// 떼기 (2막 줄 풀림: 꾹 누르다 끝 원에서 뗌) — 화면 밖에서 떼도 알게 창 전체에서 들음
+addEventListener('keyup', (e) => { if (e.code === 'Space') G.release(); });
+addEventListener('pointerup', () => G.release());
+addEventListener('pointercancel', () => G.release());
+addEventListener('blur', () => G.release());
 // 탭을 떠나면 그 판은 멈춤 (박자가 어긋나니까 — 온라인에서는 CPU가 이어받을 예정, 문서 6장)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && (G.mode === 'play' || G.mode === 'vote' || G.mode === 'roulette')) { G.stop(); $('startMsg').textContent = '탭을 떠나서 판을 멈췄어요. 다시 시작해요!'; $('start').classList.remove('hide'); }

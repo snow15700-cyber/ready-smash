@@ -1,9 +1,10 @@
 // 🐋 대어잡이 화면 글자·원 (2D 캔버스, 3D 위에 겹침)
 //  칸마다: 기본 원 + 줄어드는 원(혼자 낚시와 같은 약속 — fishing/ring.js로 같이 그림) · 판정 · '!' · 하나·둘·셋·넷
+//  2막 줄 풀림 = 시작 원 ~ 점선 끝 원 사이 보라 띠(혼자 낚시 발라드 긴 원과 같은 그림) · 💤 쉬는 중
 //  가운데 위: 수심계(300m → 200 → 100 → 수면) · 막·빠르기 · 곡 남은 시간
 import { TUNE, at } from './tune.js';
 import { REWARDS, depthLabel } from './game.js';
-import { drawBaseRing, drawBurst, drawNoteRing, glass, outText, rr } from '../fishing/ring.js';
+import { drawBaseRing, drawBurst, drawHoldBand, drawNoteRing, glass, outText, rr } from '../fishing/ring.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const RING = '#ffb02e', BANG = '#ffd23a';
@@ -47,7 +48,17 @@ export function drawHud(g, W, H, G, world) {
     g.globalAlpha = 1;
     if (R.done) continue;
     for (const e of R.evs) {
-      if (e.lane !== i || e.res) continue;
+      if (e.lane !== i) continue;
+      if (e.kind === 'reel' && e.tail === null) { // 줄 풀림: 시작 원 ~ 끝 원 띠. 시작을 맞추면 기본 원부터 띠가 밝게 (꾹 누르는 중)
+        const a = e.act, ap = Math.max(0.05, S.timeOf(at('shrink', a))), kH = (e.t - rt) / ap, kT = (e.tEnd - rt) / ap;
+        if (kH <= 1) {
+          const rad = (k) => Math.min(br * (1 + clamp(k, 0, 1.15) * (at('ringStart', a) - 1)), lw * 0.47);
+          g.globalAlpha = clamp((1 - kH) * 3, 0, 1);
+          drawHoldBand(g, x, cy, e.res ? pr : rad(kH), rad(kT), u, { held: !!e.res, tail: kT <= 1.15 });
+          g.globalAlpha = 1;
+        }
+      }
+      if (e.res) continue;
       const spike = e.kind === 'spike', a = e.act;
       const beats = spike ? Math.min(at('spikeShrink', a), e.beat - e.bang) : at('shrink', a);
       const t0 = S.timeOf(e.beat - beats), k = (e.t - rt) / Math.max(0.05, e.t - t0);
@@ -58,10 +69,9 @@ export function drawHud(g, W, H, G, world) {
     }
   }
   // 판정 (맞춘 원) + Perfect 불꽃
-  for (const e of R.evs) {
-    if (!e.res) continue;
+  for (const e of R.marks) {
     const kk = (rt - e.at) / 0.5; if (kk > 1 || kk < 0) continue;
-    const x = cx(e.lane), mine = e.lane === G.me, spike = e.kind === 'spike';
+    const x = cx(e.lane), mine = e.lane === G.me, spike = e.big;
     const col = e.res === 'Perfect' ? '#ffb02e' : e.res === 'Good' ? '#7fe3a0' : '#c9d3e0';
     g.globalAlpha = 1 - kk;
     outText(g, e.res, x, cy - br - 22 * u - kk * 20, (e.res === 'Perfect' ? 28 : 24) * u * (spike ? 1.3 : 1), col, 5);
@@ -80,6 +90,14 @@ export function drawHud(g, W, H, G, world) {
     g.lineWidth = 5 * u; g.strokeStyle = 'rgba(10,25,45,.7)'; g.stroke();
     outText(g, '!', 0, 2 * u, 50 * u, '#ffffff', 6);
     g.restore();
+  }
+  // 💤 쉬는 중 (2막 쉬는 제약: 한 방 친 사람 · 꾹 버틴 사람) — 이름표 위
+  for (const rs of R.rests) {
+    if (R.done || rt < S.timeOf(rs.from) || rt >= S.timeOf(rs.to)) continue;
+    const x = cx(rs.lane), y = H - 50 * u - 14 - 22 * u;
+    g.font = UI(800, 13 * u + 1); const txt = rs.why === 'reel' ? "💤 쉬는 중 · 다음 '!' 패스" : '💤 한숨 돌리는 중', tw = g.measureText(txt).width + 20;
+    g.fillStyle = 'rgba(120,90,200,.75)'; rr(g, x - tw / 2, y - 12 * u, tw, 24 * u, 12 * u); g.fill();
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, x, y + 1);
   }
   // 떠오르는 글자 (칸 가운데 · lane −1 = 화면 가운데)
   for (const m of G.msgs) {
@@ -117,7 +135,7 @@ export function drawHud(g, W, H, G, world) {
   }
   if (G.vote) drawVote(g, W, H, G, lw, u, cx);
   // 안내 (처음 몇 박)
-  else if (rt < S.timeOf(8) && rt > S.timeOf(-1)) {
+  else if (!R.tut && rt < S.timeOf(8) && rt > S.timeOf(-1)) { // 연습 땐 파란 안내 글이 대신
     g.globalAlpha = 0.9; outText(g, '내 칸에 원이 오면 · 원이 닿을 때 스페이스(클릭)', W / 2, H - 92 * u - 14, 17 * u, '#fff', 5); g.globalAlpha = 1;
   }
 }

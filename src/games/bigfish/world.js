@@ -96,7 +96,7 @@ export function makeWorld(renderer, { me = 1 } = {}) {
       L.pitchV += ((want - L.pitch) * 140 - L.pitchV * 11) * dt; L.pitch += L.pitchV * dt;
       L.bend += ((0.3 + L.tug * 0.75 - L.kick * 0.2) - L.bend) * Math.min(1, dt * 12);
       L.rod.pose(L.pitch, clamp(L.bend, -0.3, 1.3), Math.sin(t * 13) * L.wob, 0);
-      L.rod.reelHandle.rotation.x -= dt * (4 + L.kick * 30 - L.wob * 25);
+      L.rod.reelHandle.rotation.x -= dt * (4 + L.kick * 30 - L.wob * 25 - (L.strain ? 60 : 0)); // 줄 풀림(2막 꾹)이면 손잡이가 거꾸로 휙휙
       // 찌: 당기면 쏙 잠김
       L.dip += ((L.tug > 0.15 ? 1 : 0) - L.dip) * Math.min(1, dt * 14);
       const by = waterY(L.x, BOB_Z, t) - L.dip * 0.8;
@@ -107,7 +107,7 @@ export function makeWorld(renderer, { me = 1 } = {}) {
       lineTo.set(L.bob.position.x, by + 0.8, BOB_Z);
       L.line.set(tipW, lineTo, (1 - Math.min(1, 0.6 + L.tug)) * 0.6 + L.wob * 0.5, L.tug * 0.05, t);
       // 줄어들기
-      L.kick = Math.max(0, L.kick - dt * 3); L.wob = Math.max(0, L.wob - dt * 1.6); L.tug = Math.max(0, L.tug - dt * 1.4);
+      L.kick = Math.max(0, L.kick - dt * 3); L.wob = Math.max(0, L.wob - dt * 1.6); L.tug = Math.max(L.strain ? 0.9 : 0, L.tug - dt * 1.4);
       L.shake = Math.max(0, L.shake - dt * 30);
       // 카메라: 뱃머리 앞쪽 위에서 캐릭터·줄·물을 내려다봄 (박자마다 아주 살짝 다가감)
       const z = CAM.z - st.pulse * 0.06 * (st.accent ? 1.6 : 1);
@@ -161,6 +161,7 @@ export function makeWorld(renderer, { me = 1 } = {}) {
     // 초대어가 칸 i로 휙 (당김 예고)
     fishTo(i) { F.to = LANE_X[i]; },
     tug(i) { lanes[i].tug = 1; splash.ring(lanes[i].x, waterY(lanes[i].x, BOB_Z, t), BOB_Z, 1.2); },
+    strain(i, on) { lanes[i].strain = on; if (on) lanes[i].tug = 1; }, // 2막 줄 풀림: 꾹 누르는 동안 대가 활처럼 휨
     hold(i, perfect) { const L = lanes[i]; L.kick = perfect ? 1.2 : 0.9; L.tug = 0; splash.burst(L.x, waterY(L.x, BOB_Z, t), BOB_Z, perfect ? 10 : 5, 0.6); },
     wobble(i) { const L = lanes[i]; L.wob = 1; L.shake = 8; splash.burst(L.x + 0.9, waterY(L.x, BOW_Z + 1, t), BOW_Z + 1.3, 22, 1.3); },
     jump(i, last = false) { F.jump = { x: LANE_X[i], t: 0, dur: last ? 1.4 : 1.1, h: last ? 3.4 : 2.5, down: false }; splash.burst(LANE_X[i] - 1.1, waterY(LANE_X[i], JZ, t), JZ, 30, 2); },

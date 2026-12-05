@@ -3,13 +3,14 @@
 //  막 안: 시작 카운트 → 초대어가 순서표(schedule.js)대로 칸을 당김 → 그 칸에 타이밍 원 → 박자에 눌러 버티기
 //  가끔 사람 칸에 '!' + 긴장 4박(하나·둘·셋·넷) → 5박째 한 방(Perfect만) → 수심 한 칸 위로, need번 = 그 막 물고기를 잡음
 //  막 앞 연습(튜토리얼, 약 10초, 벌칙 없음): 같은 막 엔진에 짧은 순서표(schedule.js makeTutorial)만 바꿔 끼움 → 끝나거나 사람 모두 건너뛰면 진짜 막
+//  2막부터 줄 풀림(reel): 시작 원에 누르고 꾹 → 점선 끝 원에서 떼기(두 번 판정, 혼자 낚시 발라드 긴 원과 같은 약속) · 쉬는 제약은 순서표가 지킴(schedule.js)
 //  버티기 실수는 그 칸만 휘청, 랠리는 안 멈춤. 시계·박자 맞추기·음악은 혼자 낚시와 같음(fishing/sound.js·rhythm.js·syncCal.js 값)
 import { TUNE, at } from './tune.js';
 import { makeSchedule, makeTutorial, rouletteStop } from './schedule.js';
 import { audioCtx, audioLag, clockOff, initSound, snd, tone } from '../fishing/sound.js';
 import { makeSong, playBeat, playMelody } from '../fishing/rhythm.js';
 import { rng } from '../../util.js';
-import { bangHit, bangHold, countTick, initVoice, lineSnap, rouletteTick, sayCount, tenseBeat } from './sound.js';
+import { bangHit, bangHold, countTick, initVoice, lineSnap, reelOut, rouletteTick, sayCount, tenseBeat } from './sound.js';
 
 const nowS = () => performance.now() / 1000;
 const GRADES = ['common', 'rare', 'legend']; // 막마다 음악 분위기 (혼자 낚시 일반·희귀·전설 음악)
@@ -43,7 +44,10 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     const R = {
       a, sch, C, song, need: Math.max(1, Math.round(at('need', a))), base: 0, aOff: 0, sched: -C, lastBeat: -C - 1, pulse: 0, accent: false,
       depth: 0, done: false, caught: false, endAt: 0, hitstop: 0, flash: 0, said: new Set(), tut, skips: new Set(), hinted: new Set(),
-      evs: sch.events.map((e) => ({ ...e, t: sch.timeOf(e.beat), warnT: sch.timeOf(e.kind === 'spike' ? e.bang : e.beat - 1), res: null, at: 0, d: 0, warned: false })),
+      evs: sch.events.map((e) => ({ ...e, t: sch.timeOf(e.beat), tEnd: e.kind === 'reel' ? sch.timeOf(e.end) : 0, warnT: sch.timeOf(e.kind === 'spike' ? e.bang : e.beat - 1), res: null, tail: null, at: 0, d: 0, warned: false })),
+      hold: null, // 내가 꾹 누르고 있는 줄 풀림
+      marks: [], // 판정 글자 { lane, res, at, d, big }
+      rests: sch.rests || [],
       stats: tut ? { P: 0, G: 0, M: 0, chances: 0, bangP: 0, bangG: 0, bangM: 0 } : run.stats, // 연습은 기록에 안 셈
       laneFx: [0, 1, 2].map(() => ({ flash: 0, col: '255,210,60' })),
     };
@@ -57,6 +61,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       say(-1, `${a + 1}막 · ${REWARDS[a]}`, { size: 54, color: '#ffd23a', y: 0.3, life: 1.3, rise: 0 });
       say(-1, `${sch.bpm} BPM · ${Math.round(sch.timeOf(sch.total))}초 · 한 방 ${R.need}번`, { size: 22, y: 0.39, life: 1.3, rise: 0 });
     }
+    for (let i = 0; i < 3; i++) world.strain(i, false);
     world.fishTo(1);
   }
   const rtNow = () => nowS() - G.R.base;
@@ -76,7 +81,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
   function press() {
     G.pressFx = 1;
     const R = G.R;
-    if (!R || G.mode !== 'play') return;
+    if (!R || G.mode !== 'play' || R.hold) return; // 꾹 누르는 중엔 다른 손가락 눌러도 무시
     const rt = rtNow();
     let near = null, bd = 1e9;
     for (const e of R.evs) if (e.lane === me && !e.res) { const d = Math.abs(rt - e.t); if (d < bd) { bd = d; near = e; } }
@@ -85,10 +90,52 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     resolve(near, bd <= P ? 'Perfect' : bd <= Gd ? 'Good' : 'Miss', rt - near.t);
   }
 
+  // 손을 뗌 (꾹 누르던 줄 풀림의 끝 원 판정) — 너무 일찍 떼면 놓침
+  function release() {
+    const R = G.R; if (!R || G.mode !== 'play' || !R.hold) return;
+    const e = R.hold, d = rtNow() - e.tEnd, ad = Math.abs(d), a = e.act;
+    resolveTail(e, ad <= at('perfectMs', a) / 1000 ? 'Perfect' : ad <= at('goodMs', a) / 1000 ? 'Good' : 'Miss', d);
+  }
+  const mark = (e, res, d, big = false) => G.R.marks.push({ lane: e.lane, res, at: rtNow(), d, big });
+
+  // 줄 풀림 끝 (떼기)
+  function resolveTail(e, res, d = 0) {
+    const R = G.R;
+    e.tail = res; if (R.hold === e) R.hold = null;
+    world.strain(e.lane, false); mark(e, res, d);
+    if (e.lane === me) R.stats[res[0]]++;
+    if (res === 'Miss') {
+      world.wobble(e.lane); snd.noteMiss(); snd.splash(0.6);
+      say(e.lane, d < 0 ? '너무 일찍 뗐다!' : '휘청!', { color: '#c9d3e0', size: 28, tag: `reel${e.lane}` });
+      R.laneFx[e.lane].flash = 0.6; R.laneFx[e.lane].col = '120,150,190';
+      return;
+    }
+    world.hold(e.lane, res === 'Perfect');
+    playMelody(R.song, e.end, res === 'Perfect');
+    say(e.lane, res === 'Perfect' ? '탁! 감았다!' : '감았다', { color: res === 'Perfect' ? '#d9c2ff' : '#ffffff', size: res === 'Perfect' ? 32 : 26, tag: `reel${e.lane}` });
+  }
+
   function resolve(e, res, d = 0) {
     const R = G.R, mine = e.lane === me;
     e.res = res; e.at = rtNow(); e.d = d;
+    mark(e, res, d, e.kind === 'spike');
     const fx = R.laneFx[e.lane];
+    if (e.kind === 'reel') { // 줄 풀림 시작: 맞으면 꾹 (끝 원까지) · 놓치면 끝 판정 없이 휘청 (한 번만 놓침)
+      if (mine) R.stats[res[0]]++;
+      if (res === 'Miss') {
+        e.tail = 'skip';
+        world.wobble(e.lane); snd.noteMiss(); snd.splash(0.8);
+        say(e.lane, '줄이 쭉 풀렸다…', { color: '#c9d3e0', size: 26 });
+        fx.flash = 0.6; fx.col = '120,150,190';
+        return;
+      }
+      if (mine) R.hold = e;
+      world.strain(e.lane, true); reelOut(e.tEnd - e.t);
+      playMelody(R.song, e.beat, res === 'Perfect', Math.random, e.len);
+      say(e.lane, '꾹~ 버텨!', { color: '#d9c2ff', size: 30, life: Math.min(0.9, e.tEnd - e.t), tag: `reel${e.lane}` });
+      fx.flash = 0.5; fx.col = '217,194,255';
+      return;
+    }
     if (e.kind === 'pull') {
       if (mine) R.stats[res[0]]++;
       if (res === 'Miss') {
@@ -128,6 +175,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
   function endAct() {
     const R = G.R, run = G.run;
     if (R.tut) return startAct(R.a, false); // 연습 끝 → 진짜 막
+    R.hold = null; for (let i = 0; i < 3; i++) world.strain(i, false);
     if (!R.caught) {
       lineSnap();
       return finish({ outcome: 'lost', lostAt: R.a, lost: [...run.caught] });
@@ -217,11 +265,18 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     }
     if (!R.done) {
       // CPU: 순서표에 미리 정해진 대로 (사람 칸이 아니면)
-      for (const e of R.evs) if (!e.res && e.lane !== me && e.kind === 'pull' && rt >= e.t + e.cpuOff) resolve(e, e.cpu, e.cpuOff);
-      // 나: 지나간 원은 놓침
+      for (const e of R.evs) if (e.lane !== me && e.kind !== 'spike') {
+        if (!e.res && rt >= e.t + e.cpuOff) resolve(e, e.cpu, e.cpuOff);
+        if (e.kind === 'reel' && e.res && !e.tail && rt >= e.tEnd + e.cpuTailOff) resolveTail(e, e.cpuTail, e.cpuTailOff);
+      }
+      // 나: 지나간 원은 놓침 · 끝 원을 지나도 꾹 누르고 있으면 늦게 뗀 걸로(Good — 혼자 낚시 발라드와 같음)
       for (const e of R.evs) if (!e.res && e.lane === me && rt > e.t + at('goodMs', e.act) / 1000) resolve(e, 'Miss', 0.3);
+      if (R.hold && rt > R.hold.tEnd + at('goodMs', R.hold.act) / 1000) resolveTail(R.hold, 'Good', at('goodMs', R.hold.act) / 1000);
       // 자동 누르기 (?auto=1 — 시안 점검용: 한 판이 끝까지 도는지)
-      if (G.auto) for (const e of R.evs) if (!e.res && e.lane === me && rt >= e.t - 0.006) press();
+      if (G.auto) {
+        if (R.hold && rt >= R.hold.tEnd - 0.006) release();
+        for (const e of R.evs) if (!e.res && e.lane === me && rt >= e.t - 0.006) press();
+      }
     }
     for (const f of R.laneFx) f.flash = Math.max(0, f.flash - rdt * 1.6);
     R.flash = Math.max(0, R.flash - rdt * 2.5);
@@ -257,6 +312,6 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     if (G.humans.every((h) => R.skips.has(h))) startAct(R.a, false);
   }
 
-  Object.assign(G, { start, startAct, press, skip, castVote, frame, rtNow, stop() { G.mode = 'idle'; G.R = null; G.vote = null; } });
+  Object.assign(G, { start, startAct, press, release, skip, castVote, frame, rtNow, stop() { G.mode = 'idle'; G.R = null; G.vote = null; for (let i = 0; i < 3; i++) world.strain(i, false); } });
   return G;
 }

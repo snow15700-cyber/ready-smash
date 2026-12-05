@@ -1,4 +1,5 @@
 // 🐋 대어잡이 순서표 점검 (docs/dev/bigfish.md): 막마다 — 같은 씨앗 = 같은 표 · 같은 칸 연속 없음 · 사람 여럿이면 '!' 고르게 · 막 하나에 '!' 몇 번
+// + 2막부터 줄 풀림(꾹): 그동안 다른 당김 없음 · 쉬는 제약(꾹 버틴 사람은 바로 다음 '!' 못 받음)
 // + 🎰 룰렛: 같은 표 = 같은 칸 · 표 = 확률 · 아무도 안 내면 돌아가기
 // 실행: node scripts/bigfish-sched.mjs
 import { makeSchedule, makeTutorial, rouletteStop } from '../src/games/bigfish/schedule.js';
@@ -6,6 +7,17 @@ import { DEFAULTS } from '../src/games/bigfish/tune.js';
 
 let bad = 0;
 const ok = (c, m) => { if (!c) { bad++; if (bad < 20) console.log('✗', m); } };
+// 줄 풀림·쉬는 제약 점검
+function checkCool(S, act, s) {
+  const reels = S.events.filter((e) => e.kind === 'reel');
+  if (act === 0) ok(!reels.length, `1막에 꾹이 있음 (씨앗 ${s})`);
+  for (const e of reels) {
+    ok(e.end <= S.total - 1, `${act + 1}막 씨앗 ${s}: 꾹이 막 끝을 넘음`);
+    ok(!S.events.some((x) => x !== e && x.beat > e.beat - 1 && (x.kind === 'spike' ? x.bang : x.beat) <= e.end), `${act + 1}막 씨앗 ${s}: 꾹 하는 동안 다른 원`);
+    const next = S.events.find((x) => x.kind === 'spike' && x.bang > e.beat);
+    if (next && S.rests.some((r) => r.lane === e.lane && r.why === 'reel')) ok(next.lane !== e.lane || S.events.filter((x) => x.kind !== 'spike' && x.beat > e.beat && x.beat < next.bang).length >= 2, `${act + 1}막 씨앗 ${s}: 꾹 버틴 사람이 바로 다음 '!'`);
+  }
+}
 for (let act = 0; act < 3; act++) {
   const A = makeSchedule(1234, DEFAULTS, { act }), B = makeSchedule(1234, DEFAULTS, { act }), C = makeSchedule(999, DEFAULTS, { act });
   ok(JSON.stringify(A.events) === JSON.stringify(B.events), `${act + 1}막: 같은 씨앗인데 표가 다름`);
@@ -17,11 +29,12 @@ for (let act = 0; act < 3; act++) {
     for (let i = 1; i < S.events.length; i++) ok(S.events[i].lane !== S.events[i - 1].lane, `${act + 1}막 씨앗 ${s}: 같은 칸 연속`);
     for (const e of S.events) ok(e.kind !== 'spike' || e.lane === 1, '사람 아닌 칸에 !');
     const S2 = makeSchedule(s, DEFAULTS, { act, humans: [0, 1, 2] });
+    for (const S3 of [S, S2]) checkCool(S3, act, s);
     const per = [0, 1, 2].map((h) => S2.events.filter((e) => e.kind === 'spike' && e.lane === h).length);
     ok(Math.max(...per) - Math.min(...per) <= 1, `${act + 1}막 씨앗 ${s}: 사람 셋 '!'가 고르지 않음 ${per}`);
   }
   const need = Array.isArray(DEFAULTS.need) ? DEFAULTS.need[act] : DEFAULTS.need;
-  console.log(`${act + 1}막: ${A.bpm} BPM ${A.total}박 = ${A.timeOf(A.total).toFixed(0)}초 · 당김 ${A.events.filter((e) => e.kind === 'pull').length}번 · '!' 최소 ${Math.min(...counts)} · 평균 ${(counts.reduce((a, b) => a + b, 0) / counts.length).toFixed(1)} · 최대 ${Math.max(...counts)} (필요 ${need}번)`);
+  console.log(`${act + 1}막: ${A.bpm} BPM ${A.total}박 = ${A.timeOf(A.total).toFixed(0)}초 · 당김 ${A.events.filter((e) => e.kind === 'pull').length}번 · 꾹 ${A.events.filter((e) => e.kind === 'reel').length}번 · '!' 최소 ${Math.min(...counts)} · 평균 ${(counts.reduce((a, b) => a + b, 0) / counts.length).toFixed(1)} · 최대 ${Math.max(...counts)} (필요 ${need}번)`);
   ok(Math.min(...counts) >= need + 1, `${act + 1}막: '!' 기회가 필요한 수(${need})보다 넉넉하지 않음`);
 }
 // 룰렛
@@ -41,6 +54,13 @@ for (const humans of [[1], [0, 1], [0, 1, 2]]) {
   for (let i = 1; i < pulls.length; i++) ok(pulls[i].lane !== pulls[i - 1].lane , '연습: 같은 칸 연속 당김');
   if (humans.length === 1) console.log(`📖 1막 연습: ${sec.toFixed(1)}초 (카운트 포함) · 당김 ${pulls.length} · 한 방 ${t.spikes}`);
 }
-ok(!makeTutorial(DEFAULTS, { act: 1 }) && !makeTutorial(DEFAULTS, { act: 2 }), '2·3막 연습은 아직 없어야 함');
+for (const humans of [[1], [0, 1, 2]]) {
+  const t = makeTutorial(DEFAULTS, { act: 1, lanes: 3, humans });
+  const sec = t.timeOf(t.total + DEFAULTS.countIn);
+  ok(sec >= 8 && sec <= 14, `2막 연습 길이 ${sec.toFixed(1)}초`);
+  for (const h of humans) ok(t.events.filter((e) => e.kind === 'reel' && e.lane === h).length === 2, `2막 연습에서 ${h}칸 꾹 두 번 아님`);
+  if (humans.length === 1) console.log(`📖 2막 연습: ${sec.toFixed(1)}초 (카운트 포함) · 꾹 ${t.events.filter((e) => e.kind === 'reel').length} · 당김 ${t.events.filter((e) => e.kind === 'pull').length}`);
+}
+ok(!makeTutorial(DEFAULTS, { act: 2 }), '3막 연습은 아직 없어야 함 (1-2d)');
 console.log(bad ? `✗ ${bad}개 문제` : '✓ 순서표·룰렛·연습 점검 통과');
 process.exit(bad ? 1 : 0);
