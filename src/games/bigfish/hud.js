@@ -47,6 +47,8 @@ export function drawHud(g, W, H, G, world) {
   //  물안개 원 진하기 = 줄어든 몫 p(0 막 나타남 ~ 1 닿음): 0~fogFrom(30%) 그대로 · ~fogTo(85%) 점점 옅어짐 · 그 뒤 안 보임(fogMin) (사용자 확정 12/5)
   const fogs = R.fogs || [];
   const fogged = (e, key, start) => { if (e[key] !== undefined) return e[key]; const on = fogs.some((f) => start >= f.from && start < f.to); if (rt >= S.timeOf(start)) e[key] = on; return on; }; // 시작 박이 지나야 굳힘
+  // 나타나기: 보통 원은 줄어드는 길의 첫 ⅓ 동안 천천히 진해짐 → 물안개 원은 그러면 '꽉 찬' 때가 한순간뿐이라 안 보임(12/5 '아예 안 보여' 원인) → 물안개 원은 첫 8%에 바로 진해짐
+  const appear = (on, k) => clamp((1 - k) / (on ? 0.08 : 1 / 3), 0, 1);
   const fogFade = (on, k) => on ? TUNE.fogMin + (1 - TUNE.fogMin) * clamp((TUNE.fogTo - (1 - k)) / Math.max(0.01, TUNE.fogTo - TUNE.fogFrom), 0, 1) : 1;
   if (fogV > 0.01) {
     const fg = g.createLinearGradient(0, 0, 0, H); fg.addColorStop(0, `rgba(240,248,255,${0.55 * fogV})`); fg.addColorStop(0.55, `rgba(240,248,255,${0.35 * fogV})`); fg.addColorStop(1, `rgba(240,248,255,${0.5 * fogV})`);
@@ -85,7 +87,8 @@ export function drawHud(g, W, H, G, world) {
         if (kH <= 1) {
           const rad = (k) => Math.min(br * (1 + clamp(k, 0, 1.15) * (at('ringStart', a) - 1)), lw * 0.47);
           const sh = at('shrink', a);
-          g.globalAlpha = clamp((1 - kH) * 3, 0, 1) * (e.res ? fogFade(fogged(e, 'fogT', e.end - sh), kT) : fogFade(fogged(e, 'fog', e.beat - sh), kH)); // 물안개: 꾹 시작 원 · 꾹 누르는 중엔 끝 원(뗄 때)도 흐려짐
+          const fh = fogged(e, 'fog', e.beat - sh);
+          g.globalAlpha = appear(fh, kH) * (e.res ? fogFade(fogged(e, 'fogT', e.end - sh), kT) : fogFade(fh, kH)); // 물안개: 꾹 시작 원 · 꾹 누르는 중엔 끝 원(뗄 때)도 흐려짐
           drawHoldBand(g, x, cy, e.res ? pr : rad(kH), rad(kT), u, { held: !!e.res, tail: kT <= 1.15 });
           g.globalAlpha = 1;
         }
@@ -98,8 +101,8 @@ export function drawHud(g, W, H, G, world) {
       const big = spike ? at('spikeRingStart', a) : at('ringStart', a);
       const r = Math.min(br * (1 + Math.max(0, k) * (big - 1)), lw * 0.47);
       // 🐳 물안개: 당김·꾹 시작·반격 원(12/5 사용자 '반격도')이 줄어들수록 흐려짐. 기본 원(누를 자리)·'!' 원은 또렷 (사용자 확정 12/5)
-      const fade = spike ? 1 : fogFade(fogged(e, 'fog', e.beat - beats), k);
-      drawNoteRing(g, x, cy, r, u * (spike ? 1.15 : 1), spike ? BANG : ctr ? CTR : RING, { big: spike || ctr, alpha: clamp((1 - k) * 3, 0, 1) * fade, fill: ctr ? 'rgba(255,90,74,.12)' : undefined });
+      const fo = !spike && fogged(e, 'fog', e.beat - beats), fade = fogFade(fo, k);
+      drawNoteRing(g, x, cy, r, u * (spike ? 1.15 : 1), spike ? BANG : ctr ? CTR : RING, { big: spike || ctr, alpha: appear(fo, k) * fade, fill: ctr ? 'rgba(255,90,74,.12)' : undefined });
     }
   }
   // 판정 (맞춘 원) + Perfect 불꽃
