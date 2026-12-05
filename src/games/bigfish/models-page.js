@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { makeModel } from '../fishing/models.js';
 import { BIG_FISH, makeBigFish } from './models.js';
 import { makeFishingBoat } from './boat.js';
+import { makeCharacter } from '../../scene.js';
+import { BOSSES, dressBoss } from './boss.js';
 
 const params = new URLSearchParams(location.search);
 const fixedT = params.has('t') ? Number(params.get('t')) : null;
@@ -41,6 +43,21 @@ BIG_FISH.forEach((f, a) => {
   cell(g, '🚢 배 한 척 (2b) · 세 사람이 앞쪽(+z) 난간에 나란히', 'boat', 0, 0.45, [10, 9, 13], [0.2, 0.9, 0]);
 }
 
+// 2d 🍣 횟집 사장님(CPU) 후보 3개 + 비교용 '나'(기본 캐릭터) — 게임에선 ?boss=a|b|c
+{
+  const h = document.createElement('h2'); h.className = 'sec'; h.innerHTML = '🍣 횟집 사장님 (2d) 후보 <small>— 게임에서 보기: bigfish.html?boss=a · b · c</small>'; grid.appendChild(h);
+  const ticks = [];
+  for (const b of BOSSES) {
+    const g = new THREE.Group(), ch = makeCharacter('#e0333c');
+    ch.handle.visible = false; ch.blade.visible = false; ch.group.rotation.y = Math.PI; dressBoss(ch, b.id);
+    g.add(ch.group); ticks.push(ch);
+    cell(g, `${b.id.toUpperCase()} ${b.name}`, 'boss', 0, 0, [0, 1.0, 3.6], [0, 0.72, 0]);
+    cells.at(-1).el.title = b.desc;
+    const d = document.createElement('small'); d.textContent = b.desc; cells.at(-1).el.appendChild(d);
+  }
+  window.__bossTick = (t) => ticks.forEach((ch) => ch.tickOutfit(t, 0.016));
+}
+
 const wrap = canvas.parentElement;
 function frame(ms) {
   const t = fixedT ?? ms / 1000;
@@ -56,6 +73,7 @@ function frame(ms) {
     c.holder.rotation.y = c.yaw + (c.drag == null && fixedT == null ? Math.sin(t * 0.6) * 0.35 : 0);
     c.holder.position.y = Math.sin(t * 1.8) * 0.02;
     c.m.traverse((o) => o.userData.anim && o.userData.anim(t));
+    window.__bossTick?.(t);
     r.render(c.scene, c.cam);
   }
   requestAnimationFrame(frame);

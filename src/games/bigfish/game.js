@@ -100,15 +100,13 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     }
     if (R.fogOn && b >= R.fogOn.to) R.fogOn = null;
   }
-  // ⏱️ 추가시간 (사용자 12/5, 오버워치 느낌): 막 시간이 다 됐는데 '마지막 한 방'만 남았으면 '!' 한 번 더 — 성공하면 잡음, 놓치면 끝
+  // ⏱️ 추가시간 (사용자 12/5, 오버워치 느낌): 막 시간이 다 됐는데 '마지막 한 방'만 남았으면 '!' 한 번 더 — 성공하면 잡음, 놓치면 끝 · 글자 안내 없음(시간 막대만 깜빡임, 사용자 12/5)
   //  돌려주는 값 true = 아직 판정 안 난 '!'가 있어 기다림 (노래·막 끝을 잠깐 멈춤)
   function tryOT(R) {
     if (R.otUsed || R.tut || !TUNE.ot || R.caught || R.done || !R.gen?.overtime) return false;
     if (R.evs.some((e) => e.kind === 'spike' && !e.res)) return true;
     if (R.depth !== R.need - 1) return false;
     R.otUsed = true; R.ot = true; R.gen.overtime(); grow(R, rtNow() / R.sch.spb);
-    say(-1, '⏱️ 추가시간!', { size: 54, color: '#ffb02e', y: 0.42, life: 1.6, rise: 0, tag: 'ot' });
-    say(-1, "마지막 '!' 한 방만 더!", { size: 26, color: '#ffffff', y: 0.5, life: 1.6, rise: 0, tag: 'ot2' });
     return false;
   }
   const heatNow = (R) => Math.min(3, Math.round(TUNE.heat) + (TUNE.hype ? R.depth : 0));

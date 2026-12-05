@@ -6,9 +6,9 @@ import { makeSea } from '../../campusFx.js';
 import { BOAT, makeFishingBoat } from './boat.js';
 import { makeCharacter } from '../../scene.js';
 import { makeFace } from '../../faces.js';
-import { makeHat } from '../../hats.js';
 import { makeBobber, makeLine, makeRod, makeSplashes, seaHeight } from '../fishing/world.js';
 import { makeBigFish } from './models.js';
+import { dressBoss } from './boss.js';
 import { SEA_Y } from '../../campusLayout.js';
 import { canvasTex } from '../../util.js';
 import { TUNE } from './tune.js';
@@ -23,7 +23,7 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 // 물 높이 (바다 판을 Z0로 옮겨 놓았으므로 판 기준 좌표로)
 export const waterY = (x, z, t) => seaHeight(x, z - Z0, t) - SEA_Y;
 
-export function makeWorld(renderer, { me = 1 } = {}) {
+export function makeWorld(renderer, { me = 1, boss = 'a' } = {}) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene();
@@ -48,7 +48,7 @@ export function makeWorld(renderer, { me = 1 } = {}) {
     ch.handle.visible = false; ch.blade.visible = false;
     ch.group.rotation.y = Math.PI; // 앞(−z) → 바다(+z, 카메라 쪽)
     if (i === me) ch.setFace(makeFace('dots'));
-    else { ch.setFace(makeFace('mustache')); ch.setHat(makeHat('chef', ch)); } // 횟집 사장님(CPU) — 모형은 나중에, 지금은 기본 캐릭터 + 요리사 모자
+    else dressBoss(ch, boss); // 🍣 횟집 사장님(CPU) — 2d 후보 a·b·c (boss.js, 주소 ?boss=)
     holder.add(ch.group);
     const rod = makeRod();
     rod.root.position.set(0.24, 0.92, -0.12); ch.group.add(rod.root);

@@ -169,7 +169,7 @@ export function drawHud(g, W, H, G, world) {
     const V = G.vote, end = S.timeOf(S.total), left = V ? (G.mode === 'vote' ? clamp((V.end - performance.now() / 1000) / TUNE.voteSec, 0, 1) : 0) : clamp(1 - rt / end, 0, 1);
     g.fillStyle = 'rgba(255,255,255,.18)'; rr(g, x - 14, y + 70, w + 28, 5, 2.5); g.fill();
     g.fillStyle = left < 0.15 ? '#ff7a6a' : 'rgba(255,255,255,.8)'; if (!R.ot || V) { rr(g, x - 14, y + 70, (w + 28) * left, 5, 2.5); g.fill(); }
-    else { g.globalAlpha = 0.75 + 0.25 * R.pulse; g.font = UI(900, 13); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffb02e'; g.fillText('⏱️ 추가시간', x + w / 2, y + 72); g.globalAlpha = 1; } // 추가시간: 막대 대신 깜빡이는 글자
+    else { g.globalAlpha = 0.2 + 0.8 * R.pulse; g.fillStyle = '#ff7a6a'; rr(g, x - 14, y + 70, w + 28, 5, 2.5); g.fill(); g.globalAlpha = 1; } // 추가시간: 글자 없이 빨간 막대가 박마다 깜빡 (사용자 12/5)
   }
   if (G.vote) drawVote(g, W, H, G, lw, u, cx);
   // 안내 (처음 몇 박)
