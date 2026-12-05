@@ -8,7 +8,7 @@ import { makeCharacter } from '../../scene.js';
 import { makeFace } from '../../faces.js';
 import { makeHat } from '../../hats.js';
 import { makeBobber, makeLine, makeRod, makeSplashes, seaHeight } from '../fishing/world.js';
-import { makeModel } from '../fishing/models.js';
+import { makeBigFish } from './models.js';
 import { SEA_Y } from '../../campusLayout.js';
 import { canvasTex } from '../../util.js';
 
@@ -67,7 +67,15 @@ export function makeWorld(renderer, { me = 1 } = {}) {
   });
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.7), new THREE.MeshBasicMaterial({ map: shTex, color: 0x1a2c52, transparent: true, opacity: 0.3, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.renderOrder = 3; scene.add(shadow);
-  const fish = makeModel('yellowtail'); fish.scale.setScalar(2.6); fish.visible = false; scene.add(fish);
+  // 막마다 잡는 물고기(2a, models.js): 참치 · 개복치 · 핑퐁 고래 — setFish로 바꿈, 그림자 크기도 그 물고기만큼
+  let fish = null, shK = 1;
+  function setFish(id) {
+    if (fish?.userData.id === id) return;
+    if (fish) scene.remove(fish);
+    fish = makeBigFish(id); fish.userData.id = id; fish.scale.setScalar(fish.userData.size); fish.visible = false; scene.add(fish);
+    shK = fish.userData.size / 2.5;
+  }
+  setFish('tuna');
   const F = { x: LANE_X[1], to: LANE_X[1], z: BOB_Z + 1.4, vx: 0, jump: null, face: 1 };
 
   const tipW = new THREE.Vector3(), lineTo = new THREE.Vector3();
@@ -133,7 +141,7 @@ export function makeWorld(renderer, { me = 1 } = {}) {
     shadow.position.set(F.x, waterY(F.x, F.z, t) + 0.04, F.z + Math.sin(t * 2.3) * 0.25);
     // 가까워질수록 그림자가 크고 진하게
     const near = st.hype || 0;
-    shadow.scale.set(F.face * (1 + near * 0.6), 1 + near * 0.6, 1); shadow.rotation.z = Math.sin(t * (3 + near * 3)) * (0.08 + near * 0.06);
+    shadow.scale.set(F.face * shK * (1 + near * 0.6), shK * (1 + near * 0.6), 1); shadow.rotation.z = Math.sin(t * (3 + near * 3)) * (0.08 + near * 0.06);
     shadow.material.opacity = F.jump ? 0.08 : 0.3 + near * 0.22;
     // 한 방 성공: 물 밖으로 솟구쳤다가 풍덩
     if (F.jump) {
@@ -142,7 +150,7 @@ export function makeWorld(renderer, { me = 1 } = {}) {
       fish.visible = kk < 1;
       if (kk < 1) {
         fish.position.set(J.x - 1.1 + kk * 0.6, waterY(J.x, JZ, t) - 0.5 + Math.sin(kk * Math.PI) * J.h, JZ);
-        fish.rotation.set(0, -Math.PI / 2 + 0.5, (0.5 - kk) * 2.2);
+        fish.rotation.set(0, 0.35, (0.5 - kk) * 2.2); // 옆모습(머리 = 날아가는 쪽)으로 솟구쳤다가 머리부터 풍덩
         if (fish.userData.anim) fish.userData.anim(t);
       }
       if (!J.down && kk > 0.82) { J.down = true; splash.burst(J.x - 0.5, waterY(J.x, JZ, t), JZ, 26, 1.8); }
@@ -180,7 +188,7 @@ export function makeWorld(renderer, { me = 1 } = {}) {
     hold(i, perfect) { const L = lanes[i]; L.kick = perfect ? 1.2 : 0.9; L.tug = 0; splash.burst(L.x, waterY(L.x, BOB_Z, t), BOB_Z, perfect ? 10 : 5, 0.6); },
     wobble(i) { const L = lanes[i]; L.wob = 1; L.shake = 8; splash.burst(L.x + 0.9, waterY(L.x, BOW_Z + 1, t), BOW_Z + 1.3, 22, 1.3); },
     jump(i, last = false) { F.jump = { x: LANE_X[i], t: 0, dur: last ? 1.4 : 1.1, h: last ? 3.4 : 2.5, down: false }; splash.burst(LANE_X[i] - 1.1, waterY(LANE_X[i], JZ, t), JZ, 30, 2); },
-    fishPos: () => fish.position, fishShown: () => fish.visible, bobPos: (i) => lanes[i].bob.position,
+    setFish, fishPos: () => fish.position, fishShown: () => fish.visible, bobPos: (i) => lanes[i].bob.position,
   };
   return api;
 }

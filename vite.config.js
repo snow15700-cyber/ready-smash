@@ -40,6 +40,7 @@ export default defineConfig({
         emotes: fileURLToPath(new URL('./emotes.html', import.meta.url)), // 감정표현 시안 (docs/dev/emotes.md 1단계)
         vfx: fileURLToPath(new URL('./vfx.html', import.meta.url)), // ✨ 특수효과 '지금 vs 바꾼 것' 비교 (docs/dev/vfx.md 3장)
         vfxKit: fileURLToPath(new URL('./vfx-kit.html', import.meta.url)), // ✨ 특수효과 도구 12개 시안 (docs/dev/vfx.md 2장)
+        bigfishModels: fileURLToPath(new URL('./bigfish-models.html', import.meta.url)), // 🐋 대어잡이 보상 물고기 모형 시안 (docs/dev/bigfish.md 2a)
         bigfish: fileURLToPath(new URL('./bigfish.html', import.meta.url)), // 🐋 다 같이 대어잡이 1단계 시안 (docs/dev/bigfish.md 7장)
         rtcTest: fileURLToPath(new URL('./rtc-test.html', import.meta.url)), // 와이파이 연결 속도 측정 (WebRTC 시험)
       },

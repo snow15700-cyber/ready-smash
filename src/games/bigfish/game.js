@@ -11,12 +11,13 @@ import { earnBonus, makeTutorial, rouletteStop, scheduler } from './schedule.js'
 import { audioCtx, audioLag, clockOff, initSound, snd, tone } from '../fishing/sound.js';
 import { makeSong, playBeat, playMelody } from '../fishing/rhythm.js';
 import { rng } from '../../util.js';
+import { BIG_FISH } from './models.js';
 import { bangHit, bangHold, buildUp, hypeBeat, hypeUp, counterBlock, counterFail, counterTick, countTick, initVoice, lineSnap, reelOut, rouletteTick, sayCount, tenseBeat } from './sound.js';
 
 const nowS = () => performance.now() / 1000;
 const GRADES = ['common', 'rare', 'legend']; // 막마다 음악 분위기 (혼자 낚시 일반·희귀·전설 음악)
-// 막마다 잡는 물고기 = 보상 (이름·모습은 2단계 그림 때 정함 — 지금은 자리만)
-export const REWARDS = ['🐟 대어', '🐠 초대어', '🐋 전설급'];
+// 막마다 잡는 물고기 = 보상 (models.js BIG_FISH — 대어 · 초대어 · 전설급)
+export const REWARDS = BIG_FISH.map((f) => f.title); // 🐟 참치 · 🐡 개복치 · 🏓 핑퐁 고래 (2a, 사용자 12/5)
 // 수심 글자: 한 방 need번 → need×100m부터 100m씩 → 수면
 export const depthLabel = (d, need) => (d >= need ? '수면' : `${(need - d) * 100}m`);
 // 순서표를 바꾸는 값 — ⚙️에서 바꾸면 그 막을 같은 씨앗으로 다시 (나머지 원 크기·판정 폭 등은 바로 적용)
@@ -65,11 +66,11 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       say(-1, `📖 ${a + 1}막 연습`, { size: 54, color: '#8fe0ff', y: 0.3, life: 1.7, rise: 0 });
       say(-1, '실패해도 괜찮아요 · 다 같이 건너뛰기 ▶▶ 하면 바로 시작', { size: 22, y: 0.39, life: 1.7, rise: 0 });
     } else {
-      say(-1, `${a + 1}막 · ${REWARDS[a]}`, { size: 54, color: '#ffd23a', y: 0.3, life: 1.3, rise: 0 });
+      say(-1, `${a + 1}막 · ${BIG_FISH[a].grade} ${REWARDS[a]}`, { size: 54, color: '#ffd23a', y: 0.3, life: 1.3, rise: 0 });
       say(-1, `${sch.bpm} BPM · ${Math.round(sch.timeOf(sch.total))}초 · 한 방 ${R.need}번`, { size: 22, y: 0.39, life: 1.3, rise: 0 });
     }
     for (let i = 0; i < 3; i++) world.strain(i, false);
-    world.fishTo(1);
+    world.fishTo(1); world.setFish(BIG_FISH[a].id);
   }
   const rtNow = () => nowS() - G.R.base;
   // 순서표를 박 b + ahead까지 만들고 새 원을 R.evs에 붙임

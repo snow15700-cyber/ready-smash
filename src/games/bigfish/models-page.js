@@ -1,0 +1,57 @@
+// 🐋 대어잡이 보상 물고기 시안 (bigfish-models.html, docs/dev/bigfish.md 2a). fishing/models-page.js와 같은 방식(한 캔버스를 칸마다 잘라 그림)
+// 위 줄 = 막마다 물고기 3마리(크게) · 아래 줄 = 같은 배율로 혼자 낚시 방어와 크기 비교. ?t=2 = 시각 고정(스크린샷용)
+import * as THREE from 'three';
+import { makeModel } from '../fishing/models.js';
+import { BIG_FISH, makeBigFish } from './models.js';
+
+const params = new URLSearchParams(location.search);
+const fixedT = params.has('t') ? Number(params.get('t')) : null;
+const grid = document.getElementById('grid'), canvas = document.getElementById('c');
+const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+r.setPixelRatio(Math.min(devicePixelRatio, 2));
+r.outputColorSpace = THREE.SRGBColorSpace;
+r.setScissorTest(true);
+
+const cells = [];
+function cell(m, label, cls, dist = 2.4, yaw = -0.55) {
+  const el = document.createElement('div'); el.className = 'cell ' + cls; el.innerHTML = `<span>${label}</span>`; grid.appendChild(el);
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8fb4d0, 1.5));
+  const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(1.5, 3, 4); scene.add(sun);
+  const holder = new THREE.Group(); holder.add(m); scene.add(holder);
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.05, 40); cam.position.set(0, dist * 0.28, dist); cam.lookAt(0, 0.04, 0);
+  const c = { el, scene, holder, m, cam, yaw, drag: null };
+  el.addEventListener('pointerdown', (e) => { c.drag = e.clientX; el.setPointerCapture(e.pointerId); });
+  el.addEventListener('pointermove', (e) => { if (c.drag != null) { c.yaw += (e.clientX - c.drag) * 0.012; c.drag = e.clientX; } });
+  el.addEventListener('pointerup', () => { c.drag = null; });
+  cells.push(c);
+}
+BIG_FISH.forEach((f, a) => cell(makeBigFish(f.id), `${a + 1}막 · ${f.grade} — ${f.title}`, `a${a + 1}`, 3.3));
+// 크기 비교: 게임 속 배율 그대로 (방어 = 혼자 낚시 1.0)
+BIG_FISH.forEach((f, a) => {
+  const g = new THREE.Group(), big = makeBigFish(f.id), small = makeModel('yellowtail');
+  big.scale.setScalar(big.userData.size); big.position.x = -0.5; small.position.set(1.75, -0.2, 0.3); g.add(big, small);
+  cell(g, `게임 속 크기 · 오른쪽 = 방어`, `a${a + 1} small`, 7.5, 0);
+});
+
+const wrap = canvas.parentElement;
+function frame(ms) {
+  const t = fixedT ?? ms / 1000;
+  const W = wrap.clientWidth, H = wrap.clientHeight;
+  if (canvas.width !== Math.round(W * r.getPixelRatio()) || canvas.height !== Math.round(H * r.getPixelRatio())) r.setSize(W, H, false);
+  const wr = wrap.getBoundingClientRect();
+  for (const c of cells) {
+    const b = c.el.getBoundingClientRect();
+    if (b.bottom < 0 || b.top > innerHeight) continue;
+    const x = b.left - wr.left, y = H - (b.bottom - wr.top);
+    r.setViewport(x, y, b.width, b.height); r.setScissor(x, y, b.width, b.height);
+    c.cam.aspect = b.width / b.height; c.cam.updateProjectionMatrix();
+    c.holder.rotation.y = c.yaw + (c.drag == null && fixedT == null ? Math.sin(t * 0.6) * 0.35 : 0);
+    c.holder.position.y = Math.sin(t * 1.8) * 0.02;
+    c.m.traverse((o) => o.userData.anim && o.userData.anim(t));
+    r.render(c.scene, c.cam);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__models = { cells };
