@@ -104,10 +104,11 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Space') {
     e.preventDefault(); if (e.repeat) return;
     if (G.mode === 'play') G.press();
+    else if (G.mode === 'cine') G.skipCine();
     else if (G.mode === 'idle' && !$('start').classList.contains('hide')) begin();
   }
 });
-canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); if (G.mode === 'play') G.press(); });
+canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); if (G.mode === 'play') G.press(); else if (G.mode === 'cine') G.skipCine(); });
 // 떼기 (2막 줄 풀림: 꾹 누르다 끝 원에서 뗌) — 화면 밖에서 떼도 알게 창 전체에서 들음
 addEventListener('keyup', (e) => { if (e.code === 'Space') G.release(); });
 addEventListener('pointerup', () => G.release());
@@ -115,7 +116,7 @@ addEventListener('pointercancel', () => G.release());
 addEventListener('blur', () => G.release());
 // 탭을 떠나면 그 판은 멈춤 (박자가 어긋나니까 — 온라인에서는 CPU가 이어받을 예정, 문서 6장)
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && (G.mode === 'play' || G.mode === 'vote' || G.mode === 'roulette')) { G.stop(); $('startMsg').textContent = '탭을 떠나서 판을 멈췄어요. 다시 시작해요!'; $('start').classList.remove('hide'); }
+  if (document.hidden && (G.mode === 'play' || G.mode === 'vote' || G.mode === 'roulette' || G.mode === 'cine')) { G.stop(); $('startMsg').textContent = '탭을 떠나서 판을 멈췄어요. 다시 시작해요!'; $('start').classList.remove('hide'); }
 });
 
 // ── 그리기 루프

@@ -124,3 +124,17 @@ export function sayCount(k) {
     speechSynthesis.speak(u);
   } catch { /* 안 됨 */ }
 }
+
+// 🎬 장면 소리 (2f): 뱃고동 '뿌우-웅' (두 번) · 엔진 '두두두' (점점 빨라짐)
+export function shipHorn(at = 0) {
+  for (const [d, len] of [[0, 0.7], [0.85, 1.3]]) {
+    tone(110, 108, len, { type: 'sawtooth', gain: 0.09, at: at + d });
+    tone(165, 162, len, { type: 'sawtooth', gain: 0.05, at: at + d });
+    tone(55, 55, len, { type: 'sine', gain: 0.18, at: at + d });
+  }
+}
+export function engine(at = 0, dur = 3) {
+  const n = Math.round(dur * 9);
+  for (let i = 0; i < n; i++) { const k = i / n, a = at + dur * (1 - Math.sqrt(1 - k)) ; tone(70 + k * 30, 50 + k * 20, 0.07, { type: 'square', gain: 0.05 + k * 0.03, at: a }); }
+  noise(dur, { type: 'lowpass', f: 300, f2: 900, gain: 0.08, at });
+}

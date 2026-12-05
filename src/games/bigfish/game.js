@@ -12,7 +12,7 @@ import { audioCtx, audioLag, clockOff, initSound, snd, tone } from '../fishing/s
 import { makeSong, playBeat, playMelody } from '../fishing/rhythm.js';
 import { rng } from '../../util.js';
 import { BIG_FISH } from './models.js';
-import { bangHit, bangHold, buildUp, splat, hypeBeat, hypeUp, counterBlock, counterFail, counterTick, countTick, initVoice, lineSnap, reelOut, rouletteTick, sayCount, tenseBeat } from './sound.js';
+import { engine, shipHorn, bangHit, bangHold, buildUp, splat, hypeBeat, hypeUp, counterBlock, counterFail, counterTick, countTick, initVoice, lineSnap, reelOut, rouletteTick, sayCount, tenseBeat } from './sound.js';
 
 const nowS = () => performance.now() / 1000;
 const GRADES = ['common', 'rare', 'legend']; // 막마다 음악 분위기 (혼자 낚시 일반·희귀·전설 음악)
@@ -24,7 +24,7 @@ export const depthLabel = (d, need) => (d >= need ? '수면' : `${(need - d) * 1
 export const SCHED_KEYS = ['bpm', 'actSec', 'pullEvery', 'spikeMin', 'spikeMax', 'afterSpike', 'cpuMiss', 'countIn', 'tut'];
 
 export function createGame({ world, me = 1, names = ['사장님', '나', '사장님'] }) {
-  // mode: idle · play(막 진행) · vote(투표) · roulette(룰렛 도는 중) · result(끝)
+  // mode: idle · cine(🎬 출항·방생·귀항 장면) · play(막 진행) · vote(투표) · roulette(룰렛 도는 중) · result(끝)
   const G = { mode: 'idle', R: null, run: null, vote: null, me, names, msgs: [], pressFx: 0, auto: false, preview: false, humans: [me] };
   const say = (lane, txt, o = {}) => (o.tag && (G.msgs = G.msgs.filter((m) => m.tag !== o.tag)), G.msgs.push({ tag: o.tag, lane, txt, t: 0, life: o.life ?? 0.7, size: o.size ?? 30, color: o.color ?? '#fff', y: o.y ?? 0.34, rise: o.rise ?? 24 }));
 
@@ -33,8 +33,26 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     initSound(); initVoice();
     G.run = { seed, from, caught: [], stats: { P: 0, G: 0, M: 0, chances: 0, bangP: 0, bangG: 0, bangM: 0 } };
     G.result = null;
-    startAct(from);
+    cine('out', () => startAct(from));
   }
+  // 🎬 이어지는 장면 (사용자 12/5, bigfish.md 2f): 출항 → (막) → 방생 + 더 깊이 → (막) … → 선착장으로 돌아감. TUNE.cine 0이면 바로
+  //  화면을 누르면 건너뜀(시안 — 온라인에선 사람 모두 누르면, 연습 건너뛰기와 같게)
+  const CINE = { out: 4.4, deeper: 5.4, home: 4.6 };
+  function cine(kind, then, info = {}) {
+    if (!TUNE.cine) return then();
+    G.mode = 'cine'; G.msgs.length = 0; G.vote = null;
+    G.cine = { kind, t0: nowS(), dur: CINE[kind], then, ...info };
+    world.cine(kind, CINE[kind]);
+    for (let i = 0; i < 3; i++) world.strain(i, false);
+    if (kind === 'deeper') world.onRelease = () => { snd.splash(1); snd.win(false); };
+    shipHorn(kind === 'deeper' ? 2.7 : 0.4);
+    if (kind !== 'home') engine(kind === 'out' ? 0.9 : 2.6, CINE[kind]);
+  }
+  function endCine() {
+    const C = G.cine; if (!C) return;
+    G.cine = null; world.cine(null); C.then();
+  }
+  function skipCine() { if (G.mode === 'cine') { snd.tok(); endCine(); } }
   // 🔥 열기 0 → 1: 물고기가 가까워질수록(한 방 성공마다) — 마지막 한 방 직전 = 1. 음악 겹·효과음·화면·3D 연출이 모두 이것을 따름 (TUNE.hype 0 = 끔)
   const hypeOf = (R) => (!TUNE.hype || R.tut ? 0 : R.need > 1 ? Math.min(1, R.depth / (R.need - 1)) : 1);
   // 막 a 시작 (같은 씨앗이면 같은 순서). practice = 그 막 앞 연습부터 (TUNE.tut 켬 + 그 막에 연습 내용이 있을 때)
@@ -228,11 +246,11 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       R.stats.bangP++;
       R.depth++;
       const last = R.depth >= R.need;
-      world.jump(e.lane, last); bangHit(last);
+      world.jump(e.lane, last, at('splatLen', R.a)); bangHit(last);
       R.hitstop = 0.14; R.flash = 1; fx.flash = 1; fx.col = '255,215,70';
       say(e.lane, '헉!', { size: 44, color: '#ffffff', y: 0.2, life: 1.1, rise: 10 });
       say(e.lane, last ? '수면이다!!' : `▲ ${depthLabel(R.depth, R.need)}`, { size: 34, color: '#ffd23a', y: 0.46, life: 1.3 });
-      if (last) { R.done = true; R.caught = true; R.endAt = rtNow() + 2.6; snd.win(true); world.onSplat = () => { splat(); say(e.lane, e.lane === me ? '깔렸다!!' : '사장님이 깔렸다!', { size: 34, color: '#ffffff', y: 0.2, life: 1.4, rise: 10 }); }; } // 배 위로 '철퍼덕' (world.jump last)
+      if (last) { R.done = true; R.caught = true; R.endAt = rtNow() + 2.6; snd.win(true); world.onSplat = () => { splat(); splat(); say(-1, '다 같이 깔렸다!!', { size: 46, color: '#ffffff', y: 0.2, life: 1.8, rise: 10 }); }; } // 배 위로 '철퍼덕' — 세 사람을 다 같이 깜 (사용자 12/5)
       else if (TUNE.hype) {
         hypeUp(hypeOf(R)); R.hypeFlash = 1;
         if (R.depth === R.need - 1) say(-1, '🔥 마지막 한 방!', { size: 46, color: '#ffb02e', y: 0.24, life: 1.6, rise: 0 });
@@ -273,7 +291,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       return finish({ outcome: 'lost', lostAt: R.a, lost: [...run.caught] });
     }
     run.caught.push(R.a);
-    if (R.a >= 2) return finish({ outcome: 'all' });
+    if (R.a >= 2) return cine('home', () => finish({ outcome: 'all' }));
     startVote();
   }
   function finish(r) {
@@ -324,6 +342,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     for (const m of G.msgs) m.t += rdt;
     G.msgs = G.msgs.filter((m) => m.t < m.life);
     if (G.mode === 'vote' || G.mode === 'roulette') { tickVote(); return rdt; }
+    if (G.mode === 'cine') { if (nowS() - G.cine.t0 >= G.cine.dur) endCine(); return rdt; }
     const R = G.R;
     if (!R || G.mode !== 'play') return rdt;
     const S = R.sch, rt = rtNow();
@@ -390,7 +409,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
   function tickVote() {
     const V = G.vote, now = nowS();
     if (V.decided) { // 결과를 1.4초 보여 준 뒤 다음 막 / 끝
-      if (now - V.decided.at > 1.4) { if (V.decided.go) startAct(G.R.a + 1); else finish({ outcome: 'kept' }); }
+      if (now - V.decided.at > 1.4) { const a = G.R.a; if (V.decided.go) cine('deeper', () => startAct(a + 1), { next: a + 1 }); else cine('home', () => finish({ outcome: 'kept' })); }
       return;
     }
     if (G.mode === 'vote') {
@@ -415,6 +434,6 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     if (G.humans.every((h) => R.skips.has(h))) startAct(R.a, false);
   }
 
-  Object.assign(G, { start, startAct, press, release, skip, castVote, frame, rtNow, stop() { G.mode = 'idle'; G.R = null; G.vote = null; for (let i = 0; i < 3; i++) world.strain(i, false); } });
+  Object.assign(G, { start, startAct, skipCine, press, release, skip, castVote, frame, rtNow, stop() { G.mode = 'idle'; G.R = null; G.vote = null; G.cine = null; world.cine(null); for (let i = 0; i < 3; i++) world.strain(i, false); } });
   return G;
 }

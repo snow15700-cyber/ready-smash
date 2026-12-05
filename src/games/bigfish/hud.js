@@ -12,6 +12,7 @@ const UI = (w, px) => `${w} ${Math.round(px)}px 'Pretendard Variable', system-ui
 
 export function drawHud(g, W, H, G, world) {
   g.clearRect(0, 0, W, H);
+  if (G.mode === 'cine' && G.cine) return drawCine(g, W, H, G);
   const lw = W / 3, u = clamp(Math.min(lw * 1.5, H) / 720, 0.62, 1.25), br = 34 * u, cy = H * TUNE.ringY;
   const R = G.R, S = R?.sch, rt = R ? G.rtNow() : 0;
   const cx = (i) => lw * i + lw / 2;
@@ -204,4 +205,29 @@ function drawVote(g, W, H, G, lw, u, cx) {
     outText(g, `🎰 더 깊이 갈까? ${left}`, W / 2, H * 0.42, 34 * u, '#ffd23a', 6);
     outText(g, '🌊 더 깊이 = 지금 잡은 것을 걸고 더 큰 물고기 · 실패하면 전부 잃어요', W / 2, H * 0.42 + 36 * u, 15 * u, '#fff', 4);
   } else if (G.mode === 'roulette' && !V.decided) outText(g, '🎰 뚜루루루…', W / 2, H * 0.42, 34 * u, '#ffe27a', 6);
+}
+
+// 🎬 이어지는 장면 (2f): 한 화면 — 위 큰 글씨 · 위아래 영화 띠 · 처음·끝 하얗게 번짐(칸 화면과 부드럽게 이어지게) · '누르면 건너뛰기'
+const CINE_TXT = {
+  out: [[0, '⛵ 출항!', '선착장을 떠나 깊은 바다로'], [2.2, '🌊 초대어를 찾아서…', '']],
+  home: [[0, '🏠 선착장으로 돌아가요', ''], [2.4, '🎉 무사히 도착!', '']],
+};
+function drawCine(g, W, H, G) {
+  const C = G.cine, t = performance.now() / 1000 - C.t0, u = Math.min(W, H * 1.4) / 900;
+  const bar = H * 0.09 * Math.min(1, t / 0.4, (C.dur - t) / 0.4 + 0.3);
+  g.fillStyle = 'rgba(8,16,30,.85)'; g.fillRect(0, 0, W, bar); g.fillRect(0, H - bar, W, bar);
+  let lines = CINE_TXT[C.kind];
+  if (C.kind === 'deeper') lines = [[0, '🐟 고마워, 잘 가!', '잡은 물고기는 바다로 — 보상은 그대로 걸고'], [2.6, `🌊 더 깊은 바다로… ${C.next + 1}막`, `${REWARDS[C.next]}을 찾아서`]];
+  const cur = lines.filter((l) => t >= l[0]).pop();
+  if (cur) {
+    const k = Math.min(1, (t - cur[0]) / 0.35), y = H * 0.2 + (1 - k) * 20 * u;
+    g.globalAlpha = k;
+    outText(g, cur[1], W / 2, y, 58 * u, '#ffffff', 8 * u);
+    if (cur[2]) outText(g, cur[2], W / 2, y + 52 * u, 24 * u, '#cfe8ff', 5 * u);
+    g.globalAlpha = 1;
+  }
+  g.font = UI(600, 14 * u); g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(255,255,255,.7)';
+  g.fillText('화면을 누르면 건너뛰기 ▶▶', W - 20 * u, H - bar / 2);
+  const fade = Math.max(0, 1 - t / 0.35, 1 - (C.dur - t) / 0.35);
+  if (fade > 0) { g.fillStyle = `rgba(240,248,255,${fade * 0.9})`; g.fillRect(0, 0, W, H); }
 }
