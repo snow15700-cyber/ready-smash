@@ -1,0 +1,58 @@
+// 🐋 대어잡이 소리 — 합성음은 혼자 낚시 것(fishing/sound.js tone·noise·snd)을 그대로 씀, 여기는 대어잡이만의 소리
+//  · 시작 카운트 '3·2·1·시작!' 똑딱 · '!' 긴장 4박: 쿵 + 올라가는 '똑' 4번(하나·둘·셋·넷) + 점점 커지는 쏴아 · 한 방 성공 쾅 · 줄 끊김
+//  · 하나·둘·셋·넷 목소리: 브라우저 음성(speechSynthesis, 한국어 목소리가 있으면) — 녹음 파일 없음. 늦게 나오는 만큼 조금 일찍 부름
+import { audioCtx, noise, tone } from '../fishing/sound.js';
+
+const atOf = (when) => { const ac = audioCtx(); return ac ? Math.max(0, when - ac.currentTime) : 0; };
+
+// 시작 카운트 똑딱 (k = 0·1·2 → '3·2·1', 3 → '시작!')
+export function countTick(k, when) {
+  const at = atOf(when);
+  if (k < 3) { tone(880, 860, 0.09, { type: 'triangle', gain: 0.22, at }); noise(0.02, { f: 3000, q: 3, gain: 0.06, at }); }
+  else { tone(1320, 1300, 0.22, { type: 'triangle', gain: 0.26, at }); tone(1760, 1760, 0.18, { type: 'sine', gain: 0.1, at }); }
+}
+
+// '!' 긴장 박 k = 0~3 (하나·둘·셋·넷): 보통 음악 대신. 쿵(점점 세게) + 나무 '똑'이 한 음씩 올라감 + 마지막 박엔 스네어 굴림
+const COUNT_F = [523, 659, 784, 1047];
+export function tenseBeat(k, when, spb) {
+  const at = atOf(when);
+  tone(140, 42, 0.22, { gain: 0.42 + k * 0.06, at }); // 쿵
+  tone(COUNT_F[k], COUNT_F[k] * 0.98, 0.12, { type: 'square', gain: 0.06 + k * 0.01, at }); // 똑 (하나·둘·셋·넷)
+  tone(COUNT_F[k] * 2, COUNT_F[k] * 2, 0.06, { type: 'triangle', gain: 0.08, at });
+  noise(spb * 0.95, { type: 'bandpass', f: 600 + k * 500, f2: 900 + k * 700, q: 1.2, gain: 0.03 + k * 0.025, at }); // 쏴아 (점점 커짐)
+  tone(55 + k * 4, 55 + k * 4, spb, { type: 'sawtooth', gain: 0.035, at }); // 낮게 깔리는 소리
+  if (k === 3) for (let i = 0; i < 4; i++) noise(0.06, { type: 'highpass', f: 1600, gain: 0.07 + i * 0.04, at: at + spb * (0.5 + i / 8) });
+}
+
+// 한 방 결과
+export function bangHit(last) {
+  for (const f of last ? [392, 523, 659, 784, 1047] : [392, 523, 659, 784]) tone(f, f, 0.8, { type: 'triangle', gain: 0.09 });
+  tone(160, 38, 0.45, { gain: 0.6 }); noise(0.6, { type: 'lowpass', f: 2600, f2: 300, gain: 0.32 });
+  noise(1.2, { type: 'highpass', f: 5000, gain: 0.1 });
+}
+export function bangHold() { tone(220, 200, 0.25, { type: 'triangle', gain: 0.18 }); tone(160, 120, 0.3, { type: 'sine', gain: 0.2 }); } // Good: 버텼지만 안 올라옴
+export function lineSnap() { tone(1800, 300, 0.12, { type: 'square', gain: 0.08 }); noise(0.5, { type: 'lowpass', f: 1500, f2: 200, gain: 0.25, at: 0.05 }); tone(330, 110, 0.9, { type: 'triangle', gain: 0.16, at: 0.15 }); }
+
+// ── 목소리 (speechSynthesis)
+let voice = null, ready = false;
+function pickVoice() {
+  if (!('speechSynthesis' in window)) return;
+  const vs = speechSynthesis.getVoices();
+  voice = vs.find((v) => /^ko/i.test(v.lang)) || null;
+  ready = !!voice;
+}
+export function initVoice() {
+  if (!('speechSynthesis' in window)) return;
+  pickVoice(); speechSynthesis.onvoiceschanged = pickVoice;
+  try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch { /* 안 됨 */ } // 첫 음성이 늦게 나오는 것 줄이기 (미리 한 번)
+}
+export const hasVoice = () => ready;
+const WORDS = ['하나', '둘', '셋', '넷'];
+export function sayCount(k) {
+  if (!ready) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(WORDS[k]); u.voice = voice; u.lang = voice.lang; u.rate = 1.7; u.pitch = 1.15; u.volume = 1;
+    speechSynthesis.speak(u);
+  } catch { /* 안 됨 */ }
+}

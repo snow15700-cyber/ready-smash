@@ -1,0 +1,170 @@
+// 🐋 대어잡이 3D (1단계 시안 — 그림은 간단하게, 하지만 기존 모형으로): 칸마다 항구 배 + 기본 캐릭터 + 낚싯대·줄·찌
+// 세 칸 = 같은 바다 위 배 세 척(14m 간격), 칸마다 카메라 하나 → 화면을 세로로 셋 나눠 그림(renderer 가위질).
+// 초대어 = 물 위에 비치는 큰 그림자(칸 사이를 휙 오감) · 한 방 성공 때 진짜 물고기가 솟구침(혼자 낚시 물고기 모형 '방어'를 크게).
+import * as THREE from 'three';
+import { makeSea } from '../../campusFx.js';
+import { makeHarborBoat } from '../../harborBoat.js';
+import { makeCharacter } from '../../scene.js';
+import { makeFace } from '../../faces.js';
+import { makeHat } from '../../hats.js';
+import { makeBobber, makeLine, makeRod, makeSplashes, seaHeight } from '../fishing/world.js';
+import { makeModel } from '../fishing/models.js';
+import { SEA_Y } from '../../campusLayout.js';
+import { canvasTex } from '../../util.js';
+
+const Z0 = 400; // 광장 섬에서 멀리 (바다 셰이더의 기슭 거품이 안 생기게)
+export const LANE_X = [-14, 0, 14];
+const BOW_Z = Z0 + 1.25, BOB_Z = Z0 + 4.6, DECK = 0.66, JZ = BOB_Z - 0.6; // JZ = 초대어가 솟구치는 곳(찌 조금 뒤)
+// 칸 카메라 (캐릭터 기준): 비스듬히 앞에서 — 낚싯대가 물 위로 휘는 게 보이게
+export const CAM = { x: 3.0, y: 2.7, z: 9.6, lx: -0.5, ly: 1.25, lz: 2.4 };
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+// 물 높이 (바다 판을 Z0로 옮겨 놓았으므로 판 기준 좌표로)
+export const waterY = (x, z, t) => seaHeight(x, z - Z0, t) - SEA_Y;
+
+export function makeWorld(renderer, { me = 1 } = {}) {
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const scene = new THREE.Scene();
+  // 심해로 나가도 어둡게 하지 않음(대원칙 2) — 수심에 따라 하늘·안개 색만 살짝 보라빛 ↔ 밝은 하늘
+  const SKY = [new THREE.Color(0xb9d4f5), new THREE.Color(0xc6dcf7), new THREE.Color(0xcfe5fa), new THREE.Color(0xbfe2f7)];
+  scene.background = SKY[0].clone();
+  scene.fog = new THREE.Fog(SKY[0].clone(), 60, 260);
+  const hemi = new THREE.HemisphereLight(0xfffaf0, 0x9fb7c8, 1.6);
+  const sun = new THREE.DirectionalLight(0xfff1dc, 1.8);
+  sun.position.set(-10, 30, Z0 + 30); sun.target.position.set(0, 0, Z0); sun.castShadow = true; sun.shadow.mapSize.set(2048, 1024);
+  Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 10, bottom: -10, far: 90 });
+  scene.add(hemi, sun, sun.target);
+  const sea = makeSea(0); sea.group.position.z = Z0; scene.add(sea.group);
+  const splash = makeSplashes(scene);
+
+  // ── 칸마다: 배 + 캐릭터(낚싯대 쥠) + 줄 + 찌 + 카메라
+  const lanes = LANE_X.map((x, i) => {
+    const { boat, flag } = makeHarborBoat();
+    boat.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    boat.rotation.y = -Math.PI / 2; // 뱃머리(+x) → 카메라 쪽(+z)
+    const holder = new THREE.Group(); holder.add(boat); scene.add(holder);
+    const ch = makeCharacter('#e0333c');
+    ch.handle.visible = false; ch.blade.visible = false;
+    ch.group.rotation.y = Math.PI; // 앞(−z) → 바다(+z, 카메라 쪽)
+    if (i === me) ch.setFace(makeFace('dots'));
+    else { ch.setFace(makeFace('mustache')); ch.setHat(makeHat('chef', ch)); } // 횟집 사장님(CPU) — 모형은 나중에, 지금은 기본 캐릭터 + 요리사 모자
+    scene.add(ch.group);
+    const rod = makeRod();
+    rod.root.position.set(0.24, 0.92, -0.12); ch.group.add(rod.root);
+    rod.grip(ch.hands);
+    const line = makeLine(); scene.add(line.line);
+    const bob = makeBobber(); scene.add(bob);
+    const cam = new THREE.PerspectiveCamera(46, 0.6, 0.1, 600);
+    return { i, x, holder, flag, ch, rod, line, bob, cam, bend: 0.3, kick: 0, wob: 0, tug: 0, dip: 0, pitchV: 0, pitch: -0.7, shake: 0 };
+  });
+
+  // ── 초대어: 물 위 그림자(물고기 모양 그림) + 솟구칠 때 쓰는 진짜 모형
+  const shTex = canvasTex(256, 128, (c) => {
+    c.fillStyle = '#000';
+    c.beginPath(); c.ellipse(140, 64, 92, 38, 0, 0, Math.PI * 2); c.fill(); // 몸
+    c.beginPath(); c.moveTo(56, 64); c.lineTo(8, 26); c.lineTo(20, 64); c.lineTo(8, 102); c.closePath(); c.fill(); // 꼬리
+    c.beginPath(); c.moveTo(130, 30); c.lineTo(168, 6); c.lineTo(176, 34); c.fill(); // 등지느러미
+  });
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.7), new THREE.MeshBasicMaterial({ map: shTex, color: 0x1a2c52, transparent: true, opacity: 0.3, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2; shadow.renderOrder = 3; scene.add(shadow);
+  const fish = makeModel('yellowtail'); fish.scale.setScalar(2.6); fish.visible = false; scene.add(fish);
+  const F = { x: LANE_X[1], to: LANE_X[1], z: BOB_Z + 1.4, vx: 0, jump: null, face: 1 };
+
+  const tipW = new THREE.Vector3(), lineTo = new THREE.Vector3();
+  let t = 0, depthK = 0;
+
+  // ── 매 프레임 (dt = 연출 시간 — 한 방 성공 때 잠깐 멈춤은 game.js가 dt를 줄여서)
+  function update(dt, st) {
+    t += dt;
+    sea.update(t);
+    // 하늘색: 수심 단계(0~3)를 따라 천천히
+    depthK += (st.depth - depthK) * Math.min(1, dt * 1.5);
+    const k = clamp(depthK / 3, 0, 1), i0 = Math.min(2, Math.floor(depthK)), c = SKY[i0].clone().lerp(SKY[Math.min(3, i0 + 1)], depthK - i0);
+    scene.background.copy(c); scene.fog.color.copy(c); hemi.intensity = 1.5 + k * 0.3;
+    for (const L of lanes) {
+      const wy = waterY(L.x, Z0, t) * 0.55; // 배는 물결을 반쯤만 따라감 (멀미 방지)
+      L.holder.position.set(L.x, wy - 0.05, Z0);
+      L.holder.rotation.z = (waterY(L.x + 1, Z0, t) - waterY(L.x - 1, Z0, t)) * 0.05 + Math.sin(t * 9) * L.wob * 0.05;
+      L.holder.rotation.x = (waterY(L.x, Z0 + 2, t) - waterY(L.x, Z0 - 2, t)) * 0.04;
+      L.flag.rotation.y = Math.sin(t * 6 + L.i) * 0.3;
+      // 캐릭터: 휘청(wob) = 좌우로 크게 흔들림 + 뒤로 기울어짐
+      L.ch.group.position.set(L.x + Math.sin(t * 14) * L.wob * 0.12, wy + DECK - 0.05, BOW_Z);
+      L.ch.group.rotation.set(-L.wob * 0.25 - L.tug * 0.12, Math.PI, Math.sin(t * 12) * L.wob * 0.35);
+      L.ch.body.position.y = -st.pulse * 0.025; // 박자마다 무릎 까딱
+      // 낚싯대: 당기면 휨(tug) · 버티면 휙 들어 올림(kick)
+      const want = -0.72 + L.kick * 0.55 - L.tug * 0.25;
+      L.pitchV += ((want - L.pitch) * 140 - L.pitchV * 11) * dt; L.pitch += L.pitchV * dt;
+      L.bend += ((0.3 + L.tug * 0.75 - L.kick * 0.2) - L.bend) * Math.min(1, dt * 12);
+      L.rod.pose(L.pitch, clamp(L.bend, -0.3, 1.3), Math.sin(t * 13) * L.wob, 0);
+      L.rod.reelHandle.rotation.x -= dt * (4 + L.kick * 30 - L.wob * 25);
+      // 찌: 당기면 쏙 잠김
+      L.dip += ((L.tug > 0.15 ? 1 : 0) - L.dip) * Math.min(1, dt * 14);
+      const by = waterY(L.x, BOB_Z, t) - L.dip * 0.8;
+      L.bob.position.set(L.x + Math.sin(t * 17) * L.tug * 0.1, by, BOB_Z);
+      L.bob.userData.glow.material.opacity = 0.6 + 0.4 * Math.sin(t * 5);
+      L.ch.group.updateMatrixWorld(true);
+      L.rod.tip.getWorldPosition(tipW);
+      lineTo.set(L.bob.position.x, by + 0.8, BOB_Z);
+      L.line.set(tipW, lineTo, (1 - Math.min(1, 0.6 + L.tug)) * 0.6 + L.wob * 0.5, L.tug * 0.05, t);
+      // 줄어들기
+      L.kick = Math.max(0, L.kick - dt * 3); L.wob = Math.max(0, L.wob - dt * 1.6); L.tug = Math.max(0, L.tug - dt * 1.4);
+      L.shake = Math.max(0, L.shake - dt * 30);
+      // 카메라: 뱃머리 앞쪽 위에서 캐릭터·줄·물을 내려다봄 (박자마다 아주 살짝 다가감)
+      const z = CAM.z - st.pulse * 0.06 * (st.accent ? 1.6 : 1);
+      L.cam.position.set(L.x + CAM.x + (Math.random() - 0.5) * L.shake * 0.02, CAM.y + (Math.random() - 0.5) * L.shake * 0.02, BOW_Z + z);
+      L.cam.lookAt(L.x + CAM.lx, CAM.ly, BOW_Z + CAM.lz);
+    }
+    // 초대어 그림자: 다음 당길 칸으로 휙 (용수철)
+    F.vx += ((F.to - F.x) * 60 - F.vx * 12) * dt; F.x += F.vx * dt;
+    if (Math.abs(F.vx) > 2) F.face = Math.sign(F.vx);
+    shadow.position.set(F.x, waterY(F.x, F.z, t) + 0.04, F.z + Math.sin(t * 2.3) * 0.25);
+    shadow.scale.x = F.face; shadow.rotation.z = Math.sin(t * 3) * 0.08;
+    shadow.material.opacity = F.jump ? 0.08 : 0.3;
+    // 한 방 성공: 물 밖으로 솟구쳤다가 풍덩
+    if (F.jump) {
+      const J = F.jump; J.t += dt;
+      const kk = J.t / J.dur;
+      fish.visible = kk < 1;
+      if (kk < 1) {
+        fish.position.set(J.x - 1.1 + kk * 0.6, waterY(J.x, JZ, t) - 0.5 + Math.sin(kk * Math.PI) * J.h, JZ);
+        fish.rotation.set(0, -Math.PI / 2 + 0.5, (0.5 - kk) * 2.2);
+        if (fish.userData.anim) fish.userData.anim(t);
+      }
+      if (!J.down && kk > 0.82) { J.down = true; splash.burst(J.x - 0.5, waterY(J.x, JZ, t), JZ, 26, 1.8); }
+      if (kk >= 1) F.jump = null;
+    }
+    splash.update(dt);
+  }
+
+  // 그리기: 칸마다 가위질 (W·H = CSS 픽셀)
+  function render(W, H) {
+    const w = W / 3;
+    renderer.setScissorTest(true);
+    for (const L of lanes) {
+      const x = Math.round(L.i * w), ww = Math.round((L.i + 1) * w) - x;
+      renderer.setViewport(x, 0, ww, H); renderer.setScissor(x, 0, ww, H);
+      L.cam.aspect = ww / H; L.cam.fov = ww / H < 0.5 ? 54 : 46; L.cam.updateProjectionMatrix();
+      renderer.render(scene, L.cam);
+    }
+    renderer.setScissorTest(false);
+  }
+
+  // 화면 위 자리 (칸 i 기준 HUD 좌표): 3D 점 → 2D
+  const v = new THREE.Vector3();
+  function toScreen(i, p, W, H) {
+    const w = W / 3; v.copy(p).project(lanes[i].cam);
+    return { x: i * w + (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * H };
+  }
+
+  const api = {
+    scene, lanes, update, render, toScreen,
+    // 초대어가 칸 i로 휙 (당김 예고)
+    fishTo(i) { F.to = LANE_X[i]; },
+    tug(i) { lanes[i].tug = 1; splash.ring(lanes[i].x, waterY(lanes[i].x, BOB_Z, t), BOB_Z, 1.2); },
+    hold(i, perfect) { const L = lanes[i]; L.kick = perfect ? 1.2 : 0.9; L.tug = 0; splash.burst(L.x, waterY(L.x, BOB_Z, t), BOB_Z, perfect ? 10 : 5, 0.6); },
+    wobble(i) { const L = lanes[i]; L.wob = 1; L.shake = 8; splash.burst(L.x + 0.9, waterY(L.x, BOW_Z + 1, t), BOW_Z + 1.3, 22, 1.3); },
+    jump(i, last = false) { F.jump = { x: LANE_X[i], t: 0, dur: last ? 1.4 : 1.1, h: last ? 3.4 : 2.5, down: false }; splash.burst(LANE_X[i] - 1.1, waterY(LANE_X[i], JZ, t), JZ, 30, 2); },
+    fishPos: () => fish.position, fishShown: () => fish.visible, bobPos: (i) => lanes[i].bob.position,
+  };
+  return api;
+}

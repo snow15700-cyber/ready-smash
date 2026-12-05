@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>🐋 다 같이 대어잡이 시안</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe2f7; touch-action: none; user-select: none; -webkit-user-select: none; font-family: 'Pretendard Variable', system-ui, sans-serif; }
+    #c, #hud { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+    #hud { pointer-events: none; }
+    .tag { position: fixed; left: 14px; top: 12px; padding: 7px 13px; border-radius: 14px; background: rgba(15, 25, 50, .5); border: 1px solid rgba(255, 255, 255, .2); backdrop-filter: blur(8px); color: #fff; font-size: 13px; font-weight: 600; }
+    .tag b { color: #FF8A1F; }
+    @media (max-width: 900px) { .tag span { display: none; } }
+    #gear { position: fixed; right: 14px; top: 12px; width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .25); background: rgba(15, 25, 50, .5); backdrop-filter: blur(8px); color: #fff; font-size: 20px; cursor: pointer; z-index: 5; }
+    #panel { position: fixed; right: 14px; top: 62px; bottom: 14px; width: min(400px, calc(100vw - 28px)); overflow-y: auto; padding: 12px 14px; border-radius: 18px; background: rgba(15, 25, 50, .8); border: 1px solid rgba(255, 255, 255, .18); backdrop-filter: blur(10px); color: rgba(255, 255, 255, .85); font-size: 12px; display: none; z-index: 5; }
+    #panel.open { display: block; }
+    #panel h4 { margin: 2px 0 6px; font-size: 14px; color: #fff; }
+    #panel p { margin: 0 0 8px; line-height: 1.45; color: rgba(255, 255, 255, .7); }
+    #panel .row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 0; border-bottom: 1px solid rgba(255, 255, 255, .07); }
+    #panel .row.changed label { color: #FFB46A; }
+    #panel .row label { font-weight: 600; flex: 1; }
+    #panel .row label i { font-style: normal; color: rgba(255, 255, 255, .5); font-weight: 500; }
+    #panel .row span { display: flex; gap: 4px; justify-content: flex-end; width: 186px; }
+    #panel .row.head em { width: 58px; text-align: center; font-style: normal; color: rgba(255, 255, 255, .55); }
+    #panel input { width: 58px; font: 600 13px 'Pretendard Variable', system-ui, sans-serif; color: #fff; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .22); border-radius: 8px; padding: 4px 5px; text-align: right; }
+    #panel .btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+    #panel button { font: 700 12px 'Pretendard Variable', system-ui, sans-serif; color: #fff; border: 0; border-radius: 99px; padding: 7px 11px; cursor: pointer; background: rgba(255, 255, 255, .14); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); }
+    .card { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 32px)); padding: 22px 22px 18px; border-radius: 24px; color: #fff; text-align: center; background: rgba(15, 25, 50, .78); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2), 0 18px 40px rgba(0, 0, 0, .3); backdrop-filter: blur(10px); z-index: 4; }
+    .card.hide { display: none; }
+    .card h2 { margin: 0 0 6px; font: 400 32px Jua, sans-serif; }
+    .card .sub { margin: 0 0 14px; font-size: 14px; color: rgba(255, 255, 255, .78); line-height: 1.5; }
+    .card .how { display: flex; justify-content: center; gap: 10px; margin: 0 0 16px; font-size: 13px; }
+    .card .how div { padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, .1); }
+    .card .how kbd { display: inline-block; padding: 1px 7px; border-radius: 6px; background: #fff; color: #1b2a3a; font: 700 12px system-ui; box-shadow: 0 2px 0 #9aa9bb; }
+    .card .big { font: 400 22px Jua, sans-serif; color: #fff; border: 0; border-radius: 999px; padding: 12px 30px; cursor: pointer; background: #FF8A1F; box-shadow: 0 4px 0 #c45f0a; margin: 4px; }
+    .card .big.sec { background: rgba(255, 255, 255, .16); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
+    #rStats { margin: 0 0 14px; font-size: 14px; line-height: 1.8; }
+    #rStats .p { color: #ffb02e; } #rStats .g { color: #7fe3a0; } #rStats .m { color: #c9d3e0; } #rStats .seed { font-size: 12px; color: rgba(255, 255, 255, .55); }
+    #toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); padding: 9px 16px; border-radius: 14px; background: rgba(15, 25, 50, .8); color: #fff; font-size: 14px; font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 6; }
+    #toast.on { opacity: 1; }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <canvas id="hud"></canvas>
+  <div class="tag">🧪 <b>대어잡이 시안</b><span> · 1단계 손맛·박자·숫자 · 나 + CPU 2</span></div>
+  <button id="gear" title="난이도 숫자">⚙️</button>
+
+  <div class="card" id="start">
+    <h2>🐋 다 같이 대어잡이</h2>
+    <p class="sub" id="startMsg">초대어가 아무 칸이나 줄을 당겨요. <b>내 칸</b>(주황 테두리)에 원이 오면<br>줄어드는 원이 닿을 때 눌러 버텨요.<br><b>'!'</b>가 뜨면 하나·둘·셋·넷 → <b>5박째 한 방!</b> (Perfect만)<br>3번 끌어올리면 잡아요.</p>
+    <div class="how"><div>⌨️ <kbd>스페이스</kbd></div><div>🖱️ 클릭</div><div>📱 터치</div></div>
+    <button class="big" id="go">시작</button>
+  </div>
+
+  <div class="card hide" id="result">
+    <h2 id="rTitle"></h2>
+    <p class="sub" id="rSub"></p>
+    <div id="rStats"></div>
+    <button class="big" id="again">같은 순서로 다시</button><button class="big sec" id="fresh">새 판</button>
+  </div>
+
+  <div id="panel">
+    <h4>⚙️ 난이도 숫자 (tune.js TUNE)</h4>
+    <p>칸 하나 = 세 막 같음 · 칸 셋 = 1·2·3막. 바꾸면 바로 적용, <b>↻</b> 표시는 순서가 바뀌는 값이라 같은 씨앗으로 새 판. 주황 이름 = 처음 값과 다름.<br>주소로도: <b>?bpm=110</b> (세 막 모두) · <b>?bpm=100,115,130</b> · <b>?shrink=3&amp;p=80</b> · <b>?seed=123</b></p>
+    <div id="tuneRows"></div>
+    <p id="voiceNote"></p>
+    <div class="btns">
+      <button id="copyUrl" type="button">🔗 이 숫자로 주소 복사</button>
+      <button id="reset" type="button">↩ 처음 값으로</button>
+      <button id="syncBtn" type="button">🎵 박자 맞추기</button>
+      <button id="soundBtn" type="button">🔊 소리 켬</button>
+    </div>
+    <p>지금 씨앗: <b id="seedNow">-</b></p>
+  </div>
+  <div id="toast"></div>
+  <script type="module" src="/src/games/bigfish/page.js"></script>
+</body>
+</html>

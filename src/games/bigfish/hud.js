@@ -1,0 +1,122 @@
+// 🐋 대어잡이 화면 글자·원 (2D 캔버스, 3D 위에 겹침)
+//  칸마다: 기본 원 + 줄어드는 원(혼자 낚시와 같은 약속 — fishing/ring.js로 같이 그림) · 판정 · '!' · 하나·둘·셋·넷
+//  가운데 위: 수심계(300m → 200 → 100 → 수면) · 막·빠르기 · 곡 남은 시간
+import { TUNE, at } from './tune.js';
+import { DEPTHS } from './game.js';
+import { drawBaseRing, drawBurst, drawNoteRing, glass, outText, rr } from '../fishing/ring.js';
+
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const RING = '#ffb02e', BANG = '#ffd23a';
+const UI = (w, px) => `${w} ${Math.round(px)}px 'Pretendard Variable', system-ui, sans-serif`;
+
+export function drawHud(g, W, H, G, world) {
+  g.clearRect(0, 0, W, H);
+  const lw = W / 3, u = clamp(Math.min(lw * 1.5, H) / 720, 0.62, 1.25), br = 34 * u, cy = H * 0.6;
+  const R = G.R, S = R?.sch, rt = R ? G.rtNow() : 0;
+  const cx = (i) => lw * i + lw / 2;
+
+  // 칸: 번쩍(당김·'!') · 칸 사이 선 · 내 칸 테두리
+  for (let i = 0; i < 3; i++) {
+    const f = R?.laneFx[i];
+    if (f && f.flash > 0) { g.fillStyle = `rgba(${f.col},${Math.min(0.35, f.flash * 0.3)})`; g.fillRect(lw * i, 0, lw, H); }
+  }
+  g.fillStyle = 'rgba(255,255,255,.75)';
+  for (let i = 1; i < 3; i++) g.fillRect(Math.round(lw * i) - 2, 0, 4, H);
+  {
+    const x = lw * G.me;
+    g.lineWidth = 5; g.strokeStyle = '#FF8A1F'; rr(g, x + 5, 5, lw - 10, H - 10, 16); g.stroke();
+  }
+  // 이름 (아래)
+  for (let i = 0; i < 3; i++) {
+    const mine = i === G.me, txt = mine ? '🙋 나' : `🍣 ${G.names[i]}`;
+    g.font = UI(800, 15 * u + 2); const tw = g.measureText(txt).width + 26;
+    const x = cx(i) - tw / 2, y = H - 50 * u - 14;
+    g.fillStyle = mine ? 'rgba(255,138,31,.92)' : 'rgba(15,25,50,.55)'; rr(g, x, y, tw, 30 * u + 4, 15 * u + 2); g.fill();
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, cx(i), y + (30 * u + 4) / 2 + 1);
+  }
+  if (!R) return;
+
+  // 기본 원 + 줄어드는 원 (칸마다)
+  for (let i = 0; i < 3; i++) {
+    const x = cx(i), mine = i === G.me;
+    const pk = mine ? G.press : 0, pt = 1 - pk, squash = pk > 0 ? -0.14 * Math.sin(pt * Math.PI * 2) * (1 - pt * 0.6) : 0;
+    const pr = br * (1 + R.pulse * 0.12 + squash);
+    if (pk > 0) { g.fillStyle = `rgba(255,255,255,${pk * 0.28})`; g.beginPath(); g.arc(x, cy, pr, 0, 7); g.fill(); }
+    g.globalAlpha = mine ? 1 : 0.8;
+    drawBaseRing(g, x, cy, pr, u, { pulse: R.pulse, rim: mine ? '#ffffff' : 'rgba(255,255,255,.85)' });
+    g.globalAlpha = 1;
+    if (R.done) continue;
+    for (const e of R.evs) {
+      if (e.lane !== i || e.res) continue;
+      const spike = e.kind === 'spike', a = e.act;
+      const beats = spike ? Math.min(at('spikeShrink', a), e.beat - e.bang) : at('shrink', a);
+      const t0 = S.timeOf(e.beat - beats), k = (e.t - rt) / Math.max(0.05, e.t - t0);
+      if (k > 1 || k < -0.3) continue;
+      const big = spike ? at('spikeRingStart', a) : at('ringStart', a);
+      const r = Math.min(br * (1 + Math.max(0, k) * (big - 1)), lw * 0.47);
+      drawNoteRing(g, x, cy, r, u * (spike ? 1.15 : 1), spike ? BANG : RING, { big: spike, alpha: clamp((1 - k) * 3, 0, 1) });
+    }
+  }
+  // 판정 (맞춘 원) + Perfect 불꽃
+  for (const e of R.evs) {
+    if (!e.res) continue;
+    const kk = (rt - e.at) / 0.5; if (kk > 1 || kk < 0) continue;
+    const x = cx(e.lane), mine = e.lane === G.me, spike = e.kind === 'spike';
+    const col = e.res === 'Perfect' ? '#ffb02e' : e.res === 'Good' ? '#7fe3a0' : '#c9d3e0';
+    g.globalAlpha = 1 - kk;
+    outText(g, e.res, x, cy - br - 22 * u - kk * 20, (e.res === 'Perfect' ? 28 : 24) * u * (spike ? 1.3 : 1), col, 5);
+    if (mine && e.res !== 'Perfect' && Math.abs(e.d) < 0.29) outText(g, e.d < 0 ? `◀ ${e.res === 'Miss' ? '너무' : '조금'} 빨라요` : `${e.res === 'Miss' ? '너무' : '조금'} 늦어요 ▶`, x, cy + br + 24 * u + kk * 10, 15 * u, e.d < 0 ? '#8fd0ff' : '#ffb3a0', 4);
+    if (e.res !== 'Miss') { g.lineWidth = 4; g.strokeStyle = col; g.beginPath(); g.arc(x, cy, br * (1 + kk * 0.8), 0, 7); g.stroke(); }
+    g.globalAlpha = 1;
+    if (e.res === 'Perfect') drawBurst(g, x, cy, br, u, kk, spike);
+  }
+  // '!' (긴장 4박 동안 그 칸 위에 큰 느낌표)
+  for (const e of R.evs) {
+    if (e.kind !== 'spike' || R.done) continue;
+    const t0 = S.timeOf(e.bang); if (rt < t0 || rt > e.t + 0.15 || e.res) continue;
+    const pop = rt - t0 < 0.12 ? 0.5 + (rt - t0) / 0.12 * 0.7 : 1.2 - Math.min(0.2, (rt - t0 - 0.12));
+    g.save(); g.translate(cx(e.lane), 136 * u); g.scale(pop, pop);
+    g.fillStyle = '#ffd23a'; g.beginPath(); g.arc(0, 0, 34 * u, 0, 7); g.fill();
+    g.lineWidth = 5 * u; g.strokeStyle = 'rgba(10,25,45,.7)'; g.stroke();
+    outText(g, '!', 0, 2 * u, 50 * u, '#ffffff', 6);
+    g.restore();
+  }
+  // 떠오르는 글자 (칸 가운데 · lane −1 = 화면 가운데)
+  for (const m of G.msgs) {
+    const x = m.lane < 0 ? W / 2 : cx(m.lane), k = m.t / m.life;
+    const pop = k < 0.12 ? 0.6 + (k / 0.12) * 0.5 : k < 0.22 ? 1.1 - (k - 0.12) : 1;
+    g.save(); g.globalAlpha = k > 0.65 ? 1 - (k - 0.65) / 0.35 : 1; g.translate(x, H * m.y - k * m.rise); g.scale(pop, pop);
+    outText(g, m.txt, 0, 0, m.size * u, m.color, Math.max(4, m.size * u * 0.16));
+    g.restore();
+  }
+  // 한 방 성공: 화면 번쩍
+  if (R.flash > 0) { g.fillStyle = `rgba(255,255,255,${R.flash * 0.35})`; g.fillRect(0, 0, W, H); }
+
+  // 수심계 (가운데 위)
+  {
+    const w = Math.min(300, W * 0.36), x = W / 2 - w / 2, y = 14;
+    glass(g, x - 14, y, w + 28, 64, 18);
+    g.font = UI(800, 13); g.fillStyle = 'rgba(255,255,255,.85)'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const sp = S.acts[R.act];
+    g.fillText(`🐋 수심  ·  ${R.act + 1}막 ${sp.bpm} BPM`, W / 2, y + 15);
+    const n = Math.max(2, TUNE.need + 1), y2 = y + 42;
+    g.fillStyle = 'rgba(255,255,255,.25)'; rr(g, x, y2 - 3, w, 6, 3); g.fill();
+    const fill = clamp(R.depth / (n - 1), 0, 1);
+    g.fillStyle = '#7fe3a0'; rr(g, x, y2 - 3, w * fill, 6, 3); g.fill();
+    for (let i = 0; i < n; i++) {
+      const px = x + (w * i) / (n - 1), done = i <= R.depth;
+      g.fillStyle = done ? '#7fe3a0' : 'rgba(255,255,255,.55)'; g.beginPath(); g.arc(px, y2, 6, 0, 7); g.fill();
+      g.font = UI(700, 11); g.fillStyle = done ? '#fff' : 'rgba(255,255,255,.7)';
+      g.fillText(n === 4 ? DEPTHS[i] : i === n - 1 ? '수면' : `${(n - 1 - i) * 100}m`, px, y2 + 14);
+    }
+    g.font = UI(400, 18); g.fillText('🐟', x + w * fill, y2 - 14);
+    // 곡 남은 시간 (얇은 막대)
+    const end = S.timeOf(S.total), left = clamp(1 - rt / end, 0, 1);
+    g.fillStyle = 'rgba(255,255,255,.18)'; rr(g, x - 14, y + 70, w + 28, 5, 2.5); g.fill();
+    g.fillStyle = left < 0.15 ? '#ff7a6a' : 'rgba(255,255,255,.8)'; rr(g, x - 14, y + 70, (w + 28) * left, 5, 2.5); g.fill();
+  }
+  // 안내 (처음 몇 박)
+  if (rt < S.timeOf(8) && rt > S.timeOf(-1)) {
+    g.globalAlpha = 0.9; outText(g, '내 칸에 원이 오면 · 원이 닿을 때 스페이스(클릭)', W / 2, H - 92 * u - 14, 17 * u, '#fff', 5); g.globalAlpha = 1;
+  }
+}

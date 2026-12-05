@@ -1,0 +1,122 @@
+// 🐋 대어잡이 1단계 시안 페이지 (bigfish.html) — 나 + CPU 2(횟집 사장님), 광장·서버·온라인 연결 없음
+// 조작: 스페이스 또는 화면 클릭(휴대폰은 터치) 하나. ⚙️ = 난이도 숫자(tune.js TUNE)를 바로 바꿔 보기 · 주소로도(?bpm=110&shrink=3)
+import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+import * as THREE from 'three';
+import { DEFAULTS, PER_ACT, TUNE, TUNE_INFO, readUrl, setTune, toUrl } from './tune.js';
+import { SCHED_KEYS, createGame } from './game.js';
+import { makeWorld } from './world.js';
+import { drawHud } from './hud.js';
+import { initSound, setSoundOn } from '../fishing/sound.js';
+import { TUNE as FISH_TUNE } from '../fishing/data.js';
+import { openSyncCal } from '../fishing/syncCal.js';
+import { hasVoice } from './sound.js';
+
+const params = new URLSearchParams(location.search);
+readUrl();
+const ME = 1; // 내 칸 = 가운데
+
+// ── 3D
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+const world = makeWorld(renderer, { me: ME });
+const G = createGame({ world, me: ME });
+G.auto = params.get('auto') === '1';
+window.__bigfish = { G, TUNE, world };
+
+const hud = document.getElementById('hud'), hg = hud.getContext('2d');
+function resize() {
+  const w = innerWidth, h = innerHeight, d = Math.min(2, devicePixelRatio);
+  renderer.setSize(w, h, false);
+  hud.width = w * d; hud.height = h * d; hg.setTransform(d, 0, 0, d, 0, 0);
+}
+addEventListener('resize', resize); resize();
+
+// ── 시작·결과 창
+const $ = (id) => document.getElementById(id);
+let seed = params.get('seed') ? +params.get('seed') >>> 0 : null;
+function begin(sameSeed = false) {
+  initSound(); setSoundOn(FISH_TUNE.sound);
+  const s = sameSeed && G.R ? G.R.seed : seed ?? ((Math.random() * 1e9) >>> 0);
+  seed = null; // 주소의 씨앗은 첫 판만
+  G.start(s);
+  $('seedNow').textContent = s;
+  $('start').classList.add('hide'); $('result').classList.add('hide');
+}
+$('go').addEventListener('click', () => begin());
+$('again').addEventListener('click', () => begin(true));
+$('fresh').addEventListener('click', () => begin(false));
+function showResult() {
+  const r = G.result, s = r.stats;
+  $('rTitle').textContent = r.caught ? '🐋 잡았다!' : '💥 툭… 줄이 끊어졌다';
+  $('rSub').textContent = r.caught ? '초대어를 수면까지 끌어올렸어요' : `곡이 끝날 때까지 ${TUNE.need}번 못 끌어올렸어요 (수심 ${['300m', '200m', '100m', '수면'][Math.min(3, r.depth)]}까지)`;
+  $('rStats').innerHTML = `
+    <div><b>한 방</b> ${s.chances}번 기회 · <span class="p">Perfect ${s.bangP}</span> · <span class="g">Good ${s.bangG}</span> · <span class="m">놓침 ${s.bangM}</span></div>
+    <div><b>버티기</b> <span class="p">Perfect ${s.P}</span> · <span class="g">Good ${s.G}</span> · <span class="m">휘청 ${s.M}</span></div>
+    <div class="seed">씨앗 ${r.seed} (같은 씨앗 = 같은 순서)</div>`;
+  $('result').classList.remove('hide');
+}
+
+// ── 조작: 스페이스 · 클릭/터치
+addEventListener('keydown', (e) => {
+  if (e.target.closest?.('input')) return;
+  if (e.code === 'Space') {
+    e.preventDefault(); if (e.repeat) return;
+    if (G.mode === 'play') G.press();
+    else if (G.mode === 'idle' && !$('start').classList.contains('hide')) begin();
+  }
+});
+canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); if (G.mode === 'play') G.press(); });
+// 탭을 떠나면 그 판은 멈춤 (박자가 어긋나니까 — 온라인에서는 CPU가 이어받을 예정, 문서 6장)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && G.mode === 'play') { G.stop(); $('startMsg').textContent = '탭을 떠나서 판을 멈췄어요. 다시 시작해요!'; $('start').classList.remove('hide'); }
+});
+
+// ── 그리기 루프
+let last = performance.now();
+renderer.setAnimationLoop((ms) => {
+  const rdt = Math.min(0.05, (ms - last) / 1000); last = ms;
+  const dt = G.frame(rdt);
+  if (G.mode === 'result' && $('result').classList.contains('hide')) showResult();
+  world.update(dt, { depth: G.R?.depth ?? 0, pulse: G.R?.pulse ?? 0, accent: G.R?.accent });
+  world.render(innerWidth, innerHeight);
+  drawHud(hg, innerWidth, innerHeight, G, world);
+});
+
+// ── ⚙️ 난이도 숫자 (tune.js TUNE) — 바꾸면 바로 적용. 순서표가 바뀌는 값(빠르기·곡 길이·간격·CPU)은 같은 씨앗으로 새 판
+const panel = $('panel');
+$('gear').addEventListener('click', () => panel.classList.toggle('open'));
+for (const el of [panel, $('gear')]) el.addEventListener('pointerdown', (e) => e.stopPropagation());
+function buildPanel() {
+  const rows = Object.entries(TUNE_INFO).map(([k, [name, unit]]) => {
+    const per = PER_ACT.includes(k);
+    const v = (a) => (Array.isArray(TUNE[k]) ? TUNE[k][a] : TUNE[k]);
+    const box = (a) => `<input type="number" step="any" data-k="${k}" ${a !== null ? `data-a="${a}"` : ''} value="${a === null ? TUNE[k] : v(a)}" title="${a !== null ? `${a + 1}막` : ''}">`;
+    const changed = JSON.stringify(TUNE[k]) !== JSON.stringify(DEFAULTS[k]);
+    return `<div class="row${changed ? ' changed' : ''}"><label>${name}${unit ? ` <i>${unit}</i>` : ''}${SCHED_KEYS.includes(k) ? ' <i>↻</i>' : ''}</label><span>${per ? [0, 1, 2].map(box).join('') : box(null)}</span></div>`;
+  });
+  $('tuneRows').innerHTML = `<div class="row head"><label></label><span>${['1막', '2막', '3막'].map((x) => `<em>${x}</em>`).join('')}</span></div>` + rows.join('');
+  $('voiceNote').textContent = hasVoice() ? '' : '(이 브라우저엔 한국어 목소리가 없어 똑딱 소리만)';
+}
+buildPanel();
+panel.addEventListener('change', (e) => {
+  const inp = e.target.closest('input[data-k]'); if (!inp) return;
+  const k = inp.dataset.k;
+  setTune(k, inp.value, inp.dataset.a !== undefined ? +inp.dataset.a : null);
+  history.replaceState(null, '', location.pathname + (toUrl() ? '?' + toUrl() : ''));
+  buildPanel();
+  if (SCHED_KEYS.includes(k) && G.mode === 'play') { begin(true); toast('순서가 바뀌는 값이라 같은 씨앗으로 새 판!'); }
+});
+$('reset').addEventListener('click', () => {
+  for (const k of Object.keys(DEFAULTS)) TUNE[k] = JSON.parse(JSON.stringify(DEFAULTS[k]));
+  history.replaceState(null, '', location.pathname); buildPanel();
+  if (G.mode === 'play') begin(true);
+});
+$('copyUrl').addEventListener('click', async () => {
+  const url = location.origin + location.pathname + (toUrl() ? '?' + toUrl() : '');
+  try { await navigator.clipboard.writeText(url); toast('주소를 복사했어요 — 이 숫자 그대로 열려요'); } catch { prompt('이 주소를 복사하세요', url); }
+});
+$('syncBtn').addEventListener('click', () => { if (G.mode !== 'play') openSyncCal(); else toast('판이 끝난 뒤에 열 수 있어요'); });
+$('soundBtn').addEventListener('click', () => { FISH_TUNE.sound = !FISH_TUNE.sound; initSound(); setSoundOn(FISH_TUNE.sound); $('soundBtn').textContent = FISH_TUNE.sound ? '🔊 소리 켬' : '🔇 소리 끔'; });
+let toastT = 0;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }

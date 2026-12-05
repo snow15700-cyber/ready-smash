@@ -16,6 +16,7 @@ import { nowMs } from './breaks.js';
 import { makeCharacter } from './scene.js';
 import { BEAT } from './games/fishing/beat.js';
 import { addPierFriends } from './games/fishing/friendsPier.js';
+import { makeHarborBoat } from './harborBoat.js';
 
 // ⑤ 선착장이 박자를 탐 (낚시 줄다리기 중, 내 화면에서만 — fishing.md 8장 'B' 시안): 등·등대·횟집 등 위의 빛 무리가 박마다 번쩍
 let haloTex = null;
@@ -160,18 +161,7 @@ export function buildPierArea(anim = null) {
   }
 
   // ── 항구의 작은 배 (물결 따라 오르내림 — 합치지 않음)
-  const boat = new THREE.Group(); boat.name = 'harborBoat';
-  const hullM = std(0xf6f3ea, { roughness: 0.55 }), stripe = std(0x2f6fb5, { roughness: 0.55 }), deckM = std(0xc49a6c, { roughness: 0.8 });
-  addBox(boat, 4.2, 0.9, 1.9, hullM, 0, 0.15, 0);
-  const bow = addBox(boat, 1.35, 0.9, 1.35, hullM, 2.1, 0.15, 0); bow.rotation.y = Math.PI / 4; bow.scale.set(1, 1, 1);
-  addBox(boat, 4.25, 0.16, 1.95, stripe, 0, 0.35, 0);
-  addBox(boat, 4.0, 0.05, 1.7, deckM, -0.05, 0.62, 0);
-  addBox(boat, 1.4, 0.95, 1.3, hullM, -0.7, 1.1, 0); // 조타실
-  addBox(boat, 1.55, 0.1, 1.45, stripe, -0.7, 1.62, 0);
-  addBox(boat, 0.05, 0.4, 1.0, std(0x9fd3f0, { roughness: 0.2 }), -0.02, 1.2, 0); // 앞 유리
-  cyl(0.05, 0.05, 2.4, metal, -1.5, 1.8, 0, 6, boat);
-  const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.35), new THREE.MeshStandardMaterial({ color: 0xe0483e, side: THREE.DoubleSide })); flag.position.set(-1.25, 2.8, 0); boat.add(flag);
-  for (let i = 0; i < 3; i++) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), [red, std(0xffd23f), std(0x48b06a)][i]); f.position.set(0.6 + i * 0.45, 0.78, (i - 1) * 0.5); boat.add(f); } // 부표
+  const { boat, flag } = makeHarborBoat({ red, metal });
   const BX = (HARBOR.x0 + HARBOR.x1) / 2 - 3.5, BZ = P.z1 + 3.3;
   boat.position.set(BX, SEA_Y, BZ); boat.rotation.y = 0.08;
   boat.traverse((o) => { o.userData.noBake = true; if (o.isMesh) o.castShadow = true; });
