@@ -31,7 +31,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
   // ── 한 판 시작 (from = 몇 막부터 — 시안 테스트용 막 고르기, 보통 0)
   function start(seed = (Math.random() * 1e9) >>> 0, from = 0) {
     initSound(); initVoice();
-    G.run = { seed, from, caught: [], stats: { P: 0, G: 0, M: 0, chances: 0, bangP: 0, bangG: 0, bangM: 0 } };
+    G.run = { seed, from, caught: [], sizes: [], stats: { P: 0, G: 0, M: 0, chances: 0, bangP: 0, bangG: 0, bangM: 0 } };
     G.result = null;
     cine('out', () => startAct(from));
   }
@@ -73,6 +73,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       marks: [], // 판정 글자 { lane, res, at, d, big }
       grpDone: new Set(), // 결과를 낸 반격 (grp = 반격 박)
       rests: sch.rests || [],
+      team: { s: 0, n: 0 }, // 📏 이 막 세 사람 판정 점수 합·수 (Perfect 1 · Good 0.6 · Miss 0) → 잡은 크기
       stats: tut ? { P: 0, G: 0, M: 0, chances: 0, bangP: 0, bangG: 0, bangM: 0 } : run.stats, // 연습은 기록에 안 셈
       laneFx: [0, 1, 2].map(() => ({ flash: 0, col: '255,210,60' })),
     };
@@ -98,6 +99,14 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     for (; R.evN < S.events.length; R.evN++) { const e = S.events[R.evN]; R.evs.push({ ...e, t: S.timeOf(e.beat), tEnd: e.kind === 'reel' ? S.timeOf(e.end) : 0, warnT: S.timeOf(e.kind === 'spike' ? e.bang : e.kind === 'counter' ? e.warn : e.beat - 1), res: null, tail: null, at: 0, d: 0, warned: false }); }
   }
   // ⚡ 판정 점수 → 다음 '!'까지 남은 당김을 줄임 (k = 꾹 시작·끝 반씩, 반격 세 칸 평균)
+  // 📏 잡은 크기(cm, 3번 아이디어 · 사용자 확정 12/5 '실력 + 운'): 실력 = 이 막 세 사람 판정 평균(0.35 이하 = 0 · 0.95 이상 = 1), 운 = 씨앗(모두 같은 값)
+  const tally = (res) => { const T = G.R.team; if (G.R.tut || G.R.done) return; T.n++; T.s += res === 'Perfect' ? 1 : res === 'Good' ? 0.6 : 0; };
+  function fishSize(R) {
+    const skill = Math.min(1, Math.max(0, ((R.team.n ? R.team.s / R.team.n : 0.5) - 0.35) / 0.6));
+    const luck = rng((G.run.seed ^ 0x51e) + R.a)(), L = Math.min(1, Math.max(0, TUNE.sizeLuck));
+    const f = (1 - L) * skill + L * luck, lo = at('sizeMin', R.a), hi = Math.max(lo, at('sizeMax', R.a));
+    return { cm: Math.round(lo + (hi - lo) * f), f };
+  }
   const earn = (res, k = 1) => { const R = G.R; if (R.gen && TUNE.earn && !R.done) R.gen.bonus(k * earnBonus(TUNE, res)); };
   // 🕊️🌊🐳 3막 방해 단계 (2e): 한 방 성공 수 = 단계(최대 3) — 반격에 밀리면 같이 내려감 · 연습엔 없음
   const jamLvl = (R) => (R.tut ? 0 : Math.min(at('jam', R.a), 3, R.depth));
@@ -176,6 +185,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
   function resolveTail(e, res, d = 0) {
     const R = G.R;
     e.tail = res; if (R.hold === e) R.hold = null;
+    tally(res);
     earn(res, 0.5);
     world.strain(e.lane, false); mark(e, res, d);
     if (e.lane === me) R.stats[res[0]]++;
@@ -193,6 +203,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
   function resolve(e, res, d = 0) {
     const R = G.R, mine = e.lane === me;
     e.res = res; e.at = rtNow(); e.d = d;
+    tally(res);
     mark(e, res, d, e.kind === 'spike');
     const fx = R.laneFx[e.lane];
     if (e.kind === 'reel') { // 줄 풀림 시작: 맞으면 꾹 (끝 원까지) · 놓치면 끝 판정 없이 휘청 (한 번만 놓침)
@@ -246,11 +257,13 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       R.stats.bangP++;
       R.depth++;
       const last = R.depth >= R.need;
-      world.jump(e.lane, last, at('splatLen', R.a)); bangHit(last);
+      const size = last ? fishSize(R) : null; // 📏 마지막 한 방 = 크기 정함 → 화면 크기도 조금(±sizeVis) 따라감
+      if (size) R.size = size.cm;
+      world.jump(e.lane, last, at('splatLen', R.a) * (size ? 1 + 2 * TUNE.sizeVis * (size.f - 0.5) : 1)); bangHit(last);
       R.hitstop = 0.14; R.flash = 1; fx.flash = 1; fx.col = '255,215,70';
       say(e.lane, '헉!', { size: 44, color: '#ffffff', y: 0.2, life: 1.1, rise: 10 });
       say(e.lane, last ? '수면이다!!' : `▲ ${depthLabel(R.depth, R.need)}`, { size: 34, color: '#ffd23a', y: 0.46, life: 1.3 });
-      if (last) { R.done = true; R.caught = true; R.endAt = rtNow() + 2.6; snd.win(true); world.onSplat = () => { splat(); splat(); say(-1, '다 같이 깔렸다!!', { size: 46, color: '#ffffff', y: 0.2, life: 1.8, rise: 10 }); }; } // 배 위로 '철퍼덕' — 세 사람을 다 같이 깜 (사용자 12/5)
+      if (last) { R.done = true; R.caught = true; R.endAt = rtNow() + 2.6; snd.win(true); world.onSplat = () => { splat(); splat(); say(-1, '다 같이 깔렸다!!', { size: 46, color: '#ffffff', y: 0.2, life: 2.2, rise: 10 }); say(-1, `${BIG_FISH[R.a].title} ${R.size}cm!`, { size: 58, color: '#ffd23a', y: 0.32, life: 2.4, rise: 0 }); }; } // 배 위로 '철퍼덕' — 세 사람을 다 같이 깜 (사용자 12/5)
       else if (TUNE.hype) {
         hypeUp(hypeOf(R)); R.hypeFlash = 1;
         if (R.depth === R.need - 1) say(-1, '🔥 마지막 한 방!', { size: 46, color: '#ffb02e', y: 0.24, life: 1.6, rise: 0 });
@@ -290,13 +303,13 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       lineSnap();
       return finish({ outcome: 'lost', lostAt: R.a, lost: [...run.caught] });
     }
-    run.caught.push(R.a);
+    run.caught.push(R.a); run.sizes[R.a] = R.size; // 📏 막마다 잡은 크기(cm) — 기념사진·명예의 전당에서 씀
     if (R.a >= 2) return cine('home', () => finish({ outcome: 'all' }));
     startVote();
   }
   function finish(r) {
     G.mode = 'result';
-    G.result = { ...r, caught: r.outcome === 'lost' ? [] : [...G.run.caught], stats: G.run.stats, seed: G.run.seed, act: G.R.a };
+    G.result = { ...r, caught: r.outcome === 'lost' ? [] : [...G.run.caught], stats: G.run.stats, sizes: [...G.run.sizes], seed: G.run.seed, act: G.R.a };
   }
 
   // ── 🎰 투표 (3-1장, 사용자 확정): 표 = 확률, 룰렛이 멈춘 칸 사람의 의견대로. CPU·안 낸 사람은 뺌, 아무도 안 내면 돌아가기. 혼자면 룰렛 없이 바로
