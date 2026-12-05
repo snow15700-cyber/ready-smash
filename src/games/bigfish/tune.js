@@ -33,6 +33,11 @@ export const TUNE = {
   voice: 0, // '하나·둘·셋·넷'을 목소리로도 (브라우저 음성 — 1 켬 / 0 끔, 사용자 12/5 끔. 꺼도 '똑똑똑똑' 소리는 남)
   tut: 1, // 막 앞 연습(튜토리얼, 약 10초, 벌칙 없음 — 사용자 12/5) 1 켬 / 0 끔. 그 막에 새 규칙이 있을 때만 나옴
   hype: 1, // 🔥 열기 연출(물고기가 가까워질수록 음악 겹·드럼·효과음·화면·3D가 화려해짐, 사용자 12/5) 1 켬 / 0 끔(비교용)
+  earn: 1, // ⚡ 잘하면 '!' 앞당기기(사용자 확정 12/5) 1 켬 / 0 끔(비교용): 당김 판정 점수가 '!' 간격을 채움 — 모두 Miss면 지금과 같고, 최소 간격은 그대로
+  earnP: 2, // 당김 Perfect 점수 (사용자 12/5)
+  earnG: 1.5, // 당김 Good 점수 (사용자 12/5)
+  earnM: 1, // 당김 Miss 점수 = 당김 한 번어치 (사용자 12/5)
+  tense: 1, // '!' 하나·둘·셋·넷 동안 소리 (사용자 12/5): 0 = 노래 멈춤(예전) · 1 = 빌드업(멜로디만 빠지고 드럼·베이스 계속 + 스네어 굴림·쏴아) · 2 = 노래 그대로 계속
   heat: 1, // 음악 기본 겹(혼자 낚시 '달아오름'): 1막 = 이 값, 막마다 +1, 최대 3. 0이면 1막 음악이 듬성해 박이 덜 들림(12/5 고침)
 };
 
@@ -42,7 +47,7 @@ export const PER_ACT = ['bpm', 'actSec', 'need', 'reel', 'reelLen', 'cool', 'cou
 // 주소 짧은 이름 → TUNE 이름 (긴 이름 ?actSec=60 도 됨)
 export const URL_KEYS = {
   bpm: 'bpm', sec: 'actSec', need: 'need', vote: 'voteSec', pull: 'pullEvery', ring: 'ringStart', shrink: 'shrink', sring: 'spikeRingStart', sshrink: 'spikeShrink',
-  p: 'perfectMs', g: 'goodMs', sp: 'spikeMs', bang: 'spikeMin', bangmax: 'spikeMax', rest: 'afterSpike', cpu: 'cpuMiss', len: 'reelLen', reel: 'reel', cool: 'cool', cpull: 'coolPulls', counter: 'counter', ctr: 'counterMin', ctrmax: 'counterMax', lead: 'counterLead', count: 'countIn', voice: 'voice', tut: 'tut', heat: 'heat', hype: 'hype',
+  p: 'perfectMs', g: 'goodMs', sp: 'spikeMs', bang: 'spikeMin', bangmax: 'spikeMax', rest: 'afterSpike', cpu: 'cpuMiss', len: 'reelLen', reel: 'reel', cool: 'cool', cpull: 'coolPulls', counter: 'counter', ctr: 'counterMin', ctrmax: 'counterMax', lead: 'counterLead', count: 'countIn', voice: 'voice', tut: 'tut', heat: 'heat', hype: 'hype', earn: 'earn', ep: 'earnP', eg: 'earnG', em: 'earnM', tense: 'tense',
 };
 
 // ⚙️ 창 설명 (이름 · 단위 · 바꿀 수 있는 범위)
@@ -76,6 +81,11 @@ export const TUNE_INFO = {
   tut: ['막 앞 연습(튜토리얼)', '1/0', 0, 1],
   heat: ['음악 기본 겹', '0~3', 0, 3],
   hype: ['🔥 열기 연출', '1/0', 0, 1],
+  earn: ["⚡ 잘하면 '!' 앞당김", '1/0', 0, 1],
+  earnP: ['앞당김 점수 Perfect', '점', 0, 5],
+  earnG: ['앞당김 점수 Good', '점', 0, 5],
+  earnM: ['앞당김 점수 Miss', '점', 0.1, 5],
+  tense: ["'!' 4박 소리 (0멈춤·1빌드업·2계속)", '', 0, 2],
 };
 
 export const DEFAULTS = JSON.parse(JSON.stringify(TUNE));

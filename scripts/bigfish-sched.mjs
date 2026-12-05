@@ -50,6 +50,33 @@ for (let act = 0; act < 3; act++) {
   ok(Math.min(...counts) >= need, `${act + 1}막: '!' 기회가 필요한 수(${need})보다 적은 판이 있음 (못 잡는 판)`);
   if (act === 2) console.log(`   3막 반격: ${A.counters}번 (씨앗 1234)`);
 }
+// ⚡ 잘하면 '!' 앞당기기: 모두 Miss = 예전 표와 똑같음 · 잘할수록 '!' 기회 늘어남 · 규칙(같은 칸·꾹·반격)은 그대로
+{
+  const at = (k, act) => (Array.isArray(DEFAULTS[k]) ? DEFAULTS[k][act] : DEFAULTS[k]);
+  for (let act = 0; act < 3; act++) {
+    const row = [];
+    for (const [name, judge] of [['모두 Miss', () => 'Miss'], ['모두 Good', () => 'Good'], ['반반', (e) => ((e.beat * 7 + e.lane) % 2 ? 'Perfect' : 'Good')], ['모두 Perfect', () => 'Perfect']]) {
+      const counts = [];
+      for (let s = 1; s <= 200; s++) {
+        const S = makeSchedule(s, DEFAULTS, { act, humans: [1], judge });
+        if (name === '모두 Miss') ok(JSON.stringify(S.events) === JSON.stringify(makeSchedule(s, DEFAULTS, { act, humans: [1] }).events), `${act + 1}막 씨앗 ${s}: 모두 Miss인데 예전 표와 다름`);
+        for (let i = 1; i < S.events.length; i++) { const x = S.events[i], y = S.events[i - 1]; if (x.kind !== 'counter' && y.kind !== 'counter') ok(x.lane !== y.lane, `⚡ ${act + 1}막 씨앗 ${s}: 같은 칸 연속`); }
+        checkCounter(S, act, s); checkCool(S, act, s);
+        const S3 = makeSchedule(s, DEFAULTS, { act, humans: [0, 1, 2], judge }); checkCool(S3, act, s);
+        // 최소 간격: '!' 사이 당김(꾹 포함) ≥ spikeMin (막 끝 안전장치로 당긴 것 빼고 — 모두 Perfect도 안전장치는 거의 안 씀)
+        const sp = S.events.filter((e) => e.kind === 'spike');
+        for (let i = 0; i < sp.length; i++) {
+          const from = i ? sp[i - 1].beat : -1, n = S.events.filter((e) => (e.kind === 'pull' || e.kind === 'reel') && e.beat > from && e.beat < sp[i].bang).length;
+          if (name !== '모두 Miss') ok(n >= at('spikeMin', act) || S.total - sp[i].bang <= (at('need', act) - i) * 40, `⚡ ${act + 1}막 씨앗 ${s}: 최소 간격보다 빠른 '!' (${n})`);
+        }
+        counts.push(S.spikes);
+      }
+      ok(Math.min(...counts) >= at('need', act), `⚡ ${act + 1}막 ${name}: 못 잡는 판`);
+      row.push(`${name} ${(counts.reduce((a, b) => a + b, 0) / counts.length).toFixed(1)}(${Math.min(...counts)}~${Math.max(...counts)})`);
+    }
+    console.log(`⚡ ${act + 1}막 '!' 기회 평균: ${row.join(' · ')}`);
+  }
+}
 // 룰렛
 ok(rouletteStop(5, 0, [null, null, null]).go === false && rouletteStop(5, 0, [null, null, null]).lane === -1, '아무도 안 냄 → 돌아가기');
 ok(rouletteStop(5, 0, [null, 'go', null]).lane === 1, '한 명만 냄 → 그 사람');

@@ -7,11 +7,11 @@
 //  3막 반격(counter): '⚠️ 반격!' 예고 → counterLead박 뒤 세 칸 모두 동시 원 → 한 명이라도 놓치면 수심 한 칸 뒤로(사용자 확정)
 //  버티기 실수는 그 칸만 휘청, 랠리는 안 멈춤. 시계·박자 맞추기·음악은 혼자 낚시와 같음(fishing/sound.js·rhythm.js·syncCal.js 값)
 import { TUNE, at } from './tune.js';
-import { makeSchedule, makeTutorial, rouletteStop } from './schedule.js';
+import { earnBonus, makeTutorial, rouletteStop, scheduler } from './schedule.js';
 import { audioCtx, audioLag, clockOff, initSound, snd, tone } from '../fishing/sound.js';
 import { makeSong, playBeat, playMelody } from '../fishing/rhythm.js';
 import { rng } from '../../util.js';
-import { bangHit, bangHold, hypeBeat, hypeUp, counterBlock, counterFail, counterTick, countTick, initVoice, lineSnap, reelOut, rouletteTick, sayCount, tenseBeat } from './sound.js';
+import { bangHit, bangHold, buildUp, hypeBeat, hypeUp, counterBlock, counterFail, counterTick, countTick, initVoice, lineSnap, reelOut, rouletteTick, sayCount, tenseBeat } from './sound.js';
 
 const nowS = () => performance.now() / 1000;
 const GRADES = ['common', 'rare', 'legend']; // 막마다 음악 분위기 (혼자 낚시 일반·희귀·전설 음악)
@@ -40,14 +40,15 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
   function startAct(a, practice = !!TUNE.tut) {
     const run = G.run, seed = run.seed;
     const opt = { act: a, lanes: 3, humans: G.humans };
-    const sch = (practice && makeTutorial(TUNE, opt)) || makeSchedule(seed, TUNE, opt);
+    // 진짜 막 = 순서표를 조금씩(지금 + ahead박 앞까지) 만듦 → 판정 점수로 '!'가 앞당겨질 수 있게 (⚡ earn) · 연습 = 고정 표
+    const sch = (practice && makeTutorial(TUNE, opt)) || scheduler(seed, TUNE, opt);
     const tut = !!sch.tut;
     const C = Math.round(TUNE.countIn);
     const song = makeSong({ grade: GRADES[a], bpm: sch.bpm, genre: null }, rng((seed ^ 0x5eed) + a));
     const R = {
       a, sch, C, song, need: Math.max(1, Math.round(at('need', a))), base: 0, aOff: 0, sched: -C, lastBeat: -C - 1, pulse: 0, accent: false,
       depth: 0, done: false, caught: false, endAt: 0, hitstop: 0, flash: 0, said: new Set(), tut, skips: new Set(), hinted: new Set(),
-      evs: sch.events.map((e) => ({ ...e, t: sch.timeOf(e.beat), tEnd: e.kind === 'reel' ? sch.timeOf(e.end) : 0, warnT: sch.timeOf(e.kind === 'spike' ? e.bang : e.kind === 'counter' ? e.warn : e.beat - 1), res: null, tail: null, at: 0, d: 0, warned: false })),
+      evs: [], evN: 0, gen: sch.step ? sch : null, ahead: Math.ceil(Math.max(1, at('shrink', a), at('counterLead', a))) + 3, // ahead = 원이 보이기 전에 미리 만들어 둘 박
       hold: null, // 내가 꾹 누르고 있는 줄 풀림
       hypeV: 0, // 열기 (부드럽게 따라감, 화면·3D용)
       marks: [], // 판정 글자 { lane, res, at, d, big }
@@ -56,6 +57,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       stats: tut ? { P: 0, G: 0, M: 0, chances: 0, bangP: 0, bangG: 0, bangM: 0 } : run.stats, // 연습은 기록에 안 셈
       laneFx: [0, 1, 2].map(() => ({ flash: 0, col: '255,210,60' })),
     };
+    grow(R, -C);
     R.base = nowS() + (tut ? 1.8 : 1.4) - sch.timeOf(-C); // 막 이름을 잠깐 보여 준 뒤 카운트
     if (audioCtx()) R.aOff = clockOff();
     G.R = R; G.mode = 'play'; G.vote = null; G.msgs.length = 0;
@@ -70,6 +72,15 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     world.fishTo(1);
   }
   const rtNow = () => nowS() - G.R.base;
+  // 순서표를 박 b + ahead까지 만들고 새 원을 R.evs에 붙임
+  function grow(R, b) {
+    const S = R.sch;
+    if (R.gen) R.gen.until(b + R.ahead);
+    for (; R.evN < S.events.length; R.evN++) { const e = S.events[R.evN]; R.evs.push({ ...e, t: S.timeOf(e.beat), tEnd: e.kind === 'reel' ? S.timeOf(e.end) : 0, warnT: S.timeOf(e.kind === 'spike' ? e.bang : e.kind === 'counter' ? e.warn : e.beat - 1), res: null, tail: null, at: 0, d: 0, warned: false }); }
+  }
+  // ⚡ 판정 점수 → 다음 '!'까지 남은 당김을 줄임 (k = 꾹 시작·끝 반씩, 반격 세 칸 평균)
+  const earn = (res, k = 1) => { const R = G.R; if (R.gen && TUNE.earn && !R.done) R.gen.bonus(k * earnBonus(TUNE, res)); };
+  const heatNow = (R) => Math.min(3, Math.round(TUNE.heat) + (TUNE.hype ? R.depth : 0));
   const spikeAt = (b) => G.R.evs.find((e) => e.kind === 'spike' && b >= e.bang && b < e.beat); // 긴장 4박 중인 '!'
 
   // 박 b의 소리 (when = 오디오 시각)
@@ -78,12 +89,19 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     if (b < 0) { const k = b + R.C; countTick(k >= R.C - 1 ? 3 : 0, when); return; }
     if (b >= S.total) return;
     const sp = spikeAt(b);
-    if (sp) { tenseBeat(b - sp.bang, when, S.spb); return; }
+    if (sp) { // '!' 하나·둘·셋·넷 (TUNE.tense: 0 노래 멈춤 · 1 빌드업 = 드럼·베이스만 + 스네어 굴림·쏴아 · 2 노래 그대로 + 똑)
+      const k = b - sp.bang, m = Math.round(TUNE.tense);
+      if (!m) { tenseBeat(k, when, S.spb); return; }
+      playBeat(R.song, b, when, S.spb, m === 2 ? heatNow(R) : 0, m === 1);
+      if (m === 2) hypeBeat(hypeOf(R), R.song, b, when, S.spb);
+      buildUp(k, when, S.spb, m);
+      return;
+    }
     const ctr = R.evs.find((e) => e.kind === 'counter' && b >= e.warn && b <= e.beat);
     if (ctr) counterTick(b - ctr.warn, ctr.beat - ctr.warn, when, S.spb); // 반격 예고: 경보 '삐용' 올라감 + 반격 박 쾅 (음악 위에 겹침)
     if (R.evs.some((e) => e.kind === 'spike' && e.beat === b)) { tone(150, 40, 0.3, { gain: 0.5, at: Math.max(0, when - audioCtx().currentTime) }); return; } // 한 방 박: 쿵 하나 (결과 소리는 누른 뒤)
     // 음악 겹 = 기본 겹(TUNE.heat, 0이면 1막이 듬성해 박이 흐릿) + 한 방 성공 수 (최대 3) → 그 위에 열기 겹(hypeBeat)
-    playBeat(R.song, b, when, S.spb, Math.min(3, Math.round(TUNE.heat) + (TUNE.hype ? R.depth : 0)));
+    playBeat(R.song, b, when, S.spb, heatNow(R));
     hypeBeat(hypeOf(R), R.song, b, when, S.spb);
   }
 
@@ -111,6 +129,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
   function resolveTail(e, res, d = 0) {
     const R = G.R;
     e.tail = res; if (R.hold === e) R.hold = null;
+    earn(res, 0.5);
     world.strain(e.lane, false); mark(e, res, d);
     if (e.lane === me) R.stats[res[0]]++;
     if (res === 'Miss') {
@@ -131,6 +150,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     const fx = R.laneFx[e.lane];
     if (e.kind === 'reel') { // 줄 풀림 시작: 맞으면 꾹 (끝 원까지) · 놓치면 끝 판정 없이 휘청 (한 번만 놓침)
       if (mine) R.stats[res[0]]++;
+      earn(res, 0.5);
       if (res === 'Miss') {
         e.tail = 'skip';
         world.wobble(e.lane); snd.noteMiss(); snd.splash(0.8);
@@ -147,6 +167,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     }
     if (e.kind === 'counter') { // 반격: 각자 칸 판정 → 세 칸 다 나오면 결과(counterResult)
       if (mine) R.stats[res[0]]++;
+      earn(res, 1 / 3);
       if (res === 'Miss') { world.wobble(e.lane); fx.flash = 0.7; fx.col = '255,90,74'; say(e.lane, '뚫렸다!', { color: '#ffb3a0', size: 30 }); }
       else { world.hold(e.lane, res === 'Perfect'); say(e.lane, res === 'Perfect' ? '막았다!' : '막음', { color: res === 'Perfect' ? '#ffd23a' : '#fff', size: res === 'Perfect' ? 30 : 24 }); }
       const grp = R.evs.filter((x) => x.kind === 'counter' && x.grp === e.grp);
@@ -155,6 +176,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     }
     if (e.kind === 'pull') {
       if (mine) R.stats[res[0]]++;
+      earn(res);
       if (res === 'Miss') {
         world.wobble(e.lane); snd.noteMiss(); snd.splash(0.6);
         say(e.lane, '휘청!', { color: '#c9d3e0', size: 30 });
@@ -274,6 +296,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     const R = G.R;
     if (!R || G.mode !== 'play') return rdt;
     const S = R.sch, rt = rtNow();
+    grow(R, rt / S.spb); // 순서표 조금씩 (음악·원보다 먼저)
     // 음악: 0.25초 앞까지 미리 (소리가 늦게 들리는 만큼 먼저 — 혼자 낚시와 같은 방식)
     const lag = audioLag();
     if (!R.done) while (R.sched <= S.total && S.timeOf(R.sched) < rt + 0.25 + lag) { if (audioCtx()) playAt(R.sched, R.aOff + R.base + S.timeOf(R.sched) - lag); R.sched++; }

@@ -24,6 +24,17 @@ export function tenseBeat(k, when, spb) {
   if (k === 3) for (let i = 0; i < 4; i++) noise(0.06, { type: 'highpass', f: 1600, gain: 0.07 + i * 0.04, at: at + spb * (0.5 + i / 8) });
 }
 
+// '!' 하나·둘·셋·넷 빌드업 (TUNE.tense 1·2): 노래 위에 얹음. 똑(한 음씩 올라감 — 박 세기 기준) + 1 = 스네어 굴림이 점점 빨라짐(2·4·4·8번) + 올라가는 쏴아
+export function buildUp(k, when, spb, mode = 1) {
+  const at = atOf(when);
+  tone(COUNT_F[k], COUNT_F[k] * 0.98, 0.12, { type: 'square', gain: 0.06 + k * 0.012, at });
+  tone(COUNT_F[k] * 2, COUNT_F[k] * 2, 0.06, { type: 'triangle', gain: 0.08, at });
+  if (mode === 2) return;
+  const n = [2, 4, 4, 8][k];
+  for (let i = 0; i < n; i++) { const a = at + (i * spb) / n, g = 0.05 + k * 0.03 + (i / n) * 0.03; noise(0.06, { type: 'highpass', f: 1500, gain: g, at: a }); tone(210, 180, 0.04, { type: 'triangle', gain: g * 0.35, at: a }); }
+  noise(spb * 0.95, { type: 'bandpass', f: 600 + k * 500, f2: 900 + k * 700, q: 1.2, gain: 0.025 + k * 0.022, at });
+}
+
 // 2막 줄 풀림: 꾹 누르는 동안 릴이 거꾸로 '지르르르' (dur초) — 딸깍 소리가 점점 빨라졌다가 + 줄 긁히는 쉬익
 export function reelOut(dur) {
   noise(dur, { type: 'bandpass', f: 2400, f2: 1400, q: 2, gain: 0.05 });

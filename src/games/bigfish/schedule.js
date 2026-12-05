@@ -8,7 +8,31 @@ import { rng } from '../../util.js';
 const actSeed = (seed, a) => ((seed >>> 0) ^ Math.imul(a + 1, 0x9e3779b1)) >>> 0;
 
 // tune = TUNE 같은 모양(값 하나 또는 [1막, 2막, 3막]) · act = 막 번호 · lanes = 칸 수 · humans = 사람 칸 번호들('!'은 사람만)
-export function makeSchedule(seed, tune, { act = 0, lanes = 3, humans = [1] } = {}) {
+// ⚡ 잘하면 '!' 앞당기기(사용자 확정 12/5): 당김마다 판정 점수(Perfect earnP · Good earnG · Miss earnM)가 쌓여 '!' 간격(점수)을 채움.
+//  순서표는 '모두 Miss'(당김 하나 = earnM점)로 미리 셈 → 실제 판정이 나오면 그 차이(bonus)만큼 더 빨리 채워짐. 최소 간격(spikeMin)은 그대로.
+//  꾹 = 시작·끝 반씩, 반격 = 세 칸 평균(반격은 원래 간격에 안 셈 → 잘 막은 만큼만 보탬). 연습엔 안 씀(game.js)
+export const earnBonus = (tune, res) => { const m = tune.earnM > 0 ? tune.earnM : 1; return ((res === 'Perfect' ? tune.earnP : res === 'Good' ? tune.earnG : m) - m) / m; }; // 당김 몇 번어치
+
+// 순서표 한 막 전체를 한 번에 (점검 스크립트·옛 방식). judge(e) = 그 원의 판정(흉내) → lag박 뒤에 점수 보탬 (게임과 같은 늦음)
+export function makeSchedule(seed, tune, opt = {}) {
+  const S = scheduler(seed, tune, opt), { judge, lag = 4 } = opt;
+  if (!judge) return S.until(Infinity);
+  let i = 0;
+  while (!S.done) {
+    S.step();
+    for (; i < S.events.length && S.events[i].beat <= S.b - lag; i++) {
+      const e = S.events[i];
+      if (e.kind === 'spike') continue;
+      S.bonus(earnBonus(tune, judge(e)) / (e.kind === 'counter' ? lanesOf(opt) : 1));
+    }
+  }
+  return S;
+}
+const lanesOf = (opt) => opt.lanes || 3;
+
+// 순서표 만들기 (조금씩): step() = 다음 원 하나(또는 '!'·반격 묶음) · until(박) = 그 박까지 · bonus(x) = 다음 '!'까지 남은 당김을 x만큼 줄임
+// 게임은 지금 박 + 몇 박 앞까지만 만들어 두고(game.js), 판정이 나올 때마다 bonus → 잘하는 팀은 '!'가 빨리 옴. 같은 씨앗 + 같은 판정이면 같은 표.
+export function scheduler(seed, tune, { act = 0, lanes = 3, humans = [1] } = {}) {
   const at = (k) => (Array.isArray(tune[k]) ? tune[k][Math.min(act, tune[k].length - 1)] : tune[k]);
   const rnd = rng(actSeed(seed, act));
   const int = (lo, hi) => lo + Math.floor(rnd() * (hi - lo + 1));
@@ -35,12 +59,24 @@ export function makeSchedule(seed, tune, { act = 0, lanes = 3, humans = [1] } = 
   const cgap = () => { const lo = Math.max(1, Math.round(at('counterMin'))); return int(lo, Math.max(lo, Math.round(at('counterMax')))); };
   // 안전장치: 막 끝까지 남은 박으로 '!'를 need번 못 채울 것 같으면 다음 '!'를 앞당김 (간격 숫자가 커도 못 잡는 판은 없게)
   const need = Math.max(1, Math.round(at('need') || 1)), perSpike = 4 + pullEvery * 3 + Math.round(at('afterSpike') || 0) + Math.max(0, Math.round(at('reelLen') || 0)) + (counterOn ? lead + pullEvery : 0); // '!' 하나에 드는 박(꾹·반격 끼는 것까지 넉넉히)
-  let b = Math.max(2, Math.ceil(at('shrink'))), prev = -1, untilSpike = gap(), untilCounter = counterOn ? cgap() : Infinity;
-  while (b <= total - 1) {
+  const minGap = Math.max(1, Math.round(at('spikeMin')));
+  let b = Math.max(2, Math.ceil(at('shrink'))), prev = -1, untilSpike = gap(), sinceSpike = 0, untilCounter = counterOn ? cgap() : Infinity;
+  const S = {
+    seed, act, bpm, spb, total, timeOf, events, rests, done: false,
+    get b() { return b; },
+    get counters() { return events.filter((e) => e.kind === 'counter').length / lanes; },
+    get spikes() { return events.filter((e) => e.kind === 'spike').length; },
+    bonus(x) { untilSpike -= x; },
+    until(beat) { while (!S.done && b <= beat) step(); return S; },
+    step,
+  };
+  return S;
+  function step() {
+    if (b > total - 1) { S.done = true; return; }
     const left = need - events.filter((e) => e.kind === 'spike').length;
     const tight = left > 0 && total - b <= left * perSpike; // 빠듯함: '!'를 앞당기고 반격·꾹은 쉼
     if (tight && untilSpike > 0) untilSpike = 0;
-    if (untilSpike <= 0) {
+    if (untilSpike <= 0 && (tight || sinceSpike >= minGap)) { // 점수가 다 찼어도 최소 간격은 지킴
       const press = b + 4; // '!' + 하나(이 박) · 둘 · 셋 · 넷 → 5박째에 한 방
       // 받을 사람 = '!'를 가장 적게 받은 사람 중 방금 당김을 받지 않은 사람(+ 쉬는 중 아닌 사람). 없으면(혼자인데 방금 내가 받음 등) 보통 당김 한 번 뒤로 미룸
       const least = Math.min(...hum.map((h) => spikesOf.get(h)));
@@ -53,8 +89,8 @@ export function makeSchedule(seed, tune, { act = 0, lanes = 3, humans = [1] } = 
         if (cool) rests.push({ lane, from: press, to: press + pullEvery + Math.round(at('afterSpike') || 0), why: 'spike' }); // 다음 당김은 다른 칸
         prev = lane;
         b = press + pullEvery + Math.round(at('afterSpike') || 0);
-        untilSpike = gap();
-        continue;
+        untilSpike = gap(); sinceSpike = 0;
+        return;
       }
       if (press > total - 1) untilSpike = Infinity; // 막 끝까지 4박이 안 남음 → 더는 '!' 없음
     }
@@ -66,7 +102,7 @@ export function makeSchedule(seed, tune, { act = 0, lanes = 3, humans = [1] } = 
       }
       prev = -1; untilCounter = cgap();
       b = hit + pullEvery;
-      continue;
+      return;
     }
     const choices = [];
     for (let i = 0; i < lanes; i++) if (i !== prev) choices.push(i);
@@ -81,15 +117,14 @@ export function makeSchedule(seed, tune, { act = 0, lanes = 3, humans = [1] } = 
       const tr = rnd();
       events.push({ kind: 'reel', beat: b, len: reelLen, end: b + reelLen, lane, act, cpu, cpuOff, cpuTail: tr < 0.6 ? 'Perfect' : 'Good', cpuTailOff: (tr - 0.5) * 0.06 });
       if (cool && hum.includes(lane)) { coolLeft.set(lane, coolPulls + 1); const o = { lane, from: b + reelLen, to: total, why: 'reel' }; rests.push(o); openRest.set(lane, o); }
-      prev = lane; untilSpike--; untilCounter--;
+      prev = lane; untilSpike--; sinceSpike++; untilCounter--;
       b += reelLen + pullEvery;
-      continue;
+      return;
     }
     events.push({ kind: 'pull', beat: b, lane, act, cpu, cpuOff });
-    prev = lane; untilSpike--; untilCounter--;
+    prev = lane; untilSpike--; sinceSpike++; untilCounter--;
     b += pullEvery;
   }
-  return { seed, act, bpm, spb, total, timeOf, events, rests, counters: events.filter((e) => e.kind === 'counter').length / lanes, spikes: events.filter((e) => e.kind === 'spike').length };
 }
 
 // 📖 막 앞 연습(튜토리얼, 3-1장 사용자 확정 12/5): 그 막의 새 규칙을 그 막 빠르기로 약 10초 해 보기 · 벌칙 없음 · 다 같이 건너뛰기
