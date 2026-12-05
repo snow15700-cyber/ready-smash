@@ -15,29 +15,33 @@ export const TUNE = {
   perfectMs: 60, // 버티기 Perfect 판정 폭 ±ms (문서 제안)
   goodMs: 130, // 버티기 Good 판정 폭 ±ms (문서 제안) — 이보다 멀면 놓침
   spikeMs: 50, // 한 방 Perfect 판정 폭 ±ms (Perfect만 성공, 문서 제안)
-  spikeMin: [4, 4, 5], // '!' 간격: 당김 몇 번마다 한 번 — 가장 짧게 (막이 짧아져서 1막은 자주, 제안)
-  spikeMax: [8, 8, 10], // '!' 간격: 가장 길게
+  spikeMin: [7, 8, 9], // '!' 간격: 당김 몇 번마다 한 번 — 가장 짧게 (사용자 12/5)
+  spikeMax: [12, 14, 16], // '!' 간격: 가장 길게 (사용자 12/5)
   afterSpike: 2, // 한 방 뒤 숨 돌리는 박 수 (Claude 제안)
   cpuMiss: [0.08, 0.12, 0.16], // CPU(횟집 사장님)가 버티기를 놓칠 확률 (Claude 제안)
-  need: [2, 3, 3], // 그 막 물고기를 잡는 데 필요한 한 방(Perfect) 수 — 수심이 100m씩 올라가 수면 (제안)
+  need: [3, 3, 4], // 그 막 물고기를 잡는 데 필요한 한 방(Perfect) 수 — 수심이 100m씩 올라가 수면 (사용자 12/5)
   reel: [0, 0.3, 0.25], // 줄 풀림(2막 새 규칙: 꾹 누르고 끝 원에서 떼기) — 당김 중 몇 할이 줄 풀림이 되나. 1막 0 = 없음 (Claude 제안, 3막도 이어서)
   reelLen: [2, 2, 2], // 줄 풀림: 꾹 누르는 박 수 (시작 원 → 끝 원) (Claude 제안)
   cool: [0, 1, 1], // 쉬는 제약(2막부터, 사용자 확정): 1 켬 — 한 방 친 사람은 바로 다음 당김 못 받음 · 꾹 버틴 사람은 바로 다음 '!' 못 받음
   coolPulls: 2, // 꾹 버틴 사람이 '!'를 못 받는 동안 = 그 뒤 당김 몇 번 (Claude 제안)
+  counter: [0, 0, 1], // 반격(3막 새 규칙, 사용자 확정): 1 켬 — 예고 뒤 세 칸 모두 동시 원, 한 명이라도 놓치면 수심 한 칸 뒤로
+  counterMin: [8, 8, 8], // 반격 간격: 당김 몇 번마다 한 번 — 가장 짧게 (Claude 제안)
+  counterMax: [12, 12, 12], // 반격 간격: 가장 길게 (Claude 제안)
+  counterLead: 3, // 반격 예고 박 수 (예고 '⚠️ 반격!' → 이만큼 뒤 박에 다 같이, 원도 이만큼 줄어듦) (Claude 제안)
   voteSec: 5, // 막 사이 투표 시간(초, 사용자 12/5) — 안 낸 사람은 룰렛에서 빠짐, 아무도 안 내면 돌아가기
   countIn: 4, // 시작 카운트 박 수 (3·2·1·시작!)
-  voice: 1, // '하나·둘·셋·넷'을 목소리로도 (브라우저 음성 — 1 켬 / 0 끔. 꺼도 '똑똑똑똑' 소리는 남)
+  voice: 0, // '하나·둘·셋·넷'을 목소리로도 (브라우저 음성 — 1 켬 / 0 끔, 사용자 12/5 끔. 꺼도 '똑똑똑똑' 소리는 남)
   tut: 1, // 막 앞 연습(튜토리얼, 약 10초, 벌칙 없음 — 사용자 12/5) 1 켬 / 0 끔. 그 막에 새 규칙이 있을 때만 나옴
   heat: 1, // 음악 기본 겹(혼자 낚시 '달아오름'): 1막 = 이 값, 막마다 +1, 최대 3. 0이면 1막 음악이 듬성해 박이 덜 들림(12/5 고침)
 };
 
 // 막마다 다를 수 있는 값 (⚙️ 창에서 칸 3개)
-export const PER_ACT = ['bpm', 'actSec', 'need', 'reel', 'reelLen', 'cool', 'pullEvery', 'ringStart', 'shrink', 'spikeRingStart', 'spikeShrink', 'perfectMs', 'goodMs', 'spikeMs', 'spikeMin', 'spikeMax', 'cpuMiss'];
+export const PER_ACT = ['bpm', 'actSec', 'need', 'reel', 'reelLen', 'cool', 'counter', 'counterMin', 'counterMax', 'pullEvery', 'ringStart', 'shrink', 'spikeRingStart', 'spikeShrink', 'perfectMs', 'goodMs', 'spikeMs', 'spikeMin', 'spikeMax', 'cpuMiss'];
 
 // 주소 짧은 이름 → TUNE 이름 (긴 이름 ?actSec=60 도 됨)
 export const URL_KEYS = {
   bpm: 'bpm', sec: 'actSec', need: 'need', vote: 'voteSec', pull: 'pullEvery', ring: 'ringStart', shrink: 'shrink', sring: 'spikeRingStart', sshrink: 'spikeShrink',
-  p: 'perfectMs', g: 'goodMs', sp: 'spikeMs', bang: 'spikeMin', bangmax: 'spikeMax', rest: 'afterSpike', cpu: 'cpuMiss', len: 'reelLen', count: 'countIn', voice: 'voice', tut: 'tut', heat: 'heat',
+  p: 'perfectMs', g: 'goodMs', sp: 'spikeMs', bang: 'spikeMin', bangmax: 'spikeMax', rest: 'afterSpike', cpu: 'cpuMiss', len: 'reelLen', ctr: 'counterMin', ctrmax: 'counterMax', lead: 'counterLead', count: 'countIn', voice: 'voice', tut: 'tut', heat: 'heat',
 };
 
 // ⚙️ 창 설명 (이름 · 단위 · 바꿀 수 있는 범위)
@@ -61,6 +65,10 @@ export const TUNE_INFO = {
   reelLen: ['줄 풀림 꾹 누르는 박', '박', 1, 6],
   cool: ['쉬는 제약', '1/0', 0, 1],
   coolPulls: ["꾹 뒤 '!' 쉬는 당김 수", '번', 1, 8],
+  counter: ['반격', '1/0', 0, 1],
+  counterMin: ['반격 간격 최소', '당김', 2, 40],
+  counterMax: ['반격 간격 최대', '당김', 2, 60],
+  counterLead: ['반격 예고 박', '박', 1, 4],
   voteSec: ['투표 시간', '초', 2, 20],
   countIn: ['시작 카운트', '박', 2, 8],
   voice: ['하나·둘·셋·넷 목소리', '1/0', 0, 1],

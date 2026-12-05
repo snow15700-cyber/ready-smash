@@ -30,6 +30,15 @@ export function reelOut(dur) {
   for (let t = 0, k = 0; t < dur - 0.03; k++) { tone(2600, 2400, 0.015, { type: 'square', gain: 0.025, at: t }); t += Math.max(0.035, 0.09 - k * 0.006); }
 }
 
+// 3막 반격: 예고 박 k(0~n-1)마다 경보 '삐용'(점점 높게) · k === n(반격 박)엔 쾅 + 쇳소리
+export function counterTick(k, n, when, spb) {
+  const at = atOf(when);
+  if (k < n) { const f = 660 + k * 160; tone(f, f * 1.25, spb * 0.45, { type: 'sawtooth', gain: 0.05, at }); tone(f * 1.25, f, spb * 0.4, { type: 'sawtooth', gain: 0.04, at: at + spb * 0.5 }); return; }
+  tone(120, 36, 0.35, { gain: 0.55, at }); noise(0.3, { type: 'lowpass', f: 1800, f2: 200, gain: 0.25, at });
+}
+export function counterBlock() { tone(1200, 1150, 0.25, { type: 'triangle', gain: 0.14 }); tone(1800, 1750, 0.2, { type: 'sine', gain: 0.08 }); noise(0.15, { type: 'highpass', f: 4000, gain: 0.08 }); } // 챙! 막았다
+export function counterFail() { tone(400, 120, 0.6, { type: 'sawtooth', gain: 0.1 }); tone(300, 90, 0.7, { type: 'triangle', gain: 0.14 }); noise(0.6, { type: 'lowpass', f: 900, f2: 150, gain: 0.22 }); } // 우우웅… 밀림
+
 // 한 방 결과
 export function bangHit(last) {
   for (const f of last ? [392, 523, 659, 784, 1047] : [392, 523, 659, 784]) tone(f, f, 0.8, { type: 'triangle', gain: 0.09 });

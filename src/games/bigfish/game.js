@@ -4,13 +4,14 @@
 //  가끔 사람 칸에 '!' + 긴장 4박(하나·둘·셋·넷) → 5박째 한 방(Perfect만) → 수심 한 칸 위로, need번 = 그 막 물고기를 잡음
 //  막 앞 연습(튜토리얼, 약 10초, 벌칙 없음): 같은 막 엔진에 짧은 순서표(schedule.js makeTutorial)만 바꿔 끼움 → 끝나거나 사람 모두 건너뛰면 진짜 막
 //  2막부터 줄 풀림(reel): 시작 원에 누르고 꾹 → 점선 끝 원에서 떼기(두 번 판정, 혼자 낚시 발라드 긴 원과 같은 약속) · 쉬는 제약은 순서표가 지킴(schedule.js)
+//  3막 반격(counter): '⚠️ 반격!' 예고 → counterLead박 뒤 세 칸 모두 동시 원 → 한 명이라도 놓치면 수심 한 칸 뒤로(사용자 확정)
 //  버티기 실수는 그 칸만 휘청, 랠리는 안 멈춤. 시계·박자 맞추기·음악은 혼자 낚시와 같음(fishing/sound.js·rhythm.js·syncCal.js 값)
 import { TUNE, at } from './tune.js';
 import { makeSchedule, makeTutorial, rouletteStop } from './schedule.js';
 import { audioCtx, audioLag, clockOff, initSound, snd, tone } from '../fishing/sound.js';
 import { makeSong, playBeat, playMelody } from '../fishing/rhythm.js';
 import { rng } from '../../util.js';
-import { bangHit, bangHold, countTick, initVoice, lineSnap, reelOut, rouletteTick, sayCount, tenseBeat } from './sound.js';
+import { bangHit, bangHold, counterBlock, counterFail, counterTick, countTick, initVoice, lineSnap, reelOut, rouletteTick, sayCount, tenseBeat } from './sound.js';
 
 const nowS = () => performance.now() / 1000;
 const GRADES = ['common', 'rare', 'legend']; // 막마다 음악 분위기 (혼자 낚시 일반·희귀·전설 음악)
@@ -44,9 +45,10 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     const R = {
       a, sch, C, song, need: Math.max(1, Math.round(at('need', a))), base: 0, aOff: 0, sched: -C, lastBeat: -C - 1, pulse: 0, accent: false,
       depth: 0, done: false, caught: false, endAt: 0, hitstop: 0, flash: 0, said: new Set(), tut, skips: new Set(), hinted: new Set(),
-      evs: sch.events.map((e) => ({ ...e, t: sch.timeOf(e.beat), tEnd: e.kind === 'reel' ? sch.timeOf(e.end) : 0, warnT: sch.timeOf(e.kind === 'spike' ? e.bang : e.beat - 1), res: null, tail: null, at: 0, d: 0, warned: false })),
+      evs: sch.events.map((e) => ({ ...e, t: sch.timeOf(e.beat), tEnd: e.kind === 'reel' ? sch.timeOf(e.end) : 0, warnT: sch.timeOf(e.kind === 'spike' ? e.bang : e.kind === 'counter' ? e.warn : e.beat - 1), res: null, tail: null, at: 0, d: 0, warned: false })),
       hold: null, // 내가 꾹 누르고 있는 줄 풀림
       marks: [], // 판정 글자 { lane, res, at, d, big }
+      grpDone: new Set(), // 결과를 낸 반격 (grp = 반격 박)
       rests: sch.rests || [],
       stats: tut ? { P: 0, G: 0, M: 0, chances: 0, bangP: 0, bangG: 0, bangM: 0 } : run.stats, // 연습은 기록에 안 셈
       laneFx: [0, 1, 2].map(() => ({ flash: 0, col: '255,210,60' })),
@@ -74,6 +76,8 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     if (b >= S.total) return;
     const sp = spikeAt(b);
     if (sp) { tenseBeat(b - sp.bang, when, S.spb); return; }
+    const ctr = R.evs.find((e) => e.kind === 'counter' && b >= e.warn && b <= e.beat);
+    if (ctr) counterTick(b - ctr.warn, ctr.beat - ctr.warn, when, S.spb); // 반격 예고: 경보 '삐용' 올라감 + 반격 박 쾅 (음악 위에 겹침)
     if (R.evs.some((e) => e.kind === 'spike' && e.beat === b)) { tone(150, 40, 0.3, { gain: 0.5, at: Math.max(0, when - audioCtx().currentTime) }); return; } // 한 방 박: 쿵 하나 (결과 소리는 누른 뒤)
     playBeat(R.song, b, when, S.spb, Math.min(3, Math.round(TUNE.heat) + R.a + Math.min(1, R.depth))); // 기본 겹(TUNE.heat) — 0이면 1막이 듬성해 박이 흐릿
   }
@@ -136,6 +140,14 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       fx.flash = 0.5; fx.col = '217,194,255';
       return;
     }
+    if (e.kind === 'counter') { // 반격: 각자 칸 판정 → 세 칸 다 나오면 결과(counterResult)
+      if (mine) R.stats[res[0]]++;
+      if (res === 'Miss') { world.wobble(e.lane); fx.flash = 0.7; fx.col = '255,90,74'; say(e.lane, '뚫렸다!', { color: '#ffb3a0', size: 30 }); }
+      else { world.hold(e.lane, res === 'Perfect'); say(e.lane, res === 'Perfect' ? '막았다!' : '막음', { color: res === 'Perfect' ? '#ffd23a' : '#fff', size: res === 'Perfect' ? 30 : 24 }); }
+      const grp = R.evs.filter((x) => x.kind === 'counter' && x.grp === e.grp);
+      if (grp.every((x) => x.res) && !R.grpDone.has(e.grp)) { R.grpDone.add(e.grp); counterResult(grp); }
+      return;
+    }
     if (e.kind === 'pull') {
       if (mine) R.stats[res[0]]++;
       if (res === 'Miss') {
@@ -169,6 +181,23 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     }
     if (res === 'Good') { R.stats.bangG++; bangHold(); say(e.lane, '버텼다… Perfect만 끌어올려요!', { size: 20, color: '#7fe3a0', y: 0.46, life: 1.3 }); }
     else { R.stats.bangM++; snd.miss(); say(e.lane, '놓쳤다…', { size: 28, color: '#c9d3e0', y: 0.46, life: 1.1 }); }
+  }
+
+  // 반격 결과: 한 명이라도 놓치면 수심 한 칸 뒤로 (연습은 말만) · 다 막으면 멜로디 + '🛡️ 다 막았다!'
+  function counterResult(grp) {
+    const R = G.R, miss = grp.filter((x) => x.res === 'Miss').length;
+    G.msgs = G.msgs.filter((m) => m.tag !== 'counter2');
+    R.stats.counters = (R.stats.counters || 0) + 1;
+    if (!miss) {
+      counterBlock(); playMelody(R.song, grp[0].beat, true);
+      say(-1, '🛡️ 다 막았다!', { size: 40, color: '#ffd23a', y: 0.24, life: 1.1, rise: 6, tag: 'counter' });
+      return;
+    }
+    R.stats.counterLost = (R.stats.counterLost || 0) + 1;
+    counterFail(); R.flash = 0.6;
+    if (R.tut) return say(-1, '진짜에선 수심 ▼ 한 칸! (연습은 괜찮아요)', { size: 30, color: '#ffb3a0', y: 0.24, life: 1.4, rise: 0, tag: 'counter' });
+    if (R.depth > 0) { R.depth--; say(-1, `😱 밀렸다! ▼ ${depthLabel(R.depth, R.need)}`, { size: 40, color: '#ff8a7a', y: 0.24, life: 1.4, rise: 0, tag: 'counter' }); }
+    else say(-1, '😱 밀렸다! (더 내려갈 곳은 없어요)', { size: 32, color: '#ff8a7a', y: 0.24, life: 1.4, rise: 0, tag: 'counter' });
   }
 
   // ── 막이 끝남: 잡았으면 투표(3막이면 끝) / 못 잡았으면 걸어 둔 보상 전부 잃음
@@ -260,6 +289,11 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       if (e.warned || rt < e.warnT) continue;
       e.warned = true;
       if (R.done) continue;
+      if (e.kind === 'counter') { // 반격 예고 (세 칸 모두 같은 때 — 한 번만 말함)
+        R.laneFx[e.lane].flash = 0.8; R.laneFx[e.lane].col = '255,90,74'; world.tug(e.lane);
+        if (e.lane === 0) { world.fishTo(1); snd.alert(); say(-1, '⚠️ 반격!', { size: 60, color: '#ff6a5a', y: 0.24, life: S.spb * (e.beat - e.warn), rise: 0, tag: 'counter' }); say(-1, '다 같이 막아요!', { size: 24, y: 0.31, life: S.spb * (e.beat - e.warn), rise: 0, tag: 'counter2' }); }
+        continue;
+      }
       world.fishTo(e.lane); world.tug(e.lane); snd.tok();
       if (e.kind === 'spike') { snd.alert(); R.laneFx[e.lane].flash = 1.2; R.laneFx[e.lane].col = '255,210,60'; }
     }

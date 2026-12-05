@@ -59,6 +59,7 @@ function showResult() {
   $('rStats').innerHTML = `
     <div><b>한 방</b> ${s.chances}번 기회 · <span class="p">Perfect ${s.bangP}</span> · <span class="g">Good ${s.bangG}</span> · <span class="m">놓침 ${s.bangM}</span></div>
     <div><b>버티기</b> <span class="p">Perfect ${s.P}</span> · <span class="g">Good ${s.G}</span> · <span class="m">휘청 ${s.M}</span></div>
+    ${s.counters ? `<div><b>반격</b> ${s.counters}번 · <span class="g">다 막음 ${s.counters - (s.counterLost || 0)}</span> · <span class="m">밀림 ${s.counterLost || 0}</span></div>` : ''}
     <div class="seed">씨앗 ${r.seed} (같은 씨앗 = 같은 순서)</div>`;
   $('result').classList.remove('hide');
 }

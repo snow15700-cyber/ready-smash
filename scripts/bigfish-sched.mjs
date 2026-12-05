@@ -7,6 +7,17 @@ import { DEFAULTS } from '../src/games/bigfish/tune.js';
 
 let bad = 0;
 const ok = (c, m) => { if (!c) { bad++; if (bad < 20) console.log('✗', m); } };
+// 반격 점검: 3막만 · 세 칸 모두 같은 박 · 예고~반격 사이에 다른 원 없음 · 막 안
+function checkCounter(S, act, s) {
+  const cs = S.events.filter((e) => e.kind === 'counter');
+  if (act < 2) return ok(!cs.length, `${act + 1}막에 반격 (씨앗 ${s})`);
+  const grps = new Map(); for (const e of cs) grps.set(e.grp, (grps.get(e.grp) || []).concat(e));
+  for (const [g, es] of grps) {
+    ok(es.length === 3 && new Set(es.map((e) => e.lane)).size === 3, `3막 씨앗 ${s}: 반격이 세 칸이 아님`);
+    ok(g <= S.total - 1, `3막 씨앗 ${s}: 반격이 막 끝을 넘음`);
+    ok(!S.events.some((x) => x.kind !== 'counter' && (x.kind === 'reel' ? x.end : x.beat) >= es[0].warn - 0.5 && (x.kind === 'spike' ? x.bang : x.beat) <= g), `3막 씨앗 ${s}: 반격 예고 중 다른 원`);
+  }
+}
 // 줄 풀림·쉬는 제약 점검
 function checkCool(S, act, s) {
   const reels = S.events.filter((e) => e.kind === 'reel');
@@ -26,7 +37,8 @@ for (let act = 0; act < 3; act++) {
   for (let s = 1; s <= 300; s++) {
     const S = makeSchedule(s, DEFAULTS, { act, humans: [1] });
     counts.push(S.spikes);
-    for (let i = 1; i < S.events.length; i++) ok(S.events[i].lane !== S.events[i - 1].lane, `${act + 1}막 씨앗 ${s}: 같은 칸 연속`);
+    for (let i = 1; i < S.events.length; i++) { const x = S.events[i], y = S.events[i - 1]; if (x.kind !== 'counter' && y.kind !== 'counter') ok(x.lane !== y.lane, `${act + 1}막 씨앗 ${s}: 같은 칸 연속`); } // 반격(세 칸 모두) 사이는 빼고
+    checkCounter(S, act, s);
     for (const e of S.events) ok(e.kind !== 'spike' || e.lane === 1, '사람 아닌 칸에 !');
     const S2 = makeSchedule(s, DEFAULTS, { act, humans: [0, 1, 2] });
     for (const S3 of [S, S2]) checkCool(S3, act, s);
@@ -35,7 +47,8 @@ for (let act = 0; act < 3; act++) {
   }
   const need = Array.isArray(DEFAULTS.need) ? DEFAULTS.need[act] : DEFAULTS.need;
   console.log(`${act + 1}막: ${A.bpm} BPM ${A.total}박 = ${A.timeOf(A.total).toFixed(0)}초 · 당김 ${A.events.filter((e) => e.kind === 'pull').length}번 · 꾹 ${A.events.filter((e) => e.kind === 'reel').length}번 · '!' 최소 ${Math.min(...counts)} · 평균 ${(counts.reduce((a, b) => a + b, 0) / counts.length).toFixed(1)} · 최대 ${Math.max(...counts)} (필요 ${need}번)`);
-  ok(Math.min(...counts) >= need + 1, `${act + 1}막: '!' 기회가 필요한 수(${need})보다 넉넉하지 않음`);
+  ok(Math.min(...counts) >= need, `${act + 1}막: '!' 기회가 필요한 수(${need})보다 적은 판이 있음 (못 잡는 판)`);
+  if (act === 2) console.log(`   3막 반격: ${A.counters}번 (씨앗 1234)`);
 }
 // 룰렛
 ok(rouletteStop(5, 0, [null, null, null]).go === false && rouletteStop(5, 0, [null, null, null]).lane === -1, '아무도 안 냄 → 돌아가기');
@@ -61,6 +74,12 @@ for (const humans of [[1], [0, 1, 2]]) {
   for (const h of humans) ok(t.events.filter((e) => e.kind === 'reel' && e.lane === h).length === 2, `2막 연습에서 ${h}칸 꾹 두 번 아님`);
   if (humans.length === 1) console.log(`📖 2막 연습: ${sec.toFixed(1)}초 (카운트 포함) · 꾹 ${t.events.filter((e) => e.kind === 'reel').length} · 당김 ${t.events.filter((e) => e.kind === 'pull').length}`);
 }
-ok(!makeTutorial(DEFAULTS, { act: 2 }), '3막 연습은 아직 없어야 함 (1-2d)');
+for (const humans of [[1], [0, 1, 2]]) {
+  const t = makeTutorial(DEFAULTS, { act: 2, lanes: 3, humans });
+  const sec = t.timeOf(t.total + DEFAULTS.countIn);
+  ok(sec >= 7 && sec <= 14, `3막 연습 길이 ${sec.toFixed(1)}초`);
+  ok(t.events.filter((e) => e.kind === 'counter').length === 6, '3막 연습 반격 두 번(세 칸씩) 아님');
+  if (humans.length === 1) console.log(`📖 3막 연습: ${sec.toFixed(1)}초 (카운트 포함) · 반격 2번`);
+}
 console.log(bad ? `✗ ${bad}개 문제` : '✓ 순서표·룰렛·연습 점검 통과');
 process.exit(bad ? 1 : 0);

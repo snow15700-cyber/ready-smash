@@ -7,7 +7,7 @@ import { REWARDS, depthLabel } from './game.js';
 import { drawBaseRing, drawBurst, drawHoldBand, drawNoteRing, glass, outText, rr } from '../fishing/ring.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-const RING = '#ffb02e', BANG = '#ffd23a';
+const RING = '#ffb02e', BANG = '#ffd23a', CTR = '#ff5a4a'; // 버티기 · 한 방 · 반격(3막)
 const UI = (w, px) => `${w} ${Math.round(px)}px 'Pretendard Variable', system-ui, sans-serif`;
 
 export function drawHud(g, W, H, G, world) {
@@ -59,13 +59,13 @@ export function drawHud(g, W, H, G, world) {
         }
       }
       if (e.res) continue;
-      const spike = e.kind === 'spike', a = e.act;
-      const beats = spike ? Math.min(at('spikeShrink', a), e.beat - e.bang) : at('shrink', a);
+      const spike = e.kind === 'spike', ctr = e.kind === 'counter', a = e.act;
+      const beats = spike ? Math.min(at('spikeShrink', a), e.beat - e.bang) : ctr ? e.beat - e.warn : at('shrink', a); // 반격 원은 예고부터 줄어듦
       const t0 = S.timeOf(e.beat - beats), k = (e.t - rt) / Math.max(0.05, e.t - t0);
       if (k > 1 || k < -0.3) continue;
       const big = spike ? at('spikeRingStart', a) : at('ringStart', a);
       const r = Math.min(br * (1 + Math.max(0, k) * (big - 1)), lw * 0.47);
-      drawNoteRing(g, x, cy, r, u * (spike ? 1.15 : 1), spike ? BANG : RING, { big: spike, alpha: clamp((1 - k) * 3, 0, 1) });
+      drawNoteRing(g, x, cy, r, u * (spike ? 1.15 : 1), spike ? BANG : ctr ? CTR : RING, { big: spike || ctr, alpha: clamp((1 - k) * 3, 0, 1), fill: ctr ? 'rgba(255,90,74,.12)' : undefined });
     }
   }
   // 판정 (맞춘 원) + Perfect 불꽃
