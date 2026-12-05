@@ -98,7 +98,7 @@ export function drawHud(g, W, H, G, world) {
     glass(g, x - 14, y, w + 28, 64, 18);
     g.font = UI(800, 13); g.fillStyle = 'rgba(255,255,255,.85)'; g.textAlign = 'center'; g.textBaseline = 'middle';
     const bet = G.run?.caught.length ? `  ·  ${G.vote ? '잡은 것' : '걸어 둔'} ${G.run.caught.map((a) => REWARDS[a]).join(' ')}` : '';
-    g.fillText(`🐋 ${R.a + 1}막 ${REWARDS[R.a]}  ·  ${S.bpm} BPM${bet}`, W / 2, y + 15);
+    g.fillText(R.tut ? `📖 ${R.a + 1}막 연습 (벌칙 없음)  ·  ${S.bpm} BPM${bet}` : `🐋 ${R.a + 1}막 ${REWARDS[R.a]}  ·  ${S.bpm} BPM${bet}`, W / 2, y + 15);
     const n = R.need + 1, y2 = y + 42;
     g.fillStyle = 'rgba(255,255,255,.25)'; rr(g, x, y2 - 3, w, 6, 3); g.fill();
     const fill = clamp(R.depth / (n - 1), 0, 1);

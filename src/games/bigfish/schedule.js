@@ -57,6 +57,37 @@ export function makeSchedule(seed, tune, { act = 0, lanes = 3, humans = [1] } = 
   return { seed, act, bpm, spb, total, timeOf, events, spikes: events.filter((e) => e.kind === 'spike').length };
 }
 
+// 📖 막 앞 연습(튜토리얼, 3-1장 사용자 확정 12/5): 그 막의 새 규칙을 그 막 빠르기로 약 10초 해 보기 · 벌칙 없음 · 다 같이 건너뛰기
+// 모양은 makeSchedule과 같음(같은 막 엔진이 그대로 돌림) + tut: true · hints(박마다 안내 글). 씨앗 없이 늘 같은 내용.
+// 막마다 새 규칙만: 1막 = 버티기 + '!' 한 방 · 2막(1-2c) = 줄 풀림 꾹 누르기 · 3막(1-2d) = 반격. 내용이 없는 막은 null(연습 없이 바로)
+const TUTORIAL = {
+  0: (lanes, hum) => {
+    // 당김: 사람 칸 → 다른 칸 → 사람 칸 … (2박마다) · 끝에 사람 모두 '!' 한 방 한 번
+    const others = [...Array(lanes).keys()].filter((i) => !hum.includes(i));
+    const events = [];
+    for (let i = 0, prev = -1; i < 4; i++) {
+      let lane = i % 2 === 0 ? hum[(i / 2) % hum.length] : others[((i - 1) / 2) % Math.max(1, others.length)];
+      if (lane === undefined || lane === prev) lane = [...hum, ...others].find((x) => x !== prev); // 같은 칸 연속은 안 됨
+      events.push({ kind: 'pull', beat: 2 + i * 2, lane, cpu: 'Perfect', cpuOff: 0 }); prev = lane;
+    }
+    for (const lane of hum) events.push({ kind: 'spike', bang: 10, beat: 14, lane });
+    const hints = [
+      { beat: 0, lane: -1, txt: '줄어드는 원이 닿을 때 눌러 버텨요' },
+      { beat: 9, lane: -1, txt: "'!' = 하나·둘·셋·넷 → 다섯에 한 방!" },
+    ];
+    return { total: 16, events, hints };
+  },
+};
+export const hasTutorial = (act) => !!TUTORIAL[act];
+export function makeTutorial(tune, { act = 0, lanes = 3, humans = [1] } = {}) {
+  if (!TUTORIAL[act]) return null;
+  const at = (k) => (Array.isArray(tune[k]) ? tune[k][Math.min(act, tune[k].length - 1)] : tune[k]);
+  const bpm = at('bpm'), spb = 60 / bpm;
+  const { total, events, hints } = TUTORIAL[act](lanes, humans.length ? humans : [0]);
+  for (const e of events) e.act = act;
+  return { seed: 0, act, bpm, spb, total, timeOf: (b) => b * spb, events, hints, tut: true, spikes: events.filter((e) => e.kind === 'spike').length };
+}
+
 // 🎰 룰렛 (3-1장, 사용자 확정): 표 = 확률. votes[칸] = 'go' | 'back' | null(안 냄·CPU → 룰렛에서 뺌)
 // 멈출 칸은 씨앗 + 막 번호로 정함 → 모든 PC가 같은 칸에 멈춤. 아무도 안 냈으면 돌아가기(사용자 확정)
 export function rouletteStop(seed, act, votes) {

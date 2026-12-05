@@ -1,7 +1,7 @@
 // 🐋 대어잡이 순서표 점검 (docs/dev/bigfish.md): 막마다 — 같은 씨앗 = 같은 표 · 같은 칸 연속 없음 · 사람 여럿이면 '!' 고르게 · 막 하나에 '!' 몇 번
 // + 🎰 룰렛: 같은 표 = 같은 칸 · 표 = 확률 · 아무도 안 내면 돌아가기
 // 실행: node scripts/bigfish-sched.mjs
-import { makeSchedule, rouletteStop } from '../src/games/bigfish/schedule.js';
+import { makeSchedule, makeTutorial, rouletteStop } from '../src/games/bigfish/schedule.js';
 import { DEFAULTS } from '../src/games/bigfish/tune.js';
 
 let bad = 0;
@@ -31,5 +31,16 @@ let go = 0;
 for (let s = 0; s < 3000; s++) { const r = rouletteStop(s, s % 2, ['go', 'back', 'go']); ok(r.lane === rouletteStop(s, s % 2, ['go', 'back', 'go']).lane, '같은 씨앗인데 다른 칸'); if (r.go) go++; }
 console.log(`🎰 룰렛 (🌊 2 · 🎣 1): 🌊 ${(go / 30).toFixed(1)}% (기대 66.7%)`);
 ok(Math.abs(go / 3000 - 2 / 3) < 0.04, '룰렛 확률이 표 수와 안 맞음');
-console.log(bad ? `✗ ${bad}개 문제` : '✓ 순서표·룰렛 점검 통과');
+// 📖 막 앞 연습: 1막만 내용(2·3막은 1-2c·1-2d에서), 약 10초, 사람마다 '!' 한 번, 같은 칸 연속 당김 없음
+for (const humans of [[1], [0, 1], [0, 1, 2]]) {
+  const t = makeTutorial(DEFAULTS, { act: 0, lanes: 3, humans });
+  const sec = t.timeOf(t.total + DEFAULTS.countIn);
+  ok(sec >= 8 && sec <= 14, `연습 길이 ${sec.toFixed(1)}초`);
+  for (const h of humans) ok(t.events.some((e) => e.kind === 'spike' && e.lane === h), `연습에서 ${h}칸 '!' 없음`);
+  const pulls = t.events.filter((e) => e.kind === 'pull');
+  for (let i = 1; i < pulls.length; i++) ok(pulls[i].lane !== pulls[i - 1].lane , '연습: 같은 칸 연속 당김');
+  if (humans.length === 1) console.log(`📖 1막 연습: ${sec.toFixed(1)}초 (카운트 포함) · 당김 ${pulls.length} · 한 방 ${t.spikes}`);
+}
+ok(!makeTutorial(DEFAULTS, { act: 1 }) && !makeTutorial(DEFAULTS, { act: 2 }), '2·3막 연습은 아직 없어야 함');
+console.log(bad ? `✗ ${bad}개 문제` : '✓ 순서표·룰렛·연습 점검 통과');
 process.exit(bad ? 1 : 0);

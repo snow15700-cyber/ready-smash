@@ -67,6 +67,19 @@ for (const b of document.querySelectorAll('#vote button')) {
   b.addEventListener('pointerdown', (e) => e.stopPropagation());
   b.addEventListener('click', () => G.castVote(b.dataset.v));
 }
+// ⏭️ 연습 건너뛰기 (탁구 인트로와 같은 모양): 사람 모두 누르면 바로 진짜 막 · 점 = 누른 사람 수(CPU 안 셈) · 키보드 Enter
+$('skipBtn').addEventListener('pointerdown', (e) => e.stopPropagation());
+$('skipBtn').addEventListener('click', () => G.skip());
+function syncSkip() {
+  const R = G.R, on = G.mode === 'play' && !!R?.tut && !R.done;
+  $('skip').classList.toggle('hide', !on);
+  if (!on) return;
+  const n = G.humans.length, k = R.skips.size, mine = R.skips.has(ME);
+  const key = `${n}/${k}/${mine}`; if ($('skip').dataset.k === key) return; $('skip').dataset.k = key;
+  $('skipBtn').disabled = mine;
+  $('skipBtn').innerHTML = mine ? '다른 사람 기다리는 중' : '건너뛰기 <span class="ar">▶▶</span><kbd>Enter</kbd>';
+  $('skipDots').innerHTML = Array.from({ length: n }, (_, i) => `<i class="${i < k ? 'on' : ''}"></i>`).join('');
+}
 function syncVote() {
   const on = G.mode === 'vote' && !G.vote?.decided;
   $('vote').classList.toggle('hide', !on);
@@ -80,6 +93,7 @@ addEventListener('keydown', (e) => {
     if (e.code === 'ArrowLeft' || e.key === '1') G.castVote('back');
     if (e.code === 'ArrowRight' || e.key === '2') G.castVote('go');
   }
+  if (e.code === 'Enter' && G.mode === 'play') { e.preventDefault(); G.skip(); }
   if (e.code === 'Space') {
     e.preventDefault(); if (e.repeat) return;
     if (G.mode === 'play') G.press();
@@ -98,7 +112,7 @@ renderer.setAnimationLoop((ms) => {
   const rdt = Math.min(0.05, (ms - last) / 1000); last = ms;
   const dt = G.frame(rdt);
   if (G.mode === 'result' && $('result').classList.contains('hide')) showResult();
-  syncVote();
+  syncVote(); syncSkip();
   world.update(dt, { depth: G.R ? (G.R.depth * 3) / G.R.need : 0, pulse: G.R?.pulse ?? 0, accent: G.R?.accent });
   world.render(innerWidth, innerHeight);
   drawHud(hg, innerWidth, innerHeight, G, world);
@@ -126,12 +140,12 @@ panel.addEventListener('change', (e) => {
   setTune(k, inp.value, inp.dataset.a !== undefined ? +inp.dataset.a : null);
   history.replaceState(null, '', location.pathname + (toUrl() ? '?' + toUrl() : ''));
   buildPanel();
-  if (SCHED_KEYS.includes(k) && G.mode === 'play') { G.startAct(G.R.a); toast('순서가 바뀌는 값이라 이 막을 같은 씨앗으로 다시!'); }
+  if (SCHED_KEYS.includes(k) && G.mode === 'play') { G.startAct(G.R.a, k === 'tut' ? !!TUNE.tut : G.R.tut); toast('순서가 바뀌는 값이라 이 막을 같은 씨앗으로 다시!'); }
 });
 $('reset').addEventListener('click', () => {
   for (const k of Object.keys(DEFAULTS)) TUNE[k] = JSON.parse(JSON.stringify(DEFAULTS[k]));
   history.replaceState(null, '', location.pathname); buildPanel();
-  if (G.mode === 'play') G.startAct(G.R.a);
+  if (G.mode === 'play') G.startAct(G.R.a, G.R.tut);
 });
 $('rouletteBtn').addEventListener('click', () => { G.preview = !G.preview; syncPreview(); });
 const syncPreview = () => { $('rouletteBtn').textContent = G.preview ? '🎰 룰렛 미리 보기: 켬' : '🎰 룰렛 미리 보기: 끔'; };

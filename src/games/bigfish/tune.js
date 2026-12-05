@@ -23,6 +23,8 @@ export const TUNE = {
   voteSec: 5, // 막 사이 투표 시간(초, 사용자 12/5) — 안 낸 사람은 룰렛에서 빠짐, 아무도 안 내면 돌아가기
   countIn: 4, // 시작 카운트 박 수 (3·2·1·시작!)
   voice: 1, // '하나·둘·셋·넷'을 목소리로도 (브라우저 음성 — 1 켬 / 0 끔. 꺼도 '똑똑똑똑' 소리는 남)
+  tut: 1, // 막 앞 연습(튜토리얼, 약 10초, 벌칙 없음 — 사용자 12/5) 1 켬 / 0 끔. 그 막에 새 규칙이 있을 때만 나옴
+  heat: 1, // 음악 기본 겹(혼자 낚시 '달아오름'): 1막 = 이 값, 막마다 +1, 최대 3. 0이면 1막 음악이 듬성해 박이 덜 들림(12/5 고침)
 };
 
 // 막마다 다를 수 있는 값 (⚙️ 창에서 칸 3개)
@@ -31,7 +33,7 @@ export const PER_ACT = ['bpm', 'actSec', 'need', 'pullEvery', 'ringStart', 'shri
 // 주소 짧은 이름 → TUNE 이름 (긴 이름 ?actSec=60 도 됨)
 export const URL_KEYS = {
   bpm: 'bpm', sec: 'actSec', need: 'need', vote: 'voteSec', pull: 'pullEvery', ring: 'ringStart', shrink: 'shrink', sring: 'spikeRingStart', sshrink: 'spikeShrink',
-  p: 'perfectMs', g: 'goodMs', sp: 'spikeMs', bang: 'spikeMin', bangmax: 'spikeMax', rest: 'afterSpike', cpu: 'cpuMiss', count: 'countIn', voice: 'voice',
+  p: 'perfectMs', g: 'goodMs', sp: 'spikeMs', bang: 'spikeMin', bangmax: 'spikeMax', rest: 'afterSpike', cpu: 'cpuMiss', count: 'countIn', voice: 'voice', tut: 'tut', heat: 'heat',
 };
 
 // ⚙️ 창 설명 (이름 · 단위 · 바꿀 수 있는 범위)
@@ -54,6 +56,8 @@ export const TUNE_INFO = {
   voteSec: ['투표 시간', '초', 2, 20],
   countIn: ['시작 카운트', '박', 2, 8],
   voice: ['하나·둘·셋·넷 목소리', '1/0', 0, 1],
+  tut: ['막 앞 연습(튜토리얼)', '1/0', 0, 1],
+  heat: ['음악 기본 겹 (1막)', '0~3', 0, 3],
 };
 
 export const DEFAULTS = JSON.parse(JSON.stringify(TUNE));
