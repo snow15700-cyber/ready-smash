@@ -134,20 +134,20 @@ const online = createOnline({
   busy: (t) => { $('lobby').classList.add('hide'); $('startMsg').textContent = t; $('start').classList.remove('hide'); },
   error: (t) => toast(t),
   beatNow: () => G.beatNow(),
-  toLobby: () => { G.stop(); G.result = null; $('result').classList.add('hide'); renderLobby(online.state()); },
+  toLobby: () => { clearTimeout(startT); G.stop(); G.result = null; $('result').classList.add('hide'); renderLobby(online.state()); },
 });
 G.online = online;
 $('mkRoom').addEventListener('click', () => { initSound(); online.create(myNick()); $('start').classList.add('hide'); });
 $('joinBtn').addEventListener('click', () => { const c = $('codeIn').value.trim(); if (c.length < 4) return toast('코드 4자리를 넣어요'); initSound(); online.join(c, myNick()); $('start').classList.add('hide'); });
 $('codeIn').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') $('joinBtn').click(); });
 $('nick').addEventListener('keydown', (e) => e.stopPropagation());
-$('lbLeave').addEventListener('click', () => { online.leave(); G.net = null; $('lobby').classList.add('hide'); $('start').classList.remove('hide'); });
+$('lbLeave').addEventListener('click', () => { clearTimeout(startT); online.leave(); G.net = null; $('lobby').classList.add('hide'); $('start').classList.remove('hide'); });
 $('lbGo').addEventListener('click', () => { if (!online.start({ seed: (Math.random() * 1e9) >>> 0, from, tune: JSON.stringify(TUNE) })) toast('사람이 2명 이상이어야 출항해요'); });
 $('lbCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(online.code); toast('코드를 복사했어요'); } catch { /* 안 됨 */ } });
 $('toLobby').addEventListener('click', () => { online.toLobby(); });
 function renderLobby(st) {
   if (!st.code) return;
-  if (st.playing) return; // 출항 중엔 대기실을 안 보임
+  if (st.playing) return; // 출항 중엔 대기실을 안 보임 (출항 3초 전 카운트는 beginOnline이)
   if (G.mode !== 'idle') return; // 판·결과 창 중엔 그대로 (선장이 '대기실로' 하면 toLobby)
   $('result').classList.add('hide'); $('start').classList.add('hide'); $('lobby').classList.remove('hide');
   $('lbCode').textContent = st.code;
@@ -156,7 +156,7 @@ function renderLobby(st) {
   const n = Object.keys(byseat).length;
   $('lbGo').classList.toggle('hide', !st.isHost);
   $('lbGo').disabled = n < 2;
-  $('lbMsg').innerHTML = (st.isHost ? (n < 2 ? '친구에게 코드를 알려 주세요 · <b>2명 이상</b>이면 출항할 수 있어요' : `${n}명 탔어요! 빈자리는 횟집 사장님이 채워요`) : st.synced ? '선장(👑)이 출항하면 시작해요' : '시계 맞추는 중…') + (st.online ? '' : '<br><i>(서버 설정이 없는 곳이라 같은 브라우저 탭끼리만 돼요)</i>');
+  $('lbMsg').innerHTML = (st.isHost ? (n < 2 ? '친구에게 코드를 알려 주세요 · <b>2명 이상</b>이면 출항할 수 있어요' : `${n}명 탔어요! 빈자리는 횟집 사장님이 채워요`) : st.synced ? '선장(👑)이 출항하면 시작해요' : '⏱️ 서버 시계 맞추는 중…') + (st.online ? '' : '<br><i>(서버 설정이 없는 곳이라 같은 브라우저 탭끼리만 돼요)</i>');
 }
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 function beginOnline(m) {
@@ -167,10 +167,18 @@ function beginOnline(m) {
   G.net = { host: online.isHost, send: online.send, shared: online.shared, local: online.local };
   seatNames = m.names || {}; curSeed = m.seed;
   G.run = null; applyHumans(m.seats, null);
-  G.start(m.seed, m.from || 0, online.local(m.at));
-  $('seedNow').textContent = m.seed;
-  for (const id of ['start', 'result', 'lobby']) $(id).classList.add('hide');
+  for (const id of ['start', 'result']) $(id).classList.add('hide');
+  // ⛵ 출항 신호 3초 뒤 다 같이 시작 (모두 소식을 받을 시간) — 그동안 대기실에 3·2·1
+  const t = online.local(m.at), tick = () => {
+    const left = t - performance.now() / 1000;
+    if (left > 0.05) { $('lbMsg').innerHTML = `⛵ <b>${Math.ceil(left)}</b>초 뒤 출항!`; $('lbGo').classList.add('hide'); startT = setTimeout(tick, Math.min(250, left * 1000)); return; }
+    $('lobby').classList.add('hide');
+    G.start(m.seed, m.from || 0, t);
+    $('seedNow').textContent = m.seed;
+  };
+  clearTimeout(startT); tick();
 }
+let startT = 0;
 // 사람 칸 바꾸기 (출항 때 · 누가 나가면 그 칸은 사장님이 이어받음)
 function applyHumans(seats, from) {
   const hl = seats.map(G.toL);
@@ -225,8 +233,9 @@ addEventListener('keyup', (e) => { if (e.code === 'Space') G.release(); });
 addEventListener('pointerup', () => G.release());
 addEventListener('pointercancel', () => G.release());
 addEventListener('blur', () => G.release());
-// 탭을 떠나면 그 판은 멈춤 (박자가 어긋나니까 — 온라인에서는 CPU가 이어받을 예정, 문서 6장)
+// 탭을 떠나면 그 판은 멈춤 (박자가 어긋나니까) — 🌐 온라인은 멈추지 않고 내 칸을 사장님이 이어받음(online.js 자리 비움) → 돌아오면 다시 나
 document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && G.net && online.playing && G.mode !== 'result') toast('자리를 비운 동안 사장님이 대신했어요 · 몇 박 뒤 다시 내 차례!');
   if (document.hidden && !G.net && (G.mode === 'play' || G.mode === 'vote' || G.mode === 'roulette' || G.mode === 'cine')) { G.stop(); $('startMsg').textContent = '탭을 떠나서 판을 멈췄어요. 다시 시작해요!'; $('start').classList.remove('hide'); }
 });
 

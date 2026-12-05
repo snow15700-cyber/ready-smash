@@ -33,7 +33,8 @@ const lanesOf = (opt) => opt.lanes || 3;
 // 순서표 만들기 (조금씩): step() = 다음 원 하나(또는 '!'·반격 묶음) · until(박) = 그 박까지 · bonus(x) = 다음 '!'까지 남은 당김을 x만큼 줄임
 // 게임은 지금 박 + 몇 박 앞까지만 만들어 두고(game.js), 판정이 나올 때마다 bonus → 잘하는 팀은 '!'가 빨리 옴. 같은 씨앗 + 같은 판정이면 같은 표.
 // 판정 점수가 '!' 순서에 들어가는 늦춤(박) — 남의 판정이 네트워크로 오는 동안 기다림 (만드는 앞섬 6박 + 여유 2박)
-export const BONUS_LAG = 8;
+// 12박 = 게임이 미리 만들어 두는 박(지금 + 6~7박)보다 5박쯤 뒤 → 남의 판정이 2초 넘게 늦지 않으면 모든 PC가 같은 박에 넣음 (12/5 8 → 12)
+export const BONUS_LAG = 12;
 export function scheduler(seed, tune, { act = 0, lanes = 3, humans = [1] } = {}) {
   const at = (k) => (Array.isArray(tune[k]) ? tune[k][Math.min(act, tune[k].length - 1)] : tune[k]);
   const rnd = rng(actSeed(seed, act));
@@ -66,14 +67,16 @@ export function scheduler(seed, tune, { act = 0, lanes = 3, humans = [1] } = {})
   const need = Math.max(1, Math.round(at('need') || 1)), perSpike = 4 + pullEvery * 3 + Math.round(at('afterSpike') || 0) + Math.max(0, Math.round(at('reelLen') || 0)) + (counterOn ? lead + pullEvery : 0); // '!' 하나에 드는 박(꾹·반격 끼는 것까지 넉넉히)
   const minGap = Math.max(1, Math.round(at('spikeMin')));
   let b = Math.max(2, Math.ceil(at('shrink'))), prev = -1, untilSpike = gap(), sinceSpike = 0, untilCounter = counterOn ? cgap() : Infinity;
+  let lastB = -Infinity; // 마지막으로 만든 박 (점수·사람 바뀜은 '그 박 이상인 첫 박'을 만들 때 들어감 → 그 박을 이미 만들었으면 늦음)
   const S = {
     seed, act, bpm, spb, timeOf, events, rests, done: false, ot: false,
     get total() { return total; },
     get b() { return b; },
     get counters() { return events.filter((e) => e.kind === 'counter').length / lanes; },
     get spikes() { return events.filter((e) => e.kind === 'spike').length; },
-    bonus(x, rb = null) { if (rb == null) untilSpike -= x; else pend.push([rb + BONUS_LAG, x]); },
-    setHumans(list, from) { humAt.push([from, list.slice()]); },
+    bonus(x, rb = null) { if (rb == null) untilSpike -= x; else { if (rb + BONUS_LAG <= lastB) S.late++; pend.push([rb + BONUS_LAG, x]); } },
+    setHumans(list, from) { if (from <= lastB) S.late++; humAt.push([from, list.slice()]); },
+    late: 0, // 🌐 너무 늦게 와서(이미 만든 박) 다른 PC와 표가 어긋났을 수 있는 소식 수 — game.js가 콘솔에 알림
     get humans() { return hum; },
     until(beat) { while (!S.done && b <= beat) step(); return S; },
     step,
@@ -82,6 +85,7 @@ export function scheduler(seed, tune, { act = 0, lanes = 3, humans = [1] } = {})
   };
   return S;
   function step() {
+    lastB = b;
     for (let i = pend.length - 1; i >= 0; i--) if (pend[i][0] <= b) { untilSpike -= pend[i][1]; pend.splice(i, 1); }
     for (let i = humAt.length - 1; i >= 0; i--) if (humAt[i][0] <= b) { hum = humAt[i][1].length ? humAt[i][1] : [0]; humAt.splice(i, 1); }
     if (b > total - 1) { S.done = true; return; }

@@ -322,12 +322,21 @@ export async function getRanking(kind) {
 // 서버 시각 맞추기 (기포는 시각으로 정해서 모든 PC가 같게 — PC 시계가 틀려도): srvNow() = 서버 기준 지금(ms)
 let srvOff = 0, srvSynced = false;
 export const srvNow = () => Date.now() + srvOff;
-export async function syncServerClock() {
-  if (srvSynced || !ONLINE) return;
-  const t0 = Date.now(), r = await call('pingpong_now', {}), t1 = Date.now();
-  const ms = +(r?.ms ?? r);
-  if (!Number.isFinite(ms) || t1 - t0 > 3000) return; // 너무 늦은 답은 믿지 않음 (다음에 다시)
-  srvOff = Math.round(ms - (t0 + t1) / 2); srvSynced = true;
+// 3~5번 재서 가장 빨리 온 답(왕복이 짧을수록 정확)을 씀 (12/5 대어잡이 온라인: 여러 PC가 같은 박에 맞추려고 — 낚시 기포·고양이도 같이 좋아짐)
+let srvSyncing = null;
+export const srvClockReady = () => srvSynced;
+export function syncServerClock() {
+  if (srvSynced || !ONLINE) return Promise.resolve(srvSynced);
+  return (srvSyncing ||= (async () => {
+    let best = Infinity;
+    for (let i = 0; i < 5 && !(i >= 3 && best < 0.15e3); i++) { // 3번은 꼭, 왕복이 150ms보다 길면 5번까지
+      const t0 = Date.now(), r = await call('pingpong_now', {}), t1 = Date.now();
+      const ms = +(r?.ms ?? r);
+      if (!Number.isFinite(ms) || t1 - t0 > 3000 || t1 - t0 >= best) continue; // 너무 늦은 답은 믿지 않음
+      best = t1 - t0; srvOff = Math.round(ms - (t0 + t1) / 2); srvSynced = true;
+    }
+    srvSyncing = null; return srvSynced;
+  })());
 }
 export async function fishCast(x, aim, power, rain, z) {
   if (!account.loggedIn) return null;

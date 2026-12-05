@@ -39,7 +39,8 @@ export const normalizeCode = (s) => s.toUpperCase().replace(/[^A-Z0-9]/g, '').sl
 //   받는 쪽은 먼저 온 것만 쓴다 → 직접 연결이 안 붙어도 지금처럼 서버로 된다. 관중(listen)은 서버로만 듣는다.
 //   handlers.onDirect({ n, of, relay }): 연결이 열리거나 닫힐 때 (다른 선수 of명 중 n명과 이어짐, 그중 relay명은 서울 중계(TURN) 경유).
 //   주소창 ?rtc=0 이면 끔, ?turn=0 이면 중계 없이 (비교 시험용)
-export function joinRoom(code, me, handlers, { listen = false, rtc = false } = {}) {
+export function joinRoom(code, me, handlers, { listen = false, rtc = false, channel = null } = {}) {
+  const name = channel || `${ROOM_PREFIX}${code}`; // channel = 다른 게임 채널 이름(예: 대어잡이 pingpong-bigfish-XXXX)
   let h = handlers, last = [], p2p = null;
   const route = {
     onMsg: (m) => {
@@ -50,7 +51,7 @@ export function joinRoom(code, me, handlers, { listen = false, rtc = false } = {
     onMembers: (list) => { last = list; p2p?.members(list); h.onMembers(list); },
     onStatus: (st, text) => h.onStatus(st, text),
   };
-  const base = ONLINE ? joinSupabase(code, me, route, listen) : joinLocal(code, me, route, listen);
+  const base = ONLINE ? joinSupabase(name, me, route, listen) : joinLocal(name, me, route, listen);
   if (rtc && !listen) loadTurn(); // 출입증이 곧 만료되면 새로 (이번 연결에는 지금 있는 것)
   if (rtc && !listen && RTC_ON) p2p = makeP2P(me.id, (m) => base.send(m), (m) => route.onMsg(m), (on) => h.onDirect?.(on));
   return {
@@ -254,9 +255,9 @@ function makeP2P(myId, sig, deliver, onDirect) {
   };
 }
 
-function joinSupabase(code, me, h, listen) {
+function joinSupabase(name, me, h, listen) {
   let subscribed = false;
-  const ch = getClient().channel(`${ROOM_PREFIX}${code}`, {
+  const ch = getClient().channel(name, {
     config: { broadcast: { self: false, ack: false }, presence: { key: me.id } },
   });
   ch.on('broadcast', { event: 'm' }, ({ payload }) => h.onMsg(payload));
@@ -283,8 +284,8 @@ function joinSupabase(code, me, h, listen) {
 }
 
 // 로컬 테스트: BroadcastChannel + 1초마다 '나 여기 있어요' 신호로 접속자 목록을 만든다
-function joinLocal(code, me, h, listen) {
-  const bc = new BroadcastChannel(`${ROOM_PREFIX}${code}`);
+function joinLocal(name, me, h, listen) {
+  const bc = new BroadcastChannel(name);
   const lag = Number(new URLSearchParams(location.search).get('lag') || 0) / 1000; // 지연 흉내 (ms). 서버 길만 늦춘다 — 직접 연결(WebRTC)은 안 늦춤 → 예전처럼 시험하려면 ?rtc=0&lag=700
   const members = new Map();
   const seen = new Map();

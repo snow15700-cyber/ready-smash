@@ -148,7 +148,8 @@ export function playBeat(song, beat, when, spb, heat = 0, light = false) {
 }
 
 // 내가 맞춘 노트의 음: 그 박자의 화음 음 중에서 조금씩 오르내림 → 매번 다른 멜로디. Perfect는 3도 위 화음을 더함
-export function playMelody(song, beat, perfect, rnd = Math.random, hold = 0) {
+// at = 몇 초 뒤에 (대어잡이 온라인: 다른 사람 칸 멜로디를 박에 맞춰 미리 걸어 둠 — 장르 노래 genre는 안 씀)
+export function playMelody(song, beat, perfect, rnd = Math.random, hold = 0, at = 0) {
   if (song.genre) return genreMelody(song, beat, perfect, rnd, hold);
   const bar = Math.floor(beat / 4), phrase = Math.floor(bar / 4);
   const lift = song.grade === 'legend' && phrase >= 2 ? 2 : 0;
@@ -156,9 +157,9 @@ export function playMelody(song, beat, perfect, rnd = Math.random, hold = 0) {
   const tones = [0, q ? 3 : 4, 7, 12, 12 + (q ? 3 : 4), 19];
   song.mel = Math.max(0, Math.min(tones.length - 1, song.mel + (rnd() < 0.5 ? -1 : 1) * (rnd() < 0.75 ? 1 : 2)));
   const n = song.key + 12 + root + lift + tones[song.mel];
-  tone(midi(n), midi(n), 0.35, { type: 'triangle', gain: 0.2 });
-  tone(midi(n + 12), midi(n + 12), 0.12, { type: 'sine', gain: 0.05 });
-  if (perfect) { const n2 = song.key + 12 + root + lift + tones[Math.min(tones.length - 1, song.mel + 1)]; tone(midi(n2), midi(n2), 0.35, { type: 'triangle', gain: 0.12 }); }
+  tone(midi(n), midi(n), 0.35, { type: 'triangle', gain: 0.2, at });
+  tone(midi(n + 12), midi(n + 12), 0.12, { type: 'sine', gain: 0.05, at });
+  if (perfect) { const n2 = song.key + 12 + root + lift + tones[Math.min(tones.length - 1, song.mel + 1)]; tone(midi(n2), midi(n2), 0.35, { type: 'triangle', gain: 0.12, at }); }
 }
 // 마지막 큰 노트를 맞췄을 때: 화음 쾅 + 높은 음
 export function playFinish(song) {

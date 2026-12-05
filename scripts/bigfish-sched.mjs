@@ -2,7 +2,7 @@
 // + 2막부터 줄 풀림(꾹): 그동안 다른 당김 없음 · 쉬는 제약(꾹 버틴 사람은 바로 다음 '!' 못 받음)
 // + 🎰 룰렛: 같은 표 = 같은 칸 · 표 = 확률 · 아무도 안 내면 돌아가기
 // 실행: node scripts/bigfish-sched.mjs
-import { makeSchedule, makeTutorial, rouletteStop } from '../src/games/bigfish/schedule.js';
+import { BONUS_LAG, earnBonus, makeSchedule, makeTutorial, rouletteStop, scheduler } from '../src/games/bigfish/schedule.js';
 import { DEFAULTS } from '../src/games/bigfish/tune.js';
 
 let bad = 0;
@@ -76,6 +76,43 @@ for (let act = 0; act < 3; act++) {
     }
     console.log(`⚡ ${act + 1}막 '!' 기회 평균: ${row.join(' · ')}`);
   }
+}
+// 🌐 온라인(여럿이) 같은 표: PC 셋이 같은 씨앗으로 표를 조금씩 만들고(지금 + 6박), 판정 점수는 PC마다 다르게 늦게 도착(내 칸 0박 · 남의 칸 0~maxLag박)
+//  + 판 도중 한 사람이 빠짐(박 N부터 사장님) → maxLag가 '여유' 안이면 세 PC 표가 똑같아야 함 · 너무 늦으면 late로 알아채야 함 (game.js와 같은 규칙)
+function onlineRun(seed, act, maxLag, judgeSeed) {
+  const AHEAD = 6, J = ['Perfect', 'Good', 'Miss'];
+  const jr = (e, tail) => J[(Math.imul(seed ^ (e.beat * 31 + e.lane * 7 + (tail ? 5 : 0) + judgeSeed), 2654435761) >>> 29) % 3];
+  const pcs = [0, 1, 2].map((p) => ({ p, S: scheduler(seed, DEFAULTS, { act, lanes: 3, humans: [0, 1, 2] }), done: new Set(), lag: (k) => (k % 3 === p ? 0 : (Math.imul(k * 13 + p * 101 + seed, 2246822519) >>> 0) % (maxLag + 1)) }));
+  const leave = { at: 40, lane: 2, from: null }; // 박 40에 자리 2가 빠짐 → from = 40 + AHEAD + 6 (game.js beatNow)
+  for (let t = -4; t < 400; t++) {
+    for (const P of pcs) {
+      if (t === leave.at && P.p === 2) leave.from = t + AHEAD + 6;
+      if (leave.from != null && !P.left && t >= leave.at + P.lag(999)) { P.left = true; P.S.setHumans([0, 1], leave.from); }
+      P.S.until(t + AHEAD);
+      for (const e of P.S.events) {
+        if (e.kind === 'spike') continue;
+        const k = e.kind === 'counter' ? 1 / 3 : e.kind === 'reel' ? 0.5 : 1;
+        const key = `${e.beat}/${e.lane}`, r = jr(e);
+        if (!P.done.has(key) && t >= e.beat + P.lag(e.beat * 3 + e.lane)) { P.done.add(key); P.S.bonus(k * earnBonus(DEFAULTS, r), e.beat); }
+        if (e.kind === 'reel' && r !== 'Miss' && !P.done.has(key + 't') && t >= e.end + P.lag(e.end * 3 + e.lane)) { P.done.add(key + 't'); P.S.bonus(0.5 * earnBonus(DEFAULTS, jr(e, 1)), e.end); }
+      }
+    }
+    if (pcs.every((P) => P.S.done)) break;
+  }
+  return pcs;
+}
+{
+  let same = 0, n = 0, caught = 0;
+  for (let act = 0; act < 3; act++) for (let s = 1; s <= 60; s++) {
+    const [A, B, C] = onlineRun(s * 7919, act, 4, s);
+    n++; const ja = JSON.stringify(A.S.events);
+    if (ja === JSON.stringify(B.S.events) && ja === JSON.stringify(C.S.events) && !A.S.late && !B.S.late && !C.S.late) same++;
+    else ok(false, `🌐 ${act + 1}막 씨앗 ${s * 7919}: 판정이 0~4박 늦게 와도 세 PC 표가 달라짐`);
+    const late = onlineRun(s * 7919, act, BONUS_LAG + 4, s);
+    if (late.some((P) => P.S.late) || late.every((P) => JSON.stringify(P.S.events) === JSON.stringify(late[0].S.events))) caught++;
+    else ok(false, `🌐 ${act + 1}막 씨앗 ${s * 7919}: 너무 늦은 소식으로 표가 달라졌는데 못 알아챔`);
+  }
+  console.log(`🌐 온라인 같은 표: 판정 0~4박 늦게 + 판 도중 한 명 빠짐 → ${same}/${n}판 세 PC 똑같음 · 너무 늦은 소식 알아챔 ${caught}/${n}`);
 }
 // 룰렛
 ok(rouletteStop(5, 0, [null, null, null]).go === false && rouletteStop(5, 0, [null, null, null]).lane === -1, '아무도 안 냄 → 돌아가기');
