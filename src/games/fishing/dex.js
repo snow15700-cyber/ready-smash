@@ -13,12 +13,14 @@ try { dex = JSON.parse(localStorage.getItem(KEY) || '{}'); paddles = JSON.parse(
 let online = false, records = {};
 // 로그인하면 서버 도감만 보여 줌 (12/5 🐞: 서버 도감을 못 받아 오면 이 브라우저(손님) 기록이 대신 보이고, 그동안 잡은 것도 이 브라우저에 쌓여 기기마다 도감이 달랐음)
 // srv: '' 손님 | 'loading' 받아 오는 중 | 'ok' | 'fail' 못 받아 옴(도감을 다시 열면 다시 시도)
-let srv = '', fetcher = null, pulling = null;
-export function setServerDex(r) { online = true; srv = 'ok'; dex = Object.fromEntries((r.dex || []).map((x) => [x.id, { n: x.n, best: +x.best }])); records = Object.fromEntries((r.records || []).map((x) => [x.id, x])); }
+let srv = '', fetcher = null, importer = null, pulling = null, seen = new Set();
+const IKEY = 'fishing-dex-imported'; // 이 기기의 도감을 서버로 한 번 보냈음 (72)
+export function setServerDex(r) { online = true; srv = 'ok'; seen = new Set(r.seen || []); dex = Object.fromEntries((r.dex || []).map((x) => [x.id, { n: x.n, best: +x.best }])); records = Object.fromEntries((r.records || []).map((x) => [x.id, x])); }
 // 로그인했을 때 부름: 바로 이 브라우저 기록을 치우고(보이지도 섞이지도 않게) 서버 도감을 받아 옴. fetch = account.fishDex
-export function useServerDex(fetch) {
-  if (!online) { online = true; dex = {}; records = {}; }
-  fetcher = fetch;
+// imp = account.fishDexImport: 받아 온 뒤 이 기기에만 있던 종류를 '예전에 잡아 봤음'으로 한 번 보냄 (72, 종류만 — 수·cm·랭킹·업적은 그대로)
+export function useServerDex(fetch, imp) {
+  if (!online) { online = true; dex = {}; records = {}; seen = new Set(); }
+  fetcher = fetch; importer = imp || null;
   return refreshDex();
 }
 // 서버 도감 다시 받기 (못 받으면 1초·2초 쉬고 두 번 더)
@@ -31,12 +33,22 @@ export function refreshDex() {
     for (let i = 0; i < 3; i++) {
       if (i) await new Promise((ok) => setTimeout(ok, 1000 * i));
       const d = await fetcher().catch(() => null);
-      if (d) { setServerDex(d); return true; }
+      if (d) { setServerDex(d); await importLocal(); return true; }
     }
     if (srv !== 'ok') srv = 'fail';
     return false;
   })().finally(() => { pulling = null; if (dexOpen()) render(); });
   return pulling;
+}
+async function importLocal() {
+  if (!importer) return;
+  try { if (localStorage.getItem(IKEY)) return; } catch { return; }
+  let local = {};
+  try { local = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { /* 못 읽음 */ }
+  const ok = new Set([...SPECIES, ...JUNK].map((s) => s.id));
+  const ids = Object.keys(local).filter((id) => ok.has(id) && local[id]?.n > 0 && !dex[id]?.n && !seen.has(id));
+  if (ids.length) { const r = await importer(ids).catch(() => null); if (!r) return; setServerDex(r); } // 실패하면 다음에 다시
+  try { localStorage.setItem(IKEY, '1'); } catch { /* 저장 안 됨 */ }
 }
 // 서버가 '잡았다'를 받아 준 물고기·잡동사니만 화면 도감에 더함 (서버가 알려 준 최고 cm)
 export function applyServerCatch(id, best) {
@@ -133,13 +145,13 @@ function build() {
   });
 }
 function card(s) {
-  const e = dex[s.id], got = !!e?.n, junk = s.kind === 'junk';
+  const e = dex[s.id], old = !e?.n && seen.has(s.id), got = !!e?.n || old, junk = s.kind === 'junk'; // old = 예전에 잡아 봤음(72, 수·cm 없음)
   const d = document.createElement('div'); d.className = `card ${junk ? 'junk' : s.grade}${got ? '' : ' no'}`;
   d.appendChild(modelImage(s.id, !got).cloneNode());
   const gr = junk ? '' : `<span class="gr" style="background:${GRADE[s.grade].color}">${GRADE[s.grade].label}</span>`;
   const cond = s.cond ? `<span class="cond" title="${COND[s.cond].label}">${COND[s.cond].icon}</span>` : '';
-  const tier = !junk && got ? sizeTier(scoreOfCm(s.id, e.best)) : null; // 등급은 그 물고기 보통 크기 대비 (fishing.md 13장)
-  const sub = !got ? (s.cond ? COND[s.cond].label : '아직 못 잡았어요') : junk ? `${e.n}개` : `${e.n}마리 · 최고 <span class="${tier ? 'big' : ''}">${e.best}cm${tier ? ' ' + tier.icon : ''}</span>`;
+  const tier = !junk && got && !old ? sizeTier(scoreOfCm(s.id, e.best)) : null; // 등급은 그 물고기 보통 크기 대비 (fishing.md 13장)
+  const sub = !got ? (s.cond ? COND[s.cond].label : '아직 못 잡았어요') : old ? '예전에 잡았어요' : junk ? `${e.n}개` : `${e.n}마리 · 최고 <span class="${tier ? 'big' : ''}">${e.best}cm${tier ? ' ' + tier.icon : ''}</span>`;
   const rec = records[s.id] ? `<div class="s">👑 ${records[s.id].nick.replace(/[<>&]/g, '')} ${+records[s.id].cm}cm</div>` : ''; // 어종별 기록 1명 (서버)
   d.insertAdjacentHTML('beforeend', `${gr}${cond}<div class="n">${got ? s.name : '???'}</div><div class="s">${sub}</div>${rec}`);
   return d;
@@ -147,7 +159,7 @@ function card(s) {
 function render() {
   const list = tab === 'fish' ? SPECIES : JUNK;
   const note = !online ? '' : srv === 'loading' ? ' · 불러오는 중…' : srv === 'fail' ? ' · ⚠️ 못 불러옴(다시 열면 재시도)' : '';
-  el.querySelector('small').textContent = `${list.filter((s) => dex[s.id]?.n).length} / ${list.length}${note}`;
+  el.querySelector('small').textContent = `${list.filter((s) => dex[s.id]?.n || seen.has(s.id)).length} / ${list.length}${note}`;
   el.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
   const g = el.querySelector('.grid'); g.innerHTML = '';
   for (const s of list) g.appendChild(card(s));

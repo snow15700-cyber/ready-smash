@@ -537,6 +537,13 @@ async function sqlCheck() {
     const c2 = cast();
     must(json(`public.pingpong_fish_finish(${tk}, '${c2.cast.id}', false, false)`).caught === false, '놓쳤다고 알리기 실패');
     const dex = json(`public.pingpong_fish_dex(${tk})`);
+    // 72 📖 예전에 잡아 봤음: 종류만, 진짜 도감·👑 기록은 그대로, 없는 id·이미 잡은 것은 무시
+    const unseen = psql(DB, `select id from public.pingpong_fish where id not in (select fish_id from public.pingpong_fish_dex where player_id = (select id from public.pingpong_players where nick = '점검봇')) order by id limit 2;`).split('\n').filter(Boolean);
+    const im = json(`public.pingpong_fish_dex_import(${tk}, array['dragon', 'zzz_nope', '${unseen[0]}', '${unseen[1]}'])`);
+    const im2 = json(`public.pingpong_fish_dex_import(${tk}, array['${unseen[0]}'])`);
+    must(im.status === 'ok' && im.added === 2 && im2.added === 0 && im.seen.length === 2 && !im.seen.includes('dragon') && im.dex.length === 5 && im.records.length === dex.records.length && im.records.some((r) => r.id === 'dragon' && +r.cm === 95),
+      '도감 가져오기(72)가 이상해요: ' + JSON.stringify([im, im2.added]).slice(0, 300));
+    must(json(`public.pingpong_fish_dex_import('', array['dragon'])`).status === 'no_session', '손님이 도감 가져오기를 했어요');
     // 71 🐞: Supabase는 stable 함수를 읽기만 하는 거래로 돌림 → 로그인 확인(UPDATE)을 하는 함수는 stable이면 안 됨
     const ro = q(`select string_agg(p.proname, ', ') from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.prokind = 'f' and p.provolatile <> 'v' and pg_get_functiondef(p.oid) ~ '__session_player';`);
     must(!ro, `로그인 확인을 하는데 stable/immutable인 함수가 있어요(Supabase에서 늘 오류): ${ro}`);
@@ -597,7 +604,7 @@ async function sqlCheck() {
     }
   }
   // 표는 브라우저가 직접 못 읽어야 한다 (RLS·권한)
-  for (const t of ['pingpong_players', 'pingpong_sessions', 'pingpong_inventory', 'pingpong_matches', 'pingpong_fish_dex', 'pingpong_fish_log', 'pingpong_fish_bag', 'pingpong_fish_news', 'pingpong_fish_sold']) {
+  for (const t of ['pingpong_players', 'pingpong_sessions', 'pingpong_inventory', 'pingpong_matches', 'pingpong_fish_dex', 'pingpong_fish_dex_seen', 'pingpong_fish_log', 'pingpong_fish_bag', 'pingpong_fish_news', 'pingpong_fish_sold']) {
     let leaked = true;
     try { q(`select count(*) from public.${t};`); } catch { leaked = false; }
     must(!leaked, `브라우저(anon)가 표 ${t}를 직접 읽을 수 있어요`);

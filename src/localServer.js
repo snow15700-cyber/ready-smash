@@ -171,7 +171,15 @@ function localFish(fn, a, p, db, now) {
       if (FR.CATCH[id]?.kind !== 'fish' || !e.best) continue;
       if (!recs[id] || e.best > recs[id].cm || (e.best === recs[id].cm && (e.at || 0) < recs[id].at)) recs[id] = { id, nick: q.nick, cm: e.best, at: e.at || 0 };
     }
-    return { status: 'ok', dex: Object.entries(p?.fishDex || {}).map(([id, e]) => ({ id, n: e.n, best: e.best })), records: Object.values(recs).map(({ at, ...r }) => r) };
+    return { status: 'ok', dex: Object.entries(p?.fishDex || {}).map(([id, e]) => ({ id, n: e.n, best: e.best })), seen: (p?.fishSeen || []).filter((id) => !p.fishDex?.[id]?.n), records: Object.values(recs).map(({ at, ...r }) => r) };
+  }
+  if (fn === 'pingpong_fish_dex_import') { // 72: 종류만 '예전에 잡아 봤음' (진짜 도감·기록은 그대로)
+    const ids = Array.isArray(a.p_ids) ? a.p_ids : [];
+    if (ids.length > 100) return { status: 'too_many' };
+    p.fishSeen ||= [];
+    let added = 0;
+    for (const id of new Set(ids)) if (FR.CATCH[id] && !p.fishDex?.[id]?.n && !p.fishSeen.includes(id)) { p.fishSeen.push(id); added++; }
+    return { ...localFish('pingpong_fish_dex', a, p, db, now), added };
   }
   if (fn === 'pingpong_fish_rank') {
     if (!['week', 'all'].includes(a.p_kind)) return [];

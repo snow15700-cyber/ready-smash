@@ -4,7 +4,7 @@
 //  · 다른 사람에게는 걷기처럼 내 상태(fi: 낚시 중·찌 자리)와 '잡았다' 한 번만 (광장 채널). 경기 중인 선수 PC에는 안 감(광장 채널 밖)
 //  · 희귀·전설·전설 탁구채를 낚으면 광장 모두에게 알림
 import * as THREE from 'three';
-import { account, fishBagLoad, fishDex, myEquip, srvNow, syncServerClock } from '../account.js';
+import { account, fishBagLoad, fishDex, fishDexImport, myEquip, srvNow, syncServerClock } from '../account.js';
 import { PLAZA } from '../arena-plaza.js';
 import { applyLook } from '../items.js';
 import { activeBubbles, CATCH, dryCorner, GENRE_LABEL, LEGEND_PADDLES, standGenre, castHeading } from '../games/fishing/rules.js';
@@ -184,7 +184,7 @@ async function start() {
   F.me.group.rotation.y = camFrom.yaw;
   document.body.classList.add('fish-fade');
   plazaApi.view.setCamOff(true);
-  if (account.loggedIn) { syncServerClock(); dexMod.useServerDex(fishDex); fishBagLoad().then(bagBtn); }
+  if (account.loggedIn) { syncServerClock(); dexMod.useServerDex(fishDex, fishDexImport); fishBagLoad().then(bagBtn); }
   bagBtn();
   plazaApi.sendInfo();
   resize();
