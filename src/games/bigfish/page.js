@@ -36,15 +36,20 @@ addEventListener('resize', resize); resize();
 // ── 시작·결과 창
 const $ = (id) => document.getElementById(id);
 let seed = params.get('seed') ? +params.get('seed') >>> 0 : null;
+// 몇 막부터 (시안 테스트용, 사용자 12/5): 시작 창의 1막·2막·3막 단추 · 주소 ?act=2
+let from = Math.min(2, Math.max(0, (+params.get('act') || 1) - 1));
 function begin(sameSeed = false) {
   initSound(); setSoundOn(FISH_TUNE.sound);
   const s = sameSeed && G.run ? G.run.seed : seed ?? ((Math.random() * 1e9) >>> 0);
   seed = null; // 주소의 씨앗은 첫 판만
-  G.start(s);
+  G.start(s, from);
   $('seedNow').textContent = s;
   $('start').classList.add('hide'); $('result').classList.add('hide');
 }
 $('go').addEventListener('click', () => begin());
+for (const b of document.querySelectorAll('.actPick button')) b.addEventListener('click', () => { from = +b.dataset.a; syncAct(); });
+const syncAct = () => { for (const b of document.querySelectorAll('.actPick button')) b.classList.toggle('on', +b.dataset.a === from); $('again').textContent = `같은 순서로 ${from + 1}막부터`; };
+syncAct();
 $('again').addEventListener('click', () => begin(true));
 $('fresh').addEventListener('click', () => begin(false));
 function showResult() {
@@ -118,7 +123,8 @@ renderer.setAnimationLoop((ms) => {
   const dt = G.frame(rdt);
   if (G.mode === 'result' && $('result').classList.contains('hide')) showResult();
   syncVote(); syncSkip();
-  world.update(dt, { depth: G.R ? (G.R.depth * 3) / G.R.need : 0, pulse: G.R?.pulse ?? 0, accent: G.R?.accent });
+  const live = G.mode === 'play' && G.R && !G.R.done;
+  world.update(dt, { depth: G.R ? (G.R.depth * 3) / G.R.need : 0, pulse: G.R?.pulse ?? 0, accent: G.R?.accent, hype: G.R?.hypeV ?? 0, beat: live ? G.R.lastBeat : null });
   world.render(innerWidth, innerHeight);
   drawHud(hg, innerWidth, innerHeight, G, world);
 });

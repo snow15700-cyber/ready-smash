@@ -32,6 +32,7 @@ export const TUNE = {
   countIn: 4, // 시작 카운트 박 수 (3·2·1·시작!)
   voice: 0, // '하나·둘·셋·넷'을 목소리로도 (브라우저 음성 — 1 켬 / 0 끔, 사용자 12/5 끔. 꺼도 '똑똑똑똑' 소리는 남)
   tut: 1, // 막 앞 연습(튜토리얼, 약 10초, 벌칙 없음 — 사용자 12/5) 1 켬 / 0 끔. 그 막에 새 규칙이 있을 때만 나옴
+  hype: 1, // 🔥 열기 연출(물고기가 가까워질수록 음악 겹·드럼·효과음·화면·3D가 화려해짐, 사용자 12/5) 1 켬 / 0 끔(비교용)
   heat: 1, // 음악 기본 겹(혼자 낚시 '달아오름'): 1막 = 이 값, 막마다 +1, 최대 3. 0이면 1막 음악이 듬성해 박이 덜 들림(12/5 고침)
 };
 
@@ -41,7 +42,7 @@ export const PER_ACT = ['bpm', 'actSec', 'need', 'reel', 'reelLen', 'cool', 'cou
 // 주소 짧은 이름 → TUNE 이름 (긴 이름 ?actSec=60 도 됨)
 export const URL_KEYS = {
   bpm: 'bpm', sec: 'actSec', need: 'need', vote: 'voteSec', pull: 'pullEvery', ring: 'ringStart', shrink: 'shrink', sring: 'spikeRingStart', sshrink: 'spikeShrink',
-  p: 'perfectMs', g: 'goodMs', sp: 'spikeMs', bang: 'spikeMin', bangmax: 'spikeMax', rest: 'afterSpike', cpu: 'cpuMiss', len: 'reelLen', ctr: 'counterMin', ctrmax: 'counterMax', lead: 'counterLead', count: 'countIn', voice: 'voice', tut: 'tut', heat: 'heat',
+  p: 'perfectMs', g: 'goodMs', sp: 'spikeMs', bang: 'spikeMin', bangmax: 'spikeMax', rest: 'afterSpike', cpu: 'cpuMiss', len: 'reelLen', reel: 'reel', cool: 'cool', cpull: 'coolPulls', counter: 'counter', ctr: 'counterMin', ctrmax: 'counterMax', lead: 'counterLead', count: 'countIn', voice: 'voice', tut: 'tut', heat: 'heat', hype: 'hype',
 };
 
 // ⚙️ 창 설명 (이름 · 단위 · 바꿀 수 있는 범위)
@@ -73,7 +74,8 @@ export const TUNE_INFO = {
   countIn: ['시작 카운트', '박', 2, 8],
   voice: ['하나·둘·셋·넷 목소리', '1/0', 0, 1],
   tut: ['막 앞 연습(튜토리얼)', '1/0', 0, 1],
-  heat: ['음악 기본 겹 (1막)', '0~3', 0, 3],
+  heat: ['음악 기본 겹', '0~3', 0, 3],
+  hype: ['🔥 열기 연출', '1/0', 0, 1],
 };
 
 export const DEFAULTS = JSON.parse(JSON.stringify(TUNE));

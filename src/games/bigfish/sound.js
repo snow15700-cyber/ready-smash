@@ -39,6 +39,34 @@ export function counterTick(k, n, when, spb) {
 export function counterBlock() { tone(1200, 1150, 0.25, { type: 'triangle', gain: 0.14 }); tone(1800, 1750, 0.2, { type: 'sine', gain: 0.08 }); noise(0.15, { type: 'highpass', f: 4000, gain: 0.08 }); } // 챙! 막았다
 export function counterFail() { tone(400, 120, 0.6, { type: 'sawtooth', gain: 0.1 }); tone(300, 90, 0.7, { type: 'triangle', gain: 0.14 }); noise(0.6, { type: 'lowpass', f: 900, f2: 150, gain: 0.22 }); } // 우우웅… 밀림
 
+// 🔥 열기(물고기가 가까워질수록, 한 방 성공마다 한 단계): 혼자 낚시 음악(rhythm.js playBeat 겹 1~3) 위에 대어잡이만의 겹을 더 얹음
+//  lvl = 0 → 1 (수심 0 → 마지막 한 방 직전). 0.01↑ 네 박 킥 + 뒷박 열린 하이햇 · 0.5↑ 8분 아르페지오(곡의 화음 음) + 마디 첫 박 심벌
+//  1(마지막 한 방) 서브 베이스 쿵 + 16분 박수 + 4마디마다 올라가는 쏴아(라이저)
+const midi = (n) => 440 * 2 ** ((n - 69) / 12);
+export function hypeBeat(lvl, song, b, when, spb) {
+  if (lvl <= 0.001 || b < 0) return;
+  const at = atOf(when), inBar = ((b % 4) + 4) % 4, bar = Math.floor(b / 4);
+  const [root, q] = song.prog[((bar % 4) + 4) % 4], base = song.key + root;
+  tone(150, 45, 0.16, { gain: 0.12 + lvl * 0.16, at }); // 네 박 킥
+  noise(0.09, { type: 'highpass', f: 6500, gain: 0.03 + lvl * 0.04, at: at + spb / 2 }); // 뒷박 열린 하이햇
+  if (lvl >= 0.5) {
+    const ch = [0, q ? 3 : 4, 7, 12];
+    for (let i = 0; i < 2; i++) { const n = base + 24 + ch[(inBar * 2 + i) % 4]; tone(midi(n), midi(n), spb * 0.22, { type: 'square', gain: 0.018 + (lvl - 0.5) * 0.03, at: at + i * spb / 2 }); }
+    if (inBar === 0) noise(0.7, { type: 'highpass', f: 5200, gain: 0.05 + lvl * 0.04, at }); // 심벌
+  }
+  if (lvl >= 0.999) {
+    tone(midi(base - 24), midi(base - 24), spb * 0.5, { type: 'sine', gain: 0.22, at }); // 서브 베이스
+    for (let i = 1; i < 4; i += 2) noise(0.05, { type: 'bandpass', f: 1400, q: 0.9, gain: 0.07, at: at + i * spb / 4 }); // 16분 박수
+    if (bar % 4 === 0 && inBar === 0) noise(spb * 16, { type: 'bandpass', f: 400, f2: 6000, q: 0.7, gain: 0.04, at }); // 라이저 (4마디)
+  }
+}
+// 한 단계 오를 때: 쏴아 올라가는 소리 + 심벌 (k = 새 단계 0~1)
+export function hypeUp(k) {
+  noise(0.6, { type: 'bandpass', f: 500, f2: 5000, q: 0.8, gain: 0.08 + k * 0.08 });
+  noise(1.2, { type: 'highpass', f: 4500, gain: 0.1 + k * 0.06, at: 0.55 });
+  tone(midi(72 + Math.round(k * 7)), midi(84 + Math.round(k * 7)), 0.5, { type: 'triangle', gain: 0.08, at: 0.05 });
+}
+
 // 한 방 결과
 export function bangHit(last) {
   for (const f of last ? [392, 523, 659, 784, 1047] : [392, 523, 659, 784]) tone(f, f, 0.8, { type: 'triangle', gain: 0.09 });

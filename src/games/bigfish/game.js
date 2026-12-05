@@ -11,7 +11,7 @@ import { makeSchedule, makeTutorial, rouletteStop } from './schedule.js';
 import { audioCtx, audioLag, clockOff, initSound, snd, tone } from '../fishing/sound.js';
 import { makeSong, playBeat, playMelody } from '../fishing/rhythm.js';
 import { rng } from '../../util.js';
-import { bangHit, bangHold, counterBlock, counterFail, counterTick, countTick, initVoice, lineSnap, reelOut, rouletteTick, sayCount, tenseBeat } from './sound.js';
+import { bangHit, bangHold, hypeBeat, hypeUp, counterBlock, counterFail, counterTick, countTick, initVoice, lineSnap, reelOut, rouletteTick, sayCount, tenseBeat } from './sound.js';
 
 const nowS = () => performance.now() / 1000;
 const GRADES = ['common', 'rare', 'legend']; // 막마다 음악 분위기 (혼자 낚시 일반·희귀·전설 음악)
@@ -27,13 +27,15 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
   const G = { mode: 'idle', R: null, run: null, vote: null, me, names, msgs: [], pressFx: 0, auto: false, preview: false, humans: [me] };
   const say = (lane, txt, o = {}) => (o.tag && (G.msgs = G.msgs.filter((m) => m.tag !== o.tag)), G.msgs.push({ tag: o.tag, lane, txt, t: 0, life: o.life ?? 0.7, size: o.size ?? 30, color: o.color ?? '#fff', y: o.y ?? 0.34, rise: o.rise ?? 24 }));
 
-  // ── 한 판 시작 (1막부터)
-  function start(seed = (Math.random() * 1e9) >>> 0) {
+  // ── 한 판 시작 (from = 몇 막부터 — 시안 테스트용 막 고르기, 보통 0)
+  function start(seed = (Math.random() * 1e9) >>> 0, from = 0) {
     initSound(); initVoice();
-    G.run = { seed, caught: [], stats: { P: 0, G: 0, M: 0, chances: 0, bangP: 0, bangG: 0, bangM: 0 } };
+    G.run = { seed, from, caught: [], stats: { P: 0, G: 0, M: 0, chances: 0, bangP: 0, bangG: 0, bangM: 0 } };
     G.result = null;
-    startAct(0);
+    startAct(from);
   }
+  // 🔥 열기 0 → 1: 물고기가 가까워질수록(한 방 성공마다) — 마지막 한 방 직전 = 1. 음악 겹·효과음·화면·3D 연출이 모두 이것을 따름 (TUNE.hype 0 = 끔)
+  const hypeOf = (R) => (!TUNE.hype || R.tut ? 0 : R.need > 1 ? Math.min(1, R.depth / (R.need - 1)) : 1);
   // 막 a 시작 (같은 씨앗이면 같은 순서). practice = 그 막 앞 연습부터 (TUNE.tut 켬 + 그 막에 연습 내용이 있을 때)
   function startAct(a, practice = !!TUNE.tut) {
     const run = G.run, seed = run.seed;
@@ -47,6 +49,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       depth: 0, done: false, caught: false, endAt: 0, hitstop: 0, flash: 0, said: new Set(), tut, skips: new Set(), hinted: new Set(),
       evs: sch.events.map((e) => ({ ...e, t: sch.timeOf(e.beat), tEnd: e.kind === 'reel' ? sch.timeOf(e.end) : 0, warnT: sch.timeOf(e.kind === 'spike' ? e.bang : e.kind === 'counter' ? e.warn : e.beat - 1), res: null, tail: null, at: 0, d: 0, warned: false })),
       hold: null, // 내가 꾹 누르고 있는 줄 풀림
+      hypeV: 0, // 열기 (부드럽게 따라감, 화면·3D용)
       marks: [], // 판정 글자 { lane, res, at, d, big }
       grpDone: new Set(), // 결과를 낸 반격 (grp = 반격 박)
       rests: sch.rests || [],
@@ -79,7 +82,9 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     const ctr = R.evs.find((e) => e.kind === 'counter' && b >= e.warn && b <= e.beat);
     if (ctr) counterTick(b - ctr.warn, ctr.beat - ctr.warn, when, S.spb); // 반격 예고: 경보 '삐용' 올라감 + 반격 박 쾅 (음악 위에 겹침)
     if (R.evs.some((e) => e.kind === 'spike' && e.beat === b)) { tone(150, 40, 0.3, { gain: 0.5, at: Math.max(0, when - audioCtx().currentTime) }); return; } // 한 방 박: 쿵 하나 (결과 소리는 누른 뒤)
-    playBeat(R.song, b, when, S.spb, Math.min(3, Math.round(TUNE.heat) + R.a + Math.min(1, R.depth))); // 기본 겹(TUNE.heat) — 0이면 1막이 듬성해 박이 흐릿
+    // 음악 겹 = 기본 겹(TUNE.heat, 0이면 1막이 듬성해 박이 흐릿) + 한 방 성공 수 (최대 3) → 그 위에 열기 겹(hypeBeat)
+    playBeat(R.song, b, when, S.spb, Math.min(3, Math.round(TUNE.heat) + (TUNE.hype ? R.depth : 0)));
+    hypeBeat(hypeOf(R), R.song, b, when, S.spb);
   }
 
   function press() {
@@ -177,6 +182,11 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       say(e.lane, '헉!', { size: 44, color: '#ffffff', y: 0.2, life: 1.1, rise: 10 });
       say(e.lane, last ? '수면이다!!' : `▲ ${depthLabel(R.depth, R.need)}`, { size: 34, color: '#ffd23a', y: 0.46, life: 1.3 });
       if (last) { R.done = true; R.caught = true; R.endAt = rtNow() + 1.8; snd.win(true); }
+      else if (TUNE.hype) {
+        hypeUp(hypeOf(R)); R.hypeFlash = 1;
+        if (R.depth === R.need - 1) say(-1, '🔥 마지막 한 방!', { size: 46, color: '#ffb02e', y: 0.24, life: 1.6, rise: 0 });
+        else say(-1, '🔥 열기 UP!', { size: 34, color: '#ffb02e', y: 0.24, life: 1.2, rise: 0 });
+      }
       return;
     }
     if (res === 'Good') { R.stats.bangG++; bangHold(); say(e.lane, '버텼다… Perfect만 끌어올려요!', { size: 20, color: '#7fe3a0', y: 0.46, life: 1.3 }); }
@@ -279,6 +289,8 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       if (!R.done && b === S.total) { R.done = true; R.endAt = rt + 0.4; }
     }
     R.pulse = Math.max(0, R.pulse - rdt / (S.spb * 0.5));
+    R.hypeV += ((R.caught ? 1 : hypeOf(R)) - R.hypeV) * Math.min(1, rdt * 2.5);
+    R.hypeFlash = Math.max(0, (R.hypeFlash || 0) - rdt * 1.4);
     // 목소리: 소리가 늦게 나오는 만큼 조금 일찍
     if (TUNE.voice) for (const e of R.evs) {
       if (e.kind !== 'spike' || e.res) continue;

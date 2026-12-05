@@ -71,7 +71,7 @@ export function makeWorld(renderer, { me = 1 } = {}) {
   const F = { x: LANE_X[1], to: LANE_X[1], z: BOB_Z + 1.4, vx: 0, jump: null, face: 1 };
 
   const tipW = new THREE.Vector3(), lineTo = new THREE.Vector3();
-  let t = 0, depthK = 0;
+  let t = 0, depthK = 0, lastBeat = null, side = 1;
 
   // ── 매 프레임 (dt = 연출 시간 — 한 방 성공 때 잠깐 멈춤은 game.js가 dt를 줄여서)
   function update(dt, st) {
@@ -80,17 +80,30 @@ export function makeWorld(renderer, { me = 1 } = {}) {
     // 하늘색: 수심 단계(0~3)를 따라 천천히
     depthK += (st.depth - depthK) * Math.min(1, dt * 1.5);
     const k = clamp(depthK / 3, 0, 1), i0 = Math.min(2, Math.floor(depthK)), c = SKY[i0].clone().lerp(SKY[Math.min(3, i0 + 1)], depthK - i0);
-    scene.background.copy(c); scene.fog.color.copy(c); hemi.intensity = 1.5 + k * 0.3;
+    scene.background.copy(c); scene.fog.color.copy(c);
+    // 🔥 열기(st.hype 0~1, 물고기가 가까워질수록): 빛이 조금 더 밝게 · 박마다 찌 둘레 물결(크게, 큰 박은 두 겹) · 열기 높으면 물보라
+    const hy = st.hype || 0;
+    hemi.intensity = 1.5 + k * 0.3 + hy * 0.25 + (st.pulse || 0) * hy * 0.15; sun.intensity = 1.8 + hy * 0.3;
+    if (st.beat !== lastBeat) {
+      lastBeat = st.beat; side = -side;
+      if (st.beat != null && st.beat >= 0 && hy > 0.05) for (const L of lanes) {
+        const wy = waterY(L.x, BOB_Z, t);
+        splash.ring(L.x, wy, BOB_Z, 0.8 + hy * 2.2 * (st.accent ? 1.4 : 1));
+        if (st.accent && hy > 0.45) splash.ring(L.x, wy, BOB_Z, 0.6 + hy * 1.4);
+        if ((st.accent && hy > 0.45) || hy > 0.95) splash.burst(L.x, wy, BOB_Z, Math.round(4 + hy * 8), 0.5 + hy * 0.5);
+      }
+    }
     for (const L of lanes) {
       const wy = waterY(L.x, Z0, t) * 0.55; // 배는 물결을 반쯤만 따라감 (멀미 방지)
       L.holder.position.set(L.x, wy - 0.05, Z0);
       L.holder.rotation.z = (waterY(L.x + 1, Z0, t) - waterY(L.x - 1, Z0, t)) * 0.05 + Math.sin(t * 9) * L.wob * 0.05;
       L.holder.rotation.x = (waterY(L.x, Z0 + 2, t) - waterY(L.x, Z0 - 2, t)) * 0.04;
-      L.flag.rotation.y = Math.sin(t * 6 + L.i) * 0.3;
+      L.flag.rotation.y = Math.sin(t * (6 + hy * 8) + L.i) * (0.3 + hy * 0.25);
       // 캐릭터: 휘청(wob) = 좌우로 크게 흔들림 + 뒤로 기울어짐
       L.ch.group.position.set(L.x + Math.sin(t * 14) * L.wob * 0.12, wy + DECK - 0.05, BOW_Z);
       L.ch.group.rotation.set(-L.wob * 0.25 - L.tug * 0.12, Math.PI, Math.sin(t * 12) * L.wob * 0.35);
-      L.ch.body.position.y = -st.pulse * 0.025; // 박자마다 무릎 까딱
+      L.ch.body.position.y = -st.pulse * 0.025 * (1 + hy * 2.5); // 박자마다 무릎 까딱 (열기가 오를수록 크게)
+      L.ch.body.rotation.z = side * st.pulse * 0.06 * hy; // 열기: 좌우로 들썩
       // 낚싯대: 당기면 휨(tug) · 버티면 휙 들어 올림(kick)
       const want = -0.72 + L.kick * 0.55 - L.tug * 0.25;
       L.pitchV += ((want - L.pitch) * 140 - L.pitchV * 11) * dt; L.pitch += L.pitchV * dt;
@@ -110,7 +123,7 @@ export function makeWorld(renderer, { me = 1 } = {}) {
       L.kick = Math.max(0, L.kick - dt * 3); L.wob = Math.max(0, L.wob - dt * 1.6); L.tug = Math.max(L.strain ? 0.9 : 0, L.tug - dt * 1.4);
       L.shake = Math.max(0, L.shake - dt * 30);
       // 카메라: 뱃머리 앞쪽 위에서 캐릭터·줄·물을 내려다봄 (박자마다 아주 살짝 다가감)
-      const z = CAM.z - st.pulse * 0.06 * (st.accent ? 1.6 : 1);
+      const z = CAM.z - st.pulse * 0.06 * (st.accent ? 1.6 : 1) * (1 + hy * 2.5);
       L.cam.position.set(L.x + CAM.x + (Math.random() - 0.5) * L.shake * 0.02, CAM.y + (Math.random() - 0.5) * L.shake * 0.02, BOW_Z + z);
       L.cam.lookAt(L.x + CAM.lx, CAM.ly, BOW_Z + CAM.lz);
     }
@@ -118,8 +131,10 @@ export function makeWorld(renderer, { me = 1 } = {}) {
     F.vx += ((F.to - F.x) * 60 - F.vx * 12) * dt; F.x += F.vx * dt;
     if (Math.abs(F.vx) > 2) F.face = Math.sign(F.vx);
     shadow.position.set(F.x, waterY(F.x, F.z, t) + 0.04, F.z + Math.sin(t * 2.3) * 0.25);
-    shadow.scale.x = F.face; shadow.rotation.z = Math.sin(t * 3) * 0.08;
-    shadow.material.opacity = F.jump ? 0.08 : 0.3;
+    // 가까워질수록 그림자가 크고 진하게
+    const near = st.hype || 0;
+    shadow.scale.set(F.face * (1 + near * 0.6), 1 + near * 0.6, 1); shadow.rotation.z = Math.sin(t * (3 + near * 3)) * (0.08 + near * 0.06);
+    shadow.material.opacity = F.jump ? 0.08 : 0.3 + near * 0.22;
     // 한 방 성공: 물 밖으로 솟구쳤다가 풍덩
     if (F.jump) {
       const J = F.jump; J.t += dt;

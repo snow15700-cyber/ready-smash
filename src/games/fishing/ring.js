@@ -52,6 +52,11 @@ export function drawBurst(g, x, y, br, u, k, big = false) {
   g.globalAlpha = 1;
 }
 
+// 색 달아오름(겹 v 0~3): 주황 → 분홍 → 금색 — 혼자 낚시 '달아오름'과 대어잡이 '열기'가 같이 씀
+const HEAT_COLS = ['255,150,40', '255,150,40', '255,80,150', '255,215,70'];
+export function mix(a, b, k) { const A = a.split(',').map(Number), B = b.split(',').map(Number); return A.map((x, i) => Math.round(x + (B[i] - x) * k)).join(','); }
+export function heatColor(v) { const i = Math.min(2, Math.floor(v)), k = Math.min(1, v - i); return mix(HEAT_COLS[i], HEAT_COLS[i + 1], k); }
+
 // 유리 판 (낚시 HUD 공통)
 export function rr(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, Math.max(0, h), r); }
 export function glass(g, x, y, w, h, r) {

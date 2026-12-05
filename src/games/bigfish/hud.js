@@ -4,7 +4,7 @@
 //  가운데 위: 수심계(300m → 200 → 100 → 수면) · 막·빠르기 · 곡 남은 시간
 import { TUNE, at } from './tune.js';
 import { REWARDS, depthLabel } from './game.js';
-import { drawBaseRing, drawBurst, drawHoldBand, drawNoteRing, glass, outText, rr } from '../fishing/ring.js';
+import { drawBaseRing, drawBurst, drawHoldBand, drawNoteRing, glass, heatColor, mix, outText, rr } from '../fishing/ring.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const RING = '#ffb02e', BANG = '#ffd23a', CTR = '#ff5a4a'; // 버티기 · 한 방 · 반격(3막)
@@ -37,14 +37,30 @@ export function drawHud(g, W, H, G, world) {
   }
   if (!R) return;
 
+  // 🔥 열기(물고기가 가까워질수록 — 혼자 낚시 '달아오름'과 같은 색): 화면 가장자리 빛이 박마다 숨쉼 · 큰 박엔 더 · 칸마다 기본 원 둘레 빛
+  const hv = (R.hypeV || 0) * 3, hc = heatColor(hv), beatK = R.pulse * (R.accent ? 1.6 : 1);
+  if (hv > 0.02) {
+    const a = Math.min(1, hv / 3) * (0.3 + beatK * 0.18);
+    const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.36, W / 2, H / 2, Math.hypot(W, H) / 2);
+    vg.addColorStop(0, `rgba(${hc},0)`); vg.addColorStop(1, `rgba(${hc},${a})`);
+    g.fillStyle = vg; g.fillRect(0, 0, W, H);
+    if (hv > 2 && R.accent && R.pulse > 0.5) { g.fillStyle = `rgba(255,255,255,${(R.pulse - 0.5) * 0.12 * (hv - 2)})`; g.fillRect(0, 0, W, H); } // 마지막 단계: 마디 첫 박에 화면이 살짝 번쩍
+  }
+
   // 기본 원 + 줄어드는 원 (칸마다)
   for (let i = 0; i < 3; i++) {
     const x = cx(i), mine = i === G.me;
     const pk = mine ? G.pressFx : 0, pt = 1 - pk, squash = pk > 0 ? -0.14 * Math.sin(pt * Math.PI * 2) * (1 - pt * 0.6) : 0;
     const pr = br * (1 + R.pulse * 0.12 + squash);
     if (pk > 0) { g.fillStyle = `rgba(255,255,255,${pk * 0.28})`; g.beginPath(); g.arc(x, cy, pr, 0, 7); g.fill(); }
+    if (hv > 0.02) { // 기본 원 둘레 빛 (열기)
+      const gr = g.createRadialGradient(x, cy, pr * 0.9, x, cy, pr * (1.5 + hv * 0.25 + beatK * 0.25));
+      gr.addColorStop(0, `rgba(${hc},${Math.min(1, hv / 2) * (0.5 + R.pulse * 0.3)})`); gr.addColorStop(1, `rgba(${hc},0)`);
+      g.fillStyle = gr; g.beginPath(); g.arc(x, cy, pr * 2.6, 0, 7); g.fill();
+    }
+    if (R.hypeFlash > 0) { const k = 1 - R.hypeFlash; g.globalAlpha = R.hypeFlash; g.lineWidth = 6 * u; g.strokeStyle = `rgb(${hc})`; g.beginPath(); g.arc(x, cy, pr * (1 + k * 3), 0, 7); g.stroke(); g.globalAlpha = 1; } // 한 단계 오를 때 빛 고리
     g.globalAlpha = mine ? 1 : 0.8;
-    drawBaseRing(g, x, cy, pr, u, { pulse: R.pulse, rim: mine ? '#ffffff' : 'rgba(255,255,255,.85)' });
+    drawBaseRing(g, x, cy, pr, u, { pulse: R.pulse, rim: hv > 0.5 ? `rgb(${mix('255,255,255', hc, Math.min(1, (hv - 0.5) / 2) * 0.6)})` : mine ? '#ffffff' : 'rgba(255,255,255,.85)' });
     g.globalAlpha = 1;
     if (R.done) continue;
     for (const e of R.evs) {
@@ -120,14 +136,14 @@ export function drawHud(g, W, H, G, world) {
     const n = R.need + 1, y2 = y + 42;
     g.fillStyle = 'rgba(255,255,255,.25)'; rr(g, x, y2 - 3, w, 6, 3); g.fill();
     const fill = clamp(R.depth / (n - 1), 0, 1);
-    g.fillStyle = '#7fe3a0'; rr(g, x, y2 - 3, w * fill, 6, 3); g.fill();
+    g.fillStyle = hv > 0.02 ? `rgb(${mix('127,227,160', hc, Math.min(1, hv / 2))})` : '#7fe3a0'; rr(g, x, y2 - 3, w * fill, 6, 3); g.fill();
     for (let i = 0; i < n; i++) {
       const px = x + (w * i) / (n - 1), done = i <= R.depth;
       g.fillStyle = done ? '#7fe3a0' : 'rgba(255,255,255,.55)'; g.beginPath(); g.arc(px, y2, 6, 0, 7); g.fill();
       g.font = UI(700, 11); g.fillStyle = done ? '#fff' : 'rgba(255,255,255,.7)';
       g.fillText(depthLabel(i, R.need), px, y2 + 14);
     }
-    g.font = UI(400, 18); g.fillText('🐟', x + w * fill, y2 - 14);
+    g.font = UI(400, 17 + hv * 1.2 + beatK * hv * 0.8); g.fillText(hv > 2 ? '🔥' : '🐟', x + w * fill, y2 - 12 - beatK * Math.min(2, hv)); // 가까워질수록 크게 · 박마다 통통
     // 막 남은 시간 (얇은 막대) — 투표 중엔 투표 남은 시간
     const V = G.vote, end = S.timeOf(S.total), left = V ? (G.mode === 'vote' ? clamp((V.end - performance.now() / 1000) / TUNE.voteSec, 0, 1) : 0) : clamp(1 - rt / end, 0, 1);
     g.fillStyle = 'rgba(255,255,255,.18)'; rr(g, x - 14, y + 70, w + 28, 5, 2.5); g.fill();
