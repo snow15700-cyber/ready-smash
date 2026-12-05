@@ -537,7 +537,7 @@ async function sqlCheck() {
     const c2 = cast();
     must(json(`public.pingpong_fish_finish(${tk}, '${c2.cast.id}', false, false)`).caught === false, '놓쳤다고 알리기 실패');
     const dex = json(`public.pingpong_fish_dex(${tk})`);
-    // 67 🐞: Supabase는 stable 함수를 읽기만 하는 거래로 돌림 → 로그인 확인(UPDATE)을 하는 함수는 stable이면 안 됨
+    // 71 🐞: Supabase는 stable 함수를 읽기만 하는 거래로 돌림 → 로그인 확인(UPDATE)을 하는 함수는 stable이면 안 됨
     const ro = q(`select string_agg(p.proname, ', ') from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.prokind = 'f' and p.provolatile <> 'v' and pg_get_functiondef(p.oid) ~ '__session_player';`);
     must(!ro, `로그인 확인을 하는데 stable/immutable인 함수가 있어요(Supabase에서 늘 오류): ${ro}`);
     must(dex.dex.length === 5 && dex.records.some((r) => r.id === 'dragon' && r.nick === '점검봇' && +r.cm === 95), '도감이 이상해요: ' + JSON.stringify(dex).slice(0, 300));

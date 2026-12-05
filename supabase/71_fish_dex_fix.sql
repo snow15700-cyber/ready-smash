@@ -1,4 +1,4 @@
--- 준비하시고, 스매시! — 67: 🐞 로그인한 사람의 낚시 도감을 서버에서 못 불러오던 것 (docs/dev/fishing/market.md 8장, 12/5)
+-- 준비하시고, 스매시! — 71: 🐞 로그인한 사람의 낚시 도감을 서버에서 못 불러오던 것 (docs/dev/fishing/market.md 8장, 12/5)
 -- Supabase 대시보드 → SQL Editor → 이 파일 내용을 통째로 붙여 넣고 Run. 여러 번 실행해도 괜찮다. (아무 때나)
 --
 --  · pingpong_fish_dex가 'stable'(읽기만)로 만들어져 있었는데, 안에서 로그인 확인(pingpong__session_player)이 로그인 기한·마지막 접속을 고쳐 씀(UPDATE)
