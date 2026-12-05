@@ -47,6 +47,22 @@ export function drawHud(g, W, H, G, world) {
     if (hv > 2 && R.accent && R.pulse > 0.5) { g.fillStyle = `rgba(255,255,255,${(R.pulse - 0.5) * 0.12 * (hv - 2)})`; g.fillRect(0, 0, W, H); } // 마지막 단계: 마디 첫 박에 화면이 살짝 번쩍
   }
 
+  // 🌊🐳 3막 방해 (2e): 배경만 가림 — 원은 이 위에 그려서 보임. 물안개 = 하얀 안개 · 물벼락 = 하얀 물보라가 확 덮었다 흘러내림
+  const fogV = R.fogV || 0;
+  if (fogV > 0.01) {
+    const fg = g.createLinearGradient(0, 0, 0, H); fg.addColorStop(0, `rgba(240,248,255,${0.55 * fogV})`); fg.addColorStop(0.55, `rgba(240,248,255,${0.35 * fogV})`); fg.addColorStop(1, `rgba(240,248,255,${0.5 * fogV})`);
+    g.fillStyle = fg; g.fillRect(0, 0, W, H);
+  }
+  if (R.wave) {
+    const k = (rt - R.wave.t) / R.wave.life;
+    if (k >= 1 || k < 0) { if (k >= 1) R.wave = null; }
+    else {
+      const a = k < 0.12 ? k / 0.12 : 1 - (k - 0.12) / 0.88, drop = k * H * 0.25;
+      g.fillStyle = `rgba(235,247,255,${0.82 * a})`; g.fillRect(0, 0, W, H);
+      g.fillStyle = `rgba(255,255,255,${0.9 * a})`;
+      for (let j = 0; j < 46; j++) { const px = ((j * 137.5) % 100) / 100 * W, py = ((j * 61.8) % 100) / 100 * H + drop * (0.5 + (j % 5) / 5), r = (18 + (j * 7) % 40) * u; g.beginPath(); g.ellipse(px, py, r, r * 1.3, 0, 0, 7); g.fill(); }
+    }
+  }
   // 기본 원 + 줄어드는 원 (칸마다)
   for (let i = 0; i < 3; i++) {
     const x = cx(i), mine = i === G.me;
@@ -81,7 +97,9 @@ export function drawHud(g, W, H, G, world) {
       if (k > 1 || k < -0.3) continue;
       const big = spike ? at('spikeRingStart', a) : at('ringStart', a);
       const r = Math.min(br * (1 + Math.max(0, k) * (big - 1)), lw * 0.47);
-      drawNoteRing(g, x, cy, r, u * (spike ? 1.15 : 1), spike ? BANG : ctr ? CTR : RING, { big: spike || ctr, alpha: clamp((1 - k) * 3, 0, 1), fill: ctr ? 'rgba(255,90,74,.12)' : undefined });
+      // 🐳 물안개: 보통 원(당김·꾹 시작)만 줄어들수록 흐려짐 — 절반쯤부터 옅어져 닿기 직전 fogMin. 기본 원(누를 자리)·'!'·반격 원은 또렷 (사용자 확정 12/5)
+      const fade = spike || ctr || fogV < 0.01 ? 1 : 1 - fogV * (1 - (TUNE.fogMin + (1 - TUNE.fogMin) * clamp(k / 0.5, 0, 1)));
+      drawNoteRing(g, x, cy, r, u * (spike ? 1.15 : 1), spike ? BANG : ctr ? CTR : RING, { big: spike || ctr, alpha: clamp((1 - k) * 3, 0, 1) * fade, fill: ctr ? 'rgba(255,90,74,.12)' : undefined });
     }
   }
   // 판정 (맞춘 원) + Perfect 불꽃

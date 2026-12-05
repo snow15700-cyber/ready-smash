@@ -81,6 +81,25 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
   }
   // ⚡ 판정 점수 → 다음 '!'까지 남은 당김을 줄임 (k = 꾹 시작·끝 반씩, 반격 세 칸 평균)
   const earn = (res, k = 1) => { const R = G.R; if (R.gen && TUNE.earn && !R.done) R.gen.bonus(k * earnBonus(TUNE, res)); };
+  // 🕊️🌊🐳 3막 방해 단계 (2e): 한 방 성공 수 = 단계(최대 3) — 반격에 밀리면 같이 내려감 · 연습엔 없음
+  const jamLvl = (R) => (!R.tut && at('jam', R.a) ? Math.min(3, R.depth) : 0);
+  const hashB = (b) => { let x = (G.run.seed ^ Math.imul(b + 7, 0x9e3779b1)) >>> 0; x = Math.imul(x ^ (x >>> 15), 0x85ebca6b) >>> 0; x ^= x >>> 13; return (x >>> 0) / 4294967296; }; // 박마다 같은 판이면 같은 방해
+  function jamBeat(R, b, rt) {
+    const L = jamLvl(R), S = R.sch;
+    if (L >= 1 && b % 8 === 4 && hashB(b) < 0.6) { // 갈매기: 칸 앞을 휙 / 가끔 찌에 내려앉음
+      const lane = Math.floor(hashB(b + 1000) * 3);
+      world.gull(lane, hashB(b + 2000) < 0.35 ? 'perch' : 'cross', S.spb);
+      if (!R.saidGull) { R.saidGull = true; say(lane, '🕊️ 갈매기다!', { size: 26, color: '#ffffff', y: 0.22, life: 1.2 }); }
+    }
+    if (L >= 2 && b % 16 === 12) { R.wave = { t: rt, life: S.spb * 2 }; world.wave(); say(-1, '🌊 물벼락!', { size: 40, color: '#e8f6ff', y: 0.24, life: S.spb * 2, rise: 0, tag: 'jam' }); }
+    if (L < 3) R.fogOn = null;
+    else if (!R.fogOn && b >= (R.fogNext || 0)) {
+      const n = Math.round(TUNE.fogBeats); R.fogOn = { to: b + n }; R.fogNext = b + n * 2; world.spout();
+      say(-1, '🐳 고래가 물을 뿜었다!', { size: 40, color: '#e8f6ff', y: 0.22, life: S.spb * 4, rise: 0, tag: 'jam' });
+      say(-1, '원이 흐려져요… 박자를 믿어요!', { size: 22, color: '#ffffff', y: 0.29, life: S.spb * 4, rise: 0, tag: 'jam2' });
+    }
+    if (R.fogOn && b >= R.fogOn.to) R.fogOn = null;
+  }
   const heatNow = (R) => Math.min(3, Math.round(TUNE.heat) + (TUNE.hype ? R.depth : 0));
   const spikeAt = (b) => G.R.evs.find((e) => e.kind === 'spike' && b >= e.bang && b < e.beat); // 긴장 4박 중인 '!'
 
@@ -313,11 +332,13 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       if (sp && !R.done) world.brew(sp.lane, b - sp.bang); // 그 칸 찌 둘레 거품이 점점 (준비 동작)
       if (sp && !R.done) say(R.evs.filter((e) => e.kind === 'spike' && e.bang === sp.bang).length > 1 ? -1 : sp.lane, ['하나', '둘', '셋', '넷'][b - sp.bang], { size: 58, y: 0.31, life: S.spb * 0.9, rise: 0, color: '#ffd23a', tag: 'count' }); // 여러 칸 동시 '!'(연습)면 가운데 크게
       for (const h of S.hints || []) if (h.beat === b && !R.hinted.has(h)) { R.hinted.add(h); say(h.lane, h.txt, { size: 26, color: '#8fe0ff', y: 0.77, life: S.spb * 4, rise: 0, tag: 'hint' }); }
+      if (!R.done && b >= 0 && b < S.total) jamBeat(R, b, rt);
       if (!R.done && b === S.total) { R.done = true; R.endAt = rt + 0.4; }
     }
     R.pulse = Math.max(0, R.pulse - rdt / (S.spb * 0.5));
     R.hypeV += ((R.caught ? 1 : hypeOf(R)) - R.hypeV) * Math.min(1, rdt * 2.5);
     R.hypeFlash = Math.max(0, (R.hypeFlash || 0) - rdt * 1.4);
+    R.fogV = (R.fogV || 0) + ((R.fogOn && !R.done ? 1 : 0) - (R.fogV || 0)) * Math.min(1, rdt * 2); // 물안개 (부드럽게 끼고 걷힘)
     // 목소리: 소리가 늦게 나오는 만큼 조금 일찍
     if (TUNE.voice) for (const e of R.evs) {
       if (e.kind !== 'spike' || e.res) continue;

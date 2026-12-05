@@ -124,7 +124,7 @@ renderer.setAnimationLoop((ms) => {
   if (G.mode === 'result' && $('result').classList.contains('hide')) showResult();
   syncVote(); syncSkip();
   const live = G.mode === 'play' && G.R && !G.R.done;
-  world.update(dt, { depth: G.R ? (G.R.depth * 3) / G.R.need : 0, pulse: G.R?.pulse ?? 0, accent: G.R?.accent, hype: G.R?.hypeV ?? 0, beat: live ? G.R.lastBeat : null });
+  world.update(dt, { depth: G.R ? (G.R.depth * 3) / G.R.need : 0, pulse: G.R?.pulse ?? 0, accent: G.R?.accent, hype: G.R?.hypeV ?? 0, mist: G.R?.fogV ?? 0, beat: live ? G.R.lastBeat : null });
   world.render(innerWidth, innerHeight);
   drawHud(hg, innerWidth, innerHeight, G, world);
 });

@@ -17,6 +17,7 @@ export const LANE_X = [-2.6, 0, 2.6]; // 배 위 세 사람 자리 (뱃머리 = 
 const BOW_Z = Z0 + 1.12, BOB_Z = Z0 + 4.6, DECK = BOAT.deck, JZ = BOB_Z - 0.6; // JZ = 초대어가 솟구치는 곳(찌 조금 뒤)
 // 칸 카메라 (캐릭터 기준): 비스듬히 앞에서 — 낚싯대가 물 위로 휘는 게 보이게
 export const CAM = { x: 0.4, y: 2.5, z: 8.6 }; // 2b: 조금 높이서 갑판·난간 너머 사람이 보이게 (겨냥 = 찌)
+const WHITE = new THREE.Color(0xf4f9ff);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 // 물 높이 (바다 판을 Z0로 옮겨 놓았으므로 판 기준 좌표로)
 export const waterY = (x, z, t) => seaHeight(x, z - Z0, t) - SEA_Y;
@@ -87,6 +88,48 @@ export function makeWorld(renderer, { me = 1 } = {}) {
   }
 
   setFish('tuna');
+  // 🕊️🌊🐳 3막 방해 (2e): 갈매기 · 물벼락(배 옆에서 큰 파도가 촤악) · 고래 물기둥(멀리서 뿜음 → 물안개)
+  const GULL_N = 4, gulls = [];
+  const gm = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
+  for (let k = 0; k < GULL_N; k++) {
+    const g = new THREE.Group(), white = gm(0xffffff), grey = gm(0xb8c4d0);
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), white); body.scale.set(1, 0.8, 1.8); g.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), white); head.position.set(0, 0.12, 0.34); g.add(head);
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.16, 5), gm(0xffa030)); beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.1, 0.5); g.add(beak);
+    for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.025, 5, 4), gm(0x1a1a22)); e.position.set(sx * 0.08, 0.17, 0.43); g.add(e); }
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.25, 4), grey); tail.rotation.x = -Math.PI / 2; tail.position.z = -0.42; g.add(tail);
+    const wings = [-1, 1].map((sx) => { const w = new THREE.Group(), m = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.03, 0.26), grey); m.position.x = sx * 0.32; w.add(m); const tip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.035, 0.2), gm(0x3a4250)); tip.position.x = sx * 0.6; w.add(tip); w.position.x = sx * 0.12; g.add(w); return w; });
+    g.scale.setScalar(0.6); g.visible = false; scene.add(g); gulls.push({ g, wings, f: null });
+  }
+  const spoutM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false });
+  const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.4, 1, 10, 1, true), spoutM); spout.visible = false; scene.add(spout);
+  const spoutTop = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), spoutM); spout.add(spoutTop);
+  let spoutT = -1, waveT = -1;
+  function jamUpdate(dt) {
+    for (const G of gulls) {
+      const f = G.f; if (!f) continue; f.t += dt;
+      const L = lanes[f.lane], flap = Math.sin(f.t * 16);
+      let x, y, z, ry, wing = flap * 0.7;
+      if (f.kind === 'cross') { // 칸 카메라 앞을 가로질러 휙 (가깝게 · 칸 하나를 지나는 데 약 1.6초)
+        const k = f.t / f.dur; if (k >= 1) { f.done = true; }
+        x = L.x + f.dir * (-3 + k * 6); y = 1.6 + Math.sin(k * Math.PI) * 0.3 + Math.sin(f.t * 5) * 0.1; z = BOW_Z + 3.2 - Math.sin(k * Math.PI) * 0.4; ry = f.dir * Math.PI / 2;
+      } else { // 찌에 내려앉았다가(두 박쯤 갸웃) 날아감
+        const a = 0.7, s_ = f.stay, k = f.t;
+        const bx = L.bob.position.x, by = L.bob.position.y + 0.12, bz = BOB_Z;
+        if (k < a) { const e = k / a; x = bx + f.dir * (1 - e) * 3; y = by + (1 - e) * 1.8; z = bz + (1 - e) * 1.2; ry = f.dir * -Math.PI / 2 * (1 - e); }
+        else if (k < a + s_) { x = bx; y = by + Math.abs(Math.sin(k * 3)) * 0.03; z = bz; ry = Math.sin(k * 2.5) * 0.6; wing = -0.15; }
+        else { const e = (k - a - s_) / 0.8; if (e >= 1) f.done = true; x = bx - f.dir * e * 3.5; y = by + e * 2.2; z = bz + e; ry = -f.dir * Math.PI / 2; }
+      }
+      G.g.position.set(x, y, z); G.g.rotation.set(0, ry, 0); G.wings[0].rotation.z = -wing; G.wings[1].rotation.z = wing;
+      if (f.done) { G.f = null; G.g.visible = false; }
+    }
+    if (spoutT >= 0) { // 멀리 정면에서 물기둥 쏴아 → 위에서 퍼짐 → 사라짐
+      spoutT += dt; const k = spoutT / 2.4;
+      if (k >= 1) { spoutT = -1; spout.visible = false; }
+      else { const up = Math.min(1, k / 0.25), h = 14 * up; spout.scale.set(1 + k, h, 1 + k); spout.position.set(0, waterY(1.5, Z0 - 18, t) + h / 2, Z0 - 18); spout.position.x = 1.5; spoutTop.scale.set((1.6 + k * 3) / (1 + k), (1.2 + k * 1.5) / h, (1.6 + k * 3) / (1 + k)); spoutTop.position.y = 0.5; spoutM.opacity = 0.85 * (1 - Math.max(0, (k - 0.5) / 0.5)); if (Math.random() < dt * 20) splash.burst(1.5 + (Math.random() - 0.5) * 3, waterY(1.5, Z0 - 18, t), Z0 - 18, 6, 1.5); }
+    }
+    if (waveT >= 0) { waveT += dt; if (waveT > 0.5) waveT = -1; else if (Math.random() < dt * 40) { const x = (Math.random() - 0.5) * 8; splash.burst(x, BOW_Z + 0.3, BOW_Z + 0.6, 10, 2.4); } }
+  }
   // 😵 실패 B급 연출 (사용자 12/5 — 친구들이 놀릴 수 있게): 칸 L.fail = { kind, t }
   //  'hang' = '!' Good: 바다로 끌려가 난간에 배를 걸치고 다리 버둥 · 'fall' = '!' Miss: 바다에 풍덩! 머리만 동동 → 배로 폴짝 · 'knock' = 반격 뚫림: 붕 떠서 뒤로 한 바퀴 → 어질어질
   const FAIL_DUR = { hang: 1.4, fall: 2.1, knock: 1.6 };
@@ -119,7 +162,8 @@ export function makeWorld(renderer, { me = 1 } = {}) {
     // 하늘색: 수심 단계(0~3)를 따라 천천히
     depthK += (st.depth - depthK) * Math.min(1, dt * 1.5);
     const k = clamp(depthK / 3, 0, 1), i0 = Math.min(2, Math.floor(depthK)), c = SKY[i0].clone().lerp(SKY[Math.min(3, i0 + 1)], depthK - i0);
-    scene.background.copy(c); scene.fog.color.copy(c);
+    const mi = st.mist || 0; if (mi > 0) c.lerp(WHITE, mi * 0.6); // 🐳 물안개: 하늘·안개가 하얗게, 먼 바다가 뿌옇게
+    scene.background.copy(c); scene.fog.color.copy(c); scene.fog.near = 60 - mi * 52; scene.fog.far = 260 - mi * 225;
     // 🔥 열기(st.hype 0~1, 물고기가 가까워질수록): 빛이 조금 더 밝게 · 박마다 찌 둘레 물결(크게, 큰 박은 두 겹) · 열기 높으면 물보라
     const hy = st.hype || 0;
     hemi.intensity = 1.5 + k * 0.3 + hy * 0.25 + (st.pulse || 0) * hy * 0.15; sun.intensity = 1.8 + hy * 0.3;
@@ -243,6 +287,7 @@ export function makeWorld(renderer, { me = 1 } = {}) {
       }
       if (W.end && W.t > W.dur + 1.8) { swarm = null; for (const b of babies) b.m.visible = false; }
     }
+    jamUpdate(dt);
     splash.update(dt);
   }
 
@@ -281,6 +326,12 @@ export function makeWorld(renderer, { me = 1 } = {}) {
     // 3막 반격: dur초 뒤(반격 박) 새끼 떼가 난간에 닿음 · swarmEnd(막음?) = 결과
     swarm(dur) { swarm = { t: 0, dur, end: false, blocked: false }; for (const b of babies) b.m.visible = false; },
     swarmEnd(blocked) { if (swarm) { swarm.end = true; swarm.blocked = blocked; } },
+    // 🕊️ 칸 i에 갈매기 ('cross' 가로지름 · 'perch' 찌에 앉았다 감, spb = 한 박 초)
+    gull(i, kind = 'cross', spb = 0.5) { const G = gulls.find((q) => !q.f); if (!G) return; G.f = { lane: i, kind, t: 0, dur: 1.6, stay: spb * 2, dir: Math.random() < 0.5 ? -1 : 1 }; G.g.visible = true; },
+    // 🌊 물벼락: 뱃머리에 큰 파도 촤악 + 다 같이 휘청
+    wave() { waveT = 0; for (const L of lanes) L.shake = Math.max(L.shake, 14); for (const x of [-3, 0, 3]) splash.burst(x, BOW_Z + 0.3, BOW_Z + 0.8, 30, 3); },
+    // 🐳 고래 물기둥 (멀리 정면) — 물안개는 hud.js가 덮음
+    spout() { spoutT = 0; spout.visible = true; },
     setFish, fishPos: () => fish.position, fishShown: () => fish.visible, bobPos: (i) => lanes[i].bob.position,
   };
   return api;
