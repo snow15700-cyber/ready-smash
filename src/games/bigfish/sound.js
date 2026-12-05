@@ -138,3 +138,10 @@ export function engine(at = 0, dur = 3) {
   for (let i = 0; i < n; i++) { const k = i / n, a = at + dur * (1 - Math.sqrt(1 - k)) ; tone(70 + k * 30, 50 + k * 20, 0.07, { type: 'square', gain: 0.05 + k * 0.03, at: a }); }
   noise(dur, { type: 'lowpass', f: 300, f2: 900, gain: 0.08, at });
 }
+
+// 📸 찰칵 (기념사진): 셔터 '찰-칵' + 필름 감는 소리
+export function shutter() {
+  noise(0.04, { type: 'highpass', f: 3000, gain: 0.25 }); tone(2400, 1800, 0.03, { type: 'square', gain: 0.06 });
+  noise(0.05, { type: 'bandpass', f: 1800, gain: 0.22, at: 0.09 }); tone(900, 700, 0.04, { type: 'square', gain: 0.05, at: 0.09 });
+  for (let i = 0; i < 6; i++) noise(0.025, { type: 'bandpass', f: 2600, gain: 0.07, at: 0.3 + i * 0.05 });
+}

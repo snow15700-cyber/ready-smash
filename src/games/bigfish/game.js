@@ -12,7 +12,7 @@ import { audioCtx, audioLag, clockOff, initSound, snd, tone } from '../fishing/s
 import { makeSong, playBeat, playMelody } from '../fishing/rhythm.js';
 import { rng } from '../../util.js';
 import { BIG_FISH } from './models.js';
-import { engine, shipHorn, bangHit, bangHold, buildUp, splat, hypeBeat, hypeUp, counterBlock, counterFail, counterTick, countTick, initVoice, lineSnap, reelOut, rouletteTick, sayCount, tenseBeat } from './sound.js';
+import { engine, shipHorn, shutter, bangHit, bangHold, buildUp, splat, hypeBeat, hypeUp, counterBlock, counterFail, counterTick, countTick, initVoice, lineSnap, reelOut, rouletteTick, sayCount, tenseBeat } from './sound.js';
 
 const nowS = () => performance.now() / 1000;
 const GRADES = ['common', 'rare', 'legend']; // 막마다 음악 분위기 (혼자 낚시 일반·희귀·전설 음악)
@@ -32,26 +32,33 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
   function start(seed = (Math.random() * 1e9) >>> 0, from = 0) {
     initSound(); initVoice();
     G.run = { seed, from, caught: [], sizes: [], stats: { P: 0, G: 0, M: 0, chances: 0, bangP: 0, bangG: 0, bangM: 0 } };
-    G.result = null;
+    G.result = null; G.photo = null;
     cine('out', () => startAct(from));
   }
   // 🎬 이어지는 장면 (사용자 12/5, bigfish.md 2f): 출항 → (막) → 방생 + 더 깊이 → (막) … → 선착장으로 돌아감. TUNE.cine 0이면 바로
   //  화면을 누르면 건너뜀(시안 — 온라인에선 사람 모두 누르면, 연습 건너뛰기와 같게)
-  const CINE = { out: 4.4, deeper: 5.4, home: 4.6 };
+  const CINE = { out: 4.4, deeper: 5.4, home: 4.6, photo: 4.4 }; // photo = 📸 기념사진 (귀항 뒤, 잡은 게 있을 때만)
+  const SNAP_T = 2.6; // 📸 찰칵 하는 때(초)
   function cine(kind, then, info = {}) {
-    if (!TUNE.cine) return then();
+    if (!(kind === 'photo' ? TUNE.photo : TUNE.cine)) return then();
     G.mode = 'cine'; G.msgs.length = 0; G.vote = null;
     G.cine = { kind, t0: nowS(), dur: CINE[kind], then, ...info };
     world.cine(kind, CINE[kind]);
     for (let i = 0; i < 3; i++) world.strain(i, false);
     if (kind === 'deeper') world.onRelease = () => { snd.splash(1); snd.win(false); };
+    if (kind === 'photo') return;
     shipHorn(kind === 'deeper' ? 2.7 : 0.4);
     if (kind !== 'home') engine(kind === 'out' ? 0.9 : 2.6, CINE[kind]);
   }
   function endCine() {
     const C = G.cine; if (!C) return;
+    if (C.kind === 'photo' && !G.photo) takePhoto(); // 건너뛰어도 사진은 찍음
     G.cine = null; world.cine(null); C.then();
   }
+  // 📸 찰칵 — 사진(정사각형 jpeg 주소)을 G.photo에 → 결과 창의 폴라로이드
+  function takePhoto() { G.photo = world.snap(innerWidth, innerHeight); G.cine && (G.cine.snapped = true); shutter(); }
+  // 돌아가기(들고 돌아감 · 3막까지 다 잡음): 귀항 → 📸 기념사진 → 결과
+  const goHome = (outcome) => cine('home', () => cine('photo', () => finish({ outcome })));
   function skipCine() { if (G.mode === 'cine') { snd.tok(); endCine(); } }
   // 🔥 열기 0 → 1: 물고기가 가까워질수록(한 방 성공마다) — 마지막 한 방 직전 = 1. 음악 겹·효과음·화면·3D 연출이 모두 이것을 따름 (TUNE.hype 0 = 끔)
   const hypeOf = (R) => (!TUNE.hype || R.tut ? 0 : R.need > 1 ? Math.min(1, R.depth / (R.need - 1)) : 1);
@@ -304,12 +311,12 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       return finish({ outcome: 'lost', lostAt: R.a, lost: [...run.caught] });
     }
     run.caught.push(R.a); run.sizes[R.a] = R.size; // 📏 막마다 잡은 크기(cm) — 기념사진·명예의 전당에서 씀
-    if (R.a >= 2) return cine('home', () => finish({ outcome: 'all' }));
+    if (R.a >= 2) return goHome('all');
     startVote();
   }
   function finish(r) {
     G.mode = 'result';
-    G.result = { ...r, caught: r.outcome === 'lost' ? [] : [...G.run.caught], stats: G.run.stats, sizes: [...G.run.sizes], seed: G.run.seed, act: G.R.a };
+    G.result = { ...r, caught: r.outcome === 'lost' ? [] : [...G.run.caught], stats: G.run.stats, sizes: [...G.run.sizes], photo: r.outcome === 'lost' ? null : G.photo, seed: G.run.seed, act: G.R.a };
   }
 
   // ── 🎰 투표 (3-1장, 사용자 확정): 표 = 확률, 룰렛이 멈춘 칸 사람의 의견대로. CPU·안 낸 사람은 뺌, 아무도 안 내면 돌아가기. 혼자면 룰렛 없이 바로
@@ -355,7 +362,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     for (const m of G.msgs) m.t += rdt;
     G.msgs = G.msgs.filter((m) => m.t < m.life);
     if (G.mode === 'vote' || G.mode === 'roulette') { tickVote(); return rdt; }
-    if (G.mode === 'cine') { if (nowS() - G.cine.t0 >= G.cine.dur) endCine(); return rdt; }
+    if (G.mode === 'cine') { const C = G.cine; if (C.kind === 'photo' && !C.snapped && nowS() - C.t0 >= SNAP_T) takePhoto(); if (nowS() - C.t0 >= C.dur) endCine(); return rdt; }
     const R = G.R;
     if (!R || G.mode !== 'play') return rdt;
     const S = R.sch, rt = rtNow();
@@ -422,7 +429,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
   function tickVote() {
     const V = G.vote, now = nowS();
     if (V.decided) { // 결과를 1.4초 보여 준 뒤 다음 막 / 끝
-      if (now - V.decided.at > 1.4) { const a = G.R.a; if (V.decided.go) cine('deeper', () => startAct(a + 1), { next: a + 1 }); else cine('home', () => finish({ outcome: 'kept' })); }
+      if (now - V.decided.at > 1.4) { const a = G.R.a; if (V.decided.go) cine('deeper', () => startAct(a + 1), { next: a + 1 }); else goHome('kept'); }
       return;
     }
     if (G.mode === 'vote') {

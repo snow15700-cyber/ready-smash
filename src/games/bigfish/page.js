@@ -63,6 +63,16 @@ function showResult() {
     $('rTitle').textContent = '💥 툭… 줄이 끊어졌다';
     $('rSub').textContent = `${r.lostAt + 1}막 시간 안에 못 끌어올렸어요 (수심 ${depthLabel(G.R.depth, G.R.need)}까지)` + (r.lost.length ? ` · 걸어 둔 ${r.lost.map((a) => REWARDS[a]).join(' ')}까지 전부 잃었어요` : '');
   }
+  // 📸 기념사진 폴라로이드: 마지막에 잡은 물고기 + 크기 · 날짜 · 같이 탄 사람 · 그 전에 잡은 것(방생)
+  const pol = $('polaroid');
+  if (r.photo && r.caught.length) {
+    const last = r.caught[r.caught.length - 1], d = new Date(), cm = (a) => (r.sizes[a] ? ` ${r.sizes[a]}cm` : '');
+    $('polImg').src = r.photo;
+    $('polCap').textContent = `${REWARDS[last]}${cm(last)}!`;
+    $('polCap2').textContent = `${d.getMonth() + 1}/${d.getDate()} · ${G.names.map((n, i) => (i === ME ? '나' : n)).join(' · ')}`;
+    $('polCap3').textContent = r.caught.length > 1 ? `그 전에 잡은 것: ${r.caught.slice(0, -1).map((a) => REWARDS[a] + cm(a)).join(' · ')}` : '';
+    pol.classList.remove('hide'); pol.style.animation = 'none'; void pol.offsetWidth; pol.style.animation = '';
+  } else pol.classList.add('hide');
   $('rStats').innerHTML = `
     <div><b>한 방</b> ${s.chances}번 기회 · <span class="p">Perfect ${s.bangP}</span> · <span class="g">Good ${s.bangG}</span> · <span class="m">놓침 ${s.bangM}</span></div>
     <div><b>버티기</b> <span class="p">Perfect ${s.P}</span> · <span class="g">Good ${s.G}</span> · <span class="m">휘청 ${s.M}</span></div>

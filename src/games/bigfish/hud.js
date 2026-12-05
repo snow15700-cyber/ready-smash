@@ -211,6 +211,7 @@ function drawVote(g, W, H, G, lw, u, cx) {
 const CINE_TXT = {
   out: [[0, '⛵ 출항!', '선착장을 떠나 깊은 바다로'], [2.2, '🌊 초대어를 찾아서…', '']],
   home: [[0, '🏠 선착장으로 돌아가요', ''], [2.4, '🎉 무사히 도착!', '']],
+  photo: [[0, '📸 다 같이 기념사진!', '물고기를 번쩍 들어요'], [1.4, '하나…', ''], [2.0, '둘…', ''], [2.6, '찰칵!', '']],
 };
 function drawCine(g, W, H, G) {
   const C = G.cine, t = performance.now() / 1000 - C.t0, u = Math.min(W, H * 1.4) / 900;
@@ -228,6 +229,7 @@ function drawCine(g, W, H, G) {
   }
   g.font = UI(600, 14 * u); g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(255,255,255,.7)';
   g.fillText('화면을 누르면 건너뛰기 ▶▶', W - 20 * u, H - bar / 2);
-  const fade = Math.max(0, 1 - t / 0.35, 1 - (C.dur - t) / 0.35);
+  let fade = Math.max(0, 1 - t / 0.35, 1 - (C.dur - t) / 0.35);
+  if (C.kind === 'photo' && t >= 2.6) fade = Math.max(fade, 1 - (t - 2.6) / 0.45); // 📸 찰칵 번쩍
   if (fade > 0) { g.fillStyle = `rgba(240,248,255,${fade * 0.9})`; g.fillRect(0, 0, W, H); }
 }

@@ -45,6 +45,7 @@ export const TUNE = {
   earnG: 1.5, // 당김 Good 점수 (사용자 12/5)
   earnM: 1, // 당김 Miss 점수 = 당김 한 번어치 (사용자 12/5)
   tense: 1, // '!' 하나·둘·셋·넷 동안 소리 (사용자 12/5): 0 = 노래 멈춤(예전) · 1 = 빌드업(멜로디만 빠지고 드럼·베이스 계속 + 스네어 굴림·쏴아) · 2 = 노래 그대로 계속
+  photo: 1, // 📸 기념사진(사용자 확정 12/5): 1 켬 / 0 끔 — 귀항 뒤(잡은 게 있을 때) 세 사람이 물고기를 번쩍 → 찰칵 → 결과 창에 폴라로이드. cine 0이어도 찍음
   cine: 1, // 🎬 이어지는 장면(사용자 12/5): 출항 · 방생 → 더 깊이 · 선착장으로 돌아감. 1 켬 / 0 끔(빨리 시험할 때). 화면을 누르면 건너뜀
   splatLen: [4.4, 5.2, 6], // 마지막 '철퍼덕' 물고기 길이(m) — 세 사람을 다 같이 깔 만큼(사용자 12/5 '훨씬 크게' → '20% 줄이자' 5.5·6.5·7.5 → 4.4·5.2·6). 세 사람 자리 폭 5.2m
   sizeMin: [400, 500, 600], // 📏 잡은 물고기 크기 범위(cm) — 가장 작게 (사용자 12/5 예시 400~600 · 500~800 · 600~1000)
@@ -60,7 +61,7 @@ export const PER_ACT = ['sizeMin', 'sizeMax', 'splatLen', 'jam', 'bpm', 'actSec'
 // 주소 짧은 이름 → TUNE 이름 (긴 이름 ?actSec=60 도 됨)
 export const URL_KEYS = {
   bpm: 'bpm', sec: 'actSec', need: 'need', vote: 'voteSec', pull: 'pullEvery', ring: 'ringStart', shrink: 'shrink', sring: 'spikeRingStart', sshrink: 'spikeShrink',
-  p: 'perfectMs', g: 'goodMs', sp: 'spikeMs', bang: 'spikeMin', bangmax: 'spikeMax', rest: 'afterSpike', cpu: 'cpuMiss', len: 'reelLen', reel: 'reel', cool: 'cool', cpull: 'coolPulls', counter: 'counter', ctr: 'counterMin', ctrmax: 'counterMax', lead: 'counterLead', count: 'countIn', voice: 'voice', tut: 'tut', heat: 'heat', hype: 'hype', jam: 'jam', fog: 'fogBeats', fogmin: 'fogMin', fogfrom: 'fogFrom', fogto: 'fogTo', ot: 'ot', ringy: 'ringY', earn: 'earn', ep: 'earnP', eg: 'earnG', em: 'earnM', tense: 'tense', cine: 'cine', splat: 'splatLen', smin: 'sizeMin', smax: 'sizeMax', luck: 'sizeLuck', svis: 'sizeVis',
+  p: 'perfectMs', g: 'goodMs', sp: 'spikeMs', bang: 'spikeMin', bangmax: 'spikeMax', rest: 'afterSpike', cpu: 'cpuMiss', len: 'reelLen', reel: 'reel', cool: 'cool', cpull: 'coolPulls', counter: 'counter', ctr: 'counterMin', ctrmax: 'counterMax', lead: 'counterLead', count: 'countIn', voice: 'voice', tut: 'tut', heat: 'heat', hype: 'hype', jam: 'jam', fog: 'fogBeats', fogmin: 'fogMin', fogfrom: 'fogFrom', fogto: 'fogTo', ot: 'ot', ringy: 'ringY', earn: 'earn', ep: 'earnP', eg: 'earnG', em: 'earnM', tense: 'tense', cine: 'cine', splat: 'splatLen', photo: 'photo', smin: 'sizeMin', smax: 'sizeMax', luck: 'sizeLuck', svis: 'sizeVis',
 };
 
 // ⚙️ 창 설명 (이름 · 단위 · 바꿀 수 있는 범위)
@@ -107,6 +108,7 @@ export const TUNE_INFO = {
   earnM: ['앞당김 점수 Miss', '점', 0.1, 5],
   tense: ["'!' 4박 소리 (0멈춤·1빌드업·2계속)", '', 0, 2],
   cine: ['🎬 출항·방생·귀항 장면', '1/0', 0, 1],
+  photo: ['📸 기념사진', '1/0', 0, 1],
   splatLen: ['마지막 철퍼덕 물고기 길이', 'm', 1, 12],
   sizeMin: ['📏 물고기 크기 최소', 'cm', 50, 3000],
   sizeMax: ['📏 물고기 크기 최대', 'cm', 50, 3000],
