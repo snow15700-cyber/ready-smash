@@ -49,6 +49,8 @@ export function drawHud(g, W, H, G, world) {
 
   // 🌊🐳 3막 방해 (2e): 배경만 가림 — 원은 이 위에 그려서 보임. 물안개 = 하얀 안개 · 물벼락 = 하얀 물보라가 확 덮었다 흘러내림
   const fogV = R.fogV || 0;
+  // 🐳 물안개 때 줄어드는 원 진하기: 남은 몫 k가 fogFrom → fogTo 사이에서 1 → fogMin (기본 원에 닿기 전에 사라짐)
+  const fogFade = (k) => fogV < 0.01 ? 1 : 1 - fogV * (1 - (TUNE.fogMin + (1 - TUNE.fogMin) * clamp((k - TUNE.fogTo) / Math.max(0.01, TUNE.fogFrom - TUNE.fogTo), 0, 1)));
   if (fogV > 0.01) {
     const fg = g.createLinearGradient(0, 0, 0, H); fg.addColorStop(0, `rgba(240,248,255,${0.55 * fogV})`); fg.addColorStop(0.55, `rgba(240,248,255,${0.35 * fogV})`); fg.addColorStop(1, `rgba(240,248,255,${0.5 * fogV})`);
     g.fillStyle = fg; g.fillRect(0, 0, W, H);
@@ -85,7 +87,7 @@ export function drawHud(g, W, H, G, world) {
         const a = e.act, ap = Math.max(0.05, S.timeOf(at('shrink', a))), kH = (e.t - rt) / ap, kT = (e.tEnd - rt) / ap;
         if (kH <= 1) {
           const rad = (k) => Math.min(br * (1 + clamp(k, 0, 1.15) * (at('ringStart', a) - 1)), lw * 0.47);
-          g.globalAlpha = clamp((1 - kH) * 3, 0, 1);
+          g.globalAlpha = clamp((1 - kH) * 3, 0, 1) * (e.res ? 1 : fogFade(kH)); // 물안개: 꾹 시작 전 띠도 흐려짐
           drawHoldBand(g, x, cy, e.res ? pr : rad(kH), rad(kT), u, { held: !!e.res, tail: kT <= 1.15 });
           g.globalAlpha = 1;
         }
@@ -98,7 +100,7 @@ export function drawHud(g, W, H, G, world) {
       const big = spike ? at('spikeRingStart', a) : at('ringStart', a);
       const r = Math.min(br * (1 + Math.max(0, k) * (big - 1)), lw * 0.47);
       // 🐳 물안개: 보통 원(당김·꾹 시작)만 줄어들수록 흐려짐 — 절반쯤부터 옅어져 닿기 직전 fogMin. 기본 원(누를 자리)·'!'·반격 원은 또렷 (사용자 확정 12/5)
-      const fade = spike || ctr || fogV < 0.01 ? 1 : 1 - fogV * (1 - (TUNE.fogMin + (1 - TUNE.fogMin) * clamp(k / 0.5, 0, 1)));
+      const fade = spike || ctr ? 1 : fogFade(k);
       drawNoteRing(g, x, cy, r, u * (spike ? 1.15 : 1), spike ? BANG : ctr ? CTR : RING, { big: spike || ctr, alpha: clamp((1 - k) * 3, 0, 1) * fade, fill: ctr ? 'rgba(255,90,74,.12)' : undefined });
     }
   }

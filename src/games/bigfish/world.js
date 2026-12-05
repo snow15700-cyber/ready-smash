@@ -16,7 +16,7 @@ const Z0 = 400; // 광장 섬에서 멀리 (바다 셰이더의 기슭 거품이
 export const LANE_X = [-2.6, 0, 2.6]; // 배 위 세 사람 자리 (뱃머리 = +x)
 const BOW_Z = Z0 + 1.12, BOB_Z = Z0 + 4.6, DECK = BOAT.deck, JZ = BOB_Z - 0.6; // JZ = 초대어가 솟구치는 곳(찌 조금 뒤)
 // 칸 카메라 (캐릭터 기준): 비스듬히 앞에서 — 낚싯대가 물 위로 휘는 게 보이게
-export const CAM = { x: 0.4, y: 2.5, z: 8.6 }; // 2b: 조금 높이서 갑판·난간 너머 사람이 보이게 (겨냥 = 찌)
+export const CAM = { x: 0.4, y: 2.3, z: 10 }; // 12/5 사용자 '사람 15% 크게': 조금 뒤로 빼고 화각을 좁힘(망원) — 사람은 크게, 찌와 사람 사이는 좁게(위로 안 잘리게) // 2b: 조금 높이서 갑판·난간 너머 사람이 보이게 (겨냥 = 찌)
 const WHITE = new THREE.Color(0xf4f9ff);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 // 물 높이 (바다 판을 Z0로 옮겨 놓았으므로 판 기준 좌표로)
@@ -298,7 +298,7 @@ export function makeWorld(renderer, { me = 1 } = {}) {
     for (const L of lanes) {
       const x = Math.round(L.i * w), ww = Math.round((L.i + 1) * w) - x;
       renderer.setViewport(x, 0, ww, H); renderer.setScissor(x, 0, ww, H);
-      L.cam.aspect = ww / H; L.cam.fov = ww / H < 0.5 ? 54 : 46; L.cam.updateProjectionMatrix();
+      L.cam.aspect = ww / H; L.cam.fov = ww / H < 0.5 ? 42 : 35.5; L.cam.updateProjectionMatrix(); // 12/5 망원(54·46 → 42·35.5)
       renderer.render(scene, L.cam);
     }
     renderer.setScissorTest(false);
