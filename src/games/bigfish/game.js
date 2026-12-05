@@ -16,7 +16,7 @@ export const DEPTHS = ['300m', '200m', '100m', '수면'];
 export const SCHED_KEYS = ['bpm', 'songSec', 'pullEvery', 'spikeMin', 'spikeMax', 'afterSpike', 'cpuMiss', 'countIn'];
 
 export function createGame({ world, me = 1, names = ['사장님', '나', '사장님'] }) {
-  const G = { mode: 'idle', R: null, me, names, msgs: [], press: 0, auto: false };
+  const G = { mode: 'idle', R: null, me, names, msgs: [], pressFx: 0, auto: false };
   const say = (lane, txt, o = {}) => (o.tag && (G.msgs = G.msgs.filter((m) => m.tag !== o.tag)), G.msgs.push({ tag: o.tag, lane, txt, t: 0, life: o.life ?? 0.7, size: o.size ?? 30, color: o.color ?? '#fff', y: o.y ?? 0.34, rise: o.rise ?? 24 }));
 
   function start(seed = (Math.random() * 1e9) >>> 0) {
@@ -54,7 +54,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
   }
 
   function press() {
-    G.press = 1;
+    G.pressFx = 1;
     const R = G.R;
     if (!R || G.mode !== 'play') return;
     const rt = rtNow();
@@ -101,7 +101,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
 
   // 매 프레임: rdt = 진짜 지난 시간 → 3D 연출에 쓸 시간을 돌려줌 (한 방 성공 때 잠깐 멈춤)
   function frame(rdt) {
-    G.press = Math.max(0, G.press - rdt / 0.18);
+    G.pressFx = Math.max(0, G.pressFx - rdt / 0.18);
     for (const m of G.msgs) m.t += rdt;
     G.msgs = G.msgs.filter((m) => m.t < m.life);
     const R = G.R;

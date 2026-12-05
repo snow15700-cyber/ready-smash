@@ -39,7 +39,7 @@ export function drawHud(g, W, H, G, world) {
   // 기본 원 + 줄어드는 원 (칸마다)
   for (let i = 0; i < 3; i++) {
     const x = cx(i), mine = i === G.me;
-    const pk = mine ? G.press : 0, pt = 1 - pk, squash = pk > 0 ? -0.14 * Math.sin(pt * Math.PI * 2) * (1 - pt * 0.6) : 0;
+    const pk = mine ? G.pressFx : 0, pt = 1 - pk, squash = pk > 0 ? -0.14 * Math.sin(pt * Math.PI * 2) * (1 - pt * 0.6) : 0;
     const pr = br * (1 + R.pulse * 0.12 + squash);
     if (pk > 0) { g.fillStyle = `rgba(255,255,255,${pk * 0.28})`; g.beginPath(); g.arc(x, cy, pr, 0, 7); g.fill(); }
     g.globalAlpha = mine ? 1 : 0.8;
