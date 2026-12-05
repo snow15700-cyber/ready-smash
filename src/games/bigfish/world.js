@@ -454,9 +454,12 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
     spout() { spoutT = 0; spout.visible = true; },
     // 🏷️ 머리 위 이름표 + 칭호 (광장과 같은 모양 scene.js setTag, 사용자 12/5) — 내 이름표는 노랗게
     // 🍣 사장님 모습: 판마다 A·B·C 중 무작위(사용자 12/5) — 두 사장님은 서로 다르게, 씨앗으로 정함(온라인에서 모두 같게). 주소 ?boss= 면 고정
-    dressBosses(seed) {
+    dressBosses(seed) { api.dressLanes(seed, [me]); },
+    // 🌐 칸마다 모습: 사람 칸(humans, 내 화면 칸) = 맨몸(점 눈) · 나머지 = 사장님 — 배 위 자리 순서(toG)로 골라 모든 PC에서 같은 사장님
+    dressLanes(seed, humans, toG = (l) => l) {
       const pick = [[0, 1], [0, 2], [1, 0], [1, 2], [2, 0], [2, 1]][(seed >>> 0) % 6];
-      lanes.filter((L) => L.i !== me).forEach((L, j) => dressBoss(L.ch, boss || BOSSES[pick[j]].id));
+      lanes.filter((L) => !humans.includes(L.i)).sort((x, y) => toG(x.i) - toG(y.i)).forEach((L, j) => { const id = boss || BOSSES[pick[j]].id; if (L.dressed !== 'boss:' + id) { dressBoss(L.ch, id); L.dressed = 'boss:' + id; } });
+      for (const L of lanes) if (humans.includes(L.i) && L.dressed !== 'human') { L.dressed = 'human'; if (L.i === me && !L.dressed0) { L.dressed0 = 1; continue; } L.ch.setOutfit(null); L.ch.setHat(null); L.ch.setFace(makeFace('dots')); for (const h of [L.ch.hands.paddle, L.ch.hands.off]) h.material.color.set('#f6f5f1'); }
     },
     setNames(names, titles = []) { tags.n = names; tags.t = titles; for (const L of lanes) L.ch.setTag(names[L.i], L.i === me, titles[L.i] || ''); },
     tagPos(i) { const L = lanes[i]; tmp.set(0, 1.75, 0); return L.ch.group.localToWorld(tmp.clone()); },

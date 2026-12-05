@@ -12,6 +12,8 @@ import { openSyncCal } from '../fishing/syncCal.js';
 import { hasVoice } from './sound.js';
 import { initAudio } from '../../audio.js';
 import { EMOTES } from '../../emotes.js';
+import { createOnline } from './online.js';
+import { ONLINE } from '../../net.js';
 
 const params = new URLSearchParams(location.search);
 readUrl();
@@ -49,7 +51,9 @@ function begin(sameSeed = false) {
   initSound(); setSoundOn(FISH_TUNE.sound); initAudio(); // initAudio = 감정표현 효과음(📸)
   const s = sameSeed && G.run ? G.run.seed : seed ?? ((Math.random() * 1e9) >>> 0);
   seed = null; // 주소의 씨앗은 첫 판만
-  world.dressBosses(s); G.start(s, from);
+  G.net = null; G.toL = G.toG = (x) => x; // 혼자 연습 (나 + 사장님 둘)
+  G.humans = [ME]; G.names = ['사장님', '나', '사장님'];
+  world.dressBosses(s); world.setNames(['사장님', '나', '사장님'], ['🍣 횟집', '', '🍣 횟집']); G.start(s, from);
   $('seedNow').textContent = s;
   $('start').classList.add('hide'); $('result').classList.add('hide');
 }
@@ -84,6 +88,11 @@ function showResult() {
     <div><b>버티기</b> <span class="p">Perfect ${s.P}</span> · <span class="g">Good ${s.G}</span> · <span class="m">휘청 ${s.M}</span></div>
     ${s.counters ? `<div><b>반격</b> ${s.counters}번 · <span class="g">다 막음 ${s.counters - (s.counterLost || 0)}</span> · <span class="m">밀림 ${s.counterLost || 0}</span></div>` : ''}
     <div class="seed">씨앗 ${r.seed} (같은 씨앗 = 같은 순서)</div>`;
+  const on = !!G.net; // 🌐 온라인: 같은 배로 다시(대기실) · 혼자 연습 단추는 숨김
+  for (const id of ['again', 'fresh']) $(id).classList.toggle('hide', on);
+  document.querySelector('#result .actPick').classList.toggle('hide', on);
+  $('toLobby').classList.toggle('hide', !on);
+  $('toLobby').textContent = online.isHost() ? '⛵ 같은 배로 다시 (대기실)' : '⛵ 대기실로';
   $('result').classList.remove('hide');
 }
 // 💾 폴라로이드 통째 저장 (사용자 확정 12/5): 하얀 테두리 + 손글씨까지 한 장(png) — 휴대폰은 공유 창(갤러리 저장·카톡), PC는 내려받기
@@ -112,6 +121,65 @@ function buildPose() {
 }
 buildPose();
 function syncPose() { const C = G.cine; $('posePick').classList.toggle('hide', !(G.mode === 'cine' && C?.kind === 'photo' && C.ph.open && C.ph.tp == null)); }
+// ── 🌐 온라인: 방 코드 4자리로 2~3명이 한 배에 (bigfish.md 8-5, 사용자 확정 12/5 — 사람 2명 이상만 출항, 빈자리는 사장님)
+const NICK_KEY = 'smash-nick';
+$('nick').value = (() => { try { return localStorage.getItem(NICK_KEY) || ''; } catch { return ''; } })();
+const myNick = () => { const v = $('nick').value.trim().slice(0, 8) || '선원'; try { localStorage.setItem(NICK_KEY, v); } catch {} return v; };
+let seatNames = {}, curSeed = 0;
+const online = createOnline({
+  lobby: renderLobby,
+  start: beginOnline,
+  msg: (m) => G.recv(m),
+  humans: (seats, from) => applyHumans(seats, from),
+  busy: (t) => { $('lobby').classList.add('hide'); $('startMsg').textContent = t; $('start').classList.remove('hide'); },
+  error: (t) => toast(t),
+  beatNow: () => G.beatNow(),
+  toLobby: () => { G.stop(); G.result = null; $('result').classList.add('hide'); renderLobby(online.state()); },
+});
+G.online = online;
+$('mkRoom').addEventListener('click', () => { initSound(); online.create(myNick()); $('start').classList.add('hide'); });
+$('joinBtn').addEventListener('click', () => { const c = $('codeIn').value.trim(); if (c.length < 4) return toast('코드 4자리를 넣어요'); initSound(); online.join(c, myNick()); $('start').classList.add('hide'); });
+$('codeIn').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') $('joinBtn').click(); });
+$('nick').addEventListener('keydown', (e) => e.stopPropagation());
+$('lbLeave').addEventListener('click', () => { online.leave(); G.net = null; $('lobby').classList.add('hide'); $('start').classList.remove('hide'); });
+$('lbGo').addEventListener('click', () => { if (!online.start({ seed: (Math.random() * 1e9) >>> 0, from, tune: JSON.stringify(TUNE) })) toast('사람이 2명 이상이어야 출항해요'); });
+$('lbCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(online.code); toast('코드를 복사했어요'); } catch { /* 안 됨 */ } });
+$('toLobby').addEventListener('click', () => { online.toLobby(); });
+function renderLobby(st) {
+  if (!st.code) return;
+  if (st.playing) return; // 출항 중엔 대기실을 안 보임
+  if (G.mode !== 'idle') return; // 판·결과 창 중엔 그대로 (선장이 '대기실로' 하면 toLobby)
+  $('result').classList.add('hide'); $('start').classList.add('hide'); $('lobby').classList.remove('hide');
+  $('lbCode').textContent = st.code;
+  const byseat = {}; for (const m of st.members) if (st.seats[m.id] != null) byseat[st.seats[m.id]] = m;
+  $('lbSeats').innerHTML = [0, 1, 2].map((s) => { const m = byseat[s]; return `<div class="seat${m ? ' on' : ''}${m?.id === st.me ? ' me' : ''}">${m ? `${m.id === st.hostId ? '👑 ' : '🙋 '}${esc(m.nick)}${m.id === st.me ? ' (나)' : ''}` : '🍣 빈자리 (사장님)'}</div>`; }).join('');
+  const n = Object.keys(byseat).length;
+  $('lbGo').classList.toggle('hide', !st.isHost);
+  $('lbGo').disabled = n < 2;
+  $('lbMsg').innerHTML = (st.isHost ? (n < 2 ? '친구에게 코드를 알려 주세요 · <b>2명 이상</b>이면 출항할 수 있어요' : `${n}명 탔어요! 빈자리는 횟집 사장님이 채워요`) : st.synced ? '선장(👑)이 출항하면 시작해요' : '시계 맞추는 중…') + (st.online ? '' : '<br><i>(서버 설정이 없는 곳이라 같은 브라우저 탭끼리만 돼요)</i>');
+}
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function beginOnline(m) {
+  initSound(); setSoundOn(FISH_TUNE.sound); initAudio();
+  if (m.tune) { const t = JSON.parse(m.tune); for (const k of Object.keys(t)) if (k in TUNE) TUNE[k] = t[k]; buildPanel(); } // 선장의 숫자 그대로
+  const my = online.mySeat ?? 1;
+  G.toL = (g) => (g - my + 4) % 3; G.toG = (l) => (l + my + 2) % 3; // 내 자리 → 화면 가운데(1)
+  G.net = { host: online.isHost, send: online.send, shared: online.shared, local: online.local };
+  seatNames = m.names || {}; curSeed = m.seed;
+  G.run = null; applyHumans(m.seats, null);
+  G.start(m.seed, m.from || 0, online.local(m.at));
+  $('seedNow').textContent = m.seed;
+  for (const id of ['start', 'result', 'lobby']) $(id).classList.add('hide');
+}
+// 사람 칸 바꾸기 (출항 때 · 누가 나가면 그 칸은 사장님이 이어받음)
+function applyHumans(seats, from) {
+  const hl = seats.map(G.toL);
+  if (G.run) G.setHumans(hl, from); else G.humans = hl;
+  world.dressLanes(curSeed, hl, G.toG);
+  G.names = [0, 1, 2].map((l) => (hl.includes(l) ? (l === ME ? '나' : seatNames[G.toG(l)] || '선원') : '사장님'));
+  world.setNames(G.names, G.names.map((_, l) => (hl.includes(l) ? '' : '🍣 횟집')));
+}
+
 // 🎰 투표 단추 (내 칸 아래) — 키보드: ← 또는 1 = 돌아가기 · → 또는 2 = 더 깊이
 for (const b of document.querySelectorAll('#vote button')) {
   b.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -159,7 +227,7 @@ addEventListener('pointercancel', () => G.release());
 addEventListener('blur', () => G.release());
 // 탭을 떠나면 그 판은 멈춤 (박자가 어긋나니까 — 온라인에서는 CPU가 이어받을 예정, 문서 6장)
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && (G.mode === 'play' || G.mode === 'vote' || G.mode === 'roulette' || G.mode === 'cine')) { G.stop(); $('startMsg').textContent = '탭을 떠나서 판을 멈췄어요. 다시 시작해요!'; $('start').classList.remove('hide'); }
+  if (document.hidden && !G.net && (G.mode === 'play' || G.mode === 'vote' || G.mode === 'roulette' || G.mode === 'cine')) { G.stop(); $('startMsg').textContent = '탭을 떠나서 판을 멈췄어요. 다시 시작해요!'; $('start').classList.remove('hide'); }
 });
 
 // ── 그리기 루프
