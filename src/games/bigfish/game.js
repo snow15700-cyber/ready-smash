@@ -92,9 +92,9 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       if (!R.saidGull) { R.saidGull = true; say(lane, '🕊️ 갈매기다!', { size: 26, color: '#ffffff', y: 0.22, life: 1.2 }); }
     }
     if (L >= 2 && b % 16 === 12) { R.wave = { t: rt, life: S.spb * 2 }; world.wave(); say(-1, '🌊 물벼락!', { size: 40, color: '#e8f6ff', y: 0.24, life: S.spb * 2, rise: 0, tag: 'jam' }); }
-    if (L < 3) R.fogOn = null;
+    if (L < 3) { if (R.fogOn) R.fogOn.to = b; R.fogOn = null; } // 밀려서 단계가 내려가면 그 박에서 걷힘
     else if (!R.fogOn && b >= (R.fogNext || 0)) {
-      const n = Math.round(TUNE.fogBeats); R.fogOn = { to: b + n }; R.fogNext = b + n * 2; world.spout();
+      const n = Math.round(TUNE.fogBeats); R.fogOn = { from: b, to: b + n }; (R.fogs ||= []).push(R.fogOn); R.fogNext = b + n * 2; // R.fogs = 물안개 구간들(hud.js가 원마다 '나타날 때 물안개였나'를 봄) world.spout();
       say(-1, '🐳 고래가 물을 뿜었다!', { size: 40, color: '#e8f6ff', y: 0.22, life: S.spb * 4, rise: 0, tag: 'jam' });
       say(-1, '원이 흐려져요… 박자를 믿어요!', { size: 22, color: '#ffffff', y: 0.29, life: S.spb * 4, rise: 0, tag: 'jam2' });
     }
