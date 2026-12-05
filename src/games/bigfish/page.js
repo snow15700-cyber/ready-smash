@@ -19,7 +19,7 @@ const ME = 1; // 내 칸 = 가운데
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(2, devicePixelRatio));
-const world = makeWorld(renderer, { me: ME, boss: params.get('boss') || 'a' }); // 🍣 사장님 모습 후보 (2d, ?boss=a|b|c)
+const world = makeWorld(renderer, { me: ME, boss: params.get('boss') }); // 🍣 사장님 모습: 판마다 무작위 (?boss=a|b|c 면 고정)
 const G = createGame({ world, me: ME });
 // 이름표: 시안이라 계정 연결 전 — 나 = '나', CPU = 횟집 사장님 (칭호 자리 보기용)
 world.setNames(G.names.map((n, i) => (i === ME ? '나' : n)), G.names.map((n, i) => (i === ME ? '' : '🍣 횟집')));
@@ -44,7 +44,7 @@ function begin(sameSeed = false) {
   initSound(); setSoundOn(FISH_TUNE.sound);
   const s = sameSeed && G.run ? G.run.seed : seed ?? ((Math.random() * 1e9) >>> 0);
   seed = null; // 주소의 씨앗은 첫 판만
-  G.start(s, from);
+  world.dressBosses(s); G.start(s, from);
   $('seedNow').textContent = s;
   $('start').classList.add('hide'); $('result').classList.add('hide');
 }
