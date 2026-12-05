@@ -13,6 +13,8 @@ import { BOSSES, dressBoss } from './boss.js';
 import { SEA_Y } from '../../campusLayout.js';
 import { canvasTex } from '../../util.js';
 import { TUNE } from './tune.js';
+import { EMOTES, TIME, emoteCurve, emoteSfx, playEmote } from '../../emotes.js';
+import { playEmoteSfx } from '../../audio.js';
 
 const Z0 = 400; // 광장 섬에서 멀리 (바다 셰이더의 기슭 거품이 안 생기게)
 export const LANE_X = [-2.6, 0, 2.6]; // 배 위 세 사람 자리 (뱃머리 = +x)
@@ -310,6 +312,7 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
   const DOCK_Z = Z0 - BOAT.half - 1.75; // 배 옆(먼 쪽)에 붙는 자리
   const buoys = [0xff7a2e, 0xffd23a, 0xff7a2e, 0x7fd0ff, 0xff7a2e].map((c, k) => { const b = makeBuoy(c); b.visible = false; scene.add(b); return { b, x0: -30 + k * 13 + (k % 2) * 4, z: k % 2 ? Z0 + 7 + k : Z0 - 9 - k * 2 }; });
   let cine = null, travel = 0;
+  const tags = { n: [], t: [] }; // 이름표 (📸 사진 동안 숨겼다가 다시)
   const ease = (k) => k * k * (3 - 2 * k);
   // 배가 +x로 간 거리(m) — 장면마다. 부두·부표는 그만큼 뒤(−x)로
   function travelAt(C) {
@@ -349,36 +352,49 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
     // 넓은 카메라
     const cam = wide;
     if (C.kind === 'out') { cam.position.set(-9 + k * 11, 4.2 + k * 1.2, Z0 + 15 + k * 3); cam.lookAt(-1 + k * 3, 1.1, Z0 - 0.5); }
-    else if (C.kind === 'photo') { // 사람(허리 위) + 머리 위 물고기가 다 들어오게: 물고기 길이만큼 물러섬
-      const q = ease(clamp(C.t / 1.2, 0, 1)), len = fish.userData.len0 * fish.scale.x, top = DECK + 1.6 + fish.userData.h0 * fish.scale.y * 0.75;
-      tmp.set(0, (DECK + 0.6 + top) / 2, BOW_Z - Z0); holder.localToWorld(tmp);
-      const d = Math.max(PHOTO_D, len * 1.05 + 1.5) + (1 - q) * 3;
-      cam.position.set(tmp.x + 0.3, tmp.y + 1.1, tmp.z + d); cam.lookAt(tmp.x, tmp.y, tmp.z);
+    else if (C.kind === 'photo') { // 선착장 쪽(배 반대편)에서 세 사람 + 뒤 배 위 물고기가 다 들어오게
+      const q = ease(clamp(C.t / PHOTO_HOP, 0, 1)), len = fish.userData.len0 * fish.scale.x;
+      const d = Math.max(PHOTO_D, len * 0.7 + 1.8);
+      tmp.set(SPOT_C + 0.2, 2.0 + len * 0.07, SPOT_Z); // 보는 곳: 사람 머리 + 그 뒤 물고기 사이
+      const from = new THREE.Vector3(7 - 6, 4.5, Z0 + 15); // 귀항 끝 카메라 근처에서 돌아 옴
+      const to = new THREE.Vector3(SPOT_C + 0.3, 2.2 + len * 0.08, SPOT_Z - d);
+      cam.position.lerpVectors(from, to, q); cam.lookAt(tmp);
     }
     else if (C.kind === 'home') { cam.position.set(7 - k * 6, 5 - k * 0.5, Z0 + 17 - k * 2); cam.lookAt(-0.5 - k * 1.5, 1.2, Z0 - 1); }
     else if (C.t < 2.6) { const q = ease(clamp(C.t / 2.6, 0, 1)); cam.position.set(-2.5 + q * 1.5, 3.4 + q * 0.6, BOB_Z + 6.5 + q * 1.5); cam.lookAt(0.5, 1.2, Z0 + 2.2); }
     else { const q = ease(clamp((C.t - 2.6) / (C.dur - 2.6), 0, 1)); cam.position.set(-1 - q * 9, 4 + q * 4, BOB_Z + 8 + q * 8); cam.lookAt(1 + q * 2, 0.8, Z0); }
   }
 
-  // ── 📸 기념사진 (사용자 확정 12/5: 끝날 때 한 번 · 마지막에 잡은 물고기 · 폴라로이드): 세 사람이 일어나 두 손으로 물고기를 머리 위로 번쩍
-  const PHOTO_D = 8; // 사진 카메라 거리 (배 앞 바다 쪽에서)
+  // ── 📸 기념사진 (사용자 확정 12/5, bigfish.md 8-4 2번): 물고기는 배 위에 그대로 두고, 세 사람이 선착장으로 폴짝 내려
+  //  가까이 붙어 서서 각자 감정표현(😀 emotes.js — 나 = 고른 것, 사장님 = 일반 포즈 랜덤)을 하며 찰칵. 뒤로 배 위 물고기
+  const PHOTO_D = 5.5, PHOTO_HOP = 1.5; // 카메라 거리 · 내리는 데 걸리는 시간
+  const DOCK_TOP = 0.9, SPOT_Z = DOCK_Z + 0.9, SPOT_C = -0.7, SPOT_X = [SPOT_C + 0.8, SPOT_C, SPOT_C - 0.8]; // 선착장 위 선 자리(가까이, 나 = 가운데, 가로등 피해 조금 왼쪽) — 카메라가 반대편이라 좌우가 뒤집혀 보여서 칸 0 = 화면 왼쪽이 되게 +x
+  const wp = new THREE.Vector3();
   function photoPose(C) {
-    const q = ease(clamp((C.t - 0.15) / 1.0, 0, 1)), hold = DECK - 0.05 + 1.62; // 손 높이 (배 기준)
     for (const L of lanes) {
-      const g = L.ch.group, hop = Math.abs(Math.sin(t * 6 + L.i * 1.3)) * 0.05 * (C.t < 2.3 ? 1 : 0.3);
-      g.position.set(L.x * (1 - q * 0.18), DECK - 0.05 + hop, BOW_Z - Z0 - 0.15); g.rotation.set(0, Math.PI, Math.sin(t * 3 + L.i) * 0.04);
-      g.scale.set(1 + (1 - q) * 0.3, 1 - (1 - q) * 0.55, 1 + (1 - q) * 0.3); // 깔렸다가 쑥 일어남
-      L.squash = 0;
-      const H = L.ch.hands, y = 0.95 + q * 0.62; // 몸 앞 → 머리 위
-      H.off.position.set(0.26, y, -0.04); H.paddle.position.set(-0.26, y, -0.04);
+      const g = L.ch.group, k = clamp((C.t - 0.15 - L.i * 0.12) / 1.0, 0, 1), e = ease(k);
+      // 배 위 자리(배 기준) → 선착장 자리(세상 → 배 기준)로 큰 포물선 '폴짝'
+      wp.set(SPOT_X[L.i], DOCK_TOP, SPOT_Z); holder.worldToLocal(wp);
+      const x0 = L.x, y0 = DECK - 0.05, z0 = BOW_Z - Z0;
+      g.position.set(x0 + (wp.x - x0) * e, y0 + (wp.y - y0) * e + Math.sin(k * Math.PI) * 2.2, z0 + (wp.z - z0) * e);
+      g.rotation.set(-Math.sin(k * Math.PI) * 0.4, Math.PI * (1 - e), 0); // 내리며 돌아서서 카메라(선착장 쪽) 봄
+      const land = clamp((C.t - 1.15 - L.i * 0.12) / 0.25, 0, 1), sq = k < 0.12 ? 1 - k / 0.12 : land > 0 && land < 1 ? Math.sin(land * Math.PI) * 0.35 : 0;
+      g.scale.set(1 + sq * 0.3, 1 - sq * 0.5, 1 + sq * 0.3); L.squash = 0;
+      const E = L.emo;
+      if (E && C.t >= E.at) { // 감정표현 (승리 포즈와 같은 방식: 고급·전설은 동작 끝에서 멈춤)
+        if (!E.play) { L.ch.body.rotation.set(0, 0, 0); E.play = playEmote(L.ch, E.id, { run: 1.2 }); }
+        const len = EMOTES[E.id].len, age = Math.min(C.t - E.at, len ? TIME.ready + len - 1e-3 : 1e9), c = emoteCurve(E.id, age, 1e9);
+        E.play.tick(C.t, c.k, c.dip, c.a);
+        if (E.sfx) for (const s_ of emoteSfx(E.id, E.a, c.a)) playEmoteSfx(s_);
+        E.a = c.a;
+      } else if (k >= 1) { g.position.y += Math.abs(Math.sin(t * 5 + L.i)) * 0.04; L.ch.body.rotation.z = Math.sin(t * 2.5 + L.i) * 0.05; } // 기다리며 들썩
     }
-    tmp.set(0, hold - 0.05 + fish.userData.h0 * fish.scale.y * 0.3, BOW_Z - Z0 - 0.15);
-    const f = C.from || tmp; tmp.set(f.x + (tmp.x - f.x) * q, f.y + (tmp.y - f.y) * q, f.z + (tmp.z - f.z) * q); holder.localToWorld(tmp);
-    fish.position.copy(tmp); fish.rotation.set(0.04, 0.12, Math.sin(t * 2.2) * 0.04 * (C.t < 2.3 ? 1 : 0.2)); fish.visible = true; fish.userData.anim?.(t * 0.8);
   }
+  // 칸 i 사람이 cine 시각 at초부터 감정표현 id (sfx = 소리도)
+  function photoEmote(i, id, at, sfx = false) { if (EMOTES[id]) lanes[i].emo = { id, at, sfx, a: 0, play: null }; }
   // 찰칵: 지금 사진 카메라로 정사각형 한 장 → 사진 주소(jpeg). 바로 다음 프레임에 원래 화면이 다시 그려짐
   function snap(W, H) {
-    if (cine?.kind === 'photo') { cine.t0 = performance.now() / 1000 - Math.max(cine.t, 2.6); cineUpdate(0); }
+    if (cine?.kind === 'photo') { cine.t = performance.now() / 1000 - cine.t0; photoPose(cine); }
     const S = Math.round(Math.min(W, H)), sx = Math.round((W - S) / 2), sy = Math.round((H - S) / 2), pr = renderer.getPixelRatio();
     renderer.setScissorTest(false); renderer.setViewport(sx, sy, S, S);
     wide.aspect = 1; wide.fov = 40; wide.updateProjectionMatrix();
@@ -442,22 +458,19 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
       const pick = [[0, 1], [0, 2], [1, 0], [1, 2], [2, 0], [2, 1]][(seed >>> 0) % 6];
       lanes.filter((L) => L.i !== me).forEach((L, j) => dressBoss(L.ch, boss || BOSSES[pick[j]].id));
     },
-    setNames(names, titles = []) { for (const L of lanes) L.ch.setTag(names[L.i], L.i === me, titles[L.i] || ''); },
+    setNames(names, titles = []) { tags.n = names; tags.t = titles; for (const L of lanes) L.ch.setTag(names[L.i], L.i === me, titles[L.i] || ''); },
     tagPos(i) { const L = lanes[i]; tmp.set(0, 1.75, 0); return L.ch.group.localToWorld(tmp.clone()); },
     // 🎬 장면 시작(kind) / 끝(null). deeper면 깔고 있던 물고기를 놓아줌
     cine(kind, dur = 4) {
       if (!kind) {
-        if (cine?.kind === 'photo') for (const L of lanes) { L.ch.group.scale.set(1, 1, 1); L.rod.root.visible = true; L.ch.hands.release(); L.rod.grip(L.ch.hands); } // 📸 끝: 낚싯대 다시 쥠
+        if (cine?.kind === 'photo') for (const L of lanes) { L.emo?.play?.clear(); L.emo = null; L.ch.group.scale.set(1, 1, 1); L.ch.body.rotation.set(0, 0, 0); L.rod.root.visible = true; L.ch.hands.release(); L.rod.grip(L.ch.hands); L.ch.setTag(tags.n[L.i], L.i === me, tags.t[L.i] || ''); } // 📸 끝: 낚싯대 다시 쥠 · 이름표 다시
         for (const L of lanes) { L.line.line.visible = true; L.bob.visible = true; } cine = null; dock.visible = false; for (const B of buoys) B.b.visible = false; if (F.rel) { F.rel = null; F.land = null; fish.visible = false; } return; }
       cine = { kind, t: 0, t0: performance.now() / 1000, dur }; travel = travelAt(cine);
       if (kind === 'out') { F.land = null; F.jump = null; F.rel = null; fish.visible = false; for (const L of lanes) { L.squash = 0; L.fail = null; } }
       if (kind === 'deeper' && F.land) F.rel = { splashed: false };
-      if (kind === 'photo') { // 📸 낚싯대 내려놓고 두 손으로 물고기를 번쩍
-        tmp.copy(fish.position); holder.worldToLocal(tmp); cine.from = tmp.clone();
-        for (const L of lanes) { L.rod.ungrip(L.ch.hands); L.rod.root.visible = false; L.ch.body.add(L.ch.hands.paddle); }
-      }
+      if (kind === 'photo') for (const L of lanes) { L.rod.ungrip(L.ch.hands); L.rod.root.visible = false; L.ch.setTag(null); L.emo = null; } // 📸 낚싯대 내려놓고 빈손으로 · 사진엔 이름표 없이
     },
-    snap, setFish, fishPos: () => fish.position, fishShown: () => fish.visible, bobPos: (i) => lanes[i].bob.position,
+    snap, photoEmote, cineShift(s) { if (cine) cine.t0 -= s; }, setFish, fishPos: () => fish.position, fishShown: () => fish.visible, bobPos: (i) => lanes[i].bob.position,
   };
   return api;
 }

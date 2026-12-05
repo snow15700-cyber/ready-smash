@@ -10,6 +10,8 @@ import { initSound, setSoundOn } from '../fishing/sound.js';
 import { TUNE as FISH_TUNE } from '../fishing/data.js';
 import { openSyncCal } from '../fishing/syncCal.js';
 import { hasVoice } from './sound.js';
+import { initAudio } from '../../audio.js';
+import { EMOTES } from '../../emotes.js';
 
 const params = new URLSearchParams(location.search);
 readUrl();
@@ -26,6 +28,9 @@ world.setNames(G.names.map((n, i) => (i === ME ? '나' : n)), G.names.map((n, i)
 G.auto = params.get('auto') === '1';
 G.preview = params.get('roulette') === '1'; // 🎰 룰렛 미리 보기: 사장님들도 아무거나 투표 (혼자 시안에서 룰렛을 보려고)
 window.__bigfish = { G, TUNE, world };
+// 😀 내 감정표현 4칸 (📸 기념사진 포즈): 시안은 기본 4개 · 주소 ?emote=v,heart,dance,angler (계정 연결 때 옷장 4칸으로)
+if (params.get('emote')) G.mySlots = params.get('emote').split(',').map((k) => k.trim().replace(/^emote_/, '')).filter((k) => EMOTES[k]).slice(0, 4);
+if (!G.mySlots.length) G.mySlots = ['v'];
 
 const hud = document.getElementById('hud'), hg = hud.getContext('2d');
 function resize() {
@@ -41,7 +46,7 @@ let seed = params.get('seed') ? +params.get('seed') >>> 0 : null;
 // 몇 막부터 (시안 테스트용, 사용자 12/5): 시작 창의 1막·2막·3막 단추 · 주소 ?act=2
 let from = Math.min(2, Math.max(0, (+params.get('act') || 1) - 1));
 function begin(sameSeed = false) {
-  initSound(); setSoundOn(FISH_TUNE.sound);
+  initSound(); setSoundOn(FISH_TUNE.sound); initAudio(); // initAudio = 감정표현 효과음(📸)
   const s = sameSeed && G.run ? G.run.seed : seed ?? ((Math.random() * 1e9) >>> 0);
   seed = null; // 주소의 씨앗은 첫 판만
   world.dressBosses(s); G.start(s, from);
@@ -71,6 +76,7 @@ function showResult() {
     $('polCap').textContent = `${REWARDS[last]}${cm(last)}!`;
     $('polCap2').textContent = `${d.getMonth() + 1}/${d.getDate()} · ${G.names.map((n, i) => (i === ME ? '나' : n)).join(' · ')}`;
     $('polCap3').textContent = r.caught.length > 1 ? `그 전에 잡은 것: ${r.caught.slice(0, -1).map((a) => REWARDS[a] + cm(a)).join(' · ')}` : '';
+    pol.dataset.cap = $('polCap').textContent; pol.dataset.cap2 = $('polCap2').textContent; pol.dataset.cap3 = $('polCap3').textContent;
     pol.classList.remove('hide'); pol.style.animation = 'none'; void pol.offsetWidth; pol.style.animation = '';
   } else pol.classList.add('hide');
   $('rStats').innerHTML = `
@@ -80,6 +86,32 @@ function showResult() {
     <div class="seed">씨앗 ${r.seed} (같은 씨앗 = 같은 순서)</div>`;
   $('result').classList.remove('hide');
 }
+// 💾 폴라로이드 통째 저장 (사용자 확정 12/5): 하얀 테두리 + 손글씨까지 한 장(png) — 휴대폰은 공유 창(갤러리 저장·카톡), PC는 내려받기
+async function savePolaroid() {
+  const pol = $('polaroid'), img = $('polImg'); if (!img.src) return;
+  await document.fonts.load('700 40px Gaegu').catch(() => {});
+  const W = 800, P = 40, S = W - P * 2, c = document.createElement('canvas'), x = c.getContext('2d');
+  const lines = [[pol.dataset.cap, 58, '#2a2f3a'], [pol.dataset.cap2, 34, '#5b6475'], [pol.dataset.cap3, 28, '#8a91a0']].filter((l) => l[0]);
+  c.width = W; c.height = P + S + 26 + lines.reduce((a, l) => a + l[1] * 1.25, 0) + 30;
+  x.fillStyle = '#fbfaf5'; x.fillRect(0, 0, W, c.height);
+  x.filter = 'saturate(1.08) contrast(1.04) sepia(.08)'; x.drawImage(img, P, P, S, S); x.filter = 'none';
+  x.textAlign = 'center'; x.textBaseline = 'top';
+  let y = P + S + 26;
+  for (const [t, sz, col] of lines) { x.font = `700 ${sz}px Gaegu, Jua, sans-serif`; x.fillStyle = col; x.fillText(t, W / 2, y, W - P * 2); y += sz * 1.25; }
+  const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+  const d = new Date(), name = `대어잡이_${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}_${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}.png`;
+  const file = new File([blob], name, { type: 'image/png' });
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: '대어잡이 기념사진' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+$('polSave').addEventListener('click', savePolaroid);
+// 📸 포즈 고르기 단추 (기념사진, 내 감정표현 4칸) — 키보드 1~4
+function buildPose() {
+  $('posePick').innerHTML = G.mySlots.map((k, i) => `<button type="button" data-k="${k}"><span class="emo">${EMOTES[k].emo || '😀'}</span>${EMOTES[k].name}<kbd>${i + 1}</kbd></button>`).join('');
+  for (const b of document.querySelectorAll('#posePick button')) { b.addEventListener('pointerdown', (e) => e.stopPropagation()); b.addEventListener('click', () => G.photoPick(b.dataset.k)); }
+}
+buildPose();
+function syncPose() { const C = G.cine; $('posePick').classList.toggle('hide', !(G.mode === 'cine' && C?.kind === 'photo' && C.ph.open && C.ph.tp == null)); }
 // 🎰 투표 단추 (내 칸 아래) — 키보드: ← 또는 1 = 돌아가기 · → 또는 2 = 더 깊이
 for (const b of document.querySelectorAll('#vote button')) {
   b.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -107,6 +139,7 @@ function syncVote() {
 // ── 조작: 스페이스 · 클릭/터치
 addEventListener('keydown', (e) => {
   if (e.target.closest?.('input')) return;
+  if (G.mode === 'cine' && G.cine?.kind === 'photo' && G.cine.ph.open && /^[1-4]$/.test(e.key) && G.mySlots[+e.key - 1]) return G.photoPick(G.mySlots[+e.key - 1]);
   if (G.mode === 'vote') {
     if (e.code === 'ArrowLeft' || e.key === '1') G.castVote('back');
     if (e.code === 'ArrowRight' || e.key === '2') G.castVote('go');
@@ -135,7 +168,7 @@ renderer.setAnimationLoop((ms) => {
   const rdt = Math.min(0.05, (ms - last) / 1000); last = ms;
   const dt = G.frame(rdt);
   if (G.mode === 'result' && $('result').classList.contains('hide')) showResult();
-  syncVote(); syncSkip();
+  syncVote(); syncSkip(); syncPose();
   const live = G.mode === 'play' && G.R && !G.R.done;
   world.update(dt, { depth: G.R ? (G.R.depth * 3) / G.R.need : 0, pulse: G.R?.pulse ?? 0, accent: G.R?.accent, hype: G.R?.hypeV ?? 0, mist: G.R?.fogV ?? 0, beat: live ? G.R.lastBeat : null });
   world.render(innerWidth, innerHeight);

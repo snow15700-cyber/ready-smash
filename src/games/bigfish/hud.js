@@ -211,13 +211,18 @@ function drawVote(g, W, H, G, lw, u, cx) {
 const CINE_TXT = {
   out: [[0, '⛵ 출항!', '선착장을 떠나 깊은 바다로'], [2.2, '🌊 초대어를 찾아서…', '']],
   home: [[0, '🏠 선착장으로 돌아가요', ''], [2.4, '🎉 무사히 도착!', '']],
-  photo: [[0, '📸 다 같이 기념사진!', '물고기를 번쩍 들어요'], [1.4, '하나…', ''], [2.0, '둘…', ''], [2.6, '찰칵!', '']],
 };
 function drawCine(g, W, H, G) {
   const C = G.cine, t = performance.now() / 1000 - C.t0, u = Math.min(W, H * 1.4) / 900;
   const bar = H * 0.09 * Math.min(1, t / 0.4, (C.dur - t) / 0.4 + 0.3);
   g.fillStyle = 'rgba(8,16,30,.85)'; g.fillRect(0, 0, W, bar); g.fillRect(0, H - bar, W, bar);
   let lines = CINE_TXT[C.kind];
+  if (C.kind === 'photo') { // 📸 선착장으로 → 포즈 고르기(남은 초) → 하나·둘·찰칵
+    const P = C.ph, X = G.PH;
+    lines = [[0, '📸 다 같이 기념사진!', '선착장에 내려서 찰칵']];
+    if (P.tp == null && t >= X.hop) lines.push([X.hop, '포즈를 골라요!', `${Math.max(1, Math.ceil(X.hop + X.pick - t))}초 · 아래에서 골라요`]);
+    if (P.tp != null) lines.push([P.tp, '하나…', ''], [P.tp + X.snap * 0.4, '둘…', ''], [P.tp + X.snap, '찰칵!', '']);
+  }
   if (C.kind === 'deeper') lines = [[0, '🐟 고마워, 잘 가!', '잡은 물고기는 바다로 — 보상은 그대로 걸고'], [2.6, `🌊 더 깊은 바다로… ${C.next + 1}막`, `${REWARDS[C.next]}을 찾아서`]];
   const cur = lines.filter((l) => t >= l[0]).pop();
   if (cur) {
@@ -230,6 +235,6 @@ function drawCine(g, W, H, G) {
   g.font = UI(600, 14 * u); g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(255,255,255,.7)';
   g.fillText('화면을 누르면 건너뛰기 ▶▶', W - 20 * u, H - bar / 2);
   let fade = Math.max(0, 1 - t / 0.35, 1 - (C.dur - t) / 0.35);
-  if (C.kind === 'photo' && t >= 2.6) fade = Math.max(fade, 1 - (t - 2.6) / 0.45); // 📸 찰칵 번쩍
+  if (C.kind === 'photo' && C.ph.snapT != null) fade = Math.max(fade, 1 - (t - C.ph.snapT) / 0.45); // 📸 찰칵 번쩍
   if (fade > 0) { g.fillStyle = `rgba(240,248,255,${fade * 0.9})`; g.fillRect(0, 0, W, H); }
 }

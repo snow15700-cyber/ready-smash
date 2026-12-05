@@ -11,6 +11,7 @@ import { earnBonus, makeTutorial, rouletteStop, scheduler } from './schedule.js'
 import { audioCtx, audioLag, clockOff, initSound, snd, tone } from '../fishing/sound.js';
 import { makeSong, playBeat, playMelody } from '../fishing/rhythm.js';
 import { rng } from '../../util.js';
+import { EMOTE_LIST } from '../../items.js';
 import { BIG_FISH } from './models.js';
 import { engine, shipHorn, shutter, bangHit, bangHold, buildUp, splat, hypeBeat, hypeUp, counterBlock, counterFail, counterTick, countTick, initVoice, lineSnap, reelOut, rouletteTick, sayCount, tenseBeat } from './sound.js';
 
@@ -37,8 +38,10 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
   }
   // 🎬 이어지는 장면 (사용자 12/5, bigfish.md 2f): 출항 → (막) → 방생 + 더 깊이 → (막) … → 선착장으로 돌아감. TUNE.cine 0이면 바로
   //  화면을 누르면 건너뜀(시안 — 온라인에선 사람 모두 누르면, 연습 건너뛰기와 같게)
-  const CINE = { out: 4.4, deeper: 5.4, home: 4.6, photo: 4.4 }; // photo = 📸 기념사진 (귀항 뒤, 잡은 게 있을 때만)
-  const SNAP_T = 2.6; // 📸 찰칵 하는 때(초)
+  const CINE = { out: 4.4, deeper: 5.4, home: 4.6, photo: 99 }; // photo = 📸 기념사진 (귀항 뒤, 잡은 게 있을 때만) — 길이는 포즈를 고른 뒤 정해짐
+  // 📸 시간표(초, 장면 시작부터): 선착장으로 폴짝(HOP) → 포즈 고르기(PICK초, 안 고르면 내 4칸 중 랜덤) → 고르면 하나·둘·찰칵(SNAP초 뒤) → 잠깐 보여 줌(AFTER)
+  const PH = { hop: 1.5, pick: 5, snap: 1.6, after: 1.4 };
+  const BOSS_POSES = EMOTE_LIST.filter((e) => e.grade === 'common' && e.key !== 'paddleUp').map((e) => e.key); // 사장님 = 일반 포즈 랜덤(사용자 12/5, 탁구채 번쩍은 뺌)
   function cine(kind, then, info = {}) {
     if (!(kind === 'photo' ? TUNE.photo : TUNE.cine)) return then();
     G.mode = 'cine'; G.msgs.length = 0; G.vote = null;
@@ -46,19 +49,37 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     world.cine(kind, CINE[kind]);
     for (let i = 0; i < 3; i++) world.strain(i, false);
     if (kind === 'deeper') world.onRelease = () => { snd.splash(1); snd.win(false); };
-    if (kind === 'photo') return;
+    if (kind === 'photo') { G.cine.ph = { open: false, tp: null, mine: null, snapT: null }; return; }
     shipHorn(kind === 'deeper' ? 2.7 : 0.4);
     if (kind !== 'home') engine(kind === 'out' ? 0.9 : 2.6, CINE[kind]);
   }
   function endCine() {
     const C = G.cine; if (!C) return;
-    if (C.kind === 'photo' && !G.photo) takePhoto(); // 건너뛰어도 사진은 찍음
+    if (C.kind === 'photo' && !G.photo) { // 건너뛰어도 사진은 찍음: 포즈를 (안 골랐으면 랜덤으로) 정하고 찰칵 순간으로 시간을 당김
+      photoPick(null);
+      const sh = Math.max(0, C.ph.tp + PH.snap - (nowS() - C.t0)); C.t0 -= sh; world.cineShift(sh);
+      takePhoto();
+    }
     G.cine = null; world.cine(null); C.then();
   }
   // 📸 찰칵 — 사진(정사각형 jpeg 주소)을 G.photo에 → 결과 창의 폴라로이드
-  function takePhoto() { G.photo = world.snap(innerWidth, innerHeight); G.cine && (G.cine.snapped = true); shutter(); }
+  function takePhoto() { const C = G.cine; G.photo = world.snap(innerWidth, innerHeight); if (C) { C.snapped = true; C.ph.snapT = nowS() - C.t0; C.dur = C.ph.snapT + PH.after; } shutter(); }
+  // 📸 포즈 고르기 (나): id = 감정표현 이름(emotes.js) · 안 고르면 내 4칸 중 랜덤. 사장님 둘은 일반 포즈 랜덤(서로 다르게, 씨앗으로)
+  function photoPick(id) {
+    const C = G.cine; if (!C || C.kind !== 'photo' || C.ph.tp != null) return;
+    const t = Math.max(PH.hop, nowS() - C.t0), slots = G.mySlots.filter(Boolean);
+    const r = rng((G.run.seed ^ 0xf070) >>> 0);
+    id ||= slots[Math.floor(r() * slots.length)] || 'v';
+    C.ph.tp = t; C.ph.mine = id; snd.tok();
+    world.photoEmote(me, id, t, true);
+    const pool = [...BOSS_POSES];
+    for (let i = 0; i < 3; i++) if (i !== me) { const k = pool.splice(Math.floor(r() * pool.length), 1)[0]; world.photoEmote(i, k, t + 0.1 + r() * 0.3); }
+  }
   // 돌아가기(들고 돌아감 · 3막까지 다 잡음): 귀항 → 📸 기념사진 → 결과
   const goHome = (outcome) => cine('home', () => cine('photo', () => finish({ outcome })));
+  G.photoPick = photoPick; G.PH = PH;
+  // 내 감정표현 4칸 (시안: 계정 연결 전이라 기본 4개 · 주소 ?emote=v,heart,dance,angler) — 온라인 연결 때 옷장 4칸으로
+  G.mySlots = ['v', 'gyaru', 'dance', 'angler'];
   function skipCine() { if (G.mode === 'cine') { snd.tok(); endCine(); } }
   // 🔥 열기 0 → 1: 물고기가 가까워질수록(한 방 성공마다) — 마지막 한 방 직전 = 1. 음악 겹·효과음·화면·3D 연출이 모두 이것을 따름 (TUNE.hype 0 = 끔)
   const hypeOf = (R) => (!TUNE.hype || R.tut ? 0 : R.need > 1 ? Math.min(1, R.depth / (R.need - 1)) : 1);
@@ -362,7 +383,13 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     for (const m of G.msgs) m.t += rdt;
     G.msgs = G.msgs.filter((m) => m.t < m.life);
     if (G.mode === 'vote' || G.mode === 'roulette') { tickVote(); return rdt; }
-    if (G.mode === 'cine') { const C = G.cine; if (C.kind === 'photo' && !C.snapped && nowS() - C.t0 >= SNAP_T) takePhoto(); if (nowS() - C.t0 >= C.dur) endCine(); return rdt; }
+    if (G.mode === 'cine') {
+      const C = G.cine, ct = nowS() - C.t0;
+      if (C.kind === 'photo' && !C.snapped) {
+        if (!C.ph.open && ct >= PH.hop) C.ph.open = true;
+        if (C.ph.tp == null && (ct >= PH.hop + PH.pick || (G.auto && ct >= PH.hop + 0.5))) photoPick(null);
+        if (C.ph.tp != null && ct >= C.ph.tp + PH.snap) takePhoto();
+      } if (nowS() - C.t0 >= C.dur) endCine(); return rdt; }
     const R = G.R;
     if (!R || G.mode !== 'play') return rdt;
     const S = R.sch, rt = rtNow();
