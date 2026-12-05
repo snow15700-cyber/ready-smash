@@ -54,7 +54,7 @@ export function makeWorld(renderer, { me = 1 } = {}) {
     const line = makeLine(); scene.add(line.line);
     const bob = makeBobber(); scene.add(bob);
     const cam = new THREE.PerspectiveCamera(46, 0.6, 0.1, 600);
-    return { i, x, ch, rod, line, bob, cam, bend: 0.3, kick: 0, wob: 0, tug: 0, dip: 0, pitchV: 0, pitch: -0.7, shake: 0 };
+    return { i, x, ch, squash: 0, rod, line, bob, cam, bend: 0.3, kick: 0, wob: 0, tug: 0, dip: 0, pitchV: 0, pitch: -0.7, shake: 0 };
   });
 
   // ── 초대어: 물 위 그림자(물고기 모양 그림) + 솟구칠 때 쓰는 진짜 모형
@@ -73,11 +73,21 @@ export function makeWorld(renderer, { me = 1 } = {}) {
     if (fish) scene.remove(fish);
     fish = makeBigFish(id); fish.userData.id = id; fish.scale.setScalar(fish.userData.size); fish.visible = false; scene.add(fish);
     shK = fish.userData.size / 2.5;
+    F.land = null; F.jump = null; for (const L of lanes) L.squash = 0;
+    makeBabies(id);
   }
-  setFish('tuna');
-  const F = { x: LANE_X[1], to: LANE_X[1], z: BOB_Z + 1.4, vx: 0, jump: null, face: 1 };
+  const F = { x: LANE_X[1], to: LANE_X[1], z: BOB_Z + 1.4, vx: 0, jump: null, land: null, face: 1 };
+  // 🐟 새끼 물고기 떼 (3막 반격, 2c): 그 막 물고기를 작게 — 예고 때 칸마다 물속에서 다가와 반격 박에 난간으로 뛰어듦 → 막으면 튕겨 풍덩 · 뚫리면 갑판에 떨어져 파닥
+  const BABY_N = 9, babies = [];
+  let swarm = null;
+  function makeBabies(id) {
+    for (const b of babies) scene.remove(b.m);
+    babies.length = 0;
+    for (let k = 0; k < BABY_N; k++) { const m = makeBigFish(id); m.scale.setScalar(m.userData.size * 0.2); m.visible = false; scene.add(m); babies.push({ m, lane: k % 3, dx: ((k / 3) | 0) - 1 + (Math.sin(k * 7.3) * 0.3), dz: Math.cos(k * 3.1) * 0.8, dl: (Math.sin(k * 5.7) + 1) * 0.06 }); }
+  }
 
-  const tipW = new THREE.Vector3(), lineTo = new THREE.Vector3();
+  setFish('tuna');
+  const tipW = new THREE.Vector3(), lineTo = new THREE.Vector3(), tmp = new THREE.Vector3();
   let t = 0, depthK = 0, lastBeat = null, side = 1;
 
   // ── 매 프레임 (dt = 연출 시간 — 한 방 성공 때 잠깐 멈춤은 game.js가 dt를 줄여서)
@@ -112,6 +122,8 @@ export function makeWorld(renderer, { me = 1 } = {}) {
       // 캐릭터 (배 위 자리): 휘청(wob) = 좌우로 크게 흔들림 + 뒤로 기울어짐
       L.ch.group.position.set(L.x + Math.sin(t * 14) * L.wob * 0.12, DECK - 0.05, BOW_Z - Z0);
       L.ch.group.rotation.set(-L.wob * 0.25 - L.tug * 0.12, Math.PI, Math.sin(t * 12) * L.wob * 0.35);
+      // 깔림(마지막 한 방 '철퍼덕'): 납작 → 물고기가 내려가면 용수철처럼 쑥
+      L.ch.group.scale.set(1 + L.squash * 0.35, 1 - L.squash * 0.62, 1 + L.squash * 0.35);
       L.ch.body.position.y = -st.pulse * 0.025 * (1 + hy * 2.5); // 박자마다 무릎 까딱 (열기가 오를수록 크게)
       L.ch.body.rotation.z = side * st.pulse * 0.06 * hy; // 열기: 좌우로 들썩
       // 낚싯대: 당기면 휨(tug) · 버티면 휙 들어 올림(kick)
@@ -146,19 +158,62 @@ export function makeWorld(renderer, { me = 1 } = {}) {
     // 가까워질수록 그림자가 크고 진하게
     const near = st.hype || 0;
     shadow.scale.set(F.face * shK * (1 + near * 0.6), shK * (1 + near * 0.6), 1); shadow.rotation.z = Math.sin(t * (3 + near * 3)) * (0.08 + near * 0.06);
-    shadow.material.opacity = F.jump ? 0.08 : 0.3 + near * 0.22;
-    // 한 방 성공: 물 밖으로 솟구쳤다가 풍덩
+    shadow.material.opacity = F.jump || F.land ? 0.08 : 0.3 + near * 0.22;
+    // 한 방 성공 (2c, 대원칙 3 '준비 → 멈춤 → 돌아오기'): '!' 4박 동안 그 칸 찌 둘레에 거품이 점점(brew) → 쾅 솟구침(game.js가 잠깐 멈춤) → 풍덩
+    //  마지막 한 방 = 배 위로 날아와 그 칸 사람을 깔고 '철퍼덕' + 파닥파닥 (막이 끝날 때까지)
     if (F.jump) {
       const J = F.jump; J.t += dt;
-      const kk = J.t / J.dur;
-      fish.visible = kk < 1;
-      if (kk < 1) {
-        fish.position.set(J.x - 1.1 + kk * 0.6, waterY(J.x, JZ, t) - 0.5 + Math.sin(kk * Math.PI) * J.h, JZ);
-        fish.rotation.set(0, 0.35, (0.5 - kk) * 2.2); // 옆모습(머리 = 날아가는 쪽)으로 솟구쳤다가 머리부터 풍덩
-        if (fish.userData.anim) fish.userData.anim(t);
+      const kk = Math.min(1, J.t / J.dur), wy = waterY(J.x, JZ, t);
+      fish.visible = true;
+      if (!J.last) {
+        fish.position.set(J.x - 0.9 + kk * 0.6, wy - 0.5 + Math.sin(kk * Math.PI) * J.h, JZ);
+        fish.rotation.set(0, 0.35, (0.5 - kk) * 2.2); // 옆모습으로 솟구쳤다가 머리부터 풍덩
+        if (!J.down && kk > 0.82) { J.down = true; splash.burst(J.x - 0.4, wy, JZ, 26, 1.8); }
+        if (kk >= 1) { F.jump = null; fish.visible = false; }
+      } else { // 배 위로: 물 → 높이 → 그 사람 머리 위
+        const L = lanes[J.lane]; tmp.set(L.x, DECK + 0.62, BOW_Z - Z0 - 0.05); holder.localToWorld(tmp);
+        const e = kk < 0.5 ? kk * 2 * 0.55 : 0.55 + (kk - 0.5) * 2 * 0.45;
+        fish.position.set(J.x - 0.6 + (tmp.x - J.x + 0.6) * e, wy - 0.5 + (tmp.y - wy + 0.5) * e + Math.sin(e * Math.PI) * J.h, JZ + (tmp.z - JZ) * e);
+        fish.rotation.set(e * 0.45, 0.35, (0.5 - e) * 2.4 + e * 0.25);
+        if (kk >= 1) { F.jump = null; F.land = { lane: J.lane, t: 0 }; L.squash = 1; L.wob = 0.6; L.shake = 14; for (const M of lanes) M.shake = Math.max(M.shake, 8); splash.burst(tmp.x, tmp.y - 0.4, tmp.z, 24, 1.2); api.onSplat?.(); }
       }
-      if (!J.down && kk > 0.82) { J.down = true; splash.burst(J.x - 0.5, waterY(J.x, JZ, t), JZ, 26, 1.8); }
-      if (kk >= 1) F.jump = null;
+      fish.userData.anim?.(t);
+    }
+    if (F.land) { // 깔고 누운 채 파닥 (조금씩 통통)
+      const Ld = F.land, L = lanes[Ld.lane]; Ld.t += dt;
+      const flop = Math.max(0.25, 1 - Ld.t * 0.35), hop = Math.abs(Math.sin(Ld.t * 9)) * 0.12 * flop;
+      tmp.set(L.x, DECK + 0.62 - 0.12 + hop, BOW_Z - Z0 - 0.05); holder.localToWorld(tmp);
+      fish.position.copy(tmp); fish.rotation.set(0.45 + Math.sin(Ld.t * 14) * 0.18 * flop, 0.35, 0.25 + Math.sin(Ld.t * 11) * 0.25 * flop); // 살짝 기울어 옆모습(얼굴)이 보이게
+      fish.visible = true; fish.userData.anim?.(t * 1.6);
+      L.squash = 0.85 + Math.sin(Ld.t * 18) * 0.08 * flop;
+    }
+    for (const L of lanes) if (!F.land || F.land.lane !== L.i) L.squash = Math.max(0, L.squash - dt * 4);
+    // '!' 4박 거품
+    if (F.brew) { const B = F.brew; B.t -= dt; if (B.t <= 0) F.brew = null; else if (Math.random() < dt * (6 + B.k * 10)) splash.burst(LANE_X[B.lane] + (Math.random() - 0.5) * 0.8, waterY(LANE_X[B.lane], JZ, t), JZ + (Math.random() - 0.5) * 0.6, 2 + B.k, 0.25 + B.k * 0.12); }
+    // 새끼 떼
+    if (swarm) {
+      const W = swarm; W.t += dt;
+      for (const b of babies) {
+        const L = lanes[b.lane], x0 = L.x + b.dx * 0.7, wy = waterY(x0, BOB_Z, t);
+        const rail = BOW_Z + 0.45, tHit = W.dur - b.dl, leap = Math.min(0.75, W.dur * 0.45); // 반격 박에 난간에 닿음
+        let p, rx = 0, ry = -Math.PI / 2 + (b.dx >= 0 ? 0.7 : -0.7); // 머리 = 배 쪽(−z), 옆모습이 보이게 비스듬히
+        if (!W.end || W.t < tHit) {
+          const k = W.t / tHit;
+          if (W.t < tHit - leap) { const k2 = (W.t) / Math.max(0.01, tHit - leap); p = [x0 + Math.sin(W.t * 6 + b.dz) * 0.06, wy - 0.16 + Math.sin(W.t * 9 + b.dx) * 0.05, BOB_Z + 1.9 + b.dz * 0.5 - k2 * (0.9 + b.dz * 0.5)]; rx = 0; } // 물 위를 헤엄쳐 다가옴(반쯤 잠김)
+          else { const k3 = Math.min(1, (W.t - (tHit - leap)) / leap); p = [x0, wy + Math.sin(k3 * Math.PI * 0.9) * 1.6 + k3 * 0.6, BOB_Z + 1.0 - k3 * (BOB_Z + 1.0 - rail)]; rx = -0.6 + k3 * 0.9; }
+          b.m.visible = k >= 0 && W.t > b.dl * 2;
+        } else if (W.blocked) { // 막음: 튕겨 나가 풍덩
+          const k = (W.t - tHit) / 0.7; p = [x0, wy + 1.4 + Math.sin(Math.min(1, k) * Math.PI) * 0.8 - k * 1.8, rail + k * 2.4]; rx = k * 4;
+          if (k >= 1 && b.m.visible) { b.m.visible = false; splash.burst(x0, wy, rail + 2.4, 6, 0.6); }
+        } else { // 뚫림: 갑판에 떨어져 파닥
+          const k = Math.min(1, (W.t - tHit) / 0.35);
+          tmp.set(x0, DECK + 0.15 + (1 - k) * 0.9 + Math.abs(Math.sin(W.t * 12)) * 0.08, BOW_Z - Z0 - 0.6 + b.dz * 0.3); holder.localToWorld(tmp);
+          p = [tmp.x, tmp.y, tmp.z]; rx = Math.PI / 2 + Math.sin(W.t * 15 + b.dx) * 0.4;
+          if (W.t - tHit > 1.6) b.m.visible = false;
+        }
+        b.m.position.set(...p); b.m.rotation.set(rx, ry, 0); b.m.userData.anim?.(t * 1.5);
+      }
+      if (W.end && W.t > W.dur + 1.8) { swarm = null; for (const b of babies) b.m.visible = false; }
     }
     splash.update(dt);
   }
@@ -191,7 +246,12 @@ export function makeWorld(renderer, { me = 1 } = {}) {
     strain(i, on) { lanes[i].strain = on; if (on) lanes[i].tug = 1; }, // 2막 줄 풀림: 꾹 누르는 동안 대가 활처럼 휨
     hold(i, perfect) { const L = lanes[i]; L.kick = perfect ? 1.2 : 0.9; L.tug = 0; splash.burst(L.x, waterY(L.x, BOB_Z, t), BOB_Z, perfect ? 10 : 5, 0.6); },
     wobble(i) { const L = lanes[i]; L.wob = 1; L.shake = 8; splash.burst(L.x + 0.9, waterY(L.x, BOW_Z + 1, t), BOW_Z + 1.3, 22, 1.3); },
-    jump(i, last = false) { F.jump = { x: LANE_X[i], t: 0, dur: last ? 1.4 : 1.1, h: last ? 3.4 : 2.5, down: false }; splash.burst(LANE_X[i] - 1.1, waterY(LANE_X[i], JZ, t), JZ, 30, 2); },
+    jump(i, last = false) { F.brew = null; F.land = null; F.jump = { x: LANE_X[i], lane: i, last, t: 0, dur: last ? 1.15 : 1.1, h: last ? 2.4 : 2.1, down: false }; fish.scale.setScalar(fish.userData.size * (last ? 0.62 : 0.8)); splash.burst(LANE_X[i] - 0.9, waterY(LANE_X[i], JZ, t), JZ, 30, 2); },
+    // '!' 하나·둘·셋·넷 (k = 0~3): 그 칸 찌 둘레에 거품이 점점 많이 (준비 동작)
+    brew(i, k) { F.brew = { lane: i, k, t: 1 }; splash.ring(LANE_X[i], waterY(LANE_X[i], JZ, t), JZ, 0.5 + k * 0.35); },
+    // 3막 반격: dur초 뒤(반격 박) 새끼 떼가 난간에 닿음 · swarmEnd(막음?) = 결과
+    swarm(dur) { swarm = { t: 0, dur, end: false, blocked: false }; for (const b of babies) b.m.visible = false; },
+    swarmEnd(blocked) { if (swarm) { swarm.end = true; swarm.blocked = blocked; } },
     setFish, fishPos: () => fish.position, fishShown: () => fish.visible, bobPos: (i) => lanes[i].bob.position,
   };
   return api;

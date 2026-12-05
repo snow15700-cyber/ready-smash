@@ -35,6 +35,14 @@ export function buildUp(k, when, spb, mode = 1) {
   noise(spb * 0.95, { type: 'bandpass', f: 600 + k * 500, f2: 900 + k * 700, q: 1.2, gain: 0.025 + k * 0.022, at });
 }
 
+// 마지막 한 방 '철퍼덕'(2c): 배 위로 떨어져 사람을 깖 — 묵직한 쿵 + 철썩 물 + 삐익 하고 눌리는 소리
+export function splat() {
+  tone(120, 40, 0.35, { gain: 0.7 });
+  noise(0.35, { type: 'lowpass', f: 1800, f2: 400, gain: 0.35 });
+  noise(0.12, { type: 'bandpass', f: 2600, q: 1.5, gain: 0.18, at: 0.02 });
+  tone(950, 320, 0.28, { type: 'square', gain: 0.05, at: 0.06 });
+}
+
 // 2막 줄 풀림: 꾹 누르는 동안 릴이 거꾸로 '지르르르' (dur초) — 딸깍 소리가 점점 빨라졌다가 + 줄 긁히는 쉬익
 export function reelOut(dur) {
   noise(dur, { type: 'bandpass', f: 2400, f2: 1400, q: 2, gain: 0.05 });

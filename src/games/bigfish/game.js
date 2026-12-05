@@ -12,7 +12,7 @@ import { audioCtx, audioLag, clockOff, initSound, snd, tone } from '../fishing/s
 import { makeSong, playBeat, playMelody } from '../fishing/rhythm.js';
 import { rng } from '../../util.js';
 import { BIG_FISH } from './models.js';
-import { bangHit, bangHold, buildUp, hypeBeat, hypeUp, counterBlock, counterFail, counterTick, countTick, initVoice, lineSnap, reelOut, rouletteTick, sayCount, tenseBeat } from './sound.js';
+import { bangHit, bangHold, buildUp, splat, hypeBeat, hypeUp, counterBlock, counterFail, counterTick, countTick, initVoice, lineSnap, reelOut, rouletteTick, sayCount, tenseBeat } from './sound.js';
 
 const nowS = () => performance.now() / 1000;
 const GRADES = ['common', 'rare', 'legend']; // 막마다 음악 분위기 (혼자 낚시 일반·희귀·전설 음악)
@@ -204,7 +204,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       R.hitstop = 0.14; R.flash = 1; fx.flash = 1; fx.col = '255,215,70';
       say(e.lane, '헉!', { size: 44, color: '#ffffff', y: 0.2, life: 1.1, rise: 10 });
       say(e.lane, last ? '수면이다!!' : `▲ ${depthLabel(R.depth, R.need)}`, { size: 34, color: '#ffd23a', y: 0.46, life: 1.3 });
-      if (last) { R.done = true; R.caught = true; R.endAt = rtNow() + 1.8; snd.win(true); }
+      if (last) { R.done = true; R.caught = true; R.endAt = rtNow() + 2.6; snd.win(true); world.onSplat = () => { splat(); say(e.lane, e.lane === me ? '깔렸다!!' : '사장님이 깔렸다!', { size: 34, color: '#ffffff', y: 0.2, life: 1.4, rise: 10 }); }; } // 배 위로 '철퍼덕' (world.jump last)
       else if (TUNE.hype) {
         hypeUp(hypeOf(R)); R.hypeFlash = 1;
         if (R.depth === R.need - 1) say(-1, '🔥 마지막 한 방!', { size: 46, color: '#ffb02e', y: 0.24, life: 1.6, rise: 0 });
@@ -220,6 +220,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
   function counterResult(grp) {
     const R = G.R, miss = grp.filter((x) => x.res === 'Miss').length;
     G.msgs = G.msgs.filter((m) => m.tag !== 'counter2');
+    world.swarmEnd(!miss);
     R.stats.counters = (R.stats.counters || 0) + 1;
     if (!miss) {
       counterBlock(); playMelody(R.song, grp[0].beat, true);
@@ -308,6 +309,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       R.accent = b >= 0 && b % 4 === 0;
       if (b < 0) { const k = b + R.C, left = R.C - 1 - k; say(-1, left === 0 ? '시작!' : String(left), { size: left === 0 ? 64 : 72, y: 0.3, life: S.spb * 0.95, rise: 0, tag: 'count' }); }
       const sp = spikeAt(b);
+      if (sp && !R.done) world.brew(sp.lane, b - sp.bang); // 그 칸 찌 둘레 거품이 점점 (준비 동작)
       if (sp && !R.done) say(R.evs.filter((e) => e.kind === 'spike' && e.bang === sp.bang).length > 1 ? -1 : sp.lane, ['하나', '둘', '셋', '넷'][b - sp.bang], { size: 58, y: 0.31, life: S.spb * 0.9, rise: 0, color: '#ffd23a', tag: 'count' }); // 여러 칸 동시 '!'(연습)면 가운데 크게
       for (const h of S.hints || []) if (h.beat === b && !R.hinted.has(h)) { R.hinted.add(h); say(h.lane, h.txt, { size: 26, color: '#8fe0ff', y: 0.77, life: S.spb * 4, rise: 0, tag: 'hint' }); }
       if (!R.done && b === S.total) { R.done = true; R.endAt = rt + 0.4; }
@@ -327,7 +329,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       if (R.done) continue;
       if (e.kind === 'counter') { // 반격 예고 (세 칸 모두 같은 때 — 한 번만 말함)
         R.laneFx[e.lane].flash = 0.8; R.laneFx[e.lane].col = '255,90,74'; world.tug(e.lane);
-        if (e.lane === 0) { world.fishTo(1); snd.alert(); say(-1, '⚠️ 반격!', { size: 60, color: '#ff6a5a', y: 0.24, life: S.spb * (e.beat - e.warn), rise: 0, tag: 'counter' }); say(-1, '다 같이 막아요!', { size: 24, y: 0.31, life: S.spb * (e.beat - e.warn), rise: 0, tag: 'counter2' }); }
+        if (e.lane === 0) { world.fishTo(1); snd.alert(); world.swarm(S.timeOf(e.beat) - S.timeOf(e.warn)); say(-1, '⚠️ 반격!', { size: 60, color: '#ff6a5a', y: 0.24, life: S.spb * (e.beat - e.warn), rise: 0, tag: 'counter' }); say(-1, '다 같이 막아요!', { size: 24, y: 0.31, life: S.spb * (e.beat - e.warn), rise: 0, tag: 'counter2' }); } // + 새끼 떼가 다가옴(world.swarm)
         continue;
       }
       world.fishTo(e.lane); world.tug(e.lane); snd.tok();
