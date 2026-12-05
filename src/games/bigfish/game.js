@@ -169,7 +169,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     if (e.kind === 'counter') { // 반격: 각자 칸 판정 → 세 칸 다 나오면 결과(counterResult)
       if (mine) R.stats[res[0]]++;
       earn(res, 1 / 3);
-      if (res === 'Miss') { world.wobble(e.lane); fx.flash = 0.7; fx.col = '255,90,74'; say(e.lane, '뚫렸다!', { color: '#ffb3a0', size: 30 }); }
+      if (res === 'Miss') { world.fail(e.lane, 'knock'); fx.flash = 0.7; fx.col = '255,90,74'; say(e.lane, '벌러덩!', { color: '#ffb3a0', size: 32 }); } // B급: 뒤로 벌러덩
       else { world.hold(e.lane, res === 'Perfect'); say(e.lane, res === 'Perfect' ? '막았다!' : '막음', { color: res === 'Perfect' ? '#ffd23a' : '#fff', size: res === 'Perfect' ? 30 : 24 }); }
       const grp = R.evs.filter((x) => x.kind === 'counter' && x.grp === e.grp);
       if (grp.every((x) => x.res) && !R.grpDone.has(e.grp)) { R.grpDone.add(e.grp); counterResult(grp); }
@@ -193,7 +193,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     R.stats.chances++;
     if (R.tut) { // 연습: 수심은 그대로, 말만
       if (res === 'Perfect') { world.jump(e.lane, false); bangHit(false); R.hitstop = 0.14; R.flash = 1; fx.flash = 1; fx.col = '255,215,70'; say(e.lane, '좋아요! 진짜에선 수심 ▲', { size: 30, color: '#ffd23a', y: 0.46, life: 1.4 }); }
-      else { (res === 'Good' ? bangHold : snd.miss)(); say(e.lane, res === 'Good' ? '아깝다! 다섯에 딱 (Perfect만)' : '다섯에 딱 눌러요!', { size: 22, color: '#c9d3e0', y: 0.46, life: 1.4 }); }
+      else { world.fail(e.lane, res === 'Good' ? 'hang' : 'fall'); if (res === 'Miss') snd.splash(1); (res === 'Good' ? bangHold : snd.miss)(); say(e.lane, res === 'Good' ? '아깝다! 다섯에 딱 (Perfect만)' : '다섯에 딱 눌러요!', { size: 22, color: '#c9d3e0', y: 0.46, life: 1.4 }); }
       return;
     }
     if (res === 'Perfect') {
@@ -212,8 +212,9 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       }
       return;
     }
-    if (res === 'Good') { R.stats.bangG++; bangHold(); say(e.lane, '버텼다… Perfect만 끌어올려요!', { size: 20, color: '#7fe3a0', y: 0.46, life: 1.3 }); }
-    else { R.stats.bangM++; snd.miss(); say(e.lane, '놓쳤다…', { size: 28, color: '#c9d3e0', y: 0.46, life: 1.1 }); }
+    // 실패 B급 (사용자 12/5): Good = 끌려가 난간에 대롱 · Miss = 바다에 풍덩
+    if (res === 'Good') { R.stats.bangG++; bangHold(); world.fail(e.lane, 'hang'); say(e.lane, '끌려갈 뻔! Perfect만 끌어올려요', { size: 20, color: '#7fe3a0', y: 0.46, life: 1.3 }); }
+    else { R.stats.bangM++; snd.miss(); snd.splash(1); world.fail(e.lane, 'fall'); say(e.lane, e.lane === me ? '풍덩! 빠졌다…' : '사장님 풍덩!', { size: 30, color: '#c9d3e0', y: 0.46, life: 1.6 }); }
   }
 
   // 반격 결과: 한 명이라도 놓치면 수심 한 칸 뒤로 (연습은 말만) · 다 막으면 멜로디 + '🛡️ 다 막았다!'

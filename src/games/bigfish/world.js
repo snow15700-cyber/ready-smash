@@ -87,6 +87,28 @@ export function makeWorld(renderer, { me = 1 } = {}) {
   }
 
   setFish('tuna');
+  // 😵 실패 B급 연출 (사용자 12/5 — 친구들이 놀릴 수 있게): 칸 L.fail = { kind, t }
+  //  'hang' = '!' Good: 바다로 끌려가 난간에 배를 걸치고 다리 버둥 · 'fall' = '!' Miss: 바다에 풍덩! 머리만 동동 → 배로 폴짝 · 'knock' = 반격 뚫림: 붕 떠서 뒤로 한 바퀴 → 어질어질
+  const FAIL_DUR = { hang: 1.4, fall: 2.1, knock: 1.6 };
+  function failPose(L, dt) {
+    const F_ = L.fail, g = L.ch.group, z0 = BOW_Z - Z0, y0 = DECK - 0.05; F_.t += dt;
+    const T = F_.t, D = FAIL_DUR[F_.kind];
+    if (T >= D) { L.fail = null; return; }
+    const back = T > D - 0.35 ? (T - (D - 0.35)) / 0.35 : 0; // 마지막 0.35초 = 돌아오기
+    if (F_.kind === 'hang') {
+      const k = Math.min(1, T / 0.18) * (1 - back);
+      g.position.set(L.x, y0 + k * 0.28, z0 + k * 0.42); g.rotation.set(k * 1.15, Math.PI, Math.sin(T * 18) * 0.12 * k);
+    } else if (F_.kind === 'knock') {
+      // 새끼 떼에 맞아 위로 붕 + 뒤로 한 바퀴 → 엉거주춤 뒤로 기운 채 어질어질 (난간 뒤로 숨지 않게 공중에서 보여 줌)
+      if (T < 0.7) { const k = T / 0.7; g.position.set(L.x, y0 + Math.sin(k * Math.PI) * 1.3, z0 - k * 0.25); g.rotation.set(-k * Math.PI * 2, Math.PI, 0); }
+      else { const k = (1 - back); g.position.set(L.x, y0, z0 - 0.25 * k); g.rotation.set(-0.45 * k, Math.PI + Math.sin(T * 9) * 0.35 * k, Math.sin(T * 7) * 0.25 * k); }
+    } else { // fall: 0~0.5 날아가 풍덩 · 물속 동동 · 마지막 0.6 배로 폴짝
+      const zw = z0 + 2.3, yw = waterY(L.x, Z0 + zw, t) - holder.position.y - 1.05; // 머리만 물 위로
+      if (T < 0.5) { const k = T / 0.5; g.position.set(L.x, y0 + Math.sin(k * Math.PI) * 0.9 + (yw - y0) * k, z0 + (zw - z0) * k); g.rotation.set(k * 2.4, Math.PI, 0); if (!F_.sp && k > 0.85) { F_.sp = 1; splash.burst(L.x, waterY(L.x, Z0 + zw, t), Z0 + zw, 34, 1.6); } }
+      else if (T < D - 0.6) { g.position.set(L.x + Math.sin(T * 3) * 0.05, yw + Math.sin(T * 7) * 0.06, zw); g.rotation.set(Math.sin(T * 5) * 0.15, Math.PI + Math.sin(T * 4) * 0.3, Math.sin(T * 6) * 0.15); if (Math.random() < dt * 4) splash.ring(L.x, waterY(L.x, Z0 + zw, t), Z0 + zw, 0.7); }
+      else { const k = (T - (D - 0.6)) / 0.6; g.position.set(L.x, yw + (y0 - yw) * k + Math.sin(k * Math.PI) * 1.2, zw + (z0 - zw) * k); g.rotation.set(-0.3 * Math.sin(k * Math.PI), Math.PI, 0); if (!F_.sp2) { F_.sp2 = 1; splash.burst(L.x, waterY(L.x, Z0 + zw, t), Z0 + zw, 16, 0.9); } }
+    }
+  }
   const tipW = new THREE.Vector3(), lineTo = new THREE.Vector3(), tmp = new THREE.Vector3();
   let t = 0, depthK = 0, lastBeat = null, side = 1;
 
@@ -112,22 +134,28 @@ export function makeWorld(renderer, { me = 1 } = {}) {
     }
     // 배: 물결을 반쯤만 따라감 (멀미 방지) · 누가 휘청이면 배도 살짝 흔들
     const wob = lanes.reduce((a, L) => a + L.wob, 0);
-    holder.position.y = waterY(0, Z0, t) * 0.55 - 0.05;
-    holder.rotation.z = (waterY(3, Z0, t) - waterY(-3, Z0, t)) * 0.02 + Math.sin(t * 9) * wob * 0.012;
-    holder.rotation.x = -(waterY(0, Z0 + 2, t) - waterY(0, Z0 - 2, t)) * 0.035;
+    // 멀미 줄임(사용자 12/5 '너무 요동'): 들썩 0.55 → 0.2배, 기울기 약 ⅓, 부드럽게 따라감
+    const by0 = waterY(0, Z0, t) * 0.2 - 0.05, rz = (waterY(3, Z0, t) - waterY(-3, Z0, t)) * 0.007, rx = -(waterY(0, Z0 + 2, t) - waterY(0, Z0 - 2, t)) * 0.012;
+    const sm = Math.min(1, dt * 3);
+    holder.position.y += (by0 - holder.position.y) * sm;
+    holder.rotation.z += (rz - holder.rotation.z) * sm; holder.rotation.x += (rx - holder.rotation.x) * sm;
+    holder.rotation.z += Math.sin(t * 9) * wob * 0.004;
     flag.rotation.y = Math.sin(t * (6 + hy * 8)) * (0.3 + hy * 0.25);
     radar.rotation.y += dt * 1.5;
     holder.updateMatrixWorld(true);
     for (const L of lanes) {
       // 캐릭터 (배 위 자리): 휘청(wob) = 좌우로 크게 흔들림 + 뒤로 기울어짐
-      L.ch.group.position.set(L.x + Math.sin(t * 14) * L.wob * 0.12, DECK - 0.05, BOW_Z - Z0);
-      L.ch.group.rotation.set(-L.wob * 0.25 - L.tug * 0.12, Math.PI, Math.sin(t * 12) * L.wob * 0.35);
+      // 휘청(놓침, wob 1 → 0): 바다 쪽으로 확 끌려가 앞으로 고꾸라질 뻔 → 팔다리 허우적하며 뒤로 버팀 (전보다 크게, 사용자 12/5)
+      const w = L.wob, lunge = w > 0.6 ? (1 - w) / 0.4 : w / 0.6; // 0 → 1(가장 앞) → 0
+      L.ch.group.position.set(L.x + Math.sin(t * 14) * w * 0.16, DECK - 0.05 + Math.abs(Math.sin(t * 16)) * w * 0.08, BOW_Z - Z0 + lunge * 0.22);
+      L.ch.group.rotation.set(lunge * 0.55 - (w > 0 ? Math.sin(t * 11) * w * 0.25 : 0) - L.tug * 0.12, Math.PI + Math.sin(t * 7) * w * 0.4, Math.sin(t * 12) * w * 0.5);
+      if (L.fail) failPose(L, dt);
       // 깔림(마지막 한 방 '철퍼덕'): 납작 → 물고기가 내려가면 용수철처럼 쑥
       L.ch.group.scale.set(1 + L.squash * 0.35, 1 - L.squash * 0.62, 1 + L.squash * 0.35);
       L.ch.body.position.y = -st.pulse * 0.025 * (1 + hy * 2.5); // 박자마다 무릎 까딱 (열기가 오를수록 크게)
       L.ch.body.rotation.z = side * st.pulse * 0.06 * hy; // 열기: 좌우로 들썩
       // 낚싯대: 당기면 휨(tug) · 버티면 휙 들어 올림(kick)
-      const want = -0.72 + L.kick * 0.55 - L.tug * 0.25;
+      const want = -0.72 + L.kick * 0.55 - L.tug * 0.25 - L.wob * 0.5; // 놓치면 대가 물 쪽으로 푹
       L.pitchV += ((want - L.pitch) * 140 - L.pitchV * 11) * dt; L.pitch += L.pitchV * dt;
       L.bend += ((0.3 + L.tug * 0.75 - L.kick * 0.2) - L.bend) * Math.min(1, dt * 12);
       L.rod.pose(L.pitch, clamp(L.bend, -0.3, 1.3), Math.sin(t * 13) * L.wob, 0);
@@ -245,6 +273,7 @@ export function makeWorld(renderer, { me = 1 } = {}) {
     tug(i) { lanes[i].tug = 1; splash.ring(lanes[i].x, waterY(lanes[i].x, BOB_Z, t), BOB_Z, 1.2); },
     strain(i, on) { lanes[i].strain = on; if (on) lanes[i].tug = 1; }, // 2막 줄 풀림: 꾹 누르는 동안 대가 활처럼 휨
     hold(i, perfect) { const L = lanes[i]; L.kick = perfect ? 1.2 : 0.9; L.tug = 0; splash.burst(L.x, waterY(L.x, BOB_Z, t), BOB_Z, perfect ? 10 : 5, 0.6); },
+    fail(i, kind) { const L = lanes[i]; L.fail = { kind, t: 0 }; L.wob = 0; L.shake = kind === 'fall' ? 12 : 8; },
     wobble(i) { const L = lanes[i]; L.wob = 1; L.shake = 8; splash.burst(L.x + 0.9, waterY(L.x, BOW_Z + 1, t), BOW_Z + 1.3, 22, 1.3); },
     jump(i, last = false) { F.brew = null; F.land = null; F.jump = { x: LANE_X[i], lane: i, last, t: 0, dur: last ? 1.15 : 1.1, h: last ? 2.4 : 2.1, down: false }; fish.scale.setScalar(fish.userData.size * (last ? 0.62 : 0.8)); splash.burst(LANE_X[i] - 0.9, waterY(LANE_X[i], JZ, t), JZ, 30, 2); },
     // '!' 하나·둘·셋·넷 (k = 0~3): 그 칸 찌 둘레에 거품이 점점 많이 (준비 동작)
