@@ -1,8 +1,11 @@
 // 로컬 가짜 서버: 서버 설정(VITE_SUPABASE_URL)이 없을 때(로컬 테스트·npm run check) src/account.js의 call()이 대신 부른다.
 // 브라우저 localStorage('smash-local-db')에 저장. ⚠️ 서버 SQL(supabase/NN_*.sql) 규칙을 바꾸면 여기도 같은 규칙으로.
 import { store, validPin, AI_HITS_PER_COIN, AI_DAY_MAX } from './account.js';
-import { ITEMS, ITEM, GRADES, GACHA_PRICE, PITY, poolOpen, forSale, EMOTE_SLOTS } from './items.js';
+import { BOSS_SETS, ITEMS, ITEM, GRADES, GACHA_PRICE, PITY, poolOpen, forSale, EMOTE_SLOTS } from './items.js';
 import { ACH, REWARD, GAG_PADDLES } from './achievements.js';
+// 업적과 같이 주는 아이템 (supabase/70 pingpong_ach_items와 같게): 🐋 대어잡이 막 클리어 = 사장님 옷 몸 + 머리
+const ACH_ITEMS = Object.fromEntries(BOSS_SETS.map((b) => [b.ach, ['body_' + b.outfit, 'head_' + b.hat]]));
+function achItems(p, id) { for (const it of ACH_ITEMS[id] || []) { p.owned ||= []; if (!p.owned.includes(it)) p.owned.push(it); } }
 import { breakAt, nowMs } from './breaks.js';
 import { koreaDay, missionsOf, MISSION_ALL, MISSION_COIN } from './missions.js';
 import { setOf, setAmount, setLabel } from './sets.js';
@@ -133,7 +136,7 @@ function localFish(fn, a, p, db, now) {
     };
     p.ach ||= {};
     const fresh = [];
-    for (const id of FISH_ACH) if (ok[id] && !p.ach[id]) { p.ach[id] = new Date(now).toISOString(); p.coins += REWARD[ACH[id].grade]; fresh.push({ id, coins: REWARD[ACH[id].grade] }); }
+    for (const id of FISH_ACH) if (ok[id] && !p.ach[id]) { p.ach[id] = new Date(now).toISOString(); p.coins += REWARD[ACH[id].grade]; achItems(p, id); fresh.push({ id, coins: REWARD[ACH[id].grade] }); }
     const { at, ...cast } = c;
     return { status: 'ok', caught: true, cast, q: c.kind === 'fish' ? q : null, coins: total, bonus: Math.min(brk, total), bonus_pct: brkPct, capped, day_coins: fishUsed(p), day_cap: MK.DAY_CAP, bagged, sold, bag: bagList(p), first, rec, best, big: c.kind === 'fish' && (c.s ?? c.cm) >= FR.BIG_CM, pieces, swap, new: fresh };
   }
@@ -682,7 +685,7 @@ export function localServer(fn, a) {
     db.cmTop ||= []; db.cmFame ||= []; // 54: TOP 10 · 명예의 전당 ({ course, pid | old, nick, tag, … })
     const cmGrant = (extra) => { // 53: 업적 (서버 pingpong__cm_ach)
       p.ach ||= {}; const fresh = [];
-      for (const id of [...extra, ...CM.cmSaveAch(sv)]) if (ACH[id] && !p.ach[id]) { p.ach[id] = new Date(now).toISOString(); p.coins = (p.coins || 0) + REWARD[ACH[id].grade]; fresh.push({ id, coins: REWARD[ACH[id].grade] }); }
+      for (const id of [...extra, ...CM.cmSaveAch(sv)]) if (ACH[id] && !p.ach[id]) { p.ach[id] = new Date(now).toISOString(); p.coins = (p.coins || 0) + REWARD[ACH[id].grade]; achItems(p, id); fresh.push({ id, coins: REWARD[ACH[id].grade] }); }
       return fresh;
     };
     if (!p) out = { status: 'no_session' };
@@ -963,6 +966,7 @@ export function localServer(fn, a) {
           if (p.ach[id] || !ACH[id]) continue;
           p.ach[id] = new Date(now).toISOString();
           p.coins = (p.coins || 0) + REWARD[ACH[id].grade];
+          achItems(p, id);
           fresh.push({ id, coins: REWARD[ACH[id].grade] });
         }
       };

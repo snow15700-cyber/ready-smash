@@ -83,7 +83,7 @@ export function renderTitles() {
       if (on) right = `<span class="t-on">${ic('check')} 달고 있음</span>`;
       else if (have) right = `<button class="small primary" data-title="${a.id}" ${titleBusy ? 'disabled' : ''}>달기</button>`;
       else right = a.gift ? `<span class="t-lock">${ic('lock')} <span class="t-gift">🎁 ${esc(a.gift)}</span></span>` // 이벤트 칭호: 코인 대신 선물
-        : `<span class="t-lock">${ic('lock')} <i class="coin-dot"></i> ${REWARD[a.grade]}${a.live ? '' : '<small>준비 중</small>'}</span>`;
+        : `<span class="t-lock">${ic('lock')} <i class="coin-dot"></i> ${REWARD[a.grade]}${a.prize ? ` <span class="t-gift">+ 🎁 ${esc(a.prize)}</span>` : ''}${a.live ? '' : '<small>준비 중</small>'}</span>`; // prize = 코인과 같이 주는 옷 (대어잡이)
       html += `<li class="ach${have ? ' got' : ''}${on ? ' on' : ''}"><div class="a-main">`
         + `<div class="a-name">${esc(a.name)} <span class="stars">${'★'.repeat(a.grade)}</span></div>`
         + `<div class="a-cond">${esc(a.cond)}</div>`

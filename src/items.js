@@ -66,6 +66,12 @@ export const DEFAULTS = { paddle: 'paddle_red', head: 'head_none', face: 'face_n
 const paddle = (id, name, grade, color, extra = {}) => ({ id, cat: 'paddle', name, grade, color, ...extra });
 // sound: 칠 때 나는 소리 종류 (audio.js의 HIT_SKINS). 없으면 기본 타구음
 const gag = (id, name, grade, model, sound) => ({ id, cat: 'paddle', name, grade, model, ...(sound ? { sound } : {}) });
+// 🐋 대어잡이 막 클리어 보상 (사장님 A·B·C 모습, achievements.js bf_act1~3 · supabase/70_bigfish_ach.sql)
+export const BOSS_SETS = [
+  { ach: 'bf_act1', outfit: 'boss_uncle', hat: 'boss_bandana', body: '횟집 런닝 앞치마', head: '물결 두건' },
+  { ach: 'bf_act2', outfit: 'boss_market', hat: 'boss_towel', body: '수산시장 고무 앞치마', head: '수건 머리띠' },
+  { ach: 'bf_act3', outfit: 'boss_sushi', hat: 'boss_hachi', body: '스시 장인 조리복', head: '꽈배기 머리띠' },
+];
 export const ITEMS = [
   paddle('paddle_red', '빨강 탁구채', 'default', '#e0333c'),
   paddle('paddle_blue', '파랑 탁구채', 'common', '#2f6fe0'),
@@ -107,9 +113,12 @@ export const ITEMS = [
   // 몸 (한 벌씩 통째로, 모양은 outfits.js). 기본 = 흰 몸
   { id: 'body_none', cat: 'body', name: '기본 (흰 몸)', grade: 'default' },
   ...OUTFITS.map((o) => ({ id: 'body_' + o.id, cat: 'body', name: o.name, grade: o.grade, outfit: o.id })),
+  // 🐋 대어잡이 사장님 옷 (bigfish.md 2d): 뽑기·구매 X(sale: false) — 막 클리어 업적(ach)을 깨면 몸 + 머리를 같이 받음 (사용자 12/5)
+  ...BOSS_SETS.map((b) => ({ id: 'body_' + b.outfit, cat: 'body', name: b.body, grade: 'rare', outfit: b.outfit, sale: false, ach: b.ach })),
   // 머리 (모양은 hats.js) · 얼굴 (그림은 faces.js, 얼굴에 직접 그리는 것만). 기본 = 없음
   { id: 'head_none', cat: 'head', name: '없음', grade: 'default' },
   ...HATS.map((h) => ({ id: 'head_' + h.id, cat: 'head', name: h.name, grade: h.grade, hat: h.id })),
+  ...BOSS_SETS.map((b) => ({ id: 'head_' + b.hat, cat: 'head', name: b.head, grade: 'rare', hat: b.hat, sale: false, ach: b.ach })),
   { id: 'face_none', cat: 'face', name: '없음', grade: 'default' },
   ...FACE_LIST.map((f) => ({ id: 'face_' + f.id, cat: 'face', name: f.name, grade: f.grade, face: f.id })),
   // 배경 (경기장 뽑기). arena = scene.js의 setArena / arenas.js의 ARENAS 이름. 방에서는 방장 것이 모두에게 보인다
