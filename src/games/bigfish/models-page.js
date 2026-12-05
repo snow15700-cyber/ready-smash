@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { makeModel } from '../fishing/models.js';
 import { BIG_FISH, makeBigFish } from './models.js';
+import { makeFishingBoat } from './boat.js';
 
 const params = new URLSearchParams(location.search);
 const fixedT = params.has('t') ? Number(params.get('t')) : null;
@@ -13,13 +14,13 @@ r.outputColorSpace = THREE.SRGBColorSpace;
 r.setScissorTest(true);
 
 const cells = [];
-function cell(m, label, cls, dist = 2.4, yaw = -0.55) {
+function cell(m, label, cls, dist = 2.4, yaw = -0.55, camAt = null, look = [0, 0.04, 0]) {
   const el = document.createElement('div'); el.className = 'cell ' + cls; el.innerHTML = `<span>${label}</span>`; grid.appendChild(el);
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight(0xffffff, 0x8fb4d0, 1.5));
   const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(1.5, 3, 4); scene.add(sun);
   const holder = new THREE.Group(); holder.add(m); scene.add(holder);
-  const cam = new THREE.PerspectiveCamera(30, 1, 0.05, 40); cam.position.set(0, dist * 0.28, dist); cam.lookAt(0, 0.04, 0);
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.05, 40); if (camAt) cam.position.set(...camAt); else cam.position.set(0, dist * 0.28, dist); cam.lookAt(...look);
   const c = { el, scene, holder, m, cam, yaw, drag: null };
   el.addEventListener('pointerdown', (e) => { c.drag = e.clientX; el.setPointerCapture(e.pointerId); });
   el.addEventListener('pointermove', (e) => { if (c.drag != null) { c.yaw += (e.clientX - c.drag) * 0.012; c.drag = e.clientX; } });
@@ -33,6 +34,12 @@ BIG_FISH.forEach((f, a) => {
   big.scale.setScalar(big.userData.size); big.position.x = -0.5; small.position.set(1.75, -0.2, 0.3); g.add(big, small);
   cell(g, `게임 속 크기 · 오른쪽 = 방어`, `a${a + 1} small`, 7.5, 0);
 });
+
+// 2b 배 한 척 (참고 그림처럼 비스듬히 위에서) — 사람 자리 = +z 난간 (게임에선 세 사람이 나란히)
+{
+  const g = new THREE.Group(), { boat } = makeFishingBoat(); g.add(boat);
+  cell(g, '🚢 배 한 척 (2b) · 세 사람이 앞쪽(+z) 난간에 나란히', 'boat', 0, 0.45, [10, 9, 13], [0.2, 0.9, 0]);
+}
 
 const wrap = canvas.parentElement;
 function frame(ms) {
