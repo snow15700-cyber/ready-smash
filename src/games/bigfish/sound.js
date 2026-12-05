@@ -33,6 +33,12 @@ export function bangHit(last) {
 export function bangHold() { tone(220, 200, 0.25, { type: 'triangle', gain: 0.18 }); tone(160, 120, 0.3, { type: 'sine', gain: 0.2 }); } // Good: 버텼지만 안 올라옴
 export function lineSnap() { tone(1800, 300, 0.12, { type: 'square', gain: 0.08 }); noise(0.5, { type: 'lowpass', f: 1500, f2: 200, gain: 0.25, at: 0.05 }); tone(330, 110, 0.9, { type: 'triangle', gain: 0.16, at: 0.15 }); }
 
+// 🎰 룰렛이 한 칸 넘어갈 때 '뚜' · 멈출 때 '딩!'
+export function rouletteTick(last) {
+  if (last) { tone(1047, 1047, 0.35, { type: 'triangle', gain: 0.2 }); tone(1568, 1568, 0.3, { type: 'sine', gain: 0.1, at: 0.02 }); }
+  else tone(880, 860, 0.05, { type: 'square', gain: 0.05 });
+}
+
 // ── 목소리 (speechSynthesis)
 let voice = null, ready = false;
 function pickVoice() {

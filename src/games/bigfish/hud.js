@@ -2,7 +2,7 @@
 //  칸마다: 기본 원 + 줄어드는 원(혼자 낚시와 같은 약속 — fishing/ring.js로 같이 그림) · 판정 · '!' · 하나·둘·셋·넷
 //  가운데 위: 수심계(300m → 200 → 100 → 수면) · 막·빠르기 · 곡 남은 시간
 import { TUNE, at } from './tune.js';
-import { DEPTHS } from './game.js';
+import { REWARDS, depthLabel } from './game.js';
 import { drawBaseRing, drawBurst, drawNoteRing, glass, outText, rr } from '../fishing/ring.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -97,9 +97,9 @@ export function drawHud(g, W, H, G, world) {
     const w = Math.min(300, W * 0.36), x = W / 2 - w / 2, y = 14;
     glass(g, x - 14, y, w + 28, 64, 18);
     g.font = UI(800, 13); g.fillStyle = 'rgba(255,255,255,.85)'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    const sp = S.acts[R.act];
-    g.fillText(`🐋 수심  ·  ${R.act + 1}막 ${sp.bpm} BPM`, W / 2, y + 15);
-    const n = Math.max(2, TUNE.need + 1), y2 = y + 42;
+    const bet = G.run?.caught.length ? `  ·  ${G.vote ? '잡은 것' : '걸어 둔'} ${G.run.caught.map((a) => REWARDS[a]).join(' ')}` : '';
+    g.fillText(`🐋 ${R.a + 1}막 ${REWARDS[R.a]}  ·  ${S.bpm} BPM${bet}`, W / 2, y + 15);
+    const n = R.need + 1, y2 = y + 42;
     g.fillStyle = 'rgba(255,255,255,.25)'; rr(g, x, y2 - 3, w, 6, 3); g.fill();
     const fill = clamp(R.depth / (n - 1), 0, 1);
     g.fillStyle = '#7fe3a0'; rr(g, x, y2 - 3, w * fill, 6, 3); g.fill();
@@ -107,16 +107,45 @@ export function drawHud(g, W, H, G, world) {
       const px = x + (w * i) / (n - 1), done = i <= R.depth;
       g.fillStyle = done ? '#7fe3a0' : 'rgba(255,255,255,.55)'; g.beginPath(); g.arc(px, y2, 6, 0, 7); g.fill();
       g.font = UI(700, 11); g.fillStyle = done ? '#fff' : 'rgba(255,255,255,.7)';
-      g.fillText(n === 4 ? DEPTHS[i] : i === n - 1 ? '수면' : `${(n - 1 - i) * 100}m`, px, y2 + 14);
+      g.fillText(depthLabel(i, R.need), px, y2 + 14);
     }
     g.font = UI(400, 18); g.fillText('🐟', x + w * fill, y2 - 14);
-    // 곡 남은 시간 (얇은 막대)
-    const end = S.timeOf(S.total), left = clamp(1 - rt / end, 0, 1);
+    // 막 남은 시간 (얇은 막대) — 투표 중엔 투표 남은 시간
+    const V = G.vote, end = S.timeOf(S.total), left = V ? (G.mode === 'vote' ? clamp((V.end - performance.now() / 1000) / TUNE.voteSec, 0, 1) : 0) : clamp(1 - rt / end, 0, 1);
     g.fillStyle = 'rgba(255,255,255,.18)'; rr(g, x - 14, y + 70, w + 28, 5, 2.5); g.fill();
     g.fillStyle = left < 0.15 ? '#ff7a6a' : 'rgba(255,255,255,.8)'; rr(g, x - 14, y + 70, (w + 28) * left, 5, 2.5); g.fill();
   }
+  if (G.vote) drawVote(g, W, H, G, lw, u, cx);
   // 안내 (처음 몇 박)
-  if (rt < S.timeOf(8) && rt > S.timeOf(-1)) {
+  else if (rt < S.timeOf(8) && rt > S.timeOf(-1)) {
     g.globalAlpha = 0.9; outText(g, '내 칸에 원이 오면 · 원이 닿을 때 스페이스(클릭)', W / 2, H - 92 * u - 14, 17 * u, '#fff', 5); g.globalAlpha = 1;
   }
+}
+
+// 🎰 투표·룰렛 (3-1장): 칸 위에 표(🌊 더 깊이 · 🎣 돌아가기 · … 아직), 룰렛이 도는 칸은 번쩍, 멈춘 칸은 금색 테두리
+function drawVote(g, W, H, G, lw, u, cx) {
+  const V = G.vote, now = performance.now() / 1000;
+  const sp = V.spin, k = sp ? Math.max(0, sp.k) : -1, on = sp ? sp.steps[k] : -1, stopped = V.decided?.lane ?? -1;
+  // 룰렛 불빛
+  for (let i = 0; i < 3; i++) {
+    if (i === on && !V.decided) { g.fillStyle = 'rgba(255,230,120,.28)'; g.fillRect(lw * i, 0, lw, H); g.lineWidth = 8; g.strokeStyle = '#ffe27a'; rr(g, lw * i + 8, 8, lw - 16, H - 16, 18); g.stroke(); }
+    if (i === stopped) { const p = 0.5 + 0.5 * Math.sin(now * 12); g.fillStyle = `rgba(255,215,70,${0.18 + p * 0.12})`; g.fillRect(lw * i, 0, lw, H); g.lineWidth = 10; g.strokeStyle = '#ffd23a'; rr(g, lw * i + 8, 8, lw - 16, H - 16, 18); g.stroke(); }
+  }
+  // 칸마다 표
+  for (let i = 0; i < 3; i++) {
+    const v = V.votes[i], cpu = i !== G.me && !V.fakePick[i] && !G.humans.includes(i);
+    const x = cx(i), y = H * 0.2;
+    g.fillStyle = cpu ? 'rgba(15,25,50,.35)' : v === 'go' ? 'rgba(60,140,230,.9)' : v === 'back' ? 'rgba(255,150,40,.92)' : 'rgba(15,25,50,.55)';
+    g.beginPath(); g.arc(x, y, 40 * u, 0, 7); g.fill();
+    g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.7)'; g.stroke();
+    outText(g, cpu ? '—' : v === 'go' ? '🌊' : v === 'back' ? '🎣' : '…', x, y + 2, (cpu ? 30 : 38) * u, '#fff', 4);
+    if (!cpu) outText(g, v === 'go' ? '더 깊이' : v === 'back' ? '돌아가기' : '고르는 중', x, y + 56 * u, 17 * u, '#fff', 4);
+    else outText(g, '투표 안 함', x, y + 56 * u, 14 * u, 'rgba(255,255,255,.75)', 4);
+  }
+  // 가운데 질문
+  if (G.mode === 'vote' && !V.decided) {
+    const left = Math.max(0, Math.ceil(V.end - now));
+    outText(g, `🎰 더 깊이 갈까? ${left}`, W / 2, H * 0.42, 34 * u, '#ffd23a', 6);
+    outText(g, '🌊 더 깊이 = 지금 잡은 것을 걸고 더 큰 물고기 · 실패하면 전부 잃어요', W / 2, H * 0.42 + 36 * u, 15 * u, '#fff', 4);
+  } else if (G.mode === 'roulette' && !V.decided) outText(g, '🎰 뚜루루루…', W / 2, H * 0.42, 34 * u, '#ffe27a', 6);
 }

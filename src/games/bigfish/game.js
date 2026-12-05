@@ -1,42 +1,55 @@
-// 🐋 대어잡이 한 판 (1단계 시안: 나 + CPU 2) — docs/dev/bigfish.md 3장
-//  시작 카운트 → 초대어가 순서표(schedule.js)대로 칸을 당김 → 그 칸에 타이밍 원 → 박자에 눌러 버티기
-//  가끔 사람 칸에 '!' + 긴장 4박(하나·둘·셋·넷) → 5박째 한 방(Perfect만 성공) → 수심 300 → 200 → 100 → 수면 = 잡음 / 곡 끝 = 줄 끊김
+// 🐋 대어잡이 한 판 (1단계 시안: 나 + CPU 2) — docs/dev/bigfish.md 3·3-1장
+//  막 = 따로 한 판(사용자 확정 12/5): 1막 → (잡으면) 🎰 투표 '들고 돌아가기 / 더 깊이' → 2막 → 투표 → 3막. 막 시간 안에 못 잡으면 걸어 둔 보상 전부 잃음.
+//  막 안: 시작 카운트 → 초대어가 순서표(schedule.js)대로 칸을 당김 → 그 칸에 타이밍 원 → 박자에 눌러 버티기
+//  가끔 사람 칸에 '!' + 긴장 4박(하나·둘·셋·넷) → 5박째 한 방(Perfect만) → 수심 한 칸 위로, need번 = 그 막 물고기를 잡음
 //  버티기 실수는 그 칸만 휘청, 랠리는 안 멈춤. 시계·박자 맞추기·음악은 혼자 낚시와 같음(fishing/sound.js·rhythm.js·syncCal.js 값)
 import { TUNE, at } from './tune.js';
-import { makeSchedule } from './schedule.js';
+import { makeSchedule, rouletteStop } from './schedule.js';
 import { audioCtx, audioLag, clockOff, initSound, snd, tone } from '../fishing/sound.js';
 import { makeSong, playBeat, playMelody } from '../fishing/rhythm.js';
 import { rng } from '../../util.js';
-import { bangHit, bangHold, countTick, initVoice, lineSnap, sayCount, tenseBeat } from './sound.js';
+import { bangHit, bangHold, countTick, initVoice, lineSnap, rouletteTick, sayCount, tenseBeat } from './sound.js';
 
 const nowS = () => performance.now() / 1000;
 const GRADES = ['common', 'rare', 'legend']; // 막마다 음악 분위기 (혼자 낚시 일반·희귀·전설 음악)
-export const DEPTHS = ['300m', '200m', '100m', '수면'];
-// 순서표를 바꾸는 값 — ⚙️에서 바꾸면 새 판으로 (나머지 원 크기·판정 폭 등은 바로 적용)
-export const SCHED_KEYS = ['bpm', 'songSec', 'pullEvery', 'spikeMin', 'spikeMax', 'afterSpike', 'cpuMiss', 'countIn'];
+// 막마다 잡는 물고기 = 보상 (이름·모습은 2단계 그림 때 정함 — 지금은 자리만)
+export const REWARDS = ['🐟 대어', '🐠 초대어', '🐋 전설급'];
+// 수심 글자: 한 방 need번 → need×100m부터 100m씩 → 수면
+export const depthLabel = (d, need) => (d >= need ? '수면' : `${(need - d) * 100}m`);
+// 순서표를 바꾸는 값 — ⚙️에서 바꾸면 그 막을 같은 씨앗으로 다시 (나머지 원 크기·판정 폭 등은 바로 적용)
+export const SCHED_KEYS = ['bpm', 'actSec', 'pullEvery', 'spikeMin', 'spikeMax', 'afterSpike', 'cpuMiss', 'countIn'];
 
 export function createGame({ world, me = 1, names = ['사장님', '나', '사장님'] }) {
-  const G = { mode: 'idle', R: null, me, names, msgs: [], pressFx: 0, auto: false };
+  // mode: idle · play(막 진행) · vote(투표) · roulette(룰렛 도는 중) · result(끝)
+  const G = { mode: 'idle', R: null, run: null, vote: null, me, names, msgs: [], pressFx: 0, auto: false, preview: false, humans: [me] };
   const say = (lane, txt, o = {}) => (o.tag && (G.msgs = G.msgs.filter((m) => m.tag !== o.tag)), G.msgs.push({ tag: o.tag, lane, txt, t: 0, life: o.life ?? 0.7, size: o.size ?? 30, color: o.color ?? '#fff', y: o.y ?? 0.34, rise: o.rise ?? 24 }));
 
+  // ── 한 판 시작 (1막부터)
   function start(seed = (Math.random() * 1e9) >>> 0) {
     initSound(); initVoice();
-    const sch = makeSchedule(seed, TUNE, { lanes: 3, humans: [me] });
+    G.run = { seed, caught: [], stats: { P: 0, G: 0, M: 0, chances: 0, bangP: 0, bangG: 0, bangM: 0 } };
+    G.result = null;
+    startAct(0);
+  }
+  // 막 a 시작 (같은 씨앗이면 같은 순서)
+  function startAct(a) {
+    const run = G.run, seed = run.seed;
+    const sch = makeSchedule(seed, TUNE, { act: a, lanes: 3, humans: G.humans });
     const C = Math.round(TUNE.countIn);
-    const rnd = rng(seed ^ 0x5eed);
-    const songs = GRADES.map((grade, a) => makeSong({ grade, bpm: sch.acts[a].bpm, genre: null }, rnd));
+    const song = makeSong({ grade: GRADES[a], bpm: sch.bpm, genre: null }, rng((seed ^ 0x5eed) + a));
     const R = {
-      seed, sch, C, songs, base: 0, aOff: 0, sched: -C, lastBeat: -C - 1, pulse: 0, accent: false, act: 0,
-      depth: 0, done: false, endAt: 0, hitstop: 0, flash: 0, said: new Set(),
+      a, sch, C, song, need: Math.max(1, Math.round(at('need', a))), base: 0, aOff: 0, sched: -C, lastBeat: -C - 1, pulse: 0, accent: false,
+      depth: 0, done: false, caught: false, endAt: 0, hitstop: 0, flash: 0, said: new Set(),
       evs: sch.events.map((e) => ({ ...e, t: sch.timeOf(e.beat), warnT: sch.timeOf(e.kind === 'spike' ? e.bang : e.beat - 1), res: null, at: 0, d: 0, warned: false })),
-      stats: { P: 0, G: 0, M: 0, chances: 0, bangP: 0, bangG: 0, bangM: 0 },
+      stats: run.stats,
       laneFx: [0, 1, 2].map(() => ({ flash: 0, col: '255,210,60' })),
     };
-    R.base = nowS() + 0.6 - sch.timeOf(-C);
+    R.base = nowS() + 1.4 - sch.timeOf(-C); // 막 이름을 잠깐 보여 준 뒤 카운트
     if (audioCtx()) R.aOff = clockOff();
-    G.R = R; G.mode = 'play'; G.msgs.length = 0;
+    G.R = R; G.mode = 'play'; G.vote = null; G.msgs.length = 0;
+    say(-1, `${a + 1}막 · ${REWARDS[a]}`, { size: 54, color: '#ffd23a', y: 0.3, life: 1.3, rise: 0 });
+    say(-1, `${sch.bpm} BPM · ${Math.round(sch.timeOf(sch.total))}초 · 한 방 ${R.need}번`, { size: 22, y: 0.39, life: 1.3, rise: 0 });
     world.fishTo(1);
-    return R;
   }
   const rtNow = () => nowS() - G.R.base;
   const spikeAt = (b) => G.R.evs.find((e) => e.kind === 'spike' && b >= e.bang && b < e.beat); // 긴장 4박 중인 '!'
@@ -47,10 +60,9 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     if (b < 0) { const k = b + R.C; countTick(k >= R.C - 1 ? 3 : 0, when); return; }
     if (b >= S.total) return;
     const sp = spikeAt(b);
-    if (sp) { tenseBeat(b - sp.bang, when, 60 / S.acts[S.actOf(b)].bpm); return; }
-    const a = S.actOf(b), A = S.acts[a];
+    if (sp) { tenseBeat(b - sp.bang, when, S.spb); return; }
     if (R.evs.some((e) => e.kind === 'spike' && e.beat === b)) { tone(150, 40, 0.3, { gain: 0.5, at: Math.max(0, when - audioCtx().currentTime) }); return; } // 한 방 박: 쿵 하나 (결과 소리는 누른 뒤)
-    playBeat(R.songs[a], b - A.start, when, A.spb, Math.min(3, a + Math.min(1, R.depth)));
+    playBeat(R.song, b, when, S.spb, Math.min(3, R.a + Math.min(1, R.depth)));
   }
 
   function press() {
@@ -66,7 +78,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
   }
 
   function resolve(e, res, d = 0) {
-    const R = G.R, mine = e.lane === me, S = R.sch;
+    const R = G.R, mine = e.lane === me;
     e.res = res; e.at = rtNow(); e.d = d;
     const fx = R.laneFx[e.lane];
     if (e.kind === 'pull') {
@@ -78,7 +90,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
         return;
       }
       world.hold(e.lane, res === 'Perfect');
-      playMelody(R.songs[e.act], e.beat - S.acts[e.act].start, res === 'Perfect'); // 누가 버티든 랠리가 멜로디가 됨
+      playMelody(R.song, e.beat, res === 'Perfect'); // 누가 버티든 랠리가 멜로디가 됨
       say(e.lane, res === 'Perfect' ? '영차!' : '영차', { color: res === 'Perfect' ? '#ffd23a' : '#ffffff', size: res === 'Perfect' ? 32 : 26 });
       return;
     }
@@ -87,16 +99,69 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     if (res === 'Perfect') {
       R.stats.bangP++;
       R.depth++;
-      const last = R.depth >= TUNE.need;
+      const last = R.depth >= R.need;
       world.jump(e.lane, last); bangHit(last);
       R.hitstop = 0.14; R.flash = 1; fx.flash = 1; fx.col = '255,215,70';
       say(e.lane, '헉!', { size: 44, color: '#ffffff', y: 0.2, life: 1.1, rise: 10 });
-      say(e.lane, last ? '수면이다!!' : `▲ ${DEPTHS[R.depth]}`, { size: 34, color: '#ffd23a', y: 0.46, life: 1.3 });
-      if (last) { R.done = true; R.endAt = rtNow() + 1.8; snd.win(true); }
+      say(e.lane, last ? '수면이다!!' : `▲ ${depthLabel(R.depth, R.need)}`, { size: 34, color: '#ffd23a', y: 0.46, life: 1.3 });
+      if (last) { R.done = true; R.caught = true; R.endAt = rtNow() + 1.8; snd.win(true); }
       return;
     }
     if (res === 'Good') { R.stats.bangG++; bangHold(); say(e.lane, '버텼다… Perfect만 끌어올려요!', { size: 20, color: '#7fe3a0', y: 0.46, life: 1.3 }); }
     else { R.stats.bangM++; snd.miss(); say(e.lane, '놓쳤다…', { size: 28, color: '#c9d3e0', y: 0.46, life: 1.1 }); }
+  }
+
+  // ── 막이 끝남: 잡았으면 투표(3막이면 끝) / 못 잡았으면 걸어 둔 보상 전부 잃음
+  function endAct() {
+    const R = G.R, run = G.run;
+    if (!R.caught) {
+      lineSnap();
+      return finish({ outcome: 'lost', lostAt: R.a, lost: [...run.caught] });
+    }
+    run.caught.push(R.a);
+    if (R.a >= 2) return finish({ outcome: 'all' });
+    startVote();
+  }
+  function finish(r) {
+    G.mode = 'result';
+    G.result = { ...r, caught: r.outcome === 'lost' ? [] : [...G.run.caught], stats: G.run.stats, seed: G.run.seed, act: G.R.a };
+  }
+
+  // ── 🎰 투표 (3-1장, 사용자 확정): 표 = 확률, 룰렛이 멈춘 칸 사람의 의견대로. CPU·안 낸 사람은 뺌, 아무도 안 내면 돌아가기. 혼자면 룰렛 없이 바로
+  function startVote() {
+    const t0 = nowS();
+    G.mode = 'vote'; G.msgs.length = 0;
+    G.vote = { t0, end: t0 + TUNE.voteSec, votes: [null, null, null], fakeAt: [0, 0, 0], fakePick: [null, null, null], spin: null, decided: null };
+    // 룰렛 미리 보기(⚙️, 혼자 시안에서 룰렛을 보려고): 사장님들도 사람처럼 아무거나 냄 (씨앗으로)
+    if (G.preview) {
+      const r = rng((G.run.seed ^ 0xb0) + G.R.a);
+      for (let i = 0; i < 3; i++) if (i !== me) { G.vote.fakeAt[i] = t0 + 0.6 + r() * 2.2; G.vote.fakePick[i] = r() < 0.6 ? 'go' : 'back'; }
+    }
+  }
+  // 내 표 ('go' = 더 깊이 · 'back' = 들고 돌아가기). 낸 표는 바꿀 수 있음(시간 안에)
+  function castVote(v) {
+    const V = G.vote; if (G.mode !== 'vote' || !V) return;
+    V.votes[me] = v; snd.tok();
+    if (!G.preview && G.humans.length === 1) decide(); // 혼자 = 바로
+  }
+  function decide() {
+    const V = G.vote, voters = V.votes.filter(Boolean).length;
+    const stop = rouletteStop(G.run.seed, G.R.a, V.votes);
+    if (voters <= 1) return apply(stop.go, stop.lane); // 한 명만 냈거나 아무도 안 냄 → 룰렛 없이
+    // 룰렛: 낸 칸들을 돌다가 느려지며 stop.lane에 멈춤 (도는 순서·간격은 모두 같게)
+    const lanes = stop.lanes, steps = [], times = [];
+    let i = 0, t = 0, dt = 0.06;
+    const n = lanes.length * 4 + ((lanes.indexOf(stop.lane) - 0 + lanes.length) % lanes.length); // 4바퀴 + 멈출 칸까지
+    for (let k = 0; k <= n; k++) { steps.push(lanes[i]); times.push(t); i = (i + 1) % lanes.length; t += dt; if (k > n - 9) dt *= 1.32; }
+    V.spin = { t0: nowS(), steps, times, k: -1, stop };
+    G.mode = 'roulette';
+  }
+  function apply(go, lane = -1) {
+    const V = G.vote;
+    V.decided = { go, lane, at: nowS() };
+    if (lane >= 0) say(lane, go ? '🌊 더 깊이!' : '🎣 돌아가자!', { size: 40, color: go ? '#8fd0ff' : '#ffd23a', y: 0.42, life: 1.4, rise: 0 });
+    else say(-1, '아무도 안 골라서 🎣 들고 돌아가요', { size: 28, y: 0.42, life: 1.4, rise: 0 });
+    if (go) snd.win(false); else snd.stamp();
   }
 
   // 매 프레임: rdt = 진짜 지난 시간 → 3D 연출에 쓸 시간을 돌려줌 (한 방 성공 때 잠깐 멈춤)
@@ -104,25 +169,24 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     G.pressFx = Math.max(0, G.pressFx - rdt / 0.18);
     for (const m of G.msgs) m.t += rdt;
     G.msgs = G.msgs.filter((m) => m.t < m.life);
+    if (G.mode === 'vote' || G.mode === 'roulette') { tickVote(); return rdt; }
     const R = G.R;
     if (!R || G.mode !== 'play') return rdt;
     const S = R.sch, rt = rtNow();
     // 음악: 0.25초 앞까지 미리 (소리가 늦게 들리는 만큼 먼저 — 혼자 낚시와 같은 방식)
     const lag = audioLag();
     if (!R.done) while (R.sched <= S.total && S.timeOf(R.sched) < rt + 0.25 + lag) { if (audioCtx()) playAt(R.sched, R.aOff + R.base + S.timeOf(R.sched) - lag); R.sched++; }
-    // 박이 바뀜: 원 두근 · 시작 카운트 글자 · 막 바뀜 · 하나·둘·셋·넷
-    const b = Math.floor(beatAt(rt) + 1e-6);
+    // 박이 바뀜: 원 두근 · 시작 카운트 글자 · 하나·둘·셋·넷
+    const b = Math.floor(rt / S.spb + 1e-6);
     if (b !== R.lastBeat && b >= -R.C && b <= S.total) {
       R.lastBeat = b; R.pulse = 1;
-      const a = S.actOf(Math.max(0, b)); R.accent = b >= 0 && (b - S.acts[a].start) % 4 === 0;
-      if (b < 0) { const k = b + R.C, left = R.C - 1 - k; say(-1, left === 0 ? '시작!' : String(left), { size: left === 0 ? 64 : 72, y: 0.3, life: S.acts[0].spb * 0.95, rise: 0, tag: 'count' }); }
-      if (b > 0 && b === S.acts[a].start && a > 0 && !R.done) say(-1, `${a + 1}막 · 빨라진다!`, { size: 42, color: '#ffd23a', y: 0.84, life: 1.8, rise: 0 });
+      R.accent = b >= 0 && b % 4 === 0;
+      if (b < 0) { const k = b + R.C, left = R.C - 1 - k; say(-1, left === 0 ? '시작!' : String(left), { size: left === 0 ? 64 : 72, y: 0.3, life: S.spb * 0.95, rise: 0, tag: 'count' }); }
       const sp = spikeAt(b);
-      if (sp && !R.done) say(sp.lane, ['하나', '둘', '셋', '넷'][b - sp.bang], { size: 58, y: 0.31, life: S.acts[S.actOf(b)].spb * 0.9, rise: 0, color: '#ffd23a', tag: 'count' });
+      if (sp && !R.done) say(sp.lane, ['하나', '둘', '셋', '넷'][b - sp.bang], { size: 58, y: 0.31, life: S.spb * 0.9, rise: 0, color: '#ffd23a', tag: 'count' });
       if (!R.done && b === S.total) { R.done = true; R.endAt = rt + 0.4; }
     }
-    R.pulse = Math.max(0, R.pulse - rdt / (S.acts[R.act].spb * 0.5));
-    R.act = S.actOf(Math.max(0, R.lastBeat));
+    R.pulse = Math.max(0, R.pulse - rdt / (S.spb * 0.5));
     // 목소리: 소리가 늦게 나오는 만큼 조금 일찍
     if (TUNE.voice) for (const e of R.evs) {
       if (e.kind !== 'spike' || e.res) continue;
@@ -136,8 +200,8 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       world.fishTo(e.lane); world.tug(e.lane); snd.tok();
       if (e.kind === 'spike') { snd.alert(); R.laneFx[e.lane].flash = 1.2; R.laneFx[e.lane].col = '255,210,60'; }
     }
-    // CPU: 순서표에 미리 정해진 대로 (사람 칸이 아니면)
     if (!R.done) {
+      // CPU: 순서표에 미리 정해진 대로 (사람 칸이 아니면)
       for (const e of R.evs) if (!e.res && e.lane !== me && e.kind === 'pull' && rt >= e.t + e.cpuOff) resolve(e, e.cpu, e.cpuOff);
       // 나: 지나간 원은 놓침
       for (const e of R.evs) if (!e.res && e.lane === me && rt > e.t + at('goodMs', e.act) / 1000) resolve(e, 'Miss', 0.3);
@@ -146,24 +210,31 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     }
     for (const f of R.laneFx) f.flash = Math.max(0, f.flash - rdt * 1.6);
     R.flash = Math.max(0, R.flash - rdt * 2.5);
-    // 끝: 잡음 / 곡 끝 줄 끊김
-    if (R.done && rt >= R.endAt) {
-      G.mode = 'result';
-      G.result = { caught: R.depth >= TUNE.need, depth: R.depth, stats: R.stats, seed: R.seed };
-      if (!G.result.caught) lineSnap();
-    }
+    if (R.done && rt >= R.endAt) endAct();
     if (R.hitstop > 0) { R.hitstop -= rdt; return rdt * 0.08; }
     return rdt;
   }
-  // 시각 rt(초)가 몇째 박인지 (소수 포함)
-  function beatAt(rt) {
-    const S = G.R.sch;
-    if (rt < 0) return rt / S.acts[0].spb;
-    let lo = 0, hi = S.total;
-    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (S.timeOf(m) <= rt + 1e-6) lo = m; else hi = m - 1; }
-    return lo + (lo < S.total ? (rt - S.timeOf(lo)) / S.acts[S.actOf(lo)].spb : (rt - S.timeOf(S.total)) / S.acts[2].spb);
+  function tickVote() {
+    const V = G.vote, now = nowS();
+    if (V.decided) { // 결과를 1.4초 보여 준 뒤 다음 막 / 끝
+      if (now - V.decided.at > 1.4) { if (V.decided.go) startAct(G.R.a + 1); else finish({ outcome: 'kept' }); }
+      return;
+    }
+    if (G.mode === 'vote') {
+      for (let i = 0; i < 3; i++) if (V.fakePick[i] && !V.votes[i] && now >= V.fakeAt[i]) { V.votes[i] = V.fakePick[i]; snd.tok(); }
+      if (G.auto && !V.votes[me] && now - V.t0 > 0.8) castVote('go');
+      const all = G.humans.concat(G.preview ? [0, 1, 2].filter((i) => i !== me) : []).every((i) => V.votes[i]);
+      if (now >= V.end || (all && now - V.t0 > 0.5)) decide();
+      return;
+    }
+    // 룰렛 도는 중
+    const Sp = V.spin, t = now - Sp.t0;
+    let k = Sp.k;
+    while (k + 1 < Sp.times.length && t >= Sp.times[k + 1]) k++;
+    if (k !== Sp.k) { Sp.k = k; rouletteTick(k === Sp.times.length - 1); }
+    if (k === Sp.times.length - 1 && t - Sp.times[k] > 0.7) apply(Sp.stop.go, Sp.stop.lane);
   }
 
-  Object.assign(G, { start, press, frame, rtNow, beatAt, stop() { G.mode = 'idle'; G.R = null; } });
+  Object.assign(G, { start, startAct, press, castVote, frame, rtNow, stop() { G.mode = 'idle'; G.R = null; G.vote = null; } });
   return G;
 }

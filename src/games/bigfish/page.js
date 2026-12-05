@@ -3,7 +3,7 @@
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import * as THREE from 'three';
 import { DEFAULTS, PER_ACT, TUNE, TUNE_INFO, readUrl, setTune, toUrl } from './tune.js';
-import { SCHED_KEYS, createGame } from './game.js';
+import { REWARDS, SCHED_KEYS, createGame, depthLabel } from './game.js';
 import { makeWorld } from './world.js';
 import { drawHud } from './hud.js';
 import { initSound, setSoundOn } from '../fishing/sound.js';
@@ -22,6 +22,7 @@ renderer.setPixelRatio(Math.min(2, devicePixelRatio));
 const world = makeWorld(renderer, { me: ME });
 const G = createGame({ world, me: ME });
 G.auto = params.get('auto') === '1';
+G.preview = params.get('roulette') === '1'; // 🎰 룰렛 미리 보기: 사장님들도 아무거나 투표 (혼자 시안에서 룰렛을 보려고)
 window.__bigfish = { G, TUNE, world };
 
 const hud = document.getElementById('hud'), hg = hud.getContext('2d');
@@ -37,7 +38,7 @@ const $ = (id) => document.getElementById(id);
 let seed = params.get('seed') ? +params.get('seed') >>> 0 : null;
 function begin(sameSeed = false) {
   initSound(); setSoundOn(FISH_TUNE.sound);
-  const s = sameSeed && G.R ? G.R.seed : seed ?? ((Math.random() * 1e9) >>> 0);
+  const s = sameSeed && G.run ? G.run.seed : seed ?? ((Math.random() * 1e9) >>> 0);
   seed = null; // 주소의 씨앗은 첫 판만
   G.start(s);
   $('seedNow').textContent = s;
@@ -48,18 +49,37 @@ $('again').addEventListener('click', () => begin(true));
 $('fresh').addEventListener('click', () => begin(false));
 function showResult() {
   const r = G.result, s = r.stats;
-  $('rTitle').textContent = r.caught ? '🐋 잡았다!' : '💥 툭… 줄이 끊어졌다';
-  $('rSub').textContent = r.caught ? '초대어를 수면까지 끌어올렸어요' : `곡이 끝날 때까지 ${TUNE.need}번 못 끌어올렸어요 (수심 ${['300m', '200m', '100m', '수면'][Math.min(3, r.depth)]}까지)`;
+  const got = r.caught.map((a) => REWARDS[a]).join(' · ');
+  if (r.outcome === 'all') { $('rTitle').textContent = '🐋 세 막 모두 잡았다!'; $('rSub').textContent = `가져가는 것: ${got}`; }
+  else if (r.outcome === 'kept') { $('rTitle').textContent = '🎣 들고 돌아왔다'; $('rSub').textContent = `가져가는 것: ${got}`; }
+  else {
+    $('rTitle').textContent = '💥 툭… 줄이 끊어졌다';
+    $('rSub').textContent = `${r.lostAt + 1}막 시간 안에 못 끌어올렸어요 (수심 ${depthLabel(G.R.depth, G.R.need)}까지)` + (r.lost.length ? ` · 걸어 둔 ${r.lost.map((a) => REWARDS[a]).join(' ')}까지 전부 잃었어요` : '');
+  }
   $('rStats').innerHTML = `
     <div><b>한 방</b> ${s.chances}번 기회 · <span class="p">Perfect ${s.bangP}</span> · <span class="g">Good ${s.bangG}</span> · <span class="m">놓침 ${s.bangM}</span></div>
     <div><b>버티기</b> <span class="p">Perfect ${s.P}</span> · <span class="g">Good ${s.G}</span> · <span class="m">휘청 ${s.M}</span></div>
     <div class="seed">씨앗 ${r.seed} (같은 씨앗 = 같은 순서)</div>`;
   $('result').classList.remove('hide');
 }
+// 🎰 투표 단추 (내 칸 아래) — 키보드: ← 또는 1 = 돌아가기 · → 또는 2 = 더 깊이
+for (const b of document.querySelectorAll('#vote button')) {
+  b.addEventListener('pointerdown', (e) => e.stopPropagation());
+  b.addEventListener('click', () => G.castVote(b.dataset.v));
+}
+function syncVote() {
+  const on = G.mode === 'vote' && !G.vote?.decided;
+  $('vote').classList.toggle('hide', !on);
+  if (on) for (const b of document.querySelectorAll('#vote button')) b.classList.toggle('on', G.vote.votes[ME] === b.dataset.v);
+}
 
 // ── 조작: 스페이스 · 클릭/터치
 addEventListener('keydown', (e) => {
   if (e.target.closest?.('input')) return;
+  if (G.mode === 'vote') {
+    if (e.code === 'ArrowLeft' || e.key === '1') G.castVote('back');
+    if (e.code === 'ArrowRight' || e.key === '2') G.castVote('go');
+  }
   if (e.code === 'Space') {
     e.preventDefault(); if (e.repeat) return;
     if (G.mode === 'play') G.press();
@@ -69,7 +89,7 @@ addEventListener('keydown', (e) => {
 canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); if (G.mode === 'play') G.press(); });
 // 탭을 떠나면 그 판은 멈춤 (박자가 어긋나니까 — 온라인에서는 CPU가 이어받을 예정, 문서 6장)
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && G.mode === 'play') { G.stop(); $('startMsg').textContent = '탭을 떠나서 판을 멈췄어요. 다시 시작해요!'; $('start').classList.remove('hide'); }
+  if (document.hidden && (G.mode === 'play' || G.mode === 'vote' || G.mode === 'roulette')) { G.stop(); $('startMsg').textContent = '탭을 떠나서 판을 멈췄어요. 다시 시작해요!'; $('start').classList.remove('hide'); }
 });
 
 // ── 그리기 루프
@@ -78,7 +98,8 @@ renderer.setAnimationLoop((ms) => {
   const rdt = Math.min(0.05, (ms - last) / 1000); last = ms;
   const dt = G.frame(rdt);
   if (G.mode === 'result' && $('result').classList.contains('hide')) showResult();
-  world.update(dt, { depth: G.R?.depth ?? 0, pulse: G.R?.pulse ?? 0, accent: G.R?.accent });
+  syncVote();
+  world.update(dt, { depth: G.R ? (G.R.depth * 3) / G.R.need : 0, pulse: G.R?.pulse ?? 0, accent: G.R?.accent });
   world.render(innerWidth, innerHeight);
   drawHud(hg, innerWidth, innerHeight, G, world);
 });
@@ -105,13 +126,16 @@ panel.addEventListener('change', (e) => {
   setTune(k, inp.value, inp.dataset.a !== undefined ? +inp.dataset.a : null);
   history.replaceState(null, '', location.pathname + (toUrl() ? '?' + toUrl() : ''));
   buildPanel();
-  if (SCHED_KEYS.includes(k) && G.mode === 'play') { begin(true); toast('순서가 바뀌는 값이라 같은 씨앗으로 새 판!'); }
+  if (SCHED_KEYS.includes(k) && G.mode === 'play') { G.startAct(G.R.a); toast('순서가 바뀌는 값이라 이 막을 같은 씨앗으로 다시!'); }
 });
 $('reset').addEventListener('click', () => {
   for (const k of Object.keys(DEFAULTS)) TUNE[k] = JSON.parse(JSON.stringify(DEFAULTS[k]));
   history.replaceState(null, '', location.pathname); buildPanel();
-  if (G.mode === 'play') begin(true);
+  if (G.mode === 'play') G.startAct(G.R.a);
 });
+$('rouletteBtn').addEventListener('click', () => { G.preview = !G.preview; syncPreview(); });
+const syncPreview = () => { $('rouletteBtn').textContent = G.preview ? '🎰 룰렛 미리 보기: 켬' : '🎰 룰렛 미리 보기: 끔'; };
+syncPreview();
 $('copyUrl').addEventListener('click', async () => {
   const url = location.origin + location.pathname + (toUrl() ? '?' + toUrl() : '');
   try { await navigator.clipboard.writeText(url); toast('주소를 복사했어요 — 이 숫자 그대로 열려요'); } catch { prompt('이 주소를 복사하세요', url); }

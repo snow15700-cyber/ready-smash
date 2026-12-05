@@ -1,25 +1,35 @@
-// 🐋 대어잡이 순서표 점검 (docs/dev/bigfish.md): 같은 씨앗 = 같은 표 · 한 판에 '!' 몇 번 · 같은 칸 연속 없음
+// 🐋 대어잡이 순서표 점검 (docs/dev/bigfish.md): 막마다 — 같은 씨앗 = 같은 표 · 같은 칸 연속 없음 · 사람 여럿이면 '!' 고르게 · 막 하나에 '!' 몇 번
+// + 🎰 룰렛: 같은 표 = 같은 칸 · 표 = 확률 · 아무도 안 내면 돌아가기
 // 실행: node scripts/bigfish-sched.mjs
-import { makeSchedule } from '../src/games/bigfish/schedule.js';
+import { makeSchedule, rouletteStop } from '../src/games/bigfish/schedule.js';
 import { DEFAULTS } from '../src/games/bigfish/tune.js';
 
 let bad = 0;
-const ok = (c, m) => { if (!c) { bad++; console.log('✗', m); } };
-const A = makeSchedule(1234, DEFAULTS), B = makeSchedule(1234, DEFAULTS), C = makeSchedule(999, DEFAULTS);
-ok(JSON.stringify(A.events) === JSON.stringify(B.events), '같은 씨앗인데 표가 다름');
-ok(JSON.stringify(A.events) !== JSON.stringify(C.events), '다른 씨앗인데 표가 같음');
-const counts = [];
-for (let s = 1; s <= 300; s++) {
-  const S = makeSchedule(s, DEFAULTS, { humans: [1] });
-  counts.push(S.spikes);
-  for (let i = 1; i < S.events.length; i++) ok(S.events[i].lane !== S.events[i - 1].lane, `씨앗 ${s}: 같은 칸 연속`);
-  for (const e of S.events) if (e.kind === 'spike') ok(e.lane === 1, '사람 아닌 칸에 !');
-  const S2 = makeSchedule(s, DEFAULTS, { humans: [0, 1, 2] });
-  const per = [0, 1, 2].map((h) => S2.events.filter((e) => e.kind === 'spike' && e.lane === h).length);
-  ok(Math.max(...per) - Math.min(...per) <= 1, `씨앗 ${s}: 사람 셋 '!'가 고르지 않음 ${per}`);
+const ok = (c, m) => { if (!c) { bad++; if (bad < 20) console.log('✗', m); } };
+for (let act = 0; act < 3; act++) {
+  const A = makeSchedule(1234, DEFAULTS, { act }), B = makeSchedule(1234, DEFAULTS, { act }), C = makeSchedule(999, DEFAULTS, { act });
+  ok(JSON.stringify(A.events) === JSON.stringify(B.events), `${act + 1}막: 같은 씨앗인데 표가 다름`);
+  ok(JSON.stringify(A.events) !== JSON.stringify(C.events), `${act + 1}막: 다른 씨앗인데 표가 같음`);
+  const counts = [];
+  for (let s = 1; s <= 300; s++) {
+    const S = makeSchedule(s, DEFAULTS, { act, humans: [1] });
+    counts.push(S.spikes);
+    for (let i = 1; i < S.events.length; i++) ok(S.events[i].lane !== S.events[i - 1].lane, `${act + 1}막 씨앗 ${s}: 같은 칸 연속`);
+    for (const e of S.events) ok(e.kind !== 'spike' || e.lane === 1, '사람 아닌 칸에 !');
+    const S2 = makeSchedule(s, DEFAULTS, { act, humans: [0, 1, 2] });
+    const per = [0, 1, 2].map((h) => S2.events.filter((e) => e.kind === 'spike' && e.lane === h).length);
+    ok(Math.max(...per) - Math.min(...per) <= 1, `${act + 1}막 씨앗 ${s}: 사람 셋 '!'가 고르지 않음 ${per}`);
+  }
+  const need = Array.isArray(DEFAULTS.need) ? DEFAULTS.need[act] : DEFAULTS.need;
+  console.log(`${act + 1}막: ${A.bpm} BPM ${A.total}박 = ${A.timeOf(A.total).toFixed(0)}초 · 당김 ${A.events.filter((e) => e.kind === 'pull').length}번 · '!' 최소 ${Math.min(...counts)} · 평균 ${(counts.reduce((a, b) => a + b, 0) / counts.length).toFixed(1)} · 최대 ${Math.max(...counts)} (필요 ${need}번)`);
+  ok(Math.min(...counts) >= need + 1, `${act + 1}막: '!' 기회가 필요한 수(${need})보다 넉넉하지 않음`);
 }
-const S = makeSchedule(1, DEFAULTS);
-console.log(`곡 ${S.timeOf(S.total).toFixed(1)}초 · 막 ${S.acts.map((a) => `${a.bpm}BPM ${a.beats}박`).join(' / ')} · 당김 ${S.events.filter((e) => e.kind === 'pull').length}번`);
-console.log(`'!' 한 판에 최소 ${Math.min(...counts)} · 평균 ${(counts.reduce((a, b) => a + b, 0) / counts.length).toFixed(1)} · 최대 ${Math.max(...counts)} (씨앗 300개)`);
-console.log(bad ? `✗ ${bad}개 문제` : '✓ 순서표 점검 통과');
+// 룰렛
+ok(rouletteStop(5, 0, [null, null, null]).go === false && rouletteStop(5, 0, [null, null, null]).lane === -1, '아무도 안 냄 → 돌아가기');
+ok(rouletteStop(5, 0, [null, 'go', null]).lane === 1, '한 명만 냄 → 그 사람');
+let go = 0;
+for (let s = 0; s < 3000; s++) { const r = rouletteStop(s, s % 2, ['go', 'back', 'go']); ok(r.lane === rouletteStop(s, s % 2, ['go', 'back', 'go']).lane, '같은 씨앗인데 다른 칸'); if (r.go) go++; }
+console.log(`🎰 룰렛 (🌊 2 · 🎣 1): 🌊 ${(go / 30).toFixed(1)}% (기대 66.7%)`);
+ok(Math.abs(go / 3000 - 2 / 3) < 0.04, '룰렛 확률이 표 수와 안 맞음');
+console.log(bad ? `✗ ${bad}개 문제` : '✓ 순서표·룰렛 점검 통과');
 process.exit(bad ? 1 : 0);
