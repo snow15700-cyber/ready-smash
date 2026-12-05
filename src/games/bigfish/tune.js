@@ -35,9 +35,11 @@ export const TUNE = {
   hype: 1, // 🔥 열기 연출(물고기가 가까워질수록 음악 겹·드럼·효과음·화면·3D가 화려해짐, 사용자 12/5) 1 켬 / 0 끔(비교용)
   jam: [0, 1, 3], // 🕊️🌊🐳 방해(2e, 사용자 확정 12/5) — 막마다 최대 단계: 한 방 1번 성공 뒤 갈매기(2막부터, 사용자 12/5) · 2번 뒤 물벼락 · 3번 뒤 고래 물안개(줄어드는 원이 흐려짐) — 3막만. 0 끔. 소리·박자는 그대로, 연습엔 안 나옴
   fogBeats: 16, // 고래 물안개가 이어지는 박 수 (같은 만큼 쉬었다 다시) (Claude 제안)
-  fogMin: 0, // 물안개 때 줄어드는 원이 가장 옅을 때 진하기(0~1) (사용자 12/5 '잘 보인다' → 0 = 닿기 전에 사라짐)
-  fogFrom: 0.75, // 원이 이만큼 남았을 때(1 = 막 나타남, 0 = 닿음) 옅어지기 시작
-  fogTo: 0.35, // 여기서 fogMin까지 옅어짐 — 기본 원에 닿기 전에 사라져 박자로 쳐야 함
+  fogMin: 0, // 물안개 때 줄어드는 원이 가장 옅을 때 진하기(0~1)
+  fogFrom: 0.3, // 물안개: 원이 이만큼 줄어들 때까지(0 = 막 나타남, 1 = 닿음) 그대로 — 사용자 확정 12/5: 0~30% 그대로
+  fogTo: 0.85, // 여기까지 점점 옅어져 fogMin — 그 뒤(85~100%)는 아예 안 보임 (사용자 확정 12/5)
+  ot: 1, // ⏱️ 추가시간(사용자 12/5, 오버워치 느낌): 시간이 다 됐는데 '마지막 한 방'만 남았으면 '!' 한 번 더. 1 켬 / 0 끔
+  ringY: 0.68, // 기본 원(= 찌) 높이(화면 위 0 ~ 아래 1) — 12/5 사용자 '찌를 조금 내려' 0.6 → 0.68
   earn: 1, // ⚡ 잘하면 '!' 앞당기기(사용자 확정 12/5) 1 켬 / 0 끔(비교용): 당김 판정 점수가 '!' 간격을 채움 — 모두 Miss면 지금과 같고, 최소 간격은 그대로
   earnP: 2, // 당김 Perfect 점수 (사용자 12/5)
   earnG: 1.5, // 당김 Good 점수 (사용자 12/5)
@@ -52,7 +54,7 @@ export const PER_ACT = ['jam', 'bpm', 'actSec', 'need', 'reel', 'reelLen', 'cool
 // 주소 짧은 이름 → TUNE 이름 (긴 이름 ?actSec=60 도 됨)
 export const URL_KEYS = {
   bpm: 'bpm', sec: 'actSec', need: 'need', vote: 'voteSec', pull: 'pullEvery', ring: 'ringStart', shrink: 'shrink', sring: 'spikeRingStart', sshrink: 'spikeShrink',
-  p: 'perfectMs', g: 'goodMs', sp: 'spikeMs', bang: 'spikeMin', bangmax: 'spikeMax', rest: 'afterSpike', cpu: 'cpuMiss', len: 'reelLen', reel: 'reel', cool: 'cool', cpull: 'coolPulls', counter: 'counter', ctr: 'counterMin', ctrmax: 'counterMax', lead: 'counterLead', count: 'countIn', voice: 'voice', tut: 'tut', heat: 'heat', hype: 'hype', jam: 'jam', fog: 'fogBeats', fogmin: 'fogMin', fogfrom: 'fogFrom', fogto: 'fogTo', earn: 'earn', ep: 'earnP', eg: 'earnG', em: 'earnM', tense: 'tense',
+  p: 'perfectMs', g: 'goodMs', sp: 'spikeMs', bang: 'spikeMin', bangmax: 'spikeMax', rest: 'afterSpike', cpu: 'cpuMiss', len: 'reelLen', reel: 'reel', cool: 'cool', cpull: 'coolPulls', counter: 'counter', ctr: 'counterMin', ctrmax: 'counterMax', lead: 'counterLead', count: 'countIn', voice: 'voice', tut: 'tut', heat: 'heat', hype: 'hype', jam: 'jam', fog: 'fogBeats', fogmin: 'fogMin', fogfrom: 'fogFrom', fogto: 'fogTo', ot: 'ot', ringy: 'ringY', earn: 'earn', ep: 'earnP', eg: 'earnG', em: 'earnM', tense: 'tense',
 };
 
 // ⚙️ 창 설명 (이름 · 단위 · 바꿀 수 있는 범위)
@@ -87,8 +89,10 @@ export const TUNE_INFO = {
   heat: ['음악 기본 겹', '0~3', 0, 3],
   hype: ['🔥 열기 연출', '1/0', 0, 1],
   jam: ['🕊️🌊🐳 방해 최대 단계(1갈매기·2물벼락·3물안개)', '단계', 0, 3],
-  fogFrom: ['물안개 옅어지기 시작(남은 몫)', '0~1', 0, 1],
-  fogTo: ['물안개 다 옅어짐(남은 몫)', '0~1', 0, 1],
+  fogFrom: ['물안개 옅어지기 시작(줄어든 몫)', '0~1', 0, 1],
+  fogTo: ['물안개 다 사라짐(줄어든 몫)', '0~1', 0, 1],
+  ot: ['⏱️ 추가시간(마지막 한 방)', '1/0', 0, 1],
+  ringY: ['원·찌 높이(화면)', '0~1', 0.4, 0.85],
   fogBeats: ['물안개 박 수', '박', 4, 64],
   fogMin: ['물안개 원 진하기(닿기 직전)', '0~1', 0, 1],
   earn: ["⚡ 잘하면 '!' 앞당김", '1/0', 0, 1],

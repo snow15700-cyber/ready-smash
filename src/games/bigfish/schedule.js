@@ -39,7 +39,7 @@ export function scheduler(seed, tune, { act = 0, lanes = 3, humans = [1] } = {})
 
   // ── 박 시각: 박 0 = 막 시작 (그 전 박 −countIn … −1 = 시작 카운트). 막 길이 = 마디(4박) 단위
   const bpm = at('bpm'), spb = 60 / bpm;
-  const total = Math.max(8, Math.round(at('actSec') * (bpm / 60) / 4) * 4); // 막 끝 박
+  let total = Math.max(8, Math.round(at('actSec') * (bpm / 60) / 4) * 4); // 막 끝 박
   const timeOf = (b) => b * spb; // 박 b(소수도 됨)의 시각(초, 박 0 = 0)
 
   // ── 당김·한 방 순서
@@ -62,19 +62,22 @@ export function scheduler(seed, tune, { act = 0, lanes = 3, humans = [1] } = {})
   const minGap = Math.max(1, Math.round(at('spikeMin')));
   let b = Math.max(2, Math.ceil(at('shrink'))), prev = -1, untilSpike = gap(), sinceSpike = 0, untilCounter = counterOn ? cgap() : Infinity;
   const S = {
-    seed, act, bpm, spb, total, timeOf, events, rests, done: false,
+    seed, act, bpm, spb, timeOf, events, rests, done: false, ot: false,
+    get total() { return total; },
     get b() { return b; },
     get counters() { return events.filter((e) => e.kind === 'counter').length / lanes; },
     get spikes() { return events.filter((e) => e.kind === 'spike').length; },
     bonus(x) { untilSpike -= x; },
     until(beat) { while (!S.done && b <= beat) step(); return S; },
     step,
+    // ⏱️ 추가시간 (사용자 12/5): 막 끝에 '마지막 한 방'만 남았으면 game.js가 부름 → 2박 뒤 '!' 하나를 꼭 넣고 그 한 방 2박 뒤 막 끝
+    overtime() { b = Math.max(b, total) + 2; total = b + 4 + pullEvery * 3 + 8; S.ot = true; S.done = false; untilSpike = 0; },
   };
   return S;
   function step() {
     if (b > total - 1) { S.done = true; return; }
     const left = need - events.filter((e) => e.kind === 'spike').length;
-    const tight = left > 0 && total - b <= left * perSpike; // 빠듯함: '!'를 앞당기고 반격·꾹은 쉼
+    const tight = S.ot || (left > 0 && total - b <= left * perSpike); // 빠듯함: '!'를 앞당기고 반격·꾹은 쉼
     if (tight && untilSpike > 0) untilSpike = 0;
     if (untilSpike <= 0 && (tight || sinceSpike >= minGap)) { // 점수가 다 찼어도 최소 간격은 지킴
       const press = b + 4; // '!' + 하나(이 박) · 둘 · 셋 · 넷 → 5박째에 한 방
@@ -90,6 +93,7 @@ export function scheduler(seed, tune, { act = 0, lanes = 3, humans = [1] } = {})
         prev = lane;
         b = press + pullEvery + Math.round(at('afterSpike') || 0);
         untilSpike = gap(); sinceSpike = 0;
+        if (S.ot) { S.ot = false; untilSpike = Infinity; total = press + 2; b = Math.max(b, total); } // 추가시간 '!' 하나뿐 → 한 방 2박 뒤 끝
         return;
       }
       if (press > total - 1) untilSpike = Infinity; // 막 끝까지 4박이 안 남음 → 더는 '!' 없음

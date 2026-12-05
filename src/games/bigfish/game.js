@@ -100,6 +100,17 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     }
     if (R.fogOn && b >= R.fogOn.to) R.fogOn = null;
   }
+  // ⏱️ 추가시간 (사용자 12/5, 오버워치 느낌): 막 시간이 다 됐는데 '마지막 한 방'만 남았으면 '!' 한 번 더 — 성공하면 잡음, 놓치면 끝
+  //  돌려주는 값 true = 아직 판정 안 난 '!'가 있어 기다림 (노래·막 끝을 잠깐 멈춤)
+  function tryOT(R) {
+    if (R.otUsed || R.tut || !TUNE.ot || R.caught || R.done || !R.gen?.overtime) return false;
+    if (R.evs.some((e) => e.kind === 'spike' && !e.res)) return true;
+    if (R.depth !== R.need - 1) return false;
+    R.otUsed = true; R.ot = true; R.gen.overtime(); grow(R, rtNow() / R.sch.spb);
+    say(-1, '⏱️ 추가시간!', { size: 54, color: '#ffb02e', y: 0.42, life: 1.6, rise: 0, tag: 'ot' });
+    say(-1, "마지막 '!' 한 방만 더!", { size: 26, color: '#ffffff', y: 0.5, life: 1.6, rise: 0, tag: 'ot2' });
+    return false;
+  }
   const heatNow = (R) => Math.min(3, Math.round(TUNE.heat) + (TUNE.hype ? R.depth : 0));
   const spikeAt = (b) => G.R.evs.find((e) => e.kind === 'spike' && b >= e.bang && b < e.beat); // 긴장 4박 중인 '!'
 
@@ -321,7 +332,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     grow(R, rt / S.spb); // 순서표 조금씩 (음악·원보다 먼저)
     // 음악: 0.25초 앞까지 미리 (소리가 늦게 들리는 만큼 먼저 — 혼자 낚시와 같은 방식)
     const lag = audioLag();
-    if (!R.done) while (R.sched <= S.total && S.timeOf(R.sched) < rt + 0.25 + lag) { if (audioCtx()) playAt(R.sched, R.aOff + R.base + S.timeOf(R.sched) - lag); R.sched++; }
+    if (!R.done) while (R.sched <= S.total && S.timeOf(R.sched) < rt + 0.25 + lag) { if (R.sched >= S.total && tryOT(R)) break; if (R.sched >= S.total) break; if (audioCtx()) playAt(R.sched, R.aOff + R.base + S.timeOf(R.sched) - lag); R.sched++; }
     // 박이 바뀜: 원 두근 · 시작 카운트 글자 · 하나·둘·셋·넷
     const b = Math.floor(rt / S.spb + 1e-6);
     if (b !== R.lastBeat && b >= -R.C && b <= S.total) {
@@ -333,7 +344,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       if (sp && !R.done) say(R.evs.filter((e) => e.kind === 'spike' && e.bang === sp.bang).length > 1 ? -1 : sp.lane, ['하나', '둘', '셋', '넷'][b - sp.bang], { size: 58, y: 0.31, life: S.spb * 0.9, rise: 0, color: '#ffd23a', tag: 'count' }); // 여러 칸 동시 '!'(연습)면 가운데 크게
       for (const h of S.hints || []) if (h.beat === b && !R.hinted.has(h)) { R.hinted.add(h); say(h.lane, h.txt, { size: 26, color: '#8fe0ff', y: 0.77, life: S.spb * 4, rise: 0, tag: 'hint' }); }
       if (!R.done && b >= 0 && b < S.total) jamBeat(R, b, rt);
-      if (!R.done && b === S.total) { R.done = true; R.endAt = rt + 0.4; }
+      if (!R.done && b >= S.total && !tryOT(R) && b >= S.total) { R.done = true; R.endAt = rt + 0.4; }
     }
     R.pulse = Math.max(0, R.pulse - rdt / (S.spb * 0.5));
     R.hypeV += ((R.caught ? 1 : hypeOf(R)) - R.hypeV) * Math.min(1, rdt * 2.5);

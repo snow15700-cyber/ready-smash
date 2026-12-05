@@ -21,6 +21,8 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(2, devicePixelRatio));
 const world = makeWorld(renderer, { me: ME });
 const G = createGame({ world, me: ME });
+// 이름표: 시안이라 계정 연결 전 — 나 = '나', CPU = 횟집 사장님 (칭호 자리 보기용)
+world.setNames(G.names.map((n, i) => (i === ME ? '나' : n)), G.names.map((n, i) => (i === ME ? '' : '🍣 횟집')));
 G.auto = params.get('auto') === '1';
 G.preview = params.get('roulette') === '1'; // 🎰 룰렛 미리 보기: 사장님들도 아무거나 투표 (혼자 시안에서 룰렛을 보려고)
 window.__bigfish = { G, TUNE, world };

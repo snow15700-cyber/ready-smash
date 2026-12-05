@@ -12,7 +12,7 @@ const UI = (w, px) => `${w} ${Math.round(px)}px 'Pretendard Variable', system-ui
 
 export function drawHud(g, W, H, G, world) {
   g.clearRect(0, 0, W, H);
-  const lw = W / 3, u = clamp(Math.min(lw * 1.5, H) / 720, 0.62, 1.25), br = 34 * u, cy = H * 0.6;
+  const lw = W / 3, u = clamp(Math.min(lw * 1.5, H) / 720, 0.62, 1.25), br = 34 * u, cy = H * TUNE.ringY;
   const R = G.R, S = R?.sch, rt = R ? G.rtNow() : 0;
   const cx = (i) => lw * i + lw / 2;
 
@@ -27,14 +27,7 @@ export function drawHud(g, W, H, G, world) {
     const x = lw * G.me;
     g.lineWidth = 5; g.strokeStyle = '#FF8A1F'; rr(g, x + 5, 5, lw - 10, H - 10, 16); g.stroke();
   }
-  // 이름 (아래)
-  for (let i = 0; i < 3; i++) {
-    const mine = i === G.me, txt = mine ? '🙋 나' : `🍣 ${G.names[i]}`;
-    g.font = UI(800, 15 * u + 2); const tw = g.measureText(txt).width + 26;
-    const x = cx(i) - tw / 2, y = H - 50 * u - 14;
-    g.fillStyle = mine ? 'rgba(255,138,31,.92)' : 'rgba(15,25,50,.55)'; rr(g, x, y, tw, 30 * u + 4, 15 * u + 2); g.fill();
-    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, cx(i), y + (30 * u + 4) / 2 + 1);
-  }
+  // 이름·칭호 = 머리 위(world.setNames, 광장처럼 — 사용자 12/5)
   if (!R) return;
 
   // 🔥 열기(물고기가 가까워질수록 — 혼자 낚시 '달아오름'과 같은 색): 화면 가장자리 빛이 박마다 숨쉼 · 큰 박엔 더 · 칸마다 기본 원 둘레 빛
@@ -50,7 +43,7 @@ export function drawHud(g, W, H, G, world) {
   // 🌊🐳 3막 방해 (2e): 배경만 가림 — 원은 이 위에 그려서 보임. 물안개 = 하얀 안개 · 물벼락 = 하얀 물보라가 확 덮었다 흘러내림
   const fogV = R.fogV || 0;
   // 🐳 물안개 때 줄어드는 원 진하기: 남은 몫 k가 fogFrom → fogTo 사이에서 1 → fogMin (기본 원에 닿기 전에 사라짐)
-  const fogFade = (k) => fogV < 0.01 ? 1 : 1 - fogV * (1 - (TUNE.fogMin + (1 - TUNE.fogMin) * clamp((k - TUNE.fogTo) / Math.max(0.01, TUNE.fogFrom - TUNE.fogTo), 0, 1)));
+  const fogFade = (k) => fogV < 0.01 ? 1 : 1 - fogV * (1 - (TUNE.fogMin + (1 - TUNE.fogMin) * clamp((TUNE.fogTo - (1 - k)) / Math.max(0.01, TUNE.fogTo - TUNE.fogFrom), 0, 1)));
   if (fogV > 0.01) {
     const fg = g.createLinearGradient(0, 0, 0, H); fg.addColorStop(0, `rgba(240,248,255,${0.55 * fogV})`); fg.addColorStop(0.55, `rgba(240,248,255,${0.35 * fogV})`); fg.addColorStop(1, `rgba(240,248,255,${0.5 * fogV})`);
     g.fillStyle = fg; g.fillRect(0, 0, W, H);
@@ -127,10 +120,10 @@ export function drawHud(g, W, H, G, world) {
     outText(g, '!', 0, 2 * u, 50 * u, '#ffffff', 6);
     g.restore();
   }
-  // 💤 쉬는 중 (2막 쉬는 제약: 한 방 친 사람 · 꾹 버틴 사람) — 이름표 위
+  // 💤 쉬는 중 (2막 쉬는 제약: 한 방 친 사람 · 꾹 버틴 사람) — 머리 위 이름표 위
   for (const rs of R.rests) {
     if (R.done || rt < S.timeOf(rs.from) || rt >= S.timeOf(rs.to)) continue;
-    const x = cx(rs.lane), y = H - 50 * u - 14 - 22 * u;
+    const hp = world.toScreen(rs.lane, world.tagPos(rs.lane), W, H), x = cx(rs.lane), y = Math.max(110, hp.y - 62 * u);
     g.font = UI(800, 13 * u + 1); const txt = rs.why === 'reel' ? "💤 쉬는 중 · 다음 '!' 패스" : '💤 한숨 돌리는 중', tw = g.measureText(txt).width + 20;
     g.fillStyle = 'rgba(120,90,200,.75)'; rr(g, x - tw / 2, y - 12 * u, tw, 24 * u, 12 * u); g.fill();
     g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, x, y + 1);
@@ -139,7 +132,7 @@ export function drawHud(g, W, H, G, world) {
   for (const m of G.msgs) {
     const x = m.lane < 0 ? W / 2 : cx(m.lane), k = m.t / m.life;
     const pop = k < 0.12 ? 0.6 + (k / 0.12) * 0.5 : k < 0.22 ? 1.1 - (k - 0.12) : 1;
-    g.save(); g.globalAlpha = k > 0.65 ? 1 - (k - 0.65) / 0.35 : 1; g.translate(x, H * m.y - k * m.rise); g.scale(pop, pop);
+    g.save(); g.globalAlpha = k > 0.65 ? 1 - (k - 0.65) / 0.35 : 1; g.translate(x, H * (m.y + (m.lane >= 0 && m.y > 0.25 && m.y < 0.6 ? TUNE.ringY - 0.6 : 0)) - k * m.rise); // 칸 글자는 원·찌를 따라 내려감 (머리 위 이름표와 안 겹치게) g.scale(pop, pop);
     outText(g, m.txt, 0, 0, m.size * u, m.color, Math.max(4, m.size * u * 0.16));
     g.restore();
   }
@@ -167,7 +160,8 @@ export function drawHud(g, W, H, G, world) {
     // 막 남은 시간 (얇은 막대) — 투표 중엔 투표 남은 시간
     const V = G.vote, end = S.timeOf(S.total), left = V ? (G.mode === 'vote' ? clamp((V.end - performance.now() / 1000) / TUNE.voteSec, 0, 1) : 0) : clamp(1 - rt / end, 0, 1);
     g.fillStyle = 'rgba(255,255,255,.18)'; rr(g, x - 14, y + 70, w + 28, 5, 2.5); g.fill();
-    g.fillStyle = left < 0.15 ? '#ff7a6a' : 'rgba(255,255,255,.8)'; rr(g, x - 14, y + 70, (w + 28) * left, 5, 2.5); g.fill();
+    g.fillStyle = left < 0.15 ? '#ff7a6a' : 'rgba(255,255,255,.8)'; if (!R.ot || V) { rr(g, x - 14, y + 70, (w + 28) * left, 5, 2.5); g.fill(); }
+    else { g.globalAlpha = 0.75 + 0.25 * R.pulse; g.font = UI(900, 13); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffb02e'; g.fillText('⏱️ 추가시간', x + w / 2, y + 72); g.globalAlpha = 1; } // 추가시간: 막대 대신 깜빡이는 글자
   }
   if (G.vote) drawVote(g, W, H, G, lw, u, cx);
   // 안내 (처음 몇 박)
