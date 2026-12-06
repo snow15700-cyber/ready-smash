@@ -443,6 +443,36 @@ export function localServer(fn, a) {
       for (const t of Object.keys(db.sessions)) if (db.sessions[t] === mine && t !== a.p_token) delete db.sessions[t];
       out = { status: 'ok' };
     }
+  } else if (fn === 'pingpong_bf_join') { // 71 🐋 대어잡이 배 타기 (supabase/71과 같은 규칙)
+    const p = me(), k = p ? p.id : /^[a-z0-9]{6,16}$/.test(a.p_guest || '') ? 'g:' + a.p_guest : null;
+    db.bfVoy ||= {};
+    if (!a.p_voyage || !k) out = { status: 'bad' };
+    else {
+      const v = db.bfVoy[a.p_voyage] ||= { at: now, crew: [], got: {} };
+      if (v.crew.includes(k)) out = { status: 'ok' };
+      else if (v.at < now - 30000) out = { status: 'late' };
+      else if (v.crew.length >= 3) out = { status: 'full' };
+      else { v.crew.push(k); out = { status: 'ok' }; }
+    }
+  } else if (fn === 'pingpong_bf_clear') { // 71 막 클리어 → 업적 + 사장님 옷 (사람 2명 이상 · 막 순서 · 시간 · 크기 자르기)
+    const p = me(), v = db.bfVoy?.[a.p_voyage], act = a.p_act, got = v && p && (v.got[p.id] ||= {});
+    const LO = [400, 500, 600], HI = [600, 800, 1000], SINCE = [25, 55, 95], GAP = [0, 20, 35];
+    if (!p) out = { status: 'no_session' };
+    else if (![1, 2, 3].includes(act)) out = { status: 'bad' };
+    else if (!v || !v.crew.includes(p.id)) out = { status: 'no_voyage' };
+    else if (v.crew.length < 2) out = { status: 'alone' };
+    else if (now > v.at + 40 * 60e3) out = { status: 'too_old' };
+    else if (got[act]) out = { status: 'done' };
+    else if (act > 1 && !got[act - 1]) out = { status: 'order' };
+    else if ((act > 1 && now < got[act - 1].at + GAP[act - 1] * 1000) || now < v.at + SINCE[act - 1] * 1000) out = { status: 'too_fast' };
+    else {
+      const cm = Math.min(HI[act - 1], Math.max(LO[act - 1], Math.round(+a.p_cm || LO[act - 1])));
+      got[act] = { at: now, cm };
+      p.ach ||= {};
+      const id = 'bf_act' + act, fresh = [];
+      if (!p.ach[id] && ACH[id]) { p.ach[id] = new Date(now).toISOString(); p.coins = (p.coins || 0) + REWARD[ACH[id].grade]; achItems(p, id); fresh.push({ id, coins: REWARD[ACH[id].grade] }); }
+      out = { status: 'ok', player: pj(p), got: Object.entries(p.ach).map(([x, at]) => ({ id: x, at })), new: fresh, cm };
+    }
   } else if (fn === 'pingpong_match_join') {
     const p = me();
     db.matches ||= {};

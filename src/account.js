@@ -308,6 +308,15 @@ export async function aiAch(s) {
   if (!account.loggedIn) return { status: 'guest', new: [] };
   return takeAch(await call('pingpong_ai_ach', { p_token: token(), p_s: s }));
 }
+// 🐋 대어잡이 (supabase/71): 배 타기 — 출항할 때 탄 사람마다. 손님은 손님 표(guestKey)로 (사람 수에만 들어감)
+export async function bfJoin(voyage, guestKey) {
+  return call('pingpong_bf_join', { p_token: account.loggedIn ? token() : null, p_voyage: voyage, p_guest: account.loggedIn ? null : guestKey });
+}
+// 막을 잡음(act 1~3, cm) → 업적 + 사장님 옷. 서버가 사람 2명·막 순서·시간·크기를 확인. 결과 { status, new: [{ id, coins }], cm }
+export async function bfClear(voyage, act, cm) {
+  if (!account.loggedIn) return { status: 'guest', new: [] };
+  return takeAch(await call('pingpong_bf_clear', { p_token: token(), p_voyage: voyage, p_act: act, p_cm: cm }));
+}
 export const myTitle = () => (account.loggedIn && account.player?.title) || null;
 
 /* ───────── 랭킹 (손님도 볼 수 있음) ───────── */

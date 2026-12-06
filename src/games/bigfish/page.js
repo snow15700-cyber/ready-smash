@@ -14,6 +14,8 @@ import { initAudio } from '../../audio.js';
 import { EMOTES } from '../../emotes.js';
 import { createOnline } from './online.js';
 import { ONLINE } from '../../net.js';
+import { account, autoLogin, bfClear, bfJoin } from '../../account.js';
+import { ACH } from '../../achievements.js';
 
 const params = new URLSearchParams(location.search);
 readUrl();
@@ -51,7 +53,7 @@ function begin(sameSeed = false) {
   initSound(); setSoundOn(FISH_TUNE.sound); initAudio(); // initAudio = 감정표현 효과음(📸)
   const s = sameSeed && G.run ? G.run.seed : seed ?? ((Math.random() * 1e9) >>> 0);
   seed = null; // 주소의 씨앗은 첫 판만
-  G.net = null; G.toL = G.toG = (x) => x; // 혼자 연습 (나 + 사장님 둘)
+  G.net = null; G.vid = null; G.toL = G.toG = (x) => x; // 혼자 연습 (나 + 사장님 둘) — 업적 없음
   G.humans = [ME]; G.names = ['사장님', '나', '사장님'];
   world.dressBosses(s); world.setNames(['사장님', '나', '사장님'], ['🍣 횟집', '', '🍣 횟집']); G.start(s, from);
   $('seedNow').textContent = s;
@@ -142,7 +144,7 @@ $('joinBtn').addEventListener('click', () => { const c = $('codeIn').value.trim(
 $('codeIn').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') $('joinBtn').click(); });
 $('nick').addEventListener('keydown', (e) => e.stopPropagation());
 $('lbLeave').addEventListener('click', () => { clearTimeout(startT); online.leave(); G.net = null; $('lobby').classList.add('hide'); $('start').classList.remove('hide'); });
-$('lbGo').addEventListener('click', () => { if (!online.start({ seed: (Math.random() * 1e9) >>> 0, from, tune: JSON.stringify(TUNE) })) toast('사람이 2명 이상이어야 출항해요'); });
+$('lbGo').addEventListener('click', () => { if (!online.start({ seed: (Math.random() * 1e9) >>> 0, from, tune: JSON.stringify(TUNE), vid: newVid() })) toast('사람이 2명 이상이어야 출항해요'); });
 $('lbCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(online.code); toast('코드를 복사했어요'); } catch { /* 안 됨 */ } });
 $('toLobby').addEventListener('click', () => { online.toLobby(); });
 function renderLobby(st) {
@@ -156,7 +158,7 @@ function renderLobby(st) {
   const n = Object.keys(byseat).length;
   $('lbGo').classList.toggle('hide', !st.isHost);
   $('lbGo').disabled = n < 2;
-  $('lbMsg').innerHTML = (st.isHost ? (n < 2 ? '친구에게 코드를 알려 주세요 · <b>2명 이상</b>이면 출항할 수 있어요' : `${n}명 탔어요! 빈자리는 횟집 사장님이 채워요`) : st.synced ? '선장(👑)이 출항하면 시작해요' : '⏱️ 서버 시계 맞추는 중…') + (st.online ? '' : '<br><i>(서버 설정이 없는 곳이라 같은 브라우저 탭끼리만 돼요)</i>');
+  $('lbMsg').innerHTML = (st.isHost ? (n < 2 ? '친구에게 코드를 알려 주세요 · <b>2명 이상</b>이면 출항할 수 있어요' : `${n}명 탔어요! 빈자리는 횟집 사장님이 채워요`) : st.synced ? '선장(👑)이 출항하면 시작해요' : '⏱️ 서버 시계 맞추는 중…') + (account.loggedIn ? `<br><small>🏆 막을 잡으면 업적·사장님 옷 → ${esc(account.nick)}</small>` : '<br><small>손님은 업적을 못 받아요 (광장에서 로그인하면 받아요)</small>') + (st.online ? '' : '<br><i>(서버 설정이 없는 곳이라 같은 브라우저 탭끼리만 돼요)</i>');
 }
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 function beginOnline(m) {
@@ -166,6 +168,7 @@ function beginOnline(m) {
   G.toL = (g) => (g - my + 4) % 3; G.toG = (l) => (l + my + 2) % 3; // 내 자리 → 화면 가운데(1)
   G.net = { host: online.isHost, send: online.send, shared: online.shared, local: online.local };
   seatNames = m.names || {}; curSeed = m.seed;
+  G.vid = m.vid || null; if (G.vid) setTimeout(() => bfJoin(m.vid, guestKey).then((r) => { if (r.status !== 'ok') console.warn('[대어잡이] 배 타기(서버)', r.status); }), (online.mySeat ?? 0) * 1500); // 자리마다 1.5초씩 띄움(가짜 서버는 탭끼리 저장이 늦게 보여 겹칠 수 있어서 — 진짜 서버는 상관없음) · 🏆 서버에 '이 배 탔어요' (supabase/71)
   G.run = null; applyHumans(m.seats, null);
   for (const id of ['start', 'result']) $(id).classList.add('hide');
   // ⛵ 출항 신호 3초 뒤 다 같이 시작 (모두 소식을 받을 시간) — 그동안 대기실에 3·2·1
@@ -179,6 +182,19 @@ function beginOnline(m) {
   clearTimeout(startT); tick();
 }
 let startT = 0;
+// ── 🏆 막 클리어 업적 (supabase/71, 사용자 확정 12/5): 출항 때 선장이 배 번호(vid)를 정함 → 탄 사람마다 서버에 '탔어요'(손님도 사람 수에 셈)
+//    막을 잡으면 각자 서버에 알림 → 서버가 사람 2명 이상·막 순서·시간·크기를 확인하고 업적 + 사장님 옷. 손님·혼자 연습은 없음
+const guestKey = Math.random().toString(36).slice(2, 10).padEnd(8, '0');
+const newVid = () => crypto.randomUUID?.() ?? '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16));
+autoLogin();
+G.onCatch = (a, cm) => {
+  if (!G.net || !G.vid || !account.loggedIn) return;
+  bfClear(G.vid, a + 1, cm).then((r) => {
+    for (const n of r.new || []) { const x = ACH[n.id]; if (x) toast(`🏆 업적 「${x.name}」 +${n.coins}코인${x.prize ? ` + 🎁 ${x.prize}` : ''}`, 4500); }
+    if (r.status === 'order') toast('테스트로 중간 막부터 시작한 배라 업적은 안 나와요', 3500);
+    else if (!['ok', 'done'].includes(r.status)) console.warn('[대어잡이] 막 클리어(서버)', r.status);
+  });
+};
 // 사람 칸 바꾸기 (출항 때 · 누가 나가면 그 칸은 사장님이 이어받음)
 function applyHumans(seats, from) {
   const hl = seats.map(G.toL);
@@ -291,4 +307,4 @@ $('copyUrl').addEventListener('click', async () => {
 $('syncBtn').addEventListener('click', () => { if (G.mode !== 'play') openSyncCal(); else toast('판이 끝난 뒤에 열 수 있어요'); });
 $('soundBtn').addEventListener('click', () => { FISH_TUNE.sound = !FISH_TUNE.sound; initSound(); setSoundOn(FISH_TUNE.sound); $('soundBtn').textContent = FISH_TUNE.sound ? '🔊 소리 켬' : '🔇 소리 끔'; });
 let toastT = 0;
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
+function toast(msg, ms = 2200) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
