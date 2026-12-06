@@ -308,7 +308,7 @@ export async function aiAch(s) {
   if (!account.loggedIn) return { status: 'guest', new: [] };
   return takeAch(await call('pingpong_ai_ach', { p_token: token(), p_s: s }));
 }
-// 🐋 대어잡이 (supabase/71): 배 타기 — 출항할 때 탄 사람마다. 손님은 손님 표(guestKey)로 (사람 수에만 들어감)
+// 🐋 대어잡이 (supabase/73): 배 타기 — 출항할 때 탄 사람마다. 손님은 손님 표(guestKey)로 (사람 수에만 들어감)
 export async function bfJoin(voyage, guestKey) {
   return call('pingpong_bf_join', { p_token: account.loggedIn ? token() : null, p_voyage: voyage, p_guest: account.loggedIn ? null : guestKey });
 }

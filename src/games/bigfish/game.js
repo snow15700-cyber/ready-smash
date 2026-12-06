@@ -403,7 +403,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       return finish({ outcome: 'lost', lostAt: R.a, lost: [...run.caught] });
     }
     run.caught.push(R.a); run.sizes[R.a] = R.size; // 📏 막마다 잡은 크기(cm) — 기념사진·명예의 전당에서 씀
-    G.onCatch?.(R.a, R.size); // 🏆 막 클리어 → 서버에 알림 (온라인만, page.js — supabase/71)
+    G.onCatch?.(R.a, R.size); // 🏆 막 클리어 → 서버에 알림 (온라인만, page.js — supabase/73)
     if (R.a >= 2) return goHome('all');
     startVote();
   }

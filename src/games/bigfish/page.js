@@ -168,7 +168,7 @@ function beginOnline(m) {
   G.toL = (g) => (g - my + 4) % 3; G.toG = (l) => (l + my + 2) % 3; // 내 자리 → 화면 가운데(1)
   G.net = { host: online.isHost, send: online.send, shared: online.shared, local: online.local };
   seatNames = m.names || {}; curSeed = m.seed;
-  G.vid = m.vid || null; if (G.vid) setTimeout(() => bfJoin(m.vid, guestKey).then((r) => { if (r.status !== 'ok') console.warn('[대어잡이] 배 타기(서버)', r.status); }), (online.mySeat ?? 0) * 1500); // 자리마다 1.5초씩 띄움(가짜 서버는 탭끼리 저장이 늦게 보여 겹칠 수 있어서 — 진짜 서버는 상관없음) · 🏆 서버에 '이 배 탔어요' (supabase/71)
+  G.vid = m.vid || null; if (G.vid) setTimeout(() => bfJoin(m.vid, guestKey).then((r) => { if (r.status !== 'ok') console.warn('[대어잡이] 배 타기(서버)', r.status); }), (online.mySeat ?? 0) * 1500); // 자리마다 1.5초씩 띄움(가짜 서버는 탭끼리 저장이 늦게 보여 겹칠 수 있어서 — 진짜 서버는 상관없음) · 🏆 서버에 '이 배 탔어요' (supabase/73)
   G.run = null; applyHumans(m.seats, null);
   for (const id of ['start', 'result']) $(id).classList.add('hide');
   // ⛵ 출항 신호 3초 뒤 다 같이 시작 (모두 소식을 받을 시간) — 그동안 대기실에 3·2·1
@@ -182,7 +182,7 @@ function beginOnline(m) {
   clearTimeout(startT); tick();
 }
 let startT = 0;
-// ── 🏆 막 클리어 업적 (supabase/71, 사용자 확정 12/5): 출항 때 선장이 배 번호(vid)를 정함 → 탄 사람마다 서버에 '탔어요'(손님도 사람 수에 셈)
+// ── 🏆 막 클리어 업적 (supabase/73, 사용자 확정 12/5): 출항 때 선장이 배 번호(vid)를 정함 → 탄 사람마다 서버에 '탔어요'(손님도 사람 수에 셈)
 //    막을 잡으면 각자 서버에 알림 → 서버가 사람 2명 이상·막 순서·시간·크기를 확인하고 업적 + 사장님 옷. 손님·혼자 연습은 없음
 const guestKey = Math.random().toString(36).slice(2, 10).padEnd(8, '0');
 const newVid = () => crypto.randomUUID?.() ?? '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16));
