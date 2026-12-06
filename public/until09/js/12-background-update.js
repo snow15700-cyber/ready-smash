@@ -237,7 +237,7 @@ function update(realDt) {
         }
 
         // 충돌 판정
-        const isInvincible = player.isJumping || player.invincibleTimer > 0;
+        const isInvincible = (player.isJumping && !e.noJump) || player.invincibleTimer > 0;   // noJump = 출근길 외전 버스(점프로 못 넘음)
         if (!isInvincible && (checkCollision(player, e) || sweptCollision(player, e, prevZ))) {
             if (player.hasShield) {
                 player.hasShield = false;

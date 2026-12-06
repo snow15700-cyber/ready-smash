@@ -63,7 +63,7 @@ function blinkers(root, box, pairs) {
 }
 
 /* ---------- 🚌 버스 (참고 그림): 남색 몸통 + 분홍 앞머리 + 보라 창틀 + 하늘색 네온 2줄 + 초록 아래 줄·초록 바퀴 테 ----------
-   길이 11.5m · 폭 2.6m · 높이 3.3m (승용차 약 2.5배). 뒤(내가 보는 쪽): 하늘색 테 뒷창 + 노선판 '09 출근' + 빨간 세로 후미등 */
+   모델은 길이 11.5 · 폭 2.6 · 높이 3.3m로 만들고 끝에서 키움(→ 14.4 · 3.25 · 4.3m, 승용차 약 3배). 뒤(내가 보는 쪽): 하늘색 테 뒷창 + 노선판 '09 출근' + 빨간 세로 후미등 */
 function buildBus(opts = {}) {
     const M = matsFor(opts.colors);
     const root = new THREE.Group(); const { box, wheel, line } = kit(root);
@@ -112,7 +112,9 @@ function buildBus(opts = {}) {
     [-3.4, 3.4].forEach(z => [-1, 1].forEach(sd => wheel(0.58, 0.42, sd * (W / 2 - 0.12), z)));
     const setBlink = blinkers(root, box, [[0.18, 0.18, 0.06, -(W / 2 - 0.18), base + 1.38, back + 0.06], [0.18, 0.18, 0.06, W / 2 - 0.18, base + 1.38, back + 0.06]]);
     addGlows(root, [...heads.map(o => [o, C.green, 1.6]), ...tails.map(o => [o, 0xff2a2a, 1.8]), [dest, C.cyan, 1.8]]);
-    return { mesh: root, width: W, length: L, height: H, setBlink, tick() {} };
+    // 사용자 12/6 '버스는 좀 더 커도 될듯' → 폭·길이 1.25배, 높이 1.3배 (폭 3.25 · 길이 14.4 · 높이 4.3m — 점프 높이 4m보다 높음)
+    root.scale.set(1.25, 1.3, 1.25);
+    return { mesh: root, width: W * 1.25, length: L * 1.25, height: H * 1.3, setBlink, tick() {} };
 }
 
 /* ---------- 🏍️ 오토바이 (참고 그림): 분홍·보라 카울 + 남색 앞유리·안장 + 하늘색 전조등·옆 네온 + 초록 바퀴 테 ----------

@@ -112,8 +112,9 @@ function buildNeonCity(scene, palKey, opts = {}) {   // opts.calm = 배경 한 �
     const basic = (c, o = {}) => new THREE.MeshBasicMaterial(Object.assign({ color: c }, o));
     const additive = (c, opacity, map) => new THREE.MeshBasicMaterial({ color: c, map: map || null, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
 
-    scene.background = skyTex(p);
-    scene.fog = new THREE.Fog(p.fog, 60, 430);
+    const skyT = skyTex(p), fogObj = new THREE.Fog(p.fog, 60, 430);
+    const applyEnv = () => { scene.background = skyT; scene.fog = fogObj; };   // 게임에서 코스를 바꿀 때 다시 부름
+    applyEnv();
     const hemi = new THREE.HemisphereLight(p.hemi[0], p.hemi[1], p.hemi[2]); root.add(hemi);
     const dir = new THREE.DirectionalLight(0xffc8f0, 0.6); dir.position.set(30, 40, 20); root.add(dir);
 
@@ -265,7 +266,7 @@ function buildNeonCity(scene, palKey, opts = {}) {   // opts.calm = 배경 한 �
         });
     }
     function dispose() { scene.remove(root); }
-    return { root, update, dispose, palette: p };
+    return { root, update, dispose, applyEnv, palette: p };
 }
 
 window.NEON_PALETTES = NEON_PALETTES;

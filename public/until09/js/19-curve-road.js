@@ -107,6 +107,7 @@ function curveTick(beat, speed, bpm, level, hills) {
     return { bend: bendAtBeat(beat + CURVE_START * beatsPerM) };
 }
 
+curveTick(0, 100, 113.2, 0, false);   // 처음엔 곧은 길(표가 비어 있으면 화면이 깨짐)
 window.curveScene = curveScene;
 window.curveTick = curveTick;
 window.CURVE_LEVELS = CURVE_LEVELS;

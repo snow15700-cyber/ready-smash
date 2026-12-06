@@ -44,7 +44,7 @@ function renderLobbyPanel() {
     const panel = document.getElementById('lobbyPanel');
     let html = '';
     if (lobbyTab === 'course') {
-        html = '<div class="lb-grid three">' + ['morning', 'evening', 'night'].map(k => {
+        html = '<div class="lb-grid three">' + ['morning', 'evening', 'night'].concat(window.GAIDEN_ON ? ['gaiden'] : []).map(k => {   // gaiden = 출근길 외전 시험(21-gaiden.js)
             const ci = COURSE_INFO[k], best = userData.best[k] || 0, eb = userData.endlessBest[k] || 0;
             const rec = best >= 60 ? (eb >= 60 ? `<svg class="ic" aria-hidden="true"><use href="#i-infinity"/></svg> ${eb.toFixed(1)}s` : '클리어 ✓') : best > 0 ? `최고 ${best.toFixed(1)}s` : '기록 없음';
             return `<button type="button" class="lb-card ${k === selectedTheme ? 'sel' : ''}" onclick="selectTheme('${k}')"><i class="sw" style="background:${ci.swatch}"></i><b>${COURSE_NAMES[k]}</b><span>${ci.level} · ${rec}</span></button>`;
