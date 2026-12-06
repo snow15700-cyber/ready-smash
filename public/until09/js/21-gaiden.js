@@ -31,7 +31,7 @@ const ownGlobals = { dirI: dirLight.intensity };
 function ensureCity() {
     if (city) return city;
     const bg = scene.background, fog = scene.fog;
-    city = buildNeonCity(scene, '3', { calm: true });   // ③ 분홍 노을 밤 + C 배경 한 톤 낮춤 (사용자 확정 12/6)
+    city = buildNeonCity(scene, '3', { calm: true, wet: true });   // ③ 분홍 노을 밤 + C 배경 한 톤 낮춤 (사용자 확정 12/6) + G 젖은 도로 반사
     scene.background = bg; scene.fog = fog;
     return city;
 }
@@ -51,6 +51,8 @@ applyTheme = function () {
     } else {
         dirLight.intensity = ownGlobals.dirI;
         curveTick(0, 100, BPM, 0, false);                         // 다른 코스는 곧은 길
+        if (wheelTrails) wheelTrails.visible = false;
+        if (player.meshGroup) player.meshGroup.rotation.y = 0;
     }
 };
 
@@ -109,11 +111,103 @@ scrollEnvironment = function (dist) {
     curveTick(beat, Math.max(60, roadSpeed), BPM, CURVE_LEVEL, false);
     if ((curveCheck -= 1) <= 0) { curveScene(scene); curveCheck = 20; }   // 새로 생긴 차에도 굽은 길 (20프레임마다)
     tickBikes();
+    feel(dist, playing, beat);
 };
 // 도착 박에 맞춰 자리 다시 맞춤 (이 뒤에 원래 코드가 (roadSpeed - speed) × dt 만큼 옮기므로 그만큼 빼 둠)
 function syncEnemies(dt) {
     enemies.forEach(e => { if (e.arr != null) e.meshGroup.position.z = -APPROACH * (e.arr - songPos) - APPROACH * dt; });
 }
+
+/* ---- 손맛·속도감·곡 세기 (12/6 사용자 고름: D · E · H) ----
+   D 차선 바꿀 때 차가 더 기울고 코를 돌림 + '슝' 소리 + 뒷바퀴 빛 꼬리 · 박마다 화면이 살짝 '둥'(화각)
+   E 실제 속도 96 그대로, 카메라 조금 낮게·시야 조금 넓게 + 화면 가장자리 속도선(원래 135km/h 넘어야 켜지던 것)
+   H 곡 세기(마디마다 미리 잰 값)에 따라 간판 밝기·빛 줄기·반사·'쿵' 크기가 바뀜 */
+// 곡 세기 0~1 (마디마다, gaiden.mp3를 재서 4마디 평균 — 0~7 전주 조용 · 20~38 · 56~70 가장 셈)
+const ENERGY = [0,0,0,0.1,0.1,0.08,0.06,0,0.05,0.19,0.35,0.4,0.39,0.34,0.4,0.43,0.43,0.48,0.69,0.7,0.67,0.69,0.79,0.66,0.63,0.72,0.58,0.61,0.67,0.77,0.79,0.99,0.95,0.94,0.97,0.94,0.91,0.77,0.75,0.58,0.53,0.44,0.49,0.43,0.53,0.5,0.61,0.58,0.59,0.57,0.7,0.64,0.64,0.58,0.63,0.64,0.71,0.78,0.91,0.88,0.85,0.82,0.88,0.9,0.94,0.92,0.97,0.96,0.92,0.74,0.71,0.65,0.54,0.51,0.72,0.5,0.26,0.1];
+function energyAt(t) {   // t = 곡 시간(반복해도 이어진 값) → 곡 안 마디
+    let bar = (t - BEAT0) / (4 * SPB);
+    if (bar >= 77) bar = 3 + (bar - 3) % 74;
+    const i = Math.max(0, Math.floor(bar)), f = bar - i;
+    return (ENERGY[i] || 0) * (1 - f) + (ENERGY[i + 1] || 0) * f;
+}
+let dbgEnergy = null, energySm = 0.5, camK = 0, fovBump = 0, lastTarget = null, wheelTrails = null;
+const xHist = [];   // 내 차 옆 위치 기록 [시간, x]
+const TR_N = 16, TR_LEN = 11;
+function makeWheelTrails() {
+    const g = new THREE.Group(), FM = bikeMats();
+    const mk = () => {
+        const pos = new Float32Array((TR_N + 1) * 6), col = new Float32Array((TR_N + 1) * 6), idx = [];
+        for (let i = 0; i <= TR_N; i++) { const k = Math.pow(1 - i / TR_N, 1.2); for (let j = 0; j < 2; j++) col.set([0.3 * k, 0.95 * k, 1 * k], (i * 2 + j) * 3); if (i < TR_N) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
+        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(idx);
+        const m = new THREE.Mesh(geo, FM.trail); m.frustumCulled = false; g.add(m); return pos;
+    };
+    g.userData.L = mk(); g.userData.R = mk();
+    scene.add(g); return g;
+}
+function whoosh(dir) {   // '슝' — 잡음을 띠 필터로 훑음 (왼쪽/오른쪽 소리 방향)
+    if (!actx || isMuted) return;
+    try {
+        const t = actx.currentTime, len = 0.22, buf = actx.createBuffer(1, Math.floor(actx.sampleRate * len), actx.sampleRate), d = buf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+        const src = actx.createBufferSource(); src.buffer = buf;
+        const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.4;
+        bp.frequency.setValueAtTime(700, t); bp.frequency.exponentialRampToValueAtTime(2600, t + len);
+        const gn = actx.createGain(); gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(0.32, t + 0.04); gn.gain.exponentialRampToValueAtTime(0.0001, t + len);
+        let out = gn;
+        if (actx.createStereoPanner) { const pn = actx.createStereoPanner(); pn.pan.value = dir * 0.5; gn.connect(pn); out = pn; }
+        src.connect(bp); bp.connect(gn); out.connect(sfxGain || masterGain); src.start(t); src.stop(t + len + 0.02);
+    } catch (e) {}
+}
+function feel(dist, playing, beat) {
+    // H 곡 세기
+    const e = dbgEnergy != null ? dbgEnergy : playing ? energyAt(songPos) : 0.55;
+    energySm += (e - energySm) * 0.05;
+    city.setEnergy(energySm);
+    const pm = player.meshGroup;
+    camK += ((playing ? 1 : 0) - camK) * 0.04;
+    if (!pm) return;
+    if (!playing) { if (wheelTrails) wheelTrails.visible = false; pm.rotation.y *= 0.8; lastTarget = null; return; }
+    // D 기울기·코 돌리기 (원래 기울기 0.1 → 0.25)
+    const dx = pm.position.x - player.targetX;
+    pm.rotation.z = Math.max(-0.35, Math.min(0.35, dx * 0.25));
+    pm.rotation.y = Math.max(-0.3, Math.min(0.3, dx * 0.07));
+    if (lastTarget != null && player.targetX !== lastTarget) whoosh(player.targetX > lastTarget ? 1 : -1);
+    lastTarget = player.targetX;
+    // E 카메라: 조금 낮고 가깝게 (출발 직후 1초쯤에 걸쳐 바뀜)
+    camera.position.y = 8 - 1.8 * camK; camera.position.z = 12 - 1.2 * camK;
+    camera.lookAt(camera.position.x, 0.4 * camK, -20 - 10 * camK);
+    // D 뒷바퀴 빛 꼬리: 지나온 옆 위치를 따라 휨
+    if (!wheelTrails) wheelTrails = makeWheelTrails();
+    wheelTrails.visible = true;
+    const now = songPos; xHist.push(now, pm.position.x);
+    while (xHist.length > 4 && xHist[0] < now - 0.6) xHist.splice(0, 2);
+    const xAt = t => { if (t <= xHist[0]) return xHist[1]; for (let i = xHist.length - 4; i >= 0; i -= 2) if (xHist[i] <= t) { const k = (t - xHist[i]) / Math.max(1e-6, xHist[i + 2] - xHist[i]); return xHist[i + 1] + (xHist[i + 3] - xHist[i + 1]) * k; } return xHist[1]; };
+    const back = 2.1, y = 0.12, W = 0.24;
+    [['L', -0.85], ['R', 0.85]].forEach(([k, off]) => {
+        const P = wheelTrails.userData[k];
+        for (let i = 0; i <= TR_N; i++) {
+            const d = i * TR_LEN / TR_N, x = xAt(now - d / 26) + off;
+            P.set([x - W / 2, y, back + d], i * 6); P.set([x + W / 2, y, back + d], i * 6 + 3);
+        }
+    });
+    wheelTrails.children.forEach(m => { m.geometry.attributes.position.needsUpdate = true; });
+    // D 박마다 '둥' (첫·셋째 박 더 세게, 곡이 셀수록 크게)
+    const ph = beat - Math.floor(beat), strong = Math.floor(beat) % 2 === 0 ? 1 : 0.5;
+    fovBump = (1.6 * strong * Math.exp(-ph * 9) * (0.5 + energySm)) + 5 * camK;   // + E 시야 5° 넓게
+}
+// E 속도선·화각: 외전은 속도가 낮아도 곡 세기만큼 켬 (원래 함수가 roadSpeed로 세기를 정해서 잠깐 바꿔 부름)
+const _speedFx = updateSpeedFx;
+let appliedBump = 0;
+updateSpeedFx = function (dt, active) {
+    if (!isG()) { if (appliedBump) { camera.fov -= appliedBump; appliedBump = 0; camera.updateProjectionMatrix(); } return _speedFx(dt, active); }
+    camera.fov -= appliedBump;
+    const rs = roadSpeed;
+    if (active) roadSpeed = 135 + 140 * (0.35 + 0.45 * energySm);
+    _speedFx(dt, active);
+    roadSpeed = rs;
+    appliedBump = active ? fovBump : 0;
+    camera.fov += appliedBump; camera.updateProjectionMatrix();
+};
 
 /* ---- 난이도: 속도는 그대로(드라이브 느낌), 20초마다 새 패턴이 섞임 (사용자 12/6) ----
    0단계 기본(오토바이 한 칸, 깜빡이 일찍) → 1 두 칸 한 번에 → 2 갑자기(깜빡이 짧게) → 3 두 번 바꾸기 → 4 버스 줄줄이(1·4차선) → 5 다 섞임·더 자주 */
@@ -372,5 +466,5 @@ renderEndlessOnline = function (...a) { if (!isG()) return _eo(...a); };
 if (GAIDEN_ON && new URLSearchParams(location.search).get('gaiden') === 'go') {
     setTimeout(() => { if (gameState === 'LOBBY') { selectedTheme = K; applyTheme(); defaultEndless(true); updateLobbyUI(); } }, 300);
 }
-window.__gaiden = { addEnemy, planBike, get city() { return city; }, get level() { return level; }, get songPos() { return songPos; }, get beat() { return beatOf(songPos); }, BEAT0, SPB, APPROACH, enemies: () => enemies };
+window.__gaiden = { set energy(v) { dbgEnergy = v; energySm = v ?? energySm; }, addEnemy, planBike, get city() { return city; }, get level() { return level; }, get songPos() { return songPos; }, get beat() { return beatOf(songPos); }, BEAT0, SPB, APPROACH, enemies: () => enemies };
 })();

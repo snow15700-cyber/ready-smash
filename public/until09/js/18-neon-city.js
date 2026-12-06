@@ -102,7 +102,18 @@ function trailTex() {
     });
 }
 
-function buildNeonCity(scene, palKey, opts = {}) {   // opts.calm = 배경 한 톤 낮춤(간판 빛·빛 줄기 줄임, 시안 C)
+// 젖은 도로 반사 줄기: 길이 방향(v)으로 한쪽 끝이 밝고 멀어질수록 흐려짐, 옆(u)은 부드러운 가장자리
+function streakTex() {
+    return canvasTex(32, 256, (g, w, h) => {
+        for (let y = 0; y < h; y++) {
+            const k = Math.pow(1 - y / h, 1.4) * (0.55 + 0.45 * Math.sin(y * 0.21) * Math.sin(y * 0.057));   // 물결에 흔들린 듯 끊김
+            const gr = g.createLinearGradient(0, 0, w, 0);
+            gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, `rgba(255,255,255,${Math.max(0, k).toFixed(3)})`); gr.addColorStop(1, 'rgba(255,255,255,0)');
+            g.fillStyle = gr; g.fillRect(0, y, w, 1);
+        }
+    });
+}
+function buildNeonCity(scene, palKey, opts = {}) {   // opts.calm = 배경 한 톤 낮춤(간판 빛·빛 줄기 줄임, 시안 C) · opts.wet = 젖은 도로 반사(G)
     const p = NEON_PALETTES[palKey] || NEON_PALETTES[1];
     const root = new THREE.Group(); scene.add(root);
     const scrollers = [];          // { obj, z0 } — 매 프레임 +z로 흐르고 SPAN마다 되돌아감
@@ -140,7 +151,7 @@ function buildNeonCity(scene, palKey, opts = {}) {   // opts.calm = 배경 한 �
 
     // ---- 고가도로 (상판 + 밑 기둥 + 양쪽 낮은 벽) ----
     // 도로 면은 빛을 안 받는 색(Basic) → 조명이 세도 바닥이 하얗게 뜨지 않고 네온 선이 또렷함. 옆면은 조명 받음
-    const deckMat = new THREE.MeshLambertMaterial({ color: p.under }), topMat = basic(p.deck);
+    const deckMat = new THREE.MeshLambertMaterial({ color: p.under }), topMat = basic(opts.wet ? new THREE.Color(p.deck).multiplyScalar(0.72) : p.deck);   // 젖은 길은 조금 어둡게 → 반사가 돋보임
     const deck = new THREE.Mesh(new THREE.BoxGeometry(ROAD_W + 3, 1.6, 900, 1, 1, 150), [deckMat, deckMat, topMat, deckMat, deckMat, deckMat]);
     deck.position.set(0, -0.8, -300); root.add(deck);
     const underMat = new THREE.MeshLambertMaterial({ color: p.under });
@@ -197,8 +208,28 @@ function buildNeonCity(scene, palKey, opts = {}) {   // opts.calm = 배경 한 �
     ground.rotation.x = -Math.PI / 2; ground.position.set(0, GROUND_Y, -300); root.add(ground);
     const glowT = glowTex();
 
+    // ---- 젖은 도로 반사 (opts.wet, G안 12/6): 옆 빌딩 네온이 도로 가장자리에 길게 비침 + 먼 해가 가운데에 비침 ----
+    const wetMats = [], streakT = opts.wet ? streakTex() : null, rw = seeded(777);   // 반사는 따로 셈 → 빌딩 배치 그대로
+    const wetMat = col => { const m = additive(col, 0.3, streakT); wetMats.push(m); return m; };
+    const wetPal = [wetMat(NEON.pink), wetMat(NEON.cyan), wetMat(NEON.violet), wetMat(NEON.orange)];
+    function reflect(sd, z, top) {
+        const L = Math.min(42, Math.max(14, (top - GROUND_Y) * 0.55)), n = 1 + (rw() < 0.5 ? 1 : 0);
+        for (let i = 0; i < n; i++) {
+            const w = 1.3 + rw() * 2.4;
+            const m = new THREE.Mesh(new THREE.PlaneGeometry(w, L, 1, Math.ceil(L / 8)), wetPal[Math.floor(rw() * wetPal.length)]);
+            m.rotation.x = -Math.PI / 2;   // 눕힘: 텍스처 위쪽(밝은 끝)이 -z(먼 쪽 = 빌딩 쪽)
+            m.position.set(sd * (ROAD_W / 2 - 0.8 - rw() * 4.5), 0.025, z + L / 2 - 2);
+            add(m, true);
+        }
+    }
+    if (opts.wet) {   // 먼 도로 광택: 젖은 길은 멀리 볼수록 하늘이 강하게 비침 (흐르지 않음 = 하늘이라서)
+        const sheenT = canvasTex(4, 128, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.55, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+        const sheen = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W, 400, 1, 50), additive(p.sky[0], 0.22, sheenT)); sheen.material.userData.k = 0.6;
+        sheen.rotation.x = -Math.PI / 2; sheen.position.set(0, 0.02, -40 - 200); root.add(sheen); wetMats.push(sheen.material);
+    }
     function building(sd, x, z, w, d, top) {
         const h = top - GROUND_Y;
+        if (opts.wet && (sd < 0 ? Math.abs(x) < ROAD_W / 2 + 40 : top > 0) && rw() < 0.8) reflect(sd, z, top);
         const side = sideMats[Math.floor(r() * sideMats.length)], face = faceMats[Math.floor(r() * faceMats.length)];
         // 박스 면 순서: +x, -x, +y, -y, +z, -z → 도로 쪽 면과 앞(+z) 면에 네온 그림
         const mats = sd < 0 ? [face, side, roofMat, roofMat, face, side] : [side, face, roofMat, roofMat, face, side];
@@ -242,7 +273,10 @@ function buildNeonCity(scene, palKey, opts = {}) {   // opts.calm = 배경 한 �
         root.add(g); flyers.push(g);
     }
 
-    let pulse = 0;
+    // 곡 세기(0~1, H안): 세질수록 간판 밝게 · 빛 줄기 · 반사 · 박자 '쿵'도 크게
+    let energy = 0.5, pulse = 0;
+    const fogBase = fogObj.color.clone(), fogHot = new THREE.Color('#b25cc4');
+    function setEnergy(k) { energy = Math.max(0, Math.min(1, k)); }
     function update(dt, speed, musicTime) {
         const dz = speed * dt;
         laneGroup.position.z = (laneGroup.position.z + dz) % 15;
@@ -258,15 +292,22 @@ function buildNeonCity(scene, palKey, opts = {}) {   // opts.calm = 배경 한 �
             const b = (musicTime - BEAT0) * BPM / 60;
             if (b >= 0) { const ph = b - Math.floor(b), strong = Math.floor(b) % 2 === 0 ? 1 : 0.55; pulse = strong * Math.exp(-ph * 7); }
         } else pulse *= Math.exp(-dt * 6);
+        const E = energy, amp = 0.6 + 0.8 * E;
+        if (opts.calm) {
+            trails.forEach(t => { t.visible = E > 0.55; t.material.opacity = 0.5 * Math.min(1, (E - 0.55) * 3); });
+            fogObj.color.copy(fogBase).lerp(fogHot, E * 0.45);
+        }
+        wetMats.forEach(m => { m.opacity = (m.userData.k || 1) * (0.34 + 0.3 * E) * (1 + 0.6 * pulse); });
         pulseMats.forEach(pm => {
-            const k = pm.base + pm.amp * pulse;
+            const base = pm.kind === 'gray' && opts.calm ? FB + (0.92 - FB) * E : pm.base;
+            const k = base + pm.amp * amp * pulse;
             if (pm.kind === 'opacity') pm.mat.opacity = k;
             else if (pm.kind === 'gray') pm.mat.color.setScalar(k);
-            else pm.mat.color.copy(pm.base).multiplyScalar(1 + pm.amp * pulse);
+            else pm.mat.color.copy(pm.base).multiplyScalar(1 + pm.amp * amp * pulse);
         });
     }
     function dispose() { scene.remove(root); }
-    return { root, update, dispose, applyEnv, palette: p };
+    return { root, update, dispose, applyEnv, setEnergy, get energy() { return energy; }, palette: p };
 }
 
 window.NEON_PALETTES = NEON_PALETTES;
