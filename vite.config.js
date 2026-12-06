@@ -28,6 +28,7 @@ export default defineConfig({
         hats: fileURLToPath(new URL('./hats.html', import.meta.url)),
         gacha: fileURLToPath(new URL('./gacha.html', import.meta.url)),
         bubble: fileURLToPath(new URL('./bubble.html', import.meta.url)),
+        harbor: fileURLToPath(new URL('./harbor.html', import.meta.url)), // 🌊 바닷가 재디자인 시안 (fishing/harbor.md 14장)
         campus: fileURLToPath(new URL('./campus.html', import.meta.url)), // 광장 새 디자인 시안 (경주캠퍼스 느낌, plaza.md 20장)
         fishing: fileURLToPath(new URL('./fishing.html', import.meta.url)), // 낚시 손맛 시안 (fishing.md 6장 1단계)
         fishModels: fileURLToPath(new URL('./fish-models.html', import.meta.url)), // 물고기 모형 스타일 시안 (fishing.md 9장)
