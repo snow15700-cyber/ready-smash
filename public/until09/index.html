@@ -45,9 +45,9 @@
 
     <link rel="stylesheet" href="css/ui-polish.css">
     <link rel="stylesheet" href="css/glass-ui.css">
-    <script>/* 09시 재디자인 시안: ?ui=1|2|3 (commute/redesign.md) */
-    (function () { var v = new URLSearchParams(location.search).get('ui'); if (!/^[123]$/.test(v || '')) return;
-      var h = document.documentElement; h.classList.add('ui-g', 'ui-v' + v);
+    <script>/* 09시 재디자인: 광장 같은 유리 UI (?ui=0 = 옛 모습, commute/redesign.md) */
+    (function () { if (new URLSearchParams(location.search).get('ui') === '0') return;
+      var h = document.documentElement; h.classList.add('ui-g');
       try { if (localStorage.getItem('racingHiMode') === '0') h.classList.add('ui-lite'); } catch (e) {} })();</script>
 
 </head>

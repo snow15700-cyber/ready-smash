@@ -1,16 +1,12 @@
-/* 09시 재디자인 시안 — 광장과 같은 '탁구 색 + 유리' (commute/redesign.md)
-   ?ui=1 밝은 유리(광장 그대로) · ?ui=2 진한 유리 · ?ui=3 우유빛 유리 — 고르면 하나만 남기고 기본으로
-   고사양 OFF(html.ui-lite) = 흐림 끄고 진한 남색 판 */
+/* 09시 재디자인 — 광장과 같은 '탁구 색 + 유리', 진한 유리(사용자 확정 12/6 시안 2번, commute/redesign.md)
+   html.ui-g = 켬(?ui=0이면 옛 모습) · 고사양 OFF(html.ui-lite) = 흐림 끄고 진한 남색 판 */
 html.ui-g {
   --tt-red: #D7262E; --tt-red-hi: #E5343B; --tt-red-lo: #C81F27; --tt-red-glow: #FF3B42;
   --tt-blue: #1F4E9C; --tt-blue-hi: #2A5DB0; --tt-blue-lo: #1C468C; --tt-ball: #FF8A1F;
-  --g-bg: rgba(255,255,255,.12); --g-line: rgba(255,255,255,.32); --g-blur: blur(22px) saturate(170%);
-  --g-card: rgba(255,255,255,.10); --g-card-line: rgba(255,255,255,.22); --g-card-sel: rgba(255,255,255,.22);
-  --g-ink: #fff; --g-sub: rgba(255,255,255,.74); --g-tabs: rgba(255,255,255,.08);
+  --g-bg: rgba(18,26,48,.55); --g-line: rgba(255,255,255,.18); --g-blur: blur(22px) saturate(170%);
+  --g-card: rgba(255,255,255,.07); --g-card-line: rgba(255,255,255,.14); --g-card-sel: rgba(255,255,255,.16);
+  --g-ink: #fff; --g-sub: rgba(255,255,255,.74); --g-tabs: rgba(0,0,0,.22);
 }
-html.ui-g.ui-v2 { --g-bg: rgba(18,26,48,.55); --g-line: rgba(255,255,255,.18); --g-card: rgba(255,255,255,.07); --g-card-line: rgba(255,255,255,.14); --g-card-sel: rgba(255,255,255,.16); --g-tabs: rgba(0,0,0,.22); }
-html.ui-g.ui-v3 { --g-bg: rgba(255,255,255,.62); --g-line: rgba(255,255,255,.8); --g-card: rgba(255,255,255,.55); --g-card-line: rgba(20,30,60,.08); --g-card-sel: #fff;
-  --g-ink: #16203a; --g-sub: rgba(22,32,58,.62); --g-tabs: rgba(22,32,58,.07); }
 html.ui-g.ui-lite { --g-blur: none; --g-bg: rgba(22,30,56,.95); --g-card: rgba(255,255,255,.08); --g-card-sel: rgba(255,255,255,.17); --g-tabs: rgba(0,0,0,.25); --g-ink: #fff; --g-sub: rgba(255,255,255,.72); --g-card-line: rgba(255,255,255,.16); }
 
 /* 글꼴: Pretendard, 로고·출발!만 Jua */
@@ -44,7 +40,6 @@ html.ui-g .lb-card:not(.neon) { background: var(--g-card); border: 1.5px solid v
 html.ui-g .lb-card:not(.neon) span { color: var(--g-sub); }
 html.ui-g .lb-card:not(.neon) .sw { width: 9px; height: 9px; border-radius: 50%; }
 html.ui-g .lb-card.sel:not(.neon) { background: var(--g-card-sel); border-color: #fff; box-shadow: 0 0 0 1px rgba(255,255,255,.5), 0 6px 18px rgba(0,0,0,.15); }
-html.ui-g.ui-v3 .lb-card.sel:not(.neon) { border-color: var(--tt-red); box-shadow: 0 6px 18px rgba(20,30,60,.12); }
 html.ui-g .lb-card.sel:not(.neon)::after { content: ''; position: absolute; top: 9px; right: 9px; width: 18px; height: 18px; border-radius: 50%;
   background: var(--tt-red) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/12px no-repeat; }
 html.ui-g .lb-card.locked:not(.neon) { background: transparent; border-style: dashed; color: var(--g-sub); }
@@ -55,7 +50,6 @@ html.ui-g .lb-note { color: var(--g-sub); }
 
 /* 일반·무한 모드 */
 html.ui-g .lb-modebtn.sel { background: var(--g-card-sel); color: var(--g-ink); border-color: #fff; }
-html.ui-g.ui-v3 .lb-modebtn.sel { border-color: var(--tt-blue); }
 html.ui-g .lb-modebtn.sel.endless { background: linear-gradient(180deg, rgba(215,38,46,.28), rgba(215,38,46,.16)); border-color: var(--tt-red-glow); color: var(--g-ink); }
 html.ui-g .lb-modebtn.sel small { color: var(--g-sub); }
 
@@ -68,3 +62,5 @@ html.ui-g .lb-adopt { background: var(--g-card-sel); color: var(--g-ink); }
 html.ui-g .lb-adopt.arm { background: var(--tt-ball); color: #fff; }
 html.ui-g .lb-pen { background: var(--g-tabs); }
 html.ui-g #muteBtn { background: var(--g-bg) !important; -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur); border: 1px solid var(--g-line) !important; color: var(--g-ink) !important; }
+html.ui-g .lb-rank .ic { color: #fcd34d; }
+html.ui-g .lb-newtag { background: var(--tt-red-glow); }
