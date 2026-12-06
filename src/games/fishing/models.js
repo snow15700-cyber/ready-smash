@@ -595,4 +595,4 @@ export function makeModel(id) {
   return (FISH_MODELS[id] || JUNK_MODELS[id])();
 }
 // 고양이 모형(src/games/cats/models.js)이 같은 그림체로 쓰는 도구
-export const KIT = { toon, basic, finish, sph, mesh, noOl, makeMouth, makeBlush, blinker };
+export const KIT = { toon, basic, finish, sph, mesh, noOl, makeMouth, makeBlush, blinker, makeEye, fish, bodyTex, backBelly, dot, onBack, surf, topY, SH, finGeo, stick, pair, addAura };

@@ -1,0 +1,646 @@
+// 🐋 대어잡이 한 판 (1단계 시안: 나 + CPU 2) — docs/dev/bigfish.md 3·3-1장
+//  막 = 따로 한 판(사용자 확정 12/5): 1막 → (잡으면) 🎰 투표 '들고 돌아가기 / 더 깊이' → 2막 → 투표 → 3막. 막 시간 안에 못 잡으면 걸어 둔 보상 전부 잃음.
+//  막 안: 시작 카운트 → 초대어가 순서표(schedule.js)대로 칸을 당김 → 그 칸에 타이밍 원 → 박자에 눌러 버티기
+//  가끔 사람 칸에 '!' + 긴장 4박(하나·둘·셋·넷) → 5박째 한 방(Perfect만) → 수심 한 칸 위로, need번 = 그 막 물고기를 잡음
+//  막 앞 연습(튜토리얼, 약 10초, 벌칙 없음): 같은 막 엔진에 짧은 순서표(schedule.js makeTutorial)만 바꿔 끼움 → 끝나거나 사람 모두 건너뛰면 진짜 막
+//  2막부터 줄 풀림(reel): 시작 원에 누르고 꾹 → 점선 끝 원에서 떼기(두 번 판정, 혼자 낚시 발라드 긴 원과 같은 약속) · 쉬는 제약은 순서표가 지킴(schedule.js)
+//  3막 반격(counter): '⚠️ 반격!' 예고 → counterLead박 뒤 세 칸 모두 동시 원 → 한 명이라도 놓치면 수심 한 칸 뒤로(사용자 확정)
+//  버티기 실수는 그 칸만 휘청, 랠리는 안 멈춤. 시계·박자 맞추기·음악은 혼자 낚시와 같음(fishing/sound.js·rhythm.js·syncCal.js 값)
+//  🌐 온라인(여럿이, bigfish.md 6장 · 8-5): G.net이 있으면 — 모든 PC가 같은 씨앗으로 같은 순서표를 스스로 만들고, 각자 '내 칸 판정'만 보냄.
+//   칸 번호: 게임 안 = '내 화면 칸'(나 = 1, 가운데) · 순서표·메시지 = '배 위 자리'(G.toG / G.toL로 바꿈).
+//   장면 끝·건너뛰기·투표 결정·찰칵 같은 '다음으로'는 선장(방장)만 정해서 알림(시각 포함) → 모두 같은 때에.
+import { TUNE, at } from './tune.js';
+import { earnBonus, makeTutorial, rouletteStop, scheduler } from './schedule.js';
+import { audioCtx, audioLag, clockOff, initSound, snd, tone } from '../fishing/sound.js';
+import { makeSong, playBeat, playMelody } from '../fishing/rhythm.js';
+import { rng } from '../../util.js';
+import { EMOTE_LIST } from '../../items.js';
+import { BIG_FISH } from './models.js';
+import { engine, shipHorn, shutter, bangHit, bangHold, buildUp, splat, hypeBeat, hypeUp, counterBlock, counterFail, counterTick, countTick, initVoice, lineSnap, reelOut, rouletteTick, sayCount, tenseBeat } from './sound.js';
+
+const nowS = () => performance.now() / 1000;
+let clock = null; // 🌐 '다음으로'를 할 때의 시각(선장이 알린 때) — 없으면 지금
+const now0 = () => clock ?? nowS();
+const withClock = (t, f) => { const o = clock; clock = t; try { return f(); } finally { clock = o; } };
+const GRADES = ['common', 'rare', 'legend']; // 막마다 음악 분위기 (혼자 낚시 일반·희귀·전설 음악)
+// 막마다 잡는 물고기 = 보상 (models.js BIG_FISH — 대어 · 초대어 · 전설급)
+export const REWARDS = BIG_FISH.map((f) => f.title); // 🐟 참치 · 🐡 개복치 · 🏓 핑퐁 고래 (2a, 사용자 12/5)
+// 수심 글자: 한 방 need번 → need×100m부터 100m씩 → 수면
+export const depthLabel = (d, need) => (d >= need ? '수면' : `${(need - d) * 100}m`);
+// 순서표를 바꾸는 값 — ⚙️에서 바꾸면 그 막을 같은 씨앗으로 다시 (나머지 원 크기·판정 폭 등은 바로 적용)
+export const SCHED_KEYS = ['bpm', 'actSec', 'pullEvery', 'spikeMin', 'spikeMax', 'afterSpike', 'cpuMiss', 'countIn', 'tut'];
+
+export function createGame({ world, me = 1, names = ['사장님', '나', '사장님'] }) {
+  // mode: idle · cine(🎬 출항·방생·귀항 장면) · play(막 진행) · vote(투표) · roulette(룰렛 도는 중) · result(끝)
+  const G = { mode: 'idle', R: null, run: null, vote: null, me, names, msgs: [], pressFx: 0, auto: false, preview: false, humans: [me], net: null, toG: (l) => l, toL: (g) => g };
+  const host = () => !G.net || G.net.host();
+  const send = (m) => G.net?.send(m);
+  const shared = (t) => (G.net ? G.net.shared(t) : t); // 내 시계 → 함께 쓰는 시계
+  const humansG = () => G.humans.map(G.toG);
+  const say = (lane, txt, o = {}) => (o.tag && (G.msgs = G.msgs.filter((m) => m.tag !== o.tag)), G.msgs.push({ tag: o.tag, lane, txt, t: 0, life: o.life ?? 0.7, size: o.size ?? 30, color: o.color ?? '#fff', y: o.y ?? 0.34, rise: o.rise ?? 24 }));
+
+  // ── 한 판 시작 (from = 몇 막부터 — 시안 테스트용 막 고르기, 보통 0)
+  function start(seed = (Math.random() * 1e9) >>> 0, from = 0, t = nowS()) {
+    initSound(); initVoice();
+    clock = t;
+    G.run = { seed, from, caught: [], sizes: [], stats: { P: 0, G: 0, M: 0, chances: 0, bangP: 0, bangG: 0, bangM: 0 } };
+    G.result = null; G.photo = null;
+    G.hist = []; G.base = G.humans.slice(); G.fixes = 0; G.desync = 0; // 🌐 사람 칸 바뀐 기록 { k: 막 번호(연습 2a · 진짜 2a+1), b: 박, list }
+    cine('out', () => startAct(from));
+    clock = null;
+  }
+  // 🎬 이어지는 장면 (사용자 12/5, bigfish.md 2f): 출항 → (막) → 방생 + 더 깊이 → (막) … → 선착장으로 돌아감. TUNE.cine 0이면 바로
+  //  화면을 누르면 건너뜀(시안 — 온라인에선 사람 모두 누르면, 연습 건너뛰기와 같게)
+  const CINE = { out: 4.4, deeper: 5.4, home: 4.6, photo: 99 }; // photo = 📸 기념사진 (귀항 뒤, 잡은 게 있을 때만) — 길이는 포즈를 고른 뒤 정해짐
+  // 📸 시간표(초, 장면 시작부터): 선착장으로 폴짝(HOP) → 포즈 고르기(PICK초, 안 고르면 내 4칸 중 랜덤) → 고르면 하나·둘·찰칵(SNAP초 뒤) → 잠깐 보여 줌(AFTER)
+  const PH = { hop: 1.5, pick: 5, snap: 1.6, after: 1.4 };
+  const BOSS_POSES = EMOTE_LIST.filter((e) => e.grade === 'common' && e.key !== 'paddleUp').map((e) => e.key); // 사장님 = 일반 포즈 랜덤(사용자 12/5, 탁구채 번쩍은 뺌)
+  function cine(kind, then, info = {}) {
+    if (!(kind === 'photo' ? TUNE.photo : TUNE.cine)) return then();
+    G.mode = 'cine'; G.msgs.length = 0; G.vote = null;
+    G.cine = { kind, t0: now0(), dur: CINE[kind], then, skips: new Set(), ...info };
+    world.cine(kind, CINE[kind]); world.cineShift(nowS() - G.cine.t0);
+    for (let i = 0; i < 3; i++) world.strain(i, false);
+    if (kind === 'deeper') world.onRelease = () => { snd.splash(1); snd.win(false); };
+    if (kind === 'photo') { G.cine.ph = { open: false, tp: null, mine: null, snapT: null, poses: {}, bossT: null }; return; }
+    shipHorn(kind === 'deeper' ? 2.7 : 0.4);
+    if (kind !== 'home') engine(kind === 'out' ? 0.9 : 2.6, CINE[kind]);
+  }
+  function endCine(t = nowS()) {
+    const C = G.cine; if (!C) return;
+    if (C.kind === 'photo' && !G.photo && !G.net) { // 건너뛰어도 사진은 찍음: 포즈를 (안 골랐으면 랜덤으로) 정하고 찰칵 순간으로 시간을 당김
+      photoPick(null);
+      const sh = Math.max(0, C.ph.tp + PH.snap - (nowS() - C.t0)); C.t0 -= sh; world.cineShift(sh);
+      takePhoto();
+    }
+    if (C.kind === 'photo' && !G.photo) takePhoto(); // 🌐 찰칵 전에 끝나면(선장이 나감 등) 지금 모습으로
+    G.cine = null; world.cine(null); withClock(t, C.then);
+  }
+  // 📸 찰칵 — 사진(정사각형 jpeg 주소)을 G.photo에 → 결과 창의 폴라로이드
+  function takePhoto() { const C = G.cine; G.photo = world.snap(innerWidth, innerHeight); if (C) { C.snapped = true; C.ph.snapT = nowS() - C.t0; C.dur = C.ph.snapT + PH.after; } shutter(); }
+  // 📸 포즈 고르기 (나): id = 감정표현 이름(emotes.js) · 안 고르면 내 4칸 중 랜덤. 사장님 둘은 일반 포즈 랜덤(서로 다르게, 씨앗으로)
+  function photoPick(id) {
+    const C = G.cine; if (!C || C.kind !== 'photo' || C.ph.mine || C.ph.tp != null) return;
+    const t = Math.max(PH.hop, nowS() - C.t0), slots = G.mySlots.filter(Boolean);
+    id ||= slots[Math.floor(Math.random() * slots.length)] || 'v';
+    C.ph.mine = id; snd.tok();
+    posed(me, id, t, true);
+    if (G.net) { send({ k: 'pose', g: G.toG(me), id }); if (host()) photoReady(); return; } // 🌐 다른 사람도 다 고르면 선장이 '찰칵' 시각을 알림
+    C.ph.tp = t;
+  }
+  // 칸 lane(내 화면)이 포즈 id를 시작 — 처음 포즈가 나오면 사장님들도 (일반 포즈 랜덤, 배 위 자리 순서·씨앗으로 → 모든 PC에서 같은 포즈)
+  function posed(lane, id, t, sfx = false) {
+    const C = G.cine; C.ph.poses[lane] = id; world.photoEmote(lane, id, t, sfx);
+    if (C.ph.bossT != null) return;
+    C.ph.bossT = t;
+    const r = rng((G.run.seed ^ 0xf070) >>> 0), pool = [...BOSS_POSES];
+    for (let g = 0; g < 3; g++) { const k = pool.splice(Math.floor(r() * pool.length), 1)[0], l = G.toL(g); if (!G.humans.includes(l)) world.photoEmote(l, k, t + 0.1 + r() * 0.3); }
+  }
+  // 🌐 선장: 사람 모두 포즈를 골랐으면 '하나·둘·찰칵' 시작 시각을 알림 (찰칵 = 그 + snap초)
+  function photoReady() {
+    const C = G.cine; if (!C || C.kind !== 'photo' || C.ph.tp != null || !host()) return;
+    if (!G.humans.every((h) => C.ph.poses[h])) return;
+    const at = nowS() + 0.1; send({ k: 'snap', at: shared(at) }); setSnap(at);
+  }
+  function setSnap(at) { const C = G.cine; if (C?.kind === 'photo' && C.ph.tp == null) C.ph.tp = at - C.t0; }
+  // 돌아가기(들고 돌아감 · 3막까지 다 잡음): 귀항 → 📸 기념사진 → 결과 · 🏠 서버에 '들고 돌아왔어요'(📏 명예의 전당, page.js — supabase/74)
+  const goHome = (outcome) => (G.onHome?.(G.R.a, G.run.sizes[G.R.a]), cine('home', () => cine('photo', () => finish({ outcome }))));
+  G.photoPick = photoPick; G.PH = PH;
+  // 내 감정표현 4칸 (시안: 계정 연결 전이라 기본 4개 · 주소 ?emote=v,heart,dance,angler) — 온라인 연결 때 옷장 4칸으로
+  G.mySlots = ['v', 'gyaru', 'dance', 'angler'];
+  function skipCine() {
+    if (G.mode !== 'cine') return;
+    const C = G.cine;
+    if (!G.net) { snd.tok(); endCine(); return; }
+    if (C.kind === 'photo' && !C.snapped) return; // 🌐 사진은 다 같이 찍을 때까지
+    if (C.skips.has(me)) return;
+    snd.tok(); C.skips.add(me); send({ k: 'skip', what: 'cine', kind: C.kind, g: G.toG(me) }); cineSkipCheck();
+  }
+  // 🌐 선장: 사람 모두 건너뛰기를 눌렀으면 장면 끝을 알림
+  function cineSkipCheck() { const C = G.cine; if (C && host() && G.humans.every((h) => C.skips.has(h))) cineEndNow(); }
+  function cineEndNow() { const C = G.cine; if (!C) return; const t = nowS(); send({ k: 'cineEnd', kind: C.kind, at: shared(t) }); endCine(t); }
+  // 🔥 열기 0 → 1: 물고기가 가까워질수록(한 방 성공마다) — 마지막 한 방 직전 = 1. 음악 겹·효과음·화면·3D 연출이 모두 이것을 따름 (TUNE.hype 0 = 끔)
+  const hypeOf = (R) => (!TUNE.hype || R.tut ? 0 : R.need > 1 ? Math.min(1, R.depth / (R.need - 1)) : 1);
+  // 막 a 시작 (같은 씨앗이면 같은 순서). practice = 그 막 앞 연습부터 (TUNE.tut 켬 + 그 막에 연습 내용이 있을 때)
+  function startAct(a, practice = !!TUNE.tut) {
+    const run = G.run, seed = run.seed;
+    // 순서표 = 배 위 자리 번호로 (모든 PC가 같게). 진짜 막의 사람 칸 = 기록에서 '이 막 전까지' 바뀐 것 (소식이 조금 늦게 와도 같게)
+    const tsch = practice && makeTutorial(TUNE, { act: a, lanes: 3, humans: humansG() });
+    const key = 2 * a + (tsch ? 0 : 1);
+    // 진짜 막 = 순서표를 조금씩(지금 + ahead박 앞까지) 만듦 → 판정 점수로 '!'가 앞당겨질 수 있게 (⚡ earn) · 연습 = 고정 표
+    const sch = tsch || scheduler(seed, TUNE, { act: a, lanes: 3, humans: humansAt(key, -1e9).map(G.toG) });
+    const tut = !!sch.tut;
+    if (sch.step) for (const c of G.hist) if (c.k === key) sch.setHumans(c.list.map(G.toG), c.b);
+    const C = Math.round(TUNE.countIn);
+    const song = makeSong({ grade: GRADES[a], bpm: sch.bpm, genre: null }, rng((seed ^ 0x5eed) + a));
+    const R = {
+      a, key, sch, C, song, need: Math.max(1, Math.round(at('need', a))), base: 0, aOff: 0, sched: -C, lastBeat: -C - 1, pulse: 0, accent: false,
+      depth: 0, done: false, caught: false, endAt: 0, hitstop: 0, flash: 0, said: new Set(), tut, skips: new Set(), hinted: new Set(),
+      evs: [], evN: 0, gen: sch.step ? sch : null, ahead: Math.ceil(Math.max(1, at('shrink', a), at('counterLead', a))) + 3, // ahead = 원이 보이기 전에 미리 만들어 둘 박
+      hold: null, // 내가 꾹 누르고 있는 줄 풀림
+      hypeV: 0, // 열기 (부드럽게 따라감, 화면·3D용)
+      dlog: [], chkT: 0, // 🌐 수심이 바뀐 박 기록 [박, 수심] · 선장 확인값 보낸 때
+      marks: [], // 판정 글자 { lane, res, at, d, big }
+      grpDone: new Set(), // 결과를 낸 반격 (grp = 반격 박)
+      rests: [],
+      team: { s: 0, n: 0 }, // 📏 이 막 세 사람 판정 점수 합·수 (Perfect 1 · Good 0.6 · Miss 0) → 잡은 크기
+      stats: tut ? { P: 0, G: 0, M: 0, chances: 0, bangP: 0, bangG: 0, bangM: 0 } : run.stats, // 연습은 기록에 안 셈
+      laneFx: [0, 1, 2].map(() => ({ flash: 0, col: '255,210,60' })),
+    };
+    grow(R, -C);
+    R.base = now0() + (tut ? 1.8 : 1.4) - sch.timeOf(-C); // 막 이름을 잠깐 보여 준 뒤 카운트
+    if (audioCtx()) R.aOff = clockOff();
+    G.R = R; G.mode = 'play'; G.vote = null; G.msgs.length = 0;
+    if (tut) {
+      say(-1, `📖 ${a + 1}막 연습`, { size: 54, color: '#8fe0ff', y: 0.3, life: 1.7, rise: 0 });
+      say(-1, '실패해도 괜찮아요 · 다 같이 건너뛰기 ▶▶ 하면 바로 시작', { size: 22, y: 0.39, life: 1.7, rise: 0 });
+    } else {
+      say(-1, `${a + 1}막 · ${BIG_FISH[a].grade} ${REWARDS[a]}`, { size: 54, color: '#ffd23a', y: 0.3, life: 1.3, rise: 0 });
+      say(-1, `${sch.bpm} BPM · ${Math.round(sch.timeOf(sch.total))}초 · 한 방 ${R.need}번`, { size: 22, y: 0.39, life: 1.3, rise: 0 });
+    }
+    for (let i = 0; i < 3; i++) world.strain(i, false);
+    world.fishTo(1); world.setFish(BIG_FISH[a].id);
+  }
+  const rtNow = () => nowS() - G.R.base;
+  // 🌐 막 key의 박 b에 사람 칸 (기록 = 그 박부터 바뀜) · 원 e가 사람 차례인지 (지금 빠진 사람 칸은 바로 사장님 — 사장님 판정은 미리 정해져 모든 PC가 같음)
+  function humansAt(key, b) { let h = G.base || G.humans; for (const c of G.hist || []) if (c.k < key || (c.k === key && c.b <= b)) h = c.list; return h; }
+  const human = (e) => G.humans.includes(e.lane) && humansAt(G.R.key, e.beat).includes(e.lane);
+  const mineH = (e) => e.lane === me && human(e); // 내가 누를 원
+  // 순서표를 박 b + ahead까지 만들고 새 원을 R.evs에 붙임
+  function grow(R, b) {
+    const S = R.sch;
+    if (R.gen) R.gen.until(b + R.ahead);
+    R.rests = (S.rests || []).map((o) => ({ ...o, lane: G.toL(o.lane) })); // 쉬는 중 (자리 → 내 화면 칸)
+    for (; R.evN < S.events.length; R.evN++) { const e = S.events[R.evN]; R.evs.push({ ...e, lane: G.toL(e.lane), t: S.timeOf(e.beat), tEnd: e.kind === 'reel' ? S.timeOf(e.end) : 0, warnT: S.timeOf(e.kind === 'spike' ? e.bang : e.kind === 'counter' ? e.warn : e.beat - 1), res: null, tail: null, at: 0, d: 0, warned: false }); }
+  }
+  // ⚡ 판정 점수 → 다음 '!'까지 남은 당김을 줄임 (k = 꾹 시작·끝 반씩, 반격 세 칸 평균)
+  // 📏 잡은 크기(cm, 3번 아이디어 · 사용자 확정 12/5 '실력 + 운'): 실력 = 이 막 세 사람 판정 평균(0.35 이하 = 0 · 0.95 이상 = 1), 운 = 씨앗(모두 같은 값)
+  const tally = (res) => { const T = G.R.team; if (G.R.tut || G.R.done) return; T.n++; T.s += res === 'Perfect' ? 1 : res === 'Good' ? 0.6 : 0; };
+  function fishSize(R) {
+    // 🌐 남의 판정이 늦게 올 수 있어 '마지막 한 방 1박 전까지 나온 판정'으로 셈 (모든 PC가 같은 값)
+    const lim = (R.evs.filter((e) => e.kind === 'spike' && e.res === 'Perfect').pop()?.beat ?? 1e9) - 1, sc = (r) => (r === 'Perfect' ? 1 : r === 'Good' ? 0.6 : 0);
+    let n = 0, sum = 0;
+    for (const e of R.evs) { if (e.res && e.beat <= lim) { n++; sum += sc(e.res); } if (e.kind === 'reel' && e.tail && e.tail !== 'skip' && e.end <= lim) { n++; sum += sc(e.tail); } }
+    const skill = Math.min(1, Math.max(0, ((n ? sum / n : 0.5) - 0.35) / 0.6));
+    const luck = rng((G.run.seed ^ 0x51e) + R.a)(), L = Math.min(1, Math.max(0, TUNE.sizeLuck));
+    const f = (1 - L) * skill + L * luck, lo = at('sizeMin', R.a), hi = Math.max(lo, at('sizeMax', R.a));
+    return { cm: Math.round(lo + (hi - lo) * f), f };
+  }
+  const earn = (res, k = 1, rb = null) => { const R = G.R; if (R.gen && TUNE.earn && !R.done) R.gen.bonus(k * earnBonus(TUNE, res), rb); }; // rb = 판정이 나온 박 → 순서표엔 BONUS_LAG(12)박 뒤에 들어감(모든 PC 같게)
+  // 🕊️🌊🐳 3막 방해 단계 (2e): 한 방 성공 수 = 단계(최대 3) — 반격에 밀리면 같이 내려감 · 연습엔 없음
+  const jamLvl = (R) => (R.tut ? 0 : Math.min(at('jam', R.a), 3, R.depth));
+  const hashB = (b) => { let x = (G.run.seed ^ Math.imul(b + 7, 0x9e3779b1)) >>> 0; x = Math.imul(x ^ (x >>> 15), 0x85ebca6b) >>> 0; x ^= x >>> 13; return (x >>> 0) / 4294967296; }; // 박마다 같은 판이면 같은 방해
+  function jamBeat(R, b, rt) {
+    const L = jamLvl(R), S = R.sch;
+    if (L >= 1 && b % 8 === 4 && hashB(b) < 0.6) { // 갈매기: 칸 앞을 휙 / 가끔 찌에 내려앉음
+      const lane = G.toL(Math.floor(hashB(b + 1000) * 3));
+      world.gull(lane, hashB(b + 2000) < 0.35 ? 'perch' : 'cross', S.spb);
+      if (!R.saidGull) { R.saidGull = true; say(lane, '🕊️ 갈매기다!', { size: 26, color: '#ffffff', y: 0.22, life: 1.2 }); }
+    }
+    if (L >= 2 && b % 16 === 12) { R.wave = { t: rt, life: S.spb * 2 }; world.wave(); say(-1, '🌊 물벼락!', { size: 40, color: '#e8f6ff', y: 0.24, life: S.spb * 2, rise: 0, tag: 'jam' }); }
+    if (L < 3) { if (R.fogOn) R.fogOn.to = b; R.fogOn = null; } // 밀려서 단계가 내려가면 그 박에서 걷힘
+    else if (!R.fogOn && b >= (R.fogNext || 0)) {
+      const n = Math.round(TUNE.fogBeats); R.fogOn = { from: b, to: b + n }; (R.fogs ||= []).push(R.fogOn); R.fogNext = b + n * 2; // R.fogs = 물안개 구간들(hud.js가 원마다 '나타날 때 물안개였나'를 봄) world.spout();
+      say(-1, '🐳 고래가 물을 뿜었다!', { size: 40, color: '#e8f6ff', y: 0.22, life: S.spb * 4, rise: 0, tag: 'jam' });
+      say(-1, '원이 흐려져요… 박자를 믿어요!', { size: 22, color: '#ffffff', y: 0.29, life: S.spb * 4, rise: 0, tag: 'jam2' });
+    }
+    if (R.fogOn && b >= R.fogOn.to) R.fogOn = null;
+  }
+  // ⏱️ 추가시간 (사용자 12/5, 오버워치 느낌): 막 시간이 다 됐는데 '마지막 한 방'만 남았으면 '!' 한 번 더 — 성공하면 잡음, 놓치면 끝 · 글자 안내 없음(시간 막대만 깜빡임, 사용자 12/5)
+  //  돌려주는 값 true = 아직 판정 안 난 '!'가 있어 기다림 (노래·막 끝을 잠깐 멈춤)
+  function tryOT(R) {
+    if (R.otUsed || R.tut || !TUNE.ot || R.caught || R.done || !R.gen?.overtime) return false;
+    if (R.evs.some((e) => e.kind === 'spike' && !e.res)) return true;
+    if (R.depth !== R.need - 1) return false;
+    R.otUsed = true; R.ot = true; R.gen.overtime(); grow(R, rtNow() / R.sch.spb);
+    return false;
+  }
+  const heatNow = (R) => Math.min(3, Math.round(TUNE.heat) + (TUNE.hype ? R.depth : 0));
+  const spikeAt = (b) => G.R.evs.find((e) => e.kind === 'spike' && b >= e.bang && b < e.beat); // 긴장 4박 중인 '!'
+
+  // 박 b의 소리 (when = 오디오 시각)
+  function playAt(b, when) {
+    const R = G.R, S = R.sch;
+    if (b < 0) { const k = b + R.C; countTick(k >= R.C - 1 ? 3 : 0, when); return; }
+    if (b >= S.total) return;
+    melodyAt(b, when);
+    const sp = spikeAt(b);
+    if (sp) { // '!' 하나·둘·셋·넷 (TUNE.tense: 0 노래 멈춤 · 1 빌드업 = 드럼·베이스만 + 스네어 굴림·쏴아 · 2 노래 그대로 + 똑)
+      const k = b - sp.bang, m = Math.round(TUNE.tense);
+      if (!m) { tenseBeat(k, when, S.spb); return; }
+      playBeat(R.song, b, when, S.spb, m === 2 ? heatNow(R) : 0, m === 1);
+      if (m === 2) hypeBeat(hypeOf(R), R.song, b, when, S.spb);
+      buildUp(k, when, S.spb, m);
+      return;
+    }
+    const ctr = R.evs.find((e) => e.kind === 'counter' && b >= e.warn && b <= e.beat);
+    if (ctr) counterTick(b - ctr.warn, ctr.beat - ctr.warn, when, S.spb); // 반격 예고: 경보 '삐용' 올라감 + 반격 박 쾅 (음악 위에 겹침)
+    if (R.evs.some((e) => e.kind === 'spike' && e.beat === b)) { tone(150, 40, 0.3, { gain: 0.5, at: Math.max(0, when - audioCtx().currentTime) }); return; } // 한 방 박: 쿵 하나 (결과 소리는 누른 뒤)
+    // 음악 겹 = 기본 겹(TUNE.heat, 0이면 1막이 듬성해 박이 흐릿) + 한 방 성공 수 (최대 3) → 그 위에 열기 겹(hypeBeat)
+    playBeat(R.song, b, when, S.spb, heatNow(R));
+    hypeBeat(hypeOf(R), R.song, b, when, S.spb);
+  }
+
+  // 🌐 남의 칸(다른 사람·사장님) 멜로디 = 박에 맞춰 미리 걸어 둠 (메모 12/5: 결과가 도착할 때 울리면 박이 밀려서).
+  //  사장님 = 미리 정해진 판정대로 · 다른 사람 = 맞혔다고 보고(놓쳤으면 나중에 휘청만) · 내 칸 = 누를 때
+  function melodyAt(b, when) {
+    const R = G.R, dt = Math.max(0, when - audioCtx().currentTime);
+    for (const e of R.evs) {
+      if (mineH(e) || e.kind === 'spike' || e.kind === 'counter') continue;
+      const cpu = !human(e), start = cpu ? (e.cpu ?? 'Perfect') : e.res || 'Good';
+      if (e.beat === b && start !== 'Miss') playMelody(R.song, b, start === 'Perfect', Math.random, e.len, dt);
+      if (e.kind === 'reel' && e.end === b && start !== 'Miss') { const t = cpu ? (e.cpuTail ?? 'Perfect') : e.tail || 'Good'; if (t !== 'Miss' && t !== 'skip') playMelody(R.song, b, t === 'Perfect', Math.random, 0, dt); }
+    }
+  }
+
+  function press() {
+    G.pressFx = 1;
+    const R = G.R;
+    if (!R || G.mode !== 'play' || R.hold) return; // 꾹 누르는 중엔 다른 손가락 눌러도 무시
+    const rt = rtNow();
+    let near = null, bd = 1e9;
+    for (const e of R.evs) if (!e.res && mineH(e)) { const d = Math.abs(rt - e.t); if (d < bd) { bd = d; near = e; } }
+    if (!near || bd > 0.25) { snd.tap(); return; } // 원이 멀면 무시 (마구 눌러도 손해·이득 없음)
+    const a = near.act, P = at(near.kind === 'spike' ? 'spikeMs' : 'perfectMs', a) / 1000, Gd = at('goodMs', a) / 1000;
+    resolve(near, bd <= P ? 'Perfect' : bd <= Gd ? 'Good' : 'Miss', rt - near.t);
+  }
+
+  // 손을 뗌 (꾹 누르던 줄 풀림의 끝 원 판정) — 너무 일찍 떼면 놓침
+  function release() {
+    const R = G.R; if (!R || G.mode !== 'play' || !R.hold) return;
+    const e = R.hold, d = rtNow() - e.tEnd, ad = Math.abs(d), a = e.act;
+    resolveTail(e, ad <= at('perfectMs', a) / 1000 ? 'Perfect' : ad <= at('goodMs', a) / 1000 ? 'Good' : 'Miss', d);
+  }
+  const mark = (e, res, d, big = false) => G.R.marks.push({ lane: e.lane, res, at: rtNow(), d, big });
+
+  // 줄 풀림 끝 (떼기)
+  function resolveTail(e, res, d = 0) {
+    const R = G.R;
+    const mine = mineH(e);
+    if (mine && G.net) send({ k: 'res', g: G.toG(me), kind: e.kind, beat: e.beat, tail: 1, res, d, act: R.a, tut: R.tut ? 1 : 0 });
+    e.tail = res; if (R.hold === e) R.hold = null;
+    tally(res);
+    earn(res, 0.5, e.end);
+    world.strain(e.lane, false); mark(e, res, d);
+    if (e.lane === me) R.stats[res[0]]++;
+    if (res === 'Miss') {
+      world.wobble(e.lane); snd.noteMiss(); snd.splash(0.6);
+      say(e.lane, d < 0 ? '너무 일찍 뗐다!' : '휘청!', { color: '#c9d3e0', size: 28, tag: `reel${e.lane}` });
+      R.laneFx[e.lane].flash = 0.6; R.laneFx[e.lane].col = '120,150,190';
+      return;
+    }
+    world.hold(e.lane, res === 'Perfect');
+    if (mine) playMelody(R.song, e.end, res === 'Perfect'); // 남의 칸 멜로디는 박에 맞춰 미리 (playAt)
+    say(e.lane, res === 'Perfect' ? '탁! 감았다!' : '감았다', { color: res === 'Perfect' ? '#d9c2ff' : '#ffffff', size: res === 'Perfect' ? 32 : 26, tag: `reel${e.lane}` });
+  }
+
+  function resolve(e, res, d = 0) {
+    const R = G.R, mine = mineH(e);
+    if (mine && G.net) send({ k: 'res', g: G.toG(me), kind: e.kind, beat: e.beat, res, d, act: R.a, tut: R.tut ? 1 : 0 });
+    e.res = res; e.at = rtNow(); e.d = d;
+    tally(res);
+    mark(e, res, d, e.kind === 'spike');
+    const fx = R.laneFx[e.lane];
+    if (e.kind === 'reel') { // 줄 풀림 시작: 맞으면 꾹 (끝 원까지) · 놓치면 끝 판정 없이 휘청 (한 번만 놓침)
+      if (mine) R.stats[res[0]]++;
+      earn(res, 0.5, e.beat);
+      if (res === 'Miss') {
+        e.tail = 'skip';
+        world.wobble(e.lane); snd.noteMiss(); snd.splash(0.8);
+        say(e.lane, '줄이 쭉 풀렸다…', { color: '#c9d3e0', size: 26 });
+        fx.flash = 0.6; fx.col = '120,150,190';
+        return;
+      }
+      if (mine) R.hold = e;
+      world.strain(e.lane, true); reelOut(e.tEnd - e.t);
+      if (mine) playMelody(R.song, e.beat, res === 'Perfect', Math.random, e.len);
+      say(e.lane, '꾹~ 버텨!', { color: '#d9c2ff', size: 30, life: Math.min(0.9, e.tEnd - e.t), tag: `reel${e.lane}` });
+      fx.flash = 0.5; fx.col = '217,194,255';
+      return;
+    }
+    if (e.kind === 'counter') { // 반격: 각자 칸 판정 → 세 칸 다 나오면 결과(counterResult)
+      if (mine) R.stats[res[0]]++;
+      earn(res, 1 / 3, e.beat);
+      if (res === 'Miss') { world.fail(e.lane, 'knock'); fx.flash = 0.7; fx.col = '255,90,74'; say(e.lane, '벌러덩!', { color: '#ffb3a0', size: 32 }); } // B급: 뒤로 벌러덩
+      else { world.hold(e.lane, res === 'Perfect'); say(e.lane, res === 'Perfect' ? '막았다!' : '막음', { color: res === 'Perfect' ? '#ffd23a' : '#fff', size: res === 'Perfect' ? 30 : 24 }); }
+      const grp = R.evs.filter((x) => x.kind === 'counter' && x.grp === e.grp);
+      if (grp.every((x) => x.res) && !R.grpDone.has(e.grp)) { R.grpDone.add(e.grp); counterResult(grp); }
+      return;
+    }
+    if (e.kind === 'pull') {
+      if (mine) R.stats[res[0]]++;
+      earn(res, 1, e.beat);
+      if (res === 'Miss') {
+        world.wobble(e.lane); snd.noteMiss(); snd.splash(0.6);
+        say(e.lane, '휘청!', { color: '#c9d3e0', size: 30 });
+        fx.flash = 0.6; fx.col = '120,150,190';
+        return;
+      }
+      world.hold(e.lane, res === 'Perfect');
+      if (mine) playMelody(R.song, e.beat, res === 'Perfect'); // 누가 버티든 랠리가 멜로디가 됨 (남의 칸은 박에 맞춰 미리 — playAt)
+      say(e.lane, res === 'Perfect' ? '영차!' : '영차', { color: res === 'Perfect' ? '#ffd23a' : '#ffffff', size: res === 'Perfect' ? 32 : 26 });
+      return;
+    }
+    // 한 방
+    R.stats.chances++;
+    if (R.tut) { // 연습: 수심은 그대로, 말만
+      if (res === 'Perfect') { world.jump(e.lane, false); bangHit(false); R.hitstop = 0.14; R.flash = 1; fx.flash = 1; fx.col = '255,215,70'; say(e.lane, '좋아요! 진짜에선 수심 ▲', { size: 30, color: '#ffd23a', y: 0.46, life: 1.4 }); }
+      else { world.fail(e.lane, res === 'Good' ? 'hang' : 'fall'); if (res === 'Miss') snd.splash(1); (res === 'Good' ? bangHold : snd.miss)(); say(e.lane, res === 'Good' ? '아깝다! 다섯에 딱 (Perfect만)' : '다섯에 딱 눌러요!', { size: 22, color: '#c9d3e0', y: 0.46, life: 1.4 }); }
+      return;
+    }
+    if (res === 'Perfect') {
+      R.stats.bangP++;
+      R.depth++; R.dlog.push([e.beat, R.depth]);
+      const last = R.depth >= R.need;
+      const size = last ? fishSize(R) : null; // 📏 마지막 한 방 = 크기 정함 → 화면 크기도 조금(±sizeVis) 따라감
+      if (size) R.size = size.cm;
+      world.jump(e.lane, last, at('splatLen', R.a) * (size ? 1 + 2 * TUNE.sizeVis * (size.f - 0.5) : 1)); bangHit(last);
+      R.hitstop = 0.14; R.flash = 1; fx.flash = 1; fx.col = '255,215,70';
+      say(e.lane, '헉!', { size: 44, color: '#ffffff', y: 0.2, life: 1.1, rise: 10 });
+      say(e.lane, last ? '수면이다!!' : `▲ ${depthLabel(R.depth, R.need)}`, { size: 34, color: '#ffd23a', y: 0.46, life: 1.3 });
+      if (last) { R.done = true; R.caught = true; R.endAt = rtNow() + 2.6; snd.win(true); world.onSplat = () => { splat(); splat(); say(-1, '다 같이 깔렸다!!', { size: 46, color: '#ffffff', y: 0.2, life: 2.2, rise: 10 }); say(-1, `${BIG_FISH[R.a].title} ${R.size}cm!`, { size: 58, color: '#ffd23a', y: 0.32, life: 2.4, rise: 0 }); }; } // 배 위로 '철퍼덕' — 세 사람을 다 같이 깜 (사용자 12/5)
+      else if (TUNE.hype) {
+        hypeUp(hypeOf(R)); R.hypeFlash = 1;
+        if (R.depth === R.need - 1) say(-1, '🔥 마지막 한 방!', { size: 46, color: '#ffb02e', y: 0.24, life: 1.6, rise: 0 });
+        else say(-1, '🔥 열기 UP!', { size: 34, color: '#ffb02e', y: 0.24, life: 1.2, rise: 0 });
+      }
+      return;
+    }
+    // 실패 B급 (사용자 12/5): Good = 끌려가 난간에 대롱 · Miss = 바다에 풍덩
+    if (res === 'Good') { R.stats.bangG++; bangHold(); world.fail(e.lane, 'hang'); say(e.lane, '끌려갈 뻔! Perfect만 끌어올려요', { size: 20, color: '#7fe3a0', y: 0.46, life: 1.3 }); }
+    else { R.stats.bangM++; snd.miss(); snd.splash(1); world.fail(e.lane, 'fall'); say(e.lane, e.lane === me ? '풍덩! 빠졌다…' : `${G.names[e.lane] || '사장님'} 풍덩!`, { size: 30, color: '#c9d3e0', y: 0.46, life: 1.6 }); }
+  }
+
+  // 반격 결과: 한 명이라도 놓치면 수심 한 칸 뒤로 (연습은 말만) · 다 막으면 멜로디 + '🛡️ 다 막았다!'
+  function counterResult(grp) {
+    const R = G.R, miss = grp.filter((x) => x.res === 'Miss').length;
+    G.msgs = G.msgs.filter((m) => m.tag !== 'counter2');
+    world.swarmEnd(!miss);
+    R.stats.counters = (R.stats.counters || 0) + 1;
+    if (!miss) {
+      counterBlock(); playMelody(R.song, grp[0].beat, true);
+      say(-1, '🛡️ 다 막았다!', { size: 40, color: '#ffd23a', y: 0.24, life: 1.1, rise: 6, tag: 'counter' });
+      return;
+    }
+    R.stats.counterLost = (R.stats.counterLost || 0) + 1;
+    counterFail(); R.flash = 0.6;
+    if (R.tut) return say(-1, '진짜에선 수심 ▼ 한 칸! (연습은 괜찮아요)', { size: 30, color: '#ffb3a0', y: 0.24, life: 1.4, rise: 0, tag: 'counter' });
+    if (R.depth > 0) { R.depth--; R.dlog.push([grp[0].beat, R.depth]); say(-1, `😱 밀렸다! ▼ ${depthLabel(R.depth, R.need)}`, { size: 40, color: '#ff8a7a', y: 0.24, life: 1.4, rise: 0, tag: 'counter' }); }
+    else say(-1, '😱 밀렸다! (더 내려갈 곳은 없어요)', { size: 32, color: '#ff8a7a', y: 0.24, life: 1.4, rise: 0, tag: 'counter' });
+  }
+
+  // ── 막이 끝남: 잡았으면 투표(3막이면 끝) / 못 잡았으면 걸어 둔 보상 전부 잃음
+  function endAct() {
+    const R = G.R, run = G.run;
+    clock = R.base + R.endAt; // 🌐 막 끝 시각 = 순서표로 정해짐 → 모든 PC가 같은 때에 다음으로
+    try { endAct_(R, run); } finally { clock = null; }
+  }
+  function endAct_(R, run) {
+    if (R.tut) return startAct(R.a, false); // 연습 끝 → 진짜 막
+    R.hold = null; for (let i = 0; i < 3; i++) world.strain(i, false);
+    if (!R.caught) {
+      lineSnap();
+      const r = { outcome: 'lost', lostAt: R.a, lost: [...run.caught] };
+      return G.plaza ? cine('home', () => finish(r)) : finish(r); // 🐋 광장 배(8-7 ②): 줄이 끊겨도 빈 배로 광장 선착장에 돌아옴
+    }
+    run.caught.push(R.a); run.sizes[R.a] = R.size; // 📏 막마다 잡은 크기(cm) — 기념사진·명예의 전당에서 씀
+    G.onCatch?.(R.a, R.size); // 🏆 막 클리어 → 서버에 알림 (온라인만, page.js — supabase/73)
+    if (R.a >= 2) return goHome('all');
+    startVote();
+  }
+  function finish(r) {
+    G.mode = 'result';
+    G.result = { ...r, caught: r.outcome === 'lost' ? [] : [...G.run.caught], stats: G.run.stats, sizes: [...G.run.sizes], photo: r.outcome === 'lost' ? null : G.photo, seed: G.run.seed, act: G.R.a };
+  }
+
+  // ── 🎰 투표 (3-1장, 사용자 확정): 표 = 확률, 룰렛이 멈춘 칸 사람의 의견대로. CPU·안 낸 사람은 뺌, 아무도 안 내면 돌아가기. 혼자면 룰렛 없이 바로
+  function startVote() {
+    const t0 = now0();
+    G.mode = 'vote'; G.msgs.length = 0;
+    G.vote = { t0, end: t0 + TUNE.voteSec, votes: [null, null, null], fakeAt: [0, 0, 0], fakePick: [null, null, null], spin: null, decided: null };
+    // 룰렛 미리 보기(⚙️, 혼자 시안에서 룰렛을 보려고): 사장님들도 사람처럼 아무거나 냄 (씨앗으로)
+    if (G.preview) {
+      const r = rng((G.run.seed ^ 0xb0) + G.R.a);
+      for (let i = 0; i < 3; i++) if (i !== me) { G.vote.fakeAt[i] = t0 + 0.6 + r() * 2.2; G.vote.fakePick[i] = r() < 0.6 ? 'go' : 'back'; }
+    }
+  }
+  // 내 표 ('go' = 더 깊이 · 'back' = 들고 돌아가기). 낸 표는 바꿀 수 있음(시간 안에)
+  function castVote(v) {
+    const V = G.vote; if (G.mode !== 'vote' || !V) return;
+    V.votes[me] = v; snd.tok();
+    if (G.net) { send({ k: 'vote', g: G.toG(me), v }); return; } // 🌐 선장이 모두 모이면(또는 시간 끝) 결정을 알림
+    if (!G.preview && G.humans.length === 1) decide(); // 혼자 = 바로
+  }
+  // 🌐 선장: 결정 = 표(자리 순서) + 시각을 알림 → 모두 같은 룰렛
+  function decideNow() { const V = G.vote, t = nowS(), votes = [0, 1, 2].map((g) => V.votes[G.toL(g)] || null); send({ k: 'decide', votes, at: shared(t) }); withClock(t, decide); }
+  function decide() {
+    const V = G.vote, voters = V.votes.filter(Boolean).length;
+    const gs = rouletteStop(G.run.seed, G.R.a, [0, 1, 2].map((g) => V.votes[G.toL(g)] || null)); // 룰렛은 배 위 자리 순서로 (모든 PC 같게)
+    const stop = { go: gs.go, lane: gs.lane < 0 ? -1 : G.toL(gs.lane), lanes: gs.lanes.map(G.toL) };
+    if (voters <= 1) return apply(stop.go, stop.lane); // 한 명만 냈거나 아무도 안 냄 → 룰렛 없이
+    // 룰렛: 낸 칸들을 돌다가 느려지며 stop.lane에 멈춤 (도는 순서·간격은 모두 같게)
+    const lanes = stop.lanes, steps = [], times = [];
+    let i = 0, t = 0, dt = 0.06;
+    const n = lanes.length * 4 + ((lanes.indexOf(stop.lane) - 0 + lanes.length) % lanes.length); // 4바퀴 + 멈출 칸까지
+    for (let k = 0; k <= n; k++) { steps.push(lanes[i]); times.push(t); i = (i + 1) % lanes.length; t += dt; if (k > n - 9) dt *= 1.32; }
+    V.spin = { t0: now0(), steps, times, k: -1, stop };
+    G.mode = 'roulette';
+  }
+  function apply(go, lane = -1) {
+    const V = G.vote;
+    V.decided = { go, lane, at: V.spin ? V.spin.t0 + V.spin.times[V.spin.times.length - 1] + 0.7 : now0() };
+    if (lane >= 0) say(lane, go ? '🌊 더 깊이!' : '🎣 돌아가자!', { size: 40, color: go ? '#8fd0ff' : '#ffd23a', y: 0.42, life: 1.4, rise: 0 });
+    else say(-1, '아무도 안 골라서 🎣 들고 돌아가요', { size: 28, y: 0.42, life: 1.4, rise: 0 });
+    if (go) snd.win(false); else snd.stamp();
+  }
+
+  // 매 프레임: rdt = 진짜 지난 시간 → 3D 연출에 쓸 시간을 돌려줌 (한 방 성공 때 잠깐 멈춤)
+  function frame(rdt) {
+    G.pressFx = Math.max(0, G.pressFx - rdt / 0.18);
+    for (const m of G.msgs) m.t += rdt;
+    G.msgs = G.msgs.filter((m) => m.t < m.life);
+    if (G.mode === 'vote' || G.mode === 'roulette') { tickVote(); return rdt; }
+    if (G.mode === 'cine') {
+      const C = G.cine, ct = nowS() - C.t0;
+      if (C.kind === 'photo' && !C.snapped) {
+        if (!C.ph.open && ct >= PH.hop) C.ph.open = true;
+        if (!C.ph.mine && (ct >= PH.hop + PH.pick || (G.auto && ct >= PH.hop + 0.5))) photoPick(null);
+        if (C.ph.tp != null && ct >= C.ph.tp + PH.snap) takePhoto();
+        if (G.net && host() && C.ph.tp == null && ct >= PH.hop + PH.pick + 2) { const t = nowS() + 0.1; send({ k: 'snap', at: shared(t) }); setSnap(t); } // 안 고른 사람이 있어도 (나갔거나 늦음) 찰칵
+      }
+      if (ct >= C.dur && (host() || ct >= C.dur + 3)) { if (G.net && host()) cineEndNow(); else endCine(); } // 🌐 장면 끝은 선장이 알림 (선장 소식이 안 오면 3초 뒤 스스로)
+      return rdt;
+    }
+    const R = G.R;
+    if (!R || G.mode !== 'play') return rdt;
+    const S = R.sch, rt = rtNow();
+    grow(R, rt / S.spb); // 순서표 조금씩 (음악·원보다 먼저)
+    if (R.early?.length) { const q = R.early; R.early = []; for (const m of q) if (m.beat <= R.evs.at(-1)?.beat + 2) recv(m); else R.early.push(m); } // 🌐 먼저 온 남의 판정
+    // 음악: 0.25초 앞까지 미리 (소리가 늦게 들리는 만큼 먼저 — 혼자 낚시와 같은 방식)
+    const lag = audioLag();
+    if (!R.done) while (R.sched <= S.total && S.timeOf(R.sched) < rt + 0.25 + lag) { if (R.sched >= S.total && tryOT(R)) break; if (R.sched >= S.total) break; if (audioCtx()) playAt(R.sched, R.aOff + R.base + S.timeOf(R.sched) - lag); R.sched++; }
+    // 박이 바뀜: 원 두근 · 시작 카운트 글자 · 하나·둘·셋·넷
+    const b = Math.floor(rt / S.spb + 1e-6);
+    if (b !== R.lastBeat && b >= -R.C && b <= S.total) {
+      R.lastBeat = b; R.pulse = 1;
+      R.accent = b >= 0 && b % 4 === 0;
+      if (b < 0) { const k = b + R.C, left = R.C - 1 - k; say(-1, left === 0 ? '시작!' : String(left), { size: left === 0 ? 64 : 72, y: 0.3, life: S.spb * 0.95, rise: 0, tag: 'count' }); }
+      const sp = spikeAt(b);
+      if (sp && !R.done) world.brew(sp.lane, b - sp.bang); // 그 칸 찌 둘레 거품이 점점 (준비 동작)
+      if (sp && !R.done) say(R.evs.filter((e) => e.kind === 'spike' && e.bang === sp.bang).length > 1 ? -1 : sp.lane, ['하나', '둘', '셋', '넷'][b - sp.bang], { size: 58, y: 0.31, life: S.spb * 0.9, rise: 0, color: '#ffd23a', tag: 'count' }); // 여러 칸 동시 '!'(연습)면 가운데 크게
+      for (const h of S.hints || []) if (h.beat === b && !R.hinted.has(h)) { R.hinted.add(h); say(h.lane < 0 ? h.lane : G.toL(h.lane), h.txt, { size: 26, color: '#8fe0ff', y: 0.77, life: S.spb * 4, rise: 0, tag: 'hint' }); }
+      if (!R.done && b >= 0 && b < S.total) jamBeat(R, b, rt);
+      if (!R.done && b >= S.total && !tryOT(R) && b >= S.total) { R.done = true; R.endAt = rt + 0.4; }
+    }
+    R.pulse = Math.max(0, R.pulse - rdt / (S.spb * 0.5));
+    R.hypeV += ((R.caught ? 1 : hypeOf(R)) - R.hypeV) * Math.min(1, rdt * 2.5);
+    R.hypeFlash = Math.max(0, (R.hypeFlash || 0) - rdt * 1.4);
+    R.fogV = (R.fogV || 0) + ((R.fogOn && !R.done ? 1 : 0) - (R.fogV || 0)) * Math.min(1, rdt * 2); // 물안개 (부드럽게 끼고 걷힘)
+    // 목소리: 소리가 늦게 나오는 만큼 조금 일찍
+    if (TUNE.voice) for (const e of R.evs) {
+      if (e.kind !== 'spike' || e.res) continue;
+      for (let k = 0; k < 4; k++) { const key = e.beat * 10 + k; if (!R.said.has(key) && rt >= S.timeOf(e.bang + k) - lag - 0.12 && rt < S.timeOf(e.bang + k) + 0.2) { R.said.add(key); sayCount(k); } }
+    }
+    // 예고: 초대어가 그 칸으로 휙 + 줄을 당김 · '!'
+    for (const e of R.evs) {
+      if (e.warned || rt < e.warnT) continue;
+      e.warned = true;
+      if (R.done) continue;
+      if (e.kind === 'counter') { // 반격 예고 (세 칸 모두 같은 때 — 한 번만 말함)
+        R.laneFx[e.lane].flash = 0.8; R.laneFx[e.lane].col = '255,90,74'; world.tug(e.lane);
+        if (e.lane === 0) { world.fishTo(1); snd.alert(); world.swarm(S.timeOf(e.beat) - S.timeOf(e.warn)); say(-1, '⚠️ 반격!', { size: 60, color: '#ff6a5a', y: 0.24, life: S.spb * (e.beat - e.warn), rise: 0, tag: 'counter' }); say(-1, '다 같이 막아요!', { size: 24, y: 0.31, life: S.spb * (e.beat - e.warn), rise: 0, tag: 'counter2' }); } // + 새끼 떼가 다가옴(world.swarm)
+        continue;
+      }
+      world.fishTo(e.lane); world.tug(e.lane); snd.tok();
+      if (e.kind === 'spike') { snd.alert(); R.laneFx[e.lane].flash = 1.2; R.laneFx[e.lane].col = '255,210,60'; }
+    }
+    if (!R.done) {
+      // CPU: 순서표에 미리 정해진 대로 (사람 칸이 아니면)
+      for (const e of R.evs) if (!human(e)) { // 🌐 사람이 아닌 칸(나간 사람 칸도 사장님이 이어받음)
+        if (e.kind === 'spike') { if (!e.res && rt > e.t + at('goodMs', e.act) / 1000) resolve(e, 'Miss', 0.3); continue; }
+        if (!e.res && rt >= e.t + (e.cpuOff ?? 0)) resolve(e, e.cpu ?? 'Perfect', e.cpuOff ?? 0);
+        if (e.kind === 'reel' && e.res && e.res !== 'Miss' && !e.tail && rt >= e.tEnd + (e.cpuTailOff ?? 0)) resolveTail(e, e.cpuTail ?? 'Perfect', e.cpuTailOff ?? 0);
+      }
+      // 나: 지나간 원은 놓침 · 끝 원을 지나도 꾹 누르고 있으면 늦게 뗀 걸로(Good — 혼자 낚시 발라드와 같음)
+      for (const e of R.evs) if (!e.res && mineH(e) && rt > e.t + at('goodMs', e.act) / 1000) resolve(e, 'Miss', 0.3);
+      if (G.net) netTick(R, rt);
+      if (R.hold && rt > R.hold.tEnd + at('goodMs', R.hold.act) / 1000) resolveTail(R.hold, 'Good', at('goodMs', R.hold.act) / 1000);
+      // 자동 누르기 (?auto=1 — 시안 점검용: 한 판이 끝까지 도는지)
+      if (G.auto) {
+        if (R.hold && rt >= R.hold.tEnd - 0.006) release();
+        for (const e of R.evs) if (!e.res && mineH(e) && rt >= e.t - 0.006) press();
+      }
+    }
+    for (const f of R.laneFx) f.flash = Math.max(0, f.flash - rdt * 1.6);
+    R.flash = Math.max(0, R.flash - rdt * 2.5);
+    if (R.done && rt >= R.endAt) endAct();
+    if (R.hitstop > 0) { R.hitstop -= rdt; return rdt * 0.08; }
+    return rdt;
+  }
+  // 🌐 반격 결과가 1초 안에 다 안 오면 선장이 정함(안 온 칸 = 놓침, 메모 12/5) · 선장 소식도 없으면 3초 뒤 스스로
+  //   + 선장 확인값(2초마다): 4박 전까지의 수심·순서표 모양 → 다르면 수심은 선장 것으로 바로잡고, 순서표가 다르면 콘솔에 알림
+  function netTick(R, rt) {
+    const S = R.sch;
+    if (R.gen && R.gen.late !== (R.lateSeen || 0)) { R.lateSeen = R.gen.late; G.desync++; console.warn('[대어잡이] 늦게 온 소식 — 순서표가 다른 PC와 어긋났을 수 있어요', R.a, R.gen.late); }
+    for (const e of R.evs) {
+      if (e.kind !== 'counter' || R.grpDone.has(e.grp) || rt < e.t + 1) continue;
+      const grp = R.evs.filter((x) => x.kind === 'counter' && x.grp === e.grp);
+      if (host() || rt >= e.t + 3) {
+        const res = [0, 1, 2].map((g) => grp.find((x) => x.lane === G.toL(g))?.res || 'Miss');
+        if (host()) send({ k: 'ctr', act: R.a, tut: R.tut ? 1 : 0, grp: e.grp, res });
+        applyCtr(R, grp, res);
+      }
+    }
+    if (host() && rt - R.chkT >= 2) {
+      R.chkT = rt; const b = Math.floor(rt / S.spb) - 4;
+      if (b >= 0) send({ k: 'chk', act: R.a, tut: R.tut ? 1 : 0, b, d: depthAt(R, b), h: shape(R, b) });
+    }
+  }
+  function applyCtr(R, grp, res) { for (const x of grp) if (!x.res) resolve(x, res[G.toG(x.lane)] || 'Miss', 0.3); }
+  const depthAt = (R, b) => { let d = 0; for (const [bb, v] of R.dlog) if (bb <= b) d = v; return d; };
+  // 순서표 모양 = 박 b까지의 원(자리·종류·박)을 줄인 숫자 — 모든 PC가 같아야 함
+  function shape(R, b) { let h = 2166136261; for (const e of R.evs) { if (e.beat > b) continue; for (const c of `${G.toG(e.lane)}${e.kind[0]}${e.beat},`) h = Math.imul(h ^ c.charCodeAt(0), 16777619); } return h >>> 0; }
+  function check(R, m) {
+    const mine = depthAt(R, m.b);
+    if (shape(R, m.b) !== m.h) { G.desync++; console.warn('[대어잡이] 순서표가 선장과 달라요', R.a, m.b); }
+    if (mine === m.d || R.done) return;
+    const diff = m.d - mine, nd = Math.max(0, Math.min(R.need - 1, R.depth + diff));
+    G.fixes++; console.warn('[대어잡이] 수심을 선장 것으로 바로잡음', mine, '→', m.d);
+    R.dlog = R.dlog.map(([bb, v]) => [bb, bb > m.b ? v + diff : v]); R.dlog.push([m.b, m.d]); R.dlog.sort((x, y) => x[0] - y[0]);
+    R.depth = nd;
+  }
+  function tickVote() {
+    const V = G.vote, now = nowS();
+    if (V.decided) { // 결과를 1.4초 보여 준 뒤 다음 막 / 끝
+      if (now - V.decided.at > 1.4) { const a = G.R.a; withClock(V.decided.at + 1.4, () => { if (V.decided.go) cine('deeper', () => startAct(a + 1), { next: a + 1 }); else goHome('kept'); }); }
+      return;
+    }
+    if (G.mode === 'vote') {
+      for (let i = 0; i < 3; i++) if (V.fakePick[i] && !V.votes[i] && now >= V.fakeAt[i]) { V.votes[i] = V.fakePick[i]; snd.tok(); }
+      if (G.auto && !V.votes[me] && now - V.t0 > 0.8) castVote('go');
+      const all = G.humans.concat(G.preview ? [0, 1, 2].filter((i) => i !== me) : []).every((i) => V.votes[i]);
+      if (G.net) { if ((host() && (now >= V.end || (all && now - V.t0 > 0.5))) || now >= V.end + 3) decideNow(); return; } // 🌐 선장이 결정 (선장 소식이 안 오면 3초 뒤 스스로)
+      if (now >= V.end || (all && now - V.t0 > 0.5)) decide();
+      return;
+    }
+    // 룰렛 도는 중
+    const Sp = V.spin, t = now - Sp.t0;
+    let k = Sp.k;
+    while (k + 1 < Sp.times.length && t >= Sp.times[k + 1]) k++;
+    if (k !== Sp.k) { Sp.k = k; rouletteTick(k === Sp.times.length - 1); }
+    if (k === Sp.times.length - 1 && t - Sp.times[k] > 0.7) apply(Sp.stop.go, Sp.stop.lane);
+  }
+
+  // ⏭️ 연습 건너뛰기 (탁구 인트로와 같은 약속): 사람 모두 누르면 바로 진짜 막. CPU는 안 셈, 혼자면 바로
+  function skip(who = me) {
+    const R = G.R; if (G.mode !== 'play' || !R?.tut || R.skips.has(who) || !G.humans.includes(who)) return;
+    R.skips.add(who); snd.tok();
+    if (G.net) { if (who === me) send({ k: 'skip', what: 'tut', act: R.a, g: G.toG(me) }); if (host() && G.humans.every((h) => R.skips.has(h))) { const t = nowS(); send({ k: 'tutGo', act: R.a, at: shared(t) }); withClock(t, () => startAct(R.a, false)); } return; }
+    if (G.humans.every((h) => R.skips.has(h))) startAct(R.a, false);
+  }
+
+  // ── 🌐 받은 소식 (online.js가 부름). m.g = 배 위 자리 → 내 화면 칸으로. at = 함께 쓰는 시계 → 내 시계(G.net.local)
+  function recv(m) {
+    const L = m.g != null ? G.toL(m.g) : -1, R = G.R, loc = (x) => G.net.local(x);
+    if (m.k === 'res' && R && G.mode === 'play' && m.act === R.a && !!m.tut === !!R.tut && L !== me) {
+      const e = R.evs.find((x) => x.lane === L && x.kind === m.kind && x.beat === m.beat); if (!e) { (R.early ||= []).push(m); return; } // 아직 안 만든 원(시계가 조금 다름) → 나중에 다시
+      if (!human(e)) return; // 그 박엔 사장님 차례(돌아오기 전)
+      if (m.tail) { if (e.res && !e.tail) resolveTail(e, m.res, m.d); } else if (!e.res) resolve(e, m.res, m.d);
+    } else if (m.k === 'ctr' && R && G.mode === 'play' && m.act === R.a && !!m.tut === !!R.tut) {
+      applyCtr(R, R.evs.filter((x) => x.kind === 'counter' && x.grp === m.grp), m.res);
+    } else if (m.k === 'chk' && R && G.mode === 'play' && m.act === R.a && !!m.tut === !!R.tut && !host()) {
+      check(R, m);
+    } else if (m.k === 'skip' && L !== me) {
+      if (m.what === 'tut' && R?.tut && R.a === m.act) skip(L);
+      if (m.what === 'cine' && G.cine?.kind === m.kind) { G.cine.skips.add(L); cineSkipCheck(); }
+    } else if (m.k === 'tutGo' && R?.tut && R.a === m.act && G.mode === 'play') withClock(loc(m.at), () => startAct(R.a, false));
+    else if (m.k === 'cineEnd' && G.cine?.kind === m.kind) endCine(loc(m.at));
+    else if (m.k === 'vote' && G.vote && G.mode === 'vote' && L !== me) { G.vote.votes[L] = m.v; snd.tok(); }
+    else if (m.k === 'decide' && G.vote && G.mode === 'vote') { m.votes.forEach((v, g) => { G.vote.votes[G.toL(g)] = v; }); withClock(loc(m.at), decide); }
+    else if (m.k === 'pose' && G.cine?.kind === 'photo' && L !== me && !G.cine.ph.poses[L]) { posed(L, m.id, nowS() - G.cine.t0); photoReady(); }
+    else if (m.k === 'snap') setSnap(loc(m.at));
+  }
+  // 🌐 사람 바뀜(누가 나감·자리 비움 → 그 칸은 사장님 · 돌아옴 → 다시 사람): list = 사람 칸(내 화면) · from = { k: 막 번호, b: 박 } (선장이나 비운 사람이 정함 → 모든 PC 같게)
+  //  순서표엔 from 박부터 · 빠진 칸은 바로 사장님(판정이 미리 정해져 있어 같음) · 돌아온 칸은 from 박부터 사람
+  function setHumans(list, from = null) {
+    from ||= beatNow();
+    G.humans = list.slice();
+    (G.hist ||= []).push({ k: from.k, b: from.b, list: list.slice() });
+    G.hist.sort((x, y) => x.k - y.k || x.b - y.b);
+    const R = G.R;
+    if (R?.gen && from.k === R.key) R.gen.setHumans(list.map(G.toG), from.b);
+    else if (R?.gen && from.k < R.key && G.mode === 'play') R.gen.setHumans(list.map(G.toG), beatNow().b); // 너무 늦게 온 소식 → 지금부터라도
+    if (R?.hold && !mineH(R.hold)) R.hold = null;
+    if (G.cine?.kind === 'photo') photoReady();
+  }
+  // 지금 사람 칸을 바꾸면 순서표에 넣을 때: 막 중 = 지금 + 몇 박 뒤 · 막 사이(장면·투표) = 다음 진짜 막의 8박부터
+  function beatNow() {
+    const R = G.R;
+    if (R && G.mode === 'play') return { k: R.key, b: Math.ceil(rtNow() / R.sch.spb) + R.ahead + 6 }; // + 6박 = 소식이 2초쯤 늦어도 모두 같은 박
+    const next = G.mode === 'vote' || G.mode === 'roulette' ? (R?.a ?? 0) + 1 : G.cine?.kind === 'deeper' ? G.cine.next : G.cine?.kind === 'out' ? G.run?.from ?? 0 : 3;
+    return { k: 2 * next + 1, b: 8 };
+  }
+
+  Object.assign(G, { CINE, recv, setHumans, beatNow, isHost: host, start, startAct, skipCine, press, release, skip, castVote, frame, rtNow, stop() { G.mode = 'idle'; G.R = null; G.vote = null; G.cine = null; world.cine(null); for (let i = 0; i < 3; i++) world.strain(i, false); } });
+  return G;
+}

@@ -568,6 +568,7 @@ button.ghost:hover:not(:disabled) { color: var(--ink); background: var(--cream);
 .gx .spot-acts button.primary { background: linear-gradient(180deg, var(--tt-red-hi), var(--tt-red-lo)); box-shadow: 0 6px 16px rgba(215,38,46,.35), inset 0 1px 0 rgba(255,255,255,.3); }
 .gx .spot-acts button.sure { background: linear-gradient(180deg, #ffa040, #f07a10); box-shadow: 0 0 0 3px rgba(255,138,31,.3), 0 6px 16px rgba(240,122,16,.4); }
 .gx .spot-acts .pill { display: inline-flex; align-items: center; gap: 5px; color: #5be38a; background: rgba(91,227,138,.14); font-weight: 600; }
+.gx .spot-acts .pill.ach { color: #ffd36b; background: rgba(255,200,80,.14); }
 .gx .gbadge { font-weight: 700; }
 /* 뽑기 */
 .gx .gacha-desc { color: rgba(255,255,255,.75); background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.1); }

@@ -1,0 +1,219 @@
+// 🐋 대어잡이 순서표 (docs/dev/bigfish.md 3·3-1·6장): 씨앗 숫자 하나 + 막 번호 + TUNE → 그 막의 '누구에게 언제 당길지·언제 !·CPU가 놓칠지'가 모두 미리 정해짐.
+// 막 = 따로 한 판(3-1장, 사용자 확정 12/5) → 순서표도 막마다 하나. 같은 씨앗·같은 막·같은 TUNE이면 모든 PC에서 똑같은 표(결정론적)
+// → 3단계 온라인에서 방장이 씨앗 + 시작 시각만 보내면 됨. 누가 실수해도 표는 안 바뀜(랠리는 안 멈춤).
+// 브라우저 시계·화면과 상관없는 순수 계산 — 노드에서도 돌아감(scripts/bigfish-sched.mjs).
+import { rng } from '../../util.js';
+
+// 막 a(0·1·2)의 씨앗 (막마다 다른 순서)
+const actSeed = (seed, a) => ((seed >>> 0) ^ Math.imul(a + 1, 0x9e3779b1)) >>> 0;
+
+// tune = TUNE 같은 모양(값 하나 또는 [1막, 2막, 3막]) · act = 막 번호 · lanes = 칸 수 · humans = 사람 칸 번호들('!'은 사람만)
+// ⚡ 잘하면 '!' 앞당기기(사용자 확정 12/5): 당김마다 판정 점수(Perfect earnP · Good earnG · Miss earnM)가 쌓여 '!' 간격(점수)을 채움.
+//  순서표는 '모두 Miss'(당김 하나 = earnM점)로 미리 셈 → 실제 판정이 나오면 그 차이(bonus)만큼 더 빨리 채워짐. 최소 간격(spikeMin)은 그대로.
+//  꾹 = 시작·끝 반씩, 반격 = 세 칸 평균(반격은 원래 간격에 안 셈 → 잘 막은 만큼만 보탬). 연습엔 안 씀(game.js)
+export const earnBonus = (tune, res) => { const m = tune.earnM > 0 ? tune.earnM : 1; return ((res === 'Perfect' ? tune.earnP : res === 'Good' ? tune.earnG : m) - m) / m; }; // 당김 몇 번어치
+
+// 순서표 한 막 전체를 한 번에 (점검 스크립트·옛 방식). judge(e) = 그 원의 판정(흉내) → lag박 뒤에 점수 보탬 (게임과 같은 늦음)
+export function makeSchedule(seed, tune, opt = {}) {
+  const S = scheduler(seed, tune, opt), { judge, lag = 4 } = opt;
+  if (!judge) return S.until(Infinity);
+  let i = 0;
+  while (!S.done) {
+    S.step();
+    for (; i < S.events.length && S.events[i].beat <= S.b - lag; i++) {
+      const e = S.events[i];
+      if (e.kind === 'spike') continue;
+      S.bonus(earnBonus(tune, judge(e)) / (e.kind === 'counter' ? lanesOf(opt) : 1));
+    }
+  }
+  return S;
+}
+const lanesOf = (opt) => opt.lanes || 3;
+
+// 순서표 만들기 (조금씩): step() = 다음 원 하나(또는 '!'·반격 묶음) · until(박) = 그 박까지 · bonus(x) = 다음 '!'까지 남은 당김을 x만큼 줄임
+// 게임은 지금 박 + 몇 박 앞까지만 만들어 두고(game.js), 판정이 나올 때마다 bonus → 잘하는 팀은 '!'가 빨리 옴. 같은 씨앗 + 같은 판정이면 같은 표.
+// 판정 점수가 '!' 순서에 들어가는 늦춤(박) — 남의 판정이 네트워크로 오는 동안 기다림 (만드는 앞섬 6박 + 여유 2박)
+// 12박 = 게임이 미리 만들어 두는 박(지금 + 6~7박)보다 5박쯤 뒤 → 남의 판정이 2초 넘게 늦지 않으면 모든 PC가 같은 박에 넣음 (12/5 8 → 12)
+export const BONUS_LAG = 12;
+export function scheduler(seed, tune, { act = 0, lanes = 3, humans = [1] } = {}) {
+  const at = (k) => (Array.isArray(tune[k]) ? tune[k][Math.min(act, tune[k].length - 1)] : tune[k]);
+  const rnd = rng(actSeed(seed, act));
+  const int = (lo, hi) => lo + Math.floor(rnd() * (hi - lo + 1));
+
+  // ── 박 시각: 박 0 = 막 시작 (그 전 박 −countIn … −1 = 시작 카운트). 막 길이 = 마디(4박) 단위
+  const bpm = at('bpm'), spb = 60 / bpm;
+  let total = Math.max(8, Math.round(at('actSec') * (bpm / 60) / 4) * 4); // 막 끝 박
+  const timeOf = (b) => b * spb; // 박 b(소수도 됨)의 시각(초, 박 0 = 0)
+
+  // ── 당김·한 방 순서
+  const events = [];
+  let hum = humans.length ? humans : [0];
+  const spikesOf = new Map([0, 1, 2].map((h) => [h, 0]));
+  // 🌐 온라인(여럿이, bigfish.md 6장): 모든 PC가 같은 표를 만들게 — 판정 점수(bonus)는 '그 판정이 나온 박 + BONUS_LAG' 박을 만들 때 넣고,
+  //  사람 바뀜(누가 나감)은 정해진 박부터. 남의 판정이 늦게 와도(0.5초쯤) 표는 같음
+  const pend = [], humAt = [];
+  const recent = []; // 최근 '!' 받은 사람 (한 사람이 연속 3번 받지 않게)
+  const pullEvery = Math.max(1, Math.round(at('pullEvery')));
+  const gap = () => { const lo = Math.max(1, Math.round(at('spikeMin'))); return int(lo, Math.max(lo, Math.round(at('spikeMax')))); };
+  // 쉬는 제약(2막부터, 3-1장 사용자 확정): 한 방 친 사람은 바로 다음 당김 못 받음(= 아래 '방금 받은 칸엔 다시 안 감'으로 늘 지켜짐)
+  //  · 꾹 버틴(줄 풀림) 사람은 바로 다음 '!' 못 받음 → 그 뒤 당김 coolPulls번 동안 '!' 후보에서 뺌. rests = 화면에 '💤 쉬는 중' 띄울 구간
+  const cool = !!at('cool'), coolPulls = Math.max(1, Math.round(at('coolPulls'))), coolLeft = new Map(), rests = [], openRest = new Map();
+  const reelP = at('reel') || 0, reelLen = Math.max(1, Math.round(at('reelLen')));
+  const tickCool = (b) => { for (const [h, n] of coolLeft) { if (n <= 1) { coolLeft.delete(h); const o = openRest.get(h); if (o) { o.to = b; openRest.delete(h); } } else coolLeft.set(h, n - 1); } };
+  // 반격(3막 새 규칙, 사용자 확정): 예고 '⚠️ 반격!' → counterLead박 뒤 세 칸 모두 동시 원. 한 명이라도 놓치면 수심 한 칸 뒤로(game.js)
+  const counterOn = !!at('counter'), lead = Math.max(1, Math.round(at('counterLead')));
+  const cgap = () => { const lo = Math.max(1, Math.round(at('counterMin'))); return int(lo, Math.max(lo, Math.round(at('counterMax')))); };
+  // 안전장치: 막 끝까지 남은 박으로 '!'를 need번 못 채울 것 같으면 다음 '!'를 앞당김 (간격 숫자가 커도 못 잡는 판은 없게)
+  const need = Math.max(1, Math.round(at('need') || 1)), perSpike = 4 + pullEvery * 3 + Math.round(at('afterSpike') || 0) + Math.max(0, Math.round(at('reelLen') || 0)) + (counterOn ? lead + pullEvery : 0); // '!' 하나에 드는 박(꾹·반격 끼는 것까지 넉넉히)
+  const minGap = Math.max(1, Math.round(at('spikeMin')));
+  let b = Math.max(2, Math.ceil(at('shrink'))), prev = -1, untilSpike = gap(), sinceSpike = 0, untilCounter = counterOn ? cgap() : Infinity;
+  let lastB = -Infinity; // 마지막으로 만든 박 (점수·사람 바뀜은 '그 박 이상인 첫 박'을 만들 때 들어감 → 그 박을 이미 만들었으면 늦음)
+  const S = {
+    seed, act, bpm, spb, timeOf, events, rests, done: false, ot: false,
+    get total() { return total; },
+    get b() { return b; },
+    get counters() { return events.filter((e) => e.kind === 'counter').length / lanes; },
+    get spikes() { return events.filter((e) => e.kind === 'spike').length; },
+    bonus(x, rb = null) { if (rb == null) untilSpike -= x; else { if (rb + BONUS_LAG <= lastB) S.late++; pend.push([rb + BONUS_LAG, x]); } },
+    setHumans(list, from) { if (from <= lastB) S.late++; humAt.push([from, list.slice()]); },
+    late: 0, // 🌐 너무 늦게 와서(이미 만든 박) 다른 PC와 표가 어긋났을 수 있는 소식 수 — game.js가 콘솔에 알림
+    get humans() { return hum; },
+    until(beat) { while (!S.done && b <= beat) step(); return S; },
+    step,
+    // ⏱️ 추가시간 (사용자 12/5): 막 끝에 '마지막 한 방'만 남았으면 game.js가 부름 → 2박 뒤 '!' 하나를 꼭 넣고 그 한 방 2박 뒤 막 끝
+    overtime() { b = Math.max(b, total) + 2; total = b + 4 + pullEvery * 3 + 8; S.ot = true; S.done = false; untilSpike = 0; },
+  };
+  return S;
+  function step() {
+    lastB = b;
+    for (let i = pend.length - 1; i >= 0; i--) if (pend[i][0] <= b) { untilSpike -= pend[i][1]; pend.splice(i, 1); }
+    for (let i = humAt.length - 1; i >= 0; i--) if (humAt[i][0] <= b) { hum = humAt[i][1].length ? humAt[i][1] : [0]; humAt.splice(i, 1); }
+    if (b > total - 1) { S.done = true; return; }
+    const left = need - events.filter((e) => e.kind === 'spike').length;
+    const tight = S.ot || (left > 0 && total - b <= left * perSpike); // 빠듯함: '!'를 앞당기고 반격·꾹은 쉼
+    if (tight && untilSpike > 0) untilSpike = 0;
+    if (untilSpike <= 0 && (tight || sinceSpike >= minGap)) { // 점수가 다 찼어도 최소 간격은 지킴
+      const press = b + 4; // '!' + 하나(이 박) · 둘 · 셋 · 넷 → 5박째에 한 방
+      // 받을 사람 = '!'를 가장 적게 받은 사람 중 방금 당김을 받지 않은 사람(+ 쉬는 중 아닌 사람). 없으면(혼자인데 방금 내가 받음 등) 보통 당김 한 번 뒤로 미룸
+      const least = Math.min(...hum.map((h) => spikesOf.get(h)));
+      let pool = hum.filter((h) => spikesOf.get(h) === least && h !== prev && !coolLeft.has(h)); // 쉬는 사람 차례면 다른 사람에게 주지 않고 기다림('!' 고르게)
+      if (press <= total - 1 && pool.length) {
+        if (recent.length >= 2 && recent[0] === recent[1] && pool.length > 1) pool = pool.filter((h) => h !== recent[0]); // 한 사람이 연속 3번은 안 받게
+        const lane = pool[int(0, pool.length - 1)];
+        spikesOf.set(lane, spikesOf.get(lane) + 1); recent.unshift(lane); recent.length = Math.min(recent.length, 2);
+        events.push({ kind: 'spike', bang: b, beat: press, lane, act });
+        if (cool) rests.push({ lane, from: press, to: press + pullEvery + Math.round(at('afterSpike') || 0), why: 'spike' }); // 다음 당김은 다른 칸
+        prev = lane;
+        b = press + pullEvery + Math.round(at('afterSpike') || 0);
+        untilSpike = gap(); sinceSpike = 0;
+        if (S.ot) { S.ot = false; untilSpike = Infinity; total = press + 2; b = Math.max(b, total); } // 추가시간 '!' 하나뿐 → 한 방 2박 뒤 끝
+        return;
+      }
+      if (press > total - 1) untilSpike = Infinity; // 막 끝까지 4박이 안 남음 → 더는 '!' 없음
+    }
+    if (untilCounter <= 0 && !tight && b + lead <= total - 1) {
+      const hit = b + lead;
+      for (let i = 0; i < lanes; i++) {
+        const r = rnd(), off = (rnd() - 0.5) * 0.08, cpu = r < at('cpuMiss') ? 'Miss' : rnd() < 0.55 ? 'Perfect' : 'Good';
+        events.push({ kind: 'counter', warn: b, beat: hit, grp: hit, lane: i, act, cpu, cpuOff: cpu === 'Miss' ? (off < 0 ? -0.2 : 0.2) : cpu === 'Good' ? off + Math.sign(off || 1) * 0.06 : off * 0.4 });
+      }
+      prev = -1; untilCounter = cgap();
+      b = hit + pullEvery;
+      return;
+    }
+    const choices = [];
+    for (let i = 0; i < lanes; i++) if (i !== prev) choices.push(i);
+    const lane = choices[int(0, choices.length - 1)];
+    // CPU가 이 당김을 받았다면: 놓침 / Perfect / Good (사람 칸도 미리 뽑아 둠 — 사람이 나가면 CPU가 이어받을 때 씀)
+    const r = rnd(), off = (rnd() - 0.5) * 0.08;
+    const cpu = r < at('cpuMiss') ? 'Miss' : rnd() < 0.55 ? 'Perfect' : 'Good';
+    const cpuOff = cpu === 'Miss' ? (off < 0 ? -0.2 : 0.2) : cpu === 'Good' ? off + Math.sign(off || 1) * 0.06 : off * 0.4;
+    tickCool(b);
+    // 줄 풀림(2막 새 규칙): 시작 원에 누르고 꾹 → reelLen박 뒤 끝 원에서 떼기. 그동안 다른 당김 없음 (1막은 reel 0이라 뽑지도 않음 → 1막 순서표 그대로)
+    if (reelP > 0 && rnd() < reelP && !tight && b + reelLen <= total - 1) {
+      const tr = rnd();
+      events.push({ kind: 'reel', beat: b, len: reelLen, end: b + reelLen, lane, act, cpu, cpuOff, cpuTail: tr < 0.6 ? 'Perfect' : 'Good', cpuTailOff: (tr - 0.5) * 0.06 });
+      if (cool && hum.includes(lane)) { coolLeft.set(lane, coolPulls + 1); const o = { lane, from: b + reelLen, to: total, why: 'reel' }; rests.push(o); openRest.set(lane, o); }
+      prev = lane; untilSpike--; sinceSpike++; untilCounter--;
+      b += reelLen + pullEvery;
+      return;
+    }
+    events.push({ kind: 'pull', beat: b, lane, act, cpu, cpuOff });
+    prev = lane; untilSpike--; sinceSpike++; untilCounter--;
+    b += pullEvery;
+  }
+}
+
+// 📖 막 앞 연습(튜토리얼, 3-1장 사용자 확정 12/5): 그 막의 새 규칙을 그 막 빠르기로 약 10초 해 보기 · 벌칙 없음 · 다 같이 건너뛰기
+// 모양은 makeSchedule과 같음(같은 막 엔진이 그대로 돌림) + tut: true · hints(박마다 안내 글). 씨앗 없이 늘 같은 내용.
+// 막마다 새 규칙만: 1막 = 버티기 + '!' 한 방 · 2막 = 줄 풀림 꾹 누르기 + 쉬는 제약 · 3막(1-2d) = 반격. 내용이 없는 막은 null(연습 없이 바로)
+const TUTORIAL = {
+  0: (lanes, hum) => {
+    // 당김: 사람 칸 → 다른 칸 → 사람 칸 … (2박마다) · 끝에 사람 모두 '!' 한 방 한 번
+    const others = [...Array(lanes).keys()].filter((i) => !hum.includes(i));
+    const events = [];
+    for (let i = 0, prev = -1; i < 4; i++) {
+      let lane = i % 2 === 0 ? hum[(i / 2) % hum.length] : others[((i - 1) / 2) % Math.max(1, others.length)];
+      if (lane === undefined || lane === prev) lane = [...hum, ...others].find((x) => x !== prev); // 같은 칸 연속은 안 됨
+      events.push({ kind: 'pull', beat: 2 + i * 2, lane, cpu: 'Perfect', cpuOff: 0 }); prev = lane;
+    }
+    for (const lane of hum) events.push({ kind: 'spike', bang: 10, beat: 14, lane });
+    const hints = [
+      { beat: 0, lane: -1, txt: '줄어드는 원이 닿을 때 눌러 버텨요' },
+      { beat: 9, lane: -1, txt: "'!' = 하나·둘·셋·넷 → 다섯에 한 방!" },
+    ];
+    return { total: 16, events, hints };
+  },
+  1: (lanes, hum) => {
+    // 2막 새 규칙: 줄 풀림(꾹 누르고 끝 원에서 떼기) 두 번 + 사이에 다른 칸 당김 · 꾹 버틴 사람은 💤 쉬는 중(다음 '!' 못 받음)
+    const others = [...Array(lanes).keys()].filter((i) => !hum.includes(i));
+    const o = (i) => others[i % Math.max(1, others.length)] ?? hum[(i + 1) % hum.length];
+    const events = [], rests = [];
+    hum.forEach((h, i) => { // 사람마다 꾹 한 번씩 (같은 박에 같이)
+      events.push({ kind: 'reel', beat: 2, len: 2, end: 4, lane: h, cpu: 'Perfect', cpuOff: 0, cpuTail: 'Perfect', cpuTailOff: 0 });
+      events.push({ kind: 'reel', beat: 10, len: 2, end: 12, lane: h, cpu: 'Perfect', cpuOff: 0, cpuTail: 'Perfect', cpuTailOff: 0 });
+      rests.push({ lane: h, from: 4, to: 10, why: 'reel' });
+      if (!i) for (const [k, bt] of [[0, 6], [1, 8]]) if (!hum.includes(o(k))) events.push({ kind: 'pull', beat: bt, lane: o(k), cpu: 'Perfect', cpuOff: 0 });
+    });
+    const hints = [
+      { beat: 0, lane: -1, txt: '줄이 풀려요! 원에 맞춰 꾹 누르고 → 점선 끝 원에서 떼요' },
+      { beat: 5, lane: -1, txt: "💤 꾹 버틴 사람은 잠깐 쉬어요 (바로 다음 '!'는 못 받음)" },
+      { beat: 9, lane: -1, txt: '한 번 더! 꾹~ → 떼기' },
+    ];
+    return { total: 14, events, hints, rests };
+  },
+  2: (lanes, hum) => {
+    // 3막 새 규칙: 반격 두 번 — '⚠️ 반격!' 예고 → 3박 뒤 세 칸 모두 동시 원 (사장님들은 연습에선 늘 막음)
+    const events = [];
+    const ctr = (warn, hit) => { for (let i = 0; i < lanes; i++) events.push({ kind: 'counter', warn, beat: hit, grp: hit, lane: i, cpu: 'Perfect', cpuOff: 0 }); };
+    events.push({ kind: 'pull', beat: 1, lane: hum[0], cpu: 'Perfect', cpuOff: 0 });
+    ctr(3, 6);
+    events.push({ kind: 'pull', beat: 8, lane: (hum[0] + 1) % lanes, cpu: 'Perfect', cpuOff: 0 });
+    ctr(10, 13);
+    const hints = [
+      { beat: 2, lane: -1, txt: '⚠️ 반격이 오면 세 칸 모두 원 — 다 같이 막아요!' },
+      { beat: 8, lane: -1, txt: '한 명이라도 놓치면 수심 한 칸 뒤로! (연습은 괜찮아요)' },
+    ];
+    return { total: 15, events, hints };
+  },
+};
+export const hasTutorial = (act) => !!TUTORIAL[act];
+export function makeTutorial(tune, { act = 0, lanes = 3, humans = [1] } = {}) {
+  if (!TUTORIAL[act]) return null;
+  const at = (k) => (Array.isArray(tune[k]) ? tune[k][Math.min(act, tune[k].length - 1)] : tune[k]);
+  const bpm = at('bpm'), spb = 60 / bpm;
+  const { total, events, hints, rests = [] } = TUTORIAL[act](lanes, humans.length ? humans : [0]);
+  for (const e of events) e.act = act;
+  events.sort((x, y) => x.beat - y.beat);
+  return { seed: 0, act, bpm, spb, total, timeOf: (b) => b * spb, events, hints, rests, tut: true, spikes: events.filter((e) => e.kind === 'spike').length };
+}
+
+// 🎰 룰렛 (3-1장, 사용자 확정): 표 = 확률. votes[칸] = 'go' | 'back' | null(안 냄·CPU → 룰렛에서 뺌)
+// 멈출 칸은 씨앗 + 막 번호로 정함 → 모든 PC가 같은 칸에 멈춤. 아무도 안 냈으면 돌아가기(사용자 확정)
+export function rouletteStop(seed, act, votes) {
+  const lanes = votes.map((v, i) => (v ? i : -1)).filter((i) => i >= 0);
+  if (!lanes.length) return { lane: -1, go: false, lanes };
+  const r = rng(actSeed(seed, act + 100))();
+  const lane = lanes[Math.floor(r * lanes.length)];
+  return { lane, go: votes[lane] === 'go', lanes };
+}

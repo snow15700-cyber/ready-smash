@@ -1,0 +1,386 @@
+// 🐋 대어잡이 1단계 시안 페이지 (bigfish.html) — 나 + CPU 2(횟집 사장님), 광장·서버·온라인 연결 없음
+// 조작: 스페이스 또는 화면 클릭(휴대폰은 터치) 하나. ⚙️ = 난이도 숫자(tune.js TUNE)를 바로 바꿔 보기 · 주소로도(?bpm=110&shrink=3)
+import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+import * as THREE from 'three';
+import { DEFAULTS, PER_ACT, TUNE, TUNE_INFO, readUrl, setTune, toUrl } from './tune.js';
+import { REWARDS, SCHED_KEYS, createGame, depthLabel } from './game.js';
+import { makeWorld } from './world.js';
+import { drawHud } from './hud.js';
+import { initSound, setSoundOn } from '../fishing/sound.js';
+import { TUNE as FISH_TUNE } from '../fishing/data.js';
+import { openSyncCal } from '../fishing/syncCal.js';
+import { hasVoice } from './sound.js';
+import { initAudio } from '../../audio.js';
+import { EMOTES } from '../../emotes.js';
+import { createOnline } from './online.js';
+import { ONLINE } from '../../net.js';
+import { account, autoLogin, bfClear, bfFame, bfHome, bfJoin, myEquip, myTitle } from '../../account.js';
+import { ACH, titleText } from '../../achievements.js';
+import { emoteSlots } from '../../items.js';
+import { BIG_FISH, fameDate, fameNames } from './fish.js';
+
+const params = new URLSearchParams(location.search);
+readUrl();
+const ME = 1; // 내 칸 = 가운데
+
+// ── 3D
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+const world = makeWorld(renderer, { me: ME, boss: params.get('boss') }); // 🍣 사장님 모습: 판마다 무작위 (?boss=a|b|c 면 고정)
+const G = createGame({ world, me: ME });
+// 이름표: 시안이라 계정 연결 전 — 나 = '나', CPU = 횟집 사장님 (칭호 자리 보기용)
+world.setNames(G.names.map((n, i) => (i === ME ? '나' : n)), G.names.map((n, i) => (i === ME ? '' : '🍣 횟집')));
+G.auto = params.get('auto') === '1';
+G.preview = params.get('roulette') === '1'; // 🎰 룰렛 미리 보기: 사장님들도 아무거나 투표 (혼자 시안에서 룰렛을 보려고)
+window.__bigfish = { G, TUNE, world };
+// 😀 내 감정표현 4칸 (📸 기념사진 포즈): 시안은 기본 4개 · 주소 ?emote=v,heart,dance,angler (계정 연결 때 옷장 4칸으로)
+if (params.get('emote')) G.mySlots = params.get('emote').split(',').map((k) => k.trim().replace(/^emote_/, '')).filter((k) => EMOTES[k]).slice(0, 4);
+if (!G.mySlots.length) G.mySlots = ['v'];
+const urlEmote = !!params.get('emote');
+// 👤 계정 (광장에서 로그인한 그대로): 이름 · 꾸미기(몸·머리·얼굴) · 칭호 · 감정표현 4칸(📸 포즈). 손님은 시작 창 '내 이름' + 기본 몸 + 기본 4칸
+const meName = () => (account.loggedIn ? account.nick : null);
+const myLookNow = () => { if (!account.loggedIn) return null; const e = myEquip(); return { body: e.body, head: e.head, face: e.face }; };
+const myTitleNow = () => (account.loggedIn ? titleText(myTitle(), account.player?.nemesis) : '');
+
+const hud = document.getElementById('hud'), hg = hud.getContext('2d');
+function resize() {
+  const w = innerWidth, h = innerHeight, d = Math.min(2, devicePixelRatio);
+  renderer.setSize(w, h, false);
+  hud.width = w * d; hud.height = h * d; hg.setTransform(d, 0, 0, d, 0, 0);
+}
+addEventListener('resize', resize); resize();
+
+// ── 시작·결과 창
+const $ = (id) => document.getElementById(id);
+let seed = params.get('seed') ? +params.get('seed') >>> 0 : null;
+// 몇 막부터 (시안 테스트용, 사용자 12/5): 시작 창의 1막·2막·3막 단추 · 주소 ?act=2
+let from = Math.min(2, Math.max(0, (+params.get('act') || 1) - 1));
+function begin(sameSeed = false) {
+  initSound(); setSoundOn(FISH_TUNE.sound); initAudio(); // initAudio = 감정표현 효과음(📸)
+  const s = sameSeed && G.run ? G.run.seed : seed ?? ((Math.random() * 1e9) >>> 0);
+  seed = null; // 주소의 씨앗은 첫 판만
+  G.net = null; G.vid = null; G.toL = G.toG = (x) => x; // 혼자 연습 (나 + 사장님 둘) — 업적 없음
+  G.humans = [ME]; G.names = ['사장님', '나', '사장님'];
+  G.names = ['사장님', meName() || '나', '사장님'];
+  world.dressLanes(s, [ME], (x) => x, [, myLookNow()]); world.setNames(G.names, ['🍣 횟집', myTitleNow(), '🍣 횟집']); G.start(s, from);
+  $('seedNow').textContent = s;
+  $('start').classList.add('hide'); $('result').classList.add('hide');
+}
+$('go').addEventListener('click', () => begin());
+for (const b of document.querySelectorAll('.actPick button')) b.addEventListener('click', () => { from = +b.dataset.a; syncAct(); });
+const syncAct = () => { for (const b of document.querySelectorAll('.actPick button')) b.classList.toggle('on', +b.dataset.a === from); $('again').textContent = `같은 순서로 ${from + 1}막부터`; };
+syncAct();
+$('again').addEventListener('click', () => begin(true));
+$('fresh').addEventListener('click', () => begin(false));
+function showResult() {
+  const r = G.result, s = r.stats;
+  const got = r.caught.map((a) => REWARDS[a]).join(' · ');
+  if (r.outcome === 'all') { $('rTitle').textContent = '🐋 세 막 모두 잡았다!'; $('rSub').textContent = `가져가는 것: ${got}`; }
+  else if (r.outcome === 'kept') { $('rTitle').textContent = '🎣 들고 돌아왔다'; $('rSub').textContent = `가져가는 것: ${got}`; }
+  else {
+    $('rTitle').textContent = '💥 툭… 줄이 끊어졌다';
+    $('rSub').textContent = `${r.lostAt + 1}막 시간 안에 못 끌어올렸어요 (수심 ${depthLabel(G.R.depth, G.R.need)}까지)` + (r.lost.length ? ` · 걸어 둔 ${r.lost.map((a) => REWARDS[a]).join(' ')}까지 전부 잃었어요` : '');
+  }
+  // 📸 기념사진 폴라로이드: 마지막에 잡은 물고기 + 크기 · 날짜 · 같이 탄 사람 · 그 전에 잡은 것(방생)
+  const pol = $('polaroid');
+  if (r.photo && r.caught.length) {
+    const last = r.caught[r.caught.length - 1], d = new Date(), cm = (a) => (r.sizes[a] ? ` ${r.sizes[a]}cm` : '');
+    $('polImg').src = r.photo;
+    $('polCap').textContent = `${REWARDS[last]}${cm(last)}!`;
+    $('polCap2').textContent = `${d.getMonth() + 1}/${d.getDate()} · ${G.names.join(' · ')}`;
+    $('polCap3').textContent = r.caught.length > 1 ? `그 전에 잡은 것: ${r.caught.slice(0, -1).map((a) => REWARDS[a] + cm(a)).join(' · ')}` : '';
+    pol.dataset.cap = $('polCap').textContent; pol.dataset.cap2 = $('polCap2').textContent; pol.dataset.cap3 = $('polCap3').textContent;
+    pol.classList.remove('hide'); pol.style.animation = 'none'; void pol.offsetWidth; pol.style.animation = '';
+  } else pol.classList.add('hide');
+  $('rStats').innerHTML = `
+    <div><b>한 방</b> ${s.chances}번 기회 · <span class="p">Perfect ${s.bangP}</span> · <span class="g">Good ${s.bangG}</span> · <span class="m">놓침 ${s.bangM}</span></div>
+    <div><b>버티기</b> <span class="p">Perfect ${s.P}</span> · <span class="g">Good ${s.G}</span> · <span class="m">휘청 ${s.M}</span></div>
+    ${s.counters ? `<div><b>반격</b> ${s.counters}번 · <span class="g">다 막음 ${s.counters - (s.counterLost || 0)}</span> · <span class="m">밀림 ${s.counterLost || 0}</span></div>` : ''}
+    <div class="seed">씨앗 ${r.seed} (같은 씨앗 = 같은 순서)</div>`;
+  const on = !!G.net; // 🌐 온라인: 같은 배로 다시(대기실) · 혼자 연습 단추는 숨김
+  for (const id of ['again', 'fresh']) $(id).classList.toggle('hide', on);
+  document.querySelector('#result .actPick').classList.toggle('hide', on);
+  $('toLobby').classList.toggle('hide', !on);
+  $('toLobby').textContent = G.plaza ? '🏠 광장으로' : online.isHost() ? '⛵ 같은 배로 다시 (대기실)' : '⛵ 대기실로';
+  $('result').classList.remove('hide');
+}
+// 💾 폴라로이드 통째 저장 (사용자 확정 12/5): 하얀 테두리 + 손글씨까지 한 장(png) — 휴대폰은 공유 창(갤러리 저장·카톡), PC는 내려받기
+async function savePolaroid() {
+  const pol = $('polaroid'), img = $('polImg'); if (!img.src) return;
+  await document.fonts.load('700 40px Gaegu').catch(() => {});
+  const W = 800, P = 40, S = W - P * 2, c = document.createElement('canvas'), x = c.getContext('2d');
+  const lines = [[pol.dataset.cap, 58, '#2a2f3a'], [pol.dataset.cap2, 34, '#5b6475'], [pol.dataset.cap3, 28, '#8a91a0']].filter((l) => l[0]);
+  c.width = W; c.height = P + S + 26 + lines.reduce((a, l) => a + l[1] * 1.25, 0) + 30;
+  x.fillStyle = '#fbfaf5'; x.fillRect(0, 0, W, c.height);
+  x.filter = 'saturate(1.08) contrast(1.04) sepia(.08)'; x.drawImage(img, P, P, S, S); x.filter = 'none';
+  x.textAlign = 'center'; x.textBaseline = 'top';
+  let y = P + S + 26;
+  for (const [t, sz, col] of lines) { x.font = `700 ${sz}px Gaegu, Jua, sans-serif`; x.fillStyle = col; x.fillText(t, W / 2, y, W - P * 2); y += sz * 1.25; }
+  const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+  const d = new Date(), name = `대어잡이_${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}_${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}.png`;
+  const file = new File([blob], name, { type: 'image/png' });
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: '대어잡이 기념사진' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+$('polSave').addEventListener('click', savePolaroid);
+// 📸 포즈 고르기 단추 (기념사진, 내 감정표현 4칸) — 키보드 1~4
+function buildPose() {
+  $('posePick').innerHTML = G.mySlots.map((k, i) => `<button type="button" data-k="${k}"><span class="emo">${EMOTES[k].emo || '😀'}</span>${EMOTES[k].name}<kbd>${i + 1}</kbd></button>`).join('');
+  for (const b of document.querySelectorAll('#posePick button')) { b.addEventListener('pointerdown', (e) => e.stopPropagation()); b.addEventListener('click', () => G.photoPick(b.dataset.k)); }
+}
+buildPose();
+function syncPose() { const C = G.cine; $('posePick').classList.toggle('hide', !(G.mode === 'cine' && C?.kind === 'photo' && C.ph.open && C.ph.tp == null)); }
+// ── 🌐 온라인: 방 코드 4자리로 2~3명이 한 배에 (bigfish.md 8-5, 사용자 확정 12/5 — 사람 2명 이상만 출항, 빈자리는 사장님)
+const NICK_KEY = 'smash-nick';
+$('nick').value = (() => { try { return localStorage.getItem(NICK_KEY) || ''; } catch { return ''; } })();
+const myNick = () => { if (meName()) return meName(); const v = $('nick').value.trim().slice(0, 8) || '선원'; try { localStorage.setItem(NICK_KEY, v); } catch {} return v; };
+let seatNames = {}, seatCrew = {}, curSeed = 0;
+const online = createOnline({
+  lobby: renderLobby,
+  start: beginOnline,
+  msg: (m) => G.recv(m),
+  humans: (seats, from) => applyHumans(seats, from),
+  busy: (t) => { if (online.busyHook) return online.busyHook(t); $('lobby').classList.add('hide'); $('startMsg').textContent = t; $('start').classList.remove('hide'); },
+  error: (t) => (G.plaza ? (online.leave(), window.parent.postMessage({ smash: 'bf', ev: 'abort', why: '⛵ ' + t }, location.origin)) : toast(t)),
+  beatNow: () => G.beatNow(),
+  toLobby: () => { clearTimeout(startT); G.stop(); G.result = null; $('result').classList.add('hide'); renderLobby(online.state()); },
+});
+G.online = online;
+$('mkRoom').addEventListener('click', () => { initSound(); online.create(myNick(), { look: myLookNow(), title: myTitleNow() }); $('start').classList.add('hide'); });
+$('joinBtn').addEventListener('click', () => { const c = $('codeIn').value.trim(); if (c.length < 4) return toast('코드 4자리를 넣어요'); initSound(); online.join(c, myNick(), { look: myLookNow(), title: myTitleNow() }); $('start').classList.add('hide'); });
+$('codeIn').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') $('joinBtn').click(); });
+$('nick').addEventListener('keydown', (e) => e.stopPropagation());
+$('lbLeave').addEventListener('click', () => { clearTimeout(startT); online.leave(); G.net = null; $('lobby').classList.add('hide'); $('start').classList.remove('hide'); });
+$('lbGo').addEventListener('click', () => { if (!online.start({ seed: (Math.random() * 1e9) >>> 0, from, tune: JSON.stringify(TUNE), vid: newVid() })) toast('사람이 2명 이상이어야 출항해요'); });
+$('lbCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(online.code); toast('코드를 복사했어요'); } catch { /* 안 됨 */ } });
+$('toLobby').addEventListener('click', () => { if (G.plaza) return plazaBack(); online.toLobby(); });
+function renderLobby(st) {
+  if (!st.code) return;
+  if (G.plaza) return; // 🐋 광장 배: 대기실 없이 바로 (광장 배 위가 대기실)
+  if (st.playing) return; // 출항 중엔 대기실을 안 보임 (출항 3초 전 카운트는 beginOnline이)
+  if (G.mode !== 'idle') return; // 판·결과 창 중엔 그대로 (선장이 '대기실로' 하면 toLobby)
+  $('result').classList.add('hide'); $('start').classList.add('hide'); $('lobby').classList.remove('hide');
+  $('lbCode').textContent = st.code;
+  const byseat = {}; for (const m of st.members) if (st.seats[m.id] != null) byseat[st.seats[m.id]] = m;
+  $('lbSeats').innerHTML = [0, 1, 2].map((s) => { const m = byseat[s]; return `<div class="seat${m ? ' on' : ''}${m?.id === st.me ? ' me' : ''}">${m ? `${m.id === st.hostId ? '👑 ' : '🙋 '}${esc(m.nick)}${m.id === st.me ? ' (나)' : ''}` : '🍣 빈자리 (사장님)'}</div>`; }).join('');
+  const n = Object.keys(byseat).length;
+  $('lbGo').classList.toggle('hide', !st.isHost);
+  $('lbGo').disabled = n < 2;
+  $('lbMsg').innerHTML = (st.isHost ? (n < 2 ? '친구에게 코드를 알려 주세요 · <b>2명 이상</b>이면 출항할 수 있어요' : `${n}명 탔어요! 빈자리는 횟집 사장님이 채워요`) : st.synced ? '선장(👑)이 출항하면 시작해요' : '⏱️ 서버 시계 맞추는 중…') + (account.loggedIn ? `<br><small>🏆 막을 잡으면 업적·사장님 옷 → ${esc(account.nick)}</small>` : '<br><small>손님은 업적을 못 받아요 (광장에서 로그인하면 받아요)</small>') + (st.online ? '' : '<br><i>(서버 설정이 없는 곳이라 같은 브라우저 탭끼리만 돼요)</i>');
+}
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function beginOnline(m) {
+  initSound(); setSoundOn(FISH_TUNE.sound); initAudio();
+  if (m.tune) { const t = JSON.parse(m.tune); for (const k of Object.keys(t)) if (k in TUNE) TUNE[k] = t[k]; buildPanel(); } // 선장의 숫자 그대로
+  if (G.plaza) { TUNE.cine = 1; TUNE.photo = 1; plazaOutEnd = online.local(m.at) + G.CINE.out; } // 🐋 광장 배: 출항·귀항 장면은 광장에서 보여 줌 (장면 시간은 그대로 써서 모두 같이)
+  const my = online.mySeat ?? 1;
+  G.toL = (g) => (g - my + 4) % 3; G.toG = (l) => (l + my + 2) % 3; // 내 자리 → 화면 가운데(1)
+  G.net = { host: online.isHost, send: online.send, shared: online.shared, local: online.local };
+  seatNames = m.names || {}; seatCrew = m.crew || {}; curSeed = m.seed;
+  G.vid = m.vid || null; if (G.vid) setTimeout(() => bfJoin(m.vid, guestKey).then((r) => { if (r.status !== 'ok') console.warn('[대어잡이] 배 타기(서버)', r.status); }), (online.mySeat ?? 0) * 1500); // 자리마다 1.5초씩 띄움(가짜 서버는 탭끼리 저장이 늦게 보여 겹칠 수 있어서 — 진짜 서버는 상관없음) · 🏆 서버에 '이 배 탔어요' (supabase/73)
+  G.run = null; applyHumans(m.seats, null);
+  for (const id of ['start', 'result']) $(id).classList.add('hide');
+  // ⛵ 출항 신호 3초 뒤 다 같이 시작 (모두 소식을 받을 시간) — 그동안 대기실에 3·2·1
+  const t = online.local(m.at), tick = () => {
+    const left = t - performance.now() / 1000;
+    if (left > 0.05) { $('lbMsg').innerHTML = `⛵ <b>${Math.ceil(left)}</b>초 뒤 출항!`; $('lbGo').classList.add('hide'); startT = setTimeout(tick, Math.min(250, left * 1000)); return; }
+    $('lobby').classList.add('hide');
+    G.start(m.seed, m.from || 0, t);
+    $('seedNow').textContent = m.seed;
+  };
+  clearTimeout(startT); tick();
+}
+let startT = 0;
+// ── 🏆 막 클리어 업적 (supabase/73, 사용자 확정 12/5): 출항 때 선장이 배 번호(vid)를 정함 → 탄 사람마다 서버에 '탔어요'(손님도 사람 수에 셈)
+//    막을 잡으면 각자 서버에 알림 → 서버가 사람 2명 이상·막 순서·시간·크기를 확인하고 업적 + 사장님 옷. 손님·혼자 연습은 없음
+const guestKey = Math.random().toString(36).slice(2, 10).padEnd(8, '0');
+const newVid = () => crypto.randomUUID?.() ?? '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16));
+// 로그인돼 있으면 이름 칸 = 계정 이름(못 바꿈) · 📸 포즈 = 옷장 감정표현 4칸 (비어 있으면 기본 4개, 주소 ?emote= 가 먼저)
+autoLogin().then(() => {
+  loadFame(); // 📏 명예의 전당 (로그인했으면 내 기록도)
+  if (!account.loggedIn) return;
+  $('nick').value = account.nick; $('nick').readOnly = true; $('nick').title = '광장에서 로그인한 이름';
+  const mine = emoteSlots(myEquip()).filter(Boolean).map((id) => id.replace(/^emote_/, '')).filter((k) => EMOTES[k]);
+  if (!urlEmote && mine.length) { G.mySlots = mine; buildPose(); }
+  if (G.mode === 'idle') { world.dressLanes(0, [ME], (x) => x, [, myLookNow()]); world.setNames(['사장님', account.nick, '사장님'], ['🍣 횟집', myTitleNow(), '🍣 횟집']); }
+});
+// ── 📏 크기 명예의 전당 (supabase/74, 사용자 확정 12/6): 들고 돌아온 물고기만 · 배 하나 = 한 칸 · 크기 순 위 10칸 · 전체 기간
+async function loadFame() {
+  const f = await bfFame(), list = $('fameList'), mine = $('fameMine');
+  if (!f) { list.innerHTML = '<li class="msg">명예의 전당을 불러오지 못했어요</li>'; mine.textContent = ''; return; }
+  list.innerHTML = f.rows.length ? f.rows.map((r) => `<li class="${r.me ? 'me' : ''}"><span class="no${r.rank <= 3 ? ' m' + r.rank : ''}">${r.rank}</span>`
+    + `<span class="fish">${BIG_FISH[r.act - 1]?.title || '🐟'} <small>· ${r.act}막</small></span><span class="cm">${r.cm}<small>cm</small></span>`
+    + `<span class="who">${fameNames(r, esc)} · ${fameDate(r.at)}</span></li>`).join('')
+    : '<li class="msg">아직 들고 돌아온 물고기가 없어요.<br>첫 번째 이름을 올려 보세요!</li>';
+  mine.innerHTML = !account.loggedIn ? '로그인하면 이름을 올릴 수 있어요 (손님은 같이 타기만)'
+    : f.me ? `내 최고 <b>${f.me.rank}위</b> · ${BIG_FISH[f.me.act - 1]?.title || ''} ${f.me.cm}cm` : '같이 잡고 선착장까지 들고 오면 올라가요';
+}
+$('fameBtn').addEventListener('click', () => { $('fame').classList.add('open'); loadFame(); });
+document.querySelector('#fame .close').addEventListener('click', () => $('fame').classList.remove('open'));
+let clearP = Promise.resolve();
+G.onCatch = (a, cm) => {
+  if (!G.net || !G.vid || !account.loggedIn) return;
+  clearP = bfClear(G.vid, a + 1, cm).then((r) => {
+    for (const n of r.new || []) { const x = ACH[n.id]; if (x) toast(`🏆 업적 「${x.name}」 +${n.coins}코인${x.prize ? ` + 🎁 ${x.prize}` : ''}`, 4500); }
+    if (r.status === 'order') toast('테스트로 중간 막부터 시작한 배라 업적은 안 나와요', 3500);
+    else if (!['ok', 'done'].includes(r.status)) console.warn('[대어잡이] 막 클리어(서버)', r.status);
+  });
+};
+// 🏠 들고 돌아옴(🎣 돌아가기 · 3막까지 다 잡음) → 📏 크기 명예의 전당 (supabase/74). 막 클리어 알림이 끝난 뒤에
+G.onHome = (a) => {
+  if (!G.net || !G.vid || !account.loggedIn) return;
+  const vid = G.vid;
+  clearP.then(() => bfHome(vid, a + 1)).then((r) => { if (r.status !== 'ok') console.warn('[대어잡이] 들고 돌아옴(서버)', r.status); else loadFame(); });
+};
+// ── 🐋 광장 배에서 왔을 때 (bigfish.md 8-7 ②, 사용자 확정 12/6): 주소 ?plaza=1&room=코드&host=1|0&n=선원 수&nick=이름
+//  광장 배 위가 대기실 → 여기선 바로 방에 들어가 선장이 모두 모이면(또는 8초 뒤 2명 이상) 출항. 출항·귀항 장면은 광장(덮개 밖)이 보여 줌 —
+//  장면이 바뀔 때마다 광장에 알림(postMessage 'bf': scene 'out'·'home'·null) · 결과 창 '🏠 광장으로' = back
+const PLAZA = params.get('plaza') === '1' && window.parent !== window;
+let plazaOutEnd = 0, plazaScene = 'wait';
+const toPlaza = (m) => { try { window.parent.postMessage({ smash: 'bf', ...m }, location.origin); } catch { /* 안 됨 */ } };
+function plazaBack() { online.leave(); G.net = null; toPlaza({ ev: 'back' }); }
+if (PLAZA) {
+  G.plaza = true;
+  G.CINE.home = 14; // 광장에서 배가 들어오는 시간 (항구 앞바다부터 + 4초 돌아 묶임, plazaCrew.js)
+  for (const id of ['start', 'fame', 'gear']) $(id).style.display = 'none';
+  const code = params.get('room') || '', n = Math.min(3, Math.max(2, +params.get('n') || 2)), t0 = performance.now();
+  const abort = (why) => { online.leave(); toPlaza({ ev: 'abort', why }); };
+  online.busyHook = abort;
+  autoLogin().catch(() => {}).finally(() => {
+    online.join(code, meName() || (params.get('nick') || '선원').slice(0, 8), { look: myLookNow(), title: myTitleNow() });
+    const wait = setInterval(() => {
+      if (online.playing) return clearInterval(wait);
+      const st = online.state(), got = Object.keys(st.seats).length, el = performance.now() - t0;
+      if (st.isHost && st.synced && (got >= n || (el > 8000 && got >= 2))) { clearInterval(wait); online.start({ seed: (Math.random() * 1e9) >>> 0, from: 0, tune: JSON.stringify(TUNE), vid: newVid() }); }
+      else if (el > 20000) { clearInterval(wait); abort('⛵ 선원이 모이지 않아 출항을 못 했어요'); }
+    }, 400);
+  });
+  // 장면 알림 (매 프레임 loop에서)
+  G.plazaTick = () => {
+    let sc = null, left = 0, fish = null;
+    const now = performance.now() / 1000;
+    if (online.playing && G.mode === 'idle' && plazaOutEnd) { sc = 'out'; left = plazaOutEnd - now; } // 출항 3초 전 ~ 출항 장면
+    else if (G.mode === 'cine' && G.cine?.kind === 'out') { sc = 'out'; left = plazaOutEnd - now; }
+    else if (G.mode === 'cine' && G.cine?.kind === 'home') { sc = 'home'; left = G.CINE.home; fish = G.R?.caught ? BIG_FISH[G.R.a]?.id || null : null; }
+    else if (!online.playing && G.mode === 'idle') return; // 아직 출항 전
+    if (sc === plazaScene) return;
+    plazaScene = sc;
+    toPlaza({ ev: 'scene', s: sc, left, fish });
+  };
+}
+
+// 사람 칸 바꾸기 (출항 때 · 누가 나가면 그 칸은 사장님이 이어받음)
+function applyHumans(seats, from) {
+  const hl = seats.map(G.toL);
+  if (G.run) G.setHumans(hl, from); else G.humans = hl;
+  const crewOf = (l) => seatCrew[G.toG(l)] || {};
+  world.dressLanes(curSeed, hl, G.toG, [0, 1, 2].map((l) => crewOf(l).look || null)); // 🎽 사람 칸 = 그 사람 꾸미기 (출항 때 받은 것)
+  G.names = [0, 1, 2].map((l) => (hl.includes(l) ? (l === ME ? meName() || seatNames[G.toG(l)] || '나' : seatNames[G.toG(l)] || '선원') : '사장님'));
+  world.setNames(G.names, G.names.map((_, l) => (hl.includes(l) ? crewOf(l).title || '' : '🍣 횟집')));
+}
+
+// 🎰 투표 단추 (내 칸 아래) — 키보드: ← 또는 1 = 돌아가기 · → 또는 2 = 더 깊이
+for (const b of document.querySelectorAll('#vote button')) {
+  b.addEventListener('pointerdown', (e) => e.stopPropagation());
+  b.addEventListener('click', () => G.castVote(b.dataset.v));
+}
+// ⏭️ 연습 건너뛰기 (탁구 인트로와 같은 모양): 사람 모두 누르면 바로 진짜 막 · 점 = 누른 사람 수(CPU 안 셈)
+$('skipBtn').addEventListener('pointerdown', (e) => e.stopPropagation());
+$('skipBtn').addEventListener('click', () => G.skip());
+function syncSkip() {
+  const R = G.R, on = G.mode === 'play' && !!R?.tut && !R.done;
+  $('skip').classList.toggle('hide', !on);
+  if (!on) return;
+  const n = G.humans.length, k = R.skips.size, mine = R.skips.has(ME);
+  const key = `${n}/${k}/${mine}`; if ($('skip').dataset.k === key) return; $('skip').dataset.k = key;
+  $('skipBtn').disabled = mine;
+  $('skipBtn').innerHTML = mine ? '다른 사람 기다리는 중' : '건너뛰기 <span class="ar">▶▶</span>';
+  $('skipDots').innerHTML = Array.from({ length: n }, (_, i) => `<i class="${i < k ? 'on' : ''}"></i>`).join('');
+}
+function syncVote() {
+  const on = G.mode === 'vote' && !G.vote?.decided;
+  $('vote').classList.toggle('hide', !on);
+  if (on) for (const b of document.querySelectorAll('#vote button')) b.classList.toggle('on', G.vote.votes[ME] === b.dataset.v);
+}
+
+// ── 조작: 스페이스 · 클릭/터치
+addEventListener('keydown', (e) => {
+  if (e.target.closest?.('input')) return;
+  if (G.mode === 'cine' && G.cine?.kind === 'photo' && G.cine.ph.open && /^[1-4]$/.test(e.key) && G.mySlots[+e.key - 1]) return G.photoPick(G.mySlots[+e.key - 1]);
+  if (G.mode === 'vote') {
+    if (e.code === 'ArrowLeft' || e.key === '1') G.castVote('back');
+    if (e.code === 'ArrowRight' || e.key === '2') G.castVote('go');
+  }
+  if (e.code === 'Space') {
+    e.preventDefault(); if (e.repeat) return;
+    if (G.mode === 'play') G.press();
+    else if (G.mode === 'cine') G.skipCine();
+    else if (G.mode === 'idle' && !$('start').classList.contains('hide')) begin();
+  }
+});
+canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); if (G.mode === 'play') G.press(); else if (G.mode === 'cine') G.skipCine(); });
+// 떼기 (2막 줄 풀림: 꾹 누르다 끝 원에서 뗌) — 화면 밖에서 떼도 알게 창 전체에서 들음
+addEventListener('keyup', (e) => { if (e.code === 'Space') G.release(); });
+addEventListener('pointerup', () => G.release());
+addEventListener('pointercancel', () => G.release());
+addEventListener('blur', () => G.release());
+// 탭을 떠나면 그 판은 멈춤 (박자가 어긋나니까) — 🌐 온라인은 멈추지 않고 내 칸을 사장님이 이어받음(online.js 자리 비움) → 돌아오면 다시 나
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && G.net && online.playing && G.mode !== 'result') toast('자리를 비운 동안 사장님이 대신했어요 · 몇 박 뒤 다시 내 차례!');
+  if (document.hidden && !G.net && (G.mode === 'play' || G.mode === 'vote' || G.mode === 'roulette' || G.mode === 'cine')) { G.stop(); $('startMsg').textContent = '탭을 떠나서 판을 멈췄어요. 다시 시작해요!'; $('start').classList.remove('hide'); }
+});
+
+// ── 그리기 루프
+let last = performance.now();
+renderer.setAnimationLoop((ms) => {
+  const rdt = Math.min(0.05, (ms - last) / 1000); last = ms;
+  const dt = G.frame(rdt);
+  if (G.mode === 'result' && $('result').classList.contains('hide')) showResult();
+  syncVote(); syncSkip(); syncPose(); G.plazaTick?.();
+  const live = G.mode === 'play' && G.R && !G.R.done;
+  world.update(dt, { depth: G.R ? (G.R.depth * 3) / G.R.need : 0, pulse: G.R?.pulse ?? 0, accent: G.R?.accent, hype: G.R?.hypeV ?? 0, mist: G.R?.fogV ?? 0, beat: live ? G.R.lastBeat : null });
+  world.render(innerWidth, innerHeight);
+  drawHud(hg, innerWidth, innerHeight, G, world);
+});
+
+// ── ⚙️ 난이도 숫자 (tune.js TUNE) — 바꾸면 바로 적용. 순서표가 바뀌는 값(빠르기·곡 길이·간격·CPU)은 같은 씨앗으로 새 판
+const panel = $('panel');
+$('gear').addEventListener('click', () => panel.classList.toggle('open'));
+for (const el of [panel, $('gear')]) el.addEventListener('pointerdown', (e) => e.stopPropagation());
+function buildPanel() {
+  const rows = Object.entries(TUNE_INFO).map(([k, [name, unit]]) => {
+    const per = PER_ACT.includes(k);
+    const v = (a) => (Array.isArray(TUNE[k]) ? TUNE[k][a] : TUNE[k]);
+    const box = (a) => `<input type="number" step="any" data-k="${k}" ${a !== null ? `data-a="${a}"` : ''} value="${a === null ? TUNE[k] : v(a)}" title="${a !== null ? `${a + 1}막` : ''}">`;
+    const changed = JSON.stringify(TUNE[k]) !== JSON.stringify(DEFAULTS[k]);
+    return `<div class="row${changed ? ' changed' : ''}"><label>${name}${unit ? ` <i>${unit}</i>` : ''}${SCHED_KEYS.includes(k) ? ' <i>↻</i>' : ''}</label><span>${per ? [0, 1, 2].map(box).join('') : box(null)}</span></div>`;
+  });
+  $('tuneRows').innerHTML = `<div class="row head"><label></label><span>${['1막', '2막', '3막'].map((x) => `<em>${x}</em>`).join('')}</span></div>` + rows.join('');
+  $('voiceNote').textContent = hasVoice() ? '' : '(이 브라우저엔 한국어 목소리가 없어 똑딱 소리만)';
+}
+buildPanel();
+panel.addEventListener('change', (e) => {
+  const inp = e.target.closest('input[data-k]'); if (!inp) return;
+  const k = inp.dataset.k;
+  setTune(k, inp.value, inp.dataset.a !== undefined ? +inp.dataset.a : null);
+  history.replaceState(null, '', location.pathname + (toUrl() ? '?' + toUrl() : ''));
+  buildPanel();
+  if (SCHED_KEYS.includes(k) && G.mode === 'play') { G.startAct(G.R.a, k === 'tut' ? !!TUNE.tut : G.R.tut); toast('순서가 바뀌는 값이라 이 막을 같은 씨앗으로 다시!'); }
+});
+$('reset').addEventListener('click', () => {
+  for (const k of Object.keys(DEFAULTS)) TUNE[k] = JSON.parse(JSON.stringify(DEFAULTS[k]));
+  history.replaceState(null, '', location.pathname); buildPanel();
+  if (G.mode === 'play') G.startAct(G.R.a, G.R.tut);
+});
+$('rouletteBtn').addEventListener('click', () => { G.preview = !G.preview; syncPreview(); });
+const syncPreview = () => { $('rouletteBtn').textContent = G.preview ? '🎰 룰렛 미리 보기: 켬' : '🎰 룰렛 미리 보기: 끔'; };
+syncPreview();
+$('copyUrl').addEventListener('click', async () => {
+  const url = location.origin + location.pathname + (toUrl() ? '?' + toUrl() : '');
+  try { await navigator.clipboard.writeText(url); toast('주소를 복사했어요 — 이 숫자 그대로 열려요'); } catch { prompt('이 주소를 복사하세요', url); }
+});
+$('syncBtn').addEventListener('click', () => { if (G.mode !== 'play') openSyncCal(); else toast('판이 끝난 뒤에 열 수 있어요'); });
+$('soundBtn').addEventListener('click', () => { FISH_TUNE.sound = !FISH_TUNE.sound; initSound(); setSoundOn(FISH_TUNE.sound); $('soundBtn').textContent = FISH_TUNE.sound ? '🔊 소리 켬' : '🔇 소리 끔'; });
+let toastT = 0;
+function toast(msg, ms = 2200) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
