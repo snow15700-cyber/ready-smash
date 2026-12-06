@@ -11,10 +11,10 @@
 const CURVE_START = 6;       // 내 차(z 0)보다 6m 앞부터 굽음
 const N = 56, STEP = 8;      // 448m 앞까지 표로 (그 뒤는 마지막 방향으로 곧게)
 const PATH = []; for (let i = 0; i < N; i++) PATH.push(new THREE.Vector4());   // (옆으로, 앞으로, 방향각, 높이)
-const U = { uPath: { value: PATH }, uCurveStart: { value: CURVE_START }, uStep: { value: STEP }, uSpriteCurve: { value: 1 } };   // uSpriteCurve 0 = 스프라이트는 안 굽힘(진단용)
+const U = { uPath: { value: PATH }, uCurveStart: { value: CURVE_START }, uStep: { value: STEP } };
 
 const BEND = `
-uniform vec4 uPath[${N}]; uniform float uCurveStart; uniform float uStep; uniform float uSpriteCurve;
+uniform vec4 uPath[${N}]; uniform float uCurveStart; uniform float uStep;
 vec4 curveWorld(vec4 w) {
     float d = -w.z - uCurveStart;
     if (d <= 0.0) return w;
@@ -47,25 +47,49 @@ gl_Position = projectionMatrix * mvPosition;`;
 function bendShader(shader) {
     Object.assign(shader.uniforms, U);
     shader.vertexShader = shader.vertexShader.replace('void main() {', BEND + 'void main() {');
-    if (shader.vertexShader.includes('#include <project_vertex>')) {
-        shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', MESH_PROJECT);
-    } else {   // 스프라이트(빛 번짐): 가운데 점만 옮김
-        shader.vertexShader = shader.vertexShader.replace(
-            'vec4 mvPosition = modelViewMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );',
-            'vec4 cw0 = modelMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ); vec4 mvPosition = viewMatrix * ( uSpriteCurve > 0.5 ? curveWorld( cw0 ) : cw0 );');
-    }
+    shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', MESH_PROJECT);
 }
 function curveMaterial(m) {
-    if (!m || m.userData.curved) return;
+    if (!m || m.userData.curved || m.isSpriteMaterial) return;
     m.userData.curved = true;
     const prev = m.onBeforeCompile;
     m.onBeforeCompile = function (shader, r) { if (prev) prev.call(this, shader, r); bendShader(shader); };
     m.customProgramCacheKey = () => 'curve';
     m.needsUpdate = true;
 }
+/* 빛 번짐(스프라이트)은 셰이더를 고치지 않고 게임 코드가 자리만 옮김 (12/6: 고친 스프라이트 셰이더가 RTX 3050 + 크롬에서 화면 전체를 하얗게 만듦)
+   그리기 직전(onBeforeRender)에 세계 자리를 셰이더와 같은 식으로 굽혀 놓고, 그린 뒤 되돌림 */
+function curvePoint(x, z, out) {   // 셰이더 curveWorld와 같은 식 (y에 더할 높이는 out[2])
+    const d = -z - U.uCurveStart.value;
+    if (d <= 0) { out[0] = x; out[1] = z; out[2] = 0; return out; }
+    const f = d / STEP;
+    let px, py, pz, pw;
+    if (f >= N - 1) {
+        const P = PATH[N - 1], Q = PATH[N - 2], ex = d - (N - 1) * STEP;
+        px = P.x + Math.sin(P.z) * ex; py = P.y + Math.cos(P.z) * ex; pz = P.z; pw = P.w + (P.w - Q.w) / STEP * ex;
+    } else {
+        const i = Math.floor(f), t = f - i, A = PATH[i], B = PATH[i + 1];
+        px = A.x + (B.x - A.x) * t; py = A.y + (B.y - A.y) * t; pz = A.z + (B.z - A.z) * t; pw = A.w + (B.w - A.w) * t;
+    }
+    out[0] = px + x * Math.cos(pz); out[1] = -U.uCurveStart.value - py + x * Math.sin(pz); out[2] = pw;
+    return out;
+}
+const tmp = [0, 0, 0];
+function spBefore() {
+    if (!window.CURVE_SPRITES_ON) return;
+    const e = this.matrixWorld.elements; this.userData.cw = [e[12], e[13], e[14]];
+    curvePoint(e[12], e[14], tmp); e[12] = tmp[0]; e[14] = tmp[1]; e[13] += tmp[2];
+}
+function spAfter() { const w = this.userData.cw; if (!w) return; const e = this.matrixWorld.elements; e[12] = w[0]; e[13] = w[1]; e[14] = w[2]; this.userData.cw = null; }
+function curveSprite(o) {
+    if (o.userData.cpuCurve) return;
+    o.userData.cpuCurve = true;
+    o.onBeforeRender = spBefore; o.onAfterRender = spAfter;
+}
 // 장면 전체 재질에 붙이기 (이미 붙은 재질은 건너뜀 → 새로 생긴 차만 처리)
 function curveScene(obj) {
     obj.traverse(o => {
+        if (o.isSprite) { curveSprite(o); return; }
         if (!o.material) return;
         (Array.isArray(o.material) ? o.material : [o.material]).forEach(curveMaterial);
     });
@@ -112,4 +136,5 @@ window.curveScene = curveScene;
 window.curveTick = curveTick;
 window.CURVE_LEVELS = CURVE_LEVELS;
 window.CURVE_U = U;
+window.CURVE_SPRITES_ON = false;   // 네온 출근길일 때만 켬 (21-gaiden.js)
 })();

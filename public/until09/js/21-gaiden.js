@@ -119,7 +119,7 @@ function beatNow() {
 
 const _scroll = scrollEnvironment;
 scrollEnvironment = function (dist) {
-    if (!isG() || !city) return _scroll(dist);
+    if (!isG() || !city) { window.CURVE_SPRITES_ON = false; return _scroll(dist); }
     const playing = gameState === 'PLAYING';
     if (playing) {
         const dt = dist / Math.max(1, roadSpeed);
@@ -141,6 +141,7 @@ scrollEnvironment = function (dist) {
     city.update(1, dist, playing ? songPos : musicOn() ? musicEl.currentTime : null);   // 네온이 박마다 '쿵'
     tickScenes(dist, beat);
     curveTick(beat, Math.max(60, roadSpeed / lapRate), BPM, CURVE_LEVEL, false);
+    window.CURVE_SPRITES_ON = true;
     if ((curveCheck -= 1) <= 0) { curveScene(scene); curveCheck = 20; }   // 새로 생긴 차에도 굽은 길 (20프레임마다)
     tickBikes();
     feel(dist, playing, beat);
@@ -697,7 +698,7 @@ const DBG = new URLSearchParams(location.search).has('dbg');
 const dbgOff = {}, dbgHidden = new Map();
 const DBG_ITEMS = [
     ['fx', '입자(빛망울·조각·불티)'], ['points', '점 전부'], ['sprite', '빛 번짐 스프라이트'],
-    ['spCity', '└ 도시 빛 번짐만'], ['spOther', '└ 다른 빛 번짐만(해·차 불빛 등)'], ['spBend', '└ 빛 번짐 굽히기'], ['add', '더하기 빛(반사·빛줄기)'],
+    ['spCity', '└ 도시 빛 번짐만'], ['spOther', '└ 다른 빛 번짐만(해·차 불빛 등)'], ['add', '더하기 빛(반사·빛줄기)'],
     ['curve', '굽은 길'], ['sky', '하늘 그림'], ['fog', '안개'], ['shadow', '그림자'], ['city', '네온 도시 전체'], ['scene', '터널·다리·도심 풍경'],
 ];
 let dbgTick = 0;
@@ -716,7 +717,6 @@ function dbgApply() {
     if (dbgOff.scene && SCENES) Object.values(SCENES).forEach(S => S && S.root && hideNow.add(S.root));
     const KS = ['points', 'sprite', 'add', 'spCity', 'spOther'];
     if (KS.some(k => dbgOff[k])) scene.traverse(o => { KS.forEach(k => { if (dbgOff[k] && dbgMatch(o, k)) hideNow.add(o); }); });
-    CURVE_U.uSpriteCurve.value = dbgOff.spBend ? 0 : 1;
     dbgHidden.forEach((was, o) => { if (!hideNow.has(o)) { o.visible = was; dbgHidden.delete(o); } });
     hideNow.forEach(o => { if (!dbgHidden.has(o)) dbgHidden.set(o, o.visible); o.visible = false; });
     if (dbgOff.curve) CURVE_U.uCurveStart.value = 1e6; else if (CURVE_U.uCurveStart.value > 1e5) CURVE_U.uCurveStart.value = 6;
