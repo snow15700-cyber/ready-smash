@@ -13,6 +13,11 @@ import { plazaApi, registerAddon } from '../../ui/plazaAddons.js';
 const ROUTE = new THREE.CatmullRomCurve3([
   [BF_BOAT.x, BF_BOAT.z], [BF_BOAT.x - 0.3, 58], [-15, 64], [-6, 67.5], [11, 69], [28, 67.5], [40, 63.5], [58, 61], [90, 57],
 ].map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal', 0.5);
+// 귀항 길: 부두 서쪽 바다(돌 자리 SPOT)까지 — 거기서 돌면서 부두 옆으로 붙음 (부두에 배 끝이 안 걸리게)
+const SPOT = [BF_BOAT.x - 4.2, BF_BOAT.z + 2];
+const ROUTE_HOME = new THREE.CatmullRomCurve3([
+  SPOT, [SPOT[0] + 0.5, 59], [-15, 64], [-6, 67.5], [11, 69], [28, 67.5], [40, 63.5], [58, 61], [90, 57],
+].map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal', 0.5);
 export const TRIP = { out: 18, home: 18 }; // 초 (나갈 때 천천히 출발 · 들어올 때 천천히 멈춤)
 const FADE = 0.06; // 길 끝 6%에서 바다 위로 사라짐/나타남
 
@@ -27,9 +32,18 @@ function ensure() {
   return boat;
 }
 // u = 길 위 자리(0 = 부두, 1 = 바다 끝)
-function place(u, t) {
-  const p = ROUTE.getPointAt(u), d = ROUTE.getTangentAt(Math.min(0.999, Math.max(0.001, u)));
-  const yaw = u <= 0.001 ? BF_BOAT.yaw : Math.atan2(-d.z, d.x);
+// back = 귀항(길을 거꾸로 감) → 뱃머리도 가는 쪽(후진 X, 사용자 12/6). 부두에 닿으면 제자리에서 SPIN초 동안 돌아 묶인 방향(남쪽)으로
+const SPIN = 4;
+function place(u, t, back = false, spin = -1) {
+  const R = back ? ROUTE_HOME : ROUTE;
+  const p = R.getPointAt(u), d = R.getTangentAt(Math.min(0.999, Math.max(0.001, u)));
+  let yaw = Math.atan2(-d.z, d.x) + (back ? Math.PI : 0);
+  if (spin >= 0) { // 0 = 돌 자리에 닿음(가던 방향) → 1 = 부두 옆에 묶인 방향. 먼저 돌고, 다 돌 무렵 옆으로 붙음
+    const w = Math.min(1, spin * 1.4), ws = w * w * (3 - 2 * w), m = spin * spin * (3 - 2 * spin);
+    const diff = Math.atan2(Math.sin(yaw - BF_BOAT.yaw), Math.cos(yaw - BF_BOAT.yaw));
+    yaw = BF_BOAT.yaw + diff * (1 - ws);
+    p.x += (BF_BOAT.x - p.x) * m * m; p.z += (BF_BOAT.z - p.z) * m * m;
+  } else if (u <= 0.001 && !back) yaw = BF_BOAT.yaw;
   const h = seaH(p.x, p.z, t);
   boat.position.set(p.x, h - 0.05, p.z);
   boat.rotation.set(0, yaw, 0, 'YXZ');
@@ -71,9 +85,16 @@ function frame() {
   if (trip) {
     const x = Math.min(1, (t - trip.t0) / trip.len);
     u = trip.kind === 'out' ? easeIn(x) : easeIn(1 - x); // 귀항: 바다 끝(1)에서 점점 느려지며 부두(0)로
-    if (x >= 1) { u = trip.kind === 'out' ? 1 : 0; if (trip.kind === 'home') trip = null; else trip.done = true; }
+    if (x >= 1 && trip.kind === 'out') { u = 1; trip.done = true; }
+    if (x >= 1 && trip.kind === 'home') { // 부두에 닿음 → 제자리에서 돌아 묶임
+      const sp = (t - trip.t0 - trip.len) / SPIN;
+      if (sp >= 1) trip = null; else { place(0, t, true, sp); return after(t); }
+    }
   }
-  place(u, t);
+  place(u, t, trip?.kind === 'home');
+  after(t);
+}
+function after(t) {
   parts.flag && (parts.flag.rotation.y = Math.sin(t * (trip && !trip.done ? 9 : 3)) * 0.25);
   cargo?.userData.anim?.(t);
 }
