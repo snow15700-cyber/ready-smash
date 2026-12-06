@@ -10,6 +10,7 @@ const M = {
     navy: std(C.navy), navy2: std(C.navy2), pink: std(C.pink), purple: std(C.purple), violet: std(C.violet),
     glassD: std(0x14163a, { roughness: 0.15, metalness: 0.6 }),
     cyan: new THREE.MeshBasicMaterial({ color: C.cyan }), green: new THREE.MeshBasicMaterial({ color: C.green }),
+    tire: std(0x15151c, { roughness: 0.9 }),   // 바퀴 고무 (모든 차 같이 씀)
     blinkOff: new THREE.MeshBasicMaterial({ color: 0x7a4a18 }), blinkOn: new THREE.MeshBasicMaterial({ color: 0xffa020 }),
 };
 // 몸통 색 안: 'neon' = 참고 그림 그대로(남색·분홍·보라) / 'warm' = 노랑·주황 (보라 도로와 반대 색 → 잘 보임, 시안 A)
@@ -38,7 +39,7 @@ function kit(root) {
     const box = (w, h, d, mat, x, y, z, parent = root) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); parent.add(m); return m; };
     // 낮은 폴리곤 바퀴(8각) + 초록 네온 테
     const wheel = (r, wdt, x, z, parent = root) => {
-        const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, wdt, 9), std(0x15151c, { roughness: 0.9 })); t.rotation.z = Math.PI / 2; t.position.set(x, r, z); parent.add(t);
+        const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, wdt, 9), M.tire); t.rotation.z = Math.PI / 2; t.position.set(x, r, z); parent.add(t);
         const hub = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.55, r * 0.55, wdt + 0.04, 8), M.violet); hub.rotation.z = Math.PI / 2; hub.position.set(x, r, z); parent.add(hub);
         [-1, 1].forEach(sd => { const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 0.66, r * 0.07, 4, 16), M.green); ring.rotation.y = Math.PI / 2; ring.position.set(x + sd * (wdt / 2 + 0.01), r, z); parent.add(ring); });
         return t;
@@ -113,7 +114,7 @@ function buildBus(opts = {}) {
     const setBlink = blinkers(root, box, [[0.18, 0.18, 0.06, -(W / 2 - 0.18), base + 1.38, back + 0.06], [0.18, 0.18, 0.06, W / 2 - 0.18, base + 1.38, back + 0.06]]);
     addGlows(root, [...heads.map(o => [o, C.green, 1.6]), ...tails.map(o => [o, 0xff2a2a, 1.8]), [dest, C.cyan, 1.8]]);
     // 사용자 12/6 '버스는 좀 더 커도 될듯' → 폭·길이 1.25배, 높이 1.3배 (폭 3.25 · 길이 14.4 · 높이 4.3m — 점프 높이 4m보다 높음)
-    root.scale.set(1.25, 1.3, 1.25);
+    root.scale.set(1.25, 1.3, 1.25); root.userData.gaidenOwn = true;
     return { mesh: root, width: W * 1.25, length: L * 1.25, height: H * 1.3, setBlink, tick() {} };
 }
 
@@ -141,12 +142,21 @@ function buildBike(opts = {}) {
     const ex = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.7, 8), M.navy2); ex.rotation.x = Math.PI / 2 - 0.2; ex.position.set(0.24, 0.55, 0.65); root.add(ex);   // 머플러
     const setBlink = blinkers(root, box, [[0.1, 0.1, 0.08, -0.24, 1.1, 1.02], [0.1, 0.1, 0.08, 0.24, 1.1, 1.02], [0.1, 0.1, 0.08, -0.3, 1.1, -0.95], [0.1, 0.1, 0.08, 0.3, 1.1, -0.95]]);
     addGlows(root, [...heads.map(o => [o, C.cyan, 1.2]), [tl, 0xff2a2a, 1.3]]);
+    root.userData.gaidenOwn = true;
     return { mesh: root, width: 0.8, length: 2.3, height: 2.0, setBlink, tick() {} };
 }
 
 /* 잘 보이게 하기 (시안 B): 밝은 테두리(뒤집은 껍데기 — 각 조각을 살짝 키워 뒷면만 그림) + 바닥 주황 빛 */
 const outlineMat = new THREE.MeshBasicMaterial({ color: 0xfff0a0, side: THREE.BackSide });
-let floorTex = null;
+let floorTex = null, floorMat = null;
+function ensureFloorTex() {   // 바닥 빛 동그라미 (가운데 밝고 가장자리로 흐려짐)
+    if (!floorTex) {
+        const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+        const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.6, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = gr; g.fillRect(0, 0, 128, 128); floorTex = new THREE.CanvasTexture(c);
+    }
+    return floorTex;
+}
 function highlightVehicle(v, { outline = true, floor = true } = {}) {
     if (outline) {
         const list = []; v.mesh.traverse(o => { if (o.isMesh && o.geometry.type === 'BoxGeometry' && !o.userData.hull && Math.min(o.geometry.parameters.width, o.geometry.parameters.height, o.geometry.parameters.depth) > 0.15) list.push(o); });   // 가는 네온 줄은 빼고 큰 조각만
@@ -157,17 +167,14 @@ function highlightVehicle(v, { outline = true, floor = true } = {}) {
         });
     }
     if (floor) {
-        if (!floorTex) {
-            const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
-            const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.6, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-            g.fillStyle = gr; g.fillRect(0, 0, 128, 128); floorTex = new THREE.CanvasTexture(c);
-        }
-        const pool = new THREE.Mesh(new THREE.PlaneGeometry(v.width * 2.2 + 1.2, v.length * 1.35 + 1.5),
-            new THREE.MeshBasicMaterial({ map: floorTex, color: 0xff8a20, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+        ensureFloorTex();
+        if (!floorMat) floorMat = new THREE.MeshBasicMaterial({ map: floorTex, color: 0xff8a20, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+        const pool = new THREE.Mesh(new THREE.PlaneGeometry(v.width * 2.2 + 1.2, v.length * 1.35 + 1.5), floorMat);
         pool.rotation.x = -Math.PI / 2; pool.position.y = 0.06; v.mesh.add(pool);
     }
     return v;
 }
 window.highlightVehicle = highlightVehicle;
+window.gaidenFloorTex = ensureFloorTex;
 window.buildGaidenVehicle = (kind, opts) => kind === 'bus' ? buildBus(opts) : buildBike(opts);
 })();

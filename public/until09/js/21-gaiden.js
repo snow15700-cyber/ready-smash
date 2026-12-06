@@ -88,8 +88,65 @@ const LEVELS = [
 let level = 0, convoyTimer = 0, convoy = null, lastGT = 0;   // convoy = { lane, until(z) } : 줄줄이 버스가 막은 차선
 const levelAt = t => { let i = 0; LEVELS.forEach((L, j) => { if (t >= L.at) i = j; }); return i; };
 
+/* ---- 🏍️ 오토바이 잘 보이게 (12/6 사용자 고름: A 크게(1.6배) · C 빛 꼬리 · E 바닥 빛 · G 갈 길 화살표) ----
+   겉 묶음(outer)은 기울지 않고 자리만 옮김 → 꼬리·바닥 빛·화살표는 여기에. 오토바이 몸(inner)만 기울고 1.6배. */
+const BIKE_SCALE = 1.6, TRAIL_N = 20, TRAIL_LEN = 16, TRAIL_W = 1.3;
+const fxMats = {};
+function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return new THREE.CanvasTexture(c); }
+function bikeMats() {
+    if (fxMats.trail) return fxMats;
+    const add = o => new THREE.MeshBasicMaterial(Object.assign({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }, o));
+    fxMats.trail = add({ vertexColors: true });
+    const floorTex = gaidenFloorTex();
+    fxMats.pool = add({ map: floorTex, color: 0xffa040 });
+    fxMats.poolBlink = add({ map: floorTex, color: 0xffffa0 });
+    // 갈 길: 하늘색 › › › (오른쪽 방향으로 그림, 왼쪽은 뒤집음)
+    fxMats.arrow = add({ map: canvasTex(256, 64, (g, w, h) => {
+        g.strokeStyle = '#7ff8ff'; g.lineWidth = 9; g.lineJoin = 'round'; g.shadowColor = '#3ff0ff'; g.shadowBlur = 12;
+        for (let i = 0; i < 3; i++) { const x = 40 + i * 80; g.beginPath(); g.moveTo(x, 12); g.lineTo(x + 26, h / 2); g.lineTo(x, h - 12); g.stroke(); }
+    }) });
+    // 도착 칸: 하늘색 네모 테두리
+    fxMats.pad = add({ map: canvasTex(64, 128, (g, w, h) => {
+        g.strokeStyle = '#7ff8ff'; g.lineWidth = 7; g.shadowColor = '#3ff0ff'; g.shadowBlur = 10; g.strokeRect(8, 8, w - 16, h - 16);
+        g.fillStyle = 'rgba(63,240,255,0.32)'; g.fillRect(8, 8, w - 16, h - 16);
+    }) });
+    return fxMats;
+}
+function makeBike() {
+    const v = buildGaidenVehicle('bike', { colors: 'neon' });
+    highlightVehicle(v, { floor: false });                     // 테두리만 (바닥 빛은 아래에서 크게)
+    const inner = v.mesh, outer = new THREE.Group(), FM = bikeMats();
+    inner.scale.setScalar(BIKE_SCALE);                          // A 1.6배
+    outer.add(inner); outer.userData.gaidenOwn = true;
+    // E 바닥 빛: 크고 진하게, 깜빡이 켜지면 노랗게 번쩍
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 9.5), FM.pool);
+    pool.rotation.x = -Math.PI / 2; pool.position.y = 0.07; outer.add(pool);
+    // C 빛 꼬리: 지나온 자리를 따라 휘는 띠 (분홍 → 어둡게, 더하기 빛이라 검정 = 안 보임)
+    const pos = new Float32Array((TRAIL_N + 1) * 2 * 3), col = new Float32Array((TRAIL_N + 1) * 2 * 3), idx = [];
+    for (let i = 0; i <= TRAIL_N; i++) {
+        const k = Math.pow(1 - i / TRAIL_N, 0.9);
+        [[1, 0.3, 0.9], [1, 0.3, 0.9]].forEach(([r, g, b], j) => col.set([r * k, g * k + (i < 2 ? 0.3 : 0), b * k], (i * 2 + j) * 3));
+        if (i < TRAIL_N) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    }
+    const tg = new THREE.BufferGeometry();
+    tg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); tg.setAttribute('color', new THREE.BufferAttribute(col, 3)); tg.setIndex(idx);
+    const trail = new THREE.Mesh(tg, FM.trail); trail.frustumCulled = false; outer.add(trail);
+    // G 갈 길 화살표 + 도착 칸 (깜빡이 켜졌을 때만)
+    const arrow = new THREE.Mesh(new THREE.PlaneGeometry(1, 3.6), FM.arrow); arrow.rotation.x = -Math.PI / 2; arrow.position.y = 0.1; arrow.visible = false; outer.add(arrow);
+    const pad = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.5), FM.pad); pad.rotation.x = -Math.PI / 2; pad.position.y = 0.09; pad.visible = false; outer.add(pad);
+    const setBlink = (dir, on) => { v.setBlink(dir, on); pool.material = dir && on ? FM.poolBlink : FM.pool; };
+    return { mesh: outer, inner, width: v.width * BIKE_SCALE, length: v.length * BIKE_SCALE, setBlink, fx: { trail, pos, arrow, pad } };
+}
+// 사라질 때 이 차만의 모양 조각 정리 (재질은 같이 쓰므로 그대로 · 빛 번짐 스프라이트는 공용 조각이라 건너뜀)
+const _removeCar = removeCar;
+removeCar = function (mesh) {
+    if (mesh && mesh.userData.gaidenOwn) mesh.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
+    return _removeCar(mesh);
+};
+
 function vehicleCars(kind) {
-    if (kind === 'bus' || kind === 'bike') {
+    if (kind === 'bike') return makeBike();
+    if (kind === 'bus') {
         const v = buildGaidenVehicle(kind, { colors: 'neon' });
         highlightVehicle(v);                                     // B 테두리 + 바닥 빛 (사용자 확정 12/6)
         return v;
@@ -171,7 +228,7 @@ spawnEnemies = function (dt) {
         const e = addEnemy(kind, lane, -200 - Math.random() * 30);
         if (kind === 'bike') {
             const moves = planBike(e, lane, L.bike, lanes);
-            if (moves) e.bike = { v: e.v, moves, i: 0 };
+            e.bike = { v: e.v, moves: moves || [], i: 0, hist: [] };
         }
     });
 };
@@ -181,15 +238,37 @@ const smooth = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
 function tickBikes() {
     const blinkOn = Math.floor(performance.now() / (level >= 1 ? 160 : 220)) % 2 === 0;
     enemies.forEach(e => {
-        const b = e.bike; if (!b || b.i >= b.moves.length) return;
-        const m = b.moves[b.i], z = e.meshGroup.position.z, t = smooth((z - m.trig) / m.len);
-        if (z < m.blinkAt) { b.v.setBlink(0, false); return; }
-        e.meshGroup.position.x = m.from + (m.to - m.from) * t;
-        const lean = Math.sin(t * Math.PI) * Math.min(1, 35 / m.len);
-        e.meshGroup.rotation.z = -m.dir * lean * 0.35;    // 기울며 들어감
-        e.meshGroup.rotation.y = -m.dir * lean * 0.25;
-        b.v.setBlink(m.dir, blinkOn);
-        if (t >= 1) { b.i++; b.v.setBlink(0, false); e.meshGroup.rotation.set(0, 0, 0); }
+        const b = e.bike; if (!b) return;
+        const g = e.meshGroup, z = g.position.z, fx = b.v.fx, body = b.v.inner;
+        const m = b.i < b.moves.length ? b.moves[b.i] : null;
+        let showArrow = false;
+        if (m && z >= m.blinkAt) {
+            const t = smooth((z - m.trig) / m.len);
+            g.position.x = m.from + (m.to - m.from) * t;
+            const lean = Math.sin(t * Math.PI) * Math.min(1, 35 / m.len);
+            body.rotation.z = -m.dir * lean * 0.35;    // 몸만 기울며 들어감
+            body.rotation.y = -m.dir * lean * 0.25;
+            b.v.setBlink(m.dir, blinkOn);
+            showArrow = true;
+            // G 화살표: 지금 자리 → 옮겨 갈 차선
+            const dx = m.to - g.position.x, w = Math.abs(dx);
+            fx.arrow.visible = w > 0.6; fx.arrow.scale.x = Math.max(0.01, w - 0.6) * Math.sign(dx || 1);
+            fx.arrow.position.x = dx / 2;
+            fx.pad.position.x = dx;
+            if (t >= 1) { b.i++; b.v.setBlink(0, false); body.rotation.set(0, 0, 0); showArrow = false; }
+        } else if (m) b.v.setBlink(0, false);
+        if (!showArrow) fx.arrow.visible = false;
+        fx.pad.visible = showArrow;
+        // C 꼬리: 지나온 x를 기억했다가(z 기준) 뒤쪽 띠 모양으로
+        const h = b.hist; h.push(z, g.position.x);
+        while (h.length > 4 && h[0] < z - TRAIL_LEN * 3 - 5) h.splice(0, 2);
+        const xAt = zq => { if (zq <= h[0]) return h[1]; for (let i = h.length - 4; i >= 0; i -= 2) if (h[i] <= zq) { const k = (zq - h[i]) / Math.max(1e-6, h[i + 2] - h[i]); return h[i + 1] + (h[i + 3] - h[i + 1]) * k; } return h[1]; };
+        const P = fx.pos, xn = g.position.x;
+        for (let i = 0; i <= TRAIL_N; i++) {
+            const d = i * TRAIL_LEN / TRAIL_N, dx = xAt(z - d * 3) - xn, y = 0.55 + 0.25 * (1 - i / TRAIL_N);
+            P.set([dx - TRAIL_W / 2, y, d + 1.4], i * 6); P.set([dx + TRAIL_W / 2, y, d + 1.4], i * 6 + 3);
+        }
+        fx.trail.geometry.attributes.position.needsUpdate = true;
     });
 }
 
@@ -223,5 +302,5 @@ renderEndlessOnline = function (...a) { if (!isG()) return _eo(...a); };
 if (GAIDEN_ON && new URLSearchParams(location.search).get('gaiden') === 'go') {
     setTimeout(() => { if (gameState === 'LOBBY') { selectedTheme = K; applyTheme(); defaultEndless(true); updateLobbyUI(); } }, 300);
 }
-window.__gaiden = { get city() { return city; }, get level() { return level; }, get convoy() { return convoy; }, enemies: () => enemies };
+window.__gaiden = { addEnemy, planBike, get city() { return city; }, get level() { return level; }, get convoy() { return convoy; }, enemies: () => enemies };
 })();
