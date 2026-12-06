@@ -260,6 +260,7 @@ function spawnGroup(B) {
     const placed = [], taken = () => placed.flatMap(p => p.path);
     for (const lane of shuffle([0, 1, 2, 3]).filter(l => !reserved(l, B, 1))) {
         if (placed.length >= n) break;
+        if (taken().includes(lane)) continue;   // 🐞 같은 무리 오토바이가 옮겨 갈 차선엔 놓지 않음 (12/6 사용자: 오토바이가 다른 차와 겹침)
         const r = Math.random(), kind = r < (down ? 0.35 : 0.15) ? 'bus' : r < 0.6 ? 'bike' : 'car';   // 마디 첫 박엔 버스가 잘 나옴
         let p = { kind, lane, path: [lane], moves: [] };
         if (kind === 'bike') {
@@ -307,6 +308,13 @@ function tickBikes() {
         const g = e.meshGroup, z = g.position.z, fx = b.v.fx, body = b.v.inner;
         const m = b.i < b.moves.length ? b.moves[b.i] : null;
         let showArrow = false;
+        if (m && !m.checked && z >= m.blinkAt) {   // 깜빡이 켜기 직전 한 번 더: 지나갈 차선에 가까운 차가 있으면 안 바꿈
+            m.checked = true;
+            const lo = Math.min(m.from, m.to) - 1, hi = Math.max(m.from, m.to) + 1, z0 = z;
+            if (enemies.some(o => o !== e && Math.abs(o.meshGroup.position.x - m.from) > 1 && o.meshGroup.position.x > lo && o.meshGroup.position.x < hi && Math.abs(o.meshGroup.position.z - z0) < (o.length + e.length) / 2 + 6)) {
+                b.moves.length = b.i; b.v.setBlink(0, false); fx.arrow.visible = false; return;
+            }
+        }
         if (m && z >= m.blinkAt) {
             const t = smooth((z - m.trig) / m.len);
             g.position.x = m.from + (m.to - m.from) * t;
