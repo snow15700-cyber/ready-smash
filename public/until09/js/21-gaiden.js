@@ -1,5 +1,5 @@
 /* 21-gaiden.js — 새 코스 '출근길 외전'(가제) 게임 연결 (3단계 버스·오토바이 + 패턴 난이도 · 4단계 리듬 시험)
-   ⚠️ 아직 시험: 주소에 ?gaiden 이 있을 때만 로비 코스 칸에 4번째 카드가 보임. 서버(코인·랭킹)엔 안 보냄.
+   로비 4번째 카드 = 출근길·퇴근길·소풍길 중 2개 클리어하면 열림(5단계). 주소에 ?gaiden 이 있으면 시험용으로 늘 열림 + 시험 훅 window.__gaiden. 서버(코인·랭킹)엔 아직 안 보냄(6단계).
    원래 09시 파일은 거의 안 건드리고, 여기서 코스 정보를 더하고 함수 몇 개를 감쌈:
      applyTheme(배경 바꾸기) · scrollEnvironment(배경 흐름 + 굽은 길 + 오토바이 차선 바꾸기) · spawnEnemies(버스·오토바이 섞기)
      · createDestination(도착지: 아직 회사) · Smash.start/finish(서버 안 보냄)
@@ -7,6 +7,7 @@
    docs/dev/commute/gaiden.md 2·3-4·3-5·3-6장 */
 (function () {
 const GAIDEN_ON = new URLSearchParams(location.search).has('gaiden');
+const clearedCount = () => ['morning', 'evening', 'night'].filter(k => (userData.best[k] || 0) >= 60).length;
 window.GAIDEN_ON = GAIDEN_ON;
 const K = 'gaiden';
 const CURVE_LEVEL = 2;          // 굽은 길 B 중간 (사용자 확정 12/6)
@@ -16,7 +17,10 @@ const BPM = NEON_BEAT.BPM, BEAT0 = NEON_BEAT.BEAT0;
 THEME_DB[K] = { name: '출근길 외전', sky: 0x7048a8, fogNear: 60, fogFar: 430, light: 0xffc8f0, speedMult: 0.8, scoreMult: 1.3, spawnRate: 1, windowGlow: 0, sun: false };
 QUOTES[K] = ["(임시) 출근길 외전 잔소리 1", "(임시) 박자에 맞춰 피해 봐!", "(임시) 버스는 점프로 못 넘어!", "(임시) 오토바이 깜빡이 봤어?"];
 CHAR_INFO[K] = { name: '???', color: 'border-fuchsia-500 text-fuchsia-600' };
-COURSE_INFO[K] = { title: '출근길 외전 (시험)', who: '네온 도시 · 버스·오토바이', goal: '출근', startH: 8, level: '시험', swatch: '#ff4fd8' };
+COURSE_INFO[K] = { title: '출근길 외전 (시험)', who: '네온 도시 · 버스·오토바이', goal: '출근', startH: 8, level: '시험', swatch: '#ff4fd8',
+    // 열리는 조건(사용자 확정 12/6): 출근길·퇴근길·소풍길 중 아무거나 2개 클리어 · 주소에 ?gaiden 이 있으면 시험용으로 늘 열림
+    unlock: () => GAIDEN_ON || clearedCount() >= 2,
+    lockText: () => `다른 코스 2개 클리어하면 열려요 (${Math.min(2, clearedCount())}/2)` };
 COURSE_NAMES[K] = '출근길 외전';
 VOLUME[K] = 0.55;
 // 곡 연결: audio/gaiden.mp3 (Pixabay 'Neon Synthwave Drive' — Alex Morgan)
@@ -666,9 +670,19 @@ const _ro = renderResultOnline, _eo = renderEndlessOnline;
 renderResultOnline = function (...a) { if (!isG()) return _ro(...a); };
 renderEndlessOnline = function (...a) { if (!isG()) return _eo(...a); };
 
+// 처음 열렸을 때 한 번 알림 (로비에 돌아올 때)
+const _lobbyUI = updateLobbyUI;
+updateLobbyUI = function () {
+    _lobbyUI();
+    if (!GAIDEN_ON && !userData.gaidenOpened && COURSE_INFO[K].unlock()) {
+        userData.gaidenOpened = true;
+        saveData();
+        setTimeout(() => showToast(`🌃 새 코스 '${COURSE_NAMES[K]}'이 열렸어요!`), 600);
+    }
+};
 // ?gaiden=go → 로비에서 바로 이 코스 고르기
 if (GAIDEN_ON && new URLSearchParams(location.search).get('gaiden') === 'go') {
     setTimeout(() => { if (gameState === 'LOBBY') { selectedTheme = K; applyTheme(); defaultEndless(true); updateLobbyUI(); } }, 300);
 }
-window.__gaiden = { set songPos(v) { songPos = v; }, sceneAtBeat, SCENE_BARS, get lapRate() { return lapRate; }, get scenes() { return SCENES; }, set energy(v) { dbgEnergy = v; energySm = v ?? energySm; }, addEnemy, planBike, get city() { return city; }, get level() { return level; }, get songPos() { return songPos; }, get beat() { return beatOf(songPos); }, BEAT0, SPB, APPROACH, enemies: () => enemies, get bokeh() { return bokeh; }, get pix() { return pix; }, get sparks() { return sparks; }, emitSparks };
+if (GAIDEN_ON) window.__gaiden = { set songPos(v) { songPos = v; }, sceneAtBeat, SCENE_BARS, get lapRate() { return lapRate; }, get scenes() { return SCENES; }, set energy(v) { dbgEnergy = v; energySm = v ?? energySm; }, addEnemy, planBike, get city() { return city; }, get level() { return level; }, get songPos() { return songPos; }, get beat() { return beatOf(songPos); }, BEAT0, SPB, APPROACH, enemies: () => enemies, get bokeh() { return bokeh; }, get pix() { return pix; }, get sparks() { return sparks; }, emitSparks };
 })();

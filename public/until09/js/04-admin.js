@@ -144,6 +144,7 @@ function prevCar() {}
 function nextCar() {}
 let pendingTheme = null;
 function selectTheme(theme) {
+    if (courseLocked(theme)) { showToast('🔒 ' + COURSE_INFO[theme].lockText()); return; }
     if (theme === (pendingTheme || selectedTheme)) return;
     prepareTrack(theme);
     const first = !pendingTheme;

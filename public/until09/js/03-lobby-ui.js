@@ -45,16 +45,17 @@ function renderLobbyPanel() {
     const panel = document.getElementById('lobbyPanel');
     let html = '';
     if (lobbyTab === 'course') {
-        html = '<div class="lb-grid three">' + ['morning', 'evening', 'night'].concat(window.GAIDEN_ON ? ['gaiden'] : []).map(k => {   // gaiden = 출근길 외전 시험(21-gaiden.js)
+        html = '<div class="lb-grid">' + COURSE_KEYS.map(k => {   // gaiden = 출근길 외전(21-gaiden.js, 2개 클리어하면 열림)
             const ci = COURSE_INFO[k], best = userData.best[k] || 0, eb = userData.endlessBest[k] || 0;
-            const rec = best >= 60 ? (eb >= 60 ? `<svg class="ic" aria-hidden="true"><use href="#i-infinity"/></svg> ${eb.toFixed(1)}s` : '클리어 ✓') : best > 0 ? `최고 ${best.toFixed(1)}s` : '기록 없음';
+            if (courseLocked(k)) return `<button type="button" class="lb-card locked" onclick="selectTheme('${k}')"><i class="sw" style="background:${ci.swatch}"></i><b><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg> ${COURSE_NAMES[k]}</b><span>${ci.lockText()}</span></button>`;
+            const rec = ci.endlessOnly ? (eb > 0 ? `<svg class="ic" aria-hidden="true"><use href="#i-infinity"/></svg> ${eb.toFixed(1)}s` : '기록 없음') : best >= 60 ? (eb >= 60 ? `<svg class="ic" aria-hidden="true"><use href="#i-infinity"/></svg> ${eb.toFixed(1)}s` : '클리어 ✓') : best > 0 ? `최고 ${best.toFixed(1)}s` : '기록 없음';
             return `<button type="button" class="lb-card ${k === selectedTheme ? 'sel' : ''}" onclick="selectTheme('${k}')"><i class="sw" style="background:${ci.swatch}"></i><b>${COURSE_NAMES[k]}</b><span>${ci.level} · ${rec}</span></button>`;
         }).join('') + '</div>';
         // 모드 선택: 일반(60초) / 무한모드 (그 코스를 클리어해야 열림)
         const open = endlessUnlocked(selectedTheme), eb = userData.endlessBest[selectedTheme] || 0;
         html += `<div class="lb-mode" role="radiogroup" aria-label="모드">
             ${COURSE_INFO[selectedTheme].endlessOnly ? '' : `<button type="button" role="radio" aria-checked="${!endlessMode}" class="lb-modebtn ${!endlessMode ? 'sel' : ''}" onclick="setEndless(false)">일반 모드<small>60초 버티기</small></button>`}
-            <button type="button" role="radio" aria-checked="${endlessMode}" class="lb-modebtn ${endlessMode ? 'sel endless' : ''} ${open ? '' : 'locked'}" onclick="setEndless(true)">${open ? '<svg class="ic" aria-hidden="true"><use href="#i-infinity"/></svg> 무한모드' : '<svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg> 무한모드'}<small>${open ? (eb >= 60 ? `내 기록 ${eb.toFixed(1)}s` : '지각해도 계속 달려요') : `${COURSE_NAMES[selectedTheme]} 클리어하면 열려요`}</small></button>
+            <button type="button" role="radio" aria-checked="${endlessMode}" class="lb-modebtn ${endlessMode ? 'sel endless' : ''} ${open ? '' : 'locked'}"${COURSE_INFO[selectedTheme].endlessOnly ? ' style="grid-column:1/-1"' : ''} onclick="setEndless(true)">${open ? '<svg class="ic" aria-hidden="true"><use href="#i-infinity"/></svg> 무한모드' : '<svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg> 무한모드'}<small>${open ? (eb >= 60 ? `내 기록 ${eb.toFixed(1)}s` : '지각해도 계속 달려요') : `${COURSE_NAMES[selectedTheme]} 클리어하면 열려요`}</small></button>
         </div>`;
     } else if (lobbyTab === 'car') {
         html = '<div class="lb-grid">' + CAR_DB.map((c, i) => {
@@ -83,6 +84,10 @@ function renderLobbyPanel() {
     }
     panel.innerHTML = html;
 }
+
+// ---- 잠긴 코스 (출근길 외전: 다른 코스 2개 클리어하면 열림, COURSE_INFO[k].unlock) ----
+const COURSE_KEYS = ['morning', 'evening', 'night', 'gaiden'];
+const courseLocked = k => !!(COURSE_INFO[k] && COURSE_INFO[k].unlock && !COURSE_INFO[k].unlock());
 
 // ---- 무한모드 (코스를 클리어한 사람만) ----
 let endlessMode = false;
