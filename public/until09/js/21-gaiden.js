@@ -1,10 +1,10 @@
-/* 21-gaiden.js — 새 코스 '출근길 외전'(가제) 게임 연결 (3단계: 버스·오토바이 움직임 + 패턴 난이도 시험)
+/* 21-gaiden.js — 새 코스 '출근길 외전'(가제) 게임 연결 (3단계 버스·오토바이 + 패턴 난이도 · 4단계 리듬 시험)
    ⚠️ 아직 시험: 주소에 ?gaiden 이 있을 때만 로비 코스 칸에 4번째 카드가 보임. 서버(코인·랭킹)엔 안 보냄.
    원래 09시 파일은 거의 안 건드리고, 여기서 코스 정보를 더하고 함수 몇 개를 감쌈:
      applyTheme(배경 바꾸기) · scrollEnvironment(배경 흐름 + 굽은 길 + 오토바이 차선 바꾸기) · spawnEnemies(버스·오토바이 섞기)
      · createDestination(도착지: 아직 회사) · Smash.start/finish(서버 안 보냄)
    원래 파일에서 고친 곳: 03-lobby-ui.js 코스 목록·무한모드만(endlessOnly) · 12-background-update.js 충돌(e.noJump = 점프로 못 넘음)·고정 속도(fixedSpeed) · index.html 스크립트 4줄.
-   docs/dev/commute/gaiden.md 3-4·3-5장 */
+   docs/dev/commute/gaiden.md 2·3-4·3-5·3-6장 */
 (function () {
 const GAIDEN_ON = new URLSearchParams(location.search).has('gaiden');
 window.GAIDEN_ON = GAIDEN_ON;
@@ -19,6 +19,8 @@ CHAR_INFO[K] = { name: '???', color: 'border-fuchsia-500 text-fuchsia-600' };
 COURSE_INFO[K] = { title: '출근길 외전 (시험)', who: '네온 도시 · 버스·오토바이', goal: '출근', startH: 8, level: '시험', swatch: '#ff4fd8' };
 COURSE_NAMES[K] = '출근길 외전';
 VOLUME[K] = 0.55;
+// 곡 연결: audio/gaiden.mp3 (Pixabay 'Neon Synthwave Drive' — Alex Morgan)
+if (!AUDIO_KEYS.includes(K)) { AUDIO_KEYS.push(K); Object.defineProperty(BGM_SRC, K, { get: () => EMBEDDED_AUDIO ? null : 'audio/' + K + '.mp3', enumerable: true }); }
 // 반복 구간: 마디 경계에 맞춤 (3마디 첫 박 ~ 77마디 첫 박) — 박자가 안 밀리게
 MUSIC_LOOP[K] = { start: BEAT0 + 3 * 4 * 60 / BPM, end: BEAT0 + 77 * 4 * 60 / BPM };
 ['best', 'endlessBest'].forEach(f => { if (userData[f] && userData[f][K] == null) userData[f][K] = 0; });
@@ -52,40 +54,84 @@ applyTheme = function () {
     }
 };
 
-/* ---- 박자 시계: 음악이 나오면 음악 위치, 아니면 혼자 셈 ---- */
+const _rate = setMusicRate;
+/* ---- 박자 시계 (4단계 리듬, 12/6) ----
+   songPos = 이 판의 '곡 시간'(초). 음악이 나오면 음악 위치를 따라가고(반복 구간에서 되감겨도 이어서 셈),
+   음악이 없으면 게임 시간으로 셈. 감속 때는 음악도 0.5배라 박자가 그대로 맞음.
+   모든 차는 같은 빠르기로 다가오고 '도착 박'(e.arr)이 정해져 있어서, 매 프레임 곡 시간으로 자리를 다시 맞춤 → 렉이 와도 박자에 도착. */
+const SPB = 60 / BPM;                 // 1박 = 0.530초
+const APPROACH = 84;                  // 차가 다가오는 빠르기 m/s (모든 차 같음 → 1박 = 44.5m)
+const BEAT_M = APPROACH * SPB;
+const LOOP_LEN = MUSIC_LOOP[K].end - MUSIC_LOOP[K].start;
+let songPos = 0, lastMT = null, lastGT = Infinity, curDt = 0;
+const musicOn = () => currentMusic === K && !musicEl.paused && musicEl.dataset.key === K;
+const beatOf = t => (t - BEAT0) / SPB;
+function tickSong(dtGame) {
+    if (musicOn()) {
+        const mt = musicEl.currentTime;
+        if (lastMT == null) {   // 음악이 (다시) 나오기 시작: 박 위치(위상)만 음악에 맞춤
+            const diff = ((mt - songPos) % SPB + SPB * 1.5) % SPB - SPB / 2;
+            songPos += gameTime < 1 ? mt - songPos : diff;
+        } else {
+            let d = mt - lastMT;
+            if (d < -1) d += LOOP_LEN;                 // 반복 구간 끝 → 처음으로 되감김
+            songPos += Math.max(0, Math.min(0.25, d));
+        }
+        lastMT = mt;
+    } else { songPos += dtGame; lastMT = null; }
+}
+
+/* 혼자 박 세기 (로비 등 달리지 않을 때 굽은 길용) */
 let soloBeat = 0, lastNow = performance.now(), curveCheck = 0;
 function beatNow() {
     const now = performance.now(), dt = Math.min(0.1, (now - lastNow) / 1000); lastNow = now;
-    if (currentMusic === K && !musicEl.paused && musicEl.dataset.key === K) return (soloBeat = (musicEl.currentTime - BEAT0) * BPM / 60);
+    if (musicOn()) return (soloBeat = (musicEl.currentTime - BEAT0) * BPM / 60);
     return (soloBeat += dt * BPM / 60);
 }
 
 const _scroll = scrollEnvironment;
 scrollEnvironment = function (dist) {
     if (!isG() || !city) return _scroll(dist);
-    const beat = beatNow();
-    city.update(1, dist, currentMusic === K && !musicEl.paused ? musicEl.currentTime : null);   // dz = dist
+    const playing = gameState === 'PLAYING';
+    if (playing) {
+        const dt = dist / Math.max(1, roadSpeed);
+        if (gameTime < lastGT) newRun();
+        lastGT = gameTime;
+        tickSong(dt);
+        syncEnemies(dt);
+        soloBeat = beatOf(songPos); lastNow = performance.now();
+    }
+    // 감속(타임 컨트롤러) 때 음악도 같이 0.5배 (사용자 확정)
+    const rate = playing ? player.timeScale : 1;
+    if (musicOn() && Math.abs(musicEl.playbackRate - rate) > 0.01) _rate(rate);
+    const beat = playing ? beatOf(songPos) : beatNow();
+    city.update(1, dist, playing ? songPos : musicOn() ? musicEl.currentTime : null);   // 네온이 박마다 '쿵'
     curveTick(beat, Math.max(60, roadSpeed), BPM, CURVE_LEVEL, false);
     if ((curveCheck -= 1) <= 0) { curveScene(scene); curveCheck = 20; }   // 새로 생긴 차에도 굽은 길 (20프레임마다)
     tickBikes();
 };
+// 도착 박에 맞춰 자리 다시 맞춤 (이 뒤에 원래 코드가 (roadSpeed - speed) × dt 만큼 옮기므로 그만큼 빼 둠)
+function syncEnemies(dt) {
+    enemies.forEach(e => { if (e.arr != null) e.meshGroup.position.z = -APPROACH * (e.arr - songPos) - APPROACH * dt; });
+}
 
 /* ---- 난이도: 속도는 그대로(드라이브 느낌), 20초마다 새 패턴이 섞임 (사용자 12/6) ----
    0단계 기본(오토바이 한 칸, 깜빡이 일찍) → 1 두 칸 한 번에 → 2 갑자기(깜빡이 짧게) → 3 두 번 바꾸기 → 4 버스 줄줄이(1·4차선) → 5 다 섞임·더 자주 */
 const FIXED_SPEED = 96;               // 원래 120 → 240 (12/6 사용자: 속도 낮추고 일정하게)
 THEME_DB[K].fixedSpeed = FIXED_SPEED;
 THEME_DB[K].speedMult = FIXED_SPEED / 120;   // 출발 연출·속도계 막대가 같은 속도에 맞게
-THEME_DB[K].spawnRate = 1;
 COURSE_INFO[K].endlessOnly = true;           // 기본이 무한모드 (일반 60초 모드 없음)
+// gaps = 다음 무리까지 박 수(돌아가며) · pair = 2대 무리 확률(짝수 박, 마디 첫 박은 +0.15) · convoy = 줄줄이 버스 간격(박)
 const LEVELS = [
-    { at: 0,   gap: 1.15, pair: 0.25, bike: ['one'] },
-    { at: 20,  gap: 1.05, pair: 0.30, bike: ['one', 'two'],                         msg: '🏍️ 오토바이가 두 칸을 한 번에!' },
-    { at: 40,  gap: 0.95, pair: 0.35, bike: ['one', 'two', 'sudden'],               msg: '⚡ 깜빡이 짧게 — 갑자기 끼어들어요' },
-    { at: 60,  gap: 0.85, pair: 0.40, bike: ['one', 'two', 'sudden', 'double'],     msg: '↔️ 오토바이가 두 번 바꿔요' },
-    { at: 80,  gap: 0.80, pair: 0.40, bike: ['two', 'sudden', 'double'], convoy: 9, msg: '🚌 버스가 줄줄이 와요 (1·4차선)' },
-    { at: 100, gap: 0.65, pair: 0.50, bike: ['two', 'sudden', 'double'], convoy: 7, msg: '🔥 최고 난이도!' },
+    { at: 0,   gaps: [2],    pair: 0.25, bike: ['one'] },
+    { at: 20,  gaps: [2],    pair: 0.30, bike: ['one', 'two'],                          msg: '🏍️ 오토바이가 두 칸을 한 번에!' },
+    { at: 40,  gaps: [2],    pair: 0.35, bike: ['one', 'two', 'sudden'],                msg: '⚡ 깜빡이 짧게 — 갑자기 끼어들어요' },
+    { at: 60,  gaps: [2, 1], pair: 0.35, bike: ['one', 'two', 'sudden', 'double'],      msg: '↔️ 오토바이가 두 번 바꿔요' },
+    { at: 80,  gaps: [2, 1], pair: 0.40, bike: ['two', 'sudden', 'double'], convoy: 16, msg: '🚌 버스가 줄줄이 와요 (1·4차선)' },
+    { at: 100, gaps: [1],    pair: 0.45, bike: ['two', 'sudden', 'double'], convoy: 12, msg: '🔥 최고 난이도!' },
 ];
-let level = 0, convoyTimer = 0, convoy = null, lastGT = 0;   // convoy = { lane, until(z) } : 줄줄이 버스가 막은 차선
+let level = 0, nextArr = null, gapI = 0, nextConvoyB = 0, lastGroupB = null;
+const RES = [];   // 차선 예약: { b(도착 박), lane } — 모든 차가 같은 빠르기라 도착 박 = 길 위 자리
 const levelAt = t => { let i = 0; LEVELS.forEach((L, j) => { if (t >= L.at) i = j; }); return i; };
 
 /* ---- 🏍️ 오토바이 잘 보이게 (12/6 사용자 고름: A 크게(1.6배) · C 빛 꼬리 · E 바닥 빛 · G 갈 길 화살표) ----
@@ -149,82 +195,107 @@ function vehicleCars(kind) {
     const c = createCarMesh(t.model, Math.random() * 0xffffff);
     return { mesh: c.mesh, width: c.width, length: c.length };
 }
-// 이 차선의 나오는 곳(z -170 ~ -330)에 차가 있거나, 줄줄이 버스가 막고 있으면 바쁨
-function laneBusy(lane, z, span) {
-    if (convoy && convoy.lane === lane) return true;
-    return enemies.some(e => Math.abs(e.meshGroup.position.x - laneCenters[lane]) < 2 && Math.abs(e.meshGroup.position.z - z) < span);
-}
+const reserved = (lane, B, w) => RES.some(r => r.lane === lane && Math.abs(r.b - B) < w);
 const pick = a => a[Math.floor(Math.random() * a.length)];
-function addEnemy(kind, lane, z) {
+const shuffle = a => a.sort(() => Math.random() - 0.5);
+const zAtBeats = k => -BEAT_M * k;   // 도착 k박 전의 자리
+function addEnemy(kind, lane, B) {
     const v = vehicleCars(kind);
-    v.mesh.position.set(laneCenters[lane], 0, z - v.length / 2);
+    const e = { meshGroup: v.mesh, width: v.width, length: v.length, passed: false, kind, speed: roadSpeed - APPROACH, v, arr: BEAT0 + B * SPB, beat: B };
+    v.mesh.position.set(laneCenters[lane], 0, -APPROACH * (e.arr - songPos) - APPROACH * curDt);   // 이 뒤 원래 코드가 이만큼 옮김
     scene.add(v.mesh);
-    const e = { meshGroup: v.mesh, width: v.width, length: v.length, passed: false, kind,
-        speed: kind === 'bus' ? -12 : kind === 'bike' ? 10 + Math.random() * 10 : Math.random() * 30 - 15, v };
     if (kind === 'bus') e.noJump = true;
     enemies.push(e);
     return e;
 }
-// 오토바이 차선 바꾸기 계획: moves = [{ from, to, trig(시작 z), len(몇 m 동안), blinkAt(깜빡이 켜는 z) }]
-function planBike(e, lane, kinds, avoid) {
-    const free = l => l >= 0 && l < 4 && !avoid.includes(l) && !laneBusy(l, e.meshGroup.position.z, 60);
-    const mv = (from, to, trig, len, blinkAt) => ({ from: laneCenters[from], to: laneCenters[to], dir: to > from ? 1 : -1, trig, len, blinkAt });
-    const order = kinds.slice().sort(() => Math.random() - 0.5);
-    for (const k of order) {
-        if (k === 'two') {   // 두 칸 한 번에 (가운데 칸도 비어 있어야)
+// 오토바이 차선 바꾸기 (박 기준): 가운데(선을 넘는 순간)가 도착 mid박 전 = 박자 위. dur = 몇 박 동안. blink = 가운데 몇 박 전부터 깜빡이(null = 처음부터)
+function planBike(lane, kinds, free) {
+    const mv = (from, to, mid, dur, blink) => ({ from: laneCenters[from], to: laneCenters[to], dir: to > from ? 1 : -1,
+        trig: zAtBeats(mid + dur / 2), len: BEAT_M * dur, blinkAt: blink == null ? -1e9 : zAtBeats(mid + blink) });
+    for (const k of shuffle(kinds.slice())) {
+        if (k === 'two') {   // 두 칸 한 번에 (3박 전, 1박 동안)
             const opts = [-1, 1].filter(d => free(lane + d) && free(lane + 2 * d));
-            if (opts.length) { const d = pick(opts); return [mv(lane, lane + 2 * d, -125, 45, -1e9)]; }
-        } else if (k === 'double') {   // 한 칸 갔다가 또 한 칸 (되돌아오거나 계속 가거나)
+            if (opts.length) { const d = pick(opts); return { path: [lane, lane + d, lane + 2 * d], moves: [mv(lane, lane + 2 * d, 3, 1.0, null)] }; }
+        } else if (k === 'double') {   // 4박 전 한 칸 → 2박 전 또 한 칸 (깜빡이는 3박 전부터)
             const opts = [-1, 1].filter(d => free(lane + d));
             if (opts.length) {
-                const d = pick(opts), mid = lane + d;
-                const back = [mid - 1, mid + 1].filter(l => l === lane || free(l));
-                if (back.length) { const to = pick(back); return [mv(lane, mid, -145, 28, -1e9), mv(mid, to, -88, 28, -112)]; }
+                const d = pick(opts), m = lane + d, back = [m - 1, m + 1].filter(l => l === lane || free(l));
+                if (back.length) { const to = pick(back); return { path: [...new Set([lane, m, to])], moves: [mv(lane, m, 4, 0.7, null), mv(m, to, 2, 0.7, 1)] }; }
             }
-        } else {             // 'one' 기본 · 'sudden' 깜빡이 짧게 늦게
+        } else {             // 'one' 2박 전 (깜빡이 처음부터) · 'sudden' 2박 전, 반 박 만에 (깜빡이는 1박 전부터)
             const opts = [lane - 1, lane + 1].filter(free);
             if (opts.length) {
                 const to = pick(opts);
-                return k === 'sudden' ? [mv(lane, to, -80, 24, -108)] : [mv(lane, to, -100 - Math.random() * 15, 35, -1e9)];
+                return { path: [lane, to], moves: [k === 'sudden' ? mv(lane, to, 2, 0.5, 1) : mv(lane, to, 2, 0.8, null)] };
             }
         }
     }
     return null;
 }
-function spawnConvoy() {
-    const lane = pick([0, 3]);
-    if (laneBusy(lane, -230, 70)) return false;
-    const n = 3 + Math.floor(Math.random() * 3), gap = 19;   // 버스 길이 14.4 + 틈
-    for (let i = 0; i < n; i++) addEnemy('bus', lane, -200 - i * gap);
-    convoy = { lane, lastBus: enemies[enemies.length - 1] };
-    return true;
+// 빈 차선 규칙: 이 박에 빈 차선이 있고, 바로 앞 무리(1.5박 안)와 '둘 다 빈 차선'이 하나는 있어야 (한 번에 피할 길)
+function freeLanes(B, extra) { return [0, 1, 2, 3].filter(l => !reserved(l, B, 0.6) && !extra.includes(l)); }
+function okFree(B, extra) {
+    const f = freeLanes(B, extra);
+    if (!f.length) return false;
+    if (lastGroupB == null || B - lastGroupB > 1.5) return true;
+    const fp = freeLanes(lastGroupB, []);
+    return f.some(l => fp.includes(l));
+}
+function tryConvoy(B) {
+    const n = 3 + Math.floor(Math.random() * 3);   // 반 박(22m)마다 한 대 — 버스 14.4m + 틈
+    for (const lane of shuffle([0, 3])) {
+        let ok = true;
+        for (let i = 0; i < n && ok; i++) if (reserved(lane, B + i * 0.5, 1) || !okFree(B + i * 0.5, [lane])) ok = false;
+        if (!ok) continue;
+        for (let i = 0; i < n; i++) { RES.push({ b: B + i * 0.5, lane }); addEnemy('bus', lane, B + i * 0.5); }
+        lastGroupB = B + (n - 1) * 0.5;
+        return true;
+    }
+    return false;
+}
+function spawnGroup(B) {
+    const L = LEVELS[level], down = B % 4 === 0;
+    if (L.convoy && B >= nextConvoyB && tryConvoy(B)) { nextConvoyB = B + L.convoy; return; }
+    const n = Math.random() < (B % 2 === 0 ? L.pair + (down ? 0.15 : 0) : L.pair * 0.4) ? 2 : 1;
+    const placed = [], taken = () => placed.flatMap(p => p.path);
+    for (const lane of shuffle([0, 1, 2, 3]).filter(l => !reserved(l, B, 1))) {
+        if (placed.length >= n) break;
+        const r = Math.random(), kind = r < (down ? 0.35 : 0.15) ? 'bus' : r < 0.6 ? 'bike' : 'car';   // 마디 첫 박엔 버스가 잘 나옴
+        let p = { kind, lane, path: [lane], moves: [] };
+        if (kind === 'bike') {
+            const plan = planBike(lane, L.bike, l => l >= 0 && l < 4 && !reserved(l, B, 1.2) && !taken().includes(l));
+            if (plan) Object.assign(p, plan);
+        }
+        if (!okFree(B, taken().concat(p.path))) continue;
+        placed.push(p);
+    }
+    placed.forEach(p => {
+        p.path.forEach(l => RES.push({ b: B, lane: l }));
+        const e = addEnemy(p.kind, p.lane, B);
+        if (p.kind === 'bike') e.bike = { v: e.v, moves: p.moves, i: 0, hist: [] };
+    });
+    if (placed.length) lastGroupB = B;
+}
+function newRun() {
+    level = 0; gapI = 0; nextConvoyB = 0; lastGroupB = null; RES.length = 0;
+    songPos = musicOn() ? musicEl.currentTime : 0; lastMT = musicOn() ? songPos : null;
+    nextArr = null;
 }
 
+const LEAD = 6;   // 도착 6박(약 3.2초, 267m) 전에 나타남
 const _spawn = spawnEnemies;
 spawnEnemies = function (dt) {
     if (!isG()) return _spawn(dt);
-    if (gameTime < lastGT) { level = 0; convoy = null; convoyTimer = 0; }   // 새 판
-    lastGT = gameTime;
+    curDt = dt;
     const lv = levelAt(gameTime), L = LEVELS[lv];
-    if (lv !== level) { level = lv; if (L.msg && gameState === 'PLAYING') showToast(L.msg); }
-    if (convoy && (convoy.lastBus.meshGroup.position.z > -150 || !enemies.includes(convoy.lastBus))) convoy = null;   // 마지막 버스가 나왔으면 풀림
-    enemySpawnTimer -= dt * tConfig.spawnRate;
-    if (enemySpawnTimer > 0) return;
-    enemySpawnTimer = L.gap;
-    if (L.convoy && !convoy && (convoyTimer -= L.gap) <= 0) {
-        if (spawnConvoy()) { convoyTimer = L.convoy; return; }
+    if (lv !== level) { level = lv; gapI = 0; if (L.msg && gameState === 'PLAYING') showToast(L.msg); }
+    const nowB = beatOf(songPos);
+    if (nextArr == null || nextArr < nowB + 2) nextArr = Math.ceil(nowB + LEAD);
+    while (nextArr - nowB <= LEAD) {
+        spawnGroup(nextArr);
+        nextArr += L.gaps[gapI++ % L.gaps.length];
     }
-    // 한 무리 1~2대 — 언제나 빈 차선 하나 이상 (줄줄이 버스가 있으면 1대만)
-    const n = !convoy && Math.random() < L.pair ? 2 : 1;
-    const lanes = [0, 1, 2, 3].sort(() => Math.random() - 0.5).filter(l => !laneBusy(l, -215, 35)).slice(0, n);
-    lanes.forEach(lane => {
-        const r = Math.random(), kind = r < 0.2 ? 'bus' : r < 0.55 ? 'bike' : 'car';
-        const e = addEnemy(kind, lane, -200 - Math.random() * 30);
-        if (kind === 'bike') {
-            const moves = planBike(e, lane, L.bike, lanes);
-            e.bike = { v: e.v, moves: moves || [], i: 0, hist: [] };
-        }
-    });
+    for (let i = RES.length - 1; i >= 0; i--) if (RES[i].b < nowB - 2) RES.splice(i, 1);
 };
 
 /* ---- 오토바이: 계획대로 차례차례 (거리 기준이라 프레임이 끊겨도 같음) ---- */
@@ -265,7 +336,6 @@ function tickBikes() {
 }
 
 /* ---- 음악: 무한모드 60초에 1.1배 빨라지는 것 막기 (박자가 어긋나니까) ---- */
-const _rate = setMusicRate;
 setMusicRate = function (r) { if (isG() && r > 1) return; return _rate(r); };
 
 /* ---- 도착지: 아직 회사 (5단계에서 정함) ---- */
@@ -294,5 +364,5 @@ renderEndlessOnline = function (...a) { if (!isG()) return _eo(...a); };
 if (GAIDEN_ON && new URLSearchParams(location.search).get('gaiden') === 'go') {
     setTimeout(() => { if (gameState === 'LOBBY') { selectedTheme = K; applyTheme(); defaultEndless(true); updateLobbyUI(); } }, 300);
 }
-window.__gaiden = { addEnemy, planBike, get city() { return city; }, get level() { return level; }, get convoy() { return convoy; }, enemies: () => enemies };
+window.__gaiden = { addEnemy, planBike, get city() { return city; }, get level() { return level; }, get songPos() { return songPos; }, get beat() { return beatOf(songPos); }, BEAT0, SPB, APPROACH, enemies: () => enemies };
 })();
