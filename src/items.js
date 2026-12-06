@@ -11,11 +11,11 @@ import { HAND_R } from './hands.js';
 // 상점 아이템 목록 (기획서 4장). 이름·모양은 여기, 뽑기·구매 규칙은 서버(supabase/06_shop.sql)가 정한다.
 // ⚠️ 아이템을 추가·변경하면 06_shop.sql의 pingpong_items 목록(insert)도 똑같이 고쳐야 한다.
 //
-// pool: 'char' 캐릭터 뽑기(탁구채·머리·몸·궤적) | 'arena' 경기장 뽑기(탁구대·배경·탁구공)
+// pool: 'char' 캐릭터 뽑기(탁구채·머리·얼굴·몸·궤적·감정표현) | 'arena' 경기장 뽑기(탁구대·배경·탁구공)
 // grade: 'common' 일반 | 'rare' 고급 | 'legend' 전설.  기본 아이템(default)은 처음부터 가지고 있고 팔지 않는다.
 
 export const POOLS = {
-  char: { name: '캐릭터 뽑기', icon: '🎽', desc: '탁구채 · 머리 · 얼굴 · 몸 · 궤적' },
+  char: { name: '캐릭터 뽑기', icon: '🎽', desc: '탁구채 · 머리 · 얼굴 · 몸 · 궤적 · 감정표현' },
   arena: { name: '경기장 뽑기', icon: '🏟️', desc: '탁구대 · 배경 · 탁구공' },
 };
 export const GRADES = {
