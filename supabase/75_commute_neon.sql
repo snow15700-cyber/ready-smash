@@ -37,6 +37,28 @@ revoke all on function public.pingpong_commute_start(text, text, text, text, tex
 grant execute on function public.pingpong_commute_start(text, text, text, text, text) to anon, authenticated;
 
 -- 판 끝 (54의 것 + 75: 네온 출근길 TOP 10·최고 기록)
+-- 75: 네온 출근길 업적 3개 (사용자 확정 12/6 — 칭호도 사용자가 정함)
+--   cm_neon ★ 네온 출근(60초 클리어) · cm_neon_lap ★★ 한 바퀴 더(곡 한 바퀴) · cm_neon_max ★★★ 네온 질주왕(곡 1.3배 구간)
+insert into public.pingpong_ach(id, grade) values ('cm_neon', 1), ('cm_neon_lap', 2), ('cm_neon_max', 3)
+on conflict (id) do update set grade = excluded.grade;
+
+create or replace function public.pingpong__cm_ach(p_player uuid, p_extra text[]) returns text[]
+language plpgsql security definer set search_path = public, extensions as $$
+declare s pingpong_commute_save; ok text[] := coalesce(p_extra, array[]::text[]);
+begin
+  select * into s from pingpong_commute_save where player_id = p_player;
+  if s.player_id is null then return pingpong__ach_grant(p_player, ok); end if;
+  if 'morning' = any(s.clears) then ok := ok || 'cm_morning'::text; end if;
+  if 'evening' = any(s.clears) then ok := ok || 'cm_evening'::text; end if;
+  if 'night'   = any(s.clears) then ok := ok || 'cm_night'::text; end if;
+  if 'gaiden'  = any(s.clears) then ok := ok || 'cm_neon'::text; end if;  -- 75
+  if s.runs >= 50 then ok := ok || 'cm_runs50'::text; end if;
+  if cardinality(s.cars) >= 5 then ok := ok || 'cm_cars'::text; end if;
+  if cardinality(s.pets) >= 6 then ok := ok || 'cm_pets'::text; end if;
+  return pingpong__ach_grant(p_player, ok);
+end $$;
+revoke all on function public.pingpong__cm_ach(uuid, text[]) from public, anon, authenticated;
+
 create or replace function public.pingpong_commute_finish(p_token text, p_run uuid, p_secs numeric, p_stat jsonb) returns json
 language plpgsql security definer set search_path = public, extensions as $$
 declare
@@ -112,6 +134,9 @@ begin
   end if;
   if r.mode = 'endless' and s >= 120 then extra := extra || 'cm_endless'::text; end if;
   if s < 3 then extra := extra || 'cm_quit3'::text; end if;
+  -- 75: 네온 출근길 곡 바퀴 (곡 2바퀴째 = 163.4초 · 1.3배 4바퀴째 = 436.8초, gaiden.md 3-10)
+  if r.course = 'gaiden' and s >= 163.4 then extra := extra || 'cm_neon_lap'::text; end if;
+  if r.course = 'gaiden' and s >= 436.8 then extra := extra || 'cm_neon_max'::text; end if;
   fresh := pingpong__cm_ach(pl.id, extra);
   select * into pl from pingpong_players where id = pl.id;
   return json_build_object('status', 'ok', 'secs', s, 'coins', give, 'raw', raw,

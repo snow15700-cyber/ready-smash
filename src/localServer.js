@@ -787,7 +787,7 @@ export function localServer(fn, a) {
         }
         const fm = rec && db.cmFame.find((x) => x.course === r.course && x.pid === p.id);
         if (fm && (fm.eb || 0) < s) { Object.assign(fm, { eb: s, ebAt: now, car: r.car, renameUntil: now + CM.CM_RENAME_MS }); fameUp = true; }
-        const fresh = cmGrant(CM.cmRunAch(s, r.mode));
+        const fresh = cmGrant(CM.cmRunAch(s, r.mode, r.course));
         out = { status: 'ok', secs: s, coins: give, raw, day_coins: used + give, day_max: CM.CM_DAY_MAX, capped: give < raw || used + give >= CM.CM_DAY_MAX,
           course: r.course, mode: r.mode, first_clear: firstClear, rec, prev, top_new: topNew, fame_up: fameUp, new: fresh, player: pj(p), save: save() };
       }

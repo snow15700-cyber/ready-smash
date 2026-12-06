@@ -109,6 +109,12 @@ async function sqlCheck() {
     must(fi.status === 'ok' && fi.coins === 20 && fi.top_new === true && fi.save.best.gaiden === 35.4, '75: 네온 출근길 판 끝 ' + JSON.stringify(fi).slice(0, 300));
     const bd = json(`public.pingpong_commute_board(${tn}, 'gaiden')`);
     must(bd.status === 'ok' && bd.top.length === 1 && bd.top[0].me, '75: 네온 출근길 랭킹 ' + JSON.stringify(bd).slice(0, 300));
+    // 75 업적: 170초 버티면 네온 출근(클리어)·한 바퀴 더, 1.3배(436.8초)는 아직
+    const st2 = json(`public.pingpong_commute_start(${tn}, 'gaiden', 'endless', 'roadster', null)`);
+    psql(DB, `update public.pingpong_commute_runs set started_at = now() - interval '175 seconds' where id = '${st2.run}';`);
+    const f2 = json(`public.pingpong_commute_finish(${tn}, '${st2.run}', 170, '{}'::jsonb)`);
+    const ids = (f2.new || []).map((n) => n.id);
+    must(f2.status === 'ok' && ids.includes('cm_neon') && ids.includes('cm_neon_lap') && !ids.includes('cm_neon_max'), '75: 네온 출근길 업적 ' + JSON.stringify(f2.new));
   }
   // 뽑기용 코인은 운영자처럼 직접 넣는다
   psql(DB, `update public.pingpong_players set coins = 5000 where nick = '점검봇';`);
