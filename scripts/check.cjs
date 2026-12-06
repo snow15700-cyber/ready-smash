@@ -133,7 +133,7 @@ async function sqlCheck() {
     ago(30);
     must(bf(2).status === 'order', '73: 1막 없이 2막 클리어가 돼요');
     const c0 = json(`public.pingpong_me(${tk})`).player.coins, r1 = bf(1, 99999);
-    must(r1.status === 'ok' && r1.cm === 600 && r1.new.some((n) => n.id === 'bf_act1') && r1.player.coins === c0 + 20, '73: 1막 클리어 업적이 이상해요: ' + JSON.stringify({ s: r1.status, cm: r1.cm, new: r1.new, c: r1.player?.coins, c0 }));
+    must(r1.status === 'ok' && r1.cm === 750 && r1.new.some((n) => n.id === 'bf_act1') && r1.player.coins === c0 + 20, '73: 1막 클리어 업적이 이상해요: ' + JSON.stringify({ s: r1.status, cm: r1.cm, new: r1.new, c: r1.player?.coins, c0 }));
     must(psql(DB, `select count(*) from public.pingpong_inventory v join public.pingpong_players p on p.id = v.player_id where p.nick = '점검봇' and v.item_id in ('body_boss_uncle', 'head_boss_bandana');`).trim() === '2', '73: 1막 사장님 옷(몸·머리)을 안 줬어요');
     must(bf(1).status === 'done', '73: 같은 배 1막을 두 번 받을 수 있어요');
     ago(120);
@@ -149,6 +149,25 @@ async function sqlCheck() {
     must(json(`public.pingpong_bf_join(${tk}, ${W}, null)`).status === 'full', '73: 배에 4명이 탈 수 있어요');
     psql(DB, `update public.pingpong_bf_voyages set started_at = now() - interval '50 minutes' where id = ${V};`);
     must(bf(3).status === 'too_old', '73: 40분 지난 배인데 받아요');
+    // 74 📏 크기 명예의 전당: 들고 돌아온 물고기만 · 배 하나 = 한 칸 · 이름 모두 + 손님 수 · 돌아온 뒤엔 다음 막 못 잡음
+    const home = (v, act, t = tk) => json(`public.pingpong_bf_home(${t}, ${v}, ${act})`), fame = (t = 'null') => json(`public.pingpong_bf_fame(${t})`);
+    must(home(V, 1).status === 'no_catch', '74: 2막까지 잡았는데 1막으로 돌아올 수 있어요');
+    must(home(V, 3).status === 'no_catch', '74: 안 잡은 3막으로 돌아올 수 있어요');
+    must(fame().rows.length === 0, '74: 돌아오지 않은 물고기가 명예의 전당에 올라가요');
+    must(home(V, 2).status === 'ok' && home(V, 2).status === 'ok', '74: 2막 들고 돌아오기 실패');
+    psql(DB, `update public.pingpong_bf_voyages set started_at = now() - interval '10 minutes' where id = ${V};`);
+    must(bf(3).status === 'home', '74: 돌아온 배에서 3막을 또 잡아요');
+    // 두 번째 배: 점검봇 + 점검선원 + 손님 → 1막 700cm 들고 돌아옴 (한 칸에 두 이름 + 손님 1명)
+    const X = "'7a000000-0000-4000-8000-000000000003'";
+    for (const t of [tk, `'${other}'`]) json(`public.pingpong_bf_join(${t}, ${X}, null)`);
+    json(`public.pingpong_bf_join(null, ${X}, 'guestx1')`);
+    psql(DB, `update public.pingpong_bf_voyages set started_at = now() - interval '30 seconds' where id = ${X};`);
+    for (const t of [tk, `'${other}'`]) json(`public.pingpong_bf_clear(${t}, ${X}, 1, 700)`);
+    must(home(X, 1).status === 'ok' && home(X, 1, `'${other}'`).status === 'ok', '74: 둘째 배 돌아오기 실패');
+    const f = fame(), fm = fame(tk);
+    must(f.rows.length === 2 && f.rows[0].cm === 700 && f.rows[0].act === 1 && f.rows[0].names.length === 2 && f.rows[0].guests === 1 && f.rows[1].cm === 500 && f.rows[1].guests === 1 && !f.rows[0].me && f.me === null,
+      '74: 명예의 전당이 이상해요: ' + JSON.stringify(f));
+    must(fm.rows[0].me && fm.me?.rank === 1 && fm.me.cm === 700, '74: 명예의 전당 내 기록이 이상해요: ' + JSON.stringify(fm.me));
   }
   json(`public.pingpong_ranking('wins')`);
   json(`public.pingpong_ranking('rally')`);

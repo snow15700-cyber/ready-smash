@@ -103,8 +103,8 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     const at = nowS() + 0.1; send({ k: 'snap', at: shared(at) }); setSnap(at);
   }
   function setSnap(at) { const C = G.cine; if (C?.kind === 'photo' && C.ph.tp == null) C.ph.tp = at - C.t0; }
-  // 돌아가기(들고 돌아감 · 3막까지 다 잡음): 귀항 → 📸 기념사진 → 결과
-  const goHome = (outcome) => cine('home', () => cine('photo', () => finish({ outcome })));
+  // 돌아가기(들고 돌아감 · 3막까지 다 잡음): 귀항 → 📸 기념사진 → 결과 · 🏠 서버에 '들고 돌아왔어요'(📏 명예의 전당, page.js — supabase/74)
+  const goHome = (outcome) => (G.onHome?.(G.R.a, G.run.sizes[G.R.a]), cine('home', () => cine('photo', () => finish({ outcome }))));
   G.photoPick = photoPick; G.PH = PH;
   // 내 감정표현 4칸 (시안: 계정 연결 전이라 기본 4개 · 주소 ?emote=v,heart,dance,angler) — 온라인 연결 때 옷장 4칸으로
   G.mySlots = ['v', 'gyaru', 'dance', 'angler'];

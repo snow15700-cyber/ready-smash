@@ -14,9 +14,10 @@ import { initAudio } from '../../audio.js';
 import { EMOTES } from '../../emotes.js';
 import { createOnline } from './online.js';
 import { ONLINE } from '../../net.js';
-import { account, autoLogin, bfClear, bfJoin, myEquip, myTitle } from '../../account.js';
+import { account, autoLogin, bfClear, bfFame, bfHome, bfJoin, myEquip, myTitle } from '../../account.js';
 import { ACH, titleText } from '../../achievements.js';
 import { emoteSlots } from '../../items.js';
+import { BIG_FISH, fameDate, fameNames } from './fish.js';
 
 const params = new URLSearchParams(location.search);
 readUrl();
@@ -195,19 +196,40 @@ const guestKey = Math.random().toString(36).slice(2, 10).padEnd(8, '0');
 const newVid = () => crypto.randomUUID?.() ?? '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16));
 // 로그인돼 있으면 이름 칸 = 계정 이름(못 바꿈) · 📸 포즈 = 옷장 감정표현 4칸 (비어 있으면 기본 4개, 주소 ?emote= 가 먼저)
 autoLogin().then(() => {
+  loadFame(); // 📏 명예의 전당 (로그인했으면 내 기록도)
   if (!account.loggedIn) return;
   $('nick').value = account.nick; $('nick').readOnly = true; $('nick').title = '광장에서 로그인한 이름';
   const mine = emoteSlots(myEquip()).filter(Boolean).map((id) => id.replace(/^emote_/, '')).filter((k) => EMOTES[k]);
   if (!urlEmote && mine.length) { G.mySlots = mine; buildPose(); }
   if (G.mode === 'idle') { world.dressLanes(0, [ME], (x) => x, [, myLookNow()]); world.setNames(['사장님', account.nick, '사장님'], ['🍣 횟집', myTitleNow(), '🍣 횟집']); }
 });
+// ── 📏 크기 명예의 전당 (supabase/74, 사용자 확정 12/6): 들고 돌아온 물고기만 · 배 하나 = 한 칸 · 크기 순 위 10칸 · 전체 기간
+async function loadFame() {
+  const f = await bfFame(), list = $('fameList'), mine = $('fameMine');
+  if (!f) { list.innerHTML = '<li class="msg">명예의 전당을 불러오지 못했어요</li>'; mine.textContent = ''; return; }
+  list.innerHTML = f.rows.length ? f.rows.map((r) => `<li class="${r.me ? 'me' : ''}"><span class="no${r.rank <= 3 ? ' m' + r.rank : ''}">${r.rank}</span>`
+    + `<span class="fish">${BIG_FISH[r.act - 1]?.title || '🐟'} <small>· ${r.act}막</small></span><span class="cm">${r.cm}<small>cm</small></span>`
+    + `<span class="who">${fameNames(r, esc)} · ${fameDate(r.at)}</span></li>`).join('')
+    : '<li class="msg">아직 들고 돌아온 물고기가 없어요.<br>첫 번째 이름을 올려 보세요!</li>';
+  mine.innerHTML = !account.loggedIn ? '로그인하면 이름을 올릴 수 있어요 (손님은 같이 타기만)'
+    : f.me ? `내 최고 <b>${f.me.rank}위</b> · ${BIG_FISH[f.me.act - 1]?.title || ''} ${f.me.cm}cm` : '같이 잡고 선착장까지 들고 오면 올라가요';
+}
+$('fameBtn').addEventListener('click', () => { $('fame').classList.add('open'); loadFame(); });
+document.querySelector('#fame .close').addEventListener('click', () => $('fame').classList.remove('open'));
+let clearP = Promise.resolve();
 G.onCatch = (a, cm) => {
   if (!G.net || !G.vid || !account.loggedIn) return;
-  bfClear(G.vid, a + 1, cm).then((r) => {
+  clearP = bfClear(G.vid, a + 1, cm).then((r) => {
     for (const n of r.new || []) { const x = ACH[n.id]; if (x) toast(`🏆 업적 「${x.name}」 +${n.coins}코인${x.prize ? ` + 🎁 ${x.prize}` : ''}`, 4500); }
     if (r.status === 'order') toast('테스트로 중간 막부터 시작한 배라 업적은 안 나와요', 3500);
     else if (!['ok', 'done'].includes(r.status)) console.warn('[대어잡이] 막 클리어(서버)', r.status);
   });
+};
+// 🏠 들고 돌아옴(🎣 돌아가기 · 3막까지 다 잡음) → 📏 크기 명예의 전당 (supabase/74). 막 클리어 알림이 끝난 뒤에
+G.onHome = (a) => {
+  if (!G.net || !G.vid || !account.loggedIn) return;
+  const vid = G.vid;
+  clearP.then(() => bfHome(vid, a + 1)).then((r) => { if (r.status !== 'ok') console.warn('[대어잡이] 들고 돌아옴(서버)', r.status); else loadFame(); });
 };
 // 사람 칸 바꾸기 (출항 때 · 누가 나가면 그 칸은 사장님이 이어받음)
 function applyHumans(seats, from) {

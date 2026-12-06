@@ -317,6 +317,16 @@ export async function bfClear(voyage, act, cm) {
   if (!account.loggedIn) return { status: 'guest', new: [] };
   return takeAch(await call('pingpong_bf_clear', { p_token: token(), p_voyage: voyage, p_act: act, p_cm: cm }));
 }
+// 🏠 들고 돌아왔어요(act = 마지막으로 잡은 막 1~3) → 📏 크기 명예의 전당에 올라감 (supabase/74). 손님은 기록 없음
+export async function bfHome(voyage, act) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return call('pingpong_bf_home', { p_token: token(), p_voyage: voyage, p_act: act });
+}
+// 📏 크기 명예의 전당 (손님도 봄): { rows: [{ rank, cm, act, names, guests, at, me }], me: { rank, cm, act } | null } 또는 null(실패)
+export async function bfFame() {
+  const r = await call('pingpong_bf_fame', { p_token: account.loggedIn ? token() : null });
+  return r?.status === 'ok' ? r : null;
+}
 export const myTitle = () => (account.loggedIn && account.player?.title) || null;
 
 /* ───────── 랭킹 (손님도 볼 수 있음) ───────── */

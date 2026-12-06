@@ -3,6 +3,7 @@
 // 머리 = +x. userData.anim(t) · userData.size = 게임에서 키울 배율(초대어답게 크게)
 import * as THREE from 'three';
 import { KIT } from '../fishing/models.js';
+import { BIG_FISH } from './fish.js';
 
 const { toon, basic, mesh, sph, noOl, makeEye, fish, backBelly, dot, onBack, surf, topY, finGeo, addAura } = KIT;
 
@@ -21,11 +22,7 @@ function addTail(g, o, parts, geo, mat) {
   return tail;
 }
 
-export const BIG_FISH = [
-  { id: 'tuna', name: '참치', emoji: '🐟', title: '🐟 참치', grade: '대어' },
-  { id: 'sunfish', name: '개복치', emoji: '🐡', title: '🐡 개복치', grade: '초대어' },
-  { id: 'pingwhale', name: '핑퐁 고래', emoji: '🏓', title: '🏓 핑퐁 고래', grade: '전설급' },
-];
+export { BIG_FISH }; // 이름 목록은 fish.js (광장 랭킹 창도 그림 없이 씀)
 
 const MODELS = {
   // 🐟 참치: 굵은 어뢰 몸, 남색 등 + 은빛 배, 은파랑 옆줄, 노란 토막지느러미, 초승달 꼬리, 긴 낫 가슴지느러미

@@ -454,15 +454,16 @@ export function localServer(fn, a) {
       else if (v.crew.length >= 3) out = { status: 'full' };
       else { v.crew.push(k); out = { status: 'ok' }; }
     }
-  } else if (fn === 'pingpong_bf_clear') { // 73 막 클리어 → 업적 + 사장님 옷 (사람 2명 이상 · 막 순서 · 시간 · 크기 자르기)
+  } else if (fn === 'pingpong_bf_clear') { // 73·74 막 클리어 → 업적 + 사장님 옷 (사람 2명 이상 · 막 순서 · 시간 · 크기 자르기 · 돌아온 배는 끝)
     const p = me(), v = db.bfVoy?.[a.p_voyage], act = a.p_act, got = v && p && (v.got[p.id] ||= {});
-    const LO = [400, 500, 600], HI = [600, 800, 1000], SINCE = [25, 55, 95], GAP = [0, 20, 35];
+    const LO = [400, 500, 600], HI = [750, 850, 1000], SINCE = [25, 55, 95], GAP = [0, 20, 35]; // 74: 크기 범위 (사용자 12/6)
     if (!p) out = { status: 'no_session' };
     else if (![1, 2, 3].includes(act)) out = { status: 'bad' };
     else if (!v || !v.crew.includes(p.id)) out = { status: 'no_voyage' };
     else if (v.crew.length < 2) out = { status: 'alone' };
     else if (now > v.at + 40 * 60e3) out = { status: 'too_old' };
     else if (got[act]) out = { status: 'done' };
+    else if (Object.values(got).some((g) => g.home)) out = { status: 'home' };
     else if (act > 1 && !got[act - 1]) out = { status: 'order' };
     else if ((act > 1 && now < got[act - 1].at + GAP[act - 1] * 1000) || now < v.at + SINCE[act - 1] * 1000) out = { status: 'too_fast' };
     else {
@@ -473,6 +474,27 @@ export function localServer(fn, a) {
       if (!p.ach[id] && ACH[id]) { p.ach[id] = new Date(now).toISOString(); p.coins = (p.coins || 0) + REWARD[ACH[id].grade]; achItems(p, id); fresh.push({ id, coins: REWARD[ACH[id].grade] }); }
       out = { status: 'ok', player: pj(p), got: Object.entries(p.ach).map(([x, at]) => ({ id: x, at })), new: fresh, cm };
     }
+  } else if (fn === 'pingpong_bf_fame') { // 74 📏 크기 명예의 전당: 들고 돌아온 물고기만, 배 하나 = 한 칸, 크기 순 위 10칸 (손님도 봄)
+    const p = me(), byId = Object.fromEntries(Object.values(db.players).map((q) => [q.id, q]));
+    const all = [];
+    for (const v of Object.values(db.bfVoy || {})) {
+      const home = v.crew.filter((k) => byId[k]).map((k) => ({ k, g: Object.values(v.got[k] || {}).find((g) => g.home) })).filter((x) => x.g);
+      if (!home.length) continue;
+      const act = Math.max(...home.map((x) => +Object.keys(v.got[x.k]).find((n) => v.got[x.k][n] === x.g)));
+      all.push({ cm: Math.max(...home.map((x) => x.g.cm)), act, at: Math.min(...home.map((x) => x.g.home)), names: home.map((x) => byId[x.k].nick),
+        guests: v.crew.filter((k) => k.startsWith('g:')).length, me: !!p && home.some((x) => x.k === p.id) });
+    }
+    all.sort((x, y) => y.cm - x.cm || x.at - y.at);
+    all.forEach((x, i) => { x.rank = i + 1; x.at = new Date(x.at).toISOString(); });
+    const mine = all.find((x) => x.me);
+    out = { status: 'ok', rows: all.slice(0, 10), me: mine ? { rank: mine.rank, cm: mine.cm, act: mine.act } : null };
+  } else if (fn === 'pingpong_bf_home') { // 74 🏠 들고 돌아왔어요 (그 막을 잡았고 그 뒤 막은 안 잡음)
+    const p = me(), got = p && db.bfVoy?.[a.p_voyage]?.got[p.id], act = a.p_act;
+    if (!p) out = { status: 'no_session' };
+    else if (![1, 2, 3].includes(act)) out = { status: 'bad' };
+    else if (got && Object.values(got).some((g) => g.home)) out = { status: 'ok' };
+    else if (!got?.[act] || Object.keys(got).some((k) => +k > act)) out = { status: 'no_catch' };
+    else { got[act].home = now; out = { status: 'ok' }; }
   } else if (fn === 'pingpong_match_join') {
     const p = me();
     db.matches ||= {};
