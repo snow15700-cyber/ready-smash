@@ -19,7 +19,7 @@ export function createOnline(on) {
   let seatT = null, hbT = null, link = null, code = '', members = [], seats = {}, hostId = null, playing = false, synced = !ONLINE, lastSent = 0;
   let away = new Set(); // 판 도중 자리를 비운 사람(id) — 그 자리는 사장님이
   const seen = new Map(); // id → 마지막으로 소식이 온 때
-  const me = { id: Math.random().toString(36).slice(2, 10), nick: '', at: 0 };
+  const me = { id: Math.random().toString(36).slice(2, 10), nick: '', at: 0, look: null, title: '' }; // look = 옷장 꾸미기(몸·머리·얼굴 id), title = 칭호 글자 — 대기실·배 위 이름표에
   const isHost = () => hostId === me.id;
   const send = (m) => { if (!link) return; lastSent = nowS(); link.send({ ...m, src: me.id }); }; // src = 보낸 사람 (from은 '몇 막부터'·'몇 박부터'에 씀)
   const off = () => srvNow() / 1000 - nowS(); // 내 시계 → 함께 쓰는 시계(서버 시각, 초)
@@ -113,9 +113,9 @@ export function createOnline(on) {
     }
   }
   document.addEventListener('visibilitychange', onVisible);
-  function join(c, nick) {
+  function join(c, nick, extra = {}) {
     leave();
-    code = normalizeCode(c); me.nick = nick || '선원'; me.at = Date.now();
+    code = normalizeCode(c); me.nick = nick || '선원'; me.at = Date.now(); me.look = extra.look || null; me.title = extra.title || '';
     seats = {}; members = []; hostId = null; playing = false; away = new Set(); seen.clear();
     synced = !ONLINE || srvClockReady();
     if (!synced) syncServerClock().finally(() => { synced = true; on.lobby(state()); }); // 서버 시계를 못 재면 PC 시계로라도
@@ -128,12 +128,12 @@ export function createOnline(on) {
   // 선장: 출항 (사람 2명 이상, 사용자 확정 — 혼자는 못 탐). 3초 뒤 시작 (모두 받을 시간)
   function start(extra) {
     if (!isHost() || humanSeats().length < 2) return false;
-    const names = {}; for (const m of members) if (seats[m.id] != null) names[seats[m.id]] = m.nick;
-    const msg = { k: 'start', seats: humanSeats(), seatMap: seats, host: hostId, names, at: shared(nowS() + START_LEAD), ...extra };
+    const names = {}, crew = {}; for (const m of members) if (seats[m.id] != null) { names[seats[m.id]] = m.nick; crew[seats[m.id]] = { look: m.look || null, title: String(m.title || '').slice(0, 40) }; }
+    const msg = { k: 'start', seats: humanSeats(), seatMap: seats, host: hostId, names, crew, at: shared(nowS() + START_LEAD), ...extra };
     playing = true; away = new Set(); for (const m of members) seen.set(m.id, nowS());
     send(msg); on.start(msg); return true;
   }
   // 선장: 판이 끝나 대기실로 (같은 배로 다시)
   function toLobby() { if (isHost()) send({ k: 'lobby' }); playing = false; away = new Set(); pickHost(); on.toLobby(); }
-  return { join, leave, start, toLobby, send, shared, local, isHost, state, create: (nick) => join(makeCode(), nick), get code() { return code; }, get mySeat() { return seats[me.id]; }, get playing() { return playing; }, get away() { return away.has(me.id); } };
+  return { join, leave, start, toLobby, send, shared, local, isHost, state, create: (nick, extra) => join(makeCode(), nick, extra), get code() { return code; }, get mySeat() { return seats[me.id]; }, get playing() { return playing; }, get away() { return away.has(me.id); } };
 }

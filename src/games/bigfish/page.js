@@ -14,8 +14,9 @@ import { initAudio } from '../../audio.js';
 import { EMOTES } from '../../emotes.js';
 import { createOnline } from './online.js';
 import { ONLINE } from '../../net.js';
-import { account, autoLogin, bfClear, bfJoin } from '../../account.js';
-import { ACH } from '../../achievements.js';
+import { account, autoLogin, bfClear, bfJoin, myEquip, myTitle } from '../../account.js';
+import { ACH, titleText } from '../../achievements.js';
+import { emoteSlots } from '../../items.js';
 
 const params = new URLSearchParams(location.search);
 readUrl();
@@ -35,6 +36,11 @@ window.__bigfish = { G, TUNE, world };
 // 😀 내 감정표현 4칸 (📸 기념사진 포즈): 시안은 기본 4개 · 주소 ?emote=v,heart,dance,angler (계정 연결 때 옷장 4칸으로)
 if (params.get('emote')) G.mySlots = params.get('emote').split(',').map((k) => k.trim().replace(/^emote_/, '')).filter((k) => EMOTES[k]).slice(0, 4);
 if (!G.mySlots.length) G.mySlots = ['v'];
+const urlEmote = !!params.get('emote');
+// 👤 계정 (광장에서 로그인한 그대로): 이름 · 꾸미기(몸·머리·얼굴) · 칭호 · 감정표현 4칸(📸 포즈). 손님은 시작 창 '내 이름' + 기본 몸 + 기본 4칸
+const meName = () => (account.loggedIn ? account.nick : null);
+const myLookNow = () => { if (!account.loggedIn) return null; const e = myEquip(); return { body: e.body, head: e.head, face: e.face }; };
+const myTitleNow = () => (account.loggedIn ? titleText(myTitle(), account.player?.nemesis) : '');
 
 const hud = document.getElementById('hud'), hg = hud.getContext('2d');
 function resize() {
@@ -55,7 +61,8 @@ function begin(sameSeed = false) {
   seed = null; // 주소의 씨앗은 첫 판만
   G.net = null; G.vid = null; G.toL = G.toG = (x) => x; // 혼자 연습 (나 + 사장님 둘) — 업적 없음
   G.humans = [ME]; G.names = ['사장님', '나', '사장님'];
-  world.dressBosses(s); world.setNames(['사장님', '나', '사장님'], ['🍣 횟집', '', '🍣 횟집']); G.start(s, from);
+  G.names = ['사장님', meName() || '나', '사장님'];
+  world.dressLanes(s, [ME], (x) => x, [, myLookNow()]); world.setNames(G.names, ['🍣 횟집', myTitleNow(), '🍣 횟집']); G.start(s, from);
   $('seedNow').textContent = s;
   $('start').classList.add('hide'); $('result').classList.add('hide');
 }
@@ -80,7 +87,7 @@ function showResult() {
     const last = r.caught[r.caught.length - 1], d = new Date(), cm = (a) => (r.sizes[a] ? ` ${r.sizes[a]}cm` : '');
     $('polImg').src = r.photo;
     $('polCap').textContent = `${REWARDS[last]}${cm(last)}!`;
-    $('polCap2').textContent = `${d.getMonth() + 1}/${d.getDate()} · ${G.names.map((n, i) => (i === ME ? '나' : n)).join(' · ')}`;
+    $('polCap2').textContent = `${d.getMonth() + 1}/${d.getDate()} · ${G.names.join(' · ')}`;
     $('polCap3').textContent = r.caught.length > 1 ? `그 전에 잡은 것: ${r.caught.slice(0, -1).map((a) => REWARDS[a] + cm(a)).join(' · ')}` : '';
     pol.dataset.cap = $('polCap').textContent; pol.dataset.cap2 = $('polCap2').textContent; pol.dataset.cap3 = $('polCap3').textContent;
     pol.classList.remove('hide'); pol.style.animation = 'none'; void pol.offsetWidth; pol.style.animation = '';
@@ -126,8 +133,8 @@ function syncPose() { const C = G.cine; $('posePick').classList.toggle('hide', !
 // ── 🌐 온라인: 방 코드 4자리로 2~3명이 한 배에 (bigfish.md 8-5, 사용자 확정 12/5 — 사람 2명 이상만 출항, 빈자리는 사장님)
 const NICK_KEY = 'smash-nick';
 $('nick').value = (() => { try { return localStorage.getItem(NICK_KEY) || ''; } catch { return ''; } })();
-const myNick = () => { const v = $('nick').value.trim().slice(0, 8) || '선원'; try { localStorage.setItem(NICK_KEY, v); } catch {} return v; };
-let seatNames = {}, curSeed = 0;
+const myNick = () => { if (meName()) return meName(); const v = $('nick').value.trim().slice(0, 8) || '선원'; try { localStorage.setItem(NICK_KEY, v); } catch {} return v; };
+let seatNames = {}, seatCrew = {}, curSeed = 0;
 const online = createOnline({
   lobby: renderLobby,
   start: beginOnline,
@@ -139,8 +146,8 @@ const online = createOnline({
   toLobby: () => { clearTimeout(startT); G.stop(); G.result = null; $('result').classList.add('hide'); renderLobby(online.state()); },
 });
 G.online = online;
-$('mkRoom').addEventListener('click', () => { initSound(); online.create(myNick()); $('start').classList.add('hide'); });
-$('joinBtn').addEventListener('click', () => { const c = $('codeIn').value.trim(); if (c.length < 4) return toast('코드 4자리를 넣어요'); initSound(); online.join(c, myNick()); $('start').classList.add('hide'); });
+$('mkRoom').addEventListener('click', () => { initSound(); online.create(myNick(), { look: myLookNow(), title: myTitleNow() }); $('start').classList.add('hide'); });
+$('joinBtn').addEventListener('click', () => { const c = $('codeIn').value.trim(); if (c.length < 4) return toast('코드 4자리를 넣어요'); initSound(); online.join(c, myNick(), { look: myLookNow(), title: myTitleNow() }); $('start').classList.add('hide'); });
 $('codeIn').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') $('joinBtn').click(); });
 $('nick').addEventListener('keydown', (e) => e.stopPropagation());
 $('lbLeave').addEventListener('click', () => { clearTimeout(startT); online.leave(); G.net = null; $('lobby').classList.add('hide'); $('start').classList.remove('hide'); });
@@ -167,7 +174,7 @@ function beginOnline(m) {
   const my = online.mySeat ?? 1;
   G.toL = (g) => (g - my + 4) % 3; G.toG = (l) => (l + my + 2) % 3; // 내 자리 → 화면 가운데(1)
   G.net = { host: online.isHost, send: online.send, shared: online.shared, local: online.local };
-  seatNames = m.names || {}; curSeed = m.seed;
+  seatNames = m.names || {}; seatCrew = m.crew || {}; curSeed = m.seed;
   G.vid = m.vid || null; if (G.vid) setTimeout(() => bfJoin(m.vid, guestKey).then((r) => { if (r.status !== 'ok') console.warn('[대어잡이] 배 타기(서버)', r.status); }), (online.mySeat ?? 0) * 1500); // 자리마다 1.5초씩 띄움(가짜 서버는 탭끼리 저장이 늦게 보여 겹칠 수 있어서 — 진짜 서버는 상관없음) · 🏆 서버에 '이 배 탔어요' (supabase/73)
   G.run = null; applyHumans(m.seats, null);
   for (const id of ['start', 'result']) $(id).classList.add('hide');
@@ -186,7 +193,14 @@ let startT = 0;
 //    막을 잡으면 각자 서버에 알림 → 서버가 사람 2명 이상·막 순서·시간·크기를 확인하고 업적 + 사장님 옷. 손님·혼자 연습은 없음
 const guestKey = Math.random().toString(36).slice(2, 10).padEnd(8, '0');
 const newVid = () => crypto.randomUUID?.() ?? '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16));
-autoLogin();
+// 로그인돼 있으면 이름 칸 = 계정 이름(못 바꿈) · 📸 포즈 = 옷장 감정표현 4칸 (비어 있으면 기본 4개, 주소 ?emote= 가 먼저)
+autoLogin().then(() => {
+  if (!account.loggedIn) return;
+  $('nick').value = account.nick; $('nick').readOnly = true; $('nick').title = '광장에서 로그인한 이름';
+  const mine = emoteSlots(myEquip()).filter(Boolean).map((id) => id.replace(/^emote_/, '')).filter((k) => EMOTES[k]);
+  if (!urlEmote && mine.length) { G.mySlots = mine; buildPose(); }
+  if (G.mode === 'idle') { world.dressLanes(0, [ME], (x) => x, [, myLookNow()]); world.setNames(['사장님', account.nick, '사장님'], ['🍣 횟집', myTitleNow(), '🍣 횟집']); }
+});
 G.onCatch = (a, cm) => {
   if (!G.net || !G.vid || !account.loggedIn) return;
   bfClear(G.vid, a + 1, cm).then((r) => {
@@ -199,9 +213,10 @@ G.onCatch = (a, cm) => {
 function applyHumans(seats, from) {
   const hl = seats.map(G.toL);
   if (G.run) G.setHumans(hl, from); else G.humans = hl;
-  world.dressLanes(curSeed, hl, G.toG);
-  G.names = [0, 1, 2].map((l) => (hl.includes(l) ? (l === ME ? '나' : seatNames[G.toG(l)] || '선원') : '사장님'));
-  world.setNames(G.names, G.names.map((_, l) => (hl.includes(l) ? '' : '🍣 횟집')));
+  const crewOf = (l) => seatCrew[G.toG(l)] || {};
+  world.dressLanes(curSeed, hl, G.toG, [0, 1, 2].map((l) => crewOf(l).look || null)); // 🎽 사람 칸 = 그 사람 꾸미기 (출항 때 받은 것)
+  G.names = [0, 1, 2].map((l) => (hl.includes(l) ? (l === ME ? meName() || seatNames[G.toG(l)] || '나' : seatNames[G.toG(l)] || '선원') : '사장님'));
+  world.setNames(G.names, G.names.map((_, l) => (hl.includes(l) ? crewOf(l).title || '' : '🍣 횟집')));
 }
 
 // 🎰 투표 단추 (내 칸 아래) — 키보드: ← 또는 1 = 돌아가기 · → 또는 2 = 더 깊이
