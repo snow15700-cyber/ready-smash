@@ -23,6 +23,7 @@ function updateLobbyUI() {
     if (!userData.ownedCars.includes(CAR_DB[currentCarIndex].id)) currentCarIndex = 0;   // 잠긴 차는 고를 수 없음
     const car = CAR_DB[currentCarIndex], ci = COURSE_INFO[selectedTheme];
     if (endlessMode && !endlessUnlocked(selectedTheme)) endlessMode = false;   // 클리어 안 한 코스로 바꾸면 일반 모드로
+    if (ci.endlessOnly) endlessMode = true;   // 무한모드만 있는 코스
     if (window.previewReady) updatePreviewCar();
     document.getElementById('lobbyTitle').textContent = ci.title;
     document.getElementById('lobbyWho').textContent = `${COURSE_NAMES[selectedTheme]} · ${ci.who}`;
@@ -52,7 +53,7 @@ function renderLobbyPanel() {
         // 모드 선택: 일반(60초) / 무한모드 (그 코스를 클리어해야 열림)
         const open = endlessUnlocked(selectedTheme), eb = userData.endlessBest[selectedTheme] || 0;
         html += `<div class="lb-mode" role="radiogroup" aria-label="모드">
-            <button type="button" role="radio" aria-checked="${!endlessMode}" class="lb-modebtn ${!endlessMode ? 'sel' : ''}" onclick="setEndless(false)">일반 모드<small>60초 버티기</small></button>
+            ${COURSE_INFO[selectedTheme].endlessOnly ? '' : `<button type="button" role="radio" aria-checked="${!endlessMode}" class="lb-modebtn ${!endlessMode ? 'sel' : ''}" onclick="setEndless(false)">일반 모드<small>60초 버티기</small></button>`}
             <button type="button" role="radio" aria-checked="${endlessMode}" class="lb-modebtn ${endlessMode ? 'sel endless' : ''} ${open ? '' : 'locked'}" onclick="setEndless(true)">${open ? '<svg class="ic" aria-hidden="true"><use href="#i-infinity"/></svg> 무한모드' : '<svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg> 무한모드'}<small>${open ? (eb >= 60 ? `내 기록 ${eb.toFixed(1)}s` : '지각해도 계속 달려요') : `${COURSE_NAMES[selectedTheme]} 클리어하면 열려요`}</small></button>
         </div>`;
     } else if (lobbyTab === 'car') {
@@ -85,7 +86,7 @@ function renderLobbyPanel() {
 
 // ---- 무한모드 (코스를 클리어한 사람만) ----
 let endlessMode = false;
-const endlessUnlocked = k => (userData.best[k] || 0) >= 60;
+const endlessUnlocked = k => !!(COURSE_INFO[k] && COURSE_INFO[k].endlessOnly) || (userData.best[k] || 0) >= 60;   // endlessOnly = 무한모드만 있는 코스(출근길 외전)
 // 클리어한 코스는 무한모드가 기본값
 //  force: 접속할 때 · 코스를 바꿀 때 → 클리어했으면 무한모드로
 //  아니면(결과 화면 → 로비): 이 코스를 방금 처음 클리어했을 때만 무한모드로 바꾸고, 직접 고른 모드는 유지
@@ -98,6 +99,7 @@ function defaultEndless(force) {
 }
 function setEndless(v) {
     if (v && !endlessUnlocked(selectedTheme)) { showToast(`🔒 ${COURSE_NAMES[selectedTheme]}을 60초 클리어하면 열려요`); return; }
+    if (!v && COURSE_INFO[selectedTheme] && COURSE_INFO[selectedTheme].endlessOnly) { showToast(`♾️ ${COURSE_NAMES[selectedTheme]}은 무한모드만 있어요`); return; }
     if (endlessMode === v) return;
     endlessMode = v; updateLobbyUI();
     if (v) showToast('♾️ 무한모드: 09시가 지나도 계속 달려요');
