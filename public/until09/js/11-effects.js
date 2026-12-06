@@ -39,6 +39,7 @@ const streetGlowMat = new THREE.SpriteMaterial({ map: GLOW_TEX, color: 0xffcf7a,
 
 let appliedShadow = null;
 function applyHiMode() {
+    document.documentElement.classList.toggle('ui-lite', !hiMode);   // 유리 UI: 고사양 OFF면 흐림 끔
     renderer.shadowMap.enabled = hiMode;
     dirLight.castShadow = hiMode;
     // [최적화] 그림자 켜짐/꺼짐이 실제로 바뀔 때만 재질을 다시 준비 (레이싱 시작 끊김 방지)

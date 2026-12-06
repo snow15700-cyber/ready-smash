@@ -1,0 +1,70 @@
+/* 09시 재디자인 시안 — 광장과 같은 '탁구 색 + 유리' (commute/redesign.md)
+   ?ui=1 밝은 유리(광장 그대로) · ?ui=2 진한 유리 · ?ui=3 우유빛 유리 — 고르면 하나만 남기고 기본으로
+   고사양 OFF(html.ui-lite) = 흐림 끄고 진한 남색 판 */
+html.ui-g {
+  --tt-red: #D7262E; --tt-red-hi: #E5343B; --tt-red-lo: #C81F27; --tt-red-glow: #FF3B42;
+  --tt-blue: #1F4E9C; --tt-blue-hi: #2A5DB0; --tt-blue-lo: #1C468C; --tt-ball: #FF8A1F;
+  --g-bg: rgba(255,255,255,.12); --g-line: rgba(255,255,255,.32); --g-blur: blur(22px) saturate(170%);
+  --g-card: rgba(255,255,255,.10); --g-card-line: rgba(255,255,255,.22); --g-card-sel: rgba(255,255,255,.22);
+  --g-ink: #fff; --g-sub: rgba(255,255,255,.74); --g-tabs: rgba(255,255,255,.08);
+}
+html.ui-g.ui-v2 { --g-bg: rgba(18,26,48,.55); --g-line: rgba(255,255,255,.18); --g-card: rgba(255,255,255,.07); --g-card-line: rgba(255,255,255,.14); --g-card-sel: rgba(255,255,255,.16); --g-tabs: rgba(0,0,0,.22); }
+html.ui-g.ui-v3 { --g-bg: rgba(255,255,255,.62); --g-line: rgba(255,255,255,.8); --g-card: rgba(255,255,255,.55); --g-card-line: rgba(20,30,60,.08); --g-card-sel: #fff;
+  --g-ink: #16203a; --g-sub: rgba(22,32,58,.62); --g-tabs: rgba(22,32,58,.07); }
+html.ui-g.ui-lite { --g-blur: none; --g-bg: rgba(22,30,56,.95); --g-card: rgba(255,255,255,.08); --g-card-sel: rgba(255,255,255,.17); --g-tabs: rgba(0,0,0,.25); --g-ink: #fff; --g-sub: rgba(255,255,255,.72); --g-card-line: rgba(255,255,255,.16); }
+
+/* 글꼴: Pretendard, 로고·출발!만 Jua */
+html.ui-g .lb-tab, html.ui-g .lb-card b, html.ui-g .lb-modebtn, html.ui-g .lb-gacha, html.ui-g .lb-adopt, html.ui-g .lb-pill b {
+  font-family: var(--fb) !important; font-weight: 800 !important; letter-spacing: -0.01em; }
+
+/* 위 버튼 줄: 유리 알약 */
+html.ui-g .lb-pill { height: 36px; background: var(--g-bg); -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur);
+  border: 1px solid var(--g-line); color: var(--g-ink); box-shadow: 0 6px 18px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.3); }
+html.ui-g .lb-pill:first-child { background: var(--tt-ball); border-color: rgba(255,255,255,.5); color: #fff; }
+html.ui-g .lb-pill:first-child b { color: #fff; }
+html.ui-g .lb-pill:first-child .coin-dot { background: #fff; }
+html.ui-g .lb-hi.on, html.ui-g .lb-rank { background: var(--g-bg); color: var(--g-ink); }
+html.ui-g .lb-hi.on svg { color: var(--tt-ball); }
+html.ui-g .lb-hi.off { color: var(--g-sub); }
+html.ui-g .lb-back { background: var(--g-bg); -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur); border: 1px solid var(--g-line);
+  color: var(--g-ink); box-shadow: 0 6px 18px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.3); }
+html.ui-g .lb-logo .lb-pettime { background: var(--g-bg); -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur); border: 1px solid var(--g-line); color: var(--g-ink); }
+
+/* 아래 메뉴판 */
+html.ui-g .lb-sheet { background: var(--g-bg); -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur);
+  border: 1px solid var(--g-line); border-bottom: 0; border-radius: 24px 24px 0 0; box-shadow: 0 -10px 40px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.35); }
+html.ui-g .lb-handle span { background: var(--g-sub); opacity: .6; }
+html.ui-g .lb-tabs, html.ui-g .lb-mode { background: var(--g-tabs); border-radius: 14px; }
+html.ui-g .lb-tab, html.ui-g .lb-tab small, html.ui-g .lb-modebtn { color: var(--g-sub); }
+html.ui-g .lb-tab.sel { background: linear-gradient(180deg, var(--tt-blue-hi), var(--tt-blue-lo)); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 4px 12px rgba(31,78,156,.35); }
+html.ui-g .lb-tab.sel small { color: rgba(255,255,255,.82); }
+
+/* 카드 (네온 출근길 카드는 그대로) */
+html.ui-g .lb-card:not(.neon) { background: var(--g-card); border: 1.5px solid var(--g-card-line); color: var(--g-ink); border-radius: 14px; }
+html.ui-g .lb-card:not(.neon) span { color: var(--g-sub); }
+html.ui-g .lb-card:not(.neon) .sw { width: 9px; height: 9px; border-radius: 50%; }
+html.ui-g .lb-card.sel:not(.neon) { background: var(--g-card-sel); border-color: #fff; box-shadow: 0 0 0 1px rgba(255,255,255,.5), 0 6px 18px rgba(0,0,0,.15); }
+html.ui-g.ui-v3 .lb-card.sel:not(.neon) { border-color: var(--tt-red); box-shadow: 0 6px 18px rgba(20,30,60,.12); }
+html.ui-g .lb-card.sel:not(.neon)::after { content: ''; position: absolute; top: 9px; right: 9px; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--tt-red) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/12px no-repeat; }
+html.ui-g .lb-card.locked:not(.neon) { background: transparent; border-style: dashed; color: var(--g-sub); }
+html.ui-g .lb-card.locked:not(.neon) b { color: var(--g-sub); }
+html.ui-g .lb-card .ptime { color: var(--tt-ball); }
+html.ui-g .lb-card .prog { color: var(--tt-red-glow); } html.ui-g .lb-card .prog.ok { color: #22c55e; }
+html.ui-g .lb-note { color: var(--g-sub); }
+
+/* 일반·무한 모드 */
+html.ui-g .lb-modebtn.sel { background: var(--g-card-sel); color: var(--g-ink); border-color: #fff; }
+html.ui-g.ui-v3 .lb-modebtn.sel { border-color: var(--tt-blue); }
+html.ui-g .lb-modebtn.sel.endless { background: linear-gradient(180deg, rgba(215,38,46,.28), rgba(215,38,46,.16)); border-color: var(--tt-red-glow); color: var(--g-ink); }
+html.ui-g .lb-modebtn.sel small { color: var(--g-sub); }
+
+/* 버튼: 출발 = 빨강(가장 중요) · 뽑기·입양 = 파랑(두 번째) */
+html.ui-g .lb-go { background: linear-gradient(180deg, var(--tt-red-hi), var(--tt-red-lo)); border-radius: 16px;
+  box-shadow: 0 8px 22px rgba(215,38,46,.38), inset 0 1px 0 rgba(255,255,255,.3); font-family: var(--ft) !important; }
+html.ui-g .lb-gacha, html.ui-g .lb-adopt.deal { background: linear-gradient(180deg, var(--tt-blue-hi), var(--tt-blue-lo)); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.25); }
+html.ui-g .lb-gacha .coin-dot { background: var(--tt-ball); }
+html.ui-g .lb-adopt { background: var(--g-card-sel); color: var(--g-ink); }
+html.ui-g .lb-adopt.arm { background: var(--tt-ball); color: #fff; }
+html.ui-g .lb-pen { background: var(--g-tabs); }
+html.ui-g #muteBtn { background: var(--g-bg) !important; -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur); border: 1px solid var(--g-line) !important; color: var(--g-ink) !important; }
