@@ -48,6 +48,7 @@ function needLogin() {
 }
 
 export const setMsg = (html, ok = false) => { $('dress-msg').innerHTML = html; $('dress-msg').classList.toggle('ok', ok); };
+const ARENA_CATS = ['bg', 'table', 'ball'];
 // 아이템 고르기 = 캐릭터에 입혀 보기
 function select(id) {
   selId = id;
@@ -60,7 +61,9 @@ function select(id) {
   }
   // 얼굴을 고르는 중이면 카메라가 앞으로 돌아가 얼굴을 비춘다 (사용자 확정, main.js의 PV_FRONT)
   const front = id ? ITEM[id].cat === 'face' : dressTab === 'closet' && closetCat === 'face';
-  setPreview({ look: id ? { ...myEquip(), [ITEM[id].cat]: id } : myEquip(), front });
+  // 배경·탁구대·탁구공 칩이면 장착한 것을 눌러도 그 경기장 랠리를 계속 보여 준다 (plaza.js arenaPreview)
+  const arena = id ? ARENA_CATS.includes(ITEM[id].cat) : dressTab === 'closet' && ARENA_CATS.includes(closetCat);
+  setPreview({ look: id ? { ...myEquip(), [ITEM[id].cat]: id } : myEquip(), front, arena });
 }
 
 export async function openDress(tab, cat = null) { // cat: 옷장 칩 (광장 말하기 → '옷장에서 고르기'는 'emote')
