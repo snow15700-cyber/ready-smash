@@ -501,27 +501,36 @@ function tickBikes() {
 /* ---- 음악: 무한모드 60초에 1.1배 빨라지는 것 막기 (박자가 어긋나니까) ---- */
 setMusicRate = function (r) { if (isG() && r > 1) return; return _rate(r); };
 
-/* ---- 네온 입자 (12/6 사용자 고름: A 네온 빗방울 + E 불티) — 고사양 켰을 때만 (다른 코스 날씨와 같음) ----
-   A 가는 빗줄기가 분홍·하늘·보라로 반짝, 곡이 셀수록 굵고 빠르고 많게, 박마다 살짝 밝게. 터널 안(그 자리에 닿는 박이 터널)엔 안 내림.
+/* ---- 네온 입자 (12/6 사용자 고름: B 빛 망울 + C 디지털 조각 + E 불티, 네온 빗방울은 취소) — 고사양 켰을 때만 (다른 코스 날씨와 같음) ----
+   B 흐릿하고 큰 분홍·보라·하늘 동그라미가 화면 가까이를 천천히 지나감(길보다 느리게) · 박마다 살짝 밝게 · 곡이 셀수록 진하게.
+   C 작은 네모 빛 조각이 길 옆 공중에 떠서 길과 같이 흐름 · 박마다 몇 개가 '번쩍' + 옆으로 툭 튐(글리치) · 곡이 셀수록 많이.
    E 차선 바꿀 때 뒷바퀴에서 불꽃 · 옆 차선 차를 아슬아슬하게 스치면 그쪽으로 불꽃이 더 많이. */
-const RAIN_N = 700, SP_N = 180;
-let fxRoot = null, rain = null, sparks = null;
+const BOKEH_N = [26, 18, 10], BOKEH_SIZE = [2.2, 3.6, 5.6], PIX_N = 220, SP_N = 180;
+const NEON_COLS = [[1, 0.35, 0.8], [0.35, 0.85, 1], [0.7, 0.45, 1], [1, 0.75, 0.35]];
+let fxRoot = null, bokeh = null, pix = null, sparks = null, lastFxBeat = 0;
 function makeNeonFx() {
     fxRoot = new THREE.Group(); scene.add(fxRoot);
-    // A 비
-    const pos = new Float32Array(RAIN_N * 6), col = new Float32Array(RAIN_N * 6);
-    const pal = [[1, 0.45, 0.85], [0.4, 0.85, 1], [0.75, 0.6, 1], [0.9, 0.9, 1]];
-    for (let i = 0; i < RAIN_N; i++) {
-        const c = pal[i % pal.length], k = 0.6 + Math.random() * 0.4;
-        col.set([c[0] * k * 0.35, c[1] * k * 0.35, c[2] * k * 0.35, c[0] * k, c[1] * k, c[2] * k], i * 6);   // 위는 흐리고 아래 끝이 밝음
+    // B 빛 망울: 크기 3가지(크기마다 한 묶음)
+    const bt = canvasBokeh();
+    bokeh = BOKEH_N.map((n, li) => {
+        const g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), col = new Float32Array(n * 3), base = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) { bokehAt(pos, i, -90 + Math.random() * 100); base.set(NEON_COLS[(i + li) % NEON_COLS.length], i * 3); }
+        g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        const m = new THREE.PointsMaterial({ size: BOKEH_SIZE[li], map: bt, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+        m.userData.curved = true;
+        const pts = new THREE.Points(g, m); pts.frustumCulled = false; fxRoot.add(pts);
+        return { pts, base, ph: Float32Array.from({ length: n }, () => Math.random() * 6.28) };
+    });
+    // C 디지털 조각: 텍스처 없는 네모 점
+    {
+        const g = new THREE.BufferGeometry(), pos = new Float32Array(PIX_N * 3), col = new Float32Array(PIX_N * 3);
+        g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        const m = new THREE.PointsMaterial({ size: 0.55, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+        m.userData.curved = true;
+        const pts = new THREE.Points(g, m); pts.frustumCulled = false; fxRoot.add(pts);
+        pix = { pts, base: new Float32Array(PIX_N * 3), flash: new Float32Array(PIX_N), shift: new Float32Array(PIX_N) };
+        for (let i = 0; i < PIX_N; i++) { pixAt(i, -170 + Math.random() * 185); pix.base.set(NEON_COLS[i % NEON_COLS.length], i * 3); }
     }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    const m = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
-    m.userData.curved = true;
-    const lines = new THREE.LineSegments(g, m); lines.frustumCulled = false; fxRoot.add(lines);
-    rain = { lines, x: new Float32Array(RAIN_N), y: new Float32Array(RAIN_N), z: new Float32Array(RAIN_N), sp: new Float32Array(RAIN_N) };
-    for (let i = 0; i < RAIN_N; i++) dropAt(i, Math.random() * 34, -165 + Math.random() * 180);
     // E 불티
     const sg = new THREE.BufferGeometry();
     sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SP_N * 3).fill(-99), 3));
@@ -531,8 +540,22 @@ function makeNeonFx() {
     const pts = new THREE.Points(sg, sm); pts.frustumCulled = false; fxRoot.add(pts);
     sparks = { pts, v: new Float32Array(SP_N * 3), life: new Float32Array(SP_N), max: new Float32Array(SP_N), c: new Float32Array(SP_N * 3), next: 0 };
 }
-function dropAt(i, y, z) {
-    rain.x[i] = (Math.random() - 0.5) * 72; rain.y[i] = y; rain.z[i] = z; rain.sp[i] = 0.8 + Math.random() * 0.4;
+function canvasBokeh() {   // 가운데는 옅고 가장자리가 살짝 진한 흐릿한 동그라미 (사진 속 번진 불빛)
+    return NEON_KIT.canvasTex(128, 128, (g, w) => {
+        const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
+        gr.addColorStop(0, 'rgba(255,255,255,0.35)'); gr.addColorStop(0.72, 'rgba(255,255,255,0.5)'); gr.addColorStop(0.86, 'rgba(255,255,255,0.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = gr; g.fillRect(0, 0, w, w);
+    });
+}
+function bokehAt(P, i, z) {   // 길 가운데는 비우고 양옆·위쪽에
+    const side = Math.random() < 0.5 ? -1 : 1;
+    P[i * 3] = side * (5 + Math.random() * 22); P[i * 3 + 1] = 1.5 + Math.random() * 16; P[i * 3 + 2] = z;
+}
+function pixAt(i, z) {
+    const P = pix.pts.geometry.attributes.position.array, side = Math.random() < 0.5 ? -1 : 1;
+    const q = v => Math.round(v / 0.45) * 0.45;   // 칸에 맞춘 자리 (디지털 느낌)
+    P[i * 3] = q(side * (13.5 + Math.random() * 12)); P[i * 3 + 1] = q(0.8 + Math.random() * 13); P[i * 3 + 2] = z;
+    pix.shift[i] = 0;
 }
 function emitSparks(x, y, z, n, vx0, vxR, vy0, vyR, vz0, vzR, cols) {
     const S = sparks, P = S.pts.geometry.attributes.position.array;
@@ -552,23 +575,40 @@ function neonFx(dist, playing, beat) {
     if (!fxRoot) makeNeonFx();
     fxRoot.visible = true;
     const dt = Math.min(0.05, dist > 0 && roadSpeed > 0 ? dist / roadSpeed : 1 / 60), E = energySm;
-    // A 비
-    const bpm = BPM / 60 / Math.max(60, (roadSpeed || 0) / lapRate);
-    const fall = 30 + 26 * E, len = 0.9 + 1.7 * E, slant = 0.25 + dist * 0.6;   // 앞으로 달리니 빗줄기 아래 끝이 나에게 기울어짐
-    const n = Math.floor(RAIN_N * (0.45 + 0.55 * E)), RP = rain.lines.geometry.attributes.position.array;
-    for (let i = 0; i < n; i++) {
-        rain.y[i] -= fall * rain.sp[i] * dt; rain.z[i] += dist;
-        if (rain.y[i] < 0) dropAt(i, 26 + Math.random() * 10, -165 + Math.random() * 180);
-        else if (rain.z[i] > 16) dropAt(i, rain.y[i], rain.z[i] - 180);
-        const z = rain.z[i];
-        if (sceneAtBeat(beat + (-z) * bpm) === 'tunnel') { RP.fill(-60, i * 6, i * 6 + 6); continue; }
-        const x = rain.x[i], y = rain.y[i];
-        RP[i * 6] = x; RP[i * 6 + 1] = y + len; RP[i * 6 + 2] = z - Math.min(1.6, slant);
-        RP[i * 6 + 3] = x; RP[i * 6 + 4] = y; RP[i * 6 + 5] = z;
+    const pulse = city.pulse || 0;
+    // B 빛 망울: 길보다 느리게 흘러옴 + 살랑
+    bokeh.forEach((B, li) => {
+        const P = B.pts.geometry.attributes.position.array, C = B.pts.geometry.attributes.color.array, n = BOKEH_N[li];
+        const k = (0.16 + 0.22 * E) * (1 + 0.5 * pulse) * (li === 2 ? 0.7 : 1);
+        for (let i = 0; i < n; i++) {
+            P[i * 3 + 2] += dist * (0.25 + 0.12 * li); B.ph[i] += dt * 0.6;
+            P[i * 3 + 1] += Math.sin(B.ph[i]) * dt * 0.4;
+            if (P[i * 3 + 2] > 12) bokehAt(P, i, -90 - Math.random() * 20);
+            const tw = 0.75 + 0.25 * Math.sin(B.ph[i] * 1.7);
+            C[i * 3] = B.base[i * 3] * k * tw; C[i * 3 + 1] = B.base[i * 3 + 1] * k * tw; C[i * 3 + 2] = B.base[i * 3 + 2] * k * tw;
+        }
+        B.pts.geometry.attributes.position.needsUpdate = true; B.pts.geometry.attributes.color.needsUpdate = true;
+    });
+    // C 디지털 조각: 길과 같이 흐름 · 박마다 몇 개 번쩍 + 옆으로 툭
+    {
+        const P = pix.pts.geometry.attributes.position.array, C = pix.pts.geometry.attributes.color.array;
+        const nOn = Math.floor(PIX_N * (0.4 + 0.6 * E));
+        const newBeat = Math.floor(beat) !== Math.floor(lastFxBeat); lastFxBeat = beat;
+        for (let i = 0; i < PIX_N; i++) {
+            P[i * 3 + 2] += dist;
+            if (P[i * 3 + 2] > 14) pixAt(i, P[i * 3 + 2] - 185);
+            if (newBeat && Math.random() < 0.12 + 0.2 * E) {
+                pix.flash[i] = 1;
+                const step = (Math.random() < 0.5 ? -1 : 1) * 0.45 * (1 + Math.floor(Math.random() * 3));
+                P[i * 3] += step; pix.shift[i] += step;
+                if (Math.abs(pix.shift[i]) > 2) { P[i * 3] -= pix.shift[i]; pix.shift[i] = 0; }   // 너무 멀리 가면 제자리로
+            }
+            pix.flash[i] = Math.max(0, pix.flash[i] - dt * 4);
+            const k = i < nOn ? 0.22 + 1.1 * pix.flash[i] : 0;
+            C[i * 3] = pix.base[i * 3] * k; C[i * 3 + 1] = pix.base[i * 3 + 1] * k; C[i * 3 + 2] = pix.base[i * 3 + 2] * k;
+        }
+        pix.pts.geometry.attributes.position.needsUpdate = true; pix.pts.geometry.attributes.color.needsUpdate = true;
     }
-    rain.lines.geometry.setDrawRange(0, n * 2);
-    rain.lines.geometry.attributes.position.needsUpdate = true;
-    rain.lines.material.opacity = 0.3 + 0.3 * E + 0.15 * (city.pulse || 0);
     // E 불티
     const pm = player.meshGroup, S = sparks, SP = S.pts.geometry.attributes.position.array, SC = S.pts.geometry.attributes.color.array;
     if (playing && pm) {
@@ -630,5 +670,5 @@ renderEndlessOnline = function (...a) { if (!isG()) return _eo(...a); };
 if (GAIDEN_ON && new URLSearchParams(location.search).get('gaiden') === 'go') {
     setTimeout(() => { if (gameState === 'LOBBY') { selectedTheme = K; applyTheme(); defaultEndless(true); updateLobbyUI(); } }, 300);
 }
-window.__gaiden = { set songPos(v) { songPos = v; }, sceneAtBeat, SCENE_BARS, get lapRate() { return lapRate; }, get scenes() { return SCENES; }, set energy(v) { dbgEnergy = v; energySm = v ?? energySm; }, addEnemy, planBike, get city() { return city; }, get level() { return level; }, get songPos() { return songPos; }, get beat() { return beatOf(songPos); }, BEAT0, SPB, APPROACH, enemies: () => enemies, get rain() { return rain; }, get sparks() { return sparks; }, emitSparks };
+window.__gaiden = { set songPos(v) { songPos = v; }, sceneAtBeat, SCENE_BARS, get lapRate() { return lapRate; }, get scenes() { return SCENES; }, set energy(v) { dbgEnergy = v; energySm = v ?? energySm; }, addEnemy, planBike, get city() { return city; }, get level() { return level; }, get songPos() { return songPos; }, get beat() { return beatOf(songPos); }, BEAT0, SPB, APPROACH, enemies: () => enemies, get bokeh() { return bokeh; }, get pix() { return pix; }, get sparks() { return sparks; }, emitSparks };
 })();
