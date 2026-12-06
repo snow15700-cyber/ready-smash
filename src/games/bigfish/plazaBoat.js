@@ -1,0 +1,95 @@
+// 🐋 다 같이 대어잡이 — 광장 선착장의 배 (docs/dev/bigfish.md 8-7, 사용자 확정 12/6)
+//  · 횟집 서쪽 새 부두(campusLayout.js BF_DOCK)에 대어잡이 배가 묶여 있음. 한 번에 한 팀만 나감.
+//  · 출항: 부두 → 남쪽으로 빠져 항구 앞바다를 지나 → 동쪽 바다로 사라짐. 귀항은 그 길을 거꾸로(잡은 물고기를 싣고 / 빈 배).
+//  · 실시간 위치는 안 보냄(서버 사용량 최소) — '나감'·'들어옴' 두 순간만 알리고 나머지는 모든 PC가 같은 애니메이션.
+//  1단계(지금): 배 모습 + 오가는 길만. 시험 = 주소 ?bfboat=1 (오른쪽 아래 단추) 또는 콘솔 __smash.bfBoat.go('out' | 'home', 'tuna' | 'sunfish' | 'pingwhale' | null)
+import * as THREE from 'three';
+import { BF_BOAT } from '../../campusLayout.js';
+import { seaH } from '../../campusPier.js';
+import { BOAT, makeFishingBoat } from './boat.js';
+import { plazaApi, registerAddon } from '../../ui/plazaAddons.js';
+
+// 오가는 길 (x, z): 부두 옆 → 남쪽 → 항구 앞바다(등대 남쪽) → 동쪽 바다 끝. 귀항은 거꾸로
+const ROUTE = new THREE.CatmullRomCurve3([
+  [BF_BOAT.x, BF_BOAT.z], [BF_BOAT.x - 0.3, 58], [-15, 64], [-6, 67.5], [11, 69], [28, 67.5], [40, 63.5], [58, 61], [90, 57],
+].map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal', 0.5);
+export const TRIP = { out: 18, home: 18 }; // 초 (나갈 때 천천히 출발 · 들어올 때 천천히 멈춤)
+const FADE = 0.06; // 길 끝 6%에서 바다 위로 사라짐/나타남
+
+let boat = null, parts = null, trip = null, cargo = null, cargoId = null;
+function ensure() {
+  if (boat || !plazaApi.view?.root) return boat;
+  parts = makeFishingBoat();
+  boat = parts.boat; boat.name = 'bfPlazaBoat';
+  boat.traverse((o) => { o.userData.noBake = true; if (o.isMesh) { o.castShadow = true; } });
+  plazaApi.view.root.add(boat);
+  place(0, 0);
+  return boat;
+}
+// u = 길 위 자리(0 = 부두, 1 = 바다 끝)
+function place(u, t) {
+  const p = ROUTE.getPointAt(u), d = ROUTE.getTangentAt(Math.min(0.999, Math.max(0.001, u)));
+  const yaw = u <= 0.001 ? BF_BOAT.yaw : Math.atan2(-d.z, d.x);
+  const h = seaH(p.x, p.z, t);
+  boat.position.set(p.x, h - 0.05, p.z);
+  boat.rotation.set(0, yaw, 0, 'YXZ');
+  // 물결 따라 살짝 기울기 (항구의 작은 배와 같은 식)
+  boat.rotation.z = (seaH(p.x + 1.5 * Math.cos(yaw), p.z - 1.5 * Math.sin(yaw), t) - seaH(p.x - 1.5 * Math.cos(yaw), p.z + 1.5 * Math.sin(yaw), t)) * 0.06;
+  boat.rotation.x = (seaH(p.x - Math.sin(yaw), p.z - Math.cos(yaw), t) - seaH(p.x + Math.sin(yaw), p.z + Math.cos(yaw), t)) * 0.08;
+  // 길 끝에서는 바다 속으로 가라앉듯 사라짐 (멀리 수평선 너머로 간 느낌)
+  const k = u > 1 - FADE ? (1 - u) / FADE : 1;
+  boat.visible = k > 0.02;
+  boat.position.y -= (1 - k) * 2.5;
+}
+const easeIn = (x) => x * x * (3 - 2 * x) * 0.35 + x * x * 0.65; // 천천히 출발해 점점 빨리
+// 잡은 물고기를 갑판에 싣기 (귀항) — 그림은 그때 불러옴
+async function load(id) {
+  if (cargo) { boat.remove(cargo); cargo = null; }
+  cargoId = id;
+  if (!id) return;
+  const { makeBigFish } = await import('./models.js');
+  if (cargoId !== id) return;
+  const f = makeBigFish(id), LEN = { tuna: 4.4, sunfish: 4.6, pingwhale: 6 }[id] || 5; // 막마다 철퍼덕 크기쯤 (tune.js splatLen)
+  f.rotation.set(Math.PI / 2 * 0.85, 0, 0.05); f.updateMatrixWorld(true); // 잡힌 물고기답게 옆으로 누움 (배 앞 = +x, 머리도 +x)
+  const bb = new THREE.Box3().setFromObject(f), sz = bb.getSize(new THREE.Vector3());
+  const k = LEN / Math.max(sz.x, 0.1); f.scale.multiplyScalar(k);
+  f.position.set(2.3, BOAT.deck - bb.min.y * k + 0.05, 0); // 앞 갑판(조타실 앞 빈 곳)
+  f.traverse((o) => { o.userData.noBake = true; if (o.isMesh) o.castShadow = true; });
+  cargo = f; boat.add(f);
+}
+// kind 'out' = 출항, 'home' = 귀항 (fish = 실은 물고기 id 또는 null = 빈 배)
+function go(kind, fish = null) {
+  if (!ensure()) return false;
+  trip = { kind, t0: performance.now() / 1000, len: TRIP[kind] };
+  load(kind === 'home' ? fish : null);
+  return true;
+}
+function frame() {
+  if (!ensure()) return;
+  const t = performance.now() / 1000;
+  let u = 0;
+  if (trip) {
+    const x = Math.min(1, (t - trip.t0) / trip.len);
+    u = trip.kind === 'out' ? easeIn(x) : easeIn(1 - x); // 귀항: 바다 끝(1)에서 점점 느려지며 부두(0)로
+    if (x >= 1) { u = trip.kind === 'out' ? 1 : 0; if (trip.kind === 'home') trip = null; else trip.done = true; }
+  }
+  place(u, t);
+  parts.flag && (parts.flag.rotation.y = Math.sin(t * (trip && !trip.done ? 9 : 3)) * 0.25);
+  cargo?.userData.anim?.(t);
+}
+
+registerAddon({ id: 'bigfish', order: 50, frame });
+
+// 시험 (1단계): ?bfboat=1 이면 오른쪽 아래에 단추
+export const bfBoatDebug = { go, ROUTE, get trip() { return trip; }, get boat() { return boat; } };
+if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('bfboat') === '1') {
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:300;display:flex;flex-direction:column;gap:6px;font:700 13px system-ui';
+  for (const [t, k, f] of [['⛵ 출항', 'out', null], ['🏠 귀항 · 빈 배', 'home', null], ['🏠 귀항 · 🐟 참치', 'home', 'tuna'], ['🏠 귀항 · 🐡 개복치', 'home', 'sunfish'], ['🏠 귀항 · 🏓 핑퐁 고래', 'home', 'pingwhale']]) {
+    const b = document.createElement('button'); b.textContent = t;
+    b.style.cssText = 'padding:8px 12px;border:0;border-radius:99px;background:#FF8A1F;color:#fff;cursor:pointer';
+    b.onclick = (e) => { e.stopPropagation(); go(k, f); };
+    box.appendChild(b);
+  }
+  if (document.body) document.body.appendChild(box); else addEventListener('DOMContentLoaded', () => document.body.appendChild(box));
+}

@@ -124,6 +124,11 @@ export function planWalk(from, to) {
     }
     if (!fromSt && endSt) { const g = low(from) ? endSt.bottom : endSt.top; return [...planWalk(from, g), end]; }
   }
+  // 문 하나로만 이어진 곳(🐋 대어잡이 부두 등, PLAZA.gates): 안 ↔ 밖은 그 문을 지나감 (모서리 2개로 못 찾는 길)
+  for (const G of P.gates || []) {
+    const a = G.in(from[0], from[1]), b = G.in(end[0], end[1]);
+    if (a !== b && !inside(end) && dist2(from, G.door) > 0.01 && dist2(end, G.door) > 0.01) return [...planWalk(from, G.door), ...planWalk(G.door, end)];
+  }
   if (clear(from, end)) return [end];
   const pad = 0.62; // 모서리에서 조금 떨어져서 (clipWalk 여유 0.35보다 넉넉히)
   const corners = [];

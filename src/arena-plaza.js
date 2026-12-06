@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { addBox, std } from './arena-kit.js';
 import { buildCampus } from './campusMock.js';
 import { fillProps } from './campusModels.js';
-import { ARMS, BOARD, CAT_NOOK, DECK, FOUNTAIN, heightAt, KIM_SPOT, LIGHTHOUSES, MARKET, onPier, PARKING, PIER, SHOP_SPOTS, STAIRS, SPAWN, SPOTS, TABLE_SPOTS, toWorld } from './campusLayout.js';
+import { ARMS, BF_DOCK, onBfDock, BOARD, CAT_NOOK, DECK, FOUNTAIN, heightAt, KIM_SPOT, LIGHTHOUSES, MARKET, onPier, PARKING, PIER, SHOP_SPOTS, STAIRS, SPAWN, SPOTS, TABLE_SPOTS, toWorld } from './campusLayout.js';
 import { DECK_TELE_Z } from './campusProps.js';
 import { GACHA_OUT, SHOP_D } from './campusShops.js';
 
@@ -51,6 +51,7 @@ export const PLAZA = {
   onPier, // 낚시 판 위인지 (4단계 ②: '🎣 낚시하기' 버튼)
   // 돌계단 2개 — 데크 서쪽·동쪽 (plaza.js planWalk: 광장 ↔ 낚시 판은 가까운 계단의 입구 top · 계단 아래 bottom을 지나감)
   stairs: STAIRS.map((S) => ({ ...S, top: [(S.x0 + S.x1) / 2, S.z0 - 0.7], bottom: [(S.x0 + S.x1) / 2, S.z1 + 0.5] })),
+  gates: [{ in: (x, z) => onBfDock(x, z, 0.3) && x < PIER.x0 - 0.3, door: [PIER.x0 - 0.6, 43] }], // 🐋 대어잡이 부두 ↔ 선착장 (건너는 판 입구)
   spawn: SPAWN, // 처음 서는 곳 (분수 남쪽, 북쪽 가게를 바라봄). 가게 문까지 약 13m(걸어서 3초)
   shops: SHOPS,
   tables: TABLES,
@@ -74,7 +75,7 @@ export const PLAZA = {
     // 낚시터(12장): 서쪽 계단 너머(광장 끝 너머 + 판 서쪽 바다) · 데크 바다 쪽 난간(판으로 떨어지지 않게) · 두 계단의 데크 쪽 옆(판에서 계단 옆구리로 못 오르게). 데크 양옆 풀밭 → 계단 → 판은 걸어감
     flat(-40, STAIRS[0].x0, 38.4, PIER.z0), flat(STAIRS[0].x1, STAIRS[1].x0, DECK.z1 - 0.2, DECK.z1 + 0.2), // 서쪽 절벽 끝(풀밭은 걸어 다님, 12/1) · 데크 난간
     // 'ㄷ자' 선착장 (14장 1b): 동쪽 계단 옆 절벽 끝(풀밭은 걸어 다님, 12/1) · 판 서쪽·동쪽 바다 · 팔 사이 항구 · 두 계단의 바깥 옆구리 · 등대 · 횟집 · 칠판 · 고양이 쉼터 상자
-    flat(STAIRS[1].x1, 40, 38.4, PIER.z0), flat(-40, PIER.x0, PIER.z0, 70), flat(PIER.x1, 40, PIER.z0, 70), flat(ARMS[0].x1, ARMS[1].x0, PIER.z1, 70),
+    flat(STAIRS[1].x1, 40, 38.4, PIER.z0), flat(-40, PIER.x0, PIER.z0, BF_DOCK[0].z0), flat(-40, BF_DOCK[1].x0, BF_DOCK[0].z0, 70), flat(BF_DOCK[1].x1, PIER.x0, BF_DOCK[0].z1, 70), flat(BF_DOCK[1].x0, BF_DOCK[1].x1, BF_DOCK[1].z1, 70), // 판 서쪽 바다 — 🐋 대어잡이 부두(건너는 판·부두)만 빼고 flat(PIER.x1, 40, PIER.z0, 70), flat(ARMS[0].x1, ARMS[1].x0, PIER.z1, 70),
     flat(ARMS[0].x1 - 0.3, ARMS[0].x1, ARMS[0].z0 + 0.05, 70), flat(ARMS[1].x0, ARMS[1].x0 + 0.3, ARMS[1].z0 + 0.05, 70), // 팔 안쪽 울타리 (11/28)
     flat(STAIRS[0].x0 - 0.2, STAIRS[0].x0, PIER.z0, STAIRS[0].z1 - 0.3), flat(STAIRS[1].x1, STAIRS[1].x1 + 0.2, PIER.z0, STAIRS[1].z1 - 0.3),
     ...LIGHTHOUSES.map((L) => ({ x: L.x, z: L.z, r: L.r })),

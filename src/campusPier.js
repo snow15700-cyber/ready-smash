@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { addBox, canvasTex, seeded, std } from './arena-kit.js';
-import { ARMS, BOARD, CAT_NOOK, CLIFF, HARBOR, LH_BASES, LIGHTHOUSES, MARKET, PIER, SEA_Y, STAIRS } from './campusLayout.js';
+import { BF_DOCK, ARMS, BOARD, CAT_NOOK, CLIFF, HARBOR, LH_BASES, LIGHTHOUSES, MARKET, PIER, SEA_Y, STAIRS } from './campusLayout.js';
 import { BIG_FISH, MARKET_FISH, history, nextLabel, demandOf, period, wxFor } from './games/fishing/market.js';
 import { fishNews, newsKnown } from './account.js';
 import { liveWx } from './plazaSky.js';
@@ -37,7 +37,7 @@ const signTex = (text, bg, fg, w = 340) => canvasTex(w, 110, (c) => {
 const WAVES = [[0.3, 1.0, 26, 0.55, 1.1], [-0.6, 0.8, 15, 0.32, 1.5], [0.9, 0.4, 11, 0.18, 2.1]].map(([dx, dy, L, A, s]) => {
   const n = Math.hypot(dx, dy); return { dx: dx / n, dy: dy / n, k: (Math.PI * 2) / L, A, s };
 });
-const seaH = (x, z, t) => WAVES.reduce((h, w) => h + w.A * Math.sin(w.k * (w.dx * x - w.dy * z) + t * w.s), SEA_Y);
+export const seaH = (x, z, t) => WAVES.reduce((h, w) => h + w.A * Math.sin(w.k * (w.dx * x - w.dy * z) + t * w.s), SEA_Y);
 
 // 묶음 안 메시를 재질마다 하나로 합침 (재질은 복사 — 반투명으로 바꿔도 다른 물건은 그대로). 합치기(bakeArena)에서는 빠짐(noBake)
 function mergeByMat(grp, name) {
@@ -94,9 +94,20 @@ export function buildPierArea(anim = null) {
   edge(HARBOR.x0 + 0.2, P.z1 - 0.2, HARBOR.x1 - 0.2, P.z1 - 0.2); // 항구 쪽 앞 판 끝
   for (const A of ARMS) { edge(A.x0 + 0.2, A.z0, A.x0 + 0.2, A.z1 - 0.2); edge(A.x1 - 0.2, A.z0, A.x1 - 0.2, A.z1 - 0.2); }
   edge(P.x0 + 0.2, P.z0 + 1, P.x0 + 0.2, P.z1); edge(P.x1 - 0.2, P.z0 + 1, P.x1 - 0.2, P.z1);
+  // 🐋 대어잡이 부두 (bigfish.md 8-7): 널빤지는 걷는 방향으로(건너는 판 = 동서, 부두 = 남북) · 가장자리 기둥 · 바다 쪽 낮은 턱
+  {
+    const [BW, BD] = BF_DOCK;
+    for (let z = BW.z0; z < BW.z1 - 0.01; z += 0.5) addBox(g, BW.x1 - BW.x0, 0.1, 0.505, rnd() < 0.5 ? wood : wood2, (BW.x0 + BW.x1) / 2, top - 0.05, z + 0.25).receiveShadow = true;
+    for (let x = BD.x0; x < BD.x1 - 0.01; x += 0.5) addBox(g, 0.505, 0.1, BD.z1 - BD.z0, rnd() < 0.5 ? wood : wood2, x + 0.25, top - 0.05, (BD.z0 + BD.z1) / 2).receiveShadow = true;
+    for (let z = BD.z0 + 0.6; z < BD.z1; z += 3.4) addBox(g, BD.x1 - BD.x0, 0.2, 0.18, woodDark, (BD.x0 + BD.x1) / 2, top - 0.2, z);
+    edge(BW.x0 + 0.2, BW.z1 - 0.2, BW.x1, BW.z1 - 0.2); edge(BW.x0 + 0.2, BW.z0 + 0.2, BW.x1, BW.z0 + 0.2);
+    edge(BD.x0 + 0.2, BD.z0, BD.x0 + 0.2, BD.z1 - 0.2); edge(BD.x1 - 0.2, BD.z0, BD.x1 - 0.2, BD.z1 - 0.2);
+    const ck = (x0, z0, x1, z1) => addBox(g, Math.max(0.14, x1 - x0), 0.12, Math.max(0.14, z1 - z0), woodDark, (x0 + x1) / 2, top + 0.06, (z0 + z1) / 2);
+    ck(BD.x1 - 0.14, BW.z1, BD.x1, BD.z1); ck(BD.x0, BD.z1 - 0.14, BD.x1, BD.z1); ck(BD.x1, BW.z1 - 0.14, BW.x1, BW.z1); ck(BW.x0, BW.z0, BW.x1, BW.z0 + 0.14); ck(BW.x0, BW.z0, BW.x0 + 0.14, BW.z1);
+  }
   // 물에 닿는 가장자리 낮은 턱 (낚시하려고 난간 대신)
   const curb = (x0, z0, x1, z1) => addBox(g, Math.max(0.14, x1 - x0), 0.12, Math.max(0.14, z1 - z0), woodDark, (x0 + x1) / 2, top + 0.06, (z0 + z1) / 2);
-  curb(P.x0, P.z0, P.x0 + 0.14, AW.z1); curb(P.x1 - 0.14, P.z0, P.x1, AE.z1); // 서·동 바깥
+  curb(P.x0, P.z0, P.x0 + 0.14, BF_DOCK[0].z0); curb(P.x0, BF_DOCK[0].z1, P.x0 + 0.14, AW.z1); curb(P.x1 - 0.14, P.z0, P.x1, AE.z1); // 서·동 바깥
   curb(HARBOR.x0, P.z1 - 0.14, HARBOR.x1, P.z1); // 항구 쪽
   curb(AW.x1 - 0.14, AW.z0, AW.x1, AW.z1); curb(AE.x0, AE.z0, AE.x0 + 0.14, AE.z1); // 팔 안쪽
   curb(AW.x0, AW.z1 - 0.14, AW.x1, AW.z1); curb(AE.x0, AE.z1 - 0.14, AE.x1, AE.z1); // 팔 끝
