@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { makeCharacter } from '../../scene.js';
 import { FISH, GRADE, STAGES, TUNE, biteSeq, pickCatch, stageOf, stageRhythm } from './data.js';
-import { addPaddle, dexOpen, fishCount, modelImage, openDex, ownedPaddles, recordCatch } from './dex.js';
+import { addPaddle, applyServerCatch, dexOpen, fishCount, modelImage, openDex, ownedPaddles, recordCatch, refreshDex } from './dex.js';
 import { BIG_CM, CATCH, LEGEND_PADDLES, PADDLE_DUP_PIECES, SPECIES, STAND, activeBubbles, bubbleNear, castHeading, clampStand, standGenre, cmOfScore, fishSize, ineName, isNight, landingPoint, luckDice, modelScale, sizeTier, walkStand } from './rules.js';
 import { PIER, SEA_Y } from '../../campusLayout.js';
 import { fishCast, fishFinish, fishSwap } from '../../account.js';
@@ -103,7 +103,7 @@ export function createFishing(opt) {
   const DECK = PIER.y + 0.04;
   const buzz = (p) => { try { navigator.vibrate?.(p); } catch { /* 진동 없음 */ } };
 
-  // 기록은 도감(dex.js, 이 브라우저에만). 조건 물고기: 실제 쉬는 시간·밤(한국 시각 19~6시), 비는 ⚙️로만 시험
+  // 기록은 도감(dex.js: 손님은 이 브라우저에, 로그인은 서버 도감만). 조건 물고기: 실제 쉬는 시간·밤(한국 시각 19~6시), 비는 ⚙️로만 시험
   // 로그인돼 있으면(같은 브라우저에서 게임에 로그인) 서버가 정함: 던질 때 fishCast → 잡거나 놓치면 fishFinish (28_fishing.sql)
   let castSeq = 0;
   function adoptServer() { // 던질 때 서버가 정한 것 → 이번 물고기
@@ -532,6 +532,9 @@ export function createFishing(opt) {
     if (S.castId) { // 서버에 알림 → 코인·업적이 오면 결과 카드에 더함
       const id = S.castId; S.castId = null;
       fishFinish(id, true, S.grade === 'Perfect', q).then((x) => {
+        // 화면 도감: 서버가 받아 준 것만 더함 · 받았는지 모르면 서버 도감을 다시 받아 옴 (결과 카드를 닫았어도)
+        if (x.status === 'ok' && x.caught && c.kind !== 'paddle') applyServerCatch(c.id, x.best);
+        else if (x.status === 'unsure') refreshDex();
         if (!S.result?.ok || S.result.c !== c) return;
         if (x.status === 'unsure') { S.result.srvNote = '연결이 끊겼어요 · 📖 도감에서 확인해 주세요'; emit({ k: 'bag' }); return; }
         if (x.status !== 'ok') { S.result.srvNote = x.status === 'too_fast' ? '너무 빨라서 인정 안 됨' : '서버 기록 실패'; return; }

@@ -476,6 +476,12 @@ export async function fishDex() {
   const r = await call('pingpong_fish_dex', { p_token: account.loggedIn ? token() : '' });
   return r.status === 'ok' ? r : null;
 }
+// 📖 그 기기에만 남은 도감 종류를 '예전에 잡아 봤음'으로 (72_fish_dex_seen.sql). 결과 = fishDex 결과 + added, 실패면 null
+export async function fishDexImport(ids) {
+  if (!account.loggedIn) return null;
+  const r = await call('pingpong_fish_dex_import', { p_token: token(), p_ids: ids.slice(0, 100) });
+  return r.status === 'ok' ? r : null;
+}
 // 월척 랭킹 'week' | 'all'. 결과 [{ rank, nick, title, title_x, value(cm), fish }] 또는 null
 export async function getFishRank(kind) {
   const r = await call('pingpong_fish_rank', { p_kind: kind });

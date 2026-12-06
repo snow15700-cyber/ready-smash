@@ -3,8 +3,8 @@
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import * as THREE from 'three';
 import { buildCampus } from '../../campusMock.js';
-import { account, autoLogin, fishDex, syncServerClock, srvNow } from '../../account.js';
-import { setServerDex } from './dex.js';
+import { account, autoLogin, fishDex, fishDexImport, syncServerClock, srvNow } from '../../account.js';
+import { useServerDex } from './dex.js';
 import { setSoundOn } from './sound.js';
 import { openSyncCal } from './syncCal.js';
 import { PIER } from '../../campusLayout.js';
@@ -57,7 +57,7 @@ autoLogin().then(async (r) => {
   TUNE.fish = 'random'; TUNE.bubbles = 'normal'; // 서버는 기획대로의 기포만 앎
   for (const k of ['fish', 'bubbles', 'size']) document.querySelector(`#panel [data-k="${k}"]`)?.closest('.row')?.remove();
   const tag = document.querySelector('.tag span'); if (tag) tag.textContent = ` · 🔗 ${account.nick} · 서버에 기록(코인·도감·업적)`;
-  const d = await fishDex(); if (d) setServerDex(d);
+  useServerDex(fishDex, fishDexImport);
 });
 
 // ── 조작: 꾹 누르기(기 모으기) → 떼면 던지기 (17장)

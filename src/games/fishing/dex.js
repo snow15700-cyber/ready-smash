@@ -1,5 +1,5 @@
 // 🐟 도감 (fishing.md 9장): 잡은 종·잡은 수·가장 큰 cm. 못 잡은 칸 = 검은 그림자 + 조건 아이콘. 물고기·잡동사니 탭.
-// 2단계 시안: 이 브라우저(localStorage)에만 기록. 서버·명예의 전당으로 옮기기는 3~4단계.
+// 손님: 이 브라우저(localStorage)에만 기록. 로그인: 서버 도감만(useServerDex) — 이 브라우저 기록은 안 보이고 안 섞음.
 import { watchIcons } from '../../emojiIcons.js';
 import * as THREE from 'three';
 import { GRADE } from './data.js';
@@ -11,16 +11,63 @@ const KEY = 'fishing-dex', PKEY = 'fishing-sim-paddles';
 let dex = {}, paddles = [];
 try { dex = JSON.parse(localStorage.getItem(KEY) || '{}'); paddles = JSON.parse(localStorage.getItem(PKEY) || '[]'); } catch { /* 저장 안 됨 */ }
 let online = false, records = {};
-// 로그인하면 서버 도감으로 바꿈 (이 브라우저 기록과 섞지 않게 저장 안 함)
-export function setServerDex(r) { online = true; dex = Object.fromEntries((r.dex || []).map((x) => [x.id, { n: x.n, best: +x.best }])); records = Object.fromEntries((r.records || []).map((x) => [x.id, x])); }
+// 로그인하면 서버 도감만 보여 줌 (12/5 🐞: 서버 도감을 못 받아 오면 이 브라우저(손님) 기록이 대신 보이고, 그동안 잡은 것도 이 브라우저에 쌓여 기기마다 도감이 달랐음)
+// srv: '' 손님 | 'loading' 받아 오는 중 | 'ok' | 'fail' 못 받아 옴(도감을 다시 열면 다시 시도)
+let srv = '', fetcher = null, importer = null, pulling = null, seen = new Set();
+const IKEY = 'fishing-dex-imported'; // 이 기기의 도감을 서버로 한 번 보냈음 (72)
+export function setServerDex(r) { online = true; srv = 'ok'; seen = new Set(r.seen || []); dex = Object.fromEntries((r.dex || []).map((x) => [x.id, { n: x.n, best: +x.best }])); records = Object.fromEntries((r.records || []).map((x) => [x.id, x])); }
+// 로그인했을 때 부름: 바로 이 브라우저 기록을 치우고(보이지도 섞이지도 않게) 서버 도감을 받아 옴. fetch = account.fishDex
+// imp = account.fishDexImport: 받아 온 뒤 이 기기에만 있던 종류를 '예전에 잡아 봤음'으로 한 번 보냄 (72, 종류만 — 수·cm·랭킹·업적은 그대로)
+export function useServerDex(fetch, imp) {
+  if (!online) { online = true; dex = {}; records = {}; seen = new Set(); }
+  fetcher = fetch; importer = imp || null;
+  return refreshDex();
+}
+// 서버 도감 다시 받기 (못 받으면 1초·2초 쉬고 두 번 더)
+export function refreshDex() {
+  if (!fetcher) return Promise.resolve(false);
+  if (pulling) return pulling;
+  if (srv !== 'ok') srv = 'loading';
+  if (dexOpen()) render();
+  pulling = (async () => {
+    for (let i = 0; i < 3; i++) {
+      if (i) await new Promise((ok) => setTimeout(ok, 1000 * i));
+      const d = await fetcher().catch(() => null);
+      if (d) { setServerDex(d); await importLocal(); return true; }
+    }
+    if (srv !== 'ok') srv = 'fail';
+    return false;
+  })().finally(() => { pulling = null; if (dexOpen()) render(); });
+  return pulling;
+}
+async function importLocal() {
+  if (!importer) return;
+  try { if (localStorage.getItem(IKEY)) return; } catch { return; }
+  let local = {};
+  try { local = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { /* 못 읽음 */ }
+  const ok = new Set([...SPECIES, ...JUNK].map((s) => s.id));
+  const ids = Object.keys(local).filter((id) => ok.has(id) && local[id]?.n > 0 && !dex[id]?.n && !seen.has(id));
+  if (ids.length) { const r = await importer(ids).catch(() => null); if (!r) return; setServerDex(r); } // 실패하면 다음에 다시
+  try { localStorage.setItem(IKEY, '1'); } catch { /* 저장 안 됨 */ }
+}
+// 서버가 '잡았다'를 받아 준 물고기·잡동사니만 화면 도감에 더함 (서버가 알려 준 최고 cm)
+export function applyServerCatch(id, best) {
+  if (!online) return;
+  const e = dex[id] || { n: 0, best: 0 };
+  e.n++; e.best = Math.max(e.best, +best || 0);
+  dex[id] = e;
+  if (dexOpen()) render();
+}
 const save = () => { if (online) return; try { localStorage.setItem(KEY, JSON.stringify(dex)); localStorage.setItem(PKEY, JSON.stringify(paddles)); } catch { /* 저장 안 됨 */ } };
 
 export const fishCount = () => SPECIES.reduce((n, s) => n + (dex[s.id]?.n || 0), 0);
 export const ownedPaddles = () => paddles;
 // 잡은 것 기록 → { first: 도감에 처음, rec: 그 종 최고 기록 } (물고기·잡동사니)
+// 로그인 중이면 화면 도감은 안 바꾸고 미리 보기만 (서버가 받아 주면 applyServerCatch로 더함 — 서버에 안 남은 것이 도감에 보이지 않게)
 export function recordCatch(c, cm) {
   const e = dex[c.id] || { n: 0, best: 0 };
   const first = !e.n, rec = c.kind === 'fish' && cm > e.best;
+  if (online) return { first, rec, best: rec ? cm : e.best };
   e.n++; if (rec) e.best = cm;
   dex[c.id] = e; save();
   return { first, rec, best: e.best };
@@ -98,24 +145,25 @@ function build() {
   });
 }
 function card(s) {
-  const e = dex[s.id], got = !!e?.n, junk = s.kind === 'junk';
+  const e = dex[s.id], old = !e?.n && seen.has(s.id), got = !!e?.n || old, junk = s.kind === 'junk'; // old = 예전에 잡아 봤음(72, 수·cm 없음)
   const d = document.createElement('div'); d.className = `card ${junk ? 'junk' : s.grade}${got ? '' : ' no'}`;
   d.appendChild(modelImage(s.id, !got).cloneNode());
   const gr = junk ? '' : `<span class="gr" style="background:${GRADE[s.grade].color}">${GRADE[s.grade].label}</span>`;
   const cond = s.cond ? `<span class="cond" title="${COND[s.cond].label}">${COND[s.cond].icon}</span>` : '';
-  const tier = !junk && got ? sizeTier(scoreOfCm(s.id, e.best)) : null; // 등급은 그 물고기 보통 크기 대비 (fishing.md 13장)
-  const sub = !got ? (s.cond ? COND[s.cond].label : '아직 못 잡았어요') : junk ? `${e.n}개` : `${e.n}마리 · 최고 <span class="${tier ? 'big' : ''}">${e.best}cm${tier ? ' ' + tier.icon : ''}</span>`;
+  const tier = !junk && got && !old ? sizeTier(scoreOfCm(s.id, e.best)) : null; // 등급은 그 물고기 보통 크기 대비 (fishing.md 13장)
+  const sub = !got ? (s.cond ? COND[s.cond].label : '아직 못 잡았어요') : old ? '예전에 잡았어요' : junk ? `${e.n}개` : `${e.n}마리 · 최고 <span class="${tier ? 'big' : ''}">${e.best}cm${tier ? ' ' + tier.icon : ''}</span>`;
   const rec = records[s.id] ? `<div class="s">👑 ${records[s.id].nick.replace(/[<>&]/g, '')} ${+records[s.id].cm}cm</div>` : ''; // 어종별 기록 1명 (서버)
   d.insertAdjacentHTML('beforeend', `${gr}${cond}<div class="n">${got ? s.name : '???'}</div><div class="s">${sub}</div>${rec}`);
   return d;
 }
 function render() {
   const list = tab === 'fish' ? SPECIES : JUNK;
-  el.querySelector('small').textContent = `${list.filter((s) => dex[s.id]?.n).length} / ${list.length}`;
+  const note = !online ? '' : srv === 'loading' ? ' · 불러오는 중…' : srv === 'fail' ? ' · ⚠️ 못 불러옴(다시 열면 재시도)' : '';
+  el.querySelector('small').textContent = `${list.filter((s) => dex[s.id]?.n || seen.has(s.id)).length} / ${list.length}${note}`;
   el.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
   const g = el.querySelector('.grid'); g.innerHTML = '';
   for (const s of list) g.appendChild(card(s));
 }
-export function openDex() { if (!el) build(); render(); el.classList.add('open'); }
+export function openDex() { if (!el) build(); render(); el.classList.add('open'); if (srv === 'fail') refreshDex(); }
 export function closeDex() { el?.classList.remove('open'); }
 export const dexOpen = () => !!el?.classList.contains('open');

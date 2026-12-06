@@ -3,7 +3,7 @@
 -- 결과 { status, w, l (오늘 한국 날짜, 결과를 낸 판), fish_n (오늘 잡은 수), fish: { id, cm } | null (가장 긴 물고기), eb: { morning, evening, night } (무한모드 최고 초) }
 -- 여러 번 실행해도 됨. 언제든(28·51·53·64 뒤).
 create or replace function public.pingpong_chat_me(p_token text) returns json
-language plpgsql stable security definer set search_path = public, extensions as $$
+language plpgsql security definer set search_path = public, extensions as $$
 declare
   pl pingpong_players := pingpong__session_player(p_token);
   today date := (now() at time zone 'Asia/Seoul')::date;
