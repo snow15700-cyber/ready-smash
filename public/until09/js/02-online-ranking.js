@@ -102,7 +102,7 @@ function topListHtml(rows) {
     return '<ol class="space-y-1">' + rows.map((r, i) => {
         const me = !!r.me;
         const medal = `<span class="inline-block w-5 text-center text-gray-400 font-mono">${r.rank || i + 1}</span>`;   // 클리어 못 한 기록이라 메달 없음
-        return `<li class="flex items-center justify-between gap-2 px-2 py-1 rounded ${me ? 'bg-emerald-900 bg-opacity-60 text-emerald-200 font-bold' : 'text-gray-200'}">
+        return `<li class="flex items-center justify-between gap-2 px-2 py-1 rounded ${me ? 'gm-me bg-emerald-900 bg-opacity-60 text-emerald-200 font-bold' : 'text-gray-200'}">
             <span class="flex items-center gap-2 min-w-0"><span class="shrink-0">${medal}</span><span class="truncate">${whoHtml(r)}</span></span>
             <span class="font-mono shrink-0">${fmtTime(r.secs)}</span></li>`;
     }).join('') + '</ol>';
@@ -118,7 +118,7 @@ function fameListHtml(rows) {
     return '<ol class="space-y-1">' + rows.map((r, i) => {
         const me = !!r.me;
         // 한 줄: 순위 · 차량 색 점 · 이름 · 날짜 · 기록
-        return `<li class="flex items-center gap-2 px-2 py-1.5 rounded ${me ? 'bg-yellow-900 bg-opacity-50 text-yellow-200' : 'text-gray-200'}">
+        return `<li class="flex items-center gap-2 px-2 py-1.5 rounded ${me ? 'gm-me bg-yellow-900 bg-opacity-50 text-yellow-200' : 'text-gray-200'}">
             <span class="shrink-0 text-yellow-400 font-mono text-xs w-8 text-center">${r.rank || i + 1}</span>
             ${carDotHtml(r.car)}
             <span class="truncate min-w-0 flex-1 ${me ? 'font-bold' : ''}" title="${esc(r.name)}${r.tag ? '#' + esc(r.tag) : ''}">${esc(r.fame_name)}</span>
@@ -162,7 +162,7 @@ async function renderResultOnline(isWin, seconds, justRegistered) {
         box.innerHTML = `<h3 class="text-yellow-300 text-sm font-bold mb-1"><svg class="ic gold" aria-hidden="true"><use href="#i-crown"/></svg> ${cname} 명예의 전당 등록</h3>
             <p class="text-xs text-gray-300 mb-2">60초를 버텼어요! 명예의 전당에 남길 이름을 적어주세요. (코스당 1번)</p>
             <div class="flex gap-2"><input id="fameName" maxlength="10" placeholder="이름 (2~10자)" class="flex-1 min-w-0 px-3 py-2 rounded-lg bg-gray-800 border border-gray-600 text-white text-sm focus:outline-none focus:border-yellow-400" value="${esc(userData.nickname || '')}">
-            <button id="fameBtn" onclick="submitFame()" class="px-4 py-2 rounded-lg bg-yellow-500 text-black font-black text-sm">등록</button></div>
+            <button id="fameBtn" onclick="submitFame()" class="gm-go px-4 py-2 rounded-lg bg-yellow-500 text-black font-black text-sm">등록</button></div>
             <p id="fameMsg" class="text-xs mt-1 h-4 text-red-300"></p>`;
         return;
     }
@@ -235,7 +235,7 @@ async function renderEndlessOnline(secs, isRecord) {
             : `내 무한 기록 <b class="text-yellow-300">${fmtTime(mine && mine.endless_best != null ? mine.endless_best : userData.endlessBest[course])}</b>` + (mine ? ` · ${mine.rank}위` : ''), token);
         if (rec && mine && b.me_fame && b.me_fame.rename) setHtml('endlessRename', `<p class="text-xs text-gray-400 mb-1">기록을 세웠으니 명예의 전당 이름을 바꿀 수 있어요 (선택)</p>
             <div class="flex gap-2 mb-1"><input id="renameFameInput" maxlength="10" class="flex-1 min-w-0 px-3 py-2 rounded-lg bg-gray-800 border border-gray-600 text-white text-sm focus:outline-none focus:border-yellow-400" value="${esc(mine.fame_name)}">
-            <button id="renameFameBtn" onclick="renameFame()" class="px-4 py-2 rounded-lg bg-yellow-500 text-black font-black text-sm">변경</button></div>
+            <button id="renameFameBtn" onclick="renameFame()" class="gm-go px-4 py-2 rounded-lg bg-yellow-500 text-black font-black text-sm">변경</button></div>
             <p id="renameFameMsg" class="text-xs mb-2 h-4 text-red-300"></p>`, token);
     } catch (e) {
         setHtml('endlessNote', e && e.standalone ? '' : '기록을 불러오지 못했어요.', token);
@@ -277,7 +277,7 @@ function closeRanking() { document.getElementById('rankModal').classList.add('hi
 async function loadRankingTab() {
     ['morning', 'evening', 'night', 'gaiden'].forEach(c => {   // gaiden = 네온 출근길(75)
         const b = document.getElementById('rtab-' + c);
-        b.className = 'flex-1 py-2 rounded-lg text-sm font-bold ' + (c === rankCourse ? 'bg-emerald-500 text-black' : 'bg-gray-800 text-gray-300');
+        b.className = 'gm-tab flex-1 py-2 rounded-lg text-sm font-bold whitespace-nowrap ' + (c === rankCourse ? 'sel bg-emerald-500 text-black' : 'bg-gray-800 text-gray-300');
     });
     const course = rankCourse;
     const fameEl = document.getElementById('rankFame'), topEl = document.getElementById('rankTop'), meEl = document.getElementById('rankMe');

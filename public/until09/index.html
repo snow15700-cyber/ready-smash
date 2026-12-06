@@ -194,8 +194,8 @@
     <div id="petBubble" class="pet-bubble"><span class="face" id="petBubbleFace">🐶</span><span class="msg"><span class="who" id="petBubbleWho"></span><span id="petBubbleText"></span></span></div>
 
     <!-- 반려동물 입양: 이름 짓기 -->
-    <div id="adoptModal" class="adopt-modal hidden">
-        <div class="adopt-box">
+    <div id="adoptModal" class="adopt-modal gm hidden">
+        <div class="adopt-box gm-box">
             <h3 id="adoptTitle">입양 완료!</h3>
             <p id="adoptText">이름을 지어 주세요</p>
             <input id="adoptName" type="text" maxlength="10" autocomplete="off">
@@ -276,28 +276,28 @@
     <div id="toastMsg" class="toast">메시지</div>
     <!-- 차량 뽑기 무대 -->
     <div id="gachaModal" class="hidden absolute inset-0 z-[85] flex flex-col items-center justify-center px-4 overflow-hidden" style="background: radial-gradient(ellipse at 50% 38%, rgba(30,41,59,0.97) 0%, rgba(2,6,23,0.99) 70%);">
-        <p class="text-yellow-300 font-black tracking-widest text-sm mb-1"><svg class="ic" aria-hidden="true"><use href="#i-dices"/></svg> 차량 뽑기</p>
+        <p class="gm-cap text-yellow-300 font-black tracking-widest text-sm mb-1"><svg class="ic" aria-hidden="true"><use href="#i-dices"/></svg> 차량 뽑기</p>
         <div id="gachaStage" class="relative w-full max-w-sm" style="height: min(44vh, 330px);">
             <div id="gachaRays" class="gacha-rays"></div>
             <div id="gachaBadge" class="gacha-badge hidden">NEW!</div>
         </div>
-        <div class="w-full max-w-sm bg-gray-900 border border-gray-700 rounded-xl px-4 py-3 text-center">
+        <div class="gm-box w-full max-w-sm bg-gray-900 border border-gray-700 rounded-xl px-4 py-3 text-center">
             <p id="gachaName" class="text-2xl font-black text-white">???</p>
             <p id="gachaDesc" class="text-sm text-emerald-300 font-bold mt-1 h-5"></p>
             <p id="gachaMsg" class="text-sm mt-2 min-h-[1.25rem]"></p>
         </div>
         <div id="gachaOwned" class="flex items-center gap-3 mt-3 text-sm text-gray-300 h-5"></div>
-        <button id="gachaOk" onclick="closeGacha()" class="invisible mt-4 w-full max-w-sm py-3 rounded-xl bg-emerald-500 text-black font-black text-lg">확인</button>
+        <button id="gachaOk" onclick="closeGacha()" class="gm-go invisible mt-4 w-full max-w-sm py-3 rounded-xl bg-emerald-500 text-black font-black text-lg">확인</button>
         <canvas id="gachaFx" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5"></canvas>
         <div id="gachaFlash" style="position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:6"></div>
     </div>
 
     <!-- 전체 랭킹 창 -->
-    <div id="rankModal" class="hidden absolute inset-0 z-[80] bg-black bg-opacity-80 flex items-center justify-center px-4" onclick="if(event.target===this)closeRanking()">
-        <div class="w-full max-w-sm bg-gray-900 border border-gray-700 rounded-2xl p-4 flex flex-col" style="max-height:85%">
+    <div id="rankModal" class="gm hidden absolute inset-0 z-[80] bg-black bg-opacity-80 flex items-center justify-center px-4" onclick="if(event.target===this)closeRanking()">
+        <div class="gm-box w-full max-w-sm bg-gray-900 border border-gray-700 rounded-2xl p-4 flex flex-col" style="max-height:85%">
             <div class="flex items-center justify-between mb-3">
                 <h2 class="text-white text-lg font-black"><svg class="ic gold" aria-hidden="true"><use href="#i-trophy"/></svg> 랭킹</h2>
-                <button onclick="closeRanking()" class="text-gray-300 text-2xl leading-none px-2">×</button>
+                <button onclick="closeRanking()" class="gm-x text-gray-300 text-2xl leading-none px-2">×</button>
             </div>
             <div class="flex gap-2 mb-3">
                 <button id="rtab-morning" class="flex-1 py-2 rounded-lg text-sm font-bold bg-gray-800 text-gray-300" onclick="rankCourse='morning';loadRankingTab()">출근길</button>
@@ -316,27 +316,27 @@
     </div>
 
     <!-- 업데이트 안내 창 (기존 플레이어에게 한 번만) -->
-    <div id="noticeModal" class="hidden absolute inset-0 z-[95] bg-black bg-opacity-80 flex items-center justify-center px-4">
-        <div class="w-full max-w-sm bg-gray-900 border border-yellow-500 rounded-2xl p-5 text-center">
+    <div id="noticeModal" class="gm hidden absolute inset-0 z-[95] bg-black bg-opacity-80 flex items-center justify-center px-4">
+        <div class="gm-box w-full max-w-sm bg-gray-900 border border-yellow-500 rounded-2xl p-5 text-center">
             <p id="noticeIcon" class="text-4xl mb-2">🎉</p>
             <h2 id="noticeTitle" class="text-yellow-300 text-xl font-black mb-2">정식 버전이 출시됐어요!</h2>
             <p id="noticeBody" class="text-sm text-gray-200 leading-relaxed mb-1"></p>
             <p id="noticeGift" class="text-sm text-gray-200 leading-relaxed mb-4"></p>
-            <button onclick="closeNotice()" class="w-full py-3 rounded-xl bg-yellow-500 text-black font-black text-lg">시작하기</button>
+            <button onclick="closeNotice()" class="gm-go w-full py-3 rounded-xl bg-yellow-500 text-black font-black text-lg">시작하기</button>
         </div>
     </div>
 
     <!-- 업데이트 소식 (지난 패치노트 모음, js/patch-notes.js) -->
-    <div id="newsModal" class="hidden absolute inset-0 z-[85] bg-black bg-opacity-80 flex items-center justify-center px-4" onclick="if(event.target===this)closeUpdates()">
-        <div class="nw-box w-full max-w-sm bg-gray-900 border border-yellow-500 rounded-2xl" role="dialog" aria-label="업데이트 소식">
+    <div id="newsModal" class="gm hidden absolute inset-0 z-[85] bg-black bg-opacity-80 flex items-center justify-center px-4" onclick="if(event.target===this)closeUpdates()">
+        <div class="nw-box gm-box w-full max-w-sm bg-gray-900 border border-yellow-500 rounded-2xl" role="dialog" aria-label="업데이트 소식">
             <div class="nw-top"><b>📜 업데이트 소식</b><button type="button" onclick="closeUpdates()" aria-label="닫기">✕</button></div>
             <div id="newsList" class="nw-list"></div>
         </div>
     </div>
 
     <!-- 이스터에그: 김부장님의 빨간 넥타이 (js/patch-notes.js) -->
-    <div id="tieModal" class="hidden absolute inset-0 z-[96] bg-black bg-opacity-80 flex items-center justify-center px-4">
-        <div class="w-full max-w-sm bg-gray-900 border border-red-500 rounded-2xl p-5 text-center">
+    <div id="tieModal" class="gm hidden absolute inset-0 z-[96] bg-black bg-opacity-80 flex items-center justify-center px-4">
+        <div class="gm-box w-full max-w-sm bg-gray-900 border border-red-500 rounded-2xl p-5 text-center">
             <p class="text-5xl mb-2">👔</p>
             <h2 class="text-red-400 text-lg font-black mb-2">김부장님의 선물</h2>
             <p class="text-base text-gray-100 leading-relaxed mb-2">반려동물들이 김부장님의<br><b class="text-red-400">빨간 넥타이</b>를 메게 됩니다...</p>
@@ -346,15 +346,15 @@
     </div>
 
     <!-- 닉네임 창 -->
-    <div id="nickModal" class="hidden absolute inset-0 z-[90] bg-black bg-opacity-80 flex items-center justify-center px-4">
-        <div class="w-full max-w-sm bg-gray-900 border border-gray-700 rounded-2xl p-5">
+    <div id="nickModal" class="gm hidden absolute inset-0 z-[90] bg-black bg-opacity-80 flex items-center justify-center px-4">
+        <div class="gm-box w-full max-w-sm bg-gray-900 border border-gray-700 rounded-2xl p-5">
             <h2 id="nickTitle" class="text-white text-lg font-black mb-1">닉네임을 정해주세요</h2>
             <p class="text-xs text-gray-400 mb-3">온라인 랭킹에 표시돼요. 2~10자, 한글·영문·숫자. 다른 사람과 겹쳐도 돼요.</p>
             <input id="nickInput" maxlength="10" placeholder="닉네임" class="w-full px-3 py-3 rounded-lg bg-gray-800 border border-gray-600 text-white focus:outline-none focus:border-emerald-400" onkeydown="if(event.key==='Enter')saveNickname()">
             <p id="nickMsg" class="text-xs text-red-300 mt-1 h-4"></p>
             <div class="flex gap-2 mt-2">
-                <button id="nickCancel" onclick="document.getElementById('nickModal').classList.add('hidden')" class="flex-1 py-3 rounded-lg bg-gray-700 text-white font-bold">취소</button>
-                <button onclick="saveNickname()" class="flex-1 py-3 rounded-lg bg-emerald-500 text-black font-black">확인</button>
+                <button id="nickCancel" onclick="document.getElementById('nickModal').classList.add('hidden')" class="gm-sub flex-1 py-3 rounded-lg bg-gray-700 text-white font-bold">취소</button>
+                <button onclick="saveNickname()" class="gm-go flex-1 py-3 rounded-lg bg-emerald-500 text-black font-black">확인</button>
             </div>
         </div>
     </div>
