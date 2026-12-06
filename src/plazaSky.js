@@ -12,6 +12,7 @@ import { createPlazaDust, DUST_WX } from './plazaDust.js';
 import { CLIFF, SEA_Y } from './campusLayout.js';
 import { SEA2, SEA_U } from './campusFx.js';
 import { WX2, WXU, createRain2, createSnow2 } from './plazaWeather2.js';
+import { createNeonSky } from './plazaNeon.js';
 
 export const PLACE = { name: '대구', lat: 35.8714, lon: 128.6014 };
 const KST = 9 * 60; // 한국 시간 = UTC + 9시간 (분)
@@ -275,6 +276,7 @@ export function createPlazaSky(world) {
   const sunSp = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex(), color: '#fff4cc', transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
   sunSp.renderOrder = -8;
   root.add(sky, st, cl.root, sunSp);
+  const neon = createNeonSky(root, sunSp, cl.mat); // 🌃 네온 하늘 (그림만 덧입힘, plazaNeon.js — 끄면 null)
   // 비·눈: ?wx2=1 이면 새 모습 시안(plazaWeather2.js — 짧은 빗방울·파문·웅덩이 / 크기 다른 눈송이·지붕 눈), 아니면 예전 모습
   const rain = WX2 ? createRain2(plaza) : precip(1400, 'rain'), snow = WX2 ? createSnow2() : precip(1800, 'snow');
   root.add(WX2 ? rain.root : rain.obj, WX2 ? snow.root : snow.obj);
@@ -328,13 +330,16 @@ export function createPlazaSky(world) {
       const L = cur.look, W = cur.wx, cov = W.cover;
 
       // 하늘 (아래 = 지평선 색, 위 = 하늘 위 색)
-      const top = cover(c1.set(L.top), cov, state.wx), hor = cover(c2.set(L.hor), cov * 0.9, state.wx);
-      const pos = sky.geometry.attributes.position, col = sky.geometry.attributes.color;
-      for (let i = 0; i < pos.count; i++) {
-        const y = Math.max(0, pos.getY(i) / 90), t = Math.pow(y, 0.55);
-        col.setXYZ(i, hor.r + (top.r - hor.r) * t, hor.g + (top.g - hor.g) * t, hor.b + (top.b - hor.b) * t);
+      let top = cover(c1.set(L.top), cov, state.wx), hor = cover(c2.set(L.hor), cov * 0.9, state.wx);
+      if (neon) { const n = neon.paint(sky, 1 - L.glow, world.camera); top = c1.copy(n.top); hor = c2.copy(n.hor); } // 🌃 네온 하늘: 하늘·안개 색만 (빛·시간대·날씨 값은 그대로)
+      else {
+        const pos = sky.geometry.attributes.position, col = sky.geometry.attributes.color;
+        for (let i = 0; i < pos.count; i++) {
+          const y = Math.max(0, pos.getY(i) / 90), t = Math.pow(y, 0.55);
+          col.setXYZ(i, hor.r + (top.r - hor.r) * t, hor.g + (top.g - hor.g) * t, hor.b + (top.b - hor.b) * t);
+        }
+        col.needsUpdate = true;
       }
-      col.needsUpdate = true;
       if (SEA2) { SEA_U.uSkyTop.value.copy(top); SEA_U.uSkyHor.value.copy(hor); } // 바다 2단계: 하늘 비춤
       world.scene.background.copy(hor);
       world.scene.fog.color.copy(hor);
@@ -368,12 +373,14 @@ export function createPlazaSky(world) {
       sunSp.material.color.set(night ? '#dfe6ff' : L.sc);
       sunSp.scale.setScalar(night ? 6 : 14);
       sunSp.material.opacity = (1 - cov) * (night ? 0.8 : 0.9);
+      neon?.sun(night);
       // 별·구름
       st.material.opacity = L.stars * (1 - cov);
       st.visible = st.material.opacity > 0.02;
       const bright = Math.min(1, L.hi / 1.4);
       cl.mat.color.copy(c1.set('#ffffff').lerp(c2.set('#6b7380'), W.cloudGray)).multiplyScalar(0.35 + 0.65 * bright);
       if (L.stars < 0.5) cl.mat.color.lerp(c3.set(L.hor), 0.15);
+      neon?.clouds(1 - L.glow);
       cl.list.forEach((c, i) => { c.visible = i < Math.round(W.clouds); });
       cl.root.rotation.y = now * 0.004;
       // 불빛: 가로등·창문·전구 (밤·흐린 날 켜짐)
