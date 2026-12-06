@@ -18,19 +18,22 @@ import { account, rmSkill } from '../account.js';
 import { audioNow, playCountdown, playUI } from '../audio.js';
 import { PLAZA } from '../arena-plaza.js';
 import { hud } from './hud.js';
-import { OK1, OK2, decidePairs, nextWiden, okNow } from './rmRules.js';
-import { plazaApi, registerAddon } from './plazaAddons.js';
+import { BF_TWO, OK1, OK2, OKB, OKB2, decideBoat, decidePairs, nextWiden, okNow } from './rmRules.js';
+import { addon, plazaApi, registerAddon } from './plazaAddons.js';
 import { IS_MOBILE, game } from './state.js';
 
-const PREFS = [['any', '아무거나'], ['1v1', '1대1 선호'], ['2v2', '2대2 선호']];
+const PREFS = [['any', '아무거나'], ['1v1', '1대1 선호'], ['2v2', '2대2 선호'], ['bf', '🐋 대어잡이']]; // 🐋 = 대어잡이 선원만 (bigfish.md 8-7 ④, 사용자 12/6)
+// 🐋 대어잡이 배 (games/bigfish/plazaCrew.js 콘센트): rmBoat() 배 상태 · rmPlace(r, ids) 배 위로 순간이동 · aboard() 내가 배 위 · leave() 내리기
+const crewAd = () => addon('bigfishCrew');
 const PREF_KEYS = PREFS.map(([k]) => k);
 const AFK_MS = 120000; // 기다리는 동안 2분 동안 클릭·키보드가 없으면 줄에서 빠짐 (1분이면 '1분 넓혀지기'와 같은 순간 빠져서 12/2 바꿈)
 const PLACE_WAIT = 15000; // 순간이동하고 이만큼 경기가 안 시작되면 다시 줄 섬
 const NT = PLAZA.tables.length;
 // rsv: 예약된 자리 {t, s, at} (성공 ~ GO) · at: 줄 선 시각(Date.now, 다른 PC와 비교) · placed: 순간이동한 때 {t, at}
 // ok: 지금 받아들일 수 있는 것 (OK1 | OK2, ui/rmRules.js okNow)
-export const rm = { st: 'idle', pref: 'any', since: 0, at: 0, wait: 0, found: null, rsv: null, placed: null, lastAct: 0, ok: 0, home: null, regather: null };
-// home: { t } = 내 탁구대로 사람 모으는 중 (방장만)
+export const rm = { st: 'idle', pref: 'any', since: 0, at: 0, wait: 0, found: null, rsv: null, placed: null, lastAct: 0, ok: 0, home: null, regather: null, bfg: false };
+// home: { t } = 내 탁구대로 사람 모으는 중 (방장만) · bfg = 🐋 배 위 선장이 '🔀 랜덤 선원 모으기' 중 (pref 'bf')
+// rsv: 탁구 {t, s, at} · 🐋 배 {b: 1, s: 배 자리 0~2, at}
 
 const css = document.createElement('style');
 css.textContent = `
@@ -114,7 +117,7 @@ function wave(o = {}) {
   waveEl.appendChild(i);
 }
 function waves(n) {
-  if (n === '🏓') [0, 220, 440].forEach((ms) => setTimeout(() => { if (rm.st === 'hit') wave(); }, ms)); // 성공 순간 세 겹
+  if (n === '🏓' || n === '🐋') [0, 220, 440].forEach((ms) => setTimeout(() => { if (rm.st === 'hit') wave(); }, ms)); // 성공 순간 세 겹
   else if (n === 'GO') { wave({ w: 7, d: 1 }); setTimeout(() => wave({ w: 3, d: 1 }), 120); }
   else wave();
 }
@@ -263,6 +266,7 @@ const funTxt = (sec) => FUN[funOrder[Math.floor(sec / 5) % FUN.length]];
 
 // '선호'·'아무거나'가 언제 넓혀지나 — '1분이 지나면 2대2도 잡혀요' → 지나면 '이제 2대2도 잡혀요'
 function hintTxt() {
+  if (rm.pref === 'bf') return rm.bfg ? '꽉 차면 바로 출항해요 · 2명이면 ⛵ 출항을 눌러도 돼요' : rm.ok & OKB2 ? '이제 2명이서도 출항해요' : `${BF_TWO / 1000}초가 지나면 2명이서도 출항해요`;
   const w = nextWiden(rm.pref);
   if (!w || rm.pref === 'any') return ''; // '아무거나'는 안내 없음 (사용자 12/2)
   const when = w.at >= 60000 ? `${w.at / 60000}분이` : `${w.at / 1000}초가`;
@@ -275,18 +279,20 @@ function render() {
   if (IS_MOBILE) { el.innerHTML = ''; return; } // 휴대폰: 아무것도 안 보임 (12/2 사용자 — 예전 '🔒 PC에서만' 안내도 없앰)
   if (rm.st === 'idle') { el.innerHTML = '<button class="rm-btn" data-a="go" type="button">🏓 랜덤 매칭</button>'; return; }
   if (rm.st === 'wait') {
-    const h = homeInfo(), lbl = !h ? '상대 찾는 중…' : h.alone ? `${h.t + 1}번 탁구대로 올 상대 찾는 중…` : `${h.t + 1}번 탁구대 · ${h.need}명 더 모으는 중…`;
-    rm.homeKey = h ? `${h.alone}:${h.need}` : '';
+    const h = homeInfo(), bn = rm.bfg ? crewAd()?.rmBoat?.()?.n ?? 1 : 0;
+    const lbl = rm.bfg ? `🐋 배로 올 선원 찾는 중… (${bn}/3)` : rm.pref === 'bf' ? '🐋 대어잡이 선원 찾는 중…' : !h ? '상대 찾는 중…' : h.alone ? `${h.t + 1}번 탁구대로 올 상대 찾는 중…` : `${h.t + 1}번 탁구대 · ${h.need}명 더 모으는 중…`;
+    rm.homeKey = h ? `${h.alone}:${h.need}` : rm.bfg ? 'b' + bn : '';
     el.innerHTML = `<div class="rm-card"><div class="rm-row"><i class="rm-spin"></i><div><div class="rm-time">${mmss((performance.now() - rm.since) / 1000)}</div><div class="rm-lbl">${lbl}</div></div>`
       + '<button class="rm-x" data-a="stop" type="button">취소</button></div>'
-      + (h && !h.alone ? '' : `<div class="rm-chips">${PREFS.map(([k, t]) => `<button class="rm-chip${rm.pref === k ? ' on' : ''}" data-p="${k}" type="button">${t}</button>`).join('')}</div>`)
+      + ((h && !h.alone) || rm.bfg ? '' : `<div class="rm-chips">${PREFS.filter(([k]) => !(h && k === 'bf')).map(([k, t]) => `<button class="rm-chip${rm.pref === k ? ' on' : ''}" data-p="${k}" type="button">${t}</button>`).join('')}</div>`)
       + `<div class="rm-hint">${hintTxt()}</div><div class="rm-fun"><span>${funTxt((performance.now() - rm.since) / 1000)}</span></div></div>`;
     return;
   }
   const f = rm.found || {}, n = hitNum();
-  el.innerHTML = `<div class="rm-hit"><div class="rm-n${n === '🏓' ? ' ico' : ''}"><span>${n}</span></div><div>`
-    + `<div class="rm-t1">🏓 매칭 성공!</div><div class="rm-t2">하던 일을 마무리해 주세요</div>`
-    + `<div class="rm-t3">${f.t || 1}번 탁구대 · ${MODE_TXT[f.mode] || '1대1'}${f.vs ? ` · vs ${f.vs}` : ''} — 곧 이동해요</div></div></div>`;
+  el.innerHTML = `<div class="rm-hit"><div class="rm-n${n === '🏓' || n === '🐋' ? ' ico' : ''}"><span>${n}</span></div><div>`
+    + `<div class="rm-t1">${f.boat ? '🐋' : '🏓'} 매칭 성공!</div><div class="rm-t2">하던 일을 마무리해 주세요</div>`
+    + (f.boat ? `<div class="rm-t3">🐋 대어잡이 배 · ${f.n}명${f.vs ? ` · 같이 ${f.vs}` : ''} — 곧 배로 이동해요</div></div></div>`
+      : `<div class="rm-t3">${f.t || 1}번 탁구대 · ${MODE_TXT[f.mode] || '1대1'}${f.vs ? ` · vs ${f.vs}` : ''} — 곧 이동해요</div></div></div>`);
 }
 
 // 매칭 성공 뒤 시간표(12/2 사용자 확정): 0초 알림 → 3초 '3' → 4초 '2' → 5초 '1' → 6초 GO(이동). 참고 소리처럼 1초 간격
@@ -295,7 +301,7 @@ const HIT_CHECK = 2.5; // 같은 판 사람들이 모두 이 탁구대를 예약
 const hitEl = () => (performance.now() - rm.found.at) / 1000;
 function hitNum() {
   const e = rm.found ? hitEl() : 0;
-  if (e < HIT_WARN) return '🏓';
+  if (e < HIT_WARN) return rm.found?.boat ? '🐋' : '🏓';
   if (e < HIT_GO) return String(HIT_COUNT - Math.floor(e - HIT_WARN));
   return 'GO';
 }
@@ -342,6 +348,11 @@ function start(quiet = false) {
 // 왼쪽 위 '🏓 랜덤 매칭': 탁구대에 서 있으면 — 방장은 '🔀 랜덤으로 모으기'와 같음 · 아니면 걸어 나와서 줄 섬 (사용자 12/3)
 function goBtn() {
   const seat = plazaApi.seat?.();
+  const b = crewAd()?.rmBoat?.();
+  if (b?.me) { // 🐋 배 위: 선장은 '🔀 랜덤 선원 모으기'와 같음 · 아니면 내려서 줄 섬
+    if (b.cap && b.n < 3 && crewAd()?.gather?.(true)) return;
+    crewAd()?.leave?.();
+  }
   if (!seat) { start(); return; }
   const st = plazaApi.table?.(seat.t);
   if (st?.host?.me && st.n < 4 && !st.kim && !st.rsv && !st.busy && !st.soon) { startGather(seat.t); return; }
@@ -360,8 +371,15 @@ function homeInfo() {
   if (!st) return null;
   return { t: rm.home.t, alone: st.n <= 1, need: 4 - st.n, st };
 }
+// 🐋 배 위 선장: 랜덤 선원 모으기 (games/bigfish/plazaCrew.js 배 앞 창 단추 → 여기)
+function startBoatGather() {
+  if (rm.st === 'hit' || rm.st === 'go') return false;
+  rm.pref = 'bf'; rm.bfg = true; rm.home = null;
+  start();
+  return true;
+}
 function stop(msg = '') {
-  rm.st = 'idle'; rm.found = null; rm.rsv = null; rm.home = null;
+  rm.st = 'idle'; rm.found = null; rm.rsv = null; rm.home = null; rm.bfg = false;
   if (msg.trim()) hud.toast(msg, 2600); else if (!msg) playUI('click');
   render(); plazaApi.sendInfo?.();
 }
@@ -381,25 +399,29 @@ const FADE_IN = 220, FADE_HOLD = 160;
 // GO 직후 ~ 경기 소개(intro)가 나올 때까지 클릭 막기 (12/3 사용자 — 이동하자마자 누른 클릭이 바닥 걷기가 돼 탁구대를 벗어나던 문제)
 // 상대가 늦으면 BLOCK_MAX 뒤 풀림 (그 뒤는 예전처럼 15초 기다렸다 다시 줄 섬)
 const blockEl = Object.assign(document.createElement('div'), { id: 'rm-block', innerHTML: '<span>🏓 탁구대로 왔어요 · 곧 경기가 시작돼요</span>' });
+const BLOCK_TXT = { t: '🏓 탁구대로 왔어요 · 곧 경기가 시작돼요', b: '🐋 배에 탔어요 · 선원이 모이면 바로 출항해요' };
 for (const ev of ['pointerdown', 'pointerup', 'click', 'contextmenu', 'wheel']) blockEl.addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); }, { passive: false });
 document.body.appendChild(blockEl);
 const BLOCK_MAX = 4000;
 let blockAt = 0;
-function block(on) { blockAt = on ? Date.now() : 0; blockEl.classList.toggle('on', on); }
-setInterval(() => { // 풀기: 경기 소개 시작 · 시간 넘김 · 탁구대에서 내려옴(연결 실패 등)
-  if (blockAt && (document.body.classList.contains('intro') || Date.now() - blockAt > BLOCK_MAX || (rm.st !== 'go' && !plazaApi.seat?.()))) block(false);
+function block(on, boat = false) { blockAt = on ? Date.now() : 0; blockEl.classList.toggle('on', on); if (on) blockEl.firstChild.textContent = BLOCK_TXT[boat ? 'b' : 't']; }
+setInterval(() => { // 풀기: 경기 소개 시작 · 시간 넘김 · 탁구대에서 내려옴(연결 실패 등) · 🐋 출항(덮개)·배에서 내림
+  const there = plazaApi.seat?.() || crewAd()?.aboard?.();
+  if (blockAt && (document.body.classList.contains('intro') || document.body.classList.contains('cover-on') || Date.now() - blockAt > BLOCK_MAX || (rm.st !== 'go' && !there))) block(false);
 }, 100);
 function done() {
   if (!matchOk()) { requeue('같이 칠 사람이 다른 매칭으로 가서 다시 랜덤 매칭을 기다려요'); return; }
   const r = rm.rsv;
   if (!r) { rm.st = 'idle'; rm.found = null; rm.rsv = null; render(); plazaApi.sendInfo?.(); return; }
   rm.st = 'go'; // 어두워지는 동안에도 예약은 그대로 보임 (다른 PC의 이동 전 확인)
-  block(true);
+  const ids = rm.found?.ids || [];
+  block(true, !!r.b);
   fadeEl.style.transition = 'opacity .22s ease-in'; fadeEl.style.opacity = '1';
   setTimeout(() => {
     rm.st = 'idle'; rm.found = null; rm.rsv = null;
     render();
-    if (plazaApi.place?.(r)) rm.placed = { t: r.t, at: Date.now() };
+    if (r.b) { if (!crewAd()?.rmPlace?.(r, ids)) { block(false); hud.toast('🐋 배로 가지 못했어요', 2600); } } // 🐋 배 위 자리로 (오지 않는 선원은 plazaCrew가 기다림)
+    else if (plazaApi.place?.(r)) rm.placed = { t: r.t, at: Date.now() };
     else { block(false); hud.toast('경기 중이라 매칭된 탁구대로 가지 못했어요', 2600); }
     plazaApi.sendInfo?.();
     setTimeout(() => { // 그사이 낚시가 멈추며 걸어 둔 카메라 되돌리기를 끊고 탁구대 뒤 카메라로
@@ -433,12 +455,14 @@ function queue() {
     return st.n <= 1 ? { home: { t: seat.t, s: seat.s } } : { only: true };
   };
   if (rm.st === 'wait' && myId) {
-    const h = rm.home ? homeOf(myId, plazaApi.seat?.()) : {};
+    const h = rm.bfg ? { only: true } : rm.home ? homeOf(myId, plazaApi.seat?.()) : {};
     if (h) q.push({ id: myId, p: rm.pref, at: rm.at, ok: rm.ok, h: document.hidden, pid: account.loggedIn ? account.player?.id ?? null : null, me: true, ...h });
   }
   for (const p of plazaApi.people?.().values() ?? []) {
     if (!p.rq?.p || p.mob || p.kim || (p.seat && !p.rq.g)) continue;
-    const h = p.rq.g ? homeOf(p.id, p.seat) : {};
+    const bfg = p.rq.g && p.rq.p === 'bf';
+    if (p.bf && !bfg) continue; // 🐋 배에 탄 사람 (선장의 선원 모으기만 줄에 — 짝 정하기 차례만)
+    const h = bfg ? { only: true } : p.rq.g ? homeOf(p.id, p.seat) : {};
     if (h) q.push({ id: p.id, p: p.rq.p, at: p.rq.at, ok: p.rq.k, h: !!p.rq.h, pid: p.pid, ...h });
   }
   return q.sort(byAt);
@@ -477,6 +501,7 @@ function decide() {
     const ok = !st.busy && !st.soon && !st.kim && !st.rsv;
     return { free: ok && !st.n, gather: ok && g != null && st.n >= 2 && st.n < 4 ? { at: g, seats: st.seats.map((p) => p?.id ?? null) } : null };
   });
+  if (decideBf(line, now)) return;
   const res = decidePairs(line, tables);
   if (!res) return;
   const m = { k: 'rmm', t: res.t, p: res.p, at: now };
@@ -486,6 +511,42 @@ function decide() {
   const me = plazaApi.myId?.();
   if (res.add.includes(me)) accept(m);
   else if (res.p.includes(me)) gathered(m);
+}
+// 🐋 대어잡이 배 (rmRules decideBoat): 배 자리 = 배 위 사람 + 예약('rsv') · 모으기 = 배 위 선장이 모으는 중
+let recentBoat = 0;
+function decideBf(line, now) {
+  const b = crewAd()?.rmBoat?.();
+  if (!b || recentBoat > now) return false;
+  const ppl = plazaApi.people?.(), seats = [...b.seats];
+  for (const p of ppl?.values() ?? []) { const r = p.rq?.r; if (r?.b && !seats[r.s]) seats[r.s] = 'rsv'; }
+  if (rm.rsv?.b && !seats[rm.rsv.s]) seats[rm.rsv.s] = 'rsv';
+  const cap = b.capId, gather = !!cap && (cap === plazaApi.myId?.() ? rm.bfg && rm.st === 'wait' : !!(ppl?.get(cap)?.rq?.g && ppl.get(cap).rq.p === 'bf'));
+  const res = decideBoat(line, { open: b.open, seats, gather });
+  if (!res) return false;
+  const m = { k: 'rmm', b: 1, t: 0, p: res.p, at: now };
+  for (const id of res.add) recent.set(id, now + 10000);
+  recentBoat = now + 3000;
+  plazaApi.send?.(m);
+  const me = plazaApi.myId?.();
+  if (res.add.includes(me)) acceptBoat(m);
+  else if (res.p.includes(me)) boatGathered(m);
+  return true;
+}
+// 🐋 배로 가는 짝 → 배 자리 예약 + '🐋 매칭 성공!' (배 자리 시각 = 짝 정한 시각 + 차례 → 먼저 기다린 사람이 선장)
+function acceptBoat(m) {
+  const me = plazaApi.myId?.(), s = m.p.indexOf(me);
+  if (s < 0) return;
+  const ppl = plazaApi.people?.(), nick = (id) => ppl?.get(id)?.nick || '?';
+  const others = m.p.filter((id) => id && id !== me);
+  rm.rsv = { b: 1, s, at: m.at + [1, 0, 2].indexOf(s) };
+  hitStart({ boat: true, n: m.p.filter(Boolean).length, vs: others.map(nick).join('·'), ids: others, mAt: m.at });
+}
+// 🐋 내가 모으는 배에 사람이 옴 (선장 · 이미 탄 선원)
+function boatGathered(m) {
+  const n = m.p.filter((id) => id && !crewAd()?.rmBoat?.()?.seats.includes(id)).length;
+  playCountdown('found');
+  hud.toast(`🔀 랜덤으로 선원 ${n > 0 ? n + '명을 ' : ''}찾았어요! 곧 와요`, 3000);
+  render();
 }
 // 짝이 정해짐 → 자리 예약 + '매칭 성공!'. 0칸 사람이 방장(자리 시각이 가장 이름)
 function accept(m) {
@@ -503,6 +564,16 @@ function accept(m) {
 function matchOk() {
   const f = rm.found, r = rm.rsv, ppl = plazaApi.people?.();
   if (!f?.ids || !r || !ppl) return true;
+  if (r.b) { // 🐋 같은 배 사람이 모두 배 자리를 예약했거나 벌써 배 위 · 배 자리를 다른 매칭이 먼저 잡았으면 물러남
+    for (const id of f.ids) { const o = ppl.get(id); if (!o?.rq?.r?.b && !(o?.bf && !o.bf.o)) return false; }
+    for (const p of ppl.values()) {
+      const o = p.rq?.r;
+      if (!o?.b || f.ids.includes(p.id)) continue;
+      const oAt = o.at - [1, 0, 2].indexOf(o.s); // 그 매칭을 정한 시각 — 배는 한 척이라 먼저 정해진 쪽이 감
+      if (oAt < f.mAt || (oAt === f.mAt && p.id < plazaApi.myId?.())) return false;
+    }
+    return crewAd()?.rmBoat?.()?.open !== false;
+  }
   for (const id of f.ids) { // 예약했거나, 먼저 GO가 와서 벌써 그 탁구대에 섰거나 (짝 정한 PC가 조금 먼저 성공을 받음)
     const o = ppl.get(id);
     if (o?.rq?.r?.t !== r.t && o?.seat?.t !== r.t) return false;
@@ -517,6 +588,15 @@ function matchOk() {
 }
 function onMatchMsg(m, from) {
   if (!from?.rq) return; // 줄에 선 사람이 보낸 것만 (보낸 뒤 바로 예약 상태가 될 수 있음)
+  if (m.b === 1) { // 🐋 배
+    if (!Array.isArray(m.p) || m.p.length !== 3 || !m.p.every((id) => id === null || (typeof id === 'string' && id.length <= 16)) || !fin(m.at)) return;
+    const ids = m.p.filter(Boolean), me = plazaApi.myId?.();
+    if (ids.length < 2 || new Set(ids).size !== ids.length || !ids.includes(me)) return;
+    recentBoat = Date.now() + 3000;
+    if (crewAd()?.aboard?.()) boatGathered(m); // 내가 탄 배로 사람이 옴
+    else if (rm.st === 'wait' && rm.pref === 'bf' && !rm.home && !rm.bfg) acceptBoat(m);
+    return;
+  }
   if (!Array.isArray(m.p) || m.p.length !== 4 || !m.p.every((id) => id === null || (typeof id === 'string' && id.length <= 16))) return;
   const ids = m.p.filter(Boolean);
   if (ids.length < 2 || new Set(ids).size !== ids.length || !ids.includes(plazaApi.myId?.())) return;
@@ -538,8 +618,9 @@ function gathered(m) {
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 function cleanRq(v) {
   if (!v || typeof v !== 'object') return null;
+  if (v.r?.b) { const r = v.r; return Number.isInteger(r.s) && r.s >= 0 && r.s < 3 && fin(r.at) ? { r: { b: 1, s: r.s, at: r.at } } : null; } // 🐋 배 자리 예약
   if (v.r) { const r = v.r; return Number.isInteger(r.t) && r.t >= 0 && r.t < NT && Number.isInteger(r.s) && r.s >= 0 && r.s < 4 && fin(r.at) ? { r: { t: r.t, s: r.s, at: r.at } } : null; }
-  return PREF_KEYS.includes(v.p) && fin(v.at) ? { p: v.p, at: v.at, k: Number.isInteger(v.k) ? v.k & (OK1 | OK2) : 0, h: v.h ? 1 : 0, g: v.g ? 1 : 0 } : null;
+  return PREF_KEYS.includes(v.p) && fin(v.at) ? { p: v.p, at: v.at, k: Number.isInteger(v.k) ? v.k & (OK1 | OK2 | OKB | OKB2) : 0, h: v.h ? 1 : 0, g: v.g ? 1 : 0 } : null;
 }
 // 매칭 성공인데 탭이 뒤에 있으면 탭 제목 깜박
 let blinkT = 0, title0 = '';
@@ -556,11 +637,20 @@ function blinkTitle() {
 registerAddon({
   id: 'randomMatch',
   key: 'rq', // 광장 상태 메시지의 칸 이름 (바꾸지 않기)
-  state: () => (rm.st === 'wait' ? { p: rm.pref, at: rm.at, k: rm.ok, ...(document.hidden ? { h: 1 } : {}), ...(rm.home ? { g: 1 } : {}) } : (rm.st === 'hit' || rm.st === 'go') && rm.rsv ? { r: rm.rsv } : null),
+  state: () => (rm.st === 'wait' ? { p: rm.pref, at: rm.at, k: rm.ok, ...(document.hidden ? { h: 1 } : {}), ...(rm.home || rm.bfg ? { g: 1 } : {}) } : (rm.st === 'hit' || rm.st === 'go') && rm.rsv ? { r: rm.rsv } : null),
   clean: cleanRq,
   msgKind: 'rmm',
   onMsg: onMatchMsg,
-  reserve: (p) => (p ? p.rq?.r ?? null : rm.st === 'hit' || rm.st === 'go' ? rm.rsv : null), // 예약된 자리 (ui/plaza.js tableState)
+  reserve: (p) => { const r = p ? p.rq?.r ?? null : rm.st === 'hit' || rm.st === 'go' ? rm.rsv : null; return r?.b ? null : r; }, // 예약된 탁구대 자리 (ui/plaza.js tableState) — 🐋 배 예약은 빼고
+  // 🐋 배 예약 · 배 위 선장 모으기 (games/bigfish/plazaCrew.js가 부름)
+  boatRsv: (p) => (p ? (p.rq?.r?.b ? p.rq.r : null) : (rm.st === 'hit' || rm.st === 'go') && rm.rsv?.b ? rm.rsv : null),
+  boatGather: (on) => (on ? startBoatGather() : (rm.bfg && stop(), true)),
+  beforeBoard: () => { // 배에 직접 타기 전: 매칭 성공 뒤엔 막고, 기다리는 중이면 끔 (④ — 대어잡이 도중 탁구로 끌려가지 않게)
+    if (rm.st === 'hit' || rm.st === 'go') return rm.rsv?.b ? '🔀 곧 매칭된 배로 이동해요' : '🔀 곧 매칭된 탁구대로 이동해요';
+    if (rm.st === 'wait' && !rm.bfg) stop('배에 직접 타서 랜덤 매칭을 껐어요');
+    return '';
+  },
+  restart: () => { if (rm.st === 'idle') { rm.pref = 'bf'; start(true); } }, // 🐋 배로 왔는데 선원이 안 옴 → 다시 줄 섬
   beforeSit: () => {
     if (rm.st === 'hit' || rm.st === 'go') return '🔀 곧 매칭된 탁구대로 이동해요';
     if (rm.st === 'wait') stop(rm.home ? '자리를 옮겨서 랜덤으로 모으기를 껐어요' : '탁구대에 직접 서서 랜덤 매칭을 껐어요');
@@ -612,6 +702,13 @@ function homeOk() {
   if (`${h.alone}:${h.need}` !== rm.homeKey) render(); // 혼자 ↔ 여럿 바뀌면 카드 글·칩
   return true;
 }
+// 🐋 배 선원 모으기가 이어지나 — 배에서 내렸거나·선장이 아니거나·출항했으면 끝 (꽉 차면 plazaCrew가 출항)
+function boatOk() {
+  const b = crewAd()?.rmBoat?.();
+  if (!b?.me || !b.gather) { stop(b?.me && !b.open ? ' ' : b?.me ? '랜덤 선원 모으기를 껐어요' : '배에서 내려서 랜덤 선원 모으기를 껐어요'); return false; }
+  if (('b' + b.n) !== rm.homeKey) render();
+  return true;
+}
 // 이 탁구대 방장이 랜덤으로 모으는 중인가
 function gatheringAt(st) {
   const h = st?.host;
@@ -643,6 +740,7 @@ setInterval(() => {
     if (document.body.classList.contains('cover-on')) rm.lastAct = Date.now();
     else if (Date.now() - rm.lastAct > AFK_MS) { stop('2분 동안 움직임이 없어서 랜덤 매칭에서 빠졌어요'); return; }
     if (rm.home && !homeOk()) return;
+    if (rm.bfg && !boatOk()) return;
     refreshOk();
     decide();
   }
