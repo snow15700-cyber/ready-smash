@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { addBox, canvasTex, seeded, std } from './arena-kit.js';
-import { BF_DOCK, ARMS, BOARD, CAT_NOOK, CLIFF, HARBOR, LH_BASES, LIGHTHOUSES, MARKET, PIER, SEA_Y, STAIRS } from './campusLayout.js';
+import { BF_BOAT, BF_DOCK, ARMS, BOARD, CAT_NOOK, CLIFF, HARBOR, LH_BASES, LIGHTHOUSES, MARKET, PIER, SEA_Y, STAIRS } from './campusLayout.js';
 import { BIG_FISH, MARKET_FISH, history, nextLabel, demandOf, period, wxFor } from './games/fishing/market.js';
 import { fishNews, newsKnown } from './account.js';
 import { liveWx } from './plazaSky.js';
@@ -94,16 +94,62 @@ export function buildPierArea(anim = null) {
   edge(HARBOR.x0 + 0.2, P.z1 - 0.2, HARBOR.x1 - 0.2, P.z1 - 0.2); // 항구 쪽 앞 판 끝
   for (const A of ARMS) { edge(A.x0 + 0.2, A.z0, A.x0 + 0.2, A.z1 - 0.2); edge(A.x1 - 0.2, A.z0, A.x1 - 0.2, A.z1 - 0.2); }
   edge(P.x0 + 0.2, P.z0 + 1, P.x0 + 0.2, P.z1); edge(P.x1 - 0.2, P.z0 + 1, P.x1 - 0.2, P.z1);
-  // 🐋 대어잡이 부두 (bigfish.md 8-7): 널빤지는 걷는 방향으로(건너는 판 = 동서, 부두 = 남북) · 가장자리 기둥 · 바다 쪽 낮은 턱
+  // 🐋 대어잡이 부두 (bigfish.md 8-7): 콘크리트 방파제 느낌(사용자 12/6) — 판 이음 줄 · 바다 쪽 턱 · 절벽 쪽 담 · 테트라포드 더미 · 배 묶는 말뚝·타이어
   {
     const [BW, BD] = BF_DOCK;
-    for (let z = BW.z0; z < BW.z1 - 0.01; z += 0.5) addBox(g, BW.x1 - BW.x0, 0.1, 0.505, rnd() < 0.5 ? wood : wood2, (BW.x0 + BW.x1) / 2, top - 0.05, z + 0.25).receiveShadow = true;
-    for (let x = BD.x0; x < BD.x1 - 0.01; x += 0.5) addBox(g, 0.505, 0.1, BD.z1 - BD.z0, rnd() < 0.5 ? wood : wood2, x + 0.25, top - 0.05, (BD.z0 + BD.z1) / 2).receiveShadow = true;
-    for (let z = BD.z0 + 0.6; z < BD.z1; z += 3.4) addBox(g, BD.x1 - BD.x0, 0.2, 0.18, woodDark, (BD.x0 + BD.x1) / 2, top - 0.2, z);
-    edge(BW.x0 + 0.2, BW.z1 - 0.2, BW.x1, BW.z1 - 0.2); edge(BW.x0 + 0.2, BW.z0 + 0.2, BW.x1, BW.z0 + 0.2);
-    edge(BD.x0 + 0.2, BD.z0, BD.x0 + 0.2, BD.z1 - 0.2); edge(BD.x1 - 0.2, BD.z0, BD.x1 - 0.2, BD.z1 - 0.2);
-    const ck = (x0, z0, x1, z1) => addBox(g, Math.max(0.14, x1 - x0), 0.12, Math.max(0.14, z1 - z0), woodDark, (x0 + x1) / 2, top + 0.06, (z0 + z1) / 2);
-    ck(BD.x1 - 0.14, BW.z1, BD.x1, BD.z1); ck(BD.x0, BD.z1 - 0.14, BD.x1, BD.z1); ck(BD.x1, BW.z1 - 0.14, BW.x1, BW.z1); ck(BW.x0, BW.z0, BW.x1, BW.z0 + 0.14); ck(BW.x0, BW.z0, BW.x0 + 0.14, BW.z1);
+    const conc = std(0xb3ada0, { roughness: 0.92 }), concSide = std(0x958f83, { roughness: 0.95 }), concDark = std(0x7d776c, { roughness: 0.95 });
+    const bot = SEA_Y - 3;
+    // 몸통: 바다 속에서 판 바로 아래까지 (건너는 판은 절벽 쪽 땅까지 채움 — 사이 바다가 안 보이게)
+    addBox(g, BW.x1 - BW.x0, top - 0.08 - bot, BW.z1 - 38.6, concSide, (BW.x0 + BW.x1) / 2, (top - 0.08 + bot) / 2, (BW.z1 + 38.6) / 2);
+    addBox(g, BD.x1 - BD.x0, top - 0.08 - bot, BD.z1 - BD.z0, concSide, (BD.x0 + BD.x1) / 2, (top - 0.08 + bot) / 2, (BD.z0 + BD.z1) / 2);
+    // 윗면 판: 3m 남짓마다 이음 줄(틈으로 몸통 색이 보임)
+    const slabs = (x0, z0, x1, z1, alongX) => {
+      const L = alongX ? x1 - x0 : z1 - z0, n = Math.max(1, Math.round(L / 3.2)), seg = L / n;
+      for (let i = 0; i < n; i++) {
+        const a0 = (alongX ? x0 : z0) + i * seg + 0.04, a1 = a0 + seg - 0.08;
+        const m = alongX ? addBox(g, a1 - a0, 0.1, z1 - z0 - 0.08, rnd() < 0.5 ? conc : stoneTop, (a0 + a1) / 2, top - 0.05, (z0 + z1) / 2)
+          : addBox(g, x1 - x0 - 0.08, 0.1, a1 - a0, rnd() < 0.5 ? conc : stoneTop, (x0 + x1) / 2, top - 0.05, (a0 + a1) / 2);
+        m.receiveShadow = true;
+      }
+    };
+    slabs(BW.x0, 39.2, BW.x1 - 0.02, BW.z1, true); slabs(BD.x0, BD.z0, BD.x1, BD.z1, false);
+    // 절벽 쪽 담(걷는 판 북쪽 끝) · 바다 쪽 낮은 턱
+    addBox(g, BW.x1 - BW.x0, 0.9, 0.35, concSide, (BW.x0 + BW.x1) / 2, top + 0.45, BW.z0 - 0.17).castShadow = true;
+    addBox(g, BW.x1 - BW.x0, 0.08, 0.45, conc, (BW.x0 + BW.x1) / 2, top + 0.94, BW.z0 - 0.17);
+    const lip = (x0, z0, x1, z1) => { addBox(g, Math.max(0.22, x1 - x0), 0.16, Math.max(0.22, z1 - z0), concDark, (x0 + x1) / 2, top + 0.08, (z0 + z1) / 2).castShadow = true; };
+    lip(BD.x1, BW.z1 - 0.22, BW.x1, BW.z1); lip(BD.x1 - 0.22, BW.z1, BD.x1, BD.z1); lip(BD.x0, BD.z1 - 0.22, BD.x1, BD.z1); lip(BW.x0, BW.z0, BW.x0 + 0.22, BW.z1);
+    // 배 쪽(부두 서쪽): 턱 대신 말뚝 2개 + 타이어 완충
+    for (const z of [BF_BOAT.z - 3.6, BF_BOAT.z + 3.6]) {
+      cyl(0.16, 0.2, 0.42, metal, BD.x0 + 0.4, top + 0.21, z);
+      cyl(0.24, 0.24, 0.08, metal, BD.x0 + 0.4, top + 0.44, z);
+    }
+    const tireMat = std(0x26292c, { roughness: 0.9 });
+    for (const z of [BF_BOAT.z - 2, BF_BOAT.z + 2, BF_BOAT.z + 5.5, BF_BOAT.z - 5.5]) {
+      const t = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.13, 6, 10), tireMat); t.position.set(BD.x0 - 0.1, top - 0.55, z); t.rotation.y = Math.PI / 2; g.add(t);
+    }
+    // 테트라포드: 네 다리(정사면체 방향) 원뿔을 하나로 → 바다 쪽 가장자리에 두 줄로 쌓음, 전부 한 메시
+    const legs = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]].map((d) => {
+      const c = new THREE.CylinderGeometry(0.2, 0.42, 0.95, 6); c.translate(0, 0.475, 0);
+      c.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...d).normalize())));
+      return c;
+    });
+    const tetra = mergeGeometries(legs, false), pods = [], M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
+    const row = (x0, z0, x1, z1, nx, nz) => { // (x0,z0)~(x1,z1) 가장자리, (nx,nz) = 바다 쪽
+      const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / 1.25));
+      for (const [off, y, sh] of [[0.75, SEA_Y + 0.55, 0], [1.85, SEA_Y + 0.05, 0.5]]) for (let i = 0; i <= n - (sh ? 1 : 0); i++) {
+        const k = (i + sh + (rnd() - 0.5) * 0.3) / n, o = off + (rnd() - 0.5) * 0.35;
+        E.set(rnd() * 6.28, rnd() * 6.28, rnd() * 6.28); Q.setFromEuler(E);
+        const s = 0.9 + rnd() * 0.25;
+        M.compose(new THREE.Vector3(x0 + (x1 - x0) * k + nx * o, y + rnd() * 0.3, z0 + (z1 - z0) * k + nz * o), Q, new THREE.Vector3(s, s, s));
+        pods.push(tetra.clone().applyMatrix4(M));
+      }
+    };
+    row(BD.x1, BW.z1, PIER.x0 - 1.2, BW.z1, 0, 1); // 건너는 판 남쪽 (부두 ~ 나무 선착장 앞까지)
+    row(BD.x1, BW.z1 + 0.6, BD.x1, BD.z1, 1, 0); // 부두 동쪽
+    row(BD.x0 + 0.3, BD.z1, BD.x1 - 0.3, BD.z1, 0, 1); // 부두 남쪽 끝
+    row(BW.x0, 39.4, BW.x0, BW.z1, -1, 0); // 건너는 판 서쪽 끝
+    const podMesh = new THREE.Mesh(mergeGeometries(pods, false), std(0x8f897d, { roughness: 0.95, flatShading: true }));
+    podMesh.castShadow = true; podMesh.receiveShadow = true; podMesh.name = 'bfTetrapods'; g.add(podMesh);
   }
   // 물에 닿는 가장자리 낮은 턱 (낚시하려고 난간 대신)
   const curb = (x0, z0, x1, z1) => addBox(g, Math.max(0.14, x1 - x0), 0.12, Math.max(0.14, z1 - z0), woodDark, (x0 + x1) / 2, top + 0.06, (z0 + z1) / 2);

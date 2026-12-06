@@ -75,11 +75,12 @@ export const BOARD = { x: -0.35, z: 43.9, w: 1.7 }; // 시세 칠판 (횟집 오
 export const CAT_NOOK = { x0: 22.2, x1: 27.6, z0: 39, z1: 42.6 }; // 고양이 쉼터 (상자·방석·생선 바구니)
 // 🐋 다 같이 대어잡이 부두 (bigfish.md 8-7, 사용자 확정 12/6): 횟집 서쪽 — 앞 판 서쪽 끝에서 서쪽으로 건너는 판 + 남쪽으로 뻗은 부두.
 //   배는 부두 서쪽에 뱃머리를 남쪽으로 묶음. 낚시 판(WOODS)과 따로 — 여기선 낚시 안 함(서버 36 규칙 그대로)
+//   12/6 사용자 요청: 발라드 박자 친구들(백조·등불, x -23 ~ -11)을 가리지 않게 서쪽으로 더 멀리 · 콘크리트 방파제 느낌(테트라포드)
 export const BF_DOCK = [
-  { x0: -15, x1: PIER.x0, z0: 41.5, z1: 44.5 }, // 건너는 판
-  { x0: -15, x1: -12, z0: 44.5, z1: 57 }, // 부두
+  { x0: -30, x1: PIER.x0, z0: 41.5, z1: 44.5 }, // 건너는 판 (절벽 쪽에 담)
+  { x0: -30, x1: -27, z0: 44.5, z1: 57 }, // 부두
 ];
-export const BF_BOAT = { x: -17.3, z: 51.5, yaw: -Math.PI / 2 }; // 묶인 배 (뱃머리 = 남쪽). 배 길이 약 11m · 폭 3.7m
+export const BF_BOAT = { x: -32.6, z: 51.5, yaw: -Math.PI / 2 }; // 묶인 배 (뱃머리 = 남쪽). 배 길이 약 11m · 폭 3.7m
 export const onBfDock = (x, z, m = 0) => BF_DOCK.some((R) => inRect(R, x, z, m));
 export const stairAt = (x, z) => STAIRS.find((S) => x > S.x0 && x <= S.x1 && z > S.z0 && z < S.z1);
 export const stairY = (z, S = STAIRS[1]) => (PIER.y * Math.min(1, Math.max(0, (z - S.z0) / (S.z1 - S.z0))));

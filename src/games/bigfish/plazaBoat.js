@@ -11,12 +11,12 @@ import { plazaApi, registerAddon } from '../../ui/plazaAddons.js';
 
 // 오가는 길 (x, z): 부두 옆 → 남쪽 → 항구 앞바다(등대 남쪽) → 동쪽 바다 끝. 귀항은 거꾸로
 const ROUTE = new THREE.CatmullRomCurve3([
-  [BF_BOAT.x, BF_BOAT.z], [BF_BOAT.x - 0.3, 58], [-15, 64], [-6, 67.5], [11, 69], [28, 67.5], [40, 63.5], [58, 61], [90, 57],
+  [BF_BOAT.x, BF_BOAT.z], [BF_BOAT.x, 59], [-28, 66], [-15, 67.5], [-6, 68.5], [11, 69], [28, 67.5], [40, 63.5], [58, 61], [90, 57],
 ].map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal', 0.5);
 // 귀항 길: 부두 서쪽 바다(돌 자리 SPOT)까지 — 거기서 돌면서 부두 옆으로 붙음 (부두에 배 끝이 안 걸리게)
 const SPOT = [BF_BOAT.x - 4.2, BF_BOAT.z + 2];
 const ROUTE_HOME = new THREE.CatmullRomCurve3([
-  SPOT, [SPOT[0] + 0.5, 59], [-15, 64], [-6, 67.5], [11, 69], [28, 67.5], [40, 63.5], [58, 61], [90, 57],
+  SPOT, [SPOT[0] + 0.5, 60], [-28, 66], [-15, 67.5], [-6, 68.5], [11, 69], [28, 67.5], [40, 63.5], [58, 61], [90, 57],
 ].map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal', 0.5);
 export const TRIP = { out: 18, home: 18 }; // 초 (나갈 때 천천히 출발 · 들어올 때 천천히 멈춤)
 const FADE = 0.06; // 길 끝 6%에서 바다 위로 사라짐/나타남
