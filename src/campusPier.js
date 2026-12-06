@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { addBox, canvasTex, seeded, std } from './arena-kit.js';
-import { ARMS, BOARD, CAT_NOOK, CLIFF, HARBOR, LH_BASES, LIGHTHOUSES, MARKET, PIER, SEA_Y, STAIRS } from './campusLayout.js';
+import { BF_BOAT, BF_DOCK, ARMS, BOARD, CAT_NOOK, CLIFF, HARBOR, LH_BASES, LIGHTHOUSES, MARKET, PIER, SEA_Y, STAIRS } from './campusLayout.js';
 import { BIG_FISH, MARKET_FISH, history, nextLabel, demandOf, period, wxFor } from './games/fishing/market.js';
 import { fishNews, newsKnown } from './account.js';
 import { liveWx } from './plazaSky.js';
@@ -16,6 +16,7 @@ import { nowMs } from './breaks.js';
 import { makeCharacter } from './scene.js';
 import { BEAT } from './games/fishing/beat.js';
 import { addPierFriends } from './games/fishing/friendsPier.js';
+import { makeHarborBoat } from './harborBoat.js';
 
 // ⑤ 선착장이 박자를 탐 (낚시 줄다리기 중, 내 화면에서만 — fishing.md 8장 'B' 시안): 등·등대·횟집 등 위의 빛 무리가 박마다 번쩍
 let haloTex = null;
@@ -36,7 +37,7 @@ const signTex = (text, bg, fg, w = 340) => canvasTex(w, 110, (c) => {
 const WAVES = [[0.3, 1.0, 26, 0.55, 1.1], [-0.6, 0.8, 15, 0.32, 1.5], [0.9, 0.4, 11, 0.18, 2.1]].map(([dx, dy, L, A, s]) => {
   const n = Math.hypot(dx, dy); return { dx: dx / n, dy: dy / n, k: (Math.PI * 2) / L, A, s };
 });
-const seaH = (x, z, t) => WAVES.reduce((h, w) => h + w.A * Math.sin(w.k * (w.dx * x - w.dy * z) + t * w.s), SEA_Y);
+export const seaH = (x, z, t) => WAVES.reduce((h, w) => h + w.A * Math.sin(w.k * (w.dx * x - w.dy * z) + t * w.s), SEA_Y);
 
 // 묶음 안 메시를 재질마다 하나로 합침 (재질은 복사 — 반투명으로 바꿔도 다른 물건은 그대로). 합치기(bakeArena)에서는 빠짐(noBake)
 function mergeByMat(grp, name) {
@@ -93,9 +94,66 @@ export function buildPierArea(anim = null) {
   edge(HARBOR.x0 + 0.2, P.z1 - 0.2, HARBOR.x1 - 0.2, P.z1 - 0.2); // 항구 쪽 앞 판 끝
   for (const A of ARMS) { edge(A.x0 + 0.2, A.z0, A.x0 + 0.2, A.z1 - 0.2); edge(A.x1 - 0.2, A.z0, A.x1 - 0.2, A.z1 - 0.2); }
   edge(P.x0 + 0.2, P.z0 + 1, P.x0 + 0.2, P.z1); edge(P.x1 - 0.2, P.z0 + 1, P.x1 - 0.2, P.z1);
+  // 🐋 대어잡이 부두 (bigfish.md 8-7): 콘크리트 방파제 느낌(사용자 12/6) — 판 이음 줄 · 바다 쪽 턱 · 절벽 쪽 담 · 테트라포드 더미 · 배 묶는 말뚝·타이어
+  {
+    const [BW, BD] = BF_DOCK;
+    const conc = std(0xb3ada0, { roughness: 0.92 }), concSide = std(0x958f83, { roughness: 0.95 }), concDark = std(0x7d776c, { roughness: 0.95 });
+    const bot = SEA_Y - 3;
+    // 몸통: 바다 속에서 판 바로 아래까지 (건너는 판은 절벽 쪽 땅까지 채움 — 사이 바다가 안 보이게)
+    addBox(g, BW.x1 - BW.x0, top - 0.08 - bot, BW.z1 - 38.6, concSide, (BW.x0 + BW.x1) / 2, (top - 0.08 + bot) / 2, (BW.z1 + 38.6) / 2);
+    addBox(g, BD.x1 - BD.x0, top - 0.08 - bot, BD.z1 - BD.z0, concSide, (BD.x0 + BD.x1) / 2, (top - 0.08 + bot) / 2, (BD.z0 + BD.z1) / 2);
+    // 윗면 판: 3m 남짓마다 이음 줄(틈으로 몸통 색이 보임)
+    const slabs = (x0, z0, x1, z1, alongX) => {
+      const L = alongX ? x1 - x0 : z1 - z0, n = Math.max(1, Math.round(L / 3.2)), seg = L / n;
+      for (let i = 0; i < n; i++) {
+        const a0 = (alongX ? x0 : z0) + i * seg + 0.04, a1 = a0 + seg - 0.08;
+        const m = alongX ? addBox(g, a1 - a0, 0.1, z1 - z0 - 0.08, rnd() < 0.5 ? conc : stoneTop, (a0 + a1) / 2, top - 0.05, (z0 + z1) / 2)
+          : addBox(g, x1 - x0 - 0.08, 0.1, a1 - a0, rnd() < 0.5 ? conc : stoneTop, (x0 + x1) / 2, top - 0.05, (a0 + a1) / 2);
+        m.receiveShadow = true;
+      }
+    };
+    slabs(BW.x0, 39.2, BW.x1 - 0.02, BW.z1, true); slabs(BD.x0, BD.z0, BD.x1, BD.z1, false);
+    // 절벽 쪽 담(걷는 판 북쪽 끝) · 바다 쪽 낮은 턱
+    addBox(g, BW.x1 - BW.x0, 0.9, 0.35, concSide, (BW.x0 + BW.x1) / 2, top + 0.45, BW.z0 - 0.17).castShadow = true;
+    addBox(g, BW.x1 - BW.x0, 0.08, 0.45, conc, (BW.x0 + BW.x1) / 2, top + 0.94, BW.z0 - 0.17);
+    const lip = (x0, z0, x1, z1) => { addBox(g, Math.max(0.22, x1 - x0), 0.16, Math.max(0.22, z1 - z0), concDark, (x0 + x1) / 2, top + 0.08, (z0 + z1) / 2).castShadow = true; };
+    lip(BD.x1, BW.z1 - 0.22, BW.x1, BW.z1); lip(BD.x1 - 0.22, BW.z1, BD.x1, BD.z1); lip(BD.x0, BD.z1 - 0.22, BD.x1, BD.z1); lip(BW.x0, BW.z0, BW.x0 + 0.22, BW.z1);
+    // 배 쪽(부두 서쪽): 턱 대신 말뚝 2개 + 타이어 완충
+    for (const z of [BF_BOAT.z - 3.6, BF_BOAT.z + 3.6]) {
+      cyl(0.16, 0.2, 0.42, metal, BD.x0 + 0.4, top + 0.21, z);
+      cyl(0.24, 0.24, 0.08, metal, BD.x0 + 0.4, top + 0.44, z);
+    }
+    const tireMat = std(0x26292c, { roughness: 0.9 });
+    for (const z of [BF_BOAT.z - 2, BF_BOAT.z + 2, BF_BOAT.z + 5.5, BF_BOAT.z - 5.5]) {
+      const t = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.13, 6, 10), tireMat); t.position.set(BD.x0 - 0.1, top - 0.55, z); t.rotation.y = Math.PI / 2; g.add(t);
+    }
+    // 테트라포드: 네 다리(정사면체 방향) 원뿔을 하나로 → 바다 쪽 가장자리에 두 줄로 쌓음, 전부 한 메시
+    const legs = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]].map((d) => {
+      const c = new THREE.CylinderGeometry(0.2, 0.42, 0.95, 6); c.translate(0, 0.475, 0);
+      c.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...d).normalize())));
+      return c;
+    });
+    const tetra = mergeGeometries(legs, false), pods = [], M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
+    const row = (x0, z0, x1, z1, nx, nz) => { // (x0,z0)~(x1,z1) 가장자리, (nx,nz) = 바다 쪽
+      const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / 1.25));
+      for (const [off, y, sh] of [[0.75, SEA_Y + 0.55, 0], [1.85, SEA_Y + 0.05, 0.5]]) for (let i = 0; i <= n - (sh ? 1 : 0); i++) {
+        const k = (i + sh + (rnd() - 0.5) * 0.3) / n, o = off + (rnd() - 0.5) * 0.35;
+        E.set(rnd() * 6.28, rnd() * 6.28, rnd() * 6.28); Q.setFromEuler(E);
+        const s = 0.9 + rnd() * 0.25;
+        M.compose(new THREE.Vector3(x0 + (x1 - x0) * k + nx * o, y + rnd() * 0.3, z0 + (z1 - z0) * k + nz * o), Q, new THREE.Vector3(s, s, s));
+        pods.push(tetra.clone().applyMatrix4(M));
+      }
+    };
+    row(BD.x1, BW.z1, PIER.x0 - 1.2, BW.z1, 0, 1); // 건너는 판 남쪽 (부두 ~ 나무 선착장 앞까지)
+    row(BD.x1, BW.z1 + 0.6, BD.x1, BD.z1, 1, 0); // 부두 동쪽
+    row(BD.x0 + 0.3, BD.z1, BD.x1 - 0.3, BD.z1, 0, 1); // 부두 남쪽 끝
+    row(BW.x0, 39.4, BW.x0, BW.z1, -1, 0); // 건너는 판 서쪽 끝
+    const podMesh = new THREE.Mesh(mergeGeometries(pods, false), std(0x8f897d, { roughness: 0.95, flatShading: true }));
+    podMesh.castShadow = true; podMesh.receiveShadow = true; podMesh.name = 'bfTetrapods'; g.add(podMesh);
+  }
   // 물에 닿는 가장자리 낮은 턱 (낚시하려고 난간 대신)
   const curb = (x0, z0, x1, z1) => addBox(g, Math.max(0.14, x1 - x0), 0.12, Math.max(0.14, z1 - z0), woodDark, (x0 + x1) / 2, top + 0.06, (z0 + z1) / 2);
-  curb(P.x0, P.z0, P.x0 + 0.14, AW.z1); curb(P.x1 - 0.14, P.z0, P.x1, AE.z1); // 서·동 바깥
+  curb(P.x0, P.z0, P.x0 + 0.14, BF_DOCK[0].z0); curb(P.x0, BF_DOCK[0].z1, P.x0 + 0.14, AW.z1); curb(P.x1 - 0.14, P.z0, P.x1, AE.z1); // 서·동 바깥
   curb(HARBOR.x0, P.z1 - 0.14, HARBOR.x1, P.z1); // 항구 쪽
   curb(AW.x1 - 0.14, AW.z0, AW.x1, AW.z1); curb(AE.x0, AE.z0, AE.x0 + 0.14, AE.z1); // 팔 안쪽
   curb(AW.x0, AW.z1 - 0.14, AW.x1, AW.z1); curb(AE.x0, AE.z1 - 0.14, AE.x1, AE.z1); // 팔 끝
@@ -160,18 +218,7 @@ export function buildPierArea(anim = null) {
   }
 
   // ── 항구의 작은 배 (물결 따라 오르내림 — 합치지 않음)
-  const boat = new THREE.Group(); boat.name = 'harborBoat';
-  const hullM = std(0xf6f3ea, { roughness: 0.55 }), stripe = std(0x2f6fb5, { roughness: 0.55 }), deckM = std(0xc49a6c, { roughness: 0.8 });
-  addBox(boat, 4.2, 0.9, 1.9, hullM, 0, 0.15, 0);
-  const bow = addBox(boat, 1.35, 0.9, 1.35, hullM, 2.1, 0.15, 0); bow.rotation.y = Math.PI / 4; bow.scale.set(1, 1, 1);
-  addBox(boat, 4.25, 0.16, 1.95, stripe, 0, 0.35, 0);
-  addBox(boat, 4.0, 0.05, 1.7, deckM, -0.05, 0.62, 0);
-  addBox(boat, 1.4, 0.95, 1.3, hullM, -0.7, 1.1, 0); // 조타실
-  addBox(boat, 1.55, 0.1, 1.45, stripe, -0.7, 1.62, 0);
-  addBox(boat, 0.05, 0.4, 1.0, std(0x9fd3f0, { roughness: 0.2 }), -0.02, 1.2, 0); // 앞 유리
-  cyl(0.05, 0.05, 2.4, metal, -1.5, 1.8, 0, 6, boat);
-  const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.35), new THREE.MeshStandardMaterial({ color: 0xe0483e, side: THREE.DoubleSide })); flag.position.set(-1.25, 2.8, 0); boat.add(flag);
-  for (let i = 0; i < 3; i++) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), [red, std(0xffd23f), std(0x48b06a)][i]); f.position.set(0.6 + i * 0.45, 0.78, (i - 1) * 0.5); boat.add(f); } // 부표
+  const { boat, flag } = makeHarborBoat({ red, metal });
   const BX = (HARBOR.x0 + HARBOR.x1) / 2 - 3.5, BZ = P.z1 + 3.3;
   boat.position.set(BX, SEA_Y, BZ); boat.rotation.y = 0.08;
   boat.traverse((o) => { o.userData.noBake = true; if (o.isMesh) o.castShadow = true; });
