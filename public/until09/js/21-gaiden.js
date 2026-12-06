@@ -377,9 +377,13 @@ function addEnemy(kind, lane, B) {
     return e;
 }
 // 오토바이 차선 바꾸기 (박 기준): 가운데(선을 넘는 순간)가 도착 mid박 전 = 박자 위. dur = 몇 박 동안. blink = 가운데 몇 박 전부터 깜빡이(null = 처음부터)
+// 20초(단계 1)부터는 모두 반 박 늦게 — 선 넘는 순간도 깜빡이도 (12/6 사용자: 더 어렵게)
+const BIKE_LATE = 0.5;
 function planBike(lane, kinds, free) {
+    const late = level >= 1 ? BIKE_LATE : 0;
     const mv = (from, to, mid, dur, blink) => ({ from: laneCenters[from], to: laneCenters[to], dir: to > from ? 1 : -1,
-        trig: zAtBeats(mid + dur / 2), len: BEAT_M * dur, blinkAt: blink == null ? -1e9 : zAtBeats(mid + blink) });
+        trig: zAtBeats(mid - late + dur / 2), len: BEAT_M * dur,
+        blinkAt: blink == null ? (late ? zAtBeats(LEAD - late) : -1e9) : zAtBeats(mid - late + blink) });
     for (const k of shuffle(kinds.slice())) {
         if (k === 'two') {   // 두 칸 한 번에 (3박 전, 1박 동안)
             const opts = [-1, 1].filter(d => free(lane + d) && free(lane + 2 * d));
@@ -691,5 +695,5 @@ updateLobbyUI = function () {
 if (GAIDEN_ON && new URLSearchParams(location.search).get('gaiden') === 'go') {
     setTimeout(() => { if (gameState === 'LOBBY') { selectedTheme = K; applyTheme(); defaultEndless(true); updateLobbyUI(); } }, 300);
 }
-if (GAIDEN_ON) window.__gaiden = { set songPos(v) { songPos = v; }, sceneAtBeat, SCENE_BARS, get lapRate() { return lapRate; }, get scenes() { return SCENES; }, set energy(v) { dbgEnergy = v; energySm = v ?? energySm; }, addEnemy, planBike, get city() { return city; }, get level() { return level; }, get songPos() { return songPos; }, get beat() { return beatOf(songPos); }, BEAT0, SPB, APPROACH, enemies: () => enemies, get bokeh() { return bokeh; }, get pix() { return pix; }, get sparks() { return sparks; }, emitSparks };
+if (GAIDEN_ON) window.__gaiden = { set songPos(v) { songPos = v; }, sceneAtBeat, SCENE_BARS, get lapRate() { return lapRate; }, get scenes() { return SCENES; }, set energy(v) { dbgEnergy = v; energySm = v ?? energySm; }, addEnemy, planBike, get city() { return city; }, get level() { return level; }, set level(v) { level = v; }, get songPos() { return songPos; }, get beat() { return beatOf(songPos); }, BEAT0, SPB, APPROACH, enemies: () => enemies, get bokeh() { return bokeh; }, get pix() { return pix; }, get sparks() { return sparks; }, emitSparks };
 })();
