@@ -40,7 +40,7 @@
             S.st = save.st || null;
             // 54(2-4): 코스별 최고 기록·무한 최고·무한모드 열림(= 서버의 클리어)도 서버 값으로
             if (save.best && userData.best) {
-                ['morning', 'evening', 'night'].forEach(k => {
+                ['morning', 'evening', 'night', 'gaiden'].forEach(k => {   // gaiden = 네온 출근길(75)
                     const cleared = (save.clears || []).includes(k);
                     userData.best[k] = Math.max(Number(save.best[k]) || 0, cleared ? 60 : 0);
                     userData.endlessBest[k] = Number((save.eb || {})[k]) || 0;

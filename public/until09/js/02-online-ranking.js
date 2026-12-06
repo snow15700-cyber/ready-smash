@@ -155,7 +155,7 @@ async function renderResultOnline(isWin, seconds, justRegistered) {
             setHtml('fameNote', !isAcct() ? guestFameNote
                 : !b.me_fame ? '<span class="text-gray-400">이 판은 서버에서 확인되지 않아 등록할 수 없어요. 인터넷 연결을 확인하고 다시 60초를 버텨 주세요.</span>'
                 : (justRegistered === 'ok' ? '등록 완료! ' : '') + (mine ? `명예의 전당 <b class="text-yellow-300">${mine.rank}위</b> · ` : '')
-                  + '<svg class="ic" aria-hidden="true"><use href="#i-infinity"/></svg> 무한모드가 열렸어요!', token);
+                  + (COURSE_INFO[course].endlessOnly ? '' : '<svg class="ic" aria-hidden="true"><use href="#i-infinity"/></svg> 무한모드가 열렸어요!'), token);
             setHtml('fameMini', fameListHtml(b.fame), token);
             return;
         }
@@ -210,6 +210,7 @@ async function renderEndlessOnline(secs, isRecord) {
     const box = document.getElementById('onlinePanel');
     const course = selectedTheme, cname = COURSE_NAMES[course];
     const head = `<h3 class="text-yellow-300 text-sm font-bold mb-2"><svg class="ic" aria-hidden="true"><use href="#i-infinity"/></svg> ${cname} 무한모드 · 명예의 전당</h3>`;
+    if (secs < 60 && COURSE_INFO[course].endlessOnly) return renderResultOnline(false, secs);   // 네온 출근길: 60초 전이면 😭 아깝게 놓친 TOP 10 (서버 75)
     if (secs < 60) {
         box.innerHTML = head + `<p class="text-xs text-gray-300 text-center">60초를 넘겨야 무한모드 기록이 남아요.<br><span class="text-gray-400">지각 시계가 돌기 시작하면 그때부터 기록이에요!</span></p>`;
         return;
@@ -274,7 +275,7 @@ function openRanking(course) {
 }
 function closeRanking() { document.getElementById('rankModal').classList.add('hidden'); }
 async function loadRankingTab() {
-    ['morning', 'evening', 'night'].forEach(c => {
+    ['morning', 'evening', 'night', 'gaiden'].forEach(c => {   // gaiden = 네온 출근길(75)
         const b = document.getElementById('rtab-' + c);
         b.className = 'flex-1 py-2 rounded-lg text-sm font-bold ' + (c === rankCourse ? 'bg-emerald-500 text-black' : 'bg-gray-800 text-gray-300');
     });

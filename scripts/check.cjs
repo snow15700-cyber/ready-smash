@@ -96,6 +96,20 @@ async function sqlCheck() {
   must(json(`public.pingpong_me(${tk})`).status === 'ok', 'me 실패');
   json(`public.pingpong_daily(${tk})`);
   must(json(`public.pingpong_shop(${tk})`).status === 'ok', '상점 목록 실패');
+  // 75 🌃 네온 출근길(gaiden): 다른 코스 2개 클리어해야 시작 · 무한모드만 · 60초 전 판은 TOP 10 · 랭킹 열림
+  {
+    const tn = `'${json(`public.pingpong_signup('점검네온', '1234')`).token}'`;
+    must(json(`public.pingpong_commute_start(${tn}, 'gaiden', 'endless', 'roadster', null)`).status === 'locked', '75: 클리어 없이 네온 출근길이 시작됨');
+    psql(DB, `update public.pingpong_commute_save s set clears = array['morning', 'night'] from public.pingpong_players p where p.id = s.player_id and p.nick = '점검네온';`);
+    must(json(`public.pingpong_commute_start(${tn}, 'gaiden', 'normal', 'roadster', null)`).status === 'bad', '75: 네온 출근길 일반 모드가 시작됨');
+    const st = json(`public.pingpong_commute_start(${tn}, 'gaiden', 'endless', 'roadster', null)`);
+    must(st.status === 'ok' && st.run, '75: 네온 출근길 시작 실패 ' + JSON.stringify(st));
+    psql(DB, `update public.pingpong_commute_runs set started_at = now() - interval '40 seconds' where id = '${st.run}';`);
+    const fi = json(`public.pingpong_commute_finish(${tn}, '${st.run}', 35.4, '{}'::jsonb)`);
+    must(fi.status === 'ok' && fi.coins === 20 && fi.top_new === true && fi.save.best.gaiden === 35.4, '75: 네온 출근길 판 끝 ' + JSON.stringify(fi).slice(0, 300));
+    const bd = json(`public.pingpong_commute_board(${tn}, 'gaiden')`);
+    must(bd.status === 'ok' && bd.top.length === 1 && bd.top[0].me, '75: 네온 출근길 랭킹 ' + JSON.stringify(bd).slice(0, 300));
+  }
   // 뽑기용 코인은 운영자처럼 직접 넣는다
   psql(DB, `update public.pingpong_players set coins = 5000 where nick = '점검봇';`);
   const g = json(`public.pingpong_gacha(${tk}, 'char', 10)`);

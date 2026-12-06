@@ -1,8 +1,8 @@
 /* 21-gaiden.js — 새 코스 '네온 출근길'(키 gaiden = 옛 가제 '출근길 외전') 게임 연결 (3단계 버스·오토바이 + 패턴 난이도 · 4단계 리듬 시험)
-   로비 4번째 카드 = 출근길·퇴근길·소풍길 중 2개 클리어하면 열림(5단계). 주소에 ?gaiden 이 있으면 시험용으로 늘 열림 + 시험 훅 window.__gaiden. 서버(코인·랭킹)엔 아직 안 보냄(6단계).
+   로비 4번째 카드 = 출근길·퇴근길·소풍길 중 2개 클리어하면 열림(5단계). 주소에 ?gaiden 이 있으면 시험용으로 늘 열림 + 시험 훅 window.__gaiden. 코인·랭킹·명예의 전당은 다른 코스와 같은 서버 함수(6단계, supabase/75).
    원래 09시 파일은 거의 안 건드리고, 여기서 코스 정보를 더하고 함수 몇 개를 감쌈:
      applyTheme(배경 바꾸기) · scrollEnvironment(배경 흐름 + 굽은 길 + 오토바이 차선 바꾸기) · spawnEnemies(버스·오토바이 섞기)
-     · createDestination(도착지: 아직 회사) · Smash.start/finish(서버 안 보냄)
+     · createDestination(도착지: 무한모드만이라 안 나옴)
    원래 파일에서 고친 곳: 03-lobby-ui.js 코스 목록·무한모드만(endlessOnly) · 12-background-update.js 충돌(e.noJump = 점프로 못 넘음)·고정 속도(fixedSpeed) · index.html 스크립트 4줄.
    docs/dev/commute/gaiden.md 2·3-4·3-5·3-6장 */
 (function () {
@@ -662,21 +662,6 @@ createDestination = function (theme) {
     if (theme !== K) return _dest(theme);
     const g = buildOffice(); g.position.set(0, 0, -250); return g;
 };
-
-/* ---- 서버: 시험 코스라 코인·랭킹 안 보냄 ---- */
-if (window.Smash) {
-    const st = Smash.start, fi = Smash.finish;
-    Smash.start = function (course, ...a) { if (course === K) { Smash.run = null; return; } return st.call(this, course, ...a); };
-    Smash.finish = function (secs) {
-        if (!isG()) return fi.call(this, secs);
-        Smash.fin = Promise.resolve(null);
-        const row = document.getElementById('smashCoin');
-        if (row) { row.textContent = '🧪 시험 코스라 코인 없음'; row.className = 'font-bold text-gray-400'; }
-    };
-}
-const _ro = renderResultOnline, _eo = renderEndlessOnline;
-renderResultOnline = function (...a) { if (!isG()) return _ro(...a); };
-renderEndlessOnline = function (...a) { if (!isG()) return _eo(...a); };
 
 /* ---- 지각 연출 빼기 (사용자 12/6: 처음부터 무한모드라 60초 '지각 확정'·10초마다 '지각 n초째'·빨간 시계 없음, 난이도·바퀴 알림만) ----
    시계는 08:59:00부터 그대로 흘러감(빨갛게 안 됨), 시계 아래 = 몇 바퀴째. */

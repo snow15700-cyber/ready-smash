@@ -551,8 +551,10 @@ function onGameOver(isWin = false) {
     let prevBest, isRecord;
     if (runEndless) {
         prevBest = userData.endlessBest[selectedTheme] || 0;
-        isRecord = (secs >= 60 || !!COURSE_INFO[selectedTheme].endlessOnly) && secs > prevBest;   // 무한모드만 있는 코스(네온 출근길)는 60초 전이어도 기록
+        isRecord = secs >= 60 && secs > prevBest;
         if (isRecord) userData.endlessBest[selectedTheme] = secs;
+        // 무한모드만 있는 코스(네온 출근길): 60초까지의 최고 기록도 (서버 75와 같게 — 로비 카드 '최고 ○s')
+        if (COURSE_INFO[selectedTheme].endlessOnly && Math.min(secs, 60) > (userData.best[selectedTheme] || 0)) userData.best[selectedTheme] = Math.min(secs, 60);
         lastEndless = { secs, isRecord };
     } else {
         prevBest = userData.best[selectedTheme] || 0;

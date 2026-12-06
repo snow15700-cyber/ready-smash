@@ -84,7 +84,7 @@ function adminHtml(d) {
         return `<tr><td>${COURSE_NAMES[c.course] || esc(c.course)}${tag}</td><td>${n(c.runs)}</td><td>${n(c.players)}</td>` +
             (c.mode === 'normal' ? `<td><b>${rate}%</b></td>` : '') + `<td>${sec(c.avg_sec)}</td><td>${sec(c.median_sec)}</td>` + (c.mode === 'endless' ? `<td>${sec(c.max_sec)}</td>` : '') + `</tr>`;
     };
-    const ord = c => ['morning', 'evening', 'night'].indexOf(c.course);   // 출근 → 퇴근 → 소풍
+    const ord = c => ['morning', 'evening', 'night', 'gaiden'].indexOf(c.course);   // 출근 → 퇴근 → 소풍 → 네온
     const nm = cs.filter(c => c.mode === 'normal').sort((x, y) => ord(x) - ord(y)), en = cs.filter(c => c.mode === 'endless').sort((x, y) => ord(x) - ord(y));
     h += `<h4>🏁 코스별 클리어율 (일반 모드)</h4>` + (nm.length ? `<table><tr><th>코스</th><th>판</th><th>명</th><th>클리어</th><th>평균</th><th>중앙값</th></tr>${nm.map(row).join('')}</table>` : '<p class="admin-note">아직 기록이 없어요.</p>');
     if (en.length) h += `<h4>♾️ 무한모드</h4><table><tr><th>코스</th><th>판</th><th>명</th><th>평균</th><th>중앙값</th><th>최고</th></tr>${en.map(row).join('')}</table>`;

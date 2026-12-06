@@ -1,6 +1,9 @@
 // 🚗 09시 → 탁구 코인 규칙 (docs/dev/commute.md 6장, 사용자 확정 11/29) — 서버 supabase/51_commute_coins.sql과 같게
-export const CM_COURSES = ['morning', 'evening', 'night'];   // 출근길 · 퇴근길 · 소풍길
-export const CM_COURSE_NAME = { morning: '출근길', evening: '퇴근길', night: '소풍길' };
+export const CM_COURSES = ['morning', 'evening', 'night', 'gaiden'];   // 출근길 · 퇴근길 · 소풍길 · 네온 출근길(75, 무한모드만·다른 코스 2개 클리어하면)
+export const CM_COURSE_NAME = { morning: '출근길', evening: '퇴근길', night: '소풍길', gaiden: '네온 출근길' };
+// 75 네온 출근길: 무한모드만 · 출근길·퇴근길·소풍길 중 2개를 클리어해야 시작할 수 있음 — 서버 supabase/75_commute_neon.sql과 같게
+export const cmNeonOpen = (clears) => ['morning', 'evening', 'night'].filter((c) => (clears || []).includes(c)).length >= 2;
+export const cmTopRun = (course, mode, s) => (mode === 'normal' || course === 'gaiden') && s >= 0.1 && s < 60;   // 😭 TOP 10에 들어가는 판
 export const CM_MODES = ['normal', 'endless'];
 export const CM_CARS = ['roadster', 'suv', 'light', 'drift', 'time'];
 export const CM_DAY_MAX = 1000;   // 하루(한국 날짜) 09시 코인 상한

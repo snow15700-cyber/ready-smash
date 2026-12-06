@@ -714,7 +714,7 @@ export function localServer(fn, a) {
     return out;
   } else if (fn === 'pingpong_commute_board') { // 54 🏆 TOP 10 · 명예의 전당 · 내 순위 (손님도)
     const p = me(), c = a.p_course;
-    if (!['morning', 'evening', 'night'].includes(c)) out = { status: 'bad' };
+    if (!CM.CM_COURSES.includes(c)) out = { status: 'bad' };
     else {
       const nickOf = (pid) => Object.values(db.players).find((q) => q.id === pid);
       const who = (x) => { const q = x.pid ? nickOf(x.pid) : null; return { name: q ? q.nick : x.nick, tag: x.pid ? null : x.tag || null, old: !x.pid, me: !!p && x.pid === p.id, title: q?.title || null, title_x: null }; };
@@ -744,6 +744,8 @@ export function localServer(fn, a) {
     else if (fn === 'pingpong_commute_me') out = { status: 'ok', day_coins: used, day_max: CM.CM_DAY_MAX, player: pj(p), save: save() };
     else if (fn === 'pingpong_commute_start') {
       if (!CM.CM_COURSES.includes(a.p_course) || !CM.CM_MODES.includes(a.p_mode) || !CM.CM_CARS.includes(a.p_car)) out = { status: 'bad' };
+      else if (a.p_course === 'gaiden' && a.p_mode !== 'endless') out = { status: 'bad' }; // 75: 네온 출근길은 무한모드만
+      else if (a.p_course === 'gaiden' && !CM.cmNeonOpen(sv.clears)) out = { status: 'locked' };   // 75: 다른 코스 2개 클리어해야
       else if (!sv.cars.includes(a.p_car)) out = { status: 'not_owned' };
       else {
         db.cmRuns ||= {};
@@ -776,9 +778,9 @@ export function localServer(fn, a) {
         if (rec) sv.eb[r.course] = s;
         // 54: 최고 기록 · TOP 10(일반 모드 0.1~59.9초) · 명예의 전당 무한 기록
         sv.best ||= {};
-        if (r.mode === 'normal' && Math.min(s, 60) > (sv.best[r.course] || 0)) sv.best[r.course] = Math.min(s, 60);
+        if ((r.mode === 'normal' || r.course === 'gaiden') && Math.min(s, 60) > (sv.best[r.course] || 0)) sv.best[r.course] = Math.min(s, 60);   // 75: 네온 출근길은 무한모드 판으로
         let topNew = false, fameUp = false;
-        if (r.mode === 'normal' && s >= 0.1 && s < 60) {
+        if (CM.cmTopRun(r.course, r.mode, s)) {
           const t = db.cmTop.find((x) => x.course === r.course && x.pid === p.id);
           if (!t) { db.cmTop.push({ course: r.course, pid: p.id, secs: s, car: r.car, at: now }); topNew = true; }
           else if (t.secs < s) { Object.assign(t, { secs: s, car: r.car, at: now }); topNew = true; }
