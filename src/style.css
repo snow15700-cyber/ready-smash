@@ -939,6 +939,16 @@ body.intro #hud { visibility: hidden; }
 #result.win { background: linear-gradient(90deg, transparent, rgba(215,38,46,.9) 20%, rgba(200,31,39,.94) 50%, rgba(215,38,46,.9) 80%, transparent); }
 #result.lose { background: linear-gradient(90deg, transparent, rgba(22,30,54,.86) 20%, rgba(18,24,44,.9) 50%, rgba(22,30,54,.86) 80%, transparent); }
 #result span { font-weight: 800; font-size: 28px; font-variant-numeric: tabular-nums; }
+/* 😀 4단계: 결과 띠 아래쪽(도열 2초, 이긴 사람 머리·이름표를 가리지 않게) → .up = 위로 올라가 작고 살짝 투명하게 (승리 포즈가 보이게), 그동안 위 점수판·랠리 칸은 숨김 */
+#result { top: 80%; padding: 14px 0 16px; gap: 2px; transition: top .6s cubic-bezier(.3,.9,.3,1), transform .6s cubic-bezier(.3,.9,.3,1), opacity .6s; }
+#result.up { top: 1.5%; transform: translateY(0) scale(.62); transform-origin: 50% 0; opacity: .78; }
+#hud.over #scoreboard, #hud.over #stats { opacity: 0; transition: opacity .3s; }
+.result-coins { margin: 4px 0 0; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+.result-coins:empty { display: none; }
+.result-coins b { font-size: 22px; color: #ffd23f; text-shadow: 0 2px 0 rgba(0,0,0,.2); }
+.result-coins small { font-size: 13px; color: rgba(255,255,255,.85); }
+.result-coins .rc-mission { margin-top: 3px; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; background: rgba(255,255,255,.2); }
+.result-coins .rc-mission .ic { width: 1em; height: 1em; vertical-align: -0.14em; }
 /* 업적 달성 알림 */
 #ach-pop { background: rgba(16,22,40,.92); box-shadow: inset 0 0 0 1.5px rgba(255,208,77,.8), 0 0 24px rgba(255,190,40,.3), 0 12px 30px rgba(0,0,0,.35); }
 #ach-pop .ap-head { display: inline-flex; align-items: center; gap: 5px; color: #ffd04d; font-weight: 700; font-size: 14px; letter-spacing: .5px; }
@@ -1303,3 +1313,69 @@ body.is-test .lobby.plaza-on .pz-invite { top: 148px; }
   position: relative; overflow: visible; color: #5a3a00; font-weight: 700; isolation: isolate;
   background: linear-gradient(180deg, #fff2a8, #ffc93c 55%, #f2a20c);
   box-shadow: 0 0 0 1.5px #fff7d1 inset, 0 0 10px rgba(255,190,40,.85), 0 2px 0 #c77f00; }
+/* 😀 옷장 감정표현 4칸 (emotes.md 2단계) */
+.emote-slots { padding: 2px 4px 8px; }
+.emote-slots.hidden { display: none; }
+.es-head { display: flex; align-items: center; gap: 6px; font-weight: 700; color: #fff; font-size: 14px; margin: 2px 2px 6px; }
+.es-head small { color: rgba(255,255,255,.55); font-weight: 500; font-size: 12px; }
+.es-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.es-slot { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 6px; min-height: 92px; border-radius: 14px; cursor: pointer;
+  color: #fff; background: rgba(255,255,255,.09); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.22); font: inherit; }
+.es-slot.empty { background: rgba(0,0,0,.14); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.22); border: 0; }
+.es-slot.empty .nm { color: rgba(255,255,255,.4); margin-top: 22px; }
+.es-slot.g-rare { box-shadow: inset 0 0 0 1.5px rgba(185,140,240,.7); }
+.es-slot.g-legend { box-shadow: inset 0 0 0 1.5px rgba(255,208,77,.8), 0 0 12px rgba(255,190,40,.25); }
+.es-slot.pick { box-shadow: inset 0 0 0 2.5px var(--tt-ball, #ffd23f), 0 0 14px rgba(255,210,63,.45); animation: es-pick 1s ease-in-out infinite alternate; }
+@keyframes es-pick { to { transform: translateY(-2px); } }
+.es-slot .nm { font-size: 11.5px; font-weight: 600; line-height: 1.2; text-align: center; }
+.es-slot .sw.img { width: 46px; height: 46px; }
+.es-n { position: absolute; top: 4px; left: 7px; font-size: 11px; font-weight: 800; color: rgba(255,255,255,.6); }
+.es-x { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.35); color: #fff; }
+.es-x .ic { width: 12px; height: 12px; }
+.es-x:hover { background: var(--tt-red, #d7262e); }
+#btn-test-emotes { margin-top: 8px; }
+.sw.emote { font-weight: 800; color: #fff; background: rgba(255,255,255,.18); }
+.card .corner.num { font-weight: 800; font-size: 12px; }
+/* 😀 광장 말하기 창: 💬 말 / 😀 감정표현 칸 (emotes.md 3단계) */
+/* 💬 채팅 분류 5칸 (plaza/basics.md 2-2): 글자 길이만큼 나눠 가짐 — 휴대폰 폭에서도 한 줄 */
+.pz-say-tabs { grid-column: 1 / -1; display: flex; gap: 3px; padding: 3px; border-radius: 12px; background: rgba(0,0,0,.25); }
+.lobby .pz-say-tabs button { flex: 1 1 auto; font: 700 13.5px var(--font-ui); color: rgba(255,255,255,.75); background: transparent; box-shadow: none; border-radius: 9px; padding: 7px 3px; text-align: center; white-space: nowrap; }
+.lobby .pz-phrases button.pz-line { white-space: normal; line-height: 1.3; overflow: visible; }
+.lobby .pz-phrases button.pz-line.off, .lobby .pz-phrases button.pz-line.off:hover { opacity: 1; color: rgba(255,255,255,.45); background: rgba(255,255,255,.08); cursor: default; }
+.lobby .pz-say-tabs button.on { color: #2b2a33; background: #fff; }
+.lobby .pz-phrases button.pz-emo { display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 6px; min-height: 58px; }
+.pz-emo .sw.img { width: 46px; height: 46px; }
+.lobby .pz-phrases button.pz-emo.g-rare { box-shadow: inset 0 0 0 2px rgba(155,93,229,.55); }
+.lobby .pz-phrases button.pz-emo.g-legend { box-shadow: inset 0 0 0 2px rgba(240,176,30,.8); background: #fff6dc; }
+.lobby .pz-phrases button.pz-emo.empty { justify-content: center; color: rgba(255,255,255,.45); background: rgba(255,255,255,.08); }
+.lobby .pz-phrases button.pz-emo-go { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 6px; color: #fff; background: rgba(255,255,255,.14); text-align: center; }
+.lobby .pz-phrases button.pz-emo-go:hover { background: rgba(255,255,255,.22); }
+.pz-emo-msg { grid-column: 1 / -1; margin: 10px 0; text-align: center; color: rgba(255,255,255,.75); font-size: 14px; }
+
+/* 📜 광장 채팅 기록 창 (plaza/basics.md 2-2, ui/plazaLog.js): 왼쪽 아래 반투명, 안내 알약 위 + 아래에 [접기/펴기]. 휴대폰에선 안 보임 */
+.pz-log-wrap { position: absolute; left: var(--pz-edge, 24px); bottom: calc(var(--pz-bot, 22px) + 52px); display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.pz-log { width: min(340px, 32vw); max-height: 150px; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 3px; padding: 8px 11px; border-radius: 14px; background: rgba(14,22,44,.36); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  font: 500 13px/1.35 var(--font-ui); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.35); scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.3) transparent; }
+.pz-log b { color: #ffd36b; font-weight: 700; margin-right: 6px; }
+.pz-log .news { color: rgba(196,224,255,.95); font-size: 12.5px; }
+.lobby .pz-log-fold { height: 24px; padding: 0 11px; border-radius: 999px; font: 600 12px var(--font-ui); color: rgba(255,255,255,.85); background: rgba(14,22,44,.36); box-shadow: none; backdrop-filter: blur(4px); }
+.lobby .pz-log-fold:hover { background: rgba(14,22,44,.55); color: #fff; }
+.pz-log-wrap.folded .pz-log { display: none; }
+.pz-log-wrap.empty, .lobby:not(.plaza-on) .pz-log-wrap { display: none; }
+body.fishing-on #lobby > #pz-log-wrap { visibility: visible !important; opacity: 1 !important; left: 16px; bottom: 16px; } /* 낚시 중: 왼쪽 아래 (위쪽은 장르 자리·잡은 수) */
+body.fishing-on .pz-log { pointer-events: none; }
+@media (max-width: 560px) { .pz-log-wrap { display: none !important; } }
+
+/* 📖 튜토리얼 창 (ui/tutorial.js, docs/dev/tutorial.md) — 낚시 게시판처럼 위 탭 + 글 목록만 스크롤 */
+#howto .howto.tu { width: min(480px, 100%); overflow: hidden; }
+.tu-tabs { flex: none; display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.tu-tabs button { height: 34px; padding: 0 12px; border: 0; border-radius: 999px; font: 700 14px var(--font-ui, system-ui); color: #fff; background: rgba(255,255,255,.16); cursor: pointer; }
+.tu-tabs button.on { background: #2ea3e6; }
+.tu-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; }
+.tu-title { margin-top: 4px; }
+.tu-pic:empty { display: none; }
+#howto .tu-list { margin: 2px 0 4px; padding-left: 20px; line-height: 1.6; font-size: 15px; color: #fff; }
+.tu-list li { margin: 3px 0; }
+.gx .tu-list b { color: #ffd36b; }
+#howto .tu > .big { flex: none; }

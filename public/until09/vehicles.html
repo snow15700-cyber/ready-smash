@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>네온 출근길 — 버스·오토바이 시안</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1d1a62; overflow: hidden; font-family: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  #game-container { position: fixed; inset: 0; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .bar { position: fixed; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; flex-wrap: wrap; justify-content: center;
+         padding: 8px 10px; border-radius: 16px; background: rgba(30,20,80,0.55); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.18); }
+  .top { top: 10px; } .bottom { bottom: 12px; }
+  .bar button { border: 0; border-radius: 12px; padding: 8px 12px; font: 700 14px inherit; font-family: inherit; color: #fff; background: rgba(255,255,255,0.14); cursor: pointer; }
+  .bar button.sel { background: #ff4fd8; box-shadow: 0 0 12px #ff4fd8; }
+  .bar b { color: #fff; font-size: 14px; align-self: center; padding: 0 4px; }
+  #beat { position: fixed; right: 14px; top: 14px; color: #fff; font: 700 13px monospace; background: rgba(30,20,80,0.55); padding: 6px 10px; border-radius: 10px; }
+</style>
+</head>
+<body>
+<div id="game-container"><canvas id="gameCanvas"></canvas></div>
+<div class="bar top">
+  <b>잘 보이게</b>
+  <button data-fix="0">지금</button><button data-fix="A">A 노랑·주황 몸통</button><button data-fix="B">B 테두리 + 바닥 빛</button><button data-fix="C">C 배경 한 톤 낮춤</button><button data-fix="ABC">A+B+C</button>
+</div>
+<div class="bar bottom">
+  <button data-cam="game">🚗 게임 시점(뒤)</button><button data-cam="side">↗️ 비스듬히</button><button data-cam="ref">🎬 참고 그림처럼(앞 비스듬히)</button><button data-cam="bike">🏍️ 오토바이 가까이</button><button data-cam="spin">🔄 빙글</button>
+</div>
+<div id="labels"></div>
+<style>
+  #labels div { position: fixed; transform: translate(-50%, -100%); color: #fff; font: 800 15px inherit; font-family: inherit; white-space: nowrap;
+    background: rgba(30,20,80,0.7); padding: 4px 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.25); pointer-events: none; }
+</style>
+<script src="js/lib/three.min.js"></script>
+<script>
+/* 차 모델이 쓰는 빛 번짐 도우미 (js/11-effects.js 맨 위와 같음 — 시안 페이지는 11번 파일 전체를 안 불러서) */
+const GLOW_TEX = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.65)');
+    gr.addColorStop(0.6, 'rgba(255,255,255,0.15)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+})();
+const GLOW_MATS = [];   // 고사양 모드에서만 보이는 빛 번짐 재질
+const glowMatCache = {};
+function glowMat(color, opts = {}) {
+    const key = color + '_' + (opts.fog === false ? 'nf' : 'f') + '_' + (opts.opacity || 1);
+    if (glowMatCache[key]) return glowMatCache[key];
+    const m = new THREE.SpriteMaterial({ map: GLOW_TEX, color, transparent: true, opacity: opts.opacity || 1, blending: THREE.AdditiveBlending, depthWrite: false, fog: opts.fog !== false });
+    GLOW_MATS.push(m); glowMatCache[key] = m;
+    return m;
+}
+function glowSprite(color, size, opts) {
+    const s = new THREE.Sprite(glowMat(color, opts)); s.scale.set(size, size, 1); s.userData.isGlow = true; return s;
+}
+
+</script>
+<script src="js/07-car-models.js"></script>
+<script src="js/18-neon-city.js"></script>
+<script src="js/19-curve-road.js"></script>
+<script src="js/20-gaiden-vehicles.js"></script>
+<script>
+/* 3단계 시안 — 주소 ?fix=0|A|B|C|AB|ABC… &cam=game|side|ref|bike|spin (docs/dev/commute/gaiden.md 3-3장)
+   '잘 보이게' 비교: A = 노랑·주황 몸통 · B = 밝은 테두리 + 바닥 주황 빛 · C = 배경 간판 빛 낮춤·빛 줄기 끔.
+   게임 시점에선 실제처럼 여러 거리에 버스·오토바이를 둠. */
+const q = new URLSearchParams(location.search);
+const CAM = q.get('cam') || 'game', FIX = q.get('fix') || '0';
+const canvas = document.getElementById('gameCanvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(CAM === 'game' ? 70 : 45, 1, 0.1, 900);
+function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+const city = buildNeonCity(scene, '3', { calm: FIX.includes('C') });
+
+const LANES = [-9, -3, 3, 9], Z = -14;
+const make = kind => { const v = buildGaidenVehicle(kind, { colors: FIX.includes('A') ? 'warm' : 'neon' }); if (FIX.includes('B')) highlightVehicle(v); return v; };
+// 게임 시점: 여러 거리 / 다른 시점: 한 줄로 나란히
+const layout = CAM === 'game'
+    ? [['bus', 0, -42], ['bike', 2, -24], ['bike', 1, -70], ['bus', 3, -105], ['bus', 1, -150]]
+    : [['bus', 0, Z], ['bike', 1, Z], ['bike', 2, Z - 6]];
+const items = layout.map(([k, lane, z]) => { const v = make(k); v.mesh.position.set(LANES[lane], 0, z); scene.add(v.mesh); return { v }; });
+const me = createCarMesh('roadster', 0xd97706); me.mesh.position.set(CAM === 'game' ? LANES[1] : LANES[3], 0, CAM === 'game' ? 0 : Z); scene.add(me.mesh);
+const tags = [];
+document.querySelectorAll('[data-fix]').forEach(b => { b.classList.toggle('sel', b.dataset.fix === FIX); b.onclick = () => { q.set('fix', b.dataset.fix); location.search = q; }; });
+
+document.querySelectorAll('[data-cam]').forEach(b => { b.classList.toggle('sel', b.dataset.cam === CAM); b.onclick = () => { q.set('cam', b.dataset.cam); location.search = q; }; });
+
+let last = performance.now(), t = 0;
+const v3 = new THREE.Vector3();
+function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
+    city.update(dt, 50, null);
+    // 깜빡이: 왼쪽 2초 → 오른쪽 2초 번갈아, 0.25초마다 깜빡
+    const dir = Math.floor(t / 2) % 2 ? 1 : -1, on = Math.floor(t / 0.25) % 2 === 0;
+    items.forEach(({ v }) => v.setBlink(dir, on));
+    if (CAM === 'game') { camera.position.set(LANES[1] * 0.8, 8, 12); camera.lookAt(camera.position.x, 0, -20); }
+    else if (CAM === 'side') { camera.position.set(20, 9, Z + 22); camera.lookAt(-2, 1.2, Z - 1); }
+    else if (CAM === 'ref') { camera.position.set(-22, 9, Z - 20); camera.lookAt(-1, 1.2, Z); }
+    else if (CAM === 'bike') { camera.position.set(-9, 3.2, Z - 5.5); camera.lookAt(0, 0.9, Z); }
+    else { const a = t * 0.35; camera.position.set(-3 + Math.sin(a) * 26, 9, Z + Math.cos(a) * 26); camera.lookAt(-3, 1.2, Z); }
+    renderer.render(scene, camera);
+    tags.forEach(({ d, obj, h }) => { v3.set(obj.position.x, h, obj.position.z).project(camera); d.style.left = ((v3.x + 1) / 2 * innerWidth) + 'px'; d.style.top = ((1 - v3.y) / 2 * innerHeight) + 'px'; d.style.display = v3.z < 1 ? '' : 'none'; });
+    requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

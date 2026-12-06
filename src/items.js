@@ -27,7 +27,9 @@ export const GACHA_PRICE = { 1: 100, 10: 900 };
 export const PITY = 40; // 40번 안에 전설이 안 나오면 다음은 무조건 전설
 // 뽑기 통은 '일반' 아이템이 들어 있어야 열린다 (고급만 있으면 늘 고급이 나와서, 사용자 확정 2026-11-17).
 // 서버도 같은 규칙(supabase/16_gacha_open.sql). 아이템 목록은 닫혀 있어도 보여 준다
-export const poolOpen = (pool) => ITEMS.some((i) => i.pool === pool && i.grade === 'common');
+export const poolOpen = (pool) => ITEMS.some((i) => i.pool === pool && i.grade === 'common' && i.sale !== false);
+// 뽑기·직접 구매에 들어 있는 것 (sale: false = 아직 안 팖, 서버 on_sale과 같게)
+export const forSale = (it) => it.grade !== 'default' && it.sale !== false;
 
 // 카테고리. 순서대로 옷장 탭에 나온다. ready=false는 아직 아이템이 없음(곧 열림)
 export const CATS = {
@@ -39,7 +41,23 @@ export const CATS = {
   table: { name: '탁구대', pool: 'arena', ready: true },
   bg: { name: '배경', pool: 'arena', ready: true },
   ball: { name: '탁구공', pool: 'arena', ready: true },
+  emote: { name: '감정표현', pool: 'char', ready: true }, // 😀 하나가 아니라 4칸을 고름 (equip.emote = [id|null ×4], emotes.md 2단계)
 };
+
+// 😀 감정표현 (docs/dev/emotes.md). key = src/emotes.js EMOTES의 키(동작 표), no = 엑셀 번호. 이름·등급은 여기 한 곳(emotes.js가 가져다 씀)
+// 캐릭터 뽑기 통에 같이 들어감(5단계, SQL 68 on_sale = true). 직접 구매·조각도 다른 아이템과 같음
+export const EMOTE_SLOTS = 4; // 옷장에서 고르는 칸 수 (사용자 확정 12/3)
+export const EMOTE_LIST = [
+  ['v', 1, '브이', '✌️', 'common'], ['thumb', 2, '엄지 척', '👍', 'common'], ['heart', 3, '머리 위 손 하트', '🫶', 'common'],
+  ['bow', 4, '꾸벅 인사', '🙇', 'common'], ['flex', 5, '1번 자세', '💪', 'common'], ['paddleUp', 6, '탁구채 번쩍', '🏓', 'common'],
+  ['hello', 7, '안녕', '👋', 'common'], ['backThumb', 8, '자신만만', '😎', 'common'], ['gyaru', 24, '갸루피스', '✌️', 'common'],
+  ['muscle', 9, '헬스 포징 3연속', '🏋️', 'rare'], ['dance', 10, '좌우 춤', '💃', 'rare'], ['clap', 11, '박수 + 깡총', '👏', 'rare'],
+  ['spinPaddle', 12, '탁구채 돌리기', '🌀', 'rare'], ['shoulder', 13, '어깨춤', '🎶', 'rare'], ['doze', 14, '꾸벅꾸벅 졸기', '💤', 'rare'],
+  ['twirl', 15, '한 바퀴 돌고 손 쫙', '🙌', 'rare'], ['slump', 16, '땅 치며 아쉬워하기', '😫', 'rare'],
+  ['siu', 17, 'SIUUUUUU', '⚽', 'legend'], ['trophy', 18, '트로피 번쩍', '🏆', 'legend'], ['stage', 19, '폭죽 무대', '🎆', 'legend'],
+  ['charge', 20, '기 모으기', '⚡', 'legend'], ['mvp', 21, 'MVP 단상', '🥇', 'legend'], ['disco', 22, '디스코 킹', '🕺', 'legend'],
+  ['angler', 23, '강태공', '🎣', 'legend'], ['t1', 25, '티~원', '🤫', 'legend'],
+].map(([key, no, name, emo, grade]) => ({ key, no, name, emo, grade }));
 
 // 기본 아이템 (카테고리마다 하나, 장착 안 했을 때 이것)
 export const DEFAULTS = { paddle: 'paddle_red', head: 'head_none', face: 'face_none', body: 'body_none', bg: 'bg_gym', ball: 'ball_white', table: 'table_blue' };
@@ -109,12 +127,25 @@ export const ITEMS = [
   ...BALLS.map((b) => ({ id: 'ball_' + b.id, cat: 'ball', name: b.name, grade: b.grade, ball: b.id, ...(b.sound ? { sound: b.sound } : {}), ...(b.hatch ? { hatch: b.hatch } : {}) })),
   // 탁구대 (경기장 뽑기). table = tables.js의 TABLES id. 방에서는 방장 것이 모두에게 보인다. 공 튀는 소리는 안 바뀜(공이 정함)
   ...TABLES.map((t) => ({ id: 'table_' + t.id, cat: 'table', name: t.grade === 'default' ? '파랑' : t.name, grade: t.grade, table: t.id })),
+  // 감정표현 (캐릭터 뽑기). emote = src/emotes.js EMOTES 키
+  ...EMOTE_LIST.map((e) => ({ id: 'emote_' + e.key, cat: 'emote', name: e.name, grade: e.grade, emote: e.key, no: e.no, emo: e.emo })),
 ];
 for (const it of ITEMS) it.pool = CATS[it.cat].pool;
 export const ITEM = Object.fromEntries(ITEMS.map((it) => [it.id, it]));
 
 // 장착 정보(equip = { paddle: 'paddle_blue', ... })에서 카테고리의 아이템
 export const equipped = (equip, cat) => ITEM[equip?.[cat]] || ITEM[DEFAULTS[cat]];
+// 고른 감정표현 4칸 (equip.emote) → [아이템 id | null] ×4. 남이 보낸 값도 이걸로 걸러 씀(목록에 있는 감정표현만, 같은 것 두 번 X)
+export function emoteSlots(equip) {
+  const raw = Array.isArray(equip?.emote) ? equip.emote : [];
+  const seen = new Set();
+  return Array.from({ length: EMOTE_SLOTS }, (_, i) => {
+    const id = raw[i];
+    if (typeof id !== 'string' || ITEM[id]?.cat !== 'emote' || seen.has(id)) return null;
+    seen.add(id);
+    return id;
+  });
+}
 
 // 캐릭터에 꾸미기 적용 (scene.js의 makeCharacter). 매 프레임 불려도 바뀐 게 없으면 아무것도 안 한다
 export function applyLook(char, equip) {
@@ -1203,7 +1234,7 @@ export function makePaddle(item) {
 let thumbR = null;
 const thumbs = {};
 // 3D 물체 하나를 투명 배경 그림(data URL)으로. lookY/dist: 몸처럼 세로로 긴 것은 가운데·거리를 정해 준다
-function snap(obj, px, lookY, dist) {
+export function snap(obj, px, lookY, dist) { // 감정표현 그림(src/emoteThumb.js)도 씀
   if (!thumbR) {
     const canvas = document.createElement('canvas');
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -1364,6 +1395,7 @@ export function swatch(it) {
   if (it.cat === 'bg') return `<img class="sw img bg" src="${ARENA_IMG}${it.arena}.jpg" alt="" />`;
   const file = thumbFile(it.id);
   if (file) return `<img class="sw img" src="${file}" alt="" />`;
+  if (it.cat === 'emote') return `<span class="sw emote">${it.no}</span>`; // 그림이 없으면 번호 (npm run thumbs로 포즈 그림)
   if (it.cat === 'ball') {
     const src = ballImage(it);
     if (src) return `<img class="sw img" src="${src}" alt="" />`;

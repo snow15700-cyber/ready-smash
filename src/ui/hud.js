@@ -5,7 +5,7 @@ import { tierOf } from '../physics.js';
 import { breakAt } from '../breaks.js';
 import { aiCoins } from './ai.js';
 import { crowdRoar } from './cheer.js';
-import { backToRoom, room, saveResult } from './room.js';
+import { backToRoom, playerNames, room, saveResult } from './room.js';
 import { $, esc, game } from './state.js';
 
 const GRADE_TEXT = { perfect: 'PERFECT!', good: 'GOOD', bad: 'BAD', block: 'BLOCK', miss: 'MISS' };
@@ -13,7 +13,20 @@ let toastTimer = 0;
 
 let lastScore = null; // 점수가 바뀐 쪽 숫자만 통통 튀게
 export const resetScore = () => { lastScore = null; };
-let resultTimer = 0;
+let resultTimer = 0, resultTick = 0, resultUp = 0;
+
+// 방금 받은 코인 (경기 결과 아래 — 경기 끝 결과 화면과 광장 탁구대 자리 판이 같이 씀)
+export function coinsHTML(r) {
+  if (!account.loggedIn) return '<small>로그인하면 경기마다 코인을 모을 수 있어요</small>';
+  const c = r.coins;
+  if (!c && r.noCoins) return ''; // 기록이 안 남는 판 (너무 빨리 끝남 등 — 알림으로 이유를 보여 줌)
+  if (!c) return r.checking ? '<small>상대 결과 확인 중…</small>' : '<small>코인 정산 중…</small>';
+  const line = (list) => list.map((i) => `${esc(i.label).replace(/^☕\s*/, ic('coffee') + ' ')}${i.coins ? ` +${i.coins}` : ''}`).join(' · ');
+  const mis = c.items.filter((i) => i.mission);
+  return `<b><i class="coin-dot"></i> +${c.total} 코인</b><small>${line(c.items.filter((i) => !i.mission))}</small>`
+    + (mis.length ? `<span class="rc-mission">${ic('target')} 미션 달성! ${line(mis)}</span>` : '');
+}
+
 export const hud = {
   score(s, deuce) {
     if (!game) return;
@@ -61,19 +74,30 @@ export const hud = {
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.classList.remove('show'), ms);
   },
-  gameOver(win, score) {
+  // 경기 끝 결과 화면 (emotes.md 4단계): ① 가운데 결과 띠(결과 + 내 정산) + 이긴 사람 도열 → ② upAt초에 띠가 위로 올라가 작고 살짝 투명하게,
+  // 이긴 사람 승리 포즈 (3D는 src/victory.js). dur = 결과 화면 길이(초). upAt = null이면 안 올라감(아무도 포즈가 없을 때). 끝나면 광장으로
+  gameOver(win, score, dur = 2.8, upAt = null) {
     const me = game.mySide;
-    // 가운데 큰 결과 띠 (약 2.6초 뒤 대기실로)
     const el = $('result');
+    hud.hint(''); // 결과 띠 뒤로 '서브 토스' 안내가 비치지 않게
+    $('hud').classList.add('over'); // 결과 화면 동안 위 점수판·랠리 칸 숨김 (점수는 아래 띠에, 승리 포즈 글자가 가려지지 않게)
     el.className = win ? 'win' : 'lose';
+    clearTimeout(resultUp);
+    if (upAt != null) resultUp = setTimeout(() => el.classList.add('up'), upAt * 1000);
     $('result-title').textContent = win ? '🏆 승리!' : '😢 아쉬워요';
     $('result-score').textContent = `${score[me]} : ${score[1 - me]}`;
-    clearTimeout(resultTimer);
-    resultTimer = setTimeout(() => el.classList.add('hidden'), 2700);
+    const r0 = room;
+    const coins = $('result-coins');
+    const showCoins = () => { const h = r0 ? coinsHTML(r0) : ''; if (coins.innerHTML !== h) coins.innerHTML = h; };
+    showCoins();
+    clearTimeout(resultTimer); clearInterval(resultTick);
+    resultTick = setInterval(showCoins, 250); // 정산이 늦게 오면 '정산 중…' → 코인으로 바뀜
+    resultTimer = setTimeout(() => { el.classList.add('hidden'); $('hud').classList.remove('over'); clearInterval(resultTick); }, dur * 1000 - 100);
     if (room) {
       saveResult(room.mode, win, game.stats, game.achSummary(score));
+      room.final = { win, me, score: [score[0], score[1]], names: playerNames() }; // 📜 광장 기록 창 '○○님이 ○○님을 이겼어요' (ui/plaza.js onEnd)
       room.result = win ? `🏆 승리! ${score[me]} : ${score[1 - me]}` : `😢 패배 ${score[me]} : ${score[1 - me]}`;
-      setTimeout(() => { if (room && room.inGame) backToRoom(); }, 2800);
+      setTimeout(() => { if (room && room.inGame) backToRoom(); }, dur * 1000);
     }
   },
 };

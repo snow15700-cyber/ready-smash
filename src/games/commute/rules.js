@@ -1,6 +1,9 @@
 // 🚗 09시 → 탁구 코인 규칙 (docs/dev/commute.md 6장, 사용자 확정 11/29) — 서버 supabase/51_commute_coins.sql과 같게
-export const CM_COURSES = ['morning', 'evening', 'night'];   // 출근길 · 퇴근길 · 소풍길
-export const CM_COURSE_NAME = { morning: '출근길', evening: '퇴근길', night: '소풍길' };
+export const CM_COURSES = ['morning', 'evening', 'night', 'gaiden'];   // 출근길 · 퇴근길 · 소풍길 · 네온 출근길(75, 무한모드만·다른 코스 2개 클리어하면)
+export const CM_COURSE_NAME = { morning: '출근길', evening: '퇴근길', night: '소풍길', gaiden: '네온 출근길' };
+// 75 네온 출근길: 무한모드만 · 출근길·퇴근길·소풍길 중 2개를 클리어해야 시작할 수 있음 — 서버 supabase/75_commute_neon.sql과 같게
+export const cmNeonOpen = (clears) => ['morning', 'evening', 'night'].filter((c) => (clears || []).includes(c)).length >= 2;
+export const cmTopRun = (course, mode, s) => (mode === 'normal' || course === 'gaiden') && s >= 0.1 && s < 60;   // 😭 TOP 10에 들어가는 판
 export const CM_MODES = ['normal', 'endless'];
 export const CM_CARS = ['roadster', 'suv', 'light', 'drift', 'time'];
 export const CM_DAY_MAX = 1000;   // 하루(한국 날짜) 09시 코인 상한
@@ -31,10 +34,13 @@ export function cmRunStat(stat, secs, car) {
 export const cmCleanName = (s) => String(s || '').replace(/[^0-9A-Za-z가-힣]/g, '').slice(0, 10);
 
 // 53 업적 (판 하나에 달린 것은 cmRunAch, 저장 칸으로 보는 것은 cmSaveAch) — 서버 pingpong__cm_ach와 같게
-export const cmRunAch = (secs, mode) => [...(mode === 'endless' && secs >= 120 ? ['cm_endless'] : []), ...(secs < 3 ? ['cm_quit3'] : [])];
+// 75: 네온 출근길 곡 바퀴 — 2바퀴째 163.4초 · 1.3배(4바퀴째) 436.8초
+export const CM_NEON_LAP = 163.4, CM_NEON_MAX = 436.8;
+export const cmRunAch = (secs, mode, course) => [...(mode === 'endless' && secs >= 120 ? ['cm_endless'] : []), ...(secs < 3 ? ['cm_quit3'] : []),
+  ...(course === 'gaiden' && secs >= CM_NEON_LAP ? ['cm_neon_lap'] : []), ...(course === 'gaiden' && secs >= CM_NEON_MAX ? ['cm_neon_max'] : [])];
 export function cmSaveAch(sv) {
   const ok = [];
-  for (const [c, id] of [['morning', 'cm_morning'], ['evening', 'cm_evening'], ['night', 'cm_night']]) if (sv.clears?.includes(c)) ok.push(id);
+  for (const [c, id] of [['morning', 'cm_morning'], ['evening', 'cm_evening'], ['night', 'cm_night'], ['gaiden', 'cm_neon']]) if (sv.clears?.includes(c)) ok.push(id);
   if ((sv.runs || 0) >= 50) ok.push('cm_runs50');
   if (sv.cars.length >= 5) ok.push('cm_cars');
   if (sv.pets.length >= 6) ok.push('cm_pets');

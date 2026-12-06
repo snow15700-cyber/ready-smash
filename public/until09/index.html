@@ -44,6 +44,11 @@
     <link rel="stylesheet" href="css/game.css">
 
     <link rel="stylesheet" href="css/ui-polish.css">
+    <link rel="stylesheet" href="css/glass-ui.css">
+    <script>/* 09시 재디자인: 광장 같은 유리 UI (?ui=0 = 옛 모습, commute/redesign.md) */
+    (function () { if (new URLSearchParams(location.search).get('ui') === '0') return;
+      var h = document.documentElement; h.classList.add('ui-g');
+      try { if (localStorage.getItem('racingHiMode') === '0') h.classList.add('ui-lite'); } catch (e) {} })();</script>
 
 </head>
 <body>
@@ -189,8 +194,8 @@
     <div id="petBubble" class="pet-bubble"><span class="face" id="petBubbleFace">🐶</span><span class="msg"><span class="who" id="petBubbleWho"></span><span id="petBubbleText"></span></span></div>
 
     <!-- 반려동물 입양: 이름 짓기 -->
-    <div id="adoptModal" class="adopt-modal hidden">
-        <div class="adopt-box">
+    <div id="adoptModal" class="adopt-modal gm hidden">
+        <div class="adopt-box gm-box">
             <h3 id="adoptTitle">입양 완료!</h3>
             <p id="adoptText">이름을 지어 주세요</p>
             <input id="adoptName" type="text" maxlength="10" autocomplete="off">
@@ -227,10 +232,10 @@
     </div>
 
     <!-- 4. 결과 화면 -->
-    <div id="endScreen" class="absolute inset-0 flex flex-col items-center justify-start bg-black bg-opacity-90 z-50 hidden overflow-y-auto py-14">
+    <div id="endScreen" class="gm-end absolute inset-0 flex flex-col items-center justify-start bg-black bg-opacity-90 z-50 hidden overflow-y-auto py-14">
         <h1 id="endTitle" class="text-4xl font-black text-white mb-4 text-center drop-shadow-2xl">게임 오버</h1>
 
-        <div class="bg-gray-800 p-6 rounded-2xl text-center shadow-2xl border border-gray-600 w-10/12 max-w-sm mb-4 relative">
+        <div class="gm-box bg-gray-800 p-6 rounded-2xl text-center shadow-2xl border border-gray-600 w-10/12 max-w-sm mb-4 relative">
             <p id="finalCourse" class="text-gray-400 text-sm font-bold mb-1">버틴 시간</p>
             <p id="finalTime" class="text-6xl font-mono font-black text-yellow-400 mb-1 drop-shadow-md">0.0s</p>
             <p id="finalBest" class="text-sm text-gray-300 mb-4">내 최고 기록 0.0s</p>
@@ -244,23 +249,23 @@
         </div>
 
         <!-- 온라인 랭킹 / 명예의 전당 -->
-        <div class="w-10/12 max-w-sm bg-gray-900 rounded-xl p-4 border border-gray-700 mb-2">
+        <div class="gm-box w-10/12 max-w-sm bg-gray-900 rounded-xl p-4 border border-gray-700 mb-2">
             <div id="onlinePanel" class="text-sm"></div>
         </div>
-        <button onclick="openRanking()" class="w-10/12 max-w-sm text-sm text-yellow-300 font-bold py-2 mb-3"><svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg> 전체 랭킹 보기 ›</button>
+        <button onclick="openRanking()" class="gm-link w-10/12 max-w-sm text-sm text-yellow-300 font-bold py-2 mb-3"><svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg> 전체 랭킹 보기 ›</button>
 
         <div class="flex flex-col gap-2 w-10/12 max-w-sm">
-            <button onclick="startRace()" class="w-full py-3 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white font-black rounded-lg shadow-lg flex justify-center items-center gap-1 transition text-lg">
+            <button onclick="startRace()" class="gm-go w-full py-3 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white font-black rounded-lg shadow-lg flex justify-center items-center gap-1 transition text-lg">
                 <svg class="ic" aria-hidden="true"><use href="#i-rotate-ccw"/></svg> 다시 시도하기<kbd class="kbd-hint">Space</kbd>
             </button>
             <button onclick="sendChallenge()" class="sh-kakao w-full py-3 rounded-lg shadow-lg flex justify-center items-center gap-1 text-base">
                 <svg class="ic" aria-hidden="true"><use href="#i-message-circle"/></svg> <span id="challengeBtnText">카톡으로 도전장 보내기</span>
             </button>
             <div class="flex gap-2">
-                <button onclick="shareScreenshot()" class="flex-1 py-3 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-lg shadow-lg flex justify-center items-center gap-1 transition text-sm">
+                <button onclick="shareScreenshot()" class="gm-blue flex-1 py-3 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-lg shadow-lg flex justify-center items-center gap-1 transition text-sm">
                     <svg class="ic" aria-hidden="true"><use href="#i-image-down"/></svg> 기록 카드 저장
                 </button>
-                <button onclick="backToLobby()" class="flex-1 py-3 bg-white hover:bg-gray-200 text-black font-bold rounded-lg shadow-lg transition text-sm">
+                <button onclick="backToLobby()" class="gm-sub flex-1 py-3 bg-white hover:bg-gray-200 text-black font-bold rounded-lg shadow-lg transition text-sm">
                     <svg class="ic" aria-hidden="true"><use href="#i-house"/></svg> 로비로 이동
                 </button>
             </div>
@@ -271,33 +276,34 @@
     <div id="toastMsg" class="toast">메시지</div>
     <!-- 차량 뽑기 무대 -->
     <div id="gachaModal" class="hidden absolute inset-0 z-[85] flex flex-col items-center justify-center px-4 overflow-hidden" style="background: radial-gradient(ellipse at 50% 38%, rgba(30,41,59,0.97) 0%, rgba(2,6,23,0.99) 70%);">
-        <p class="text-yellow-300 font-black tracking-widest text-sm mb-1"><svg class="ic" aria-hidden="true"><use href="#i-dices"/></svg> 차량 뽑기</p>
+        <p class="gm-cap text-yellow-300 font-black tracking-widest text-sm mb-1"><svg class="ic" aria-hidden="true"><use href="#i-dices"/></svg> 차량 뽑기</p>
         <div id="gachaStage" class="relative w-full max-w-sm" style="height: min(44vh, 330px);">
             <div id="gachaRays" class="gacha-rays"></div>
             <div id="gachaBadge" class="gacha-badge hidden">NEW!</div>
         </div>
-        <div class="w-full max-w-sm bg-gray-900 border border-gray-700 rounded-xl px-4 py-3 text-center">
+        <div class="gm-box w-full max-w-sm bg-gray-900 border border-gray-700 rounded-xl px-4 py-3 text-center">
             <p id="gachaName" class="text-2xl font-black text-white">???</p>
             <p id="gachaDesc" class="text-sm text-emerald-300 font-bold mt-1 h-5"></p>
             <p id="gachaMsg" class="text-sm mt-2 min-h-[1.25rem]"></p>
         </div>
         <div id="gachaOwned" class="flex items-center gap-3 mt-3 text-sm text-gray-300 h-5"></div>
-        <button id="gachaOk" onclick="closeGacha()" class="invisible mt-4 w-full max-w-sm py-3 rounded-xl bg-emerald-500 text-black font-black text-lg">확인</button>
+        <button id="gachaOk" onclick="closeGacha()" class="gm-go invisible mt-4 w-full max-w-sm py-3 rounded-xl bg-emerald-500 text-black font-black text-lg">확인</button>
         <canvas id="gachaFx" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5"></canvas>
         <div id="gachaFlash" style="position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:6"></div>
     </div>
 
     <!-- 전체 랭킹 창 -->
-    <div id="rankModal" class="hidden absolute inset-0 z-[80] bg-black bg-opacity-80 flex items-center justify-center px-4" onclick="if(event.target===this)closeRanking()">
-        <div class="w-full max-w-sm bg-gray-900 border border-gray-700 rounded-2xl p-4 flex flex-col" style="max-height:85%">
+    <div id="rankModal" class="gm hidden absolute inset-0 z-[80] bg-black bg-opacity-80 flex items-center justify-center px-4" onclick="if(event.target===this)closeRanking()">
+        <div class="gm-box w-full max-w-sm bg-gray-900 border border-gray-700 rounded-2xl p-4 flex flex-col" style="max-height:85%">
             <div class="flex items-center justify-between mb-3">
                 <h2 class="text-white text-lg font-black"><svg class="ic gold" aria-hidden="true"><use href="#i-trophy"/></svg> 랭킹</h2>
-                <button onclick="closeRanking()" class="text-gray-300 text-2xl leading-none px-2">×</button>
+                <button onclick="closeRanking()" class="gm-x text-gray-300 text-2xl leading-none px-2">×</button>
             </div>
             <div class="flex gap-2 mb-3">
                 <button id="rtab-morning" class="flex-1 py-2 rounded-lg text-sm font-bold bg-gray-800 text-gray-300" onclick="rankCourse='morning';loadRankingTab()">출근길</button>
                 <button id="rtab-evening" class="flex-1 py-2 rounded-lg text-sm font-bold bg-gray-800 text-gray-300" onclick="rankCourse='evening';loadRankingTab()">퇴근길</button>
                 <button id="rtab-night" class="flex-1 py-2 rounded-lg text-sm font-bold bg-emerald-500 text-black" onclick="rankCourse='night';loadRankingTab()">소풍길</button>
+                <button id="rtab-gaiden" class="flex-1 py-2 rounded-lg text-sm font-bold bg-gray-800 text-gray-300 whitespace-nowrap" onclick="rankCourse='gaiden';loadRankingTab()">네온 출근길</button>
             </div>
             <div class="overflow-y-auto min-h-0 flex-1 text-sm">
                 <h3 class="text-yellow-300 font-bold mb-1 flex justify-between"><span><svg class="ic gold" aria-hidden="true"><use href="#i-crown"/></svg> 명예의 전당 <span class="text-xs text-gray-400 font-normal">60초 클리어 · <svg class="ic" aria-hidden="true"><use href="#i-infinity"/></svg> 무한모드 기록 순</span></span><span id="rankFameCount" class="text-xs text-gray-400"></span></h3>
@@ -310,27 +316,27 @@
     </div>
 
     <!-- 업데이트 안내 창 (기존 플레이어에게 한 번만) -->
-    <div id="noticeModal" class="hidden absolute inset-0 z-[95] bg-black bg-opacity-80 flex items-center justify-center px-4">
-        <div class="w-full max-w-sm bg-gray-900 border border-yellow-500 rounded-2xl p-5 text-center">
+    <div id="noticeModal" class="gm hidden absolute inset-0 z-[95] bg-black bg-opacity-80 flex items-center justify-center px-4">
+        <div class="gm-box w-full max-w-sm bg-gray-900 border border-yellow-500 rounded-2xl p-5 text-center">
             <p id="noticeIcon" class="text-4xl mb-2">🎉</p>
             <h2 id="noticeTitle" class="text-yellow-300 text-xl font-black mb-2">정식 버전이 출시됐어요!</h2>
             <p id="noticeBody" class="text-sm text-gray-200 leading-relaxed mb-1"></p>
             <p id="noticeGift" class="text-sm text-gray-200 leading-relaxed mb-4"></p>
-            <button onclick="closeNotice()" class="w-full py-3 rounded-xl bg-yellow-500 text-black font-black text-lg">시작하기</button>
+            <button onclick="closeNotice()" class="gm-go w-full py-3 rounded-xl bg-yellow-500 text-black font-black text-lg">시작하기</button>
         </div>
     </div>
 
     <!-- 업데이트 소식 (지난 패치노트 모음, js/patch-notes.js) -->
-    <div id="newsModal" class="hidden absolute inset-0 z-[85] bg-black bg-opacity-80 flex items-center justify-center px-4" onclick="if(event.target===this)closeUpdates()">
-        <div class="nw-box w-full max-w-sm bg-gray-900 border border-yellow-500 rounded-2xl" role="dialog" aria-label="업데이트 소식">
+    <div id="newsModal" class="gm hidden absolute inset-0 z-[85] bg-black bg-opacity-80 flex items-center justify-center px-4" onclick="if(event.target===this)closeUpdates()">
+        <div class="nw-box gm-box w-full max-w-sm bg-gray-900 border border-yellow-500 rounded-2xl" role="dialog" aria-label="업데이트 소식">
             <div class="nw-top"><b>📜 업데이트 소식</b><button type="button" onclick="closeUpdates()" aria-label="닫기">✕</button></div>
             <div id="newsList" class="nw-list"></div>
         </div>
     </div>
 
     <!-- 이스터에그: 김부장님의 빨간 넥타이 (js/patch-notes.js) -->
-    <div id="tieModal" class="hidden absolute inset-0 z-[96] bg-black bg-opacity-80 flex items-center justify-center px-4">
-        <div class="w-full max-w-sm bg-gray-900 border border-red-500 rounded-2xl p-5 text-center">
+    <div id="tieModal" class="gm hidden absolute inset-0 z-[96] bg-black bg-opacity-80 flex items-center justify-center px-4">
+        <div class="gm-box w-full max-w-sm bg-gray-900 border border-red-500 rounded-2xl p-5 text-center">
             <p class="text-5xl mb-2">👔</p>
             <h2 class="text-red-400 text-lg font-black mb-2">김부장님의 선물</h2>
             <p class="text-base text-gray-100 leading-relaxed mb-2">반려동물들이 김부장님의<br><b class="text-red-400">빨간 넥타이</b>를 메게 됩니다...</p>
@@ -340,15 +346,15 @@
     </div>
 
     <!-- 닉네임 창 -->
-    <div id="nickModal" class="hidden absolute inset-0 z-[90] bg-black bg-opacity-80 flex items-center justify-center px-4">
-        <div class="w-full max-w-sm bg-gray-900 border border-gray-700 rounded-2xl p-5">
+    <div id="nickModal" class="gm hidden absolute inset-0 z-[90] bg-black bg-opacity-80 flex items-center justify-center px-4">
+        <div class="gm-box w-full max-w-sm bg-gray-900 border border-gray-700 rounded-2xl p-5">
             <h2 id="nickTitle" class="text-white text-lg font-black mb-1">닉네임을 정해주세요</h2>
             <p class="text-xs text-gray-400 mb-3">온라인 랭킹에 표시돼요. 2~10자, 한글·영문·숫자. 다른 사람과 겹쳐도 돼요.</p>
             <input id="nickInput" maxlength="10" placeholder="닉네임" class="w-full px-3 py-3 rounded-lg bg-gray-800 border border-gray-600 text-white focus:outline-none focus:border-emerald-400" onkeydown="if(event.key==='Enter')saveNickname()">
             <p id="nickMsg" class="text-xs text-red-300 mt-1 h-4"></p>
             <div class="flex gap-2 mt-2">
-                <button id="nickCancel" onclick="document.getElementById('nickModal').classList.add('hidden')" class="flex-1 py-3 rounded-lg bg-gray-700 text-white font-bold">취소</button>
-                <button onclick="saveNickname()" class="flex-1 py-3 rounded-lg bg-emerald-500 text-black font-black">확인</button>
+                <button id="nickCancel" onclick="document.getElementById('nickModal').classList.add('hidden')" class="gm-sub flex-1 py-3 rounded-lg bg-gray-700 text-white font-bold">취소</button>
+                <button onclick="saveNickname()" class="gm-go flex-1 py-3 rounded-lg bg-emerald-500 text-black font-black">확인</button>
             </div>
         </div>
     </div>
@@ -375,6 +381,11 @@
 <script src="js/12-background-update.js"></script>
 <script src="js/13-lobby-cinema.js"></script>
 <script src="js/14-race-intro.js"></script>
+<script src="js/18-neon-city.js"></script>
+<script src="js/19-curve-road.js"></script>
+<script src="js/20-gaiden-vehicles.js"></script>
+<script src="js/22-gaiden-scenes.js"></script>
+<script src="js/21-gaiden.js"></script>
 <script src="js/late-fx.js"></script>
 <script src="js/15-screenshot.js"></script>
 <script src="js/16-car-preview.js"></script>
@@ -384,5 +395,8 @@
 <script src="js/share.js"></script>
 <script src="js/admin-explore.js"></script>
 <script src="js/debug-fps.js"></script>
+<script src="js/lib/emoji-icons.js"></script>
+<script src="js/23-glass-icons.js"></script>
+<script src="js/24-gl-watch.js"></script>
 </body>
 </html>

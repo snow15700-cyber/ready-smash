@@ -96,6 +96,26 @@ async function sqlCheck() {
   must(json(`public.pingpong_me(${tk})`).status === 'ok', 'me 실패');
   json(`public.pingpong_daily(${tk})`);
   must(json(`public.pingpong_shop(${tk})`).status === 'ok', '상점 목록 실패');
+  // 75 🌃 네온 출근길(gaiden): 다른 코스 2개 클리어해야 시작 · 무한모드만 · 60초 전 판은 TOP 10 · 랭킹 열림
+  {
+    const tn = `'${json(`public.pingpong_signup('점검네온', '1234')`).token}'`;
+    must(json(`public.pingpong_commute_start(${tn}, 'gaiden', 'endless', 'roadster', null)`).status === 'locked', '75: 클리어 없이 네온 출근길이 시작됨');
+    psql(DB, `update public.pingpong_commute_save s set clears = array['morning', 'night'] from public.pingpong_players p where p.id = s.player_id and p.nick = '점검네온';`);
+    must(json(`public.pingpong_commute_start(${tn}, 'gaiden', 'normal', 'roadster', null)`).status === 'bad', '75: 네온 출근길 일반 모드가 시작됨');
+    const st = json(`public.pingpong_commute_start(${tn}, 'gaiden', 'endless', 'roadster', null)`);
+    must(st.status === 'ok' && st.run, '75: 네온 출근길 시작 실패 ' + JSON.stringify(st));
+    psql(DB, `update public.pingpong_commute_runs set started_at = now() - interval '40 seconds' where id = '${st.run}';`);
+    const fi = json(`public.pingpong_commute_finish(${tn}, '${st.run}', 35.4, '{}'::jsonb)`);
+    must(fi.status === 'ok' && fi.coins === 20 && fi.top_new === true && fi.save.best.gaiden === 35.4, '75: 네온 출근길 판 끝 ' + JSON.stringify(fi).slice(0, 300));
+    const bd = json(`public.pingpong_commute_board(${tn}, 'gaiden')`);
+    must(bd.status === 'ok' && bd.top.length === 1 && bd.top[0].me, '75: 네온 출근길 랭킹 ' + JSON.stringify(bd).slice(0, 300));
+    // 75 업적: 170초 버티면 네온 출근(클리어)·한 바퀴 더, 1.3배(436.8초)는 아직
+    const st2 = json(`public.pingpong_commute_start(${tn}, 'gaiden', 'endless', 'roadster', null)`);
+    psql(DB, `update public.pingpong_commute_runs set started_at = now() - interval '175 seconds' where id = '${st2.run}';`);
+    const f2 = json(`public.pingpong_commute_finish(${tn}, '${st2.run}', 170, '{}'::jsonb)`);
+    const ids = (f2.new || []).map((n) => n.id);
+    must(f2.status === 'ok' && ids.includes('cm_neon') && ids.includes('cm_neon_lap') && !ids.includes('cm_neon_max'), '75: 네온 출근길 업적 ' + JSON.stringify(f2.new));
+  }
   // 뽑기용 코인은 운영자처럼 직접 넣는다
   psql(DB, `update public.pingpong_players set coins = 5000 where nick = '점검봇';`);
   const g = json(`public.pingpong_gacha(${tk}, 'char', 10)`);
@@ -108,6 +128,18 @@ async function sqlCheck() {
   const b = json(`public.pingpong_buy(${tk}, 'paddle_gold', 'coins')`);
   must(['ok', 'owned'].includes(b.status), '직접 구매 실패: ' + JSON.stringify(b).slice(0, 200));
   must(json(`public.pingpong_equip(${tk}, 'paddle', 'paddle_gold')`).status === 'ok', '장착 실패');
+  // 67 감정표현 4칸: 안 가진 것 X (68부터 위 뽑기에서 감정표현이 나올 수 있어 먼저 비움)
+  psql(DB, `delete from public.pingpong_inventory v using public.pingpong_players p where v.player_id = p.id and p.nick = '점검봇' and v.item_id like 'emote_%';`);
+  must(psql(DB, `select count(*) from public.pingpong_items where cat = 'emote' and on_sale;`).trim() === '25', '68: 감정표현 25개가 뽑기 통에 안 들어갔어요');
+  // 67 감정표현 4칸: 안 가진 것 X · 가진 것은 칸에 · 같은 것 두 번 X · 다 비우면 equip에서 빠짐
+  must(json(`public.pingpong_equip_emotes(${tk}, array['emote_v', null, null, null])`).status === 'not_owned', '안 가진 감정표현이 장착돼요');
+  psql(DB, `insert into public.pingpong_inventory(player_id, item_id) select id, x from public.pingpong_players, unnest(array['emote_v', 'emote_siu']) x where nick = '점검봇' on conflict do nothing;`);
+  const em = json(`public.pingpong_equip_emotes(${tk}, array[null, 'emote_siu', 'emote_v'])`);
+  must(em.status === 'ok' && JSON.stringify(em.player.equip.emote) === '[null,"emote_siu","emote_v",null]', '감정표현 4칸 저장이 이상해요: ' + JSON.stringify(em).slice(0, 200));
+  must(json(`public.pingpong_equip_emotes(${tk}, array['emote_v', 'emote_v'])`).status === 'bad', '같은 감정표현을 두 칸에 넣을 수 있어요');
+  must(json(`public.pingpong_equip_emotes(${tk}, array['emote_v', null, null, null, null])`).status === 'bad', '감정표현 5칸이 돼요');
+  const em0 = json(`public.pingpong_equip_emotes(${tk}, array[null, null, null, null]::text[])`);
+  must(em0.status === 'ok' && !('emote' in em0.player.equip) && em0.player.equip.paddle === 'paddle_gold', '감정표현을 다 비웠는데 이상해요: ' + JSON.stringify(em0.player?.equip));
   must(json(`public.pingpong_achievements(${tk})`).status === 'ok', '업적 목록 실패');
   json(`public.pingpong_ranking('wins')`);
   json(`public.pingpong_ranking('rally')`);
@@ -548,6 +580,10 @@ async function sqlCheck() {
     const ro = q(`select string_agg(p.proname, ', ') from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.prokind = 'f' and p.provolatile <> 'v' and pg_get_functiondef(p.oid) ~ '__session_player';`);
     must(!ro, `로그인 확인을 하는데 stable/immutable인 함수가 있어요(Supabase에서 늘 오류): ${ro}`);
     must(dex.dex.length === 5 && dex.records.some((r) => r.id === 'dragon' && r.nick === '점검봇' && +r.cm === 95), '도감이 이상해요: ' + JSON.stringify(dex).slice(0, 300));
+    // 69 💬 채팅 숫자 문구: 가장 긴 물고기 = 도감 최고 · 오늘 승패 숫자 · 손님이면 no_session
+    const cme = json(`public.pingpong_chat_me(${tk})`);
+    must(cme.status === 'ok' && cme.fish?.id === 'dragon' && +cme.fish.cm === 95 && cme.fish_n >= 1 && Number.isInteger(cme.w) && typeof cme.eb === 'object', '채팅 숫자(pingpong_chat_me)가 이상해요: ' + JSON.stringify(cme));
+    must(json(`public.pingpong_chat_me('nope')`).status === 'no_session', '채팅 숫자: 없는 열쇠인데 결과가 나와요');
     const wk = json(`public.pingpong_fish_rank('week')`), al = json(`public.pingpong_fish_rank('all')`);
     must(wk[0]?.nick === '점검봇' && +wk[0].value === 95 && wk[0].fish === 'dragon' && al.length === 1, '월척 랭킹이 이상해요: ' + JSON.stringify([wk, al]).slice(0, 300));
     // 29 크기 '최대 없음 + 긴 꼬리': 서버 식 == 화면 식(rules.js cmOf)
@@ -713,7 +749,7 @@ async function browserChecks() {
       // 목록 그림
       const thumbs = new Set(fs.readdirSync(path.join(ROOT, 'src', 'thumbs')).map((f) => f.replace(/\.webp$/, '')));
       for (const it of [...web.items.map((i) => i.id), ...web.defaults]) {
-        if (/^(paddle|body|ball|table)_/.test(it) && !thumbs.has(it)) probs.push(`${it}: 목록 그림 없음 → npm run thumbs`);
+        if (/^(paddle|body|ball|table|emote)_/.test(it) && !thumbs.has(it)) probs.push(`${it}: 목록 그림 없음 → npm run thumbs`);
       }
       for (const it of web.items.filter((i) => i.cat === 'bg')) if (!fs.existsSync(path.join(ROOT, 'public', 'arenas', `${it.arena}.jpg`))) probs.push(`${it.id}: public/arenas/${it.arena}.jpg 없음`);
       must(!probs.length, probs.join('\n'));
@@ -956,7 +992,7 @@ async function browserChecks() {
       });
       must(camPick[0] === 'ground' && camPick[1] === 'closet', '카메라가 건물 앞에 있을 때 클릭이 이상해요: ' + camPick.join(', '));
       // 정해진 채팅: 목록 번호만, 2초에 한 번
-      await b.evaluate(() => { window.__smash.plaza.say('8'); window.__smash.plaza.say('6'); });
+      await b.evaluate(() => { window.__smash.plaza.say('12'); window.__smash.plaza.say('13'); });
       await waitFor(a, (id) => window.__smash.plaza.view.figs.get(id)?.bub.visible, bId, 10000, '상대 머리 위 말풍선');
       must(await b.evaluate(() => document.querySelector('#btn-say').disabled), '말하고 바로 또 말할 수 있어요 (2초에 한 번)');
       // 가게: 랭킹 건물을 클릭 → 걸어가서 랭킹 화면 → 돌아오면 다시 광장

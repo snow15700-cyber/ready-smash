@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>네온 출근길 — 구간 풍경 시안</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1d1a62; overflow: hidden; font-family: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  #game-container { position: fixed; inset: 0; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .bar { position: fixed; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; flex-wrap: wrap; justify-content: center;
+         padding: 8px 10px; border-radius: 16px; background: rgba(30,20,80,0.55); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.18); }
+  .top { top: 10px; } .bottom { bottom: 12px; }
+  .bar button { border: 0; border-radius: 12px; padding: 8px 12px; font: 700 14px inherit; font-family: inherit; color: #fff; background: rgba(255,255,255,0.14); cursor: pointer; }
+  .bar button.sel { background: #ff4fd8; box-shadow: 0 0 12px #ff4fd8; }
+  .bar b { color: #fff; font-size: 14px; align-self: center; padding: 0 4px; }
+  #beat { position: fixed; right: 14px; top: 14px; color: #fff; font: 700 13px monospace; background: rgba(30,20,80,0.55); padding: 6px 10px; border-radius: 10px; }
+</style>
+</head>
+<body>
+<div id="game-container"><canvas id="gameCanvas"></canvas></div>
+<div class="bar top" id="sceneBar"><b>🌃 네온 출근길 — 구간 풍경(F)</b></div>
+<div class="bar bottom">
+  <button data-cam="game">🚗 게임 시점</button><button data-cam="ref">🎬 옆 위에서</button>
+  <button data-e="0.1">🌙 곡 조용</button><button data-e="0.9">🔥 곡 셈</button>
+  <button id="musicBtn">▶ 음악 + 박자</button>
+</div>
+<div id="beat"></div>
+<script src="js/lib/three.min.js"></script>
+<script>
+/* 차 모델이 쓰는 빛 번짐 도우미 (js/11-effects.js 맨 위와 같음 — 시안 페이지는 11번 파일 전체를 안 불러서) */
+const GLOW_TEX = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.65)');
+    gr.addColorStop(0.6, 'rgba(255,255,255,0.15)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+})();
+const GLOW_MATS = [];   // 고사양 모드에서만 보이는 빛 번짐 재질
+const glowMatCache = {};
+function glowMat(color, opts = {}) {
+    const key = color + '_' + (opts.fog === false ? 'nf' : 'f') + '_' + (opts.opacity || 1);
+    if (glowMatCache[key]) return glowMatCache[key];
+    const m = new THREE.SpriteMaterial({ map: GLOW_TEX, color, transparent: true, opacity: opts.opacity || 1, blending: THREE.AdditiveBlending, depthWrite: false, fog: opts.fog !== false });
+    GLOW_MATS.push(m); glowMatCache[key] = m;
+    return m;
+}
+function glowSprite(color, size, opts) {
+    const s = new THREE.Sprite(glowMat(color, opts)); s.scale.set(size, size, 1); s.userData.isGlow = true; return s;
+}
+
+</script>
+<script src="js/07-car-models.js"></script>
+<script src="js/18-neon-city.js"></script>
+<script src="js/19-curve-road.js"></script>
+<script src="js/22-gaiden-scenes.js"></script>
+<script>
+/* 시안 페이지 — 주소 ?scene=city|tunnel|bridge|downtown &cam=game|ref &e=0~1(곡 세기) &beat=숫자(그 박에 멈춤, 스크린샷용) (docs/dev/commute/gaiden.md 3-8장) */
+const q = new URLSearchParams(location.search);
+const SCENE = q.get('scene') || 'tunnel', CAM = q.get('cam') || 'game', E = +(q.get('e') ?? 0.9), FREEZE = q.get('beat');
+const canvas = document.getElementById('gameCanvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(75, 1, 0.1, 600);   // 게임과 같은 거리(600m)
+function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+const city = buildNeonCity(scene, '3', { calm: true, wet: true });
+const sc = buildGaidenScene(SCENE, city);
+scene.add(sc.root);
+if (sc.hideCity) city.deco.visible = false;
+if (sc.fog) { city.fog.color.set(sc.fog.color); city.fog.near = sc.fog.near; city.fog.far = sc.fog.far; }
+city.setEnergy(E);
+
+const LANES = [-9, -3, 3, 9];
+const me = createCarMesh('roadster', 0xd97706); me.mesh.position.set(LANES[1], 0, 0); scene.add(me.mesh);
+const cars = [];
+const MODELS = ['santafe', 'pony', 'sonata', 'grandeur'];
+let spawnT = 0;
+function spawn(z = -220) {
+    let lane = Math.floor(Math.random() * 4); if (lane === 1) lane = 2 + Math.floor(Math.random() * 2);
+    const c = createCarMesh(MODELS[Math.floor(Math.random() * MODELS.length)], 0xe6e8ff);
+    c.mesh.position.set(LANES[lane], 0, z); scene.add(c.mesh); cars.push(c.mesh);
+}
+for (let i = 0; i < 4; i++) spawn(-40 - i * 45);
+
+const audio = new Audio('audio/gaiden.mp3'); audio.loop = true;
+document.getElementById('musicBtn').onclick = (e) => {
+    if (audio.paused) { audio.play(); e.target.textContent = '⏸ 음악 멈춤'; } else { audio.pause(); e.target.textContent = '▶ 음악 + 박자'; }
+};
+const bar = document.getElementById('sceneBar');
+GAIDEN_SCENES.forEach(([k, name]) => { const b = document.createElement('button'); b.textContent = name; b.classList.toggle('sel', k === SCENE); b.onclick = () => { q.set('scene', k); location.search = q; }; bar.appendChild(b); });
+document.querySelectorAll('[data-cam]').forEach(b => { b.classList.toggle('sel', b.dataset.cam === CAM); b.onclick = () => { q.set('cam', b.dataset.cam); location.search = q; }; });
+document.querySelectorAll('[data-e]').forEach(b => { b.classList.toggle('sel', +b.dataset.e === E); b.onclick = () => { q.set('e', b.dataset.e); location.search = q; }; });
+
+const SPEED = 96;
+let last = performance.now(), clockBeat = 0, curveCheck = 0;
+function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const mt = audio.paused ? null : audio.currentTime;
+    clockBeat = FREEZE != null ? +FREEZE : mt != null ? (mt - NEON_BEAT.BEAT0) * NEON_BEAT.BPM / 60 : clockBeat + dt * NEON_BEAT.BPM / 60;
+    const tm = NEON_BEAT.BEAT0 + clockBeat * 60 / NEON_BEAT.BPM;
+    city.update(dt, SPEED, tm);
+    sc.update(SPEED * dt, city.pulse, E, clockBeat);
+    document.getElementById('beat').textContent = `${NEON_BEAT.BPM} BPM · ${Math.floor(clockBeat / 4) + 1}마디 ${Math.floor(((clockBeat % 4) + 4) % 4) + 1}박`;
+    if ((curveCheck -= dt) <= 0) { curveScene(scene); curveCheck = 0.3; }
+    spawnT -= dt; if (spawnT <= 0) { spawn(); spawnT = 0.9; }
+    for (let i = cars.length - 1; i >= 0; i--) { cars[i].position.z += 84 * dt; if (cars[i].position.z > 25) { removeCar(cars[i]); cars.splice(i, 1); } }
+    if (CAM === 'game') { camera.position.set(LANES[1] * 0.8, 6.2, 10.8); camera.lookAt(camera.position.x, 0.4, -30); }
+    else { camera.position.set(48, 34, 44); camera.lookAt(-8, -4, -50); }
+    curveTick(clockBeat, SPEED, NEON_BEAT.BPM, 2, false);
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__scenes = { city, sc, scene, camera, audio };
+</script>
+</body>
+</html>

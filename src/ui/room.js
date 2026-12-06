@@ -202,7 +202,7 @@ function startOnline(mode, players) {
   room.link.send({ k: 'go', mode, players, mid });
   show('hud');
   setGame(new Game(world, {
-    mySide: mine.side, mySlot: mine.slot || 0, mode, hud, names: names(), playerNames: playerNames(), playerTitles: titles(), looks: looks(),
+    mySide: mine.side, mySlot: mine.slot || 0, mode, hud, names: names(), playerNames: playerNames(), playerTitles: titles(), looks: looks(), code: room.code,
     send: {
       toss: (side, t, x, slot) => match.toss(side, t, x, slot),
       swing: (side, t, dir, up, slot) => match.swing(side, t, dir, up, slot),
@@ -231,7 +231,7 @@ function startGuestGame(mode, players, mine, mid) {
   beginRoomGame(players, mode, mine, mid);
   show('hud');
   setGame(new Game(world, {
-    mySide: mine.side, mySlot: mine.slot || 0, mode, hud, names: names(), playerNames: playerNames(), playerTitles: titles(), looks: looks(), authority: false,
+    mySide: mine.side, mySlot: mine.slot || 0, mode, hud, names: names(), playerNames: playerNames(), playerTitles: titles(), looks: looks(), code: room.code, authority: false,
     send: {
       toss: (s, t, x) => room && room.link.send({ k: 'in', kind: 'toss', t, x, from: myId }),
       swing: (s, t, dir, up) => room && room.link.send({ k: 'in', kind: 'swing', t, dir, up, from: myId }),
@@ -305,10 +305,13 @@ export async function saveResult(mode, win, stats, achStats) {
       const rp = await matchPeople(mid);
       if (rp.status === 'ok') gotAch(rp);
     } else runAchCheck();
-  } else if (r.status === 'too_fast') hud.toast('너무 빨리 끝난 경기라 기록·코인이 남지 않아요', 2600);
-  else if (r.status === 'stale') hud.toast('다른 경기에 들어가서 이 경기 기록은 남지 않았어요', 2600);
-  else if (r.status === 'no_match') hud.toast('이번 경기는 서버에 등록되지 않아 기록이 남지 않았어요', 2600);
-  else if (r.status !== 'done') hud.toast('전적을 저장하지 못했어요 (인터넷 연결 확인)', 2600);
+  } else {
+    if (r0) { r0.noCoins = true; roomHooks.onResult?.(r0); }
+    if (r.status === 'too_fast') hud.toast('너무 빨리 끝난 경기라 기록·코인이 남지 않아요', 2600);
+    else if (r.status === 'stale') hud.toast('다른 경기에 들어가서 이 경기 기록은 남지 않았어요', 2600);
+    else if (r.status === 'no_match') hud.toast('이번 경기는 서버에 등록되지 않아 기록이 남지 않았어요', 2600);
+    else if (r.status !== 'done') hud.toast('전적을 저장하지 못했어요 (인터넷 연결 확인)', 2600);
+  }
 }
 
 // 1v1 상대 (나 말고 다른 한 사람)

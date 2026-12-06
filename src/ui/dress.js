@@ -1,7 +1,7 @@
 import { ic } from '../icons.js';
-import { account, buyItem, equipItem, gacha, loadShop, myEquip, testCoins } from '../account.js';
+import { account, buyItem, equipEmotes, equipItem, gacha, loadShop, myEquip, testCoins, testEmotes } from '../account.js';
 import { initAudio, playHit, playTable, playUI } from '../audio.js';
-import { CATS, GACHA_PRICE, GRADES, ITEM, ITEMS, PITY, POOLS, equipped, poolOpen, swatch } from '../items.js';
+import { CATS, EMOTE_SLOTS, GACHA_PRICE, GRADES, ITEM, ITEMS, PITY, POOLS, emoteSlots, equipped, forSale, poolOpen, swatch } from '../items.js';
 import { ONLINE } from '../net.js';
 import { hud } from './hud.js';
 import { closeWindow, show } from './screen.js';
@@ -23,6 +23,7 @@ let selId = null; // 고른(입어 보는) 아이템. null이면 지금 장착�
 let shopBusy = false;
 let sureId = null; // '정말 살까요?' 확인 중인 버튼
 let sureTimer = 0;
+let pickSlot = -1; // 😀 감정표현: 바꿀 칸으로 고른 칸 (0~3, -1 = 안 고름)
 const gradeName = (g) => (g === 'default' ? '기본' : GRADES[g].name);
 const owns = (id) => ITEM[id]?.grade === 'default' || !!account.shop?.owned.has(id);
 export const SHOP_MSG = {
@@ -33,9 +34,10 @@ export const SHOP_MSG = {
   closed: '이 뽑기는 잠시 닫혀 있어요',
   owned: '이미 가지고 있어요',
   not_owned: '가지고 있지 않은 아이템이에요',
+  bad: '저장하지 못했어요. 다시 해 보세요',
   no_session: '로그인이 풀렸어요. 다시 로그인해 주세요',
 };
-const CAT_ICON = { paddle: ic('paddle'), head: ic('hat'), face: ic('smile'), body: ic('shirt'), trail: ic('trail'), table: ic('table'), bg: ic('image'), ball: ic('ball') };
+const CAT_ICON = { paddle: ic('paddle'), head: ic('hat'), face: ic('smile'), body: ic('shirt'), trail: ic('trail'), table: ic('table'), bg: ic('image'), ball: ic('ball'), emote: ic('hand') };
 
 function needLogin() {
   if (account.loggedIn) return false;
@@ -48,15 +50,23 @@ export const setMsg = (html, ok = false) => { $('dress-msg').innerHTML = html; $
 // 아이템 고르기 = 캐릭터에 입혀 보기
 function select(id) {
   selId = id;
+  // 😀 감정표현: 내 캐릭터가 앞을 보고 그 동작을 한 번 해 봄 (고를 때마다 처음부터). 전설은 카메라를 조금 멀리
+  const emo = id ? ITEM[id].cat === 'emote' : dressTab === 'closet' && closetCat === 'emote';
+  if (emo) {
+    const it = id && ITEM[id];
+    setPreview({ look: myEquip(), cam: it?.grade === 'legend' ? 'emoteFar' : 'emote', emote: it ? { id: it.emote, at: performance.now() } : null });
+    return;
+  }
   // 얼굴을 고르는 중이면 카메라가 앞으로 돌아가 얼굴을 비춘다 (사용자 확정, main.js의 PV_FRONT)
   const front = id ? ITEM[id].cat === 'face' : dressTab === 'closet' && closetCat === 'face';
   setPreview({ look: id ? { ...myEquip(), [ITEM[id].cat]: id } : myEquip(), front });
 }
 
-export async function openDress(tab) {
+export async function openDress(tab, cat = null) { // cat: 옷장 칩 (광장 말하기 → '옷장에서 고르기'는 'emote')
   if (needLogin()) return;
   playUI('click');
   dressTab = tab;
+  if (cat && CATS[cat]) { closetCat = cat; pickSlot = -1; }
   sureId = null;
   select(null);
   $('gacha-result').innerHTML = '';
@@ -85,15 +95,16 @@ export function renderDress() {
   $('pane-title').classList.toggle('hidden', !tt);
   $('cat-chips').classList.toggle('hidden', g || tt);
   $('item-grid').classList.toggle('hidden', g || tt);
+  $('emote-slots').classList.toggle('hidden', g || tt || closetCat !== 'emote');
   if (tt) { renderTitles(); $('spot').classList.add('hidden'); if (!account.ach) runAchCheck(); return; }
   if (g) renderGacha();
-  else { renderChips(); renderGrid(); }
+  else { renderChips(); renderGrid(); if (closetCat === 'emote') renderSlots(); }
   renderSpot();
 }
 
 // 카테고리 칩: 첫 줄 = 캐릭터(탁구채·몸·머리·궤적), 둘째 줄 = 경기장(배경·탁구공·탁구대) (사용자 확정)
 // 아이템이 아직 없는 카테고리는 흐리게 잠금 (글자 '곧'은 안 씀)
-const CHIP_ROWS = [['paddle', 'head', 'face', 'body', 'trail'], ['bg', 'ball', 'table']];
+const CHIP_ROWS = [['paddle', 'head', 'face', 'body', 'trail'], ['bg', 'ball', 'table', 'emote']]; // 감정표현은 둘째 줄 끝 (첫 줄은 5개로 꽉 참)
 function renderChips() {
   const has = (cat) => ITEMS.some((i) => i.cat === cat);
   $('cat-chips').innerHTML = CHIP_ROWS.map((row) => '<div class="chip-row">' + row.map((cat) => {
@@ -104,6 +115,7 @@ function renderChips() {
 
 // 아이템 카드: 가진 것 먼저(없는 건 🔒 흐리게). 없는 건 '크게 보기' 카드에서 사기
 function renderGrid() {
+  if (closetCat === 'emote') { renderEmoteGrid(); return; }
   const on = equipped(myEquip(), closetCat)?.id;
   const list = ITEMS.filter((i) => i.cat === closetCat).sort((a, b) => (owns(b.id) - owns(a.id)) || (a.grade === 'default' ? -1 : b.grade === 'default' ? 1 : 0));
   $('item-grid').innerHTML = list.length ? list.map((it) => {
@@ -112,6 +124,56 @@ function renderGrid() {
     const corner = it.id === on ? `<span class="corner on">${ic('check')}</span>` : have ? '' : `<span class="corner">${ic('lock')}</span>`;
     return `<li class="${cls}" data-id="${it.id}">${corner}${swatch(it)}<span class="nm">${esc(it.name)}</span><i class="bar"></i></li>`;
   }).join('') : '<li class="empty-msg">곧 열려요!</li>';
+}
+
+// 😀 감정표현 (emotes.md 2단계): 위에 고른 4칸, 아래에 감정표현 카드(칸에 든 것은 칸 번호). 일반 → 고급 → 전설 순
+function renderEmoteGrid() {
+  const slots = emoteSlots(myEquip());
+  const list = ITEMS.filter((i) => i.cat === 'emote').sort((a, b) => (owns(b.id) - owns(a.id)) || (gOrder[a.grade] - gOrder[b.grade]) || (a.no - b.no));
+  $('item-grid').innerHTML = list.map((it) => {
+    const have = owns(it.id), n = slots.indexOf(it.id);
+    const cls = ['card', `g-${it.grade}`, n >= 0 ? 'on' : '', it.id === selId ? 'sel' : '', have ? '' : 'locked'].join(' ');
+    const corner = n >= 0 ? `<span class="corner on num">${n + 1}</span>` : have ? '' : `<span class="corner">${ic('lock')}</span>`;
+    return `<li class="${cls}" data-id="${it.id}">${corner}${swatch(it)}<span class="nm">${esc(it.name)}</span><i class="bar"></i></li>`;
+  }).join('');
+}
+const gOrder = { common: 0, rare: 1, legend: 2 };
+function renderSlots() {
+  const slots = emoteSlots(myEquip());
+  $('emote-slots').innerHTML = `<div class="es-head">${ic('hand')} 내 감정표현 <small>광장·승리 포즈에 쓸 ${EMOTE_SLOTS}개</small></div><div class="es-row">`
+    + slots.map((id, i) => {
+      const it = id && ITEM[id];
+      const cls = ['es-slot', it ? `g-${it.grade}` : 'empty', pickSlot === i ? 'pick' : '', it && it.id === selId ? 'sel' : ''].join(' ');
+      return `<button class="${cls}" data-slot="${i}"><span class="es-n">${i + 1}</span>${it ? swatch(it) + `<span class="nm">${esc(it.name)}</span><i class="es-x" data-rm="${i}" title="빼기">${ic('x')}</i>` : '<span class="nm">빈칸</span>'}</button>`;
+    }).join('') + '</div>'
+    + (ONLINE ? '' : '<button id="btn-test-emotes" class="small">🧪 감정표현 모두 받기 (이 브라우저에서만)</button>');
+}
+// 4칸 저장 (서버 67_emotes.sql). 고른 감정표현 미리 보기는 그대로 둠
+async function saveSlots(slots, msg) {
+  shopBusy = true;
+  renderSpot();
+  const r = await equipEmotes(slots);
+  shopBusy = false;
+  pickSlot = -1;
+  if (r.status === 'ok') { playUI('click'); setMsg(msg, true); } else setMsg(SHOP_MSG[r.status] || SHOP_MSG.error);
+  renderDress();
+}
+// 감정표현 카드를 누름: 미리 보기 + 가진 것이면 칸에 넣기(고른 칸 → 없으면 첫 빈칸)
+function emoteCard(it) {
+  select(it.id);
+  const slots = emoteSlots(myEquip()), n = slots.indexOf(it.id);
+  if (!owns(it.id)) { setMsg('🔒 아직 없어요. 왼쪽 카드에서 바로 사거나 캐릭터 뽑기로 얻을 수 있어요'); pickSlot = -1; renderDress(); return; }
+  if (n >= 0 && pickSlot < 0) { setMsg(`${n + 1}번 칸에 들어 있어요`); renderDress(); return; }
+  putEmote(it, pickSlot);
+}
+function putEmote(it, at = -1) {
+  const slots = emoteSlots(myEquip()), n = slots.indexOf(it.id);
+  const to = at >= 0 ? at : slots.indexOf(null);
+  if (to < 0) { setMsg('칸이 꽉 찼어요 · 바꿀 칸을 먼저 누른 뒤 골라 주세요'); renderDress(); $('emote-slots').querySelector('.es-row')?.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }], { duration: 300 }); return; }
+  if (n === to) { pickSlot = -1; renderDress(); return; }
+  if (n >= 0) slots[n] = slots[to]; // 다른 칸에 있던 것이면 자리 바꾸기
+  slots[to] = it.id;
+  saveSlots(slots, `✔ ${esc(it.name)} → ${to + 1}번 칸`);
 }
 
 // 이 아이템이 들어 있는 세트 안내 (src/sets.js): 머리 + 몸 = 세트, 세 번째까지 = 완전 세트. 입고 있는 건 ✓
@@ -131,6 +193,7 @@ function renderSpot() {
   const spot = $('spot');
   spot.classList.toggle('hidden', !it);
   if (!it) return;
+  if (it.cat === 'emote') { renderEmoteSpot(it); return; }
   const have = owns(it.id);
   const isOn = equipped(myEquip(), it.cat)?.id === it.id;
   spot.className = `spot g-${it.grade}`;
@@ -146,17 +209,36 @@ function renderSpot() {
   let acts = '';
   if (isOn) acts += `<span class="pill">${ic('check')} 장착 중</span>`;
   else if (have) acts += `<button class="small primary" data-act="equip" ${shopBusy ? 'disabled' : ''}>장착하기</button>`;
-  else if (it.grade !== 'default') {
-    const p = account.player || {};
-    const g = GRADES[it.grade];
-    const b = (pay, label, cost, has) => {
-      const key = `${it.id}/${pay}`;
-      const sure = sureId === key;
-      return `<button class="small${pay === 'coins' ? ' primary' : ''}${sure ? ' sure' : ''}" data-buy="${it.id}" data-pay="${pay}" ${has < cost || shopBusy ? 'disabled' : ''}>${sure ? '정말 살까요?' : `${label} ${cost.toLocaleString()}`}</button>`;
-    };
-    acts += b('coins', '<i class="coin-dot"></i>', g.buy, p.coins ?? 0) + b('pieces', ic('puzzle'), g.pieces, p.pieces ?? 0);
-  }
+  else acts += buyButtons(it);
   if (it.cat === 'paddle' || it.cat === 'ball') acts += '<button class="small" data-act="sound" title="소리 들어 보기">' + ic('volume') + '</button>';
+  $('spot-acts').innerHTML = acts;
+}
+
+// 사기 단추 2개(코인 · 조각). 한 번 더 눌러야 삼('정말 살까요?')
+function buyButtons(it) {
+  if (it.grade === 'default') return '';
+  const p = account.player || {};
+  const g = GRADES[it.grade];
+  const b = (pay, label, cost, has) => {
+    const sure = sureId === `${it.id}/${pay}`;
+    return `<button class="small${pay === 'coins' ? ' primary' : ''}${sure ? ' sure' : ''}" data-buy="${it.id}" data-pay="${pay}" ${has < cost || shopBusy ? 'disabled' : ''}>${sure ? '정말 살까요?' : `${label} ${cost.toLocaleString()}`}</button>`;
+  };
+  return b('coins', '<i class="coin-dot"></i>', g.buy, p.coins ?? 0) + b('pieces', ic('puzzle'), g.pieces, p.pieces ?? 0);
+}
+
+// 감정표현 크게 보기: 다시 보기 · 칸에 넣기 / 빼기 · (없으면) 사기
+function renderEmoteSpot(it) {
+  const have = owns(it.id), n = emoteSlots(myEquip()).indexOf(it.id);
+  $('spot').className = `spot g-${it.grade}`;
+  $('spot-pic').innerHTML = swatch(it).replace('class="sw', 'class="sw big');
+  $('spot-grade').textContent = gradeName(it.grade);
+  $('spot-name').textContent = it.name;
+  $('spot-desc').innerHTML = (n >= 0 ? `${n + 1}번 칸에 들어 있어요` : have ? '가지고 있어요' : '해 보는 중 · 아직 없어요')
+    + (it.grade !== 'common' ? ` · ${ic('volume')} 효과음` : '') + (it.grade === 'legend' ? ` · ${ic('sparkle')} 배경 효과` : '');
+  let acts = `<button class="small" data-act="replay">${ic('play')} 다시 보기</button>`;
+  if (n >= 0) acts += `<button class="small" data-act="unslot" ${shopBusy ? 'disabled' : ''}>칸에서 빼기</button>`;
+  else if (have) acts += `<button class="small primary" data-act="slot" ${shopBusy ? 'disabled' : ''}>${pickSlot >= 0 ? `${pickSlot + 1}번 칸에 넣기` : '칸에 넣기'}</button>`;
+  else acts += buyButtons(it);
   $('spot-acts').innerHTML = acts;
 }
 
@@ -164,7 +246,7 @@ function renderSpot() {
 function renderGacha() {
   for (const t of ['char', 'arena']) $(`shop-tab-${t}`).classList.toggle('on', shopTab === t);
   const pool = shopTab;
-  const items = ITEMS.filter((i) => i.pool === pool && i.grade !== 'default');
+  const items = ITEMS.filter((i) => i.pool === pool && forSale(i));
   const coins = account.player?.coins ?? 0;
   const ready = !!account.shop;
   const head = `<b>${ic(pool === 'char' ? 'shirt' : 'image')} ${POOLS[pool].name}</b><span class="g-cats">${POOLS[pool].desc}</span>`;
@@ -202,7 +284,7 @@ function renderGacha() {
 let lastPull = null;
 const pullPool = () => shopTab;
 function gachaPity(pool) {
-  const hasLegend = ITEMS.some((i) => i.pool === pool && i.grade === 'legend');
+  const hasLegend = ITEMS.some((i) => i.pool === pool && i.grade === 'legend' && forSale(i));
   return hasLegend ? { used: account.shop?.pity[pool] ?? 0, max: PITY } : null;
 }
 async function doGacha(count) {
@@ -293,7 +375,7 @@ async function doBuy(id, pay) {
   if (r.status === 'ok') {
     runAchCheck(900);
     playUI(ITEM[id].grade === 'common' ? 'card' : ITEM[id].grade);
-    setMsg(`🎉 ${esc(ITEM[id].name)}을(를) 얻었어요! '장착하기'를 누르면 바로 써요`, true);
+    setMsg(`🎉 ${esc(ITEM[id].name)}을(를) 얻었어요! ${ITEM[id].cat === 'emote' ? "'칸에 넣기'를 누르면 광장·승리 포즈에 써요" : "'장착하기'를 누르면 바로 써요"}`, true);
   } else setMsg(SHOP_MSG[r.status] || SHOP_MSG.error);
   renderDress();
 }
@@ -337,6 +419,7 @@ $('item-grid').addEventListener('click', (e) => {
   const it = ITEM[li.dataset.id];
   playUI('click');
   sureId = null;
+  if (dressTab === 'closet' && it.cat === 'emote') { emoteCard(it); return; }
   // 옷장: 가진 것을 누르면 바로 장착. 나머지는 입어 보기
   if (dressTab === 'closet' && owns(it.id) && equipped(myEquip(), it.cat).id !== it.id) { doEquip(it); return; }
   select(it.id);
@@ -362,12 +445,32 @@ $('spot-acts').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || b.disabled) return;
   const it = selId ? ITEM[selId] : equipped(myEquip(), closetCat);
+  if (b.dataset.act === 'replay') { playUI('click'); select(it.id); return; }
+  if (b.dataset.act === 'slot') { putEmote(it, pickSlot); return; }
+  if (b.dataset.act === 'unslot') { const sl = emoteSlots(myEquip()); sl[sl.indexOf(it.id)] = null; saveSlots(sl, `${esc(it.name)}을(를) 칸에서 뺐어요`); return; }
   if (b.dataset.buy) doBuy(b.dataset.buy, b.dataset.pay);
   else if (b.dataset.act === 'equip') { playUI('click'); doEquip(it); }
   else if (b.dataset.act === 'sound' && it.cat === 'ball') { initAudio(); playTable(4.5, null, null, it.sound || null); } // 탁구공: 튀는 소리
   else if (b.dataset.act === 'sound') { initAudio(); playHit('perfect', null, null, it.sound || null); world.hitFx(world.team[0][0], null, 'perfect'); }
 });
 
+// 😀 감정표현 칸: 누르면 '이 칸을 바꿀게요'(다시 누르면 취소) + 든 감정표현 미리 보기 · × = 빼기
+$('emote-slots').addEventListener('click', async (e) => {
+  if (e.target.closest('#btn-test-emotes')) { playUI('coin'); await testEmotes(); setMsg('🧪 감정표현을 모두 받았어요 (이 브라우저에서만)', true); renderDress(); return; }
+  const b = e.target.closest('[data-slot]');
+  if (!b || shopBusy) return;
+  const i = +b.dataset.slot, slots = emoteSlots(myEquip());
+  const rm = e.target.closest('[data-rm]');
+  if (rm && slots[i]) { const name = ITEM[slots[i]].name; slots[i] = null; saveSlots(slots, `${esc(name)}을(를) 칸에서 뺐어요`); return; }
+  playUI('click');
+  // 감정표현을 고른 채로 칸을 누르면 그 칸에 넣음 (아직 칸에 없는 가진 것)
+  const it = selId && ITEM[selId];
+  if (it?.cat === 'emote' && owns(it.id) && !slots.includes(it.id) && pickSlot < 0) { putEmote(it, i); return; }
+  pickSlot = pickSlot === i ? -1 : i;
+  if (pickSlot >= 0 && slots[i]) select(slots[i]);
+  setMsg(pickSlot >= 0 ? `${i + 1}번 칸에 넣을 감정표현을 아래에서 골라 주세요` : '');
+  renderDress();
+});
 $('btn-closet').addEventListener('click', () => openDress('closet'));
 $('btn-dress-back').addEventListener('click', () => { playUI('click'); closeWindow(); });
 $('btn-gacha-1').addEventListener('click', () => doGacha(1));

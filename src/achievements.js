@@ -125,6 +125,10 @@ export const ACHS = [
   A('cm_cars', 'commute', '차고 완성', '카푸어', '차 5대 모두 모으기', 2, L),
   A('cm_pets', 'commute', '동물 농장', '동물 농장 사장', '반려동물 6마리 모두 입양', 3, L),
   A('cm_quit3', 'commute', '입사 3초 퇴사', '빛보다 빠른 퇴사', '3초 안에 부딪혀 끝나기', 1, L),
+  // 🌃 네온 출근길 (supabase/75_commute_neon.sql, 사용자 확정 12/6)
+  A('cm_neon', 'commute', '네온 출근', '네온앤비욘', '네온 출근길 60초 버티기', 1, L),
+  A('cm_neon_lap', 'commute', '한 바퀴 더', '서비스 10분 넣어드렸습니다', '네온 출근길에서 곡이 한 바퀴 돌 때까지 버티기 (약 2분 44초)', 2, L),
+  A('cm_neon_max', 'commute', '네온 질주왕', '김부장.exe', '네온 출근길에서 곡 1.3배 구간까지 버티기 (약 7분 17초)', 3, L),
   // 🤝 다 같이 목표 (supabase/59_team_goal.sql, accounts.md 8-2) — 코인 대신 무료 뽑기, 칭호는 금빛 반짝(GOLD_TITLES)
   A('dreamteam', 'event', '다 같이 목표', '드림팀', '🤝 다 같이 목표를 채운 주에 물고기 1마리나 09시 1판(10초 넘게)', 3, { ...L, gift: '무료 뽑기 30' }),
 ];

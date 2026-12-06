@@ -321,6 +321,8 @@ registerAddon({
   state: myState,
   clean,
   face: (p) => (p.pr?.s != null ? SEATS[p.pr.s].yaw : null),
+  // 😀 감정표현 못 함 (emotes.md): 음식을 들었거나 앉아 있으면. p = 다른 사람(없으면 나)
+  noEmote: (p) => { const v = p ? p.pr : me; return v?.h ? '음식을 들고 있으면 감정표현을 할 수 없어요' : v?.s != null ? '앉아 있을 때는 감정표현을 할 수 없어요' : null; },
   spots: {
     truck: () => plazaApi.walkNear(TRUCK_FRONT, openTruck),
     vending: useVending,

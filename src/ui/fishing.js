@@ -11,26 +11,26 @@ import { activeBubbles, CATCH, dryCorner, GENRE_LABEL, LEGEND_PADDLES, standGenr
 import { makeBobber, makeBubbleFx, makeLine, makeRod, makeSplashes, seaHeight } from '../games/fishing/world.js';
 import { PIER, STAIRS, stairAt } from '../campusLayout.js';
 import { addon, plazaApi, registerAddon } from './plazaAddons.js';
+import { noteCatch } from './plazaChat.js';
+import { logNews } from './plazaLog.js';
 import { easeInOut, orbitBlend } from '../plaza.js';
 import { hud as toastHud } from './hud.js';
 import { curScreen } from './screen.js';
 import { renderMe } from './login.js';
-import { $, IS_MOBILE, esc, world } from './state.js';
+import { $, IS_MOBILE, myNick, world } from './state.js';
 import { paintSoundBtns } from './soundBtn.js';
 import { setVolLevel, volume } from '../volume.js';
 import { initAudio, playUI } from '../audio.js';
 import { watchIcons } from '../emojiIcons.js';
 
 const OTHERS_OP = 0.35; // 낚시하는 동안 다른 사람 반투명 (사용자 확정)
-const CHAT_KEEP = 6, CHAT_LIFE = 14; // 화면 옆 채팅: 최근 6줄, 14초
 const BLEND_IN = 1.5, BLEND_OUT = 1.2; // 광장 카메라 ↔ 낚시 카메라 넘어가는 시간(초) — 랭킹·꾸미기 창처럼 카메라가 따라감
 const camFrom = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 55, yaw: Math.PI, t: 1 };
 const camTo = new THREE.Vector3();
 let F = null, mod = null, dexMod = null, loading = false, on = false, lastT = 0, hiddenAt = 0;
 const me = { b: null }; // 다른 사람에게 보낼 내 찌 자리
-const chat = [];
 
-// ── 화면: 버튼 · 낚시 화면(2D 캔버스) · 그만하기 · 도감 · 화면 옆 채팅
+// ── 화면: 버튼 · 낚시 화면(2D 캔버스) · 그만하기 · 도감 · 채팅은 광장 기록 창(왼쪽 아래, ui/plazaLog.js)
 const root = Object.assign(document.createElement('div'), { id: 'fish-ui', className: 'fish-ui' });
 root.innerHTML = `
   <button id="fish-start" class="fish-start hidden" type="button">🎣 낚시하기</button>
@@ -43,33 +43,29 @@ root.innerHTML = `
     <button id="fish-sync" type="button" title="박자 맞추기">🎵</button>
     <button id="fish-dex" type="button">📖 도감</button>
     <button id="fish-stop" type="button">그만하기</button>
-  </div>
-  <div id="fish-chat" data-emoji class="fish-chat hidden"></div>`;
+  </div>`;
 ($('lobby') || document.body).appendChild(root);
 paintSoundBtns(); // 🔊 단추 그림 (soundBtn.js)
 const hudCv = $('fish-hud'), hg = hudCv.getContext('2d');
 const css = document.createElement('style');
 css.textContent = `
 #fish-ui.fish-ui { position: fixed; inset: 0; pointer-events: none !important; z-index: 6; background: none; padding: 0; margin: 0; } /* 덮개는 클릭을 그대로 아래(광장)로 */
-#fish-ui .fish-hud, #fish-ui .fish-chat, #fish-ui .fish-chat div { pointer-events: none !important; }
+#fish-ui .fish-hud { pointer-events: none !important; }
 .fish-ui button { pointer-events: auto; font-family: var(--font-ui, 'Pretendard Variable', system-ui, sans-serif); cursor: pointer; border: 0; }
 .fish-start { position: absolute; left: 50%; bottom: 122px; transform: translateX(-50%); height: 54px; padding: 0 28px; border-radius: 999px; font-weight: 800; font-size: 19px; color: #fff; background: linear-gradient(180deg, #2ea3e6, #1b6fb8); box-shadow: 0 8px 22px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.3); animation: fishPop .9s ease-in-out infinite alternate; }
 .fish-start:disabled { background: linear-gradient(180deg, #8a93a3, #5d6574); animation: none; cursor: default; font-size: 16px; }
 @keyframes fishPop { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.05); } }
 @keyframes fishFade { from { opacity: 0; } to { opacity: 1; } }
-.fish-hud, .fish-bar, .fish-chat { animation: fishFade .8s ease .7s both; } /* 카메라가 내려앉는 동안 낚시 글자가 천천히 나타남 */
+.fish-hud, .fish-bar { animation: fishFade .8s ease .7s both; } /* 카메라가 내려앉는 동안 낚시 글자가 천천히 나타남 */
 .fish-hud { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; } /* 100vh는 휴대폰 주소창까지 넣은 높이라 아래가 잘림 → 보이는 화면에 맞춤 */
 .fish-bar { position: absolute; right: 16px; top: 14px; display: flex; gap: 8px; }
 .fish-bar button { height: 40px; padding: 0 16px; border-radius: 999px; font-weight: 700; font-size: 15px; color: #fff; background: rgba(15,25,50,.55); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); backdrop-filter: blur(8px); }
 .fish-bar #fish-stop { background: rgba(224,51,60,.85); }
 .fish-genre { position: absolute; left: 16px; top: 12px; height: 32px; padding: 0 14px; display: flex; align-items: center; border-radius: 999px; font: 800 14px var(--font-ui, system-ui); color: #fff; background: rgba(15,25,50,.55); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); backdrop-filter: blur(8px); pointer-events: none; animation: fishFade .8s ease .7s both; } /* 13-3 ⑤ 이 자리 장르 — 밑에 '잡은 물고기 n마리'(hud.js, y 52)가 있어서 그 위에 (휴대폰은 오른쪽 버튼 줄과 안 겹치게 그 아래) */
-.fish-chat { position: absolute; left: 16px; top: 70px; width: min(280px, 46vw); display: flex; flex-direction: column; gap: 6px; }
-.fish-chat div { padding: 7px 12px; border-radius: 14px; font: 600 14px var(--font-ui, system-ui); color: #fff; background: rgba(15,25,50,.5); backdrop-filter: blur(6px); transition: opacity .6s; }
-.fish-chat b { color: #ffd36b; margin-right: 6px; }
 .fish-ui .hidden { display: none !important; }
 body.fish-fade #lobby > *:not(#fish-ui), body.fish-fade #lb-free, body.fish-fade .lb-bottom, body.fish-fade .lb-icons { transition: opacity .5s ease, visibility 0s; }
 body.fishing-on #lobby > *:not(#fish-ui), body.fishing-on #lb-free, body.fishing-on .lb-bottom, body.fishing-on .lb-icons { visibility: hidden; opacity: 0; transition: opacity .5s ease, visibility 0s linear .5s; }
-@media (max-width: 560px) { .fish-start { bottom: 170px; } .fish-genre { top: 72px; height: 30px; padding: 0 12px; font-size: 13px; } .fish-genre.fight { display: none; } .fish-chat { top: 110px; width: 52vw; } .fish-chat div { font-size: 12px; } .fish-bar button { height: 36px; padding: 0 12px; font-size: 13px; } }
+@media (max-width: 560px) { .fish-start { bottom: 170px; } .fish-genre { top: 72px; height: 30px; padding: 0 12px; font-size: 13px; } .fish-genre.fight { display: none; } .fish-bar button { height: 36px; padding: 0 12px; font-size: 13px; } }
 `;
 document.head.appendChild(css);
 
@@ -176,7 +172,7 @@ async function start() {
   on = true; me.b = null; lastT = 0;
   setArmFence(false);
   document.body.classList.add('fishing-on');
-  for (const id of ['fish-hud', 'fish-bar', 'fish-chat', 'fish-genre']) $(id).classList.remove('hidden');
+  for (const id of ['fish-hud', 'fish-bar', 'fish-genre']) $(id).classList.remove('hidden');
   $('fish-start').classList.add('hidden');
   // 지금 광장 카메라 자리에서 출발해 낚시 카메라(어깨 높이)로 날아감
   camFrom.pos.copy(world.camera.position); camFrom.look.copy(plazaApi.view.camLook()); camFrom.fov = world.camera.fov; camFrom.t = 0;
@@ -196,7 +192,7 @@ function stop() {
   setArmFence(true);
   F.setActive(false);
   document.body.classList.remove('fishing-on');
-  for (const id of ['fish-hud', 'fish-bar', 'fish-chat', 'fish-genre']) $(id).classList.add('hidden');
+  for (const id of ['fish-hud', 'fish-bar', 'fish-genre']) $(id).classList.add('hidden');
   hg.clearRect(0, 0, hudCv.width, hudCv.height);
   // 낚시 카메라 자리에서 낚시 전 광장 카메라 자리로 부드럽게 돌아옴 (광장 카메라는 그대로 두었음 — 바다 쪽으로 돌리면 데크 난간 뒤에 숨음)
   const mf = plazaApi.view.figs.get(plazaApi.myId());
@@ -226,6 +222,9 @@ function onEvent(ev) {
     me.b = null; plazaApi.sendInfo();
     const c = ev.c;
     plazaApi.send({ k: 'fish', a: 'catch', item: c.id, cm: c.kind === 'fish' ? ev.cm : 0 });
+    const n = catchName({ item: c.id, cm: c.kind === 'fish' ? ev.cm : 0 });
+    if (n?.big) logNews(`🎣 ${myNick()}님이 ${n.name || n.txt}을(를) 낚았어요!${n.legend ? ' 🌟' : ''}`); // 📜 내 월척도 기록 창에
+    noteCatch(c, ev.cm); // 💬 채팅 '방금 Ocm 잡았어요'·'오늘 O마리' (ui/plazaChat.js)
     setTimeout(() => renderMe(), 2500); // 서버가 준 코인을 오른쪽 위 카드에
   } else if (ev.k === 'bag') { bagBtn(); renderMe();
   } else if (ev.k === 'miss' || ev.k === 'ready') { if (me.b) { me.b = null; plazaApi.sendInfo(); } }
@@ -258,21 +257,6 @@ function resize() {
   hudCv.width = innerWidth * d; hudCv.height = innerHeight * d; hg.setTransform(d, 0, 0, d, 0, 0);
 }
 addEventListener('resize', () => { if (on) resize(); });
-
-// ── 화면 옆 채팅 (낚시 중에만 보임 — 받은 말은 늘 모아 둠)
-function addChat(nick, text) {
-  chat.push({ nick, text, t: performance.now() / 1000 });
-  while (chat.length > CHAT_KEEP) chat.shift();
-  if (on) renderChat();
-}
-let chatDrawn = 0; // 마지막으로 그린 때 — 매 프레임 말고 0.5초에 한 번만 다시 그림(서서히 사라지는 건 CSS transition)
-function renderChat() {
-  const now = performance.now() / 1000;
-  while (chat.length && now - chat[0].t >= CHAT_LIFE) chat.shift(); // 다 사라진 줄은 지움 → 다 사라지면 더는 안 그림
-  chatDrawn = now;
-  $('fish-chat').innerHTML = chat
-    .map((c) => `<div style="opacity:${Math.min(1, (CHAT_LIFE - (now - c.t)) / 2).toFixed(2)}"><b>${esc(c.nick)}</b>${esc(c.text)}</div>`).join('');
-}
 
 // ── 다른 사람 낚시 모습 (fishing.md 12장 ③): 낚싯대를 들고 바다를 봄 · 던진 곳에 찌(물결 따라) · 줄 · 잡으면 말풍선·물보라
 // + 낚싯대 들고 다니기 (11/26 사용자): 광장에서 계단에 들어서면(선착장 쪽) 탁구채 대신 낚싯대, 광장으로 올라가면 다시 탁구채.
@@ -354,7 +338,7 @@ function onCatchMsg(m, p) {
   lastCatch.set(m.id, now);
   const n = catchName(m); if (!n) return;
   plazaApi.view.say(m.id, `🎣 ${n.txt}!`);
-  if (n.big) toastHud.toast(`🎣 ${p.nick}님이 ${n.name || n.txt}을(를) 낚았어요!${n.legend ? ' 🌟' : ''}`, 3200);
+  if (n.big) { const t = `🎣 ${p.nick}님이 ${n.name || n.txt}을(를) 낚았어요!${n.legend ? ' 🌟' : ''}`; toastHud.toast(t, 3200); logNews(t); }
 }
 // 🪧 낚시 게시판 (전망대·서쪽 계단 옆): 종이를 누르면 낚시 방법 · 팁 · 고양이 창 (앞까지 걸어간 뒤)
 async function openBoard(n) { if (on) return; (await import('../games/fishing/board.js')).openFishBoard(n); }
@@ -414,7 +398,6 @@ function frame(now, p, walking) {
   }
   // 다른 사람 반투명 (새로 들어온 사람도)
   for (const f of plazaApi.view.figs.values()) if (!f.me && !f.fishOp) { f.c.setOpacity(OTHERS_OP, 1); f.fishOp = true; }
-  if (chat.length && performance.now() / 1000 - chatDrawn > 0.5) renderChat();
 }
 
 // ── 광장에 꽂기 (ui/plazaAddons.js, cleanup.md 12번)
@@ -425,12 +408,12 @@ registerAddon({
   clean: (v) => (v && typeof v === 'object' ? { b: Array.isArray(v.b) && v.b.length === 2 && v.b.every(fin) && Math.abs(v.b[0]) < 80 && Math.abs(v.b[1]) < 120 ? [v.b[0], v.b[1]] : null } : null),
   msgKind: 'fish',
   onMsg: onCatchMsg,
-  onSay: (p, text) => { if (p) addChat(p.nick, text); },
   spots: {
     fishBoard: (sp, at) => { const n = plazaApi.boardNote(at); plazaApi.walkNear(sp.front(plazaApi.boardX[n]), () => openBoard(n)); },
     market: (sp) => plazaApi.walkNear(sp.door, openMarket), // 🍣 횟집·📈 칠판 (14장 1b): 문 앞으로 걸어가서 횟집 창
   },
   takesOver: () => on,
+  noEmote: (p) => ((p ? p.fi : on) ? '낚시 중에는 감정표현을 할 수 없어요' : null), // 😀 emotes.md
   face: (p) => (p.fi ? Math.PI + (p.w?.to ? castHeading(p.w.to[0], p.w.to[1]) : 0) : null), // 낚시 중이면 던지는 쪽 바다를 봄 (팔에서는 서·동쪽)
   spot: () => (on && F ? { x: F.S.standX, z: F.S.standZ, mode: F.S.mode } : null), // 고양이가 옆에 앉을 자리
   frame,

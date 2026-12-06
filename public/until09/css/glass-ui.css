@@ -1,0 +1,159 @@
+/* 09시 재디자인 — 광장과 같은 '탁구 색 + 유리', 진한 유리(사용자 확정 12/6 시안 2번, commute/redesign.md)
+   html.ui-g = 켬(?ui=0이면 옛 모습) · 고사양 OFF(html.ui-lite) = 흐림 끄고 진한 남색 판 */
+html.ui-g {
+  --tt-red: #D7262E; --tt-red-hi: #E5343B; --tt-red-lo: #C81F27; --tt-red-glow: #FF3B42;
+  --tt-blue: #1F4E9C; --tt-blue-hi: #2A5DB0; --tt-blue-lo: #1C468C; --tt-ball: #FF8A1F;
+  --g-bg: rgba(18,26,48,.55); --g-line: rgba(255,255,255,.18); --g-blur: blur(22px) saturate(170%);
+  --g-card: rgba(255,255,255,.07); --g-card-line: rgba(255,255,255,.14); --g-card-sel: rgba(255,255,255,.16);
+  --g-ink: #fff; --g-sub: rgba(255,255,255,.74); --g-tabs: rgba(0,0,0,.22);
+}
+html.ui-g.ui-lite { --g-blur: none; --g-bg: rgba(22,30,56,.95); --g-card: rgba(255,255,255,.08); --g-card-sel: rgba(255,255,255,.17); --g-tabs: rgba(0,0,0,.25); --g-ink: #fff; --g-sub: rgba(255,255,255,.72); --g-card-line: rgba(255,255,255,.16); }
+
+/* 글꼴: Pretendard, 로고·출발!만 Jua */
+html.ui-g .lb-tab, html.ui-g .lb-card b, html.ui-g .lb-modebtn, html.ui-g .lb-gacha, html.ui-g .lb-adopt, html.ui-g .lb-pill b {
+  font-family: var(--fb) !important; font-weight: 800 !important; letter-spacing: -0.01em; }
+
+/* 위 버튼 줄: 유리 알약 */
+html.ui-g .lb-pill { height: 36px; background: var(--g-bg); -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur);
+  border: 1px solid var(--g-line); color: var(--g-ink); box-shadow: 0 6px 18px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.3); }
+html.ui-g .lb-pill:first-child { background: var(--tt-ball); border-color: rgba(255,255,255,.5); color: #fff; }
+html.ui-g .lb-pill:first-child b { color: #fff; }
+html.ui-g .lb-pill:first-child .coin-dot { background: #fff; }
+html.ui-g .lb-hi.on, html.ui-g .lb-rank { background: var(--g-bg); color: var(--g-ink); }
+html.ui-g .lb-hi.on svg { color: var(--tt-ball); }
+html.ui-g .lb-hi.off { color: var(--g-sub); }
+html.ui-g .lb-back { background: var(--g-bg); -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur); border: 1px solid var(--g-line);
+  color: var(--g-ink); box-shadow: 0 6px 18px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.3); }
+html.ui-g .lb-logo .lb-pettime { background: var(--g-bg); -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur); border: 1px solid var(--g-line); color: var(--g-ink); }
+
+/* 아래 메뉴판 */
+html.ui-g .lb-sheet { background: var(--g-bg); -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur);
+  border: 1px solid var(--g-line); border-bottom: 0; border-radius: 24px 24px 0 0; box-shadow: 0 -10px 40px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.35); }
+html.ui-g .lb-handle span { background: var(--g-sub); opacity: .6; }
+html.ui-g .lb-tabs, html.ui-g .lb-mode { background: var(--g-tabs); border-radius: 14px; }
+html.ui-g .lb-tab, html.ui-g .lb-tab small, html.ui-g .lb-modebtn { color: var(--g-sub); }
+html.ui-g .lb-tab.sel { background: linear-gradient(180deg, var(--tt-blue-hi), var(--tt-blue-lo)); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 4px 12px rgba(31,78,156,.35); }
+html.ui-g .lb-tab.sel small { color: rgba(255,255,255,.82); }
+
+/* 카드 (네온 출근길 카드는 그대로) */
+html.ui-g .lb-card:not(.neon) { background: var(--g-card); border: 1.5px solid var(--g-card-line); color: var(--g-ink); border-radius: 14px; }
+html.ui-g .lb-card:not(.neon) span { color: var(--g-sub); }
+html.ui-g .lb-card:not(.neon) .sw { width: 9px; height: 9px; border-radius: 50%; }
+html.ui-g .lb-card.sel:not(.neon) { background: var(--g-card-sel); border-color: #fff; box-shadow: 0 0 0 1px rgba(255,255,255,.5), 0 6px 18px rgba(0,0,0,.15); }
+html.ui-g .lb-card.sel:not(.neon)::after { content: ''; position: absolute; top: 9px; right: 9px; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--tt-red) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/12px no-repeat; }
+html.ui-g .lb-card.locked:not(.neon) { background: transparent; border-style: dashed; color: var(--g-sub); }
+html.ui-g .lb-card.locked:not(.neon) b { color: var(--g-sub); }
+html.ui-g .lb-card .ptime { color: var(--tt-ball); }
+html.ui-g .lb-card .prog { color: var(--tt-red-glow); } html.ui-g .lb-card .prog.ok { color: #22c55e; }
+html.ui-g .lb-note { color: var(--g-sub); }
+
+/* 일반·무한 모드 */
+html.ui-g .lb-modebtn.sel { background: var(--g-card-sel); color: var(--g-ink); border-color: #fff; }
+html.ui-g .lb-modebtn.sel.endless { background: linear-gradient(180deg, rgba(215,38,46,.28), rgba(215,38,46,.16)); border-color: var(--tt-red-glow); color: var(--g-ink); }
+html.ui-g .lb-modebtn.sel small { color: var(--g-sub); }
+
+/* 버튼: 출발 = 빨강(가장 중요) · 뽑기·입양 = 파랑(두 번째) */
+html.ui-g .lb-go { background: linear-gradient(180deg, var(--tt-red-hi), var(--tt-red-lo)); border-radius: 16px;
+  box-shadow: 0 8px 22px rgba(215,38,46,.38), inset 0 1px 0 rgba(255,255,255,.3); font-family: var(--ft) !important; }
+html.ui-g .lb-gacha, html.ui-g .lb-adopt.deal { background: linear-gradient(180deg, var(--tt-blue-hi), var(--tt-blue-lo)); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.25); }
+html.ui-g .lb-gacha .coin-dot { background: var(--tt-ball); }
+html.ui-g .lb-adopt { background: var(--g-card-sel); color: var(--g-ink); }
+html.ui-g .lb-adopt.arm { background: var(--tt-ball); color: #fff; }
+html.ui-g .lb-pen { background: var(--g-tabs); }
+html.ui-g #muteBtn { background: var(--g-bg) !important; -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur); border: 1px solid var(--g-line) !important; color: var(--g-ink) !important; }
+html.ui-g .lb-rank .ic { color: #fcd34d; }
+html.ui-g .lb-newtag { background: var(--tt-red-glow); }
+
+/* ===== 3단계 창들 (뽑기·입양·랭킹·닉네임·공지·소식·넥타이·알림) ===== */
+html.ui-g { --gm-box: rgba(26,34,62,.78); }
+html.ui-g.ui-lite { --gm-box: rgba(24,32,60,.98); }
+html.ui-g .gm:not(#gachaModal) { background: rgba(6,10,24,.55) !important; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+html.ui-g.ui-lite .gm:not(#gachaModal) { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(6,10,24,.72) !important; }
+html.ui-g .gm-box { background: var(--gm-box) !important; -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur);
+  border: 1px solid var(--g-line) !important; border-radius: 22px !important; color: #fff;
+  box-shadow: 0 20px 50px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.3); }
+html.ui-g #gachaModal .gm-box { border-radius: 16px !important; }
+/* 제목·글자: 흰색 (노랑·초록 강조는 줄임) */
+html.ui-g .gm-box h2, html.ui-g .gm-box h3, html.ui-g .gm-box .text-yellow-300, html.ui-g .gm-box .text-red-400:not(b), html.ui-g .gm-cap { color: #fff !important; }
+html.ui-g .gm-box b.text-yellow-300, html.ui-g .gm-box b.text-red-400 { color: var(--tt-red-glow) !important; }
+html.ui-g .gm-box .text-gray-400, html.ui-g .gm-box .text-gray-500 { color: rgba(255,255,255,.6) !important; }
+html.ui-g .gm-box .text-gray-200, html.ui-g .gm-box .text-gray-300, html.ui-g .gm-box .text-gray-100 { color: rgba(255,255,255,.88) !important; }
+html.ui-g .gm-box .ic.gold { color: #fcd34d; }
+/* 버튼: 확인 = 빨강 · 취소 = 유리 · 닫기 × */
+html.ui-g .gm-go, html.ui-g .adopt-box button:not(.cancel) { background: linear-gradient(180deg, var(--tt-red-hi), var(--tt-red-lo)) !important; color: #fff !important;
+  box-shadow: 0 6px 16px rgba(215,38,46,.35), inset 0 1px 0 rgba(255,255,255,.3); border: 0; }
+html.ui-g .gm-sub, html.ui-g .adopt-box .cancel { background: rgba(255,255,255,.12) !important; color: #fff !important; border: 1px solid rgba(255,255,255,.18); }
+html.ui-g .gm-x, html.ui-g .nw-top button { background: rgba(255,255,255,.1) !important; color: #fff !important; border-radius: 10px; width: 34px; height: 34px; padding: 0; font-size: 18px; }
+/* 입력 칸 */
+html.ui-g .gm-box input, html.ui-g #endScreen input { background: rgba(0,0,0,.28) !important; border: 1px solid rgba(255,255,255,.2) !important; color: #fff; border-radius: 12px; }
+html.ui-g .gm-box input:focus { border-color: var(--tt-blue-hi) !important; box-shadow: 0 0 0 3px rgba(42,93,176,.35); outline: none; }
+html.ui-g .gm-box input::placeholder { color: rgba(255,255,255,.45); }
+/* 입양 창 */
+html.ui-g .adopt-box p, html.ui-g .adopt-box .safe { color: rgba(255,255,255,.66); }
+/* 랭킹: 코스 탭 = 선택 파랑 · 내 줄 빨간 빛 */
+html.ui-g .gm-tab { background: rgba(0,0,0,.22) !important; color: rgba(255,255,255,.7) !important; }
+html.ui-g .gm-tab.sel { background: linear-gradient(180deg, var(--tt-blue-hi), var(--tt-blue-lo)) !important; color: #fff !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.25); }
+html.ui-g .gm-me { background: rgba(215,38,46,.22) !important; color: #fff !important; box-shadow: inset 0 0 0 1px rgba(255,59,66,.55); }
+html.ui-g #rankModal li:not(.gm-me) { background: rgba(255,255,255,.04); }
+/* 소식 창 */
+html.ui-g .nw-top { color: #fff; }
+html.ui-g .nw-item { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.14); }
+html.ui-g .nw-item.open { border-color: rgba(255,255,255,.45); background: rgba(255,255,255,.09); }
+html.ui-g .nw-ver { color: #fff; }
+html.ui-g .nw-ver i { background: var(--tt-red-glow); color: #fff; }
+html.ui-g .patch-notes .pn-list b, html.ui-g .patch-notes .pn-team b, html.ui-g .nw-list > .pn-team b { color: var(--tt-ball); }
+/* 뽑기 무대: 정보 칸 유리 · 확인 빨강 */
+html.ui-g #gachaModal #gachaDesc { color: #93c5fd !important; }
+/* 알림(토스트): 진한 알약 + 공 주황 점 (광장과 같게) */
+html.ui-g .toast { background: rgba(18,26,48,.88); border: 1px solid rgba(255,255,255,.18); border-radius: 999px; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  box-shadow: 0 8px 24px rgba(0,0,0,.3); font-family: var(--fb); font-weight: 700; }
+html.ui-g.ui-lite .toast { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(18,26,48,.96); }
+html.ui-g .patch-notes .pn-cat { color: #fff; border-bottom-color: rgba(255,255,255,.16); }
+html.ui-g .patch-notes .pn-list p { color: rgba(255,255,255,.8); }
+html.ui-g .toast { width: max-content; max-width: min(92%, 420px); text-align: center; }
+
+/* ===== 4단계 결과 화면 ===== */
+html.ui-g .gm-end { background: rgba(6,10,24,.78) !important; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+html.ui-g.ui-lite .gm-end { background: rgba(6,10,24,.92) !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.ui-g #endTitle { color: #fff !important; font-family: var(--ft); text-shadow: 0 0 18px rgba(255,59,66,.65), 0 4px 18px rgba(0,0,0,.45); }
+html.ui-g #endTitle.text-emerald-400 { text-shadow: 0 0 18px rgba(96,165,250,.75), 0 4px 18px rgba(0,0,0,.45); }
+html.ui-g #finalTime { color: #fff !important; text-shadow: 0 0 14px rgba(170,200,255,.55); }
+html.ui-g #finalBest .text-emerald-300 { color: var(--tt-red-glow) !important; }
+html.ui-g .gm-end .gm-box .border-t { border-color: rgba(255,255,255,.14) !important; }
+html.ui-g #smashCoin.text-yellow-300, html.ui-g #smashCoin.text-amber-300 { color: var(--tt-ball) !important; }
+html.ui-g .gm-link { color: rgba(255,255,255,.85) !important; }
+html.ui-g .gm-link .ic { color: #fcd34d; }
+html.ui-g .gm-blue { background: linear-gradient(180deg, var(--tt-blue-hi), var(--tt-blue-lo)) !important; color: #fff !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.25); }
+html.ui-g .gm-end button { border-radius: 14px !important; }
+/* 명예의 전당 금색 숫자는 금색 그대로 (1~3등 느낌) */
+html.ui-g .gm-box .text-yellow-400 { color: #fcd34d !important; }
+
+/* ===== 4단계 게임 중 화면: 흐림 없이 진한 남색 반투명 (광장 경기 HUD와 같음) ===== */
+html.ui-g .seg-device, html.ui-g .dash-sub, html.ui-g .glass { background: rgba(18,26,48,.66); -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: 0 4px 12px rgba(0,0,0,.25), inset 0 0 0 1px rgba(255,255,255,.18); }
+html.ui-g .time-banner { background: rgba(18,26,48,.9); border: 1px solid rgba(255,255,255,.2); border-radius: 999px; font-family: var(--fb); font-weight: 800;
+  box-shadow: 0 8px 22px rgba(0,0,0,.3); display: inline-flex; align-items: center; gap: 8px; }
+html.ui-g .time-banner b { color: var(--tt-ball); }
+html.ui-g .time-banner.urgent { border-color: var(--tt-red-glow); box-shadow: 0 0 16px rgba(255,59,66,.45); }
+html.ui-g .time-banner.urgent b { color: var(--tt-red-glow); }
+html.ui-g .time-banner.endless { background: rgba(18,26,48,.55); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.ui-g .big-count { color: #fff; -webkit-text-stroke: 0; text-shadow: 0 0 18px rgba(255,59,66,.9), 0 0 40px rgba(255,59,66,.5); }
+html.ui-g #countText { text-shadow: 0 0 22px currentColor, 0 4px 18px rgba(0,0,0,.5) !important; }
+/* 휴대폰 버튼: ◀ ▶ = 진한 유리 동그라미 · JUMP = 파랑 */
+html.ui-g #leftBtn, html.ui-g #rightBtn { background: rgba(18,26,48,.6) !important; border: 1.5px solid rgba(255,255,255,.35) !important; box-shadow: 0 8px 22px rgba(0,0,0,.25); }
+html.ui-g #jumpBtn { background: linear-gradient(180deg, var(--tt-blue-hi), var(--tt-blue-lo)) !important; border: 1.5px solid rgba(255,255,255,.45) !important;
+  box-shadow: 0 6px 18px rgba(31,78,156,.5) !important; }
+html.ui-g .dash-dot.bg-blue-600 { background: var(--tt-blue-hi); }
+/* 게임 중엔 소리 단추도 흐림 없이 */
+html.ui-g #hud:not(.hidden) ~ #muteBtn { -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* ===== 5단계 이모지 → 선 아이콘 ===== */
+html.ui-g .emo-t { display: inline; }
+html.ui-g .emo-t svg.ic { width: 1.1em; height: 1.1em; vertical-align: -0.18em; }
+html.ui-g .gm-box .ic, html.ui-g .lb-logo .ic { color: inherit; }
+html.ui-g #noticeIcon svg.ic, html.ui-g #tieModal p.text-5xl svg.ic { width: 1.4em; height: 1.4em; color: #fff; }
+html.ui-g .lb-back .emo-t svg.ic { color: var(--tt-ball); }
+/* 반려동물 카드는 ✏️ 버튼 자리라 빨간 체크 대신 '탑승 중' 딱지만 */
+html.ui-g .lb-petwrap .lb-card.sel::after { display: none; }
+html.ui-g .lb-card .tag { background: var(--tt-red); color: #fff; padding: 2px 7px; border-radius: 999px; top: 12px; }

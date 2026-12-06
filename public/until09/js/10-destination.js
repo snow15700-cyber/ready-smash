@@ -536,7 +536,7 @@ function onGameOver(isWin = false) {
     // 무한모드: 60초를 넘긴 시간 그대로 (일반 모드 기록·TOP 10에는 반영 안 함)
     const secs = runEndless ? Math.floor(gameTime * 10) / 10 : isWin ? 60 : Math.floor(Math.min(gameTime, 59.9) * 10) / 10;
     if (runEndless) {
-        titleEl.textContent = secs >= 60 ? "지각 버티기 끝! ⏰" : "게임 오버 💥";
+        titleEl.textContent = COURSE_INFO[selectedTheme].endlessOnly ? "네온 질주 끝! 🌃" : secs >= 60 ? "지각 버티기 끝! ⏰" : "게임 오버 💥";
         titleEl.className = "text-4xl font-black text-red-500 mb-4 text-center drop-shadow-2xl";
     }
     hideRaceNotices();
@@ -553,6 +553,8 @@ function onGameOver(isWin = false) {
         prevBest = userData.endlessBest[selectedTheme] || 0;
         isRecord = secs >= 60 && secs > prevBest;
         if (isRecord) userData.endlessBest[selectedTheme] = secs;
+        // 무한모드만 있는 코스(네온 출근길): 60초까지의 최고 기록도 (서버 75와 같게 — 로비 카드 '최고 ○s')
+        if (COURSE_INFO[selectedTheme].endlessOnly && Math.min(secs, 60) > (userData.best[selectedTheme] || 0)) userData.best[selectedTheme] = Math.min(secs, 60);
         lastEndless = { secs, isRecord };
     } else {
         prevBest = userData.best[selectedTheme] || 0;

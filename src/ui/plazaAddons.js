@@ -12,6 +12,7 @@
 //   spots         { 눌린 곳 id: (sp, at) => ... } 광장 3D에서 그곳을 눌렀을 때
 //   takesOver()   true면 광장 걷기 멈춤·내 캐릭터 숨김 (그 콘텐츠가 화면을 맡음)
 //   face(사람)     다른 사람이 볼 방향(라디안) 또는 null
+//   noEmote(사람)  😀 감정표현을 못 하는 이유(글) 또는 null — 사람 = 다른 사람(없으면 나). 음식·의자·낚시 (ui/plazaEmote.js)
 //   frame(now, 내 자리, 걷는 중)  광장이 보이는 동안 매 프레임 — order 순서대로 부름
 //   hidden()      광장이 안 보일 때(경기·랭킹·꾸미기 창 등) 매 프레임
 //   panelExtra(st)   탁구대 자리 판 아래 줄에 붙일 HTML (st = 내 탁구대 tableState). 버튼은 data-pzt="ad:<id>:<키>" → panelClick(키, st)
