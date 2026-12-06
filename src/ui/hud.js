@@ -2,7 +2,7 @@ import { ic } from '../icons.js';
 import { account, myEquip } from '../account.js';
 import { setOf, setAmount } from '../sets.js';
 import { tierOf } from '../physics.js';
-import { breakAt } from '../breaks.js';
+import { BOOST, boostAt, breakAt } from '../breaks.js';
 import { aiCoins } from './ai.js';
 import { crowdRoar } from './cheer.js';
 import { backToRoom, playerNames, room, saveResult } from './room.js';
@@ -48,7 +48,7 @@ export const hud = {
     let html = `<div class="st-rally${hot}${lv ? ` lv${lv}` : ''}"><span>${fire}랠리</span><b>${st.rally}</b></div>`;
     if (game.mode === 'ai') {
       const aiSet = setOf(myEquip()); // 24: 세트 보너스 (꿀잠 = 혼자 하기 +15%, 휴가 중 = 쉬는 시간 +75%)
-      html += `<div class="st-sub"><span>${ic('trophy')} 최고 ${st.best}</span><span>${ic('sparkle')} Perfect ${st.perfects}</span>${account.loggedIn ? `<span class="coin"><i class="coin-dot"></i> +${aiCoins}</span>` : ''}${account.loggedIn && breakAt() ? `<span class="brk">${ic('coffee')} 쉬는 시간 +${aiSet?.set.kind === 'break' ? 50 + setAmount(aiSet.set, aiSet.full) : 50}%</span>` : ''}${account.loggedIn && aiSet?.set.kind === 'ai' ? `<span class="brk">${ic('sparkle')} ${esc(aiSet.set.name)} +${setAmount(aiSet.set, aiSet.full)}%</span>` : ''}</div>`;
+      html += `<div class="st-sub"><span>${ic('trophy')} 최고 ${st.best}</span><span>${ic('sparkle')} Perfect ${st.perfects}</span>${account.loggedIn ? `<span class="coin"><i class="coin-dot"></i> +${aiCoins}</span>` : ''}${account.loggedIn && boostAt() ? `<span class="brk">${ic('gift')} 이번 주 +${BOOST.pct}%</span>` : ''}${account.loggedIn && !boostAt() && breakAt() ? `<span class="brk">${ic('coffee')} 쉬는 시간 +${aiSet?.set.kind === 'break' ? 50 + setAmount(aiSet.set, aiSet.full) : 50}%</span>` : ''}${account.loggedIn && aiSet?.set.kind === 'ai' ? `<span class="brk">${ic('sparkle')} ${esc(aiSet.set.name)} +${setAmount(aiSet.set, aiSet.full)}%</span>` : ''}</div>`;
     }
     $('stats').innerHTML = html;
   },

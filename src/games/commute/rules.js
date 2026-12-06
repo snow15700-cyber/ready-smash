@@ -6,12 +6,14 @@ export const cmNeonOpen = (clears) => ['morning', 'evening', 'night'].filter((c)
 export const cmTopRun = (course, mode, s) => (mode === 'normal' || course === 'gaiden') && s >= 0.1 && s < 60;   // 😭 TOP 10에 들어가는 판
 export const CM_MODES = ['normal', 'endless'];
 export const CM_CARS = ['roadster', 'suv', 'light', 'drift', 'time'];
-export const CM_DAY_MAX = 1000;   // 하루(한국 날짜) 09시 코인 상한
+export const CM_DAY_MAX = 1000, CM_DAY_MAX_BOOST = 2500;   // 하루(한국 날짜) 09시 코인 상한 · 77: 🎉 이번 주 +150% 동안 2500
 export const CM_SLACK = 2;        // 버틴 초는 '실제로 흐른 시간 + 2초'까지만
 // 2초에 1코인 · 일반 모드는 60초까지(최대 30) · 무한모드는 60초 넘어도 계속(76, 하루 1000만) · 기본 로드스터 +20%(내림)
-export function cmCoins(secs, car, mode = 'normal') {
-  const s = Math.max(secs, 0), base = Math.floor((mode === 'endless' ? s : Math.min(s, 60)) / 2);
-  return car === 'roadster' ? Math.floor(base * 1.2) : base;
+// 77: boost = 이벤트 % (🎉 이번 주 150, 아니면 0) → 판 코인 + 올림(판 코인 × %)
+export function cmCoins(secs, car, mode = 'normal', boost = 0) {
+  const s = Math.max(secs, 0), b0 = Math.floor((mode === 'endless' ? s : Math.min(s, 60)) / 2);
+  const base = car === 'roadster' ? Math.floor(b0 * 1.2) : b0;
+  return base + Math.ceil((base * boost) / 100);
 }
 
 // 52 🚗 차·반려동물 (2-2, 값은 원래의 절반) — 서버 supabase/52_commute_garage.sql과 같게

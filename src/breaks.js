@@ -30,11 +30,18 @@ export function breakAt(ms = nowMs()) {
   return b ? { end: ms + (b[1] - min) * 60e3 } : null;
 }
 
+// 🎉 이번 주 탁구·09시 코인 +150% (사용자 확정 12/6, SQL 77 pingpong__boost_pct와 같은 날짜). 그동안 쉬는 시간 +50%는 쉼.
+//   끝나면 저절로 원래대로. 서버 코인은 서버 시계로, 여기는 화면 알림·로컬 가짜 서버만
+export const BOOST = { pct: 150, end: Date.parse('2026-12-14T00:00:00+09:00'), until: '12/13(일)' };
+export const boostAt = (ms = nowMs()) => (ms < BOOST.end ? BOOST : null);
+// 쉬는 시간 '코인 보너스'가 붙는 때 (이벤트 동안은 없음 — 쉬는 시간 자체(라테 망둥어 등)는 breakAt 그대로)
+export const breakBonusAt = (ms = nowMs()) => (boostAt(ms) ? null : breakAt(ms));
+
 // 쉬는 시간 안내 글자 (광장 시계탑, ui/plazaBoards.js): [위 줄, 아래 줄]
 const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.floor(m % 60)).padStart(2, '0')}`;
 export function breakLines(ms = nowMs()) {
   const b = breakAt(ms);
-  if (b) return ['☕ 쉬는 시간', `${Math.max(1, Math.ceil((b.end - ms) / 60000))}분 남음 · +50%`];
+  if (b) return ['☕ 쉬는 시간', `${Math.max(1, Math.ceil((b.end - ms) / 60000))}분 남음${boostAt(ms) ? '' : ' · +50%'}`];
   const d = new Date(ms + 9 * 3600e3);
   const dow = d.getUTCDay();
   if (dow === 0 || dow === 6) return ['😴 주말이에요', `평일 ${hhmm(BREAKS[0][0])}부터`];

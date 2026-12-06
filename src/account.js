@@ -204,12 +204,12 @@ export async function missionCheer() {
 
 // 혼자 하기 코인 (supabase/05_ai_coins.sql): 시작할 때 aiStart, 랠리가 끝날 때마다 aiRally(내가 친 횟수)
 // 3번 칠 때마다 1코인(26). 결과 이번에 받은 코인 수
-export const AI_HITS_PER_COIN = 6, AI_COINS_PER_HITS = 5; // 26: 4번에 1 → 3번에 1 · 76: 6번에 5코인(2.5배)
+export const AI_HITS_PER_COIN = 3; // 26: 4 → 3 (77: 76의 6번에 5코인은 되돌리고, 이번 주는 🎉 +150%)
 export async function aiStart() {
   if (account.loggedIn) await call('pingpong_ai_start', { p_token: token() });
 }
 // 32: 혼자 하기 코인은 하루 AI_DAY_MAX까지 (서버가 셈). 상한에 닿으면 account.aiCapped = true
-export const AI_DAY_MAX = 625; // 76: 250 → 625
+export const AI_DAY_MAX = 250, AI_DAY_MAX_BOOST = 625; // 77: 🎉 이번 주 +150% 동안 625 (breaks.js boostAt)
 account.aiCapped = false;
 export async function aiRally(hits) {
   if (!account.loggedIn || hits < 1) return 0;
