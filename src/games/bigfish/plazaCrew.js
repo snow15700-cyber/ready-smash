@@ -51,18 +51,19 @@ function rsvSeats() {
 }
 function board() {
   if (me.s != null) return;
-  const why = rmAd()?.beforeBoard?.();
-  if (why) return hud.toast(why, 2000);
+  const block = rmAd()?.beforeBoard?.(true)?.no; // 🔀 매칭 성공 뒤엔 못 탐
+  if (block) return hud.toast(block, 2000);
   const away = busyBoat();
   if (away === 1) return hud.toast('⛵ 배가 곧 출항해요 · 돌아오면 탈 수 있어요', 2400);
   if (boatTrip() || away) return hud.toast('🐋 배가 바다에 나가 있어요 · 돌아오면 탈 수 있어요', 2400);
   if (plazaApi.busy?.()) return;
   const taken = new Set([...crew().map((c) => c.s), ...rsvSeats()]), s = SEAT_ORDER.find((x) => !taken.has(x));
   if (s == null) return hud.toast('🐋 배가 꽉 찼어요 (3명)', 2000);
+  const rmRes = rmAd()?.beforeBoard?.(); // 랜덤 매칭을 기다리던 중이면 끔 (대어잡이 도중 탁구로 끌려가지 않게)
   me.s = s; me.t = srvNow(); me.o = 0;
   playUI('click');
   plazaApi.sendInfo?.();
-  hud.toast(taken.size ? '🐋 배에 탔어요!' : '🐋 배에 탔어요! 먼저 탄 사람이 👑 선장이에요', 2000);
+  hud.toast((taken.size ? '🐋 배에 탔어요!' : '🐋 배에 탔어요! 먼저 탄 사람이 👑 선장이에요') + (rmRes?.off ? ' · 🔀 랜덤 매칭은 껐어요' : ''), rmRes?.off ? 3000 : 2000);
 }
 function leaveBoat(msg) {
   if (me.s == null) return;

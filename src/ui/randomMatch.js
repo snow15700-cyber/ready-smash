@@ -645,10 +645,11 @@ registerAddon({
   // 🐋 배 예약 · 배 위 선장 모으기 (games/bigfish/plazaCrew.js가 부름)
   boatRsv: (p) => (p ? (p.rq?.r?.b ? p.rq.r : null) : (rm.st === 'hit' || rm.st === 'go') && rm.rsv?.b ? rm.rsv : null),
   boatGather: (on) => (on ? startBoatGather() : (rm.bfg && stop(), true)),
-  beforeBoard: () => { // 배에 직접 타기 전: 매칭 성공 뒤엔 막고, 기다리는 중이면 끔 (④ — 대어잡이 도중 탁구로 끌려가지 않게)
-    if (rm.st === 'hit' || rm.st === 'go') return rm.rsv?.b ? '🔀 곧 매칭된 배로 이동해요' : '🔀 곧 매칭된 탁구대로 이동해요';
-    if (rm.st === 'wait' && !rm.bfg) stop('배에 직접 타서 랜덤 매칭을 껐어요');
-    return '';
+  beforeBoard: (dry = false) => { // dry = 막는지만 보기(끄지 않음) // 배에 직접 타기 전: 매칭 성공 뒤엔 막고, 기다리는 중이면 끔 (④ — 대어잡이 도중 탁구로 끌려가지 않게)
+    // 돌려줌: { no: 막는 이유 } · { off: true } = 랜덤 매칭을 껐음 (안내는 배 쪽에서 '배에 탔어요'와 한 줄로) · null
+    if (rm.st === 'hit' || rm.st === 'go') return { no: rm.rsv?.b ? '🔀 곧 매칭된 배로 이동해요' : '🔀 곧 매칭된 탁구대로 이동해요' };
+    if (rm.st === 'wait' && !rm.bfg) { if (!dry) stop(' '); return { off: true }; }
+    return null;
   },
   restart: () => { if (rm.st === 'idle') { rm.pref = 'bf'; start(true); } }, // 🐋 배로 왔는데 선원이 안 옴 → 다시 줄 섬
   beforeSit: () => {
