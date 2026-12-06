@@ -505,7 +505,7 @@ setMusicRate = function (r) { if (isG() && r > 1) return; return _rate(r); };
    B 흐릿하고 큰 분홍·보라·하늘 동그라미가 화면 가까이를 천천히 지나감(길보다 느리게) · 박마다 살짝 밝게 · 곡이 셀수록 진하게.
    C 작은 네모 빛 조각이 길 옆 공중에 떠서 길과 같이 흐름 · 박마다 몇 개가 '번쩍' + 옆으로 툭 튐(글리치) · 곡이 셀수록 많이.
    E 차선 바꿀 때 뒷바퀴에서 불꽃 · 옆 차선 차를 아슬아슬하게 스치면 그쪽으로 불꽃이 더 많이. */
-const BOKEH_N = [26, 18, 10], BOKEH_SIZE = [2.2, 3.6, 5.6], PIX_N = 220, SP_N = 180;
+const BOKEH_N = [13, 9, 5], BOKEH_SIZE = [2.2, 3.6, 5.6], PIX_N = 220, SP_N = 180;
 const NEON_COLS = [[1, 0.35, 0.8], [0.35, 0.85, 1], [0.7, 0.45, 1], [1, 0.75, 0.35]];
 let fxRoot = null, bokeh = null, pix = null, sparks = null, lastFxBeat = 0;
 function makeNeonFx() {
@@ -579,7 +579,7 @@ function neonFx(dist, playing, beat) {
     // B 빛 망울: 길보다 느리게 흘러옴 + 살랑
     bokeh.forEach((B, li) => {
         const P = B.pts.geometry.attributes.position.array, C = B.pts.geometry.attributes.color.array, n = BOKEH_N[li];
-        const k = (0.16 + 0.22 * E) * (1 + 0.5 * pulse) * (li === 2 ? 0.7 : 1);
+        const k = (0.12 + 0.18 * E) * (1 + 0.5 * pulse) * (li === 2 ? 0.7 : 1);
         for (let i = 0; i < n; i++) {
             P[i * 3 + 2] += dist * (0.25 + 0.12 * li); B.ph[i] += dt * 0.6;
             P[i * 3 + 1] += Math.sin(B.ph[i]) * dt * 0.4;
