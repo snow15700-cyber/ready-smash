@@ -112,3 +112,38 @@ html.ui-g.ui-lite .toast { -webkit-backdrop-filter: none; backdrop-filter: none;
 html.ui-g .patch-notes .pn-cat { color: #fff; border-bottom-color: rgba(255,255,255,.16); }
 html.ui-g .patch-notes .pn-list p { color: rgba(255,255,255,.8); }
 html.ui-g .toast { width: max-content; max-width: min(92%, 420px); text-align: center; }
+
+/* ===== 4단계 결과 화면 ===== */
+html.ui-g .gm-end { background: rgba(6,10,24,.78) !important; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+html.ui-g.ui-lite .gm-end { background: rgba(6,10,24,.92) !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.ui-g #endTitle { color: #fff !important; font-family: var(--ft); text-shadow: 0 0 18px rgba(255,59,66,.65), 0 4px 18px rgba(0,0,0,.45); }
+html.ui-g #endTitle.text-emerald-400 { text-shadow: 0 0 18px rgba(96,165,250,.75), 0 4px 18px rgba(0,0,0,.45); }
+html.ui-g #finalTime { color: #fff !important; text-shadow: 0 0 14px rgba(170,200,255,.55); }
+html.ui-g #finalBest .text-emerald-300 { color: var(--tt-red-glow) !important; }
+html.ui-g .gm-end .gm-box .border-t { border-color: rgba(255,255,255,.14) !important; }
+html.ui-g #smashCoin.text-yellow-300, html.ui-g #smashCoin.text-amber-300 { color: var(--tt-ball) !important; }
+html.ui-g .gm-link { color: rgba(255,255,255,.85) !important; }
+html.ui-g .gm-link .ic { color: #fcd34d; }
+html.ui-g .gm-blue { background: linear-gradient(180deg, var(--tt-blue-hi), var(--tt-blue-lo)) !important; color: #fff !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.25); }
+html.ui-g .gm-end button { border-radius: 14px !important; }
+/* 명예의 전당 금색 숫자는 금색 그대로 (1~3등 느낌) */
+html.ui-g .gm-box .text-yellow-400 { color: #fcd34d !important; }
+
+/* ===== 4단계 게임 중 화면: 흐림 없이 진한 남색 반투명 (광장 경기 HUD와 같음) ===== */
+html.ui-g .seg-device, html.ui-g .dash-sub, html.ui-g .glass { background: rgba(18,26,48,.66); -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: 0 4px 12px rgba(0,0,0,.25), inset 0 0 0 1px rgba(255,255,255,.18); }
+html.ui-g .time-banner { background: rgba(18,26,48,.9); border: 1px solid rgba(255,255,255,.2); border-radius: 999px; font-family: var(--fb); font-weight: 800;
+  box-shadow: 0 8px 22px rgba(0,0,0,.3); display: inline-flex; align-items: center; gap: 8px; }
+html.ui-g .time-banner b { color: var(--tt-ball); }
+html.ui-g .time-banner.urgent { border-color: var(--tt-red-glow); box-shadow: 0 0 16px rgba(255,59,66,.45); }
+html.ui-g .time-banner.urgent b { color: var(--tt-red-glow); }
+html.ui-g .time-banner.endless { background: rgba(18,26,48,.55); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.ui-g .big-count { color: #fff; -webkit-text-stroke: 0; text-shadow: 0 0 18px rgba(255,59,66,.9), 0 0 40px rgba(255,59,66,.5); }
+html.ui-g #countText { text-shadow: 0 0 22px currentColor, 0 4px 18px rgba(0,0,0,.5) !important; }
+/* 휴대폰 버튼: ◀ ▶ = 진한 유리 동그라미 · JUMP = 파랑 */
+html.ui-g #leftBtn, html.ui-g #rightBtn { background: rgba(18,26,48,.6) !important; border: 1.5px solid rgba(255,255,255,.35) !important; box-shadow: 0 8px 22px rgba(0,0,0,.25); }
+html.ui-g #jumpBtn { background: linear-gradient(180deg, var(--tt-blue-hi), var(--tt-blue-lo)) !important; border: 1.5px solid rgba(255,255,255,.45) !important;
+  box-shadow: 0 6px 18px rgba(31,78,156,.5) !important; }
+html.ui-g .dash-dot.bg-blue-600 { background: var(--tt-blue-hi); }
+/* 게임 중엔 소리 단추도 흐림 없이 */
+html.ui-g #hud:not(.hidden) ~ #muteBtn { -webkit-backdrop-filter: none; backdrop-filter: none; }

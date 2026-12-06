@@ -232,10 +232,10 @@
     </div>
 
     <!-- 4. 결과 화면 -->
-    <div id="endScreen" class="absolute inset-0 flex flex-col items-center justify-start bg-black bg-opacity-90 z-50 hidden overflow-y-auto py-14">
+    <div id="endScreen" class="gm-end absolute inset-0 flex flex-col items-center justify-start bg-black bg-opacity-90 z-50 hidden overflow-y-auto py-14">
         <h1 id="endTitle" class="text-4xl font-black text-white mb-4 text-center drop-shadow-2xl">게임 오버</h1>
 
-        <div class="bg-gray-800 p-6 rounded-2xl text-center shadow-2xl border border-gray-600 w-10/12 max-w-sm mb-4 relative">
+        <div class="gm-box bg-gray-800 p-6 rounded-2xl text-center shadow-2xl border border-gray-600 w-10/12 max-w-sm mb-4 relative">
             <p id="finalCourse" class="text-gray-400 text-sm font-bold mb-1">버틴 시간</p>
             <p id="finalTime" class="text-6xl font-mono font-black text-yellow-400 mb-1 drop-shadow-md">0.0s</p>
             <p id="finalBest" class="text-sm text-gray-300 mb-4">내 최고 기록 0.0s</p>
@@ -249,23 +249,23 @@
         </div>
 
         <!-- 온라인 랭킹 / 명예의 전당 -->
-        <div class="w-10/12 max-w-sm bg-gray-900 rounded-xl p-4 border border-gray-700 mb-2">
+        <div class="gm-box w-10/12 max-w-sm bg-gray-900 rounded-xl p-4 border border-gray-700 mb-2">
             <div id="onlinePanel" class="text-sm"></div>
         </div>
-        <button onclick="openRanking()" class="w-10/12 max-w-sm text-sm text-yellow-300 font-bold py-2 mb-3"><svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg> 전체 랭킹 보기 ›</button>
+        <button onclick="openRanking()" class="gm-link w-10/12 max-w-sm text-sm text-yellow-300 font-bold py-2 mb-3"><svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg> 전체 랭킹 보기 ›</button>
 
         <div class="flex flex-col gap-2 w-10/12 max-w-sm">
-            <button onclick="startRace()" class="w-full py-3 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white font-black rounded-lg shadow-lg flex justify-center items-center gap-1 transition text-lg">
+            <button onclick="startRace()" class="gm-go w-full py-3 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white font-black rounded-lg shadow-lg flex justify-center items-center gap-1 transition text-lg">
                 <svg class="ic" aria-hidden="true"><use href="#i-rotate-ccw"/></svg> 다시 시도하기<kbd class="kbd-hint">Space</kbd>
             </button>
             <button onclick="sendChallenge()" class="sh-kakao w-full py-3 rounded-lg shadow-lg flex justify-center items-center gap-1 text-base">
                 <svg class="ic" aria-hidden="true"><use href="#i-message-circle"/></svg> <span id="challengeBtnText">카톡으로 도전장 보내기</span>
             </button>
             <div class="flex gap-2">
-                <button onclick="shareScreenshot()" class="flex-1 py-3 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-lg shadow-lg flex justify-center items-center gap-1 transition text-sm">
+                <button onclick="shareScreenshot()" class="gm-blue flex-1 py-3 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-lg shadow-lg flex justify-center items-center gap-1 transition text-sm">
                     <svg class="ic" aria-hidden="true"><use href="#i-image-down"/></svg> 기록 카드 저장
                 </button>
-                <button onclick="backToLobby()" class="flex-1 py-3 bg-white hover:bg-gray-200 text-black font-bold rounded-lg shadow-lg transition text-sm">
+                <button onclick="backToLobby()" class="gm-sub flex-1 py-3 bg-white hover:bg-gray-200 text-black font-bold rounded-lg shadow-lg transition text-sm">
                     <svg class="ic" aria-hidden="true"><use href="#i-house"/></svg> 로비로 이동
                 </button>
             </div>
