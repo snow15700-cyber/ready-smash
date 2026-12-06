@@ -373,7 +373,7 @@ export function createPlazaSky(world) {
       sunSp.material.color.set(night ? '#dfe6ff' : L.sc);
       sunSp.scale.setScalar(night ? 6 : 14);
       sunSp.material.opacity = (1 - cov) * (night ? 0.8 : 0.9);
-      neon?.sun(night);
+      neon?.sun(dir, world.camera, 1 - L.glow, cov);
       // 별·구름
       st.material.opacity = L.stars * (1 - cov);
       st.visible = st.material.opacity > 0.02;
