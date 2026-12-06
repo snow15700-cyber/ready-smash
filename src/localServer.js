@@ -1,12 +1,12 @@
 // 로컬 가짜 서버: 서버 설정(VITE_SUPABASE_URL)이 없을 때(로컬 테스트·npm run check) src/account.js의 call()이 대신 부른다.
 // 브라우저 localStorage('smash-local-db')에 저장. ⚠️ 서버 SQL(supabase/NN_*.sql) 규칙을 바꾸면 여기도 같은 규칙으로.
-import { store, validPin, AI_HITS_PER_COIN, AI_COINS_PER_HITS, AI_DAY_MAX } from './account.js';
+import { store, validPin, AI_HITS_PER_COIN, AI_DAY_MAX, AI_DAY_MAX_BOOST } from './account.js';
 import { BOSS_SETS, ITEMS, ITEM, GRADES, GACHA_PRICE, PITY, poolOpen, forSale, EMOTE_SLOTS } from './items.js';
 import { ACH, REWARD, GAG_PADDLES } from './achievements.js';
 // 업적과 같이 주는 아이템 (supabase/70 pingpong_ach_items와 같게): 🐋 대어잡이 막 클리어 = 사장님 옷 몸 + 머리
 const ACH_ITEMS = Object.fromEntries(BOSS_SETS.map((b) => [b.ach, ['body_' + b.outfit, 'head_' + b.hat]]));
 function achItems(p, id) { for (const it of ACH_ITEMS[id] || []) { p.owned ||= []; if (!p.owned.includes(it)) p.owned.push(it); } }
-import { breakAt, nowMs } from './breaks.js';
+import { boostAt, breakAt, nowMs } from './breaks.js';
 import { koreaDay, missionsOf, MISSION_ALL, MISSION_COIN } from './missions.js';
 import { setOf, setAmount, setLabel } from './sets.js';
 import * as FR from './games/fishing/rules.js';
@@ -561,12 +561,12 @@ export function localServer(fn, a) {
       }
       const clamp = (n) => Math.min(3, Math.max(0, n | 0));
       const nPerf = clamp(a.p_perfect3), nRally = clamp(a.p_rally10);
-      const items = join ? [{ label: '경기 참여', coins: 25 }] : []; // 76: 2.5배 (참여·승리 25 · 퍼펙트·랠리 12 · 연승 40)
+      const items = join ? [{ label: '경기 참여', coins: 10 }] : [];
       if (full) {
-        if (a.p_won) items.push({ label: '승리', coins: 25 });
-        if (nPerf) items.push({ label: `퍼펙트 3연속 ×${nPerf}`, coins: 12 * nPerf });
-        if (nRally) items.push({ label: `랠리 10회 이상 ×${nRally}`, coins: 12 * nRally });
-        if (rec && a.p_won && p.streak % 3 === 0) items.push({ label: `${p.streak}연승`, coins: 40 });
+        if (a.p_won) items.push({ label: '승리', coins: 10 });
+        if (nPerf) items.push({ label: `퍼펙트 3연속 ×${nPerf}`, coins: 5 * nPerf });
+        if (nRally) items.push({ label: `랠리 10회 이상 ×${nRally}`, coins: 5 * nRally });
+        if (rec && a.p_won && p.streak % 3 === 0) items.push({ label: `${p.streak}연승`, coins: 15 });
       } else if (join) items.push({ label: '같은 상대 오늘 6판째부터는 참여 코인만', coins: 0 });
       else items.push({ label: hasOpp ? '같은 상대와는 하루 10판까지만 코인' : '손님 상대는 하루 5판까지만 코인', coins: 0 });
       if (disputed) items.push({ label: '⚠️ 서로 이겼다고 해서 승패 없이 끝났어요', coins: 0 });
@@ -593,7 +593,9 @@ export function localServer(fn, a) {
       // 49 🚚 음식 효과 (경기 시작이나 끝에 남아 있으면) — 쉬는 시간과 더하기 (둘 다 base에 붙음)
       const fp = Math.max(foodAt(p, 'match', m.at, a.p_won), foodAt(p, 'match', now, a.p_won));
       if (base > 0 && fp > 0) items.push({ label: `${FOOD_LABEL[p.food]} +${fp}%`, coins: Math.ceil((base * fp) / 100) });
-      if (base > 0 && (breakAt(m.at + clk) || breakAt(now + clk))) items.push({ label: `☕ 쉬는 시간 +${brkPct}%`, coins: Math.ceil((base * brkPct) / 100) });
+      const bst = boostAt(m.at + clk) || boostAt(now + clk); // 77: 🎉 이번 주 +150% (그동안 쉬는 시간 보너스 없음)
+      if (base > 0 && bst) items.push({ label: `🎉 이번 주 +${bst.pct}%`, coins: Math.ceil((base * bst.pct) / 100) });
+      else if (base > 0 && (breakAt(m.at + clk) || breakAt(now + clk))) items.push({ label: `☕ 쉬는 시간 +${brkPct}%`, coins: Math.ceil((base * brkPct) / 100) });
       const total = items.reduce((s, i) => s + i.coins, 0);
       p.coins = (p.coins || 0) + total;
       Object.assign(mp, { at: now, won: a.p_won, okey });
@@ -741,7 +743,7 @@ export function localServer(fn, a) {
       return fresh;
     };
     if (!p) out = { status: 'no_session' };
-    else if (fn === 'pingpong_commute_me') out = { status: 'ok', day_coins: used, day_max: CM.CM_DAY_MAX, player: pj(p), save: save() };
+    else if (fn === 'pingpong_commute_me') out = { status: 'ok', day_coins: used, day_max: boostAt(nowMs()) ? CM.CM_DAY_MAX_BOOST : CM.CM_DAY_MAX, player: pj(p), save: save() };
     else if (fn === 'pingpong_commute_start') {
       if (!CM.CM_COURSES.includes(a.p_course) || !CM.CM_MODES.includes(a.p_mode) || !CM.CM_CARS.includes(a.p_car)) out = { status: 'bad' };
       else if (a.p_course === 'gaiden' && a.p_mode !== 'endless') out = { status: 'bad' }; // 75: 네온 출근길은 무한모드만
@@ -762,7 +764,8 @@ export function localServer(fn, a) {
       else if (r.fin) out = { status: 'done', secs: r.secs, coins: r.coins, player: pj(p), save: save(), new: [] };
       else {
         const s = Math.floor(Math.min(Math.max(+a.p_secs || 0, 0), (now - r.at) / 1000 + CM.CM_SLACK, 3600) * 10) / 10;
-        const raw = CM.cmCoins(s, r.car, r.mode), give = Math.min(raw, Math.max(CM.CM_DAY_MAX - used, 0));
+        const bp = boostAt(nowMs()) ? 150 : 0, cap = bp ? CM.CM_DAY_MAX_BOOST : CM.CM_DAY_MAX; // 77: 🎉 이번 주 +150% · 하루 2500
+        const raw = CM.cmCoins(s, r.car, r.mode, bp), give = Math.min(raw, Math.max(cap - used, 0));
         Object.assign(r, { fin: now, secs: s, coins: give });
         p.cmDay = today; p.cmDayCoins = used + give;
         p.coins = (p.coins || 0) + give;
@@ -788,7 +791,7 @@ export function localServer(fn, a) {
         const fm = rec && db.cmFame.find((x) => x.course === r.course && x.pid === p.id);
         if (fm && (fm.eb || 0) < s) { Object.assign(fm, { eb: s, ebAt: now, car: r.car, renameUntil: now + CM.CM_RENAME_MS }); fameUp = true; }
         const fresh = cmGrant(CM.cmRunAch(s, r.mode, r.course));
-        out = { status: 'ok', secs: s, coins: give, raw, day_coins: used + give, day_max: CM.CM_DAY_MAX, capped: give < raw || used + give >= CM.CM_DAY_MAX,
+        out = { status: 'ok', secs: s, coins: give, raw, day_coins: used + give, day_max: cap, capped: give < raw || used + give >= cap,
           course: r.course, mode: r.mode, first_clear: firstClear, rec, prev, top_new: topNew, fame_up: fameUp, new: fresh, player: pj(p), save: save() };
       }
     } else if (fn === 'pingpong_commute_fame_join') { // 54 명예의 전당 이름 남기기
@@ -897,23 +900,24 @@ export function localServer(fn, a) {
       const hits = Math.min(Math.max(a.p_hits | 0, 0), allowed, 1000);
       const total = (p.aiRem || 0) + hits;
       p.best = Math.max(p.best || 0, hits); // 최고 기록도 서버가 인정한 횟수로 (18)
-      const got = Math.floor(total / AI_HITS_PER_COIN) * AI_COINS_PER_HITS; // 76: 6번에 5코인
+      const got = Math.floor(total / AI_HITS_PER_COIN);
       p.aiRem = total % AI_HITS_PER_COIN;
       p.aiAt = now;
       // 24: '꿀잠' 세트 = 혼자 하기 코인 +15% (완전 +30%) / '휴가 중' = 쉬는 시간 +75% (완전 +100%)
       const st = setOf(p.equip);
       const sb = st?.set.kind === 'ai' && got > 0 ? Math.ceil((got * setAmount(st.set, st.full)) / 100) : 0;
-      const brkPct = st?.set.kind === 'break' ? 50 + setAmount(st.set, st.full) : 50;
-      const brk = got > 0 && breakAt(nowMs()) ? Math.ceil(((got + sb) * brkPct) / 100) : 0; // 19: 쉬는 시간 +50%
-      // 32: 하루 AI_DAY_MAX(76: 625)코인까지 (한국 날짜)
+      const bst = boostAt(nowMs()), cap = bst ? AI_DAY_MAX_BOOST : AI_DAY_MAX; // 77: 🎉 이번 주 +150% · 하루 625
+      const brkPct = bst ? bst.pct : st?.set.kind === 'break' ? 50 + setAmount(st.set, st.full) : 50;
+      const brk = got > 0 && (bst || breakAt(nowMs())) ? Math.ceil(((got + sb) * brkPct) / 100) : 0; // 19: 쉬는 시간 +50%
+      // 32: 하루 AI_DAY_MAX(250, 77 이벤트 동안 625)코인까지 (한국 날짜)
       const today = koreaDay(now), used = p.aiDay === today ? p.aiDayCoins || 0 : 0;
       const fp = foodAt(p, 'ai', now), fb = got > 0 && fp ? Math.ceil(((got + sb) * fp) / 100) : 0; // 49 🥤·🥫
-      const raw = got + sb + brk + fb, give = Math.min(raw, Math.max(AI_DAY_MAX - used, 0));
+      const raw = got + sb + brk + fb, give = Math.min(raw, Math.max(cap - used, 0));
       p.aiDay = today; p.aiDayCoins = used + give;
       p.coins = (p.coins || 0) + give;
       out = { status: 'ok', coins: give, bonus: give < raw ? 0 : brk, bonus_pct: brkPct, set: sb && give === raw ? setLabel(st.set, st.full) : null, set_coins: give === raw ? sb : 0,
         food: fb > 0 && give === raw ? p.food : null, food_coins: give === raw ? fb : 0, food_pct: fp,
-        day_coins: used + give, day_max: AI_DAY_MAX, capped: give < raw || used + give >= AI_DAY_MAX, player: pj(p) };
+        day_coins: used + give, day_max: cap, capped: give < raw || used + give >= cap, player: pj(p) };
     }
   } else if (fn === 'local_test_coins') {
     const p = me();

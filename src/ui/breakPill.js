@@ -1,15 +1,23 @@
 // 쉬는 시간 보너스 알림 (src/breaks.js). 코인은 서버가 서버 시계로 정하고, 이 알림은 이 PC 시계로 보여 주기만 한다.
 // 광장: 화면 위 가운데 큰 띠 / 혼자 하기: 경기 화면 랠리 카드 아래 (hud.js)
 // 사용자 확정: '×1.5' 말고 '+50%'로 통일, 곧 없어질 수 있다는 말('한시적') 넣기
-import { breakAt, nowMs } from '../breaks.js';
+import { BOOST, boostAt, breakAt, nowMs } from '../breaks.js';
 import { ic } from '../icons.js';
 import { $ } from './state.js';
 
 const minsLeft = (b) => Math.max(1, Math.ceil((b.end - nowMs()) / 60000));
 
 function render() {
-  const b = breakAt();
   const banner = $('break-banner');
+  // 🎉 이번 주 +150% (사용자 확정 12/6, 12/13까지): 쉬는 시간 +50% 띠 대신 늘 보임
+  if (boostAt()) {
+    const days = Math.max(1, Math.ceil((BOOST.end - nowMs()) / 86400e3));
+    banner.classList.remove('hidden');
+    banner.innerHTML = `<span class="bb-ico">${ic('gift')}</span><div><div class="bb-main">이번 주 코인 <b>+${BOOST.pct}%</b></div>`
+      + `<div class="bb-sub">탁구(혼자 하기 · 1대1 · 2대2) · 🚗 09시 모두 · <b>${BOOST.until}까지</b><em>${ic('hourglass')} ${days}일 남음</em></div></div>`;
+    return;
+  }
+  const b = breakAt();
   banner.classList.toggle('hidden', !b);
   if (!b) return;
   const left = minsLeft(b);
