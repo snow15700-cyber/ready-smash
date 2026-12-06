@@ -105,11 +105,6 @@ function bikeMats() {
         g.strokeStyle = '#7ff8ff'; g.lineWidth = 9; g.lineJoin = 'round'; g.shadowColor = '#3ff0ff'; g.shadowBlur = 12;
         for (let i = 0; i < 3; i++) { const x = 40 + i * 80; g.beginPath(); g.moveTo(x, 12); g.lineTo(x + 26, h / 2); g.lineTo(x, h - 12); g.stroke(); }
     }) });
-    // 도착 칸: 하늘색 네모 테두리
-    fxMats.pad = add({ map: canvasTex(64, 128, (g, w, h) => {
-        g.strokeStyle = '#7ff8ff'; g.lineWidth = 7; g.shadowColor = '#3ff0ff'; g.shadowBlur = 10; g.strokeRect(8, 8, w - 16, h - 16);
-        g.fillStyle = 'rgba(63,240,255,0.32)'; g.fillRect(8, 8, w - 16, h - 16);
-    }) });
     return fxMats;
 }
 function makeBike() {
@@ -131,11 +126,10 @@ function makeBike() {
     const tg = new THREE.BufferGeometry();
     tg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); tg.setAttribute('color', new THREE.BufferAttribute(col, 3)); tg.setIndex(idx);
     const trail = new THREE.Mesh(tg, FM.trail); trail.frustumCulled = false; outer.add(trail);
-    // G 갈 길 화살표 + 도착 칸 (깜빡이 켜졌을 때만)
+    // G 갈 길 화살표 (깜빡이 켜졌을 때만, 오토바이에서 시작해 같이 움직임 · 도착 칸 네모는 12/6 사용자: '미리 비쳐 보임' → 뺌)
     const arrow = new THREE.Mesh(new THREE.PlaneGeometry(1, 3.6), FM.arrow); arrow.rotation.x = -Math.PI / 2; arrow.position.y = 0.1; arrow.visible = false; outer.add(arrow);
-    const pad = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.5), FM.pad); pad.rotation.x = -Math.PI / 2; pad.position.y = 0.09; pad.visible = false; outer.add(pad);
     const setBlink = (dir, on) => { v.setBlink(dir, on); pool.material = dir && on ? FM.poolBlink : FM.pool; };
-    return { mesh: outer, inner, width: v.width * BIKE_SCALE, length: v.length * BIKE_SCALE, setBlink, fx: { trail, pos, arrow, pad } };
+    return { mesh: outer, inner, width: v.width * BIKE_SCALE, length: v.length * BIKE_SCALE, setBlink, fx: { trail, pos, arrow } };
 }
 // 사라질 때 이 차만의 모양 조각 정리 (재질은 같이 쓰므로 그대로 · 빛 번짐 스프라이트는 공용 조각이라 건너뜀)
 const _removeCar = removeCar;
@@ -254,11 +248,9 @@ function tickBikes() {
             const dx = m.to - g.position.x, w = Math.abs(dx);
             fx.arrow.visible = w > 0.6; fx.arrow.scale.x = Math.max(0.01, w - 0.6) * Math.sign(dx || 1);
             fx.arrow.position.x = dx / 2;
-            fx.pad.position.x = dx;
             if (t >= 1) { b.i++; b.v.setBlink(0, false); body.rotation.set(0, 0, 0); showArrow = false; }
         } else if (m) b.v.setBlink(0, false);
         if (!showArrow) fx.arrow.visible = false;
-        fx.pad.visible = showArrow;
         // C 꼬리: 지나온 x를 기억했다가(z 기준) 뒤쪽 띠 모양으로
         const h = b.hist; h.push(z, g.position.x);
         while (h.length > 4 && h[0] < z - TRAIL_LEN * 3 - 5) h.splice(0, 2);
