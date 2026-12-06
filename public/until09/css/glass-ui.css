@@ -147,3 +147,13 @@ html.ui-g #jumpBtn { background: linear-gradient(180deg, var(--tt-blue-hi), var(
 html.ui-g .dash-dot.bg-blue-600 { background: var(--tt-blue-hi); }
 /* 게임 중엔 소리 단추도 흐림 없이 */
 html.ui-g #hud:not(.hidden) ~ #muteBtn { -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* ===== 5단계 이모지 → 선 아이콘 ===== */
+html.ui-g .emo-t { display: inline; }
+html.ui-g .emo-t svg.ic { width: 1.1em; height: 1.1em; vertical-align: -0.18em; }
+html.ui-g .gm-box .ic, html.ui-g .lb-logo .ic { color: inherit; }
+html.ui-g #noticeIcon svg.ic, html.ui-g #tieModal p.text-5xl svg.ic { width: 1.4em; height: 1.4em; color: #fff; }
+html.ui-g .lb-back .emo-t svg.ic { color: var(--tt-ball); }
+/* 반려동물 카드는 ✏️ 버튼 자리라 빨간 체크 대신 '탑승 중' 딱지만 */
+html.ui-g .lb-petwrap .lb-card.sel::after { display: none; }
+html.ui-g .lb-card .tag { background: var(--tt-red); color: #fff; padding: 2px 7px; border-radius: 999px; top: 12px; }
