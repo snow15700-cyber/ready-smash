@@ -1,6 +1,6 @@
 // 로컬 가짜 서버: 서버 설정(VITE_SUPABASE_URL)이 없을 때(로컬 테스트·npm run check) src/account.js의 call()이 대신 부른다.
 // 브라우저 localStorage('smash-local-db')에 저장. ⚠️ 서버 SQL(supabase/NN_*.sql) 규칙을 바꾸면 여기도 같은 규칙으로.
-import { store, validPin, AI_HITS_PER_COIN, AI_DAY_MAX } from './account.js';
+import { store, validPin, AI_HITS_PER_COIN, AI_COINS_PER_HITS, AI_DAY_MAX } from './account.js';
 import { ITEMS, ITEM, GRADES, GACHA_PRICE, PITY, poolOpen, forSale, EMOTE_SLOTS } from './items.js';
 import { ACH, REWARD, GAG_PADDLES } from './achievements.js';
 import { breakAt, nowMs } from './breaks.js';
@@ -514,12 +514,12 @@ export function localServer(fn, a) {
       }
       const clamp = (n) => Math.min(3, Math.max(0, n | 0));
       const nPerf = clamp(a.p_perfect3), nRally = clamp(a.p_rally10);
-      const items = join ? [{ label: '경기 참여', coins: 10 }] : [];
+      const items = join ? [{ label: '경기 참여', coins: 25 }] : []; // 76: 2.5배 (참여·승리 25 · 퍼펙트·랠리 12 · 연승 40)
       if (full) {
-        if (a.p_won) items.push({ label: '승리', coins: 10 });
-        if (nPerf) items.push({ label: `퍼펙트 3연속 ×${nPerf}`, coins: 5 * nPerf });
-        if (nRally) items.push({ label: `랠리 10회 이상 ×${nRally}`, coins: 5 * nRally });
-        if (rec && a.p_won && p.streak % 3 === 0) items.push({ label: `${p.streak}연승`, coins: 15 });
+        if (a.p_won) items.push({ label: '승리', coins: 25 });
+        if (nPerf) items.push({ label: `퍼펙트 3연속 ×${nPerf}`, coins: 12 * nPerf });
+        if (nRally) items.push({ label: `랠리 10회 이상 ×${nRally}`, coins: 12 * nRally });
+        if (rec && a.p_won && p.streak % 3 === 0) items.push({ label: `${p.streak}연승`, coins: 40 });
       } else if (join) items.push({ label: '같은 상대 오늘 6판째부터는 참여 코인만', coins: 0 });
       else items.push({ label: hasOpp ? '같은 상대와는 하루 10판까지만 코인' : '손님 상대는 하루 5판까지만 코인', coins: 0 });
       if (disputed) items.push({ label: '⚠️ 서로 이겼다고 해서 승패 없이 끝났어요', coins: 0 });
@@ -715,7 +715,7 @@ export function localServer(fn, a) {
       else if (r.fin) out = { status: 'done', secs: r.secs, coins: r.coins, player: pj(p), save: save(), new: [] };
       else {
         const s = Math.floor(Math.min(Math.max(+a.p_secs || 0, 0), (now - r.at) / 1000 + CM.CM_SLACK, 3600) * 10) / 10;
-        const raw = CM.cmCoins(s, r.car), give = Math.min(raw, Math.max(CM.CM_DAY_MAX - used, 0));
+        const raw = CM.cmCoins(s, r.car, r.mode), give = Math.min(raw, Math.max(CM.CM_DAY_MAX - used, 0));
         Object.assign(r, { fin: now, secs: s, coins: give });
         p.cmDay = today; p.cmDayCoins = used + give;
         p.coins = (p.coins || 0) + give;
@@ -850,7 +850,7 @@ export function localServer(fn, a) {
       const hits = Math.min(Math.max(a.p_hits | 0, 0), allowed, 1000);
       const total = (p.aiRem || 0) + hits;
       p.best = Math.max(p.best || 0, hits); // 최고 기록도 서버가 인정한 횟수로 (18)
-      const got = Math.floor(total / AI_HITS_PER_COIN);
+      const got = Math.floor(total / AI_HITS_PER_COIN) * AI_COINS_PER_HITS; // 76: 6번에 5코인
       p.aiRem = total % AI_HITS_PER_COIN;
       p.aiAt = now;
       // 24: '꿀잠' 세트 = 혼자 하기 코인 +15% (완전 +30%) / '휴가 중' = 쉬는 시간 +75% (완전 +100%)
@@ -858,7 +858,7 @@ export function localServer(fn, a) {
       const sb = st?.set.kind === 'ai' && got > 0 ? Math.ceil((got * setAmount(st.set, st.full)) / 100) : 0;
       const brkPct = st?.set.kind === 'break' ? 50 + setAmount(st.set, st.full) : 50;
       const brk = got > 0 && breakAt(nowMs()) ? Math.ceil(((got + sb) * brkPct) / 100) : 0; // 19: 쉬는 시간 +50%
-      // 32: 하루 AI_DAY_MAX(250)코인까지 (한국 날짜)
+      // 32: 하루 AI_DAY_MAX(76: 625)코인까지 (한국 날짜)
       const today = koreaDay(now), used = p.aiDay === today ? p.aiDayCoins || 0 : 0;
       const fp = foodAt(p, 'ai', now), fb = got > 0 && fp ? Math.ceil(((got + sb) * fp) / 100) : 0; // 49 🥤·🥫
       const raw = got + sb + brk + fb, give = Math.min(raw, Math.max(AI_DAY_MAX - used, 0));

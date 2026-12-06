@@ -8,9 +8,9 @@ export const CM_MODES = ['normal', 'endless'];
 export const CM_CARS = ['roadster', 'suv', 'light', 'drift', 'time'];
 export const CM_DAY_MAX = 1000;   // 하루(한국 날짜) 09시 코인 상한
 export const CM_SLACK = 2;        // 버틴 초는 '실제로 흐른 시간 + 2초'까지만
-// 2초에 1코인, 60초까지만(무한모드도) = 최대 30 · 기본 로드스터 +20%(내림, 최대 36)
-export function cmCoins(secs, car) {
-  const base = Math.floor(Math.min(Math.max(secs, 0), 60) / 2);
+// 2초에 1코인 · 일반 모드는 60초까지(최대 30) · 무한모드는 60초 넘어도 계속(76, 하루 1000만) · 기본 로드스터 +20%(내림)
+export function cmCoins(secs, car, mode = 'normal') {
+  const s = Math.max(secs, 0), base = Math.floor((mode === 'endless' ? s : Math.min(s, 60)) / 2);
   return car === 'roadster' ? Math.floor(base * 1.2) : base;
 }
 

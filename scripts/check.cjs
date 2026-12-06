@@ -109,12 +109,12 @@ async function sqlCheck() {
     must(fi.status === 'ok' && fi.coins === 20 && fi.top_new === true && fi.save.best.gaiden === 35.4, '75: 네온 출근길 판 끝 ' + JSON.stringify(fi).slice(0, 300));
     const bd = json(`public.pingpong_commute_board(${tn}, 'gaiden')`);
     must(bd.status === 'ok' && bd.top.length === 1 && bd.top[0].me, '75: 네온 출근길 랭킹 ' + JSON.stringify(bd).slice(0, 300));
-    // 75 업적: 170초 버티면 네온 출근(클리어)·한 바퀴 더, 1.3배(436.8초)는 아직
+    // 75 업적: 170초 버티면 네온 출근(클리어)·한 바퀴 더, 1.3배(436.8초)는 아직 · 76: 무한모드 170초 = 85코인 × 로드스터 1.2 = 102
     const st2 = json(`public.pingpong_commute_start(${tn}, 'gaiden', 'endless', 'roadster', null)`);
     psql(DB, `update public.pingpong_commute_runs set started_at = now() - interval '175 seconds' where id = '${st2.run}';`);
     const f2 = json(`public.pingpong_commute_finish(${tn}, '${st2.run}', 170, '{}'::jsonb)`);
     const ids = (f2.new || []).map((n) => n.id);
-    must(f2.status === 'ok' && ids.includes('cm_neon') && ids.includes('cm_neon_lap') && !ids.includes('cm_neon_max'), '75: 네온 출근길 업적 ' + JSON.stringify(f2.new));
+    must(f2.status === 'ok' && f2.coins === 102 && ids.includes('cm_neon') && ids.includes('cm_neon_lap') && !ids.includes('cm_neon_max'), '75: 네온 출근길 업적 ' + JSON.stringify(f2.new));
   }
   // 뽑기용 코인은 운영자처럼 직접 넣는다
   psql(DB, `update public.pingpong_players set coins = 5000 where nick = '점검봇';`);
@@ -159,14 +159,14 @@ async function sqlCheck() {
   psql(DB, `update public.pingpong_matches set started_at = now() - interval '2 minutes' where id = '${mid}';`);
   const fin = json(`public.pingpong_match_result(${tk}, '${mid}', true, 0, 0)`); // 32 새 함수 (옛 함수는 33이 닫음, 19를 다시 실행하면 다시 열림)
   must(fin.status === 'ok', '경기 정산 실패: ' + JSON.stringify(fin).slice(0, 200));
-  // 혼자 하기: 8번 친 랠리 = 2코인 + 쉬는 시간 1코인 (19를 다시 실행하기 전, 아직 '언제나 쉬는 시간')
+  // 혼자 하기: 8번 친 랠리 = 5코인 + 쉬는 시간 3코인 (19를 다시 실행하기 전, 아직 '언제나 쉬는 시간' · 76: 6번에 5코인)
   json(`public.pingpong_ai_start(${tk})`);
   psql(DB, `update public.pingpong_players set ai_at = now() - interval '1 minute', ai_rem = 0 where nick = '점검봇';`);
   const air = json(`public.pingpong_ai_rally(${tk}, 8)`);
   psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '19_break_bonus.sql'), 'utf8'));
   const brk = fin.coins.items.find((i) => /쉬는 시간/.test(i.label));
-  must(brk && brk.coins === 10 && fin.coins.total === 30, '쉬는 시간 보너스가 안 붙어요: ' + JSON.stringify(fin.coins));
-  must(air.status === 'ok' && air.coins === 3 && air.bonus === 1, '혼자 하기 쉬는 시간 보너스가 이상해요: ' + JSON.stringify(air).slice(0, 200));
+  must(brk && brk.coins === 25 && fin.coins.total === 75, '쉬는 시간 보너스가 안 붙어요: ' + JSON.stringify(fin.coins));
+  must(air.status === 'ok' && air.coins === 8 && air.bonus === 3, '혼자 하기 쉬는 시간 보너스가 이상해요: ' + JSON.stringify(air).slice(0, 200));
   // 21 오늘의 미션: 날짜로 고르는 규칙 서버 == 화면(src/missions.js), 미션 달성·코인
   const { missionsOf } = await import(path.join(ROOT, 'src', 'missions.js'));
   const days = Array.from({ length: 40 }, (_, i) => new Date(Date.UTC(2026, 10, 10 + i)).toISOString().slice(0, 10));
@@ -329,6 +329,27 @@ async function sqlCheck() {
     }
     must(lucks >= 1 && lucks <= FR.PLAZA_USE.coin.luckMax, '50: 행운 수가 이상해요(1~3이어야): ' + lucks);
     must(firstLuck.player.food === 'lucky' && firstLuck.player.food_left > 590, '50: 행운이 효과로 안 들어가요: ' + JSON.stringify(firstLuck).slice(0, 200));
+    // 76 💰 코인 2.5배: 위에서 49를 다시 실행해 덮였으니 76을 다시 → 경기 참여·승리 25 · 퍼펙트·랠리 12 / 혼자 하기 6번에 5코인 · 하루 625
+    psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '76_more_coins.sql'), 'utf8'));
+    {
+      const C = json(`public.pingpong_signup('점검코인갑', '1234')`), D = json(`public.pingpong_signup('점검코인을', '1234')`);
+      const tc = `'${C.token}'`, td = `'${D.token}'`, m7 = '00000000-0000-4000-8000-000000000761';
+      must(json(`public.pingpong_match_join(${tc}, '${m7}', '1v1', 0)`).status === 'ok' && json(`public.pingpong_match_join(${td}, '${m7}', '1v1', 1)`).status === 'ok', '76 경기 입장 실패');
+      psql(DB, `update public.pingpong_matches set started_at = now() - interval '2 minutes' where id = '${m7}';`);
+      json(`public.pingpong_match_result(${tc}, '${m7}', true, 2, 1)`); json(`public.pingpong_match_result(${td}, '${m7}', false, 0, 0)`);
+      const r7 = json(`public.pingpong_match_result(${tc}, '${m7}', true, 2, 1)`);
+      const c7 = (l) => r7.coins?.items.find((i) => i.label === l)?.coins;
+      must(r7.status === 'ok' && c7('경기 참여') === 25 && c7('승리') === 25 && c7('퍼펙트 3연속 ×2') === 24 && c7('랠리 10회 이상 ×1') === 12,
+        '76: 경기 코인 2.5배가 이상해요: ' + JSON.stringify(r7.coins).slice(0, 300));
+      json(`public.pingpong_ai_start(${tc})`);
+      psql(DB, `update public.pingpong_players set ai_at = now() - interval '100 seconds', ai_rem = 0, ai_day = (now() at time zone 'Asia/Seoul')::date, ai_day_coins = 600 where nick = '점검코인갑';`);
+      const a7 = json(`public.pingpong_ai_rally(${tc}, 13)`);   // 13번 = 10코인(+쉬는 시간이면 더), 남은 1번
+      must(a7.status === 'ok' && a7.coins - a7.bonus === 10 && a7.day_max === 625 && +psql(DB, `select ai_rem from public.pingpong_players where nick = '점검코인갑';`) === 1,
+        '76: 혼자 하기 6번에 5코인이 이상해요: ' + JSON.stringify(a7).slice(0, 200));
+      psql(DB, `update public.pingpong_players set ai_at = now() - interval '100 seconds' where nick = '점검코인갑';`);
+      const b7 = json(`public.pingpong_ai_rally(${tc}, 60)`);
+      must(b7.capped === true && b7.day_coins === 625, '76: 혼자 하기 하루 625 상한이 이상해요: ' + JSON.stringify(b7).slice(0, 200));
+    }
   }
   // 28 낚시: 기포 자리 서버 == 화면(rules.js), 던지기 → 잡기(최소 시간·코인·도감·업적·탁구채) · 랭킹
   {

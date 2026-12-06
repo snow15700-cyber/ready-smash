@@ -37,7 +37,7 @@ export function startAI() {
     onBest: (r) => {
       if (!account.loggedIn) try { localStorage.setItem(GUEST_BEST_KEY, r); } catch {}
     },
-    // 랠리가 끝날 때마다 친 횟수만큼 코인 (3번에 1코인, 서버가 계산 — 26)
+    // 랠리가 끝날 때마다 친 횟수만큼 코인 (6번에 5코인, 서버가 계산 — 26·76)
     onRally: async (hits) => {
       const g = game;
       // 김제빵의 첫 공을 못 받고 끝남 (업적 '첫 공 실수')
