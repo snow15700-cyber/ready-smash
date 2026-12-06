@@ -21,7 +21,12 @@
 <div id="game-container"><canvas id="gameCanvas"></canvas></div>
 <div class="bar top">
   <b>🌃 출근길 외전 — 색</b>
-  <button data-pal="1">① 보라 밤</button><button data-pal="2">② 남색 밤</button><button data-pal="3">③ 분홍 노을 밤</button>
+  <button data-pal="1">① 보라 밤</button><button data-pal="2">② 남색 밤</button><button data-pal="3">③ 분홍 노을 밤 ✓</button>
+</div>
+<div class="bar top" style="top:62px">
+  <b>굽은 길</b>
+  <button data-curve="0">없음</button><button data-curve="1">A 살짝</button><button data-curve="2">B 중간</button><button data-curve="3">C 크게</button>
+  <button id="hillBtn">⛰️ 언덕</button>
 </div>
 <div class="bar bottom">
   <button data-cam="game">🚗 게임 시점</button><button data-cam="ref">🎬 참고 그림 시점</button>
@@ -55,10 +60,12 @@ function glowSprite(color, size, opts) {
 </script>
 <script src="js/07-car-models.js"></script>
 <script src="js/18-neon-city.js"></script>
+<script src="js/19-curve-road.js"></script>
 <script>
-/* 시안 페이지 — 주소 ?pal=1|2|3 &cam=game|ref (docs/dev/commute/gaiden.md) */
+/* 시안 페이지 — 주소 ?pal=1|2|3 &cam=game|ref &curve=0|1|2|3 &hill=1 (&beat=숫자: 그 박자에 멈춤, 스크린샷용) (docs/dev/commute/gaiden.md) */
 const q = new URLSearchParams(location.search);
-const PAL = q.get('pal') || '1', CAM = q.get('cam') || 'game';
+const PAL = q.get('pal') || '3', CAM = q.get('cam') || 'game';
+const CURVE = +(q.get('curve') ?? 2), HILL = q.get('hill') === '1', FREEZE = q.get('beat');
 const canvas = document.getElementById('gameCanvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -88,19 +95,26 @@ document.getElementById('musicBtn').onclick = (e) => {
     if (audio.paused) { audio.play(); e.target.textContent = '⏸ 음악 멈춤'; } else { audio.pause(); e.target.textContent = '▶ 음악 + 박자'; }
 };
 document.querySelectorAll('[data-pal]').forEach(b => { b.classList.toggle('sel', b.dataset.pal === PAL); b.onclick = () => { q.set('pal', b.dataset.pal); location.search = q; }; });
+document.querySelectorAll('[data-curve]').forEach(b => { b.classList.toggle('sel', +b.dataset.curve === CURVE); b.onclick = () => { q.set('curve', b.dataset.curve); location.search = q; }; });
+const hb = document.getElementById('hillBtn'); hb.classList.toggle('sel', HILL); hb.onclick = () => { q.set('hill', HILL ? '0' : '1'); location.search = q; };
 document.querySelectorAll('[data-cam]').forEach(b => { b.classList.toggle('sel', b.dataset.cam === CAM); b.onclick = () => { q.set('cam', b.dataset.cam); location.search = q; }; });
 
 const SPEED = 140;   // 게임 30초쯤 빠르기
-let last = performance.now();
+let last = performance.now(), clockBeat = 0, curveCheck = 0;
 function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     const mt = audio.paused ? null : audio.currentTime;
     city.update(dt, SPEED, mt);
-    if (mt != null) { const b = (mt - NEON_BEAT.BEAT0) * NEON_BEAT.BPM / 60; document.getElementById('beat').textContent = `${NEON_BEAT.BPM} BPM · ${Math.floor(b / 4) + 1}마디 ${Math.floor(b) % 4 + 1}박`; }
+    // 박자 시계: 음악이 나오면 음악 위치, 아니면 혼자 셈 (굽이는 음악 한 소절 = 32박마다)
+    clockBeat = FREEZE != null ? +FREEZE : mt != null ? (mt - NEON_BEAT.BEAT0) * NEON_BEAT.BPM / 60 : clockBeat + dt * NEON_BEAT.BPM / 60;
+    const b = clockBeat;
+    document.getElementById('beat').textContent = `${NEON_BEAT.BPM} BPM · ${Math.floor(b / 4) + 1}마디 ${Math.floor(((b % 4) + 4) % 4) + 1}박` + (CURVE ? ` · ${Math.floor(b / 32) % 2 ? '오른쪽' : '왼쪽'} 굽이` : '');
+    if ((curveCheck -= dt) <= 0) { curveScene(scene); curveCheck = 0.3; }   // 새로 생긴 차에도 휘기
     spawnT -= dt; if (spawnT <= 0) { spawn(); spawnT = 0.8; }
     for (let i = cars.length - 1; i >= 0; i--) { cars[i].position.z += (SPEED - 100) * dt; if (cars[i].position.z > 25) { removeCar(cars[i]); cars.splice(i, 1); } }
     if (CAM === 'game') { camera.position.set(LANES[1] * 0.8, 8, 12); camera.lookAt(camera.position.x, 0, -20); }
     else { camera.position.set(48, 34, 44); camera.lookAt(-8, -4, -50); }
+    curveTick(clockBeat, dt, CURVE, HILL, CAM === 'game' ? camera : null);
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
 }

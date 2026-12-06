@@ -1,6 +1,7 @@
 /* 18-neon-city.js — '출근길 외전' 네온 도시 배경 (1단계 시안)
    참고 그림: 사용자가 준 AI 그림(12/6) — 네온 고가도로 + 낮은 폴리곤 빌딩 + 네온 간판 + 하늘 격자 + 먼 산.
    three.js r128 (09시 원래 엔진) · THREE만 씀 → 시안 페이지(neon.html)와 나중에 게임에서 같이 씀.
+   ⚠️ 길게 뻗은 물체(도로·벽·띠·땅)는 길이 방향으로 잘게 나눠 둠 — 굽은 길(19-curve-road.js)은 꼭짓점만 휘어서.
    좌표: 게임과 같음 — 도로 가운데 x 0, 4차선 폭 24, 차는 -z로 달림(배경이 +z로 흐름). 도로 바닥 y 0.
    docs/dev/commute/gaiden.md */
 (function () {
@@ -139,7 +140,7 @@ function buildNeonCity(scene, palKey) {
     // ---- 고가도로 (상판 + 밑 기둥 + 양쪽 낮은 벽) ----
     // 도로 면은 빛을 안 받는 색(Basic) → 조명이 세도 바닥이 하얗게 뜨지 않고 네온 선이 또렷함. 옆면은 조명 받음
     const deckMat = new THREE.MeshLambertMaterial({ color: p.under }), topMat = basic(p.deck);
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(ROAD_W + 3, 1.6, 900), [deckMat, deckMat, topMat, deckMat, deckMat, deckMat]);
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(ROAD_W + 3, 1.6, 900, 1, 1, 150), [deckMat, deckMat, topMat, deckMat, deckMat, deckMat]);
     deck.position.set(0, -0.8, -300); root.add(deck);
     const underMat = new THREE.MeshLambertMaterial({ color: p.under });
     for (let z = Z_NEAR; z > Z_NEAR - SPAN; z -= 40) {
@@ -147,11 +148,11 @@ function buildNeonCity(scene, palKey) {
     }
     const wallMat = new THREE.MeshLambertMaterial({ color: p.under });
     [-1, 1].forEach(sd => {
-        const w = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.0, 900), wallMat); w.position.set(sd * (ROAD_W / 2 + 1.1), 0.5, -300); root.add(w);
+        const w = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.0, 900, 1, 1, 150), wallMat); w.position.set(sd * (ROAD_W / 2 + 1.1), 0.5, -300); root.add(w);
         // 벽 위 네온 띠 (하늘색)
         const stripM = basic(NEON.cyan); pulseMats.push({ mat: stripM, kind: 'color', base: new THREE.Color(NEON.cyan), amp: 0.5 });
-        const s = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.18, 900), stripM); s.position.set(sd * (ROAD_W / 2 + 1.1), 1.05, -300); root.add(s);
-        const sg = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 900), additive(NEON.cyan, 0.35, bandTex())); sg.rotation.x = -Math.PI / 2; sg.position.set(sd * (ROAD_W / 2 + 0.2), 0.03, -300); root.add(sg);
+        const s = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.18, 900, 1, 1, 150), stripM); s.position.set(sd * (ROAD_W / 2 + 1.1), 1.05, -300); root.add(s);
+        const sg = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 900, 1, 150), additive(NEON.cyan, 0.35, bandTex())); sg.rotation.x = -Math.PI / 2; sg.position.set(sd * (ROAD_W / 2 + 0.2), 0.03, -300); root.add(sg);
         pulseMats.push({ mat: sg.material, kind: 'opacity', base: 0.35, amp: 0.35 });
     });
 
@@ -170,7 +171,7 @@ function buildNeonCity(scene, palKey) {
     }
     [-1, 1].forEach(sd => {
         const x = sd * (ROAD_W / 2 - 0.4);
-        const m = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 900), basic(NEON.cyan)); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.04, -300); root.add(m);
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 900, 1, 150), basic(NEON.cyan)); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.04, -300); root.add(m);
     });
 
     // ---- 도로 위 빛 줄기 (참고 그림의 긴 색 선) — 차선 판단을 방해하지 않게 옅게 ----
@@ -190,7 +191,7 @@ function buildNeonCity(scene, palKey) {
     const roofMat = new THREE.MeshLambertMaterial({ color: p.under });
     const faceMats = facades.map(t => { const m = basic(0xffffff, { map: t }); pulseMats.push({ mat: m, kind: 'gray', base: 0.82, amp: 0.18 }); return m; });
     const GROUND_Y = -32;
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 1200), new THREE.MeshLambertMaterial({ color: p.ground }));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 1200, 8, 150), new THREE.MeshLambertMaterial({ color: p.ground }));
     ground.rotation.x = -Math.PI / 2; ground.position.set(0, GROUND_Y, -300); root.add(ground);
     const glowT = glowTex();
 
