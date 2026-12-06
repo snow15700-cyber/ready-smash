@@ -258,15 +258,15 @@ if (PLAZA) {
   });
   // 장면 알림 (매 프레임 loop에서)
   G.plazaTick = () => {
-    let sc = null, left = 0, fish = null;
+    let sc = null, left = 0, fish = null, cm = null;
     const now = performance.now() / 1000;
     if (online.playing && G.mode === 'idle' && plazaOutEnd) { sc = 'out'; left = plazaOutEnd - now; } // 출항 3초 전 ~ 출항 장면
     else if (G.mode === 'cine' && G.cine?.kind === 'out') { sc = 'out'; left = plazaOutEnd - now; }
-    else if (G.mode === 'cine' && G.cine?.kind === 'home') { sc = 'home'; left = G.CINE.home; fish = G.R?.caught ? BIG_FISH[G.R.a]?.id || null : null; }
+    else if (G.mode === 'cine' && G.cine?.kind === 'home') { sc = 'home'; left = G.CINE.home; fish = G.R?.caught ? BIG_FISH[G.R.a]?.id || null : null; cm = fish ? G.R.size || null : null; }
     else if (!online.playing && G.mode === 'idle') return; // 아직 출항 전
     if (sc === plazaScene) return;
     plazaScene = sc;
-    toPlaza({ ev: 'scene', s: sc, left, fish });
+    toPlaza({ ev: 'scene', s: sc, left, fish, cm });
   };
 }
 
