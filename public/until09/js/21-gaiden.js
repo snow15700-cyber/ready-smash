@@ -81,7 +81,20 @@ function tickSong(dtGame) {
             songPos += Math.max(0, Math.min(0.25, d));
         }
         lastMT = mt;
-    } else { songPos += dtGame; lastMT = null; }
+    } else { songPos += dtGame * lapRate; lastMT = null; }
+}
+/* 바퀴마다 곡 빠르게 (12/6 사용자: 곡이 끝나면 같은 곡 1.1 → 1.2 → 1.3배)
+   차는 모두 '도착 박'에 맞춰 오므로 곡이 빨라지면 차도 저절로 촘촘해짐. 길 흐르는 속도도 같은 배로 → 풍경·굽은 길 박자 그대로.
+   음 높이는 그대로(감속 0.5배 때만 낮아짐). */
+const LAP_RATES = [1, 1.1, 1.2, 1.3];
+let lapRate = 1, shownLap = 0, rateKeep = null;
+const lapOf = t => { const bar = beatOf(t) / 4; return bar < 77 ? 0 : 1 + Math.floor((bar - 77) / 74); };
+function setRateG(r, keep) {
+    try {
+        rateKeep = keep; musicEl.preservesPitch = keep; musicEl.webkitPreservesPitch = keep; musicEl.mozPreservesPitch = keep;
+        if (musicEl.playbackRate !== r) musicEl.playbackRate = r;
+        musicEl.defaultPlaybackRate = r;
+    } catch (e) {}
 }
 
 /* 혼자 박 세기 (로비 등 달리지 않을 때 굽은 길용) */
@@ -101,44 +114,43 @@ scrollEnvironment = function (dist) {
         if (gameTime < lastGT) newRun();
         lastGT = gameTime;
         tickSong(dt);
+        const lap = lapOf(songPos);
+        lapRate = LAP_RATES[Math.min(lap, LAP_RATES.length - 1)];
+        if (lap > shownLap) { shownLap = lap; showToast(`🔁 ${lap + 1}바퀴째! 곡 ×${lapRate}${lap >= LAP_RATES.length - 1 ? " (최고)" : ""}`); }
         syncEnemies(dt);
         soloBeat = beatOf(songPos); lastNow = performance.now();
     }
-    // 감속(타임 컨트롤러) 때 음악도 같이 0.5배 (사용자 확정)
-    const rate = playing ? player.timeScale : 1;
-    if (musicOn() && Math.abs(musicEl.playbackRate - rate) > 0.01) _rate(rate);
+    if (!playing) lapRate = 1;
+    THEME_DB[K].fixedSpeed = FIXED_SPEED * lapRate;   // 다음 프레임 roadSpeed
+    // 감속(타임 컨트롤러) 때 음악도 같이 0.5배 (사용자 확정) · 바퀴 배속
+    const ts = playing ? player.timeScale : 1, rate = ts * lapRate, keep = ts >= 0.99;
+    if (musicOn() && (Math.abs(musicEl.playbackRate - rate) > 0.01 || rateKeep !== keep)) setRateG(rate, keep);
     const beat = playing ? beatOf(songPos) : beatNow();
     city.update(1, dist, playing ? songPos : musicOn() ? musicEl.currentTime : null);   // 네온이 박마다 '쿵'
     tickScenes(dist, beat);
-    curveTick(beat, Math.max(60, roadSpeed), BPM, CURVE_LEVEL, false);
+    curveTick(beat, Math.max(60, roadSpeed / lapRate), BPM, CURVE_LEVEL, false);
     if ((curveCheck -= 1) <= 0) { curveScene(scene); curveCheck = 20; }   // 새로 생긴 차에도 굽은 길 (20프레임마다)
     tickBikes();
     feel(dist, playing, beat);
 };
 // 도착 박에 맞춰 자리 다시 맞춤 (이 뒤에 원래 코드가 (roadSpeed - speed) × dt 만큼 옮기므로 그만큼 빼 둠)
 function syncEnemies(dt) {
-    enemies.forEach(e => { if (e.arr != null) e.meshGroup.position.z = -APPROACH * (e.arr - songPos) - APPROACH * dt; });
+    enemies.forEach(e => { if (e.arr != null) e.meshGroup.position.z = -APPROACH * (e.arr - songPos) - (roadSpeed - e.speed) * dt; });
 }
 
 /* ---- F 구간마다 풍경 (12/6 사용자: 조용 = 터널, 터짐 = 다리·도심, 자연스럽게 이어지기) ----
-   곡을 8마디(32박 ≈ 17초)씩 나눠 곡 세기 평균으로 장면을 정함: 0.4 미만 🌀 터널 · 0.68 미만 🌇 노을 고가도로 · 그 위 🌉 다리 ↔ 🏙️ 도심 번갈아.
+   곡이 실제로 바뀌는 마디에 장면을 붙임(12/6 고침: 예전엔 8마디 평균이라 최대 17초 늦었음).
+   0~17초 전주 🌀 터널 · 17~34 베이스 들어옴 🌇 노을 · 34~59 꽉 참 🌉 다리 · 59~78 잠깐 숨 쉬고 최고 🏙️ 도심
+   · 78~119 중간 🌇 노을 · 119~140 다시 터짐 🌉 다리 · 140~163 최고 🏙️ 도심 · 끝 → 반복(3마디)은 다시 터널.
    자연스럽게: 물체마다 '내 차가 그 자리에 닿는 박'의 장면일 때만 보임(굽은 길과 같은 방식) → 터널 입구·다리 시작이 앞에서 다가오고 뒤에는 앞 장면이 남음. */
-let PHRASE_SCENE = null;   // 처음 쓸 때 계산 (ENERGY가 이 아래에 있어서)
-const makePhraseScene = () => {
-    const out = [];
-    let loud = 0;
-    for (let p = 0; p * 8 < ENERGY.length; p++) {
-        const seg = ENERGY.slice(p * 8, p * 8 + 8), avg = seg.reduce((a, b) => a + b, 0) / seg.length;
-        out.push(avg < 0.4 ? 'tunnel' : avg < 0.68 ? 'city' : (loud++ % 2 ? 'downtown' : 'bridge'));
-    }
-    return out;
-};
+const SCENE_BARS = [[0, 'tunnel'], [8, 'city'], [16, 'bridge'], [28, 'downtown'], [37, 'city'], [56, 'bridge'], [66, 'downtown']];
 function sceneAtBeat(b) {
-    if (!PHRASE_SCENE) PHRASE_SCENE = makePhraseScene();
-    if (b < 0) return PHRASE_SCENE[0];
+    if (b < 0) return 'tunnel';
     let bar = b / 4;
     if (bar >= 77) bar = 3 + (bar - 3) % 74;
-    return PHRASE_SCENE[Math.min(PHRASE_SCENE.length - 1, Math.floor(bar / 8))];
+    let k = 'tunnel';
+    for (const [at, sc] of SCENE_BARS) if (bar >= at) k = sc;
+    return k;
 }
 let SCENES = null, fogW = 0, farK = 0;
 const fogCol = new THREE.Color(), fogNF = { near: 60, far: 430 };
@@ -148,7 +160,7 @@ function buildScenes() {
 }
 function tickScenes(dist, beat) {
     if (!SCENES) return;
-    const bpm = BPM / 60 / Math.max(60, roadSpeed || 0);
+    const bpm = BPM / 60 / Math.max(60, (roadSpeed || 0) / lapRate);
     Object.entries(SCENES).forEach(([k, S]) => {
         S.update(dist, city.pulse, energySm, beat);
         S.items.forEach(o => { o.visible = sceneAtBeat(beat + (-o.position.z) * bpm) === k; });
@@ -171,7 +183,7 @@ function tickScenes(dist, beat) {
    E 실제 속도 96 그대로, 카메라 조금 낮게·시야 조금 넓게 + 화면 가장자리 속도선(원래 135km/h 넘어야 켜지던 것)
    H 곡 세기(마디마다 미리 잰 값)에 따라 간판 밝기·빛 줄기·반사·'쿵' 크기가 바뀜 */
 // 곡 세기 0~1 (마디마다, gaiden.mp3를 재서 4마디 평균 — 0~7 전주 조용 · 20~38 · 56~70 가장 셈)
-const ENERGY = [0,0,0,0.1,0.1,0.08,0.06,0,0.05,0.19,0.35,0.4,0.39,0.34,0.4,0.43,0.43,0.48,0.69,0.7,0.67,0.69,0.79,0.66,0.63,0.72,0.58,0.61,0.67,0.77,0.79,0.99,0.95,0.94,0.97,0.94,0.91,0.77,0.75,0.58,0.53,0.44,0.49,0.43,0.53,0.5,0.61,0.58,0.59,0.57,0.7,0.64,0.64,0.58,0.63,0.64,0.71,0.78,0.91,0.88,0.85,0.82,0.88,0.9,0.94,0.92,0.97,0.96,0.92,0.74,0.71,0.65,0.54,0.51,0.72,0.5,0.26,0.1];
+const ENERGY = [0.09,0.1,0.1,0.1,0.09,0.09,0.04,0.05,0.36,0.37,0.37,0.37,0.55,0.53,0.53,0.53,0.83,0.83,0.83,0.83,1.0,0.83,0.83,0.83,0.83,0.83,0.84,0.84,0.57,0.94,0.94,0.94,0.93,0.93,0.94,0.93,0.95,0.58,0.58,0.57,0.58,0.57,0.57,0.57,0.58,0.57,0.58,0.57,0.58,0.57,0.58,0.57,0.59,0.55,0.54,0.55,0.83,0.82,0.82,0.82,0.82,0.83,0.82,0.82,0.93,0.92,0.92,0.91,0.92,0.93,0.91,0.63,0.87,0.87,0.87,0.88,0.89,0.18];   // 마디마다 곡 구간 세기 × 소리 변화량(12/6 다시 잼, 평균 안 냄 → 늦지 않음)
 function energyAt(t) {   // t = 곡 시간(반복해도 이어진 값) → 곡 안 마디
     let bar = (t - BEAT0) / (4 * SPB);
     if (bar >= 77) bar = 3 + (bar - 3) % 74;
@@ -422,7 +434,7 @@ function spawnGroup(B) {
 function newRun() {
     level = 0; gapI = 0; nextConvoyB = 0; lastGroupB = null; RES.length = 0;
     songPos = musicOn() ? musicEl.currentTime : 0; lastMT = musicOn() ? songPos : null;
-    nextArr = null;
+    nextArr = null; shownLap = 0;
 }
 
 const LEAD = 6;   // 도착 6박(약 3.2초, 267m) 전에 나타남
@@ -514,5 +526,5 @@ renderEndlessOnline = function (...a) { if (!isG()) return _eo(...a); };
 if (GAIDEN_ON && new URLSearchParams(location.search).get('gaiden') === 'go') {
     setTimeout(() => { if (gameState === 'LOBBY') { selectedTheme = K; applyTheme(); defaultEndless(true); updateLobbyUI(); } }, 300);
 }
-window.__gaiden = { set songPos(v) { songPos = v; }, sceneAtBeat, get PHRASE_SCENE() { return PHRASE_SCENE; }, get scenes() { return SCENES; }, set energy(v) { dbgEnergy = v; energySm = v ?? energySm; }, addEnemy, planBike, get city() { return city; }, get level() { return level; }, get songPos() { return songPos; }, get beat() { return beatOf(songPos); }, BEAT0, SPB, APPROACH, enemies: () => enemies };
+window.__gaiden = { set songPos(v) { songPos = v; }, sceneAtBeat, SCENE_BARS, get lapRate() { return lapRate; }, get scenes() { return SCENES; }, set energy(v) { dbgEnergy = v; energySm = v ?? energySm; }, addEnemy, planBike, get city() { return city; }, get level() { return level; }, get songPos() { return songPos; }, get beat() { return beatOf(songPos); }, BEAT0, SPB, APPROACH, enemies: () => enemies };
 })();
