@@ -132,6 +132,7 @@ scrollEnvironment = function (dist) {
     if ((curveCheck -= 1) <= 0) { curveScene(scene); curveCheck = 20; }   // 새로 생긴 차에도 굽은 길 (20프레임마다)
     tickBikes();
     feel(dist, playing, beat);
+    neonFx(dist, playing, beat);
 };
 // 도착 박에 맞춰 자리 다시 맞춤 (이 뒤에 원래 코드가 (roadSpeed - speed) × dt 만큼 옮기므로 그만큼 빼 둠)
 function syncEnemies(dt) {
@@ -500,6 +501,105 @@ function tickBikes() {
 /* ---- 음악: 무한모드 60초에 1.1배 빨라지는 것 막기 (박자가 어긋나니까) ---- */
 setMusicRate = function (r) { if (isG() && r > 1) return; return _rate(r); };
 
+/* ---- 네온 입자 (12/6 사용자 고름: A 네온 빗방울 + E 불티) — 고사양 켰을 때만 (다른 코스 날씨와 같음) ----
+   A 가는 빗줄기가 분홍·하늘·보라로 반짝, 곡이 셀수록 굵고 빠르고 많게, 박마다 살짝 밝게. 터널 안(그 자리에 닿는 박이 터널)엔 안 내림.
+   E 차선 바꿀 때 뒷바퀴에서 불꽃 · 옆 차선 차를 아슬아슬하게 스치면 그쪽으로 불꽃이 더 많이. */
+const RAIN_N = 700, SP_N = 180;
+let fxRoot = null, rain = null, sparks = null;
+function makeNeonFx() {
+    fxRoot = new THREE.Group(); scene.add(fxRoot);
+    // A 비
+    const pos = new Float32Array(RAIN_N * 6), col = new Float32Array(RAIN_N * 6);
+    const pal = [[1, 0.45, 0.85], [0.4, 0.85, 1], [0.75, 0.6, 1], [0.9, 0.9, 1]];
+    for (let i = 0; i < RAIN_N; i++) {
+        const c = pal[i % pal.length], k = 0.6 + Math.random() * 0.4;
+        col.set([c[0] * k * 0.35, c[1] * k * 0.35, c[2] * k * 0.35, c[0] * k, c[1] * k, c[2] * k], i * 6);   // 위는 흐리고 아래 끝이 밝음
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const m = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
+    m.userData.curved = true;
+    const lines = new THREE.LineSegments(g, m); lines.frustumCulled = false; fxRoot.add(lines);
+    rain = { lines, x: new Float32Array(RAIN_N), y: new Float32Array(RAIN_N), z: new Float32Array(RAIN_N), sp: new Float32Array(RAIN_N) };
+    for (let i = 0; i < RAIN_N; i++) dropAt(i, Math.random() * 34, -165 + Math.random() * 180);
+    // E 불티
+    const sg = new THREE.BufferGeometry();
+    sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SP_N * 3).fill(-99), 3));
+    sg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(SP_N * 3), 3));
+    const sm = new THREE.PointsMaterial({ size: 0.7, map: NEON_KIT.glowTex(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    sm.userData.curved = true;
+    const pts = new THREE.Points(sg, sm); pts.frustumCulled = false; fxRoot.add(pts);
+    sparks = { pts, v: new Float32Array(SP_N * 3), life: new Float32Array(SP_N), max: new Float32Array(SP_N), c: new Float32Array(SP_N * 3), next: 0 };
+}
+function dropAt(i, y, z) {
+    rain.x[i] = (Math.random() - 0.5) * 72; rain.y[i] = y; rain.z[i] = z; rain.sp[i] = 0.8 + Math.random() * 0.4;
+}
+function emitSparks(x, y, z, n, vx0, vxR, vy0, vyR, vz0, vzR, cols) {
+    const S = sparks, P = S.pts.geometry.attributes.position.array;
+    for (let j = 0; j < n; j++) {
+        const i = S.next; S.next = (S.next + 1) % SP_N;
+        P.set([x + (Math.random() - 0.5) * 0.3, y, z + (Math.random() - 0.5) * 0.4], i * 3);
+        S.v.set([vx0 + (Math.random() - 0.5) * vxR, vy0 + Math.random() * vyR, vz0 + Math.random() * vzR], i * 3);
+        S.max[i] = S.life[i] = 0.35 + Math.random() * 0.4;
+        S.c.set(cols[Math.floor(Math.random() * cols.length)], i * 3);
+    }
+}
+const SPARK_HOT = [[1, 0.85, 0.4], [1, 0.6, 0.2], [1, 1, 0.85]], SPARK_NEON = [[1, 1, 0.9], [0.45, 0.95, 1], [1, 0.5, 0.9], [1, 0.8, 0.35]];
+let lastSparkTarget = null;
+function neonFx(dist, playing, beat) {
+    const on = isG() && hiMode;
+    if (!on) { if (fxRoot) fxRoot.visible = false; return; }
+    if (!fxRoot) makeNeonFx();
+    fxRoot.visible = true;
+    const dt = Math.min(0.05, dist > 0 && roadSpeed > 0 ? dist / roadSpeed : 1 / 60), E = energySm;
+    // A 비
+    const bpm = BPM / 60 / Math.max(60, (roadSpeed || 0) / lapRate);
+    const fall = 30 + 26 * E, len = 0.9 + 1.7 * E, slant = 0.25 + dist * 0.6;   // 앞으로 달리니 빗줄기 아래 끝이 나에게 기울어짐
+    const n = Math.floor(RAIN_N * (0.45 + 0.55 * E)), RP = rain.lines.geometry.attributes.position.array;
+    for (let i = 0; i < n; i++) {
+        rain.y[i] -= fall * rain.sp[i] * dt; rain.z[i] += dist;
+        if (rain.y[i] < 0) dropAt(i, 26 + Math.random() * 10, -165 + Math.random() * 180);
+        else if (rain.z[i] > 16) dropAt(i, rain.y[i], rain.z[i] - 180);
+        const z = rain.z[i];
+        if (sceneAtBeat(beat + (-z) * bpm) === 'tunnel') { RP.fill(-60, i * 6, i * 6 + 6); continue; }
+        const x = rain.x[i], y = rain.y[i];
+        RP[i * 6] = x; RP[i * 6 + 1] = y + len; RP[i * 6 + 2] = z - Math.min(1.6, slant);
+        RP[i * 6 + 3] = x; RP[i * 6 + 4] = y; RP[i * 6 + 5] = z;
+    }
+    rain.lines.geometry.setDrawRange(0, n * 2);
+    rain.lines.geometry.attributes.position.needsUpdate = true;
+    rain.lines.material.opacity = 0.3 + 0.3 * E + 0.15 * (city.pulse || 0);
+    // E 불티
+    const pm = player.meshGroup, S = sparks, SP = S.pts.geometry.attributes.position.array, SC = S.pts.geometry.attributes.color.array;
+    if (playing && pm) {
+        if (lastSparkTarget != null && player.targetX !== lastSparkTarget) {   // 차선 바꿈: 반대쪽 뒷바퀴에서
+            const dir = player.targetX > lastSparkTarget ? 1 : -1;
+            emitSparks(pm.position.x - dir * 0.9, 0.15, pm.position.z + 1.9, 22, -dir * 4, 4, 1.5, 3.5, 0, 4, SPARK_HOT);
+        }
+        lastSparkTarget = player.targetX;
+        const pz = pm.position.z, px = pm.position.x;
+        enemies.forEach(e => {   // 아슬아슬: 옆 차선 차가 내 옆을 지나가는 순간
+            const z = e.meshGroup.position.z, prev = e._fxZ; e._fxZ = z;
+            if (prev == null || !(prev < pz && z >= pz)) return;
+            const dx = e.meshGroup.position.x - px;
+            if (Math.abs(dx) < 2 || Math.abs(dx) > laneWidth * 1.2) return;
+            const side = Math.sign(dx);
+            emitSparks(px + side * 1.3, 0.6, pz, 40, side * 5, 6, 2, 5, -1, 4, SPARK_NEON);
+        });
+    } else lastSparkTarget = null;
+    for (let i = 0; i < SP_N; i++) {
+        if (S.life[i] <= 0) continue;
+        S.life[i] -= dt;
+        if (S.life[i] <= 0) { SP[i * 3 + 1] = -99; SC.fill(0, i * 3, i * 3 + 3); continue; }
+        S.v[i * 3 + 1] -= 22 * dt;
+        SP[i * 3] += S.v[i * 3] * dt; SP[i * 3 + 1] += S.v[i * 3 + 1] * dt; SP[i * 3 + 2] += S.v[i * 3 + 2] * dt + dist * 0.12;   // 길보다 천천히 뒤로 (너무 빨리 화면 밖으로 안 나가게)
+        if (SP[i * 3 + 1] < 0.05) { SP[i * 3 + 1] = 0.05; S.v[i * 3 + 1] *= -0.35; S.v[i * 3] *= 0.7; }
+        const k = Math.pow(S.life[i] / S.max[i], 1.5);
+        SC[i * 3] = S.c[i * 3] * k; SC[i * 3 + 1] = S.c[i * 3 + 1] * k; SC[i * 3 + 2] = S.c[i * 3 + 2] * k;
+    }
+    S.pts.geometry.attributes.position.needsUpdate = true; S.pts.geometry.attributes.color.needsUpdate = true;
+}
+
 /* ---- 날씨: 소풍길 꽃잎·풀잎이 따라오던 것 끔 (원래 buildWeather는 출근·퇴근 말고는 모두 소풍길 꽃잎) ---- */
 const _weather = buildWeather;
 buildWeather = function (theme) { if (theme === K) return clearWeather(); return _weather(theme); };
@@ -530,5 +630,5 @@ renderEndlessOnline = function (...a) { if (!isG()) return _eo(...a); };
 if (GAIDEN_ON && new URLSearchParams(location.search).get('gaiden') === 'go') {
     setTimeout(() => { if (gameState === 'LOBBY') { selectedTheme = K; applyTheme(); defaultEndless(true); updateLobbyUI(); } }, 300);
 }
-window.__gaiden = { set songPos(v) { songPos = v; }, sceneAtBeat, SCENE_BARS, get lapRate() { return lapRate; }, get scenes() { return SCENES; }, set energy(v) { dbgEnergy = v; energySm = v ?? energySm; }, addEnemy, planBike, get city() { return city; }, get level() { return level; }, get songPos() { return songPos; }, get beat() { return beatOf(songPos); }, BEAT0, SPB, APPROACH, enemies: () => enemies };
+window.__gaiden = { set songPos(v) { songPos = v; }, sceneAtBeat, SCENE_BARS, get lapRate() { return lapRate; }, get scenes() { return SCENES; }, set energy(v) { dbgEnergy = v; energySm = v ?? energySm; }, addEnemy, planBike, get city() { return city; }, get level() { return level; }, get songPos() { return songPos; }, get beat() { return beatOf(songPos); }, BEAT0, SPB, APPROACH, enemies: () => enemies, get rain() { return rain; }, get sparks() { return sparks; }, emitSparks };
 })();
