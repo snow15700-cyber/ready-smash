@@ -209,8 +209,12 @@ function buildNeonCity(scene, palKey, opts = {}) {   // opts.calm = 배경 한 �
     const FB = opts.calm ? 0.55 : 0.82;
     const faceMats = facades.map(t => { const m = basic(0xffffff, { map: t }); pulseMats.push({ mat: m, kind: 'gray', base: FB, amp: 0.18 }); return m; });
     const GROUND_Y = -32;
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 1200, 8, 150), new THREE.MeshLambertMaterial({ color: p.ground }));
-    ground.rotation.x = -Math.PI / 2; ground.position.set(0, GROUND_Y, -300); deco.add(ground);
+    // 땅: 40m 조각으로 흐름 (장면(F)이 바뀔 때 조각마다 숨길 수 있게)
+    const groundMat = new THREE.MeshLambertMaterial({ color: p.ground });
+    for (let z = Z_NEAR; z > Z_NEAR - SPAN; z -= 40) {
+        const gt = new THREE.Mesh(new THREE.PlaneGeometry(900, 40, 8, 5), groundMat);
+        gt.rotation.x = -Math.PI / 2; gt.position.set(0, GROUND_Y, z - 20); add(gt, true);
+    }
     const glowT = glowTex();
 
     // ---- 젖은 도로 반사 (opts.wet, G안 12/6): 옆 빌딩 네온이 도로 가장자리에 길게 비침 + 먼 해가 가운데에 비침 ----
@@ -313,7 +317,8 @@ function buildNeonCity(scene, palKey, opts = {}) {   // opts.calm = 배경 한 �
         });
     }
     function dispose() { scene.remove(root); }
-    return { root, deco, update, dispose, applyEnv, setEnergy, get energy() { return energy; }, get pulse() { return pulse; }, fog: fogObj, palette: p };
+    const decoList = scrollers.filter(t => t.obj.parent === deco).map(t => t.obj);   // 장면(F)이 하나씩 숨기는 물체
+    return { root, deco, decoList, update, dispose, applyEnv, setEnergy, get energy() { return energy; }, get pulse() { return pulse; }, fog: fogObj, palette: p };
 }
 
 window.NEON_PALETTES = NEON_PALETTES;

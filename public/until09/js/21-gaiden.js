@@ -33,6 +33,7 @@ function ensureCity() {
     const bg = scene.background, fog = scene.fog;
     city = buildNeonCity(scene, '3', { calm: true, wet: true });   // ③ 분홍 노을 밤 + C 배경 한 톤 낮춤 (사용자 확정 12/6) + G 젖은 도로 반사
     scene.background = bg; scene.fog = fog;
+    buildScenes();
     return city;
 }
 const isG = () => selectedTheme === K;
@@ -108,6 +109,7 @@ scrollEnvironment = function (dist) {
     if (musicOn() && Math.abs(musicEl.playbackRate - rate) > 0.01) _rate(rate);
     const beat = playing ? beatOf(songPos) : beatNow();
     city.update(1, dist, playing ? songPos : musicOn() ? musicEl.currentTime : null);   // 네온이 박마다 '쿵'
+    tickScenes(dist, beat);
     curveTick(beat, Math.max(60, roadSpeed), BPM, CURVE_LEVEL, false);
     if ((curveCheck -= 1) <= 0) { curveScene(scene); curveCheck = 20; }   // 새로 생긴 차에도 굽은 길 (20프레임마다)
     tickBikes();
@@ -116,6 +118,52 @@ scrollEnvironment = function (dist) {
 // 도착 박에 맞춰 자리 다시 맞춤 (이 뒤에 원래 코드가 (roadSpeed - speed) × dt 만큼 옮기므로 그만큼 빼 둠)
 function syncEnemies(dt) {
     enemies.forEach(e => { if (e.arr != null) e.meshGroup.position.z = -APPROACH * (e.arr - songPos) - APPROACH * dt; });
+}
+
+/* ---- F 구간마다 풍경 (12/6 사용자: 조용 = 터널, 터짐 = 다리·도심, 자연스럽게 이어지기) ----
+   곡을 8마디(32박 ≈ 17초)씩 나눠 곡 세기 평균으로 장면을 정함: 0.4 미만 🌀 터널 · 0.68 미만 🌇 노을 고가도로 · 그 위 🌉 다리 ↔ 🏙️ 도심 번갈아.
+   자연스럽게: 물체마다 '내 차가 그 자리에 닿는 박'의 장면일 때만 보임(굽은 길과 같은 방식) → 터널 입구·다리 시작이 앞에서 다가오고 뒤에는 앞 장면이 남음. */
+let PHRASE_SCENE = null;   // 처음 쓸 때 계산 (ENERGY가 이 아래에 있어서)
+const makePhraseScene = () => {
+    const out = [];
+    let loud = 0;
+    for (let p = 0; p * 8 < ENERGY.length; p++) {
+        const seg = ENERGY.slice(p * 8, p * 8 + 8), avg = seg.reduce((a, b) => a + b, 0) / seg.length;
+        out.push(avg < 0.4 ? 'tunnel' : avg < 0.68 ? 'city' : (loud++ % 2 ? 'downtown' : 'bridge'));
+    }
+    return out;
+};
+function sceneAtBeat(b) {
+    if (!PHRASE_SCENE) PHRASE_SCENE = makePhraseScene();
+    if (b < 0) return PHRASE_SCENE[0];
+    let bar = b / 4;
+    if (bar >= 77) bar = 3 + (bar - 3) % 74;
+    return PHRASE_SCENE[Math.min(PHRASE_SCENE.length - 1, Math.floor(bar / 8))];
+}
+let SCENES = null, fogW = 0, farK = 0;
+const fogCol = new THREE.Color(), fogNF = { near: 60, far: 430 };
+function buildScenes() {
+    SCENES = { city: buildGaidenScene('city', city) };
+    ['tunnel', 'bridge', 'downtown'].forEach(k => { SCENES[k] = buildGaidenScene(k, city); city.root.add(SCENES[k].root); });
+}
+function tickScenes(dist, beat) {
+    if (!SCENES) return;
+    const bpm = BPM / 60 / Math.max(60, roadSpeed || 0);
+    Object.entries(SCENES).forEach(([k, S]) => {
+        S.update(dist, city.pulse, energySm, beat);
+        S.items.forEach(o => { o.visible = sceneAtBeat(beat + (-o.position.z) * bpm) === k; });
+    });
+    // 먼 시내 불빛(다리): 지평선 쪽이 다리일 때 서서히
+    const B = SCENES.bridge;
+    farK += ((sceneAtBeat(beat + 420 * bpm) === 'bridge' ? 1 : 0) - farK) * 0.03;
+    B.far.forEach(o => { o.visible = farK > 0.02; });
+    B.farMats[0].opacity = farK; B.farMats[1].opacity = farK * (0.25 + 0.2 * energySm);
+    // 안개: 지금 있는 장면 색으로 천천히
+    const cur = SCENES[sceneAtBeat(beat + 8 * bpm)], f = cur.fog;
+    fogW += ((f ? 1 : 0) - fogW) * 0.04;
+    if (f) { fogCol.lerp(new THREE.Color(f.color), 0.06); fogNF.near += (f.near - fogNF.near) * 0.04; fogNF.far += (f.far - fogNF.far) * 0.04; }
+    city.fog.color.lerp(fogCol, fogW);
+    city.fog.near = 60 + (fogNF.near - 60) * fogW; city.fog.far = 430 + (fogNF.far - 430) * fogW;
 }
 
 /* ---- 손맛·속도감·곡 세기 (12/6 사용자 고름: D · E · H) ----
@@ -466,5 +514,5 @@ renderEndlessOnline = function (...a) { if (!isG()) return _eo(...a); };
 if (GAIDEN_ON && new URLSearchParams(location.search).get('gaiden') === 'go') {
     setTimeout(() => { if (gameState === 'LOBBY') { selectedTheme = K; applyTheme(); defaultEndless(true); updateLobbyUI(); } }, 300);
 }
-window.__gaiden = { set energy(v) { dbgEnergy = v; energySm = v ?? energySm; }, addEnemy, planBike, get city() { return city; }, get level() { return level; }, get songPos() { return songPos; }, get beat() { return beatOf(songPos); }, BEAT0, SPB, APPROACH, enemies: () => enemies };
+window.__gaiden = { set songPos(v) { songPos = v; }, sceneAtBeat, get PHRASE_SCENE() { return PHRASE_SCENE; }, get scenes() { return SCENES; }, set energy(v) { dbgEnergy = v; energySm = v ?? energySm; }, addEnemy, planBike, get city() { return city; }, get level() { return level; }, get songPos() { return songPos; }, get beat() { return beatOf(songPos); }, BEAT0, SPB, APPROACH, enemies: () => enemies };
 })();
