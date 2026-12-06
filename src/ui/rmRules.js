@@ -10,10 +10,13 @@
 //   실력 때문에 더 기다리는 일은 없음. 김제빵은 안 부름.
 
 export const OK1 = 1, OK2 = 2; // ok 비트: 1대1 OK · 2대2 OK
+export const OKB = 4, OKB2 = 8; // 🐋 대어잡이 칩: 3명 OK(바로) · 2명 OK(기다린 지 30초부터) — 탁구 비트와 따로 (bigfish.md 8-7 ④, 사용자 12/6)
+export const BF_TWO = 30000;
 
 // 고른 것 → [1대1 OK까지, 2대2 OK까지] 기다린 시간(ms)
 export const WIDEN = { any: [30000, 0], '1v1': [0, 60000], '2v2': [60000, 0] };
 export function okNow(pref, waited) {
+  if (pref === 'bf') return OKB | (waited >= BF_TWO ? OKB2 : 0); // 대어잡이만 (탁구는 안 잡힘)
   const w = WIDEN[pref] || WIDEN.any;
   return (waited >= w[0] ? OK1 : 0) | (waited >= w[1] ? OK2 : 0);
 }
@@ -97,4 +100,32 @@ function seat(g, home) {
   const o = (1 - mySide) * 2;
   p[o] = theirs[0].id; p[o + 1] = theirs[1].id;
   return p;
+}
+
+// 🐋 대어잡이 배 (bigfish.md 8-7 ④, 사용자 확정 12/6) — 배는 한 척, 자리 3개(SEAT 1 = 선장 → 0 → 2)
+// line: 줄 선 사람(위 decidePairs와 같은 모양, 대어잡이 칩이면 ok에 OKB) · boat: { open, seats: [id|null ×3], gather }
+//   open = 배가 부두에 있고 아무도 출항 준비·바다에 있지 않음(예약된 자리는 seats에 'rsv')
+//   gather = 배 위 선장이 '🔀 랜덤 선원 모으기' 중
+// ① 모으는 배: 빈자리만큼 대어잡이 칩 사람을 오래 기다린 순서로 (1명이라도 있으면 바로 — 꽉 차면 저절로 출항, 선장이 먼저 출항도 됨)
+// ② 빈 배: 3명이면 바로 · 가장 오래 기다린 사람이 30초 넘었으면(OKB2) 2명도
+// 결과: null 또는 { p: [id|null ×3] (자리별), add: [새로 가는 사람 id] }
+export const BF_SEATS = [1, 0, 2];
+export function decideBoat(line, boat) {
+  if (!boat?.open) return null;
+  const pool = [...line].sort(byAt).filter((x) => x.ok & OKB && !x.home);
+  const seats = boat.seats || [null, null, null];
+  if (boat.gather) {
+    const empty = BF_SEATS.filter((s) => !seats[s]);
+    const who = pool.slice(0, empty.length);
+    if (!who.length) return null;
+    const p = seats.map((x) => (x === 'rsv' ? null : x));
+    who.forEach((x, i) => { p[empty[i]] = x.id; });
+    return { p, add: who.map((x) => x.id) };
+  }
+  if (seats.some(Boolean)) return null; // 누가 타 있거나 예약됨 (모으기 아님) → 배가 빌 때까지
+  const n = pool.length >= 3 ? 3 : pool.length === 2 && pool[0].ok & OKB2 ? 2 : 0;
+  if (!n) return null;
+  const p = [null, null, null];
+  pool.slice(0, n).forEach((x, i) => { p[BF_SEATS[i]] = x.id; });
+  return { p, add: pool.slice(0, n).map((x) => x.id) };
 }
