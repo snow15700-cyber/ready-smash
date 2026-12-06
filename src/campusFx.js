@@ -13,6 +13,8 @@ import { ARMS, BF_DOCK, LH_BASES, PIER } from './campusLayout.js';
 //  ④ 잔물결 무늬: 작은 물결 그림 2장이 다른 방향으로 흘러감 (멀리는 흐리게 — 반짝임 깨짐 막기)
 //  모두 바다 판의 칸 계산(셰이더)만 — 그리기 횟수·자바스크립트 부담 그대로. 진짜 반사는 안 씀(노트북에 무거움)
 export const SEA2 = new URLSearchParams(location.search).get('sea2') !== '0'; // 기본으로 켬 (사용자 확정 11/29 '너무 이쁘다'), ?sea2=0 이면 예전 바다
+// 🔷 로우폴리 바다 시안 (12/6 사용자 요청, ?sea=lowpoly) — 각진 면 + 면마다 한 색 · 잔물결·윤슬 빼고 기슭 거품은 그대로. 고르기 전엔 주소로만
+export const SEA_LP = new URLSearchParams(location.search).get('sea') === 'lowpoly';
 // plazaSky.js가 매 프레임 채움
 export const SEA_U = {
   uSkyTop: { value: new THREE.Color('#4b8fd8') }, uSkyHor: { value: new THREE.Color('#cfe8ff') },
@@ -53,24 +55,43 @@ const SEA2_FRAG = `
     vec4 r1 = texture2D(uRipple, vSeaW.xz / 7.0 + vec2(uTime * 0.020, uTime * 0.013));
     vec4 r2 = texture2D(uRipple, vSeaW.xz / 4.3 + vec2(-uTime * 0.017, uTime * 0.024));
     float near = 1.0 - smoothstep(25.0, 90.0, dist);
+  #ifdef SEA_LP
+    vec3 N = normalize(cross(dFdx(vSeaW), dFdy(vSeaW))); N *= sign(N.y); // 면마다 하나 (각진 면)
+  #else
     vec3 N = normalize(vSeaN + vec3((r1.r + r2.r - 1.0), 0.0, (r1.g + r2.g - 1.0)) * 0.28 * near);
+  #endif
     float NdV = clamp(dot(N, V), 0.0, 1.0);
     // ③ 기슭까지 거리
     float d = 1e4;
     for (int i = 0; i < 8; i++) d = min(d, sdRect(vSeaW.xz, uShore[i]));
     // 물 색: 발밑은 맑은 청록(조금 밝게), 기슭 가까이는 옥색
     vec3 body = outgoingLight;
+  #ifndef SEA_LP
     body = mix(body, body * vec3(0.82, 1.08, 1.04) + vec3(0.0, 0.035, 0.04), NdV * 0.6);
+  #endif
     float shallow = 1.0 - smoothstep(0.0, 7.0, d);
+  #ifdef SEA_LP
+    body = mix(body, body * 0.7 + vec3(0.10, 0.36, 0.36) * (0.5 + 0.5 * uSunK), shallow * 0.3);
+  #else
     body = mix(body, body * 0.6 + vec3(0.16, 0.42, 0.42) * (0.5 + 0.5 * uSunK), shallow * 0.55);
+  #endif
     // ① 하늘 비춤 (비스듬할수록 많이)
     vec3 R = reflect(-V, N);
     vec3 sky = mix(uSkyHor, uSkyTop, pow(clamp(R.y, 0.0, 1.0), 0.6));
     float F = 0.06 + 0.94 * pow(1.0 - NdV, 4.0);
+  #ifdef SEA_LP
+    // 로우폴리: 면 색이 잘 보이게 하늘 비춤·옥색을 줄임
+    vec3 col = mix(body, sky, F * 0.25);
+  #else
     vec3 col = mix(body, sky, F * 0.6);
+  #endif
     // ② 윤슬: 해 쪽으로 반사된 곳에 반짝임 (잔물결 높이가 높은 곳만 점점이)
     float sd = max(dot(R, uSunDir), 0.0);
+  #ifdef SEA_LP
+    float spark = 0.0;
+  #else
     float spark = smoothstep(0.6, 0.85, (r1.b + r2.b) * 0.5) * (0.4 + 0.6 * near);
+  #endif
     col += uSunCol * uSunK * (pow(sd, 90.0) * 0.6 + pow(sd, 18.0) * spark * 1.6);
     // ③ 기슭 거품 줄: 찰랑이며 밀려왔다 빠짐
     float wob = sin(uTime * 1.4 + d * 2.5) * 0.25 + (r1.b - 0.5) * 0.9;
@@ -80,13 +101,29 @@ const SEA2_FRAG = `
     outgoingLight = col;
   }`;
 
+// 🔷 로우폴리 판: 가운데(섬·선착장)는 약 2m 칸, 멀수록 굵게(가장자리 약 10m) · 점을 조금씩 흔들어 삼각형이 들쭉날쭉
+//  점 수 141×141 ≈ 2만 (지금 바다 111×111 ≈ 1.2만). 면마다 한 색이라 잔물결 그림·윤슬 계산은 빠짐
+function lowPolyGrid(N = 140, R = 300) {
+  const geo = new THREE.PlaneGeometry(2, 2, N, N), pos = geo.attributes.position, rnd = seededLocal(77);
+  const f = (u) => R * (0.45 * u + 0.55 * u * u * u), df = (u) => R * (0.45 + 1.65 * u * u) * (2 / N);
+  for (let i = 0; i < pos.count; i++) {
+    const u = pos.getX(i), v = pos.getY(i), edge = Math.abs(u) > 0.999 || Math.abs(v) > 0.999;
+    const jx = edge ? 0 : (rnd() - 0.5) * 0.7 * df(u), jy = edge ? 0 : (rnd() - 0.5) * 0.7 * df(v);
+    pos.setXY(i, f(u) + jx, f(v) + jy);
+  }
+  return geo;
+}
+function seededLocal(seed) { let s = seed; return () => ((s = (s * 16807) % 2147483647) / 2147483647); }
+
 // ── 바다: 촘촘한 판을 물결 모양으로 (여러 방향 물결 4개를 더함) + 물마루는 하얗게
 export function makeSea(y = -12) {
   const uTime = { value: 0 };
-  const mat = new THREE.MeshStandardMaterial({ color: 0x2f86c4, roughness: 0.22, metalness: 0.15 });
-  if (SEA2) mat.customProgramCacheKey = () => 'sea2';
+  const mat = SEA_LP ? new THREE.MeshStandardMaterial({ color: 0x1d7d98, roughness: 0.5, metalness: 0.05, flatShading: true })
+    : new THREE.MeshStandardMaterial({ color: 0x2f86c4, roughness: 0.22, metalness: 0.15 });
+  if (SEA2) mat.customProgramCacheKey = () => (SEA_LP ? 'sea2lp' : 'sea2');
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = uTime;
+    if (SEA_LP) { sh.vertexShader = '#define SEA_LP\n' + sh.vertexShader; sh.fragmentShader = '#define SEA_LP\n' + sh.fragmentShader; } // (광장은 재질을 Phong으로 바꿔서 defines가 안 따라감)
     const waves = `
       uniform float uTime;
       varying float vCrest;
@@ -100,6 +137,10 @@ export function makeSea(y = -12) {
                + wave(p, normalize(vec2(-0.6, 0.8)), 15.0, 0.32, 1.5)
                + wave(p, normalize(vec2(0.9, 0.4)), 11.0, 0.18, 2.1); // (파장 5m 물결은 칸이 굵어 뺌)
         float fade = 1.0 - smoothstep(180.0, 320.0, length(p)); // 아주 먼 곳은 판판하게
+      #ifdef SEA_LP
+        float hj = fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); // 점마다 따로 출렁 → 면이 각지게 꺾임
+        h.x += 0.28 * sin(hj * 6.2832 + uTime * (0.9 + hj * 0.8));
+      #endif
         return h * fade;
       }`;
     sh.vertexShader = sh.vertexShader
@@ -118,12 +159,15 @@ export function makeSea(y = -12) {
     }
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vCrest;')
-      .replace('#include <color_fragment>', `#include <color_fragment>\n  diffuseColor.rgb = mix(diffuseColor.rgb * 0.85, vec3(0.8, 0.9, 0.98), smoothstep(0.75, 1.05, vCrest) * 0.35);\n  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.18, smoothstep(-0.6, 0.6, vCrest));`);
+      .replace('#include <color_fragment>', SEA_LP
+        // 로우폴리: 골은 짙은 남색, 가운데 청록, 마루는 옥색 + 하얀 끝 (사진 참고)
+        ? `#include <color_fragment>\n  diffuseColor.rgb = mix(vec3(0.03, 0.12, 0.27), vec3(0.05, 0.30, 0.38), smoothstep(-0.8, 0.3, vCrest));\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.14, 0.48, 0.42), smoothstep(0.25, 0.85, vCrest));\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.85, 0.94, 0.95), smoothstep(0.8, 1.05, vCrest) * 0.55);`
+        : `#include <color_fragment>\n  diffuseColor.rgb = mix(diffuseColor.rgb * 0.85, vec3(0.8, 0.9, 0.98), smoothstep(0.75, 1.05, vCrest) * 0.35);\n  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.18, smoothstep(-0.6, 0.6, vCrest));`);
   };
   // 가까운 곳은 촘촘하게(110×110칸, 5.5m), 먼 곳은 판판한 큰 판 하나
-  const near = new THREE.Mesh(new THREE.PlaneGeometry(600, 600, 110, 110), mat);
+  const near = new THREE.Mesh(SEA_LP ? lowPolyGrid() : new THREE.PlaneGeometry(600, 600, 110, 110), mat);
   near.rotation.x = -Math.PI / 2; near.position.y = y;
-  const far = new THREE.Mesh(new THREE.RingGeometry(290, 1200, 64, 1), new THREE.MeshStandardMaterial({ color: 0x2a78b0, roughness: 0.3, metalness: 0.15 }));
+  const far = new THREE.Mesh(new THREE.RingGeometry(290, 1200, 64, 1), new THREE.MeshStandardMaterial(SEA_LP ? { color: 0x184f78, roughness: 0.5, metalness: 0.05 } : { color: 0x2a78b0, roughness: 0.3, metalness: 0.15 }));
   far.rotation.x = -Math.PI / 2; far.position.y = y - 0.05;
   const g = new THREE.Group(); g.add(near, far);
   return { group: g, update: (t) => { uTime.value = t; } };
