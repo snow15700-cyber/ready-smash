@@ -72,13 +72,9 @@ body:not(.fishing-on):not(.cover-on):has(#lobby .howto-pop:not(.hidden), #pz-who
 @keyframes rmSpin { to { transform: rotate(360deg); } }
 @keyframes rmPop { from { transform: scale(1.8); opacity: 0; } to { transform: none; opacity: 1; } }
 /* 매칭 성공 파동 (12/3 사용자): 알림 원에서 퍼져 화면 끝까지 — 성공 순간 세 겹 · 3·2·1마다 한 겹 · GO는 굵게 */
-#rm-wave { position: fixed; inset: 0; z-index: 11; pointer-events: none; overflow: hidden; }
+#rm-wave { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 11; pointer-events: none; display: none; }
+#rm-wave.on { display: block; }
 body.cover-on #rm-wave { z-index: 259; }
-#rm-wave i { position: absolute; left: var(--x); top: var(--y); width: 0; height: 0; border-radius: 50%; transform: translate(-50%, -50%);
-  border: var(--w, 5px) solid rgba(255,150,60,.95); box-shadow: 0 0 26px 4px rgba(255,138,42,.6), inset 0 0 26px 4px rgba(255,138,42,.4);
-  background: radial-gradient(circle, transparent 55%, rgba(255,138,42,.14) 85%, rgba(255,170,90,.28) 100%);
-  animation: rmWave var(--d, 1.4s) cubic-bezier(.3,.5,.45,1) forwards; }
-@keyframes rmWave { 0% { width: 0; height: 0; opacity: 1; } 75% { opacity: .55; } 100% { width: var(--r2); height: var(--r2); opacity: 0; } }
 /* GO 뒤 ~ 경기 소개 전: 클릭이 광장 바닥(걷기)으로 새서 탁구대를 벗어나지 않게 막음 (12/3 사용자) */
 #rm-block { position: fixed; inset: 0; z-index: 301; cursor: progress; display: none; }
 #rm-block.on { display: block; }
@@ -97,10 +93,52 @@ body.cover-on #rm { --rm-top: 12px; --rm-left: 12px; z-index: 260; } /* 09시 �
 `;
 document.head.appendChild(css);
 
-const waveEl = Object.assign(document.createElement('div'), { id: 'rm-wave' }); // 파동은 알림 카드 밑에
+// 파동은 투명 그림판(canvas) 하나에 직접 그림 (12/6 렉 고침): 예전엔 원 크기(수천 px)를 매 프레임 바꾸고 번지는 그림자(blur)까지 다시 그려 무거웠음.
+// 지금은 파동이 있을 때만 선 몇 줄을 그리고, 번지는 빛은 blur 대신 굵고 연한 선을 겹쳐서 흉내 → 모양은 같고 훨씬 가벼움
+const waveEl = Object.assign(document.createElement('canvas'), { id: 'rm-wave' }); // 알림 카드 밑에
 document.body.appendChild(waveEl);
 const el = Object.assign(document.createElement('div'), { id: 'rm', className: 'hidden' });
 document.body.appendChild(el);
+const wctx = waveEl.getContext('2d');
+const rings = []; // { x, y, r, w, d(초), t0 }
+let waveRaf = 0, waveDpr = 1;
+// CSS cubic-bezier(.3,.5,.45,1)과 같은 부드러운 감속
+const bez = (a, b, t) => 3 * a * (1 - t) * (1 - t) * t + 3 * b * (1 - t) * t * t + t * t * t;
+function ease(x) {
+  let lo = 0, hi = 1, t = x;
+  for (let k = 0; k < 18; k++) { t = (lo + hi) / 2; if (bez(.3, .45, t) < x) lo = t; else hi = t; }
+  return bez(.5, 1, t);
+}
+function waveFrame(now) {
+  const W = waveEl.width, H = waveEl.height, k = waveDpr;
+  wctx.clearRect(0, 0, W, H);
+  for (let n = rings.length - 1; n >= 0; n--) {
+    const g = rings[n], f = (now - g.t0) / (g.d * 1000);
+    if (f >= 1) { rings.splice(n, 1); continue; }
+    if (f < 0) continue;
+    const R = ease(f) * g.r * k; // 반지름 (그림판 픽셀)
+    const a = f < .75 ? 1 - .45 * (f / .75) : .55 * (1 - (f - .75) / .25); // 1 → .55 → 0 (예전 keyframes 그대로)
+    if (R < 1) continue;
+    const x = g.x * k, y = g.y * k, w = g.w * k;
+    wctx.globalAlpha = a;
+    // 안쪽 연한 주황 (예전 radial-gradient: 반지름 55%부터 가장자리로 진해짐) — 안쪽 45% 띠만 칠함
+    const band = R * .45, rin = R - band / 2;
+    const gr = wctx.createRadialGradient(x, y, R * .55, x, y, R);
+    gr.addColorStop(0, 'rgba(255,138,42,0)'); gr.addColorStop(.67, 'rgba(255,138,42,.14)'); gr.addColorStop(1, 'rgba(255,170,90,.28)');
+    wctx.strokeStyle = gr; wctx.lineWidth = band;
+    wctx.beginPath(); wctx.arc(x, y, rin, 0, Math.PI * 2); wctx.stroke();
+    // 번지는 빛 (blur 대신 굵고 연한 선 세 겹)
+    wctx.strokeStyle = 'rgba(255,138,42,.06)'; wctx.lineWidth = w + 26 * k; wctx.stroke();
+    wctx.strokeStyle = 'rgba(255,138,42,.12)'; wctx.lineWidth = w + 14 * k; wctx.stroke();
+    wctx.strokeStyle = 'rgba(255,138,42,.22)'; wctx.lineWidth = w + 6 * k; wctx.stroke();
+    // 고리 (테두리 선은 원 안쪽으로 붙어 있었으므로 반 두께만큼 안으로)
+    wctx.beginPath(); wctx.arc(x, y, Math.max(1, R - w / 2), 0, Math.PI * 2);
+    wctx.strokeStyle = 'rgba(255,150,60,.95)'; wctx.lineWidth = w; wctx.stroke();
+  }
+  wctx.globalAlpha = 1;
+  if (rings.length) waveRaf = requestAnimationFrame(waveFrame);
+  else { waveRaf = 0; wctx.clearRect(0, 0, W, H); waveEl.classList.remove('on'); }
+}
 // 매칭 성공 파동: 알림의 둥근 숫자에서 시작해 화면에서 가장 먼 구석까지 퍼짐 (12/3 사용자 — 낚시·09시 중에도 매칭된 걸 알아채게)
 function wave(o = {}) {
   if (document.hidden || el.classList.contains('hidden')) return;
@@ -108,10 +146,14 @@ function wave(o = {}) {
   if (!b) return;
   const x = b.left + b.width / 2, y = b.top + b.height / 2;
   const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 40;
-  const i = document.createElement('i');
-  i.style.cssText = `--x:${x}px;--y:${y}px;--r2:${2 * r}px;--w:${o.w || 4}px;--d:${o.d || 1.2}s`;
-  i.addEventListener('animationend', () => i.remove());
-  waveEl.appendChild(i);
+  if (!waveRaf) { // 처음 시작할 때만 그림판 크기 맞춤 (선명도는 최대 1.5배까지만 — 큰 화면에서 가볍게)
+    waveDpr = Math.min(devicePixelRatio || 1, 1.5);
+    const W = Math.round(innerWidth * waveDpr), H = Math.round(innerHeight * waveDpr);
+    if (waveEl.width !== W || waveEl.height !== H) { waveEl.width = W; waveEl.height = H; }
+    waveEl.classList.add('on');
+  }
+  rings.push({ x, y, r, w: o.w || 4, d: o.d || 1.2, t0: performance.now() });
+  if (!waveRaf) waveRaf = requestAnimationFrame(waveFrame);
 }
 function waves(n) {
   if (n === '🏓') [0, 220, 440].forEach((ms) => setTimeout(() => { if (rm.st === 'hit') wave(); }, ms)); // 성공 순간 세 겹
