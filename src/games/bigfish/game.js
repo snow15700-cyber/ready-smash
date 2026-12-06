@@ -400,7 +400,8 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     R.hold = null; for (let i = 0; i < 3; i++) world.strain(i, false);
     if (!R.caught) {
       lineSnap();
-      return finish({ outcome: 'lost', lostAt: R.a, lost: [...run.caught] });
+      const r = { outcome: 'lost', lostAt: R.a, lost: [...run.caught] };
+      return G.plaza ? cine('home', () => finish(r)) : finish(r); // 🐋 광장 배(8-7 ②): 줄이 끊겨도 빈 배로 광장 선착장에 돌아옴
     }
     run.caught.push(R.a); run.sizes[R.a] = R.size; // 📏 막마다 잡은 크기(cm) — 기념사진·명예의 전당에서 씀
     G.onCatch?.(R.a, R.size); // 🏆 막 클리어 → 서버에 알림 (온라인만, page.js — supabase/73)
@@ -640,6 +641,6 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     return { k: 2 * next + 1, b: 8 };
   }
 
-  Object.assign(G, { recv, setHumans, beatNow, isHost: host, start, startAct, skipCine, press, release, skip, castVote, frame, rtNow, stop() { G.mode = 'idle'; G.R = null; G.vote = null; G.cine = null; world.cine(null); for (let i = 0; i < 3; i++) world.strain(i, false); } });
+  Object.assign(G, { CINE, recv, setHumans, beatNow, isHost: host, start, startAct, skipCine, press, release, skip, castVote, frame, rtNow, stop() { G.mode = 'idle'; G.R = null; G.vote = null; G.cine = null; world.cine(null); for (let i = 0; i < 3; i++) world.strain(i, false); } });
   return G;
 }

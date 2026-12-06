@@ -102,7 +102,7 @@ function showResult() {
   for (const id of ['again', 'fresh']) $(id).classList.toggle('hide', on);
   document.querySelector('#result .actPick').classList.toggle('hide', on);
   $('toLobby').classList.toggle('hide', !on);
-  $('toLobby').textContent = online.isHost() ? '⛵ 같은 배로 다시 (대기실)' : '⛵ 대기실로';
+  $('toLobby').textContent = G.plaza ? '🏠 광장으로' : online.isHost() ? '⛵ 같은 배로 다시 (대기실)' : '⛵ 대기실로';
   $('result').classList.remove('hide');
 }
 // 💾 폴라로이드 통째 저장 (사용자 확정 12/5): 하얀 테두리 + 손글씨까지 한 장(png) — 휴대폰은 공유 창(갤러리 저장·카톡), PC는 내려받기
@@ -141,8 +141,8 @@ const online = createOnline({
   start: beginOnline,
   msg: (m) => G.recv(m),
   humans: (seats, from) => applyHumans(seats, from),
-  busy: (t) => { $('lobby').classList.add('hide'); $('startMsg').textContent = t; $('start').classList.remove('hide'); },
-  error: (t) => toast(t),
+  busy: (t) => { if (online.busyHook) return online.busyHook(t); $('lobby').classList.add('hide'); $('startMsg').textContent = t; $('start').classList.remove('hide'); },
+  error: (t) => (G.plaza ? (online.leave(), window.parent.postMessage({ smash: 'bf', ev: 'abort', why: '⛵ ' + t }, location.origin)) : toast(t)),
   beatNow: () => G.beatNow(),
   toLobby: () => { clearTimeout(startT); G.stop(); G.result = null; $('result').classList.add('hide'); renderLobby(online.state()); },
 });
@@ -154,9 +154,10 @@ $('nick').addEventListener('keydown', (e) => e.stopPropagation());
 $('lbLeave').addEventListener('click', () => { clearTimeout(startT); online.leave(); G.net = null; $('lobby').classList.add('hide'); $('start').classList.remove('hide'); });
 $('lbGo').addEventListener('click', () => { if (!online.start({ seed: (Math.random() * 1e9) >>> 0, from, tune: JSON.stringify(TUNE), vid: newVid() })) toast('사람이 2명 이상이어야 출항해요'); });
 $('lbCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(online.code); toast('코드를 복사했어요'); } catch { /* 안 됨 */ } });
-$('toLobby').addEventListener('click', () => { online.toLobby(); });
+$('toLobby').addEventListener('click', () => { if (G.plaza) return plazaBack(); online.toLobby(); });
 function renderLobby(st) {
   if (!st.code) return;
+  if (G.plaza) return; // 🐋 광장 배: 대기실 없이 바로 (광장 배 위가 대기실)
   if (st.playing) return; // 출항 중엔 대기실을 안 보임 (출항 3초 전 카운트는 beginOnline이)
   if (G.mode !== 'idle') return; // 판·결과 창 중엔 그대로 (선장이 '대기실로' 하면 toLobby)
   $('result').classList.add('hide'); $('start').classList.add('hide'); $('lobby').classList.remove('hide');
@@ -172,6 +173,7 @@ const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 function beginOnline(m) {
   initSound(); setSoundOn(FISH_TUNE.sound); initAudio();
   if (m.tune) { const t = JSON.parse(m.tune); for (const k of Object.keys(t)) if (k in TUNE) TUNE[k] = t[k]; buildPanel(); } // 선장의 숫자 그대로
+  if (G.plaza) { TUNE.cine = 1; TUNE.photo = 1; plazaOutEnd = online.local(m.at) + G.CINE.out; } // 🐋 광장 배: 출항·귀항 장면은 광장에서 보여 줌 (장면 시간은 그대로 써서 모두 같이)
   const my = online.mySeat ?? 1;
   G.toL = (g) => (g - my + 4) % 3; G.toG = (l) => (l + my + 2) % 3; // 내 자리 → 화면 가운데(1)
   G.net = { host: online.isHost, send: online.send, shared: online.shared, local: online.local };
@@ -231,6 +233,43 @@ G.onHome = (a) => {
   const vid = G.vid;
   clearP.then(() => bfHome(vid, a + 1)).then((r) => { if (r.status !== 'ok') console.warn('[대어잡이] 들고 돌아옴(서버)', r.status); else loadFame(); });
 };
+// ── 🐋 광장 배에서 왔을 때 (bigfish.md 8-7 ②, 사용자 확정 12/6): 주소 ?plaza=1&room=코드&host=1|0&n=선원 수&nick=이름
+//  광장 배 위가 대기실 → 여기선 바로 방에 들어가 선장이 모두 모이면(또는 8초 뒤 2명 이상) 출항. 출항·귀항 장면은 광장(덮개 밖)이 보여 줌 —
+//  장면이 바뀔 때마다 광장에 알림(postMessage 'bf': scene 'out'·'home'·null) · 결과 창 '🏠 광장으로' = back
+const PLAZA = params.get('plaza') === '1' && window.parent !== window;
+let plazaOutEnd = 0, plazaScene = 'wait';
+const toPlaza = (m) => { try { window.parent.postMessage({ smash: 'bf', ...m }, location.origin); } catch { /* 안 됨 */ } };
+function plazaBack() { online.leave(); G.net = null; toPlaza({ ev: 'back' }); }
+if (PLAZA) {
+  G.plaza = true;
+  G.CINE.home = 14; // 광장에서 배가 들어오는 시간 (항구 앞바다부터 + 4초 돌아 묶임, plazaCrew.js)
+  for (const id of ['start', 'fame', 'gear']) $(id).style.display = 'none';
+  const code = params.get('room') || '', n = Math.min(3, Math.max(2, +params.get('n') || 2)), t0 = performance.now();
+  const abort = (why) => { online.leave(); toPlaza({ ev: 'abort', why }); };
+  online.busyHook = abort;
+  autoLogin().catch(() => {}).finally(() => {
+    online.join(code, meName() || (params.get('nick') || '선원').slice(0, 8), { look: myLookNow(), title: myTitleNow() });
+    const wait = setInterval(() => {
+      if (online.playing) return clearInterval(wait);
+      const st = online.state(), got = Object.keys(st.seats).length, el = performance.now() - t0;
+      if (st.isHost && st.synced && (got >= n || (el > 8000 && got >= 2))) { clearInterval(wait); online.start({ seed: (Math.random() * 1e9) >>> 0, from: 0, tune: JSON.stringify(TUNE), vid: newVid() }); }
+      else if (el > 20000) { clearInterval(wait); abort('⛵ 선원이 모이지 않아 출항을 못 했어요'); }
+    }, 400);
+  });
+  // 장면 알림 (매 프레임 loop에서)
+  G.plazaTick = () => {
+    let sc = null, left = 0, fish = null;
+    const now = performance.now() / 1000;
+    if (online.playing && G.mode === 'idle' && plazaOutEnd) { sc = 'out'; left = plazaOutEnd - now; } // 출항 3초 전 ~ 출항 장면
+    else if (G.mode === 'cine' && G.cine?.kind === 'out') { sc = 'out'; left = plazaOutEnd - now; }
+    else if (G.mode === 'cine' && G.cine?.kind === 'home') { sc = 'home'; left = G.CINE.home; fish = G.R?.caught ? BIG_FISH[G.R.a]?.id || null : null; }
+    else if (!online.playing && G.mode === 'idle') return; // 아직 출항 전
+    if (sc === plazaScene) return;
+    plazaScene = sc;
+    toPlaza({ ev: 'scene', s: sc, left, fish });
+  };
+}
+
 // 사람 칸 바꾸기 (출항 때 · 누가 나가면 그 칸은 사장님이 이어받음)
 function applyHumans(seats, from) {
   const hl = seats.map(G.toL);
@@ -298,7 +337,7 @@ renderer.setAnimationLoop((ms) => {
   const rdt = Math.min(0.05, (ms - last) / 1000); last = ms;
   const dt = G.frame(rdt);
   if (G.mode === 'result' && $('result').classList.contains('hide')) showResult();
-  syncVote(); syncSkip(); syncPose();
+  syncVote(); syncSkip(); syncPose(); G.plazaTick?.();
   const live = G.mode === 'play' && G.R && !G.R.done;
   world.update(dt, { depth: G.R ? (G.R.depth * 3) / G.R.need : 0, pulse: G.R?.pulse ?? 0, accent: G.R?.accent, hype: G.R?.hypeV ?? 0, mist: G.R?.fogV ?? 0, beat: live ? G.R.lastBeat : null });
   world.render(innerWidth, innerHeight);

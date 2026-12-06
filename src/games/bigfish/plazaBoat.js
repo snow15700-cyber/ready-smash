@@ -2,7 +2,7 @@
 //  · 횟집 서쪽 새 부두(campusLayout.js BF_DOCK)에 대어잡이 배가 묶여 있음. 한 번에 한 팀만 나감.
 //  · 출항: 부두 → 남쪽으로 빠져 항구 앞바다를 지나 → 동쪽 바다로 사라짐. 귀항은 그 길을 거꾸로(잡은 물고기를 싣고 / 빈 배).
 //  · 실시간 위치는 안 보냄(서버 사용량 최소) — '나감'·'들어옴' 두 순간만 알리고 나머지는 모든 PC가 같은 애니메이션.
-//  1단계(지금): 배 모습 + 오가는 길만. 시험 = 주소 ?bfboat=1 (오른쪽 아래 단추) 또는 콘솔 __smash.bfBoat.go('out' | 'home', 'tuna' | 'sunfish' | 'pingwhale' | null)
+//  1단계: 배 모습 + 오가는 길. 2단계: 배 위 자리 3개(seatAt) — 타기·출항은 plazaCrew.js. 시험 = 주소 ?bfboat=1 (오른쪽 아래 단추) 또는 콘솔 __smash.bfBoat.go('out' | 'home', 'tuna' | 'sunfish' | 'pingwhale' | null)
 import * as THREE from 'three';
 import { BF_BOAT } from '../../campusLayout.js';
 import { seaH } from '../../campusPier.js';
@@ -72,9 +72,10 @@ async function load(id) {
   cargo = f; boat.add(f);
 }
 // kind 'out' = 출항, 'home' = 귀항 (fish = 실은 물고기 id 또는 null = 빈 배)
-function go(kind, fish = null) {
+//  o.len = 걸리는 초(기본 TRIP) · o.u0 = 귀항을 길 어디서부터(1 = 바다 끝, 0.4 = 항구 앞바다쯤 — 탄 사람 화면은 짧게)
+function go(kind, fish = null, o = {}) {
   if (!ensure()) return false;
-  trip = { kind, t0: performance.now() / 1000, len: TRIP[kind] };
+  trip = { kind, t0: performance.now() / 1000, len: o.len ?? TRIP[kind], u0: o.u0 ?? 1 };
   load(kind === 'home' ? fish : null);
   return true;
 }
@@ -84,7 +85,7 @@ function frame() {
   let u = 0;
   if (trip) {
     const x = Math.min(1, (t - trip.t0) / trip.len);
-    u = trip.kind === 'out' ? easeIn(x) : easeIn(1 - x); // 귀항: 바다 끝(1)에서 점점 느려지며 부두(0)로
+    u = trip.kind === 'out' ? easeIn(x) : easeIn(1 - x) * trip.u0; // 귀항: 바다 끝(1)에서 점점 느려지며 부두(0)로
     if (x >= 1 && trip.kind === 'out') { u = 1; trip.done = true; }
     if (x >= 1 && trip.kind === 'home') { // 부두에 닿음 → 제자리에서 돌아 묶임
       const sp = (t - trip.t0 - trip.len) / SPIN;
@@ -101,8 +102,20 @@ function after(t) {
 
 registerAddon({ id: 'bigfish', order: 50, frame });
 
+// 🪑 배 위 자리 s(0·1·2, 선장 = 1)의 광장 좌표·캐릭터 방향 — 대어잡이 화면과 같은 자리(world.js LANE_X, 바다 쪽 난간 앞)
+const SEAT_X = [-2.6, 0, 2.6], SEAT_Z = 1.12, tv = new THREE.Vector3();
+export function seatAt(s) {
+  if (!ensure()) return null;
+  boat.updateMatrix();
+  tv.set(SEAT_X[s] ?? 0, BOAT.deck - 0.05, SEAT_Z).applyMatrix4(boat.matrix);
+  return { x: tv.x, y: tv.y, z: tv.z, yaw: boat.rotation.y + Math.PI, shown: boat.visible };
+}
+export const boatTrip = () => trip;
+export { go as boatGo };
+export function boatReset() { trip = null; if (boat) load(null); } // 부두에 묶인 빈 배로 (출항이 안 됐을 때)
+
 // 시험 (1단계): ?bfboat=1 이면 오른쪽 아래에 단추
-export const bfBoatDebug = { go, ROUTE, get trip() { return trip; }, get boat() { return boat; } };
+export const bfBoatDebug = { go, seatAt, ROUTE, get trip() { return trip; }, get boat() { return boat; } };
 if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('bfboat') === '1') {
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:300;display:flex;flex-direction:column;gap:6px;font:700 13px system-ui';
