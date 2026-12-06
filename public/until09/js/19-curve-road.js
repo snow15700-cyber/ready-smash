@@ -11,10 +11,10 @@
 const CURVE_START = 6;       // 내 차(z 0)보다 6m 앞부터 굽음
 const N = 56, STEP = 8;      // 448m 앞까지 표로 (그 뒤는 마지막 방향으로 곧게)
 const PATH = []; for (let i = 0; i < N; i++) PATH.push(new THREE.Vector4());   // (옆으로, 앞으로, 방향각, 높이)
-const U = { uPath: { value: PATH }, uCurveStart: { value: CURVE_START }, uStep: { value: STEP } };
+const U = { uPath: { value: PATH }, uCurveStart: { value: CURVE_START }, uStep: { value: STEP }, uSpriteCurve: { value: 1 } };   // uSpriteCurve 0 = 스프라이트는 안 굽힘(진단용)
 
 const BEND = `
-uniform vec4 uPath[${N}]; uniform float uCurveStart; uniform float uStep;
+uniform vec4 uPath[${N}]; uniform float uCurveStart; uniform float uStep; uniform float uSpriteCurve;
 vec4 curveWorld(vec4 w) {
     float d = -w.z - uCurveStart;
     if (d <= 0.0) return w;
@@ -52,7 +52,7 @@ function bendShader(shader) {
     } else {   // 스프라이트(빛 번짐): 가운데 점만 옮김
         shader.vertexShader = shader.vertexShader.replace(
             'vec4 mvPosition = modelViewMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );',
-            'vec4 mvPosition = viewMatrix * curveWorld( modelMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ) );');
+            'vec4 cw0 = modelMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ); vec4 mvPosition = viewMatrix * ( uSpriteCurve > 0.5 ? curveWorld( cw0 ) : cw0 );');
     }
 }
 function curveMaterial(m) {
