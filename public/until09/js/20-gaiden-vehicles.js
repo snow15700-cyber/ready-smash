@@ -1,4 +1,4 @@
-/* 20-gaiden-vehicles.js — '출근길 외전' 버스·오토바이 모델 (3단계 시안)
+/* 20-gaiden-vehicles.js — '네온 출근길'(옛 가제 출근길 외전) 버스·오토바이 모델 (3단계 시안)
    참고 그림(사용자 12/6): docs/dev/commute/img/gaiden-ref-bus.webp · gaiden-ref-bike.webp
    07-car-models.js와 같은 방식(상자 위주 낮은 폴리곤 · 앞 = -z, 뒤 = +z · CARMAT 재질 · glowSprite 빛 번짐).
    만들기: buildGaidenVehicle('bus' | 'bike', { colors: 'neon' | 'warm' }) → { mesh, width, length, height, setBlink(-1|0|1, 켜짐), tick(dt) }

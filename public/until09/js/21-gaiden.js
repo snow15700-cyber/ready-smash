@@ -1,4 +1,4 @@
-/* 21-gaiden.js — 새 코스 '출근길 외전'(가제) 게임 연결 (3단계 버스·오토바이 + 패턴 난이도 · 4단계 리듬 시험)
+/* 21-gaiden.js — 새 코스 '네온 출근길'(키 gaiden = 옛 가제 '출근길 외전') 게임 연결 (3단계 버스·오토바이 + 패턴 난이도 · 4단계 리듬 시험)
    로비 4번째 카드 = 출근길·퇴근길·소풍길 중 2개 클리어하면 열림(5단계). 주소에 ?gaiden 이 있으면 시험용으로 늘 열림 + 시험 훅 window.__gaiden. 서버(코인·랭킹)엔 아직 안 보냄(6단계).
    원래 09시 파일은 거의 안 건드리고, 여기서 코스 정보를 더하고 함수 몇 개를 감쌈:
      applyTheme(배경 바꾸기) · scrollEnvironment(배경 흐름 + 굽은 길 + 오토바이 차선 바꾸기) · spawnEnemies(버스·오토바이 섞기)
@@ -13,15 +13,23 @@ const K = 'gaiden';
 const CURVE_LEVEL = 2;          // 굽은 길 B 중간 (사용자 확정 12/6)
 const BPM = NEON_BEAT.BPM, BEAT0 = NEON_BEAT.BEAT0;
 
-/* ---- 코스 정보 (잔소리·도착지는 5단계에서 정함 — 지금은 임시) ---- */
-THEME_DB[K] = { name: '출근길 외전', sky: 0x7048a8, fogNear: 60, fogFar: 430, light: 0xffc8f0, speedMult: 0.8, scoreMult: 1.3, spawnRate: 1, windowGlow: 0, sun: false };
-QUOTES[K] = ["(임시) 출근길 외전 잔소리 1", "(임시) 박자에 맞춰 피해 봐!", "(임시) 버스는 점프로 못 넘어!", "(임시) 오토바이 깜빡이 봤어?"];
-CHAR_INFO[K] = { name: '???', color: 'border-fuchsia-500 text-fuchsia-600' };
-COURSE_INFO[K] = { title: '출근길 외전 (시험)', who: '네온 도시 · 버스·오토바이', goal: '출근', startH: 8, level: '시험', swatch: '#ff4fd8',
+/* ---- 코스 정보 (5단계 사용자 확정 12/6: 이름 '네온 출근길' · 잔소리 김부장.exe(홀로그램 김부장) · 로비 제목 그대로 · 난이도 쉬움) ---- */
+THEME_DB[K] = { name: '네온 출근길', sky: 0x7048a8, fogNear: 60, fogFar: 430, light: 0xffc8f0, speedMult: 0.8, scoreMult: 1.3, spawnRate: 1, windowGlow: 0, sun: false };
+QUOTES[K] = [
+    "박자도 못 맞추면서 무슨 출근이야!", "나때는 버스 사이로 칼같이 빠졌어!", "김부장.exe가 응답을 기다리는 중… 빨리 와!",
+    "오토바이 깜빡이 못 봤어? 시말서 업로드한다!", "출근 기록은 0과 1로 다 남고 있어!", "홀로그램이라고 무시하나? 다 보여!",
+    "지각하면 연봉 데이터 삭제야!", "네온 구경하러 온 거 아니지?!", "쿵, 쿵! 박자 맞춰서 피하라고!",
+    "버스는 점프로 못 넘는다고 몇 번 말해!", "김대리는 벌써 접속했어!", "시스템 경고: 이 사원 또 늦음!",
+    "나때는 전화선 인터넷으로도 09시에 접속했어!", "터널에서 졸면 안 돼! 다 보고 있어!", "다리 경치 볼 시간 있으면 엑셀이나 봐!",
+    "업데이트 핑계 대지 마! 재부팅도 안 돼!", "음악 빨라졌지? 내 화도 빨라지는 중이야!", "로그인 09:00:00! 1초라도 늦으면 끝이야!",
+    "오류 404: 이 사원의 성실함을 찾을 수 없음!", "버퍼링 걸린 것처럼 굴지 말고 달려!"
+];
+CHAR_INFO[K] = { name: '김부장.exe', color: 'neon-face' };
+COURSE_INFO[K] = { title: '09시까지 출근하세요', who: '김부장.exe가 기다려요', goal: '출근', startH: 8, level: '쉬움', swatch: '#ff4fd8', neon: true,
     // 열리는 조건(사용자 확정 12/6): 출근길·퇴근길·소풍길 중 아무거나 2개 클리어 · 주소에 ?gaiden 이 있으면 시험용으로 늘 열림
     unlock: () => GAIDEN_ON || clearedCount() >= 2,
-    lockText: () => `다른 코스 2개 클리어하면 열려요 (${Math.min(2, clearedCount())}/2)` };
-COURSE_NAMES[K] = '출근길 외전';
+    lockText: short => (short ? '코스 2개 클리어하면 열려요' : '다른 코스 2개를 60초 클리어하면 열려요') + ` (${Math.min(2, clearedCount())}/2)` };
+COURSE_NAMES[K] = '네온 출근길';
 VOLUME[K] = 0.55;
 // 곡 연결: audio/gaiden.mp3 (Pixabay 'Neon Synthwave Drive' — Alex Morgan)
 if (!AUDIO_KEYS.includes(K)) { AUDIO_KEYS.push(K); Object.defineProperty(BGM_SRC, K, { get: () => EMBEDDED_AUDIO ? null : 'audio/' + K + '.mp3', enumerable: true }); }
@@ -669,6 +677,19 @@ if (window.Smash) {
 const _ro = renderResultOnline, _eo = renderEndlessOnline;
 renderResultOnline = function (...a) { if (!isG()) return _ro(...a); };
 renderEndlessOnline = function (...a) { if (!isG()) return _eo(...a); };
+
+/* ---- 지각 연출 빼기 (사용자 12/6: 처음부터 무한모드라 60초 '지각 확정'·10초마다 '지각 n초째'·빨간 시계 없음, 난이도·바퀴 알림만) ----
+   시계는 08:59:00부터 그대로 흘러감(빨갛게 안 됨), 시계 아래 = 몇 바퀴째. */
+const _endlessBanner = showEndlessBanner;
+showEndlessBanner = function (s) { if (!isG()) return _endlessBanner(s); };
+const _raceClock = updateRaceClock;
+updateRaceClock = function () {
+    if (!isG()) return _raceClock();
+    const t = Math.floor(gameTime), m = 59 + Math.floor(t / 60), h = 8 + Math.floor(m / 60);
+    setText('clockDisplay', `${pad2(h % 24)}:${pad2(m % 60)}:${pad2(t % 60)}`);
+    document.getElementById('clockDisplay').classList.remove('late'); document.getElementById('clockGoal').parentElement.classList.remove('late');
+    setText('clockGoal', gameTime < 60 ? '출근 09:00' : `🔁 ${shownLap + 1}바퀴째`);
+};
 
 // 처음 열렸을 때 한 번 알림 (로비에 돌아올 때)
 const _lobbyUI = updateLobbyUI;

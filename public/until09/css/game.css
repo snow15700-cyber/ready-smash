@@ -117,6 +117,19 @@
     .lb-card.locked { cursor: default; background: #151b26; color: #6b7280; }
     .lb-card.locked b { color: #9ca3af; }
     .lb-card.locked .sw { opacity: 0.35; }
+    /* 네온 출근길 카드: 보라 밤하늘 + 분홍·하늘 네온 테두리 */
+    .lb-card.neon { background: linear-gradient(135deg, #2a1050 0%, #3b1466 55%, #1b2a5e 100%); border-color: rgba(255,79,216,0.55);
+        box-shadow: 0 0 8px rgba(255,79,216,0.35), inset 0 0 10px rgba(67,226,255,0.18); }
+    .lb-card.neon b { color: #fff; text-shadow: 0 0 6px #ff4fd8, 0 0 12px rgba(255,79,216,0.6); }
+    .lb-card.neon span { color: #b9c7ff; }
+    .lb-card.neon .sw { background: linear-gradient(90deg, #ff4fd8, #8b5cf6, #43e2ff) !important; box-shadow: 0 0 6px #ff4fd8; }
+    .lb-card.neon.sel { border-color: #43e2ff; box-shadow: 0 0 12px rgba(67,226,255,0.7), 0 0 22px rgba(255,79,216,0.45), inset 0 0 12px rgba(67,226,255,0.25); }
+    .lb-card.neon.locked { background: linear-gradient(135deg, #1c1030, #1a1638); border-color: rgba(255,79,216,0.22); box-shadow: none; }
+    .lb-card.neon.locked b { color: #c4b5fd; text-shadow: 0 0 5px rgba(255,79,216,0.45); }
+    .lb-card.neon.locked span { color: #8b8fb8; }
+    /* 김부장.exe 잔소리 얼굴: 검은 화면 + 하늘색 글자 */
+    #characterPopup .char-face.neon-face { background: #140b2e; border-color: #43e2ff; box-shadow: 0 0 10px rgba(67,226,255,0.7); }
+    #characterPopup .char-face.neon-face #charName { color: #7ff3ff; font-size: 8px; letter-spacing: -0.4px; text-shadow: 0 0 4px #43e2ff; }
     .lb-card .tag { position: absolute; top: 20px; right: 10px; font-size: 10px; font-weight: 800; color: #fbbf24; }
     /* 관리자 통계 창 */
     .admin-modal { position: absolute; inset: 0; z-index: 120; background: rgba(0,0,0,0.82); display: flex; align-items: center; justify-content: center; padding: 12px; }

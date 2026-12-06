@@ -181,7 +181,7 @@ function update(realDt) {
     updateRaceClock();
 
     // 속도 계산 (테마 적용)
-    roadSpeed = tConfig.fixedSpeed || (120 + Math.min(gameTime, 60) * 2) * tConfig.speedMult;   // 무한모드: 60초 때 속도 그대로 유지 · fixedSpeed = 속도 고정 코스(출근길 외전)
+    roadSpeed = tConfig.fixedSpeed || (120 + Math.min(gameTime, 60) * 2) * tConfig.speedMult;   // 무한모드: 60초 때 속도 그대로 유지 · fixedSpeed = 속도 고정 코스(네온 출근길)
     updateSpeedHud(roadSpeed);
 
 
@@ -237,7 +237,7 @@ function update(realDt) {
         }
 
         // 충돌 판정
-        const isInvincible = (player.isJumping && !e.noJump) || player.invincibleTimer > 0;   // noJump = 출근길 외전 버스(점프로 못 넘음)
+        const isInvincible = (player.isJumping && !e.noJump) || player.invincibleTimer > 0;   // noJump = 네온 출근길 버스(점프로 못 넘음)
         if (!isInvincible && (checkCollision(player, e) || sweptCollision(player, e, prevZ))) {
             if (player.hasShield) {
                 player.hasShield = false;
