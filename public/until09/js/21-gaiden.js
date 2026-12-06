@@ -146,7 +146,6 @@ scrollEnvironment = function (dist) {
     tickBikes();
     feel(dist, playing, beat);
     neonFx(dist, playing, beat);
-    if (DBG) dbgApply();
 };
 // 도착 박에 맞춰 자리 다시 맞춤 (이 뒤에 원래 코드가 (roadSpeed - speed) × dt 만큼 옮기므로 그만큼 빼 둠)
 function syncEnemies(dt) {
@@ -693,48 +692,4 @@ if (GAIDEN_ON && new URLSearchParams(location.search).get('gaiden') === 'go') {
     setTimeout(() => { if (gameState === 'LOBBY') { selectedTheme = K; applyTheme(); defaultEndless(true); updateLobbyUI(); } }, 300);
 }
 if (GAIDEN_ON) window.__gaiden = { set songPos(v) { songPos = v; }, sceneAtBeat, SCENE_BARS, get lapRate() { return lapRate; }, get scenes() { return SCENES; }, set energy(v) { dbgEnergy = v; energySm = v ?? energySm; }, addEnemy, planBike, get city() { return city; }, get level() { return level; }, get songPos() { return songPos; }, get beat() { return beatOf(songPos); }, BEAT0, SPB, APPROACH, enemies: () => enemies, get bokeh() { return bokeh; }, get pix() { return pix; }, get sparks() { return sparks; }, emitSparks };
-/* ---- 🩺 진단 버튼 (?dbg, 12/6 'RTX 3050에서 네온 출근길이 하얗게' — 효과를 하나씩 꺼서 범인 찾기) ---- */
-const DBG = new URLSearchParams(location.search).has('dbg');
-const dbgOff = {}, dbgHidden = new Map();
-const DBG_ITEMS = [
-    ['fx', '입자(빛망울·조각·불티)'], ['points', '점 전부'], ['sprite', '빛 번짐 스프라이트'],
-    ['spCity', '└ 도시 빛 번짐만'], ['spOther', '└ 다른 빛 번짐만(해·차 불빛 등)'], ['add', '더하기 빛(반사·빛줄기)'],
-    ['curve', '굽은 길'], ['sky', '하늘 그림'], ['fog', '안개'], ['shadow', '그림자'], ['city', '네온 도시 전체'], ['scene', '터널·다리·도심 풍경'],
-];
-let dbgTick = 0;
-function dbgMatch(o, key) {
-    const ms = o.material ? [].concat(o.material) : [];
-    if (key === 'points') return o.isPoints;
-    if (key === 'sprite') return o.isSprite;
-    if (key === 'spCity' || key === 'spOther') { if (!o.isSprite) return false; let p = o, inCity = false; while (p) { if (city && p === city.root) { inCity = true; break; } p = p.parent; } return key === 'spCity' ? inCity : !inCity; }
-    if (key === 'add') return !o.isPoints && !o.isSprite && ms.some(m => m.blending === THREE.AdditiveBlending);
-    return false;
-}
-function dbgApply() {
-    const hideNow = new Set();
-    if (dbgOff.fx && fxRoot) hideNow.add(fxRoot);
-    if (dbgOff.city && city) hideNow.add(city.root);
-    if (dbgOff.scene && SCENES) Object.values(SCENES).forEach(S => S && S.root && hideNow.add(S.root));
-    const KS = ['points', 'sprite', 'add', 'spCity', 'spOther'];
-    if (KS.some(k => dbgOff[k])) scene.traverse(o => { KS.forEach(k => { if (dbgOff[k] && dbgMatch(o, k)) hideNow.add(o); }); });
-    dbgHidden.forEach((was, o) => { if (!hideNow.has(o)) { o.visible = was; dbgHidden.delete(o); } });
-    hideNow.forEach(o => { if (!dbgHidden.has(o)) dbgHidden.set(o, o.visible); o.visible = false; });
-    if (dbgOff.curve) CURVE_U.uCurveStart.value = 1e6; else if (CURVE_U.uCurveStart.value > 1e5) CURVE_U.uCurveStart.value = 6;
-    if (dbgOff.sky) { if (!(scene.background && scene.background.isColor)) { dbgOff._sky = scene.background; scene.background = new THREE.Color('#2e2280'); } }
-    else if (dbgOff._sky) { scene.background = dbgOff._sky; dbgOff._sky = null; }
-    if (dbgOff.fog) { if (scene.fog) { dbgOff._fog = scene.fog; scene.fog = null; } } else if (dbgOff._fog) { scene.fog = dbgOff._fog; dbgOff._fog = null; }
-    dirLight.castShadow = hiMode && !dbgOff.shadow;
-}
-if (DBG) {
-    const box = document.createElement('div');
-    box.style.cssText = 'position:absolute;left:6px;top:120px;z-index:400;display:grid;gap:3px;max-width:46%;font:700 11px/1.2 sans-serif';
-    DBG_ITEMS.forEach(([k, label]) => {
-        const b = document.createElement('button');
-        const draw = () => { b.textContent = (dbgOff[k] ? '⬛ 끔 ' : '🟩 켬 ') + label; b.style.background = dbgOff[k] ? '#7f1d1d' : 'rgba(0,0,0,.7)'; };
-        b.style.cssText = 'color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:6px;padding:4px 6px;text-align:left;cursor:pointer';
-        b.onclick = () => { dbgOff[k] = !dbgOff[k]; draw(); };
-        draw(); box.appendChild(b);
-    });
-    document.getElementById('game-container').appendChild(box);
-}
 })();
