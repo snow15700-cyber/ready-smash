@@ -500,6 +500,10 @@ function tickBikes() {
 /* ---- 음악: 무한모드 60초에 1.1배 빨라지는 것 막기 (박자가 어긋나니까) ---- */
 setMusicRate = function (r) { if (isG() && r > 1) return; return _rate(r); };
 
+/* ---- 날씨: 소풍길 꽃잎·풀잎이 따라오던 것 끔 (원래 buildWeather는 출근·퇴근 말고는 모두 소풍길 꽃잎) ---- */
+const _weather = buildWeather;
+buildWeather = function (theme) { if (theme === K) return clearWeather(); return _weather(theme); };
+
 /* ---- 도착지: 아직 회사 (5단계에서 정함) ---- */
 const _dest = createDestination;
 createDestination = function (theme) {
