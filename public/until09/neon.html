@@ -108,13 +108,13 @@ function frame(now) {
     // 박자 시계: 음악이 나오면 음악 위치, 아니면 혼자 셈 (굽이는 음악 한 소절 = 32박마다)
     clockBeat = FREEZE != null ? +FREEZE : mt != null ? (mt - NEON_BEAT.BEAT0) * NEON_BEAT.BPM / 60 : clockBeat + dt * NEON_BEAT.BPM / 60;
     const b = clockBeat;
-    document.getElementById('beat').textContent = `${NEON_BEAT.BPM} BPM · ${Math.floor(b / 4) + 1}마디 ${Math.floor(((b % 4) + 4) % 4) + 1}박` + (CURVE ? ` · ${Math.floor(b / 32) % 2 ? '오른쪽' : '왼쪽'} 굽이` : '');
+    document.getElementById('beat').textContent = `${NEON_BEAT.BPM} BPM · ${Math.floor(b / 4) + 1}마디 ${Math.floor(((b % 4) + 4) % 4) + 1}박` + (CURVE ? ` · 굽이 ${Math.floor(b / 32) % 2 ? '오른쪽' : '왼쪽'}` : '');
     if ((curveCheck -= dt) <= 0) { curveScene(scene); curveCheck = 0.3; }   // 새로 생긴 차에도 휘기
     spawnT -= dt; if (spawnT <= 0) { spawn(); spawnT = 0.8; }
     for (let i = cars.length - 1; i >= 0; i--) { cars[i].position.z += (SPEED - 100) * dt; if (cars[i].position.z > 25) { removeCar(cars[i]); cars.splice(i, 1); } }
     if (CAM === 'game') { camera.position.set(LANES[1] * 0.8, 8, 12); camera.lookAt(camera.position.x, 0, -20); }
     else { camera.position.set(48, 34, 44); camera.lookAt(-8, -4, -50); }
-    curveTick(clockBeat, dt, CURVE, HILL, CAM === 'game' ? camera : null);
+    const cv = curveTick(clockBeat, SPEED, NEON_BEAT.BPM, CURVE, HILL);
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
 }
