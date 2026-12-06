@@ -1,7 +1,7 @@
 /* 20-gaiden-vehicles.js — '출근길 외전' 버스·오토바이 모델 (3단계 시안)
    참고 그림(사용자 12/6): docs/dev/commute/img/gaiden-ref-bus.webp · gaiden-ref-bike.webp
    07-car-models.js와 같은 방식(상자 위주 낮은 폴리곤 · 앞 = -z, 뒤 = +z · CARMAT 재질 · glowSprite 빛 번짐).
-   만들기: buildGaidenVehicle('bus' | 'bike', { rider }) → { mesh, width, length, height, setBlink(-1|0|1, 켜짐), tick(dt) }
+   만들기: buildGaidenVehicle('bus' | 'bike', { colors: 'neon' | 'warm' }) → { mesh, width, length, height, setBlink(-1|0|1, 켜짐), tick(dt) }
    docs/dev/commute/gaiden.md 3-3장 */
 (function () {
 const C = { navy: 0x1c1f4a, navy2: 0x262a5e, pink: 0xff3fb4, purple: 0x8a3fd0, violet: 0x6a3cc0, cyan: 0x3ff0ff, green: 0x4dff9a };
@@ -11,8 +11,18 @@ const M = {
     glassD: std(0x14163a, { roughness: 0.15, metalness: 0.6 }),
     cyan: new THREE.MeshBasicMaterial({ color: C.cyan }), green: new THREE.MeshBasicMaterial({ color: C.green }),
     blinkOff: new THREE.MeshBasicMaterial({ color: 0x7a4a18 }), blinkOn: new THREE.MeshBasicMaterial({ color: 0xffa020 }),
-    rider: std(0x2b2e52), visor: std(0x101430, { roughness: 0.1, metalness: 0.8 }),
 };
+// 몸통 색 안: 'neon' = 참고 그림 그대로(남색·분홍·보라) / 'warm' = 노랑·주황 (보라 도로와 반대 색 → 잘 보임, 시안 A)
+const BODY = {
+    neon: { navy: C.navy, navy2: C.navy2, pink: C.pink, purple: C.purple, violet: C.violet },
+    warm: { navy: 0xffb41e, navy2: 0xff8c1a, pink: 0xff5a2a, purple: 0xfff2d8, violet: 0x5a3a2a },
+};
+const bodyCache = {};
+function matsFor(key) {
+    if (bodyCache[key]) return bodyCache[key];
+    const b = BODY[key] || BODY.neon;
+    return (bodyCache[key] = Object.assign({}, M, { navy: std(b.navy), navy2: std(b.navy2), pink: std(b.pink), purple: std(b.purple), violet: std(b.violet) }));
+}
 
 function textTex(txt, color, w = 512, h = 112) {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -54,7 +64,8 @@ function blinkers(root, box, pairs) {
 
 /* ---------- 🚌 버스 (참고 그림): 남색 몸통 + 분홍 앞머리 + 보라 창틀 + 하늘색 네온 2줄 + 초록 아래 줄·초록 바퀴 테 ----------
    길이 11.5m · 폭 2.6m · 높이 3.3m (승용차 약 2.5배). 뒤(내가 보는 쪽): 하늘색 테 뒷창 + 노선판 '09 출근' + 빨간 세로 후미등 */
-function buildBus() {
+function buildBus(opts = {}) {
+    const M = matsFor(opts.colors);
     const root = new THREE.Group(); const { box, wheel, line } = kit(root);
     const W = 2.6, L = 11.5, H = 3.3, base = 0.5, front = -L / 2, back = L / 2, cab = 2.3;   // cab = 분홍 앞머리 길이
     // 몸통: 아래(남색) · 창 띠 · 지붕
@@ -105,8 +116,9 @@ function buildBus() {
 }
 
 /* ---------- 🏍️ 오토바이 (참고 그림): 분홍·보라 카울 + 남색 앞유리·안장 + 하늘색 전조등·옆 네온 + 초록 바퀴 테 ----------
-   길이 2.3m · 폭 0.8m. opts.rider = 타는 사람(헬멧) 있음/없음 */
+   길이 2.3m · 폭 0.8m. 타는 사람 없음(사용자 12/6) */
 function buildBike(opts = {}) {
+    const M = matsFor(opts.colors);
     const root = new THREE.Group(); const { box, wheel, line } = kit(root);
     const r = 0.42, zf = -0.85, zb = 0.85;
     wheel(r, 0.3, 0, zf); wheel(r, 0.34, 0, zb);
@@ -125,19 +137,35 @@ function buildBike(opts = {}) {
     const tail = box(0.34, 0.2, 0.45, M.purple, 0, 1.2, 0.8); tail.rotation.x = -0.25;   // 꼬리(보라)
     const tl = box(0.26, 0.07, 0.05, CARMAT.tail, 0, 1.17, 1.04);
     const ex = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.7, 8), M.navy2); ex.rotation.x = Math.PI / 2 - 0.2; ex.position.set(0.24, 0.55, 0.65); root.add(ex);   // 머플러
-    if (opts.rider !== false) {   // 타는 사람: 남색 옷 + 분홍 헬멧 + 남색 바이저, 앞으로 숙임
-        const g = new THREE.Group(); g.position.set(0, 1.2, 0.2); root.add(g);
-        const torso = box(0.56, 0.75, 0.38, M.rider, 0, 0.38, 0, g); torso.rotation.x = -0.55;
-        const helmet = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 1), M.pink); helmet.position.set(0, 0.78, -0.42); g.add(helmet);
-        box(0.4, 0.14, 0.1, M.visor, 0, 0.78, -0.66, g);
-        line(M.cyan, 0, 0.98, -0.4, 0.05, 0.04, 0.42, g);
-        [-1, 1].forEach(sd => { const a = box(0.14, 0.14, 0.62, M.rider, sd * 0.3, 0.42, -0.5, g); a.rotation.x = 0.25; });
-        [-1, 1].forEach(sd => { const lg = box(0.18, 0.5, 0.2, M.rider, sd * 0.24, -0.12, -0.05, g); lg.rotation.x = 0.6; });
-    }
     const setBlink = blinkers(root, box, [[0.1, 0.1, 0.08, -0.24, 1.1, 1.02], [0.1, 0.1, 0.08, 0.24, 1.1, 1.02], [0.1, 0.1, 0.08, -0.3, 1.1, -0.95], [0.1, 0.1, 0.08, 0.3, 1.1, -0.95]]);
     addGlows(root, [...heads.map(o => [o, C.cyan, 1.2]), [tl, 0xff2a2a, 1.3]]);
     return { mesh: root, width: 0.8, length: 2.3, height: 2.0, setBlink, tick() {} };
 }
 
+/* 잘 보이게 하기 (시안 B): 밝은 테두리(뒤집은 껍데기 — 각 조각을 살짝 키워 뒷면만 그림) + 바닥 주황 빛 */
+const outlineMat = new THREE.MeshBasicMaterial({ color: 0xfff0a0, side: THREE.BackSide });
+let floorTex = null;
+function highlightVehicle(v, { outline = true, floor = true } = {}) {
+    if (outline) {
+        const list = []; v.mesh.traverse(o => { if (o.isMesh && o.geometry.type === 'BoxGeometry' && !o.userData.hull && Math.min(o.geometry.parameters.width, o.geometry.parameters.height, o.geometry.parameters.depth) > 0.15) list.push(o); });   // 가는 네온 줄은 빼고 큰 조각만
+        list.forEach(o => {
+            const p = o.geometry.parameters, k = 0.09;
+            const h = new THREE.Mesh(o.geometry, outlineMat); h.userData.hull = true;
+            h.scale.set((p.width + k) / p.width, (p.height + k) / p.height, (p.depth + k) / p.depth); o.add(h);
+        });
+    }
+    if (floor) {
+        if (!floorTex) {
+            const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+            const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.6, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+            g.fillStyle = gr; g.fillRect(0, 0, 128, 128); floorTex = new THREE.CanvasTexture(c);
+        }
+        const pool = new THREE.Mesh(new THREE.PlaneGeometry(v.width * 2.2 + 1.2, v.length * 1.35 + 1.5),
+            new THREE.MeshBasicMaterial({ map: floorTex, color: 0xff8a20, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+        pool.rotation.x = -Math.PI / 2; pool.position.y = 0.06; v.mesh.add(pool);
+    }
+    return v;
+}
+window.highlightVehicle = highlightVehicle;
 window.buildGaidenVehicle = (kind, opts) => kind === 'bus' ? buildBus(opts) : buildBike(opts);
 })();

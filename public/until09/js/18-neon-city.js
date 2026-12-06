@@ -102,7 +102,7 @@ function trailTex() {
     });
 }
 
-function buildNeonCity(scene, palKey) {
+function buildNeonCity(scene, palKey, opts = {}) {   // opts.calm = 배경 한 톤 낮춤(간판 빛·빛 줄기 줄임, 시안 C)
     const p = NEON_PALETTES[palKey] || NEON_PALETTES[1];
     const root = new THREE.Group(); scene.add(root);
     const scrollers = [];          // { obj, z0 } — 매 프레임 +z로 흐르고 SPAN마다 되돌아감
@@ -181,7 +181,7 @@ function buildNeonCity(scene, palKey) {
         const len = 30 + r() * 50;
         const t = new THREE.Mesh(new THREE.PlaneGeometry(0.22, len), additive(col, 0.5, trailT));
         t.rotation.x = -Math.PI / 2; t.position.set(-ROAD_W / 2 + 1 + r() * (ROAD_W - 2), 0.05, Z_NEAR - r() * SPAN);
-        t.userData.v = 40 + r() * 80; root.add(t); trails.push(t);
+        t.userData.v = 40 + r() * 80; t.visible = !opts.calm; root.add(t); trails.push(t);
     }
 
     // ---- 빌딩 (왼쪽 = 고가도로 옆으로 높이 솟음, 오른쪽 = 아래 시내에서 올라옴) ----
@@ -189,7 +189,8 @@ function buildNeonCity(scene, palKey) {
     for (let i = 0; i < 10; i++) facades.push(facadeTex(100 + i * 31, '#' + new THREE.Color(p.wall[i % p.wall.length]).getHexString()));
     const sideMats = p.wall.map(c => new THREE.MeshLambertMaterial({ color: c }));
     const roofMat = new THREE.MeshLambertMaterial({ color: p.under });
-    const faceMats = facades.map(t => { const m = basic(0xffffff, { map: t }); pulseMats.push({ mat: m, kind: 'gray', base: 0.82, amp: 0.18 }); return m; });
+    const FB = opts.calm ? 0.55 : 0.82;
+    const faceMats = facades.map(t => { const m = basic(0xffffff, { map: t }); pulseMats.push({ mat: m, kind: 'gray', base: FB, amp: 0.18 }); return m; });
     const GROUND_Y = -32;
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 1200, 8, 150), new THREE.MeshLambertMaterial({ color: p.ground }));
     ground.rotation.x = -Math.PI / 2; ground.position.set(0, GROUND_Y, -300); root.add(ground);
