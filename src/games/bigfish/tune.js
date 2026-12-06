@@ -1,0 +1,154 @@
+// 🐋 다 같이 대어잡이 — 난이도 숫자는 전부 여기 한 곳 (docs/dev/bigfish.md 3·3-1장, 사용자 확정 12/5)
+// 막 = 따로 한 판(1막 → 투표 → 2막 → 투표 → 3막). '사용자'라고 적힌 값은 사용자가 정함, 나머지는 제안.
+// 값 하나 = 세 막 모두 같음 · 값 [1막, 2막, 3막] = 막마다 다름.
+// 바꾸는 곳: 시안 ⚙️ 창(바로 적용) · 주소 ?bpm=110 (세 막 모두) · ?bpm=100,115,130 (막마다) — 짧은 이름은 아래 URL_KEYS.
+// 지금 숫자는 1단계 '제안' 값(문서 3장) — 사람이 해 보고 고친다.
+
+export const TUNE = {
+  bpm: [110, 120, 130], // 막마다 빠르기 (사용자 12/5)
+  actSec: [60, 80, 100], // 막 시간(초, 마디 단위로 맞춤) — 이 안에 못 잡으면 줄이 끊김 (사용자 예시 1분·1분20초·1분40초)
+  pullEvery: 2, // 당김 주기(박): 초대어가 몇 박마다 한 칸을 당기나 (문서 확정: 2박)
+  ringStart: 3.4, // 버티기 원: 줄어드는 원 시작 크기(기본 원의 몇 배) — 혼자 낚시와 같음
+  shrink: 2, // 버티기 원: 몇 박 동안 줄어드나 — 혼자 낚시와 같음
+  spikeRingStart: 4.4, // 한 방 원: 시작 크기 (더 굵고 큼)
+  spikeShrink: 4, // 한 방 원: 몇 박 동안 줄어드나 ('!'부터 하나·둘·셋·넷 = 4박, 그보다 길게는 못 함)
+  perfectMs: 60, // 버티기 Perfect 판정 폭 ±ms (문서 제안)
+  goodMs: 130, // 버티기 Good 판정 폭 ±ms (문서 제안) — 이보다 멀면 놓침
+  spikeMs: 50, // 한 방 Perfect 판정 폭 ±ms (Perfect만 성공, 문서 제안)
+  spikeMin: [7, 8, 9], // '!' 간격: 당김 몇 번마다 한 번 — 가장 짧게 (사용자 12/5)
+  spikeMax: [12, 14, 16], // '!' 간격: 가장 길게 (사용자 12/5)
+  afterSpike: 2, // 한 방 뒤 숨 돌리는 박 수 (Claude 제안)
+  cpuMiss: [0.08, 0.12, 0.16], // CPU(횟집 사장님)가 버티기를 놓칠 확률 (Claude 제안)
+  need: [3, 3, 4], // 그 막 물고기를 잡는 데 필요한 한 방(Perfect) 수 — 수심이 100m씩 올라가 수면 (사용자 12/5)
+  reel: [0, 0.3, 0.25], // 줄 풀림(2막 새 규칙: 꾹 누르고 끝 원에서 떼기) — 당김 중 몇 할이 줄 풀림이 되나. 1막 0 = 없음 (Claude 제안, 3막도 이어서)
+  reelLen: [2, 2, 2], // 줄 풀림: 꾹 누르는 박 수 (시작 원 → 끝 원) (Claude 제안)
+  cool: [0, 1, 1], // 쉬는 제약(2막부터, 사용자 확정): 1 켬 — 한 방 친 사람은 바로 다음 당김 못 받음 · 꾹 버틴 사람은 바로 다음 '!' 못 받음
+  coolPulls: 2, // 꾹 버틴 사람이 '!'를 못 받는 동안 = 그 뒤 당김 몇 번 (Claude 제안)
+  counter: [0, 0, 1], // 반격(3막 새 규칙, 사용자 확정): 1 켬 — 예고 뒤 세 칸 모두 동시 원, 한 명이라도 놓치면 수심 한 칸 뒤로
+  counterMin: [8, 8, 8], // 반격 간격: 당김 몇 번마다 한 번 — 가장 짧게 (Claude 제안)
+  counterMax: [12, 12, 12], // 반격 간격: 가장 길게 (Claude 제안)
+  counterLead: 3, // 반격 예고 박 수 (예고 '⚠️ 반격!' → 이만큼 뒤 박에 다 같이, 원도 이만큼 줄어듦) (Claude 제안)
+  voteSec: 5, // 막 사이 투표 시간(초, 사용자 12/5) — 안 낸 사람은 룰렛에서 빠짐, 아무도 안 내면 돌아가기
+  countIn: 4, // 시작 카운트 박 수 (3·2·1·시작!)
+  voice: 0, // '하나·둘·셋·넷'을 목소리로도 (브라우저 음성 — 1 켬 / 0 끔, 사용자 12/5 끔. 꺼도 '똑똑똑똑' 소리는 남)
+  tut: 1, // 막 앞 연습(튜토리얼, 약 10초, 벌칙 없음 — 사용자 12/5) 1 켬 / 0 끔. 그 막에 새 규칙이 있을 때만 나옴
+  hype: 1, // 🔥 열기 연출(물고기가 가까워질수록 음악 겹·드럼·효과음·화면·3D가 화려해짐, 사용자 12/5) 1 켬 / 0 끔(비교용)
+  jam: [0, 1, 3], // 🕊️🌊🐳 방해(2e, 사용자 확정 12/5) — 막마다 최대 단계: 한 방 1번 성공 뒤 갈매기(2막부터, 사용자 12/5) · 2번 뒤 물벼락 · 3번 뒤 고래 물안개(줄어드는 원이 흐려짐) — 3막만. 0 끔. 소리·박자는 그대로, 연습엔 안 나옴
+  fogBeats: 16, // 고래 물안개가 이어지는 박 수 (같은 만큼 쉬었다 다시) (Claude 제안)
+  fogMin: 0, // 물안개 때 줄어드는 원이 가장 옅을 때 진하기(0~1)
+  fogFrom: 0.3, // 물안개: 원이 이만큼 줄어들 때까지(0 = 막 나타남, 1 = 닿음) 그대로 — 사용자 확정 12/5: 0~30% 그대로
+  fogTo: 0.85, // 여기까지 점점 옅어져 fogMin — 그 뒤(85~100%)는 아예 안 보임 (사용자 확정 12/5)
+  ot: 1, // ⏱️ 추가시간(사용자 12/5, 오버워치 느낌): 시간이 다 됐는데 '마지막 한 방'만 남았으면 '!' 한 번 더. 1 켬 / 0 끔
+  ringY: 0.68, // 기본 원(= 찌) 높이(화면 위 0 ~ 아래 1) — 12/5 사용자 '찌를 조금 내려' 0.6 → 0.68
+  earn: 1, // ⚡ 잘하면 '!' 앞당기기(사용자 확정 12/5) 1 켬 / 0 끔(비교용): 당김 판정 점수가 '!' 간격을 채움 — 모두 Miss면 지금과 같고, 최소 간격은 그대로
+  earnP: 2, // 당김 Perfect 점수 (사용자 12/5)
+  earnG: 1.5, // 당김 Good 점수 (사용자 12/5)
+  earnM: 1, // 당김 Miss 점수 = 당김 한 번어치 (사용자 12/5)
+  tense: 1, // '!' 하나·둘·셋·넷 동안 소리 (사용자 12/5): 0 = 노래 멈춤(예전) · 1 = 빌드업(멜로디만 빠지고 드럼·베이스 계속 + 스네어 굴림·쏴아) · 2 = 노래 그대로 계속
+  photo: 1, // 📸 기념사진(사용자 확정 12/5): 1 켬 / 0 끔 — 귀항 뒤(잡은 게 있을 때) 세 사람이 물고기를 번쩍 → 찰칵 → 결과 창에 폴라로이드. cine 0이어도 찍음
+  cine: 1, // 🎬 이어지는 장면(사용자 12/5): 출항 · 방생 → 더 깊이 · 선착장으로 돌아감. 1 켬 / 0 끔(빨리 시험할 때). 화면을 누르면 건너뜀
+  splatLen: [4.4, 5.2, 6], // 마지막 '철퍼덕' 물고기 길이(m) — 세 사람을 다 같이 깔 만큼(사용자 12/5 '훨씬 크게' → '20% 줄이자' 5.5·6.5·7.5 → 4.4·5.2·6). 세 사람 자리 폭 5.2m
+  sizeMin: [400, 500, 600], // 📏 잡은 물고기 크기 범위(cm) — 가장 작게 (사용자 12/5 예시 400~600 · 500~800 · 600~1000)
+  sizeMax: [750, 850, 1000], // 📏 가장 크게 (사용자 12/6: 1막 400~750 · 2막 500~850 · 3막 600~1000, 서버 supabase/74와 같게)
+  sizeLuck: 0.3, // 📏 크기 = 실력(그 막 세 사람 판정 평균) + 운(씨앗) — 운의 몫 0~1 (사용자 확정 12/5 '실력 + 운', 비율은 Claude 제안)
+  sizeVis: 0.15, // 📏 철퍼덕 물고기 화면 크기: 범위 가운데 = splatLen, 가장 작으면 -이만큼 · 가장 크면 +이만큼 (사용자 12/5 '조금만')
+  heat: 1, // 음악 기본 겹(혼자 낚시 '달아오름'): 1막 = 이 값, 막마다 +1, 최대 3. 0이면 1막 음악이 듬성해 박이 덜 들림(12/5 고침)
+};
+
+// 막마다 다를 수 있는 값 (⚙️ 창에서 칸 3개)
+export const PER_ACT = ['sizeMin', 'sizeMax', 'splatLen', 'jam', 'bpm', 'actSec', 'need', 'reel', 'reelLen', 'cool', 'counter', 'counterMin', 'counterMax', 'pullEvery', 'ringStart', 'shrink', 'spikeRingStart', 'spikeShrink', 'perfectMs', 'goodMs', 'spikeMs', 'spikeMin', 'spikeMax', 'cpuMiss'];
+
+// 주소 짧은 이름 → TUNE 이름 (긴 이름 ?actSec=60 도 됨)
+export const URL_KEYS = {
+  bpm: 'bpm', sec: 'actSec', need: 'need', vote: 'voteSec', pull: 'pullEvery', ring: 'ringStart', shrink: 'shrink', sring: 'spikeRingStart', sshrink: 'spikeShrink',
+  p: 'perfectMs', g: 'goodMs', sp: 'spikeMs', bang: 'spikeMin', bangmax: 'spikeMax', rest: 'afterSpike', cpu: 'cpuMiss', len: 'reelLen', reel: 'reel', cool: 'cool', cpull: 'coolPulls', counter: 'counter', ctr: 'counterMin', ctrmax: 'counterMax', lead: 'counterLead', count: 'countIn', voice: 'voice', tut: 'tut', heat: 'heat', hype: 'hype', jam: 'jam', fog: 'fogBeats', fogmin: 'fogMin', fogfrom: 'fogFrom', fogto: 'fogTo', ot: 'ot', ringy: 'ringY', earn: 'earn', ep: 'earnP', eg: 'earnG', em: 'earnM', tense: 'tense', cine: 'cine', splat: 'splatLen', photo: 'photo', smin: 'sizeMin', smax: 'sizeMax', luck: 'sizeLuck', svis: 'sizeVis',
+};
+
+// ⚙️ 창 설명 (이름 · 단위 · 바꿀 수 있는 범위)
+export const TUNE_INFO = {
+  bpm: ['빠르기 BPM', '', 60, 200],
+  actSec: ['막 시간', '초', 15, 300],
+  pullEvery: ['당김 주기', '박', 1, 8],
+  ringStart: ['버티기 원 시작 크기', '배', 1.5, 6],
+  shrink: ['버티기 원 줄어드는 박', '박', 0.5, 4],
+  spikeRingStart: ['한 방 원 시작 크기', '배', 1.5, 7],
+  spikeShrink: ['한 방 원 줄어드는 박', '박', 1, 4],
+  perfectMs: ['버티기 Perfect 폭', '±ms', 10, 200],
+  goodMs: ['버티기 Good 폭', '±ms', 20, 300],
+  spikeMs: ['한 방 Perfect 폭', '±ms', 10, 200],
+  spikeMin: ["'!' 간격 최소", '당김', 1, 40],
+  spikeMax: ["'!' 간격 최대", '당김', 1, 60],
+  afterSpike: ['한 방 뒤 쉬는 박', '박', 0, 8],
+  cpuMiss: ['CPU 실수 확률', '0~1', 0, 1],
+  need: ['잡는 데 필요한 한 방', '번', 1, 6],
+  reel: ['줄 풀림(꾹) 비율', '0~1', 0, 1],
+  reelLen: ['줄 풀림 꾹 누르는 박', '박', 1, 6],
+  cool: ['쉬는 제약', '1/0', 0, 1],
+  coolPulls: ["꾹 뒤 '!' 쉬는 당김 수", '번', 1, 8],
+  counter: ['반격', '1/0', 0, 1],
+  counterMin: ['반격 간격 최소', '당김', 2, 40],
+  counterMax: ['반격 간격 최대', '당김', 2, 60],
+  counterLead: ['반격 예고 박', '박', 1, 4],
+  voteSec: ['투표 시간', '초', 2, 20],
+  countIn: ['시작 카운트', '박', 2, 8],
+  voice: ['하나·둘·셋·넷 목소리', '1/0', 0, 1],
+  tut: ['막 앞 연습(튜토리얼)', '1/0', 0, 1],
+  heat: ['음악 기본 겹', '0~3', 0, 3],
+  hype: ['🔥 열기 연출', '1/0', 0, 1],
+  jam: ['🕊️🌊🐳 방해 최대 단계(1갈매기·2물벼락·3물안개)', '단계', 0, 3],
+  fogFrom: ['물안개 옅어지기 시작(줄어든 몫)', '0~1', 0, 1],
+  fogTo: ['물안개 다 사라짐(줄어든 몫)', '0~1', 0, 1],
+  ot: ['⏱️ 추가시간(마지막 한 방)', '1/0', 0, 1],
+  ringY: ['원·찌 높이(화면)', '0~1', 0.4, 0.85],
+  fogBeats: ['물안개 박 수', '박', 4, 64],
+  fogMin: ['물안개 원 진하기(닿기 직전)', '0~1', 0, 1],
+  earn: ["⚡ 잘하면 '!' 앞당김", '1/0', 0, 1],
+  earnP: ['앞당김 점수 Perfect', '점', 0, 5],
+  earnG: ['앞당김 점수 Good', '점', 0, 5],
+  earnM: ['앞당김 점수 Miss', '점', 0.1, 5],
+  tense: ["'!' 4박 소리 (0멈춤·1빌드업·2계속)", '', 0, 2],
+  cine: ['🎬 출항·방생·귀항 장면', '1/0', 0, 1],
+  photo: ['📸 기념사진', '1/0', 0, 1],
+  splatLen: ['마지막 철퍼덕 물고기 길이', 'm', 1, 12],
+  sizeMin: ['📏 물고기 크기 최소', 'cm', 50, 3000],
+  sizeMax: ['📏 물고기 크기 최대', 'cm', 50, 3000],
+  sizeLuck: ['📏 크기 중 운의 몫', '0~1', 0, 1],
+  sizeVis: ['📏 철퍼덕 화면 크기 ±', '0~1', 0, 0.5],
+};
+
+export const DEFAULTS = JSON.parse(JSON.stringify(TUNE));
+
+// 막 a(0·1·2)의 값
+export const at = (k, a) => (Array.isArray(TUNE[k]) ? TUNE[k][Math.min(a, TUNE[k].length - 1)] : TUNE[k]);
+
+// 값 하나 바꾸기 (범위 안으로). act = 막 번호(없으면 세 막 모두)
+export function setTune(k, v, act = null) {
+  if (!(k in TUNE) || !Number.isFinite(+v)) return;
+  const [, , lo, hi] = TUNE_INFO[k];
+  const c = Math.min(hi, Math.max(lo, +v));
+  if (act === null || !PER_ACT.includes(k)) { TUNE[k] = c; return; }
+  const arr = Array.isArray(TUNE[k]) ? [...TUNE[k]] : [TUNE[k], TUNE[k], TUNE[k]];
+  arr[act] = c;
+  TUNE[k] = arr.every((x) => x === arr[0]) ? arr[0] : arr;
+}
+
+// 주소에서 읽기: ?bpm=110 → 세 막 모두 · ?bpm=100,115,130 → 막마다
+export function readUrl(search = location.search) {
+  const q = new URLSearchParams(search);
+  for (const [short, k] of [...Object.entries(URL_KEYS), ...Object.keys(TUNE).map((k) => [k, k])]) {
+    const s = q.get(short); if (s === null || s === '') continue;
+    const parts = s.split(',').map(Number);
+    if (parts.length > 1 && PER_ACT.includes(k)) parts.slice(0, 3).forEach((v, i) => setTune(k, v, i));
+    else setTune(k, parts[0]);
+  }
+}
+
+// 지금 TUNE을 주소로 (기본값과 다른 것만) — ⚙️ '주소 복사'
+export function toUrl() {
+  const q = [];
+  for (const [short, k] of Object.entries(URL_KEYS)) {
+    if (JSON.stringify(TUNE[k]) === JSON.stringify(DEFAULTS[k])) continue;
+    q.push(`${short}=${Array.isArray(TUNE[k]) ? TUNE[k].join(',') : TUNE[k]}`);
+  }
+  return q.join('&');
+}

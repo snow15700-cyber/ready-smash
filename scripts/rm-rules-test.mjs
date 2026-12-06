@@ -1,6 +1,6 @@
 // 🔀 랜덤 매칭 짝 정하기 규칙 시험 (src/ui/rmRules.js) — node scripts/rm-rules-test.mjs
 import assert from 'node:assert/strict';
-import { decidePairs, okNow } from '../src/ui/rmRules.js';
+import { decideBoat, decidePairs, okNow } from '../src/ui/rmRules.js';
 
 const free = (n = 3) => Array.from({ length: n }, () => ({ free: true, gather: null }));
 // 사람: [고른 것, 기다린 초, 실력] → 줄 선 시각은 기다린 시간이 길수록 이름
@@ -57,5 +57,26 @@ ok('방장 혼자 모으기: 2대2 팀은 방장 편이 방장 쪽', () => {
 ok('방장 둘은 한 무리에 안 들어감', () => {
   const q = ppl(['1v1', 5], ['1v1', 3]); q[0].home = { t: 0, s: 0 }; q[1].home = { t: 1, s: 0 };
   assert.equal(run(q, [{ free: false }, { free: false }]), null);
+});
+// 🐋 대어잡이 배 (bigfish.md 8-7 ④)
+const dock = (seats = [null, null, null], gather = false) => ({ open: true, seats, gather });
+ok('🐋 탁구 칩 사람은 배로 안 감 · 대어잡이 칩은 탁구로 안 감', () => {
+  assert.equal(decideBoat(ppl(['any', 90], ['1v1', 90], ['2v2', 90]), dock()), null);
+  assert.equal(run(ppl(['bf', 90], ['bf', 90], ['bf', 90], ['bf', 90])), null);
+});
+ok('🐋 3명 → 바로, 먼저 기다린 사람이 선장(1칸)', () => assert.deepEqual(decideBoat(ppl(['bf', 3], ['bf', 2], ['bf', 1]), dock()), { p: ['p1', 'p0', 'p2'], add: ['p0', 'p1', 'p2'] }));
+ok('🐋 2명 → 30초 전엔 없음 · 뒤엔 둘이', () => {
+  assert.equal(decideBoat(ppl(['bf', 20], ['bf', 5]), dock()), null);
+  assert.deepEqual(decideBoat(ppl(['bf', 31], ['bf', 5]), dock()).p, ['p1', 'p0', null]);
+});
+ok('🐋 혼자는 없음', () => assert.equal(decideBoat(ppl(['bf', 99]), dock()), null));
+ok('🐋 배가 나가 있거나 누가 타 있으면 없음 (모으기 아님)', () => {
+  assert.equal(decideBoat(ppl(['bf', 9], ['bf', 9], ['bf', 9]), { open: false }), null);
+  assert.equal(decideBoat(ppl(['bf', 9], ['bf', 9], ['bf', 9]), dock([null, 'cap', null])), null);
+});
+ok('🐋 모으는 배: 1명이라도 바로, 빈자리만큼(예약 자리는 빼고)', () => {
+  assert.deepEqual(decideBoat(ppl(['bf', 1]), dock([null, 'cap', null], true)), { p: ['p0', 'cap', null], add: ['p0'] });
+  assert.deepEqual(decideBoat(ppl(['bf', 5], ['bf', 4], ['bf', 3]), dock(['rsv', 'cap', null], true)), { p: [null, 'cap', 'p0'], add: ['p0'] });
+  assert.equal(decideBoat(ppl(['bf', 5]), dock(['a', 'cap', 'rsv'], true)), null);
 });
 console.log(`\n${n}개 모두 통과`);

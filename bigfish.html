@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>🐋 다 같이 대어잡이 시안</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Gaegu:wght@700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe2f7; touch-action: none; user-select: none; -webkit-user-select: none; font-family: 'Pretendard Variable', system-ui, sans-serif; }
+    #c, #hud { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+    #hud { pointer-events: none; }
+    .tag { position: fixed; left: 14px; top: 12px; padding: 7px 13px; border-radius: 14px; background: rgba(15, 25, 50, .5); border: 1px solid rgba(255, 255, 255, .2); backdrop-filter: blur(8px); color: #fff; font-size: 13px; font-weight: 600; }
+    .tag b { color: #FF8A1F; }
+    @media (max-width: 900px) { .tag span { display: none; } }
+    #gear { position: fixed; right: 14px; top: 12px; width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .25); background: rgba(15, 25, 50, .5); backdrop-filter: blur(8px); color: #fff; font-size: 20px; cursor: pointer; z-index: 5; }
+    #panel { position: fixed; right: 14px; top: 62px; bottom: 14px; width: min(400px, calc(100vw - 28px)); overflow-y: auto; padding: 12px 14px; border-radius: 18px; background: rgba(15, 25, 50, .8); border: 1px solid rgba(255, 255, 255, .18); backdrop-filter: blur(10px); color: rgba(255, 255, 255, .85); font-size: 12px; display: none; z-index: 5; }
+    #panel.open { display: block; }
+    #panel h4 { margin: 2px 0 6px; font-size: 14px; color: #fff; }
+    #panel p { margin: 0 0 8px; line-height: 1.45; color: rgba(255, 255, 255, .7); }
+    #panel .row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 0; border-bottom: 1px solid rgba(255, 255, 255, .07); }
+    #panel .row.changed label { color: #FFB46A; }
+    #panel .row label { font-weight: 600; flex: 1; }
+    #panel .row label i { font-style: normal; color: rgba(255, 255, 255, .5); font-weight: 500; }
+    #panel .row span { display: flex; gap: 4px; justify-content: flex-end; width: 186px; }
+    #panel .row.head em { width: 58px; text-align: center; font-style: normal; color: rgba(255, 255, 255, .55); }
+    #panel input { width: 58px; font: 600 13px 'Pretendard Variable', system-ui, sans-serif; color: #fff; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .22); border-radius: 8px; padding: 4px 5px; text-align: right; }
+    #panel .btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+    #panel button { font: 700 12px 'Pretendard Variable', system-ui, sans-serif; color: #fff; border: 0; border-radius: 99px; padding: 7px 11px; cursor: pointer; background: rgba(255, 255, 255, .14); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); }
+    .card { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 32px)); padding: 22px 22px 18px; border-radius: 24px; color: #fff; text-align: center; background: rgba(15, 25, 50, .78); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2), 0 18px 40px rgba(0, 0, 0, .3); backdrop-filter: blur(10px); z-index: 4; }
+    .card.hide { display: none; }
+    .card .hide, .card button.hide { display: none; }
+    /* 🌐 다 같이 (방 코드) */
+    .card .online { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, .18); }
+    .card .online .sub { margin-bottom: 8px; }
+    .card input#nick, .card input#codeIn { font: 600 16px 'Pretendard Variable', system-ui, sans-serif; padding: 10px 14px; border-radius: 999px; border: 0; width: 150px; text-align: center; margin: 2px; }
+    .card input#codeIn { width: 120px; text-transform: uppercase; letter-spacing: 4px; font-weight: 800; }
+    .card .joinRow { display: flex; justify-content: center; align-items: center; gap: 4px; flex-wrap: wrap; }
+    .card .code { font: 400 40px Jua, sans-serif; color: #ffd23a; letter-spacing: 4px; }
+    #lbCopy { border: 0; background: rgba(255, 255, 255, .15); border-radius: 10px; font-size: 18px; padding: 4px 8px; cursor: pointer; vertical-align: middle; }
+    #lbSeats { display: flex; gap: 8px; justify-content: center; margin: 4px 0 14px; }
+    #lbSeats .seat { flex: 1; padding: 12px 6px; border-radius: 14px; background: rgba(255, 255, 255, .08); font: 400 16px Jua, sans-serif; color: rgba(255, 255, 255, .6); }
+    #lbSeats .seat.on { background: rgba(255, 255, 255, .18); color: #fff; }
+    #lbSeats .seat.me { box-shadow: inset 0 0 0 2px #FF8A1F; }
+    .card .big:disabled { opacity: .45; cursor: default; }
+    /* 📏 크기 명예의 전당 (bigfish.md 8-6, 사용자 12/6) — 넓은 화면: 시작 창 오른쪽 · 좁은 화면: 시작 창의 🏆 단추로 열기 */
+    #fame { position: fixed; top: 50%; left: calc(50% + 226px); transform: translateY(-50%); width: 280px; max-height: calc(100vh - 32px); overflow: auto; padding: 16px 14px 12px; border-radius: 22px; color: #fff; background: rgba(15, 25, 50, .72); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2), 0 18px 40px rgba(0, 0, 0, .3); backdrop-filter: blur(10px); z-index: 4; }
+    #start.hide ~ #fame { display: none; }
+    #fame h3 { margin: 0 0 2px; font: 400 20px Jua, sans-serif; text-align: center; }
+    #fame .fsub { margin: 0 0 10px; font-size: 12px; text-align: center; color: rgba(255, 255, 255, .6); }
+    #fame ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+    #fame li { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 2px 8px; padding: 7px 9px; border-radius: 12px; background: rgba(255, 255, 255, .07); }
+    #fame li.me { box-shadow: inset 0 0 0 2px #FF8A1F; background: rgba(255, 138, 31, .16); }
+    #fame li .no { grid-row: span 2; font: 400 17px Jua, sans-serif; text-align: center; color: rgba(255, 255, 255, .7); }
+    #fame li .no.m1 { color: #ffd23a; } #fame li .no.m2 { color: #dfe6f0; } #fame li .no.m3 { color: #e8a56b; }
+    #fame li .fish { font: 400 15px Jua, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #fame li .cm { grid-row: span 2; font: 400 20px Jua, sans-serif; color: #ffd23a; }
+    #fame li .cm small { font-size: 12px; margin-left: 1px; }
+    #fame li .who { font-size: 12px; color: rgba(255, 255, 255, .78); line-height: 1.3; }
+    #fame li .who em { font-style: normal; color: rgba(255, 255, 255, .5); }
+    #fame .msg { padding: 14px 4px; font-size: 13px; text-align: center; color: rgba(255, 255, 255, .7); }
+    #fame .mine { margin-top: 9px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, .16); font-size: 13px; text-align: center; color: rgba(255, 255, 255, .8); }
+    #fame .mine b { color: #ffd23a; font-weight: 800; }
+    #fameBtn { display: none; margin: 10px auto 0; font: 700 13px 'Pretendard Variable', system-ui, sans-serif; color: #fff; border: 0; border-radius: 99px; padding: 7px 14px; cursor: pointer; background: rgba(255, 255, 255, .14); }
+    #fame .close { display: none; position: absolute; right: 10px; top: 8px; border: 0; background: none; color: #fff; font-size: 20px; cursor: pointer; }
+    @media (max-width: 1000px) {
+      #fameBtn { display: block; }
+      #fame { display: none; left: 50%; transform: translate(-50%, -50%); width: min(340px, calc(100vw - 32px)); z-index: 6; background: rgba(15, 25, 50, .94); }
+      #fame.open { display: block; }
+      #fame .close { display: block; }
+    }
+    /* 📸 기념사진 폴라로이드 (사용자 확정 12/5) — 결과 창 위에 살짝 기울어져 툭 떨어짐 */
+    #polaroid { width: min(250px, 62vw); margin: -6px auto 14px; padding: 10px 10px 8px; background: #fbfaf5; border-radius: 3px; box-shadow: 0 10px 24px rgba(0, 0, 0, .35), 0 1px 0 rgba(0, 0, 0, .1); transform: rotate(-3deg); color: #2a2f3a; animation: polDrop .7s cubic-bezier(.2, 1.4, .4, 1) both; }
+    #polaroid.hide { display: none; }
+    #polSave { display: block; margin: 8px auto 0; font: 700 15px 'Pretendard Variable', system-ui, sans-serif; color: #2a2f3a; background: #ffd23a; border: 0; border-radius: 999px; padding: 7px 16px; cursor: pointer; box-shadow: 0 2px 0 #c9a21a; }
+    /* 📸 포즈 고르기 (기념사진) */
+    #posePick { position: fixed; left: 50%; bottom: 12%; transform: translateX(-50%); display: flex; gap: 8px; z-index: 4; flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100vw - 24px); }
+    #posePick.hide { display: none; }
+    #posePick button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 84px; font: 400 16px Jua, sans-serif; color: #fff; border: 0; border-radius: 18px; padding: 10px 12px 8px; cursor: pointer; background: rgba(15, 25, 50, .78); box-shadow: inset 0 0 0 2px rgba(255, 210, 58, .7); animation: posePop .35s cubic-bezier(.2, 1.4, .4, 1) both; }
+    #posePick button .emo { font-size: 30px; line-height: 1; }
+    #posePick button kbd { font: 700 11px system-ui; opacity: .6; }
+    #posePick button:hover { background: rgba(255, 138, 31, .9); }
+    @keyframes posePop { from { opacity: 0; transform: translateY(20px) scale(.8); } }
+    #polaroid img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: #cfe5fa; filter: saturate(1.08) contrast(1.04) sepia(.08); }
+    #polaroid .cap { margin: 8px 0 0; font: 700 26px/1.05 Gaegu, Jua, sans-serif; }
+    #polaroid .cap2 { margin: 3px 0 0; font: 700 16px/1.2 Gaegu, Jua, sans-serif; color: #5b6475; }
+    #polaroid .cap3 { margin: 2px 0 0; font: 700 14px/1.2 Gaegu, Jua, sans-serif; color: #8a91a0; }
+    @keyframes polDrop { from { opacity: 0; transform: translateY(-60px) rotate(8deg) scale(1.1); } to { opacity: 1; transform: rotate(-3deg); } }
+    .card h2 { margin: 0 0 6px; font: 400 32px Jua, sans-serif; }
+    .card .sub { margin: 0 0 14px; font-size: 14px; color: rgba(255, 255, 255, .78); line-height: 1.5; }
+    .card .how { display: flex; justify-content: center; gap: 10px; margin: 0 0 16px; font-size: 13px; }
+    .card .how div { padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, .1); }
+    .card .how kbd { display: inline-block; padding: 1px 7px; border-radius: 6px; background: #fff; color: #1b2a3a; font: 700 12px system-ui; box-shadow: 0 2px 0 #9aa9bb; }
+    .card .big { font: 400 22px Jua, sans-serif; color: #fff; border: 0; border-radius: 999px; padding: 12px 30px; cursor: pointer; background: #FF8A1F; box-shadow: 0 4px 0 #c45f0a; margin: 4px; }
+    .card .big.sec { background: rgba(255, 255, 255, .16); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
+    .actPick { display: flex; justify-content: center; align-items: center; gap: 6px; margin: 0 0 12px; font-size: 13px; color: rgba(255, 255, 255, .75); }
+    .actPick button { font: 700 13px 'Pretendard Variable', system-ui, sans-serif; color: #fff; border: 0; border-radius: 99px; padding: 6px 12px; cursor: pointer; background: rgba(255, 255, 255, .14); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
+    .actPick button.on { background: #FF8A1F; box-shadow: none; }
+    #rStats { margin: 0 0 14px; font-size: 14px; line-height: 1.8; }
+    #rStats .p { color: #ffb02e; } #rStats .g { color: #7fe3a0; } #rStats .m { color: #c9d3e0; } #rStats .seed { font-size: 12px; color: rgba(255, 255, 255, .55); }
+    #vote { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); display: flex; gap: 10px; z-index: 4; }
+    #vote.hide { display: none; }
+    #vote button { font: 400 20px Jua, sans-serif; color: #fff; border: 0; border-radius: 999px; padding: 11px 18px; cursor: pointer; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .35); }
+    #vote button[data-v="back"] { background: rgba(255, 150, 40, .85); }
+    #vote button[data-v="go"] { background: rgba(60, 140, 230, .88); }
+    #vote button.on { box-shadow: inset 0 0 0 4px #fff, 0 0 18px rgba(255, 255, 255, .7); }
+    #vote kbd { font: 700 11px system-ui; background: rgba(255, 255, 255, .9); color: #1b2a3a; border-radius: 5px; padding: 1px 5px; margin-left: 4px; vertical-align: 2px; }
+    #skip { position: fixed; right: max(16px, 3vw); bottom: max(16px, 3vh); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; z-index: 4; }
+    #skip.hide { display: none; }
+    #skip button { font: 700 16px 'Pretendard Variable', system-ui, sans-serif; color: #fff; background: rgba(16, 22, 40, .75); border: 1px solid rgba(255, 255, 255, .25); border-radius: 999px; padding: 10px 20px; cursor: pointer; box-shadow: 0 6px 16px rgba(0, 0, 0, .3); }
+    #skip button:disabled { cursor: default; color: rgba(255, 255, 255, .7); }
+    #skip .ar { font-size: .75em; letter-spacing: -2px; margin-left: 4px; }
+    #skip .dots { display: flex; gap: 7px; padding: 6px 10px; border-radius: 999px; background: rgba(16, 22, 40, .55); }
+    #skip .dots i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .7); }
+    #skip .dots i.on { background: #3ee07a; border-color: #3ee07a; box-shadow: 0 0 10px #3ee07a; }
+    #toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); padding: 9px 16px; border-radius: 14px; background: rgba(15, 25, 50, .8); color: #fff; font-size: 14px; font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 6; }
+    #toast.on { opacity: 1; }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <canvas id="hud"></canvas>
+  <div class="tag">🧪 <b>대어잡이 시안</b><span> · 1단계 손맛·박자·숫자 · 나 + CPU 2</span></div>
+  <button id="gear" title="난이도 숫자">⚙️</button>
+
+  <div class="card" id="start">
+    <h2>🐋 다 같이 대어잡이</h2>
+    <p class="sub" id="startMsg">초대어가 아무 칸이나 줄을 당겨요. <b>내 칸</b>(주황 테두리)에 원이 오면<br>줄어드는 원이 닿을 때 눌러 버텨요.<br><b>'!'</b>가 뜨면 하나·둘·셋·넷 → <b>5박째 한 방!</b> (Perfect만)<br>2막부터 <b>줄 풀림</b>: 꾹 누르고 점선 끝 원에서 떼기 · 💤 쉬는 사람은 패스<br>3막엔 <b>⚠️ 반격</b>: 세 칸 모두 원 — 한 명이라도 놓치면 한 칸 뒤로<br>막마다 정해진 수만큼 끌어올리면 잡아요.<br>막 앞에 약 10초 <b>연습</b>(벌칙 없음, ▶▶로 건너뛰기)<br>잡으면 🎰 <b>들고 돌아갈까, 걸고 더 깊이 갈까?</b> (실패하면 전부 잃음)</p>
+    <div class="how"><div>⌨️ <kbd>스페이스</kbd></div><div>🖱️ 클릭</div><div>📱 터치</div></div>
+    <div class="actPick" title="시안 테스트용: 몇 막부터 할지 (주소 ?act=2)"><span>테스트: 몇 막부터?</span><button type="button" data-a="0">1막</button><button type="button" data-a="1">2막</button><button type="button" data-a="2">3막</button></div>
+    <button class="big" id="go">🎣 혼자 연습 (사장님 둘과)</button>
+    <div class="online">
+      <p class="sub">🌐 <b>다 같이</b> (2~3명 · 빈자리는 사장님)</p>
+      <input id="nick" maxlength="8" placeholder="내 이름" autocomplete="off" />
+      <div class="joinRow"><button class="big sec" id="mkRoom" type="button">⛵ 배 만들기</button></div>
+      <div class="joinRow"><input id="codeIn" maxlength="4" placeholder="코드 4자리" autocomplete="off" /><button class="big sec" id="joinBtn" type="button">타기</button></div>
+    </div>
+    <button id="fameBtn" type="button">🏆 크기 명예의 전당</button>
+  </div>
+  <div id="fame"><button class="close" type="button" aria-label="닫기">×</button><h3>🏆 크기 명예의 전당</h3><p class="fsub">선착장에 <b>들고 돌아온</b> 물고기만 · 크기 순</p><ol id="fameList"><li class="msg">불러오는 중…</li></ol><div class="mine" id="fameMine"></div></div>
+
+  <div class="card hide" id="lobby">
+    <h2>⛵ 배 코드 <b id="lbCode" class="code"></b> <button type="button" id="lbCopy" title="코드 복사">📋</button></h2>
+    <p class="sub" id="lbMsg"></p>
+    <div id="lbSeats"></div>
+    <button class="big" id="lbGo" type="button">⛵ 출항!</button>
+    <button class="big sec" id="lbLeave" type="button">내리기</button>
+  </div>
+
+  <div id="posePick" class="hide"></div>
+  <div id="vote" class="hide"><button data-v="back" type="button">🎣 들고 돌아가기<kbd>←</kbd></button><button data-v="go" type="button">🌊 더 깊이<kbd>→</kbd></button></div>
+
+  <div id="skip" class="hide"><button id="skipBtn" type="button"></button><div id="skipDots" class="dots"></div></div>
+
+  <div class="card hide" id="result">
+    <div id="polaroid" class="hide"><img id="polImg" alt="기념사진" /><p class="cap" id="polCap"></p><p class="cap2" id="polCap2"></p><p class="cap3" id="polCap3"></p><button type="button" id="polSave">💾 사진 저장</button></div>
+    <h2 id="rTitle"></h2>
+    <p class="sub" id="rSub"></p>
+    <div id="rStats"></div>
+    <div class="actPick" title="시안 테스트용: 몇 막부터 할지 (주소 ?act=2)"><span>테스트: 몇 막부터?</span><button type="button" data-a="0">1막</button><button type="button" data-a="1">2막</button><button type="button" data-a="2">3막</button></div>
+    <button class="big hide" id="toLobby" type="button">⛵ 대기실로</button>
+    <button class="big" id="again">같은 순서로 1막부터</button><button class="big sec" id="fresh">새 판</button>
+  </div>
+
+  <div id="panel">
+    <h4>⚙️ 난이도 숫자 (tune.js TUNE)</h4>
+    <p>칸 하나 = 세 막 같음 · 칸 셋 = 1·2·3막. 바꾸면 바로 적용, <b>↻</b> 표시는 순서가 바뀌는 값이라 같은 씨앗으로 새 판. 주황 이름 = 처음 값과 다름.<br>주소로도: <b>?bpm=110</b> (세 막 모두) · <b>?bpm=100,115,130</b> · <b>?shrink=3&amp;p=80</b> · <b>?seed=123</b><br>🎰 룰렛 미리 보기(?roulette=1) = 혼자서도 룰렛이 보이게 사장님들도 아무거나 투표.</p>
+    <div id="tuneRows"></div>
+    <p id="voiceNote"></p>
+    <div class="btns">
+      <button id="copyUrl" type="button">🔗 이 숫자로 주소 복사</button>
+      <button id="reset" type="button">↩ 처음 값으로</button>
+      <button id="syncBtn" type="button">🎵 박자 맞추기</button>
+      <button id="soundBtn" type="button">🔊 소리 켬</button>
+      <button id="rouletteBtn" type="button">🎰 룰렛 미리 보기</button>
+    </div>
+    <p>지금 씨앗: <b id="seedNow">-</b></p>
+  </div>
+  <div id="toast"></div>
+  <script type="module" src="/src/games/bigfish/page.js"></script>
+</body>
+</html>

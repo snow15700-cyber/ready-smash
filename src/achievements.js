@@ -9,7 +9,7 @@ export const REWARD = { 1: 20, 2: 50, 3: 150 };
 export const ACH_CATS = [
   ['steady', '꾸준함'], ['skill', '실력'], ['dir', '방향·스타일'], ['smash', '찬스볼·스매시'],
   ['rally', '랠리'], ['serve', '서브'], ['flow', '경기 흐름'], ['people', '사람 관계'],
-  ['ai', '혼자 하기'], ['collect', '꾸미기·수집'], ['set', '세트'], ['days', '출석·시간'], ['fish', '낚시'], ['commute', '출근길'], ['event', '이벤트'],
+  ['ai', '혼자 하기'], ['collect', '꾸미기·수집'], ['set', '세트'], ['days', '출석·시간'], ['fish', '낚시'], ['commute', '출근길'], ['bigfish', '대어잡이'], ['event', '이벤트'],
 ];
 
 const A = (id, cat, name, title, cond, grade, opt = {}) => ({ id, cat, name, title, cond, grade, live: false, ...opt });
@@ -129,6 +129,11 @@ export const ACHS = [
   A('cm_neon', 'commute', '네온 출근', '네온앤비욘', '네온 출근길 60초 버티기', 1, L),
   A('cm_neon_lap', 'commute', '한 바퀴 더', '서비스 10분 넣어드렸습니다', '네온 출근길에서 곡이 한 바퀴 돌 때까지 버티기 (약 2분 44초)', 2, L),
   A('cm_neon_max', 'commute', '네온 질주왕', '김부장.exe', '네온 출근길에서 곡 1.3배 구간까지 버티기 (약 7분 17초)', 3, L),
+  // 🐋 다 같이 대어잡이 (supabase/70_bigfish_ach.sql, 사용자 확정 12/5 — 칭호도 사용자가 정함): 막 물고기를 잡으면 코인 + 사장님 옷(몸 + 머리, items.js BOSS_SETS)
+  //   사람 2명 이상 탄 배만 인정 — 서버가 확인하고 지급(supabase/73)
+  A('bf_act1', 'bigfish', '대어잡이 1막 클리어', '눈떠보니 원양어선', '🐋 대어잡이 1막 🐟 대어 잡기 (사람 2명 이상)', 1, { prize: '횟집 아저씨 옷·두건', live: true }),
+  A('bf_act2', 'bigfish', '대어잡이 2막 클리어', '배멀미 극복', '🐋 대어잡이 2막 🐡 초대어 잡기 (사람 2명 이상)', 2, { prize: '수산시장 옷·머리띠', live: true }),
+  A('bf_act3', 'bigfish', '대어잡이 3막 클리어', '바다는말입니다 어엄청나게깊고 으어마어마하게', '🐋 대어잡이 3막 🏓 전설급 잡기 (사람 2명 이상)', 3, { prize: '스시 장인 옷·머리띠', live: true }),
   // 🤝 다 같이 목표 (supabase/59_team_goal.sql, accounts.md 8-2) — 코인 대신 무료 뽑기, 칭호는 금빛 반짝(GOLD_TITLES)
   A('dreamteam', 'event', '다 같이 목표', '드림팀', '🤝 다 같이 목표를 채운 주에 물고기 1마리나 09시 1판(10초 넘게)', 3, { ...L, gift: '무료 뽑기 30' }),
 ];

@@ -2218,3 +2218,70 @@ export function makeOutfit(id, char) {
   group.traverse((o) => { if (o.isMesh && o.userData.fx) o.castShadow = false; });
   return { group, update, ownArms: OWN_ARMS.has(id), hideHead: HIDE_HEAD.has(id), hatAt: HAT_AT[id] || null, hatHide: group.userData.hatHide || [] };
 }
+
+/* ═════════════ 🐋 대어잡이 횟집 사장님(CPU) 전용 — 상점 목록(OUTFITS)엔 없음 (bigfish.md 2d, 후보 3개) ═════════════ */
+// 몸 앞을 감싸는 앞치마 곡면 (원통 일부) + 목끈 + 허리끈
+function bossApron(root, tex, y0, y1, { shiny = false, strap = '#333' } = {}) {
+  const mat = shiny ? phong('#ffffff', { map: tex, side: THREE.DoubleSide, shininess: 90, specular: 0x666666 }) : lam('#ffffff', { map: tex, side: THREE.DoubleSide });
+  mesh(new THREE.CylinderGeometry(0.19, 0.205, y1 - y0, 24, 1, true, Math.PI - 1.05, 2.1), mat, 0, (y0 + y1) / 2, 0, root);
+  const tie = lam(strap);
+  const neck = mesh(new THREE.TorusGeometry(0.14, 0.008, 6, 30, Math.PI), tie, 0, 0.88, 0.0, root);
+  neck.rotation.set(-1.05, 0, 0); // 목 뒤로 넘어가게 (손잡이처럼 서지 않게)
+  const waist = mesh(new THREE.TorusGeometry(0.192, 0.009, 6, 40), tie, 0, 0.7, 0, root);
+  waist.rotation.x = Math.PI / 2;
+}
+function bossApronTex(base, ink, sub) {
+  return canvasTex(512, 512, (g, w, h) => {
+    g.fillStyle = base; g.fillRect(0, 0, w, h);
+    const r = rng(17);
+    g.fillStyle = 'rgba(0,0,0,0.05)'; for (let i = 0; i < 1500; i++) g.fillRect(r() * w, r() * h, 2, 2);
+    g.textAlign = 'center'; g.fillStyle = ink;
+    // 물고기 그림 + '바다 횟집'
+    g.save(); g.translate(w / 2, 150);
+    g.beginPath(); g.ellipse(0, 0, 70, 34, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.moveTo(-60, 0); g.lineTo(-110, -36); g.lineTo(-110, 36); g.closePath(); g.fill();
+    g.fillStyle = base; circle(g, 38, -6, 8, base);
+    g.restore();
+    g.fillStyle = ink; g.font = '84px Jua, sans-serif'; g.fillText('바다', w / 2, 300); g.fillText('횟집', w / 2, 390);
+    if (sub) { g.font = '34px Jua, sans-serif'; g.fillText(sub, w / 2, 450); }
+  });
+}
+
+// A 🍣 스시 장인: 흰 조리복(왼쪽이 위로 겹친 깃, 남색 테두리) + 남색 허리띠 + 짙은 바지 · 머리 = boss_hachi
+BUILD.boss_sushi = (root) => {
+  skin(root, (g) => {
+    band(g, BY0, BY1, '#fbfaf5');
+    grain(g, BY0, BY1, 2000, 4, 'rgba(0,0,0,0.04)');
+    // 겹친 깃: 양 어깨에서 가슴 가운데로 V(남색 테두리) + 겹친 앞섶 선이 허리 옆으로
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    g.strokeStyle = '#24305a'; g.lineWidth = M(0.03);
+    g.beginPath(); g.moveTo(FX - M(0.09), py(BY1)); g.lineTo(FX + M(0.01), py(0.76)); g.lineTo(FX + M(0.09), py(BY1)); g.stroke();
+    g.strokeStyle = 'rgba(60,70,100,0.45)'; g.lineWidth = M(0.006);
+    g.beginPath(); g.moveTo(FX + M(0.01), py(0.76)); g.lineTo(FX + M(0.1), py(0.65)); g.stroke();
+    band(g, 0.58, 0.65, '#24305a'); // 허리띠
+    band(g, 0.6, 0.62, '#3c4c86');
+    band(g, BY0, 0.4, '#2b2f3a'); // 바지
+    shoes(g, '#3a2a20', '#f4f1ea', 0.05);
+  });
+};
+// B 🐟 수산시장 사장님: 회색 작업복 + 번쩍이는 주황 고무 앞치마 + 노란 장화 (+ 파란 고무장갑은 boss.js가 손 색으로)
+BUILD.boss_market = (root) => {
+  skin(root, (g) => {
+    band(g, BY0, BY1, '#8f9aab');
+    grain(g, BY0, BY1, 2500, 5, 'rgba(0,0,0,0.06)');
+    band(g, 0.93, BY1, '#7c8698');
+    band(g, BY0, 0.3, '#f2c230'); // 장화
+    band(g, 0.27, 0.3, '#d9a514');
+    band(g, BY0, BY0 + 0.025, '#3b3b44');
+  });
+  bossApron(root, bossApronTex('#ff7a2e', '#ffffff'), 0.26, 0.93, { shiny: true, strap: '#e0601a' });
+};
+// C 🍶 동네 횟집 아저씨: 아빠 런닝 + 남색 긴 앞치마('바다 횟집') + 검정 장화 · 머리 = boss_bandana
+BUILD.boss_uncle = (root) => {
+  skin(root, (g) => {
+    PAINT.undershirt(g);
+    band(g, BY0, 0.24, '#26262c'); // 장화
+    band(g, 0.21, 0.24, '#3a3a44');
+  });
+  bossApron(root, bossApronTex('#24305a', '#f4efe2', 'since 1998'), 0.22, 0.9, { strap: '#1a2240' });
+};
