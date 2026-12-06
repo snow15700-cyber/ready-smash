@@ -119,7 +119,8 @@ function buildNeonCity(scene, palKey, opts = {}) {   // opts.calm = 배경 한 �
     const scrollers = [];          // { obj, z0 } — 매 프레임 +z로 흐르고 SPAN마다 되돌아감
     const pulseMats = [];          // 박자에 맞춰 밝아지는 재질 { mat, base, amp }
     const r = seeded(12345);
-    const add = (o, scroll) => { root.add(o); if (scroll) scrollers.push({ obj: o, z0: o.position.z }); return o; };
+    let into = root;   // 빌딩 쪽은 deco 묶음에 넣음 → 장면(F)이 바뀔 때 통째로 숨김
+    const add = (o, scroll) => { into.add(o); if (scroll) scrollers.push({ obj: o, z0: o.position.z }); return o; };
     const basic = (c, o = {}) => new THREE.MeshBasicMaterial(Object.assign({ color: c }, o));
     const additive = (c, opacity, map) => new THREE.MeshBasicMaterial({ color: c, map: map || null, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
 
@@ -130,13 +131,15 @@ function buildNeonCity(scene, palKey, opts = {}) {   // opts.calm = 배경 한 �
     const dir = new THREE.DirectionalLight(0xffc8f0, 0.6); dir.position.set(30, 40, 20); root.add(dir);
 
     // ---- 먼 산 (지평선, 네온 능선) ----
-    const mtnMat = basic(p.mtn, { fog: false });
+    // 하늘 쪽(산·해)은 굽은 길 효과에서 뺌(userData.curved = 이미 처리함 표시) + 게임 카메라가 그리는 600m 안에 둠
+    //  (12/6 🐞 해가 보였다 안 보였다: 652m에 있어서 길이 굽을 때만 600m 안으로 당겨져 보였음)
+    const mtnMat = basic(p.mtn, { fog: false }); mtnMat.userData.curved = true;
     const ridge = [];
     for (let i = 0; i <= 24; i++) ridge.push([-700 + i * 60, 30 + r() * 70 + (i % 3 === 0 ? 40 : 0)]);
     const sh = new THREE.Shape(); sh.moveTo(-700, -20); ridge.forEach(([x, y]) => sh.lineTo(x, y)); sh.lineTo(740, -20);
-    const mtn = new THREE.Mesh(new THREE.ShapeGeometry(sh), mtnMat); mtn.position.set(0, -25, -620); root.add(mtn);
+    const mtn = new THREE.Mesh(new THREE.ShapeGeometry(sh), mtnMat); mtn.position.set(0, -25, -540); root.add(mtn);
     const edgePts = ridge.map(([x, y]) => new THREE.Vector3(x, y, 0.5));
-    const edge = new THREE.Line(new THREE.BufferGeometry().setFromPoints(edgePts), new THREE.LineBasicMaterial({ color: NEON.violet, fog: false }));
+    const edge = new THREE.Line(new THREE.BufferGeometry().setFromPoints(edgePts), (() => { const m = new THREE.LineBasicMaterial({ color: NEON.violet, fog: false }); m.userData.curved = true; return m; })());
     mtn.add(edge);
     if (p.sun) {   // 3안: 줄무늬 해 (신스웨이브)
         const sunT = canvasTex(256, 256, (g, w) => {
@@ -145,8 +148,9 @@ function buildNeonCity(scene, palKey, opts = {}) {   // opts.calm = 배경 한 �
             g.globalCompositeOperation = 'destination-out';
             for (let i = 0; i < 7; i++) { const y = w * 0.55 + i * 16; g.fillRect(0, y, w, 3 + i * 1.6); }
         });
-        const sun = new THREE.Mesh(new THREE.PlaneGeometry(220, 220), new THREE.MeshBasicMaterial({ map: sunT, transparent: true, fog: false, depthWrite: false }));
-        sun.position.set(60, 40, -640); root.add(sun); sun.renderOrder = -1;
+        const sun = new THREE.Mesh(new THREE.PlaneGeometry(190, 190), new THREE.MeshBasicMaterial({ map: sunT, transparent: true, fog: false, depthWrite: false }));
+        sun.material.userData.curved = true;
+        sun.position.set(52, 34, -555); root.add(sun); sun.renderOrder = -1;
     }
 
     // ---- 고가도로 (상판 + 밑 기둥 + 양쪽 낮은 벽) ----
@@ -197,6 +201,7 @@ function buildNeonCity(scene, palKey, opts = {}) {   // opts.calm = 배경 한 �
     }
 
     // ---- 빌딩 (왼쪽 = 고가도로 옆으로 높이 솟음, 오른쪽 = 아래 시내에서 올라옴) ----
+    const deco = new THREE.Group(); root.add(deco); into = deco;
     const facades = [];
     for (let i = 0; i < 10; i++) facades.push(facadeTex(100 + i * 31, '#' + new THREE.Color(p.wall[i % p.wall.length]).getHexString()));
     const sideMats = p.wall.map(c => new THREE.MeshLambertMaterial({ color: c }));
@@ -205,7 +210,7 @@ function buildNeonCity(scene, palKey, opts = {}) {   // opts.calm = 배경 한 �
     const faceMats = facades.map(t => { const m = basic(0xffffff, { map: t }); pulseMats.push({ mat: m, kind: 'gray', base: FB, amp: 0.18 }); return m; });
     const GROUND_Y = -32;
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 1200, 8, 150), new THREE.MeshLambertMaterial({ color: p.ground }));
-    ground.rotation.x = -Math.PI / 2; ground.position.set(0, GROUND_Y, -300); root.add(ground);
+    ground.rotation.x = -Math.PI / 2; ground.position.set(0, GROUND_Y, -300); deco.add(ground);
     const glowT = glowTex();
 
     // ---- 젖은 도로 반사 (opts.wet, G안 12/6): 옆 빌딩 네온이 도로 가장자리에 길게 비침 + 먼 해가 가운데에 비침 ----
@@ -259,6 +264,7 @@ function buildNeonCity(scene, palKey, opts = {}) {   // opts.calm = 배경 한 �
         z -= d + 2 + r() * 4;
     }
 
+    into = root;
     // ---- 하늘을 나는 차 (빛 꼬리) ----
     const flyers = [];
     for (let i = 0; i < 6; i++) {
@@ -307,10 +313,12 @@ function buildNeonCity(scene, palKey, opts = {}) {   // opts.calm = 배경 한 �
         });
     }
     function dispose() { scene.remove(root); }
-    return { root, update, dispose, applyEnv, setEnergy, get energy() { return energy; }, palette: p };
+    return { root, deco, update, dispose, applyEnv, setEnergy, get energy() { return energy; }, get pulse() { return pulse; }, fog: fogObj, palette: p };
 }
 
 window.NEON_PALETTES = NEON_PALETTES;
+// 장면(22-gaiden-scenes.js)이 같이 쓰는 도구
+window.NEON_KIT = { ROAD_W, SPAN, Z_NEAR, NEON, seeded, canvasTex, glowTex, facadeTex, streakTex };
 window.buildNeonCity = buildNeonCity;
 window.NEON_BEAT = { BPM, BEAT0 };
 })();
