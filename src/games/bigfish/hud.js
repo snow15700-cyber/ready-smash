@@ -10,6 +10,7 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const RING = '#ffb02e', BANG = '#ffd23a', CTR = '#ff5a4a'; // 버티기 · 한 방 · 반격(3막)
 const UI = (w, px) => `${w} ${Math.round(px)}px 'Pretendard Variable', system-ui, sans-serif`;
 
+let tutShade = 0; // 📖 연습 양옆 그늘 진하기 (0~1, 부드럽게 바뀜)
 export function drawHud(g, W, H, G, world) {
   g.clearRect(0, 0, W, H);
   if (G.mode === 'cine' && G.cine) return drawCine(g, W, H, G);
@@ -30,6 +31,17 @@ export function drawHud(g, W, H, G, world) {
   }
   // 이름·칭호 = 머리 위(world.setNames, 광장처럼 — 사용자 12/5)
   if (!R) return;
+
+  // 📖 막 연습(튜토리얼): 화면 양옆을 살짝 어둡게 → '지금은 연습'이 한눈에 (사용자 12/7). 진짜 막이 되면 0.4초쯤에 걷힘
+  tutShade += ((R.tut && !R.done ? 1 : 0) - tutShade) * 0.12;
+  if (tutShade > 0.01) {
+    const sw = W * TUNE.tutShadeW, a = TUNE.tutShade * tutShade;
+    for (const [x0, x1] of [[0, sw], [W, W - sw]]) {
+      const sg = g.createLinearGradient(x0, 0, x1, 0);
+      sg.addColorStop(0, `rgba(6,12,30,${a})`); sg.addColorStop(0.45, `rgba(6,12,30,${a * 0.55})`); sg.addColorStop(1, 'rgba(6,12,30,0)');
+      g.fillStyle = sg; g.fillRect(Math.min(x0, x1), 0, sw, H);
+    }
+  }
 
   // 🔥 열기(물고기가 가까워질수록 — 혼자 낚시 '달아오름'과 같은 색): 화면 가장자리 빛이 박마다 숨쉼 · 큰 박엔 더 · 칸마다 기본 원 둘레 빛
   const hv = (R.hypeV || 0) * 3, hc = heatColor(hv), beatK = R.pulse * (R.accent ? 1.6 : 1);
