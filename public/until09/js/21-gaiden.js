@@ -119,7 +119,7 @@ function beatNow() {
 
 const _scroll = scrollEnvironment;
 scrollEnvironment = function (dist) {
-    if (!isG() || !city) { window.CURVE_SPRITES_ON = false; return _scroll(dist); }
+    if (!isG() || !city) { window.CURVE_SPRITES_ON = false; if (window.gaidenWide) gaidenWide.tick(false, 0, ''); return _scroll(dist); }
     const playing = gameState === 'PLAYING';
     if (playing) {
         const dt = dist / Math.max(1, roadSpeed);
@@ -146,6 +146,7 @@ scrollEnvironment = function (dist) {
     tickBikes();
     feel(dist, playing, beat);
     neonFx(dist, playing, beat);
+    if (window.gaidenWide) gaidenWide.tick(playing, beat, sceneAtBeat(beat));   // 처음 터널을 나올 때 눈부심 + PC 화면 가득 (25-gaiden-wide.js)
 };
 // 도착 박에 맞춰 자리 다시 맞춤 (이 뒤에 원래 코드가 (roadSpeed - speed) × dt 만큼 옮기므로 그만큼 빼 둠)
 function syncEnemies(dt) {
