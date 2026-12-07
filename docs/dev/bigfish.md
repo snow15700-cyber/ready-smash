@@ -264,18 +264,18 @@
   - **'!' 4박 집중 모드**(`focusV`, `L.focus`): 위아래 검은 띠 살짝 좁혀 들어오고 주자 칸 카메라 부드럽게 줌인(찌·HUD 원 위치 `TUNE.ringY` 고정). 한 방 Perfect 순간 0.14초 히트스톱 + 띠 확 열리며 번쩍(`focusOpen`).
   - **마지막 한 방 풀스크린 철퍼덕**(`finalCam`, `R.finalSplat`): 막을 끝내는 마지막 한 방 Perfect 순간, 3칸 분할이 0.22초 만에 21:9 넓은 1화면으로 합쳐지며 대어가 슬로우모션 정점 후 배 한가운데로 철퍼덕(세 명 단체 납작) → 투표/귀항 연결.
 - **3단계 · 🤝 협동 리듬 패턴 & '!' 힘 보태기 ('우정의 끌어올리기')**:
-  - **1막·3막 🌊 릴레이 패스 (`kind: 'relay'`)**: 1박 간격 3칸 순차 랠리(`①②③`, 하늘색 `#38d9ff`). 전원 성공 시 `'✨ 완벽한 호흡!'` + 대어 휘청 + `'!'` 크게 앞당김(`relayBonus = 3`).
-  - **2막·3막 💪 다 같이 영차! (`kind: 'heave'`)**: 공격형 동시 박자(초록·금빛 `#3ee08a`, 놓쳐도 수심 후퇴 없음). 전원 성공 시 세 낚싯줄 금빛 + `'!'` 크게 앞당김(`heaveBonus = 3`).
+  - **1막·3막 🌊 릴레이 패스 (`kind: 'relay'`)**: 1박 간격 3칸 순차 랠리(`①②③`, 하늘색 `#38d9ff`). 전원 성공 시 `'✨ 완벽한 호흡!'` + 대어 휘청 + `'!'` 앞당김(`relayBonus = 1.5`).
+  - **2막·3막 💪 다 같이 영차! (`kind: 'heave'`)**: 공격형 동시 박자(초록·금빛 `#3ee08a`, 놓쳐도 수심 후퇴 없음). 전원 성공 시 세 낚싯줄 금빛 + `'!'` 앞당김(`heaveBonus = 1.5`).
   - **⚡ '!' 힘 보태기('우정의 끌어올리기')**: 하나(확인) → 둘·셋(옆 2칸 작은 금빛 응원 원 2박, 안 눌러도/놓쳐도 벌칙 없음) → 넷(충전 완료 `'🤝 우정 충전!'`/`'🔥 초강력 우정!'` + 금빛 광채·연결 빛줄기) → 다섯(주자 한 방).
-    - 발동 조건(`cheerEval`): 3인일 때 4회 중 2회↑(3~4회 초강력), 2인+사장님일 때 사람 동료 1회↑(사장님 `cpuCheer = 0.7` 결정론적 거듦).
-    - 효과: 충전 상태에서 주자가 Good을 쳐도 Perfect 승격(`🤝 우정의 끌어올리기!`) + 합동 끌어올리기 연출 + 크기 보너스(`cheerSize = 18`cm, 초강력 ×1.8, `sizeMax` 상한 유지). 충전 후 주자가 Miss로 입수하면 옆 2명 머리 위 `'에이…'` 말풍선 + 한숨음.
+    - 발동 조건(`cheerEval`): 3인일 때 4회 중 2회↑(3~4회 초강력), 2인+사장님일 때 사람 동료 1회↑(사장님 `cpuCheer = 0.5` 결정론적 거듦).
+    - 효과: 충전 상태에서 주자가 아슬아슬한 Good(`±cheerSpikeMs = ±85ms` 이내)을 치면 Perfect 승격(`🤝 우정의 끌어올리기!`) + 합동 끌어올리기 연출 + 크기 보너스(`cheerSize = 25`cm, 초강력 ×1.8, `sizeMax` 상한 유지). 충전 후 주자가 Miss로 입수하면 옆 2명 머리 위 `'에이…'` 말풍선 + 한숨음.
     - 온라인 동기화: `k: 'cheer'`, `k: 'grp'` 메시지 추가; 한 방 시 주자(발신자)의 `boost` 값을 그대로 공유해 모든 PC 크기(cm) 일치.
   - **막 앞 연습 확장**: 1막 연습에 릴레이 패스 + 힘 보태기 맛보기, 2막 연습에 다 같이 영차! 맛보기 추가.
 - **4단계 · 🛟 나이스 커버 · 💬 빈 박자 응원 · 🏆 영화 엔딩 크레딧 & B급 어워드**:
   - **🛟 나이스 커버**: 누군가 버티기/'!' 실패로 휘청·입수(`R.crisis`)했을 때 바로 다음 차례 동료가 Perfect로 받아내면 발동 → 빠진 동료 빠른 복귀(`world.rescue`) + `'구해줬다!'` 말풍선 + 놓쳤던 `'!'` 점수·팀 크기 점수 회복. 온라인은 커버 주자가 `res`에 `cov: 1, covG`를 실어 보내 전 PC 동일 적용.
   - **💬 빈 박자 응원 추임새**: 내 칸에 다가오는 원/응원 원이 근접 구간(`[-0.25s, +0.45s]`)에 없을 때 스페이스/클릭 → 박수·주먹 불끈 + 말풍선(`'나이스!'`, `'오!!'`, `'파이팅!'`, 동료 입수 직후 4초간 `'ㅋㅋㅋ'`/`'괜찮아!'`). 원이 다가오면 오작동 방지. 온라인 `k: 'emote'` 동기화.
   - **🏆 결과 화면 영화 엔딩 크레딧 & B급 어워드 6종**(`bigfish.html`, `page.js`): 폴라로이드 아래 `🎬 END CREDITS`(주연·선장·출연 대어·촬영일) + 이번 판 기록이 있는 항목만 깔끔하게 배정하는 6종 어워드(`🏆 오늘의 주연`, `🛟 최고의 구조대`, `🤝 우정 충전기`, `🌊 입수 장인`, `🎰 도박왕`, `👏 박수 부대`).
-- **새 `TUNE` 기본값 (`src/games/bigfish/tune.js`)**: `relay: [0.32, 0, 0.2]`, `relayBonus: 3`, `heave: [0, 0.28, 0.2]`, `heaveLead: 2`, `heaveBonus: 3`, `cheer: 1`, `cpuCheer: 0.7`, `cheerSize: 18` (`URL_KEYS`: `rly`, `rlyb`, `hv`, `hvl`, `hvb`, `ch`, `cpuc`, `chcm`).
+- **새·조정된 `TUNE` 기본값 (`src/games/bigfish/tune.js`)**: `need: [3, 4, 4]`(2막 4방 상향), `relay: [0.22, 0, 0.14]`, `relayBonus: 1.5`, `heave: [0, 0.2, 0.14]`, `heaveLead: 2`, `heaveBonus: 1.5`, `cheer: 1`, `cpuCheer: 0.5`, `cheerSpikeMs: 85`, `cheerSize: 25` (`URL_KEYS`: `relay`, `rbon`, `heave`, `hlead`, `hbon`, `cheer`, `ccheer`, `chms`, `csize`).
 - **새 Web Audio 합성음 (`src/games/bigfish/sound.js`)**: `encounterBoom`, `rainBeat`, `distantThunder`, `failComic`, `relayClear`, `heaveTick`, `heaveClear`, `cheerTap`, `cheerCharged`, `friendshipPull`, `cheerSigh`, `niceCoverSfx`, `idleCheerSfx`.
 - **변경 파일**: `bigfish.html`, `src/games/bigfish/{tune,schedule,sound,world,game,hud,page,online,plazaCrew}.js`, `scripts/bigfish-sched.mjs`.
 

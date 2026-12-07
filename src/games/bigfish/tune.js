@@ -22,7 +22,7 @@ export const TUNE = {
   spikeMax: [12, 14, 16], // '!' 간격: 가장 길게 (사용자 12/5)
   afterSpike: 2, // 한 방 뒤 숨 돌리는 박 수 (Claude 제안)
   cpuMiss: [0.08, 0.12, 0.16], // CPU(횟집 사장님)가 버티기를 놓칠 확률 (Claude 제안)
-  need: [3, 3, 4], // 그 막 물고기를 잡는 데 필요한 한 방(Perfect) 수 — 수심이 100m씩 올라가 수면 (사용자 12/5)
+  need: [3, 4, 4], // 그 막 물고기를 잡는 데 필요한 한 방(Perfect) 수 — 수심이 100m씩 올라가 수면 (사용자 12/5 · 12/7 2막 4방)
   reel: [0, 0.3, 0.25], // 줄 풀림(2막 새 규칙: 꾹 누르고 끝 원에서 떼기) — 당김 중 몇 할이 줄 풀림이 되나. 1막 0 = 없음 (Claude 제안, 3막도 이어서)
   reelLen: [2, 2, 2], // 줄 풀림: 꾹 누르는 박 수 (시작 원 → 끝 원) (Claude 제안)
   cool: [0, 1, 1], // 쉬는 제약(2막부터, 사용자 확정): 1 켬 — 한 방 친 사람은 바로 다음 당김 못 받음 · 꾹 버틴 사람은 바로 다음 '!' 못 받음
@@ -60,12 +60,13 @@ export const TUNE = {
   sizeVis: 0.15, // 📏 철퍼덕 물고기 화면 크기: 범위 가운데 = splatLen, 가장 작으면 -이만큼 · 가장 크면 +이만큼 (사용자 12/5 '조금만')
   heat: 1, // 음악 기본 겹(혼자 낚시 '달아오름'): 1막 = 이 값, 막마다 +1, 최대 3. 0이면 1막 음악이 듬성해 박이 덜 들림(12/5 고침)
   relay: [0.22, 0, 0.14], // 🌊 릴레이 패스('따·따·따!', 3단계): 1막·3막에서 1박 간격 3칸 순차 랠리 확률
-  relayBonus: 3, // 🌊 릴레이 패스 전원 성공 시 '!' 앞당김 보너스(당김 수)
+  relayBonus: 1.5, // 🌊 릴레이 패스 전원 성공 시 '!' 앞당김 보너스(당김 수, 12/7 밸런스 조정)
   heave: [0, 0.2, 0.14], // 💪 다 같이 영차!(3단계): 2막·3막 공격형 동시 박자 확률 (놓쳐도 수심 후퇴 없음)
   heaveLead: 2, // 💪 다 같이 영차! 예고 박 수
-  heaveBonus: 3, // 💪 다 같이 영차! 전원 성공 시 '!' 앞당김 보너스(당김 수)
+  heaveBonus: 1.5, // 💪 다 같이 영차! 전원 성공 시 '!' 앞당김 보너스(당김 수, 12/7 밸런스 조정)
   cheer: 1, // ⚡ '!' 힘 보태기('우정의 끌어올리기', 3단계): 1 켬 / 0 끔
-  cpuCheer: 0.7, // 🤝 사장님이 둘·셋에 힘 보태기 거드는 확률
+  cpuCheer: 0.5, // 🤝 사장님이 둘·셋에 힘 보태기 거드는 확률 (12/7 밸런스 조정)
+  cheerSpikeMs: 85, // 🤝 우정 충전 시 아슬아슬한 Good을 Perfect로 구제하는 최대 폭(±ms, 12/7 밸런스 조정)
   cheerSize: 25, // 🤝 우정 충전 성공 시 크기 보너스(cm, 초강력 우정은 ×1.8)
 };
 
@@ -76,7 +77,7 @@ export const PER_ACT = ['burstMin', 'burstMax', 'burstHalf', 'sizeMin', 'sizeMax
 export const URL_KEYS = {
   bpm: 'bpm', burst: 'burstMax', bmin: 'burstMin', half: 'burstHalf', sec: 'actSec', need: 'need', vote: 'voteSec', pull: 'pullEvery', ring: 'ringStart', shrink: 'shrink', sring: 'spikeRingStart', sshrink: 'spikeShrink',
   p: 'perfectMs', g: 'goodMs', sp: 'spikeMs', bang: 'spikeMin', bangmax: 'spikeMax', rest: 'afterSpike', cpu: 'cpuMiss', len: 'reelLen', reel: 'reel', cool: 'cool', cpull: 'coolPulls', counter: 'counter', ctr: 'counterMin', ctrmax: 'counterMax', lead: 'counterLead', count: 'countIn', voice: 'voice', tut: 'tut', heat: 'heat', hype: 'hype', jam: 'jam', fog: 'fogBeats', fogmin: 'fogMin', fogfrom: 'fogFrom', fogto: 'fogTo', ot: 'ot', ringy: 'ringY', earn: 'earn', ep: 'earnP', eg: 'earnG', em: 'earnM', tense: 'tense', cine: 'cine', bar: 'cineBar', splat: 'splatLen', photo: 'photo', smin: 'sizeMin', smax: 'sizeMax', luck: 'sizeLuck', svis: 'sizeVis',
-  relay: 'relay', rbon: 'relayBonus', heave: 'heave', hlead: 'heaveLead', hbon: 'heaveBonus', cheer: 'cheer', ccheer: 'cpuCheer', csize: 'cheerSize',
+  relay: 'relay', rbon: 'relayBonus', heave: 'heave', hlead: 'heaveLead', hbon: 'heaveBonus', cheer: 'cheer', ccheer: 'cpuCheer', chms: 'cheerSpikeMs', csize: 'cheerSize',
 };
 
 // ⚙️ 창 설명 (이름 · 단위 · 바꿀 수 있는 범위)
@@ -114,6 +115,7 @@ export const TUNE_INFO = {
   heaveBonus: ['💪 영차 전원 성공 앞당김', '당김', 0, 8],
   cheer: ["⚡ '!' 힘 보태기(우정 충전)", '1/0', 0, 1],
   cpuCheer: ['🤝 사장님 힘 보태기 확률', '0~1', 0, 1],
+  cheerSpikeMs: ['🤝 우정 충전 한 방 구제 폭', '±ms', 30, 180],
   cheerSize: ['🤝 우정 충전 크기 보너스', 'cm', 0, 120],
   voteSec: ['투표 시간', '초', 2, 20],
   countIn: ['시작 카운트', '박', 2, 8],

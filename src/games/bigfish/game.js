@@ -410,8 +410,9 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     }
     const a = near.act, P = at(near.kind === 'spike' ? 'spikeMs' : 'perfectMs', a) / 1000, Gd = at('goodMs', a) / 1000;
     let res = bd <= P ? 'Perfect' : bd <= Gd ? 'Good' : 'Miss', up = false;
-    // 🤝 우정 충전 상태: 주자가 Good을 쳐도 '우정의 끌어올리기!'로 Perfect 승격!
-    if (near.kind === 'spike' && res === 'Good' && near.boost >= 1) { res = 'Perfect'; up = true; }
+    // 🤝 우정 충전 상태: 주자가 아슬아슬한 Good(cheerSpikeMs 이내)을 쳐도 '우정의 끌어올리기!'로 Perfect 승격!
+    const chP = Math.max(P, (at('cheerSpikeMs', a) || 85) / 1000);
+    if (near.kind === 'spike' && res === 'Good' && near.boost >= 1 && bd <= chP) { res = 'Perfect'; up = true; }
     resolve(near, res, rt - near.t, near.kind === 'spike' ? { boost: near.boost, up } : {});
   }
 
@@ -600,7 +601,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     relayClear(); world.stagger(); R.flash = Math.max(R.flash, 0.45);
     for (const f of R.laneFx) { f.flash = Math.max(f.flash, 0.7); f.col = '56,217,255'; }
     say(-1, '✨ 완벽한 호흡!', { size: 44, color: '#7ce8ff', y: 0.24, life: 1.25, rise: 8, tag: 'coop' });
-    if (!R.tut && R.gen && TUNE.earn && !R.done) R.gen.bonus(TUNE.relayBonus || 3, Math.max(...grp.map((x) => x.beat)));
+    if (!R.tut && R.gen && TUNE.earn && !R.done) R.gen.bonus(TUNE.relayBonus ?? 1.5, Math.max(...grp.map((x) => x.beat)));
   }
   // 💪 다 같이 영차! 결과: 전원 성공 시 세 낚싯줄 금빛 + '!' 크게 앞당김 (놓쳐도 수심 후퇴 없음)
   function heaveResult(grp) {
@@ -610,7 +611,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     heaveClear(); playMelody(R.song, grp[0].beat, true); world.goldLines(2.4); R.flash = Math.max(R.flash, 0.55);
     for (const f of R.laneFx) { f.flash = Math.max(f.flash, 0.85); f.col = '255,215,70'; }
     say(-1, '💪 다 같이 영차!!', { size: 46, color: '#ffd23a', y: 0.24, life: 1.3, rise: 8, tag: 'coop' });
-    if (!R.tut && R.gen && TUNE.earn && !R.done) R.gen.bonus(TUNE.heaveBonus || 3, grp[0].beat);
+    if (!R.tut && R.gen && TUNE.earn && !R.done) R.gen.bonus(TUNE.heaveBonus ?? 1.5, grp[0].beat);
   }
 
   // 반격 결과: 한 명이라도 놓치면 수심 한 칸 뒤로 (연습은 말만) · 다 막으면 멜로디 + '🛡️ 다 막았다!'
