@@ -22,7 +22,7 @@
 <div id="labels"></div>
 <div class="bar mid">
   <b>유리</b><button data-glass="0.25">연하게</button><button data-glass="0.45">중간</button><button data-glass="0.65">진하게</button>
-  <b>크기</b><button data-size="fit">차마다 꼭 맞게</button><button data-size="same">모두 같은 크기</button>
+  <b>크기</b><button data-size="1">지금</button><button data-size="1.4">크게</button><button data-size="1.8">아주 크게</button>
 </div>
 <div class="bar bottom">
   <button data-cam="game">🚗 게임 시점(뒤)</button><button data-cam="side">↗️ 비스듬히 앞</button><button data-cam="near">🔍 가까이</button><button data-cam="spin">🔄 빙글</button>
@@ -39,9 +39,9 @@ function glowSprite(color, size) { const s = new THREE.Sprite(new THREE.SpriteMa
 <script src="js/26-driver.js"></script>
 <script>
 /* 1단계 시안 (docs/dev/commute/driver.md) — 바깥 페이지(/driver.html)가 광장 엔진으로 캐릭터를 뽑아 showDrivers(shape)로 넘긴다.
-   주소 ?cam=game|side|near|spin &glass=0.25|0.45|0.65 &size=fit|same */
+   주소 ?cam=game|side|near|spin &glass=0.25|0.45|0.65 &size=0.8|1|1.2 */
 const q = new URLSearchParams(location.search);
-const st = { cam: q.get('cam') || 'side', glass: +(q.get('glass') || 0.45), size: q.get('size') || 'fit' };
+const st = { cam: q.get('cam') || 'side', glass: +(q.get('glass') || 0.45), size: +(q.get('size') || 1.4) };
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true;
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0xb9c3cc);
@@ -63,17 +63,17 @@ const GAP = 4.2, cars = CARS.map(([m, name, col], i) => {
 let shape = null;
 function place() {
   Driver.setGlass(st.glass);
-  cars.forEach(k => { if (k.p) k.c.remove(k.p); k.p = shape ? Driver.mount(k.c, k.m, Driver.build(shape), st.size === 'same') : null; if (!shape) Driver.seeThrough(k.c, k.m); });
+  cars.forEach(k => { if (k.p) k.c.remove(k.p); k.p = shape ? Driver.mount(k.c, k.m, shape, st.size) : null; if (!shape) Driver.seeThrough(k.c, k.m); });
 }
 window.showDrivers = s => { shape = s; place(); };
 place();
 
-function sel() { document.querySelectorAll('button').forEach(b => b.classList.toggle('sel',
-  b.dataset.cam === st.cam || (b.dataset.glass && +b.dataset.glass === st.glass) || b.dataset.size === st.size)); }
+function sel() { document.querySelectorAll('button').forEach(b => b.classList.toggle('sel', !!(
+  b.dataset.cam === st.cam || (b.dataset.glass && +b.dataset.glass === st.glass) || (b.dataset.size && +b.dataset.size === st.size)))); }
 document.querySelectorAll('button').forEach(b => b.onclick = () => {
   if (b.dataset.cam) st.cam = b.dataset.cam;
   if (b.dataset.glass) st.glass = +b.dataset.glass;
-  if (b.dataset.size) st.size = b.dataset.size;
+  if (b.dataset.size) st.size = +b.dataset.size;
   place(); sel();
 });
 sel();
