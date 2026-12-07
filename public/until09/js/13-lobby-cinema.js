@@ -32,6 +32,7 @@ function refreshLobbyCar(force) {
     scene.add(player.meshGroup);
     PetKit.setLobby(true);
     PetKit.mount(player.meshGroup, car.model, userData.pet);
+    Driver.ride(player.meshGroup, car.model);   // 🧑‍✈️ 내 캐릭터 운전석에 (26-driver.js)
 }
 
 function updateLobby(dt) {

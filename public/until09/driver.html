@@ -41,7 +41,7 @@ function glowSprite(color, size) { const s = new THREE.Sprite(new THREE.SpriteMa
 /* 1단계 시안 (docs/dev/commute/driver.md) — 바깥 페이지(/driver.html)가 광장 엔진으로 캐릭터를 뽑아 showDrivers(shape)로 넘긴다.
    주소 ?cam=game|side|near|spin &glass=0.25|0.45|0.65 &size=0.8|1|1.2 */
 const q = new URLSearchParams(location.search);
-const st = { cam: q.get('cam') || 'side', glass: +(q.get('glass') || 0.45), size: +(q.get('size') || 1.4) };
+const st = { cam: q.get('cam') || 'side', glass: +(q.get('glass') || 0.65), size: +(q.get('size') || 1.4) };
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true;
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0xb9c3cc);
