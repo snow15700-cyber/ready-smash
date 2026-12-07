@@ -11,6 +11,8 @@ const Driver = (() => {
         sonata:   { x: -0.42, z: 0.15, y: top('sonata') - 0.05, roof: top('sonata') + 0.5 },
         grandeur: { x: -0.45, z: -0.1, y: top('grandeur') - 0.05, roof: top('grandeur') + 0.66 }
     };
+    let shape, last = null;   // ride(): 광장에서 받은 모양 · 마지막으로 태운 차
+    const people = {};        // 차종마다 지어 둔 캐릭터 (다시 쓰기)
     const SIZE = 1.4;   // 캐릭터 크기 (광장 = 1, 12/7 사용자 '너무 작아' → 시안 지금 1 · 크게 1.4 · 아주 크게 1.8). 머리가 지붕 바로 아래 오게 앉히고, 차체 속에 묻히는 아랫몸은 잘라 냄
 
     function tex(t) {
@@ -65,7 +67,7 @@ const Driver = (() => {
         return g;
     }
     // 반쯤 비치는 유리 (지붕 있는 차만)
-    const SEE = new THREE.MeshStandardMaterial({ color: 0x1c2a38, metalness: 0.6, roughness: 0.15, transparent: true, opacity: 0.45, depthWrite: false });
+    const SEE = new THREE.MeshStandardMaterial({ color: 0x1c2a38, metalness: 0.6, roughness: 0.15, transparent: true, opacity: 0.65, depthWrite: false });   // 진하게 (12/7 사용자 확정)
     // 튼튼한 SUV는 캐빈이 차체색 통상자(유리는 바깥에 붙은 판) → 유리 높이만큼 비워서 지붕 + 허리띠 두 조각으로
     function suvCabin(carMesh, on) {
         let cab = carMesh.userData.suvCab;
@@ -91,7 +93,6 @@ const Driver = (() => {
     return {
         SEAT, build, seeThrough,
         setGlass(op) { SEE.opacity = op; },
-        // 차에 태우기. sameSize = 모두 같은 크기(아니면 차마다 지붕에 꼭 맞게)
         // 차에 태우기: 머리 꼭대기 = 지붕 바로 아래. size = 크기 배수(기본 SIZE)
         mount(carMesh, model, shape, size = SIZE) {
             const s = SEAT[model] || SEAT.pony;
@@ -104,6 +105,22 @@ const Driver = (() => {
             person.position.set(s.x, y, s.z);
             carMesh.add(person); seeThrough(carMesh, model);
             return person;
+        },
+        // 게임에서: 내 차에 태우기 (10-destination.js·13-lobby-cinema.js가 반려동물 태운 뒤 부름)
+        // 모양은 광장(window.parent.smashCommute.driverShape)에서 한 번 받아 둠. 광장 밖에서 따로 열면 안 태움
+        ride(carMesh, model) {
+            last = { carMesh, model };
+            if (shape === undefined) {
+                shape = null;
+                let api = null; try { const p = window.parent; if (p && p !== window && p.smashCommute) api = p.smashCommute; } catch (e) {}
+                if (!api || !api.driverShape) return;
+                api.driverShape().then(sh => { shape = sh; if (last) this.ride(last.carMesh, last.model); }).catch(() => {});
+                return;
+            }
+            if (!shape) return;
+            const key = model;
+            if (!people[key]) people[key] = this.mount(carMesh, model, shape);
+            else { carMesh.add(people[key]); seeThrough(carMesh, model); }
         }
     };
 })();

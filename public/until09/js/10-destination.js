@@ -260,6 +260,7 @@ function initGame(opts = {}) {
     scene.add(player.meshGroup);
     PetKit.setLobby(false);
     PetKit.mount(player.meshGroup, carInfo.model, userData.pet);   // 반려동물 탑승
+    Driver.ride(player.meshGroup, carInfo.model);   // 🧑‍✈️ 내 캐릭터 운전석에 (26-driver.js)
     lobbyCarKey = '';
 
     // 능력 초기화
