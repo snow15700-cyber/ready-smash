@@ -2,7 +2,7 @@
 // 칸마다 카메라 하나(그 사람 앞에서) → 화면을 세로로 셋 나눠 그림(renderer 가위질). 옆 칸 사람도 같은 배에 보임.
 // 초대어 = 물 위에 비치는 큰 그림자(칸 사이를 휙 오감) · 한 방 성공 때 그 막 물고기(models.js 참치·개복치·핑퐁 고래)가 솟구침.
 import * as THREE from 'three';
-import { makeSea } from '../../campusFx.js';
+import { SEA_U, makeSea } from '../../campusFx.js';
 import { BOAT, makeFishingBoat } from './boat.js';
 import { makeCharacter } from '../../scene.js';
 import { makeFace } from '../../faces.js';
@@ -23,7 +23,33 @@ const BOW_Z = Z0 + 1.12, BOB_Z = Z0 + 4.6, DECK = BOAT.deck, JZ = BOB_Z - 0.6; /
 // 칸 카메라 (캐릭터 기준): 비스듬히 앞에서 — 낚싯대가 물 위로 휘는 게 보이게
 export const CAM = { x: 0.4, y: 1.85, z: 10 }; // 12/5 사용자 '사람 15% 크게': 조금 뒤로 빼고 화각을 좁힘(망원) — 사람은 크게, 찌와 사람 사이는 좁게(위로 안 잘리게) // 2b: 조금 높이서 갑판·난간 너머 사람이 보이게 (겨냥 = 찌)
 const WHITE = new THREE.Color(0xf4f9ff);
+const FLASH_COL = new THREE.Color(0xeef5ff);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+// 🎬 막별 하늘·바다·빛 기승전결 (대원칙 2: 절대 어둡게 하지 않고 색과 날씨로 전환!)
+//  1막: 맑은 오전 바다 · 2막: 황금·분홍빛 노을 바다 · 3막: 보라·코발트빛 폭풍전야 하늘(밝고 또렷하게 유지)
+const ACT_THEMES = [
+  {
+    sky: [0xb4d6f8, 0xc3e0fa, 0xd0e8fc, 0xc0e4fa].map((c) => new THREE.Color(c)),
+    skyTop: new THREE.Color(0x4b8fd8), skyHor: new THREE.Color(0xd2ebff),
+    sunCol: new THREE.Color(0xfff4e0), sunDir: new THREE.Vector3(0.3, 0.6, 0.5).normalize(), sunK: 1.0,
+    hemiTop: new THREE.Color(0xfffaf0), hemiBot: new THREE.Color(0x9fb7c8), hemiI: 1.55,
+    sunLight: new THREE.Color(0xfff1dc), sunI: 1.8, seaNear: new THREE.Color(0x2f86c4), seaFar: new THREE.Color(0x2a78b0),
+  },
+  {
+    sky: [0xf4b698, 0xf8c2a6, 0xfad0b2, 0xfce0be].map((c) => new THREE.Color(c)),
+    skyTop: new THREE.Color(0xc476b6), skyHor: new THREE.Color(0xffd0a2),
+    sunCol: new THREE.Color(0xffc982), sunDir: new THREE.Vector3(-0.52, 0.28, -0.81).normalize(), sunK: 1.25,
+    hemiTop: new THREE.Color(0xffebd6), hemiBot: new THREE.Color(0xc595ae), hemiI: 1.65,
+    sunLight: new THREE.Color(0xffd4a6), sunI: 1.9, seaNear: new THREE.Color(0x3c7cb8), seaFar: new THREE.Color(0x3a6fa6),
+  },
+  {
+    sky: [0x889ce0, 0x94a8e8, 0xa0b4f0, 0xacc0f6].map((c) => new THREE.Color(c)),
+    skyTop: new THREE.Color(0x5d72c8), skyHor: new THREE.Color(0xb2c4f6),
+    sunCol: new THREE.Color(0xdce8ff), sunDir: new THREE.Vector3(0.25, 0.55, 0.7).normalize(), sunK: 0.78,
+    hemiTop: new THREE.Color(0xe8efff), hemiBot: new THREE.Color(0x8e9ec8), hemiI: 1.75,
+    sunLight: new THREE.Color(0xdce8ff), sunI: 1.68, seaNear: new THREE.Color(0x3070b8), seaFar: new THREE.Color(0x2b62a6),
+  },
+];
 // 물 높이 (바다 판을 Z0로 옮겨 놓았으므로 판 기준 좌표로)
 export const waterY = (x, z, t) => seaHeight(x, z - Z0, t) - SEA_Y;
 
@@ -31,17 +57,32 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene();
-  // 심해로 나가도 어둡게 하지 않음(대원칙 2) — 수심에 따라 하늘·안개 색만 살짝 보라빛 ↔ 밝은 하늘
-  const SKY = [new THREE.Color(0xb9d4f5), new THREE.Color(0xc6dcf7), new THREE.Color(0xcfe5fa), new THREE.Color(0xbfe2f7)];
-  scene.background = SKY[0].clone();
-  scene.fog = new THREE.Fog(SKY[0].clone(), 60, 260);
+  // 심해로 나가도 어둡게 하지 않음(대원칙 2) — 막별 색·날씨 + 수심 단계로 전환
+  scene.background = ACT_THEMES[0].sky[0].clone();
+  scene.fog = new THREE.Fog(ACT_THEMES[0].sky[0].clone(), 60, 260);
   const hemi = new THREE.HemisphereLight(0xfffaf0, 0x9fb7c8, 1.6);
   const sun = new THREE.DirectionalLight(0xfff1dc, 1.8);
   sun.position.set(-10, 30, Z0 + 30); sun.target.position.set(0, 0, Z0); sun.castShadow = true; sun.shadow.mapSize.set(2048, 1024);
   Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 10, bottom: -10, far: 90 });
   scene.add(hemi, sun, sun.target);
   const sea = makeSea(0); sea.group.position.z = Z0; scene.add(sea.group);
+  const seaNearMat = sea.group.children[0]?.material, seaFarMat = sea.group.children[1]?.material;
   const splash = makeSplashes(scene);
+
+  // 🌧️⚡ 3막 폭풍전야 빗줄기 + 먼 번개 (화면은 밝고 또렷하게 유지)
+  const RAIN_N = 150, rainPos = new Float32Array(RAIN_N * 6), rainSeed = [];
+  for (let i = 0; i < RAIN_N; i++) rainSeed.push({ x: (Math.random() - 0.5) * 26, y: Math.random() * 14, z: Z0 + (Math.random() - 0.5) * 26 + 4, sp: 16 + Math.random() * 8 });
+  const rainGeo = new THREE.BufferGeometry();
+  rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+  const rainMat = new THREE.LineBasicMaterial({ color: 0xe4f3ff, transparent: true, opacity: 0, depthWrite: false });
+  const rain = new THREE.LineSegments(rainGeo, rainMat); rain.frustumCulled = false; rain.visible = false; scene.add(rain);
+  const boltGeo = new THREE.BufferGeometry();
+  const boltPos = new Float32Array(7 * 3);
+  boltGeo.setAttribute('position', new THREE.BufferAttribute(boltPos, 3));
+  const boltMat = new THREE.LineBasicMaterial({ color: 0xf4f8ff, transparent: true, opacity: 0, depthWrite: false });
+  const bolt = new THREE.Line(boltGeo, boltMat); bolt.visible = false; bolt.frustumCulled = false; scene.add(bolt);
+  let themeV = 0, boltT = -1, nextBolt = 4.5;
+  const cTmp = new THREE.Color(), cTmp2 = new THREE.Color();
 
   // ── 배 한 척 (물결을 따라 천천히 들썩) — 캐릭터는 배에 붙어 같이 흔들림
   const { boat, flag, radar } = makeFishingBoat();
@@ -166,14 +207,78 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
   function update(dt, st) {
     t += dt;
     sea.update(t);
-    // 하늘색: 수심 단계(0~3)를 따라 천천히
+    // 🎬 막별 하늘·바다·날씨 기승전결 (1막 오전 → 2막 황금·분홍 노을 → 3막 보라·코발트 폭풍전야, 밝게 유지!)
+    let wantTheme = st.theme ?? st.act ?? 0;
+    if (cine?.kind === 'deeper' && cine.next != null) {
+      const q = ease(clamp((cine.t - 1.6) / Math.max(0.5, cine.dur - 2.0), 0, 1));
+      wantTheme = (cine.next - 1) + q;
+    }
+    themeV += (wantTheme - themeV) * Math.min(1, dt * 2.2);
+    const tv = clamp(themeV, 0, 2), ti = tv < 1 ? 0 : 1, tf = tv - ti;
+    const TA = ACT_THEMES[ti], TB = ACT_THEMES[ti + 1];
     depthK += (st.depth - depthK) * Math.min(1, dt * 1.5);
-    const k = clamp(depthK / 3, 0, 1), i0 = Math.min(2, Math.floor(depthK)), c = SKY[i0].clone().lerp(SKY[Math.min(3, i0 + 1)], depthK - i0);
+    const k = clamp(depthK / 3, 0, 1), i0 = Math.min(2, Math.floor(depthK)), dk = depthK - i0;
+    cTmp.copy(TA.sky[i0]).lerp(TA.sky[Math.min(3, i0 + 1)], dk);
+    cTmp2.copy(TB.sky[i0]).lerp(TB.sky[Math.min(3, i0 + 1)], dk);
+    const c = cTmp.lerp(cTmp2, tf);
+    // 🌧️⚡ 3막 빗줄기 + 먼 번개 번쩍
+    const storm = clamp((tv - 1.3) / 0.7, 0, 1);
+    rain.visible = storm > 0.02;
+    if (rain.visible) {
+      rainMat.opacity = storm * 0.44;
+      for (let i = 0; i < RAIN_N; i++) {
+        const s = rainSeed[i];
+        s.y -= s.sp * dt; s.x -= 2.4 * dt;
+        if (s.y < 0) { s.y += 14; s.x = (Math.random() - 0.5) * 26; }
+        const o = i * 6;
+        rainPos[o] = s.x; rainPos[o + 1] = s.y; rainPos[o + 2] = s.z;
+        rainPos[o + 3] = s.x + 0.14; rainPos[o + 4] = s.y + 0.85; rainPos[o + 5] = s.z;
+      }
+      rainGeo.attributes.position.needsUpdate = true;
+    }
+    let boltFlash = 0;
+    if (storm > 0.45 && (!cine || cine.kind === 'deeper')) {
+      nextBolt -= dt;
+      if (nextBolt <= 0) {
+        nextBolt = 6.2 + ((Math.sin(t * 17.3) + 1) * 0.5) * 3.8;
+        boltT = 0;
+        const bx = -24 + ((Math.sin(t * 9.1) + 1) * 0.5) * 48, bz = Z0 - 92;
+        for (let j = 0; j < 7; j++) {
+          boltPos[j * 3] = bx + (j % 2 ? 1 : -1) * (j === 0 || j === 6 ? 0 : 1.6 + (j % 3) * 0.8);
+          boltPos[j * 3 + 1] = 28 - j * 4.2;
+          boltPos[j * 3 + 2] = bz;
+        }
+        boltGeo.attributes.position.needsUpdate = true;
+        api.onThunder?.();
+      }
+    }
+    if (boltT >= 0) {
+      boltT += dt;
+      if (boltT > 0.36) { boltT = -1; bolt.visible = false; }
+      else {
+        const flick = boltT < 0.09 ? 1 : boltT < 0.16 ? 0.25 : boltT < 0.25 ? 0.85 : Math.max(0, 1 - (boltT - 0.25) / 0.11);
+        bolt.visible = true; boltMat.opacity = flick * 0.9; boltFlash = flick * 0.24;
+      }
+    } else bolt.visible = false;
+    if (boltFlash > 0) c.lerp(FLASH_COL, boltFlash);
     const mi = st.mist || 0; if (mi > 0) c.lerp(WHITE, mi * 0.6); // 🐳 물안개: 하늘·안개가 하얗게, 먼 바다가 뿌옇게
     scene.background.copy(c); scene.fog.color.copy(c); scene.fog.near = 60 - mi * 52; scene.fog.far = 260 - mi * 225;
+    // 바다 셰이더 하늘 비춤·윤슬·색도 막 테마에 맞춰 자연스럽게 전환
+    SEA_U.uSkyTop.value.copy(TA.skyTop).lerp(TB.skyTop, tf);
+    SEA_U.uSkyHor.value.copy(TA.skyHor).lerp(TB.skyHor, tf);
+    SEA_U.uSunCol.value.copy(TA.sunCol).lerp(TB.sunCol, tf);
+    SEA_U.uSunDir.value.copy(TA.sunDir).lerp(TB.sunDir, tf).normalize();
+    SEA_U.uSunK.value = TA.sunK + (TB.sunK - TA.sunK) * tf;
+    if (seaNearMat) seaNearMat.color.copy(TA.seaNear).lerp(TB.seaNear, tf);
+    if (seaFarMat) seaFarMat.color.copy(TA.seaFar).lerp(TB.seaFar, tf);
+    hemi.color.copy(TA.hemiTop).lerp(TB.hemiTop, tf);
+    hemi.groundColor.copy(TA.hemiBot).lerp(TB.hemiBot, tf);
+    sun.color.copy(TA.sunLight).lerp(TB.sunLight, tf);
     // 🔥 열기(st.hype 0~1, 물고기가 가까워질수록): 빛이 조금 더 밝게 · 박마다 찌 둘레 물결(크게, 큰 박은 두 겹) · 열기 높으면 물보라
     const hy = st.hype || 0;
-    hemi.intensity = 1.5 + k * 0.3 + hy * 0.25 + (st.pulse || 0) * hy * 0.15; sun.intensity = 1.8 + hy * 0.3;
+    const baseHemi = TA.hemiI + (TB.hemiI - TA.hemiI) * tf, baseSun = TA.sunI + (TB.sunI - TA.sunI) * tf;
+    hemi.intensity = baseHemi + k * 0.25 + hy * 0.25 + (st.pulse || 0) * hy * 0.15 + boltFlash * 0.5;
+    sun.intensity = baseSun + hy * 0.3 + boltFlash * 0.5;
     if (st.beat !== lastBeat) {
       lastBeat = st.beat; side = -side;
       if (st.beat != null && st.beat >= 0 && hy > 0.05) for (const L of lanes) {
@@ -318,25 +423,66 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
   // 배가 +x로 간 거리(m) — 장면마다. 부두·부표는 그만큼 뒤(−x)로
   function travelAt(C) {
     const k = clamp(C.t / C.dur, 0, 1);
-    if (C.kind === 'photo') return 0; // 📸 선착장에 멈춘 채
+    if (C.kind === 'photo' || C.kind === 'encounter' || C.kind === 'fail') return 0; // 📸 선착장 · 🐋 조우 · 💥 실패 = 제자리
     if (C.kind === 'out') return k < 0.2 ? 0 : 46 * Math.pow((k - 0.2) / 0.8, 1.8); // 잠깐 서 있다가 점점 빨리
     if (C.kind === 'home') return -40 * (1 - ease(Math.min(1, k / 0.8))); // 부두가 앞(+x)에서 다가와 멈춤
     const k2 = clamp((C.t - 2.6) / (C.dur - 2.6), 0, 1); return 70 * k2 * k2; // deeper: 놓아준 뒤 출발
   }
+  const splitCam = new THREE.PerspectiveCamera(40, 1, 0.1, 600);
   function cineUpdate(dt) {
     if (!cine) return;
     const C = cine; C.t = performance.now() / 1000 - C.t0; // 진짜 시간 (game.js 장면 시간과 맞게)
     const k = clamp(C.t / C.dur, 0, 1), tr = travelAt(C), v = (tr - travel) / Math.max(dt, 1e-3); travel = tr;
-    dock.visible = C.kind !== 'deeper';
-    for (const L of lanes) { L.line.line.visible = false; L.bob.visible = false; } // 장면 중엔 낚싯줄·찌 걷음
-    if (C.kind !== 'deeper' || !F.rel?.splashed) shadow.material.opacity = 0; // 장면 중엔 초대어 그림자 숨김 (놓아준 뒤 멀어지는 것만)
+    dock.visible = C.kind === 'out' || C.kind === 'home' || C.kind === 'photo';
+    const keepGear = C.kind === 'encounter' || (C.kind === 'fail' && C.t < 0.14);
+    for (const L of lanes) { L.line.line.visible = keepGear; L.bob.visible = C.kind === 'encounter'; }
+    if (C.kind !== 'deeper' && C.kind !== 'encounter' && C.kind !== 'fail') shadow.material.opacity = 0;
+    else if (C.kind === 'deeper' && !F.rel?.splashed) shadow.material.opacity = 0;
     dock.position.set(-tr, 0, DOCK_Z);
-    for (const B of buoys) { B.b.visible = true; const x = ((((B.x0 - tr) % 80) + 120) % 80) - 40; B.b.position.set(x, waterY(x, B.z, t) - 0.1, B.z); B.b.rotation.z = Math.sin(t * 2 + B.x0) * 0.15; }
+    for (const B of buoys) { B.b.visible = C.kind !== 'encounter'; const x = ((((B.x0 - tr) % 80) + 120) % 80) - 40; B.b.position.set(x, waterY(x, B.z, t) - 0.1, B.z); B.b.rotation.z = Math.sin(t * 2 + B.x0) * 0.15; }
     // 달릴 때: 뱃머리 물보라 · 뒤 물거품 (빠를수록)
     const sp = Math.abs(v);
     if (sp > 1 && Math.random() < dt * (4 + sp * 0.6)) { for (const sz of [-1, 1]) splash.burst(4.6, waterY(4.6, Z0 + sz * 1.6, t), Z0 + sz * 1.7, Math.round(3 + sp * 0.3), 0.5 + sp * 0.04); splash.ring(-5, waterY(-5, Z0, t), Z0, 1 + sp * 0.08); }
-    // 사람: 출항·놓아주기 = 신나서 통통 (귀항은 물고기에 깔린 채 — B급)
-    if (C.kind !== 'home') for (const L of lanes) L.ch.group.position.y += Math.abs(Math.sin(t * 7 + L.i)) * 0.1;
+    // 사람: 출항·놓아주기 = 신나서 통통 (귀항은 물고기에 깔린 채, 조우·실패는 전용 동작)
+    if (C.kind === 'out' || C.kind === 'deeper') for (const L of lanes) L.ch.group.position.y += Math.abs(Math.sin(t * 7 + L.i)) * 0.1;
+    // 🐋 1단계 대어 첫 조우 컷 (~2.6초): 고요한 바다 밑으로 거대한 그림자 통과 → 세 사람 찌 동시 퍽! + 낚싯대 휨 → 1화면 → 3칸 분할
+    if (C.kind === 'encounter') {
+      const shK2 = clamp(C.t / 1.45, 0, 1);
+      const sx = -8.5 + ease(shK2) * 16.5, sz = BOB_Z + 0.2 + Math.sin(shK2 * Math.PI) * 0.6;
+      shadow.position.set(sx, waterY(sx, sz, t) + 0.04, sz);
+      shadow.scale.set(shK * 2.15, shK * 2.15, 1);
+      shadow.rotation.z = Math.sin(t * 4) * 0.06;
+      shadow.material.opacity = C.t < 1.9 ? 0.52 * Math.sin(Math.min(1, C.t / 0.35) * Math.PI * 0.5) : 0.52 * (1 - clamp((C.t - 1.9) / 0.5, 0, 1));
+      if (C.t >= 1.05 && !C.hit) {
+        C.hit = true;
+        for (const L of lanes) { L.tug = 1.25; L.dip = 1; L.shake = 10; splash.burst(L.x, waterY(L.x, BOB_Z, t), BOB_Z, 26, 1.5); splash.ring(L.x, waterY(L.x, BOB_Z, t), BOB_Z, 2.2); }
+        api.onEncounterHit?.();
+      }
+      if (C.hit) { for (const L of lanes) { L.tug = Math.max(L.tug, 1.05); L.dip = 1; L.ch.group.rotation.x = -0.22; } }
+    }
+    // 💥 1단계 실패(줄 끊김) 컷 (~2.6초): 세 명 동시 뒤로 벌러덩 + 물 위 그림자가 유유히 사라짐
+    if (C.kind === 'fail') {
+      const z0 = BOW_Z - Z0, y0 = DECK - 0.05;
+      if (!C.snapFx) { C.snapFx = true; for (const L of lanes) { L.tug = 0; L.wob = 0; splash.ring(L.x, waterY(L.x, BOB_Z, t), BOB_Z, 1.8); } }
+      for (const L of lanes) {
+        const g = L.ch.group, ph = clamp((C.t - L.i * 0.04) / 0.42, 0, 1);
+        if (ph < 1) {
+          g.position.set(L.x, y0 + Math.sin(ph * Math.PI) * 0.85, z0 - ph * 0.55);
+          g.rotation.set(-ph * 1.48, Math.PI, Math.sin(ph * Math.PI) * (L.i - 1) * 0.25);
+        } else {
+          const fl = C.t - 0.42;
+          g.position.set(L.x, y0 + 0.14 + Math.abs(Math.sin(fl * 4 + L.i)) * 0.03, z0 - 0.55);
+          g.rotation.set(-1.48 + Math.sin(fl * 5 + L.i) * 0.05, Math.PI, (L.i - 1) * 0.12 + Math.sin(fl * 6 + L.i) * 0.08);
+        }
+        L.rod.pose(-0.15, -0.1, 0, 0);
+      }
+      const q = clamp(C.t / C.dur, 0, 1);
+      const sx = -1.5 + q * 15, sz = BOB_Z + 1.4 + q * 7.5;
+      shadow.position.set(sx, waterY(sx, sz, t) + 0.04, sz);
+      shadow.scale.set(shK * 1.65, shK * 1.65, 1);
+      shadow.rotation.z = -0.32 + Math.sin(t * 5) * 0.12;
+      shadow.material.opacity = 0.44 * (1 - q * 0.85);
+    }
     // 🐟 놓아주기 (deeper 0.5 ~ 1.9초): 영차 들어 올림 → 앞바다로 휙 → 풍덩 → 그림자가 멀어짐
     if (C.kind === 'deeper' && F.rel) {
       const R = F.rel, rt = C.t;
@@ -353,7 +499,15 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
     // 넓은 카메라
     const cam = wide;
     if (C.kind === 'out') { cam.position.set(-9 + k * 11, 4.2 + k * 1.2, Z0 + 15 + k * 3); cam.lookAt(-1 + k * 3, 1.1, Z0 - 0.5); }
-    else if (C.kind === 'photo') { // 선착장 쪽(배 반대편)에서 세 사람 + 뒤 배 위 물고기가 다 들어오게
+    else if (C.kind === 'encounter') {
+      const sh = C.hit ? Math.max(0, 1 - (C.t - 1.05) / 0.45) : 0;
+      const sx = (Math.random() - 0.5) * sh * 0.24, sy = (Math.random() - 0.5) * sh * 0.24;
+      cam.position.set(0.4 + sx, 3.6 - clamp(C.t / 1.1, 0, 1) * 0.5 + sy, BOB_Z + 9.2 - clamp((C.t - 1.05) / 0.8, 0, 1) * 1.0);
+      cam.lookAt(0, 0.6, BOB_Z - 1.1);
+    } else if (C.kind === 'fail') {
+      cam.position.set(0.4, 3.3 + k * 0.9, Z0 + 12.8 + k * 2.8);
+      cam.lookAt(0, 0.9, Z0 + 1.0);
+    } else if (C.kind === 'photo') { // 선착장 쪽(배 반대편)에서 세 사람 + 뒤 배 위 물고기가 다 들어오게
       const q = ease(clamp(C.t / PHOTO_HOP, 0, 1)), len = fish.userData.len0 * fish.scale.x;
       const d = Math.max(PHOTO_D, len * 0.7 + 1.8);
       tmp.set(SPOT_C + 0.2, 2.0 + len * 0.07, SPOT_Z); // 보는 곳: 사람 머리 + 그 뒤 물고기 사이
@@ -406,9 +560,28 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
     return c.toDataURL('image/jpeg', 0.86);
   }
 
-  // 그리기: 칸마다 가위질 (W·H = CSS 픽셀) · 🎬 장면 중엔 한 화면
+  // 그리기: 칸마다 가위질 (W·H = CSS 픽셀) · 🎬 장면 중엔 한 화면 (조우 컷 끝 0.55초엔 스르륵 3칸 분할!)
   function render(W, H) {
     if (cine) {
+      if (cine.kind === 'encounter' && cine.t > cine.dur - 0.55) {
+        const sp = ease(clamp((cine.t - (cine.dur - 0.55)) / 0.55, 0, 1));
+        const w = W / 3;
+        wide.aspect = W / H; wide.fov = W / H < 1 ? 58 : 40;
+        renderer.setScissorTest(true);
+        for (const L of lanes) {
+          const x = Math.round(L.i * w), ww = Math.round((L.i + 1) * w) - x;
+          renderer.setViewport(x, 0, ww, H); renderer.setScissor(x, 0, ww, H);
+          const lFov = ww / H < 0.5 ? 43 : 36.5;
+          splitCam.position.lerpVectors(wide.position, L.cam.position, sp);
+          splitCam.quaternion.copy(wide.quaternion).slerp(L.cam.quaternion, sp);
+          splitCam.aspect = ww / H;
+          splitCam.fov = wide.fov + (lFov - wide.fov) * sp;
+          splitCam.updateProjectionMatrix();
+          renderer.render(scene, splitCam);
+        }
+        renderer.setScissorTest(false);
+        return;
+      }
       renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H);
       wide.aspect = W / H; wide.fov = W / H < 1 ? 58 : 40; wide.updateProjectionMatrix();
       renderer.render(scene, wide); return;
@@ -473,12 +646,13 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
     setNames(names, titles = []) { tags.n = names; tags.t = titles; for (const L of lanes) L.ch.setTag(names[L.i], L.i === me, titles[L.i] || ''); },
     tagPos(i) { const L = lanes[i]; tmp.set(0, 1.75, 0); return L.ch.group.localToWorld(tmp.clone()); },
     // 🎬 장면 시작(kind) / 끝(null). deeper면 깔고 있던 물고기를 놓아줌
-    cine(kind, dur = 4) {
+    cine(kind, dur = 4, info = {}) {
       if (!kind) {
         if (cine?.kind === 'photo') for (const L of lanes) { L.emo?.play?.clear(); L.emo = null; L.ch.group.scale.set(1, 1, 1); L.ch.body.rotation.set(0, 0, 0); L.rod.root.visible = true; L.ch.hands.release(); L.rod.grip(L.ch.hands); L.ch.setTag(tags.n[L.i], L.i === me, tags.t[L.i] || ''); } // 📸 끝: 낚싯대 다시 쥠 · 이름표 다시
-        for (const L of lanes) { L.line.line.visible = true; L.bob.visible = true; } cine = null; dock.visible = false; for (const B of buoys) B.b.visible = false; if (F.rel) { F.rel = null; F.land = null; fish.visible = false; } return; }
-      cine = { kind, t: 0, t0: performance.now() / 1000, dur }; travel = travelAt(cine);
+        for (const L of lanes) { L.line.line.visible = true; L.bob.visible = true; L.tug = 0; L.dip = 0; } cine = null; dock.visible = false; for (const B of buoys) B.b.visible = false; if (F.rel) { F.rel = null; F.land = null; fish.visible = false; } return; }
+      cine = { kind, t: 0, t0: performance.now() / 1000, dur, ...info }; travel = travelAt(cine);
       if (kind === 'out') { F.land = null; F.jump = null; F.rel = null; fish.visible = false; for (const L of lanes) { L.squash = 0; L.fail = null; } }
+      if (kind === 'encounter') { F.land = null; F.jump = null; F.rel = null; fish.visible = false; for (const L of lanes) { L.squash = 0; L.fail = null; L.tug = 0; L.dip = 0; } }
       if (kind === 'deeper' && F.land) F.rel = { splashed: false };
       if (kind === 'photo') for (const L of lanes) { L.rod.ungrip(L.ch.hands); L.rod.root.visible = false; L.ch.setTag(null); L.emo = null; } // 📸 낚싯대 내려놓고 빈손으로 · 사진엔 이름표 없이
     },

@@ -161,3 +161,33 @@ export function shutter() {
   noise(0.05, { type: 'bandpass', f: 1800, gain: 0.22, at: 0.09 }); tone(900, 700, 0.04, { type: 'square', gain: 0.05, at: 0.09 });
   for (let i = 0; i < 6; i++) noise(0.025, { type: 'bandpass', f: 2600, gain: 0.07, at: 0.3 + i * 0.05 });
 }
+
+// 🎬 1단계 영화 합성음: 대어 조우 저음 '둥~' · 3막 빗소리 · 먼 천둥 · 실패 김빠지는 코믹음
+export function encounterBoom() {
+  tone(58, 36, 1.5, { type: 'sine', gain: 0.52 });
+  tone(116, 74, 1.35, { type: 'sawtooth', gain: 0.11 });
+  tone(87, 58, 1.2, { type: 'triangle', gain: 0.16, at: 0.03 });
+  noise(0.55, { type: 'lowpass', f: 900, f2: 140, gain: 0.26 });
+  noise(1.1, { type: 'bandpass', f: 420, f2: 180, q: 1.5, gain: 0.12, at: 0.08 });
+}
+export function rainBeat(when, spb) {
+  const at = atOf(when);
+  noise(spb * 1.15, { type: 'bandpass', f: 2600, f2: 3200, q: 0.6, gain: 0.022, at });
+}
+export function distantThunder() {
+  noise(1.6, { type: 'lowpass', f: 280, f2: 65, gain: 0.22 });
+  noise(1.1, { type: 'lowpass', f: 190, f2: 50, gain: 0.16, at: 0.45 });
+  tone(62, 34, 1.2, { type: 'sine', gain: 0.14, at: 0.05 });
+}
+export function failComic(at = 0) {
+  const notes = [[233, 224, 0.26], [220, 210, 0.26], [207, 198, 0.28], [196, 152, 0.85]];
+  let t = at;
+  for (let i = 0; i < notes.length; i++) {
+    const [f1, f2, dur] = notes[i];
+    tone(f1, f2, dur, { type: 'sawtooth', gain: 0.08, at: t });
+    tone(f1 * 0.5, f2 * 0.5, dur, { type: 'triangle', gain: 0.12, at: t });
+    t += dur + 0.04;
+  }
+  noise(0.45, { type: 'bandpass', f: 1400, f2: 450, q: 2, gain: 0.06, at: at + 0.95 }); // 김빠지는 푸쉬익
+}
+

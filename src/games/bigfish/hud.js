@@ -3,7 +3,7 @@
 //  2막 줄 풀림 = 시작 원 ~ 점선 끝 원 사이 보라 띠(혼자 낚시 발라드 긴 원과 같은 그림) · 💤 쉬는 중
 //  가운데 위: 수심계(300m → 200 → 100 → 수면) · 막·빠르기 · 곡 남은 시간
 import { TUNE, at } from './tune.js';
-import { REWARDS, depthLabel } from './game.js';
+import { ACT_CHAPTERS, REWARDS, depthLabel } from './game.js';
 import { drawBaseRing, drawBurst, drawHoldBand, drawNoteRing, glass, heatColor, mix, outText, rr } from '../fishing/ring.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -219,10 +219,11 @@ function drawVote(g, W, H, G, lw, u, cx) {
   } else if (G.mode === 'roulette' && !V.decided) outText(g, '🎰 뚜루루루…', W / 2, H * 0.42, 34 * u, '#ffe27a', 6);
 }
 
-// 🎬 이어지는 장면 (2f): 한 화면 — 위 큰 글씨 · 위아래 영화 띠 · 처음·끝 하얗게 번짐(칸 화면과 부드럽게 이어지게) · '누르면 건너뛰기'
+// 🎬 이어지는 장면 (2f + 1단계 영화 연출): 한 화면 — 위 큰 글씨 · 위아래 영화 띠 · 처음·끝 하얗게 번짐 · '클릭/스페이스로 건너뛰기'
 const CINE_TXT = {
   out: [[0, '⛵ 출항!', '선착장을 떠나 깊은 바다로'], [2.2, '🌊 초대어를 찾아서…', '']],
-  home: [[0, '🏠 선착장으로 돌아가요', ''], [2.4, '🎉 무사히 도착!', '']],
+  encounter: [[1.08, '제 1 막 · 심해의 그림자', '세 낚싯줄이 동시에 묵직해졌다…']],
+  fail: [[0.65, '“…놓쳤다.”', '바다는 아무 일도 없었다는 듯 고요했다']],
 };
 // 🎬 위아래 검은 띠 높이(px): 화면을 ratio:9 극장 화면처럼 (사용자 12/7) — 이미 그보다 넓은 화면은 얇게(6%), 세로 휴대폰은 20%까지만
 export function cineBarH(W, H, ratio) {
@@ -231,29 +232,54 @@ export function cineBarH(W, H, ratio) {
 }
 function drawCine(g, W, H, G) {
   const C = G.cine, t = performance.now() / 1000 - C.t0, u = Math.min(W, H * 1.4) / 900;
-  const film = C.kind !== 'photo' && TUNE.cineBar; // 출항·귀항·더 깊이 = 진짜 검은 띠가 스르륵 (📸 사진은 예전 얇은 띠 — 아래 포즈 단추)
-  const slide = film ? Math.min(1, t / 0.6, Math.max(0, (C.dur - t) / 0.5)) : Math.min(1, t / 0.4, (C.dur - t) / 0.4 + 0.3);
-  const bar = cineBarH(W, H, film ? TUNE.cineBar : 0) * (film ? 1 - (1 - slide) ** 3 : slide);
+  const film = C.kind !== 'photo' && TUNE.cineBar; // 출항·조우·귀항·더 깊이·실패 = 진짜 검은 띠가 스르륵 (📸 사진은 예전 얇은 띠 — 아래 포즈 단추)
+  const splitK = C.kind === 'encounter' ? clamp((t - (C.dur - 0.55)) / 0.55, 0, 1) : 0;
+  const slide = C.kind === 'encounter'
+    ? Math.min(1, t / 0.35, 1 - splitK)
+    : film ? Math.min(1, t / 0.6, Math.max(0, (C.dur - t) / 0.5)) : Math.min(1, t / 0.4, (C.dur - t) / 0.4 + 0.3);
+  const bar = cineBarH(W, H, film ? TUNE.cineBar : 0) * (film ? 1 - (1 - Math.max(0, slide)) ** 3 : Math.max(0, slide));
+  // 🐋 조우 컷 끝 0.55초: 검은 띠가 걷히며 1화면이 스르륵 3칸으로 분할!
+  if (splitK > 0) {
+    const lw = W / 3, e = splitK * splitK * (3 - 2 * splitK);
+    g.save();
+    g.fillStyle = `rgba(255,255,255,${0.75 * e})`;
+    const hh = H * e;
+    for (let i = 1; i < 3; i++) g.fillRect(Math.round(lw * i) - 2, (H - hh) / 2, 4, hh);
+    g.globalAlpha = e;
+    g.lineWidth = 5; g.strokeStyle = '#FF8A1F'; rr(g, lw * G.me + 5, 5, lw - 10, H - 10, 16); g.stroke();
+    g.restore();
+  }
   g.fillStyle = film ? '#000' : 'rgba(8,16,30,.85)'; g.fillRect(0, 0, W, bar); g.fillRect(0, H - bar, W, bar);
   let lines = CINE_TXT[C.kind];
+  if (C.kind === 'home') {
+    lines = G.R?.caught
+      ? [[0, '그리고… 전설은 돌아왔다', ''], [2.4, '🎉 무사히 도착!', '선착장이 술렁이기 시작했다']]
+      : [[0, '…빈 배로 돌아왔다', '선착장으로 돌아가요'], [2.4, '다음엔 꼭 잡자…', '']];
+  }
   if (C.kind === 'photo') { // 📸 선착장으로 → 포즈 고르기(남은 초) → 하나·둘·찰칵
     const P = C.ph, X = G.PH;
     lines = [[0, '📸 다 같이 기념사진!', '선착장에 내려서 찰칵']];
     if (P.tp == null && t >= X.hop) lines.push([X.hop, '포즈를 골라요!', `${Math.max(1, Math.ceil(X.hop + X.pick - t))}초 · 아래에서 골라요`]);
     if (P.tp != null) lines.push([P.tp, '하나…', ''], [P.tp + X.snap * 0.4, '둘…', ''], [P.tp + X.snap, '찰칵!', '']);
   }
-  if (C.kind === 'deeper') lines = [[0, '🐟 고마워, 잘 가!', '잡은 물고기는 바다로 — 보상은 그대로 걸고'], [2.6, `🌊 더 깊은 바다로… ${C.next + 1}막`, `${REWARDS[C.next]}을 찾아서`]];
-  const cur = lines.filter((l) => t >= l[0]).pop();
-  if (cur) {
-    const k = Math.min(1, (t - cur[0]) / 0.35), y = Math.max(H * 0.2, bar + 50 * u) + (1 - k) * 20 * u; // 띠가 두꺼워도 글씨는 띠 아래
-    g.globalAlpha = k;
-    outText(g, cur[1], W / 2, y, 58 * u, '#ffffff', 8 * u);
-    if (cur[2]) outText(g, cur[2], W / 2, y + 52 * u, 24 * u, '#cfe8ff', 5 * u);
+  if (C.kind === 'deeper') lines = [[0, '🐟 고마워, 잘 가!', '잡은 물고기는 바다로 — 보상은 그대로 걸고'], [2.6, ACT_CHAPTERS[C.next] || `🌊 더 깊은 바다로… ${C.next + 1}막`, `${REWARDS[C.next]}을 찾아서`]];
+  const cur = (lines || []).filter((l) => t >= l[0]).pop();
+  if (cur && splitK < 0.7) {
+    const k = Math.min(1, (t - cur[0]) / 0.35), fadeOut = splitK > 0 ? 1 - splitK / 0.7 : 1;
+    const y = C.kind === 'fail' ? H * 0.48 : Math.max(H * 0.2, bar + 50 * u) + (1 - k) * 20 * u; // 띠가 두꺼워도 글씨는 띠 아래
+    g.globalAlpha = k * fadeOut;
+    outText(g, cur[1], W / 2, y, (C.kind === 'fail' ? 62 : 54) * u, C.kind === 'encounter' ? '#fff3c4' : '#ffffff', 8 * u);
+    if (cur[2]) outText(g, cur[2], W / 2, y + 52 * u, 24 * u, C.kind === 'fail' ? '#d8e0ec' : '#cfe8ff', 5 * u);
     g.globalAlpha = 1;
   }
-  g.font = UI(600, 14 * u); g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(255,255,255,.7)';
-  g.fillText('화면을 누르면 건너뛰기 ▶▶', W - 20 * u, H - bar / 2);
-  let fade = Math.max(0, 1 - t / 0.35, 1 - (C.dur - t) / 0.35);
+  if (bar > 12) {
+    g.font = UI(600, 14 * u); g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(255,255,255,.72)';
+    const skipNote = G.net && G.humans.length > 1 && C.skips?.size ? ` (${C.skips.size}/${G.humans.length})` : '';
+    g.fillText(`클릭 / 스페이스로 건너뛰기 ▶▶${skipNote}`, W - 20 * u, H - bar / 2);
+  }
+  let fade = C.kind === 'encounter'
+    ? Math.max(0, 1 - t / 0.28) // 조우 컷 끝은 분할로 자연스럽게 이어짐 (하얀 번쩍 없음)
+    : Math.max(0, 1 - t / 0.35, 1 - (C.dur - t) / 0.35);
   if (C.kind === 'photo' && C.ph.snapT != null) fade = Math.max(fade, 1 - (t - C.ph.snapT) / 0.45); // 📸 찰칵 번쩍
   if (fade > 0) { g.fillStyle = `rgba(240,248,255,${fade * 0.9})`; g.fillRect(0, 0, W, H); }
 }

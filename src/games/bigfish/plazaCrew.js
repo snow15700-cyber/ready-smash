@@ -35,10 +35,11 @@ blockEl.firstChild.style.cssText = "position:absolute;left:50%;top:18px;transfor
 for (const ev of ['pointerdown', 'pointerup', 'click', 'contextmenu', 'wheel']) blockEl.addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); }, { passive: false });
 document.body.appendChild(blockEl);
 function block(on, s) { blockEl.style.display = on ? 'block' : 'none'; if (on) blockEl.firstChild.textContent = BLOCK_TXT[s] || BLOCK_TXT.wait; }
-let amHost = false, outCrew = [], sceneLeft = 6; // 내가 선장인지 · 같이 나간 선원 id (맨 앞 = 선장)
-let film = null; // 🎬 광장 출항·귀항 장면 동안 위아래 검은 띠 (사용자 12/7, 대어잡이 화면 hud.js cineBarH와 같은 높이)
+let amHost = false, outCrew = [], sceneLeft = 6, homeFish = null; // 내가 선장인지 · 같이 나간 선원 id (맨 앞 = 선장) · 귀항 시 잡은 물고기
+let film = null, creditEl = null, creditKey = ''; // 🎬 광장 출항·귀항 장면 동안 위아래 검은 띠 + 영화 자막 (1단계)
 // on = 띠 보이기 / 걷기 · ratio = 21(21:9) · 16(16:9) · 0(얇게)
 function filmBars(on, ratio = 21) {
+  if (!on) filmCredit(null);
   if (!film && !on) return;
   if (!film) {
     film = [0, 1].map((i) => { const d = document.createElement('div'); d.style.cssText = `position:fixed;left:0;right:0;${i ? 'bottom' : 'top'}:0;height:0;z-index:198;background:#000;pointer-events:none;transition:height .6s cubic-bezier(.2,.8,.3,1)`; document.body.append(d); return d; });
@@ -48,6 +49,36 @@ function filmBars(on, ratio = 21) {
   const h = !on ? 0 : !ratio ? H * 0.09 : Math.max(H * 0.06, Math.min(H * 0.2, (H - W * 9 / ratio) / 2));
   for (const d of film) d.style.height = h + 'px';
   if (!on) { const f = film; film = null; setTimeout(() => f.forEach((d) => d.remove()), 700); }
+}
+// 🎬 영화 오프닝 크레딧 · 귀항 반전 자막 (1단계): 진지한 블록버스터 자막
+function crewNames() {
+  const my = plazaApi.myId?.(), ppl = plazaApi.people?.();
+  const ids = (outCrew.length ? outCrew : seaCrew()).filter(Boolean);
+  const nameOf = (id) => (id === my ? myNick() : ppl?.get(id)?.nick) || '선원';
+  const names = ids.length ? ids.map(nameOf) : [myNick() || '선원'];
+  return { names, cap: names[0] || myNick() || '선장' };
+}
+function filmCredit(label, main, big = false, serif = false) {
+  if (!main) {
+    creditKey = '';
+    if (creditEl) { const e = creditEl; creditEl = null; e.style.opacity = '0'; setTimeout(() => e.remove(), 450); }
+    return;
+  }
+  const key = `${label}|${main}|${big}|${serif}`;
+  if (key === creditKey) return;
+  creditKey = key;
+  if (!creditEl) {
+    creditEl = document.createElement('div');
+    creditEl.id = 'bf-credit';
+    creditEl.style.cssText = 'position:fixed;left:50%;bottom:calc(min(20vh,max(6vh,(100vh - 100vw*9/21)/2)) + 26px);transform:translateX(-50%);z-index:199;pointer-events:none;text-align:center;color:#fff;width:min(92vw,760px);opacity:0;transition:opacity .45s ease;text-shadow:0 3px 18px rgba(0,0,0,.78),0 1px 4px rgba(0,0,0,.9)';
+    document.body.append(creditEl);
+  }
+  creditEl.style.opacity = '0';
+  const font = serif ? "'Noto Serif KR', Georgia, 'Pretendard Variable', serif" : big ? "Jua, 'Pretendard Variable', system-ui, sans-serif" : "var(--font-ui,'Pretendard Variable',system-ui,sans-serif)";
+  creditEl.innerHTML = (label ? `<div style="font:700 13px var(--font-ui,'Pretendard Variable',system-ui,sans-serif);letter-spacing:6px;color:rgba(255,224,140,.92);margin-bottom:6px">${esc(label)}</div>` : '')
+    + `<div style="font:${big ? '400 clamp(32px,5.6vw,60px)' : serif ? '700 clamp(22px,3.6vw,38px)' : '800 clamp(22px,3.6vw,40px)'}/1.25 ${font};letter-spacing:${big ? '2px' : '3px'};color:${big ? '#fff8df' : '#ffffff'}">${esc(main)}</div>`;
+  creditEl.getBoundingClientRect();
+  creditEl.style.opacity = '1';
 }
 let riders = null; // 다른 사람 화면: 지금 오가는 배에 탄 선원 { kind 'out'|'home', ids }
 const TRIP_GUESS = 3 * 60e3; // 표지판 '약 N분 뒤' — 한 판 약 3분으로 어림 (Claude 제안)
@@ -313,7 +344,12 @@ function boatCam(now, dt) {
   cv.set(...sh.pos); lv.set(...sh.look);
   if (sh.cut !== camS.cut) { // 새 컷: 바로
     camS.cut = sh.cut; camS.pos.copy(cv); camS.look.copy(lv);
-    if (sh.cut === 'o1' || sh.cut === 'h2') for (const id of (sh.cut === 'h2' ? seaCrew() : outCrew)) v.emote?.(id, 'hello'); // 👋 선원들 손 흔들기
+    if (sh.cut === 'o1' || (sh.cut === 'h2' && !homeFish)) for (const id of (sh.cut === 'h2' ? seaCrew() : outCrew)) v.emote?.(id, 'hello'); // 👋 선원들 손 흔들기 (물고기에 깔려 귀항할 땐 납작!)
+    const { names, cap } = crewNames();
+    if (sh.cut === 'o1') filmCredit('주 연', names.join(' · '));
+    else if (sh.cut === 'o2') filmCredit('선 장', cap);
+    else if (sh.cut === 'o3') filmCredit('', '🐋 다 같이 대어잡이', true);
+    else if (sh.cut === 'h1' || sh.cut === 'h2') filmCredit('', homeFish ? '그리고… 전설은 돌아왔다' : '…빈 배로 돌아왔다', false, true);
   } else {
     const k = 1 - Math.exp(-dt * sh.follow);
     if (!sh.fix) camS.pos.lerp(cv, k); else camS.pos.copy(cv);
@@ -326,6 +362,7 @@ function boatCam(now, dt) {
 function camOff() {
   const v = plazaApi.view, cam = world.camera;
   camS.on = false; camS.cut = '';
+  filmCredit(null);
   v.setCamOff(false);
   v.blendFrom(cam.position.clone(), root2w(camS.look), cam.fov, 0.8);
 }
@@ -333,10 +370,11 @@ const root2w = (p) => plazaApi.view.root.localToWorld(p.clone());
 function closeCover(msg) {
   if (!cover) return;
   const c = cover, w = white, wasOut = me.o !== 0 || !rejoining;
-  cover = white = frameEl = null; scene = null;
+  cover = white = frameEl = null; scene = null; homeFish = null;
   rejoining = false; rejoinInfo = null; curVoyage = null;
   document.body.classList.remove('cover-on', 'bf-on');
   c.style.opacity = '0'; w.style.opacity = '0'; filmBars(false);
+  for (const [, f] of plazaApi.view?.figs || []) if (f.c.group.scale.y !== 1) f.c.group.scale.set(1, 1, 1);
   setTimeout(() => { c.remove(); w.remove(); }, 600);
   plazaApi.view?.setInput?.(true);
   block(false);
@@ -375,6 +413,7 @@ function onFrame(d) {
   const ratio = [0, 16, 21].includes(d.bar) ? d.bar : 21;
   if (d.s === 'out' || d.s === 'home') filmBars(true, ratio);
   if (d.s === 'out') { // 광장에서 배가 떠남 → 끝나기 조금 전에 하얗게
+    homeFish = null;
     showGame(false);
     if (amHost) plazaApi.send?.({ k: 'bf', a: 'out', crew: outCrew, left: Math.round(left * 10) / 10 }); // ③ 다른 사람 화면에도 배가 떠남 (상태보다 먼저)
     if (me.o === 1) { me.o = 2; me.d = srvNow(); plazaApi.sendInfo?.(); }
@@ -384,6 +423,7 @@ function onFrame(d) {
     curVoyage = null; plazaVoyage.clear();
     flash(true);
     const fish = BIG_FISH.some((f) => f.id === d.fish) ? d.fish : null;
+    homeFish = fish;
     // ③ 다른 사람 화면에도 배가 들어옴 — 지금 바다에 있는 선원 중 맨 앞 한 명만 알림 (새로고침해 다시 탄 선원 포함)
     const live = seaCrew();
     if (live[0] === plazaApi.myId?.()) plazaApi.send?.({ k: 'bf', a: 'home', crew: live, fish, cm: fish && Number.isInteger(d.cm) ? d.cm : null });
@@ -394,6 +434,7 @@ function onFrame(d) {
       setTimeout(() => scene === 'home' && flash(true), (left - 0.8 - 1.1) * 1000);
     }, 800);
   } else { // 대어잡이 화면 (막·투표·사진·결과)
+    homeFish = null;
     if (prev === 'wait') flash(true);
     setTimeout(() => { if (scene === d.s) { showGame(true); flash(false); filmBars(false); } }, prev === 'out' || prev === 'home' || prev === 'wait' ? 500 : 0);
   }
@@ -422,11 +463,14 @@ function frame(now, p, walking) {
   autoDepart(list);
   const figs = plazaApi.view?.figs; if (!figs) return;
   const my = plazaApi.myId?.();
+  const squashed = scene === 'home' && !!homeFish;
   const put = (id, s) => {
     const f = figs.get(id), at = seatAt(s); if (!f || !at) return;
     f.c.group.position.set(at.x, at.y, at.z);
     f.c.group.rotation.y = f.yaw = at.yaw;
     f.c.group.visible = at.shown;
+    if (squashed) f.c.group.scale.set(1.28, 0.44, 1.28);
+    else if (f.c.group.scale.y !== 1) f.c.group.scale.set(1, 1, 1);
   };
   for (const c of list) put(c.id, c.s);
   const ppl = plazaApi.people?.() || new Map();

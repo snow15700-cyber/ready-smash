@@ -380,7 +380,14 @@ renderer.setAnimationLoop((ms) => {
   if (G.mode === 'result' && $('result').classList.contains('hide')) showResult();
   syncVote(); syncSkip(); syncPose(); G.plazaTick?.();
   const live = G.mode === 'play' && G.R && !G.R.done;
-  world.update(dt, { depth: G.R ? (G.R.depth * 3) / G.R.need : 0, pulse: G.R?.pulse ?? 0, accent: G.R?.accent, hype: G.R?.hypeV ?? 0, mist: G.R?.fogV ?? 0, beat: live ? G.R.lastBeat : null });
+  const actTheme = G.mode === 'cine' && G.cine?.kind === 'out' ? (G.run?.from ?? 0) : (G.R?.a ?? 0);
+  // 💥 실패(줄 끊김) 컷: 천천히 저채도/흑백으로 (어둡게 하지 않고 채도만 빼기!)
+  if (G.mode === 'cine' && G.cine?.kind === 'fail') {
+    const ft = Math.max(0, performance.now() / 1000 - G.cine.t0);
+    const sat = Math.max(0.08, 1 - Math.min(1, Math.max(0, (ft - 0.35) / 1.35)) * 0.92);
+    canvas.style.filter = `saturate(${sat.toFixed(2)})`;
+  } else if (canvas.style.filter) canvas.style.filter = '';
+  world.update(dt, { act: actTheme, depth: G.R ? (G.R.depth * 3) / G.R.need : 0, pulse: G.R?.pulse ?? 0, accent: G.R?.accent, hype: G.R?.hypeV ?? 0, mist: G.R?.fogV ?? 0, beat: live ? G.R.lastBeat : null });
   world.render(innerWidth, innerHeight);
   drawHud(hg, innerWidth, innerHeight, G, world);
 });
