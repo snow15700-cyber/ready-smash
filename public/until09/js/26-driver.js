@@ -6,7 +6,7 @@ const Driver = (() => {
     const top = t => CAR_SPECS[t].cy + CAR_SPECS[t].bh / 2;
     const SEAT = {
         roadster: { x: -0.45, z: 0.72, y: top('roadster') - 0.05, roof: top('roadster') + 1.15 },
-        santafe:  { x: -0.5,  z: -0.2, y: top('santafe') - 0.05, roof: top('santafe') + 0.95 },
+        santafe:  { x: -0.5,  z: -0.2, y: top('santafe') - 0.05, roof: top('santafe') + 0.81 },
         pony:     { x: -0.42, z: 0.25, y: top('pony') - 0.05, roof: top('pony') + 0.8 },
         sonata:   { x: -0.42, z: 0.15, y: top('sonata') - 0.05, roof: top('sonata') + 0.5 },
         grandeur: { x: -0.45, z: -0.1, y: top('grandeur') - 0.05, roof: top('grandeur') + 0.66 }

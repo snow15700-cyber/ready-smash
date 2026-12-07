@@ -10,8 +10,8 @@ const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const lobbyLookAt = new THREE.Vector3(0, 1.3, 0);   // 로비 카메라가 마지막으로 보던 곳 (출발 연출 시작점)
 const SHOTS = [
     { dur: 7, pose(p) { const a = -0.55 + p * 0.5, r = 8.2; return [V3(Math.sin(a) * r, 2.1 + p * 0.4, -Math.cos(a) * r), V3(0, 1.3, 0)]; } },          // 앞쪽 3/4 로우앵글
-    { dur: 6, pose(p) { const m = PetKit.mountPoint(), y = m.y + 0.55, a = -0.5 + p * 0.6, r = 3.0;                                                          // 반려동물 클로즈업 (뒤쪽 위)
-        return [V3(Math.sin(a) * r + 0.4, y + 0.7, m.z + Math.cos(a) * r), V3(0, y, m.z)]; } },
+    { dur: 6, pose(p) { const m = PetKit.mountPoint(), mx = m.x || 0, y = m.y + 0.55, a = -0.5 + p * 0.6, r = 3.0;                                            // 반려동물 클로즈업 (뒤쪽 위)
+        return [V3(mx + Math.sin(a) * r + 0.4, y + 0.7, m.z + Math.cos(a) * r), V3(mx, y, m.z)]; } },
     { dur: 7, pose(p) { return [V3(7.2, 1.4, 2.6 - p * 5.2), V3(0, 1.1, 0.8 - p * 1.6)]; } },                                                                // 옆에서 나란히
     { dur: 6, pose(p) { const a = 0.35 - p * 0.7; return [V3(Math.sin(a) * 10, 6.5 - p * 1.2, 9.5), V3(0, 0.8, -6)]; } }                                    // 뒤쪽 하이앵글
 ];
@@ -67,7 +67,7 @@ function updateLobby(dt) {
     const pet = PetKit.current;
     if (pet) {
         const m = PetKit.mountPoint();
-        const want = Math.atan2(pos.x, pos.z - m.z) - (pet.def.faceSign > 0 ? 0 : Math.PI);
+        const want = Math.atan2(pos.x - (m.x || 0), pos.z - m.z) - (pet.def.faceSign > 0 ? 0 : Math.PI);
         const cyc = ((lobbyT - glanceT0) % 9 + 9) % 9;
         const g = easeIO(clamp01((cyc - 6) / 0.6)) * (1 - easeIO(clamp01((cyc - 8.1) / 0.6)));
         const target = Math.atan2(Math.sin(want), Math.cos(want)) * g;
