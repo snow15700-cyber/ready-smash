@@ -270,6 +270,7 @@ function plazaBack() { online.leave(); G.net = null; toPlaza({ ev: 'back' }); }
 if (PLAZA) {
   G.plaza = true;
   G.CINE.home = 14; // 광장에서 배가 들어오는 시간 (항구 앞바다부터 + 4초 돌아 묶임, plazaCrew.js)
+  G.CINE.out = 8; // 광장에서 배가 떠나는 장면 (+ 3초 카운트) — 🎬 카메라가 배 뒤 → 등대 옆 → 수평선까지 보도록 4.4초에서 늘림 (사용자 B안 12/7)
   for (const id of ['start', 'fame', 'gear']) $(id).style.display = 'none';
   const code = params.get('room') || '', n = Math.min(3, Math.max(2, +params.get('n') || 2)), t0 = performance.now();
   const abort = (why) => { online.leave(); toPlaza({ ev: 'abort', why }); };
