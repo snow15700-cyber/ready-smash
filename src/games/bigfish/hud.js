@@ -211,14 +211,14 @@ export function drawHud(g, W, H, G, world) {
   for (const m of G.msgs) {
     const x = m.lane < 0 ? W / 2 : cx(m.lane), k = m.t / m.life;
     const pop = k < 0.12 ? 0.6 + (k / 0.12) * 0.5 : k < 0.22 ? 1.1 - (k - 0.12) : 1;
-    g.save(); g.globalAlpha = k > 0.65 ? 1 - (k - 0.65) / 0.35 : 1; g.translate(x, H * (m.y + (m.lane >= 0 && m.y > 0.25 && m.y < 0.6 ? TUNE.ringY - 0.6 : 0)) - k * m.rise); // 칸 글자는 원·찌를 따라 내려감 (머리 위 이름표와 안 겹치게) g.scale(pop, pop);
+    g.save(); g.globalAlpha = k > 0.65 ? 1 - (k - 0.65) / 0.35 : 1; g.translate(x, H * (m.y + (m.lane >= 0 && m.y > 0.25 && m.y < 0.6 ? TUNE.ringY - 0.6 : 0)) - k * m.rise); g.scale(pop, pop); // 칸 글자는 원·찌를 따라 내려감 (머리 위 이름표와 안 겹치게)
     outText(g, m.txt, 0, 0, m.size * u, m.color, Math.max(4, m.size * u * 0.16));
     g.restore();
   }
   // 🎬 2단계 '!' 4박 집중 모드: 위아래 검은 영화 띠 살짝 좁혀 들어옴 · 한 방 Perfect 순간 확 열리며 번쩍 (수심계·원은 안 가림)
   if (R.focusV > 0.01) {
-    const fb = Math.min(H * 0.056, 44) * R.focusV;
-    g.fillStyle = `rgba(0,0,0,${0.86 * R.focusV})`;
+    const fb = Math.min(H * 0.075, 58) * R.focusV;
+    g.fillStyle = `rgba(0,0,0,${0.88 * R.focusV})`;
     g.fillRect(0, 0, W, fb); g.fillRect(0, H - fb, W, fb);
   }
   if (R.focusOpen > 0.01) {
@@ -335,10 +335,10 @@ function drawCine(g, W, H, G) {
   const cur = (lines || []).filter((l) => t >= l[0]).pop();
   if (cur && splitK < 0.7) {
     const k = Math.min(1, (t - cur[0]) / 0.35), fadeOut = splitK > 0 ? 1 - splitK / 0.7 : 1;
-    const y = C.kind === 'fail' ? H * 0.48 : Math.max(H * 0.2, bar + 50 * u) + (1 - k) * 20 * u; // 띠가 두꺼워도 글씨는 띠 아래
+    const y = C.kind === 'fail' ? H * 0.48 : C.kind === 'encounter' ? bar + 42 * u + (1 - k) * 16 * u : Math.max(H * 0.2, bar + 50 * u) + (1 - k) * 20 * u; // 띠가 두꺼워도 글씨는 띠 아래
     g.globalAlpha = k * fadeOut;
     outText(g, cur[1], W / 2, y, (C.kind === 'fail' ? 62 : 54) * u, C.kind === 'encounter' ? '#fff3c4' : '#ffffff', 8 * u);
-    if (cur[2]) outText(g, cur[2], W / 2, y + 52 * u, 24 * u, C.kind === 'fail' ? '#d8e0ec' : '#cfe8ff', 5 * u);
+    if (cur[2]) outText(g, cur[2], W / 2, y + (C.kind === 'encounter' ? 46 : 52) * u, 24 * u, C.kind === 'fail' ? '#d8e0ec' : '#cfe8ff', 5 * u);
     g.globalAlpha = 1;
   }
   if (bar > 12) {

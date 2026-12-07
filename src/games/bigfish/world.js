@@ -355,7 +355,8 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
     // 한 방 성공 (2c, 대원칙 3 '준비 → 멈춤 → 돌아오기'): '!' 4박 동안 그 칸 찌 둘레에 거품이 점점(brew) → 쾅 솟구침(game.js가 잠깐 멈춤) → 풍덩
     //  마지막 한 방 = 🎬 2단계 풀스크린 슬로우모션 솟구침 → 배 한가운데로 철퍼덕 (세 사람 단체 납작)
     if (F.jump) {
-      const J = F.jump; J.t += dt;
+      const J = F.jump;
+      J.t = J.last && J.t0 != null ? Math.max(0, performance.now() / 1000 - J.t0) : J.t + dt;
       const kk = Math.min(1, J.t / J.dur), wy = waterY(J.x, JZ, t);
       fish.visible = true;
       if (!J.last) {
@@ -382,7 +383,7 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
     }
     for (const L of lanes) if (!F.land || F.rel) L.squash = Math.max(0, L.squash - dt * 4);
     if (finalCam && !cine) { // 🎬 마지막 한 방 풀스크린 카메라: 솟구치는 대어를 우러러보다 배 한가운데 철퍼덕으로 따라감
-      finalCam.t += dt; finalCam.shake = Math.max(0, finalCam.shake - dt * 2.1);
+      finalCam.t = performance.now() / 1000 - finalCam.t0; finalCam.shake = Math.max(0, finalCam.shake - dt * 2.1);
       const sh = finalCam.shake * 0.36;
       const ly = F.jump ? Math.max(1.2, Math.min(4.6, fish.position.y * 0.72)) : 1.35;
       const lx = F.jump ? fish.position.x * 0.35 : 0;
@@ -639,9 +640,10 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
     wobble(i) { const L = lanes[i]; L.wob = 1; L.shake = 8; splash.burst(L.x + 0.9, waterY(L.x, BOW_Z + 1, t), BOW_Z + 1.3, 22, 1.3); },
     // last = 마지막 한 방: 🎬 2단계 풀스크린 슬로우모션 솟구침 → 길이 len(m, TUNE.splatLen)으로 커져 배 한가운데에 철퍼덕
     jump(i, last = false, len = 6) {
+      const now = performance.now() / 1000;
       F.brew = null; F.land = null; F.rel = null;
-      F.jump = { x: LANE_X[i], lane: i, last, t: 0, dur: last ? 1.65 : 1.1, h: last ? 4.9 : 2.1, down: false };
-      if (last) finalCam = { t: 0, lane: i, shake: 0 };
+      F.jump = { x: LANE_X[i], lane: i, last, t: 0, t0: last ? now + 0.12 : null, dur: last ? 1.55 : 1.1, h: last ? 4.9 : 2.1, down: false };
+      if (last) finalCam = { t0: now, t: 0, lane: i, shake: 0 };
       fish.scale.setScalar(last ? len / Math.max(fish.userData.len0, fish.userData.h0 * 0.8) : fish.userData.size * 0.8);
       splash.burst(LANE_X[i] - 0.9, waterY(LANE_X[i], JZ, t), JZ, last ? 50 : 30, last ? 3 : 2);
     },
@@ -680,11 +682,13 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
     cine(kind, dur = 4, info = {}) {
       finalCam = null;
       if (!kind) {
-        if (cine?.kind === 'photo') for (const L of lanes) { L.emo?.play?.clear(); L.emo = null; L.ch.group.scale.set(1, 1, 1); L.ch.body.rotation.set(0, 0, 0); L.rod.root.visible = true; L.ch.hands.release(); L.rod.grip(L.ch.hands); L.ch.setTag(tags.n[L.i], L.i === me, tags.t[L.i] || ''); } // 📸 끝: 낚싯대 다시 쥠 · 이름표 다시
+        if (cine?.kind === 'photo') for (const L of lanes) { L.emo?.play?.clear(); L.emo = null; L.ch.group.scale.set(1, 1, 1); L.ch.body.rotation.set(0, 0, 0); L.rod.root.visible = true; L.ch.hands.release(); L.rod.grip(L.ch.hands); } // 📸 끝: 낚싯대 다시 쥠
+        if (cine?.kind === 'photo' || cine?.kind === 'encounter' || cine?.kind === 'fail') for (const L of lanes) L.ch.setTag(tags.n[L.i], L.i === me, tags.t[L.i] || ''); // 이름표 다시
         for (const L of lanes) { L.line.line.visible = true; L.bob.visible = true; L.tug = 0; L.dip = 0; } cine = null; dock.visible = false; for (const B of buoys) B.b.visible = false; if (F.rel) { F.rel = null; F.land = null; fish.visible = false; } return; }
       cine = { kind, t: 0, t0: performance.now() / 1000, dur, ...info }; travel = travelAt(cine);
       if (kind === 'out') { F.land = null; F.jump = null; F.rel = null; fish.visible = false; for (const L of lanes) { L.squash = 0; L.fail = null; } }
-      if (kind === 'encounter') { F.land = null; F.jump = null; F.rel = null; fish.visible = false; for (const L of lanes) { L.squash = 0; L.fail = null; L.tug = 0; L.dip = 0; } }
+      if (kind === 'encounter') { F.land = null; F.jump = null; F.rel = null; fish.visible = false; for (const L of lanes) { L.squash = 0; L.fail = null; L.tug = 0; L.dip = 0; L.ch.setTag(null); } }
+      if (kind === 'fail') { for (const L of lanes) L.ch.setTag(null); }
       if (kind === 'deeper' && F.land) F.rel = { splashed: false };
       if (kind === 'photo') for (const L of lanes) { L.rod.ungrip(L.ch.hands); L.rod.root.visible = false; L.ch.setTag(null); L.emo = null; } // 📸 낚싯대 내려놓고 빈손으로 · 사진엔 이름표 없이
     },

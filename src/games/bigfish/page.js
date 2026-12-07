@@ -421,9 +421,9 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ── 그리기 루프
-let last = performance.now();
+let last = 0;
 renderer.setAnimationLoop((ms) => {
-  const rdt = Math.min(0.05, (ms - last) / 1000); last = ms;
+  const rdt = last ? Math.max(0, Math.min(0.05, (ms - last) / 1000)) : 0; last = ms;
   const dt = G.frame(rdt);
   if (G.mode === 'result' && $('result').classList.contains('hide')) showResult();
   syncVote(); syncSkip(); syncPose(); G.plazaTick?.();
@@ -432,7 +432,7 @@ renderer.setAnimationLoop((ms) => {
   // 💥 실패(줄 끊김) 컷: 천천히 저채도/흑백으로 (어둡게 하지 않고 채도만 빼기!)
   if (G.mode === 'cine' && G.cine?.kind === 'fail') {
     const ft = Math.max(0, performance.now() / 1000 - G.cine.t0);
-    const sat = Math.max(0.08, 1 - Math.min(1, Math.max(0, (ft - 0.35) / 1.35)) * 0.92);
+    const sat = Math.max(0.08, 1 - Math.min(1, Math.max(0, (ft - 0.2) / 1.15)) * 0.92);
     canvas.style.filter = `saturate(${sat.toFixed(2)})`;
   } else if (canvas.style.filter) canvas.style.filter = '';
   world.update(dt, { act: actTheme, focusLane: live ? (G.R.focusLane ?? -1) : -1, depth: G.R ? (G.R.depth * 3) / G.R.need : 0, pulse: G.R?.pulse ?? 0, accent: G.R?.accent, hype: G.R?.hypeV ?? 0, mist: G.R?.fogV ?? 0, beat: live ? G.R.lastBeat : null });

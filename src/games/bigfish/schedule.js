@@ -57,8 +57,8 @@ const lanesOf = (opt) => opt.lanes || 3;
 // 순서표 만들기 (조금씩): step() = 다음 원 하나(또는 '!'·반격·릴레이·영차 묶음) · until(박) = 그 박까지 · bonus(x) = 다음 '!'까지 남은 당김을 x만큼 줄임
 // 게임은 지금 박 + 몇 박 앞까지만 만들어 두고(game.js), 판정이 나올 때마다 bonus → 잘하는 팀은 '!'가 빨리 옴. 같은 씨앗 + 같은 판정이면 같은 표.
 // 판정 점수가 '!' 순서에 들어가는 늦춤(박) — 남의 판정이 네트워크로 오는 동안 기다림 (만드는 앞섬 6박 + 여유 2박)
-// 12박 = 게임이 미리 만들어 두는 박(지금 + 6~7박)보다 5박쯤 뒤 → 남의 판정이 2초 넘게 늦지 않으면 모든 PC가 같은 박에 넣음 (12/5 8 → 12)
-export const BONUS_LAG = 12;
+// 16박 = 게임이 미리 만들어 두는 박(지금 + 6~7박)보다 9박쯤 뒤 → 남의 판정·협동 보너스가 4초쯤 늦어도 모든 PC가 같은 박에 넣음
+export const BONUS_LAG = 16;
 export function scheduler(seed, tune, { act = 0, lanes = 3, humans = [1] } = {}) {
   const at = (k) => (Array.isArray(tune[k]) ? tune[k][Math.min(act, tune[k].length - 1)] : tune[k]);
   const rnd = rng(actSeed(seed, act));

@@ -42,8 +42,8 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
   const send = (m) => G.net?.send(m);
   const shared = (t) => (G.net ? G.net.shared(t) : t); // 내 시계 → 함께 쓰는 시계
   const humansG = () => G.humans.map(G.toG);
-  const say = (lane, txt, o = {}) => (o.tag && (G.msgs = G.msgs.filter((m) => m.tag !== o.tag)), G.msgs.push({ tag: o.tag, lane, txt, t: 0, life: o.life ?? 0.7, size: o.size ?? 30, color: o.color ?? '#fff', y: o.y ?? 0.34, rise: o.rise ?? 24 }));
-  const bubble = (lane, txt, col = '#ffffff', life = 1.6) => { if (!G.R) return; G.R.bubbles = G.R.bubbles.filter((x) => x.lane !== lane); G.R.bubbles.push({ lane, txt, col, t: 0, life }); };
+  const say = (lane, txt, o = {}) => (o.tag && (G.msgs = G.msgs.filter((m) => m.tag !== o.tag)), G.msgs.push({ tag: o.tag, lane, txt, t: 0, t0: nowS(), life: o.life ?? 0.7, size: o.size ?? 30, color: o.color ?? '#fff', y: o.y ?? 0.34, rise: o.rise ?? 24 }));
+  const bubble = (lane, txt, col = '#ffffff', life = 1.6) => { if (!G.R) return; G.R.bubbles = G.R.bubbles.filter((x) => x.lane !== lane); G.R.bubbles.push({ lane, txt, col, t: 0, t0: nowS(), life }); };
 
   const makeAward = () => ({ bangP: [0, 0, 0], covers: [0, 0, 0], boosts: [0, 0, 0], falls: [0, 0, 0], goVotes: [0, 0, 0], goStreak: [0, 0, 0], goMax: [0, 0, 0], cheers: [0, 0, 0] });
 
@@ -179,11 +179,11 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     if (audioCtx()) R.aOff = clockOff();
     G.R = R; G.mode = 'play'; G.vote = null; G.msgs.length = 0;
     if (tut) {
-      say(-1, `📖 ${a + 1}막 연습`, { size: 54, color: '#8fe0ff', y: 0.3, life: 1.7, rise: 0 });
-      say(-1, '실패해도 괜찮아요 · 다 같이 건너뛰기 ▶▶ 하면 바로 시작', { size: 22, y: 0.39, life: 1.7, rise: 0 });
+      say(-1, `📖 ${a + 1}막 연습`, { size: 54, color: '#8fe0ff', y: 0.3, life: 1.7, rise: 0, tag: 'banner' });
+      say(-1, '실패해도 괜찮아요 · 다 같이 건너뛰기 ▶▶ 하면 바로 시작', { size: 22, y: 0.39, life: 1.7, rise: 0, tag: 'banner2' });
     } else {
-      say(-1, ACT_CHAPTERS[a] || `${a + 1}막 · ${BIG_FISH[a].grade} ${REWARDS[a]}`, { size: 48, color: '#ffd23a', y: 0.28, life: 1.45, rise: 0 });
-      say(-1, `${BIG_FISH[a].grade} ${REWARDS[a]} · ${sch.bpm} BPM · ${Math.round(sch.timeOf(sch.total))}초 · 한 방 ${R.need}번`, { size: 22, y: 0.38, life: 1.45, rise: 0 });
+      say(-1, ACT_CHAPTERS[a] || `${a + 1}막 · ${BIG_FISH[a].grade} ${REWARDS[a]}`, { size: 48, color: '#ffd23a', y: 0.28, life: 1.45, rise: 0, tag: 'banner' });
+      say(-1, `${BIG_FISH[a].grade} ${REWARDS[a]} · ${sch.bpm} BPM · ${Math.round(sch.timeOf(sch.total))}초 · 한 방 ${R.need}번`, { size: 22, y: 0.38, life: 1.45, rise: 0, tag: 'banner2' });
     }
     for (let i = 0; i < 3; i++) world.strain(i, false);
     world.fishTo(1); world.setFish(BIG_FISH[a].id);
@@ -540,8 +540,8 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       say(e.lane, res === 'Perfect' ? '영차!' : '영차', { color: res === 'Perfect' ? '#ffd23a' : '#ffffff', size: res === 'Perfect' ? 32 : 26, tag: `pull${e.lane}` });
       return;
     }
-    // 한 방 (+ 🤝 3단계 우정 충전 반영)
-    const boost = Math.max(e.boost || 0, extra.boost || 0);
+    // 한 방 (+ 🤝 3단계 우정 충전 반영 — 온라인에선 주자(발신자)의 boost를 그대로 따라 모든 PC 크기(cm) 일치)
+    const boost = !mine && isH ? (extra.boost || 0) : Math.max(e.boost || 0, extra.boost || 0);
     e.boost = boost;
     R.stats.chances++;
     if (R.tut) { // 연습: 수심은 그대로, 말만
@@ -634,7 +634,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
   // ── 막이 끝남: 잡았으면 투표(3막이면 끝) / 못 잡았으면 걸어 둔 보상 전부 잃음
   function endAct() {
     const R = G.R, run = G.run;
-    clock = R.base + R.endAt; // 🌐 막 끝 시각 = 순서표로 정해짐 → 모든 PC가 같은 때에 다음으로
+    clock = G.net ? R.base + R.endAt : nowS(); // 🌐 온라인은 순서표 시각으로 모두 같게 · 혼자는 지금 시각(저프레임에 장면이 잘리지 않게)
     try { endAct_(R, run); } finally { clock = null; }
   }
   function endAct_(R, run) {
@@ -680,7 +680,8 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
   // 🌐 선장: 결정 = 표(자리 순서) + 시각을 알림 → 모두 같은 룰렛
   function decideNow() { const V = G.vote, t = nowS(), votes = [0, 1, 2].map((g) => V.votes[G.toL(g)] || null); send({ k: 'decide', votes, at: shared(t) }); withClock(t, decide); }
   function decide() {
-    const V = G.vote, voters = V.votes.filter(Boolean).length;
+    const V = G.vote; if (!V || V.decided || V.spin) return;
+    const voters = V.votes.filter(Boolean).length;
     const gVotes = [0, 1, 2].map((g) => V.votes[G.toL(g)] || null);
     const aw = G.run?.award;
     if (aw) for (let g = 0; g < 3; g++) {
@@ -708,8 +709,9 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
 
   // 매 프레임: rdt = 진짜 지난 시간 → 3D 연출에 쓸 시간을 돌려줌 (한 방 성공 때 잠깐 멈춤)
   function frame(rdt) {
+    const now = nowS();
     G.pressFx = Math.max(0, G.pressFx - rdt / 0.18);
-    for (const m of G.msgs) m.t += rdt;
+    for (const m of G.msgs) m.t = now - (m.t0 ?? now);
     G.msgs = G.msgs.filter((m) => m.t < m.life);
     if (G.mode === 'vote' || G.mode === 'roulette') { tickVote(); return rdt; }
     if (G.mode === 'cine') {
@@ -737,19 +739,24 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       R.lastBeat = b; R.pulse = 1;
       R.accent = b >= 0 && b % 4 === 0;
       if (b < 0) { const k = b + R.C, left = R.C - 1 - k; say(-1, left === 0 ? '시작!' : String(left), { size: left === 0 ? 64 : 72, y: 0.3, life: S.spb * 0.95, rise: 0, tag: 'count' }); }
+      else if (b === 0) G.msgs = G.msgs.filter((m) => m.tag !== 'banner' && m.tag !== 'banner2');
       const sp = spikeAt(b);
-      if (sp && !R.done) world.brew(sp.lane, b - sp.bang); // 그 칸 찌 둘레 거품이 점점 (준비 동작)
-      if (sp && !R.done) say(R.evs.filter((e) => e.kind === 'spike' && e.bang === sp.bang).length > 1 ? -1 : sp.lane, ['하나', '둘', '셋', '넷'][b - sp.bang], { size: 58, y: 0.31, life: S.spb * 0.9, rise: 0, color: '#ffd23a', tag: 'count' }); // 여러 칸 동시 '!'(연습)면 가운데 크게
+      if (sp && !R.done) {
+        G.msgs = G.msgs.filter((m) => !['banner', 'banner2', 'relay', 'relay2', 'heave', 'heave2'].includes(m.tag));
+        world.brew(sp.lane, b - sp.bang); // 그 칸 찌 둘레 거품이 점점 (준비 동작)
+        say(R.evs.filter((e) => e.kind === 'spike' && e.bang === sp.bang).length > 1 ? -1 : sp.lane, ['하나', '둘', '셋', '넷'][b - sp.bang], { size: 58, y: 0.31, life: S.spb * 0.9, rise: 0, color: '#ffd23a', tag: 'count' }); // 여러 칸 동시 '!'(연습)면 가운데 크게
+      }
       if (sp && !R.done && b - sp.bang === 3) evalSpikeBoost(R, sp, true); // 넷 박: 둘·셋 응원 집계 → 충전 완료 연출!
       for (const h of S.hints || []) if (h.beat === b && !R.hinted.has(h)) { R.hinted.add(h); say(h.lane < 0 ? h.lane : G.toL(h.lane), h.txt, { size: 26, color: '#8fe0ff', y: 0.77, life: S.spb * 4, rise: 0, tag: 'hint' }); }
       if (!R.done && b >= 0 && b < S.total) jamBeat(R, b, rt);
-      if (!R.done && b >= S.total && !tryOT(R) && b >= S.total) { R.done = true; R.endAt = rt + 0.4; }
     }
+    // 막 시간 끝 (프레임이 순간 튀어 S.total을 넘겨도 반드시 종료되도록 b <= S.total 바깥에서 확인)
+    if (!R.done && b >= S.total && !tryOT(R) && b >= S.total) { R.done = true; R.endAt = rt + 0.4; }
     R.pulse = Math.max(0, R.pulse - rdt / (S.spb * 0.5));
     R.hypeV += ((R.caught ? 1 : hypeOf(R)) - R.hypeV) * Math.min(1, rdt * 2.5);
     R.hypeFlash = Math.max(0, (R.hypeFlash || 0) - rdt * 1.4);
     R.fogV = (R.fogV || 0) + ((R.fogOn && !R.done ? 1 : 0) - (R.fogV || 0)) * Math.min(1, rdt * 2); // 물안개 (부드럽게 끼고 걷힘)
-    for (const bb of R.bubbles) bb.t += rdt;
+    for (const bb of R.bubbles) bb.t = now - (bb.t0 ?? now);
     R.bubbles = R.bubbles.filter((bb) => bb.t < bb.life);
     // 🎬 2단계 '!' 4박 집중 모드: 검은 띠 살짝 좁혀 들어오고 주자 칸 카메라 줌인
     const activeSp = !R.done ? R.evs.find((e) => e.kind === 'spike' && !e.res && rt >= S.timeOf(e.bang) && rt <= e.t + 0.15) : null;
@@ -799,6 +806,12 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
         if (!e.res && rt >= e.t + (e.cpuOff ?? 0)) resolve(e, e.cpu ?? 'Perfect', e.cpuOff ?? 0);
         if (e.kind === 'reel' && e.res && e.res !== 'Miss' && !e.tail && rt >= e.tEnd + (e.cpuTailOff ?? 0)) resolveTail(e, e.cpuTail ?? 'Perfect', e.cpuTailOff ?? 0);
       }
+      // 자동 누르기 (?auto=1 — 시안 점검용: 저프레임 환경에서도 정확히 눌러 한 판이 끝까지 도는지)
+      if (G.auto) {
+        if (R.hold && rt >= R.hold.tEnd - 0.006) resolveTail(R.hold, 'Perfect', 0);
+        for (const c of R.cheers) if (c.lane === me && c.hit === null && !c.sp.res && human({ lane: me, beat: c.beat }) && rt >= c.t - 0.006) resolveCheer(c, true, true);
+        for (const e of R.evs) if (!e.res && mineH(e) && rt >= e.t - 0.006) resolve(e, 'Perfect', 0, e.kind === 'spike' ? { boost: e.boost, up: false } : {});
+      }
       // 🤝 '!' 힘 보태기: 사장님(CPU) 약 70% 거듦 · 지나간 응원 원은 벌칙 없이 조용히 끝
       const chLate = at('goodMs', R.a) / 1000;
       for (const c of R.cheers) {
@@ -811,12 +824,6 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       for (const e of R.evs) if (!e.res && mineH(e) && rt > e.t + at('goodMs', e.act) / 1000) resolve(e, 'Miss', 0.3);
       if (G.net) netTick(R, rt);
       if (R.hold && rt > R.hold.tEnd + at('goodMs', R.hold.act) / 1000) resolveTail(R.hold, 'Good', at('goodMs', R.hold.act) / 1000);
-      // 자동 누르기 (?auto=1 — 시안 점검용: 한 판이 끝까지 도는지)
-      if (G.auto) {
-        if (R.hold && rt >= R.hold.tEnd - 0.006) release();
-        for (const e of R.evs) if (!e.res && mineH(e) && rt >= e.t - 0.006) press();
-        for (const c of R.cheers) if (c.lane === me && c.hit === null && !c.sp.res && human({ lane: me, beat: c.beat }) && rt >= c.t - 0.006) press();
-      }
     }
     for (const f of R.laneFx) f.flash = Math.max(0, f.flash - rdt * 1.6);
     R.flash = Math.max(0, R.flash - rdt * 2.5);
