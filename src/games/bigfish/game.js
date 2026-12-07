@@ -28,7 +28,7 @@ export const REWARDS = BIG_FISH.map((f) => f.title); // 🐟 참치 · 🐡 개�
 // 수심 글자: 한 방 need번 → need×100m부터 100m씩 → 수면
 export const depthLabel = (d, need) => (d >= need ? '수면' : `${(need - d) * 100}m`);
 // 순서표를 바꾸는 값 — ⚙️에서 바꾸면 그 막을 같은 씨앗으로 다시 (나머지 원 크기·판정 폭 등은 바로 적용)
-export const SCHED_KEYS = ['bpm', 'actSec', 'pullEvery', 'spikeMin', 'spikeMax', 'afterSpike', 'cpuMiss', 'countIn', 'tut'];
+export const SCHED_KEYS = ['bpm', 'actSec', 'pullEvery', 'burstMin', 'burstMax', 'burstHalf', 'spikeMin', 'spikeMax', 'afterSpike', 'cpuMiss', 'countIn', 'tut'];
 
 export function createGame({ world, me = 1, names = ['사장님', '나', '사장님'] }) {
   // mode: idle · cine(🎬 출항·방생·귀항 장면) · play(막 진행) · vote(투표) · roulette(룰렛 도는 중) · result(끝)
@@ -171,7 +171,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     const S = R.sch;
     if (R.gen) R.gen.until(b + R.ahead);
     R.rests = (S.rests || []).map((o) => ({ ...o, lane: G.toL(o.lane) })); // 쉬는 중 (자리 → 내 화면 칸)
-    for (; R.evN < S.events.length; R.evN++) { const e = S.events[R.evN]; R.evs.push({ ...e, lane: G.toL(e.lane), t: S.timeOf(e.beat), tEnd: e.kind === 'reel' ? S.timeOf(e.end) : 0, warnT: S.timeOf(e.kind === 'spike' ? e.bang : e.kind === 'counter' ? e.warn : e.beat - 1), res: null, tail: null, at: 0, d: 0, warned: false }); }
+    for (; R.evN < S.events.length; R.evN++) { const e = S.events[R.evN]; R.evs.push({ ...e, lane: G.toL(e.lane), t: S.timeOf(e.beat), tEnd: e.kind === 'reel' ? S.timeOf(e.end) : 0, warnT: S.timeOf(e.kind === 'spike' ? e.bang : e.kind === 'counter' ? e.warn : Math.floor(e.beat) - 1), res: null, tail: null, at: 0, d: 0, warned: false }); }
   }
   // ⚡ 판정 점수 → 다음 '!'까지 남은 당김을 줄임 (k = 꾹 시작·끝 반씩, 반격 세 칸 평균)
   // 📏 잡은 크기(cm, 3번 아이디어 · 사용자 확정 12/5 '실력 + 운'): 실력 = 이 막 세 사람 판정 평균(0.35 이하 = 0 · 0.95 이상 = 1), 운 = 씨앗(모두 같은 값)
@@ -248,7 +248,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     for (const e of R.evs) {
       if (mineH(e) || e.kind === 'spike' || e.kind === 'counter') continue;
       const cpu = !human(e), start = cpu ? (e.cpu ?? 'Perfect') : e.res || 'Good';
-      if (e.beat === b && start !== 'Miss') playMelody(R.song, b, start === 'Perfect', Math.random, e.len, dt);
+      if (Math.floor(e.beat) === b && start !== 'Miss') playMelody(R.song, b, start === 'Perfect', Math.random, e.len, dt + (e.beat - b) * R.sch.spb); // 🥁 반 박 원은 반 박 늦게
       if (e.kind === 'reel' && e.end === b && start !== 'Miss') { const t = cpu ? (e.cpuTail ?? 'Perfect') : e.tail || 'Good'; if (t !== 'Miss' && t !== 'skip') playMelody(R.song, b, t === 'Perfect', Math.random, 0, dt); }
     }
   }
@@ -332,13 +332,13 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       earn(res, 1, e.beat);
       if (res === 'Miss') {
         world.wobble(e.lane); snd.noteMiss(); snd.splash(0.6);
-        say(e.lane, '휘청!', { color: '#c9d3e0', size: 30 });
+        say(e.lane, '휘청!', { color: '#c9d3e0', size: 30, tag: `pull${e.lane}` }); // 🥁 묶음 원마다 글자가 겹치지 않게 같은 칸은 새 글자로
         fx.flash = 0.6; fx.col = '120,150,190';
         return;
       }
       world.hold(e.lane, res === 'Perfect');
       if (mine) playMelody(R.song, e.beat, res === 'Perfect'); // 누가 버티든 랠리가 멜로디가 됨 (남의 칸은 박에 맞춰 미리 — playAt)
-      say(e.lane, res === 'Perfect' ? '영차!' : '영차', { color: res === 'Perfect' ? '#ffd23a' : '#ffffff', size: res === 'Perfect' ? 32 : 26 });
+      say(e.lane, res === 'Perfect' ? '영차!' : '영차', { color: res === 'Perfect' ? '#ffd23a' : '#ffffff', size: res === 'Perfect' ? 32 : 26, tag: `pull${e.lane}` });
       return;
     }
     // 한 방
@@ -511,6 +511,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
         if (e.lane === 0) { world.fishTo(1); snd.alert(); world.swarm(S.timeOf(e.beat) - S.timeOf(e.warn)); say(-1, '⚠️ 반격!', { size: 60, color: '#ff6a5a', y: 0.24, life: S.spb * (e.beat - e.warn), rise: 0, tag: 'counter' }); say(-1, '다 같이 막아요!', { size: 24, y: 0.31, life: S.spb * (e.beat - e.warn), rise: 0, tag: 'counter2' }); } // + 새끼 떼가 다가옴(world.swarm)
         continue;
       }
+      if (e.bi) continue; // 🥁 리듬 묶음: 예고(물고기가 휙·톡)는 첫 원에만
       world.fishTo(e.lane); world.tug(e.lane); snd.tok();
       if (e.kind === 'spike') { snd.alert(); R.laneFx[e.lane].flash = 1.2; R.laneFx[e.lane].col = '255,210,60'; }
     }

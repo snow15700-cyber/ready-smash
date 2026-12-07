@@ -7,7 +7,10 @@
 export const TUNE = {
   bpm: [110, 120, 130], // 막마다 빠르기 (사용자 12/5)
   actSec: [60, 80, 100], // 막 시간(초, 마디 단위로 맞춤) — 이 안에 못 잡으면 줄이 끊김 (사용자 예시 1분·1분20초·1분40초)
-  pullEvery: 2, // 당김 주기(박): 초대어가 몇 박마다 한 칸을 당기나 (문서 확정: 2박)
+  pullEvery: 2, // 당김 주기(박): 한 당김(묶음)의 마지막 원 뒤 몇 박 쉬고 다음 칸을 당기나 (문서 확정: 2박)
+  burstMin: [1, 1, 2], // 🥁 리듬 묶음: 당김 한 번에 그 칸 원 최소 개수 (사용자 확정 12/7 — 기다림 줄이기)
+  burstMax: [2, 3, 4], // 🥁 리듬 묶음: 최대 개수 (사용자 확정 12/7: 1막 2 · 2막 3 · 3막 4)
+  burstHalf: [0, 0, 0.4], // 🥁 묶음 안 원 사이가 반 박(8분음표 '따다')일 확률 — 3막만 (Claude 제안)
   ringStart: 3.4, // 버티기 원: 줄어드는 원 시작 크기(기본 원의 몇 배) — 혼자 낚시와 같음
   shrink: 2, // 버티기 원: 몇 박 동안 줄어드나 — 혼자 낚시와 같음
   spikeRingStart: 4.4, // 한 방 원: 시작 크기 (더 굵고 큼)
@@ -58,11 +61,11 @@ export const TUNE = {
 };
 
 // 막마다 다를 수 있는 값 (⚙️ 창에서 칸 3개)
-export const PER_ACT = ['sizeMin', 'sizeMax', 'splatLen', 'jam', 'bpm', 'actSec', 'need', 'reel', 'reelLen', 'cool', 'counter', 'counterMin', 'counterMax', 'pullEvery', 'ringStart', 'shrink', 'spikeRingStart', 'spikeShrink', 'perfectMs', 'goodMs', 'spikeMs', 'spikeMin', 'spikeMax', 'cpuMiss'];
+export const PER_ACT = ['burstMin', 'burstMax', 'burstHalf', 'sizeMin', 'sizeMax', 'splatLen', 'jam', 'bpm', 'actSec', 'need', 'reel', 'reelLen', 'cool', 'counter', 'counterMin', 'counterMax', 'pullEvery', 'ringStart', 'shrink', 'spikeRingStart', 'spikeShrink', 'perfectMs', 'goodMs', 'spikeMs', 'spikeMin', 'spikeMax', 'cpuMiss'];
 
 // 주소 짧은 이름 → TUNE 이름 (긴 이름 ?actSec=60 도 됨)
 export const URL_KEYS = {
-  bpm: 'bpm', sec: 'actSec', need: 'need', vote: 'voteSec', pull: 'pullEvery', ring: 'ringStart', shrink: 'shrink', sring: 'spikeRingStart', sshrink: 'spikeShrink',
+  bpm: 'bpm', burst: 'burstMax', bmin: 'burstMin', half: 'burstHalf', sec: 'actSec', need: 'need', vote: 'voteSec', pull: 'pullEvery', ring: 'ringStart', shrink: 'shrink', sring: 'spikeRingStart', sshrink: 'spikeShrink',
   p: 'perfectMs', g: 'goodMs', sp: 'spikeMs', bang: 'spikeMin', bangmax: 'spikeMax', rest: 'afterSpike', cpu: 'cpuMiss', len: 'reelLen', reel: 'reel', cool: 'cool', cpull: 'coolPulls', counter: 'counter', ctr: 'counterMin', ctrmax: 'counterMax', lead: 'counterLead', count: 'countIn', voice: 'voice', tut: 'tut', heat: 'heat', hype: 'hype', jam: 'jam', fog: 'fogBeats', fogmin: 'fogMin', fogfrom: 'fogFrom', fogto: 'fogTo', ot: 'ot', ringy: 'ringY', earn: 'earn', ep: 'earnP', eg: 'earnG', em: 'earnM', tense: 'tense', cine: 'cine', splat: 'splatLen', photo: 'photo', smin: 'sizeMin', smax: 'sizeMax', luck: 'sizeLuck', svis: 'sizeVis',
 };
 
@@ -71,6 +74,9 @@ export const TUNE_INFO = {
   bpm: ['빠르기 BPM', '', 60, 200],
   actSec: ['막 시간', '초', 15, 300],
   pullEvery: ['당김 주기', '박', 1, 8],
+  burstMin: ['🥁 한 당김 원 최소', '개', 1, 6],
+  burstMax: ['🥁 한 당김 원 최대', '개', 1, 6],
+  burstHalf: ['🥁 반 박 원 확률', '0~1', 0, 1],
   ringStart: ['버티기 원 시작 크기', '배', 1.5, 6],
   shrink: ['버티기 원 줄어드는 박', '박', 0.5, 4],
   spikeRingStart: ['한 방 원 시작 크기', '배', 1.5, 7],

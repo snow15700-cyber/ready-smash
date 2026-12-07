@@ -37,7 +37,7 @@ for (let act = 0; act < 3; act++) {
   for (let s = 1; s <= 300; s++) {
     const S = makeSchedule(s, DEFAULTS, { act, humans: [1] });
     counts.push(S.spikes);
-    for (let i = 1; i < S.events.length; i++) { const x = S.events[i], y = S.events[i - 1]; if (x.kind !== 'counter' && y.kind !== 'counter') ok(x.lane !== y.lane, `${act + 1}막 씨앗 ${s}: 같은 칸 연속`); } // 반격(세 칸 모두) 사이는 빼고
+    for (let i = 1; i < S.events.length; i++) { const x = S.events[i], y = S.events[i - 1]; if (x.kind !== 'counter' && y.kind !== 'counter' && !x.bi) ok(x.lane !== y.lane, `${act + 1}막 씨앗 ${s}: 같은 칸 연속`); } // 반격(세 칸 모두) 사이는 빼고
     checkCounter(S, act, s);
     for (const e of S.events) ok(e.kind !== 'spike' || e.lane === 1, '사람 아닌 칸에 !');
     const S2 = makeSchedule(s, DEFAULTS, { act, humans: [0, 1, 2] });
@@ -60,7 +60,7 @@ for (let act = 0; act < 3; act++) {
       for (let s = 1; s <= 200; s++) {
         const S = makeSchedule(s, DEFAULTS, { act, humans: [1], judge });
         if (name === '모두 Miss') ok(JSON.stringify(S.events) === JSON.stringify(makeSchedule(s, DEFAULTS, { act, humans: [1] }).events), `${act + 1}막 씨앗 ${s}: 모두 Miss인데 예전 표와 다름`);
-        for (let i = 1; i < S.events.length; i++) { const x = S.events[i], y = S.events[i - 1]; if (x.kind !== 'counter' && y.kind !== 'counter') ok(x.lane !== y.lane, `⚡ ${act + 1}막 씨앗 ${s}: 같은 칸 연속`); }
+        for (let i = 1; i < S.events.length; i++) { const x = S.events[i], y = S.events[i - 1]; if (x.kind !== 'counter' && y.kind !== 'counter' && !x.bi) ok(x.lane !== y.lane, `⚡ ${act + 1}막 씨앗 ${s}: 같은 칸 연속`); }
         checkCounter(S, act, s); checkCool(S, act, s);
         const S3 = makeSchedule(s, DEFAULTS, { act, humans: [0, 1, 2], judge }); checkCool(S3, act, s);
         // 최소 간격: '!' 사이 당김(꾹 포함) ≥ spikeMin (막 끝 안전장치로 당긴 것 빼고 — 모두 Perfect도 안전장치는 거의 안 씀)
@@ -128,7 +128,7 @@ for (const humans of [[1], [0, 1], [0, 1, 2]]) {
   ok(sec >= 8 && sec <= 14, `연습 길이 ${sec.toFixed(1)}초`);
   for (const h of humans) ok(t.events.some((e) => e.kind === 'spike' && e.lane === h), `연습에서 ${h}칸 '!' 없음`);
   const pulls = t.events.filter((e) => e.kind === 'pull');
-  for (let i = 1; i < pulls.length; i++) ok(pulls[i].lane !== pulls[i - 1].lane , '연습: 같은 칸 연속 당김');
+  for (let i = 1; i < pulls.length; i++) ok(pulls[i].bi || pulls[i].lane !== pulls[i - 1].lane, '연습: 같은 칸 연속 당김');
   if (humans.length === 1) console.log(`📖 1막 연습: ${sec.toFixed(1)}초 (카운트 포함) · 당김 ${pulls.length} · 한 방 ${t.spikes}`);
 }
 for (const humans of [[1], [0, 1, 2]]) {
