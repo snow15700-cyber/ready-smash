@@ -7,7 +7,7 @@ import { ACT_CHAPTERS, REWARDS, depthLabel } from './game.js';
 import { drawBaseRing, drawBurst, drawHoldBand, drawNoteRing, glass, heatColor, mix, outText, rr } from '../fishing/ring.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-const RING = '#ffb02e', BANG = '#ffd23a', CTR = '#ff5a4a'; // 버티기 · 한 방 · 반격(3막)
+const RING = '#ffb02e', BANG = '#ffd23a', CTR = '#ff5a4a', RELAY = '#38d9ff', HEAVE = '#3ee08a', CHEER = '#ffe066'; // 버티기 · 한 방 · 반격(3막) · 릴레이 · 다 같이 영차 · 힘 보태기
 const UI = (w, px) => `${w} ${Math.round(px)}px 'Pretendard Variable', system-ui, sans-serif`;
 
 let tutShade = 0; // 📖 연습 양옆 그늘 진하기 (0~1, 부드럽게 바뀜)
@@ -127,16 +127,30 @@ export function drawHud(g, W, H, G, world) {
         }
       }
       if (e.res) continue;
-      const spike = e.kind === 'spike', ctr = e.kind === 'counter', a = e.act;
-      const beats = spike ? Math.min(at('spikeShrink', a), e.beat - e.bang) : ctr ? e.beat - e.warn : at('shrink', a); // 반격 원은 예고부터 줄어듦
+      const spike = e.kind === 'spike', ctr = e.kind === 'counter', hvEv = e.kind === 'heave', rel = e.kind === 'relay', a = e.act;
+      const beats = spike ? Math.min(at('spikeShrink', a), e.beat - e.bang) : (ctr || hvEv) ? e.beat - e.warn : at('shrink', a); // 반격·영차 원은 예고부터 줄어듦
       const t0 = S.timeOf(e.beat - beats), k = (e.t - rt) / Math.max(0.05, e.t - t0);
       if (k > 1 || k < -0.3) continue;
       const big = spike ? at('spikeRingStart', a) : at('ringStart', a);
       const r = Math.min(br * (1 + Math.max(0, k) * (big - 1)), lw * 0.47);
-      // 🐳 물안개: 당김·꾹 시작·반격 원(12/5 사용자 '반격도')이 줄어들수록 흐려짐. 기본 원(누를 자리)·'!' 원은 또렷 (사용자 확정 12/5)
+      // 🐳 물안개: 당김·꾹 시작·반격·릴레이·영차 원이 줄어들수록 흐려짐. 기본 원·'!' 원은 또렷
       const fo = !spike && fogged(e, 'fog', e.beat - beats), fade = fogFade(fo, k);
-      drawNoteRing(g, x, cy, r, u * (spike ? 1.15 : 1), spike ? BANG : ctr ? CTR : RING, { big: spike || ctr, alpha: appear(fo, k) * fade, fill: ctr ? 'rgba(255,90,74,.12)' : undefined });
+      const col = spike ? (e.boost >= 2 ? '#ff9e2c' : e.boost >= 1 ? '#fff08a' : BANG) : ctr ? CTR : hvEv ? HEAVE : rel ? RELAY : RING;
+      const fill = ctr ? 'rgba(255,90,74,.12)' : hvEv ? 'rgba(62,224,138,.14)' : spike && e.boost >= 1 ? 'rgba(255,230,110,.22)' : undefined;
+      drawNoteRing(g, x, cy, r, u * (spike ? (e.boost >= 1 ? 1.28 : 1.15) : 1), col, { big: spike || ctr || hvEv, alpha: appear(fo, k) * fade, fill });
+      if (rel && k >= 0) outText(g, ['①', '②', '③'][e.ri] || '', x, cy - r - 12 * u, 16 * u, '#7ce8ff', 4);
     }
+    // ⚡ 3단계 '!' 힘 보태기 작은 응원 원 (둘·셋 박, 옆 동료 칸 — 안 눌러도 벌칙 없음)
+    let hasCheer = false;
+    for (const c of R.cheers || []) {
+      if (c.lane !== i || c.hit !== null || c.sp.res) continue;
+      const beats = 1.2, t0 = S.timeOf(c.beat - beats), k = (c.t - rt) / Math.max(0.05, c.t - t0);
+      if (k > 1 || k < -0.25) continue;
+      hasCheer = true;
+      const r = Math.min(br * 0.85 * (1 + Math.max(0, k) * 2.1), lw * 0.42);
+      drawNoteRing(g, x, cy, r, u * 0.85, CHEER, { alpha: clamp((1 - k) / 0.25, 0, 1) * 0.92 });
+    }
+    if (hasCheer) outText(g, '🤝 힘 보태기!', x, cy + br + 36 * u, 16 * u, '#ffe875', 4);
   }
   // 판정 (맞춘 원) + Perfect 불꽃
   for (const e of R.marks) {
@@ -150,15 +164,25 @@ export function drawHud(g, W, H, G, world) {
     g.globalAlpha = 1;
     if (e.res === 'Perfect') drawBurst(g, x, cy, br, u, kk, spike);
   }
-  // '!' (긴장 4박 동안 그 칸 위에 큰 느낌표)
+  // '!' (긴장 4박 동안 그 칸 위에 큰 느낌표 + 🤝 우정 충전 시 금빛 광채·합동 빛줄기)
   for (const e of R.evs) {
     if (e.kind !== 'spike' || R.done) continue;
     const t0 = S.timeOf(e.bang); if (rt < t0 || rt > e.t + 0.15 || e.res) continue;
+    const sx = cx(e.lane);
+    if (e.boost >= 1) {
+      const glow = g.createRadialGradient(sx, cy, br * 0.6, sx, cy, br * 2.5);
+      glow.addColorStop(0, e.boost >= 2 ? 'rgba(255,160,45,.55)' : 'rgba(255,230,110,.48)');
+      glow.addColorStop(1, 'rgba(255,215,70,0)');
+      g.fillStyle = glow; g.beginPath(); g.arc(sx, cy, br * 2.5, 0, 7); g.fill();
+      g.save(); g.strokeStyle = e.boost >= 2 ? 'rgba(255,175,60,.72)' : 'rgba(255,232,120,.62)'; g.lineWidth = 5 * u; g.setLineDash([12 * u, 8 * u]);
+      for (let l = 0; l < 3; l++) if (l !== e.lane) { g.beginPath(); g.moveTo(cx(l), cy); g.quadraticCurveTo((cx(l) + sx) / 2, cy - 54 * u, sx, cy); g.stroke(); }
+      g.restore();
+    }
     const pop = rt - t0 < 0.12 ? 0.5 + (rt - t0) / 0.12 * 0.7 : 1.2 - Math.min(0.2, (rt - t0 - 0.12));
-    g.save(); g.translate(cx(e.lane), 136 * u); g.scale(pop, pop);
-    g.fillStyle = '#ffd23a'; g.beginPath(); g.arc(0, 0, 34 * u, 0, 7); g.fill();
-    g.lineWidth = 5 * u; g.strokeStyle = 'rgba(10,25,45,.7)'; g.stroke();
-    outText(g, '!', 0, 2 * u, 50 * u, '#ffffff', 6);
+    g.save(); g.translate(sx, 136 * u); g.scale(pop, pop);
+    g.fillStyle = e.boost >= 2 ? '#ff9428' : e.boost >= 1 ? '#ffe875' : '#ffd23a'; g.beginPath(); g.arc(0, 0, (e.boost >= 1 ? 38 : 34) * u, 0, 7); g.fill();
+    g.lineWidth = 5 * u; g.strokeStyle = e.boost >= 1 ? '#fff7d0' : 'rgba(10,25,45,.7)'; g.stroke();
+    outText(g, e.boost >= 1 ? '🤝!' : '!', 0, 2 * u, (e.boost >= 1 ? 34 : 50) * u, '#ffffff', 6);
     g.restore();
   }
   // 💤 쉬는 중 (2막 쉬는 제약: 한 방 친 사람 · 꾹 버틴 사람) — 머리 위 이름표 위
@@ -168,6 +192,20 @@ export function drawHud(g, W, H, G, world) {
     g.font = UI(800, 13 * u + 1); const txt = rs.why === 'reel' ? "💤 쉬는 중 · 다음 '!' 패스" : '💤 한숨 돌리는 중', tw = g.measureText(txt).width + 20;
     g.fillStyle = 'rgba(120,90,200,.75)'; rr(g, x - tw / 2, y - 12 * u, tw, 24 * u, 12 * u); g.fill();
     g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, x, y + 1);
+  }
+  // 💬 머리 위 말풍선 ('에이…', 빈 박자 응원 추임새)
+  for (const bb of R.bubbles || []) {
+    const k = bb.t / bb.life; if (k >= 1) continue;
+    const hp = world.toScreen(bb.lane, world.tagPos(bb.lane), W, H);
+    const x = clamp(cx(bb.lane), 60, W - 60), y = Math.max(106, hp.y - 54 * u) - k * 14 * u;
+    const a = k < 0.12 ? k / 0.12 : k > 0.75 ? 1 - (k - 0.75) / 0.25 : 1;
+    g.save(); g.globalAlpha = a;
+    g.font = UI(800, 16 * u + 1); const tw = Math.max(54 * u, g.measureText(bb.txt).width + 26 * u), bh = 30 * u;
+    g.fillStyle = 'rgba(255,255,255,.94)'; g.strokeStyle = 'rgba(20,35,65,.35)'; g.lineWidth = 2;
+    rr(g, x - tw / 2, y - bh / 2, tw, bh, 14 * u); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(x - 6 * u, y + bh / 2 - 1); g.lineTo(x + 6 * u, y + bh / 2 - 1); g.lineTo(x, y + bh / 2 + 8 * u); g.closePath(); g.fill();
+    g.fillStyle = '#1b2a44'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(bb.txt, x, y + 1);
+    g.restore();
   }
   // 떠오르는 글자 (칸 가운데 · lane −1 = 화면 가운데)
   for (const m of G.msgs) {

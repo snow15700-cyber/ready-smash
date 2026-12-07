@@ -201,7 +201,7 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
     }
   }
   const tipW = new THREE.Vector3(), lineTo = new THREE.Vector3(), tmp = new THREE.Vector3();
-  let t = 0, depthK = 0, lastBeat = null, side = 1;
+  let t = 0, depthK = 0, lastBeat = null, side = 1, goldLineT = 0, staggerT = 0;
 
   // ── 매 프레임 (dt = 연출 시간 — 한 방 성공 때 잠깐 멈춤은 game.js가 dt를 줄여서)
   function update(dt, st) {
@@ -300,18 +300,18 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
     radar.rotation.y += dt * 1.5;
     holder.updateMatrixWorld(true);
     for (const L of lanes) {
-      // 캐릭터 (배 위 자리): 휘청(wob) = 좌우로 크게 흔들림 + 뒤로 기울어짐
-      // 휘청(놓침, wob 1 → 0): 바다 쪽으로 확 끌려가 앞으로 고꾸라질 뻔 → 팔다리 허우적하며 뒤로 버팀 (전보다 크게, 사용자 12/5)
+      // 캐릭터 (배 위 자리): 휘청(wob) = 좌우로 크게 흔들림 + 뒤로 기울어짐 · 응원(cheerFx) = 박수·주먹 불끈 껑충
       const w = L.wob, lunge = w > 0.6 ? (1 - w) / 0.4 : w / 0.6; // 0 → 1(가장 앞) → 0
-      L.ch.group.position.set(L.x + Math.sin(t * 14) * w * 0.16, DECK - 0.05 + Math.abs(Math.sin(t * 16)) * w * 0.08, BOW_Z - Z0 + lunge * 0.22);
-      L.ch.group.rotation.set(lunge * 0.55 - (w > 0 ? Math.sin(t * 11) * w * 0.25 : 0) - L.tug * 0.12, Math.PI + Math.sin(t * 7) * w * 0.4, Math.sin(t * 12) * w * 0.5);
+      const chHop = L.cheerFx > 0 ? Math.sin(L.cheerFx * Math.PI) * 0.24 : 0;
+      L.ch.group.position.set(L.x + Math.sin(t * 14) * w * 0.16, DECK - 0.05 + Math.abs(Math.sin(t * 16)) * w * 0.08 + chHop, BOW_Z - Z0 + lunge * 0.22);
+      L.ch.group.rotation.set(lunge * 0.55 - (w > 0 ? Math.sin(t * 11) * w * 0.25 : 0) - L.tug * 0.12, Math.PI + Math.sin(t * 7) * w * 0.4, Math.sin(t * 12) * w * 0.5 + (L.cheerFx > 0 ? Math.sin(L.cheerFx * Math.PI * 2) * 0.14 : 0));
       if (L.fail) failPose(L, dt);
       // 깔림(마지막 한 방 '철퍼덕'): 납작 → 물고기가 내려가면 용수철처럼 쑥
       L.ch.group.scale.set(1 + L.squash * 0.35, 1 - L.squash * 0.62, 1 + L.squash * 0.35);
       L.ch.body.position.y = -st.pulse * 0.025 * (1 + hy * 2.5); // 박자마다 무릎 까딱 (열기가 오를수록 크게)
       L.ch.body.rotation.z = side * st.pulse * 0.06 * hy; // 열기: 좌우로 들썩
       // 낚싯대: 당기면 휨(tug) · 버티면 휙 들어 올림(kick)
-      const want = -0.72 + L.kick * 0.55 - L.tug * 0.25 - L.wob * 0.5; // 놓치면 대가 물 쪽으로 푹
+      const want = -0.72 + L.kick * 0.55 - L.tug * 0.25 - L.wob * 0.5 + (L.cheerFx > 0 ? Math.sin(L.cheerFx * Math.PI) * 0.35 : 0); // 놓치면 대가 물 쪽으로 푹
       L.pitchV += ((want - L.pitch) * 140 - L.pitchV * 11) * dt; L.pitch += L.pitchV * dt;
       L.bend += ((0.3 + L.tug * 0.75 - L.kick * 0.2) - L.bend) * Math.min(1, dt * 12);
       L.rod.pose(L.pitch, clamp(L.bend, -0.3, 1.3), Math.sin(t * 13) * L.wob, 0);
@@ -325,9 +325,11 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
       L.rod.tip.getWorldPosition(tipW);
       lineTo.set(L.bob.position.x, by + 0.8, BOB_Z);
       L.line.set(tipW, lineTo, (1 - Math.min(1, 0.6 + L.tug)) * 0.6 + L.wob * 0.5, L.tug * 0.05, t);
+      if (L.line.mat) L.line.mat.color.setHex(goldLineT > 0 ? 0xffd23a : 0xffffff); // 💪 다 같이 영차! · 🤝 우정 끌어올리기: 금빛 낚싯줄
       // 줄어들기
       L.kick = Math.max(0, L.kick - dt * 3); L.wob = Math.max(0, L.wob - dt * 1.6); L.tug = Math.max(L.strain ? 0.9 : 0, L.tug - dt * 1.4);
       L.shake = Math.max(0, L.shake - dt * 30);
+      if (L.cheerFx > 0) L.cheerFx = Math.max(0, L.cheerFx - dt * 2.4);
       // 카메라: 뱃머리 앞쪽 위에서 캐릭터·줄·물을 내려다봄 (박자마다 아주 살짝 다가감 · '!' 4박 주자 칸 부드러운 줌인 — 찌·원 위치 고정!)
       L.focus = (L.focus || 0) + ((L.i === st.focusLane ? 1 : 0) - (L.focus || 0)) * Math.min(1, dt * 3.5);
       const z = CAM.z - st.pulse * 0.06 * (st.accent ? 1.6 : 1) * (1 + hy * 2.5) - L.focus * 1.45;
@@ -339,13 +341,16 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
       L.up = (L.up || 0) + ((F.land && !F.rel ? 1 : 0) - (L.up || 0)) * Math.min(1, dt * 2.5);
       if (L.up > 0.001) L.cam.rotateX(L.up * 0.2);
     }
-    // 초대어 그림자: 다음 당길 칸으로 휙 (용수철)
+    if (goldLineT > 0) goldLineT = Math.max(0, goldLineT - dt);
+    if (staggerT > 0) staggerT = Math.max(0, staggerT - dt);
+    // 초대어 그림자: 다음 당길 칸으로 휙 (용수철) · 릴레이 전원 성공 시 휘청(staggerT)
     F.vx += ((F.to - F.x) * 60 - F.vx * 12) * dt; F.x += F.vx * dt;
     if (Math.abs(F.vx) > 2) F.face = Math.sign(F.vx);
-    shadow.position.set(F.x, waterY(F.x, F.z, t) + 0.04, F.z + Math.sin(t * 2.3) * 0.25);
+    const stagX = staggerT > 0 ? Math.sin(t * 42) * staggerT * 0.45 : 0;
+    shadow.position.set(F.x + stagX, waterY(F.x, F.z, t) + 0.04, F.z + Math.sin(t * 2.3) * 0.25);
     // 가까워질수록 그림자가 크고 진하게
     const near = st.hype || 0;
-    shadow.scale.set(F.face * shK * (1 + near * 0.6), shK * (1 + near * 0.6), 1); shadow.rotation.z = Math.sin(t * (3 + near * 3)) * (0.08 + near * 0.06);
+    shadow.scale.set(F.face * shK * (1 + near * 0.6), shK * (1 + near * 0.6), 1); shadow.rotation.z = Math.sin(t * (3 + near * 3)) * (0.08 + near * 0.06) + (staggerT > 0 ? Math.sin(t * 36) * staggerT * 0.35 : 0);
     shadow.material.opacity = F.jump || F.land ? 0.08 : 0.3 + near * 0.22;
     // 한 방 성공 (2c, 대원칙 3 '준비 → 멈춤 → 돌아오기'): '!' 4박 동안 그 칸 찌 둘레에 거품이 점점(brew) → 쾅 솟구침(game.js가 잠깐 멈춤) → 풍덩
     //  마지막 한 방 = 🎬 2단계 풀스크린 슬로우모션 솟구침 → 배 한가운데로 철퍼덕 (세 사람 단체 납작)
@@ -623,6 +628,14 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
     strain(i, on) { lanes[i].strain = on; if (on) lanes[i].tug = 1; }, // 2막 줄 풀림: 꾹 누르는 동안 대가 활처럼 휨
     hold(i, perfect) { const L = lanes[i]; L.kick = perfect ? 1.2 : 0.9; L.tug = 0; splash.burst(L.x, waterY(L.x, BOB_Z, t), BOB_Z, perfect ? 10 : 5, 0.6); },
     fail(i, kind) { const L = lanes[i]; L.fail = { kind, t: 0 }; L.wob = 0; L.shake = kind === 'fall' ? 12 : 8; },
+    // 🛟 4단계 나이스 커버: 빠지거나 휘청인 동료 빠른 배 복귀!
+    rescue(i) { const L = lanes[i]; L.wob = 0; if (L.fail) { const D = FAIL_DUR[L.fail.kind]; L.fail.t = Math.max(L.fail.t, D - (L.fail.kind === 'fall' ? 0.58 : 0.32)); } L.cheerFx = 1; },
+    // 💬 3·4단계 응원·힘 보태기 동작 (박수·주먹 불끈)
+    cheerAnim(i) { const L = lanes[i]; L.cheerFx = 1; splash.ring(L.x, waterY(L.x, BOB_Z, t), BOB_Z, 0.9); },
+    // 💪 3단계 다 같이 영차! · 🤝 우정 끌어올리기: 금빛 낚싯줄 · 대어 휘청 · 합동 끌어올리기
+    goldLines(dur = 2.0) { goldLineT = Math.max(goldLineT, dur); },
+    stagger() { staggerT = 1.0; for (const x of LANE_X) splash.ring(x, waterY(x, BOB_Z, t), BOB_Z, 1.8); },
+    teamPull() { for (const L of lanes) { L.kick = 1.3; L.tug = 0; L.cheerFx = 1; splash.burst(L.x, waterY(L.x, BOB_Z, t), BOB_Z, 16, 1.1); } goldLineT = Math.max(goldLineT, 1.6); },
     wobble(i) { const L = lanes[i]; L.wob = 1; L.shake = 8; splash.burst(L.x + 0.9, waterY(L.x, BOW_Z + 1, t), BOW_Z + 1.3, 22, 1.3); },
     // last = 마지막 한 방: 🎬 2단계 풀스크린 슬로우모션 솟구침 → 길이 len(m, TUNE.splatLen)으로 커져 배 한가운데에 철퍼덕
     jump(i, last = false, len = 6) {

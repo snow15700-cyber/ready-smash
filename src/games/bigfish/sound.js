@@ -191,3 +191,40 @@ export function failComic(at = 0) {
   noise(0.45, { type: 'bandpass', f: 1400, f2: 450, q: 2, gain: 0.06, at: at + 0.95 }); // 김빠지는 푸쉬익
 }
 
+// 🤝 3단계 협동 리듬 · 힘 보태기('우정의 끌어올리기') 합성음
+export function relayClear() {
+  for (const [i, f] of [523, 659, 784, 1047].entries()) tone(f, f * 1.01, 0.24, { type: 'triangle', gain: 0.13, at: i * 0.055 });
+  noise(0.28, { type: 'highpass', f: 4200, gain: 0.07, at: 0.15 });
+}
+export function heaveTick(k, n, when, spb) {
+  const at = atOf(when);
+  if (k < n) { const f = 523 + k * 140; tone(f, f * 1.12, spb * 0.35, { type: 'triangle', gain: 0.11, at }); return; }
+  tone(180, 70, 0.26, { type: 'sine', gain: 0.36, at }); tone(784, 1047, 0.22, { type: 'triangle', gain: 0.12, at });
+}
+export function heaveClear() {
+  for (const f of [392, 523, 659, 988]) tone(f, f, 0.55, { type: 'triangle', gain: 0.11 });
+  tone(196, 196, 0.45, { type: 'sine', gain: 0.22 });
+  noise(0.4, { type: 'highpass', f: 3600, gain: 0.08 });
+}
+export function cheerTap(ci = 0) {
+  const f = ci ? 988 : 784;
+  tone(f, f * 1.08, 0.14, { type: 'triangle', gain: 0.13 });
+  noise(0.05, { type: 'bandpass', f: 2200, q: 1.5, gain: 0.06 });
+}
+export function cheerCharged(superOn = false) {
+  const notes = superOn ? [523, 659, 784, 1047, 1319] : [523, 659, 784, 1047];
+  for (const [i, f] of notes.entries()) tone(f, f * 1.02, 0.32, { type: 'triangle', gain: 0.11, at: i * 0.04 });
+  noise(0.35, { type: 'bandpass', f: 1600, f2: 4800, q: 1.2, gain: 0.06 });
+}
+export function friendshipPull(superOn = false) {
+  const chord = superOn ? [262, 392, 523, 659, 784, 1047, 1319] : [262, 392, 523, 659, 784, 1047];
+  for (const f of chord) tone(f, f * 1.005, 0.9, { type: 'triangle', gain: 0.085 });
+  tone(130, 48, 0.45, { type: 'sine', gain: 0.42 });
+  noise(0.9, { type: 'highpass', f: 4500, gain: 0.09, at: 0.05 });
+}
+export function cheerSigh() {
+  tone(380, 220, 0.32, { type: 'triangle', gain: 0.11, at: 0.18 });
+  noise(0.25, { type: 'bandpass', f: 1200, f2: 500, q: 2, gain: 0.05, at: 0.22 });
+}
+
+
