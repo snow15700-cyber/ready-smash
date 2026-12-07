@@ -12,12 +12,16 @@ import { BF_BOAT, BF_DOCK, PIER, SEA_Y } from '../../campusLayout.js';
 import { addon, plazaApi, registerAddon } from '../../ui/plazaAddons.js';
 import { bfBoatDebug, boatGo, boatReset, boatTrip, seatAt } from './plazaBoat.js';
 import { makeCode } from '../../net.js';
-import { srvNow, account } from '../../account.js';
+import { srvNow, account, myEquip } from '../../account.js';
 import { hud } from '../../ui/hud.js';
 import { IS_MOBILE, esc, myNick, world } from '../../ui/state.js';
 import { playUI } from '../../audio.js';
 import { BIG_FISH } from './fish.js';
 import { logNews } from '../../ui/plazaLog.js';
+import { makeCharacter } from '../../scene.js';
+import { makeFace } from '../../faces.js';
+import { applyLook, snap } from '../../items.js';
+import { dressBoss } from './boss.js';
 
 const SEAT_ORDER = [1, 0, 2]; // 먼저 탄 사람 = 1(가운데·선장), 다음 0 → 2 (대어잡이 online.js와 같음)
 const DOCK_AT = [BF_DOCK[1].x0 + 0.7, BF_BOAT.z]; // 배 옆 부두 (탄 사람의 걷기 자리 · 내린 자리)
@@ -84,11 +88,11 @@ let riders = null; // 다른 사람 화면: 지금 오가는 배에 탄 선원 {
 const TRIP_GUESS = 3 * 60e3; // 표지판 '약 N분 뒤' — 한 판 약 3분으로 어림 (Claude 제안)
 const busyBoat = () => { for (const [, p] of plazaApi.people?.() || []) if (p.bf?.o === 1 || p.bf?.o === 2) return p.bf.o; return 0; };
 
-// ── 배 위 사람들 (나 포함): [{ id, nick, s, t, me }] — 자리가 겹치면 먼저 탄 사람
+// ── 배 위 사람들 (나 포함): [{ id, nick, s, t, me, look }] — 자리가 겹치면 먼저 탄 사람
 function crew() {
   const out = [], my = plazaApi.myId?.();
-  for (const [id, p] of plazaApi.people?.() || []) if (id !== my && p.bf && !p.bf.o) out.push({ id, nick: p.nick || '선원', s: p.bf.s, t: p.bf.t });
-  if (me.s != null && !me.o) out.push({ id: my, nick: myNick(), s: me.s, t: me.t, me: true });
+  for (const [id, p] of plazaApi.people?.() || []) if (id !== my && p.bf && !p.bf.o) out.push({ id, nick: p.nick || '선원', s: p.bf.s, t: p.bf.t, look: p.look || null });
+  if (me.s != null && !me.o) out.push({ id: my, nick: myNick(), s: me.s, t: me.t, me: true, look: myEquip() });
   out.sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1));
   const used = new Set(), list = [];
   for (const c of out) if (!used.has(c.s)) { used.add(c.s); list.push(c); }
@@ -126,14 +130,220 @@ function leaveBoat(msg) {
   if (msg) hud.toast(msg, 1600);
 }
 
-// ── 배 앞 작은 창 (배에 탄 동안)
-{ const st = document.createElement('style'); st.textContent = 'body.bf-on #rm, body.bf-on #rm-wave { display: none !important; }'; document.head.appendChild(st); }
+// ── 🎬 캐스팅 카드용 3D 초상화 (선원 실제 꾸밈 / 빈자리 횟집 사장님 — 한 번 찍어 캐시)
+const portraitCache = new Map();
+function lookKey(lk) { return `${lk?.body || ''}|${lk?.head || ''}|${lk?.face || ''}`; }
+function crewPortrait(look, bossId) {
+  const key = bossId ? `boss:${bossId}` : `p:${lookKey(look)}`;
+  if (portraitCache.has(key)) return portraitCache.get(key);
+  let url = '';
+  try {
+    const ch = makeCharacter('#FF8A1F');
+    if (bossId) {
+      dressBoss(ch, bossId);
+    } else {
+      applyLook(ch, { body: look?.body, head: look?.head, face: look?.face });
+      if (!look?.face || look.face === 'face_none') ch.setFace(makeFace('dots'));
+    }
+    if (ch.handle) ch.handle.visible = false;
+    if (ch.blade) ch.blade.visible = false;
+    if (ch.paddleModel) ch.paddleModel.visible = false;
+    if (ch.hands?.gripPaddleIn) ch.hands.gripPaddleIn(ch.body, 0.27, 0.78, -0.08);
+    if (ch.hands?.off) ch.hands.off.position.set(-0.27, 0.78, -0.08);
+    ch.group.traverse((o) => { if (o.isSprite || o.userData?.fx) o.visible = false; });
+    if (!bossId && look?.head === 'head_flame') ch.group.traverse((o) => { if (o.isMesh && o.userData?.fx) o.visible = true; });
+    ch.group.rotation.y = Math.PI + (bossId === 'c' ? -0.22 : 0.24);
+    url = snap(ch.group, 160, 0.90, 1.30);
+  } catch { url = ''; }
+  portraitCache.set(key, url);
+  return url;
+}
+
+// ── 🎬 배 앞 영화 캐스팅 보드 (배에 탄 동안)
+{
+  const st = document.createElement('style');
+  st.textContent = `
+body.bf-on #rm, body.bf-on #rm-wave { display: none !important; }
+#bf-panel {
+  position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%); z-index: 60;
+  width: min(448px, 94vw); padding: 0; border-radius: 18px; overflow: hidden;
+  background: linear-gradient(180deg, rgba(14, 26, 56, .93), rgba(9, 17, 38, .96));
+  border: 1.5px solid rgba(255, 214, 76, .42);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 14px 36px rgba(6, 12, 28, .48), inset 0 1px 0 rgba(255, 255, 255, .14);
+  font-family: var(--font-ui, 'Pretendard Variable', system-ui, sans-serif);
+  color: #fff; text-align: center; user-select: none;
+}
+#bf-panel .bf-perf {
+  height: 7px;
+  background: repeating-linear-gradient(90deg, transparent 0 7px, rgba(255, 216, 92, .26) 7px 14px, transparent 14px 22px);
+  background-color: rgba(0, 0, 0, .28);
+}
+#bf-panel .bf-body { padding: 9px 12px 10px; }
+#bf-panel .bf-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-bottom: 8px; text-align: left;
+}
+#bf-panel .bf-eyebrow {
+  font-size: 9.5px; font-weight: 800; letter-spacing: 2.2px;
+  color: #ffd65c; line-height: 1.1; margin-bottom: 1px;
+}
+#bf-panel .bf-title {
+  font: 400 18px/1.15 Jua, var(--font-ui, 'Pretendard Variable', system-ui, sans-serif);
+  color: #fff; letter-spacing: .3px; text-shadow: 0 2px 8px rgba(0, 0, 0, .4);
+}
+#bf-panel .bf-stat {
+  flex: none; padding: 4px 10px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 800; letter-spacing: .2px;
+  background: rgba(255, 255, 255, .11); border: 1px solid rgba(255, 255, 255, .18); color: #d8e8ff;
+}
+#bf-panel .bf-stat.ready {
+  background: linear-gradient(135deg, rgba(255, 198, 54, .26), rgba(255, 138, 31, .3));
+  border-color: rgba(255, 214, 76, .68); color: #ffe78a;
+}
+#bf-panel .bf-stat.full {
+  background: linear-gradient(135deg, rgba(64, 218, 152, .28), rgba(34, 178, 128, .32));
+  border-color: rgba(110, 245, 186, .7); color: #b8ffe0;
+}
+#bf-panel .bf-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#bf-panel .bf-card {
+  position: relative; border-radius: 13px; overflow: hidden;
+  background: rgba(255, 255, 255, .07);
+  border: 1.5px solid rgba(255, 255, 255, .14);
+  display: flex; flex-direction: column;
+  transition: transform .18s ease, border-color .18s ease;
+}
+#bf-panel .bf-card.cap {
+  border-color: rgba(255, 214, 76, .78);
+  box-shadow: 0 0 0 1px rgba(255, 214, 76, .22), 0 6px 16px rgba(0, 0, 0, .28);
+}
+#bf-panel .bf-card.crew {
+  border-color: rgba(116, 206, 255, .66);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, .24);
+}
+#bf-panel .bf-card.empty {
+  border-style: dashed; border-color: rgba(255, 255, 255, .24);
+  background: rgba(255, 255, 255, .04);
+}
+#bf-panel .bf-role {
+  padding: 3px 6px; font-size: 10.5px; font-weight: 800; letter-spacing: .4px;
+  display: flex; align-items: center; justify-content: center; gap: 3px;
+}
+#bf-panel .bf-card.cap .bf-role { background: linear-gradient(90deg, #ffba2c, #ffd95e); color: #2b1a00; }
+#bf-panel .bf-card.crew .bf-role { background: linear-gradient(90deg, #3da7f5, #6cc6ff); color: #04213a; }
+#bf-panel .bf-card.empty .bf-role { background: rgba(255, 255, 255, .09); color: rgba(220, 236, 255, .82); }
+#bf-panel .bf-card.empty.seek .bf-role { background: rgba(94, 186, 255, .24); color: #9de0ff; animation: bfPulse 1.3s ease-in-out infinite; }
+#bf-panel .bf-stage {
+  position: relative; height: 80px; overflow: hidden;
+  display: flex; align-items: flex-end; justify-content: center;
+  background: linear-gradient(180deg, #74cbff 0%, #cff0ff 64%, #4ba4e3 100%);
+}
+#bf-panel .bf-card.cap .bf-stage {
+  background: radial-gradient(circle at 50% 34%, rgba(255, 248, 200, .82), transparent 62%),
+    linear-gradient(180deg, #6ac5ff 0%, #d2f1ff 64%, #489fe0 100%);
+}
+#bf-panel .bf-card.empty .bf-stage {
+  background: linear-gradient(180deg, rgba(114, 182, 238, .36) 0%, rgba(188, 226, 252, .30) 64%, rgba(68, 134, 194, .32) 100%);
+}
+#bf-panel .bf-stage img {
+  width: 86px; height: 86px; object-fit: contain; display: block;
+  transform: translateY(4px);
+  filter: drop-shadow(0 3px 6px rgba(10, 26, 54, .34));
+  pointer-events: none;
+}
+#bf-panel .bf-card.empty .bf-stage img {
+  opacity: .72; filter: saturate(.85) drop-shadow(0 2px 5px rgba(10, 26, 54, .24));
+}
+#bf-panel .bf-me {
+  position: absolute; top: 5px; right: 5px;
+  padding: 1px 6px; border-radius: 999px;
+  font-size: 9.5px; font-weight: 800; color: #fff;
+  background: #ff7a14; box-shadow: 0 2px 5px rgba(0, 0, 0, .28);
+}
+#bf-panel .bf-boss-tag {
+  position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%);
+  padding: 1px 6px; border-radius: 999px; white-space: nowrap;
+  font-size: 9px; font-weight: 700; color: #fff;
+  background: rgba(14, 28, 56, .74); border: 1px solid rgba(255, 255, 255, .2);
+}
+#bf-panel .bf-name {
+  padding: 5px 6px; font-size: 12px; font-weight: 800; color: #fff;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: rgba(8, 15, 32, .72);
+}
+#bf-panel .bf-card.empty .bf-name { color: rgba(215, 232, 255, .78); font-weight: 600; font-size: 11px; }
+#bf-panel .bf-tip {
+  margin-top: 7px; font-size: 12px; line-height: 1.4; color: rgba(226, 238, 255, .86);
+}
+#bf-panel .bf-guest {
+  display: inline-block; margin-top: 3px; padding: 1px 8px; border-radius: 999px;
+  font-size: 10.5px; color: #ffd98a; background: rgba(255, 196, 66, .14);
+}
+#bf-panel .bf-acts {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 7px;
+  margin-top: 8px;
+}
+#bf-panel .bf-btn {
+  padding: 8px 15px; border: 0; border-radius: 999px;
+  font: 800 13.5px var(--font-ui, 'Pretendard Variable', system-ui, sans-serif);
+  cursor: pointer; transition: transform .12s ease, filter .12s ease;
+}
+#bf-panel .bf-btn:active:not(:disabled) { transform: translateY(1px) scale(.98); }
+#bf-panel .bf-btn:disabled { cursor: default; opacity: .72; }
+#bf-panel .bf-btn.go {
+  background: linear-gradient(180deg, #ffad33, #ff7b14); color: #fff;
+  box-shadow: 0 3px 0 #b84c00, 0 6px 16px rgba(255, 136, 28, .42);
+  padding: 8px 20px;
+}
+#bf-panel .bf-btn.go.glow { animation: bfGlow 1.7s ease-in-out infinite; }
+#bf-panel .bf-btn.go:disabled {
+  background: rgba(255, 165, 76, .2); color: rgba(255, 230, 196, .88);
+  box-shadow: inset 0 0 0 1px rgba(255, 196, 122, .34);
+}
+#bf-panel .bf-btn.rg {
+  background: linear-gradient(180deg, #3ba4ff, #1f7ee8); color: #fff;
+  box-shadow: 0 3px 0 #1353a3, 0 5px 14px rgba(45, 146, 255, .34);
+}
+#bf-panel .bf-btn.rg.sub {
+  background: rgba(114, 190, 255, .18); color: #cceaff;
+  box-shadow: inset 0 0 0 1px rgba(132, 202, 255, .36);
+}
+#bf-panel .bf-btn.rg.on {
+  background: linear-gradient(180deg, #ffd152, #f59f18); color: #2b1800;
+  box-shadow: 0 3px 0 #a86400;
+}
+#bf-panel .bf-btn.off {
+  background: rgba(255, 255, 255, .12); color: rgba(236, 244, 255, .92);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22);
+}
+#bf-panel .bf-wait {
+  padding: 7px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+  color: #ffe394; background: rgba(255, 206, 74, .14);
+  border: 1px solid rgba(255, 210, 76, .34);
+}
+@keyframes bfGlow {
+  0%, 100% { box-shadow: 0 3px 0 #b84c00, 0 0 12px rgba(255, 178, 56, .42); }
+  50% { box-shadow: 0 3px 0 #b84c00, 0 0 22px rgba(255, 210, 86, .82); }
+}
+@keyframes bfPulse {
+  0%, 100% { opacity: .68; }
+  50% { opacity: 1; }
+}
+@media (max-width: 480px) {
+  #bf-panel .bf-body { padding: 8px 9px 9px; }
+  #bf-panel .bf-stage { height: 68px; }
+  #bf-panel .bf-stage img { width: 72px; height: 72px; }
+  #bf-panel .bf-title { font-size: 16px; }
+  #bf-panel .bf-btn { padding: 7px 13px; font-size: 12.5px; }
+}
+`;
+  document.head.appendChild(st);
+}
 function ensurePanel() {
   if (panel) return panel;
   panel = document.createElement('div');
   panel.id = 'bf-panel';
-  panel.style.cssText = 'position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;min-width:270px;max-width:92vw;padding:12px 14px;border-radius:18px;'
-    + 'background:rgba(255,255,255,.86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 8px 28px rgba(20,40,80,.25);font:600 14px var(--font-ui,system-ui);color:#22303f;text-align:center';
   panel.addEventListener('pointerdown', (e) => e.stopPropagation());
   panel.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
@@ -149,18 +359,52 @@ function drawPanel(list) {
   const on = me.s != null && !me.o;
   if (!on) { if (panel) panel.style.display = 'none'; panelKey = ''; return; }
   const p = ensurePanel(), cap = captain(list), amCap = cap?.me, n = list.length;
-  const key = JSON.stringify([list.map((c) => [c.nick, c.s, c.me]), amCap, me.gather]);
+  const key = JSON.stringify([list.map((c) => [c.nick, c.s, c.me, lookKey(c.look)]), amCap, me.gather, !!account.loggedIn]);
   p.style.display = '';
   if (key === panelKey) return;
   panelKey = key;
-  const seat = (s) => { const c = list.find((x) => x.s === s); return `<div style="flex:1;padding:6px 4px;border-radius:10px;background:${c ? (c.me ? '#ffe6c7' : '#e6f0ff') : 'rgba(0,0,0,.05)'};font-size:13px">${c ? `${c === cap ? '👑' : '🙋'} ${esc(c.nick)}` : '<span style="opacity:.55">🍣 빈자리</span>'}</div>`; };
-  const btn = (k, t, dis, main) => `<button data-k="${k}" ${dis ? 'disabled' : ''} style="margin:8px 4px 0;padding:8px 16px;border:0;border-radius:99px;font:700 14px var(--font-ui,system-ui);cursor:${dis ? 'default' : 'pointer'};background:${main ? (dis ? '#f3c79c' : '#FF8A1F') : '#e8edf3'};color:${main ? '#fff' : '#3a4656'}">${t}</button>`;
-  p.innerHTML = `<div style="font-size:15px;font-weight:800">🐋 다 같이 대어잡이 배 <small style="font-weight:600;opacity:.7">${n}/3</small></div>`
-    + `<div style="display:flex;gap:6px;margin-top:8px">${[0, 1, 2].map(seat).join('')}</div>`
-    + `<div style="margin-top:7px;font-size:12.5px;opacity:.8">${amCap && me.gather ? '🔀 랜덤으로 선원을 모으는 중 · 꽉 차면 바로 출항해요' : amCap ? (n < 2 ? '2명 이상이면 출항할 수 있어요 · 친구를 부르거나 랜덤으로 모아 보세요' : '빈자리는 횟집 사장님이 채워요') : '선장(👑)이 출항하면 다 같이 떠나요'}${account.loggedIn ? '' : '<br>손님은 업적을 못 받아요'}</div>`
-    + (amCap ? btn('go', '⛵ 출항', n < 2, true) : '')
-    + (amCap && n < 3 && !IS_MOBILE ? btn('rg', me.gather ? '🔀 모으기 취소' : '🔀 랜덤 선원 모으기', false, false) : '')
-    + btn('off', '⬇️ 내리기', false, false);
+  const statCls = n >= 3 ? 'full' : n >= 2 ? 'ready' : '';
+  const statTxt = n >= 3 ? '3/3 · 전원 탑승!' : n >= 2 ? '2/3 · 출항 가능!' : '1/3 · 1명 더';
+  const card = (s) => {
+    const c = list.find((x) => x.s === s);
+    if (c) {
+      const isCap = c === cap;
+      const src = crewPortrait(c.look, null);
+      return `<div class="bf-card ${isCap ? 'cap' : 'crew'}">`
+        + `<div class="bf-role">${isCap ? '👑 선장' : '⚓ 선원'}</div>`
+        + `<div class="bf-stage">${src ? `<img src="${src}" alt="" />` : '<span style="font-size:34px;margin-bottom:14px">🧑</span>'}${c.me ? '<span class="bf-me">나</span>' : ''}</div>`
+        + `<div class="bf-name">${esc(c.nick)}</div>`
+        + `</div>`;
+    }
+    const seek = amCap && me.gather;
+    const bossSrc = crewPortrait(null, s === 0 ? 'a' : 'c');
+    const tag = seek ? '랜덤 매칭 중' : n >= 2 ? '출항 시 합류' : '';
+    return `<div class="bf-card empty${seek ? ' seek' : ''}">`
+      + `<div class="bf-role">${seek ? '🔍 찾는 중…' : '🍣 빈자리'}</div>`
+      + `<div class="bf-stage">${bossSrc ? `<img src="${bossSrc}" alt="" />` : '<span style="font-size:30px;opacity:.6;margin-bottom:14px">🍣</span>'}${tag ? `<span class="bf-boss-tag">${tag}</span>` : ''}</div>`
+      + `<div class="bf-name">${seek ? '선원 기다리는 중' : n >= 2 ? '🍣 횟집 사장님' : '친구 탑승 대기'}</div>`
+      + `</div>`;
+  };
+  const tip = amCap && me.gather
+    ? '🔀 랜덤 선원을 모으는 중 · 3명이 모이면 바로 출항해요'
+    : amCap
+      ? (n < 2 ? '2명 이상 모이면 출항! 친구를 부르거나 랜덤 선원을 모아 보세요' : '지금 바로 출항할 수 있어요 · 빈자리는 횟집 사장님이 함께해요')
+      : `선장(👑 ${esc(cap?.nick || '선장')})이 출항 버튼을 누르면 다 같이 떠나요`;
+  const acts = amCap
+    ? `<button type="button" class="bf-btn go${n >= 2 ? ' glow' : ''}" data-k="go" ${n < 2 ? 'disabled' : ''}>${n >= 2 ? '⛵ 지금 출항!' : '⛵ 출항 (1명 더)'}</button>`
+      + (n < 3 && !IS_MOBILE ? `<button type="button" class="bf-btn rg${me.gather ? ' on' : n >= 2 ? ' sub' : ''}" data-k="rg">${me.gather ? '✖ 모으기 취소' : n >= 2 ? '🔀 1명 더 모으기' : '🔀 랜덤 선원 모으기'}</button>` : '')
+      + `<button type="button" class="bf-btn off" data-k="off">⬇️ 내리기</button>`
+    : `<span class="bf-wait">🎬 출항 대기 중…</span>`
+      + `<button type="button" class="bf-btn off" data-k="off">⬇️ 내리기</button>`;
+  p.innerHTML = `<div class="bf-perf"></div><div class="bf-body">`
+    + `<div class="bf-head">`
+      + `<div><div class="bf-eyebrow">🎬 CASTING · 선원 탑승</div><div class="bf-title">🐋 다 같이 대어잡이</div></div>`
+      + `<div class="bf-stat ${statCls}">${statTxt}</div>`
+    + `</div>`
+    + `<div class="bf-cards">${[0, 1, 2].map(card).join('')}</div>`
+    + `<div class="bf-tip">${tip}${account.loggedIn ? '' : '<div><span class="bf-guest">손님은 업적을 못 받아요</span></div>'}</div>`
+    + `<div class="bf-acts">${acts}</div>`
+    + `</div><div class="bf-perf"></div>`;
 }
 
 // ── ⛵ 출항: 선장 → 광장 소식 (방 코드 + 선원 id) → 선원마다 launch
