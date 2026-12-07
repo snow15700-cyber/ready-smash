@@ -29,7 +29,7 @@
 | 📖 튜토리얼 창(광장 이동·탁구·낚시·09시 탭) | `docs/dev/tutorial.md` |
 | ✨ 특수효과 도구(`src/vfx/`, 시안 `vfx.html`) | `docs/dev/vfx.md` |
 | 화면 디자인('탁구 색 + 유리')·업데이트 내역(`src/updates.js`) | `docs/dev/design.md` |
-| 코드 정리 / 최적화 순서표 | `cleanup.md`(10번까지 끝, 다음 7·8·9번 중 사용자와) / `optimization.md`(낚시 다음 3번 사용자 확인 먼저 · 광장 사람 많을 때 6번 ①~④ test, ⑤ 보류 · **7번 A 박자 친구들 합치기 test · B 색보정 재질 안에서 시안 `?grade=mat` test(12/7)**) |
+| 코드 정리 / 최적화 순서표 | `cleanup.md`(10번까지 끝, 다음 7·8·9번 중 사용자와) / `optimization.md`(낚시 다음 3번 사용자 확인 먼저 · 광장 사람 많을 때 6번 ①~④ test, ⑤ 보류 · **7번 A 박자 친구들 합치기 · B 색보정 재질 안에서 시안 `?grade=mat`(기본은 예전) — 12/7 사용자 요청으로 main에 바로, 사용자 테스트 전**) |
 | **실행할 서버 SQL 목록** | `docs/dev/sql-to-run.md` |
 | 한 번에 테스트할 목록 | `docs/dev/test-checklist.md` |
 
