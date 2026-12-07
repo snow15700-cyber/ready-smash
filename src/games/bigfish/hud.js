@@ -18,6 +18,26 @@ export function drawHud(g, W, H, G, world) {
   const R = G.R, S = R?.sch, rt = R ? G.rtNow() : 0;
   const cx = (i) => lw * i + lw / 2;
 
+  // 🎬 2단계 마지막 한 방 '풀스크린 철퍼덕': 3칸 분할이 21:9 넓은 1화면으로 합쳐짐
+  if (G.mode === 'play' && R?.finalSplat && R.caught) {
+    const el = Math.max(0, rt - R.finalSplat.t0), merge = clamp(el / 0.28, 0, 1);
+    const bar = cineBarH(W, H, TUNE.cineBar || 21) * (1 - (1 - merge) ** 3);
+    if (merge < 1) {
+      g.fillStyle = `rgba(255,255,255,${0.75 * (1 - merge)})`;
+      for (let i = 1; i < 3; i++) g.fillRect(Math.round(lw * i) - 2, 0, 4, H);
+    }
+    g.fillStyle = '#000'; g.fillRect(0, 0, W, bar); g.fillRect(0, H - bar, W, bar);
+    for (const m of G.msgs) {
+      const x = m.lane < 0 ? W / 2 : cx(m.lane), k = m.t / m.life;
+      const pop = k < 0.12 ? 0.6 + (k / 0.12) * 0.5 : k < 0.22 ? 1.1 - (k - 0.12) : 1;
+      g.save(); g.globalAlpha = k > 0.65 ? 1 - (k - 0.65) / 0.35 : 1; g.translate(x, Math.max(bar + 48 * u, H * m.y) - k * m.rise); g.scale(pop, pop);
+      outText(g, m.txt, 0, 0, m.size * u, m.color, Math.max(4, m.size * u * 0.16));
+      g.restore();
+    }
+    if (R.flash > 0) { g.fillStyle = `rgba(255,255,255,${R.flash * 0.42})`; g.fillRect(0, 0, W, H); }
+    return;
+  }
+
   // 칸: 번쩍(당김·'!') · 칸 사이 선 · 내 칸 테두리
   for (let i = 0; i < 3; i++) {
     const f = R?.laneFx[i];
@@ -156,6 +176,17 @@ export function drawHud(g, W, H, G, world) {
     g.save(); g.globalAlpha = k > 0.65 ? 1 - (k - 0.65) / 0.35 : 1; g.translate(x, H * (m.y + (m.lane >= 0 && m.y > 0.25 && m.y < 0.6 ? TUNE.ringY - 0.6 : 0)) - k * m.rise); // 칸 글자는 원·찌를 따라 내려감 (머리 위 이름표와 안 겹치게) g.scale(pop, pop);
     outText(g, m.txt, 0, 0, m.size * u, m.color, Math.max(4, m.size * u * 0.16));
     g.restore();
+  }
+  // 🎬 2단계 '!' 4박 집중 모드: 위아래 검은 영화 띠 살짝 좁혀 들어옴 · 한 방 Perfect 순간 확 열리며 번쩍 (수심계·원은 안 가림)
+  if (R.focusV > 0.01) {
+    const fb = Math.min(H * 0.056, 44) * R.focusV;
+    g.fillStyle = `rgba(0,0,0,${0.86 * R.focusV})`;
+    g.fillRect(0, 0, W, fb); g.fillRect(0, H - fb, W, fb);
+  }
+  if (R.focusOpen > 0.01) {
+    const ob = Math.min(H * 0.04, 32) * R.focusOpen;
+    g.fillStyle = `rgba(255,245,190,${R.focusOpen * 0.45})`;
+    g.fillRect(0, 0, W, ob); g.fillRect(0, H - ob, W, ob);
   }
   // 한 방 성공: 화면 번쩍
   if (R.flash > 0) { g.fillStyle = `rgba(255,255,255,${R.flash * 0.35})`; g.fillRect(0, 0, W, H); }

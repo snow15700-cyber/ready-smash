@@ -387,7 +387,7 @@ renderer.setAnimationLoop((ms) => {
     const sat = Math.max(0.08, 1 - Math.min(1, Math.max(0, (ft - 0.35) / 1.35)) * 0.92);
     canvas.style.filter = `saturate(${sat.toFixed(2)})`;
   } else if (canvas.style.filter) canvas.style.filter = '';
-  world.update(dt, { act: actTheme, depth: G.R ? (G.R.depth * 3) / G.R.need : 0, pulse: G.R?.pulse ?? 0, accent: G.R?.accent, hype: G.R?.hypeV ?? 0, mist: G.R?.fogV ?? 0, beat: live ? G.R.lastBeat : null });
+  world.update(dt, { act: actTheme, focusLane: live ? (G.R.focusLane ?? -1) : -1, depth: G.R ? (G.R.depth * 3) / G.R.need : 0, pulse: G.R?.pulse ?? 0, accent: G.R?.accent, hype: G.R?.hypeV ?? 0, mist: G.R?.fogV ?? 0, beat: live ? G.R.lastBeat : null });
   world.render(innerWidth, innerHeight);
   drawHud(hg, innerWidth, innerHeight, G, world);
 });

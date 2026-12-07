@@ -158,6 +158,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       evs: [], evN: 0, gen: sch.step ? sch : null, ahead: Math.ceil(Math.max(1, at('shrink', a), at('counterLead', a))) + 3, // ahead = 원이 보이기 전에 미리 만들어 둘 박
       hold: null, // 내가 꾹 누르고 있는 줄 풀림
       hypeV: 0, // 열기 (부드럽게 따라감, 화면·3D용)
+      focusV: 0, focusOpen: 0, focusLane: -1, finalSplat: null, // 🎬 2단계: '!' 집중 모드 · 마지막 한 방 풀스크린 철퍼덕
       dlog: [], chkT: 0, // 🌐 수심이 바뀐 박 기록 [박, 수심] · 선장 확인값 보낸 때
       marks: [], // 판정 글자 { lane, res, at, d, big }
       grpDone: new Set(), // 결과를 낸 반격 (grp = 반격 박)
@@ -166,6 +167,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       stats: tut ? { P: 0, G: 0, M: 0, chances: 0, bangP: 0, bangG: 0, bangM: 0 } : run.stats, // 연습은 기록에 안 셈
       laneFx: [0, 1, 2].map(() => ({ flash: 0, col: '255,210,60' })),
     };
+    world.endFinalSplat?.();
     grow(R, -C);
     R.base = now0() + (tut ? 1.8 : 1.5) - sch.timeOf(-C); // 막 이름을 잠깐 보여 준 뒤 카운트
     if (audioCtx()) R.aOff = clockOff();
@@ -377,7 +379,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     // 한 방
     R.stats.chances++;
     if (R.tut) { // 연습: 수심은 그대로, 말만
-      if (res === 'Perfect') { world.jump(e.lane, false); bangHit(false); R.hitstop = 0.14; R.flash = 1; fx.flash = 1; fx.col = '255,215,70'; say(e.lane, '좋아요! 진짜에선 수심 ▲', { size: 30, color: '#ffd23a', y: 0.46, life: 1.4 }); }
+      if (res === 'Perfect') { world.jump(e.lane, false); bangHit(false); R.hitstop = 0.14; R.flash = 1; R.focusV = 0; R.focusOpen = 1; fx.flash = 1; fx.col = '255,215,70'; say(e.lane, '좋아요! 진짜에선 수심 ▲', { size: 30, color: '#ffd23a', y: 0.46, life: 1.4 }); }
       else { world.fail(e.lane, res === 'Good' ? 'hang' : 'fall'); if (res === 'Miss') snd.splash(1); (res === 'Good' ? bangHold : snd.miss)(); say(e.lane, res === 'Good' ? '아깝다! 다섯에 딱 (Perfect만)' : '다섯에 딱 눌러요!', { size: 22, color: '#c9d3e0', y: 0.46, life: 1.4 }); }
       return;
     }
@@ -388,10 +390,13 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       const size = last ? fishSize(R) : null; // 📏 마지막 한 방 = 크기 정함 → 화면 크기도 조금(±sizeVis) 따라감
       if (size) R.size = size.cm;
       world.jump(e.lane, last, at('splatLen', R.a) * (size ? 1 + 2 * TUNE.sizeVis * (size.f - 0.5) : 1)); bangHit(last);
-      R.hitstop = 0.14; R.flash = 1; fx.flash = 1; fx.col = '255,215,70';
-      say(e.lane, '헉!', { size: 44, color: '#ffffff', y: 0.2, life: 1.1, rise: 10 });
-      say(e.lane, last ? '수면이다!!' : `▲ ${depthLabel(R.depth, R.need)}`, { size: 34, color: '#ffd23a', y: 0.46, life: 1.3 });
-      if (last) { R.done = true; R.caught = true; R.endAt = rtNow() + 2.6; snd.win(true); world.onSplat = () => { splat(); splat(); say(-1, '다 같이 깔렸다!!', { size: 46, color: '#ffffff', y: 0.2, life: 2.2, rise: 10 }); say(-1, `${BIG_FISH[R.a].title} ${R.size}cm!`, { size: 58, color: '#ffd23a', y: 0.32, life: 2.4, rise: 0 }); }; } // 배 위로 '철퍼덕' — 세 사람을 다 같이 깜 (사용자 12/5)
+      R.hitstop = 0.14; R.flash = 1; R.focusV = 0; R.focusOpen = 1; fx.flash = 1; fx.col = '255,215,70';
+      if (!last) say(e.lane, '헉!', { size: 44, color: '#ffffff', y: 0.2, life: 1.1, rise: 10 });
+      say(last ? -1 : e.lane, last ? '수면이다!!' : `▲ ${depthLabel(R.depth, R.need)}`, { size: last ? 46 : 34, color: '#ffd23a', y: last ? 0.28 : 0.46, life: 1.3 });
+      if (last) {
+        R.done = true; R.caught = true; R.finalSplat = { t0: rtNow() }; R.endAt = rtNow() + 2.95; snd.win(true);
+        world.onSplat = () => { splat(); splat(); say(-1, '다 같이 깔렸다!!', { size: 48, color: '#ffffff', y: 0.22, life: 2.2, rise: 10 }); say(-1, `${BIG_FISH[R.a].title} ${R.size}cm!`, { size: 58, color: '#ffd23a', y: 0.34, life: 2.4, rise: 0 }); };
+      } // 🎬 2단계 풀스크린 슬로우모션 철퍼덕 — 세 사람을 다 같이 깜
       else if (TUNE.hype) {
         hypeUp(hypeOf(R)); R.hypeFlash = 1;
         if (R.depth === R.need - 1) say(-1, '🔥 마지막 한 방!', { size: 46, color: '#ffb02e', y: 0.24, life: 1.6, rise: 0 });
@@ -451,6 +456,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
 
   // ── 🎰 투표 (3-1장, 사용자 확정): 표 = 확률, 룰렛이 멈춘 칸 사람의 의견대로. CPU·안 낸 사람은 뺌, 아무도 안 내면 돌아가기. 혼자면 룰렛 없이 바로
   function startVote() {
+    world.endFinalSplat?.();
     const t0 = now0();
     G.mode = 'vote'; G.msgs.length = 0;
     G.vote = { t0, end: t0 + TUNE.voteSec, votes: [null, null, null], fakeAt: [0, 0, 0], fakePick: [null, null, null], spin: null, decided: null };
@@ -532,6 +538,11 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     R.hypeV += ((R.caught ? 1 : hypeOf(R)) - R.hypeV) * Math.min(1, rdt * 2.5);
     R.hypeFlash = Math.max(0, (R.hypeFlash || 0) - rdt * 1.4);
     R.fogV = (R.fogV || 0) + ((R.fogOn && !R.done ? 1 : 0) - (R.fogV || 0)) * Math.min(1, rdt * 2); // 물안개 (부드럽게 끼고 걷힘)
+    // 🎬 2단계 '!' 4박 집중 모드: 검은 띠 살짝 좁혀 들어오고 주자 칸 카메라 줌인
+    const activeSp = !R.done ? R.evs.find((e) => e.kind === 'spike' && !e.res && rt >= S.timeOf(e.bang) && rt <= e.t + 0.15) : null;
+    R.focusLane = activeSp ? activeSp.lane : -1;
+    R.focusV += ((activeSp ? 1 : 0) - R.focusV) * Math.min(1, rdt * 5.5);
+    R.focusOpen = Math.max(0, (R.focusOpen || 0) - rdt * 3.0);
     // 목소리: 소리가 늦게 나오는 만큼 조금 일찍
     if (TUNE.voice) for (const e of R.evs) {
       if (e.kind !== 'spike' || e.res) continue;
@@ -726,6 +737,6 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     return { k: 2 * next + 1, b: 8 };
   }
 
-  Object.assign(G, { CINE, recv, initSeats, setSeat, beatFor, rejoinKey, resume, snapshot, beatNow, isHost: host, start, startAct, skipCine, press, release, skip, castVote, frame, rtNow, stop() { G.mode = 'idle'; G.R = null; G.vote = null; G.cine = null; world.cine(null); for (let i = 0; i < 3; i++) world.strain(i, false); } });
+  Object.assign(G, { CINE, recv, initSeats, setSeat, beatFor, rejoinKey, resume, snapshot, beatNow, isHost: host, start, startAct, skipCine, press, release, skip, castVote, frame, rtNow, stop() { G.mode = 'idle'; G.R = null; G.vote = null; G.cine = null; world.cine(null); world.endFinalSplat?.(); for (let i = 0; i < 3; i++) world.strain(i, false); } });
   return G;
 }
