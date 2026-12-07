@@ -2,16 +2,16 @@
    광장(탁구)이 뽑아 준 '모양 정보'(src/games/commute/driverShape.js)로 이 엔진(r128)에서 캐릭터를 다시 짓고 운전석에 앉힌다.
    지붕 있는 차 4대는 유리를 반쯤 비치게. 보기만 다름(판정·코인 그대로). 07-car-models.js 다음에 불러오기. */
 const Driver = (() => {
-    // 차종별 운전석: x(왼쪽 = -)·z(앞 = -)·y(엉덩이 높이)·roof(머리가 닿으면 안 되는 높이)
+    // 차종별 운전석: x(왼쪽 = -)·z(앞 = -)·y(이보다 아랫몸은 잘라 냄 = 차체 윗면 바로 아래)·roof(머리 꼭대기 한계)
     const top = t => CAR_SPECS[t].cy + CAR_SPECS[t].bh / 2;
     const SEAT = {
-        roadster: { x: -0.45, z: 0.72, y: top('roadster') + 0.22, roof: top('roadster') + 1.15 },
-        santafe:  { x: -0.5,  z: -0.2, y: top('santafe') - 0.2,   roof: top('santafe') + 0.95 },
-        pony:     { x: -0.42, z: 0.25, y: top('pony') - 0.2,      roof: top('pony') + 0.8 },
-        sonata:   { x: -0.42, z: 0.15, y: top('sonata') - 0.3,    roof: top('sonata') + 0.5 },
-        grandeur: { x: -0.45, z: -0.1, y: top('grandeur') - 0.25, roof: top('grandeur') + 0.66 }
+        roadster: { x: -0.45, z: 0.72, y: top('roadster') - 0.05, roof: top('roadster') + 1.15 },
+        santafe:  { x: -0.5,  z: -0.2, y: top('santafe') - 0.05, roof: top('santafe') + 0.95 },
+        pony:     { x: -0.42, z: 0.25, y: top('pony') - 0.05, roof: top('pony') + 0.8 },
+        sonata:   { x: -0.42, z: 0.15, y: top('sonata') - 0.05, roof: top('sonata') + 0.5 },
+        grandeur: { x: -0.45, z: -0.1, y: top('grandeur') - 0.05, roof: top('grandeur') + 0.66 }
     };
-    const SAME = 0.5;   // '모두 같은 크기'일 때 크기 (드리프트 머신 지붕 기준)
+    const SIZE = 1.4;   // 캐릭터 크기 (광장 = 1, 12/7 사용자 '너무 작아' → 시안 지금 1 · 크게 1.4 · 아주 크게 1.8). 머리가 지붕 바로 아래 오게 앉히고, 차체 속에 묻히는 아랫몸은 잘라 냄
 
     function tex(t) {
         if (!t) return null;
@@ -32,14 +32,31 @@ const Driver = (() => {
         return m;
     }
     // shape → 캐릭터 그룹 (발 = y 0, 앞 = -z 로 돌려 둠)
-    function build(shape) {
+    // cut 아래(캐릭터 좌표)에만 있는 삼각형은 버림 — 차체 아래로 삐져나오지 않게
+    function trim(p, cut) {
+        const pos = p.attr.position.a, idx = p.index || Array.from({ length: pos.length / 3 }, (_, i) => i);
+        const groups = p.groups.length ? p.groups : [{ start: 0, count: idx.length, materialIndex: 0 }];
+        const out = [], ng = [];
+        groups.forEach(gr => {
+            const st = out.length;
+            for (let i = gr.start; i < gr.start + gr.count; i += 3) {
+                const a = idx[i], b = idx[i + 1], c = idx[i + 2];
+                if (Math.max(pos[a * 3 + 1], pos[b * 3 + 1], pos[c * 3 + 1]) >= cut) out.push(a, b, c);
+            }
+            if (out.length > st) ng.push({ start: st, count: out.length - st, materialIndex: gr.materialIndex });
+        });
+        return { index: out, groups: p.groups.length ? ng : [] };
+    }
+    function build(shape, cut = -1e9) {
         const g = new THREE.Group(), inner = new THREE.Group();   // 광장 캐릭터도 앞 = -z (차와 같음)
         g.add(inner);
         shape.parts.forEach(p => {
             const geo = new THREE.BufferGeometry();
             for (const k in p.attr) geo.setAttribute(k, new THREE.BufferAttribute(p.attr[k].a, p.attr[k].n));
-            if (p.index) geo.setIndex(p.index);
-            p.groups.forEach(x => geo.addGroup(x.start, x.count, x.materialIndex));
+            const t = trim(p, cut);
+            if (!t.index.length) return;
+            geo.setIndex(t.index);
+            t.groups.forEach(x => geo.addGroup(x.start, x.count, x.materialIndex));
             const ms = p.mats.map(mat);
             const mesh = new THREE.Mesh(geo, p.multi ? ms : ms[0]);
             mesh.castShadow = true; inner.add(mesh);
@@ -75,12 +92,14 @@ const Driver = (() => {
         SEAT, build, seeThrough,
         setGlass(op) { SEE.opacity = op; },
         // 차에 태우기. sameSize = 모두 같은 크기(아니면 차마다 지붕에 꼭 맞게)
-        mount(carMesh, model, person, sameSize) {
+        // 차에 태우기: 머리 꼭대기 = 지붕 바로 아래. size = 크기 배수(기본 SIZE)
+        mount(carMesh, model, shape, size = SIZE) {
             const s = SEAT[model] || SEAT.pony;
-            const fit = (s.roof - s.y - 0.06) / person.userData.h;
-            const k = sameSize ? SAME : Math.min(0.7, fit);
-            person.scale.setScalar(k);
-            person.position.set(s.x, s.y, s.z);
+            // 발 높이 (차체 속으로 들어가도 됨): 머리 꼭대기가 지붕 바로 아래 — 그래도 머리·어깨(위 45%)는 차체 위로
+            const y = Math.max(s.roof - 0.06 - shape.h * size, s.y - shape.h * size * 0.55);
+            const person = build(shape, (s.y - y) / size);   // 차체 윗면(s.y)보다 아래는 잘라 냄
+            person.scale.setScalar(size);
+            person.position.set(s.x, y, s.z);
             carMesh.add(person); seeThrough(carMesh, model);
             return person;
         }
