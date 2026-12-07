@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>09시 차에 내 캐릭터 태우기 시안</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; font-family: "Noto Sans KR", system-ui, sans-serif; }
+    iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
+    .bar { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 2; display: flex; gap: 6px; flex-wrap: wrap; justify-content: center;
+      padding: 8px 10px; border-radius: 16px; background: rgba(20,30,50,0.6); backdrop-filter: blur(8px); color: #fff; font-size: 13px; align-items: center; }
+    select { font: inherit; border-radius: 8px; padding: 4px; max-width: 170px; }
+  </style>
+</head>
+<body>
+  <iframe id="f" src="/until09/driver.html"></iframe>
+  <div class="bar">몸 <select id="body"></select> 머리 <select id="head"></select> 얼굴 <select id="face"></select></div>
+  <script type="module" src="/src/driver-page.js"></script>
+</body>
+</html>
