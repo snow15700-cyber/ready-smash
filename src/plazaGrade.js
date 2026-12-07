@@ -1,4 +1,4 @@
-// 🎨 마무리 색보정을 재질 안에서 바로 (optimization.md 7-B 안 ①, 12/7 시안 — 주소 ?grade=mat 일 때만, 기본은 예전 마무리 그리기)
+// 🎨 마무리 색보정을 재질 안에서 바로 (optimization.md 7-B 안 ①, 12/7 사용자 확정: 기본으로 켬 — 주소 ?grade=post 면 예전 마무리 그리기로 비교)
 // 예전(plazaLook.js createPost): 광장을 큰 그릇(HalfFloat + 계단 줄이기 4배)에 한 번 그리고 화면에 마무리를 한 번 더 → 큰 화면 한 장이 더 듦.
 // 여기: 같은 계산(ACES · 그늘 차갑게/밝은 곳 따뜻하게 · 가장자리 어둡게 · 띠 무늬 막기 · amt 섞기)을 three.js '사용자 톤 매핑'에 넣어
 //       물체를 그리는 그 자리에서 바로 함. 그릇·마무리 한 번이 통째로 빠짐.
@@ -8,7 +8,7 @@
 // 보기만 다름 — 판정·네트워크와 상관없음.
 import * as THREE from 'three';
 
-export const GRADE_MAT = new URLSearchParams(location.search).get('grade') === 'mat';
+export const GRADE_MAT = new URLSearchParams(location.search).get('grade') !== 'post';
 
 // 더하기 빛(네온 하늘 격자)은 색보정 뒤에 더해져 예전보다 밝음 → 그만큼 옅게 (스크린샷 맞춤)
 export const ADD_K = Number(new URLSearchParams(location.search).get('addk')) || 0.25;
