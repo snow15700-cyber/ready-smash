@@ -95,8 +95,10 @@ const Driver = (() => {
         // 차에 태우기: 머리 꼭대기 = 지붕 바로 아래. size = 크기 배수(기본 SIZE)
         mount(carMesh, model, shape, size = SIZE) {
             const s = SEAT[model] || SEAT.pony;
-            // 발 높이 (차체 속으로 들어가도 됨): 머리 꼭대기가 지붕 바로 아래 — 그래도 머리·어깨(위 45%)는 차체 위로
-            const y = Math.max(s.roof - 0.06 - shape.h * size, s.y - shape.h * size * 0.55);
+            // 발 높이 (차체 속으로 들어가도 됨): 지붕 있는 차 = 머리 꼭대기가 지붕 바로 아래(12/7 사용자 '위치를 좀 내려')
+            // 오픈카 = 지붕 한계 안에서 머리·어깨(위 45%)는 차체 위로
+            const low = s.roof - 0.06 - shape.h * size;
+            const y = model === 'roadster' ? Math.max(low, s.y - shape.h * size * 0.55) : low;
             const person = build(shape, (s.y - y) / size);   // 차체 윗면(s.y)보다 아래는 잘라 냄
             person.scale.setScalar(size);
             person.position.set(s.x, y, s.z);
