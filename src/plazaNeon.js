@@ -94,7 +94,7 @@ export function createNeonSky(root, sunSp, cloudMat) {
         col.setXYZ(i, a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k);
       }
       col.needsUpdate = true;
-      grid.material.opacity = (0.22 + 0.18 * (1 - day)) * (GRADE_MAT ? ADD_K : 1); // ?grade=mat: 색보정 뒤에 더해져 더 밝게 보여서 줄임 (plazaGrade.js)
+      grid.material.opacity = (0.22 + 0.18 * (1 - day)) * (GRADE_MAT ? ADD_K : 1); // 색보정을 재질 안에서 할 때(기본): 색보정 뒤에 더해져 더 밝게 보여서 줄임 (plazaGrade.js)
       out.hor.copy(tmp[0]); out.top.copy(tmp[3]);
       return out;
     },

@@ -401,7 +401,7 @@ export function createPlazaSky(world) {
       // 분위기 C·D: 마무리 그리기 (scene.js render가 이번 프레임만 씀). 값은 하늘 값에서 자동 계산(postFromSky)
       const pp = look.level >= 2 ? L.pp : 0;
       AO.value = 0.45 * pp;
-      if (pp > 0.01 && GRADE_MAT && look.level === 2) { // ?grade=mat: 그릇 없이 재질 안에서 (plazaGrade.js, optimization.md 7-B 시안)
+      if (pp > 0.01 && GRADE_MAT && look.level === 2) { // 기본: 그릇 없이 재질 안에서 (?grade=post = 예전 그릇) (plazaGrade.js, optimization.md 7-B 시안)
         const po = postFromSky(L, W, glowK, cov, gradeVals);
         po.amt = pp; po.exposure = po.ex; po.vig = L.vg;
         setGrade(world.renderer, po);

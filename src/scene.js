@@ -128,7 +128,7 @@ export function createWorld(canvas) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  installGrade(renderer); // ?grade=mat: 광장 색보정을 재질 안에서 (optimization.md 7-B 시안)
+  installGrade(renderer); // 광장 색보정을 재질 안에서 (optimization.md 7-B, ?grade=post = 예전 방식)
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#efe3cc');
