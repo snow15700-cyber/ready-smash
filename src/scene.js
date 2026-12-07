@@ -11,6 +11,7 @@ import { buildPlaza } from './arena-plaza.js';
 import { bakeArena } from './arena-bake.js';
 import { addGroundAO, pxRatio, shadowSize } from './plazaLook.js';
 import { addShadowProxies } from './plazaShadow.js';
+import { installGrade, clearGrade } from './plazaGrade.js';
 import { makeHands, OFF_REST, OFF_MATCH } from './hands.js';
 import { GOLD_TITLE_TEXT } from './achievements.js';
 
@@ -127,6 +128,7 @@ export function createWorld(canvas) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  installGrade(renderer); // ?grade=mat: 광장 색보정을 재질 안에서 (optimization.md 7-B 시안)
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#efe3cc');
@@ -644,7 +646,7 @@ export function createWorld(canvas) {
       }
       // 광장 분위기 시안 C·D (src/plazaLook.js): 광장을 그린 프레임에만 plazaSky가 postOn을 켬
       if (world.postOn && world.post) { world.postOn = false; world.post.render(scene, camera); }
-      else renderer.render(scene, camera);
+      else { renderer.render(scene, camera); clearGrade(); }
     },
     setArena,
     warmArena,

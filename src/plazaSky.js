@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { dotTex, seeded } from './arena-kit.js';
 import { ONLINE } from './net.js';
 import { LOOK, look, AO, liteGuard, pxRatio, createPost } from './plazaLook.js';
+import { GRADE_MAT, setGrade } from './plazaGrade.js';
 import { createPlazaDust, DUST_WX } from './plazaDust.js';
 import { CLIFF, SEA_Y } from './campusLayout.js';
 import { SEA2, SEA_U } from './campusFx.js';
@@ -83,6 +84,7 @@ const LAMP = new THREE.Color('#ffc884'), COOL = new THREE.Color('#e4ebff'), WHIT
 const tc = new THREE.Color(), tn = new THREE.Color();
 const norm = (c) => c.multiplyScalar(1 / Math.max(1e-3, c.r, c.g, c.b)); // 가장 밝은 칸을 1로 (색만 남김)
 const E_REF = 3.67, EX_REF = 1.15; // 1단계 오후(사용자 확정 C)에서 맞춘 기준: 닿는 빛 3.67 → 노출 1.15
+const gradeVals = {};
 export function postFromSky(L, W, glowK, cov, out = {}) {
   const E = L.si * W.si * 0.9 + L.hi * W.hi; // 해를 비스듬히 받는 면 기준 대략 밝기
   out.ex = Math.min(3.2, Math.max(1.05, EX_REF * Math.sqrt(E_REF / Math.max(0.3, E)))) * L.exk; // 영화 색 보정(ACES)은 어두운 곳을 더 누르므로 넉넉히
@@ -399,7 +401,11 @@ export function createPlazaSky(world) {
       // 분위기 C·D: 마무리 그리기 (scene.js render가 이번 프레임만 씀). 값은 하늘 값에서 자동 계산(postFromSky)
       const pp = look.level >= 2 ? L.pp : 0;
       AO.value = 0.45 * pp;
-      if (pp > 0.01) {
+      if (pp > 0.01 && GRADE_MAT && look.level === 2) { // ?grade=mat: 그릇 없이 재질 안에서 (plazaGrade.js, optimization.md 7-B 시안)
+        const po = postFromSky(L, W, glowK, cov, gradeVals);
+        po.amt = pp; po.exposure = po.ex; po.vig = L.vg;
+        setGrade(world.renderer, po);
+      } else if (pp > 0.01) {
         const po = (world.post ||= createPost(world.renderer));
         postFromSky(L, W, glowK, cov, po);
         po.amt = pp; po.exposure = po.ex; po.vig = L.vg;
