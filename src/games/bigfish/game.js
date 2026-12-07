@@ -33,6 +33,9 @@ export const SCHED_KEYS = ['bpm', 'actSec', 'pullEvery', 'spikeMin', 'spikeMax',
 export function createGame({ world, me = 1, names = ['사장님', '나', '사장님'] }) {
   // mode: idle · cine(🎬 출항·방생·귀항 장면) · play(막 진행) · vote(투표) · roulette(룰렛 도는 중) · result(끝)
   const G = { mode: 'idle', R: null, run: null, vote: null, me, names, msgs: [], pressFx: 0, auto: false, preview: false, humans: [me], net: null, toG: (l) => l, toL: (g) => g };
+  // 🌐 자리 상태 (배 위 자리 0·1·2마다, 사용자 확정 12/7): h 사람 · e 빈칸(탭 숨김 — 놓침) · b 사장님(나감·튕김)
+  //  seat0 = 출항 때 · hist = 바뀐 기록 { k: 막 번호(연습 2a · 진짜 2a+1), b: 박, g: 자리, st } · cur = 지금 · pend = 다시 타기(그 막 k가 시작되면 h)
+  G.cur = [0, 1, 2].map((g) => (g === me ? 'h' : 'b')); G.seat0 = G.cur.slice(); G.hist = []; G.pend = [];
   const host = () => !G.net || G.net.host();
   const send = (m) => G.net?.send(m);
   const shared = (t) => (G.net ? G.net.shared(t) : t); // 내 시계 → 함께 쓰는 시계
@@ -45,7 +48,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     clock = t;
     G.run = { seed, from, caught: [], sizes: [], stats: { P: 0, G: 0, M: 0, chances: 0, bangP: 0, bangG: 0, bangM: 0 } };
     G.result = null; G.photo = null;
-    G.hist = []; G.base = G.humans.slice(); G.fixes = 0; G.desync = 0; // 🌐 사람 칸 바뀐 기록 { k: 막 번호(연습 2a · 진짜 2a+1), b: 박, list }
+    G.hist = []; G.pend = []; G.seat0 = G.cur.slice(); G.fixes = 0; G.desync = 0;
     cine('out', () => startAct(from));
     clock = null;
   }
@@ -123,14 +126,16 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
   const hypeOf = (R) => (!TUNE.hype || R.tut ? 0 : R.need > 1 ? Math.min(1, R.depth / (R.need - 1)) : 1);
   // 막 a 시작 (같은 씨앗이면 같은 순서). practice = 그 막 앞 연습부터 (TUNE.tut 켬 + 그 막에 연습 내용이 있을 때)
   function startAct(a, practice = !!TUNE.tut) {
-    const run = G.run, seed = run.seed;
+    const run = G.run, seed = run.seed, t0 = now0();
+    const back = takePend(2 * a + (practice ? 0 : 1)); // 🌐 다시 타는 사람: 이 막부터 사람
     // 순서표 = 배 위 자리 번호로 (모든 PC가 같게). 진짜 막의 사람 칸 = 기록에서 '이 막 전까지' 바뀐 것 (소식이 조금 늦게 와도 같게)
     const tsch = practice && makeTutorial(TUNE, { act: a, lanes: 3, humans: humansG() });
     const key = 2 * a + (tsch ? 0 : 1);
+    if (!tsch) back.push(...takePend(key));
     // 진짜 막 = 순서표를 조금씩(지금 + ahead박 앞까지) 만듦 → 판정 점수로 '!'가 앞당겨질 수 있게 (⚡ earn) · 연습 = 고정 표
-    const sch = tsch || scheduler(seed, TUNE, { act: a, lanes: 3, humans: humansAt(key, -1e9).map(G.toG) });
+    const sch = tsch || scheduler(seed, TUNE, { act: a, lanes: 3, humans: humansAt(key, -1e9) });
     const tut = !!sch.tut;
-    if (sch.step) for (const c of G.hist) if (c.k === key) sch.setHumans(c.list.map(G.toG), c.b);
+    if (sch.step) for (const c of G.hist) if (c.k === key) sch.setHumans(humansAt(key, c.b), c.b);
     const C = Math.round(TUNE.countIn);
     const song = makeSong({ grade: GRADES[a], bpm: sch.bpm, genre: null }, rng((seed ^ 0x5eed) + a));
     const R = {
@@ -160,11 +165,24 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     }
     for (let i = 0; i < 3; i++) world.strain(i, false);
     world.fishTo(1); world.setFish(BIG_FISH[a].id);
+    if (back.length && G.net && host()) G.onRejoinStart?.(back, { a, practice: tut, at: shared(t0) }); // 🌐 선장: 다시 탄 사람에게 판 상태를 보내 줌
+  }
+  // 🌐 다시 타기: 막 key까지 기다리던 자리 → 지금부터 사람 (돌려줌 = 그 자리들)
+  function takePend(key) {
+    const got = G.pend.filter((p) => p.k <= key).map((p) => p.g);
+    if (!got.length) return got;
+    G.pend = G.pend.filter((p) => p.k > key);
+    for (const g of got) G.cur[g] = 'h';
+    refresh();
+    return got;
   }
   const rtNow = () => nowS() - G.R.base;
-  // 🌐 막 key의 박 b에 사람 칸 (기록 = 그 박부터 바뀜) · 원 e가 사람 차례인지 (지금 빠진 사람 칸은 바로 사장님 — 사장님 판정은 미리 정해져 모든 PC가 같음)
-  function humansAt(key, b) { let h = G.base || G.humans; for (const c of G.hist || []) if (c.k < key || (c.k === key && c.b <= b)) h = c.list; return h; }
-  const human = (e) => G.humans.includes(e.lane) && humansAt(G.R.key, e.beat).includes(e.lane);
+  // 🌐 막 key의 박 b에 자리마다 상태 (기록 = 그 박부터 바뀜) · humansAt = 그때 사람 자리(배 위 자리 번호 — 순서표용)
+  function stAt(key, b) { const s = G.seat0.slice(); for (const c of G.hist) if (c.k < key || (c.k === key && c.b <= b)) s[c.g] = c.st; return s; }
+  const humansAt = (key, b) => { const s = stAt(key, b); return [0, 1, 2].filter((g) => s[g] === 'h'); };
+  // 원 e를 누가 맡나: 지금 빠진 칸은 바로(사장님 판정은 미리 정해져 모든 PC가 같음) · 아니면 그 박의 상태
+  function stOf(e) { const g = G.toG(e.lane), now = G.cur[g]; return now !== 'h' ? now : stAt(G.R.key, e.beat)[g]; }
+  const human = (e) => stOf(e) === 'h';
   const mineH = (e) => e.lane === me && human(e); // 내가 누를 원
   // 순서표를 박 b + ahead까지 만들고 새 원을 R.evs에 붙임
   function grow(R, b) {
@@ -410,6 +428,8 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
   }
   function finish(r) {
     G.mode = 'result';
+    if (G.pend.length && G.net && host()) G.onRejoinOver?.(G.pend.map((p) => p.g)); // 🌐 다시 타려던 사람: 판이 끝났어요
+    G.pend = [];
     G.result = { ...r, caught: r.outcome === 'lost' ? [] : [...G.run.caught], stats: G.run.stats, sizes: [...G.run.sizes], photo: r.outcome === 'lost' ? null : G.photo, seed: G.run.seed, act: G.R.a };
   }
 
@@ -516,8 +536,14 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     }
     if (!R.done) {
       // CPU: 순서표에 미리 정해진 대로 (사람 칸이 아니면)
-      for (const e of R.evs) if (!human(e)) { // 🌐 사람이 아닌 칸(나간 사람 칸도 사장님이 이어받음)
-        if (e.kind === 'spike') { if (!e.res && rt > e.t + at('goodMs', e.act) / 1000) resolve(e, 'Miss', 0.3); continue; }
+      for (const e of R.evs) {
+        const s = stOf(e); if (s === 'h') continue; // 🌐 사람이 아닌 칸: 사장님(b) = 미리 정해진 판정 · 빈칸(e, 탭 숨김) = 놓침
+        const late = at('goodMs', e.act) / 1000;
+        if (e.kind === 'spike' || s === 'e') {
+          if (!e.res && rt > e.t + late) resolve(e, 'Miss', 0.3);
+          if (e.kind === 'reel' && e.res && e.res !== 'Miss' && !e.tail && rt > e.tEnd + late) resolveTail(e, 'Miss', 0.3);
+          continue;
+        }
         if (!e.res && rt >= e.t + (e.cpuOff ?? 0)) resolve(e, e.cpu ?? 'Perfect', e.cpuOff ?? 0);
         if (e.kind === 'reel' && e.res && e.res !== 'Miss' && !e.tail && rt >= e.tEnd + (e.cpuTailOff ?? 0)) resolveTail(e, e.cpuTail ?? 'Perfect', e.cpuTailOff ?? 0);
       }
@@ -620,19 +646,59 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     else if (m.k === 'pose' && G.cine?.kind === 'photo' && L !== me && !G.cine.ph.poses[L]) { posed(L, m.id, nowS() - G.cine.t0); photoReady(); }
     else if (m.k === 'snap') setSnap(loc(m.at));
   }
-  // 🌐 사람 바뀜(누가 나감·자리 비움 → 그 칸은 사장님 · 돌아옴 → 다시 사람): list = 사람 칸(내 화면) · from = { k: 막 번호, b: 박 } (선장이나 비운 사람이 정함 → 모든 PC 같게)
-  //  순서표엔 from 박부터 · 빠진 칸은 바로 사장님(판정이 미리 정해져 있어 같음) · 돌아온 칸은 from 박부터 사람
-  function setHumans(list, from = null) {
-    from ||= beatNow();
-    G.humans = list.slice();
-    (G.hist ||= []).push({ k: from.k, b: from.b, list: list.slice() });
-    G.hist.sort((x, y) => x.k - y.k || x.b - y.b);
+  // 🌐 출항 때 사람 자리(배 위 자리 번호) — 나머지는 사장님
+  function initSeats(seatsG) { G.cur = [0, 1, 2].map((g) => (seatsG.includes(g) ? 'h' : 'b')); G.seat0 = G.cur.slice(); G.hist = []; G.pend = []; refresh(); }
+  // 🌐 자리 g의 상태가 바뀜 (online.js가 부름): st = h 사람 · e 빈칸(놓침) · b 사장님 · from = { k: 막 번호, b: 박 } (모든 PC 같게)
+  //  순서표엔 from 박부터 · 빠진 칸은 바로(사장님 판정은 미리 정해져 있어 같음) · h(다시 타기)는 막 k가 시작될 때부터 (takePend)
+  function setSeat(g, st, from = null) {
+    from ||= beatFor(g);
+    G.hist.push({ k: from.k, b: from.b, g, st });
+    G.hist.sort((x, y) => x.k - y.k || x.b - y.b); // 같은 박이면 먼저 온 것 먼저 (sort는 순서를 지킴)
+    G.pend = G.pend.filter((p) => p.g !== g);
+    if (st === 'h') G.pend.push({ g, k: from.k }); else G.cur[g] = st;
     const R = G.R;
-    if (R?.gen && from.k === R.key) R.gen.setHumans(list.map(G.toG), from.b);
-    else if (R?.gen && from.k < R.key && G.mode === 'play') R.gen.setHumans(list.map(G.toG), beatNow().b); // 너무 늦게 온 소식 → 지금부터라도
+    if (R?.gen && from.k === R.key) R.gen.setHumans(humansAt(R.key, from.b), from.b);
+    else if (R?.gen && from.k < R.key && G.mode === 'play') { const b = beatNow().b; R.gen.setHumans(humansAt(R.key, b), b); } // 너무 늦게 온 소식 → 지금부터라도
+    refresh();
+  }
+  // 사람 칸(내 화면) = 지금 h인 자리 → 이름표·꾸미기(page.js onHumans)
+  function refresh() {
+    G.humans = [0, 1, 2].filter((l) => G.cur[G.toG(l)] === 'h');
+    const R = G.R;
     if (R?.hold && !mineH(R.hold)) R.hold = null;
     if (G.cine?.kind === 'photo') photoReady();
+    G.onHumans?.();
   }
+  // 자리 g를 바꿀 박: 다시 타려고 기다리는 자리면 그 막 처음(다시 타기를 취소) · 아니면 지금 + 몇 박 뒤
+  function beatFor(g) { const p = G.pend.find((x) => x.g === g); return p ? { k: p.k, b: -1e9 } : beatNow(); }
+  // 🌐 다시 타는 사람이 들어올 막 (선장이 정함, 사용자 확정 12/7 '다음 막부터'): 소식이 늦어도 모두 같게 시작까지 2~3초 넘게 남은 막 · 더 할 막이 없으면 null
+  function rejoinKey() {
+    const R = G.R, run = G.run; if (!run) return null;
+    const next = (a) => (a >= 2 ? null : 2 * (a + 1));
+    if (G.mode === 'play' && R) {
+      if (R.done) return R.caught ? next(R.a) : null;
+      if (R.tut) return R.sch.timeOf(R.sch.total) - rtNow() > 3 ? 2 * R.a + 1 : next(R.a);
+      return next(R.a);
+    }
+    if (G.mode === 'vote' || G.mode === 'roulette') return G.vote?.decided && !G.vote.decided.go ? null : next(R.a);
+    if (G.mode === 'cine') {
+      const C = G.cine, n = C.kind === 'deeper' ? C.next : C.kind === 'out' ? run.from : null;
+      if (n == null) return null;
+      return C.dur - (nowS() - C.t0) > 2 ? 2 * n : 2 * n + 1;
+    }
+    return null;
+  }
+  // 🌐 다시 탄 사람(나): 선장이 보내 준 판 상태로 그 막부터 (s.at = 내 시계)
+  function resume(s) {
+    initSound(); initVoice();
+    G.run = { seed: s.seed, from: s.from, caught: s.caught.slice(), sizes: s.sizes.slice(), stats: { P: 0, G: 0, M: 0, chances: 0, bangP: 0, bangG: 0, bangM: 0 } };
+    G.result = null; G.photo = null; G.cine = null; world.cine(null);
+    G.hist = s.hist.map((c) => ({ ...c })); G.seat0 = s.seat0.slice(); G.cur = s.cur.slice(); G.pend = []; G.fixes = 0; G.desync = 0;
+    refresh();
+    withClock(s.at, () => startAct(s.a, s.practice));
+  }
+  // 선장: 다시 타는 사람에게 보낼 판 상태
+  const snapshot = (info) => ({ ...info, seed: G.run.seed, from: G.run.from, caught: G.run.caught, sizes: G.run.sizes, hist: G.hist, seat0: G.seat0, cur: G.cur });
   // 지금 사람 칸을 바꾸면 순서표에 넣을 때: 막 중 = 지금 + 몇 박 뒤 · 막 사이(장면·투표) = 다음 진짜 막의 8박부터
   function beatNow() {
     const R = G.R;
@@ -641,6 +707,6 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     return { k: 2 * next + 1, b: 8 };
   }
 
-  Object.assign(G, { CINE, recv, setHumans, beatNow, isHost: host, start, startAct, skipCine, press, release, skip, castVote, frame, rtNow, stop() { G.mode = 'idle'; G.R = null; G.vote = null; G.cine = null; world.cine(null); for (let i = 0; i < 3; i++) world.strain(i, false); } });
+  Object.assign(G, { CINE, recv, initSeats, setSeat, beatFor, rejoinKey, resume, snapshot, beatNow, isHost: host, start, startAct, skipCine, press, release, skip, castVote, frame, rtNow, stop() { G.mode = 'idle'; G.R = null; G.vote = null; G.cine = null; world.cine(null); for (let i = 0; i < 3; i++) world.strain(i, false); } });
   return G;
 }
