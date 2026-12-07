@@ -37,6 +37,7 @@ export default defineConfig({
         parking: fileURLToPath(new URL('./parking.html', import.meta.url)), // 🚗 광장 주차장 시안 (docs/dev/commute.md 3장)
         cats: fileURLToPath(new URL('./cats.html', import.meta.url)), // 고양이 모형 시안 (docs/dev/cats.md 2단계)
         hands: fileURLToPath(new URL('./hands.html', import.meta.url)), // 떠 있는 손 시안 (docs/dev/hands.md 1단계)
+        driver: fileURLToPath(new URL('./driver.html', import.meta.url)), // 09시 차에 내 캐릭터 태우기 시안 (docs/dev/commute/driver.md 1단계)
         emotes: fileURLToPath(new URL('./emotes.html', import.meta.url)), // 감정표현 시안 (docs/dev/emotes.md 1단계)
         vfx: fileURLToPath(new URL('./vfx.html', import.meta.url)), // ✨ 특수효과 '지금 vs 바꾼 것' 비교 (docs/dev/vfx.md 3장)
         vfxKit: fileURLToPath(new URL('./vfx-kit.html', import.meta.url)), // ✨ 특수효과 도구 12개 시안 (docs/dev/vfx.md 2장)
