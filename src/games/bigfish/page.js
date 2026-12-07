@@ -95,6 +95,54 @@ function showResult() {
     pol.dataset.cap = $('polCap').textContent; pol.dataset.cap2 = $('polCap2').textContent; pol.dataset.cap3 = $('polCap3').textContent;
     pol.classList.remove('hide'); pol.style.animation = 'none'; void pol.offsetWidth; pol.style.animation = '';
   } else pol.classList.add('hide');
+  // 🎬 4단계 영화 엔딩 크레딧 (주연 · 선장 · 잡은 물고기 · 날짜)
+  const d = new Date();
+  const dateStr = `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+  const seatLabel = (g) => {
+    const l = G.toL(g);
+    return G.names[l] || seatNames[g] || '사장님';
+  };
+  const isHumanSeat = (g) => G.cur[g] !== 'b';
+  const humanSeats = [0, 1, 2].filter(isHumanSeat);
+  const castList = [...new Set(humanSeats.map(seatLabel))];
+  if (humanSeats.length < 3) castList.push('횟집 사장님');
+  let captainName = G.names[ME] || '선장';
+  if (G.net) {
+    const st = online.state();
+    captainName = st.members?.find((m) => m.id === st.hostId)?.nick || captainName;
+  }
+  const fishCredits = r.caught.length
+    ? r.caught.map((a) => `${REWARDS[a]}${r.sizes[a] ? ` ${r.sizes[a]}cm` : ''}`).join(' · ')
+    : `${REWARDS[r.lostAt ?? r.act] || '대어'} (아쉽게 놓침)`;
+  $('rCredits').innerHTML = `
+    <div class="crHead">🎬 END CREDITS</div>
+    <div class="crRow"><span>주연</span><b>${esc(castList.join(' · '))}</b></div>
+    <div class="crRow"><span>선장</span><b>${esc(captainName)}</b></div>
+    <div class="crRow"><span>출연 대어</span><b>${esc(fishCredits)}</b></div>
+    <div class="crRow"><span>촬영일</span><b>${dateStr}</b></div>`;
+  // 🏆 4단계 B급 어워드 6종 (기록이 있는 항목 위주로 깔끔하게 배정)
+  const aw = r.award;
+  const awardDefs = [
+    ['🏆 오늘의 주연', aw?.bangP, (n) => `한 방 ${n}회`],
+    ['🛟 최고의 구조대', aw?.covers, (n) => `나이스 커버 ${n}회`],
+    ['🤝 우정 충전기', aw?.boosts, (n) => `힘 보태기 ${n}회`],
+    ['🌊 입수 장인', aw?.falls, (n) => `시원한 입수 ${n}회`],
+    ['🎰 도박왕', aw?.goMax, (n) => (n >= 2 ? `더 깊이 ${n}연속!` : "'더 깊이' 승부사")],
+    ['👏 박수 부대', aw?.cheers, (n) => `열혈 응원 ${n}회`],
+  ];
+  const awRows = [];
+  for (const [title, arr, fmt] of awardDefs) {
+    if (!Array.isArray(arr)) continue;
+    const best = Math.max(0, ...arr);
+    if (best <= 0) continue;
+    let winners = [0, 1, 2].filter((g) => arr[g] === best);
+    const humanWinners = winners.filter(isHumanSeat);
+    if (humanWinners.length) winners = humanWinners;
+    const names = [...new Set(winners.map(seatLabel))].join('·');
+    awRows.push(`<div class="aw"><span class="awTitle">${title}</span><span class="awWho">${esc(names)} · ${fmt(best)}</span></div>`);
+  }
+  $('rAwards').innerHTML = awRows.join('');
+  $('rAwards').classList.toggle('hide', awRows.length === 0);
   $('rStats').innerHTML = `
     <div><b>한 방</b> ${s.chances}번 기회 · <span class="p">Perfect ${s.bangP}</span> · <span class="g">Good ${s.bangG}</span> · <span class="m">놓침 ${s.bangM}</span></div>
     <div><b>버티기</b> <span class="p">Perfect ${s.P}</span> · <span class="g">Good ${s.G}</span> · <span class="m">휘청 ${s.M}</span></div>

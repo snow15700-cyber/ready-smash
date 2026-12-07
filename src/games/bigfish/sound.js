@@ -227,4 +227,15 @@ export function cheerSigh() {
   noise(0.25, { type: 'bandpass', f: 1200, f2: 500, q: 2, gain: 0.05, at: 0.22 });
 }
 
+// 🛟💬 4단계 나이스 커버 · 빈 박자 응원 합성음
+export function niceCoverSfx() {
+  for (const [i, f] of [659, 880, 1175, 1319].entries()) tone(f, f * 1.02, 0.22, { type: 'triangle', gain: 0.13, at: i * 0.045 });
+  noise(0.18, { type: 'highpass', f: 3800, gain: 0.07, at: 0.08 });
+}
+export function idleCheerSfx() {
+  noise(0.055, { type: 'bandpass', f: 1850, q: 1.4, gain: 0.11 });
+  tone(660, 880, 0.09, { type: 'triangle', gain: 0.09, at: 0.01 });
+}
+
+
 
