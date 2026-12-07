@@ -64,8 +64,11 @@ export function scheduler(seed, tune, { act = 0, lanes = 3, humans = [1] } = {})
   const counterOn = !!at('counter'), lead = Math.max(1, Math.round(at('counterLead')));
   const cgap = () => { const lo = Math.max(1, Math.round(at('counterMin'))); return int(lo, Math.max(lo, Math.round(at('counterMax')))); };
   // 안전장치: 막 끝까지 남은 박으로 '!'를 need번 못 채울 것 같으면 다음 '!'를 앞당김 (간격 숫자가 커도 못 잡는 판은 없게)
-  const need = Math.max(1, Math.round(at('need') || 1)), perSpike = 4 + pullEvery * 3 + Math.round(at('afterSpike') || 0) + Math.max(0, Math.round(at('reelLen') || 0)) + (counterOn ? lead + pullEvery : 0); // '!' 하나에 드는 박(꾹·반격 끼는 것까지 넉넉히)
+  const need = Math.max(1, Math.round(at('need') || 1)), perSpike = 4 + pullEvery * 3 + (Math.max(1, Math.round(at('burstMax') || 1)) - 1) * 2 + Math.round(at('afterSpike') || 0) + Math.max(0, Math.round(at('reelLen') || 0)) + (counterOn ? lead + pullEvery : 0); // '!' 하나에 드는 박(꾹·반격 끼는 것까지 넉넉히)
   const minGap = Math.max(1, Math.round(at('spikeMin')));
+  // 🥁 리듬 묶음 (사용자 확정 12/7): 당김 한 번 = 같은 칸에 원 burstMin~burstMax개(1막 1~2 · 2막 1~3 · 3막 2~4). 한 사람이 다 받고 다음 사람.
+  //  원 사이 = 1박, burstHalf 확률로 반 박(8분음표 '따다', 3막). 다음 당김은 마지막 원 + pullEvery박 뒤 정박에서. '!'·반격 간격은 원 개수로 셈
+  const bMin = Math.max(1, Math.round(at('burstMin') || 1)), bMax = Math.max(bMin, Math.round(at('burstMax') || 1)), bHalf = at('burstHalf') || 0;
   let b = Math.max(2, Math.ceil(at('shrink'))), prev = -1, untilSpike = gap(), sinceSpike = 0, untilCounter = counterOn ? cgap() : Infinity;
   let lastB = -Infinity; // 마지막으로 만든 박 (점수·사람 바뀜은 '그 박 이상인 첫 박'을 만들 때 들어감 → 그 박을 이미 만들었으면 늦음)
   const S = {
@@ -138,9 +141,17 @@ export function scheduler(seed, tune, { act = 0, lanes = 3, humans = [1] } = {})
       b += reelLen + pullEvery;
       return;
     }
-    events.push({ kind: 'pull', beat: b, lane, act, cpu, cpuOff });
-    prev = lane; untilSpike--; sinceSpike++; untilCounter--;
-    b += pullEvery;
+    // 🥁 리듬 묶음: 첫 원은 위에서 뽑은 CPU 판정 그대로(묶음 1개면 예전과 같음) · 나머지 원은 따로 뽑음. 막 끝을 넘으면 거기까지만
+    const n = bMin + (bMax > bMin ? int(0, bMax - bMin) : 0);
+    let bt = b, k = 0;
+    for (; k < n && bt <= total - 1; k++) {
+      let c = cpu, co = cpuOff;
+      if (k) { const r2 = rnd(), o2 = (rnd() - 0.5) * 0.08; c = r2 < at('cpuMiss') ? 'Miss' : rnd() < 0.55 ? 'Perfect' : 'Good'; co = c === 'Miss' ? (o2 < 0 ? -0.2 : 0.2) : c === 'Good' ? o2 + Math.sign(o2 || 1) * 0.06 : o2 * 0.4; }
+      events.push({ kind: 'pull', beat: bt, lane, act, cpu: c, cpuOff: co, ...(n > 1 ? { bi: k, bn: n } : {}) });
+      if (k < n - 1) bt += bHalf > 0 && rnd() < bHalf ? 0.5 : 1;
+    }
+    prev = lane; untilSpike -= k; sinceSpike += k; untilCounter -= k;
+    b = Math.ceil(bt - 1e-9) + pullEvery; // 반 박으로 끝나도 다음 당김은 정박
   }
 }
 
@@ -155,11 +166,16 @@ const TUTORIAL = {
     for (let i = 0, prev = -1; i < 4; i++) {
       let lane = i % 2 === 0 ? hum[(i / 2) % hum.length] : others[((i - 1) / 2) % Math.max(1, others.length)];
       if (lane === undefined || lane === prev) lane = [...hum, ...others].find((x) => x !== prev); // 같은 칸 연속은 안 됨
+      if (i === 2) { // 🥁 리듬 묶음 맛보기: 사람 칸에 원 2개 (따·따)
+        events.push({ kind: 'pull', beat: 6, lane, cpu: 'Perfect', cpuOff: 0, bi: 0, bn: 2 }, { kind: 'pull', beat: 7, lane, cpu: 'Perfect', cpuOff: 0, bi: 1, bn: 2 });
+        prev = lane; continue;
+      }
       events.push({ kind: 'pull', beat: 2 + i * 2, lane, cpu: 'Perfect', cpuOff: 0 }); prev = lane;
     }
     for (const lane of hum) events.push({ kind: 'spike', bang: 10, beat: 14, lane });
     const hints = [
       { beat: 0, lane: -1, txt: '줄어드는 원이 닿을 때 눌러 버텨요' },
+      { beat: 4, lane: -1, txt: '원이 여러 개 오면 하나씩 다 눌러요 (따·따)' },
       { beat: 9, lane: -1, txt: "'!' = 하나·둘·셋·넷 → 다섯에 한 방!" },
     ];
     return { total: 16, events, hints };

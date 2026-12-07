@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>09시 — 차에 내 캐릭터 태우기 시안</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #b9c3cc; overflow: hidden; font-family: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .bar { position: fixed; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; flex-wrap: wrap; justify-content: center;
+         padding: 8px 10px; border-radius: 16px; background: rgba(20,30,50,0.55); backdrop-filter: blur(8px); }
+  .bottom { bottom: 12px; } .mid { bottom: 66px; }
+  .bar button { border: 0; border-radius: 12px; padding: 7px 11px; font: 700 14px inherit; font-family: inherit; color: #fff; background: rgba(255,255,255,0.16); cursor: pointer; }
+  .bar button.sel { background: #e0333c; }
+  .bar b { color: #fff; font-size: 13px; align-self: center; padding: 0 4px; }
+  #labels div { position: fixed; transform: translate(-50%, 0); color: #fff; font: 800 14px inherit; font-family: inherit; white-space: nowrap;
+    background: rgba(20,30,50,0.7); padding: 3px 9px; border-radius: 10px; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="labels"></div>
+<div class="bar mid">
+  <b>유리</b><button data-glass="0.25">연하게</button><button data-glass="0.45">중간</button><button data-glass="0.65">진하게</button>
+  <b>크기</b><button data-size="1">지금</button><button data-size="1.4">크게</button><button data-size="1.8">아주 크게</button>
+</div>
+<div class="bar bottom">
+  <button data-cam="game">🚗 게임 시점(뒤)</button><button data-cam="side">↗️ 비스듬히 앞</button><button data-cam="near">🔍 가까이</button><button data-cam="spin">🔄 빙글</button>
+</div>
+<script src="js/lib/three.min.js"></script>
+<script>
+/* 차 모델이 쓰는 빛 번짐 도우미 (vehicles.html과 같음) */
+const GLOW_TEX = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+function glowSprite(color, size) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW_TEX, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  s.scale.set(size, size, 1); s.visible = false; return s; }
+</script>
+<script src="js/07-car-models.js"></script>
+<script src="js/26-driver.js"></script>
+<script>
+/* 1단계 시안 (docs/dev/commute/driver.md) — 바깥 페이지(/driver.html)가 광장 엔진으로 캐릭터를 뽑아 showDrivers(shape)로 넘긴다.
+   주소 ?cam=game|side|near|spin &glass=0.25|0.45|0.65 &size=0.8|1|1.2 */
+const q = new URLSearchParams(location.search);
+const st = { cam: q.get('cam') || 'side', glass: +(q.get('glass') || 0.65), size: +(q.get('size') || 1.4) };
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xb9c3cc);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x667788, 0.9));
+const sun = new THREE.DirectionalLight(0xffffff, 0.9); sun.position.set(-8, 14, -6); sun.castShadow = true;
+Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 12, bottom: -12 }); sun.shadow.mapSize.set(2048, 2048); scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: 0x55595f, roughness: 0.95 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 500);
+function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+const CARS = [['roadster', '기본 로드스터', 0xd97706], ['santafe', '튼튼한 SUV', 0x1d4ed8], ['pony', '경량 해치백', 0x10b981], ['sonata', '드리프트 머신', 0x8b5cf6], ['grandeur', '타임 컨트롤러', 0x333333]];
+const GAP = 4.2, cars = CARS.map(([m, name, col], i) => {
+  const c = createCarMesh(m, col).mesh; c.position.x = (i - 2) * GAP; scene.add(c);
+  const lb = document.createElement('div'); lb.textContent = name; document.getElementById('labels').appendChild(lb);
+  return { m, c, lb, p: null };
+});
+let shape = null;
+function place() {
+  Driver.setGlass(st.glass);
+  cars.forEach(k => { if (k.p) k.c.remove(k.p); k.p = shape ? Driver.mount(k.c, k.m, shape, st.size) : null; if (!shape) Driver.seeThrough(k.c, k.m); });
+}
+window.showDrivers = s => { shape = s; place(); };
+place();
+
+function sel() { document.querySelectorAll('button').forEach(b => b.classList.toggle('sel', !!(
+  b.dataset.cam === st.cam || (b.dataset.glass && +b.dataset.glass === st.glass) || (b.dataset.size && +b.dataset.size === st.size)))); }
+document.querySelectorAll('button').forEach(b => b.onclick = () => {
+  if (b.dataset.cam) st.cam = b.dataset.cam;
+  if (b.dataset.glass) st.glass = +b.dataset.glass;
+  if (b.dataset.size) st.size = +b.dataset.size;
+  place(); sel();
+});
+sel();
+
+const v = new THREE.Vector3();
+function frame(t) {
+  t /= 1000;
+  if (st.cam === 'game') { camera.position.set(0, 5.2, 11); camera.lookAt(0, 1.2, -4); camera.fov = 55; }        // 게임처럼 뒤에서 (차들이 나란히)
+  else if (st.cam === 'side') { camera.position.set(-3, 6.5, -17); camera.lookAt(0, 0.6, 0); camera.fov = 45; }
+  else if (st.cam === 'near') { camera.position.set(-5.5, 2.6, -4.5); camera.lookAt(-4.2, 1.1, 0); camera.fov = 45; }   // 로드스터·SUV 가까이
+  else { const a = t * 0.3; camera.position.set(Math.sin(a) * 15, 5, Math.cos(a) * 15); camera.lookAt(0, 1, 0); camera.fov = 45; }
+  camera.updateProjectionMatrix();
+  cars.forEach(k => { v.set(k.c.position.x, 2.6, k.c.position.z).project(camera);
+    k.lb.style.left = (v.x + 1) / 2 * innerWidth + 'px'; k.lb.style.top = (1 - v.y) / 2 * innerHeight - 70 + 'px'; k.lb.style.display = v.z < 1 ? '' : 'none'; });
+  renderer.render(scene, camera); requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

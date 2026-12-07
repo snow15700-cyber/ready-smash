@@ -79,7 +79,9 @@ export function prepWave(root, extra = []) {
       // 큰 것: 원으로 자르기 (재질을 복사해서 이 물건만)
       o.traverse((m) => {
         if (!(m.isMesh || m.isPoints || m.isLine)) return;
-        m.material = Array.isArray(m.material) ? m.material.map((x) => { const c = x.clone(); patch(c, U, { pivAttr: false }); done.add(c); return c; }) : (() => { const c = m.material.clone(); patch(c, U, { pivAttr: false }); done.add(c); return c; })();
+        // clone()은 셰이더 바꾸기(onBeforeCompile)를 안 옮김 → 직접 옮김 (안 하면 바다 2단계가 판판한 파란 판이 됨, plaza/sky.md 9장)
+        const cp = (x) => { const c = x.clone(); c.onBeforeCompile = x.onBeforeCompile; c.customProgramCacheKey = x.customProgramCacheKey; patch(c, U, { pivAttr: false }); done.add(c); return c; };
+        m.material = Array.isArray(m.material) ? m.material.map(cp) : cp(m.material);
       });
     } else {
       const local = extra.includes(o) ? ctr.clone() : ctr.clone().applyMatrix4(inv);

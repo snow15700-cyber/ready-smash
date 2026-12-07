@@ -8,7 +8,7 @@ import { BF_BOAT } from '../../campusLayout.js';
 import { seaH } from '../../campusPier.js';
 import { BOAT, makeFishingBoat } from './boat.js';
 import { plazaApi, registerAddon } from '../../ui/plazaAddons.js';
-import { playShipHorn } from '../../audio.js';
+import { playHorn } from '../../audio.js';
 
 // 오가는 길 (x, z): 부두 옆 → 남쪽 → 항구 앞바다(등대 남쪽) → 동쪽 바다 끝. 귀항은 거꾸로
 const ROUTE = new THREE.CatmullRomCurve3([
@@ -77,18 +77,60 @@ async function load(id) {
 function go(kind, fish = null, o = {}) {
   if (!ensure()) return false;
   trip = { kind, t0: performance.now() / 1000, len: o.len ?? TRIP[kind], u0: o.u0 ?? 1 };
-  if (kind === 'out' && trip.len > 1) horn(); // 📯 떠날 때 (바로 바다로 보내는 것 = len 0.01은 조용히)
   load(kind === 'home' ? fish : null);
+  // 🚢 뱃고동 (사용자 B안 12/7): 출항은 막 떠날 때 · 귀항은 들어오기 시작할 때 — 광장이 보일 때만, 탄 사람(o.near) 화면은 크게
+  if (o.horn !== false && plazaApi.view.root.visible) setTimeout(() => playHorn(o.near ? 1 : 0.55), kind === 'out' ? 600 : 300);
   return true;
+}
+// 🌊 배 뒤 하얀 물길 (사용자 B안 12/7): 움직이는 동안 배 꼬리 양쪽에서 거품 원판이 생겨 퍼지며 사라짐 (V자)
+const WAKE_N = 110, WAKE_LIFE = 2.6, wake = [], wakeGeo = new THREE.CircleGeometry(1, 18).rotateX(-Math.PI / 2);
+let wakeTex = null; // 가장자리가 부드러운 거품 (가운데 진하고 바깥으로 옅어짐)
+function foamTex() {
+  if (wakeTex) return wakeTex;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 4, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.55, 'rgba(255,255,255,.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return (wakeTex = new THREE.CanvasTexture(c));
+}
+let wakeI = 0, wakeAcc = 0, lastP = null, lastT = 0;
+const tmpS = new THREE.Vector3();
+function wakeFrame(t) {
+  if (!wake.length) for (let i = 0; i < WAKE_N; i++) {
+    const m = new THREE.Mesh(wakeGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, map: foamTex(), transparent: true, opacity: 0, depthWrite: false }));
+    m.visible = false; m.renderOrder = 2; m.userData.noBake = true; m.userData.w = { t0: -99, vx: 0, vz: 0 };
+    plazaApi.view.root.add(m); wake.push(m);
+  }
+  const dt = lastT ? Math.min(0.1, t - lastT) : 0; lastT = t;
+  const p = boat.position, sp = lastP && dt > 0 ? Math.hypot(p.x - lastP.x, p.z - lastP.z) / dt : 0;
+  lastP = (lastP || new THREE.Vector3()).copy(p);
+  if (sp > 0.6 && boat.visible) {
+    wakeAcc += dt;
+    for (; wakeAcc > 0.05; wakeAcc -= 0.05) for (const side of [-1, 1]) {
+      const m = wake[wakeI++ % WAKE_N], w = m.userData.w, yaw = boat.rotation.y;
+      tmpS.set(-4.7, 0, side * 0.9).applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw).add(p); // 배 꼬리 (배 앞 = +x)
+      const out = Math.min(1.2, sp * 0.12); // 빠를수록 V가 넓게
+      w.t0 = t; w.x = tmpS.x; w.z = tmpS.z; w.vx = side * Math.sin(yaw) * out; w.vz = side * Math.cos(yaw) * out; w.k = 0.5 + Math.min(1, sp / 6) * 0.5;
+    }
+  } else wakeAcc = 0;
+  for (const m of wake) {
+    const w = m.userData.w, a = (t - w.t0) / WAKE_LIFE;
+    if (a < 0 || a >= 1) { m.visible = false; continue; }
+    const x = w.x + w.vx * (t - w.t0), z = w.z + w.vz * (t - w.t0);
+    m.visible = true;
+    m.position.set(x, seaH(x, z, t) + 0.06, z);
+    m.scale.setScalar((0.55 + a * 1.3) * w.k);
+    m.material.opacity = 0.6 * (1 - a) * (1 - a) * Math.min(1, a * 8);
+  }
 }
 function frame() {
   if (!ensure()) return;
   const t = performance.now() / 1000;
+  wakeFrame(t);
   let u = 0;
   if (trip) {
     const x = Math.min(1, (t - trip.t0) / trip.len);
     u = trip.kind === 'out' ? easeIn(x) : easeIn(1 - x) * trip.u0; // 귀항: 바다 끝(1)에서 점점 느려지며 부두(0)로
-    if (trip.kind === 'home' && !trip.horned && u < HORN_U) { trip.horned = true; horn(); } // 📯 돌아와 항구 앞바다에 들어설 때
     if (x >= 1 && trip.kind === 'out') { u = 1; trip.done = true; }
     if (x >= 1 && trip.kind === 'home') { // 부두에 닿음 → 제자리에서 돌아 묶임
       const sp = (t - trip.t0 - trip.len) / SPIN;
@@ -98,9 +140,6 @@ function frame() {
   place(u, t, trip?.kind === 'home');
   after(t);
 }
-// 📯 배 경적 (사용자 12/7): 녹음 파일, 배 자리에서 울림 (audio.js — 거리만큼 작게)
-const HORN_U = 0.4; // 귀항 경적 = 길에서 이만큼 남았을 때 (탄 사람 화면은 0.42부터라 바로)
-function horn() { if (boat) playShipHorn([boat.position.x, boat.position.y + 3, boat.position.z]); }
 function after(t) {
   parts.flag && (parts.flag.rotation.y = Math.sin(t * (trip && !trip.done ? 9 : 3)) * 0.25);
   cargo?.userData.anim?.(t);

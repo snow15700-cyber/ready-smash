@@ -7,7 +7,10 @@
 export const TUNE = {
   bpm: [110, 120, 130], // 막마다 빠르기 (사용자 12/5)
   actSec: [60, 80, 100], // 막 시간(초, 마디 단위로 맞춤) — 이 안에 못 잡으면 줄이 끊김 (사용자 예시 1분·1분20초·1분40초)
-  pullEvery: 2, // 당김 주기(박): 초대어가 몇 박마다 한 칸을 당기나 (문서 확정: 2박)
+  pullEvery: 2, // 당김 주기(박): 한 당김(묶음)의 마지막 원 뒤 몇 박 쉬고 다음 칸을 당기나 (문서 확정: 2박)
+  burstMin: [1, 1, 2], // 🥁 리듬 묶음: 당김 한 번에 그 칸 원 최소 개수 (사용자 확정 12/7 — 기다림 줄이기)
+  burstMax: [2, 3, 4], // 🥁 리듬 묶음: 최대 개수 (사용자 확정 12/7: 1막 2 · 2막 3 · 3막 4)
+  burstHalf: [0, 0, 0.4], // 🥁 묶음 안 원 사이가 반 박(8분음표 '따다')일 확률 — 3막만 (Claude 제안)
   ringStart: 3.4, // 버티기 원: 줄어드는 원 시작 크기(기본 원의 몇 배) — 혼자 낚시와 같음
   shrink: 2, // 버티기 원: 몇 박 동안 줄어드나 — 혼자 낚시와 같음
   spikeRingStart: 4.4, // 한 방 원: 시작 크기 (더 굵고 큼)
@@ -28,9 +31,11 @@ export const TUNE = {
   counterMin: [8, 8, 8], // 반격 간격: 당김 몇 번마다 한 번 — 가장 짧게 (Claude 제안)
   counterMax: [12, 12, 12], // 반격 간격: 가장 길게 (Claude 제안)
   counterLead: 3, // 반격 예고 박 수 (예고 '⚠️ 반격!' → 이만큼 뒤 박에 다 같이, 원도 이만큼 줄어듦) (Claude 제안)
-  voteSec: 5, // 막 사이 투표 시간(초, 사용자 12/5) — 안 낸 사람은 룰렛에서 빠짐, 아무도 안 내면 돌아가기
+  voteSec: 8, // 막 사이 투표 시간(초, 사용자 12/7 — 5초는 짧아서) — 안 낸 사람은 룰렛에서 빠짐, 아무도 안 내면 돌아가기
   countIn: 4, // 시작 카운트 박 수 (3·2·1·시작!)
   voice: 0, // '하나·둘·셋·넷'을 목소리로도 (브라우저 음성 — 1 켬 / 0 끔, 사용자 12/5 끔. 꺼도 '똑똑똑똑' 소리는 남)
+  tutShade: 0.7, // 📖 연습 동안 화면 양옆 그늘 진하기(0 끔 ~ 1, 사용자 12/7 아이디어 · 숫자는 Claude 제안)
+  tutShadeW: 0.22, // 그늘 폭(화면 너비의 몫, 한쪽)
   tut: 1, // 막 앞 연습(튜토리얼, 약 10초, 벌칙 없음 — 사용자 12/5) 1 켬 / 0 끔. 그 막에 새 규칙이 있을 때만 나옴
   hype: 1, // 🔥 열기 연출(물고기가 가까워질수록 음악 겹·드럼·효과음·화면·3D가 화려해짐, 사용자 12/5) 1 켬 / 0 끔(비교용)
   jam: [0, 1, 3], // 🕊️🌊🐳 방해(2e, 사용자 확정 12/5) — 막마다 최대 단계: 한 방 1번 성공 뒤 갈매기(2막부터, 사용자 12/5) · 2번 뒤 물벼락 · 3번 뒤 고래 물안개(줄어드는 원이 흐려짐) — 3막만. 0 끔. 소리·박자는 그대로, 연습엔 안 나옴
@@ -57,11 +62,11 @@ export const TUNE = {
 };
 
 // 막마다 다를 수 있는 값 (⚙️ 창에서 칸 3개)
-export const PER_ACT = ['sizeMin', 'sizeMax', 'splatLen', 'jam', 'bpm', 'actSec', 'need', 'reel', 'reelLen', 'cool', 'counter', 'counterMin', 'counterMax', 'pullEvery', 'ringStart', 'shrink', 'spikeRingStart', 'spikeShrink', 'perfectMs', 'goodMs', 'spikeMs', 'spikeMin', 'spikeMax', 'cpuMiss'];
+export const PER_ACT = ['burstMin', 'burstMax', 'burstHalf', 'sizeMin', 'sizeMax', 'splatLen', 'jam', 'bpm', 'actSec', 'need', 'reel', 'reelLen', 'cool', 'counter', 'counterMin', 'counterMax', 'pullEvery', 'ringStart', 'shrink', 'spikeRingStart', 'spikeShrink', 'perfectMs', 'goodMs', 'spikeMs', 'spikeMin', 'spikeMax', 'cpuMiss'];
 
 // 주소 짧은 이름 → TUNE 이름 (긴 이름 ?actSec=60 도 됨)
 export const URL_KEYS = {
-  bpm: 'bpm', sec: 'actSec', need: 'need', vote: 'voteSec', pull: 'pullEvery', ring: 'ringStart', shrink: 'shrink', sring: 'spikeRingStart', sshrink: 'spikeShrink',
+  bpm: 'bpm', burst: 'burstMax', bmin: 'burstMin', half: 'burstHalf', sec: 'actSec', need: 'need', vote: 'voteSec', pull: 'pullEvery', ring: 'ringStart', shrink: 'shrink', sring: 'spikeRingStart', sshrink: 'spikeShrink',
   p: 'perfectMs', g: 'goodMs', sp: 'spikeMs', bang: 'spikeMin', bangmax: 'spikeMax', rest: 'afterSpike', cpu: 'cpuMiss', len: 'reelLen', reel: 'reel', cool: 'cool', cpull: 'coolPulls', counter: 'counter', ctr: 'counterMin', ctrmax: 'counterMax', lead: 'counterLead', count: 'countIn', voice: 'voice', tut: 'tut', heat: 'heat', hype: 'hype', jam: 'jam', fog: 'fogBeats', fogmin: 'fogMin', fogfrom: 'fogFrom', fogto: 'fogTo', ot: 'ot', ringy: 'ringY', earn: 'earn', ep: 'earnP', eg: 'earnG', em: 'earnM', tense: 'tense', cine: 'cine', bar: 'cineBar', splat: 'splatLen', photo: 'photo', smin: 'sizeMin', smax: 'sizeMax', luck: 'sizeLuck', svis: 'sizeVis',
 };
 
@@ -70,6 +75,9 @@ export const TUNE_INFO = {
   bpm: ['빠르기 BPM', '', 60, 200],
   actSec: ['막 시간', '초', 15, 300],
   pullEvery: ['당김 주기', '박', 1, 8],
+  burstMin: ['🥁 한 당김 원 최소', '개', 1, 6],
+  burstMax: ['🥁 한 당김 원 최대', '개', 1, 6],
+  burstHalf: ['🥁 반 박 원 확률', '0~1', 0, 1],
   ringStart: ['버티기 원 시작 크기', '배', 1.5, 6],
   shrink: ['버티기 원 줄어드는 박', '박', 0.5, 4],
   spikeRingStart: ['한 방 원 시작 크기', '배', 1.5, 7],
@@ -94,6 +102,8 @@ export const TUNE_INFO = {
   countIn: ['시작 카운트', '박', 2, 8],
   voice: ['하나·둘·셋·넷 목소리', '1/0', 0, 1],
   tut: ['막 앞 연습(튜토리얼)', '1/0', 0, 1],
+  tutShade: ['📖 연습 양옆 그늘 진하기', '0~1', 0, 1],
+  tutShadeW: ['📖 연습 그늘 폭(한쪽 몫)', '0~0.5', 0, 0.5],
   heat: ['음악 기본 겹', '0~3', 0, 3],
   hype: ['🔥 열기 연출', '1/0', 0, 1],
   jam: ['🕊️🌊🐳 방해 최대 단계(1갈매기·2물벼락·3물안개)', '단계', 0, 3],

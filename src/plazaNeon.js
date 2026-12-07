@@ -6,6 +6,7 @@
 //   - 하늘 격자 + 줄무늬 해(해가 보일 때 진짜 해 자리에). 밤엔 원래 달.
 // 끄기: 아래 NEON_SKY를 false로(사용자가 '종료해 줘'라고 하면). 시험 ?neon=0 = 원래 하늘과 비교
 import * as THREE from 'three';
+import { GRADE_MAT, ADD_K } from './plazaGrade.js';
 
 const Q = new URLSearchParams(location.search);
 export const NEON_SKY = Q.get('neon') !== '0'; // 지금은 켬 (끌 때 이 줄을 false로)
@@ -93,7 +94,7 @@ export function createNeonSky(root, sunSp, cloudMat) {
         col.setXYZ(i, a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k);
       }
       col.needsUpdate = true;
-      grid.material.opacity = 0.22 + 0.18 * (1 - day);
+      grid.material.opacity = (0.22 + 0.18 * (1 - day)) * (GRADE_MAT ? ADD_K : 1); // 색보정을 재질 안에서 할 때(기본): 색보정 뒤에 더해져 더 밝게 보여서 줄임 (plazaGrade.js)
       out.hor.copy(tmp[0]); out.top.copy(tmp[3]);
       return out;
     },

@@ -74,6 +74,8 @@ syncAct();
 $('again').addEventListener('click', () => begin(true));
 $('fresh').addEventListener('click', () => begin(false));
 function showResult() {
+  voyage.clear(); // 🌐 판이 끝남 → 다시 타기 안 물음
+  if (G.plaza) toPlaza({ ev: 'done' });
   const r = G.result, s = r.stats;
   const got = r.caught.map((a) => REWARDS[a]).join(' · ');
   if (r.outcome === 'all') { $('rTitle').textContent = '🐋 세 막 모두 잡았다!'; $('rSub').textContent = `가져가는 것: ${got}`; }
@@ -140,18 +142,29 @@ const online = createOnline({
   lobby: renderLobby,
   start: beginOnline,
   msg: (m) => G.recv(m),
-  humans: (seats, from) => applyHumans(seats, from),
-  busy: (t) => { if (online.busyHook) return online.busyHook(t); $('lobby').classList.add('hide'); $('startMsg').textContent = t; $('start').classList.remove('hide'); },
+  seat: (g, st, from) => G.setSeat(g, st, from),
+  beatFor: (g) => G.beatFor(g),
+  rejoinKey: () => G.rejoinKey(),
+  selfOut: () => { G.release(); G.stop(); waitBar('🙈 탭을 비운 동안 내 칸은 빈칸(놓침)이에요'); },
+  waiting: () => { G.stop(); for (const id of ['start', 'result', 'lobby', 'rejoin']) $(id).classList.add('hide'); if (G.plaza) toPlaza({ ev: 'rejoined' }); waitBar('🐋 다시 탔어요! <b>다음 막부터</b> 내 차례예요 · 잠깐 기다려요'); },
+  resume: resumeOnline,
+  over: (t, lobby) => {
+    waitBar(null); G.stop(); voyage.clear();
+    if (G.plaza) { online.leave(); return toPlaza({ ev: 'abort', why: '⛵ ' + (t || '이미 끝난 판이에요') }); }
+    if (lobby) return;
+    for (const id of ['result', 'lobby', 'rejoin']) $(id).classList.add('hide');
+    $('startMsg').textContent = t; $('start').classList.remove('hide');
+  },
+  busy: (t) => { waitBar(null); voyage.clear(); if (online.busyHook) return online.busyHook(t); $('lobby').classList.add('hide'); $('startMsg').textContent = t; $('start').classList.remove('hide'); },
   error: (t) => (G.plaza ? (online.leave(), window.parent.postMessage({ smash: 'bf', ev: 'abort', why: '⛵ ' + t }, location.origin)) : toast(t)),
-  beatNow: () => G.beatNow(),
-  toLobby: () => { clearTimeout(startT); G.stop(); G.result = null; $('result').classList.add('hide'); renderLobby(online.state()); },
+  toLobby: () => { clearTimeout(startT); waitBar(null); voyage.clear(); G.stop(); G.result = null; $('result').classList.add('hide'); renderLobby(online.state()); },
 });
 G.online = online;
 $('mkRoom').addEventListener('click', () => { initSound(); online.create(myNick(), { look: myLookNow(), title: myTitleNow() }); $('start').classList.add('hide'); });
 $('joinBtn').addEventListener('click', () => { const c = $('codeIn').value.trim(); if (c.length < 4) return toast('코드 4자리를 넣어요'); initSound(); online.join(c, myNick(), { look: myLookNow(), title: myTitleNow() }); $('start').classList.add('hide'); });
 $('codeIn').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') $('joinBtn').click(); });
 $('nick').addEventListener('keydown', (e) => e.stopPropagation());
-$('lbLeave').addEventListener('click', () => { clearTimeout(startT); online.leave(); G.net = null; $('lobby').classList.add('hide'); $('start').classList.remove('hide'); });
+$('lbLeave').addEventListener('click', () => { clearTimeout(startT); voyage.clear(); online.leave(); G.net = null; $('lobby').classList.add('hide'); $('start').classList.remove('hide'); });
 $('lbGo').addEventListener('click', () => { if (!online.start({ seed: (Math.random() * 1e9) >>> 0, from, tune: JSON.stringify(TUNE), vid: newVid() })) toast('사람이 2명 이상이어야 출항해요'); });
 $('lbCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(online.code); toast('코드를 복사했어요'); } catch { /* 안 됨 */ } });
 $('toLobby').addEventListener('click', () => { if (G.plaza) return plazaBack(); online.toLobby(); });
@@ -170,16 +183,31 @@ function renderLobby(st) {
   $('lbMsg').innerHTML = (st.isHost ? (n < 2 ? '친구에게 코드를 알려 주세요 · <b>2명 이상</b>이면 출항할 수 있어요' : `${n}명 탔어요! 빈자리는 횟집 사장님이 채워요`) : st.synced ? '선장(👑)이 출항하면 시작해요' : '⏱️ 서버 시계 맞추는 중…') + (account.loggedIn ? `<br><small>🏆 막을 잡으면 업적·사장님 옷 → ${esc(account.nick)}</small>` : '<br><small>손님은 업적을 못 받아요 (광장에서 로그인하면 받아요)</small>') + (st.online ? '' : '<br><i>(서버 설정이 없는 곳이라 같은 브라우저 탭끼리만 돼요)</i>');
 }
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-function beginOnline(m) {
+// 출항 소식(m)으로 판 준비: 선장의 숫자 · 내 자리 → 화면 가운데 · 이름·꾸미기 (출항 · 다시 타기 같이 씀)
+function netSetup(m) {
   initSound(); setSoundOn(FISH_TUNE.sound); initAudio();
   if (m.tune) { const t = JSON.parse(m.tune); for (const k of Object.keys(t)) if (k in TUNE) TUNE[k] = t[k]; buildPanel(); } // 선장의 숫자 그대로
-  if (G.plaza) { TUNE.cine = 1; TUNE.photo = 1; plazaOutEnd = online.local(m.at) + G.CINE.out; } // 🐋 광장 배: 출항·귀항 장면은 광장에서 보여 줌 (장면 시간은 그대로 써서 모두 같이)
+  if (G.plaza) { TUNE.cine = 1; TUNE.photo = 1; } // 🐋 광장 배: 출항·귀항 장면은 광장에서 보여 줌 (장면 시간은 그대로 써서 모두 같이)
   const my = online.mySeat ?? 1;
   G.toL = (g) => (g - my + 4) % 3; G.toG = (l) => (l + my + 2) % 3; // 내 자리 → 화면 가운데(1)
   G.net = { host: online.isHost, send: online.send, shared: online.shared, local: online.local };
   seatNames = m.names || {}; seatCrew = m.crew || {}; curSeed = m.seed;
-  G.vid = m.vid || null; if (G.vid) setTimeout(() => bfJoin(m.vid, guestKey).then((r) => { if (r.status !== 'ok') console.warn('[대어잡이] 배 타기(서버)', r.status); }), (online.mySeat ?? 0) * 1500); // 자리마다 1.5초씩 띄움(가짜 서버는 탭끼리 저장이 늦게 보여 겹칠 수 있어서 — 진짜 서버는 상관없음) · 🏆 서버에 '이 배 탔어요' (supabase/73)
-  G.run = null; applyHumans(m.seats, null);
+  G.vid = m.vid || null;
+  if (G.plaza) toPlaza({ ev: 'voyage', code: online.code, id: online.id }); else voyage.save();
+}
+// 🌐 다시 탐: 선장이 보내 준 판 상태로 그 막부터 (사용자 확정 12/7 '다음 막부터')
+function resumeOnline(m) {
+  netSetup(m.start);
+  for (const id of ['start', 'result', 'lobby', 'rejoin']) $(id).classList.add('hide');
+  waitBar(null);
+  G.resume({ ...m.game, at: online.local(m.game.at) });
+  toast('🐋 다시 내 차례!');
+}
+function beginOnline(m) {
+  netSetup(m);
+  if (G.plaza) { plazaOutEnd = online.local(m.at) + G.CINE.out; G.plazaTick?.(); }
+  if (G.vid) setTimeout(() => bfJoin(m.vid, guestKey).then((r) => { if (r.status !== 'ok') console.warn('[대어잡이] 배 타기(서버)', r.status); }), (online.mySeat ?? 0) * 1500); // 자리마다 1.5초씩 띄움(가짜 서버는 탭끼리 저장이 늦게 보여 겹칠 수 있어서 — 진짜 서버는 상관없음) · 🏆 서버에 '이 배 탔어요' (supabase/73)
+  G.run = null; G.initSeats(m.seats);
   for (const id of ['start', 'result']) $(id).classList.add('hide');
   // ⛵ 출항 신호 3초 뒤 다 같이 시작 (모두 소식을 받을 시간) — 그동안 대기실에 3·2·1
   const t = online.local(m.at), tick = () => {
@@ -243,12 +271,21 @@ function plazaBack() { online.leave(); G.net = null; toPlaza({ ev: 'back' }); }
 if (PLAZA) {
   G.plaza = true;
   G.CINE.home = 14; // 광장에서 배가 들어오는 시간 (항구 앞바다부터 + 4초 돌아 묶임, plazaCrew.js)
+  G.CINE.out = 8; // 광장에서 배가 떠나는 장면 (+ 3초 카운트) — 🎬 카메라가 배 뒤 → 등대 옆 → 수평선까지 보도록 4.4초에서 늘림 (사용자 B안 12/7)
   for (const id of ['start', 'fame', 'gear']) $(id).style.display = 'none';
   const code = params.get('room') || '', n = Math.min(3, Math.max(2, +params.get('n') || 2)), t0 = performance.now();
+  const rejoinId = params.get('rejoin') || '';
   const abort = (why) => { online.leave(); toPlaza({ ev: 'abort', why }); };
   online.busyHook = abort;
   autoLogin().catch(() => {}).finally(() => {
-    online.join(code, meName() || (params.get('nick') || '선원').slice(0, 8), { look: myLookNow(), title: myTitleNow() });
+    const nick = meName() || (params.get('nick') || '선원').slice(0, 8);
+    if (rejoinId) {
+      initSound(); setSoundOn(FISH_TUNE.sound); initAudio();
+      waitBar('🐋 배를 찾는 중…');
+      online.join(code, nick, { look: myLookNow(), title: myTitleNow() }, rejoinId);
+      return; // 🔁 광장 배에서 다시 타기: 출항 기다리기 타이머 건너뜀
+    }
+    online.join(code, nick, { look: myLookNow(), title: myTitleNow() });
     const wait = setInterval(() => {
       if (online.playing) return clearInterval(wait);
       const st = online.state(), got = Object.keys(st.seats).length, el = performance.now() - t0;
@@ -258,6 +295,7 @@ if (PLAZA) {
   });
   // 장면 알림 (매 프레임 loop에서)
   G.plazaTick = () => {
+    if (online.out) return; // 🌐 다시 타려고 기다리는 중 (광장 장면은 그대로)
     let sc = null, left = 0, fish = null, cm = null;
     const now = performance.now() / 1000;
     if (online.playing && G.mode === 'idle' && plazaOutEnd) { sc = 'out'; left = plazaOutEnd - now; } // 출항 3초 전 ~ 출항 장면
@@ -270,15 +308,18 @@ if (PLAZA) {
   };
 }
 
-// 사람 칸 바꾸기 (출항 때 · 누가 나가면 그 칸은 사장님이 이어받음)
-function applyHumans(seats, from) {
-  const hl = seats.map(G.toL);
-  if (G.run) G.setHumans(hl, from); else G.humans = hl;
+// 🌐 칸마다 모습·이름표 (game.js가 자리 상태를 바꿀 때마다): 사람(h)·빈칸(e, 탭 숨김) = 그 사람 꾸미기 · 사장님(b) = 사장님
+G.onHumans = () => {
+  if (!G.net) return;
+  const stL = (l) => G.cur[G.toG(l)], people = [0, 1, 2].filter((l) => stL(l) !== 'b');
   const crewOf = (l) => seatCrew[G.toG(l)] || {};
-  world.dressLanes(curSeed, hl, G.toG, [0, 1, 2].map((l) => crewOf(l).look || null)); // 🎽 사람 칸 = 그 사람 꾸미기 (출항 때 받은 것)
-  G.names = [0, 1, 2].map((l) => (hl.includes(l) ? (l === ME ? meName() || seatNames[G.toG(l)] || '나' : seatNames[G.toG(l)] || '선원') : '사장님'));
-  world.setNames(G.names, G.names.map((_, l) => (hl.includes(l) ? crewOf(l).title || '' : '🍣 횟집')));
-}
+  world.dressLanes(curSeed, people, G.toG, [0, 1, 2].map((l) => crewOf(l).look || null)); // 🎽 사람 칸 = 그 사람 꾸미기 (출항 때 받은 것)
+  G.names = [0, 1, 2].map((l) => (people.includes(l) ? (l === ME ? meName() || seatNames[G.toG(l)] || '나' : seatNames[G.toG(l)] || '선원') : '사장님'));
+  world.setNames(G.names, G.names.map((_, l) => (stL(l) === 'e' ? '🙈 자리 비움' : people.includes(l) ? crewOf(l).title || '' : '🍣 횟집')));
+};
+// 🌐 선장: 다시 타는 사람의 막이 시작됨 → 판 상태를 보내 줌 · 그 전에 판이 끝나면 '끝났어요'
+G.onRejoinStart = (gs, info) => { for (const g of gs) online.resumeTo(g, G.snapshot(info)); };
+G.onRejoinOver = (gs) => { for (const g of gs) online.overTo(g); };
 
 // 🎰 투표 단추 (내 칸 아래) — 키보드: ← 또는 1 = 돌아가기 · → 또는 2 = 더 깊이
 for (const b of document.querySelectorAll('#vote button')) {
@@ -319,15 +360,15 @@ addEventListener('keydown', (e) => {
     else if (G.mode === 'idle' && !$('start').classList.contains('hide')) begin();
   }
 });
-canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); if (G.mode === 'play') G.press(); else if (G.mode === 'cine') G.skipCine(); });
+canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); if (G.mode === 'play') G.press(); else if (G.mode === 'cine') G.skipCine(); else if (online.out) initSound(); });
 // 떼기 (2막 줄 풀림: 꾹 누르다 끝 원에서 뗌) — 화면 밖에서 떼도 알게 창 전체에서 들음
 addEventListener('keyup', (e) => { if (e.code === 'Space') G.release(); });
 addEventListener('pointerup', () => G.release());
 addEventListener('pointercancel', () => G.release());
 addEventListener('blur', () => G.release());
-// 탭을 떠나면 그 판은 멈춤 (박자가 어긋나니까) — 🌐 온라인은 멈추지 않고 내 칸을 사장님이 이어받음(online.js 자리 비움) → 돌아오면 다시 나
+// 탭을 떠나면 그 판은 멈춤 (박자가 어긋나니까) — 🌐 온라인은 판이 계속 감: 내 칸은 빈칸(놓침), 돌아오면 저절로 다시 타기 → 다음 막부터 나 (online.js)
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && G.net && online.playing && G.mode !== 'result') toast('자리를 비운 동안 사장님이 대신했어요 · 몇 박 뒤 다시 내 차례!');
+  if (!document.hidden && online.out) waitBar('🐋 배로 돌아가는 중…');
   if (document.hidden && !G.net && (G.mode === 'play' || G.mode === 'vote' || G.mode === 'roulette' || G.mode === 'cine')) { G.stop(); $('startMsg').textContent = '탭을 떠나서 판을 멈췄어요. 다시 시작해요!'; $('start').classList.remove('hide'); }
 });
 
@@ -384,3 +425,33 @@ $('syncBtn').addEventListener('click', () => { if (G.mode !== 'play') openSyncCa
 $('soundBtn').addEventListener('click', () => { FISH_TUNE.sound = !FISH_TUNE.sound; initSound(); setSoundOn(FISH_TUNE.sound); $('soundBtn').textContent = FISH_TUNE.sound ? '🔊 소리 켬' : '🔇 소리 끔'; });
 let toastT = 0;
 function toast(msg, ms = 2200) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
+
+// ── 🌐 다시 타기 (사용자 확정 12/7, bigfish.md 8-5): 이 컴퓨터가 탔던 배를 기억 → 새로고침·창 닫음 뒤 '다시 타시겠어요?'
+//    판이 끝날 때까지 탈 수 있음 (판이 끝나면 지움). 광장 배는 plazaCrew.js가 기억·창을 맡음
+$('waitBar').addEventListener('pointerdown', (e) => e.stopPropagation());
+$('waitBar').addEventListener('click', (e) => {
+  if (!e.target.closest('button[data-out]') || !G.plaza) return;
+  waitBar(null); online.leave(); G.net = null; toPlaza({ ev: 'abort', why: '🏠 광장으로 돌아왔어요' });
+});
+function waitBar(html) {
+  const b = $('waitBar');
+  b.classList.toggle('hide', !html);
+  if (html) b.innerHTML = `<span>${html}</span>` + (G.plaza ? '<button type="button" data-out="1">🏠 광장으로</button>' : '');
+}
+const voyage = {
+  KEY: 'bf-voyage',
+  // 탭(sessionStorage, 새로고침에도 남음) + 컴퓨터(localStorage, 창을 닫아도 남음) 두 곳에 — 같은 브라우저 탭끼리 시험할 때 탭마다 제 것을 먼저
+  save() { const v = JSON.stringify({ code: online.code, id: online.id, nick: myNick(), t: Date.now() }); for (const st of [sessionStorage, localStorage]) try { st.setItem(this.KEY, v); } catch { /* 안 됨 */ } },
+  load() { for (const st of [sessionStorage, localStorage]) try { const v = JSON.parse(st.getItem(this.KEY) || 'null'); if (v) return v; } catch { /* 안 됨 */ } return null; },
+  clear() { for (const st of [sessionStorage, localStorage]) try { st.removeItem(this.KEY); } catch { /* 안 됨 */ } },
+};
+setInterval(() => { if (!G.plaza && online.playing && G.net && G.mode !== 'result') voyage.save(); }, 5000); // 탄 동안 '아직 탔어요' 시각을 새로
+{
+  const v = !PLAZA && voyage.load();
+  if (v && v.code && Date.now() - v.t < 10 * 60 * 1000) {
+    $('start').classList.add('hide'); $('rejoin').classList.remove('hide');
+    $('rjMsg').innerHTML = `배 코드 <b>${esc(v.code)}</b> · 아직 바다에 있으면<br><b>다음 막부터</b> 다시 같이 해요 (그동안은 사장님이 대신)`;
+    $('rjGo').addEventListener('click', () => { initSound(); $('rejoin').classList.add('hide'); waitBar('🐋 배를 찾는 중…'); online.join(v.code, v.nick, { look: myLookNow(), title: myTitleNow() }, v.id); });
+    $('rjNo').addEventListener('click', () => { voyage.clear(); $('rejoin').classList.add('hide'); $('start').classList.remove('hide'); });
+  } else if (v) voyage.clear();
+}

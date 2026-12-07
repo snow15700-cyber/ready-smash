@@ -13,15 +13,15 @@ const BASE_BR = THREE.Object3D.prototype.onBeforeRender, BASE_AR = THREE.Object3
 const BASE_BC = THREE.Material.prototype.onBeforeCompile;
 const PLAIN = new Set(['MeshLambertMaterial', 'MeshPhongMaterial', 'MeshStandardMaterial', 'MeshPhysicalMaterial', 'MeshBasicMaterial', 'MeshToonMaterial', 'MeshMatcapMaterial']);
 
-const objKey = (o) => [...o.position.toArray(), ...o.quaternion.toArray(), ...o.scale.toArray(), o.visible ? 1 : 0].join(',');
-const geoKey = (g) => Object.values(g.attributes).map((a) => a.version).join(',') + '|' + (g.index?.version ?? '-') + '|' + g.uuid;
-function matKey(m) {
+export const objKey = (o) => [...o.position.toArray(), ...o.quaternion.toArray(), ...o.scale.toArray(), o.visible ? 1 : 0].join(',');
+export const geoKey = (g) => Object.values(g.attributes).map((a) => a.version).join(',') + '|' + (g.index?.version ?? '-') + '|' + g.uuid;
+export function matKey(m) {
   const k = [m.color?.getHex(), m.emissive?.getHex(), m.emissiveIntensity, m.opacity, m.transparent, m.visible, m.side];
   for (const t of ['map', 'emissiveMap', 'alphaMap', 'normalMap', 'bumpMap', 'envMap']) if (m[t]) k.push(m[t].uuid, ...m[t].offset.toArray(), ...m[t].repeat.toArray(), m[t].rotation);
   return k.join(',');
 }
 // 같은 모습으로 그려지는 재질끼리 하나로 (처음부터 따로 만든 같은 색 재질 등)
-function sameLookKey(m) {
+export function sameLookKey(m) {
   if (!PLAIN.has(m.type) || m.onBeforeCompile !== BASE_BC || m.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey) return null;
   const tex = (t) => (t ? t.uuid : '');
   return [m.type, m.color?.getHex(), m.emissive?.getHex(), m.emissiveIntensity, m.specular?.getHex(), m.shininess, m.roughness, m.metalness, m.reflectivity, m.combine,
@@ -29,7 +29,7 @@ function sameLookKey(m) {
     m.polygonOffset, m.colorWrite, tex(m.map), tex(m.emissiveMap), tex(m.alphaMap), tex(m.normalMap), tex(m.bumpMap), m.bumpScale, tex(m.envMap), tex(m.gradientMap), tex(m.matcap),
     tex(m.specularMap), tex(m.lightMap), tex(m.aoMap), JSON.stringify(m.userData)].join('|');
 }
-const attrSig = (g) => Object.keys(g.attributes).sort().map((n) => { const a = g.attributes[n]; return `${n}:${a.itemSize}:${a.normalized}:${a.array.constructor.name}`; }).join(',') + (g.index ? '|i' : '|n');
+export const attrSig = (g) => Object.keys(g.attributes).sort().map((n) => { const a = g.attributes[n]; return `${n}:${a.itemSize}:${a.normalized}:${a.array.constructor.name}`; }).join(',') + (g.index ? '|i' : '|n');
 
 // root 아래에서 효과 함수(tick)가 움직이는 물건·재질 찾기. sim(i): 시험 i번째 단계에서 캐릭터 상태 바꾸기(휘두르기·걷기 흉내)
 function probe(root, tick, sim) {
@@ -56,7 +56,7 @@ function probe(root, tick, sim) {
 }
 
 // 삼각형 감기 방향 뒤집기 (거울 모양 조각을 합칠 때 앞뒷면이 바뀌지 않게)
-function flipWinding(g) {
+export function flipWinding(g) {
   if (g.index) { const a = g.index.array; for (let i = 0; i < a.length; i += 3) { const t = a[i + 1]; a[i + 1] = a[i + 2]; a[i + 2] = t; } return; }
   for (const attr of Object.values(g.attributes)) {
     const s = attr.itemSize, a = attr.array;
