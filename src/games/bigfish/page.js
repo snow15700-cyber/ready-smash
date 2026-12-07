@@ -266,7 +266,7 @@ if (PLAZA) {
     else if (!online.playing && G.mode === 'idle') return; // 아직 출항 전
     if (sc === plazaScene) return;
     plazaScene = sc;
-    toPlaza({ ev: 'scene', s: sc, left, fish, cm });
+    toPlaza({ ev: 'scene', s: sc, left, fish, cm, bar: TUNE.cineBar }); // bar = 광장 장면에도 같은 검은 띠
   };
 }
 

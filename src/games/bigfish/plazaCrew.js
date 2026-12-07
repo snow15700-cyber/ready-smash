@@ -27,6 +27,19 @@ const rmAd = () => addon('randomMatch');
 const AUTO_WAIT = 12000; // 랜덤으로 배에 왔는데 선원이 이만큼 안 오면: 2명 이상이면 출항 · 혼자면 내려서 다시 줄 섬
 let panel = null, cover = null, white = null, frameEl = null, launchT = 0, scene = null, sceneT = 0;
 let amHost = false, outCrew = []; // 내가 선장인지 · 같이 나간 선원 id (맨 앞 = 선장)
+let film = null; // 🎬 광장 출항·귀항 장면 동안 위아래 검은 띠 (사용자 12/7, 대어잡이 화면 hud.js cineBarH와 같은 높이)
+// on = 띠 보이기 / 걷기 · ratio = 21(21:9) · 16(16:9) · 0(얇게)
+function filmBars(on, ratio = 21) {
+  if (!film && !on) return;
+  if (!film) {
+    film = [0, 1].map((i) => { const d = document.createElement('div'); d.style.cssText = `position:fixed;left:0;right:0;${i ? 'bottom' : 'top'}:0;height:0;z-index:200;background:#000;pointer-events:none;transition:height .6s cubic-bezier(.2,.8,.3,1)`; document.body.append(d); return d; });
+    film[0].getBoundingClientRect(); // 0에서부터 스르륵
+  }
+  const H = innerHeight, W = innerWidth;
+  const h = !on ? 0 : !ratio ? H * 0.09 : Math.max(H * 0.06, Math.min(H * 0.2, (H - W * 9 / ratio) / 2));
+  for (const d of film) d.style.height = h + 'px';
+  if (!on) { const f = film; film = null; setTimeout(() => f.forEach((d) => d.remove()), 700); }
+}
 let riders = null; // 다른 사람 화면: 지금 오가는 배에 탄 선원 { kind 'out'|'home', ids }
 const TRIP_GUESS = 3 * 60e3; // 표지판 '약 N분 뒤' — 한 판 약 3분으로 어림 (Claude 제안)
 const busyBoat = () => { for (const [, p] of plazaApi.people?.() || []) if (p.bf?.o === 1 || p.bf?.o === 2) return p.bf.o; return 0; };
@@ -191,7 +204,7 @@ function closeCover(msg) {
   const c = cover, w = white;
   cover = white = frameEl = null; scene = null;
   document.body.classList.remove('cover-on', 'bf-on');
-  c.style.opacity = '0'; w.style.opacity = '0';
+  c.style.opacity = '0'; w.style.opacity = '0'; filmBars(false);
   setTimeout(() => { c.remove(); w.remove(); }, 600);
   plazaApi.view?.setInput?.(true);
   me.s = null; me.o = 0; me.d = 0; me.auto = null; me.gather = false; amHost = false; outCrew = [];
@@ -211,6 +224,8 @@ addEventListener('message', (e) => {
   const prev = scene; scene = d.s; sceneT = performance.now();
   const left = Math.max(1, Math.min(30, +d.left || 6));
   if (prev === 'home' && me.o === 2) { me.o = 3; plazaApi.sendInfo?.(); } // 배가 부두에 묶임 → 다른 사람 화면에선 부두에 섬
+  const ratio = [0, 16, 21].includes(d.bar) ? d.bar : 21;
+  if (d.s === 'out' || d.s === 'home') filmBars(true, ratio);
   if (d.s === 'out') { // 광장에서 배가 떠남 → 끝나기 조금 전에 하얗게
     showGame(false);
     if (amHost) plazaApi.send?.({ k: 'bf', a: 'out', crew: outCrew, left: Math.round(left * 10) / 10 }); // ③ 다른 사람 화면에도 배가 떠남 (상태보다 먼저)
@@ -232,7 +247,7 @@ addEventListener('message', (e) => {
     }, 800);
   } else { // 대어잡이 화면 (막·투표·사진·결과)
     if (prev === 'wait') flash(true);
-    setTimeout(() => { if (scene === d.s) { showGame(true); flash(false); } }, prev === 'out' || prev === 'home' || prev === 'wait' ? 500 : 0);
+    setTimeout(() => { if (scene === d.s) { showGame(true); flash(false); filmBars(false); } }, prev === 'out' || prev === 'home' || prev === 'wait' ? 500 : 0);
   }
 });
 

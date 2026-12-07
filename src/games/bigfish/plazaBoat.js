@@ -8,6 +8,7 @@ import { BF_BOAT } from '../../campusLayout.js';
 import { seaH } from '../../campusPier.js';
 import { BOAT, makeFishingBoat } from './boat.js';
 import { plazaApi, registerAddon } from '../../ui/plazaAddons.js';
+import { playShipHorn } from '../../audio.js';
 
 // 오가는 길 (x, z): 부두 옆 → 남쪽 → 항구 앞바다(등대 남쪽) → 동쪽 바다 끝. 귀항은 거꾸로
 const ROUTE = new THREE.CatmullRomCurve3([
@@ -76,6 +77,7 @@ async function load(id) {
 function go(kind, fish = null, o = {}) {
   if (!ensure()) return false;
   trip = { kind, t0: performance.now() / 1000, len: o.len ?? TRIP[kind], u0: o.u0 ?? 1 };
+  if (kind === 'out' && trip.len > 1) horn(); // 📯 떠날 때 (바로 바다로 보내는 것 = len 0.01은 조용히)
   load(kind === 'home' ? fish : null);
   return true;
 }
@@ -86,6 +88,7 @@ function frame() {
   if (trip) {
     const x = Math.min(1, (t - trip.t0) / trip.len);
     u = trip.kind === 'out' ? easeIn(x) : easeIn(1 - x) * trip.u0; // 귀항: 바다 끝(1)에서 점점 느려지며 부두(0)로
+    if (trip.kind === 'home' && !trip.horned && u < HORN_U) { trip.horned = true; horn(); } // 📯 돌아와 항구 앞바다에 들어설 때
     if (x >= 1 && trip.kind === 'out') { u = 1; trip.done = true; }
     if (x >= 1 && trip.kind === 'home') { // 부두에 닿음 → 제자리에서 돌아 묶임
       const sp = (t - trip.t0 - trip.len) / SPIN;
@@ -95,6 +98,9 @@ function frame() {
   place(u, t, trip?.kind === 'home');
   after(t);
 }
+// 📯 배 경적 (사용자 12/7): 녹음 파일, 배 자리에서 울림 (audio.js — 거리만큼 작게)
+const HORN_U = 0.4; // 귀항 경적 = 길에서 이만큼 남았을 때 (탄 사람 화면은 0.42부터라 바로)
+function horn() { if (boat) playShipHorn([boat.position.x, boat.position.y + 3, boat.position.z]); }
 function after(t) {
   parts.flag && (parts.flag.rotation.y = Math.sin(t * (trip && !trip.done ? 9 : 3)) * 0.25);
   cargo?.userData.anim?.(t);

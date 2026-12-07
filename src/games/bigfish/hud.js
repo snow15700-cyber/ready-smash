@@ -212,10 +212,17 @@ const CINE_TXT = {
   out: [[0, '⛵ 출항!', '선착장을 떠나 깊은 바다로'], [2.2, '🌊 초대어를 찾아서…', '']],
   home: [[0, '🏠 선착장으로 돌아가요', ''], [2.4, '🎉 무사히 도착!', '']],
 };
+// 🎬 위아래 검은 띠 높이(px): 화면을 ratio:9 극장 화면처럼 (사용자 12/7) — 이미 그보다 넓은 화면은 얇게(6%), 세로 휴대폰은 20%까지만
+export function cineBarH(W, H, ratio) {
+  if (!ratio) return H * 0.09;
+  return Math.max(H * 0.06, Math.min(H * 0.2, (H - W * 9 / ratio) / 2));
+}
 function drawCine(g, W, H, G) {
   const C = G.cine, t = performance.now() / 1000 - C.t0, u = Math.min(W, H * 1.4) / 900;
-  const bar = H * 0.09 * Math.min(1, t / 0.4, (C.dur - t) / 0.4 + 0.3);
-  g.fillStyle = 'rgba(8,16,30,.85)'; g.fillRect(0, 0, W, bar); g.fillRect(0, H - bar, W, bar);
+  const film = C.kind !== 'photo' && TUNE.cineBar; // 출항·귀항·더 깊이 = 진짜 검은 띠가 스르륵 (📸 사진은 예전 얇은 띠 — 아래 포즈 단추)
+  const slide = film ? Math.min(1, t / 0.6, Math.max(0, (C.dur - t) / 0.5)) : Math.min(1, t / 0.4, (C.dur - t) / 0.4 + 0.3);
+  const bar = cineBarH(W, H, film ? TUNE.cineBar : 0) * (film ? 1 - (1 - slide) ** 3 : slide);
+  g.fillStyle = film ? '#000' : 'rgba(8,16,30,.85)'; g.fillRect(0, 0, W, bar); g.fillRect(0, H - bar, W, bar);
   let lines = CINE_TXT[C.kind];
   if (C.kind === 'photo') { // 📸 선착장으로 → 포즈 고르기(남은 초) → 하나·둘·찰칵
     const P = C.ph, X = G.PH;
@@ -226,7 +233,7 @@ function drawCine(g, W, H, G) {
   if (C.kind === 'deeper') lines = [[0, '🐟 고마워, 잘 가!', '잡은 물고기는 바다로 — 보상은 그대로 걸고'], [2.6, `🌊 더 깊은 바다로… ${C.next + 1}막`, `${REWARDS[C.next]}을 찾아서`]];
   const cur = lines.filter((l) => t >= l[0]).pop();
   if (cur) {
-    const k = Math.min(1, (t - cur[0]) / 0.35), y = H * 0.2 + (1 - k) * 20 * u;
+    const k = Math.min(1, (t - cur[0]) / 0.35), y = Math.max(H * 0.2, bar + 50 * u) + (1 - k) * 20 * u; // 띠가 두꺼워도 글씨는 띠 아래
     g.globalAlpha = k;
     outText(g, cur[1], W / 2, y, 58 * u, '#ffffff', 8 * u);
     if (cur[2]) outText(g, cur[2], W / 2, y + 52 * u, 24 * u, '#cfe8ff', 5 * u);

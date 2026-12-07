@@ -16,7 +16,7 @@ import { makeSong, playBeat, playMelody } from '../fishing/rhythm.js';
 import { rng } from '../../util.js';
 import { EMOTE_LIST } from '../../items.js';
 import { BIG_FISH } from './models.js';
-import { engine, shipHorn, shutter, bangHit, bangHold, buildUp, splat, hypeBeat, hypeUp, counterBlock, counterFail, counterTick, countTick, initVoice, lineSnap, reelOut, rouletteTick, sayCount, tenseBeat } from './sound.js';
+import { engine, loadHorn, realHorn, shipHorn, shutter, bangHit, bangHold, buildUp, splat, hypeBeat, hypeUp, counterBlock, counterFail, counterTick, countTick, initVoice, lineSnap, reelOut, rouletteTick, sayCount, tenseBeat } from './sound.js';
 
 const nowS = () => performance.now() / 1000;
 let clock = null; // 🌐 '다음으로'를 할 때의 시각(선장이 알린 때) — 없으면 지금
@@ -41,7 +41,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
 
   // ── 한 판 시작 (from = 몇 막부터 — 시안 테스트용 막 고르기, 보통 0)
   function start(seed = (Math.random() * 1e9) >>> 0, from = 0, t = nowS()) {
-    initSound(); initVoice();
+    initSound(); initVoice(); loadHorn();
     clock = t;
     G.run = { seed, from, caught: [], sizes: [], stats: { P: 0, G: 0, M: 0, chances: 0, bangP: 0, bangG: 0, bangM: 0 } };
     G.result = null; G.photo = null;
@@ -63,11 +63,14 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     for (let i = 0; i < 3; i++) world.strain(i, false);
     if (kind === 'deeper') world.onRelease = () => { snd.splash(1); snd.win(false); };
     if (kind === 'photo') { G.cine.ph = { open: false, tp: null, mine: null, snapT: null, poses: {}, bossT: null }; return; }
-    shipHorn(kind === 'deeper' ? 2.7 : 0.4);
+    // 📯 출항·귀항 = 진짜 배 경적 녹음(사용자 12/7) · 더 깊이 = 합성 뱃고동. 광장 배(G.plaza)는 광장에서 배가 움직일 때 광장 쪽이 울림(plazaBoat.js)
+    if (kind === 'deeper') shipHorn(2.7);
+    else if (!G.plaza) G.cine.horn = realHorn(0.2);
     if (kind !== 'home') engine(kind === 'out' ? 0.9 : 2.6, CINE[kind]);
   }
   function endCine(t = nowS()) {
     const C = G.cine; if (!C) return;
+    C.horn?.stop(0.8); // 장면이 끝나면(건너뛰어도) 경적을 부드럽게 줄임
     if (C.kind === 'photo' && !G.photo && !G.net) { // 건너뛰어도 사진은 찍음: 포즈를 (안 골랐으면 랜덤으로) 정하고 찰칵 순간으로 시간을 당김
       photoPick(null);
       const sh = Math.max(0, C.ph.tp + PH.snap - (nowS() - C.t0)); C.t0 -= sh; world.cineShift(sh);

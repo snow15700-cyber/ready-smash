@@ -3,6 +3,7 @@ import { onVolume } from './volume.js';
 import meowShortUrl from './sounds/meow-short.mp3?url';
 import meowLongUrl from './sounds/meow-long.mp3?url';
 import siuUrl from './sounds/siu.mp3?url';
+import hornUrl from './sounds/ship-horn.mp3?url';
 import { playGenreBars } from './games/fishing/rhythm.js'; // 감정표현 22 배경 음악 // 😎 감정표현 17 SIUUUUUU 외침 녹음 (사용자가 준 파일, 12/3)
 let ctx = null;
 let master, dryBus, revSend, noiseBuf;
@@ -630,7 +631,7 @@ export function playRoar(pos) {
 // 🐱 고양이 '야옹' (cats.md): 녹음 2개(src/sounds/meow-*.mp3, 출처는 cats.md)
 // kind: 'hi' 짧은 '냥?'(누를 때·비빌 때·마중) | 'happy' 긴 '냐아앙~'(밥 먹고). voice = 재생 빠르기 배수(고양이마다 목소리 높이, models.js COATS.meow)
 // 내가 한 일에 대한 대답이라 거리와 상관없이 같은 크기(광장 카메라가 멀어도 들리게). 파일은 처음 소리를 켤 때 한 번 받아 둠(합쳐 약 15KB)
-const MEOW_URL = { hi: meowShortUrl, happy: meowLongUrl, siu: siuUrl }; // siu = 감정표현 녹음 (같이 받아 둠)
+const MEOW_URL = { hi: meowShortUrl, happy: meowLongUrl, siu: siuUrl, horn: hornUrl }; // siu = 감정표현 녹음 · horn = 🐋 대어잡이 배 경적 (같이 받아 둠)
 const meowBuf = {};
 function loadMeows() {
   for (const [k, url] of Object.entries(MEOW_URL)) {
@@ -649,6 +650,20 @@ export function playMeow(kind = 'hi', voice = 1) {
   const s = ctx.createBufferSource();
   s.buffer = buf;
   s.playbackRate.value = voice * jitter(0.03); // 들을 때마다 살짝 다르게
+  s.connect(out);
+  s.start(t);
+}
+
+// 📯 광장 대어잡이 배 경적 (사용자 12/7, bigfish.md 8-7): 배가 떠날 때 · 돌아와 부두에 가까워질 때. 배 자리에서 울려 멀면 작게 (배는 크게 울리니 조금 더 멀리까지)
+export function playShipHorn(pos) {
+  if (!ctx) return;
+  const buf = meowBuf.horn;
+  if (!(buf instanceof AudioBuffer)) { if (!buf) loadMeows(); return; }
+  const t = at();
+  const out = chain(t, pos, 0.5);
+  out.gain.value = Math.min(1, out.gain.value * 2.5) * 0.5;
+  const s = ctx.createBufferSource();
+  s.buffer = buf;
   s.connect(out);
   s.start(t);
 }

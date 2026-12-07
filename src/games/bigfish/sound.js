@@ -1,7 +1,8 @@
 // 🐋 대어잡이 소리 — 합성음은 혼자 낚시 것(fishing/sound.js tone·noise·snd)을 그대로 씀, 여기는 대어잡이만의 소리
 //  · 시작 카운트 '3·2·1·시작!' 똑딱 · '!' 긴장 4박: 쿵 + 올라가는 '똑' 4번(하나·둘·셋·넷) + 점점 커지는 쏴아 · 한 방 성공 쾅 · 줄 끊김
 //  · 하나·둘·셋·넷 목소리: 브라우저 음성(speechSynthesis, 한국어 목소리가 있으면) — 녹음 파일 없음. 늦게 나오는 만큼 조금 일찍 부름
-import { audioCtx, noise, tone } from '../fishing/sound.js';
+import { audioCtx, audioOut, noise, tone } from '../fishing/sound.js';
+import hornUrl from '../../sounds/ship-horn.mp3?url';
 
 const atOf = (when) => { const ac = audioCtx(); return ac ? Math.max(0, when - ac.currentTime) : 0; };
 
@@ -126,6 +127,21 @@ export function sayCount(k) {
 }
 
 // 🎬 장면 소리 (2f): 뱃고동 '뿌우-웅' (두 번) · 엔진 '두두두' (점점 빨라짐)
+// ⛵ 출항·귀항 = 진짜 배 경적 녹음(사용자 12/7, src/sounds/ship-horn.mp3 약 5.9초) — 처음 한 번 받아 둠, 아직이면 합성 뱃고동
+let hornBuf = null;
+export function loadHorn() {
+  const ac = audioCtx(); if (!ac || hornBuf) return;
+  hornBuf = fetch(hornUrl).then((r) => r.arrayBuffer()).then((b) => new Promise((ok, no) => ac.decodeAudioData(b, ok, no)))
+    .then((b) => (hornBuf = b)).catch(() => (hornBuf = null));
+}
+// at초 뒤 녹음 경적 → { stop(fade) } (장면이 끝나면 줄여서 끔)
+export function realHorn(at = 0, gain = 0.55) {
+  const ac = audioCtx(); if (!ac) return null;
+  if (!(hornBuf instanceof AudioBuffer)) { loadHorn(); shipHorn(at); return null; }
+  const t = ac.currentTime + at, g = ac.createGain(), s = ac.createBufferSource();
+  g.gain.value = gain; s.buffer = hornBuf; s.connect(g); g.connect(audioOut()); s.start(t);
+  return { stop(fade = 0.6) { const n = ac.currentTime; g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(g.gain.value, n); g.gain.linearRampToValueAtTime(0.0001, n + fade); s.stop(Math.max(t, n) + fade + 0.05); } };
+}
 export function shipHorn(at = 0) {
   for (const [d, len] of [[0, 0.7], [0.85, 1.3]]) {
     tone(110, 108, len, { type: 'sawtooth', gain: 0.09, at: at + d });
