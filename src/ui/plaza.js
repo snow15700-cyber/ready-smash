@@ -717,6 +717,8 @@ export function plazaFrame(now) {
     }
   }
   if (!shown) { for (const a of addons()) a.hidden?.(); bubbleStop(); if (!arenaPreview()) view.setInput(true); return false; }
+  // 대기화면(curScreen '') 중 자동 로그인이 끝나면 내 꾸미기 모습을 미리 입혀 굽기(bakeChar)까지 끝내 둔다
+  if (curScreen === '' && account.loggedIn && !pz.authedPut) { pz.authedPut = true; view.put(myFig()); }
   if (!bubbleArena()) for (const side of world.team) for (const c of side) c.group.visible = false; // 랠리하는 로비 캐릭터는 숨김
   // 걷는 중: 한 구간이 끝나면 다음 구간, 다 왔으면 도착해서 할 일 (가게 열기·혼자 하기)
   const nowMs = Date.now();

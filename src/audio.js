@@ -758,6 +758,10 @@ export function playUI(kind = 'click') {
     tick(out, t + 0.08, 3200, 1.2, 0.06, 0.05, 'bandpass');
   } else if (kind === 'win') {
     [660, 830, 990, 1320].forEach((f, i) => mode(out, t + i * 0.1, f, 0.06, 0.18));
+  } else if (kind === 'enter') {
+    // 입장 버튼 클릭: 경쾌한 탁구공 톡 + 밝게 올라가는 3화음
+    tick(out, t, 1400, 1.0, 0.22, 0.014, 'bandpass');
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => mode(out, t + i * 0.045, f, 0.055, 0.2));
   }
 }
 

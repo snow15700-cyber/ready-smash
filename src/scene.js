@@ -651,6 +651,7 @@ export function createWorld(canvas) {
     setArena,
     warmArena,
     setPlaza,
+    get isWarm() { return warm; },
     get plazaOn() { return plazaOn; },
     get plaza() { return plaza; },
     get arenaId() { return arenaId; },
