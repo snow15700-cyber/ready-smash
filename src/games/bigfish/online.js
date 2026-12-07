@@ -91,7 +91,8 @@ export function createOnline(on) {
       case 'start': // 자리표도 같이 (대기실 자리 소식을 놓쳤어도)
         lastStart = m; playing = true; if (m.seatMap) seats = m.seatMap; if (m.host) hostId = m.host;
         st = {}; for (const id of Object.keys(seats)) st[id] = 'h';
-        for (const x of members) seen.set(x.id, nowS());
+        lastTick = nowS();
+        for (const x of members) seen.set(x.id, lastTick);
         on.start(m); return;
       case 'lobby': stopAsk(); playing = false; st = {}; pickHost(); on.toLobby(); return;
       case 'seat': if (playing) applySeat(m.g, m.st, m.from); return;
@@ -104,22 +105,28 @@ export function createOnline(on) {
         if (st[m.src] === 'w') { send({ k: 'wait', to: m.src }); return; } // 이미 받아 줌 (답을 놓쳐서 또 물음)
         const k = on.rejoinKey();
         if (k == null) { send({ k: 'over', to: m.src }); return; }
+        if (st[m.src] === 'h') setSeat(g, 'b'); // 아주 빨리 다시 들어와 아직 사장님으로 바뀌기 전이면 지금 막은 사장님으로
         setSeat(g, 'h', { k, b: -1e9 }); send({ k: 'wait', to: m.src });
         return;
       }
       case 'wait': stopAsk(); playing = true; st[me.id] = 'w'; on.waiting(); return;
       case 'resume': // 판 상태를 받음 → 그 막부터 같이
         stopAsk(); lastStart = m.start; playing = true; seats = m.start.seatMap || seats; st = { ...m.st, [me.id]: 'h' }; hostId = m.host;
-        for (const x of members) seen.set(x.id, nowS());
+        lastTick = nowS();
+        for (const x of members) seen.set(x.id, lastTick);
         send({ k: 'in' }); on.resume(m); return;
       case 'over': stopAsk(); if (m.lobby) { on.over('', true); on.lobby(state()); } else { on.over('이 판은 곧 끝나서 다시 탈 수 없어요. 다음 판에 같이 해요!'); leave(); } return;
       default: if (GAME_MSGS.has(m.k)) on.msg(m);
     }
   }
   // 2초마다: 살아 있음 소식(다른 소식을 안 보냈을 때만, 탭을 숨겨도 계속) · 선장 = 소식이 끊긴 사람 찾기 · 다음 선장 = 선장 소식이 끊겼는지
+  let lastTick = 0;
   function tick() {
     if (!playing || !link) return;
     const now = nowS();
+    // 내 탭이 멈췄다 깨어난 거면(3D 준비·저사양 PC 등) 그동안 못 받은 소식으로 멀쩡한 남을 사장님으로 바꾸지 않는다 (net.js joinLocal과 같음)
+    if (lastTick && now - lastTick > HB * 2) for (const id of seen.keys()) seen.set(id, now);
+    lastTick = now;
     if (now - lastSent >= HB - 0.1) send({ k: 'hb' });
     if (document.hidden || (st[me.id] ?? 'h') !== 'h') return;
     const silent = (id) => id !== me.id && now - (seen.get(id) ?? now) > SILENT;

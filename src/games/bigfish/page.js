@@ -75,6 +75,7 @@ $('again').addEventListener('click', () => begin(true));
 $('fresh').addEventListener('click', () => begin(false));
 function showResult() {
   voyage.clear(); // 🌐 판이 끝남 → 다시 타기 안 물음
+  if (G.plaza) toPlaza({ ev: 'done' });
   const r = G.result, s = r.stats;
   const got = r.caught.map((a) => REWARDS[a]).join(' · ');
   if (r.outcome === 'all') { $('rTitle').textContent = '🐋 세 막 모두 잡았다!'; $('rSub').textContent = `가져가는 것: ${got}`; }
@@ -145,12 +146,12 @@ const online = createOnline({
   beatFor: (g) => G.beatFor(g),
   rejoinKey: () => G.rejoinKey(),
   selfOut: () => { G.release(); G.stop(); waitBar('🙈 탭을 비운 동안 내 칸은 빈칸(놓침)이에요'); },
-  waiting: () => { G.stop(); for (const id of ['start', 'result', 'lobby', 'rejoin']) $(id).classList.add('hide'); waitBar('🐋 다시 탔어요! <b>다음 막부터</b> 내 차례예요 · 잠깐 기다려요'); },
+  waiting: () => { G.stop(); for (const id of ['start', 'result', 'lobby', 'rejoin']) $(id).classList.add('hide'); if (G.plaza) toPlaza({ ev: 'rejoined' }); waitBar('🐋 다시 탔어요! <b>다음 막부터</b> 내 차례예요 · 잠깐 기다려요'); },
   resume: resumeOnline,
   over: (t, lobby) => {
     waitBar(null); G.stop(); voyage.clear();
+    if (G.plaza) { online.leave(); return toPlaza({ ev: 'abort', why: '⛵ ' + (t || '이미 끝난 판이에요') }); }
     if (lobby) return;
-    if (G.plaza) return toPlaza({ ev: 'abort', why: '⛵ ' + t });
     for (const id of ['result', 'lobby', 'rejoin']) $(id).classList.add('hide');
     $('startMsg').textContent = t; $('start').classList.remove('hide');
   },
@@ -192,7 +193,7 @@ function netSetup(m) {
   G.net = { host: online.isHost, send: online.send, shared: online.shared, local: online.local };
   seatNames = m.names || {}; seatCrew = m.crew || {}; curSeed = m.seed;
   G.vid = m.vid || null;
-  if (!G.plaza) voyage.save();
+  if (G.plaza) toPlaza({ ev: 'voyage', code: online.code, id: online.id }); else voyage.save();
 }
 // 🌐 다시 탐: 선장이 보내 준 판 상태로 그 막부터 (사용자 확정 12/7 '다음 막부터')
 function resumeOnline(m) {
@@ -204,7 +205,7 @@ function resumeOnline(m) {
 }
 function beginOnline(m) {
   netSetup(m);
-  if (G.plaza) plazaOutEnd = online.local(m.at) + G.CINE.out;
+  if (G.plaza) { plazaOutEnd = online.local(m.at) + G.CINE.out; G.plazaTick?.(); }
   if (G.vid) setTimeout(() => bfJoin(m.vid, guestKey).then((r) => { if (r.status !== 'ok') console.warn('[대어잡이] 배 타기(서버)', r.status); }), (online.mySeat ?? 0) * 1500); // 자리마다 1.5초씩 띄움(가짜 서버는 탭끼리 저장이 늦게 보여 겹칠 수 있어서 — 진짜 서버는 상관없음) · 🏆 서버에 '이 배 탔어요' (supabase/73)
   G.run = null; G.initSeats(m.seats);
   for (const id of ['start', 'result']) $(id).classList.add('hide');
@@ -273,10 +274,18 @@ if (PLAZA) {
   G.CINE.out = 8; // 광장에서 배가 떠나는 장면 (+ 3초 카운트) — 🎬 카메라가 배 뒤 → 등대 옆 → 수평선까지 보도록 4.4초에서 늘림 (사용자 B안 12/7)
   for (const id of ['start', 'fame', 'gear']) $(id).style.display = 'none';
   const code = params.get('room') || '', n = Math.min(3, Math.max(2, +params.get('n') || 2)), t0 = performance.now();
+  const rejoinId = params.get('rejoin') || '';
   const abort = (why) => { online.leave(); toPlaza({ ev: 'abort', why }); };
   online.busyHook = abort;
   autoLogin().catch(() => {}).finally(() => {
-    online.join(code, meName() || (params.get('nick') || '선원').slice(0, 8), { look: myLookNow(), title: myTitleNow() });
+    const nick = meName() || (params.get('nick') || '선원').slice(0, 8);
+    if (rejoinId) {
+      initSound(); setSoundOn(FISH_TUNE.sound); initAudio();
+      waitBar('🐋 배를 찾는 중…');
+      online.join(code, nick, { look: myLookNow(), title: myTitleNow() }, rejoinId);
+      return; // 🔁 광장 배에서 다시 타기: 출항 기다리기 타이머 건너뜀
+    }
+    online.join(code, nick, { look: myLookNow(), title: myTitleNow() });
     const wait = setInterval(() => {
       if (online.playing) return clearInterval(wait);
       const st = online.state(), got = Object.keys(st.seats).length, el = performance.now() - t0;
@@ -351,7 +360,7 @@ addEventListener('keydown', (e) => {
     else if (G.mode === 'idle' && !$('start').classList.contains('hide')) begin();
   }
 });
-canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); if (G.mode === 'play') G.press(); else if (G.mode === 'cine') G.skipCine(); });
+canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); if (G.mode === 'play') G.press(); else if (G.mode === 'cine') G.skipCine(); else if (online.out) initSound(); });
 // 떼기 (2막 줄 풀림: 꾹 누르다 끝 원에서 뗌) — 화면 밖에서 떼도 알게 창 전체에서 들음
 addEventListener('keyup', (e) => { if (e.code === 'Space') G.release(); });
 addEventListener('pointerup', () => G.release());
@@ -418,8 +427,17 @@ let toastT = 0;
 function toast(msg, ms = 2200) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
 
 // ── 🌐 다시 타기 (사용자 확정 12/7, bigfish.md 8-5): 이 컴퓨터가 탔던 배를 기억 → 새로고침·창 닫음 뒤 '다시 타시겠어요?'
-//    판이 끝날 때까지 탈 수 있음 (판이 끝나면 지움). 광장 배는 2단계에서
-function waitBar(html) { const b = $('waitBar'); b.classList.toggle('hide', !html); if (html) b.innerHTML = html; }
+//    판이 끝날 때까지 탈 수 있음 (판이 끝나면 지움). 광장 배는 plazaCrew.js가 기억·창을 맡음
+$('waitBar').addEventListener('pointerdown', (e) => e.stopPropagation());
+$('waitBar').addEventListener('click', (e) => {
+  if (!e.target.closest('button[data-out]') || !G.plaza) return;
+  waitBar(null); online.leave(); G.net = null; toPlaza({ ev: 'abort', why: '🏠 광장으로 돌아왔어요' });
+});
+function waitBar(html) {
+  const b = $('waitBar');
+  b.classList.toggle('hide', !html);
+  if (html) b.innerHTML = `<span>${html}</span>` + (G.plaza ? '<button type="button" data-out="1">🏠 광장으로</button>' : '');
+}
 const voyage = {
   KEY: 'bf-voyage',
   // 탭(sessionStorage, 새로고침에도 남음) + 컴퓨터(localStorage, 창을 닫아도 남음) 두 곳에 — 같은 브라우저 탭끼리 시험할 때 탭마다 제 것을 먼저
