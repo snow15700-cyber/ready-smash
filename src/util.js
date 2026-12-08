@@ -63,3 +63,16 @@ export function disposeTree(obj, ...keep) {
     for (const m of matsOf(o)) { for (const t of texOf(m)) free(t); free(m); }
   });
 }
+
+// 🔍 화면 글자·창 크기 (design.md 6-2): 주소 ?ui= → 없으면 CSS --ui-scale(styles/uiScale.css, 0.8) → 없으면 1.
+// 캔버스에 그리는 창·글자(낚시 결과 카드 등)가 DOM 창과 같은 비율로 줄게 씀
+let UI_K;
+export function uiScale() {
+  if (UI_K) return UI_K;
+  if (typeof document === 'undefined') return 1;
+  const q = parseFloat(new URLSearchParams(location.search).get('ui'));
+  const css = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-scale'));
+  return (UI_K = q > 0.3 && q <= 1.5 ? q : css > 0 ? css : 1);
+}
+// 캔버스에서 (ax, ay)를 기준으로 k배로 그리기 시작 — 다 그리면 g.restore()
+export function zoomAt(g, k, ax, ay) { g.save(); g.translate(ax, ay); g.scale(k, k); g.translate(-ax, -ay); }

@@ -300,7 +300,11 @@
       .card h2 { font-size: 26px; }
       .card .big { font-size: 19px; padding: 10px 22px; }
     }
+    /* 🔍 화면 글자·창 80% (design.md 6-2, 광장 styles/uiScale.css와 같은 숫자) — 광장이 ?ui= 를 넘겨 주면 그 값(아래 script) */
+    :root { --ui-scale: .8; }
+    .tag, #gear, #panel, .card, #fame, #waitBar, #posePick, #vote, #skip { zoom: var(--ui-scale); }
   </style>
+  <script>{ const u = parseFloat(new URLSearchParams(location.search).get('ui')); if (u > 0.3 && u <= 1.5) document.documentElement.style.setProperty('--ui-scale', u); }</script>
 </head>
 <body>
   <canvas id="c"></canvas>

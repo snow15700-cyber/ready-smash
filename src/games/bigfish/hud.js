@@ -5,6 +5,7 @@
 import { TUNE, at } from './tune.js';
 import { ACT_CHAPTERS, REWARDS, depthLabel } from './game.js';
 import { laneRects } from './layout.js';
+import { uiScale, zoomAt } from '../../util.js';
 import { drawBaseRing, drawBurst, drawHoldBand, drawNoteRing, glass, heatColor, mix, outText, rr } from '../fishing/ring.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -332,6 +333,7 @@ export function drawHud(g, W, H, G, world) {
 
   // 수심계 (가운데 위 — 세로 모바일에선 좁아지지 않게 W - 28까지 확장 + 컴팩트 높이)
   {
+    zoomAt(g, uiScale(), W / 2, 0); // 🔍 수심계 창 크기 80% (design.md 6-2)
     const w = port ? Math.min(310, W - 46) : Math.min(300, W * 0.36);
     const padX = port ? 12 : 14, boxH = port ? 52 : 64, x = W / 2 - w / 2, y = port ? 8 : 14;
     glass(g, x - padX, y, w + padX * 2, boxH, port ? 14 : 18);
@@ -356,6 +358,7 @@ export function drawHud(g, W, H, G, world) {
     g.fillStyle = 'rgba(255,255,255,.18)'; rr(g, x - padX, ty, w + padX * 2, 5, 2.5); g.fill();
     g.fillStyle = left < 0.15 ? '#ff7a6a' : 'rgba(255,255,255,.8)'; if (!R.ot) { rr(g, x - padX, ty, (w + padX * 2) * left, 5, 2.5); g.fill(); }
     else { g.globalAlpha = 0.2 + 0.8 * R.pulse; g.fillStyle = '#ff7a6a'; rr(g, x - padX, ty, w + padX * 2, 5, 2.5); g.fill(); g.globalAlpha = 1; } // 추가시간: 글자 없이 빨간 막대가 박마다 깜빡 (사용자 12/5)
+    g.restore();
   }
   // 안내 (처음 몇 박)
   if (!R.tut && rt < S.timeOf(8) && rt > S.timeOf(-1)) { // 연습 땐 파란 안내 글이 대신

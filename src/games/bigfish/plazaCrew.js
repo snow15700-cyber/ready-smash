@@ -543,17 +543,19 @@ function launch(code, host, n) {
   drawPanel([]);
   hud.toast('⛵ 출항 준비! 선원들이 자리를 잡아요', 2200);
   const q = new URLSearchParams({ plaza: '1', room: code, host: host ? '1' : '0', n: String(n), nick: myNick() });
-  mountCover('/bigfish.html?' + q);
+  mountCover('/bigfish.html?' + withUi(q));
   scene = 'wait';
   block(true, 'wait');
 }
+// 🔍 광장 주소의 ?ui= (화면 크기 비교)를 대어잡이 화면에도 넘김
+const withUi = (q) => { const u = new URLSearchParams(location.search).get('ui'); if (u) q.set('ui', u); return q; };
 function launchRejoin(v) {
   if (cover) return;
   closeRejoinPop(); drawSign(null);
   amHost = false; riders = null; me.auto = null; me.gather = false; rejoining = true; rejoinInfo = v;
   drawPanel([]);
   const q = new URLSearchParams({ plaza: '1', room: v.code, rejoin: v.id, nick: myNick() || v.nick || '선원' });
-  mountCover('/bigfish.html?' + q);
+  mountCover('/bigfish.html?' + withUi(q));
   scene = 'rejoin';
   showGame(true);
   block(false);
