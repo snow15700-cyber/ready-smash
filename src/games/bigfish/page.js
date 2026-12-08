@@ -27,7 +27,13 @@ const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
 // ── 3D
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-const dprNow = () => Math.min(IS_TOUCH ? 1.5 : 2, devicePixelRatio || 1);
+const dprMax = () => Math.min(IS_TOUCH ? 1.5 : 2, devicePixelRatio || 1);
+// ⚡ 최적화(12/8): 화면 선명도 자동 — 버벅이면(2초 평균 45장/초 아래) 한 단계 낮춤 2 → 1.5 → 1.25 → 1 → 0.85, 오래 매끄러우면 한 단계 올림.
+// 주소 ?dpr=1.25 = 그 값으로 고정(자동 끔) · ?autodpr=0 = 자동 끔(예전처럼 최대)
+const DPR_FIX = +params.get('dpr') || 0, DPR_AUTO = !DPR_FIX && params.get('autodpr') !== '0';
+const DPR_STEPS = [2, 1.5, 1.25, 1, 0.85]; // 0.85 = 3D만 살짝 흐리게 (글자 HUD는 1 아래로 안 내림)
+let dprCap = 9; // 자동으로 낮춘 한도 (9 = 안 낮춤)
+const dprNow = () => (DPR_FIX ? Math.min(DPR_FIX, devicePixelRatio || 1) : Math.min(dprMax(), dprCap));
 renderer.setPixelRatio(dprNow());
 const world = makeWorld(renderer, { me: ME, boss: params.get('boss') }); // 🍣 사장님 모습: 판마다 무작위 (?boss=a|b|c 면 고정)
 const G = createGame({ world, me: ME });
@@ -47,10 +53,10 @@ const myTitleNow = () => (account.loggedIn ? titleText(myTitle(), account.player
 
 const hud = document.getElementById('hud'), hg = hud.getContext('2d');
 function resize() {
-  const w = innerWidth, h = innerHeight, d = dprNow();
+  const w = innerWidth, h = innerHeight, d = dprNow(), hd = Math.max(Math.min(1, devicePixelRatio || 1), d); // 글자 HUD는 1 아래로 안 내림
   renderer.setPixelRatio(d);
   renderer.setSize(w, h, false);
-  hud.width = w * d; hud.height = h * d; hg.setTransform(d, 0, 0, d, 0, 0);
+  hud.width = w * hd; hud.height = h * hd; hg.setTransform(hd, 0, 0, hd, 0, 0);
 }
 addEventListener('resize', resize);
 addEventListener('orientationchange', () => setTimeout(resize, 120));
@@ -485,7 +491,26 @@ document.addEventListener('visibilitychange', () => {
 
 // ── 그리기 루프
 let last = 0;
+const perf = { sum: 0, n: 0, good: 0, calm: 0, locked: false };
+function autoDpr(ft) {
+  if (!DPR_AUTO || document.hidden || ft <= 0 || ft > 1000) return; // 탭 숨김·멈춤 뒤 긴 틈(1초+)은 안 셈
+  perf.sum += ft; perf.n++;
+  if (perf.sum < 2000) return;
+  const avg = perf.sum / perf.n; perf.sum = 0; perf.n = 0;
+  if (perf.calm > 0) { perf.calm--; return; } // 바꾼 뒤 2칸(4초)은 지켜보기만
+  const cur = dprNow();
+  if (avg > 22 && cur > DPR_STEPS.at(-1) + 0.01) { // 45장/초 아래 → 한 단계 낮춤
+    dprCap = DPR_STEPS.find((d) => d < cur - 0.01) ?? DPR_STEPS.at(-1);
+    if (perf.good >= 5) perf.locked = true; // 올렸다가 다시 버벅이면 더는 안 올림
+    perf.good = 0; perf.calm = 2; resize(); console.info('[bigfish] 화면 선명도 낮춤 →', dprNow(), `(평균 ${avg.toFixed(1)}ms)`);
+  } else if (avg < 17.5 && dprCap < 9 && !perf.locked) { // 매끄러움이 10초 이어지면 한 단계 올림
+    if (++perf.good < 5) return;
+    const up = [...DPR_STEPS].reverse().find((d) => d > cur + 0.01);
+    dprCap = !up || up >= dprMax() ? 9 : up; perf.calm = 2; resize(); console.info('[bigfish] 화면 선명도 올림 →', dprNow());
+  } else perf.good = 0;
+}
 renderer.setAnimationLoop((ms) => {
+  if (last) autoDpr(ms - last);
   const rdt = last ? Math.max(0, Math.min(0.05, (ms - last) / 1000)) : 0; last = ms;
   const dt = G.frame(rdt);
   if (G.mode === 'result' && $('result').classList.contains('hide')) showResult();
