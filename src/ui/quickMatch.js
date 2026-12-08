@@ -207,7 +207,7 @@ function rowHtml(r) {
   const full = r.people.length >= k.max;
   if (me) { // 참가함: 이름은 둘째 줄에 (잘리지 않게)
     return `<div class="qm-li joined" data-r="${esc(r.id)}"><span class="ico">${k.ico}</span><div class="who"><b>${esc(r.nick)} · ${k.t}</b><span>⏱ ${tm(r.at)}</span></div>`
-      + `${seats(r, true)}${cnt(r)}${full ? '<span class="qm-done">✅</span>' : ''}${btn}<div class="qm-line"><span class="qm-names">${names(r)}</span></div></div>`;
+      + `${seats(r, true)}${cnt(r)}${full ? '<span class="qm-done">✅</span>' : ''}<div class="qm-line"><span class="qm-names" style="flex:1">${names(r)}</span>${btn}</div></div>`;
   }
   return `<div class="qm-li" data-r="${esc(r.id)}"><span class="ico">${k.ico}</span><div class="who"><b>${esc(r.nick)} · ${k.t}</b>`
     + `<span>⏱ ${tm(r.at)}</span></div>${seats(r, false)}${cnt(r)}${full ? '<span class="qm-done">✅</span>' : ''}${btn}</div>`;
