@@ -14,6 +14,8 @@ import { CLIFF, SEA_Y } from './campusLayout.js';
 import { SEA2, SEA_U } from './campusFx.js';
 import { WX2, WXU, createRain2, createSnow2 } from './plazaWeather2.js';
 import { createNeonSky } from './plazaNeon.js';
+import { SEASON_XMAS } from './xmas/flag.js';
+import { createXmasSnow } from './xmas/plazaDecor.js';
 
 export const PLACE = { name: '대구', lat: 35.8714, lon: 128.6014 };
 const KST = 9 * 60; // 한국 시간 = UTC + 9시간 (분)
@@ -282,11 +284,13 @@ export function createPlazaSky(world) {
   // 비·눈: ?wx2=1 이면 새 모습 시안(plazaWeather2.js — 짧은 빗방울·파문·웅덩이 / 크기 다른 눈송이·지붕 눈), 아니면 예전 모습
   const rain = WX2 ? createRain2(plaza) : precip(1400, 'rain'), snow = WX2 ? createSnow2() : precip(1800, 'snow');
   root.add(WX2 ? rain.root : rain.obj, WX2 ? snow.root : snow.obj);
+  const xmasSnow = SEASON_XMAS ? createXmasSnow() : null;
+  if (xmasSnow) root.add(xmasSnow.root);
   const dust = DUST_ON ? createPlazaDust(plaza) : null;
   if (dust) root.add(dust.root);
   const grass0 = plaza.grass.material.color.clone(), snowGrass = new THREE.Color('#eef3f7');
   // 지금 보이는 값 (목표로 천천히 다가감)
-  const cur = { look: null, wx: { ...WX.clear }, rain: 0, snow: 0, snowCover: 0 };
+  const cur = { look: null, wx: { ...WX.clear }, rain: 0, snow: 0, snowCover: 0, xmasSnow: 0 };
   const hemi = world.scene.children.find((o) => o.isHemisphereLight);
   const sun = world.scene.children.find((o) => o.isDirectionalLight);
   const c1 = new THREE.Color(), c2 = new THREE.Color(), c3 = new THREE.Color(), gray = new THREE.Color();
@@ -429,6 +433,11 @@ export function createPlazaSky(world) {
       } else {
         rain.update(now, dt, cp, cur.rain, cur.gy);
         snow.update(now, dt, cp, cur.snow, cur.gy);
+      }
+      if (xmasSnow) {
+        const want = state.wx !== 'rain' && state.wx !== 'snow' ? 1 : 0;
+        cur.xmasSnow = lerpN(cur.xmasSnow, want, first ? 1 : 1 - Math.exp(-dt * 0.8));
+        xmasSnow.update(now, dt, world.camera, cur.xmasSnow, cur.gy);
       }
       // 떠다니는 먼지 (?dust=0 이면 끔)
       if (dust) { cur.dustWx = lerpN(cur.dustWx ?? DUST_WX[state.wx], DUST_WX[state.wx], first ? 1 : 1 - Math.exp(-dt * 0.6)); dust.update(now, dt, world.camera, L, cur.dustWx, glowK); }

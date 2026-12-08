@@ -2,8 +2,10 @@
 // 화면별 파일은 불러오는 순간 자기 버튼을 연결하므로, 다른 곳에서 안 쓰는 파일도 여기서 꼭 불러야 한다.
 // 글꼴 Pretendard(화면 글자용, 쓰는 글자 묶음만 받음). 로고는 Jua 그대로
 import { watchIcons } from './emojiIcons.js';
+import { SEASON_XMAS } from './xmas/flag.js';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 { const u = parseFloat(new URLSearchParams(location.search).get('ui')); if (u > 0.3 && u <= 1.5) document.documentElement.style.setProperty('--ui-scale', u); } // 🔍 ?ui=1 예전 크기 비교 (styles/uiScale.css)
+if (SEASON_XMAS) document.documentElement.classList.add('xmas-theme'); // 🎄 연말 겨울 유리 테마 (docs/dev/xmas.md)
 import './ui/login.js';
 import './ui/dress.js';
 import './ui/titles.js';

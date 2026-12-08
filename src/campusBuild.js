@@ -10,6 +10,8 @@ import { DECK, FOUNTAIN, KIM_SPOT, LAWNS, PARKING, PATHS, SEA_Y, SHOP_SPOTS, SPA
 import { buildParkingLot } from './games/commute/parkingLot.js';
 import { buildPierArea } from './campusPier.js';
 import { bakery, board, clockTower, FISH_NOTES, deck, foodTruck, fountain, photoZone, vending } from './campusProps.js';
+import { SEASON_XMAS } from './xmas/flag.js';
+import { buildXmasLights } from './xmas/plazaDecor.js';
 
 const FONT = (px) => `bold ${px}px Jua, sans-serif`;
 let rnd = seeded(2511);
@@ -190,6 +192,7 @@ export function buildCampus({ game = false } = {}) {
     me.position.set(SPAWN[0], 0, SPAWN[1]); root.add(me);
   }
 
-  root.traverse((o) => { if (o.isMesh && !o.material.transparent) o.receiveShadow = true; });
+  if (SEASON_XMAS) root.add(buildXmasLights()); // 🎄 야간 줄전구 (docs/dev/xmas.md 1단계)
+  root.traverse((o) => { if (o.isMesh && !o.material.transparent && !o.userData.noCast) o.receiveShadow = true; });
   return { root, anim, bakery: bk, dolphins, shops, ground, snowLayer };
 }
