@@ -90,7 +90,7 @@ export function heightAt(x, z) {
   if (x > DECK.x0 && x < DECK.x1 && z > DECK.z0 && z < DECK.z1) return DECK.h;
   const S = stairAt(x, z);
   if (S) return stairY(z, S);
-  if (z > PIER.z0 - 0.01 && x > PIER.x0 - 1) return PIER.y;
-  if (z > CLIFF.face - 0.01 && onBfDock(x, z, 0.6)) return PIER.y; // 🐋 대어잡이 부두 (절벽 남쪽만 — 광장 끝 잔디 높이 0 유지)
+  if (z > CLIFF.face - 0.01) return PIER.y; // 절벽 남쪽(선착장·항구·바다) — 바다 위에서 카메라가 광장(0m)으로 오인해 막히는 버그 방지
+  if (x < CLIFF.x0 || x > CLIFF.x1) return SEA_Y; // 서·동쪽 해안 바깥 바다
   return 0;
 }
