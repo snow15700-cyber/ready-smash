@@ -18,7 +18,7 @@ import './ui/soundBtn.js';
 import { autoLogin, buyItem, equipItem, gacha, myEquip, testCoins } from './account.js';
 import { initAudio, playUI, setEcho, setListener, setQuiet } from './audio.js';
 import { applyLook, arenaOf, ballOf, tableOf } from './items.js';
-import { LOBBY_CAM, createLobbyDemo } from './lobbyDemo.js';
+import { createLobbyDemo } from './lobbyDemo.js';
 import { IS_TEST, ONLINE } from './net.js';
 import { CHAR_Z } from './scene.js';
 import { aiCoins, clearAiCoins } from './ui/ai.js';
@@ -29,7 +29,7 @@ import { INTRO, intro, introFrame } from './ui/intro.js';
 import { checkDaily, showLobby, showLogin } from './ui/login.js';
 import { endRoom, room } from './ui/room.js';
 import { show, stopGame } from './ui/screen.js';
-import { $, game, lerp3, match, preview, world } from './ui/state.js';
+import { $, game, match, preview, world } from './ui/state.js';
 import { smoothstep as ease } from './util.js';
 import { plazaDebug, plazaFrame } from './ui/plaza.js';
 import { fishAfterRender, fishDebug } from './ui/fishing.js'; // 광장 낚시 (fishing.md 12장)
@@ -76,12 +76,49 @@ $('exit').addEventListener('click', exitGame);
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && game && !room) exitGame();
 });
-// 꾸미기 카메라: 랠리하는 내 캐릭터의 등 뒤 가까이 (x: 패널을 피해 캐릭터를 화면 왼쪽으로 비키는 정도)
-// follow: 캐릭터가 좌우로 움직일 때 카메라가 따라가는 빠르기, blend: 로비↔꾸미기 카메라가 옮겨 가는 시간(초)
-const PV = { x: 0.75, y: 1.45, back: 2.7, lookY: 0.85, follow: 2.5, blend: 1.1 };
+// 꾸미기(배경·탁구대·탁구공 입어 보기) 카메라: 랠리하는 내 캐릭터의 등 뒤 가까이 (x: 패널을 피해 캐릭터를 화면 왼쪽으로 비키는 정도)
+// follow: 캐릭터가 좌우로 움직일 때 카메라가 따라가는 빠르기
+const PV = { x: 0.75, y: 1.45, back: 2.7, lookY: 0.85, follow: 2.5 };
 // 얼굴 고르기: 카메라가 캐릭터 둘레를 돌아 앞으로 가서 얼굴을 가까이 비춘다 (사용자 확정)
 const PV_FRONT = { y: 1.32, dist: 1.85, lookY: 0.98, x: 0.5, turn: 0.9 };
-const camBlend = { p: 0, f: 0, x: 0, last: 0 }; // p: 0 = 로비 카메라, 1 = 꾸미기 카메라 · f: 0 = 등 뒤, 1 = 앞(얼굴)
+const camBlend = { f: 0, x: 0, last: 0 }; // f: 0 = 등 뒤, 1 = 앞(얼굴)
+
+function dressCam(now) {
+  setQuiet(LOBBY_QUIET);
+  world.setFocus(0);
+  setEcho(0);
+  const me = world.team[0][0];
+  // 광장(꾸미기 창)에서 배경·탁구대·탁구공을 입어 보러 막 넘어왔으면 카메라는 바로 캐릭터 자리에
+  if (now - camBlend.last > 0.3) { camBlend.f = preview?.front ? 1 : 0; camBlend.x = me.group.position.x; }
+  const dt = Math.min(0.1, now - camBlend.last || 0.016);
+  camBlend.last = now;
+  camBlend.x += (me.group.position.x - camBlend.x) * (1 - Math.exp(-dt * PV.follow));
+  // 등 뒤(θ = 0) ↔ 앞(θ = π): 캐릭터 둘레를 돌아서 간다 (몸을 뚫고 지나가지 않게)
+  const fTarget = preview?.front ? 1 : 0;
+  camBlend.f += Math.sign(fTarget - camBlend.f) * Math.min(Math.abs(fTarget - camBlend.f), dt / PV_FRONT.turn);
+  const fk = ease(camBlend.f), th = fk * Math.PI;
+  const R = PV.back + (PV_FRONT.dist - PV.back) * fk;
+  const side = innerWidth < 760 ? 0.1 : PV.x + (PV_FRONT.x - PV.x) * fk; // 패널을 피해 캐릭터를 화면 왼쪽으로
+  const rx = Math.cos(th), rz = -Math.sin(th); // 카메라 오른쪽 방향
+  const cx = camBlend.x + rx * side, cz = CHAR_Z + rz * side; // 보는 점 (캐릭터에서 화면 오른쪽으로 비킴)
+  world.camera.position.set(cx + Math.sin(th) * R, PV.y + (PV_FRONT.y - PV.y) * fk, cz + Math.cos(th) * R);
+  world.camera.lookAt(cx, PV.lookY + (PV_FRONT.lookY - PV.lookY) * fk, cz);
+  world.ring.visible = false;
+  world.aim.visible = false;
+  applyLook(me, preview ? preview.look : myEquip());
+  applyLook(world.team[1][0], {});
+  for (const s of [0, 1]) {
+    world.team[s][0].group.visible = true;
+    world.team[s][0].setOpacity(1, 1);
+    world.team[s][0].setTag(null);
+    world.team[s][1].group.visible = false;
+  }
+  // 배경 랠리 소리: 꾸미기 화면에서, 카메라 자리에서 듣는 것처럼 작게
+  const cp = world.camera.position;
+  setListener([cp.x, cp.y, cp.z], [1, 0, 0]);
+  const rallySound = !$('lobby').classList.contains('hidden') || !$('dress').classList.contains('hidden');
+  lobbyDemo.update(now, world.chars, world, rallySound);
+}
 // 처음 열면: 대기·인트로 화면(entrySplash) 뒤에서 자동 로그인·광장 3D 준비를 끝낸 뒤 입장
 entrySplash.init((r) => {
   if (r === 'ok') { showLobby(); checkDaily(); }
@@ -126,62 +163,7 @@ function loop() {
     const cp = world.camera.position, e = world.camera.matrixWorld.elements;
     setListener([cp.x, cp.y, cp.z], [e[0], e[1], e[2]]); // 카메라 자리에서 듣기 (오른쪽 = 카메라 x축)
   }
-  else {
-    setQuiet(LOBBY_QUIET);
-    // 로비 배경: 두 캐릭터가 랠리를 주고받고, 카메라는 옆에서 천천히 흔들린다
-    // 꾸미기 화면에서도 랠리는 계속되고, 카메라만 내 캐릭터 등 뒤로 스르륵 옮겨 간다
-    world.setFocus(0);
-    setEcho(0);
-    // 광장(꾸미기 창)에서 배경을 입어 보러 막 넘어왔으면 카메라는 바로 꾸미기 자리에 (로비에서 날아오지 않게)
-    if (now - camBlend.last > 0.3) { camBlend.p = preview ? 1 : 0; camBlend.f = preview?.front ? 1 : 0; camBlend.x = world.team[0][0].group.position.x; }
-    const dt = Math.min(0.1, now - camBlend.last || 0.016);
-    camBlend.last = now;
-    const L = LOBBY_CAM;
-    const a = L.angle + Math.sin(now * L.speed) * L.sway;
-    const lobbyPos = [Math.sin(a) * L.dist, L.y, Math.cos(a) * L.dist];
-    world.camera.position.set(...lobbyPos);
-    world.camera.lookAt(0, L.lookY, 0);
-    // 메뉴가 왼쪽에 있으니 탁구대를 화면 오른쪽으로 비켜 보이게 (카메라를 옆으로 민다)
-    if (innerWidth >= 760) world.camera.translateX(-L.shift * Math.min(1, innerWidth / innerHeight / 1.6));
-    const camL = world.camera.position.toArray();
-    // 시선도 같이 옮겨야 하니 로비 카메라가 보는 점을 구해 둔다 (translateX로 민 만큼 같이)
-    const lookL = [camL[0] - lobbyPos[0], L.lookY, camL[2] - lobbyPos[2]];
-    // 꾸미기 카메라: 내 캐릭터를 부드럽게 따라간다
-    const me = world.team[0][0];
-    camBlend.x += (me.group.position.x - camBlend.x) * (1 - Math.exp(-dt * PV.follow));
-    // 등 뒤(θ = 0) ↔ 앞(θ = π): 캐릭터 둘레를 돌아서 간다 (몸을 뚫고 지나가지 않게)
-    camBlend.f += Math.sign((preview?.front ? 1 : 0) - camBlend.f) * Math.min(Math.abs((preview?.front ? 1 : 0) - camBlend.f), dt / PV_FRONT.turn);
-    const fk = ease(camBlend.f), th = fk * Math.PI;
-    const R = PV.back + (PV_FRONT.dist - PV.back) * fk;
-    const side = (innerWidth < 760 ? 0.1 : PV.x + (PV_FRONT.x - PV.x) * fk); // 패널을 피해 캐릭터를 화면 왼쪽으로
-    const rx = Math.cos(th), rz = -Math.sin(th); // 카메라 오른쪽 방향
-    const cx = camBlend.x + rx * side, cz = CHAR_Z + rz * side; // 보는 점 (캐릭터에서 화면 오른쪽으로 비킴)
-    const lookD = [cx, PV.lookY + (PV_FRONT.lookY - PV.lookY) * fk, cz];
-    const camD = [cx + Math.sin(th) * R, PV.y + (PV_FRONT.y - PV.y) * fk, cz + Math.cos(th) * R];
-    const target = preview ? 1 : 0;
-    camBlend.p += Math.sign(target - camBlend.p) * Math.min(Math.abs(target - camBlend.p), dt / PV.blend);
-    const t = ease(camBlend.p);
-    if (t > 0) {
-      world.camera.position.set(...lerp3(camL, camD, t));
-      world.camera.lookAt(...lerp3(lookL, lookD, t));
-    }
-    world.ring.visible = false;
-    world.aim.visible = false;
-    applyLook(world.team[0][0], preview ? preview.look : myEquip());
-    applyLook(world.team[1][0], {});
-    for (const side of [0, 1]) {
-      world.team[side][0].group.visible = true;
-      world.team[side][0].setOpacity(1, 1);
-      world.team[side][0].setTag(null);
-      world.team[side][1].group.visible = false;
-    }
-    // 배경 랠리 소리: 로비·꾸미기 화면에서, 카메라 자리에서 듣는 것처럼 작게
-    // (좌우 소리 방향도 카메라를 따라 로비 각도 → 꾸미기 각도(정면)로 옮겨 간다)
-    const cp = world.camera.position;
-    setListener([cp.x, cp.y, cp.z], lerp3([Math.cos(a), 0, -Math.sin(a)], [1, 0, 0], t));
-    const rallySound = !$('lobby').classList.contains('hidden') || !$('dress').classList.contains('hidden');
-    lobbyDemo.update(now, world.chars, world, rallySound);
-  }
+  else dressCam(now);
   // 움직이는 옷(전설 효과·병아리 파닥): 보이는 캐릭터만
   const odt = Math.min(0.1, now - (loop.last || now));
   loop.last = now;
