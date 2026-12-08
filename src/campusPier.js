@@ -67,18 +67,50 @@ export function buildPierArea(anim = null) {
   const cyl = (rt, rb, h, m, x, y, z, seg = 10, parent = g) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m); c.position.set(x, y, z); c.castShadow = true; parent.add(c); return c; };
   const glowMat = (color, emissive, day, night) => { const m = new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity: day }); m.userData.glow = [day, night]; return m; };
 
-  // ── 절벽 벽: 광장 땅 끝(z = face)에서 바다 속까지 곧게 — 전망대가 절벽 위에 얹힌 모습
-  const wallBot = SEA_Y - 3, wallH = -0.03 - wallBot;
-  addBox(g, C.x1 - C.x0, wallH, 4, rock, (C.x0 + C.x1) / 2, wallBot + wallH / 2, C.face - 2);
-  const behind = (x) => STAIRS.some((S) => x > S.x0 - 1 && x < S.x1 + 1) || (x > MARKET.x - MARKET.w / 2 - 0.5 && x < MARKET.x + MARKET.w / 2 + 0.5) || (x > CAT_NOOK.x0 && x < CAT_NOOK.x1);
-  for (let x = C.x0 - 1; x <= C.x1 + 1; x += 2.3) { // 벽 앞 울퉁불퉁 바위 (판 위로 안 나오게 납작하게)
-    const r = 0.9 + rnd() * 1.1, b = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), rnd() < 0.5 ? rock : rockDark);
-    b.position.set(x + rnd() - 0.5, top + 0.8 + rnd() * 2.2, C.face - 0.35); b.scale.set(1.3, 0.8, 0.3); b.rotation.y = rnd() * 3; b.castShadow = true;
-    if (behind(x)) b.position.z = C.face - 1; // 계단·횟집·고양이 쉼터 자리는 뒤로 숨김
+  // ── 3단 해안 절벽 (coast-polish.md 1단계, C안): 광장 남·서·동 끝을 바다 속까지 꽉 채워 항구/선착장에서 빈 공간이 안 보이게
+  //   아래 = 바위 암반 지반(SEA_Y−3 ~ top+1.1) · 위 = 돌 축대 옹벽(top+1.1 ~ −0.03, 0.2m 단차) · 꼭대기 = 돌 갓돌(계단·데크 입구만 비움)
+  const wallBot = SEA_Y - 3, midY = top + 1.1, lowH = midY - wallBot, upH = -0.03 - midY;
+  const wallStone = std(0x9c9689, { roughness: 0.92, flatShading: true });
+  const addCliffRun = (x0, x1, z0, z1, alongX) => {
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
+    addBox(g, w, lowH, d, rock, cx, wallBot + lowH / 2, cz);
+    const inset = 0.18;
+    const uw = alongX ? w : Math.max(0.5, w - inset), ud = alongX ? Math.max(0.5, d - inset) : d;
+    const ucx = alongX ? cx : cx + (x0 < 0 ? inset / 2 : -inset / 2), ucz = alongX ? cz - inset / 2 : cz;
+    addBox(g, uw, upH, ud, wallStone, ucx, midY + upH / 2, ucz);
+    addBox(g, alongX ? w : 0.45, 0.14, alongX ? 0.45 : d, stoneTop, alongX ? cx : (x0 < 0 ? x0 + 0.25 : x1 - 0.25), midY + 0.04, alongX ? z1 - 0.2 : cz); // 중간 단차 띠
+  };
+  // 남쪽 전체 절벽 (x: -36.2 ~ 34.2, z = 39)
+  addCliffRun(C.x0, C.x1, C.face - 4.4, C.face, true);
+  // 서쪽 해안 절벽 (주차장·축구장 밑, x = -36.2, z: 8 ~ 39) · 동쪽 해안 절벽 (x = 34.2, z: 18 ~ 39)
+  addCliffRun(C.x0, C.x0 + 4.4, 8, C.face - 0.02, false);
+  addCliffRun(C.x1 - 4.4, C.x1, 18, C.face - 0.02, false);
+  // 상단 갓돌 (계단 3곳과 데크 자리만 비움)
+  const capX = [[-36.2, STAIRS[2].x0], [STAIRS[2].x1, STAIRS[0].x0], [STAIRS[1].x1, 34.2]];
+  for (const [x0, x1] of capX) addBox(g, x1 - x0, 0.12, 0.48, stoneTop, (x0 + x1) / 2, 0.02, C.face - 0.24).receiveShadow = true;
+  addBox(g, 0.48, 0.12, C.face - 8, stoneTop, C.x0 + 0.24, 0.02, (8 + C.face) / 2).receiveShadow = true;
+  addBox(g, 0.48, 0.12, C.face - 18, stoneTop, C.x1 - 0.24, 0.02, (18 + C.face) / 2).receiveShadow = true;
+  // 남쪽 절벽 앞 울퉁불퉁 해안 바위 (계단·횟집·고양이 쉼터·항구 연결로 담 안 침범하게)
+  const behind = (x) => STAIRS.some((S) => x > S.x0 - 1 && x < S.x1 + 1) || (x > BF_DOCK[0].x0 - 0.8 && x < PIER.x0 + 0.3) || (x > MARKET.x - MARKET.w / 2 - 0.5 && x < MARKET.x + MARKET.w / 2 + 0.5) || (x > CAT_NOOK.x0 && x < CAT_NOOK.x1);
+  for (let x = C.x0 + 0.8; x <= C.x1 - 0.8; x += 2.6) {
+    if (behind(x)) continue;
+    const r = 0.9 + rnd() * 1.1;
+    const b = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), rnd() < 0.5 ? rock : rockDark);
+    b.position.set(x + (rnd() - 0.5) * 0.8, top + 0.7 + rnd() * 1.8, C.face - 0.25);
+    b.scale.set(1.3, 0.75, 0.35); b.rotation.y = rnd() * 3; b.castShadow = true;
     g.add(b);
   }
-  for (const [x, s] of [[C.x0 - 1.2, 3.4], [C.x1 + 1.4, 3.0]]) { // 양 끝 큰 바위로 마무리
-    const b = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 0), rockDark); b.position.set(x, SEA_Y + 1.5, C.face - 1); b.scale.set(0.8, 1.3, 0.9); b.castShadow = true; g.add(b);
+  // 서쪽·동쪽 해안 물가 바위 + 남서/남동 코너 묵직한 암반 (주차장 아래 빈틈·붕 뜸 방지)
+  for (let z = 12; z <= C.face - 1; z += 3.6) {
+    const r = 1.6 + rnd() * 1.2, b = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), rnd() < 0.5 ? rock : rockDark);
+    b.position.set(C.x0 - 0.3, SEA_Y + 1.2 + rnd() * 1.3, z); b.scale.set(0.65, 1.05, 1.2); b.rotation.y = rnd() * 3; b.castShadow = true; g.add(b);
+  }
+  for (let z = 20; z <= C.face - 1; z += 3.8) {
+    const r = 1.5 + rnd() * 1.1, b = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), rnd() < 0.5 ? rock : rockDark);
+    b.position.set(C.x1 + 0.3, SEA_Y + 1.2 + rnd() * 1.2, z); b.scale.set(0.65, 1.0, 1.2); b.rotation.y = rnd() * 3; b.castShadow = true; g.add(b);
+  }
+  for (const [x, s] of [[C.x0 - 0.6, 3.2], [C.x1 + 0.6, 3.0]]) {
+    const b = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 0), rockDark); b.position.set(x, SEA_Y + 1.6, C.face - 0.5); b.scale.set(0.95, 1.25, 0.95); b.castShadow = true; g.add(b);
   }
 
   // ── 나무 선착장 'ㄷ자': 앞 판(절벽에 붙음) + 양 끝 팔 2개. 널빤지는 모두 남북으로
@@ -94,9 +126,9 @@ export function buildPierArea(anim = null) {
   edge(HARBOR.x0 + 0.2, P.z1 - 0.2, HARBOR.x1 - 0.2, P.z1 - 0.2); // 항구 쪽 앞 판 끝
   for (const A of ARMS) { edge(A.x0 + 0.2, A.z0, A.x0 + 0.2, A.z1 - 0.2); edge(A.x1 - 0.2, A.z0, A.x1 - 0.2, A.z1 - 0.2); }
   edge(P.x0 + 0.2, P.z0 + 1, P.x0 + 0.2, P.z1); edge(P.x1 - 0.2, P.z0 + 1, P.x1 - 0.2, P.z1);
-  // 🐋 대어잡이 부두 (bigfish.md 8-7): 콘크리트 방파제 느낌(사용자 12/6) — 판 이음 줄 · 바다 쪽 턱 · 절벽 쪽 담 · 테트라포드 더미 · 배 묶는 말뚝·타이어
+  // 🐋 대어잡이 부두 (bigfish.md 8-7 · coast-polish.md 1단계): 확장된 해안 연결로(폭 6m) + 항구 마당(폭 5.5m) + 직통 계단 연결
   {
-    const [BW, BD] = BF_DOCK;
+    const [BW, BD] = BF_DOCK, HS = STAIRS[2];
     const conc = std(0xb3ada0, { roughness: 0.92 }), concSide = std(0x958f83, { roughness: 0.95 }), concDark = std(0x7d776c, { roughness: 0.95 });
     const bot = SEA_Y - 3;
     // 몸통: 바다 속에서 판 바로 아래까지 (건너는 판은 절벽 쪽 땅까지 채움 — 사이 바다가 안 보이게)
@@ -113,9 +145,10 @@ export function buildPierArea(anim = null) {
       }
     };
     slabs(BW.x0, 39.2, BW.x1 - 0.02, BW.z1, true); slabs(BD.x0, BD.z0, BD.x1, BD.z1, false);
-    // 절벽 쪽 담(걷는 판 북쪽 끝) · 바다 쪽 낮은 턱
-    addBox(g, BW.x1 - BW.x0, 0.9, 0.35, concSide, (BW.x0 + BW.x1) / 2, top + 0.45, BW.z0 - 0.17).castShadow = true;
-    addBox(g, BW.x1 - BW.x0, 0.08, 0.45, conc, (BW.x0 + BW.x1) / 2, top + 0.94, BW.z0 - 0.17);
+    // 절벽 쪽 낮은 담(직통 계단 입구 x: HS.x0~HS.x1는 비우고 동쪽 연결로 구간만) · 바다 쪽 낮은 턱
+    const wallX0 = HS.x1 + 0.1, wallX1 = BW.x1, wallW = wallX1 - wallX0, wallZ = BW.z0 - 0.17;
+    addBox(g, wallW, 0.7, 0.35, concSide, (wallX0 + wallX1) / 2, top + 0.35, wallZ).castShadow = true;
+    addBox(g, wallW, 0.08, 0.45, conc, (wallX0 + wallX1) / 2, top + 0.74, wallZ);
     const lip = (x0, z0, x1, z1) => { addBox(g, Math.max(0.22, x1 - x0), 0.16, Math.max(0.22, z1 - z0), concDark, (x0 + x1) / 2, top + 0.08, (z0 + z1) / 2).castShadow = true; };
     lip(BD.x1, BW.z1 - 0.22, BW.x1, BW.z1); lip(BD.x1 - 0.22, BW.z1, BD.x1, BD.z1); lip(BD.x0, BD.z1 - 0.22, BD.x1, BD.z1); lip(BW.x0, BW.z0, BW.x0 + 0.22, BW.z1);
     // 배 쪽(부두 서쪽): 턱 대신 말뚝 2개 + 타이어 완충
@@ -127,8 +160,8 @@ export function buildPierArea(anim = null) {
     for (const z of [BF_BOAT.z - 2, BF_BOAT.z + 2, BF_BOAT.z + 5.5, BF_BOAT.z - 5.5]) {
       const t = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.13, 6, 10), tireMat); t.position.set(BD.x0 - 0.1, top - 0.55, z); t.rotation.y = Math.PI / 2; g.add(t);
     }
-    // ⚓ 항구 표지판 2개 (12/7 사용자 확정: 입구 안내 표지판 + 대어잡이 배 앞 부두 대형 '항구 · 베타테스트 중' 간판)
-    const wallTop = top + 0.98, wallZ = BW.z0 - 0.17;
+    // ⚓ 항구 표지판 2개 (2단계에서 깔끔한 나무/네이비 표지판 + 작은 BETA 꼬리표로 교체 예정 — 1단계는 직통 계단 동쪽 옆 담 위로 이동)
+    const wallTop = top + 0.78;
     const harborBoard = (tex, w, h, x, z, ry, postH) => {
       const sg = new THREE.Group(); sg.position.set(x, wallTop, z); sg.rotation.y = ry;
       const cy = postH + h / 2;
@@ -148,7 +181,7 @@ export function buildPierArea(anim = null) {
       c.fillStyle = '#ffd836'; c.fillRect(16, 158, 480, 82);
       c.fillStyle = '#16233d'; c.font = FONT(52); c.fillText('🚧 베타테스트 중', 256, 202);
     });
-    harborBoard(entTex, 2.2, 1.12, BW.x1 - 2.3, wallZ, 0.35, 0.55); // 횟집 서쪽 방파제 입구 (처마·초롱 안 가리게)
+    harborBoard(entTex, 2.2, 1.12, BW.x1 - 2.3, wallZ, 0.35, 0.55); // 횟집 서쪽 방파제 입구
     const bigTex = canvasTex(768, 420, (c) => {
       c.fillStyle = '#143466'; c.fillRect(0, 0, 768, 420);
       c.strokeStyle = '#ffd64a'; c.lineWidth = 14; c.strokeRect(7, 7, 754, 406);
@@ -156,7 +189,6 @@ export function buildPierArea(anim = null) {
       c.fillText('⚓ 항구', 384, 102);
       c.fillStyle = '#9fe0ff'; c.font = FONT(36);
       c.fillText('🐋 다 같이 대어잡이 선착장', 384, 182);
-      // 크게 눈에 띄는 노란 베타테스트 배너 + 상하 사선 띠
       c.fillStyle = '#ffd836'; c.fillRect(20, 224, 728, 170);
       c.save(); c.beginPath(); c.rect(20, 224, 728, 18); c.rect(20, 376, 728, 18); c.clip();
       c.fillStyle = '#1a2236';
@@ -165,7 +197,7 @@ export function buildPierArea(anim = null) {
       c.fillStyle = '#141e33'; c.font = FONT(84);
       c.fillText('베타테스트 중', 384, 312);
     });
-    harborBoard(bigTex, 3.8, 2.08, (BD.x0 + BD.x1) / 2, wallZ, 0.22, 0.65); // 대어잡이 배 앞 부두 대형 간판
+    harborBoard(bigTex, 3.8, 2.08, HS.x1 + 2.4, wallZ, 0.18, 0.65); // 직통 계단 동쪽 옆 담 위 (계단·부두 동선 안 가림)
     // 테트라포드: 네 다리(정사면체 방향) 원뿔을 하나로 → 바다 쪽 가장자리에 두 줄로 쌓음, 전부 한 메시
     const legs = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]].map((d) => {
       const c = new THREE.CylinderGeometry(0.2, 0.42, 0.95, 6); c.translate(0, 0.475, 0);
@@ -183,9 +215,9 @@ export function buildPierArea(anim = null) {
         pods.push(tetra.clone().applyMatrix4(M));
       }
     };
-    row(BD.x1, BW.z1, PIER.x0 - 1.2, BW.z1, 0, 1); // 건너는 판 남쪽 (부두 ~ 나무 선착장 앞까지)
-    row(BD.x1, BW.z1 + 0.6, BD.x1, BD.z1, 1, 0); // 부두 동쪽
-    row(BD.x0 + 0.3, BD.z1, BD.x1 - 0.3, BD.z1, 0, 1); // 부두 남쪽 끝
+    row(BD.x1, BW.z1, PIER.x0 - 1.2, BW.z1, 0, 1); // 건너는 판 남쪽 (항구 마당 ~ 나무 선착장 앞까지)
+    row(BD.x1, BW.z1 + 0.6, BD.x1, BD.z1, 1, 0); // 항구 마당 동쪽
+    row(BD.x0 + 0.3, BD.z1, BD.x1 - 0.3, BD.z1, 0, 1); // 항구 마당 남쪽 끝
     row(BW.x0, 39.4, BW.x0, BW.z1, -1, 0); // 건너는 판 서쪽 끝
     const podMesh = new THREE.Mesh(mergeGeometries(pods, false), std(0x8f897d, { roughness: 0.95, flatShading: true }));
     podMesh.castShadow = true; podMesh.receiveShadow = true; podMesh.name = 'bfTetrapods'; g.add(podMesh);
@@ -471,8 +503,8 @@ export function buildPierArea(anim = null) {
   }
 
   // (선착장 위 '🎣 낚시터' 표지판은 없앰 — 11/25 사용자: 표지판은 전망대 옆 계단 입구 것만 · 12/7 노란 테스트 메모지 제거)
-  // ── 돌계단 2개: 데크 서쪽·동쪽 옆, 광장 끝(z0)에서 남쪽으로 곧게 내려가 판 위(z1)로 (넓고 조금 가파르게)
-  const arrowTex = signTex('🎣 낚시터 ↓', '#e8f6fb', '#1f5f8a', 300), pole = std(0xc9ced4, { metalness: 0.5, roughness: 0.35 });
+  // ── 돌계단 3개: 낚시터 서·동 + 항구 직통(주차장 아래), 광장 끝(z0)에서 남쪽으로 내려가 아래 판(z1)으로
+  const arrowTex = signTex('🎣 낚시터 ↓', '#e8f6fb', '#1f5f8a', 300), harborArrowTex = signTex('⚓ 항구 ↓', '#183a6d', '#ffe08a', 300), pole = std(0xc9ced4, { metalness: 0.5, roughness: 0.35 });
   // 계단 디딤판·바위·손잡이는 따로 모아 재질별로 합침(그리기 몇 번) — 내가 🎷 가운데에서 낚시할 때 뒤에서 카메라를 가려서 반투명 (ui/fishing.js, 11/28 사용자 요청)
   const sg = new THREE.Group();
   for (const S of STAIRS) {
@@ -489,9 +521,9 @@ export function buildPierArea(anim = null) {
       const r = addBox(sg, 0.06, 0.06, len, wood, x, top / 2 + 0.95, (S.z0 + S.z1) / 2);
       r.rotation.x = Math.atan2(-top, S.z1 - S.z0);
     }
-    // 계단 입구 안내 (광장에서 보이게, 북쪽을 봄) — 데크 반대쪽(바깥) 옆
-    const ax = S.side === 'west' ? S.x0 + 0.1 : S.x1 - 0.1;
-    const arrow = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.42), new THREE.MeshBasicMaterial({ map: arrowTex }));
+    // 계단 입구 안내 (광장에서 보이게, 북쪽을 봄)
+    const ax = S.side === 'east' ? S.x1 - 0.1 : S.x0 + 0.1;
+    const arrow = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.42), new THREE.MeshBasicMaterial({ map: S.side === 'harbor' ? harborArrowTex : arrowTex }));
     arrow.position.set(ax, 1.15, S.z0 - 0.5); arrow.rotation.y = Math.PI; g.add(arrow);
     cyl(0.04, 0.04, 0.95, pole, ax, 0.48, S.z0 - 0.45, 6);
   }

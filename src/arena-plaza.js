@@ -51,7 +51,7 @@ export const PLAZA = {
   onPier, // 낚시 판 위인지 (4단계 ②: '🎣 낚시하기' 버튼)
   // 돌계단 2개 — 데크 서쪽·동쪽 (plazaView.js planWalk: 광장 ↔ 낚시 판은 가까운 계단의 입구 top · 계단 아래 bottom을 지나감)
   stairs: STAIRS.map((S) => ({ ...S, top: [(S.x0 + S.x1) / 2, S.z0 - 0.7], bottom: [(S.x0 + S.x1) / 2, S.z1 + 0.5] })),
-  gates: [{ in: (x, z) => onBfDock(x, z, 0.3) && x < PIER.x0 - 0.3, door: [PIER.x0 - 0.6, 43] }], // 🐋 대어잡이 부두 ↔ 선착장 (건너는 판 입구)
+  gates: [{ in: (x, z) => onBfDock(x, z, 0.3) && x < PIER.x0 - 0.3, door: [PIER.x0 - 0.6, 44.2] }], // 🐋 대어잡이 부두 ↔ 선착장 (건너는 판 입구)
   spawn: SPAWN, // 처음 서는 곳 (분수 남쪽, 북쪽 가게를 바라봄). 가게 문까지 약 13m(걸어서 3초)
   shops: SHOPS,
   tables: TABLES,
@@ -72,13 +72,14 @@ export const PLAZA = {
     box(SPOTS.bakery, -2.95, 2.95, -2.35, 2.5), // 빵집 2층 (11/28, 받침·문 앞 계단까지)
     box(PARKING, -PARKING.w / 2, PARKING.w / 2, -PARKING.d / 2, PARKING.d / 2), // 🚗 주차 빌딩 (광장 밖 잔디를 걸을 수 있게 된 뒤, 12/1) — 건물·정산소·만든 사람 판까지 통째로
     // 바다 전망대: 데크 위는 걸어 다님. 데크 양옆(광장 바닥 끝 너머)·망원경·벤치·안내 판은 막음
-    // 낚시터(12장): 서쪽 계단 너머(광장 끝 너머 + 판 서쪽 바다) · 데크 바다 쪽 난간(판으로 떨어지지 않게) · 두 계단의 데크 쪽 옆(판에서 계단 옆구리로 못 오르게). 데크 양옆 풀밭 → 계단 → 판은 걸어감
-    flat(-40, STAIRS[0].x0, 38.4, PIER.z0), flat(STAIRS[0].x1, STAIRS[1].x0, DECK.z1 - 0.2, DECK.z1 + 0.2), // 서쪽 절벽 끝(풀밭은 걸어 다님, 12/1) · 데크 난간
-    // 'ㄷ자' 선착장 (14장 1b): 동쪽 계단 옆 절벽 끝(풀밭은 걸어 다님, 12/1) · 판 서쪽·동쪽 바다 · 팔 사이 항구 · 두 계단의 바깥 옆구리 · 등대 · 횟집 · 칠판 · 고양이 쉼터 상자
-    flat(STAIRS[1].x1, 40, 38.4, PIER.z0), flat(-40, PIER.x0, PIER.z0, BF_DOCK[0].z0), flat(-40, BF_DOCK[1].x0, BF_DOCK[0].z0, 70), flat(BF_DOCK[1].x1, PIER.x0, BF_DOCK[0].z1, 70), flat(BF_DOCK[1].x0, BF_DOCK[1].x1, BF_DOCK[1].z1, 70), // 판 서쪽 바다 — 🐋 대어잡이 부두(건너는 판·부두)만 빼고
+    // 낚시터(12장) + 항구 직통 계단(coast-polish.md 1단계): 절벽 끝은 계단 3곳(항구·서·동) 입구만 열고 막음
+    flat(-40, STAIRS[2].x0, 38.4, PIER.z0), flat(STAIRS[2].x1, STAIRS[0].x0, 38.4, PIER.z0), flat(STAIRS[0].x1, STAIRS[1].x0, DECK.z1 - 0.2, DECK.z1 + 0.2), // 서쪽 절벽 끝(항구 계단 입구 개방) · 데크 난간
+    // 'ㄷ자' 선착장 (14장 1b): 동쪽 계단 옆 절벽 끝 · 판 서쪽·동쪽 바다 · 팔 사이 항구 · 계단 3개의 양옆구리 · 등대 · 횟집 · 칠판 · 고양이 쉼터 상자
+    flat(STAIRS[1].x1, 40, 38.4, PIER.z0), flat(-40, STAIRS[2].x0, PIER.z0, BF_DOCK[0].z0), flat(STAIRS[2].x1, PIER.x0, PIER.z0, BF_DOCK[0].z0), flat(-40, BF_DOCK[1].x0, BF_DOCK[0].z0, 70), flat(BF_DOCK[1].x1, PIER.x0, BF_DOCK[0].z1, 70), flat(BF_DOCK[1].x0, BF_DOCK[1].x1, BF_DOCK[1].z1, 70), // 판 서쪽 바다 — 🐋 대어잡이 부두(연결로·항구 마당·직통 계단)만 빼고
     flat(PIER.x1, 40, PIER.z0, 70), flat(ARMS[0].x1, ARMS[1].x0, PIER.z1, 70), // 판 동쪽 바다 · 팔 사이 항구 (12/7 고침 — 한 줄에 주석으로 묻혀 꺼져 있어서 바다 위를 걸었음)
     flat(ARMS[0].x1 - 0.3, ARMS[0].x1, ARMS[0].z0 + 0.05, 70), flat(ARMS[1].x0, ARMS[1].x0 + 0.3, ARMS[1].z0 + 0.05, 70), // 팔 안쪽 울타리 (11/28)
     flat(STAIRS[0].x0 - 0.2, STAIRS[0].x0, PIER.z0, STAIRS[0].z1 - 0.3), flat(STAIRS[1].x1, STAIRS[1].x1 + 0.2, PIER.z0, STAIRS[1].z1 - 0.3),
+    flat(STAIRS[2].x0 - 0.2, STAIRS[2].x0, PIER.z0, STAIRS[2].z1 - 0.3), flat(STAIRS[2].x1, STAIRS[2].x1 + 0.2, PIER.z0, STAIRS[2].z1 - 0.3), // 항구 직통 계단 양옆구리
     ...LIGHTHOUSES.map((L) => ({ x: L.x, z: L.z, r: L.r })),
     flat(MARKET.x - MARKET.w / 2, MARKET.x + MARKET.w / 2, PIER.z0, MARKET.z + MARKET.d / 2 + 0.55), // 횟집 + 앞 차양 기둥
     flat(BOARD.x - BOARD.w / 2, BOARD.x + BOARD.w / 2, BOARD.z - 0.25, BOARD.z + 0.25),

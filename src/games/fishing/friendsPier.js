@@ -10,9 +10,9 @@ import { bakeFriend } from './friendBake.js';
 const FACE = { ballad: Math.PI / 2, jazz: Math.PI, rock: -Math.PI / 2 }; // 모형 앞(+z)을 선착장 쪽으로
 // [id, 장르, x, z, 크기, 'float'(물결 따라) | 'rock'(바위 위, 높이) | 'sand'(모래섬 위, 높이) | 'boat'(항구 배 위, 배 기준 자리)]
 const SPOTS = [
-  ['swans', 'ballad', -16, 48.5, 2.6, 'float'], // 12/6: 🐋 대어잡이 방파제 테트라포드와 안 겹치게 2m 남쪽으로
-  ['lanterns', 'ballad', -11.5, 53.5, 2.4, 'float'],
-  ['lanterns', 'ballad', -23, 55, 2.6, 'float'],
+  ['swans', 'ballad', -15, 50, 2.6, 'float'], // 12/8: 🐋 확장된 항구 연결로·마당 테트라포드와 안 겹치게 남동쪽으로
+  ['lanterns', 'ballad', -11.5, 54.5, 2.4, 'float'],
+  ['lanterns', 'ballad', -19.5, 56.5, 2.6, 'float'],
   ['seal', 'jazz', 17.5, 64, 2.6, 'rock', 1.1],
   ['gulls', 'jazz', 0.75, -0.8, 1.3, 'boat'], // 배 앞 갑판 선착장 쪽 가장자리 = 배 난간
   ['crabs', 'rock', 37.5, 45.5, 2.2, 'sand', 1.0], // 바위 없이 물 위로 솟은 모래섬 (11/27 사용자: 바위 위 모래가 이상)

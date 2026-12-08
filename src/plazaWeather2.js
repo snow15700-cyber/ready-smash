@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { pxRatio } from './plazaLook.js';
 import { canvasTex, dotTex, seeded } from './arena-kit.js';
-import { ARMS, CLIFF, PIER } from './campusLayout.js';
+import { ARMS, BF_DOCK, CLIFF, PIER } from './campusLayout.js';
 import { seaHeight } from './games/fishing/world.js';
 
 export const WX2 = new URLSearchParams(location.search).get('wx2') !== '0'; // 기본으로 켬 (사용자 확정 11/29), ?wx2=0 이면 예전 비·눈
@@ -18,9 +18,9 @@ export const WXU = { snowTop: { value: 0 }, wet: { value: 0 }, wetCol: { value: 
 
 const FLOOR = { x0: -22, x1: 22, z0: -10, z1: 33 }; // 광장 돌바닥 (campusBuild.js floor)
 const onFloor = (x, z) => x > FLOOR.x0 && x < FLOOR.x1 && z > FLOOR.z0 && z < FLOOR.z1 && Math.hypot(x, z - 2) > 5.2; // 분수 물 빼고
-// 3단계(선착장): 파문이 생기는 땅 높이 — 광장 돌바닥 0 · 선착장 앞 판·양쪽 팔 PIER.y. 아니면 null(바다·풀밭)
+// 3단계(선착장·항구): 파문이 생기는 땅 높이 — 광장 돌바닥 0 · 선착장·항구 바닥 PIER.y. 아니면 null(바다·풀밭)
 const inR = (R, x, z) => x > R.x0 && x < R.x1 && z > R.z0 && z < R.z1;
-const groundY = (x, z) => (onFloor(x, z) ? 0 : inR(PIER, x, z) || ARMS.some((A) => inR(A, x, z)) ? PIER.y : null);
+const groundY = (x, z) => (onFloor(x, z) ? 0 : inR(PIER, x, z) || ARMS.some((A) => inR(A, x, z)) || BF_DOCK.some((D) => inR(D, x, z)) ? PIER.y : null);
 // 바다 (절벽 남쪽 · 섬 동쪽 끝 바깥, 선착장 판 빼고) — 파문만, 물결 높이를 따라 오르내림 (11/29 사용자 요청)
 const onSea = (x, z) => (z > CLIFF.face + 0.3 || x > 34.5) && groundY(x, z) == null;
 
