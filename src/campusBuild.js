@@ -162,10 +162,20 @@ export function buildCampus({ game = false } = {}) {
       root.add(t);
     }
   }
-  for (let i = 0; i < 4; i++) { const t = tree(0.9 + rnd() * 0.5); t.position.set(-16.5 + i * 3.6 + rnd(), 0, 36 + rnd() * 2); root.add(t); } // 서쪽 계단 입구(x 0.5~3.7)를 안 가리게
-
-  // 무료 모델로 바꿨을 때만 생기는 소품 (지금 모양에는 없는 것): 잔디밭 모서리 덤불·잔디밭 꽃·벤치 옆 쓰레기통
+  // 3단계 자연 군집 배치 (coast-polish.md — 일렬 소나무 대신 크기·종류 섞인 군집 + 발밑 덤불·꽃, 전부 InstancedMesh라 드로우콜 0 증가)
   const extra = (kind, x, z, ry = 0) => { const e = new THREE.Group(); e.userData.prop = kind; e.userData.extra = true; e.userData.seed = rnd(); e.position.set(x, 0, z); e.rotation.y = ry; root.add(e); };
+  const addCluster = (trees, bushes, flowers = []) => {
+    for (const [x, z, s] of trees) { const t = tree(s); t.position.set(x, 0, z); root.add(t); }
+    for (const [x, z] of bushes) extra('bush', x, z, rnd() * 6);
+    for (const [x, z] of flowers) extra('flower', x, z, rnd() * 6);
+  };
+  // 남서쪽(주차장 아래 직통 계단 서쪽 구석) · 직통 계단 동쪽 · 3번 탁구대 남쪽 · 동쪽 해안 끝
+  addCluster([[-33.8, 36.6, 1.25], [-31.6, 37.3, 0.92]], [[-34.6, 37.6], [-32.6, 36.2], [-30.6, 37.8]], [[-32.2, 37.5]]);
+  addCluster([[-23.6, 36.8, 1.15], [-21.5, 37.4, 0.88]], [[-24.4, 37.7], [-22.4, 36.4], [-20.4, 37.5]], [[-22.8, 37.6], [-21.0, 36.6]]);
+  addCluster([[-16.4, 36.8, 1.32], [-14.2, 37.6, 0.95], [-11.8, 36.5, 1.12]], [[-17.4, 37.6], [-15.2, 36.1], [-12.9, 37.7], [-10.5, 37.2]], [[-15.6, 37.5], [-13.3, 36.3], [-11.1, 37.7]]);
+  addCluster([[25.2, 36.4, 1.22], [28.0, 37.3, 0.92], [30.8, 36.2, 1.18]], [[24.2, 37.4], [26.8, 36.2], [29.4, 37.5], [32.2, 37.0]], [[26.2, 37.4], [29.0, 36.3]]);
+
+  // 무료 모델로 바꿨을 때만 생기는 소품: 잔디밭 모서리 덤불·잔디밭 꽃·벤치 옆 쓰레기통
   for (const [x0, z0, x1, z1] of LAWNS) {
     for (const [x, z] of [[x0 + 0.7, z0 + 0.7], [x1 - 0.7, z0 + 0.7], [x0 + 0.7, z1 - 0.7], [x1 - 0.7, z1 - 0.7]]) extra('bush', x, z, rnd() * 6);
     for (let i = 0; i < 7; i++) extra('flower', x0 + 1 + rnd() * (x1 - x0 - 2), z0 + 1.5 + rnd() * (z1 - z0 - 3), rnd() * 6);

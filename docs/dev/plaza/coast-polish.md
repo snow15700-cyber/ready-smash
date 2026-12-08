@@ -1,6 +1,6 @@
 # 광장·선착장·항구 완성도 높이기 기획서 (해안 라인 우선)
 
-> **상태(12/8)**: **✅ 1단계(지형·동선) · ✅ 2단계(질감·경계·계단·간판) 구현 완료 → `test` 브랜치 배포(사용자 테스트 대기)**. 다음은 **3단계(무료 로우폴리 소품·자연 군집 배치·밤 조명)**.
+> **상태(12/8)**: **✅ 1단계(지형·동선) · ✅ 2단계(질감·경계·계단·간판) · ✅ 3단계(소품·자연 군집·밤 조명) 모두 구현 완료 → `test` 브랜치 배포(사용자 테스트 대기)**.
 > **대원칙 준수**: `docs/dev/principles.md` (목표 그림·숫자 먼저, 하나의 그림체, 노트북 렉 방지, 단계마다 멈추고 사용자 테스트).
 > **관련 파일**: `src/campusLayout.js` · `src/campusBuild.js` · `src/campusPier.js` · `src/campusModels.js` · `src/campusFloor.js` · `src/arena-plaza.js` · `src/plazaView.js` · `src/games/fishing/friendsPier.js` · `src/games/bigfish/plazaBoat.js`
 

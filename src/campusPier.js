@@ -17,6 +17,7 @@ import { makeCharacter } from './scene.js';
 import { BEAT } from './games/fishing/beat.js';
 import { addPierFriends } from './games/fishing/friendsPier.js';
 import { makeHarborBoat } from './harborBoat.js';
+import { addLampGlow } from './campusFx.js';
 
 // ⑤ 선착장이 박자를 탐 (낚시 줄다리기 중, 내 화면에서만 — fishing.md 8장 'B' 시안): 등·등대·횟집 등 위의 빛 무리가 박마다 번쩍
 let haloTex = null;
@@ -347,6 +348,74 @@ export function buildPierArea(anim = null) {
     row(BW.x0, 39.4, BW.x0, BW.z1, -1, 0); // 건너는 판 서쪽 끝
     const podMesh = new THREE.Mesh(mergeGeometries(pods, false), std(0x8f897d, { roughness: 0.95, flatShading: true }));
     podMesh.castShadow = true; podMesh.receiveShadow = true; podMesh.name = 'bfTetrapods'; g.add(podMesh);
+
+    // ── 3단계 항구 생동감 소품 (coast-polish.md — 노트북 렉 방지: 벤치·가로등은 Quaternius InstancedMesh, 화물·줄전구는 정적 bakeArena 합치기)
+    const crateWood = std(0xc08a4e, { roughness: 0.85 }), crateTrim = std(0x8a5b2e, { roughness: 0.88 });
+    const barrelWood = std(0x9a6234, { roughness: 0.85 }), ropeMat = std(0xd2b482, { roughness: 0.95 });
+    const addCrate = (x, y, z, s = 0.72, ry = 0) => {
+      const cg = new THREE.Group(); cg.position.set(x, top + y + s / 2, z); cg.rotation.y = ry;
+      addBox(cg, s, s, s, crateWood, 0, 0, 0).castShadow = true;
+      for (const sy of [-1, 1]) addBox(cg, s + 0.04, 0.08, s + 0.04, crateTrim, 0, sy * (s / 2 - 0.04), 0);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) addBox(cg, 0.08, s, 0.08, crateTrim, sx * (s / 2 - 0.03), 0, sz * (s / 2 - 0.03));
+      g.add(cg);
+    };
+    const addBarrel = (x, z, s = 1) => {
+      const bg = new THREE.Group(); bg.position.set(x, top, z); bg.scale.setScalar(s);
+      cyl(0.3, 0.3, 0.84, barrelWood, 0, 0.42, 0, 10, bg);
+      for (const y of [0.22, 0.62]) cyl(0.32, 0.32, 0.06, metal, 0, y, 0, 10, bg);
+      g.add(bg);
+    };
+    const addRopeCoil = (x, z) => {
+      for (let i = 0; i < 3; i++) {
+        const r = new THREE.Mesh(new THREE.TorusGeometry(0.28 - i * 0.04, 0.055, 6, 12), ropeMat);
+        r.rotation.x = Math.PI / 2; r.position.set(x, top + 0.055 + i * 0.09, z); g.add(r);
+      }
+    };
+    // 항구 마당 남쪽 끝 화물 무리 (컨셉 시안) + 계단 옆 + 연결로 담 앞
+    addCrate(-25.4, 0, 55.9, 0.82, 0.14); addCrate(-26.3, 0, 56.0, 0.72, -0.22); addCrate(-25.6, 0.82, 55.95, 0.64, 0.42);
+    addBarrel(-25.2, 54.95, 0.95); addBarrel(-27.0, 56.1, 0.88);
+    addCrate(-29.55, 0, 44.3, 0.68, 0.08); addBarrel(-29.5, 43.4, 0.88);
+    addCrate(-19.4, 0, 40.0, 0.68, 0.18); addBarrel(-18.65, 40.0, 0.88);
+    addCrate(-11.3, 0, 40.0, 0.65, -0.12); addCrate(-10.6, 0, 39.95, 0.56, 0.28);
+    // 말뚝 옆 감긴 밧줄 2곳
+    addRopeCoil(BD.x0 + 1.0, BF_BOAT.z - 3.4); addRopeCoil(BD.x0 + 1.0, BF_BOAT.z + 3.4);
+    // 연결로 북쪽 담에 건 구명부환 2개
+    for (const bx of [-15.2, -9.2]) {
+      const b = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.085, 8, 16), red);
+      b.position.set(bx, top + 0.42, wallZ + 0.22); g.add(b);
+    }
+    // Quaternius InstancedMesh 해안 가로등(5곳, 밤 빛 웅덩이 포함) + 벤치(2곳, 바다 바라보기)
+    const propAt = (kind, x, z, ry) => {
+      const e = new THREE.Group(); e.userData.prop = kind; e.userData.seed = rnd();
+      e.position.set(x, top, z); e.rotation.y = ry;
+      if (kind === 'lamp') addLampGlow(e, 4.05, 0);
+      g.add(e);
+    };
+    for (const lx of [-21.4, -14.2, -8.2]) propAt('lamp', lx, 39.95, -Math.PI / 2); // 연결로 북쪽 담 앞 → 남쪽 바다를 비춤
+    for (const lz of [48.2, 53.8]) propAt('lamp', BD.x1 - 0.55, lz, Math.PI); // 항구 마당 동쪽 → 서쪽 배를 비춤
+    for (const bx of [-16.6, -12.6]) propAt('bench', bx, 40.25, 0); // 연결로 쉼터 벤치 (바다 쪽을 봄)
+    // 항구 마당 줄전구(스트링 라이트) 아치 2줄 (밤에 따뜻하게 반짝임)
+    const bulbGlow = glowMat(0xfff4c8, 0xffd272, 0.25, 2.2), wireMat = std(0x262930, { roughness: 0.9 });
+    const stringSpan = (x0, z0, x1, z1, h = 2.75, n = 7) => {
+      for (const [px, pz] of [[x0, z0], [x1, z1]]) {
+        addBox(g, 0.11, h, 0.11, woodDark, px, top + h / 2, pz).castShadow = true;
+        addBox(g, 0.16, 0.06, 0.16, wood, px, top + h + 0.03, pz);
+      }
+      const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz), yaw = Math.atan2(dx, dz);
+      for (let i = 0; i < n; i++) {
+        const t0 = i / n, t1 = (i + 1) / n, tm = (t0 + t1) / 2;
+        const sag = (t) => Math.sin(t * Math.PI) * 0.42;
+        const y0 = top + h - 0.05 - sag(t0), y1 = top + h - 0.05 - sag(t1);
+        const seg = addBox(g, 0.025, 0.025, Math.hypot(L / n, y1 - y0), wireMat, x0 + dx * tm, (y0 + y1) / 2, z0 + dz * tm);
+        seg.rotation.order = 'YXZ'; seg.rotation.y = yaw; seg.rotation.x = Math.atan2(-(y1 - y0), L / n);
+        if (i > 0) {
+          const b = new THREE.Mesh(new THREE.SphereGeometry(0.085, 6, 5), bulbGlow);
+          b.position.set(x0 + dx * t0, y0 - 0.09, z0 + dz * t0); g.add(b);
+        }
+      }
+    };
+    stringSpan(BD.x0 + 0.35, BD.z1 - 0.35, BD.x1 - 0.35, BD.z1 - 0.35, 2.75, 7); // 항구 마당 남쪽 끝 아치
+    stringSpan(BD.x1 - 0.35, 48.2, BD.x1 - 0.35, 53.8, 2.75, 7); // 항구 마당 동쪽 아치
   }
   // 물에 닿는 가장자리 낮은 턱 (낚시하려고 난간 대신)
   const curb = (x0, z0, x1, z1) => addBox(g, Math.max(0.14, x1 - x0), 0.12, Math.max(0.14, z1 - z0), woodDark, (x0 + x1) / 2, top + 0.06, (z0 + z1) / 2);
