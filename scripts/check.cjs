@@ -1004,7 +1004,7 @@ async function browserChecks() {
       must(clip > -4.6, '가게 건물 안으로 걸어 들어가요: z=' + clip);
       // 낚시터(fishing.md 12장·14장 1b): 광장 ↔ 전망대 밑 판은 돌계단(데크 서쪽·동쪽 2개, 가까운 쪽)으로만, 바닥 높이 · 데크에서 판으로 뛰어내리기·바다·항구로 걷기 막힘 · ㄷ자 양 팔 끝까지 걸어감
       const pier = await b.evaluate(async () => {
-        const m = await import('/src/plaza.js'), { PLAZA } = await import('/src/arena-plaza.js'), h = (p) => +PLAZA.heightAt(p[0], p[1]).toFixed(2);
+        const m = await import('/src/plazaView.js'), { PLAZA } = await import('/src/arena-plaza.js'), h = (p) => +PLAZA.heightAt(p[0], p[1]).toFixed(2);
         const down = m.planWalk([0, 10], [8, 43]), up = m.planWalk([12, 44], [-5, 10]), downE = m.planWalk([16, 20], [19, 44]), upE = m.planWalk([20, 44], [15, 20]);
         return { down, up, downE, upE, hDeck: h([11, 36]), hMid: h([20, 41]), hMidW: h([2, 41]), hPier: h([8, 43]), hPierW: h([1.5, 44.5]), jump: m.clipWalk([11, 37], [11, 43])[1], sea: m.planWalk([12, 44], [12, 60]).at(-1)[1], west: m.planWalk([2, 44.8], [-5, 44.8]).at(-1)[0], westSea: m.clipWalk([-4, 44.8], [-9, 44.8])[0], armW: m.planWalk([8, 44], [-4, 56]).at(-1), armE: m.planWalk([12, 20], [26, 56]).at(-1), eastGrass: m.planWalk([15, 30], [27, 30]).at(-1)[0], on: PLAZA.onPier(8, 43) && PLAZA.onPier(2, 44.5) && PLAZA.onPier(-4, 56) && PLAZA.onPier(26, 50) && !PLAZA.onPier(11, 50) && !PLAZA.onPier(11, 36) && !PLAZA.onPier(2, 41) };
       });
@@ -1101,7 +1101,7 @@ async function browserChecks() {
       await a.evaluate(() => document.querySelector('#btn-howto-close').click());
       // 걷는 길이 탁구대에 막히면 모서리를 돌아서 간다 (1번 탁구대 건너편 자리 → 탁구대 앞에서 멈추지 않음)
       const around = await b.evaluate(async () => {
-        const { planWalk } = await import('/src/plaza.js');
+        const { planWalk } = await import('/src/plazaView.js');
         return planWalk([-8, 13], [-18, 13]).length; // 1번 탁구대 (−14, 13)
       });
       must(around >= 2, '탁구대를 돌아가는 길을 못 찾아요');

@@ -13,7 +13,7 @@ import { PIER, STAIRS, stairAt } from '../campusLayout.js';
 import { addon, plazaApi, registerAddon } from './plazaAddons.js';
 import { noteCatch } from './plazaChat.js';
 import { logNews } from './plazaLog.js';
-import { easeInOut, orbitBlend } from '../plaza.js';
+import { easeInOut, orbitBlend } from '../plazaView.js';
 import { hud as toastHud } from './hud.js';
 import { curScreen } from './screen.js';
 import { renderMe } from './login.js';

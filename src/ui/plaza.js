@@ -22,7 +22,7 @@ import { windowFrame, winFresh } from './plazaWinCam.js';
 import { CALL_GAP, KIM_WAIT, callKim, initCall, kimBye, kimCan, kimCheck, needText, onCall, onInvite, onPerson, renderWho, sendCall, sendInvite, syncKimRuns } from './plazaCall.js';
 import { ic } from '../icons.js';
 import { joinPlaza, makeCode } from '../net.js';
-import { cleanWalk, createPlazaView, planWalk, posAt } from '../plaza.js';
+import { cleanWalk, createPlazaView, planWalk, posAt } from '../plazaView.js';
 import { addons, plazaApi } from './plazaAddons.js';
 import { doEmote, emotePanelHtml } from './plazaEmote.js';
 import { CHAT_CATS, PHRASES, myPhrase, phraseHint, phraseText } from './plazaChat.js';

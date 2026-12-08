@@ -27,7 +27,7 @@
 - **10. 물건**: 흐름 = 누르기 → 걸어감 → 동작 → 결과. `src/games/props/`에서 `registerAddon`. 코인은 싸게, 효과는 한 번에 하나, 서버가 정함.
 
 ## 파일 (핵심)
-`src/arena-plaza.js`(광장 자리·걷기 막기 `PLAZA`) · `src/plaza.js`(3D 뷰·걷기·카메라·클릭) · `src/ui/plaza.js`(채널·채팅·자리·화면 흐름) · `src/campusLayout.js`(모든 자리) · `src/campusMock.js buildCampus`(시안 `campus.html`과 같은 코드) · `src/plazaSky.js`·`plazaLook.js`(하늘·분위기) · `src/ui/plazaBubble.js`(관전 거품) · `ui/plazaCall.js`(구해요·초대·사람 목록·김제빵 부르기) · `ui/plazaWinCam.js`(창 카메라) · `ui/plazaGacha.js`(뽑기 연출) · `src/games/props/`(물건). 디버그 `window.__smash.plaza`.
+`src/arena-plaza.js`(광장 자리·걷기 막기 `PLAZA`) · `src/plazaView.js`(3D 뷰·걷기·카메라·클릭) · `src/ui/plaza.js`(채널·채팅·자리·화면 흐름) · `src/campusLayout.js`(모든 자리) · `src/campusBuild.js buildCampus`(실제 광장 3D 빌드) · `src/plazaSky.js`·`plazaLook.js`(하늘·분위기) · `src/ui/plazaBubble.js`(관전 거품) · `ui/plazaCall.js`(구해요·초대·사람 목록·김제빵 부르기) · `ui/plazaWinCam.js`(창 카메라) · `ui/plazaGacha.js`(뽑기 연출) · `src/games/props/`(물건). 디버그 `window.__smash.plaza`.
 
 ## 12. 남은 일
 - **🗺️ 광장 구역 나누기**(8장 배치) — 실제 광장에 옮김(11/28 test). 사용자 테스트 기다리는 중: 가게 3개 걸어가기·창 카메라, 김제빵 부르기(빵집에서 뛰어오기), 1·3번 동시 경기 때 관전 원 오가기, 낚시터 가는 길, 관전 원 6m/8m(좁지 않은지).

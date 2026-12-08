@@ -1,11 +1,11 @@
 // 광장 로비 배경 (docs/dev/plaza.md 1장·20장): 배경 아이템과 상관없이 늘 같은 '광장' 하나.
-// 20장(11/25 사용자 확정): '경주캠퍼스 느낌' — 시안(campus.html)과 같은 장면(src/campusMock.js buildCampus({ game: true }))에
+// 20장(11/25 사용자 확정): '경주캠퍼스 느낌' — 광장 빌드(src/campusBuild.js buildCampus({ game: true }))에
 // 탁구대 4대를 더한다. 북쪽 본관(떠 있는 유리 막대·필로티), 가운데 분수 + 구역(북 명예의 전당 · 서 상점 골목 · 남 경기 · 동 쉼터, plaza.md 8장),
 // 시계탑·게시판·빵집·포토존·푸드트럭·자판기·바다 전망대, 남·동쪽 바다(물결·돌고래). 자리는 src/campusLayout.js.
 // 움직이지 않는 것은 bakeArena로 합쳐서 가볍게 (scene.js의 setPlaza가 합친다). 나무·가로등·벤치 등은 무료 모델(InstancedMesh, src/campusModels.js).
 import * as THREE from 'three';
 import { addBox, std } from './arena-kit.js';
-import { buildCampus } from './campusMock.js';
+import { buildCampus } from './campusBuild.js';
 import { fillProps } from './campusModels.js';
 import { ARMS, BF_BOAT, BF_DOCK, SEA_Y, onBfDock, BOARD, CAT_NOOK, DECK, FOUNTAIN, heightAt, KIM_SPOT, LIGHTHOUSES, MARKET, onPier, PARKING, PIER, SHOP_SPOTS, STAIRS, SPAWN, SPOTS, TABLE_SPOTS, toWorld } from './campusLayout.js';
 import { DECK_TELE_Z } from './campusProps.js';
@@ -49,7 +49,7 @@ export const PLAZA = {
   floorMin: PIER.y, // 가장 낮은 바닥 (바닥 클릭 계산용)
   heightAt, // 서 있는 바닥 높이 (데크 위 0.25m · 계단 · 낚시 판 −4.35m)
   onPier, // 낚시 판 위인지 (4단계 ②: '🎣 낚시하기' 버튼)
-  // 돌계단 2개 — 데크 서쪽·동쪽 (plaza.js planWalk: 광장 ↔ 낚시 판은 가까운 계단의 입구 top · 계단 아래 bottom을 지나감)
+  // 돌계단 2개 — 데크 서쪽·동쪽 (plazaView.js planWalk: 광장 ↔ 낚시 판은 가까운 계단의 입구 top · 계단 아래 bottom을 지나감)
   stairs: STAIRS.map((S) => ({ ...S, top: [(S.x0 + S.x1) / 2, S.z0 - 0.7], bottom: [(S.x0 + S.x1) / 2, S.z1 + 0.5] })),
   gates: [{ in: (x, z) => onBfDock(x, z, 0.3) && x < PIER.x0 - 0.3, door: [PIER.x0 - 0.6, 43] }], // 🐋 대어잡이 부두 ↔ 선착장 (건너는 판 입구)
   spawn: SPAWN, // 처음 서는 곳 (분수 남쪽, 북쪽 가게를 바라봄). 가게 문까지 약 13m(걸어서 3초)
@@ -99,7 +99,7 @@ export const PLAZA = {
     box(PARKING, -7.6, 8.6, -5.4, 3.3, { y1: 9.5 }), // 🚗 2층 주차 빌딩 (광장 서쪽 밖, commute.md 3장)
     { ...flat(-36.3, 8.3, -30.3, -16.7), y0: 12.6, y1: 26.5 }, { ...flat(-0.3, 40.3, -25.3, -14.2), y0: 8.1, y1: 19.5 }, // 유리 막대 ①·②
   ],
-  // 눌러서 뭔가 되는 곳 (광장 20장 ② 기능): 안쪽 좌표 클릭 상자 [x0, x1, z0, z1, 높이] — plaza.js pick → ui/plaza.js onSpot
+  // 눌러서 뭔가 되는 곳 (광장 20장 ② 기능): 안쪽 좌표 클릭 상자 [x0, x1, z0, z1, 높이] — plazaView.js pick → ui/plaza.js onSpot
   spots: [
     { id: 'bakery', ...SPOTS.bakery, box: [-3.7, 3.0, -2.4, 2.9, 6.9] }, // 김제빵 대사 (옆 빵 간판·지붕 바게트까지)
     { id: 'board', ...SPOTS.board, box: [-1.85, 1.85, -0.5, 0.6, 3.3], front: (lx) => toWorld(SPOTS.board, lx, 1.4) }, // 업데이트·미션·치는 방법
@@ -168,7 +168,7 @@ export function lightMat(mt) {
 export function buildPlaza() {
   const c = buildCampus({ game: true });
   const root = c.root;
-  // 탁구대 4대 (사람 대결용 3대 + 김제빵 탁구대). 움직이지 않으니 합친다. 이름표·자리 칸·상태 표지판·김제빵은 src/plaza.js
+  // 탁구대 4대 (사람 대결용 3대 + 김제빵 탁구대). 움직이지 않으니 합친다. 이름표·자리 칸·상태 표지판·김제빵은 src/plazaView.js
   for (const t of PLAZA.tables) root.add(plazaTable(t, 0x2a5db0));
   root.add(plazaTable(PLAZA.kim, 0x2f8a4e));
   // 낚시터(전망대 밑 판·계단)는 buildCampus가 더함 (src/campusPier.js, fishing.md 12장)

@@ -2,7 +2,7 @@
 // 주소 ?look=open|under|garage&cam=plaza|near|top
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { buildCampus } from '../../campusMock.js';
+import { buildCampus } from '../../campusBuild.js';
 import { buildParkingLot } from './parkingLot.js';
 
 await document.fonts.load('40px Jua').catch(() => {});

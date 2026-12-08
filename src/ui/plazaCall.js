@@ -3,7 +3,7 @@
 // 광장 메시지 모양은 그대로: {k:'call', id, t} · {k:'inv', id, to, t} · 김제빵은 내 상태의 kc
 import { playUI } from '../audio.js';
 import { PLAZA } from '../arena-plaza.js';
-import { posAt } from '../plaza.js';
+import { posAt } from '../plazaView.js';
 import { hud } from './hud.js';
 import { myId, room } from './room.js';
 import { $, IS_MOBILE, esc, myNick } from './state.js';

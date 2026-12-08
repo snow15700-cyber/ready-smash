@@ -28,7 +28,7 @@ for (const sx of [-1, 1]) {
   const [x, z] = toWorld(T, -0.5 + sx * 0.85, 2.6);
   SEATS.push({ x, z, y: 0.505, yaw: yawTo(x, z, TABLE[0], TABLE[1]), stand: toWorld(T, -0.5 + sx * 1.5, 2.6), group: 'truck' });
 }
-// 🪑 광장 가장자리 벤치 4개 (campusMock.js: x ±21.6, z 9·20, 돌림 ±π/2 → 앉으면 광장 쪽을 봄). 벤치마다 2자리. 걸어가는 곳은 광장 안쪽
+// 🪑 광장 가장자리 벤치 4개 (campusBuild.js: x ±21.6, z 9·20, 돌림 ±π/2 → 앉으면 광장 쪽을 봄). 벤치마다 2자리. 걸어가는 곳은 광장 안쪽
 for (const sx of [-1, 1]) for (const bz of [9, 20]) {
   const B = { x: sx * 21.6, z: bz, yaw: sx * Math.PI / 2 }; // 앉으면 광장 쪽을 봄
   for (const lx of [-0.42, 0.42]) {

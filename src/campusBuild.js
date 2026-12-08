@@ -1,5 +1,5 @@
-// 광장 새 디자인 시안 (campus.html): '경주캠퍼스 느낌' 광장을 대충 3D로 — 기획 확인용, 게임에는 아직 안 씀
-// 배치는 docs/dev/plaza.md 20장 배치도 초안. 위가 북쪽(−z). 좌표는 광장 좌표와 같은 m 단위.
+// 광장 '경주캠퍼스 느낌' 3D 빌드 (buildCampus): 실제 광장(src/arena-plaza.js)에서 사용.
+// 배치는 docs/dev/plaza.md 8장(옛 20장). 위가 북쪽(−z). 좌표는 광장 좌표와 같은 m 단위.
 import * as THREE from 'three';
 import { addBox, canvasTex, seeded, std } from './arena-kit.js';
 import { buildMainHall } from './campusBuilding.js';

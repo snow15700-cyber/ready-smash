@@ -16,7 +16,7 @@ export const WX2 = new URLSearchParams(location.search).get('wx2') !== '0'; // �
 // 재질 계산(plazaLook.js addGroundAO)이 같이 쓰는 값: 지붕 위 눈 0~1 · 젖은 바닥 0~1 · 젖은 바닥에 비치는 하늘색
 export const WXU = { snowTop: { value: 0 }, wet: { value: 0 }, wetCol: { value: new THREE.Color('#9fb4d0') } };
 
-const FLOOR = { x0: -22, x1: 22, z0: -10, z1: 33 }; // 광장 돌바닥 (campusMock.js floor)
+const FLOOR = { x0: -22, x1: 22, z0: -10, z1: 33 }; // 광장 돌바닥 (campusBuild.js floor)
 const onFloor = (x, z) => x > FLOOR.x0 && x < FLOOR.x1 && z > FLOOR.z0 && z < FLOOR.z1 && Math.hypot(x, z - 2) > 5.2; // 분수 물 빼고
 // 3단계(선착장): 파문이 생기는 땅 높이 — 광장 돌바닥 0 · 선착장 앞 판·양쪽 팔 PIER.y. 아니면 null(바다·풀밭)
 const inR = (R, x, z) => x > R.x0 && x < R.x1 && z > R.z0 && z < R.z1;
