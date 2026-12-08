@@ -19,7 +19,10 @@ const NEAR_TAG = 16; // 이 거리(m)보다 먼 사람은 이름표 생략 (사�
 const SEEN_R = 1.8; // 사람 한 명을 감싸는 공 반지름(m, 가슴 높이 중심 — 큰 모자·탁구채까지)
 const NEAR_TICK = 24; // 이 거리보다 먼 사람은 움직이는 옷 효과도 멈춤
 export const FOCUS_DUR = 0.9; // 창을 여닫을 때 카메라가 날아가는 시간(초)
-export const CAM = { dist: 8.5, minDist: 3.2, maxDist: 15, pitch: 0.42, minPitch: 0.12, maxPitch: 1.15, lookY: 1.1, follow: 1.4 };
+export const CAM = {
+  dist: 8.5, minDist: 3.2, maxDist: 15, pitch: 0.42, minPitch: 0.12, maxPitch: 1.15, lookY: 1.1, follow: 1.4,
+  fpEyeY: 1.45, fpMinPitch: -0.68, fpMaxPitch: 0.85, fpFov: 68, fpRestoreDist: 4.5,
+};
 const TOUCH_SLOP = 8; // 이만큼(px) 안 움직이고 떼면 '클릭(탭)'
 
 // 걷기 정보 w = {from:[x,z], to:[x,z], t} → 지금(ms) 서 있는 곳
@@ -298,7 +301,24 @@ export function createPlazaView(world, handlers) {
   const marker = makeMarker();
   root.add(marker);
   const figs = new Map(); // id → { c, bub, blob, w, disp, yaw, phase, key, me, near, bubT }
-  const cam = { yaw: 0, pitch: CAM.pitch, dist: CAM.dist, manual: false, init: false, pos: new THREE.Vector3(), look: new THREE.Vector3() };
+  const cam = { yaw: 0, pitch: CAM.pitch, dist: CAM.dist, manual: false, init: false, pos: new THREE.Vector3(), look: new THREE.Vector3(), fp: false, fpK: 0, savedDist: CAM.dist, onPov: null };
+  function setFirstPerson(on, restoreDist = null) {
+    const next = !!on;
+    if (next === cam.fp) return;
+    if (next) {
+      cam.savedDist = Math.max(CAM.fpRestoreDist, cam.dist);
+      cam.fp = true;
+      cam.pitch = clampN(cam.pitch * 0.5, CAM.fpMinPitch, CAM.fpMaxPitch);
+      cam.shownPitch = cam.pitch;
+      cam.manual = true;
+    } else {
+      cam.fp = false;
+      cam.dist = clampN(restoreDist ?? cam.savedDist ?? CAM.fpRestoreDist, CAM.minDist, CAM.maxDist);
+      cam.pitch = clampN(Math.max(CAM.minPitch, cam.pitch), CAM.minPitch, CAM.maxPitch);
+      cam.shownPitch = cam.pitch;
+    }
+    cam.onPov?.(cam.fp);
+  }
   let last = 0, markerT = -9, fov0 = 0;
 
   function make(me) {
@@ -532,13 +552,18 @@ export function createPlazaView(world, handlers) {
     if (ptrs.size === 2) {
       const [a, b] = [...ptrs.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
-      cam.dist = clampN(pinch0 * (pinchDist0 / d), CAM.minDist, CAM.maxDist);
+      const ratio = d / pinchDist0;
+      if (!cam.fp && pinch0 <= CAM.minDist + 0.8 && ratio > 1.22) { setFirstPerson(true); pinchDist0 = d; return; }
+      if (cam.fp && ratio < 0.82) { setFirstPerson(false, CAM.fpRestoreDist); pinch0 = cam.dist; pinchDist0 = d; return; }
+      if (!cam.fp) cam.dist = clampN(pinch0 * (pinchDist0 / d), CAM.minDist, CAM.maxDist);
       return;
     }
-    // 돌리기: 마우스는 오른쪽 버튼, 손가락은 한 손가락 끌기
+    // 돌리기: 마우스는 오른쪽 버튼, 손가락은 한 손가락 끌기 (1인칭은 위쪽 하늘까지 올려다보기 가능)
     if ((p.btn === 2 || p.touch) && p.moved) {
-      cam.yaw += dx * 0.006;
-      cam.pitch = cam.shownPitch = clampN((cam.shownPitch ?? cam.pitch) + dy * 0.004, CAM.minPitch, CAM.maxPitch);
+      const fp = cam.fpK > 0.5;
+      cam.yaw += dx * (fp ? 0.0045 : 0.006);
+      const minP = fp ? CAM.fpMinPitch : CAM.minPitch, maxP = fp ? CAM.fpMaxPitch : CAM.maxPitch;
+      cam.pitch = cam.shownPitch = clampN((cam.shownPitch ?? cam.pitch) + dy * (fp ? 0.0038 : 0.004), minP, maxP);
       cam.manual = true;
     }
   });
@@ -562,6 +587,11 @@ export function createPlazaView(world, handlers) {
   canvas.addEventListener('wheel', (e) => {
     if (!active()) return;
     e.preventDefault();
+    if (cam.fp) {
+      if (e.deltaY > 0) setFirstPerson(false, CAM.fpRestoreDist); // 1인칭에서 축소 → 3인칭 복귀
+      return;
+    }
+    if (e.deltaY < 0 && cam.dist <= CAM.minDist + 0.06) { setFirstPerson(true); return; } // 최소 거리에서 한 번 더 확대 → 1인칭 스냅
     cam.dist = clampN(cam.dist * Math.exp(e.deltaY * 0.0012), CAM.minDist, CAM.maxDist);
   }, { passive: false });
 
@@ -583,6 +613,9 @@ export function createPlazaView(world, handlers) {
     figs,
     addPicker: (f) => pickers.push(f),
     cam,
+    setFirstPerson,
+    isFirstPerson: () => cam.fp,
+    onPov(fn) { cam.onPov = fn; fn?.(cam.fp); },
     pick,
     setVisible(on) {
       root.visible = on;
@@ -775,28 +808,49 @@ export function createPlazaView(world, handlers) {
         marker.material.opacity = arrived ? Math.max(0, marker.material.opacity - dt * 3) : 0.9;
         if (arrived && marker.material.opacity <= 0) marker.visible = false;
       }
-      // 3인칭 카메라: 내 캐릭터 뒤에서 따라간다. 걸을 때는 걷는 쪽으로 천천히 돌아간다 (오른쪽 끌기로 돌렸으면 다음 클릭까지 그대로)
+      // 3인칭 ↔ 1인칭 카메라: 휠/핀치로 더 확대하거나 👁️ 버튼으로 1인칭 전환 (감정표현·창·거품·외부 카메라 중엔 자동으로 3인칭)
       const me = figs.get(myId);
       if (!me?.disp) return;
+      const meMoving = me.w && Math.hypot(me.w.to[0] - me.disp[0], me.w.to[1] - me.disp[1]) > 0.3;
+      const fpActive = cam.fp && !me.emo && !focus.want && focus.p < 0.05 && !frame.on && !camOff && blend.t >= 1;
+      cam.fpK += ((fpActive ? 1 : 0) - cam.fpK) * (1 - Math.exp(-dt * 8));
+      if (Math.abs(cam.fpK - (fpActive ? 1 : 0)) < 0.002) cam.fpK = fpActive ? 1 : 0;
+      const fpE = easeInOut(cam.fpK);
+      // 1인칭 진입/복귀 시 내 캐릭터 서서히 페이드 & 숨김 (모자·이름표 가림 방지, 낚시 투명도와 충돌 없음)
+      if (cam.fpK > 0.02) {
+        me.fpFade = true;
+        if (cam.fpK > 0.72) me.c.group.visible = false;
+        else { me.c.group.visible = !meHidden; me.c.setOpacity(Math.max(0.05, 1 - (cam.fpK - 0.02) / 0.7), 1); }
+      } else if (me.fpFade) {
+        me.fpFade = false;
+        me.c.setOpacity(1, 1);
+      }
       if (!cam.init) { cam.yaw = me.yaw; }
-      else if (!cam.manual && !focus.want && focus.p <= 0) {
-        const moving = me.w && Math.hypot(me.w.to[0] - me.disp[0], me.w.to[1] - me.disp[1]) > 0.3;
-        if (moving || me.face != null) { // 탁구대 자리에 서면 탁구대 쪽을 보는 내 뒤로
+      else if (!cam.manual && !focus.want && focus.p <= 0 && !cam.fp) {
+        if (meMoving || me.face != null) { // 탁구대 자리에 서면 탁구대 쪽을 보는 내 뒤로
           let d = me.yaw - cam.yaw;
           d = Math.atan2(Math.sin(d), Math.cos(d));
           cam.yaw += d * (1 - Math.exp(-dt * CAM.follow));
         }
       }
+      // 1인칭에서 가만히 서 있을 때는 내 캐릭터도 시선 방향을 따라감 (3인칭 복귀 시 자연스럽게)
+      if (cam.fp && !meMoving && !me.prop?.sitK && me.face == null) {
+        let d = cam.yaw - me.yaw;
+        d = Math.atan2(Math.sin(d), Math.cos(d));
+        me.yaw += d * (1 - Math.exp(-dt * 10));
+        me.c.group.rotation.y = me.yaw;
+      }
       const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw); // 카메라가 보는 방향
-      const lookY = CAM.lookY + (PLAZA.heightAt?.(me.disp[0], me.disp[1]) || 0);
-      const look = tmpV.set(me.disp[0] + fx * 1.2, lookY, me.disp[1] + fz * 1.2);
+      const floorY = PLAZA.heightAt?.(me.disp[0], me.disp[1]) || 0;
+      const lookY = CAM.lookY + floorY;
+      const tpLook = tmpV.set(me.disp[0] + fx * 1.2, lookY, me.disp[1] + fz * 1.2);
       // 낚시 판·계단처럼 광장보다 낮은 곳: 나 → 카메라 사이를 절벽·데크(난간)가 실제로 가릴 때만 그만큼 위로 들어 올림 (fishing.md 12장)
-      let pitch = cam.pitch;
-      const floorY = lookY - CAM.lookY;
-      if (floorY < -0.5) {
+      const tpDist = cam.fp && me.emo ? Math.min(cam.savedDist || 5.2, 5.4) : cam.dist;
+      let pitch = cam.fpK > 0.5 ? cam.pitch : Math.max(CAM.minPitch, cam.pitch);
+      if (floorY < -0.5 && cam.fpK < 0.8) {
         const H = PLAZA.heightAt || (() => 0);
         const blocked = (p) => { // 높은 땅(내 바닥 +0.5m 위) 윗면 +1.7m(데크 난간·풀숲) 아래를 지나면 가림
-          const c = Math.cos(p) * cam.dist, sy = Math.sin(p) * cam.dist;
+          const c = Math.cos(p) * tpDist, sy = Math.sin(p) * tpDist;
           for (let i = 2; i <= 16; i++) {
             const f = i / 16, x = me.disp[0] - fx * c * f, z = me.disp[1] - fz * c * f, g = H(x, z);
             if (g > floorY + 0.5 && lookY + sy * f < g + 1.7) return true;
@@ -806,22 +860,40 @@ export function createPlazaView(world, handlers) {
         for (let i = 0; i < 24 && blocked(pitch) && pitch < 1.3; i++) pitch += 0.05;
       }
       cam.shownPitch = pitch; // 오른쪽 끌기는 화면에 보이는 각도에서 출발 (안 움직이는 구간 없게)
-      const h = Math.cos(pitch) * cam.dist;
+      const h = Math.cos(pitch) * tpDist;
       let px = me.disp[0] - fx * h, pz = me.disp[1] - fz * h;
-      let py = lookY + Math.sin(pitch) * cam.dist;
+      let py = lookY + Math.sin(pitch) * tpDist;
       if (camClamp) { const k = camClamp(me.disp, [px, pz]); px = me.disp[0] + (px - me.disp[0]) * k; pz = me.disp[1] + (pz - me.disp[1]) * k; py = lookY + (py - lookY) * Math.max(0.8, k); }
       // 카메라가 건물(가게·본관 기둥·유리 막대·빵집 등) 안으로 들어가지 않게: 들어가면 내 쪽으로 당긴다
-      { let k = 1;
+      if (cam.fpK < 0.95) {
+        let k = 1;
         const inCam = (x, y, z) => camObs.some((o) => (y >= (o.y0 ?? -1) && y <= (o.y1 ?? 9)) && insideOb(o, [x, z], 0.4));
         if (!camObs.some((o) => insideOb(o, me.disp, 0.4) && (o.y0 ?? -1) < 1.5)) {
           for (let i = 0; i < 14 && inCam(me.disp[0] + (px - me.disp[0]) * k, lookY + (py - lookY) * k, me.disp[1] + (pz - me.disp[1]) * k); i++) k *= 0.82;
         }
-        px = me.disp[0] + (px - me.disp[0]) * k; pz = me.disp[1] + (pz - me.disp[1]) * k; py = lookY + (py - lookY) * Math.max(0.8, k); }
-      const k = cam.init ? 1 - Math.exp(-dt * 8) : 1;
-      cam.pos.lerp(tmpV.clone().set(px, py, pz), cam.init ? k : 1);
+        px = me.disp[0] + (px - me.disp[0]) * k; pz = me.disp[1] + (pz - me.disp[1]) * k; py = lookY + (py - lookY) * Math.max(0.8, k);
+      }
+      // 1인칭 눈 위치 & 시선 (벤치에 앉았으면 앉은 눈높이, 걸을 때는 아주 약한 걷기 리듬)
+      const sitK = me.prop?.sitK || 0;
+      const sitEyeY = me.prop?.seatY != null ? me.prop.seatY + 1.02 : floorY + CAM.fpEyeY;
+      const bobY = meMoving ? Math.abs(Math.sin(me.phase)) * 0.035 * fpE : 0;
+      const eyeY = (floorY + CAM.fpEyeY) * (1 - sitK) + sitEyeY * sitK + bobY;
+      const fpPitch = clampN(cam.pitch, CAM.fpMinPitch, CAM.fpMaxPitch);
+      const cp = Math.cos(fpPitch), sp = Math.sin(fpPitch);
+      const fpLx = me.disp[0] + fx * cp * 8, fpLy = eyeY - sp * 8, fpLz = me.disp[1] + fz * cp * 8;
+      // 3인칭 ↔ 1인칭 부드럽게 섞기
+      px += (me.disp[0] - px) * fpE;
+      py += (eyeY - py) * fpE;
+      pz += (me.disp[1] - pz) * fpE;
+      const lx = tpLook.x + (fpLx - tpLook.x) * fpE;
+      const ly = tpLook.y + (fpLy - tpLook.y) * fpE;
+      const lz = tpLook.z + (fpLz - tpLook.z) * fpE;
+      const rate = cam.fpK > 0.8 ? 24 : 9;
+      const k = cam.init ? 1 - Math.exp(-dt * rate) : 1;
+      cam.pos.lerp(tmpV.set(px, py, pz), cam.init ? k : 1);
       if (!cam.init) cam.pos.set(px, py, pz);
-      cam.look.lerp(look, cam.init ? k : 1);
-      if (!cam.init) cam.look.copy(look);
+      cam.look.lerp(tmpV.set(lx, ly, lz), cam.init ? k : 1);
+      if (!cam.init) cam.look.set(lx, ly, lz);
       cam.init = true;
       if (camOff) return;
       // 창을 여닫을 때: 3인칭 카메라 ↔ 그 창의 카메라 자리 (부드럽게 출발·도착)
@@ -830,8 +902,9 @@ export function createPlazaView(world, handlers) {
       if (focus.want) { const k2 = 1 - Math.exp(-dt * (focus.rate || 5)); focus.cur.pos.lerp(focus.to.pos, k2); focus.cur.look.lerp(focus.to.look, k2); }
       world.camera.position.copy(cam.pos).lerp(focus.cur.pos, fk);
       toWorld(world.camera.position);
-      // 세로로 긴 화면(휴대폰)은 가게 3개가 다 들어오게 화각을 넓힌다
-      const fov = Math.min(80, Math.max(55, (2 * Math.atan(Math.tan(0.4) / world.camera.aspect) * 180) / Math.PI));
+      // 세로로 긴 화면(휴대폰)은 가게 3개가 다 들어오게, 1인칭은 바닥·풍경이 시원하게 보이도록 화각을 살짝 넓힌다
+      const baseFov = Math.min(80, Math.max(55, (2 * Math.atan(Math.tan(0.4) / world.camera.aspect) * 180) / Math.PI));
+      const fov = baseFov + (Math.max(baseFov, CAM.fpFov) - baseFov) * fpE * (1 - fk);
       if (Math.abs(world.camera.fov - fov) > 0.01) { world.camera.fov = fov; world.camera.updateProjectionMatrix(); }
       world.camera.lookAt(lastLook.copy(toWorld(tmpV.copy(cam.look).lerp(focus.cur.look, fk))));
       if (blend.t < 1) {

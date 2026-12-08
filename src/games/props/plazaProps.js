@@ -299,7 +299,7 @@ function frame(now, p, walking) {
     const P = holdOn(f, st?.h || null);
     const s = st?.s ?? null;
     if (s !== P.seat) {
-      if (s != null) { P.sit?.stand(); P.sit = sitPose(f.c, SIT_STYLE, SEATS[s].y); P.seatIdx = s; }
+      if (s != null) { P.sit?.stand(); P.sit = sitPose(f.c, SIT_STYLE, SEATS[s].y); P.seatIdx = s; P.seatY = SEATS[s].y; }
       P.seat = s;
     }
     // 앉기 ↔ 서기를 0.3초에 부드럽게 (서 있는 자리 → 의자 위)
@@ -316,7 +316,7 @@ function frame(now, p, walking) {
       g.rotation.y = f.yaw + d * e;
       if (P.sitK >= 1) f.yaw = S.yaw;
       if (P.sitK < 1 && s == null) f.c.body.rotation.x *= e;
-    } else if (P.sit && s == null) { P.sit.stand(); P.sit = null; P.seatIdx = null; }
+    } else if (P.sit && s == null) { P.sit.stand(); P.sit = null; P.seatIdx = null; P.seatY = null; }
     if (!P.hold && !P.sit && P.key === '') f.prop = null;
   }
 }

@@ -85,6 +85,11 @@ const pz = {
   kim: null, callT: {}, invT: new Map(), invGotT: new Map(), kimSeen: new Map(), popFor: null,
 };
 const view = createPlazaView(world, { onGround: (pt) => walkTo(pt), onShop: goShop, onSpot, onTable, onSeat, onKim, onPerson });
+const povBtn = $('pz-pov');
+if (povBtn) {
+  view.onPov((fp) => { povBtn.textContent = fp ? '👁️ 1인칭' : '👁️ 3인칭'; povBtn.classList.toggle('on', fp); });
+  povBtn.addEventListener('click', () => { playUI('click'); view.setFirstPerson(!view.isFirstPerson()); });
+}
 initCall({ pz, view, tableState, renderTables, onTable, walkTo, say, sendInfo, rsvOf, faceOf, kimLocal }); // ⑤ 모집 알림·초대·김제빵 부르기 (plazaCall.js)
 let sky = null; // 시간·날씨 (src/plazaSky.js), 광장을 처음 켤 때 만든다
 

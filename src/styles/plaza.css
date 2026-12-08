@@ -12,6 +12,7 @@
 .pz-pill { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 999px; font: 600 15px var(--font-ui); color: #fff;
   background: rgba(28,38,66,.62); border: 1px solid var(--glass-line); box-shadow: 0 8px 22px rgba(0,0,0,.2); white-space: nowrap; }
 button.pz-pill:hover:not(:disabled) { background: rgba(28,38,66,.8); }
+button.pz-pov.on { background: rgba(42,93,176,.85); border-color: rgba(160,210,255,.55); }
 .pz-chat { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .lobby button.pz-say { height: 52px; padding: 0 26px; border-radius: 999px; font: 700 18px var(--font-ui); color: #fff; background: var(--tt-blue-hi); box-shadow: 0 6px 18px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.25); }
 .lobby button.pz-say:disabled { opacity: .55; }
