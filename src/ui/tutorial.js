@@ -101,4 +101,3 @@ export function openTutorial(tab = 0) {
   showTab(tab);
   box.classList.remove('hidden');
 }
-export const tutorialTab = () => cur;

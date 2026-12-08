@@ -7,12 +7,6 @@ export const BIG_FISH = [
   { id: 'sunfish', name: '개복치', emoji: '🐡', title: '🐡 개복치', grade: '초대어', base: 420 },
   { id: 'pingwhale', name: '핑퐁 고래', emoji: '🏓', title: '🏓 핑퐁 고래', grade: '전설급', base: 520 },
 ];
-// 서버·로컬 가짜 서버 크기 범위 (s = 20 최소 ~ s = 999 파레토 상한, supabase/78_bigfish_size.sql과 같게)
-export const BF_SIZE_BOUNDS = [
-  [140, 7000],
-  [168, 8400],
-  [208, 10400],
-];
 // 혼자 낚시 점수 s(보통 50 = 1배) ↔ 대어 cm(정수) · 등급(🏆 월척 88↑ · 🐋 대물 110↑ · 👑 괴물 150↑)
 export const bfCmOfScore = (act, s, base = BIG_FISH[act]?.base || 350) => Math.round((Math.round(s * 10) * base) / (X_BASE * 10));
 export const bfScoreOfCm = (act, cm, base = BIG_FISH[act]?.base || 350) => round1((cm * X_BASE) / base);

@@ -225,13 +225,6 @@ function heartPath(c, x, y, s) {
   c.bezierCurveTo(x + s * 0.5, y - s * 1.05, x + s * 1.15, y - s * 0.3, x, y + s * 0.4);
   c.fill();
 }
-function heartShape(k) {
-  const s = new THREE.Shape();
-  s.moveTo(0, -k * 0.95);
-  s.bezierCurveTo(-k * 1.25, -k * 0.1, -k * 0.75, k * 0.95, 0, k * 0.4);
-  s.bezierCurveTo(k * 0.75, k * 0.95, k * 1.25, -k * 0.1, 0, -k * 0.95);
-  return s;
-}
 function roundRect(w, h, r, cx = 0, cy = 0) {
   const s = new THREE.Shape();
   const x0 = cx - w / 2, y0 = cy - h / 2;

@@ -276,7 +276,6 @@ const TUTORIAL = {
     return { total: 15, events, hints };
   },
 };
-export const hasTutorial = (act) => !!TUTORIAL[act];
 export function makeTutorial(tune, { act = 0, lanes = 3, humans = [1] } = {}) {
   if (!TUTORIAL[act]) return null;
   const at = (k) => (Array.isArray(tune[k]) ? tune[k][Math.min(act, tune[k].length - 1)] : tune[k]);

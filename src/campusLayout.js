@@ -41,10 +41,6 @@ export function toWorld(o, lx, lz) {
   const c = Math.cos(o.yaw || 0), s = Math.sin(o.yaw || 0);
   return [o.x + lx * c + lz * s, o.z - lx * s + lz * c];
 }
-export function toLocal(o, x, z) {
-  const dx = x - o.x, dz = z - o.z, c = Math.cos(o.yaw || 0), s = Math.sin(o.yaw || 0);
-  return [dx * c - dz * s, dx * s + dz * c];
-}
 // ── 바다 전망대 + 낚시터 (docs/dev/fishing.md 12장·14장 1b, 사용자 확정 11/25·11/26)
 // 데크는 절벽 끝까지, 바다는 광장보다 6m 아래. 데크 양옆(서·동) 넓고 가파른 돌계단으로 내려가면 → 'ㄷ자' 넓은 선착장 (14장 1b, 11/26 사용자 확정 A안):
 //   앞 판 34 × 7.5m(절벽에 붙음) + 양 끝에서 바다 쪽으로 뻗은 팔 2개(11m) — 팔 사이는 작은 항구(배), 팔 끝에 등대.

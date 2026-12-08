@@ -99,7 +99,6 @@ function catPic(id, outfit) {
 }
 
 let open = false, busy = false, timer = 0;
-export const myCatsOpen = () => open;
 export function closeMyCats() { open = false; el.classList.remove('open'); clearInterval(timer); }
 export async function openMyCats() {
   if (!account.loggedIn) { hud.toast('🐱 로그인하면 고양이와 친해질 수 있어요', 2200); return; }
