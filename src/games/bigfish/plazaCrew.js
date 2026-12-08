@@ -751,6 +751,7 @@ function autoDepart(list) {
   if (all && list.length >= 2) { depart(); return; }
   if (performance.now() - me.auto.t0 < AUTO_WAIT) return;
   if (list.length >= 2) depart();
+  else if (rmAd()?.qmMode?.()) leaveBoat('⚡ 선원이 오지 않아서 배에서 내렸어요 · 다시 빠른 매치를 눌러 주세요');
   else { leaveBoat('🔀 선원이 오지 않아서 배에서 내려 다시 랜덤 매칭을 기다려요'); rmAd()?.restart?.(); }
 }
 function setGather(on) {

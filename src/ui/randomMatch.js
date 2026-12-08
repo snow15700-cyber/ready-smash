@@ -32,7 +32,7 @@ const PLACE_WAIT = 15000; // 순간이동하고 이만큼 경기가 안 시작�
 const NT = PLAZA.tables.length;
 // rsv: 예약된 자리 {t, s, at} (성공 ~ GO) · at: 줄 선 시각(Date.now, 다른 PC와 비교) · placed: 순간이동한 때 {t, at}
 // ok: 지금 받아들일 수 있는 것 (OK1 | OK2, ui/rmRules.js okNow)
-export const rm = { st: 'idle', pref: 'any', since: 0, at: 0, wait: 0, found: null, rsv: null, placed: null, lastAct: 0, ok: 0, home: null, regather: null, bfg: false };
+export const rm = { qm: false, st: 'idle', pref: 'any', since: 0, at: 0, wait: 0, found: null, rsv: null, placed: null, lastAct: 0, ok: 0, home: null, regather: null, bfg: false };
 // home: { t } = 내 탁구대로 사람 모으는 중 (방장만) · bfg = 🐋 배 위 선장이 '🔀 랜덤 선원 모으기' 중 (pref 'bf')
 // rsv: 탁구 {t, s, at} · 🐋 배 {b: 1, s: 배 자리 0~2, at}
 
@@ -168,7 +168,7 @@ function waves(n) {
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const MODE_TXT = { '1v1': '1대1', '2v2': '2대2' };
 // 기다리는 동안 심심하지 않게 — 5초마다 바뀌는 재밌는 문구 [세계관 50 · 개발자 유머 30 · 가짜 팁 20 · 매칭 10 · 김제빵(섬뜩) 8 · 개발자 TMI] (사용자 12/3). 매칭 시작마다 순서를 섞음
-const FUN = [
+export const FUN = [ // ⚡ 빠른 매치(ui/quickMatch.js)도 같이 씀
   // 세계관 묘사 (50)
   '김제빵이 반죽 치대면서 손목 푸는 중...',
   '김제빵이 오븐 타이머 맞춰 놓고 탁구채 드는 중...',
@@ -422,13 +422,19 @@ function startBoatGather() {
   return true;
 }
 function stop(msg = '') {
-  rm.st = 'idle'; rm.found = null; rm.rsv = null; rm.home = null; rm.bfg = false;
+  rm.st = 'idle'; rm.found = null; rm.rsv = null; rm.home = null; rm.bfg = false; rm.qm = false;
   if (msg.trim()) hud.toast(msg, 2600); else if (!msg) playUI('click');
   render(); plazaApi.sendInfo?.();
 }
 // 매칭이 깨짐 → 원래 줄 선 시각 그대로 다시 기다림 (먼저 기다린 차례를 잃지 않게)
 function requeue(msg) {
   for (const o of rm.found?.snd || []) try { o?.disconnect(); } catch { /* 이미 끝남 */ } // 미리 예약한 3·2·1·GO 소리 끄기
+  if (rm.qm) { // ⚡ 빠른 매치로 잡힌 판: 옛 줄로 가지 않고 빠른 매치 모집/참가를 되살림 (ui/quickMatch.js)
+    rm.qm = false; rm.st = 'idle'; rm.found = null; rm.rsv = null; rm.placed = null;
+    render(); plazaApi.sendInfo?.();
+    addon('quickMatch')?.matchFail?.('같이 할 사람이 다른 매칭과 겹쳐서 다시 모집 중이에요');
+    return;
+  }
   rm.st = 'wait'; rm.found = null; rm.rsv = null; rm.placed = null; rm.lastAct = Date.now(); shownSec = -1;
   hud.toast(msg, 2800);
   render(); plazaApi.sendInfo?.();
@@ -456,6 +462,7 @@ function done() {
   if (!matchOk()) { requeue('같이 칠 사람이 다른 매칭으로 가서 다시 랜덤 매칭을 기다려요'); return; }
   const r = rm.rsv;
   if (!r) { rm.st = 'idle'; rm.found = null; rm.rsv = null; render(); plazaApi.sendInfo?.(); return; }
+  const qmGo = rm.qm; rm.qm = false;
   rm.st = 'go'; // 어두워지는 동안에도 예약은 그대로 보임 (다른 PC의 이동 전 확인)
   const ids = rm.found?.ids || [];
   block(true, !!r.b);
@@ -463,9 +470,11 @@ function done() {
   setTimeout(() => {
     rm.st = 'idle'; rm.found = null; rm.rsv = null;
     render();
+    rm.qm = qmGo; // place 뒤 rm.placed.qm에 실림
     if (r.b) { if (!crewAd()?.rmPlace?.(r, ids)) { block(false); hud.toast('🐋 배로 가지 못했어요', 2600); } } // 🐋 배 위 자리로 (오지 않는 선원은 plazaCrew가 기다림)
-    else if (plazaApi.place?.(r)) rm.placed = { t: r.t, at: Date.now() };
+    else if (plazaApi.place?.(r)) rm.placed = { t: r.t, at: Date.now(), qm: rm.qm };
     else { block(false); hud.toast('경기 중이라 매칭된 탁구대로 가지 못했어요', 2600); }
+    rm.qm = false;
     plazaApi.sendInfo?.();
     setTimeout(() => { // 그사이 낚시가 멈추며 걸어 둔 카메라 되돌리기를 끊고 탁구대 뒤 카메라로
       plazaApi.resetCam?.();
@@ -694,7 +703,8 @@ registerAddon({
     if (rm.st === 'wait' && !rm.bfg) { if (!dry) stop(' '); return { off: true }; }
     return null;
   },
-  restart: () => { if (rm.st === 'idle') { rm.pref = 'bf'; start(true); } }, // 🐋 배로 왔는데 선원이 안 옴 → 다시 줄 섬
+  restart: () => { if (rm.st === 'idle' && !QM) { rm.pref = 'bf'; start(true); } }, // 🐋 배로 왔는데 선원이 안 옴 → 다시 줄 섬 (⚡ 빠른 매치 중이면 안 섬)
+  qmMode: () => QM,
   beforeSit: () => {
     if (rm.st === 'hit' || rm.st === 'go') return '🔀 곧 매칭된 탁구대로 이동해요';
     if (rm.st === 'wait') stop(rm.home ? '자리를 옮겨서 랜덤으로 모으기를 껐어요' : '탁구대에 직접 서서 랜덤 매칭을 껐어요');
@@ -733,6 +743,7 @@ registerAddon({
     rm.placed = null;
     if (why !== 'timeout' || rm.st !== 'idle') return;
     if (plazaApi.seat?.()?.t === pl.t) plazaApi.stepOff?.();
+    if (pl.qm) { hud.toast('상대와 연결하지 못했어요 · 다시 ⚡ 빠른 매치를 눌러 주세요', 3000); return; }
     start(true); hud.toast('상대와 연결하지 못해서 다시 랜덤 매칭을 기다려요', 2800);
   },
 });
@@ -793,8 +804,12 @@ setInterval(() => {
     if (plazaApi.inGame?.()) rm.placed = null;
     else if (plazaApi.busy?.()) { /* 경기 채널에 들어가는 중 — 안 되면 roomEnd */ }
     else if (Date.now() - rm.placed.at > PLACE_WAIT) {
-      const t = rm.placed.t; rm.placed = null;
-      if (plazaApi.seat?.()?.t === t) { plazaApi.stepOff?.(); start(true); hud.toast('상대가 오지 않아서 다시 랜덤 매칭을 기다려요', 2800); }
+      const t = rm.placed.t, qmP = rm.placed.qm; rm.placed = null;
+      if (plazaApi.seat?.()?.t === t) {
+        plazaApi.stepOff?.();
+        if (qmP) hud.toast('상대가 오지 않았어요 · 다시 ⚡ 빠른 매치를 눌러 주세요', 3000);
+        else { start(true); hud.toast('상대가 오지 않아서 다시 랜덤 매칭을 기다려요', 2800); }
+      }
     }
   }
 }, 500);
@@ -820,6 +835,17 @@ function vis() {
 setInterval(vis, 300);
 vis();
 render();
+
+// ⚡ 빠른 매치(ui/quickMatch.js)가 짝을 정하면 여기로 — 옛 랜덤 매칭과 같은 '매칭 성공 → 3·2·1 → GO 순간이동'
+// m = 탁구 { t, p: [0~3칸 id | null], at } · 🐋 배 { b: 1, p: [배 자리 0~2 id | null], at }
+export function rmQuick(m) {
+  if (rm.st !== 'idle') return false;
+  rm.qm = true;
+  if (m.b) acceptBoat(m); else accept(m);
+  if (rm.st !== 'hit') rm.qm = false;
+  return rm.st === 'hit';
+}
+export const rmBusy = () => rm.st === 'hit' || rm.st === 'go';
 
 // 시안 확인용 (1단계): __smash.rm.demo('wait' | 'hit' | 'idle')
 export const rmDebug = {
