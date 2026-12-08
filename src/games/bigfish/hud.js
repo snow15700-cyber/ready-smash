@@ -166,6 +166,7 @@ export function drawHud(g, W, H, G, world) {
     drawBaseRing(g, x, cy, pr, lu, { pulse: R.pulse, rim: hv > 0.5 ? `rgb(${mix('255,255,255', hc, Math.min(1, (hv - 0.5) / 2) * 0.6)})` : mine ? '#ffffff' : 'rgba(255,255,255,.85)' });
     g.globalAlpha = 1;
     if (R.done) continue;
+    let inLabel = null; // 🔵🟢 원 안 글자(12/8 '무슨 원인지 모르겠다'): 이 칸에서 가장 먼저 닿을 릴레이·영차 원 하나만
     for (const e of R.evs) {
       if (e.lane !== i) continue;
       if (e.kind === 'reel' && e.tail === null) { // 줄 풀림: 시작 원 ~ 끝 원 띠. 시작을 맞추면 기본 원부터 띠가 밝게 (꾹 누르는 중)
@@ -191,7 +192,14 @@ export function drawHud(g, W, H, G, world) {
       const col = spike ? (e.boost >= 2 ? '#ff9e2c' : e.boost >= 1 ? '#fff08a' : BANG) : ctr ? CTR : hvEv ? HEAVE : rel ? RELAY : RING;
       const fill = ctr ? 'rgba(255,90,74,.12)' : hvEv ? 'rgba(62,224,138,.14)' : spike && e.boost >= 1 ? 'rgba(255,230,110,.22)' : undefined;
       drawNoteRing(g, x, cy, r, lu * (spike ? (e.boost >= 1 ? 1.28 : 1.15) : 1), col, { big: spike || ctr || hvEv, alpha: appear(fo, k) * fade, fill });
-      if (rel && k >= 0) outText(g, '①②③④⑤⑥⑦⑧⑨⑩⑪⑫'[e.ri] || `${e.ri + 1}`, x, cy - r - 12 * lu, 16 * lu, '#7ce8ff', 4);
+      if ((rel || hvEv) && !inLabel && k >= -0.15) inLabel = { e, a: appear(fo, k) * fade };
+    }
+    if (inLabel) { // 기본 원 가운데: 릴레이 = 순서 번호(전체 순서 1·2·3…) · 영차 = '영차!'
+      const { e } = inLabel, rel = e.kind === 'relay';
+      g.globalAlpha = Math.max(0.35, inLabel.a);
+      if (rel) outText(g, `${e.ri + 1}`, x, cy + 2 * lu, br * 1.15, '#bff3ff', 6 * lu);
+      else outText(g, '영차!', x, cy + 2 * lu, br * 0.62, '#c8ffd9', 5 * lu);
+      g.globalAlpha = 1;
     }
     // ⚡ 3단계 '!' 힘 보태기 작은 응원 원 (둘·셋 박, 옆 동료 칸 — 안 눌러도 벌칙 없음)
     let hasCheer = false;
@@ -281,6 +289,11 @@ export function drawHud(g, W, H, G, world) {
     }
     const pop = k < 0.12 ? 0.6 + (k / 0.12) * 0.5 : k < 0.22 ? 1.1 - (k - 0.12) : 1;
     g.save(); g.globalAlpha = k > 0.65 ? 1 - (k - 0.65) / 0.35 : 1; g.translate(x, baseY - k * m.rise); g.scale(pop, pop);
+    if (m.tag === 'hint') { // 📖 연습 설명: 어두운 띠 위에 또렷하게 (12/8)
+      g.font = UI(800, m.size * lu); const tw = Math.min(W * 0.96, g.measureText(m.txt).width * 1.08 + 44 * lu), th = m.size * lu * 1.6;
+      g.fillStyle = 'rgba(8,20,40,.72)'; rr(g, -tw / 2, -th / 2, tw, th, th / 2); g.fill();
+      g.lineWidth = 2; g.strokeStyle = 'rgba(143,224,255,.7)'; g.stroke();
+    }
     outText(g, m.txt, 0, 0, m.size * lu, m.color, Math.max(4, m.size * lu * 0.16));
     g.restore();
   }

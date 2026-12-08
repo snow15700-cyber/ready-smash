@@ -253,9 +253,9 @@ const TUTORIAL = {
       total = sb + 12;
     }
     const hints = [
-      { beat: 0, lane: -1, txt: '줄어드는 원이 닿을 때 눌러 버텨요' },
-      { beat: 5, lane: -1, txt: '🌊 릴레이 패스! 1박마다 바통 — 누구 칸으로 갈지 몰라요!' },
-      { beat: sb - 1, lane: -1, txt: "'!' = 하나·둘·셋·넷 → 다섯에 한 방! (옆 동료는 둘·셋에 힘 보태기!)" },
+      { beat: 0, lane: -1, len: 5, txt: '🟠 주황 원이 가운데 원에 닿을 때 눌러요' },
+      { beat: 5, lane: -1, len: 7, txt: '🔵 파란 원 = 릴레이! 숫자 차례로 1박마다 — 내 칸 숫자에 눌러요' },
+      { beat: sb - 1, lane: -1, len: 6, txt: "🟡 '!' = 하나·둘·셋·넷 → 다섯에 한 방! (옆 사람은 둘·셋에 🤝)" },
     ];
     return { total, events, hints };
   },
@@ -273,9 +273,9 @@ const TUTORIAL = {
     // 💪 다 같이 영차! 맛보기 (예고 8 → 동시 10)
     for (let i = 0; i < lanes; i++) events.push({ kind: 'heave', warn: 8, beat: 10, grp: 10, lane: i, cpu: 'Perfect', cpuOff: 0 });
     const hints = [
-      { beat: 0, lane: -1, txt: '줄이 풀려요! 원에 맞춰 꾹 누르고 → 점선 끝 원에서 떼요' },
-      { beat: 7, lane: -1, txt: '💪 다 같이 영차! 세 칸 동시 원 — 다 맞으면 큰 보너스!' },
-      { beat: 11, lane: -1, txt: "💤 꾹 버틴 사람은 잠깐 쉬어요 · 한 번 더 꾹~ → 떼기!" },
+      { beat: 0, lane: -1, len: 6, txt: '🟣 보라 띠 = 원에 맞춰 꾹 누르고 → 점선 끝 원에서 떼요' },
+      { beat: 7, lane: -1, len: 4, txt: "🟢 초록 원 '영차!' = 세 칸 다 같이 눌러요 · 다 맞으면 '!' 빨리 ⚡" },
+      { beat: 11, lane: -1, len: 5, txt: "2막부터는 놓치면 '!'가 늦어져요 ⏳ · 한 번 더 꾹~ → 떼기!" },
     ];
     return { total: 16, events, hints, rests };
   },
@@ -288,8 +288,8 @@ const TUTORIAL = {
     events.push({ kind: 'pull', beat: 8, lane: (hum[0] + 1) % lanes, cpu: 'Perfect', cpuOff: 0 });
     ctr(10, 13);
     const hints = [
-      { beat: 2, lane: -1, txt: '⚠️ 반격이 오면 세 칸 모두 원 — 다 같이 막아요!' },
-      { beat: 8, lane: -1, txt: '한 명이라도 놓치면 수심 한 칸 뒤로! (연습은 괜찮아요)' },
+      { beat: 2, lane: -1, len: 5, txt: '🔴 빨간 원 = 반격! 세 칸 모두 원 — 다 같이 막아요' },
+      { beat: 8, lane: -1, len: 6, txt: '한 명이라도 놓치면 수심 한 칸 뒤로! · 🔵 릴레이는 8번' },
     ];
     return { total: 15, events, hints };
   },

@@ -616,10 +616,19 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     const x = groupBonus(TUNE, R.a, kind, grp.map((e) => e.res));
     if (x) R.gen.bonus(x, Math.max(...grp.map((e) => e.beat)));
   }
+  // 🌊💪 결과를 크게 (12/8 '무슨 원인지 모르겠다'): 성공 '⚡ 다음 ! 빨리 와요' / 실패 '⏳ ! 늦어져요' — 1막은 벌칙이 없어 실패 글만 다르게 · 연습은 '진짜에선'
+  function coopSay(R, kind, ok) {
+    const name = kind === 'relay' ? '🌊 릴레이' : '💪 영차';
+    if (ok) { if (TUNE.earn && !R.done) say(-1, R.tut ? "⚡ 진짜에선 다음 '!' 빨리 와요" : "⚡ 다음 '!' 빨리 와요", { size: 34, color: '#ffe875', y: 0.31, life: 1.6, rise: 0, tag: 'coop2' }); return; }
+    const late = (at('coopMiss', R.a) || 0) > 0;
+    say(-1, `${name} 실패…`, { size: 44, color: '#ffb3a0', y: 0.24, life: 1.5, rise: 0, tag: 'coop' });
+    say(-1, late ? (R.tut ? "⏳ 진짜에선 '!'가 늦어져요" : "⏳ '!' 늦어져요") : '😅 아깝다! (1막은 괜찮아요)', { size: 34, color: late ? '#ff9f7a' : '#dfe8f5', y: 0.31, life: 1.6, rise: 0, tag: 'coop2' });
+  }
   // 🌊 릴레이 패스 결과: 전원 성공 시 '✨ 완벽한 호흡!' + 대어 휘청 + '!' 크게 앞당김
   function relayResult(grp) {
     const R = G.R, miss = grp.filter((x) => x.res === 'Miss').length;
     groupDone(R, 'relay', grp);
+    coopSay(R, 'relay', !miss);
     if (miss) return;
     relayClear(); world.stagger(); R.flash = Math.max(R.flash, 0.45);
     for (const f of R.laneFx) { f.flash = Math.max(f.flash, 0.7); f.col = '56,217,255'; }
@@ -630,6 +639,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     const R = G.R, miss = grp.filter((x) => x.res === 'Miss').length;
     G.msgs = G.msgs.filter((m) => m.tag !== 'heave2');
     groupDone(R, 'heave', grp);
+    coopSay(R, 'heave', !miss);
     if (miss) return;
     heaveClear(); playMelody(R.song, grp[0].beat, true); world.goldLines(2.4); R.flash = Math.max(R.flash, 0.55);
     for (const f of R.laneFx) { f.flash = Math.max(f.flash, 0.85); f.col = '255,215,70'; }
@@ -768,7 +778,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
         say(R.evs.filter((e) => e.kind === 'spike' && e.bang === sp.bang).length > 1 ? -1 : sp.lane, ['하나', '둘', '셋', '넷'][b - sp.bang], { size: 58, y: 0.31, life: S.spb * 0.9, rise: 0, color: '#ffd23a', tag: 'count' }); // 여러 칸 동시 '!'(연습)면 가운데 크게
       }
       if (sp && !R.done && b - sp.bang === 3) evalSpikeBoost(R, sp, true); // 넷 박: 둘·셋 응원 집계 → 충전 완료 연출!
-      for (const h of S.hints || []) if (h.beat === b && !R.hinted.has(h)) { R.hinted.add(h); say(h.lane < 0 ? h.lane : G.toL(h.lane), h.txt, { size: 26, color: '#8fe0ff', y: 0.77, life: S.spb * 4, rise: 0, tag: 'hint' }); }
+      for (const h of S.hints || []) if (h.beat === b && !R.hinted.has(h)) { R.hinted.add(h); say(h.lane < 0 ? h.lane : G.toL(h.lane), h.txt, { size: 28, color: '#e6f8ff', y: 0.8, life: S.spb * (h.len || 5), rise: 0, tag: 'hint' }); }
       if (!R.done && b >= 0 && b < S.total) jamBeat(R, b, rt);
     }
     // 막 시간 끝 (프레임이 순간 튀어 S.total을 넘겨도 반드시 종료되도록 b <= S.total 바깥에서 확인)
