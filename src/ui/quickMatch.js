@@ -35,7 +35,7 @@ export const qm = {
 const css = document.createElement('style');
 css.textContent = `
 #qm { position: fixed; z-index: 11; top: var(--qm-top, 74px); left: var(--qm-left, clamp(16px, 2.2vw, 28px)); display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
-  font-family: var(--font-ui, 'Pretendard Variable', system-ui, sans-serif); color: #fff; pointer-events: none; width: 330px; }
+  font-family: var(--font-ui, 'Pretendard Variable', system-ui, sans-serif); color: #fff; pointer-events: none; width: 360px; }
 #qm.hidden { display: none; }
 #qm > * { pointer-events: auto; }
 #qm button { font-family: inherit; color: #fff; border: 0; cursor: pointer; }
@@ -54,6 +54,7 @@ css.textContent = `
 #qm .qm-close { width: 34px; height: 64px; border-radius: 14px; font-size: 18px; background: rgba(255,255,255,.12); }
 #qm .qm-close:hover { background: rgba(224,51,60,.85); }
 #qm [data-tip] { position: relative; }
+#qm [data-tip=" "]:hover::after { display: none; }
 #qm [data-tip]:hover::after { content: attr(data-tip); position: absolute; left: 0; top: calc(100% + 8px); white-space: nowrap; z-index: 2; padding: 7px 11px; border-radius: 10px;
   font-size: 12.5px; font-weight: 700; opacity: 1; filter: none; color: #fff; background: rgba(12,18,34,.95); border: 1px solid rgba(255,255,255,.25); pointer-events: none; }
 #qm .qm-menu-wrap { display: flex; flex-direction: column; gap: 6px; }
@@ -153,7 +154,7 @@ function menuHtml() {
   const b = (key) => {
     const k = KINDS[key];
     let tip = '';
-    if (f) tip = '지금은 모집이 3개라 꽉 찼어요. 아래 모집에 참가해 보세요';
+    if (f) tip = ' '; // 꽉 참: 안내는 아래 한 줄로 (마우스 안내와 겹치지 않게)
     else if (key === 'bf' && qm.bfBusy) tip = '누군가 배에 타고 있어요';
     else if (key === 'bf' && bfTaken()) tip = '이미 대어잡이 선원을 모으는 중이에요';
     return `<button class="qm-k${tip ? ' dis' : ''}" data-k="${key}" type="button"${tip ? ` data-tip="${tip}"` : ''}><b>${k.ico}</b>${k.t}<small>${k.max}명</small></button>`;
