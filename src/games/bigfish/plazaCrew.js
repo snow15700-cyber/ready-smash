@@ -106,6 +106,13 @@ function rsvSeats() {
   for (const [id, p] of plazaApi.people?.() || []) { if (id === my) continue; const r = ad?.boatRsv?.(p); if (r) out.add(r.s); }
   return out;
 }
+let aboardOn = false;
+function syncAboard() {
+  const on = me.s != null || !!cover;
+  if (on === aboardOn) return;
+  aboardOn = on;
+  document.body.classList.toggle('bf-aboard', on);
+}
 function board() {
   if (me.s != null) return;
   const block = rmAd()?.beforeBoard?.(true)?.no; // 🔀 매칭 성공 뒤엔 못 탐
@@ -118,6 +125,7 @@ function board() {
   if (s == null) return hud.toast('🐋 배가 꽉 찼어요 (3명)', 2000);
   const rmRes = rmAd()?.beforeBoard?.(); // 랜덤 매칭을 기다리던 중이면 끔 (대어잡이 도중 탁구로 끌려가지 않게)
   me.s = s; me.t = srvNow(); me.o = 0;
+  syncAboard();
   playUI('click');
   plazaApi.sendInfo?.();
   hud.toast((taken.size ? '🐋 배에 탔어요!' : '🐋 배에 탔어요! 먼저 탄 사람이 👑 선장이에요') + (rmRes?.off ? ' · 🔀 랜덤 매칭은 껐어요' : ''), rmRes?.off ? 3000 : 2000);
@@ -125,6 +133,7 @@ function board() {
 function leaveBoat(msg) {
   if (me.s == null) return;
   me.s = null; me.o = 0; me.auto = null;
+  syncAboard();
   if (me.gather) { me.gather = false; rmAd()?.boatGather?.(false); }
   plazaApi.sendInfo?.();
   if (msg) hud.toast(msg, 1600);
@@ -164,6 +173,7 @@ function crewPortrait(look, bossId) {
   const st = document.createElement('style');
   st.textContent = `
 body.bf-on #rm, body.bf-on #rm-wave { display: none !important; }
+body.bf-aboard #break-banner { display: none !important; }
 #bf-panel {
   position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%); z-index: 60;
@@ -520,6 +530,7 @@ function mountCover(src) {
   white = document.createElement('div');
   white.style.cssText = 'position:fixed;inset:0;z-index:201;background:#fff;opacity:0;pointer-events:none;transition:opacity .7s';
   document.body.append(cover, white);
+  syncAboard();
   launchT = performance.now();
 }
 
@@ -623,6 +634,7 @@ function closeCover(msg) {
   plazaApi.view?.setInput?.(true);
   block(false);
   me.s = null; me.o = 0; me.d = 0; me.auto = null; me.gather = false; amHost = false; outCrew = [];
+  syncAboard();
   if (wasOut) plazaApi.walkTo?.(DOCK_AT); // 배 옆 부두에 섬 (다시 타기 실패로 바로 닫힌 경우는 원래 자리에)
   plazaApi.sendInfo?.();
   if (msg) hud.toast(msg, 2600);
@@ -704,6 +716,7 @@ function frame(now, p, walking) {
     const taken = new Set(list.map((c) => c.s)), s = SEAT_ORDER.find((x) => !taken.has(x));
     if (s == null) leaveBoat('🐋 배가 꽉 찼어요 (3명)'); else { me.s = s; plazaApi.sendInfo?.(); }
   }
+  syncAboard();
   drawPanel(list);
   autoDepart(list);
   const figs = plazaApi.view?.figs; if (!figs) return;
@@ -760,6 +773,7 @@ function rmPlace(r, ids) {
   me.s = r.s; me.t = r.at; me.o = 0; me.d = 0; // 자리 먼저 (순간이동 때 보내는 상태에 배 자리가 실리게 — 다른 PC의 이동 전 확인)
   me.auto = { ids: Array.isArray(ids) ? ids.slice(0, 3) : [], t0: performance.now() };
   if (!plazaApi.jump?.(DOCK_AT, '🔀 랜덤 매칭으로 대어잡이 배에 탔어요')) { Object.assign(me, old); return false; }
+  syncAboard();
   return true;
 }
 
