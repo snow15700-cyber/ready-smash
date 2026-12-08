@@ -1,7 +1,7 @@
 // ✨ 은은하게 깜빡이기 (사용자 요청 12/8, docs/dev/design.md 7장)
 //  · 하루 첫 광장 입장: ⚡ 빠른 매치 판 · ❓ 튜토리얼 · 📢 업데이트 버튼이 은은하게 깜빡임
 //  · 광장 사람이 늘어날 때마다: ⚡ 빠른 매치 판만 다시
-//  · 아무 데나 한 번 클릭(톡)하면 모두 원래대로 (안내 창 안의 클릭은 빼고)
+//  · 깜빡이는 그 박스를 클릭(톡)하면 그 박스만 원래대로 — 나머지는 각자 클릭할 때까지 그대로 (사용자 12/8)
 // 가볍게: 버튼 뒤 ::after 빛 테두리의 opacity만 움직임(그리기 다시 안 함, GPU 합성) · 매 프레임 하는 일은 숫자 하나 비교
 import { registerAddon, plazaApi } from './plazaAddons.js';
 import { QM_ON } from './quickMatch.js';
@@ -23,10 +23,7 @@ const els = () => [QM_ON && $('qm'), $('btn-howto'), $('btn-updates')].filter(Bo
 let started = 0, lastN = -1, connAt = 0;
 
 function glow(list) { for (const el of list) el.classList.add('pz-glow'); }
-function stop(e) {
-  if (e.target.closest?.('.howto-pop')) return; // 저절로 뜬 업데이트·튜토리얼 창을 닫는 클릭은 빼고
-  for (const el of document.querySelectorAll('.pz-glow')) el.classList.remove('pz-glow');
-}
+function stop(e) { e.target.closest?.('.pz-glow')?.classList.remove('pz-glow'); } // 누른 박스만
 document.addEventListener('pointerdown', stop, true);
 
 registerAddon({
