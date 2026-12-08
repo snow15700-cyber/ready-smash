@@ -1,31 +1,34 @@
-/* 🎄 연말(크리스마스) 겨울 유리 테마 (docs/dev/xmas.md 1단계)
+/* 🎄 연말(크리스마스) 빈티지 겨울 유리 테마 (docs/dev/xmas.md 1단계)
    html.xmas-theme 클래스가 붙었을 때만 적용 — SEASON_XMAS=false면 기존 화면과 1픽셀도 다르지 않음.
-   - 메인 버튼: 크리스마스 크림슨 레드 + 얇은 샴페인 골드 테두리
-   - 보조 버튼: 차분한 포레스트 그린 + 서리·골드 테두리
-   - 유리 패널: 깊은 겨울 밤빛 유리 + 서리 테두리 + 상단 눈 얹기 광택 + 호랑가시나무 포인트
-   - 주의: 경기 점수판 A/B팀 색(.sb.t0/.sb.t1 등)은 혼동 방지를 위해 절대 건드리지 않음 */
+   사용자 확정 5색 팔레트:
+   - #6D2323 (딥 버건디)  / #A31D1D (크림슨 레드)
+   - #E5D0AC (샴페인 크림)
+   - #47663B (포레스트 그린) / #1F4529 (딥 포레스트 그린)
+   주의: 경기 점수판 A/B팀 색(.sb.t0 / .sb.t1 등)은 혼동 방지를 위해 절대 건드리지 않음. */
 
 html.xmas-theme {
-  --xmas-red-hi: #cf2330;
-  --xmas-red-lo: #981320;
-  --xmas-red-hover: #df2d3a;
-  --xmas-gold: #f2d38a;
-  --xmas-gold-line: rgba(242, 211, 138, .72);
-  --xmas-green-hi: #246a46;
-  --xmas-green-lo: #174a30;
-  --xmas-green-hover: #2c7c52;
-  --xmas-glass: rgba(15, 29, 50, .72);
-  --xmas-glass-deep: rgba(13, 25, 44, .88);
-  --xmas-frost: rgba(218, 239, 255, .42);
-  --xmas-snow-cap: linear-gradient(180deg, rgba(255, 255, 255, .22) 0%, rgba(224, 243, 255, .07) 26%, rgba(255, 255, 255, 0) 56%);
+  --x-burg: #6D2323;
+  --x-red: #A31D1D;
+  --x-red-hi: #B82626;
+  --x-cream: #E5D0AC;
+  --x-cream-soft: rgba(229, 208, 172, .22);
+  --x-cream-line: rgba(229, 208, 172, .58);
+  --x-cream-line-s: rgba(229, 208, 172, .34);
+  --x-green: #47663B;
+  --x-green-hi: #557847;
+  --x-deep: #1F4529;
+  --x-glass: rgba(31, 69, 41, .78);
+  --x-glass-deep: rgba(31, 69, 41, .92);
+  --x-burg-glass: rgba(109, 35, 35, .86);
+  --x-snow-cap: linear-gradient(180deg, rgba(229, 208, 172, .22) 0%, rgba(229, 208, 172, .06) 28%, rgba(31, 69, 41, 0) 58%);
 }
 
-/* ── 광장 상단 배경 은은한 겨울 밤빛 ── */
+/* ── 광장 상단 배경 은은한 딥 포레스트 그림자 ── */
 html.xmas-theme .screen.lobby.plaza-on {
-  background: linear-gradient(180deg, rgba(10, 24, 48, .34), rgba(10, 24, 48, 0) 24%);
+  background: linear-gradient(180deg, rgba(31, 69, 41, .34), rgba(31, 69, 41, 0) 24%);
 }
 
-/* ── 겨울 유리 패널 (서리 테두리 + 눈 얹기 상단 광택) ── */
+/* ── 공통 겨울 유리 패널 (#1F4529 바탕 + #E5D0AC 테두리·눈광택) ── */
 html.xmas-theme .lobby.plaza-on .pz-top,
 html.xmas-theme .lobby.plaza-on .lb-me,
 html.xmas-theme .pz-phrases,
@@ -33,35 +36,41 @@ html.xmas-theme .pz-table,
 html.xmas-theme .pz-who,
 html.xmas-theme .pz-pop,
 html.xmas-theme .pz-bub,
-html.xmas-theme .me-menu {
-  background: var(--xmas-snow-cap), var(--xmas-glass);
-  border-color: var(--xmas-frost);
-  box-shadow: 0 14px 36px rgba(6, 14, 30, .34), inset 0 1px 0 rgba(255, 255, 255, .42), inset 0 -1px 0 rgba(242, 211, 138, .2);
+html.xmas-theme .me-menu,
+html.xmas-theme #qm .qm-board,
+html.xmas-theme #prop-pop,
+html.xmas-theme #bf-panel {
+  background: var(--x-snow-cap), var(--x-glass);
+  border: 1px solid var(--x-cream-line);
+  box-shadow: 0 14px 34px rgba(15, 34, 20, .42), inset 0 1px 0 rgba(229, 208, 172, .45);
 }
 html.xmas-theme .pz-phrases,
 html.xmas-theme .pz-who,
 html.xmas-theme .pz-pop,
-html.xmas-theme .me-menu {
-  background: var(--xmas-snow-cap), var(--xmas-glass-deep);
+html.xmas-theme .me-menu,
+html.xmas-theme #prop-pop {
+  background: var(--x-snow-cap), var(--x-glass-deep);
 }
-html.xmas-theme .pz-log {
-  background: var(--xmas-snow-cap), rgba(12, 24, 44, .46);
-  border: 1px solid rgba(218, 239, 255, .26);
+html.xmas-theme .pz-log,
+html.xmas-theme #food-pill {
+  background: rgba(31, 69, 41, .76);
+  border: 1px solid var(--x-cream-line-s);
+}
+html.xmas-theme .pz-log b,
+html.xmas-theme .pz-log .news {
+  color: var(--x-cream);
 }
 
-/* 내 카드 오른쪽 상단: 호랑가시나무(빨간 열매 + 초록 잎) 작은 CSS 포인트 */
-html.xmas-theme .lobby.plaza-on .lb-me {
-  position: absolute;
-}
+/* 내 카드 상단: 눈 얹기 선(#E5D0AC) + 호랑가시나무(#A31D1D·#6D2323·#47663B) 포인트 */
 html.xmas-theme .lobby.plaza-on .lb-me::before {
   content: '';
   position: absolute;
-  top: -4px;
+  top: -3px;
   left: 16px;
   right: 16px;
-  height: 4px;
+  height: 3.5px;
   border-radius: 999px;
-  background: linear-gradient(90deg, transparent, rgba(245, 251, 255, .85) 20%, rgba(255, 255, 255, .95) 50%, rgba(245, 251, 255, .85) 80%, transparent);
+  background: linear-gradient(90deg, transparent, var(--x-cream) 22%, #f7ebd4 50%, var(--x-cream) 78%, transparent);
   pointer-events: none;
 }
 html.xmas-theme .lobby.plaza-on .lb-me::after {
@@ -73,168 +82,486 @@ html.xmas-theme .lobby.plaza-on .lb-me::after {
   height: 14px;
   border-radius: 50%;
   background:
-    radial-gradient(circle at 4px 7px, #e02835 0 3px, transparent 3.4px),
-    radial-gradient(circle at 9px 9px, #c41926 0 2.8px, transparent 3.2px),
-    radial-gradient(circle at 10px 4px, #2b8a55 0 3.2px, transparent 3.6px),
-    radial-gradient(circle at 4px 3px, #1e6b40 0 2.8px, transparent 3.2px);
+    radial-gradient(circle at 4px 7px, var(--x-red) 0 3px, transparent 3.4px),
+    radial-gradient(circle at 9px 9px, var(--x-burg) 0 2.8px, transparent 3.2px),
+    radial-gradient(circle at 10px 4px, var(--x-green) 0 3.2px, transparent 3.6px),
+    radial-gradient(circle at 4px 3px, var(--x-deep) 0 2.8px, transparent 3.2px);
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .45));
   pointer-events: none;
 }
-
-/* 유리 모달/꾸미기/랭킹/로그인 패널 (.gx) */
-html.xmas-theme .gx .panel,
-html.xmas-theme .gx .howto,
-html.xmas-theme .gx .dress-panel,
-html.xmas-theme .gx .spot {
-  background: var(--xmas-snow-cap), rgba(15, 29, 50, .78);
-  border-color: var(--xmas-frost);
-  box-shadow: 0 18px 44px rgba(6, 14, 30, .38), inset 0 1px 0 rgba(255, 255, 255, .42), inset 0 0 0 1px rgba(242, 211, 138, .18);
+html.xmas-theme .lobby.plaza-on .me-stats,
+html.xmas-theme .lobby.plaza-on .lm-list li {
+  background: rgba(71, 102, 59, .36);
+}
+html.xmas-theme .lobby.plaza-on .me-stats span + span {
+  border-left-color: var(--x-cream-line-s);
+}
+html.xmas-theme .lobby.plaza-on .lb-missions {
+  border-top-color: var(--x-cream-line-s);
+}
+html.xmas-theme .lobby.plaza-on .lm-list li small,
+html.xmas-theme .lobby.plaza-on .lm-note b,
+html.xmas-theme .lobby.plaza-on .lm-list li.done i {
+  color: var(--x-cream);
 }
 
-/* ── 메인 버튼: 크리스마스 크림슨 레드 + 샴페인 골드 테두리 ── */
+/* ── 메인 버튼: 크림슨 레드(#A31D1D) → 딥 버건디(#6D2323) + 샴페인 크림(#E5D0AC) 테두리 ── */
 html.xmas-theme .lobby button.pz-say,
 html.xmas-theme .lobby .pz-table button.big:not(.on):not(.rm-again),
+html.xmas-theme .lobby .pz-table .pzt-btns > button.big.rm-again,
 html.xmas-theme .lobby .pz-pop button.big,
 html.xmas-theme .gx button.big:not(.ten),
 html.xmas-theme .gx .spot-acts button.primary,
 html.xmas-theme .gx .t-list button.primary,
-html.xmas-theme .entry-enter-btn {
-  background: linear-gradient(180deg, var(--xmas-red-hi), var(--xmas-red-lo));
-  border: 1px solid var(--xmas-gold-line);
-  box-shadow: 0 8px 22px rgba(130, 14, 24, .42), inset 0 1px 0 rgba(255, 240, 200, .42);
+html.xmas-theme .entry-enter-btn,
+html.xmas-theme #qm .qm-go,
+html.xmas-theme #qm .qm-btn:not(.out),
+html.xmas-theme #qm .qm-ask button:not(.no),
+html.xmas-theme .upd-move-btns button[data-cm="old"] {
+  background: linear-gradient(180deg, var(--x-red), var(--x-burg));
+  color: #fff;
+  border: 1px solid var(--x-cream-line);
+  box-shadow: 0 7px 18px rgba(109, 35, 35, .45), inset 0 1px 0 rgba(229, 208, 172, .45);
 }
 html.xmas-theme .lobby button.pz-say:hover:not(:disabled),
-html.xmas-theme .lobby .pz-table button.big:not(.on):not(.rm-again):hover:not(:disabled),
+html.xmas-theme .lobby .pz-table button.big:not(.on):hover:not(:disabled),
 html.xmas-theme .lobby .pz-pop button.big:hover:not(:disabled),
 html.xmas-theme .gx button.big:not(.ten):hover:not(:disabled),
 html.xmas-theme .gx .spot-acts button.primary:hover:not(:disabled),
-html.xmas-theme .gx .t-list button.primary:hover:not(:disabled) {
-  background: linear-gradient(180deg, var(--xmas-red-hover), var(--xmas-red-lo));
+html.xmas-theme .gx .t-list button.primary:hover:not(:disabled),
+html.xmas-theme #qm .qm-go:hover,
+html.xmas-theme #qm .qm-btn:not(.out):hover {
+  background: linear-gradient(180deg, var(--x-red-hi), var(--x-burg));
 }
 
-/* ── 보조 버튼: 차분한 포레스트 그린 + 서리·골드 포인트 ── */
+/* ── 보조 버튼: 포레스트 그린(#47663B → #1F4529) + 샴페인 크림(#E5D0AC) 테두리 ── */
 html.xmas-theme .lobby button.blue,
 html.xmas-theme .lobby .pz-table button.big.on,
 html.xmas-theme .lobby .pz-who button.inv,
 html.xmas-theme .lobby .pz-bub button.pzb-seat,
-html.xmas-theme .lobby .pz-top button.pz-pov.on {
-  background: linear-gradient(180deg, var(--xmas-green-hi), var(--xmas-green-lo));
-  border: 1px solid var(--xmas-gold-line);
-  box-shadow: 0 6px 16px rgba(10, 44, 26, .35), inset 0 1px 0 rgba(230, 255, 240, .28);
+html.xmas-theme .lobby .pz-top button.pz-pov.on,
+html.xmas-theme .lobby .pz-table button.small.kim,
+html.xmas-theme .lobby.plaza-on .lb-help,
+html.xmas-theme .lobby .pz-log-fold,
+html.xmas-theme .lobby .pz-phrases button.pz-emo-go,
+html.xmas-theme .tu-tabs button.on {
+  background: linear-gradient(180deg, var(--x-green), var(--x-deep));
+  color: #fff;
+  border: 1px solid var(--x-cream-line);
+  box-shadow: 0 6px 16px rgba(20, 46, 27, .38), inset 0 1px 0 rgba(229, 208, 172, .32);
 }
 html.xmas-theme .lobby button.blue:hover:not(:disabled),
 html.xmas-theme .lobby .pz-table button.big.on:hover:not(:disabled),
 html.xmas-theme .lobby .pz-who button.inv:hover:not(:disabled),
-html.xmas-theme .lobby .pz-bub button.pzb-seat:hover:not(:disabled) {
-  background: linear-gradient(180deg, var(--xmas-green-hover), var(--xmas-green-lo));
+html.xmas-theme .lobby .pz-bub button.pzb-seat:hover:not(:disabled),
+html.xmas-theme .lobby.plaza-on .lb-help:hover:not(:disabled),
+html.xmas-theme .lobby .pz-log-fold:hover,
+html.xmas-theme .lobby .pz-phrases button.pz-emo-go:hover {
+  background: linear-gradient(180deg, var(--x-green-hi), var(--x-deep));
 }
 
-html.xmas-theme .lobby.plaza-on .lb-help {
-  background: var(--xmas-snow-cap), rgba(22, 66, 44, .76);
-  border: 1px solid var(--xmas-green-line);
-  box-shadow: 0 8px 20px rgba(6, 20, 14, .28), inset 0 1px 0 rgba(255, 255, 255, .28);
+/* ── ⚡ 빠른 매치 (#qm) 세부 요소 통일 ── */
+html.xmas-theme #qm .qm-k {
+  background: rgba(71, 102, 59, .42);
+  border: 1px solid var(--x-cream-line-s);
 }
-html.xmas-theme .lobby.plaza-on .lb-help:hover:not(:disabled) {
-  background: var(--xmas-snow-cap), rgba(30, 86, 57, .88);
-  border-color: var(--xmas-gold-line);
+html.xmas-theme #qm .qm-k:hover:not(.dis) {
+  background: var(--x-red);
+  border-color: var(--x-cream);
 }
-html.xmas-theme .lobby .pz-log-fold {
-  background: rgba(22, 66, 44, .72);
-  border: 1px solid var(--xmas-green-line);
+html.xmas-theme #qm .qm-close {
+  background: rgba(109, 35, 35, .55);
+  border: 1px solid var(--x-cream-line-s);
 }
-html.xmas-theme .lobby .pz-log-fold:hover {
-  background: rgba(30, 86, 57, .86);
+html.xmas-theme #qm .qm-close:hover {
+  background: var(--x-red);
 }
-html.xmas-theme .lobby .pz-phrases button.pz-emo-go {
-  background: rgba(28, 86, 56, .75);
-  border: 1px solid var(--xmas-green-line);
+html.xmas-theme #qm .qm-li {
+  background: rgba(71, 102, 59, .28);
 }
-html.xmas-theme .lobby .pz-phrases button.pz-emo-go:hover {
-  background: rgba(36, 106, 70, .9);
+html.xmas-theme #qm .qm-li.joined,
+html.xmas-theme #qm .qm-li.mine,
+html.xmas-theme #qm .qm-ask {
+  background: rgba(109, 35, 35, .42);
+  box-shadow: inset 0 0 0 1px var(--x-cream-line);
+  border-color: var(--x-cream-line);
+}
+html.xmas-theme #qm .qm-seats i {
+  background: var(--x-red);
+}
+html.xmas-theme #qm .qm-seats i.host {
+  box-shadow: 0 0 0 2px var(--x-cream);
+}
+html.xmas-theme #qm .qm-seats i.me {
+  background: var(--x-cream);
+  color: var(--x-burg);
+}
+html.xmas-theme #qm .qm-spin {
+  border-top-color: var(--x-cream);
+}
+html.xmas-theme #qm .qm-full,
+html.xmas-theme #qm .qm-li .who i,
+html.xmas-theme #qm .qm-names,
+html.xmas-theme #qm .qm-fun,
+html.xmas-theme #qm .qm-wait {
+  color: var(--x-cream);
+}
+html.xmas-theme #qm .qm-done {
+  color: var(--x-cream);
+}
+html.xmas-theme #qm .qm-btn.out,
+html.xmas-theme #qm .qm-ask button.no {
+  background: rgba(71, 102, 59, .62);
+  border: 1px solid var(--x-cream-line-s);
+}
+html.xmas-theme #qm .qm-btn.out:hover {
+  background: var(--x-red);
+}
+html.xmas-theme #qm [data-tip]:hover::after {
+  background: var(--x-deep);
+  border-color: var(--x-cream-line);
+  color: var(--x-cream);
+}
+
+/* ── 위 가운데 쉬는 시간·이벤트 배너 (#break-banner) & 모집 알림 (.pz-call) ── */
+html.xmas-theme .lobby.plaza-on .break-banner,
+html.xmas-theme .break-banner {
+  background: linear-gradient(135deg, var(--x-burg), var(--x-deep));
+  color: #fff;
+  border: 1px solid var(--x-cream);
+  box-shadow: 0 0 0 1.5px rgba(229, 208, 172, .55), 0 8px 22px rgba(15, 34, 20, .38);
+}
+html.xmas-theme .break-banner .bb-ico,
+html.xmas-theme .break-banner .bb-main b,
+html.xmas-theme .break-banner .bb-sub b {
+  color: var(--x-cream);
+}
+html.xmas-theme .break-banner .bb-sub em {
+  background: var(--x-red);
+  color: var(--x-cream);
+  border: 1px solid var(--x-cream-line-s);
+}
+html.xmas-theme .pz-call {
+  background: linear-gradient(180deg, var(--x-red), var(--x-burg));
+  border: 1px solid var(--x-cream);
+  color: #fff;
+}
+html.xmas-theme .lobby .pz-call button {
+  background: var(--x-cream);
+  color: var(--x-burg);
+}
+
+/* ── 오른쪽 아래 무료 뽑기 카드 (.lb-free) ── */
+html.xmas-theme .lb-free,
+html.xmas-theme .lobby.plaza-on .lb-free {
+  background: linear-gradient(125deg, #f2e4c9 0%, var(--x-cream) 55%, #d6bc8e 100%);
+  color: var(--x-deep);
+  box-shadow: 0 0 0 2px var(--x-cream), 0 0 22px rgba(229, 208, 172, .45), 0 10px 26px rgba(109, 35, 35, .4);
+}
+html.xmas-theme .lb-free .lf-tag {
+  background: var(--x-red);
+  color: var(--x-cream);
+}
+html.xmas-theme .lb-free b {
+  color: var(--x-deep);
+}
+html.xmas-theme .lb-free b em,
+html.xmas-theme .lb-free small i {
+  color: var(--x-red);
+}
+html.xmas-theme .lb-free small {
+  color: var(--x-burg);
+}
+html.xmas-theme .lb-free .lf-go {
+  background: linear-gradient(180deg, var(--x-red), var(--x-burg));
+  border: 1px solid var(--x-cream-line);
+  color: #fff;
+  box-shadow: 0 5px 14px rgba(109, 35, 35, .42);
+}
+
+/* ── 코인·미션·상단 알약 포인트 ── */
+html.xmas-theme .lobby.plaza-on .me-coins,
+html.xmas-theme .me-coins {
+  background: linear-gradient(180deg, var(--x-red), var(--x-burg));
+  color: var(--x-cream);
+  box-shadow: inset 0 0 0 1px var(--x-cream-line);
+}
+html.xmas-theme .me-coins .coin-dot {
+  background: var(--x-cream);
+}
+html.xmas-theme .lobby.plaza-on .lb-missions.all .lm-n {
+  background: var(--x-red);
+  color: var(--x-cream);
+  box-shadow: inset 0 0 0 1px var(--x-cream-line);
+}
+html.xmas-theme .lobby.plaza-on .pz-top .pz-pill:not(:first-child):not(.hidden)::before {
+  background: var(--x-cream-line-s);
+}
+html.xmas-theme #mode-note,
+html.xmas-theme .pz-top .pz-install {
+  color: var(--x-cream);
 }
 
 /* ── 말하기 창 & 연말 탭 ── */
 html.xmas-theme .pz-say-tabs {
-  background: rgba(6, 14, 28, .38);
-  border: 1px solid rgba(242, 211, 138, .22);
+  background: rgba(15, 34, 20, .48);
+  border: 1px solid var(--x-cream-line-s);
 }
 html.xmas-theme .lobby .pz-say-tabs button {
   padding: 7px 2px;
   font-size: 13px;
+  color: rgba(229, 208, 172, .82);
 }
 html.xmas-theme .lobby .pz-say-tabs button.on {
   color: #fff;
-  background: linear-gradient(180deg, var(--xmas-red-hi), var(--xmas-red-lo));
-  box-shadow: inset 0 0 0 1px var(--xmas-gold-line);
+  background: linear-gradient(180deg, var(--x-red), var(--x-burg));
+  box-shadow: inset 0 0 0 1px var(--x-cream-line);
 }
 html.xmas-theme .lobby .pz-phrases button.pz-line {
-  background: rgba(255, 250, 242, .95);
-  border: 1px solid rgba(242, 211, 138, .35);
+  background: rgba(229, 208, 172, .94);
+  color: var(--x-deep);
+  border: 1px solid rgba(229, 208, 172, .65);
 }
 html.xmas-theme .lobby .pz-phrases button.pz-line:hover {
-  background: #fff3dc;
+  background: #f5e9d2;
+}
+html.xmas-theme .lobby .pz-phrases button.pz-line.off,
+html.xmas-theme .lobby .pz-phrases button.pz-line.off:hover {
+  background: rgba(71, 102, 59, .26);
+  color: rgba(229, 208, 172, .48);
+  border-color: transparent;
 }
 @media (max-width: 440px) {
   html.xmas-theme .lobby .pz-say-tabs button { font-size: 11.5px; padding: 6px 1px; }
 }
 
-/* ── 코인·무료 뽑기·미션 골드 포인트 ── */
-html.xmas-theme .lobby.plaza-on .me-coins {
-  background: linear-gradient(180deg, #d89b24, #b57710);
-  box-shadow: inset 0 0 0 1px rgba(255, 240, 190, .55);
+/* ── 유리 모달/팝업 전체 통일 (.gx: 업데이트·튜토리얼·꾸미기·랭킹·로그인) ── */
+html.xmas-theme .gx.howto-pop,
+html.xmas-theme .gx.screen:not(.left):not(.side) {
+  background: rgba(16, 36, 22, .52);
 }
-html.xmas-theme .lobby.plaza-on .lb-missions.all .lm-n {
-  background: linear-gradient(180deg, var(--xmas-green-hi), var(--xmas-green-lo));
-  box-shadow: inset 0 0 0 1px var(--xmas-gold-line);
+html.xmas-theme .gx .panel,
+html.xmas-theme .gx .howto,
+html.xmas-theme .gx .dress-panel,
+html.xmas-theme .gx .spot {
+  background: var(--x-snow-cap), rgba(31, 69, 41, .88);
+  border: 1px solid var(--x-cream-line);
+  box-shadow: 0 18px 44px rgba(12, 28, 16, .48), inset 0 1px 0 rgba(229, 208, 172, .45);
 }
-html.xmas-theme .lobby.plaza-on .lb-free {
-  box-shadow: 0 0 0 2px var(--xmas-gold), 0 0 20px rgba(242, 211, 138, .42), 0 10px 26px rgba(110, 20, 24, .34);
+html.xmas-theme .gx .upd-move {
+  background: linear-gradient(180deg, rgba(109, 35, 35, .58), rgba(109, 35, 35, .36));
+  border-color: var(--x-cream);
+  color: #fff;
 }
-html.xmas-theme .lobby.plaza-on .pz-top .pz-pill:not(:first-child):not(.hidden)::before {
-  background: rgba(242, 211, 138, .35);
+html.xmas-theme .gx .upd-move > b,
+html.xmas-theme .gx .tu-list b,
+html.xmas-theme .gx .rank-top h2 .ic,
+html.xmas-theme .gx .gacha-desc em,
+html.xmas-theme .gx .coins-got b {
+  color: var(--x-cream);
+}
+html.xmas-theme .gx .upd-move-btns button:not([data-cm="old"]) {
+  background: var(--x-cream);
+  color: var(--x-deep);
+  box-shadow: 0 3px 0 rgba(109, 35, 35, .45);
+}
+html.xmas-theme .gx .upd-big li,
+html.xmas-theme .gx .gacha-desc,
+html.xmas-theme .gx .rank-list li,
+html.xmas-theme .gx .t-now,
+html.xmas-theme .gx .t-list .ach {
+  background: rgba(71, 102, 59, .34);
+  border-color: var(--x-cream-line-s);
+}
+html.xmas-theme .gx .upd-new {
+  background: var(--x-red);
+  color: var(--x-cream);
+}
+html.xmas-theme .gx .upd-tag,
+html.xmas-theme .tu-tabs button {
+  background: rgba(71, 102, 59, .55);
+  color: var(--x-cream);
+}
+html.xmas-theme .gx .seg,
+html.xmas-theme .gx .seg.sub {
+  background: rgba(15, 34, 20, .46);
+  box-shadow: inset 0 0 0 1px var(--x-cream-line-s);
+}
+html.xmas-theme .gx .seg button.on,
+html.xmas-theme .gx .chips button.on {
+  background: var(--x-cream);
+  color: var(--x-deep);
+}
+html.xmas-theme .gx .seg button.on .ic,
+html.xmas-theme .gx .chips button.on .ic {
+  color: var(--x-red);
+}
+html.xmas-theme .gx .chips button {
+  background: rgba(71, 102, 59, .4);
+  box-shadow: inset 0 0 0 1px var(--x-cream-line-s);
+}
+html.xmas-theme .gx .wallet span:first-child {
+  color: var(--x-cream);
+  background: rgba(163, 29, 29, .42);
+}
+html.xmas-theme .gx .wallet span + span {
+  color: var(--x-cream);
+  background: rgba(71, 102, 59, .52);
+}
+html.xmas-theme .gx .gbtns button.ten {
+  background: linear-gradient(180deg, var(--x-green), var(--x-deep));
+  border: 1px solid var(--x-cream);
+  box-shadow: 0 10px 24px rgba(15, 34, 20, .45), inset 0 1px 0 rgba(229, 208, 172, .4);
+}
+html.xmas-theme .gx .gbtns button.ten::after,
+html.xmas-theme .gx .gacha-result .new,
+html.xmas-theme .gx .card .corner.on,
+html.xmas-theme .gx .rank-list li.me .av {
+  background: var(--x-red);
+}
+html.xmas-theme .gx .rank-list li.me,
+html.xmas-theme .gx .t-list .ach.on {
+  background: rgba(163, 29, 29, .35);
+  border-color: var(--x-cream);
+  box-shadow: inset 0 0 0 1.5px var(--x-cream);
 }
 
-/* ── 경기 중 중립 HUD만 살짝 겨울 서리 (A/B 팀 점수판 .sb.t0 / .sb.t1 색은 그대로 유지!) ── */
-html.xmas-theme #exit {
-  background: rgba(15, 29, 50, .78);
+/* ── 광장 물건·고양이·낚시 도감·횟집·대어잡이 팝업 통일 ── */
+html.xmas-theme #prop-pop h3,
+html.xmas-theme #prop-pop .sm {
+  color: var(--x-cream);
+}
+html.xmas-theme #prop-pop .card {
+  background: rgba(229, 208, 172, .94);
+  color: var(--x-deep);
+}
+html.xmas-theme #prop-pop .card:hover {
+  background: #f7ebd4;
+}
+html.xmas-theme #prop-pop .card em {
+  color: var(--x-burg);
+}
+html.xmas-theme #prop-pop .coin {
+  background: linear-gradient(180deg, var(--x-red), var(--x-burg));
+  color: var(--x-cream);
+}
+html.xmas-theme #prop-pop .coin::before {
+  background: var(--x-cream);
+}
+
+/* 고양이 팝업 (#cat-pop) & 내 고양이 (#mycats) */
+html.xmas-theme #cat-pop {
+  background: rgba(229, 208, 172, .96);
+  color: var(--x-deep);
+  border: 1.5px solid var(--x-burg);
+}
+html.xmas-theme #cat-pop::after {
+  border-top-color: rgba(229, 208, 172, .96);
+}
+html.xmas-theme #cat-pop .ht {
+  color: var(--x-red);
+}
+html.xmas-theme #cat-pop .bar {
+  background: rgba(31, 69, 41, .16);
+}
+html.xmas-theme #cat-pop .bar i {
+  background: linear-gradient(90deg, var(--x-red), var(--x-burg));
+}
+html.xmas-theme #cat-pop button {
+  background: linear-gradient(180deg, var(--x-red), var(--x-burg));
   color: #fff;
-  border: 1px solid var(--xmas-frost);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, .25);
 }
-html.xmas-theme #hud-snd {
-  background: rgba(15, 29, 50, .78);
-  border-color: var(--xmas-frost);
+html.xmas-theme #cat-pop .pet {
+  background: linear-gradient(180deg, var(--x-green), var(--x-deep));
 }
+html.xmas-theme #cat-pop .my {
+  background: rgba(31, 69, 41, .14);
+  color: var(--x-deep);
+}
+html.xmas-theme #cat-pop .sm {
+  color: var(--x-burg);
+}
+html.xmas-theme #mycats .box,
+html.xmas-theme #dex .box,
+html.xmas-theme #fshop .box {
+  background: var(--x-deep);
+  border: 1.5px solid var(--x-cream-line);
+}
+html.xmas-theme #mycats .card,
+html.xmas-theme #fshop .panel {
+  background: rgba(71, 102, 59, .3);
+  border-color: var(--x-cream-line-s);
+}
+html.xmas-theme #mycats .ht {
+  color: var(--x-cream);
+}
+html.xmas-theme #mycats .bar i {
+  background: linear-gradient(90deg, var(--x-red), var(--x-cream));
+}
+html.xmas-theme #mycats .wear button.on {
+  background: linear-gradient(180deg, var(--x-red), var(--x-burg));
+}
+html.xmas-theme #mycats .wear button.go {
+  background: linear-gradient(180deg, var(--x-green), var(--x-deep));
+  border: 1px solid var(--x-cream-line-s);
+}
+html.xmas-theme #mycats .wear button.go.on {
+  background: var(--x-cream);
+  color: var(--x-deep);
+}
+html.xmas-theme #fshop .news {
+  background: rgba(109, 35, 35, .42);
+  border-color: var(--x-cream-line);
+}
+html.xmas-theme #fshop .news b,
+html.xmas-theme #fshop .sec {
+  color: var(--x-cream);
+}
+
+/* 대어잡이 선원 창 (#bf-panel) */
+html.xmas-theme #bf-panel .bf-eyebrow,
+html.xmas-theme #bf-panel .bf-title {
+  color: var(--x-cream);
+}
+html.xmas-theme #bf-panel .bf-stat.ready {
+  background: rgba(71, 102, 59, .65);
+  color: var(--x-cream);
+}
+
+/* ── 경기 중 중립 HUD만 겨울 유리 (A/B 팀 점수판 .sb.t0 / .sb.t1 색은 그대로 유지!) ── */
+html.xmas-theme #exit,
+html.xmas-theme #hud-snd,
+html.xmas-theme #hint,
 html.xmas-theme .st-rally:not(.hot):not(.lv1):not(.lv2):not(.lv3) {
-  background: rgba(15, 29, 50, .68);
-  border: 1px solid rgba(218, 239, 255, .32);
-}
-html.xmas-theme #hint {
-  background: rgba(15, 29, 50, .72);
-  border: 1px solid rgba(218, 239, 255, .32);
+  background: rgba(31, 69, 41, .82);
+  color: #fff;
+  border: 1px solid var(--x-cream-line);
+  box-shadow: 0 4px 14px rgba(15, 34, 20, .35);
 }
 html.xmas-theme #toast {
-  background: linear-gradient(135deg, var(--xmas-red-hi), var(--xmas-red-lo));
-  border: 1px solid var(--xmas-gold-line);
-  box-shadow: 0 6px 20px rgba(130, 14, 24, .42);
+  background: linear-gradient(135deg, var(--x-red), var(--x-burg));
+  color: #fff;
+  border: 1px solid var(--x-cream);
+  box-shadow: 0 6px 20px rgba(109, 35, 35, .48);
 }
 
-/* ── 링크 접속 대기화면(entrySplash) 겨울 밤하늘 ── */
+/* ── 링크 접속 대기화면(entrySplash) ── */
 html.xmas-theme .entry-splash {
-  background: radial-gradient(circle at 50% 34%, #1d4660 0%, #112b46 54%, #0a1a2e 100%);
+  background: radial-gradient(circle at 50% 34%, var(--x-green) 0%, var(--x-deep) 56%, #132c1a 100%);
 }
 html.xmas-theme #entry-bar-fill {
-  background: linear-gradient(90deg, #9fe3ff, var(--xmas-gold), var(--xmas-red-hi));
+  background: linear-gradient(90deg, var(--x-cream), var(--x-red), var(--x-burg));
 }
 
 /* ── 저사양 모드(lite-glass) 대응 ── */
 html.xmas-theme.lite-glass .lobby.plaza-on .pz-top,
 html.xmas-theme.lite-glass .lobby.plaza-on .lb-me,
+html.xmas-theme.lite-glass #qm .qm-board,
 html.xmas-theme.lite-glass .gx .panel,
 html.xmas-theme.lite-glass .gx .howto,
 html.xmas-theme.lite-glass .gx .dress-panel,
 html.xmas-theme.lite-glass .gx .spot {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  background: var(--xmas-snow-cap), rgba(14, 26, 46, .9);
+  background: var(--x-snow-cap), rgba(31, 69, 41, .94);
 }

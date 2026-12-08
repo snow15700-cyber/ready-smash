@@ -51,13 +51,13 @@ const DEFAULT_SPANS = [
   [[-22.3, 4.0, 6], [-22.3, 4.0, 18], 0.85],
 ];
 
-// 따뜻한 노랑 위주 + 빨강·초록 크리스마스 포인트 (3색)
+// 사용자 확정 연말 팔레트(#E5D0AC 크림 골드 · #A31D1D 크림슨 · #47663B 포레스트 그린)에 맞춘 3색 전구
 const BULB_PALETTE = [
-  { color: 0xffd770, emissive: 0xffc94d }, // 0: 따뜻한 노랑
-  { color: 0xff4d5a, emissive: 0xff3344 }, // 1: 크리스마스 레드
-  { color: 0x3ed97a, emissive: 0x26c764 }, // 2: 포레스트 그린
+  { color: 0xE5D0AC, emissive: 0xE5D0AC }, // 0: 샴페인 크림 골드
+  { color: 0xA31D1D, emissive: 0xC82828 }, // 1: 클래식 크림슨 레드 (밤에 또렷이 빛나게 발광만 살짝 밝게)
+  { color: 0x47663B, emissive: 0x5E8C4C }, // 2: 포레스트 그린
 ];
-const BULB_PATTERN = [0, 0, 1, 0, 2]; // 노·노·빨·노·초 반복
+const BULB_PATTERN = [0, 0, 1, 0, 2]; // 크림·크림·레드·크림·그린 반복
 
 function catenaryPoint(a, b, sag, t, out) {
   out.set(
@@ -158,13 +158,13 @@ export function buildXmasLights(extraSpans = []) {
     halos.visible = night > 0.04;
   };
 
-  // 4) 분수/트리 둘레 슬림 기둥 4개 + 금색 꼭대기 방울 (InstancedMesh 2개)
-  const poleMat = new THREE.MeshLambertMaterial({ color: 0x26313a });
+  // 4) 분수/트리 둘레 슬림 기둥 4개 + 샴페인 크림 꼭대기 방울 (InstancedMesh 2개)
+  const poleMat = new THREE.MeshLambertMaterial({ color: 0x1F4529 });
   const poles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.055, 0.075, 3.95, 7), poleMat, FOUNTAIN_POSTS.length);
   poles.castShadow = false;
   poles.receiveShadow = false;
   poles.userData.noCast = true;
-  const topMat = new THREE.MeshLambertMaterial({ color: 0xf2c96b, emissive: 0xd4a438, emissiveIntensity: 0.2 });
+  const topMat = new THREE.MeshLambertMaterial({ color: 0xE5D0AC, emissive: 0xE5D0AC, emissiveIntensity: 0.2 });
   topMat.userData.glow = [0.15, 0.7];
   const tops = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 7, 5), topMat, FOUNTAIN_POSTS.length);
   tops.castShadow = false;
