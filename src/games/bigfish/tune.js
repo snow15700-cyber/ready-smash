@@ -70,6 +70,12 @@ export const TUNE = {
   cheer: 1, // ⚡ '!' 힘 보태기('우정의 끌어올리기', 3단계): 1 켬 / 0 끔
   cpuCheer: [0.5, 0.25, 0.25], // 🤝 사장님이 둘·셋에 힘 보태기 거드는 확률 (12/7 · 사용자 12/8 2·3막 0.25)
   cheerSpikeMs: [85, 65, 65], // 🤝 우정 충전 시 아슬아슬한 Good을 Perfect로 구제하는 최대 폭(±ms, 12/7 · 사용자 12/8 2·3막 65)
+  mash: 1, // 💪 '끌어올려!!' 연타(사용자 확정 12/8): 마지막 한 방 성공(추가시간 포함) 뒤 바로 철퍼덕 대신 다 같이 연타 → 게이지 → 철퍼덕. 1 켬 / 0 끔(예전처럼 바로)
+  mashSec: 3, // 💪 연타 시간(초)
+  mashGoal: 15, // 💪 게이지 목표 = 칸마다 이만큼(세 칸 합 = 45번) — 사람 1명당 3초 15번 (사용자 12/8)
+  mashCpu: 12, // 💪 사장님 칸은 자동으로 이만큼 (사용자 12/8)
+  mashHi: 0.7, // 💪 게이지 가득 = 행운 주사위 +1 · 이 몫 이상 = 0 · mashLo 이상 = −1 · 그 아래 = −2 (최소 1개, 사용자 12/8)
+  mashLo: 0.4,
   cheerDice: 1, // 🤝 우정 충전 한 방 성공 시 추가 행운 주사위(초강력 우정은 ×2, 막당 최대 +3개)
 };
 
@@ -81,6 +87,7 @@ export const URL_KEYS = {
   bpm: 'bpm', burst: 'burstMax', bmin: 'burstMin', half: 'burstHalf', sec: 'actSec', need: 'need', vote: 'voteSec', pull: 'pullEvery', ring: 'ringStart', shrink: 'shrink', sring: 'spikeRingStart', sshrink: 'spikeShrink',
   p: 'perfectMs', g: 'goodMs', sp: 'spikeMs', bang: 'spikeMin', bangmax: 'spikeMax', rest: 'afterSpike', cpu: 'cpuMiss', len: 'reelLen', reel: 'reel', cool: 'cool', cpull: 'coolPulls', counter: 'counter', ctr: 'counterMin', ctrmax: 'counterMax', lead: 'counterLead', count: 'countIn', voice: 'voice', tut: 'tut', heat: 'heat', hype: 'hype', benv: 'beatEnv', jam: 'jam', fog: 'fogBeats', fogmin: 'fogMin', fogfrom: 'fogFrom', fogto: 'fogTo', ot: 'ot', ringy: 'ringY', earn: 'earn', ep: 'earnP', eg: 'earnG', em: 'earnM', tense: 'tense', cine: 'cine', bar: 'cineBar', splat: 'splatLen', photo: 'photo', fbase: 'fishBase', sdice: 'sizeDiceMax', svis: 'sizeVis',
   relay: 'relay', rlen: 'relayLen', rbon: 'relayBonus', cmiss: 'coopMiss', mlate: 'missLate', heave: 'heave', hlead: 'heaveLead', hbon: 'heaveBonus', cheer: 'cheer', ccheer: 'cpuCheer', chms: 'cheerSpikeMs', cdice: 'cheerDice',
+  mash: 'mash', msec: 'mashSec', mgoal: 'mashGoal', mcpu: 'mashCpu', mhi: 'mashHi', mlo: 'mashLo',
 };
 
 // ⚙️ 창 설명 (이름 · 단위 · 바꿀 수 있는 범위)
@@ -123,6 +130,12 @@ export const TUNE_INFO = {
   cpuCheer: ['🤝 사장님 힘 보태기 확률', '0~1', 0, 1],
   cheerSpikeMs: ['🤝 우정 충전 한 방 구제 폭', '±ms', 30, 180],
   cheerDice: ['🤝 우정 충전 추가 행운 주사위', '개', 0, 3],
+  mash: ["💪 '끌어올려!!' 연타", '1/0', 0, 1],
+  mashSec: ['💪 연타 시간', '초', 1, 8],
+  mashGoal: ['💪 연타 목표(칸마다)', '번', 3, 40],
+  mashCpu: ['💪 사장님 칸 자동 연타', '번', 0, 40],
+  mashHi: ['💪 주사위 0 기준(게이지 몫)', '0~1', 0, 1],
+  mashLo: ['💪 주사위 −1 기준(게이지 몫)', '0~1', 0, 1],
   voteSec: ['투표 시간', '초', 2, 20],
   countIn: ['시작 카운트', '박', 2, 8],
   voice: ['하나·둘·셋·넷 목소리', '1/0', 0, 1],

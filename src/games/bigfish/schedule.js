@@ -44,6 +44,15 @@ export function cpuCheerHit(seed, act, bang, gSeat, ci, prob = 0.7) {
   return ((x >>> 0) / 4294967296) < prob;
 }
 
+// 💪 '끌어올려!!' 연타 결과(사용자 확정 12/8): taps = 칸마다 누른 수(사장님 칸 = mashCpu) → 게이지 = 합 ÷ (mashGoal × 칸 수), 1 넘으면 1
+//  행운 주사위: 가득 +1 · mashHi(70%)↑ 0 · mashLo(40%)↑ −1 · 그 아래 −2 (최소 1개는 game.js fishSize). 못 채워도 잡음 — 크기만 달라짐
+export function mashResult(tune, taps) {
+  const goal = Math.max(1, tune.mashGoal ?? 15) * taps.length, sum = taps.reduce((x, y) => x + Math.max(0, y || 0), 0);
+  const gauge = Math.min(1, sum / goal);
+  const adj = gauge >= 1 ? 1 : gauge >= (tune.mashHi ?? 0.7) ? 0 : gauge >= (tune.mashLo ?? 0.4) ? -1 : -2;
+  return { gauge, adj, sum, goal };
+}
+
 // 순서표 한 막 전체를 한 번에 (점검 스크립트·옛 방식). judge(e) = 그 원의 판정(흉내) → lag박 뒤에 점수 보탬 (게임과 같은 늦음)
 export function makeSchedule(seed, tune, opt = {}) {
   const S = scheduler(seed, tune, opt), { judge, lag = 4 } = opt;

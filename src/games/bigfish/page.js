@@ -145,6 +145,7 @@ function showResult() {
     ['🌊 입수 장인', aw?.falls, (n) => `시원한 입수 ${n}회`],
     ['🎰 도박왕', aw?.goMax, (n) => (n >= 2 ? `더 깊이 ${n}연속!` : "'더 깊이' 승부사")],
     ['👏 박수 부대', aw?.cheers, (n) => `열혈 응원 ${n}회`],
+    ['💪 연타왕', aw?.mash, (n) => `끌어올려 연타 ${n}번`],
   ];
   const awRows = [];
   for (const [title, arr, fmt] of awardDefs) {

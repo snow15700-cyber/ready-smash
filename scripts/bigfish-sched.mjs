@@ -2,7 +2,7 @@
 // + 2막부터 줄 풀림(꾹): 그동안 다른 당김 없음 · 쉬는 제약(꾹 버틴 사람은 바로 다음 '!' 못 받음)
 // + 🎰 룰렛: 같은 표 = 같은 칸 · 표 = 확률 · 아무도 안 내면 돌아가기
 // 실행: node scripts/bigfish-sched.mjs
-import { BONUS_LAG, cheerEval, cpuCheerHit, groupBonus, makeSchedule, ringBonus, makeTutorial, rouletteStop, scheduler } from '../src/games/bigfish/schedule.js';
+import { BONUS_LAG, cheerEval, cpuCheerHit, groupBonus, makeSchedule, mashResult, ringBonus, makeTutorial, rouletteStop, scheduler } from '../src/games/bigfish/schedule.js';
 import { DEFAULTS } from '../src/games/bigfish/tune.js';
 
 let bad = 0;
@@ -162,6 +162,13 @@ function onlineRun(seed, act, maxLag, judgeSeed) {
   }
   ok(Math.abs(cpuYes / 1000 - cc) < 0.06, `사장님 힘 보태기 확률 이상 (${cpuYes / 10}%)`);
   console.log(`🤝 힘 보태기: 3인·2인+사장님·혼자 기준 통과 · 사장님 확률 ${(cpuYes / 10).toFixed(1)}% (기대 ${cc * 100}%)`);
+}
+// 💪 '끌어올려!!' 연타: 세 칸 합 45번이 가득 · 가득 +1 · 70%↑ 0 · 40%↑ −1 · 그 아래 −2
+{
+  const m = (t) => mashResult(DEFAULTS, t).adj;
+  ok(m([15, 12, 18]) === 1 && m([20, 12, 12]) === 0 && m([8, 12, 12]) === 0 && m([0, 12, 12]) === -1 && m([0, 0, 12]) === -2 && m([0, 0, 0]) === -2, '연타 게이지 → 주사위 기준');
+  ok(mashResult(DEFAULTS, [99, 99, 99]).gauge === 1, '연타 게이지가 1을 넘음');
+  console.log(`💪 연타: 혼자 + 사장님 둘 = 사장님 ${DEFAULTS.mashCpu * 2}번 + 나 → 가득 ${DEFAULTS.mashGoal * 3 - DEFAULTS.mashCpu * 2}번 · 70% ${Math.ceil(DEFAULTS.mashGoal * 3 * DEFAULTS.mashHi) - DEFAULTS.mashCpu * 2}번 · 40% 사장님만으로 넘음(${(DEFAULTS.mashCpu * 2 / (DEFAULTS.mashGoal * 3) * 100).toFixed(0)}%)`);
 }
 // 룰렛
 ok(rouletteStop(5, 0, [null, null, null]).go === false && rouletteStop(5, 0, [null, null, null]).lane === -1, '아무도 안 냄 → 돌아가기');

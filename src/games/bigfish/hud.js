@@ -250,6 +250,29 @@ export function drawHud(g, W, H, G, world) {
     outText(g, e.boost >= 1 ? '🤝!' : '!', 0, 2 * su, (e.boost >= 1 ? 34 : 50) * su, '#ffffff', 6);
     g.restore();
   }
+  // 💪 '끌어올려!!' 연타 게이지 (12/8): 화면 가운데 큰 막대(40%·70%·가득 눈금 = 주사위 −1·0·+1) + 남은 시간 + 칸마다 누른 수
+  if (R.mash) {
+    const M = R.mash, v = M.view, k = v.gauge, lo = TUNE.mashLo ?? 0.4, hi = TUNE.mashHi ?? 0.7;
+    const bw = Math.min(W * 0.62, 640 * u), bh = 30 * u, bx = W / 2 - bw / 2, by = H * (port ? 0.36 : 0.4);
+    const shake = !M.fin && G.pressFx > 0 ? G.pressFx * 3 * u : 0;
+    g.save(); g.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+    g.fillStyle = 'rgba(8,20,40,.72)'; rr(g, bx - 6 * u, by - 6 * u, bw + 12 * u, bh + 12 * u, (bh + 12 * u) / 2); g.fill();
+    const col = k >= 1 ? '#ffd23a' : k >= hi ? '#ffb02e' : k >= lo ? '#ff8a3a' : '#ff6a5a';
+    if (k > 0) { g.fillStyle = col; rr(g, bx, by, Math.max(bh, bw * k), bh, bh / 2); g.fill(); }
+    if (k >= 1) { g.globalAlpha = 0.5 + 0.5 * Math.sin(performance.now() / 80); g.lineWidth = 4 * u; g.strokeStyle = '#fff7c0'; rr(g, bx - 6 * u, by - 6 * u, bw + 12 * u, bh + 12 * u, (bh + 12 * u) / 2); g.stroke(); g.globalAlpha = 1; }
+    for (const [f, t] of [[lo, '🎲−1'], [hi, '🎲0'], [1, '🎲+1']]) {
+      const x = bx + bw * f;
+      if (f < 1) { g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(x - 1.5 * u, by - 4 * u, 3 * u, bh + 8 * u); }
+      outText(g, t, Math.min(x, bx + bw - 18 * u), by + bh + 20 * u, 15 * u, k >= f ? '#ffe875' : '#c9d3e0', 4);
+    }
+    outText(g, `${Math.round(k * 100)}%`, W / 2, by + bh / 2 + 1, 22 * u, '#ffffff', 5);
+    if (!M.fin) outText(g, `${v.left.toFixed(1)}초`, bx + bw + 46 * u, by + bh / 2, 20 * u, '#ffffff', 4);
+    g.restore();
+    for (let l = 0; l < 3; l++) { // 칸마다 누른 수 (기본 원 아래)
+      const lr = rects[l], n = v.taps[G.toG ? G.toG(l) : l] || 0;
+      outText(g, `💪 ${n}`, lr.cx, lr.cy + lr.br + 30 * lr.u, 22 * lr.u, l === G.me ? '#ffd23a' : '#ffffff', 5);
+    }
+  }
   // 💤 쉬는 중 (2막 쉬는 제약: 한 방 친 사람 · 꾹 버틴 사람) — 머리 위 이름표 위
   for (const rs of R.rests) {
     if (R.done || rt < S.timeOf(rs.from) || rt >= S.timeOf(rs.to)) continue;

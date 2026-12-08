@@ -206,6 +206,10 @@ export function heaveClear() {
   tone(196, 196, 0.45, { type: 'sine', gain: 0.22 });
   noise(0.4, { type: 'highpass', f: 3600, gain: 0.08 });
 }
+// 💪 '끌어올려!!' 연타 (12/8): 누를 때마다 '툭' — 게이지(k 0~1)가 찰수록 높아짐 · 시작 = 쏴아 + 북 · 끝 = 게이지만큼 '딩'
+export function mashTap(k = 0) { const f = 260 + k * 520; tone(f, f * 1.3, 0.08, { type: 'triangle', gain: 0.12 }); tone(110, 70, 0.07, { type: 'sine', gain: 0.18 }); noise(0.04, { type: 'highpass', f: 2600, gain: 0.05 }); }
+export function mashStart() { tone(160, 90, 0.3, { type: 'sine', gain: 0.32 }); noise(0.5, { type: 'bandpass', f: 900, f2: 3200, q: 0.8, gain: 0.12 }); for (const [i, f] of [392, 523, 659].entries()) tone(f, f, 0.12, { type: 'square', gain: 0.05, at: i * 0.07 }); }
+export function mashEnd(k = 0) { const top = k >= 1 ? [523, 659, 784, 1047, 1319] : k >= 0.7 ? [523, 659, 784] : k >= 0.4 ? [523, 587] : [392, 330]; for (const [i, f] of top.entries()) tone(f, f, 0.2, { type: 'triangle', gain: 0.12, at: i * 0.06 }); }
 export function cheerTap(ci = 0) {
   const f = ci ? 988 : 784;
   tone(f, f * 1.08, 0.14, { type: 'triangle', gain: 0.13 });
