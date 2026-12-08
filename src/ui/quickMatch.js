@@ -104,6 +104,10 @@ body:not(.fishing-on):not(.cover-on):has(#lobby .howto-pop:not(.hidden), #pz-who
 body.fishing-on #qm { --qm-top: 12px; --qm-left: 16px; }
 body.cover-on #qm { --qm-top: 12px; --qm-left: 12px; z-index: 260; }
 body.qm-on #rm { display: none !important; }
+/* 왼쪽 위 상태 알약을 판과 같은 폭으로 늘릴 때: 항목이 고르게 벌어지고 구분선은 항목 사이 그대로 (사용자 12/8 '폭 통일' 1번) */
+.lobby.plaza-on .pz-top.qm-wide { box-sizing: border-box; }
+.lobby.plaza-on .pz-top.qm-wide .pz-pill:not(.hidden) { position: relative; flex: 1 1 auto; justify-content: center; }
+.lobby.plaza-on .pz-top.qm-wide .pz-pill:not(:first-child):not(.hidden)::before { position: absolute; left: 0; top: 50%; transform: translateY(-50%); margin: 0; }
 `;
 document.head.appendChild(css);
 
@@ -328,18 +332,28 @@ function vis() {
   const on = QM_ON && (document.body.classList.contains('cover-on') || plazaOn(lobby));
   el.classList.toggle('hidden', !on);
   document.body.classList.toggle('qm-on', QM_ON);
-  if (!on) { if (qm.menu) { qm.menu = false; render(); } return; }
-  // 왼쪽 위 상태 알약(.pz-top) 바로 아래에 같은 폭으로 (사용자 12/8 '통일감') — 낚시·09시 덮개 위에선 알약이 없어서 CSS 자리
+  if (!on) { widen(document.querySelector('.pz-top'), 0); if (qm.menu) { qm.menu = false; render(); } return; }
+  // 왼쪽 위 상태 알약(.pz-top) 바로 아래, 둘 다 '더 넓은 쪽' 폭으로 (사용자 12/8 — 설치 버튼이 있든 없든 저절로 맞음)
+  // 낚시·09시 덮개 위에선 알약이 없어서 CSS 자리
   const top = document.querySelector('#lobby.plaza-on .pz-top');
-  const b = top && !document.body.classList.contains('fishing-on') && !document.body.classList.contains('cover-on') ? top.getBoundingClientRect() : null;
+  const useTop = top && !document.body.classList.contains('fishing-on') && !document.body.classList.contains('cover-on');
+  if (!useTop) { widen(top, 0); el.style.removeProperty('--qm-left'); el.style.removeProperty('--qm-top'); el.style.setProperty('--qm-w', `${QM_MIN}px`); return; }
   const z = el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1; // #qm에 걸린 화면 크기 다이얼(zoom)
-  if (b && b.width > 0) {
-    el.style.setProperty('--qm-left', `${b.left / z}px`);
-    el.style.setProperty('--qm-top', `${(b.bottom + 8) / z}px`);
-    el.style.setProperty('--qm-w', `${Math.max(360, b.width / z)}px`);
-  } else { el.style.removeProperty('--qm-left'); el.style.removeProperty('--qm-top'); el.style.setProperty('--qm-w', '380px'); }
+  widen(top, 0); // 알약 본래 폭을 재려고 잠깐 풂
+  const nat = top.getBoundingClientRect().width, w = Math.max(nat, QM_MIN * z); // 화면 픽셀
+  widen(top, w > nat + 1 ? w : 0);
+  const b = top.getBoundingClientRect();
+  el.style.setProperty('--qm-left', `${b.left / z}px`);
+  el.style.setProperty('--qm-top', `${(b.bottom + 8) / z}px`);
+  el.style.setProperty('--qm-w', `${b.width / z}px`);
 }
-
+const QM_MIN = 360; // 판이 이보다 좁으면 한 줄(이름·동그라미·N/정원·참가)이 너무 빽빽해서
+function widen(top, w) { // w = 화면 픽셀 폭 (0 = 본래대로)
+  if (!top) return;
+  if (!w) { if (top.classList.contains('qm-wide')) { top.classList.remove('qm-wide'); top.style.minWidth = ''; } return; }
+  const zt = top.offsetWidth ? top.getBoundingClientRect().width / top.offsetWidth : 1;
+  top.classList.add('qm-wide'); top.style.minWidth = `${w / zt}px`;
+}
 if (QM_ON) {
   syncServerClock();
   setInterval(vis, 300); vis();
