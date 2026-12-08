@@ -300,10 +300,10 @@ export function buildPierArea(anim = null) {
         c.fillStyle = '#1d2b44'; c.font = FONT(36); c.textAlign = 'center'; c.textBaseline = 'middle';
         c.fillText('BETA', 80, 34);
       });
-      const tagM = new THREE.MeshStandardMaterial({ map: tagTex, emissiveMap: tagTex, emissive: 0xffffff, emissiveIntensity: 0.1, roughness: 0.7, side: THREE.DoubleSide });
+      const tagM = new THREE.MeshStandardMaterial({ map: tagTex, emissiveMap: tagTex, emissive: 0xffffff, emissiveIntensity: 0.1, roughness: 0.7, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
       tagM.userData.glow = [0.1, 0.55];
       const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.23), tagM);
-      tag.position.set(w / 2 - 0.12, cy + h / 2 + 0.03, 0.09); tag.rotation.z = -0.18;
+      tag.position.set(w / 2 - 0.12, cy + h / 2 + 0.03, 0.125); tag.rotation.z = -0.18;
       sg.add(tag);
       g.add(sg);
     };
@@ -355,8 +355,8 @@ export function buildPierArea(anim = null) {
     const addCrate = (x, y, z, s = 0.72, ry = 0) => {
       const cg = new THREE.Group(); cg.position.set(x, top + y + s / 2, z); cg.rotation.y = ry;
       addBox(cg, s, s, s, crateWood, 0, 0, 0).castShadow = true;
-      for (const sy of [-1, 1]) addBox(cg, s + 0.04, 0.08, s + 0.04, crateTrim, 0, sy * (s / 2 - 0.04), 0);
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) addBox(cg, 0.08, s, 0.08, crateTrim, sx * (s / 2 - 0.03), 0, sz * (s / 2 - 0.03));
+      for (const sy of [-1, 1]) addBox(cg, s + 0.05, 0.08, s + 0.05, crateTrim, 0, sy * (s / 2 - 0.025), 0); // 본체보다 1.5cm 밖으로 → 윗면 깜빡임 없음
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) addBox(cg, 0.08, s - 0.13, 0.08, crateTrim, sx * (s / 2 - 0.025), 0, sz * (s / 2 - 0.025));
       g.add(cg);
     };
     const addBarrel = (x, z, s = 1) => {
@@ -372,7 +372,7 @@ export function buildPierArea(anim = null) {
       }
     };
     // 항구 마당 남쪽 끝 화물 무리 (컨셉 시안) + 계단 옆 + 연결로 담 앞
-    addCrate(-25.4, 0, 55.9, 0.82, 0.14); addCrate(-26.3, 0, 56.0, 0.72, -0.22); addCrate(-25.6, 0.82, 55.95, 0.64, 0.42);
+    addCrate(-25.4, 0, 55.9, 0.82, 0.14); addCrate(-26.3, 0, 56.0, 0.72, -0.22); addCrate(-25.6, 0.85, 55.95, 0.64, 0.42);
     addBarrel(-25.2, 54.95, 0.95); addBarrel(-27.0, 56.1, 0.88);
     addCrate(-29.55, 0, 44.3, 0.68, 0.08); addBarrel(-29.5, 43.4, 0.88);
     addCrate(-19.4, 0, 40.0, 0.68, 0.18); addBarrel(-18.65, 40.0, 0.88);
@@ -384,7 +384,7 @@ export function buildPierArea(anim = null) {
       const b = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.085, 8, 16), red);
       b.position.set(bx, top + 0.42, wallZ + 0.22); g.add(b);
     }
-    // Quaternius InstancedMesh 해안 가로등(5곳, 밤 빛 웅덩이 포함) + 벤치(2곳, 바다 바라보기)
+    // Quaternius InstancedMesh 해안 가로등(5곳, 밤 빛 웅덩이 포함) + 벤치(2곳, 바다 바라보기 · 등받이 +z라 π 회전)
     const propAt = (kind, x, z, ry) => {
       const e = new THREE.Group(); e.userData.prop = kind; e.userData.seed = rnd();
       e.position.set(x, top, z); e.rotation.y = ry;
@@ -393,7 +393,7 @@ export function buildPierArea(anim = null) {
     };
     for (const lx of [-21.4, -14.2, -8.2]) propAt('lamp', lx, 39.95, -Math.PI / 2); // 연결로 북쪽 담 앞 → 남쪽 바다를 비춤
     for (const lz of [48.2, 53.8]) propAt('lamp', BD.x1 - 0.55, lz, Math.PI); // 항구 마당 동쪽 → 서쪽 배를 비춤
-    for (const bx of [-16.6, -12.6]) propAt('bench', bx, 40.25, 0); // 연결로 쉼터 벤치 (바다 쪽을 봄)
+    for (const bx of [-16.6, -12.6]) propAt('bench', bx, 40.35, Math.PI); // 연결로 쉼터 벤치 (바다 쪽을 봄, plazaProps.js SEATS 연동)
     // 항구 마당 줄전구(스트링 라이트) 아치 2줄 (밤에 따뜻하게 반짝임)
     const bulbGlow = glowMat(0xfff4c8, 0xffd272, 0.25, 2.2), wireMat = std(0x262930, { roughness: 0.9 });
     const stringSpan = (x0, z0, x1, z1, h = 2.75, n = 7) => {

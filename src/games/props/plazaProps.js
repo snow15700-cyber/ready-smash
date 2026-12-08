@@ -7,7 +7,7 @@ import { watchIcons } from '../../emojiIcons.js';
 import * as THREE from 'three';
 import { account, plazaBuy } from '../../account.js';
 import { playUI } from '../../audio.js';
-import { SPOTS, toWorld } from '../../campusLayout.js';
+import { PIER, SPOTS, toWorld } from '../../campusLayout.js';
 import { VEND_OUT } from '../../campusProps.js';
 import { hud } from '../../ui/hud.js';
 import { renderMe } from '../../ui/login.js';
@@ -42,6 +42,13 @@ for (const dx of [-5.2, 5.2]) {
   for (const lx of [-0.42, 0.42]) {
     const x = D.x + dx - lx, z = D.z + 0.4 - 0.05;
     SEATS.push({ x, z, y: 0.25 + BENCH_Y, yaw: Math.PI, stand: [x, D.z - 0.45], group: `d${dx}` });
+  }
+}
+// ⚓ 항구 연결로 벤치 2개 (campusPier.js: x −16.6 · −12.6, z 40.35, 돌림 π → 바다를 봄). 바닥 높이 PIER.y
+for (const bx of [-16.6, -12.6]) {
+  for (const lx of [-0.42, 0.42]) {
+    const x = bx - lx, z = 40.35 - 0.05;
+    SEATS.push({ x, z, y: PIER.y + BENCH_Y, yaw: Math.PI, stand: [x, 41.25], group: `hb${bx}` });
   }
 }
 
