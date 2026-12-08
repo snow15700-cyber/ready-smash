@@ -191,7 +191,7 @@ export function drawHud(g, W, H, G, world) {
       const col = spike ? (e.boost >= 2 ? '#ff9e2c' : e.boost >= 1 ? '#fff08a' : BANG) : ctr ? CTR : hvEv ? HEAVE : rel ? RELAY : RING;
       const fill = ctr ? 'rgba(255,90,74,.12)' : hvEv ? 'rgba(62,224,138,.14)' : spike && e.boost >= 1 ? 'rgba(255,230,110,.22)' : undefined;
       drawNoteRing(g, x, cy, r, lu * (spike ? (e.boost >= 1 ? 1.28 : 1.15) : 1), col, { big: spike || ctr || hvEv, alpha: appear(fo, k) * fade, fill });
-      if (rel && k >= 0) outText(g, ['①', '②', '③'][e.ri] || '', x, cy - r - 12 * lu, 16 * lu, '#7ce8ff', 4);
+      if (rel && k >= 0) outText(g, '①②③④⑤⑥⑦⑧⑨⑩⑪⑫'[e.ri] || `${e.ri + 1}`, x, cy - r - 12 * lu, 16 * lu, '#7ce8ff', 4);
     }
     // ⚡ 3단계 '!' 힘 보태기 작은 응원 원 (둘·셋 박, 옆 동료 칸 — 안 눌러도 벌칙 없음)
     let hasCheer = false;

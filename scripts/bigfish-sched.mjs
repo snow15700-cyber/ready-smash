@@ -2,7 +2,7 @@
 // + 2막부터 줄 풀림(꾹): 그동안 다른 당김 없음 · 쉬는 제약(꾹 버틴 사람은 바로 다음 '!' 못 받음)
 // + 🎰 룰렛: 같은 표 = 같은 칸 · 표 = 확률 · 아무도 안 내면 돌아가기
 // 실행: node scripts/bigfish-sched.mjs
-import { BONUS_LAG, cheerEval, cpuCheerHit, earnBonus, makeSchedule, makeTutorial, rouletteStop, scheduler } from '../src/games/bigfish/schedule.js';
+import { BONUS_LAG, cheerEval, cpuCheerHit, groupBonus, makeSchedule, ringBonus, makeTutorial, rouletteStop, scheduler } from '../src/games/bigfish/schedule.js';
 import { DEFAULTS } from '../src/games/bigfish/tune.js';
 
 let bad = 0;
@@ -18,15 +18,21 @@ function checkCounter(S, act, s) {
     ok(!S.events.some((x) => x.kind !== 'counter' && (x.kind === 'reel' ? x.end : x.beat) >= es[0].warn - 0.5 && (x.kind === 'spike' ? x.bang : x.beat) <= g), `3막 씨앗 ${s}: 반격 예고 중 다른 원`);
   }
 }
-// 🤝 3단계 협동 패턴 점검: 🌊 릴레이(1·3막, 1박 간격 3칸 순차) · 💪 다 같이 영차(2·3막, 3칸 동시)
+// 🤝 협동 패턴 점검: 🌊 릴레이(1·3막, 1박마다 아무 칸 — 방금 받은 칸만 빼고, 길이 relayLen 1막 6 · 3막 8, 12/8) · 💪 다 같이 영차(2·3막, 3칸 동시)
+const relayLenOf = (act) => (Array.isArray(DEFAULTS.relayLen) ? DEFAULTS.relayLen[act] : DEFAULTS.relayLen);
+const relaySeen = [new Set(), new Set(), new Set()]; // 릴레이에서 같은 칸이 한 칸 건너 다시 나오는지(나 → 남 → 나)
 function checkCoop(S, act, s) {
   const rels = S.events.filter((e) => e.kind === 'relay');
   if (act === 1) ok(!rels.length, `2막에 릴레이 (씨앗 ${s})`);
   const rg = new Map(); for (const e of rels) rg.set(e.grp, (rg.get(e.grp) || []).concat(e));
   for (const [g, es] of rg) {
-    ok(es.length === 3 && new Set(es.map((e) => e.lane)).size === 3, `${act + 1}막 씨앗 ${s}: 릴레이가 세 칸이 아님`);
-    ok(es[0].beat === g && es[1].beat === g + 1 && es[2].beat === g + 2, `${act + 1}막 씨앗 ${s}: 릴레이가 1박 간격이 아님`);
-    ok(es[2].beat <= S.total - 1, `${act + 1}막 씨앗 ${s}: 릴레이가 막 끝을 넘음`);
+    const n = relayLenOf(act);
+    ok(es.length === n && es.every((e) => e.rn === n), `${act + 1}막 씨앗 ${s}: 릴레이가 ${n}번이 아님 (${es.length})`);
+    ok(es.every((e, i) => e.beat === g + i && e.ri === i), `${act + 1}막 씨앗 ${s}: 릴레이가 1박 간격이 아님`);
+    ok(es.every((e, i) => !i || e.lane !== es[i - 1].lane), `${act + 1}막 씨앗 ${s}: 릴레이가 같은 칸으로 연속`);
+    ok(es.at(-1).beat <= S.total - 1, `${act + 1}막 씨앗 ${s}: 릴레이가 막 끝을 넘음`);
+    for (let i = 2; i < es.length; i++) if (es[i].lane === es[i - 2].lane) relaySeen[act].add('aba');
+    if (new Set(es.map((e) => e.lane)).size === 3) relaySeen[act].add('all3');
   }
   const hvs = S.events.filter((e) => e.kind === 'heave');
   if (act === 0) ok(!hvs.length, `1막에 다 같이 영차 (씨앗 ${s})`);
@@ -70,6 +76,7 @@ for (let act = 0; act < 3; act++) {
   console.log(`${act + 1}막: ${A.bpm} BPM ${A.total}박 = ${A.timeOf(A.total).toFixed(0)}초 · 당김 ${A.events.filter((e) => e.kind === 'pull').length} · 꾹 ${A.events.filter((e) => e.kind === 'reel').length} · 릴레이 평균 ${(relayTot / 300).toFixed(1)} · 영차 평균 ${(heaveTot / 300).toFixed(1)} · '!' 최소 ${Math.min(...counts)} · 평균 ${(counts.reduce((a, b) => a + b, 0) / counts.length).toFixed(1)} (필요 ${need})`);
   ok(Math.min(...counts) >= need, `${act + 1}막: '!' 기회가 필요한 수(${need})보다 적은 판이 있음 (못 잡는 판)`);
   if (act === 0) ok(relayTot > 100, '1막 릴레이가 너무 적음');
+  if (act !== 1) ok(relaySeen[act].has('aba') && relaySeen[act].has('all3'), `${act + 1}막 릴레이가 '아무 칸'으로 안 감 (나 → 남 → 나 / 세 칸 모두)`);
   if (act === 1) ok(heaveTot > 100, '2막 다 같이 영차가 너무 적음');
   if (act === 2) { ok(relayTot > 50 && heaveTot > 50, '3막에 릴레이·영차가 섞이지 않음'); console.log(`   3막 반격: ${A.counters}번 (씨앗 1234)`); }
 }
@@ -82,7 +89,7 @@ for (let act = 0; act < 3; act++) {
       const counts = [];
       for (let s = 1; s <= 200; s++) {
         const S = makeSchedule(s, DEFAULTS, { act, humans: [1], judge });
-        if (name === '모두 Miss') ok(JSON.stringify(S.events) === JSON.stringify(makeSchedule(s, DEFAULTS, { act, humans: [1] }).events), `${act + 1}막 씨앗 ${s}: 모두 Miss인데 예전 표와 다름`);
+        if (name === '모두 Miss' && act === 0) ok(JSON.stringify(S.events) === JSON.stringify(makeSchedule(s, DEFAULTS, { act, humans: [1] }).events), `${act + 1}막 씨앗 ${s}: 모두 Miss인데 예전 표와 다름`);
         for (let i = 1; i < S.events.length; i++) { const x = S.events[i], y = S.events[i - 1]; if (!isSimult(x.kind) && !isSimult(y.kind) && !x.bi) ok(x.lane !== y.lane, `⚡ ${act + 1}막 씨앗 ${s}: 같은 칸 연속`); }
         checkCounter(S, act, s); checkCoop(S, act, s); checkCool(S, act, s);
         const S3 = makeSchedule(s, DEFAULTS, { act, humans: [0, 1, 2], judge }); checkCool(S3, act, s);
@@ -112,17 +119,16 @@ function onlineRun(seed, act, maxLag, judgeSeed) {
       P.S.until(t + AHEAD);
       for (const e of P.S.events) {
         if (e.kind === 'spike') continue;
-        const k = e.kind === 'counter' || e.kind === 'heave' || e.kind === 'relay' ? 1 / 3 : e.kind === 'reel' ? 0.5 : 1;
         const key = `${e.beat}/${e.lane}`, r = jr(e);
         if (!P.done.has(key) && t >= e.beat + P.lag(e.beat * 3 + e.lane)) {
-          P.done.add(key); P.S.bonus(k * earnBonus(DEFAULTS, r), e.beat);
+          P.done.add(key); P.S.bonus(ringBonus(DEFAULTS, act, e.kind, r, { n: e.rn }), e.beat);
           if (e.kind === 'relay' || e.kind === 'heave') {
             const gk = `${e.kind}:${e.grp}`, arr = P.grps.get(gk) || [];
             arr.push({ r, b: e.beat }); P.grps.set(gk, arr);
-            if (arr.length === 3 && arr.every((x) => x.r !== 'Miss')) P.S.bonus(e.kind === 'relay' ? DEFAULTS.relayBonus : DEFAULTS.heaveBonus, Math.max(...arr.map((x) => x.b)));
+            if (arr.length === (e.kind === 'relay' ? e.rn : 3)) { const x = groupBonus(DEFAULTS, act, e.kind, arr.map((y) => y.r)); if (x) P.S.bonus(x, Math.max(...arr.map((y) => y.b))); }
           }
         }
-        if (e.kind === 'reel' && r !== 'Miss' && !P.done.has(key + 't') && t >= e.end + P.lag(e.end * 3 + e.lane)) { P.done.add(key + 't'); P.S.bonus(0.5 * earnBonus(DEFAULTS, jr(e, 1)), e.end); }
+        if (e.kind === 'reel' && r !== 'Miss' && !P.done.has(key + 't') && t >= e.end + P.lag(e.end * 3 + e.lane)) { P.done.add(key + 't'); P.S.bonus(ringBonus(DEFAULTS, act, 'tail', jr(e, 1)), e.end); }
       }
     }
     if (pcs.every((P) => P.S.done)) break;
@@ -148,13 +154,14 @@ function onlineRun(seed, act, maxLag, judgeSeed) {
   ok(cheerEval(2, 0, 2) === 0 && cheerEval(1, 1, 2) === 1 && cheerEval(2, 1, 2) === 1 && cheerEval(3, 1, 2) === 2, '2인+사장님 힘 보태기 기준(사람 동료 1회↑)');
   ok(cheerEval(1, 0, 1) === 0 && cheerEval(2, 0, 1) === 1 && cheerEval(3, 0, 1) === 2, '혼자 연습 힘 보태기 기준');
   let cpuYes = 0;
+  const cc = Array.isArray(DEFAULTS.cpuCheer) ? DEFAULTS.cpuCheer[0] : DEFAULTS.cpuCheer; // 1막 값으로 확률 점검
   for (let i = 0; i < 1000; i++) {
-    const a = cpuCheerHit(i * 13 + 7, i % 3, 10 + (i % 40), i % 3, i % 2, DEFAULTS.cpuCheer);
-    ok(a === cpuCheerHit(i * 13 + 7, i % 3, 10 + (i % 40), i % 3, i % 2, DEFAULTS.cpuCheer), '사장님 힘 보태기가 결정론적이지 않음');
+    const a = cpuCheerHit(i * 13 + 7, i % 3, 10 + (i % 40), i % 3, i % 2, cc);
+    ok(a === cpuCheerHit(i * 13 + 7, i % 3, 10 + (i % 40), i % 3, i % 2, cc), '사장님 힘 보태기가 결정론적이지 않음');
     if (a) cpuYes++;
   }
-  ok(Math.abs(cpuYes / 1000 - DEFAULTS.cpuCheer) < 0.06, `사장님 힘 보태기 확률 이상 (${cpuYes / 10}%)`);
-  console.log(`🤝 힘 보태기: 3인·2인+사장님·혼자 기준 통과 · 사장님 확률 ${(cpuYes / 10).toFixed(1)}% (기대 ${DEFAULTS.cpuCheer * 100}%)`);
+  ok(Math.abs(cpuYes / 1000 - cc) < 0.06, `사장님 힘 보태기 확률 이상 (${cpuYes / 10}%)`);
+  console.log(`🤝 힘 보태기: 3인·2인+사장님·혼자 기준 통과 · 사장님 확률 ${(cpuYes / 10).toFixed(1)}% (기대 ${cc * 100}%)`);
 }
 // 룰렛
 ok(rouletteStop(5, 0, [null, null, null]).go === false && rouletteStop(5, 0, [null, null, null]).lane === -1, '아무도 안 냄 → 돌아가기');
@@ -169,7 +176,8 @@ for (const humans of [[1], [0, 1], [0, 1, 2]]) {
   const sec = t.timeOf(t.total + DEFAULTS.countIn);
   ok(sec >= 8 && sec <= 17, `1막 연습 길이 ${sec.toFixed(1)}초`);
   for (const h of humans) ok(t.events.some((e) => e.kind === 'spike' && e.lane === h), `연습에서 ${h}칸 '!' 없음`);
-  ok(t.events.filter((e) => e.kind === 'relay').length === 3, '1막 연습 릴레이 패스 없음');
+  const tr = t.events.filter((e) => e.kind === 'relay');
+  ok(tr.length === relayLenOf(0) && tr.every((e, i) => !i || e.lane !== tr[i - 1].lane) && tr.some((e) => humans.includes(e.lane)), '1막 연습 릴레이가 진짜와 같은 모양(6번·같은 칸 연속 없음)이 아님');
   const pulls = t.events.filter((e) => e.kind === 'pull');
   for (let i = 1; i < pulls.length; i++) ok(pulls[i].bi || pulls[i].lane !== pulls[i - 1].lane, '연습: 같은 칸 연속 당김');
   if (humans.length === 1) console.log(`📖 1막 연습: ${sec.toFixed(1)}초 (카운트 포함) · 당김 ${pulls.length} · 릴레이 1 · 한 방 ${t.spikes}`);

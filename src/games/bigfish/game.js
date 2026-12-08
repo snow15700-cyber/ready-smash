@@ -10,7 +10,7 @@
 //   칸 번호: 게임 안 = '내 화면 칸'(나 = 1, 가운데) · 순서표·메시지 = '배 위 자리'(G.toG / G.toL로 바꿈).
 //   장면 끝·건너뛰기·투표 결정·찰칵 같은 '다음으로'는 선장(방장)만 정해서 알림(시각 포함) → 모두 같은 때에.
 import { TUNE, at } from './tune.js';
-import { cheerEval, cpuCheerHit, earnBonus, makeTutorial, rouletteStop, scheduler } from './schedule.js';
+import { cheerEval, cpuCheerHit, earnBonus, groupBonus, makeTutorial, ringBonus, rouletteStop, scheduler } from './schedule.js';
 import { audioCtx, audioLag, clockOff, initSound, snd, tone } from '../fishing/sound.js';
 import { makeSong, playBeat, playMelody } from '../fishing/rhythm.js';
 import { rng } from '../../util.js';
@@ -32,7 +32,7 @@ export const ACT_CHAPTERS = ['제 1 막 · 잔잔한 바다의 거인', '제 2 �
 // 수심 글자: 한 방 need번 → need×100m부터 100m씩 → 수면
 export const depthLabel = (d, need) => (d >= need ? '수면' : `${(need - d) * 100}m`);
 // 순서표를 바꾸는 값 — ⚙️에서 바꾸면 그 막을 같은 씨앗으로 다시 (나머지 원 크기·판정 폭 등은 바로 적용)
-export const SCHED_KEYS = ['bpm', 'actSec', 'pullEvery', 'burstMin', 'burstMax', 'burstHalf', 'relay', 'heave', 'heaveLead', 'spikeMin', 'spikeMax', 'afterSpike', 'cpuMiss', 'countIn', 'tut'];
+export const SCHED_KEYS = ['bpm', 'actSec', 'pullEvery', 'burstMin', 'burstMax', 'burstHalf', 'relay', 'relayLen', 'heave', 'heaveLead', 'spikeMin', 'spikeMax', 'afterSpike', 'cpuMiss', 'countIn', 'tut'];
 
 export function createGame({ world, me = 1, names = ['사장님', '나', '사장님'] }) {
   // mode: idle · cine(🎬 출항·방생·귀항 장면) · play(막 진행) · vote(투표) · roulette(룰렛 도는 중) · result(끝)
@@ -231,7 +231,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
           if (strikeLanes.has(l)) continue;
           for (let ci = 0; ci < 2; ci++) {
             const bt = sp.bang + 1 + ci;
-            const c = { bang: sp.bang, beat: bt, t: S.timeOf(bt), lane: l, ci, sp, hit: null, cpuHit: R.tut ? true : cpuCheerHit(S.seed, R.a, sp.bang, G.toG(l), ci, TUNE.cpuCheer) };
+            const c = { bang: sp.bang, beat: bt, t: S.timeOf(bt), lane: l, ci, sp, hit: null, cpuHit: R.tut ? true : cpuCheerHit(S.seed, R.a, sp.bang, G.toG(l), ci, at('cpuCheer', R.a)) };
             sp.cheers.push(c); R.cheers.push(c);
           }
         }
@@ -263,7 +263,8 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     const vis = 1 + TUNE.sizeVis * Math.max(-0.8, Math.min(1.6, (s - 50) / 50));
     return { cm, s, tier, dice, vis };
   }
-  const earn = (res, k = 1, rb = null) => { const R = G.R; if (R.gen && TUNE.earn && !R.done) R.gen.bonus(k * earnBonus(TUNE, res), rb); }; // rb = 판정이 나온 박 → 순서표엔 BONUS_LAG(12)박 뒤에 들어감(모든 PC 같게)
+  // kind = pull·reel·tail(꾹 끝)·counter·heave·relay · rb = 판정이 나온 박 → 순서표엔 BONUS_LAG박 뒤에 들어감(모든 PC 같게) · ⚡ 앞당김 + 🎯 Miss 늦춤(12/8, schedule.js ringBonus)
+  const earn = (kind, res, rb, n) => { const R = G.R; if (!R.gen || R.done) return; const x = ringBonus(TUNE, R.a, kind, res, { n }); if (x) R.gen.bonus(x, rb); };
   // 🕊️🌊🐳 3막 방해 단계 (2e): 한 방 성공 수 = 단계(최대 3) — 반격에 밀리면 같이 내려감 · 연습엔 없음
   const jamLvl = (R) => (R.tut ? 0 : Math.min(at('jam', R.a), 3, R.depth));
   const hashB = (b) => { let x = (G.run.seed ^ Math.imul(b + 7, 0x9e3779b1)) >>> 0; x = Math.imul(x ^ (x >>> 15), 0x85ebca6b) >>> 0; x ^= x >>> 13; return (x >>> 0) / 4294967296; }; // 박마다 같은 판이면 같은 방해
@@ -441,7 +442,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     if (mine && G.net) send({ k: 'res', g: G.toG(me), kind: e.kind, beat: e.beat, tail: 1, res, d, act: R.a, tut: R.tut ? 1 : 0 });
     e.tail = res; if (R.hold === e) R.hold = null;
     tally(res);
-    earn(res, 0.5, e.end);
+    earn('tail', res, e.end);
     world.strain(e.lane, false); mark(e, res, d);
     if (e.lane === me) R.stats[res[0]]++;
     if (res === 'Miss') {
@@ -476,7 +477,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     const fx = R.laneFx[e.lane];
     if (e.kind === 'reel') { // 줄 풀림 시작: 맞으면 꾹 (끝 원까지) · 놓치면 끝 판정 없이 휘청 (한 번만 놓침)
       if (mine) R.stats[res[0]]++;
-      earn(res, 0.5, e.beat);
+      earn('reel', res, e.beat);
       if (res === 'Miss') {
         e.tail = 'skip';
         markCrisis(R, e.lane, e.beat, isH);
@@ -494,16 +495,16 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     }
     if (e.kind === 'counter') { // 반격: 각자 칸 판정 → 세 칸 다 나오면 결과(counterResult)
       if (mine) R.stats[res[0]]++;
-      earn(res, 1 / 3, e.beat);
+      earn('counter', res, e.beat);
       if (res === 'Miss') { markCrisis(R, e.lane, e.beat, isH); world.fail(e.lane, 'knock'); fx.flash = 0.7; fx.col = '255,90,74'; say(e.lane, '벌러덩!', { color: '#ffb3a0', size: 32 }); } // B급: 뒤로 벌러덩
       else { world.hold(e.lane, res === 'Perfect'); say(e.lane, res === 'Perfect' ? '막았다!' : '막음', { color: res === 'Perfect' ? '#ffd23a' : '#fff', size: res === 'Perfect' ? 30 : 24 }); }
       const grp = R.evs.filter((x) => x.kind === 'counter' && x.grp === e.grp);
       if (grp.every((x) => x.res) && !R.grpDone.has(e.grp)) { R.grpDone.add(e.grp); counterResult(grp); }
       return;
     }
-    if (e.kind === 'relay') { // 🌊 1막·3막 릴레이 패스('따·따·따!'): 1박 간격 3칸 순차 랠리
+    if (e.kind === 'relay') { // 🌊 1막·3막 릴레이 패스: 1박마다 아무 칸으로 바통(1막 6 · 3막 8번, 12/8)
       if (mine) R.stats[res[0]]++;
-      earn(res, 1 / 3, e.beat);
+      earn('relay', res, e.beat, e.rn);
       if (res === 'Miss') {
         markCrisis(R, e.lane, e.beat, isH);
         world.wobble(e.lane); snd.noteMiss(); snd.splash(0.6);
@@ -516,12 +517,12 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
         say(e.lane, res === 'Perfect' ? '따! 패스!' : '패스!', { color: res === 'Perfect' ? '#7ce8ff' : '#ffffff', size: res === 'Perfect' ? 32 : 26, tag: `pull${e.lane}` });
       }
       const grp = R.evs.filter((x) => x.kind === 'relay' && x.grp === e.grp);
-      if (grp.length === 3 && grp.every((x) => x.res) && !R.grpDone.has('r:' + e.grp)) { R.grpDone.add('r:' + e.grp); relayResult(grp); }
+      if (grp.length === (e.rn || 3) && grp.every((x) => x.res) && !R.grpDone.has('r:' + e.grp)) { R.grpDone.add('r:' + e.grp); relayResult(grp); }
       return;
     }
     if (e.kind === 'heave') { // 💪 2막·3막 다 같이 영차!(공격형 동시 박자, 놓쳐도 수심 후퇴 없음)
       if (mine) R.stats[res[0]]++;
-      earn(res, 1 / 3, e.beat);
+      earn('heave', res, e.beat);
       if (res === 'Miss') {
         markCrisis(R, e.lane, e.beat, isH);
         world.wobble(e.lane); snd.noteMiss(); snd.splash(0.6);
@@ -538,7 +539,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     }
     if (e.kind === 'pull') {
       if (mine) R.stats[res[0]]++;
-      earn(res, 1, e.beat);
+      earn('pull', res, e.beat);
       if (res === 'Miss') {
         markCrisis(R, e.lane, e.beat, isH);
         world.wobble(e.lane); snd.noteMiss(); snd.splash(0.6);
@@ -609,24 +610,30 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     }
   }
 
+  // 🌊💪 릴레이·영차 묶음 결과 → '!' 순서: 모두 성공 = 앞당김 · 한 명이라도 놓침 = 늦춤(2·3막, 사용자 확정 12/8). 박 = 묶음 마지막 원(모든 PC 같게)
+  function groupDone(R, kind, grp) {
+    if (R.tut || !R.gen || R.done) return;
+    const x = groupBonus(TUNE, R.a, kind, grp.map((e) => e.res));
+    if (x) R.gen.bonus(x, Math.max(...grp.map((e) => e.beat)));
+  }
   // 🌊 릴레이 패스 결과: 전원 성공 시 '✨ 완벽한 호흡!' + 대어 휘청 + '!' 크게 앞당김
   function relayResult(grp) {
     const R = G.R, miss = grp.filter((x) => x.res === 'Miss').length;
+    groupDone(R, 'relay', grp);
     if (miss) return;
     relayClear(); world.stagger(); R.flash = Math.max(R.flash, 0.45);
     for (const f of R.laneFx) { f.flash = Math.max(f.flash, 0.7); f.col = '56,217,255'; }
     say(-1, '✨ 완벽한 호흡!', { size: 44, color: '#7ce8ff', y: 0.24, life: 1.25, rise: 8, tag: 'coop' });
-    if (!R.tut && R.gen && TUNE.earn && !R.done) R.gen.bonus(TUNE.relayBonus ?? 1.5, Math.max(...grp.map((x) => x.beat)));
   }
   // 💪 다 같이 영차! 결과: 전원 성공 시 세 낚싯줄 금빛 + '!' 크게 앞당김 (놓쳐도 수심 후퇴 없음)
   function heaveResult(grp) {
     const R = G.R, miss = grp.filter((x) => x.res === 'Miss').length;
     G.msgs = G.msgs.filter((m) => m.tag !== 'heave2');
+    groupDone(R, 'heave', grp);
     if (miss) return;
     heaveClear(); playMelody(R.song, grp[0].beat, true); world.goldLines(2.4); R.flash = Math.max(R.flash, 0.55);
     for (const f of R.laneFx) { f.flash = Math.max(f.flash, 0.85); f.col = '255,215,70'; }
     say(-1, '💪 다 같이 영차!!', { size: 46, color: '#ffd23a', y: 0.24, life: 1.3, rise: 8, tag: 'coop' });
-    if (!R.tut && R.gen && TUNE.earn && !R.done) R.gen.bonus(TUNE.heaveBonus ?? 1.5, grp[0].beat);
   }
 
   // 반격 결과: 한 명이라도 놓치면 수심 한 칸 뒤로 (연습은 말만) · 다 막으면 멜로디 + '🛡️ 다 막았다!'
@@ -803,7 +810,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       if (e.kind === 'relay') { // 🌊 릴레이 패스 예고 (1박씩 차례로 휙·톡!)
         R.laneFx[e.lane].flash = 0.55; R.laneFx[e.lane].col = '56,217,255';
         world.fishTo(e.lane); world.tug(e.lane); snd.tok();
-        if (e.ri === 0) { say(-1, '🌊 릴레이 패스!', { size: 48, color: '#7ce8ff', y: 0.24, life: S.spb * 3, rise: 0, tag: 'relay' }); say(-1, '1박씩 따·따·따!', { size: 22, color: '#ffffff', y: 0.31, life: S.spb * 3, rise: 0, tag: 'relay2' }); }
+        if (e.ri === 0) { const n = e.rn || 3; say(-1, '🌊 릴레이 패스!', { size: 48, color: '#7ce8ff', y: 0.24, life: S.spb * Math.min(n, 4), rise: 0, tag: 'relay' }); say(-1, `1박마다 바통 · ${n}번!`, { size: 22, color: '#ffffff', y: 0.31, life: S.spb * Math.min(n, 4), rise: 0, tag: 'relay2' }); }
         continue;
       }
       if (e.bi) continue; // 🥁 리듬 묶음: 예고(물고기가 휙·톡)는 첫 원에만
@@ -866,10 +873,10 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
         const gKey = (e.kind === 'relay' ? 'r:' : 'h:') + e.grp;
         if (R.grpDone.has(gKey)) continue;
         const grp = R.evs.filter((x) => x.kind === e.kind && x.grp === e.grp);
-        if (grp.length < 3) continue;
+        if (grp.length < (e.kind === 'relay' ? e.rn || 3 : 3)) continue;
         const lastT = Math.max(...grp.map((x) => x.t));
         if (rt >= lastT + 1 && (host() || rt >= lastT + 3)) {
-          const res = [0, 1, 2].map((g) => grp.find((x) => x.lane === G.toL(g))?.res || 'Miss');
+          const res = e.kind === 'relay' ? grp.map((x) => x.res || 'Miss') : [0, 1, 2].map((g) => grp.find((x) => x.lane === G.toL(g))?.res || 'Miss'); // 릴레이 = 원 순서(ri)대로 · 영차 = 자리대로
           if (host()) send({ k: 'grp', kind: e.kind, act: R.a, tut: R.tut ? 1 : 0, grp: e.grp, res });
           applyCtr(R, grp, res);
         }
@@ -880,7 +887,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       if (b >= 0) send({ k: 'chk', act: R.a, tut: R.tut ? 1 : 0, b, d: depthAt(R, b), h: shape(R, b) });
     }
   }
-  function applyCtr(R, grp, res) { for (const x of grp) if (!x.res) resolve(x, res[G.toG(x.lane)] || 'Miss', 0.3); }
+  function applyCtr(R, grp, res) { for (const x of grp) if (!x.res) resolve(x, res[x.kind === 'relay' ? x.ri : G.toG(x.lane)] || 'Miss', 0.3); }
   const depthAt = (R, b) => { let d = 0; for (const [bb, v] of R.dlog) if (bb <= b) d = v; return d; };
   // 순서표 모양 = 박 b까지의 원(자리·종류·박)을 줄인 숫자 — 모든 PC가 같아야 함
   function shape(R, b) { let h = 2166136261; for (const e of R.evs) { if (e.beat > b) continue; for (const c of `${G.toG(e.lane)}${e.kind[0]}${e.beat},`) h = Math.imul(h ^ c.charCodeAt(0), 16777619); } return h >>> 0; }

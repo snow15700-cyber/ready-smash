@@ -12,6 +12,21 @@ const actSeed = (seed, a) => ((seed >>> 0) ^ Math.imul(a + 1, 0x9e3779b1)) >>> 0
 //  순서표는 '모두 Miss'(당김 하나 = earnM점)로 미리 셈 → 실제 판정이 나오면 그 차이(bonus)만큼 더 빨리 채워짐. 최소 간격(spikeMin)은 그대로.
 //  꾹 = 시작·끝 반씩, 반격 = 세 칸 평균(반격은 원래 간격에 안 셈 → 잘 막은 만큼만 보탬). 연습엔 안 씀(game.js)
 export const earnBonus = (tune, res) => { const m = tune.earnM > 0 ? tune.earnM : 1; return ((res === 'Perfect' ? tune.earnP : res === 'Good' ? tune.earnG : m) - m) / m; }; // 당김 몇 번어치
+const atAct = (tune, k, a) => (Array.isArray(tune[k]) ? tune[k][Math.min(a, tune[k].length - 1)] : tune[k]);
+// 원 하나의 판정 → '!'까지 남은 당김을 얼마나 줄이나(+ 앞당김 / − 늦춤). 게임(game.js)·점검(makeSchedule·scripts)이 같이 씀
+//  kind: pull · reel(꾹 시작) · tail(꾹 끝) · counter·heave(세 칸 평균) · relay(릴레이 전체 = 당김 한 번어치, n = 릴레이 원 수)
+//  🎯 보통 원(당김·꾹) Miss = missLate 당김어치 늦게(사용자 확정 12/8, 꾹은 시작·끝 반씩 · 1막 0)
+export function ringBonus(tune, act, kind, res, { lanes = 3, n = lanes } = {}) {
+  const share = kind === 'reel' || kind === 'tail' ? 0.5 : kind === 'counter' || kind === 'heave' ? 1 / lanes : kind === 'relay' ? 1 / Math.max(1, n) : 1;
+  let x = tune.earn ? share * earnBonus(tune, res) : 0;
+  if (res === 'Miss' && (kind === 'pull' || kind === 'reel' || kind === 'tail')) x -= share * (atAct(tune, 'missLate', act) || 0);
+  return x;
+}
+// 🌊💪 릴레이·영차 묶음 결과: 모두 성공 = relayBonus·heaveBonus 앞당김 · 한 명이라도 놓침 = coopMiss 늦게(사용자 확정 12/8, 1막 0)
+export function groupBonus(tune, act, kind, results) {
+  if (results.every((r) => r !== 'Miss')) return tune.earn ? (atAct(tune, kind === 'relay' ? 'relayBonus' : 'heaveBonus', act) ?? 1.5) : 0;
+  return -(atAct(tune, 'coopMiss', act) || 0);
+}
 
 // ⚡ 3단계 '!' 힘 보태기('우정의 끌어올리기') 발동 판정:
 //  - 3인: 옆 2명 총 4회 중 2회↑ = 1(🤝 우정 충전), 3~4회 = 2(🔥 초강력 우정)
@@ -40,13 +55,13 @@ export function makeSchedule(seed, tune, opt = {}) {
     for (; i < S.events.length && S.events[i].beat <= S.b - lag; i++) {
       const e = S.events[i];
       if (e.kind === 'spike') continue;
-      const r = judge(e);
-      const div = e.kind === 'counter' || e.kind === 'heave' || e.kind === 'relay' ? lanesOf(opt) : 1;
-      S.bonus(earnBonus(tune, r) / div);
+      const r = judge(e), act = opt.act || 0;
+      S.bonus(ringBonus(tune, act, e.kind, r, { lanes: lanesOf(opt), n: e.rn }));
+      if (e.kind === 'reel' && r !== 'Miss') S.bonus(ringBonus(tune, act, 'tail', judge({ ...e, tail: true })));
       if (e.kind === 'relay' || e.kind === 'heave') {
         const key = `${e.kind}:${e.grp}`, arr = grps.get(key) || [];
         arr.push(r); grps.set(key, arr);
-        if (arr.length === lanesOf(opt) && arr.every((x) => x !== 'Miss')) S.bonus(e.kind === 'relay' ? (tune.relayBonus ?? 3) : (tune.heaveBonus ?? 3));
+        if (arr.length === (e.kind === 'relay' ? e.rn : lanesOf(opt))) S.bonus(groupBonus(tune, act, e.kind, arr));
       }
     }
   }
@@ -84,13 +99,13 @@ export function scheduler(seed, tune, { act = 0, lanes = 3, humans = [1] } = {})
   const cool = !!at('cool'), coolPulls = Math.max(1, Math.round(at('coolPulls'))), coolLeft = new Map(), rests = [], openRest = new Map();
   const reelP = at('reel') || 0, reelLen = Math.max(1, Math.round(at('reelLen')));
   // 🤝 3단계 협동 패턴: 1막·3막 🌊 릴레이 패스 · 2막·3막 💪 다 같이 영차!
-  const relayP = at('relay') || 0, heaveP = at('heave') || 0, heaveLead = Math.max(1, Math.round(at('heaveLead') || 2));
+  const relayLen = Math.max(0, Math.round(at('relayLen') ?? lanes)), relayP = relayLen >= 2 ? at('relay') || 0 : 0, heaveP = at('heave') || 0, heaveLead = Math.max(1, Math.round(at('heaveLead') || 2));
   const tickCool = (b) => { for (const [h, n] of coolLeft) { if (n <= 1) { coolLeft.delete(h); const o = openRest.get(h); if (o) { o.to = b; openRest.delete(h); } } else coolLeft.set(h, n - 1); } };
   // 반격(3막 새 규칙, 사용자 확정): 예고 '⚠️ 반격!' → counterLead박 뒤 세 칸 모두 동시 원. 한 명이라도 놓치면 수심 한 칸 뒤로(game.js)
   const counterOn = !!at('counter'), lead = Math.max(1, Math.round(at('counterLead')));
   const cgap = () => { const lo = Math.max(1, Math.round(at('counterMin'))); return int(lo, Math.max(lo, Math.round(at('counterMax')))); };
   // 안전장치: 막 끝까지 남은 박으로 '!'를 need번 못 채울 것 같으면 다음 '!'를 앞당김 (간격 숫자가 커도 못 잡는 판은 없게)
-  const need = Math.max(1, Math.round(at('need') || 1)), perSpike = 4 + pullEvery * 3 + (Math.max(1, Math.round(at('burstMax') || 1)) - 1) * 2 + Math.round(at('afterSpike') || 0) + Math.max(0, Math.round(at('reelLen') || 0)) + (counterOn ? lead + pullEvery : 0) + (heaveP > 0 ? heaveLead + 2 : 0); // '!' 하나에 드는 박(꾹·반격·영차 끼는 것까지 넉넉히)
+  const need = Math.max(1, Math.round(at('need') || 1)), perSpike = 4 + pullEvery * 3 + (Math.max(1, Math.round(at('burstMax') || 1)) - 1) * 2 + Math.round(at('afterSpike') || 0) + Math.max(0, Math.round(at('reelLen') || 0)) + (counterOn ? lead + pullEvery : 0) + (heaveP > 0 ? heaveLead + 2 : 0) + (relayP > 0 ? relayLen : 0); // '!' 하나에 드는 박(꾹·반격·영차·릴레이 끼는 것까지 넉넉히)
   const minGap = Math.max(1, Math.round(at('spikeMin')));
   // 🥁 리듬 묶음 (사용자 확정 12/7): 당김 한 번 = 같은 칸에 원 burstMin~burstMax개(1막 1~2 · 2막 1~3 · 3막 2~4). 한 사람이 다 받고 다음 사람.
   //  원 사이 = 1박, burstHalf 확률로 반 박(8분음표 '따다', 3막). 다음 당김은 마지막 원 + pullEvery박 뒤 정박에서. '!'·반격 간격은 원 개수로 셈
@@ -108,7 +123,7 @@ export function scheduler(seed, tune, { act = 0, lanes = 3, humans = [1] } = {})
     get total() { return total; },
     get b() { return b; },
     get counters() { return events.filter((e) => e.kind === 'counter').length / lanes; },
-    get relays() { return events.filter((e) => e.kind === 'relay').length / lanes; },
+    get relays() { return new Set(events.filter((e) => e.kind === 'relay').map((e) => e.grp)).size; },
     get heaves() { return events.filter((e) => e.kind === 'heave').length / lanes; },
     get spikes() { return events.filter((e) => e.kind === 'spike').length; },
     bonus(x, rb = null) { if (rb == null) untilSpike -= x; else { if (rb + BONUS_LAG <= lastB) S.late++; pend.push([rb + BONUS_LAG, x]); } },
@@ -170,18 +185,20 @@ export function scheduler(seed, tune, { act = 0, lanes = 3, humans = [1] } = {})
       b = hit + pullEvery;
       return;
     }
-    // 🌊 1막·3막 릴레이 패스('따·따·따!'): 1박 간격으로 3칸 순차 랠리(좌→중→우 또는 역순, 앞 당김과 같은 칸 연속 방지)
-    if (relayP > 0 && !tight && b + lanes - 1 <= total - 1 && rnd() < relayP) {
+    // 🌊 1막·3막 릴레이 패스(사용자 확정 12/8 '길게'): 1박마다 세 칸 중 아무 칸(사장님 칸 포함)으로 바통 — 방금 받은 칸만 빼고(나 → 남 → 나 가능).
+    //  길이 relayLen(1막 6 · 3막 8). 누가 놓쳐도 끝까지 이어지고 그 릴레이는 실패(game.js). 원 하나 = 당김 한 번으로 셈
+    if (relayP > 0 && !tight && b + relayLen - 1 <= total - 1 && rnd() < relayP) {
       tickCool(b);
-      let dir = rnd() < 0.5 ? 1 : -1;
-      let order = dir > 0 ? [0, 1, 2] : [2, 1, 0];
-      if (order[0] === prev) { dir = -dir; order = dir > 0 ? [0, 1, 2] : [2, 1, 0]; }
-      for (let i = 0; i < lanes; i++) {
+      let last = prev;
+      for (let i = 0; i < relayLen; i++) {
+        const pool = []; for (let l = 0; l < lanes; l++) if (l !== last) pool.push(l);
+        const lane = pool[int(0, pool.length - 1)];
         const { cpu, cpuOff } = pickCpu();
-        events.push({ kind: 'relay', warn: b - 1, beat: b + i, grp: b, ri: i, dir, lane: order[i], act, cpu, cpuOff });
+        events.push({ kind: 'relay', warn: b - 1, beat: b + i, grp: b, ri: i, rn: relayLen, lane, act, cpu, cpuOff });
+        last = lane;
       }
-      prev = order[lanes - 1]; untilSpike -= lanes; sinceSpike += lanes; untilCounter -= lanes;
-      b += lanes - 1 + pullEvery;
+      prev = last; untilSpike -= relayLen; sinceSpike += relayLen; untilCounter -= relayLen;
+      b += relayLen - 1 + pullEvery;
       return;
     }
     const choices = [];
@@ -223,21 +240,22 @@ const TUTORIAL = {
     events.push({ kind: 'pull', beat: 2, lane: l0, cpu: 'Perfect', cpuOff: 0 });
     events.push({ kind: 'pull', beat: 4, lane: l1 !== l0 ? l1 : (l0 + 1) % lanes, cpu: 'Perfect', cpuOff: 0, bi: 0, bn: 2 });
     events.push({ kind: 'pull', beat: 5, lane: l1 !== l0 ? l1 : (l0 + 1) % lanes, cpu: 'Perfect', cpuOff: 0, bi: 1, bn: 2 });
-    // 🌊 릴레이 패스 맛보기 (앞 원과 다른 칸부터 시작)
-    const rOrder = (l1 !== l0 ? l1 : (l0 + 1) % lanes) === 0 ? [2, 1, 0] : [0, 1, 2];
-    const rDir = rOrder[0] === 0 ? 1 : -1;
-    for (let i = 0; i < lanes; i++) events.push({ kind: 'relay', warn: 6, beat: 7 + i, grp: 7, ri: i, dir: rDir, lane: rOrder[i], cpu: 'Perfect', cpuOff: 0 });
+    // 🌊 릴레이 패스 맛보기 (진짜와 같은 모양, 사용자 12/8): 1박마다 6번, 아무 칸이나(방금 받은 칸만 빼고) — 나 → 남 → 나도 나옴
+    const pl = l1 !== l0 ? l1 : (l0 + 1) % lanes, o2 = [0, 1, 2].find((l) => l !== l0 && l !== pl);
+    const rOrder = [l0, o2, l0, pl, o2, l0], RL = rOrder.length;
+    rOrder.forEach((lane, i) => events.push({ kind: 'relay', warn: 6, beat: 7 + i, grp: 7, ri: i, rn: RL, lane, cpu: 'Perfect', cpuOff: 0 }));
     // '!' 한 방 + 🤝 힘 보태기 (2~3명이면 돌아가며 한 번씩 주자 & 응원 체험!)
-    events.push({ kind: 'spike', bang: 11, beat: 15, lane: hum[0] });
-    let total = 17;
+    const sb = 7 + RL + 1;
+    events.push({ kind: 'spike', bang: sb, beat: sb + 4, lane: hum[0] });
+    let total = sb + 6;
     if (hum.length >= 2) {
-      for (const h of hum.slice(1)) events.push({ kind: 'spike', bang: 17, beat: 21, lane: h });
-      total = 23;
+      for (const h of hum.slice(1)) events.push({ kind: 'spike', bang: sb + 6, beat: sb + 10, lane: h });
+      total = sb + 12;
     }
     const hints = [
       { beat: 0, lane: -1, txt: '줄어드는 원이 닿을 때 눌러 버텨요' },
-      { beat: 5, lane: -1, txt: '🌊 릴레이 패스! 1박씩 차례로 따·따·따!' },
-      { beat: 10, lane: -1, txt: "'!' = 하나·둘·셋·넷 → 다섯에 한 방! (옆 동료는 둘·셋에 힘 보태기!)" },
+      { beat: 5, lane: -1, txt: '🌊 릴레이 패스! 1박마다 바통 — 누구 칸으로 갈지 몰라요!' },
+      { beat: sb - 1, lane: -1, txt: "'!' = 하나·둘·셋·넷 → 다섯에 한 방! (옆 동료는 둘·셋에 힘 보태기!)" },
     ];
     return { total, events, hints };
   },

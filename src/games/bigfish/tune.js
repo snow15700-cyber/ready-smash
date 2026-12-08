@@ -18,8 +18,8 @@ export const TUNE = {
   perfectMs: 60, // 버티기 Perfect 판정 폭 ±ms (문서 제안)
   goodMs: 130, // 버티기 Good 판정 폭 ±ms (문서 제안) — 이보다 멀면 놓침
   spikeMs: 50, // 한 방 Perfect 판정 폭 ±ms (Perfect만 성공, 문서 제안)
-  spikeMin: [7, 8, 9], // '!' 간격: 당김 몇 번마다 한 번 — 가장 짧게 (사용자 12/5)
-  spikeMax: [12, 14, 16], // '!' 간격: 가장 길게 (사용자 12/5)
+  spikeMin: [7, 10, 11], // '!' 간격: 당김 몇 번마다 한 번 — 가장 짧게 (사용자 12/5 · 12/8 2·3막 8·9 → 10·11)
+  spikeMax: [12, 16, 18], // '!' 간격: 가장 길게 (사용자 12/5 · 12/8 2·3막 14·16 → 16·18)
   afterSpike: 2, // 한 방 뒤 숨 돌리는 박 수 (Claude 제안)
   cpuMiss: [0.08, 0.12, 0.16], // CPU(횟집 사장님)가 버티기를 놓칠 확률 (Claude 제안)
   need: [3, 4, 4], // 그 막 물고기를 잡는 데 필요한 한 방(Perfect) 수 — 수심이 100m씩 올라가 수면 (사용자 12/5 · 12/7 2막 4방)
@@ -28,8 +28,8 @@ export const TUNE = {
   cool: [0, 1, 1], // 쉬는 제약(2막부터, 사용자 확정): 1 켬 — 한 방 친 사람은 바로 다음 당김 못 받음 · 꾹 버틴 사람은 바로 다음 '!' 못 받음
   coolPulls: 2, // 꾹 버틴 사람이 '!'를 못 받는 동안 = 그 뒤 당김 몇 번 (Claude 제안)
   counter: [0, 0, 1], // 반격(3막 새 규칙, 사용자 확정): 1 켬 — 예고 뒤 세 칸 모두 동시 원, 한 명이라도 놓치면 수심 한 칸 뒤로
-  counterMin: [8, 8, 8], // 반격 간격: 당김 몇 번마다 한 번 — 가장 짧게 (Claude 제안)
-  counterMax: [12, 12, 12], // 반격 간격: 가장 길게 (Claude 제안)
+  counterMin: [6, 6, 6], // 반격 간격: 당김 몇 번마다 한 번 — 가장 짧게 (사용자 12/8: 8 → 6, 반격은 3막만)
+  counterMax: [10, 10, 10], // 반격 간격: 가장 길게 (사용자 12/8: 12 → 10)
   counterLead: 3, // 반격 예고 박 수 (예고 '⚠️ 반격!' → 이만큼 뒤 박에 다 같이, 원도 이만큼 줄어듦) (Claude 제안)
   voteSec: 8, // 막 사이 투표 시간(초, 사용자 12/7 — 5초는 짧아서) — 안 낸 사람은 룰렛에서 빠짐, 아무도 안 내면 돌아가기
   countIn: 4, // 시작 카운트 박 수 (3·2·1·시작!)
@@ -59,25 +59,28 @@ export const TUNE = {
   sizeDiceMax: 3, // 📏 팀 실력(판정 평균)으로 얻는 추가 행운 주사위 최대 개수 (기본 1개 + 최대 이만큼)
   sizeVis: 0.15, // 📏 철퍼덕·거치 물고기 화면 크기 변화 폭 (보통 1배 기준, 점수 s에 따라 살짝 조절)
   heat: 1, // 음악 기본 겹(혼자 낚시 '달아오름'): 1막 = 이 값, 막마다 +1, 최대 3. 0이면 1막 음악이 듬성해 박이 덜 들림(12/5 고침)
-  relay: [0.22, 0, 0.14], // 🌊 릴레이 패스('따·따·따!', 3단계): 1막·3막에서 1박 간격 3칸 순차 랠리 확률
-  relayBonus: 1.5, // 🌊 릴레이 패스 전원 성공 시 '!' 앞당김 보너스(당김 수, 12/7 밸런스 조정)
+  relay: [0.22, 0, 0.14], // 🌊 릴레이 패스('따·따·따!', 3단계): 1막·3막에서 릴레이가 나올 확률
+  relayLen: [6, 0, 8], // 🌊 릴레이 길이(원 수, 사용자 확정 12/8): 1박마다 세 칸 중 아무 칸(사장님 칸 포함, 방금 받은 칸만 빼고)으로 바통. 2막은 릴레이 없음
+  relayBonus: [1.5, 0.5, 0.5], // 🌊 릴레이 전원 성공 시 '!' 앞당김(당김 수, 12/7 · 사용자 12/8 2·3막 0.5)
   heave: [0, 0.2, 0.14], // 💪 다 같이 영차!(3단계): 2막·3막 공격형 동시 박자 확률 (놓쳐도 수심 후퇴 없음)
   heaveLead: 2, // 💪 다 같이 영차! 예고 박 수
-  heaveBonus: 1.5, // 💪 다 같이 영차! 전원 성공 시 '!' 앞당김 보너스(당김 수, 12/7 밸런스 조정)
+  heaveBonus: [1.5, 0.5, 0.5], // 💪 다 같이 영차! 전원 성공 시 '!' 앞당김(당김 수, 12/7 · 사용자 12/8 2·3막 0.5)
+  coopMiss: [0, 1, 1.5], // 🌊💪 릴레이·영차를 한 명이라도 놓치면 '!' 늦게(당김 수, 사용자 확정 12/8 — 1막은 벌칙 없음). 수심 후퇴는 없음
+  missLate: [0, 0.5, 0.5], // 🎯 보통 원(당김·꾹 — 꾹은 시작·끝 반씩) Miss마다 '!' 늦게(당김 수, 사용자 확정 12/8 — 1막은 벌칙 없음)
   cheer: 1, // ⚡ '!' 힘 보태기('우정의 끌어올리기', 3단계): 1 켬 / 0 끔
-  cpuCheer: 0.5, // 🤝 사장님이 둘·셋에 힘 보태기 거드는 확률 (12/7 밸런스 조정)
-  cheerSpikeMs: 85, // 🤝 우정 충전 시 아슬아슬한 Good을 Perfect로 구제하는 최대 폭(±ms, 12/7 밸런스 조정)
+  cpuCheer: [0.5, 0.25, 0.25], // 🤝 사장님이 둘·셋에 힘 보태기 거드는 확률 (12/7 · 사용자 12/8 2·3막 0.25)
+  cheerSpikeMs: [85, 65, 65], // 🤝 우정 충전 시 아슬아슬한 Good을 Perfect로 구제하는 최대 폭(±ms, 12/7 · 사용자 12/8 2·3막 65)
   cheerDice: 1, // 🤝 우정 충전 한 방 성공 시 추가 행운 주사위(초강력 우정은 ×2, 막당 최대 +3개)
 };
 
 // 막마다 다를 수 있는 값 (⚙️ 창에서 칸 3개)
-export const PER_ACT = ['burstMin', 'burstMax', 'burstHalf', 'fishBase', 'splatLen', 'jam', 'bpm', 'actSec', 'need', 'reel', 'reelLen', 'cool', 'counter', 'counterMin', 'counterMax', 'relay', 'heave', 'pullEvery', 'ringStart', 'shrink', 'spikeRingStart', 'spikeShrink', 'perfectMs', 'goodMs', 'spikeMs', 'spikeMin', 'spikeMax', 'cpuMiss'];
+export const PER_ACT = ['burstMin', 'burstMax', 'burstHalf', 'fishBase', 'splatLen', 'jam', 'bpm', 'actSec', 'need', 'reel', 'reelLen', 'cool', 'counter', 'counterMin', 'counterMax', 'relay', 'relayLen', 'relayBonus', 'heave', 'heaveBonus', 'coopMiss', 'missLate', 'cpuCheer', 'cheerSpikeMs', 'pullEvery', 'ringStart', 'shrink', 'spikeRingStart', 'spikeShrink', 'perfectMs', 'goodMs', 'spikeMs', 'spikeMin', 'spikeMax', 'cpuMiss'];
 
 // 주소 짧은 이름 → TUNE 이름 (긴 이름 ?actSec=60 도 됨)
 export const URL_KEYS = {
   bpm: 'bpm', burst: 'burstMax', bmin: 'burstMin', half: 'burstHalf', sec: 'actSec', need: 'need', vote: 'voteSec', pull: 'pullEvery', ring: 'ringStart', shrink: 'shrink', sring: 'spikeRingStart', sshrink: 'spikeShrink',
   p: 'perfectMs', g: 'goodMs', sp: 'spikeMs', bang: 'spikeMin', bangmax: 'spikeMax', rest: 'afterSpike', cpu: 'cpuMiss', len: 'reelLen', reel: 'reel', cool: 'cool', cpull: 'coolPulls', counter: 'counter', ctr: 'counterMin', ctrmax: 'counterMax', lead: 'counterLead', count: 'countIn', voice: 'voice', tut: 'tut', heat: 'heat', hype: 'hype', benv: 'beatEnv', jam: 'jam', fog: 'fogBeats', fogmin: 'fogMin', fogfrom: 'fogFrom', fogto: 'fogTo', ot: 'ot', ringy: 'ringY', earn: 'earn', ep: 'earnP', eg: 'earnG', em: 'earnM', tense: 'tense', cine: 'cine', bar: 'cineBar', splat: 'splatLen', photo: 'photo', fbase: 'fishBase', sdice: 'sizeDiceMax', svis: 'sizeVis',
-  relay: 'relay', rbon: 'relayBonus', heave: 'heave', hlead: 'heaveLead', hbon: 'heaveBonus', cheer: 'cheer', ccheer: 'cpuCheer', chms: 'cheerSpikeMs', cdice: 'cheerDice',
+  relay: 'relay', rlen: 'relayLen', rbon: 'relayBonus', cmiss: 'coopMiss', mlate: 'missLate', heave: 'heave', hlead: 'heaveLead', hbon: 'heaveBonus', cheer: 'cheer', ccheer: 'cpuCheer', chms: 'cheerSpikeMs', cdice: 'cheerDice',
 };
 
 // ⚙️ 창 설명 (이름 · 단위 · 바꿀 수 있는 범위)
@@ -109,10 +112,13 @@ export const TUNE_INFO = {
   counterMax: ['반격 간격 최대', '당김', 2, 60],
   counterLead: ['반격 예고 박', '박', 1, 4],
   relay: ['🌊 릴레이 패스 확률', '0~1', 0, 1],
+  relayLen: ['🌊 릴레이 길이', '원', 0, 12],
   relayBonus: ['🌊 릴레이 전원 성공 앞당김', '당김', 0, 8],
   heave: ['💪 다 같이 영차! 확률', '0~1', 0, 1],
   heaveLead: ['💪 다 같이 영차! 예고 박', '박', 1, 4],
   heaveBonus: ['💪 영차 전원 성공 앞당김', '당김', 0, 8],
+  coopMiss: ["🌊💪 릴레이·영차 놓치면 '!' 늦게", '당김', 0, 8],
+  missLate: ["🎯 보통 원 Miss마다 '!' 늦게", '당김', 0, 4],
   cheer: ["⚡ '!' 힘 보태기(우정 충전)", '1/0', 0, 1],
   cpuCheer: ['🤝 사장님 힘 보태기 확률', '0~1', 0, 1],
   cheerSpikeMs: ['🤝 우정 충전 한 방 구제 폭', '±ms', 30, 180],
