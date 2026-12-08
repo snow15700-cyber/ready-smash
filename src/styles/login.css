@@ -61,9 +61,6 @@ button.ghost:hover:not(:disabled) { color: var(--ink); background: var(--cream);
 .gx .howto { color: #fff; }
 .gx .howto ul { color: rgba(255,255,255,.85); }
 .gx .howto b { font-weight: 700; }
-.gx .swing-demo p { color: #fff; font-weight: 700; font-size: 18px; }
-.gx .mouse { font-size: 44px; color: #fff; }
-.gx .mouse .drag { color: var(--tt-red-glow); }
 .gx .dirs span { color: #fff; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2); font-weight: 700; }
 .gx .dirs small { color: rgba(255,255,255,.7); font-weight: 500; }
 .gx .upd-day h3 { color: #fff; font-weight: 700; }
