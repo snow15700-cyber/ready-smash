@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { addBox, std } from './arena-kit.js';
 import { buildCampus } from './campusMock.js';
 import { fillProps } from './campusModels.js';
-import { ARMS, BOARD, CAT_NOOK, DECK, FOUNTAIN, heightAt, KIM_SPOT, LIGHTHOUSES, MARKET, onPier, PARKING, PIER, SHOP_SPOTS, STAIRS, SPAWN, SPOTS, TABLE_SPOTS, toWorld } from './campusLayout.js';
+import { ARMS, BF_BOAT, BF_DOCK, SEA_Y, onBfDock, BOARD, CAT_NOOK, DECK, FOUNTAIN, heightAt, KIM_SPOT, LIGHTHOUSES, MARKET, onPier, PARKING, PIER, SHOP_SPOTS, STAIRS, SPAWN, SPOTS, TABLE_SPOTS, toWorld } from './campusLayout.js';
 import { DECK_TELE_Z } from './campusProps.js';
 import { GACHA_OUT, SHOP_D } from './campusShops.js';
 
@@ -51,6 +51,7 @@ export const PLAZA = {
   onPier, // 낚시 판 위인지 (4단계 ②: '🎣 낚시하기' 버튼)
   // 돌계단 2개 — 데크 서쪽·동쪽 (plaza.js planWalk: 광장 ↔ 낚시 판은 가까운 계단의 입구 top · 계단 아래 bottom을 지나감)
   stairs: STAIRS.map((S) => ({ ...S, top: [(S.x0 + S.x1) / 2, S.z0 - 0.7], bottom: [(S.x0 + S.x1) / 2, S.z1 + 0.5] })),
+  gates: [{ in: (x, z) => onBfDock(x, z, 0.3) && x < PIER.x0 - 0.3, door: [PIER.x0 - 0.6, 43] }], // 🐋 대어잡이 부두 ↔ 선착장 (건너는 판 입구)
   spawn: SPAWN, // 처음 서는 곳 (분수 남쪽, 북쪽 가게를 바라봄). 가게 문까지 약 13m(걸어서 3초)
   shops: SHOPS,
   tables: TABLES,
@@ -74,7 +75,8 @@ export const PLAZA = {
     // 낚시터(12장): 서쪽 계단 너머(광장 끝 너머 + 판 서쪽 바다) · 데크 바다 쪽 난간(판으로 떨어지지 않게) · 두 계단의 데크 쪽 옆(판에서 계단 옆구리로 못 오르게). 데크 양옆 풀밭 → 계단 → 판은 걸어감
     flat(-40, STAIRS[0].x0, 38.4, PIER.z0), flat(STAIRS[0].x1, STAIRS[1].x0, DECK.z1 - 0.2, DECK.z1 + 0.2), // 서쪽 절벽 끝(풀밭은 걸어 다님, 12/1) · 데크 난간
     // 'ㄷ자' 선착장 (14장 1b): 동쪽 계단 옆 절벽 끝(풀밭은 걸어 다님, 12/1) · 판 서쪽·동쪽 바다 · 팔 사이 항구 · 두 계단의 바깥 옆구리 · 등대 · 횟집 · 칠판 · 고양이 쉼터 상자
-    flat(STAIRS[1].x1, 40, 38.4, PIER.z0), flat(-40, PIER.x0, PIER.z0, 70), flat(PIER.x1, 40, PIER.z0, 70), flat(ARMS[0].x1, ARMS[1].x0, PIER.z1, 70),
+    flat(STAIRS[1].x1, 40, 38.4, PIER.z0), flat(-40, PIER.x0, PIER.z0, BF_DOCK[0].z0), flat(-40, BF_DOCK[1].x0, BF_DOCK[0].z0, 70), flat(BF_DOCK[1].x1, PIER.x0, BF_DOCK[0].z1, 70), flat(BF_DOCK[1].x0, BF_DOCK[1].x1, BF_DOCK[1].z1, 70), // 판 서쪽 바다 — 🐋 대어잡이 부두(건너는 판·부두)만 빼고
+    flat(PIER.x1, 40, PIER.z0, 70), flat(ARMS[0].x1, ARMS[1].x0, PIER.z1, 70), // 판 동쪽 바다 · 팔 사이 항구 (12/7 고침 — 한 줄에 주석으로 묻혀 꺼져 있어서 바다 위를 걸었음)
     flat(ARMS[0].x1 - 0.3, ARMS[0].x1, ARMS[0].z0 + 0.05, 70), flat(ARMS[1].x0, ARMS[1].x0 + 0.3, ARMS[1].z0 + 0.05, 70), // 팔 안쪽 울타리 (11/28)
     flat(STAIRS[0].x0 - 0.2, STAIRS[0].x0, PIER.z0, STAIRS[0].z1 - 0.3), flat(STAIRS[1].x1, STAIRS[1].x1 + 0.2, PIER.z0, STAIRS[1].z1 - 0.3),
     ...LIGHTHOUSES.map((L) => ({ x: L.x, z: L.z, r: L.r })),
@@ -109,6 +111,7 @@ export const PLAZA = {
     { id: 'fountain', x: FOUNTAIN[0], z: FOUNTAIN[1], yaw: 0, box: [-3.62, 3.62, -3.62, 3.62, 1.05], round: [3.62, 1.05] }, // ⛲ 동전 던지기 — 1층 돌 테두리(반지름 3.62·높이 ~1m)만 눌림(11/29) (10장 ④, src/games/props/sights.js)
     ...[-3, 3].map((dx) => ({ id: 'scope', x: SPOTS.deck.x + dx, z: SPOTS.deck.z + DECK_TELE_Z(DECK.z1 - DECK.z0), y: DECK.h, yaw: 0, box: [-0.35, 0.35, -0.45, 0.4, 1.6] })), // 🔭 망원경 2개
     { id: 'market', x: MARKET.x, z: MARKET.z, y: PIER.y, yaw: 0, box: [-MARKET.w / 2, MARKET.w / 2, -MARKET.d / 2, MARKET.d / 2 + 0.6, 4.3], door: MARKET.door }, // 🍣 횟집 (지붕 초밥을 눌러도) (낚시 14장 1b) — 문 앞으로 걸어가 횟집 창
+    { id: 'bfboat', x: BF_BOAT.x, z: BF_BOAT.z, y: SEA_Y, yaw: BF_BOAT.yaw, box: [-5.7, 5.7, -1.8, 1.8, 7] }, // 🐋 대어잡이 배 → 부두로 걸어가 배에 타기 (src/games/bigfish/plazaCrew.js)
     { id: 'market', x: BOARD.x, z: BOARD.z, y: PIER.y, yaw: 0, box: [-BOARD.w / 2, BOARD.w / 2, -0.3, 0.3, 2.1], door: MARKET.door }, // 📈 시세 칠판도 같은 창
   ],
   // 김제빵이 뛰어나오는 곳 (빵집 문 앞) — plazaKim.js

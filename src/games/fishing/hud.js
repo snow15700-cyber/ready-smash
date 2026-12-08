@@ -9,6 +9,7 @@ import { CATCH, GENRE_LABEL, PADDLE_DUP_PIECES, castDist, ineName, landingPoint 
 import { seaHeight } from './world.js';
 import { stars } from './market.js';
 import { SEA_Y } from '../../campusLayout.js';
+import { drawBaseRing, drawBurst, drawHoldBand, drawNoteRing, glass, heatColor, mix, outText, rr } from './ring.js';
 
 const JUA = (px) => `${Math.round(px)}px Jua, 'Pretendard Variable', sans-serif`;
 const UI = (w, px) => `${w} ${Math.round(px)}px 'Pretendard Variable', system-ui, sans-serif`;
@@ -31,7 +32,7 @@ export function drawHud(g, W, H, { S, TUNE, camera, zoomCam, zoom, caught }) {
     if (rect) return { x: rect.x + (v.x + 1) / 2 * rect.s, y: rect.y + (1 - v.y) / 2 * rect.s, ok: v.z < 1 };
     return { x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H, ok: v.z < 1 };
   };
-  const out = (txt, x, y, px, col, lw = 6) => { g.font = JUA(px); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = lw; g.strokeStyle = 'rgba(10,25,45,.75)'; g.strokeText(txt, x, y); g.fillStyle = col; g.fillText(txt, x, y); };
+  const out = (txt, x, y, px, col, lw = 6) => outText(g, txt, x, y, px, col, lw);
 
   // 기포 표시 (모두가 보는 곳) + 남은 시간
   for (const b of ['ready', 'cast', 'wait'].includes(S.mode) ? S.bubbles : []) {
@@ -165,10 +166,7 @@ export function drawHud(g, W, H, { S, TUNE, camera, zoomCam, zoom, caught }) {
         g.fillStyle = gr; g.beginPath(); g.arc(b.x, b.y, pr * 2, 0, 7); g.fill();
       }
       if (R.heatFlash > 0) { const k = 1 - R.heatFlash; g.globalAlpha = R.heatFlash; g.lineWidth = 6 * u; g.strokeStyle = `rgb(${hc})`; g.beginPath(); g.arc(b.x, b.y, pr * (1 + k * 2.2), 0, 7); g.stroke(); g.globalAlpha = 1; } // 한 겹 오를 때 빛 고리
-      g.fillStyle = 'rgba(15,25,50,.35)'; g.beginPath(); g.arc(b.x, b.y, pr, 0, 7); g.fill();
-      g.lineWidth = 6 * u; g.strokeStyle = 'rgba(10,25,45,.55)'; g.beginPath(); g.arc(b.x, b.y, pr, 0, 7); g.stroke();
-      g.lineWidth = 3.5 * u; g.strokeStyle = hv > 0.5 ? `rgb(${mix('255,255,255', hc, Math.min(1, (hv - 0.5) / 2) * 0.6)})` : '#ffffff'; g.beginPath(); g.arc(b.x, b.y, pr, 0, 7); g.stroke();
-      g.fillStyle = `rgba(255,255,255,${0.25 + R.pulse * 0.5})`; g.beginPath(); g.arc(b.x, b.y, 7 * u, 0, 7); g.fill();
+      drawBaseRing(g, b.x, b.y, pr, u, { rim: hv > 0.5 ? `rgb(${mix('255,255,255', hc, Math.min(1, (hv - 0.5) / 2) * 0.6)})` : '#ffffff', pulse: R.pulse });
       // 줄어드는 원 (다가오는 노트들) — 시간은 리듬 시계(R.rt). 마지막 큰 노트는 굵은 금색, 3박 동안 천천히
       const rt = R.rt ?? 0;
       for (const n of R.notes) {
@@ -178,26 +176,14 @@ export function drawHud(g, W, H, { S, TUNE, camera, zoomCam, zoom, caught }) {
           const held = R.hold === n, rad = (k) => br * (1 + clamp(k, 0, 1.15) * 2.4);
           const rIn = held || n.res ? br : rad(kH), rOut = rad(kT);
           g.globalAlpha = clamp((1 - kH) * 3, 0, 1);
-          g.fillStyle = held ? 'rgba(217,194,255,.42)' : 'rgba(217,194,255,.2)';
-          g.beginPath(); g.arc(b.x, b.y, rOut, 0, Math.PI * 2); g.moveTo(b.x + rIn, b.y); g.arc(b.x, b.y, rIn, Math.PI * 2, 0, true); g.fill(); // 2π로 딱 한 바퀴 (7을 쓰면 안쪽 구멍이 오른쪽 아래에서 덜 뚫림)
-          if (kT <= 1.15) {
-            g.setLineDash([10 * u, 7 * u]);
-            g.lineWidth = 7 * u; g.strokeStyle = 'rgba(10,25,45,.45)'; g.beginPath(); g.arc(b.x, b.y, rOut, 0, 7); g.stroke();
-            g.lineWidth = 4 * u; g.strokeStyle = '#d9c2ff'; g.beginPath(); g.arc(b.x, b.y, rOut, 0, 7); g.stroke();
-            g.setLineDash([]);
-          }
-          if (held) out('꾹~', b.x, b.y, 22 * u, '#fff', 4);
+          drawHoldBand(g, b.x, b.y, rIn, rOut, u, { held, tail: kT <= 1.15 }); // ring.js (대어잡이 2막과 같이 씀)
           g.globalAlpha = 1;
         }
         if (n.res) continue;
         const k = (n.t - rt) / n.appr; // 1 → 0
         if (k > 1 || k < -0.3) continue;
         const r = br * (1 + Math.max(0, k) * (n.fin ? 3.2 : 2.4));
-        g.globalAlpha = clamp((1 - k) * 3, 0, 1);
-        g.lineWidth = (n.fin ? 12 : 7) * u; g.strokeStyle = 'rgba(10,25,45,.5)'; g.beginPath(); g.arc(b.x, b.y, r, 0, 7); g.stroke();
-        g.lineWidth = (n.fin ? 8 : 4) * u; g.strokeStyle = n.fin ? '#ffd23a' : RING_COLOR[R.song.grade]; g.beginPath(); g.arc(b.x, b.y, r, 0, 7); g.stroke();
-        if (n.fin) { g.fillStyle = 'rgba(255,210,58,.12)'; g.beginPath(); g.arc(b.x, b.y, r, 0, 7); g.fill(); }
-        g.globalAlpha = 1;
+        drawNoteRing(g, b.x, b.y, r, u, n.fin ? '#ffd23a' : RING_COLOR[R.song.grade], { big: n.fin, alpha: clamp((1 - k) * 3, 0, 1) });
       }
       // 판정 글자 (맞춘 노트)
       for (const n of R.notes) {
@@ -212,16 +198,7 @@ export function drawHud(g, W, H, { S, TUNE, camera, zoomCam, zoom, caught }) {
         g.globalAlpha = 1;
       }
       // Perfect: 원이 터지며 불꽃
-      if (R.burst && R.burst.p) {
-        const k = R.burst.t / 0.5, n = R.burst.big ? 24 : 14;
-        g.globalAlpha = 1 - k;
-        for (let i = 0; i < n; i++) {
-          const ang = (i / n) * Math.PI * 2 + i * 0.37, d = br * (1.1 + k * (R.burst.big ? 3 : 1.8));
-          g.strokeStyle = i % 2 ? '#ffd23a' : '#ffffff'; g.lineWidth = 3 * u;
-          g.beginPath(); g.moveTo(b.x + Math.cos(ang) * d, b.y + Math.sin(ang) * d); g.lineTo(b.x + Math.cos(ang) * (d + 12 * u), b.y + Math.sin(ang) * (d + 12 * u)); g.stroke();
-        }
-        g.globalAlpha = 1;
-      }
+      if (R.burst && R.burst.p) drawBurst(g, b.x, b.y, br, u, R.burst.t / 0.5, R.burst.big);
     }
   }
 
@@ -392,11 +369,3 @@ function drawSwap(g, W, H, R, cw, ch, pop) {
 }
 
 // 색 달아오름 색: 겹 0~3 → 주황(1) · 분홍(2) · 금색(3) 사이를 부드럽게. 'r,g,b' 글자로 돌려줌
-const HEAT_COLS = ['255,150,40', '255,150,40', '255,80,150', '255,215,70'];
-function mix(a, b, k) { const A = a.split(',').map(Number), B = b.split(',').map(Number); return A.map((x, i) => Math.round(x + (B[i] - x) * k)).join(','); }
-function heatColor(v) { const i = Math.min(2, Math.floor(v)), k = Math.min(1, v - i); return mix(HEAT_COLS[i], HEAT_COLS[i + 1], k); }
-function rr(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, Math.max(0, h), r); }
-function glass(g, x, y, w, h, r) {
-  g.fillStyle = 'rgba(15,25,50,.58)'; g.strokeStyle = 'rgba(255,255,255,.2)'; g.lineWidth = 1;
-  rr(g, x, y, w, h, r); g.fill(); g.stroke();
-}

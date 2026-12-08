@@ -1429,3 +1429,66 @@ export function makeHat(id, char) {
   const update = typeof r === 'function' ? r : r?.update || null;
   return { group, update, react: r?.react || null, hideFace: HIDE_FACE.has(id) };
 }
+
+/* ═════════════ 🐋 대어잡이 횟집 사장님(CPU) 전용 — 상점 목록(HATS)엔 없음 (bigfish.md 2d) ═════════════ */
+// A: 꼬아 묶은 하치마키(흰·남색 꽈배기) + 앞 옆 매듭
+BUILD.boss_hachi = (g) => {
+  const b = grp(g); b.rotation.x = 0.4;
+  const tex = canvasTex(512, 64, (c, w, h) => {
+    c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#24305a';
+    for (let x = -64; x < w + 64; x += 32) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 16, 0); c.lineTo(x + 48, h); c.lineTo(x + 32, h); c.fill(); }
+  });
+  tex.wrapS = THREE.RepeatWrapping; tex.repeat.set(6, 1);
+  const y = 0.045, r = Math.sqrt(HR * HR - y * y) + 0.012;
+  const ring = mesh(new THREE.TorusGeometry(r, 0.017, 10, 64), lam('#ffffff', { map: tex }), 0, y, 0, b);
+  ring.rotation.x = Math.PI / 2;
+  // 매듭 (앞에서 오른쪽으로 비껴) + 위로 뻗은 끝 두 가닥
+  const a = -Math.PI / 2 + 0.75, kx = Math.cos(a) * r, kz = Math.sin(a) * r;
+  const cloth = lam('#ffffff', { map: tex });
+  mesh(new THREE.SphereGeometry(0.026, 12, 10), cloth, kx, y, kz, b).scale.set(1.1, 0.9, 0.9);
+  for (const d of [-1, 1]) {
+    const tail = mesh(new THREE.CapsuleGeometry(0.012, 0.06, 4, 8), cloth, kx + d * 0.022, y + 0.04, kz - 0.005, b);
+    tail.rotation.z = -d * 0.7;
+  }
+};
+// B: 흰 수건 머리띠(파란 줄) — 앞에서 묶어 끝이 토끼 귀처럼 쫑긋
+BUILD.boss_towel = (g) => {
+  const b = grp(g); b.rotation.x = 0.4;
+  const tex = canvasTex(1024, 64, (c, w, h) => {
+    c.fillStyle = '#fbfaf6'; c.fillRect(0, 0, w, h);
+    grain(c, w, h, 2500, 0.1, 5);
+    c.fillStyle = '#3d7fd6'; c.fillRect(0, 6, w, 5); c.fillRect(0, h - 11, w, 5);
+  });
+  mesh(bandGeo(0.012, 0.08, 0.009), lam('#ffffff', { map: tex, side: THREE.DoubleSide }), 0, 0, 0, b);
+  const y = 0.05, r = Math.sqrt(HR * HR - y * y) + 0.014;
+  const cloth = lam('#fbfaf6');
+  mesh(new THREE.SphereGeometry(0.024, 12, 10), cloth, 0, y + 0.01, -r, b).scale.set(1.2, 0.9, 0.8);
+  for (const d of [-1, 1]) {
+    const ear = mesh(new THREE.SphereGeometry(0.03, 12, 10), cloth, d * 0.035, y + 0.055, -r + 0.004, b);
+    ear.scale.set(0.55, 1.25, 0.35); ear.rotation.z = -d * 0.55;
+  }
+};
+// C: 남색 두건(흰 물결 무늬) — 뒤에서 묶고 끝 두 가닥
+BUILD.boss_bandana = (g) => {
+  const b = grp(g); b.rotation.x = 0.42;
+  const tex = canvasTex(1024, 256, (c, w, h) => {
+    c.fillStyle = '#24305a'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = 5;
+    for (let y = 30; y < h; y += 56) for (let x = 0; x < w; x += 64) { c.beginPath(); c.arc(x + 32, y, 22, Math.PI, 0); c.stroke(); }
+  });
+  const cover = mesh(capGeo(0.174, Math.PI * 0.46), lam('#ffffff', { map: tex }), 0, 0, 0.004, b);
+  cover.scale.set(1.02, 0.98, 1.02);
+  const cloth = lam('#24305a', { side: THREE.DoubleSide });
+  const ky = 0.02, kz = Math.sqrt(HR * HR - ky * ky) + 0.014;
+  mesh(new THREE.SphereGeometry(0.022, 12, 10), cloth, 0, ky, kz, b).scale.set(1.2, 0.9, 0.8);
+  const tails = [];
+  for (const d of [-1, 1]) {
+    const tail = grp(b, d * 0.01, ky, kz + 0.004);
+    const geo = new THREE.PlaneGeometry(0.04, 0.13, 1, 6); geo.translate(0, -0.065, 0);
+    mesh(geo, cloth, 0, 0, 0, tail);
+    tail.rotation.set(0.3, 0, d * 0.35);
+    tails.push(tail);
+  }
+  return (t) => { tails.forEach((tl, i) => { tl.rotation.x = 0.35 + Math.sin(t * 4 + i) * 0.1; }); };
+};

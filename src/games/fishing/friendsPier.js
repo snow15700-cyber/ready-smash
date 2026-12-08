@@ -10,7 +10,7 @@ import { bakeFriend } from './friendBake.js';
 const FACE = { ballad: Math.PI / 2, jazz: Math.PI, rock: -Math.PI / 2 }; // 모형 앞(+z)을 선착장 쪽으로
 // [id, 장르, x, z, 크기, 'float'(물결 따라) | 'rock'(바위 위, 높이) | 'sand'(모래섬 위, 높이) | 'boat'(항구 배 위, 배 기준 자리)]
 const SPOTS = [
-  ['swans', 'ballad', -16, 46.5, 2.6, 'float'],
+  ['swans', 'ballad', -16, 48.5, 2.6, 'float'], // 12/6: 🐋 대어잡이 방파제 테트라포드와 안 겹치게 2m 남쪽으로
   ['lanterns', 'ballad', -11.5, 53.5, 2.4, 'float'],
   ['lanterns', 'ballad', -23, 55, 2.6, 'float'],
   ['seal', 'jazz', 17.5, 64, 2.6, 'rock', 1.1],

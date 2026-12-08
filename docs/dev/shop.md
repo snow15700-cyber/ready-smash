@@ -32,6 +32,7 @@
 - `char.setOutfit`(흰 몸통 숨김), 효과는 매 프레임 `tickOutfit`. 반사 그림 `envCube('studio'|'steel'|'disco')`(공용). LatheGeometry 점은 아래→위(겉면이 밖).
 - **병아리**: 사용자 참고 그림대로(만화 음영 `TOON` + 테두리), **흰 머리를 숨기고 병아리 한 마리**(`HIDE_HEAD`), 머리 아이템은 병아리 위에 그대로 얹음(`HAT_AT`·`hatHide`).
 - 시안 `outfits.html?id=cape&yaw=3.6&t=2&op=0.38`.
+- **업적 보상 옷(뽑기·구매 X, 12/5)**: 🐋 대어잡이 사장님 옷 3벌 + 머리 3개(`items.js BOSS_SETS` — `sale: false` + `ach`, `outfits.js`/`hats.js` 맨 아래 `boss_*`). 옷장엔 보이고 사기 단추 대신 '🏆 업적 「…」 보상'. 업적을 깨면 받음(SQL 70 `pingpong_ach_items`, `bigfish.md` 2d).
 
 ## 5. 머리 · 얼굴
 - **머리와 얼굴은 따로 칸**(같이 입기 가능), 기본 얼굴 = 얼굴 없음. **얼굴은 얼굴에 직접 그리는 것만**(눈·표정·볼·콧수염 — 안경 같은 물건 X).

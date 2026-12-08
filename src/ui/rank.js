@@ -1,7 +1,8 @@
 import { ic } from '../icons.js';
-import { account, commuteBoard, fishDex, fishDexImport, getFishRank, getRanking } from '../account.js';
+import { account, bfFame, commuteBoard, fishDex, fishDexImport, getFishRank, getRanking } from '../account.js';
 import { CM_COURSES, CM_COURSE_NAME } from '../games/commute/rules.js';
 import { CATCH } from '../games/fishing/rules.js';
+import { BIG_FISH, bfTierOfCm, fameDate, fameNames } from '../games/bigfish/fish.js';
 import { playUI } from '../audio.js';
 import { closeWindow, show } from './screen.js';
 import { $, esc, tpill } from './state.js';
@@ -13,6 +14,8 @@ const RANK = {
   // 낚시 월척 (28_fishing.sql): 사람마다 가장 큰 한 마리. 이번 주(월요일마다 새로) / 역대 (사용자 확정 11/25)
   fish: { desc: '', unit: 'cm', empty: '아직 낚은 사람이 없어요. 바다 선착장에서 첫 월척을!', join: '바다 선착장에서 낚시해 보세요!' },
   // 🚗 09시까지 출근하세요 (54_commute_rank.sql, commute.md 6장 2-4): 코스마다 👑 명예의 전당(60초 클리어 · 무한모드 기록 순) / 😭 아깝게 놓친 TOP 10
+  // 🐋 다 같이 대어잡이 📏 크기 명예의 전당 (74_bigfish_fame.sql, bigfish.md 8-6): 들고 돌아온 물고기 한 마리 = 한 칸, 같이 탄 사람 이름 모두
+  bf: { desc: '🐋 다 같이 대어잡이 — 선착장에 들고 돌아온 물고기 크기 순', unit: 'cm', empty: '아직 들고 돌아온 물고기가 없어요. 첫 번째 이름을 올려 보세요!', join: '친구와 배를 타고 들고 돌아와 보세요!' },
   cm: { desc: '', unit: '초', empty: '아직 기록이 없어요. 광장 🚗 주차장에서 첫 기록을!', join: '광장 🚗 주차장에서 달려 보세요!' },
 };
 let cmCourse = 'morning', cmKind = 'fame';
@@ -31,12 +34,22 @@ async function cmRows() {
   const mine = cmKind === 'fame' ? rows.find((r) => r.me) : b.me_top && { rank: b.me_top.rank, value: one(b.me_top.secs) };
   return { rows, mine };
 }
+async function bfRows() {
+  const f = await bfFame();
+  if (!f) return null;
+  const rows = f.rows.map((r) => {
+    const tier = bfTierOfCm(r.act - 1, r.cm);
+    return { rank: r.rank, nick: r.names[0] || '?', who: fameNames(r, esc), me: r.me, value: r.cm,
+      sub: `<small>${BIG_FISH[r.act - 1]?.title || '🐟'}${tier ? ` ${tier.icon}${tier.label}` : ''} · ${r.act}막 · ${fameDate(r.at)}</small>` };
+  });
+  return { rows, mine: f.me && { rank: f.me.rank, value: f.me.cm } };
+}
 let fishKind = 'week';
 let rankKind = 'wins';
 let rankReq = 0;
 async function showRank(kind = rankKind) {
   rankKind = kind;
-  for (const k of ['wins', 'rally', 'fish', 'cm']) $(`rank-tab-${k}`).classList.toggle('on', k === kind);
+  for (const k of ['wins', 'rally', 'fish', 'cm', 'bf']) $(`rank-tab-${k}`).classList.toggle('on', k === kind);
   $('rank-desc').textContent = RANK[kind].desc;
   if (kind === 'fish') { // 이번 주 / 역대 고르기
     $('rank-desc').innerHTML = ['week', 'all'].map((k) => `<button class="rank-sub${k === fishKind ? ' on' : ''}" data-fk="${k}">${k === 'week' ? '이번 주 월척 (월요일마다 새로)' : '역대 월척'}</button>`).join(' ')
@@ -53,17 +66,17 @@ async function showRank(kind = rankKind) {
   list.innerHTML = '<li class="msg-row">불러오는 중…</li>';
   show('rank');
   const req = ++rankReq;
-  const cm = kind === 'cm' ? await cmRows() : null;
-  const rows = kind === 'cm' ? cm?.rows : kind === 'fish' ? await getFishRank(fishKind) : await getRanking(kind);
+  const cm = kind === 'cm' ? await cmRows() : kind === 'bf' ? await bfRows() : null; // 서버가 내 줄을 알려 주는 것(09시·대어)
+  const rows = kind === 'cm' || kind === 'bf' ? cm?.rows : kind === 'fish' ? await getFishRank(fishKind) : await getRanking(kind);
   if (req !== rankReq) return; // 그 사이 탭을 바꿨으면 버림
   if (!rows) { list.innerHTML = '<li class="msg-row">랭킹을 불러오지 못했어요 (인터넷 연결 확인)</li>'; return; }
   const myNick = account.loggedIn ? account.nick : null;
-  const isMe = (r) => (kind === 'cm' ? !!r.me : r.nick === myNick); // 09시는 서버가 알려 줌 (옛 줄은 닉네임이 같아도 내 것이 아님)
+  const isMe = (r) => (kind === 'cm' || kind === 'bf' ? !!r.me : r.nick === myNick); // 09시는 서버가 알려 줌 (옛 줄은 닉네임이 같아도 내 것이 아님)
   const who = (r) => r.who ?? esc(r.nick);
   const unit = RANK[kind].unit;
   const MEDAL = ['', '<i class="mdl m1">1</i>', '<i class="mdl m2">2</i>', '<i class="mdl m3">3</i>']; // 금·은·동 동그라미 (새 디자인: 이모지 대신)
   const av = (nick) => `<em class="av">${esc([...nick][0] || '?')}</em>`;
-  const sub = (r) => (kind === 'cm' ? r.sub : kind === 'wins' ? `<small>1v1 ${r.w1}승 · 2v2 ${r.w2}승</small>` : kind === 'fish' ? `<small>${CATCH[r.fish]?.emoji || '🐟'} ${esc(CATCH[r.fish]?.name || '')}${r.x != null ? ` · 보통의 ${+r.x}배` : ''}</small>` : '');
+  const sub = (r) => (kind === 'cm' || kind === 'bf' ? r.sub : kind === 'wins' ? `<small>1v1 ${r.w1}승 · 2v2 ${r.w2}승</small>` : kind === 'fish' ? `<small>${CATCH[r.fish]?.emoji || '🐟'} ${esc(CATCH[r.fish]?.name || '')}${r.x != null ? ` · 보통의 ${+r.x}배` : ''}</small>` : '');
 
   // 1~3등: 시상대 (가운데 1등, 왼쪽 2등, 오른쪽 3등). 비어 있으면 '?' 자리
   const top = rows.slice(0, 3);
@@ -88,7 +101,7 @@ async function showRank(kind = rankKind) {
   if (myRow) list.scrollTop = Math.max(0, myRow.offsetTop - list.clientHeight / 2 + myRow.offsetHeight / 2);
 
   // 맨 아래: 내 순위
-  const mine = kind === 'cm' ? account.loggedIn && cm.mine : myNick && rows.find((r) => r.nick === myNick);
+  const mine = kind === 'cm' || kind === 'bf' ? account.loggedIn && cm.mine : myNick && rows.find((r) => r.nick === myNick);
   if (!account.loggedIn) meBar.innerHTML = `${ic('user')} 로그인하면 랭킹에 이름을 올릴 수 있어요`;
   else if (mine) meBar.innerHTML = `<span>내 순위</span><b>${mine.rank}위</b><span class="val">${mine.value}${unit}</span>`;
   else meBar.innerHTML = `<span>아직 순위에 없어요</span><span class="hint">${RANK[kind].join}</span>`;
@@ -98,6 +111,7 @@ $('rank-tab-wins').addEventListener('click', () => { playUI('click'); showRank('
 $('rank-tab-rally').addEventListener('click', () => { playUI('click'); showRank('rally'); });
 $('rank-tab-fish').addEventListener('click', () => { playUI('click'); showRank('fish'); });
 $('rank-tab-cm').addEventListener('click', () => { playUI('click'); showRank('cm'); });
+$('rank-tab-bf').addEventListener('click', () => { playUI('click'); showRank('bf'); });
 $('rank-desc').addEventListener('click', (e) => {
   if (e.target.closest('[data-dex]')) { playUI('click'); openFishDex(); return; }
   const c = e.target.closest('[data-cc],[data-ck]');

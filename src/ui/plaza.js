@@ -717,6 +717,8 @@ export function plazaFrame(now) {
     }
   }
   if (!shown) { for (const a of addons()) a.hidden?.(); bubbleStop(); if (!arenaPreview()) view.setInput(true); return false; }
+  // 대기화면(curScreen '') 중 자동 로그인이 끝나면 내 꾸미기 모습을 미리 입혀 굽기(bakeChar)까지 끝내 둔다
+  if (curScreen === '' && account.loggedIn && !pz.authedPut) { pz.authedPut = true; view.put(myFig()); }
   if (!bubbleArena()) for (const side of world.team) for (const c of side) c.group.visible = false; // 랠리하는 로비 캐릭터는 숨김
   // 걷는 중: 한 구간이 끝나면 다음 구간, 다 왔으면 도착해서 할 일 (가게 열기·혼자 하기)
   const nowMs = Date.now();
@@ -759,18 +761,22 @@ Object.assign(plazaApi, {
   // 🔀 랜덤 매칭 (ui/randomMatch.js)
   tables: () => Array.from({ length: NT }, (_, t) => tableState(t)), connected: () => !!pz.link, busy: () => !!room || !!game, unseat,
   stepOff, // 🔀 다시 랜덤 등: 탁구대에서 내려와 2.5m 옆으로
-  place: rmPlace, inGame: () => !!room?.inGame, after: () => !!pz.after, resetCam: () => view.resetCam(true), table: tableState, renderTables: () => renderTables(true),
+  place: rmPlace, jump: rmJump, pulled: () => (pulled && performance.now() - pulled.t < 1500 ? pulled.msg : null), inGame: () => !!room?.inGame, after: () => !!pz.after, resetCam: () => view.resetCam(true), table: tableState, renderTables: () => renderTables(true),
   // 🔀 탁구대에서 모으기가 끝나면 서 있던 사람은 바로 준비 완료 (다 모이면 바로 시작)
   isReady: () => !!pz.rdy,
   setReady: () => { if (!pz.seat || room || pz.rdy) return; pz.rdy = true; pz.lastAct = Date.now(); view.put(myFig()); sendInfo(); renderTables(true); },
 });
 // 🔀 랜덤 매칭 GO: 예약된 자리로 순간이동 + 준비 완료 (하던 낚시·09시·창은 닫힘 — 낚시는 자리가 생기면 저절로 멈춤, ui/fishing.js)
-function rmPlace(seat) {
+function rmPrep() {
   if (room || game || curScreen === 'login') return false;
   if (document.body.classList.contains('cover-on')) postMessage({ smash: 'until09-back', why: 'rm' }, location.origin); // 09시 덮개 닫기 (games/commute/plazaCommute.js)
   if (curScreen === 'dress' || curScreen === 'rank') closeWindow();
   if (bubbleSeated()) setSeated(false);
   $('pz-pop').classList.add('hidden'); $('pz-invite').classList.add('hidden'); closePhrases();
+  return true;
+}
+function rmPlace(seat) {
+  if (!rmPrep()) return false;
   const [x, z] = PLAZA.tables[seat.t].seats[seat.s];
   pz.seat = { t: seat.t, s: seat.s, at: seat.at };
   pz.rdy = true; pz.after = null; pz.readyAt = 0; pz.lastAct = Date.now(); pz.face = null;
@@ -780,6 +786,19 @@ function rmPlace(seat) {
   view.put(myFig());
   sendInfo();
   renderTables(true);
+  return true;
+}
+// 🔀 랜덤 매칭 GO로 탁구대가 아닌 곳(🐋 대어잡이 배 옆 부두)으로 순간이동 — 낚시는 pulled()를 보고 멈춤 (ui/fishing.js)
+let pulled = null;
+function rmJump([x, z], msg = '') {
+  if (!rmPrep()) return false;
+  if (pz.seat) unseat();
+  pz.lastAct = Date.now(); pz.face = null; pz.route = []; pz.pending = null;
+  pz.myW = { from: [x, z], to: [x, z], t: Date.now() };
+  pulled = { msg, t: performance.now() };
+  view.resetCam();
+  view.put(myFig());
+  sendInfo();
   return true;
 }
 

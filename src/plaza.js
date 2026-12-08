@@ -124,6 +124,11 @@ export function planWalk(from, to) {
     }
     if (!fromSt && endSt) { const g = low(from) ? endSt.bottom : endSt.top; return [...planWalk(from, g), end]; }
   }
+  // 문 하나로만 이어진 곳(🐋 대어잡이 부두 등, PLAZA.gates): 안 ↔ 밖은 그 문을 지나감 (모서리 2개로 못 찾는 길)
+  for (const G of P.gates || []) {
+    const a = G.in(from[0], from[1]), b = G.in(end[0], end[1]);
+    if (a !== b && !inside(end) && dist2(from, G.door) > 0.01 && dist2(end, G.door) > 0.01) return [...planWalk(from, G.door), ...planWalk(G.door, end)];
+  }
   if (clear(from, end)) return [end];
   const pad = 0.62; // 모서리에서 조금 떨어져서 (clipWalk 여유 0.35보다 넉넉히)
   const corners = [];
@@ -670,6 +675,7 @@ export function createPlazaView(world, handlers) {
     setFocus(f, instant = false) {
       if (!f) { focus.want = null; return; }
       focus.rate = f.rate || 5; // 목표가 바뀔 때 따라가는 빠르기
+      focus.dur = f.dur || FOCUS_DUR; // 3인칭으로 돌아갈 때 걸리는 시간(초)
       focus.to.pos.set(...f.pos); focus.to.look.set(...f.look);
       if (instant || (!focus.want && focus.p <= 0)) { focus.cur.pos.copy(focus.to.pos); focus.cur.look.copy(focus.to.look); }
       if (instant) focus.p = 1;
@@ -819,7 +825,7 @@ export function createPlazaView(world, handlers) {
       cam.init = true;
       if (camOff) return;
       // 창을 여닫을 때: 3인칭 카메라 ↔ 그 창의 카메라 자리 (부드럽게 출발·도착)
-      focus.p = Math.min(1, Math.max(0, focus.p + (focus.want ? dt : -dt) / FOCUS_DUR));
+      focus.p = Math.min(1, Math.max(0, focus.p + (focus.want ? dt : -dt) / (focus.dur || FOCUS_DUR)));
       const fk = focus.p * focus.p * (3 - 2 * focus.p);
       if (focus.want) { const k2 = 1 - Math.exp(-dt * (focus.rate || 5)); focus.cur.pos.lerp(focus.to.pos, k2); focus.cur.look.lerp(focus.to.look, k2); }
       world.camera.position.copy(cam.pos).lerp(focus.cur.pos, fk);

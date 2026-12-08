@@ -26,9 +26,33 @@
   <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   <noscript><link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet" /></noscript>
   <link rel="stylesheet" href="/src/style.css" />
+  <style>
+    /* 첫 프레임 깜빡임 방지: JS·CSS 받기 전부터 바로 탁구대 파랑 대기화면 표시 */
+    .entry-splash{position:fixed;inset:0;z-index:9000;background:radial-gradient(circle at 50% 34%,#2f69c8 0%,#1f4e9c 54%,#15346b 100%);overflow:hidden;user-select:none}
+    .entry-splash.hidden{display:none!important}
+  </style>
 </head>
 <body>
   <canvas id="c"></canvas>
+
+  <!-- 링크 접속 대기·시네마틱 인트로 화면 (src/ui/entrySplash.js) -->
+  <div id="entry-splash" class="entry-splash">
+    <canvas id="entry-cv" class="entry-cv"></canvas>
+    <div id="entry-ui" class="entry-ui hidden">
+      <div id="entry-logo" class="entry-logo">준비하시고,<span>스매시!</span></div>
+      <div class="entry-foot">
+        <div id="entry-bar-wrap" class="entry-bar-wrap">
+          <div class="entry-bar"><div id="entry-bar-fill"></div></div>
+          <p id="entry-status" class="entry-status">광장 문을 여는 중…</p>
+        </div>
+        <div id="entry-enter" class="entry-enter hidden">
+          <button type="button" class="entry-enter-btn">아무 곳이나 클릭해서 입장</button>
+          <p class="entry-enter-sub">클릭하면 소리와 함께 광장으로 들어가요</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>if(/[?&]intro=0(?:&|$)/.test(location.search))document.getElementById('entry-splash').classList.add('hidden');</script>
 
   <div id="hud" class="hidden">
     <div id="scoreboard"></div>
@@ -125,6 +149,7 @@
         <button id="rank-tab-rally"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg> 최장 랠리</button>
         <button id="rank-tab-fish">🐟 월척</button>
         <button id="rank-tab-cm">🚗 09시</button>
+        <button id="rank-tab-bf">🐋 대어</button>
       </div>
       <p id="rank-desc" class="rank-desc"></p>
       <div id="rank-podium" class="podium"></div>

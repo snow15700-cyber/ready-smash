@@ -1,6 +1,7 @@
 import { ic } from '../icons.js';
 import { account, buyItem, equipEmotes, equipItem, gacha, loadShop, myEquip, testCoins, testEmotes } from '../account.js';
 import { initAudio, playHit, playTable, playUI } from '../audio.js';
+import { ACH } from '../achievements.js';
 import { CATS, EMOTE_SLOTS, GACHA_PRICE, GRADES, ITEM, ITEMS, PITY, POOLS, emoteSlots, equipped, forSale, poolOpen, swatch } from '../items.js';
 import { ONLINE } from '../net.js';
 import { hud } from './hud.js';
@@ -220,6 +221,7 @@ function renderSpot() {
 // 사기 단추 2개(코인 · 조각). 한 번 더 눌러야 삼('정말 살까요?')
 function buyButtons(it) {
   if (it.grade === 'default') return '';
+  if (it.ach) return `<span class="pill ach">🏆 업적 「${ACH[it.ach]?.name || ''}」 보상</span>`; // 뽑기·구매 X — 업적으로만 (대어잡이 사장님 옷)
   const p = account.player || {};
   const g = GRADES[it.grade];
   const b = (pay, label, cost, has) => {
@@ -426,7 +428,7 @@ $('item-grid').addEventListener('click', (e) => {
   // 옷장: 가진 것을 누르면 바로 장착. 나머지는 입어 보기
   if (dressTab === 'closet' && owns(it.id) && equipped(myEquip(), it.cat).id !== it.id) { doEquip(it); return; }
   select(it.id);
-  setMsg(owns(it.id) ? '' : '🔒 아직 없어요. 왼쪽 카드에서 바로 사거나 뽑기로 얻을 수 있어요');
+  setMsg(owns(it.id) ? '' : it.ach ? `🔒 아직 없어요. 칭호 탭의 업적 「${ACH[it.ach]?.name || ''}」을 깨면 받아요` : '🔒 아직 없어요. 왼쪽 카드에서 바로 사거나 뽑기로 얻을 수 있어요');
   renderDress();
 });
 // 닫힌 뽑기의 '지금 들어 있는 것' 목록: 누르면 왼쪽 '크게 보기'에 (배경이면 미리 보기)

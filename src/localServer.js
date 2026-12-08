@@ -1,8 +1,11 @@
 // 로컬 가짜 서버: 서버 설정(VITE_SUPABASE_URL)이 없을 때(로컬 테스트·npm run check) src/account.js의 call()이 대신 부른다.
 // 브라우저 localStorage('smash-local-db')에 저장. ⚠️ 서버 SQL(supabase/NN_*.sql) 규칙을 바꾸면 여기도 같은 규칙으로.
 import { store, validPin, AI_HITS_PER_COIN, AI_DAY_MAX, AI_DAY_MAX_BOOST } from './account.js';
-import { ITEMS, ITEM, GRADES, GACHA_PRICE, PITY, poolOpen, forSale, EMOTE_SLOTS } from './items.js';
+import { BOSS_SETS, ITEMS, ITEM, GRADES, GACHA_PRICE, PITY, poolOpen, forSale, EMOTE_SLOTS } from './items.js';
 import { ACH, REWARD, GAG_PADDLES } from './achievements.js';
+// 업적과 같이 주는 아이템 (supabase/70 pingpong_ach_items와 같게): 🐋 대어잡이 막 클리어 = 사장님 옷 몸 + 머리
+const ACH_ITEMS = Object.fromEntries(BOSS_SETS.map((b) => [b.ach, ['body_' + b.outfit, 'head_' + b.hat]]));
+function achItems(p, id) { for (const it of ACH_ITEMS[id] || []) { p.owned ||= []; if (!p.owned.includes(it)) p.owned.push(it); } }
 import { boostAt, breakAt, nowMs } from './breaks.js';
 import { koreaDay, missionsOf, MISSION_ALL, MISSION_COIN } from './missions.js';
 import { setOf, setAmount, setLabel } from './sets.js';
@@ -133,7 +136,7 @@ function localFish(fn, a, p, db, now) {
     };
     p.ach ||= {};
     const fresh = [];
-    for (const id of FISH_ACH) if (ok[id] && !p.ach[id]) { p.ach[id] = new Date(now).toISOString(); p.coins += REWARD[ACH[id].grade]; fresh.push({ id, coins: REWARD[ACH[id].grade] }); }
+    for (const id of FISH_ACH) if (ok[id] && !p.ach[id]) { p.ach[id] = new Date(now).toISOString(); p.coins += REWARD[ACH[id].grade]; achItems(p, id); fresh.push({ id, coins: REWARD[ACH[id].grade] }); }
     const { at, ...cast } = c;
     return { status: 'ok', caught: true, cast, q: c.kind === 'fish' ? q : null, coins: total, bonus: Math.min(brk, total), bonus_pct: brkPct, capped, day_coins: fishUsed(p), day_cap: MK.DAY_CAP, bagged, sold, bag: bagList(p), first, rec, best, big: c.kind === 'fish' && (c.s ?? c.cm) >= FR.BIG_CM, pieces, swap, new: fresh };
   }
@@ -171,15 +174,7 @@ function localFish(fn, a, p, db, now) {
       if (FR.CATCH[id]?.kind !== 'fish' || !e.best) continue;
       if (!recs[id] || e.best > recs[id].cm || (e.best === recs[id].cm && (e.at || 0) < recs[id].at)) recs[id] = { id, nick: q.nick, cm: e.best, at: e.at || 0 };
     }
-    return { status: 'ok', dex: Object.entries(p?.fishDex || {}).map(([id, e]) => ({ id, n: e.n, best: e.best })), seen: (p?.fishSeen || []).filter((id) => !p.fishDex?.[id]?.n), records: Object.values(recs).map(({ at, ...r }) => r) };
-  }
-  if (fn === 'pingpong_fish_dex_import') { // 72: 종류만 '예전에 잡아 봤음' (진짜 도감·기록은 그대로)
-    const ids = Array.isArray(a.p_ids) ? a.p_ids : [];
-    if (ids.length > 100) return { status: 'too_many' };
-    p.fishSeen ||= [];
-    let added = 0;
-    for (const id of new Set(ids)) if (FR.CATCH[id] && !p.fishDex?.[id]?.n && !p.fishSeen.includes(id)) { p.fishSeen.push(id); added++; }
-    return { ...localFish('pingpong_fish_dex', a, p, db, now), added };
+    return { status: 'ok', dex: Object.entries(p?.fishDex || {}).map(([id, e]) => ({ id, n: e.n, best: e.best })), records: Object.values(recs).map(({ at, ...r }) => r) };
   }
   if (fn === 'pingpong_fish_rank') {
     if (!['week', 'all'].includes(a.p_kind)) return [];
@@ -448,6 +443,58 @@ export function localServer(fn, a) {
       for (const t of Object.keys(db.sessions)) if (db.sessions[t] === mine && t !== a.p_token) delete db.sessions[t];
       out = { status: 'ok' };
     }
+  } else if (fn === 'pingpong_bf_join') { // 73 🐋 대어잡이 배 타기 (supabase/73과 같은 규칙)
+    const p = me(), k = p ? p.id : /^[a-z0-9]{6,16}$/.test(a.p_guest || '') ? 'g:' + a.p_guest : null;
+    db.bfVoy ||= {};
+    if (!a.p_voyage || !k) out = { status: 'bad' };
+    else {
+      const v = db.bfVoy[a.p_voyage] ||= { at: now, crew: [], got: {} };
+      if (v.crew.includes(k)) out = { status: 'ok' };
+      else if (v.at < now - 30000) out = { status: 'late' };
+      else if (v.crew.length >= 3) out = { status: 'full' };
+      else { v.crew.push(k); out = { status: 'ok' }; }
+    }
+  } else if (fn === 'pingpong_bf_clear') { // 73·74·78 막 클리어 → 업적 + 사장님 옷 (사람 2명 이상 · 막 순서 · 시간 · 크기 자르기 · 돌아온 배는 끝)
+    const p = me(), v = db.bfVoy?.[a.p_voyage], act = a.p_act, got = v && p && (v.got[p.id] ||= {});
+    const LO = [140, 168, 208], HI = [7000, 8400, 10400], SINCE = [25, 55, 95], GAP = [0, 20, 35]; // 78: 혼자 낚시 파레토 크기 범위 (사용자 12/7)
+    if (!p) out = { status: 'no_session' };
+    else if (![1, 2, 3].includes(act)) out = { status: 'bad' };
+    else if (!v || !v.crew.includes(p.id)) out = { status: 'no_voyage' };
+    else if (v.crew.length < 2) out = { status: 'alone' };
+    else if (now > v.at + 40 * 60e3) out = { status: 'too_old' };
+    else if (got[act]) out = { status: 'done' };
+    else if (Object.values(got).some((g) => g.home)) out = { status: 'home' };
+    else if (act > 1 && !got[act - 1]) out = { status: 'order' };
+    else if ((act > 1 && now < got[act - 1].at + GAP[act - 1] * 1000) || now < v.at + SINCE[act - 1] * 1000) out = { status: 'too_fast' };
+    else {
+      const cm = Math.min(HI[act - 1], Math.max(LO[act - 1], Math.round(+a.p_cm || LO[act - 1])));
+      got[act] = { at: now, cm };
+      p.ach ||= {};
+      const id = 'bf_act' + act, fresh = [];
+      if (!p.ach[id] && ACH[id]) { p.ach[id] = new Date(now).toISOString(); p.coins = (p.coins || 0) + REWARD[ACH[id].grade]; achItems(p, id); fresh.push({ id, coins: REWARD[ACH[id].grade] }); }
+      out = { status: 'ok', player: pj(p), got: Object.entries(p.ach).map(([x, at]) => ({ id: x, at })), new: fresh, cm };
+    }
+  } else if (fn === 'pingpong_bf_fame') { // 74 📏 크기 명예의 전당: 들고 돌아온 물고기만, 배 하나 = 한 칸, 크기 순 위 10칸 (손님도 봄)
+    const p = me(), byId = Object.fromEntries(Object.values(db.players).map((q) => [q.id, q]));
+    const all = [];
+    for (const v of Object.values(db.bfVoy || {})) {
+      const home = v.crew.filter((k) => byId[k]).map((k) => ({ k, g: Object.values(v.got[k] || {}).find((g) => g.home) })).filter((x) => x.g);
+      if (!home.length) continue;
+      const act = Math.max(...home.map((x) => +Object.keys(v.got[x.k]).find((n) => v.got[x.k][n] === x.g)));
+      all.push({ cm: Math.max(...home.map((x) => x.g.cm)), act, at: Math.min(...home.map((x) => x.g.home)), names: home.map((x) => byId[x.k].nick),
+        guests: v.crew.filter((k) => k.startsWith('g:')).length, me: !!p && home.some((x) => x.k === p.id) });
+    }
+    all.sort((x, y) => y.cm - x.cm || x.at - y.at);
+    all.forEach((x, i) => { x.rank = i + 1; x.at = new Date(x.at).toISOString(); });
+    const mine = all.find((x) => x.me);
+    out = { status: 'ok', rows: all.slice(0, 10), me: mine ? { rank: mine.rank, cm: mine.cm, act: mine.act } : null };
+  } else if (fn === 'pingpong_bf_home') { // 74 🏠 들고 돌아왔어요 (그 막을 잡았고 그 뒤 막은 안 잡음)
+    const p = me(), got = p && db.bfVoy?.[a.p_voyage]?.got[p.id], act = a.p_act;
+    if (!p) out = { status: 'no_session' };
+    else if (![1, 2, 3].includes(act)) out = { status: 'bad' };
+    else if (got && Object.values(got).some((g) => g.home)) out = { status: 'ok' };
+    else if (!got?.[act] || Object.keys(got).some((k) => +k > act)) out = { status: 'no_catch' };
+    else { got[act].home = now; out = { status: 'ok' }; }
   } else if (fn === 'pingpong_match_join') {
     const p = me();
     db.matches ||= {};
@@ -692,7 +739,7 @@ export function localServer(fn, a) {
     db.cmTop ||= []; db.cmFame ||= []; // 54: TOP 10 · 명예의 전당 ({ course, pid | old, nick, tag, … })
     const cmGrant = (extra) => { // 53: 업적 (서버 pingpong__cm_ach)
       p.ach ||= {}; const fresh = [];
-      for (const id of [...extra, ...CM.cmSaveAch(sv)]) if (ACH[id] && !p.ach[id]) { p.ach[id] = new Date(now).toISOString(); p.coins = (p.coins || 0) + REWARD[ACH[id].grade]; fresh.push({ id, coins: REWARD[ACH[id].grade] }); }
+      for (const id of [...extra, ...CM.cmSaveAch(sv)]) if (ACH[id] && !p.ach[id]) { p.ach[id] = new Date(now).toISOString(); p.coins = (p.coins || 0) + REWARD[ACH[id].grade]; achItems(p, id); fresh.push({ id, coins: REWARD[ACH[id].grade] }); }
       return fresh;
     };
     if (!p) out = { status: 'no_session' };
@@ -977,6 +1024,7 @@ export function localServer(fn, a) {
           if (p.ach[id] || !ACH[id]) continue;
           p.ach[id] = new Date(now).toISOString();
           p.coins = (p.coins || 0) + REWARD[ACH[id].grade];
+          achItems(p, id);
           fresh.push({ id, coins: REWARD[ACH[id].grade] });
         }
       };
