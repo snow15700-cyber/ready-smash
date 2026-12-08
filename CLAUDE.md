@@ -30,7 +30,7 @@
 | 📖 튜토리얼 창(광장 이동·탁구·낚시·09시 탭) | `docs/dev/tutorial.md` |
 | ✨ 특수효과 도구(`src/vfx/`) | `docs/dev/vfx.md` |
 | 화면 디자인('탁구 색 + 유리')·업데이트 내역(`src/updates.js`) | `docs/dev/design.md` |
-| 코드 정리 / 최적화 순서표 | `cleanup.md`(1~6·8·10·12번 끝, 다음 7·9번 중 사용자와) / `optimization.md`(낚시 다음 3번 사용자 확인 먼저 · 광장 사람 많을 때 6번 ①~④ test, ⑤ 보류 · **7번 A 박자 친구들 합치기 · B 색보정 재질 안에서(기본 켬, `?grade=post` = 예전) — 12/7 사용자 요청으로 main에 바로, 사용자 테스트 전**) |
+| 코드 정리 / 최적화 순서표 | `cleanup.md`(1~8·10·12번 끝, 다음 9번은 사용자와) / `optimization.md`(낚시 다음 3번 사용자 확인 먼저 · 광장 사람 많을 때 6번 ①~④ test, ⑤ 보류 · **7번 A 박자 친구들 합치기 · B 색보정 재질 안에서(기본 켬, `?grade=post` = 예전) — 12/7 사용자 요청으로 main에 바로, 사용자 테스트 전**) |
 | **실행할 서버 SQL 목록** | `docs/dev/sql-to-run.md` |
 | 한 번에 테스트할 목록 | `docs/dev/test-checklist.md` |
 
@@ -38,7 +38,7 @@
 
 **진행 중 / 남은 할 일** (자세한 내용은 각 주제 문서):
 - 🐋 **대어잡이**(`bigfish.md`): 사용자 테스트 → `main` 합치기
-- 🧹 **코드 정리**(`cleanup.md`): 1~6·8·10·12번 완료 · 7·9번 대기(사용자 지시 시 진행)
+- 🧹 **코드 정리**(`cleanup.md`): 1~8·10·12번 완료 · 9번 대기(사용자 지시 시 진행)
 - ⚡ **최적화**(`optimization.md`): 낚시 3번(도장 페이드인, 사용자 확인 먼저) · 광장 `?fps=1` 실측 비교
 - 🎨 **기타 예정**: 🤝 다 같이 목표 1주차 보상 허락(`accounts.md` 8-2) & 2주차 목표 정하기 · ✨ 특수효과 업그레이드(`vfx.md` A·C부터) · 📖 튜토리얼 2단계(움직이는 그림) · 🔀 랜덤 매칭 4단계 · 🌃 사이버펑크 배경 색 확정 · 🌃 광장 네온 하늘 종료 시 `plazaNeon.js NEON_SKY=false`
 
@@ -54,7 +54,7 @@
 - `src/physics.js` 공 궤적·판정·샷 계획 · `src/match.js` 경기 기준 로직(방장/혼자) · `src/game.js` 화면 쪽(이벤트·입력·상대 예측) · `src/scene.js` 3D · `src/audio.js` 합성음 · `src/util.js` 공용 도우미(새로 복사하지 말고 여기서).
 - `src/net.js` Supabase Realtime(경기 `pingpong-room-XXXX`, 광장 `pingpong-plaza`, 로비 `pingpong-lobby`) + 선수끼리 WebRTC(교실은 서울 TURN, `api/turn.js` + Vercel 환경 변수 `CF_TURN_KEY_ID`·`CF_TURN_API_TOKEN`). `?rtc=0`·`?turn=0`·`?lag=80`. 설정 없으면 같은 브라우저 탭끼리 BroadcastChannel.
 - `src/main.js` 시작점·매 프레임 루프. 화면은 `src/ui/*.js`(광장 `plaza.js`가 메인 화면, 공용 변수 `state.js`). **새 화면 파일은 `main.js` 맨 위에서 불러오기.**
-- `src/account.js` 서버 호출 · `src/items.js`·`outfits.js`·`balls.js`·`tables.js`·`arenas.js` 아이템 · `src/plazaView.js`·`campusBuild.js`·`plaza*.js` 광장 3D · `src/games/` 낚시·고양이 · `supabase/NN_*.sql` 서버.
+- `src/account.js` 서버 호출 · `src/items.js`·`paddles.js`·`outfits.js`·`balls.js`·`tables.js`·`arenas.js` 아이템 · `src/plazaView.js`·`campusBuild.js`·`plaza*.js` 광장 3D · `src/games/` 낚시·고양이 · `supabase/NN_*.sql` 서버.
 
 ## 배포 (사용자 확정)
 - 새 작업은 **항상 `test` 브랜치에 먼저**(작업 브랜치에서 커밋 후 `git push origin HEAD:test`). Vercel 미리보기 주소에서 사용자가 테스트.
