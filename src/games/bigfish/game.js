@@ -670,7 +670,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     G.msgs = G.msgs.filter((m) => m.tag !== 'mash' && m.tag !== 'mash2');
     for (let i = 0; i < 3; i++) world.strain(i, false);
     mashEnd(v.gauge);
-    const txt = v.adj > 0 ? '💪 게이지 가득! 🎲 행운 주사위 +1' : v.adj === 0 ? '💪 영차! 🎲 주사위 그대로' : v.adj === -1 ? '😅 조금 모자라요… 🎲 주사위 −1' : '😵 힘이 빠졌다… 🎲 주사위 −2';
+    const txt = v.adj > 0 ? '💪 게이지 가득!' : v.adj === 0 ? '💪 영차!' : v.adj === -1 ? '😅 조금 모자라요…' : '😵 힘이 빠졌다…'; // 주사위 글자는 안 보임(사용자 12/8) — 크기에만 들어감
     say(-1, txt, { size: 34, color: v.adj > 0 ? '#ffd23a' : v.adj === 0 ? '#ffffff' : '#ffb3a0', y: 0.42, life: 2.2, rise: 0, tag: 'mash3' });
     if (!R.tut) { const aw = G.run.award; aw.mash ||= [0, 0, 0]; for (let g = 0; g < 3; g++) aw.mash[g] += taps[g] || 0; } // 💪 판 전체 연타 수(자리마다)
     bigSplat(R, M.lane, v.adj);
