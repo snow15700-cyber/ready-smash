@@ -718,6 +718,11 @@ export function playUI(kind = 'click') {
     // 코인 획득: 작고 맑은 '띠링'
     mode(out, t, 1319, 0.035, 0.08);
     mode(out, t + 0.06, 1976, 0.03, 0.18);
+  } else if (kind === 'qm') {
+    // ⚡ 빠른 매치 새 모집: 작은 '톡-토독' (사용자 12/8)
+    mode(out, t, 988, 0.035, 0.07);
+    mode(out, t + 0.13, 1319, 0.03, 0.05);
+    mode(out, t + 0.19, 1175, 0.03, 0.07);
   } else if (kind === 'card') {
     // 뽑기 카드 (일반): 작은 '톡'
     mode(out, t, 988, 0.03, 0.06);

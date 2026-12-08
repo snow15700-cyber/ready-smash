@@ -22,6 +22,7 @@ import { BF_TWO, OK1, OK2, OKB, OKB2, decideBoat, decidePairs, nextWiden, okNow 
 import { addon, plazaApi, registerAddon } from './plazaAddons.js';
 import { IS_MOBILE, game } from './state.js';
 
+const QM = new URLSearchParams(location.search).has('qm'); // ⚡ 빠른 매치 시험 중이면 옛 랜덤 매칭 버튼은 숨김 (modes.md 6-0, 4단계에서 정리)
 const PREFS = [['any', '아무거나'], ['1v1', '1대1 선호'], ['2v2', '2대2 선호'], ['bf', '🐋 대어잡이']]; // 🐋 = 대어잡이 선원만 (bigfish.md 8-7 ④, 사용자 12/6)
 // 🐋 대어잡이 배 (games/bigfish/plazaCrew.js 콘센트): rmBoat() 배 상태 · rmPlace(r, ids) 배 위로 순간이동 · aboard() 내가 배 위 · leave() 내리기
 const crewAd = () => addon('bigfishCrew');
@@ -701,7 +702,7 @@ registerAddon({
   },
   // 🏓 탁구대 자리 판: 방장만 '🔀 랜덤으로 모으기'(누르면 '모으기 취소'), 다른 사람은 모으는 중이라는 글
   panelExtra: (st) => {
-    if (IS_MOBILE || !st || st.busy || st.soon) return '';
+    if (QM || IS_MOBILE || !st || st.busy || st.soon) return '';
     const mine = rm.home?.t === st.t && rm.st === 'wait';
     if (st.host?.me) {
       if (mine) return '<button class="small" data-pzt="ad:randomMatch:gather">🔀 모으기 취소</button>';
@@ -711,7 +712,7 @@ registerAddon({
     return gatheringAt(st) ? `<small class="pzt-kimtip">🔀 방장이 랜덤으로 ${4 - st.n}명 더 모으는 중 · 다 모이면 바로 시작해요</small>` : '';
   },
   // 경기 끝 자리 판: '🔁 한 판 더' 옆에 '🔀 다시 랜덤' → 탁구대에서 내려와 바로 랜덤 매칭
-  afterBtn: (st, after) => (after && !IS_MOBILE && rm.st === 'idle' ? '<button class="big rm-again" data-pzt="ad:randomMatch:again">🔀 다시 랜덤</button>' : ''),
+  afterBtn: (st, after) => (after && !QM && !IS_MOBILE && rm.st === 'idle' ? '<button class="big rm-again" data-pzt="ad:randomMatch:again">🔀 다시 랜덤</button>' : ''),
   panelClick: (k, st) => {
     if (k === 'again') { if (rm.st === 'idle') { plazaApi.stepOff?.(); start(); } return; }
     if (k !== 'gather' || !st?.host?.me) return;
