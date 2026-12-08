@@ -4,8 +4,10 @@
 import { ONLINE, getClient } from './net.js';
 import { koreaDay } from './missions.js';
 import { nowMs } from './breaks.js';
-import { localServer } from './localServer.js'; // 서버 설정이 없을 때 쓰는 가짜 서버
 import { period, periodKey, setNewsWx, setSold } from './games/fishing/market.js';
+
+let localSrvLoad = null;
+const getLocalServer = () => (localSrvLoad ||= import('./localServer.js').then((m) => m.localServer).catch((e) => { localSrvLoad = null; throw e; }));
 
 // ?acct=2 처럼 주소에 붙이면 열쇠를 따로 보관한다 (한 브라우저에서 탭마다 다른 계정으로 테스트할 때)
 const ACCT = new URLSearchParams(location.search).get('acct');
@@ -32,7 +34,7 @@ export async function rmSkill(ids) {
 }
 async function call(fn, args) {
   try {
-    if (!ONLINE) return localServer(fn, args);
+    if (!ONLINE) return (await getLocalServer())(fn, args);
     const { data, error } = await getClient().rpc(fn, args);
     if (error) throw error;
     return data || { status: 'error' };

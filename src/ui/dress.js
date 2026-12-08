@@ -9,7 +9,10 @@ import { closeWindow, show } from './screen.js';
 import { $, esc, setPreview, world } from './state.js';
 import { setOf, setsWith, setBonusText } from '../sets.js';
 import { renderTitles, runAchCheck } from './titles.js';
-import { closeGacha, gachaFinishNow, gachaError, gachaState, openGacha, playGacha } from '../gachaShow.js';
+
+// 뽑기 연출(src/gachaShow.js + gachaShow.css)은 꾸미기를 열 때 미리 불러 두고, 뽑기를 누를 때 사용
+let gachaMod = null, gachaLoad = null;
+const loadGacha = () => (gachaMod ? Promise.resolve(gachaMod) : (gachaLoad ||= import('../gachaShow.js').then((m) => (gachaMod = m)).catch((e) => { gachaLoad = null; throw e; })));
 
 /* ───────── 꾸미기 (옷장 · 뽑기 · 칭호를 한 화면에) ─────────
    뽑기·구매·장착은 서버(supabase/06_shop.sql)가 정하고, 화면은 결과만 보여 준다.
@@ -77,6 +80,7 @@ export async function openDress(tab, cat = null) { // cat: 옷장 칩 (광장 �
   setMsg('');
   show('dress');
   renderDress();
+  loadGacha().catch(() => {});
   if (!account.shop) {
     setMsg('불러오는 중…');
     const r = await loadShop();
@@ -293,34 +297,51 @@ function gachaPity(pool) {
   return hasLegend ? { used: account.shop?.pity[pool] ?? 0, max: PITY } : null;
 }
 async function doGacha(count) {
-  if (shopBusy && !gachaState.active) return;
+  if (shopBusy && !gachaMod?.gachaState.active) return;
   initAudio();
   shopBusy = true;
   const pool = pullPool();
   let req = null;
-  if (!gachaState.active) {
+  const gachaP = loadGacha();
+  if (!gachaMod?.gachaState.active) {
     playUI('click');
     renderGacha();
     setMsg('');
     $('gacha-result').innerHTML = '';
     lastPull = null;
-    // 광장 뽑기 기계: 동전 → 손잡이 → 캡슐이 굴러 나와 연출 화면으로 (plaza.md 19장 ⓒ). 서버 요청은 그동안 같이
+    // 광장 뽑기 기계: 동전 → 손잡이 → 캡슐이 굴러 나와 연출 화면으로 (plaza.md 19장 ⓒ). 서버 요청·연출 모듈 로딩은 그동안 같이
     req = gacha(pool, count);
     const canPay = (account.shop?.free ?? 0) > 0 || (account.player?.coins ?? 0) >= (GACHA_PRICE[count] ?? 0); // 코인이 모자라면 연출 없이 바로 안내
     if (canPay) await (dressHooks.gachaIntro?.(count) || null);
-    openGacha({ coins: () => account.player?.coins ?? 0, free: () => account.shop?.free ?? 0, price: GACHA_PRICE, pity: gachaPity(pool), onAgain: (n) => doGacha(n), onExit: exitGacha });
+    let gs;
+    try { gs = await gachaP; } catch {
+      document.body.classList.remove('pz-gacha');
+      shopBusy = false;
+      setMsg(SHOP_MSG.error);
+      renderDress();
+      return;
+    }
+    gs.openGacha({ coins: () => account.player?.coins ?? 0, free: () => account.shop?.free ?? 0, price: GACHA_PRICE, pity: gachaPity(pool), onAgain: (n) => doGacha(n), onExit: exitGacha });
+  }
+  let gs;
+  try { gs = await gachaP; } catch {
+    document.body.classList.remove('pz-gacha');
+    shopBusy = false;
+    setMsg(SHOP_MSG.error);
+    renderDress();
+    return;
   }
   const r = await (req || gacha(pool, count));
   if (r.status !== 'ok') {
-    gachaError(SHOP_MSG[r.status] || SHOP_MSG.error);
+    gs.gachaError(SHOP_MSG[r.status] || SHOP_MSG.error);
     return;
   }
   renderWallet();
   lastPull = r.results;
-  playGacha(r.results.map((x) => ({ it: ITEM[x.item] || { id: x.item, name: x.item, grade: x.grade, cat: '' }, grade: x.grade, dup: x.dup, pieces: x.pieces })), gachaPity(pool));
+  gs.playGacha(r.results.map((x) => ({ it: ITEM[x.item] || { id: x.item, name: x.item, grade: x.grade, cat: '' }, grade: x.grade, dup: x.dup, pieces: x.pieces })), gachaPity(pool));
 }
 function exitGacha() {
-  closeGacha();
+  gachaMod?.closeGacha();
   document.body.classList.remove('pz-gacha'); // 꾸미기 창 다시 (뽑기 기계 연출 때 숨김)
   shopBusy = false;
   const res = lastPull || [];
@@ -340,7 +361,11 @@ function exitGacha() {
   runAchCheck(400); // 업적 알림은 연출이 끝난 뒤에
 }
 // 자동 점검용 (scripts/check.cjs)
-window.__gachaTest = { finishNow: gachaFinishNow, get mode() { return gachaState.mode; }, get active() { return gachaState.active; } };
+window.__gachaTest = {
+  finishNow: () => gachaMod?.gachaFinishNow(),
+  get mode() { return gachaMod?.gachaState.mode ?? null; },
+  get active() { return gachaMod?.gachaState.active ?? false; },
+};
 
 async function doEquip(it) {
   shopBusy = true;

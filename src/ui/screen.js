@@ -2,7 +2,7 @@ import { crowdLeave } from './cheer.js';
 import { resetScore } from './hud.js';
 import { endIntro } from './intro.js';
 import { syncLobby } from './lobbyList.js';
-import { renderMe, updSeen } from './login.js';
+import { openTutorial, refreshUpdDot, renderMe } from './login.js';
 import { $, game, setGame, setMatch, setPreview, world } from './state.js';
 
 export let curScreen = '';
@@ -28,8 +28,9 @@ export function show(screen) {
     renderMe();
     let seen = true;
     try { seen = !!localStorage.getItem(HOWTO_KEY); } catch { /* 저장 안 되는 브라우저: 띄우지 않음 */ }
-    $('howto').classList.toggle('hidden', seen);
-    $('upd-dot').classList.toggle('hidden', updSeen());
+    if (!seen) openTutorial(0);
+    else $('howto').classList.add('hidden');
+    refreshUpdDot();
   }
   if (screen !== 'dress') setPreview(null);
   // 광장 위에 뜨는 창(랭킹·꾸미기): 카메라가 먼저 날아가기 시작하고 창이 오른쪽에서 쑥 (plaza.md 19장)

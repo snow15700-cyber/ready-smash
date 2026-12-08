@@ -106,7 +106,7 @@ async function showRank(kind = rankKind) {
   else if (mine) meBar.innerHTML = `<span>내 순위</span><b>${mine.rank}위</b><span class="val">${mine.value}${unit}</span>`;
   else meBar.innerHTML = `<span>아직 순위에 없어요</span><span class="hint">${RANK[kind].join}</span>`;
 }
-$('btn-rank').addEventListener('click', () => { playUI('click'); showRank('wins'); });
+export function openRank(kind = 'wins') { return showRank(kind); }
 $('rank-tab-wins').addEventListener('click', () => { playUI('click'); showRank('wins'); });
 $('rank-tab-rally').addEventListener('click', () => { playUI('click'); showRank('rally'); });
 $('rank-tab-fish').addEventListener('click', () => { playUI('click'); showRank('fish'); });

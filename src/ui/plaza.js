@@ -9,7 +9,7 @@
 // - 정해진 채팅: 문구 번호(+ 숫자 몇 개)만 보낸다({k:'say', id, c, v} — 문구는 ui/plazaChat.js), 한 사람 2초에 한 번, 머리 위 말풍선 약 3초.
 // - 최대 40명 (41번째부터는 '광장이 꽉 찼어요' → 혼자 광장, 30초 뒤 다시 시도).
 import { account, myEquip, myTitle } from '../account.js';
-import { autoUpdates } from './login.js';
+import { autoUpdates, openTutorial } from './login.js';
 import { titleText } from '../achievements.js';
 import { initAudio, playUI } from '../audio.js';
 import { PLAZA } from '../arena-plaza.js';
@@ -34,7 +34,6 @@ import { coinsHTML, hud } from './hud.js';
 import { lobbyRooms } from './lobbyList.js';
 import { TEAM_NAME, enterTable, h2hOf, leaveRoom, myId, myStreak, room, roomHooks } from './room.js';
 import { closeWindow, curScreen } from './screen.js';
-import { openTutorial } from './tutorial.js'; // 📖 튜토리얼 (게시판 오른쪽 종이 → 🏓 탁구 탭)
 import { $, IS_MOBILE, MOBILE_MSG, esc, game, myNemesis, myNick, preview, world } from './state.js';
 import { BUBBLE_IN } from '../arena-plaza.js';
 import { aiWaveStart, bub, bubbleArena, bubbleClip, bubbleFrame, bubbleHooks, bubbleLeave, bubbleSeated, matchWaveDebug, matchWaveOut, rememberPlazaEnv, setSeated, stop as bubbleStop, warmWave } from './plazaBubble.js';

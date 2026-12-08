@@ -69,18 +69,16 @@ const SWING = `<div class="swing-demo">
 
 let cur = 0;
 const box = $('howto');
-box.querySelector('.howto').classList.add('tu');
-box.querySelector('.howto').innerHTML = `
-  <div class="tu-tabs">${TABS.map((t, i) => `<button type="button" data-i="${i}">${t.tab}</button>`).join('')}</div>
-  <div class="tu-body">
-    <b class="howto-title tu-title"></b>
-    <div class="tu-pic"></div>
-    <ul class="tu-list"></ul>
-    <p class="note tu-ear">🎧 이어폰을 끼고 즐겨 보세요</p>
-  </div>
-  <button id="btn-howto-close" class="big">알겠어요!</button>`;
+const inner = box.querySelector('.howto');
+inner.classList.add('tu');
+inner.querySelector('.tu-tabs').innerHTML = TABS.map((t, i) => `<button type="button" data-i="${i}">${t.tab}</button>`).join('');
+inner.querySelector('.tu-body').innerHTML = `
+  <b class="howto-title tu-title"></b>
+  <div class="tu-pic"></div>
+  <ul class="tu-list"></ul>
+  <p class="note tu-ear">🎧 이어폰을 끼고 즐겨 보세요</p>`;
 
-function showTab(i) {
+export function showTutorialTab(i = 0) {
   cur = i;
   const t = TABS[i];
   box.querySelectorAll('.tu-tabs button').forEach((b, j) => b.classList.toggle('on', j === i));
@@ -92,12 +90,12 @@ function showTab(i) {
 }
 box.querySelector('.tu-tabs').addEventListener('click', (e) => {
   const b = e.target.closest('button');
-  if (b) showTab(+b.dataset.i);
+  if (b) showTutorialTab(+b.dataset.i);
 });
-showTab(0);
+showTutorialTab(0);
 
 // 튜토리얼 열기 (tab: 0 광장 이동 · 1 탁구 · 2 낚시 · 3 09시)
 export function openTutorial(tab = 0) {
-  showTab(tab);
+  showTutorialTab(tab);
   box.classList.remove('hidden');
 }

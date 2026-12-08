@@ -3,9 +3,7 @@
 // 글꼴 Pretendard(화면 글자용, 쓰는 글자 묶음만 받음). 로고는 Jua 그대로
 import { watchIcons } from './emojiIcons.js';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
-import './ui/tutorial.js'; // 📖 튜토리얼 창 (#howto 속을 채움 — login.js보다 먼저)
 import './ui/login.js';
-import './ui/rank.js';
 import './ui/dress.js';
 import './ui/titles.js';
 import './ui/lobbyList.js';
@@ -73,6 +71,14 @@ function exitGame() {
   }
 }
 $('exit').addEventListener('click', exitGame);
+let rankMod = null, rankLoad = null;
+$('btn-rank').addEventListener('click', async () => {
+  playUI('click');
+  try {
+    rankMod ||= await (rankLoad ||= import('./ui/rank.js'));
+    rankMod.openRank('wins');
+  } catch (e) { rankLoad = null; console.warn('[rank]', e); }
+});
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && game && !room) exitGame();
 });
