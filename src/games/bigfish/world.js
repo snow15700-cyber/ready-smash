@@ -345,7 +345,7 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
       L.rod.tip.getWorldPosition(tipW);
       lineTo.set(L.bob.position.x, by + 0.8, BOB_Z);
       L.line.set(tipW, lineTo, (1 - Math.min(1, 0.6 + L.tug)) * 0.6 + L.wob * 0.5, L.tug * 0.05, t);
-      if (L.line.mat) L.line.mat.color.setHex(goldLineT > 0 ? 0xffd23a : 0xffffff); // 💪 다 같이 영차! · 🤝 우정 끌어올리기: 금빛 낚싯줄
+      if (L.line.mat) L.line.mat.color.setHex(goldLineT > 0 ? 0xffd23a : 0xffffff); // 💪 다 같이 영차! · 📣 응원 받아 끌어올리기: 금빛 낚싯줄
       // 줄어들기
       L.kick = Math.max(0, L.kick - dt * 3); L.wob = Math.max(0, L.wob - dt * 1.6); L.tug = Math.max(L.strain ? 0.9 : 0, L.tug - dt * 1.4);
       L.shake = Math.max(0, L.shake - dt * 30);
@@ -669,9 +669,9 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
     fail(i, kind) { const L = lanes[i]; L.fail = { kind, t: 0 }; L.wob = 0; L.shake = kind === 'fall' ? 12 : 8; },
     // 🛟 4단계 나이스 커버: 빠지거나 휘청인 동료 빠른 배 복귀!
     rescue(i) { const L = lanes[i]; L.wob = 0; if (L.fail) { const D = FAIL_DUR[L.fail.kind]; L.fail.t = Math.max(L.fail.t, D - (L.fail.kind === 'fall' ? 0.58 : 0.32)); } L.cheerFx = 1; },
-    // 💬 3·4단계 응원·힘 보태기 동작 (박수·주먹 불끈)
+    // 💬 3·4단계 응원하기 동작 (박수·주먹 불끈)
     cheerAnim(i) { const L = lanes[i]; L.cheerFx = 1; splash.ring(L.x, waterY(L.x, BOB_Z, t), BOB_Z, 0.9); },
-    // 💪 3단계 다 같이 영차! · 🤝 우정 끌어올리기: 금빛 낚싯줄 · 대어 휘청 · 합동 끌어올리기
+    // 💪 3단계 다 같이 영차! · 📣 응원 받아 끌어올리기: 금빛 낚싯줄 · 대어 휘청 · 합동 끌어올리기
     goldLines(dur = 2.0) { goldLineT = Math.max(goldLineT, dur); beatEnv.celebrate(1.0, 0xffd23a); },
     stagger() { staggerT = 1.0; for (const x of LANE_X) splash.ring(x, waterY(x, BOB_Z, t), BOB_Z, 1.8); beatEnv.celebrate(0.95, 0x5ee4ff); },
     teamPull() { for (const L of lanes) { L.kick = 1.3; L.tug = 0; L.cheerFx = 1; splash.burst(L.x, waterY(L.x, BOB_Z, t), BOB_Z, 16, 1.1); } goldLineT = Math.max(goldLineT, 1.6); beatEnv.celebrate(1.2, 0xffd23a); },

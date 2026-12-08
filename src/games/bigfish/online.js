@@ -17,7 +17,7 @@ const SEAT_ORDER = [1, 0, 2];
 const START_LEAD = 3; // 출항 신호 뒤 몇 초 뒤에 시작 (모두 소식을 받을 시간, 메모 12/5)
 const HB = 2, SILENT = 6; // 살아 있음 소식(초) · 이만큼 아무 소식이 없으면 사장님으로 (사용자 12/7: 6초 그대로)
 const ASK_EVERY = 2, ASK_MAX = 8; // 다시 타기: 2초마다 선장에게 물음 · 8번(16초) 답이 없으면 포기
-export const GAME_MSGS = new Set(['res', 'skip', 'tutGo', 'cineEnd', 'vote', 'decide', 'pose', 'snap', 'ctr', 'grp', 'cheer', 'emote', 'chk', 'mash', 'mashEnd']); // game.js recv로 넘기는 소식 (mash·mashEnd = 💪 끌어올려 연타, 12/8)
+export const GAME_MSGS = new Set(['res', 'skip', 'tutGo', 'cineEnd', 'vote', 'decide', 'pose', 'snap', 'ctr', 'grp', 'cheer', 'chk', 'mash', 'mashEnd']); // game.js recv로 넘기는 소식 (mash·mashEnd = 💪 끌어올려 연타, 12/8)
 
 // on = { lobby(state) 대기실 다시 그리기, start(m) 출항, msg(m) 게임 소식, seat(g, st, from) 자리 상태 바뀜, busy() 이미 출항한 배, error(text), toLobby(),
 //        beatFor(g) 그 자리를 바꿀 박, rejoinKey() 다시 타는 사람이 들어올 막(없으면 null = 곧 끝), selfOut() 내가 탭을 숨김,

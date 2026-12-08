@@ -50,11 +50,23 @@ function checkCool(S, act, s) {
   for (const e of reels) {
     ok(e.end <= S.total - 1, `${act + 1}막 씨앗 ${s}: 꾹이 막 끝을 넘음`);
     ok(!S.events.some((x) => x !== e && x.beat > e.beat - 1 && (x.kind === 'spike' ? x.bang : x.beat) <= e.end), `${act + 1}막 씨앗 ${s}: 꾹 하는 동안 다른 원`);
-    const next = S.events.find((x) => x.kind === 'spike' && x.bang > e.beat);
+    const next = S.events.find((x) => x.kind === 'spike' && x.bang > e.beat && !x.all && (x.sn || 1) === 1); // 마지막 '!'(사람 모두)·여러 명 '!'는 쉬는 제약 예외
     if (next && S.rests.some((r) => r.lane === e.lane && r.why === 'reel')) ok(next.lane !== e.lane || S.events.filter((x) => x.kind !== 'spike' && x.beat > e.beat && x.beat < next.bang).length >= 2, `${act + 1}막 씨앗 ${s}: 꾹 버틴 사람이 바로 다음 '!'`);
   }
 }
-const isSimult = (k) => k === 'counter' || k === 'heave';
+const isSimult = (k) => k === 'counter' || k === 'heave' || k === 'spike';
+// 👥 여러 명 '!'(12/8): 1막 없음 · 2막 2명까지 · 3막 3명까지 · 사람만 · 같은 묶음은 같은 박·다른 칸 · sn = 묶음 크기
+const multiSeen = [new Map(), new Map(), new Map()];
+function checkMulti(S, act, s, nh) {
+  const g = new Map(); for (const e of S.events) if (e.kind === 'spike') g.set(e.bang, (g.get(e.bang) || []).concat(e));
+  const max = [1, 2, 3][act];
+  for (const [, es] of g) {
+    const n = es.length; multiSeen[act].set(n, (multiSeen[act].get(n) || 0) + 1);
+    ok(es.every((e) => (e.sn || 1) === n && e.beat === es[0].beat), `${act + 1}막 씨앗 ${s}: '!' 묶음 크기·박이 안 맞음`);
+    ok(new Set(es.map((e) => e.lane)).size === n, `${act + 1}막 씨앗 ${s}: '!' 묶음에 같은 칸 두 번`);
+    ok(n <= Math.min(nh, es[0].all ? 3 : max), `${act + 1}막 씨앗 ${s}: '!' ${n}명 (최대 ${max})`);
+  }
+}
 for (let act = 0; act < 3; act++) {
   const A = makeSchedule(1234, DEFAULTS, { act }), B = makeSchedule(1234, DEFAULTS, { act }), C = makeSchedule(999, DEFAULTS, { act });
   ok(JSON.stringify(A.events) === JSON.stringify(B.events), `${act + 1}막: 같은 씨앗인데 표가 다름`);
@@ -70,7 +82,8 @@ for (let act = 0; act < 3; act++) {
     const S2 = makeSchedule(s, DEFAULTS, { act, humans: [0, 1, 2] });
     for (const S3 of [S, S2]) checkCool(S3, act, s);
     const per = [0, 1, 2].map((h) => S2.events.filter((e) => e.kind === 'spike' && e.lane === h).length);
-    ok(Math.max(...per) - Math.min(...per) <= 1, `${act + 1}막 씨앗 ${s}: 사람 셋 '!'가 고르지 않음 ${per}`);
+    ok(Math.max(...per) - Math.min(...per) <= (act ? 2 : 1), `${act + 1}막 씨앗 ${s}: 사람 셋 '!'가 고르지 않음 ${per}`); // 2·3막은 여러 명 '!'가 있어 2까지
+    checkMulti(S2, act, s, 3); checkMulti(makeSchedule(s, DEFAULTS, { act, humans: [0, 2] }), act, s, 2);
   }
   const need = Array.isArray(DEFAULTS.need) ? DEFAULTS.need[act] : DEFAULTS.need;
   console.log(`${act + 1}막: ${A.bpm} BPM ${A.total}박 = ${A.timeOf(A.total).toFixed(0)}초 · 당김 ${A.events.filter((e) => e.kind === 'pull').length} · 꾹 ${A.events.filter((e) => e.kind === 'reel').length} · 릴레이 평균 ${(relayTot / 300).toFixed(1)} · 영차 평균 ${(heaveTot / 300).toFixed(1)} · '!' 최소 ${Math.min(...counts)} · 평균 ${(counts.reduce((a, b) => a + b, 0) / counts.length).toFixed(1)} (필요 ${need})`);
@@ -79,6 +92,21 @@ for (let act = 0; act < 3; act++) {
   if (act !== 1) ok(relaySeen[act].has('aba') && relaySeen[act].has('all3'), `${act + 1}막 릴레이가 '아무 칸'으로 안 감 (나 → 남 → 나 / 세 칸 모두)`);
   if (act === 1) ok(heaveTot > 100, '2막 다 같이 영차가 너무 적음');
   if (act === 2) { ok(relayTot > 50 && heaveTot > 50, '3막에 릴레이·영차가 섞이지 않음'); console.log(`   3막 반격: ${A.counters}번 (씨앗 1234)`); }
+}
+for (let act = 0; act < 3; act++) console.log(`👥 ${act + 1}막 '!' 몇 명(사람 셋): ${[...multiSeen[act]].sort().map(([n, c]) => `${n}명 ${c}`).join(' · ')}`);
+ok(!multiSeen[0].has(2) && multiSeen[1].has(2) && !multiSeen[1].has(3) && multiSeen[2].has(3), '여러 명 \'!\' 막별 규칙');
+// 👥 3막 마지막 '!' = 사람 모두: 판정 흉내(모두 Perfect)로 수심을 알려 주면, 수심 need−1에서 만든 '!'는 사람 수만큼
+{
+  let lastOk = 0, n = 0;
+  for (let s = 1; s <= 200; s++) for (const humans of [[0, 1, 2], [0, 1], [1]]) {
+    const S = makeSchedule(s, DEFAULTS, { act: 2, humans, judge: () => 'Perfect', lag: 4 });
+    const bangs = [...new Set(S.events.filter((e) => e.kind === 'spike').map((e) => e.bang))].sort((x, y) => x - y);
+    const need = DEFAULTS.need[2]; if (bangs.length < need) continue;
+    const last = S.events.filter((e) => e.kind === 'spike' && e.bang === bangs[need - 1]);
+    n++; if (last.length === humans.length && last.every((e) => e.all)) lastOk++;
+    else ok(false, `👥 3막 씨앗 ${s} 사람 ${humans.length}: 마지막 '!'가 ${last.length}명`);
+  }
+  console.log(`👥 3막 마지막 '!' = 사람 모두: ${lastOk}/${n}판`);
 }
 // ⚡ 잘하면 '!' 앞당기기: 모두 Miss = 예전 표와 똑같음 · 잘할수록 '!' 기회 늘어남 · 규칙(같은 칸·꾹·반격·협동)은 그대로
 {
@@ -93,7 +121,7 @@ for (let act = 0; act < 3; act++) {
         for (let i = 1; i < S.events.length; i++) { const x = S.events[i], y = S.events[i - 1]; if (!isSimult(x.kind) && !isSimult(y.kind) && !x.bi) ok(x.lane !== y.lane, `⚡ ${act + 1}막 씨앗 ${s}: 같은 칸 연속`); }
         checkCounter(S, act, s); checkCoop(S, act, s); checkCool(S, act, s);
         const S3 = makeSchedule(s, DEFAULTS, { act, humans: [0, 1, 2], judge }); checkCool(S3, act, s);
-        const sp = S.events.filter((e) => e.kind === 'spike');
+        const sp = S.events.filter((e, i, a) => e.kind === 'spike' && a.findIndex((x) => x.kind === 'spike' && x.bang === e.bang) === i); // 여러 명 '!'는 한 번
         for (let i = 0; i < sp.length; i++) {
           const from = i ? sp[i - 1].beat : -1, n = S.events.filter((e) => (e.kind === 'pull' || e.kind === 'reel' || e.kind === 'relay' || e.kind === 'heave') && e.beat > from && e.beat < sp[i].bang).length;
           if (name !== '모두 Miss') ok(n >= at('spikeMin', act) || S.total - sp[i].bang <= (at('need', act) - i) * 44, `⚡ ${act + 1}막 씨앗 ${s}: 최소 간격보다 빠른 '!' (${n})`);
@@ -118,10 +146,18 @@ function onlineRun(seed, act, maxLag, judgeSeed) {
       if (leave.from != null && !P.left && t >= leave.at + P.lag(999)) { P.left = true; P.S.setHumans([0, 1], leave.from); }
       P.S.until(t + AHEAD);
       for (const e of P.S.events) {
-        if (e.kind === 'spike') continue;
+        if (e.kind === 'spike') { // 👥 '!' 묶음 모두 Perfect = 수심 +1 (반격에 밀리면 −1) → 순서표의 '마지막 !'(3막 사람 모두)
+          const key = `s${e.beat}/${e.lane}`;
+          if (!P.done.has(key) && t >= e.beat + P.lag(e.beat * 3 + e.lane)) {
+            P.done.add(key); const gk = `spike:${e.bang}`, arr = P.grps.get(gk) || []; arr.push(jr(e) === 'Miss' ? 'Miss' : 'Perfect'); P.grps.set(gk, arr);
+            if (arr.length === (e.sn || 1) && arr.every((x) => x === 'Perfect')) { P.dep = (P.dep || 0) + 1; P.S.depth(1, e.beat); }
+          }
+          continue;
+        }
         const key = `${e.beat}/${e.lane}`, r = jr(e);
         if (!P.done.has(key) && t >= e.beat + P.lag(e.beat * 3 + e.lane)) {
           P.done.add(key); P.S.bonus(ringBonus(DEFAULTS, act, e.kind, r, { n: e.rn }), e.beat);
+          if (e.kind === 'counter') { const gk = `counter:${e.grp}`, arr = P.grps.get(gk) || []; arr.push(r); P.grps.set(gk, arr); if (arr.length === 3 && arr.includes('Miss') && (P.dep || 0) > 0) { P.dep--; P.S.depth(-1, e.beat); } }
           if (e.kind === 'relay' || e.kind === 'heave') {
             const gk = `${e.kind}:${e.grp}`, arr = P.grps.get(gk) || [];
             arr.push({ r, b: e.beat }); P.grps.set(gk, arr);
@@ -153,6 +189,7 @@ function onlineRun(seed, act, maxLag, judgeSeed) {
   ok(cheerEval(1, 1, 3) === 0 && cheerEval(2, 2, 3) === 1 && cheerEval(3, 3, 3) === 2 && cheerEval(4, 4, 3) === 2, '3인 힘 보태기 기준(2회↑ 충전, 3~4회 초강력)');
   ok(cheerEval(2, 0, 2) === 0 && cheerEval(1, 1, 2) === 1 && cheerEval(2, 1, 2) === 1 && cheerEval(3, 1, 2) === 2, '2인+사장님 힘 보태기 기준(사람 동료 1회↑)');
   ok(cheerEval(1, 0, 1) === 0 && cheerEval(2, 0, 1) === 1 && cheerEval(3, 0, 1) === 2, '혼자 연습 힘 보태기 기준');
+  ok(cheerEval(0, 0, 3, 2) === 0 && cheerEval(1, 1, 3, 2) === 1 && cheerEval(2, 2, 3, 2) === 2, '📣 응원하는 칸 하나(2명 \'!\') 기준: 1번 = 성공 · 2번 = 초강력');
   let cpuYes = 0;
   const cc = Array.isArray(DEFAULTS.cpuCheer) ? DEFAULTS.cpuCheer[0] : DEFAULTS.cpuCheer; // 1막 값으로 확률 점검
   for (let i = 0; i < 1000; i++) {
@@ -161,7 +198,7 @@ function onlineRun(seed, act, maxLag, judgeSeed) {
     if (a) cpuYes++;
   }
   ok(Math.abs(cpuYes / 1000 - cc) < 0.06, `사장님 힘 보태기 확률 이상 (${cpuYes / 10}%)`);
-  console.log(`🤝 힘 보태기: 3인·2인+사장님·혼자 기준 통과 · 사장님 확률 ${(cpuYes / 10).toFixed(1)}% (기대 ${cc * 100}%)`);
+  console.log(`📣 응원하기: 3인·2인+사장님·혼자·응원 칸 하나 기준 통과 · 사장님 확률 ${(cpuYes / 10).toFixed(1)}% (기대 ${cc * 100}%)`);
 }
 // 💪 '끌어올려!!' 연타: 세 칸 합 45번이 가득 · 가득 +1 · 70%↑ 0 · 40%↑ −1 · 그 아래 −2
 {
@@ -204,5 +241,5 @@ for (const humans of [[1], [0, 1, 2]]) {
   ok(t.events.filter((e) => e.kind === 'counter').length === 6, '3막 연습 반격 두 번(세 칸씩) 아님');
   if (humans.length === 1) console.log(`📖 3막 연습: ${sec.toFixed(1)}초 (카운트 포함) · 반격 2번`);
 }
-console.log(bad ? `✗ ${bad}개 문제` : '✓ 순서표·협동 패턴·힘 보태기·룰렛·연습 점검 통과');
+console.log(bad ? `✗ ${bad}개 문제` : '✓ 순서표·협동 패턴·여러 명 !·응원하기·룰렛·연습 점검 통과');
 process.exit(bad ? 1 : 0);

@@ -8,7 +8,7 @@ import { laneRects } from './layout.js';
 import { drawBaseRing, drawBurst, drawHoldBand, drawNoteRing, glass, heatColor, mix, outText, rr } from '../fishing/ring.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-const RING = '#ffb02e', BANG = '#ffd23a', CTR = '#ff5a4a', RELAY = '#38d9ff', HEAVE = '#3ee08a', CHEER = '#ffe066'; // 버티기 · 한 방 · 반격(3막) · 릴레이 · 다 같이 영차 · 힘 보태기
+const RING = '#ffb02e', BANG = '#ffd23a', CTR = '#ff5a4a', RELAY = '#38d9ff', HEAVE = '#3ee08a', CHEER = '#ffe066'; // 버티기 · 한 방 · 반격(3막) · 릴레이 · 다 같이 영차 · 응원하기
 const UI = (w, px) => `${w} ${Math.round(px)}px 'Pretendard Variable', system-ui, sans-serif`;
 
 // 🎬 안 A 분할선·내 칸 마감: 생짜 흰 막대 대신 짙은 다크 프레임(6px + 얇은 하이라이트) + 내 칸 코너 브래킷·은은한 글로우
@@ -201,7 +201,7 @@ export function drawHud(g, W, H, G, world) {
       else outText(g, '영차!', x, cy + 2 * lu, br * 0.62, '#c8ffd9', 5 * lu);
       g.globalAlpha = 1;
     }
-    // ⚡ 3단계 '!' 힘 보태기 작은 응원 원 (둘·셋 박, 옆 동료 칸 — 안 눌러도 벌칙 없음)
+    // 📣 '!' 응원하기 작은 원 (둘·셋 박, '!' 안 받은 칸 — 안 눌러도 벌칙 없음)
     let hasCheer = false;
     for (const c of R.cheers || []) {
       if (c.lane !== i || c.hit !== null || c.sp.res) continue;
@@ -211,7 +211,7 @@ export function drawHud(g, W, H, G, world) {
       const r = Math.min(br * 0.85 * (1 + Math.max(0, k) * 2.1), maxR * 0.9);
       drawNoteRing(g, x, cy, r, lu * 0.85, CHEER, { alpha: clamp((1 - k) / 0.25, 0, 1) * 0.92 });
     }
-    if (hasCheer) outText(g, '🤝 힘 보태기!', x, cy + br + 32 * lu, 16 * lu, '#ffe875', 4);
+    if (hasCheer) outText(g, '📣 응원하기!', x, cy + br + 32 * lu, 16 * lu, '#ffe875', 4);
   }
   // 판정 (맞춘 원) + Perfect 불꽃 — 혼자 낚시 ring.js 그대로 유지 (안 A)
   for (const e of R.marks) {
@@ -225,7 +225,7 @@ export function drawHud(g, W, H, G, world) {
     g.globalAlpha = 1;
     if (e.res === 'Perfect') drawBurst(g, x, cy, br, lu, kk, spike);
   }
-  // '!' (긴장 4박 동안 그 칸 위에 큰 느낌표 + 🤝 우정 충전 시 금빛 광채·합동 빛줄기)
+  // '!' (긴장 4박 동안 그 칸 위에 큰 느낌표 + 📣 응원 성공 시 금빛 광채·응원 빛줄기)
   for (const e of R.evs) {
     if (e.kind !== 'spike' || R.done) continue;
     const t0 = S.timeOf(e.bang); if (rt < t0 || rt > e.t + 0.15 || e.res) continue;
@@ -236,7 +236,7 @@ export function drawHud(g, W, H, G, world) {
       glow.addColorStop(1, 'rgba(255,215,70,0)');
       g.fillStyle = glow; g.beginPath(); g.arc(sx, scy, sbr * 2.5, 0, 7); g.fill();
       g.save(); g.strokeStyle = e.boost >= 2 ? 'rgba(255,175,60,.72)' : 'rgba(255,232,120,.62)'; g.lineWidth = 5 * su; g.setLineDash([12 * su, 8 * su]);
-      for (let l = 0; l < 3; l++) if (l !== e.lane) {
+      for (let l = 0; l < 3; l++) if (l !== e.lane && !R.evs.some((x) => x.kind === 'spike' && x.bang === e.bang && x.lane === l)) { // 응원한 칸에서만 빛줄기
         const lr = rects[l];
         g.beginPath(); g.moveTo(lr.cx, lr.cy); g.quadraticCurveTo((lr.cx + sx) / 2, Math.min(lr.cy, scy) - 44 * su, sx, scy); g.stroke();
       }
@@ -247,7 +247,7 @@ export function drawHud(g, W, H, G, world) {
     g.save(); g.translate(sx, badgeY); g.scale(pop, pop);
     g.fillStyle = e.boost >= 2 ? '#ff9428' : e.boost >= 1 ? '#ffe875' : '#ffd23a'; g.beginPath(); g.arc(0, 0, (e.boost >= 1 ? 38 : 34) * su, 0, 7); g.fill();
     g.lineWidth = 5 * su; g.strokeStyle = e.boost >= 1 ? '#fff7d0' : 'rgba(10,25,45,.7)'; g.stroke();
-    outText(g, e.boost >= 1 ? '🤝!' : '!', 0, 2 * su, (e.boost >= 1 ? 34 : 50) * su, '#ffffff', 6);
+    outText(g, e.boost >= 1 ? '📣!' : '!', 0, 2 * su, (e.boost >= 1 ? 34 : 50) * su, '#ffffff', 6);
     g.restore();
   }
   // 💪 '끌어올려!!' 연타 게이지 (12/8): 화면 가운데 큰 막대(40%·70% 눈금) + 남은 시간 + 칸마다 누른 수

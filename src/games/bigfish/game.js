@@ -18,7 +18,7 @@ import { EMOTE_LIST } from '../../items.js';
 import { BIG_FISH } from './models.js';
 import { bfCmOfScore } from './fish.js';
 import { cmOf, luckyU, round1, sizeTier } from '../fishing/rules.js';
-import { mashEnd, mashStart, mashTap, cheerCharged, cheerSigh, cheerTap, distantThunder, encounterBoom, engine, failComic, friendshipPull, heaveClear, heaveTick, idleCheerSfx, loadHorn, niceCoverSfx, rainBeat, realHorn, relayClear, shipHorn, shutter, bangHit, bangHold, buildUp, splat, hypeBeat, hypeUp, counterBlock, counterFail, counterTick, countTick, initVoice, lineSnap, reelOut, rouletteTick, sayCount, tenseBeat, votePick, votePulse } from './sound.js';
+import { mashEnd, mashStart, mashTap, cheerCharged, cheerSigh, cheerTap, distantThunder, encounterBoom, engine, failComic, friendshipPull, heaveClear, heaveTick, loadHorn, niceCoverSfx, rainBeat, realHorn, relayClear, shipHorn, shutter, bangHit, bangHold, buildUp, splat, hypeBeat, hypeUp, counterBlock, counterFail, counterTick, countTick, initVoice, lineSnap, reelOut, rouletteTick, sayCount, tenseBeat, votePick, votePulse } from './sound.js';
 
 const nowS = () => performance.now() / 1000;
 let clock = null; // 🌐 '다음으로'를 할 때의 시각(선장이 알린 때) — 없으면 지금
@@ -32,7 +32,7 @@ export const ACT_CHAPTERS = ['제 1 막 · 잔잔한 바다의 거인', '제 2 �
 // 수심 글자: 한 방 need번 → need×100m부터 100m씩 → 수면
 export const depthLabel = (d, need) => (d >= need ? '수면' : `${(need - d) * 100}m`);
 // 순서표를 바꾸는 값 — ⚙️에서 바꾸면 그 막을 같은 씨앗으로 다시 (나머지 원 크기·판정 폭 등은 바로 적용)
-export const SCHED_KEYS = ['bpm', 'actSec', 'pullEvery', 'burstMin', 'burstMax', 'burstHalf', 'relay', 'relayLen', 'heave', 'heaveLead', 'spikeMin', 'spikeMax', 'afterSpike', 'cpuMiss', 'countIn', 'tut'];
+export const SCHED_KEYS = ['bpm', 'actSec', 'pullEvery', 'burstMin', 'burstMax', 'burstHalf', 'relay', 'relayLen', 'heave', 'heaveLead', 'spikeMin', 'spikeMax', 'afterSpike', 'cpuMiss', 'countIn', 'tut', 'multi2', 'multi3', 'lastAll'];
 
 export function createGame({ world, me = 1, names = ['사장님', '나', '사장님'] }) {
   // mode: idle · cine(🎬 출항·방생·귀항 장면) · play(막 진행) · vote(투표) · roulette(룰렛 도는 중) · result(끝)
@@ -166,9 +166,9 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       focusV: 0, focusOpen: 0, focusLane: -1, finalSplat: null, // 🎬 2단계: '!' 집중 모드 · 마지막 한 방 풀스크린 철퍼덕
       dlog: [], chkT: 0, // 🌐 수심이 바뀐 박 기록 [박, 수심] · 선장 확인값 보낸 때
       marks: [], // 판정 글자 { lane, res, at, d, big }
-      cheers: [], // 🤝 3단계 '!' 힘 보태기 원 (둘·셋 박, 옆 2칸)
+      cheers: [], // 📣 '!' 응원하기 원 (둘·셋 박, '!' 안 받은 칸)
       bubbles: [], // 💬 머리 위 말풍선 ('에이…', 빈 박자 응원)
-      crisis: null, lastFall: null, lastIdleCheer: -9, idleIdx: 0, // 🛟💬 4단계 나이스 커버 · 빈 박자 응원
+      crisis: null, lastFall: null, // 🛟 4단계 나이스 커버
       grpDone: new Set(), // 결과를 낸 반격·릴레이·영차
       rests: [],
       team: { s: 0, n: 0 }, // 📏 이 막 세 사람 판정 점수 합·수 (Perfect 1 · Good 0.6 · Miss 0) → 잡은 크기
@@ -221,12 +221,12 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       R.evs.push(ev);
       if (ev.kind === 'spike') addedSpikes.push(ev);
     }
-    // ⚡ 3단계 '!' 힘 보태기 원 생성 (둘·셋 박, 주자 아닌 칸마다 2박 — 안 눌러도 벌칙 없음)
+    // 📣 '!' 응원하기 원 생성 (둘·셋 박, '!'를 안 받은 칸마다 2박 — 안 눌러도 벌칙 없음). 여러 명 '!'는 응원 원을 같이 씀 · 3명 '!'면 응원 없음
     if (TUNE.cheer && addedSpikes.length) {
       for (const sp of addedSpikes) {
         if (sp.cheers) continue;
-        const strikeLanes = new Set(R.evs.filter((x) => x.kind === 'spike' && x.bang === sp.bang).map((x) => x.lane));
-        sp.cheers = [];
+        const sibs = R.evs.filter((x) => x.kind === 'spike' && x.bang === sp.bang), strikeLanes = new Set(sibs.map((x) => x.lane));
+        sp.cheers = []; for (const x of sibs) x.cheers = sp.cheers;
         for (let l = 0; l < 3; l++) {
           if (strikeLanes.has(l)) continue;
           for (let ci = 0; ci < 2; ci++) {
@@ -240,7 +240,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
   }
   // ⚡ 판정 점수 → 다음 '!'까지 남은 당김을 줄임 (k = 꾹 시작·끝 반씩, 반격·릴레이·영차 세 칸 평균)
   // 📏 잡은 크기(cm, 사용자 확정 12/7 — 혼자 낚시 cmOf·행운 주사위·월척/대물/괴물 재활용):
-  //   기본 주사위 1개 + 팀 실력(판정 평균) 추가 주사위(0~sizeDiceMax) + 🤝 우정 충전 보너스 주사위(막당 최대 +3)
+  //   기본 주사위 1개 + 팀 실력(판정 평균) 추가 주사위(0~sizeDiceMax) + 📣 응원 성공 보너스 주사위(막당 최대 +3)
   const tally = (res) => { const T = G.R.team; if (G.R.tut || G.R.done) return; T.n++; T.s += res === 'Perfect' ? 1 : res === 'Good' ? 0.6 : 0; };
   function fishSize(R, mashAdj = 0) { // mashAdj = 💪 연타 게이지 주사위(+1 ~ −2, 12/8)
     // 🌐 남의 판정이 늦게 올 수 있어 '마지막 한 방 1박 전까지 나온 판정'으로 셈 (모든 PC가 같은 값)
@@ -253,7 +253,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     const avg = n ? sum / n : 0.5;
     const maxSkillDice = Math.max(0, Math.round(TUNE.sizeDiceMax ?? 3));
     const skillDice = Math.min(maxSkillDice, avg >= 0.93 ? 3 : avg >= 0.84 ? 2 : avg >= 0.72 ? 1 : 0);
-    const cheerDice = Math.min(3, R.evs.filter((e) => e.kind === 'spike' && e.res === 'Perfect' && e.boost >= 1).reduce((acc, e) => acc + Math.round((TUNE.cheerDice || 0) * (e.boost >= 2 ? 2 : 1)), 0));
+    const cheerDice = Math.min(3, R.evs.filter((e, i, a) => e.kind === 'spike' && e.res === 'Perfect' && e.boost >= 1 && a.findIndex((x) => x.kind === 'spike' && x.bang === e.bang) === i).reduce((acc, e) => acc + Math.round((TUNE.cheerDice || 0) * (e.boost >= 2 ? 2 : 1)), 0));
     const dice = Math.max(1, 1 + skillDice + cheerDice + mashAdj);
     const u = luckyU(dice, rng((G.run.seed ^ 0x51e) + R.a));
     const s = round1(cmOf(u));
@@ -334,20 +334,20 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     }
   }
 
-  // 🤝 '!' 힘 보태기 판정 평가 & 연출 (둘·셋 응원 결과 반영 → 넷 박까지 안정적으로 충전!)
+  // 📣 '!' 응원하기 판정 평가 & 연출 (둘·셋 응원 결과 반영 → 넷 박까지 안정적으로 충전!)
   function evalSpikeBoost(R, sp, announce = false) {
     if (!sp?.cheers?.length || sp.res) return;
-    const st = stAt(R.key, sp.bang);
+    const st = stAt(R.key, sp.bang), sibs = R.evs.filter((x) => x.kind === 'spike' && x.bang === sp.bang);
     let hits = 0, humHits = 0;
     for (const c of sp.cheers) if (c.hit === true) { hits++; if (st[G.toG(c.lane)] === 'h') humHits++; }
     const hCount = [0, 1, 2].filter((g) => st[g] === 'h').length;
-    const lvl = cheerEval(hits, humHits, hCount);
-    if (lvl > sp.boost) sp.boost = lvl;
+    const lvl = cheerEval(hits, humHits, hCount, sp.cheers.length);
+    if (lvl > sp.boost) for (const x of sibs) x.boost = Math.max(x.boost || 0, lvl);
     if (sp.boost >= 1 && (sp.boost > sp.boostShown || (announce && !sp.boostShown))) {
       sp.boostShown = sp.boost;
       cheerCharged(sp.boost >= 2);
-      R.laneFx[sp.lane].flash = 1.0; R.laneFx[sp.lane].col = sp.boost >= 2 ? '255,140,40' : '255,215,70';
-      say(sp.lane, sp.boost >= 2 ? '🔥 초강력 우정!' : '🤝 우정 충전!', { size: 32, color: sp.boost >= 2 ? '#ffb02e' : '#ffe875', y: 0.42, life: 1.35, tag: 'boost' });
+      for (const x of sibs) { R.laneFx[x.lane].flash = 1.0; R.laneFx[x.lane].col = sp.boost >= 2 ? '255,140,40' : '255,215,70'; }
+      say(sibs.length > 1 ? -1 : sp.lane, sp.boost >= 2 ? '🔥 초강력 응원!' : '📣 응원 성공!', { size: 32, color: sp.boost >= 2 ? '#ffb02e' : '#ffe875', y: 0.42, life: 1.35, tag: 'boost' });
     }
   }
   // 🛟 4단계 나이스 커버: 누군가 휘청이거나 바다에 빠졌을 때 바로 다음 차례 사람이 Perfect로 받아내면 발동
@@ -367,17 +367,6 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       if (!R.tut && R.gen && TUNE.earn && !R.done) R.gen.bonus(earnBonus(TUNE, 'Perfect'), e.beat);
     }
   }
-  // 💬 4단계 빈 박자 응원 추임새 (스페이스/클릭 단일 조작 유지, 원이 다가오면 오작동 방지)
-  const IDLE_CHEERS = ['나이스!', '오!!', '파이팅!'];
-  const FALL_CHEERS = ['ㅋㅋㅋ', '괜찮아!'];
-  function doIdleCheer(lane, txt, sendNet) {
-    const R = G.R; if (!R || G.mode !== 'play' || R.done) return;
-    world.cheerAnim(lane);
-    idleCheerSfx();
-    bubble(lane, txt, '#fff7cc', 1.35);
-    if (!R.tut) G.run.award.cheers[G.toG(lane)]++;
-    if (sendNet && G.net) send({ k: 'emote', g: G.toG(me), txt, act: R.a, tut: R.tut ? 1 : 0 });
-  }
 
   function resolveCheer(c, ok, isMine) {
     if (c.hit !== null) return;
@@ -389,7 +378,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     world.cheerAnim(c.lane);
     if (isMine || !G.net) cheerTap(c.ci);
     R.laneFx[c.lane].flash = 0.55; R.laneFx[c.lane].col = '255,224,102';
-    say(c.lane, '힘 보태기!', { color: '#ffe875', size: 24, y: 0.44, life: 0.65, tag: `ch${c.lane}` });
+    say(c.lane, '📣 응원!', { color: '#ffe875', size: 24, y: 0.44, life: 0.65, tag: `ch${c.lane}` });
     evalSpikeBoost(R, c.sp, false);
   }
 
@@ -401,28 +390,15 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     const rt = rtNow();
     let near = null, bd = 1e9;
     for (const e of R.evs) if (!e.res && mineH(e)) { const d = Math.abs(rt - e.t); if (d < bd) { bd = d; near = e; } }
-    // ⚡ '!' 힘 보태기(둘·셋 박, 옆 동료 응원 원): 판정 구간 안이면 응원 성공 (벌칙 없음)
+    // 📣 '!' 응원하기(둘·셋 박, '!' 안 받은 칸의 응원 원): 판정 구간 안이면 응원 성공 (벌칙 없음)
     let nearCh = null, cd = 1e9;
     for (const c of R.cheers) if (c.lane === me && c.hit === null && !c.sp.res && human({ lane: me, beat: c.beat })) { const d = Math.abs(rt - c.t); if (d < cd) { cd = d; nearCh = c; } }
     const gd = at('goodMs', R.a) / 1000;
     if (nearCh && cd <= gd && (!near || cd < bd)) { resolveCheer(nearCh, true, true); return; }
-    if (!near || bd > 0.25) {
-      // 💬 빈 박자 응원: 내 칸에 다가오는 원/응원 원이 없을 때만 발동 (오작동 방지)
-      const busy = R.done
-        || R.evs.some((e) => !e.res && mineH(e) && e.t - rt >= -0.25 && e.t - rt <= 0.45)
-        || R.cheers.some((c) => c.lane === me && c.hit === null && !c.sp.res && human({ lane: me, beat: c.beat }) && c.t - rt >= -0.25 && c.t - rt <= 0.45);
-      if (!busy && rt >= 0 && rt - R.lastIdleCheer >= 0.45) {
-        R.lastIdleCheer = rt;
-        const afterFall = R.lastFall && rt - R.lastFall.t < 4.0 && R.lastFall.lane !== me;
-        const pool = afterFall ? FALL_CHEERS : IDLE_CHEERS;
-        doIdleCheer(me, pool[R.idleIdx++ % pool.length], true);
-        return;
-      }
-      snd.tap(); return;
-    }
+    if (!near || bd > 0.25) { snd.tap(); return; } // 내 차례가 아닐 때 누르면 작은 '톡'만 (헛 낚시질 응원은 뺌, 사용자 12/8)
     const a = near.act, P = at(near.kind === 'spike' ? 'spikeMs' : 'perfectMs', a) / 1000, Gd = at('goodMs', a) / 1000;
     let res = bd <= P ? 'Perfect' : bd <= Gd ? 'Good' : 'Miss', up = false;
-    // 🤝 우정 충전 상태: 주자가 아슬아슬한 Good(cheerSpikeMs 이내)을 쳐도 '우정의 끌어올리기!'로 Perfect 승격!
+    // 📣 응원 성공 상태: 주자가 아슬아슬한 Good(cheerSpikeMs 이내)을 쳐도 Perfect로 승격!
     const chP = Math.max(P, (at('cheerSpikeMs', a) || 85) / 1000);
     if (near.kind === 'spike' && res === 'Good' && near.boost >= 1 && bd <= chP) { res = 'Perfect'; up = true; }
     resolve(near, res, rt - near.t, near.kind === 'spike' ? { boost: near.boost, up } : {});
@@ -553,7 +529,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       say(e.lane, res === 'Perfect' ? '영차!' : '영차', { color: res === 'Perfect' ? '#ffd23a' : '#ffffff', size: res === 'Perfect' ? 32 : 26, tag: `pull${e.lane}` });
       return;
     }
-    // 한 방 (+ 🤝 3단계 우정 충전 반영 — 온라인에선 주자(발신자)의 boost를 그대로 따라 모든 PC 크기(cm) 일치)
+    // 한 방 (+ 📣 응원 성공 반영 — 온라인에선 주자(발신자)의 boost를 그대로 따라 모든 PC 크기(cm) 일치)
     const boost = !mine && isH ? (extra.boost || 0) : Math.max(e.boost || 0, extra.boost || 0);
     e.boost = boost;
     R.stats.chances++;
@@ -562,7 +538,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
         world.jump(e.lane, false); bangHit(false);
         if (boost >= 1) { friendshipPull(boost >= 2); world.teamPull(); }
         R.hitstop = 0.14; R.flash = 1; R.focusV = 0; R.focusOpen = 1; fx.flash = 1; fx.col = '255,215,70';
-        say(e.lane, boost >= 1 ? '🤝 우정의 끌어올리기! 진짜에선 수심 ▲' : '좋아요! 진짜에선 수심 ▲', { size: 28, color: '#ffd23a', y: 0.46, life: 1.4 });
+        say(e.lane, boost >= 1 ? '📣 응원 받아 끌어올리기! 진짜에선 수심 ▲' : '좋아요! 진짜에선 수심 ▲', { size: 28, color: '#ffd23a', y: 0.46, life: 1.4 });
       } else {
         markCrisis(R, e.lane, e.beat, isH);
         world.fail(e.lane, res === 'Good' ? 'hang' : 'fall'); if (res === 'Miss') { snd.splash(1); R.lastFall = { lane: e.lane, t: rtNow() }; }
@@ -572,15 +548,32 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       }
       return;
     }
-    if (res === 'Perfect') {
-      R.stats.bangP++; G.run.award.bangP[G.toG(e.lane)]++;
+    const sibs = R.evs.filter((x) => x.kind === 'spike' && x.bang === e.bang);
+    if (sibs.length > 1) { // 👥 여러 명 '!'(사용자 확정 12/8 B): 모두 Perfect여야 수심 한 칸 ▲ — 한 명이라도 놓치면 실패
+      if (res === 'Perfect') { R.stats.bangP++; G.run.award.bangP[G.toG(e.lane)]++; world.hold(e.lane, true); cheerTap(1); fx.flash = 0.9; fx.col = '255,215,70'; say(e.lane, 'Perfect!', { size: 32, color: '#ffd23a', y: 0.46, life: 1.1 }); }
+      else spikeFail(R, e, res, isH, boost);
+      if (!sibs.every((x) => x.res)) return;
+      if (sibs.every((x) => x.res === 'Perfect')) {
+        say(-1, `👥 ${sibs.length}명 모두 Perfect!`, { size: 32, color: '#ffe875', y: 0.31, life: 1.4, rise: 0, tag: 'multi' });
+        const w = sibs.find((x) => x.lane === me) || sibs[0];
+        return spikeWin(R, w, Math.max(...sibs.map((x) => x.boost || 0)), R.laneFx[w.lane]);
+      }
+      say(-1, '😣 한 명이라도 놓치면 실패! (모두 Perfect)', { size: 30, color: '#ffb3a0', y: 0.31, life: 1.6, rise: 0, tag: 'multi' });
+      return;
+    }
+    if (res === 'Perfect') { R.stats.bangP++; G.run.award.bangP[G.toG(e.lane)]++; return spikeWin(R, e, boost, fx); }
+    spikeFail(R, e, res, isH, boost);
+  }
+  // 한 방 성공 → 수심 ▲ (마지막이면 💪 연타 → 철퍼덕). 수심 바뀜은 순서표에도 알림(3막 '마지막 !' = 사람 모두, BONUS_LAG박 뒤)
+  function spikeWin(R, e, boost, fx) {
       R.depth++; R.dlog.push([e.beat, R.depth]);
+      R.gen?.depth?.(1, e.beat);
       const last = R.depth >= R.need, mash = last && !!TUNE.mash; // 💪 마지막 한 방 → (연타 켬) 3초 '끌어올려!!' 뒤에 철퍼덕
       if (last && !mash) return bigSplat(R, e.lane, 0, boost, fx);
       world.jump(e.lane, false); bangHit(false);
       if (boost >= 1) { friendshipPull(boost >= 2); world.teamPull(); }
       R.hitstop = 0.14; R.flash = 1; R.focusV = 0; R.focusOpen = 1; fx.flash = 1; fx.col = '255,215,70';
-      if (boost >= 1) say(-1, boost >= 2 ? '🔥 초강력 우정의 끌어올리기!' : '🤝 우정의 끌어올리기!', { size: 42, color: '#ffe875', y: 0.22, life: 1.5, rise: 6, tag: 'boost' });
+      if (boost >= 1) say(-1, boost >= 2 ? '🔥 초강력 응원 받아 끌어올리기!' : '📣 응원 받아 끌어올리기!', { size: 42, color: '#ffe875', y: 0.22, life: 1.5, rise: 6, tag: 'boost' });
       else if (!last) say(e.lane, '헉!', { size: 44, color: '#ffffff', y: 0.2, life: 1.1, rise: 10 });
       if (!last) say(e.lane, `▲ ${depthLabel(R.depth, R.need)}`, { size: 34, color: '#ffd23a', y: 0.46, life: 1.3 });
       if (last) startMash(R, e); // 💪 끌어올려!! (끝나면 bigSplat)
@@ -589,9 +582,9 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
         if (R.depth === R.need - 1) say(-1, '🔥 마지막 한 방!', { size: 46, color: '#ffb02e', y: 0.24, life: 1.6, rise: 0 });
         else say(-1, '🔥 열기 UP!', { size: 34, color: '#ffb02e', y: 0.24, life: 1.2, rise: 0 });
       }
-      return;
-    }
-    // 실패 B급 (사용자 12/5 + 3단계 반전 개그): Good = 끌려가 난간에 대롱 · Miss = 바다에 풍덩 (우정 충전했는데 Miss면 옆 2명 '에이…')
+  }
+  // 실패 B급 (사용자 12/5 + 3단계 반전 개그): Good = 끌려가 난간에 대롱 · Miss = 바다에 풍덩 (응원 성공했는데 Miss면 옆 사람 '에이…')
+  function spikeFail(R, e, res, isH, boost) {
     markCrisis(R, e.lane, e.beat, isH);
     if (res === 'Good') { R.stats.bangG++; bangHold(); world.fail(e.lane, 'hang'); say(e.lane, '끌려갈 뻔! Perfect만 끌어올려요', { size: 20, color: '#7fe3a0', y: 0.46, life: 1.3 }); }
     else {
@@ -719,7 +712,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     R.stats.counterLost = (R.stats.counterLost || 0) + 1;
     counterFail(); R.flash = 0.6;
     if (R.tut) return say(-1, '진짜에선 수심 ▼ 한 칸! (연습은 괜찮아요)', { size: 30, color: '#ffb3a0', y: 0.24, life: 1.4, rise: 0, tag: 'counter' });
-    if (R.depth > 0) { R.depth--; R.dlog.push([grp[0].beat, R.depth]); say(-1, `😱 밀렸다! ▼ ${depthLabel(R.depth, R.need)}`, { size: 40, color: '#ff8a7a', y: 0.24, life: 1.4, rise: 0, tag: 'counter' }); }
+    if (R.depth > 0) { R.depth--; R.dlog.push([grp[0].beat, R.depth]); R.gen?.depth?.(-1, grp[0].beat); say(-1, `😱 밀렸다! ▼ ${depthLabel(R.depth, R.need)}`, { size: 40, color: '#ff8a7a', y: 0.24, life: 1.4, rise: 0, tag: 'counter' }); }
     else say(-1, '😱 밀렸다! (더 내려갈 곳은 없어요)', { size: 32, color: '#ff8a7a', y: 0.24, life: 1.4, rise: 0, tag: 'counter' });
   }
 
@@ -884,7 +877,11 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       }
       if (e.bi) continue; // 🥁 리듬 묶음: 예고(물고기가 휙·톡)는 첫 원에만
       world.fishTo(e.lane); world.tug(e.lane); snd.tok();
-      if (e.kind === 'spike') { snd.alert(); R.laneFx[e.lane].flash = 1.2; R.laneFx[e.lane].col = '255,210,60'; }
+      if (e.kind === 'spike') {
+        snd.alert(); R.laneFx[e.lane].flash = 1.2; R.laneFx[e.lane].col = '255,210,60';
+        if ((e.sn || 1) > 1 && R.evs.find((x) => x.kind === 'spike' && x.bang === e.bang) === e) // 👥 여러 명 '!' 안내 (12/8)
+          say(-1, e.all ? `🔥 마지막 '!' — ${e.sn}명 다 같이! 모두 Perfect!` : `👥 '!' ${e.sn}명 동시! 모두 Perfect!`, { size: 32, color: '#ffe875', y: 0.21, life: S.spb * 4.5, rise: 0, tag: 'multi' });
+      }
     }
     if (!R.done) {
       // CPU: 순서표에 미리 정해진 대로 (사람 칸이 아니면)
@@ -905,7 +902,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
         for (const c of R.cheers) if (c.lane === me && c.hit === null && !c.sp.res && human({ lane: me, beat: c.beat }) && rt >= c.t - 0.006) resolveCheer(c, true, true);
         for (const e of R.evs) if (!e.res && mineH(e) && rt >= e.t - 0.006) resolve(e, 'Perfect', 0, e.kind === 'spike' ? { boost: e.boost, up: false } : {});
       }
-      // 🤝 '!' 힘 보태기: 사장님(CPU) 약 70% 거듦 · 지나간 응원 원은 벌칙 없이 조용히 끝
+      // 📣 '!' 응원하기: 사장님(CPU)은 cpuCheer 확률로 응원 · 지나간 응원 원은 벌칙 없이 조용히 끝
       const chLate = at('goodMs', R.a) / 1000;
       for (const c of R.cheers) {
         if (c.hit !== null || c.sp.res) continue;
@@ -1012,8 +1009,6 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     } else if (m.k === 'cheer' && R && G.mode === 'play' && m.act === R.a && !!m.tut === !!R.tut && L !== me) {
       const c = R.cheers.find((x) => x.lane === L && x.bang === m.bang && x.ci === m.ci);
       if (c && c.hit === null) resolveCheer(c, true, false);
-    } else if (m.k === 'emote' && R && G.mode === 'play' && m.act === R.a && !!m.tut === !!R.tut && L !== me) {
-      doIdleCheer(L, String(m.txt || '나이스!').slice(0, 12), false);
     } else if (m.k === 'ctr' && R && G.mode === 'play' && m.act === R.a && !!m.tut === !!R.tut) {
       applyCtr(R, R.evs.filter((x) => x.kind === 'counter' && x.grp === m.grp), m.res);
     } else if (m.k === 'mash' && R && G.mode === 'play' && m.act === R.a && !R.tut && L !== me) {

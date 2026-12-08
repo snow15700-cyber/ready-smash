@@ -191,7 +191,7 @@ export function failComic(at = 0) {
   noise(0.45, { type: 'bandpass', f: 1400, f2: 450, q: 2, gain: 0.06, at: at + 0.95 }); // 김빠지는 푸쉬익
 }
 
-// 🤝 3단계 협동 리듬 · 힘 보태기('우정의 끌어올리기') 합성음
+// 🤝 3단계 협동 리듬 · 📣 응원하기 합성음
 export function relayClear() {
   for (const [i, f] of [523, 659, 784, 1047].entries()) tone(f, f * 1.01, 0.24, { type: 'triangle', gain: 0.13, at: i * 0.055 });
   noise(0.28, { type: 'highpass', f: 4200, gain: 0.07, at: 0.15 });
@@ -235,10 +235,6 @@ export function cheerSigh() {
 export function niceCoverSfx() {
   for (const [i, f] of [659, 880, 1175, 1319].entries()) tone(f, f * 1.02, 0.22, { type: 'triangle', gain: 0.13, at: i * 0.045 });
   noise(0.18, { type: 'highpass', f: 3800, gain: 0.07, at: 0.08 });
-}
-export function idleCheerSfx() {
-  noise(0.055, { type: 'bandpass', f: 1850, q: 1.4, gain: 0.11 });
-  tone(660, 880, 0.09, { type: 'triangle', gain: 0.09, at: 0.01 });
 }
 
 // 🎬 투표 시네마틱 사운드: 남은 3·2·1초 심장박동 + 시계 틱 · 선택 시 묵직한 타격음('묻고 더블로 가'는 금빛 울림)

@@ -20,6 +20,9 @@ export const TUNE = {
   spikeMs: 50, // 한 방 Perfect 판정 폭 ±ms (Perfect만 성공, 문서 제안)
   spikeMin: [7, 10, 11], // '!' 간격: 당김 몇 번마다 한 번 — 가장 짧게 (사용자 12/5 · 12/8 2·3막 8·9 → 10·11)
   spikeMax: [12, 16, 18], // '!' 간격: 가장 길게 (사용자 12/5 · 12/8 2·3막 14·16 → 16·18)
+  multi2: [0, 0.3, 0.35], // 👥 '!'가 2명에게 동시에 뜰 확률(사용자 확정 12/8: 2막 30% · 3막 35%) — 사람 수까지만, 모두 Perfect여야 수심 ▲. 안 받은 칸은 📣 응원
+  multi3: [0, 0, 0.25], // 👥 '!'가 3명에게 동시에 뜰 확률(사용자 확정 12/8: 3막 25%) — 응원 없음
+  lastAll: [0, 0, 1], // 👥 그 막 마지막 '!'(수심 need−1)는 사람 모두에게(사용자 확정 12/8: 3막)
   afterSpike: 2, // 한 방 뒤 숨 돌리는 박 수 (Claude 제안)
   cpuMiss: [0.08, 0.12, 0.16], // CPU(횟집 사장님)가 버티기를 놓칠 확률 (Claude 제안)
   need: [3, 4, 4], // 그 막 물고기를 잡는 데 필요한 한 방(Perfect) 수 — 수심이 100m씩 올라가 수면 (사용자 12/5 · 12/7 2막 4방)
@@ -67,26 +70,27 @@ export const TUNE = {
   heaveBonus: [1.5, 0.5, 0.5], // 💪 다 같이 영차! 전원 성공 시 '!' 앞당김(당김 수, 12/7 · 사용자 12/8 2·3막 0.5)
   coopMiss: [0, 1, 1.5], // 🌊💪 릴레이·영차를 한 명이라도 놓치면 '!' 늦게(당김 수, 사용자 확정 12/8 — 1막은 벌칙 없음). 수심 후퇴는 없음
   missLate: [0, 0.5, 0.5], // 🎯 보통 원(당김·꾹 — 꾹은 시작·끝 반씩) Miss마다 '!' 늦게(당김 수, 사용자 확정 12/8 — 1막은 벌칙 없음)
-  cheer: 1, // ⚡ '!' 힘 보태기('우정의 끌어올리기', 3단계): 1 켬 / 0 끔
-  cpuCheer: [0.5, 0.25, 0.25], // 🤝 사장님이 둘·셋에 힘 보태기 거드는 확률 (12/7 · 사용자 12/8 2·3막 0.25)
-  cheerSpikeMs: [85, 65, 65], // 🤝 우정 충전 시 아슬아슬한 Good을 Perfect로 구제하는 최대 폭(±ms, 12/7 · 사용자 12/8 2·3막 65)
+  cheer: 1, // 📣 '!' 응원하기(예전 '우정 충전', 12/8 이름 바꿈): '!' 안 받은 칸이 둘·셋 박에 응원 원 → 주자의 아슬아슬한 Good을 Perfect로 · 1 켬 / 0 끔
+  cpuCheer: [0.5, 0.25, 0.25], // 📣 사장님이 둘·셋에 응원하는 확률 (12/7 · 사용자 12/8 2·3막 0.25)
+  cheerSpikeMs: [85, 65, 65], // 📣 응원 성공 시 아슬아슬한 Good을 Perfect로 구제하는 최대 폭(±ms, 12/7 · 사용자 12/8 2·3막 65)
   mash: 1, // 💪 '끌어올려!!' 연타(사용자 확정 12/8): 마지막 한 방 성공(추가시간 포함) 뒤 바로 철퍼덕 대신 다 같이 연타 → 게이지 → 철퍼덕. 1 켬 / 0 끔(예전처럼 바로)
   mashSec: 3, // 💪 연타 시간(초)
   mashGoal: 15, // 💪 게이지 목표 = 칸마다 이만큼(세 칸 합 = 45번) — 사람 1명당 3초 15번 (사용자 12/8)
   mashCpu: 12, // 💪 사장님 칸은 자동으로 이만큼 (사용자 12/8)
   mashHi: 0.7, // 💪 게이지 가득 = 행운 주사위 +1 · 이 몫 이상 = 0 · mashLo 이상 = −1 · 그 아래 = −2 (최소 1개, 사용자 12/8)
   mashLo: 0.4,
-  cheerDice: 1, // 🤝 우정 충전 한 방 성공 시 추가 행운 주사위(초강력 우정은 ×2, 막당 최대 +3개)
+  cheerDice: 1, // 📣 응원 성공한 한 방 성공 시 추가 행운 주사위(초강력 응원은 ×2, 막당 최대 +3개)
 };
 
 // 막마다 다를 수 있는 값 (⚙️ 창에서 칸 3개)
-export const PER_ACT = ['burstMin', 'burstMax', 'burstHalf', 'fishBase', 'splatLen', 'jam', 'bpm', 'actSec', 'need', 'reel', 'reelLen', 'cool', 'counter', 'counterMin', 'counterMax', 'relay', 'relayLen', 'relayBonus', 'heave', 'heaveBonus', 'coopMiss', 'missLate', 'cpuCheer', 'cheerSpikeMs', 'pullEvery', 'ringStart', 'shrink', 'spikeRingStart', 'spikeShrink', 'perfectMs', 'goodMs', 'spikeMs', 'spikeMin', 'spikeMax', 'cpuMiss'];
+export const PER_ACT = ['burstMin', 'burstMax', 'burstHalf', 'fishBase', 'splatLen', 'jam', 'bpm', 'actSec', 'need', 'reel', 'reelLen', 'cool', 'counter', 'counterMin', 'counterMax', 'relay', 'relayLen', 'relayBonus', 'heave', 'heaveBonus', 'coopMiss', 'missLate', 'cpuCheer', 'cheerSpikeMs', 'pullEvery', 'ringStart', 'shrink', 'spikeRingStart', 'spikeShrink', 'perfectMs', 'goodMs', 'spikeMs', 'spikeMin', 'spikeMax', 'cpuMiss', 'multi2', 'multi3', 'lastAll'];
 
 // 주소 짧은 이름 → TUNE 이름 (긴 이름 ?actSec=60 도 됨)
 export const URL_KEYS = {
   bpm: 'bpm', burst: 'burstMax', bmin: 'burstMin', half: 'burstHalf', sec: 'actSec', need: 'need', vote: 'voteSec', pull: 'pullEvery', ring: 'ringStart', shrink: 'shrink', sring: 'spikeRingStart', sshrink: 'spikeShrink',
   p: 'perfectMs', g: 'goodMs', sp: 'spikeMs', bang: 'spikeMin', bangmax: 'spikeMax', rest: 'afterSpike', cpu: 'cpuMiss', len: 'reelLen', reel: 'reel', cool: 'cool', cpull: 'coolPulls', counter: 'counter', ctr: 'counterMin', ctrmax: 'counterMax', lead: 'counterLead', count: 'countIn', voice: 'voice', tut: 'tut', heat: 'heat', hype: 'hype', benv: 'beatEnv', jam: 'jam', fog: 'fogBeats', fogmin: 'fogMin', fogfrom: 'fogFrom', fogto: 'fogTo', ot: 'ot', ringy: 'ringY', earn: 'earn', ep: 'earnP', eg: 'earnG', em: 'earnM', tense: 'tense', cine: 'cine', bar: 'cineBar', splat: 'splatLen', photo: 'photo', fbase: 'fishBase', sdice: 'sizeDiceMax', svis: 'sizeVis',
   relay: 'relay', rlen: 'relayLen', rbon: 'relayBonus', cmiss: 'coopMiss', mlate: 'missLate', heave: 'heave', hlead: 'heaveLead', hbon: 'heaveBonus', cheer: 'cheer', ccheer: 'cpuCheer', chms: 'cheerSpikeMs', cdice: 'cheerDice',
+  m2: 'multi2', m3: 'multi3', lastall: 'lastAll',
   mash: 'mash', msec: 'mashSec', mgoal: 'mashGoal', mcpu: 'mashCpu', mhi: 'mashHi', mlo: 'mashLo',
 };
 
@@ -108,6 +112,9 @@ export const TUNE_INFO = {
   spikeMin: ["'!' 간격 최소", '당김', 1, 40],
   spikeMax: ["'!' 간격 최대", '당김', 1, 60],
   afterSpike: ['한 방 뒤 쉬는 박', '박', 0, 8],
+  multi2: ["👥 '!' 2명 동시 확률", '0~1', 0, 1],
+  multi3: ["👥 '!' 3명 동시 확률", '0~1', 0, 1],
+  lastAll: ["👥 마지막 '!'는 사람 모두", '1/0', 0, 1],
   cpuMiss: ['CPU 실수 확률', '0~1', 0, 1],
   need: ['잡는 데 필요한 한 방', '번', 1, 6],
   reel: ['줄 풀림(꾹) 비율', '0~1', 0, 1],
@@ -126,10 +133,10 @@ export const TUNE_INFO = {
   heaveBonus: ['💪 영차 전원 성공 앞당김', '당김', 0, 8],
   coopMiss: ["🌊💪 릴레이·영차 놓치면 '!' 늦게", '당김', 0, 8],
   missLate: ["🎯 보통 원 Miss마다 '!' 늦게", '당김', 0, 4],
-  cheer: ["⚡ '!' 힘 보태기(우정 충전)", '1/0', 0, 1],
-  cpuCheer: ['🤝 사장님 힘 보태기 확률', '0~1', 0, 1],
-  cheerSpikeMs: ['🤝 우정 충전 한 방 구제 폭', '±ms', 30, 180],
-  cheerDice: ['🤝 우정 충전 추가 행운 주사위', '개', 0, 3],
+  cheer: ["📣 '!' 응원하기", '1/0', 0, 1],
+  cpuCheer: ['📣 사장님 응원 확률', '0~1', 0, 1],
+  cheerSpikeMs: ['📣 응원 성공 시 한 방 구제 폭', '±ms', 30, 180],
+  cheerDice: ['📣 응원 성공 추가 행운 주사위', '개', 0, 3],
   mash: ["💪 '끌어올려!!' 연타", '1/0', 0, 1],
   mashSec: ['💪 연타 시간', '초', 1, 8],
   mashGoal: ['💪 연타 목표(칸마다)', '번', 3, 40],

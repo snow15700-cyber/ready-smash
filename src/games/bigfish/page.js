@@ -141,10 +141,9 @@ function showResult() {
   const awardDefs = [
     ['🏆 오늘의 주연', aw?.bangP, (n) => `한 방 ${n}회`],
     ['🛟 최고의 구조대', aw?.covers, (n) => `나이스 커버 ${n}회`],
-    ['🤝 우정 충전기', aw?.boosts, (n) => `힘 보태기 ${n}회`],
+    ['📣 응원단장', aw?.boosts, (n) => `응원 ${n}회`],
     ['🌊 입수 장인', aw?.falls, (n) => `시원한 입수 ${n}회`],
     ['🎰 도박왕', aw?.goMax, (n) => (n >= 2 ? `더 깊이 ${n}연속!` : "'더 깊이' 승부사")],
-    ['👏 박수 부대', aw?.cheers, (n) => `열혈 응원 ${n}회`],
     ['💪 연타왕', aw?.mash, (n) => `끌어올려 연타 ${n}번`],
   ];
   const awRows = [];

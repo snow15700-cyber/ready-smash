@@ -28,15 +28,15 @@ export function groupBonus(tune, act, kind, results) {
   return -(atAct(tune, 'coopMiss', act) || 0);
 }
 
-// ⚡ 3단계 '!' 힘 보태기('우정의 끌어올리기') 발동 판정:
-//  - 3인: 옆 2명 총 4회 중 2회↑ = 1(🤝 우정 충전), 3~4회 = 2(🔥 초강력 우정)
-//  - 2인+사장님: 사람 동료 1회↑이면 발동 (총합 3~4회면 2 초강력 우정)
-//  - 혼자 연습(1인+사장님 2): 사장님 총 2회↑ = 1, 3~4회 = 2
-export function cheerEval(hits, humanAllyHits, hCount) {
+// 📣 '!' 응원하기(예전 이름 '우정 충전', 사용자 12/8 이름 바꿈) 발동 판정 — '!'를 안 받은 칸만 응원(둘·셋 박 원 2개씩):
+//  - 응원하는 칸 하나(2명 '!'): 2번 중 1번 = 1(📣 응원 성공), 2번 = 2(🔥 초강력 응원) · 3명 '!'면 응원 없음
+//  - 응원하는 칸 둘 — 3인: 4번 중 2번↑ = 1, 3~4번 = 2 · 2인+사장님: 사람 동료 1번↑이면 발동(합 3~4번이면 2) · 혼자 연습: 사장님 2번↑ = 1, 3~4번 = 2
+export function cheerEval(hits, humanAllyHits, hCount, total = 4) {
+  if (total <= 2) return hits >= 2 ? 2 : hits >= 1 ? 1 : 0;
   if (hCount === 2) return humanAllyHits >= 1 ? (hits >= 3 ? 2 : 1) : 0;
   return hits >= 3 ? 2 : hits >= 2 ? 1 : 0;
 }
-// 결정론적 사장님(CPU) 힘 보태기 판정 (약 70% 확률) — 모든 PC가 같은 결과
+// 결정론적 사장님(CPU) 응원 판정 (약 70% 확률) — 모든 PC가 같은 결과
 export function cpuCheerHit(seed, act, bang, gSeat, ci, prob = 0.7) {
   let x = ((seed >>> 0) ^ Math.imul(act + 11, 0x9e3779b1) ^ Math.imul(bang * 7 + gSeat * 3 + ci + 1, 0x85ebca6b)) >>> 0;
   x = Math.imul(x ^ (x >>> 15), 0x27d4eb2d) >>> 0;
@@ -57,14 +57,19 @@ export function mashResult(tune, taps) {
 export function makeSchedule(seed, tune, opt = {}) {
   const S = scheduler(seed, tune, opt), { judge, lag = 4 } = opt;
   if (!judge) return S.until(Infinity);
-  let i = 0;
+  let i = 0, dep = 0;
   const grps = new Map();
   while (!S.done) {
     S.step();
     for (; i < S.events.length && S.events[i].beat <= S.b - lag; i++) {
       const e = S.events[i];
-      if (e.kind === 'spike') continue;
+      if (e.kind === 'spike') { // 여러 명 '!' = 모두 Perfect여야 수심 ▲ (사용자 확정 12/8 B)
+        const key = `s:${e.bang}`, arr = grps.get(key) || []; arr.push(judge(e)); grps.set(key, arr);
+        if (arr.length === (e.sn || 1) && arr.every((x) => x === 'Perfect')) { dep++; S.depth(1, e.beat); }
+        continue;
+      }
       const r = judge(e), act = opt.act || 0;
+      if (e.kind === 'counter') { const key = `c:${e.grp}`, arr = grps.get(key) || []; arr.push(r); grps.set(key, arr); if (arr.length === lanesOf(opt) && arr.some((x) => x === 'Miss') && dep > 0) { dep--; S.depth(-1, e.beat); } }
       S.bonus(ringBonus(tune, act, e.kind, r, { lanes: lanesOf(opt), n: e.rn }));
       if (e.kind === 'reel' && r !== 'Miss') S.bonus(ringBonus(tune, act, 'tail', judge({ ...e, tail: true })));
       if (e.kind === 'relay' || e.kind === 'heave') {
@@ -116,6 +121,12 @@ export function scheduler(seed, tune, { act = 0, lanes = 3, humans = [1] } = {})
   // 안전장치: 막 끝까지 남은 박으로 '!'를 need번 못 채울 것 같으면 다음 '!'를 앞당김 (간격 숫자가 커도 못 잡는 판은 없게)
   const need = Math.max(1, Math.round(at('need') || 1)), perSpike = 4 + pullEvery * 3 + (Math.max(1, Math.round(at('burstMax') || 1)) - 1) * 2 + Math.round(at('afterSpike') || 0) + Math.max(0, Math.round(at('reelLen') || 0)) + (counterOn ? lead + pullEvery : 0) + (heaveP > 0 ? heaveLead + 2 : 0) + (relayP > 0 ? relayLen : 0); // '!' 하나에 드는 박(꾹·반격·영차·릴레이 끼는 것까지 넉넉히)
   const minGap = Math.max(1, Math.round(at('spikeMin')));
+  // 👥 여러 명 '!'(사용자 확정 12/8): 2막 = 2명 multi2 · 3막 = 2명 multi2 · 3명 multi3 (사람 수까지만, '!'는 사람만) · lastAll = 그 막 마지막 '!'는 사람 모두
+  //  '마지막' = 수심이 need−1일 때(추가시간 '!'도). 수심 바뀜은 game.js가 S.depth(+1·−1, 박)으로 알려 주고 BONUS_LAG박 뒤에 들어감(모든 PC 같게)
+  //  → lastAll 막에선 '!' 뒤 BONUS_LAG박 동안 다음 '!'를 만들지 않음(앞 '!' 결과를 알고 나서 정함)
+  const m2 = at('multi2') || 0, m3 = at('multi3') || 0, lastAll = !!at('lastAll');
+  let depthK = 0, lastPress = -Infinity;
+  const dpend = [];
   // 🥁 리듬 묶음 (사용자 확정 12/7): 당김 한 번 = 같은 칸에 원 burstMin~burstMax개(1막 1~2 · 2막 1~3 · 3막 2~4). 한 사람이 다 받고 다음 사람.
   //  원 사이 = 1박, burstHalf 확률로 반 박(8분음표 '따다', 3막). 다음 당김은 마지막 원 + pullEvery박 뒤 정박에서. '!'·반격 간격은 원 개수로 셈
   const bMin = Math.max(1, Math.round(at('burstMin') || 1)), bMax = Math.max(bMin, Math.round(at('burstMax') || 1)), bHalf = at('burstHalf') || 0;
@@ -134,7 +145,8 @@ export function scheduler(seed, tune, { act = 0, lanes = 3, humans = [1] } = {})
     get counters() { return events.filter((e) => e.kind === 'counter').length / lanes; },
     get relays() { return new Set(events.filter((e) => e.kind === 'relay').map((e) => e.grp)).size; },
     get heaves() { return events.filter((e) => e.kind === 'heave').length / lanes; },
-    get spikes() { return events.filter((e) => e.kind === 'spike').length; },
+    get spikes() { return new Set(events.filter((e) => e.kind === 'spike').map((e) => e.bang)).size; }, // '!' 기회 수(여러 명 '!'는 한 번)
+    depth(dx, rb) { if (rb + BONUS_LAG <= lastB) S.late++; dpend.push([rb + BONUS_LAG, dx]); }, // 수심 바뀜(+1 '!' 성공 · −1 반격에 밀림) — 더하기라 소식 순서가 달라도 같음
     bonus(x, rb = null) { if (rb == null) untilSpike -= x; else { if (rb + BONUS_LAG <= lastB) S.late++; pend.push([rb + BONUS_LAG, x]); } },
     setHumans(list, from) { if (from <= lastB) S.late++; humAt.push([from, list.slice()]); },
     late: 0, // 🌐 너무 늦게 와서(이미 만든 박) 다른 PC와 표가 어긋났을 수 있는 소식 수 — game.js가 콘솔에 알림
@@ -149,12 +161,40 @@ export function scheduler(seed, tune, { act = 0, lanes = 3, humans = [1] } = {})
     lastB = b;
     for (let i = pend.length - 1; i >= 0; i--) if (pend[i][0] <= b) { untilSpike -= pend[i][1]; pend.splice(i, 1); }
     for (let i = humAt.length - 1; i >= 0; i--) if (humAt[i][0] <= b) { hum = humAt[i][1].length ? humAt[i][1] : [0]; humAt.splice(i, 1); }
+    for (let i = dpend.length - 1; i >= 0; i--) if (dpend[i][0] <= b) { depthK = Math.max(0, depthK + dpend[i][1]); dpend.splice(i, 1); }
     if (b > total - 1) { S.done = true; return; }
-    const left = need - events.filter((e) => e.kind === 'spike').length;
+    const left = need - S.spikes;
     const tight = S.ot || (left > 0 && total - b <= left * perSpike); // 빠듯함: '!'를 앞당기고 반격·꾹·협동 패턴은 쉼
     if (tight && untilSpike > 0) untilSpike = 0;
-    if (untilSpike <= 0 && (tight || sinceSpike >= minGap)) { // 점수가 다 찼어도 최소 간격은 지킴
+    if (untilSpike <= 0 && (tight || sinceSpike >= minGap) && (!lastAll || b >= lastPress + BONUS_LAG)) { // 점수가 다 찼어도 최소 간격은 지킴
       const press = b + 4; // '!' + 하나(이 박) · 둘 · 셋 · 넷 → 5박째에 한 방
+      // 👥 몇 명에게: 마지막 '!'(lastAll) = 사람 모두 · 아니면 multi3·multi2 확률 (사람 2명↑일 때만 주사위)
+      const isLast = lastAll && (S.ot || depthK >= need - 1);
+      let k = 1;
+      if (isLast) k = hum.length;
+      else if ((m2 > 0 || m3 > 0) && hum.length >= 2) { const r = rnd(); k = Math.min(hum.length, r < m3 ? 3 : r < m3 + m2 ? 2 : 1); }
+      if (k > 1 && press <= total - 1) {
+        let ls = null;
+        if (isLast || k === hum.length) ls = hum.slice(); // 사람 모두
+        else { // '!'를 적게 받은 사람부터, 쉬는 사람은 빼고 (모자라면 그만큼만) — 여러 명 '!'는 '방금 당김 받은 사람'도 받음
+          const el = hum.filter((h) => !coolLeft.has(h)).sort((x, y) => spikesOf.get(x) - spikesOf.get(y) || x - y);
+          const lo = Math.min(...hum.map((h) => spikesOf.get(h)));
+          if (el.length >= 2 && !hum.some((h) => spikesOf.get(h) === lo && coolLeft.has(h))) ls = el.slice(0, k); // '!'가 가장 적은 사람이 쉬는 중이면 여러 명 '!'도 기다림(고르게)
+        }
+        if (ls) {
+          ls.sort((x, y) => x - y);
+          for (const lane of ls) {
+            spikesOf.set(lane, spikesOf.get(lane) + 1);
+            events.push({ kind: 'spike', bang: b, beat: press, lane, act, sn: ls.length, ...(isLast ? { all: 1 } : {}) });
+            if (cool) rests.push({ lane, from: press, to: press + pullEvery + Math.round(at('afterSpike') || 0), why: 'spike' });
+          }
+          recent.length = 0; prev = -1; lastPress = press;
+          b = press + pullEvery + Math.round(at('afterSpike') || 0);
+          untilSpike = gap(); sinceSpike = 0;
+          if (S.ot) { S.ot = false; untilSpike = Infinity; total = press + 2; b = Math.max(b, total); }
+          return;
+        }
+      }
       // 받을 사람 = '!'를 가장 적게 받은 사람 중 방금 당김을 받지 않은 사람(+ 쉬는 중 아닌 사람). 없으면(혼자인데 방금 내가 받음 등) 보통 당김 한 번 뒤로 미룸
       const least = Math.min(...hum.map((h) => spikesOf.get(h)));
       let pool = hum.filter((h) => spikesOf.get(h) === least && h !== prev && !coolLeft.has(h)); // 쉬는 사람 차례면 다른 사람에게 주지 않고 기다림('!' 고르게)
@@ -162,9 +202,9 @@ export function scheduler(seed, tune, { act = 0, lanes = 3, humans = [1] } = {})
         if (recent.length >= 2 && recent[0] === recent[1] && pool.length > 1) pool = pool.filter((h) => h !== recent[0]); // 한 사람이 연속 3번은 안 받게
         const lane = pool[int(0, pool.length - 1)];
         spikesOf.set(lane, spikesOf.get(lane) + 1); recent.unshift(lane); recent.length = Math.min(recent.length, 2);
-        events.push({ kind: 'spike', bang: b, beat: press, lane, act });
+        events.push({ kind: 'spike', bang: b, beat: press, lane, act, ...(isLast && hum.length === 1 ? { all: 1 } : {}) });
         if (cool) rests.push({ lane, from: press, to: press + pullEvery + Math.round(at('afterSpike') || 0), why: 'spike' }); // 다음 당김은 다른 칸
-        prev = lane;
+        prev = lane; lastPress = press;
         b = press + pullEvery + Math.round(at('afterSpike') || 0);
         untilSpike = gap(); sinceSpike = 0;
         if (S.ot) { S.ot = false; untilSpike = Infinity; total = press + 2; b = Math.max(b, total); } // 추가시간 '!' 하나뿐 → 한 방 2박 뒤 끝
@@ -239,10 +279,10 @@ export function scheduler(seed, tune, { act = 0, lanes = 3, humans = [1] } = {})
   }
 }
 
-// 📖 막 앞 연습(튜토리얼, 3-1장 사용자 확정 12/5 + 3단계 협동 패턴·힘 보태기 맛보기): 그 막 빠르기로 약 10~15초 · 벌칙 없음 · 다 같이 건너뛰기
+// 📖 막 앞 연습(튜토리얼, 3-1장 사용자 확정 12/5 + 3단계 협동 패턴·응원하기 맛보기): 그 막 빠르기로 약 10~15초 · 벌칙 없음 · 다 같이 건너뛰기
 const TUTORIAL = {
   0: (lanes, hum) => {
-    // 1막 연습: 버티기 → 묶음(2개) → 🌊 릴레이 패스(3칸 순차) → '!' 한 방 + 🤝 힘 보태기 맛보기
+    // 1막 연습: 버티기 → 묶음(2개) → 🌊 릴레이 패스(3칸 순차) → '!' 한 방 + 📣 응원하기 맛보기
     const others = [...Array(lanes).keys()].filter((i) => !hum.includes(i));
     const events = [];
     const l0 = hum[0], l1 = others[0] ?? hum[1 % hum.length];
@@ -253,7 +293,7 @@ const TUTORIAL = {
     const pl = l1 !== l0 ? l1 : (l0 + 1) % lanes, o2 = [0, 1, 2].find((l) => l !== l0 && l !== pl);
     const rOrder = [l0, o2, l0, pl, o2, l0], RL = rOrder.length;
     rOrder.forEach((lane, i) => events.push({ kind: 'relay', warn: 6, beat: 7 + i, grp: 7, ri: i, rn: RL, lane, cpu: 'Perfect', cpuOff: 0 }));
-    // '!' 한 방 + 🤝 힘 보태기 (2~3명이면 돌아가며 한 번씩 주자 & 응원 체험!)
+    // '!' 한 방 + 📣 응원하기 (2~3명이면 돌아가며 한 번씩 주자 & 응원 체험!)
     const sb = 7 + RL + 1;
     events.push({ kind: 'spike', bang: sb, beat: sb + 4, lane: hum[0] });
     let total = sb + 6;
@@ -264,7 +304,7 @@ const TUTORIAL = {
     const hints = [
       { beat: 0, lane: -1, len: 5, txt: '🟠 주황 원이 가운데 원에 닿을 때 눌러요' },
       { beat: 5, lane: -1, len: 7, txt: '🔵 파란 원 = 릴레이! 숫자 차례로 1박마다 — 내 칸 숫자에 눌러요' },
-      { beat: sb - 1, lane: -1, len: 6, txt: "🟡 '!' = 하나·둘·셋·넷 → 다섯에 한 방! (옆 사람은 둘·셋에 🤝)" },
+      { beat: sb - 1, lane: -1, len: 6, txt: "🟡 '!' = 하나·둘·셋·넷 → 다섯에 한 방! (옆 사람은 둘·셋에 📣 응원하기)" },
     ];
     return { total, events, hints };
   },
@@ -284,7 +324,7 @@ const TUTORIAL = {
     const hints = [
       { beat: 0, lane: -1, len: 6, txt: '🟣 보라 띠 = 원에 맞춰 꾹 누르고 → 점선 끝 원에서 떼요' },
       { beat: 7, lane: -1, len: 4, txt: "🟢 초록 원 '영차!' = 세 칸 다 같이 눌러요 · 다 맞으면 '!' 빨리 ⚡" },
-      { beat: 11, lane: -1, len: 5, txt: "2막부터는 놓치면 '!'가 늦어져요 ⏳ · 한 번 더 꾹~ → 떼기!" },
+      { beat: 11, lane: -1, len: 5, txt: "2막부터 '!'가 2명에게 동시에도 — 모두 Perfect여야 ▲ · 놓치면 '!' 늦어져요 ⏳" },
     ];
     return { total: 16, events, hints, rests };
   },
@@ -298,7 +338,7 @@ const TUTORIAL = {
     ctr(10, 13);
     const hints = [
       { beat: 2, lane: -1, len: 5, txt: '🔴 빨간 원 = 반격! 세 칸 모두 원 — 다 같이 막아요' },
-      { beat: 8, lane: -1, len: 6, txt: '한 명이라도 놓치면 수심 한 칸 뒤로! · 🔵 릴레이는 8번' },
+      { beat: 8, lane: -1, len: 6, txt: "반격을 놓치면 수심 ▼ · '!'는 3명까지 동시, 마지막 '!'는 다 같이!" },
     ];
     return { total: 15, events, hints };
   },
