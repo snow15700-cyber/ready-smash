@@ -49,10 +49,11 @@ body:not(.fishing-on):not(.cover-on):has(#lobby .howto-pop:not(.hidden), #pz-who
 #qm .qm-hd b { opacity: 1; font-weight: 800; }
 /* 세 종류 */
 #qm .qm-menu { display: flex; gap: 5px; }
-#qm .qm-k { position: relative; flex: 1; height: 46px; border-radius: 15px; display: flex; align-items: center; justify-content: center; gap: 6px;
-  font-weight: 800; font-size: 14px; background: rgba(255,255,255,.1); }
+#qm .qm-k { position: relative; flex: 1; min-width: 0; height: 46px; padding: 0 4px; border-radius: 15px; display: flex; align-items: center; justify-content: center; gap: 6px;
+  font-weight: 800; font-size: 13.5px; background: rgba(255,255,255,.1); white-space: nowrap; }
 #qm .qm-k b { font-size: 19px; }
-#qm .qm-k small { font-size: 11px; font-weight: 600; opacity: .65; }
+#qm .qm-k span { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
+#qm .qm-k small { font-size: 10.5px; font-weight: 600; opacity: .65; }
 #qm .qm-k:hover:not(.dis) { background: #f26b1d; }
 #qm .qm-k.dis { cursor: not-allowed; color: rgba(255,255,255,.38); background: rgba(255,255,255,.05); }
 #qm .qm-k.dis b { filter: grayscale(1); opacity: .45; }
@@ -60,6 +61,7 @@ body:not(.fishing-on):not(.cover-on):has(#lobby .howto-pop:not(.hidden), #pz-who
 #qm .qm-close:hover { background: rgba(224,51,60,.85); }
 #qm .qm-full { padding: 0 6px 2px; font-size: 12px; font-weight: 700; color: #ffd9ae; }
 /* 마우스 안내 */
+#qm [data-tip]:hover { z-index: 5; }
 #qm [data-tip]:hover::after { content: attr(data-tip); position: absolute; left: 0; top: calc(100% + 6px); white-space: nowrap; z-index: 2; padding: 7px 11px; border-radius: 10px;
   font-size: 12.5px; font-weight: 700; color: #fff; background: rgba(12,18,34,.96); border: 1px solid rgba(255,255,255,.25); pointer-events: none; }
 #qm .qm-li [data-tip]:hover::after { left: auto; right: 0; }
@@ -69,7 +71,7 @@ body:not(.fishing-on):not(.cover-on):has(#lobby .howto-pop:not(.hidden), #pz-who
 #qm .qm-li.joined { background: rgba(242,107,29,.22); box-shadow: inset 0 0 0 1px rgba(255,154,60,.75); }
 #qm .qm-li.mine { flex-wrap: wrap; background: rgba(242,107,29,.16); box-shadow: inset 0 0 0 1px rgba(255,154,60,.55); }
 #qm .qm-li .ico { font-size: 19px; width: 24px; text-align: center; flex: none; }
-#qm .qm-li .who { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+#qm .qm-li .who { display: flex; flex-direction: column; min-width: 70px; flex: 1; }
 #qm .qm-li .who b { font-size: 13.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #qm .qm-li .who span { font-size: 11.5px; font-weight: 600; opacity: .75; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #qm .qm-li .who i { font-style: normal; color: #ffd9ae; }
@@ -90,7 +92,10 @@ body:not(.fishing-on):not(.cover-on):has(#lobby .howto-pop:not(.hidden), #pz-who
 #qm .qm-btn.dis { cursor: not-allowed; opacity: .45; filter: grayscale(.5); }
 #qm .qm-done { flex: none; font-size: 12px; font-weight: 800; color: #9df0b0; }
 #qm .qm-sub2 { flex-basis: 100%; display: flex; flex-direction: column; gap: 3px; padding-left: 32px; }
-#qm .qm-names { font-size: 12px; font-weight: 700; color: #ffd9ae; }
+#qm .qm-line { flex-basis: 100%; display: flex; align-items: center; gap: 8px; padding-left: 32px; }
+#qm .qm-li.joined { flex-wrap: wrap; }
+#qm .qm-kind { font-size: 13px; font-weight: 700; white-space: nowrap; flex: 1; }
+#qm .qm-names { font-size: 12px; font-weight: 700; color: #ffd9ae; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 #qm .qm-fun { font-size: 11.5px; font-weight: 600; font-style: italic; color: #ffd9ae; opacity: .75; }
 #qm .qm-li.new { animation: qmIn .4s ease-out; }
 @keyframes qmSpin { to { transform: rotate(360deg); } }
@@ -175,7 +180,7 @@ function menuHtml(list) {
     if (full) tip = ' '; // 꽉 참: 아래 한 줄로 알림
     else if (key === 'bf' && boatBusy()) tip = '누군가 배에 타고 있어요';
     else if (key === 'bf' && list.some((r) => r.k === 'bf')) tip = '이미 대어잡이 선원을 모으는 중이에요';
-    return `<button class="qm-k${tip ? ' dis' : ''}" data-k="${key}" type="button"${tip ? ` data-tip="${tip}"` : ''}><b>${k.ico}</b>${k.t}<small>${k.max}명</small></button>`;
+    return `<button class="qm-k${tip ? ' dis' : ''}" data-k="${key}" type="button"${tip ? ` data-tip="${tip}"` : ''}><b>${k.ico}</b><span>${k.t}<small>${k.max}명</small></span></button>`;
   };
   return `<div class="qm-menu">${b('single')}${b('double')}${b('bf')}<button class="qm-close" data-a="close" type="button" title="닫기">✕</button></div>`
     + (full ? '<div class="qm-full">지금은 모집이 3개라 꽉 찼어요 · 아래 모집에 참가해 보세요</div>' : '');
@@ -189,9 +194,10 @@ function headHtml(list) {
 }
 function mineHtml(r) {
   const k = KINDS[r.k], full = r.people.length >= k.max;
-  return `<div class="qm-li mine" data-r="${esc(r.id)}"><i class="qm-spin"></i><div class="who"><b class="qm-time">${tm(r.at)}</b><span>${k.ico} ${k.t} 모집 중</span></div>`
-    + `${seats(r, true)}${cnt(r)}${full ? '<span class="qm-done">✅ 다 모였어요</span>' : ''}<button class="qm-btn out" data-a="stop" type="button">모집 취소</button>`
-    + `<div class="qm-sub2"><div class="qm-names">${names(r)}</div><div class="qm-fun">${funAt(r.at)}</div></div></div>`;
+  return `<div class="qm-li mine" data-r="${esc(r.id)}"><i class="qm-spin"></i><b class="qm-time">${tm(r.at)}</b><span class="qm-kind">${k.ico} ${k.t} 모집 중</span>`
+    + '<button class="qm-btn out" data-a="stop" type="button">모집 취소</button>'
+    + `<div class="qm-line">${seats(r, true)}${cnt(r)}${full ? '<span class="qm-done">✅ 다 모였어요</span>' : ''}<span class="qm-names">${names(r)}</span></div>`
+    + `<div class="qm-sub2"><div class="qm-fun">${funAt(r.at)}</div></div></div>`;
 }
 function rowHtml(r) {
   const k = KINDS[r.k], me = qm.join?.h === r.id && r.people.some((p) => p.me);
@@ -199,8 +205,12 @@ function rowHtml(r) {
   const btn = me ? '<button class="qm-btn out" data-a="leave" type="button">참가 철회하기</button>'
     : `<button class="qm-btn${why ? ' dis' : ''}" data-a="join" data-id="${esc(r.id)}" type="button"${why ? ` data-tip="${why}"` : ''}>참가</button>`;
   const full = r.people.length >= k.max;
-  return `<div class="qm-li${me ? ' joined' : ''}" data-r="${esc(r.id)}"><span class="ico">${k.ico}</span><div class="who"><b>${esc(r.nick)} · ${k.t}</b>`
-    + `<span>${me ? `<i>${names(r)}</i>` : `⏱ ${tm(r.at)}`}</span></div>${seats(r, me)}${cnt(r)}${full ? '<span class="qm-done">✅</span>' : ''}${btn}</div>`;
+  if (me) { // 참가함: 이름은 둘째 줄에 (잘리지 않게)
+    return `<div class="qm-li joined" data-r="${esc(r.id)}"><span class="ico">${k.ico}</span><div class="who"><b>${esc(r.nick)} · ${k.t}</b><span>⏱ ${tm(r.at)}</span></div>`
+      + `${seats(r, true)}${cnt(r)}${full ? '<span class="qm-done">✅</span>' : ''}${btn}<div class="qm-line"><span class="qm-names">${names(r)}</span></div></div>`;
+  }
+  return `<div class="qm-li" data-r="${esc(r.id)}"><span class="ico">${k.ico}</span><div class="who"><b>${esc(r.nick)} · ${k.t}</b>`
+    + `<span>⏱ ${tm(r.at)}</span></div>${seats(r, false)}${cnt(r)}${full ? '<span class="qm-done">✅</span>' : ''}${btn}</div>`;
 }
 
 let lastHtml = '', seen = null;
