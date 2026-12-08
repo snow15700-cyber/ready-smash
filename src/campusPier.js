@@ -127,6 +127,45 @@ export function buildPierArea(anim = null) {
     for (const z of [BF_BOAT.z - 2, BF_BOAT.z + 2, BF_BOAT.z + 5.5, BF_BOAT.z - 5.5]) {
       const t = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.13, 6, 10), tireMat); t.position.set(BD.x0 - 0.1, top - 0.55, z); t.rotation.y = Math.PI / 2; g.add(t);
     }
+    // ⚓ 항구 표지판 2개 (12/7 사용자 확정: 입구 안내 표지판 + 대어잡이 배 앞 부두 대형 '항구 · 베타테스트 중' 간판)
+    const wallTop = top + 0.98, wallZ = BW.z0 - 0.17;
+    const harborBoard = (tex, w, h, x, z, ry, postH) => {
+      const sg = new THREE.Group(); sg.position.set(x, wallTop, z); sg.rotation.y = ry;
+      const cy = postH + h / 2;
+      addBox(sg, w + 0.14, h + 0.14, 0.1, std(0x1b2c4a, { roughness: 0.65 }), 0, cy, 0).castShadow = true;
+      const mat = new THREE.MeshBasicMaterial({ map: tex });
+      const front = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); front.position.set(0, cy, 0.056); sg.add(front);
+      const back = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); back.position.set(0, cy, -0.056); back.rotation.y = Math.PI; sg.add(back);
+      const px = w * 0.34;
+      for (const s of [-1, 1]) cyl(0.06, 0.07, postH + 0.2, metal, s * px, (postH + 0.2) / 2 - 0.05, 0, 8, sg);
+      g.add(sg);
+    };
+    const entTex = canvasTex(512, 260, (c) => {
+      c.fillStyle = '#183a6d'; c.fillRect(0, 0, 512, 260);
+      c.strokeStyle = '#ffd64a'; c.lineWidth = 10; c.strokeRect(5, 5, 502, 250);
+      c.fillStyle = '#ffffff'; c.font = FONT(84); c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText('← ⚓ 항구', 256, 86);
+      c.fillStyle = '#ffd836'; c.fillRect(16, 158, 480, 82);
+      c.fillStyle = '#16233d'; c.font = FONT(52); c.fillText('🚧 베타테스트 중', 256, 202);
+    });
+    harborBoard(entTex, 2.2, 1.12, BW.x1 - 2.3, wallZ, 0.35, 0.55); // 횟집 서쪽 방파제 입구 (처마·초롱 안 가리게)
+    const bigTex = canvasTex(768, 420, (c) => {
+      c.fillStyle = '#143466'; c.fillRect(0, 0, 768, 420);
+      c.strokeStyle = '#ffd64a'; c.lineWidth = 14; c.strokeRect(7, 7, 754, 406);
+      c.fillStyle = '#ffffff'; c.font = FONT(114); c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText('⚓ 항구', 384, 102);
+      c.fillStyle = '#9fe0ff'; c.font = FONT(36);
+      c.fillText('🐋 다 같이 대어잡이 선착장', 384, 182);
+      // 크게 눈에 띄는 노란 베타테스트 배너 + 상하 사선 띠
+      c.fillStyle = '#ffd836'; c.fillRect(20, 224, 728, 170);
+      c.save(); c.beginPath(); c.rect(20, 224, 728, 18); c.rect(20, 376, 728, 18); c.clip();
+      c.fillStyle = '#1a2236';
+      for (let x = -40; x < 800; x += 42) { c.beginPath(); c.moveTo(x, 220); c.lineTo(x + 20, 220); c.lineTo(x + 4, 400); c.lineTo(x - 16, 400); c.closePath(); c.fill(); }
+      c.restore();
+      c.fillStyle = '#141e33'; c.font = FONT(84);
+      c.fillText('베타테스트 중', 384, 312);
+    });
+    harborBoard(bigTex, 3.8, 2.08, (BD.x0 + BD.x1) / 2, wallZ, 0.22, 0.65); // 대어잡이 배 앞 부두 대형 간판
     // 테트라포드: 네 다리(정사면체 방향) 원뿔을 하나로 → 바다 쪽 가장자리에 두 줄로 쌓음, 전부 한 메시
     const legs = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]].map((d) => {
       const c = new THREE.CylinderGeometry(0.2, 0.42, 0.95, 6); c.translate(0, 0.475, 0);
@@ -431,14 +470,8 @@ export function buildPierArea(anim = null) {
     cyl(0.04, 0.04, 1.0, woodDark, K.x0 + 0.45, top + 0.5, K.z0 + 3.24, 6);
   }
 
-  // (선착장 위 '🎣 낚시터' 표지판은 없앰 — 11/25 사용자: 표지판은 전망대 옆 계단 입구 것만)
+  // (선착장 위 '🎣 낚시터' 표지판은 없앰 — 11/25 사용자: 표지판은 전망대 옆 계단 입구 것만 · 12/7 노란 테스트 메모지 제거)
   // ── 돌계단 2개: 데크 서쪽·동쪽 옆, 광장 끝(z0)에서 남쪽으로 곧게 내려가 판 위(z1)로 (넓고 조금 가파르게)
-  const noteTex = canvasTex(256, 256, (c) => {
-    c.fillStyle = '#ffe766'; c.fillRect(0, 0, 256, 256); c.fillStyle = 'rgba(0,0,0,.08)'; c.fillRect(0, 0, 256, 34); // 붙는 띠
-    c.fillStyle = '#4a3a12'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.font = FONT(34); c.fillText('피드백', 128, 78); c.fillText('부탁드립니다 🙏', 128, 120);
-    c.font = FONT(26); c.fillStyle = '#7a5a1a'; c.fillText('시스템 도입', 128, 176); c.fillText('고민중', 128, 210);
-  });
   const arrowTex = signTex('🎣 낚시터 ↓', '#e8f6fb', '#1f5f8a', 300), pole = std(0xc9ced4, { metalness: 0.5, roughness: 0.35 });
   // 계단 디딤판·바위·손잡이는 따로 모아 재질별로 합침(그리기 몇 번) — 내가 🎷 가운데에서 낚시할 때 뒤에서 카메라를 가려서 반투명 (ui/fishing.js, 11/28 사용자 요청)
   const sg = new THREE.Group();
@@ -461,9 +494,6 @@ export function buildPierArea(anim = null) {
     const arrow = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.42), new THREE.MeshBasicMaterial({ map: arrowTex }));
     arrow.position.set(ax, 1.15, S.z0 - 0.5); arrow.rotation.y = Math.PI; g.add(arrow);
     cyl(0.04, 0.04, 0.95, pole, ax, 0.48, S.z0 - 0.45, 6);
-    // 노란 포스트잇 (11/25 사용자: 낚시는 시험 중이라 의견을 받음) — 표지판 오른쪽 아래 모서리에 비스듬히
-    const note = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.4), new THREE.MeshBasicMaterial({ map: noteTex }));
-    note.position.set(ax - 0.5, 0.92, S.z0 - 0.52); note.rotation.set(0, Math.PI, -0.12); g.add(note); // 보는 사람 기준 오른쪽 아래 (글자 안 가리게)
   }
   g.add(mergeByMat(sg, 'pierStairs'));
   return g;
