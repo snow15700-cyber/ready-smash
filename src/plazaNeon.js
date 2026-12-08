@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { GRADE_MAT, ADD_K } from './plazaGrade.js';
 
 const Q = new URLSearchParams(location.search);
-export const NEON_SKY = Q.get('neon') !== '0'; // 지금은 켬 (끌 때 이 줄을 false로)
+export const NEON_SKY = Q.get('neon') === '1'; // 이벤트 종료(12/8 사용자 확정) — ?neon=1 로만 시험
 
 // 하늘 색 [지평선, 아래 중간, 위 중간, 꼭대기] — 밤은 ③ 그대로, 낮은 같은 색을 밝고 옅게
 const NIGHT = ['#ff8ac8', '#c862c8', '#6e40b0', '#2e2280'];
