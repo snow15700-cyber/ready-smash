@@ -567,3 +567,29 @@ export async function goalClaim(week) {
   }
   return r;
 }
+
+/* ───────── 🎄 연말 트리 소원 (supabase/79_xmas_wishes.sql, docs/dev/xmas.md 2단계) ───────── */
+// 소원 목록 조회 (손님도 볼 수 있음). 실패하면 null
+export async function xmasWishesList() {
+  const r = await call('pingpong_xmas_wishes_list', { p_token: account.loggedIn ? token() : null });
+  return r && r.status === 'ok' ? r : null;
+}
+// 내 소원 달기/수정 (로그인 필요) → { status: ok | empty | too_long | no_session | error, is_new, reward, wish }
+export async function xmasWishSave(text, ornament = 'ball', anonymous = false) {
+  if (!account.loggedIn) return { status: 'guest' };
+  const r = await call('pingpong_xmas_wish_save', {
+    p_token: token(),
+    p_text: String(text || ''),
+    p_ornament: ornament,
+    p_anonymous: !!anonymous,
+  });
+  if (r.status === 'ok' && r.reward && account.shop?.owned && !account.shop.owned.includes(r.reward)) {
+    account.shop.owned.push(r.reward);
+  }
+  return r;
+}
+// 소원 공감(❤️) 토글 (로그인 필요) → { status: ok | not_found | no_session | error, wish_id, liked, likes }
+export async function xmasWishLike(wishId) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return call('pingpong_xmas_wish_like', { p_token: token(), p_wish_id: wishId });
+}

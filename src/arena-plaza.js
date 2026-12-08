@@ -10,6 +10,7 @@ import { fillProps } from './campusModels.js';
 import { ARMS, BF_BOAT, BF_DOCK, SEA_Y, onBfDock, BOARD, CAT_NOOK, DECK, FOUNTAIN, heightAt, KIM_SPOT, LIGHTHOUSES, MARKET, onPier, PARKING, PIER, SHOP_SPOTS, STAIRS, SPAWN, SPOTS, TABLE_SPOTS, toWorld } from './campusLayout.js';
 import { DECK_TELE_Z } from './campusProps.js';
 import { GACHA_OUT, SHOP_D } from './campusShops.js';
+import { SEASON_XMAS } from './xmas/flag.js';
 
 // 탁구대 (② 탁구대에 서서 경기, plaza.md 2장): 긴 쪽이 x. A팀(side 0) = 서쪽(x−) 끝, B팀(side 1) = 동쪽(x+) 끝.
 // 자리 4칸: 0·1 = A팀 1번·2번, 2·3 = B팀 1번·2번 (각 팀이 탁구대를 볼 때 1번이 왼쪽)
@@ -109,7 +110,9 @@ export const PLAZA = {
     { id: 'truck', ...SPOTS.truck, box: [-2.6, 3.0, -1.15, 1.6, 3.2] }, // 🚚 간식 트럭 메뉴 (10장 ②, src/games/props/plazaProps.js) — 탁자·의자는 따로(앉기)
     { id: 'vending', ...SPOTS.vending, box: [-0.62, 0.62, -0.45, 0.5, 2.05] }, // 🥤 자판기 (분리수거함은 빼고)
     { id: 'parking', ...PARKING, box: [-PARKING.w / 2, PARKING.w / 2, -PARKING.d / 2, PARKING.d / 2, 9.5] }, // 🚗 주차장 → '09시까지 출근하세요' (src/games/commute/plazaCommute.js)
-    { id: 'fountain', x: FOUNTAIN[0], z: FOUNTAIN[1], yaw: 0, box: [-3.62, 3.62, -3.62, 3.62, 1.05], round: [3.62, 1.05] }, // ⛲ 동전 던지기 — 1층 돌 테두리(반지름 3.62·높이 ~1m)만 눌림(11/29) (10장 ④, src/games/props/sights.js)
+    SEASON_XMAS
+      ? { id: 'xmas_tree', x: FOUNTAIN[0], z: FOUNTAIN[1], yaw: 0, box: [-3.8, 3.8, -3.8, 3.8, 9.2], round: [3.8, 9.2] } // 🎄 연말 중앙 트리 → 소원 달기/보기 (src/xmas/wishes.js)
+      : { id: 'fountain', x: FOUNTAIN[0], z: FOUNTAIN[1], yaw: 0, box: [-3.62, 3.62, -3.62, 3.62, 1.05], round: [3.62, 1.05] }, // ⛲ 동전 던지기 — 1층 돌 테두리(반지름 3.62·높이 ~1m)만 눌림(11/29) (10장 ④, src/games/props/sights.js)
     ...[-3, 3].map((dx) => ({ id: 'scope', x: SPOTS.deck.x + dx, z: SPOTS.deck.z + DECK_TELE_Z(DECK.z1 - DECK.z0), y: DECK.h, yaw: 0, box: [-0.35, 0.35, -0.45, 0.4, 1.6] })), // 🔭 망원경 2개
     { id: 'market', x: MARKET.x, z: MARKET.z, y: PIER.y, yaw: 0, box: [-MARKET.w / 2, MARKET.w / 2, -MARKET.d / 2, MARKET.d / 2 + 0.6, 4.3], door: MARKET.door }, // 🍣 횟집 (지붕 초밥을 눌러도) (낚시 14장 1b) — 문 앞으로 걸어가 횟집 창
     { id: 'bfboat', x: BF_BOAT.x, z: BF_BOAT.z, y: SEA_Y, yaw: BF_BOAT.yaw, box: [-5.7, 5.7, -1.8, 1.8, 7] }, // 🐋 대어잡이 배 → 부두로 걸어가 배에 타기 (src/games/bigfish/plazaCrew.js)
@@ -195,6 +198,7 @@ export function buildPlaza() {
     grass: c.ground,
     dolphins: c.dolphins, // 🐬 바다 돌고래 (campusFx.js makeDolphins) — 🔭 망원경이 씀
     snowLayer: c.snowLayer,
+    xmasTree: c.xmasTree, // 🎄 연말 중앙 트리 (src/xmas/tree.js) — 소원 오너먼트 동적 배치
     knob: root.getObjectByName('gacha-knob'),
     sky: '#cfe8fb',
     fog: [60, 220],

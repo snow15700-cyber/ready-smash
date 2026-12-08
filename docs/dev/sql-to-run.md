@@ -5,7 +5,7 @@
 > **실행 완료**: `supabase/01`~`78` 모두 (상세 내역은 git 기록). 새 SQL 다음 번호는 **`79_...sql`**.
 
 ## 실행할 것
-(지금은 없음)
+- `supabase/79_xmas_wishes.sql` — 🎄 연말 2단계: 광장 크리스마스 트리 소원 달기·보기·공감 (표 `pingpong_xmas_wishes` · `pingpong_xmas_wish_likes` · `pingpong_xmas_config`, 함수 3개)
 
 ## 참고 SQL (운영용)
 - **다 같이 목표 1주차 보상 허락**:

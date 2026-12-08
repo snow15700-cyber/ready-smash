@@ -1059,6 +1059,94 @@ export function localServer(fn, a) {
       else { p.title = a.p_ach; out = { status: 'ok' }; }
       if (out.status === 'ok') out = { status: 'ok', player: pj(p), got: Object.entries(p.ach).map(([id, at]) => ({ id, at })), new: fresh };
     }
+  } else if (fn === 'pingpong_xmas_wishes_list') {
+    const p = a.p_token ? me() : null;
+    const list = (db.xmasWishes ||= []);
+    const likes = (db.xmasWishLikes ||= {});
+    const sorted = [...list].sort((x, y) => (y.updated_at || 0) - (x.updated_at || 0)).slice(0, 200);
+    const fmt = (w) => {
+      const lk = likes[w.id] || [];
+      return {
+        id: w.id,
+        nick: w.anonymous ? '익명의 산타' : w.nickname,
+        anonymous: !!w.anonymous,
+        ornament: w.ornament,
+        text: w.text,
+        likes: lk.length,
+        liked: !!(p && lk.includes(p.id)),
+        is_mine: !!(p && w.player_id === p.id),
+        updated_at: new Date(w.updated_at || now).toISOString(),
+      };
+    };
+    const mineRow = p ? list.find((w) => w.player_id === p.id) : null;
+    const mine = mineRow ? {
+      id: mineRow.id,
+      ornament: mineRow.ornament,
+      text: mineRow.text,
+      anonymous: !!mineRow.anonymous,
+      likes: (likes[mineRow.id] || []).length,
+      updated_at: new Date(mineRow.updated_at || now).toISOString(),
+    } : null;
+    out = { status: 'ok', wishes: sorted.map(fmt), mine };
+  } else if (fn === 'pingpong_xmas_wish_save') {
+    const p = me();
+    if (!p) out = { status: 'no_session' };
+    else {
+      const text = String(a.p_text || '').replace(/[\r\n\t]+/g, ' ').trim();
+      if (text.length < 1) out = { status: 'empty' };
+      else if (text.length > 60) out = { status: 'too_long' };
+      else {
+        const orn = ['ball', 'star', 'cane', 'gift'].includes(a.p_ornament) ? a.p_ornament : 'ball';
+        const anon = !!a.p_anonymous;
+        const list = (db.xmasWishes ||= []);
+        const likes = (db.xmasWishLikes ||= {});
+        let row = list.find((w) => w.player_id === p.id);
+        const isNew = !row;
+        if (!row) {
+          row = { id: 'wish-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36), player_id: p.id, rewarded: false, created_at: now };
+          list.push(row);
+        }
+        row.nickname = p.nick;
+        row.anonymous = anon;
+        row.ornament = orn;
+        row.text = text;
+        row.updated_at = now;
+        const lk = likes[row.id] || [];
+        out = {
+          status: 'ok',
+          is_new: isNew,
+          reward: null, // 6단계에서 보상 아이템 확정 시 연결
+          wish: {
+            id: row.id,
+            nick: row.anonymous ? '익명의 산타' : row.nickname,
+            anonymous: row.anonymous,
+            ornament: row.ornament,
+            text: row.text,
+            likes: lk.length,
+            liked: lk.includes(p.id),
+            is_mine: true,
+            updated_at: new Date(row.updated_at).toISOString(),
+          },
+        };
+      }
+    }
+  } else if (fn === 'pingpong_xmas_wish_like') {
+    const p = me();
+    if (!p) out = { status: 'no_session' };
+    else {
+      const list = (db.xmasWishes ||= []);
+      const row = list.find((w) => w.id === a.p_wish_id);
+      if (!row) out = { status: 'not_found' };
+      else {
+        const likes = (db.xmasWishLikes ||= {});
+        const arr = (likes[row.id] ||= []);
+        const i = arr.indexOf(p.id);
+        let liked;
+        if (i >= 0) { arr.splice(i, 1); liked = false; }
+        else { arr.push(p.id); liked = true; }
+        out = { status: 'ok', wish_id: row.id, liked, likes: arr.length };
+      }
+    }
   } else if (fn === 'pingpong_logout') {
     delete db.sessions[a.p_token];
     out = { status: 'ok' };
