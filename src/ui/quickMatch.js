@@ -50,7 +50,8 @@ css.textContent = `
 #qm .qm-k b { font-size: 22px; line-height: 1; }
 #qm .qm-k small { font-size: 11px; font-weight: 600; opacity: .7; }
 #qm .qm-k:hover:not(.dis) { background: #f26b1d; border-color: #ffb070; }
-#qm .qm-k.dis { opacity: .42; cursor: not-allowed; filter: grayscale(.7); }
+#qm .qm-k.dis { cursor: not-allowed; color: rgba(255,255,255,.4); background: rgba(28,38,66,.9); }
+#qm .qm-k.dis b { filter: grayscale(1); opacity: .45; }
 #qm .qm-close { width: 34px; height: 64px; border-radius: 14px; font-size: 18px; background: rgba(255,255,255,.12); }
 #qm .qm-close:hover { background: rgba(224,51,60,.85); }
 #qm [data-tip] { position: relative; }
@@ -58,7 +59,7 @@ css.textContent = `
 #qm [data-tip]:hover::after { content: attr(data-tip); position: absolute; left: 0; top: calc(100% + 8px); white-space: nowrap; z-index: 2; padding: 7px 11px; border-radius: 10px;
   font-size: 12.5px; font-weight: 700; opacity: 1; filter: none; color: #fff; background: rgba(12,18,34,.95); border: 1px solid rgba(255,255,255,.25); pointer-events: none; }
 #qm .qm-menu-wrap { display: flex; flex-direction: column; gap: 6px; }
-#qm .qm-full { font-size: 12.5px; font-weight: 700; color: #ffd9ae; }
+#qm .qm-full { align-self: flex-start; padding: 5px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: #ffd9ae; background: rgba(28,38,66,.9); }
 /* 공통 카드 */
 #qm .qm-card { width: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 7px; padding: 11px 13px; border-radius: 18px;
   background: rgba(28,38,66,.84); border: 1px solid rgba(255,255,255,.22); box-shadow: 0 10px 26px rgba(0,0,0,.28); backdrop-filter: blur(8px); }
