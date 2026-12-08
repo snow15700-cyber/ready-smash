@@ -480,7 +480,7 @@ export function createPlazaView(world, handlers) {
   const tBox = (r, h) => new THREE.Box3(new THREE.Vector3(r.x0, 0, r.z0), new THREE.Vector3(r.x1, h, r.z1));
   const tableBoxes = [...PLAZA.tables.map((t, i) => ({ t: i, box: tBox(t.rect, 1.1) })), { t: 'kim', box: tBox(K.rect, 1.1) },
     { t: 'kim', box: tBox({ x0: K.chef[0] - 0.45, x1: K.chef[0] + 0.45, z0: K.z - 0.45, z1: K.z + 0.45 }, 1.9) }]; // 김제빵을 눌러도
-  const pBox = new THREE.Box3();
+  const pBox = new THREE.Box3(), groundP = new THREE.Vector3();
   const pickers = []; // 다른 파일이 더하는 누를 것 (고양이 등): (광선) → { d: 거리, click() } | null
   function pick(px, py) {
     const rect = world.renderer.domElement.getBoundingClientRect();
@@ -488,7 +488,9 @@ export function createPlazaView(world, handlers) {
     world.camera.updateMatrixWorld();
     ray.setFromCamera(ndc, world.camera);
     if (frame.on) ray.ray.applyMatrix4(frame.inv); // 경기장 거품 안: 세상 좌표 → 광장 좌표
-    let best = null, bd = Infinity;
+    // 바닥을 먼저 잰다: 땅바닥 너머(절벽 아래 횟집·고양이·배 등)에 있는 물건이 땅을 뚫고 눌리는 버그 방지
+    const hasGround = groundHit(ray.ray, groundP);
+    let best = null, bd = hasGround ? groundP.distanceTo(ray.ray.origin) + 0.15 : Infinity;
     // 경기장 거품 안(관전 중): 광장 물건(가게·탁구대·김제빵·고양이 등)은 안 보이므로 누르지 않음 — 바닥(걷기)과 거품 안 사람만.
     // 11/28: 관전 중 바닥을 누른 곳이 마침 김제빵 탁구대 자리면 김제빵과 1대1이 시작되던 것
     const bubbleIn = frame.on;
@@ -515,15 +517,15 @@ export function createPlazaView(world, handlers) {
     }
     if (!bubbleIn) for (const pk of pickers) { const r = pk(ray.ray); if (r && r.d < bd) { bd = r.d; best = { extra: r }; } }
     if (best) return best;
-    if (!groundHit(ray.ray, hitP)) return null;
-    if (bubbleIn) return { ground: [hitP.x, hitP.z] };
+    if (!hasGround) return null;
+    if (bubbleIn) return { ground: [groundP.x, groundP.z] };
     // 바닥의 자리 칸 근처를 눌렀으면 그 칸
     for (let t = 0; t < PLAZA.tables.length; t++) {
-      const s = PLAZA.tables[t].seats.findIndex((pt) => Math.hypot(pt[0] - hitP.x, pt[1] - hitP.z) < 0.55);
+      const s = PLAZA.tables[t].seats.findIndex((pt) => Math.hypot(pt[0] - groundP.x, pt[1] - groundP.z) < 0.55);
       if (s >= 0) return { seat: [t, s] };
     }
-    if (Math.hypot(PLAZA.kim.spot[0] - hitP.x, PLAZA.kim.spot[1] - hitP.z) < 0.55) return { kim: true };
-    return { ground: [hitP.x, hitP.z] };
+    if (Math.hypot(PLAZA.kim.spot[0] - groundP.x, PLAZA.kim.spot[1] - groundP.z) < 0.55) return { kim: true };
+    return { ground: [groundP.x, groundP.z] };
   }
 
   // ───── 입력: 왼쪽 클릭(탭) = 걷기, 오른쪽 버튼 끌기(휴대폰은 한 손가락 끌기) = 돌리기, 휠(두 손가락) = 가까이/멀리 ─────
