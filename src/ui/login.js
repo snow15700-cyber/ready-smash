@@ -1,9 +1,7 @@
 import { account, changePin, claimDaily, cleanNick, lastNick, login, logout, playAsGuest, signup, validPin } from '../account.js';
 import { initAudio, playUI } from '../audio.js';
-import { LATEST_UPDATE, UPDATES } from '../updates.js';
 import { hud } from './hud.js';
 import { HOWTO_KEY, show } from './screen.js';
-import { openTutorial } from './tutorial.js';
 import { $, esc } from './state.js';
 import { runAchCheck } from './titles.js';
 import { renderMissions } from './missions.js';
@@ -54,6 +52,13 @@ $('btn-sync').addEventListener('click', () => {
   $('me-menu').classList.add('hidden');
   import('../games/fishing/syncCal.js').then((m) => m.openSyncCal());
 });
+let tutMod = null, tutLoad = null;
+export function openTutorial(tab = 0) {
+  $('howto').classList.remove('hidden');
+  if (tutMod) { tutMod.showTutorialTab(tab); return; }
+  (tutLoad ||= import('./tutorial.js').then((m) => (tutMod = m)).catch((e) => { tutLoad = null; console.warn('[tutorial]', e); }))
+    .then((m) => m?.showTutorialTab(tab));
+}
 $('btn-howto').addEventListener('click', () => { playUI('click'); openTutorial(0); }); // 📖 튜토리얼 (ui/tutorial.js)
 const closeHowto = () => {
   $('howto').classList.add('hidden');
@@ -64,8 +69,14 @@ $('howto').addEventListener('click', (e) => { if (e.target === $('howto')) close
 
 // 업데이트 내역 창 (src/updates.js). 아직 못 본 최신 업데이트가 있으면 아이콘에 N 표시 + 광장이 보일 때 한 번 저절로 (autoUpdates, design.md 5장)
 const UPD_KEY = 'smash-updates-seen'; // 본 업데이트 id
-export function updSeen() {
-  try { return localStorage.getItem('smash-updates-seen') === LATEST_UPDATE; } catch { return true; }
+let updMod = null, updLoad = null, updRendered = false;
+const loadUpdates = () => (updMod ? Promise.resolve(updMod) : (updLoad ||= import('../updates.js').then((m) => (updMod = m)).catch((e) => { updLoad = null; throw e; })));
+export function updSeen(latest = updMod?.LATEST_UPDATE) {
+  if (!latest) return true;
+  try { return localStorage.getItem(UPD_KEY) === latest; } catch { return true; }
+}
+export function refreshUpdDot() {
+  loadUpdates().then((m) => { $('upd-dot').classList.toggle('hidden', updSeen(m.LATEST_UPDATE)); }).catch(() => {});
 }
 // 📦 맨 위 이사 카드 (commute.md 7장 ③): 옛 09시로 가서(같은 탭) '코인과 데이터 싸들고 이사하기' · 주차장 바로 가기
 //  · ?smash=<이 주소> → 옛 사이트가 이사 링크를 이 주소로 보냄(옛 사이트 move-out.js가 탁구 주소인지 확인) — test 미리보기에서도 돌아옴
@@ -80,12 +91,16 @@ const MOVE_CARD = `
       <button type="button" data-cm="park">🚗 주차장 바로 가기</button>
     </div>
   </section>`;
-$('upd-list').innerHTML = iconize(MOVE_CARD + UPDATES.map((u, i) => `
+function renderUpdates(m) {
+  if (updRendered) return;
+  updRendered = true;
+  $('upd-list').innerHTML = iconize(MOVE_CARD + m.UPDATES.map((u, i) => `
   <section class="upd-day">
     <h3>${u.date}${u.tag ? ` <span class="upd-tag">${u.tag}</span>` : ''}${i === 0 ? ' <span class="upd-new">NEW</span>' : ''}</h3>
     <ul class="upd-big">${u.big.map(([ico, t, d]) => `<li><i>${ico}</i><div><b>${t}</b><p>${d}</p></div></li>`).join('')}</ul>
     ${u.small.length ? `<details><summary>자잘한 변경·고침 ${u.small.length}개</summary><ul>${u.small.map((t) => `<li>${t}</li>`).join('')}</ul></details>` : ''}
   </section>`).join('')); // 이모지 → 선 아이콘 (emojiIcons.js)
+}
 $('upd-list').addEventListener('click', (e) => {
   const b = e.target.closest('[data-cm]');
   if (!b) return;
@@ -94,23 +109,31 @@ $('upd-list').addEventListener('click', (e) => {
   closeUpdates();
   if (plazaApi.walkNear) plazaApi.walkNear(PARKING.gate, () => hud.toast('🚗 주차 빌딩에 도착! 건물을 누르면 출근길로 출발해요', 3200));
 });
-$('btn-updates').addEventListener('click', () => {
+$('btn-updates').addEventListener('click', async () => {
   playUI('click');
   $('upd-list').scrollTop = 0;
   $('updates').classList.remove('hidden');
-  try { localStorage.setItem(UPD_KEY, LATEST_UPDATE); } catch { /* 무시 */ }
   $('upd-dot').classList.add('hidden');
+  if (!updMod && !updRendered) $('upd-list').innerHTML = '<p class="note">불러오는 중…</p>';
+  try {
+    const m = await loadUpdates();
+    renderUpdates(m);
+    try { localStorage.setItem(UPD_KEY, m.LATEST_UPDATE); } catch { /* 무시 */ }
+  } catch {
+    if (!updRendered) $('upd-list').innerHTML = '<p class="note">업데이트 내역을 불러오지 못했어요. 다시 열어 주세요</p>';
+  }
 });
 // 새 업데이트를 아직 안 봤으면 광장이 보이고 잠깐 뒤 한 번 저절로 (plaza.js 매 프레임) — 다른 창(치는 방법·이사 창)이 닫힌 뒤, 이사 링크를 들고 온 탭은 이사가 먼저
 let updAutoDone = false, updAutoAt = 0;
 export function autoUpdates() {
   if (updAutoDone) return;
-  if (updSeen()) { updAutoDone = true; return; }
+  if ($('lobby').classList.contains('hidden') || document.querySelector('.howto-pop:not(.hidden)')) { updAutoAt = 0; return; } // 로그인한 뒤 광장(로비)에서만
+  if (!updMod) { loadUpdates().catch(() => {}); return; }
+  if (updSeen(updMod.LATEST_UPDATE)) { updAutoDone = true; return; }
   let moving = false;
   try { moving = !!sessionStorage.getItem('smash-cm-move'); } catch { /* 무시 */ }
   const now = performance.now();
   if (moving) { updAutoDone = true; return; } // 이사 링크를 들고 온 탭: 이사 창이 먼저 — 이번엔 안 띄움(N 표시는 남음)
-  if ($('lobby').classList.contains('hidden') || document.querySelector('.howto-pop:not(.hidden)')) { updAutoAt = 0; return; } // 로그인한 뒤 광장(로비)에서만
   if (!updAutoAt) { updAutoAt = now; return; }
   if (now - updAutoAt < 1200) return;
   updAutoDone = true;

@@ -254,7 +254,9 @@ function feel(dist, playing, beat) {
     // D 뒷바퀴 빛 꼬리: 지나온 옆 위치를 따라 휨
     if (!wheelTrails) wheelTrails = makeWheelTrails();
     wheelTrails.visible = true;
-    const now = songPos; xHist.push(now, pm.position.x);
+    const now = songPos;
+    if (xHist.length && now < xHist[xHist.length - 2]) xHist.length = 0;   // 새 판(곡 시간이 처음으로) → 지난 판 기록 버림 (안 버리면 꼬리가 지난 판 자리에 멈춰 안 따라옴, 12/7 🐞)
+    xHist.push(now, pm.position.x);
     while (xHist.length > 4 && xHist[0] < now - 0.6) xHist.splice(0, 2);
     const xAt = t => { if (t <= xHist[0]) return xHist[1]; for (let i = xHist.length - 4; i >= 0; i -= 2) if (xHist[i] <= t) { const k = (t - xHist[i]) / Math.max(1e-6, xHist[i + 2] - xHist[i]); return xHist[i + 1] + (xHist[i + 3] - xHist[i + 1]) * k; } return xHist[1]; };
     const back = 2.1, y = 0.12, W = 0.24;

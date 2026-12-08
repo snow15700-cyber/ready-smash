@@ -34,16 +34,13 @@ export const PATHS = [
   [-11, 0.6, -2.6, 3.4], [-15.4, -10, -11, 5], // 서: 상점 골목
   [-1.4, 4.6, 1.4, 19], [-1.4, 19, 3.7, 21.8], [0.5, 21.8, 3.7, 32.3], // 남: 경기 구역 → 낚시터 서쪽 계단으로 곧게
   [2.6, 0.6, 13, 3.4], [11.8, -4, 14.6, 0.6], // 동: 쉼터·시계탑
+  [-29.1, 33.2, -26.3, 38.8], [-26.3, 33.2, -19.5, 35.8], // 남서: 광장·주차장 아래 → 항구 직통 계단 산책로 (coast-polish.md 2단계)
 ];
 
 // 그룹 안(로컬) 점 → 광장 점. three.js rotation.y = yaw 와 같은 돌림
 export function toWorld(o, lx, lz) {
   const c = Math.cos(o.yaw || 0), s = Math.sin(o.yaw || 0);
   return [o.x + lx * c + lz * s, o.z - lx * s + lz * c];
-}
-export function toLocal(o, x, z) {
-  const dx = x - o.x, dz = z - o.z, c = Math.cos(o.yaw || 0), s = Math.sin(o.yaw || 0);
-  return [dx * c - dz * s, dx * s + dz * c];
 }
 // ── 바다 전망대 + 낚시터 (docs/dev/fishing.md 12장·14장 1b, 사용자 확정 11/25·11/26)
 // 데크는 절벽 끝까지, 바다는 광장보다 6m 아래. 데크 양옆(서·동) 넓고 가파른 돌계단으로 내려가면 → 'ㄷ자' 넓은 선착장 (14장 1b, 11/26 사용자 확정 A안):
@@ -52,7 +49,7 @@ export function toLocal(o, x, z) {
 // 선착장 판·서는 곳은 서버(36_fish_pier_u.sql)·rules.js와 맞춰 둔 자리 — 옮기면 SQL도 같이.
 export const SEA_Y = -6;
 export const DECK = { x0: 4, x1: 18, z0: 32.3, z1: 39, h: 0.25 }; // 광장 좌표 네모 + 바닥 높이
-export const CLIFF = { x0: -8, x1: 30, face: 39 }; // 절벽 벽 (광장 땅 끝 z = face)
+export const CLIFF = { x0: -36.2, x1: 34.2, face: 39 }; // 절벽 벽 (광장 땅 끝 z = face, 서쪽 끝~동쪽 끝 전체)
 export const PIER = { x0: -6, x1: 28, z0: 39, z1: 46.5, y: SEA_Y + 1.65 }; // 앞 판 (데크 가운데 x 11 기준 좌우 같게). y = 나무 판 윗면
 // 팔 2개: 앞 판 양 끝에서 남쪽(바다)으로 11m. 팔 끝 바깥 모서리에 등대
 export const ARMS = [
@@ -64,21 +61,22 @@ export const WOODS = [PIER, ...ARMS]; // 나무 판 전부 (걷기·찌가 떨�
 export const LH_BASES = ARMS.map((A) => { const cx = (A.x0 + A.x1) / 2; return { x0: cx - 1.45, x1: cx + 1.45, z0: A.z1, z1: A.z1 + 2.4 }; });
 export const LIGHTHOUSES = LH_BASES.map((B, i) => ({ side: ARMS[i].side, x: (B.x0 + B.x1) / 2, z: (B.z0 + B.z1) / 2, r: 0.8 }));
 export const HARBOR = { x0: ARMS[0].x1, x1: ARMS[1].x0, z0: PIER.z1, z1: ARMS[0].z1 }; // 팔 사이 작은 항구
-// 돌계단 2개: 데크 서쪽 옆 · 동쪽 옆(x0~x1), 광장 끝(z0, 높이 0)에서 남쪽으로 곧게 → 선착장 판(z1, 높이 PIER.y)
+// 돌계단 3개: 낚시터 서·동(데크 양옆) + 항구 직통(주차장 아래, coast-polish.md 1단계). 광장 끝(z0, 높이 0)에서 남쪽으로 → 아래 판(z1, PIER.y)
 export const STAIRS = [
   { side: 'west', x0: 0.5, x1: 3.7, z0: 39, z1: 43.5 },
   { side: 'east', x0: 18.3, x1: 21.5, z0: 39, z1: 43.5 },
+  { side: 'harbor', x0: -29.4, x1: -26.0, z0: 39, z1: 43.5 },
 ];
 // 앞 판 위 구역 (14장 1b): 서쪽 계단 아래 🍣 횟집(정면이 남쪽) + 📈 칠판 · 동쪽 계단 아래 🐾 고양이 쉼터
 export const MARKET = { x: -3.1, z: 40.75, w: 4.8, d: 3.1, door: [-3.1, 43.4] }; // 횟집 건물 가운데·크기, 문 앞(서면 '🍣 횟집' 버튼)
 export const BOARD = { x: -0.35, z: 43.9, w: 1.7 }; // 시세 칠판 (횟집 오른쪽 앞, 남쪽을 봄)
 export const CAT_NOOK = { x0: 22.2, x1: 27.6, z0: 39, z1: 42.6 }; // 고양이 쉼터 (상자·방석·생선 바구니)
-// 🐋 다 같이 대어잡이 부두 (bigfish.md 8-7, 사용자 확정 12/6): 횟집 서쪽 — 앞 판 서쪽 끝에서 서쪽으로 건너는 판 + 남쪽으로 뻗은 부두.
+// 🐋 다 같이 대어잡이 부두 (bigfish.md 8-7 · coast-polish.md 1단계 12/8):
+//   연결로 폭 6.0m(z 39.5~45.5) + 항구 마당 폭 5.5m(x -30~-24.5) + 주차장 아래 직통 계단(STAIRS[2]).
 //   배는 부두 서쪽에 뱃머리를 남쪽으로 묶음. 낚시 판(WOODS)과 따로 — 여기선 낚시 안 함(서버 36 규칙 그대로)
-//   12/6 사용자 요청: 발라드 박자 친구들(백조·등불, x -23 ~ -11)을 가리지 않게 서쪽으로 더 멀리 · 콘크리트 방파제 느낌(테트라포드)
 export const BF_DOCK = [
-  { x0: -30, x1: PIER.x0, z0: 41.5, z1: 44.5 }, // 건너는 판 (절벽 쪽에 담)
-  { x0: -30, x1: -27, z0: 44.5, z1: 57 }, // 부두
+  { x0: -30, x1: PIER.x0, z0: 39.5, z1: 45.5 }, // 해안 연결로 (폭 6.0m)
+  { x0: -30, x1: -24.5, z0: 45.5, z1: 57 }, // 항구 마당 (폭 5.5m)
 ];
 export const BF_BOAT = { x: -32.6, z: 51.5, yaw: -Math.PI / 2 }; // 묶인 배 (뱃머리 = 남쪽). 배 길이 약 11m · 폭 3.7m
 export const onBfDock = (x, z, m = 0) => BF_DOCK.some((R) => inRect(R, x, z, m));
@@ -92,7 +90,7 @@ export function heightAt(x, z) {
   if (x > DECK.x0 && x < DECK.x1 && z > DECK.z0 && z < DECK.z1) return DECK.h;
   const S = stairAt(x, z);
   if (S) return stairY(z, S);
-  if (z > PIER.z0 - 0.01 && x > PIER.x0 - 1) return PIER.y;
-  if (onBfDock(x, z, 0.6)) return PIER.y; // 🐋 대어잡이 부두
+  if (z > CLIFF.face - 0.01) return PIER.y; // 절벽 남쪽(선착장·항구·바다) — 바다 위에서 카메라가 광장(0m)으로 오인해 막히는 버그 방지
+  if (x < CLIFF.x0 || x > CLIFF.x1) return SEA_Y; // 서·동쪽 해안 바깥 바다
   return 0;
 }

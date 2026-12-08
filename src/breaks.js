@@ -34,8 +34,6 @@ export function breakAt(ms = nowMs()) {
 //   끝나면 저절로 원래대로. 서버 코인은 서버 시계로, 여기는 화면 알림·로컬 가짜 서버만
 export const BOOST = { pct: 150, end: Date.parse('2026-12-14T00:00:00+09:00'), until: '12/13(일)' };
 export const boostAt = (ms = nowMs()) => (ms < BOOST.end ? BOOST : null);
-// 쉬는 시간 '코인 보너스'가 붙는 때 (이벤트 동안은 없음 — 쉬는 시간 자체(라테 망둥어 등)는 breakAt 그대로)
-export const breakBonusAt = (ms = nowMs()) => (boostAt(ms) ? null : breakAt(ms));
 
 // 쉬는 시간 안내 글자 (광장 시계탑, ui/plazaBoards.js): [위 줄, 아래 줄]
 const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.floor(m % 60)).padStart(2, '0')}`;

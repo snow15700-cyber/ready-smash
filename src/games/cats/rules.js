@@ -38,8 +38,8 @@ export const CUSHION_Y = 0.09; // 방석 위
 const LINK_MAX = 9;
 // 고양이가 걷는 바닥: 나무 판(계단 옆구리는 빼고) + 계단 가운데 줄(손잡이 안쪽) + 계단 위 풀밭(데크 옆)
 const STAIR_TOP_Z = 32.8;
-const inStairLane = (x, z) => STAIRS.some((S) => x > S.x0 + 0.3 && x < S.x1 - 0.3 && z > STAIR_TOP_Z && z < S.z1 + 0.6);
-const catGround = (x, z) => inStairLane(x, z) || (onWood(x, z) && !STAIRS.some((S) => x > S.x0 - 0.3 && x < S.x1 + 0.3 && z < S.z1 + 0.3));
+const inStairLane = (x, z) => [SW, SE].some((S) => x > S.x0 + 0.3 && x < S.x1 - 0.3 && z > STAIR_TOP_Z && z < S.z1 + 0.6);
+const catGround = (x, z) => inStairLane(x, z) || (onWood(x, z) && ![SW, SE].some((S) => x > S.x0 - 0.3 && x < S.x1 + 0.3 && z < S.z1 + 0.3));
 // 낚시 게시판(서쪽 계단 위 풀밭, 광장 쪽을 봄 — 판이 동서로 김) 자리
 const FB = SPOTS.fishBoard;
 // 막히는 곳: 계단 옆구리·횟집·칠판·쉼터 상자 더미(쉼터 동쪽 끝)·낚시 게시판

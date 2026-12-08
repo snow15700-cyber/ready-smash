@@ -13,7 +13,7 @@ import { PIER, STAIRS, stairAt } from '../campusLayout.js';
 import { addon, plazaApi, registerAddon } from './plazaAddons.js';
 import { noteCatch } from './plazaChat.js';
 import { logNews } from './plazaLog.js';
-import { easeInOut, orbitBlend } from '../plaza.js';
+import { easeInOut, orbitBlend } from '../plazaView.js';
 import { hud as toastHud } from './hud.js';
 import { curScreen } from './screen.js';
 import { renderMe } from './login.js';
@@ -263,7 +263,7 @@ addEventListener('resize', () => { if (on) resize(); });
 //   나·다른 사람 모두, 각 PC가 캐릭터 위치로 계산 (메시지 없음 · 보기만 다름)
 const others = new Map(); // id → { rod, bob, line, b, at }
 const tipW = new THREE.Vector3(), toV = new THREE.Vector3();
-const rodZone = (x, z) => !!stairAt(x, z) || PLAZA.onPier(x, z);
+const rodZone = (x, z) => { const s = stairAt(x, z); return (!!s && s.side !== 'harbor') || PLAZA.onPier(x, z); };
 const CARRY_PITCH = -0.32; // 들고 걸을 때: 거의 세워서 조금 앞으로
 function otherOf(id, f) {
   let o = others.get(id);

@@ -1,5 +1,6 @@
 // 광장: 창(랭킹·꾸미기·뽑기 탭)을 여는 동안 · 로그인 화면의 카메라 (plaza.md 19장)
 // ui/plaza.js에서 떼어 냄 (cleanup.md 10번). 광장 상태(pz)·3D(view)는 plaza.js가 매 프레임 넘겨 준다.
+import { account } from '../account.js';
 import { PLAZA } from '../arena-plaza.js';
 import { toWorld } from '../campusLayout.js';
 import { dressTabNow } from './dress.js';
@@ -48,16 +49,17 @@ export function windowFrame(p, { view, pz, myFig, myLook, busy, gacha }) {
     win.scr = scr;
     view.put(myFig());
   }
-  const login = curScreen === 'login' || curScreen === ''; // '' = 자동 로그인 기다리는 중 (로그인 화면과 같은 카메라)
-  view.setMeHidden(login || busy); // 낚시 중엔 낚시 캐릭터(낚싯대 든)가 대신 서 있음
+  const login = curScreen === 'login' || curScreen === ''; // '' = 대기화면·자동 로그인 중 (광장 전경 카메라)
+  const authedIntro = curScreen === '' && account.loggedIn; // 자동 로그인 완료된 대기화면: 광장 가운데 전경에서 내 캐릭터 뒤로 내려앉음
+  view.setMeHidden((login && !authedIntro) || busy); // 낚시 중엔 낚시 캐릭터(낚싯대 든)가 대신 서 있음
   if (gacha) view.setFocus(gacha);
   else if (login) {
     const L = WIN_CAM.login, a = L.base + Math.sin(performance.now() / 1000 * L.speed) * L.sway;
     const sx = Math.sin(a), cz = Math.cos(a);
-    // 보는 점을 카메라 왼쪽으로 옮기면 광장이 화면 오른쪽에 보인다 (카메라 오른쪽 = (-cz, sx)... 휴대폰은 가운데)
-    const sh = innerWidth < 760 ? 0 : L.shift;
+    // 보는 점을 카메라 왼쪽으로 옮기면 광장이 화면 오른쪽에 보인다 (카메라 오른쪽 = (-cz, sx)... 휴대폰·로그인 입장 전경은 가운데)
+    const sh = innerWidth < 760 || authedIntro ? 0 : L.shift;
     const lx = -cz * sh, lz = L.cz + sx * sh;
-    view.setFocus({ pos: [lx + sx * L.r, L.y, lz + cz * L.r], look: [lx, 1.2, lz] }, win.fresh);
+    view.setFocus({ pos: [lx + sx * L.r, L.y, lz + cz * L.r], look: [lx, 1.2, lz], dur: 1.15 }, win.fresh);
   } else if (scr === 'dress' && dressTabNow() === 'gacha') view.setFocus(WIN_CAM.gacha);
   else if (scr === 'dress') {
     const lk = JSON.stringify(myLook());

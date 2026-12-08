@@ -87,12 +87,6 @@ function bigImage(it) {
   try { if (BIG[it.cat]) return BIG[it.cat](it, 512) || imgOf(it)?.src; } catch { /* 작은 그림으로 */ }
   return imgOf(it)?.src;
 }
-// 전설 아이템이 휘익 할 때 그 아이템의 소리
-function itemSound(it) {
-  if (it.cat === 'paddle') A.playHit('perfect', null, null, it.sound);
-  else if (it.cat === 'ball') A.playTable(6, null, null, it.sound);
-  else A.playUI('legend');
-}
 
 /* ───────── 색 ───────── */
 const COL = {

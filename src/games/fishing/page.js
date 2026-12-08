@@ -2,7 +2,7 @@
 // 서버: 같은 브라우저에서 게임에 로그인해 두면 서버를 씀(코인·도감·업적), 아니면 이 브라우저에만.
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import * as THREE from 'three';
-import { buildCampus } from '../../campusMock.js';
+import { buildCampus } from '../../campusBuild.js';
 import { account, autoLogin, fishDex, fishDexImport, syncServerClock, srvNow } from '../../account.js';
 import { useServerDex } from './dex.js';
 import { setSoundOn } from './sound.js';

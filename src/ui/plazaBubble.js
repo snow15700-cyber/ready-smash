@@ -16,7 +16,7 @@ import { victoryCamOn } from '../victory.js';
 import { applyLook, arenaOf } from '../items.js';
 import { AI_LOOK, AI_NAME, KIM_ID } from '../match.js';
 import { joinRoom } from '../net.js';
-import { fireBand } from '../plaza.js';
+import { fireBand } from '../plazaView.js';
 import { measureWalls } from '../arenaWalls.js';
 import { CHAR_Z } from '../scene.js';
 import { CHEERS, cheerHooks, cheerState, crowdJoin, crowdLeave, pickCheerTeam, sendCheer } from './cheer.js';

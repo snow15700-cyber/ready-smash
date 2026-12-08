@@ -54,6 +54,5 @@ export function logNews(text) {
   if (last && last.nick == null && last.text === text && now - last.t < 5000) return;
   push({ nick: null, text: String(text), t: now });
 }
-export const logFold = (f) => setFold(!!f);
 export const logDebug = () => lines.map((l) => (l.nick != null ? `${l.nick}: ${l.text}` : l.text));
 if (!IS_MOBILE) draw();

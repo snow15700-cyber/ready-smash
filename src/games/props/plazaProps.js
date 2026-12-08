@@ -7,10 +7,11 @@ import { watchIcons } from '../../emojiIcons.js';
 import * as THREE from 'three';
 import { account, plazaBuy } from '../../account.js';
 import { playUI } from '../../audio.js';
-import { SPOTS, toWorld } from '../../campusLayout.js';
+import { PIER, SPOTS, toWorld } from '../../campusLayout.js';
 import { VEND_OUT } from '../../campusProps.js';
 import { hud } from '../../ui/hud.js';
 import { renderMe } from '../../ui/login.js';
+import { world } from '../../ui/state.js';
 import { addon, plazaApi, registerAddon } from '../../ui/plazaAddons.js';
 import { FOOD_FX, foodSummary } from './rules.js';
 import { EAT, FOOD, HOLD, TRUCK_MENU, foodIconURL, holdFood, makeFood, sitPose } from './models.js';
@@ -28,7 +29,7 @@ for (const sx of [-1, 1]) {
   const [x, z] = toWorld(T, -0.5 + sx * 0.85, 2.6);
   SEATS.push({ x, z, y: 0.505, yaw: yawTo(x, z, TABLE[0], TABLE[1]), stand: toWorld(T, -0.5 + sx * 1.5, 2.6), group: 'truck' });
 }
-// 🪑 광장 가장자리 벤치 4개 (campusMock.js: x ±21.6, z 9·20, 돌림 ±π/2 → 앉으면 광장 쪽을 봄). 벤치마다 2자리. 걸어가는 곳은 광장 안쪽
+// 🪑 광장 가장자리 벤치 4개 (campusBuild.js: x ±21.6, z 9·20, 돌림 ±π/2 → 앉으면 광장 쪽을 봄). 벤치마다 2자리. 걸어가는 곳은 광장 안쪽
 for (const sx of [-1, 1]) for (const bz of [9, 20]) {
   const B = { x: sx * 21.6, z: bz, yaw: sx * Math.PI / 2 }; // 앉으면 광장 쪽을 봄
   for (const lx of [-0.42, 0.42]) {
@@ -42,6 +43,13 @@ for (const dx of [-5.2, 5.2]) {
   for (const lx of [-0.42, 0.42]) {
     const x = D.x + dx - lx, z = D.z + 0.4 - 0.05;
     SEATS.push({ x, z, y: 0.25 + BENCH_Y, yaw: Math.PI, stand: [x, D.z - 0.45], group: `d${dx}` });
+  }
+}
+// ⚓ 항구 연결로 벤치 2개 (campusPier.js: x −16.6 · −12.6, z 40.35, 돌림 π → 바다를 봄). 바닥 높이 PIER.y
+for (const bx of [-16.6, -12.6]) {
+  for (const lx of [-0.42, 0.42]) {
+    const x = bx - lx, z = 40.35 - 0.05;
+    SEATS.push({ x, z, y: PIER.y + BENCH_Y, yaw: Math.PI, stand: [x, 41.25], group: `hb${bx}` });
   }
 }
 
@@ -292,7 +300,7 @@ function frame(now, p, walking) {
     const P = holdOn(f, st?.h || null);
     const s = st?.s ?? null;
     if (s !== P.seat) {
-      if (s != null) { P.sit?.stand(); P.sit = sitPose(f.c, SIT_STYLE, SEATS[s].y); P.seatIdx = s; }
+      if (s != null) { P.sit?.stand(); P.sit = sitPose(f.c, SIT_STYLE, SEATS[s].y); P.seatIdx = s; P.seatY = SEATS[s].y; }
       P.seat = s;
     }
     // 앉기 ↔ 서기를 0.3초에 부드럽게 (서 있는 자리 → 의자 위)
@@ -309,11 +317,74 @@ function frame(now, p, walking) {
       g.rotation.y = f.yaw + d * e;
       if (P.sitK >= 1) f.yaw = S.yaw;
       if (P.sitK < 1 && s == null) f.c.body.rotation.x *= e;
-    } else if (P.sit && s == null) { P.sit.stand(); P.sit = null; P.seatIdx = null; }
+    } else if (P.sit && s == null) { P.sit.stand(); P.sit = null; P.seatIdx = null; P.seatY = null; }
     if (!P.hold && !P.sit && P.key === '') f.prop = null;
   }
+  tickFpFood(t, walking);
 }
-function hidden() { closePop(); pillFrame(false); }
+
+// ── 1인칭 손에 든 음식·음료 뷰모델 (커피·에이드·붕어빵·핫도그·캔·빵 6종, 탁구채·낚싯대는 안 보임) ──
+const fp = { grp: null, item: null, holder: null, key: '' };
+const fpEase = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
+function clearFpFood() {
+  if (fp.item && fp.holder) fp.holder.remove(fp.item);
+  fp.item = null; fp.key = '';
+  if (fp.grp) fp.grp.visible = false;
+}
+function tickFpFood(t, walking) {
+  const cam = plazaApi.view?.cam, fpK = cam?.fpK || 0;
+  const h = me.h;
+  const show = fpK > 0.55 && !!h && !!plazaApi.view?.root?.visible;
+  if (!show) { if (fp.grp) fp.grp.visible = false; return; }
+  const age = t - h[1] / 1000;
+  if (age > EAT.life + 0.35) { clearFpFood(); return; }
+  if (!fp.grp) {
+    fp.grp = new THREE.Group();
+    fp.grp.name = 'fpFoodView';
+    fp.holder = new THREE.Group();
+    // 둥근 떠 있는 손(왼손 — 3인칭 음식 들기와 같은 쪽)
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 10), new THREE.MeshLambertMaterial({ color: 0xf6f2ea }));
+    hand.position.set(-0.045, -0.02, 0.02);
+    fp.holder.add(hand);
+    fp.grp.add(fp.holder);
+    plazaApi.view.root.add(fp.grp);
+  }
+  const key = h.join(':');
+  if (fp.key !== key) {
+    if (fp.item) fp.holder.remove(fp.item);
+    fp.item = makeFood(h[0], h[2]);
+    fp.item.scale.setScalar(0.5);
+    fp.holder.add(fp.item);
+    fp.key = key;
+  }
+  fp.item.userData.tick?.(t);
+  // 카메라 위치·방향에 딱 맞춤 (로컬 좌표: 왼쪽 아래 x -0.24, y -0.22, z -0.45)
+  fp.grp.visible = true;
+  fp.grp.position.copy(world.camera.position);
+  fp.grp.quaternion.copy(world.camera.quaternion);
+  const enter = Math.min(1, (fpK - 0.55) / 0.35);
+  const eIn = enter * enter * (3 - 2 * enter);
+  // 주기적으로 입 쪽으로 가져와 한 입/한 모금 먹는 모션 (holdFood와 같은 타이밍)
+  const bites = Math.floor(age / EAT.every), ph = age - bites * EAT.every;
+  let m = 0, dip = 0, chew = 0;
+  if (age >= 1 && age <= EAT.life && ph < EAT.bite) {
+    if (ph < 0.22) dip = Math.sin((ph / 0.22) * Math.PI);
+    else if (ph < 0.45) m = fpEase((ph - 0.22) / 0.23);
+    else if (ph < 0.75) { m = 1; chew = (ph - 0.45) / 0.3; }
+    else m = 1 - fpEase((ph - 0.75) / 0.45);
+  }
+  const bobX = walking ? Math.sin(t * 8.5) * 0.008 * (1 - m) : 0;
+  const bobY = walking ? Math.abs(Math.sin(t * 8.5)) * 0.01 * (1 - m) : Math.sin(t * 2.2) * 0.005 * (1 - m);
+  const bx = -0.24 + (-0.03 + 0.24) * m + bobX;
+  const by = -0.22 - (1 - eIn) * 0.22 + (-0.09 + 0.22) * m - dip * 0.025 + bobY;
+  const bz = -0.45 + (-0.34 + 0.45) * m;
+  fp.holder.position.set(bx, by, bz);
+  fp.holder.rotation.set(0.18 + m * 0.32, 0.35 - m * 0.25, -m * 0.38);
+  const size = age > EAT.life ? Math.max(0.01, 1 - (age - EAT.life) / 0.35) : 1 - 0.06 * Math.min(bites, 5);
+  const sq = chew ? 1 - Math.sin(chew * Math.PI) * 0.08 : 1;
+  fp.item.scale.set(0.5 * size / Math.sqrt(sq), 0.5 * size * sq, 0.5 * size / Math.sqrt(sq));
+}
+function hidden() { closePop(); pillFrame(false); if (fp.grp) fp.grp.visible = false; }
 
 registerAddon({
   id: 'props',

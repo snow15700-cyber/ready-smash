@@ -16,7 +16,7 @@ function gradTex(steps) {
 const TOON = gradTex([110, 190, 255]);
 const toon = (c, o = {}) => new THREE.MeshToonMaterial({ color: c, gradientMap: TOON, ...o });
 const basic = (c, o) => new THREE.MeshBasicMaterial({ color: c, ...o });
-const OUTLINE = new THREE.ShaderMaterial({
+export const OUTLINE = new THREE.ShaderMaterial({
   uniforms: { c: { value: new THREE.Color(0x2a2340) }, w: { value: 0.018 } },
   vertexShader: 'uniform float w; void main(){ vec3 p = position + normal * w; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }',
   fragmentShader: 'uniform vec3 c; void main(){ gl_FragColor = vec4(c, 1.0); }',

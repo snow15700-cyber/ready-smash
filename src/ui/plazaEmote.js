@@ -4,7 +4,7 @@
 // 보기만 다름 (판정·경기 메시지 그대로)
 import { account, myEquip } from '../account.js';
 import { ITEM, emoteSlots, swatch } from '../items.js';
-import { posAt } from '../plaza.js';
+import { posAt } from '../plazaView.js';
 import { ic } from '../icons.js';
 import { hud } from './hud.js';
 import { addons, plazaApi, registerAddon } from './plazaAddons.js';

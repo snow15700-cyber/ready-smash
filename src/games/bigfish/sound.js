@@ -1,7 +1,8 @@
 // 🐋 대어잡이 소리 — 합성음은 혼자 낚시 것(fishing/sound.js tone·noise·snd)을 그대로 씀, 여기는 대어잡이만의 소리
 //  · 시작 카운트 '3·2·1·시작!' 똑딱 · '!' 긴장 4박: 쿵 + 올라가는 '똑' 4번(하나·둘·셋·넷) + 점점 커지는 쏴아 · 한 방 성공 쾅 · 줄 끊김
 //  · 하나·둘·셋·넷 목소리: 브라우저 음성(speechSynthesis, 한국어 목소리가 있으면) — 녹음 파일 없음. 늦게 나오는 만큼 조금 일찍 부름
-import { audioCtx, noise, tone } from '../fishing/sound.js';
+import { audioCtx, audioOut, noise, tone } from '../fishing/sound.js';
+import hornUrl from '../../sounds/ship-horn.mp3?url';
 
 const atOf = (when) => { const ac = audioCtx(); return ac ? Math.max(0, when - ac.currentTime) : 0; };
 
@@ -126,6 +127,21 @@ export function sayCount(k) {
 }
 
 // 🎬 장면 소리 (2f): 뱃고동 '뿌우-웅' (두 번) · 엔진 '두두두' (점점 빨라짐)
+// ⛵ 출항·귀항 = 진짜 배 경적 녹음(사용자 12/7, src/sounds/ship-horn.mp3 약 5.9초) — 처음 한 번 받아 둠, 아직이면 합성 뱃고동
+let hornBuf = null;
+export function loadHorn() {
+  const ac = audioCtx(); if (!ac || hornBuf) return;
+  hornBuf = fetch(hornUrl).then((r) => r.arrayBuffer()).then((b) => new Promise((ok, no) => ac.decodeAudioData(b, ok, no)))
+    .then((b) => (hornBuf = b)).catch(() => (hornBuf = null));
+}
+// at초 뒤 녹음 경적 → { stop(fade) } (장면이 끝나면 줄여서 끔)
+export function realHorn(at = 0, gain = 0.55) {
+  const ac = audioCtx(); if (!ac) return null;
+  if (!(hornBuf instanceof AudioBuffer)) { loadHorn(); shipHorn(at); return null; }
+  const t = ac.currentTime + at, g = ac.createGain(), s = ac.createBufferSource();
+  g.gain.value = gain; s.buffer = hornBuf; s.connect(g); g.connect(audioOut()); s.start(t);
+  return { stop(fade = 0.6) { const n = ac.currentTime; g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(g.gain.value, n); g.gain.linearRampToValueAtTime(0.0001, n + fade); s.stop(Math.max(t, n) + fade + 0.05); } };
+}
 export function shipHorn(at = 0) {
   for (const [d, len] of [[0, 0.7], [0.85, 1.3]]) {
     tone(110, 108, len, { type: 'sawtooth', gain: 0.09, at: at + d });
@@ -145,3 +161,103 @@ export function shutter() {
   noise(0.05, { type: 'bandpass', f: 1800, gain: 0.22, at: 0.09 }); tone(900, 700, 0.04, { type: 'square', gain: 0.05, at: 0.09 });
   for (let i = 0; i < 6; i++) noise(0.025, { type: 'bandpass', f: 2600, gain: 0.07, at: 0.3 + i * 0.05 });
 }
+
+// 🎬 1단계 영화 합성음: 대어 조우 저음 '둥~' · 3막 빗소리 · 먼 천둥 · 실패 김빠지는 코믹음
+export function encounterBoom() {
+  tone(58, 36, 1.5, { type: 'sine', gain: 0.52 });
+  tone(116, 74, 1.35, { type: 'sawtooth', gain: 0.11 });
+  tone(87, 58, 1.2, { type: 'triangle', gain: 0.16, at: 0.03 });
+  noise(0.55, { type: 'lowpass', f: 900, f2: 140, gain: 0.26 });
+  noise(1.1, { type: 'bandpass', f: 420, f2: 180, q: 1.5, gain: 0.12, at: 0.08 });
+}
+export function rainBeat(when, spb) {
+  const at = atOf(when);
+  noise(spb * 1.15, { type: 'bandpass', f: 2600, f2: 3200, q: 0.6, gain: 0.022, at });
+}
+export function distantThunder() {
+  noise(1.6, { type: 'lowpass', f: 280, f2: 65, gain: 0.22 });
+  noise(1.1, { type: 'lowpass', f: 190, f2: 50, gain: 0.16, at: 0.45 });
+  tone(62, 34, 1.2, { type: 'sine', gain: 0.14, at: 0.05 });
+}
+export function failComic(at = 0) {
+  const notes = [[233, 224, 0.26], [220, 210, 0.26], [207, 198, 0.28], [196, 152, 0.85]];
+  let t = at;
+  for (let i = 0; i < notes.length; i++) {
+    const [f1, f2, dur] = notes[i];
+    tone(f1, f2, dur, { type: 'sawtooth', gain: 0.08, at: t });
+    tone(f1 * 0.5, f2 * 0.5, dur, { type: 'triangle', gain: 0.12, at: t });
+    t += dur + 0.04;
+  }
+  noise(0.45, { type: 'bandpass', f: 1400, f2: 450, q: 2, gain: 0.06, at: at + 0.95 }); // 김빠지는 푸쉬익
+}
+
+// 🤝 3단계 협동 리듬 · 📣 응원하기 합성음
+export function relayClear() {
+  for (const [i, f] of [523, 659, 784, 1047].entries()) tone(f, f * 1.01, 0.24, { type: 'triangle', gain: 0.13, at: i * 0.055 });
+  noise(0.28, { type: 'highpass', f: 4200, gain: 0.07, at: 0.15 });
+}
+export function heaveTick(k, n, when, spb) {
+  const at = atOf(when);
+  if (k < n) { const f = 523 + k * 140; tone(f, f * 1.12, spb * 0.35, { type: 'triangle', gain: 0.11, at }); return; }
+  tone(180, 70, 0.26, { type: 'sine', gain: 0.36, at }); tone(784, 1047, 0.22, { type: 'triangle', gain: 0.12, at });
+}
+export function heaveClear() {
+  for (const f of [392, 523, 659, 988]) tone(f, f, 0.55, { type: 'triangle', gain: 0.11 });
+  tone(196, 196, 0.45, { type: 'sine', gain: 0.22 });
+  noise(0.4, { type: 'highpass', f: 3600, gain: 0.08 });
+}
+// 💪 '끌어올려!!' 연타 (12/8): 누를 때마다 '툭' — 게이지(k 0~1)가 찰수록 높아짐 · 시작 = 쏴아 + 북 · 끝 = 게이지만큼 '딩'
+export function mashTap(k = 0) { const f = 260 + k * 520; tone(f, f * 1.3, 0.08, { type: 'triangle', gain: 0.12 }); tone(110, 70, 0.07, { type: 'sine', gain: 0.18 }); noise(0.04, { type: 'highpass', f: 2600, gain: 0.05 }); }
+export function mashStart() { tone(160, 90, 0.3, { type: 'sine', gain: 0.32 }); noise(0.5, { type: 'bandpass', f: 900, f2: 3200, q: 0.8, gain: 0.12 }); for (const [i, f] of [392, 523, 659].entries()) tone(f, f, 0.12, { type: 'square', gain: 0.05, at: i * 0.07 }); }
+export function mashEnd(k = 0) { const top = k >= 1 ? [523, 659, 784, 1047, 1319] : k >= 0.7 ? [523, 659, 784] : k >= 0.4 ? [523, 587] : [392, 330]; for (const [i, f] of top.entries()) tone(f, f, 0.2, { type: 'triangle', gain: 0.12, at: i * 0.06 }); }
+export function cheerTap(ci = 0) {
+  const f = ci ? 988 : 784;
+  tone(f, f * 1.08, 0.14, { type: 'triangle', gain: 0.13 });
+  noise(0.05, { type: 'bandpass', f: 2200, q: 1.5, gain: 0.06 });
+}
+export function cheerCharged(superOn = false) {
+  const notes = superOn ? [523, 659, 784, 1047, 1319] : [523, 659, 784, 1047];
+  for (const [i, f] of notes.entries()) tone(f, f * 1.02, 0.32, { type: 'triangle', gain: 0.11, at: i * 0.04 });
+  noise(0.35, { type: 'bandpass', f: 1600, f2: 4800, q: 1.2, gain: 0.06 });
+}
+export function friendshipPull(superOn = false) {
+  const chord = superOn ? [262, 392, 523, 659, 784, 1047, 1319] : [262, 392, 523, 659, 784, 1047];
+  for (const f of chord) tone(f, f * 1.005, 0.9, { type: 'triangle', gain: 0.085 });
+  tone(130, 48, 0.45, { type: 'sine', gain: 0.42 });
+  noise(0.9, { type: 'highpass', f: 4500, gain: 0.09, at: 0.05 });
+}
+export function cheerSigh() {
+  tone(380, 220, 0.32, { type: 'triangle', gain: 0.11, at: 0.18 });
+  noise(0.25, { type: 'bandpass', f: 1200, f2: 500, q: 2, gain: 0.05, at: 0.22 });
+}
+
+// 🛟💬 4단계 나이스 커버 · 빈 박자 응원 합성음
+export function niceCoverSfx() {
+  for (const [i, f] of [659, 880, 1175, 1319].entries()) tone(f, f * 1.02, 0.22, { type: 'triangle', gain: 0.13, at: i * 0.045 });
+  noise(0.18, { type: 'highpass', f: 3800, gain: 0.07, at: 0.08 });
+}
+
+// 🎬 투표 시네마틱 사운드: 남은 3·2·1초 심장박동 + 시계 틱 · 선택 시 묵직한 타격음('묻고 더블로 가'는 금빛 울림)
+export function votePulse(secLeft = 3) {
+  const k = Math.max(0, 4 - secLeft); // 3→1, 2→2, 1→3
+  tone(68 + k * 4, 38, 0.18, { type: 'sine', gain: 0.24 + k * 0.05 });
+  tone(62 + k * 4, 36, 0.15, { type: 'sine', gain: 0.17 + k * 0.04, at: 0.16 });
+  noise(0.03, { type: 'bandpass', f: 1600 + k * 350, q: 2.2, gain: 0.06 + k * 0.02 });
+  tone(920 + k * 140, 880 + k * 140, 0.045, { type: 'triangle', gain: 0.05 + k * 0.015 });
+}
+export function votePick(isDouble = false) {
+  if (isDouble) {
+    tone(110, 40, 0.34, { type: 'sine', gain: 0.44 });
+    tone(220, 146, 0.26, { type: 'sawtooth', gain: 0.06 });
+    for (const [i, f] of [587, 740, 880].entries()) tone(f, f * 1.01, 0.3, { type: 'triangle', gain: 0.09, at: 0.03 + i * 0.035 });
+    noise(0.18, { type: 'bandpass', f: 1800, f2: 4200, q: 1.2, gain: 0.08, at: 0.02 });
+    return;
+  }
+  tone(150, 72, 0.24, { type: 'sine', gain: 0.32 });
+  tone(330, 330, 0.26, { type: 'triangle', gain: 0.09, at: 0.02 });
+  tone(494, 494, 0.24, { type: 'sine', gain: 0.07, at: 0.05 });
+  noise(0.07, { type: 'lowpass', f: 1100, gain: 0.09 });
+}
+
+
+

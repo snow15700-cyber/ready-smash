@@ -1,0 +1,76 @@
+/* 📖 튜토리얼 창 (ui/tutorial.js, docs/dev/tutorial.md) — 낚시 게시판처럼 위 탭 + 글 목록만 스크롤 */
+#howto .howto.tu { width: min(480px, 100%); overflow: hidden; }
+.tu-tabs { flex: none; display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.tu-tabs button { height: 34px; padding: 0 12px; border: 0; border-radius: 999px; font: 700 14px var(--font-ui, system-ui); color: #fff; background: rgba(255,255,255,.16); cursor: pointer; }
+.tu-tabs button.on { background: #2ea3e6; }
+.tu-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; }
+.tu-title { margin-top: 4px; }
+.tu-pic:empty { display: none; }
+#howto .tu-list { margin: 2px 0 4px; padding-left: 20px; line-height: 1.6; font-size: 15px; color: #fff; }
+.tu-list li { margin: 3px 0; }
+.gx .tu-list b { color: #ffd36b; }
+#howto .tu > .big { flex: none; }
+
+/* 🎬 링크 접속 시네마틱 대기화면 (src/ui/entrySplash.js) */
+.entry-splash {
+  position: fixed; inset: 0; z-index: 9000;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 50% 34%, #2f69c8 0%, #1f4e9c 54%, #15346b 100%);
+  transition: opacity .45s ease, transform .45s ease;
+  cursor: default;
+}
+.entry-splash.can-enter { cursor: pointer; }
+.entry-splash.out { opacity: 0; transform: scale(1.03); pointer-events: none; }
+.entry-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.entry-ui {
+  position: relative; z-index: 2;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; padding: 24px; pointer-events: none;
+}
+.entry-logo {
+  font-family: 'Jua', system-ui, sans-serif; font-weight: normal; line-height: 1.02;
+  font-size: clamp(28px, 4.4vw, 44px); color: #fff;
+  text-shadow: 0 4px 16px rgba(0,0,0,.32);
+  margin-bottom: 28px;
+}
+.entry-logo span {
+  display: block; margin-top: -2px;
+  font-size: clamp(62px, 10.5vw, 96px); color: var(--tt-red-glow, #ff3b42);
+  text-shadow: 0 4px 0 rgba(255,255,255,.96), 0 12px 28px rgba(0,0,0,.36);
+}
+.entry-logo.entry-slam { animation: entry-slam .48s cubic-bezier(.2, .85, .3, 1) forwards; }
+@keyframes entry-slam {
+  0% { opacity: 0; transform: scale(1.36) translateY(-10px); }
+  55% { opacity: 1; transform: scale(.95) translateY(2px); }
+  80% { transform: scale(1.03) translateY(0); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+.entry-foot { min-height: 78px; display: flex; flex-direction: column; align-items: center; justify-content: center; width: min(290px, 78vw); }
+.entry-bar-wrap { width: 100%; }
+.entry-bar {
+  width: 100%; height: 11px; padding: 2px; border-radius: 999px;
+  background: rgba(255,255,255,.22); border: 1px solid rgba(255,255,255,.32);
+  overflow: hidden;
+}
+#entry-bar-fill {
+  width: 0; height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, #9be2ff, var(--tt-ball, #ff8a1f), var(--tt-red-glow, #ff3b42));
+  transition: width .08s linear;
+}
+.entry-status { margin: 10px 0 0; font: 600 14px/1.3 var(--font-ui); color: rgba(255,255,255,.92); text-shadow: 0 1px 4px rgba(0,0,0,.28); }
+.entry-enter { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.entry-enter-btn {
+  padding: 13px 28px; border: 1px solid rgba(255,255,255,.4); border-radius: 999px;
+  font: 800 16px/1.2 var(--font-ui); color: #fff; letter-spacing: .02em;
+  background: linear-gradient(180deg, var(--tt-red-hi, #e5343b), var(--tt-red-lo, #c81f27));
+  box-shadow: 0 8px 24px rgba(215,38,46,.45), 0 0 0 0 rgba(255,255,255,.4);
+  animation: entry-pulse 1.45s ease-in-out infinite;
+  pointer-events: auto;
+}
+.entry-enter-btn:hover, .entry-enter-btn:active { transform: none; }
+@keyframes entry-pulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 8px 24px rgba(215,38,46,.45), 0 0 0 0 rgba(255,255,255,.38); }
+  50% { transform: scale(1.04); box-shadow: 0 10px 28px rgba(215,38,46,.6), 0 0 0 11px rgba(255,255,255,0); }
+}
+.entry-enter-sub { margin: 0; font: 500 13px/1.3 var(--font-ui); color: rgba(255,255,255,.86); text-shadow: 0 1px 4px rgba(0,0,0,.25); }
+

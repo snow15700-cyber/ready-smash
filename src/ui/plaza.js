@@ -9,7 +9,7 @@
 // - 정해진 채팅: 문구 번호(+ 숫자 몇 개)만 보낸다({k:'say', id, c, v} — 문구는 ui/plazaChat.js), 한 사람 2초에 한 번, 머리 위 말풍선 약 3초.
 // - 최대 40명 (41번째부터는 '광장이 꽉 찼어요' → 혼자 광장, 30초 뒤 다시 시도).
 import { account, myEquip, myTitle } from '../account.js';
-import { autoUpdates } from './login.js';
+import { autoUpdates, openTutorial } from './login.js';
 import { titleText } from '../achievements.js';
 import { initAudio, playUI } from '../audio.js';
 import { PLAZA } from '../arena-plaza.js';
@@ -22,7 +22,7 @@ import { windowFrame, winFresh } from './plazaWinCam.js';
 import { CALL_GAP, KIM_WAIT, callKim, initCall, kimBye, kimCan, kimCheck, needText, onCall, onInvite, onPerson, renderWho, sendCall, sendInvite, syncKimRuns } from './plazaCall.js';
 import { ic } from '../icons.js';
 import { joinPlaza, makeCode } from '../net.js';
-import { cleanWalk, createPlazaView, planWalk, posAt } from '../plaza.js';
+import { cleanWalk, createPlazaView, planWalk, posAt } from '../plazaView.js';
 import { addons, plazaApi } from './plazaAddons.js';
 import { doEmote, emotePanelHtml } from './plazaEmote.js';
 import { CHAT_CATS, PHRASES, myPhrase, phraseHint, phraseText } from './plazaChat.js';
@@ -34,7 +34,6 @@ import { coinsHTML, hud } from './hud.js';
 import { lobbyRooms } from './lobbyList.js';
 import { TEAM_NAME, enterTable, h2hOf, leaveRoom, myId, myStreak, room, roomHooks } from './room.js';
 import { closeWindow, curScreen } from './screen.js';
-import { openTutorial } from './tutorial.js'; // 📖 튜토리얼 (게시판 오른쪽 종이 → 🏓 탁구 탭)
 import { $, IS_MOBILE, MOBILE_MSG, esc, game, myNemesis, myNick, preview, world } from './state.js';
 import { BUBBLE_IN } from '../arena-plaza.js';
 import { aiWaveStart, bub, bubbleArena, bubbleClip, bubbleFrame, bubbleHooks, bubbleLeave, bubbleSeated, matchWaveDebug, matchWaveOut, rememberPlazaEnv, setSeated, stop as bubbleStop, warmWave } from './plazaBubble.js';
@@ -86,6 +85,11 @@ const pz = {
   kim: null, callT: {}, invT: new Map(), invGotT: new Map(), kimSeen: new Map(), popFor: null,
 };
 const view = createPlazaView(world, { onGround: (pt) => walkTo(pt), onShop: goShop, onSpot, onTable, onSeat, onKim, onPerson });
+const povBtn = $('pz-pov');
+if (povBtn) {
+  view.onPov((fp) => { povBtn.textContent = fp ? '👁️ 1인칭' : '👁️ 3인칭'; povBtn.classList.toggle('on', fp); });
+  povBtn.addEventListener('click', () => { playUI('click'); view.setFirstPerson(!view.isFirstPerson()); });
+}
 initCall({ pz, view, tableState, renderTables, onTable, walkTo, say, sendInfo, rsvOf, faceOf, kimLocal }); // ⑤ 모집 알림·초대·김제빵 부르기 (plazaCall.js)
 let sky = null; // 시간·날씨 (src/plazaSky.js), 광장을 처음 켤 때 만든다
 
@@ -717,6 +721,8 @@ export function plazaFrame(now) {
     }
   }
   if (!shown) { for (const a of addons()) a.hidden?.(); bubbleStop(); if (!arenaPreview()) view.setInput(true); return false; }
+  // 대기화면(curScreen '') 중 자동 로그인이 끝나면 내 꾸미기 모습을 미리 입혀 굽기(bakeChar)까지 끝내 둔다
+  if (curScreen === '' && account.loggedIn && !pz.authedPut) { pz.authedPut = true; view.put(myFig()); }
   if (!bubbleArena()) for (const side of world.team) for (const c of side) c.group.visible = false; // 랠리하는 로비 캐릭터는 숨김
   // 걷는 중: 한 구간이 끝나면 다음 구간, 다 왔으면 도착해서 할 일 (가게 열기·혼자 하기)
   const nowMs = Date.now();

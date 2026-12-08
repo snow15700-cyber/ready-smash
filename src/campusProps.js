@@ -69,7 +69,7 @@ export function fountain(anim) {
   const rnd = () => ((sd = (sd * 9301 + 49297) % 233280) / 233280);
   // 바닥 둘레 원형 포장: 광장 바닥과 같은 화강석을 동심원으로 (12/1 사용자, src/campusFloor.js)
   const ringTex = fountainPaveTex(5.2);
-  // 11/28: 분수에서 뻗는 길(campusMock.js PATHS, 높이 0.012)과 같은 높이라 겹쳐서 깜빡였음 → 조금 위 + 앞에 그리기(polygonOffset)
+  // 11/28: 분수에서 뻗는 길(campusBuild.js PATHS, 높이 0.012)과 같은 높이라 겹쳐서 깜빡였음 → 조금 위 + 앞에 그리기(polygonOffset)
   const pave = new THREE.Mesh(new THREE.CircleGeometry(5.2, 64), new THREE.MeshLambertMaterial({ map: ringTex.map, bumpMap: ringTex.bump, bumpScale: 1.2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
   pave.rotation.x = -Math.PI / 2; pave.position.y = 0.022; pave.receiveShadow = true; g.add(pave);
   // 둥글게 놓는 돌 블록 (바깥 = +z 쪽이 바깥)

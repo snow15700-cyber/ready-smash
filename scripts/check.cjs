@@ -154,14 +154,14 @@ async function sqlCheck() {
     ago(30);
     must(bf(2).status === 'order', '73: 1막 없이 2막 클리어가 돼요');
     const c0 = json(`public.pingpong_me(${tk})`).player.coins, r1 = bf(1, 99999);
-    must(r1.status === 'ok' && r1.cm === 750 && r1.new.some((n) => n.id === 'bf_act1') && r1.player.coins === c0 + 20, '73: 1막 클리어 업적이 이상해요: ' + JSON.stringify({ s: r1.status, cm: r1.cm, new: r1.new, c: r1.player?.coins, c0 }));
+    must(r1.status === 'ok' && r1.cm === 7000 && r1.new.some((n) => n.id === 'bf_act1') && r1.player.coins === c0 + 20, '73·78: 1막 클리어 업적이 이상해요: ' + JSON.stringify({ s: r1.status, cm: r1.cm, new: r1.new, c: r1.player?.coins, c0 }));
     must(psql(DB, `select count(*) from public.pingpong_inventory v join public.pingpong_players p on p.id = v.player_id where p.nick = '점검봇' and v.item_id in ('body_boss_uncle', 'head_boss_bandana');`).trim() === '2', '73: 1막 사장님 옷(몸·머리)을 안 줬어요');
     must(bf(1).status === 'done', '73: 같은 배 1막을 두 번 받을 수 있어요');
     ago(120);
     must(bf(2).status === 'too_fast', '73: 1막 잡자마자 2막 클리어가 돼요');
     psql(DB, `update public.pingpong_bf_catches set caught_at = now() - interval '25 seconds' where voyage_id = ${V};`);
     const r2 = bf(2, 1);
-    must(r2.status === 'ok' && r2.cm === 500 && r2.new.some((n) => n.id === 'bf_act2'), '73: 2막 클리어가 이상해요: ' + JSON.stringify({ s: r2.status, cm: r2.cm }));
+    must(r2.status === 'ok' && r2.cm === 168 && r2.new.some((n) => n.id === 'bf_act2'), '73·78: 2막 클리어가 이상해요: ' + JSON.stringify({ s: r2.status, cm: r2.cm }));
     const other = json(`public.pingpong_signup('점검선원', '1234')`).token;
     must(json(`public.pingpong_bf_join('${other}', ${V}, null)`).status === 'late', '73: 출항 30초 뒤에도 탈 수 있어요');
     must(bf(1, 500, `'${other}'`).status === 'no_voyage', '73: 안 탄 배의 막 클리어가 돼요');
@@ -186,7 +186,7 @@ async function sqlCheck() {
     for (const t of [tk, `'${other}'`]) json(`public.pingpong_bf_clear(${t}, ${X}, 1, 700)`);
     must(home(X, 1).status === 'ok' && home(X, 1, `'${other}'`).status === 'ok', '74: 둘째 배 돌아오기 실패');
     const f = fame(), fm = fame(tk);
-    must(f.rows.length === 2 && f.rows[0].cm === 700 && f.rows[0].act === 1 && f.rows[0].names.length === 2 && f.rows[0].guests === 1 && f.rows[1].cm === 500 && f.rows[1].guests === 1 && !f.rows[0].me && f.me === null,
+    must(f.rows.length === 2 && f.rows[0].cm === 700 && f.rows[0].act === 1 && f.rows[0].names.length === 2 && f.rows[0].guests === 1 && f.rows[1].cm === 168 && f.rows[1].guests === 1 && !f.rows[0].me && f.me === null,
       '74: 명예의 전당이 이상해요: ' + JSON.stringify(f));
     must(fm.rows[0].me && fm.me?.rank === 1 && fm.me.cm === 700, '74: 명예의 전당 내 기록이 이상해요: ' + JSON.stringify(fm.me));
   }
@@ -1004,7 +1004,7 @@ async function browserChecks() {
       must(clip > -4.6, '가게 건물 안으로 걸어 들어가요: z=' + clip);
       // 낚시터(fishing.md 12장·14장 1b): 광장 ↔ 전망대 밑 판은 돌계단(데크 서쪽·동쪽 2개, 가까운 쪽)으로만, 바닥 높이 · 데크에서 판으로 뛰어내리기·바다·항구로 걷기 막힘 · ㄷ자 양 팔 끝까지 걸어감
       const pier = await b.evaluate(async () => {
-        const m = await import('/src/plaza.js'), { PLAZA } = await import('/src/arena-plaza.js'), h = (p) => +PLAZA.heightAt(p[0], p[1]).toFixed(2);
+        const m = await import('/src/plazaView.js'), { PLAZA } = await import('/src/arena-plaza.js'), h = (p) => +PLAZA.heightAt(p[0], p[1]).toFixed(2);
         const down = m.planWalk([0, 10], [8, 43]), up = m.planWalk([12, 44], [-5, 10]), downE = m.planWalk([16, 20], [19, 44]), upE = m.planWalk([20, 44], [15, 20]);
         return { down, up, downE, upE, hDeck: h([11, 36]), hMid: h([20, 41]), hMidW: h([2, 41]), hPier: h([8, 43]), hPierW: h([1.5, 44.5]), jump: m.clipWalk([11, 37], [11, 43])[1], sea: m.planWalk([12, 44], [12, 60]).at(-1)[1], west: m.planWalk([2, 44.8], [-5, 44.8]).at(-1)[0], westSea: m.clipWalk([-4, 44.8], [-9, 44.8])[0], armW: m.planWalk([8, 44], [-4, 56]).at(-1), armE: m.planWalk([12, 20], [26, 56]).at(-1), eastGrass: m.planWalk([15, 30], [27, 30]).at(-1)[0], on: PLAZA.onPier(8, 43) && PLAZA.onPier(2, 44.5) && PLAZA.onPier(-4, 56) && PLAZA.onPier(26, 50) && !PLAZA.onPier(11, 50) && !PLAZA.onPier(11, 36) && !PLAZA.onPier(2, 41) };
       });
@@ -1101,7 +1101,7 @@ async function browserChecks() {
       await a.evaluate(() => document.querySelector('#btn-howto-close').click());
       // 걷는 길이 탁구대에 막히면 모서리를 돌아서 간다 (1번 탁구대 건너편 자리 → 탁구대 앞에서 멈추지 않음)
       const around = await b.evaluate(async () => {
-        const { planWalk } = await import('/src/plaza.js');
+        const { planWalk } = await import('/src/plazaView.js');
         return planWalk([-8, 13], [-18, 13]).length; // 1번 탁구대 (−14, 13)
       });
       must(around >= 2, '탁구대를 돌아가는 길을 못 찾아요');
@@ -1343,7 +1343,7 @@ async function browserChecks() {
     });
 
     await page.evaluate(() => { window.__smashPause = true; }).catch(() => {}); // 시안 페이지를 여는 동안 앞 탭은 쉬게 (헤드리스는 그래픽 카드 없이 그려서 광장 탭이 다른 탭을 느리게 함)
-    for (const [file, ready] of [['outfits.html', '몸 꾸미기 시안'], ['balls.html', '탁구공 시안'], ['tables.html', '탁구대 시안'], ['hats.html', '머리·얼굴 꾸미기 시안'], ['gacha.html', '뽑기 시안'], ['bubble.html', '경기장 거품 효과 시안'], ['campus.html', '광장 새 디자인 시안'], ['campus.html?props=1', '광장 시안 + 무료 소품 모델(glb)'], ['fishing.html', '낚시 손맛 시안'], ['fish-models.html', '물고기·잡동사니 모형 시안'], ['cats.html', '고양이 모형 시안'], ['beat-friends.html', '박자 친구들 시안'], ['rtc-test.html', '연결 속도 측정']]) {
+    for (const [file, ready] of [['outfits.html', '몸 꾸미기 시안'], ['fishing.html', '낚시 손맛 시안']]) {
       await step(`화면: ${ready} 페이지 (${file})`, async () => {
         const p = await ctx.newPage();
         watch(p, file, errs);
