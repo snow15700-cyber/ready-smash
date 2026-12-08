@@ -454,9 +454,9 @@ export function localServer(fn, a) {
       else if (v.crew.length >= 3) out = { status: 'full' };
       else { v.crew.push(k); out = { status: 'ok' }; }
     }
-  } else if (fn === 'pingpong_bf_clear') { // 73·74 막 클리어 → 업적 + 사장님 옷 (사람 2명 이상 · 막 순서 · 시간 · 크기 자르기 · 돌아온 배는 끝)
+  } else if (fn === 'pingpong_bf_clear') { // 73·74·78 막 클리어 → 업적 + 사장님 옷 (사람 2명 이상 · 막 순서 · 시간 · 크기 자르기 · 돌아온 배는 끝)
     const p = me(), v = db.bfVoy?.[a.p_voyage], act = a.p_act, got = v && p && (v.got[p.id] ||= {});
-    const LO = [400, 500, 600], HI = [750, 850, 1000], SINCE = [25, 55, 95], GAP = [0, 20, 35]; // 74: 크기 범위 (사용자 12/6)
+    const LO = [140, 168, 208], HI = [7000, 8400, 10400], SINCE = [25, 55, 95], GAP = [0, 20, 35]; // 78: 혼자 낚시 파레토 크기 범위 (사용자 12/7)
     if (!p) out = { status: 'no_session' };
     else if (![1, 2, 3].includes(act)) out = { status: 'bad' };
     else if (!v || !v.crew.includes(p.id)) out = { status: 'no_voyage' };

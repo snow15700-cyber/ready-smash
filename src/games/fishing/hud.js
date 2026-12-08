@@ -9,6 +9,7 @@ import { CATCH, GENRE_LABEL, PADDLE_DUP_PIECES, castDist, ineName, landingPoint 
 import { seaHeight } from './world.js';
 import { stars } from './market.js';
 import { SEA_Y } from '../../campusLayout.js';
+import { uiScale, zoomAt } from '../../util.js';
 import { drawBaseRing, drawBurst, drawHoldBand, drawNoteRing, glass, heatColor, mix, outText, rr } from './ring.js';
 
 const JUA = (px) => `${Math.round(px)}px Jua, 'Pretendard Variable', sans-serif`;
@@ -18,15 +19,15 @@ const v = new THREE.Vector3();
 
 // 찌 확대 창 자리 (오른쪽 아래, 화면 좌표 · 위에서부터)
 export function zoomRect(W, H) {
-  const s = Math.round(clamp(Math.min(W, H) * 0.3, 130, 220));
-  return { x: W - s - 16, y: H - s - (W < 560 ? 130 : 100), s };
+  const k = uiScale(), s = Math.round(clamp(Math.min(W, H) * 0.3, 130, 220) * k); // 🔍 창 크기·여백도 화면 80%에 맞춤
+  return { x: W - s - 16 * k, y: H - s - (W < 560 ? 130 : 100) * k, s };
 }
 // 줄다리기 기본 원 자리 (화면 가운데 조금 아래, 사용자 확정)
 const baseAt = (W, H) => ({ x: W / 2, y: H * 0.6 });
 
 export function drawHud(g, W, H, { S, TUNE, camera, zoomCam, zoom, caught }) {
   g.clearRect(0, 0, W, H);
-  const m = Math.min(W, H), u = clamp(m / 720, 0.7, 1.3);
+  const m = Math.min(W, H), u = clamp(m / 720, 0.7, 1.3), K = uiScale(); // K = 🔍 창·안내 글 크기(판정·의성어·도장 같은 연출은 그대로)
   const proj = (p, cam = camera, rect = null) => {
     v.copy(p).project(cam);
     if (rect) return { x: rect.x + (v.x + 1) / 2 * rect.s, y: rect.y + (1 - v.y) / 2 * rect.s, ok: v.z < 1 };
@@ -46,9 +47,10 @@ export function drawHud(g, W, H, { S, TUNE, camera, zoomCam, zoom, caught }) {
     const a = clamp(Math.min(S.bubbleNote.t * 4, (3 - S.bubbleNote.t) * 2), 0, 1);
     g.globalAlpha = a;
     const txt = S.bubbleNote.mine || !S.bubbleNote.genre ? '🫧 내 앞 바다에 기포가 올라와요! 근처에 던지면 귀한 물고기가 잘 와요' : `🫧 ${GENRE_LABEL[S.bubbleNote.genre]} 자리 바다에 기포가 올라와요`; // 13-3 🫧 어느 자리인지
+    zoomAt(g, K, W / 2, 0);
     g.font = UI(700, clamp(m * 0.026, 12, 16)); const tw = g.measureText(txt).width + 28;
     glass(g, W / 2 - tw / 2, 58, tw, 34, 17); g.fillStyle = '#bff3ff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, W / 2, 76);
-    g.globalAlpha = 1;
+    g.restore(); g.globalAlpha = 1;
   }
 
   // 기 모으기(17장): 화면 전체가 조금씩 붉어짐(가장자리부터) + 박마다 숨 쉬듯
@@ -101,6 +103,7 @@ export function drawHud(g, W, H, { S, TUNE, camera, zoomCam, zoom, caught }) {
     // 세기 막대 (누르는 동안): 가까이 ~ 멀리, 박 눈금(4박이면 3줄)
     if (S.charge || S.power > 0.01) {
       const tw = 180 * u, ch = 12 * u, x0 = W / 2 - tw / 2, y0 = H - (W < 560 ? 168 : 128); // 휴대폰은 손가락·화면 아래 막대에 안 가리게 더 위로
+      zoomAt(g, K, W / 2, H);
       glass(g, x0 - 12, y0 - 26, tw + 24, ch + 36, 12);
       g.font = UI(700, 12); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText(`세기 ${Math.round(castDist(S.power))}m`, W / 2, y0 - 13);
@@ -111,6 +114,7 @@ export function drawHud(g, W, H, { S, TUNE, camera, zoomCam, zoom, caught }) {
       g.fillStyle = grd; rr(g, x0, y0, tw * clamp(S.power, 0, 1), ch, 6); g.fill();
       const nb = TUNE.chargeBeats || 4; g.fillStyle = 'rgba(10,25,45,.45)';
       for (let i = 1; i < nb; i++) g.fillRect(x0 + tw * i / nb - 1, y0, 2, ch);
+      g.restore();
     }
   }
 
@@ -146,6 +150,7 @@ export function drawHud(g, W, H, { S, TUNE, camera, zoomCam, zoom, caught }) {
     }
     // 거리 게이지 (위): 왼쪽 🎣 = 잡음 · 오른쪽 🌊 = 도망
     const dw = Math.min(320, W - 140), dx = W / 2 - dw / 2, dy = W < 560 ? 100 : 64; // 휴대폰은 위 표시와 안 겹치게
+    zoomAt(g, K, W / 2, 0);
     glass(g, dx - 40, dy - 16, dw + 80, 32, 16);
     const grd = g.createLinearGradient(dx, 0, dx + dw, 0); grd.addColorStop(0, '#7fe3a0'); grd.addColorStop(0.6, '#ffd23a'); grd.addColorStop(1, '#ff5a4a');
     g.fillStyle = grd; g.globalAlpha = 0.85; rr(g, dx, dy - 3, dw, 6, 3); g.fill(); g.globalAlpha = 1;
@@ -154,6 +159,7 @@ export function drawHud(g, W, H, { S, TUNE, camera, zoomCam, zoom, caught }) {
     g.fillText('🎣', dx - 22, dy); g.fillText('🌊', dx + dw + 22, dy);
     R.shown = R.shown === undefined ? R.dist : R.shown + (R.dist - R.shown) * 0.2;
     g.fillText('❓', dx + dw * clamp(R.shown / 100, 0, 1), dy); // 무슨 물고기인지는 잡을 때까지 비밀
+    g.restore();
     if (S.t > 0.4 || S.stage > 0) {
       // 기본 원 (박자마다 두근)
       // 누른 순간 '꾹' 눌렸다가 튀어나옴(R.press 1 → 0): 처음엔 작아졌다가 살짝 넘쳐서 돌아옴
@@ -273,21 +279,25 @@ export function drawHud(g, W, H, { S, TUNE, camera, zoomCam, zoom, caught }) {
   if (hint) {
     g.font = UI(700, clamp(m * 0.032, 14, 20));
     const tw = g.measureText(hint).width + 34, th = 40, hy = H - (W < 560 ? 104 : 74);
+    zoomAt(g, K, W / 2, H);
     glass(g, W / 2 - tw / 2, hy - th / 2, tw, th, th / 2);
     g.fillStyle = /지금/.test(hint) ? '#FF8A1F' : '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(hint, W / 2, hy + 1);
+    g.restore();
   }
 
   if (S.mode === 'result' && S.result) drawResult(g, W, H, S, u);
 
+  zoomAt(g, K, 0, 0);
   g.font = UI(600, 12); g.fillStyle = 'rgba(255,255,255,.9)'; g.textAlign = 'left'; g.textBaseline = 'top';
-  g.fillText(`잡은 물고기 ${caught}마리`, 18, document.body.matches('.rm-shown.rm-waiting') ? 138 : document.body.classList.contains('rm-shown') ? 104 : 52); // 🔀 랜덤 매칭 알약이 왼쪽 위에 있으면 그 아래로 (ui/randomMatch.js)
+  g.fillText(`잡은 물고기 ${caught}마리`, 18, 52 + (+document.body.dataset.qmFish || 0)); // ⚡ 빠른 매치 판이 왼쪽 위에 있으면 그 아래로 (ui/quickMatch.js fishOffset)
+  g.restore();
 
   if (S.flash > 0) { g.fillStyle = `rgba(255,255,255,${S.flash * 0.5})`; g.fillRect(0, 0, W, H); }
 }
 
 function drawResult(g, W, H, S, u) {
   const R = S.result;
-  const a = clamp(S.t * 4, 0, 1), pop = 0.9 + 0.1 * Math.min(1, S.t * 5);
+  const a = clamp(S.t * 4, 0, 1), pop = (0.9 + 0.1 * Math.min(1, S.t * 5)) * uiScale(); // 🔍 카드 크기(넣기·놓아주기 단추 자리도 pop으로 따라감)
   const SW = R.ok && R.swap ? 92 : 0; // 61 🎒 바꿔 넣기 물어보기 칸
   const cw = Math.min(340, W - 32), ch = R.ok ? (R.coins != null || R.srvNote ? 356 : 326) + SW : 160;
   g.save(); g.globalAlpha = a; g.translate(W / 2, H * 0.45); g.scale(pop, pop);

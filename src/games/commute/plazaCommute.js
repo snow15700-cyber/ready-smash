@@ -17,6 +17,8 @@ import { esc, myNick } from '../../ui/state.js';
 import { logNews } from '../../ui/plazaLog.js';
 import { playUI } from '../../audio.js';
 import { plazaApi, registerAddon } from '../../ui/plazaAddons.js';
+import { driverShape } from './driverShape.js';
+import { myEquip } from '../../account.js';
 
 export const UNTIL09_URL = '/until09/';
 let cover = null; // 덮개 (iframe을 담은 div) — 있으면 '출근 중'
@@ -51,7 +53,7 @@ function close(msg = '🏓 광장으로 돌아왔어요') {
   if (achLater.length) { const n = achLater.splice(0); setTimeout(() => gotAch({ status: 'ok', new: n }), 900); } // 덮개 동안 깬 업적은 광장에서 '🏅 업적 달성!'
 }
 addEventListener('message', (e) => {
-  if (e.origin === location.origin && e.data?.smash === 'until09-back') close(e.data.why === 'rm' ? '🔀 랜덤 매칭으로 탁구대에 왔어요 · 출근길은 기록 없이 끝났어요' : undefined); // why 'rm' = 랜덤 매칭 GO (ui/plaza.js rmPlace)
+  if (e.origin === location.origin && e.data?.smash === 'until09-back') close(e.data.why === 'rm' ? '⚡ 빠른 매치로 탁구대에 왔어요 · 출근길은 기록 없이 끝났어요' : undefined); // why 'rm' = 랜덤 매칭 GO (ui/plaza.js rmPlace)
 });
 function go() {
   if (cover) return;
@@ -298,8 +300,14 @@ function shareNews(r) {
   plazaApi.send?.(m);
   const t = newsText(myNick(), m); if (t) logNews(t); // 📜 내 소식도 광장 기록 창에 (토스트는 다른 사람 화면에만)
 }
+let shapeKey = '', shapeP = null; // 🧑‍✈️ 차에 태울 내 캐릭터 모양 (commute/driver.md) — 꾸미기가 같으면 다시 안 뽑음
 window.smashCommute = {
   who,
+  driverShape() {
+    const eq = myEquip(), k = JSON.stringify([eq.body, eq.head, eq.face]);
+    if (k !== shapeKey || !shapeP) { shapeKey = k; shapeP = driverShape(eq); }
+    return shapeP;
+  },
   async me() { if (account.loggedIn) await commuteMe(); return who(); },
   async start(course, mode, car, pet) { return plain(await commuteStart(course, mode, car, pet)); },
   async finish(run, secs, stat) {

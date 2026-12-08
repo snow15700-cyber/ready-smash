@@ -56,19 +56,6 @@ export const MAT = {
   dark: std(0x2b2a33),
   glass: new THREE.MeshStandardMaterial({ color: 0xdff4ff, transparent: true, opacity: 0.16, roughness: 0.03, metalness: 0.3, depthWrite: false }),
 };
-export function tileTex(base, grout, n = 8, jitter = 10) {
-  const t = canvasTex(256, 256, (g) => {
-    const s = 256 / n;
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-      const c = new THREE.Color(base).offsetHSL(0, 0, ((x * 7 + y * 13) % 5 - 2) * (jitter / 1000));
-      g.fillStyle = '#' + c.getHexString(); g.fillRect(x * s, y * s, s, s);
-    }
-    g.strokeStyle = grout; g.lineWidth = 2;
-    for (let i = 0; i <= n; i++) { g.beginPath(); g.moveTo(i * s, 0); g.lineTo(i * s, 256); g.stroke(); g.beginPath(); g.moveTo(0, i * s); g.lineTo(256, i * s); g.stroke(); }
-  });
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
-}
 export function withRepeat(tex, a, b) { const t = tex.clone(); t.needsUpdate = true; t.repeat.set(a, b); return t; }
 
 // 받침(검은 돌) + 문 앞 계단

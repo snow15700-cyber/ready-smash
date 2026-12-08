@@ -3,6 +3,7 @@ import { onVolume } from './volume.js';
 import meowShortUrl from './sounds/meow-short.mp3?url';
 import meowLongUrl from './sounds/meow-long.mp3?url';
 import siuUrl from './sounds/siu.mp3?url';
+import hornUrl from './sounds/ship-horn.mp3?url';
 import { playGenreBars } from './games/fishing/rhythm.js'; // 감정표현 22 배경 음악 // 😎 감정표현 17 SIUUUUUU 외침 녹음 (사용자가 준 파일, 12/3)
 let ctx = null;
 let master, dryBus, revSend, noiseBuf;
@@ -630,7 +631,7 @@ export function playRoar(pos) {
 // 🐱 고양이 '야옹' (cats.md): 녹음 2개(src/sounds/meow-*.mp3, 출처는 cats.md)
 // kind: 'hi' 짧은 '냥?'(누를 때·비빌 때·마중) | 'happy' 긴 '냐아앙~'(밥 먹고). voice = 재생 빠르기 배수(고양이마다 목소리 높이, models.js COATS.meow)
 // 내가 한 일에 대한 대답이라 거리와 상관없이 같은 크기(광장 카메라가 멀어도 들리게). 파일은 처음 소리를 켤 때 한 번 받아 둠(합쳐 약 15KB)
-const MEOW_URL = { hi: meowShortUrl, happy: meowLongUrl, siu: siuUrl }; // siu = 감정표현 녹음 (같이 받아 둠)
+const MEOW_URL = { hi: meowShortUrl, happy: meowLongUrl, siu: siuUrl, horn: hornUrl }; // siu = 감정표현 녹음 · horn = 🐋 대어잡이 배 경적 녹음 (같이 받아 둠)
 const meowBuf = {};
 function loadMeows() {
   for (const [k, url] of Object.entries(MEOW_URL)) {
@@ -717,6 +718,11 @@ export function playUI(kind = 'click') {
     // 코인 획득: 작고 맑은 '띠링'
     mode(out, t, 1319, 0.035, 0.08);
     mode(out, t + 0.06, 1976, 0.03, 0.18);
+  } else if (kind === 'qm') {
+    // ⚡ 빠른 매치 새 모집: 작은 '톡-토독' (사용자 12/8)
+    mode(out, t, 988, 0.035, 0.07);
+    mode(out, t + 0.13, 1319, 0.03, 0.05);
+    mode(out, t + 0.19, 1175, 0.03, 0.07);
   } else if (kind === 'card') {
     // 뽑기 카드 (일반): 작은 '톡'
     mode(out, t, 988, 0.03, 0.06);
@@ -757,6 +763,10 @@ export function playUI(kind = 'click') {
     tick(out, t + 0.08, 3200, 1.2, 0.06, 0.05, 'bandpass');
   } else if (kind === 'win') {
     [660, 830, 990, 1320].forEach((f, i) => mode(out, t + i * 0.1, f, 0.06, 0.18));
+  } else if (kind === 'enter') {
+    // 입장 버튼 클릭: 경쾌한 탁구공 톡 + 밝게 올라가는 3화음
+    tick(out, t, 1400, 1.0, 0.22, 0.014, 'bandpass');
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => mode(out, t + i * 0.045, f, 0.055, 0.2));
   }
 }
 
@@ -770,6 +780,27 @@ export function playBell(vol = 1) {
   [[0.5, 0.1, 1.6], [1, 0.16, 1.2], [1.19, 0.07, 0.8], [1.5, 0.05, 0.6], [2, 0.06, 0.5], [2.52, 0.03, 0.35], [3.01, 0.02, 0.25]]
     .forEach(([r, a, d]) => mode(out, t, f * r, a, d));
   tick(out, t, 2200, 1.5, 0.12, 0.015); // 치는 순간 '딩'
+}
+
+// 🚢 뱃고동 '뿌웅~ 뿡' (🐋 대어잡이 배 출항·귀항, bigfish.md 8-7 — 사용자 B안 12/7). 낮은 두 음(라·미)을 톱니파 + 저역 필터로 부드럽게, 두 번
+//  → 12/7 사용자가 준 진짜 배 경적 녹음(src/sounds/ship-horn.mp3, 약 5.9초)으로 바꿈 — 아직 못 받았으면 아래 합성 뱃고동
+export function playHorn(vol = 1) {
+  if (!ctx) return;
+  const t = at(), out = ctx.createGain();
+  const buf = meowBuf.horn;
+  if (buf instanceof AudioBuffer) {
+    out.gain.value = 0.45 * vol; out.connect(master);
+    const s = ctx.createBufferSource(); s.buffer = buf; s.connect(out); s.start(t);
+    return;
+  }
+  if (!buf) loadMeows();
+  out.gain.value = 0.5 * vol; out.connect(master);
+  for (const [dt, hold] of [[0, 1.3], [1.75, 0.45]]) {
+    for (const [f, a] of [[110, 0.13], [164.8, 0.09], [220, 0.035]]) {
+      synthNote(out, t + dt, f, { type: 'sawtooth', amp: a, hold, rel: 0.45, lp: 520 });
+      synthNote(out, t + dt, f * 1.004, { type: 'sawtooth', amp: a * 0.6, hold, rel: 0.45, lp: 520 }); // 살짝 어긋난 음 = 웅웅 떨림
+    }
+  }
 }
 
 // 🔀 랜덤 매칭 카운트다운 (modes.md 6장, 12/2 사용자 요청 — 레이싱 게임 시작 신호 느낌, 녹음 없이 합성)

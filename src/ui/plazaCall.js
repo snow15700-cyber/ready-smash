@@ -3,7 +3,7 @@
 // 광장 메시지 모양은 그대로: {k:'call', id, t} · {k:'inv', id, to, t} · 김제빵은 내 상태의 kc
 import { playUI } from '../audio.js';
 import { PLAZA } from '../arena-plaza.js';
-import { posAt } from '../plaza.js';
+import { posAt } from '../plazaView.js';
 import { hud } from './hud.js';
 import { myId, room } from './room.js';
 import { $, IS_MOBILE, esc, myNick } from './state.js';
@@ -108,7 +108,7 @@ export function renderWho() {
 function toggleWho(show = $('pz-who').classList.contains('hidden')) {
   const el = $('pz-who'), top = document.querySelector('.pz-top');
   el.classList.toggle('hidden', !show);
-  if (show && top && el.offsetParent) el.style.top = `${top.getBoundingClientRect().bottom - el.offsetParent.getBoundingClientRect().top + 8}px`; // 알약 바로 아래 (휴대폰은 두 줄일 수 있음)
+  if (show && top && el.offsetParent) el.style.top = `${(top.getBoundingClientRect().bottom - el.offsetParent.getBoundingClientRect().top) / (el.currentCSSZoom || 1) + 8}px`; // 알약 바로 아래 (휴대폰은 두 줄일 수 있음)
   pz.whoHtml = '';
   renderWho();
 }

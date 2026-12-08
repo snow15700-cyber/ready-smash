@@ -77,6 +77,12 @@ function close(now) {
 addEventListener('resize', () => { if (state === 'wide') layout(); });
 const _aq = applyQuality;
 applyQuality = function () { _aq(); if (state === 'wide') layout(); };
+// 판이 끝나면(결과 화면) 좁아지기 시작, 다시 하기로 새 판을 준비할 땐 그 전에 바로 좁게.
+// (결과 화면·카운트다운 동안엔 tick 이 불리지 않아, 넓은 그림판에 게임 칸 비율 카메라로 그려져 화면이 옆으로 늘어나 보였음 — 12/7 사용자 제보)
+const _go = onGameOver;
+onGameOver = function (isWin) { if (state === 'wide') close(false); return _go.apply(this, arguments); };
+const _ig = initGame;
+initGame = function (opts) { if (state !== 'narrow') close(true); glareT = -1; lastBeat = -1e9; setGlare(0); return _ig.apply(this, arguments); };
 
 let lastBeat = -1e9;
 function tick(playing, beat, sceneKind) {

@@ -9,7 +9,7 @@
 // - 정해진 채팅: 문구 번호(+ 숫자 몇 개)만 보낸다({k:'say', id, c, v} — 문구는 ui/plazaChat.js), 한 사람 2초에 한 번, 머리 위 말풍선 약 3초.
 // - 최대 40명 (41번째부터는 '광장이 꽉 찼어요' → 혼자 광장, 30초 뒤 다시 시도).
 import { account, myEquip, myTitle } from '../account.js';
-import { autoUpdates } from './login.js';
+import { autoUpdates, openTutorial } from './login.js';
 import { titleText } from '../achievements.js';
 import { initAudio, playUI } from '../audio.js';
 import { PLAZA } from '../arena-plaza.js';
@@ -22,7 +22,7 @@ import { windowFrame, winFresh } from './plazaWinCam.js';
 import { CALL_GAP, KIM_WAIT, callKim, initCall, kimBye, kimCan, kimCheck, needText, onCall, onInvite, onPerson, renderWho, sendCall, sendInvite, syncKimRuns } from './plazaCall.js';
 import { ic } from '../icons.js';
 import { joinPlaza, makeCode } from '../net.js';
-import { cleanWalk, createPlazaView, planWalk, posAt } from '../plaza.js';
+import { cleanWalk, createPlazaView, planWalk, posAt } from '../plazaView.js';
 import { addons, plazaApi } from './plazaAddons.js';
 import { doEmote, emotePanelHtml } from './plazaEmote.js';
 import { CHAT_CATS, PHRASES, myPhrase, phraseHint, phraseText } from './plazaChat.js';
@@ -34,7 +34,6 @@ import { coinsHTML, hud } from './hud.js';
 import { lobbyRooms } from './lobbyList.js';
 import { TEAM_NAME, enterTable, h2hOf, leaveRoom, myId, myStreak, room, roomHooks } from './room.js';
 import { closeWindow, curScreen } from './screen.js';
-import { openTutorial } from './tutorial.js'; // 📖 튜토리얼 (게시판 오른쪽 종이 → 🏓 탁구 탭)
 import { $, IS_MOBILE, MOBILE_MSG, esc, game, myNemesis, myNick, preview, world } from './state.js';
 import { BUBBLE_IN } from '../arena-plaza.js';
 import { aiWaveStart, bub, bubbleArena, bubbleClip, bubbleFrame, bubbleHooks, bubbleLeave, bubbleSeated, matchWaveDebug, matchWaveOut, rememberPlazaEnv, setSeated, stop as bubbleStop, warmWave } from './plazaBubble.js';
@@ -86,6 +85,11 @@ const pz = {
   kim: null, callT: {}, invT: new Map(), invGotT: new Map(), kimSeen: new Map(), popFor: null,
 };
 const view = createPlazaView(world, { onGround: (pt) => walkTo(pt), onShop: goShop, onSpot, onTable, onSeat, onKim, onPerson });
+const povBtn = $('pz-pov');
+if (povBtn) {
+  view.onPov((fp) => { povBtn.textContent = fp ? '👁️ 1인칭' : '👁️ 3인칭'; povBtn.classList.toggle('on', fp); });
+  povBtn.addEventListener('click', () => { playUI('click'); view.setFirstPerson(!view.isFirstPerson()); });
+}
 initCall({ pz, view, tableState, renderTables, onTable, walkTo, say, sendInfo, rsvOf, faceOf, kimLocal }); // ⑤ 모집 알림·초대·김제빵 부르기 (plazaCall.js)
 let sky = null; // 시간·날씨 (src/plazaSky.js), 광장을 처음 켤 때 만든다
 
@@ -414,7 +418,7 @@ function onSeat(t, s) {
   const st = tableState(t);
   if (st.busy) { hud.toast(`${t + 1}번 탁구대는 경기 중이에요 · 탁구대를 누르면 관전`, 2400); return; }
   const owner = st.seats[s];
-  if (owner && !owner.me) { hud.toast(owner.kim ? '김제빵이 선 자리예요' : owner.rsv ? '🔀 랜덤 매칭으로 예약된 자리예요' : '그 자리에는 이미 누가 서 있어요', 1800); return; }
+  if (owner && !owner.me) { hud.toast(owner.kim ? '김제빵이 선 자리예요' : owner.rsv ? '⚡ 빠른 매치로 예약된 자리예요' : '그 자리에는 이미 누가 서 있어요', 1800); return; }
   if (!(pz.seat?.t === t && pz.seat.s === s)) {
     pz.seat = { t, s, at: Date.now() };
     pz.rdy = false;
@@ -437,7 +441,7 @@ function onTable(t) {
     return;
   }
   if (pz.seat?.t === t) return;
-  if (st.rsv && !pz.seat) { playUI('click'); hud.toast(`${t + 1}번 탁구대는 🔀 랜덤 매칭으로 예약됐어요`, 1800); return; }
+  if (st.rsv && !pz.seat) { playUI('click'); hud.toast(`${t + 1}번 탁구대는 ⚡ 빠른 매치로 예약됐어요`, 1800); return; }
   const p = posAt(pz.myW, Date.now());
   const free = [0, 1, 2, 3].filter((s) => !st.seats[s]);
   if (!free.length) { playUI('click'); hud.toast(`${t + 1}번 탁구대 자리가 다 찼어요`, 1800); return; }
@@ -526,7 +530,7 @@ function renderTables(force = false) {
       const sc = bub.t === t && bub.phase !== 'off' ? bub.score : st.busy.score || [0, 0]; // 거품 안이면 실시간 점수
       lines = [`${t + 1}번 · ${st.busy.mode === '2v2' ? '2대2' : '1대1'} 경기 중 ${sc[0]} : ${sc[1]}`, '👀 불꽃 원 안으로 들어가면 관전'];
       color = '#ff5a5f';
-    } else if (st.rsv) { lines = [`${t + 1}번 탁구대`, '🔀 랜덤 매칭 예약됨 · 곧 시작해요']; color = '#ffd23f'; }
+    } else if (st.rsv) { lines = [`${t + 1}번 탁구대`, '⚡ 빠른 매치 예약됨 · 곧 시작해요']; color = '#ffd23f'; }
     else if (st.soon || (st.mode && st.ready)) { lines = [`${t + 1}번 탁구대`, '🏓 곧 시작해요!']; color = '#ffd23f'; }
     else if (!st.n) { lines = [`${t + 1}번 탁구대`, '빈 탁구대 · 자리를 눌러 서요']; color = '#7ad35a'; }
     else { lines = [`${t + 1}번 탁구대 · ${st.mode === '2v2' ? '2대2' : st.mode ? '1대1' : '모이는 중'}`, `${st.n}명 · 준비 ${st.nReady}/${st.n}`]; color = '#ffd23f'; }
@@ -572,7 +576,7 @@ function renderPanel(st) {
   const btn = busyNow ? '<button class="big" data-pzt="ready" disabled>🏓 곧 시작해요…</button>'
     : pz.rdy ? '<button class="big on" data-pzt="ready">✅ 준비 완료 <small>누르면 취소</small></button>'
     : `<button class="big" data-pzt="ready">${r ? '🔁 한 판 더' : '✋ 준비'}</button>`;
-  const sideBtn = busyNow ? '' : addons().map((a) => a.afterBtn?.(st, !!r) || '').join(''); // 큰 버튼 옆 (🔀 다시 랜덤, ui/randomMatch.js)
+  const sideBtn = busyNow ? '' : addons().map((a) => a.afterBtn?.(st, !!r) || '').join(''); // 큰 버튼 옆 (⚡ 다시 빠른 매치, ui/quickMatch.js)
   // ⑤ 사람 구하기 · 김제빵 부르기
   let extra = '';
   if (!busyNow && !st.busy && st.n < 4) {
@@ -587,7 +591,7 @@ function renderPanel(st) {
   }
   if (st.kim && st.host?.me && !busyNow) extra += '<button class="small kim" data-pzt="kimout">🥖 김제빵 내보내기</button>'; // 방장만
   if (st.kim) extra += '<small class="pzt-kimtip">🤖 김제빵이 한 자리를 채웠어요 · 전적엔 안 남고 코인은 보통 2대2와 같아요</small>';
-  if (!busyNow) for (const a of addons()) extra += a.panelExtra?.(st) || ''; // 🔀 랜덤으로 모으기 (ui/randomMatch.js) — 버튼은 data-pzt="ad:<id>:<키>"
+  if (!busyNow) for (const a of addons()) extra += a.panelExtra?.(st) || ''; // 콘텐츠가 붙이는 줄 — 버튼은 data-pzt="ad:<id>:<키>"
   const html = `<div class="pzt-head"><b>${ic('table')} ${st.t + 1}번 탁구대</b><span class="pzt-mode">${label}${st.host?.me ? ` · ${ic('crown')} 내가 방장 (내 배경으로 경기)` : ''}</span><button class="small" data-pzt="leave">내려오기</button></div>`
     + `<div class="pzt-seats">${side(0)}<i class="pzt-vs">VS</i>${side(1)}</div>${res}${sideBtn ? `<div class="pzt-btns">${btn}${sideBtn}</div>` : btn}${extra ? `<div class="pzt-extra">${extra}</div>` : ''}<p class="pzt-tip">${tip}</p>`;
   if (html === pz.panelKey) return;
@@ -717,6 +721,8 @@ export function plazaFrame(now) {
     }
   }
   if (!shown) { for (const a of addons()) a.hidden?.(); bubbleStop(); if (!arenaPreview()) view.setInput(true); return false; }
+  // 대기화면(curScreen '') 중 자동 로그인이 끝나면 내 꾸미기 모습을 미리 입혀 굽기(bakeChar)까지 끝내 둔다
+  if (curScreen === '' && account.loggedIn && !pz.authedPut) { pz.authedPut = true; view.put(myFig()); }
   if (!bubbleArena()) for (const side of world.team) for (const c of side) c.group.visible = false; // 랠리하는 로비 캐릭터는 숨김
   // 걷는 중: 한 구간이 끝나면 다음 구간, 다 왔으면 도착해서 할 일 (가게 열기·혼자 하기)
   const nowMs = Date.now();

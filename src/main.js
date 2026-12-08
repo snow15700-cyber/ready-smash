@@ -3,9 +3,8 @@
 // 글꼴 Pretendard(화면 글자용, 쓰는 글자 묶음만 받음). 로고는 Jua 그대로
 import { watchIcons } from './emojiIcons.js';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
-import './ui/tutorial.js'; // 📖 튜토리얼 창 (#howto 속을 채움 — login.js보다 먼저)
+{ const u = parseFloat(new URLSearchParams(location.search).get('ui')); if (u > 0.3 && u <= 1.5) document.documentElement.style.setProperty('--ui-scale', u); } // 🔍 ?ui=1 예전 크기 비교 (styles/uiScale.css)
 import './ui/login.js';
-import './ui/rank.js';
 import './ui/dress.js';
 import './ui/titles.js';
 import './ui/lobbyList.js';
@@ -18,17 +17,18 @@ import './ui/soundBtn.js';
 import { autoLogin, buyItem, equipItem, gacha, myEquip, testCoins } from './account.js';
 import { initAudio, playUI, setEcho, setListener, setQuiet } from './audio.js';
 import { applyLook, arenaOf, ballOf, tableOf } from './items.js';
-import { LOBBY_CAM, createLobbyDemo } from './lobbyDemo.js';
+import { createLobbyDemo } from './lobbyDemo.js';
 import { IS_TEST, ONLINE } from './net.js';
 import { CHAR_Z } from './scene.js';
 import { aiCoins, clearAiCoins } from './ui/ai.js';
 import { crowd } from './ui/cheer.js';
 import { hud } from './ui/hud.js';
+import { entryDebug, entrySplash } from './ui/entrySplash.js';
 import { INTRO, intro, introFrame } from './ui/intro.js';
 import { checkDaily, showLobby, showLogin } from './ui/login.js';
 import { endRoom, room } from './ui/room.js';
 import { show, stopGame } from './ui/screen.js';
-import { $, game, lerp3, match, preview, world } from './ui/state.js';
+import { $, game, match, preview, world } from './ui/state.js';
 import { smoothstep as ease } from './util.js';
 import { plazaDebug, plazaFrame } from './ui/plaza.js';
 import { fishAfterRender, fishDebug } from './ui/fishing.js'; // 광장 낚시 (fishing.md 12장)
@@ -40,6 +40,7 @@ import { installDebug } from './ui/install.js'; // 📲 앱 설치 단추·말�
 import { fullscreenDebug } from './ui/fullscreen.js'; // ⛶ 전체화면 단추·안내 (plaza.md 10-3)
 import { newArrowsDebug } from './ui/plazaNew.js'; // ✨ 새 게임 빛나는 화살표 (plaza.md 10-2장)
 import { rmDebug } from './ui/randomMatch.js'; // 🔀 랜덤 매칭 (modes.md 6장)
+import { qmDebug } from './ui/quickMatch.js'; // ⚡ 빠른 매치 1단계 시안 (modes.md 6-0, ?qm=A|B|C)
 import { commuteDebug } from './games/commute/plazaCommute.js'; // 🚗 주차장 → 09시까지 출근하세요 (commute.md)
 import { bfBoatDebug } from './games/bigfish/plazaBoat.js'; // 🐋 대어잡이 배 — 광장 선착장 (bigfish.md 8-7)
 import { bfCrewDebug } from './games/bigfish/plazaCrew.js'; // 🐋 배에 타기 → 출항 → 덮개로 대어잡이 (bigfish.md 8-7 ②)
@@ -72,27 +73,77 @@ function exitGame() {
   }
 }
 $('exit').addEventListener('click', exitGame);
+let rankMod = null, rankLoad = null;
+$('btn-rank').addEventListener('click', async () => {
+  playUI('click');
+  try {
+    rankMod ||= await (rankLoad ||= import('./ui/rank.js'));
+    rankMod.openRank('wins');
+  } catch (e) { rankLoad = null; console.warn('[rank]', e); }
+});
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && game && !room) exitGame();
 });
-// 꾸미기 카메라: 랠리하는 내 캐릭터의 등 뒤 가까이 (x: 패널을 피해 캐릭터를 화면 왼쪽으로 비키는 정도)
-// follow: 캐릭터가 좌우로 움직일 때 카메라가 따라가는 빠르기, blend: 로비↔꾸미기 카메라가 옮겨 가는 시간(초)
-const PV = { x: 0.75, y: 1.45, back: 2.7, lookY: 0.85, follow: 2.5, blend: 1.1 };
+// 꾸미기(배경·탁구대·탁구공 입어 보기) 카메라: 랠리하는 내 캐릭터의 등 뒤 가까이 (x: 패널을 피해 캐릭터를 화면 왼쪽으로 비키는 정도)
+// follow: 캐릭터가 좌우로 움직일 때 카메라가 따라가는 빠르기
+const PV = { x: 0.75, y: 1.45, back: 2.7, lookY: 0.85, follow: 2.5 };
 // 얼굴 고르기: 카메라가 캐릭터 둘레를 돌아 앞으로 가서 얼굴을 가까이 비춘다 (사용자 확정)
 const PV_FRONT = { y: 1.32, dist: 1.85, lookY: 0.98, x: 0.5, turn: 0.9 };
-const camBlend = { p: 0, f: 0, x: 0, last: 0 }; // p: 0 = 로비 카메라, 1 = 꾸미기 카메라 · f: 0 = 등 뒤, 1 = 앞(얼굴)
-// 처음 열면: 기억해 둔 열쇠가 있으면 자동 로그인, 없으면 로그인 화면
-(async () => {
-  const r = await autoLogin();
+const camBlend = { f: 0, x: 0, last: 0 }; // f: 0 = 등 뒤, 1 = 앞(얼굴)
+
+function dressCam(now) {
+  setQuiet(LOBBY_QUIET);
+  world.setFocus(0);
+  setEcho(0);
+  const me = world.team[0][0];
+  // 광장(꾸미기 창)에서 배경·탁구대·탁구공을 입어 보러 막 넘어왔으면 카메라는 바로 캐릭터 자리에
+  if (now - camBlend.last > 0.3) { camBlend.f = preview?.front ? 1 : 0; camBlend.x = me.group.position.x; }
+  const dt = Math.min(0.1, now - camBlend.last || 0.016);
+  camBlend.last = now;
+  camBlend.x += (me.group.position.x - camBlend.x) * (1 - Math.exp(-dt * PV.follow));
+  // 등 뒤(θ = 0) ↔ 앞(θ = π): 캐릭터 둘레를 돌아서 간다 (몸을 뚫고 지나가지 않게)
+  const fTarget = preview?.front ? 1 : 0;
+  camBlend.f += Math.sign(fTarget - camBlend.f) * Math.min(Math.abs(fTarget - camBlend.f), dt / PV_FRONT.turn);
+  const fk = ease(camBlend.f), th = fk * Math.PI;
+  const R = PV.back + (PV_FRONT.dist - PV.back) * fk;
+  const side = innerWidth < 760 ? 0.1 : PV.x + (PV_FRONT.x - PV.x) * fk; // 패널을 피해 캐릭터를 화면 왼쪽으로
+  const rx = Math.cos(th), rz = -Math.sin(th); // 카메라 오른쪽 방향
+  const cx = camBlend.x + rx * side, cz = CHAR_Z + rz * side; // 보는 점 (캐릭터에서 화면 오른쪽으로 비킴)
+  world.camera.position.set(cx + Math.sin(th) * R, PV.y + (PV_FRONT.y - PV.y) * fk, cz + Math.cos(th) * R);
+  world.camera.lookAt(cx, PV.lookY + (PV_FRONT.lookY - PV.lookY) * fk, cz);
+  world.ring.visible = false;
+  world.aim.visible = false;
+  applyLook(me, preview ? preview.look : myEquip());
+  applyLook(world.team[1][0], {});
+  for (const s of [0, 1]) {
+    world.team[s][0].group.visible = true;
+    world.team[s][0].setOpacity(1, 1);
+    world.team[s][0].setTag(null);
+    world.team[s][1].group.visible = false;
+  }
+  // 배경 랠리 소리: 꾸미기 화면에서, 카메라 자리에서 듣는 것처럼 작게
+  const cp = world.camera.position;
+  setListener([cp.x, cp.y, cp.z], [1, 0, 0]);
+  const rallySound = !$('lobby').classList.contains('hidden') || !$('dress').classList.contains('hidden');
+  lobbyDemo.update(now, world.chars, world, rallySound);
+}
+// 처음 열면: 대기·인트로 화면(entrySplash) 뒤에서 자동 로그인·광장 3D 준비를 끝낸 뒤 입장
+entrySplash.init((r) => {
   if (r === 'ok') { showLobby(); checkDaily(); }
   else showLogin(r === 'error' ? '서버에 연결하지 못해 자동 로그인을 못 했어요. 다시 로그인하거나 손님으로 해 주세요' : '');
+});
+(async () => {
+  const r = await autoLogin();
+  entrySplash.setAuthDone(r);
 })();
 /* ───────── 매 프레임 ───────── */
-let shadowT = -9;
+let shadowT = -9, entryPlazaHooked = false;
 function loop() {
   // 뽑기 연출 화면(src/gachaShow.js)이 화면을 다 덮는 동안에는 뒤의 3D 장면을 쉬게 한다 (느린 PC)
   // 화면을 다 덮는 덮개(🚗 09시 게임 iframe, src/games/commute/plazaCommute.js)가 있는 동안도 같이 쉼 — 광장 채널 메시지는 그대로 오가고, 덮개를 걷으면 그 자리
   if (!game && !match && (document.body.classList.contains('gacha-on') || document.body.classList.contains('cover-on'))) { requestAnimationFrame(loop); return; }
+  // 링크 접속 대기·인트로 화면(src/ui/entrySplash.js): 시네마틱 스매시 재생 중(0~2.18초)이나 클릭 대기 중엔 뒤 3D를 쉬게 한다
+  if (entrySplash.pause3D()) { requestAnimationFrame(loop); return; }
   // 점검용(scripts/check.cjs): 쉬고 있는 탭은 그리기를 멈춤 — 헤드리스 브라우저는 그래픽 카드 없이 그려서 여러 탭이 동시에 광장을 그리면 다른 탭이 멈춘다. 일반 사용자는 안 씀
   if (window.__smashPause) { requestAnimationFrame(loop); return; }
   const now = performance.now() / 1000;
@@ -120,62 +171,7 @@ function loop() {
     const cp = world.camera.position, e = world.camera.matrixWorld.elements;
     setListener([cp.x, cp.y, cp.z], [e[0], e[1], e[2]]); // 카메라 자리에서 듣기 (오른쪽 = 카메라 x축)
   }
-  else {
-    setQuiet(LOBBY_QUIET);
-    // 로비 배경: 두 캐릭터가 랠리를 주고받고, 카메라는 옆에서 천천히 흔들린다
-    // 꾸미기 화면에서도 랠리는 계속되고, 카메라만 내 캐릭터 등 뒤로 스르륵 옮겨 간다
-    world.setFocus(0);
-    setEcho(0);
-    // 광장(꾸미기 창)에서 배경을 입어 보러 막 넘어왔으면 카메라는 바로 꾸미기 자리에 (로비에서 날아오지 않게)
-    if (now - camBlend.last > 0.3) { camBlend.p = preview ? 1 : 0; camBlend.f = preview?.front ? 1 : 0; camBlend.x = world.team[0][0].group.position.x; }
-    const dt = Math.min(0.1, now - camBlend.last || 0.016);
-    camBlend.last = now;
-    const L = LOBBY_CAM;
-    const a = L.angle + Math.sin(now * L.speed) * L.sway;
-    const lobbyPos = [Math.sin(a) * L.dist, L.y, Math.cos(a) * L.dist];
-    world.camera.position.set(...lobbyPos);
-    world.camera.lookAt(0, L.lookY, 0);
-    // 메뉴가 왼쪽에 있으니 탁구대를 화면 오른쪽으로 비켜 보이게 (카메라를 옆으로 민다)
-    if (innerWidth >= 760) world.camera.translateX(-L.shift * Math.min(1, innerWidth / innerHeight / 1.6));
-    const camL = world.camera.position.toArray();
-    // 시선도 같이 옮겨야 하니 로비 카메라가 보는 점을 구해 둔다 (translateX로 민 만큼 같이)
-    const lookL = [camL[0] - lobbyPos[0], L.lookY, camL[2] - lobbyPos[2]];
-    // 꾸미기 카메라: 내 캐릭터를 부드럽게 따라간다
-    const me = world.team[0][0];
-    camBlend.x += (me.group.position.x - camBlend.x) * (1 - Math.exp(-dt * PV.follow));
-    // 등 뒤(θ = 0) ↔ 앞(θ = π): 캐릭터 둘레를 돌아서 간다 (몸을 뚫고 지나가지 않게)
-    camBlend.f += Math.sign((preview?.front ? 1 : 0) - camBlend.f) * Math.min(Math.abs((preview?.front ? 1 : 0) - camBlend.f), dt / PV_FRONT.turn);
-    const fk = ease(camBlend.f), th = fk * Math.PI;
-    const R = PV.back + (PV_FRONT.dist - PV.back) * fk;
-    const side = (innerWidth < 760 ? 0.1 : PV.x + (PV_FRONT.x - PV.x) * fk); // 패널을 피해 캐릭터를 화면 왼쪽으로
-    const rx = Math.cos(th), rz = -Math.sin(th); // 카메라 오른쪽 방향
-    const cx = camBlend.x + rx * side, cz = CHAR_Z + rz * side; // 보는 점 (캐릭터에서 화면 오른쪽으로 비킴)
-    const lookD = [cx, PV.lookY + (PV_FRONT.lookY - PV.lookY) * fk, cz];
-    const camD = [cx + Math.sin(th) * R, PV.y + (PV_FRONT.y - PV.y) * fk, cz + Math.cos(th) * R];
-    const target = preview ? 1 : 0;
-    camBlend.p += Math.sign(target - camBlend.p) * Math.min(Math.abs(target - camBlend.p), dt / PV.blend);
-    const t = ease(camBlend.p);
-    if (t > 0) {
-      world.camera.position.set(...lerp3(camL, camD, t));
-      world.camera.lookAt(...lerp3(lookL, lookD, t));
-    }
-    world.ring.visible = false;
-    world.aim.visible = false;
-    applyLook(world.team[0][0], preview ? preview.look : myEquip());
-    applyLook(world.team[1][0], {});
-    for (const side of [0, 1]) {
-      world.team[side][0].group.visible = true;
-      world.team[side][0].setOpacity(1, 1);
-      world.team[side][0].setTag(null);
-      world.team[side][1].group.visible = false;
-    }
-    // 배경 랠리 소리: 로비·꾸미기 화면에서, 카메라 자리에서 듣는 것처럼 작게
-    // (좌우 소리 방향도 카메라를 따라 로비 각도 → 꾸미기 각도(정면)로 옮겨 간다)
-    const cp = world.camera.position;
-    setListener([cp.x, cp.y, cp.z], lerp3([Math.cos(a), 0, -Math.sin(a)], [1, 0, 0], t));
-    const rallySound = !$('lobby').classList.contains('hidden') || !$('dress').classList.contains('hidden');
-    lobbyDemo.update(now, world.chars, world, rallySound);
-  }
+  else dressCam(now);
   // 움직이는 옷(전설 효과·병아리 파닥): 보이는 캐릭터만
   const odt = Math.min(0.1, now - (loop.last || now));
   loop.last = now;
@@ -190,6 +186,14 @@ function loop() {
   world.crowd.setShown(!!game || bubbleSeated()); // 관중석은 경기 화면에서만 (경기장 거품에서는 관중석에 앉았을 때만)
   world.crowd.update(now); // 관중석 (관중이 없으면 바로 끝남)
   world.render();
+  if (entrySplash.active) {
+    if (!entryPlazaHooked && world.plaza) {
+      entryPlazaHooked = true;
+      (world.plaza.ready || Promise.resolve()).finally(() => entrySplash.setPlazaReady());
+    }
+    entrySplash.start();
+    if (world.isWarm) entrySplash.markWarmFrame();
+  }
   fishAfterRender(); // 낚시 중: 찌 확대 창·낚시 화면 글자
   if (perf) perf.frame(now);
   glassGuard(now);
@@ -246,7 +250,7 @@ const perf = new URLSearchParams(location.search).has('fps') ? (() => {
   };
 })() : null;
 requestAnimationFrame(loop);
-window.__smash = { rm: rmDebug, goal: goalDebug, plaza: plazaDebug, fish: fishDebug, cats: catsDebug, props: propsDebug, town: townDebug, sights: sightsDebug, commute: commuteDebug, bfBoat: bfBoatDebug, bfCrew: bfCrewDebug, newArrows: newArrowsDebug, full: fullscreenDebug, install: installDebug, PV, INTRO, world, shop: { testCoins, gacha, buyItem, equipItem, myEquip }, get intro() { return intro; }, get game() { return game; }, get match() { return match; }, get room() { return room; }, get crowd() { return crowd; } };
+window.__smash = { entry: entryDebug, rm: rmDebug, qm: qmDebug, goal: goalDebug, plaza: plazaDebug, fish: fishDebug, cats: catsDebug, props: propsDebug, town: townDebug, sights: sightsDebug, commute: commuteDebug, bfBoat: bfBoatDebug, bfCrew: bfCrewDebug, newArrows: newArrowsDebug, full: fullscreenDebug, install: installDebug, PV, INTRO, world, shop: { testCoins, gacha, buyItem, equipItem, myEquip }, get intro() { return intro; }, get game() { return game; }, get match() { return match; }, get room() { return room; }, get crowd() { return crowd; } };
 // 창·버튼의 이모지 → 단색 선 아이콘 (design.md 1장). 말하기 문구(.pz-chat)는 data-emoji로 그대로
 // 2단계: 알림 글(토스트)·업적 알림·경기 화면·VS 소개도 (응원 버튼·팀 색 하트는 data-emoji로 그대로)
 for (const id of ['lobby', 'login', 'pin-change', 'rank', 'dress', 'updates', 'howto', 'toast', 'ach-pop', 'hud', 'vs-intro']) watchIcons(document.getElementById(id));

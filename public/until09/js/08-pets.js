@@ -372,22 +372,23 @@ return { group: g, tie: { parent: head, type: 'head', y: 0.09, z: 0.0, r: 0.135,
   ];
 
 
-    // 차종별 탑승 자리 (방석 바닥 높이 · 앞뒤 위치). 오픈카는 트렁크 위
-    const MOUNT = { roadster: { y: 0.895, z: 1.62 }, santafe: { y: 2.70, z: 0.90 }, pony: { y: 2.00, z: 0.45 }, sonata: { y: 1.35, z: 0.35 }, grandeur: { y: 1.83, z: 0.15 } };
+    // 차종별 탑승 자리 (방석 바닥 높이 · 앞뒤 위치 · 좌우 x · seat = 오픈카 조수석). 오픈카는 운전자 옆 조수석 (12/7 사용자 확정, driver.md)
+    const MOUNT = { roadster: { x: 0.46, y: 1.245, z: 0.58, seat: 1 }, santafe: { y: 2.70, z: 0.90 }, pony: { y: 2.00, z: 0.45 }, sonata: { y: 1.35, z: 0.35 }, grandeur: { y: 1.83, z: 0.15 } };
     const cache = {};
     let cur = null, model = 'roadster';
     function get(id) {
         if (cache[id]) return cache[id];
         const def = PETS.find(p => p.id === id) || PETS[0];
         const root = new THREE.Group();
-        root.add(def.prop ? def.prop(def.cushion) : buildCushion(def.cushion));
+        const base = def.prop ? def.prop(def.cushion) : buildCushion(def.cushion);
+        root.add(base);
         const holder = new THREE.Group(); holder.position.y = def.holderY ?? 0.17; root.add(holder);
         const m = def.build(); holder.add(m.group);
         addOutlines(root);
         const tie = m.tie ? buildTie(m.tie) : null;   // 외곽선은 넥타이가 직접 가짐
         if (tie) { m.tie.parent.add(tie); tie.visible = tieOn; }
         root.traverse(o => { if (o.isMesh && o.material !== OUTLINE) o.castShadow = true; });
-        return (cache[id] = { id, def, root, holder, model: m, tie });
+        return (cache[id] = { id, def, root, base, holder, model: m, tie });
     }
     return {
         cushionOf: id => (PETS.find(p => p.id === id) || PETS[0]).cushion,
@@ -399,7 +400,20 @@ return { group: g, tie: { parent: head, type: 'head', y: 0.09, z: 0.0, r: 0.135,
             if (!id) { if (cur && cur.root.parent) cur.root.parent.remove(cur.root); cur = null; return null; }   // 반려동물 없이
             cur = get(id);
             const mt = MOUNT[carModel] || MOUNT.pony;
-            cur.root.position.set(0, mt.y, mt.z); cur.holder.rotation.y = 0;
+            // 오픈카 조수석: 가죽 시트 크기에 방석·찻잔을 맞춰 등받이를 안 뚫게, 지붕 차는 원래 크기(1)로 복원
+            if (mt.seat) {
+                if (cur.def.prop) {   // 햄스터 찻잔
+                    cur.root.position.set(mt.x || 0, mt.y + 0.005, mt.z - 0.04);
+                    cur.root.scale.setScalar(0.76); cur.base.scale.setScalar(1); cur.holder.scale.setScalar(1); cur.holder.position.y = cur.def.holderY ?? 0.17;
+                } else {              // 방석 + 반려동물 (두툼한 방석으로 거북이도 등받이 위로 잘 보이게)
+                    cur.root.position.set(mt.x || 0, mt.y, mt.z);
+                    cur.root.scale.setScalar(1); cur.base.scale.set(0.60, 1.05, 0.60); cur.holder.scale.setScalar(0.80); cur.holder.position.y = 0.18;
+                }
+            } else {
+                cur.root.position.set(mt.x || 0, mt.y, mt.z);
+                cur.root.scale.setScalar(1); cur.base.scale.setScalar(1); cur.holder.scale.setScalar(1); cur.holder.position.y = cur.def.holderY ?? 0.17;
+            }
+            cur.holder.rotation.y = 0;
             carMesh.add(cur.root);
             return cur;
         },

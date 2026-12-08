@@ -106,8 +106,9 @@ function placePop() {
   if (v3.z > 1) { pop.el.style.display = 'none'; return; }
   const r = world.renderer.domElement.getBoundingClientRect();
   pop.el.style.display = '';
-  pop.el.style.left = `${r.left + ((v3.x + 1) / 2) * r.width}px`;
-  pop.el.style.top = `${r.top + ((1 - v3.y) / 2) * r.height}px`;
+  const zk = pop.el.currentCSSZoom || 1; // 🔍 창이 80%로 줄어 있으면(styles/uiScale.css) 자리 숫자도 그만큼 나눔
+  pop.el.style.left = `${(r.left + ((v3.x + 1) / 2) * r.width) / zk}px`;
+  pop.el.style.top = `${(r.top + ((1 - v3.y) / 2) * r.height) / zk}px`;
 }
 const minsLeft = (c) => Math.max(1, Math.ceil(((account.cats?.[c.id]?.readyAt || 0) - Date.now()) / 60000));
 function renderPop() {

@@ -28,6 +28,7 @@ export function quietSound() {
 export function setSoundOn(on) { if (out) out.gain.setTargetAtTime(on ? 0.8 * volume() : 0, ac.currentTime, 0.05); }
 
 export const audioCtx = () => ac;
+export const audioOut = () => out; // 녹음 파일을 같은 볼륨 단추로 틀 때 (대어잡이 뱃고동)
 export function noise(dur, { type = 'bandpass', f = 2000, f2 = null, q = 1, gain = 0.3, at = 0 } = {}) {
   if (!ac) return;
   const t = ac.currentTime + at;

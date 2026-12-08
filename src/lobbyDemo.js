@@ -5,9 +5,6 @@ import { PADDLE_OFFSET, CHAR_Z } from './scene.js';
 import { armPose } from './game.js';
 import * as A from './audio.js';
 
-// 로비 카메라: 옆에서 비스듬히 내려다보며 천천히 좌우로 흔들린다
-// shift: 화면 왼쪽 메뉴를 피해 탁구대를 오른쪽으로 보내는 정도(m, 좁은 화면에서는 0)
-export const LOBBY_CAM = { dist: 5.2, y: 2.45, angle: 0.82, sway: 0.22, speed: 0.07, lookY: 0.78, shift: 1.55 };
 // 치는 등급 비율 (BAD는 빼서 랠리가 예쁘게 이어지게)
 const GRADES = [['perfect', 0.3], ['good', 0.5], ['block', 0.2]];
 
