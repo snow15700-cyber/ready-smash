@@ -3,7 +3,7 @@
 // 3단계: 다 차면 방장 PC가 자리를 정해 {k:'qmm'} 한 번 → 모두 옛 랜덤 매칭의 '매칭 성공 → 3·2·1 → GO 순간이동'(ui/randomMatch.js rmQuick)
 //   복식·대어잡이 2명이 10초 그대로면 방장에게 '단식으로 그냥 진행할까요?' / '2명이서 출항할까요?' · 복식 3명 = '계속 기다리고 있어요..'
 //   빈 탁구대·빈 배가 없으면 '빈 탁구대를 기다리는 중…' → 생기면 바로
-// 아직은 주소 끝 ?qm 이 있을 때만 보이고, 그동안 옛 랜덤 매칭(#rm)은 숨김 (4단계에서 옛것을 없앰).
+// 4단계: 옛 '🔀 랜덤 매칭' 줄서기를 없애고 모두에게 (휴대폰 빼고) · 경기 끝 자리 판에 '⚡ 다시 빠른 매치'(같은 종류로 내가 방장인 모집).
 //  · 모양 = 시안 B(로비 판 한 장) + C의 자리 동그라미 (사용자 12/8). 왼쪽 위 상태 알약(.pz-top) 바로 아래, 폭을 똑같이 맞춤.
 //  · 맨 윗줄: '⚡ 빠른 매치' → 누르면 그 자리에 [탁구 단식] [탁구 복식] [🐋 대어잡이] [✕]
 //  · 내 모집: 시간 · 자리 동그라미 · N/정원 · 모집 취소 · 재밌는 문구
@@ -18,7 +18,7 @@ import { addon, plazaApi, registerAddon } from './plazaAddons.js';
 import { FUN, rmBusy, rmQuick } from './randomMatch.js';
 import { IS_MOBILE, game, myNick } from './state.js';
 
-export const QM_ON = new URLSearchParams(location.search).has('qm') && !IS_MOBILE; // 휴대폰은 아예 안 보임 (사용자 12/8)
+export const QM_ON = !IS_MOBILE; // 휴대폰은 아예 안 보임 (사용자 12/8)
 const KINDS = {
   single: { t: '탁구 단식', ico: '🏓', max: 2 },
   double: { t: '탁구 복식', ico: '🏓', max: 4 },
@@ -109,7 +109,6 @@ body:not(.fishing-on):not(.cover-on):has(#lobby .howto-pop:not(.hidden), #pz-who
 /* 낚시 중·09시 덮개 위 (옛 랜덤 매칭과 같은 자리) */
 body.fishing-on #qm { --qm-top: 12px; --qm-left: 16px; }
 body.cover-on #qm { --qm-top: 12px; --qm-left: 12px; z-index: 260; }
-body.qm-on #rm:not(.hit) { display: none !important; } /* 매칭 성공 알림(옛 랜덤 매칭 카드)만 씀 — 판 자리에 */
 body:has(#rm.hit) #qm { visibility: hidden; }
 #qm .qm-ask { flex-basis: 100%; margin: 2px 0 0 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 10px; border-radius: 12px;
   background: rgba(242,107,29,.2); border: 1px solid rgba(255,154,60,.6); }
@@ -117,6 +116,7 @@ body:has(#rm.hit) #qm { visibility: hidden; }
 #qm .qm-ask button { height: 28px; padding: 0 12px; border-radius: 999px; font-weight: 800; font-size: 12.5px; background: #f26b1d; }
 #qm .qm-ask button.no { background: rgba(255,255,255,.14); font-weight: 700; }
 #qm .qm-wait { font-size: 12px; font-weight: 700; color: #ffd9ae; }
+body.fishing-on[data-qm-fish]:not([data-qm-fish="0"]) .fish-genre { top: calc(12px + var(--qm-fish, 0px)); } /* 휴대폰 자리(72px)는 그대로 */
 /* 왼쪽 위 상태 알약을 판과 같은 폭으로 늘릴 때: 항목이 고르게 벌어지고 구분선은 항목 사이 그대로 (사용자 12/8 '폭 통일' 1번) */
 .lobby.plaza-on .pz-top.qm-wide { box-sizing: border-box; }
 .lobby.plaza-on .pz-top.qm-wide .pz-pill:not(.hidden) { position: relative; flex: 1 1 auto; justify-content: center; }
@@ -368,7 +368,7 @@ function vis() {
   const lobby = document.getElementById('lobby');
   const on = QM_ON && (document.body.classList.contains('cover-on') || plazaOn(lobby));
   el.classList.toggle('hidden', !on);
-  document.body.classList.toggle('qm-on', QM_ON);
+  fishOffset(on);
   if (!on) { widen(document.querySelector('.pz-top'), 0); if (qm.menu) { qm.menu = false; render(); } return; }
   // 왼쪽 위 상태 알약(.pz-top) 바로 아래, 둘 다 '더 넓은 쪽' 폭으로 (사용자 12/8 — 설치 버튼이 있든 없든 저절로 맞음)
   // 낚시·09시 덮개 위에선 알약이 없어서 CSS 자리
@@ -385,6 +385,13 @@ function vis() {
   el.style.setProperty('--qm-w', `${b.width / z}px`);
   const rmEl = document.getElementById('rm'); // 매칭 성공 알림(옛 랜덤 매칭 카드)을 판 자리에
   rmEl?.style.setProperty('--rm-left', `${b.left / z}px`); rmEl?.style.setProperty('--rm-top', `${(b.bottom + 8) / z}px`);
+}
+// 낚시 중엔 판이 왼쪽 위 맨 위에 있어서, 낚시 장르·채팅·'잡은 물고기'를 판 높이만큼 아래로 (fishing/hud.js도 이 숫자를 봄)
+function fishOffset(on) {
+  const h = on && document.body.classList.contains('fishing-on') ? el.offsetHeight + 8 : 0; // #qm 안 단위 = 낚시 글자와 같은 크기 다이얼
+  if (String(h) === document.body.dataset.qmFish) return;
+  document.body.dataset.qmFish = String(h);
+  document.body.style.setProperty('--qm-fish', `${h}px`);
 }
 const QM_MIN = 360; // 판이 이보다 좁으면 한 줄(이름·동그라미·N/정원·참가)이 너무 빽빽해서
 function widen(top, w) { // w = 화면 픽셀 폭 (0 = 본래대로)
@@ -476,6 +483,7 @@ function go(r, two) {
 }
 function matched(m) {
   qm.snap = { mine: qm.mine, join: qm.join };
+  qm.lastKind = qm.mine?.k || qm.join?.k || qm.lastKind; // 경기 뒤 '⚡ 다시 빠른 매치'
   qm.mine = null; qm.join = null; qm.menu = false; qm.prompt = null; qm.spot = null; qm.missAt = 0;
   const ok = rmQuick(m.b ? { b: 1, p: m.p, at: m.at } : { t: m.t, p: m.p, at: m.at });
   if (!ok) { qm.mine = qm.snap.mine; qm.join = qm.snap.join; qm.snap = null; }
@@ -513,7 +521,16 @@ registerAddon({
   clean: cleanQm,
   msgKind: 'qmm',
   onMsg: onMatchMsg,
-  matchFail, // 옛 랜덤 매칭 쪽에서 이동 전 확인이 깨지면 (ui/randomMatch.js requeue)
+  matchFail, // 이동 쪽(ui/randomMatch.js)에서 이동 전 확인이 깨지면
+  // 경기 끝 자리 판: '🔁 한 판 더' 옆에 '⚡ 다시 빠른 매치' → 탁구대에서 내려와 같은 종류로 내가 방장인 모집 (사용자 12/8)
+  afterBtn: (st, after) => (after && QM_ON && qm.lastKind && KINDS[qm.lastKind] && !qm.mine && !qm.join && !rmBusy() ? '<button class="big rm-again" data-pzt="ad:quickMatch:again">⚡ 다시 빠른 매치</button>' : ''),
+  panelClick: (k) => {
+    if (k !== 'again' || qm.mine || !qm.lastKind) return;
+    const list = shown(), k2 = qm.lastKind;
+    if (list.length >= MAX_REC) { hud.toast('지금은 모집이 3개라 꽉 찼어요 · 왼쪽 위 모집에 참가해 보세요', 2800); return; }
+    if (k2 === 'bf' && (boatBusy() || list.some((r) => r.k === 'bf'))) { hud.toast(boatBusy() ? '누군가 배에 타고 있어요' : '이미 대어잡이 선원을 모으는 중이에요', 2600); return; }
+    startRecruit(k2);
+  },
 });
 
 // 점검용: __smash.qm.fake([{ id, nick, qm: {k|j, at} }]) — 가짜 사람을 광장에 있는 것처럼 (스크린샷·혼자 시험)

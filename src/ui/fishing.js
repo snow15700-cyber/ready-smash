@@ -386,9 +386,9 @@ function frame(now, p, walking) {
     return;
   }
   if (curScreen !== 'lobby' || plazaApi.seat()) {
-    const lost = F.S.mode === 'fight' && !!plazaApi.seat(); // 🔀 랜덤 매칭 GO로 탁구대에 섬 (줄다리기 중이었으면 물고기를 놓아줌)
+    const lost = F.S.mode === 'fight' && !!plazaApi.seat(); // ⚡ 빠른 매치 GO로 탁구대에 섬 (줄다리기 중이었으면 물고기를 놓아줌)
     stop();
-    if (plazaApi.seat()) toastHud.toast(lost ? '🔀 랜덤 매칭으로 탁구대에 왔어요 · 물고기는 놓아줬어요' : '🔀 랜덤 매칭으로 탁구대에 왔어요', 2600);
+    if (plazaApi.seat()) toastHud.toast(lost ? '⚡ 빠른 매치로 탁구대에 왔어요 · 물고기는 놓아줬어요' : '⚡ 빠른 매치로 탁구대에 왔어요', 2600);
     return;
   }
   const rdt = lastT ? Math.min(0.05, now - lastT) : 0.016;

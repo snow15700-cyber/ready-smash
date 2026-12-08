@@ -418,7 +418,7 @@ function onSeat(t, s) {
   const st = tableState(t);
   if (st.busy) { hud.toast(`${t + 1}번 탁구대는 경기 중이에요 · 탁구대를 누르면 관전`, 2400); return; }
   const owner = st.seats[s];
-  if (owner && !owner.me) { hud.toast(owner.kim ? '김제빵이 선 자리예요' : owner.rsv ? '🔀 랜덤 매칭으로 예약된 자리예요' : '그 자리에는 이미 누가 서 있어요', 1800); return; }
+  if (owner && !owner.me) { hud.toast(owner.kim ? '김제빵이 선 자리예요' : owner.rsv ? '⚡ 빠른 매치로 예약된 자리예요' : '그 자리에는 이미 누가 서 있어요', 1800); return; }
   if (!(pz.seat?.t === t && pz.seat.s === s)) {
     pz.seat = { t, s, at: Date.now() };
     pz.rdy = false;
@@ -441,7 +441,7 @@ function onTable(t) {
     return;
   }
   if (pz.seat?.t === t) return;
-  if (st.rsv && !pz.seat) { playUI('click'); hud.toast(`${t + 1}번 탁구대는 🔀 랜덤 매칭으로 예약됐어요`, 1800); return; }
+  if (st.rsv && !pz.seat) { playUI('click'); hud.toast(`${t + 1}번 탁구대는 ⚡ 빠른 매치로 예약됐어요`, 1800); return; }
   const p = posAt(pz.myW, Date.now());
   const free = [0, 1, 2, 3].filter((s) => !st.seats[s]);
   if (!free.length) { playUI('click'); hud.toast(`${t + 1}번 탁구대 자리가 다 찼어요`, 1800); return; }
@@ -530,7 +530,7 @@ function renderTables(force = false) {
       const sc = bub.t === t && bub.phase !== 'off' ? bub.score : st.busy.score || [0, 0]; // 거품 안이면 실시간 점수
       lines = [`${t + 1}번 · ${st.busy.mode === '2v2' ? '2대2' : '1대1'} 경기 중 ${sc[0]} : ${sc[1]}`, '👀 불꽃 원 안으로 들어가면 관전'];
       color = '#ff5a5f';
-    } else if (st.rsv) { lines = [`${t + 1}번 탁구대`, '🔀 랜덤 매칭 예약됨 · 곧 시작해요']; color = '#ffd23f'; }
+    } else if (st.rsv) { lines = [`${t + 1}번 탁구대`, '⚡ 빠른 매치 예약됨 · 곧 시작해요']; color = '#ffd23f'; }
     else if (st.soon || (st.mode && st.ready)) { lines = [`${t + 1}번 탁구대`, '🏓 곧 시작해요!']; color = '#ffd23f'; }
     else if (!st.n) { lines = [`${t + 1}번 탁구대`, '빈 탁구대 · 자리를 눌러 서요']; color = '#7ad35a'; }
     else { lines = [`${t + 1}번 탁구대 · ${st.mode === '2v2' ? '2대2' : st.mode ? '1대1' : '모이는 중'}`, `${st.n}명 · 준비 ${st.nReady}/${st.n}`]; color = '#ffd23f'; }
@@ -576,7 +576,7 @@ function renderPanel(st) {
   const btn = busyNow ? '<button class="big" data-pzt="ready" disabled>🏓 곧 시작해요…</button>'
     : pz.rdy ? '<button class="big on" data-pzt="ready">✅ 준비 완료 <small>누르면 취소</small></button>'
     : `<button class="big" data-pzt="ready">${r ? '🔁 한 판 더' : '✋ 준비'}</button>`;
-  const sideBtn = busyNow ? '' : addons().map((a) => a.afterBtn?.(st, !!r) || '').join(''); // 큰 버튼 옆 (🔀 다시 랜덤, ui/randomMatch.js)
+  const sideBtn = busyNow ? '' : addons().map((a) => a.afterBtn?.(st, !!r) || '').join(''); // 큰 버튼 옆 (⚡ 다시 빠른 매치, ui/quickMatch.js)
   // ⑤ 사람 구하기 · 김제빵 부르기
   let extra = '';
   if (!busyNow && !st.busy && st.n < 4) {
@@ -591,7 +591,7 @@ function renderPanel(st) {
   }
   if (st.kim && st.host?.me && !busyNow) extra += '<button class="small kim" data-pzt="kimout">🥖 김제빵 내보내기</button>'; // 방장만
   if (st.kim) extra += '<small class="pzt-kimtip">🤖 김제빵이 한 자리를 채웠어요 · 전적엔 안 남고 코인은 보통 2대2와 같아요</small>';
-  if (!busyNow) for (const a of addons()) extra += a.panelExtra?.(st) || ''; // 🔀 랜덤으로 모으기 (ui/randomMatch.js) — 버튼은 data-pzt="ad:<id>:<키>"
+  if (!busyNow) for (const a of addons()) extra += a.panelExtra?.(st) || ''; // 콘텐츠가 붙이는 줄 — 버튼은 data-pzt="ad:<id>:<키>"
   const html = `<div class="pzt-head"><b>${ic('table')} ${st.t + 1}번 탁구대</b><span class="pzt-mode">${label}${st.host?.me ? ` · ${ic('crown')} 내가 방장 (내 배경으로 경기)` : ''}</span><button class="small" data-pzt="leave">내려오기</button></div>`
     + `<div class="pzt-seats">${side(0)}<i class="pzt-vs">VS</i>${side(1)}</div>${res}${sideBtn ? `<div class="pzt-btns">${btn}${sideBtn}</div>` : btn}${extra ? `<div class="pzt-extra">${extra}</div>` : ''}<p class="pzt-tip">${tip}</p>`;
   if (html === pz.panelKey) return;

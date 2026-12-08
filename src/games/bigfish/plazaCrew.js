@@ -25,8 +25,8 @@ import { dressBoss } from './boss.js';
 
 const SEAT_ORDER = [1, 0, 2]; // 먼저 탄 사람 = 1(가운데·선장), 다음 0 → 2 (대어잡이 online.js와 같음)
 const DOCK_AT = [BF_DOCK[1].x0 + 0.7, BF_BOAT.z]; // 배 옆 부두 (탄 사람의 걷기 자리 · 내린 자리)
-const me = { s: null, t: 0, o: 0, d: 0, gather: false, auto: null }; // 내 자리 · 탄 시각 · 0 배 위 / 1 출항 준비 / 2 바다 / 3 돌아옴(덮개) · 출항한 때
-// ④ 🔀 랜덤 (ui/randomMatch.js): gather = 선장이 '🔀 랜덤 선원 모으기' 중(꽉 차면 저절로 출항) · auto = 랜덤으로 배에 옴 { ids: 같이 올 선원, t0 } (모두 오면 저절로 출항)
+const me = { s: null, t: 0, o: 0, d: 0, auto: null }; // 내 자리 · 탄 시각 · 0 배 위 / 1 출항 준비 / 2 바다 / 3 돌아옴(덮개) · 출항한 때
+// ⚡ 빠른 매치 (ui/quickMatch.js → ui/randomMatch.js 이동): auto = 빠른 매치로 배에 옴 { ids: 같이 올 선원, t0 } (모두 오면 저절로 출항)
 const rmAd = () => addon('randomMatch');
 const AUTO_WAIT = 12000; // 랜덤으로 배에 왔는데 선원이 이만큼 안 오면: 2명 이상이면 출항 · 혼자면 내려서 다시 줄 섬
 let panel = null, cover = null, white = null, frameEl = null, launchT = 0, scene = null, sceneT = 0;
@@ -115,7 +115,7 @@ function syncAboard() {
 }
 function board() {
   if (me.s != null) return;
-  const block = rmAd()?.beforeBoard?.(true)?.no; // 🔀 매칭 성공 뒤엔 못 탐
+  const block = rmAd()?.beforeBoard?.()?.no; // ⚡ 매칭 성공 뒤엔 못 탐
   if (block) return hud.toast(block, 2000);
   const away = busyBoat();
   if (away === 1) return hud.toast('⛵ 배가 곧 출항해요 · 돌아오면 탈 수 있어요', 2400);
@@ -123,18 +123,16 @@ function board() {
   if (plazaApi.busy?.()) return;
   const taken = new Set([...crew().map((c) => c.s), ...rsvSeats()]), s = SEAT_ORDER.find((x) => !taken.has(x));
   if (s == null) return hud.toast('🐋 배가 꽉 찼어요 (3명)', 2000);
-  const rmRes = rmAd()?.beforeBoard?.(); // 랜덤 매칭을 기다리던 중이면 끔 (대어잡이 도중 탁구로 끌려가지 않게)
   me.s = s; me.t = srvNow(); me.o = 0;
   syncAboard();
   playUI('click');
   plazaApi.sendInfo?.();
-  hud.toast((taken.size ? '🐋 배에 탔어요!' : '🐋 배에 탔어요! 먼저 탄 사람이 👑 선장이에요') + (rmRes?.off ? ' · 🔀 랜덤 매칭은 껐어요' : ''), rmRes?.off ? 3000 : 2000);
+  hud.toast(taken.size ? '🐋 배에 탔어요!' : '🐋 배에 탔어요! 먼저 탄 사람이 👑 선장이에요', 2000);
 }
 function leaveBoat(msg) {
   if (me.s == null) return;
   me.s = null; me.o = 0; me.auto = null;
   syncAboard();
-  if (me.gather) { me.gather = false; rmAd()?.boatGather?.(false); }
   plazaApi.sendInfo?.();
   if (msg) hud.toast(msg, 1600);
 }
@@ -172,7 +170,7 @@ function crewPortrait(look, bossId) {
 {
   const st = document.createElement('style');
   st.textContent = `
-body.bf-on #rm, body.bf-on #rm-wave { display: none !important; }
+body.bf-on #rm, body.bf-on #rm-wave, body.bf-on #qm { display: none !important; }
 body.bf-aboard #break-banner { display: none !important; }
 #bf-panel {
   position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px));
@@ -311,18 +309,6 @@ body.bf-aboard #break-banner { display: none !important; }
   background: rgba(255, 165, 76, .2); color: rgba(255, 230, 196, .88);
   box-shadow: inset 0 0 0 1px rgba(255, 196, 122, .34);
 }
-#bf-panel .bf-btn.rg {
-  background: linear-gradient(180deg, #3ba4ff, #1f7ee8); color: #fff;
-  box-shadow: 0 3px 0 #1353a3, 0 5px 14px rgba(45, 146, 255, .34);
-}
-#bf-panel .bf-btn.rg.sub {
-  background: rgba(114, 190, 255, .18); color: #cceaff;
-  box-shadow: inset 0 0 0 1px rgba(132, 202, 255, .36);
-}
-#bf-panel .bf-btn.rg.on {
-  background: linear-gradient(180deg, #ffd152, #f59f18); color: #2b1800;
-  box-shadow: 0 3px 0 #a86400;
-}
 #bf-panel .bf-btn.off {
   background: rgba(255, 255, 255, .12); color: rgba(236, 244, 255, .92);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22);
@@ -359,7 +345,6 @@ function ensurePanel() {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.k === 'go') depart();
     if (b.dataset.k === 'off') { playUI('click'); leaveBoat('⬇️ 배에서 내렸어요'); }
-    if (b.dataset.k === 'rg') setGather(!me.gather);
   });
   document.body.appendChild(panel);
   return panel;
@@ -369,7 +354,7 @@ function drawPanel(list) {
   const on = me.s != null && !me.o;
   if (!on) { if (panel) panel.style.display = 'none'; panelKey = ''; return; }
   const p = ensurePanel(), cap = captain(list), amCap = cap?.me, n = list.length;
-  const key = JSON.stringify([list.map((c) => [c.nick, c.s, c.me, lookKey(c.look)]), amCap, me.gather, !!account.loggedIn]);
+  const key = JSON.stringify([list.map((c) => [c.nick, c.s, c.me, lookKey(c.look)]), amCap, !!account.loggedIn]);
   p.style.display = '';
   if (key === panelKey) return;
   panelKey = key;
@@ -386,7 +371,7 @@ function drawPanel(list) {
         + `<div class="bf-name">${esc(c.nick)}</div>`
         + `</div>`;
     }
-    const seek = amCap && me.gather;
+    const seek = false;
     const bossSrc = crewPortrait(null, s === 0 ? 'a' : 'c');
     const tag = seek ? '랜덤 매칭 중' : n >= 2 ? '출항 시 합류' : '';
     return `<div class="bf-card empty${seek ? ' seek' : ''}">`
@@ -395,14 +380,11 @@ function drawPanel(list) {
       + `<div class="bf-name">${seek ? '선원 기다리는 중' : n >= 2 ? '🍣 횟집 사장님' : '친구 탑승 대기'}</div>`
       + `</div>`;
   };
-  const tip = amCap && me.gather
-    ? '🔀 랜덤 선원을 모으는 중 · 3명이 모이면 바로 출항해요'
-    : amCap
-      ? (n < 2 ? '2명 이상 모이면 출항! 친구를 부르거나 랜덤 선원을 모아 보세요' : '지금 바로 출항할 수 있어요 · 빈자리는 횟집 사장님이 함께해요')
-      : `선장(👑 ${esc(cap?.nick || '선장')})이 출항 버튼을 누르면 다 같이 떠나요`;
+  const tip = amCap
+    ? (n < 2 ? '2명 이상 모이면 출항! 친구를 부르거나 ⚡ 빠른 매치로 선원을 모아 보세요' : '지금 바로 출항할 수 있어요 · 빈자리는 횟집 사장님이 함께해요')
+    : `선장(👑 ${esc(cap?.nick || '선장')})이 출항 버튼을 누르면 다 같이 떠나요`;
   const acts = amCap
     ? `<button type="button" class="bf-btn go${n >= 2 ? ' glow' : ''}" data-k="go" ${n < 2 ? 'disabled' : ''}>${n >= 2 ? '⛵ 지금 출항!' : '⛵ 출항 (1명 더)'}</button>`
-      + (n < 3 && !IS_MOBILE ? `<button type="button" class="bf-btn rg${me.gather ? ' on' : n >= 2 ? ' sub' : ''}" data-k="rg">${me.gather ? '✖ 모으기 취소' : n >= 2 ? '🔀 1명 더 모으기' : '🔀 랜덤 선원 모으기'}</button>` : '')
       + `<button type="button" class="bf-btn off" data-k="off">⬇️ 내리기</button>`
     : `<span class="bf-wait">🎬 출항 대기 중…</span>`
       + `<button type="button" class="bf-btn off" data-k="off">⬇️ 내리기</button>`;
@@ -499,7 +481,6 @@ function showRejoinPop(v) {
     if (b.dataset.k === 'go') {
       if (plazaApi.busy?.()) return hud.toast('경기 중에는 배에 탈 수 없어요', 2000);
       playUI('click');
-      rmAd()?.beforeBoard?.();
       closeRejoinPop();
       launchRejoin(v);
     }
@@ -538,7 +519,7 @@ function mountCover(src) {
 function launch(code, host, n) {
   if (cover) return;
   closeRejoinPop(); drawSign(null);
-  amHost = host; riders = null; me.auto = null; me.gather = false; rejoining = false; rejoinInfo = null;
+  amHost = host; riders = null; me.auto = null; rejoining = false; rejoinInfo = null;
   me.o = 1; me.d = 0; plazaApi.sendInfo?.();
   drawPanel([]);
   hud.toast('⛵ 출항 준비! 선원들이 자리를 잡아요', 2200);
@@ -552,7 +533,7 @@ const withUi = (q) => { const u = new URLSearchParams(location.search).get('ui')
 function launchRejoin(v) {
   if (cover) return;
   closeRejoinPop(); drawSign(null);
-  amHost = false; riders = null; me.auto = null; me.gather = false; rejoining = true; rejoinInfo = v;
+  amHost = false; riders = null; me.auto = null; rejoining = true; rejoinInfo = v;
   drawPanel([]);
   const q = new URLSearchParams({ plaza: '1', room: v.code, rejoin: v.id, nick: myNick() || v.nick || '선원' });
   mountCover('/bigfish.html?' + withUi(q));
@@ -635,7 +616,7 @@ function closeCover(msg) {
   setTimeout(() => { c.remove(); w.remove(); }, 600);
   plazaApi.view?.setInput?.(true);
   block(false);
-  me.s = null; me.o = 0; me.d = 0; me.auto = null; me.gather = false; amHost = false; outCrew = [];
+  me.s = null; me.o = 0; me.d = 0; me.auto = null; amHost = false; outCrew = [];
   syncAboard();
   if (wasOut) plazaApi.walkTo?.(DOCK_AT); // 배 옆 부두에 섬 (다시 타기 실패로 바로 닫힌 경우는 원래 자리에)
   plazaApi.sendInfo?.();
@@ -740,34 +721,23 @@ function frame(now, p, walking) {
   if (cover && scene === 'wait' && now && performance.now() - launchT > 25000) { boatReset(); closeCover('⛵ 출항을 못 했어요 (연결 확인)'); }
 }
 
-// ── ④ 🔀 랜덤: 선장이 저절로 출항 — 모으는 중 꽉 참(3명) · 랜덤으로 온 선원이 모두 탐
+// ── ⚡ 빠른 매치로 온 선원이 모두 타면 선장이 저절로 출항 (12초 안에 다 안 오면 2명 이상이면 출항, 혼자면 내림)
 function autoDepart(list) {
   if (me.s == null || me.o || cover) return;
   const cap = captain(list);
   if (!cap?.me) return;
-  if (me.gather && list.length >= 3) { depart(); return; }
   if (!me.auto) return;
   const all = me.auto.ids.every((id) => list.some((c) => c.id === id));
   if (all && list.length >= 2) { depart(); return; }
   if (performance.now() - me.auto.t0 < AUTO_WAIT) return;
   if (list.length >= 2) depart();
-  else if (rmAd()?.qmMode?.()) leaveBoat('⚡ 선원이 오지 않아서 배에서 내렸어요 · 다시 빠른 매치를 눌러 주세요');
-  else { leaveBoat('🔀 선원이 오지 않아서 배에서 내려 다시 랜덤 매칭을 기다려요'); rmAd()?.restart?.(); }
+  else leaveBoat('⚡ 선원이 오지 않아서 배에서 내렸어요 · 다시 빠른 매치를 눌러 주세요');
 }
-function setGather(on) {
-  const list = crew();
-  if (on && (!captain(list)?.me || list.length >= 3 || me.o)) return false;
-  playUI('click');
-  if (on && !rmAd()?.boatGather?.(true)) return false;
-  me.gather = on;
-  if (!on) rmAd()?.boatGather?.(false);
-  return true;
-}
-// 랜덤 매칭이 부르는 것 (ui/randomMatch.js crewAd)
+// ⚡ 빠른 매치·이동이 부르는 것 (ui/quickMatch.js·ui/randomMatch.js crewAd)
 function rmBoat() {
   const list = crew(), cap = captain(list), seats = [null, null, null];
   for (const c of list) seats[c.s] = c.id;
-  return { open: !boatTrip() && !busyBoat() && !me.o && !cover, seats, n: list.length, capId: cap?.id || null, me: me.s != null, cap: !!cap?.me, gather: me.gather && !!cap?.me };
+  return { open: !boatTrip() && !busyBoat() && !me.o && !cover, seats, n: list.length, capId: cap?.id || null, me: me.s != null, cap: !!cap?.me };
 }
 function rmPlace(r, ids) {
   if (me.s != null && !me.o) return true;
@@ -775,7 +745,7 @@ function rmPlace(r, ids) {
   const old = { ...me };
   me.s = r.s; me.t = r.at; me.o = 0; me.d = 0; // 자리 먼저 (순간이동 때 보내는 상태에 배 자리가 실리게 — 다른 PC의 이동 전 확인)
   me.auto = { ids: Array.isArray(ids) ? ids.slice(0, 3) : [], t0: performance.now() };
-  if (!plazaApi.jump?.(DOCK_AT, '🔀 랜덤 매칭으로 대어잡이 배에 탔어요')) { Object.assign(me, old); return false; }
+  if (!plazaApi.jump?.(DOCK_AT, '⚡ 빠른 매치로 대어잡이 배에 탔어요')) { Object.assign(me, old); return false; }
   syncAboard();
   return true;
 }
@@ -844,7 +814,7 @@ registerAddon({
   msgKind: 'bf',
   onMsg,
   spots: { bfboat: () => plazaApi.walkNear(DOCK_AT, board) },
-  rmBoat, rmPlace, aboard: () => me.s != null && !me.o, leave: () => leaveBoat('⬇️ 배에서 내렸어요'), gather: setGather,
+  rmBoat, rmPlace, aboard: () => me.s != null && !me.o, leave: () => leaveBoat('⬇️ 배에서 내렸어요'),
   noEmote: (q) => ((q ? q.bf : me.s != null) ? '배 위에서는 감정표현을 할 수 없어요' : null),
   frame,
   hidden: () => { if (me.s != null && !me.o) leaveBoat(); drawPanel([]); if (rejoinPop) rejoinPop.style.display = 'none'; },

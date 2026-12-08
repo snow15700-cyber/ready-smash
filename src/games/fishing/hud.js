@@ -289,7 +289,7 @@ export function drawHud(g, W, H, { S, TUNE, camera, zoomCam, zoom, caught }) {
 
   zoomAt(g, K, 0, 0);
   g.font = UI(600, 12); g.fillStyle = 'rgba(255,255,255,.9)'; g.textAlign = 'left'; g.textBaseline = 'top';
-  g.fillText(`잡은 물고기 ${caught}마리`, 18, document.body.matches('.rm-shown.rm-waiting') ? 138 : document.body.classList.contains('rm-shown') ? 104 : 52); // 🔀 랜덤 매칭 알약이 왼쪽 위에 있으면 그 아래로 (ui/randomMatch.js)
+  g.fillText(`잡은 물고기 ${caught}마리`, 18, 52 + (+document.body.dataset.qmFish || 0)); // ⚡ 빠른 매치 판이 왼쪽 위에 있으면 그 아래로 (ui/quickMatch.js fishOffset)
   g.restore();
 
   if (S.flash > 0) { g.fillStyle = `rgba(255,255,255,${S.flash * 0.5})`; g.fillRect(0, 0, W, H); }
