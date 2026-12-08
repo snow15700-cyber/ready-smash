@@ -1424,7 +1424,7 @@ body.fishing-on .pz-log { pointer-events: none; }
 }
 #entry-bar-fill {
   width: 0; height: 100%; border-radius: 999px;
-  background: linear-gradient(90deg, var(--tt-ball, #ff8a1f), var(--tt-red-glow, #ff3b42));
+  background: linear-gradient(90deg, #9be2ff, var(--tt-ball, #ff8a1f), var(--tt-red-glow, #ff3b42));
   transition: width .08s linear;
 }
 .entry-status { margin: 10px 0 0; font: 600 14px/1.3 var(--font-ui); color: rgba(255,255,255,.92); text-shadow: 0 1px 4px rgba(0,0,0,.28); }
