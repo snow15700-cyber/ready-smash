@@ -1,0 +1,10 @@
+/* 🔍 화면 글자·창 크기 다이얼 (design.md 6-2) — 창·HUD 덩어리에 CSS zoom을 걸어 글자·여백·자리까지 한꺼번에 줄임.
+   숫자는 --ui-scale 하나(사용자 확정 80%). 주소 ?ui=1 이면 예전 크기로 비교(main.js).
+   안 줄이는 것(사용자 확정): 연출 글자(판정·VS·3·2·1·결과 띠)·3D 머리 위 이름표·말풍선·감정표현·3D 그림.
+   1단계 = 광장 화면. 낚시(#fish-ui)는 3단계에서. */
+:root { --ui-scale: .8; }
+#lobby.plaza-on > :not(#fish-ui), /* 광장 HUD 전부 + 광장 위 창(업데이트·치는 방법)·광장 기록 창 */
+#rm, /* 🔀 랜덤 매칭 카드 */
+body > .howto-pop, /* 광장 위 창(09시 이사·바탕화면 설치 안내) */
+#goal-gift, #prop-pop, #food-pill, /* 다 같이 목표 선물 · 광장 물건 창 · 음식 알약 */
+#toast, #ach-pop { zoom: var(--ui-scale); }

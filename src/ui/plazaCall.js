@@ -108,7 +108,7 @@ export function renderWho() {
 function toggleWho(show = $('pz-who').classList.contains('hidden')) {
   const el = $('pz-who'), top = document.querySelector('.pz-top');
   el.classList.toggle('hidden', !show);
-  if (show && top && el.offsetParent) el.style.top = `${top.getBoundingClientRect().bottom - el.offsetParent.getBoundingClientRect().top + 8}px`; // 알약 바로 아래 (휴대폰은 두 줄일 수 있음)
+  if (show && top && el.offsetParent) el.style.top = `${(top.getBoundingClientRect().bottom - el.offsetParent.getBoundingClientRect().top) / (el.currentCSSZoom || 1) + 8}px`; // 알약 바로 아래 (휴대폰은 두 줄일 수 있음)
   pz.whoHtml = '';
   renderWho();
 }
