@@ -342,9 +342,9 @@ function tickFpFood(t, walking) {
     fp.grp = new THREE.Group();
     fp.grp.name = 'fpFoodView';
     fp.holder = new THREE.Group();
-    // 둥근 떠 있는 손(오른손)
+    // 둥근 떠 있는 손(왼손 — 3인칭 음식 들기와 같은 쪽)
     const hand = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 10), new THREE.MeshLambertMaterial({ color: 0xf6f2ea }));
-    hand.position.set(0.045, -0.02, 0.02);
+    hand.position.set(-0.045, -0.02, 0.02);
     fp.holder.add(hand);
     fp.grp.add(fp.holder);
     plazaApi.view.root.add(fp.grp);
@@ -358,7 +358,7 @@ function tickFpFood(t, walking) {
     fp.key = key;
   }
   fp.item.userData.tick?.(t);
-  // 카메라 위치·방향에 딱 맞춤 (로컬 좌표: 오른쪽 아래 x +0.24, y -0.22, z -0.45)
+  // 카메라 위치·방향에 딱 맞춤 (로컬 좌표: 왼쪽 아래 x -0.24, y -0.22, z -0.45)
   fp.grp.visible = true;
   fp.grp.position.copy(world.camera.position);
   fp.grp.quaternion.copy(world.camera.quaternion);
@@ -375,11 +375,11 @@ function tickFpFood(t, walking) {
   }
   const bobX = walking ? Math.sin(t * 8.5) * 0.008 * (1 - m) : 0;
   const bobY = walking ? Math.abs(Math.sin(t * 8.5)) * 0.01 * (1 - m) : Math.sin(t * 2.2) * 0.005 * (1 - m);
-  const bx = 0.24 + (0.03 - 0.24) * m + bobX;
+  const bx = -0.24 + (-0.03 + 0.24) * m + bobX;
   const by = -0.22 - (1 - eIn) * 0.22 + (-0.09 + 0.22) * m - dip * 0.025 + bobY;
   const bz = -0.45 + (-0.34 + 0.45) * m;
   fp.holder.position.set(bx, by, bz);
-  fp.holder.rotation.set(0.18 + m * 0.32, -0.35 + m * 0.25, m * 0.38);
+  fp.holder.rotation.set(0.18 + m * 0.32, 0.35 - m * 0.25, -m * 0.38);
   const size = age > EAT.life ? Math.max(0.01, 1 - (age - EAT.life) / 0.35) : 1 - 0.06 * Math.min(bites, 5);
   const sq = chew ? 1 - Math.sin(chew * Math.PI) * 0.08 : 1;
   fp.item.scale.set(0.5 * size / Math.sqrt(sq), 0.5 * size * sq, 0.5 * size / Math.sqrt(sq));
