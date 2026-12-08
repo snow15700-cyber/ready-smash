@@ -165,8 +165,11 @@ export function makeFishModel(f) {
 // ── 물보라 알갱이 + 물결 고리 (모아 두고 다시 씀)
 export function makeSplashes(scene) {
   const dropGeo = new THREE.SphereGeometry(0.045, 6, 4), dropMat = new THREE.MeshBasicMaterial({ color: 0xe8f6ff });
+  // ⚡ 최적화(12/8): 알갱이 90개를 한 번에 그림(InstancedMesh) — 전엔 알갱이마다 그리기 한 번. 겉모습 그대로
+  const dropMesh = new THREE.InstancedMesh(dropGeo, dropMat, 90); dropMesh.frustumCulled = false; dropMesh.visible = false; dropMesh.count = 0; scene.add(dropMesh);
+  const dropM4 = new THREE.Matrix4(), dropQ = new THREE.Quaternion(), dropS = new THREE.Vector3();
   const drops = [];
-  for (let i = 0; i < 90; i++) { const m = new THREE.Mesh(dropGeo, dropMat); m.visible = false; scene.add(m); drops.push({ m, v: new THREE.Vector3(), life: 0 }); }
+  for (let i = 0; i < 90; i++) drops.push({ p: new THREE.Vector3(), s: 1, v: new THREE.Vector3(), life: 0 });
   const rings = [];
   const ringGeo = new THREE.RingGeometry(0.9, 1, 40);
   for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 4; scene.add(m); rings.push({ m, r: 0, max: 1, life: 0 }); }
@@ -175,13 +178,18 @@ export function makeSplashes(scene) {
   const burst = (x, y, z, n = 14, pow = 1) => {
     for (let i = 0; i < n; i++) {
       const d = drops[di++ % drops.length];
-      d.m.position.set(x, y, z); d.v.set((Math.random() - 0.5) * 2.4 * pow, (1.8 + Math.random() * 3) * pow, (Math.random() - 0.5) * 2.4 * pow);
-      d.life = 0.5 + Math.random() * 0.6; d.m.visible = true; d.m.scale.setScalar(0.6 + Math.random() * 0.9);
+      d.p.set(x, y, z); d.v.set((Math.random() - 0.5) * 2.4 * pow, (1.8 + Math.random() * 3) * pow, (Math.random() - 0.5) * 2.4 * pow);
+      d.life = 0.5 + Math.random() * 0.6; d.s = 0.6 + Math.random() * 0.9;
     }
     ring(x, y, z, 0.8 + pow);
   };
   const update = (dt) => {
-    for (const d of drops) if (d.life > 0) { d.life -= dt; d.v.y -= 9.8 * dt; d.m.position.addScaledVector(d.v, dt); if (d.life <= 0) d.m.visible = false; }
+    let n = 0;
+    for (const d of drops) if (d.life > 0) {
+      d.life -= dt; d.v.y -= 9.8 * dt; d.p.addScaledVector(d.v, dt);
+      if (d.life > 0) { dropM4.compose(d.p, dropQ, dropS.setScalar(d.s)); dropMesh.setMatrixAt(n++, dropM4); }
+    }
+    dropMesh.count = n; dropMesh.visible = n > 0; if (n) dropMesh.instanceMatrix.needsUpdate = true;
     for (const r of rings) if (r.life > 0) { r.life -= dt * 1.1; r.r += dt * 1.6; const s = Math.min(r.r, r.max); r.m.scale.set(s, s, 1); r.m.material.opacity = Math.max(0, r.life) * 0.7; if (r.life <= 0) r.m.visible = false; }
   };
   return { burst, ring, update };

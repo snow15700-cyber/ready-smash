@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { SEA_U, makeSea } from '../../campusFx.js';
 import { BOAT, makeFishingBoat } from './boat.js';
+import { bakeChar } from '../../charBake.js';
 import { makeBeatEnv } from './beatEnv.js';
 import { makeCharacter } from '../../scene.js';
 import { makeFace } from '../../faces.js';
@@ -58,6 +59,7 @@ export const waterY = (x, z, t) => seaHeight(x, z - Z0, t) - SEA_Y;
 export function makeWorld(renderer, { me = 1, boss = null } = {}) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false; // ⚡ 최적화(12/8): 그림자는 해 기준이라 칸마다 같음 → 한 프레임에 한 번만 (render 맨 앞 needsUpdate)
   const scene = new THREE.Scene();
   // 심해로 나가도 어둡게 하지 않음(대원칙 2) — 막별 색·날씨 + 수심 단계로 전환
   scene.background = ACT_THEMES[0].sky[0].clone();
@@ -604,6 +606,7 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
 
   // 그리기: 칸마다 가위질 (W·H = CSS 픽셀 · PC 가로 3분할 / 모바일 세로 2+1) · 🎬 장면·마지막 한 방 철퍼덕 중엔 한 화면
   function render(W, H) {
+    renderer.shadowMap.needsUpdate = true; // 이번 프레임 첫 그리기 때 그림자 한 번 → 나머지 칸·화면은 그대로 씀
     const rects = laneRects(W, H, me);
     if (cine || finalCam) {
       const sp = cine?.kind === 'encounter' && cine.t > cine.dur - 0.55
@@ -710,6 +713,12 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
         if (L.ch.userData.plain) L.ch.userData = {};
         applyLook(L.ch, lk); // 🎽 옷장 꾸미기 (items.js — 바뀐 것만 다시 입힘)
         L.ch.handle.visible = false; L.ch.blade.visible = false; if (L.ch.paddleModel) L.ch.paddleModel.visible = false; // 탁구채는 숨김 (낚싯대를 쥠)
+      }
+      // ⚡ 최적화(12/8): 옷·모자·얼굴의 안 움직이는 조각 합치기(광장과 같은 charBake) — 옷이 바뀐 칸만. ?bake=0 이면 안 함
+      for (const L of lanes) {
+        const p = L.ch.parts(), now = [p.outfit, p.hat, p.face];
+        if (L.bakedFor && now.every((x, k) => x === L.bakedFor[k])) continue;
+        L.bakedFor = now; bakeChar(L.ch);
       }
     },
     setNames(names, titles = []) { tags.n = names; tags.t = titles; for (const L of lanes) L.ch.setTag(names[L.i], L.i === me, titles[L.i] || ''); },

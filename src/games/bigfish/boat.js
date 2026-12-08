@@ -2,6 +2,7 @@
 // 낮은 폴리곤(면이 각진 MeshStandard, flatShading) · 세 사람이 +z 쪽 난간에 나란히 서서 낚시. 뱃머리 = +x, 갑판 높이 = DECK(0.66), 배 가운데 z = 0
 import * as THREE from 'three';
 import { std } from '../../arena-kit.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export const BOAT = { deck: 0.66, half: 1.7, rail: 1.08 }; // 갑판 높이 · 배 폭 절반 · 난간 꼭대기 높이
 
@@ -159,5 +160,36 @@ export function makeFishingBoat() {
 
   boat.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   for (const o of noShadow) { o.castShadow = false; o.receiveShadow = false; }
+  mergeStill(boat, [flag, radar, ...cabLamps, mastLamp, ...bulbs, ...buoys, ...rods, craneRope, winchDrum]);
   return { boat, flag, radar, fx: { cabLamps, mastLamp, bulbs, cabGlass: glass, buoys, rods, craneRope, winchDrum } };
+}
+
+// ⚡ 최적화(12/8): 안 움직이는 조각(선체·조타실·상자·밧줄…)을 재질마다 하나로 합침 — 겉모습 그대로, 그리기 약 117 → 50번.
+// 움직이는 것(keep: 깃발·레이더·등·전구·부표·낚싯대·기중기 줄·윈치)과 그 안은 그대로 둠. 재질은 그대로 같이 써서 창 실내등(박자) 등도 그대로.
+// ?boatmerge=0 이면 안 함(비교용)
+function mergeStill(boat, keep) {
+  if (new URLSearchParams(location.search).get('boatmerge') === '0') return;
+  const kept = new Set(keep);
+  const inKeep = (o) => { for (let x = o; x && x !== boat; x = x.parent) if (kept.has(x)) return true; return false; };
+  boat.updateMatrixWorld(true);
+  const inv = boat.matrixWorld.clone().invert(), m4 = new THREE.Matrix4();
+  const by = new Map(), drop = [];
+  boat.traverse((o) => {
+    if (!o.isMesh || inKeep(o) || o.children.some((c) => c.isMesh || c.children.length)) return;
+    const k = `${o.material.uuid}|${o.castShadow ? 1 : 0}${o.receiveShadow ? 1 : 0}`;
+    if (!by.has(k)) by.set(k, { mat: o.material, cast: o.castShadow, recv: o.receiveShadow, geos: [] });
+    m4.multiplyMatrices(inv, o.matrixWorld);
+    let g = o.geometry.clone().applyMatrix4(m4);
+    if (g.index) g = g.toNonIndexed();
+    for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(a)) g.deleteAttribute(a);
+    g.clearGroups();
+    by.get(k).geos.push(g); drop.push(o);
+  });
+  for (const o of drop) o.parent.remove(o);
+  for (const { mat, cast, recv, geos } of by.values()) {
+    const merged = mergeGeometries(geos, false); geos.forEach((g) => g.dispose());
+    if (!merged) { console.warn('[boat] 합치기 실패'); continue; }
+    const mesh = new THREE.Mesh(merged, mat); mesh.castShadow = cast; mesh.receiveShadow = recv; mesh.name = 'boatStill';
+    boat.add(mesh);
+  }
 }
