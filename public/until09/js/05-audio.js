@@ -178,19 +178,45 @@ function playGachaSound() {
     tryPlay(sfxEl);
 }
 // 카운트다운 신호음: high=false → 3·2·1 "뚜", true → GO "뚜~"(한 옥타브 위, 길게)
+/* ---------- 3·2·1·GO (광장 🔀 빠른 매치·탁구와 같은 레이싱 출발 신호, 12/8 사용자 요청) ----------
+   본 소리는 src/audio.js playCountdown (1초 간격용). 09시는 숫자가 0.5초 간격이라 '삐'의 꼬리만 짧게 줄인 버전.
+   GO는 뒤에 이어지는 숫자가 없으니 길이 그대로. high = GO */
+let beepNoise = null;
+function cdNote(dest, when, f, type, amp, hold, rel, lp) {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, when);
+    let last = o;
+    if (lp) { const b = actx.createBiquadFilter(); b.type = 'lowpass'; b.frequency.value = lp; b.Q.value = 0.7; o.connect(b); last = b; }
+    g.gain.setValueAtTime(0, when);
+    g.gain.linearRampToValueAtTime(amp, when + 0.006);
+    g.gain.setValueAtTime(amp, when + hold);
+    g.gain.setTargetAtTime(0, when + hold, rel / 3);
+    last.connect(g); g.connect(dest); o.start(when); o.stop(when + hold + rel * 2 + 0.05);
+}
 function playBeep(high) {
     if (!actx || isMuted) return;
-    const t = actx.currentTime, dur = high ? 0.55 : 0.16;
-    const osc = actx.createOscillator(), g = actx.createGain(), lp = actx.createBiquadFilter();
-    osc.type = 'square';
-    osc.frequency.value = high ? 1046.5 : 523.25;   // C6 / C5
-    lp.type = 'lowpass'; lp.frequency.value = 2600;
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(0.28, t + 0.01);
-    g.gain.setValueAtTime(0.28, t + dur - 0.06);
-    g.gain.linearRampToValueAtTime(0, t + dur);
-    osc.connect(lp); lp.connect(g); g.connect(masterGain);
-    osc.start(t); osc.stop(t + dur + 0.02);
+    const t = actx.currentTime, out = actx.createGain();
+    out.gain.value = 1.1; out.connect(masterGain);
+    const E5 = 659.25;
+    if (high) {
+        cdNote(out, t, E5, 'sawtooth', 0.05, 0.4, 1.0, 2400);
+        cdNote(out, t, E5 * 1.5, 'sawtooth', 0.06, 0.4, 0.9, 2600);   // 시(B5) — 밝은 'GO'
+        cdNote(out, t, E5 / 4, 'triangle', 0.14, 0.4, 1.0);           // 바닥음 (E3)
+        cdNote(out, t, E5 * 3, 'sine', 0.02, 0.3, 0.6);
+        // 앞머리 '칙'
+        if (!beepNoise) {
+            beepNoise = actx.createBuffer(1, actx.sampleRate * 0.1, actx.sampleRate);
+            const d = beepNoise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        }
+        const s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+        s.buffer = beepNoise; f.type = 'bandpass'; f.frequency.value = 5200; f.Q.value = 0.8;
+        g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+        s.connect(f); f.connect(g); g.connect(out); s.start(t); s.stop(t + 0.08);
+    } else {   // 짧은 '삐' (본 소리 0.22초 유지·0.6초 사라짐 → 0.12초·0.3초)
+        cdNote(out, t, E5, 'square', 0.045, 0.12, 0.3, 2000);
+        cdNote(out, t, E5 / 2, 'sine', 0.05, 0.12, 0.25);
+        cdNote(out, t, E5 / 4, 'triangle', 0.1, 0.1, 0.2);   // 낮은 '둥' (E3)
+    }
 }
 /* ---------- 무한모드 돌입 효과음 (뱃고동 "뿌우-") ----------
    음원 파일 없이 합성. HORN_STYLE을 바꾸면 소리가 바뀜 (A 뱃고동 / B 뿌웅뿌웅 / C 트럭 경적 / D 증기선) */

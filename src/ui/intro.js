@@ -1,4 +1,4 @@
-import { playCrowd, playHit, playTable, playUI, setEcho } from '../audio.js';
+import { playCountdown, playCrowd, playHit, playTable, playUI, setEcho } from '../audio.js';
 import { equipped } from '../items.js';
 import { G, HALF_L, R, TY, sideSign } from '../physics.js';
 import { KIM_ID } from '../match.js';
@@ -158,7 +158,7 @@ export function introFrame(now) {
   if (num !== intro.num) {
     intro.num = num;
     $('vi-num').innerHTML = num ? `<span>${num}</span>` : '';
-    if (num) playUI('count');
+    if (num) playCountdown('beep'); // 🔀 빠른 매치와 같은 레이싱 '삐' (12/8 사용자 요청 — GO 자리는 '스매시!' 그대로)
   }
   // 심장 소리: 정적이 오기 전까지, 카운트다운 중엔 빠르게
   if (t < I.hush && t >= intro.beatAt) {
