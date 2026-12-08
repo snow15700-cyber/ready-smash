@@ -237,5 +237,27 @@ export function idleCheerSfx() {
   tone(660, 880, 0.09, { type: 'triangle', gain: 0.09, at: 0.01 });
 }
 
+// 🎬 투표 시네마틱 사운드: 남은 3·2·1초 심장박동 + 시계 틱 · 선택 시 묵직한 타격음('묻고 더블로 가'는 금빛 울림)
+export function votePulse(secLeft = 3) {
+  const k = Math.max(0, 4 - secLeft); // 3→1, 2→2, 1→3
+  tone(68 + k * 4, 38, 0.18, { type: 'sine', gain: 0.24 + k * 0.05 });
+  tone(62 + k * 4, 36, 0.15, { type: 'sine', gain: 0.17 + k * 0.04, at: 0.16 });
+  noise(0.03, { type: 'bandpass', f: 1600 + k * 350, q: 2.2, gain: 0.06 + k * 0.02 });
+  tone(920 + k * 140, 880 + k * 140, 0.045, { type: 'triangle', gain: 0.05 + k * 0.015 });
+}
+export function votePick(isDouble = false) {
+  if (isDouble) {
+    tone(110, 40, 0.34, { type: 'sine', gain: 0.44 });
+    tone(220, 146, 0.26, { type: 'sawtooth', gain: 0.06 });
+    for (const [i, f] of [587, 740, 880].entries()) tone(f, f * 1.01, 0.3, { type: 'triangle', gain: 0.09, at: 0.03 + i * 0.035 });
+    noise(0.18, { type: 'bandpass', f: 1800, f2: 4200, q: 1.2, gain: 0.08, at: 0.02 });
+    return;
+  }
+  tone(150, 72, 0.24, { type: 'sine', gain: 0.32 });
+  tone(330, 330, 0.26, { type: 'triangle', gain: 0.09, at: 0.02 });
+  tone(494, 494, 0.24, { type: 'sine', gain: 0.07, at: 0.05 });
+  noise(0.07, { type: 'lowpass', f: 1100, gain: 0.09 });
+}
+
 
 

@@ -154,14 +154,14 @@ async function sqlCheck() {
     ago(30);
     must(bf(2).status === 'order', '73: 1막 없이 2막 클리어가 돼요');
     const c0 = json(`public.pingpong_me(${tk})`).player.coins, r1 = bf(1, 99999);
-    must(r1.status === 'ok' && r1.cm === 750 && r1.new.some((n) => n.id === 'bf_act1') && r1.player.coins === c0 + 20, '73: 1막 클리어 업적이 이상해요: ' + JSON.stringify({ s: r1.status, cm: r1.cm, new: r1.new, c: r1.player?.coins, c0 }));
+    must(r1.status === 'ok' && r1.cm === 7000 && r1.new.some((n) => n.id === 'bf_act1') && r1.player.coins === c0 + 20, '73·78: 1막 클리어 업적이 이상해요: ' + JSON.stringify({ s: r1.status, cm: r1.cm, new: r1.new, c: r1.player?.coins, c0 }));
     must(psql(DB, `select count(*) from public.pingpong_inventory v join public.pingpong_players p on p.id = v.player_id where p.nick = '점검봇' and v.item_id in ('body_boss_uncle', 'head_boss_bandana');`).trim() === '2', '73: 1막 사장님 옷(몸·머리)을 안 줬어요');
     must(bf(1).status === 'done', '73: 같은 배 1막을 두 번 받을 수 있어요');
     ago(120);
     must(bf(2).status === 'too_fast', '73: 1막 잡자마자 2막 클리어가 돼요');
     psql(DB, `update public.pingpong_bf_catches set caught_at = now() - interval '25 seconds' where voyage_id = ${V};`);
     const r2 = bf(2, 1);
-    must(r2.status === 'ok' && r2.cm === 500 && r2.new.some((n) => n.id === 'bf_act2'), '73: 2막 클리어가 이상해요: ' + JSON.stringify({ s: r2.status, cm: r2.cm }));
+    must(r2.status === 'ok' && r2.cm === 168 && r2.new.some((n) => n.id === 'bf_act2'), '73·78: 2막 클리어가 이상해요: ' + JSON.stringify({ s: r2.status, cm: r2.cm }));
     const other = json(`public.pingpong_signup('점검선원', '1234')`).token;
     must(json(`public.pingpong_bf_join('${other}', ${V}, null)`).status === 'late', '73: 출항 30초 뒤에도 탈 수 있어요');
     must(bf(1, 500, `'${other}'`).status === 'no_voyage', '73: 안 탄 배의 막 클리어가 돼요');
@@ -186,7 +186,7 @@ async function sqlCheck() {
     for (const t of [tk, `'${other}'`]) json(`public.pingpong_bf_clear(${t}, ${X}, 1, 700)`);
     must(home(X, 1).status === 'ok' && home(X, 1, `'${other}'`).status === 'ok', '74: 둘째 배 돌아오기 실패');
     const f = fame(), fm = fame(tk);
-    must(f.rows.length === 2 && f.rows[0].cm === 700 && f.rows[0].act === 1 && f.rows[0].names.length === 2 && f.rows[0].guests === 1 && f.rows[1].cm === 500 && f.rows[1].guests === 1 && !f.rows[0].me && f.me === null,
+    must(f.rows.length === 2 && f.rows[0].cm === 700 && f.rows[0].act === 1 && f.rows[0].names.length === 2 && f.rows[0].guests === 1 && f.rows[1].cm === 168 && f.rows[1].guests === 1 && !f.rows[0].me && f.me === null,
       '74: 명예의 전당이 이상해요: ' + JSON.stringify(f));
     must(fm.rows[0].me && fm.me?.rank === 1 && fm.me.cm === 700, '74: 명예의 전당 내 기록이 이상해요: ' + JSON.stringify(fm.me));
   }

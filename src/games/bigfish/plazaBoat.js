@@ -22,7 +22,7 @@ const ROUTE_HOME = new THREE.CatmullRomCurve3([
 export const TRIP = { out: 18, home: 18 }; // 초 (나갈 때 천천히 출발 · 들어올 때 천천히 멈춤)
 const FADE = 0.06; // 길 끝 6%에서 바다 위로 사라짐/나타남
 
-let boat = null, parts = null, trip = null, cargo = null, cargoId = null;
+let boat = null, parts = null, trip = null, cargo = null, cargoId = null, rack = null;
 function ensure() {
   if (boat || !plazaApi.view?.root) return boat;
   parts = makeFishingBoat();
@@ -57,27 +57,33 @@ function place(u, t, back = false, spin = -1) {
   boat.position.y -= (1 - k) * 2.5;
 }
 const easeIn = (x) => x * x * (3 - 2 * x) * 0.35 + x * x * 0.65; // 천천히 출발해 점점 빨리
-// 잡은 물고기를 갑판에 싣기 (귀항) — 그림은 그때 불러옴
-async function load(id) {
+// 잡은 물고기를 갑판 거치대에 세로로 세워 싣기 (귀항, 사용자 확정 12/7 — 선원들과 겹치지 않게)
+async function load(id, cm = null) {
   if (cargo) { boat.remove(cargo); cargo = null; }
+  if (rack) rack.visible = false;
   cargoId = id;
   if (!id) return;
-  const { makeBigFish } = await import('./models.js');
+  const [{ makeBigFish, makeMountRack, mountFishPose }, { BIG_FISH, bfScoreOfCm }] = await Promise.all([import('./models.js'), import('./fish.js')]);
   if (cargoId !== id) return;
-  const f = makeBigFish(id), LEN = { tuna: 4.4, sunfish: 4.6, pingwhale: 6 }[id] || 5; // 막마다 철퍼덕 크기쯤 (tune.js splatLen)
-  f.rotation.set(Math.PI / 2 * 0.85, 0, 0.05); f.updateMatrixWorld(true); // 잡힌 물고기답게 옆으로 누움 (배 앞 = +x, 머리도 +x)
-  const bb = new THREE.Box3().setFromObject(f), sz = bb.getSize(new THREE.Vector3());
-  const k = LEN / Math.max(sz.x, 0.1); f.scale.multiplyScalar(k);
-  f.position.set(2.3, BOAT.deck - bb.min.y * k + 0.05, 0); // 앞 갑판(조타실 앞 빈 곳)
+  if (!rack) {
+    rack = makeMountRack(BOAT.deck);
+    rack.traverse((o) => { o.userData.noBake = true; if (o.isMesh) o.castShadow = true; });
+    boat.add(rack);
+  }
+  rack.visible = true;
+  const act = Math.max(0, BIG_FISH.findIndex((x) => x.id === id));
+  const vis = cm ? 1 + 0.15 * Math.max(-0.8, Math.min(1.6, (bfScoreOfCm(act, cm) - 50) / 50)) : 1;
+  const f = makeBigFish(id);
+  mountFishPose(f, id, BOAT.deck, vis);
   f.traverse((o) => { o.userData.noBake = true; if (o.isMesh) o.castShadow = true; });
   cargo = f; boat.add(f);
 }
 // kind 'out' = 출항, 'home' = 귀항 (fish = 실은 물고기 id 또는 null = 빈 배)
-//  o.len = 걸리는 초(기본 TRIP) · o.u0 = 귀항을 길 어디서부터(1 = 바다 끝, 0.4 = 항구 앞바다쯤 — 탄 사람 화면은 짧게)
+//  o.len = 걸리는 초(기본 TRIP) · o.u0 = 귀항을 길 어디서부터(1 = 바다 끝, 0.4 = 항구 앞바다쯤 — 탄 사람 화면은 짧게) · o.cm = 잡은 크기(cm)
 function go(kind, fish = null, o = {}) {
   if (!ensure()) return false;
   trip = { kind, t0: performance.now() / 1000, len: o.len ?? TRIP[kind], u0: o.u0 ?? 1 };
-  load(kind === 'home' ? fish : null);
+  load(kind === 'home' ? fish : null, o.cm || null);
   // 🚢 뱃고동 (사용자 B안 12/7): 출항은 막 떠날 때 · 귀항은 들어오기 시작할 때 — 광장이 보일 때만, 탄 사람(o.near) 화면은 크게
   if (o.horn !== false && plazaApi.view.root.visible) setTimeout(() => playHorn(o.near ? 1 : 0.55), kind === 'out' ? 600 : 300);
   return true;

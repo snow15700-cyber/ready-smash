@@ -2,7 +2,7 @@
 // 조작: 스페이스 또는 화면 클릭(휴대폰은 터치) 하나. ⚙️ = 난이도 숫자(tune.js TUNE)를 바로 바꿔 보기 · 주소로도(?bpm=110&shrink=3)
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import * as THREE from 'three';
-import { DEFAULTS, PER_ACT, TUNE, TUNE_INFO, readUrl, setTune, toUrl } from './tune.js';
+import { DEFAULTS, PER_ACT, TUNE, TUNE_INFO, at, readUrl, setTune, toUrl } from './tune.js';
 import { REWARDS, SCHED_KEYS, createGame, depthLabel } from './game.js';
 import { makeWorld } from './world.js';
 import { drawHud } from './hud.js';
@@ -17,16 +17,18 @@ import { ONLINE } from '../../net.js';
 import { account, autoLogin, bfClear, bfFame, bfHome, bfJoin, myEquip, myTitle } from '../../account.js';
 import { ACH, titleText } from '../../achievements.js';
 import { emoteSlots } from '../../items.js';
-import { BIG_FISH, fameDate, fameNames } from './fish.js';
+import { BIG_FISH, bfTierOfCm, fameDate, fameNames } from './fish.js';
 
 const params = new URLSearchParams(location.search);
 readUrl();
 const ME = 1; // 내 칸 = 가운데
+const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
 
 // ── 3D
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+const dprNow = () => Math.min(IS_TOUCH ? 1.5 : 2, devicePixelRatio || 1);
+renderer.setPixelRatio(dprNow());
 const world = makeWorld(renderer, { me: ME, boss: params.get('boss') }); // 🍣 사장님 모습: 판마다 무작위 (?boss=a|b|c 면 고정)
 const G = createGame({ world, me: ME });
 // 이름표: 시안이라 계정 연결 전 — 나 = '나', CPU = 횟집 사장님 (칭호 자리 보기용)
@@ -45,11 +47,14 @@ const myTitleNow = () => (account.loggedIn ? titleText(myTitle(), account.player
 
 const hud = document.getElementById('hud'), hg = hud.getContext('2d');
 function resize() {
-  const w = innerWidth, h = innerHeight, d = Math.min(2, devicePixelRatio);
+  const w = innerWidth, h = innerHeight, d = dprNow();
+  renderer.setPixelRatio(d);
   renderer.setSize(w, h, false);
   hud.width = w * d; hud.height = h * d; hg.setTransform(d, 0, 0, d, 0, 0);
 }
-addEventListener('resize', resize); resize();
+addEventListener('resize', resize);
+addEventListener('orientationchange', () => setTimeout(resize, 120));
+resize();
 
 // ── 시작·결과 창
 const $ = (id) => document.getElementById(id);
@@ -84,14 +89,19 @@ function showResult() {
     $('rTitle').textContent = '💥 툭… 줄이 끊어졌다';
     $('rSub').textContent = `${r.lostAt + 1}막 시간 안에 못 끌어올렸어요 (수심 ${depthLabel(G.R.depth, G.R.need)}까지)` + (r.lost.length ? ` · 걸어 둔 ${r.lost.map((a) => REWARDS[a]).join(' ')}까지 전부 잃었어요` : '');
   }
-  // 📸 기념사진 폴라로이드: 마지막에 잡은 물고기 + 크기 · 날짜 · 같이 탄 사람 · 그 전에 잡은 것(방생)
+  // 📸 기념사진 폴라로이드: 마지막에 잡은 물고기 + 크기·등급 · 날짜 · 같이 탄 사람 · 그 전에 잡은 것(방생)
+  const cmTag = (a) => {
+    const v = r.sizes[a]; if (!v) return '';
+    const t = bfTierOfCm(a, v);
+    return ` ${v}cm${t ? ' ' + t.icon : ''}`;
+  };
   const pol = $('polaroid');
   if (r.photo && r.caught.length) {
-    const last = r.caught[r.caught.length - 1], d = new Date(), cm = (a) => (r.sizes[a] ? ` ${r.sizes[a]}cm` : '');
+    const last = r.caught[r.caught.length - 1], d = new Date();
     $('polImg').src = r.photo;
-    $('polCap').textContent = `${REWARDS[last]}${cm(last)}!`;
+    $('polCap').textContent = `${REWARDS[last]}${cmTag(last)}!`;
     $('polCap2').textContent = `${d.getMonth() + 1}/${d.getDate()} · ${G.names.join(' · ')}`;
-    $('polCap3').textContent = r.caught.length > 1 ? `그 전에 잡은 것: ${r.caught.slice(0, -1).map((a) => REWARDS[a] + cm(a)).join(' · ')}` : '';
+    $('polCap3').textContent = r.caught.length > 1 ? `그 전에 잡은 것: ${r.caught.slice(0, -1).map((a) => REWARDS[a] + cmTag(a)).join(' · ')}` : '';
     pol.dataset.cap = $('polCap').textContent; pol.dataset.cap2 = $('polCap2').textContent; pol.dataset.cap3 = $('polCap3').textContent;
     pol.classList.remove('hide'); pol.style.animation = 'none'; void pol.offsetWidth; pol.style.animation = '';
   } else pol.classList.add('hide');
@@ -112,7 +122,7 @@ function showResult() {
     captainName = st.members?.find((m) => m.id === st.hostId)?.nick || captainName;
   }
   const fishCredits = r.caught.length
-    ? r.caught.map((a) => `${REWARDS[a]}${r.sizes[a] ? ` ${r.sizes[a]}cm` : ''}`).join(' · ')
+    ? r.caught.map((a) => `${REWARDS[a]}${cmTag(a)}`).join(' · ')
     : `${REWARDS[r.lostAt ?? r.act] || '대어'} (아쉽게 놓침)`;
   $('rCredits').innerHTML = `
     <div class="crHead">🎬 END CREDITS</div>
@@ -285,12 +295,16 @@ autoLogin().then(() => {
 async function loadFame() {
   const f = await bfFame(), list = $('fameList'), mine = $('fameMine');
   if (!f) { list.innerHTML = '<li class="msg">명예의 전당을 불러오지 못했어요</li>'; mine.textContent = ''; return; }
-  list.innerHTML = f.rows.length ? f.rows.map((r) => `<li class="${r.me ? 'me' : ''}"><span class="no${r.rank <= 3 ? ' m' + r.rank : ''}">${r.rank}</span>`
-    + `<span class="fish">${BIG_FISH[r.act - 1]?.title || '🐟'} <small>· ${r.act}막</small></span><span class="cm">${r.cm}<small>cm</small></span>`
-    + `<span class="who">${fameNames(r, esc)} · ${fameDate(r.at)}</span></li>`).join('')
+  list.innerHTML = f.rows.length ? f.rows.map((r) => {
+    const tier = bfTierOfCm(r.act - 1, r.cm);
+    return `<li class="${r.me ? 'me' : ''}"><span class="no${r.rank <= 3 ? ' m' + r.rank : ''}">${r.rank}</span>`
+      + `<span class="fish">${BIG_FISH[r.act - 1]?.title || '🐟'}${tier ? ` ${tier.icon}` : ''} <small>· ${r.act}막</small></span><span class="cm">${r.cm}<small>cm</small></span>`
+      + `<span class="who">${fameNames(r, esc)} · ${fameDate(r.at)}</span></li>`;
+  }).join('')
     : '<li class="msg">아직 들고 돌아온 물고기가 없어요.<br>첫 번째 이름을 올려 보세요!</li>';
+  const myTier = f.me ? bfTierOfCm(f.me.act - 1, f.me.cm) : null;
   mine.innerHTML = !account.loggedIn ? '로그인하면 이름을 올릴 수 있어요 (손님은 같이 타기만)'
-    : f.me ? `내 최고 <b>${f.me.rank}위</b> · ${BIG_FISH[f.me.act - 1]?.title || ''} ${f.me.cm}cm` : '같이 잡고 선착장까지 들고 오면 올라가요';
+    : f.me ? `내 최고 <b>${f.me.rank}위</b> · ${BIG_FISH[f.me.act - 1]?.title || ''} ${f.me.cm}cm${myTier ? ' ' + myTier.icon : ''}` : '같이 잡고 선착장까지 들고 오면 올라가요';
 }
 $('fameBtn').addEventListener('click', () => { $('fame').classList.add('open'); loadFame(); });
 document.querySelector('#fame .close').addEventListener('click', () => $('fame').classList.remove('open'));
@@ -388,16 +402,65 @@ function syncSkip() {
   $('skipDots').innerHTML = Array.from({ length: n }, (_, i) => `<i class="${i < k ? 'on' : ''}"></i>`).join('');
 }
 function syncVote() {
-  const on = G.mode === 'vote' && !G.vote?.decided;
+  const V = G.vote, on = !!V && (G.mode === 'vote' || G.mode === 'roulette');
   $('vote').classList.toggle('hide', !on);
-  if (on) for (const b of document.querySelectorAll('#vote button')) b.classList.toggle('on', G.vote.votes[ME] === b.dataset.v);
+  if (!on) { $('vote').dataset.k = ''; return; }
+  const act = G.R?.a ?? 0, next = Math.min(2, act + 1);
+  const cm = G.R?.size || 0, tier = cm ? bfTierOfCm(act, cm) : null;
+  const now = performance.now() / 1000;
+  const left = G.mode === 'vote' && !V.decided ? Math.max(0, Math.ceil(V.end - now)) : 0;
+  const sp = V.spin, spinLane = sp && !V.decided ? sp.steps[Math.max(0, sp.k)] : -1, winLane = V.decided?.lane ?? -1;
+  const vKey = `${G.mode}|${act}|${cm}|${left}|${V.votes.join(',')}|${spinLane}|${winLane}|${V.decided ? (V.decided.go ? 1 : 0) : -1}|${G.humans.join(',')}|${G.names.join(',')}`;
+  if ($('vote').dataset.k === vKey) return;
+  $('vote').dataset.k = vKey;
+
+  const fishName = BIG_FISH[act]?.title || REWARDS[act] || '대어';
+  $('vEyebrow').textContent = `🎬 INTERMISSION · ${act + 1}막 완료`;
+  if (V.decided) {
+    $('vTitle').textContent = V.decided.go ? '🔥 묻고 더블로 간다!!' : V.decided.lane < 0 ? '⛵ 아무도 안 골라 귀항!' : '⛵ 안전하게 귀항한다!';
+    $('vTimer').textContent = '✓';
+    $('vTimer').classList.remove('urgent');
+  } else if (G.mode === 'roulette') {
+    $('vTitle').textContent = '🎰 운명의 룰렛 회전 중…';
+    $('vTimer').textContent = '🎰';
+    $('vTimer').classList.remove('urgent');
+  } else {
+    $('vTitle').textContent = '다음 막으로 진행할까요?';
+    $('vTimer').textContent = String(left);
+    $('vTimer').classList.toggle('urgent', left >= 1 && left <= 3);
+  }
+  $('vCaught').textContent = cm ? `방금 잡은 대어 · ${fishName} ${cm}cm${tier ? ` ${tier.icon} ${tier.label}` : ''}` : `방금 잡은 대어 · ${fishName}`;
+  $('vBackTag').textContent = cm ? `${fishName} ${cm}cm 기록 확정` : `${fishName} 기록 확정`;
+  $('vNextTag').textContent = next === 1
+    ? `다음 막 · 🐡 개복치 · ${at('bpm', 1)} BPM · 줄 풀림(꾹)`
+    : `최종막 · 🏓 핑퐁 고래 · ${at('bpm', 2)} BPM · 3인 반격·폭풍`;
+  $('vTazza').textContent = next === 2 ? '“여기까지 왔는데… 묻고 더블로 가!”' : '“신사답게 행동해… 더 깊은 바다로 간다.”';
+
+  for (const b of document.querySelectorAll('#vote .v-card')) {
+    const isGo = b.dataset.v === 'go';
+    b.disabled = G.mode !== 'vote' || !!V.decided;
+    const picked = V.decided ? (isGo === !!V.decided.go) : (V.votes[ME] === b.dataset.v);
+    b.classList.toggle('on', picked);
+    b.classList.toggle('dim', !!V.decided && !picked);
+  }
+
+  $('vCrew').innerHTML = [0, 1, 2].map((i) => {
+    const cpu = i !== ME && !V.fakePick[i] && !G.humans.includes(i);
+    const v = V.votes[i];
+    const cls = ['v-slot', i === ME ? 'me' : '', cpu ? 'cpu' : '', v === 'back' ? 'pick-back' : v === 'go' ? 'pick-go' : '', i === spinLane ? 'spin' : '', i === winLane ? 'win' : ''].filter(Boolean).join(' ');
+    const pickTxt = cpu ? '투표 안 함' : v === 'go' ? '🔥 더블!' : v === 'back' ? '⛵ 귀항' : '고르는 중…';
+    const nm = esc(G.names[i] || (i === ME ? '나' : '사장님'));
+    const meTag = i === ME ? '<em>나</em>' : '';
+    const winTag = i === winLane ? '<span class="v-winTag">★ 확정!</span>' : '';
+    return `<div class="${cls}">${winTag}<div class="v-sname">${nm}${meTag}</div><div class="v-spick">${pickTxt}</div></div>`;
+  }).join('');
 }
 
 // ── 조작: 스페이스 · 클릭/터치
 addEventListener('keydown', (e) => {
   if (e.target.closest?.('input')) return;
   if (G.mode === 'cine' && G.cine?.kind === 'photo' && G.cine.ph.open && /^[1-4]$/.test(e.key) && G.mySlots[+e.key - 1]) return G.photoPick(G.mySlots[+e.key - 1]);
-  if (G.mode === 'vote') {
+  if (G.mode === 'vote' && !G.vote?.decided) {
     if (e.code === 'ArrowLeft' || e.key === '1') G.castVote('back');
     if (e.code === 'ArrowRight' || e.key === '2') G.castVote('go');
   }

@@ -132,3 +132,48 @@ export function makeBigFish(id) {
   g.userData.size = { tuna: 2.2, sunfish: 2.3, pingwhale: 2.6 }[id]; // 막이 오를수록 크게
   return g;
 }
+
+// 🏆 귀항·기념사진용 세로 거치 (사용자 확정 12/7): 배 앞·중앙 갑판 뒤쪽(선원 등 뒤)에 세로로 세워 거치 → 커져도 선원과 안 겹침
+export const MOUNT_POS = { x: 0.65, z: -0.5 };
+const MOUNT_H = { tuna: 3.5, sunfish: 3.4, pingwhale: 4.0 };
+// 물고기 모형을 배 로컬 좌표계 기준으로 세로 거치 자세·크기·높이 맞춤 (deckY = 갑판 높이, vis = 크기 배율 0.85~1.22)
+export function mountFishPose(f, id, deckY, vis = 1) {
+  const clampV = Math.max(0.85, Math.min(1.22, vis));
+  const hWant = (MOUNT_H[id] || 3.5) * clampV;
+  f.scale.setScalar(1);
+  f.position.set(0, 0, 0);
+  // 개복치는 원래 세로로 키가 커서 살짝만 기울이고, 참치·고래는 머리가 하늘을 향하게 세로로 세움
+  if (id === 'sunfish') f.rotation.set(0, 0.14, 0.18);
+  else if (id === 'pingwhale') f.rotation.set(0, 0.18, Math.PI / 2 - 0.22);
+  else f.rotation.set(0, 0.18, Math.PI / 2 - 0.14);
+  f.updateMatrixWorld(true);
+  const bb = new THREE.Box3().setFromObject(f), sz = bb.getSize(new THREE.Vector3());
+  const k = hWant / Math.max(sz.y, sz.x * 0.72, 0.1);
+  f.scale.setScalar(k);
+  const y = deckY - bb.min.y * k + 0.14;
+  f.position.set(MOUNT_POS.x, y, MOUNT_POS.z);
+  return { x: MOUNT_POS.x, y, z: MOUNT_POS.z, scale: k, rot: f.rotation.clone(), h: sz.y * k };
+}
+// 거치대(나무 받침 + 밧줄 테): 물고기를 배에 세워 거치할 때만 보임
+export function makeMountRack(deckY) {
+  const g = new THREE.Group();
+  const wood = new THREE.MeshStandardMaterial({ color: 0x9c6b3b, flatShading: true, roughness: 0.78 });
+  const rope = new THREE.MeshStandardMaterial({ color: 0xdcc78e, flatShading: true, roughness: 0.85 });
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.78, 0.16, 10), wood);
+  base.position.y = 0.08; base.castShadow = true; base.receiveShadow = true; g.add(base);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.085, 6, 14), rope);
+  ring.rotation.x = Math.PI / 2; ring.position.y = 0.2; ring.castShadow = true; g.add(ring);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.52, 0.11), wood);
+    post.position.set(Math.cos(a) * 0.56, 0.34, Math.sin(a) * 0.56);
+    post.rotation.z = -Math.cos(a) * 0.18; post.rotation.x = Math.sin(a) * 0.18;
+    post.castShadow = true; g.add(post);
+  }
+  const strap = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.055, 6, 14), rope);
+  strap.rotation.x = Math.PI / 2; strap.position.y = 0.55; g.add(strap);
+  g.position.set(MOUNT_POS.x, deckY, MOUNT_POS.z);
+  g.visible = false;
+  return g;
+}
+

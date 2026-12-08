@@ -7,7 +7,8 @@ import { BOAT, makeFishingBoat } from './boat.js';
 import { makeCharacter } from '../../scene.js';
 import { makeFace } from '../../faces.js';
 import { makeBobber, makeLine, makeRod, makeSplashes, seaHeight } from '../fishing/world.js';
-import { makeBigFish } from './models.js';
+import { makeBigFish, makeMountRack, mountFishPose } from './models.js';
+import { laneFov, laneRects } from './layout.js';
 import { makeBuoy, makeDock } from './scenery.js';
 import { BOSSES, dressBoss } from './boss.js';
 import { applyLook } from '../../items.js';
@@ -86,6 +87,7 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
 
   // ── 배 한 척 (물결을 따라 천천히 들썩) — 캐릭터는 배에 붙어 같이 흔들림
   const { boat, flag, radar } = makeFishingBoat();
+  const rack = makeMountRack(DECK); boat.add(rack); // 🏆 귀항·기념사진용 세로 거치대
   const holder = new THREE.Group(); holder.add(boat); holder.position.z = Z0; scene.add(holder);
   // ── 칸마다: 캐릭터(낚싯대 쥠) + 줄 + 찌 + 카메라
   const lanes = LANE_X.map((x, i) => {
@@ -122,10 +124,10 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
     { const sz = new THREE.Box3().setFromObject(fish).getSize(new THREE.Vector3()); fish.userData.len0 = sz.x; fish.userData.h0 = sz.y; } // 배율 1일 때 길이·높이 (철퍼덕 크기 맞춤)
     fish.scale.setScalar(fish.userData.size); fish.visible = false; scene.add(fish);
     shK = fish.userData.size / 2.5;
-    F.land = null; F.jump = null; for (const L of lanes) L.squash = 0;
+    F.land = null; F.jump = null; F.mount = null; rack.visible = false; for (const L of lanes) L.squash = 0;
     makeBabies(id);
   }
-  const F = { x: LANE_X[1], to: LANE_X[1], z: BOB_Z + 1.4, vx: 0, jump: null, land: null, face: 1 };
+  const F = { x: LANE_X[1], to: LANE_X[1], z: BOB_Z + 1.4, vx: 0, jump: null, land: null, mount: null, vis: 1, face: 1 };
   // 🐟 새끼 물고기 떼 (3막 반격, 2c): 그 막 물고기를 작게 — 예고 때 칸마다 물속에서 다가와 반격 박에 난간으로 뛰어듦 → 막으면 튕겨 풍덩 · 뚫리면 갑판에 떨어져 파닥
   const BABY_N = 9, babies = [];
   let swarm = null;
@@ -373,22 +375,31 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
       }
       fish.userData.anim?.(t);
     }
-    if (F.land && !F.rel) { // 세 사람을 깔고 누운 채 파닥 (조금씩 통통) — 옆모습(얼굴)이 칸 카메라 쪽으로
+    if (F.land && !F.rel && !F.mount) { // 세 사람을 깔고 누운 채 파닥 (조금씩 통통) — 옆모습(얼굴)이 칸 카메라 쪽으로
       const Ld = F.land; Ld.t += dt;
       const flop = Math.max(0.25, 1 - Ld.t * 0.35), hop = Math.abs(Math.sin(Ld.t * 9)) * 0.16 * flop;
       tmp.set(0, layY() - 0.12 + hop, BOW_Z - Z0 - 0.1); holder.localToWorld(tmp);
       fish.position.copy(tmp); fish.rotation.set(0.12 + Math.sin(Ld.t * 14) * 0.08 * flop, 0.05, 0.06 + Math.sin(Ld.t * 11) * 0.12 * flop);
       fish.visible = true; fish.userData.anim?.(t * 1.6);
       for (const L of lanes) L.squash = 0.85 + Math.sin(Ld.t * 18 + L.i) * 0.08 * flop;
+    } else if (F.mount) { // 🏆 귀항·기념사진: 배 위 거치대에 세로로 세워 거치 (선원들은 정상 키!)
+      const M = F.mount;
+      rack.visible = true; fish.visible = true;
+      fish.scale.setScalar(M.scale);
+      tmp.set(M.x, M.y, M.z); holder.localToWorld(tmp);
+      fish.position.copy(tmp);
+      fish.quaternion.copy(holder.quaternion).multiply(M.quat);
+      fish.userData.anim?.(t * 1.15);
     }
-    for (const L of lanes) if (!F.land || F.rel) L.squash = Math.max(0, L.squash - dt * 4);
-    if (finalCam && !cine) { // 🎬 마지막 한 방 풀스크린 카메라: 솟구치는 대어를 우러러보다 배 한가운데 철퍼덕으로 따라감
+    for (const L of lanes) if (!F.land || F.rel || F.mount) L.squash = Math.max(0, L.squash - dt * 4);
+    if (finalCam && !cine) { // 🎬 마지막 한 방 풀스크린 철퍼덕 → 투표 동안 21:9 원샷 유지(배 위 대어에 깔린 선원들 B급 배경)
       finalCam.t = performance.now() / 1000 - finalCam.t0; finalCam.shake = Math.max(0, finalCam.shake - dt * 2.1);
       const sh = finalCam.shake * 0.36;
-      const ly = F.jump ? Math.max(1.2, Math.min(4.6, fish.position.y * 0.72)) : 1.35;
+      const drift = !F.jump ? Math.sin(finalCam.t * 0.45) * 1.15 : 0;
+      const ly = F.jump ? Math.max(1.2, Math.min(4.6, fish.position.y * 0.72)) : 1.4;
       const lx = F.jump ? fish.position.x * 0.35 : 0;
-      wide.position.set(0.35 + (Math.random() - 0.5) * sh, (F.jump ? 2.75 : 3.45) + (Math.random() - 0.5) * sh, BOB_Z + (F.jump ? 10.6 : 9.6));
-      wide.lookAt(lx, ly, Z0 + 1.2);
+      wide.position.set(0.35 + drift + (Math.random() - 0.5) * sh, (F.jump ? 2.75 : 3.45 + Math.sin(finalCam.t * 0.65) * 0.14) + (Math.random() - 0.5) * sh, BOB_Z + (F.jump ? 10.6 : 9.8));
+      wide.lookAt(lx, ly, Z0 + 1.15);
     }
     cineUpdate(dt);
     // '!' 4박 거품
@@ -458,8 +469,8 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
     // 달릴 때: 뱃머리 물보라 · 뒤 물거품 (빠를수록)
     const sp = Math.abs(v);
     if (sp > 1 && Math.random() < dt * (4 + sp * 0.6)) { for (const sz of [-1, 1]) splash.burst(4.6, waterY(4.6, Z0 + sz * 1.6, t), Z0 + sz * 1.7, Math.round(3 + sp * 0.3), 0.5 + sp * 0.04); splash.ring(-5, waterY(-5, Z0, t), Z0, 1 + sp * 0.08); }
-    // 사람: 출항·놓아주기 = 신나서 통통 (귀항은 물고기에 깔린 채, 조우·실패는 전용 동작)
-    if (C.kind === 'out' || C.kind === 'deeper') for (const L of lanes) L.ch.group.position.y += Math.abs(Math.sin(t * 7 + L.i)) * 0.1;
+    // 사람: 출항·놓아주기·귀항 = 신나서 통통 (귀항부터 정상 키 + 물고기 세로 거치, 조우·실패는 전용 동작)
+    if (C.kind === 'out' || C.kind === 'deeper' || C.kind === 'home') for (const L of lanes) L.ch.group.position.y += Math.abs(Math.sin(t * 7 + L.i)) * 0.1;
     // 🐋 1단계 대어 첫 조우 컷 (~2.6초): 고요한 바다 밑으로 거대한 그림자 통과 → 세 사람 찌 동시 퍽! + 낚싯대 휨 → 1화면 → 3칸 분할
     if (C.kind === 'encounter') {
       const shK2 = clamp(C.t / 1.45, 0, 1);
@@ -522,20 +533,20 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
     } else if (C.kind === 'fail') {
       cam.position.set(0.4, 3.3 + k * 0.9, Z0 + 12.8 + k * 2.8);
       cam.lookAt(0, 0.9, Z0 + 1.0);
-    } else if (C.kind === 'photo') { // 선착장 쪽(배 반대편)에서 세 사람 + 뒤 배 위 물고기가 다 들어오게
-      const q = ease(clamp(C.t / PHOTO_HOP, 0, 1)), len = fish.userData.len0 * fish.scale.x;
-      const d = Math.max(PHOTO_D, len * 0.7 + 1.8);
-      tmp.set(SPOT_C + 0.2, 2.0 + len * 0.07, SPOT_Z); // 보는 곳: 사람 머리 + 그 뒤 물고기 사이
+    } else if (C.kind === 'photo') { // 선착장 쪽(배 반대편)에서 세 사람 + 뒤 배 위 세로 거치 물고기가 다 들어오게
+      const q = ease(clamp(C.t / PHOTO_HOP, 0, 1)), h = F.mount ? F.mount.h : 3.5;
+      const d = Math.max(PHOTO_D, h * 0.95 + 2.4);
+      tmp.set(SPOT_C + 0.35, 1.9 + h * 0.14, SPOT_Z); // 보는 곳: 사람 머리 + 그 뒤 세로 거치 물고기 사이
       const from = new THREE.Vector3(7 - 6, 4.5, Z0 + 15); // 귀항 끝 카메라 근처에서 돌아 옴
-      const to = new THREE.Vector3(SPOT_C + 0.3, 2.2 + len * 0.08, SPOT_Z - d);
+      const to = new THREE.Vector3(SPOT_C + 0.45, 2.25 + h * 0.12, SPOT_Z - d);
       cam.position.lerpVectors(from, to, q); cam.lookAt(tmp);
     }
-    else if (C.kind === 'home') { cam.position.set(7 - k * 6, 5 - k * 0.5, Z0 + 17 - k * 2); cam.lookAt(-0.5 - k * 1.5, 1.2, Z0 - 1); }
+    else if (C.kind === 'home') { cam.position.set(7 - k * 6, 5 - k * 0.5, Z0 + 17 - k * 2); cam.lookAt(-0.5 - k * 1.5, 1.5, Z0 - 1); }
     else if (C.t < 2.6) { const q = ease(clamp(C.t / 2.6, 0, 1)); cam.position.set(-2.5 + q * 1.5, 3.4 + q * 0.6, BOB_Z + 6.5 + q * 1.5); cam.lookAt(0.5, 1.2, Z0 + 2.2); }
     else { const q = ease(clamp((C.t - 2.6) / (C.dur - 2.6), 0, 1)); cam.position.set(-1 - q * 9, 4 + q * 4, BOB_Z + 8 + q * 8); cam.lookAt(1 + q * 2, 0.8, Z0); }
   }
 
-  // ── 📸 기념사진 (사용자 확정 12/5, bigfish.md 8-4 2번): 물고기는 배 위에 그대로 두고, 세 사람이 선착장으로 폴짝 내려
+  // ── 📸 기념사진 (사용자 확정 12/5, bigfish.md 8-4 2번): 물고기는 배 위에 세로 거치해 두고, 세 사람이 선착장으로 폴짝 내려
   //  가까이 붙어 서서 각자 감정표현(😀 emotes.js — 나 = 고른 것, 사장님 = 일반 포즈 랜덤)을 하며 찰칵. 뒤로 배 위 물고기
   const PHOTO_D = 5.5, PHOTO_HOP = 1.5; // 카메라 거리 · 내리는 데 걸리는 시간
   const DOCK_TOP = 0.9, SPOT_Z = DOCK_Z + 0.9, SPOT_C = -0.7, SPOT_X = [SPOT_C + 0.8, SPOT_C, SPOT_C - 0.8]; // 선착장 위 선 자리(가까이, 나 = 가운데, 가로등 피해 조금 왼쪽) — 카메라가 반대편이라 좌우가 뒤집혀 보여서 칸 0 = 화면 왼쪽이 되게 +x
@@ -548,7 +559,7 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
       const x0 = L.x, y0 = DECK - 0.05, z0 = BOW_Z - Z0;
       g.position.set(x0 + (wp.x - x0) * e, y0 + (wp.y - y0) * e + Math.sin(k * Math.PI) * 2.2, z0 + (wp.z - z0) * e);
       g.rotation.set(-Math.sin(k * Math.PI) * 0.4, Math.PI * (1 - e), 0); // 내리며 돌아서서 카메라(선착장 쪽) 봄
-      const land = clamp((C.t - 1.15 - L.i * 0.12) / 0.25, 0, 1), sq = k < 0.12 ? 1 - k / 0.12 : land > 0 && land < 1 ? Math.sin(land * Math.PI) * 0.35 : 0;
+      const land = clamp((C.t - 1.15 - L.i * 0.12) / 0.25, 0, 1), sq = land > 0 && land < 1 ? Math.sin(land * Math.PI) * 0.28 : 0;
       g.scale.set(1 + sq * 0.3, 1 - sq * 0.5, 1 + sq * 0.3); L.squash = 0;
       const E = L.emo;
       if (E && C.t >= E.at) { // 감정표현 (승리 포즈와 같은 방식: 고급·전설은 동작 끝에서 멈춤)
@@ -575,23 +586,23 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
     return c.toDataURL('image/jpeg', 0.86);
   }
 
-  // 그리기: 칸마다 가위질 (W·H = CSS 픽셀) · 🎬 장면·마지막 한 방 철퍼덕 중엔 한 화면
+  // 그리기: 칸마다 가위질 (W·H = CSS 픽셀 · PC 가로 3분할 / 모바일 세로 2+1) · 🎬 장면·마지막 한 방 철퍼덕 중엔 한 화면
   function render(W, H) {
+    const rects = laneRects(W, H, me);
     if (cine || finalCam) {
       const sp = cine?.kind === 'encounter' && cine.t > cine.dur - 0.55
         ? ease(clamp((cine.t - (cine.dur - 0.55)) / 0.55, 0, 1))
         : (!cine && finalCam && finalCam.t < 0.22 ? 1 - ease(clamp(finalCam.t / 0.22, 0, 1)) : 0);
       if (sp > 0) {
-        const w = W / 3;
         wide.aspect = W / H; wide.fov = W / H < 1 ? 58 : 40;
         renderer.setScissorTest(true);
         for (const L of lanes) {
-          const x = Math.round(L.i * w), ww = Math.round((L.i + 1) * w) - x;
-          renderer.setViewport(x, 0, ww, H); renderer.setScissor(x, 0, ww, H);
-          const lFov = ww / H < 0.5 ? 43 : 36.5;
+          const r = rects[L.i];
+          renderer.setViewport(r.x, r.yGL, r.w, r.h); renderer.setScissor(r.x, r.yGL, r.w, r.h);
+          const lFov = laneFov(r);
           splitCam.position.lerpVectors(wide.position, L.cam.position, sp);
           splitCam.quaternion.copy(wide.quaternion).slerp(L.cam.quaternion, sp);
-          splitCam.aspect = ww / H;
+          splitCam.aspect = r.w / Math.max(1, r.h);
           splitCam.fov = wide.fov + (lFov - wide.fov) * sp;
           splitCam.updateProjectionMatrix();
           renderer.render(scene, splitCam);
@@ -603,12 +614,11 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
       wide.aspect = W / H; wide.fov = W / H < 1 ? 58 : 40; wide.updateProjectionMatrix();
       renderer.render(scene, wide); return;
     }
-    const w = W / 3;
     renderer.setScissorTest(true);
     for (const L of lanes) {
-      const x = Math.round(L.i * w), ww = Math.round((L.i + 1) * w) - x;
-      renderer.setViewport(x, 0, ww, H); renderer.setScissor(x, 0, ww, H);
-      L.cam.aspect = ww / H; L.cam.fov = ww / H < 0.5 ? 43 : 36.5; L.cam.updateProjectionMatrix(); // 12/5 망원(54·46 → 42·35.5)
+      const r = rects[L.i];
+      renderer.setViewport(r.x, r.yGL, r.w, r.h); renderer.setScissor(r.x, r.yGL, r.w, r.h);
+      L.cam.aspect = r.w / Math.max(1, r.h); L.cam.fov = laneFov(r); L.cam.updateProjectionMatrix();
       renderer.render(scene, L.cam);
     }
     renderer.setScissorTest(false);
@@ -617,8 +627,17 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
   // 화면 위 자리 (칸 i 기준 HUD 좌표): 3D 점 → 2D
   const v = new THREE.Vector3();
   function toScreen(i, p, W, H) {
-    const w = W / 3; v.copy(p).project(lanes[i].cam);
-    return { x: i * w + (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * H };
+    const r = laneRects(W, H, me)[i];
+    v.copy(p).project(lanes[i].cam);
+    return { x: r.x + (v.x + 1) / 2 * r.w, y: r.y + (1 - v.y) / 2 * r.h };
+  }
+
+  function mountNow() {
+    if (!fish || !F.land) return;
+    const m = mountFishPose(fish, fish.userData.id, DECK, F.vis || 1);
+    F.mount = { ...m, quat: new THREE.Quaternion().setFromEuler(m.rot) };
+    rack.visible = true;
+    for (const L of lanes) { L.squash = 0; L.fail = null; }
   }
 
   const api = {
@@ -639,9 +658,9 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
     teamPull() { for (const L of lanes) { L.kick = 1.3; L.tug = 0; L.cheerFx = 1; splash.burst(L.x, waterY(L.x, BOB_Z, t), BOB_Z, 16, 1.1); } goldLineT = Math.max(goldLineT, 1.6); },
     wobble(i) { const L = lanes[i]; L.wob = 1; L.shake = 8; splash.burst(L.x + 0.9, waterY(L.x, BOW_Z + 1, t), BOW_Z + 1.3, 22, 1.3); },
     // last = 마지막 한 방: 🎬 2단계 풀스크린 슬로우모션 솟구침 → 길이 len(m, TUNE.splatLen)으로 커져 배 한가운데에 철퍼덕
-    jump(i, last = false, len = 6) {
+    jump(i, last = false, len = 6, vis = 1) {
       const now = performance.now() / 1000;
-      F.brew = null; F.land = null; F.rel = null;
+      F.brew = null; F.land = null; F.rel = null; F.mount = null; rack.visible = false; F.vis = vis;
       F.jump = { x: LANE_X[i], lane: i, last, t: 0, t0: last ? now + 0.12 : null, dur: last ? 1.55 : 1.1, h: last ? 4.9 : 2.1, down: false };
       if (last) finalCam = { t0: now, t: 0, lane: i, shake: 0 };
       fish.scale.setScalar(last ? len / Math.max(fish.userData.len0, fish.userData.h0 * 0.8) : fish.userData.size * 0.8);
@@ -678,19 +697,23 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
     },
     setNames(names, titles = []) { tags.n = names; tags.t = titles; for (const L of lanes) L.ch.setTag(names[L.i], L.i === me, titles[L.i] || ''); },
     tagPos(i) { const L = lanes[i]; tmp.set(0, 1.75, 0); return L.ch.group.localToWorld(tmp.clone()); },
-    // 🎬 장면 시작(kind) / 끝(null). deeper면 깔고 있던 물고기를 놓아줌
+    // 🎬 장면 시작(kind) / 끝(null). deeper면 깔고 있던 물고기를 놓아줌 · home/photo면 세로 거치 + 정상 복귀
     cine(kind, dur = 4, info = {}) {
       finalCam = null;
       if (!kind) {
-        if (cine?.kind === 'photo') for (const L of lanes) { L.emo?.play?.clear(); L.emo = null; L.ch.group.scale.set(1, 1, 1); L.ch.body.rotation.set(0, 0, 0); L.rod.root.visible = true; L.ch.hands.release(); L.rod.grip(L.ch.hands); } // 📸 끝: 낚싯대 다시 쥠
+        if (cine?.kind === 'photo') {
+          for (const L of lanes) { L.emo?.play?.clear(); L.emo = null; L.ch.group.scale.set(1, 1, 1); L.ch.body.rotation.set(0, 0, 0); L.rod.root.visible = true; L.ch.hands.release(); L.rod.grip(L.ch.hands); } // 📸 끝: 낚싯대 다시 쥠
+          F.mount = null; rack.visible = false;
+        }
         if (cine?.kind === 'photo' || cine?.kind === 'encounter' || cine?.kind === 'fail') for (const L of lanes) L.ch.setTag(tags.n[L.i], L.i === me, tags.t[L.i] || ''); // 이름표 다시
-        for (const L of lanes) { L.line.line.visible = true; L.bob.visible = true; L.tug = 0; L.dip = 0; } cine = null; dock.visible = false; for (const B of buoys) B.b.visible = false; if (F.rel) { F.rel = null; F.land = null; fish.visible = false; } return; }
+        for (const L of lanes) { L.line.line.visible = true; L.bob.visible = true; L.tug = 0; L.dip = 0; } cine = null; dock.visible = false; for (const B of buoys) B.b.visible = false; if (F.rel) { F.rel = null; F.land = null; F.mount = null; rack.visible = false; fish.visible = false; } return; }
       cine = { kind, t: 0, t0: performance.now() / 1000, dur, ...info }; travel = travelAt(cine);
-      if (kind === 'out') { F.land = null; F.jump = null; F.rel = null; fish.visible = false; for (const L of lanes) { L.squash = 0; L.fail = null; } }
-      if (kind === 'encounter') { F.land = null; F.jump = null; F.rel = null; fish.visible = false; for (const L of lanes) { L.squash = 0; L.fail = null; L.tug = 0; L.dip = 0; L.ch.setTag(null); } }
-      if (kind === 'fail') { for (const L of lanes) L.ch.setTag(null); }
-      if (kind === 'deeper' && F.land) F.rel = { splashed: false };
-      if (kind === 'photo') for (const L of lanes) { L.rod.ungrip(L.ch.hands); L.rod.root.visible = false; L.ch.setTag(null); L.emo = null; } // 📸 낚싯대 내려놓고 빈손으로 · 사진엔 이름표 없이
+      if (kind === 'out') { F.land = null; F.jump = null; F.rel = null; F.mount = null; rack.visible = false; fish.visible = false; for (const L of lanes) { L.squash = 0; L.fail = null; } }
+      if (kind === 'encounter') { F.land = null; F.jump = null; F.rel = null; F.mount = null; rack.visible = false; fish.visible = false; for (const L of lanes) { L.squash = 0; L.fail = null; L.tug = 0; L.dip = 0; L.ch.setTag(null); } }
+      if (kind === 'fail') { F.mount = null; rack.visible = false; for (const L of lanes) L.ch.setTag(null); }
+      if (kind === 'deeper' && F.land) { F.rel = { splashed: false }; F.mount = null; rack.visible = false; }
+      if (kind === 'home') { if (F.land) mountNow(); else { F.mount = null; rack.visible = false; for (const L of lanes) { L.squash = 0; L.fail = null; } } }
+      if (kind === 'photo') { if (F.land && !F.mount) mountNow(); for (const L of lanes) { L.rod.ungrip(L.ch.hands); L.rod.root.visible = false; L.ch.setTag(null); L.emo = null; L.squash = 0; } } // 📸 낚싯대 내려놓고 빈손으로 · 사진엔 이름표 없이
     },
     snap, photoEmote, cineShift(s) { if (cine) cine.t0 -= s; }, setFish, fishPos: () => fish.position, fishShown: () => fish.visible, bobPos: (i) => lanes[i].bob.position,
   };

@@ -441,7 +441,7 @@ function onTrip(m, p) {
   if (tr?.kind === 'home') return; // 같은 소식이 두 번
   const fish = BIG_FISH.find((f) => f.id === m.fish) || null;
   const cm = fish && Number.isInteger(m.cm) && m.cm > 0 && m.cm < 100000 ? m.cm : null;
-  boatGo('home', fish?.id || null); // 바다 끝부터 천천히 들어와 돌아 묶임
+  boatGo('home', fish?.id || null, { cm }); // 바다 끝부터 천천히 들어와 돌아 묶임 (물고기는 세로 거치)
   riders = { kind: 'home', ids };
   const ppl = plazaApi.people?.(), names = ids.map((id) => ppl?.get(id)?.nick).filter(Boolean);
   const who = names.length > 1 ? `${names.join('·')} 팀이` : `${names[0] || '선원'}님이`;
@@ -588,7 +588,7 @@ function boatCam(now, dt) {
   cv.set(...sh.pos); lv.set(...sh.look);
   if (sh.cut !== camS.cut) { // 새 컷: 바로
     camS.cut = sh.cut; camS.pos.copy(cv); camS.look.copy(lv);
-    if (sh.cut === 'o1' || (sh.cut === 'h2' && !homeFish)) for (const id of (sh.cut === 'h2' ? seaCrew() : outCrew)) v.emote?.(id, 'hello'); // 👋 선원들 손 흔들기 (물고기에 깔려 귀항할 땐 납작!)
+    if (sh.cut === 'o1' || sh.cut === 'h2') for (const id of (sh.cut === 'h2' ? seaCrew() : outCrew)) v.emote?.(id, 'hello'); // 👋 선원들 손 흔들기 (귀항 때도 정상 복귀 + 물고기 세로 거치!)
     const { names, cap } = crewNames();
     if (sh.cut === 'o1') filmCredit('주 연', names.join(' · '));
     else if (sh.cut === 'o2') filmCredit('선 장', cap);
@@ -670,11 +670,12 @@ function onFrame(d) {
     homeFish = fish;
     // ③ 다른 사람 화면에도 배가 들어옴 — 지금 바다에 있는 선원 중 맨 앞 한 명만 알림 (새로고침해 다시 탄 선원 포함)
     const live = seaCrew();
-    if (live[0] === plazaApi.myId?.()) plazaApi.send?.({ k: 'bf', a: 'home', crew: live, fish, cm: fish && Number.isInteger(d.cm) ? d.cm : null });
+    const cm = fish && Number.isInteger(d.cm) ? d.cm : null;
+    if (live[0] === plazaApi.myId?.()) plazaApi.send?.({ k: 'bf', a: 'home', crew: live, fish, cm });
     setTimeout(() => {
       if (scene !== 'home') return;
       showGame(false); flash(false);
-      boatGo('home', fish, { u0: 0.42, len: Math.max(4, left - 4 - 0.8 - 1.2), near: true }); // 항구 앞바다부터 · 끝에 4초 돌아 묶임 (plazaBoat SPIN)
+      boatGo('home', fish, { u0: 0.42, len: Math.max(4, left - 4 - 0.8 - 1.2), near: true, cm }); // 항구 앞바다부터 · 끝에 4초 돌아 묶임 (plazaBoat SPIN)
       setTimeout(() => scene === 'home' && flash(true), (left - 0.8 - 1.1) * 1000);
     }, 800);
   } else { // 대어잡이 화면 (막·투표·사진·결과)
@@ -707,14 +708,12 @@ function frame(now, p, walking) {
   autoDepart(list);
   const figs = plazaApi.view?.figs; if (!figs) return;
   const my = plazaApi.myId?.();
-  const squashed = scene === 'home' && !!homeFish;
   const put = (id, s) => {
     const f = figs.get(id), at = seatAt(s); if (!f || !at) return;
     f.c.group.position.set(at.x, at.y, at.z);
     f.c.group.rotation.y = f.yaw = at.yaw;
     f.c.group.visible = at.shown;
-    if (squashed) f.c.group.scale.set(1.28, 0.44, 1.28);
-    else if (f.c.group.scale.y !== 1) f.c.group.scale.set(1, 1, 1);
+    if (f.c.group.scale.y !== 1) f.c.group.scale.set(1, 1, 1);
   };
   for (const c of list) put(c.id, c.s);
   const ppl = plazaApi.people?.() || new Map();

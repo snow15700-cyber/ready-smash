@@ -2,7 +2,7 @@ import { ic } from '../icons.js';
 import { account, bfFame, commuteBoard, fishDex, fishDexImport, getFishRank, getRanking } from '../account.js';
 import { CM_COURSES, CM_COURSE_NAME } from '../games/commute/rules.js';
 import { CATCH } from '../games/fishing/rules.js';
-import { BIG_FISH, fameDate, fameNames } from '../games/bigfish/fish.js';
+import { BIG_FISH, bfTierOfCm, fameDate, fameNames } from '../games/bigfish/fish.js';
 import { playUI } from '../audio.js';
 import { closeWindow, show } from './screen.js';
 import { $, esc, tpill } from './state.js';
@@ -37,8 +37,11 @@ async function cmRows() {
 async function bfRows() {
   const f = await bfFame();
   if (!f) return null;
-  const rows = f.rows.map((r) => ({ rank: r.rank, nick: r.names[0] || '?', who: fameNames(r, esc), me: r.me, value: r.cm,
-    sub: `<small>${BIG_FISH[r.act - 1]?.title || '🐟'} · ${r.act}막 · ${fameDate(r.at)}</small>` }));
+  const rows = f.rows.map((r) => {
+    const tier = bfTierOfCm(r.act - 1, r.cm);
+    return { rank: r.rank, nick: r.names[0] || '?', who: fameNames(r, esc), me: r.me, value: r.cm,
+      sub: `<small>${BIG_FISH[r.act - 1]?.title || '🐟'}${tier ? ` ${tier.icon}${tier.label}` : ''} · ${r.act}막 · ${fameDate(r.at)}</small>` };
+  });
   return { rows, mine: f.me && { rank: f.me.rank, value: f.me.cm } };
 }
 let fishKind = 'week';

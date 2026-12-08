@@ -54,10 +54,9 @@ export const TUNE = {
   cineBar: 21, // 🎬 출항·귀항·더 깊이 장면의 위아래 검은 띠(사용자 12/7 '시네마틱'): 21 = 21:9 극장 화면처럼 · 16 = 16:9처럼 · 0 = 예전 얇은 띠. 세로 휴대폰은 위아래 20%까지만
   cine: 1, // 🎬 이어지는 장면(사용자 12/5): 출항 · 방생 → 더 깊이 · 선착장으로 돌아감. 1 켬 / 0 끔(빨리 시험할 때). 화면을 누르면 건너뜀
   splatLen: [4.4, 5.2, 6], // 마지막 '철퍼덕' 물고기 길이(m) — 세 사람을 다 같이 깔 만큼(사용자 12/5 '훨씬 크게' → '20% 줄이자' 5.5·6.5·7.5 → 4.4·5.2·6). 세 사람 자리 폭 5.2m
-  sizeMin: [400, 500, 600], // 📏 잡은 물고기 크기 범위(cm) — 가장 작게 (사용자 12/5 예시 400~600 · 500~800 · 600~1000)
-  sizeMax: [750, 850, 1000], // 📏 가장 크게 (사용자 12/6: 1막 400~750 · 2막 500~850 · 3막 600~1000, 서버 supabase/74와 같게)
-  sizeLuck: 0.3, // 📏 크기 = 실력(그 막 세 사람 판정 평균) + 운(씨앗) — 운의 몫 0~1 (사용자 확정 12/5 '실력 + 운', 비율은 Claude 제안)
-  sizeVis: 0.15, // 📏 철퍼덕 물고기 화면 크기: 범위 가운데 = splatLen, 가장 작으면 -이만큼 · 가장 크면 +이만큼 (사용자 12/5 '조금만')
+  fishBase: [350, 420, 520], // 📏 물고기 보통 크기(cm, s=50 1.0배 — 혼자 낚시 cmOf·행운 주사위·월척/대물/괴물 재활용, 사용자 확정 12/7)
+  sizeDiceMax: 3, // 📏 팀 실력(판정 평균)으로 얻는 추가 행운 주사위 최대 개수 (기본 1개 + 최대 이만큼)
+  sizeVis: 0.15, // 📏 철퍼덕·거치 물고기 화면 크기 변화 폭 (보통 1배 기준, 점수 s에 따라 살짝 조절)
   heat: 1, // 음악 기본 겹(혼자 낚시 '달아오름'): 1막 = 이 값, 막마다 +1, 최대 3. 0이면 1막 음악이 듬성해 박이 덜 들림(12/5 고침)
   relay: [0.22, 0, 0.14], // 🌊 릴레이 패스('따·따·따!', 3단계): 1막·3막에서 1박 간격 3칸 순차 랠리 확률
   relayBonus: 1.5, // 🌊 릴레이 패스 전원 성공 시 '!' 앞당김 보너스(당김 수, 12/7 밸런스 조정)
@@ -67,17 +66,17 @@ export const TUNE = {
   cheer: 1, // ⚡ '!' 힘 보태기('우정의 끌어올리기', 3단계): 1 켬 / 0 끔
   cpuCheer: 0.5, // 🤝 사장님이 둘·셋에 힘 보태기 거드는 확률 (12/7 밸런스 조정)
   cheerSpikeMs: 85, // 🤝 우정 충전 시 아슬아슬한 Good을 Perfect로 구제하는 최대 폭(±ms, 12/7 밸런스 조정)
-  cheerSize: 25, // 🤝 우정 충전 성공 시 크기 보너스(cm, 초강력 우정은 ×1.8)
+  cheerDice: 1, // 🤝 우정 충전 한 방 성공 시 추가 행운 주사위(초강력 우정은 ×2, 막당 최대 +3개)
 };
 
 // 막마다 다를 수 있는 값 (⚙️ 창에서 칸 3개)
-export const PER_ACT = ['burstMin', 'burstMax', 'burstHalf', 'sizeMin', 'sizeMax', 'splatLen', 'jam', 'bpm', 'actSec', 'need', 'reel', 'reelLen', 'cool', 'counter', 'counterMin', 'counterMax', 'relay', 'heave', 'pullEvery', 'ringStart', 'shrink', 'spikeRingStart', 'spikeShrink', 'perfectMs', 'goodMs', 'spikeMs', 'spikeMin', 'spikeMax', 'cpuMiss'];
+export const PER_ACT = ['burstMin', 'burstMax', 'burstHalf', 'fishBase', 'splatLen', 'jam', 'bpm', 'actSec', 'need', 'reel', 'reelLen', 'cool', 'counter', 'counterMin', 'counterMax', 'relay', 'heave', 'pullEvery', 'ringStart', 'shrink', 'spikeRingStart', 'spikeShrink', 'perfectMs', 'goodMs', 'spikeMs', 'spikeMin', 'spikeMax', 'cpuMiss'];
 
 // 주소 짧은 이름 → TUNE 이름 (긴 이름 ?actSec=60 도 됨)
 export const URL_KEYS = {
   bpm: 'bpm', burst: 'burstMax', bmin: 'burstMin', half: 'burstHalf', sec: 'actSec', need: 'need', vote: 'voteSec', pull: 'pullEvery', ring: 'ringStart', shrink: 'shrink', sring: 'spikeRingStart', sshrink: 'spikeShrink',
-  p: 'perfectMs', g: 'goodMs', sp: 'spikeMs', bang: 'spikeMin', bangmax: 'spikeMax', rest: 'afterSpike', cpu: 'cpuMiss', len: 'reelLen', reel: 'reel', cool: 'cool', cpull: 'coolPulls', counter: 'counter', ctr: 'counterMin', ctrmax: 'counterMax', lead: 'counterLead', count: 'countIn', voice: 'voice', tut: 'tut', heat: 'heat', hype: 'hype', jam: 'jam', fog: 'fogBeats', fogmin: 'fogMin', fogfrom: 'fogFrom', fogto: 'fogTo', ot: 'ot', ringy: 'ringY', earn: 'earn', ep: 'earnP', eg: 'earnG', em: 'earnM', tense: 'tense', cine: 'cine', bar: 'cineBar', splat: 'splatLen', photo: 'photo', smin: 'sizeMin', smax: 'sizeMax', luck: 'sizeLuck', svis: 'sizeVis',
-  relay: 'relay', rbon: 'relayBonus', heave: 'heave', hlead: 'heaveLead', hbon: 'heaveBonus', cheer: 'cheer', ccheer: 'cpuCheer', chms: 'cheerSpikeMs', csize: 'cheerSize',
+  p: 'perfectMs', g: 'goodMs', sp: 'spikeMs', bang: 'spikeMin', bangmax: 'spikeMax', rest: 'afterSpike', cpu: 'cpuMiss', len: 'reelLen', reel: 'reel', cool: 'cool', cpull: 'coolPulls', counter: 'counter', ctr: 'counterMin', ctrmax: 'counterMax', lead: 'counterLead', count: 'countIn', voice: 'voice', tut: 'tut', heat: 'heat', hype: 'hype', jam: 'jam', fog: 'fogBeats', fogmin: 'fogMin', fogfrom: 'fogFrom', fogto: 'fogTo', ot: 'ot', ringy: 'ringY', earn: 'earn', ep: 'earnP', eg: 'earnG', em: 'earnM', tense: 'tense', cine: 'cine', bar: 'cineBar', splat: 'splatLen', photo: 'photo', fbase: 'fishBase', sdice: 'sizeDiceMax', svis: 'sizeVis',
+  relay: 'relay', rbon: 'relayBonus', heave: 'heave', hlead: 'heaveLead', hbon: 'heaveBonus', cheer: 'cheer', ccheer: 'cpuCheer', chms: 'cheerSpikeMs', cdice: 'cheerDice',
 };
 
 // ⚙️ 창 설명 (이름 · 단위 · 바꿀 수 있는 범위)
@@ -116,7 +115,7 @@ export const TUNE_INFO = {
   cheer: ["⚡ '!' 힘 보태기(우정 충전)", '1/0', 0, 1],
   cpuCheer: ['🤝 사장님 힘 보태기 확률', '0~1', 0, 1],
   cheerSpikeMs: ['🤝 우정 충전 한 방 구제 폭', '±ms', 30, 180],
-  cheerSize: ['🤝 우정 충전 크기 보너스', 'cm', 0, 120],
+  cheerDice: ['🤝 우정 충전 추가 행운 주사위', '개', 0, 3],
   voteSec: ['투표 시간', '초', 2, 20],
   countIn: ['시작 카운트', '박', 2, 8],
   voice: ['하나·둘·셋·넷 목소리', '1/0', 0, 1],
@@ -141,10 +140,9 @@ export const TUNE_INFO = {
   cineBar: ['🎬 장면 검은 띠 (21 = 21:9 · 16 = 16:9 · 0 = 얇게)', '', 0, 21],
   photo: ['📸 기념사진', '1/0', 0, 1],
   splatLen: ['마지막 철퍼덕 물고기 길이', 'm', 1, 12],
-  sizeMin: ['📏 물고기 크기 최소', 'cm', 50, 3000],
-  sizeMax: ['📏 물고기 크기 최대', 'cm', 50, 3000],
-  sizeLuck: ['📏 크기 중 운의 몫', '0~1', 0, 1],
-  sizeVis: ['📏 철퍼덕 화면 크기 ±', '0~1', 0, 0.5],
+  fishBase: ['📏 물고기 보통 크기(s=50, 1배)', 'cm', 100, 1500],
+  sizeDiceMax: ['📏 실력 추가 행운 주사위 최대', '개', 0, 6],
+  sizeVis: ['📏 화면 크기 변화 폭', '0~1', 0, 0.5],
 };
 
 export const DEFAULTS = JSON.parse(JSON.stringify(TUNE));
