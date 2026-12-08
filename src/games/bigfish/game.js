@@ -777,6 +777,9 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     R.focusLane = activeSp ? activeSp.lane : -1;
     R.focusV += ((activeSp ? 1 : 0) - R.focusV) * Math.min(1, rdt * 5.5);
     R.focusOpen = Math.max(0, (R.focusOpen || 0) - rdt * 3.0);
+    // 🎶 주변 환경 박자 연출용: '!' 몇 박째(0~3) · ⚠️ 3막 반격 예고 중 (빨간 경광등)
+    R.spikeStep = activeSp ? Math.max(0, Math.min(3, b - activeSp.bang)) : -1;
+    R.counterWarn = !R.done && R.evs.some((e) => e.kind === 'counter' && !e.res && rt >= S.timeOf(e.warn) && rt <= e.t + 0.12);
     // 목소리: 소리가 늦게 나오는 만큼 조금 일찍
     if (TUNE.voice) for (const e of R.evs) {
       if (e.kind !== 'spike' || e.res) continue;

@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { SEA_U, makeSea } from '../../campusFx.js';
 import { BOAT, makeFishingBoat } from './boat.js';
+import { makeBeatEnv } from './beatEnv.js';
 import { makeCharacter } from '../../scene.js';
 import { makeFace } from '../../faces.js';
 import { makeBobber, makeLine, makeRod, makeSplashes, seaHeight } from '../fishing/world.js';
@@ -86,9 +87,10 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
   const cTmp = new THREE.Color(), cTmp2 = new THREE.Color();
 
   // ── 배 한 척 (물결을 따라 천천히 들썩) — 캐릭터는 배에 붙어 같이 흔들림
-  const { boat, flag, radar } = makeFishingBoat();
+  const { boat, flag, radar, fx: boatFx } = makeFishingBoat();
   const rack = makeMountRack(DECK); boat.add(rack); // 🏆 귀항·기념사진용 세로 거치대
   const holder = new THREE.Group(); holder.add(boat); holder.position.z = Z0; scene.add(holder);
+  const beatEnv = makeBeatEnv(scene, holder, boat, boatFx, { Z0, BOB_Z, LANE_X, waterY, splash }); // 🎶 주변 환경 박자 연출
   // ── 칸마다: 캐릭터(낚싯대 쥠) + 줄 + 찌 + 카메라
   const lanes = LANE_X.map((x, i) => {
     const ch = makeCharacter('#e0333c');
@@ -277,13 +279,15 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
     hemi.groundColor.copy(TA.hemiBot).lerp(TB.hemiBot, tf);
     sun.color.copy(TA.sunLight).lerp(TB.sunLight, tf);
     // 🔥 열기(st.hype 0~1, 물고기가 가까워질수록): 빛이 조금 더 밝게 · 박마다 찌 둘레 물결(크게, 큰 박은 두 겹) · 열기 높으면 물보라
-    const hy = st.hype || 0;
+    const hy = st.hype || 0, envOn = !!TUNE.beatEnv;
     const baseHemi = TA.hemiI + (TB.hemiI - TA.hemiI) * tf, baseSun = TA.sunI + (TB.sunI - TA.sunI) * tf;
-    hemi.intensity = baseHemi + k * 0.25 + hy * 0.25 + (st.pulse || 0) * hy * 0.15 + boltFlash * 0.5;
+    const envPulseI = envOn ? (st.pulse || 0) * (st.accent ? 0.09 : 0.045) : 0;
+    hemi.intensity = baseHemi + k * 0.25 + hy * 0.25 + (st.pulse || 0) * hy * 0.15 + envPulseI + boltFlash * 0.5;
     sun.intensity = baseSun + hy * 0.3 + boltFlash * 0.5;
-    if (st.beat !== lastBeat) {
+    const newBeat = st.beat !== lastBeat;
+    if (newBeat) {
       lastBeat = st.beat; side = -side;
-      if (st.beat != null && st.beat >= 0 && hy > 0.05) for (const L of lanes) {
+      if (!envOn && st.beat != null && st.beat >= 0 && hy > 0.05) for (const L of lanes) {
         const wy = waterY(L.x, BOB_Z, t);
         splash.ring(L.x, wy, BOB_Z, 0.8 + hy * 2.2 * (st.accent ? 1.4 : 1));
         if (st.accent && hy > 0.45) splash.ring(L.x, wy, BOB_Z, 0.6 + hy * 1.4);
@@ -298,8 +302,11 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
     holder.position.y += (by0 - holder.position.y) * sm;
     holder.rotation.z += (rz - holder.rotation.z) * sm; holder.rotation.x += (rx - holder.rotation.x) * sm;
     holder.rotation.z += Math.sin(t * 9) * wob * 0.004;
-    flag.rotation.y = Math.sin(t * (6 + hy * 8)) * (0.3 + hy * 0.25);
-    radar.rotation.y += dt * 1.5;
+    if (!envOn) {
+      flag.rotation.y = Math.sin(t * (6 + hy * 8)) * (0.3 + hy * 0.25);
+      radar.rotation.y += dt * 1.5;
+    }
+    beatEnv.update(dt, t, st, { on: envOn, flag, radar, themeV: tv, cineKind: cine?.kind || null, side, newBeat });
     holder.updateMatrixWorld(true);
     for (const L of lanes) {
       // 캐릭터 (배 위 자리): 휘청(wob) = 좌우로 크게 흔들림 + 뒤로 기울어짐 · 응원(cheerFx) = 박수·주먹 불끈 껑충
@@ -310,8 +317,17 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
       if (L.fail) failPose(L, dt);
       // 깔림(마지막 한 방 '철퍼덕'): 납작 → 물고기가 내려가면 용수철처럼 쑥
       L.ch.group.scale.set(1 + L.squash * 0.35, 1 - L.squash * 0.62, 1 + L.squash * 0.35);
-      L.ch.body.position.y = -st.pulse * 0.025 * (1 + hy * 2.5); // 박자마다 무릎 까딱 (열기가 오를수록 크게)
-      L.ch.body.rotation.z = side * st.pulse * 0.06 * hy; // 열기: 좌우로 들썩
+      const liveBeat = st.beat != null && st.beat >= 0;
+      if (envOn && liveBeat && !cine && !L.fail) {
+        const bp = (st.pulse || 0) * (st.accent ? 1.25 : 1);
+        L.ch.body.position.y = -bp * 0.038 * (1 + hy * 1.45); // 박자마다 무릎 까딱
+        L.ch.body.rotation.z = side * bp * (0.028 + 0.045 * hy); // 좌우 들썩
+        L.ch.head.rotation.x = bp * (0.12 + 0.08 * hy); // 고개 까딱
+      } else {
+        L.ch.body.position.y = -st.pulse * 0.025 * (1 + hy * 2.5);
+        L.ch.body.rotation.z = side * st.pulse * 0.06 * hy;
+        if (!cine) L.ch.head.rotation.x = 0;
+      }
       // 낚싯대: 당기면 휨(tug) · 버티면 휙 들어 올림(kick)
       const want = -0.72 + L.kick * 0.55 - L.tug * 0.25 - L.wob * 0.5 + (L.cheerFx > 0 ? Math.sin(L.cheerFx * Math.PI) * 0.35 : 0); // 놓치면 대가 물 쪽으로 푹
       L.pitchV += ((want - L.pitch) * 140 - L.pitchV * 11) * dt; L.pitch += L.pitchV * dt;
@@ -653,9 +669,9 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
     // 💬 3·4단계 응원·힘 보태기 동작 (박수·주먹 불끈)
     cheerAnim(i) { const L = lanes[i]; L.cheerFx = 1; splash.ring(L.x, waterY(L.x, BOB_Z, t), BOB_Z, 0.9); },
     // 💪 3단계 다 같이 영차! · 🤝 우정 끌어올리기: 금빛 낚싯줄 · 대어 휘청 · 합동 끌어올리기
-    goldLines(dur = 2.0) { goldLineT = Math.max(goldLineT, dur); },
-    stagger() { staggerT = 1.0; for (const x of LANE_X) splash.ring(x, waterY(x, BOB_Z, t), BOB_Z, 1.8); },
-    teamPull() { for (const L of lanes) { L.kick = 1.3; L.tug = 0; L.cheerFx = 1; splash.burst(L.x, waterY(L.x, BOB_Z, t), BOB_Z, 16, 1.1); } goldLineT = Math.max(goldLineT, 1.6); },
+    goldLines(dur = 2.0) { goldLineT = Math.max(goldLineT, dur); beatEnv.celebrate(1.0, 0xffd23a); },
+    stagger() { staggerT = 1.0; for (const x of LANE_X) splash.ring(x, waterY(x, BOB_Z, t), BOB_Z, 1.8); beatEnv.celebrate(0.95, 0x5ee4ff); },
+    teamPull() { for (const L of lanes) { L.kick = 1.3; L.tug = 0; L.cheerFx = 1; splash.burst(L.x, waterY(L.x, BOB_Z, t), BOB_Z, 16, 1.1); } goldLineT = Math.max(goldLineT, 1.6); beatEnv.celebrate(1.2, 0xffd23a); },
     wobble(i) { const L = lanes[i]; L.wob = 1; L.shake = 8; splash.burst(L.x + 0.9, waterY(L.x, BOW_Z + 1, t), BOW_Z + 1.3, 22, 1.3); },
     // last = 마지막 한 방: 🎬 2단계 풀스크린 슬로우모션 솟구침 → 길이 len(m, TUNE.splatLen)으로 커져 배 한가운데에 철퍼덕
     jump(i, last = false, len = 6, vis = 1) {
@@ -665,13 +681,14 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
       if (last) finalCam = { t0: now, t: 0, lane: i, shake: 0 };
       fish.scale.setScalar(last ? len / Math.max(fish.userData.len0, fish.userData.h0 * 0.8) : fish.userData.size * 0.8);
       splash.burst(LANE_X[i] - 0.9, waterY(LANE_X[i], JZ, t), JZ, last ? 50 : 30, last ? 3 : 2);
+      beatEnv.celebrate(last ? 1.35 : 1.05, 0xffd23a);
     },
     endFinalSplat() { finalCam = null; },
     // '!' 하나·둘·셋·넷 (k = 0~3): 그 칸 찌 둘레에 거품이 점점 많이 (준비 동작)
     brew(i, k) { F.brew = { lane: i, k, t: 1 }; splash.ring(LANE_X[i], waterY(LANE_X[i], JZ, t), JZ, 0.5 + k * 0.35); },
     // 3막 반격: dur초 뒤(반격 박) 새끼 떼가 난간에 닿음 · swarmEnd(막음?) = 결과
     swarm(dur) { swarm = { t: 0, dur, end: false, blocked: false }; for (const b of babies) b.m.visible = false; },
-    swarmEnd(blocked) { if (swarm) { swarm.end = true; swarm.blocked = blocked; } },
+    swarmEnd(blocked) { if (swarm) { swarm.end = true; swarm.blocked = blocked; } if (blocked) beatEnv.celebrate(0.95, 0x7ce8ff); },
     // 🕊️ 칸 i에 갈매기 ('cross' 가로지름 · 'perch' 찌에 앉았다 감, spb = 한 박 초)
     gull(i, kind = 'cross', spb = 0.5) { const G = gulls.find((q) => !q.f); if (!G) return; G.f = { lane: i, kind, t: 0, dur: 1.6, stay: spb * 2, dir: Math.random() < 0.5 ? -1 : 1 }; G.g.visible = true; },
     // 🌊 물벼락: 뱃머리에 큰 파도 촤악 + 다 같이 휘청
@@ -702,12 +719,13 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
       finalCam = null;
       if (!kind) {
         if (cine?.kind === 'photo') {
-          for (const L of lanes) { L.emo?.play?.clear(); L.emo = null; L.ch.group.scale.set(1, 1, 1); L.ch.body.rotation.set(0, 0, 0); L.rod.root.visible = true; L.ch.hands.release(); L.rod.grip(L.ch.hands); } // 📸 끝: 낚싯대 다시 쥠
+          for (const L of lanes) { L.emo?.play?.clear(); L.emo = null; L.ch.group.scale.set(1, 1, 1); L.ch.body.rotation.set(0, 0, 0); L.ch.head.rotation.x = 0; L.rod.root.visible = true; L.ch.hands.release(); L.rod.grip(L.ch.hands); } // 📸 끝: 낚싯대 다시 쥠
           F.mount = null; rack.visible = false;
         }
         if (cine?.kind === 'photo' || cine?.kind === 'encounter' || cine?.kind === 'fail') for (const L of lanes) L.ch.setTag(tags.n[L.i], L.i === me, tags.t[L.i] || ''); // 이름표 다시
-        for (const L of lanes) { L.line.line.visible = true; L.bob.visible = true; L.tug = 0; L.dip = 0; } cine = null; dock.visible = false; for (const B of buoys) B.b.visible = false; if (F.rel) { F.rel = null; F.land = null; F.mount = null; rack.visible = false; fish.visible = false; } return; }
+        for (const L of lanes) { L.line.line.visible = true; L.bob.visible = true; L.tug = 0; L.dip = 0; L.ch.head.rotation.x = 0; } cine = null; dock.visible = false; for (const B of buoys) B.b.visible = false; if (F.rel) { F.rel = null; F.land = null; F.mount = null; rack.visible = false; fish.visible = false; } return; }
       cine = { kind, t: 0, t0: performance.now() / 1000, dur, ...info }; travel = travelAt(cine);
+      for (const L of lanes) L.ch.head.rotation.x = 0;
       if (kind === 'out') { F.land = null; F.jump = null; F.rel = null; F.mount = null; rack.visible = false; fish.visible = false; for (const L of lanes) { L.squash = 0; L.fail = null; } }
       if (kind === 'encounter') { F.land = null; F.jump = null; F.rel = null; F.mount = null; rack.visible = false; fish.visible = false; for (const L of lanes) { L.squash = 0; L.fail = null; L.tug = 0; L.dip = 0; L.ch.setTag(null); } }
       if (kind === 'fail') { F.mount = null; rack.visible = false; for (const L of lanes) L.ch.setTag(null); }

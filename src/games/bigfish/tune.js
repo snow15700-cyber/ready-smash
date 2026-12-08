@@ -38,6 +38,7 @@ export const TUNE = {
   tutShadeW: 0.22, // 그늘 폭(화면 너비의 몫, 한쪽)
   tut: 1, // 막 앞 연습(튜토리얼, 약 10초, 벌칙 없음 — 사용자 12/5) 1 켬 / 0 끔. 그 막에 새 규칙이 있을 때만 나옴
   hype: 1, // 🔥 열기 연출(물고기가 가까워질수록 음악 겹·드럼·효과음·화면·3D가 화려해짐, 사용자 12/5) 1 켬 / 0 끔(비교용)
+  beatEnv: 1, // 🎶 주변 환경 박자 연출(배 소품·등·전구·바다 상시 물결/반짝임 · 1막 원경 등대 · 3막 반격 경광등, 사용자 12/7) 1 켬 / 0 끔(비교용)
   jam: [0, 1, 3], // 🕊️🌊🐳 방해(2e, 사용자 확정 12/5) — 막마다 최대 단계: 한 방 1번 성공 뒤 갈매기(2막부터, 사용자 12/5) · 2번 뒤 물벼락 · 3번 뒤 고래 물안개(줄어드는 원이 흐려짐) — 3막만. 0 끔. 소리·박자는 그대로, 연습엔 안 나옴
   fogBeats: 16, // 고래 물안개가 이어지는 박 수 (같은 만큼 쉬었다 다시) (Claude 제안)
   fogMin: 0, // 물안개 때 줄어드는 원이 가장 옅을 때 진하기(0~1)
@@ -75,7 +76,7 @@ export const PER_ACT = ['burstMin', 'burstMax', 'burstHalf', 'fishBase', 'splatL
 // 주소 짧은 이름 → TUNE 이름 (긴 이름 ?actSec=60 도 됨)
 export const URL_KEYS = {
   bpm: 'bpm', burst: 'burstMax', bmin: 'burstMin', half: 'burstHalf', sec: 'actSec', need: 'need', vote: 'voteSec', pull: 'pullEvery', ring: 'ringStart', shrink: 'shrink', sring: 'spikeRingStart', sshrink: 'spikeShrink',
-  p: 'perfectMs', g: 'goodMs', sp: 'spikeMs', bang: 'spikeMin', bangmax: 'spikeMax', rest: 'afterSpike', cpu: 'cpuMiss', len: 'reelLen', reel: 'reel', cool: 'cool', cpull: 'coolPulls', counter: 'counter', ctr: 'counterMin', ctrmax: 'counterMax', lead: 'counterLead', count: 'countIn', voice: 'voice', tut: 'tut', heat: 'heat', hype: 'hype', jam: 'jam', fog: 'fogBeats', fogmin: 'fogMin', fogfrom: 'fogFrom', fogto: 'fogTo', ot: 'ot', ringy: 'ringY', earn: 'earn', ep: 'earnP', eg: 'earnG', em: 'earnM', tense: 'tense', cine: 'cine', bar: 'cineBar', splat: 'splatLen', photo: 'photo', fbase: 'fishBase', sdice: 'sizeDiceMax', svis: 'sizeVis',
+  p: 'perfectMs', g: 'goodMs', sp: 'spikeMs', bang: 'spikeMin', bangmax: 'spikeMax', rest: 'afterSpike', cpu: 'cpuMiss', len: 'reelLen', reel: 'reel', cool: 'cool', cpull: 'coolPulls', counter: 'counter', ctr: 'counterMin', ctrmax: 'counterMax', lead: 'counterLead', count: 'countIn', voice: 'voice', tut: 'tut', heat: 'heat', hype: 'hype', benv: 'beatEnv', jam: 'jam', fog: 'fogBeats', fogmin: 'fogMin', fogfrom: 'fogFrom', fogto: 'fogTo', ot: 'ot', ringy: 'ringY', earn: 'earn', ep: 'earnP', eg: 'earnG', em: 'earnM', tense: 'tense', cine: 'cine', bar: 'cineBar', splat: 'splatLen', photo: 'photo', fbase: 'fishBase', sdice: 'sizeDiceMax', svis: 'sizeVis',
   relay: 'relay', rbon: 'relayBonus', heave: 'heave', hlead: 'heaveLead', hbon: 'heaveBonus', cheer: 'cheer', ccheer: 'cpuCheer', chms: 'cheerSpikeMs', cdice: 'cheerDice',
 };
 
@@ -124,6 +125,7 @@ export const TUNE_INFO = {
   tutShadeW: ['📖 연습 그늘 폭(한쪽 몫)', '0~0.5', 0, 0.5],
   heat: ['음악 기본 겹', '0~3', 0, 3],
   hype: ['🔥 열기 연출', '1/0', 0, 1],
+  beatEnv: ['🎶 주변 환경 박자 연출', '1/0', 0, 1],
   jam: ['🕊️🌊🐳 방해 최대 단계(1갈매기·2물벼락·3물안개)', '단계', 0, 3],
   fogFrom: ['물안개 옅어지기 시작(줄어든 몫)', '0~1', 0, 1],
   fogTo: ['물안개 다 사라짐(줄어든 몫)', '0~1', 0, 1],
