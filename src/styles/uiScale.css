@@ -10,7 +10,7 @@
 #cat-pop, #mycats, /* 고양이 창 (cat-pop 자리는 plazaCats.js가 나눔) */
 #bf-panel, #bf-rejoin, /* 대어잡이 선원 창·다시 타기 */
 #login, #pin-change, #rank, #dress, /* 로그인·PIN·랭킹·꾸미기(상점·뽑기 탭·칭호) */
-#rm, /* 🔀 랜덤 매칭 카드 */
+#rm, #qm, /* 🔀 랜덤 매칭 카드 · ⚡ 빠른 매치 */
 body > .howto-pop, /* 광장 위 창(09시 이사·바탕화면 설치 안내) */
 #goal-gift, #prop-pop, #food-pill, /* 다 같이 목표 선물 · 광장 물건 창 · 음식 알약 */
 #hud > :is(#scoreboard, #stats, #hint, #exit, #hud-snd, #crowd-pill, #net-pill, #net-diag), /* 경기 화면: 점수판·랠리 카드·안내 글·나가기·소리·관중·연결 표시 (판정 #judge·내 차례 #turn·결과 띠 #result는 연출이라 그대로) */

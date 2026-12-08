@@ -40,6 +40,7 @@ import { installDebug } from './ui/install.js'; // 📲 앱 설치 단추·말�
 import { fullscreenDebug } from './ui/fullscreen.js'; // ⛶ 전체화면 단추·안내 (plaza.md 10-3)
 import { newArrowsDebug } from './ui/plazaNew.js'; // ✨ 새 게임 빛나는 화살표 (plaza.md 10-2장)
 import { rmDebug } from './ui/randomMatch.js'; // 🔀 랜덤 매칭 (modes.md 6장)
+import { qmDebug } from './ui/quickMatch.js'; // ⚡ 빠른 매치 1단계 시안 (modes.md 6-0, ?qm=A|B|C)
 import { commuteDebug } from './games/commute/plazaCommute.js'; // 🚗 주차장 → 09시까지 출근하세요 (commute.md)
 import { bfBoatDebug } from './games/bigfish/plazaBoat.js'; // 🐋 대어잡이 배 — 광장 선착장 (bigfish.md 8-7)
 import { bfCrewDebug } from './games/bigfish/plazaCrew.js'; // 🐋 배에 타기 → 출항 → 덮개로 대어잡이 (bigfish.md 8-7 ②)
@@ -249,7 +250,7 @@ const perf = new URLSearchParams(location.search).has('fps') ? (() => {
   };
 })() : null;
 requestAnimationFrame(loop);
-window.__smash = { entry: entryDebug, rm: rmDebug, goal: goalDebug, plaza: plazaDebug, fish: fishDebug, cats: catsDebug, props: propsDebug, town: townDebug, sights: sightsDebug, commute: commuteDebug, bfBoat: bfBoatDebug, bfCrew: bfCrewDebug, newArrows: newArrowsDebug, full: fullscreenDebug, install: installDebug, PV, INTRO, world, shop: { testCoins, gacha, buyItem, equipItem, myEquip }, get intro() { return intro; }, get game() { return game; }, get match() { return match; }, get room() { return room; }, get crowd() { return crowd; } };
+window.__smash = { entry: entryDebug, rm: rmDebug, qm: qmDebug, goal: goalDebug, plaza: plazaDebug, fish: fishDebug, cats: catsDebug, props: propsDebug, town: townDebug, sights: sightsDebug, commute: commuteDebug, bfBoat: bfBoatDebug, bfCrew: bfCrewDebug, newArrows: newArrowsDebug, full: fullscreenDebug, install: installDebug, PV, INTRO, world, shop: { testCoins, gacha, buyItem, equipItem, myEquip }, get intro() { return intro; }, get game() { return game; }, get match() { return match; }, get room() { return room; }, get crowd() { return crowd; } };
 // 창·버튼의 이모지 → 단색 선 아이콘 (design.md 1장). 말하기 문구(.pz-chat)는 data-emoji로 그대로
 // 2단계: 알림 글(토스트)·업적 알림·경기 화면·VS 소개도 (응원 버튼·팀 색 하트는 data-emoji로 그대로)
 for (const id of ['lobby', 'login', 'pin-change', 'rank', 'dress', 'updates', 'howto', 'toast', 'ach-pop', 'hud', 'vs-intro']) watchIcons(document.getElementById(id));
