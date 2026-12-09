@@ -296,34 +296,11 @@ function buildSleighTemplate() {
     const sackTie = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.032, 6, 12), giftRed);
     sackTie.rotation.x = Math.PI / 2; sackTie.position.set(-0.46, 1.56, 1.50); car.add(sackTie);
 
-    // 5) 금색 썰매 채 (썰매 앞 ↔ 루돌프 하네스)
-    [-1, 1].forEach(sd => {
-        const shaftCurve = new THREE.CatmullRomCurve3([
-            new THREE.Vector3(sd * 0.66, 0.78, -0.82),
-            new THREE.Vector3(sd * 0.54, 0.64, -1.42),
-            new THREE.Vector3(sd * 0.34, 0.62, -1.98)
-        ]);
-        const shaft = new THREE.Mesh(new THREE.TubeGeometry(shaftCurve, 12, 0.032, 7, false), goldMat);
-        shaft.castShadow = true; car.add(shaft);
-    });
-
-    // 6) 앞에서 끄는 루돌프 (반려동물 루돌프와 같은 모델!)
-    const rud = buildRudolphModel({ harness: true, pose: 'run' });
-    rud.root.scale.setScalar(1.32);
-    rud.root.rotation.y = Math.PI;          // 앞(-z)을 바라봄
-    rud.root.position.set(0, 0.08, -2.02);
-    car.add(rud.root);
-    // 빨간 코 빛 번짐
-    if (typeof glowSprite === 'function') {
-        const ng = glowSprite(0xff3030, 1.1);
-        ng.position.set(0, 1.0, -2.72);
-        car.add(ng);
-    }
-
+    // 5) 썰매만 단독 구성 (앞에서 끄는 루돌프와 썰매 채는 반려동물 '루돌프'를 선택했을 때 08-pets.js에서 장착!)
     return { mesh: car, width: s.bw, length: s.bl };
 }
 
-// 🛷 루돌프 눈썰매 달리기·활강 애니메이션 (14-race-intro.js gameLoop에서 호출)
+// 🛷 루돌프(반려동물) 앞에서 끌기 달리기·활강 애니메이션 (14-race-intro.js gameLoop에서 호출)
 function animateSleigh(carMesh, t, speed, isJumping, isGliding) {
     if (!carMesh) return;
     let rig = carMesh.userData._sleighRig;

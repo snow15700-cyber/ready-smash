@@ -378,21 +378,27 @@ return { group: g, tie: { parent: head, type: 'head', y: 0.09, z: 0.0, r: 0.135,
 } };
   }
 
-  // 🦌 반려동물 루돌프 (썰매 앞 루돌프와 같은 모델, 07-car-models.js buildRudolphModel 공유)
+  // 🦌 반려동물 루돌프: 어떤 차(썰매 포함)든 선택하면 앞에서 하네스를 매고 끌며 달림!
+  const REIN_GOLD = new THREE.MeshStandardMaterial({ color: 0xf6cb52, emissive: 0x5c3e08, emissiveIntensity: 0.35, metalness: 0.45, roughness: 0.32 });
   function buildRudolphPet() {
     const outer = new THREE.Group();
-    const r = buildRudolphModel({ harness: false, pose: 'sit', matFn: M, eyeFn: eye, blushFn: blush, closedEyeFn: closedEye });
+    const r = buildRudolphModel({ harness: true, pose: 'run', matFn: M, eyeFn: eye, blushFn: blush, closedEyeFn: closedEye });
+    r.root.rotation.y = Math.PI;            // 앞(-z)을 보고 달림
+    r.root.scale.setScalar(1.32);
     outer.add(r.root);
+    // 빨간 코 빛 번짐
+    if (typeof glowSprite === 'function') {
+      const ng = glowSprite(0xff3030, 1.1);
+      ng.position.set(0, 0.92, -0.70);
+      outer.add(ng);
+    }
     return {
       group: outer,
       tie: { parent: r.bodyGrp, type: 'neck', y: 0.16, z: 0.16, r: 0.18, front: 0.30, len: 0.22, w: 0.095, tilt: -0.25 },
       hat: { parent: r.head, y: 0.24, z: -0.02, r: 0.125, rotZ: -0.15 },
       update(t, j) {
-        r.head.rotation.z = Math.sin(t * 2.1) * 0.08;
-        r.head.rotation.x = Math.sin(t * 3.4) * 0.06 - j * 0.18;
-        r.bodyGrp.position.y = 0.30 + Math.abs(Math.sin(t * 3.2)) * 0.025 + j * 0.14;
+        // 달리기/활강 다리 움직임은 animateSleigh가 담당, 여기서는 눈 깜빡임·귀 흔들림만
         r.ears.forEach((e, i) => { e.rotation.z = (i ? -1 : 1) * (0.92 + Math.sin(t * 4.5 + i) * 0.08 + j * 0.15); });
-        r.tailPivot.rotation.z = Math.sin(t * 6.5) * 0.22;
         const blink = (t % 4.4) > 4.22;
         r.openEyes.visible = !blink; r.shutEyes.visible = blink;
       }
@@ -406,7 +412,7 @@ return { group: g, tie: { parent: head, type: 'head', y: 0.09, z: 0.0, r: 0.135,
 { id: 'rabbit',  name: '토끼',     faceSign: 1, build: buildRabbit,  cushion: 0xf5a9a9, persona: '활발한 점프 친구. 가끔 폴짝 뛰고, 한쪽 귀가 살짝 접혀 있어요.', cond: '누적 점프 30회', price: '190', direct: '375' },
 { id: 'parrot',  name: '앵무새',   faceSign: 1, build: buildParrot,  cushion: 0xf6e3a1, persona: '수다쟁이 모란앵무. 고개를 갸웃거리며 잔소리를 따라 해요.', cond: '서로 다른 대사 20개 보기', price: '225', direct: '450' },
 { id: 'turtle',  name: '거북이',   faceSign: 1, build: buildTurtle,  cushion: 0xf7c59f, persona: '느긋한 평화주의자. 머리를 천천히 넣었다 뺐다 해요.', cond: '감속 능력 20회 사용', price: '375', direct: '750' },
-{ id: 'rudolph', name: '루돌프',   faceSign: 1, build: buildRudolphPet, cushion: 0x8fd4b8, persona: '반짝이는 빨간 코와 방울 목도리. 달릴 때 신나게 고개를 끄덕여요.', cond: '루돌프 눈썰매 보유', price: '250', direct: '500', seasonal: 'xmas' }
+{ id: 'rudolph', name: '루돌프',   faceSign: -1, build: buildRudolphPet, cushion: 0x8fd4b8, puller: true, holderY: 0.0, persona: '어떤 차든 앞에서 직접 끌어줘요! 반짝이는 빨간 코로 길을 비춰요.', cond: '루돌프 눈썰매 보유', price: '250', direct: '500', seasonal: 'xmas' }
   ];
 
 
@@ -419,14 +425,40 @@ return { group: g, tie: { parent: head, type: 'head', y: 0.09, z: 0.0, r: 0.135,
         grandeur: { y: 1.83, z: 0.15 },
         sleigh:   { x: 0.42, y: 1.38, z: 1.18, seat: 1 }
     };
+    // 🦌 루돌프가 앞에서 끌 때 차종별 연결 위치 (rudZ = 루돌프 중심 z, frontZ/frontY/frontX = 차 앞범퍼·썰매 앞 고삐 연결점)
+    const PULL_MOUNT = {
+        sleigh:   { rudZ: -2.02, frontZ: -0.82, frontY: 0.78, frontX: 0.66 },
+        roadster: { rudZ: -3.38, frontZ: -2.18, frontY: 0.58, frontX: 0.68 },
+        santafe:  { rudZ: -3.95, frontZ: -2.75, frontY: 0.72, frontX: 0.72 },
+        pony:     { rudZ: -3.12, frontZ: -1.92, frontY: 0.58, frontX: 0.62 },
+        sonata:   { rudZ: -3.68, frontZ: -2.48, frontY: 0.52, frontX: 0.70 },
+        grandeur: { rudZ: -3.88, frontZ: -2.68, frontY: 0.62, frontX: 0.72 }
+    };
+    const reinsCache = {};
+    function getReins(carModel) {
+        if (reinsCache[carModel]) return reinsCache[carModel];
+        const pm = PULL_MOUNT[carModel] || PULL_MOUNT.pony;
+        const g = new THREE.Group(); g.name = 'rudolphReins';
+        const dz = pm.frontZ - pm.rudZ;   // 루돌프 기준 차 앞까지의 +z 거리
+        [-1, 1].forEach(sd => {
+            const curve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(sd * pm.frontX, pm.frontY, dz),
+                new THREE.Vector3(sd * (pm.frontX * 0.78), Math.min(pm.frontY, 0.64), dz * 0.52),
+                new THREE.Vector3(sd * 0.34, 0.62, 0.04)
+            ]);
+            const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.032, 7, false), REIN_GOLD);
+            m.castShadow = true; g.add(m);
+        });
+        return (reinsCache[carModel] = g);
+    }
     const cache = {};
     let cur = null, model = 'roadster';
     function get(id) {
         if (cache[id]) return cache[id];
         const def = PETS.find(p => p.id === id) || PETS[0];
         const root = new THREE.Group();
-        const base = def.prop ? def.prop(def.cushion) : buildCushion(def.cushion);
-        root.add(base);
+        const base = def.puller ? null : (def.prop ? def.prop(def.cushion) : buildCushion(def.cushion));
+        if (base) root.add(base);
         const holder = new THREE.Group(); holder.position.y = def.holderY ?? 0.17; root.add(holder);
         const m = def.build(); holder.add(m.group);
         addOutlines(root);
@@ -435,7 +467,7 @@ return { group: g, tie: { parent: head, type: 'head', y: 0.09, z: 0.0, r: 0.135,
         const hat = m.hat ? buildSantaHat(m.hat) : null;
         if (hat) { m.hat.parent.add(hat); hat.visible = xmasHatOn; }
         root.traverse(o => { if (o.isMesh && o.material !== OUTLINE) o.castShadow = true; });
-        return (cache[id] = { id, def, root, base, holder, model: m, tie, hat });
+        return (cache[id] = { id, def, root, base, holder, model: m, tie, hat, reins: null });
     }
     return {
         cushionOf: id => (PETS.find(p => p.id === id) || PETS[0]).cushion,
@@ -446,8 +478,21 @@ return { group: g, tie: { parent: head, type: 'head', y: 0.09, z: 0.0, r: 0.135,
         setXmas(v) { xmasHatOn = !!v; Object.values(cache).forEach(c => { if (c.hat) c.hat.visible = xmasHatOn; }); },
         mount(carMesh, carModel, id) {
             model = carModel;
-            if (!id) { if (cur && cur.root.parent) cur.root.parent.remove(cur.root); cur = null; return null; }   // 반려동물 없이
+            if (carMesh && carMesh.userData) delete carMesh.userData._sleighRig;
+            if (cur && cur.root.parent) cur.root.parent.remove(cur.root);
+            if (!id) { cur = null; return null; }   // 반려동물 없이
             cur = get(id);
+            if (cur.def.puller) {
+                const pm = PULL_MOUNT[carModel] || PULL_MOUNT.pony;
+                cur.root.position.set(0, 0.08, pm.rudZ);
+                cur.root.scale.setScalar(1);
+                cur.holder.scale.setScalar(1); cur.holder.position.y = 0; cur.holder.rotation.y = 0;
+                if (cur.reins && cur.reins.parent) cur.reins.parent.remove(cur.reins);
+                cur.reins = getReins(carModel);
+                cur.root.add(cur.reins);
+                carMesh.add(cur.root);
+                return cur;
+            }
             const mt = MOUNT[carModel] || MOUNT.pony;
             // 오픈카 조수석: 가죽 시트 크기에 방석·찻잔을 맞춰 등받이를 안 뚫게, 지붕 차는 원래 크기(1)로 복원
             if (mt.seat) {
@@ -466,12 +511,18 @@ return { group: g, tie: { parent: head, type: 'head', y: 0.09, z: 0.0, r: 0.135,
             carMesh.add(cur.root);
             return cur;
         },
-        mountPoint() { return MOUNT[model] || MOUNT.pony; },
+        mountPoint() {
+            if (cur && cur.def.puller) {
+                const pm = PULL_MOUNT[model] || PULL_MOUNT.pony;
+                return { x: 0, y: 0.55, z: pm.rudZ, puller: true };
+            }
+            return MOUNT[model] || MOUNT.pony;
+        },
         get current() { return cur; },
         tick(t, j, dt) {
             if (!cur) return;
             cur.model.update(reduceMotion ? 0 : t, j);
-            if (!lobbyMode) cur.holder.rotation.y += (0 - cur.holder.rotation.y) * Math.min(1, dt * 3);
+            if (!lobbyMode && !cur.def.puller) cur.holder.rotation.y += (0 - cur.holder.rotation.y) * Math.min(1, dt * 3);
         }
     };
 })();
