@@ -783,6 +783,12 @@ export function playUI(kind = 'click') {
     mode(out, t + 0.03, 980, 0.06, 0.05, -0.3);
     tick(out, t, 1600, 0.8, 0.18, 0.06, 'bandpass');
     tick(out, t + 0.08, 3200, 1.2, 0.06, 0.05, 'bandpass');
+  } else if (kind === 'shutter') {
+    // 📸 사진 '찰칵': 셔터 막이 열리고 닫히는 짧은 두 번의 딸깍 (docs/dev/xmas.md 7단계)
+    tick(out, t, 3200, 1.1, 0.45, 0.018, 'bandpass');
+    tick(out, t, 900, 0.9, 0.25, 0.02, 'lowpass');
+    tick(out, t + 0.085, 2400, 1.1, 0.4, 0.022, 'bandpass');
+    tick(out, t + 0.085, 700, 0.9, 0.22, 0.025, 'lowpass');
   } else if (kind === 'win') {
     [660, 830, 990, 1320].forEach((f, i) => mode(out, t + i * 0.1, f, 0.06, 0.18));
   } else if (kind === 'enter') {

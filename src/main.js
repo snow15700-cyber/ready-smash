@@ -50,6 +50,7 @@ import { bfCrewDebug } from './games/bigfish/plazaCrew.js'; // 🐋 배에 타�
 import { xmasWishDebug } from './xmas/wishes.js'; // 🎄 연말 중앙 트리 소원 달기/보기 (docs/dev/xmas.md 2단계)
 import { xmasSnowDebug } from './xmas/snowball.js'; // ❄️ 연말 광장 눈싸움 (docs/dev/xmas.md 3단계)
 import { xmasAdventDebug } from './xmas/advent.js'; // 🎁 트리 아래 매일 선물 상자(출석) (docs/dev/xmas.md 6단계)
+import { photoAfterRender, photoDebug } from './ui/photoCam.js'; // 📸 사진 찍기 (docs/dev/xmas.md 7단계, 영구)
 import { xmasCarolDebug } from './xmas/carol.js'; // 🎵 트리 주변 캐럴 오르골 + 정각 캐럴 (docs/dev/xmas.md 3단계)
 import { aiWaveCam, bubbleArena, bubbleLook, bubbleSeated, warmWave } from './ui/plazaBubble.js';
 
@@ -201,6 +202,7 @@ function loop() {
     entrySplash.start();
     if (world.isWarm) entrySplash.markWarmFrame();
   }
+  photoAfterRender(); // 📸 사진 찍기: 셔터 누른 프레임을 그린 바로 뒤에 담기 (켜지 않으면 바로 돌아감)
   fishAfterRender(); // 낚시 중: 찌 확대 창·낚시 화면 글자
   if (perf) perf.frame(now);
   glassGuard(now);
@@ -257,7 +259,7 @@ const perf = new URLSearchParams(location.search).has('fps') ? (() => {
   };
 })() : null;
 requestAnimationFrame(loop);
-window.__smash = { entry: entryDebug, rm: rmDebug, qm: qmDebug, goal: goalDebug, plaza: plazaDebug, fish: fishDebug, cats: catsDebug, props: propsDebug, town: townDebug, sights: sightsDebug, commute: commuteDebug, bfBoat: bfBoatDebug, bfCrew: bfCrewDebug, xmasWish: xmasWishDebug, xmasSnow: xmasSnowDebug, xmasCarol: xmasCarolDebug, xmasAdvent: xmasAdventDebug, newArrows: newArrowsDebug, full: fullscreenDebug, install: installDebug, PV, INTRO, world, shop: { testCoins, gacha, buyItem, equipItem, myEquip }, get intro() { return intro; }, get game() { return game; }, get match() { return match; }, get room() { return room; }, get crowd() { return crowd; } };
+window.__smash = { entry: entryDebug, rm: rmDebug, qm: qmDebug, goal: goalDebug, plaza: plazaDebug, fish: fishDebug, cats: catsDebug, props: propsDebug, town: townDebug, sights: sightsDebug, commute: commuteDebug, bfBoat: bfBoatDebug, bfCrew: bfCrewDebug, xmasWish: xmasWishDebug, xmasSnow: xmasSnowDebug, xmasCarol: xmasCarolDebug, xmasAdvent: xmasAdventDebug, photo: photoDebug, newArrows: newArrowsDebug, full: fullscreenDebug, install: installDebug, PV, INTRO, world, shop: { testCoins, gacha, buyItem, equipItem, myEquip }, get intro() { return intro; }, get game() { return game; }, get match() { return match; }, get room() { return room; }, get crowd() { return crowd; } };
 // 창·버튼의 이모지 → 단색 선 아이콘 (design.md 1장). 말하기 문구(.pz-chat)는 data-emoji로 그대로
 // 2단계: 알림 글(토스트)·업적 알림·경기 화면·VS 소개도 (응원 버튼·팀 색 하트는 data-emoji로 그대로)
 for (const id of ['lobby', 'login', 'pin-change', 'rank', 'dress', 'updates', 'howto', 'toast', 'ach-pop', 'hud', 'vs-intro']) watchIcons(document.getElementById(id));
