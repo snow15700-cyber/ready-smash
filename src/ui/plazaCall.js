@@ -7,6 +7,7 @@ import { posAt } from '../plazaView.js';
 import { hud } from './hud.js';
 import { myId, room } from './room.js';
 import { $, IS_MOBILE, esc, myNick } from './state.js';
+import { addons } from './plazaAddons.js';
 
 let pz, view, tableState, renderTables, onTable, walkTo, say, sendInfo, rsvOf, faceOf, kimLocal;
 export function initCall(ctx) { ({ pz, view, tableState, renderTables, onTable, walkTo, say, sendInfo, rsvOf, faceOf, kimLocal } = ctx); }
@@ -81,6 +82,15 @@ export function sendInvite(id = pz.popFor) {
   renderWho();
 }
 // ───── 👥 광장 사람 목록 ('광장 N명' 누르면): 이름 · 어디 있는지 · [🚶 가기] · [🏓 초대] ─────
+// 이름 뒤 '와/과' (마지막 글자 받침으로 — 숫자는 읽는 소리, 영어 등은 '와')
+function waGwa(name) {
+  const c = name.charCodeAt(name.length - 1) || 0;
+  if (c >= 0xac00 && c <= 0xd7a3) return (c - 0xac00) % 28 ? '과' : '와';
+  if (c >= 48 && c <= 57) return '0136781'.includes(name.at(-1)) ? '과' : '와';
+  return '와';
+}
+// 콘텐츠가 정한 목록 줄 (🐋 대어잡이 중 등): { where, btn, go() } 또는 null — plazaAddons.js whoRow
+const adRow = (p) => { for (const a of addons()) { const r = a.whoRow?.(p); if (r) return { ...r, ad: a.id }; } return null; };
 function whereText(p) {
   if (p.kim) return '🥖 김제빵과 대결 중';
   if (p.mob) return '📱 휴대폰';
@@ -94,13 +104,21 @@ export function renderWho() {
   const ppl = [...pz.people.values()].sort((a, b) => a.nick.localeCompare(b.nick, 'ko'));
   const row = (p) => {
     if (p.kim) return `<li><span class="who"><b>${esc(p.nick)}</b><small>${whereText(p)}</small></span></li>`;
+    const ad = adRow(p);
+    if (ad) return `<li><span class="who"><b>${esc(p.nick)}</b><small>${esc(ad.where)}</small></span>` + (ad.btn ? `<button type="button" data-ad="${esc(ad.ad)}" data-pid="${esc(p.id)}">${esc(ad.btn)}</button>` : '') + '</li>';
     const why = inviteWhy(p);
     return `<li><span class="who"><b>${esc(p.nick)}</b><small>${whereText(p)}</small></span>`
       + `<button type="button" data-go="${esc(p.id)}">🚶 가기</button>`
       + (st ? `<button type="button" class="inv" data-inv="${esc(p.id)}" ${why ? `disabled title="${esc(why)}"` : ''}>🏓 초대</button>` : '') + '</li>';
   };
   const me = `<li><span class="who"><b>${esc(myNick())} (나)</b><small>${pz.seat ? `🏓 ${pz.seat.t + 1}번 탁구대` : '광장'}</small></span></li>`;
-  const html = `<h4>👥 지금 광장에 ${ppl.length + pz.kimPpl.length + 1}명</h4><ul>${me}${ppl.map(row).join('')}${pz.kimPpl.map(row).join('')}</ul>`
+  // 🏓 경기 중인 선수 (광장 채널 밖, plaza.js playingPpl): 'vs ○○와 탁구 중' + [👀 관전하기] = 그 탁구대 누르기
+  const playRow = (p) => {
+    const vs = p.vs.length ? `vs ${p.vs.join('·')}${waGwa(p.vs.at(-1))} 탁구 중` : '탁구 중';
+    return `<li><span class="who"><b>${esc(p.nick)}</b><small>🏓 ${p.t != null ? `${p.t + 1}번 탁구대 · ` : ''}${esc(vs)}</small></span>`
+      + (p.t != null ? `<button type="button" data-watch="${p.t}">👀 관전하기</button>` : '') + '</li>';
+  };
+  const html = `<h4>👥 지금 광장에 ${ppl.length + pz.kimPpl.length + pz.playing.length + 1}명</h4><ul>${me}${ppl.map(row).join('')}${pz.playing.map(playRow).join('')}${pz.kimPpl.map(row).join('')}</ul>`
     + (st ? '' : '<p>탁구대에 서 있으면 [🏓 초대] 버튼이 생겨요</p>');
   if (html !== pz.whoHtml) el.innerHTML = html;
   pz.whoHtml = html;
@@ -116,6 +134,14 @@ $('pz-count').addEventListener('click', () => { if (pz.full) return; playUI('cli
 $('pz-who').addEventListener('click', (e) => {
   const inv = e.target.closest('[data-inv]');
   if (inv) { sendInvite(inv.dataset.inv); return; }
+  const watch = e.target.closest('[data-watch]');
+  if (watch) { playUI('click'); toggleWho(false); onTable(+watch.dataset.watch); return; }
+  const adb = e.target.closest('[data-ad]');
+  if (adb) {
+    const a = addons().find((x) => x.id === adb.dataset.ad), p = pz.people.get(adb.dataset.pid), r = p && a?.whoRow?.(p);
+    if (r?.go) { playUI('click'); toggleWho(false); r.go(); }
+    return;
+  }
   const go = e.target.closest('[data-go]');
   const p = go && pz.people.get(go.dataset.go);
   if (!p) return;

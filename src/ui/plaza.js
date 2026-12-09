@@ -83,6 +83,7 @@ const pz = {
   seat: null, rdy: false, code: makeCode(), after: null, going: false, readyAt: 0, lastAct: Date.now(), tableT: 0, panelKey: '',
   // ⑤ 내가 부른 김제빵 {t, s, at, bye} (방장일 때) · 탁구대별 마지막 '사람 구해요' 시각 · 초대 보낸/받은 시각 · 김제빵 시각을 처음 본 때
   kim: null, callT: {}, invT: new Map(), invGotT: new Map(), kimSeen: new Map(), popFor: null,
+  playing: [], playKey: '', playT: 0, nickMem: new Map(), // 👥 경기 중인 선수 (광장 채널 밖, 로비 채널 선수 명단에서) · 광장에서 본 이름 기억
 };
 const view = createPlazaView(world, { onGround: (pt) => walkTo(pt), onShop: goShop, onSpot, onTable, onSeat, onKim, onPerson });
 const povBtn = $('pz-pov');
@@ -201,6 +202,7 @@ function trackJoins(list) {
   }
   for (const [id, t] of pz.away) if (now - t > AWAY_KEEP) pz.away.delete(id);
   pz.seen = cur;
+  for (const [id, nick] of cur) { if (pz.nickMem.size > 200 && !pz.nickMem.has(id)) pz.nickMem.clear(); pz.nickMem.set(id, nick); }
 }
 // 📜 경기 결과 한 줄: '🏓 가가님이 나나님을 이겼어요 (11:7)' · 2대2 '🏓 가가·나나 팀이 다다·라라 팀을 이겼어요'
 const resLine = (w, l, s) => (w.length > 1 ? `🏓 ${w.join('·')} 팀이 ${l.join('·')} 팀을 이겼어요 (${s[0]}:${s[1]})` : `🏓 ${w[0]}님이 ${l[0]}님을 이겼어요 (${s[0]}:${s[1]})`);
@@ -660,8 +662,26 @@ document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('.pz-c
 
 $('pz-help').textContent = IS_MOBILE ? '탭: 걷기 · 끌기: 돌려 보기 · 두 손가락: 가까이/멀리' : '바닥 클릭: 걷기 · 탁구대 자리 클릭: 서기 · 오른쪽 버튼 끌기: 돌려 보기 · 휠: 가까이/멀리';
 
+// 👥 경기 중인 탁구 선수 (plaza/basics.md 5장): 'go'부터 광장 채널 밖이라, 방장이 로비 채널에 올린 선수 명단으로 센다.
+// 김제빵·나·광장 명단에 이미 있는 사람은 빼고, 한 사람은 한 번만. { id, nick, t(탁구대 번호|null), vs(상대 이름들) }
+function playingPpl() {
+  if (!pz.link) return [];
+  const out = [], have = new Set([myId, ...pz.people.keys(), ...pz.kimPpl.map((p) => p.id)]);
+  const name = (q) => (q.id === KIM_ID ? '김제빵' : q.nick || pz.nickMem.get(q.id) || '플레이어');
+  for (const r of lobbyRooms) {
+    if (!r.play || !r.pl) continue;
+    for (const p of r.pl) {
+      if (p.id === KIM_ID || have.has(p.id)) continue;
+      have.add(p.id);
+      out.push({ id: p.id, nick: name(p), t: r.pt, vs: r.pl.filter((q) => q.side !== p.side).map(name) });
+    }
+  }
+  return out.sort((a, b) => (a.t ?? 99) - (b.t ?? 99) || a.nick.localeCompare(b.nick, 'ko'));
+}
 function renderCount() {
-  $('pz-count').textContent = pz.full ? `👥 광장이 꽉 찼어요 (${PLAZA_MAX}명)` : `👥 광장 ${pz.link ? pz.people.size + pz.kimN + 1 : 1}명`;
+  pz.playing = playingPpl();
+  pz.playKey = JSON.stringify(pz.playing);
+  $('pz-count').textContent = pz.full ? `👥 광장이 꽉 찼어요 (${PLAZA_MAX}명)` : `👥 광장 ${pz.link ? pz.people.size + pz.kimN + pz.playing.length + 1 : 1}명`;
   renderWho();
 }
 
@@ -689,6 +709,8 @@ export function plazaFrame(now) {
     const k = infoKey();
     if (k !== pz.infoKey) { pz.infoKey = k; view.put(myFig()); pz.link.track(myInfo()); sendInfo(); } // 이름·꾸미기는 명단(4초에 한 번까지), 연승은 상태
   }
+  // 👥 경기 중인 선수가 바뀌었으면 '광장 N명' 다시 (로비 채널은 따로 와서 1초마다 확인)
+  if (now - pz.playT > 1) { pz.playT = now; if (JSON.stringify(playingPpl()) !== pz.playKey) renderCount(); }
   // 가끔 내 상태를 다시 (메시지를 놓친 사람이 있어도 15초 안에 맞춰짐)
   if (pz.link && performance.now() - pz.beatT > 15000) {
     pz.beatT = performance.now();
