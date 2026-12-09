@@ -11,6 +11,7 @@ import { ARMS, BF_BOAT, BF_DOCK, SEA_Y, onBfDock, BOARD, CAT_NOOK, DECK, FOUNTAI
 import { DECK_TELE_Z } from './campusProps.js';
 import { GACHA_OUT, SHOP_D } from './campusShops.js';
 import { SEASON_XMAS } from './xmas/flag.js';
+import { CAMPFIRE_BLOCKS } from './xmas/cozy.js';
 
 // 탁구대 (② 탁구대에 서서 경기, plaza.md 2장): 긴 쪽이 x. A팀(side 0) = 서쪽(x−) 끝, B팀(side 1) = 동쪽(x+) 끝.
 // 자리 4칸: 0·1 = A팀 1번·2번, 2·3 = B팀 1번·2번 (각 팀이 탁구대를 볼 때 1번이 왼쪽)
@@ -89,6 +90,7 @@ export const PLAZA = {
     { x: SPOTS.deck.x - 3, z: SPOTS.deck.z + DECK_TELE_Z(DECK.z1 - DECK.z0), r: 0.4 }, { x: SPOTS.deck.x + 3, z: SPOTS.deck.z + DECK_TELE_Z(DECK.z1 - DECK.z0), r: 0.4 },
     flat(SPOTS.deck.x - 6.15, SPOTS.deck.x - 4.25, SPOTS.deck.z + 0.05, SPOTS.deck.z + 0.75), flat(SPOTS.deck.x + 4.25, SPOTS.deck.x + 6.15, SPOTS.deck.z + 0.05, SPOTS.deck.z + 0.75),
     flat(SPOTS.deck.x - 0.85, SPOTS.deck.x + 0.85, SPOTS.deck.z - (DECK.z1 - DECK.z0) / 2 + 0.15, SPOTS.deck.z - (DECK.z1 - DECK.z0) / 2 + 0.45),
+    ...(SEASON_XMAS ? CAMPFIRE_BLOCKS : []),
   ],
   // 카메라가 못 들어가는 곳 (가게·건물·본관 기둥·유리 막대). 가게는 따로 더함
   camBlocks: [

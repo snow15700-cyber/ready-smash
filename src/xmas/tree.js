@@ -431,12 +431,90 @@ export function buildXmasTree(anim) {
     }
   }
 
-  // 애니메이션: 꼭대기 별 천천히 회전·반짝임 + 새 소원 오너먼트 통통 강조
+  // 11) 정각 시계탑 연동 미니 폭죽 (트리 꼭대기 별에서 5초간 황금 별가루 분수 — 평소엔 visible=false 부하 0%)
+  const N_FW = 72;
+  const fwPos = new Float32Array(N_FW * 3);
+  const fwCol = new Float32Array(N_FW * 3);
+  const fwVel = new Float32Array(N_FW * 3);
+  const fwDelay = new Float32Array(N_FW);
+  const fwPalette = [0xffe7a0, 0xE5D0AC, 0xffc44d, 0xff8a65, 0xffffff];
+  const fwGeo = new THREE.BufferGeometry();
+  fwGeo.setAttribute('position', new THREE.BufferAttribute(fwPos, 3));
+  fwGeo.setAttribute('color', new THREE.BufferAttribute(fwCol, 3));
+  const fwMat = new THREE.PointsMaterial({
+    size: 0.42,
+    sizeAttenuation: true,
+    map: softTex(),
+    vertexColors: true,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+  });
+  const fwPts = new THREE.Points(fwGeo, fwMat);
+  fwPts.visible = false;
+  fwPts.frustumCulled = false;
+  fwPts.renderOrder = 4;
+  fwPts.userData.noFocus = true;
+  fwPts.userData.noCast = true;
+  fwPts.userData.noBake = true;
+  root.add(fwPts);
+
+  let fwState = null; // { t0, dur }
+  function burstFirework(dur = 5.0) {
+    const waves = 3;
+    const perWave = Math.floor(N_FW / waves);
+    for (let i = 0; i < N_FW; i++) {
+      const wave = Math.min(waves - 1, Math.floor(i / perWave));
+      const a = Math.random() * Math.PI * 2;
+      const elev = 0.25 + Math.random() * 1.15;
+      const spd = 2.0 + Math.random() * 2.8;
+      fwVel[i * 3] = Math.cos(a) * Math.cos(elev) * spd;
+      fwVel[i * 3 + 1] = Math.sin(elev) * spd + 1.8;
+      fwVel[i * 3 + 2] = Math.sin(a) * Math.cos(elev) * spd;
+      fwDelay[i] = wave * (dur / 3.2) + Math.random() * 0.14;
+      tmpC.setHex(fwPalette[i % fwPalette.length]);
+      fwCol[i * 3] = tmpC.r;
+      fwCol[i * 3 + 1] = tmpC.g;
+      fwCol[i * 3 + 2] = tmpC.b;
+    }
+    fwGeo.attributes.color.needsUpdate = true;
+    fwPts.visible = true;
+    fwState = { t0: performance.now() / 1000, dur };
+  }
+
+  // 애니메이션: 꼭대기 별 천천히 회전·반짝임 + 새 소원 오너먼트 통통 강조 + 정각 폭죽
   anim?.push((t) => {
     star.rotation.y = t * 0.55;
-    const s = 1 + Math.sin(t * 2.2) * 0.055;
+    const fwBoost = fwState ? 0.22 : 0;
+    const s = 1 + Math.sin(t * 2.2) * 0.055 + fwBoost * Math.abs(Math.sin(t * 9));
     star.scale.setScalar(s);
-    starGlow.scale.setScalar(2.9 + Math.sin(t * 2.2) * 0.4);
+    starGlow.scale.setScalar(2.9 + Math.sin(t * 2.2) * 0.4 + fwBoost * 4.5);
+    if (fwState) {
+      const e = performance.now() / 1000 - fwState.t0;
+      if (e >= fwState.dur) {
+        fwPts.visible = false;
+        fwState = null;
+      } else {
+        const life = 1.65;
+        let maxA = 0;
+        for (let i = 0; i < N_FW; i++) {
+          const dt = e - fwDelay[i];
+          if (dt < 0 || dt > life) {
+            fwPos[i * 3 + 1] = -999;
+            continue;
+          }
+          const k = dt / life;
+          maxA = Math.max(maxA, 1 - k);
+          fwPos[i * 3] = fwVel[i * 3] * dt;
+          fwPos[i * 3 + 1] = 10.65 + fwVel[i * 3 + 1] * dt - 2.9 * dt * dt;
+          fwPos[i * 3 + 2] = fwVel[i * 3 + 2] * dt;
+        }
+        fwMat.opacity = Math.min(1, maxA * 1.15);
+        fwGeo.attributes.position.needsUpdate = true;
+      }
+    }
     if (pulse) {
       const dt = performance.now() / 1000 - pulse.t0;
       const im = ornPools[pulse.type];
@@ -459,6 +537,7 @@ export function buildXmasTree(anim) {
   return {
     group: root,
     setWishes,
+    burstFirework,
     getWishCount: () => wishCount,
   };
 }

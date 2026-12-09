@@ -891,3 +891,87 @@ html.xmas-theme.lite-glass #xmas-wish-pop .xw-card {
     padding: 14px;
   }
 }
+
+/* ── 3단계: ❄️ 눈싸움 버튼 · 🎵 캐럴 오르골 토글 ── */
+html.xmas-theme .pz-chat-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+html.xmas-theme button.pz-xmas-snow {
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--x-cream-line);
+  background: linear-gradient(180deg, var(--x-green), var(--x-deep));
+  color: #fff;
+  font: 700 14px/1 'Pretendard Variable', system-ui, sans-serif;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  box-shadow: 0 6px 16px rgba(20, 46, 27, .38), inset 0 1px 0 rgba(229, 208, 172, .35);
+  transition: transform .12s, background .15s, opacity .15s;
+}
+html.xmas-theme button.pz-xmas-snow:hover {
+  background: linear-gradient(180deg, var(--x-green-hi), var(--x-deep));
+  transform: translateY(-1px);
+}
+html.xmas-theme button.pz-xmas-snow.on {
+  background: linear-gradient(180deg, var(--x-red), var(--x-burg));
+  border-color: var(--x-cream);
+  box-shadow: 0 0 0 2px rgba(229, 208, 172, .45), 0 8px 20px rgba(109, 35, 35, .5);
+}
+html.xmas-theme button.pz-xmas-snow.cooling {
+  opacity: .72;
+}
+html.xmas-snow-aim canvas {
+  cursor: crosshair !important;
+}
+
+/* 광장 상단 🎵 캐럴 오르골 알약 */
+html.xmas-theme .pz-top button.pz-xmas-carol {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+html.xmas-theme .pz-top button.pz-xmas-carol.near {
+  background: linear-gradient(180deg, var(--x-green), var(--x-deep));
+  border-color: var(--x-cream);
+  color: var(--x-cream);
+  box-shadow: 0 0 10px rgba(229, 208, 172, .35);
+}
+html.xmas-theme .pz-top button.pz-xmas-carol.off {
+  opacity: .62;
+}
+@media (max-width: 720px) {
+  html.xmas-theme .pz-top button.pz-xmas-carol .t { display: none; }
+}
+
+/* 트리 소원 창 헤더 오르골 토글 */
+#xmas-wish-pop .xw-head-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+#xmas-wish-pop .xw-carol {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--x-cream-line-s);
+  background: rgba(71, 102, 59, .38);
+  color: var(--x-cream);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+#xmas-wish-pop .xw-carol.on {
+  background: linear-gradient(180deg, var(--x-green), var(--x-deep));
+  border-color: var(--x-cream-line);
+  color: #fff;
+}
+#xmas-wish-pop .xw-carol:hover {
+  border-color: var(--x-cream);
+}
+
