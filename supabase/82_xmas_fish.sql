@@ -8,6 +8,10 @@
 --  · 4-5 ④ 안전장치: '도감 완성'(fish_all)·'바다 지킴이'(junk_all) 업적은 cond = 'xmas'를 제외하고 셈
 --    (연말 이후 가입자도 영구적으로 깰 수 있게).
 
+-- 0. 물고기 표 cond 검사에 'xmas' 허락 (28_fishing.sql은 break·night·rain만 허락)
+alter table public.pingpong_fish drop constraint if exists pingpong_fish_cond_check;
+alter table public.pingpong_fish add constraint pingpong_fish_cond_check check (cond in ('break', 'night', 'rain', 'xmas'));
+
 -- 1. 연말 한정 물고기 6종 + 잡동사니 2종 등록
 insert into public.pingpong_fish(id, kind, grade, cond, base_cm, genre) values
   ('xm_smelt',   'fish', 'common', 'xmas',  75, 'ballad'),

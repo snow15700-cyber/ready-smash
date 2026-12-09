@@ -1162,6 +1162,38 @@ export function localServer(fn, a) {
         out = { status: 'ok', wish_id: row.id, liked, likes: arr.length };
       }
     }
+  } else if (fn === 'pingpong_xmas_gift_status' || fn === 'pingpong_xmas_gift_open' || fn === 'local_xmas_skip_day') {
+    // 🎄 6단계 매일 선물 상자 (supabase/84_xmas_advent.sql와 같은 규칙). 로컬은 advent_on 늘 켬.
+    // 하루 1번 · N번째 = N×100코인 · 10번까지 · 5·10번째 특별 보상은 db.xmasAdventReward[5|10] (기본 없음, 'sleigh' = 눈썰매)
+    const ad = (db.xmasAdvent ||= { shift: 0, rows: {} });
+    const today = koreaDay(nowMs() + (ad.shift || 0) * 86400e3);
+    const p = a.p_token ? me() : null;
+    const rows = p ? (ad.rows[p.id] ||= []) : [];
+    if (fn === 'local_xmas_skip_day') { ad.shift = (ad.shift || 0) + 1; out = { status: 'ok', today: koreaDay(nowMs() + ad.shift * 86400e3) }; }
+    else if (fn === 'pingpong_xmas_gift_status') {
+      out = { status: 'ok', on: true, count: rows.length, opened_today: rows.some((r) => r.day === today), days: rows, max: 10, today };
+    } else if (!p) out = { status: 'no_session' };
+    else if (rows.some((r) => r.day === today)) out = { status: 'already' };
+    else if (rows.length >= 10) out = { status: 'done' };
+    else {
+      const n = rows.length + 1, coins = n * 100;
+      let special = null, owned = false;
+      const cfg = (n === 5 || n === 10) ? (db.xmasAdventReward || {})[n] : null;
+      if (cfg === 'sleigh') {
+        special = 'sleigh';
+        const sv = (p.cm ||= { cars: ['roadster'], pets: ['corgi'], pet: 'corgi', names: {}, time: {}, st: { jumps: 0, slows: 0, quotes: 0, ee: 0, mclear: false }, pulls: 0 });
+        owned = sv.cars.includes('sleigh');
+        if (!owned) sv.cars.push('sleigh');
+      } else if (cfg) {
+        special = cfg;
+        p.owned ||= [];
+        owned = p.owned.includes(cfg);
+        if (!owned) p.owned.push(cfg);
+      }
+      rows.push({ n, day: today, coins, special });
+      p.coins = (p.coins || 0) + coins;
+      out = { status: 'ok', n, coins, special, already_owned: owned, player: pj(p) };
+    }
   } else if (fn === 'pingpong_logout') {
     delete db.sessions[a.p_token];
     out = { status: 'ok' };

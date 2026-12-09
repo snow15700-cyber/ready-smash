@@ -1,0 +1,338 @@
+// 🎁 트리 아래 매일 선물 상자 (출석) — docs/dev/xmas.md 6단계
+// - 트리 정면(남쪽, 처음 들어오는 쪽) 바닥에 큰 선물 상자 1개. 오늘 아직 안 열었으면 통통 튀고 금빛이 은은하게.
+// - 누르면 상자 앞까지 걸어가서 유리 창: 오늘 열기 + 출석 도장판(1~10칸, 5·10번째는 특별 칸).
+// - 규칙(서버 84_xmas_advent.sql · localServer.js): 한국 날짜 하루 1번 · N번째 = N×100코인 · 10번까지.
+//   5·10번째 특별 보상과 이미 가졌을 때 대신 줄 것은 '나중에 정함'(12/9 사용자) → 창에는 '특별 선물 · 곧 공개'.
+// - SEASON_XMAS=false면 아무것도 등록하지 않음 (DOM·네트워크·3D 0).
+import * as THREE from 'three';
+import { SEASON_XMAS } from './flag.js';
+import { canvasTex } from '../arena-kit.js';
+import { account, xmasGiftOpen, xmasGiftSkipDay, xmasGiftStatus } from '../account.js';
+import { playUI } from '../audio.js';
+import { FOUNTAIN } from '../campusLayout.js';
+import { watchIcons } from '../emojiIcons.js';
+import { hud } from '../ui/hud.js';
+import { renderMe } from '../ui/login.js';
+import { registerAddon, plazaApi } from '../ui/plazaAddons.js';
+import { IS_MOBILE, world } from '../ui/state.js';
+
+const MAX = 10;
+const SPECIAL = [5, 10];
+const coinOf = (n) => n * 100;
+// 상자 자리: 트리 중심에서 남쪽(+z, 광장 입구 쪽)으로 3.45m — 트리 충돌 원(4.05m) 안이라 따로 막을 필요 없음
+const BOX_R = 3.45;
+const BOX = { x: FOUNTAIN[0], z: FOUNTAIN[1] + BOX_R };
+const STAND = [BOX.x - 1.7, BOX.z + 1.1]; // 상자 왼쪽 앞 (캐릭터가 상자를 가리지 않게)
+
+// 연말 포춘쿠키 (열 때 하나)
+const FORTUNES = [
+  '올해 제일 잘한 일은 여기까지 온 거예요. 수고했어요!',
+  '오늘은 스매시가 잘 들어가는 날! 탁구대로 가 보세요.',
+  '따뜻한 핫초코 한 잔 같은 하루가 될 거예요.',
+  '누군가 당신 덕분에 웃고 있어요. 진짜로요.',
+  '내년에는 랠리처럼 좋은 일이 길게 이어질 거예요.',
+  '오늘 낚시를 하면 뜻밖의 손님이 올지도…?',
+  '쉬는 시간은 짧아도 추억은 길어요.',
+  '산타가 착한 아이 명단에 이름을 적었대요.',
+  '눈싸움에서 이기는 비결: 먼저 던지기!',
+  '작은 출석이 모여 큰 선물이 됩니다.',
+  '오늘 처음 인사하는 사람이 좋은 친구가 될 거예요.',
+  '힘든 날엔 트리 불빛을 잠깐 보고 가요.',
+  '공이 네트에 걸려도 넘어갈 때가 있어요. 오늘이 그날!',
+  '당신의 소원, 트리 꼭대기 별이 듣고 있어요.',
+  '내일 상자는 오늘보다 100코인 더 무거워요.',
+];
+
+let status = null; // 서버 상태 { on, count, opened_today, days, max }
+let loading = false;
+let lastLoad = 0;
+let loadedFor = null; // 누구 기준으로 불렀는지 (로그인 바뀌면 다시)
+let opening = false;
+let justOpened = null; // 방금 연 결과 { n, coins, special, fortune }
+let modal = null;
+let isOpen = false;
+
+// ───── 3D 상자 ─────
+let box3d = null; // { group, body, lid, halo, badge, hit: Box3, lidOpen: 0~1, pop: 0 }
+
+let SOFT = null;
+const softTex = () => (SOFT ||= canvasTex(64, 64, (g) => {
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,236,170,1)');
+  gr.addColorStop(0.35, 'rgba(255,210,110,.55)');
+  gr.addColorStop(1, 'rgba(255,200,90,0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 64, 64);
+}));
+let BADGE = null;
+const badgeTex = () => (BADGE ||= canvasTex(128, 128, (g) => {
+  // 크림색 동그라미 + 빨간 선물 그림 (이모지 글꼴에 기대지 않음)
+  g.fillStyle = '#E5D0AC';
+  g.beginPath(); g.arc(64, 60, 50, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.moveTo(52, 104); g.lineTo(76, 104); g.lineTo(64, 122); g.closePath(); g.fill();
+  g.lineWidth = 5; g.strokeStyle = '#6D2323';
+  g.beginPath(); g.arc(64, 60, 50, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = '#A31D1D'; g.fillRect(38, 52, 52, 34); // 상자
+  g.fillStyle = '#B82626'; g.fillRect(34, 42, 60, 13); // 뚜껑
+  g.fillStyle = '#47663B'; g.fillRect(59, 42, 10, 44); // 세로 리본
+  g.beginPath(); g.ellipse(54, 36, 10, 7, -0.5, 0, Math.PI * 2); g.ellipse(74, 36, 10, 7, 0.5, 0, Math.PI * 2); g.fill(); // 매듭
+}));
+
+function buildBox() {
+  const tree = world.plaza?.xmasTree;
+  if (!tree?.group) return null;
+  const g = new THREE.Group();
+  g.position.set(0, 0, BOX_R); // 트리 그룹 안쪽 좌표 (트리 그룹 = FOUNTAIN 위치, 돌림 없음)
+  g.rotation.y = 0.12;
+  const W = 1.05, H = 0.78, LID = 0.2;
+  const red = new THREE.MeshLambertMaterial({ color: 0xA31D1D });
+  const lidM = new THREE.MeshLambertMaterial({ color: 0xB82626 });
+  const rib = new THREE.MeshLambertMaterial({ color: 0xE5D0AC, emissive: 0x7a5f2e, emissiveIntensity: 0.25 });
+  const body = new THREE.Group();
+  const b = new THREE.Mesh(new THREE.BoxGeometry(W, H, W), red);
+  b.position.y = H / 2;
+  const r1 = new THREE.Mesh(new THREE.BoxGeometry(W * 1.01, H * 1.005, 0.16), rib); r1.position.y = H / 2;
+  const r2 = new THREE.Mesh(new THREE.BoxGeometry(0.16, H * 1.005, W * 1.01), rib); r2.position.y = H / 2;
+  body.add(b, r1, r2);
+  // 뚜껑: 뒤쪽 모서리를 축으로 열림
+  const lid = new THREE.Group();
+  lid.position.set(0, H, -W / 2 - 0.03);
+  const lidIn = new THREE.Group();
+  lidIn.position.z = W / 2 + 0.03;
+  const lb = new THREE.Mesh(new THREE.BoxGeometry(W + 0.1, LID, W + 0.1), lidM); lb.position.y = LID / 2;
+  const l1 = new THREE.Mesh(new THREE.BoxGeometry(W + 0.11, LID * 1.02, 0.16), rib); l1.position.y = LID / 2;
+  const l2 = new THREE.Mesh(new THREE.BoxGeometry(0.16, LID * 1.02, W + 0.11), rib); l2.position.y = LID / 2;
+  // 리본 매듭 (고리 2개)
+  const loopG = new THREE.TorusGeometry(0.17, 0.055, 6, 12);
+  const k1 = new THREE.Mesh(loopG, rib); k1.position.set(-0.15, LID + 0.13, 0); k1.rotation.set(0, Math.PI / 2, 0.55);
+  const k2 = new THREE.Mesh(loopG, rib); k2.position.set(0.15, LID + 0.13, 0); k2.rotation.set(0, Math.PI / 2, -0.55);
+  lidIn.add(lb, l1, l2, k1, k2);
+  lid.add(lidIn);
+  body.add(lid);
+  g.add(body);
+  // 금빛 은은한 빛 (안 열었을 때만)
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.55 }));
+  halo.scale.set(2.6, 2.0, 1);
+  halo.position.y = 0.55;
+  // 머리 위 선물 표시
+  const badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTex(), transparent: true, depthWrite: false }));
+  badge.scale.set(0.75, 0.75, 1);
+  badge.position.y = 1.85;
+  g.add(halo, badge);
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.userData.noCast = true; o.userData.noBake = true; } });
+  tree.group.add(g);
+  const hit = new THREE.Box3(
+    new THREE.Vector3(BOX.x - 0.8, 0, BOX.z - 0.8),
+    new THREE.Vector3(BOX.x + 0.8, 2.3, BOX.z + 0.8),
+  );
+  return { group: g, body, lid, halo, badge, hit, lidOpen: 0, pop: 0 };
+}
+
+const ready = () => !!status?.on && account.loggedIn && !status.opened_today && (status.count || 0) < MAX;
+
+const hitP = new THREE.Vector3();
+let pickerAdded = false;
+function addPicker() {
+  if (pickerAdded || !plazaApi.view?.addPicker || !box3d) return;
+  pickerAdded = true;
+  plazaApi.view.addPicker((ray) => {
+    if (!box3d?.group.visible) return null;
+    if (!ray.intersectBox(box3d.hit, hitP)) return null;
+    return { d: hitP.distanceTo(ray.origin), click: onBoxClick };
+  });
+}
+
+function frame3d(dt, t) {
+  if (!box3d) return;
+  const want = ready();
+  // 뚜껑: 오늘 열었으면 열린 채로, 아니면 닫힘
+  const target = status?.opened_today ? 1 : 0;
+  box3d.lidOpen += (target - box3d.lidOpen) * Math.min(1, dt * 5);
+  box3d.pop = Math.max(0, box3d.pop - dt * 1.6);
+  const popUp = Math.sin(Math.min(1, box3d.pop) * Math.PI) * 0.35;
+  box3d.lid.rotation.x = -box3d.lidOpen * 1.95 - popUp;
+  // 통통 튀기 (안 열었을 때)
+  const bounce = want ? Math.abs(Math.sin(t * 3.2)) * 0.16 : 0;
+  box3d.body.position.y = bounce;
+  box3d.body.scale.set(1 + (want ? (0.16 - bounce) * 0.12 : 0), 1 - (want ? (0.16 - bounce) * 0.1 : 0), 1 + (want ? (0.16 - bounce) * 0.12 : 0));
+  box3d.halo.visible = want || box3d.pop > 0;
+  box3d.halo.material.opacity = want ? 0.42 + Math.sin(t * 2.4) * 0.14 : box3d.pop * 0.8;
+  box3d.badge.visible = want;
+  box3d.badge.position.y = 1.85 + Math.sin(t * 2.2) * 0.08;
+}
+
+// ───── 서버 ─────
+async function load(force = false) {
+  if (loading) return;
+  if (!force && performance.now() - lastLoad < 60e3 && loadedFor === (account.loggedIn ? account.nick : '')) return;
+  loading = true;
+  try {
+    const r = await xmasGiftStatus();
+    if (r) {
+      status = r;
+      loadedFor = account.loggedIn ? account.nick : '';
+      lastLoad = performance.now();
+      if (isOpen) render();
+    }
+  } finally {
+    loading = false;
+  }
+}
+
+async function openGift() {
+  if (opening) return;
+  if (!account.loggedIn) { hud.toast('🔒 로그인하면 매일 선물 상자를 열 수 있어요!', 2400); return; }
+  opening = true;
+  render();
+  try {
+    const r = await xmasGiftOpen();
+    if (r.status === 'ok') {
+      const fortune = FORTUNES[Math.floor(Math.random() * FORTUNES.length)];
+      justOpened = { n: r.n, coins: r.coins, special: r.special, owned: !!r.already_owned, fortune };
+      playUI(SPECIAL.includes(r.n) ? 'legend' : 'coin');
+      if (box3d) box3d.pop = 1;
+      renderMe(); // 오른쪽 위 코인
+      await load(true);
+    } else if (r.status === 'already') { hud.toast('🎁 오늘 선물은 이미 열었어요. 내일 또 만나요!', 2200); await load(true); }
+    else if (r.status === 'done') { hud.toast('🎉 10번 출석을 모두 마쳤어요!', 2200); await load(true); }
+    else if (r.status === 'closed') hud.toast('🎁 선물 상자는 아직 준비 중이에요', 2200);
+    else if (r.status === 'no_session') hud.toast('🔒 다시 로그인해 주세요', 2200);
+    else hud.toast('선물 상자를 여는 중 문제가 생겼어요. 잠시 뒤 다시 눌러 주세요', 2400);
+  } finally {
+    opening = false;
+    render();
+  }
+}
+
+// ───── 창 ─────
+function ensureModal() {
+  if (modal) return modal;
+  modal = document.createElement('div');
+  modal.id = 'xmas-gift-pop';
+  modal.className = 'xa-backdrop hidden';
+  modal.innerHTML = '<div class="xa-card" role="dialog" aria-label="매일 선물 상자"></div>';
+  modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+  document.body.appendChild(modal);
+  watchIcons(modal);
+  return modal;
+}
+
+function openModal() {
+  ensureModal();
+  isOpen = true;
+  justOpened = null;
+  // 상자가 왼쪽 아래, 창이 오른쪽에 오도록
+  const shift = IS_MOBILE ? 0 : 1.6;
+  plazaApi.view?.setInput(false);
+  plazaApi.view?.setFocus({
+    pos: [BOX.x - shift * 0.4, 3.1, BOX.z + 6.2],
+    look: [BOX.x + shift, 1.0, BOX.z],
+    rate: 4.5,
+    dur: 0.45,
+  });
+  modal.classList.remove('hidden');
+  render();
+  load(true);
+}
+
+function closeModal() {
+  if (!isOpen) return;
+  isOpen = false;
+  modal?.classList.add('hidden');
+  plazaApi.view?.setFocus(null);
+  plazaApi.view?.setInput(true);
+}
+
+const mmdd = (d) => { const s = String(d || ''); return s.length >= 10 ? `${+s.slice(5, 7)}/${+s.slice(8, 10)}` : ''; };
+
+function render() {
+  if (!modal || !isOpen) return;
+  const card = modal.querySelector('.xa-card');
+  const st = status;
+  const count = st?.count || 0;
+  const days = new Map((st?.days || []).map((d) => [d.n, d]));
+  const nextN = Math.min(MAX, count + 1);
+
+  const cells = Array.from({ length: MAX }, (_, i) => {
+    const n = i + 1, d = days.get(n), sp = SPECIAL.includes(n);
+    const isNext = !d && n === nextN && ready();
+    const cls = ['xa-cell', d ? 'done' : '', sp ? 'sp' : '', isNext ? 'next' : '', justOpened?.n === n ? 'fresh' : ''].filter(Boolean).join(' ');
+    return `<div class="${cls}">
+      <div class="xa-n">${n}번째</div>
+      <div class="xa-c">${coinOf(n).toLocaleString()}</div>
+      ${sp ? '<div class="xa-sp">+ 특별 선물</div>' : ''}
+      ${d ? `<div class="xa-stamp"><span data-emoji>🎄</span><b>${mmdd(d.day)}</b></div>` : ''}
+    </div>`;
+  }).join('');
+
+  let main;
+  if (justOpened) {
+    const sp = SPECIAL.includes(justOpened.n);
+    main = `<div class="xa-result">
+      <div class="xa-got">+${justOpened.coins.toLocaleString()} <span>코인</span></div>
+      <div class="xa-sub">${justOpened.n}번째 출석 도장 쾅!${sp ? ' · 특별 칸 달성' : ''}</div>
+      ${sp && !justOpened.special ? '<div class="xa-note">특별 선물은 곧 공개돼요. 받은 기록은 남아 있어요!</div>' : ''}
+      <div class="xa-fortune"><span class="xa-cookie" data-emoji>🥠</span><span>${justOpened.fortune}</span></div>
+    </div>`;
+  } else if (!st) {
+    main = '<div class="xa-msg">불러오는 중…</div>';
+  } else if (!account.loggedIn) {
+    main = '<div class="xa-msg">🔒 로그인하면 매일 선물 상자를 열 수 있어요</div>';
+  } else if (!st.on) {
+    main = '<div class="xa-msg">선물 상자는 아직 준비 중이에요. 조금만 기다려 주세요!</div>';
+  } else if (count >= MAX) {
+    main = '<div class="xa-msg">10번 출석을 모두 마쳤어요. 메리 크리스마스!</div>';
+  } else if (st.opened_today) {
+    main = `<div class="xa-msg">오늘 선물은 받았어요. 내일은 <b>${coinOf(nextN).toLocaleString()}코인</b> 상자가 기다려요!</div>`;
+  } else {
+    main = `<button type="button" class="xa-open"${opening ? ' disabled' : ''}>🎁 ${opening ? '여는 중…' : `오늘의 선물 열기 · ${coinOf(nextN).toLocaleString()}코인`}</button>`;
+  }
+
+  card.innerHTML = `
+    <div class="xa-head">
+      <div class="xa-title"><span data-emoji>🎁</span> 매일 선물 상자 <span class="xa-badge">${count} / ${MAX}</span></div>
+      <button type="button" class="xa-close" aria-label="닫기" data-emoji>✕</button>
+    </div>
+    <div class="xa-desc">하루 한 번 열 수 있어요. 열 때마다 100코인씩 더 커지고, 5번째·10번째에는 특별 선물도 있어요.</div>
+    <div class="xa-main">${main}</div>
+    <div class="xa-board">${cells}</div>`;
+
+  card.querySelector('.xa-close')?.addEventListener('click', () => { playUI('click'); closeModal(); });
+  card.querySelector('.xa-open')?.addEventListener('click', () => openGift());
+}
+
+function onBoxClick() {
+  plazaApi.walkNear(STAND, openModal);
+}
+
+if (SEASON_XMAS) {
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen) closeModal(); });
+
+  let lastT = 0;
+  registerAddon({
+    id: 'xmas_advent',
+    frame() {
+      if (!box3d && world.plaza?.xmasTree) box3d = buildBox();
+      addPicker();
+      const t = performance.now() / 1000;
+      const dt = Math.min(0.1, lastT ? t - lastT : 0.016);
+      lastT = t;
+      if (box3d) {
+        box3d.group.visible = true;
+        frame3d(dt, t);
+      }
+      if (loadedFor !== (account.loggedIn ? account.nick : '') || performance.now() - lastLoad > 5 * 60e3) load();
+    },
+    hidden() {
+      if (isOpen) closeModal();
+    },
+  });
+}
+
+export const xmasAdventDebug = SEASON_XMAS ? {
+  open: openModal,
+  close: closeModal,
+  reload: () => load(true),
+  skipDay: async () => { const r = await xmasGiftSkipDay(); await load(true); return r; },
+  get status() { return status; },
+} : null;

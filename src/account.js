@@ -594,6 +594,24 @@ export async function xmasWishSave(text, ornament = 'ball', anonymous = false) {
   }
   return r;
 }
+/* ───────── 🎁 연말 트리 아래 매일 선물 상자 (supabase/84_xmas_advent.sql, docs/dev/xmas.md 6단계) ───────── */
+// 상태 → { on, count, opened_today, days: [{ n, day, coins, special }], max } · 실패하면 null
+export async function xmasGiftStatus() {
+  const r = await call('pingpong_xmas_gift_status', { p_token: account.loggedIn ? token() : null });
+  return r && r.status === 'ok' ? r : null;
+}
+// 열기 → { status: ok | already | done | closed | no_session | guest | error, n, coins, special, already_owned }
+export async function xmasGiftOpen() {
+  if (!account.loggedIn) return { status: 'guest' };
+  const r = await call('pingpong_xmas_gift_open', { p_token: token() });
+  if (r.status === 'ok') {
+    if (r.player) account.player = { ...EMPTY_STATS, ...r.player };
+    if (r.special && r.special !== 'sleigh' && account.shop?.owned && !account.shop.owned.includes(r.special)) account.shop.owned.push(r.special);
+  }
+  return r;
+}
+// 로컬 가짜 서버에서만: 하루 넘기기 (시험용)
+export const xmasGiftSkipDay = () => (ONLINE ? null : call('local_xmas_skip_day', {}));
 // 소원 공감(❤️) 토글 (로그인 필요) → { status: ok | not_found | no_session | error, wish_id, liked, likes }
 export async function xmasWishLike(wishId) {
   if (!account.loggedIn) return { status: 'guest' };
