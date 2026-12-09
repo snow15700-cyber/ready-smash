@@ -7,7 +7,7 @@
 ## 실행할 것
 - `supabase/79_xmas_wishes.sql` — 🎄 연말 2단계: 광장 크리스마스 트리 소원 달기·보기·공감 (표 `pingpong_xmas_wishes` · `pingpong_xmas_wish_likes` · `pingpong_xmas_config`, 함수 3개)
 - **`supabase/80_rank_all_catches.sql`** — 🏆 명예의 전당 🐟 월척·🐋 대어를 한 사람 여러 칸 · 위 100칸 · 내 가장 높은 순위 (12/8). **test 화면의 랭킹 월척·대어 탭은 이걸 실행해야 보여요**(옛 함수는 그대로라 main은 영향 없음).
-- `supabase/81_xmas_gacha.sql` — 🎄 연말 4단계(1조각): 크리스마스 전용 뽑기 통(`pool = 'xmas'`, 천장 25회 `pity_xmas`, 무료 뽑기 사용 가능) + 악세사리(`acc`) 첫 3종 등록(기본 `on_sale = false`, 오픈/시험 시 파일 맨 아래 한 줄로 열기).
+- `supabase/81_xmas_gacha.sql` — 🎄 연말 4단계: 크리스마스 전용 뽑기 통(`pool = 'xmas'`, 천장 25회 `pity_xmas`, 무료 뽑기 사용 가능) + 한정 아이템 등록(현재 악세사리 3 · 얼굴 1 · 머리 5종, 기본 `on_sale = false`, 오픈/시험 시 파일 맨 아래 한 줄로 열기).
 
 ## 참고 SQL (운영용)
 - **다 같이 목표 1주차 보상 허락**:

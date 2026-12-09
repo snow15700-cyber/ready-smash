@@ -83,11 +83,20 @@ end $$;
 revoke all on function public.pingpong_gacha(text, text, int) from public;
 grant execute on function public.pingpong_gacha(text, text, int) to anon, authenticated;
 
--- 5. 크리스마스 악세사리 첫 3종 등록 (on_sale = false, 다시 실행해도 기존 on_sale 유지)
+-- 5. 크리스마스 한정 아이템 등록 (on_sale = false, 다시 실행해도 기존 on_sale 유지)
 insert into public.pingpong_items(id, pool, cat, grade, on_sale) values
-  ('acc_xmas_nose',  'xmas', 'acc', 'common', false),
-  ('acc_xmas_holly', 'xmas', 'acc', 'common', false),
-  ('acc_xmas_beard', 'xmas', 'acc', 'rare',   false)
+  -- 악세사리 3종
+  ('acc_xmas_nose',     'xmas', 'acc',  'common', false),
+  ('acc_xmas_holly',    'xmas', 'acc',  'common', false),
+  ('acc_xmas_beard',    'xmas', 'acc',  'rare',   false),
+  -- 얼굴 1종
+  ('face_xmas_snowman', 'xmas', 'face', 'rare',   false),
+  -- 머리 5종
+  ('head_xmas_santa',   'xmas', 'head', 'common', false),
+  ('head_xmas_muff',    'xmas', 'head', 'common', false),
+  ('head_xmas_antler',  'xmas', 'head', 'rare',   false),
+  ('head_xmas_treecone','xmas', 'head', 'rare',   false),
+  ('head_xmas_crown',   'xmas', 'head', 'legend', false)
 on conflict (id) do update set pool = excluded.pool, cat = excluded.cat, grade = excluded.grade;
 
 -- ───────── 운영자용 (오픈 날 / 종료 날) ─────────

@@ -300,6 +300,19 @@ const FACES = {
       g.beginPath(); g.moveTo(224, 316); g.quadraticCurveTo(256, 306, 288, 316); stroke(g, 9);
     },
   },
+  // 🎄 02-03 볼 빨간 눈사람: 동글 점 눈 + 따뜻한 분홍 홍조 + 석탄 점 5개 웃는 입 (3D 당근 코는 makeFace에서 추가)
+  xmas_snowman: {
+    frames: 2, anim: 'blink',
+    draw(g, f) {
+      blush(g, 0.72);
+      if (f === 0) for (const e of [EL, ER]) circle(g, e[0], e[1], 18, INK);
+      else for (const e of [EL, ER]) shut(g, e, 24);
+      // 석탄 점 5개 곡선 입
+      for (const [dx, dy] of [[-58, -10], [-30, 4], [0, 10], [30, 4], [58, -10]]) {
+        circle(g, 256 + dx, 308 + dy, 10, INK);
+      }
+    },
+  },
 };
 
 export const FACE_LIST = [
@@ -319,7 +332,9 @@ export const FACE_LIST = [
   ['mood', '표정 바뀌는 얼굴', 'legend'],
   ['laser', '레이저 눈', 'legend'],
   ['fire', '불타는 눈', 'legend'],
-].map(([id, name, grade]) => ({ id, name, grade }));
+  // 🎄 크리스마스 한정 1종
+  ['xmas_snowman', '볼 빨간 눈사람', 'rare', 'xmas'],
+].map(([id, name, grade, pool]) => ({ id, name, grade, ...(pool ? { pool } : {}) }));
 
 // 그림 좌표(px, py) → 얼굴 조각 위 3D 자리 (머리 중심 기준)
 function at(px, py, r = R) {
@@ -426,6 +441,15 @@ export function makeFace(id) {
       else if (kind === 'end' || kind === 'miss') target = 0.4;
       else if (kind === 'smash' || kind === 'perfect') size = Math.max(size, target + 0.6);
     };
+  } else if (id === 'xmas_snowman') {
+    const carrot = new THREE.Mesh(
+      new THREE.ConeGeometry(0.022, 0.068, 6),
+      new THREE.MeshLambertMaterial({ color: '#f28c28', flatShading: true }),
+    );
+    carrot.rotation.x = -Math.PI / 2;
+    carrot.position.set(0, -0.02, -0.186);
+    carrot.castShadow = true;
+    group.add(carrot);
   }
   return { group, update, react };
 }
