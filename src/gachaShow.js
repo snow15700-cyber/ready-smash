@@ -10,7 +10,7 @@ import { watchIcons } from './emojiIcons.js';
 import * as THREE from 'three';
 import { easeOut as ease } from './util.js';
 import './gachaShow.css';
-import { GRADES, makePaddle, swatch, outfitImage, headImage, faceImage, ballImage, tableImage } from './items.js';
+import { GRADES, makePaddle, swatch, outfitImage, headImage, faceImage, accImage, ballImage, tableImage } from './items.js';
 import * as A from './audio.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -74,7 +74,7 @@ function imgOf(it) {
   return IMG[it.id];
 }
 // 전설 등장용 큰 그림 (탁구채는 3D로 따로)
-const BIG = { body: outfitImage, head: headImage, face: faceImage, ball: ballImage, table: tableImage };
+const BIG = { body: outfitImage, head: headImage, face: faceImage, acc: accImage, ball: ballImage, table: tableImage };
 // 😀 전설 감정표현은 그 포즈를 크게 새로 찍음(시간이 걸려서 뽑기를 시작할 때 미리, emoteThumb.js)
 const EMO_BIG = {};
 function preEmote(it) {

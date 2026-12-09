@@ -776,26 +776,33 @@ export function makeCharacter(paddleColor) {
     hands?.setOwnArms(!!o?.ownArms); // 팔·날개가 있는 옷이면 떠 있는 손을 숨김 (hands.md)
     if (lastOp) { group.userData.op = null; setOpacity(...lastOp); }
   };
-  // 움직이는 옷(전설)·머리 아이템의 효과: 매 프레임 불러 준다
-  const tickOutfit = (t, dt) => { if (outfit?.update) outfit.update(t, dt); if (hat?.update) hat.update(t, dt); if (face?.update) face.update(t, dt); };
+  // 움직이는 옷(전설)·머리·얼굴·악세사리 아이템의 효과: 매 프레임 불러 준다
+  const tickOutfit = (t, dt) => { if (outfit?.update) outfit.update(t, dt); if (hat?.update) hat.update(t, dt); if (face?.update) face.update(t, dt); if (acc?.update) acc.update(t, dt); };
   const head = add(new THREE.SphereGeometry(0.16, 32, 24), white, 0, 1.17, 0);
   // 머리 꾸미기 (hats.js의 makeHat): 머리 중심에 붙는 그룹. null이면 없음
   const hatAt = new THREE.Group();
   hatAt.position.copy(head.position);
   body.add(hatAt);
   let hat = null;
-  // 머리 아이템을 쓰면 옷의 일부(병아리 삐침 털 등)를 숨긴다. 얼굴은 얼굴을 덮는 몸(병아리)·머리(투구·가면)면 숨긴다 (사용자 확정)
+  // 머리 아이템을 쓰면 옷의 일부(병아리 삐침 털 등)를 숨긴다. 얼굴·악세사리는 얼굴을 덮는 몸(병아리)·머리(투구·가면)면 숨긴다 (사용자 확정)
   const syncHat = () => {
     for (const m of outfit?.hatHide || []) m.visible = !hat;
-    if (face) face.group.visible = !outfit?.hideHead && !hat?.hideFace;
+    const hideFace = !!(outfit?.hideHead || hat?.hideFace);
+    if (face) face.group.visible = !hideFace;
+    if (acc) acc.group.visible = !hideFace;
   };
   // 얼굴 꾸미기 (faces.js의 makeFace): 흰 머리 앞면에 그린 그림. null이면 얼굴 없음(기본)
   const faceAt = new THREE.Group();
   faceAt.position.copy(head.position);
   body.add(faceAt);
   let face = null;
-  // 전설 머리·얼굴의 경기 반응 ('perfect' · 'score' · 'miss' · 'smash' · 'rally' n · 'end') — 보기만
-  const react = (kind, n) => { hat?.react?.(kind, n); face?.react?.(kind, n); };
+  // 악세사리 꾸미기 (accs.js의 makeAcc): 모자·표정과 동시에 착용하는 얼굴 앞/볼 3D 파츠
+  const accAt = new THREE.Group();
+  accAt.position.copy(head.position);
+  body.add(accAt);
+  let acc = null;
+  // 전설 머리·얼굴·악세사리의 경기 반응 ('perfect' · 'score' · 'miss' · 'smash' · 'rally' n · 'end') — 보기만
+  const react = (kind, n) => { hat?.react?.(kind, n); face?.react?.(kind, n); acc?.react?.(kind, n); };
   const setFace = (f) => {
     if (face) {
       faceAt.remove(face.group);
@@ -804,6 +811,19 @@ export function makeCharacter(paddleColor) {
     }
     face = f || null;
     if (face) faceAt.add(face.group);
+    syncHat();
+    if (lastOp) { group.userData.op = null; setOpacity(...lastOp); }
+  };
+  const setAcc = (a) => {
+    if (acc) {
+      accAt.remove(acc.group);
+      acc.group.traverse((m) => {
+        if (m.geometry) m.geometry.dispose();
+        for (const mt of [].concat(m.material || [])) { for (const k of ['map', 'bumpMap', 'alphaMap']) mt[k]?.dispose(); mt.dispose(); }
+      });
+    }
+    acc = a || null;
+    if (acc) accAt.add(acc.group);
     syncHat();
     if (lastOp) { group.userData.op = null; setOpacity(...lastOp); }
   };
@@ -959,7 +979,7 @@ export function makeCharacter(paddleColor) {
     glow.visible = true;
   };
   const parts = () => ({ outfit, hat, face }); // 지금 입은 옷·모자·얼굴 (charBake.js가 안 움직이는 조각 합치기)
-  const api = { parts, group, body, arm, head, handle, blade, hands: null, swingT: -1, paddleModel: null, setOpacity, setPaddleColor, setPaddle, setPaddleModel, setTag, setHold, setGlow, setOutfit, tickOutfit, setHat, hatAt, faceAt, setFace, react };
+  const api = { parts, group, body, arm, head, handle, blade, hands: null, swingT: -1, paddleModel: null, setOpacity, setPaddleColor, setPaddle, setPaddleModel, setTag, setHold, setGlow, setOutfit, tickOutfit, setHat, hatAt, faceAt, setFace, accAt, setAcc, react };
   // 떠 있는 손 (hands.md): 탁구채 손은 arm에, 반대 손은 몸 옆에
   const hands = makeHands(api);
   api.hands = hands;

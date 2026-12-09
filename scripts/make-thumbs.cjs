@@ -21,7 +21,7 @@ const only = process.argv.slice(2); // 아이템 id를 주면 그것만
     const shots = await page.evaluate(async (only) => {
       const I = await import('/src/items.js');
       const E = await import('/src/emoteThumb.js'); // 😀 감정표현 포즈 그림
-      const make = { paddle: I.paddleImage, body: I.outfitImage, head: I.headImage, face: I.faceImage, ball: I.ballImage, table: I.tableImage, emote: E.emoteImage };
+      const make = { paddle: I.paddleImage, body: I.outfitImage, head: I.headImage, face: I.faceImage, acc: I.accImage, ball: I.ballImage, table: I.tableImage, emote: E.emoteImage };
       const toWebp = (url) => new Promise((res) => {
         const img = new Image();
         img.onload = () => {

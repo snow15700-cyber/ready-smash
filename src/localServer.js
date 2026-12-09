@@ -1,7 +1,7 @@
 // 로컬 가짜 서버: 서버 설정(VITE_SUPABASE_URL)이 없을 때(로컬 테스트·npm run check) src/account.js의 call()이 대신 부른다.
 // 브라우저 localStorage('smash-local-db')에 저장. ⚠️ 서버 SQL(supabase/NN_*.sql) 규칙을 바꾸면 여기도 같은 규칙으로.
 import { store, validPin, AI_HITS_PER_COIN, AI_DAY_MAX, AI_DAY_MAX_BOOST } from './account.js';
-import { BOSS_SETS, ITEMS, ITEM, GRADES, GACHA_PRICE, PITY, poolOpen, forSale, EMOTE_SLOTS } from './items.js';
+import { BOSS_SETS, ITEMS, ITEM, GRADES, GACHA_PRICE, poolPity, poolOpen, forSale, EMOTE_SLOTS } from './items.js';
 import { ACH, REWARD, GAG_PADDLES } from './achievements.js';
 // 업적과 같이 주는 아이템 (supabase/70 pingpong_ach_items와 같게): 🐋 대어잡이 막 클리어 = 사장님 옷 몸 + 머리
 const ACH_ITEMS = Object.fromEntries(BOSS_SETS.map((b) => [b.ach, ['body_' + b.outfit, 'head_' + b.hat]]));
@@ -327,7 +327,7 @@ export function localServer(fn, a) {
   const me = () => db.players[db.sessions[a.p_token]];
   const pj = (p) => ({ id: p.id, nick: p.nick, wins_1v1: p.w1 || 0, losses_1v1: p.l1 || 0, wins_2v2: p.w2 || 0, losses_2v2: p.l2 || 0, best_rally: p.best || 0, coins: p.coins || 0, win_streak: p.streak || 0, pieces: p.pieces || 0, equip: p.equip || {}, title: p.title || null, nemesis: p.achN?.nemesis || null,
     food: (p.foodUntil || 0) > now ? p.food : null, food_left: (p.foodUntil || 0) > now ? Math.ceil((p.foodUntil - now) / 1000) : 0 }); // 49
-  const shopOut = (p, extra = {}) => ({ status: 'ok', player: pj(p), owned: p.owned || [], pity: { char: p.pityChar || 0, arena: p.pityArena || 0 }, free: p.free ?? 50, ...extra }); // free: 무료 뽑기 50회(25)
+  const shopOut = (p, extra = {}) => ({ status: 'ok', player: pj(p), owned: p.owned || [], pity: { char: p.pityChar || 0, arena: p.pityArena || 0, xmas: p.pityXmas || 0 }, free: p.free ?? 50, ...extra }); // free: 무료 뽑기 50회(25)
   const onSale = (pool, grade) => ITEMS.filter((i) => i.pool === pool && forSale(i) && (!grade || i.grade === grade));
   const h2h = (p, opp) => { const h = db.h2h[p.id + '>' + opp] || [0, 0]; return { wins: h[0], losses: h[1] }; };
   if (fn === 'pingpong_goal_status' || fn === 'pingpong_goal_claim') { // 59 🤝 다 같이 목표
@@ -956,7 +956,7 @@ export function localServer(fn, a) {
     const p = me();
     const cost = GACHA_PRICE[a.p_count];
     if (!p) out = { status: 'no_session' };
-    else if (!cost || !['char', 'arena'].includes(a.p_pool)) out = { status: 'bad' };
+    else if (!cost || !['char', 'arena', 'xmas'].includes(a.p_pool)) out = { status: 'bad' };
     else if (!onSale(a.p_pool).length) out = { status: 'empty' };
     else if (!poolOpen(a.p_pool)) out = { status: 'closed' }; // 일반 아이템이 들어오기 전엔 잠시 닫힘 (16_gacha_open.sql)
     else if ((p.free ?? 50) < a.p_count && (p.coins || 0) < cost) out = { status: 'no_coins' };
@@ -965,12 +965,13 @@ export function localServer(fn, a) {
       const useFree = (p.free ?? 50) >= a.p_count;
       p.free = (p.free ?? 50) - (useFree ? a.p_count : 0);
       p.owned ||= [];
-      const key = a.p_pool === 'char' ? 'pityChar' : 'pityArena';
+      const key = a.p_pool === 'char' ? 'pityChar' : a.p_pool === 'arena' ? 'pityArena' : 'pityXmas';
+      const pityMax = poolPity(a.p_pool);
       let pity = p[key] || 0;
       const results = [];
       for (let i = 0; i < a.p_count; i++) {
         const r = Math.random();
-        let g = pity >= PITY ? 'legend' : r < GRADES.legend.rate ? 'legend' : r < GRADES.legend.rate + GRADES.rare.rate ? 'rare' : 'common';
+        let g = pity >= pityMax ? 'legend' : r < GRADES.legend.rate ? 'legend' : r < GRADES.legend.rate + GRADES.rare.rate ? 'rare' : 'common';
         if (!onSale(a.p_pool, g).length) g = ['common', 'rare', 'legend'].find((x) => onSale(a.p_pool, x).length);
         const list = onSale(a.p_pool, g);
         const it = list[Math.floor(Math.random() * list.length)].id;

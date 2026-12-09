@@ -5,17 +5,20 @@ import { BALLS, makeBall } from './balls.js';
 import { TABLES, makeTable } from './tables.js';
 import { HATS, makeHat } from './hats.js';
 import { FACE_LIST, makeFace } from './faces.js';
+import { ACCS, makeAcc } from './accs.js';
 import { HAND_R } from './hands.js';
+import { SEASON_XMAS } from './xmas/flag.js';
 
 // 상점 아이템 목록 (기획서 4장). 이름·모양은 여기, 뽑기·구매 규칙은 서버(supabase/06_shop.sql)가 정한다.
 // ⚠️ 아이템을 추가·변경하면 06_shop.sql의 pingpong_items 목록(insert)도 똑같이 고쳐야 한다.
 //
-// pool: 'char' 캐릭터 뽑기(탁구채·머리·얼굴·몸·궤적·감정표현) | 'arena' 경기장 뽑기(탁구대·배경·탁구공)
+// pool: 'char' 캐릭터 뽑기(탁구채·머리·얼굴·악세사리·몸·궤적·감정표현) | 'arena' 경기장 뽑기(탁구대·배경·탁구공) | 'xmas' 크리스마스 한정
 // grade: 'common' 일반 | 'rare' 고급 | 'legend' 전설.  기본 아이템(default)은 처음부터 가지고 있고 팔지 않는다.
 
 export const POOLS = {
-  char: { name: '캐릭터 뽑기', icon: '🎽', desc: '탁구채 · 머리 · 얼굴 · 몸 · 궤적 · 감정표현' },
-  arena: { name: '경기장 뽑기', icon: '🏟️', desc: '탁구대 · 배경 · 탁구공' },
+  char: { name: '캐릭터 뽑기', icon: '🎽', desc: '탁구채 · 머리 · 얼굴 · 악세사리 · 몸 · 궤적 · 감정표현', pity: 40 },
+  arena: { name: '경기장 뽑기', icon: '🏟️', desc: '탁구대 · 배경 · 탁구공', pity: 40 },
+  xmas: { name: '크리스마스 뽑기', icon: '🎄', desc: '한정 머리 · 얼굴 · 악세사리 · 몸 · 탁구채 · 경기장 · 감정표현', pity: 25 },
 };
 export const GRADES = {
   common: { name: '일반', rate: 0.7, buy: 500, pieces: 50, dup: 2 },
@@ -23,7 +26,8 @@ export const GRADES = {
   legend: { name: '전설', rate: 0.05, buy: 5000, pieces: 500, dup: 30 },
 };
 export const GACHA_PRICE = { 1: 100, 10: 900 };
-export const PITY = 40; // 40번 안에 전설이 안 나오면 다음은 무조건 전설
+export const PITY = 40; // 기본 천장 (통별 천장은 poolPity 사용: xmas = 25)
+export const poolPity = (pool) => POOLS[pool]?.pity || PITY;
 // 뽑기 통은 '일반' 아이템이 들어 있어야 열린다 (고급만 있으면 늘 고급이 나와서, 사용자 확정 2026-11-17).
 // 서버도 같은 규칙(supabase/16_gacha_open.sql). 아이템 목록은 닫혀 있어도 보여 준다
 export const poolOpen = (pool) => ITEMS.some((i) => i.pool === pool && i.grade === 'common' && i.sale !== false);
@@ -35,6 +39,7 @@ export const CATS = {
   paddle: { name: '탁구채', pool: 'char', ready: true },
   head: { name: '머리', pool: 'char', ready: true },
   face: { name: '얼굴', pool: 'char', ready: true },
+  acc: { name: '악세사리', pool: 'char', ready: true },
   body: { name: '몸', pool: 'char', ready: true },
   trail: { name: '궤적', pool: 'char' },
   table: { name: '탁구대', pool: 'arena', ready: true },
@@ -59,7 +64,7 @@ export const EMOTE_LIST = [
 ].map(([key, no, name, emo, grade]) => ({ key, no, name, emo, grade }));
 
 // 기본 아이템 (카테고리마다 하나, 장착 안 했을 때 이것)
-export const DEFAULTS = { paddle: 'paddle_red', head: 'head_none', face: 'face_none', body: 'body_none', bg: 'bg_gym', ball: 'ball_white', table: 'table_blue' };
+export const DEFAULTS = { paddle: 'paddle_red', head: 'head_none', face: 'face_none', acc: 'acc_none', body: 'body_none', bg: 'bg_gym', ball: 'ball_white', table: 'table_blue' };
 
 // model: 모양이 다른 탁구채(paddles.js의 PADDLE_MODELS). 없으면 기본 탁구채에 color만 바꾼다
 const paddle = (id, name, grade, color, extra = {}) => ({ id, cat: 'paddle', name, grade, color, ...extra });
@@ -120,6 +125,9 @@ export const ITEMS = [
   ...BOSS_SETS.map((b) => ({ id: 'head_' + b.hat, cat: 'head', name: b.head, grade: 'rare', hat: b.hat, sale: false, ach: b.ach })),
   { id: 'face_none', cat: 'face', name: '없음', grade: 'default' },
   ...FACE_LIST.map((f) => ({ id: 'face_' + f.id, cat: 'face', name: f.name, grade: f.grade, face: f.id })),
+  // 악세사리 (모양은 accs.js, 모자·얼굴과 동시 착용). 기본 = 없음
+  { id: 'acc_none', cat: 'acc', name: '없음', grade: 'default' },
+  ...ACCS.map((a) => ({ id: 'acc_' + a.id, cat: 'acc', name: a.name, grade: a.grade, acc: a.id, ...(a.pool ? { pool: a.pool } : {}), ...(a.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),
   // 배경 (경기장 뽑기). arena = scene.js의 setArena / arenas.js의 ARENAS 이름. 방에서는 방장 것이 모두에게 보인다
   { id: 'bg_gym', cat: 'bg', name: '체육관·강당', grade: 'default', arena: 'gym' },
   { id: 'bg_classroom', cat: 'bg', name: '교실', grade: 'common', arena: 'classroom' },
@@ -138,7 +146,7 @@ export const ITEMS = [
   // 감정표현 (캐릭터 뽑기). emote = src/emotes.js EMOTES 키
   ...EMOTE_LIST.map((e) => ({ id: 'emote_' + e.key, cat: 'emote', name: e.name, grade: e.grade, emote: e.key, no: e.no, emo: e.emo })),
 ];
-for (const it of ITEMS) it.pool = CATS[it.cat].pool;
+for (const it of ITEMS) if (!it.pool) it.pool = CATS[it.cat].pool;
 export const ITEM = Object.fromEntries(ITEMS.map((it) => [it.id, it]));
 
 // 장착 정보(equip = { paddle: 'paddle_blue', ... })에서 카테고리의 아이템
@@ -171,6 +179,11 @@ export function applyLook(char, equip) {
   if (char.userData?.face !== f.id) {
     char.userData = { ...char.userData, face: f.id };
     char.setFace(f.face ? makeFace(f.face) : null);
+  }
+  const a = equipped(equip, 'acc');
+  if (char.setAcc && char.userData?.acc !== a.id) {
+    char.userData = { ...char.userData, acc: a.id };
+    char.setAcc(a.acc ? makeAcc(a.acc, char) : null);
   }
   const p = equipped(equip, 'paddle');
   if (char.userData?.paddle === p.id) return;
@@ -314,6 +327,23 @@ export function faceImage(it, px = 128) {
   }
   return thumbs[key];
 }
+// 악세사리: 흰 머리 + 3D 악세사리를 살짝 비스듬히 정면에서 (입체감이 잘 보이게)
+export function accImage(it, px = 128) {
+  const key = it.id + '/' + px;
+  if (thumbs[key] != null) return thumbs[key];
+  try {
+    const g = new THREE.Group();
+    headBall(g);
+    const a = it.acc ? makeAcc(it.acc, { swingT: -1 }) : null;
+    if (a) { g.add(a.group); if (a.update) for (let i = 0; i < 10; i++) a.update(1 + i / 30, 1 / 30); }
+    g.traverse((o) => { if (o.isSprite || o.userData.fx) o.visible = false; });
+    g.rotation.set(0.1, Math.PI + 0.32, 0);
+    thumbs[key] = snap(g, px);
+  } catch {
+    thumbs[key] = '';
+  }
+  return thumbs[key];
+}
 
 // 탁구공은 비스듬히 내려다본 3D 모양 (전설의 반짝이 그림은 빼고 공만)
 export function ballImage(it, px = 128) {
@@ -374,8 +404,8 @@ export function swatch(it) {
     const src = tableImage(it);
     if (src) return `<img class="sw img" src="${src}" alt="" />`;
   }
-  if (it.cat === 'head' || it.cat === 'face') {
-    const src = (it.cat === 'head' ? headImage : faceImage)(it);
+  if (it.cat === 'head' || it.cat === 'face' || it.cat === 'acc') {
+    const src = (it.cat === 'head' ? headImage : it.cat === 'face' ? faceImage : accImage)(it);
     if (src) return `<img class="sw img" src="${src}" alt="" />`;
   }
   if (it.cat === 'body') {
