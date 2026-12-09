@@ -6,6 +6,7 @@ import { TABLE_L, TABLE_W, HALF_L, HALF_W, TY, NET_H } from './physics.js';
 import { rng, canvasTex } from './table-kit.js';
 import { RARE } from './tables-rare.js';
 import { LEGEND } from './tables-legend.js';
+import { XMAS_TABLES } from './xmas/tables.js';
 
 export const TABLES = [
   { id: 'blue', name: '파랑 (기본)', grade: 'default' },
@@ -27,6 +28,11 @@ export const TABLES = [
   { id: 'turtle', name: '거대 거북이', grade: 'legend', build: 'turtle' },
   { id: 'cake', name: '생일 케이크', grade: 'legend', build: 'cake' },
   { id: 'cloud', name: '솜사탕 구름', grade: 'legend', build: 'cloud' },
+  // 🎄 크리스마스 한정 4종 (docs/dev/ref/xmas/06_tables.png)
+  { id: 'xmas_gift', name: '선물 상자 탁구대', grade: 'common', build: 'xmas_gift', pool: 'xmas' },
+  { id: 'xmas_snow', name: '눈 덮인 탁구대', grade: 'rare', build: 'xmas_snow', pool: 'xmas' },
+  { id: 'xmas_ginger', name: '과자집 탁구대', grade: 'legend', build: 'xmas_ginger', pool: 'xmas' },
+  { id: 'xmas_sled', name: '썰매 탁구대', grade: 'legend', build: 'xmas_sled', pool: 'xmas' },
 ];
 export const TABLE = Object.fromEntries(TABLES.map((t) => [t.id, t]));
 
@@ -119,7 +125,7 @@ export function makeTable(id) {
   if (build) {
     const root = new THREE.Group();
     root.name = 'table:' + id;
-    Object.assign(root.userData, (RARE[build] || LEGEND[build])(root));
+    Object.assign(root.userData, (RARE[build] || LEGEND[build] || XMAS_TABLES[build])(root));
     return root;
   }
   const L = LOOK[id] || LOOK.blue;

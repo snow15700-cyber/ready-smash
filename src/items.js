@@ -144,11 +144,12 @@ export const ITEMS = [
   { id: 'bg_picnic', cat: 'bg', name: '소풍길', grade: 'rare', arena: 'picnic' },
   { id: 'bg_beach', cat: 'bg', name: '해변', grade: 'rare', arena: 'beach' },
   { id: 'bg_bakery', cat: 'bg', name: '빵집', grade: 'rare', arena: 'bakery' },
+  { id: 'bg_snow', cat: 'bg', name: '눈 오는 밤', grade: 'legend', arena: 'snow', pool: 'xmas', sale: SEASON_XMAS },
   // 탁구공 (경기장 뽑기). ball = balls.js의 BALLS id, sound = 바운드음(audio.js의 BOUNCE_SKINS). 방에서는 방장 것이 모두에게 보인다
   { id: 'ball_white', cat: 'ball', name: '흰색', grade: 'default', ball: 'white' },
-  ...BALLS.map((b) => ({ id: 'ball_' + b.id, cat: 'ball', name: b.name, grade: b.grade, ball: b.id, ...(b.sound ? { sound: b.sound } : {}), ...(b.hatch ? { hatch: b.hatch } : {}) })),
+  ...BALLS.map((b) => ({ id: 'ball_' + b.id, cat: 'ball', name: b.name, grade: b.grade, ball: b.id, ...(b.sound ? { sound: b.sound } : {}), ...(b.hatch ? { hatch: b.hatch } : {}), ...(b.pool ? { pool: b.pool } : {}), ...(b.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),
   // 탁구대 (경기장 뽑기). table = tables.js의 TABLES id. 방에서는 방장 것이 모두에게 보인다. 공 튀는 소리는 안 바뀜(공이 정함)
-  ...TABLES.map((t) => ({ id: 'table_' + t.id, cat: 'table', name: t.grade === 'default' ? '파랑' : t.name, grade: t.grade, table: t.id })),
+  ...TABLES.map((t) => ({ id: 'table_' + t.id, cat: 'table', name: t.grade === 'default' ? '파랑' : t.name, grade: t.grade, table: t.id, ...(t.pool ? { pool: t.pool } : {}), ...(t.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),
   // 감정표현 (캐릭터 뽑기). emote = src/emotes.js EMOTES 키
   ...EMOTE_LIST.map((e) => ({ id: 'emote_' + e.key, cat: 'emote', name: e.name, grade: e.grade, emote: e.key, no: e.no, emo: e.emo })),
 ];

@@ -481,6 +481,12 @@ function bounceSkin(skin, out, t, a) {
   BOUNCE_SKINS[skin](soft, t, a);
 }
 const BOUNCE_SKINS = {
+  // 눈 뭉치: 뽀득! 부드럽고 상쾌한 눈소리
+  snow(o, t, { amp, p }) {
+    burst(o, t, { type: 'bandpass', f: 2200 * p, f2: 900, q: 1.1, amp: 0.34 * amp, a: 0.004, d: 0.032, sweep: 0.05 });
+    crackle(o, t + 0.002, 6, 0.045, 2400, 4800, 0.1 * amp, 'highpass', 1.8);
+    mode(o, t, 280 * p, 0.14 * amp, 0.018);
+  },
   // 눈알: 살짝 말랑한 젤리 '톡'
   jelly(o, t, { amp, p }) {
     mode(o, t, 820 * p, 0.32 * amp, 0.012, 0.18);
