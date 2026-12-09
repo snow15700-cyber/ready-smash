@@ -139,7 +139,7 @@ function renderGrid() {
 // 😀 감정표현 (emotes.md 2단계): 위에 고른 4칸, 아래에 감정표현 카드(칸에 든 것은 칸 번호). 일반 → 고급 → 전설 순
 function renderEmoteGrid() {
   const slots = emoteSlots(myEquip());
-  const list = ITEMS.filter((i) => i.cat === 'emote').sort((a, b) => (owns(b.id) - owns(a.id)) || (gOrder[a.grade] - gOrder[b.grade]) || (a.no - b.no));
+  const list = ITEMS.filter((i) => i.cat === 'emote' && visibleInCloset(i)).sort((a, b) => (owns(b.id) - owns(a.id)) || (gOrder[a.grade] - gOrder[b.grade]) || (a.no - b.no));
   $('item-grid').innerHTML = list.map((it) => {
     const have = owns(it.id), n = slots.indexOf(it.id);
     const cls = ['card', `g-${it.grade}`, n >= 0 ? 'on' : '', it.id === selId ? 'sel' : '', have ? '' : 'locked'].join(' ');

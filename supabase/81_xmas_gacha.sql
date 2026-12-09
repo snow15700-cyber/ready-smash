@@ -121,7 +121,11 @@ insert into public.pingpong_items(id, pool, cat, grade, on_sale) values
   ('table_xmas_ginger',  'xmas', 'table',  'legend', false),
   ('table_xmas_sled',    'xmas', 'table',  'legend', false),
   -- 배경 1종
-  ('bg_snow',            'xmas', 'bg',     'legend', false)
+  ('bg_snow',            'xmas', 'bg',     'legend', false),
+  -- 감정표현 3종
+  ('emote_xmas_gift',    'xmas', 'emote',  'common', false),
+  ('emote_xmas_snowman', 'xmas', 'emote',  'rare',   false),
+  ('emote_xmas_santa',   'xmas', 'emote',  'legend', false)
 on conflict (id) do update set pool = excluded.pool, cat = excluded.cat, grade = excluded.grade;
 
 -- ───────── 운영자용 (오픈 날 / 종료 날) ─────────

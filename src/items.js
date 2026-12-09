@@ -61,7 +61,11 @@ export const EMOTE_LIST = [
   ['siu', 17, 'SIUUUUUU', '⚽', 'legend'], ['trophy', 18, '트로피 번쩍', '🏆', 'legend'], ['stage', 19, '폭죽 무대', '🎆', 'legend'],
   ['charge', 20, '기 모으기', '⚡', 'legend'], ['mvp', 21, 'MVP 단상', '🥇', 'legend'], ['disco', 22, '디스코 킹', '🕺', 'legend'],
   ['angler', 23, '강태공', '🎣', 'legend'], ['t1', 25, '티~원', '🤫', 'legend'],
-].map(([key, no, name, emo, grade]) => ({ key, no, name, emo, grade }));
+  // 🎄 크리스마스 한정 3종
+  ['xmas_gift', 26, '선물 내밀기', '🎁', 'common', 'xmas'],
+  ['xmas_snowman', 27, '눈사람 만들기', '⛄', 'rare', 'xmas'],
+  ['xmas_santa', 28, '산타 선물 뿌리기', '🎅', 'legend', 'xmas'],
+].map(([key, no, name, emo, grade, pool]) => ({ key, no, name, emo, grade, ...(pool ? { pool } : {}) }));
 
 // 기본 아이템 (카테고리마다 하나, 장착 안 했을 때 이것)
 export const DEFAULTS = { paddle: 'paddle_red', head: 'head_none', face: 'face_none', acc: 'acc_none', body: 'body_none', bg: 'bg_gym', ball: 'ball_white', table: 'table_blue' };
@@ -150,8 +154,8 @@ export const ITEMS = [
   ...BALLS.map((b) => ({ id: 'ball_' + b.id, cat: 'ball', name: b.name, grade: b.grade, ball: b.id, ...(b.sound ? { sound: b.sound } : {}), ...(b.hatch ? { hatch: b.hatch } : {}), ...(b.pool ? { pool: b.pool } : {}), ...(b.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),
   // 탁구대 (경기장 뽑기). table = tables.js의 TABLES id. 방에서는 방장 것이 모두에게 보인다. 공 튀는 소리는 안 바뀜(공이 정함)
   ...TABLES.map((t) => ({ id: 'table_' + t.id, cat: 'table', name: t.grade === 'default' ? '파랑' : t.name, grade: t.grade, table: t.id, ...(t.pool ? { pool: t.pool } : {}), ...(t.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),
-  // 감정표현 (캐릭터 뽑기). emote = src/emotes.js EMOTES 키
-  ...EMOTE_LIST.map((e) => ({ id: 'emote_' + e.key, cat: 'emote', name: e.name, grade: e.grade, emote: e.key, no: e.no, emo: e.emo })),
+  // 감정표현 (캐릭터 뽑기 · 크리스마스 한정). emote = src/emotes.js EMOTES 키
+  ...EMOTE_LIST.map((e) => ({ id: 'emote_' + e.key, cat: 'emote', name: e.name, grade: e.grade, emote: e.key, no: e.no, emo: e.emo, ...(e.pool ? { pool: e.pool } : {}), ...(e.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),
 ];
 for (const it of ITEMS) if (!it.pool) it.pool = CATS[it.cat].pool;
 export const ITEM = Object.fromEntries(ITEMS.map((it) => [it.id, it]));
