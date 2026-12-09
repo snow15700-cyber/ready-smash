@@ -329,6 +329,11 @@ export async function bfFame() {
   const r = await call('pingpong_bf_fame', { p_token: account.loggedIn ? token() : null });
   return r?.status === 'ok' ? r : null;
 }
+// 🏆 명예의 전당 🐋 대어 탭: 위 100칸 (80)
+export async function bfFameAll() {
+  const r = await call('pingpong_bf_fame_all', { p_token: account.loggedIn ? token() : null });
+  return r?.status === 'ok' ? r : null;
+}
 export const myTitle = () => (account.loggedIn && account.player?.title) || null;
 
 /* ───────── 랭킹 (손님도 볼 수 있음) ───────── */
@@ -485,9 +490,10 @@ export async function fishDexImport(ids) {
   return r.status === 'ok' ? r : null;
 }
 // 월척 랭킹 'week' | 'all'. 결과 [{ rank, nick, title, title_x, value(cm), fish }] 또는 null
-export async function getFishRank(kind) {
-  const r = await call('pingpong_fish_rank', { p_kind: kind });
-  return Array.isArray(r) ? r : null;
+// 🏆 명예의 전당 🐟 월척 탭 (80): 잡은 물고기 한 마리 = 한 칸, 위 100칸. { rows, me: { rank, value } | null } 또는 null
+export async function getFishRankAll(kind) {
+  const r = await call('pingpong_fish_rank_all', { p_kind: kind, p_token: account.loggedIn ? token() : null });
+  return r?.status === 'ok' ? r : null;
 }
 
 /* ───────── 🚗 09시까지 출근하세요 → 탁구 코인 (supabase/51_commute_coins.sql, commute.md 6장) ───────── */
@@ -566,4 +572,30 @@ export async function goalClaim(week) {
     if (account.ach?.got && r.title && !account.ach.got.has(r.title)) account.ach.got.set(r.title, new Date().toISOString());
   }
   return r;
+}
+
+/* ───────── 🎄 연말 트리 소원 (supabase/79_xmas_wishes.sql, docs/dev/xmas.md 2단계) ───────── */
+// 소원 목록 조회 (손님도 볼 수 있음). 실패하면 null
+export async function xmasWishesList() {
+  const r = await call('pingpong_xmas_wishes_list', { p_token: account.loggedIn ? token() : null });
+  return r && r.status === 'ok' ? r : null;
+}
+// 내 소원 달기/수정 (로그인 필요) → { status: ok | empty | too_long | no_session | error, is_new, reward, wish }
+export async function xmasWishSave(text, ornament = 'ball', anonymous = false) {
+  if (!account.loggedIn) return { status: 'guest' };
+  const r = await call('pingpong_xmas_wish_save', {
+    p_token: token(),
+    p_text: String(text || ''),
+    p_ornament: ornament,
+    p_anonymous: !!anonymous,
+  });
+  if (r.status === 'ok' && r.reward && account.shop?.owned && !account.shop.owned.includes(r.reward)) {
+    account.shop.owned.push(r.reward);
+  }
+  return r;
+}
+// 소원 공감(❤️) 토글 (로그인 필요) → { status: ok | not_found | no_session | error, wish_id, liked, likes }
+export async function xmasWishLike(wishId) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return call('pingpong_xmas_wish_like', { p_token: token(), p_wish_id: wishId });
 }

@@ -188,6 +188,18 @@ function localFish(fn, a, p, db, now) {
     rows.forEach((x, i) => { x.rank = i && rows[i - 1].value === x.value ? rows[i - 1].rank : i + 1; });
     return rows;
   }
+  if (fn === 'pingpong_fish_rank_all') { // 80: 잡은 물고기 한 마리 = 한 칸, 위 100칸, 내 순위 = 내 칸 중 가장 높은 것
+    if (!['week', 'all'].includes(a.p_kind)) return { status: 'bad' };
+    const since = a.p_kind === 'week' ? fishWeekStart(now) : -Infinity;
+    const byId = Object.fromEntries(Object.values(db.players).map((q) => [q.id, q]));
+    const all = (db.fishLog || []).filter((l) => l.at >= since && byId[l.pid]).sort((x, y) => y.cm - x.cm || x.at - y.at);
+    const ranked = all.map((l, i) => ({ l, rank: 0, i }));
+    ranked.forEach((x, i) => { x.rank = i && ranked[i - 1].l.cm === x.l.cm ? ranked[i - 1].rank : i + 1; });
+    const rows = ranked.slice(0, 100).map(({ l, rank }) => { const q = byId[l.pid];
+      return { rank, nick: q.nick, title: q.title || null, title_x: q.achN?.nemesis || null, value: l.cm, x: FR.timesOf(l.s ?? l.cm), fish: l.id, at: new Date(l.at).toISOString(), me: !!p && l.pid === p.id }; });
+    const mine = p && ranked.find((x) => x.l.pid === p.id);
+    return { status: 'ok', rows, me: mine ? { rank: mine.rank, value: mine.l.cm } : null };
+  }
   return null;
 }
 
@@ -399,7 +411,7 @@ export function localServer(fn, a) {
     MK.setNewsWx(Object.entries(db.fishNews || {}).map(([p, wx]) => ({ p, wx }))); // 팔 때 값 = 저장된 회차 날씨로
     MK.setSold(soldRows(db)); // 44: 지난 회차 팔린 수로
     const p = me();
-    if (!p && fn !== 'pingpong_fish_rank' && fn !== 'pingpong_fish_dex') return { status: 'no_session' };
+    if (!p && !fn.startsWith('pingpong_fish_rank') && fn !== 'pingpong_fish_dex') return { status: 'no_session' };
     const r = localFish(fn, a, p, db, now);
     if (r && !Array.isArray(r) && p && (fn === 'pingpong_fish_finish' || fn === 'pingpong_fish_sell') && r.status === 'ok') r.player = pj(p);
     save();
@@ -474,7 +486,7 @@ export function localServer(fn, a) {
       if (!p.ach[id] && ACH[id]) { p.ach[id] = new Date(now).toISOString(); p.coins = (p.coins || 0) + REWARD[ACH[id].grade]; achItems(p, id); fresh.push({ id, coins: REWARD[ACH[id].grade] }); }
       out = { status: 'ok', player: pj(p), got: Object.entries(p.ach).map(([x, at]) => ({ id: x, at })), new: fresh, cm };
     }
-  } else if (fn === 'pingpong_bf_fame') { // 74 📏 크기 명예의 전당: 들고 돌아온 물고기만, 배 하나 = 한 칸, 크기 순 위 10칸 (손님도 봄)
+  } else if (fn === 'pingpong_bf_fame' || fn === 'pingpong_bf_fame_all') { // _all(80) = 위 100칸 // 74 📏 크기 명예의 전당: 들고 돌아온 물고기만, 배 하나 = 한 칸, 크기 순 위 10칸 (손님도 봄)
     const p = me(), byId = Object.fromEntries(Object.values(db.players).map((q) => [q.id, q]));
     const all = [];
     for (const v of Object.values(db.bfVoy || {})) {
@@ -487,7 +499,7 @@ export function localServer(fn, a) {
     all.sort((x, y) => y.cm - x.cm || x.at - y.at);
     all.forEach((x, i) => { x.rank = i + 1; x.at = new Date(x.at).toISOString(); });
     const mine = all.find((x) => x.me);
-    out = { status: 'ok', rows: all.slice(0, 10), me: mine ? { rank: mine.rank, cm: mine.cm, act: mine.act } : null };
+    out = { status: 'ok', rows: all.slice(0, fn === 'pingpong_bf_fame_all' ? 100 : 10), me: mine ? { rank: mine.rank, cm: mine.cm, act: mine.act } : null };
   } else if (fn === 'pingpong_bf_home') { // 74 🏠 들고 돌아왔어요 (그 막을 잡았고 그 뒤 막은 안 잡음)
     const p = me(), got = p && db.bfVoy?.[a.p_voyage]?.got[p.id], act = a.p_act;
     if (!p) out = { status: 'no_session' };
@@ -1058,6 +1070,94 @@ export function localServer(fn, a) {
       } else if (a.p_ach != null && !p.ach[a.p_ach]) out = { status: 'not_owned' };
       else { p.title = a.p_ach; out = { status: 'ok' }; }
       if (out.status === 'ok') out = { status: 'ok', player: pj(p), got: Object.entries(p.ach).map(([id, at]) => ({ id, at })), new: fresh };
+    }
+  } else if (fn === 'pingpong_xmas_wishes_list') {
+    const p = a.p_token ? me() : null;
+    const list = (db.xmasWishes ||= []);
+    const likes = (db.xmasWishLikes ||= {});
+    const sorted = [...list].sort((x, y) => (y.updated_at || 0) - (x.updated_at || 0)).slice(0, 200);
+    const fmt = (w) => {
+      const lk = likes[w.id] || [];
+      return {
+        id: w.id,
+        nick: w.anonymous ? '익명의 산타' : w.nickname,
+        anonymous: !!w.anonymous,
+        ornament: w.ornament,
+        text: w.text,
+        likes: lk.length,
+        liked: !!(p && lk.includes(p.id)),
+        is_mine: !!(p && w.player_id === p.id),
+        updated_at: new Date(w.updated_at || now).toISOString(),
+      };
+    };
+    const mineRow = p ? list.find((w) => w.player_id === p.id) : null;
+    const mine = mineRow ? {
+      id: mineRow.id,
+      ornament: mineRow.ornament,
+      text: mineRow.text,
+      anonymous: !!mineRow.anonymous,
+      likes: (likes[mineRow.id] || []).length,
+      updated_at: new Date(mineRow.updated_at || now).toISOString(),
+    } : null;
+    out = { status: 'ok', wishes: sorted.map(fmt), mine };
+  } else if (fn === 'pingpong_xmas_wish_save') {
+    const p = me();
+    if (!p) out = { status: 'no_session' };
+    else {
+      const text = String(a.p_text || '').replace(/[\r\n\t]+/g, ' ').trim();
+      if (text.length < 1) out = { status: 'empty' };
+      else if (text.length > 60) out = { status: 'too_long' };
+      else {
+        const orn = ['ball', 'star', 'cane', 'gift'].includes(a.p_ornament) ? a.p_ornament : 'ball';
+        const anon = !!a.p_anonymous;
+        const list = (db.xmasWishes ||= []);
+        const likes = (db.xmasWishLikes ||= {});
+        let row = list.find((w) => w.player_id === p.id);
+        const isNew = !row;
+        if (!row) {
+          row = { id: 'wish-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36), player_id: p.id, rewarded: false, created_at: now };
+          list.push(row);
+        }
+        row.nickname = p.nick;
+        row.anonymous = anon;
+        row.ornament = orn;
+        row.text = text;
+        row.updated_at = now;
+        const lk = likes[row.id] || [];
+        out = {
+          status: 'ok',
+          is_new: isNew,
+          reward: null, // 6단계에서 보상 아이템 확정 시 연결
+          wish: {
+            id: row.id,
+            nick: row.anonymous ? '익명의 산타' : row.nickname,
+            anonymous: row.anonymous,
+            ornament: row.ornament,
+            text: row.text,
+            likes: lk.length,
+            liked: lk.includes(p.id),
+            is_mine: true,
+            updated_at: new Date(row.updated_at).toISOString(),
+          },
+        };
+      }
+    }
+  } else if (fn === 'pingpong_xmas_wish_like') {
+    const p = me();
+    if (!p) out = { status: 'no_session' };
+    else {
+      const list = (db.xmasWishes ||= []);
+      const row = list.find((w) => w.id === a.p_wish_id);
+      if (!row) out = { status: 'not_found' };
+      else {
+        const likes = (db.xmasWishLikes ||= {});
+        const arr = (likes[row.id] ||= []);
+        const i = arr.indexOf(p.id);
+        let liked;
+        if (i >= 0) { arr.splice(i, 1); liked = false; }
+        else { arr.push(p.id); liked = true; }
+        out = { status: 'ok', wish_id: row.id, liked, likes: arr.length };
+      }
     }
   } else if (fn === 'pingpong_logout') {
     delete db.sessions[a.p_token];

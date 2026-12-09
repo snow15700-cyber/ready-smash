@@ -560,8 +560,418 @@ html.xmas-theme.lite-glass #qm .qm-board,
 html.xmas-theme.lite-glass .gx .panel,
 html.xmas-theme.lite-glass .gx .howto,
 html.xmas-theme.lite-glass .gx .dress-panel,
-html.xmas-theme.lite-glass .gx .spot {
+html.xmas-theme.lite-glass .gx .spot,
+html.xmas-theme.lite-glass #xmas-wish-pop .xw-card {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   background: var(--x-snow-cap), rgba(31, 69, 41, .94);
 }
+
+/* ── 🎄 2단계: 광장 크리스마스 트리 소원 창 (#xmas-wish-pop) ── */
+#xmas-wish-pop.xw-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 24px 36px;
+  background: radial-gradient(circle at 30% 50%, rgba(31, 69, 41, .08), rgba(14, 30, 19, .48) 78%);
+}
+#xmas-wish-pop.hidden { display: none; }
+#xmas-wish-pop .xw-card {
+  width: min(460px, 92vw);
+  max-height: min(680px, 88vh);
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px;
+  background: var(--x-snow-cap), var(--x-glass-deep);
+  border: 1.5px solid var(--x-cream-line);
+  box-shadow: 0 22px 54px rgba(10, 24, 15, .58), inset 0 1px 0 rgba(229, 208, 172, .5);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: #fff;
+  overflow: hidden;
+  font-family: Pretendard, system-ui, sans-serif;
+}
+#xmas-wish-pop .xw-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid var(--x-cream-line-s);
+  background: linear-gradient(180deg, rgba(109, 35, 35, .42), rgba(31, 69, 41, 0));
+}
+#xmas-wish-pop .xw-title {
+  font-family: Jua, Pretendard, sans-serif;
+  font-size: 20px;
+  color: var(--x-cream);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#xmas-wish-pop .xw-badge {
+  font-family: Pretendard, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(163, 29, 29, .78);
+  color: var(--x-cream);
+  border: 1px solid var(--x-cream-line-s);
+}
+#xmas-wish-pop .xw-close {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  border-radius: 50%;
+  border: 1px solid var(--x-cream-line-s);
+  background: rgba(109, 35, 35, .55);
+  color: var(--x-cream);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+#xmas-wish-pop .xw-close:hover { background: var(--x-red); color: #fff; }
+#xmas-wish-pop .xw-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 12px 16px 10px;
+}
+#xmas-wish-pop .xw-tabs button {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--x-cream-line-s);
+  background: rgba(71, 102, 59, .34);
+  color: rgba(255, 255, 255, .86);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .15s, border-color .15s, transform .1s;
+}
+#xmas-wish-pop .xw-tabs button.on {
+  background: linear-gradient(180deg, var(--x-red), var(--x-burg));
+  border-color: var(--x-cream);
+  color: #fff;
+  box-shadow: 0 5px 14px rgba(109, 35, 35, .42);
+}
+#xmas-wish-pop .xw-body {
+  padding: 4px 16px 16px;
+  overflow-y: auto;
+  flex: 1;
+}
+#xmas-wish-pop .xw-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+#xmas-wish-pop .xw-hint {
+  font-size: 12px;
+  color: rgba(229, 208, 172, .85);
+}
+#xmas-wish-pop .xw-sort {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+#xmas-wish-pop .xw-sort button {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--x-cream-line-s);
+  background: rgba(31, 69, 41, .6);
+  color: rgba(255, 255, 255, .78);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#xmas-wish-pop .xw-sort button.on {
+  background: var(--x-green);
+  border-color: var(--x-cream);
+  color: var(--x-cream);
+}
+#xmas-wish-pop .xw-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+#xmas-wish-pop .xw-item {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(71, 102, 59, .32);
+  border: 1px solid var(--x-cream-line-s);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+#xmas-wish-pop .xw-item.mine {
+  background: rgba(109, 35, 35, .4);
+  border-color: var(--x-cream);
+}
+#xmas-wish-pop .xw-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+#xmas-wish-pop .xw-orn {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(31, 69, 41, .75);
+  border: 1px solid var(--x-cream-line-s);
+  color: var(--x-cream);
+  font-weight: 700;
+}
+#xmas-wish-pop .xw-who {
+  color: rgba(255, 255, 255, .88);
+  font-weight: 700;
+}
+#xmas-wish-pop .xw-who em {
+  font-style: normal;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--x-cream);
+  color: var(--x-burg);
+  font-size: 11px;
+  font-weight: 800;
+}
+#xmas-wish-pop .xw-text {
+  font-size: 14.5px;
+  line-height: 1.48;
+  color: #fff;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+#xmas-wish-pop .xw-item-foot {
+  display: flex;
+  justify-content: flex-end;
+}
+#xmas-wish-pop .xw-like {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--x-cream-line-s);
+  background: rgba(31, 69, 41, .68);
+  color: rgba(255, 255, 255, .9);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+#xmas-wish-pop .xw-like.on {
+  background: rgba(163, 29, 29, .78);
+  border-color: var(--x-cream);
+  color: #fff;
+}
+#xmas-wish-pop .xw-like:hover { border-color: var(--x-cream); }
+#xmas-wish-pop .xw-empty,
+#xmas-wish-pop .xw-guest {
+  text-align: center;
+  padding: 34px 16px 26px;
+  color: rgba(255, 255, 255, .9);
+  line-height: 1.6;
+}
+#xmas-wish-pop .xw-empty-ico {
+  font-size: 40px;
+  margin-bottom: 10px;
+}
+#xmas-wish-pop .xw-form {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding-top: 4px;
+}
+#xmas-wish-pop .xw-lbl {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--x-cream);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+#xmas-wish-pop .xw-cnt {
+  font-weight: 600;
+  color: rgba(229, 208, 172, .78);
+}
+#xmas-wish-pop .xw-orns {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+}
+#xmas-wish-pop .xw-orn-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 6px;
+  border-radius: 13px;
+  border: 1px solid var(--x-cream-line-s);
+  background: rgba(71, 102, 59, .34);
+  color: rgba(255, 255, 255, .88);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+#xmas-wish-pop .xw-orn-btn i { font-style: normal; font-size: 20px; }
+#xmas-wish-pop .xw-orn-btn.on {
+  background: linear-gradient(180deg, rgba(163, 29, 29, .86), rgba(109, 35, 35, .92));
+  border-color: var(--x-cream);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(109, 35, 35, .42);
+}
+#xmas-wish-pop .xw-input {
+  width: 100%;
+  box-sizing: border-box;
+  resize: none;
+  padding: 11px 13px;
+  border-radius: 13px;
+  border: 1px solid var(--x-cream-line);
+  background: rgba(15, 35, 21, .72);
+  color: #fff;
+  font: 14.5px/1.45 Pretendard, system-ui, sans-serif;
+  outline: none;
+}
+#xmas-wish-pop .xw-input:focus {
+  border-color: var(--x-cream);
+  box-shadow: 0 0 0 2px rgba(229, 208, 172, .28);
+}
+#xmas-wish-pop .xw-anon {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, .92);
+  cursor: pointer;
+}
+#xmas-wish-pop .xw-anon small { color: rgba(229, 208, 172, .75); }
+#xmas-wish-pop .xw-anon input { accent-color: var(--x-red); width: 16px; height: 16px; }
+#xmas-wish-pop .xw-primary {
+  padding: 12px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--x-cream);
+  background: linear-gradient(180deg, var(--x-red), var(--x-burg));
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 7px 18px rgba(109, 35, 35, .45), inset 0 1px 0 rgba(229, 208, 172, .45);
+}
+#xmas-wish-pop .xw-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, var(--x-red-hi), var(--x-burg));
+}
+#xmas-wish-pop .xw-primary:disabled { opacity: .6; cursor: default; }
+#xmas-wish-pop .xw-sub {
+  margin-top: 12px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--x-cream-line);
+  background: linear-gradient(180deg, var(--x-green), var(--x-deep));
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+#xmas-wish-pop .xw-note {
+  font-size: 12px;
+  color: rgba(229, 208, 172, .78);
+  text-align: center;
+}
+@media (max-width: 720px) {
+  #xmas-wish-pop.xw-backdrop {
+    justify-content: center;
+    padding: 14px;
+  }
+}
+
+/* ── 3단계: ❄️ 눈싸움 버튼 · 🎵 캐럴 오르골 토글 ── */
+html.xmas-theme .pz-chat-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+html.xmas-theme button.pz-xmas-snow {
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--x-cream-line);
+  background: linear-gradient(180deg, var(--x-green), var(--x-deep));
+  color: #fff;
+  font: 700 14px/1 'Pretendard Variable', system-ui, sans-serif;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  box-shadow: 0 6px 16px rgba(20, 46, 27, .38), inset 0 1px 0 rgba(229, 208, 172, .35);
+  transition: transform .12s, background .15s, opacity .15s;
+}
+html.xmas-theme button.pz-xmas-snow:hover {
+  background: linear-gradient(180deg, var(--x-green-hi), var(--x-deep));
+  transform: translateY(-1px);
+}
+html.xmas-theme button.pz-xmas-snow.on {
+  background: linear-gradient(180deg, var(--x-red), var(--x-burg));
+  border-color: var(--x-cream);
+  box-shadow: 0 0 0 2px rgba(229, 208, 172, .45), 0 8px 20px rgba(109, 35, 35, .5);
+}
+html.xmas-theme button.pz-xmas-snow.cooling {
+  opacity: .72;
+}
+html.xmas-snow-aim canvas {
+  cursor: crosshair !important;
+}
+
+/* 광장 상단 🎵 캐럴 오르골 알약 */
+html.xmas-theme .pz-top button.pz-xmas-carol {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+html.xmas-theme .pz-top button.pz-xmas-carol.near {
+  background: linear-gradient(180deg, var(--x-green), var(--x-deep));
+  border-color: var(--x-cream);
+  color: var(--x-cream);
+  box-shadow: 0 0 10px rgba(229, 208, 172, .35);
+}
+html.xmas-theme .pz-top button.pz-xmas-carol.off {
+  opacity: .62;
+}
+@media (max-width: 720px) {
+  html.xmas-theme .pz-top button.pz-xmas-carol .t { display: none; }
+}
+
+/* 트리 소원 창 헤더 오르골 토글 */
+#xmas-wish-pop .xw-head-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+#xmas-wish-pop .xw-carol {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--x-cream-line-s);
+  background: rgba(71, 102, 59, .38);
+  color: var(--x-cream);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+#xmas-wish-pop .xw-carol.on {
+  background: linear-gradient(180deg, var(--x-green), var(--x-deep));
+  border-color: var(--x-cream-line);
+  color: #fff;
+}
+#xmas-wish-pop .xw-carol:hover {
+  border-color: var(--x-cream);
+}
+
