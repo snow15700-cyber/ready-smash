@@ -5,20 +5,22 @@ export const CM_COURSE_NAME = { morning: '출근길', evening: '퇴근길', nigh
 export const cmNeonOpen = (clears) => ['morning', 'evening', 'night'].filter((c) => (clears || []).includes(c)).length >= 2;
 export const cmTopRun = (course, mode, s) => (mode === 'normal' || course === 'gaiden') && s >= 0.1 && s < 60;   // 😭 TOP 10에 들어가는 판
 export const CM_MODES = ['normal', 'endless'];
-export const CM_CARS = ['roadster', 'suv', 'light', 'drift', 'time'];
+export const CM_BASE_CARS = ['roadster', 'suv', 'light', 'drift', 'time'];   // 원래 5대 (뽑기·'차고 완성' 기준)
+export const CM_CARS = [...CM_BASE_CARS, 'sleigh'];                          // + 🎄 83: 루돌프 눈썰매
 export const CM_DAY_MAX = 1000, CM_DAY_MAX_BOOST = 2500;   // 하루(한국 날짜) 09시 코인 상한 · 77: 🎉 이번 주 +150% 동안 2500
 export const CM_SLACK = 2;        // 버틴 초는 '실제로 흐른 시간 + 2초'까지만
-// 2초에 1코인 · 일반 모드는 60초까지(최대 30) · 무한모드는 60초 넘어도 계속(76, 하루 1000만) · 기본 로드스터 +20%(내림)
+// 2초에 1코인 · 일반 모드는 60초까지(최대 30) · 무한모드는 60초 넘어도 계속(76, 하루 1000만) · 기본 로드스터·루돌프 눈썰매 +20%(내림)
 // 77: boost = 이벤트 % (🎉 이번 주 150, 아니면 0) → 판 코인 + 올림(판 코인 × %)
 export function cmCoins(secs, car, mode = 'normal', boost = 0) {
   const s = Math.max(secs, 0), b0 = Math.floor((mode === 'endless' ? s : Math.min(s, 60)) / 2);
-  const base = car === 'roadster' ? Math.floor(b0 * 1.2) : b0;
+  const base = (car === 'roadster' || car === 'sleigh') ? Math.floor(b0 * 1.2) : b0;
   return base + Math.ceil((base * boost) / 100);
 }
 
-// 52 🚗 차·반려동물 (2-2, 값은 원래의 절반) — 서버 supabase/52_commute_garage.sql과 같게
+// 52 🚗 차·반려동물 (2-2, 값은 원래의 절반) — 서버 supabase/52_commute_garage.sql · 83_xmas_commute.sql과 같게
 export const CM_GACHA = 25, CM_REFUND = 10;
-export const CM_PETS = ['corgi', 'cat', 'hamster', 'rabbit', 'parrot', 'turtle'];
+export const CM_BASE_PETS = ['corgi', 'cat', 'hamster', 'rabbit', 'parrot', 'turtle'];   // 원래 6마리 ('동물 농장' 기준)
+export const CM_PETS = [...CM_BASE_PETS, 'rudolph'];                                     // + 🎄 83: 반려동물 루돌프
 // 조건 달성 할인가 / 바로 입양가 — 조건은 서버가 쌓은 기록 st로
 export const CM_PET_PRICE = {
   cat:     { deal: 300, direct: 600, met: (st) => !!st.mclear },
@@ -26,8 +28,14 @@ export const CM_PET_PRICE = {
   rabbit:  { deal: 190, direct: 375, met: (st) => st.jumps >= 30 },
   parrot:  { deal: 225, direct: 450, met: (st) => st.quotes >= 20 },
   turtle:  { deal: 375, direct: 750, met: (st) => st.slows >= 20 },
+  rudolph: { deal: 250, direct: 500, met: (_st, sv) => !!sv?.cars?.includes('sleigh'), seasonal: 'xmas' },
 };
-export const cmPetPrice = (st, pet) => { const p = CM_PET_PRICE[pet]; return p ? (p.met(st) ? p.deal : p.direct) : null; };
+export const cmPetPrice = (st, pet, sv, xmasOn = true) => {
+  const p = CM_PET_PRICE[pet];
+  if (!p) return null;
+  if (p.seasonal === 'xmas' && !xmasOn) return null;
+  return p.met(st, sv) ? p.deal : p.direct;
+};
 // 판마다 상한: 점프 3 · 감속 2(타임 컨트롤러만) · 새로 본 대사 1 + 3초마다 1 (60까지)
 export function cmRunStat(stat, secs, car) {
   const n = (v) => Math.max(0, Math.floor(+v || 0));
@@ -44,8 +52,8 @@ export function cmSaveAch(sv) {
   const ok = [];
   for (const [c, id] of [['morning', 'cm_morning'], ['evening', 'cm_evening'], ['night', 'cm_night'], ['gaiden', 'cm_neon']]) if (sv.clears?.includes(c)) ok.push(id);
   if ((sv.runs || 0) >= 50) ok.push('cm_runs50');
-  if (sv.cars.length >= 5) ok.push('cm_cars');
-  if (sv.pets.length >= 6) ok.push('cm_pets');
+  if (CM_BASE_CARS.every((c) => sv.cars.includes(c))) ok.push('cm_cars');
+  if (CM_BASE_PETS.every((p) => sv.pets.includes(p))) ok.push('cm_pets');
   return ok;
 }
 

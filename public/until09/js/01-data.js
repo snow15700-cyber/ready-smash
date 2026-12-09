@@ -9,8 +9,10 @@ const CAR_DB = [
     { id: 'suv', name: '튼튼한 SUV', model: 'santafe', color: 0x1d4ed8, desc: '충돌 1회 방어 (쉴드)', ability: 'SHIELD' },
     { id: 'light', name: '경량 해치백', model: 'pony', color: 0x10b981, desc: '점프 1회 추가 (총 3회)', ability: 'EXTRA_JUMP' },
     { id: 'drift', name: '드리프트 머신', model: 'sonata', color: 0x8b5cf6, desc: '좌우 이동 속도 3배', ability: 'FAST_MOVE' },
-    { id: 'time', name: '타임 컨트롤러', model: 'grandeur', color: 0x333333, desc: '시간 감속 2회 (점프 불가)', ability: 'TIME_SLOW' }
+    { id: 'time', name: '타임 컨트롤러', model: 'grandeur', color: 0x333333, desc: '시간 감속 2회 (점프 불가)', ability: 'TIME_SLOW' },
+    { id: 'sleigh', name: '루돌프 눈썰매', model: 'sleigh', color: 0xc81e1e, desc: '공중 활강 + 탁구 코인 20% 더', ability: 'GLIDE_BONUS', seasonal: 'xmas' }
 ];
+const BASE_CARS = CAR_DB.filter(c => !c.seasonal);   // 원래 5대 (뽑기·적 차량·'다 모음' 기준)
 
 const THEME_DB = {
     morning: { name: '출근길', sky: 0xb9c3cc, fogNear: 35, fogFar: 230, light: 0xf2f0ea, speedMult: 1.0, scoreMult: 1.0, spawnRate: 1.0, windowGlow: 0.0, sun: false },

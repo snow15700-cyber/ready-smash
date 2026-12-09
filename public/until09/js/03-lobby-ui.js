@@ -59,14 +59,17 @@ function renderLobbyPanel() {
             <button type="button" role="radio" aria-checked="${endlessMode}" class="lb-modebtn ${endlessMode ? 'sel endless' : ''} ${open ? '' : 'locked'}"${COURSE_INFO[selectedTheme].endlessOnly ? ' style="grid-column:1/-1"' : ''} onclick="setEndless(true)">${open ? '<svg class="ic" aria-hidden="true"><use href="#i-infinity"/></svg> 무한모드' : '<svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg> 무한모드'}<small>${open ? (COURSE_INFO[selectedTheme].endlessOnly ? (eb >= 60 ? `내 기록 ${eb.toFixed(1)}s · 곡이 돌 때마다 빨라져요` : '곡이 한 바퀴 돌 때마다 빨라져요') : eb >= 60 ? `내 기록 ${eb.toFixed(1)}s` : '지각해도 계속 달려요') : `${COURSE_NAMES[selectedTheme]} 클리어하면 열려요`}</small></button>
         </div>`;
     } else if (lobbyTab === 'car') {
-        html = '<div class="lb-grid">' + CAR_DB.map((c, i) => {
+        const visibleCars = CAR_DB.map((c, i) => ({ c, i })).filter(({ c }) => !c.seasonal || userData.ownedCars.includes(c.id) || (c.seasonal === 'xmas' && window.XMAS_ON));
+        const baseOwned = BASE_CARS.filter(c => userData.ownedCars.includes(c.id)).length;
+        html = '<div class="lb-grid">' + visibleCars.map(({ c, i }) => {
             const own = userData.ownedCars.includes(c.id);
-            if (!own) return `<div class="lb-card locked" aria-disabled="true"><i class="sw" style="background:${hex6(c.color)}"></i><b><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg> ${esc(c.name)}</b><span>뽑기로 얻을 수 있어요</span></div>`;
+            if (!own) return `<div class="lb-card locked" aria-disabled="true"><i class="sw" style="background:${hex6(c.color)}"></i><b><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg> ${esc(c.name)}</b><span>${c.seasonal === 'xmas' ? '🎄 크리스마스 이벤트로 얻을 수 있어요' : '뽑기로 얻을 수 있어요'}</span></div>`;
             return `<button type="button" class="lb-card ${i === currentCarIndex ? 'sel' : ''}" onclick="selectCar(${i})"><i class="sw" style="background:${hex6(c.color)}"></i><b>${esc(c.name)}</b><span>${esc(c.desc)}</span></button>`;
         }).join('') + `<button type="button" class="lb-gacha" onclick="rollGacha()"><svg class="ic" aria-hidden="true"><use href="#i-dices"/></svg> 차량 뽑기 (<i class="coin-dot"></i> <span id="gachaCostLabel">${GACHA_COST}</span>)</button>` +
-            `<p class="lb-note">보유 차량 ${userData.ownedCars.length}/${CAR_DB.length} · 중복이면 <i class="coin-dot"></i> ${GACHA_REFUND} 돌려받아요${window.Smash && Smash.acct ? '' : ' · 🏓 탁구에 로그인하면 뽑을 수 있어요'}</p></div>`;
+            `<p class="lb-note">기본 차량 ${baseOwned}/${BASE_CARS.length} · 중복이면 <i class="coin-dot"></i> ${GACHA_REFUND} 돌려받아요${window.Smash && Smash.acct ? '' : ' · 🏓 탁구에 로그인하면 뽑을 수 있어요'}</p></div>`;
     } else {
-        html = '<div class="lb-grid">' + PET_INFO.map(p => {
+        const visiblePets = PET_INFO.filter(p => !p.seasonal || userData.pets.includes(p.id) || (p.seasonal === 'xmas' && window.XMAS_ON));
+        html = '<div class="lb-grid">' + visiblePets.map(p => {
             const own = userData.pets.includes(p.id), dot = hex6(PetKit.cushionOf(p.id));
             if (own) {
                 const sel = userData.pet === p.id;

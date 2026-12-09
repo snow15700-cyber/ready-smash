@@ -19,6 +19,7 @@ import { playUI } from '../../audio.js';
 import { plazaApi, registerAddon } from '../../ui/plazaAddons.js';
 import { driverShape } from './driverShape.js';
 import { myEquip } from '../../account.js';
+import { SEASON_XMAS } from '../../xmas/flag.js';
 
 export const UNTIL09_URL = '/until09/';
 let cover = null; // 덮개 (iframe을 담은 div) — 있으면 '출근 중'
@@ -29,7 +30,10 @@ function open() {
   cover.id = 'commute-cover';
   cover.style.cssText = 'position:fixed;inset:0;z-index:200;background:#0b1020;padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0);opacity:0;transition:opacity .35s ease-out';
   const f = document.createElement('iframe');
-  f.src = UNTIL09_URL;
+  const q = new URLSearchParams();
+  if (SEASON_XMAS) q.set('xmas', '1');
+  if (new URLSearchParams(location.search).get('sleigh') === '1') q.set('sleigh', '1');
+  f.src = q.toString() ? `${UNTIL09_URL}?${q}` : UNTIL09_URL;
   f.title = '09시까지 출근하세요';
   f.allow = 'autoplay; fullscreen';
   f.style.cssText = 'display:block;width:100%;height:100%;border:0;background:#0b1020';
@@ -303,8 +307,9 @@ function shareNews(r) {
 let shapeKey = '', shapeP = null; // 🧑‍✈️ 차에 태울 내 캐릭터 모양 (commute/driver.md) — 꾸미기가 같으면 다시 안 뽑음
 window.smashCommute = {
   who,
+  xmas: SEASON_XMAS,
   driverShape() {
-    const eq = myEquip(), k = JSON.stringify([eq.body, eq.head, eq.face]);
+    const eq = myEquip(), k = JSON.stringify([eq.body, eq.head, eq.face, eq.acc]);
     if (k !== shapeKey || !shapeP) { shapeKey = k; shapeP = driverShape(eq); }
     return shapeP;
   },

@@ -362,7 +362,7 @@ function vehicleCars(kind) {
         highlightVehicle(v);                                     // B 테두리 + 바닥 빛 (사용자 확정 12/6)
         return v;
     }
-    const t = CAR_DB[Math.floor(Math.random() * CAR_DB.length)];
+    const t = BASE_CARS[Math.floor(Math.random() * BASE_CARS.length)];
     const c = createCarMesh(t.model, Math.random() * 0xffffff);
     return { mesh: c.mesh, width: c.width, length: c.length };
 }

@@ -827,10 +827,10 @@ export function localServer(fn, a) {
       else if (!fm || !(fm.renameUntil > now)) out = { status: 'late', name: nm };
       else { fm.name = nm; out = { status: 'ok', name: nm }; }
     } else if (fn === 'pingpong_commute_gacha') {
-      if (sv.cars.length >= CM.CM_CARS.length) out = { status: 'all', player: pj(p), save: save() };
+      if (CM.CM_BASE_CARS.every((c) => sv.cars.includes(c))) out = { status: 'all', player: pj(p), save: save() };
       else if ((p.coins || 0) < CM.CM_GACHA) out = { status: 'coins', price: CM.CM_GACHA, player: pj(p), save: save() };
       else {
-        const car = CM.CM_CARS[Math.floor(Math.random() * CM.CM_CARS.length)], isNew = !sv.cars.includes(car);
+        const car = CM.CM_BASE_CARS[Math.floor(Math.random() * CM.CM_BASE_CARS.length)], isNew = !sv.cars.includes(car);
         p.coins -= CM.CM_GACHA - (isNew ? 0 : CM.CM_REFUND);
         if (isNew) sv.cars.push(car);
         sv.pulls++;
@@ -838,7 +838,7 @@ export function localServer(fn, a) {
         out = { status: 'ok', car, new: isNew, refund: isNew ? 0 : CM.CM_REFUND, ach, player: pj(p), save: save() };
       }
     } else if (fn === 'pingpong_commute_adopt') {
-      const price = CM.cmPetPrice(sv.st, a.p_pet);
+      const price = CM.cmPetPrice(sv.st, a.p_pet, sv, SEASON_XMAS);
       if (price == null) out = { status: 'bad' };
       else if (sv.pets.includes(a.p_pet)) out = { status: 'owned', player: pj(p), save: save() };
       else if ((p.coins || 0) < price) out = { status: 'coins', price, player: pj(p), save: save() };
