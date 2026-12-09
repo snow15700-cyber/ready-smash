@@ -19,6 +19,18 @@ body.photo-on > :not(#c):not(#photo-cam):not(#toast) { visibility: hidden !impor
   display: flex; align-items: center; justify-content: center; background: rgba(28,38,66,.6); border: 1.5px solid var(--glass-line); color: #fff; box-shadow: none; }
 .pc-close .ic { width: 22px; height: 22px; }
 
+/* 🎞️ 폴라로이드 켬: 가운데 정사각형(인화지에 들어갈 곳)만 밝게 */
+.pc-sq { display: none; position: absolute; left: 50%; top: 50%; width: min(100vw, 100vh); height: min(100vw, 100vh); transform: translate(-50%, -50%);
+  outline: 2px dashed rgba(255,255,255,.7); outline-offset: -2px; }
+.photo-cam.pola .pc-sq { display: block; }
+/* 바깥 어둡게: 가로 화면 = 양옆 판 · 세로 화면 = 위아래 판 */
+.pc-sq::before, .pc-sq::after { content: ''; position: absolute; background: rgba(6,8,18,.62); top: 0; bottom: 0; width: 100vw; }
+.pc-sq::before { right: 100%; } .pc-sq::after { left: 100%; }
+@media (max-aspect-ratio: 1/1) {
+  .pc-sq::before, .pc-sq::after { left: 0; right: 0; width: auto; height: 100vh; top: auto; bottom: auto; }
+  .pc-sq::before { bottom: 100%; } .pc-sq::after { top: 100%; }
+}
+
 /* 아래 줄: [셀카|후면] (셔터) [3초][이름표] */
 .pc-bar { position: absolute; left: 50%; bottom: max(40px, 6vmin); transform: translateX(-50%); display: flex; align-items: center; gap: 22px; }
 .pc-modes, .pc-opts { display: flex; gap: 6px; padding: 5px; border-radius: 999px; background: rgba(28,38,66,.6); border: 1.5px solid var(--glass-line); }
@@ -63,7 +75,7 @@ body.photo-on > :not(#c):not(#photo-cam):not(#toast) { visibility: hidden !impor
 .pc-count.pop { animation: pcCount 1s ease-out; }
 @keyframes pcCount { 0% { transform: translate(-50%, -50%) scale(1.5); opacity: 0; } 15% { transform: translate(-50%, -50%) scale(1); opacity: 1; } 80% { opacity: 1; } 100% { opacity: .2; } }
 
-.photo-cam.res :is(.pc-bar, .pc-tip, .pc-close, .pc-poses) { visibility: hidden; } /* 저장 창이 떠 있는 동안 */
+.photo-cam.res :is(.pc-bar, .pc-tip, .pc-close, .pc-poses, .pc-sq) { visibility: hidden; } /* 저장 창이 떠 있는 동안 */
 
 /* 찰칵 순간 하얀 번쩍 */
 .pc-flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
@@ -75,7 +87,17 @@ body.photo-on > :not(#c):not(#photo-cam):not(#toast) { visibility: hidden !impor
 .pc-result.hidden { display: none; }
 .pc-card { width: min(620px, 100%); display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 22px;
   background: rgba(28,38,66,.78); border: 1.5px solid var(--glass-line); box-shadow: 0 16px 40px rgba(0,0,0,.35); animation: popIn .22s ease-out; }
-.pc-img { display: block; width: 100%; max-height: 62vh; object-fit: contain; border-radius: 12px; background: #000; }
+.pc-out { display: block; max-width: 100%; max-height: 56vh; margin: 0 auto; border-radius: 12px; background: #000; }
+/* 🎞️ 폴라로이드: 한 줄 글 + 액자 고르기 */
+.pc-polabox { display: flex; flex-direction: column; gap: 8px; }
+.pc-polabox.hidden { display: none; }
+.pc-cap { height: 46px; padding: 0 14px; border-radius: 12px; border: 1.5px solid var(--glass-line); background: rgba(255,255,255,.12); color: #fff;
+  font: 500 16px var(--font-ui); outline: none; user-select: text; }
+.pc-cap::placeholder { color: rgba(255,255,255,.55); }
+.pc-cap:focus { border-color: #fff; background: rgba(255,255,255,.18); }
+.pc-frames { display: flex; gap: 8px; }
+.pc-card .pc-frames button { flex: 1; height: 40px; font-size: 14px; background: var(--glass); border: 1.5px solid var(--glass-line); }
+.pc-card .pc-frames button.on { background: #fff; color: #1c2642; border-color: #fff; }
 .pc-btns { display: flex; gap: 10px; }
 .pc-card button { display: flex; align-items: center; justify-content: center; gap: 8px; height: 50px; border-radius: 14px; font-size: 17px; font-weight: 600; color: #fff; box-shadow: none; }
 .pc-card button .ic { width: 20px; height: 20px; }
