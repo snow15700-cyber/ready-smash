@@ -463,6 +463,10 @@ async function sqlCheck() {
     const srvP = psql(DB, `select string_agg(public.pingpong__fish_prices(to_timestamp(t / 1000.0)), ';' order by n) from unnest(array[${mts.join(',')}]::float8[]) with ordinality as x(t, n);`).split(';');
     const badP = mts.map((t, i) => { const p = MK.period(t), pr = MK.prices(p); return [`${p.day * 10 + p.idx}:${[...MK.MARKET_FISH, ...MK.BIG_FISH].map((id) => pr.list[id]).join(',')}`, srvP[i], new Date(t).toISOString()]; }).filter(([a, b]) => a !== b);
     must(!badP.length, `시세가 서버와 달라요(${badP.length}곳): ` + JSON.stringify(badP.slice(0, 3)));
+    // 85 🎄 한정 물고기 고정 가격: 서버 == market.js XMAS_PRICE (시세 섞이지 않음)
+    const xmP = psql(DB, `select string_agg(id || ':' || public.pingpong__fish_price(id, now()), ',' order by id) from public.pingpong_fish where cond = 'xmas' and kind = 'fish';`);
+    const xmW = MK.prices(MK.period(Date.now())).list, xmJ = ['xm_atka', 'xm_cod', 'xm_dev', 'xm_eel', 'xm_rudolph', 'xm_smelt'].sort().map((id) => `${id}:${xmW[id]}`).join(',');
+    must(xmP === xmJ, `85: 한정 물고기 고정 가격이 서버와 달라요: ${xmP} / ${xmJ}`);
     // 43 📰 소식 (13-1 ④): 회차 날씨(맑음·흐림·비·눈·모름)마다 서버 == market.js · 날씨는 회차마다 처음 것만 · anon이 부를 수 있음
     {
       const wxOf = (i) => [null, 'clear', 'cloudy', 'rain', 'snow'][i % 5];

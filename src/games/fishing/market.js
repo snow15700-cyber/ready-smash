@@ -21,9 +21,12 @@ import { BREAKS } from '../../breaks.js';
 
 export const BAG_MAX = 30;
 export const DAY_CAP = 1000;
-export const MARKET_FISH = SPECIES.filter((s) => s.grade === 'common').map((s) => s.id); // 7종 (rules.js 순서 = 서버 순서)
+export const MARKET_FISH = SPECIES.filter((s) => s.grade === 'common' && s.cond !== 'xmas').map((s) => s.id); // 7종 (rules.js 순서 = 서버 순서) — 🎄 한정 물고기는 시세 없이 고정 가격(XMAS_PRICE)
 export const JACKPOT_X = 2, LOW_X = 0.6, SPAN_X = 0.25;
-export const BIG_FISH = SPECIES.filter((s) => s.grade !== 'common').map((s) => s.id); // 희귀 8 + 전설 2 (rules.js 순서 = 서버 42 순서)
+export const BIG_FISH = SPECIES.filter((s) => s.grade !== 'common' && s.cond !== 'xmas').map((s) => s.id); // 희귀 8 + 전설 2 (rules.js 순서 = 서버 42 순서)
+// 🎄 연말 한정 물고기 고정 가격 (0.1코인 단위, 12/9 사용자 '고정 가격'): 일반 6 · 희귀 25 · 전설 50코인 — 시세·소식·많이 팔림 영향 없음. 서버 85_xmas_fish_price.sql과 같게
+export const XMAS_PRICE = { common: 60, rare: 250, legend: 500 };
+const XMAS_FISH = SPECIES.filter((s) => s.cond === 'xmas');
 export const BIG_SWING = { rare: [0.8, 0.4], legend: [0.5, 1.0] }; // [가장 낮은 배율, 폭] — 희귀 0.8~1.2 · 전설 0.5~1.5 (희귀는 아래 장르별이 먼저)
 // 13-3 ⑤ 장르별 시세 성격 (11/27 사용자 확정, 서버 48): 물고기의 장르(rules.js ZONE)로 [가장 낮은 배율, 폭]. 평균은 장르끼리 같음
 //   🎸 록 크게 출렁(일반 0.4~1.05 · 희귀 ±30%) · 🎷 재즈 지금 그대로(0.6~0.85 · ±20%) · 🎻 발라드 잔잔(0.675~0.775 · ±10%). 전설은 장르 없음(±50%)
@@ -146,6 +149,7 @@ export function prices(p, wx = wxFor(p)) {
   if (news) out[news.id] = Math.floor((out[news.id] * NEWS_X[news.dir] + 5) / 10);
   const demand = demandOf(p);
   for (const [id, x] of Object.entries(demand)) out[id] = Math.floor((out[id] * x + 5) / 10);
+  for (const s of XMAS_FISH) out[s.id] = XMAS_PRICE[s.grade];
   return { list: out, jackpot: MARKET_FISH[j], news, wx, demand };
 }
 // 물고기 하나의 지금 값(0.1코인 단위) — 별 q면 × 배율 후 반올림 (서버 pingpong__fish_qprice)
