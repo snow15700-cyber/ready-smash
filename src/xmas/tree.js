@@ -17,17 +17,17 @@ const softTex = () => (SOFT_TEX ||= canvasTex(64, 64, (g) => {
   g.fillRect(0, 0, 64, 64);
 }));
 
-// 트리 5단 잎의 높이(y) → 겉면 반지름 계산 (가랜드·전구·소원 오너먼트 공통)
+// 트리 5단 잎의 높이(y) → 겉면 반지름 계산 (가랜드·전구·소원 오너먼트 공통, 전체 높이 ~11m)
 const TIERS = [
-  { y0: 1.45, h: 2.35, r: 3.12, col: 0x1F4529 },
-  { y0: 2.85, h: 2.20, r: 2.58, col: 0x2B5733 },
-  { y0: 4.15, h: 2.00, r: 2.04, col: 0x1F4529 },
-  { y0: 5.35, h: 1.75, r: 1.48, col: 0x35643B },
-  { y0: 6.45, h: 1.55, r: 0.96, col: 0x47663B },
+  { y0: 1.55, h: 3.10, r: 3.85, col: 0x1F4529 },
+  { y0: 3.35, h: 2.90, r: 3.22, col: 0x2B5733 },
+  { y0: 5.05, h: 2.65, r: 2.55, col: 0x1F4529 },
+  { y0: 6.60, h: 2.35, r: 1.88, col: 0x35643B },
+  { y0: 8.05, h: 2.05, r: 1.22, col: 0x47663B },
 ];
 
 function coneRadiusAt(y) {
-  let best = 0.25;
+  let best = 0.28;
   for (const t of TIERS) {
     if (y >= t.y0 && y <= t.y0 + t.h) {
       const k = 1 - (y - t.y0) / t.h;
@@ -39,7 +39,7 @@ function coneRadiusAt(y) {
 
 function makeStarGeo() {
   const sh = new THREE.Shape();
-  const outer = 0.56, inner = 0.24;
+  const outer = 0.72, inner = 0.31;
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2 + Math.PI / 2;
     const r = i % 2 === 0 ? outer : inner;
@@ -48,7 +48,7 @@ function makeStarGeo() {
     else sh.lineTo(x, y);
   }
   sh.closePath();
-  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.14, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.03, bevelSegments: 1 });
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.18, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.04, bevelSegments: 1 });
   g.center();
   return g;
 }
@@ -111,35 +111,35 @@ export function buildXmasTree(anim) {
   const creamM = new THREE.MeshLambertMaterial({ color: 0xE5D0AC });
   const snowM = new THREE.MeshLambertMaterial({ color: 0xedf4fa });
 
-  const step = new THREE.Mesh(new THREE.CylinderGeometry(3.62, 3.82, 0.2, 16), stoneM);
-  step.position.y = 0.1;
+  const step = new THREE.Mesh(new THREE.CylinderGeometry(3.72, 3.9, 0.22, 16), stoneM);
+  step.position.y = 0.11;
   step.receiveShadow = true;
   root.add(step);
 
-  const planter = new THREE.Mesh(new THREE.CylinderGeometry(3.08, 3.22, 0.56, 16), burgM);
-  planter.position.y = 0.44;
+  const planter = new THREE.Mesh(new THREE.CylinderGeometry(3.25, 3.4, 0.65, 16), burgM);
+  planter.position.y = 0.5;
   planter.castShadow = true;
   planter.receiveShadow = true;
   root.add(planter);
 
-  const rimTop = new THREE.Mesh(new THREE.TorusGeometry(3.1, 0.065, 6, 24), creamM);
+  const rimTop = new THREE.Mesh(new THREE.TorusGeometry(3.27, 0.075, 6, 24), creamM);
   rimTop.rotation.x = Math.PI / 2;
-  rimTop.position.y = 0.72;
+  rimTop.position.y = 0.82;
   rimTop.userData.noCast = true;
   root.add(rimTop);
 
-  const snowCap = new THREE.Mesh(new THREE.CircleGeometry(3.06, 24), snowM);
+  const snowCap = new THREE.Mesh(new THREE.CircleGeometry(3.23, 24), snowM);
   snowCap.rotation.x = -Math.PI / 2;
-  snowCap.position.y = 0.725;
+  snowCap.position.y = 0.825;
   snowCap.receiveShadow = true;
   root.add(snowCap);
 
   // 3) 나무 기둥
   const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.46, 0.66, 1.85, 10),
+    new THREE.CylinderGeometry(0.58, 0.82, 2.2, 10),
     new THREE.MeshLambertMaterial({ color: 0x5a3a22 }),
   );
-  trunk.position.y = 1.45;
+  trunk.position.y = 1.6;
   trunk.castShadow = true;
   root.add(trunk);
 
@@ -157,28 +157,28 @@ export function buildXmasTree(anim) {
     root.add(cone);
 
     // 잎 끝 살짝 쌓인 눈 테두리
-    const frost = new THREE.Mesh(new THREE.TorusGeometry(t.r * 0.94, 0.055, 5, 12), snowM);
+    const frost = new THREE.Mesh(new THREE.TorusGeometry(t.r * 0.94, 0.068, 5, 12), snowM);
     frost.rotation.x = Math.PI / 2;
     frost.rotation.z = i * 0.42;
-    frost.position.y = t.y0 + 0.08;
+    frost.position.y = t.y0 + 0.09;
     frost.userData.noCast = true;
     root.add(frost);
   }
 
   // 5) 황금 샴페인 리본 가랜드 (나선형 튜브 1개)
   const ribbonPts = [];
-  const R_STEPS = 44;
+  const R_STEPS = 50;
   for (let i = 0; i <= R_STEPS; i++) {
     const k = i / R_STEPS;
-    const y = 1.75 + k * 5.95;
-    const a = k * Math.PI * 2 * 4.2;
-    const r = coneRadiusAt(y) + 0.07;
+    const y = 1.9 + k * 7.85;
+    const a = k * Math.PI * 2 * 4.5;
+    const r = coneRadiusAt(y) + 0.09;
     ribbonPts.push(new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r));
   }
   const ribbonMat = new THREE.MeshLambertMaterial({ color: 0xE5D0AC, emissive: 0x7a5f2e, emissiveIntensity: 0.14 });
   ribbonMat.userData.glow = [0.14, 0.58];
   const ribbon = new THREE.Mesh(
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ribbonPts), 64, 0.055, 5, false),
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ribbonPts), 72, 0.07, 5, false),
     ribbonMat,
   );
   ribbon.castShadow = false;
@@ -196,12 +196,12 @@ export function buildXmasTree(anim) {
   const haloPos = [];
   const haloCol = [];
   const tmpC = new THREE.Color();
-  const N_BULBS = 80;
+  const N_BULBS = 96;
   for (let i = 0; i < N_BULBS; i++) {
     const k = (i + 0.5) / N_BULBS;
-    const y = 1.85 + k * 5.85;
-    const a = k * Math.PI * 2 * 5.6 + 0.6;
-    const r = coneRadiusAt(y) + 0.11;
+    const y = 2.0 + k * 7.75;
+    const a = k * Math.PI * 2 * 6.0 + 0.6;
+    const r = coneRadiusAt(y) + 0.13;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     const ci = BULB_PAT[i % BULB_PAT.length];
     buckets[ci].push(x, y, z);
@@ -209,7 +209,7 @@ export function buildXmasTree(anim) {
     tmpC.setHex(BULB_COLS[ci].emissive);
     haloCol.push(tmpC.r, tmpC.g, tmpC.b);
   }
-  const bulbGeo = new THREE.SphereGeometry(0.075, 6, 5);
+  const bulbGeo = new THREE.SphereGeometry(0.09, 6, 5);
   const m4 = new THREE.Matrix4();
   BULB_COLS.forEach((p, ci) => {
     const arr = buckets[ci];
@@ -234,7 +234,7 @@ export function buildXmasTree(anim) {
   haloGeo.setAttribute('position', new THREE.Float32BufferAttribute(haloPos, 3));
   haloGeo.setAttribute('color', new THREE.Float32BufferAttribute(haloCol, 3));
   const haloMat = new THREE.PointsMaterial({
-    size: 0.56,
+    size: 0.68,
     sizeAttenuation: true,
     map: softTex(),
     vertexColors: true,
@@ -256,7 +256,7 @@ export function buildXmasTree(anim) {
   const starMat = new THREE.MeshLambertMaterial({ color: 0xffe49e, emissive: 0xffc84a, emissiveIntensity: 0.5 });
   starMat.userData.glow = [0.45, 1.85];
   const star = new THREE.Mesh(makeStarGeo(), starMat);
-  star.position.y = 8.45;
+  star.position.y = 10.65;
   star.castShadow = false;
   star.userData.noCast = true;
   star.userData.noBake = true;
@@ -272,8 +272,8 @@ export function buildXmasTree(anim) {
     toneMapped: false,
   });
   const starGlow = new THREE.Sprite(starGlowMat);
-  starGlow.position.y = 8.45;
-  starGlow.scale.setScalar(2.4);
+  starGlow.position.y = 10.65;
+  starGlow.scale.setScalar(3.1);
   starGlow.userData.noFocus = true;
   starGlow.userData.noBake = true;
   root.add(starGlow);
@@ -291,11 +291,11 @@ export function buildXmasTree(anim) {
   for (let i = 0; i < N_GIFTS; i++) {
     const a = (i / N_GIFTS) * Math.PI * 2 + (rnd() - 0.5) * 0.22;
     const onPlanter = i % 3 === 0;
-    const r = onPlanter ? 2.15 + rnd() * 0.45 : 3.32 + rnd() * 0.24;
-    const w = 0.42 + rnd() * 0.3;
-    const h = 0.34 + rnd() * 0.32;
-    const d = 0.42 + rnd() * 0.28;
-    const baseY = onPlanter ? 0.725 : 0.2;
+    const r = onPlanter ? 2.35 + rnd() * 0.42 : 3.45 + rnd() * 0.22;
+    const w = 0.5 + rnd() * 0.34;
+    const h = 0.4 + rnd() * 0.36;
+    const d = 0.5 + rnd() * 0.32;
+    const baseY = onPlanter ? 0.825 : 0.22;
     pos.set(Math.cos(a) * r, baseY + h / 2, Math.sin(a) * r);
     eul.set(0, -a + (rnd() - 0.5) * 0.6, 0);
     q.setFromEuler(eul);
@@ -340,7 +340,7 @@ export function buildXmasTree(anim) {
     blending: THREE.AdditiveBlending,
     toneMapped: false,
   });
-  const floorGlow = new THREE.Mesh(new THREE.PlaneGeometry(11.2, 11.2), floorGlowMat);
+  const floorGlow = new THREE.Mesh(new THREE.PlaneGeometry(11.6, 11.6), floorGlowMat);
   floorGlow.rotation.x = -Math.PI / 2;
   floorGlow.position.y = 0.036;
   floorGlow.visible = false;
@@ -368,10 +368,10 @@ export function buildXmasTree(anim) {
   ornMatGift.userData.glow = [0.12, 0.5];
 
   const ornPools = {
-    ball: new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 10, 8), ornMatBall, MAX_PER_TYPE),
-    star: new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.18, 0), ornMatStar, MAX_PER_TYPE),
-    cane: new THREE.InstancedMesh(new THREE.CylinderGeometry(0.055, 0.055, 0.34, 8), ornMatCane, MAX_PER_TYPE),
-    gift: new THREE.InstancedMesh(new THREE.BoxGeometry(0.24, 0.24, 0.24), ornMatGift, MAX_PER_TYPE),
+    ball: new THREE.InstancedMesh(new THREE.SphereGeometry(0.20, 10, 8), ornMatBall, MAX_PER_TYPE),
+    star: new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.22, 0), ornMatStar, MAX_PER_TYPE),
+    cane: new THREE.InstancedMesh(new THREE.CylinderGeometry(0.068, 0.068, 0.42, 8), ornMatCane, MAX_PER_TYPE),
+    gift: new THREE.InstancedMesh(new THREE.BoxGeometry(0.29, 0.29, 0.29), ornMatGift, MAX_PER_TYPE),
   };
   for (const im of Object.values(ornPools)) {
     im.count = 0;
@@ -403,10 +403,10 @@ export function buildXmasTree(anim) {
       // 소원이 적을 때도 보기 좋게 트리 중간~아래쪽부터 황금각 나선으로 고르게 배치
       const h = hashStr(w.id || i);
       const frac = total <= 1 ? 0.38 : (i + 0.5) / Math.min(total, 120);
-      const y = 2.0 + Math.min(0.95, frac) * 5.4 + (h - 0.5) * 0.22;
-      const clampedY = Math.max(1.9, Math.min(7.55, y));
+      const y = 2.3 + Math.min(0.95, frac) * 7.1 + (h - 0.5) * 0.26;
+      const clampedY = Math.max(2.15, Math.min(9.55, y));
       const a = i * goldenAngle + h * 0.45;
-      const r = coneRadiusAt(clampedY) + 0.14;
+      const r = coneRadiusAt(clampedY) + 0.16;
 
       const p = new THREE.Vector3(Math.cos(a) * r, clampedY, Math.sin(a) * r);
       const e = new THREE.Euler(
@@ -436,7 +436,7 @@ export function buildXmasTree(anim) {
     star.rotation.y = t * 0.55;
     const s = 1 + Math.sin(t * 2.2) * 0.055;
     star.scale.setScalar(s);
-    starGlow.scale.setScalar(2.2 + Math.sin(t * 2.2) * 0.32);
+    starGlow.scale.setScalar(2.9 + Math.sin(t * 2.2) * 0.4);
     if (pulse) {
       const dt = performance.now() / 1000 - pulse.t0;
       const im = ornPools[pulse.type];

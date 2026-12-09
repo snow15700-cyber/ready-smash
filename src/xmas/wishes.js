@@ -91,11 +91,11 @@ function openModal(dir = [0, 1]) {
   // 트리가 왼쪽에 멋지게 보이고 오른쪽에 소원 유리 창이 뜨도록 카메라 포커스
   const ux = dir[0], uz = dir[1];
   const rx = -uz, rz = ux; // 화면 오른쪽 방향
-  const shift = IS_MOBILE ? 0 : 2.2;
+  const shift = IS_MOBILE ? 0 : 2.8;
   plazaApi.view?.setInput(false);
   plazaApi.view?.setFocus({
-    pos: [TREE.x + ux * 11.4, 4.7, TREE.z + uz * 11.4],
-    look: [TREE.x + rx * shift, 4.35, TREE.z + rz * shift],
+    pos: [TREE.x + ux * 14.5, 5.6, TREE.z + uz * 14.5],
+    look: [TREE.x + rx * shift, 5.4, TREE.z + rz * shift],
     rate: 4.5,
     dur: 0.45,
   });
