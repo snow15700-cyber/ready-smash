@@ -6,6 +6,7 @@ import { GRADE } from './data.js';
 import { COND, JUNK, SPECIES } from './rules.js';
 import { scoreOfCm, sizeTier } from './rules.js';
 import { makeModel } from './models.js';
+import { SEASON_XMAS } from '../../xmas/flag.js';
 
 const KEY = 'fishing-dex', PKEY = 'fishing-sim-paddles';
 let dex = {}, paddles = [];
@@ -157,7 +158,8 @@ function card(s) {
   return d;
 }
 function render() {
-  const list = tab === 'fish' ? SPECIES : JUNK;
+  const raw = tab === 'fish' ? SPECIES : JUNK;
+  const list = raw.filter((s) => s.cond !== 'xmas' || SEASON_XMAS || dex[s.id]?.n || seen.has(s.id));
   const note = !online ? '' : srv === 'loading' ? ' · 불러오는 중…' : srv === 'fail' ? ' · ⚠️ 못 불러옴(다시 열면 재시도)' : '';
   el.querySelector('small').textContent = `${list.filter((s) => dex[s.id]?.n || seen.has(s.id)).length} / ${list.length}${note}`;
   el.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));

@@ -2,6 +2,7 @@
 // 브라우저 localStorage('smash-local-db')에 저장. ⚠️ 서버 SQL(supabase/NN_*.sql) 규칙을 바꾸면 여기도 같은 규칙으로.
 import { store, validPin, AI_HITS_PER_COIN, AI_DAY_MAX, AI_DAY_MAX_BOOST } from './account.js';
 import { BOSS_SETS, ITEMS, ITEM, GRADES, GACHA_PRICE, poolPity, poolOpen, forSale, EMOTE_SLOTS } from './items.js';
+import { SEASON_XMAS } from './xmas/flag.js';
 import { ACH, REWARD, GAG_PADDLES } from './achievements.js';
 // 업적과 같이 주는 아이템 (supabase/70 pingpong_ach_items와 같게): 🐋 대어잡이 막 클리어 = 사장님 옷 몸 + 머리
 const ACH_ITEMS = Object.fromEntries(BOSS_SETS.map((b) => [b.ach, ['body_' + b.outfit, 'head_' + b.hat]]));
@@ -67,8 +68,8 @@ function localFish(fn, a, p, db, now) {
   if (fn === 'pingpong_fish_cast') {
     const pt = FR.landingPoint(a.p_x == null ? 13 : +a.p_x, +a.p_aim || 0, a.p_power ?? 0.5, a.p_z == null ? undefined : +a.p_z); // 36: 서는 곳·판 넘기기는 landingPoint 안에서
     const near = FR.bubbleNear(pt.x, pt.z, FR.activeBubbles(nowMs() / 1000, 'normal'));
-    const owned = (p.owned || []).filter((id) => FR.LEGEND_PADDLES.some(([x]) => x === id));
-    const c = FR.rollCatch(near, { owned, genre: FR.standGenre(a.p_x == null ? 13 : +a.p_x, a.p_z == null ? undefined : +a.p_z), cond: { break: !!breakAt(nowMs()), night: FR.isNight(nowMs()), rain: !!a.p_rain } });
+    const owned = (p.owned || []).filter((id) => [...FR.LEGEND_PADDLES, ...FR.XMAS_LEGEND_PADDLES].some(([x]) => x === id));
+    const c = FR.rollCatch(near, { owned, genre: FR.standGenre(a.p_x == null ? 13 : +a.p_x, a.p_z == null ? undefined : +a.p_z), cond: { break: !!breakAt(nowMs()), night: FR.isNight(nowMs()), rain: !!a.p_rain, xmas: SEASON_XMAS } });
     let size = { cm: 0, s: 0 };
     if (c.kind === 'fish') { // 34: 보통 크기 × 배율 + 행운 주사위 (초보자 10마리 3번 · 오늘 첫 3마리 2번 · 이번 주 1등이 안 깨진 날 수만큼 +1, 최대 +4)
       const day = new Date(nowMs() + 9 * 3600e3).toISOString().slice(0, 10);
@@ -131,7 +132,8 @@ function localFish(fn, a, p, db, now) {
     const dex = Object.keys(p.fishDex || {});
     const ok = {
       fish10: dex.filter((id) => FR.CATCH[id]?.kind === 'fish').length >= 10,
-      fish_all: FR.SPECIES.every((s) => dex.includes(s.id)), junk_all: FR.JUNK.every((s) => dex.includes(s.id)),
+      fish_all: FR.SPECIES.filter((s) => s.cond !== 'xmas').every((s) => dex.includes(s.id)),
+      junk_all: FR.JUNK.filter((s) => s.cond !== 'xmas').every((s) => dex.includes(s.id)),
       fish_bread: c.item === 'baguette', fish_big: c.kind === 'fish' && (c.s ?? c.cm) >= FR.BIG_CM, fish_legend: c.kind === 'fish' && c.grade === 'legend', fish_perf10: run >= 10,
     };
     p.ach ||= {};

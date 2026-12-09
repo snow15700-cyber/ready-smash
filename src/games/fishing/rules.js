@@ -140,27 +140,34 @@ export const SPECIES = [
   ['seabream', '참돔', 'rare', '🐠', 100], ['blackporgy', '감성돔', 'rare', '🐟', 95], ['rockcod', '우럭', 'rare', '🐟', 95], ['yellowtail', '방어', 'rare', '🐟', 120], ['octopus', '문어', 'rare', '🐙', 110],
   ['lattegoby', '라테 망둥어', 'rare', '☕', 70, 'break'], ['moonhair', '달빛 갈치', 'rare', '🌙', 120, 'night'], ['raindrop', '빗방울 숭어', 'rare', '🌧️', 100, 'rain'],
   ['goldball', '황금 탁구공 물고기', 'legend', '🏓', 95], ['dragon', '경주 용왕 물고기', 'legend', '🌊', 150],
+  // 🎄 연말 한정 물고기 6종 (docs/dev/xmas.md, cond = 'xmas' — 도감 완성 업적 제외)
+  ['xm_smelt', '눈꽃 빙어', 'common', '❄️', 75, 'xmas'], ['xm_atka', '임연수 씨', 'common', '🐟', 90, 'xmas'],
+  ['xm_eel', '얼음 장어', 'rare', '🧊', 115, 'xmas'], ['xm_rudolph', '빨간 코 삼치', 'rare', '🔴', 105, 'xmas'], ['xm_cod', '산타 모자 대구', 'rare', '🎅', 120, 'xmas'],
+  ['xm_dev', '개발자 신재현', 'legend', '👨‍💻', 191, 'xmas'],
 ].map(([id, name, grade, emoji, base, cond]) => ({ kind: 'fish', id, name, grade, emoji, base, cond }));
 // 13-3 ⑤ 3단계 (11/27 사용자 확정): 장르 구역 물고기 — 그 자리에서 '잘 나오는 물고기'. 전설 2종은 구역 없음(어디서나 같게)
 //   = SQL 48 pingpong_fish.genre. 시세 성격(록 크게 출렁 · 재즈 보통 · 발라드 잔잔)도 이 장르로(market.js GENRE_SWING)
 export const ZONE = {
-  jazz: ['rockfish', 'greenling', 'blackporgy', 'octopus', 'moonhair', 'lattegoby'],
-  rock: ['mackerel', 'squid', 'puffer', 'yellowtail', 'rockcod'],
-  ballad: ['horse', 'flounder', 'seabream', 'raindrop'],
+  jazz: ['rockfish', 'greenling', 'blackporgy', 'octopus', 'moonhair', 'lattegoby', 'xm_atka', 'xm_cod'],
+  rock: ['mackerel', 'squid', 'puffer', 'yellowtail', 'rockcod', 'xm_rudolph'],
+  ballad: ['horse', 'flounder', 'seabream', 'raindrop', 'xm_smelt', 'xm_eel'],
 };
 for (const [g, ids] of Object.entries(ZONE)) for (const id of ids) SPECIES.find((s) => s.id === id).genre = g;
 export const ZONE_RATE = 0.7; // 등급을 먼저 뽑고, 그 안에서 내 자리 장르 물고기가 70%
 export const JUNK = [
   ['stick', '나뭇가지', '🪵'], ['can', '빈 캔', '🥫'], ['boot', '장화', '👢'], ['bottle', '페트병', '🧴'], ['kelp', '해초', '🌿'],
   ['shell', '조개껍데기', '🐚'], ['oldball', '낡은 탁구공', '🏓'], ['brokenpaddle', '부러진 탁구채', '🏓'], ['baguette', '김제빵의 바게트', '🥖'],
-].map(([id, name, emoji]) => ({ kind: 'junk', id, name, grade: 'common', emoji }));
+  // 🎄 연말 한정 잡동사니 2종 (바다 지킴이 업적 제외)
+  ['xm_sock', '크리스마스 양말', '🧦', 'xmas'], ['xm_giftbox', '빈 선물 상자', '🎁', 'xmas'],
+].map(([id, name, emoji, cond]) => ({ kind: 'junk', id, name, grade: 'common', emoji, cond }));
 // '에이… 빈 캔이네' / '장화네' — 마지막 글자에 받침이 있으면 '이네'
 export const ineName = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c < 11172 && c % 28 ? '이네' : '네'); };
 export const CATCH = Object.fromEntries([...SPECIES, ...JUNK].map((c) => [c.id, c]));
-// 전설 탁구채 7종 (items.js와 같은 id). 낚시 전용 '황금 물고기 탁구채'는 나중에(사용자 11/25)
+// 전설 탁구채 7종 (+ 연말 동안 크리스마스 전설 탁구채 2종 섞기)
 export const LEGEND_PADDLES = [['paddle_pan', '프라이팬'], ['paddle_guitar', '통기타'], ['paddle_keyboard', '키보드'], ['paddle_mouse', '마우스'], ['paddle_phone', '스마트폰'], ['paddle_duck', '고무 오리'], ['paddle_hammer', '뿅망치']];
+export const XMAS_LEGEND_PADDLES = [['paddle_xmas_cane', '지팡이 사탕'], ['paddle_xmas_gift', '선물 상자']];
 export const PADDLE_DUP_PIECES = 30; // 이미 가진 것이면 상점 조각 30개 (뽑기 전설 중복과 같음)
-export const COND = { break: { icon: '☕', label: '쉬는 시간에만' }, night: { icon: '🌙', label: '밤에만' }, rain: { icon: '🌧️', label: '비 올 때만' } };
+export const COND = { break: { icon: '☕', label: '쉬는 시간에만' }, night: { icon: '🌙', label: '밤에만' }, rain: { icon: '🌧️', label: '비 올 때만' }, xmas: { icon: '🎄', label: '연말에만' } };
 export const PADDLE_RATE = 0.01, JUNK_RATE = 0.13, COND_RATE = 0.4; // 잡동사니 = '일반'의 13%(전체 약 10%) · 조건 물고기 = 조건이 맞을 때 희귀의 40%
 // 기포 가까이 떨어질수록 희귀·전설 ↑ (빗나가도 일반은 잡힘). [일반, 희귀, 전설] %, near 0·1·2
 export const ODDS = [[72, 25, 3], [45, 43, 12], [25, 55, 20]];
@@ -173,23 +180,28 @@ function pickZone(arr, genre, rnd) {
   if (!mine.length || !other.length) return pick(arr, rnd);
   return rnd() < ZONE_RATE ? pick(mine, rnd) : pick(other, rnd);
 }
-// ctx: { cond: { break, night, rain }, owned: [가진 탁구채 id], genre: 선 자리 장르(standGenre, 없으면 구역 없음) }
+// ctx: { cond: { break, night, rain, xmas }, owned: [가진 탁구채 id], genre: 선 자리 장르(standGenre, 없으면 구역 없음) }
 export function rollCatch(near, ctx, rnd = Math.random) {
-  if (rnd() < PADDLE_RATE) return paddleCatch(ctx.owned || [], rnd);
+  const xmas = !!ctx.cond?.xmas;
+  if (rnd() < PADDLE_RATE) return paddleCatch(ctx.owned || [], rnd, xmas);
   const [c, r] = ODDS[near] || ODDS[0];
   const x = rnd() * 100, g = ctx.genre;
-  if (x < c) return rnd() < JUNK_RATE ? pick(JUNK, rnd) : pickZone(SPECIES.filter((s) => s.grade === 'common'), g, rnd);
+  if (x < c) {
+    if (rnd() < JUNK_RATE) return pick(JUNK.filter((j) => !j.cond || ctx.cond?.[j.cond]), rnd);
+    return pickZone(SPECIES.filter((s) => s.grade === 'common' && (!s.cond || ctx.cond?.[s.cond])), g, rnd);
+  }
   if (x < c + r) {
-    const conds = SPECIES.filter((s) => s.cond && ctx.cond?.[s.cond]);
+    const conds = SPECIES.filter((s) => s.grade === 'rare' && s.cond && ctx.cond?.[s.cond]);
     if (conds.length && rnd() < COND_RATE) return pickZone(conds, g, rnd);
     return pickZone(SPECIES.filter((s) => s.grade === 'rare' && !s.cond), g, rnd);
   }
-  return pick(SPECIES.filter((s) => s.grade === 'legend'), rnd);
+  return pick(SPECIES.filter((s) => s.grade === 'legend' && (!s.cond || ctx.cond?.[s.cond])), rnd);
 }
 // 아직 없는 전설 탁구채 중 하나, 다 있으면 아무거나 + 조각 30개 (사용자 확정 11/25). 리듬은 희귀처럼 두 단계
-export function paddleCatch(owned, rnd = Math.random) {
-  const left = LEGEND_PADDLES.filter(([id]) => !owned.includes(id));
-  const [id, name] = pick(left.length ? left : LEGEND_PADDLES, rnd);
+export function paddleCatch(owned, rnd = Math.random, xmas = false) {
+  const pool = xmas ? [...LEGEND_PADDLES, ...XMAS_LEGEND_PADDLES] : LEGEND_PADDLES;
+  const left = pool.filter(([id]) => !owned.includes(id));
+  const [id, name] = pick(left.length ? left : pool, rnd);
   return { kind: 'paddle', id, name, grade: 'rare', emoji: '🏓', dup: !left.length };
 }
 

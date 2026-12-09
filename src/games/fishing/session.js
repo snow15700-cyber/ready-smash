@@ -9,6 +9,7 @@
 //   onEvent: { k: 'cast', to: [x, z] } · { k: 'bite' } · { k: 'catch', c, cm, grade } · { k: 'miss' } · { k: 'ready' }
 import * as THREE from 'three';
 import { makeCharacter } from '../../scene.js';
+import { SEASON_XMAS } from '../../xmas/flag.js';
 import { FISH, GRADE, STAGES, TUNE, biteSeq, pickCatch, stageOf, stageRhythm } from './data.js';
 import { addPaddle, applyServerCatch, dexOpen, fishCount, modelImage, openDex, ownedPaddles, recordCatch, refreshDex } from './dex.js';
 import { BIG_CM, CATCH, LEGEND_PADDLES, PADDLE_DUP_PIECES, SPECIES, STAND, activeBubbles, bubbleNear, castHeading, clampStand, standGenre, cmOfScore, fishSize, ineName, isNight, landingPoint, luckDice, modelScale, sizeTier, walkStand } from './rules.js';
@@ -124,7 +125,7 @@ export function createFishing(opt) {
   };
   function catchCtx() {
     const c = TUNE.cond;
-    return { owned: ownedPaddles(), genre: TUNE.genre, cond: c === 'auto' ? { break: !!breakAt(), night: isNight(Date.now()), rain: false } : { [c]: true } };
+    return { owned: ownedPaddles(), genre: TUNE.genre, cond: c === 'auto' ? { break: !!breakAt(), night: isNight(Date.now()), rain: false, xmas: SEASON_XMAS } : { [c]: true } };
   }
 
   // ── 글자·판정
