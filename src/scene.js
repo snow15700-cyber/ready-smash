@@ -119,6 +119,13 @@ function disposeArena(root) {
   });
 }
 
+// 📸 사진 찍기 '이름표 숨기기' (docs/dev/xmas.md 7-2): 머리 위 이름표를 한꺼번에 숨김/다시 보임
+const ALL_TAGS = new Set();
+let tagsOff = false;
+export function setNameTagsHidden(on) {
+  tagsOff = !!on;
+  for (const t of ALL_TAGS) t.visible = !tagsOff && !!t.parent?.userData.tag;
+}
 // 금빛 이름표 다시 그리기 몫 (그리기 한 번마다 2개까지, setTag)
 const goldBudget = { frame: -1, n: 0 }, goldV = new THREE.Vector3();
 
@@ -933,8 +940,9 @@ export function makeCharacter(paddleColor) {
       tag.center.set(0.5, 0.27); // 이름 알약 가운데가 예전 이름표 자리 (칭호는 그 위)
       tag.position.set(0, 1.52, 0);
       group.add(tag);
+      ALL_TAGS.add(tag);
     }
-    tag.visible = true;
+    tag.visible = !tagsOff;
     // 금빛 칭호(🤝 [드림팀] 등)는 빛줄기·별이 움직이므로 그려질 때만 다시 그림 (보통 칭호는 한 번만)
     // 사람이 많을 때 가볍게 (optimization.md 프레임 드랍 6-①): 가까우면(8m 안) 1초에 5번, 멀면 1초에 2번,
     // 한 번 그리는 화면에서 금빛 이름표는 2개까지만 다시 그림 (여럿이 같은 프레임에 몰리지 않게 — 나머지는 다음 프레임에)

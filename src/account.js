@@ -589,9 +589,7 @@ export async function xmasWishSave(text, ornament = 'ball', anonymous = false) {
     p_ornament: ornament,
     p_anonymous: !!anonymous,
   });
-  if (r.status === 'ok' && r.reward && account.shop?.owned && !account.shop.owned.includes(r.reward)) {
-    account.shop.owned.push(r.reward);
-  }
+  if (r.status === 'ok' && r.reward) account.shop?.owned?.add(r.reward); // owned = Set
   return r;
 }
 /* ───────── 🎁 연말 트리 아래 매일 선물 상자 (supabase/84_xmas_advent.sql, docs/dev/xmas.md 6단계) ───────── */
@@ -606,7 +604,7 @@ export async function xmasGiftOpen() {
   const r = await call('pingpong_xmas_gift_open', { p_token: token() });
   if (r.status === 'ok') {
     if (r.player) account.player = { ...EMPTY_STATS, ...r.player };
-    if (r.special && r.special !== 'sleigh' && account.shop?.owned && !account.shop.owned.includes(r.special)) account.shop.owned.push(r.special);
+    if (r.special && r.special !== 'sleigh') account.shop?.owned?.add(r.special); // owned = Set
   }
   return r;
 }

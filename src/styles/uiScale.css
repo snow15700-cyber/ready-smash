@@ -14,5 +14,5 @@
 body > .howto-pop, /* 광장 위 창(09시 이사·바탕화면 설치 안내) */
 #goal-gift, #prop-pop, #food-pill, #xmas-wish-pop .xw-card, #xmas-gift-pop .xa-card, /* 다 같이 목표 선물 · 광장 물건 창 · 음식 알약 · 연말 트리 소원 창 · 매일 선물 상자 */
 #hud > :is(#scoreboard, #stats, #hint, #exit, #hud-snd, #crowd-pill, #net-pill, #net-diag), /* 경기 화면: 점수판·랠리 카드·안내 글·나가기·소리·관중·연결 표시 (판정 #judge·내 차례 #turn·결과 띠 #result는 연출이라 그대로) */
-#photo-cam > :is(.pc-tip, .pc-close, .pc-shutter), #photo-cam .pc-card, /* 📸 사진 찍기 뷰파인더 버튼·저장 창 */
+#photo-cam > :is(.pc-tip, .pc-close, .pc-bar, .pc-poses), #photo-cam .pc-card, /* 📸 사진 찍기 뷰파인더 버튼·포즈 줄·저장 창 (3·2·1 숫자는 연출이라 그대로) */
 #toast, #ach-pop { zoom: var(--ui-scale); }

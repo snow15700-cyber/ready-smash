@@ -36,16 +36,18 @@ export function emotePanelHtml() {
 }
 
 // 내 감정표현 하기. 돌려줌: true = 했음
-export function doEmote(key) {
+// anyOwned (📸 셀카 포즈 줄, docs/dev/xmas.md 7-2): 4칸에 없어도 가진 것이면 내 화면에서만 (남들은 4칸에 있는 것만 받으니 안 보냄)
+export function doEmote(key, { anyOwned = false } = {}) {
   const id = 'emote_' + key;
-  if (!emoteSlots(myEquip()).includes(id)) return false;
+  const slot = emoteSlots(myEquip()).includes(id);
+  if (!slot && !(anyOwned && account.shop?.owned?.has(id))) return false;
   const why = blocked();
   if (why) { hud.toast(why === true ? '지금은 감정표현을 할 수 없어요' : why, 2000); return false; }
   const now = performance.now() / 1000;
   if (now - lastSend < GAP) return false;
   lastSend = now;
   plazaApi.view.emote(plazaApi.myId(), key, { sound: true });
-  plazaApi.send({ k: 'emo', e: key });
+  if (slot) plazaApi.send({ k: 'emo', e: key });
   return true;
 }
 

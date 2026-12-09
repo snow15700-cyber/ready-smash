@@ -35,7 +35,8 @@ export const winFresh = (v) => { win.fresh = v; };
 
 // 매 프레임 (광장이 보일 때). p = 내 위치 [x, z]
 // busy = 콘텐츠(낚시 등)가 화면을 맡는 중 · gacha = 뽑기 기계 연출 카메라(없으면 null)
-export function windowFrame(p, { view, pz, myFig, myLook, busy, gacha }) {
+// photo = 📸 셀카 카메라 자리(ui/photoCam.js photoFocus, 없으면 null)
+export function windowFrame(p, { view, pz, myFig, myLook, busy, gacha, photo }) {
   view.setInput(curScreen === 'lobby' && !busy);
   const scr = curScreen === 'dress' || curScreen === 'rank' ? curScreen : '';
   if (scr !== win.scr) {
@@ -71,6 +72,7 @@ export function windowFrame(p, { view, pz, myFig, myLook, busy, gacha }) {
     const lx = p[0] + uz * side, lz = p[1] - ux * side;
     view.setFocus({ pos: [lx + ux * C.r, C.y, lz + uz * C.r], look: [lx, C.lookY, lz] });
   } else if (scr === 'rank') view.setFocus(WIN_CAM.rank);
+  else if (photo) view.setFocus(photo);
   else { view.setFocus(null); win.look = ''; }
   win.fresh = false;
 }
