@@ -1289,11 +1289,16 @@ function chick(root, char, headless) {
 }
 // 사용자 확정: B안(흰 머리를 숨기고 병아리 한 마리). A안은 chick(root, char, false)
 BUILD.chick = (root, char) => chick(root, char, true);
-const HIDE_HEAD = new Set(['chick']);
+const HIDE_HEAD = new Set(['chick', 'xmas_ginger', 'xmas_snowman', 'xmas_tree']);
 // 팔·날개·발바닥이 이미 있는 옷: 떠 있는 손을 숨김 (사용자 확정 12/1, hands.md)
 const OWN_ARMS = new Set(['bear', 'gummy', 'chick', 'penguin']);
 // 머리 아이템 자리 (흰 머리 대신 다른 머리가 있는 옷): 머리 중심 y·크기 s(가로)·sy(세로) (사용자 확정: 병아리 위에 그대로 얹기)
-const HAT_AT = { chick: { y: 0.94, s: 1.45, sy: 1.05 } };
+const HAT_AT = {
+  chick: { y: 0.94, s: 1.45, sy: 1.05 },
+  xmas_ginger: { y: 1.17, s: 1.03 },
+  xmas_snowman: { y: 1.17, s: 1.0 },
+  xmas_tree: { y: 1.24, s: 0.92 },
+};
 
 // 곰젤리: 반투명 빨간 젤리 곰 몸 (배·팔·다리), 설탕 반짝
 BUILD.gummy = (root, char) => {
@@ -2174,6 +2179,246 @@ BUILD.bear = (root, char) => {
   };
 };
 
+/* ═════════════ 🎄 크리스마스 한정 몸 6종 (docs/dev/ref/xmas/03_bodies.png) ═════════════ */
+const xFlat = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...o });
+
+// 03-01 눈꽃 니트 (일반): 네이비 노르딕 눈꽃 스웨터
+PAINT.xmas_knit = (g) => {
+  band(g, BY0, BY1, '#f4f3ef');
+  band(g, 0.16, 0.99, '#233b6e');
+  // 목·밑단 진한 네이비 시보리 + 세로 골
+  band(g, 0.91, 0.99, '#1a2d57');
+  band(g, 0.16, 0.24, '#1a2d57');
+  g.fillStyle = 'rgba(255,255,255,0.09)';
+  for (let x = 0; x < TW; x += 14) { g.fillRect(x, py(0.99), 5, py(0.91) - py(0.99)); g.fillRect(x, py(0.24), 5, py(0.16) - py(0.24)); }
+  // 위·아래 흰 지그재그 띠
+  const zig = (y, amp) => {
+    g.strokeStyle = '#eef2fa'; g.lineWidth = 7; g.beginPath();
+    for (let x = 0; x <= TW; x += 24) { const yy = py(y) + (Math.round(x / 24) % 2 ? amp : -amp); if (x === 0) g.moveTo(x, yy); else g.lineTo(x, yy); }
+    g.stroke();
+  };
+  zig(0.84, 10); zig(0.29, 10);
+  // 가슴 둘레 큰 흰 눈꽃 6개
+  const flake = (cx, cy, r) => {
+    g.strokeStyle = '#f2f5fb'; g.lineWidth = 8;
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 4;
+      g.beginPath(); g.moveTo(cx - Math.cos(a) * r, cy - Math.sin(a) * r); g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); g.stroke();
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4, bx = cx + Math.cos(a) * r * 0.65, by = cy + Math.sin(a) * r * 0.65;
+      g.fillStyle = '#f2f5fb'; g.fillRect(bx - 5, by - 5, 10, 10);
+    }
+  };
+  const step = TW / 6;
+  for (let i = 0; i < 6; i++) {
+    const cx = i * step + step * 0.5;
+    flake(cx, py(0.68), 46);
+    circle(g, cx + step * 0.5, py(0.75), 7, '#eef2fa');
+    circle(g, cx + step * 0.5, py(0.58), 7, '#eef2fa');
+  }
+};
+
+// 03-02 초록 니트 (일반): 포레스트 그린 트리·다이아 어글리 스웨터
+PAINT.xmas_knit2 = (g) => {
+  band(g, BY0, BY1, '#f4f3ef');
+  band(g, 0.16, 0.99, '#2b7a44');
+  band(g, 0.91, 0.99, '#1f5c33');
+  band(g, 0.16, 0.24, '#1f5c33');
+  g.fillStyle = 'rgba(255,255,255,0.08)';
+  for (let x = 0; x < TW; x += 14) { g.fillRect(x, py(0.99), 5, py(0.91) - py(0.99)); g.fillRect(x, py(0.24), 5, py(0.16) - py(0.24)); }
+  // 빨강·흰 지그재그 띠
+  const zig = (y, col, amp = 10) => {
+    g.strokeStyle = col; g.lineWidth = 8; g.beginPath();
+    for (let x = 0; x <= TW; x += 28) { const yy = py(y) + (Math.round(x / 28) % 2 ? amp : -amp); if (x === 0) g.moveTo(x, yy); else g.lineTo(x, yy); }
+    g.stroke();
+  };
+  zig(0.84, '#d93232'); zig(0.79, '#f4f2ec', 7);
+  zig(0.32, '#d93232'); zig(0.27, '#f4f2ec', 7);
+  // 중앙 빨강·흰 트리 교차 줄
+  const step = TW / 8;
+  for (let i = 0; i < 8; i++) {
+    const cx = i * step + step * 0.5, col = i % 2 ? '#f4f2ec' : '#d93232';
+    g.fillStyle = col;
+    for (const [dy, w, h] of [[-58, 22, 34], [-30, 34, 38], [2, 46, 42]]) {
+      g.beginPath(); g.moveTo(cx, py(0.56) + dy); g.lineTo(cx - w, py(0.56) + dy + h); g.lineTo(cx + w, py(0.56) + dy + h); g.closePath(); g.fill();
+    }
+    g.fillRect(cx - 8, py(0.56) + 42, 16, 20);
+  }
+};
+
+// 03-03 산타 코트 (고급): 빨간 코트 + 3D 흰 털 테두리/앞여밈 + 검정 벨트·금색 버클
+BUILD.xmas_santa = (root) => {
+  skin(root, (g) => {
+    band(g, BY0, BY1, '#c8232c');
+    band(g, 0.01, 0.22, '#a81c24');
+  });
+  const fur = xFlat('#f5f4f0');
+  const beltM = xFlat('#222226');
+  const goldM = phong('#eab836', { shininess: 110, specular: '#fff2b0', flatShading: true });
+
+  // 목 흰 털 칼라 + 밑단 흰 털
+  const collar = mesh(new THREE.TorusGeometry(0.165, 0.032, 6, 14), fur, 0, 0.89, 0, root);
+  collar.rotation.x = Math.PI / 2;
+  const hem = mesh(new THREE.TorusGeometry(0.184, 0.028, 6, 14), fur, 0, 0.24, 0, root);
+  hem.rotation.x = Math.PI / 2;
+  // 앞여밈 세로 흰 털
+  mesh(new THREE.BoxGeometry(0.056, 0.65, 0.034), fur, 0, 0.56, -0.175, root);
+
+  // 검정 벨트 + 금색 버클
+  const belt = mesh(new THREE.CylinderGeometry(0.194, 0.194, 0.078, 18, 1, true), beltM, 0, 0.43, 0, root);
+  belt.material.side = THREE.DoubleSide;
+  const buck = new THREE.Group();
+  buck.position.set(0, 0.43, -0.196);
+  root.add(buck);
+  mesh(new THREE.BoxGeometry(0.095, 0.016, 0.022), goldM, 0, 0.042, 0, buck);
+  mesh(new THREE.BoxGeometry(0.095, 0.016, 0.022), goldM, 0, -0.042, 0, buck);
+  mesh(new THREE.BoxGeometry(0.016, 0.096, 0.022), goldM, -0.042, 0, 0, buck);
+  mesh(new THREE.BoxGeometry(0.016, 0.096, 0.022), goldM, 0.042, 0, 0, buck);
+  mesh(new THREE.BoxGeometry(0.036, 0.012, 0.024), goldM, -0.015, 0, -0.004, buck);
+};
+
+// 03-04 진저브레드 쿠키맨 (고급, HIDE_HEAD): 쿠키 몸+머리 + 흰 아이싱 얼굴·물결 + 초록·빨강 단추
+BUILD.xmas_ginger = (root) => {
+  skin(root, (g) => {
+    band(g, BY0, BY1, '#bc763a');
+    // 목·밑단 물결 흰 아이싱
+    const wave = (y) => {
+      g.strokeStyle = '#f8f6f2'; g.lineWidth = 14; g.lineCap = 'round'; g.beginPath();
+      for (let x = 0; x <= TW; x += 8) {
+        const yy = py(y) + Math.sin((x / TW) * Math.PI * 24) * 14;
+        if (x === 0) g.moveTo(x, yy); else g.lineTo(x, yy);
+      }
+      g.stroke();
+    };
+    wave(0.84); wave(0.24);
+  });
+  // 쿠키 머리 + 아이싱 웃는 얼굴
+  const headTex = canvasTex(512, 256, (g, w, h) => {
+    g.fillStyle = '#bc763a'; g.fillRect(0, 0, w, h);
+    const cx = w * 0.75, cy = h * 0.52;
+    g.fillStyle = '#ffffff'; g.strokeStyle = '#ffffff'; g.lineCap = 'round';
+    // 두 눈 + 눈썹
+    circle(g, cx - 32, cy - 8, 12, '#ffffff');
+    circle(g, cx + 32, cy - 8, 12, '#ffffff');
+    g.lineWidth = 8;
+    for (const dx of [-32, 32]) { g.beginPath(); g.arc(cx + dx, cy - 22, 16, Math.PI * 1.15, Math.PI * 1.85); g.stroke(); }
+    // 웃는 입
+    g.lineWidth = 10;
+    g.beginPath(); g.arc(cx, cy + 14, 28, 0.15, Math.PI - 0.15); g.stroke();
+  });
+  const head = mesh(new THREE.SphereGeometry(0.165, 20, 14), lam('#ffffff', { map: headTex }), 0, 1.17, 0, root);
+  head.rotation.y = Math.PI;
+  // 초록·빨강 젤리 단추 2개
+  mesh(new THREE.IcosahedronGeometry(0.028, 1), phong('#2ea043', { shininess: 90, flatShading: true }), 0, 0.65, -0.184, root).scale.set(1, 1, 0.6);
+  mesh(new THREE.IcosahedronGeometry(0.028, 1), phong('#e03131', { shininess: 90, flatShading: true }), 0, 0.50, -0.184, root).scale.set(1, 1, 0.6);
+};
+
+// 03-05 눈사람 (고급, HIDE_HEAD): 2단 흰 눈사람 + 줄무늬 목도리 + 석탄 단추 + 미니 검정 모자(hatHide)
+BUILD.xmas_snowman = (root) => {
+  const snow = xFlat('#f5f7fa');
+  const coal = xFlat('#222428');
+  const bot = mesh(new THREE.IcosahedronGeometry(0.205, 2), snow, 0, 0.25, 0, root);
+  bot.scale.set(1.02, 1.15, 1.02);
+  const mid = mesh(new THREE.IcosahedronGeometry(0.185, 2), snow, 0, 0.66, 0, root);
+  mid.scale.set(1.0, 1.12, 1.0);
+  mesh(new THREE.IcosahedronGeometry(0.16, 2), snow, 0, 1.16, 0, root);
+
+  // 눈사람 얼굴: 석탄 눈 2 + 주황 당근 코
+  for (const s of [-1, 1]) mesh(new THREE.IcosahedronGeometry(0.018, 0), coal, s * 0.055, 1.19, -0.145, root);
+  const carrot = mesh(new THREE.ConeGeometry(0.02, 0.066, 6), xFlat('#f28c28'), 0, 1.145, -0.184, root);
+  carrot.rotation.x = -Math.PI / 2;
+
+  // 배 위 석탄 단추 3개
+  for (const [y, z] of [[0.73, -0.184], [0.58, -0.184], [0.36, -0.198]]) {
+    mesh(new THREE.IcosahedronGeometry(0.022, 0), coal, 0, y, z, root).scale.set(1, 1, 0.6);
+  }
+
+  // 빨강·흰 줄무늬 목도리 + 앞 늘어짐
+  const scTex = canvasTex(256, 64, (c, w, h) => {
+    c.fillStyle = '#f6f6f4'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#d62828';
+    for (let x = 0; x < w; x += 32) c.fillRect(x, 0, 16, h);
+  });
+  scTex.wrapS = THREE.RepeatWrapping; scTex.repeat.set(3, 1);
+  const scM = lam('#ffffff', { map: scTex });
+  const scarf = mesh(new THREE.TorusGeometry(0.152, 0.036, 7, 16), scM, 0, 0.96, 0, root);
+  scarf.rotation.x = Math.PI / 2;
+  const tail = mesh(new THREE.BoxGeometry(0.068, 0.24, 0.024), scM, -0.072, 0.81, -0.168, root);
+  tail.rotation.set(-0.08, 0.22, -0.1);
+
+  // 기본 미니 검정 실크햇 (모자 장착 시 hatHide로 자동 숨김)
+  const miniHat = new THREE.Group();
+  miniHat.position.set(-0.045, 1.30, 0.0);
+  miniHat.rotation.z = 0.22;
+  root.add(miniHat);
+  mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.014, 10), xFlat('#25272b'), 0, 0, 0, miniHat);
+  mesh(new THREE.CylinderGeometry(0.064, 0.058, 0.105, 10), xFlat('#25272b'), 0, 0.056, 0, miniHat);
+  mesh(new THREE.CylinderGeometry(0.062, 0.061, 0.022, 10), xFlat('#d62828'), 0, 0.02, 0, miniHat);
+  root.userData.hatHide = [miniHat];
+};
+
+// 03-06 인간 트리 (전설, HIDE_HEAD): 5단 초록 트리 + 꼭대기 별(hatHide) + 순차 점멸 꼬마전구 24개
+BUILD.xmas_tree = (root, char) => {
+  // 짧은 나무 밑동
+  mesh(new THREE.CylinderGeometry(0.085, 0.11, 0.18, 8), xFlat('#5c3a21'), 0, 0.09, 0, root);
+  // 5단 각진 초록 잎 층
+  const greens = ['#23622a', '#2b7332', '#33853b', '#3d9845', '#49ab51'];
+  const tiers = [
+    [0.34, 0.32, 0.30],
+    [0.29, 0.30, 0.52],
+    [0.24, 0.28, 0.74],
+    [0.19, 0.26, 0.96],
+    [0.14, 0.26, 1.18],
+  ];
+  tiers.forEach(([r, h, y], i) => {
+    const c = mesh(new THREE.ConeGeometry(r, h, 8), xFlat(greens[i]), 0, y, 0, root);
+    c.rotation.y = i * 0.4;
+  });
+
+  // 감긴 전선 + 반짝이는 꼬마전구 24개
+  const bulbCols = ['#ff3b3b', '#ffd43b', '#38d9ff', '#ff7eb6', '#74f26b'];
+  const bulbs = [];
+  const bGeo = new THREE.IcosahedronGeometry(0.022, 0);
+  for (let i = 0; i < 24; i++) {
+    const u = i / 23; // 0(아래) → 1(위)
+    const y = 0.24 + u * 0.92;
+    const r = 0.31 * (1 - u * 0.66) + 0.02;
+    const a = u * Math.PI * 7.2;
+    const col = bulbCols[i % bulbCols.length];
+    const mat = new THREE.MeshLambertMaterial({ color: col, emissive: col, emissiveIntensity: 0.7, flatShading: true });
+    const b = mesh(bGeo, mat, Math.sin(a) * r, y, Math.cos(a) * r, root);
+    b.castShadow = false;
+    bulbs.push({ mat, phase: i * 0.65 });
+  }
+
+  // 꼭대기 황금 별 (모자 장착 시 hatHide로 숨김)
+  const st = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const a = (i * Math.PI) / 5 + Math.PI / 2, r = i % 2 ? 0.032 : 0.076;
+    if (i === 0) st.moveTo(Math.cos(a) * r, Math.sin(a) * r); else st.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  st.closePath();
+  const sGeo = new THREE.ExtrudeGeometry(st, { depth: 0.02, bevelEnabled: false });
+  sGeo.translate(0, 0, -0.01);
+  const starM = phong('#ffd54f', { shininess: 120, emissive: '#8a6200', emissiveIntensity: 0.55, flatShading: true });
+  const topStar = mesh(sGeo, starM, 0, 1.36, 0, root);
+  root.userData.hatHide = [topStar];
+
+  const hit = swingWatch(char), cheer = cheerWatch(char);
+  let flash = 0;
+  return (t, dt) => {
+    if (hit() || cheer()) flash = 0.6;
+    if (flash > 0) flash = Math.max(0, flash - dt);
+    topStar.rotation.y = Math.sin(t * 1.6) * 0.45;
+    starM.emissiveIntensity = 0.5 + Math.sin(t * 4) * 0.25 + flash * 1.0;
+    for (const b of bulbs) {
+      const k = 0.5 + 0.5 * Math.sin(t * 4.5 + b.phase);
+      b.mat.emissiveIntensity = 0.25 + k * 0.95 + flash * 0.8;
+    }
+  };
+};
+
 /* ═════════════ 목록 ═════════════ */
 // [id, 이름, 등급]. 일반은 칠하기(PAINT), 고급·전설은 BUILD
 export const OUTFITS = [
@@ -2206,7 +2451,14 @@ export const OUTFITS = [
   ['mirror', '미러볼 무대 의상', 'legend'],
   ['knight', '기사 갑옷', 'legend'],
   ['bear', '곰 인형탈', 'legend'],
-].map(([id, name, grade]) => ({ id, name, grade }));
+  // 🎄 크리스마스 한정 6종
+  ['xmas_knit', '눈꽃 니트', 'common', 'xmas'],
+  ['xmas_knit2', '초록 니트', 'common', 'xmas'],
+  ['xmas_santa', '산타 코트', 'rare', 'xmas'],
+  ['xmas_ginger', '진저브레드 쿠키맨', 'rare', 'xmas'],
+  ['xmas_snowman', '눈사람', 'rare', 'xmas'],
+  ['xmas_tree', '인간 트리', 'legend', 'xmas'],
+].map(([id, name, grade, pool]) => ({ id, name, grade, ...(pool ? { pool } : {}) }));
 
 // 옷 만들기: { group, update(t, dt) | null }
 export function makeOutfit(id, char) {

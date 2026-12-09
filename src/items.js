@@ -116,7 +116,7 @@ export const ITEMS = [
   gag('paddle_hammer', '뿅망치', 'legend', 'hammer', 'hammer'),
   // 몸 (한 벌씩 통째로, 모양은 outfits.js). 기본 = 흰 몸
   { id: 'body_none', cat: 'body', name: '기본 (흰 몸)', grade: 'default' },
-  ...OUTFITS.map((o) => ({ id: 'body_' + o.id, cat: 'body', name: o.name, grade: o.grade, outfit: o.id })),
+  ...OUTFITS.map((o) => ({ id: 'body_' + o.id, cat: 'body', name: o.name, grade: o.grade, outfit: o.id, ...(o.pool ? { pool: o.pool } : {}), ...(o.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),
   // 🐋 대어잡이 사장님 옷 (bigfish.md 2d): 뽑기·구매 X(sale: false) — 막 클리어 업적(ach)을 깨면 몸 + 머리를 같이 받음 (사용자 12/5)
   ...BOSS_SETS.map((b) => ({ id: 'body_' + b.outfit, cat: 'body', name: b.body, grade: 'rare', outfit: b.outfit, sale: false, ach: b.ach })),
   // 머리 (모양은 hats.js) · 얼굴 (그림은 faces.js, 얼굴에 직접 그리는 것만). 기본 = 없음
