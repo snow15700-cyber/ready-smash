@@ -327,6 +327,22 @@ const HIT_SKINS = {
   },
 
   // ── 전설 ──
+  // 지팡이 사탕: 맑고 경쾌한 징글벨 '딸랑~'
+  jingle(o, t, { k, p, grade }) {
+    const len = grade === 'perfect' ? 1.1 : grade === 'good' ? 0.8 : 0.55;
+    for (const [dt, f, amp] of [[0, 2093, 0.22], [0.022, 2637, 0.2], [0.048, 3136, 0.18], [0.075, 4186, 0.11]]) {
+      mode(o, t + dt, f * p, amp * k, 0.16 * len);
+    }
+    crackle(o, t, 5, 0.08, 3600, 6200, 0.08 * k, 'highpass', 1.5);
+  },
+  // 선물 상자: 팡! 열리는 소리와 반짝 종소리
+  gift(o, t, { k, p, grade }) {
+    const len = grade === 'perfect' ? 1.05 : 0.75;
+    burst(o, t, { type: 'bandpass', f: 1100 * p, f2: 420, q: 1.4, amp: 0.34 * k, a: 0.002, d: 0.032, sweep: 0.05 });
+    mode(o, t + 0.015, 1318.5 * p, 0.2 * k, 0.18 * len);
+    mode(o, t + 0.05, 1760 * p, 0.18 * k, 0.2 * len);
+    if (grade === 'perfect') mode(o, t + 0.085, 2093 * p, 0.16 * k, 0.24 * len);
+  },
   // 프라이팬: 맑게 울리는 '댕~' (레 음, 날카롭지 않게)
   pan(o, t, { k, p, grade }) {
     const len = grade === 'perfect' ? 1 : grade === 'good' ? 0.7 : 0.4;

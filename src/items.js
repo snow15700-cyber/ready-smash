@@ -114,6 +114,12 @@ export const ITEMS = [
   gag('paddle_phone', '스마트폰', 'legend', 'phone', 'phone'),
   gag('paddle_duck', '고무 오리', 'legend', 'duck', 'duck'),
   gag('paddle_hammer', '뿅망치', 'legend', 'hammer', 'hammer'),
+  // 🎄 크리스마스 한정 탁구채 5종
+  { ...gag('paddle_xmas_check', '빨강·초록 체크', 'common', 'xmas_check'), pool: 'xmas', sale: SEASON_XMAS },
+  { ...gag('paddle_xmas_flake', '눈꽃 무늬', 'common', 'xmas_flake'), pool: 'xmas', sale: SEASON_XMAS },
+  { ...gag('paddle_xmas_ginger', '진저브레드 쿠키', 'rare', 'xmas_ginger', 'bread'), pool: 'xmas', sale: SEASON_XMAS },
+  { ...gag('paddle_xmas_cane', '지팡이 사탕', 'legend', 'xmas_cane', 'jingle'), pool: 'xmas', sale: SEASON_XMAS },
+  { ...gag('paddle_xmas_gift', '선물 상자', 'legend', 'xmas_gift', 'gift'), pool: 'xmas', sale: SEASON_XMAS },
   // 몸 (한 벌씩 통째로, 모양은 outfits.js). 기본 = 흰 몸
   { id: 'body_none', cat: 'body', name: '기본 (흰 몸)', grade: 'default' },
   ...OUTFITS.map((o) => ({ id: 'body_' + o.id, cat: 'body', name: o.name, grade: o.grade, outfit: o.id, ...(o.pool ? { pool: o.pool } : {}), ...(o.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),

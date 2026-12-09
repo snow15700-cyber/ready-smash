@@ -102,8 +102,14 @@ insert into public.pingpong_items(id, pool, cat, grade, on_sale) values
   ('body_xmas_knit2',   'xmas', 'body', 'common', false),
   ('body_xmas_santa',   'xmas', 'body', 'rare',   false),
   ('body_xmas_ginger',  'xmas', 'body', 'rare',   false),
-  ('body_xmas_snowman', 'xmas', 'body', 'rare',   false),
-  ('body_xmas_tree',    'xmas', 'body', 'legend', false)
+  ('body_xmas_snowman',  'xmas', 'body',   'rare',   false),
+  ('body_xmas_tree',     'xmas', 'body',   'legend', false),
+  -- 탁구채 5종
+  ('paddle_xmas_check',  'xmas', 'paddle', 'common', false),
+  ('paddle_xmas_flake',  'xmas', 'paddle', 'common', false),
+  ('paddle_xmas_ginger', 'xmas', 'paddle', 'rare',   false),
+  ('paddle_xmas_cane',   'xmas', 'paddle', 'legend', false),
+  ('paddle_xmas_gift',   'xmas', 'paddle', 'legend', false)
 on conflict (id) do update set pool = excluded.pool, cat = excluded.cat, grade = excluded.grade;
 
 -- ───────── 운영자용 (오픈 날 / 종료 날) ─────────

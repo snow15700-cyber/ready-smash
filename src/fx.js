@@ -204,6 +204,16 @@ const HITS = {
     if (lv >= 1) emit({ tex: 'ppyong', n: 1, color: '#ffffff', size: lv === 2 ? 0.115 : 0.085, grow: 1.25, life: 0.6, speed: 0, up: 0.5, drag: 3, rot: rnd(-0.25, 0.25), pop: true });
     if (lv === 2) emit({ tex: 'ring', n: 1, color: '#ffe680', size: 0.08, grow: 5.5, life: 0.38, speed: 0, up: 0, add: true });
   },
+  xmas_cane(emit, lv) { // 징글벨 황금 별 + 눈가루 반짝
+    emit({ tex: 'star4', n: [4, 7, 11][lv], color: ['#ffd859', '#ffffff', '#ff6b6b'], size: 0.05, grow: 0.85, life: 0.7, speed: 1.3, up: 1.0, g: 2.0, drag: 2.2, add: true, spin: 6 });
+    emit({ tex: 'dot', n: [4, 7, 12][lv], color: ['#ffffff', '#d8f3ff'], size: 0.018, life: 0.8, speed: 0.85, up: 0.7, g: 1.6, wob: 0.25 });
+    if (lv === 2) emit({ tex: 'ring', n: 1, color: '#ffe285', size: 0.08, grow: 5.8, life: 0.42, speed: 0, up: 0, add: true });
+  },
+  xmas_gift(emit, lv) { // 선물 상자 리본/별 팡! + 눈가루
+    emit({ tex: 'star5', n: [4, 7, 12][lv], color: ['#ff4d4d', '#38b058', '#ffd859', '#ffffff'], size: 0.048, grow: 0.8, life: 0.75, speed: 1.5, up: 1.3, g: 3.2, drag: 2.0, spin: 8 });
+    emit({ tex: 'puff', n: [2, 3, 5][lv], color: '#f2f8ff', size: 0.06, grow: 1.8, life: 0.65, speed: 0.35, up: 0.5, g: -0.1, alpha: 0.55 });
+    if (lv === 2) emit({ tex: 'glow', n: 1, color: '#ffd859', size: 0.26, grow: 2.2, life: 0.32, speed: 0, up: 0, add: true, alpha: 0.75 });
+  },
 };
 const LEVEL = { perfect: 2, good: 1 };
 
