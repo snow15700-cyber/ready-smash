@@ -296,10 +296,11 @@ function dropOther(id) {
 }
 function othersFrame(now, dt) {
   const people = plazaApi.people(), figs = plazaApi.view.figs;
-  const wants = (f) => f && f.c.group.visible && f.disp && rodZone(f.disp[0], f.disp[1]);
-  for (const id of [...others.keys()]) if (!wants(figs.get(id))) dropOther(id);
+  const photo = addon('photo'); // 📱 사진 찍는 중(폰을 든 사람)은 낚싯대 안 듦 (ui/photoPhone.js)
+  const wants = (f, id) => f && f.c.group.visible && f.disp && rodZone(f.disp[0], f.disp[1]) && !photo?.holds?.(id);
+  for (const id of [...others.keys()]) if (!wants(figs.get(id), id)) dropOther(id);
   for (const [id, f] of figs) {
-    if (!wants(f)) continue;
+    if (!wants(f, id)) continue;
     const o = otherOf(id, f);
     hidePaddle(f.c);
     const fi = f.me ? null : people.get(id)?.fi;

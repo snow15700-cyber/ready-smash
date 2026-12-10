@@ -5,6 +5,7 @@
 //      (내 4칸 = 친구들 화면에도 · 나머지 가진 감정표현 = 내 화면에서만) · ⏱ 3초 타이머 · 🏷 이름표 숨기기(scene.js setNameTagsHidden)
 // 7-3a (12/10 사용자 확정): 📷 후면 = 늘 1인칭(내 눈에 보이는 풍경, 내가 나오는 사진은 셀카에서 둘레를 돌아 찍음) + 휠·두 손가락 = 망원 줌(×1~×4)
 //      · 찍은 사진은 이 기기 앨범(ui/photoAlbum.js)에 최근 30장 자동 보관 · [앨범] 버튼 (폴라로이드는 버리고 7-3b 네컷으로)
+// 📱 찍는 동안 손에 폰을 듦(친구들에게도 보임) → ui/photoPhone.js
 // 켜지 않으면 매 프레임 하는 일 0 (photoAfterRender·photoFocus가 바로 돌아감).
 import { account, loadShop, myEquip } from '../account.js';
 import { playCountdown, playUI } from '../audio.js';
@@ -84,6 +85,7 @@ function open() {
   setMode(ph.mode);
   setNameTagsHidden(ph.noTags);
   renderOpts();
+  plazaApi.sendInfo?.(); // 📱 친구들 화면에서 폰을 듦 (ui/photoPhone.js)
 }
 function close() {
   if (!ph.on) return;
@@ -96,6 +98,7 @@ function close() {
   if (v && v.isFirstPerson() !== ph.wasFp) v.setFirstPerson(ph.wasFp, CAM.fpRestoreDist); // 원래 보던 시점으로
   document.body.classList.remove('photo-on');
   el.classList.add('hidden');
+  plazaApi.sendInfo?.(); // 📱 폰 내려놓기
 }
 
 // 📷 후면 망원 줌: 휠·두 손가락 → 배율 (1인칭 화각을 좁힘)
@@ -129,7 +132,10 @@ function setMode(m) {
   posesEl.classList.toggle('hidden', m !== 'self');
   for (const b of el.querySelectorAll('.pc-mode')) b.classList.toggle('on', b.dataset.mode === m);
   q('.pc-tip').textContent = TIPS[m];
+  plazaApi.sendInfo?.(); // 📱 한 손(셀카) ↔ 두 손(후면)
 }
+// 📱 지금 폰을 어떻게 드는지 (ui/photoPhone.js): null = 안 듦 · 'self' 한 손 · 'back' 두 손
+export const photoHold = () => (ph.on ? ph.mode : null);
 function renderOpts() {
   q('.pc-timer').classList.toggle('on', ph.timer);
   q('.pc-tags').classList.toggle('on', ph.noTags);
