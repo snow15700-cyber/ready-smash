@@ -807,6 +807,9 @@ function watch(page, tag, errs) {
   page.on('pageerror', (e) => errs.push(`[${tag}] ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error' && !IGNORE.test(m.text())) errs.push(`[${tag}] ${m.text().slice(0, 300)}`); });
 }
+// 손님 입장 버튼: Playwright click은 '버튼이 멈춰 있나'를 화면 두 장으로 확인하는데, 광장 탭이 여럿이면 그래픽 카드 없는
+// 점검 PC에선 한 장에 0.6초+라 30초 시간 초과가 난다 (게임 고장 아님) → DOM click으로 (CLAUDE.md 테스트 요령)
+const guestIn = (p) => p.evaluate(() => document.querySelector('#btn-guest').click());
 const waitFor = (page, fn, arg, ms = 30000, what = '') => page.waitForFunction(fn, arg, { timeout: ms }).catch(() => { throw new Error(`시간 초과: ${what || fn.toString().slice(0, 120)}`); });
 
 async function startVite() {
@@ -896,7 +899,7 @@ async function browserChecks() {
         await p.goto(`${URL}/?debug=1&intro=0&acct=9&${q}`); // 86: window.__smash는 ?debug일 때만 노출
         await waitFor(p, () => window.__smash?.world && !document.querySelector('#login').classList.contains('hidden'), null, 60000, '로그인 화면 (' + q + ')');
         await p.fill('#login-nick', '점검폰');
-        await p.click('#btn-guest');
+        await guestIn(p);
         await waitFor(p, () => !document.querySelector('#lobby').classList.contains('hidden'), null, 10000, '로비 (' + q + ')');
         return p.evaluate((s) => { const el = document.querySelector(s); return el.classList.contains('hidden') ? '' : el.textContent; }, sel);
       };
@@ -922,7 +925,7 @@ async function browserChecks() {
 
     await step('화면: 손님으로 들어가서 혼자 하기 (광장 김제빵 탁구대)', async () => {
       await page.fill('#login-nick', '점검손님');
-      await page.click('#btn-guest');
+      await guestIn(page);
       await waitFor(page, () => !document.querySelector('#lobby').classList.contains('hidden'), null, 10000, '로비');
       await page.evaluate(() => window.__smash.plaza.kim()); // 김제빵 탁구대까지 걸어가서 혼자 하기
       await waitFor(page, () => window.__smash.game && window.__smash.match, null, 20000, '혼자 하기 시작');
@@ -1032,21 +1035,23 @@ async function browserChecks() {
     // 광장 로비 (docs/dev/plaza.md ①·③): 들어가면 광장, 탭 두 개가 서로 보임, 걷기(클릭 한 번 = 정보 한 번), 정해진 채팅, 가게 → 화면, 김제빵 도전 중, 40명 제한
     await step('화면: 광장 (탭 두 개) 걷기·채팅·가게', async () => {
       await page.evaluate(() => { window.__smashPause = true; }).catch(() => {}); // 앞 단계 탭은 쉬게 (광장 20장이 무거워져 헤드리스에서 다른 탭이 멈춤)
+      const opened = [];
       const mk = async (nick, acct) => {
         const p = await ctx.newPage();
+        opened.push(p); // 만드는 도중 실패해도 finally에서 닫게
         watch(p, '광장 ' + nick, errs);
         await p.goto(URL + '/?debug=1&intro=0&acct=' + acct); // 86: window.__smash는 ?debug일 때만 노출
         await waitFor(p, () => window.__smash?.world && !document.querySelector('#login').classList.contains('hidden'), null, 60000, '광장 탭 준비');
         await p.evaluate(() => { try { localStorage.setItem('smash-howto-seen', '1'); } catch {} document.querySelector('#howto')?.classList.add('hidden'); });
         await p.fill('#login-nick', nick);
-        await p.click('#btn-guest');
+        await guestIn(p);
         await waitFor(p, () => window.__smash.world.plazaOn && document.querySelector('#lobby').classList.contains('plaza-on'), null, 15000, '로그인 뒤 광장');
         return p;
       };
       // 앞 단계의 로그인 탭도 광장에 서 있을 수 있어서 인원 수가 아니라 서로의 id로 확인
-      const a = await mk('광장가', 7), b = await mk('광장나', 8);
       let sunOk = [];
       try {
+      const a = await mk('광장가', 7), b = await mk('광장나', 8);
       const idOf = (p) => p.evaluate(() => [...window.__smash.plaza.view.figs.entries()].find(([, f]) => f.me)[0]);
       const aId = await idOf(a), bId = await idOf(b);
       await waitFor(a, (id) => window.__smash.plaza.pz.people.has(id) && /[2-9]명/.test(document.querySelector('#pz-count').textContent), bId, 15000, '서로 보임 (광장 인원)');
@@ -1236,7 +1241,7 @@ async function browserChecks() {
         window.__smash.plaza.fakeList([...list, { id: [...window.__smash.plaza.view.figs.entries()].find(([, f]) => f.me)[0], nick: 'me', at: me.at, w: me.myW }]);
       });
       await waitFor(a, () => window.__smash.plaza.pz.full && !window.__smash.plaza.pz.link && /꽉 찼어요/.test(document.querySelector('#pz-count').textContent), null, 10000, '41번째는 광장 채널에 못 들어감');
-      } finally { await a.close(); await b.close(); } // 실패해도 탭을 닫아 다음 점검이 느려지지 않게
+      } finally { for (const p of opened) await p.close().catch(() => {}); } // 실패해도 탭을 닫아 다음 점검이 느려지지 않게
       flush();
       // 날씨 흉내 (?wx=snow&sky=night): 눈이 내리고 밤 하늘
       const n = await ctx.newPage();
@@ -1245,7 +1250,7 @@ async function browserChecks() {
         await n.goto(URL + '/?debug=1&intro=0&acct=6&wx=snow&sky=night'); // 86: window.__smash는 ?debug일 때만 노출
         await waitFor(n, () => window.__smash?.world && !document.querySelector('#login').classList.contains('hidden'), null, 60000, '밤·눈 탭 준비');
         await n.fill('#login-nick', '눈사람');
-        await n.click('#btn-guest');
+        await guestIn(n);
         await waitFor(n, () => window.__smash.plaza.sky && /밤 · 눈/.test(window.__smash.plaza.sky.label()), null, 15000, '밤·눈 표시');
         must(await n.evaluate(() => window.__smash.world.plaza.snowLayer.visible && window.__smash.world.scene.background.getHSL({}).l < 0.4), '눈 쌓임·밤 하늘이 안 보여요');
       } finally { await n.close(); }
@@ -1258,13 +1263,13 @@ async function browserChecks() {
       await page.evaluate(() => { window.__smashPause = false; }); // 이 단계는 앞 단계 탭이 방장
       const guest = await ctx.newPage();
       watch(guest, '참가자', errs);
+      let viewer = null;
+      try { // 참가자 탭 준비 중 실패해도 finally에서 닫게
       await guest.goto(URL + '/?debug=1&intro=0&acct=2'); // 86: window.__smash는 ?debug일 때만 노출
       await waitFor(guest, () => window.__smash?.world, null, 60000, '참가자 탭 준비');
       await guest.evaluate(() => document.querySelector('#howto')?.classList.add('hidden'));
       await guest.fill('#login-nick', '점검참가');
-      await guest.click('#btn-guest');
-      let viewer = null;
-      try {
+      await guestIn(guest);
       await waitFor(guest, () => window.__smash.plaza.pz.link, null, 10000, '참가자 광장');
       await waitFor(page, () => window.__smash.plaza.pz.link, null, 10000, '방장 광장');
       const idOf = (p) => p.evaluate(() => [...window.__smash.plaza.view.figs.entries()].find(([, f]) => f.me)[0]);
@@ -1308,7 +1313,7 @@ async function browserChecks() {
       await waitFor(viewer, () => window.__smash?.world, null, 60000, '관중 탭 준비');
       await viewer.evaluate(() => document.querySelector('#howto')?.classList.add('hidden'));
       await viewer.fill('#login-nick', '점검관중');
-      await viewer.click('#btn-guest');
+      await guestIn(viewer);
       await waitFor(viewer, () => window.__smash.plaza.state(1).busy, null, 15000, '광장에서 2번 탁구대가 경기 중으로 보임');
       must(await viewer.evaluate(() => { window.__smash.plaza.sit(1, 1); return !window.__smash.plaza.pz.seat; }), '경기 중인 탁구대 자리에 서져요');
       // 경기장 거품 (plaza.md 16장): 경기 중인 2번 탁구대 둘레 불꽃 고리, 원(6m) 안으로 들어가면 그 경기장으로 바뀌며 관전(듣기만)
