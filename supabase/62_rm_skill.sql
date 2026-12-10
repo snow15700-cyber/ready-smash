@@ -4,7 +4,7 @@
 --  · 짝 정하는 PC(줄 맨 앞)가 한 번에 8명까지 부름. 숫자만 돌려줌(이름·전적 X). 표는 그대로 잠금, 이 함수만 anon에
 -- 여러 번 실행해도 됨. 다른 파일과 순서 상관없음(13·27 뒤).
 create or replace function public.pingpong_rm_skill(p_ids uuid[]) returns json
-language sql stable security definer set search_path = public as $$
+language sql stable security definer set search_path = public, extensions as $$
   select json_build_object('status', 'ok', 'skill', coalesce(json_object_agg(s.id, s.sk), '{}'::json))
   from (
     select q.id,
