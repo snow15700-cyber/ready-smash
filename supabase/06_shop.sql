@@ -1,5 +1,5 @@
 -- 준비하시고, 스매시! — 6단계: 상점·옷장 (01~05 SQL을 먼저 실행해 둔 상태에서 실행)
--- ⚠️ 현행 아님(P-06): pingpong__player_json → 49번 / pingpong__shop_json → 81번 / pingpong_gacha → 92번 (고칠 땐 그 번호 파일을)
+-- ⚠️ 현행 아님(P-06): pingpong__player_json → 49번 / pingpong__shop_json → 81번 / pingpong_gacha·pingpong_buy → 96번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor → 이 파일 내용을 통째로 붙여 넣고 Run. 여러 번 실행해도 괜찮다.
 --
 -- 뽑기(가챠)·직접 구매·조각 교환·장착은 모두 서버가 정한다 (브라우저는 결과만 받음).

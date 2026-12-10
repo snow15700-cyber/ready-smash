@@ -1106,6 +1106,49 @@ async function sqlCheck() {
     psql(DB, `delete from public.pingpong_players where nick_key in (public.pingpong__nick_key('신고하는이'), public.pingpong__nick_key('신고받는이'));
       delete from public.pingpong_reports; select public.pingpong__admin_drop('점검관리2');`);
   }
+  // 96 📢 공지 + 🚨 상점 닫기 + ⚖️ 다툼 경기 (A-06)
+  {
+    psql(DB, `select public.pingpong__admin_set('점검관리3', 'check-admin-pass-9012');`);
+    const at = `'${json(`public.pingpong_admin_login('점검관리3', 'check-admin-pass-9012')`).token}'`;
+    const n0 = json(`public.pingpong_notice()`);
+    must(n0.status === 'ok' && n0.notice === null && n0.shop_closed === false, '96: 처음 공지·상점 상태가 이상해요 ' + JSON.stringify(n0));
+    must(json(`public.pingpong_admin_notice('nope', '공지', 'info', 1, '점검')`).status === 'no_admin'
+      && json(`public.pingpong_admin_notice(${at}, '공지', 'info', 1, '')`).status === 'need_reason'
+      && json(`public.pingpong_admin_notice(${at}, '공지', 'red', 1, '점검')`).status === 'bad'
+      && json(`public.pingpong_admin_notice(${at}, '${'가'.repeat(121)}', 'info', 1, '점검')`).status === 'bad'
+      && json(`public.pingpong_admin_notice(${at}, '공지', 'info', 169, '점검')`).status === 'bad', '96: 이상한 공지가 통과했어요');
+    const na = json(`public.pingpong_admin_notice(${at}, '  오늘   5시 점검  ', 'warn', 2, '점검 공지')`);
+    const n1 = json(`public.pingpong_notice()`);
+    must(na.status === 'ok' && n1.notice.text === '오늘 5시 점검' && n1.notice.level === 'warn' && n1.notice.until, '96: 공지 쓰기 실패 ' + JSON.stringify(n1));
+    must(json(`public.pingpong_admin_notice(${at}, '계속', 'info', 0, '점검')`).status === 'ok' && json(`public.pingpong_notice()`).notice.until === null, '96: 0시간(지울 때까지) 공지 실패');
+    psql(DB, `update public.pingpong_config set value = (now() - interval '1 minute')::text where key = 'notice_until';`);
+    must(json(`public.pingpong_notice()`).notice === null, '96: 시간 지난 공지가 아직 보여요');
+    must(json(`public.pingpong_admin_notice(${at}, '', 'info', 0, '점검 지움')`).status === 'ok' && json(`public.pingpong_notice()`).notice === null, '96: 공지 지우기 실패');
+    // 상점 닫기: 뽑기·사기 shop_closed, 코인 그대로 / 열면 다시 됨
+    const S = json(`public.pingpong_signup('상점점검이', '1234')`), ts = `'${S.token}'`;
+    psql(DB, `update public.pingpong_players set coins = 10000 where id = '${S.player.id}';`);
+    const item = psql(DB, `select id from public.pingpong_items where pool = 'char' and on_sale and grade = 'common' order by id limit 1;`);
+    must(json(`public.pingpong_admin_shop(${at}, true, '')`).status === 'need_reason', '96: 이유 없이 상점이 닫혀요');
+    must(json(`public.pingpong_admin_shop(${at}, true, '점검 닫기')`).shop_closed === true && json(`public.pingpong_notice()`).shop_closed === true, '96: 상점 닫기 실패');
+    must(json(`public.pingpong_gacha(${ts}, 'char', 1)`).status === 'shop_closed' && json(`public.pingpong_buy(${ts}, '${item}', 'coins')`).status === 'shop_closed'
+      && +psql(DB, `select coins from public.pingpong_players where id = '${S.player.id}';`) === 10000, '96: 상점이 닫혔는데 뽑기·사기가 돼요');
+    must(json(`public.pingpong_gacha('nope', 'char', 1)`).status === 'no_session', '96: 로그인 안 한 사람은 no_session이 먼저');
+    must(json(`public.pingpong_admin_shop(${at}, false, '점검 열기')`).status === 'ok' && json(`public.pingpong_gacha(${ts}, 'char', 1)`).status === 'ok'
+      && json(`public.pingpong_buy(${ts}, '${item}', 'coins')`).status !== 'shop_closed', '96: 상점을 열었는데 안 돼요');
+    // 다툼 경기
+    psql(DB, `insert into public.pingpong_matches(id, mode, started_at, disputed) values ('00000000-0000-4000-8000-0000000000d1', '1v1', now() - interval '1 hour', true);
+      insert into public.pingpong_match_players(match_id, player_id, side, claim) values ('00000000-0000-4000-8000-0000000000d1', '${S.player.id}', 0, true);`);
+    const dp = json(`public.pingpong_admin_disputes(${at}, 14, 50)`);
+    must(dp.status === 'ok' && dp.rows.some((r) => r.id === '00000000-0000-4000-8000-0000000000d1' && r.players[0].nick === '상점점검이' && r.players[0].claim === true), '96: 다툼 경기 목록이 이상해요 ' + JSON.stringify(dp).slice(0, 300));
+    must(json(`public.pingpong_admin_disputes('nope', 14, 50)`).status === 'no_admin', '96: 관리자 아닌데 다툼 목록이 보여요');
+    const acts = json(`public.pingpong_admin_log(${at}, 20)`).rows.filter((r) => r.admin === '점검관리3');
+    must(acts.some((r) => r.action === 'notice' && r.after.level === 'warn') && acts.some((r) => r.action === 'shop_closed' && r.before.closed === true && r.after.closed === false), '96: 기록이 이상해요');
+    let noRead = true;
+    try { q(`select count(*) from public.pingpong_config;`); noRead = false; } catch { /* 막힘 */ }
+    must(noRead, '96: 브라우저가 설정 표를 직접 읽어요');
+    psql(DB, `delete from public.pingpong_matches where id = '00000000-0000-4000-8000-0000000000d1';
+      delete from public.pingpong_players where id = '${S.player.id}'; select public.pingpong__admin_drop('점검관리3');`);
+  }
   { // L-06: 조회용 '지금 상태 사진' SQL이 최종 표 모양에서도 돌아가는지 (읽기만 함)
     const snap = JSON.parse(psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', 'snapshot_l06.sql'), 'utf8')));
     must(snap.players.count > 0 && snap.players.coins_sum > 0 && snap.xmas_items.all > 0 && Array.isArray(snap.goal_weeks) && snap.goal_weeks.length > 0 && Number.isInteger(snap.goal_weeks[0].got),

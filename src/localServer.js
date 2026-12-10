@@ -1034,6 +1034,7 @@ export function localServer(fn, a) {
     out = p ? shopOut(p) : { status: 'no_session' };
   } else if (fn === 'pingpong_gacha') {
     const p = me();
+    if (p && db.shopClosed) { out = { status: 'shop_closed' }; save(); return out; } // 96 🚨 상점 닫기
     const cost = GACHA_PRICE[a.p_count];
     if (!p) out = { status: 'no_session' };
     else if (!cost || !['char', 'arena', 'xmas'].includes(a.p_pool)) out = { status: 'bad' };
@@ -1070,6 +1071,7 @@ export function localServer(fn, a) {
     }
   } else if (fn === 'pingpong_buy') {
     const p = me();
+    if (p && db.shopClosed) { out = { status: 'shop_closed' }; save(); return out; } // 96 🚨 상점 닫기
     const it = ITEM[a.p_item];
     if (!p) out = { status: 'no_session' };
     else if (!it || it.grade === 'default' || !['coins', 'pieces'].includes(a.p_pay)) out = { status: 'bad' };
@@ -1242,6 +1244,9 @@ export function localServer(fn, a) {
       if (reps.length >= Math.max(db.xmasHideReports || 3, 1)) row.hidden = true;
       out = { status: 'ok', wish_id: row.id, hidden: !!row.hidden };
     }
+  } else if (fn === 'pingpong_notice') { // 96 📢 공지 + 상점 닫기 (로컬은 db.notice·db.shopClosed, 기본 없음)
+    const n = db.notice && db.notice.text && (!db.notice.until || db.notice.until > now) ? db.notice : null;
+    out = { status: 'ok', notice: n, shop_closed: !!db.shopClosed };
   } else if (fn === 'pingpong_report') { // 95 🚩 광장 신고 (supabase/95와 같은 규칙: 로그인만, 같은 사람 하루 1번, 하루 10명, 사유 4종, 100자)
     const p = me(), tn = String(a.p_target_nick || '').trim(), day = koreaDay(now);
     const reps = (db.reports ||= []).filter((r) => r.from === p?.id && r.day === day);
