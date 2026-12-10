@@ -1039,6 +1039,12 @@ async function sqlCheck() {
     must(snap.players.count > 0 && snap.players.coins_sum > 0 && snap.xmas_items.all > 0 && Array.isArray(snap.goal_weeks) && snap.goal_weeks.length > 0 && Number.isInteger(snap.goal_weeks[0].got),
       'L-06: snapshot_l06.sql 결과가 이상해요 ' + JSON.stringify({ p: snap.players, g: snap.goal_weeks }));
   }
+  { // S-09: 조회용 '금칙어 이름 찾기' SQL — 걸리는 회원 하나 만들어 보고 나오는지 (읽기만 하는 SQL, 만든 줄은 바로 지움)
+    psql(DB, `insert into public.pingpong_players(nick, nick_key, pin_hash) values ('점검관리자', '점검관리자-s09', 'x');`);
+    const rows = psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', 'check_nicks.sql'), 'utf8'));
+    psql(DB, `delete from public.pingpong_players where nick_key = '점검관리자-s09';`);
+    must(/회원 닉네임\|점검관리자\|/.test(rows), 'S-09: check_nicks.sql이 금칙어 닉네임을 못 찾아요:\n' + rows.slice(0, 400));
+  }
   { // L-01·L-02: 조회용 '문 잠김 점검' SQL이 로컬 최종 DB에서 0줄인지 (새 브라우저용 함수를 만들면 check_l01.sql 목록에도 넣기)
     const rows = psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', 'check_l01.sql'), 'utf8'));
     must(!rows, 'L-01: supabase/check_l01.sql 결과가 0줄이 아니에요 (새 함수면 목록에 추가):\n' + rows.slice(0, 800));
