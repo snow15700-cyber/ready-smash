@@ -65,11 +65,12 @@
 ## 배포 (사용자 확정)
 - 새 작업은 **항상 `test` 브랜치에 먼저**(작업 브랜치에서 커밋 후 `git push origin HEAD:test`). Vercel 미리보기 주소에서 사용자가 테스트.
 - **`main` 합치기는 사용자가 직접.** Claude는 `main`에 push·merge하지 않는다.
+- 🛡️ **안전장치(12/10 사용자 승인, `docs/public-launch/safety.md`)**: GitHub 점검이 빨간불이면 SQL 실행·main 합치기 안 함 · SQL 전 백업 확인 · test와 main은 **같은 DB**(분리 전까지 test SQL = 실서비스) · 실행한 SQL은 모두 저장소에.
 - 미리보기는 '🧪 테스트 버전' 표시 + 방 채널 `pingpong-test-room-XXXX`(`net.js`의 `IS_TEST`). 미리보기 주소는 `test` 브랜치만 생김(Vercel 무료 하루 100번 한도 — 한도 중 push는 나중에 저절로 배포 안 됨).
 - 환경 변수 `VITE_SUPABASE_URL`·`VITE_SUPABASE_ANON_KEY`(로컬 `.env.local`, 배포는 Vercel 설정).
 
 ## 테스트 요령
-- **전체 점검(`npm run check`, 10분+)은 생략(사용자 결정 11/26).** SQL을 바꿨으면 `node scripts/check.cjs --no-browser`(약 15초), 화면은 바꾼 부분만 Playwright로 짧게(무거운 3D 전체 시나리오 반복 금지). GitHub Actions는 그대로 돈다.
+- **전체 점검(`npm run check`, 10분+)은 생략(사용자 결정 11/26).** SQL을 바꿨으면 `node scripts/check.cjs --no-browser`(약 2분, **통과 전엔 사용자에게 SQL 넘기지 않기**), 화면은 바꾼 부분만 Playwright로 짧게(무거운 3D 전체 시나리오 반복 금지). GitHub Actions는 그대로 돈다.
 - `npm run dev`(또는 `npm run build` 뒤 `vite preview`) 후 Playwright. 헤드리스는 매우 느려 타이밍이 흔들림 → 판정은 페이지 안에서 `PointerEvent`를 직접 쏘기.
-- **헤드리스 Chrome 빠르게 쓰기(GPU 없는 VM)**: `--no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-angle=swiftshader --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows`, `/?lite=1&acct=1|2` + `devicePixelRatio=0.4`, `localStorage['smash-howto-seen']='1'`, 손님 입장은 `#login-nick` 입력 후 `#btn-guest` DOM `.click()`. 외부 폰트(`fonts.googleapis.com`/`fonts.gstatic.com`)만 route로 빈 200 응답, sync Python에선 `time.sleep` 대신 `wait_for_timeout` 사용.
+- **헤드리스 Chrome 빠르게 쓰기(GPU 없는 VM)**: 첫 화면 인트로는 `?intro=0`으로 건너뛰기 · `--no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-angle=swiftshader --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows`, `/?lite=1&acct=1|2` + `devicePixelRatio=0.4`, `localStorage['smash-howto-seen']='1'`, 손님 입장은 `#login-nick` 입력 후 `#btn-guest` DOM `.click()`. 외부 폰트(`fonts.googleapis.com`/`fonts.gstatic.com`)만 route로 빈 200 응답, sync Python에선 `time.sleep` 대신 `wait_for_timeout` 사용.
 - 1v1·2인 로컬 테스트: 같은 context에서 탭 2개는 백그라운드 rAF가 멈추므로 동시 진행이 필요하면 `window.open(..., 'width=640,height=480,left=660,top=0')` 별도 창으로. 디버그 훅 `window.__smash.{world, game, match, room, plaza, bfBoat, bfCrew}` — 86부터 `?debug=1`(또는 `npm run dev`)일 때만 있음.

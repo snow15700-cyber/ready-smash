@@ -842,7 +842,7 @@ async function browserChecks() {
 
     await step('화면: 첫 화면 열기', async () => {
       const t0 = Date.now();
-      await page.goto(URL + '/?debug=1'); // 86: window.__smash는 ?debug일 때만 노출
+      await page.goto(URL + '/?debug=1&intro=0'); // 86: window.__smash는 ?debug일 때만 노출
       await waitFor(page, () => window.__smash?.world, null, 60000, '게임 준비');
       await page.evaluate(() => { try { localStorage.setItem('smash-howto-seen', '1'); } catch {} document.querySelector('#howto')?.classList.add('hidden'); });
       const login = await page.isVisible('#login');
@@ -861,7 +861,7 @@ async function browserChecks() {
         const I = await import('/src/items.js');
         const A = await import('/src/achievements.js');
         return {
-          items: I.ITEMS.filter((it) => it.grade !== 'default').map((it) => ({ id: it.id, cat: it.cat, grade: it.grade, pool: I.CATS[it.cat]?.pool, arena: it.arena })),
+          items: I.ITEMS.filter((it) => it.grade !== 'default').map((it) => ({ id: it.id, cat: it.cat, grade: it.grade, pool: it.pool || I.CATS[it.cat]?.pool, arena: it.arena })),
           defaults: Object.values(I.DEFAULTS),
           achs: A.ACHS.map((a) => ({ id: a.id, grade: a.grade })),
         };
@@ -893,7 +893,7 @@ async function browserChecks() {
       const p = await ctx.newPage();
       watch(p, '휴대폰', errs);
       const shown = async (q, sel) => {
-        await p.goto(`${URL}/?debug=1&acct=9&${q}`); // 86: window.__smash는 ?debug일 때만 노출
+        await p.goto(`${URL}/?debug=1&intro=0&acct=9&${q}`); // 86: window.__smash는 ?debug일 때만 노출
         await waitFor(p, () => window.__smash?.world && !document.querySelector('#login').classList.contains('hidden'), null, 60000, '로그인 화면 (' + q + ')');
         await p.fill('#login-nick', '점검폰');
         await p.click('#btn-guest');
@@ -1027,7 +1027,7 @@ async function browserChecks() {
       const mk = async (nick, acct) => {
         const p = await ctx.newPage();
         watch(p, '광장 ' + nick, errs);
-        await p.goto(URL + '/?debug=1&acct=' + acct); // 86: window.__smash는 ?debug일 때만 노출
+        await p.goto(URL + '/?debug=1&intro=0&acct=' + acct); // 86: window.__smash는 ?debug일 때만 노출
         await waitFor(p, () => window.__smash?.world && !document.querySelector('#login').classList.contains('hidden'), null, 60000, '광장 탭 준비');
         await p.evaluate(() => { try { localStorage.setItem('smash-howto-seen', '1'); } catch {} document.querySelector('#howto')?.classList.add('hidden'); });
         await p.fill('#login-nick', nick);
@@ -1234,7 +1234,7 @@ async function browserChecks() {
       const n = await ctx.newPage();
       watch(n, '광장 밤 눈', errs);
       try {
-        await n.goto(URL + '/?debug=1&acct=6&wx=snow&sky=night'); // 86: window.__smash는 ?debug일 때만 노출
+        await n.goto(URL + '/?debug=1&intro=0&acct=6&wx=snow&sky=night'); // 86: window.__smash는 ?debug일 때만 노출
         await waitFor(n, () => window.__smash?.world && !document.querySelector('#login').classList.contains('hidden'), null, 60000, '밤·눈 탭 준비');
         await n.fill('#login-nick', '눈사람');
         await n.click('#btn-guest');
@@ -1250,7 +1250,7 @@ async function browserChecks() {
       await page.evaluate(() => { window.__smashPause = false; }); // 이 단계는 앞 단계 탭이 방장
       const guest = await ctx.newPage();
       watch(guest, '참가자', errs);
-      await guest.goto(URL + '/?debug=1&acct=2'); // 86: window.__smash는 ?debug일 때만 노출
+      await guest.goto(URL + '/?debug=1&intro=0&acct=2'); // 86: window.__smash는 ?debug일 때만 노출
       await waitFor(guest, () => window.__smash?.world, null, 60000, '참가자 탭 준비');
       await guest.evaluate(() => document.querySelector('#howto')?.classList.add('hidden'));
       await guest.fill('#login-nick', '점검참가');
@@ -1296,7 +1296,7 @@ async function browserChecks() {
       // 관전: 세 번째 탭이 광장에서 경기 중인 2번 탁구대를 누르면 중계 화면
       viewer = await ctx.newPage();
       watch(viewer, '관중', errs);
-      await viewer.goto(URL + '/?debug=1&acct=3'); // 86: window.__smash는 ?debug일 때만 노출
+      await viewer.goto(URL + '/?debug=1&intro=0&acct=3'); // 86: window.__smash는 ?debug일 때만 노출
       await waitFor(viewer, () => window.__smash?.world, null, 60000, '관중 탭 준비');
       await viewer.evaluate(() => document.querySelector('#howto')?.classList.add('hidden'));
       await viewer.fill('#login-nick', '점검관중');
