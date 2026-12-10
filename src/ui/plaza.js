@@ -330,7 +330,7 @@ function onSpot(sp, at) {
     const note = boardNote(at); // 왼쪽 업데이트 · 가운데 미션 · 오른쪽 치는 방법
     walkNear(sp.front(BOARD_X[note]), () => {
       if (note === 0) $('btn-updates').click();
-      else if (note === 2) openTutorial(1); // 종이 이름은 '치는 방법' 그대로 → 튜토리얼 🏓 탁구 탭
+      else if (note === 2) openTutorial(2); // 종이 이름은 '치는 방법' 그대로 → 튜토리얼 🏓 탁구 탭 (0 = 🌱 처음 시작, E-07)
       else showMissions();
     });
   } else if (sp.id === 'clock') {

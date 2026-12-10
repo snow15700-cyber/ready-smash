@@ -39,5 +39,15 @@ export const api = {
   xmasSale: (on, reason) => call('pingpong_admin_xmas_sale', { p_token: tok(), p_on: on, p_reason: reason }),
   xmasConfig: (key, value, reason) => call('pingpong_admin_xmas_config', { p_token: tok(), p_key: key, p_value: value, p_reason: reason }),
   log: (limit) => call('pingpong_admin_log', { p_token: tok(), p_limit: limit }),
+  // 👥 사람 · 🚩 신고 (SQL 95) — 공통 결과 no_admin · need_reason · bad · not_found
+  players: (q) => call('pingpong_admin_players', { p_token: tok(), p_q: q }),
+  player: (id) => call('pingpong_admin_player', { p_token: tok(), p_id: id }),
+  coins: (id, delta, reason) => call('pingpong_admin_coins', { p_token: tok(), p_id: id, p_delta: delta, p_reason: reason }),
+  ban: (id, days, reason) => call('pingpong_admin_ban', { p_token: tok(), p_id: id, p_days: days, p_reason: reason }),
+  unban: (id, reason) => call('pingpong_admin_unban', { p_token: tok(), p_id: id, p_reason: reason }),
+  pinReset: (id, reason) => call('pingpong_admin_pin_reset', { p_token: tok(), p_id: id, p_reason: reason }),
+  deletePlayer: (id, nick, reason) => call('pingpong_admin_delete', { p_token: tok(), p_id: id, p_confirm_nick: nick, p_reason: reason }),
+  reports: (openOnly, limit) => call('pingpong_admin_reports', { p_token: tok(), p_open_only: openOnly, p_limit: limit }),
+  reportDone: (id, reason) => call('pingpong_admin_report_done', { p_token: tok(), p_id: id, p_reason: reason }),
   goalApprove: (week, on, reason) => call('pingpong_admin_goal_approve', { p_token: tok(), p_week: week, p_on: on, p_reason: reason }),
 };
