@@ -816,14 +816,20 @@ function watch(page, tag, errs) {
 }
 // 손님 입장 버튼: Playwright click은 '버튼이 멈춰 있나'를 화면 두 장으로 확인하는데, 광장 탭이 여럿이면 그래픽 카드 없는
 // 점검 PC에선 한 장에 0.6초+라 30초 시간 초과가 난다 (게임 고장 아님) → DOM click으로 (CLAUDE.md 테스트 요령)
+// 새 탭이 광장에 붙기까지: 그래픽 카드 없는 점검 PC(CPU 4개)는 광장 탭이 하나 돌고 있으면 두 번째 탭이 붙는 데 16~18초 (12/10 잼) → 넉넉히
+const JOIN = 60000;
 const guestIn = (p) => p.evaluate(() => document.querySelector('#btn-guest').click());
 // 시간 초과면 그 탭의 상태(화면 한 장에 걸린 시간·광장 연결·인원)를 같이 적는다 — 느린 PC 탓인지 고장인지 가르려고
 const tabInfo = (page) => page.evaluate(() => new Promise((res) => {
   const P = window.__smash?.plaza, t0 = performance.now();
   const me = P && [...P.view.figs.entries()].find(([, f]) => f.me)?.[0];
   const info = (fr) => res(`화면 1장 ${fr} · 나 ${me} · 광장 연결 ${P ? !!P.pz.link : '?'} · 보이는 사람 ${P ? [...P.pz.people.keys()].join('/') : '?'} · 명단 ${P ? (P.pz.list || []).map((q) => q.id).join('/') : '?'} · ${document.querySelector('#pz-count')?.textContent?.trim() || ''} · 화면 ${document.querySelector('.screen:not(.hidden)')?.id || ''}`);
-  let n = 0; const f = () => (++n < 3 ? requestAnimationFrame(f) : info(`${Math.round((performance.now() - t0) / 3)}ms`)); requestAnimationFrame(f);
-  setTimeout(() => info('3초 넘음'), 3000);
+  // 광장 채널(탭끼리 BroadcastChannel)에 실제로 오는 '나 여기 있어요' 신호를 2.5초 동안 따로 들어 본다
+  const bc = new BroadcastChannel('pingpong-plaza'), heard = new Set();
+  bc.onmessage = (e) => { if (e.data?.k === 'hb') heard.add(e.data.info?.id); };
+  let fr = '3초 넘음';
+  let n = 0; const f = () => (++n < 3 ? requestAnimationFrame(f) : (fr = `${Math.round((performance.now() - t0) / 3)}ms`)); requestAnimationFrame(f);
+  setTimeout(() => { bc.close(); info(fr + ` · 채널에 들린 사람 ${[...heard].join('/')}`); }, 2500);
 })).catch(() => '상태 못 읽음');
 const waitFor = (page, fn, arg, ms = 30000, what = '') => page.waitForFunction(fn, arg, { timeout: ms }).catch(async () => { throw new Error(`시간 초과: ${what || fn.toString().slice(0, 120)} (${await tabInfo(page)})`); });
 
@@ -915,7 +921,7 @@ async function browserChecks() {
         await waitFor(p, () => window.__smash?.world && !document.querySelector('#login').classList.contains('hidden'), null, 60000, '로그인 화면 (' + q + ')');
         await p.fill('#login-nick', '점검폰');
         await guestIn(p);
-        await waitFor(p, () => !document.querySelector('#lobby').classList.contains('hidden'), null, 10000, '로비 (' + q + ')');
+        await waitFor(p, () => !document.querySelector('#lobby').classList.contains('hidden'), null, JOIN, '로비 (' + q + ')');
         return p.evaluate((s) => { const el = document.querySelector(s); return el.classList.contains('hidden') ? '' : el.textContent; }, sel);
       };
       const t = await shown('clock=09:53', '#break-banner');
@@ -1060,7 +1066,7 @@ async function browserChecks() {
         await p.evaluate(() => { try { localStorage.setItem('smash-howto-seen', '1'); } catch {} document.querySelector('#howto')?.classList.add('hidden'); });
         await p.fill('#login-nick', nick);
         await guestIn(p);
-        await waitFor(p, () => window.__smash.world.plazaOn && document.querySelector('#lobby').classList.contains('plaza-on'), null, 15000, '로그인 뒤 광장');
+        await waitFor(p, () => window.__smash.world.plazaOn && document.querySelector('#lobby').classList.contains('plaza-on'), null, JOIN, '로그인 뒤 광장');
         return p;
       };
       // 앞 단계의 로그인 탭도 광장에 서 있을 수 있어서 인원 수가 아니라 서로의 id로 확인
@@ -1069,9 +1075,9 @@ async function browserChecks() {
       const a = await mk('광장가', 7), b = await mk('광장나', 8);
       const idOf = (p) => p.evaluate(() => [...window.__smash.plaza.view.figs.entries()].find(([, f]) => f.me)[0]);
       const aId = await idOf(a), bId = await idOf(b);
-      await waitFor(a, (id) => window.__smash.plaza.pz.people.has(id) && /[2-9]명/.test(document.querySelector('#pz-count').textContent), bId, 15000, '서로 보임 (광장 인원)')
+      await waitFor(a, (id) => window.__smash.plaza.pz.people.has(id) && /[2-9]명/.test(document.querySelector('#pz-count').textContent), bId, JOIN, '서로 보임 (광장 인원)')
         .catch(async (e) => { throw new Error(`${e.message}\n  찾는 b = ${bId} · b 탭: ${await tabInfo(b)}\n  방장 탭: ${await tabInfo(page)}`); });
-      await waitFor(b, (id) => window.__smash.plaza.pz.people.has(id), aId, 15000, '서로 보임 (반대쪽)');
+      await waitFor(b, (id) => window.__smash.plaza.pz.people.has(id), aId, JOIN, '서로 보임 (반대쪽)');
       must(await a.evaluate(() => window.__smash.world.arena.root.visible === false && !window.__smash.world.table.visible), '광장인데 옛 배경·탁구대가 보여요');
       // 시간·날씨 (src/plazaSky.js): 표시 글자, 대구 해 뜨는/지는 시각이 그럴듯한지
       await waitFor(a, () => /(아침|한낮|오후|일몰|저녁|밤) · (맑음|흐림|비|눈) · 대구/.test(window.__smash.plaza.sky.label()), null, 10000, '광장 시간·날씨 표시');
@@ -1089,14 +1095,15 @@ async function browserChecks() {
       const clip = await b.evaluate(() => { const pz = window.__smash.plaza.pz; window.__smash.plaza.walkTo([0, -9]); const end = pz.route.length ? pz.route[pz.route.length - 1] : pz.myW.to; return end[1]; });
       must(clip > -4.6, '가게 건물 안으로 걸어 들어가요: z=' + clip);
       // 낚시터(fishing.md 12장·14장 1b): 광장 ↔ 전망대 밑 판은 돌계단(데크 서쪽·동쪽 2개, 가까운 쪽)으로만, 바닥 높이 · 데크에서 판으로 뛰어내리기·바다·항구로 걷기 막힘 · ㄷ자 양 팔 끝까지 걸어감
+      // (판 서쪽 z 39.5~45.5는 🐋 대어잡이 부두 연결로라 걸어감 → 바다 막힘은 그 밖 z 46에서 · 12/1부터 광장 밖 동쪽 풀밭(x ~31)도 걸어감 — props.md 잔디 걷기)
       const pier = await b.evaluate(async () => {
         const m = await import('/src/plazaView.js'), { PLAZA } = await import('/src/arena-plaza.js'), h = (p) => +PLAZA.heightAt(p[0], p[1]).toFixed(2);
         const down = m.planWalk([0, 10], [8, 43]), up = m.planWalk([12, 44], [-5, 10]), downE = m.planWalk([16, 20], [19, 44]), upE = m.planWalk([20, 44], [15, 20]);
-        return { down, up, downE, upE, hDeck: h([11, 36]), hMid: h([20, 41]), hMidW: h([2, 41]), hPier: h([8, 43]), hPierW: h([1.5, 44.5]), jump: m.clipWalk([11, 37], [11, 43])[1], sea: m.planWalk([12, 44], [12, 60]).at(-1)[1], west: m.planWalk([2, 44.8], [-5, 44.8]).at(-1)[0], westSea: m.clipWalk([-4, 44.8], [-9, 44.8])[0], armW: m.planWalk([8, 44], [-4, 56]).at(-1), armE: m.planWalk([12, 20], [26, 56]).at(-1), eastGrass: m.planWalk([15, 30], [27, 30]).at(-1)[0], on: PLAZA.onPier(8, 43) && PLAZA.onPier(2, 44.5) && PLAZA.onPier(-4, 56) && PLAZA.onPier(26, 50) && !PLAZA.onPier(11, 50) && !PLAZA.onPier(11, 36) && !PLAZA.onPier(2, 41) };
+        return { down, up, downE, upE, hDeck: h([11, 36]), hMid: h([20, 41]), hMidW: h([2, 41]), hPier: h([8, 43]), hPierW: h([1.5, 44.5]), jump: m.clipWalk([11, 37], [11, 43])[1], sea: m.planWalk([12, 44], [12, 60]).at(-1)[1], west: m.planWalk([2, 44.8], [-5, 44.8]).at(-1)[0], westSea: m.clipWalk([-4, 46], [-9, 46])[0], westDock: m.clipWalk([-4, 44.8], [-9, 44.8])[0], armW: m.planWalk([8, 44], [-4, 56]).at(-1), armE: m.planWalk([12, 20], [26, 56]).at(-1), eastGrass: m.planWalk([15, 30], [27, 30]).at(-1)[0], eastEdge: m.planWalk([25, 30], [40, 30]).at(-1)[0], on: PLAZA.onPier(8, 43) && PLAZA.onPier(2, 44.5) && PLAZA.onPier(-4, 56) && PLAZA.onPier(26, 50) && !PLAZA.onPier(11, 50) && !PLAZA.onPier(11, 36) && !PLAZA.onPier(2, 41) };
       });
       const viaSt = (r, x0, x1) => r.some((p) => p[0] > x0 && p[0] < x1 && p[1] > 43) && r.some((p) => p[0] > x0 && p[0] < x1 && p[1] < 39);
       must(viaSt(pier.down, 0.5, 3.7) && viaSt(pier.up, 0.5, 3.7) && viaSt(pier.downE, 18.3, 21.6) && viaSt(pier.upE, 18.3, 21.6) && pier.down.at(-1)[1] === 43 && pier.up.at(-1)[0] === -5, '낚시터 계단 길(서쪽·동쪽)이 이상해요: ' + JSON.stringify(pier));
-      must(pier.hDeck === 0.25 && pier.hMid < -1 && pier.hMid > -4 && pier.hMidW === pier.hMid && pier.hPier === -4.35 && pier.hPierW === -4.35 && pier.jump < 39 && pier.sea < 46.5 && pier.west === -5 && pier.westSea > -6 && pier.westSea < -5 && Math.hypot(pier.armW[0] + 4, pier.armW[1] - 56) < 0.01 && Math.hypot(pier.armE[0] - 26, pier.armE[1] - 56) < 0.01 && pier.eastGrass < 21.5 && pier.on, '낚시터(ㄷ자 선착장 14장 1b) 높이·막힘이 이상해요: ' + JSON.stringify(pier));
+      must(pier.hDeck === 0.25 && pier.hMid < -1 && pier.hMid > -4 && pier.hMidW === pier.hMid && pier.hPier === -4.35 && pier.hPierW === -4.35 && pier.jump < 39 && pier.sea < 46.5 && pier.west === -5 && pier.westSea > -6 && pier.westSea < -5 && Math.hypot(pier.armW[0] + 4, pier.armW[1] - 56) < 0.01 && Math.hypot(pier.armE[0] - 26, pier.armE[1] - 56) < 0.01 && pier.westDock === -9 && pier.eastGrass === 27 && pier.eastEdge <= 31 && pier.on, '낚시터(ㄷ자 선착장 14장 1b) 높이·막힘이 이상해요: ' + JSON.stringify(pier));
       // 광장 낚시 (fishing.md 12장): 판 위 '🎣 낚시하기' → 그 자리에서 낚시 · 다른 사람에게 찌가 보임 · 잡으면 말풍선 · 그만하기
       const bHome = await b.evaluate(() => window.__smash.plaza.pz.myW.to.slice());
       await b.evaluate(() => window.__smash.plaza.walkTo([9, 43.6]));
@@ -1267,7 +1274,7 @@ async function browserChecks() {
         await waitFor(n, () => window.__smash?.world && !document.querySelector('#login').classList.contains('hidden'), null, 60000, '밤·눈 탭 준비');
         await n.fill('#login-nick', '눈사람');
         await guestIn(n);
-        await waitFor(n, () => window.__smash.plaza.sky && /밤 · 눈/.test(window.__smash.plaza.sky.label()), null, 15000, '밤·눈 표시');
+        await waitFor(n, () => window.__smash.plaza.sky && /밤 · 눈/.test(window.__smash.plaza.sky.label()), null, JOIN, '밤·눈 표시');
         must(await n.evaluate(() => window.__smash.world.plaza.snowLayer.visible && window.__smash.world.scene.background.getHSL({}).l < 0.4), '눈 쌓임·밤 하늘이 안 보여요');
       } finally { await n.close(); }
       return '서로 보임 · 걷기 · 돌아가기 · 말풍선 · 랭킹 가게 · 김제빵 도전 중 · 구해요 알림·초대·김제빵 부르기 · 40명 제한 · 시간·날씨 (대구 일출 ' + sunOk[0] + '시)';
@@ -1286,11 +1293,11 @@ async function browserChecks() {
       await guest.evaluate(() => document.querySelector('#howto')?.classList.add('hidden'));
       await guest.fill('#login-nick', '점검참가');
       await guestIn(guest);
-      await waitFor(guest, () => window.__smash.plaza.pz.link, null, 10000, '참가자 광장');
-      await waitFor(page, () => window.__smash.plaza.pz.link, null, 10000, '방장 광장');
+      await waitFor(guest, () => window.__smash.plaza.pz.link, null, JOIN, '참가자 광장');
+      await waitFor(page, () => window.__smash.plaza.pz.link, null, JOIN, '방장 광장');
       const idOf = (p) => p.evaluate(() => [...window.__smash.plaza.view.figs.entries()].find(([, f]) => f.me)[0]);
       const hostId = await idOf(page);
-      await waitFor(guest, (id) => window.__smash.plaza.pz.people.has(id), hostId, 15000, '참가자 화면에 방장');
+      await waitFor(guest, (id) => window.__smash.plaza.pz.people.has(id), hostId, JOIN, '참가자 화면에 방장');
       // 먼저 선 사람 = 방장. 같은 칸은 먼저 선 사람 것 (참가자가 눌러도 안 됨)
       await page.evaluate(() => window.__smash.plaza.sit(1, 0));
       await waitFor(guest, () => window.__smash.plaza.state(1).seats[0], null, 10000, '참가자 화면에 방장 자리');
@@ -1330,7 +1337,7 @@ async function browserChecks() {
       await viewer.evaluate(() => document.querySelector('#howto')?.classList.add('hidden'));
       await viewer.fill('#login-nick', '점검관중');
       await guestIn(viewer);
-      await waitFor(viewer, () => window.__smash.plaza.state(1).busy, null, 15000, '광장에서 2번 탁구대가 경기 중으로 보임');
+      await waitFor(viewer, () => window.__smash.plaza.state(1).busy, null, JOIN, '광장에서 2번 탁구대가 경기 중으로 보임');
       must(await viewer.evaluate(() => { window.__smash.plaza.sit(1, 1); return !window.__smash.plaza.pz.seat; }), '경기 중인 탁구대 자리에 서져요');
       // 경기장 거품 (plaza.md 16장): 경기 중인 2번 탁구대 둘레 불꽃 고리, 원(6m) 안으로 들어가면 그 경기장으로 바뀌며 관전(듣기만)
       must(await viewer.evaluate(() => window.__smash.plaza.view.frameT === null), '거품 밖인데 좌표가 바뀌어 있어요');
