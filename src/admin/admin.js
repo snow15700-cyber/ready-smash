@@ -6,6 +6,7 @@ import { ONLINE, session, api } from './api.js';
 import { openChange } from './change.js';
 import { esc, kst, empty, pill, toast } from './ui.js';
 import { renderPeople, playerLogVal, playerUndoPlan } from './people.js';
+import { renderReports, refreshCount } from './reports.js';
 
 const app = document.getElementById('adm-app');
 
@@ -124,7 +125,7 @@ function boardHtml(s) {
 }
 
 // ── 틀: 머리줄 + 탭 (주소 #ops · #people · #reports 로 기억) ──
-const TABS = [['ops', '🛠️ 운영'], ['people', '👥 사람']];
+const TABS = [['ops', '🛠️ 운영'], ['people', '👥 사람'], ['reports', '🚩 신고']];
 let tab = 'ops';
 const readTab = () => { const h = location.hash.slice(1).split('/')[0]; tab = TABS.some((t) => t[0] === h) ? h : 'ops'; };
 
@@ -162,6 +163,8 @@ async function showBoard() {
   if (!session.get()?.token) return showLogin();
   readTab();
   const box = frame();
+  if (tab === 'reports') return renderReports(box, ctx);
+  refreshCount(); // 다른 탭에서도 🚩 옆 안 본 신고 수
   if (tab === 'people') return renderPeople(box, ctx);
   return showOps(box);
 }
@@ -321,6 +324,7 @@ function logVal(action, v) {
   if (action === 'xmas_sale' && 'on_sale' in v) return `${esc(v.on_sale)}개 판매`;
   if (action === 'xmas_config' && 'value' in v) return v.value == null || v.value === '' ? empty : `<code>${esc(v.value)}</code>`;
   if (action === 'goal_approve' && 'approved' in v) return pill(!!v.approved, '허락함', '안 함');
+  if (action === 'report_done' && 'report' in v) return `#${esc(v.report)} ${v.status === 'open' ? '안 봄' : '처리함'}`;
   const pv = playerLogVal(action, v);
   if (pv != null) return pv || '<span class="adm-dim">—</span>';
   return `<code>${esc(JSON.stringify(v))}</code>`;

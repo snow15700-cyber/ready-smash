@@ -65,7 +65,7 @@ export function openChange({ title, now, input = '', preview, note = '', reason 
       busy = true; ok.disabled = true; msg.textContent = '바꾸는 중…';
       const r = await run(cur.value, reasonEl.value.trim());
       busy = false;
-      if (r.status === 'ok' || r.status === 'no_admin') return close(r);
+      if (r.status === 'ok' || r.status === 'no_admin' || r.status === 'already') return close(r); // already = 그새 다른 관리자가 처리함
       msg.textContent = MSG[r.status] || MSG.error;
       update();
     });

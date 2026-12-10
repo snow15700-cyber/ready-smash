@@ -152,3 +152,8 @@ a.adm-btn { display: inline-block; text-decoration: none; }
 .adm-pin-num { font-size: 64px; font-weight: 800; letter-spacing: .25em; padding: 12px 0 12px .25em; margin: 4px 0; border-radius: 14px; background: rgba(255,255,255,.12); font-variant-numeric: tabular-nums; user-select: all; }
 .adm-pin .adm-row { justify-content: center; }
 .adm-link { color: #fff; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+
+/* ── 🚩 신고 ── */
+.adm-rep td { vertical-align: top; }
+.adm-rep tr.quiet td { opacity: .6; }
+.adm-rep .adm-pill { margin-left: 4px; }
