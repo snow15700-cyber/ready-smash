@@ -276,6 +276,7 @@ async function sqlCheck() {
   // 32 공정한 결과: 위에서 19·24·26·27을 다시 실행해 덮였으니 32를 다시 → 혼자 하기 하루 250 · 1.2초에 1번 / 1대1 서로 말이 맞아야 정산
   psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '32_fair_results.sql'), 'utf8'));
   psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '86_security_patch.sql'), 'utf8')); // 86: 32를 다시 실행해 덮인 경기·혼자 하기 정산을 보안 패치 버전으로 되돌림
+  psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '88_match_result_lines.sql'), 'utf8')); // 88: 86이 덮은 경기 결과 줄 고침 되돌림
   {
     const one = json(`public.pingpong_signup('점검혼자', '1234')`), t1 = `'${one.token}'`;
     json(`public.pingpong_ai_start(${t1})`);
@@ -333,6 +334,7 @@ async function sqlCheck() {
     psql(DB, `update public.pingpong_match_players set claimed_at = now() - interval '25 seconds' where match_id = '${m4}';`);
     const a4 = fin(ta, m4, true);
     must(a4.status === 'ok' && !won(a4) && wins('점검결과갑') === 2 && a4.coins.total === 10 && a4.timeout === true, '86: 상대가 안 보내면 20초 뒤 참여 코인만, 승패·승수 없이 정산해야 해요: ' + JSON.stringify(a4).slice(0, 200));
+    must(!a4.coins.items.some((i) => /10판까지만|6판째/.test(i.label)) && a4.coins.items.some((i) => /⏰/.test(i.label)), '88: 타임아웃 판에 엉뚱한 판 수 줄이 떠요: ' + JSON.stringify(a4.coins.items));
     // 33: 옛 함수는 브라우저(anon)에서 못 부름
     psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '33_close_old_finish.sql'), 'utf8'));
     let closed = false;
@@ -347,6 +349,7 @@ async function sqlCheck() {
       json(`public.pingpong_match_result(${td1}, '${md}', true, 3, 3)`);
       const dd = json(`public.pingpong_match_result(${td2}, '${md}', true, 3, 3)`);
       must(dd.status === 'ok' && dd.disputed && dd.coins.total === 10 && !dd.coins.items.some((i) => i.label === '승리' || /퍼펙트|랠리/.test(i.label)), '86: 분쟁 판에 퍼펙트·랠리 코인이 들어갔어요: ' + JSON.stringify(dd.coins).slice(0, 300));
+      must(!dd.coins.items.some((i) => /10판까지만|6판째/.test(i.label)) && dd.coins.items.some((i) => /⚠️/.test(i.label)), '88: 분쟁 판에 엉뚱한 판 수 줄이 떠요: ' + JSON.stringify(dd.coins.items));
       must(+psql(DB, `select wins_1v1 from public.pingpong_players where nick = '점검분쟁갑';`) === 0, '86: 분쟁 판에 승수가 들어갔어요');
     }
     // 86: PIN 잠금 누진제 (5회 실패 → 5분 잠금) + change_pin 기존 PIN 검증
@@ -431,6 +434,7 @@ async function sqlCheck() {
     psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '76_more_coins.sql'), 'utf8'));
     psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '77_week_boost.sql'), 'utf8'));
     psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '86_security_patch.sql'), 'utf8')); // 86: 77을 다시 실행해 덮인 경기·혼자 하기 정산을 보안 패치 버전으로 되돌림
+    psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '88_match_result_lines.sql'), 'utf8')); // 88: 86이 덮은 경기 결과 줄 고침 되돌림
     const BST = +psql(DB, `select public.pingpong__boost_pct(now());`), AICAP = BST ? 625 : 250;
     must(+psql(DB, `select public.pingpong__boost_pct(timestamptz '2026-12-13 23:59:59+09');`) === 150 && +psql(DB, `select public.pingpong__boost_pct(timestamptz '2026-12-14 00:00:00+09');`) === 0, '77: 이벤트 기간(12/13 밤까지)이 이상해요');
     {
