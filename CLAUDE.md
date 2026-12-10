@@ -32,12 +32,14 @@
 | 화면 디자인('탁구 색 + 유리')·업데이트 내역(`src/updates.js`) | `docs/dev/design.md` |
 | 코드 정리 / 최적화 순서표 | `cleanup.md`(1~10·12번 끝, 11번은 나중으로 보류) / `optimization.md`(낚시 다음 3번 사용자 확인 먼저 · 광장 사람 많을 때 6번 ①~④ test, ⑤ 보류 · **7번 A 박자 친구들 합치기 · B 색보정 재질 안에서(기본 켬, `?grade=post` = 예전) — 12/7 사용자 요청으로 main에 바로, 사용자 테스트 전**) |
 | 🎄 연말(크리스마스) 업데이트 기획·단계별 순서표(`?xmas=1` 숨김 스위치) | `docs/dev/xmas.md` |
+| 🚀 공개 출시 준비(보안·법무·운영 점검·할 일 ID표, 공개 범위는 아직 미정) | `docs/public-launch/HANDOVER.md`(세부 = 같은 폴더 감사 3종) |
 | **실행할 서버 SQL 목록** | `docs/dev/sql-to-run.md` |
 | 한 번에 테스트할 목록 | `docs/dev/test-checklist.md` |
 
-**지금 상태(12/9)**: `main`은 12/8 묶음 + 연말 1~2단계(숨김 스위치)까지 반영 · **`test`에는 연말 3~6단계(광장 놀거리 · 뽑기 32종 + 낚시 6종/잡동사니 2종 + 고양이 산타 모자 · 09시 루돌프 눈썰매 + 반려동물 루돌프 + 산타 모자 · 🎁 매일 선물 상자)가 올라가 있음**. 서버 SQL은 `01`~`85` 모두 실행 완료(79~85는 12/9 사용자 실행 · 🎄 연말 켜는 줄(81 `on_sale`·84 `advent_on`)은 아직 — `sql-to-run.md`) · 다음 번호 `86`.
+**지금 상태(12/9)**: `main`은 12/8 묶음 + 연말 1~2단계(숨김 스위치)까지 반영 · **`test`에는 연말 3~6단계(광장 놀거리 · 뽑기 32종 + 낚시 6종/잡동사니 2종 + 고양이 산타 모자 · 09시 루돌프 눈썰매 + 반려동물 루돌프 + 산타 모자 · 🎁 매일 선물 상자)가 올라가 있음**. **12/10 PR #43으로 `main` = `test`**(연말 단계는 `?xmas=1` 숨김 그대로). 서버 SQL은 `01`~`86` 모두 실행 완료(86은 12/10 고친 버전까지, 확인 SQL 0줄)(🎄 연말 켜는 줄(81 `on_sale`·84 `advent_on`)은 아직 — `sql-to-run.md`) · **`87`(손님 닉네임, test) 실행 전** · 다음 번호 `88`.
 
 **진행 중 / 남은 할 일** (자세한 내용은 각 주제 문서):
+- 👤 **손님 닉네임 검사 + 이름표 '손님'**(HANDOVER N-01, 12/10 **test**, A안·광장만, SQL 87 실행 전, 사용자 테스트 전)
 - 📖🏆✨ **12/8 묶음(main에 올림(사용자 요청), 사용자 테스트 전)**: 튜토리얼 🐋 대어잡이 탭·탁구 '위로 밀면서 누르기' 그림·휠 1인칭 / 하루 첫 입장 은은한 깜빡임(`design.md` 6-3) / 랭킹 월척·대어 한 사람 여러 칸·위 100칸·탭 순서(SQL 80) — `updates.js` 12-09 항목에 합침
 - 🎄 **연말(크리스마스) 업데이트**(`docs/dev/xmas.md`, 12/8 기획 확정, 1~8단계 — `?xmas=1` 숨김 스위치로 개발, **1~6단계 ✅ test**(6단계 매일 코인 N×100·10일, 소원/5회/10회 보상·대신 줄 것은 맨 마지막에 정함) · SQL `79`~`85` 실행 완료(켜는 줄만 오픈 날) · **7단계 📸 사진 찍기 + 🖼️ 네컷(7-1 저장/복사 · 7-2 셀카·포즈·타이머·이름표 · 7-3a 후면 1인칭+망원 줌·앨범 30장 · 7-3b 네컷 만들기(1×4·2×2, 프레임 6종) · 7-4 📱 찍는 동안 폰 들기(친구에게도, 상태 칸 `ph`)) ✅ test, 사용자 테스트 전** · 7-3c 연속 4장 보류 · 🪞 거울 폐기(12/10) · 그 뒤 8단계(후순위) · `bg_snow` 비주얼과 세트/업적/칭호·보상 배정은 추후)
 - 🔍 **화면 글자·창 80%**(12/8 기획 확정, `design.md` 6-2 — **1~3단계 main**(광장·경기·낚시·고양이·대어잡이·꾸미기·랭킹·로그인, `src/styles/uiScale.css` + 캔버스 `util.js uiScale()`, `?ui=1` 비교), 남은 것: 09시는 사용자에게 물어보기)
@@ -64,11 +66,12 @@
 ## 배포 (사용자 확정)
 - 새 작업은 **항상 `test` 브랜치에 먼저**(작업 브랜치에서 커밋 후 `git push origin HEAD:test`). Vercel 미리보기 주소에서 사용자가 테스트.
 - **`main` 합치기는 사용자가 직접.** Claude는 `main`에 push·merge하지 않는다.
+- 🛡️ **안전장치(12/10 사용자 승인, `docs/public-launch/safety.md`)**: GitHub 점검이 빨간불이면 SQL 실행·main 합치기 안 함 · SQL 전 백업 확인 · test와 main은 **같은 DB**(분리 전까지 test SQL = 실서비스) · 실행한 SQL은 모두 저장소에.
 - 미리보기는 '🧪 테스트 버전' 표시 + 방 채널 `pingpong-test-room-XXXX`(`net.js`의 `IS_TEST`). 미리보기 주소는 `test` 브랜치만 생김(Vercel 무료 하루 100번 한도 — 한도 중 push는 나중에 저절로 배포 안 됨).
 - 환경 변수 `VITE_SUPABASE_URL`·`VITE_SUPABASE_ANON_KEY`(로컬 `.env.local`, 배포는 Vercel 설정).
 
 ## 테스트 요령
-- **전체 점검(`npm run check`, 10분+)은 생략(사용자 결정 11/26).** SQL을 바꿨으면 `node scripts/check.cjs --no-browser`(약 15초), 화면은 바꾼 부분만 Playwright로 짧게(무거운 3D 전체 시나리오 반복 금지). GitHub Actions는 그대로 돈다.
+- **전체 점검(`npm run check`, 10분+)은 생략(사용자 결정 11/26).** SQL을 바꿨으면 `node scripts/check.cjs --no-browser`(약 2분, **통과 전엔 사용자에게 SQL 넘기지 않기**), 화면은 바꾼 부분만 Playwright로 짧게(무거운 3D 전체 시나리오 반복 금지). GitHub Actions는 그대로 돈다.
 - `npm run dev`(또는 `npm run build` 뒤 `vite preview`) 후 Playwright. 헤드리스는 매우 느려 타이밍이 흔들림 → 판정은 페이지 안에서 `PointerEvent`를 직접 쏘기.
-- **헤드리스 Chrome 빠르게 쓰기(GPU 없는 VM)**: `--no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-angle=swiftshader --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows`, `/?lite=1&acct=1|2` + `devicePixelRatio=0.4`, `localStorage['smash-howto-seen']='1'`, 손님 입장은 `#login-nick` 입력 후 `#btn-guest` DOM `.click()`. 외부 폰트(`fonts.googleapis.com`/`fonts.gstatic.com`)만 route로 빈 200 응답, sync Python에선 `time.sleep` 대신 `wait_for_timeout` 사용.
-- 1v1·2인 로컬 테스트: 같은 context에서 탭 2개는 백그라운드 rAF가 멈추므로 동시 진행이 필요하면 `window.open(..., 'width=640,height=480,left=660,top=0')` 별도 창으로. 디버그 훅 `window.__smash.{world, game, match, room, plaza, bfBoat, bfCrew}`.
+- **헤드리스 Chrome 빠르게 쓰기(GPU 없는 VM)**: 첫 화면 인트로는 `?intro=0`으로 건너뛰기 · `--no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-angle=swiftshader --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows`, `/?lite=1&acct=1|2` + `devicePixelRatio=0.4`, `localStorage['smash-howto-seen']='1'`, 손님 입장은 `#login-nick` 입력 후 `#btn-guest` DOM `.click()`. 외부 폰트(`fonts.googleapis.com`/`fonts.gstatic.com`)만 route로 빈 200 응답, sync Python에선 `time.sleep` 대신 `wait_for_timeout` 사용.
+- 1v1·2인 로컬 테스트: 같은 context에서 탭 2개는 백그라운드 rAF가 멈추므로 동시 진행이 필요하면 `window.open(..., 'width=640,height=480,left=660,top=0')` 별도 창으로. 디버그 훅 `window.__smash.{world, game, match, room, plaza, bfBoat, bfCrew}` — 86부터 `?debug=1`(또는 `npm run dev`)일 때만 있음.

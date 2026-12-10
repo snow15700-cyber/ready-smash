@@ -387,3 +387,5 @@ body.fishing-on #lobby > #pz-log-wrap { visibility: visible !important; opacity:
 body.fishing-on .pz-log { pointer-events: none; }
 @media (max-width: 560px) { .pz-log-wrap { display: none !important; } }
 
+/* 👤 손님 딱지 (N-01): 👥 목록·📜 기록 */
+.g-chip { display: inline-block; margin-left: 5px; padding: 0 6px; border-radius: 999px; font: 600 11px/17px var(--font-ui); font-style: normal; color: #4a505c; background: rgba(236,238,242,.92); vertical-align: 1px; }

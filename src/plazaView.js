@@ -415,14 +415,14 @@ export function createPlazaView(world, handlers) {
     if (!f) { f = make(!!p.me); figs.set(p.id, f); }
     f.me = !!p.me;
     f.face = typeof p.face === 'number' ? p.face : null;
-    const key = JSON.stringify([p.nick, p.title, p.look]);
+    const key = JSON.stringify([p.nick, p.title, p.look, !!p.guest]);
     if (f.key !== key) {
       f.key = key;
       applyLook(f.c, p.look || {});
       f.c.group.traverse((o) => { if (o.isMesh) o.castShadow = false; });
       bakeQ.add(f); // 옷·모자·얼굴·탁구채의 안 움직이는 조각을 합쳐 그리기 줄이기 (charBake.js, 겉모습 그대로) — 한 프레임에 한 명씩
-      if (f.near) f.c.setTag(p.nick, f.me, p.title || '');
-      f.nick = p.nick; f.title = p.title || '';
+      if (f.near) f.c.setTag(p.nick, f.me, p.title || '', !!p.guest);
+      f.nick = p.nick; f.title = p.title || ''; f.guest = !!p.guest;
     }
     if (p.w && (!f.w || f.w.t !== p.w.t || f.w.to[0] !== p.w.to[0] || f.w.to[1] !== p.w.to[1])) {
       f.w = p.w;
@@ -776,7 +776,7 @@ export function createPlazaView(world, handlers) {
         // 먼 사람은 간단히 (이름표 생략·옷 효과 멈춤)
         const dist = wp.distanceTo(camP);
         const near = f.me || dist < (f.near ? NEAR_TAG + 1 : NEAR_TAG - 1);
-        if (near !== f.near) { f.near = near; f.c.setTag(near ? f.nick : null, f.me, f.title); }
+        if (near !== f.near) { f.near = near; f.c.setTag(near ? f.nick : null, f.me, f.title, f.guest); }
         if (f.bub.visible && now - f.bubT > 3) f.bub.visible = false;
         // 😀 감정표현: 걷기 시작하면 멈춤 · 안 보이는 동안 끝날 시간이 지나면 치움
         if (f.emo && (moving || (!seen && now - f.emo.t0 > 6))) stopEmote(f);

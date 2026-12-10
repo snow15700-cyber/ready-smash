@@ -24,7 +24,7 @@ const goldStar = (g, x, y, r, a) => {
   for (let i = 0; i < 8; i++) { const rr = i % 2 ? r * 0.28 : r, an = i * Math.PI / 4 - Math.PI / 2; g.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); }
   g.closePath(); g.fill(); g.restore();
 };
-function drawTag(tag, text, on, title, gold, t) {
+function drawTag(tag, text, on, title, gold, t, guest = false) {
   const c = tag.material.map.image;
   const g = c.getContext('2d');
   g.clearRect(0, 0, c.width, c.height);
@@ -65,6 +65,7 @@ function drawTag(tag, text, on, title, gold, t) {
       g.fillText(title, c.width / 2, 54, 470);
     }
   }
+  if (guest) { drawGuestName(g, c, text, on); tag.material.map.needsUpdate = true; return; }
   g.font = 'bold 64px Jua, sans-serif';
   const w = Math.min(500, g.measureText(text).width + 56);
   g.fillStyle = on ? 'rgba(255,214,61,0.95)' : 'rgba(43,42,51,0.55)';
@@ -74,6 +75,18 @@ function drawTag(tag, text, on, title, gold, t) {
   g.fillStyle = on ? '#2b2a33' : '#ffffff';
   g.fillText(text, c.width / 2, 164, 470);
   tag.material.map.needsUpdate = true;
+}
+// 👤 손님 이름표 (N-01, 사용자 12/10 A안): 이름 뒤에 작은 '손님' (회원과 같은 모양의 알약)
+function drawGuestName(g, c, text, on) {
+  g.font = 'bold 64px Jua, sans-serif'; const nw = g.measureText(text).width;
+  g.font = 'bold 40px Jua, sans-serif'; const sw = g.measureText('손님').width;
+  const gap = 14, tw = Math.min(444, nw + gap + sw), k = tw / (nw + gap + sw), w = tw + 56, x0 = (c.width - w) / 2;
+  g.fillStyle = on ? 'rgba(255,214,61,0.95)' : 'rgba(43,42,51,0.55)';
+  g.beginPath(); g.roundRect(x0, 110, w, 100, 50); g.fill();
+  g.textAlign = 'left';
+  g.font = 'bold 64px Jua, sans-serif'; g.fillStyle = on ? '#2b2a33' : '#ffffff'; g.fillText(text, x0 + 28, 164, nw * k);
+  g.font = 'bold 40px Jua, sans-serif'; g.fillStyle = on ? '#6b5a1a' : '#c9cdd8'; g.fillText('손님', x0 + 28 + (nw + gap) * k, 168, sw * k);
+  g.textAlign = 'center';
 }
 
 // 광장에서 그림자를 드리울 물건 고르기 (11/29): 서 있는 불투명 물건만. 바닥·길·바다처럼 납작하거나 아주 큰 것, 빛·유리(투명)·빛나는 그림, 효과는 뺌
@@ -923,8 +936,8 @@ export function makeCharacter(paddleColor) {
   // 머리 위 이름표 (2v2). text가 없으면 숨김, on이면 '다음에 칠 사람'으로 노랗게 강조
   let tag = null;
   // 이름표 (B안: 칭호가 있으면 이름 위에 남색 칭호 알약을 한 줄 더)
-  const setTag = (text, on = false, title = '') => {
-    const key = text ? `${text}/${on}/${title}` : '';
+  const setTag = (text, on = false, title = '', guest = false) => {
+    const key = text ? `${text}/${on}/${title}/${guest}` : '';
     if (group.userData.tag === key) return;
     group.userData.tag = key;
     if (!text) { if (tag) tag.visible = false; return; }
@@ -947,7 +960,7 @@ export function makeCharacter(paddleColor) {
     // 사람이 많을 때 가볍게 (optimization.md 프레임 드랍 6-①): 가까우면(8m 안) 1초에 5번, 멀면 1초에 2번,
     // 한 번 그리는 화면에서 금빛 이름표는 2개까지만 다시 그림 (여럿이 같은 프레임에 몰리지 않게 — 나머지는 다음 프레임에)
     const gold = !!title && GOLD_TITLE_TEXT.has(title);
-    tag.userData.draw = () => drawTag(tag, text, on, title, gold, performance.now() / 1000);
+    tag.userData.draw = () => drawTag(tag, text, on, title, gold, performance.now() / 1000, guest);
     tag.userData.gold = gold;
     tag.onBeforeRender = gold ? (r, s, cam) => {
       const t = performance.now();

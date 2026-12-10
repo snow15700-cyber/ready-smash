@@ -16,6 +16,7 @@ import * as CR from './games/cats/rules.js';
 import { FOOD_FX, FOOD_LABEL, LUCKY_CAN, PLAZA_USE, foodPct } from './games/props/rules.js';
 import * as CM from './games/commute/rules.js';
 import { GOAL_WEEKS, goalRunOk } from './teamGoal.js';
+import { isBadNick } from './nickRules.js'; // 86: 닉네임 금칙어 (서버 pingpong__bad_nick과 같게)
 
 // 49 🚚 광장 음식 효과: at 시각에 남아 있으면 kind의 %
 const foodAt = (p, kind, at, won = false) => (p?.food && (p.foodUntil || 0) > at ? foodPct(p.food, kind, won) : 0);
@@ -49,10 +50,6 @@ const bagN = (p) => MK.bagCount(bagList(p));
 const fishUsed = (p) => (p.fishDay === koreaDay(nowMs()) ? p.fishDayCoins || 0 : 0);
 const addFishDay = (p, c) => { const u = fishUsed(p), d = koreaDay(nowMs()); if (p.fishDay !== d) p.fishDayN = 0; p.fishDay = d; p.fishDayCoins = u + c; }; // 64: 날짜가 바뀌면 오늘 잡은 수도 0
 const FISH_ACH = ['fish10', 'fish_all', 'junk_all', 'fish_bread', 'fish_big', 'fish_legend', 'fish_perf10'];
-// 86: 닉네임 금칙어 (54번 목록, 서버 pingpong__bad_nick과 같게)
-const BAD_NICKS = ['시발', '씨발', 'ㅅㅂ', '병신', 'ㅂㅅ', '좆', '존나', '개새', '새끼', '미친놈', '미친년', '지랄', '닥쳐', '꺼져',
-  '섹스', '보지', '자지', 'fuck', 'shit', 'bitch', 'sex', 'admin', '운영자', '관리자'];
-const isBadNick = (n) => { const flat = String(n || '').toLowerCase().replace(/[\s_.\-0-9]/g, ''); return BAD_NICKS.some((w) => flat.includes(w)); };
 // 44 🛒: 회차마다 팔린 수 기록 db.fishSold[회차][물고기][사람] = 마리 (팔기 + 꽉 찬 가방)
 function addSold(db, p, id, n) {
   const per = MK.periodKey(MK.period(nowMs()));
@@ -448,6 +445,9 @@ export function localServer(fn, a) {
     else if (!validPin(a.p_pin || '')) out = { status: 'bad_pin' };
     else if (db.players[key(n)]) out = { status: 'taken' };
     else { const p = db.players[key(n)] = { id: 'local-' + key(n), nick: n, pin: a.p_pin }; out = { status: 'ok', token: newToken(key(n)), player: pj(p) }; }
+  } else if (fn === 'pingpong_guest_nick') { // 87 👤 손님 닉네임 검사 (N-01)
+    const n = String(a.p_nick || '').trim();
+    out = { status: n.length < 1 || n.length > 10 || isBadNick(n) ? 'bad_nick' : db.players[key(n)] ? 'taken' : 'ok' };
   } else if (fn === 'pingpong_me') {
     out = me() ? { status: 'ok', player: pj(me()) } : { status: 'no_session' };
   } else if (fn === 'pingpong_chat_me') { // 69 💬 채팅 숫자 문구: 오늘 승패·오늘 잡은 수·가장 긴 물고기·09시 무한 최고
@@ -598,8 +598,9 @@ export function localServer(fn, a) {
         if (nPerf) items.push({ label: `퍼펙트 3연속 ×${nPerf}`, coins: 5 * nPerf });
         if (nRally) items.push({ label: `랠리 10회 이상 ×${nRally}`, coins: 5 * nRally });
         if (rec && a.p_won && p.streak % 3 === 0) items.push({ label: `${p.streak}연승`, coins: 15 });
-      } else if (join && !coinsOnly) items.push({ label: '같은 상대 오늘 6판째부터는 참여 코인만', coins: 0 });
-      else items.push({ label: hasOpp ? '같은 상대와는 하루 10판까지만 코인' : '손님 상대는 하루 5판까지만 코인', coins: 0 });
+      } else if (join) {
+        if (!coinsOnly) items.push({ label: '같은 상대 오늘 6판째부터는 참여 코인만', coins: 0 }); // 88: 타임아웃·분쟁 판은 아래 '⏰'·'⚠️' 줄만
+      } else items.push({ label: hasOpp ? '같은 상대와는 하루 10판까지만 코인' : '손님 상대는 하루 5판까지만 코인', coins: 0 });
       if (disputed) items.push({ label: '⚠️ 서로 이겼다고 해서 승패 없이 끝났어요', coins: 0 });
       else if (timeoutSettle) items.push({ label: '⏰ 상대가 결과를 보내지 않아 참여 코인만 받았어요', coins: 0 });
       else if (kim) items.push({ label: '🤖 김제빵 낀 판은 전적·랭킹에 안 들어가요', coins: 0 });

@@ -1,4 +1,4 @@
-import { account, changePin, claimDaily, cleanNick, lastNick, login, logout, playAsGuest, signup, validPin } from '../account.js';
+import { account, changePin, checkGuestNick, claimDaily, cleanNick, lastNick, login, logout, logoutAll, playAsGuest, signup, takeSessionLost, validPin } from '../account.js';
 import { initAudio, playUI } from '../audio.js';
 import { hud } from './hud.js';
 import { HOWTO_KEY, show } from './screen.js';
@@ -14,11 +14,13 @@ import { iconize } from '../emojiIcons.js';
 const LOGIN_MSG = {
   error: '서버에 연결하지 못했어요. 잠시 뒤 다시 해 보세요',
   taken: '방금 누가 이 닉네임으로 가입했어요. 다른 닉네임을 써 주세요',
-  bad_nick: '닉네임은 1~10글자로 해 주세요',
+  bad_nick: '이 닉네임은 쓸 수 없어요. 1~10글자로, 나쁜 말 없이 해 주세요',
   bad_pin: 'PIN은 숫자 4자리로 해 주세요',
   wrong_pin: '현재 PIN이 틀렸어요',
   need_old_pin: '현재 PIN을 입력해 주세요. PIN을 바꾸려면 현재 PIN이 필요해요',
 };
+// E-09: 로그인이 풀렸을 때 안내 (서버는 30일 지남·다른 기기에서 모두 로그아웃·PIN 바꿈을 구분해 주지 않아 다 아우름)
+const SESSION_LOST_MSG = '로그인이 풀렸어요 (30일이 지났거나, 다른 기기에서 로그아웃·PIN 바꾸기를 했어요). 닉네임·PIN으로 다시 로그인하면 기록이 그대로 돌아와요';
 const waitText = (sec) => (sec >= 60 ? `${Math.ceil(sec / 60)}분` : `${sec}초`);
 let busy = false;
 
@@ -30,6 +32,7 @@ export function renderMe() {
   $('me-coins').classList.toggle('hidden', account.guest);
   $('me-coins').innerHTML = `<i class="coin-dot"></i>${account.player?.coins ?? 0}`;
   $('btn-logout').textContent = account.guest ? '로그인' : '로그아웃';
+  $('btn-logout-all').classList.toggle('hidden', account.guest);
   const p = account.player;
   $('me-stats').innerHTML = p
     ? `<span>1v1 <b>${p.wins_1v1}승</b></span><span>2v2 <b>${p.wins_2v2}승</b></span><span>최장 랠리 <b>${p.best_rally}</b></span>` // 패 수는 보여 주지 않는다 (사용자 결정, 상대 전적만 승패 둘 다)
@@ -156,6 +159,7 @@ export async function checkDaily() {
 }
 
 export function showLogin(msg = '') {
+  if (takeSessionLost() && !msg) msg = SESSION_LOST_MSG; // E-09: 자동 로그인 때 열쇠가 풀렸으면 (main.js는 빈 문구로 부름)
   $('login-form').classList.remove('hidden');
   $('signup-form').classList.add('hidden');
   $('login-nick').value = $('login-nick').value || lastNick();
@@ -214,11 +218,23 @@ async function doSignup() {
   msg.textContent = LOGIN_MSG[r.status] || LOGIN_MSG.error;
 }
 
-function doGuest() {
+async function doGuest() {
+  if (busy) return;
   initAudio();
   playUI('click');
-  const nick = cleanNick($('login-nick').value);
-  if (!nick) { $('login-msg').textContent = '손님도 닉네임은 입력해 주세요'; $('login-nick').focus(); return; }
+  const nick = cleanNick($('login-nick').value), msg = $('login-msg');
+  if (!nick) { msg.textContent = '손님도 닉네임은 입력해 주세요'; $('login-nick').focus(); return; }
+  // 👤 손님 닉네임 검사 (N-01): 금칙어 · 회원 닉네임 사칭 막기 (서버 87, 못 물어보면 금칙어만)
+  busy = true;
+  msg.textContent = '확인 중…';
+  const st = await checkGuestNick(nick);
+  busy = false;
+  if (st !== 'ok') {
+    msg.textContent = st === 'taken' ? `'${nick}'은(는) 이미 회원이 쓰는 닉네임이에요. 내 계정이면 PIN을 넣고 로그인해 주세요` : '이 닉네임은 쓸 수 없어요. 다른 닉네임을 써 주세요';
+    $('login-nick').focus();
+    return;
+  }
+  msg.textContent = '';
   playAsGuest(nick);
   showLobby();
 }
@@ -235,7 +251,7 @@ async function doChangePin() {
   const r = await changePin(a, old);
   busy = false;
   if (r.status === 'ok') { showLobby(); hud.toast('PIN을 바꿨어요'); return; }
-  if (r.status === 'no_session') { showLogin('로그인이 풀렸어요. 다시 로그인해 주세요'); return; }
+  if (r.status === 'no_session') { showLogin(SESSION_LOST_MSG); return; }
   if (r.status === 'wrong_pin') { msg.textContent = '현재 PIN이 틀렸어요'; $('pin-old').value = ''; $('pin-old').focus(); return; }
   msg.textContent = LOGIN_MSG[r.status] || LOGIN_MSG.error;
 }
@@ -253,6 +269,23 @@ $('btn-logout').addEventListener('click', async () => {
   playUI('click');
   if (!account.guest) { await logout(); showLogin('로그아웃했어요'); }
   else showLogin();
+});
+// 📵 모든 기기에서 로그아웃 (S-07): ⚙️ 메뉴 맨 아래, 로그아웃 바로 밑. index.html을 안 건드리려고 여기서 만든다
+const logoutAllBtn = document.createElement('button');
+logoutAllBtn.id = 'btn-logout-all';
+logoutAllBtn.className = 'small hidden';
+logoutAllBtn.textContent = '📵 모든 기기에서 로그아웃';
+$('btn-logout').after(logoutAllBtn);
+logoutAllBtn.addEventListener('click', async () => {
+  if (busy || account.guest) return;
+  playUI('click');
+  $('me-menu').classList.add('hidden');
+  if (!confirm('다른 휴대폰·컴퓨터에 켜져 있는 로그인까지 모두 풀려요. 이 기기도 로그아웃돼요. 할까요?')) return;
+  busy = true;
+  const r = await logoutAll();
+  busy = false;
+  if (r.status === 'ok' || r.status === 'no_session') { showLogin('모든 기기에서 로그아웃했어요'); return; }
+  hud.toast(LOGIN_MSG.error, 2600); // 서버 연결 실패: 다른 기기가 안 풀렸을 수 있어 이 기기도 그대로
 });
 $('btn-pin').addEventListener('click', () => {
   playUI('click');

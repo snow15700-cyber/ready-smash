@@ -54,11 +54,14 @@ export function joinRoom(code, me, handlers, { listen = false, rtc = false, chan
   const base = ONLINE ? joinSupabase(name, me, route, listen) : joinLocal(name, me, route, listen);
   if (rtc && !listen) loadTurn(); // 출입증이 곧 만료되면 새로 (이번 연결에는 지금 있는 것)
   if (rtc && !listen && RTC_ON) p2p = makeP2P(me.id, (m) => base.send(m), (m) => route.onMsg(m), (on) => h.onDirect?.(on));
+  // 86: 발신자 표기는 탁구 경기 방 채널에만 (room.js의 완화 검증용 — from은 위조가 가능하니 완전한 방어는 아니다).
+  // 다른 게임 채널(channel 옵션, 예: 대어잡이)은 from을 다른 뜻('몇 막부터')으로 써서 건드리면 안 된다 (12/10 대어잡이 출항 고장).
+  // from: 0 같은 값도 그대로 두게 '있는지'로 본다.
+  const tagFrom = !channel;
   return {
     ...base,
     send(payload) {
-      // 86: 발신자 표기 (room.js의 완화 검증용 — from은 위조가 가능하니 완전한 방어는 아니다)
-      if (payload && typeof payload === 'object' && !payload.from) payload = { ...payload, from: me.id };
+      if (tagFrom && payload && typeof payload === 'object' && !('from' in payload)) payload = { ...payload, from: me.id };
       if (p2p) { payload = p2p.stamp(payload); p2p.sendDirect(payload); }
       base.send(payload);
     },
@@ -431,7 +434,8 @@ function lobbyLocal(chName, onList, onMsg = null) {
     hb();
     const now = performance.now();
     let changed = false;
-    for (const [k, o] of others) if (now - o.t > 8000) { others.delete(k); changed = true; }
+    // 상대 탭이 잠깐 멈춰도(그래픽 카드 없는 점검 PC는 낚시 화면 준비 등으로 10초+) 신호가 늦을 뿐 → joinLocal처럼 15초 넘게 없을 때만 나간 걸로
+    for (const [k, o] of others) if (now - o.t > 15000) { others.delete(k); changed = true; }
     if (changed) emit();
   }, 1000);
   const bye = () => { if (mine) post({ k: 'bye', key }); };
@@ -441,7 +445,7 @@ function lobbyLocal(chName, onList, onMsg = null) {
   return {
     track(info) { mine = info; hb(); emit(); },
     untrack() { if (!mine) return; bye(); mine = null; emit(); },
-    send(p) { post({ k: 'm', p }); },
+    send(p) { hb(); post({ k: 'm', p }); }, // 메시지 바로 앞에 '나 여기 있어요' → 멈췄다 깬 탭의 메시지도 받는 쪽 명단에 있는 상태로 도착 (실제 서버 명단은 몇 초 멈춤으로 안 빠짐)
     leave() { bye(); mine = null; closed = true; clearInterval(timer); bc.close(); window.removeEventListener('beforeunload', bye); },
   };
 }

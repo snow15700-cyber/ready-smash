@@ -3,14 +3,21 @@
 모든 파일은 **여러 번 실행해도 괜찮아요**. Supabase → SQL Editor → New query → 파일 내용을 통째로 붙여넣기 → Run.
 
 > **실행 완료**: `supabase/01`~`85` 모두 (79~85는 12/9 사용자 실행, 상세 내역은 git 기록).
-> **다음**: `supabase/86_security_patch.sql` — 공개 출시 보안 패치 1차 (경기 타임아웃·분쟁·하루 500 상한, 낚시 쿨다운·행 잠금, PIN 누진·기존 PIN 검증·bcrypt 12, 세션 절대 만료 90일, 금칙어, revoke·search_path 정리).
-> ⚠️ **실행 순서**: 코드(클라이언트) 배포를 먼저 하고 이 SQL을 실행한다. 구 클라이언트(2인자 change_pin)는 need_old_pin을 받아 PIN 변경이 안 되므로, SQL을 먼저 실행하면 구 클라이언트에서 PIN 변경이 막힌다 (로그인·경기는 그대로 된다).
+> **86(12/10 사용자 실행 완료)**: 첫 버전 → 수리 SQL(저장소 밖) → **고친 86번 다시 실행**, search_path 확인 SQL 결과 0줄(사용자 확인). 86 내용: 경기 타임아웃·분쟁 = 참여 코인만, 하루 경기 코인 500(사용자 확정), 낚시 쿨다운 5초·행 잠금, PIN 누진·기존 PIN 검증·bcrypt 12, 세션 절대 만료 90일, 닉네임 금칙어, revoke·search_path 정리.
+> 다음 새 SQL 번호는 **`88_...sql`**. ⚠️ SQL은 로컬 점검(`node scripts/check.cjs --no-browser`) 통과 + 백업 확인 뒤에만(`docs/public-launch/safety.md`).
+> search_path 확인 SQL(결과 0줄이어야 정상):
+> ```sql
+> select p.proname, p.proconfig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+>  where n.nspname = 'public' and p.prosecdef and p.proname like 'pingpong%'
+>    and not ('search_path=public, extensions' = any(coalesce(p.proconfig, '{}')));
+> ```
 
 ## 실행할 것
-- `supabase/86_security_patch.sql` — 보안 패치 1차 (위 ⚠️ 실행 순서 참고)
+- **`87_guest_nick.sql`**(12/10, test) — 👤 손님 닉네임 검사(금칙어·회원 닉네임 사칭 막기, HANDOVER N-01). 함수 하나 추가만, 코드보다 먼저·나중 아무 때나 실행해도 됨(없으면 화면이 금칙어만 검사). 실행 뒤 위 search_path 확인 SQL 0줄인지.
+- **`88_match_result_lines.sql`**(12/10, test) — 경기 결과 창에서 타임아웃·분쟁 판에 '같은 상대와는 하루 10판까지만 코인' 줄이 엉뚱하게 뜨던 것 고침(HANDOVER N-02). 코인·전적 계산은 86과 같음(보이는 줄만). 86 뒤에 실행(86을 다시 실행하면 88도 다시).
 
 > **86번 말미 revoke 규칙**: 86번 SQL 말미에는 14/33번 revoke(옛 정산 함수 5개 + `pingpong_record_rally`)가 매번 포함돼 있다. 이후 어떤 파일을 재실행해도 86번을 다시 실행하면 옛 함수가 닫힌다.
-> **단일 파일 재실행 금지**: 13·18·19·24·27번을 다시 실행하면 옛 정산 함수가 다시 열린다. 그 뒤에는 반드시 14/33번(또는 86번)을 다시 실행한다. `check.cjs`도 32·77번을 다시 실행한 뒤에는 86번을 다시 실행한다.
+> **단일 파일 재실행 금지**: 13·18·19·24·27번을 다시 실행하면 옛 정산 함수가 다시 열린다. 그 뒤에는 반드시 14/33번(또는 86번)을 다시 실행한다. `check.cjs`도 32·77번을 다시 실행한 뒤에는 86번 → 88번을 다시 실행한다. **86번을 다시 실행하면 88번도 다시**(경기 결과 함수를 86이 덮음).
 
 ## 🎄 연말 오픈·종료 때 실행할 줄 (파일 맨 아래 `--`로 막아 둔 줄)
 - **오픈 날만**(연말 4~5단계가 main에 합쳐진 뒤): `81` 맨 아래 `update public.pingpong_items set on_sale = true where pool = 'xmas';` — 크리스마스 뽑기 + 낚시 한정 물고기·잡동사니 + 반려동물 루돌프가 한꺼번에 열림. 먼저 켜면 main 화면이 모르는 물고기·아이템이 나옴. 종료 때는 같은 줄을 `false`로.

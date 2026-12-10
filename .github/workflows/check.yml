@@ -10,7 +10,7 @@ on:
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30 # 화면 점검이 그래픽 카드 없이 느려서 (12/10: 광장·1대1까지 다 돌면 20분 가까이)
     services:
       postgres:
         image: postgres:16
