@@ -1194,9 +1194,10 @@ async function browserChecks() {
       await a.evaluate(() => { document.querySelector('#lb-free')?.classList.add('hidden'); document.querySelector('#updates')?.classList.add('hidden'); });
       const pt = await a.evaluate(() => window.__smash.world.toScreen(0, 2.2, -7.5)); // 명예의 전당 (plaza.md 8장: 본관 앞 가운데)
       const under = await a.evaluate((pt) => { const el = document.elementFromPoint(pt[0], pt[1]), h = window.__smash.plaza.view.pick(pt[0], pt[1]); return `누른 곳: ${el ? el.id || el.tagName + '.' + el.className : '없음'} · 3D ${h ? h.shop?.id || h.spot?.id || JSON.stringify(h).slice(0, 80) : '없음'}`; }, pt);
+      const rankWarn = []; a.on('console', (m) => { if (/\[rank\]/.test(m.text())) rankWarn.push(m.text().slice(0, 200)); });
       await a.mouse.click(pt[0], pt[1]);
       await waitFor(a, () => !document.querySelector('#rank').classList.contains('hidden'), null, JOIN, '랭킹 가게 → 랭킹 화면')
-        .catch(async (e) => { throw new Error(`${e.message}\n  ${under} · 걷기 ${await a.evaluate(() => JSON.stringify([window.__smash.plaza.pz.myW, window.__smash.plaza.pz.route]))}`); });
+        .catch(async (e) => { throw new Error(`${e.message}\n  ${under} · 걷기 ${await a.evaluate(() => JSON.stringify([window.__smash.plaza.pz.myW, window.__smash.plaza.pz.route, '도착하면 할 일 남음 ' + !!window.__smash.plaza.pz.pending, '랭킹 코드 받기(ms) ' + performance.getEntriesByType('resource').filter((r) => /ui\/rank\.js/.test(r.name)).map((r) => Math.round(r.duration)).join('/')]))} · 경고 ${rankWarn.slice(-3).join(' / ')}`); });
       must(await a.evaluate(() => !!window.__smash.plaza.pz.link), '랭킹 화면을 보는 동안 광장에서 빠졌어요');
       // 화면 전환 (plaza.md 19장): 랭킹 창 뒤에도 광장 그대로 + 카메라가 시상대로 날아감, 걷기 클릭은 꺼짐
       await waitFor(a, () => window.__smash.world.plazaOn && window.__smash.plaza.view.focusP > 0.99, null, JOIN, '랭킹 창 뒤에 광장 + 카메라가 시상대로');
@@ -1340,18 +1341,30 @@ async function browserChecks() {
       // 그래픽 카드 없는 점검 PC(CPU로 그리기)는 그 자리에서 탭이 10초+ 멈춘다 → 경기 채널 '9초 안에 시작'(room.js GO_WAIT)을 넘겨
       // '상대와 연결하지 못했어요'로 끝남 (12/10 잼: 멈춤 11~13초). 미리 해 두면 준비 뒤 5초 안에 시작
       for (const p of [page, guest]) await p.evaluate(async () => { (await import('/src/ui/plazaBubble.js')).warmWave(); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); });
+      // VS 소개(10.2초, 시계 기준)를 두 탭 모두에서 보려고 '잡아 두기': 소개가 시작되면 VS 장면(2초)에 머물게 하고, 본 것·물결을 적어 둔다.
+      // GitHub 점검 PC는 방장 탭을 기다리는 사이 참가자 탭의 소개가 끝까지 지나가 버렸음 (12/10, 참가자는 이미 '경기 시작!') → 건너뛰기 확인 직전에 놓음
+      for (const p of [page, guest]) await p.evaluate(() => {
+        window.__vs = { saw: false, wave: false, hold: true };
+        window.__vsT = setInterval(() => {
+          const I = window.__smash.intro; if (!I) return;
+          if (I.seg && I.seg !== 'dim') { window.__vs.saw = true; if (I.wave === true) window.__vs.wave = true; }
+          const n = performance.now() / 1000;
+          if (window.__vs.hold && n - I.t0 > 2) I.t0 = n - 2;
+        }, 50);
+      });
       // 둘 다 준비 → 경기 화면 (VS 소개)
       await page.evaluate(() => window.__smash.plaza.ready());
       await page.waitForTimeout(600);
       must(await page.evaluate(() => !window.__smash.room), '혼자만 준비했는데 시작돼요');
       await guest.evaluate(() => window.__smash.plaza.ready());
-      for (const p of [page, guest]) await waitFor(p, () => window.__smash.intro && window.__smash.intro.seg && window.__smash.intro.seg !== 'dim', null, JOIN, '연출: VS 소개');
+      for (const p of [page, guest]) await waitFor(p, () => window.__vs.saw && !!window.__smash.intro, null, JOIN, '연출: VS 소개');
       // 경기 시작 물결 (plaza.md 19장 ⓑ): 광장 → 방장 경기장 (VS 소개 첫 장면), 늦어도 VS 장면 전에 끝
-      for (const p of [page, guest]) must(await p.evaluate(() => window.__smash.intro.wave === true), '경기 시작 물결이 안 시작됐어요');
+      for (const p of [page, guest]) must(await p.evaluate(() => window.__vs.wave), '경기 시작 물결이 안 시작됐어요');
       // 경기가 시작되면 선수는 광장 채널에서 빠진다 (선수 부담 0)
       for (const p of [page, guest]) must(await p.evaluate(() => !window.__smash.plaza.pz.link && window.__smash.room?.inGame && window.__smash.room.pt === 1), '경기 중인데 광장 채널에 붙어 있어요');
       await page.evaluate(() => document.querySelector('#vi-skip-btn').click());
       await waitFor(guest, () => document.querySelectorAll('#vi-skip-dots i.on').length === 1, null, JOIN, '참가자 화면에 건너뛰기 초록 불 1개');
+      for (const p of [page, guest]) await p.evaluate(() => { window.__vs.hold = false; clearInterval(window.__vsT); }); // 잡아 두기 끝 → 모두 건너뛰면 바로 정적으로
       await guest.evaluate(() => document.querySelector('#vi-skip-btn').click());
       for (const p of [page, guest]) await waitFor(p, () => !window.__smash.intro || window.__smash.intro.seg.includes('hush'), null, JOIN, '모두 건너뛰기 → 정적');
       for (const p of [page, guest]) await waitFor(p, () => window.__smash.game && !window.__smash.intro, null, JOIN, '경기 시작');
@@ -1397,10 +1410,20 @@ async function browserChecks() {
       for (const p of [page, guest]) await waitFor(p, () => window.__smash.world.plazaOn && window.__smash.plaza.pz.link && window.__smash.plaza.pz.seat?.t === 1 && /한 판 더/.test(document.querySelector('#pz-table').textContent), null, JOIN, "경기 끝 → 광장 자리에 '한 판 더'");
       await waitFor(page, () => /승리! 5 : 0/.test(document.querySelector('#pz-table').textContent) && /코인/.test(document.querySelector('#pz-table .coins-got').textContent) && !/정산 중/.test(document.querySelector('#pz-table .coins-got').textContent), null, JOIN, '방장(로그인) 자리 판에 승리·코인');
       await waitFor(viewer, () => window.__smash.plaza.bubble.phase === 'off' && window.__smash.world.plazaOn && window.__smash.plaza.view.frameT === null && document.querySelector('#pz-bub').classList.contains('hidden'), null, JOIN, '경기 끝 → 거품이 걷히고 광장으로');
-      // 한 판 더: 둘 다 누르면 다시 시작
+      // 한 판 더: 둘 다 누르면 다시 시작 (VS 소개는 위처럼 잡아 두고 확인 → 본 뒤 놓음)
+      for (const p of [page, guest]) await p.evaluate(() => {
+        window.__vs = { saw: false, hold: true };
+        window.__vsT = setInterval(() => {
+          const I = window.__smash.intro; if (!I) return;
+          if (window.__smash.room?.inGame) window.__vs.saw = true;
+          const n = performance.now() / 1000;
+          if (window.__vs.hold && n - I.t0 > 2) I.t0 = n - 2;
+        }, 50);
+      });
       await page.evaluate(() => window.__smash.plaza.ready());
       await guest.evaluate(() => window.__smash.plaza.ready());
-      for (const p of [page, guest]) await waitFor(p, () => window.__smash.intro && window.__smash.room?.inGame, null, JOIN, '한 판 더 → 다시 VS 소개');
+      for (const p of [page, guest]) await waitFor(p, () => window.__vs.saw && !!window.__smash.intro, null, JOIN, '한 판 더 → 다시 VS 소개');
+      for (const p of [page, guest]) await p.evaluate(() => { window.__vs.hold = false; clearInterval(window.__vsT); });
       flush();
       // 방장이 경기 중에 나가면: 방장은 자리에서 내려오고, 참가자는 광장 자리로 돌아옴
       await page.evaluate(() => document.querySelector('#exit').click());
