@@ -112,15 +112,14 @@ export function renderDress() {
 }
 
 // 카테고리 칩: 첫 줄 = 캐릭터(탁구채·머리·얼굴·악세사리·몸), 둘째 줄 = 경기장+감정표현+궤적
-// 아이템이 아직 없는 카테고리는 흐리게 잠금 (글자 '곧'은 안 씀)
+// 아이템이 아직 없는 카테고리는 숨김 (HANDOVER P-03, 12/10 — 예전: 흐리게 잠금). 크리스마스 악세사리처럼 나중에 생기면 저절로 보임
 const CHIP_ROWS = [['paddle', 'head', 'face', 'acc', 'body'], ['bg', 'ball', 'table', 'emote', 'trail']];
 const visibleInCloset = (it) => it.pool !== 'xmas' || SEASON_XMAS || owns(it.id);
 function renderChips() {
   const has = (cat) => ITEMS.some((i) => i.cat === cat && i.grade !== 'default' && visibleInCloset(i));
-  $('cat-chips').innerHTML = CHIP_ROWS.map((row) => '<div class="chip-row">' + row.map((cat) => {
-    const ready = has(cat);
-    return `<button class="${cat === closetCat ? 'on' : ''}" data-cat="${cat}" ${ready ? '' : 'disabled'}>${CAT_ICON[cat] || ''} ${CATS[cat].name}</button>`;
-  }).join('') + '</div>').join('');
+  $('cat-chips').innerHTML = CHIP_ROWS.map((row) => '<div class="chip-row">' + row.filter((cat) => cat === closetCat || has(cat)).map((cat) =>
+    `<button class="${cat === closetCat ? 'on' : ''}" data-cat="${cat}">${CAT_ICON[cat] || ''} ${CATS[cat].name}</button>`,
+  ).join('') + '</div>').join('');
 }
 
 // 아이템 카드: 가진 것 먼저(없는 건 🔒 흐리게). 없는 건 '크게 보기' 카드에서 사기
