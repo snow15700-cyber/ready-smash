@@ -1,6 +1,7 @@
 // 광장 ⑤ 모집 알림('사람 구해요')·콕 집어 초대·👥 사람 목록·김제빵 부르기 (plaza.md 4·5장)
 // ui/plaza.js에서 떼어 냄 (cleanup.md 10-3). 광장 상태(pz)·3D(view)·광장 함수들은 plaza.js가 처음에 initCall로 넘겨 준다.
 // 광장 메시지 모양은 그대로: {k:'call', id, t} · {k:'inv', id, to, t} · 김제빵은 내 상태의 kc
+import { account } from '../account.js';
 import { playUI } from '../audio.js';
 import { PLAZA } from '../arena-plaza.js';
 import { posAt } from '../plazaView.js';
@@ -97,21 +98,23 @@ function whereText(p) {
   if (p.seat) return `🏓 ${p.seat.t + 1}번 탁구대${tableState(p.seat.t)?.busy ? ' · 경기 중' : ''}`;
   return '광장';
 }
+// 👤 손님 딱지 (N-01): 회원과 같은 이름이어도 구별되게
+const gTag = (p) => (p.guest ? '<em class="g-chip">손님</em>' : '');
 export function renderWho() {
   const el = $('pz-who');
   if (el.classList.contains('hidden')) return;
   const st = pz.seat && tableState(pz.seat.t);
   const ppl = [...pz.people.values()].sort((a, b) => a.nick.localeCompare(b.nick, 'ko'));
   const row = (p) => {
-    if (p.kim) return `<li><span class="who"><b>${esc(p.nick)}</b><small>${whereText(p)}</small></span></li>`;
+    if (p.kim) return `<li><span class="who"><b>${esc(p.nick)}${gTag(p)}</b><small>${whereText(p)}</small></span></li>`;
     const ad = adRow(p);
-    if (ad) return `<li><span class="who"><b>${esc(p.nick)}</b><small>${esc(ad.where)}</small></span>` + (ad.btn ? `<button type="button" data-ad="${esc(ad.ad)}" data-pid="${esc(p.id)}">${esc(ad.btn)}</button>` : '') + '</li>';
+    if (ad) return `<li><span class="who"><b>${esc(p.nick)}${gTag(p)}</b><small>${esc(ad.where)}</small></span>` + (ad.btn ? `<button type="button" data-ad="${esc(ad.ad)}" data-pid="${esc(p.id)}">${esc(ad.btn)}</button>` : '') + '</li>';
     const why = inviteWhy(p);
-    return `<li><span class="who"><b>${esc(p.nick)}</b><small>${whereText(p)}</small></span>`
+    return `<li><span class="who"><b>${esc(p.nick)}${gTag(p)}</b><small>${whereText(p)}</small></span>`
       + `<button type="button" data-go="${esc(p.id)}">🚶 가기</button>`
       + (st ? `<button type="button" class="inv" data-inv="${esc(p.id)}" ${why ? `disabled title="${esc(why)}"` : ''}>🏓 초대</button>` : '') + '</li>';
   };
-  const me = `<li><span class="who"><b>${esc(myNick())} (나)</b><small>${pz.seat ? `🏓 ${pz.seat.t + 1}번 탁구대` : '광장'}</small></span></li>`;
+  const me = `<li><span class="who"><b>${esc(myNick())} (나)${account.loggedIn ? '' : '<em class="g-chip">손님</em>'}</b><small>${pz.seat ? `🏓 ${pz.seat.t + 1}번 탁구대` : '광장'}</small></span></li>`;
   // 🏓 경기 중인 선수 (광장 채널 밖, plaza.js playingPpl): 'vs ○○와 탁구 중' + [👀 관전하기] = 그 탁구대 누르기
   const playRow = (p) => {
     const vs = p.vs.length ? `vs ${p.vs.join('·')}${waGwa(p.vs.at(-1))} 탁구 중` : '탁구 중';

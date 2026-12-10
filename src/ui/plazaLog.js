@@ -36,7 +36,7 @@ function draw() {
   btn.textContent = folded ? `💬 채팅 펴기 ▴${unread ? ` · 새 글 ${unread}` : ''}` : '접기 ▾';
   if (folded) return;
   const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 24; // 위로 굴려 보는 중이면 그 자리 그대로
-  el.innerHTML = lines.map((l) => (l.nick != null ? `<div><b>${esc(l.nick)}</b>${esc(l.text)}</div>` : `<div class="news">${esc(l.text)}</div>`)).join('');
+  el.innerHTML = lines.map((l) => (l.nick != null ? `<div><b>${esc(l.nick)}${l.g ? '<em class="g-chip">손님</em>' : ''}</b>${esc(l.text)}</div>` : `<div class="news">${esc(l.text)}</div>`)).join('');
   if (atEnd) el.scrollTop = el.scrollHeight;
 }
 function push(l) {
@@ -47,7 +47,7 @@ function push(l) {
   if (!raf) raf = requestAnimationFrame(draw); // 한 프레임에 여러 줄이 와도 한 번만 그림
 }
 // 누가 한 말 (머리 위 말풍선과 같은 글자)
-export const logSay = (nick, text) => push({ nick: String(nick || '플레이어'), text: String(text) });
+export const logSay = (nick, text, guest = false) => push({ nick: String(nick || '플레이어'), text: String(text), g: !!guest });
 // 시스템 소식 (같은 글이 5초 안에 또 오면 한 번만)
 export function logNews(text) {
   const last = lines[lines.length - 1], now = performance.now();
