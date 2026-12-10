@@ -857,7 +857,9 @@ async function browserChecks() {
   let vite;
   try { vite = await startVite(); } catch (e) { await step('화면 점검', () => { throw e; }); return; }
   // GPU 없는 컴퓨터(GitHub 점검 서버)에서도 WebGL이 되게 소프트웨어 그리기
-  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
+  // 뒤 탭 절전 끄기 3개 (CLAUDE.md 테스트 요령): 탭 여럿이 서로 신호를 주고받는 점검(광장·1대1)에서 GitHub 브라우저가 뒤 탭을 재워
+  // 한 탭만 다른 탭 신호를 못 듣는 일이 있었음 (12/10)
+  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
   const URL = `http://localhost:${PORT}`;
   try {
     // deviceScaleFactor 0.4: 화면 배치(CSS 1280×720)는 그대로, 3D는 점 개수 약 1/6로 그림 — 그래픽 카드 없는 점검 PC(특히 GitHub)는
