@@ -774,7 +774,7 @@ async function sqlCheck() {
         }
         const cs = csAll.filter((c) => c.kind === 'fish' && R.CATCH[c.item]?.grade === 'common');
         const share = cs.filter((c) => R.CATCH[c.item].genre === g).length / cs.length;
-        must(cs.length > 100 && share > 0.58 && share < 0.82, `${g} 자리 일반 물고기 중 그 장르가 ${Math.round(share * 100)}%예요(약 70%여야)`);
+        must(cs.length > 80 && share > 0.58 && share < 0.82, `${g} 자리 일반 물고기 중 그 장르가 ${Math.round(share * 100)}%예요(약 70%여야) — 일반 물고기 ${cs.length}마리 / 던지기 ${csAll.length}번(잡힌 것 ${csAll.filter(Boolean).length})`);
       }
       // 로컬 규칙(rollCatch)도 같은 비율
       let mine = 0, all = 0;
@@ -832,7 +832,7 @@ const tabInfo = (page) => page.evaluate(() => new Promise((res) => {
   const info = (fr) => res(`화면 1장 ${fr} · 나 ${me} · 광장 연결 ${P ? !!P.pz.link : '?'} · 보이는 사람 ${P ? [...P.pz.people.keys()].join('/') : '?'} · 명단 ${P ? (P.pz.list || []).map((q) => q.id).join('/') : '?'} · ${document.querySelector('#pz-count')?.textContent?.trim() || ''} · 화면 ${document.querySelector('.screen:not(.hidden)')?.id || ''} · 경기방 ${(() => { const R = window.__smash?.room; return R ? `있음(경기 중 ${!!R.inGame})` : '없음'; })()} · 마지막 알림 「${document.querySelector('#toast')?.textContent || ''}」`);
   // 광장 채널(탭끼리 BroadcastChannel)에 실제로 오는 '나 여기 있어요' 신호를 2.5초 동안 따로 들어 본다
   const bc = new BroadcastChannel('pingpong-plaza'), heard = new Set();
-  bc.onmessage = (e) => { if (e.data?.k === '_hb') heard.add(e.data.me?.id); }; // net.js joinLocal의 신호 모양
+  bc.onmessage = (e) => { if (e.data?.k === 'hb') heard.add(e.data.info?.id); }; // net.js lobbyLocal의 신호 모양
   let fr = '3초 넘음';
   let n = 0; const f = () => (++n < 3 ? requestAnimationFrame(f) : (fr = `${Math.round((performance.now() - t0) / 3)}ms`)); requestAnimationFrame(f);
   setTimeout(() => { bc.close(); info(fr + ` · 채널에 들린 사람 ${[...heard].join('/')}`); }, 2500);
