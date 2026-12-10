@@ -399,6 +399,27 @@ async function sqlCheck() {
       must(lk.status === 'locked' && lk.wait === 300 && json(`public.pingpong_recover('점검복구', '${ok.code}', '9999')`).status === 'locked', '89: 코드 5번 틀려도 잠기지 않아요: ' + JSON.stringify(lk));
       must(json(`public.pingpong_login('점검복구', '5678')`).status === 'locked', '89: 코드로 잠근 계정이 로그인돼요 (잠금은 같은 칸)');
     }
+    // 90 🎄 소원 금칙어 + 크리스마스 끝나는 날 (L-12·L-13): 욕설 소원 저장 막음·목록에서 뺌, 보통 문장은 통과 / xmas_end 다음 날부터 소원·공감·선물 상자 ended
+    {
+      const W = json(`public.pingpong_signup('점검소원', '1234')`), tw = `'${W.token}'`;
+      const save = (t) => json(`public.pingpong_xmas_wish_save(${tw}, '${t}', 'star', false)`);
+      must(save('시 발 진짜').status === 'bad_text' && save('ㅅㅂ').status === 'bad_text', '90: 욕설 소원이 저장됐어요');
+      const okW = save('새끼 고양이 보지 말고 자지 않고 관리자님 감사');
+      must(okW.status === 'ok', '90: 보통 문장 소원이 막혔어요: ' + JSON.stringify(okW).slice(0, 200));
+      psql(DB, `update public.pingpong_xmas_wishes set text = '병신' where id = '${okW.wish.id}';`);   // 예전에 달린 욕설 소원 흉내
+      const ls = json(`public.pingpong_xmas_wishes_list(${tw})`);
+      must(!ls.wishes.some((w) => w.id === okW.wish.id) && ls.mine?.text === '병신' && ls.ended === false, '90: 욕설 소원이 목록에 보이거나 내 소원 칸에서 사라졌어요: ' + JSON.stringify(ls).slice(0, 300));
+      must(json(`public.pingpong_xmas_gift_open(${tw})`).status === 'closed', '90: advent_on 꺼졌는데 선물 상자가 열렸어요');
+      psql(DB, `update public.pingpong_xmas_config set value = 'true' where key = 'advent_on'; update public.pingpong_xmas_config set value = to_char((now() at time zone 'Asia/Seoul')::date, 'YYYY-MM-DD') where key = 'xmas_end';`);
+      must(json(`public.pingpong_xmas_gift_open(${tw})`).status === 'ok', '90: 마지막 날(오늘)인데 선물 상자가 안 열려요');
+      psql(DB, `update public.pingpong_xmas_config set value = to_char((now() at time zone 'Asia/Seoul')::date - 1, 'YYYY-MM-DD') where key = 'xmas_end';`);
+      const gs = json(`public.pingpong_xmas_gift_status(${tw})`);
+      must(gs.ended === true && gs.on === false && gs.count === 1, '90: 끝난 뒤 선물 상자 상태가 이상해요: ' + JSON.stringify(gs).slice(0, 200));
+      must(json(`public.pingpong_xmas_gift_open(${tw})`).status === 'ended' && save('메리 크리스마스').status === 'ended'
+        && json(`public.pingpong_xmas_wish_like(${tw}, '${okW.wish.id}')`).status === 'ended' && json(`public.pingpong_xmas_wishes_list(${tw})`).ended === true, '90: 끝난 뒤에도 소원·공감·선물 상자가 돼요');
+      psql(DB, `update public.pingpong_xmas_config set value = 'false' where key = 'advent_on'; update public.pingpong_xmas_config set value = null where key = 'xmas_end'; delete from public.pingpong_xmas_checkin where player_id = '${W.player.id}';`);
+      must(save('메리 크리스마스').status === 'ok', '90: 끝나는 날을 지웠는데 소원이 안 돼요');
+    }
     // 86: 낚시 잡기 중복 방지 — 한 번 잡은 캐스트는 두 번 잡히지 않음 (동시 호출은 행 잠금으로 직렬화)
     {
       const F = json(`public.pingpong_signup('점검낚시86', '1234')`), tf = `'${F.token}'`;

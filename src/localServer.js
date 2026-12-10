@@ -321,6 +321,11 @@ function localGoal(fn, a, p, db, now, pj) {
 }
 
 const LOCAL_DB = 'smash-local-db';
+// 90 🎄 소원 문장 금칙어 (supabase/90 pingpong__bad_text와 같게, 닉네임 목록보다 좁음) · 크리스마스 끝나는 날(db.xmasEnd = 'YYYY-MM-DD', 없으면 안 끝남)
+const BAD_TEXT = ['시발', '씨발', 'ㅅㅂ', 'ㅆㅂ', '병신', 'ㅂㅅ', '좆', '존나', '개새끼', '미친놈', '미친년', '지랄', '섹스', 'fuck', 'shit', 'bitch'];
+const isBadText = (t) => { const flat = String(t || '').toLowerCase().replace(/[\s_.,!?~\-0-9]/g, ''); return BAD_TEXT.some((w) => flat.includes(w)); };
+const xmasEnded = (db, now) => /^\d{4}-\d{2}-\d{2}$/.test(db.xmasEnd || '') && koreaDay(now) > db.xmasEnd;
+
 // 89 🔑 복구 코드 (supabase/89_recover_code.sql과 같은 규칙). 틀린 횟수·잠금은 로그인과 같은 칸(fail·lockCount·lockedUntil)
 const RECOVER_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const recoverNew = () => Array.from({ length: 8 }, () => RECOVER_ABC[Math.floor(Math.random() * 31)]).join('');
@@ -1137,7 +1142,8 @@ export function localServer(fn, a) {
     const p = a.p_token ? me() : null;
     const list = (db.xmasWishes ||= []);
     const likes = (db.xmasWishLikes ||= {});
-    const sorted = [...list].sort((x, y) => (y.updated_at || 0) - (x.updated_at || 0)).slice(0, 200);
+    const sorted = [...list].filter((w) => !isBadText(w.text) && (w.anonymous || !isBadNick(w.nickname))) // 90: 욕설 소원 빼기
+      .sort((x, y) => (y.updated_at || 0) - (x.updated_at || 0)).slice(0, 200);
     const fmt = (w) => {
       const lk = likes[w.id] || [];
       return {
@@ -1161,14 +1167,16 @@ export function localServer(fn, a) {
       likes: (likes[mineRow.id] || []).length,
       updated_at: new Date(mineRow.updated_at || now).toISOString(),
     } : null;
-    out = { status: 'ok', wishes: sorted.map(fmt), mine };
+    out = { status: 'ok', wishes: sorted.map(fmt), mine, ended: xmasEnded(db, now) };
   } else if (fn === 'pingpong_xmas_wish_save') {
     const p = me();
     if (!p) out = { status: 'no_session' };
+    else if (xmasEnded(db, now)) out = { status: 'ended' }; // 90
     else {
       const text = String(a.p_text || '').replace(/[\r\n\t]+/g, ' ').trim();
       if (text.length < 1) out = { status: 'empty' };
       else if (text.length > 60) out = { status: 'too_long' };
+      else if (isBadText(text)) out = { status: 'bad_text' }; // 90
       else {
         const orn = ['ball', 'star', 'cane', 'gift'].includes(a.p_ornament) ? a.p_ornament : 'ball';
         const anon = !!a.p_anonymous;
@@ -1207,6 +1215,7 @@ export function localServer(fn, a) {
   } else if (fn === 'pingpong_xmas_wish_like') {
     const p = me();
     if (!p) out = { status: 'no_session' };
+    else if (xmasEnded(db, now)) out = { status: 'ended' }; // 90
     else {
       const list = (db.xmasWishes ||= []);
       const row = list.find((w) => w.id === a.p_wish_id);
@@ -1230,8 +1239,9 @@ export function localServer(fn, a) {
     const rows = p ? (ad.rows[p.id] ||= []) : [];
     if (fn === 'local_xmas_skip_day') { ad.shift = (ad.shift || 0) + 1; out = { status: 'ok', today: koreaDay(nowMs() + ad.shift * 86400e3) }; }
     else if (fn === 'pingpong_xmas_gift_status') {
-      out = { status: 'ok', on: true, count: rows.length, opened_today: rows.some((r) => r.day === today), days: rows, max: 10, today };
+      out = { status: 'ok', on: !xmasEnded(db, now), ended: xmasEnded(db, now), count: rows.length, opened_today: rows.some((r) => r.day === today), days: rows, max: 10, today };
     } else if (!p) out = { status: 'no_session' };
+    else if (xmasEnded(db, now)) out = { status: 'ended' }; // 90
     else if (rows.some((r) => r.day === today)) out = { status: 'already' };
     else if (rows.length >= 10) out = { status: 'done' };
     else {

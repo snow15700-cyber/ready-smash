@@ -4,8 +4,8 @@
 
 > **실행 완료**: `supabase/01`~`85` 모두 (79~85는 12/9 사용자 실행, 상세 내역은 git 기록).
 > **86(12/10 사용자 실행 완료)**: 첫 버전 → 수리 SQL(저장소 밖) → **고친 86번 다시 실행**, search_path 확인 SQL 결과 0줄(사용자 확인). 86 내용: 경기 타임아웃·분쟁 = 참여 코인만, 하루 경기 코인 500(사용자 확정), 낚시 쿨다운 5초·행 잠금, PIN 누진·기존 PIN 검증·bcrypt 12, 세션 절대 만료 90일, 닉네임 금칙어, revoke·search_path 정리.
-> **88(12/10 사용자 실행 완료)**: 경기 결과 줄 고침(N-02).
-> 다음 새 SQL 번호는 **`90_...sql`**. ⚠️ SQL은 로컬 점검(`node scripts/check.cjs --no-browser`) 통과 + 백업 확인 뒤에만(`docs/public-launch/safety.md`).
+> **87·88·89(12/10 사용자 실행 완료)**: 손님 닉네임(N-01)·경기 결과 줄 고침(N-02)·복구 코드(N-04).
+> 다음 새 SQL 번호는 **`91_...sql`**. ⚠️ SQL은 로컬 점검(`node scripts/check.cjs --no-browser`) 통과 + 백업 확인 뒤에만(`docs/public-launch/safety.md`).
 > search_path 확인 SQL(결과 0줄이어야 정상):
 > ```sql
 > select p.proname, p.proconfig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -14,9 +14,10 @@
 > ```
 
 ## 실행할 것
-- **`87_guest_nick.sql`**(12/10, test) — 👤 손님 닉네임 검사(금칙어·회원 닉네임 사칭 막기, HANDOVER N-01). 함수 하나 추가만, 코드보다 먼저·나중 아무 때나 실행해도 됨(없으면 화면이 금칙어만 검사). 실행 뒤 위 search_path 확인 SQL 0줄인지.
+- **`87_guest_nick.sql`**(12/10, test, **실행 완료**) — 👤 손님 닉네임 검사(금칙어·회원 닉네임 사칭 막기, HANDOVER N-01). 함수 하나 추가만, 코드보다 먼저·나중 아무 때나 실행해도 됨(없으면 화면이 금칙어만 검사). 실행 뒤 위 search_path 확인 SQL 0줄인지.
 - **`88_match_result_lines.sql`**(12/10, test, **실행 완료**) — 경기 결과 창에서 타임아웃·분쟁 판에 '같은 상대와는 하루 10판까지만 코인' 줄이 엉뚱하게 뜨던 것 고침(HANDOVER N-02). 코인·전적 계산은 86과 같음(보이는 줄만). 86 뒤에 실행(86을 다시 실행하면 88도 다시).
-- **`89_recover_code.sql`**(12/10, test) — 🔑 PIN을 잊었을 때 **복구 코드**로 스스로 되찾기(HANDOVER N-04). 칸 2개 + 함수만 추가, 아무 때나 실행해도 됨(화면이 아직 안 불러도 문제없음). 실행 뒤 위 search_path 확인 SQL 0줄인지.
+- **`89_recover_code.sql`**(12/10, test, **실행 완료**) — 🔑 PIN을 잊었을 때 **복구 코드**로 스스로 되찾기(HANDOVER N-04). 칸 2개 + 함수만 추가, 아무 때나 실행해도 됨(화면이 아직 안 불러도 문제없음). 실행 뒤 위 search_path 확인 SQL 0줄인지.
+- **`90_xmas_guard.sql`**(12/10, test) — 🎄 소원 금칙어(욕설 소원 저장 막기·이미 달린 것 목록에서 빼기, HANDOVER L-12 일부) + 크리스마스 **끝나는 날** 칸 `xmas_end`(L-13, 기본 비어 있음 = 지금과 똑같음). 79·84 함수를 다시 만듦 → **79·84를 다시 실행하면 90도 다시**. 아무 때나 실행해도 됨.
 
 > **86번 말미 revoke 규칙**: 86번 SQL 말미에는 14/33번 revoke(옛 정산 함수 5개 + `pingpong_record_rally`)가 매번 포함돼 있다. 이후 어떤 파일을 재실행해도 86번을 다시 실행하면 옛 함수가 닫힌다.
 > **단일 파일 재실행 금지**: 13·18·19·24·27번을 다시 실행하면 옛 정산 함수가 다시 열린다. 그 뒤에는 반드시 14/33번(또는 86번)을 다시 실행한다. `check.cjs`도 32·77번을 다시 실행한 뒤에는 86번 → 88번을 다시 실행한다. **86번을 다시 실행하면 88번도 다시**(경기 결과 함수를 86이 덮음).
@@ -24,6 +25,11 @@
 ## 🎄 연말 오픈·종료 때 실행할 줄 (파일 맨 아래 `--`로 막아 둔 줄)
 - **오픈 날만**(연말 4~5단계가 main에 합쳐진 뒤): `81` 맨 아래 `update public.pingpong_items set on_sale = true where pool = 'xmas';` — 크리스마스 뽑기 + 낚시 한정 물고기·잡동사니 + 반려동물 루돌프가 한꺼번에 열림. 먼저 켜면 main 화면이 모르는 물고기·아이템이 나옴. 종료 때는 같은 줄을 `false`로.
 - **🎁 매일 선물 상자**(84): `update public.pingpong_xmas_config set value = 'true' where key = 'advent_on';` — 시험할 때 켜도 되지만 **끝나면 `'false'`로 끄고 `delete from public.pingpong_xmas_checkin;`로 출석 기록 지우기**(오픈 전에 꼭). 오픈 날 다시 켜기.
+- **🛑 크리스마스 끝내기**(종료일이 정해지면, 순서대로):
+  1. 미리(아무 때나): `90` 맨 아래 줄로 끝나는 날 넣기 — `update public.pingpong_xmas_config set value = '2026-12-31' where key = 'xmas_end';`(마지막 날, 다음 날 0시부터 소원·공감·선물 상자가 저절로 막힘, 소원 보기는 됨)
+  2. 끝난 날: `81` 줄을 `false`로(뽑기·한정 물고기·루돌프 닫기) + `advent_on`을 `'false'`로
+  3. 화면 `flag=false` 배포 → 4. 업데이트 카드로 안내
+  - ⚠️ **끝낼 때 `delete from public.pingpong_xmas_checkin` 하지 않기**(그건 오픈 전 초기화용. 지우면 받은 기록이 사라짐). '원클릭 되돌리기'는 없음.
 - 🎁 보상 배정(맨 마지막에 정함): `pingpong_xmas_config`의 `wish_reward_item_id`(소원 첫 보상, 79) · `advent_reward_5`·`advent_reward_10`(84, 아이템 id 또는 `'sleigh'`) — 지금은 모두 비어 있음.
 
 ## 참고 SQL (운영용)
