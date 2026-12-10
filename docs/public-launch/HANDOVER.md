@@ -185,13 +185,13 @@
 
 | ID | 상태 | 할 일 | 내용 | 완료 조건 |
 |---|---|---|---|---|
-| A-01 | [ ] | 관리자 1단계: 기존 DB 토글 버튼화 | 크리스마스 일괄 오픈/종료(`items on_sale where pool='xmas'`), 선물 상자(`xmas_config advent_on`), 소원·출석 보상 배정, 아이템 개별 판매 중지, 주간 목표 허락(`goal_weeks approved`), 특정 유저 코인·전적 수정·PIN 초기화 | 화면 뒤에는 Supabase 대시보드 접근 또는 `service_role`을 쓰는 작은 서버가 필요. **브라우저에서 anon 키로 직접 실행하면 안 된다.** 토글 변경이 test/main 양쪽에 즉시 반영됨을 화면에 명시 |
-| A-02 | [ ] | 관리자 권한 설계 | 관리자 계정·역할·토큰이 없음. (a) 대시보드 SQL 그대로 쓰기, (b) `service_role` 서버(Vercel 함수, 브라우저 금지), (c) 86번 SQL로 `pingpong_admin_*` RPC + 관리자 인증 신설 중 하나를 선택 | 선택한 방식을 이 문서에 기록. (c)를 선택하면 관리자임을 증명하는 방법(별도 관리자 PIN/토큰, 서버에만 저장)을 설계에 포함. `is_admin` 컬럼을 `players`에 두는 방식은 자기 승격 위험이 있어 피한다(설계서 참조) |
+| A-01 | [~] | 관리자 1단계: 기존 DB 토글 버튼화 | 크리스마스 일괄 오픈/종료(`items on_sale where pool='xmas'`), 선물 상자(`xmas_config advent_on`), 소원·출석 보상 배정, 아이템 개별 판매 중지, 주간 목표 허락(`goal_weeks approved`), 특정 유저 코인·전적 수정·PIN 초기화 | 화면 뒤에는 Supabase 대시보드 접근 또는 `service_role`을 쓰는 작은 서버가 필요. **브라우저에서 anon 키로 직접 실행하면 안 된다.** 토글 변경이 test/main 양쪽에 즉시 반영됨을 화면에 명시 — **12/10 서버 함수만 test**(94): `pingpong_admin_state`(판매 중 개수·설정값·주간 목표 숫자) · `admin_xmas_sale`(on_sale 일괄) · `admin_xmas_config`(advent_on·xmas_end·wish_reward_item_id·advent_reward_5/10('sleigh' 가능)·wish_hide_reports, 값 검사) · `admin_goal_approve`. **남은 것**: 관리자 화면(2단계) · 아이템 개별 판매 중지·유저 코인/PIN은 A-05와 같이 |
+| A-02 | [x] | 관리자 권한 설계 | 관리자 계정·역할·토큰이 없음. (a) 대시보드 SQL 그대로 쓰기, (b) `service_role` 서버(Vercel 함수, 브라우저 금지), (c) 86번 SQL로 `pingpong_admin_*` RPC + 관리자 인증 신설 중 하나를 선택 | 선택한 방식을 이 문서에 기록. (c)를 선택하면 관리자임을 증명하는 방법(별도 관리자 PIN/토큰, 서버에만 저장)을 설계에 포함. `is_admin` 컬럼을 `players`에 두는 방식은 자기 승격 위험이 있어 피한다(설계서 참조) — **12/10 test (D-10 ㉰)**: `94_admin_base.sql` — 관리자 표 `pingpong_admins`(탁구 계정과 따로, players에 is_admin 없음) · 만들기/비밀번호/지우기는 SQL Editor 전용(`pingpong__admin_set`·`__admin_drop`, 12자 이상, bcrypt 12) · `pingpong_admin_login`(5번 틀리면 15분 잠금, 토큰 sha256·8시간) · `pingpong__admin_of(token)`. 한계: 관리자 이름을 아는 사람이 일부러 틀려 15분 잠글 수 있음(그땐 SQL Editor 사용) |
 | A-03 | [ ] | 관리자 2단계: `pingpong_config` 설정 테이블 도입 | `pingpong_xmas_config` 패턴을 일반화. 코인 지급액·뽑기 확률·천장·하루 상한·이벤트 부스트 날짜를 함수 하드코딩에서 빼서 설정값으로 읽게 한다 | 이 단계가 끝나야 “언제든지 수치 조절”이 실현된다. 정산 함수가 설정값을 읽도록 바꾸고, 프론트 미러와 `check.cjs`를 함께 업데이트 |
 | A-04 | [ ] | 코인 로그(`pingpong_coin_log`) + 통계 읽기 RPC | `players.coins`는 잔액만 있어 과거 코인 흐름 복원 불가. DAU·판수·코인 발행량 집계 테이블도 없음 | 지급·차감·구매·판매 시 로그 기록. 관리자 전용 집계 RPC 추가(관리자 인증 전제). 일별 접속·판 수·코인 발행/소각을 셀 수 있게 한다 |
 | A-05 | [ ] | 유저 관리 RPC: 검색·정지·PIN 초기화 UI | `players`를 직접 읽는 관리자용 읽기 RPC가 없음. 신고·차단·정지 수단도 없음 | 닉네임 검색·전적 조회·코인 지급·PIN 초기화 UI용 관리자 전용 RPC 세트. 코인 직접 지급 시 지급 내역 로그 필수 |
 | A-06 | [ ] | 분쟁·신고 조회 + 공지·킬스위치 | `matches.disputed` 플래그는 있으나 조회 수단 없음. 전역 공지·킬스위치 없음 | `disputed=true` 판 목록 조회 RPC + SQL 예시. 공지 1줄을 DB에서 읽는 테이블(예: `pingpong_notice`). 전역 상점 닫기·이벤트 강제 종료 스위치 신설 여부 결정 |
-| A-07 | [ ] | 관리자 변경 이력·롤백·감사 로그 | 다른 게임 표준: 누가·무엇을·언제·이전→새 값을 append-only로 남긴다 | 버전 스냅샷 + 감사 로그를 한 트랜잭션으로 기록. 변경 사유 필수 입력. 롤백 기능 포함 |
+| A-07 | [~] | 관리자 변경 이력·롤백·감사 로그 | 다른 게임 표준: 누가·무엇을·언제·이전→새 값을 append-only로 남긴다 | 버전 스냅샷 + 감사 로그를 한 트랜잭션으로 기록. 변경 사유 필수 입력. 롤백 기능 포함 — **12/10 test**(94): `pingpong_admin_log`(누가·언제·무엇을·전→후·이유, 이유 2자 미만이면 안 바뀜, 지우기 함수 없음) + `pingpong_admin_log(token)` 읽기. **남은 것**: 되돌리기 버튼(기록의 '전' 값으로)은 화면 단계에서 |
 
 ### Phase 4 — P1 경제·운영·UX (출시 전 가급적)
 
