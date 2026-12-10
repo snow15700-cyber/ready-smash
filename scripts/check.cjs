@@ -858,7 +858,9 @@ async function browserChecks() {
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
   const URL = `http://localhost:${PORT}`;
   try {
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    // deviceScaleFactor 0.4: 화면 배치(CSS 1280×720)는 그대로, 3D는 점 개수 약 1/6로 그림 — 그래픽 카드 없는 점검 PC(특히 GitHub)는
+    // 화면 1장에 2~3초 걸려 여기저기 시간 초과가 났다 (CLAUDE.md 테스트 요령의 devicePixelRatio 0.4)
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 0.4 });
     const errs = [];
     const page = await ctx.newPage();
     watch(page, '게임', errs);
