@@ -27,6 +27,7 @@ export default defineConfig({
         bigfish: fileURLToPath(new URL('./bigfish.html', import.meta.url)),
         outfits: fileURLToPath(new URL('./outfits.html', import.meta.url)), // scripts/make-thumbs.cjs 썸네일 생성용
         fishing: fileURLToPath(new URL('./fishing.html', import.meta.url)), // scripts/check.cjs 낚시·횟집 점검용
+        admin: fileURLToPath(new URL('./admin.html', import.meta.url)), // 🛠️ 관리자 화면 (src/admin/, HANDOVER A-01·A-07)
       },
       // three.js는 자주 안 바뀌므로 따로 묶어 두면 게임만 고쳐 올렸을 때 브라우저가 three를 다시 안 받는다
       output: {
