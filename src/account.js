@@ -644,6 +644,12 @@ export async function xmasGiftOpen() {
   }
   return r;
 }
+// 🚩 광장 신고 (95, 회원만): kind 'swear' 욕설 · 'spam' 도배 · 'fake' 사칭 · 'etc' 기타, text 0~100자
+// → { status: ok | already(오늘 이미) | too_many(오늘 10명) | own | bad | no_session | guest | error }
+export async function reportPlayer(nick, kind, text) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return call('pingpong_report', { p_token: token(), p_target_nick: String(nick || '').trim(), p_kind: kind, p_text: String(text || '').trim().slice(0, 100) });
+}
 // 로컬 가짜 서버에서만: 하루 넘기기 (시험용)
 export const xmasGiftSkipDay = () => (ONLINE ? null : call('local_xmas_skip_day', {}));
 // 소원 공감(❤️) 토글 (로그인 필요) → { status: ok | not_found | no_session | error, wish_id, liked, likes }

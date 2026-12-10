@@ -53,6 +53,11 @@ button.pz-pov.on { background: rgba(42,93,176,.85); border-color: rgba(160,210,2
 .pz-who li .who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pz-who li .who small { font-size: 12px; color: rgba(255,255,255,.65); }
 .lobby .pz-who button { flex: none; font: 700 13px var(--font-ui); padding: 6px 10px; border-radius: 999px; color: #fff; background: rgba(255,255,255,.14); box-shadow: none; }
+.lobby .pz-who button.rep { padding: 6px 8px; background: rgba(255,255,255,.08); } /* 🚩 신고 (95) */
+.pz-rep-kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
+.lobby .pz-rep-kinds button { font: 700 14px var(--font-ui); padding: 9px 6px; border-radius: 12px; color: #fff; background: rgba(255,255,255,.12); box-shadow: none; }
+.lobby .pz-rep-kinds button.on { background: var(--tt-red, #e0333c); }
+.pz-rep-text { width: 100%; box-sizing: border-box; font: 14px var(--font-ui); padding: 9px 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.2); background: rgba(0,0,0,.25); color: #fff; }
 .lobby .pz-who button.inv { background: var(--tt-red, #e0333c); }
 .lobby .pz-who button:disabled { opacity: .45; }
 .pz-who p { margin: 8px 6px 2px; font-size: 12px; color: rgba(255,255,255,.65); }
