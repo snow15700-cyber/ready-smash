@@ -963,6 +963,31 @@ async function sqlCheck() {
     must(json(`public.pingpong_commute_move(${m1}, 'go', ${data(dev('d'))})`).status === 'full', '56: 기기 4대째가 막히지 않아요');
     must(json(`public.pingpong_commute_move(${m1}, 'go', '{"d":"xyz"}'::jsonb)`).status === 'bad', '55: 이상한 기기 ID가 통과했어요');
   }
+  // 93 🧹 오래된 기록 정리 (P-07, 90일): 낚시는 전체 위 100칸·사람마다 큰 10마리 남김 · 경기·안 돌아온 배·오래된 회차 지움 · 최근 것·돌아온 배는 그대로 · 브라우저는 못 부름
+  {
+    const C = json(`public.pingpong_signup('점검정리', '1234')`), O = json(`public.pingpong_signup('점검정리옛', '1234')`);
+    const fid = psql(DB, `select id from public.pingpong_fish limit 1;`);
+    psql(DB, `insert into public.pingpong_fish_log(player_id, fish_id, cm, score, at) select '${C.player.id}', '${fid}', 0.1, 0.1, now() - interval '100 days' from generate_series(1, 150);
+      insert into public.pingpong_fish_log(player_id, fish_id, cm, score, at) values ('${O.player.id}', '${fid}', 0.1, 0.1, now() - interval '100 days');
+      insert into public.pingpong_matches(id, mode, started_at) values ('00000000-0000-4000-8000-000000000930', '1v1', now() - interval '100 days'), ('00000000-0000-4000-8000-000000000931', '1v1', now() - interval '10 days');
+      insert into public.pingpong_match_players(match_id, player_id, side) values ('00000000-0000-4000-8000-000000000930', '${C.player.id}', 0);
+      insert into public.pingpong_bf_voyages(id, started_at) values ('00000000-0000-4000-8000-000000000932', now() - interval '100 days'), ('00000000-0000-4000-8000-000000000933', now() - interval '100 days');
+      insert into public.pingpong_bf_crew(voyage_id, who, player_id) values ('00000000-0000-4000-8000-000000000933', '${C.player.id}', '${C.player.id}');
+      insert into public.pingpong_bf_catches(voyage_id, player_id, act, cm, home_at) values ('00000000-0000-4000-8000-000000000933', '${C.player.id}', 1, 500, now() - interval '100 days');`);
+    const recent = +psql(DB, `select count(*) from public.pingpong_fish_log where at > now() - interval '90 days';`);
+    let denied = false;
+    try { q(`select public.pingpong__cleanup(90);`); } catch { denied = true; }
+    must(denied, '93: 브라우저(anon)가 기록 정리를 부를 수 있어요');
+    const cl = JSON.parse(psql(DB, `select public.pingpong__cleanup(90)::text;`));
+    const cLeft = +psql(DB, `select count(*) from public.pingpong_fish_log where player_id = '${C.player.id}';`);
+    must(cl.fish_log === 150 - cLeft && cLeft >= 10 && cLeft < 150, '93: 낚시 기록 정리가 이상해요: ' + JSON.stringify({ cl, cLeft }));
+    must(+psql(DB, `select count(*) from public.pingpong_fish_log where player_id = '${O.player.id}';`) === 1, '93: 한 마리뿐인 사람의 최고 기록까지 지웠어요');
+    must(+psql(DB, `select count(*) from public.pingpong_fish_log where at > now() - interval '90 days';`) === recent, '93: 최근 낚시 기록이 지워졌어요');
+    must(psql(DB, `select string_agg(right(id::text, 3), ',' order by id) from public.pingpong_matches where id::text like '00000000-0000-4000-8000-00000000093%';`) === '931'
+      && +psql(DB, `select count(*) from public.pingpong_match_players where match_id = '00000000-0000-4000-8000-000000000930';`) === 0, '93: 경기 기록 정리가 이상해요');
+    must(psql(DB, `select string_agg(right(id::text, 3), ',' order by id) from public.pingpong_bf_voyages where id::text like '00000000-0000-4000-8000-00000000093%';`) === '933', '93: 대어 배 정리가 이상해요(들고 돌아온 배는 남아야)');
+    must(JSON.parse(psql(DB, `select public.pingpong__cleanup(90)::text;`)).fish_log === 0, '93: 두 번째 정리에서 또 지웠어요');
+  }
   { const left = staleFns(); must(!left.length, 'E-05: 점검 끝인데 최종 버전이 아닌 함수가 있어요(옛 파일을 다시 실행한 뒤 restoreFinal을 안 부름): ' + left.join(', ')); }
   return `${SQL_FILES.length}개 파일 × 2번 실행, 가입·로그인·상점·뽑기·구매·장착·업적·랭킹·쉬는 시간 보너스·오늘의 미션·세트·낚시(기포 자리·코인·도감·업적·월척), 크리스마스(뽑기 천장·루돌프·눈썰매·소원·선물 상자)·다 같이 목표·09시 이사, 표 잠금 확인, 최종 버전 함수 확인`;
 }
