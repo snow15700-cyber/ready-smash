@@ -1142,7 +1142,8 @@ export function localServer(fn, a) {
     const p = a.p_token ? me() : null;
     const list = (db.xmasWishes ||= []);
     const likes = (db.xmasWishLikes ||= {});
-    const sorted = [...list].filter((w) => !isBadText(w.text) && (w.anonymous || !isBadNick(w.nickname))) // 90: 욕설 소원 빼기
+    const reps = (db.xmasWishReports ||= {}); // 91 🚩 신고: 소원 id → 신고한 사람 id들
+    const sorted = [...list].filter((w) => !w.hidden && !isBadText(w.text) && (w.anonymous || !isBadNick(w.nickname))) // 90: 욕설 소원 빼기
       .sort((x, y) => (y.updated_at || 0) - (x.updated_at || 0)).slice(0, 200);
     const fmt = (w) => {
       const lk = likes[w.id] || [];
@@ -1155,6 +1156,7 @@ export function localServer(fn, a) {
         likes: lk.length,
         liked: !!(p && lk.includes(p.id)),
         is_mine: !!(p && w.player_id === p.id),
+        reported: !!(p && (reps[w.id] || []).includes(p.id)), // 91
         updated_at: new Date(w.updated_at || now).toISOString(),
       };
     };
@@ -1165,6 +1167,7 @@ export function localServer(fn, a) {
       text: mineRow.text,
       anonymous: !!mineRow.anonymous,
       likes: (likes[mineRow.id] || []).length,
+      hidden: !!mineRow.hidden, // 91
       updated_at: new Date(mineRow.updated_at || now).toISOString(),
     } : null;
     out = { status: 'ok', wishes: sorted.map(fmt), mine, ended: xmasEnded(db, now) };
@@ -1211,6 +1214,19 @@ export function localServer(fn, a) {
           },
         };
       }
+    }
+  } else if (fn === 'pingpong_xmas_wish_report') { // 91 🚩 소원 신고 (supabase/91과 같은 규칙, 기준 db.xmasHideReports || 3)
+    const p = me(), row = (db.xmasWishes ||= []).find((w) => w.id === a.p_wish_id);
+    const reps = ((db.xmasWishReports ||= {})[a.p_wish_id] ||= []);
+    if (!p) out = { status: 'no_session' };
+    else if (!row) out = { status: 'not_found' };
+    else if (row.player_id === p.id) out = { status: 'own' };
+    else if (reps.includes(p.id)) out = { status: 'already', hidden: !!row.hidden };
+    else {
+      reps.push(p.id);
+      row.reports = reps.length;
+      if (reps.length >= Math.max(db.xmasHideReports || 3, 1)) row.hidden = true;
+      out = { status: 'ok', wish_id: row.id, hidden: !!row.hidden };
     }
   } else if (fn === 'pingpong_xmas_wish_like') {
     const p = me();

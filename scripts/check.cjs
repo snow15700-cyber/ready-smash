@@ -420,6 +420,24 @@ async function sqlCheck() {
       psql(DB, `update public.pingpong_xmas_config set value = 'false' where key = 'advent_on'; update public.pingpong_xmas_config set value = null where key = 'xmas_end'; delete from public.pingpong_xmas_checkin where player_id = '${W.player.id}';`);
       must(save('메리 크리스마스').status === 'ok', '90: 끝나는 날을 지웠는데 소원이 안 돼요');
     }
+    // 91 🚩 소원 신고 (L-12, D-13 ㉯): 서로 다른 3명이 신고하면 숨김 · 내 소원·두 번 신고 막기 · 고쳐도 계속 숨김 · 내 소원 칸엔 hidden
+    {
+      const A = json(`public.pingpong_signup('점검신고글', '1234')`), ta = `'${A.token}'`;
+      const w = json(`public.pingpong_xmas_wish_save(${ta}, '눈이 왔으면 좋겠다', 'ball', false)`).wish;
+      const R = [1, 2, 3].map((i) => `'${json(`public.pingpong_signup('점검신고${i}', '1234')`).token}'`);
+      const rep = (t) => json(`public.pingpong_xmas_wish_report(${t}, '${w.id}')`);
+      must(rep(ta).status === 'own', '91: 내 소원을 신고할 수 있어요');
+      must(json(`public.pingpong_xmas_wish_report('', '${w.id}')`).status === 'no_session', '91: 로그인 안 하고 신고돼요');
+      const r1 = rep(R[0]);
+      must(r1.status === 'ok' && r1.hidden === false && rep(R[0]).status === 'already', '91: 첫 신고·두 번 신고가 이상해요: ' + JSON.stringify(r1));
+      const l1 = json(`public.pingpong_xmas_wishes_list(${R[0]})`).wishes.find((x) => x.id === w.id);
+      must(l1 && l1.reported === true, '91: 신고 2명까지는 보여야 하고 내가 신고한 표시가 있어야 해요');
+      must(rep(R[1]).hidden === false && rep(R[2]).hidden === true, '91: 3명째 신고에 숨겨지지 않아요');
+      must(!json(`public.pingpong_xmas_wishes_list(${R[0]})`).wishes.some((x) => x.id === w.id), '91: 숨긴 소원이 목록에 보여요');
+      must(json(`public.pingpong_xmas_wish_save(${ta}, '고쳐 썼어요', 'ball', false)`).status === 'ok', '91: 숨긴 뒤 고치기가 안 돼요');
+      const lm = json(`public.pingpong_xmas_wishes_list(${ta})`);
+      must(!lm.wishes.some((x) => x.id === w.id) && lm.mine?.hidden === true, '91: 고친 뒤 다시 보이거나 내 소원 칸에 hidden이 없어요: ' + JSON.stringify(lm.mine));
+    }
     // 86: 낚시 잡기 중복 방지 — 한 번 잡은 캐스트는 두 번 잡히지 않음 (동시 호출은 행 잠금으로 직렬화)
     {
       const F = json(`public.pingpong_signup('점검낚시86', '1234')`), tf = `'${F.token}'`;
