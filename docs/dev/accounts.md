@@ -84,7 +84,7 @@
 - 아직 정할 것: 2주차부터의 목표·보상(칭호 [드림팀]은 이미 있는 사람에게 어떻게? — 사용자에게 확인).
 
 ## 8-3. 🛠️ 관리자 화면 (`admin.html`, 서버 SQL 94)
-- 따로 된 페이지 `/admin.html`(`src/admin/`, 3D 없음, noindex·sitemap 안 넣음). 관리자 계정은 탁구 계정과 따로(SQL Editor에서 `pingpong__admin_set`). 토큰은 sessionStorage(창 닫으면 로그아웃). **test와 진짜는 같은 DB → 바꾸면 바로 진짜에 적용.** 12/10 1단계(로그인 + 상태판 읽기만) test · 2단계 스위치 · 3단계 변경 기록·되돌리기 예정 — `HANDOVER.md` A-01·A-07.
+- 따로 된 페이지 `/admin.html`(`src/admin/`, 3D 없음, noindex·sitemap 안 넣음). 관리자 계정은 탁구 계정과 따로(SQL Editor에서 `pingpong__admin_set`). 토큰은 sessionStorage(창 닫으면 로그아웃). **test와 진짜는 같은 DB → 바꾸면 바로 진짜에 적용.** 12/10 1단계(로그인 + 상태판) · 2단계 스위치(바꾸기 창 = 지금→바뀐 뒤 + 이유 2자 이상 + 경고, `src/admin/change.js`) test · 3단계 변경 기록·되돌리기 예정 — `HANDOVER.md` A-01·A-07.
 
 ## 9. 남은 일
 - **출석 도장판**(보류 중 — 낚시 먼저): 광장에 이번 주 월~금 도장 5칸, 다 찍으면 +50(주 개근). 연속 출석(「성실 교육생」)은 **주말을 건너뛰고** 셈(금 → 월도 연속)으로 고치기.
