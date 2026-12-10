@@ -9,7 +9,8 @@ const Driver = (() => {
         santafe:  { x: -0.5,  z: -0.2, y: top('santafe') - 0.05, roof: top('santafe') + 0.81 },
         pony:     { x: -0.42, z: 0.25, y: top('pony') - 0.05, roof: top('pony') + 0.8 },
         sonata:   { x: -0.42, z: 0.15, y: top('sonata') - 0.05, roof: top('sonata') + 0.5 },
-        grandeur: { x: -0.45, z: -0.1, y: top('grandeur') - 0.05, roof: top('grandeur') + 0.66 }
+        grandeur: { x: -0.45, z: -0.1, y: top('grandeur') - 0.05, roof: top('grandeur') + 0.66 },
+        sleigh:   { x: 0,     z: 0.14, y: 0.74, roof: 2.08 }
     };
     let shape, last = null;   // ride(): 광장에서 받은 모양 · 마지막으로 태운 차
     const people = {};        // 차종마다 지어 둔 캐릭터 (다시 쓰기)
@@ -86,7 +87,7 @@ const Driver = (() => {
         cab.visible = !on; cab.userData.open.forEach(m => m.visible = on);
     }
     function seeThrough(carMesh, model, on = true) {
-        if (model === 'roadster') return;
+        if (model === 'roadster' || model === 'sleigh') return;
         if (model === 'santafe') suvCabin(carMesh, on);
         carMesh.traverse(o => { if (o.isMesh && (o.material === CARMAT.glass || o.material === SEE)) o.material = on ? SEE : CARMAT.glass; });
     }
@@ -97,9 +98,9 @@ const Driver = (() => {
         mount(carMesh, model, shape, size = SIZE) {
             const s = SEAT[model] || SEAT.pony;
             // 발 높이 (차체 속으로 들어가도 됨): 지붕 있는 차 = 머리 꼭대기가 지붕 바로 아래(12/7 사용자 '위치를 좀 내려')
-            // 오픈카 = 지붕 한계 안에서 머리·어깨(위 45%)는 차체 위로
+            // 오픈카·썰매 = 지붕 한계 안에서 머리·어깨(위 45%)는 차체 위로
             const low = s.roof - 0.06 - shape.h * size;
-            const y = model === 'roadster' ? Math.max(low, s.y - shape.h * size * 0.55) : low;
+            const y = (model === 'roadster' || model === 'sleigh') ? Math.max(low, s.y - shape.h * size * 0.55) : low;
             const person = build(shape, (s.y - y) / size);   // 차체 윗면(s.y)보다 아래는 잘라 냄
             person.scale.setScalar(size);
             person.position.set(s.x, y, s.z);

@@ -1,6 +1,7 @@
 // 🎄 광장 중앙 크리스마스 트리 — 소원 달기 · 보기 · 공감 (docs/dev/xmas.md 2단계)
 // SEASON_XMAS=false면 아무것도 등록하지 않고 DOM·네트워크 부하 0.
 import { SEASON_XMAS } from './flag.js';
+import { isCarolOn, toggleCarol } from './carol.js';
 import { account, xmasWishLike, xmasWishSave, xmasWishesList } from '../account.js';
 import { playUI } from '../audio.js';
 import { FOUNTAIN } from '../campusLayout.js';
@@ -91,11 +92,11 @@ function openModal(dir = [0, 1]) {
   // 트리가 왼쪽에 멋지게 보이고 오른쪽에 소원 유리 창이 뜨도록 카메라 포커스
   const ux = dir[0], uz = dir[1];
   const rx = -uz, rz = ux; // 화면 오른쪽 방향
-  const shift = IS_MOBILE ? 0 : 2.2;
+  const shift = IS_MOBILE ? 0 : 2.8;
   plazaApi.view?.setInput(false);
   plazaApi.view?.setFocus({
-    pos: [TREE.x + ux * 11.4, 4.7, TREE.z + uz * 11.4],
-    look: [TREE.x + rx * shift, 4.35, TREE.z + rz * shift],
+    pos: [TREE.x + ux * 14.5, 5.6, TREE.z + uz * 14.5],
+    look: [TREE.x + rx * shift, 5.4, TREE.z + rz * shift],
     rate: 4.5,
     dur: 0.45,
   });
@@ -198,10 +199,14 @@ function render() {
     }
   }
 
+  const carolOn = isCarolOn();
   card.innerHTML = `
     <div class="xw-head">
       <div class="xw-title"><span data-emoji>🎄</span> 광장 크리스마스 트리 <span class="xw-badge">소원 ${count}개</span></div>
-      <button type="button" class="xw-close" aria-label="닫기" data-emoji>✕</button>
+      <div class="xw-head-acts">
+        <button type="button" class="xw-carol${carolOn ? ' on' : ''}" title="트리 주변 캐럴 오르골 켜기/끄기"><span data-emoji>${carolOn ? '🎵' : '🔇'}</span> 오르골 ${carolOn ? 'ON' : 'OFF'}</button>
+        <button type="button" class="xw-close" aria-label="닫기" data-emoji>✕</button>
+      </div>
     </div>
     <div class="xw-tabs">
       <button type="button" data-tab="browse" class="${tab === 'browse' ? 'on' : ''}">✨ 소원 구경하기</button>
@@ -210,6 +215,7 @@ function render() {
     <div class="xw-body">${body}</div>`;
 
   // 이벤트 연결
+  card.querySelector('.xw-carol')?.addEventListener('click', () => { playUI('click'); toggleCarol(); render(); });
   card.querySelector('.xw-close')?.addEventListener('click', () => { playUI('click'); closeModal(); });
   card.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => {
     playUI('click');

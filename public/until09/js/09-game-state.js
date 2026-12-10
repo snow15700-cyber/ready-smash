@@ -101,12 +101,16 @@ let player = {
     meshGroup: null, width: 0, length: 0,
     lane: 1, targetX: 0,
     jumpsLeft: 2, isJumping: false, jumpTimer: 0,
+    isGliding: false, glideLeft: 0,   // 🛷 루돌프 눈썰매 공중 활강
     ability: '', hasShield: false,
     invincibleTimer: 0,          // [수정3] 점프와 분리된 무적 타이머
     timeScale: 1.0, skillTimer: 0,
     slowTimer: 0,                // [수정1] 감속 효과 남은 시간
     slowLeft: 0                  // 타임 컨트롤러: 남은 감속 횟수 (쿨타임 대신 판당 2회)
 };
+const GLIDE_MAX = 1.35;          // 🛷 점프 1회당 최대 활강 시간(초)
+const GLIDE_GRAVITY = 0.22;      // 🛷 활강 중 하강 속도 배율
+let jumpHeld = false;
 const SLOW_DURATION = 3.0;
 const SLOW_USES = 2;
 let runEndless = false;          // 이번 판이 무한모드인지 (60초가 지나도 계속)

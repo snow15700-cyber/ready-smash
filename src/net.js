@@ -57,6 +57,8 @@ export function joinRoom(code, me, handlers, { listen = false, rtc = false, chan
   return {
     ...base,
     send(payload) {
+      // 86: 발신자 표기 (room.js의 완화 검증용 — from은 위조가 가능하니 완전한 방어는 아니다)
+      if (payload && typeof payload === 'object' && !payload.from) payload = { ...payload, from: me.id };
       if (p2p) { payload = p2p.stamp(payload); p2p.sendDirect(payload); }
       base.send(payload);
     },
@@ -72,7 +74,7 @@ export function joinRoom(code, me, handlers, { listen = false, rtc = false, chan
 const RTC_ON = typeof RTCPeerConnection !== 'undefined' && new URLSearchParams(location.search).get('rtc') !== '0';
 const STUN = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
 // 서울 중계 서버(Cloudflare TURN) 출입증: 기기끼리 막힌 교실 와이파이에서도 가까운 중계로 이어짐 (11/25 측정 162 → 34ms).
-// /api/turn(Vercel 서버 함수, api/turn.js)이 몇 시간짜리를 만들어 준다. 페이지를 열 때 미리 받아 둠. 없으면(로컬·설정 전) 직접 연결만.
+// /api/turn(Vercel 서버 함수, api/turn.js)이 20분짜리를 만들어 준다. 경기에 들어갈 때만 받아 둠 (86: 페이지 로드 시 미리 발급하지 않음). 없으면(로컬·설정 전) 직접 연결만.
 let turn = null, turnUntil = 0, turnLoading = null;
 const TURN_ON = ONLINE && RTC_ON && new URLSearchParams(location.search).get('turn') !== '0';
 function loadTurn() {
@@ -84,7 +86,7 @@ function loadTurn() {
     .finally(() => { turnLoading = null; });
   return turnLoading;
 }
-loadTurn();
+// 86: 페이지 로드 시 미리 발급하지 않는다. joinRoom(rtc)에서만 loadTurn()을 부른다.
 const iceServers = () => (turn && Date.now() < turnUntil ? [...STUN, ...turn] : STUN);
 export const hasTurn = () => !!(turn && Date.now() < turnUntil);
 // myId: 내 id. sig(m): 서버 길로 보내기. deliver(m): 직접 길로 받은 소식. onDirect({ n, of })

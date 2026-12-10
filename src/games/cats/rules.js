@@ -14,7 +14,7 @@ export const heartProgress = (pts) => (heartOf(pts) >= MAX_HEART ? [PER_HEART, P
 export const OUTFITS = [
   { slot: 'bell', heart: 1, icon: '🔔', name: '방울 목걸이' },
   { slot: 'ribbon', heart: 2, icon: '🎀', name: '리본' },
-  { slot: 'hat', heart: 3, icon: '🎩', name: '모자', later: true },
+  { slot: 'hat', heart: 3, icon: '🎅', name: '산타 모자' },
   { slot: 'coat', heart: 4, icon: '🧥', name: '옷', later: true },
   { slot: 'set', heart: 5, icon: '✨', name: '전용 세트', later: true },
 ];

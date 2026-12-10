@@ -1035,6 +1035,197 @@ export const PADDLE_MODELS = {
     };
     return g;
   },
+
+  /* ═════════════ 🎄 크리스마스 한정 탁구채 5종 (docs/dev/ref/xmas/04_paddles.png) ═════════════ */
+  // 04-01 빨강·초록 체크 (일반)
+  xmas_check() {
+    return rubber((c, w, h) => {
+      c.fillStyle = '#c82a2a'; c.fillRect(0, 0, w, h);
+      c.fillStyle = 'rgba(34, 110, 58, 0.78)';
+      for (let i = 16; i < w; i += 48) { c.fillRect(i, 0, 22, h); c.fillRect(0, i, w, 22); }
+      c.fillStyle = 'rgba(20, 62, 34, 0.45)';
+      for (let i = 24; i < w; i += 48) { c.fillRect(i, 0, 6, h); c.fillRect(0, i, w, 6); }
+    }, '#c99560');
+  },
+
+  // 04-02 눈꽃 무늬 (일반)
+  xmas_flake() {
+    const g = rubber((c, w, h) => {
+      c.fillStyle = '#426085'; c.fillRect(0, 0, w, h);
+      const cx = w / 2, cy = h / 2, R = 86;
+      c.strokeStyle = '#f2f7ff'; c.fillStyle = '#f2f7ff'; c.lineCap = 'round';
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        const dx = Math.cos(a), dy = Math.sin(a);
+        c.lineWidth = 9;
+        c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + dx * R, cy + dy * R); c.stroke();
+        for (const t of [0.46, 0.74]) {
+          const bx = cx + dx * R * t, by = cy + dy * R * t, bl = R * (0.28 - t * 0.1);
+          c.lineWidth = 7;
+          for (const s of [-1, 1]) {
+            const ba = a + s * 0.75;
+            c.beginPath(); c.moveTo(bx, by); c.lineTo(bx + Math.cos(ba) * bl, by + Math.sin(ba) * bl); c.stroke();
+          }
+        }
+      }
+      // 사이 작은 눈점 6개
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3 + Math.PI / 6;
+        c.beginPath(); c.arc(cx + Math.cos(a) * R * 0.72, cy + Math.sin(a) * R * 0.72, 5.5, 0, Math.PI * 2); c.fill();
+      }
+    }, '#dcd5c7');
+    g.children[0].material.color.set('#e0d6c5');
+    return g;
+  },
+
+  // 04-04 진저브레드 쿠키 (고급)
+  xmas_ginger() {
+    const g = new THREE.Group();
+    const cookie = lam('#bd7639', { flatShading: true });
+    const icing = lam('#f8f6f2');
+    const bowM = lam('#d92b2b', { flatShading: true });
+
+    // 머리·몸통·팔·다리 (귀여운 쿠키 실루엣)
+    mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.018, 14), cookie, 0, 0.068, 0, g).rotation.x = Math.PI / 2;
+    mesh(new THREE.BoxGeometry(0.068, 0.088, 0.018), cookie, 0, -0.004, 0, g);
+    for (const s of [-1, 1]) {
+      const arm = mesh(new THREE.CapsuleGeometry(0.019, 0.045, 4, 8), cookie, s * 0.056, 0.015, 0, g);
+      arm.rotation.z = -s * 1.15; arm.scale.set(1, 1, 0.48);
+      const leg = mesh(new THREE.CapsuleGeometry(0.02, 0.058, 4, 8), cookie, s * 0.024, -0.084, 0, g);
+      leg.rotation.z = s * 0.2; leg.scale.set(1, 1, 0.48);
+    }
+
+    // 양면 아이싱 얼굴 + 빨간 나비넥타이 + 초록·빨강 단추
+    bothSides((s) => {
+      const z = s * 0.011;
+      for (const dx of [-0.014, 0.014]) mesh(new THREE.SphereGeometry(0.0055, 8, 6), icing, dx, 0.075, z, g);
+      const smile = mesh(new THREE.TorusGeometry(0.014, 0.0032, 6, 12, Math.PI), icing, 0, 0.061, z, g);
+      smile.rotation.z = Math.PI;
+      // 빨간 나비넥타이
+      for (const dx of [-1, 1]) {
+        const bw = mesh(new THREE.ConeGeometry(0.011, 0.022, 4), bowM, dx * 0.012, 0.026, z + s * 0.002, g);
+        bw.rotation.z = dx * Math.PI / 2; bw.scale.set(1, 1, 0.5);
+      }
+      mesh(new THREE.SphereGeometry(0.006, 8, 6), bowM, 0, 0.026, z + s * 0.003, g);
+      // 초록·빨강 단추
+      mesh(new THREE.SphereGeometry(0.008, 8, 6), phong('#2ea043', 80), 0, 0.0, z + s * 0.002, g);
+      mesh(new THREE.SphereGeometry(0.008, 8, 6), phong('#e03131', 80), 0, -0.024, z + s * 0.002, g);
+    });
+    return g;
+  },
+
+  // 04-03 지팡이 사탕 (전설): 빨강·흰 줄무늬 캔디케인 + 초록 리본 + 흔들리는 황금 징글벨
+  xmas_cane() {
+    const g = new THREE.Group();
+    const stripe = canvasTex(128, 128, (c, w) => {
+      c.fillStyle = '#f8f8f5'; c.fillRect(0, 0, w, w);
+      c.fillStyle = '#d92626';
+      for (let i = -w; i < w * 2; i += 32) {
+        c.beginPath(); c.moveTo(i, 0); c.lineTo(i + 15, 0); c.lineTo(i + w + 15, w); c.lineTo(i + w, w); c.fill();
+      }
+    });
+    stripe.wrapS = stripe.wrapT = THREE.RepeatWrapping;
+    stripe.repeat.set(3, 1);
+
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.0, -0.15, 0),
+      new THREE.Vector3(0.0, -0.02, 0),
+      new THREE.Vector3(0.0, 0.075, 0),
+      new THREE.Vector3(-0.022, 0.118, 0),
+      new THREE.Vector3(-0.062, 0.112, 0),
+      new THREE.Vector3(-0.078, 0.072, 0),
+    ]);
+    const caneMat = phong('#ffffff', 80, '#ffffff', { map: stripe });
+    mesh(new THREE.TubeGeometry(curve, 28, 0.021, 10, false), caneMat, 0, 0, 0, g);
+    mesh(new THREE.SphereGeometry(0.021, 10, 8), caneMat, 0, -0.15, 0, g);
+    mesh(new THREE.SphereGeometry(0.021, 10, 8), caneMat, -0.078, 0.072, 0, g);
+
+    // 초록 리본 + 황금 징글벨 (칠 때 딸랑 흔들림)
+    const green = lam('#2d8242', { flatShading: true });
+    const bow = new THREE.Group();
+    bow.position.set(0, -0.015, 0);
+    g.add(bow);
+    bothSides((s) => {
+      const z = s * 0.022;
+      for (const dx of [-1, 1]) {
+        const lp = mesh(new THREE.ConeGeometry(0.018, 0.044, 5), green, dx * 0.024, 0.008, z, bow);
+        lp.rotation.z = dx * 1.35; lp.scale.set(1, 1, 0.45);
+        const tl = mesh(new THREE.BoxGeometry(0.014, 0.036, 0.004), green, dx * 0.014, -0.024, z, bow);
+        tl.rotation.z = dx * 0.38;
+      }
+      mesh(new THREE.SphereGeometry(0.01, 8, 6), green, 0, 0.004, z + s * 0.003, bow);
+    });
+
+    const bellG = new THREE.Group();
+    bellG.position.set(0, -0.022, 0.028);
+    g.add(bellG);
+    const gold = phong('#f2c037', 120, '#fff5c0', { emissive: '#5a3e00', emissiveIntensity: 0.25 });
+    mesh(new THREE.SphereGeometry(0.021, 12, 10), gold, 0, -0.022, 0, bellG);
+    mesh(new THREE.BoxGeometry(0.036, 0.004, 0.008), lam('#5c3d00'), 0, -0.024, 0.016, bellG);
+
+    const aura = legendAura(g, { color: '#ffd86b', y: 0.02, r: 0.11, n: 5 });
+    let hitT = -9, hitNow = false;
+    g.userData.hit = () => { hitNow = true; };
+    g.userData.tick = (t) => {
+      if (hitNow) { hitNow = false; hitT = t; }
+      const tau = t - hitT;
+      aura(t);
+      const ring = tau < 0.9 ? Math.exp(-tau * 5) * Math.sin(tau * 34) * 0.55 : Math.sin(t * 2.5) * 0.08;
+      bellG.rotation.z = ring;
+    };
+    return g;
+  },
+
+  // 04-05 선물 상자 (전설): 빨간 상자 + 초록 십자 리본·큰 매듭 + 모서리 눈 + 금색 태그
+  xmas_gift() {
+    const g = new THREE.Group();
+    const boxG = new THREE.Group();
+    g.add(boxG);
+
+    const red = lam('#d62828', { flatShading: true });
+    const redTop = lam('#e03434', { flatShading: true });
+    const green = lam('#2d8242', { flatShading: true });
+    const snow = lam('#f2f6fa', { flatShading: true });
+    const gold = phong('#f2c037', 100, '#fff5c0');
+
+    // 상자 본체 + 살짝 넓은 뚜껑
+    mesh(new THREE.BoxGeometry(0.128, 0.112, 0.082), red, 0, -0.006, 0, boxG);
+    mesh(new THREE.BoxGeometry(0.138, 0.032, 0.09), redTop, 0, 0.044, 0, boxG);
+
+    // 초록 십자 리본
+    mesh(new THREE.BoxGeometry(0.026, 0.128, 0.094), green, 0, -0.002, 0, boxG);
+    mesh(new THREE.BoxGeometry(0.142, 0.128, 0.026), green, 0, -0.002, 0, boxG);
+
+    // 위쪽 큰 초록 리본 매듭
+    for (const s of [-1, 1]) {
+      const lp = mesh(new THREE.TorusGeometry(0.024, 0.0085, 6, 12), green, s * 0.026, 0.078, 0, boxG);
+      lp.rotation.set(0.25, 0, -s * 0.35);
+      lp.scale.set(1.15, 0.85, 0.8);
+    }
+    mesh(new THREE.BoxGeometry(0.02, 0.02, 0.024), green, 0, 0.068, 0, boxG);
+
+    // 모서리 눈 + 금색 태그
+    for (const sx of [-1, 1]) {
+      mesh(new THREE.IcosahedronGeometry(0.018, 1), snow, sx * 0.056, 0.062, 0.028, boxG).scale.set(1.3, 0.55, 1.1);
+    }
+    const tag = mesh(new THREE.BoxGeometry(0.024, 0.032, 0.004), gold, 0.028, 0.048, 0.048, boxG);
+    tag.rotation.z = -0.35;
+
+    // 짧은 나무 손잡이
+    mesh(new THREE.BoxGeometry(0.024, 0.082, 0.02), lam('#c99560'), 0, -0.102, 0, g);
+
+    const aura = legendAura(g, { color: '#ff7070', y: 0.01, r: 0.11, n: 5 });
+    let hitT = -9, hitNow = false;
+    g.userData.hit = () => { hitNow = true; };
+    g.userData.tick = (t) => {
+      if (hitNow) { hitNow = false; hitT = t; }
+      const tau = t - hitT;
+      aura(t);
+      const pop = tau < 0.6 ? Math.exp(-tau * 7) * Math.sin(tau * 22) * 0.18 : Math.sin(t * 2.4) * 0.015;
+      boxG.scale.set(1 + pop, 1 - pop * 0.8, 1 + pop);
+    };
+    return g;
+  },
 };
 
 // 탁구채 하나 만들기 (아이템 객체 또는 모델 이름)

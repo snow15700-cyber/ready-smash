@@ -269,6 +269,9 @@ function initGame(opts = {}) {
     player.targetX = laneCenters[player.lane];
     player.meshGroup.position.set(player.targetX, 0, 0);
     player.isJumping = false;
+    player.isGliding = false;
+    player.glideLeft = 0;
+    jumpHeld = false;
     player.timeScale = 1.0;
     player.skillTimer = 0;
     player.slowTimer = 0;
@@ -365,7 +368,10 @@ function moveRight() {
 function doJump() {
     if (gameState !== 'PLAYING' || player.ability === 'TIME_SLOW') return;
     if (player.jumpsLeft > 0 && !player.isJumping) {
-        player.isJumping = true; player.jumpTimer = 1.0; player.jumpsLeft--; userData.stats.jumps++; if (RS) RS.j++; if (Math.random() < 0.6) petSay('jump');
+        player.isJumping = true; player.jumpTimer = 1.0; player.jumpsLeft--;
+        player.glideLeft = (player.ability === 'GLIDE_BONUS') ? GLIDE_MAX : 0;
+        player.isGliding = false;
+        userData.stats.jumps++; if (RS) RS.j++; if (Math.random() < 0.6) petSay('jump');
         updateJumpUI();
         updateScreenFx();
     }
@@ -408,11 +414,15 @@ function updateSkillUI() {
 
 document.getElementById('leftBtn').addEventListener('touchstart', (e) => { e.preventDefault(); moveLeft(); });
 document.getElementById('rightBtn').addEventListener('touchstart', (e) => { e.preventDefault(); moveRight(); });
-document.getElementById('jumpBtn').addEventListener('touchstart', (e) => { e.preventDefault(); doJump(); });
+document.getElementById('jumpBtn').addEventListener('touchstart', (e) => { e.preventDefault(); jumpHeld = true; doJump(); });
+document.getElementById('jumpBtn').addEventListener('touchend', () => { jumpHeld = false; });
+document.getElementById('jumpBtn').addEventListener('touchcancel', () => { jumpHeld = false; });
 document.getElementById('skillBtn').addEventListener('touchstart', (e) => { e.preventDefault(); useSkill(); });
 document.getElementById('leftBtn').addEventListener('mousedown', moveLeft);
 document.getElementById('rightBtn').addEventListener('mousedown', moveRight);
-document.getElementById('jumpBtn').addEventListener('mousedown', doJump);
+document.getElementById('jumpBtn').addEventListener('mousedown', () => { jumpHeld = true; doJump(); });
+document.getElementById('jumpBtn').addEventListener('mouseup', () => { jumpHeld = false; });
+document.getElementById('jumpBtn').addEventListener('mouseleave', () => { jumpHeld = false; });
 document.getElementById('skillBtn').addEventListener('mousedown', useSkill);
 
 // 결과 화면에서 스페이스바 = '다시 시도하기' (PC)
@@ -437,10 +447,15 @@ window.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowRight') moveRight();
     if (e.key === ' ' || e.key === 'Spacebar') {
         e.preventDefault();
-        // 타임 컨트롤러는 스페이스바 = 시간 감속, 나머지 차량은 점프
-        if (player.ability === 'TIME_SLOW') useSkill(); else doJump();
+        jumpHeld = true;
+        // 타임 컨트롤러는 스페이스바 = 시간 감속, 나머지 차량은 점프 (활강은 꾹 누르기)
+        if (!e.repeat) {
+            if (player.ability === 'TIME_SLOW') useSkill(); else doJump();
+        }
     }
 });
+window.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Spacebar') jumpHeld = false; });
+window.addEventListener('blur', () => { jumpHeld = false; });
 
 // 오른쪽 위 횟수 표시: 일반 차량은 점프(J, 파랑), 타임 컨트롤러는 감속(S, 보라)
 function updateJumpUI() {
@@ -463,7 +478,7 @@ function spawnTriple() {
     const gapT = TRIPLE_GAP_MIN + Math.random() * (TRIPLE_GAP_MAX - TRIPLE_GAP_MIN);
     const step = gapT * roadSpeed;   // 세 대 모두 같은 속도(speed 0)로 와서 오는 동안 시간차가 그대로 유지됨
     lanes.forEach((l, i) => {
-        const eType = CAR_DB[Math.floor(Math.random() * CAR_DB.length)];
+        const eType = BASE_CARS[Math.floor(Math.random() * BASE_CARS.length)];
         const eCar = createCarMesh(eType.model, Math.random() * 0xffffff);
         eCar.mesh.position.set(laneCenters[l], 0, -200 - i * step);
         scene.add(eCar.mesh);
@@ -484,7 +499,7 @@ function spawnEnemies(dt) {
         let available = [0,1,2,3].sort(() => Math.random() - 0.5);
 
         for(let i=0; i<numCars; i++) {
-            let eType = CAR_DB[Math.floor(Math.random()*CAR_DB.length)];
+            let eType = BASE_CARS[Math.floor(Math.random()*BASE_CARS.length)];
             let eCar = createCarMesh(eType.model, Math.random() * 0xffffff);
             eCar.mesh.position.set(laneCenters[available[i]], 0, -200 - (Math.random()*50));
             scene.add(eCar.mesh);
@@ -546,7 +561,7 @@ function onGameOver(isWin = false) {
     if (runEndless && selectedTheme === 'evening') userData.stats.eveningEndless++;   // 햄스터 입양 조건
     if (userData.pet) userData.petTime[userData.pet] = (userData.petTime[userData.pet] || 0) + (runEndless ? gameTime : Math.min(60, gameTime));   // 함께 달린 시간
     let creditEarned = Math.floor(Math.min(gameTime, 60)); // 1초당 1크레딧, 60초까지만 (무한모드도 동일)
-    if (player.ability === 'CREDIT_BONUS') creditEarned = Math.floor(creditEarned * 1.2);   // 로드스터: 최대 72C
+    if (player.ability === 'CREDIT_BONUS' || player.ability === 'GLIDE_BONUS') creditEarned = Math.floor(creditEarned * 1.2);   // 로드스터·루돌프 썰매: +20%
     // 크레딧은 없앰 → 🏓 탁구 코인은 서버가 계산 (smash-link.js Smash.finish, ready-smash commute.md 6장)
     if (RS) RS.cr = creditEarned;
     let prevBest, isRecord;

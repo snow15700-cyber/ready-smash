@@ -587,12 +587,20 @@ export const FISH_LIST = [
   ['seabream', '참돔', 'rare'], ['blackporgy', '감성돔', 'rare'], ['rockcod', '우럭', 'rare'], ['yellowtail', '방어', 'rare'], ['octopus', '문어', 'rare'],
   ['lattegoby', '☕ 라테 망둥어', 'rare'], ['moonhair', '🌙 달빛 갈치', 'rare'], ['raindrop', '🌧️ 빗방울 숭어', 'rare'],
   ['goldball', '🏓 황금 탁구공 물고기', 'legend'], ['dragon', '🌊 경주 용왕 물고기', 'legend'],
+  // 🎄 연말 한정 6종
+  ['xm_smelt', '❄️ 눈꽃 빙어', 'common'], ['xm_atka', '🐟 임연수 씨', 'common'],
+  ['xm_eel', '🧊 얼음 장어', 'rare'], ['xm_rudolph', '🔴 빨간 코 삼치', 'rare'], ['xm_cod', '🎅 산타 모자 대구', 'rare'],
+  ['xm_dev', '👨‍💻 개발자 신재현', 'legend'],
 ];
 export const JUNK_LIST = [
   ['stick', '나뭇가지'], ['can', '빈 캔'], ['boot', '장화'], ['bottle', '페트병'], ['kelp', '해초'], ['shell', '조개껍데기'], ['oldball', '낡은 탁구공'], ['brokenpaddle', '부러진 탁구채'], ['baguette', '김제빵의 바게트'],
+  ['xm_sock', '크리스마스 양말'], ['xm_giftbox', '빈 선물 상자'],
 ];
+// 고양이 모형(src/games/cats/models.js)이 같은 그림체로 쓰는 도구
+export const KIT = { toon, basic, finish, sph, mesh, noOl, makeMouth, makeBlush, blinker, makeEye, fish, bodyTex, backBelly, dot, onBack, surf, topY, SH, finGeo, stick, pair, addAura };
+import { buildXmasFishModels, buildXmasJunkModels } from './xmasModels.js';
+Object.assign(FISH_MODELS, buildXmasFishModels(KIT));
+Object.assign(JUNK_MODELS, buildXmasJunkModels(KIT));
 export function makeModel(id) {
   return (FISH_MODELS[id] || JUNK_MODELS[id])();
 }
-// 고양이 모형(src/games/cats/models.js)이 같은 그림체로 쓰는 도구
-export const KIT = { toon, basic, finish, sph, mesh, noOl, makeMouth, makeBlush, blinker, makeEye, fish, bodyTex, backBelly, dot, onBack, surf, topY, SH, finGeo, stick, pair, addAura };

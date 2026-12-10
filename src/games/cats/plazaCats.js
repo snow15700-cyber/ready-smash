@@ -484,7 +484,7 @@ function followFrame(t, dt, p, sp) {
     const me = figs.get(myId);
     const moving = !!me && me.last && Math.hypot(me.disp[0] - me.last[0], me.disp[1] - me.last[1]) > 0.002;
     if (me?.disp) me.last = [me.disp[0], me.disp[1]];
-    const vis = !!sp || !!me?.c.group.visible;
+    const vis = !!sp || !!me?.c.group.visible || (!!me && plazaApi.view.isFirstPerson()); // 1인칭(📷 후면 사진 포함)은 내 몸만 숨긴 것 → 고양이는 그대로 보임
     myFollows.forEach((f, i) => { // 줄지어: 맨 앞은 나를, 그 뒤는 앞 고양이를 따라감 (마중 중엔 모두 나에게)
       const c = account.cats[f.id];
       syncWear(f, wearOf(c.outfit));

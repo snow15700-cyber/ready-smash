@@ -327,6 +327,22 @@ const HIT_SKINS = {
   },
 
   // ── 전설 ──
+  // 지팡이 사탕: 맑고 경쾌한 징글벨 '딸랑~'
+  jingle(o, t, { k, p, grade }) {
+    const len = grade === 'perfect' ? 1.1 : grade === 'good' ? 0.8 : 0.55;
+    for (const [dt, f, amp] of [[0, 2093, 0.22], [0.022, 2637, 0.2], [0.048, 3136, 0.18], [0.075, 4186, 0.11]]) {
+      mode(o, t + dt, f * p, amp * k, 0.16 * len);
+    }
+    crackle(o, t, 5, 0.08, 3600, 6200, 0.08 * k, 'highpass', 1.5);
+  },
+  // 선물 상자: 팡! 열리는 소리와 반짝 종소리
+  gift(o, t, { k, p, grade }) {
+    const len = grade === 'perfect' ? 1.05 : 0.75;
+    burst(o, t, { type: 'bandpass', f: 1100 * p, f2: 420, q: 1.4, amp: 0.34 * k, a: 0.002, d: 0.032, sweep: 0.05 });
+    mode(o, t + 0.015, 1318.5 * p, 0.2 * k, 0.18 * len);
+    mode(o, t + 0.05, 1760 * p, 0.18 * k, 0.2 * len);
+    if (grade === 'perfect') mode(o, t + 0.085, 2093 * p, 0.16 * k, 0.24 * len);
+  },
   // 프라이팬: 맑게 울리는 '댕~' (레 음, 날카롭지 않게)
   pan(o, t, { k, p, grade }) {
     const len = grade === 'perfect' ? 1 : grade === 'good' ? 0.7 : 0.4;
@@ -465,6 +481,12 @@ function bounceSkin(skin, out, t, a) {
   BOUNCE_SKINS[skin](soft, t, a);
 }
 const BOUNCE_SKINS = {
+  // 눈 뭉치: 뽀득! 부드럽고 상쾌한 눈소리
+  snow(o, t, { amp, p }) {
+    burst(o, t, { type: 'bandpass', f: 2200 * p, f2: 900, q: 1.1, amp: 0.34 * amp, a: 0.004, d: 0.032, sweep: 0.05 });
+    crackle(o, t + 0.002, 6, 0.045, 2400, 4800, 0.1 * amp, 'highpass', 1.8);
+    mode(o, t, 280 * p, 0.14 * amp, 0.018);
+  },
   // 눈알: 살짝 말랑한 젤리 '톡'
   jelly(o, t, { amp, p }) {
     mode(o, t, 820 * p, 0.32 * amp, 0.012, 0.18);
@@ -761,6 +783,12 @@ export function playUI(kind = 'click') {
     mode(out, t + 0.03, 980, 0.06, 0.05, -0.3);
     tick(out, t, 1600, 0.8, 0.18, 0.06, 'bandpass');
     tick(out, t + 0.08, 3200, 1.2, 0.06, 0.05, 'bandpass');
+  } else if (kind === 'shutter') {
+    // 📸 사진 '찰칵': 셔터 막이 열리고 닫히는 짧은 두 번의 딸깍 (docs/dev/xmas.md 7단계)
+    tick(out, t, 3200, 1.1, 0.45, 0.018, 'bandpass');
+    tick(out, t, 900, 0.9, 0.25, 0.02, 'lowpass');
+    tick(out, t + 0.085, 2400, 1.1, 0.4, 0.022, 'bandpass');
+    tick(out, t + 0.085, 700, 0.9, 0.22, 0.025, 'lowpass');
   } else if (kind === 'win') {
     [660, 830, 990, 1320].forEach((f, i) => mode(out, t + i * 0.1, f, 0.06, 0.18));
   } else if (kind === 'enter') {

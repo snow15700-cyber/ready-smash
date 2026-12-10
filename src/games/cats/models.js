@@ -43,7 +43,20 @@ export function setCatWear(g, wear = {}) {
     r.position.set(-0.17, 0.2, 0.08); r.rotation.set(0.3, 0, 0.5);
     finish(r); P.head.add(r); P.wear.ribbon = r;
   }
-  for (const k of ['bell', 'ribbon']) if (P.wear[k]) P.wear[k].visible = !!wear[k];
+  if (wear.hat && !P.wear.hat) {
+    const h = new THREE.Group();
+    const red = toon(0xd82c2c), fur = toon(0xf6f5f0);
+    const brim = mesh(new THREE.TorusGeometry(0.105, 0.026, 7, 14), fur, 0, 0, 0);
+    brim.rotation.x = Math.PI / 2; h.add(brim);
+    const c1 = mesh(new THREE.ConeGeometry(0.095, 0.14, 8), red, 0.01, 0.07, 0);
+    c1.rotation.z = -0.25; h.add(c1);
+    const c2 = mesh(new THREE.ConeGeometry(0.055, 0.11, 7), red, 0.068, 0.115, 0);
+    c2.rotation.z = -1.2; h.add(c2);
+    h.add(mesh(sph(0.032, 10, 8), fur, 0.125, 0.095, 0));
+    h.position.set(0, 0.265, 0.02); h.rotation.set(-0.14, 0, -0.08);
+    finish(h); P.head.add(h); P.wear.hat = h;
+  }
+  for (const k of ['bell', 'ribbon', 'hat']) if (P.wear[k]) P.wear[k].visible = !!wear[k];
 }
 
 // 동그란 까만 눈 + 반짝이 2개 (ring = 뒤에 색 테)

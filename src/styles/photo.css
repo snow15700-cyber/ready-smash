@@ -1,0 +1,211 @@
+/* 📸 사진 찍기 (docs/dev/xmas.md 7단계, src/ui/photoCam.js) — '탁구 색 + 유리'
+   찍는 동안 광장 버튼·채팅·알림을 다 숨기고(3D 캔버스·뷰파인더·알림 글만) 뷰파인더만 보인다 */
+body.photo-on > :not(#c):not(#photo-cam):not(#photo-album):not(#photo-fourcut):not(#toast) { visibility: hidden !important; }
+.photo-cam { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
+.photo-cam.hidden { display: none; }
+.photo-cam button { pointer-events: auto; }
+
+/* 네 귀퉁이 뷰파인더 선 */
+.pc-frame { position: absolute; inset: max(28px, 5vmin); }
+.pc-frame i { position: absolute; width: 38px; height: 38px; border: 3px solid rgba(255,255,255,.85); filter: drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
+.pc-frame i:nth-child(1) { left: 0; top: 0; border-right: 0; border-bottom: 0; border-top-left-radius: 10px; }
+.pc-frame i:nth-child(2) { right: 0; top: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 10px; }
+.pc-frame i:nth-child(3) { left: 0; bottom: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 10px; }
+.pc-frame i:nth-child(4) { right: 0; bottom: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 10px; }
+
+.pc-tip { position: absolute; top: max(40px, 6vmin); left: 50%; transform: translateX(-50%); margin: 0; padding: 8px 16px; border-radius: 999px; white-space: nowrap;
+  background: rgba(28,38,66,.55); color: rgba(255,255,255,.92); font-size: 14px; font-weight: 500; }
+.pc-close { position: absolute; top: max(36px, 6vmin); right: max(40px, 6vmin); width: 48px; height: 48px; padding: 0; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; background: rgba(28,38,66,.6); border: 1.5px solid var(--glass-line); color: #fff; box-shadow: none; }
+.pc-close .ic { width: 22px; height: 22px; }
+
+/* 아래 줄: [셀카|후면] (셔터) [3초][이름표] */
+.pc-bar { position: absolute; left: 50%; bottom: max(40px, 6vmin); transform: translateX(-50%); display: flex; align-items: center; gap: 22px; }
+.pc-modes, .pc-opts { display: flex; gap: 6px; padding: 5px; border-radius: 999px; background: rgba(28,38,66,.6); border: 1.5px solid var(--glass-line); }
+.pc-modes { order: 0; } .pc-shutter { order: 1; } .pc-opts { order: 2; }
+.pc-mode, .pc-opt { display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 999px; background: transparent; color: rgba(255,255,255,.85);
+  font-size: 15px; font-weight: 600; box-shadow: none; white-space: nowrap; }
+.pc-mode .ic, .pc-opt .ic { width: 19px; height: 19px; }
+.pc-mode:hover, .pc-opt:hover { background: rgba(255,255,255,.14); }
+.pc-mode.on { background: #fff; color: #1c2642; }
+.pc-opt.on { background: var(--tt-blue); color: #fff; }
+
+/* 셔터: 흰 고리 + 빨간 속 (가장 중요한 버튼 = 빨강) */
+.pc-shutter { width: 80px; height: 80px; flex: none; padding: 0; border-radius: 50%;
+  background: rgba(255,255,255,.18); border: 5px solid #fff; box-shadow: 0 4px 16px rgba(0,0,0,.3); display: flex; align-items: center; justify-content: center; }
+.pc-shutter b { width: 56px; height: 56px; border-radius: 50%; background: var(--tt-red); transition: transform .12s, border-radius .12s; }
+.pc-shutter:hover b { background: var(--tt-red-hi); }
+.pc-shutter:active b { transform: scale(.86); }
+.photo-cam.counting .pc-shutter b { transform: scale(.55); border-radius: 8px; } /* 세는 중 = 멈춤(■) 모양: 누르면 취소 */
+
+/* 🤳 셀카 포즈 줄 (셔터 위) */
+.pc-poses { position: absolute; left: 50%; bottom: calc(max(40px, 6vmin) + 96px); transform: translateX(-50%); width: max-content; max-width: min(92vw, 980px);
+  display: flex; gap: 12px; padding: 8px 10px; border-radius: 18px; background: rgba(28,38,66,.6); border: 1.5px solid var(--glass-line); pointer-events: auto; overflow-x: auto; }
+.pc-poses.hidden { display: none; }
+.pc-pgrp { display: flex; flex-direction: column; gap: 5px; flex: none; }
+.pc-pgrp + .pc-pgrp { padding-left: 12px; border-left: 1px solid var(--glass-line); }
+.pc-pgrp > b { font-size: 12px; font-weight: 600; color: rgba(255,255,255,.75); padding-left: 2px; }
+.pc-pgrp > div { display: flex; gap: 6px; }
+.pc-pose { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 64px; padding: 5px 2px 4px; border-radius: 12px; background: rgba(255,255,255,.1); border: 1.5px solid transparent;
+  color: #fff; font-size: 11px; font-weight: 500; box-shadow: none; }
+.pc-pose:hover { background: rgba(255,255,255,.22); }
+.pc-pose.mine { border-color: rgba(255,255,255,.45); }
+.pc-pose .sw { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; }
+.pc-pose .sw.emote { display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.2); font-size: 15px; font-weight: 700; }
+.pc-pose span { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
+.pc-pose.g-rare .sw { box-shadow: 0 0 0 2px #a46bff; }
+.pc-pose.g-legend .sw { box-shadow: 0 0 0 2px #ffc93d; }
+.pc-pmsg { margin: 4px 8px; font-size: 13px; color: rgba(255,255,255,.85); white-space: nowrap; }
+
+/* ⏱ 3 · 2 · 1 (빛 글자, 사진에는 안 찍힘) */
+.pc-count { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); font-size: 150px; font-weight: 300; color: #fff; line-height: 1;
+  text-shadow: 0 0 24px rgba(255,255,255,.6), 0 2px 12px rgba(0,0,0,.35); }
+.pc-count.pop { animation: pcCount 1s ease-out; }
+@keyframes pcCount { 0% { transform: translate(-50%, -50%) scale(1.5); opacity: 0; } 15% { transform: translate(-50%, -50%) scale(1); opacity: 1; } 80% { opacity: 1; } 100% { opacity: .2; } }
+
+.photo-cam.res :is(.pc-bar, .pc-tip, .pc-close, .pc-poses, .pc-zoom) { visibility: hidden; } /* 저장 창이 떠 있는 동안 */
+
+/* 찰칵 순간 하얀 번쩍 */
+.pc-flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
+.pc-flash.go { animation: pcFlash .45s ease-out; }
+@keyframes pcFlash { 0% { opacity: .95; } 100% { opacity: 0; } }
+
+/* 찍은 뒤: 바로 저장·복사 창 (사용자 확정 12/9) */
+.pc-result { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(20,26,44,.45); pointer-events: auto; }
+.pc-result.hidden { display: none; }
+.pc-card { width: min(620px, 100%); display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 22px;
+  background: rgba(28,38,66,.78); border: 1.5px solid var(--glass-line); box-shadow: 0 16px 40px rgba(0,0,0,.35); animation: popIn .22s ease-out; }
+.pc-out { display: block; max-width: 100%; max-height: 56vh; margin: 0 auto; border-radius: 12px; background: #000; }
+.pc-btns { display: flex; gap: 10px; }
+.pc-card button { display: flex; align-items: center; justify-content: center; gap: 8px; height: 50px; border-radius: 14px; font-size: 17px; font-weight: 600; color: #fff; box-shadow: none; }
+.pc-card button .ic { width: 20px; height: 20px; }
+.pc-save { flex: 1; background: var(--tt-red); }
+.pc-save:hover { background: var(--tt-red-hi); }
+.pc-copy { flex: 1; background: var(--tt-blue); }
+.pc-copy:hover { background: var(--tt-blue-hi); }
+.pc-again { background: var(--glass); border: 1.5px solid var(--glass-line); }
+
+@media (max-width: 760px) {
+  .pc-tip { font-size: 12px; top: 14px; white-space: normal; width: max-content; max-width: 88vw; text-align: center; }
+  .pc-close { top: 52px; right: 16px; }
+  .pc-bar { bottom: 28px; gap: 10px; }
+  .pc-mode, .pc-opt { width: 40px; padding: 0; justify-content: center; }
+  .pc-mode span, .pc-opt span { display: none; }
+  .pc-modes, .pc-opts { flex-direction: column; border-radius: 26px; }
+  .pc-shutter { width: 72px; height: 72px; } .pc-shutter b { width: 50px; height: 50px; }
+  .pc-poses { bottom: 150px; }
+  .pc-count { font-size: 110px; }
+}
+
+/* 📷 후면 망원 줌 배율 (×1.0이면 숨김) */
+.pc-zoom { position: absolute; left: 50%; top: calc(max(40px, 6vmin) + 44px); transform: translateX(-50%); margin: 0; padding: 4px 12px; border-radius: 999px;
+  background: rgba(255,255,255,.9); color: #1c2642; font: 700 15px var(--font-ui); }
+.pc-zoom.hidden { display: none; }
+/* [앨범] 버튼 옆 장 수 */
+.pc-album { position: relative; }
+.pc-n:empty { display: none; }
+.pc-n { min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: var(--tt-red); color: #fff; font: 700 11px/20px var(--font-ui); text-align: center; }
+.pc-kept { margin: -2px 0 0; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; color: rgba(255,255,255,.75); }
+.pc-kept .ic { width: 15px; height: 15px; }
+
+/* 📁 앨범 창 (src/ui/photoAlbum.js) — 화면을 다 덮고 그동안 3D는 쉼 */
+.photo-album { position: fixed; inset: 0; z-index: 45; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(14,20,38,.92); }
+.photo-album.hidden { display: none; }
+.pa-card { width: min(980px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 18px; border-radius: 22px;
+  background: rgba(28,38,66,.9); border: 1.5px solid var(--glass-line); color: #fff; font-family: var(--font-ui); }
+.pa-head { display: flex; align-items: center; justify-content: space-between; }
+.pa-head b { display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 700; }
+.pa-head b .ic { width: 22px; height: 22px; }
+.pa-head small { font-size: 14px; font-weight: 500; color: rgba(255,255,255,.65); }
+.pa-close { width: 42px; height: 42px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--glass); border: 1.5px solid var(--glass-line); color: #fff; box-shadow: none; }
+.pa-close .ic { width: 20px; height: 20px; }
+.pa-note { margin: 0; font-size: 13px; color: rgba(255,255,255,.65); }
+.pa-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; overflow-y: auto; min-height: 120px; }
+.pa-grid.hidden { display: none; }
+.pa-th { padding: 0; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #000; border: 2px solid transparent; box-shadow: none; }
+.pa-th:hover { border-color: #fff; }
+.pa-th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pa-empty { grid-column: 1 / -1; margin: 30px 0; text-align: center; color: rgba(255,255,255,.75); }
+.pa-view { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.pa-view.hidden { display: none; }
+.pa-img { display: block; max-width: 100%; max-height: 58vh; margin: 0 auto; border-radius: 12px; object-fit: contain; }
+.pa-btns { display: flex; gap: 10px; }
+.pa-btns button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; border-radius: 14px; font-size: 16px; font-weight: 600; color: #fff; box-shadow: none; }
+.pa-btns button .ic { width: 19px; height: 19px; }
+.pa-save { background: var(--tt-red); } .pa-copy { background: var(--tt-blue); }
+.pa-back, .pa-del { background: var(--glass); border: 1.5px solid var(--glass-line); }
+@media (max-width: 760px) {
+  .photo-album { padding: 10px; }
+  .pa-grid { grid-template-columns: repeat(2, 1fr); }
+  .pc-zoom { top: 96px; }
+}
+
+/* 📁 앨범 → 🖼️ 네컷 고르기 */
+.pa-tools { display: flex; align-items: center; gap: 8px; }
+.pa-4cut { display: flex; align-items: center; gap: 7px; height: 42px; padding: 0 16px; border-radius: 999px; background: var(--tt-red); color: #fff; font-size: 15px; font-weight: 700; box-shadow: none; }
+.pa-4cut .ic, .pa-pgo .ic { width: 18px; height: 18px; }
+.pa-4cut.hidden { display: none; }
+.pa-pick { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: rgba(255,210,63,.14); border: 1.5px solid rgba(255,210,63,.55); }
+.pa-pick.hidden { display: none; }
+.pa-pick span { flex: 1; font-size: 15px; }
+.pa-pick em { font-style: normal; font-weight: 700; color: #FFD23F; margin-left: 4px; }
+.pa-pick button { height: 40px; padding: 0 16px; border-radius: 12px; font-size: 15px; font-weight: 700; color: #fff; box-shadow: none; display: flex; align-items: center; gap: 6px; }
+.pa-pcancel { background: var(--glass); border: 1.5px solid var(--glass-line); }
+.pa-pgo { background: var(--tt-red); }
+.pa-pgo:disabled { opacity: .45; }
+.pa-th { position: relative; }
+.pa-ord:empty { display: none; }
+.pa-ord { position: absolute; right: 6px; top: 6px; width: 30px; height: 30px; border-radius: 50%; background: #FFD23F; color: #1c2642; font: 800 17px/30px var(--font-ui); text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+.picking .pa-th.picked { border-color: #FFD23F; }
+.picking .pa-th:not(.picked) img { opacity: .75; }
+
+/* 🖼️ 네컷 만들기 창 (src/ui/fourcutMaker.js) — 왼쪽 미리 보기(크게) · 오른쪽 고르기 */
+.photo-fourcut { position: fixed; inset: 0; z-index: 46; display: flex; flex-direction: column; padding: 14px 18px; gap: 10px; background: #0e1426; color: #fff; font-family: var(--font-ui); }
+.photo-fourcut.hidden { display: none; }
+.fc-card { display: contents; }
+.fc-head { display: flex; align-items: center; justify-content: space-between; }
+.fc-head b { display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 700; }
+.fc-head b .ic { width: 22px; height: 22px; }
+.fc-close { width: 42px; height: 42px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--glass); border: 1.5px solid var(--glass-line); color: #fff; box-shadow: none; }
+.fc-close .ic { width: 20px; height: 20px; }
+.fc-body { flex: 1; min-height: 0; display: flex; gap: 18px; }
+.fc-stage { flex: 1; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.fc-cv { display: block; max-width: 100%; max-height: 100%; border-radius: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.45); touch-action: none; cursor: grab; }
+.fc-cv:active { cursor: grabbing; }
+.fc-side { width: 330px; flex: none; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; padding: 16px; border-radius: 20px; background: rgba(28,38,66,.9); border: 1.5px solid var(--glass-line); }
+.fc-lbl { margin: 4px 0 0; font-size: 14px; font-weight: 700; color: rgba(255,255,255,.75); }
+.fc-layouts, .fc-frames { display: grid; gap: 8px; }
+.fc-layouts { grid-template-columns: 1fr 1fr; }
+.fc-frames { grid-template-columns: repeat(3, 1fr); }
+.fc-layouts button, .fc-frames button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px; border-radius: 12px; background: var(--glass); border: 2px solid transparent; color: #fff; font-size: 13px; font-weight: 600; box-shadow: none; }
+.fc-layouts button.on, .fc-frames button.on { border-color: #FFD23F; background: rgba(255,210,63,.14); }
+/* 배치 그림: 칸 4개 */
+.fc-layouts i { display: grid; gap: 2px; padding: 3px; background: #fff; border-radius: 3px; }
+.fc-layouts i s { background: #5b6b93; border-radius: 1px; }
+.fc-lay-strip { grid-template-columns: 16px; grid-auto-rows: 11px; padding-bottom: 8px !important; }
+.fc-lay-grid { grid-template-columns: repeat(2, 20px); grid-auto-rows: 15px; padding-bottom: 8px !important; }
+/* 프레임 견본 */
+.fc-frames i { width: 40px; height: 52px; border-radius: 6px; display: flex; align-items: flex-end; justify-content: center; box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
+.fc-frames i b { font: 18px/1.4 'Jua', var(--font-ui); }
+.fc-hint { margin: 0; font-size: 13px; line-height: 1.45; color: rgba(255,255,255,.75); }
+.fc-crop { display: flex; align-items: center; gap: 6px; }
+.fc-crop.off { opacity: .4; pointer-events: none; }
+.fc-crop input { flex: 1; min-width: 0; accent-color: #FFD23F; }
+.fc-crop button { height: 36px; min-width: 36px; padding: 0 10px; border-radius: 10px; background: var(--glass); border: 1.5px solid var(--glass-line); color: #fff; font-size: 15px; font-weight: 700; box-shadow: none; }
+.fc-btns { display: flex; gap: 10px; margin-top: auto; padding-top: 8px; }
+.fc-btns button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; height: 50px; border-radius: 14px; font-size: 16px; font-weight: 700; color: #fff; box-shadow: none; }
+.fc-btns .ic { width: 19px; height: 19px; }
+.fc-save { background: var(--tt-red); } .fc-copy { background: var(--tt-blue); }
+/* 휴대폰·세로 화면: 위 미리 보기 · 아래 고르기 */
+@media (max-width: 760px), (orientation: portrait) {
+  .photo-fourcut { padding: 10px; }
+  .fc-body { flex-direction: column; gap: 10px; }
+  .fc-stage { flex: 1 1 45%; }
+  .fc-side { width: auto; flex: 0 1 auto; max-height: 52%; padding: 12px; }
+  .fc-frames { grid-template-columns: repeat(6, 1fr); }
+  .fc-frames button { font-size: 11px; padding: 6px 2px; }
+  .fc-frames i { width: 30px; height: 40px; }
+  .pa-pick { flex-wrap: wrap; }
+  .pa-pick span { flex-basis: 100%; }
+  .pa-4cut { padding: 0 12px; font-size: 14px; }
+}

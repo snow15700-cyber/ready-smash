@@ -627,6 +627,148 @@ export const EMOTES = {
         P.line.geometry.setFromPoints([tip, end]);
       }
     } },
+
+  /* ═════════════ 🎄 크리스마스 한정 감정표현 3종 ═════════════ */
+  // 26 선물 내밀기 (일반): 두 손으로 빨간 선물 상자를 앞으로 쏙 내밀며 살짝 인사
+  xmas_gift: { hands: ['open', 'open'],
+    build: (c) => {
+      const box = new THREE.Group();
+      const red = new THREE.MeshLambertMaterial({ color: '#d62828', flatShading: true });
+      const grn = new THREE.MeshLambertMaterial({ color: '#2b7d42', flatShading: true });
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.2, 0.22), red); b.castShadow = true; box.add(b);
+      box.add(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.21, 0.23), grn));
+      box.add(new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.21, 0.05), grn));
+      for (const s of [-1, 1]) {
+        const lp = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.015, 6, 10), grn);
+        lp.position.set(s * 0.045, 0.13, 0); lp.rotation.z = -s * 0.4; box.add(lp);
+      }
+      box.userData.onBody = true;
+      c.body.add(box);
+      return { box };
+    },
+    pose(c, k, t) {
+      const bob = Math.sin(t * 3.5) * 0.015;
+      tilt(c.body, -0.14 * k, 0);
+      c.L.to(V(-0.14, 0.84 + bob, -0.34), [0.3, 0.2, 0.2]);
+      c.R.to(V(0.14, 0.84 + bob, -0.34), [0.3, -0.2, -0.2]);
+      c.look(0, 0, -0.06 * k);
+      const { box } = c.p;
+      box.visible = k > 0.05;
+      box.position.set(0, 0.86 + bob, -0.35);
+      box.scale.setScalar(Math.max(0.001, easeOutBack(clamp01(k))));
+      box.rotation.y = Math.sin(t * 2.4) * 0.14;
+    } },
+
+  // 27 눈사람 만들기 (고급): 앞에서 눈을 뭉쳐 미니 눈사람을 2단으로 짠! 완성
+  xmas_snowman: { len: 3, hands: ['open', 'open'], sfx: [[0.4, 'whirl'], [1.7, 'tada']],
+    build: (c) => {
+      const snow = new THREE.MeshLambertMaterial({ color: '#f4f8ff', flatShading: true });
+      const coal = new THREE.MeshLambertMaterial({ color: '#222428', flatShading: true });
+      const red = new THREE.MeshLambertMaterial({ color: '#d62828', flatShading: true });
+      const bot = c.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 1), snow));
+      bot.position.set(0, 0.2, -0.58); bot.castShadow = true;
+      const head = c.add(new THREE.Group());
+      head.position.set(0, 0.5, -0.58);
+      const hb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.15, 1), snow); hb.castShadow = true; head.add(hb);
+      for (const s of [-1, 1]) {
+        const e = new THREE.Mesh(new THREE.IcosahedronGeometry(0.02, 0), coal);
+        e.position.set(s * 0.05, 0.03, 0.13); head.add(e);
+      }
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.08, 6), new THREE.MeshLambertMaterial({ color: '#f28c28', flatShading: true }));
+      nose.rotation.x = Math.PI / 2; nose.position.set(0, 0, 0.17); head.add(nose);
+      const sc = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.028, 6, 12), red);
+      sc.rotation.x = Math.PI / 2; sc.position.y = -0.12; head.add(sc);
+      return { bot, head };
+    },
+    fx: [
+      [0.7, (c) => c.emit([0, 0.25, -0.58], { tex: 'puff', n: 6, color: '#f2f9ff', size: 0.08, grow: 1.6, life: 0.55, speed: 0.4, up: 0.35, alpha: 0.6 })],
+      [1.7, (c) => {
+        c.emit([0, 0.55, -0.58], { tex: 'star4', n: 12, color: ['#ffffff', '#9be2ff', '#ffd859'], size: 0.07, life: 0.85, speed: 1.2, up: 0.6, g: 1.4, add: true, spin: 5 });
+        c.emit([0, 0.4, -0.58], { tex: 'dot', n: 12, color: '#ffffff', size: 0.025, life: 0.9, speed: 0.8, up: 0.9, g: 2.2, wob: 0.25 });
+      }],
+    ],
+    pose(c, k, t) {
+      const a = c.a, P = c.p;
+      const roll = 1 - ramp(a, 1.55, 0.2);
+      const show = ramp(a, 1.6, 0.25);
+      const s1 = easeOutBack(clamp01((a - 0.25) / 0.65));
+      const s2 = easeOutBack(clamp01((a - 1.05) / 0.55));
+      P.bot.visible = a > 0.25 && k > 0.02; P.bot.scale.setScalar(Math.max(0.001, s1 * k));
+      P.head.visible = a > 1.05 && k > 0.02; P.head.scale.setScalar(Math.max(0.001, s2 * k));
+      P.head.rotation.y = Math.sin(t * 3) * 0.2 * show;
+      tilt(c.body, (-0.28 * roll + 0.06 * show) * k, Math.sin(t * 8) * 0.06 * roll * k);
+      c.lift(Math.abs(Math.sin(t * 7)) * 0.1 * show * k);
+      const pat = Math.sin(t * 14) * 0.04 * roll;
+      c.L.to(V(-0.2 - 0.12 * show, 0.62 + pat + 0.72 * show, -0.34 + 0.2 * show), [0, 0, 0.5 * show]);
+      c.R.to(V(0.2 + 0.12 * show, 0.62 - pat + 0.72 * show, -0.34 + 0.2 * show), [0, 0, -0.5 * show]);
+      c.look(0, 0, (-0.22 * roll + 0.15 * show) * k);
+    } },
+
+  // 28 산타 선물 뿌리기 (전설): 빨간 선물 보따리에서 알록달록 선물 6개가 사방으로 팡팡 + MERRY X-MAS!
+  xmas_santa: { len: 3.2, hands: ['open', 'open'], sfx: [[0.2, 'fanfare'], [0.7, 'launch'], [1.1, 'firework'], [1.6, 'firework']],
+    build: (c) => {
+      const sack = c.add(new THREE.Group());
+      sack.position.set(-0.46, 0.34, 0.1);
+      const red = new THREE.MeshLambertMaterial({ color: '#c8232c', flatShading: true });
+      const gold = new THREE.MeshLambertMaterial({ color: '#f2c037', flatShading: true });
+      const body = new THREE.Mesh(new THREE.IcosahedronGeometry(0.32, 1), red);
+      body.scale.set(1, 1.15, 1); body.castShadow = true; sack.add(body);
+      const neck = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.03, 6, 10), gold);
+      neck.rotation.x = Math.PI / 2; neck.position.y = 0.28; sack.add(neck);
+      const top = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.2, 7), red);
+      top.rotation.x = Math.PI; top.position.y = 0.38; sack.add(top);
+
+      // 사방으로 튀어나가는 미니 선물 상자 6개
+      const cols = ['#e03131', '#2b8a3e', '#3898e8', '#f59f00', '#ae3ec9', '#ff6b81'];
+      const gifts = cols.map((col, i) => {
+        const g = c.add(new THREE.Group());
+        const m = new THREE.MeshLambertMaterial({ color: col, flatShading: true });
+        const rib = new THREE.MeshLambertMaterial({ color: '#fff4d2', flatShading: true });
+        g.add(new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), m));
+        g.add(new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.16, 0.16), rib));
+        g.add(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.035), rib));
+        g.visible = false;
+        const ang = (i / 6) * Math.PI * 2 + 0.3;
+        return { g, ang, delay: 0.45 + i * 0.22 };
+      });
+      const banner = c.add(goldText('MERRY X-MAS!', 1.85));
+      banner.position.set(0, 2.05, 0);
+      return { sack, gifts, banner };
+    },
+    fx: [
+      [0.7, (c) => c.emit([0, 1.35, -0.1], { tex: 'star5', n: 18, color: ['#ff4d4d', '#38b058', '#ffd859', '#ffffff'], size: 0.075, life: 1.0, speed: 1.7, up: 1.4, g: 2.6, add: true, spin: 7 })],
+      [1.3, (c) => c.emit([0, 1.85, 0], { tex: 'dot', n: 28, color: ['#ffffff', '#d8f4ff'], size: 0.035, life: 1.4, speed: 1.2, up: 0.8, g: 1.0, wob: 0.35, spread: 0.8 })],
+      [1.7, (c) => c.confetti(2.5, 0.1)],
+    ],
+    pose(c, k, t) {
+      const a = c.a, P = c.p;
+      P.sack.visible = k > 0.02;
+      P.sack.scale.setScalar(Math.max(0.001, easeOutBack(clamp01(k * 1.4))));
+      P.sack.rotation.z = Math.sin(t * 6) * 0.08;
+
+      const hop = Math.abs(Math.sin(t * 7.5));
+      tilt(c.body, 0.06 * k, Math.sin(t * 6) * 0.12 * k);
+      c.lift(hop * 0.16 * k);
+      const toss = Math.sin(t * 9);
+      c.L.to(V(-0.34, 1.15 + toss * 0.16, -0.12), [0, 0, 0.55 + toss * 0.3]);
+      c.R.to(V(0.34, 1.25 - toss * 0.16, -0.14), [0, 0, -0.55 + toss * 0.3]);
+      c.look(Math.sin(t * 3) * 0.15 * k, 0, 0.14 * k);
+
+      for (const it of P.gifts) {
+        const u = clamp01((a - it.delay) / 1.15);
+        it.g.visible = u > 0 && u < 1 && k > 0.05;
+        if (it.g.visible) {
+          const dist = 0.25 + u * 1.15;
+          it.g.position.set(Math.cos(it.ang) * dist, 1.05 + Math.sin(u * Math.PI) * 1.15 - u * 0.55, Math.sin(it.ang) * dist);
+          it.g.rotation.set(t * 4 + it.ang, t * 5, it.ang);
+          it.g.scale.setScalar(Math.sin(u * Math.PI) * 1.15 * k);
+        }
+      }
+      const bk = ramp(a, 0.8, 0.35);
+      P.banner.visible = bk > 0.02 && k > 0.02;
+      P.banner.material.opacity = bk * k;
+      P.banner.position.y = 2.0 + Math.sin(t * 3) * 0.06;
+    } },
 };
 // 이름·번호·이모지·등급은 아이템 목록(items.js EMOTE_LIST) 한 곳에서
 for (const e of EMOTE_LIST) Object.assign(EMOTES[e.key], { no: e.no, name: e.name, emo: e.emo, grade: e.grade });
@@ -696,7 +838,7 @@ export function playEmote(char, id, { handScale = 1, run = 2 } = {}) { // run = 
     },
     confetti(y = 2.6, z = 0.2) { c.emit([0, y, z], { tex: 'pix', n: 36, color: RAINBOW, size: 0.045, life: 2.4, speed: 0.7, up: 0.4, g: 1.1, drag: 2.4, wob: 0.5, spin: 9, spread: 1.0 }); },
     L: mk(def.hands[0], -1, L0), R: mk(def.hands[1], 1, R0),
-    look(ry, rz, rx = 0) { for (const o of [char.faceAt, char.hatAt]) if (o) o.rotation.set(rx, ry, rz); }, // rx + = 위를 봄
+    look(ry, rz, rx = 0) { for (const o of [char.faceAt, char.hatAt, char.accAt]) if (o) o.rotation.set(rx, ry, rz); }, // rx + = 위를 봄
     lift(y) { body.position.y += y; }, // 몸 통째로 위아래 (tilt 다음에)
     at(x, y, z) { body.updateMatrix(); return V(x, y, z).applyMatrix4(inv.copy(body.matrix).invert()); }, // 발밑(캐릭터) 기준 자리 → 몸 기준 (몸이 기울어도 바닥을 짚게)
     spin(pos, ang) { // 탁구채를 세워 앞을 보게 하고 가운데(손잡이 끝 ~ 판 끝의 가운데)가 pos에 오게 해서 바람개비처럼 ang만큼 빙글 (사용자 12/3: 세워서)

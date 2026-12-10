@@ -38,6 +38,11 @@ export const BALLS = [
   { id: 'asteroid', name: '소행성', grade: 'legend', sound: 'rock' },
   { id: 'dragon', name: '드래곤 알', grade: 'legend', sound: 'dragon', hatch: 'dragon' },
   { id: 'sun', name: '미니 태양', grade: 'legend', sound: 'sun' },
+  // 🎄 크리스마스 한정 4종 (docs/dev/ref/xmas/05_balls.png)
+  { id: 'xmas_ballcandy', name: '크리스마스 사탕', grade: 'common', pool: 'xmas' },
+  { id: 'xmas_bauble', name: '트리 방울', grade: 'rare', sound: 'eggshell', pool: 'xmas' },
+  { id: 'xmas_deernose', name: '루돌프 코 공', grade: 'rare', sound: 'rubber', pool: 'xmas' },
+  { id: 'xmas_snow', name: '눈 뭉치', grade: 'legend', sound: 'snow', pool: 'xmas' },
 ];
 export const BALL = Object.fromEntries(BALLS.map((b) => [b.id, b]));
 
@@ -681,6 +686,107 @@ const LEGEND = {
 const BUILD = { ...COMMON, ...RARE, ...LEGEND };
 
 // 모델 만들기. 모르는 id나 기본('white')은 지금의 흰 공
+// 🎄 05-03 크리스마스 사탕 (일반): 빨강·초록·흰 회오리 구 + 양옆 반투명 포장지 꼬리
+BUILD.xmas_ballcandy = () => {
+  const b = base('spin');
+  const tex = sphereTex((c, w, h) => {
+    c.fillStyle = '#f8f9fa'; c.fillRect(0, 0, w, h);
+    const cols = ['#d92626', '#2e8540'];
+    for (let i = -8; i < 16; i++) {
+      c.fillStyle = cols[((i % 2) + 2) % 2];
+      c.beginPath();
+      const x = i * (w / 6);
+      c.moveTo(x, 0); c.lineTo(x + w / 16, 0); c.lineTo(x + w / 16 + h * 0.85, h); c.lineTo(x + h * 0.85, h);
+      c.closePath(); c.fill();
+    }
+  }, 512, 256);
+  mesh(new THREE.SphereGeometry(1, 20, 14), phong('#ffffff', 75, { map: tex }), b.spin);
+  const wrapM = new THREE.MeshPhongMaterial({ color: '#eef7ff', shininess: 110, transparent: true, opacity: 0.62, side: THREE.DoubleSide, flatShading: true });
+  for (const s of [-1, 1]) {
+    const tail = mesh(new THREE.ConeGeometry(0.55, 0.72, 6, 1, true), wrapM, b.spin, s * 1.28, 0, 0);
+    tail.rotation.z = s * (Math.PI / 2);
+  }
+  return b;
+};
+
+// 🎄 05-01 트리 방울 (고급): 빨강·초록·금색 다이아 오너먼트 + 꼭대기 금색 고리
+BUILD.xmas_bauble = () => {
+  const b = base('upright');
+  const tex = sphereTex((c, w, h) => {
+    c.fillStyle = '#cf2428'; c.fillRect(0, 0, w, h);
+    // 위·아래 초록+금색 띠
+    for (const y of [h * 0.25, h * 0.75]) {
+      c.fillStyle = '#2b7a3f'; c.fillRect(0, y - 22, w, 44);
+      c.fillStyle = '#f2c037'; c.fillRect(0, y - 26, w, 7); c.fillRect(0, y + 19, w, 7);
+    }
+    // 중앙 초록 다이아 + 금색 작은 다이아
+    const n = 8, step = w / n;
+    for (let i = 0; i < n; i++) {
+      const cx = i * step + step * 0.5, cy = h * 0.5;
+      c.fillStyle = '#2b7a3f';
+      c.beginPath(); c.moveTo(cx, cy - 52); c.lineTo(cx + 38, cy); c.lineTo(cx, cy + 52); c.lineTo(cx - 38, cy); c.closePath(); c.fill();
+      c.fillStyle = '#f2c037';
+      const gx = i * step;
+      c.beginPath(); c.moveTo(gx, cy - 16); c.lineTo(gx + 12, cy); c.lineTo(gx, cy + 16); c.lineTo(gx - 12, cy); c.closePath(); c.fill();
+    }
+  }, 512, 256);
+  mesh(new THREE.SphereGeometry(1, 20, 14), phong('#ffffff', 95, { map: tex }), b.spin);
+  const gold = phong('#f2c037', 120, { emissive: '#5a3e00', emissiveIntensity: 0.2, flatShading: true });
+  mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.28, 8), gold, b.spin, 0, 1.06, 0);
+  mesh(new THREE.TorusGeometry(0.18, 0.055, 6, 12), gold, b.spin, 0, 1.32, 0);
+  return b;
+};
+
+// 🎄 05-04 루돌프 코 공 (고급): 반짝 빨간 공 + 갈색 사슴 뿔·귀 한 쌍
+BUILD.xmas_deernose = () => {
+  const b = base('upright');
+  mesh(new THREE.IcosahedronGeometry(1, 2), phong('#e02828', 95, { emissive: '#4d0a0a', emissiveIntensity: 0.25, flatShading: true }), b.spin);
+  const horn = lam('#7a4b29', { flatShading: true });
+  const earIn = lam('#e2ba94', { flatShading: true });
+  for (const s of [-1, 1]) {
+    const ag = new THREE.Group();
+    ag.position.set(s * 0.52, 0.78, 0);
+    ag.rotation.z = -s * 0.42;
+    b.spin.add(ag);
+    mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.85, 6), horn, ag, 0, 0.38, 0);
+    const br = mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.45, 5), horn, ag, -s * 0.16, 0.46, 0);
+    br.rotation.z = s * 0.75;
+    const ear = mesh(new THREE.ConeGeometry(0.22, 0.55, 5), horn, b.spin, s * 0.86, 0.56, 0);
+    ear.rotation.z = -s * 1.15; ear.scale.set(1, 1, 0.45);
+    const ei = mesh(new THREE.ConeGeometry(0.12, 0.36, 5), earIn, b.spin, s * 0.86, 0.56, 0.06);
+    ei.rotation.z = -s * 1.15; ei.scale.set(1, 1, 0.35);
+  }
+  return b;
+};
+
+// 🎄 05-02 눈 뭉치 (전설): 다면체 뽀송 눈덩이 + 튈 때마다 눈가루 + 스매시 눈보라 꼬리
+BUILD.xmas_snow = () => {
+  const b = base('spin');
+  const geo = new THREE.IcosahedronGeometry(1, 2);
+  const p = geo.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const n = 1 + 0.06 * Math.sin(v.x * 7 + 1.1) * Math.cos(v.y * 6 - 0.5) * Math.sin(v.z * 8 + 0.3);
+    p.setXYZ(i, v.x * n, v.y * n, v.z * n);
+  }
+  geo.computeVertexNormals();
+  mesh(geo, lam('#f4f9ff', { emissive: '#89c4f4', emissiveIntensity: 0.22, flatShading: true }), b.spin);
+  const halo = spr('glow', '#bfe8ff', 0.095, b.root);
+  b.root.userData.tick = (t, dt, s) => {
+    b.move(dt, s);
+    halo.visible = true;
+    halo.material.opacity = (s.smash ? 0.55 : 0.24) + Math.sin(t * 5) * 0.06;
+  };
+  b.root.userData.fx = {
+    bounce(emit, { smash }) {
+      emit({ tex: 'dot', n: smash ? 14 : 7, color: ['#ffffff', '#d8f3ff'], size: 0.018, life: 0.65, speed: smash ? 1.5 : 0.9, up: 1.0, g: 3.5, wob: 0.2 });
+      emit({ tex: 'puff', n: smash ? 4 : 2, color: '#f2f9ff', size: 0.055, grow: 1.8, life: 0.55, speed: 0.3, up: 0.35, g: -0.1, alpha: 0.55 });
+    },
+    trail: { tex: 'star4', color: ['#ffffff', '#bfe8ff'], size: 0.042, life: 0.32, rate: 45 },
+  };
+  return b;
+};
+
 export function makeBall(id) {
   const f = BUILD[id];
   let b;

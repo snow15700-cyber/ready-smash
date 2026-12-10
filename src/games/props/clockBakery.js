@@ -14,6 +14,9 @@ import { applyLook } from '../../items.js';
 import { AI_LOOK, AI_NAME } from '../../match.js';
 import { makeCharacter } from '../../scene.js';
 import { plazaApi, registerAddon } from '../../ui/plazaAddons.js';
+import { world } from '../../ui/state.js';
+import { SEASON_XMAS } from '../../xmas/flag.js';
+import { playCarolChime } from '../../xmas/carol.js';
 import { giveFood, holding } from './plazaProps.js';
 
 // ── 🕰️ 시계탑 종 ──
@@ -40,7 +43,13 @@ function bellFrame(p) {
   if (idx >= ring.done && idx < ring.n) {
     ring.done = idx + 1;
     const dist = Math.hypot(p[0] - C.x, p[1] - C.z);
-    playBell(Math.max(0.25, Math.min(1, 14 / (dist + 8))));
+    const vol = Math.max(0.25, Math.min(1, 14 / (dist + 8)));
+    if (SEASON_XMAS && idx === 0) {
+      playCarolChime(vol);
+      world.plaza?.xmasTree?.burstFirework?.(5.0);
+    } else {
+      playBell(SEASON_XMAS ? vol * 0.65 : vol);
+    }
   }
   return e >= 0 && e < ring.n * BELL.gap + BELL.tail;
 }

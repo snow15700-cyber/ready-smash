@@ -320,6 +320,8 @@ export function createPlazaView(world, handlers) {
     cam.onPov?.(cam.fp);
   }
   let last = 0, markerT = -9, fov0 = 0;
+  // 📸 사진 후면(1인칭) 망원 줌 (docs/dev/xmas.md 7-3a): zoomHook이 있으면 휠·두 손가락이 시점 바꾸기 대신 그걸 부름(배율 곱하기), zoomK = 화각 배율
+  let zoomHook = null, zoomK = 1;
 
   function make(me) {
     const c = makeCharacter('#e0333c');
@@ -555,6 +557,7 @@ export function createPlazaView(world, handlers) {
       const [a, b] = [...ptrs.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
       const ratio = d / pinchDist0;
+      if (zoomHook) { zoomHook(ratio); pinchDist0 = d; return; }
       if (!cam.fp && pinch0 <= CAM.minDist + 0.8 && ratio > 1.22) { setFirstPerson(true); pinchDist0 = d; return; }
       if (cam.fp && ratio < 0.82) { setFirstPerson(false, CAM.fpRestoreDist); pinch0 = cam.dist; pinchDist0 = d; return; }
       if (!cam.fp) cam.dist = clampN(pinch0 * (pinchDist0 / d), CAM.minDist, CAM.maxDist);
@@ -563,9 +566,9 @@ export function createPlazaView(world, handlers) {
     // 돌리기: 마우스는 오른쪽 버튼, 손가락은 한 손가락 끌기 (1인칭은 위쪽 하늘까지 올려다보기 가능)
     if ((p.btn === 2 || p.touch) && p.moved) {
       const fp = cam.fpK > 0.5;
-      cam.yaw += dx * (fp ? 0.0045 : 0.006);
+      cam.yaw += dx * (fp ? 0.0045 : 0.006) / zoomK; // 당겨 볼수록 천천히 돌아감
       const minP = fp ? CAM.fpMinPitch : CAM.minPitch, maxP = fp ? CAM.fpMaxPitch : CAM.maxPitch;
-      cam.pitch = cam.shownPitch = clampN((cam.shownPitch ?? cam.pitch) + dy * (fp ? 0.0038 : 0.004), minP, maxP);
+      cam.pitch = cam.shownPitch = clampN((cam.shownPitch ?? cam.pitch) + dy * (fp ? 0.0038 : 0.004) / zoomK, minP, maxP);
       cam.manual = true;
     }
   });
@@ -589,6 +592,7 @@ export function createPlazaView(world, handlers) {
   canvas.addEventListener('wheel', (e) => {
     if (!active()) return;
     e.preventDefault();
+    if (zoomHook) { zoomHook(Math.exp(-e.deltaY * 0.0015)); return; }
     if (cam.fp) {
       if (e.deltaY > 0) setFirstPerson(false, CAM.fpRestoreDist); // 1인칭에서 축소 → 3인칭 복귀
       return;
@@ -707,6 +711,9 @@ export function createPlazaView(world, handlers) {
     setInput(on) { inputOn = on; if (!on) { ptrs.clear(); canvas.style.cursor = ''; } },
     // 카메라 날아가기: f = { pos: [x, y, z], look: [x, y, z] } (광장 좌표) | null(3인칭으로 돌아오기)
     // instant: 날아가지 않고 바로 그 자리 (광장이 막 보이기 시작했을 때 — 예: 첫 화면 로그인)
+    // 📸 망원 줌: fn(배율) | null, k = 지금 배율(1 = 그대로)
+    setZoomHook(fn) { zoomHook = fn; },
+    setZoom(k) { zoomK = Math.max(1, k || 1); },
     setFocus(f, instant = false) {
       if (!f) { focus.want = null; return; }
       focus.rate = f.rate || 5; // 목표가 바뀔 때 따라가는 빠르기
@@ -906,7 +913,8 @@ export function createPlazaView(world, handlers) {
       toWorld(world.camera.position);
       // 세로로 긴 화면(휴대폰)은 가게 3개가 다 들어오게, 1인칭은 바닥·풍경이 시원하게 보이도록 화각을 살짝 넓힌다
       const baseFov = Math.min(80, Math.max(55, (2 * Math.atan(Math.tan(0.4) / world.camera.aspect) * 180) / Math.PI));
-      const fov = baseFov + (Math.max(baseFov, CAM.fpFov) - baseFov) * fpE * (1 - fk);
+      let fov = baseFov + (Math.max(baseFov, CAM.fpFov) - baseFov) * fpE * (1 - fk);
+      if (zoomK > 1.001) fov = (2 * Math.atan(Math.tan((fov * Math.PI) / 360) / zoomK) * 180) / Math.PI; // 📸 망원 줌
       if (Math.abs(world.camera.fov - fov) > 0.01) { world.camera.fov = fov; world.camera.updateProjectionMatrix(); }
       world.camera.lookAt(lastLook.copy(toWorld(tmpV.copy(cam.look).lerp(focus.cur.look, fk))));
       if (blend.t < 1) {

@@ -145,7 +145,8 @@ function update(realDt) {
         document.getElementById('controls').classList.add('hidden');
         player.slowTimer = 0; player.timeScale = 1.0; setGrayscale(false);
         player.invincibleTimer = 0; player.meshGroup.visible = true;
-        player.isJumping = false; player.meshGroup.position.y = 0;
+        player.isJumping = false; player.isGliding = false; player.glideLeft = 0;
+        player.meshGroup.position.y = 0; player.meshGroup.rotation.x = 0;
         updateScreenFx();
 
         // 테마에 맞는 목적지 생성
@@ -193,14 +194,29 @@ function update(realDt) {
     player.meshGroup.position.x = THREE.MathUtils.lerp(player.meshGroup.position.x, player.targetX, moveT);
     player.meshGroup.rotation.z = (player.meshGroup.position.x - player.targetX) * 0.1;
 
-    // 점프 처리
+    // 점프 및 🛷 루돌프 눈썰매 공중 활강 처리
     if (player.isJumping) {
-        player.jumpTimer -= realDt;
-        player.meshGroup.position.y = Math.sin((1 - player.jumpTimer) * Math.PI) * 4;
+        const canGlide = player.ability === 'GLIDE_BONUS' && jumpHeld && player.jumpTimer <= 0.5 && player.glideLeft > 0;
+        if (canGlide) {
+            player.isGliding = true;
+            player.glideLeft = Math.max(0, player.glideLeft - realDt);
+            player.jumpTimer -= realDt * GLIDE_GRAVITY;
+        } else {
+            player.isGliding = false;
+            player.jumpTimer -= realDt;
+        }
+        player.meshGroup.position.y = Math.sin(Math.max(0, 1 - player.jumpTimer) * Math.PI) * 4;
+        if (player.ability === 'GLIDE_BONUS') {
+            const targetPitch = player.isGliding ? 0.08 : (player.jumpTimer > 0.5 ? 0.14 : -0.06);
+            player.meshGroup.rotation.x = THREE.MathUtils.lerp(player.meshGroup.rotation.x, targetPitch, Math.min(1, realDt * 10));
+        }
         if (player.jumpTimer <= 0) {
-            player.isJumping = false; player.meshGroup.position.y = 0;
+            player.isJumping = false; player.isGliding = false; player.glideLeft = 0;
+            player.meshGroup.position.y = 0; player.meshGroup.rotation.x = 0;
             updateScreenFx();
         }
+    } else if (player.meshGroup.rotation.x) {
+        player.meshGroup.rotation.x = THREE.MathUtils.lerp(player.meshGroup.rotation.x, 0, Math.min(1, realDt * 12));
     }
 
     // [수정3] 쉴드 발동 후 무적 (점프와 별개, 차량 깜빡임)

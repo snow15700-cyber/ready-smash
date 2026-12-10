@@ -9,7 +9,7 @@ import { snap } from './items.js';
 
 // 고급·전설: 동작 시작부터 몇 초째 모습을 찍을지 (가장 그 동작다운 순간)
 const AT = { muscle: 0.9, dance: 0.6, clap: 1.05, spinPaddle: 1.4, shoulder: 0.45, doze: 0.75, twirl: 1.7, slump: 1.6,
-  siu: 2.5, trophy: 1.7, stage: 1.5, t1: 1.6, charge: 1.7, mvp: 2.0, disco: 1.1, angler: 2.4 };
+  siu: 2.5, trophy: 1.7, stage: 1.5, t1: 1.6, charge: 1.7, mvp: 2.0, disco: 1.1, angler: 2.4, xmas_snowman: 2.0, xmas_santa: 1.35 };
 // 얼굴: 기본은 웃는 눈, 동작에 어울리는 것만 따로
 const FACE = { doze: 'sleepy', slump: 'teary', siu: 'glare', charge: 'glare', heart: 'heart', backThumb: 'wink', gyaru: 'wink', t1: 'dots' };
 const FIT = 1.12; // 테두리 여백 (1 = 꽉 차게)

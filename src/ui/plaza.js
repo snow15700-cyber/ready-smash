@@ -19,6 +19,7 @@ import { breakLines } from '../breaks.js';
 import { boardsFrame } from './plazaBoards.js';
 import { gachaFocus, gachaFrame, gachaIntro } from './plazaGacha.js';
 import { windowFrame, winFresh } from './plazaWinCam.js';
+import { photoFocus } from './photoCam.js'; // 📸 셀카 카메라 (docs/dev/xmas.md 7-2)
 import { CALL_GAP, KIM_WAIT, callKim, initCall, kimBye, kimCan, kimCheck, needText, onCall, onInvite, onPerson, renderWho, sendCall, sendInvite, syncKimRuns } from './plazaCall.js';
 import { ic } from '../icons.js';
 import { joinPlaza, makeCode } from '../net.js';
@@ -754,7 +755,7 @@ export function plazaFrame(now) {
     else if (pz.pending) { const f = pz.pending; pz.pending = null; f(); }
   }
   renderTables();
-  windowFrame(p, { view, pz, myFig, myLook, busy: addonBusy(), gacha: gachaFocus(performance.now() / 1000) });
+  windowFrame(p, { view, pz, myFig, myLook, busy: addonBusy(), gacha: gachaFocus(performance.now() / 1000), photo: photoFocus() });
   // 😀 옷장에서 고른 감정표현을 내 캐릭터가 해 봄 (내 화면에서만, 고를 때마다 처음부터)
   const emo = (curScreen === 'dress' && preview?.emote) || null, ek = emo ? `${emo.id}@${emo.at}` : '';
   if (ek !== pz.emoKey) { pz.emoKey = ek; view.emote(myId, emo?.id || null, { sound: true }); }

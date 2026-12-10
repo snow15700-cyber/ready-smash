@@ -5,4 +5,4 @@
 --  · ⚠️ main(진짜 사이트)에 감정표현 화면이 들어간 뒤에 실행: 먼저 실행하면 옛 화면에서 '이름 없는 아이템'이 뽑힘
 --  · 다시 빼려면: update public.pingpong_items set on_sale = false where cat = 'emote';
 
-update public.pingpong_items set on_sale = true where cat = 'emote' and not on_sale;
+update public.pingpong_items set on_sale = true where cat = 'emote' and pool <> 'xmas' and not on_sale; -- 🎄 연말 감정표현(81)은 오픈 날 따로

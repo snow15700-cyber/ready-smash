@@ -48,6 +48,13 @@ import { commuteDebug } from './games/commute/plazaCommute.js'; // 🚗 주차�
 import { bfBoatDebug } from './games/bigfish/plazaBoat.js'; // 🐋 대어잡이 배 — 광장 선착장 (bigfish.md 8-7)
 import { bfCrewDebug } from './games/bigfish/plazaCrew.js'; // 🐋 배에 타기 → 출항 → 덮개로 대어잡이 (bigfish.md 8-7 ②)
 import { xmasWishDebug } from './xmas/wishes.js'; // 🎄 연말 중앙 트리 소원 달기/보기 (docs/dev/xmas.md 2단계)
+import { xmasSnowDebug } from './xmas/snowball.js'; // ❄️ 연말 광장 눈싸움 (docs/dev/xmas.md 3단계)
+import { xmasAdventDebug } from './xmas/advent.js'; // 🎁 트리 아래 매일 선물 상자(출석) (docs/dev/xmas.md 6단계)
+import { photoAfterRender, photoDebug } from './ui/photoCam.js'; // 📸 사진 찍기 (docs/dev/xmas.md 7단계, 영구)
+import { albumDebug } from './ui/photoAlbum.js'; // 📁 앨범
+import { photoPhoneDebug } from './ui/photoPhone.js'; // 📱 찍는 동안 폰 들기 (7-4)
+import { fourCutDebug } from './ui/fourcutMaker.js'; // 🖼️ 네컷 만들기 (7-3b)
+import { xmasCarolDebug } from './xmas/carol.js'; // 🎵 트리 주변 캐럴 오르골 + 정각 캐럴 (docs/dev/xmas.md 3단계)
 import { aiWaveCam, bubbleArena, bubbleLook, bubbleSeated, warmWave } from './ui/plazaBubble.js';
 
 const lobbyDemo = createLobbyDemo();
@@ -145,7 +152,8 @@ let shadowT = -9, entryPlazaHooked = false;
 function loop() {
   // 뽑기 연출 화면(src/gachaShow.js)이 화면을 다 덮는 동안에는 뒤의 3D 장면을 쉬게 한다 (느린 PC)
   // 화면을 다 덮는 덮개(🚗 09시 게임 iframe, src/games/commute/plazaCommute.js)가 있는 동안도 같이 쉼 — 광장 채널 메시지는 그대로 오가고, 덮개를 걷으면 그 자리
-  if (!game && !match && (document.body.classList.contains('gacha-on') || document.body.classList.contains('cover-on'))) { requestAnimationFrame(loop); return; }
+  // 📁 사진 앨범·네컷 창(src/ui/photoAlbum.js, body.photo-cover)도 같이 쉼
+  if (!game && !match && (document.body.classList.contains('gacha-on') || document.body.classList.contains('cover-on') || document.body.classList.contains('photo-cover'))) { requestAnimationFrame(loop); return; }
   // 링크 접속 대기·인트로 화면(src/ui/entrySplash.js): 시네마틱 스매시 재생 중(0~2.18초)이나 클릭 대기 중엔 뒤 3D를 쉬게 한다
   if (entrySplash.pause3D()) { requestAnimationFrame(loop); return; }
   // 점검용(scripts/check.cjs): 쉬고 있는 탭은 그리기를 멈춤 — 헤드리스 브라우저는 그래픽 카드 없이 그려서 여러 탭이 동시에 광장을 그리면 다른 탭이 멈춘다. 일반 사용자는 안 씀
@@ -198,6 +206,7 @@ function loop() {
     entrySplash.start();
     if (world.isWarm) entrySplash.markWarmFrame();
   }
+  photoAfterRender(); // 📸 사진 찍기: 셔터 누른 프레임을 그린 바로 뒤에 담기 (켜지 않으면 바로 돌아감)
   fishAfterRender(); // 낚시 중: 찌 확대 창·낚시 화면 글자
   if (perf) perf.frame(now);
   glassGuard(now);
@@ -254,7 +263,9 @@ const perf = new URLSearchParams(location.search).has('fps') ? (() => {
   };
 })() : null;
 requestAnimationFrame(loop);
-window.__smash = { entry: entryDebug, rm: rmDebug, qm: qmDebug, goal: goalDebug, plaza: plazaDebug, fish: fishDebug, cats: catsDebug, props: propsDebug, town: townDebug, sights: sightsDebug, commute: commuteDebug, bfBoat: bfBoatDebug, bfCrew: bfCrewDebug, xmasWish: xmasWishDebug, newArrows: newArrowsDebug, full: fullscreenDebug, install: installDebug, PV, INTRO, world, shop: { testCoins, gacha, buyItem, equipItem, myEquip }, get intro() { return intro; }, get game() { return game; }, get match() { return match; }, get room() { return room; }, get crowd() { return crowd; } };
+// 86: 디버그 훅은 ?debug 파라미터가 있거나 개발 모드일 때만 노출한다 (출시 빌드에서는 숨김).
+// check.cjs 브라우저 테스트는 ?debug=1로 페이지를 연다.
+if (new URLSearchParams(location.search).has('debug') || import.meta.env.DEV) window.__smash = { entry: entryDebug, rm: rmDebug, qm: qmDebug, goal: goalDebug, plaza: plazaDebug, fish: fishDebug, cats: catsDebug, props: propsDebug, town: townDebug, sights: sightsDebug, commute: commuteDebug, bfBoat: bfBoatDebug, bfCrew: bfCrewDebug, xmasWish: xmasWishDebug, xmasSnow: xmasSnowDebug, xmasCarol: xmasCarolDebug, xmasAdvent: xmasAdventDebug, photo: photoDebug, album: albumDebug, fourcut: fourCutDebug, photoPhone: photoPhoneDebug, newArrows: newArrowsDebug, full: fullscreenDebug, install: installDebug, PV, INTRO, world, shop: { testCoins, gacha, buyItem, equipItem, myEquip }, get intro() { return intro; }, get game() { return game; }, get match() { return match; }, get room() { return room; }, get crowd() { return crowd; } };
 // 창·버튼의 이모지 → 단색 선 아이콘 (design.md 1장). 말하기 문구(.pz-chat)는 data-emoji로 그대로
 // 2단계: 알림 글(토스트)·업적 알림·경기 화면·VS 소개도 (응원 버튼·팀 색 하트는 data-emoji로 그대로)
 for (const id of ['lobby', 'login', 'pin-change', 'rank', 'dress', 'updates', 'howto', 'toast', 'ach-pop', 'hud', 'vs-intro']) watchIcons(document.getElementById(id));

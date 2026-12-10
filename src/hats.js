@@ -1387,6 +1387,212 @@ BUILD.bear = (g, char) => {
   };
 };
 
+/* ═════════════ 🎄 크리스마스 한정 머리 5종 (docs/dev/ref/xmas/01_heads.png) ═════════════ */
+const xFlat = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...o });
+
+// 01-01 산타 모자: 빨간 각진 원뿔이 옆으로 꺾이고 흰 털 테두리 + 방울
+BUILD.xmas_santa = (g) => {
+  const hat = grp(g, 0, 0.055, 0.008);
+  hat.rotation.x = 0.28;
+  const red = xFlat('#d92c2c');
+  const fur = xFlat('#f4f4f0');
+
+  // 흰 털 테두리 (각진 토러스 + 볼륨감)
+  const brim = mesh(new THREE.TorusGeometry(0.156, 0.036, 6, 12), fur, 0, 0.025, 0, hat);
+  brim.rotation.x = Math.PI / 2;
+  brim.scale.set(1.04, 1.04, 0.92);
+
+  // 모자 본체 (아래 돔 → 위쪽 꺾인 원뿔)
+  const base = mesh(new THREE.ConeGeometry(0.148, 0.19, 8), red, 0, 0.115, 0.005, hat);
+  base.rotation.z = -0.22;
+  const mid = mesh(new THREE.ConeGeometry(0.088, 0.16, 7), red, 0.08, 0.185, 0.015, hat);
+  mid.rotation.set(0.15, 0, -1.15);
+  const tip = mesh(new THREE.ConeGeometry(0.048, 0.11, 6), red, 0.165, 0.165, 0.025, hat);
+  tip.rotation.set(0.22, 0, -2.05);
+
+  // 끝 흰 방울 (살짝 흔들림)
+  const pom = mesh(new THREE.IcosahedronGeometry(0.042, 1), fur, 0.205, 0.115, 0.032, hat);
+  return (t) => { pom.position.y = 0.115 + Math.sin(t * 3.2) * 0.006; };
+};
+
+// 01-02 털 귀마개: 빨강·흰 줄무늬 밴드 + 양쪽 몽글 흰 털뭉치 + 호랑가시나무 포인트
+BUILD.xmas_muff = (g) => {
+  const b = grp(g, 0, 0.005, 0);
+  const stripeTex = canvasTex(256, 64, (c, w, h) => {
+    c.fillStyle = '#f8f8f5'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#d62828';
+    for (let x = -32; x < w + 32; x += 32) {
+      c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 15, 0); c.lineTo(x + 27, h); c.lineTo(x + 12, h); c.fill();
+    }
+  });
+  stripeTex.wrapS = THREE.RepeatWrapping; stripeTex.repeat.set(3, 1);
+  const band = mesh(new THREE.TorusGeometry(0.17, 0.017, 7, 22, Math.PI), lam('#ffffff', { map: stripeTex }), 0, 0.015, 0, b);
+  band.rotation.z = 0;
+
+  const fur = xFlat('#f3f4f6');
+  const leafM = xFlat('#2e7d32');
+  const berryM = phong('#d92626', { shininess: 70, flatShading: true });
+  for (const s of [-1, 1]) {
+    const muff = mesh(new THREE.IcosahedronGeometry(0.068, 1), fur, s * 0.172, 0.0, 0.0, b);
+    muff.scale.set(0.74, 1.04, 1.0);
+    // 귀마개 위쪽 작은 호랑가시나무 잎 2장 + 빨간 열매 3알
+    const deco = grp(b, s * 0.165, 0.056, -0.022);
+    deco.rotation.y = s * 0.4;
+    const l1 = mesh(new THREE.ConeGeometry(0.016, 0.044, 4), leafM, s * 0.01, 0.016, 0, deco);
+    l1.rotation.z = -s * 0.45; l1.scale.set(1, 1, 0.35);
+    const l2 = mesh(new THREE.ConeGeometry(0.014, 0.038, 4), leafM, -s * 0.008, 0.012, 0.006, deco);
+    l2.rotation.z = s * 0.65; l2.scale.set(1, 1, 0.35);
+    for (const [bx, by, bz] of [[0, 0.002, -0.01], [s * 0.012, -0.004, -0.008], [-s * 0.008, -0.006, -0.009]]) {
+      mesh(new THREE.IcosahedronGeometry(0.009, 0), berryM, bx, by, bz, deco);
+    }
+  }
+};
+
+// 01-03 루돌프 뿔 머리띠: 갈색 머리띠 + 가지 친 사슴 뿔 + 양쪽 귀 + 작은 빨간 방울
+BUILD.xmas_antler = (g) => {
+  const b = grp(g, 0, 0.015, 0.005);
+  b.rotation.x = 0.16;
+  const bandM = xFlat('#6b4123');
+  const hornM = xFlat('#7a4b29');
+  const earInM = xFlat('#e2ba94');
+
+  const band = mesh(new THREE.TorusGeometry(0.164, 0.014, 6, 20, Math.PI * 1.06), bandM, 0, 0.005, 0, b);
+  band.rotation.z = -Math.PI * 0.03;
+
+  for (const s of [-1, 1]) {
+    // 뿔 줄기 + 2개 가지
+    const ag = grp(b, s * 0.072, 0.145, -0.005);
+    ag.rotation.set(-0.08, 0, -s * 0.28);
+    mesh(new THREE.CylinderGeometry(0.012, 0.017, 0.13, 6), hornM, 0, 0.06, 0, ag);
+    const tip = mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.09, 5), hornM, s * 0.025, 0.145, 0, ag);
+    tip.rotation.z = -s * 0.45;
+    const br1 = mesh(new THREE.CylinderGeometry(0.007, 0.011, 0.065, 5), hornM, -s * 0.024, 0.075, -0.006, ag);
+    br1.rotation.z = s * 0.72;
+    const br2 = mesh(new THREE.CylinderGeometry(0.006, 0.01, 0.055, 5), hornM, s * 0.028, 0.095, 0.004, ag);
+    br2.rotation.z = -s * 0.82;
+
+    // 귀 (바깥 갈색 + 안쪽 밝은 살구색)
+    const ear = grp(b, s * 0.145, 0.088, 0.002);
+    ear.rotation.set(0.08, -s * 0.25, -s * 1.05);
+    const eo = mesh(new THREE.ConeGeometry(0.034, 0.088, 5), hornM, 0, 0.042, 0, ear);
+    eo.scale.set(1.0, 1.0, 0.42);
+    const ei = mesh(new THREE.ConeGeometry(0.02, 0.058, 5), earInM, 0, 0.038, -0.008, ear);
+    ei.scale.set(1.0, 1.0, 0.35);
+  }
+  // 시안 포인트: 한쪽 뿔 밑 작은 빨간 방울
+  mesh(new THREE.IcosahedronGeometry(0.018, 1), phong('#d92626', { shininess: 80, flatShading: true }), -0.042, 0.165, -0.022, b);
+};
+
+// 01-04 트리 고깔: 4단 각진 초록 트리 + 알록달록 오너먼트 + 꼭대기 황금 별
+BUILD.xmas_treecone = (g) => {
+  const tr = grp(g, 0, 0.115, 0.01);
+  tr.rotation.x = 0.14;
+  const greens = ['#266b2e', '#2f7f37', '#389440', '#45a64d'];
+  const tiers = [
+    [0.145, 0.095, 0.03],
+    [0.118, 0.09, 0.095],
+    [0.09, 0.085, 0.155],
+    [0.062, 0.08, 0.21],
+  ];
+  tiers.forEach(([r, h, y], i) => {
+    const c = mesh(new THREE.ConeGeometry(r, h, 7), xFlat(greens[i]), 0, y, 0, tr);
+    c.rotation.y = i * 0.45;
+  });
+
+  // 알록달록 오너먼트 방울
+  const cols = ['#e02b2b', '#f5c43b', '#3898e8'];
+  const spots = [
+    [0.0, 0.105, -0.105, 0], [-0.082, 0.055, -0.072, 1], [0.082, 0.055, -0.072, 2],
+    [0.055, 0.145, -0.065, 0], [-0.052, 0.15, -0.06, 2], [0.0, 0.195, -0.055, 1],
+    [-0.08, 0.055, 0.075, 0], [0.075, 0.11, 0.068, 1], [0.0, 0.15, 0.078, 2],
+  ];
+  const bGeo = new THREE.IcosahedronGeometry(0.016, 1);
+  for (const [x, y, z, ci] of spots) {
+    mesh(bGeo, phong(cols[ci], { shininess: 90, flatShading: true }), x, y, z, tr);
+  }
+
+  // 꼭대기 황금 별 (5각 별 Shape → 입체)
+  const st = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const a = (i * Math.PI) / 5 + Math.PI / 2, r = i % 2 ? 0.018 : 0.044;
+    if (i === 0) st.moveTo(Math.cos(a) * r, Math.sin(a) * r); else st.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  st.closePath();
+  const sGeo = new THREE.ExtrudeGeometry(st, { depth: 0.014, bevelEnabled: false });
+  sGeo.translate(0, 0, -0.007);
+  const star = mesh(sGeo, phong('#ffd54f', { shininess: 110, emissive: '#6a4d00', emissiveIntensity: 0.45, flatShading: true }), 0, 0.272, 0, tr);
+  return (t) => { star.rotation.y = Math.sin(t * 1.8) * 0.35; };
+};
+
+// 01-05 눈송이 왕관 (전설): 얼음빛 결정 왕관 + 정면 큰 눈결정 + 반짝 눈결정 입자 + 경기 반응
+BUILD.xmas_crown = (g) => {
+  const cr = grp(g, 0, 0.105, 0.008);
+  cr.rotation.x = 0.16;
+  const ice = phong('#9ad6f7', { shininess: 140, specular: '#ffffff', emissive: '#2d6c94', emissiveIntensity: 0.38, flatShading: true, side: THREE.DoubleSide });
+  const frost = phong('#e4f6ff', { shininess: 160, specular: '#ffffff', emissive: '#58a8d8', emissiveIntensity: 0.45, flatShading: true });
+  const R = 0.122;
+
+  // 결정 띠
+  mesh(new THREE.CylinderGeometry(R * 1.03, R, 0.042, 12, 1, true), ice, 0, 0.022, 0, cr);
+  const rimBot = mesh(new THREE.TorusGeometry(R, 0.008, 6, 12), frost, 0, 0.004, 0, cr);
+  rimBot.rotation.x = Math.PI / 2;
+
+  // 둘레 6개 눈송이 뾰족 기둥 (가지 달린 결정)
+  const spPos = [];
+  for (let i = 0; i < 6; i++) {
+    const a = Math.PI + (i / 6) * Math.PI * 2;
+    const x = Math.sin(a) * R, z = Math.cos(a) * R;
+    const h = i === 0 ? 0.092 : 0.072;
+    const sg = grp(cr, x, 0.036, z);
+    sg.rotation.y = a;
+    mesh(new THREE.ConeGeometry(0.016, h, 4), ice, 0, h * 0.5, 0, sg);
+    for (const d of [-1, 1]) {
+      const br = mesh(new THREE.BoxGeometry(0.008, 0.034, 0.008), frost, d * 0.016, h * 0.55, 0, sg);
+      br.rotation.z = -d * 0.65;
+    }
+    spPos.push(new THREE.Vector3(x, 0.036 + h, z));
+  }
+
+  // 정면(-z) 큰 6각 눈결정 엠블럼
+  const emb = grp(cr, 0, 0.045, -(R + 0.012));
+  mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.01, 6), ice, 0, 0, 0, emb).rotation.x = Math.PI / 2;
+  for (let i = 0; i < 3; i++) {
+    const bar = mesh(new THREE.BoxGeometry(0.01, 0.068, 0.012), frost, 0, 0, -0.004, emb);
+    bar.rotation.z = (i * Math.PI) / 3;
+  }
+
+  // 전설 연출: 얼음 오라 + 꼭대기 반짝이 + 스매시/득점 시 눈결정 폭죽
+  const aura = fxSprite('glow', '#9be2ff', 0.44);
+  aura.material.opacity = 0.34;
+  aura.position.set(0, 0.075, 0);
+  cr.add(aura);
+  const twinkles = spPos.map((p) => { const sp = fxSprite('spark', '#ffffff', 0.052); sp.position.copy(p); cr.add(sp); return sp; });
+  const fx = bursts(g);
+  let accT = 0;
+  return {
+    update(t, dt) {
+      twinkles.forEach((sp, i) => { const k = Math.max(0, Math.sin(t * 3.4 + i * 1.4)); sp.material.opacity = Math.pow(k, 5); sp.material.rotation = t * 1.2 + i; });
+      aura.material.opacity = 0.26 + Math.sin(t * 2.2) * 0.09;
+      accT += dt;
+      if (accT > 0.28) {
+        accT = 0;
+        const sp = fxSprite('spark', '#d8f4ff', rnd(0.025, 0.045));
+        sp.position.set(rnd(-0.14, 0.14), rnd(0.14, 0.24), rnd(-0.14, 0.14));
+        fx.add(sp, { vel: new THREE.Vector3(rnd(-0.04, 0.04), rnd(0.04, 0.12), rnd(-0.04, 0.04)), life: rnd(0.7, 1.1), grow: -0.6 });
+      }
+      fx.tick(dt);
+    },
+    react(kind) {
+      if (kind !== 'perfect' && kind !== 'score' && kind !== 'smash') return;
+      for (let i = 0; i < (kind === 'perfect' ? 12 : 6); i++) {
+        const sp = fxSprite('spark', i % 2 ? '#9be2ff' : '#ffffff', rnd(0.04, 0.08));
+        sp.position.set(rnd(-0.12, 0.12), 0.2, rnd(-0.12, 0.12));
+        fx.add(sp, { vel: new THREE.Vector3(rnd(-0.18, 0.18), rnd(0.25, 0.55), rnd(-0.18, 0.18)), life: rnd(0.6, 1.05), grow: -0.5 });
+      }
+    },
+  };
+};
+
 export const HATS = [
   ['band', '빨간 헤어밴드', 'common'],
   ['cap', '야구 모자', 'common'],
@@ -1416,7 +1622,13 @@ export const HATS = [
   ['cloud', '작은 구름', 'legend'],
   ['flame', '불꽃 머리', 'legend'],
   ['bear', '곰 인형 머리', 'legend'],
-].map(([id, name, grade]) => ({ id, name, grade }));
+  // 🎄 크리스마스 한정 5종
+  ['xmas_santa', '산타 모자', 'common', 'xmas'],
+  ['xmas_muff', '털 귀마개', 'common', 'xmas'],
+  ['xmas_antler', '루돌프 뿔 머리띠', 'rare', 'xmas'],
+  ['xmas_treecone', '트리 고깔', 'rare', 'xmas'],
+  ['xmas_crown', '눈송이 왕관', 'legend', 'xmas'],
+].map(([id, name, grade, pool]) => ({ id, name, grade, ...(pool ? { pool } : {}) }));
 
 // 얼굴 아이템을 가리는 머리 (투구·가면)
 const HIDE_FACE = new Set(['helm', 'mask', 'bear']);

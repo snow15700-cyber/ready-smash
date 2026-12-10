@@ -7,5 +7,6 @@
 @import './styles/hud.css';
 @import './styles/plaza.css';
 @import './styles/overlays.css';
+@import './styles/photo.css'; /* 📸 사진 찍기 (docs/dev/xmas.md 7단계) */
 @import './styles/xmas.css'; /* 🎄 연말 겨울 유리 테마 (html.xmas-theme일 때만) */
 @import './styles/uiScale.css'; /* 🔍 화면 80% 다이얼 — 맨 끝 */

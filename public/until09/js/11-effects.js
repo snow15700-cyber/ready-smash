@@ -307,6 +307,57 @@ function buildWeather(theme) {
     weatherGroup.visible = hiMode;
 }
 // worldSpeed: 도로가 흘러가는 속도 (날씨도 같이 흘러가야 속도감이 남)
+// 🛷 루돌프 눈썰매 전용 눈가루·황금 별가루 꼬리 (InstancedMesh 1개로 가볍게)
+const sleighTrail = makeKick(44, 0.24, 0.24, [0xffffff, 0xe8f6ff, 0xffe066, 0xffd23f]);
+weatherGroup.add(sleighTrail.mesh);
+function tickSleighTrail(dt, worldSpeed) {
+    const isSleigh = !!(player.meshGroup && CAR_DB[currentCarIndex] && CAR_DB[currentCarIndex].model === 'sleigh');
+    const emitting = isSleigh && worldSpeed > 5 && (gameState === 'PLAYING' || gameState === 'LOBBY' || gameState === 'SUCCESS_ANIM');
+    const k = sleighTrail;
+    if (emitting) {
+        const rate = player.isGliding ? 52 : player.isJumping ? 36 : 24;
+        k.acc += rate * dt;
+        const baseY = player.meshGroup.position.y + 0.22;
+        while (k.acc >= 1) {
+            k.acc -= 1;
+            const i = k.next; k.next = (i + 1) % k.n;
+            const sd = Math.random() < 0.5 ? -1 : 1;
+            k.p[i * 3] = player.meshGroup.position.x + sd * (0.75 + Math.random() * 0.25);
+            k.p[i * 3 + 1] = baseY + Math.random() * 0.35;
+            k.p[i * 3 + 2] = player.meshGroup.position.z + 1.65 + Math.random() * 0.4;
+            k.v[i * 3] = sd * (0.4 + Math.random() * 1.4);
+            k.v[i * 3 + 1] = (player.isGliding ? 0.6 : 1.4) + Math.random() * 1.5;
+            k.v[i * 3 + 2] = worldSpeed * (0.04 + Math.random() * 0.08);
+            k.r[i * 3] = Math.random() * 6; k.r[i * 3 + 1] = Math.random() * 6; k.r[i * 3 + 2] = Math.random() * 6;
+            k.rv[i * 3] = (Math.random() - 0.5) * 8; k.rv[i * 3 + 1] = (Math.random() - 0.5) * 8; k.rv[i * 3 + 2] = (Math.random() - 0.5) * 8;
+            k.life[i] = player.isGliding ? 0.72 : 0.48;
+            k.down[i] = 0;
+        }
+    }
+    let any = false;
+    for (let i = 0; i < k.n; i++) {
+        if (k.life[i] <= 0) { k.mesh.setMatrixAt(i, kickZero); continue; }
+        k.life[i] -= dt;
+        k.v[i * 3 + 1] -= 3.2 * dt;
+        k.v[i * 3 + 2] += (worldSpeed - k.v[i * 3 + 2]) * Math.min(1, 2.5 * dt);
+        k.p[i * 3] += k.v[i * 3] * dt;
+        k.p[i * 3 + 1] = Math.max(0.05, k.p[i * 3 + 1] + k.v[i * 3 + 1] * dt);
+        k.p[i * 3 + 2] += k.v[i * 3 + 2] * dt;
+        if (k.life[i] <= 0 || k.p[i * 3 + 2] > KICK_END_Z) { k.life[i] = 0; k.mesh.setMatrixAt(i, kickZero); continue; }
+        any = true;
+        k.r[i * 3] += k.rv[i * 3] * dt; k.r[i * 3 + 1] += k.rv[i * 3 + 1] * dt; k.r[i * 3 + 2] += k.rv[i * 3 + 2] * dt;
+        const sc = Math.min(1, k.life[i] * 2.5);
+        kickE.set(k.r[i * 3], k.r[i * 3 + 1], k.r[i * 3 + 2]);
+        kickR.makeRotationFromEuler(kickE);
+        kickS.makeScale(sc, sc, sc);
+        kickM.multiplyMatrices(kickR, kickS);
+        kickM.setPosition(k.p[i * 3], k.p[i * 3 + 1], k.p[i * 3 + 2]);
+        k.mesh.setMatrixAt(i, kickM);
+    }
+    k.mesh.instanceMatrix.needsUpdate = true;
+    k.mesh.visible = any || emitting;
+}
+
 function updateWeather(dt, worldSpeed) {
     if (!weather || !hiMode) return;
     const t = performance.now() / 1000;
@@ -344,6 +395,7 @@ function updateWeather(dt, worldSpeed) {
     if (weather.trailDust) tickDust(weather.trailDust, dt, onGround, 128, worldSpeed);
     if (weather.kick) tickKick(weather.kick, dt, onGround, weather.kickRate, weather.kickOpt, worldSpeed);
     if (weather.kick2) tickKick(weather.kick2, dt, onGround, weather.kickRate2, weather.kickOpt2, worldSpeed);
+    tickSleighTrail(dt, worldSpeed);
     if (weather.air) tickAir(weather.air, dt, worldSpeed, t);
     if (weather.air2) tickAir(weather.air2, dt, worldSpeed, t);
     if (weather.rays) weather.rays.forEach(r => r.material.opacity = 0.08 + 0.06 * Math.sin(t * 0.7 + r.userData.phase));

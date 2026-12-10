@@ -63,19 +63,19 @@ function stopConfetti() {
 }
 
 function renderOwned(highlightIdx) {
-    const n = userData.ownedCars.length;
-    const dots = CAR_DB.map((c, i) => {
+    const n = BASE_CARS.filter(c => userData.ownedCars.includes(c.id)).length;
+    const dots = BASE_CARS.map((c, i) => {
         const own = userData.ownedCars.includes(c.id);
         const hex = '#' + c.color.toString(16).padStart(6, '0');
         return `<span title="${esc(c.name)}" class="inline-block w-4 h-4 rounded-full border ${i === highlightIdx ? 'gacha-dot-new' : ''}" style="background:${own ? hex : 'transparent'};border-color:${own ? hex : '#4b5563'}"></span>`;
     }).join('');
-    document.getElementById('gachaOwned').innerHTML = `<span class="font-bold">보유 차량 <b class="text-white">${n}</b>/${CAR_DB.length}</span><span class="flex gap-1">${dots}</span>`;
+    document.getElementById('gachaOwned').innerHTML = `<span class="font-bold">보유 차량 <b class="text-white">${n}</b>/${BASE_CARS.length}</span><span class="flex gap-1">${dots}</span>`;
 }
 
 function rollGacha() {
     if (gachaBusy || fading) return;
     if (!window.Smash || !Smash.acct) { showToast('🏓 탁구에 로그인하면 차를 뽑을 수 있어요'); return; }   // 손님은 기본 로드스터만
-    if (userData.ownedCars.length >= CAR_DB.length) { showToast('🏆 모든 차량을 모았어요!'); return; }
+    if (BASE_CARS.every(c => userData.ownedCars.includes(c.id))) { showToast('🏆 모든 차량을 모았어요!'); return; }
     if (userData.credits < GACHA_COST) { showToast(`코인이 부족해요! (🪙 ${GACHA_COST} 필요)`); return; }
     gachaBusy = true;
     // 🏓 탁구 코인으로 서버가 뽑음 (결과·코인은 서버가 정함) → 받은 차로 연출
@@ -85,12 +85,13 @@ function rollGacha() {
             showToast(r && r.status === 'coins' ? `코인이 부족해요! (🪙 ${GACHA_COST} 필요)` : r && r.status === 'all' ? '🏆 모든 차량을 모았어요!' : '뽑지 못했어요. 다시 눌러 주세요');
             updateLobbyUI(); return;
         }
+        const gIdx = Math.max(0, BASE_CARS.findIndex(c => c.id === r.car));
         const idx = Math.max(0, CAR_DB.findIndex(c => c.id === r.car));
         userData.stats.gachaPulls = (userData.stats.gachaPulls || 0) + 1; if (r.new) userData.stats.gachaNew = (userData.stats.gachaNew || 0) + 1;   // 관리자 통계
         currentCarIndex = idx;
         saveData();
         playGachaSound();
-        openGacha(idx, !!r.new);
+        openGacha(gIdx, !!r.new);
     });
 }
 
@@ -113,7 +114,7 @@ function openGacha(idx, isNew) {
     previewCam.position.set(0, 5.2, 17); previewCam.lookAt(0, 1.1, 0);   // 세로로 긴 무대에 맞게 카메라를 뒤로
     // 실루엣 5대 준비
     previewPivot.children.slice().forEach(c => removeCar(c));
-    gachaSil = CAR_DB.map(c => {
+    gachaSil = BASE_CARS.map(c => {
         const m = createCarMesh(c.model, c.color).mesh;
         m.traverse(o => { if (o.isMesh) o.material = silhouetteMat; if (o.isSprite) o.visible = false; });
         m.visible = false; previewPivot.add(m); return m;
@@ -129,7 +130,7 @@ function openGacha(idx, isNew) {
     while (t < 2000) { iv.push(65); t += 65; }
     let d = 65; while (d < 540) { d *= 1.2; iv.push(d); }
     const N = iv.length;
-    const seq = iv.map((_, i) => ((idx - (N - 1 - i)) % CAR_DB.length + CAR_DB.length * 100) % CAR_DB.length);
+    const seq = iv.map((_, i) => ((idx - (N - 1 - i)) % BASE_CARS.length + BASE_CARS.length * 100) % BASE_CARS.length);
     gachaTimers.forEach(clearTimeout); gachaTimers = [];
     let at = 0;
     seq.forEach((k, i) => {
@@ -146,7 +147,7 @@ function openGacha(idx, isNew) {
 }
 
 function revealGacha(idx, isNew) {
-    const car = CAR_DB[idx];
+    const car = BASE_CARS[idx];
     previewPivot.children.slice().forEach(c => removeCar(c)); gachaSil = [];
     previewPivot.add(createCarMesh(car.model, car.color).mesh);
     previewPivot.scale.setScalar(0.6); revealT = 0; previewSpin = 0.6;

@@ -13,8 +13,11 @@
         return null;
     }
     const api = bridge();
+    const q = new URLSearchParams(location.search);
+    window.XMAS_ON = !!(api && api.xmas) || q.get('xmas') === '1';
+    window.SLEIGH_PREVIEW = q.get('sleigh') === '1';   // 🎄 시승 스위치(?sleigh=1): 미보유여도 루돌프 썰매·루돌프 시승
     const first = api && api.who();
-    const S = window.Smash = { inPlaza: !!api, acct: first ? first.id : null, run: null, me: first || null, st: null };
+    const S = window.Smash = { inPlaza: !!api, acct: first ? first.id : null, run: null, me: first || null, st: null, serverCars: null, serverPets: null };
     S.dataKey = S.acct ? 'racingGameData@' + S.acct : null;
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const has = () => typeof userData === 'object' && userData;
@@ -27,13 +30,22 @@
                  quotes: (st.quotes || []).length, slows: st.slows || 0 };
     };
 
+    function applyPreview() {
+        if (!window.SLEIGH_PREVIEW || !has()) return;
+        if (!userData.ownedCars.includes('sleigh')) userData.ownedCars.push('sleigh');
+        if (!userData.pets.includes('rudolph')) userData.pets.push('rudolph');
+    }
+
     // 서버에서 받은 차·반려동물·코인을 화면 데이터에 (quiet = 저장·다시 그리기 안 함)
     S.apply = function (save, coins, quiet) {
         if (!has()) return;
+        const keepPreviewPet = window.SLEIGH_PREVIEW && userData.pet === 'rudolph';
         if (coins != null) userData.credits = coins;
         if (save) {
-            userData.ownedCars = (save.cars || ['roadster']).slice();
-            userData.pets = (save.pets || ['corgi']).slice();
+            S.serverCars = (save.cars || ['roadster']).slice();
+            S.serverPets = (save.pets || ['corgi']).slice();
+            userData.ownedCars = S.serverCars.slice();
+            userData.pets = S.serverPets.slice();
             userData.pet = save.pet && userData.pets.includes(save.pet) ? save.pet : null;
             userData.petNames = Object.assign({}, save.names || {});
             userData.petTime = Object.assign({}, save.time || {});
@@ -48,14 +60,17 @@
                 });
             }
         }
+        applyPreview();
+        if (keepPreviewPet && userData.pets.includes('rudolph')) userData.pet = 'rudolph';
         if (!quiet) saveData();
     };
-    // 손님: 기본 로드스터 + 웰시코기만, 코인 없음
+    // 손님: 기본 로드스터 + 웰시코기만, 코인 없음 (시승 스위치 땐 루돌프 썰매·루돌프 포함)
     function applyGuest() {
         userData.credits = 0;
         userData.ownedCars = ['roadster'];
         userData.pets = ['corgi'];
         if (userData.pet !== null) userData.pet = 'corgi';
+        applyPreview();
     }
     // 01-data.js loadData 끝에서 부름
     S.afterLoad = function () {
@@ -64,7 +79,7 @@
         const n = String(S.me.nick || '').replace(/[^0-9A-Za-z가-힣]/g, '').slice(0, 10);
         if (!userData.nickname && n.length >= 2) userData.nickname = n;
         if (S.me && S.me.save) S.apply(S.me.save, S.me.coins, true);
-        else userData.credits = (S.me && S.me.coins) || 0;
+        else { userData.credits = (S.me && S.me.coins) || 0; applyPreview(); }
     };
 
     // 로비 제목 아래 알약: '🏓 닉네임 · 오늘 30/1000' (코인은 위 왼쪽 알약)
@@ -113,14 +128,19 @@
     }
     S.gacha = () => call('gacha');
     S.adopt = id => call('adopt', id);
-    S.pet = (what, id, name) => call('pet', what, id, name == null ? null : name);
+    S.pet = (what, id, name) => {
+        // 🎄 시승 스위치로만 열린 미보유 루돌프는 서버에 보내지 않음 (보내면 not_owned로 선택이 풀림)
+        if (window.SLEIGH_PREVIEW && id && (!S.serverPets || !S.serverPets.includes(id))) return Promise.resolve(null);
+        return call('pet', what, id, name == null ? null : name);
+    };
 
     // 판 시작 (10-destination.js beginRun 옆)
     S.start = function (course, mode, car, pet) {
         const st = has() ? userData.stats : {};
-        const r = { id: null, p: null, j: st.jumps || 0, sl: st.slows || 0, q: (st.quotes || []).length };
+        const previewOnly = window.SLEIGH_PREVIEW && S.serverCars && !S.serverCars.includes(car);
+        const r = { id: null, p: null, preview: previewOnly, j: st.jumps || 0, sl: st.slows || 0, q: (st.quotes || []).length };
         S.run = r;
-        if (!api || !S.acct) return;
+        if (!api || !S.acct || previewOnly) return;
         r.p = Promise.resolve(api.start(course, mode, car, pet || null)).then(x => (r.id = x && x.status === 'ok' ? x.run : null)).catch(() => null);
     };
 
@@ -138,6 +158,7 @@
         const show = (h, cls) => { if (row) { row.innerHTML = h; row.className = 'font-bold ' + (cls || 'text-gray-400'); } };
         if (!api) { show('광장 주차장에서 열면 받아요'); return; }
         if (!S.acct) { show('로그인하면 받아요'); return; }
+        if (r && r.preview) { show('🎄 시승 모드 (미보유 차량)'); return; }
         if (!r || !r.p) { show('인터넷 연결을 확인해 주세요'); return; }
         const st = userData.stats || {};
         const stat = { j: Math.max(0, (st.jumps || 0) - r.j), sl: Math.max(0, (st.slows || 0) - r.sl), q: Math.max(0, (st.quotes || []).length - r.q) };

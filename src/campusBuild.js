@@ -13,6 +13,7 @@ import { bakery, board, clockTower, FISH_NOTES, deck, foodTruck, fountain, photo
 import { SEASON_XMAS } from './xmas/flag.js';
 import { buildXmasLights } from './xmas/plazaDecor.js';
 import { buildXmasTree } from './xmas/tree.js';
+import { buildXmasCozy } from './xmas/cozy.js';
 
 const FONT = (px) => `bold ${px}px Jua, sans-serif`;
 let rnd = seeded(2511);
@@ -195,7 +196,10 @@ export function buildCampus({ game = false } = {}) {
     me.position.set(SPAWN[0], 0, SPAWN[1]); root.add(me);
   }
 
-  if (SEASON_XMAS) root.add(buildXmasLights()); // 🎄 야간 줄전구 (docs/dev/xmas.md 1단계)
+  if (SEASON_XMAS) {
+    root.add(buildXmasLights()); // 🎄 야간 줄전구 (docs/dev/xmas.md 1단계)
+    root.add(buildXmasCozy(anim)); // 🔥 모닥불 쉼터 & 벤치 2개 (docs/dev/xmas.md 3단계)
+  }
   root.traverse((o) => { if (o.isMesh && !o.material.transparent && !o.userData.noCast) o.receiveShadow = true; });
   return { root, anim, bakery: bk, dolphins, shops, ground, snowLayer, xmasTree };
 }

@@ -114,6 +114,22 @@ m.position.set(x, y, z); parent.add(m); return m;
     return t;
   }
   let tieOn = false;
+  let xmasHatOn = !!window.XMAS_ON;
+  // 🎅 연말 동안 반려동물 산타 모자 (보기만 다름, window.XMAS_ON 연동)
+  function buildSantaHat(sp) {
+    const h = new THREE.Group(); h.name = 'xmasSantaHat';
+    const r = sp.r || 0.15;
+    h.position.set(sp.x || 0, sp.y || 0.22, sp.z || 0);
+    h.rotation.z = sp.rotZ || -0.15;
+    const RED = M(0xd62424, 0.55), WHT = M(0xf7f5f0, 0.85);
+    const brim = new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.26, 8, 18), WHT);
+    brim.rotation.x = Math.PI / 2; brim.castShadow = true; h.add(brim);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(r * 0.94, r * 2.1, 12), RED);
+    cone.position.set(r * 0.16, r * 0.95, 0); cone.rotation.z = -0.24; cone.castShadow = true; h.add(cone);
+    const pom = sph(h, r * 0.30, WHT, r * 0.44, r * 1.92, 0);
+    pom.userData.noOutline = true;
+    return h;
+  }
 
   // ---------- 방석 (지붕 고정용) ----------
   function buildCushion(hex) {
@@ -157,7 +173,7 @@ const ears = [-1, 1].map(sd => {
   return pivot;
 });
 const ease = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
-return { group: outer, tie: { parent: g, type: 'neck', y: 0.53, z: 0.13, r: 0.19, front: 0.3, len: 0.25, w: 0.11, tilt: -0.28 }, update(t, j) {
+return { group: outer, tie: { parent: g, type: 'neck', y: 0.53, z: 0.13, r: 0.19, front: 0.3, len: 0.25, w: 0.11, tilt: -0.28 }, hat: { parent: head, y: 0.25, z: -0.02, r: 0.16, rotZ: -0.18 }, update(t, j) {
   // 6초마다 1.6초 동안 뒤돌아봄 (점프하면 바로 돌아봄)
   const c = t % 6, look = lobbyMode ? 0 : Math.max(ease((c - 3.8) / 0.35) * (1 - ease((c - 5.1) / 0.35)), j);
   head.rotation.y = look * 2.3; g.rotation.y = look * 0.75;
@@ -213,7 +229,7 @@ const ears = [-1, 1].map(sd => {
   const inner = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.11, 10), P); inner.scale.z = 0.5; inner.position.set(0, 0.06, 0.035); inner.userData.noOutline = true; pivot.add(inner);
   return pivot;
 });
-return { group: outer, tie: { parent: g, type: 'neck', y: 0.2, z: 0.22, r: 0.16, front: 0.37, len: 0.17, w: 0.085, tilt: -0.35 }, update(t, j) {
+return { group: outer, tie: { parent: g, type: 'neck', y: 0.2, z: 0.22, r: 0.16, front: 0.37, len: 0.17, w: 0.085, tilt: -0.35 }, hat: { parent: head, y: 0.23, z: -0.02, r: 0.15, rotZ: 0.16 }, update(t, j) {
   // 평소엔 ^^ 만족한 눈, 7초마다 잠깐 눈 뜸 (점프하면 놀라서 뜸)
   const awake = j > 0 || (t % 7) > 6.1;
   open.visible = awake; shut.visible = !awake;
@@ -239,7 +255,7 @@ sph(body, 0.03, P, 0, 0.43, 0.37, 1.3, 1, 1);             // 코
 [-1, 1].forEach(sd => { sph(body, 0.09, G, sd * 0.21, 0.68, 0.0, 1, 1, 0.45); sph(body, 0.055, P, sd * 0.21, 0.68, 0.03, 1, 1, 0.3); });
 sph(body, 0.12, M(0xd99a52), 0, 0.72, -0.12, 1.4, 0.35, 1);  // 정수리 진한 털
 const paws = [-1, 1].map(sd => sph(body, 0.05, P, sd * 0.11, 0.39, 0.41, 1.1, 0.8, 1.2));  // 테두리에 걸친 앞발
-return { group: g, tie: { parent: body, type: 'head', y: 0.63, z: -0.01, r: 0.285, len: 0.36, lift: 0.75, w: 0.075 }, update(t, j) {
+return { group: g, tie: { parent: body, type: 'head', y: 0.63, z: -0.01, r: 0.285, len: 0.36, lift: 0.75, w: 0.075 }, hat: { parent: body, y: 0.72, z: -0.01, r: 0.15, rotZ: -0.16 }, update(t, j) {
   // 천천히 오르내리며 두리번, 가끔 쏙 숨었다 나옴 (점프하면 놀라서 쏙)
   const c = t % 8, duck = c > 6.6 && c < 7.4 ? Math.sin((c - 6.6) / 0.8 * Math.PI) : 0;
   const d = Math.max(duck, j);
@@ -289,7 +305,7 @@ const ears = [-1, 1].map(sd => {
   return pivot;
 });
 ears[1].children.forEach(c => c.material = c.material);   // 오른쪽 귀는 살짝 접힘 (update에서 처리)
-return { group: g, tie: { parent: hop, type: 'neck', y: 0.47, z: 0.0, r: 0.19, front: 0.24, len: 0.21, w: 0.1, tilt: -0.22 }, update(t, j) {
+return { group: g, tie: { parent: hop, type: 'neck', y: 0.47, z: 0.0, r: 0.19, front: 0.24, len: 0.21, w: 0.1, tilt: -0.22 }, hat: { parent: head, y: 0.24, z: 0.03, r: 0.14, rotZ: 0.18 }, update(t, j) {
   const cyc = t % 3.2, h = cyc < 0.45 ? Math.sin(cyc / 0.45 * Math.PI) : 0;
   hop.position.y = (reduceMotion ? 0 : h * 0.18) + j * 0.15;
   ears[0].rotation.z = 0.12 + Math.sin(t * 1.5) * 0.05 - h * 0.15;
@@ -319,7 +335,7 @@ beak.rotation.x = Math.PI / 2 + 0.55; beak.position.set(0, -0.04, 0.24); head.ad
   eye(head, sd * 0.1, 0.04, 0.2, 0.045);
 });
 sph(head, 0.05, Gr, 0, 0.2, -0.02, 0.6, 1.3, 1);           // 머리깃
-return { group: g, tie: { parent: head, type: 'head', y: 0.13, z: -0.02, r: 0.172, len: 0.3, w: 0.065 }, update(t, j) {
+return { group: g, tie: { parent: head, type: 'head', y: 0.13, z: -0.02, r: 0.172, len: 0.3, w: 0.065 }, hat: { parent: head, y: 0.20, z: -0.02, r: 0.135, rotZ: -0.18 }, update(t, j) {
   const bob = Math.sin(t * 2.4);
   head.rotation.z = bob > 0.7 ? 0.32 : Math.sin(t * 0.8) * 0.05;  // 갸웃
   head.position.y = 0.8 + Math.max(0, Math.sin(t * 5)) * 0.025;
@@ -354,12 +370,39 @@ eye(open, -0.075, 0.04, 0.12, 0.042); eye(open, 0.075, 0.04, 0.12, 0.042);
 closedEye(shut, -0.075, 0.035, 0.145, 0.032); closedEye(shut, 0.075, 0.035, 0.145, 0.032);
 blush(head, -0.11, -0.03, 0.11, 0.04); blush(head, 0.11, -0.03, 0.11, 0.04);
 const smile = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.009, 6, 12, Math.PI), EYE); smile.rotation.z = Math.PI; smile.position.set(0, -0.035, 0.155); head.add(smile);
-return { group: g, tie: { parent: head, type: 'head', y: 0.09, z: 0.0, r: 0.135, rz: 1.05, len: 0.26, w: 0.055 }, update(t, j) {
+return { group: g, tie: { parent: head, type: 'head', y: 0.09, z: 0.0, r: 0.135, rz: 1.05, len: 0.26, w: 0.055 }, hat: { parent: head, y: 0.14, z: 0.0, r: 0.12, rotZ: 0.15 }, update(t, j) {
   const peek = (Math.sin(t * 0.6) + 1) / 2;           // 천천히 머리 넣었다 빼기
   head.position.z = 0.42 + peek * 0.12 - j * 0.1;
   head.rotation.y = Math.sin(t * 0.4) * 0.2;
   const blink = (t % 5) > 4.75; open.visible = !blink; shut.visible = blink;
 } };
+  }
+
+  // 🦌 반려동물 루돌프: 어떤 차(썰매 포함)든 선택하면 앞에서 하네스를 매고 끌며 달림!
+  const REIN_GOLD = new THREE.MeshStandardMaterial({ color: 0xf6cb52, emissive: 0x5c3e08, emissiveIntensity: 0.35, metalness: 0.45, roughness: 0.32 });
+  function buildRudolphPet() {
+    const outer = new THREE.Group();
+    const r = buildRudolphModel({ harness: true, pose: 'run', matFn: M, eyeFn: eye, blushFn: blush, closedEyeFn: closedEye });
+    r.root.rotation.y = Math.PI;            // 앞(-z)을 보고 달림
+    r.root.scale.setScalar(1.32);
+    outer.add(r.root);
+    // 빨간 코 빛 번짐
+    if (typeof glowSprite === 'function') {
+      const ng = glowSprite(0xff3030, 1.1);
+      ng.position.set(0, 0.92, -0.70);
+      outer.add(ng);
+    }
+    return {
+      group: outer,
+      tie: { parent: r.bodyGrp, type: 'neck', y: 0.16, z: 0.16, r: 0.18, front: 0.30, len: 0.22, w: 0.095, tilt: -0.25 },
+      hat: { parent: r.head, y: 0.24, z: -0.02, r: 0.125, rotZ: -0.15 },
+      update(t, j) {
+        // 달리기/활강 다리 움직임은 animateSleigh가 담당, 여기서는 눈 깜빡임·귀 흔들림만
+        r.ears.forEach((e, i) => { e.rotation.z = (i ? -1 : 1) * (0.92 + Math.sin(t * 4.5 + i) * 0.08 + j * 0.15); });
+        const blink = (t % 4.4) > 4.22;
+        r.openEyes.visible = !blink; r.shutEyes.visible = blink;
+      }
+    };
   }
 
   const PETS = [
@@ -368,37 +411,88 @@ return { group: g, tie: { parent: head, type: 'head', y: 0.09, z: 0.0, r: 0.135,
 { id: 'hamster', name: '햄스터',   faceSign: 1, build: buildHamster, cushion: 0xcbb8ea, prop: buildCup, holderY: 0.0, persona: '겁 많은 쫄보. 찻잔 속에서 빼꼼 내다보고, 점프하면 쏙 숨어요.', cond: '퇴근길 무한모드 플레이', price: '190', direct: '375' },
 { id: 'rabbit',  name: '토끼',     faceSign: 1, build: buildRabbit,  cushion: 0xf5a9a9, persona: '활발한 점프 친구. 가끔 폴짝 뛰고, 한쪽 귀가 살짝 접혀 있어요.', cond: '누적 점프 30회', price: '190', direct: '375' },
 { id: 'parrot',  name: '앵무새',   faceSign: 1, build: buildParrot,  cushion: 0xf6e3a1, persona: '수다쟁이 모란앵무. 고개를 갸웃거리며 잔소리를 따라 해요.', cond: '서로 다른 대사 20개 보기', price: '225', direct: '450' },
-{ id: 'turtle',  name: '거북이',   faceSign: 1, build: buildTurtle,  cushion: 0xf7c59f, persona: '느긋한 평화주의자. 머리를 천천히 넣었다 뺐다 해요.', cond: '감속 능력 20회 사용', price: '375', direct: '750' }
+{ id: 'turtle',  name: '거북이',   faceSign: 1, build: buildTurtle,  cushion: 0xf7c59f, persona: '느긋한 평화주의자. 머리를 천천히 넣었다 뺐다 해요.', cond: '감속 능력 20회 사용', price: '375', direct: '750' },
+{ id: 'rudolph', name: '루돌프',   faceSign: -1, build: buildRudolphPet, cushion: 0x8fd4b8, puller: true, holderY: 0.0, persona: '어떤 차든 앞에서 직접 끌어줘요! 반짝이는 빨간 코로 길을 비춰요.', cond: '루돌프 눈썰매 보유', price: '250', direct: '500', seasonal: 'xmas' }
   ];
 
 
-    // 차종별 탑승 자리 (방석 바닥 높이 · 앞뒤 위치 · 좌우 x · seat = 오픈카 조수석). 오픈카는 운전자 옆 조수석 (12/7 사용자 확정, driver.md)
-    const MOUNT = { roadster: { x: 0.46, y: 1.245, z: 0.58, seat: 1 }, santafe: { y: 2.70, z: 0.90 }, pony: { y: 2.00, z: 0.45 }, sonata: { y: 1.35, z: 0.35 }, grandeur: { y: 1.83, z: 0.15 } };
+    // 차종별 탑승 자리 (방석 바닥 높이 · 앞뒤 위치 · 좌우 x · seat = 오픈카 조수석/썰매 선물 위). 오픈카는 운전자 옆 조수석 (12/7 사용자 확정, driver.md)
+    const MOUNT = {
+        roadster: { x: 0.46, y: 1.245, z: 0.58, seat: 1 },
+        santafe:  { y: 2.70, z: 0.90 },
+        pony:     { y: 2.00, z: 0.45 },
+        sonata:   { y: 1.35, z: 0.35 },
+        grandeur: { y: 1.83, z: 0.15 },
+        sleigh:   { x: 0.42, y: 1.38, z: 1.18, seat: 1 }
+    };
+    // 🦌 루돌프가 앞에서 끌 때 차종별 연결 위치 (rudZ = 루돌프 중심 z, frontZ/frontY/frontX = 차 앞범퍼·썰매 앞 고삐 연결점)
+    const PULL_MOUNT = {
+        sleigh:   { rudZ: -2.02, frontZ: -0.82, frontY: 0.78, frontX: 0.66 },
+        roadster: { rudZ: -3.38, frontZ: -2.18, frontY: 0.58, frontX: 0.68 },
+        santafe:  { rudZ: -3.95, frontZ: -2.75, frontY: 0.72, frontX: 0.72 },
+        pony:     { rudZ: -3.12, frontZ: -1.92, frontY: 0.58, frontX: 0.62 },
+        sonata:   { rudZ: -3.68, frontZ: -2.48, frontY: 0.52, frontX: 0.70 },
+        grandeur: { rudZ: -3.88, frontZ: -2.68, frontY: 0.62, frontX: 0.72 }
+    };
+    const reinsCache = {};
+    function getReins(carModel) {
+        if (reinsCache[carModel]) return reinsCache[carModel];
+        const pm = PULL_MOUNT[carModel] || PULL_MOUNT.pony;
+        const g = new THREE.Group(); g.name = 'rudolphReins';
+        const dz = pm.frontZ - pm.rudZ;   // 루돌프 기준 차 앞까지의 +z 거리
+        [-1, 1].forEach(sd => {
+            const curve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(sd * pm.frontX, pm.frontY, dz),
+                new THREE.Vector3(sd * (pm.frontX * 0.78), Math.min(pm.frontY, 0.64), dz * 0.52),
+                new THREE.Vector3(sd * 0.34, 0.62, 0.04)
+            ]);
+            const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.032, 7, false), REIN_GOLD);
+            m.castShadow = true; g.add(m);
+        });
+        return (reinsCache[carModel] = g);
+    }
     const cache = {};
     let cur = null, model = 'roadster';
     function get(id) {
         if (cache[id]) return cache[id];
         const def = PETS.find(p => p.id === id) || PETS[0];
         const root = new THREE.Group();
-        const base = def.prop ? def.prop(def.cushion) : buildCushion(def.cushion);
-        root.add(base);
+        const base = def.puller ? null : (def.prop ? def.prop(def.cushion) : buildCushion(def.cushion));
+        if (base) root.add(base);
         const holder = new THREE.Group(); holder.position.y = def.holderY ?? 0.17; root.add(holder);
         const m = def.build(); holder.add(m.group);
         addOutlines(root);
         const tie = m.tie ? buildTie(m.tie) : null;   // 외곽선은 넥타이가 직접 가짐
         if (tie) { m.tie.parent.add(tie); tie.visible = tieOn; }
+        const hat = m.hat ? buildSantaHat(m.hat) : null;
+        if (hat) { m.hat.parent.add(hat); hat.visible = xmasHatOn; }
         root.traverse(o => { if (o.isMesh && o.material !== OUTLINE) o.castShadow = true; });
-        return (cache[id] = { id, def, root, base, holder, model: m, tie });
+        return (cache[id] = { id, def, root, base, holder, model: m, tie, hat, reins: null });
     }
     return {
         cushionOf: id => (PETS.find(p => p.id === id) || PETS[0]).cushion,
         setLobby(v) { lobbyMode = v; },
         // 김부장 넥타이 착용/해제 (모든 반려동물에 한 번에)
         setTie(v) { tieOn = !!v; Object.values(cache).forEach(c => { if (c.tie) c.tie.visible = tieOn; }); },
+        // 🎅 연말 산타 모자 착용/해제
+        setXmas(v) { xmasHatOn = !!v; Object.values(cache).forEach(c => { if (c.hat) c.hat.visible = xmasHatOn; }); },
         mount(carMesh, carModel, id) {
             model = carModel;
-            if (!id) { if (cur && cur.root.parent) cur.root.parent.remove(cur.root); cur = null; return null; }   // 반려동물 없이
+            if (carMesh && carMesh.userData) delete carMesh.userData._sleighRig;
+            if (cur && cur.root.parent) cur.root.parent.remove(cur.root);
+            if (!id) { cur = null; return null; }   // 반려동물 없이
             cur = get(id);
+            if (cur.def.puller) {
+                const pm = PULL_MOUNT[carModel] || PULL_MOUNT.pony;
+                cur.root.position.set(0, 0.08, pm.rudZ);
+                cur.root.scale.setScalar(1);
+                cur.holder.scale.setScalar(1); cur.holder.position.y = 0; cur.holder.rotation.y = 0;
+                if (cur.reins && cur.reins.parent) cur.reins.parent.remove(cur.reins);
+                cur.reins = getReins(carModel);
+                cur.root.add(cur.reins);
+                carMesh.add(cur.root);
+                return cur;
+            }
             const mt = MOUNT[carModel] || MOUNT.pony;
             // 오픈카 조수석: 가죽 시트 크기에 방석·찻잔을 맞춰 등받이를 안 뚫게, 지붕 차는 원래 크기(1)로 복원
             if (mt.seat) {
@@ -417,12 +511,18 @@ return { group: g, tie: { parent: head, type: 'head', y: 0.09, z: 0.0, r: 0.135,
             carMesh.add(cur.root);
             return cur;
         },
-        mountPoint() { return MOUNT[model] || MOUNT.pony; },
+        mountPoint() {
+            if (cur && cur.def.puller) {
+                const pm = PULL_MOUNT[model] || PULL_MOUNT.pony;
+                return { x: 0, y: 0.55, z: pm.rudZ, puller: true };
+            }
+            return MOUNT[model] || MOUNT.pony;
+        },
         get current() { return cur; },
         tick(t, j, dt) {
             if (!cur) return;
             cur.model.update(reduceMotion ? 0 : t, j);
-            if (!lobbyMode) cur.holder.rotation.y += (0 - cur.holder.rotation.y) * Math.min(1, dt * 3);
+            if (!lobbyMode && !cur.def.puller) cur.holder.rotation.y += (0 - cur.holder.rotation.y) * Math.min(1, dt * 3);
         }
     };
 })();
@@ -441,7 +541,9 @@ const PET_INFO = [
     { id: 'parrot',  species: '앵무새',   persona: '고개를 갸웃거려요', cond: '서로 다른 대사 20개 보기', price: 225, direct: 450,
       met: () => cmSt().quotes >= 20, progress: () => `${Math.min(20, cmSt().quotes)}/20개` },
     { id: 'turtle',  species: '거북이',   persona: '느긋한 평화주의자', cond: '감속 능력 20회 사용', price: 375, direct: 750,
-      met: () => cmSt().slows >= 20, progress: () => `${Math.min(20, cmSt().slows)}/20회` }
+      met: () => cmSt().slows >= 20, progress: () => `${Math.min(20, cmSt().slows)}/20회` },
+    { id: 'rudolph', species: '루돌프',   persona: '빨간 코가 반짝반짝', cond: '🎄 연말 한정 · 루돌프 눈썰매 보유', price: 250, direct: 500, seasonal: 'xmas',
+      met: () => userData.ownedCars.includes('sleigh'), progress: () => '미보유' }
 ];
 const PET_IDS = PET_INFO.map(p => p.id);
 
@@ -505,6 +607,15 @@ const PET_LINES = {
         crash: ['…… (등껍질이 있어서 다행이야)', '끄응… (천천히 가자고 했잖아)'],
         win:   ['…… (거봐, 결국 도착하잖아)', '느릿~ (토끼보다 빨랐다)'],
         hello: ['…… (반갑구려)', '느릿~ (오래오래 함께해요)']
+    },
+    rudolph: {
+        start: ['딸랑! (빨간 코로 길 비춰줄게!)', '딸랑딸랑! (눈길도 문제없어!)'],
+        nag:   ['딸랑… (크리스마스엔 착한 말만!)', '킁! (저 사람에겐 선물 안 줄래!)', '딸랑! (내가 더 빨리 달려줄게!)'],
+        jump:  ['딸랑~! (하늘을 날아보자!)', '휘잉! (썰매 타는 기분이야!)'],
+        late:  ['딸랑딸랑! (10초! 코에 불 켜자!)', '킁! (마지막 배달 스퍼트!)'],
+        crash: ['딸랑… (코는 괜찮아! 다시 가자)', '어이쿠… (선물 안 떨어졌지?)'],
+        win:   ['딸랑딸랑! (배달 완료! 메리 크리스마스!)', '킁~! (오늘의 산타는 우리야!)'],
+        hello: ['딸랑! (반가워! 내 빨간 코 어때?)', '딸랑~ (같이 겨울 출근길 달리자!)']
     }
 };
 // 잔소리 대사별 맞춤 대답: [코스][대사 번호] = [웰시코기, 치즈냥, 햄스터, 토끼, 앵무새, 거북이] (QUOTES 순서와 같음)
@@ -519,8 +630,9 @@ function petSay(kind, force, quoteIdx) {
     if (!force && now < petSayReadyAt) return;
     let lines = (set[kind] || []).slice();
     if (kind === 'nag' && set.nagBy) lines = lines.concat(set.nagBy[selectedTheme] || []);
-    const exact = kind === 'nag' && quoteIdx >= 0 && PET_NAG_REACT[selectedTheme] && PET_NAG_REACT[selectedTheme][quoteIdx];
-    if (exact) lines = [exact[PET_ORDER.indexOf(id)]];          // 방금 나온 잔소리에 딱 맞는 대답
+    const pi = PET_ORDER.indexOf(id);
+    const exact = pi >= 0 && kind === 'nag' && quoteIdx >= 0 && PET_NAG_REACT[selectedTheme] && PET_NAG_REACT[selectedTheme][quoteIdx];
+    if (exact && exact[pi]) lines = [exact[pi]];          // 방금 나온 잔소리에 딱 맞는 대답
     if (!lines.length) return;
     lines = lines.filter(Boolean); if (!lines.length) return;
     const pool = lines.length > 1 ? lines.filter(l => l !== petLastLine) : lines;
@@ -535,5 +647,5 @@ function petSay(kind, force, quoteIdx) {
     document.getElementById('petBubble').classList.add('on');
 }
 function hidePetBubble() { petBubbleUntil = 0; document.getElementById('petBubble').classList.remove('on'); }
-const PET_EMOJI = { corgi: '🐶', cat: '🐱', hamster: '🐹', rabbit: '🐰', parrot: '🦜', turtle: '🐢' };
+const PET_EMOJI = { corgi: '🐶', cat: '🐱', hamster: '🐹', rabbit: '🐰', parrot: '🦜', turtle: '🐢', rudolph: '🦌' };
 
