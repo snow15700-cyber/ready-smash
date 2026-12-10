@@ -120,3 +120,22 @@ h1 { margin: 0; font-size: 24px; font-weight: 800; }
 .adm-log td { vertical-align: top; }
 .adm-log tr.quiet td { opacity: .6; }
 .adm-why { white-space: normal; min-width: 10em; max-width: 22em; word-break: break-all; }
+
+/* ── 탭 (운영 · 사람 · 신고) ── */
+.adm-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.adm-tabs a {
+  color: #fff; text-decoration: none; font-weight: 700; padding: 8px 16px; border-radius: 999px;
+  background: rgba(255,255,255,.08); border: 1px solid var(--glass-line);
+}
+.adm-tabs a.on { background: #fff; color: var(--tt-blue); }
+.adm-tabs .adm-count { display: inline-block; min-width: 1.4em; margin-left: 4px; padding: 0 6px; border-radius: 999px; background: var(--tt-red); color: #fff; font-size: 12px; text-align: center; }
+.adm-tab { display: flex; flex-direction: column; gap: 16px; }
+a.adm-btn { display: inline-block; text-decoration: none; }
+
+/* ── 👥 사람 ── */
+.adm-search { display: flex; gap: 8px; margin-bottom: 10px; }
+.adm-search .adm-input { flex: 1; min-width: 0; }
+.adm-people tr[data-id] { cursor: pointer; }
+.adm-people tr[data-id]:hover td, .adm-people tr[data-id]:focus td { background: rgba(255,255,255,.08); outline: none; }
+.adm-pill.bad { background: var(--tt-red); }
+.adm-person h2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

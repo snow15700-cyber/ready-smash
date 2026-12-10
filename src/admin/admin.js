@@ -1,22 +1,13 @@
 // 🛠️ 관리자 화면 (admin.html) — HANDOVER A-01·A-07, 서버 = supabase/94_admin_base.sql
-// 1단계: 로그인 + 상태판(읽기만). 가벼운 일반 웹 페이지(3D 없음).
+// 탭: 🛠️ 운영(상태판·스위치·변경 기록) · 👥 사람(people.js, SQL 95) · 🚩 신고. 가벼운 일반 웹 페이지(3D 없음).
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './admin.css';
 import { ONLINE, session, api } from './api.js';
 import { openChange } from './change.js';
+import { esc, kst, empty, pill, toast } from './ui.js';
+import { renderPeople } from './people.js';
 
 const app = document.getElementById('adm-app');
-
-// ── 작은 도우미 ──
-const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const kst = (t, withTime = true) => {
-  if (!t) return '—';
-  const d = new Date(t);
-  if (isNaN(d)) return esc(t);
-  return d.toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', weekday: 'short', ...(withTime ? { hour: '2-digit', minute: '2-digit', hour12: false } : {}) });
-};
-const empty = '<span class="adm-empty">비어 있음</span>';
-const pill = (on, yes = '켜짐', no = '꺼짐') => `<span class="adm-pill ${on ? 'on' : 'off'}">${on ? yes : no}</span>`;
 
 // ── 로그인 화면 ──
 function showLogin(msg = '') {
@@ -68,7 +59,6 @@ const CONFIG_ROWS = [
 ];
 
 function boardHtml(s) {
-  const me = session.get();
   const sale = s.xmas_sale || {};
   const saleOn = +sale.on || 0, saleAll = +sale.all || 0;
   const saleTxt = saleOn === 0 ? pill(false, '', '판매 안 함') : saleOn >= saleAll ? pill(true, '판매 중') : `<span class="adm-pill half">일부만 판매</span>`;
@@ -79,15 +69,6 @@ function boardHtml(s) {
   const now = Date.now();
 
   return `
-    <header class="adm-top">
-      <h1>🛠️ 관리자</h1>
-      <div class="adm-me">
-        <span><b>${esc(me?.name || s.admin)}</b> 님 · ${kst(me?.expires)}까지</span>
-        <button class="adm-btn ghost" id="adm-refresh" type="button">↻ 새로고침</button>
-        <button class="adm-btn ghost" id="adm-logout" type="button">로그아웃</button>
-      </div>
-    </header>
-
     <section class="adm-card">
       <h2>🎄 크리스마스</h2>
       <div class="adm-info">
@@ -142,46 +123,76 @@ function boardHtml(s) {
     <p class="adm-foot adm-dim">바꾼 것은 모두 서버의 변경 기록에 남아요 (누가·언제·전→후·이유). 마지막으로 불러온 때: ${kst(new Date())}</p>`;
 }
 
-async function showBoard() {
-  if (!session.get()?.token) return showLogin();
-  if (!app.querySelector('.adm-top')) app.innerHTML = '<p class="adm-loading">불러오는 중…</p>';
-  const s = await api.state();
-  if (s.status === 'no_admin') { session.set(null); return showLogin('로그인이 끝났어요. 다시 로그인해 주세요.'); }
-  if (s.status !== 'ok') {
-    app.innerHTML = `<section class="adm-card"><h2>서버에 연결하지 못했어요</h2><p>잠시 뒤 다시 해 주세요.</p>
-      <button class="adm-btn blue" id="adm-refresh" type="button">↻ 다시 불러오기</button></section>`;
-    document.getElementById('adm-refresh').onclick = showBoard;
-    return;
+// ── 틀: 머리줄 + 탭 (주소 #ops · #people · #reports 로 기억) ──
+const TABS = [['ops', '🛠️ 운영'], ['people', '👥 사람']];
+let tab = 'ops';
+const readTab = () => { const h = location.hash.slice(1).split('/')[0]; tab = TABS.some((t) => t[0] === h) ? h : 'ops'; };
+
+function kick(msg = '로그인이 끝났어요. 다시 로그인해 주세요.') { session.set(null); showLogin(msg); }
+
+function frame() {
+  if (document.getElementById('adm-tab')) {
+    app.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+    return document.getElementById('adm-tab');
   }
-  app.innerHTML = boardHtml(s);
-  lastState = s;
+  const me = session.get();
+  app.innerHTML = `
+    <header class="adm-top">
+      <h1>🛠️ 관리자</h1>
+      <div class="adm-me">
+        <span><b>${esc(me?.name)}</b> 님 · ${kst(me?.expires)}까지</span>
+        <button class="adm-btn ghost" id="adm-refresh" type="button">↻ 새로고침</button>
+        <button class="adm-btn ghost" id="adm-logout" type="button">로그아웃</button>
+      </div>
+    </header>
+    <nav class="adm-tabs">${TABS.map(([k, label]) => `<a href="#${k}" data-tab="${k}" class="${k === tab ? 'on' : ''}">${label}</a>`).join('')}</nav>
+    <div id="adm-tab" class="adm-tab"></div>`;
   document.getElementById('adm-refresh').onclick = showBoard;
-  app.querySelectorAll('[data-act]').forEach((b) => { b.onclick = () => onAction(b.dataset); });
-  document.getElementById('adm-log-n').onchange = (e) => { logLimit = +e.target.value; loadLog(); };
-  loadLog();
   document.getElementById('adm-logout').onclick = async () => {
     await api.logout();
-    session.set(null);
-    showLogin('로그아웃했어요.');
+    kick('로그아웃했어요.');
   };
+  return document.getElementById('adm-tab');
 }
+
+const ctx = { kick, after: (r, okText) => after(r, okText) };
+
+// 지금 탭 그리기 (바꾼 뒤·새로고침도 여기로)
+async function showBoard() {
+  if (!session.get()?.token) return showLogin();
+  readTab();
+  const box = frame();
+  if (tab === 'people') return renderPeople(box, ctx);
+  return showOps(box);
+}
+
+async function showOps(box) {
+  if (!box.querySelector('.adm-card')) box.innerHTML = '<p class="adm-loading">불러오는 중…</p>';
+  const s = await api.state();
+  if (s.status === 'no_admin') return kick();
+  if (tab !== 'ops') return; // 기다리는 동안 탭을 옮겼으면 그리지 않기
+  if (s.status !== 'ok') {
+    box.innerHTML = `<section class="adm-card"><h2>서버에 연결하지 못했어요</h2><p>잠시 뒤 다시 해 주세요.</p>
+      <button class="adm-btn blue" id="adm-retry" type="button">↻ 다시 불러오기</button></section>`;
+    document.getElementById('adm-retry').onclick = showBoard;
+    return;
+  }
+  box.innerHTML = boardHtml(s);
+  lastState = s;
+  box.querySelectorAll('[data-act]').forEach((b) => { b.onclick = () => onAction(b.dataset); });
+  document.getElementById('adm-log-n').onchange = (e) => { logLimit = +e.target.value; loadLog(); };
+  loadLog();
+}
+
+window.addEventListener('hashchange', () => { if (session.get()?.token && document.getElementById('adm-tab')) showBoard(); });
 
 // ── 2단계: 스위치 (바꾸기 전에 openChange 창에서 이유 + 확인) ──
 let lastState = null;
 
-function toast(text) {
-  document.querySelector('.adm-toast')?.remove();
-  const t = document.createElement('div');
-  t.className = 'adm-toast';
-  t.textContent = text;
-  document.body.appendChild(t);
-  setTimeout(() => t.remove(), 2600);
-}
-
 // 창이 닫힌 뒤: 바꿨으면 알림 + 상태판 다시 불러오기, 로그인이 끝났으면 로그인 화면
 async function after(r, okText) {
   if (!r) return;
-  if (r.status === 'no_admin') { session.set(null); return showLogin('로그인이 끝났어요. 다시 로그인해 주세요.'); }
+  if (r.status === 'no_admin') return kick();
   toast(okText);
   await showBoard();
 }
@@ -373,7 +384,7 @@ async function loadLog() {
   const box = document.getElementById('adm-log-body');
   if (!box) return;
   const r = await api.log(logLimit);
-  if (r.status === 'no_admin') { session.set(null); return showLogin('로그인이 끝났어요. 다시 로그인해 주세요.'); }
+  if (r.status === 'no_admin') return kick();
   if (r.status !== 'ok') { box.innerHTML = '<p class="adm-bad">변경 기록을 불러오지 못했어요.</p>'; return; }
   logRows = Array.isArray(r.rows) ? r.rows : [];
   box.innerHTML = logHtml(logRows);
