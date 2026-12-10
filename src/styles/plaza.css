@@ -49,6 +49,7 @@ button.pz-pov.on { background: rgba(42,93,176,.85); border-color: rgba(160,210,2
 .pz-who ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .pz-who li { display: flex; align-items: center; gap: 6px; padding: 7px 8px; border-radius: 12px; background: rgba(255,255,255,.06); }
 .pz-who li .who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pz-who .who-hid { opacity: .75; } .pz-who .who-hid-h { margin-top: 12px; opacity: .85; } /* 🙈 숨긴 사람 칸 (E-14) */
 .pz-who li .who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pz-who li .who small { font-size: 12px; color: rgba(255,255,255,.65); }
 .lobby .pz-who button { flex: none; font: 700 13px var(--font-ui); padding: 6px 10px; border-radius: 999px; color: #fff; background: rgba(255,255,255,.14); box-shadow: none; }
