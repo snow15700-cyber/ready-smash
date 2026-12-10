@@ -1,5 +1,5 @@
 import { ic } from '../icons.js';
-import { account, buyItem, equipEmotes, equipItem, gacha, loadShop, myEquip, testCoins, testEmotes } from '../account.js';
+import { account, buyItem, equipEmotes, equipItem, gacha, loadShop, myEquip, testCoins, testEmotes, xmasGiftStatus } from '../account.js';
 import { initAudio, playHit, playTable, playUI } from '../audio.js';
 import { ACH } from '../achievements.js';
 import { CATS, EMOTE_SLOTS, GACHA_PRICE, GRADES, ITEM, ITEMS, POOLS, emoteSlots, equipped, forSale, poolOpen, poolPity, swatch } from '../items.js';
@@ -255,6 +255,17 @@ function renderEmoteSpot(it) {
 
 // 뽑기 탭
 const SHOP_TABS = SEASON_XMAS ? ['char', 'arena', 'xmas'] : ['char', 'arena'];
+// 🎄 크리스마스가 끝났는지 (HANDOVER E-04, 사용자 확정 12/10) — 서버 '끝나는 날'(SQL 90 xmas_end)을 선물 상자 상태로 읽음
+//  null = 아직 모름 · true = 끝남(탭은 남기고 '이벤트가 끝났어요' + 뽑기 막음) · false = 진행 중
+let xmasEnded = null, xmasAsking = null;
+function askXmasEnded() {
+  xmasAsking ||= xmasGiftStatus().then((r) => {
+    xmasAsking = null;
+    xmasEnded = !!r?.ended; // 못 물어보면 '진행 중'으로 (뽑을 때 서버가 막으면 그때 다시 물어봄)
+    return xmasEnded;
+  }).catch(() => { xmasAsking = null; return (xmasEnded = false); });
+  return xmasAsking;
+}
 function renderGacha() {
   $('shop-tab-xmas')?.classList.toggle('hidden', !SEASON_XMAS);
   if (!SEASON_XMAS && shopTab === 'xmas') shopTab = 'char';
@@ -265,9 +276,13 @@ function renderGacha() {
   const ready = !!account.shop;
   const headIcon = pool === 'char' ? ic('shirt') : pool === 'arena' ? ic('image') : '🎄';
   const head = `<b>${headIcon} ${POOLS[pool].name}</b><span class="g-cats">${POOLS[pool].desc}</span>`;
-  const open = poolOpen(pool);
+  if (pool === 'xmas' && xmasEnded === null) askXmasEnded().then(() => { if (shopTab === 'xmas') renderGacha(); });
+  const ended = pool === 'xmas' && xmasEnded === true;
+  const open = poolOpen(pool) && !ended;
   const pityMax = poolPity(pool);
-  if (!items.length) {
+  if (ended) {
+    $('gacha-desc').innerHTML = `${head}<p class="soon-box">🎄 크리스마스 이벤트가 끝났어요<br><small>그동안 고마웠어요! 뽑은 아이템은 옷장에 그대로 있어요</small></p>`;
+  } else if (!items.length) {
     $('gacha-desc').innerHTML = `${head}<p class="soon-box">곧 열려요! 아직 아이템을 만드는 중이에요 🛠️</p>`;
   } else if (!open) {
     // 잠시 닫힘 (일반 아이템이 아직 없음). 무엇이 들어 있는지는 보여 주고, 누르면 왼쪽 '크게 보기'에
@@ -340,7 +355,12 @@ async function doGacha(count) {
   }
   const r = await (req || gacha(pool, count));
   if (r.status !== 'ok') {
-    gs.gachaError(SHOP_MSG[r.status] || SHOP_MSG.error);
+    let why = SHOP_MSG[r.status] || SHOP_MSG.error;
+    if (r.status === 'closed' && pool === 'xmas') { // 🎄 서버가 막음: 끝났는지 / 아직 안 열렸는지 (E-04)
+      xmasEnded = null;
+      why = (await askXmasEnded()) ? '🎄 크리스마스 이벤트가 끝났어요' : '🎄 크리스마스 뽑기는 아직 열리지 않았어요';
+    }
+    gs.gachaError(why);
     return;
   }
   renderWallet();
