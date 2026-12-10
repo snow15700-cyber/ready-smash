@@ -35,7 +35,8 @@ import { coinsHTML, hud } from './hud.js';
 import { lobbyRooms } from './lobbyList.js';
 import { TEAM_NAME, enterTable, h2hOf, leaveRoom, myId, myStreak, room, roomHooks } from './room.js';
 import { closeWindow, curScreen } from './screen.js';
-import { $, IS_MOBILE, MOBILE_MSG, esc, game, myNemesis, myNick, preview, world } from './state.js';
+import { $, IS_MOBILE, esc, game, myNemesis, myNick, preview, world } from './state.js';
+import { mobileBlocked } from './mobileWhy.js'; // 📱 휴대폰 사람 대결 안내 (HANDOVER E-15)
 import { BUBBLE_IN } from '../arena-plaza.js';
 import { aiWaveStart, bub, bubbleArena, bubbleClip, bubbleFrame, bubbleHooks, bubbleLeave, bubbleSeated, matchWaveDebug, matchWaveOut, rememberPlazaEnv, setSeated, stop as bubbleStop, warmWave } from './plazaBubble.js';
 
@@ -416,7 +417,7 @@ function onSeat(t, s) {
   if (room) return; // 경기 채널로 가는 중
   initAudio();
   playUI('click');
-  if (IS_MOBILE) { hud.toast(MOBILE_MSG, 2600); return; }
+  if (IS_MOBILE) { mobileBlocked(); return; }
   for (const a of addons()) { const why = a.beforeSit?.(t, s); if (why) { hud.toast(why, 2000); return; } } // 🔀 랜덤 매칭: 곧 이동하는 중이면 못 섬 · 기다리는 중이면 매칭 끄기
   const st = tableState(t);
   if (st.busy) { hud.toast(`${t + 1}번 탁구대는 경기 중이에요 · 탁구대를 누르면 관전`, 2400); return; }

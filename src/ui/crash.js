@@ -22,7 +22,7 @@ const CSS = `
 .sm-pill .x{cursor:pointer;opacity:.7;padding:0 6px;font-size:16px;background:none;border:0;color:#fff}
 `;
 let styled = false;
-function style() {
+export function style() { // 안내 창 모양(.sm-crash·.sm-card·.sm-b) — ui/mobileWhy.js도 씀
   if (styled) return;
   styled = true;
   const s = document.createElement('style');

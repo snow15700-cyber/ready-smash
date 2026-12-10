@@ -10,7 +10,8 @@ import { hud } from './hud.js';
 import { addSkip, startIntro } from './intro.js';
 import { announceRoom } from './lobbyList.js';
 import { show, stopGame } from './screen.js';
-import { $, IS_MOBILE, MOBILE_MSG, game, match, myNemesis, myNick, setGame, setMatch, tpill, world } from './state.js';
+import { $, IS_MOBILE, game, match, myNemesis, myNick, setGame, setMatch, tpill, world } from './state.js';
+import { mobileBlocked } from './mobileWhy.js'; // 📱 휴대폰 사람 대결 안내 (HANDOVER E-15)
 import { gotAch, runAchCheck } from './titles.js';
 
 // 내 연승 (로그인했을 때만, 서버가 준 값). 다른 선수 것은 경기 채널 명단의 'streak' (보여 주기만, 코인과 무관)
@@ -32,7 +33,7 @@ export const roomHooks = { onEnd: null, onResult: null };
 
 // 광장 탁구대에서 경기 채널로. t = 탁구대 번호(0~), players = [{id, side, slot}] (모든 PC가 같은 명단으로 계산)
 export function enterTable(code, host, mode, t, players, h2h = {}) {
-  if (IS_MOBILE) { hud.toast(MOBILE_MSG, 2600); return false; }
+  if (IS_MOBILE) { mobileBlocked(); return false; }
   initAudio();
   leaveRoom();
   const me = { id: myId, nick: myNick(), host, at: Date.now(), look: myEquip(), title: myTitle(), titleX: myNemesis(), streak: myStreak(), ...(account.loggedIn ? { pid: account.player.id } : { guest: true }), ...(host ? { mode } : {}) };

@@ -209,15 +209,15 @@
 | E-10 | [x] | `index.html`·`*.html` 캐시 헤더 명시 — **12/10: `vercel.json`에 `/`·`*.html` 캐시 헤더(86 커밋)** | `vercel.json`은 `/assets`에만 캐시 헤더를 둔다. 구 index.html이 사라진 해시 JS를 가리키면 빈 화면 | `vercel.json`에 `/`·`*.html`용 `Cache-Control: public, max-age=0, must-revalidate` 명시 |
 | E-11 | [ ] | Supabase/Realtime 장애 시 재시도·재연결 UI | `ONLINE`은 빌드 시점 env만 본다. 운영 중 Supabase가 죽으면 로컬 폴백으로 전환되지 않는다. RPC 실패는 재시도 없음 | RPC·채널 구독에 지수 백오프 재시도 + “다시 연결 중” UI. 장기 장애 시 읽기 전용 저하 모드 검토 |
 | E-12 | [ ] | 노치 세이프에어리어 + 줌 정책 통일 + `build.target` 명시 | `viewport-fit=cover` 없음. 메인 캔버스는 `position:fixed; inset:0`이라 노치 아래로 HUD가 들어갈 수 있다. 줌 정책이 페이지마다 다름 | `viewport-fit=cover` 추가 + HUD에 `env(safe-area-inset-*)` 패딩. 줌 차단 해제 또는 `touch-action`으로 대체. `build.target` 명시 + iOS Safari 실기 테스트 |
-| E-13 | [ ] | 메타·OG 문구 보완 | `index.html` description이 19자 단편(“월척을 낚고, 복식을 하고, 출근길까지 !”). `canonical`, `og:site_name`, `og:locale`, `twitter:title/description` 없음 | 완결 문장(~100자)으로 교체하고 OG/Twitter description과 통일. `canonical` 등 추가 |
+| E-13 | [x] 완료(12/10, test, 사용자 테스트 전) | 메타·OG 문구 보완 | `index.html` description·`og:description`·`twitter:description`을 A안(사용자 확정 12/10) “쉬는 시간 5분이면 충분해요! 마우스 하나로 치는 3D 탁구로 친구와 1대1·2대2 대결하고, 광장을 걸으며 낚시·대어잡이·출근길 레이스까지 즐기는 웹 게임이에요.”로 통일 | `canonical`, `og:site_name`, `og:locale`(ko_KR), `twitter:title/image` 추가. 카톡 미리보기는 카톡이 예전 것을 기억해 늦게 바뀔 수 있음 |
 | E-14 | [ ] | 신고·차단 기능 추가 | 신고·차단 기능 0건. 욕설 닉네임 유저를 유저가 스스로 막을 방법이 없다 | 최소 “이 유저 숨기기(로컬 차단)” + “운영자에게 신고”를 광장 유저 목록에 추가. 서버에 신고 접수 RPC·정지 플래그 설계 |
-| E-15 | [ ] | 휴대폰 사람 대결 불가 사유 명시 | 휴대폰은 광장·혼자 하기·관전만 가능하고 사람 대결이 막힌다. 사유가 UI에 설명되지 않는다 | 진입 시 이유 명시. 휴대폰용 간이 대결(터치 스윙) 로드맵을 정할지 결정 |
+| E-15 | [x] 완료(12/10, test, 사용자 테스트 전) | 휴대폰 사람 대결 불가 사유 명시 | `src/ui/mobileWhy.js`(새 파일): 휴대폰에서 사람 대결 자리를 **처음** 누르면 이유 창(마우스 휘두르는 속도·방향으로 치는데 손가락은 닿기 전 움직임을 몰라 공정하게 못 겨룸 + 휴대폰으로 할 수 있는 것), 그다음부터는 짧은 알림 '🔒 사람 대결은 PC에서만 해요'(사용자 확정 12/10). 본 적 있음 = localStorage `smash-mobile-why` | 터치 대결 로드맵은 D-12에서 따로 결정 |
 
 ### Phase 5 — P2 출시 후 순차
 
 | ID | 상태 | 할 일 |
 |---|---|---|
-| P-01 | [ ] | `public/404.html` 추가, CI 실패 시 배포 차단 여부 결정, Vercel Analytics 여부 결정 |
+| P-01 | [~] | `public/404.html` 추가 — **12/10 test: 완료(사용자 테스트 전)** '공이 탁구대 밖으로 나갔어요!' + [광장으로]·[09시 출근하러], 혼자 뜨는 가벼운 페이지·noindex(사용자 확정 12/10) · 남은 것: CI 실패 시 배포 차단 여부 결정, Vercel Analytics 여부 결정 |
 | P-02 | [ ] | 조각 경제: 교환가(50/150/500)가 코인 직구(500/1500/5000)보다 비싸 사실상 죽은 싱크. 교환가 하향 또는 중복 조각 지급량 상향, 조각 전용 아이템 추가 |
 | P-03 | [ ] | 고양이 옷장 ♥4·♥5 “곧 나와요” 빈 슬롯 숨기기 또는 대체 보상(칭호·코인). 빈 뽑기 통·옷장 카테고리 숨기기 또는 예정 시점 명시 |
 | P-04 | [ ] | `public/until09/` 구버전 파일 정리 여부 결정. `04-admin.js`/`admin-explore.js` 실제 동작 확인. until09가 `public/` 7.1MB 중 6.1MB 차지 |
