@@ -49,7 +49,7 @@ paintSoundBtns(); // 🔊 단추 그림 (soundBtn.js)
 const hudCv = $('fish-hud'), hg = hudCv.getContext('2d');
 const css = document.createElement('style');
 css.textContent = `
-#fish-ui.fish-ui { position: fixed; inset: 0; pointer-events: none !important; z-index: 6; background: none; padding: 0; margin: 0; } /* 덮개는 클릭을 그대로 아래(광장)로 */
+#fish-ui.fish-ui { position: fixed; inset: var(--sa-t, 0px) var(--sa-r, 0px) var(--sa-b, 0px) var(--sa-l, 0px); /* 노치 피하기 (HANDOVER E-12) */ pointer-events: none !important; z-index: 6; background: none; padding: 0; margin: 0; } /* 덮개는 클릭을 그대로 아래(광장)로 */
 #fish-ui .fish-hud { pointer-events: none !important; }
 .fish-ui button { pointer-events: auto; font-family: var(--font-ui, 'Pretendard Variable', system-ui, sans-serif); cursor: pointer; border: 0; }
 .fish-start { position: absolute; left: 50%; bottom: 122px; transform: translateX(-50%); height: 54px; padding: 0 28px; border-radius: 999px; font-weight: 800; font-size: 19px; color: #fff; background: linear-gradient(180deg, #2ea3e6, #1b6fb8); box-shadow: 0 8px 22px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.3); animation: fishPop .9s ease-in-out infinite alternate; }

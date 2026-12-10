@@ -42,6 +42,9 @@ h1 span { color: #ff6a2a; font-size: 52px; }
 .dirs small { display: block; font-size: 12px; color: #6b5c4a; }
 
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+/* 📱 노치·홈 막대 피하기 (HANDOVER E-12, index.html viewport-fit=cover): 경기 HUD·광장 HUD 판을 안전 구역 안으로 — 3D 캔버스(#c)는 끝까지 */
+:root { --sa-t: env(safe-area-inset-top, 0px); --sa-r: env(safe-area-inset-right, 0px); --sa-b: env(safe-area-inset-bottom, 0px); --sa-l: env(safe-area-inset-left, 0px); }
+#hud, .screen.lobby.plaza-on { inset: var(--sa-t) var(--sa-r) var(--sa-b) var(--sa-l); }
 #hud button { pointer-events: auto; }
 #judge.show { animation: pop .7s ease-out forwards; }
 #toast.show { opacity: 1; }
