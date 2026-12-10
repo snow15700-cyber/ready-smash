@@ -1034,6 +1034,11 @@ async function sqlCheck() {
     try { q(`select count(*) from public.pingpong_admin_log;`); noRead = false; } catch { /* 막힘 */ }
     must(noRead, '94: 브라우저가 관리자 기록 표를 직접 읽어요');
   }
+  { // L-06: 조회용 '지금 상태 사진' SQL이 최종 표 모양에서도 돌아가는지 (읽기만 함)
+    const snap = JSON.parse(psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', 'snapshot_l06.sql'), 'utf8')));
+    must(snap.players.count > 0 && snap.players.coins_sum > 0 && snap.xmas_items.all > 0 && Array.isArray(snap.goal_weeks) && snap.goal_weeks.length > 0 && Number.isInteger(snap.goal_weeks[0].got),
+      'L-06: snapshot_l06.sql 결과가 이상해요 ' + JSON.stringify({ p: snap.players, g: snap.goal_weeks }));
+  }
   { const left = staleFns(); must(!left.length, 'E-05: 점검 끝인데 최종 버전이 아닌 함수가 있어요(옛 파일을 다시 실행한 뒤 restoreFinal을 안 부름): ' + left.join(', ')); }
   return `${SQL_FILES.length}개 파일 × 2번 실행, 가입·로그인·상점·뽑기·구매·장착·업적·랭킹·쉬는 시간 보너스·오늘의 미션·세트·낚시(기포 자리·코인·도감·업적·월척), 크리스마스(뽑기 천장·루돌프·눈썰매·소원·선물 상자)·다 같이 목표·09시 이사, 표 잠금 확인, 최종 버전 함수 확인`;
 }

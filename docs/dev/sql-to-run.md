@@ -38,6 +38,7 @@
 - 🎁 보상 배정(맨 마지막에 정함): `pingpong_xmas_config`의 `wish_reward_item_id`(소원 첫 보상, 79) · `advent_reward_5`·`advent_reward_10`(84, 아이템 id 또는 `'sleigh'`) — 지금은 모두 비어 있음.
 
 ## 참고 SQL (운영용)
+- **📸 지금 상태 사진(L-06, 읽기만)** — `supabase/snapshot_l06.sql` 통째로 붙여 넣고 Run → `snapshot` 칸 하나를 복사해 Claude에게. 크리스마스 판매·설정·선물 상자·소원·주간 목표·회원 수·코인 합계/분포. 부스트 끝나기 전(12/13)과 뒤(12/15쯤)에 한 번씩. 결과는 HANDOVER L-06 칸에 적어 둠.
 - **🧹 오래된 기록 정리(93, 한 달에 한 번쯤)** — 지우기 전 백업 확인(`safety.md`):
   ```sql
   select public.pingpong__cleanup(90);

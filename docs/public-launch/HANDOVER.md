@@ -136,7 +136,7 @@
 | L-03 | [ ] | ★ 옛 09시 프로젝트 상태 확인 | `public/until09/js/02-online-ranking.js`에 옛 프로젝트 publishable 키가 하드코딩돼 있다. 본섭 키는 아니나, 옛 프로젝트 RLS·`admin_stats`/`admin_runs` 정의가 레포에 없어 키로 뭘 할 수 있는지 모른다 | 옛 프로젝트 대시보드에서 RLS·revoke·`admin_*` 정의·비밀번호 저장 방식·속도 제한을 확인한다. 필요 시 키 재생성 + 해당 파일 교체 + 재배포 |
 | L-04 | [ ] | ★ Vercel 대시보드 확인: `VITE_VERCEL_ENV` 등록 여부 | `src/net.js:11-14`가 이 값을 읽어 `IS_TEST`를 정한다. 등록 안 돼 있으면 test 프리뷰가 운영 방·로비·광장과 섞인다 | 대시보드에서 환경별 등록 여부를 확인하고, 없으면 등록하거나 `location.hostname` 기반 판정으로 바꾼다. 프리뷰에서 실제 방 코드로 운영 방과 섞이지 않는지 테스트한다 |
 | L-05 | [ ] | ★ Vercel 대시보드 확인: Deployment Protection, Node 버전, index.html 실제 캐시 헤더 | 프리뷰 URL 공개 여부, Vite 8이 요구하는 Node 버전, 구 index.html이 사라진 해시 JS를 가리키는 빈 화면 위험을 확인해야 한다 | 세 항목을 확인하고 결과를 기록한다. Node 버전은 고정한다 |
-| L-06 | [ ] | ★ 현재 운영값 스냅샷 | `on_sale`, `advent_on`, `approved`, `pingpong_xmas_config` 보상값, w1 달성·보상 수령 여부, main의 크리스마스 개시 여부를 모른다 | SQL Editor에서 현재값을 조회해 기록한다. 부스트 종료 전(12/13) `players.coins` 합계·분포 스냅샷도 떠 둔다 (스냅샷 SQL은 새로 작성 필요) |
+| L-06 | [~] | ★ 현재 운영값 스냅샷 — **12/10: 조회 SQL `supabase/snapshot_l06.sql`(읽기만, `check.cjs`가 돌려 봄) 만듦. 남은 것: 사용자가 12/13 전·12/15쯤 실행 → 결과를 여기 기록** | `on_sale`, `advent_on`, `approved`, `pingpong_xmas_config` 보상값, w1 달성·보상 수령 여부, main의 크리스마스 개시 여부를 모른다 | SQL Editor에서 현재값을 조회해 기록한다. 부스트 종료 전(12/13) `players.coins` 합계·분포 스냅샷도 떠 둔다 (스냅샷 SQL은 새로 작성 필요) |
 | L-07 | [ ] | ★ Supabase/Vercel 무료 플랜 한도 확인 | 동접·Realtime 메시지·DB 용량·함수 호출 한도를 코드에서는 알 수 없다 | 공식 문서에서 한도를 확인하고, 기준선·임계치를 정한다 |
 | L-08 | [ ] | 게임물 등급·연령 정책 확인 | 레포·문서 어디에도 등급·연령 관련 내용이 없다. 의무 여부는 이 감사에서 단정하지 않았다 | 별도 확인 후 연령 정책(가입 가능 연령, 보호자 동의 등)을 결정하고 기록한다 |
 
