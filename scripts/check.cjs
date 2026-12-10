@@ -1151,8 +1151,9 @@ async function browserChecks() {
         const { world, plaza } = window.__smash, v = plaza.view, cam = world.camera;
         const p0 = cam.position.clone(), q0 = cam.quaternion.clone();
         // 카메라를 명예의 전당 클릭 상자 안(문 앞 바로 앞)에 두고: 바닥을 누르면 바닥, 서쪽 골목 옷장을 누르면 꾸미기
-        cam.position.set(0, 2.2, -3.5); cam.lookAt(0.5, 0, 0); cam.updateMatrixWorld();
-        const ground = v.pick(...world.toScreen(0.5, 0, 0));
+        // 바닥 점은 분수(⛲ 동전 던지기, 11/29부터 눌림 — 중심 (0, 2) 반지름 3.62) 밖으로
+        cam.position.set(0, 2.2, -3.5); cam.lookAt(2.5, 0, -2.5); cam.updateMatrixWorld();
+        const ground = v.pick(...world.toScreen(2.5, 0, -2.5));
         cam.lookAt(-7.6, 1.5, -5.8); cam.updateMatrixWorld();
         const shop = v.pick(...world.toScreen(-7.6, 1.5, -5.8));
         cam.position.copy(p0); cam.quaternion.copy(q0); cam.updateMatrixWorld();
@@ -1306,6 +1307,10 @@ async function browserChecks() {
       await guest.evaluate(() => window.__smash.plaza.sit(1, 2));
       await waitFor(page, () => { const s = window.__smash.plaza.state(1); return s.mode === '1v1' && s.host?.me; }, null, 10000, '방장 화면: 1대1, 내가 방장');
       await waitFor(guest, () => !document.querySelector('#pz-table').classList.contains('hidden') && /준비/.test(document.querySelector('#pz-table').textContent), null, 10000, '자리 판');
+      // 경기장 그림 미리 준비(warmWave)를 '준비' 전에: 게임은 대기실에 들어오면(main.js) 이걸 부르는데, 그래픽 카드는 뒤에서 하지만
+      // 그래픽 카드 없는 점검 PC(CPU로 그리기)는 그 자리에서 탭이 10초+ 멈춘다 → 경기 채널 '9초 안에 시작'(room.js GO_WAIT)을 넘겨
+      // '상대와 연결하지 못했어요'로 끝남 (12/10 잼: 멈춤 11~13초). 미리 해 두면 준비 뒤 5초 안에 시작
+      for (const p of [page, guest]) await p.evaluate(async () => { (await import('/src/ui/plazaBubble.js')).warmWave(); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); });
       // 둘 다 준비 → 경기 화면 (VS 소개)
       await page.evaluate(() => window.__smash.plaza.ready());
       await page.waitForTimeout(600);
