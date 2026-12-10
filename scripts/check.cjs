@@ -810,7 +810,14 @@ function watch(page, tag, errs) {
 // 손님 입장 버튼: Playwright click은 '버튼이 멈춰 있나'를 화면 두 장으로 확인하는데, 광장 탭이 여럿이면 그래픽 카드 없는
 // 점검 PC에선 한 장에 0.6초+라 30초 시간 초과가 난다 (게임 고장 아님) → DOM click으로 (CLAUDE.md 테스트 요령)
 const guestIn = (p) => p.evaluate(() => document.querySelector('#btn-guest').click());
-const waitFor = (page, fn, arg, ms = 30000, what = '') => page.waitForFunction(fn, arg, { timeout: ms }).catch(() => { throw new Error(`시간 초과: ${what || fn.toString().slice(0, 120)}`); });
+// 시간 초과면 그 탭의 상태(화면 한 장에 걸린 시간·광장 연결·인원)를 같이 적는다 — 느린 PC 탓인지 고장인지 가르려고
+const tabInfo = (page) => page.evaluate(() => new Promise((res) => {
+  const P = window.__smash?.plaza, t0 = performance.now();
+  const info = (fr) => res(`화면 1장 ${fr} · 광장 연결 ${P ? !!P.pz.link : '?'} · 보이는 사람 ${P ? P.pz.people.size : '?'} · ${document.querySelector('#pz-count')?.textContent?.trim() || ''}`);
+  let n = 0; const f = () => (++n < 3 ? requestAnimationFrame(f) : info(`${Math.round((performance.now() - t0) / 3)}ms`)); requestAnimationFrame(f);
+  setTimeout(() => info('3초 넘음'), 3000);
+})).catch(() => '상태 못 읽음');
+const waitFor = (page, fn, arg, ms = 30000, what = '') => page.waitForFunction(fn, arg, { timeout: ms }).catch(async () => { throw new Error(`시간 초과: ${what || fn.toString().slice(0, 120)} (${await tabInfo(page)})`); });
 
 async function startVite() {
   const env = { ...process.env, VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '', NO_COLOR: '1', FORCE_COLOR: '0' };
@@ -1441,7 +1448,7 @@ async function browserChecks() {
           await p.waitForTimeout(17000); // 서버 최소 시간(전설 16초)보다 오래
           await p.evaluate(() => window.__fish.landNow());
           await p.waitForFunction(() => window.__fish.S.mode === 'result' && (window.__fish.S.result.coins != null || window.__fish.S.result.srvNote), null, { timeout: 60000 });
-          const res = await p.evaluate(async () => { const r = window.__fish.S.result, A = await import('/src/account.js'); return { kind: r.c.kind, coins: r.coins, note: r.srvNote, rank: await A.getFishRank('week'), dex: (await A.fishDex()).dex.length }; });
+          const res = await p.evaluate(async () => { const r = window.__fish.S.result, A = await import('/src/account.js'); return { kind: r.c.kind, coins: r.coins, note: r.srvNote, rank: (await A.getFishRankAll('week'))?.rows || [], /* 80: getFishRank → getFishRankAll(한 마리 = 한 칸) */ dex: (await A.fishDex()).dex.length }; });
           const bagged = await p.evaluate(() => !!window.__fish.S.result.bagged);
           must(!res.note && res.coins === 0 && (res.kind !== 'fish' || (bagged && res.rank[0]?.nick === '낚시점검')) && (res.kind === 'paddle' || res.dex === 1),
             '로그인 낚시(서버) 결과가 이상해요(35부터 물고기는 가방에 · 코인 0): ' + JSON.stringify(res).slice(0, 300));
