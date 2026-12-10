@@ -65,9 +65,12 @@ export async function autoLogin() {
   if (!token) return 'none';
   const r = await call('pingpong_me', { p_token: token });
   if (r.status === 'ok') { setUser(r.player); return 'ok'; }
-  if (r.status === 'no_session') { store.set(TOKEN_KEY, null); return 'none'; }
+  if (r.status === 'no_session') { store.set(TOKEN_KEY, null); sessionLost = true; return 'none'; } // E-09: 열쇠가 있었는데 서버가 모른다 = 로그인이 풀림
   return 'error';
 }
+// E-09: 자동 로그인 때 '로그인이 풀림'이었는지 한 번만 알려 준다 (로그인 화면이 안내 문구를 띄우고 지움)
+let sessionLost = false;
+export function takeSessionLost() { const v = sessionLost; sessionLost = false; return v; }
 
 // 로그인. 결과 status: ok | no_user | wrong_pin(left) | locked(wait) | error
 export async function login(nick, pin) {
@@ -99,8 +102,7 @@ export function playAsGuest(nick) {
   store.set(NICK_KEY, account.nick);
 }
 
-export async function logout() {
-  const token = store.get(TOKEN_KEY);
+function clearLogin() {
   store.set(TOKEN_KEY, null);
   account.guest = true;
   account.loggedIn = false; account.chat = null;
@@ -108,7 +110,20 @@ export async function logout() {
   account.shop = null;
   account.ach = null;
   account.missions = null;
+}
+
+export async function logout() {
+  const token = store.get(TOKEN_KEY);
+  clearLogin();
   if (token) await call('pingpong_logout', { p_token: token });
+}
+
+// 📵 모든 기기에서 로그아웃 (S-07, 서버 86 pingpong_logout_all). 결과 status: ok | no_session | error
+//  ok·no_session이면 이 기기도 로그아웃. error(서버 연결 실패)면 다른 기기가 안 풀렸을 수 있으니 이 기기도 그대로 둔다
+export async function logoutAll() {
+  const r = await call('pingpong_logout_all', { p_token: token() });
+  if (r.status === 'ok' || r.status === 'no_session') clearLogin();
+  return r;
 }
 
 // PIN 바꾸기. 결과 status: ok | bad_pin | wrong_pin | need_old_pin | no_session | error
