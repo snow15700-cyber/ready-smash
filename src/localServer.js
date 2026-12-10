@@ -337,6 +337,10 @@ function recoverFail(p, now, wrong) {
   p.fail = 0; p.lockCount = (p.lockCount || 0) + 1; p.lockedUntil = now + lockMin * 60000;
   return { status: 'locked', wait: lockMin * 60 };
 }
+// 95 ⛔ 정지 (supabase/95와 같은 규칙): p.bannedUntil = 시각(ms) | BAN_FOREVER(무기한, JSON에 남게 큰 숫자). PIN·코드가 맞을 때만 banned를 알려 줌
+const BAN_FOREVER = 8.64e15;
+const isBanned = (p, now) => (p?.bannedUntil || 0) > now;
+const bannedOut = (p) => ({ status: 'banned', forever: p.bannedUntil >= BAN_FOREVER, until: p.bannedUntil >= BAN_FOREVER ? null : new Date(p.bannedUntil).toISOString() });
 function localRecover(fn, a, p, now) {
   if (fn === 'pingpong_recover_info') return p ? { status: 'ok', has: !!p.recover, made_at: p.recoverAt || null } : { status: 'no_session' };
   if (!p) return { status: fn === 'pingpong_recover' ? 'no_user' : 'no_session' };
@@ -349,6 +353,7 @@ function localRecover(fn, a, p, now) {
   if (!p.recover) return { status: 'no_code' };
   if (!validPin(a.p_new_pin || '')) return { status: 'bad_pin' };
   if (String(a.p_code || '').replace(/[\s-]/g, '').toUpperCase() !== p.recover) return recoverFail(p, now, 'wrong_code');
+  if (isBanned(p, now)) { p.fail = 0; return bannedOut(p); } // 95: 정지 중엔 아무것도 안 바꿈
   p.pin = a.p_new_pin; p.fail = 0; p.lockCount = 0; p.lockedUntil = 0;
   p.recover = recoverNew(); p.recoverAt = new Date(now).toISOString();
   return { status: 'ok', code: recoverShow(p.recover) };
@@ -364,7 +369,7 @@ export function localServer(fn, a) {
   const newToken = (k) => { const t = Math.random().toString(36).slice(2) + Date.now().toString(36); db.sessions[t] = k; return t; };
   const now = Date.now();
   db.h2h ||= {};
-  const me = () => db.players[db.sessions[a.p_token]];
+  const me = () => { const p = db.players[db.sessions[a.p_token]]; return isBanned(p, now) ? undefined : p; }; // 95: 정지된 사람 토큰 = no_session
   const pj = (p) => ({ id: p.id, nick: p.nick, wins_1v1: p.w1 || 0, losses_1v1: p.l1 || 0, wins_2v2: p.w2 || 0, losses_2v2: p.l2 || 0, best_rally: p.best || 0, coins: p.coins || 0, win_streak: p.streak || 0, pieces: p.pieces || 0, equip: p.equip || {}, title: p.title || null, nemesis: p.achN?.nemesis || null,
     food: (p.foodUntil || 0) > now ? p.food : null, food_left: (p.foodUntil || 0) > now ? Math.ceil((p.foodUntil - now) / 1000) : 0 }); // 49
   const shopOut = (p, extra = {}) => ({ status: 'ok', player: pj(p), owned: p.owned || [], pity: { char: p.pityChar || 0, arena: p.pityArena || 0, xmas: p.pityXmas || 0 }, free: p.free ?? 50, ...extra }); // free: 무료 뽑기 50회(25)
@@ -470,7 +475,16 @@ export function localServer(fn, a) {
         p.fail = 0; p.lockCount = (p.lockCount || 0) + 1; p.lockedUntil = now + lockMin * 60000;
         out = { status: 'locked', wait: lockMin * 60 };
       } else out = { status: 'wrong_pin', left: 5 - p.fail };
-    } else { p.fail = 0; p.lockCount = 0; p.lockedUntil = 0; out = { status: 'ok', token: newToken(key(a.p_nick)), player: pj(p) }; }
+    } else if (isBanned(p, now)) { p.fail = 0; p.lockCount = 0; p.lockedUntil = 0; out = bannedOut(p); } // 95
+    else { p.fail = 0; p.lockCount = 0; p.lockedUntil = 0; out = { status: 'ok', token: newToken(key(a.p_nick)), player: pj(p) }; }
+  } else if (fn === 'local_test_ban') { // 시험용 ⛔ 정지 (진짜 서버는 관리자 pingpong_admin_ban). p_days 1·7·0(무기한)·-1(풀기)
+    const p = db.players[key(a.p_nick)], d = a.p_days | 0;
+    if (!p) out = { status: 'not_found' };
+    else {
+      p.bannedUntil = d < 0 ? 0 : d === 0 ? BAN_FOREVER : now + d * 86400e3;
+      if (d >= 0) for (const t of Object.keys(db.sessions)) if (db.sessions[t] === key(a.p_nick)) delete db.sessions[t]; // 들어와 있던 기기 로그아웃
+      out = d < 0 ? { status: 'ok' } : { ...bannedOut(p), status: 'ok' };
+    }
   } else if (fn === 'pingpong_signup') {
     const n = String(a.p_nick || '').trim();
     if (n.length < 1 || n.length > 10) out = { status: 'bad_nick' };
