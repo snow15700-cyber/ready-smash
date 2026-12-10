@@ -1142,13 +1142,16 @@ async function browserChecks() {
       must(await b.evaluate(() => { const S = window.__smash.fish.F.S; return Math.abs(S.standX - 9) < 0.3 && Math.abs(S.standZ - 43.6) < 0.3; }), '누른 자리에서 낚시가 시작되지 않아요');
       await b.evaluate(() => window.__smash.fish.F.dbg.cast(0, 0.5));
       await waitFor(a, (id) => { const o = window.__smash.fish.others.get(id); return o && o.bob.visible; }, bId, 20000, '다른 사람 화면에 낚시 찌');
+      // 진단: a 화면 명단에서 b가 잠깐 빠지는지 (GitHub 점검 PC에서 b가 15초 넘게 멈추면 a가 'b 나감'으로 봐서 잡기 신호를 버리는지 확인용)
+      await a.evaluate((id) => { const t0 = performance.now(); window.__gone = []; window.__goneT = setInterval(() => { if (!window.__smash.plaza.pz.people.has(id)) window.__gone.push(Math.round((performance.now() - t0) / 100) / 10); }, 200); }, bId);
       await b.bringToFront(); // 잡기 연출은 그려야 흘러감 (헤드리스는 뒤 탭을 거의 안 그림)
       await waitFor(b, () => window.__smash.fish.F.S.mode === 'wait' && window.__smash.fish.F.dbg.landNow(), null, JOIN, '바로 잡기');
       await waitFor(b, () => window.__smash.fish.F.S.mode === 'result', null, JOIN, '잡기 연출 끝');
       // a 화면을 볼 동안은 a를 앞으로 (GitHub 점검 PC의 브라우저는 b를 앞으로 가져오면 a의 화면 갱신이 멈춰 이 확인이 안 끝났음) → 확인 뒤 b를 다시 앞으로
       await a.bringToFront();
       await waitFor(a, (id) => performance.now() / 1000 - (window.__smash.plaza.view.figs.get(id)?.bubT ?? -99) < 120, bId, JOIN, '잡으면 다른 사람 화면에 말풍선') // 최근에 뜬 말풍선 (느린 PC는 잡기 연출이 길어서 넉넉히)
-        .catch(async (e) => { throw new Error(`${e.message}\n  a 화면 상태 ${await a.evaluate(() => document.visibilityState)} · b 말풍선 ${await a.evaluate((id) => JSON.stringify({ bubT: window.__smash.plaza.view.figs.get(id)?.bubT, now: performance.now() / 1000 }), bId)}`); });
+        .catch(async (e) => { throw new Error(`${e.message}\n  a 화면 상태 ${await a.evaluate(() => document.visibilityState)} · b 말풍선 ${await a.evaluate((id) => JSON.stringify({ bubT: window.__smash.plaza.view.figs.get(id)?.bubT, now: performance.now() / 1000, 명단에서빠진때: window.__gone.slice(0, 20) }), bId)}`); });
+      await a.evaluate(() => clearInterval(window.__goneT));
       await b.bringToFront();;
       await b.evaluate(() => document.querySelector('#fish-stop').click());
       await waitFor(a, (id) => { const o = window.__smash.fish.others.get(id); return !window.__smash.plaza.pz.people.get(id)?.fi && (!o || !o.bob.visible); }, bId, 15000, '그만하면 다른 사람 화면에서 찌 사라짐');
