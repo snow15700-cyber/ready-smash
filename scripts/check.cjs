@@ -1113,9 +1113,17 @@ async function browserChecks() {
       // 판 위에서 판 바닥을 누르면 그 자리 (높이 0 평면이 아니라 낮은 판 바닥 — 예전엔 그 위 빈 공중이 눌림)
       const pierPick = await b.evaluate(() => {
         const { world, plaza } = window.__smash, cam = world.camera, rc = world.renderer.domElement.getBoundingClientRect();
-        return [[6, 44.5], [12, 44.8]].map(([x, z]) => {
-          const v = cam.position.clone().set(x, -4.35, z).project(cam), h = plaza.view.pick(rc.left + (v.x + 1) / 2 * rc.width, rc.top + (1 - v.y) / 2 * rc.height);
-          return h?.ground && Math.hypot(h.ground[0] - x, h.ground[1] - z) < 0.2 ? 'ok' : JSON.stringify(h);
+        // 선착장엔 고양이(누를 수 있는 물체 = extra)가 돌아다녀서 마침 그 앞을 지나면 고양이가 눌린다 → 그때만 옆 자리로 다시
+        return [[6, 44.5], [12, 44.8]].map(([x0, z0]) => {
+          let last = null;
+          for (const [dx, dz] of [[0, 0], [0.8, 0], [-0.8, 0], [0, 0.5]]) {
+            const x = x0 + dx, z = z0 + dz;
+            const v = cam.position.clone().set(x, -4.35, z).project(cam), h = plaza.view.pick(rc.left + (v.x + 1) / 2 * rc.width, rc.top + (1 - v.y) / 2 * rc.height);
+            if (h?.ground && Math.hypot(h.ground[0] - x, h.ground[1] - z) < 0.2) return 'ok';
+            last = JSON.stringify(h);
+            if (!h?.extra) break;
+          }
+          return last;
         });
       });
       must(pierPick.every((r) => r === 'ok'), '낚시 판 바닥을 눌러도 그 자리가 안 눌려요: ' + pierPick.join(', '));
