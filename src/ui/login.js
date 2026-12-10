@@ -1,4 +1,4 @@
-import { account, changePin, checkGuestNick, claimDaily, cleanNick, lastNick, login, logout, logoutAll, playAsGuest, signup, takeSessionLost, validPin } from '../account.js';
+import { account, bannedText, changePin, checkGuestNick, claimDaily, cleanNick, lastNick, login, logout, logoutAll, playAsGuest, signup, takeSessionLost, validPin } from '../account.js';
 import { initAudio, playUI } from '../audio.js';
 import { hud } from './hud.js';
 import { HOWTO_KEY, show } from './screen.js';
@@ -196,6 +196,7 @@ async function doLogin() {
   $('login-pin').value = '';
   if (r.status === 'wrong_pin') msg.textContent = `PIN이 틀렸어요 (${r.left}번 더 틀리면 5분 동안 잠겨요)`;
   else if (r.status === 'locked') msg.textContent = `PIN을 5번 틀려서 잠겼어요. ${waitText(r.wait)} 뒤에 다시 해 주세요`;
+  else if (r.status === 'banned') msg.textContent = bannedText(r); // 95 ⛔
   else msg.textContent = LOGIN_MSG[r.status] || LOGIN_MSG.error;
   $('login-pin').focus();
 }

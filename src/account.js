@@ -72,7 +72,16 @@ export async function autoLogin() {
 let sessionLost = false;
 export function takeSessionLost() { const v = sessionLost; sessionLost = false; return v; }
 
-// 로그인. 결과 status: ok | no_user | wrong_pin(left) | locked(wait) | error
+// 95 ⛔ 정지 안내 문구 (로그인·PIN 복구 결과 banned(until, forever) — 서버는 PIN·코드가 맞을 때만 알려 줌)
+export function bannedText(r) {
+  if (r?.forever || !r?.until) return '이용이 정지됐어요 (무기한)';
+  const d = new Date(r.until);
+  if (isNaN(d)) return '이용이 정지됐어요';
+  const hm = `${d.getHours()}시${d.getMinutes() ? ` ${d.getMinutes()}분` : ''}`;
+  return `이용이 정지됐어요 (${d.getMonth() + 1}월 ${d.getDate()}일 ${hm}까지)`;
+}
+
+// 로그인. 결과 status: ok | no_user | wrong_pin(left) | locked(wait) | banned(until, forever) | error
 export async function login(nick, pin) {
   const r = await call('pingpong_login', { p_nick: cleanNick(nick), p_pin: pin });
   if (r.status === 'ok') setUser(r.player, r.token);
@@ -291,6 +300,8 @@ export async function testCoins(n) {
   if (ONLINE || !account.loggedIn) return { status: 'bad' };
   return takeShop(await call('local_test_coins', { p_token: token(), p_n: n }));
 }
+// 테스트용 ⛔ 정지 (가짜 서버에서만): days 1·7·0(무기한)·-1(풀기)
+export const testBan = (nick, days) => (ONLINE ? null : call('local_test_ban', { p_nick: cleanNick(nick), p_days: days }));
 export const myEquip = () => (account.loggedIn && account.player?.equip) || {};
 
 // 혼자 하기 최장 랠리 기록
