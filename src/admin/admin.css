@@ -139,3 +139,16 @@ a.adm-btn { display: inline-block; text-decoration: none; }
 .adm-people tr[data-id]:hover td, .adm-people tr[data-id]:focus td { background: rgba(255,255,255,.08); outline: none; }
 .adm-pill.bad { background: var(--tt-red); }
 .adm-person h2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* ── 👥 사람: 바꾸기 ── */
+.adm-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.adm-danger { border-color: rgba(255,90,96,.7); background: rgba(215,38,46,.14); }
+.adm-danger h2 { color: #ffb3b6; }
+.adm-danger p { margin: 0 0 12px; font-size: 14px; }
+.adm-modal.danger .adm-dialog { border: 2px solid var(--tt-red-hi); background: rgba(70,16,26,.94); }
+.adm-seg { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 6px; }
+.adm-seg label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.adm-pin { text-align: center; }
+.adm-pin-num { font-size: 64px; font-weight: 800; letter-spacing: .25em; padding: 12px 0 12px .25em; margin: 4px 0; border-radius: 14px; background: rgba(255,255,255,.12); font-variant-numeric: tabular-nums; user-select: all; }
+.adm-pin .adm-row { justify-content: center; }
+.adm-link { color: #fff; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }

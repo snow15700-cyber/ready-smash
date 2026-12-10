@@ -5,7 +5,7 @@ import './admin.css';
 import { ONLINE, session, api } from './api.js';
 import { openChange } from './change.js';
 import { esc, kst, empty, pill, toast } from './ui.js';
-import { renderPeople } from './people.js';
+import { renderPeople, playerLogVal, playerUndoPlan } from './people.js';
 
 const app = document.getElementById('adm-app');
 
@@ -310,6 +310,8 @@ let logRows = [];
 const ACTION_NAME = {
   login: '로그인', login_locked: '로그인 잠김', admin_set: '관리자 만들기·비밀번호', admin_drop: '관리자 지우기',
   xmas_sale: '🛍️ 크리스마스 판매', xmas_config: '⚙️ 설정값', goal_approve: '🤝 주간 목표 허락',
+  player_coins: '🪙 코인', player_ban: '⛔ 정지', player_unban: '✅ 정지 풀기', player_pin_reset: '🔑 임시 PIN',
+  player_delete: '🗑️ 계정 지우기', report_done: '🚩 신고 처리함',
 };
 const cfgLabel = (k) => CONFIG_ROWS.find((r) => r[0] === k)?.[1] || k;
 
@@ -319,6 +321,8 @@ function logVal(action, v) {
   if (action === 'xmas_sale' && 'on_sale' in v) return `${esc(v.on_sale)}개 판매`;
   if (action === 'xmas_config' && 'value' in v) return v.value == null || v.value === '' ? empty : `<code>${esc(v.value)}</code>`;
   if (action === 'goal_approve' && 'approved' in v) return pill(!!v.approved, '허락함', '안 함');
+  const pv = playerLogVal(action, v);
+  if (pv != null) return pv || '<span class="adm-dim">—</span>';
   return `<code>${esc(JSON.stringify(v))}</code>`;
 }
 
@@ -362,7 +366,14 @@ function undoPlan(row) {
       run: (reason) => api.goalApprove(w.id, on, reason),
     };
   }
-  return null; // 로그인·관리자 만들기 등은 되돌릴 수 없음
+  return playerUndoPlan(row); // 사람 줄(코인·정지·풀기). 로그인·임시 PIN·지우기·신고 처리 등은 null = 버튼 없음
+}
+
+// 사람 줄(player_* · report_done)이면 대상 닉네임 — 살아 있는 계정이면 누르면 그 사람 자세히
+function personLink(r) {
+  if (!/^player_|^report_done$/.test(r.action) || !r.target) return '';
+  const id = r.after?.id || r.before?.id;
+  return r.action !== 'player_delete' && id ? ` <a class="adm-link" href="#people/${encodeURIComponent(id)}">${esc(r.target)}</a>` : ` <b>${esc(r.target)}</b>`;
 }
 
 function logHtml(rows) {
@@ -371,7 +382,7 @@ function logHtml(rows) {
     <thead><tr><th>#</th><th>언제</th><th>누가</th><th>무엇을</th><th>전 → 후</th><th>이유</th><th></th></tr></thead>
     <tbody>${rows.map((r) => {
       const plan = undoPlan(r);
-      const what = `${esc(ACTION_NAME[r.action] || r.action)}${r.action === 'xmas_config' ? `<div class="adm-dim">${esc(cfgLabel(r.target))}</div>` : r.target && r.action === 'goal_approve' ? ` <code>${esc(r.target)}</code>` : ''}`;
+      const what = `${esc(ACTION_NAME[r.action] || r.action)}${r.action === 'xmas_config' ? `<div class="adm-dim">${esc(cfgLabel(r.target))}</div>` : r.target && r.action === 'goal_approve' ? ` <code>${esc(r.target)}</code>` : personLink(r)}`;
       const diff = r.before == null && r.after == null ? '<span class="adm-dim">—</span>' : `${logVal(r.action, r.before)} → ${logVal(r.action, r.after)}`;
       const btn = !plan ? '' : plan.none ? `<span class="adm-dim" title="${esc(plan.none)}">되돌릴 수 없음</span>`
         : `<button class="adm-btn ghost sm" data-undo="${esc(r.id)}" type="button">↶ 되돌리기</button>`;

@@ -3,30 +3,33 @@
 //  · input: 값 넣는 칸 HTML (없으면 켜기/끄기처럼 바뀔 값이 정해진 것)
 //  · preview(box) → { html, value, err } : 지금 입력으로 바뀔 값 (err가 있으면 버튼 잠김)
 //  · run(value, reason) → 서버 호출 Promise
+//  · inputLabel: 넣는 칸 이름 · reasonHint: 이유 칸 예시 글
+//  · danger: 빨간 테두리(계정 지우기처럼 되돌릴 수 없는 것)
 //  · reason: 이유 칸에 미리 넣을 글 (되돌리기 = "되돌리기: #id")
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const MSG = {
   need_reason: '이유를 2자 이상 적어 주세요.',
   bad: '서버가 값이 이상하다고 했어요. (없는 아이템 id · 날짜 형식 · 숫자 범위를 확인해 주세요)',
+  not_found: '그 사람(또는 신고)을 찾을 수 없어요. 이미 지워졌을 수 있어요.',
   error: '서버에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.',
 };
 
-export function openChange({ title, now, input = '', preview, note = '', reason = '', okLabel = '진짜로 바꾸기', run }) {
+export function openChange({ title, now, input = '', preview, note = '', reason = '', okLabel = '진짜로 바꾸기', danger = false, inputLabel = '바꿀 값', reasonHint = '예: 12/24 크리스마스 오픈', run }) {
   return new Promise((resolve) => {
     const wrap = document.createElement('div');
-    wrap.className = 'adm-modal';
+    wrap.className = 'adm-modal' + (danger ? ' danger' : '');
     wrap.innerHTML = `
       <form class="adm-card adm-dialog" role="dialog" aria-modal="true" aria-label="${esc(title)}">
         <h2>${title}</h2>
         <table class="adm-kv adm-diff">
           <tr><th>지금</th><td>${now}</td></tr>
-          ${input ? `<tr><th>바꿀 값</th><td class="adm-input-cell">${input}</td></tr>` : ''}
+          ${input ? `<tr><th>${esc(inputLabel)}</th><td class="adm-input-cell">${input}</td></tr>` : ''}
           <tr><th>바뀐 뒤</th><td class="adm-after"></td></tr>
         </table>
         ${note ? `<div class="adm-info">${note}</div>` : ''}
         <label class="adm-field">왜 바꾸나요? <span class="adm-dim">(2자 이상, 변경 기록에 남아요)</span>
-          <input class="adm-input adm-reason" maxlength="200" placeholder="예: 12/24 크리스마스 오픈" value="${esc(reason)}"></label>
+          <input class="adm-input adm-reason" maxlength="200" placeholder="${esc(reasonHint)}" value="${esc(reason)}"></label>
         <p class="adm-warn-line">⚠️ 진짜 서비스에 <b>바로</b> 적용돼요 (test 주소도 같은 DB)</p>
         <p class="adm-msg" role="alert"></p>
         <div class="adm-row">
