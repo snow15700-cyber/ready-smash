@@ -1139,7 +1139,11 @@ async function browserChecks() {
       await b.bringToFront(); // 잡기 연출은 그려야 흘러감 (헤드리스는 뒤 탭을 거의 안 그림)
       await waitFor(b, () => window.__smash.fish.F.S.mode === 'wait' && window.__smash.fish.F.dbg.landNow(), null, JOIN, '바로 잡기');
       await waitFor(b, () => window.__smash.fish.F.S.mode === 'result', null, JOIN, '잡기 연출 끝');
-      await waitFor(a, (id) => performance.now() / 1000 - (window.__smash.plaza.view.figs.get(id)?.bubT ?? -99) < 120, bId, JOIN, '잡으면 다른 사람 화면에 말풍선') // 최근에 뜬 말풍선 (느린 PC는 잡기 연출이 길어서 넉넉히);
+      // a 화면을 볼 동안은 a를 앞으로 (GitHub 점검 PC의 브라우저는 b를 앞으로 가져오면 a의 화면 갱신이 멈춰 이 확인이 안 끝났음) → 확인 뒤 b를 다시 앞으로
+      await a.bringToFront();
+      await waitFor(a, (id) => performance.now() / 1000 - (window.__smash.plaza.view.figs.get(id)?.bubT ?? -99) < 120, bId, JOIN, '잡으면 다른 사람 화면에 말풍선') // 최근에 뜬 말풍선 (느린 PC는 잡기 연출이 길어서 넉넉히)
+        .catch(async (e) => { throw new Error(`${e.message}\n  a 화면 상태 ${await a.evaluate(() => document.visibilityState)} · b 말풍선 ${await a.evaluate((id) => JSON.stringify({ bubT: window.__smash.plaza.view.figs.get(id)?.bubT, now: performance.now() / 1000 }), bId)}`); });
+      await b.bringToFront();;
       await b.evaluate(() => document.querySelector('#fish-stop').click());
       await waitFor(a, (id) => { const o = window.__smash.fish.others.get(id); return !window.__smash.plaza.pz.people.get(id)?.fi && (!o || !o.bob.visible); }, bId, 15000, '그만하면 다른 사람 화면에서 찌 사라짐');
       // 계단·선착장에서는 탁구채 대신 낚싯대를 들고 다님 (11/26): 그만해도 판 위니까 낚싯대, 광장으로 올라가면 탁구채
