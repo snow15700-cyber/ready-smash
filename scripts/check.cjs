@@ -1081,7 +1081,7 @@ async function browserChecks() {
       await waitFor(b, (id) => window.__smash.plaza.pz.people.has(id), aId, JOIN, '서로 보임 (반대쪽)');
       must(await a.evaluate(() => window.__smash.world.arena.root.visible === false && !window.__smash.world.table.visible), '광장인데 옛 배경·탁구대가 보여요');
       // 시간·날씨 (src/plazaSky.js): 표시 글자, 대구 해 뜨는/지는 시각이 그럴듯한지
-      await waitFor(a, () => /(아침|한낮|오후|일몰|저녁|밤) · (맑음|흐림|비|눈) · 대구/.test(window.__smash.plaza.sky.label()), null, 10000, '광장 시간·날씨 표시');
+      await waitFor(a, () => /(아침|한낮|오후|일몰|저녁|밤) · (맑음|흐림|비|눈) · 대구/.test(window.__smash.plaza.sky.label()), null, JOIN, '광장 시간·날씨 표시');
       sunOk = await a.evaluate(async () => {
         const { sunTimes } = await import('/src/plazaSky.js');
         const w = sunTimes(new Date('2026-12-21T03:00:00Z')), s = sunTimes(new Date('2026-06-21T03:00:00Z'));
@@ -1128,23 +1128,23 @@ async function browserChecks() {
       });
       must(pierPick.every((r) => r === 'ok'), '낚시 판 바닥을 눌러도 그 자리가 안 눌려요: ' + pierPick.join(', '));
       await b.evaluate(() => document.querySelector('#fish-start').click());
-      await waitFor(b, () => window.__smash.fish.on && document.body.classList.contains('fishing-on'), null, 20000, '광장 낚시 시작');
+      await waitFor(b, () => window.__smash.fish.on && document.body.classList.contains('fishing-on'), null, JOIN, '광장 낚시 시작');
       must(await b.evaluate(() => { const S = window.__smash.fish.F.S; return Math.abs(S.standX - 9) < 0.3 && Math.abs(S.standZ - 43.6) < 0.3; }), '누른 자리에서 낚시가 시작되지 않아요');
       await b.evaluate(() => window.__smash.fish.F.dbg.cast(0, 0.5));
       await waitFor(a, (id) => { const o = window.__smash.fish.others.get(id); return o && o.bob.visible; }, bId, 20000, '다른 사람 화면에 낚시 찌');
       await b.bringToFront(); // 잡기 연출은 그려야 흘러감 (헤드리스는 뒤 탭을 거의 안 그림)
-      await waitFor(b, () => window.__smash.fish.F.S.mode === 'wait' && window.__smash.fish.F.dbg.landNow(), null, 10000, '바로 잡기');
-      await waitFor(b, () => window.__smash.fish.F.S.mode === 'result', null, 30000, '잡기 연출 끝');
-      await waitFor(a, (id) => performance.now() / 1000 - (window.__smash.plaza.view.figs.get(id)?.bubT ?? -99) < 30, bId, 20000, '잡으면 다른 사람 화면에 말풍선');
+      await waitFor(b, () => window.__smash.fish.F.S.mode === 'wait' && window.__smash.fish.F.dbg.landNow(), null, JOIN, '바로 잡기');
+      await waitFor(b, () => window.__smash.fish.F.S.mode === 'result', null, JOIN, '잡기 연출 끝');
+      await waitFor(a, (id) => performance.now() / 1000 - (window.__smash.plaza.view.figs.get(id)?.bubT ?? -99) < 30, bId, JOIN, '잡으면 다른 사람 화면에 말풍선');
       await b.evaluate(() => document.querySelector('#fish-stop').click());
       await waitFor(a, (id) => { const o = window.__smash.fish.others.get(id); return !window.__smash.plaza.pz.people.get(id)?.fi && (!o || !o.bob.visible); }, bId, 15000, '그만하면 다른 사람 화면에서 찌 사라짐');
       // 계단·선착장에서는 탁구채 대신 낚싯대를 들고 다님 (11/26): 그만해도 판 위니까 낚싯대, 광장으로 올라가면 탁구채
       must(await a.evaluate((id) => window.__smash.fish.others.has(id) && !window.__smash.plaza.view.figs.get(id).c.blade.visible, bId), '선착장에 선 사람이 낚싯대를 안 들고 있어요');
       must(await b.evaluate(() => !window.__smash.fish.on && !document.body.classList.contains('fishing-on')), '그만하기가 안 돼요');
       await b.evaluate((pt) => window.__smash.plaza.walkTo(pt), bHome); // 원래 자리로 (뒤 점검의 클릭을 가리지 않게)
-      await waitFor(b, (pt) => Math.hypot(window.__smash.plaza.pz.myW.to[0] - pt[0], window.__smash.plaza.pz.myW.to[1] - pt[1]) < 0.3 && !window.__smash.plaza.pz.route.length, bHome, 30000, '원래 자리로');
+      await waitFor(b, (pt) => Math.hypot(window.__smash.plaza.pz.myW.to[0] - pt[0], window.__smash.plaza.pz.myW.to[1] - pt[1]) < 0.3 && !window.__smash.plaza.pz.route.length, bHome, JOIN, '원래 자리로');
       await b.waitForTimeout(4000); // 마지막 구간을 다 걸을 때까지
-      await waitFor(a, (id) => !window.__smash.fish.others.has(id), bId, 20000, '광장으로 올라가면 다시 탁구채');
+      await waitFor(a, (id) => !window.__smash.fish.others.has(id), bId, JOIN, '광장으로 올라가면 다시 탁구채');
       // 🪧 낚시 게시판 (계단 옆): 광장 누를 곳에 있고, 창이 3장(낚시 방법·팁·고양이)으로 열림
       const fb = await b.evaluate(async () => {
         const { PLAZA } = await import('/src/arena-plaza.js'), m = await import('/src/games/fishing/board.js');
@@ -1171,21 +1171,21 @@ async function browserChecks() {
       must(camPick[0] === 'ground' && camPick[1] === 'closet', '카메라가 건물 앞에 있을 때 클릭이 이상해요: ' + camPick.join(', '));
       // 정해진 채팅: 목록 번호만, 2초에 한 번
       await b.evaluate(() => { window.__smash.plaza.say('12'); window.__smash.plaza.say('13'); });
-      await waitFor(a, (id) => window.__smash.plaza.view.figs.get(id)?.bub.visible, bId, 10000, '상대 머리 위 말풍선');
+      await waitFor(a, (id) => window.__smash.plaza.view.figs.get(id)?.bub.visible, bId, JOIN, '상대 머리 위 말풍선');
       must(await b.evaluate(() => document.querySelector('#btn-say').disabled), '말하고 바로 또 말할 수 있어요 (2초에 한 번)');
       // 가게: 랭킹 건물을 클릭 → 걸어가서 랭킹 화면 → 돌아오면 다시 광장
       await a.evaluate(() => { document.querySelector('#lb-free')?.classList.add('hidden'); document.querySelector('#updates')?.classList.add('hidden'); });
       const pt = await a.evaluate(() => window.__smash.world.toScreen(0, 2.2, -7.5)); // 명예의 전당 (plaza.md 8장: 본관 앞 가운데)
       const under = await a.evaluate((pt) => { const el = document.elementFromPoint(pt[0], pt[1]), h = window.__smash.plaza.view.pick(pt[0], pt[1]); return `누른 곳: ${el ? el.id || el.tagName + '.' + el.className : '없음'} · 3D ${h ? h.shop?.id || h.spot?.id || JSON.stringify(h).slice(0, 80) : '없음'}`; }, pt);
       await a.mouse.click(pt[0], pt[1]);
-      await waitFor(a, () => !document.querySelector('#rank').classList.contains('hidden'), null, 20000, '랭킹 가게 → 랭킹 화면')
+      await waitFor(a, () => !document.querySelector('#rank').classList.contains('hidden'), null, JOIN, '랭킹 가게 → 랭킹 화면')
         .catch(async (e) => { throw new Error(`${e.message}\n  ${under} · 걷기 ${await a.evaluate(() => JSON.stringify([window.__smash.plaza.pz.myW, window.__smash.plaza.pz.route]))}`); });
       must(await a.evaluate(() => !!window.__smash.plaza.pz.link), '랭킹 화면을 보는 동안 광장에서 빠졌어요');
       // 화면 전환 (plaza.md 19장): 랭킹 창 뒤에도 광장 그대로 + 카메라가 시상대로 날아감, 걷기 클릭은 꺼짐
-      await waitFor(a, () => window.__smash.world.plazaOn && window.__smash.plaza.view.focusP > 0.99, null, 10000, '랭킹 창 뒤에 광장 + 카메라가 시상대로');
+      await waitFor(a, () => window.__smash.world.plazaOn && window.__smash.plaza.view.focusP > 0.99, null, JOIN, '랭킹 창 뒤에 광장 + 카메라가 시상대로');
       must(await a.evaluate(async () => { const { WIN_CAM } = await import('/src/ui/plazaWinCam.js'); const [x, y, z] = WIN_CAM.rank.pos; return window.__smash.world.camera.position.distanceTo({ x, y, z }) < 0.6; }), '랭킹 카메라가 명예의 전당 앞이 아니에요');
       await a.evaluate(() => document.querySelector('#btn-rank-back').click());
-      await waitFor(a, () => window.__smash.world.plazaOn && !document.querySelector('#lobby').classList.contains('hidden') && window.__smash.plaza.view.focusP === 0, null, 10000, '랭킹 → 광장 (카메라가 내 뒤로)');
+      await waitFor(a, () => window.__smash.world.plazaOn && !document.querySelector('#lobby').classList.contains('hidden') && window.__smash.plaza.view.focusP === 0, null, JOIN, '랭킹 → 광장 (카메라가 내 뒤로)');
       // 광장 20장 ② 눌러서 되는 곳: 빵집 → 김제빵 말풍선, 게시판 오른쪽 종이 → 치는 방법 창, 시계탑 → 쉬는 시간 알림, 전광판·시계 글자, 데크 위 높이
       const spotOk = await a.evaluate(async () => {
         const { PLAZA } = await import('/src/arena-plaza.js');
@@ -1202,7 +1202,7 @@ async function browserChecks() {
       must(spotOk.faces === 4 && spotOk.plate && spotOk.board && spotOk.keys, '시계탑·전광판 글자판을 못 찾았거나 안 그려요: ' + JSON.stringify(spotOk));
       must(spotOk.deckH > 0.2 && spotOk.groundH === 0, '전망대 데크 높이가 이상해요');
       await a.evaluate(async () => { const { PLAZA } = await import('/src/arena-plaza.js'); window.__smash.plaza.spot(PLAZA.spots.find((x) => x.id === 'board'), [1, 1.5, 0.4]); });
-      await waitFor(a, () => !document.querySelector('#howto').classList.contains('hidden'), null, 20000, '게시판 오른쪽 종이 → 걸어가서 치는 방법 창');
+      await waitFor(a, () => !document.querySelector('#howto').classList.contains('hidden'), null, JOIN, '게시판 오른쪽 종이 → 걸어가서 치는 방법 창');
       await a.evaluate(() => document.querySelector('#btn-howto-close').click());
       // 걷는 길이 탁구대에 막히면 모서리를 돌아서 간다 (1번 탁구대 건너편 자리 → 탁구대 앞에서 멈추지 않음)
       const around = await b.evaluate(async () => {
@@ -1212,20 +1212,20 @@ async function browserChecks() {
       must(around >= 2, '탁구대를 돌아가는 길을 못 찾아요');
       // ③ 김제빵 탁구대: b가 혼자 하기를 시작하면 a 화면에선 b 캐릭터가 사라지고 '🔥 1명 도전 중', 끝나면 다시 보임
       await b.evaluate(() => window.__smash.plaza.kim());
-      await waitFor(b, () => window.__smash.game?.mode === 'ai' && window.__smash.plaza.pz.link, null, 20000, '김제빵 탁구대 → 혼자 하기 (광장 채널은 그대로)');
+      await waitFor(b, () => window.__smash.game?.mode === 'ai' && window.__smash.plaza.pz.link, null, JOIN, '김제빵 탁구대 → 혼자 하기 (광장 채널은 그대로)');
       await waitFor(a, (id) => window.__smash.plaza.kimN === 1 && !window.__smash.plaza.view.figs.has(id) && window.__smash.plaza.view.kimN === 1, bId, 15000, "상대 화면: 도전자는 안 보이고 '🔥 1명 도전 중'");
       await b.evaluate(() => document.querySelector('#exit').click());
-      await waitFor(a, (id) => window.__smash.plaza.kimN === 0 && window.__smash.plaza.view.figs.has(id), bId, 15000, '혼자 하기를 끝내면 다시 광장에 보임');
+      await waitFor(a, (id) => window.__smash.plaza.kimN === 0 && window.__smash.plaza.view.figs.has(id), bId, JOIN, '혼자 하기를 끝내면 다시 광장에 보임');
       // ⑤ 모집 알림·콕 집어 초대: a가 1번 탁구대에 서서 '구해요' → b 화면 위 띠 / a가 b를 눌러 초대 → b 수락 → 같은 탁구대
       await a.evaluate(() => window.__smash.plaza.sit(0, 0));
-      await waitFor(b, () => window.__smash.plaza.state(0).n === 1, null, 10000, 'b 화면에 a가 1번 탁구대에 섬');
+      await waitFor(b, () => window.__smash.plaza.state(0).n === 1, null, JOIN, 'b 화면에 a가 1번 탁구대에 섬');
       await a.evaluate(() => window.__smash.plaza.call());
       await waitFor(b, () => !document.querySelector('#pz-call').classList.contains('hidden') && /1번 탁구대/.test(document.querySelector('#pz-call').textContent), null, 10000, "b 화면에 '1번 탁구대 … 구해요!' 띠");
       must(await a.evaluate(() => document.querySelector('#pz-table [data-pzt="call"]').disabled), "'구해요'를 보낸 뒤 15초 동안 버튼이 잠기지 않아요");
       await a.evaluate((id) => { window.__smash.plaza.person(id); window.__smash.plaza.invite(); }, bId);
-      await waitFor(b, () => !document.querySelector('#pz-invite').classList.contains('hidden'), null, 10000, 'b가 초대를 받음');
+      await waitFor(b, () => !document.querySelector('#pz-invite').classList.contains('hidden'), null, JOIN, 'b가 초대를 받음');
       await b.evaluate(() => document.querySelector('#pz-invite [data-ok]').click());
-      await waitFor(a, () => window.__smash.plaza.state(0).n === 2, null, 15000, '초대 수락 → 같은 탁구대에 섬');
+      await waitFor(a, () => window.__smash.plaza.state(0).n === 2, null, JOIN, '초대 수락 → 같은 탁구대에 섬');
       await b.evaluate(() => window.__smash.plaza.unseat());
       await a.evaluate(() => window.__smash.plaza.unseat());
       // 김제빵 부르기 (사람 3명 흉내: 가짜 두 명을 같은 탁구대에) → 김제빵 자리·뛰어오기 → 사람이 줄면 돌아감
@@ -1275,7 +1275,7 @@ async function browserChecks() {
         const list = Array.from({ length: 40 }, (_, i) => ({ id: 'x' + i, nick: 'n' + i, at: 1, w: { from: [0, 0], to: [0, 0], t: 1 } }));
         window.__smash.plaza.fakeList([...list, { id: [...window.__smash.plaza.view.figs.entries()].find(([, f]) => f.me)[0], nick: 'me', at: me.at, w: me.myW }]);
       });
-      await waitFor(a, () => window.__smash.plaza.pz.full && !window.__smash.plaza.pz.link && /꽉 찼어요/.test(document.querySelector('#pz-count').textContent), null, 10000, '41번째는 광장 채널에 못 들어감');
+      await waitFor(a, () => window.__smash.plaza.pz.full && !window.__smash.plaza.pz.link && /꽉 찼어요/.test(document.querySelector('#pz-count').textContent), null, JOIN, '41번째는 광장 채널에 못 들어감');
       } finally { for (const p of opened) await p.close().catch(() => {}); } // 실패해도 탭을 닫아 다음 점검이 느려지지 않게
       flush();
       // 날씨 흉내 (?wx=snow&sky=night): 눈이 내리고 밤 하늘
