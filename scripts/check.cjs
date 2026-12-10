@@ -818,6 +818,8 @@ function watch(page, tag, errs) {
 // 점검 PC에선 한 장에 0.6초+라 30초 시간 초과가 난다 (게임 고장 아님) → DOM click으로 (CLAUDE.md 테스트 요령)
 // 새 탭이 광장에 붙기까지: 그래픽 카드 없는 점검 PC(CPU 4개)는 광장 탭이 하나 돌고 있으면 두 번째 탭이 붙는 데 16~18초 (12/10 잼) → 넉넉히
 const JOIN = 60000;
+// 새 탭 열기(페이지 받기·첫 화면): GitHub 점검 PC는 앞 탭들이 돌고 있으면 60초를 넘기기도 함
+const LOAD = 120000;
 const guestIn = (p) => p.evaluate(() => document.querySelector('#btn-guest').click());
 // 시간 초과면 그 탭의 상태(화면 한 장에 걸린 시간·광장 연결·인원)를 같이 적는다 — 느린 PC 탓인지 고장인지 가르려고
 const tabInfo = (page) => page.evaluate(() => new Promise((res) => {
@@ -919,7 +921,7 @@ async function browserChecks() {
       const p = await ctx.newPage();
       watch(p, '휴대폰', errs);
       const shown = async (q, sel) => {
-        await p.goto(`${URL}/?debug=1&intro=0&acct=9&${q}`); // 86: window.__smash는 ?debug일 때만 노출
+        await p.goto(`${URL}/?debug=1&intro=0&acct=9&${q}`, { timeout: LOAD }); // 86: window.__smash는 ?debug일 때만 노출
         await waitFor(p, () => window.__smash?.world && !document.querySelector('#login').classList.contains('hidden'), null, 60000, '로그인 화면 (' + q + ')');
         await p.fill('#login-nick', '점검폰');
         await guestIn(p);
@@ -1063,8 +1065,8 @@ async function browserChecks() {
         const p = await ctx.newPage();
         opened.push(p); // 만드는 도중 실패해도 finally에서 닫게
         watch(p, '광장 ' + nick, errs);
-        await p.goto(URL + '/?debug=1&intro=0&acct=' + acct); // 86: window.__smash는 ?debug일 때만 노출
-        await waitFor(p, () => window.__smash?.world && !document.querySelector('#login').classList.contains('hidden'), null, 60000, '광장 탭 준비');
+        await p.goto(URL + '/?debug=1&intro=0&acct=' + acct, { timeout: LOAD }); // 86: window.__smash는 ?debug일 때만 노출
+        await waitFor(p, () => window.__smash?.world && !document.querySelector('#login').classList.contains('hidden'), null, LOAD, '광장 탭 준비');
         // 치는 방법 창·업데이트 내역 창(못 본 새 업데이트가 있으면 광장에서 저절로 뜸 — 랭킹 건물 클릭을 가림)은 본 걸로
         await p.evaluate(async () => { const { LATEST_UPDATE } = await import('/src/updates.js'); try { localStorage.setItem('smash-howto-seen', '1'); localStorage.setItem('smash-updates-seen', LATEST_UPDATE); } catch {} document.querySelector('#howto')?.classList.add('hidden'); });
         await p.fill('#login-nick', nick);
@@ -1284,8 +1286,8 @@ async function browserChecks() {
       const n = await ctx.newPage();
       watch(n, '광장 밤 눈', errs);
       try {
-        await n.goto(URL + '/?debug=1&intro=0&acct=6&wx=snow&sky=night'); // 86: window.__smash는 ?debug일 때만 노출
-        await waitFor(n, () => window.__smash?.world && !document.querySelector('#login').classList.contains('hidden'), null, 60000, '밤·눈 탭 준비');
+        await n.goto(URL + '/?debug=1&intro=0&acct=6&wx=snow&sky=night', { timeout: LOAD }); // 86: window.__smash는 ?debug일 때만 노출
+        await waitFor(n, () => window.__smash?.world && !document.querySelector('#login').classList.contains('hidden'), null, LOAD, '밤·눈 탭 준비');
         await n.fill('#login-nick', '눈사람');
         await guestIn(n);
         await waitFor(n, () => window.__smash.plaza.sky && /밤 · 눈/.test(window.__smash.plaza.sky.label()), null, JOIN, '밤·눈 표시');
@@ -1302,8 +1304,8 @@ async function browserChecks() {
       watch(guest, '참가자', errs);
       let viewer = null;
       try { // 참가자 탭 준비 중 실패해도 finally에서 닫게
-      await guest.goto(URL + '/?debug=1&intro=0&acct=2'); // 86: window.__smash는 ?debug일 때만 노출
-      await waitFor(guest, () => window.__smash?.world, null, 60000, '참가자 탭 준비');
+      await guest.goto(URL + '/?debug=1&intro=0&acct=2', { timeout: LOAD }); // 86: window.__smash는 ?debug일 때만 노출
+      await waitFor(guest, () => window.__smash?.world, null, LOAD, '참가자 탭 준비');
       await guest.evaluate(() => document.querySelector('#howto')?.classList.add('hidden'));
       await guest.fill('#login-nick', '점검참가');
       await guestIn(guest);
@@ -1329,7 +1331,7 @@ async function browserChecks() {
       await page.waitForTimeout(600);
       must(await page.evaluate(() => !window.__smash.room), '혼자만 준비했는데 시작돼요');
       await guest.evaluate(() => window.__smash.plaza.ready());
-      for (const p of [page, guest]) await waitFor(p, () => window.__smash.intro && window.__smash.intro.seg && window.__smash.intro.seg !== 'dim', null, 30000, '연출: VS 소개');
+      for (const p of [page, guest]) await waitFor(p, () => window.__smash.intro && window.__smash.intro.seg && window.__smash.intro.seg !== 'dim', null, JOIN, '연출: VS 소개');
       // 경기 시작 물결 (plaza.md 19장 ⓑ): 광장 → 방장 경기장 (VS 소개 첫 장면), 늦어도 VS 장면 전에 끝
       for (const p of [page, guest]) must(await p.evaluate(() => window.__smash.intro.wave === true), '경기 시작 물결이 안 시작됐어요');
       // 경기가 시작되면 선수는 광장 채널에서 빠진다 (선수 부담 0)
@@ -1338,7 +1340,7 @@ async function browserChecks() {
       await waitFor(guest, () => document.querySelectorAll('#vi-skip-dots i.on').length === 1, null, 10000, '참가자 화면에 건너뛰기 초록 불 1개');
       await guest.evaluate(() => document.querySelector('#vi-skip-btn').click());
       for (const p of [page, guest]) await waitFor(p, () => !window.__smash.intro || window.__smash.intro.seg.includes('hush'), null, 10000, '모두 건너뛰기 → 정적');
-      for (const p of [page, guest]) await waitFor(p, () => window.__smash.game && !window.__smash.intro, null, 30000, '경기 시작');
+      for (const p of [page, guest]) await waitFor(p, () => window.__smash.game && !window.__smash.intro, null, JOIN, '경기 시작');
       for (const p of [page, guest]) must(await p.evaluate(() => !window.__smash.plaza.mwave.on && !document.body.classList.contains('mwave') && !window.__smash.world.plaza.root.visible && window.__smash.world.arena.root.visible && window.__smash.plaza.view.frameT === null), '경기 시작 물결이 끝나지 않았거나 광장이 남아 있어요');
       // 선수끼리 WebRTC 직접 연결 (같은 브라우저 탭끼리도 붙음) → 경기 화면에 '⚡ 직접 연결'
       for (const p of [page, guest]) await waitFor(p, () => window.__smash.room?.link.direct() && /직접 연결/.test(document.querySelector('#net-pill').textContent) && !document.querySelector('#net-pill').classList.contains('hidden'), null, 15000, "WebRTC 직접 연결 '⚡ 직접 연결' 표시");
@@ -1350,8 +1352,8 @@ async function browserChecks() {
       // 관전: 세 번째 탭이 광장에서 경기 중인 2번 탁구대를 누르면 중계 화면
       viewer = await ctx.newPage();
       watch(viewer, '관중', errs);
-      await viewer.goto(URL + '/?debug=1&intro=0&acct=3'); // 86: window.__smash는 ?debug일 때만 노출
-      await waitFor(viewer, () => window.__smash?.world, null, 60000, '관중 탭 준비');
+      await viewer.goto(URL + '/?debug=1&intro=0&acct=3', { timeout: LOAD }); // 86: window.__smash는 ?debug일 때만 노출
+      await waitFor(viewer, () => window.__smash?.world, null, LOAD, '관중 탭 준비');
       await viewer.evaluate(() => document.querySelector('#howto')?.classList.add('hidden'));
       await viewer.fill('#login-nick', '점검관중');
       await guestIn(viewer);
@@ -1384,7 +1386,7 @@ async function browserChecks() {
       // 한 판 더: 둘 다 누르면 다시 시작
       await page.evaluate(() => window.__smash.plaza.ready());
       await guest.evaluate(() => window.__smash.plaza.ready());
-      for (const p of [page, guest]) await waitFor(p, () => window.__smash.intro && window.__smash.room?.inGame, null, 30000, '한 판 더 → 다시 VS 소개');
+      for (const p of [page, guest]) await waitFor(p, () => window.__smash.intro && window.__smash.room?.inGame, null, JOIN, '한 판 더 → 다시 VS 소개');
       flush();
       // 방장이 경기 중에 나가면: 방장은 자리에서 내려오고, 참가자는 광장 자리로 돌아옴
       await page.evaluate(() => document.querySelector('#exit').click());
