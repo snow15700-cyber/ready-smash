@@ -1,0 +1,84 @@
+/* 🛠️ 관리자 화면 — '탁구 색 + 유리'(docs/dev/design.md 1장)를 가볍게: 남색 바탕 + 흰 반투명 유리 카드, 빨강 = 중요 버튼, 파랑 = 두 번째 */
+:root {
+  --tt-red: #D7262E; --tt-red-hi: #E5343B; --tt-red-lo: #C81F27;
+  --tt-blue: #1F4E9C; --tt-blue-hi: #2A5DB0; --tt-blue-lo: #1C468C;
+  --tt-ball: #FF8A1F;
+  --glass: rgba(255,255,255,.10); --glass-line: rgba(255,255,255,.26);
+  --font-ui: 'Pretendard Variable', Pretendard, -apple-system, system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html { background: #0e1a3a; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  font-family: var(--font-ui); color: #fff; font-size: 15px; line-height: 1.5;
+  background: radial-gradient(1200px 700px at 15% -10%, #2A5DB0 0%, transparent 60%), linear-gradient(160deg, #183d7c 0%, #0e1a3a 70%) no-repeat;
+  background-color: #0e1a3a;
+}
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; background: rgba(255,255,255,.12); padding: 1px 5px; border-radius: 6px; }
+
+/* 맨 위 고정 경고 */
+.adm-warn {
+  position: sticky; top: 0; z-index: 10; padding: 10px 16px; text-align: center; font-size: 14px;
+  background: var(--tt-red); box-shadow: 0 2px 12px rgba(0,0,0,.25);
+}
+
+.adm-app { width: min(980px, 100%); margin: 0 auto; padding: 18px 16px 40px; display: flex; flex-direction: column; gap: 16px; }
+.adm-card {
+  background: var(--glass); border: 1px solid var(--glass-line); border-radius: 18px; padding: 18px 20px;
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 8px 28px rgba(0,0,0,.18);
+}
+.adm-card h2 { margin: 0 0 12px; font-size: 18px; }
+h1 { margin: 0; font-size: 24px; font-weight: 800; }
+
+/* 로그인 */
+.adm-login { width: min(400px, 100%); margin: 8vh auto 0; display: flex; flex-direction: column; gap: 12px; }
+.adm-sub { margin: -6px 0 4px; opacity: .75; }
+.adm-field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; opacity: .95; }
+.adm-field input, .adm-input {
+  font: inherit; font-size: 16px; color: #fff; padding: 10px 12px; border-radius: 10px; outline: none;
+  border: 1px solid var(--glass-line); background: rgba(0,0,0,.22);
+}
+.adm-field input:focus, .adm-input:focus { border-color: #fff; }
+.adm-msg { margin: 0; min-height: 1.5em; color: #ffd0d2; font-size: 14px; }
+.adm-note { margin: 0; text-align: center; font-size: 12px; opacity: .65; }
+
+/* 버튼: 평평 + 누르면 살짝 작아짐 */
+.adm-btn { font: inherit; font-weight: 700; font-size: 15px; color: #fff; border: 0; border-radius: 10px; padding: 10px 16px; cursor: pointer; transition: transform .08s, filter .12s; }
+.adm-btn:hover:not(:disabled) { filter: brightness(1.08); }
+.adm-btn:active:not(:disabled) { transform: scale(.97); }
+.adm-btn:disabled { opacity: .5; cursor: default; }
+.adm-btn.red { background: var(--tt-red); }
+.adm-btn.blue { background: var(--tt-blue-hi); }
+.adm-btn.ghost { background: rgba(255,255,255,.12); border: 1px solid var(--glass-line); font-weight: 600; padding: 7px 12px; font-size: 14px; }
+
+/* 위 머리줄 */
+.adm-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.adm-me { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
+
+/* 안내 상자 */
+.adm-info { background: rgba(255,138,31,.14); border: 1px solid rgba(255,138,31,.45); border-radius: 12px; padding: 10px 12px; font-size: 13.5px; margin-bottom: 12px; }
+
+/* 표 */
+.adm-kv { width: 100%; border-collapse: collapse; }
+.adm-kv th, .adm-kv td { text-align: left; padding: 8px 6px; border-top: 1px solid rgba(255,255,255,.12); vertical-align: middle; }
+.adm-kv th { width: 42%; font-weight: 600; opacity: .9; }
+.adm-scroll { overflow-x: auto; }
+.adm-tbl { width: 100%; border-collapse: collapse; font-size: 14px; white-space: nowrap; }
+.adm-tbl th { text-align: left; font-weight: 600; opacity: .8; padding: 6px 8px; border-bottom: 1px solid var(--glass-line); }
+.adm-tbl td { padding: 8px; border-bottom: 1px solid rgba(255,255,255,.1); vertical-align: middle; }
+.adm-tbl tr.live td { background: rgba(255,255,255,.06); }
+
+/* 알약 */
+.adm-pill { display: inline-block; font-size: 12.5px; font-weight: 700; padding: 2px 9px; border-radius: 999px; }
+.adm-pill.on { background: #1f9d55; }
+.adm-pill.off { background: rgba(255,255,255,.16); color: rgba(255,255,255,.85); }
+.adm-pill.half { background: var(--tt-ball); color: #1b1208; }
+.adm-empty { opacity: .55; font-style: italic; }
+.adm-dim { opacity: .65; font-size: 13px; }
+.adm-foot { text-align: center; margin: 0; }
+.adm-loading { text-align: center; opacity: .7; margin-top: 10vh; }
+
+@media (max-width: 560px) {
+  .adm-kv th { width: auto; display: block; border-top: 1px solid rgba(255,255,255,.12); padding-bottom: 0; }
+  .adm-kv td { display: block; border-top: 0; }
+}

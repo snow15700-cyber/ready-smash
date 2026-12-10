@@ -1,0 +1,20 @@
+/* 개인정보처리방침·이용약관 공용 (HANDOVER L-11) — 게임 파일 없이 혼자 뜨는 가벼운 페이지 */
+html { background: #1F4E9C; }
+body { margin: 0; padding: 28px 16px 48px; color: #1d2433; font: 15px/1.7 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+  background: radial-gradient(ellipse at 50% 0%, #3b7fd6, #1F4E9C 60%) fixed; word-break: keep-all; }
+main { max-width: 720px; margin: 0 auto; background: #fff; border-radius: 18px; padding: 28px 28px 32px; box-shadow: 0 10px 40px rgba(0, 0, 0, .25); }
+.top { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin: 0 auto 14px; max-width: 720px; }
+.top a { color: #fff; text-decoration: none; font-weight: 700; padding: 8px 14px; border-radius: 999px; background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .3); }
+.top a.on { background: #fff; color: #1F4E9C; }
+h1 { margin: 0 0 4px; font-size: 24px; color: #1F4E9C; }
+.date { margin: 0 0 18px; color: #6b7487; font-size: 13px; }
+.sum { background: #eef4ff; border-radius: 12px; padding: 12px 16px; margin: 0 0 18px; }
+.sum ul { margin: 6px 0 0; padding-left: 20px; }
+h2 { margin: 26px 0 6px; font-size: 17px; color: #1d2433; }
+ul { padding-left: 20px; margin: 6px 0; }
+table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 14px; }
+th, td { border: 1px solid #dde3ee; padding: 7px 9px; text-align: left; vertical-align: top; }
+th { background: #f4f7fc; white-space: nowrap; }
+.ask { background: #fff4e8; border: 1px dashed #f06a1f; border-radius: 10px; padding: 2px 8px; color: #b34a0e; font-weight: 700; }
+a { color: #1F4E9C; }
+@media (max-width: 520px) { main { padding: 20px 16px 24px; } th { white-space: normal; } }

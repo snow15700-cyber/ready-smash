@@ -74,6 +74,9 @@ button.big.on { background: #8a7a66; box-shadow: 0 5px 0 #5f5243; }
 .stack { display: flex; flex-direction: column; gap: 12px; }
 .field input.pin { letter-spacing: 10px; font-size: 24px; text-align: center; }
 .tiny-note { font-size: 13px; margin-top: -4px; }
+/* 로그인 화면 아래 개인정보처리방침·이용약관 (HANDOVER L-11) */
+.legal-links { margin: 10px 0 0; text-align: center; font-size: 12px; opacity: .8; }
+.legal-links a { color: inherit; }
 .or { display: flex; align-items: center; gap: 10px; color: #b3a48e; font-size: 14px; }
 .or::before, .or::after { content: ''; flex: 1; height: 2px; background: #eadfca; }
 .signup-q { margin: 0; text-align: center; font-size: 18px; line-height: 1.5; background: #fff1c9; border-radius: 12px; padding: 10px; }
