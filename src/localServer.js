@@ -321,6 +321,34 @@ function localGoal(fn, a, p, db, now, pj) {
 }
 
 const LOCAL_DB = 'smash-local-db';
+// 89 🔑 복구 코드 (supabase/89_recover_code.sql과 같은 규칙). 틀린 횟수·잠금은 로그인과 같은 칸(fail·lockCount·lockedUntil)
+const RECOVER_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const recoverNew = () => Array.from({ length: 8 }, () => RECOVER_ABC[Math.floor(Math.random() * 31)]).join('');
+const recoverShow = (c) => c.slice(0, 4) + '-' + c.slice(4);
+function recoverFail(p, now, wrong) {
+  p.fail = (p.fail || 0) + 1;
+  if (p.fail < 5) return { status: wrong, left: 5 - p.fail };
+  const lockMin = (p.lockCount || 0) === 0 ? 5 : (p.lockCount || 0) === 1 ? 30 : 60;
+  p.fail = 0; p.lockCount = (p.lockCount || 0) + 1; p.lockedUntil = now + lockMin * 60000;
+  return { status: 'locked', wait: lockMin * 60 };
+}
+function localRecover(fn, a, p, now) {
+  if (fn === 'pingpong_recover_info') return p ? { status: 'ok', has: !!p.recover, made_at: p.recoverAt || null } : { status: 'no_session' };
+  if (!p) return { status: fn === 'pingpong_recover' ? 'no_user' : 'no_session' };
+  if (p.lockedUntil > now) return { status: 'locked', wait: Math.ceil((p.lockedUntil - now) / 1000) };
+  if (fn === 'pingpong_recover_code') {
+    if (a.p_pin !== p.pin) return recoverFail(p, now, 'wrong_pin');
+    p.recover = recoverNew(); p.recoverAt = new Date(now).toISOString(); p.fail = 0;
+    return { status: 'ok', code: recoverShow(p.recover) };
+  }
+  if (!p.recover) return { status: 'no_code' };
+  if (!validPin(a.p_new_pin || '')) return { status: 'bad_pin' };
+  if (String(a.p_code || '').replace(/[\s-]/g, '').toUpperCase() !== p.recover) return recoverFail(p, now, 'wrong_code');
+  p.pin = a.p_new_pin; p.fail = 0; p.lockCount = 0; p.lockedUntil = 0;
+  p.recover = recoverNew(); p.recoverAt = new Date(now).toISOString();
+  return { status: 'ok', code: recoverShow(p.recover) };
+}
+
 export function localServer(fn, a) {
   let db;
   try { db = JSON.parse(store.get(LOCAL_DB)) || {}; } catch { db = {}; }
@@ -445,6 +473,13 @@ export function localServer(fn, a) {
     else if (!validPin(a.p_pin || '')) out = { status: 'bad_pin' };
     else if (db.players[key(n)]) out = { status: 'taken' };
     else { const p = db.players[key(n)] = { id: 'local-' + key(n), nick: n, pin: a.p_pin }; out = { status: 'ok', token: newToken(key(n)), player: pj(p) }; }
+  } else if (fn === 'pingpong_recover_code' || fn === 'pingpong_recover_info' || fn === 'pingpong_recover') { // 89 🔑 복구 코드 (N-04, 서버와 같은 규칙 · 로컬은 평문 저장)
+    out = localRecover(fn, a, fn === 'pingpong_recover' ? db.players[key(a.p_nick)] : me(), now);
+    if (out.status === 'ok' && fn === 'pingpong_recover') {
+      const p = db.players[key(a.p_nick)];
+      for (const t of Object.keys(db.sessions)) if (db.sessions[t] === key(a.p_nick)) delete db.sessions[t];
+      out = { ...out, token: newToken(key(a.p_nick)), player: pj(p) };
+    }
   } else if (fn === 'pingpong_guest_nick') { // 87 👤 손님 닉네임 검사 (N-01)
     const n = String(a.p_nick || '').trim();
     out = { status: n.length < 1 || n.length > 10 || isBadNick(n) ? 'bad_nick' : db.players[key(n)] ? 'taken' : 'ok' };

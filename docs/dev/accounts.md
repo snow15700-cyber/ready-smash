@@ -5,7 +5,7 @@
 
 ## 1. PIN 계정
 - 설계는 기획서 5장. 진짜 정보는 Supabase DB, 브라우저에는 로그인 열쇠(`smash-token`, 30일·쓸 때마다 연장)만. 복구 단어 없음, **손님 모드** 있음(광장 presence `g: 1` → 머리 위 이름표 뒤 작은 '손님'·👥 목록·📜 기록 딱지, 12/10 A안). 손님 닉네임도 검사: 금칙어 + 회원 닉네임이면 막음(SQL 87 `pingpong_guest_nick`, 금칙어 목록 `src/nickRules.js` = 서버 86).
-- `01_accounts.sql`: 표 `pingpong_players`·`pingpong_sessions`(RLS로 잠금), 함수 `pingpong_login`·`signup`·`me`·`change_pin`·`logout`(security definer만 anon에). PIN bcrypt, 토큰 sha256. **5번 틀리면 5분 잠금**.
+- `01_accounts.sql`: 표 `pingpong_players`·`pingpong_sessions`(RLS로 잠금), 함수 `pingpong_login`·`signup`·`me`·`change_pin`·`logout`(security definer만 anon에). PIN bcrypt, 토큰 sha256. **5번 틀리면 5분 잠금**. 86부터 잠금 누진(5→30→60분)·PIN 바꿀 때 기존 PIN 확인. 89 🔑 **복구 코드**(PIN 분실 때 닉네임+코드+새 PIN으로 스스로 되찾기, `pingpong_recover_code`·`recover_info`·`recover`, 자세히 HANDOVER N-04).
 - 화면 `src/account.js`(서버 함수 부르기 `call`) · `ui/login.js`(로그인 `#login`·PIN 바꾸기 `#pin-change`). 같은 브라우저의 탭은 같은 계정, 로컬 테스트에서 탭마다 다른 계정은 `?acct=2`.
 
 ## 2. 전적 · 랭킹

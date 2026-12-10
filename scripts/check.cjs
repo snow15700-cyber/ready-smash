@@ -376,6 +376,29 @@ async function sqlCheck() {
       must(gn('운영자') === 'bad_nick' && gn('ad min') === 'bad_nick' && gn('') === 'bad_nick' && gn('열한글자인닉네임입니다') === 'bad_nick', '87: 금칙어·길이가 막히지 않아요');
       must(gn('점검잠금') === 'taken' && gn(' 점검잠금 ') === 'taken', '87: 회원 닉네임이 taken이 아니에요');
     }
+    // 89 🔑 복구 코드 (N-04): PIN 확인 뒤 코드 받기 → 닉네임+코드+새 PIN으로 되찾기 (모든 기기 로그아웃 · 쓴 코드는 버림 · 틀리면 로그인과 같은 잠금)
+    {
+      const R = json(`public.pingpong_signup('점검복구', '1234')`), tr = `'${R.token}'`;
+      must(json(`public.pingpong_recover_info(${tr})`).has === false, '89: 새 계정인데 복구 코드가 있다고 해요');
+      must(json(`public.pingpong_recover('점검복구', 'AAAA-AAAA', '5678')`).status === 'no_code', '89: 코드를 만든 적 없는데 no_code가 아니에요');
+      must(json(`public.pingpong_recover_code(${tr}, '0000')`).status === 'wrong_pin', '89: 틀린 PIN으로 복구 코드가 나왔어요');
+      const rc = json(`public.pingpong_recover_code(${tr}, '1234')`);
+      must(rc.status === 'ok' && /^[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$/.test(rc.code), '89: 복구 코드 모양이 이상해요: ' + JSON.stringify(rc));
+      must(json(`public.pingpong_recover_info(${tr})`).has === true, '89: 코드를 만들었는데 has가 false예요');
+      must(!JSON.stringify(json(`public.pingpong_me(${tr})`)).includes('recover'), '89: 내 정보에 복구 코드 해시가 보여요');
+      must(json(`public.pingpong_recover('점검복구', '${rc.code}', '12')`).status === 'bad_pin', '89: 4자리가 아닌 새 PIN이 통과했어요');
+      const bad = json(`public.pingpong_recover('점검복구', 'AAAA-AAAA', '5678')`);
+      must(bad.status === 'wrong_code' && bad.left === 4, '89: 틀린 코드가 wrong_code(남은 4번)가 아니에요: ' + JSON.stringify(bad));
+      const ok = json(`public.pingpong_recover('점검복구', '${rc.code.toLowerCase().replace('-', ' ')}', '5678')`);
+      must(ok.status === 'ok' && ok.token && /^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(ok.code) && ok.code !== rc.code, '89: 맞는 코드(소문자·공백)로 되찾기가 안 되거나 새 코드가 없어요: ' + JSON.stringify(ok).slice(0, 200));
+      must(json(`public.pingpong_me(${tr})`).status === 'no_session', '89: 되찾은 뒤에도 옛 기기 로그인이 살아 있어요');
+      must(json(`public.pingpong_login('점검복구', '5678')`).status === 'ok' && json(`public.pingpong_login('점검복구', '1234')`).status === 'wrong_pin', '89: 새 PIN으로 로그인이 안 되거나 옛 PIN이 살아 있어요');
+      must(json(`public.pingpong_recover('점검복구', '${rc.code}', '9999')`).status === 'wrong_code', '89: 한 번 쓴 복구 코드가 또 통했어요');
+      for (let i = 0; i < 3; i++) json(`public.pingpong_recover('점검복구', 'AAAA-AAAA', '9999')`);
+      const lk = json(`public.pingpong_recover('점검복구', 'AAAA-AAAA', '9999')`);
+      must(lk.status === 'locked' && lk.wait === 300 && json(`public.pingpong_recover('점검복구', '${ok.code}', '9999')`).status === 'locked', '89: 코드 5번 틀려도 잠기지 않아요: ' + JSON.stringify(lk));
+      must(json(`public.pingpong_login('점검복구', '5678')`).status === 'locked', '89: 코드로 잠근 계정이 로그인돼요 (잠금은 같은 칸)');
+    }
     // 86: 낚시 잡기 중복 방지 — 한 번 잡은 캐스트는 두 번 잡히지 않음 (동시 호출은 행 잠금으로 직렬화)
     {
       const F = json(`public.pingpong_signup('점검낚시86', '1234')`), tf = `'${F.token}'`;
