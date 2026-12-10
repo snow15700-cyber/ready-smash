@@ -1269,7 +1269,8 @@ async function browserChecks() {
         const runner = P.view.kimRuns;
         // 사람이 2명이 되면 2.5초 뒤 김제빵이 돌아감
         two = false;
-        await new Promise((r) => setTimeout(r, 3500));
+        // 게임은 화면을 그릴 때마다 확인(renderTables → kimCheck)해서 2.5초가 지나면 돌려보냄 → 느린 PC는 화면 1장이 몇 초라 넉넉히 15초까지 (되면 바로 넘어감)
+        for (let i = 0; i < 100 && !P.pz.kim?.bye; i++) await new Promise((r) => setTimeout(r, 150));
         const bye = !!P.pz.kim?.bye;
         clearInterval(iv);
         P.unseat();
