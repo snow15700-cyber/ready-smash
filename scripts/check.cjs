@@ -1207,7 +1207,7 @@ async function browserChecks() {
       // 걷는 길이 탁구대에 막히면 모서리를 돌아서 간다 (1번 탁구대 건너편 자리 → 탁구대 앞에서 멈추지 않음)
       const around = await b.evaluate(async () => {
         const { planWalk } = await import('/src/plazaView.js');
-        return planWalk([-8, 13], [-18, 13]).length; // 1번 탁구대 (−14, 13)
+        return planWalk([-8, 15], [-18, 15]).length; // 1번 탁구대 (−14, 15 — campusLayout.js TABLE_SPOTS)
       });
       must(around >= 2, '탁구대를 돌아가는 길을 못 찾아요');
       // ③ 김제빵 탁구대: b가 혼자 하기를 시작하면 a 화면에선 b 캐릭터가 사라지고 '🔥 1명 도전 중', 끝나면 다시 보임
