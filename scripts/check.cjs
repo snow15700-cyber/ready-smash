@@ -901,15 +901,23 @@ async function browserChecks() {
         return p.evaluate((s) => { const el = document.querySelector(s); return el.classList.contains('hidden') ? '' : el.textContent; }, sel);
       };
       const t = await shown('clock=09:53', '#break-banner');
-      must(/\+50%/.test(t) && /7분 남음/.test(t) && /한시적/.test(t), '쉬는 시간(09:53)인데 알림이 이상해요: ' + t);
-      must(/\+50%/.test(await shown('mobile=1&clock=09:53', '#break-banner')), '휴대폰 로비에 쉬는 시간 알림이 없어요');
+      // 🎉 이번 주 +150% 기간(breaks.js BOOST, 12/13까지)에는 쉬는 시간 +50% 띠 대신 '이번 주 코인 +150%' 띠가 늘 보인다 → 그 기간엔 그 띠를 본다
+      const boost = await p.evaluate(async () => { const m = await import('/src/breaks.js'); const b = m.boostAt(); return b ? `+${b.pct}%` : ''; });
+      if (boost) {
+        must(t.includes(boost) && /이번 주 코인/.test(t) && /일 남음/.test(t), `이번 주 ${boost} 기간인데 알림이 이상해요: ` + t);
+        must((await shown('mobile=1&clock=09:53', '#break-banner')).includes(boost), `휴대폰 로비에 이번 주 ${boost} 알림이 없어요`);
+      } else {
+        must(/\+50%/.test(t) && /7분 남음/.test(t) && /한시적/.test(t), '쉬는 시간(09:53)인데 알림이 이상해요: ' + t);
+        must(/\+50%/.test(await shown('mobile=1&clock=09:53', '#break-banner')), '휴대폰 로비에 쉬는 시간 알림이 없어요');
+      }
       // 휴대폰은 사람 대결 탁구대 자리에 못 선다 (김제빵·관전·채팅만)
       await p.evaluate(() => window.__smash.plaza.sit(0, 0));
       must(await p.evaluate(() => document.body.classList.contains('mobile') && !window.__smash.plaza.pz.seat && /PC에서만/.test(document.querySelector('#toast').textContent)), '휴대폰인데 탁구대 자리에 서져요');
-      must(!(await shown('clock=10:20', '#break-banner')), '쉬는 시간이 아닌데 알림이 떠요');
+      const off = await shown('clock=10:20', '#break-banner');
+      must(boost ? off.includes(boost) : !off, boost ? `이번 주 ${boost} 띠가 쉬는 시간 밖(10:20)에 안 보여요` : '쉬는 시간이 아닌데 알림이 떠요');
       await p.close();
       flush();
-      return '09:53 알림 · 10:20 숨김 · 휴대폰은 자리에 못 섬';
+      return (boost ? `이번 주 ${boost} 띠(09:53·10:20 모두)` : '09:53 알림 · 10:20 숨김') + ' · 휴대폰은 자리에 못 섬';
     });
 
     await step('화면: 손님으로 들어가서 혼자 하기 (광장 김제빵 탁구대)', async () => {
