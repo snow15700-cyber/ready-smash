@@ -820,7 +820,8 @@ const guestIn = (p) => p.evaluate(() => document.querySelector('#btn-guest').cli
 // 시간 초과면 그 탭의 상태(화면 한 장에 걸린 시간·광장 연결·인원)를 같이 적는다 — 느린 PC 탓인지 고장인지 가르려고
 const tabInfo = (page) => page.evaluate(() => new Promise((res) => {
   const P = window.__smash?.plaza, t0 = performance.now();
-  const info = (fr) => res(`화면 1장 ${fr} · 광장 연결 ${P ? !!P.pz.link : '?'} · 보이는 사람 ${P ? P.pz.people.size : '?'} · ${document.querySelector('#pz-count')?.textContent?.trim() || ''}`);
+  const me = P && [...P.view.figs.entries()].find(([, f]) => f.me)?.[0];
+  const info = (fr) => res(`화면 1장 ${fr} · 나 ${me} · 광장 연결 ${P ? !!P.pz.link : '?'} · 보이는 사람 ${P ? [...P.pz.people.keys()].join('/') : '?'} · 명단 ${P ? (P.pz.list || []).map((q) => q.id).join('/') : '?'} · ${document.querySelector('#pz-count')?.textContent?.trim() || ''} · 화면 ${document.querySelector('.screen:not(.hidden)')?.id || ''}`);
   let n = 0; const f = () => (++n < 3 ? requestAnimationFrame(f) : info(`${Math.round((performance.now() - t0) / 3)}ms`)); requestAnimationFrame(f);
   setTimeout(() => info('3초 넘음'), 3000);
 })).catch(() => '상태 못 읽음');
@@ -1068,7 +1069,8 @@ async function browserChecks() {
       const a = await mk('광장가', 7), b = await mk('광장나', 8);
       const idOf = (p) => p.evaluate(() => [...window.__smash.plaza.view.figs.entries()].find(([, f]) => f.me)[0]);
       const aId = await idOf(a), bId = await idOf(b);
-      await waitFor(a, (id) => window.__smash.plaza.pz.people.has(id) && /[2-9]명/.test(document.querySelector('#pz-count').textContent), bId, 15000, '서로 보임 (광장 인원)');
+      await waitFor(a, (id) => window.__smash.plaza.pz.people.has(id) && /[2-9]명/.test(document.querySelector('#pz-count').textContent), bId, 15000, '서로 보임 (광장 인원)')
+        .catch(async (e) => { throw new Error(`${e.message}\n  찾는 b = ${bId} · b 탭: ${await tabInfo(b)}\n  방장 탭: ${await tabInfo(page)}`); });
       await waitFor(b, (id) => window.__smash.plaza.pz.people.has(id), aId, 15000, '서로 보임 (반대쪽)');
       must(await a.evaluate(() => window.__smash.world.arena.root.visible === false && !window.__smash.world.table.visible), '광장인데 옛 배경·탁구대가 보여요');
       // 시간·날씨 (src/plazaSky.js): 표시 글자, 대구 해 뜨는/지는 시각이 그럴듯한지
