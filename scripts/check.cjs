@@ -87,6 +87,33 @@ async function sqlCheck() {
     try { psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', f), 'utf8')); }
     catch (e) { throw new Error(`${f} (${round}번째 실행)에서 오류:\n${e.message}`); }
   }
+  // E-05: 모든 파일을 순서대로 실행한 지금이 '최종 버전'. 함수 본문·권한을 찍어 둔다.
+  //  아래 점검은 옛 규칙을 보려고 옛 파일을 중간에 다시 실행하는데, 그 뒤에는 restoreFinal()로 최종 버전으로 되돌린다
+  //  (예전엔 손으로 86·88만 다시 실행해서, 77이 덮은 83 눈썰매 +20% 같은 것이 점검에서 빠졌다). 맨 끝에서 남은 차이가 0인지 확인
+  const fnSnap = () => new Map(psql(DB, `select p.oid::regprocedure::text || '|' || md5(pg_get_functiondef(p.oid) || coalesce(p.proacl::text, '') || coalesce(array_to_string(p.proconfig, ','), ''))
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'pingpong%' and p.prokind = 'f';`)
+    .split('\n').filter(Boolean).map((l) => l.split('|')));
+  const FINAL = fnSnap();
+  const fnName = (sig) => sig.replace(/^public\./, '').replace(/\(.*$/, '');
+  const lastDefiner = (name) => {
+    const re = new RegExp(`(create or replace function|revoke[^;]*on function|grant[^;]*on function)\\s+public\\.${name}\\s*\\(`, 'i');
+    for (let i = SQL_FILES.length - 1; i >= 0; i--) if (re.test(fs.readFileSync(path.join(ROOT, 'supabase', SQL_FILES[i]), 'utf8'))) return SQL_FILES[i];
+    return null;
+  };
+  const SEARCH_PATH_FIX = fs.readFileSync(path.join(ROOT, 'supabase', '86_security_patch.sql'), 'utf8').match(/do \$\$\ndeclare r record;[\s\S]*?end \$\$;/)[0];
+  const staleFns = () => { const now = fnSnap(); return [...FINAL].filter(([sig, h]) => now.get(sig) !== h).map(([sig]) => sig); };
+  const restoreFinal = (where) => {
+    for (let pass = 0; pass < 4; pass++) {
+      const stale = staleFns();
+      if (!stale.length) return;
+      const files = [...new Set(stale.map((sig) => lastDefiner(fnName(sig))).filter(Boolean))].sort();
+      if (!files.length) break;
+      for (const f of files) psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', f), 'utf8'));
+      psql(DB, SEARCH_PATH_FIX); // 86의 search_path 통일(dynamic alter)은 파일 검색으로 안 잡히니 매번
+    }
+    const left = staleFns();
+    must(!left.length, `E-05: ${where} 뒤 최종 버전으로 못 되돌린 함수: ${left.join(', ')}`);
+  };
   // 브라우저와 같은 anon 권한으로 기능 하나씩
   const q = (sql) => psql(DB, `set role anon; ${sql}`);
   const json = (sql) => JSON.parse(q(`select (${sql})::text;`));
@@ -280,6 +307,7 @@ async function sqlCheck() {
   psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '32_fair_results.sql'), 'utf8'));
   psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '86_security_patch.sql'), 'utf8')); // 86: 32를 다시 실행해 덮인 경기·혼자 하기 정산을 보안 패치 버전으로 되돌림
   psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '88_match_result_lines.sql'), 'utf8')); // 88: 86이 덮은 경기 결과 줄 고침 되돌림
+  restoreFinal('19·21·24·26·27·32 다시 실행'); // E-05: 위에서 다시 실행한 옛 파일이 덮은 것 모두 최종 버전으로
   {
     const one = json(`public.pingpong_signup('점검혼자', '1234')`), t1 = `'${one.token}'`;
     json(`public.pingpong_ai_start(${t1})`);
@@ -500,6 +528,7 @@ async function sqlCheck() {
     psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '77_week_boost.sql'), 'utf8'));
     psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '86_security_patch.sql'), 'utf8')); // 86: 77을 다시 실행해 덮인 경기·혼자 하기 정산을 보안 패치 버전으로 되돌림
     psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '88_match_result_lines.sql'), 'utf8')); // 88: 86이 덮은 경기 결과 줄 고침 되돌림
+    restoreFinal('49·50·76·77 다시 실행'); // E-05: 77이 덮은 83 눈썰매 +20% 등 모두 최종 버전으로
     const BST = +psql(DB, `select public.pingpong__boost_pct(now());`), AICAP = BST ? 625 : 250;
     must(+psql(DB, `select public.pingpong__boost_pct(timestamptz '2026-12-13 23:59:59+09');`) === 150 && +psql(DB, `select public.pingpong__boost_pct(timestamptz '2026-12-14 00:00:00+09');`) === 0, '77: 이벤트 기간(12/13 밤까지)이 이상해요');
     {
@@ -853,7 +882,87 @@ async function sqlCheck() {
     try { q(`select count(*) from public.${t};`); } catch { leaked = false; }
     must(!leaked, `브라우저(anon)가 표 ${t}를 직접 읽을 수 있어요`);
   }
-  return `${SQL_FILES.length}개 파일 × 2번 실행, 가입·로그인·상점·뽑기·구매·장착·업적·랭킹·쉬는 시간 보너스·오늘의 미션·세트·낚시(기포 자리·코인·도감·업적·월척), 표 잠금 확인`;
+  // E-05: 모든 pingpong_ 표가 브라우저(anon)에서 직접 안 읽혀야 (위 목록에 없는 새 표까지)
+  for (const t of psql(DB, `select tablename from pg_tables where schemaname = 'public' and tablename like 'pingpong%' order by 1;`).split('\n').filter(Boolean)) {
+    let leaked = true;
+    try { q(`select count(*) from public.${t};`); } catch { leaked = false; }
+    must(!leaked, `E-05: 브라우저(anon)가 표 ${t}를 직접 읽을 수 있어요`);
+  }
+  // E-05 · 81 🎄 크리스마스 뽑기: 판매 전엔 empty · 열면 천장 25회(24번 꽝 뒤 25번째 전설) · 전설 뒤 천장 0
+  {
+    const X = json(`public.pingpong_signup('점검산타뽑기', '1234')`), tx = `'${X.token}'`;
+    psql(DB, `update public.pingpong_players set coins = 5000, free_pulls = 0 where nick = '점검산타뽑기';`);
+    const wasOn = psql(DB, `select count(*) from public.pingpong_items where pool = 'xmas' and on_sale;`);
+    psql(DB, `update public.pingpong_items set on_sale = false where pool = 'xmas';`);
+    must(json(`public.pingpong_gacha(${tx}, 'xmas', 1)`).status === 'empty', '81: 판매 전인데 크리스마스 뽑기가 돼요');
+    psql(DB, `update public.pingpong_items set on_sale = true where pool = 'xmas'; update public.pingpong_players set pity_xmas = 24 where nick = '점검산타뽑기';`);
+    const xg = json(`public.pingpong_gacha(${tx}, 'xmas', 1)`);
+    must(xg.results?.[0]?.grade === 'legend' && xg.pity?.xmas === 0 && xg.player.coins === 4900, '81: 크리스마스 뽑기 천장 25회가 이상해요: ' + JSON.stringify({ r: xg.results, pity: xg.pity, c: xg.player?.coins }));
+    psql(DB, `update public.pingpong_players set pity_char = 39 where nick = '점검산타뽑기';`);
+    const cg = json(`public.pingpong_gacha(${tx}, 'char', 1)`);
+    must(cg.results?.[0]?.grade === 'legend' && cg.pity?.char === 0, '81: 캐릭터 뽑기 천장 40회가 이상해요: ' + JSON.stringify(cg.results));
+    // 83 🦌 루돌프: 판매 중이면 입양 500 · 눈썰매 있으면 250 · 판매 끝나면 bad
+    psql(DB, `update public.pingpong_players set coins = 1000 where nick = '점검산타뽑기';`);
+    psql(DB, `select public.pingpong__cm_grant_sleigh(id) from public.pingpong_players where nick = '점검산타뽑기';`);
+    const ad = json(`public.pingpong_commute_adopt(${tx}, 'rudolph')`);
+    must(ad.status === 'ok' && ad.price === 250 && ad.player.coins === 750, '83: 눈썰매 있는데 루돌프 입양값이 250이 아니에요: ' + JSON.stringify(ad).slice(0, 200));
+    psql(DB, `update public.pingpong_items set on_sale = false where pool = 'xmas';`);
+    const Y = json(`public.pingpong_signup('점검루돌프끝', '1234')`);
+    must(json(`public.pingpong_commute_adopt('${Y.token}', 'rudolph')`).status === 'bad', '83: 판매가 끝났는데 루돌프가 입양돼요');
+    if (+wasOn > 0) psql(DB, `update public.pingpong_items set on_sale = true where pool = 'xmas';`);
+    // 83 🛷 눈썰매 판 끝: 로드스터처럼 +20% (무한 100초 = 50 → 60), 다른 차는 그대로 50 (기간 부스트면 그만큼 더)
+    const BST = +psql(DB, `select public.pingpong__boost_pct(now());`);
+    const run = (car) => {
+      const st = json(`public.pingpong_commute_start(${tx}, 'morning', 'endless', '${car}', null)`);
+      must(st.status === 'ok', `83: ${car} 판 시작 실패 ` + JSON.stringify(st));
+      psql(DB, `update public.pingpong_commute_runs set started_at = now() - interval '105 seconds' where id = '${st.run}';`);
+      return json(`public.pingpong_commute_finish(${tx}, '${st.run}', 100, '{}'::jsonb)`).coins;
+    };
+    const boost = (b) => b + Math.floor((b * BST + 99) / 100);
+    psql(DB, `update public.pingpong_commute_save set cars = cars || '{suv}'::text[] where player_id = (select id from public.pingpong_players where nick = '점검산타뽑기');`);
+    const cs = run('sleigh'), cv = run('suv');
+    must(cs === boost(60) && cv === boost(50), `83: 눈썰매 +20%가 이상해요 (눈썰매 ${cs}, suv ${cv}, 기대 ${boost(60)}/${boost(50)})`);
+  }
+  // E-05 · 59/60 🤝 다 같이 목표: 허락 전 wait · 허락 뒤 무료 뽑기+칭호 · 두 번 X · 안 거든 사람 not_in · 목표 못 채우면 not_done
+  {
+    const G1 = json(`public.pingpong_signup('점검목표1', '1234')`), G2 = json(`public.pingpong_signup('점검목표2', '1234')`);
+    const t1 = `'${G1.token}'`, t2 = `'${G2.token}'`, wk = 'chk-week';
+    psql(DB, `delete from public.pingpong_goal_weeks where id = '${wk}';
+      insert into public.pingpong_goal_weeks(id, starts_at, ends_at, fish_goal, run_goal, run_secs, pulls, title, approved)
+        values ('${wk}', now() - interval '1 hour', now() + interval '1 hour', 100000, 100000, 10, 3, 'dreamteam', false);`); // 위 점검들이 이미 낚은 것도 세니 처음엔 큰 목표로
+    must(json(`public.pingpong_goal_claim(${t1}, '${wk}')`).status === 'not_done', '59: 목표를 못 채웠는데 not_done이 아니에요');
+    psql(DB, `insert into public.pingpong_fish_log(player_id, fish_id, cm) select '${G1.player.id}', id, 10 from public.pingpong_fish limit 1;
+      insert into public.pingpong_commute_runs(player_id, course, mode, car, started_at, finished_at, secs, coins) values ('${G1.player.id}', 'morning', 'normal', 'roadster', now() - interval '1 minute', now(), 30, 0);`);
+    psql(DB, `update public.pingpong_goal_weeks set fish_goal = 1, run_goal = 1 where id = '${wk}';`);
+    must(json(`public.pingpong_goal_claim(${t1}, '${wk}')`).status === 'wait', '60: 운영자 허락 전인데 보상이 나왔어요');
+    psql(DB, `update public.pingpong_goal_weeks set approved = true where id = '${wk}';`);
+    const gc = json(`public.pingpong_goal_claim(${t1}, '${wk}')`);
+    must(gc.status === 'ok' && gc.pulls === 3 && gc.free === 53 && gc.title === 'dreamteam', '59: 목표 보상이 이상해요: ' + JSON.stringify(gc).slice(0, 200));
+    must(json(`public.pingpong_goal_claim(${t1}, '${wk}')`).status === 'already', '59: 보상을 두 번 받았어요');
+    must(json(`public.pingpong_goal_claim(${t2}, '${wk}')`).status === 'not_in', '59: 안 거든 사람이 보상을 받았어요');
+    psql(DB, `delete from public.pingpong_goal_weeks where id = '${wk}';`);
+  }
+  // E-05 · 55/56 📦 09시 이사: 차·반려동물 합치기(모르는 건 버림) · 같은 기기는 다른 계정에 used · 계정당 기기 3대 · 옛 크레딧 반값(링크·서버 중 작은 쪽)
+  {
+    const M1 = json(`public.pingpong_signup('점검이사1', '1234')`), M2 = json(`public.pingpong_signup('점검이사2', '1234')`);
+    const m1 = `'${M1.token}'`, m2 = `'${M2.token}'`;
+    const dev = (n) => String(n).repeat(32).slice(0, 32);
+    psql(DB, `select public.pingpong_commute_import_credits('{"snap":[{"d":"${dev('a')}","cr":400,"at":"2026-11-30"}]}'::jsonb);`);
+    const data = (d, extra = '') => `'{"d":"${d}","cars":["suv","ufo"],"pets":["cat","dragon"],"names":{"cat":"나비"},"cr":1000${extra}}'::jsonb`;
+    const pk = json(`public.pingpong_commute_move(${m1}, 'peek', ${data(dev('a'))})`);
+    must(pk.status === 'ok' && pk.credit.give === 200 && JSON.stringify(pk.data.cars) === '["suv"]', '56: 이사 미리 보기가 이상해요: ' + JSON.stringify(pk).slice(0, 300));
+    const mv = json(`public.pingpong_commute_move(${m1}, 'go', ${data(dev('a'))})`);
+    must(mv.status === 'ok' && mv.save.cars.includes('suv') && !mv.save.cars.includes('ufo') && mv.save.pets.includes('cat') && !mv.save.pets.includes('dragon') && mv.player.coins === M1.player.coins + 200,
+      '55: 이사 합치기·크레딧이 이상해요: ' + JSON.stringify({ cars: mv.save?.cars, pets: mv.save?.pets, coins: mv.player?.coins, cr: mv.credit }));
+    const again = json(`public.pingpong_commute_move(${m1}, 'go', ${data(dev('a'))})`);
+    must(again.status === 'ok' && again.again === true && again.credit.give === 0, '56: 같은 기기 다시 옮기면 크레딧을 또 줬어요: ' + JSON.stringify(again.credit));
+    must(json(`public.pingpong_commute_move(${m2}, 'go', ${data(dev('a'))})`).status === 'used', '55: 다른 계정이 같은 기기 데이터를 가져갔어요');
+    for (const d of ['b', 'c']) must(json(`public.pingpong_commute_move(${m1}, 'go', ${data(dev(d))})`).status === 'ok', '56: 기기 2·3대째 이사 실패');
+    must(json(`public.pingpong_commute_move(${m1}, 'go', ${data(dev('d'))})`).status === 'full', '56: 기기 4대째가 막히지 않아요');
+    must(json(`public.pingpong_commute_move(${m1}, 'go', '{"d":"xyz"}'::jsonb)`).status === 'bad', '55: 이상한 기기 ID가 통과했어요');
+  }
+  { const left = staleFns(); must(!left.length, 'E-05: 점검 끝인데 최종 버전이 아닌 함수가 있어요(옛 파일을 다시 실행한 뒤 restoreFinal을 안 부름): ' + left.join(', ')); }
+  return `${SQL_FILES.length}개 파일 × 2번 실행, 가입·로그인·상점·뽑기·구매·장착·업적·랭킹·쉬는 시간 보너스·오늘의 미션·세트·낚시(기포 자리·코인·도감·업적·월척), 크리스마스(뽑기 천장·루돌프·눈썰매·소원·선물 상자)·다 같이 목표·09시 이사, 표 잠금 확인, 최종 버전 함수 확인`;
 }
 
 /* ───────── 3. 목록 맞추기 (서버 ↔ 화면) ───────── */

@@ -1037,7 +1037,7 @@ export function localServer(fn, a) {
       const results = [];
       for (let i = 0; i < a.p_count; i++) {
         const r = Math.random();
-        let g = pity >= pityMax ? 'legend' : r < GRADES.legend.rate ? 'legend' : r < GRADES.legend.rate + GRADES.rare.rate ? 'rare' : 'common';
+        let g = pity + 1 >= pityMax ? 'legend' : r < GRADES.legend.rate ? 'legend' : r < GRADES.legend.rate + GRADES.rare.rate ? 'rare' : 'common';
         if (!onSale(a.p_pool, g).length) g = ['common', 'rare', 'legend'].find((x) => onSale(a.p_pool, x).length);
         const list = onSale(a.p_pool, g);
         const it = list[Math.floor(Math.random() * list.length)].id;
