@@ -1168,8 +1168,10 @@ async function browserChecks() {
       // 가게: 랭킹 건물을 클릭 → 걸어가서 랭킹 화면 → 돌아오면 다시 광장
       await a.evaluate(() => { document.querySelector('#lb-free')?.classList.add('hidden'); document.querySelector('#updates')?.classList.add('hidden'); });
       const pt = await a.evaluate(() => window.__smash.world.toScreen(0, 2.2, -7.5)); // 명예의 전당 (plaza.md 8장: 본관 앞 가운데)
+      const under = await a.evaluate((pt) => { const el = document.elementFromPoint(pt[0], pt[1]), h = window.__smash.plaza.view.pick(pt[0], pt[1]); return `누른 곳: ${el ? el.id || el.tagName + '.' + el.className : '없음'} · 3D ${h ? h.shop?.id || h.spot?.id || JSON.stringify(h).slice(0, 80) : '없음'}`; }, pt);
       await a.mouse.click(pt[0], pt[1]);
-      await waitFor(a, () => !document.querySelector('#rank').classList.contains('hidden'), null, 20000, '랭킹 가게 → 랭킹 화면');
+      await waitFor(a, () => !document.querySelector('#rank').classList.contains('hidden'), null, 20000, '랭킹 가게 → 랭킹 화면')
+        .catch(async (e) => { throw new Error(`${e.message}\n  ${under} · 걷기 ${await a.evaluate(() => JSON.stringify([window.__smash.plaza.pz.myW, window.__smash.plaza.pz.route]))}`); });
       must(await a.evaluate(() => !!window.__smash.plaza.pz.link), '랭킹 화면을 보는 동안 광장에서 빠졌어요');
       // 화면 전환 (plaza.md 19장): 랭킹 창 뒤에도 광장 그대로 + 카메라가 시상대로 날아감, 걷기 클릭은 꺼짐
       await waitFor(a, () => window.__smash.world.plazaOn && window.__smash.plaza.view.focusP > 0.99, null, 10000, '랭킹 창 뒤에 광장 + 카메라가 시상대로');
