@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>문의하기 · 준비하시고, 스매시!</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏓</text></svg>" />
+  <link rel="stylesheet" href="/_legal.css" />
+  <!-- 문의 창구 (HANDOVER L-11, 사용자 결정 12/10: 구글 폼). 폼 주소는 아래 FORM 한 곳만 바꾸면 된다 -->
+</head>
+<body>
+  <nav class="top"><a href="/">🏓 게임으로</a><span><a href="/privacy.html">개인정보처리방침</a> <a href="/terms.html">이용약관</a> <a class="on" href="/contact.html">문의</a></span></nav>
+  <main>
+    <h1>문의하기</h1>
+    <p class="date">운영자: 스매시 운영자</p>
+    <p>이럴 때 알려 주세요.</p>
+    <ul>
+      <li>🔒 PIN을 잊었어요</li>
+      <li>🗑️ 내 계정·기록을 지우고 싶어요</li>
+      <li>🐞 버그를 찾았어요</li>
+      <li>🚨 나쁜 닉네임·채팅·소원을 신고하고 싶어요</li>
+      <li>💬 그 밖의 의견</li>
+    </ul>
+    <p><a id="form" class="go" href="#">📝 문의 남기기 (구글 폼)</a></p>
+    <p id="wait" class="sum" hidden>문의 창구를 준비하고 있어요. 조금만 기다려 주세요!</p>
+    <p class="date">PIN을 묻지 않아요. 문의에 PIN을 적지 마세요. 답장이 필요하면 연락처를 적어 주세요(처리가 끝나면 지워요).</p>
+  </main>
+  <script>
+    const FORM = ''; // ← 구글 폼 주소 (https://forms.gle/...)
+    const a = document.getElementById('form');
+    if (FORM) { a.href = FORM; a.target = '_blank'; a.rel = 'noopener'; }
+    else { a.hidden = true; document.getElementById('wait').hidden = false; }
+  </script>
+</body>
+</html>

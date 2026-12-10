@@ -18,3 +18,6 @@ th { background: #f4f7fc; white-space: nowrap; }
 .ask { background: #fff4e8; border: 1px dashed #f06a1f; border-radius: 10px; padding: 2px 8px; color: #b34a0e; font-weight: 700; }
 a { color: #1F4E9C; }
 @media (max-width: 520px) { main { padding: 20px 16px 24px; } th { white-space: normal; } }
+.go { display: inline-block; margin-top: 8px; padding: 12px 22px; border-radius: 999px; color: #fff; font-weight: 700; text-decoration: none;
+  background: linear-gradient(135deg, #ff9a52, #f06a1f); box-shadow: 0 6px 18px rgba(200, 90, 20, .35); }
+[hidden] { display: none !important; }
