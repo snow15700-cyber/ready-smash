@@ -113,6 +113,9 @@ function onRoomMsg(m) {
   switch (m.k) {
     case 'go': {
       if (room.host || room.inGame || !Array.isArray(m.players)) break;
+      // 86: 방장이 아닌 사람이 보낸 'go'는 무시한다 (hostM이 아직 없으면 기존 동작 유지).
+      // from은 위조가 가능하므로 완전한 방어는 아니고 완화책이다.
+      if (room.hostM && m.from && m.from !== room.hostM.id) break;
       const p = m.players.find((x) => x.id === myId);
       if (!p) { endRoom('timeout', '다른 사람들이 먼저 시작했어요'); break; }
       startGuestGame(m.mode === '2v2' ? '2v2' : '1v1', m.players, p, m.mid);
@@ -138,6 +141,9 @@ function onRoomMsg(m) {
     }
     case 'ev':
       if (room.host || !game) break;
+      // 86: presence상 방장(hostM)이 아닌 사람이 보낸 ev는 무시한다.
+      // from은 위조가 가능하므로 완전한 방어는 아니고 완화책이다 (denial-of-reward 완화).
+      if (room.hostM && m.from && m.from !== room.hostM.id) break;
       game.onEvent(m.ev);
       break;
     case 'in': {

@@ -1,7 +1,7 @@
 // Vercel 서버 함수 GET /api/turn — Cloudflare 서울 중계 서버(TURN) 출입증 발급 (docs/dev/gameplay.md 'WebRTC 직접 연결')
 // 비밀 키는 Vercel 프로젝트 설정(Environment Variables)의 CF_TURN_KEY_ID · CF_TURN_API_TOKEN 에만 둔다 (코드·브라우저에 없음).
 // 출입증은 TTL초 뒤 저절로 못 쓰게 된다. 설정이 없으면 503 → 게임은 중계 없이(직접/서버 경유) 그대로.
-const TTL = 4 * 3600; // 4시간 (교육 하루 반나절)
+const TTL = 20 * 60; // 20분 (86: 무인증·무제한 발급 남용 방지 — 4시간에서 단축. per-IP rate limit은 Vercel 함수만으로 무상태 구현이 어려워 TTL 단축 + 방 입장 시 lazy 발급으로 완화한다)
 // 쓸 주소만 (Cloudflare가 주는 6개 중: UDP 기본 + 방화벽이 UDP를 막을 때 TCP·443)
 const KEEP = ['turn:turn.cloudflare.com:3478?transport=udp', 'turn:turn.cloudflare.com:3478?transport=tcp', 'turns:turn.cloudflare.com:443?transport=tcp'];
 

@@ -102,9 +102,10 @@ export async function logout() {
   if (token) await call('pingpong_logout', { p_token: token });
 }
 
-// PIN 바꾸기. 결과 status: ok | bad_pin | no_session | error
-export async function changePin(newPin) {
-  const r = await call('pingpong_change_pin', { p_token: store.get(TOKEN_KEY) || '', p_new_pin: newPin });
+// PIN 바꾸기. 결과 status: ok | bad_pin | wrong_pin | need_old_pin | no_session | error
+// 86: 서버가 기존 PIN 검증을 필수로 하므로 3인자 RPC를 부른다.
+export async function changePin(newPin, oldPin) {
+  const r = await call('pingpong_change_pin', { p_token: store.get(TOKEN_KEY) || '', p_old_pin: oldPin || '', p_new_pin: newPin });
   if (r.status === 'no_session') { store.set(TOKEN_KEY, null); account.guest = true; account.loggedIn = false; }
   return r;
 }

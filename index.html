@@ -124,7 +124,10 @@
       <h1 class="logo">준비하시고,<span>스매시!</span></h1>
       <div class="panel">
         <p class="panel-title"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> PIN 바꾸기</p>
-        <p class="sub">새로 쓸 PIN(숫자 4자리)을 두 번 입력하세요</p>
+        <p class="sub">현재 PIN과 새로 쓸 PIN(숫자 4자리)을 입력하세요</p>
+        <label class="field">현재 PIN
+          <input id="pin-old" class="pin" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off" />
+        </label>
         <label class="field">새 PIN
           <input id="pin-new" class="pin" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off" />
         </label>

@@ -16,6 +16,8 @@ const LOGIN_MSG = {
   taken: '방금 누가 이 닉네임으로 가입했어요. 다른 닉네임을 써 주세요',
   bad_nick: '닉네임은 1~10글자로 해 주세요',
   bad_pin: 'PIN은 숫자 4자리로 해 주세요',
+  wrong_pin: '현재 PIN이 틀렸어요',
+  need_old_pin: '현재 PIN을 입력해 주세요. PIN을 바꾸려면 현재 PIN이 필요해요',
 };
 const waitText = (sec) => (sec >= 60 ? `${Math.ceil(sec / 60)}분` : `${sec}초`);
 let busy = false;
@@ -224,20 +226,22 @@ function doGuest() {
 async function doChangePin() {
   if (busy) return;
   playUI('click');
-  const a = $('pin-new').value, b = $('pin-new2').value, msg = $('pin-msg');
+  const old = $('pin-old').value, a = $('pin-new').value, b = $('pin-new2').value, msg = $('pin-msg');
+  if (!validPin(old)) { msg.textContent = '현재 PIN을 입력해 주세요'; $('pin-old').focus(); return; }
   if (!validPin(a)) { msg.textContent = 'PIN은 숫자 4자리예요'; $('pin-new').focus(); return; }
   if (a !== b) { msg.textContent = '두 번 입력한 PIN이 달라요'; $('pin-new2').value = ''; $('pin-new2').focus(); return; }
   busy = true;
   msg.textContent = '바꾸는 중…';
-  const r = await changePin(a);
+  const r = await changePin(a, old);
   busy = false;
   if (r.status === 'ok') { showLobby(); hud.toast('PIN을 바꿨어요'); return; }
   if (r.status === 'no_session') { showLogin('로그인이 풀렸어요. 다시 로그인해 주세요'); return; }
+  if (r.status === 'wrong_pin') { msg.textContent = '현재 PIN이 틀렸어요'; $('pin-old').value = ''; $('pin-old').focus(); return; }
   msg.textContent = LOGIN_MSG[r.status] || LOGIN_MSG.error;
 }
 
 const onlyDigits = (e) => { e.target.value = e.target.value.replace(/[^0-9]/g, '').slice(0, 4); };
-for (const id of ['login-pin', 'signup-pin', 'pin-new', 'pin-new2']) $(id).addEventListener('input', onlyDigits);
+for (const id of ['login-pin', 'signup-pin', 'pin-old', 'pin-new', 'pin-new2']) $(id).addEventListener('input', onlyDigits);
 $('btn-login').addEventListener('click', doLogin);
 $('login-nick').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('login-pin').focus(); });
 $('login-pin').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
@@ -252,13 +256,15 @@ $('btn-logout').addEventListener('click', async () => {
 });
 $('btn-pin').addEventListener('click', () => {
   playUI('click');
+  $('pin-old').value = '';
   $('pin-new').value = '';
   $('pin-new2').value = '';
   $('pin-msg').textContent = '';
   show('pin-change');
-  $('pin-new').focus();
+  $('pin-old').focus();
 });
 $('btn-pin-go').addEventListener('click', doChangePin);
+$('pin-old').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('pin-new').focus(); });
 $('pin-new').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('pin-new2').focus(); });
 $('pin-new2').addEventListener('keydown', (e) => { if (e.key === 'Enter') doChangePin(); });
 $('btn-pin-cancel').addEventListener('click', () => { playUI('click'); showLobby(); });
