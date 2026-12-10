@@ -38,5 +38,6 @@ export const api = {
   // 2단계 스위치 — 이유(2자 이상) 필수, 결과 ok | need_reason | bad | no_admin
   xmasSale: (on, reason) => call('pingpong_admin_xmas_sale', { p_token: tok(), p_on: on, p_reason: reason }),
   xmasConfig: (key, value, reason) => call('pingpong_admin_xmas_config', { p_token: tok(), p_key: key, p_value: value, p_reason: reason }),
+  log: (limit) => call('pingpong_admin_log', { p_token: tok(), p_limit: limit }),
   goalApprove: (week, on, reason) => call('pingpong_admin_goal_approve', { p_token: tok(), p_week: week, p_on: on, p_reason: reason }),
 };

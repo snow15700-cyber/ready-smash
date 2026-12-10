@@ -3,6 +3,7 @@
 //  · input: 값 넣는 칸 HTML (없으면 켜기/끄기처럼 바뀔 값이 정해진 것)
 //  · preview(box) → { html, value, err } : 지금 입력으로 바뀔 값 (err가 있으면 버튼 잠김)
 //  · run(value, reason) → 서버 호출 Promise
+//  · reason: 이유 칸에 미리 넣을 글 (되돌리기 = "되돌리기: #id")
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const MSG = {
@@ -11,7 +12,7 @@ const MSG = {
   error: '서버에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.',
 };
 
-export function openChange({ title, now, input = '', preview, note = '', run }) {
+export function openChange({ title, now, input = '', preview, note = '', reason = '', okLabel = '진짜로 바꾸기', run }) {
   return new Promise((resolve) => {
     const wrap = document.createElement('div');
     wrap.className = 'adm-modal';
@@ -25,12 +26,12 @@ export function openChange({ title, now, input = '', preview, note = '', run }) 
         </table>
         ${note ? `<div class="adm-info">${note}</div>` : ''}
         <label class="adm-field">왜 바꾸나요? <span class="adm-dim">(2자 이상, 변경 기록에 남아요)</span>
-          <input class="adm-input adm-reason" maxlength="200" placeholder="예: 12/24 크리스마스 오픈"></label>
+          <input class="adm-input adm-reason" maxlength="200" placeholder="예: 12/24 크리스마스 오픈" value="${esc(reason)}"></label>
         <p class="adm-warn-line">⚠️ 진짜 서비스에 <b>바로</b> 적용돼요 (test 주소도 같은 DB)</p>
         <p class="adm-msg" role="alert"></p>
         <div class="adm-row">
           <button class="adm-btn ghost adm-cancel" type="button">취소</button>
-          <button class="adm-btn red adm-ok" type="submit" disabled>진짜로 바꾸기</button>
+          <button class="adm-btn red adm-ok" type="submit" disabled>${esc(okLabel)}</button>
         </div>
       </form>`;
     document.body.appendChild(wrap);

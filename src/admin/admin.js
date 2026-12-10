@@ -132,6 +132,13 @@ function boardHtml(s) {
       <p class="adm-dim">부스트 기간은 서버 함수에 정해져 있어 여기서 못 바꿔요(보기만).</p>
     </section>
 
+    <section class="adm-card" id="adm-log">
+      <div class="adm-head"><h2>📜 변경 기록</h2>
+        <label class="adm-dim">최근 <select id="adm-log-n" class="adm-input adm-sel">${[50, 200, 500].map((n) => `<option ${n === logLimit ? 'selected' : ''}>${n}</option>`).join('')}</select>줄</label></div>
+      <p class="adm-dim">누가·언제·무엇을·전→후·이유. 지울 수 없어요. '되돌리기'는 그 줄의 <b>'전' 값</b>으로 다시 바꿔요(되돌린 것도 새 줄로 남아요).</p>
+      <div id="adm-log-body"><p class="adm-dim">불러오는 중…</p></div>
+    </section>
+
     <p class="adm-foot adm-dim">바꾼 것은 모두 서버의 변경 기록에 남아요 (누가·언제·전→후·이유). 마지막으로 불러온 때: ${kst(new Date())}</p>`;
 }
 
@@ -150,6 +157,8 @@ async function showBoard() {
   lastState = s;
   document.getElementById('adm-refresh').onclick = showBoard;
   app.querySelectorAll('[data-act]').forEach((b) => { b.onclick = () => onAction(b.dataset); });
+  document.getElementById('adm-log-n').onchange = (e) => { logLimit = +e.target.value; loadLog(); };
+  loadLog();
   document.getElementById('adm-logout').onclick = async () => {
     await api.logout();
     session.set(null);
@@ -281,6 +290,108 @@ async function onAction(d) {
     });
     return after(r, on ? `${w.id} 보상을 허락했어요` : `${w.id} 보상 허락을 취소했어요`);
   }
+}
+
+// ── 3단계: 변경 기록 + 되돌리기 ──
+let logLimit = 50;
+let logRows = [];
+
+const ACTION_NAME = {
+  login: '로그인', login_locked: '로그인 잠김', admin_set: '관리자 만들기·비밀번호', admin_drop: '관리자 지우기',
+  xmas_sale: '🛍️ 크리스마스 판매', xmas_config: '⚙️ 설정값', goal_approve: '🤝 주간 목표 허락',
+};
+const cfgLabel = (k) => CONFIG_ROWS.find((r) => r[0] === k)?.[1] || k;
+
+// 기록의 전/후 값 → 사람이 읽는 글
+function logVal(action, v) {
+  if (v == null) return '<span class="adm-dim">—</span>';
+  if (action === 'xmas_sale' && 'on_sale' in v) return `${esc(v.on_sale)}개 판매`;
+  if (action === 'xmas_config' && 'value' in v) return v.value == null || v.value === '' ? empty : `<code>${esc(v.value)}</code>`;
+  if (action === 'goal_approve' && 'approved' in v) return pill(!!v.approved, '허락함', '안 함');
+  return `<code>${esc(JSON.stringify(v))}</code>`;
+}
+
+// 이 줄을 되돌리는 방법 (없으면 null + 이유)
+function undoPlan(row) {
+  const b = row.before;
+  if (row.action === 'xmas_sale' && b && 'on_sale' in b) {
+    const on = +b.on_sale > 0;
+    const all = +lastState?.xmas_sale?.all || 0;
+    return {
+      title: `🛍️ 크리스마스 판매 ${on ? '모두 켜기' : '모두 끄기'}로 되돌리기`,
+      now: `${+lastState?.xmas_sale?.on || 0} / ${all}개 판매 중`,
+      html: `<b>${on ? all : 0} / ${all}개</b> 판매 중`,
+      note: on && all && +b.on_sale < all ? `그때는 ${esc(b.on_sale)}개만 판매 중이었어요. 이 버튼은 <b>모두</b> 켜요(일부만 켜기는 못 해요).` : '',
+      same: (+lastState?.xmas_sale?.on > 0) === on && (!on || +lastState.xmas_sale.on >= all),
+      run: (reason) => api.xmasSale(on, reason),
+    };
+  }
+  if (row.action === 'xmas_config' && b && 'value' in b && row.target) {
+    const key = row.target;
+    let v = b.value ?? '';
+    let note = '';
+    if (key === 'advent_on' && v === '') { v = 'false'; note = '그때는 값이 비어 있었어요(= 꺼짐). <code>false</code>(끄기)로 되돌려요.'; }
+    if (key === 'wish_hide_reports' && v === '') return { none: '그때는 비어 있었어요(서버 기본값). 비우기는 못 해서 직접 숫자를 정해 주세요.' };
+    const cur = lastState?.xmas_config?.[key] ?? '';
+    return {
+      title: `${cfgLabel(key)} 되돌리기`, now: fmtCfg(key, cur), html: fmtCfg(key, v), note,
+      same: String(cur) === String(v),
+      run: (reason) => api.xmasConfig(key, v, reason),
+    };
+  }
+  if (row.action === 'goal_approve' && b && 'approved' in b && row.target) {
+    const w = (lastState?.goal_weeks || []).find((x) => x.id === row.target);
+    if (!w) return { none: '그 주가 지금 목록에 없어요.' };
+    const on = !!b.approved;
+    return {
+      title: `🤝 ${esc(w.id)} 보상 ${on ? '허락하기' : '허락 취소'}로 되돌리기`,
+      now: pill(!!w.approved, '허락함', '안 함'), html: pill(on, '허락함', '안 함'),
+      note: on ? '' : `취소하면 아직 안 받은 사람은 못 받아요. 이미 받은 ${esc(w.got ?? 0)}명은 그대로예요.`,
+      same: !!w.approved === on,
+      run: (reason) => api.goalApprove(w.id, on, reason),
+    };
+  }
+  return null; // 로그인·관리자 만들기 등은 되돌릴 수 없음
+}
+
+function logHtml(rows) {
+  if (!rows.length) return '<p class="adm-dim">아직 기록이 없어요.</p>';
+  return `<div class="adm-scroll"><table class="adm-tbl adm-log">
+    <thead><tr><th>#</th><th>언제</th><th>누가</th><th>무엇을</th><th>전 → 후</th><th>이유</th><th></th></tr></thead>
+    <tbody>${rows.map((r) => {
+      const plan = undoPlan(r);
+      const what = `${esc(ACTION_NAME[r.action] || r.action)}${r.action === 'xmas_config' ? `<div class="adm-dim">${esc(cfgLabel(r.target))}</div>` : r.target && r.action === 'goal_approve' ? ` <code>${esc(r.target)}</code>` : ''}`;
+      const diff = r.before == null && r.after == null ? '<span class="adm-dim">—</span>' : `${logVal(r.action, r.before)} → ${logVal(r.action, r.after)}`;
+      const btn = !plan ? '' : plan.none ? `<span class="adm-dim" title="${esc(plan.none)}">되돌릴 수 없음</span>`
+        : `<button class="adm-btn ghost sm" data-undo="${esc(r.id)}" type="button">↶ 되돌리기</button>`;
+      return `<tr class="${plan ? '' : 'quiet'}"><td class="adm-dim">${esc(r.id)}</td><td>${kst(r.at)}</td><td>${esc(r.admin)}</td>
+        <td>${what}</td><td>${diff}</td><td class="adm-why">${esc(r.reason)}</td><td class="adm-act">${btn}</td></tr>`;
+    }).join('')}</tbody></table></div>`;
+}
+
+async function loadLog() {
+  const box = document.getElementById('adm-log-body');
+  if (!box) return;
+  const r = await api.log(logLimit);
+  if (r.status === 'no_admin') { session.set(null); return showLogin('로그인이 끝났어요. 다시 로그인해 주세요.'); }
+  if (r.status !== 'ok') { box.innerHTML = '<p class="adm-bad">변경 기록을 불러오지 못했어요.</p>'; return; }
+  logRows = Array.isArray(r.rows) ? r.rows : [];
+  box.innerHTML = logHtml(logRows);
+  box.querySelectorAll('[data-undo]').forEach((b) => { b.onclick = () => onUndo(+b.dataset.undo); });
+}
+
+async function onUndo(id) {
+  const row = logRows.find((x) => +x.id === id);
+  const plan = row && undoPlan(row);
+  if (!plan || plan.none) return;
+  const r = await openChange({
+    title: plan.title, now: plan.now,
+    preview: () => ({ html: plan.html, value: true }),
+    note: `#${esc(row.id)} (${kst(row.at)} · ${esc(row.admin)}) 이전 값으로 돌아가요.${plan.same ? ' <b>지금 이미 그 값이에요</b> — 바꿔도 달라지는 건 없고 기록만 남아요.' : ''}${plan.note ? '<br>' + plan.note : ''}`,
+    reason: `되돌리기: #${row.id}`, okLabel: '진짜로 되돌리기',
+    run: (_v, reason) => plan.run(reason),
+  });
+  return after(r, `#${row.id}을(를) 되돌렸어요`);
 }
 
 // ── 시작 ──
