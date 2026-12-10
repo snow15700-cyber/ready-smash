@@ -294,6 +294,8 @@ export async function saveResult(mode, win, stats, achStats) {
   if (r.status === 'ok') {
     if (r.disputed) hud.toast('서로 이겼다고 해서 이번 판은 승패 없이 끝났어요', 3000);
     if (opp?.pid && r.h2h) { h2hCache.set(opp.pid, r.h2h); if (r0) r0.h2h[opp.pid] = r.h2h; }
+    // 86: 하루 경기 코인 상한(서버 match_day_max, 지금 500)에 걸리면 내역 합계보다 적게 들어오니 이유를 한 줄로
+    if (r.coins && r.capped) r.coins = { ...r.coins, items: [...r.coins.items, { label: `🔒 경기 코인은 하루 ${r.match_day_max || 500}까지라 ${r.coins.total ? `이번 판은 +${r.coins.total}만 받았어요` : '오늘은 다 받았어요 (내일 다시)'}`, coins: 0 }] };
     if (r.coins && r0) r0.coins = r.coins;
     if (r.coins && !r0?.inGame) playUI('coin');
     if (r0) roomHooks.onResult?.(r0);

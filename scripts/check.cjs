@@ -285,7 +285,9 @@ async function sqlCheck() {
     psql(DB, `update public.pingpong_players set ai_at = now() - interval '2000 seconds', ai_day = (now() at time zone 'Asia/Seoul')::date, ai_day_coins = 240 where nick = '점검혼자';`);
     const before = json(`public.pingpong_me(${t1})`).player.coins;
     const r2 = json(`public.pingpong_ai_rally(${t1}, 1000)`);
-    must(r2.coins === 10 && r2.capped === true && r2.player.coins === before + 10, '혼자 하기 하루 250코인 상한이 이상해요: ' + JSON.stringify(r2).slice(0, 200));
+    // 86이 77(🎉 이벤트) 버전으로 다시 정의하므로 이벤트 기간(12/13까지)에는 하루 625, 그 뒤엔 250
+    const aiCap = +psql(DB, `select public.pingpong__boost_pct(now());`) ? 625 : 250;
+    must(r2.coins === aiCap - 240 && r2.capped === true && r2.player.coins === before + aiCap - 240, `혼자 하기 하루 ${aiCap}코인 상한이 이상해요: ` + JSON.stringify(r2).slice(0, 200));
     psql(DB, `update public.pingpong_players set ai_at = now() - interval '100 seconds' where nick = '점검혼자';`);
     must(json(`public.pingpong_ai_rally(${t1}, 50)`).coins === 0, '혼자 하기 상한을 넘어 코인이 들어왔어요');
     psql(DB, `update public.pingpong_players set ai_at = now() - interval '100 seconds', ai_day = ai_day - 1 where nick = '점검혼자';`);
@@ -371,6 +373,8 @@ async function sqlCheck() {
       psql(DB, `update public.pingpong_players set fish_cast = jsonb_set(fish_cast, '{at}', to_jsonb(extract(epoch from clock_timestamp()) - 30)) where nick = '점검낚시86';`);
       must(json(`public.pingpong_fish_finish(${tf}, '${cc.cast.id}', true, true)`).status === 'ok', '86: 낚시 잡기 실패');
       must(json(`public.pingpong_fish_finish(${tf}, '${cc.cast.id}', true, true)`).status === 'no_cast', '86: 같은 물고기를 두 번 잡았어요');
+      // 뒤쪽 월척 랭킹 점검(점검봇만 있다고 봄)에 섞이지 않게 이 점검 계정의 낚시 기록은 지움
+      psql(DB, `delete from public.pingpong_fish_log where player_id = '${F.player.id}'; delete from public.pingpong_fish_dex where player_id = '${F.player.id}';`);
     }
     // 49 🚚 광장 음식: 위에서 32를 다시 실행해 덮였으니 49를 다시 → 사기(값·효과·하나만) + 경기·혼자 하기 효과가 붙는지 (쉬는 시간과 더하기)
     psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '49_plaza_food.sql'), 'utf8'));

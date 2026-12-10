@@ -54,11 +54,14 @@ export function joinRoom(code, me, handlers, { listen = false, rtc = false, chan
   const base = ONLINE ? joinSupabase(name, me, route, listen) : joinLocal(name, me, route, listen);
   if (rtc && !listen) loadTurn(); // 출입증이 곧 만료되면 새로 (이번 연결에는 지금 있는 것)
   if (rtc && !listen && RTC_ON) p2p = makeP2P(me.id, (m) => base.send(m), (m) => route.onMsg(m), (on) => h.onDirect?.(on));
+  // 86: 발신자 표기는 탁구 경기 방 채널에만 (room.js의 완화 검증용 — from은 위조가 가능하니 완전한 방어는 아니다).
+  // 다른 게임 채널(channel 옵션, 예: 대어잡이)은 from을 다른 뜻('몇 막부터')으로 써서 건드리면 안 된다 (12/10 대어잡이 출항 고장).
+  // from: 0 같은 값도 그대로 두게 '있는지'로 본다.
+  const tagFrom = !channel;
   return {
     ...base,
     send(payload) {
-      // 86: 발신자 표기 (room.js의 완화 검증용 — from은 위조가 가능하니 완전한 방어는 아니다)
-      if (payload && typeof payload === 'object' && !payload.from) payload = { ...payload, from: me.id };
+      if (tagFrom && payload && typeof payload === 'object' && !('from' in payload)) payload = { ...payload, from: me.id };
       if (p2p) { payload = p2p.stamp(payload); p2p.sendDirect(payload); }
       base.send(payload);
     },
