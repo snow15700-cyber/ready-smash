@@ -1,9 +1,19 @@
 import { account } from '../account.js';
 import { GOLD_TITLES, titleText } from '../achievements.js';
 import { createWorld } from '../scene.js';
+import { canWebGL2, showFatal, watchGL } from './crash.js';
 
 export const $ = (id) => document.getElementById(id);
-export const world = createWorld($('c'));
+// 🛟 3D를 못 켜면 빈 화면 대신 안내 (HANDOVER L-15, ui/crash.js) — 안내를 띄운 뒤 그대로 멈춘다(throw)
+function makeWorld() {
+  const cv = $('c');
+  if (!canWebGL2()) { showFatal('webgl2 없음'); throw new Error('WebGL2를 켤 수 없음'); }
+  let w;
+  try { w = createWorld(cv); } catch (e) { showFatal(e); throw e; }
+  watchGL(cv);
+  return w;
+}
+export const world = makeWorld();
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // 칭호 알약 (이름표 위. 보통 칭호는 모두 같은 남색 — 2v2 '다음에 칠 사람' 노란 강조와 겹치지 않게). id = 업적 id
 // 금빛 칭호(GOLD_TITLES, 🤝 [드림팀])는 금색 + 반짝이 별 (style.css .tpill.gold)
