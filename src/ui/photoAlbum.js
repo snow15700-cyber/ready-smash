@@ -1,9 +1,10 @@
 // 📁 사진 앨범 (docs/dev/xmas.md 7-3a) — 찍은 사진을 이 기기 브라우저(IndexedDB)에 최근 30장까지 자동 보관 (사용자 확정 12/10)
 // 서버에는 안 올림(다른 PC에서는 안 보임, 브라우저 기록을 지우면 같이 지워짐). IndexedDB가 안 되면(사생활 보호 창 등) 이 탭 안에서만 기억.
 // 앨범 창이 떠 있는 동안은 광장 3D를 쉬게 한다(body.photo-cover → main.js 루프).
-// 7-3b에서 여기에 [네컷 만들기]가 붙는다.
+// 7-3b: [네컷 만들기] → 4장을 순서대로 고르기 → ui/fourcutMaker.js 창
 import { playUI } from '../audio.js';
 import { ic } from '../icons.js';
+import { closeFourCut, fourCutOpen, openFourCut } from './fourcutMaker.js';
 import { hud } from './hud.js';
 
 export const ALBUM_MAX = 30;
@@ -100,8 +101,14 @@ el.id = 'photo-album';
 el.className = 'photo-album hidden';
 el.innerHTML = `
   <div class="pa-card">
-    <div class="pa-head"><b>${ic('image')} 앨범 <small class="pa-n"></small></b><button class="pa-close" type="button" aria-label="앨범 닫기">${ic('x')}</button></div>
+    <div class="pa-head"><b>${ic('image')} 앨범 <small class="pa-n"></small></b>
+      <span class="pa-tools"><button class="pa-4cut" type="button">${ic('fourcut')} 네컷 만들기</button><button class="pa-close" type="button" aria-label="앨범 닫기">${ic('x')}</button></span></div>
     <p class="pa-note">이 기기에 최근 ${ALBUM_MAX}장까지 보관돼요 · 다른 기기에서는 안 보여요</p>
+    <div class="pa-pick hidden">
+      <span>네컷에 넣을 사진을 <b>순서대로 4장</b> 눌러 주세요 <em class="pa-pn">0/4</em></span>
+      <button class="pa-pcancel" type="button">취소</button>
+      <button class="pa-pgo" type="button" disabled>${ic('fourcut')} 만들기</button>
+    </div>
     <div class="pa-grid"></div>
     <div class="pa-view hidden">
       <img class="pa-img" alt="사진">
@@ -118,7 +125,8 @@ el.innerHTML = `
 document.body.appendChild(el);
 const q = (s) => el.querySelector(s);
 const gridEl = q('.pa-grid'), viewEl = q('.pa-view'), imgEl = q('.pa-img');
-const al = { open: false, shots: [], urls: new Map(), cur: null, onClose: null };
+// pick: 네컷 고르기 중이면 고른 사진 id 배열(고른 순서), 아니면 null
+const al = { open: false, shots: [], urls: new Map(), cur: null, onClose: null, pick: null };
 
 function urlOf(s) {
   if (!al.urls.has(s.id)) al.urls.set(s.id, URL.createObjectURL(s.blob));
@@ -130,9 +138,43 @@ async function renderGrid() {
   al.shots = await listShots();
   q('.pa-n').textContent = `${al.shots.length}/${ALBUM_MAX}`;
   gridEl.innerHTML = al.shots.length
-    ? al.shots.map((s) => `<button type="button" class="pa-th" data-id="${s.id}"><img src="${urlOf(s)}" alt=""></button>`).join('')
+    ? al.shots.map((s) => `<button type="button" class="pa-th" data-id="${s.id}"><img src="${urlOf(s)}" alt=""><b class="pa-ord"></b></button>`).join('')
     : '<p class="pa-empty">아직 찍은 사진이 없어요 · 셔터를 눌러 찍어 보세요</p>';
   gridEl.classList.remove('hidden'); viewEl.classList.add('hidden');
+  if (al.pick) al.pick = al.pick.filter((id) => al.shots.some((s) => s.id === id));
+  syncPick();
+}
+// 네컷 고르기: 고른 사진에 순서 번호
+function syncPick() {
+  const on = !!al.pick;
+  el.classList.toggle('picking', on);
+  q('.pa-pick').classList.toggle('hidden', !on);
+  q('.pa-4cut').classList.toggle('hidden', on);
+  gridEl.querySelectorAll('.pa-th').forEach((b) => {
+    const n = on ? al.pick.indexOf(Number(b.dataset.id)) + 1 : 0;
+    b.classList.toggle('picked', n > 0);
+    b.querySelector('.pa-ord').textContent = n || '';
+  });
+  if (!on) return;
+  q('.pa-pn').textContent = `${al.pick.length}/4`;
+  q('.pa-pgo').disabled = al.pick.length !== 4;
+}
+function startPick() {
+  if (al.shots.length < 4) { hud.toast(`네컷은 사진이 4장 있어야 만들 수 있어요 (지금 ${al.shots.length}장)`, 2600); return; }
+  al.pick = [];
+  renderGrid();
+}
+function togglePick(id) {
+  const i = al.pick.indexOf(id);
+  if (i >= 0) al.pick.splice(i, 1); // 다시 누르면 빠지고, 뒤 번호가 당겨짐
+  else if (al.pick.length >= 4) { hud.toast('4장까지 고를 수 있어요 · 고른 사진을 다시 누르면 빠져요', 2200); return; }
+  else al.pick.push(id);
+  syncPick();
+}
+function goFourCut() {
+  if (al.pick?.length !== 4) return;
+  const shots = al.pick.map((id) => al.shots.find((s) => s.id === id));
+  openFourCut(shots, () => {}); // 닫으면 고르던 앨범 그대로 (다른 사진으로 바꿔 다시 만들 수 있게)
 }
 function showOne(id) {
   const s = al.shots.find((x) => x.id === id);
@@ -152,7 +194,8 @@ export function openAlbum(onClose = null) {
 }
 export function closeAlbum() {
   if (!al.open) return;
-  al.open = false; al.cur = null;
+  if (fourCutOpen()) closeFourCut();
+  al.open = false; al.cur = null; al.pick = null;
   el.classList.add('hidden');
   document.body.classList.remove('photo-cover');
   freeUrls();
@@ -161,7 +204,14 @@ export function closeAlbum() {
 export const albumOpen = () => al.open;
 
 q('.pa-close').addEventListener('click', () => { playUI('click'); closeAlbum(); });
-gridEl.addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) { playUI('click'); showOne(Number(b.dataset.id)); } });
+gridEl.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-id]'); if (!b) return;
+  playUI('click');
+  if (al.pick) togglePick(Number(b.dataset.id)); else showOne(Number(b.dataset.id));
+});
+q('.pa-4cut').addEventListener('click', () => { playUI('click'); startPick(); });
+q('.pa-pcancel').addEventListener('click', () => { playUI('click'); al.pick = null; syncPick(); });
+q('.pa-pgo').addEventListener('click', () => { playUI('click'); goFourCut(); });
 q('.pa-back').addEventListener('click', () => { playUI('click'); renderGrid(); });
 q('.pa-save').addEventListener('click', () => { if (!al.cur) return; playUI('click'); saveBlob(al.cur.blob, fileName(new Date(al.cur.id), 'jpg')); });
 q('.pa-copy').addEventListener('click', () => { if (!al.cur) return; playUI('click'); copyBlob(al.cur.blob); });
@@ -177,7 +227,9 @@ q('.pa-del').addEventListener('click', async () => {
 addEventListener('keydown', (e) => {
   if (!al.open || e.code !== 'Escape') return;
   e.stopImmediatePropagation(); // 사진 찍기 화면(photoCam)의 Esc까지 가지 않게 (이 파일이 먼저 불려서 먼저 등록됨)
-  if (!viewEl.classList.contains('hidden')) renderGrid(); else closeAlbum();
+  if (!viewEl.classList.contains('hidden')) renderGrid();
+  else if (al.pick) { al.pick = null; syncPick(); }
+  else closeAlbum();
 }, true);
 
-export const albumDebug = { listShots, openAlbum, closeAlbum, get open() { return al.open; } };
+export const albumDebug = { listShots, openAlbum, closeAlbum, get open() { return al.open; }, get pick() { return al.pick; } };

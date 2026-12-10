@@ -49,11 +49,13 @@ export function cropSource(img, w, h, crop = {}) {
 }
 
 // imgs: 이미지(또는 캔버스) 4개(빈칸은 null) → 새 캔버스
-export function drawFourCut(imgs, { layout = 'strip', frame = 'white', crops = [], date = dateText() } = {}) {
+// into = 미리 보기처럼 같은 캔버스에 다시 그릴 때 (크기는 여기서 맞춤)
+export function drawFourCut(imgs, { layout = 'strip', frame = 'white', crops = [], date = dateText(), into = null } = {}) {
   const { W, H, cells, L } = cellRects(layout);
   const F = frameOf(frame);
-  const c = document.createElement('canvas');
-  c.width = W; c.height = H;
+  const c = into || document.createElement('canvas');
+  if (c.width !== W) c.width = W;
+  if (c.height !== H) c.height = H;
   const g = c.getContext('2d');
 
   // 바탕
