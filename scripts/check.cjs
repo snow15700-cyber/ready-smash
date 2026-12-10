@@ -1034,6 +1034,78 @@ async function sqlCheck() {
     try { q(`select count(*) from public.pingpong_admin_log;`); noRead = false; } catch { /* 막힘 */ }
     must(noRead, '94: 브라우저가 관리자 기록 표를 직접 읽어요');
   }
+  // 95 🛠️ 관리자 사람 관리 + 🚩 신고 (A-05·E-08·E-14): 신고 규칙 · 코인 · 정지(로그인 banned, 토큰 막힘) · 임시 PIN · 지우기 · 신고 처리 · 기록
+  {
+    psql(DB, `select public.pingpong__admin_set('점검관리2', 'check-admin-pass-5678');`);
+    const at = `'${json(`public.pingpong_admin_login('점검관리2', 'check-admin-pass-5678')`).token}'`;
+    const A = json(`public.pingpong_signup('신고하는이', '1234')`), B = json(`public.pingpong_signup('신고받는이', '1234')`);
+    must(A.status === 'ok' && B.status === 'ok', '95: 점검용 가입 실패');
+    const ta = `'${A.token}'`, tb = `'${B.token}'`, bid = `'${B.player.id}'`;
+    must(json(`public.pingpong_report('nope', '신고받는이', 'swear', '')`).status === 'no_session'
+      && json(`public.pingpong_report(${ta}, '신고하는이', 'swear', '')`).status === 'own'
+      && json(`public.pingpong_report(${ta}, '신고받는이', 'hack', '')`).status === 'bad'
+      && json(`public.pingpong_report(${ta}, '신고받는이', 'etc', '${'가'.repeat(101)}')`).status === 'bad', '95: 이상한 신고가 통과했어요');
+    must(json(`public.pingpong_report(${ta}, ' 신고받는이 ', 'swear', '욕해요')`).status === 'ok'
+      && json(`public.pingpong_report(${ta}, '신고받는이', 'spam', '')`).status === 'already', '95: 같은 사람 하루 1번 신고가 안 돼요');
+    must(json(`public.pingpong_report(${ta}, '손님닉', 'fake', '')`).status === 'ok', '95: 손님 신고가 안 돼요');
+    for (let i = 0; i < 8; i++) json(`public.pingpong_report(${ta}, '손님${i}', 'etc', '')`);
+    must(json(`public.pingpong_report(${ta}, '손님열하나', 'etc', '')`).status === 'too_many', '95: 하루 10명 넘게 신고돼요');
+    let noRead = true;
+    try { q(`select count(*) from public.pingpong_reports;`); noRead = false; } catch { /* 막힘 */ }
+    must(noRead, '95: 브라우저가 신고 표를 직접 읽어요');
+    // 관리자: 토큰 없으면 막힘 · 찾기 · 자세히
+    must(json(`public.pingpong_admin_players('nope', '')`).status === 'no_admin' && json(`public.pingpong_admin_coins(${tb}, ${bid}, 10, '점검')`).status === 'no_admin', '95: 관리자 토큰 없이 됐어요');
+    const found = json(`public.pingpong_admin_players(${at}, '받는')`);
+    must(found.status === 'ok' && found.rows.length === 1 && found.rows[0].nick === '신고받는이' && found.rows[0].open_reports === 1, '95: 사람 찾기가 이상해요 ' + JSON.stringify(found));
+    const det = json(`public.pingpong_admin_player(${at}, ${bid})`);
+    must(det.status === 'ok' && det.player.reports.length === 1 && det.player.reports[0].from === '신고하는이' && det.player.sessions === 1, '95: 사람 자세히가 이상해요 ' + JSON.stringify(det).slice(0, 300));
+    // 코인
+    const c0 = det.player.coins;
+    must(json(`public.pingpong_admin_coins(${at}, ${bid}, 500, '')`).status === 'need_reason'
+      && json(`public.pingpong_admin_coins(${at}, ${bid}, 10001, '점검')`).status === 'bad'
+      && json(`public.pingpong_admin_coins(${at}, ${bid}, 0, '점검')`).status === 'bad', '95: 이상한 코인 바꾸기가 통과했어요');
+    const cg = json(`public.pingpong_admin_coins(${at}, ${bid}, 500, '점검 지급')`);
+    must(cg.status === 'ok' && cg.coins === c0 + 500, '95: 코인 주기 실패');
+    const ct = json(`public.pingpong_admin_coins(${at}, ${bid}, -10000, '점검 회수')`);
+    must(ct.status === 'ok' && ct.coins === 0 && ct.delta === -(c0 + 500), '95: 코인이 0 아래로 내려가요 ' + JSON.stringify(ct));
+    json(`public.pingpong_admin_coins(${at}, ${bid}, ${c0 + 500}, '점검 되돌림')`);
+    // 정지: 이미 들어와 있던 토큰 막힘 · 로그인은 PIN이 맞을 때만 banned · 풀면 다시 됨
+    must(json(`public.pingpong_admin_ban(${at}, ${bid}, 3, '점검')`).status === 'bad', '95: 3일 정지가 통과했어요');
+    const bn = json(`public.pingpong_admin_ban(${at}, ${bid}, 7, '점검 정지')`);
+    must(bn.status === 'ok' && !bn.forever && bn.until, '95: 정지 실패');
+    must(json(`public.pingpong_me(${tb})`).status !== 'ok', '95: 정지된 사람 토큰이 아직 돼요');
+    must(json(`public.pingpong_login('신고받는이', '9999')`).status === 'wrong_pin', '95: PIN이 틀려도 정지라고 알려 줘요');
+    const bl = json(`public.pingpong_login('신고받는이', '1234')`);
+    must(bl.status === 'banned' && bl.until && !bl.token, '95: 정지된 사람 로그인이 banned가 아니에요 ' + JSON.stringify(bl));
+    must(json(`public.pingpong_report(${ta}, '신고받는이', 'etc', '')`).status !== 'no_session', '95: (신고한 사람은 그대로)');
+    const bf = json(`public.pingpong_admin_ban(${at}, ${bid}, 0, '점검 무기한')`);
+    must(bf.status === 'ok' && bf.forever && json(`public.pingpong_login('신고받는이', '1234')`).forever === true, '95: 무기한 정지 실패');
+    must(json(`public.pingpong_admin_unban(${at}, ${bid}, '점검 풀기')`).status === 'ok' && json(`public.pingpong_login('신고받는이', '1234')`).status === 'ok', '95: 정지 풀기 실패');
+    // 임시 PIN: 4자리, 옛 PIN 안 됨, 새 PIN 됨, 들어와 있던 기기 로그아웃
+    const pr = json(`public.pingpong_admin_pin_reset(${at}, ${bid}, '점검 PIN 분실')`);
+    must(pr.status === 'ok' && /^\d{4}$/.test(pr.pin) && json(`public.pingpong_login('신고받는이', '${pr.pin}')`).status === 'ok'
+      && (pr.pin === '1234' || json(`public.pingpong_login('신고받는이', '1234')`).status === 'wrong_pin'), '95: 임시 PIN 실패 ' + JSON.stringify(pr));
+    // 신고 처리
+    const rp = json(`public.pingpong_admin_reports(${at}, true, 50)`);
+    const mine = rp.rows.find((r) => r.target_nick === '신고받는이');
+    must(rp.status === 'ok' && rp.open === 10 && mine && mine.from === '신고하는이' && !mine.target_guest && rp.rows.some((r) => r.target_nick === '손님닉' && r.target_guest), '95: 신고 목록이 이상해요 ' + JSON.stringify(rp).slice(0, 300));
+    must(json(`public.pingpong_admin_report_done(${at}, ${mine.id}, '점검 확인')`).status === 'ok' && json(`public.pingpong_admin_report_done(${at}, ${mine.id}, '점검 확인')`).status === 'already'
+      && !json(`public.pingpong_admin_reports(${at}, true, 200)`).rows.some((r) => r.id === mine.id), '95: 신고 처리 실패');
+    // 지우기: 닉네임이 다르면 안 됨 · 지우면 같은 닉네임 다시 가입 가능 · 신고 기록은 남음
+    must(json(`public.pingpong_admin_delete(${at}, ${bid}, '신고받는', '점검')`).status === 'bad', '95: 닉네임 확인 없이 지워졌어요');
+    must(json(`public.pingpong_admin_delete(${at}, ${bid}, '신고받는이', '점검 지우기')`).status === 'ok'
+      && json(`public.pingpong_admin_player(${at}, ${bid})`).status === 'not_found'
+      && +psql(DB, `select count(*) from public.pingpong_reports where target_nick = '신고받는이' and target_id is null;`) === 1, '95: 계정 지우기 실패');
+    const again = json(`public.pingpong_signup('신고받는이', '1234')`);
+    must(again.status === 'ok', '95: 지운 닉네임으로 다시 가입이 안 돼요');
+    // 기록
+    const acts = json(`public.pingpong_admin_log(${at}, 30)`).rows.filter((r) => r.admin === '점검관리2').map((r) => r.action);
+    for (const k of ['player_coins', 'player_ban', 'player_unban', 'player_pin_reset', 'player_delete', 'report_done']) must(acts.includes(k), '95: 기록에 ' + k + '가 없어요');
+    must(!JSON.stringify(json(`public.pingpong_admin_log(${at}, 30)`).rows).includes(`"${pr.pin}"`) || pr.pin.length !== 4, '95: 임시 PIN이 기록에 남아요');
+    // 정리
+    psql(DB, `delete from public.pingpong_players where nick_key in (public.pingpong__nick_key('신고하는이'), public.pingpong__nick_key('신고받는이'));
+      delete from public.pingpong_reports; select public.pingpong__admin_drop('점검관리2');`);
+  }
   { // L-06: 조회용 '지금 상태 사진' SQL이 최종 표 모양에서도 돌아가는지 (읽기만 함)
     const snap = JSON.parse(psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', 'snapshot_l06.sql'), 'utf8')));
     must(snap.players.count > 0 && snap.players.coins_sum > 0 && snap.xmas_items.all > 0 && Array.isArray(snap.goal_weeks) && snap.goal_weeks.length > 0 && Number.isInteger(snap.goal_weeks[0].got),

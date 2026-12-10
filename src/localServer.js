@@ -1228,6 +1228,15 @@ export function localServer(fn, a) {
       if (reps.length >= Math.max(db.xmasHideReports || 3, 1)) row.hidden = true;
       out = { status: 'ok', wish_id: row.id, hidden: !!row.hidden };
     }
+  } else if (fn === 'pingpong_report') { // 95 🚩 광장 신고 (supabase/95와 같은 규칙: 로그인만, 같은 사람 하루 1번, 하루 10명, 사유 4종, 100자)
+    const p = me(), tn = String(a.p_target_nick || '').trim(), day = koreaDay(now);
+    const reps = (db.reports ||= []).filter((r) => r.from === p?.id && r.day === day);
+    if (!p) out = { status: 'no_session' };
+    else if (!tn || tn.length > 20 || !['swear', 'spam', 'fake', 'etc'].includes(a.p_kind) || String(a.p_text || '').length > 100) out = { status: 'bad' };
+    else if (key(tn) === key(p.nick)) out = { status: 'own' };
+    else if (reps.some((r) => r.target === key(tn))) out = { status: 'already' };
+    else if (reps.length >= 10) out = { status: 'too_many' };
+    else { db.reports.push({ from: p.id, target: key(tn), nick: tn, kind: a.p_kind, text: String(a.p_text || '').trim(), day, at: now }); out = { status: 'ok' }; }
   } else if (fn === 'pingpong_xmas_wish_like') {
     const p = me();
     if (!p) out = { status: 'no_session' };

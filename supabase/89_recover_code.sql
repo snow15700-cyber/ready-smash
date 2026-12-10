@@ -1,4 +1,5 @@
 -- 준비하시고, 스매시! — 89: 🔑 PIN을 잊었을 때 '복구 코드'로 스스로 되찾기 (docs/public-launch/HANDOVER.md N-04)
+-- ⚠️ 현행 아님(P-06): pingpong_recover → 95번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다.
 --  · 복구 코드 = 8글자(예: K7QM-3XPA, 헷갈리는 0·O·1·I·L 뺀 31글자). 서버는 bcrypt 해시만 저장, 코드는 만들 때 딱 한 번만 보여 줌
 --  · pingpong_recover_code(token, pin): 로그인한 사람이 PIN을 한 번 더 넣고 새 코드 받기 (예전 코드는 못 씀)
