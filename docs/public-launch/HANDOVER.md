@@ -131,8 +131,8 @@
 
 | ID | 상태 | 할 일 | 왜 | 확인 방법 / 완료 조건 |
 |---|---|---|---|---|
-| L-01 | [ ] | ★ 옛 정산 함수 폐쇄 여부 확인 | 14/33번 revoke가 실제 DB에 적용 안 돼 있으면 `pingpong_match_finish` 등 옛 함수(브라우저 주장 그대로 신뢰)가 anon으로 열려 있다 | Supabase 대시보드에서 `pingpong_match_finish`, `pingpong_finish_match`, `pingpong_record_match`, `pingpong_ach_match`, `pingpong_ach_people`, `pingpong_record_rally`의 revoke 여부를 직접 확인하고 결과를 이 문서에 기록한다 |
-| L-02 | [ ] | ★ RLS·grant 실태 확인 | 파일상 결론(34개 테이블 RLS, 정책 0건, 공개 RPC 67개)과 라이브가 다를 수 있다 | `pg_policies`, 실제 grant/revoke, 현재 함수 정의를 대시보드에서 확인하고 기록한다 |
+| L-01 | [~] **12/10: 점검 SQL `supabase/check_l01.sql`(읽기만, 0줄 = 정상, `check.cjs`가 로컬에서 0줄 확인) — 사용자 실행 결과 기다림** | ★ 옛 정산 함수 폐쇄 여부 확인 | 14/33번 revoke가 실제 DB에 적용 안 돼 있으면 `pingpong_match_finish` 등 옛 함수(브라우저 주장 그대로 신뢰)가 anon으로 열려 있다 | Supabase 대시보드에서 `pingpong_match_finish`, `pingpong_finish_match`, `pingpong_record_match`, `pingpong_ach_match`, `pingpong_ach_people`, `pingpong_record_rally`의 revoke 여부를 직접 확인하고 결과를 이 문서에 기록한다 |
+| L-02 | [~] **12/10: L-01과 같은 `check_l01.sql`(③ RLS 꺼짐 ④ 표 권한 ⑤ 정책)** | ★ RLS·grant 실태 확인 | 파일상 결론(34개 테이블 RLS, 정책 0건, 공개 RPC 67개)과 라이브가 다를 수 있다 | `pg_policies`, 실제 grant/revoke, 현재 함수 정의를 대시보드에서 확인하고 기록한다 |
 | L-03 | [ ] | ★ 옛 09시 프로젝트 상태 확인 | `public/until09/js/02-online-ranking.js`에 옛 프로젝트 publishable 키가 하드코딩돼 있다. 본섭 키는 아니나, 옛 프로젝트 RLS·`admin_stats`/`admin_runs` 정의가 레포에 없어 키로 뭘 할 수 있는지 모른다 | 옛 프로젝트 대시보드에서 RLS·revoke·`admin_*` 정의·비밀번호 저장 방식·속도 제한을 확인한다. 필요 시 키 재생성 + 해당 파일 교체 + 재배포 |
 | L-04 | [ ] | ★ Vercel 대시보드 확인: `VITE_VERCEL_ENV` 등록 여부 | `src/net.js:11-14`가 이 값을 읽어 `IS_TEST`를 정한다. 등록 안 돼 있으면 test 프리뷰가 운영 방·로비·광장과 섞인다 | 대시보드에서 환경별 등록 여부를 확인하고, 없으면 등록하거나 `location.hostname` 기반 판정으로 바꾼다. 프리뷰에서 실제 방 코드로 운영 방과 섞이지 않는지 테스트한다 |
 | L-05 | [ ] | ★ Vercel 대시보드 확인: Deployment Protection, Node 버전, index.html 실제 캐시 헤더 | 프리뷰 URL 공개 여부, Vite 8이 요구하는 Node 버전, 구 index.html이 사라진 해시 JS를 가리키는 빈 화면 위험을 확인해야 한다 | 세 항목을 확인하고 결과를 기록한다. Node 버전은 고정한다 |
