@@ -1,0 +1,7 @@
+# 준비하시고, 스매시! — 검색 사이트 안내 (HANDOVER L-16)
+# 시안·점검 페이지(bigfish·fishing·outfits.html, until09 시안)는 각 페이지의 noindex로 막는다.
+# (여기서 Disallow하면 검색 로봇이 noindex를 못 읽어서 오히려 주소만 검색에 남을 수 있음)
+User-agent: *
+Disallow: /api/
+
+Sitemap: https://ready-smash.vercel.app/sitemap.xml
