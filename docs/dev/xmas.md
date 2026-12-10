@@ -323,7 +323,7 @@ export const SEASON_XMAS = Q.has('xmas') ? Q.get('xmas') === '1' : SEASON_XMAS_D
 
 ### 🚀 다음 주 오픈할 때 (3단계)
 1. **SQL 실행**: Supabase SQL Editor에서 `sql-to-run.md`의 연말 SQL 실행 + 한정 아이템 `on_sale = true`로 전환.
-2. **스위치 켜기**: `src/xmas/flag.js`의 `SEASON_XMAS_DEFAULT = true`로 변경.
+2. **스위치 켜기**: `src/xmas/flag.js`의 `SEASON_XMAS_DEFAULT = true`로 변경. (7장 예고 상자·카드는 이걸로 저절로 사라짐)
 3. **업데이트 내역**: `src/updates.js`에 연말 업데이트 카드 추가 → `test` 확인 후 사용자가 `main` 합치기!
 
 ### 🔄 연말 끝나고 롤백할 때 (2단계, 1분 컷)
@@ -342,6 +342,14 @@ export const SEASON_XMAS = Q.has('xmas') ? Q.get('xmas') === '1' : SEASON_XMAS_D
 > "`docs/dev/xmas.md` 읽고 **4단계(아이템)** 이어서 해 줘. 시안 그림 첨부할게." (4단계는 4-0 방식대로, 그림을 받으면 4-3 표부터 채움)
 
 (각 단계가 끝나면 이 문서 상단의 **진행 현황 요약 표** 상태를 `✅ test`로 갱신해 다음 대화가 이어받게 한다.)
+
+## 7. 🎁 오픈 전 예고편 (12/11 사용자 확정, ✅ test·사용자 테스트 전)
+- **오픈 = 12/14(월) 09:00 한국 시간**(사용자 확정). 예고는 `SEASON_XMAS`가 꺼져 있고 12/21 전이면 저절로 보임 → 오픈 날 스위치를 켜면 저절로 사라짐(따로 끌 것 없음).
+- 시간·카드: `src/xmas/teaserTime.js`(`XMAS_OPEN`·`XMAS_TEASER`·`teaserLines`·`teaserCard`) · 3D: `src/xmas/teaser.js`(`registerAddon` + `addPicker`, `main.js`에서 불러옴).
+- ① **📢 업데이트 창 맨 위 예고 카드**(딥 버건디·크림): D-day 알약 + 트리·소원 / 한정 뽑기 실루엣 4개(`src/xmas/teaser/*.webp` — 루돌프 뿔·인간 트리·지팡이 사탕 탁구채·썰매 탁구대, 검게 칠한 그림 + ?) / 09시 새 탈것 / 매일 선물 상자. 예고 동안 `LATEST_UPDATE`에 `+xmas-teaser`가 붙어 하루 한 번 저절로 뜸.
+- ② **⛲ 분수 물받이 안 커다란 포장 상자**(눈꽃 무늬 빨강·크림 리본·큰 매듭, 금빛 은은한 빛) + 위에 **D-day 표지판**(늘 카메라를 봄): `D-3`·`D-1` → 당일 `오늘 오전 9시! / N시간 M분 남았어요` → 9시 지나면 `곧 열려요!`. 분수(동전 던지기)는 그대로.
+  - 가끔 혼자 들썩 + 누르면 걸어가서 덜컹 + 말풍선(첫 번째 '12월 14일(월) 오전 9시에 열려요!', 그다음 방울 소리·뭔가 움직임·찬 바람·쿠키 냄새 중 하나). 말풍선 동안 표지판 잠깐 숨김. 내 화면에서만.
+- 시험: `?teaser=1`/`?teaser=0`, `?teaserAt=2026-12-14T08:30`(그 시각 흉내, 한국 시간) · 디버그 `__smash.xmasTeaser.click()`.
 
 ## 남은 일
 - (끝) 🎣 낚시 한정 물고기 **고정 가격**(12/9 사용자): 일반 6 · 희귀 25 · 전설 50코인 — `market.js XMAS_PRICE` + SQL 85. 시세표에는 안 나옴(시세 계산에서 빠짐).
