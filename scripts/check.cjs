@@ -23,6 +23,9 @@ const results = [];
 let failed = 0;
 
 const say = (s) => process.stdout.write(s + '\n');
+// 🧪 '탭 두 개' 점검 2개(광장·1대1)는 GitHub 점검 PC(그래픽 카드 없음·CPU 4개)에서 너무 느려 거의 매번 시간 초과(게임 고장 아님, 12/10 사용자 결정 A안)
+//   → GitHub(CI)에서는 건너뛰고 Claude가 로컬에서 돌려 확인. GitHub에서도 돌리려면 환경 변수 CHECK_TABS=1
+const SKIP_TABS = !!process.env.CI && !process.env.CHECK_TABS;
 async function step(name, fn) {
   const t0 = Date.now();
   try {
@@ -1065,6 +1068,7 @@ async function browserChecks() {
 
     // 광장 로비 (docs/dev/plaza.md ①·③): 들어가면 광장, 탭 두 개가 서로 보임, 걷기(클릭 한 번 = 정보 한 번), 정해진 채팅, 가게 → 화면, 김제빵 도전 중, 40명 제한
     await step('화면: 광장 (탭 두 개) 걷기·채팅·가게', async () => {
+      if (SKIP_TABS) { say('   (GitHub에서는 건너뜀 — 로컬에서 확인, safety.md 화면 점검 상태)'); return 'skip'; }
       await page.evaluate(() => { window.__smashPause = true; }).catch(() => {}); // 앞 단계 탭은 쉬게 (광장 20장이 무거워져 헤드리스에서 다른 탭이 멈춤)
       const opened = [];
       const mk = async (nick, acct) => {
@@ -1314,6 +1318,7 @@ async function browserChecks() {
     // 광장 탁구대 (docs/dev/plaza.md ②): 자리에 서기 → 준비 → VS 소개 → 경기(광장 채널에서 빠짐) → 관전 → 끝나면 광장 + '한 판 더' → 다시 시작
     // 같은 칸 다툼(먼저 선 사람), 자리 비움(1분)도
     await step('화면: 광장 탁구대 1대1 (탭 두 개) 서기 → 준비 → 경기 → 한 판 더 · 경기장 거품 관전', async () => {
+      if (SKIP_TABS) { say('   (GitHub에서는 건너뜀 — 로컬에서 확인, safety.md 화면 점검 상태)'); return 'skip'; }
       await page.evaluate(() => { window.__smashPause = false; }); // 이 단계는 앞 단계 탭이 방장
       const guest = await ctx.newPage();
       watch(guest, '참가자', errs);

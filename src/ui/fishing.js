@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { account, fishBagLoad, fishDex, fishDexImport, myEquip, srvNow, syncServerClock } from '../account.js';
 import { PLAZA } from '../arena-plaza.js';
 import { applyLook } from '../items.js';
-import { activeBubbles, CATCH, dryCorner, GENRE_LABEL, LEGEND_PADDLES, standGenre, castHeading } from '../games/fishing/rules.js';
+import { activeBubbles, ALL_LEGEND_PADDLES, CATCH, dryCorner, GENRE_LABEL, standGenre, castHeading } from '../games/fishing/rules.js';
 import { makeBobber, makeBubbleFx, makeLine, makeRod, makeSplashes, seaHeight } from '../games/fishing/world.js';
 import { PIER, STAIRS, stairAt } from '../campusLayout.js';
 import { addon, plazaApi, registerAddon } from './plazaAddons.js';
@@ -325,7 +325,7 @@ function othersFrame(now, dt) {
 }
 // '잡았다' 메시지: 그 사람 머리 위 말풍선 · 희귀·전설·전설 탁구채면 광장 모두에게 알림
 function catchName(m) {
-  const c = CATCH[m.item], pad = LEGEND_PADDLES.find(([x]) => x === m.item);
+  const c = CATCH[m.item], pad = ALL_LEGEND_PADDLES.find(([x]) => x === m.item);
   if (!c && !pad) return null;
   const cm = Number.isFinite(m.cm) && m.cm > 0 && m.cm < 1000 ? Math.round(m.cm * 10) / 10 : 0;
   if (pad) return { txt: `🏓 전설 탁구채 「${pad[1]}」`, big: true };

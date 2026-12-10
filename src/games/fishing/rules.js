@@ -166,6 +166,7 @@ export const CATCH = Object.fromEntries([...SPECIES, ...JUNK].map((c) => [c.id, 
 // 전설 탁구채 7종 (+ 연말 동안 크리스마스 전설 탁구채 2종 섞기)
 export const LEGEND_PADDLES = [['paddle_pan', '프라이팬'], ['paddle_guitar', '통기타'], ['paddle_keyboard', '키보드'], ['paddle_mouse', '마우스'], ['paddle_phone', '스마트폰'], ['paddle_duck', '고무 오리'], ['paddle_hammer', '뿅망치']];
 export const XMAS_LEGEND_PADDLES = [['paddle_xmas_cane', '지팡이 사탕'], ['paddle_xmas_gift', '선물 상자']];
+export const ALL_LEGEND_PADDLES = [...LEGEND_PADDLES, ...XMAS_LEGEND_PADDLES]; // 이름 찾기용 (잡은 결과·남의 말풍선) — 연말 것도 이름이 나오게
 export const PADDLE_DUP_PIECES = 30; // 이미 가진 것이면 상점 조각 30개 (뽑기 전설 중복과 같음)
 export const COND = { break: { icon: '☕', label: '쉬는 시간에만' }, night: { icon: '🌙', label: '밤에만' }, rain: { icon: '🌧️', label: '비 올 때만' }, xmas: { icon: '🎄', label: '연말에만' } };
 export const PADDLE_RATE = 0.01, JUNK_RATE = 0.13, COND_RATE = 0.4; // 잡동사니 = '일반'의 13%(전체 약 10%) · 조건 물고기 = 조건이 맞을 때 희귀의 40%
