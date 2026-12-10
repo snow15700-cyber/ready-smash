@@ -963,6 +963,77 @@ async function sqlCheck() {
     must(json(`public.pingpong_commute_move(${m1}, 'go', ${data(dev('d'))})`).status === 'full', '56: 기기 4대째가 막히지 않아요');
     must(json(`public.pingpong_commute_move(${m1}, 'go', '{"d":"xyz"}'::jsonb)`).status === 'bad', '55: 이상한 기기 ID가 통과했어요');
   }
+  // 93 🧹 오래된 기록 정리 (P-07, 90일): 낚시는 전체 위 100칸·사람마다 큰 10마리 남김 · 경기·안 돌아온 배·오래된 회차 지움 · 최근 것·돌아온 배는 그대로 · 브라우저는 못 부름
+  {
+    const C = json(`public.pingpong_signup('점검정리', '1234')`), O = json(`public.pingpong_signup('점검정리옛', '1234')`);
+    const fid = psql(DB, `select id from public.pingpong_fish limit 1;`);
+    psql(DB, `insert into public.pingpong_fish_log(player_id, fish_id, cm, score, at) select '${C.player.id}', '${fid}', 0.1, 0.1, now() - interval '100 days' from generate_series(1, 150);
+      insert into public.pingpong_fish_log(player_id, fish_id, cm, score, at) values ('${O.player.id}', '${fid}', 0.1, 0.1, now() - interval '100 days');
+      insert into public.pingpong_matches(id, mode, started_at) values ('00000000-0000-4000-8000-000000000930', '1v1', now() - interval '100 days'), ('00000000-0000-4000-8000-000000000931', '1v1', now() - interval '10 days');
+      insert into public.pingpong_match_players(match_id, player_id, side) values ('00000000-0000-4000-8000-000000000930', '${C.player.id}', 0);
+      insert into public.pingpong_bf_voyages(id, started_at) values ('00000000-0000-4000-8000-000000000932', now() - interval '100 days'), ('00000000-0000-4000-8000-000000000933', now() - interval '100 days');
+      insert into public.pingpong_bf_crew(voyage_id, who, player_id) values ('00000000-0000-4000-8000-000000000933', '${C.player.id}', '${C.player.id}');
+      insert into public.pingpong_bf_catches(voyage_id, player_id, act, cm, home_at) values ('00000000-0000-4000-8000-000000000933', '${C.player.id}', 1, 500, now() - interval '100 days');`);
+    const recent = +psql(DB, `select count(*) from public.pingpong_fish_log where at > now() - interval '90 days';`);
+    let denied = false;
+    try { q(`select public.pingpong__cleanup(90);`); } catch { denied = true; }
+    must(denied, '93: 브라우저(anon)가 기록 정리를 부를 수 있어요');
+    const cl = JSON.parse(psql(DB, `select public.pingpong__cleanup(90)::text;`));
+    const cLeft = +psql(DB, `select count(*) from public.pingpong_fish_log where player_id = '${C.player.id}';`);
+    must(cl.fish_log === 150 - cLeft && cLeft >= 10 && cLeft < 150, '93: 낚시 기록 정리가 이상해요: ' + JSON.stringify({ cl, cLeft }));
+    must(+psql(DB, `select count(*) from public.pingpong_fish_log where player_id = '${O.player.id}';`) === 1, '93: 한 마리뿐인 사람의 최고 기록까지 지웠어요');
+    must(+psql(DB, `select count(*) from public.pingpong_fish_log where at > now() - interval '90 days';`) === recent, '93: 최근 낚시 기록이 지워졌어요');
+    must(psql(DB, `select string_agg(right(id::text, 3), ',' order by id) from public.pingpong_matches where id::text like '00000000-0000-4000-8000-00000000093%';`) === '931'
+      && +psql(DB, `select count(*) from public.pingpong_match_players where match_id = '00000000-0000-4000-8000-000000000930';`) === 0, '93: 경기 기록 정리가 이상해요');
+    must(psql(DB, `select string_agg(right(id::text, 3), ',' order by id) from public.pingpong_bf_voyages where id::text like '00000000-0000-4000-8000-00000000093%';`) === '933', '93: 대어 배 정리가 이상해요(들고 돌아온 배는 남아야)');
+    must(JSON.parse(psql(DB, `select public.pingpong__cleanup(90)::text;`)).fish_log === 0, '93: 두 번째 정리에서 또 지웠어요');
+  }
+  // 94 🛠️ 관리자 1단계 (A-01·A-02·A-07): SQL Editor에서만 관리자 만들기 · 로그인(틀리면 잠금) · 이유 없으면 안 바뀜 · 바꾼 건 기록 · 토큰 없으면 no_admin
+  {
+    let denied = false;
+    try { q(`select public.pingpong__admin_set('나쁜사람', 'abcdefghijklmnop');`); } catch { denied = true; }
+    must(denied, '94: 브라우저(anon)가 관리자를 만들 수 있어요');
+    must(JSON.parse(psql(DB, `select public.pingpong__admin_set('점검관리', 'short')::text;`)).status === 'short_pass', '94: 짧은 관리자 비밀번호가 통과했어요');
+    must(JSON.parse(psql(DB, `select public.pingpong__admin_set('점검관리', 'check-admin-pass-1234')::text;`)).status === 'ok', '94: 관리자 만들기 실패');
+    must(json(`public.pingpong_admin_login('점검관리', 'wrong-password-xx')`).status === 'bad' && json(`public.pingpong_admin_login('없는관리', 'x')`).status === 'bad', '94: 틀린 관리자 로그인이 bad가 아니에요');
+    const lg = json(`public.pingpong_admin_login('점검관리', 'check-admin-pass-1234')`);
+    must(lg.status === 'ok' && /^[0-9a-f]{64}$/.test(lg.token), '94: 관리자 로그인 실패: ' + JSON.stringify(lg));
+    const at = `'${lg.token}'`;
+    must(json(`public.pingpong_admin_state('nope')`).status === 'no_admin' && json(`public.pingpong_admin_xmas_sale('nope', true, '시험')`).status === 'no_admin', '94: 관리자 토큰 없이 됐어요');
+    // 회원 로그인 토큰으로는 안 됨
+    must(json(`public.pingpong_admin_state(${tk})`).status === 'no_admin', '94: 회원 토큰으로 관리자 기능이 열려요');
+    const st = json(`public.pingpong_admin_state(${at})`);
+    must(st.status === 'ok' && st.xmas_sale.all > 0 && 'advent_on' in st.xmas_config && Array.isArray(st.goal_weeks), '94: 관리자 상태 보기가 이상해요: ' + JSON.stringify(st).slice(0, 300));
+    const wasOn = st.xmas_sale.on, wasAdv = st.xmas_config.advent_on;
+    must(json(`public.pingpong_admin_xmas_sale(${at}, true, '')`).status === 'need_reason', '94: 이유 없이 바뀌었어요');
+    const on = json(`public.pingpong_admin_xmas_sale(${at}, true, '점검 오픈')`);
+    must(on.status === 'ok' && on.on === st.xmas_sale.all && +psql(DB, `select count(*) from public.pingpong_items where pool = 'xmas' and not on_sale;`) === 0, '94: 크리스마스 판매 켜기 실패');
+    must(json(`public.pingpong_admin_xmas_config(${at}, 'xmas_end', '2026-13-45', '점검')`).status === 'bad'
+      && json(`public.pingpong_admin_xmas_config(${at}, 'pin_hash', '1', '점검')`).status === 'bad'
+      && json(`public.pingpong_admin_xmas_config(${at}, 'advent_reward_5', 'no_such_item', '점검')`).status === 'bad'
+      && json(`public.pingpong_admin_xmas_config(${at}, 'wish_reward_item_id', 'sleigh', '점검')`).status === 'bad', '94: 이상한 설정 값이 통과했어요');
+    must(json(`public.pingpong_admin_xmas_config(${at}, 'advent_reward_10', 'sleigh', '점검 보상')`).status === 'ok'
+      && json(`public.pingpong_admin_xmas_config(${at}, 'xmas_end', '2027-01-05', '점검 종료일')`).status === 'ok'
+      && psql(DB, `select value from public.pingpong_xmas_config where key = 'xmas_end';`) === '2027-01-05', '94: 설정 바꾸기 실패');
+    psql(DB, `insert into public.pingpong_goal_weeks(id, starts_at, ends_at, fish_goal, run_goal, run_secs, pulls, title, approved)
+      values ('chk-admin', now() - interval '1 day', now(), 1, 1, 10, 1, 'dreamteam', false) on conflict (id) do nothing;`);
+    must(json(`public.pingpong_admin_goal_approve(${at}, 'chk-admin', true, '점검 허락')`).status === 'ok' && psql(DB, `select approved from public.pingpong_goal_weeks where id = 'chk-admin';`) === 't', '94: 목표 허락 실패');
+    const lgs = json(`public.pingpong_admin_log(${at}, 10)`).rows;
+    must(lgs[0].action === 'goal_approve' && lgs[0].before.approved === false && lgs[0].reason === '점검 허락' && lgs.some((r) => r.action === 'xmas_sale' && r.admin === '점검관리'), '94: 변경 기록이 이상해요: ' + JSON.stringify(lgs.slice(0, 3)));
+    // 되돌리기 (뒤 점검에 영향 없게)
+    json(`public.pingpong_admin_xmas_sale(${at}, ${wasOn > 0}, '점검 되돌림')`);
+    json(`public.pingpong_admin_xmas_config(${at}, 'advent_on', '${wasAdv}', '점검 되돌림')`);
+    json(`public.pingpong_admin_xmas_config(${at}, 'xmas_end', '', '점검 되돌림')`);
+    json(`public.pingpong_admin_xmas_config(${at}, 'advent_reward_10', '', '점검 되돌림')`);
+    psql(DB, `delete from public.pingpong_goal_weeks where id = 'chk-admin';`);
+    must(json(`public.pingpong_admin_logout(${at})`).status === 'ok' && json(`public.pingpong_admin_state(${at})`).status === 'no_admin', '94: 관리자 로그아웃 뒤에도 토큰이 살아 있어요');
+    for (let i = 0; i < 4; i++) json(`public.pingpong_admin_login('점검관리', 'wrong-password-xx')`);
+    const lk = json(`public.pingpong_admin_login('점검관리', 'wrong-password-xx')`);
+    must(lk.status === 'locked' && lk.wait === 900 && json(`public.pingpong_admin_login('점검관리', 'check-admin-pass-1234')`).status === 'locked', '94: 관리자 비밀번호 5번 틀려도 안 잠겨요');
+    let noRead = true;
+    try { q(`select count(*) from public.pingpong_admin_log;`); noRead = false; } catch { /* 막힘 */ }
+    must(noRead, '94: 브라우저가 관리자 기록 표를 직접 읽어요');
+  }
   { const left = staleFns(); must(!left.length, 'E-05: 점검 끝인데 최종 버전이 아닌 함수가 있어요(옛 파일을 다시 실행한 뒤 restoreFinal을 안 부름): ' + left.join(', ')); }
   return `${SQL_FILES.length}개 파일 × 2번 실행, 가입·로그인·상점·뽑기·구매·장착·업적·랭킹·쉬는 시간 보너스·오늘의 미션·세트·낚시(기포 자리·코인·도감·업적·월척), 크리스마스(뽑기 천장·루돌프·눈썰매·소원·선물 상자)·다 같이 목표·09시 이사, 표 잠금 확인, 최종 버전 함수 확인`;
 }
