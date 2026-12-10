@@ -1282,6 +1282,13 @@ export function localServer(fn, a) {
   } else if (fn === 'pingpong_logout') {
     delete db.sessions[a.p_token];
     out = { status: 'ok' };
+  } else if (fn === 'pingpong_logout_all') { // 86: 이 사람의 모든 기기 로그인 지우기
+    const mine = db.sessions[a.p_token];
+    if (!mine || !db.players[mine]) out = { status: 'no_session' };
+    else {
+      for (const t of Object.keys(db.sessions)) if (db.sessions[t] === mine) delete db.sessions[t];
+      out = { status: 'ok' };
+    }
   }
   save();
   return out || { status: 'error' };
