@@ -3,6 +3,8 @@
 // - 기획만 하고 뺀 것, 개발용 변경은 적지 않는다.
 // - 한 날짜 안에서는 유저가 느끼는 변화가 큰 순서대로. big = 크게, small = '자잘한 변경·고침'에 접어 둠.
 // - 새 날짜를 맨 위에 넣으면 로비 아이콘에 N 표시가 다시 뜬다(id가 바뀌므로).
+import { XMAS_TEASER } from './xmas/teaserTime.js';
+
 // - from(한국 시각)이 있는 항목은 그 시각이 되어야 보인다 — 미리 main에 넣어 두고 날짜가 되면 저절로 (12/10 사용자 요청)
 const ALL = [
   {
@@ -292,4 +294,5 @@ const ALL = [
 ];
 
 export const UPDATES = ALL.filter((u) => !u.from || Date.now() >= Date.parse(u.from));
-export const LATEST_UPDATE = UPDATES[0].id;
+// 🎄 연말 예고가 켜져 있는 동안은 id가 달라서 한 번 더 저절로 뜸 (src/xmas/teaserTime.js)
+export const LATEST_UPDATE = UPDATES[0].id + (XMAS_TEASER ? '+xmas-teaser' : '');

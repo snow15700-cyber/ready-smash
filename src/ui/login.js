@@ -9,6 +9,7 @@ import { renderFreeGacha } from './freeGacha.js';
 import { plazaApi } from './plazaAddons.js';
 import { PARKING } from '../campusLayout.js';
 import { iconize } from '../emojiIcons.js';
+import { teaserCard } from '../xmas/teaserTime.js'; // 🎄 연말 예고 카드 (docs/dev/xmas.md 7장)
 
 /* ───────── 로그인 (PIN 계정 / 손님) ───────── */
 const LOGIN_MSG = {
@@ -99,7 +100,7 @@ const MOVE_CARD = `
 function renderUpdates(m) {
   if (updRendered) return;
   updRendered = true;
-  $('upd-list').innerHTML = iconize(MOVE_CARD + m.UPDATES.map((u, i) => `
+  $('upd-list').innerHTML = iconize(teaserCard() + MOVE_CARD + m.UPDATES.map((u, i) => `
   <section class="upd-day">
     <h3>${u.date}${u.tag ? ` <span class="upd-tag">${u.tag}</span>` : ''}${i === 0 ? ' <span class="upd-new">NEW</span>' : ''}</h3>
     <ul class="upd-big">${u.big.map(([ico, t, d]) => `<li><i>${ico}</i><div><b>${t}</b><p>${d}</p></div></li>`).join('')}</ul>
