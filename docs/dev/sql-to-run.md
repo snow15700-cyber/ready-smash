@@ -4,7 +4,7 @@
 
 > **실행 완료**: `supabase/01`~`85` 모두 (79~85는 12/9 사용자 실행, 상세 내역은 git 기록).
 > **86(12/10 사용자 실행 완료)**: 첫 버전 → 수리 SQL(저장소 밖) → **고친 86번 다시 실행**, search_path 확인 SQL 결과 0줄(사용자 확인). 86 내용: 경기 타임아웃·분쟁 = 참여 코인만, 하루 경기 코인 500(사용자 확정), 낚시 쿨다운 5초·행 잠금, PIN 누진·기존 PIN 검증·bcrypt 12, 세션 절대 만료 90일, 닉네임 금칙어, revoke·search_path 정리.
-> 다음 새 SQL 번호는 **`87_...sql`**. ⚠️ SQL은 로컬 점검(`node scripts/check.cjs --no-browser`) 통과 + 백업 확인 뒤에만(`docs/public-launch/safety.md`).
+> 다음 새 SQL 번호는 **`88_...sql`**. ⚠️ SQL은 로컬 점검(`node scripts/check.cjs --no-browser`) 통과 + 백업 확인 뒤에만(`docs/public-launch/safety.md`).
 > search_path 확인 SQL(결과 0줄이어야 정상):
 > ```sql
 > select p.proname, p.proconfig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -13,7 +13,7 @@
 > ```
 
 ## 실행할 것
-- (없음)
+- **`87_guest_nick.sql`**(12/10, test) — 👤 손님 닉네임 검사(금칙어·회원 닉네임 사칭 막기, HANDOVER N-01). 함수 하나 추가만, 코드보다 먼저·나중 아무 때나 실행해도 됨(없으면 화면이 금칙어만 검사). 실행 뒤 위 search_path 확인 SQL 0줄인지.
 
 > **86번 말미 revoke 규칙**: 86번 SQL 말미에는 14/33번 revoke(옛 정산 함수 5개 + `pingpong_record_rally`)가 매번 포함돼 있다. 이후 어떤 파일을 재실행해도 86번을 다시 실행하면 옛 함수가 닫힌다.
 > **단일 파일 재실행 금지**: 13·18·19·24·27번을 다시 실행하면 옛 정산 함수가 다시 열린다. 그 뒤에는 반드시 14/33번(또는 86번)을 다시 실행한다. `check.cjs`도 32·77번을 다시 실행한 뒤에는 86번을 다시 실행한다.

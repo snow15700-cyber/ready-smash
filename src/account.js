@@ -2,6 +2,7 @@
 // 브라우저에는 '로그인 열쇠(토큰)'만 기억한다. 열쇠가 지워져도 닉네임+PIN으로 다시 로그인하면 된다.
 // 서버 설정이 없으면(로컬 테스트) 브라우저 안의 가짜 서버(src/localServer.js)로 똑같이 동작한다.
 import { ONLINE, getClient } from './net.js';
+import { isBadNick } from './nickRules.js';
 import { koreaDay } from './missions.js';
 import { nowMs } from './breaks.js';
 import { period, periodKey, setNewsWx, setSold } from './games/fishing/market.js';
@@ -80,6 +81,14 @@ export async function signup(nick, pin) {
   const r = await call('pingpong_signup', { p_nick: cleanNick(nick), p_pin: pin });
   if (r.status === 'ok') setUser(r.player, r.token);
   return r;
+}
+
+// 👤 손님 닉네임 검사 (87, N-01): ok | bad_nick(길이·금칙어) | taken(회원 닉네임). 서버에 못 물어보면 이 PC의 금칙어만 보고 ok
+export async function checkGuestNick(nick) {
+  const n = cleanNick(nick);
+  if (!n || isBadNick(n)) return 'bad_nick';
+  const r = await call('pingpong_guest_nick', { p_nick: n });
+  return r.status === 'bad_nick' || r.status === 'taken' ? r.status : 'ok';
 }
 
 export function playAsGuest(nick) {

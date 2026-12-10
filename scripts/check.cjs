@@ -363,6 +363,13 @@ async function sqlCheck() {
       must(json(`public.pingpong_login('점검잠금', '5678')`).status === 'ok' && json(`public.pingpong_login('점검잠금', '1234')`).status === 'wrong_pin', '86: 바꾼 PIN으로 로그인이 안 되거나 옛 PIN이 살아 있어요');
       must(json(`public.pingpong_change_pin(${tl}, '5678')`).status === 'need_old_pin', '86: 구 2인자 change_pin이 PIN을 바꾸거나 다른 답을 줬어요');
     }
+    // 87 👤 손님 닉네임 검사 (N-01): 금칙어·길이 → bad_nick, 회원 닉네임(대소문자·앞뒤 공백 무시) → taken
+    {
+      const gn = (n) => json(`public.pingpong_guest_nick('${n}')`).status;
+      must(gn('새손님') === 'ok', '87: 처음 보는 닉네임이 ok가 아니에요');
+      must(gn('운영자') === 'bad_nick' && gn('ad min') === 'bad_nick' && gn('') === 'bad_nick' && gn('열한글자인닉네임입니다') === 'bad_nick', '87: 금칙어·길이가 막히지 않아요');
+      must(gn('점검잠금') === 'taken' && gn(' 점검잠금 ') === 'taken', '87: 회원 닉네임이 taken이 아니에요');
+    }
     // 86: 낚시 잡기 중복 방지 — 한 번 잡은 캐스트는 두 번 잡히지 않음 (동시 호출은 행 잠금으로 직렬화)
     {
       const F = json(`public.pingpong_signup('점검낚시86', '1234')`), tf = `'${F.token}'`;

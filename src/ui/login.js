@@ -1,4 +1,4 @@
-import { account, changePin, claimDaily, cleanNick, lastNick, login, logout, playAsGuest, signup, validPin } from '../account.js';
+import { account, changePin, checkGuestNick, claimDaily, cleanNick, lastNick, login, logout, playAsGuest, signup, validPin } from '../account.js';
 import { initAudio, playUI } from '../audio.js';
 import { hud } from './hud.js';
 import { HOWTO_KEY, show } from './screen.js';
@@ -14,7 +14,7 @@ import { iconize } from '../emojiIcons.js';
 const LOGIN_MSG = {
   error: '서버에 연결하지 못했어요. 잠시 뒤 다시 해 보세요',
   taken: '방금 누가 이 닉네임으로 가입했어요. 다른 닉네임을 써 주세요',
-  bad_nick: '닉네임은 1~10글자로 해 주세요',
+  bad_nick: '이 닉네임은 쓸 수 없어요. 1~10글자로, 나쁜 말 없이 해 주세요',
   bad_pin: 'PIN은 숫자 4자리로 해 주세요',
   wrong_pin: '현재 PIN이 틀렸어요',
   need_old_pin: '현재 PIN을 입력해 주세요. PIN을 바꾸려면 현재 PIN이 필요해요',
@@ -214,11 +214,23 @@ async function doSignup() {
   msg.textContent = LOGIN_MSG[r.status] || LOGIN_MSG.error;
 }
 
-function doGuest() {
+async function doGuest() {
+  if (busy) return;
   initAudio();
   playUI('click');
-  const nick = cleanNick($('login-nick').value);
-  if (!nick) { $('login-msg').textContent = '손님도 닉네임은 입력해 주세요'; $('login-nick').focus(); return; }
+  const nick = cleanNick($('login-nick').value), msg = $('login-msg');
+  if (!nick) { msg.textContent = '손님도 닉네임은 입력해 주세요'; $('login-nick').focus(); return; }
+  // 👤 손님 닉네임 검사 (N-01): 금칙어 · 회원 닉네임 사칭 막기 (서버 87, 못 물어보면 금칙어만)
+  busy = true;
+  msg.textContent = '확인 중…';
+  const st = await checkGuestNick(nick);
+  busy = false;
+  if (st !== 'ok') {
+    msg.textContent = st === 'taken' ? `'${nick}'은(는) 이미 회원이 쓰는 닉네임이에요. 내 계정이면 PIN을 넣고 로그인해 주세요` : '이 닉네임은 쓸 수 없어요. 다른 닉네임을 써 주세요';
+    $('login-nick').focus();
+    return;
+  }
+  msg.textContent = '';
   playAsGuest(nick);
   showLobby();
 }

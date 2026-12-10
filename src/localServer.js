@@ -16,6 +16,7 @@ import * as CR from './games/cats/rules.js';
 import { FOOD_FX, FOOD_LABEL, LUCKY_CAN, PLAZA_USE, foodPct } from './games/props/rules.js';
 import * as CM from './games/commute/rules.js';
 import { GOAL_WEEKS, goalRunOk } from './teamGoal.js';
+import { isBadNick } from './nickRules.js'; // 86: 닉네임 금칙어 (서버 pingpong__bad_nick과 같게)
 
 // 49 🚚 광장 음식 효과: at 시각에 남아 있으면 kind의 %
 const foodAt = (p, kind, at, won = false) => (p?.food && (p.foodUntil || 0) > at ? foodPct(p.food, kind, won) : 0);
@@ -49,10 +50,6 @@ const bagN = (p) => MK.bagCount(bagList(p));
 const fishUsed = (p) => (p.fishDay === koreaDay(nowMs()) ? p.fishDayCoins || 0 : 0);
 const addFishDay = (p, c) => { const u = fishUsed(p), d = koreaDay(nowMs()); if (p.fishDay !== d) p.fishDayN = 0; p.fishDay = d; p.fishDayCoins = u + c; }; // 64: 날짜가 바뀌면 오늘 잡은 수도 0
 const FISH_ACH = ['fish10', 'fish_all', 'junk_all', 'fish_bread', 'fish_big', 'fish_legend', 'fish_perf10'];
-// 86: 닉네임 금칙어 (54번 목록, 서버 pingpong__bad_nick과 같게)
-const BAD_NICKS = ['시발', '씨발', 'ㅅㅂ', '병신', 'ㅂㅅ', '좆', '존나', '개새', '새끼', '미친놈', '미친년', '지랄', '닥쳐', '꺼져',
-  '섹스', '보지', '자지', 'fuck', 'shit', 'bitch', 'sex', 'admin', '운영자', '관리자'];
-const isBadNick = (n) => { const flat = String(n || '').toLowerCase().replace(/[\s_.\-0-9]/g, ''); return BAD_NICKS.some((w) => flat.includes(w)); };
 // 44 🛒: 회차마다 팔린 수 기록 db.fishSold[회차][물고기][사람] = 마리 (팔기 + 꽉 찬 가방)
 function addSold(db, p, id, n) {
   const per = MK.periodKey(MK.period(nowMs()));
@@ -448,6 +445,9 @@ export function localServer(fn, a) {
     else if (!validPin(a.p_pin || '')) out = { status: 'bad_pin' };
     else if (db.players[key(n)]) out = { status: 'taken' };
     else { const p = db.players[key(n)] = { id: 'local-' + key(n), nick: n, pin: a.p_pin }; out = { status: 'ok', token: newToken(key(n)), player: pj(p) }; }
+  } else if (fn === 'pingpong_guest_nick') { // 87 👤 손님 닉네임 검사 (N-01)
+    const n = String(a.p_nick || '').trim();
+    out = { status: n.length < 1 || n.length > 10 || isBadNick(n) ? 'bad_nick' : db.players[key(n)] ? 'taken' : 'ok' };
   } else if (fn === 'pingpong_me') {
     out = me() ? { status: 'ok', player: pj(me()) } : { status: 'no_session' };
   } else if (fn === 'pingpong_chat_me') { // 69 💬 채팅 숫자 문구: 오늘 승패·오늘 잡은 수·가장 긴 물고기·09시 무한 최고

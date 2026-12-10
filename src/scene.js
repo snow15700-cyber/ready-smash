@@ -65,13 +65,7 @@ function drawTag(tag, text, on, title, gold, t, guest = false) {
       g.fillText(title, c.width / 2, 54, 470);
     }
   }
-  if (guest && GTAG !== 'b') { drawGuestName(g, c, text, on); tag.material.map.needsUpdate = true; return; }
-  if (guest) { // 시안 B: 칭호 자리에 '손님' 회색 알약
-    g.font = 'bold 44px Jua, sans-serif';
-    const tw = g.measureText('손님').width + 48, x0 = (c.width - tw) / 2;
-    g.fillStyle = 'rgba(236,238,242,0.95)'; g.beginPath(); g.roundRect(x0, 30, tw, 62, 31); g.fill();
-    g.fillStyle = '#5c6270'; g.fillText('손님', c.width / 2, 63);
-  }
+  if (guest) { drawGuestName(g, c, text, on); tag.material.map.needsUpdate = true; return; }
   g.font = 'bold 64px Jua, sans-serif';
   const w = Math.min(500, g.measureText(text).width + 56);
   g.fillStyle = on ? 'rgba(255,214,61,0.95)' : 'rgba(43,42,51,0.55)';
@@ -82,30 +76,16 @@ function drawTag(tag, text, on, title, gold, t, guest = false) {
   g.fillText(text, c.width / 2, 164, 470);
   tag.material.map.needsUpdate = true;
 }
-// 👤 손님 이름표 시안 (N-01, ?gtag=a|b|c — 사용자 고르기용 임시)
-const GTAG = new URLSearchParams(location.search).get('gtag') || 'a';
+// 👤 손님 이름표 (N-01, 사용자 12/10 A안): 이름 뒤에 작은 '손님' (회원과 같은 모양의 알약)
 function drawGuestName(g, c, text, on) {
-  const cx = c.width / 2;
-  if (GTAG === 'a') { // A: 이름 뒤에 작은 '손님'
-    g.font = 'bold 64px Jua, sans-serif'; const nw = g.measureText(text).width;
-    g.font = 'bold 40px Jua, sans-serif'; const sw = g.measureText('손님').width;
-    const gap = 14, tw = Math.min(444, nw + gap + sw), k = tw / (nw + gap + sw), w = tw + 56, x0 = (c.width - w) / 2;
-    g.fillStyle = on ? 'rgba(255,214,61,0.95)' : 'rgba(43,42,51,0.55)'; g.beginPath(); g.roundRect(x0, 110, w, 100, 50); g.fill();
-    g.textAlign = 'left';
-    g.font = 'bold 64px Jua, sans-serif'; g.fillStyle = on ? '#2b2a33' : '#ffffff'; g.fillText(text, x0 + 28, 164, nw * k);
-    g.font = 'bold 40px Jua, sans-serif'; g.fillStyle = on ? '#6b5a1a' : '#c9cdd8'; g.fillText('손님', x0 + 28 + (nw + gap) * k, 168, sw * k);
-    g.textAlign = 'center';
-    return;
-  }
-  // C: 알약 왼쪽에 '손님' 딱지 + 연한 회색 알약
   g.font = 'bold 64px Jua, sans-serif'; const nw = g.measureText(text).width;
-  g.font = 'bold 38px Jua, sans-serif'; const bw = g.measureText('손님').width + 30;
-  const gap = 14, inner = Math.min(436, bw + gap + nw), k = inner / (bw + gap + nw), w = inner + 44, x0 = (c.width - w) / 2;
-  g.fillStyle = on ? 'rgba(255,214,61,0.95)' : 'rgba(110,116,130,0.72)'; g.beginPath(); g.roundRect(x0, 110, w, 100, 50); g.fill();
-  g.fillStyle = on ? 'rgba(43,42,51,0.85)' : 'rgba(255,255,255,0.92)'; g.beginPath(); g.roundRect(x0 + 18, 132, bw * k, 56, 28); g.fill();
+  g.font = 'bold 40px Jua, sans-serif'; const sw = g.measureText('손님').width;
+  const gap = 14, tw = Math.min(444, nw + gap + sw), k = tw / (nw + gap + sw), w = tw + 56, x0 = (c.width - w) / 2;
+  g.fillStyle = on ? 'rgba(255,214,61,0.95)' : 'rgba(43,42,51,0.55)';
+  g.beginPath(); g.roundRect(x0, 110, w, 100, 50); g.fill();
   g.textAlign = 'left';
-  g.fillStyle = on ? '#ffe680' : '#5c6270'; g.fillText('손님', x0 + 18 + 15 * k, 162, (bw - 30) * k);
-  g.font = 'bold 64px Jua, sans-serif'; g.fillStyle = on ? '#2b2a33' : '#ffffff'; g.fillText(text, x0 + 18 + (bw + gap) * k, 164, nw * k);
+  g.font = 'bold 64px Jua, sans-serif'; g.fillStyle = on ? '#2b2a33' : '#ffffff'; g.fillText(text, x0 + 28, 164, nw * k);
+  g.font = 'bold 40px Jua, sans-serif'; g.fillStyle = on ? '#6b5a1a' : '#c9cdd8'; g.fillText('손님', x0 + 28 + (nw + gap) * k, 168, sw * k);
   g.textAlign = 'center';
 }
 
