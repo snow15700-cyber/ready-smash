@@ -149,7 +149,8 @@ let shadowT = -9, entryPlazaHooked = false;
 function loop() {
   // 뽑기 연출 화면(src/gachaShow.js)이 화면을 다 덮는 동안에는 뒤의 3D 장면을 쉬게 한다 (느린 PC)
   // 화면을 다 덮는 덮개(🚗 09시 게임 iframe, src/games/commute/plazaCommute.js)가 있는 동안도 같이 쉼 — 광장 채널 메시지는 그대로 오가고, 덮개를 걷으면 그 자리
-  if (!game && !match && (document.body.classList.contains('gacha-on') || document.body.classList.contains('cover-on'))) { requestAnimationFrame(loop); return; }
+  // 📁 사진 앨범·네컷 창(src/ui/photoAlbum.js, body.photo-cover)도 같이 쉼
+  if (!game && !match && (document.body.classList.contains('gacha-on') || document.body.classList.contains('cover-on') || document.body.classList.contains('photo-cover'))) { requestAnimationFrame(loop); return; }
   // 링크 접속 대기·인트로 화면(src/ui/entrySplash.js): 시네마틱 스매시 재생 중(0~2.18초)이나 클릭 대기 중엔 뒤 3D를 쉬게 한다
   if (entrySplash.pause3D()) { requestAnimationFrame(loop); return; }
   // 점검용(scripts/check.cjs): 쉬고 있는 탭은 그리기를 멈춤 — 헤드리스 브라우저는 그래픽 카드 없이 그려서 여러 탭이 동시에 광장을 그리면 다른 탭이 멈춘다. 일반 사용자는 안 씀

@@ -1,11 +1,10 @@
 // 📸 사진 찍기 (docs/dev/xmas.md 7단계) — 연말이 끝나도 남는 기능
 // 7-1: 왼쪽 아래 [사진] → 광장 버튼·채팅을 숨기고 뷰파인더만 → 셔터(찰칵 + 하얀 번쩍) → 바로 저장·복사 창 (사용자 확정 12/9)
-// 카메라는 광장 카메라 그대로(끌어서 돌리기 · 휠/두 손가락으로 당기기, 끝까지 당기면 1인칭 · 걸어서 자리 옮기기).
 // 사진 = 3D 캔버스만(버튼·글자 없이). 3D를 그린 바로 뒤(main.js photoAfterRender)에 옮겨 담아서 preserveDrawingBuffer 없이도 찍힌다.
-// 7-2: 모드 두 가지 — 📷 후면(위 그대로) · 🤳 셀카(카메라가 내 앞 약간 위, 끌기 = 둘레 돌기 · 휠 = 멀리/가까이) + 포즈 줄
+// 7-2: 🤳 셀카(카메라가 내 앞 약간 위, 끌기 = 내 둘레 돌기 · 휠 = 멀리/가까이) + 포즈 줄
 //      (내 4칸 = 친구들 화면에도 · 나머지 가진 감정표현 = 내 화면에서만) · ⏱ 3초 타이머 · 🏷 이름표 숨기기(scene.js setNameTagsHidden)
-// 7-3: 🎞️ 폴라로이드(셀카·후면 둘 다) — 켜면 가운데 정사각형 안내선, 찍으면 인화지(ui/polaroid.js)에 날짜 + 한 줄 글 + 도장.
-//      저장 창에서 글을 쓰면 바로 다시 그림. 🎄 크리스마스 액자는 SEASON_XMAS일 때만 고를 수 있고(그때는 처음부터 크리스마스), 연말 뒤엔 기본만.
+// 7-3a (12/10 사용자 확정): 📷 후면 = 늘 1인칭(내 눈에 보이는 풍경, 내가 나오는 사진은 셀카에서 둘레를 돌아 찍음) + 휠·두 손가락 = 망원 줌(×1~×4)
+//      · 찍은 사진은 이 기기 앨범(ui/photoAlbum.js)에 최근 30장 자동 보관 · [앨범] 버튼 (폴라로이드는 버리고 7-3b 네컷으로)
 // 켜지 않으면 매 프레임 하는 일 0 (photoAfterRender·photoFocus가 바로 돌아감).
 import { account, loadShop, myEquip } from '../account.js';
 import { playCountdown, playUI } from '../audio.js';
@@ -14,19 +13,18 @@ import { ITEM, emoteSlots, swatch } from '../items.js';
 import { PLAZA } from '../arena-plaza.js';
 import { CAM } from '../plazaView.js';
 import { setNameTagsHidden } from '../scene.js';
-import { SEASON_XMAS } from '../xmas/flag.js';
 import { fishDebug } from './fishing.js';
 import { hud } from './hud.js';
+import { ALBUM_MAX, addShot, copyBlob, fileName, openAlbum, saveBlob, watchCount } from './photoAlbum.js';
 import { plazaApi } from './plazaAddons.js';
-import { drawPolaroid, loadPolaroidFonts, two } from './polaroid.js';
 import { doEmote } from './plazaEmote.js';
 import { curScreen } from './screen.js';
 import { $, esc, game, world } from './state.js';
 
-// mode: 'back' 후면 | 'self' 셀카 (이 탭에서 마지막으로 쓴 것) · timer: 3초 타이머 켬 · noTags: 이름표 숨김
-// pola: 폴라로이드 켬 · frame: 'basic' | 'xmas' · caption: 한 줄 글(다음 사진에도 그대로) · shot: 찍은 화면 그대로(캔버스)
-const ph = { on: false, want: false, shot: null, mode: 'back', timer: false, noTags: false, cd: 0, cdT: null, yaw0: 0,
-  pola: false, frame: SEASON_XMAS ? 'xmas' : 'basic', caption: '' };
+// mode: 'back' 후면(1인칭) | 'self' 셀카 (이 탭에서 마지막으로 쓴 것) · timer: 3초 타이머 켬 · noTags: 이름표 숨김
+// zoom: 후면 망원 배율 · wasFp: 사진 찍기를 열기 전에 1인칭이었는지(닫으면 그대로) · shot: 방금 찍은 화면(캔버스)
+const ph = { on: false, want: false, shot: null, mode: 'back', timer: false, noTags: false, cd: 0, cdT: null, yaw0: 0, zoom: 1, wasFp: false };
+const ZOOM_MAX = 4;
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
 
 // 화면 조각 (body 맨 끝에 한 번)
@@ -35,8 +33,8 @@ el.id = 'photo-cam';
 el.className = 'photo-cam hidden';
 el.innerHTML = `
   <div class="pc-frame"><i></i><i></i><i></i><i></i></div>
-  <div class="pc-sq"></div>
-  <p class="pc-tip">${IS_TOUCH ? '손가락으로 돌리기 · 두 손가락으로 당기기' : '끌어서 돌리기 · 휠로 당기기(끝까지 = 1인칭) · 걸어서 자리 옮기기'}</p>
+  <p class="pc-tip"></p>
+  <p class="pc-zoom hidden"></p>
   <button class="pc-close" type="button" aria-label="사진 찍기 끝내기">${ic('x')}</button>
   <div class="pc-poses hidden"></div>
   <div class="pc-bar">
@@ -48,7 +46,7 @@ el.innerHTML = `
     <div class="pc-opts">
       <button class="pc-opt pc-timer" type="button">${ic('timer')}<span>3초</span></button>
       <button class="pc-opt pc-tags" type="button">${ic('tag')}<span>이름표</span></button>
-      <button class="pc-opt pc-pola" type="button">${ic('image')}<span>폴라로이드</span></button>
+      <button class="pc-opt pc-album" type="button">${ic('image')}<span>앨범</span><b class="pc-n"></b></button>
     </div>
   </div>
   <div class="pc-count"></div>
@@ -56,10 +54,7 @@ el.innerHTML = `
   <div class="pc-result hidden">
     <div class="pc-card">
       <canvas class="pc-out" aria-label="찍은 사진"></canvas>
-      <div class="pc-polabox hidden">
-        <input class="pc-cap" type="text" maxlength="24" placeholder="한 줄 남기기 (예: 쉬는 시간 단체샷!)" autocomplete="off" />
-        ${SEASON_XMAS ? `<div class="pc-frames"><button type="button" data-frame="basic">기본 액자</button><button type="button" data-frame="xmas">🎄 크리스마스 액자</button></div>` : ''}
-      </div>
+      <p class="pc-kept">${ic('image')} 앨범에 보관했어요 (최근 ${ALBUM_MAX}장)</p>
       <div class="pc-btns">
         <button class="pc-save" type="button">${ic('save')} 사진 저장</button>
         <button class="pc-copy" type="button">${ic('copy')} 복사</button>
@@ -69,11 +64,12 @@ el.innerHTML = `
   </div>`;
 document.body.appendChild(el);
 const q = (s) => el.querySelector(s);
-const resultEl = q('.pc-result'), outEl = q('.pc-out'), capEl = q('.pc-cap'), flashEl = q('.pc-flash'), posesEl = q('.pc-poses'), countEl = q('.pc-count');
+const resultEl = q('.pc-result'), outEl = q('.pc-out'), flashEl = q('.pc-flash'), posesEl = q('.pc-poses'), countEl = q('.pc-count'), zoomEl = q('.pc-zoom');
 const TIPS = {
-  back: IS_TOUCH ? '손가락으로 돌리기 · 두 손가락으로 당기기' : '끌어서 돌리기 · 휠로 당기기(끝까지 = 1인칭) · 걸어서 자리 옮기기',
+  back: IS_TOUCH ? '내 눈으로 보는 풍경 · 손가락으로 둘러보기 · 두 손가락으로 당겨 찍기' : '내 눈으로 보는 풍경 · 끌어서 둘러보기 · 휠로 당겨 찍기 · 걸어서 자리 옮기기',
   self: IS_TOUCH ? '손가락으로 내 둘레 돌기 · 두 손가락으로 멀리/가까이 · 아래 포즈를 눌러 보세요' : '끌어서 내 둘레 돌기 · 휠로 멀리/가까이 · 아래 포즈를 눌러 보세요',
 };
+watchCount((n) => { q('.pc-n').textContent = n ? String(n) : ''; });
 
 // 광장에서 아무것도 안 하고 있을 때만 (경기·낚시·창이 열려 있으면 안 됨)
 const canShoot = () => !game && curScreen === 'lobby' && !fishDebug.on;
@@ -82,6 +78,7 @@ function open() {
   if (ph.on) return;
   if (!canShoot()) { hud.toast('지금은 사진을 찍을 수 없어요', 1800); return; }
   ph.on = true;
+  ph.wasFp = !!plazaApi.view?.isFirstPerson();
   document.body.classList.add('photo-on');
   el.classList.remove('hidden');
   setMode(ph.mode);
@@ -94,18 +91,40 @@ function close() {
   stopCount();
   hideResult();
   setNameTagsHidden(false);
+  setZoomOn(false);
+  const v = plazaApi.view;
+  if (v && v.isFirstPerson() !== ph.wasFp) v.setFirstPerson(ph.wasFp, CAM.fpRestoreDist); // 원래 보던 시점으로
   document.body.classList.remove('photo-on');
   el.classList.add('hidden');
 }
 
-// 📷 후면 ↔ 🤳 셀카
+// 📷 후면 망원 줌: 휠·두 손가락 → 배율 (1인칭 화각을 좁힘)
+function setZoom(k) {
+  ph.zoom = Math.min(ZOOM_MAX, Math.max(1, k));
+  if (ph.zoom < 1.03) ph.zoom = 1;
+  plazaApi.view?.setZoom(ph.zoom);
+  zoomEl.textContent = `×${ph.zoom.toFixed(1)}`;
+  zoomEl.classList.toggle('hidden', ph.zoom === 1);
+}
+function setZoomOn(on) {
+  plazaApi.view?.setZoomHook(on ? (f) => setZoom(ph.zoom * f) : null);
+  if (!on) ph.zoom = 1;
+  setZoom(ph.zoom);
+}
+
+// 📷 후면(1인칭 고정) ↔ 🤳 셀카
 function setMode(m) {
   ph.mode = m;
+  if (!ph.on) return; // 열기 전이면 기억만
   const v = plazaApi.view;
   if (m === 'self') {
+    setZoomOn(false);
     if (v?.isFirstPerson()) v.setFirstPerson(false, CAM.fpRestoreDist); // 셀카는 늘 내가 보이게
     ph.yaw0 = v?.cam.yaw ?? 0; // 여기서부터 끈 만큼 내 둘레를 돈다
     renderPoses();
+  } else {
+    v?.setFirstPerson(true);
+    setZoomOn(true);
   }
   posesEl.classList.toggle('hidden', m !== 'self');
   for (const b of el.querySelectorAll('.pc-mode')) b.classList.toggle('on', b.dataset.mode === m);
@@ -115,15 +134,16 @@ function renderOpts() {
   q('.pc-timer').classList.toggle('on', ph.timer);
   q('.pc-tags').classList.toggle('on', ph.noTags);
   q('.pc-tags span').textContent = ph.noTags ? '이름표 숨김' : '이름표';
-  q('.pc-pola').classList.toggle('on', ph.pola);
-  el.classList.toggle('pola', ph.pola); // 가운데 정사각형 안내선
 }
 
-// 🤳 셀카 카메라 자리 (ui/plaza.js → plazaWinCam windowFrame이 매 프레임 setFocus). 셀카가 아니면 null
-// 내가 보는 쪽 앞, 셀카봉 높이에서 내 얼굴을 본다. 끌기(cam.yaw·pitch) = 내 둘레 돌기·높이, 휠(cam.dist) = 멀리/가까이
+// 매 프레임 (ui/plaza.js → plazaWinCam windowFrame의 photo): 셀카 카메라 자리, 아니면 null
+// 셀카: 내가 보는 쪽 앞, 셀카봉 높이에서 내 얼굴을 본다. 끌기(cam.yaw·pitch) = 내 둘레 돌기·높이, 휠(cam.dist) = 멀리/가까이
+// 후면: 1인칭이 풀렸으면 다시 1인칭으로
 export function photoFocus() {
-  if (!ph.on || ph.mode !== 'self') return null;
-  const v = plazaApi.view, me = v?.figs.get(plazaApi.myId());
+  if (!ph.on) return null;
+  const v = plazaApi.view;
+  if (ph.mode === 'back') { if (v && !v.isFirstPerson()) v.setFirstPerson(true); return null; }
+  const me = v?.figs.get(plazaApi.myId());
   if (!me?.disp) return null;
   if (v.isFirstPerson()) v.setFirstPerson(false, CAM.minDist); // 휠을 끝까지 당겨도 1인칭으로 안 감
   const a = me.yaw + (v.cam.yaw - ph.yaw0);
@@ -166,14 +186,6 @@ function hideResult() {
   el.classList.remove('res');
   ph.shot = null;
 }
-// 저장 창 사진 다시 그리기 (폴라로이드면 인화지에, 아니면 찍은 그대로)
-function renderOut() {
-  if (!ph.shot) return;
-  const src = ph.pola ? drawPolaroid(ph.shot, { caption: ph.caption, frame: SEASON_XMAS ? ph.frame : 'basic' }) : ph.shot;
-  outEl.width = src.width; outEl.height = src.height;
-  outEl.getContext('2d').drawImage(src, 0, 0);
-  for (const b of el.querySelectorAll('[data-frame]')) b.classList.toggle('on', b.dataset.frame === ph.frame);
-}
 
 function shoot() {
   if (!ph.on || ph.want || !resultEl.classList.contains('hidden')) return;
@@ -198,40 +210,30 @@ export function photoAfterRender() {
   c.width = src.width; c.height = src.height;
   c.getContext('2d').drawImage(src, 0, 0);
   ph.shot = c;
-  q('.pc-polabox').classList.toggle('hidden', !ph.pola);
-  capEl.value = ph.caption;
-  renderOut();
+  outEl.width = c.width; outEl.height = c.height;
+  outEl.getContext('2d').drawImage(c, 0, 0);
   resultEl.classList.remove('hidden');
   el.classList.add('res');
-  if (ph.pola) loadPolaroidFonts().then(() => { if (ph.shot === c) renderOut(); }); // 글꼴이 늦게 오면 한 번 더
+  addShot(c); // 📁 앨범에 자동 보관 (최근 30장)
 }
 
-function fileName() {
-  const d = new Date();
-  return `smash-${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}.png`;
-}
 const outBlob = () => new Promise((res) => outEl.toBlob(res, 'image/png'));
 async function save() {
   if (!ph.shot) return;
   playUI('click');
   const b = await outBlob();
-  if (!b) return;
-  const url = URL.createObjectURL(b), a = document.createElement('a');
-  a.href = url; a.download = fileName();
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
-  hud.toast('사진을 저장했어요 (다운로드 폴더)', 2000);
+  if (b) saveBlob(b, fileName());
 }
-async function copy() {
+function copy() {
   if (!ph.shot) return;
   playUI('click');
-  try {
-    // 그림을 약속(Promise)으로 넘겨야 사파리도 '누른 순간'으로 쳐 줌
-    await navigator.clipboard.write([new ClipboardItem({ 'image/png': outBlob() })]);
-    hud.toast('복사했어요 · 단톡방에 붙여 넣기(Ctrl+V) 하세요', 2400);
-  } catch {
-    hud.toast('이 브라우저는 사진 복사가 안 돼요 · [사진 저장]을 눌러 주세요', 2800);
-  }
+  copyBlob(outBlob());
+}
+function showAlbum() {
+  playUI('click');
+  stopCount();
+  el.classList.add('hidden'); // 앨범 창이 화면을 덮는 동안 (닫으면 다시 사진 찍기)
+  openAlbum(() => { if (ph.on) el.classList.remove('hidden'); });
 }
 
 $('btn-photo').addEventListener('click', () => { playUI('click'); open(); });
@@ -240,13 +242,10 @@ q('.pc-shutter').addEventListener('click', shoot);
 q('.pc-save').addEventListener('click', save);
 q('.pc-copy').addEventListener('click', copy);
 q('.pc-again').addEventListener('click', () => { playUI('click'); hideResult(); });
+q('.pc-album').addEventListener('click', showAlbum);
 for (const b of el.querySelectorAll('.pc-mode')) b.addEventListener('click', () => { if (ph.mode !== b.dataset.mode) { playUI('click'); setMode(b.dataset.mode); } });
 q('.pc-timer').addEventListener('click', () => { playUI('click'); ph.timer = !ph.timer; if (!ph.timer) stopCount(); renderOpts(); });
 q('.pc-tags').addEventListener('click', () => { playUI('click'); ph.noTags = !ph.noTags; setNameTagsHidden(ph.noTags); renderOpts(); });
-q('.pc-pola').addEventListener('click', () => { playUI('click'); ph.pola = !ph.pola; renderOpts(); if (ph.pola) loadPolaroidFonts(); });
-capEl.addEventListener('input', () => { ph.caption = capEl.value; renderOut(); });
-capEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') capEl.blur(); if (e.key !== 'Escape') e.stopPropagation(); }); // 글 쓰는 동안 광장 단축키 안 먹게
-for (const b of el.querySelectorAll('[data-frame]')) b.addEventListener('click', () => { playUI('click'); ph.frame = b.dataset.frame; renderOut(); });
 posesEl.addEventListener('click', (e) => {
   const b = e.target.closest('[data-emo]');
   if (b) doEmote(b.dataset.emo, { anyOwned: true });
@@ -257,4 +256,4 @@ addEventListener('keydown', (e) => {
   if (!resultEl.classList.contains('hidden')) hideResult(); else if (ph.cd) stopCount(); else close();
 }, true);
 
-export const photoDebug = { get on() { return ph.on; }, get mode() { return ph.mode; }, open, close, shoot, setMode };
+export const photoDebug = { get on() { return ph.on; }, get mode() { return ph.mode; }, get zoom() { return ph.zoom; }, open, close, shoot, setMode, setZoom };
