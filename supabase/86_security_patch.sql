@@ -610,6 +610,10 @@ grant execute on function public.pingpong_fish_finish(text, text, boolean, boole
 
 -- ───────── search_path 통일: security definer 함수 중 search_path=public만인 것을 public, extensions로 ─────────
 -- 존재하지 않는 함수나 시그니처 오류가 있어도 전체 파일이 실패하지 않게, 함수마다 예외 처리한다.
+-- 2026-12-10 수정: 예전 버전이 format %L로 'public, extensions'를 따옴표 문자열로 넣어
+-- search_path가 스키마 두 개가 아니라 이름이 literally "public, extensions"인 스키마 하나로 깨졌다
+-- (함수 25개 — 상점·랭킹·낚시·고양이·주간 목표 — 가 동작하지 않음, 라이브 수리 SQL 별도 실행됨).
+-- 따옴표 없는 목록으로 고치고, 이미 깨진 형태도 함께 찾아서 고친다.
 do $$
 declare r record;
 begin
@@ -621,11 +625,12 @@ begin
      where n.nspname = 'public'
        and p.prosecdef
        and p.proconfig is not null
-       and 'search_path=public' = any(p.proconfig)
+       and ('search_path=public' = any(p.proconfig)
+         or 'search_path="public, extensions"' = any(p.proconfig))
   loop
     begin
-      execute format('alter function %I.%I(%s) set search_path=%L',
-                     r.schema_name, r.proname, r.args, 'public, extensions');
+      execute format('alter function %I.%I(%s) set search_path to public, extensions',
+                     r.schema_name, r.proname, r.args);
     exception when others then
       continue;
     end;
