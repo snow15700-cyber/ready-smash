@@ -1,4 +1,5 @@
 -- 준비하시고, 스매시! — 28: 낚시 (27_kim_match.sql 다음, docs/dev/fishing.md 5·9장)
+-- ⚠️ 현행 아님(P-06, 이 파일 함수는 모두 뒤 파일이 다시 만듦 — 표·데이터만 여기서): pingpong__fish_near → 36번 / pingpong_fish_rank → 39번 / pingpong__fish_bubbles → 47번 / pingpong_fish_dex → 72번 / pingpong_fish_cast·pingpong_fish_finish → 86번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor → 이 파일 내용을 통째로 붙여 넣고 Run. 여러 번 실행해도 괜찮다.
 --
 -- 무엇이 걸릴지·몇 cm인지는 서버가 정한다(던질 때). 브라우저는 '선 자리·방향·세기'만 보내고, 잡았다/놓쳤다만 알린다.

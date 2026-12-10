@@ -1,4 +1,5 @@
 -- 준비하시고, 스매시! — 38: 🐱 고양이 옷 입히기 (docs/dev/cats.md 3c, fishing.md 14-4)
+-- ⚠️ 현행 아님(P-06): pingpong__cat_json → 58번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 37 다음에 실행.
 --
 --  · 옷은 하트로만 열림(코인으로 못 삼): 🔔 bell ♥1 · 🎀 ribbon ♥2 · 🎩 hat ♥3 · 🧥 coat ♥4 · ✨ set ♥5 (src/games/cats/rules.js OUTFITS)

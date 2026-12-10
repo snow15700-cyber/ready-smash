@@ -1,4 +1,5 @@
 -- 준비하시고, 스매시! — 48: 🎷🎸🎻 장르별 물고기·시세 (docs/dev/fishing.md 13-3 ⑤ 3단계, 사용자 확정 11/27)
+-- ⚠️ 현행 아님(P-06): pingpong__fish_price → 85번 / pingpong_fish_cast → 86번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 47 다음에 실행.
 --
 --  · 자리 = 장르: 앞 판 🎷 재즈 · 서쪽 팔 🎻 발라드 · 동쪽 팔 🎸 록 (rules.js standGenre)

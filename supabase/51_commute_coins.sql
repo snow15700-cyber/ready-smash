@@ -1,4 +1,5 @@
 -- 준비하시고, 스매시! — 51: 🚗 09시까지 출근하세요 → 탁구 코인 (docs/dev/commute.md 6장, 사용자 확정 11/29)
+-- ⚠️ 현행 아님(P-06, 이 파일 함수는 모두 뒤 파일이 다시 만듦 — 표·데이터만 여기서): pingpong_commute_me → 77번 / pingpong_commute_start·pingpong_commute_finish → 83번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 50 다음에 실행 (01·18이 먼저 실행돼 있어야 함).
 --
 --  · pingpong_commute_start(토큰, 코스, 모드, 차): 판 번호를 줌. 시작 시각은 서버 시계. 끝나지 않은 내 옛 판은 버림(한 번에 한 판만)

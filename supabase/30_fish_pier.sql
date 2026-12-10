@@ -1,4 +1,5 @@
 -- 30: 낚시터를 전망대 바로 밑으로 (docs/dev/fishing.md 12장, 사용자 확정 11/25)
+-- ⚠️ 현행 아님(P-06): pingpong__fish_near → 36번 / pingpong__fish_bubbles → 47번 / pingpong_fish_cast → 86번 (고칠 땐 그 번호 파일을)
 -- 바다를 광장보다 6m 아래로 올리고, 긴 다리 대신 전망대 밑 넓은 나무 판 하나(x 4~21.5, z 39~45.5).
 -- 서는 곳: x 4.8~20.8, 앞 끝 z 44.6 (판 위 어디서든 던질 수 있게 z도 받음: 39.6~44.6).
 -- 기포는 앞 끝 줄(z 44.6)에서 던진 자리로 뽑음. src/games/fishing/rules.js · account.js 로컬 가짜 서버와 같게.

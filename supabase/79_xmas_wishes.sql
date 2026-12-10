@@ -1,4 +1,5 @@
 -- 79 🎄 연말(크리스마스) 광장 트리 소원 달기·보기·공감 (docs/dev/xmas.md 2단계)
+-- ⚠️ 현행 아님(P-06, 이 파일 함수는 모두 뒤 파일이 다시 만듦 — 표·데이터만 여기서): pingpong_xmas_wish_save·pingpong_xmas_wish_like → 90번 / pingpong_xmas_wishes_list → 91번 (고칠 땐 그 번호 파일을)
 -- 여러 번 실행해도 안전. 01_accounts.sql · 06_shop.sql 뒤 언제든 실행.
 --
 -- 표:

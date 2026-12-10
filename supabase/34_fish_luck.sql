@@ -1,4 +1,5 @@
 -- 준비하시고, 스매시! — 34: 물고기 크기 = '보통 크기 × 배율' + 행운 주사위 (docs/dev/fishing.md 13장, 사용자 확정 11/26)
+-- ⚠️ 현행 아님(P-06): pingpong__fish_dice·pingpong_fish_rank → 39번 / pingpong_fish_cast·pingpong_fish_finish → 86번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 31 다음에 실행.
 --
 --  · 크기 점수 s = pingpong__fish_cm(u) (29의 식 그대로, 소수 한 자리). 배율 = s ÷ 50

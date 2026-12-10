@@ -1,4 +1,5 @@
 -- 준비하시고, 스매시! — 35: 🎒 물고기 가방 · 🍣 횟집(팔기) · 📈 시세 (docs/dev/fishing.md 14-6, 사용자 확정 11/26)
+-- ⚠️ 현행 아님(P-06): pingpong_fish_bag → 40번 / pingpong__fish_bag_json → 41번 / pingpong__fish_prices → 42번 / pingpong_fish_sell → 49번 / pingpong__fish_price → 85번 / pingpong_fish_finish → 86번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 34 다음에 실행.
 --
 --  · 잡은 물고기는 코인 대신 가방(30칸)에. 코인은 pingpong_fish_sell로 팔 때. 잡동사니·전설 탁구채는 지금처럼(가방 X)

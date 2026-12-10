@@ -72,6 +72,8 @@ function findPostgres() {
 const DB = 'smash_check';
 async function sqlCheck() {
   if (args.has('--no-sql')) return 'skip';
+  // P-06: 옛 SQL 파일 머리 '현행 아님 → NN번' 표시가 최신인지 (새 SQL 만든 뒤 node scripts/sql-superseded.cjs)
+  { const r = spawnSync('node', [path.join(ROOT, 'scripts', 'sql-superseded.cjs'), '--check'], { encoding: 'utf8' }); must(r.status === 0, (r.stderr || r.stdout).trim()); }
   psql = findPostgres();
   if (!psql) { say('   (PostgreSQL이 없어 DB 점검은 건너뛰고, 목록 맞추기는 SQL 파일을 직접 읽어요)'); return 'skip'; }
   psql('postgres', `drop database if exists ${DB};`);

@@ -5,7 +5,7 @@
 > **실행 완료**: `supabase/01`~`85` 모두 (79~85는 12/9 사용자 실행, 상세 내역은 git 기록).
 > **86(12/10 사용자 실행 완료)**: 첫 버전 → 수리 SQL(저장소 밖) → **고친 86번 다시 실행**, search_path 확인 SQL 결과 0줄(사용자 확인). 86 내용: 경기 타임아웃·분쟁 = 참여 코인만, 하루 경기 코인 500(사용자 확정), 낚시 쿨다운 5초·행 잠금, PIN 누진·기존 PIN 검증·bcrypt 12, 세션 절대 만료 90일, 닉네임 금칙어, revoke·search_path 정리.
 > **87·88·89·90(12/10 사용자 실행 완료)**: 손님 닉네임(N-01)·경기 결과 줄 고침(N-02)·복구 코드(N-04)·소원 금칙어·크리스마스 끝나는 날(L-12·L-13).
-> 다음 새 SQL 번호는 **`93_...sql`**. ⚠️ SQL은 로컬 점검(`node scripts/check.cjs --no-browser`) 통과 + 백업 확인 뒤에만(`docs/public-launch/safety.md`).
+> 다음 새 SQL 번호는 **`93_...sql`**. 새 파일이 옛 함수를 다시 만들면 `node scripts/sql-superseded.cjs`로 옛 파일 머리 '현행 아님' 표시를 고친다(주석만, 실행 불필요 · 점검이 확인). ⚠️ SQL은 로컬 점검(`node scripts/check.cjs --no-browser`) 통과 + 백업 확인 뒤에만(`docs/public-launch/safety.md`).
 > search_path 확인 SQL(결과 0줄이어야 정상):
 > ```sql
 > select p.proname, p.proconfig from pg_proc p join pg_namespace n on n.oid = p.pronamespace

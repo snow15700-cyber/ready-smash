@@ -1,4 +1,5 @@
 -- 준비하시고, 스매시! — 41: ⭐ 품질 별 → 값 (docs/dev/fishing.md 7장·13-1 ①, 사용자 확정 11/27)
+-- ⚠️ 현행 아님(P-06): pingpong_fish_sell → 49번 / pingpong_fish_finish → 86번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 40 다음에 실행.
 --
 --  · 줄다리기 정확도(Perfect 1 · Good 0.5 · 놓침 0 ÷ 노트 수)로 별: 90%↑ ★★★ · 75%↑ ★★ · 50%↑ ★ · 그 아래 별 없음 (브라우저가 계산, market.js qualityOf)

@@ -1,4 +1,5 @@
 -- 준비하시고, 스매시! — 49: 🚚🥤 광장 음식 코인 효과 (docs/dev/plaza.md 10장 ②-2, 사용자 확정 11/28 '싸게 · 쓴 만큼 이득')
+-- ⚠️ 현행 아님(P-06): pingpong__food_pct·pingpong__food_label·pingpong_plaza_buy → 50번 / pingpong_ai_rally → 86번 / pingpong_match_result → 88번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 48 다음에 실행 (32·33·44가 먼저 실행돼 있어야 함).
 --
 --  · pingpong_plaza_buy(토큰, 음식): 서버가 값을 빼고 효과·끝나는 시각(서버 시계)을 선수에 적음. 브라우저는 음식 이름만 보냄
