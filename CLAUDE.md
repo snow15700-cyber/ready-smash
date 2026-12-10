@@ -32,10 +32,11 @@
 | 화면 디자인('탁구 색 + 유리')·업데이트 내역(`src/updates.js`) | `docs/dev/design.md` |
 | 코드 정리 / 최적화 순서표 | `cleanup.md`(1~10·12번 끝, 11번은 나중으로 보류) / `optimization.md`(낚시 다음 3번 사용자 확인 먼저 · 광장 사람 많을 때 6번 ①~④ test, ⑤ 보류 · **7번 A 박자 친구들 합치기 · B 색보정 재질 안에서(기본 켬, `?grade=post` = 예전) — 12/7 사용자 요청으로 main에 바로, 사용자 테스트 전**) |
 | 🎄 연말(크리스마스) 업데이트 기획·단계별 순서표(`?xmas=1` 숨김 스위치) | `docs/dev/xmas.md` |
+| 🚀 공개 출시 준비(보안·법무·운영 점검·할 일 ID표, 공개 범위는 아직 미정) | `docs/public-launch/HANDOVER.md`(세부 = 같은 폴더 감사 3종) |
 | **실행할 서버 SQL 목록** | `docs/dev/sql-to-run.md` |
 | 한 번에 테스트할 목록 | `docs/dev/test-checklist.md` |
 
-**지금 상태(12/9)**: `main`은 12/8 묶음 + 연말 1~2단계(숨김 스위치)까지 반영 · **`test`에는 연말 3~6단계(광장 놀거리 · 뽑기 32종 + 낚시 6종/잡동사니 2종 + 고양이 산타 모자 · 09시 루돌프 눈썰매 + 반려동물 루돌프 + 산타 모자 · 🎁 매일 선물 상자)가 올라가 있음**. 서버 SQL은 `01`~`85` 모두 실행 완료(79~85는 12/9 사용자 실행 · 🎄 연말 켜는 줄(81 `on_sale`·84 `advent_on`)은 아직 — `sql-to-run.md`) · 다음 번호 `86`.
+**지금 상태(12/9)**: `main`은 12/8 묶음 + 연말 1~2단계(숨김 스위치)까지 반영 · **`test`에는 연말 3~6단계(광장 놀거리 · 뽑기 32종 + 낚시 6종/잡동사니 2종 + 고양이 산타 모자 · 09시 루돌프 눈썰매 + 반려동물 루돌프 + 산타 모자 · 🎁 매일 선물 상자)가 올라가 있음**. **12/10 PR #43으로 `main` = `test`**(연말 단계는 `?xmas=1` 숨김 그대로). 서버 SQL은 `01`~`85` 실행 완료 + **`86`은 첫 버전·수리 SQL만 실행(12/10), 고친 `86` 다시 실행 필요**(🎄 연말 켜는 줄(81 `on_sale`·84 `advent_on`)은 아직 — `sql-to-run.md`) · 다음 번호 `87`.
 
 **진행 중 / 남은 할 일** (자세한 내용은 각 주제 문서):
 - 📖🏆✨ **12/8 묶음(main에 올림(사용자 요청), 사용자 테스트 전)**: 튜토리얼 🐋 대어잡이 탭·탁구 '위로 밀면서 누르기' 그림·휠 1인칭 / 하루 첫 입장 은은한 깜빡임(`design.md` 6-3) / 랭킹 월척·대어 한 사람 여러 칸·위 100칸·탭 순서(SQL 80) — `updates.js` 12-09 항목에 합침
@@ -71,4 +72,4 @@
 - **전체 점검(`npm run check`, 10분+)은 생략(사용자 결정 11/26).** SQL을 바꿨으면 `node scripts/check.cjs --no-browser`(약 15초), 화면은 바꾼 부분만 Playwright로 짧게(무거운 3D 전체 시나리오 반복 금지). GitHub Actions는 그대로 돈다.
 - `npm run dev`(또는 `npm run build` 뒤 `vite preview`) 후 Playwright. 헤드리스는 매우 느려 타이밍이 흔들림 → 판정은 페이지 안에서 `PointerEvent`를 직접 쏘기.
 - **헤드리스 Chrome 빠르게 쓰기(GPU 없는 VM)**: `--no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-angle=swiftshader --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows`, `/?lite=1&acct=1|2` + `devicePixelRatio=0.4`, `localStorage['smash-howto-seen']='1'`, 손님 입장은 `#login-nick` 입력 후 `#btn-guest` DOM `.click()`. 외부 폰트(`fonts.googleapis.com`/`fonts.gstatic.com`)만 route로 빈 200 응답, sync Python에선 `time.sleep` 대신 `wait_for_timeout` 사용.
-- 1v1·2인 로컬 테스트: 같은 context에서 탭 2개는 백그라운드 rAF가 멈추므로 동시 진행이 필요하면 `window.open(..., 'width=640,height=480,left=660,top=0')` 별도 창으로. 디버그 훅 `window.__smash.{world, game, match, room, plaza, bfBoat, bfCrew}`.
+- 1v1·2인 로컬 테스트: 같은 context에서 탭 2개는 백그라운드 rAF가 멈추므로 동시 진행이 필요하면 `window.open(..., 'width=640,height=480,left=660,top=0')` 별도 창으로. 디버그 훅 `window.__smash.{world, game, match, room, plaza, bfBoat, bfCrew}` — 86부터 `?debug=1`(또는 `npm run dev`)일 때만 있음.
