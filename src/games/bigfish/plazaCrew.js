@@ -22,6 +22,7 @@ import { makeCharacter } from '../../scene.js';
 import { makeFace } from '../../faces.js';
 import { applyLook, snap } from '../../items.js';
 import { dressBoss } from './boss.js';
+import { guardFrame } from '../../ui/frameGuard.js'; // 🚪 덮개가 안 열릴 때 빠져나오기 (HANDOVER E-06)
 
 const SEAT_ORDER = [1, 0, 2]; // 먼저 탄 사람 = 1(가운데·선장), 다음 0 → 2 (대어잡이 online.js와 같음)
 const DOCK_AT = [BF_DOCK[1].x0 + 0.7, BF_BOAT.z]; // 배 옆 부두 (탄 사람의 걷기 자리 · 내린 자리)
@@ -29,6 +30,7 @@ const me = { s: null, t: 0, o: 0, d: 0, auto: null }; // 내 자리 · 탄 시�
 // ⚡ 빠른 매치 (ui/quickMatch.js → ui/randomMatch.js 이동): auto = 빠른 매치로 배에 옴 { ids: 같이 올 선원, t0 } (모두 오면 저절로 출항)
 const rmAd = () => addon('randomMatch');
 const AUTO_WAIT = 12000; // 랜덤으로 배에 왔는데 선원이 이만큼 안 오면: 2명 이상이면 출항 · 혼자면 내려서 다시 줄 섬
+let unguard = null; // guardFrame 멈추기
 let panel = null, cover = null, white = null, frameEl = null, launchT = 0, scene = null, sceneT = 0;
 // 출항 ~ 귀항 동안 광장 클릭 막기 (12/7 사용자 — 출항 때 길가를 누르면 걸어 내려가던 문제, 🔀 랜덤 매칭 #rm-block과 같은 방식)
 //  덮개(z 200)보다 아래에 깔린 투명 막: 덮개가 숨어 광장 장면이 보일 때(출항 준비·출항·귀항)만 클릭을 먹음
@@ -513,6 +515,8 @@ function mountCover(src) {
   document.body.append(cover, white);
   syncAboard();
   launchT = performance.now();
+  const giveUp = (msg) => { curVoyage = null; plazaVoyage.clear(); if (!rejoining || !busyBoat()) boatReset(); closeCover(msg); }; // 'abort'와 같은 길
+  unguard = guardFrame(frameEl, cover, { label: '🐋 대어잡이를 불러오는 중…', marker: '#hud', onBack: () => giveUp('🏠 선착장으로 돌아왔어요'), onFail: () => giveUp('🐋 대어잡이를 열지 못했어요 · 잠시 뒤 다시 타 주세요') });
 }
 
 // ── 덮개 (09시와 같은 방식, games/commute/plazaCommute.js): 처음엔 투명 — 광장 장면이 끝나면 하얗게 번지며 보임
@@ -608,6 +612,7 @@ const root2w = (p) => plazaApi.view.root.localToWorld(p.clone());
 function closeCover(msg) {
   if (!cover) return;
   const c = cover, w = white, wasOut = me.o !== 0 || !rejoining;
+  unguard?.(); unguard = null;
   cover = white = frameEl = null; scene = null; homeFish = null;
   rejoining = false; rejoinInfo = null; curVoyage = null;
   document.body.classList.remove('cover-on', 'bf-on');

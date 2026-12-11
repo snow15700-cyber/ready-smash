@@ -20,9 +20,11 @@ import { plazaApi, registerAddon } from '../../ui/plazaAddons.js';
 import { driverShape } from './driverShape.js';
 import { myEquip } from '../../account.js';
 import { SEASON_XMAS } from '../../xmas/flag.js';
+import { guardFrame } from '../../ui/frameGuard.js';
 
 export const UNTIL09_URL = '/until09/';
 let cover = null; // 덮개 (iframe을 담은 div) — 있으면 '출근 중'
+let unguard = null; // 🚪 안 열릴 때 빠져나오기 (ui/frameGuard.js, HANDOVER E-06)
 
 function open() {
   if (cover) return;
@@ -40,6 +42,7 @@ function open() {
   f.addEventListener('load', () => { try { f.contentWindow.focus(); } catch { f.focus(); } });
   cover.appendChild(f);
   document.body.appendChild(cover);
+  unguard = guardFrame(f, cover, { label: '🚗 출근길을 불러오는 중…', marker: '.lb-back', onBack: () => close(), onFail: () => close('🚗 출근길을 열지 못했어요 · 잠시 뒤 다시 눌러 주세요') });
   requestAnimationFrame(() => { if (cover) cover.style.opacity = '1'; });
   document.body.classList.add('cover-on'); // main.js: 덮개가 있는 동안 광장 3D를 쉬게
   plazaApi.sendInfo?.(); // 다른 사람에게 '출근 중'
@@ -49,6 +52,7 @@ function close(msg = '🏓 광장으로 돌아왔어요') {
   if (!cover) return;
   const c = cover;
   cover = null;
+  unguard?.(); unguard = null;
   document.body.classList.remove('cover-on');
   c.style.opacity = '0';
   setTimeout(() => c.remove(), 350);
