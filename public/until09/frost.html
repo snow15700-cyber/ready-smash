@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex, nofollow"> <!-- 시안 페이지: 검색에 안 나오게 (HANDOVER L-16) -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>혹한 퇴근길 — 1단계 시안</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #141e2e; overflow: hidden; font-family: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  #game-container { position: fixed; inset: 0; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .bar { position: fixed; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; flex-wrap: wrap; justify-content: center;
+         padding: 8px 10px; border-radius: 16px; background: rgba(20,32,50,0.6); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.18); }
+  .top { top: 10px; } .bottom { bottom: 12px; }
+  .bar button { border: 0; border-radius: 12px; padding: 8px 12px; font: 700 14px inherit; font-family: inherit; color: #fff; background: rgba(255,255,255,0.14); cursor: pointer; }
+  .bar button.sel { background: #ff6b2b; box-shadow: 0 0 12px #ff6b2b; }
+  .bar b { color: #fff; font-size: 14px; align-self: center; padding: 0 4px; }
+  #beat { position: fixed; right: 14px; top: 14px; color: #fff; font: 700 13px monospace; background: rgba(20,32,50,0.6); padding: 6px 10px; border-radius: 10px; }
+</style>
+</head>
+<body>
+<div id="game-container"><canvas id="gameCanvas"></canvas></div>
+<div class="bar top">
+  <b>❄️ 혹한 퇴근길 — 색</b>
+  <button data-pal="1">① 한파의 밤</button><button data-pal="2">② 눈 오는 해질녘</button><button data-pal="3">③ 흐린 눈 낮</button>
+</div>
+<div class="bar top" style="top:62px">
+  <b>구간</b>
+  <button data-scene="outskirts">1 도심 외곽</button><button data-scene="viaduct">2 고가철교</button><button data-scene="tunnel">3 방설 터널</button><button data-scene="ruins">4 폐허 고속도로</button>
+</div>
+<div class="bar top" style="top:114px">
+  <b>굽은 길</b>
+  <button data-curve="0">없음</button><button data-curve="1">A 살짝</button><button data-curve="2">B 중간</button><button data-curve="3">C 크게</button>
+  <button id="hillBtn">⛰️ 언덕</button>
+</div>
+<div class="bar bottom">
+  <button data-cam="game">🚗 게임 시점</button><button data-cam="ref">🎬 옆에서 보기</button>
+  <button id="snowBtn">❄️ 눈보라</button>
+</div>
+<div id="beat"></div>
+<script src="js/lib/three.min.js"></script>
+<script>
+/* 차 모델이 쓰는 빛 번짐 도우미 (js/11-effects.js 맨 위와 같음 — 시안 페이지는 11번 파일 전체를 안 불러서) */
+const GLOW_TEX = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.65)');
+    gr.addColorStop(0.6, 'rgba(255,255,255,0.15)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+})();
+const GLOW_MATS = [];   // 고사양 모드에서만 보이는 빛 번짐 재질
+const glowMatCache = {};
+function glowMat(color, opts = {}) {
+    const key = color + '_' + (opts.fog === false ? 'nf' : 'f') + '_' + (opts.opacity || 1);
+    if (glowMatCache[key]) return glowMatCache[key];
+    const m = new THREE.SpriteMaterial({ map: GLOW_TEX, color, transparent: true, opacity: opts.opacity || 1, blending: THREE.AdditiveBlending, depthWrite: false, fog: opts.fog !== false });
+    GLOW_MATS.push(m); glowMatCache[key] = m;
+    return m;
+}
+function glowSprite(color, size, opts) {
+    const s = new THREE.Sprite(glowMat(color, opts)); s.scale.set(size, size, 1); s.userData.isGlow = true; return s;
+}
+
+</script>
+<script src="js/07-car-models.js"></script>
+<script src="js/18-neon-city.js"></script>
+<script src="js/19-curve-road.js"></script>
+<script src="js/27-frost-world.js"></script>
+<script src="js/28-frost-scenes.js"></script>
+<script>
+/* 1단계 시안 — 주소 ?pal=1|2|3 &scene=outskirts|viaduct|tunnel|ruins &cam=game|ref &curve=0~3 &hill=1 &blizzard=0 &t=초(그 자리에 멈춤, 스크린샷용) (docs/dev/commute/frost.md) */
+const q = new URLSearchParams(location.search);
+const PAL = q.get('pal') || '1', SCENE = q.get('scene') || 'outskirts', CAM = q.get('cam') || 'game';
+const CURVE = +(q.get('curve') ?? 1), HILL = q.get('hill') === '1', SNOW = q.get('blizzard') !== '0', FREEZE = q.get('t');
+const canvas = document.getElementById('gameCanvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 600);
+function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+window.CURVE_SPRITES_ON = true;
+
+const world = buildFrostWorld(scene, PAL);
+const zone = buildFrostScene(SCENE); world.root.add(zone.root);
+world.setBanks(zone.banks); world.setGround(zone.ground); world.snow.visible = SNOW && zone.snow;
+if (zone.fog) { if (zone.fog.color) world.fog.color.set(zone.fog.color); world.fog.near = zone.fog.near; world.fog.far = zone.fog.far; }
+if (zone.bg) scene.background = new THREE.Color(zone.bg);
+if (zone.dark) { world.hemi.intensity *= 0.45; world.dir.intensity *= 0.3; }
+
+// 게임과 같은 자리: 4차선 가운데, 내 차 z 0
+const LANES = [-9, -3, 3, 9];
+const me = createCarMesh('roadster', 0xd97706); me.mesh.position.set(LANES[1], 0, 0); scene.add(me.mesh);
+const cars = [];
+const COLORS = [0x8a96a8, 0xb04a3a, 0x3a4a5e, 0xd8dde4, 0x5a4a3a];
+const MODELS = ['santafe', 'pony', 'sonata', 'grandeur'];
+const snowCap = new THREE.MeshLambertMaterial({ color: 0xeef3f8 });
+let spawnT = 0;
+function spawn() {
+    let lane = Math.floor(Math.random() * 4); if (lane === 1) lane = 2 + Math.floor(Math.random() * 2);
+    const c = createCarMesh(MODELS[Math.floor(Math.random() * MODELS.length)], COLORS[Math.floor(Math.random() * COLORS.length)]);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(c.width * 0.7, 0.35, c.length * 0.45), snowCap); cap.position.y = 1.75; c.mesh.add(cap);   // 지붕 눈 (3단계에서 다듬음)
+    c.mesh.position.set(LANES[lane], 0, -220); scene.add(c.mesh); cars.push(c.mesh);
+}
+for (let i = 0; i < 4; i++) { spawn(); cars[cars.length - 1].position.z = -40 - i * 45; }
+
+const sel = (attr, v) => document.querySelectorAll(`[data-${attr}]`).forEach(b => { b.classList.toggle('sel', b.dataset[attr] === String(v)); b.onclick = () => { q.set(attr === 'curve' ? 'curve' : attr, b.dataset[attr]); location.search = q; }; });
+sel('pal', PAL); sel('scene', SCENE); sel('curve', CURVE); sel('cam', CAM);
+const hb = document.getElementById('hillBtn'); hb.classList.toggle('sel', HILL); hb.onclick = () => { q.set('hill', HILL ? '0' : '1'); location.search = q; };
+const sb = document.getElementById('snowBtn'); sb.classList.toggle('sel', SNOW); sb.onclick = () => { q.set('blizzard', SNOW ? '0' : '1'); location.search = q; };
+
+const SPEED = 100, BPM = 120;   // 기본 속도 100 · 굽이 순서는 임시 박(곡 받으면 맞춤)
+let last = performance.now(), T = 0, curveCheck = 0;
+if (FREEZE != null) { for (let i = 0; i < +FREEZE * 30; i++) { world.update(1 / 30, SPEED); zone.update(SPEED / 30, i / 30); } T = +FREEZE; }
+function frame(now) {
+    const dt = FREEZE != null ? 0 : Math.min(0.05, (now - last) / 1000); last = now; T += dt;
+    world.update(dt, SPEED); zone.update(SPEED * dt, T);
+    document.getElementById('beat').textContent = `${FROST_PALETTES[PAL].name} · ${FROST_SCENE_NAMES[SCENE]} · 속도 ${SPEED}`;
+    if ((curveCheck -= dt) <= 0) { curveScene(scene); curveCheck = 0.3; }
+    spawnT -= dt; if (spawnT <= 0) { spawn(); spawnT = 0.9; }
+    for (let i = cars.length - 1; i >= 0; i--) { cars[i].position.z += (SPEED - 70) * dt; if (cars[i].position.z > 25) { removeCar(cars[i]); cars.splice(i, 1); } }
+    if (CAM === 'game') { camera.position.set(LANES[1] * 0.8, 8, 12); camera.lookAt(camera.position.x, 0, -20); }
+    else { camera.position.set(52, 30, 30); camera.lookAt(-10, -6, -60); }
+    curveTick(T * BPM / 60, SPEED, BPM, CURVE, HILL);
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__frost = { world, zone, scene, camera };
+</script>
+</body>
+</html>
