@@ -113,7 +113,7 @@ const Driver = (() => {
             last = { carMesh, model };
             if (shape === undefined) {
                 shape = null;
-                let api = null; try { const p = window.parent; if (p && p !== window && p.smashCommute) api = p.smashCommute; } catch (e) {}
+                let api = null; try { const p = window.parent; if (p && p !== window && p.smashCommute) api = p.smashCommute; } catch (e) {} if (!api) try { const o = window.opener; if (o && o !== window && o.smashCommute) api = o.smashCommute; } catch (e) {}
                 if (!api || !api.driverShape) return;
                 api.driverShape().then(sh => { shape = sh; if (last) this.ride(last.carMesh, last.model); }).catch(() => {});
                 return;
