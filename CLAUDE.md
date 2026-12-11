@@ -26,7 +26,7 @@
 | 고양이 친구 | `docs/dev/cats.md` |
 | ✋ 떠 있는 손(탁구채·음식·낚싯대·쓰다듬기·포즈) | `docs/dev/hands.md` |
 | 😀 감정표현·🏆 승리 포즈(목록 = `emotes.xlsx`) | `docs/dev/emotes.md` |
-| 🚗 09시까지 출근하세요 옮겨 오기(`public/until09/`)·광장 주차장·❄️ 새 코스 혹한 퇴근길(`commute/frost.md`) | `docs/dev/commute.md`(요약·장→파일 표) → `commute/*.md` |
+| 🚗 09시까지 출근하세요 옮겨 오기(`public/until09/`)·광장 주차장 | `docs/dev/commute.md`(요약·장→파일 표) → `commute/*.md` |
 | 📖 튜토리얼 창(광장 이동·탁구·낚시·09시 탭) | `docs/dev/tutorial.md` |
 | ✨ 특수효과 도구(`src/vfx/`) | `docs/dev/vfx.md` |
 | 화면 디자인('탁구 색 + 유리')·업데이트 내역(`src/updates.js`) | `docs/dev/design.md` |
