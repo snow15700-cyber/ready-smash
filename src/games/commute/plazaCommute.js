@@ -33,6 +33,9 @@ function open() {
   cover.style.cssText = 'position:fixed;inset:0;z-index:200;background:#0b1020;padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0);opacity:0;transition:opacity .35s ease-out';
   const f = document.createElement('iframe');
   const q = new URLSearchParams();
+  // 버전 꼬리표: 12/10 잠깐 나간 '겹쳐 띄우기 금지'(DENY) 응답을 폰이 저장해 두고, 서버의 304(바뀐 것 없음)에는 보안 헤더가 안 실려
+  // 옛 금지가 계속 쓰이던 것(12/11 갤럭시 검은 화면) → 주소를 바꿔 새로 받게. 보안 헤더(vercel.json)를 바꾸면 이 숫자도 올리기
+  q.set('v', '1211');
   if (SEASON_XMAS) q.set('xmas', '1');
   if (new URLSearchParams(location.search).get('sleigh') === '1') q.set('sleigh', '1');
   f.src = q.toString() ? `${UNTIL09_URL}?${q}` : UNTIL09_URL;
