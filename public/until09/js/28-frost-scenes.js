@@ -43,49 +43,19 @@ function ruinTex(seed, wall) {
             g.fillStyle = 'rgba(235,242,250,0.55)'; g.fillRect(0, y + 20, w, 3);   // 층마다 쌓인 눈
             for (let x = 12; x < w - 22; x += 30) {
                 const k = r();
-                g.fillStyle = k < 0.015 ? '#ffb070' : k < 0.03 ? '#ff7a3a' : k < 0.75 ? 'rgba(10,16,26,0.85)' : 'rgba(40,52,68,0.9)';
+                g.fillStyle = k < 0.05 ? '#ffb070' : k < 0.12 ? '#ff7a3a' : k < 0.6 ? 'rgba(10,16,26,0.85)' : 'rgba(40,52,68,0.9)';
                 g.fillRect(x, y, 18, 16);
-                if (k < 0.03) { g.fillStyle = 'rgba(255,170,90,0.25)'; g.fillRect(x - 4, y - 4, 26, 24); }
+                if (k < 0.12) { g.fillStyle = 'rgba(255,170,90,0.25)'; g.fillRect(x - 4, y - 4, 26, 24); }
             }
         }
-        for (let i = 0; i < 12; i++) { g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(r() * w, r() * h, 30 + r() * 60, 6 + r() * 40); }   // 그을린 자국
+        for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(r() * w, r() * h, 30 + r() * 60, 6 + r() * 40); }   // 그을린 자국
     });
-}
-
-// 눈 덮인 폐차 (차 모델이 있으면 씀) — 외곽·폐허 고속도로 같이 씀
-const WRECK_COLS = [0x4a5058, 0x5e4a3e, 0x3e4a56, 0x66666c];
-function wreck(r, snowMat) {
-    const g = new THREE.Group();
-    if (typeof createCarMesh === 'function') {
-        const c = createCarMesh(['sonata', 'santafe', 'pony', 'grandeur'][Math.floor(r() * 4)], WRECK_COLS[Math.floor(r() * 4)]);
-        c.mesh.traverse(o => { if (o.isSprite) o.visible = false; });   // 꺼진 차: 불빛 없음
-        g.add(c.mesh);
-    } else { const b = box(2.2, 1.4, 4.4, lambert(WRECK_COLS[0])); b.position.y = 0.9; g.add(b); }
-    const cap = box(2.4, 0.7, 3.6, snowMat); cap.position.y = 1.85; cap.rotation.x = 0.05; g.add(cap);
-    const drift = box(2.8, 0.9, 1.2, snowMat); drift.position.set(0, 0.4, 2.2); drift.rotation.x = 0.4; g.add(drift);
-    return g;
-}
-// 죽은 나무 (잎 없는 가지)
-function deadTree(r, mat) {
-    const g = new THREE.Group(), H = 5 + r() * 5;
-    const trunk = box(0.35, H, 0.35, mat); trunk.position.y = H / 2; trunk.rotation.z = (r() - 0.5) * 0.2; g.add(trunk);
-    for (let i = 0; i < 4; i++) { const L = 1.5 + r() * 2.5, b = box(0.14, L, 0.14, mat); b.position.set((r() - 0.5) * 0.6, H * (0.5 + r() * 0.45), 0); b.rotation.z = (r() < 0.5 ? -1 : 1) * (0.5 + r() * 0.6); b.rotation.y = r() * 3; b.translateY(L / 2); g.add(b); }
-    return g;
-}
-// 드럼통 모닥불 (살아남은 사람들의 흔적): 통 + 주황 빛 번짐 + 바닥 빛
-const barrelGeo = new THREE.CylinderGeometry(0.45, 0.45, 1.1, 8);
-function barrelFire(spr, pool, mat) {
-    const g = new THREE.Group();
-    const b = new THREE.Mesh(barrelGeo, mat); b.position.y = 0.55; g.add(b);
-    const s = new THREE.Sprite(spr); s.scale.set(3.2, 3.6, 1); s.position.y = 1.5; g.add(s);
-    const p = new THREE.Mesh(new THREE.CircleGeometry(3, 12), pool); p.rotation.x = -Math.PI / 2; p.position.y = 0.06; g.add(p);
-    return g;
 }
 
 /* ---------- 1. 얼어붙은 도심 외곽 ---------- */
 function buildOutskirts() {
     const root = new THREE.Group(), sc = scroller(), r = seeded(1201);
-    const walls = ['#3a4048', '#30363e', '#444a52', '#363c44'];
+    const walls = ['#4a5466', '#3e4858', '#555e6e', '#46505e'];
     const faces = walls.map((c, i) => basic(0xffffff, { map: ruinTex(300 + i * 17, c) }));
     const sides = walls.map(c => lambert(c));
     const snowMat = lambert(0xe6edf4);
@@ -96,7 +66,7 @@ function buildOutskirts() {
         const mats = sd < 0 ? [f, s, snowMat, s, f, s] : [s, f, snowMat, s, f, s];
         const b = box(w, h, d, mats); b.position.set(0, h / 2, 0); g.add(b);
         const cap = box(w + 0.6, 0.5, d + 0.6, snowMat); cap.position.y = h + 0.2; g.add(cap);
-        if (r() < 0.9) {   // 무너진 윗층: 기울어진 덩어리 + 철근 선
+        if (r() < 0.6) {   // 무너진 윗층: 기울어진 덩어리 + 철근 선
             const bh = 3 + r() * 5, top = box(w * (0.4 + r() * 0.4), bh, d * 0.8, mats);
             top.position.set((r() - 0.5) * w * 0.4, h + bh / 2 - 0.5, 0); top.rotation.z = (r() - 0.5) * 0.5; g.add(top);
             const tc = box(w * 0.4, 0.35, d * 0.7, snowMat); tc.position.set(top.position.x, h + bh, 0); tc.rotation.z = top.rotation.z; g.add(tc);
@@ -133,24 +103,12 @@ function buildOutskirts() {
         [-0.9, 0.9].forEach(o => { const rl = box(0.18, 0.25, 40, railMat, 5); rl.position.set(TRACK_X + o, 1.35, 0); g.add(rl); });
         g.position.z = z - 20; root.add(g); sc.add(g);
     }
-    // 버려진 차 · 죽은 나무 · 드럼통 모닥불 (갓길 눈벽 위)
-    const treeMat = lambert(0x2a2620), barrelMat = lambert(0x4a3020);
-    const fireSpr = spriteMat(WARM, 0.9), firePool = additive(WARM, 0.3, glowT);
-    for (let z = Z_NEAR - 15, i = 0; z > Z_NEAR - SPAN; z -= 30 + r() * 30, i++) {
-        const sd = r() < 0.5 ? -1 : 1;
-        const g = wreck(r, snowMat); g.rotation.y = (r() - 0.5) * 1.2; g.rotation.z = sd * 0.12; g.position.set(sd * (HALF + 3 + r() * 3), 0.9, z); root.add(g); sc.add(g);
-        if (i % 3 === 1) { const f = barrelFire(fireSpr, firePool, barrelMat); f.position.set(sd * (HALF + 5.5), 1.2, z - 4); root.add(f); sc.add(f); }
-    }
-    for (let z = Z_NEAR; z > Z_NEAR - SPAN; z -= 12 + r() * 20) {
-        const sd = r() < 0.5 ? -1 : 1, t = deadTree(r, treeMat);
-        t.position.set(sd * (HALF + 9 + r() * 6), 0.5, z); root.add(t); sc.add(t);
-    }
     // 깜빡이는 주황 가로등 (35m마다 양쪽 번갈아, 몇 개는 꺼지거나 부러짐)
     const poleMat = lambert(0x2e3644);
     const flick = [0, 1, 2].map(() => ({ spr: spriteMat(WARM, 0.95), head: basic(0xffa060), pool: additive(WARM, 0.32, glowT) }));
     for (let i = 0, z = Z_NEAR; z > Z_NEAR - SPAN; i++, z -= 35) {
         const sd = i % 2 ? 1 : -1, f = flick[i % 3];
-        const g = streetLamp(sd, poleMat, f.head, f.spr, f.pool, i % 3 === 2);
+        const g = streetLamp(sd, poleMat, f.head, f.spr, f.pool, i % 7 === 5);
         g.position.z = z; root.add(g); sc.add(g);
     }
     const headBase = new THREE.Color(0xffa060);
@@ -158,7 +116,6 @@ function buildOutskirts() {
         root, items: sc.list, banks: 1, ground: true, snow: true, track: TRACK_X,
         update(dz, t) {
             sc.tick(dz);
-            fireSpr.opacity = 0.75 + 0.2 * Math.sin(t * 17) * Math.sin(t * 7.3); fireSpr.color.setRGB(1, 0.42 + 0.08 * Math.sin(t * 11), 0.17);
             flick.forEach((f, k) => {   // 한 묶음은 계속 깜빡, 나머지는 가끔 지직
                 const on = k === 0 ? (Math.sin(t * 23) > -0.2 || Math.sin(t * 3.1) > 0.4 ? 1 : 0.15) : (Math.sin(t * (1.7 + k) + k * 2) > -0.93 ? 1 : 0.2);
                 f.spr.opacity = 0.95 * on; f.pool.opacity = 0.32 * on; f.head.color.copy(headBase).multiplyScalar(0.3 + 0.7 * on);
@@ -302,22 +259,16 @@ function buildRuins() {
         g.position.z = z; root.add(g); sc.add(g); signs.push({ g, mats });
     }
     // 눈 덮인 폐차 (갓길 눈벽 위, 차 모델이 있으면 씀)
-    // 눈에 반쯤 묻힌 공룡 뼈 (노래가 '멸종된 공룡의 시점'으로 쓰였다는 데서) — 오른쪽 멀리, 한 바퀴에 하나
-    {
-        const bone = lambert(0xcfc6b4), g = new THREE.Group(), N = 16;
-        for (let i = 0; i < N; i++) {
-            const t = i / (N - 1), x = -16 + t * 34, y = 3 + Math.sin(t * Math.PI) * 5 - (t > 0.8 ? (t - 0.8) * 10 : 0);
-            const v = box(1.1, 1.0, 1.1, bone); v.position.set(x, y, 0); g.add(v);
-            if (t > 0.25 && t < 0.7) [-1, 1].forEach(sd => { const rib = box(0.25, 5.5 - Math.abs(t - 0.47) * 8, 0.25, bone); rib.position.set(x, y - 2, sd * 1.2); rib.rotation.x = sd * 0.5; g.add(rib); });
-        }
-        const skull = box(4.2, 2.2, 1.8, bone); skull.position.set(19.5, 3.2, 0); skull.rotation.z = -0.25; g.add(skull);
-        const jaw = box(3.2, 0.6, 1.4, bone); jaw.position.set(19.2, 1.4, 0); jaw.rotation.z = -0.45; g.add(jaw);
-        const drift = box(40, 1.2, 7, snowMat); drift.position.set(2, 0.2, 0); g.add(drift);
-        g.rotation.y = 0.35; g.position.set(HALF + 26, 0, Z_NEAR - 200); root.add(g); sc.add(g);
-    }
-    const wrecks = [];
+    const wrecks = [], wreckCols = [0x5a6270, 0x6e5a4a, 0x4a5a6a, 0x7a7a80];
     for (let z = Z_NEAR - 10; z > Z_NEAR - SPAN; z -= 26 + r() * 30) {
-        const sd = r() < 0.5 ? -1 : 1, g = wreck(r, snowMat);
+        const sd = r() < 0.5 ? -1 : 1, g = new THREE.Group();
+        if (typeof createCarMesh === 'function') {
+            const c = createCarMesh(['sonata', 'santafe', 'pony', 'grandeur'][Math.floor(r() * 4)], wreckCols[Math.floor(r() * 4)]);
+            c.mesh.traverse(o => { if (o.isSprite) o.visible = false; });   // 꺼진 차: 불빛 없음
+            g.add(c.mesh);
+        } else { const b = box(2.2, 1.4, 4.4, lambert(wreckCols[0])); b.position.y = 0.9; g.add(b); }
+        const cap = box(2.4, 0.7, 3.6, snowMat); cap.position.y = 1.85; cap.rotation.x = 0.05; g.add(cap);
+        const drift = box(2.8, 0.9, 1.2, snowMat); drift.position.set(0, 0.4, 2.2); drift.rotation.x = 0.4; g.add(drift);
         g.rotation.y = (r() - 0.5) * 0.9; g.rotation.z = sd * 0.12;
         g.position.set(sd * (HALF + 3 + r() * 3), 0.9, z); root.add(g); sc.add(g); wrecks.push(g);
     }
