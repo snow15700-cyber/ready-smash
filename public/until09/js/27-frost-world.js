@@ -11,9 +11,10 @@ const CHUNK = 40;            // 흐르는 조각 길이 (5칸으로 나눔 = 8m 
 
 // 색 안 — 주소 ?pal=1|2|3
 const FROST_PALETTES = {
-    1: { name: '한파의 밤', sky: ['#5a7290', '#344a66', '#1f2e44', '#141e2e'], fog: '#26364c', fogNear: 40, fogFar: 300,
-         snow: 0xcfdbe6, road: '#1e2630', ground: 0x9aaabe, hemi: [0xbcd2ee, 0x2c3646, 1.25], dir: [0xd0e2ff, 0.55],
-         mtn: ['#2c3d55', '#3b4f6a'], cap: '#a9bccf', stars: true, warm: null },
+    // ① 한파의 밤 (사용자 확정 12/11) — 더 황폐하게: 빛 바랜 회청색 · 먼 연기 기둥 · 붉은 꼬리별(종말의 신호)
+    1: { name: '한파의 밤', sky: ['#4a5260', '#2c333e', '#1a1f27', '#0e1218'], fog: '#1f252e', fogNear: 35, fogFar: 280,
+         snow: 0xaeb8c2, road: '#181c22', ground: 0x7e8a98, hemi: [0x9aa8ba, 0x1a1e26, 1.1], dir: [0xc0ccdc, 0.45],
+         mtn: ['#1a222c', '#252e3a'], cap: '#7e8c9c', stars: true, warm: null, comet: true, smoke: true },
     2: { name: '눈 오는 해질녘', sky: ['#f2ae82', '#b08aa6', '#5c6890', '#2c3858'], fog: '#7c7e9c', fogNear: 40, fogFar: 300,
          snow: 0xe2e8f2, road: '#262c38', ground: 0xb0b6ca, hemi: [0xeee0f0, 0x4c4c60, 1.35], dir: [0xffc8a0, 0.6],
          mtn: ['#4a5276', '#5e6688'], cap: '#e0dcec', stars: false, warm: '#ffb07a' },
@@ -30,6 +31,23 @@ function skyTex(p) {
         g.fillStyle = gr; g.fillRect(0, 0, w, h);
         const r = seeded(31);
         if (p.stars) for (let i = 0; i < 120; i++) { g.fillStyle = `rgba(220,235,255,${0.2 + r() * 0.5})`; g.fillRect(r() * w, r() * h * 0.55, 1.5, 1.5); }
+        if (p.smoke) {   // 지평선 멀리 타오르는 도시: 붉은 빛 + 검은 연기 기둥
+            [[0.18, 0.5], [0.62, 0.8], [0.86, 0.45]].forEach(([fx, k]) => {
+                const x = fx * w, gr2 = g.createRadialGradient(x, h, 0, x, h, h * 0.22 * k + 40);
+                gr2.addColorStop(0, 'rgba(255,90,40,0.35)'); gr2.addColorStop(1, 'rgba(255,90,40,0)');
+                g.fillStyle = gr2; g.fillRect(0, h * 0.6, w, h * 0.4);
+                for (let j = 0; j < 26; j++) { const yy = h - j * 16 * k, rr = 10 + j * 1.6; g.fillStyle = `rgba(8,10,14,${0.18 - j * 0.005})`; g.beginPath(); g.arc(x + Math.sin(j * 0.5) * j * 1.5 + j * 2, yy, rr, 0, 7); g.fill(); }
+            });
+        }
+        if (p.comet) {   // 붉은 꼬리별: 오른쪽 위에서 비스듬히 (가만히 떠 있음 — 매일 조금씩 가까워지는 느낌)
+            const cx = w * 0.86, cy = h * 0.2, ang = Math.PI * 0.82, L = 300;
+            for (let j = 0; j < 60; j++) {
+                const t = j / 60, x = cx + Math.cos(ang) * L * t, y = cy - Math.sin(ang) * L * t * 0.35;
+                g.fillStyle = `rgba(255,${150 - t * 80},${110 - t * 70},${0.22 * (1 - t)})`; g.beginPath(); g.arc(x, y, 9 * (1 - t) + 2, 0, 7); g.fill();
+            }
+            const hg = g.createRadialGradient(cx, cy, 0, cx, cy, 26); hg.addColorStop(0, 'rgba(255,240,220,1)'); hg.addColorStop(0.3, 'rgba(255,140,90,0.6)'); hg.addColorStop(1, 'rgba(255,80,40,0)');
+            g.fillStyle = hg; g.fillRect(cx - 30, cy - 30, 60, 60);
+        }
         if (p.warm) {   // 낮게 깔린 노을 빛
             const wg = g.createRadialGradient(w * 0.7, h * 0.98, 0, w * 0.7, h * 0.98, h * 0.45);
             wg.addColorStop(0, p.warm + 'cc'); wg.addColorStop(1, p.warm + '00');
@@ -80,6 +98,12 @@ function roadTex(p) {
         const r = seeded(808), U = w / ROAD_W;   // 1m = U 픽셀
         // 아스팔트 얼룩
         for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '0,0,0'},${0.03 + r() * 0.04})`; g.fillRect(r() * w, r() * h, 2 + r() * 6, 2 + r() * 6); }
+        // 갈라진 길 + 얼음판 (황폐하게)
+        for (let i = 0; i < 14; i++) {
+            let x = r() * w, y = r() * h; g.strokeStyle = 'rgba(0,0,0,0.55)'; g.lineWidth = 1.5 + r() * 2; g.beginPath(); g.moveTo(x, y);
+            for (let k = 0; k < 6; k++) { x += (r() - 0.5) * 50; y += 10 + r() * 30; g.lineTo(x, y); } g.stroke();
+        }
+        for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(150,180,205,0.12)'; g.beginPath(); g.ellipse(r() * w, r() * h, 20 + r() * 50, 30 + r() * 70, r() * 3, 0, 7); g.fill(); }
         // 차선 사이·바퀴 자국 사이에 남은 눈 (부드러운 세로 띠)
         for (let l = 0; l < 4; l++) {
             const cx = (l + 0.5) * 6 * U;
