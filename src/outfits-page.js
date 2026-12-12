@@ -4,6 +4,7 @@ import { makeCharacter } from './scene.js';
 import { OUTFITS, makeOutfit } from './outfits.js';
 import { armPose } from './game.js';
 import { makeHat } from './hats.js';
+import { makeAcc } from './accs.js';
 
 const GRADE = { common: '일반', rare: '고급', legend: '전설' };
 const params = new URLSearchParams(location.search);
@@ -53,12 +54,13 @@ function wear(id) {
   cur = OUTFITS.find((o) => o.id === id) || { id, name: id, grade: 'rare' };
   live.char.setOutfit(makeOutfit(id, live.char));
   if (params.has('hat')) live.char.setHat(makeHat(params.get('hat'), live.char)); // ?hat=xmas_santa = 머리 아이템도 같이 써 보기
+  if (params.has('acc')) live.char.setAcc(makeAcc(params.get('acc'), live.char)); // ?acc=mask = 악세사리도 같이
   if (params.has('op')) live.char.setOpacity(Number(params.get('op')), 0.9); // ?op=0.38 = 경기 중 내 캐릭터처럼 반투명
   document.getElementById('nm').textContent = cur.name;
   const gd = document.getElementById('gd');
   gd.textContent = GRADE[cur.grade]; gd.className = 'badge ' + cur.grade;
   document.querySelectorAll('.card').forEach((c) => c.classList.toggle('on', c.dataset.id === id));
-  history.replaceState(null, '', '?id=' + id + (params.has('t') ? '&t=' + params.get('t') : '') + (params.has('hat') ? '&hat=' + params.get('hat') : ''));
+  history.replaceState(null, '', '?id=' + id + (params.has('t') ? '&t=' + params.get('t') : '') + (params.has('hat') ? '&hat=' + params.get('hat') : '') + (params.has('acc') ? '&acc=' + params.get('acc') : ''));
 }
 let last = performance.now() / 1000, nextSwing = 0.8;
 const t0 = last;

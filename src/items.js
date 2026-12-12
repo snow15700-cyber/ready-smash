@@ -142,7 +142,7 @@ export const ITEMS = [
   ...FACE_LIST.map((f) => ({ id: 'face_' + f.id, cat: 'face', name: f.name, grade: f.grade, face: f.id, ...(f.pool ? { pool: f.pool } : {}), ...(f.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),
   // 악세사리 (모양은 accs.js, 모자·얼굴과 동시 착용). 기본 = 없음
   { id: 'acc_none', cat: 'acc', name: '없음', grade: 'default' },
-  ...ACCS.map((a) => ({ id: 'acc_' + a.id, cat: 'acc', name: a.name, grade: a.grade, acc: a.id, ...(a.pool ? { pool: a.pool } : {}), ...(a.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),
+  ...ACCS.map((a) => ({ id: a.item || 'acc_' + a.id, cat: 'acc', name: a.name, grade: a.grade, acc: a.id, ...(a.pool ? { pool: a.pool } : {}), ...(a.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),
   // 배경 (탁구 뽑기). arena = scene.js의 setArena / arenas.js의 ARENAS 이름. 방에서는 방장 것이 모두에게 보인다
   { id: 'bg_gym', cat: 'bg', name: '체육관·강당', grade: 'default', arena: 'gym' },
   { id: 'bg_classroom', cat: 'bg', name: '교실', grade: 'common', arena: 'classroom' },
@@ -171,7 +171,7 @@ for (const it of ITEMS) if (!it.pool) it.pool = CATS[it.cat].pool;
 export const ITEM = Object.fromEntries(ITEMS.map((it) => [it.id, it]));
 
 // 장착 정보(equip = { paddle: 'paddle_blue', ... })에서 카테고리의 아이템
-export const equipped = (equip, cat) => ITEM[equip?.[cat]] || ITEM[DEFAULTS[cat]];
+export const equipped = (equip, cat) => { const it = ITEM[equip?.[cat]]; return it && it.cat === cat ? it : ITEM[DEFAULTS[cat]]; }; // 칸이 바뀐 아이템(영웅 가면 head → acc)은 옛 칸에서 무시
 // 💥 이 사람의 스매시 연출 키 (남이 보낸 장착 정보도 목록에 있는 것만)
 export const smashFx = (equip) => { const it = ITEM[equip?.smash]; return it?.cat === 'smash' ? it.fx : 'basic'; };
 // 고른 감정표현 4칸 (equip.emote) → [아이템 id | null] ×4. 남이 보낸 값도 이걸로 걸러 씀(목록에 있는 감정표현만, 같은 것 두 번 X)

@@ -364,6 +364,8 @@ export function localServer(fn, a) {
   let db;
   try { db = JSON.parse(store.get(LOCAL_DB)) || {}; } catch { db = {}; }
   db.players ||= {};
+  // 102: 🦸 영웅 가면 머리 칸 → 악세사리 칸 (supabase/102와 같게)
+  for (const p of Object.values(db.players)) if (p.equip?.head === 'head_mask') { p.equip = { ...p.equip, acc: 'head_mask' }; delete p.equip.head; }
   db.sessions ||= {};
   const save = () => store.set(LOCAL_DB, JSON.stringify(db));
   const key = (n) => String(n || '').trim().toLowerCase();
