@@ -13,6 +13,7 @@ import { holdPose } from './ui/stage.js';
 import { createKimRunners } from './plazaKim.js';
 import { makeCharacter } from './scene.js';
 import { disposeTree, shared } from './util.js';
+import { camInvert } from './camPrefs.js';
 
 export const WALK_SPEED = 5; // m/s (광장이 넓어져서 11/24 4 → 5)
 const NEAR_TAG = 16; // 이 거리(m)보다 먼 사람은 이름표 생략 (사람이 많을 때 가볍게)
@@ -531,7 +532,7 @@ export function createPlazaView(world, handlers) {
   }
 
   // ───── 입력: 왼쪽 클릭(탭) = 걷기, 왼쪽·오른쪽 버튼 끌기(휴대폰은 한 손가락 끌기) = 돌리기, 휠(두 손가락) = 가까이/멀리 ─────
-  // 끄는 방향 = 보는 방향(12/12): 오른쪽으로 끌면 오른쪽을, 아래로 끌면 아래를 봄 (1인칭·3인칭·셀카 모두 같은 방식)
+  // 끄는 방향(12/12 사용자 확정): 기본은 화면을 잡아끄는 방식(오른쪽으로 끌면 왼쪽, 아래로 끌면 위를 봄), ⚙️ 설정에서 좌우·상하 반전 (src/camPrefs.js) — 1인칭·3인칭·셀카 모두 같음
   const canvas = world.renderer.domElement;
   const ptrs = new Map(); // pointerId → { x, y, x0, y0, t0, btn, moved }
   let pinch0 = 0, pinchDist0 = 0;
@@ -567,9 +568,10 @@ export function createPlazaView(world, handlers) {
     // 돌리기: 마우스는 왼쪽·오른쪽 버튼 끌기(조금만 움직이고 떼면 클릭), 손가락은 한 손가락 끌기 (1인칭은 위쪽 하늘까지 올려다보기 가능)
     if ((p.btn === 0 || p.btn === 2 || p.touch) && p.moved) {
       const fp = cam.fpK > 0.5;
-      cam.yaw -= dx * (fp ? 0.0045 : 0.006) / zoomK; // 오른쪽으로 끌면 오른쪽을 봄(위아래와 같은 방식) · 당겨 볼수록 천천히 돌아감
+      const inv = camInvert(), sx = inv.x ? -1 : 1, sy = inv.y ? -1 : 1; // 기본 = 잡아끄는 방식(풍경이 손을 따라옴), ⚙️ 반전 켜면 그 축만 반대
+      cam.yaw += sx * dx * (fp ? 0.0045 : 0.006) / zoomK; // 당겨 볼수록 천천히 돌아감
       const minP = fp ? CAM.fpMinPitch : CAM.minPitch, maxP = fp ? CAM.fpMaxPitch : CAM.maxPitch;
-      cam.pitch = cam.shownPitch = clampN((cam.shownPitch ?? cam.pitch) + dy * (fp ? 0.0038 : 0.004) / zoomK, minP, maxP);
+      cam.pitch = cam.shownPitch = clampN((cam.shownPitch ?? cam.pitch) - sy * dy * (fp ? 0.0038 : 0.004) / zoomK, minP, maxP);
       cam.manual = true;
     }
   });

@@ -61,6 +61,15 @@ button.gear:active:not(:disabled) { box-shadow: none; transform: scale(.94); }
 .me-menu button:hover { background: rgba(255,255,255,.14); transform: none !important; }
 .me-menu .me-legal { display: block; font-size: 15px; padding: 8px 12px; font-weight: 500; color: #fff; text-decoration: none; border-radius: 10px; }
 .me-menu .me-legal:hover { background: rgba(255,255,255,.14); }
+/* 🖱️ 화면 돌리기 좌우·상하 반전 (src/ui/settings.js) */
+.me-menu .me-cam { margin: 2px 0; padding: 6px 4px; border-top: 1px solid rgba(255,255,255,.14); border-bottom: 1px solid rgba(255,255,255,.14); }
+.me-menu .me-cam-h { display: block; padding: 2px 8px 4px; font-size: 13px; opacity: .75; }
+.me-menu .me-cam label { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 8px; border-radius: 10px; font-size: 15px; color: #fff; cursor: pointer; }
+.me-menu .me-cam label:hover { background: rgba(255,255,255,.14); }
+.me-menu .me-cam input { appearance: none; flex: none; width: 38px; height: 22px; margin: 0; border-radius: 999px; background: rgba(255,255,255,.25); position: relative; cursor: pointer; transition: background .15s; }
+.me-menu .me-cam input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.me-menu .me-cam input:checked { background: #3d8bff; }
+.me-menu .me-cam input:checked::after { transform: translateX(16px); }
 .me-stats { display: flex; gap: 6px; }
 .me-stats span { min-width: 64px; text-align: center; border-radius: 14px; padding: 5px 10px; font-size: 13px; font-weight: 500; color: rgba(255,255,255,.75); white-space: nowrap; }
 .me-stats b { display: block; font-weight: 700; font-size: 19px; color: #fff; }
