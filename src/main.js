@@ -10,7 +10,7 @@ import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 { const u = parseFloat(new URLSearchParams(location.search).get('ui')); if (u > 0.3 && u <= 1.5) document.documentElement.style.setProperty('--ui-scale', u); } // 🔍 ?ui=1 예전 크기 비교 (styles/uiScale.css)
 if (SEASON_XMAS) document.documentElement.classList.add('xmas-theme'); // 🎄 연말 겨울 유리 테마 (docs/dev/xmas.md)
 import './ui/login.js';
-import './ui/dress.js';
+import { dressHooks } from './ui/dress.js';
 import './ui/titles.js';
 import './ui/lobbyList.js';
 import './ui/breakPill.js';
@@ -63,6 +63,7 @@ import { xmasCarolDebug } from './xmas/carol.js'; // 🎵 트리 주변 캐럴 �
 import { aiWaveCam, bubbleArena, bubbleLook, bubbleSeated, warmWave } from './ui/plazaBubble.js';
 
 const lobbyDemo = createLobbyDemo();
+dressHooks.smashDemo = (look) => lobbyDemo.smash(look); // 💥 꾸미기 🏓 스매시 연출 보여 주기 (shop.md 8장 ②)
 const LOBBY_QUIET = 0.4; // 로비 배경 랠리 소리 크기 (경기 중 소리를 1로 볼 때)
 // 브라우저는 사람이 한 번 누르기 전에는 소리를 못 낸다: 첫 클릭·키 입력에 소리를 켠다
 const unlockAudio = () => { initAudio(); removeEventListener('pointerdown', unlockAudio); removeEventListener('keydown', unlockAudio); };
@@ -164,6 +165,7 @@ function loop() {
   // 점검용(scripts/check.cjs): 쉬고 있는 탭은 그리기를 멈춤 — 헤드리스 브라우저는 그래픽 카드 없이 그려서 여러 탭이 동시에 광장을 그리면 다른 탭이 멈춘다. 일반 사용자는 안 씀
   if (window.__smashPause) { requestAnimationFrame(loop); return; }
   const now = performance.now() / 1000;
+  if (game || $('dress').classList.contains('hidden')) lobbyDemo.stopSmash(world); // 💥 꾸미기를 떠나면 스매시 보여 주기 정리
   // 내 스윙 판단을 먼저 끝내고 나서 경기 판정 (느린 PC에서도 늦게 친 공이 버려지지 않게)
   if (game) game.decideHit(now + game.offset);
   if (match) match.update(now);

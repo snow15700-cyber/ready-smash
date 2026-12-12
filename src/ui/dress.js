@@ -22,7 +22,7 @@ const loadGacha = () => (gachaMod ? Promise.resolve(gachaMod) : (gachaLoad ||= i
 let dressTab = 'closet'; // closet | gacha | title
 export const dressTabNow = () => dressTab;
 // 광장이 연결 (ui/plaza.js → ui/plazaGacha.js): gachaIntro(count) = 뽑기 기계에서 캡슐이 굴러 나오는 연출 (Promise, 못 하면 바로 끝남)
-export const dressHooks = { gachaIntro: null }; // 광장 카메라가 뽑기 탭이면 뽑기 기계를 비춘다 (ui/plaza.js)
+export const dressHooks = { gachaIntro: null, smashDemo: null }; // smashDemo(look) = 랠리에서 내가 스매시 (main.js) // 광장 카메라가 뽑기 탭이면 뽑기 기계를 비춘다 (ui/plaza.js)
 let shopTab = 'char'; // 뽑기 통 (char | arena | xmas)
 let closetCat = 'head'; // 옷장에서 보는 카테고리
 let closetGroup = 'char'; // 옷장 큰 탭 (char | pong | xmas, shop.md 8장)
@@ -55,7 +55,9 @@ function needLogin() {
 }
 
 export const setMsg = (html, ok = false) => { $('dress-msg').innerHTML = html; $('dress-msg').classList.toggle('ok', ok); };
-const ARENA_CATS = ['bg', 'table', 'ball'];
+const ARENA_CATS = ['bg', 'table', 'ball', 'paddle', 'smash']; // 🏓 탁구 탭은 모두 랠리 화면 (shop.md 8장 ②)
+// 💥 스매시 연출: 랠리에서 내가 한 번 스매시해서 보여 줌
+const showSmash = (it) => { if (it?.cat === 'smash') dressHooks.smashDemo?.(it.fx || 'basic'); };
 // 아이템 고르기 = 캐릭터에 입혀 보기
 function select(id) {
   selId = id;
@@ -244,6 +246,7 @@ function renderSpot() {
   else if (have) acts += `<button class="small primary" data-act="equip" ${shopBusy ? 'disabled' : ''}>장착하기</button>`;
   else acts += buyButtons(it);
   if (it.cat === 'paddle' || it.cat === 'ball') acts += '<button class="small" data-act="sound" title="소리 들어 보기">' + ic('volume') + '</button>';
+  if (it.cat === 'smash') acts += '<button class="small" data-act="smash" title="랠리에서 한 번 더 스매시">▶ 스매시 보기</button>';
   $('spot-acts').innerHTML = acts;
 }
 
@@ -511,6 +514,7 @@ $('cat-chips').addEventListener('click', (e) => {
   playUI('click');
   closetCat = b.dataset.cat;
   select(null);
+  if (closetCat === 'smash') showSmash(equipped(myEquip(), 'smash'));
   setMsg('');
   renderDress();
 });
@@ -521,6 +525,7 @@ $('item-grid').addEventListener('click', (e) => {
   playUI('click');
   sureId = null;
   if (dressTab === 'closet' && it.cat === 'emote') { emoteCard(it); return; }
+  showSmash(it);
   // 옷장: 가진 것을 누르면 바로 장착. 나머지는 입어 보기
   if (dressTab === 'closet' && owns(it.id) && equipped(myEquip(), it.cat).id !== it.id) { doEquip(it); return; }
   select(it.id);
@@ -551,6 +556,7 @@ $('spot-acts').addEventListener('click', (e) => {
   if (b.dataset.act === 'unslot') { const sl = emoteSlots(myEquip()); sl[sl.indexOf(it.id)] = null; saveSlots(sl, `${esc(it.name)}을(를) 칸에서 뺐어요`); return; }
   if (b.dataset.buy) doBuy(b.dataset.buy, b.dataset.pay);
   else if (b.dataset.act === 'equip') { playUI('click'); doEquip(it); }
+  else if (b.dataset.act === 'smash') { initAudio(); showSmash(it); }
   else if (b.dataset.act === 'sound' && it.cat === 'ball') { initAudio(); playTable(4.5, null, null, it.sound || null); } // 탁구공: 튀는 소리
   else if (b.dataset.act === 'sound') { initAudio(); playHit('perfect', null, null, it.sound || null); world.hitFx(world.team[0][0], null, 'perfect'); }
 });
