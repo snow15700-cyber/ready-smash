@@ -623,7 +623,7 @@ export async function xmasWishesList() {
   const r = await call('pingpong_xmas_wishes_list', { p_token: account.loggedIn ? token() : null });
   return r && r.status === 'ok' ? r : null;
 }
-// 내 소원 달기/수정 (로그인 필요) → { status: ok | empty | too_long | no_session | error, is_new, reward, wish }
+// 내 소원 달기/수정 (로그인 필요) → { status: ok | empty | too_long | bad_text | ended | no_session | error, is_new, reward, wish }
 export async function xmasWishSave(text, ornament = 'ball', anonymous = false) {
   if (!account.loggedIn) return { status: 'guest' };
   const r = await call('pingpong_xmas_wish_save', {
@@ -659,7 +659,13 @@ export async function reportPlayer(nick, kind, text) {
 }
 // 로컬 가짜 서버에서만: 하루 넘기기 (시험용)
 export const xmasGiftSkipDay = () => (ONLINE ? null : call('local_xmas_skip_day', {}));
-// 소원 공감(❤️) 토글 (로그인 필요) → { status: ok | not_found | no_session | error, wish_id, liked, likes }
+// 🚩 소원 신고 (91, 로그인 필요, 1인 1번, 서로 다른 3명이면 저절로 숨김)
+// → { status: ok | already | own | not_found | no_session | guest | error, hidden }
+export async function xmasWishReport(wishId) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return call('pingpong_xmas_wish_report', { p_token: token(), p_wish_id: wishId });
+}
+// 소원 공감(❤️) 토글 (로그인 필요) → { status: ok | not_found | ended | no_session | error, wish_id, liked, likes }
 export async function xmasWishLike(wishId) {
   if (!account.loggedIn) return { status: 'guest' };
   return call('pingpong_xmas_wish_like', { p_token: token(), p_wish_id: wishId });
