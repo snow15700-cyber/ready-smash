@@ -663,10 +663,9 @@ async function sqlCheck() {
       psql(DB, `delete from public.pingpong_fish_sold;`);
       MK.clearSold();
     }
-    const brkPct = 0; // 팔 때 쉬는 시간 보너스 없음(사용자 11/26)
-    const want = MK.sellCoins([['dragon', 1], ['mackerel', 1]], Date.now(), brkPct);
+    const want = MK.sellCoins([['dragon', 1], ['mackerel', 1]], Date.now()); // 팔 때 쉬는 시간 보너스 없음(사용자 11/26)
     const sold = json(`public.pingpong_fish_sell(${tk}, null)`);
-    must(sold.status === 'ok' && sold.coins === want.total && sold.bag.length === 0, '팔기 코인이 market.js와 달라요: ' + JSON.stringify([sold, want]).slice(0, 300));
+    must(sold.status === 'ok' && sold.coins === want && sold.bag.length === 0, '팔기 코인이 market.js와 달라요: ' + JSON.stringify([sold, want]).slice(0, 300));
     must(json(`public.pingpong_fish_sell(${tk}, null)`).status === 'empty', '빈 가방을 또 팔았어요');
     { // 44 🛒: 판 마리 수가 지금 회차에 기록됨 · 지금 회차 판매는 브라우저에 안 보여 줌
       const n = +psql(DB, `select coalesce(sum(n), 0) from public.pingpong_fish_sold where period = public.pingpong__fish_period(now());`);
@@ -678,7 +677,7 @@ async function sqlCheck() {
     const f3 = json(`public.pingpong_fish_finish(${tk}, 'chk', true, true)`);
     must(f3.sold && !f3.bagged && f3.coins === Math.floor(MK.priceOf('seabream', Date.now()) / 10), '가방이 꽉 찼을 때 바로 팔리지 않아요: ' + JSON.stringify(f3).slice(0, 200));
     const s1 = json(`public.pingpong_fish_sell(${tk}, 'horse')`);
-    must(s1.coins === MK.sellCoins([['horse', 30]], Date.now(), brkPct).total, '종류별 팔기 코인이 달라요: ' + JSON.stringify(s1).slice(0, 200));
+    must(s1.coins === MK.sellCoins([['horse', 30]], Date.now()), '종류별 팔기 코인이 달라요: ' + JSON.stringify(s1).slice(0, 200));
     // 40 하루 한도 1000 (fishing.md 19장): 비싼 것부터 한도 안에서만 · 나머지는 가방에 · 다 차면 capped · 꽉 찬 가방 바로 팔기도 막힘
     must(s1.day_coins === sold.coins + f3.coins + s1.coins && s1.day_cap === MK.DAY_CAP, '오늘 판 코인이 이상해요: ' + JSON.stringify(s1).slice(0, 200));
     psql(DB, `update public.pingpong_players set fish_day = (now() at time zone 'Asia/Seoul')::date, fish_day_coins = 975 where nick = '점검봇';

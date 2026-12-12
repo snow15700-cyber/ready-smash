@@ -41,7 +41,7 @@
 - `src/net.js joinRoom(..., { rtc: true })` + `makeP2P`: 경기 채널로 offer/answer/ice(`{k:'_rtc'}`)를 주고받아 선수끼리 DataChannel. id 작은 쪽이 걸고, 9초 안에 안 열리면 다시(3번까지), 먼저 온 ice는 모아 둠.
   - **모든 소식을 서버 채널과 직접 길 둘 다로**(`_f`·`_s` 번호) → 받는 쪽 `fresh()`가 먼저 온 것만. 그래서 연결이 안 붙어도 그대로 서버로 경기, `room.js` 메시지 처리는 그대로. 관전(listen)·광장·로비 채널은 서버만.
   - 켜는 곳 `room.js useRtc` = 경기 채널 사람 2명 이상(4명이면 서로 다 연결, 김제빵은 연결 없음).
-- **출입증**: `api/turn.js`(Vercel 서버 함수 `GET /api/turn`) — Vercel 환경 변수 `CF_TURN_KEY_ID`·`CF_TURN_API_TOKEN`으로 4시간짜리 iceServers(UDP·TCP 3478·TLS 443), 설정 없으면 503. `net.js loadTurn()`이 페이지를 열 때 받아 두고 만료 30분 전이면 새로. `iceServers()` = 구글 STUN + 중계. 주소를 아는 누구나 받을 수 있지만 4시간 기한 + 무료 월 1,000GB라 받아들임(사용자에게 설명함).
+- **출입증**: `api/turn.js`(Vercel 서버 함수 `GET /api/turn`) — Vercel 환경 변수 `CF_TURN_KEY_ID`·`CF_TURN_API_TOKEN`으로 **20분짜리** iceServers(UDP·TCP 3478·TLS 443), 설정 없으면 503. **경기에 들어갈 때만**(`joinRoom` rtc) `net.js loadTurn()`이 받고, 남은 시간이 기한의 절반(10분)보다 적을 때만 새로 받음(그 안의 다음 경기는 다시 씀). 출입증을 받을 때까지(최대 2.5초 `TURN_WAIT`) 선수끼리 연결(RTCPeerConnection)을 만들지 않고 명단·연결 소식을 모아 둠 → 첫 판부터 중계 가능, 그동안 경기는 서버 길로 그대로(N-03). `iceServers()` = 구글 STUN + 중계. 주소를 아는 누구나 받을 수 있지만 20분 기한 + 무료 월 1,000GB라 받아들임(사용자에게 설명함).
 - 경기 화면 왼쪽 위 `#net-pill`: '⚡ 직접 연결' / '⚡ 서울 중계' / '⚡ 직접·중계' / '⚡ 일부 연결 (n/of)' / '🌐 서버 경유'. 누르면 진단 `#net-diag`(상대마다 시도·주소 종류·상태·추정 이유·출입증 있음/없음), 콘솔 `[직접 연결]`, `__smash.room.link.rtcInfo()`.
 - 시험: `?rtc=0` 직접 길 끔 · `?turn=0` 중계 끔 · `?lag=80` 서버 길 지연(직접 길은 안 늦어서 렛 시험은 `?rtc=0&lag=700`). 로컬·점검(ONLINE 아님)은 /api/turn 안 부름.
 - 측정 페이지 `rtc-test.html`(+ `src/rtcTest.js`, 게임과 무관): 서버 경유·직접·서울 중계 왕복 시간 비교. 와이파이가 바뀌면 다시 재 보려고 남겨 둠(중계 길은 주소 끝 `#turn=<base64url iceServers>`일 때만).
