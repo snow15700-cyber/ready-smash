@@ -301,7 +301,7 @@ function renderGacha() {
   const items = ITEMS.filter((i) => i.pool === pool && forSale(i));
   const coins = account.player?.coins ?? 0;
   const ready = !!account.shop;
-  const headIcon = pool === 'char' ? ic('shirt') : pool === 'arena' ? ic('image') : '🎄';
+  const headIcon = pool === 'char' ? ic('shirt') : pool === 'arena' ? ic('paddle') : '🎄';
   const head = `<b>${headIcon} ${POOLS[pool].name}</b><span class="g-cats">${POOLS[pool].desc}</span>`;
   if (pool === 'xmas' && xmasEnded === null) askXmasEnded().then(() => { if (shopTab === 'xmas') renderGacha(); });
   const ended = pool === 'xmas' && xmasEnded === true;

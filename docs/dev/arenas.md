@@ -2,7 +2,7 @@
 
 > **지금 모습 위주**(11/27 정리: 상태 표시·실행 필요 표시 정리, 모두 main에 들어감, SQL 실행 완료). 새로 정해진 것도 여기에 적는다.
 
-## 배경(경기장 뽑기) (사용자 확정)
+## 배경(탁구 뽑기) (사용자 확정)
 - 목록·등급·장면은 기획서 4장 '배경 목록'. 일반 4(체육관 기본·교실·교육장·지하 주차장) · **고급 5(출근길·퇴근길·소풍길·해변·빵집) — 먼저 상점에 넣음** · 전설 3(우주·깊은 바닷속·**눈 오는 밤**).
 - **눈 오는 밤은 전설로 올림(사용자 확정)**, 시안 코드는 저장만 하고 상점엔 안 넣음. 나중에 '더 어두운 밤하늘·별' + 전설급 추가 연출(기획서 4장 후보 목록에서 사용자가 고름)로 마저 만든다.
 - **울림(잔향)은 배경마다 바꾸지 않는다**(사용자가 나중에 정함).
@@ -34,7 +34,7 @@
     - 비교용: 주소 `?nobake=1`(합치기 끔). tick이 아주 드물게(60초보다 길게) 움직이는 물건을 새로 만들면 그 물건에 `userData.dyn = true`(또는 합치면 안 되는 것에 `userData.noBake = true`).
     - 첫 로딩(최적화 ⑤): 배경 코드(`arenas.js`와 arena-*.js)는 처음에 안 받고, 체육관이 아닌 배경이 필요할 때(또는 시작 4초 뒤 쉬는 시간에) `import()`로 받는다. `scene.js`의 `setArena`는 받는 중이거나 새 배경의 셰이더를 `renderer.compileAsync`로 준비하는 동안 지금 배경을 그대로 보여 주고, 준비되면 바꿔 끼운다(`pending`·`swapArena`). 그래서 `setArena`를 불러도 `arenaId`가 바로 안 바뀔 수 있다.
     - 프레임 측정: 주소 `?fps=1` → 화면 위 가운데에 초당 프레임·가장 느린 프레임·그리기 횟수·삼각형·합친 개수(`main.js`의 `perf`).
-- **상점 연결**: `supabase/15_backgrounds.sql`(insert만, 사용자가 실행). `items.js`에 `bg_gym`(기본, DEFAULTS.bg)·`bg_commute|evening|picnic|beach|bakery`(고급, `arena` 필드), `CATS.bg.ready`, `arenaOf(look)`. 목록 그림은 `public/arenas/<arena>.jpg`(경기 화면 사진 320×180, `swatch`의 `.sw.img.bg`). **경기장 뽑기는 잠시 닫음(사용자 확정)**: 뽑기 통은 '일반' 아이템이 있어야 열린다 — 화면 `items.js`의 `poolOpen`, 서버 `supabase/16_gacha_open.sql`(`pingpong_gacha`가 `closed` 반환), 로컬 가짜 서버도 같음. 일반 아이템을 넣으면 자동으로 열림. 닫혀 있어도 뽑기 탭에 '🔒 잠시 닫혀 있어요' + 들어 있는 아이템 목록(`.pool-peek`, 누르면 '크게 보기'), 직접 구매·조각 교환은 열려 있다.
+- **상점 연결**: `supabase/15_backgrounds.sql`(insert만, 사용자가 실행). `items.js`에 `bg_gym`(기본, DEFAULTS.bg)·`bg_commute|evening|picnic|beach|bakery`(고급, `arena` 필드), `CATS.bg.ready`, `arenaOf(look)`. 목록 그림은 `public/arenas/<arena>.jpg`(경기 화면 사진 320×180, `swatch`의 `.sw.img.bg`). **탁구 뽑기는 잠시 닫음(사용자 확정)**: 뽑기 통은 '일반' 아이템이 있어야 열린다 — 화면 `items.js`의 `poolOpen`, 서버 `supabase/16_gacha_open.sql`(`pingpong_gacha`가 `closed` 반환), 로컬 가짜 서버도 같음. 일반 아이템을 넣으면 자동으로 열림. 닫혀 있어도 뽑기 탭에 '🔒 잠시 닫혀 있어요' + 들어 있는 아이템 목록(`.pool-peek`, 누르면 '크게 보기'), 직접 구매·조각 교환은 열려 있다.
   - `world.setArena(id)`(scene.js): 체육관도 배경 하나(`gymArena`). 옛 배경은 `disposeArena`로 내림, 몰입 연출 색을 되돌린 뒤 교체. 주소 `?bg=`가 있으면 그것으로 고정(시안 보기).
   - 어떤 배경을 보이나(`main.js` 루프 끝): **경기·거품 관전 = 방장 presence `look.bg`**, 꾸미기에서 입어 보는 중이면 그것, 혼자 하기 = 내 장착. 광장은 늘 광장 배경.
   - 디버그 훅 `window.__smash.shop`(testCoins·gacha·equipItem·myEquip, 로컬 가짜 서버 테스트용).

@@ -19,7 +19,7 @@ export function createLobbyDemo() {
   let played = 0; // 지금 공(segs)에서 소리를 낸 세그먼트 수
   // 💥 꾸미기 '스매시 연출' 보여 주기 (shop.md 8장 ②): want = 다음에 내(쪽 0)가 칠 때 스매시할 연출 id
   // hold = 멈춤 중 { pos, t, t0, look } · fly = 날아가는 스매시 { look, bounced }
-  let want = null, hold = null, fly = null;
+  let want = null, hold = null, fly = null, zoomT0 = -9; // zoomT0 = 출발 시각 (그 뒤 0.3초 동안 화면이 원래대로)
 
   const pickGrade = () => {
     let x = r();
@@ -97,6 +97,7 @@ export function createLobbyDemo() {
     chars[0].swingBlock = false;
     world.smashLook.launch(h.pos, -sideSign(0));
     world.smashLook.fly(segs, h.t0);
+    zoomT0 = h.t0;
     fly = { look: h.look, bounced: false };
   }
 
@@ -106,8 +107,11 @@ export function createLobbyDemo() {
     // 꾸미기를 떠나면 멈춤·꼬리 정리
     stopSmash(world) {
       want = null;
+      if (!hold && !fly && zoomT0 < 0) return; // 할 것 없음 (경기 화면의 스매시 당김은 건드리지 않음)
       if (hold) { hold = null; world.smashCharge = 0; world.smashLook.chargeOff(); }
       if (fly) { world.smashLook.flyEnd(); fly = null; }
+      zoomT0 = -9;
+      world.smashZoom = 0;
     },
     // chars = [쪽0 캐릭터, 쪽1 캐릭터], sound = 소리를 낼지 (로비 화면일 때만)
     update(now, chars, world, sound = false) {
@@ -133,7 +137,10 @@ export function createLobbyDemo() {
         const sc = world.smashCharge, p = [...hold.pos];
         p[0] += Math.sin(now * 97) * 0.004 * sc; p[1] += Math.sin(now * 83 + 1) * 0.004 * sc; // 힘을 모으며 떨림
         world.setBall(p, true);
+        world.smashZoom = Math.min(1, (now - hold.t) / 0.15); // 💥 화면이 공 쪽으로 살짝 당겨짐 (main.js dressCam)
       } else {
+        const zk = Math.max(0, 1 - (now - zoomT0) / 0.3);
+        world.smashZoom = zk * zk;
         sounds(now, sound, chars, world);
         world.setBall(now >= t0 ? ballPos(segs, now) : segs[0].p, true, !!segs[0].smash);
         if (fly) world.smashLook.flyNow(now);

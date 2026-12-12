@@ -1257,6 +1257,11 @@ function sqlLists() {
     for (const m of s.matchAll(/insert into public\.pingpong_items[^;]*?values([\s\S]*?)on conflict/g)) {
       for (const t of m[1].matchAll(/\(\s*'([^']+)'\s*,\s*'([^']+)'\s*,\s*'([^']+)'\s*,\s*'([^']+)'/g)) items.set(t[1], { pool: t[2], cat: t[3], grade: t[4] });
     }
+    // 통 옮기기 (101: update … set pool = 'arena' where cat in (…) and pool = 'char')
+    for (const m of s.matchAll(/update public\.pingpong_items set pool = '([^']+)'\s*where cat in \(([^)]*)\) and pool = '([^']+)'/g)) {
+      const cats = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]);
+      for (const it of items.values()) if (cats.includes(it.cat) && it.pool === m[3]) it.pool = m[1];
+    }
     for (const m of s.matchAll(/insert into public\.pingpong_ach\s*\(id, grade\)\s*values([\s\S]*?)(on conflict|;)/g)) {
       for (const t of m[1].matchAll(/\(\s*'([^']+)'\s*,\s*(\d)\s*\)/g)) achs.set(t[1], +t[2]);
     }

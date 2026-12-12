@@ -168,7 +168,7 @@ export function createWorld(canvas) {
   sun.shadow.bias = -0.0005;
   scene.add(sun);
 
-  // 배경 (경기장 뽑기의 '배경'). 체육관도 배경 하나로 다룬다. setArena(id)로 언제든 바꾼다
+  // 배경 (탁구 뽑기의 '배경'). 체육관도 배경 하나로 다룬다. setArena(id)로 언제든 바꾼다
   // 주소에 ?bg=... 가 있으면 그 배경으로 고정 (시안 보기용)
   const urlBg = arenaFromUrl();
   const hemi = scene.children.find((o) => o.isHemisphereLight);

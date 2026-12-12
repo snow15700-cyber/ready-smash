@@ -1,6 +1,7 @@
 // 게임 시작점: 화면별 파일(src/ui/)을 모두 불러오고, 매 프레임 루프를 돌린다.
 // 화면별 파일은 불러오는 순간 자기 버튼을 연결하므로, 다른 곳에서 안 쓰는 파일도 여기서 꼭 불러야 한다.
 // 글꼴 Pretendard(화면 글자용, 쓰는 글자 묶음만 받음). 로고는 Jua 그대로
+import { Vector3 } from 'three';
 import { crashDebug } from './ui/crash.js'; // 🛟 그래픽 실패·오류 안내 (HANDOVER L-15) — 맨 처음에 불러야 다른 파일 오류도 잡음
 import { offlineDebug } from './ui/offline.js'; // 📡 인터넷 끊김 안내 (HANDOVER P-08)
 import { noticeDebug } from './ui/notice.js'; // 📢 관리자 공지 띠 (HANDOVER A-06, SQL 96)
@@ -106,7 +107,10 @@ window.addEventListener('keydown', (e) => {
 const PV = { x: 0.75, y: 1.45, back: 2.7, lookY: 0.85, follow: 2.5 };
 // 얼굴 고르기: 카메라가 캐릭터 둘레를 돌아 앞으로 가서 얼굴을 가까이 비춘다 (사용자 확정)
 const PV_FRONT = { y: 1.32, dist: 1.85, lookY: 0.98, x: 0.5, turn: 0.9 };
-const camBlend = { f: 0, x: 0, last: 0 }; // f: 0 = 등 뒤, 1 = 앞(얼굴)
+const camBlend = { f: 0, x: 0, last: 0, fov: 0 }; // f: 0 = 등 뒤, 1 = 앞(얼굴) · fov = 스매시 당김 전 화각
+// 💥 꾸미기 스매시 보여 주기: 화각을 몇 도 좁힐지, 공 쪽을 얼마나 볼지 (world.smashZoom 0~1, lobbyDemo.js)
+const PV_SMASH = { fov: 12, look: 0.5 };
+const smashLookAt = new Vector3();
 
 function dressCam(now) {
   setQuiet(LOBBY_QUIET);
@@ -127,7 +131,12 @@ function dressCam(now) {
   const rx = Math.cos(th), rz = -Math.sin(th); // 카메라 오른쪽 방향
   const cx = camBlend.x + rx * side, cz = CHAR_Z + rz * side; // 보는 점 (캐릭터에서 화면 오른쪽으로 비킴)
   world.camera.position.set(cx + Math.sin(th) * R, PV.y + (PV_FRONT.y - PV.y) * fk, cz + Math.cos(th) * R);
-  world.camera.lookAt(cx, PV.lookY + (PV_FRONT.lookY - PV.lookY) * fk, cz);
+  const z = world.smashZoom || 0, cam = world.camera;
+  smashLookAt.set(cx, PV.lookY + (PV_FRONT.lookY - PV.lookY) * fk, cz);
+  if (z > 0.001) smashLookAt.lerp(world.ball.position, PV_SMASH.look * z);
+  cam.lookAt(smashLookAt);
+  if (z <= 0.001 && camBlend.fov) { cam.fov = camBlend.fov; camBlend.fov = 0; cam.updateProjectionMatrix(); }
+  else if (z > 0.001) { camBlend.fov ||= cam.fov; cam.fov = camBlend.fov - PV_SMASH.fov * z; cam.updateProjectionMatrix(); }
   world.ring.visible = false;
   world.aim.visible = false;
   applyLook(me, preview ? preview.look : myEquip());
@@ -165,7 +174,10 @@ function loop() {
   // 점검용(scripts/check.cjs): 쉬고 있는 탭은 그리기를 멈춤 — 헤드리스 브라우저는 그래픽 카드 없이 그려서 여러 탭이 동시에 광장을 그리면 다른 탭이 멈춘다. 일반 사용자는 안 씀
   if (window.__smashPause) { requestAnimationFrame(loop); return; }
   const now = performance.now() / 1000;
-  if (game || $('dress').classList.contains('hidden')) lobbyDemo.stopSmash(world); // 💥 꾸미기를 떠나면 스매시 보여 주기 정리
+  if (game || $('dress').classList.contains('hidden')) { // 💥 꾸미기를 떠나면 스매시 보여 주기 정리 (당긴 화각도 원래대로)
+    lobbyDemo.stopSmash(world);
+    if (camBlend.fov) { world.camera.fov = camBlend.fov; camBlend.fov = 0; world.camera.updateProjectionMatrix(); }
+  }
   // 내 스윙 판단을 먼저 끝내고 나서 경기 판정 (느린 PC에서도 늦게 친 공이 버려지지 않게)
   if (game) game.decideHit(now + game.offset);
   if (match) match.update(now);
