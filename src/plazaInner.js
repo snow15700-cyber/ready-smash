@@ -65,9 +65,9 @@ function curbs(root) {
 }
 
 // ③ 화분
-function planters(kind, root) {
-  const n = PLANTERS.length, o = new THREE.Object3D(), parts = [];
-  const add = (geo, mat, f) => { const m = new THREE.InstancedMesh(geo, mat, n); PLANTERS.forEach(([x, z], i) => { f(o, x, z, i); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.castShadow = true; m.receiveShadow = true; parts.push(m); };
+function planters(kind, root, list = PLANTERS) {
+  const n = list.length, o = new THREE.Object3D(), parts = [];
+  const add = (geo, mat, f) => { const m = new THREE.InstancedMesh(geo, mat, n); list.forEach(([x, z], i) => { f(o, x, z, i); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.castShadow = true; m.receiveShadow = true; parts.push(m); };
   const at = (y, s = 1) => (ob, x, z, i) => { ob.position.set(x, y, z); ob.rotation.set(0, i * 1.3, 0); ob.scale.setScalar(s); };
   if (kind === 'a') {
     add(new THREE.BoxGeometry(1.5, 0.5, 1.5).translate(0, 0.25, 0), lam(0xbdb9b1), at(0));
@@ -82,7 +82,7 @@ function planters(kind, root) {
   }
   // 꽃 점 (화분마다 6개)
   const fl = new THREE.InstancedMesh(new THREE.SphereGeometry(0.07, 6, 4), lam(0xffffff), n * 6), cs = ['#e8536b', '#f2c14e', '#ffffff'];
-  PLANTERS.forEach(([x, z], i) => { for (let k = 0; k < 6; k++) { const a = k * 1.05 + i, r = kind === 'a' ? 0.52 : 0.55; o.position.set(x + Math.cos(a) * r, 0.56, z + Math.sin(a) * r); o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrix(); fl.setMatrixAt(i * 6 + k, o.matrix); fl.setColorAt(i * 6 + k, new THREE.Color(cs[k % 3])); } });
+  list.forEach(([x, z], i) => { for (let k = 0; k < 6; k++) { const a = k * 1.05 + i, r = kind === 'a' ? 0.52 : 0.55; o.position.set(x + Math.cos(a) * r, 0.56, z + Math.sin(a) * r); o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrix(); fl.setMatrixAt(i * 6 + k, o.matrix); fl.setColorAt(i * 6 + k, new THREE.Color(cs[k % 3])); } });
   parts.push(fl);
   root.add(...parts);
 }
@@ -91,5 +91,84 @@ export function buildPlazaInner() {
   const root = new THREE.Group(); root.name = 'plaza-inner';
   const kind = INNER_Q === 'b' ? 'b' : 'a';
   courts(kind, root); curbs(root); planters(kind, root);
+  return root;
+}
+
+// ─────────────────────────────────────────────────────────────
+// 🧱 2차 시안 (xmas.md 8-4 ⑤ 다음): 본관 앞 조형물 + 소품 — 고르기 전엔 ?inner2=a|b 일 때만 (campusBuild.js)
+//   본관 앞 빈 곳(명예의 전당 ↔ 시계탑 사이): A 🏓 큰 탁구채·공 조형물 · B 🌳 작은 정원(돌 화단 + 나무 3그루, 가장자리에 걸터앉는 느낌)
+//   같이(A·B 같음): 분수 옆 🪧 길 안내 표지판(상점 골목·쉼터·경기장/낚시터·명예의 전당) · 상점 골목 가로등 2개 · 쉼터 네모 화분 2개
+export const INNER2 = new URLSearchParams(location.search).get('inner2'); // 'a' | 'b' | null
+export const STATUE = { x: 7, z: -6.5 };
+export const SIGNPOST = { x: -4, z: 6.5 };
+export const ALLEY_LAMPS = [[-16.0, -3.0, 0], [-10.3, -1.5, Math.PI]];
+export const REST_PLANTERS = [[9.5, -1.6], [15.8, -1.8]];
+const box3 = (g, w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
+
+function paddleStatue() {
+  const g = new THREE.Group(); g.position.set(STATUE.x, 0, STATUE.z);
+  const stone = lam(0xbdb9b1), dark = lam(0x55585e);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.6, 0.45, 20), stone); base.position.y = 0.225; base.castShadow = base.receiveShadow = true; g.add(base);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.1, 0.5, 20), dark); top.position.y = 0.7; top.castShadow = top.receiveShadow = true; g.add(top);
+  // 탁구채: 비스듬히 선 큰 채 (빨간 면 + 검은 면 + 나무 손잡이)
+  const p = new THREE.Group(); p.position.set(-0.15, 0.95, 0); p.rotation.z = 0.28; g.add(p);
+  const blade = (c, z) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.06, 28), lam(c)); m.rotation.x = Math.PI / 2; m.scale.set(1, 1, 1.12); m.position.set(0, 2.05, z); m.castShadow = true; p.add(m); };
+  blade(0xc8282e, 0.05); blade(0x1d1d22, -0.05);
+  const wood = lam(0xd9b27c); const rim = new THREE.Mesh(new THREE.TorusGeometry(0.96, 0.035, 6, 32), wood); rim.position.y = 2.05; rim.scale.set(1, 1.12, 1); p.add(rim);
+  box3(p, 0.26, 1.05, 0.2, wood, 0, 0.55, 0);
+  // 공: 채 옆 위로 튀어 오르는 주황 공 (가는 금빛 막대로 받침)
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.32, 18, 12), lam(0xff8a3d)); ball.position.set(1.05, 3.55, 0.15); ball.castShadow = true; g.add(ball);
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.65, 6), lam(0xd8b45a)); rod.position.set(0.85, 2.2, 0.15); rod.rotation.z = 0.08; g.add(rod);
+  // 앞 작은 판: '준비하시고, 스매시!'
+  const t = canvasTex(512, 128, (c) => { c.fillStyle = '#2b2f36'; c.fillRect(0, 0, 512, 128); c.fillStyle = '#E5D0AC'; c.font = 'bold 54px Jua, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('준비하시고, 스매시!', 256, 66); });
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.375), new THREE.MeshLambertMaterial({ map: t })); plate.position.set(0, 0.7, 1.12); plate.rotation.x = -0.1; g.add(plate);
+  g.rotation.y = 0.35; // 분수 쪽(남서)을 봄
+  return g;
+}
+function garden() {
+  const g = new THREE.Group(); g.position.set(STATUE.x, 0, STATUE.z);
+  box3(g, 4.4, 0.45, 3.2, lam(0xbdb9b1), 0, 0.225, 0); // 돌 화단 (가장자리에 걸터앉는 높이)
+  box3(g, 4.0, 0.04, 2.8, lam(0x4a3828), 0, 0.46, 0);
+  const trunk = lam(0x6d4a2e), leaf = lam(0x4f9a4a, { flatShading: true }), leaf2 = lam(0x3f7f3f, { flatShading: true });
+  for (const [x, z, s] of [[-1.2, -0.5, 1.1], [0.9, -0.7, 0.9], [0.2, 0.7, 0.75]]) {
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 1.4 * s, 6), trunk); tr.position.set(x, 0.46 + 0.7 * s, z); tr.castShadow = true; g.add(tr);
+    const c = new THREE.Mesh(new THREE.IcosahedronGeometry(0.85 * s, 1), s > 0.95 ? leaf2 : leaf); c.position.set(x, 0.46 + 1.75 * s, z); c.castShadow = true; g.add(c);
+  }
+  const fl = new THREE.InstancedMesh(new THREE.SphereGeometry(0.08, 6, 4), lam(0xffffff), 22), o = new THREE.Object3D(), cs = ['#e8536b', '#f2c14e', '#ffffff', '#b76fd0'];
+  for (let i = 0; i < 22; i++) { const a = i * 2.39; o.position.set(Math.cos(a) * 1.75, 0.52, Math.sin(a) * 1.2); o.updateMatrix(); fl.setMatrixAt(i, o.matrix); fl.setColorAt(i, new THREE.Color(cs[i % 4])); }
+  g.add(fl);
+  return g;
+}
+// 🪧 길 안내 표지판: 나무 기둥 + 화살표 판 4개 (판은 그 방향을 가리킴)
+function signpost() {
+  const g = new THREE.Group(); g.position.set(SIGNPOST.x, 0, SIGNPOST.z);
+  const wood = lam(0x8a5a36), dk = lam(0x5a3a22);
+  box3(g, 0.16, 2.7, 0.16, wood, 0, 1.35, 0);
+  box3(g, 0.5, 0.12, 0.5, dk, 0, 0.06, 0);
+  const signs = [['🛍️ 상점 골목', Math.PI / 2, 2.3, '#c8282e'], ['☕ 쉼터 · 시계탑', -Math.PI / 2, 2.0, '#2a6fc2'], ['🏓 경기장 · 🎣 낚시', Math.PI, 1.7, '#2f8a4e'], ['🏆 명예의 전당', 0, 1.4, '#b8912e']];
+  for (const [txt, dir, y, col] of signs) {
+    const draw = (mirror) => canvasTex(512, 112, (c) => {
+      c.fillStyle = '#f4ead6'; c.beginPath(); c.moveTo(0, 8); c.lineTo(430, 8); c.lineTo(504, 56); c.lineTo(430, 104); c.lineTo(0, 104); c.closePath(); c.fill(); // 화살표 끝 = 판의 +x (뒷면도 같은 자리)
+      c.fillStyle = col; c.fillRect(0, 8, 14, 96);
+      c.fillStyle = '#3a2a1c'; c.font = 'bold 50px Jua, sans-serif'; c.textBaseline = 'middle';
+      const fs = Math.min(50, Math.floor(50 * 390 / c.measureText(txt).width)); c.font = `bold ${fs}px Jua, sans-serif`; // 긴 글은 판에 맞게 줄임
+      if (mirror) { c.translate(512, 0); c.scale(-1, 1); c.fillText(txt, 82, 60); } else c.fillText(txt, 30, 60); // 뒷면은 글자만 거꾸로 → 뒤에서 바로 읽힘
+    });
+    // 판: 기둥에서 가리키는 쪽(arm 로컬 −z)으로 뻗음 · 앞면(오른쪽에서 봄)·뒷면(왼쪽에서 봄) 따로
+    const arm = new THREE.Group(); arm.position.y = y; arm.rotation.y = dir; g.add(arm); // arm.rotation.y = dir → 로컬 −z 가 (−sin dir, −cos dir) 쪽
+    for (const back of [false, true]) {
+      const t = draw(back);
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.35), new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: 0.5, side: back ? THREE.BackSide : THREE.FrontSide }));
+      pl.rotation.y = Math.PI / 2; pl.position.z = -0.85; pl.castShadow = !back; arm.add(pl);
+    }
+  }
+  return g;
+}
+export function buildPlazaExtras(lamp) {
+  const root = new THREE.Group(); root.name = 'plaza-extras';
+  root.add(INNER2 === 'b' ? garden() : paddleStatue(), signpost());
+  for (const [x, z, ry] of ALLEY_LAMPS) { const l = lamp(); l.position.set(x, 0, z); l.rotation.y = ry; root.add(l); }
+  // 쉼터 네모 화분 (1차 A안 화분과 같은 모양)
+  planters('a', root, REST_PLANTERS);
   return root;
 }
