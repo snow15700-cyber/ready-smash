@@ -201,7 +201,7 @@ function loop() {
   world.setTable(tableOf(arenaLook)); // 탁구대도 (방장 것)
 
   world.crowd.setShown(!!game || bubbleSeated()); // 관중석은 경기 화면에서만 (경기장 거품에서는 관중석에 앉았을 때만)
-  world.crowd.update(now); // 관중석 (관중이 없으면 바로 끝남)
+  world.crowd.update(world.slowClock(now)); // 관중석 (관중이 없으면 바로 끝남). 💥 스매시 멈춤 동안 느려지는 시계
   world.render();
   if (entrySplash.active) {
     if (!entryPlazaHooked && world.plaza) {

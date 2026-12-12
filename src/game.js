@@ -6,6 +6,7 @@ import { HAND_R } from './hands.js';
 import { applyLook } from './items.js';
 import { computeShot, hitOrder, LET_LATE } from './match.js';
 import * as A from './audio.js';
+import { smashLookId } from './smashLook.js';
 import { endVictory, startVictory, tickVictory, victoryCam, victoryCamOn, victoryOwns } from './victory.js';
 import { matchCatStart, matchCatEvent, matchCatFrame, matchCatStop } from './games/cats/matchCat.js'; // 🐱 ♥5 고양이 응원 (내 화면만, cats.md)
 
@@ -22,7 +23,7 @@ const FOCUS = { from: 6, to: 15, up: 0.6, down: 1 };
 const ARROW = { '-1': ' ←', '0': ' ↑', '1': ' →' };
 // 💥 스매시 연출 (docs/dev/smash.md 1단계 기본 효과, 보기만): 멈춤 동안 배경이 어두워지고(dark) 카메라가 당겨지고 공이 빛을 모음 → 출발 순간 '쾅'
 // back = 출발 뒤 원래대로 돌아오는 시간(초)
-const SMASH_FX = { dark: 0.85, back: 0.25, shake: 1.4 };
+const SMASH_FX = { dark: 0.85, back: 0.25, shake: 1.4, slow: 0.15 }; // slow = 멈춤 동안 세상 빠르기
 // 찬스볼이 네트워크 너머 선수에게 갈 때: 칠 순간이 지나도 소식이 없으면 공을 그 자리에 잠깐 세워 두고 기다린다(최대 WAIT_MAX초).
 // 스매시 소식이 늦게 와도 공이 상대를 지나쳤다가 되돌아오지 않고, 멈춤 연출로 끊김 없이 이어진다
 const WAIT_MAX = 0.6;
@@ -137,6 +138,8 @@ export class Game {
     window.removeEventListener('pointerdown', this.onDown);
     for (const side of [0, 1]) for (const slot of [0, 1]) { this.w.team[side][slot].setTag(null); this.w.team[side][slot].smashSwing = null; }
     this.endSmash();
+    this.smashFly = null;
+    this.w.smashLook.clear();
     endVictory(this.vic);
     this.vic = null;
   }
@@ -405,6 +408,8 @@ export class Game {
         this.hatched = null;
         this.endSmash();
         this.smashArm = null;
+        this.smashFly = null;
+        this.w.smashLook.clear();
         this.wait = null;
         this.server = ev.server;
         this.turn = ev.turn ?? 0;
@@ -567,6 +572,10 @@ export class Game {
     this.decideHit(now);
     this.waitFrame(now);
     this.smashFrame(now);
+    if (this.smashFly) { // 💥 스매시 꼬리: 받아치거나 점수가 나면 그 자리에서 사라짐
+      if (this.smashFly.segs !== this.segs) { w.smashLook.flyEnd(); this.smashFly = null; }
+      else w.smashLook.flyNow(now);
+    }
     this.updateFocus(dt);
     if (!this.spectator) matchCatFrame(w.ball.position);
     // 공
@@ -591,6 +600,7 @@ export class Game {
     // 2v2: 각 쪽에서 다음에 칠 사람만 앞에 나와 공을 따라가고, 팀원은 자기 자리(좌우)에서 한 걸음 뒤로 물러난다
     const two = this.mode === '2v2';
     const k = 1 - Math.exp(-dt * 7);
+    const kSlow = 1 - Math.exp(-dt * w.timeScale * 7); // 💥 멈춤 동안 친 사람 말고는 느리게
     const ex = this.expect;
     for (let s = 0; s < 2; s++) {
       const m = sideSign(s);
@@ -621,8 +631,9 @@ export class Game {
         const sw = this.smashPose(c, s, sl, now);
         if (sw) { tx = sw.tx; tz = sw.tz; }
         const ox = this.charX[s][sl];
-        this.charX[s][sl] += (tx - ox) * k;
-        this.charZ[s][sl] += (tz - this.charZ[s][sl]) * k;
+        const kc = sw || w.timeScale >= 1 ? k : kSlow;
+        this.charX[s][sl] += (tx - ox) * kc;
+        this.charZ[s][sl] += (tz - this.charZ[s][sl]) * kc;
         c.group.position.x = this.charX[s][sl];
         c.group.position.z = m * this.charZ[s][sl];
         c.smashSwing = sw;
@@ -717,6 +728,7 @@ export class Game {
       else if (s.ev === 'table' || s.ev === 'floor') {
         const skin = this.w.ballSound; // 방장(또는 내)이 장착한 탁구공의 바운드음
         if (s.ev === 'table') A.playTable(s.speed, s.p, when, skin);
+        if (s.ev === 'table' && segs[0]?.smash && this.smashFly?.segs === segs && !this.smashFly.bounced) { this.smashFly.bounced = true; A.playSmashBounce(s.p, when, this.smashFly.look); }
         else A.playFloor(s.speed, s.p, when, skin);
         this.w.ballBounce(Math.max(0, ahead), s.p, !!segs[0]?.smash, s.ev === 'floor');
       }
@@ -729,16 +741,20 @@ export class Game {
     const now = performance.now() / 1000 + this.offset;
     this.endSmash();
     if (now > t0 + 0.05) return; // 너무 늦게 왔으면 연출 없이 바로 날아감
-    this.smash = { t, t0, side, slot, from, segs: this.segs, launched: false };
+    const look = smashLookId(); // 2-2 시안 (3단계부터 친 사람이 장착한 것)
+    this.smash = { t, t0, side, slot, from, segs: this.segs, launched: false, look };
+    this.w.smashLook.start(look);
     this.smashArm = { t, t0, side, slot, from }; // 슬로모션 스윙 (출발 뒤 휘두름 끝까지, smashFrame보다 조금 김)
     this.charOf(side, slot).swingT = 0;
-    A.playSmashCharge(from, t0 - now);
-    A.playSmashLaunch(from, A.audioNow() + Math.max(0, t0 - now)); // 출발 순간에 정확히 맞춰 예약
+    A.playSmashCharge(from, t0 - now, look);
+    A.playSmashLaunch(from, A.audioNow() + Math.max(0, t0 - now), look); // 출발 순간에 정확히 맞춰 예약
   }
 
   endSmash() {
     this.smash = null;
     this.smashDark = 0;
+    this.w.timeScale = 1;
+    this.w.smashLook.chargeOff();
     this.w.smashCharge = 0;
     this.w.smashZoom = 0;
   }
@@ -755,12 +771,16 @@ export class Game {
       w.smashCharge = u;
       w.smashZoom = inK;
       this.smashDark = SMASH_FX.dark * inK;
+      w.timeScale = 1 - (1 - SMASH_FX.slow) * inK; // 세상이 느려짐 (친 사람 스윙·공은 그대로)
       return;
     }
     if (!s.launched) {
       s.launched = true;
+      w.timeScale = 1;
       w.kick(SMASH_FX.shake);
-      w.smashBurst(s.from, -sideSign(s.side));
+      w.smashLook.launch(s.from, -sideSign(s.side));
+      w.smashLook.fly(s.segs, s.t0);
+      this.smashFly = { segs: s.segs, look: s.look, bounced: false };
     }
     const k = Math.max(0, 1 - (now - s.t0) / SMASH_FX.back);
     w.smashCharge = 0;
