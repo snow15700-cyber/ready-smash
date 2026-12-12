@@ -398,6 +398,13 @@ function addSky(root, rnd, P, { stars = 1100, milky = false, moonAt = [60, 120, 
   };
 }
 
+// 오로라 움직임 (12/12 사용자 요청: 은은하게 — 천천히 일렁이고 밝기만 숨 쉬듯)
+const AURORA = {
+  speed: [0.06, 0.09], // 출렁임 속도 (라디안/초): 한 번 크게 일렁이는 데 약 1분 반
+  wave: [10, 3], // 출렁임 크기 (m)
+  breathe: 0.12, // 밝기가 숨 쉬는 속도 (한 번에 약 50초)
+  pulseSpeed: 1.5, // 스매시 득점 때 출렁임 속도 배수 더하기 (잠깐 2.5배)
+};
 // 오로라: 하늘에 걸린 빛 커튼 (꼭짓점이 천천히 일렁임)
 // pulse(color): 스매시 득점 — 득점 팀 색 커튼이 겹쳐 확 밝아지고 크게 출렁인 뒤 2초 동안 돌아옴
 function aurora(root, rnd) {
@@ -428,16 +435,19 @@ function aurora(root, rnd) {
     hi.position.copy(m.position); hi.userData.noFocus = true; hi.visible = false; root.add(hi);
     bands.push({ m, hi, base: Float32Array.from(geo.attributes.position.array), ph: rnd() * 6.28, op });
   }
-  let p0 = -99, lastT = 0;
+  // 출렁임 위상은 시간을 곱하지 않고 조금씩 더해 간다 (속도가 바뀌어도 커튼이 튀지 않게)
+  let p0 = -99, lastT = 0, w1 = 0, w2 = 0;
   return {
     tick(t) {
+      const dt = Math.max(0, Math.min(0.1, t - lastT));
       lastT = t;
       const age = t - p0, k = age >= 0 && age < 2.6 ? Math.sin(Math.min(1, age / 0.25) * Math.PI / 2) * Math.exp(-Math.max(0, age - 0.25) / 0.7) : 0;
+      w1 += dt * AURORA.speed[0] * (1 + AURORA.pulseSpeed * k); w2 += dt * AURORA.speed[1] * (1 + AURORA.pulseSpeed * k);
       for (const b of bands) {
         const p = b.m.geometry.attributes.position, a = p.array;
-        for (let i = 0; i < p.count; i++) { const x = b.base[i * 3]; a[i * 3 + 2] = Math.sin(x * 0.03 + t * 0.35 + b.ph) * (16 + 14 * k) + Math.sin(x * 0.07 - t * (0.5 + 2.5 * k)) * (6 + 6 * k); }
+        for (let i = 0; i < p.count; i++) { const x = b.base[i * 3]; a[i * 3 + 2] = Math.sin(x * 0.025 + w1 + b.ph) * (AURORA.wave[0] + 4 * k) + Math.sin(x * 0.06 - w2) * (AURORA.wave[1] + 2 * k); }
         p.needsUpdate = true;
-        b.m.material.opacity = b.op * (0.75 + 0.25 * Math.sin(t * 0.4 + b.ph)) * (1 + 0.8 * k);
+        b.m.material.opacity = b.op * (0.82 + 0.18 * Math.sin(t * AURORA.breathe + b.ph)) * (1 + 0.8 * k);
         b.hi.visible = k > 0.01; b.hi.material.opacity = 0.9 * k;
       }
     },
