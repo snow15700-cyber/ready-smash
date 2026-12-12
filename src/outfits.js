@@ -1294,9 +1294,10 @@ const HIDE_HEAD = new Set(['chick', 'xmas_ginger', 'xmas_snowman', 'xmas_tree'])
 const OWN_ARMS = new Set(['bear', 'gummy', 'chick', 'penguin', 'xmas_tree', 'xmas_ginger']); // 인간 트리: 12/12 사용자 '팔 없애기'
 // 머리 아이템 자리 (흰 머리 대신 다른 머리가 있는 옷): 머리 중심 y·크기 s(가로)·sy(세로) (사용자 확정: 병아리 위에 그대로 얹기)
 const SNOW_K = 0.85; // ⛄ 눈사람 크기 (12/12 사용자: 작게)
+const GINGER_K = 0.6; // 🍪 진저브레드 쿠키 크기 (12/12 사용자: 처음 만든 것의 60%)
 const HAT_AT = {
   chick: { y: 0.94, s: 1.45, sy: 1.05 },
-  xmas_ginger: { y: 1.09, s: 1.2, sy: 1.0 }, // 납작한 쿠키 머리 (중심 1.04 · 반지름 0.2)
+  xmas_ginger: { y: 1.09 * GINGER_K, s: 1.2 * GINGER_K, sy: GINGER_K }, // 납작한 쿠키 머리 (중심 1.04 · 반지름 0.2) × 크기
   xmas_snowman: { y: 1.0 * SNOW_K, s: SNOW_K }, // 눈사람 머리 중심 1.0 × 85%
   xmas_tree: { y: 1.24, s: 0.92 },
 };
@@ -2306,6 +2307,7 @@ BUILD.xmas_ginger = (root, char) => {
   crumb.wrapS = crumb.wrapT = THREE.RepeatWrapping; crumb.repeat.set(3, 3);
   const face = lam('#ffffff', { map: crumb }), side = lam('#bf7434', { map: crumb });
   const shape = new THREE.Group(); // 통통 튈 때 같이 움직이는 쿠키 전체 (발바닥 = 원점)
+  shape.scale.setScalar(GINGER_K);
   root.add(shape);
   const cookie = mesh(geo, [face, side], 0, 0, 0, shape);
   cookie.receiveShadow = true;
@@ -2347,7 +2349,7 @@ BUILD.xmas_ginger = (root, char) => {
     hopV += (-hop * 120 - hopV * 9) * dt;
     hop += hopV * dt;
     wob = Math.max(0, wob - dt * 2);
-    shape.scale.set(1 - hop * 0.1, 1 + hop * 0.16, 1);
+    shape.scale.set(GINGER_K * (1 - hop * 0.1), GINGER_K * (1 + hop * 0.16), GINGER_K);
     shape.rotation.z = Math.sin(t * 2.2) * 0.025 + Math.sin(t * 18) * wob * 0.06; // 평소 살랑 + 칠 때 흔들
   };
 };
