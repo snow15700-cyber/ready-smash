@@ -6,7 +6,7 @@ import { crashDebug } from './ui/crash.js'; // 🛟 그래픽 실패·오류 안
 import { offlineDebug } from './ui/offline.js'; // 📡 인터넷 끊김 안내 (HANDOVER P-08)
 import { noticeDebug } from './ui/notice.js'; // 📢 관리자 공지 띠 (HANDOVER A-06, SQL 96)
 import { watchIcons } from './emojiIcons.js';
-import { PERF_ON, pevent, hold as perfHold } from './perfProbe.js';
+import { PERF_ON, pevent, pnow, plap, hold as perfHold } from './perfProbe.js';
 import { createPerfPanel } from './ui/perfPanel.js';
 import { SEASON_XMAS } from './xmas/flag.js';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
@@ -183,8 +183,10 @@ function loop() {
     if (camBlend.fov) { world.camera.fov = camBlend.fov; camBlend.fov = 0; world.camera.updateProjectionMatrix(); }
   }
   // 내 스윙 판단을 먼저 끝내고 나서 경기 판정 (느린 PC에서도 늦게 친 공이 버려지지 않게)
+  let pt = pnow();
   if (game) game.decideHit(now + game.offset);
   if (match) match.update(now);
+  plap('경기 판정', pt);
   // 광장 로비 (src/ui/plaza.js): 광장 채널 붙기/빠지기는 매 프레임 확인, 광장이 보이면 광장을 그린다
   const inPlaza = plazaFrame(now);
   // 광장만 보일 때는 그림자를 0.5초마다만 다시 그린다: 광장 물건은 거의 안 움직이고(사람은 발밑 동그라미 그림자) 그림자 그리기가 매 프레임 장면을 한 번 더 그리는 일이라서 (느린 PC, 광장 20장)
@@ -194,10 +196,12 @@ function loop() {
   // 위치가 있는 소리 크기: 경기·대기실(연습 스윙)은 그대로, 로비·꾸미기 배경 랠리는 작게
   if (game) {
     setQuiet(1);
+    pt = pnow();
     if (!(intro && introFrame(now))) {
       game.update(now + game.offset); // 연출 중엔 introFrame이 그린다
       aiWaveCam(now); // 김제빵 혼자 하기 시작 물결: 광장 카메라 → 경기 카메라 (plaza.md 19장 ⓓ)
     }
+    plap('경기 화면', pt);
   }
   else if (inPlaza) {
     setQuiet(bubbleArena() ? 1 : LOBBY_QUIET); // 경기장 거품 안: 경기 소리 그대로
@@ -206,20 +210,26 @@ function loop() {
     const cp = world.camera.position, e = world.camera.matrixWorld.elements;
     setListener([cp.x, cp.y, cp.z], [e[0], e[1], e[2]]); // 카메라 자리에서 듣기 (오른쪽 = 카메라 x축)
   }
-  else dressCam(now);
+  else { pt = pnow(); dressCam(now); plap('꾸미기 화면', pt); }
   // 움직이는 옷(전설 효과·병아리 파닥): 보이는 캐릭터만
   const odt = Math.min(0.1, now - (loop.last || now));
   loop.last = now;
+  pt = pnow();
   for (const side of world.team) for (const c of side) if (c.group.visible) c.tickOutfit(now, odt);
+  plap('옷 움직임', pt);
   // 배경: 방(대기실·경기)에서는 방장이 장착한 배경을 모두에게, 그 밖(로비·꾸미기·혼자 하기)은 내 것(입어 보는 중이면 그것)
   const arenaLook = room ? room.hostM?.look : bubbleLook() || (preview && !game ? preview.look : myEquip()); // 경기장 거품 안이면 그 경기 방장 것
+  pt = pnow();
   world.setArena(arenaOf(arenaLook));
+  plap('배경 바꾸기·짓기', pt); pt = pnow();
   if (room) warmWave(); // 대기실: 경기 배경·물결 그림 준비를 미리 (첫 경기 시작 때 멈춤 없게)
   world.setBallSkin(ballOf(arenaLook)); // 탁구공도 배경처럼: 방에서는 방장 것
   world.setTable(tableOf(arenaLook)); // 탁구대도 (방장 것)
+  plap('경기 준비·공·탁구대', pt); pt = pnow();
 
   world.crowd.setShown(!!game || bubbleSeated()); // 관중석은 경기 화면에서만 (경기장 거품에서는 관중석에 앉았을 때만)
   world.crowd.update(world.slowClock(now)); // 관중석 (관중이 없으면 바로 끝남). 💥 스매시 멈춤 동안 느려지는 시계
+  plap('관중석', pt);
   if (!perf) world.render();
   else { if (perf.beforeRender(now)) world.render(); perf.afterRender(); }
   if (entrySplash.active) {
@@ -230,8 +240,10 @@ function loop() {
     entrySplash.start();
     if (world.isWarm) entrySplash.markWarmFrame();
   }
+  pt = pnow();
   photoAfterRender(); // 📸 사진 찍기: 셔터 누른 프레임을 그린 바로 뒤에 담기 (켜지 않으면 바로 돌아감)
   fishAfterRender(); // 낚시 중: 찌 확대 창·낚시 화면 글자
+  plap('사진·낚시 화면 글자', pt);
   if (perf) perf.frame(now, inPlaza);
   glassGuard(now);
   requestAnimationFrame(loop);

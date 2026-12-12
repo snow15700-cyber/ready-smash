@@ -66,7 +66,7 @@ export function createPerfPanel(world) {
   // ── 재기 상태
   const on = new Set(); // 지금 꺼 둔 것
   let objCache = new Map(), objT = -9;
-  let lastBegin = 0, frameN = 0, curRec = null, prevRec = null, frameEndMs = 0;
+  let lastBegin = 0, frameN = 0, curRec = null, frameEndMs = 0;
   const win = { t0: 0, n: 0, worst: 0, js: 0, rd: 0, gpu: 0, gpuN: 0, laps: new Map() }; // 0.5초 묶음
   const shown = { fps: 0, worst: 0, js: 0, rd: 0, gpu: null, laps: [] };
   const spikes = []; // 최근 끊김
@@ -98,18 +98,17 @@ export function createPerfPanel(world) {
       const dt = ms - lastBegin;
       if (dt < 1500) { // 탭을 다녀왔거나 화면이 덮였다 걷힌 건 빼고
         win.n++; win.worst = Math.max(win.worst, dt);
-        if (dt > SPIKE_MS && prevRec?.plaza) addSpike(prevRec, dt, ms);
+        if (dt > SPIKE_MS && curRec?.plaza) addSpike(curRec, dt, ms); // curRec = 방금 끝난 프레임 (그 프레임의 일이 이번 begin을 늦춤)
         if (auto) auto.acc.push(dt);
       }
     }
     lastBegin = ms;
-    prevRec = curRec;
     curRec = { id: ++frameN, t0: performance.now(), laps: null, rd: 0, gpu: null, ev: [], plaza: false };
     lap.clear(); events.clear();
   }
   // 그리기 바로 앞·뒤: 꺼 둔 덩어리를 숨겼다가 되돌림 + 그래픽카드 시간 재기 시작/끝
   let saved = [];
-  let info0 = null;
+  let info0 = null, progs0 = new Set();
   function beforeRender(nowS) {
     saved = [];
     for (const id of on) {
@@ -119,6 +118,7 @@ export function createPerfPanel(world) {
     }
     const inf = world.renderer.info;
     info0 = [inf.programs?.length || 0, inf.memory.textures, inf.memory.geometries];
+    progs0 = new Set(inf.programs || []);
     curRec.rs = performance.now();
     if (tq && !q) { q = gl.createQuery(); gl.beginQuery(tq.TIME_ELAPSED_EXT, q); }
     return !on.has('all3d');
@@ -130,9 +130,25 @@ export function createPerfPanel(world) {
     saved = [];
     const inf = world.renderer.info;
     const d = [(inf.programs?.length || 0) - info0[0], inf.memory.textures - info0[1], inf.memory.geometries - info0[2]];
-    if (d[0] > 0) curRec.ev.push(`새 셰이더 ${d[0]}개 준비`);
+    if (d[0] > 0) curRec.ev.push(`새 셰이더 ${d[0]}개 준비 (${whoUses(new Set(inf.programs.filter((p) => !progs0.has(p))))})`);
     if (d[1] > 0) curRec.ev.push(`새 그림 ${d[1]}장 올림`);
     if (d[2] > 2) curRec.ev.push(`새 모양 ${d[2]}개 올림`);
+  }
+  // 새로 만든 셰이더를 쓰는 물건 이름 (가장 가까운 이름 있는 조상, 없으면 재질 종류) — 새 셰이더가 생긴 프레임에만 (드묾)
+  function whoUses(newProgs) {
+    const names = new Map();
+    world.scene.traverse((o) => {
+      if (!o.material) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        const pr = world.renderer.properties.get(m)?.currentProgram;
+        if (!pr || !newProgs.has(pr)) continue;
+        let a = o; while (a && !a.name) a = a.parent;
+        const n = a?.name || m.type;
+        names.set(n, (names.get(n) || 0) + 1);
+      }
+    });
+    const list = [...names].sort((x, y) => y[1] - x[1]).slice(0, 5).map(([n]) => n);
+    return list.length ? list.join(', ') : '미리 준비한 것 · 화면 밖';
   }
   function pollGpu() {
     if (!tq) return;
@@ -155,6 +171,8 @@ export function createPerfPanel(world) {
     r.plaza = inPlaza;
     r.js = performance.now() - r.t0;
     r.laps = new Map(lap);
+    let named = 0; for (const [k, v] of r.laps) if (k[0] !== '_') named += v;
+    const rest = r.js - r.rd - named; if (rest > 0.3) r.laps.set('이름 없는 계산', rest);
     for (const e of events) r.ev.push(e);
     frameEndMs = performance.now();
     if (inPlaza) {
