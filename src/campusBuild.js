@@ -17,6 +17,7 @@ import { buildXmasTree } from './xmas/tree.js';
 import { buildXmasCozy } from './xmas/cozy.js';
 import { buildTrailDeco } from './xmas/trailDeco.js';
 import { buildPhotoSpots } from './xmas/photoSpots.js';
+import { buildPlazaInner, INNER_MOCK } from './plazaInner.js';
 
 const FONT = (px) => `bold ${px}px Jua, sans-serif`;
 let rnd = seeded(2511);
@@ -122,6 +123,7 @@ export function buildCampus({ game = false } = {}) {
   for (const [x0, z0, x1, z1] of PATHS) {
     root.add(pathMesh([x0, z0, x1, z1], 0.012));
   }
+  if (INNER_MOCK) root.add(buildPlazaInner()); // 🧱 광장 안쪽 다듬기 시안(xmas.md 8-4 ⑤) — 고르기 전엔 ?inner=a|b 일 때만
   // 🚶 광장 바깥 둘레길 (docs/dev/xmas.md 8단계) + 길가 벤치 3개 (앉기: plazaProps.js SEATS 끝)
   root.add(trailMesh());
   for (const B of TRAIL_BENCHES) { const b = bench(); b.position.set(B.x, 0, B.z); b.rotation.y = B.yaw; root.add(b); }
