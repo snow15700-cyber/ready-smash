@@ -11,7 +11,7 @@ import { titleText } from '../achievements.js';
 import { initAudio, playUI } from '../audio.js';
 import { BUBBLE_IN, BUBBLE_OUT, PLAZA } from '../arena-plaza.js';
 import { WAVE_DUR, applyWave, prepWave, setCut, waveR, wavePreview } from '../bubbleFx.js';
-import { pnow, plap } from '../perfProbe.js';
+import { pnow, plap, pmark } from '../perfProbe.js';
 import { Game } from '../game.js';
 import { victoryCamOn } from '../victory.js';
 import { applyLook, arenaOf } from '../items.js';
@@ -191,6 +191,7 @@ function start(t, r) {
 // 경기장 물결 시작 (방장 꾸미기를 알고 배경이 준비되면)
 function beginIn() {
   bub.phase = 'in';
+  pmark('경기장 거품 들어감');
   bub.q = 0;
   const pl = bub.r.pl;
   const n = names();
@@ -306,7 +307,16 @@ export function warmWave() {
     if (plazaShaders === 'no') {
       plazaShaders = 'wait';
       const tmp = wavePreview(world.plaza.root);
-      world.renderer.compileAsync(tmp, world.camera, world.scene).catch(() => {}).then(() => { plazaShaders = 'ready'; });
+      pmark(`경기 준비① 셰이더 ${tmp.children.length}개 주문`);
+      // 한꺼번에 주문하면 그래픽 쪽이 바빠 화면이 늦게 나올 수 있어서 12개씩 차례로 (앞 묶음이 끝나면 다음 묶음)
+      const all = [...tmp.children];
+      const next = () => {
+        if (!all.length) { plazaShaders = 'ready'; pmark('경기 준비① 끝'); return; }
+        const part = new THREE.Scene();
+        for (const o of all.splice(0, 12)) part.add(o);
+        world.renderer.compileAsync(part, world.camera, world.scene).catch(() => {}).then(() => requestAnimationFrame(next));
+      };
+      next();
       // 복사본 재질은 버리지 않음: 버리면(dispose) 같이 쓰는 셰이더까지 지워질 수 있음 (한 번뿐, 작음)
     }
     plap('경기 배경 미리 준비 ① 셰이더 뒤에서 만들기', t);
@@ -316,10 +326,11 @@ export function warmWave() {
     prep();
     resetWave();
     prepRoot = world.arena.root;
+    pmark('경기 준비② 물결 재질 바꿈');
     plap('경기 배경 미리 준비 ② 물결 재질 바꾸기', t);
     return;
   }
-  if (world.warmArena()) warmedRoot = world.arena.root; // ③
+  if (world.warmArena()) { warmedRoot = world.arena.root; pmark('경기 준비③ 배경 셰이더 주문'); } // ③
   plap('경기 배경 미리 준비 ③ 배경 그림 올리기', t);
 }
 function resetWave() {
@@ -382,6 +393,7 @@ const tableOf = (t) => (t === 'kim' ? PLAZA.kim : t == null ? null : PLAZA.table
 // 광장 3인칭 자리에서 이어 준다. 물결·하늘은 선수 물결과 같은 코드
 let aiW = null; // { t0 }
 export function aiWaveStart() {
+  pmark('김제빵 경기 물결 시작');
   aiW = introHooks.waveStart('kim') ? { t0: performance.now() / 1000 } : null;
 }
 const fwd = new THREE.Vector3();

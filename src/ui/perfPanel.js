@@ -5,7 +5,7 @@
 //  ③ ⚡ 끊김 기록: 50ms보다 오래 걸린 프레임마다 그 프레임에 무엇이 시간을 썼는지 / 무슨 일이 있었는지 (새 셰이더·그림자 다시 그림·새 그림 올림·프레임 밖 긴 작업)
 //  📋 복사 = 위 내용을 글로 복사 → 대화창에 붙여 주면 원인을 찾는다
 // 끄기는 '그리는 순간에만' 숨겼다가 바로 되돌림 → 게임 상태는 그대로 (보이기만 잠깐 다름)
-import { lap, events, hold } from '../perfProbe.js';
+import { lap, events, hold, marks } from '../perfProbe.js';
 import { look, lite, pxRatio } from '../plazaLook.js';
 import { SHADOW_MODE } from '../scene.js';
 
@@ -198,11 +198,13 @@ export function createPerfPanel(world) {
     const js = rec.js - rec.rd;
     const outside = longTasks.filter((t) => t.s > (rec.t0 + rec.js) - 1 && t.s < nowMs).reduce((a, t) => a + t.d, 0);
     const d = new Date();
-    spikes.push({ at: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`, t: nowMs, ms: dt, js, rd: rec.rd, rec, laps, ev: rec.ev.slice(), outside });
+    const near = marks.filter((m) => m.t > nowMs - dt - 1500 && m.t <= nowMs).map((m) => m.name);
+    spikes.push({ near, at: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`, t: nowMs, ms: dt, js, rd: rec.rd, rec, laps, ev: rec.ev.slice(), outside });
     if (spikes.length > 30) spikes.shift();
   }
   function causeOf(s) {
     const gpu = s.rec.gpu;
+    if (s.near?.some((n) => /창으로|탭 /.test(n))) return '창·탭을 바꿈 (게임 탓 아님)';
     if (s.ev.some((e) => e.startsWith('새 셰이더'))) return '새 그림 준비(셰이더 만들기)';
     if (gpu != null && gpu > s.ms * 0.5) return '그래픽카드' + (s.ev.includes('그림자 다시 그림') ? ' (그림자 다시 그린 프레임)' : '');
     if (s.rd > s.ms * 0.5) return '그리기 명령' + (s.ev.some((e) => e.startsWith('새 그림')) ? ' (새 그림 올리기)' : '');
@@ -214,7 +216,8 @@ export function createPerfPanel(world) {
   function spikeLine(s) {
     return `${s.at}  ${s.ms.toFixed(0)}ms → ${causeOf(s)}\n   계산 ${f1(s.js)} · 그리기 명령 ${f1(s.rd)} · 그래픽카드 ${f1(s.rec.gpu)} · 브라우저 쪽 ${f1(s.outside)}ms`
       + (s.laps.length ? `\n   계산 1~3위: ${s.laps.map(([k, v]) => `${k} ${v.toFixed(1)}`).join(' · ')}` : '')
-      + (s.ev.length ? `\n   일어난 일: ${s.ev.join(' · ')}` : '');
+      + (s.ev.length ? `\n   일어난 일: ${s.ev.join(' · ')}` : '')
+      + (s.near?.length ? `\n   그 전 1.5초: ${s.near.join(' · ')}` : '');
   }
   const recentCount = () => { const t = performance.now(); return spikes.filter((s) => t - s.t < 60000).length; };
   function drawSpk() {
@@ -303,6 +306,7 @@ export function createPerfPanel(world) {
       for (const r of results.rows.slice().sort((a, b) => b.gain - a.gain)) lines.push(`  ${r.label}: ${r.fps.toFixed(0)}fps (프레임 ${r.gain >= 0 ? '−' : '+'}${Math.abs(r.gain).toFixed(1)}ms${r.gpuGain != null ? `, 카드 −${r.gpuGain.toFixed(1)}ms` : ''})`);
     }
     if (spikes.length) { lines.push('', `⚡ 끊김 최근 ${Math.min(15, spikes.length)}개`); for (const s of spikes.slice(-15)) lines.push(spikeLine(s)); }
+    if (marks.length) { lines.push('', '🕒 있었던 일 (최근 20개)'); for (const m of marks.slice(-20)) { const d = new Date(Date.now() - (performance.now() - m.t)); lines.push(`  ${d.toTimeString().slice(0, 8)}  ${m.name}`); } }
     const txt = lines.join('\n');
     const done = () => { copyBtn.textContent = '✅ 복사됨'; setTimeout(() => (copyBtn.textContent = '📋 복사'), 1500); };
     (navigator.clipboard?.writeText(txt) || Promise.reject()).then(done, () => { // 복사가 막힌 브라우저: 글 상자를 띄워 직접 복사
