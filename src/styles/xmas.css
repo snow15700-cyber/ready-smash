@@ -542,7 +542,7 @@ html.xmas-theme .st-rally:not(.hot):not(.lv1):not(.lv2):not(.lv3) {
   box-shadow: 0 4px 14px rgba(14, 24, 36, .35);
 }
 html.xmas-theme #toast {
-  background: linear-gradient(135deg, var(--x-red), var(--x-burg));
+  background: linear-gradient(135deg, var(--x-red), var(--x-red-lo));
   color: var(--x-ink);
   border: 1px solid var(--x-cream);
   box-shadow: 0 6px 20px rgba(84, 119, 146, .48);
