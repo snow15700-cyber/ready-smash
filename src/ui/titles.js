@@ -1,6 +1,6 @@
 import { ic } from '../icons.js';
 import { account, checkAch, myTitle, setTitle } from '../account.js';
-import { ACH, ACHS, ACH_CATS, REWARD, titleText } from '../achievements.js';
+import { ACH, ACHS, ACH_CATS, ACH_GROUPS, REWARD, titleText } from '../achievements.js';
 import { playUI } from '../audio.js';
 import { SHOP_MSG, renderDress, setMsg } from './dress.js';
 import { renderMe } from './login.js';
@@ -64,6 +64,7 @@ function showAchPop() {
 
 // 꾸미기 '🏅 칭호' 탭: 지금 단 칭호 + 분류별 업적 목록 (깬 것은 '달기'. 칭호 글자는 깨기 전에 '???')
 let titleBusy = false;
+let titleGroup = 'pong'; // 🏅 칭호 큰 탭 (ACH_GROUPS)
 export function renderTitles() {
   const got = account.ach?.got;
   const box = $('pane-title');
@@ -72,8 +73,13 @@ export function renderTitles() {
   const n = ACHS.filter((a) => got.has(a.id)).length;
   let html = `<div class="t-now"><span>지금 단 칭호</span>${cur ? tpill(cur, myNemesis()) : '<em>없음</em>'}`
     + (cur ? `<button class="small ghost" data-title="" ${titleBusy ? 'disabled' : ''}>떼기</button>` : '')
-    + `<span class="t-count">업적 ${n} / ${ACHS.length}</span></div><div class="t-list">`;
-  for (const [cat, catName] of ACH_CATS) {
+    + `<span class="t-count">업적 ${n} / ${ACHS.length}</span>`;
+  const grp = ACH_GROUPS.find((g) => g[0] === titleGroup) || ACH_GROUPS[0];
+  html += '</div><div class="seg sub t-groups">' + ACH_GROUPS.map(([g, name, cats]) => {
+    const all = ACHS.filter((a) => cats.includes(a.cat)), k = all.filter((a) => got.has(a.id)).length;
+    return `<button class="${g === grp[0] ? 'on' : ''}" data-tgroup="${g}">${name}<small>${k}/${all.length}</small></button>`;
+  }).join('') + '</div><div class="t-list">';
+  for (const [cat, catName] of ACH_CATS.filter(([c]) => grp[2].includes(c))) {
     html += `<h4>${catName}</h4><ul>`;
     for (const a of ACHS.filter((x) => x.cat === cat)) {
       const have = got.has(a.id);
@@ -94,6 +100,8 @@ export function renderTitles() {
   box.innerHTML = html + '</div>';
 }
 $('pane-title').addEventListener('click', async (e) => {
+  const gb = e.target.closest('button[data-tgroup]');
+  if (gb) { if (gb.dataset.tgroup !== titleGroup) { playUI('click'); titleGroup = gb.dataset.tgroup; renderTitles(); } return; }
   const b = e.target.closest('button[data-title]');
   if (!b || b.disabled || titleBusy) return;
   playUI('click');

@@ -12,6 +12,15 @@ export const ACH_CATS = [
   ['ai', '혼자 하기'], ['collect', '꾸미기·수집'], ['set', '세트'], ['days', '출석·시간'], ['fish', '낚시'], ['commute', '출근길'], ['bigfish', '대어잡이'], ['event', '이벤트'],
 ];
 
+// 🏅 칭호 큰 탭 (shop.md 8장, 사용자 확정 12/12): 탭 안에서는 위의 작은 분류 제목으로
+export const ACH_GROUPS = [
+  ['pong', '🏓 탁구', ['steady', 'skill', 'dir', 'smash', 'rally', 'serve', 'flow', 'people', 'ai']],
+  ['fish', '🎣 낚시', ['fish', 'bigfish']],
+  ['commute', '🚗 09시', ['commute']],
+  ['deco', '👕 꾸미기', ['collect', 'set']],
+  ['days', '📅 출석·이벤트', ['days', 'event']],
+];
+
 const A = (id, cat, name, title, cond, grade, opt = {}) => ({ id, cat, name, title, cond, grade, live: false, ...opt });
 const L = { live: true };
 

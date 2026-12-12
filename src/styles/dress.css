@@ -13,6 +13,12 @@
 .pane { display: flex; flex-direction: column; gap: 10px; }
 .chips { display: flex; flex-direction: column; gap: 6px; padding: 2px 2px 4px; flex: none; }
 .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips .group-tabs button { flex: 1; box-shadow: none; background: transparent; border-radius: 999px; font-size: 15px; padding: 7px 8px; color: var(--muted); }
+.chips .group-tabs button.on { background: #fff; color: var(--orange-ink); box-shadow: 0 2px 8px rgba(80,50,20,.15); }
+.item-grid .grid-sep { grid-column: 1 / -1; list-style: none; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin-top: 4px; }
+.item-grid .grid-sep::after { content: ''; flex: 1; height: 2px; border-radius: 2px; background: #e6d7bb; }
+.item-grid .grid-sep.xmas { color: #c0392b; margin-top: 0; }
+.item-grid .grid-sep.xmas::after { background: linear-gradient(90deg, #c0392b, #2e8b57); }
 .chips::-webkit-scrollbar { display: none; }
 .chips button { flex: none; font-size: 15px; padding: 7px 12px; border-radius: 999px; box-shadow: 0 2px 0 var(--line); }
 .chips button.on { background: var(--orange); color: #fff; box-shadow: 0 2px 0 var(--orange-d); }

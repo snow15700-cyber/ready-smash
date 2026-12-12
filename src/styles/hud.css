@@ -311,3 +311,7 @@ html.lite-glass .break-banner { backdrop-filter: none; -webkit-backdrop-filter: 
 .spot-set b { font-weight: 600; color: #e9e3ff; }
 .spot-set b.on { color: #9effb0; }
 
+/* 🏅 칭호 큰 탭 (shop.md 8장) */
+.t-groups { flex: none; }
+.t-groups button { font-size: 14px; padding: 6px 4px; display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
+.t-groups button small { font-size: 11px; opacity: .75; }
