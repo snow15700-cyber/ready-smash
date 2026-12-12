@@ -297,6 +297,7 @@ export const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t +
 export function createPlazaView(world, handlers) {
   const K = PLAZA.kim;
   const root = new THREE.Group();
+  root.name = 'plaza-people'; // 🔎 렉 찾기 판(?fps=1)이 껐다 켜 보는 이름
   root.visible = false;
   world.scene.add(root);
   const marker = makeMarker();

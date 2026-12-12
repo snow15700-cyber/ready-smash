@@ -98,8 +98,8 @@ export function buildCampus({ game = false } = {}) {
     if (!(z > 28 || (x < -30 && z > 10))) root.add(b); // 남쪽·서쪽 해안은 3단 절벽·계단·선착장·항구 (campusPier.js)
   }
   // 바다 (남·동쪽 아래)
-  const sea = makeSea(SEA_Y); root.add(sea.group); anim.push(sea.update); // 물결 (src/campusFx.js). 낚시 12장: −12 → −6
-  const dolphins = makeDolphins(SEA_Y); root.add(dolphins.group); anim.push(dolphins.update); // 가끔 점프하는 돌고래
+  const sea = makeSea(SEA_Y); sea.group.name = 'sea'; root.add(sea.group); anim.push(sea.update); // 물결 (src/campusFx.js). 낚시 12장: −12 → −6
+  const dolphins = makeDolphins(SEA_Y); dolphins.group.name = 'dolphins'; root.add(dolphins.group); anim.push(dolphins.update); // 가끔 점프하는 돌고래
   // 북·서쪽 산 (낮은 산이 겹겹이)
   for (let i = 0; i < 14; i++) {
     const a = Math.PI * (0.95 + (i / 13) * 0.75); // 서쪽 → 북쪽

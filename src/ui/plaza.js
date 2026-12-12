@@ -9,6 +9,7 @@
 // - 정해진 채팅: 문구 번호(+ 숫자 몇 개)만 보낸다({k:'say', id, c, v} — 문구는 ui/plazaChat.js), 한 사람 2초에 한 번, 머리 위 말풍선 약 3초.
 // - 최대 40명 (41번째부터는 '광장이 꽉 찼어요' → 혼자 광장, 30초 뒤 다시 시도).
 import { account, myEquip, myTitle } from '../account.js';
+import { pnow, plap } from '../perfProbe.js'; // 🔎 렉 찾기 판(?fps=1) 시간 재기
 import { autoUpdates, openTutorial } from './login.js';
 import { titleText } from '../achievements.js';
 import { initAudio, playUI } from '../audio.js';
@@ -758,24 +759,34 @@ export function plazaFrame(now) {
     if (pz.route.length) stepWalk(p, pz.route.shift(), nowMs);
     else if (pz.pending) { const f = pz.pending; pz.pending = null; f(); }
   }
+  let pt = pnow();
   renderTables();
+  plap('탁구대 표시', pt); pt = pnow();
   windowFrame(p, { view, pz, myFig, myLook, busy: addonBusy(), gacha: gachaFocus(performance.now() / 1000), photo: photoFocus() });
+  plap('카메라·창', pt);
   // 😀 옷장에서 고른 감정표현을 내 캐릭터가 해 봄 (내 화면에서만, 고를 때마다 처음부터)
   const emo = (curScreen === 'dress' && preview?.emote) || null, ek = emo ? `${emo.id}@${emo.at}` : '';
   if (ek !== pz.emoKey) { pz.emoKey = ek; view.emote(myId, emo?.id || null, { sound: true }); }
+  pt = pnow();
   view.update(now, myId);
+  plap('사람들 움직임', pt);
   const walking = pz.route.length > 0 || Math.hypot(p[0] - pz.myW.to[0], p[1] - pz.myW.to[1]) > 0.05;
-  for (const a of addons()) a.frame?.(now, p, walking);
+  for (const a of addons()) { if (!a.frame) continue; pt = pnow(); a.frame(now, p, walking); plap('콘텐츠 ' + a.id, pt); }
   autoUpdates();
   sky ||= createPlazaSky(world);
+  pt = pnow();
   sky.update(now);
+  plap('하늘·날씨·바다', pt); pt = pnow();
   gachaFrame(now);
   boardsFrame(now); // 시계탑·쉬는 시간 판·전광판 글자 (광장 20장 ②)
+  plap('뽑기·전광판', pt);
   // 경기장 거품 (plaza.md 16장): 경기 중인 탁구대 원(6m) 안으로 들어가면 그 경기장으로, 8m 밖이면 광장으로
   const busy = PLAZA.tables.map((_, t) => lobbyRooms.find((r) => r.pt === t && r.play && r.pl) || null);
   const dt = Math.min(0.1, now - (pz.lastNow || now));
   pz.lastNow = now;
+  pt = pnow();
   bubbleFrame(view, now, dt, p, busy, !!pz.link && !room && !pz.seat, rememberPlazaEnv());
+  plap('경기장 거품', pt);
   return true;
 }
 
