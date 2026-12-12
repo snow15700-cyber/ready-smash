@@ -40,7 +40,7 @@ const M = {
 function table(x, z, color) {
   const g = new THREE.Group(); g.position.set(x, 0, z);
   const L = 2.74, W = 1.525, Y = 0.76;
-  addBox(g, L, 0.05, W, std(color, { roughness: 0.6 }), 0, Y, 0).castShadow = true;
+  addBox(g, L - 0.004, 0.046, W - 0.004, std(color, { roughness: 0.6 }), 0, Y, 0).castShadow = true; // 흰 테두리와 옆면이 겹치지 않게
   addBox(g, L, 0.052, 0.03, M.white, 0, Y + 0.002, -W / 2 + 0.015); addBox(g, L, 0.052, 0.03, M.white, 0, Y + 0.002, W / 2 - 0.015);
   addBox(g, 0.02, 0.15, W + 0.14, std(0xf4f4f4), 0, Y + 0.1, 0);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) addBox(g, 0.06, Y, 0.06, M.dark, sx * 1.1, Y / 2, sz * 0.6);

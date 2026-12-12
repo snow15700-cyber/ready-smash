@@ -130,7 +130,7 @@ export function buildXmasTree(anim) {
 
   const snowCap = new THREE.Mesh(new THREE.CircleGeometry(3.23, 24), snowM);
   snowCap.rotation.x = -Math.PI / 2;
-  snowCap.position.y = 0.825;
+  snowCap.position.y = 0.84; // 화단 윗면(0.825)보다 살짝 위 — 같은 높이면 깜빡임
   snowCap.receiveShadow = true;
   root.add(snowCap);
 

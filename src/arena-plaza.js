@@ -132,7 +132,7 @@ function plazaTable(t, color) {
   g.position.set(t.x, 0, t.z);
   const L = T_HALF[0] * 2, W = T_HALF[1] * 2, Y = 0.76;
   const top = std(color, { roughness: 0.6 }), white = std(0xffffff), dark = std(0x2b2a33);
-  addBox(g, L, 0.05, W, top, 0, Y - 0.025, 0).castShadow = true;
+  addBox(g, L - 0.004, 0.046, W - 0.004, top, 0, Y - 0.025, 0).castShadow = true; // 흰 테두리 안쪽으로 2mm 들여 — 옆면이 흰 테두리와 같은 면이면 깜빡임
   addBox(g, L, 0.052, 0.03, white, 0, Y - 0.024, -W / 2 + 0.015);
   addBox(g, L, 0.052, 0.03, white, 0, Y - 0.024, W / 2 - 0.015);
   for (const sx of [-1, 1]) addBox(g, 0.03, 0.052, W, white, sx * (L / 2 - 0.015), Y - 0.024, 0);
