@@ -1033,6 +1033,31 @@ async function sqlCheck() {
     try { q(`select count(*) from public.pingpong_admin_log;`); noRead = false; } catch { /* 막힘 */ }
     must(noRead, '94: 브라우저가 관리자 기록 표를 직접 읽어요');
   }
+  // 98 🏷️ 관리자 아이템 하나씩 판매 중지: 토큰·이유 필수 · 끄면 상점 off에 + 사기 bad · xmas/업적 보상은 item_locked · 기록 · 되돌림
+  {
+    psql(DB, `select public.pingpong__admin_set('점검아이템', 'check-admin-pass-9876');`);
+    const at = `'${json(`public.pingpong_admin_login('점검아이템', 'check-admin-pass-9876')`).token}'`;
+    must(json(`public.pingpong_admin_items('nope')`).status === 'no_admin' && json(`public.pingpong_admin_item_sale('nope', 'paddle_blue', false, '점검')`).status === 'no_admin', '98: 관리자 토큰 없이 됐어요');
+    const li = json(`public.pingpong_admin_items(${at})`);
+    must(li.status === 'ok' && li.items.some((i) => i.id === 'paddle_blue' && i.on_sale && i.lock == null)
+      && li.items.find((i) => i.id === 'body_boss_uncle')?.lock === 'ach' && li.items.filter((i) => i.pool === 'xmas').every((i) => i.lock === 'xmas'), '98: 관리자 아이템 목록 ' + JSON.stringify(li).slice(0, 200));
+    must(json(`public.pingpong_admin_item_sale(${at}, 'paddle_blue', false, '')`).status === 'need_reason', '98: 이유 없이 바뀌었어요');
+    must(json(`public.pingpong_admin_item_sale(${at}, 'no_such', false, '점검')`).status === 'not_found', '98: 없는 아이템이 not_found가 아니에요');
+    must(json(`public.pingpong_admin_item_sale(${at}, 'body_boss_uncle', true, '점검')`).status === 'item_locked', '98: 업적 보상 옷이 판매로 바뀌었어요');
+    const xm = psql(DB, `select id from public.pingpong_items where pool = 'xmas' limit 1;`);
+    if (xm) must(json(`public.pingpong_admin_item_sale(${at}, '${xm}', true, '점검')`).status === 'item_locked', '98: 크리스마스 아이템이 하나씩 열렸어요');
+    const off = json(`public.pingpong_admin_item_sale(${at}, 'paddle_blue', false, '점검 중지')`);
+    must(off.status === 'ok' && off.on_sale === false, '98: 판매 중지 실패 ' + JSON.stringify(off));
+    const sh = json(`public.pingpong_shop(${tk})`);
+    must(sh.off.includes('paddle_blue') && !sh.off.some((id) => /xmas/.test(id)), '98: 상점 off 목록이 이상해요 ' + JSON.stringify(sh.off));
+    psql(DB, `update public.pingpong_players set coins = coins + 600 where nick = '점검봇';`);
+    must(json(`public.pingpong_buy(${tk}, 'paddle_blue', 'coins')`).status === 'bad', '98: 판매 중지 아이템이 사졌어요');
+    psql(DB, `update public.pingpong_players set coins = coins - 600 where nick = '점검봇';`);
+    const lg = json(`public.pingpong_admin_log(${at}, 5)`).rows[0];
+    must(lg.action === 'item_sale' && lg.target === 'paddle_blue' && lg.before.on_sale === true && lg.after.on_sale === false && lg.reason === '점검 중지', '98: 변경 기록이 이상해요 ' + JSON.stringify(lg));
+    must(json(`public.pingpong_admin_item_sale(${at}, 'paddle_blue', true, '점검 되돌림')`).status === 'ok' && !json(`public.pingpong_shop(${tk})`).off.includes('paddle_blue'), '98: 다시 팔기 실패');
+    json(`public.pingpong_admin_logout(${at})`);
+  }
   // 95 🛠️ 관리자 사람 관리 + 🚩 신고 (A-05·E-08·E-14): 신고 규칙 · 코인 · 정지(로그인 banned, 토큰 막힘) · 임시 PIN · 지우기 · 신고 처리 · 기록
   {
     psql(DB, `select public.pingpong__admin_set('점검관리2', 'check-admin-pass-5678');`);

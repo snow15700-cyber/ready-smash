@@ -6,6 +6,7 @@ import { isBadNick } from './nickRules.js';
 import { koreaDay } from './missions.js';
 import { nowMs } from './breaks.js';
 import { period, periodKey, setNewsWx, setSold } from './games/fishing/market.js';
+import { setSaleOff } from './items.js';
 
 let localSrvLoad = null;
 const getLocalServer = () => (localSrvLoad ||= import('./localServer.js').then((m) => m.localServer).catch((e) => { localSrvLoad = null; throw e; }));
@@ -289,6 +290,7 @@ function takeShop(r) {
   if (r.status !== 'ok') return r;
   account.player = { ...EMPTY_STATS, ...r.player };
   account.shop = { owned: new Set(r.owned || []), pity: r.pity || { char: 0, arena: 0 }, free: r.free ?? 0 };
+  setSaleOff(r.off); // 🏷️ 관리자 판매 중지 목록 (98)
   return r;
 }
 // 상점 정보 불러오기

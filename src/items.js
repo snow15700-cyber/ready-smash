@@ -30,9 +30,12 @@ export const PITY = 40; // 기본 천장 (통별 천장은 poolPity 사용: xmas
 export const poolPity = (pool) => POOLS[pool]?.pity || PITY;
 // 뽑기 통은 '일반' 아이템이 들어 있어야 열린다 (고급만 있으면 늘 고급이 나와서, 사용자 확정 2026-11-17).
 // 서버도 같은 규칙(supabase/16_gacha_open.sql). 아이템 목록은 닫혀 있어도 보여 준다
-export const poolOpen = (pool) => ITEMS.some((i) => i.pool === pool && i.grade === 'common' && i.sale !== false);
-// 뽑기·직접 구매에 들어 있는 것 (sale: false = 아직 안 팖, 서버 on_sale과 같게)
-export const forSale = (it) => it.grade !== 'default' && it.sale !== false;
+export const poolOpen = (pool) => ITEMS.some((i) => i.pool === pool && i.grade === 'common' && forSale(i));
+// 🏷️ 관리자가 하나씩 판매 중지한 아이템 (서버 상점 정보 'off', supabase/98 — xmas 통은 빼고 옴). 상점을 불러올 때마다 바뀜
+export const SALE_OFF = new Set();
+export const setSaleOff = (ids) => { SALE_OFF.clear(); for (const id of Array.isArray(ids) ? ids : []) SALE_OFF.add(id); };
+// 뽑기·직접 구매에 들어 있는 것 (sale: false = 아직 안 팖, 서버 on_sale과 같게 · 관리자 판매 중지 SALE_OFF도 빠짐)
+export const forSale = (it) => it.grade !== 'default' && it.sale !== false && !SALE_OFF.has(it.id);
 
 // 카테고리. 순서대로 옷장 탭에 나온다. ready=false는 아직 아이템이 없음(곧 열림)
 export const CATS = {

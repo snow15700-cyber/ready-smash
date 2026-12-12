@@ -1,7 +1,7 @@
 // 로컬 가짜 서버: 서버 설정(VITE_SUPABASE_URL)이 없을 때(로컬 테스트·npm run check) src/account.js의 call()이 대신 부른다.
 // 브라우저 localStorage('smash-local-db')에 저장. ⚠️ 서버 SQL(supabase/NN_*.sql) 규칙을 바꾸면 여기도 같은 규칙으로.
 import { store, validPin, AI_HITS_PER_COIN, AI_DAY_MAX, AI_DAY_MAX_BOOST } from './account.js';
-import { BOSS_SETS, ITEMS, ITEM, GRADES, GACHA_PRICE, poolPity, poolOpen, forSale, EMOTE_SLOTS } from './items.js';
+import { BOSS_SETS, ITEMS, ITEM, GRADES, GACHA_PRICE, poolPity, EMOTE_SLOTS } from './items.js';
 import { SEASON_XMAS } from './xmas/flag.js';
 import { ACH, REWARD, GAG_PADDLES } from './achievements.js';
 // 업적과 같이 주는 아이템 (supabase/70 pingpong_ach_items와 같게): 🐋 대어잡이 막 클리어 = 사장님 옷 몸 + 머리
@@ -372,8 +372,12 @@ export function localServer(fn, a) {
   const me = () => { const p = db.players[db.sessions[a.p_token]]; return isBanned(p, now) ? undefined : p; }; // 95: 정지된 사람 토큰 = no_session
   const pj = (p) => ({ id: p.id, nick: p.nick, wins_1v1: p.w1 || 0, losses_1v1: p.l1 || 0, wins_2v2: p.w2 || 0, losses_2v2: p.l2 || 0, best_rally: p.best || 0, coins: p.coins || 0, win_streak: p.streak || 0, pieces: p.pieces || 0, equip: p.equip || {}, title: p.title || null, nemesis: p.achN?.nemesis || null,
     food: (p.foodUntil || 0) > now ? p.food : null, food_left: (p.foodUntil || 0) > now ? Math.ceil((p.foodUntil - now) / 1000) : 0 }); // 49
-  const shopOut = (p, extra = {}) => ({ status: 'ok', player: pj(p), owned: p.owned || [], pity: { char: p.pityChar || 0, arena: p.pityArena || 0, xmas: p.pityXmas || 0 }, free: p.free ?? 50, ...extra }); // free: 무료 뽑기 50회(25)
-  const onSale = (pool, grade) => ITEMS.filter((i) => i.pool === pool && forSale(i) && (!grade || i.grade === grade));
+  const shopOut = (p, extra = {}) => ({ status: 'ok', player: pj(p), owned: p.owned || [], pity: { char: p.pityChar || 0, arena: p.pityArena || 0, xmas: p.pityXmas || 0 }, free: p.free ?? 50, off: db.saleOff.filter((id) => ITEM[id]?.pool !== 'xmas'), ...extra }); // free: 무료 뽑기 50회(25) · off: 판매 중지(98)
+  // 98 🏷️ 관리자 하나씩 판매 중지: db.saleOff = 꺼 둔 아이템 id (로컬엔 관리자 화면이 없어 시험용 local_test_sale로만 바꿈)
+  db.saleOff ||= [];
+  const localSale = (i) => i.grade !== 'default' && i.sale !== false && !db.saleOff.includes(i.id);
+  const onSale = (pool, grade) => ITEMS.filter((i) => i.pool === pool && localSale(i) && (!grade || i.grade === grade));
+  const localPoolOpen = (pool) => ITEMS.some((i) => i.pool === pool && i.grade === 'common' && localSale(i));
   const h2h = (p, opp) => { const h = db.h2h[p.id + '>' + opp] || [0, 0]; return { wins: h[0], losses: h[1] }; };
   if (fn === 'pingpong_goal_status' || fn === 'pingpong_goal_claim') { // 59 🤝 다 같이 목표
     const out = localGoal(fn, a, a.p_token ? me() : null, db, now, pj);
@@ -1015,6 +1019,9 @@ export function localServer(fn, a) {
     const p = me();
     if (p) p.coins = (p.coins || 0) + (a.p_n | 0);
     out = p ? shopOut(p) : { status: 'no_session' };
+  } else if (fn === 'local_test_sale') { // 시험용: 아이템 하나 판매 켜기/끄기 (진짜 서버는 관리자 화면 🏷️ 아이템 탭, 98)
+    db.saleOff = a.p_on ? db.saleOff.filter((x) => x !== a.p_item) : [...new Set([...db.saleOff, a.p_item])];
+    out = { status: 'ok', off: db.saleOff };
   } else if (fn === 'local_test_emotes') { // 시험용: 감정표현 모두 (진짜 서버는 운영자 SQL, 67 맨 아래)
     const p = me();
     if (p) { p.owned ||= []; for (const it of ITEMS) if (it.cat === 'emote' && !p.owned.includes(it.id)) p.owned.push(it.id); }
@@ -1039,7 +1046,7 @@ export function localServer(fn, a) {
     if (!p) out = { status: 'no_session' };
     else if (!cost || !['char', 'arena', 'xmas'].includes(a.p_pool)) out = { status: 'bad' };
     else if (!onSale(a.p_pool).length) out = { status: 'empty' };
-    else if (!poolOpen(a.p_pool)) out = { status: 'closed' }; // 일반 아이템이 들어오기 전엔 잠시 닫힘 (16_gacha_open.sql)
+    else if (!localPoolOpen(a.p_pool)) out = { status: 'closed' }; // 일반 아이템이 들어오기 전엔 잠시 닫힘 (16_gacha_open.sql)
     else if ((p.free ?? 50) < a.p_count && (p.coins || 0) < cost) out = { status: 'no_coins' };
     else {
       // 무료 뽑기(25): 남은 무료 횟수가 뽑을 횟수만큼 있으면 코인 대신
@@ -1074,7 +1081,7 @@ export function localServer(fn, a) {
     if (p && db.shopClosed) { out = { status: 'shop_closed' }; save(); return out; } // 96 🚨 상점 닫기
     const it = ITEM[a.p_item];
     if (!p) out = { status: 'no_session' };
-    else if (!it || it.grade === 'default' || !['coins', 'pieces'].includes(a.p_pay)) out = { status: 'bad' };
+    else if (!it || !localSale(it) || !['coins', 'pieces'].includes(a.p_pay)) out = { status: 'bad' }; // 서버: on_sale인 것만 (98 판매 중지 포함)
     else if ((p.owned ||= []).includes(it.id)) out = { status: 'owned' };
     else {
       const field = a.p_pay, cost = a.p_pay === 'coins' ? GRADES[it.grade].buy : GRADES[it.grade].pieces;

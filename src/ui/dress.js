@@ -2,7 +2,7 @@ import { ic } from '../icons.js';
 import { account, buyItem, equipEmotes, equipItem, gacha, loadShop, myEquip, testCoins, testEmotes, xmasGiftStatus } from '../account.js';
 import { initAudio, playHit, playTable, playUI } from '../audio.js';
 import { ACH } from '../achievements.js';
-import { CATS, EMOTE_SLOTS, GACHA_PRICE, GRADES, ITEM, ITEMS, POOLS, emoteSlots, equipped, forSale, poolOpen, poolPity, swatch } from '../items.js';
+import { CATS, EMOTE_SLOTS, GACHA_PRICE, GRADES, ITEM, ITEMS, POOLS, SALE_OFF, emoteSlots, equipped, forSale, poolOpen, poolPity, swatch } from '../items.js';
 import { SEASON_XMAS } from '../xmas/flag.js';
 import { ONLINE } from '../net.js';
 import { hud } from './hud.js';
@@ -228,6 +228,7 @@ function renderSpot() {
 function buyButtons(it) {
   if (it.grade === 'default') return '';
   if (it.ach) return `<span class="pill ach">🏆 업적 「${ACH[it.ach]?.name || ''}」 보상</span>`; // 뽑기·구매 X — 업적으로만 (대어잡이 사장님 옷)
+  if (SALE_OFF.has(it.id)) return '<span class="pill">판매 중지</span>'; // 🏷️ 관리자가 판매를 멈춤 (98) — 이미 가진 사람은 그대로
   const p = account.player || {};
   const g = GRADES[it.grade];
   const b = (pay, label, cost, has) => {
@@ -435,6 +436,9 @@ async function doBuy(id, pay) {
     runAchCheck(900);
     playUI(ITEM[id].grade === 'common' ? 'card' : ITEM[id].grade);
     setMsg(`🎉 ${esc(ITEM[id].name)}을(를) 얻었어요! ${ITEM[id].cat === 'emote' ? "'칸에 넣기'를 누르면 광장·승리 포즈에 써요" : "'장착하기'를 누르면 바로 써요"}`, true);
+  } else if (r.status === 'bad') { // 창을 연 사이 관리자가 판매를 멈췄을 수 있음 (98) → 상점 정보 다시 받아 '판매 중지' 표시
+    await loadShop();
+    setMsg(SALE_OFF.has(id) ? '지금은 판매가 중지된 아이템이에요' : SHOP_MSG.bad);
   } else setMsg(SHOP_MSG[r.status] || SHOP_MSG.error);
   renderDress();
 }

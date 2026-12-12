@@ -1,5 +1,5 @@
 // 🛠️ 관리자 화면 (admin.html) — HANDOVER A-01·A-07, 서버 = supabase/94_admin_base.sql
-// 탭: 🛠️ 운영(상태판·스위치·변경 기록) · 👥 사람(people.js, SQL 95) · 🚩 신고 · ⚖️ 다툼(disputes.js, SQL 96 보기만) · 📊 통계(stats.js, SQL 97 보기만). 운영 탭 맨 위 🚨 상점 닫기(shop.js)·📢 공지(notice.js). 가벼운 일반 웹 페이지(3D 없음).
+// 탭: 🛠️ 운영(상태판·스위치·변경 기록) · 🏷️ 아이템(items.js, SQL 98 하나씩 판매 중지) · 👥 사람(people.js, SQL 95) · 🚩 신고 · ⚖️ 다툼(disputes.js, SQL 96 보기만) · 📊 통계(stats.js, SQL 97 보기만). 운영 탭 맨 위 🚨 상점 닫기(shop.js)·📢 공지(notice.js). 가벼운 일반 웹 페이지(3D 없음).
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './admin.css';
 import { ONLINE, session, api } from './api.js';
@@ -11,6 +11,7 @@ import { renderDisputes } from './disputes.js';
 import { renderStats } from './stats.js';
 import { shopCardHtml, bindShop, shopLogVal, shopUndoPlan } from './shop.js';
 import { loadNotice, noticeCardHtml, bindNotice, noticeLogVal, noticeUndoPlan } from './notice.js';
+import { renderItems, loadItems, itemLogVal, itemLogName, itemUndoPlan } from './items.js';
 
 const app = document.getElementById('adm-app');
 
@@ -132,8 +133,8 @@ function boardHtml(s, n) {
     <p class="adm-foot adm-dim">바꾼 것은 모두 서버의 변경 기록에 남아요 (누가·언제·전→후·이유). 마지막으로 불러온 때: ${kst(new Date())}</p>`;
 }
 
-// ── 틀: 머리줄 + 탭 (주소 #ops · #people · #reports · #disputes · #stats 로 기억) ──
-const TABS = [['ops', '🛠️ 운영'], ['people', '👥 사람'], ['reports', '🚩 신고'], ['disputes', '⚖️ 다툼'], ['stats', '📊 통계']];
+// ── 틀: 머리줄 + 탭 (주소 #ops · #items · #people · #reports · #disputes · #stats 로 기억) ──
+const TABS = [['ops', '🛠️ 운영'], ['items', '🏷️ 아이템'], ['people', '👥 사람'], ['reports', '🚩 신고'], ['disputes', '⚖️ 다툼'], ['stats', '📊 통계']];
 let tab = 'ops';
 const readTab = () => { const h = location.hash.slice(1).split('/')[0]; tab = TABS.some((t) => t[0] === h) ? h : 'ops'; };
 
@@ -174,6 +175,7 @@ async function showBoard() {
   if (tab === 'reports') return renderReports(box, ctx);
   refreshCount(); // 다른 탭에서도 🚩 옆 안 본 신고 수
   if (tab === 'people') return renderPeople(box, ctx);
+  if (tab === 'items') return renderItems(box, ctx);
   if (tab === 'disputes') return renderDisputes(box, ctx);
   if (tab === 'stats') return renderStats(box, ctx);
   return showOps(box);
@@ -181,7 +183,7 @@ async function showBoard() {
 
 async function showOps(box) {
   if (!box.querySelector('.adm-card')) box.innerHTML = '<p class="adm-loading">불러오는 중…</p>';
-  const [s, n] = await Promise.all([api.state(), loadNotice()]);
+  const [s, n] = await Promise.all([api.state(), loadNotice(), loadItems()]); // loadItems: 🏷️ 기록 되돌리기에 지금 판매 상태가 필요
   if (s.status === 'no_admin') return kick();
   if (tab !== 'ops') return; // 기다리는 동안 탭을 옮겼으면 그리지 않기
   if (s.status !== 'ok') {
@@ -326,7 +328,7 @@ const ACTION_NAME = {
   login: '로그인', login_locked: '로그인 잠김', admin_set: '관리자 만들기·비밀번호', admin_drop: '관리자 지우기',
   xmas_sale: '🛍️ 크리스마스 판매', xmas_config: '⚙️ 설정값', goal_approve: '🤝 주간 목표 허락',
   player_coins: '🪙 코인', player_ban: '⛔ 정지', player_unban: '✅ 정지 풀기', player_pin_reset: '🔑 임시 PIN',
-  player_delete: '🗑️ 계정 지우기', report_done: '🚩 신고 처리함', notice: '📢 공지', shop_closed: '🚨 상점 닫기',
+  player_delete: '🗑️ 계정 지우기', report_done: '🚩 신고 처리함', notice: '📢 공지', shop_closed: '🚨 상점 닫기', item_sale: '🏷️ 아이템 판매',
 };
 const cfgLabel = (k) => CONFIG_ROWS.find((r) => r[0] === k)?.[1] || k;
 
@@ -337,6 +339,7 @@ function logVal(action, v) {
   if (action === 'xmas_config' && 'value' in v) return v.value == null || v.value === '' ? empty : `<code>${esc(v.value)}</code>`;
   if (action === 'goal_approve' && 'approved' in v) return pill(!!v.approved, '허락함', '안 함');
   if (action === 'shop_closed') { const sv = shopLogVal(v); if (sv != null) return sv; }
+  if (action === 'item_sale') { const iv = itemLogVal(v); if (iv != null) return iv; }
   if (action === 'notice') { const nv = noticeLogVal(v); if (nv != null) return nv; }
   if (action === 'report_done' && 'report' in v) return `#${esc(v.report)} ${v.status === 'open' ? '안 봄' : '처리함'}`;
   const pv = playerLogVal(action, v);
@@ -386,6 +389,7 @@ function undoPlan(row) {
   }
   if (row.action === 'notice') return noticeUndoPlan(row);
   if (row.action === 'shop_closed') return shopUndoPlan(row);
+  if (row.action === 'item_sale') return itemUndoPlan(row);
   return playerUndoPlan(row); // 사람 줄(코인·정지·풀기). 로그인·임시 PIN·지우기·신고 처리 등은 null = 버튼 없음
 }
 
@@ -402,7 +406,7 @@ function logHtml(rows) {
     <thead><tr><th>#</th><th>언제</th><th>누가</th><th>무엇을</th><th>전 → 후</th><th>이유</th><th></th></tr></thead>
     <tbody>${rows.map((r) => {
       const plan = undoPlan(r);
-      const what = `${esc(ACTION_NAME[r.action] || r.action)}${r.action === 'xmas_config' ? `<div class="adm-dim">${esc(cfgLabel(r.target))}</div>` : r.target && r.action === 'goal_approve' ? ` <code>${esc(r.target)}</code>` : personLink(r)}`;
+      const what = `${esc(ACTION_NAME[r.action] || r.action)}${r.action === 'xmas_config' ? `<div class="adm-dim">${esc(cfgLabel(r.target))}</div>` : r.target && r.action === 'goal_approve' ? ` <code>${esc(r.target)}</code>` : r.target && r.action === 'item_sale' ? itemLogName(r.target) : personLink(r)}`;
       const diff = r.before == null && r.after == null ? '<span class="adm-dim">—</span>' : `${logVal(r.action, r.before)} → ${logVal(r.action, r.after)}`;
       const btn = !plan ? '' : plan.none ? `<span class="adm-dim" title="${esc(plan.none)}">되돌릴 수 없음</span>`
         : `<button class="adm-btn ghost sm" data-undo="${esc(r.id)}" type="button">↶ 되돌리기</button>`;

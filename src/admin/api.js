@@ -58,6 +58,9 @@ export const api = {
   // ⚖️ 다툼 경기 (SQL 96, 보기만) — 최근 p_days일(1~90), p_limit개(1~200)
   disputes: (days, limit) => call('pingpong_admin_disputes', { p_token: tok(), p_days: days, p_limit: limit }),
   // 🚨 상점 닫기 (SQL 96) — true = 닫기(뽑기·아이템 사기 멈춤)
+  // 🏷️ 아이템 하나씩 판매 중지 (SQL 98) — itemSale 결과 ok | item_locked(크리스마스·업적 보상) | not_found | need_reason
+  items: () => call('pingpong_admin_items', { p_token: tok() }),
+  itemSale: (id, on, reason) => call('pingpong_admin_item_sale', { p_token: tok(), p_item: id, p_on: on, p_reason: reason }),
   adminShop: (closed, reason) => call('pingpong_admin_shop', { p_token: tok(), p_closed: closed, p_reason: reason }),
   adminNotice: (text, level, hours, reason) => call('pingpong_admin_notice', { p_token: tok(), p_text: text, p_level: level, p_hours: hours, p_reason: reason }),
 };
