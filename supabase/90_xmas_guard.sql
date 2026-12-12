@@ -1,5 +1,5 @@
 -- 준비하시고, 스매시! — 90: 🎄 소원 금칙어 + 크리스마스 끝나는 날 (docs/public-launch/HANDOVER.md L-12 일부 · L-13)
--- ⚠️ 현행 아님(P-06): pingpong_xmas_wishes_list → 91번 (고칠 땐 그 번호 파일을)
+-- ⚠️ 현행 아님(P-06): pingpong_xmas_wishes_list → 91번 / pingpong_xmas_wish_save·pingpong_xmas_gift_open → 100번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 79·84 뒤에 실행 (79·84를 다시 실행하면 90도 다시).
 --
 -- ① 소원 금칙어 (L-12 중 '금칙어'만. 신고·숨기기는 D-13 결정 뒤)
