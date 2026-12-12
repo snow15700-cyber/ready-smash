@@ -7,8 +7,9 @@ import * as THREE from 'three';
 import { addBox, std } from './arena-kit.js';
 import { buildCampus } from './campusBuild.js';
 import { fillProps } from './campusModels.js';
-import { ARMS, BF_BOAT, BF_DOCK, SEA_Y, onBfDock, BOARD, CAT_NOOK, DECK, FOUNTAIN, heightAt, KIM_SPOT, LIGHTHOUSES, MARKET, onPier, PARKING, PIER, SHOP_SPOTS, STAIRS, SPAWN, SPOTS, TABLE_SPOTS, toWorld } from './campusLayout.js';
+import { ARMS, BF_BOAT, BF_DOCK, SEA_Y, onBfDock, BOARD, CAT_NOOK, DECK, FOUNTAIN, heightAt, KIM_SPOT, LIGHTHOUSES, MARKET, onPier, PARKING, PIER, PLANTERS, SHOP_SPOTS, STAIRS, SPAWN, SPOTS, TABLE_SPOTS, toWorld } from './campusLayout.js';
 import { DECK_TELE_Z } from './campusProps.js';
+import { ALLEY_LAMPS, REST_PLANTERS, SIGNPOST, STATUE } from './plazaInner.js';
 import { GACHA_OUT, SHOP_D } from './campusShops.js';
 import { SEASON_XMAS } from './xmas/flag.js';
 import { CAMPFIRE_BLOCKS } from './xmas/cozy.js';
@@ -46,8 +47,9 @@ const GACHA = SHOPS.find((s) => s.id === 'shop');
 
 // 걸을 수 있는 곳 (m)
 export const PLAZA = {
-  // 12/1 사용자: 광장 바깥 잔디도 눌러서 걸어감 — 서쪽 축구장·주차 빌딩 둘레 · 북쪽 본관 앞 · 동쪽 풀밭 · 남쪽 절벽 끝 앞까지 (땅 끝 언덕 바위·본관 밑은 안 감)
-  minX: -33, maxX: 31, minZ: -14, maxZ: ARMS[0].z1 - 0.35, // 남·동쪽은 'ㄷ자' 낚시 선착장까지 (14장 1b — 항구·바다·계단 옆·절벽 끝은 아래 blocks로 막음)
+  // 12/1 사용자: 광장 바깥 잔디도 눌러서 걸어감 — 서쪽 축구장·주차 빌딩 둘레 · 북쪽 본관 앞 · 동쪽 풀밭 · 남쪽 절벽 끝 앞까지
+  minX: -35.9, maxX: 31, minZ: -28.6, // 12/12 🚶 둘레길(xmas.md 8단계): 서쪽 땅 끝(주차 빌딩 뒤)·북쪽 본관 밑(기둥은 blocks)까지
+  maxZ: ARMS[0].z1 - 0.35, // 남·동쪽은 'ㄷ자' 낚시 선착장까지 (14장 1b — 항구·바다·계단 옆·절벽 끝은 아래 blocks로 막음)
   floorMin: PIER.y, // 가장 낮은 바닥 (바닥 클릭 계산용)
   heightAt, // 서 있는 바닥 높이 (데크 위 0.25m · 계단 · 낚시 판 −4.35m)
   onPier, // 낚시 판 위인지 (4단계 ②: '🎣 낚시하기' 버튼)
@@ -60,6 +62,7 @@ export const PLAZA = {
   kim: KIM,
   // 가게 말고 걸어서 못 지나가는 곳
   blocks: [
+    flat(-7.6, -0.4, -28.6, -19.4), flat(9.9, 16.1, -24.1, -15.9), flat(-34.1, -29.9, -27.1, -20.9), // 본관 검은 돌 기둥 3개 (둘레길이 본관 밑을 지나감, xmas.md 8단계)
     { x: FOUNTAIN[0], z: FOUNTAIN[1], r: 4.05 }, // 분수 (11/28 새 모습: 바깥 낮은 계단·돌멩이까지)
     ...TABLES.map((t) => flat(t.rect.x0, t.rect.x1, t.rect.z0, t.rect.z1)),
     flat(KIM.rect.x0, KIM.rect.x1, KIM.rect.z0, KIM.rect.z1),
@@ -68,6 +71,11 @@ export const PLAZA = {
     box(SPOTS.board, -1.8, 1.8, -0.35, 0.35),
     box(SPOTS.fishBoard, -1.8, 1.8, -0.35, 0.35), // 낚시 게시판 (서쪽 계단 위 풀밭)
     { x: SPOTS.photo.x, z: SPOTS.photo.z, r: 2.1 },
+    ...PLANTERS.map(([x, z]) => flat(x - 0.85, x + 0.85, z - 0.85, z + 0.85)), // 🧱 네모 화분 4개 (xmas.md 8-4 ⑤)
+    ...REST_PLANTERS.map(([x, z]) => flat(x - 0.85, x + 0.85, z - 0.85, z + 0.85)), // 🧱 쉼터 네모 화분 2개
+    flat(STATUE.x - 2.35, STATUE.x + 2.35, STATUE.z - 1.75, STATUE.z + 1.75), // 🌳 본관 앞 작은 정원 (xmas.md 8-4 ⑤-2)
+    flat(SIGNPOST.x - 0.35, SIGNPOST.x + 0.35, SIGNPOST.z - 0.35, SIGNPOST.z + 0.35), // 🪧 길 안내 표지판 (네모로 막아야 꺾어 돌아감)
+    ...ALLEY_LAMPS.map(([x, z]) => flat(x - 0.25, x + 0.25, z - 0.25, z + 0.25)), // 상점 골목 가로등 2개
     box(SPOTS.truck, -2.55, 2.95, -1.2, 1.55), // 푸드트럭 (11/28 새 모습, 앞으로 나온 계산대까지)
     box(SPOTS.truck, -1.6, 0.6, 2.15, 3.05), // 판매창 앞 탁자·의자 (10장 ②: 트럭과 탁자 사이를 나눠서 판매창 앞(운전석 쪽 끝)에 설 수 있게)
     box(SPOTS.vending, -0.65, 1.8, -0.5, 0.7), // 자판기 1대 + 분리수거함 2개 (11/28)

@@ -57,6 +57,7 @@ export function stopGame(keepCrowd = false) {
   $('hint').textContent = '';
   $('stats').textContent = '';
   $('scoreboard').textContent = '';
+  delete $('scoreboard').dataset.key;
   $('result').classList.add('hidden');
   resetScore();
 }

@@ -665,7 +665,7 @@ $('pz-phrases').addEventListener('click', (e) => {
 });
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('.pz-chat')) closePhrases(); });
 
-$('pz-help').textContent = IS_MOBILE ? '탭: 걷기 · 끌기: 돌려 보기 · 두 손가락: 가까이/멀리' : '바닥 클릭: 걷기 · 탁구대 자리 클릭: 서기 · 오른쪽 버튼 끌기: 돌려 보기 · 휠: 가까이/멀리';
+$('pz-help').textContent = IS_MOBILE ? '탭: 걷기 · 끌기: 돌려 보기 · 두 손가락: 가까이/멀리' : '바닥 클릭: 걷기 · 탁구대 자리 클릭: 서기 · 끌기: 돌려 보기 · 휠: 가까이/멀리';
 
 // 👥 경기 중인 탁구 선수 (plaza/basics.md 5장): 'go'부터 광장 채널 밖이라, 방장이 로비 채널에 올린 선수 명단으로 센다.
 // 김제빵·나·광장 명단에 이미 있는 사람은 빼고, 한 사람은 한 번만. { id, nick, t(탁구대 번호|null), vs(상대 이름들) }

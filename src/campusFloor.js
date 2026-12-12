@@ -116,6 +116,7 @@ function materials() {
   return mats;
 }
 
+export const pathMat = () => materials().path; // 둘레길(campusTrail.js)도 같은 막돌
 // 광장 바닥 판 (가운데 cx, cz · 크기 w×d)
 export function floorMesh(w, d, cx, cz) {
   const geo = new THREE.PlaneGeometry(w, d);

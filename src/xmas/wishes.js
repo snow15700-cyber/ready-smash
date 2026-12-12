@@ -1,6 +1,7 @@
 // 🎄 광장 중앙 크리스마스 트리 — 소원 달기 · 보기 · 공감 (docs/dev/xmas.md 2단계)
 // SEASON_XMAS=false면 아무것도 등록하지 않고 DOM·네트워크 부하 0.
 import { SEASON_XMAS } from './flag.js';
+import { XMAS_GIFTS, giftName, giftKind } from './rewards.js';
 import { isCarolOn, toggleCarol } from './carol.js';
 import { account, xmasWishLike, xmasWishReport, xmasWishSave, xmasWishesList } from '../account.js';
 import { playUI } from '../audio.js';
@@ -9,6 +10,7 @@ import { watchIcons } from '../emojiIcons.js';
 import { hud } from '../ui/hud.js';
 import { registerAddon, plazaApi } from '../ui/plazaAddons.js';
 import { logNews } from '../ui/plazaLog.js';
+import { renderMe } from '../ui/login.js';
 import { IS_MOBILE, esc, world } from '../ui/state.js';
 
 const ORNAMENTS = [
@@ -235,7 +237,7 @@ function render() {
           <button type="submit" class="xw-primary xw-submit"${saving ? ' disabled' : ''}>
             ${saving ? '다는 중…' : (mine ? '소원 수정하기' : '트리에 소원 달기')}
           </button>
-          <div class="xw-note">✨ 1인 1개의 소원을 달 수 있고, 언제든 다시 수정할 수 있어요.</div>
+          <div class="xw-note">✨ 1인 1개의 소원을 달 수 있고, 언제든 다시 수정할 수 있어요.${mine ? '' : `<br>🎁 첫 소원을 달면 <b>${giftName(XMAS_GIFTS.wish)}</b>(${giftKind(XMAS_GIFTS.wish)})을 선물로 드려요!`}</div>
         </form>`;
     }
   }
@@ -394,6 +396,14 @@ async function onSubmit(e) {
       syncTree(r.wish.id);
       playUI(r.is_new ? 'legend' : 'click');
       hud.toast(wasHidden ? '🎄 고쳤어요. 신고로 숨겨진 소원이라 아직 다른 사람에겐 안 보여요' : r.is_new ? '🎄 트리에 내 소원 오너먼트를 달았어요!' : '🎄 내 소원을 수정했어요!', 2600);
+      // 100: 첫 소원 선물 (이미 가졌으면 대신 코인)
+      if (r.reward) {
+        const nm = giftName(r.reward);
+        setTimeout(() => hud.toast(r.reward_owned
+          ? `🎁 ${nm}은 이미 가지고 있어서 대신 ${(r.reward_coins || 0).toLocaleString()}코인을 드렸어요!`
+          : `🎁 소원 선물로 ${nm}을 받았어요! 꾸미기 → ${giftKind(r.reward)}에서 바꿀 수 있어요`, 4200), 2700);
+        if (r.reward_owned) renderMe();
+      }
       if (r.is_new) {
         logNews(`🎄 ${r.wish.nick}님이 트리에 소원을 달았어요!`);
         plazaApi.send?.({ k: 'xwish', nick: r.wish.nick, orn: r.wish.ornament, id: r.wish.id, isNew: true });

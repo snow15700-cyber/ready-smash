@@ -1,6 +1,7 @@
 // 게임 시작점: 화면별 파일(src/ui/)을 모두 불러오고, 매 프레임 루프를 돌린다.
 // 화면별 파일은 불러오는 순간 자기 버튼을 연결하므로, 다른 곳에서 안 쓰는 파일도 여기서 꼭 불러야 한다.
 // 글꼴 Pretendard(화면 글자용, 쓰는 글자 묶음만 받음). 로고는 Jua 그대로
+import { Vector3 } from 'three';
 import { crashDebug } from './ui/crash.js'; // 🛟 그래픽 실패·오류 안내 (HANDOVER L-15) — 맨 처음에 불러야 다른 파일 오류도 잡음
 import { offlineDebug } from './ui/offline.js'; // 📡 인터넷 끊김 안내 (HANDOVER P-08)
 import { noticeDebug } from './ui/notice.js'; // 📢 관리자 공지 띠 (HANDOVER A-06, SQL 96)
@@ -10,7 +11,7 @@ import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 { const u = parseFloat(new URLSearchParams(location.search).get('ui')); if (u > 0.3 && u <= 1.5) document.documentElement.style.setProperty('--ui-scale', u); } // 🔍 ?ui=1 예전 크기 비교 (styles/uiScale.css)
 if (SEASON_XMAS) document.documentElement.classList.add('xmas-theme'); // 🎄 연말 겨울 유리 테마 (docs/dev/xmas.md)
 import './ui/login.js';
-import './ui/dress.js';
+import { dressHooks } from './ui/dress.js';
 import './ui/titles.js';
 import './ui/lobbyList.js';
 import './ui/breakPill.js';
@@ -25,7 +26,7 @@ import { initAudio, playUI, setEcho, setListener, setQuiet } from './audio.js';
 import { applyLook, arenaOf, ballOf, tableOf } from './items.js';
 import { createLobbyDemo } from './lobbyDemo.js';
 import { IS_TEST, ONLINE } from './net.js';
-import { CHAR_Z } from './scene.js';
+import { CHAR_Z, SHADOW_MODE } from './scene.js';
 import { aiCoins, clearAiCoins } from './ui/ai.js';
 import { crowd } from './ui/cheer.js';
 import { hud } from './ui/hud.js';
@@ -44,6 +45,7 @@ import { townDebug } from './games/props/clockBakery.js'; // 🕰️ 시계탑 �
 import { sightsDebug } from './games/props/sights.js'; // ⛲ 분수 동전 · 🔭 망원경 (plaza.md 10장 ④)
 import { installDebug } from './ui/install.js'; // 📲 앱 설치 단추·말풍선 (plaza.md 10-3 ③)
 import { fullscreenDebug } from './ui/fullscreen.js'; // ⛶ 전체화면 단추·안내 (plaza.md 10-3)
+import './ui/settings.js'; // ⚙️ 설정: 화면 돌리기 좌우·상하 반전 (plaza/basics.md 1장)
 import { newArrowsDebug } from './ui/plazaNew.js'; // ✨ 새 게임 빛나는 화살표 (plaza.md 10-2장)
 import { rmDebug } from './ui/randomMatch.js'; // 🔀 랜덤 매칭 (modes.md 6장)
 import { qmDebug } from './ui/quickMatch.js'; // ⚡ 빠른 매치 1단계 시안 (modes.md 6-0, ?qm=A|B|C)
@@ -63,6 +65,7 @@ import { xmasCarolDebug } from './xmas/carol.js'; // 🎵 트리 주변 캐럴 �
 import { aiWaveCam, bubbleArena, bubbleLook, bubbleSeated, warmWave } from './ui/plazaBubble.js';
 
 const lobbyDemo = createLobbyDemo();
+dressHooks.smashDemo = (look) => lobbyDemo.smash(look); // 💥 꾸미기 🏓 스매시 연출 보여 주기 (shop.md 8장 ②)
 const LOBBY_QUIET = 0.4; // 로비 배경 랠리 소리 크기 (경기 중 소리를 1로 볼 때)
 // 브라우저는 사람이 한 번 누르기 전에는 소리를 못 낸다: 첫 클릭·키 입력에 소리를 켠다
 const unlockAudio = () => { initAudio(); removeEventListener('pointerdown', unlockAudio); removeEventListener('keydown', unlockAudio); };
@@ -105,7 +108,10 @@ window.addEventListener('keydown', (e) => {
 const PV = { x: 0.75, y: 1.45, back: 2.7, lookY: 0.85, follow: 2.5 };
 // 얼굴 고르기: 카메라가 캐릭터 둘레를 돌아 앞으로 가서 얼굴을 가까이 비춘다 (사용자 확정)
 const PV_FRONT = { y: 1.32, dist: 1.85, lookY: 0.98, x: 0.5, turn: 0.9 };
-const camBlend = { f: 0, x: 0, last: 0 }; // f: 0 = 등 뒤, 1 = 앞(얼굴)
+const camBlend = { f: 0, x: 0, last: 0, fov: 0 }; // f: 0 = 등 뒤, 1 = 앞(얼굴) · fov = 스매시 당김 전 화각
+// 💥 꾸미기 스매시 보여 주기: 화각을 몇 도 좁힐지, 공 쪽을 얼마나 볼지 (world.smashZoom 0~1, lobbyDemo.js)
+const PV_SMASH = { fov: 12, look: 0.5 };
+const smashLookAt = new Vector3();
 
 function dressCam(now) {
   setQuiet(LOBBY_QUIET);
@@ -126,7 +132,12 @@ function dressCam(now) {
   const rx = Math.cos(th), rz = -Math.sin(th); // 카메라 오른쪽 방향
   const cx = camBlend.x + rx * side, cz = CHAR_Z + rz * side; // 보는 점 (캐릭터에서 화면 오른쪽으로 비킴)
   world.camera.position.set(cx + Math.sin(th) * R, PV.y + (PV_FRONT.y - PV.y) * fk, cz + Math.cos(th) * R);
-  world.camera.lookAt(cx, PV.lookY + (PV_FRONT.lookY - PV.lookY) * fk, cz);
+  const z = world.smashZoom || 0, cam = world.camera;
+  smashLookAt.set(cx, PV.lookY + (PV_FRONT.lookY - PV.lookY) * fk, cz);
+  if (z > 0.001) smashLookAt.lerp(world.ball.position, PV_SMASH.look * z);
+  cam.lookAt(smashLookAt);
+  if (z <= 0.001 && camBlend.fov) { cam.fov = camBlend.fov; camBlend.fov = 0; cam.updateProjectionMatrix(); }
+  else if (z > 0.001) { camBlend.fov ||= cam.fov; cam.fov = camBlend.fov - PV_SMASH.fov * z; cam.updateProjectionMatrix(); }
   world.ring.visible = false;
   world.aim.visible = false;
   applyLook(me, preview ? preview.look : myEquip());
@@ -164,6 +175,10 @@ function loop() {
   // 점검용(scripts/check.cjs): 쉬고 있는 탭은 그리기를 멈춤 — 헤드리스 브라우저는 그래픽 카드 없이 그려서 여러 탭이 동시에 광장을 그리면 다른 탭이 멈춘다. 일반 사용자는 안 씀
   if (window.__smashPause) { requestAnimationFrame(loop); return; }
   const now = performance.now() / 1000;
+  if (game || $('dress').classList.contains('hidden')) { // 💥 꾸미기를 떠나면 스매시 보여 주기 정리 (당긴 화각도 원래대로)
+    lobbyDemo.stopSmash(world);
+    if (camBlend.fov) { world.camera.fov = camBlend.fov; camBlend.fov = 0; world.camera.updateProjectionMatrix(); }
+  }
   // 내 스윙 판단을 먼저 끝내고 나서 경기 판정 (느린 PC에서도 늦게 친 공이 버려지지 않게)
   if (game) game.decideHit(now + game.offset);
   if (match) match.update(now);
@@ -248,6 +263,7 @@ function glassGuard(now) {
   }
 }
 
+const SHADOW_LABEL = { soft: '부드럽게(지금)', hard: '딱딱하게', off: '끔' }[SHADOW_MODE]; // ?shadow=0|hard 비교 (scene.js)
 // 프레임 측정 (최적화 ④): 주소에 ?fps=1을 붙이면 왼쪽 아래에 초당 프레임·가장 느린 프레임·그리기 호출 수가 뜬다
 // 0.5초마다 갱신. 느린 PC에서 어떤 배경·화면이 무거운지 직접 확인하는 용도 (일반 사용자에게는 안 보임)
 const perf = new URLSearchParams(location.search).has('fps') ? (() => {
@@ -262,7 +278,7 @@ const perf = new URLSearchParams(location.search).has('fps') ? (() => {
       if (!t0) t0 = now;
       if (now - t0 < 0.5) return;
       const fps = n / (now - t0), info = world.renderer.info.render, b = world.arena?.bake;
-      el.textContent = `${fps.toFixed(0)} fps  (가장 느린 프레임 ${(worst * 1000).toFixed(0)}ms)\n그리기 ${info.calls}회 · 삼각형 ${(info.triangles / 1000).toFixed(0)}k\n배경 ${world.arenaId}` + (b ? ` · 합침 ${b.removed}→${b.added} (${b.ms}ms)` : '');
+      el.textContent = `${fps.toFixed(0)} fps  (가장 느린 프레임 ${(worst * 1000).toFixed(0)}ms)\n그리기 ${info.calls}회 · 삼각형 ${(info.triangles / 1000).toFixed(0)}k\n배경 ${world.arenaId} · 그림자 ${SHADOW_LABEL}` + (b ? ` · 합침 ${b.removed}→${b.added} (${b.ms}ms)` : '');
       t0 = now; n = 0; worst = 0;
     },
   };
