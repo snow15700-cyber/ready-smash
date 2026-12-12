@@ -95,10 +95,11 @@ export function buildPlazaInner() {
 }
 
 // ─────────────────────────────────────────────────────────────
-// 🧱 2차 시안 (xmas.md 8-4 ⑤ 다음): 본관 앞 조형물 + 소품 — 고르기 전엔 ?inner2=a|b 일 때만 (campusBuild.js)
-//   본관 앞 빈 곳(명예의 전당 ↔ 시계탑 사이): A 🏓 큰 탁구채·공 조형물 · B 🌳 작은 정원(돌 화단 + 나무 3그루, 가장자리에 걸터앉는 느낌)
-//   같이(A·B 같음): 분수 옆 🪧 길 안내 표지판(상점 골목·쉼터·경기장/낚시터·명예의 전당) · 상점 골목 가로등 2개 · 쉼터 네모 화분 2개
-export const INNER2 = new URLSearchParams(location.search).get('inner2'); // 'a' | 'b' | null
+// 🧱 2차 (xmas.md 8-4 ⑤-2) — 영구, 12/12 사용자 확정: 본관 앞 = B 🌳 작은 정원 (A 🏓 탁구채 조형물은 ?inner2=a 로 비교만)
+//   본관 앞 빈 곳(명예의 전당 ↔ 시계탑 사이): 돌 화단 + 나무 3그루 + 꽃
+//   같이: 분수 옆 🪧 길 안내 표지판(상점 골목·쉼터·경기장/낚시·명예의 전당) · 상점 골목 가로등 2개 · 쉼터 네모 화분 2개
+//   걷기 막기: arena-plaza.js blocks (STATUE·SIGNPOST·ALLEY_LAMPS·REST_PLANTERS)
+const INNER2 = new URLSearchParams(location.search).get('inner2');
 export const STATUE = { x: 7, z: -6.5 };
 export const SIGNPOST = { x: -4, z: 6.5 };
 export const ALLEY_LAMPS = [[-16.0, -3.0, 0], [-10.3, -1.5, Math.PI]];
@@ -166,7 +167,7 @@ function signpost() {
 }
 export function buildPlazaExtras(lamp) {
   const root = new THREE.Group(); root.name = 'plaza-extras';
-  root.add(INNER2 === 'b' ? garden() : paddleStatue(), signpost());
+  root.add(INNER2 === 'a' ? paddleStatue() : garden(), signpost());
   for (const [x, z, ry] of ALLEY_LAMPS) { const l = lamp(); l.position.set(x, 0, z); l.rotation.y = ry; root.add(l); }
   // 쉼터 네모 화분 (1차 A안 화분과 같은 모양)
   planters('a', root, REST_PLANTERS);

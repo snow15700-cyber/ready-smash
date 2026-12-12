@@ -17,7 +17,7 @@ import { buildXmasTree } from './xmas/tree.js';
 import { buildXmasCozy } from './xmas/cozy.js';
 import { buildTrailDeco } from './xmas/trailDeco.js';
 import { buildPhotoSpots } from './xmas/photoSpots.js';
-import { buildPlazaExtras, buildPlazaInner, INNER2 } from './plazaInner.js';
+import { buildPlazaExtras, buildPlazaInner } from './plazaInner.js';
 
 const FONT = (px) => `bold ${px}px Jua, sans-serif`;
 let rnd = seeded(2511);
@@ -124,7 +124,7 @@ export function buildCampus({ game = false } = {}) {
     root.add(pathMesh([x0, z0, x1, z1], 0.012));
   }
   root.add(buildPlazaInner()); // 🧱 광장 안쪽 다듬기: 탁구대 코트 선 바닥·연석·네모 화분 (xmas.md 8-4 ⑤, 12/12 확정 A·A)
-  if (INNER2) root.add(buildPlazaExtras(lamp)); // 🧱 2차 시안: 본관 앞 조형물·안내판·골목 가로등 — 고르기 전엔 ?inner2=a|b 일 때만
+  root.add(buildPlazaExtras(lamp)); // 🧱 본관 앞 작은 정원·안내 표지판·골목 가로등·쉼터 화분 (xmas.md 8-4 ⑤-2, 12/12 확정 B)
   // 🚶 광장 바깥 둘레길 (docs/dev/xmas.md 8단계) + 길가 벤치 3개 (앉기: plazaProps.js SEATS 끝)
   root.add(trailMesh());
   for (const B of TRAIL_BENCHES) { const b = bench(); b.position.set(B.x, 0, B.z); b.rotation.y = B.yaw; root.add(b); }
