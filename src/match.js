@@ -1,6 +1,6 @@
 // 경기 진행 (방장 PC 또는 혼자 모드에서만 실행되는 '기준' 로직)
 // 모든 결과는 emit(event)으로 알리고, 화면 쪽은 이벤트만 보고 그린다.
-import { simulate, findIdealHit, tossSegs, planShot, planServe, planSmash, judge, ballPos, rng, WIN, WIN_LATE, winFor, rallyTier, HOLD } from './physics.js';
+import { simulate, findIdealHit, tossSegs, planShot, planServe, planSmash, planOut, judge, ballPos, rng, WIN, WIN_LATE, winFor, rallyTier, HOLD } from './physics.js';
 
 export const WIN_SCORE = 5;
 // 랠리 3회마다 공 속도 4%씩 증가 (최대 10단계 = 40%)
@@ -80,13 +80,15 @@ export function computeShot({ mode, seed, shotIdx, rally, segs, serve, side, t, 
   const sm = kind === 'smash' ? smashTiming(s, fx) : null;
   const sp = serve ? planServe(from, side, grade, dir, s) : null; // 서브: 내 쪽에 한 번 튀고 넘어감
   const ps = sm ? planSmash(from, side, dir, s, sm.fly) : null; // 스매시: 속도 + 회전(중력 sg)
-  const v = sp ? sp.v : ps ? ps.v : planShot(from, side, kind === 'out' ? 'out' : grade, dir, s, false, speed);
+  // 스매시를 어설프게 받음: 일찍 쳤거나 블록이면 네트, 늦게 쳤으면 길게·하늘로 (physics.js planOut)
+  const po = kind === 'out' ? planOut(from, side, dir, s, grade === 'block' || dt < 0) : null;
+  const v = sp ? sp.v : ps ? ps.v : po ? po.v : planShot(from, side, grade, dir, s, false, speed);
   const sg = ps ? ps.g : null;
   const sv = sp ? sp.sv : null;
   // 스매시: 멈춤 시간 동안 라켓 앞에 머문다. 인터넷 지연 때문에 늘어난 hold(LATE_OK·RECV_LAG_MAX)는 멈춤 안에 흡수
   const t0 = t + (sm ? Math.max(hold, sm.pause) : hold);
   const out = simulate(from, v, t0, 'hit', { side, grade, smash: kind === 'smash', serve: sv, ...(sg ? { g: sg } : null) });
-  return { from, v, sv, sg, fx, t0, segs: out, speedLv, shotIdx, kind, next: findIdealHit(out, 1 - side) };
+  return { from, v, sv, sg, fx, t0, segs: out, speedLv, shotIdx, kind, outType: po ? po.type : undefined, next: findIdealHit(out, 1 - side) };
 }
 
 // AI(탁구왕 김제빵): 연습 상대라서 절대 실수하지 않는다 (헛스윙·아웃 없음, 스매시도 다 받아냄)
@@ -227,7 +229,11 @@ export class Match {
     // AI 차례면 이번 공을 어떻게 칠지 미리 정해 둔다
     if (this.expect && ((this.mode === 'ai' && this.expect.side === 1) || this.isBot(this.expect.side, this.expect.slot))) this.expect.ai = aiPlan(this.incoming);
     this.emit({ type: 'shot', side, slot, turn: this.turn, t, t0: shot.t0, p: shot.from, v: shot.v, sv: shot.sv, sg: shot.sg, fx: shot.kind === 'smash' ? shot.fx : undefined, grade, rally: this.rally, speedLv: shot.speedLv, idx: shot.shotIdx, kind: shot.kind });
-    if (!shot.next) this.pointTo(1 - side, shot.t0 + 0.8, 'fault');
+    if (!shot.next) {
+      // 스매시 실패가 하늘로 솟으면 떨어질 때까지 기다렸다 점수 (처음 닿는 때 + 0.15초)
+      const land = shot.kind === 'out' ? shot.segs.find((g, i) => i > 0 && g.ev !== 'net') : null;
+      this.pointTo(1 - side, Math.max(shot.t0 + 0.8, land ? land.t0 + 0.15 : 0), 'fault');
+    }
   }
 
   pointTo(winner, at, reason) {
