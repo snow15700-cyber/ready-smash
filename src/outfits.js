@@ -1291,12 +1291,12 @@ function chick(root, char, headless) {
 BUILD.chick = (root, char) => chick(root, char, true);
 const HIDE_HEAD = new Set(['chick', 'xmas_ginger', 'xmas_snowman', 'xmas_tree']);
 // 팔·날개·발바닥이 이미 있는 옷: 떠 있는 손을 숨김 (사용자 확정 12/1, hands.md)
-const OWN_ARMS = new Set(['bear', 'gummy', 'chick', 'penguin', 'xmas_tree']); // 인간 트리: 12/12 사용자 '팔 없애기'
+const OWN_ARMS = new Set(['bear', 'gummy', 'chick', 'penguin', 'xmas_tree', 'xmas_ginger']); // 인간 트리: 12/12 사용자 '팔 없애기'
 // 머리 아이템 자리 (흰 머리 대신 다른 머리가 있는 옷): 머리 중심 y·크기 s(가로)·sy(세로) (사용자 확정: 병아리 위에 그대로 얹기)
 const SNOW_K = 0.85; // ⛄ 눈사람 크기 (12/12 사용자: 작게)
 const HAT_AT = {
   chick: { y: 0.94, s: 1.45, sy: 1.05 },
-  xmas_ginger: { y: 1.17, s: 1.03 },
+  xmas_ginger: { y: 1.09, s: 1.2, sy: 1.0 }, // 납작한 쿠키 머리 (중심 1.04 · 반지름 0.2)
   xmas_snowman: { y: 1.0 * SNOW_K, s: SNOW_K }, // 눈사람 머리 중심 1.0 × 85%
   xmas_tree: { y: 1.24, s: 0.92 },
 };
@@ -2279,40 +2279,77 @@ BUILD.xmas_santa = (root) => {
   mesh(new THREE.BoxGeometry(0.036, 0.012, 0.024), goldM, -0.015, 0, -0.004, buck);
 };
 
-// 03-04 진저브레드 쿠키맨 (고급, HIDE_HEAD): 쿠키 몸+머리 + 흰 아이싱 얼굴·물결 + 초록·빨강 단추
-BUILD.xmas_ginger = (root) => {
-  skin(root, (g) => {
-    band(g, BY0, BY1, '#bc763a');
-    // 목·밑단 물결 흰 아이싱
-    const wave = (y) => {
-      g.strokeStyle = '#f8f6f2'; g.lineWidth = 14; g.lineCap = 'round'; g.beginPath();
-      for (let x = 0; x <= TW; x += 8) {
-        const yy = py(y) + Math.sin((x / TW) * Math.PI * 24) * 14;
-        if (x === 0) g.moveTo(x, yy); else g.lineTo(x, yy);
-      }
-      g.stroke();
-    };
-    wave(0.84); wave(0.24);
+// 03-04 진저브레드 쿠키맨 (고급, HIDE_HEAD + 떠 있는 손 숨김): 12/12 사용자 A안 — 사람 모양 틀로 찍은 납작한 쿠키 한 장
+// 참고 사진 docs/dev/ref/xmas_ginger_cookie.webp: 동글 머리·짧고 둥근 팔다리·두툼한 판(옆면 진한 갈색)
+// 흰 아이싱 = 점 눈 2 · 웃는 입 · 팔·다리 끝 지그재그(앞뒤) · 흰 단추 3 + 빨간 나비넥타이. 칠 때·'짠!' = 통통 튀며 살짝 흔들
+BUILD.xmas_ginger = (root, char) => {
+  const T = 0.11, BV = 0.026, ZF = -(T / 2 + BV); // 판 두께 · 둥근 모서리 · 앞면 z
+  // 오른쪽 반 윤곽 (위 가운데 → 머리 → 목 → 팔 → 겨드랑이 → 허리 → 다리 → 가랑이), 왼쪽은 거울
+  const half = [[0, 1.25], [0.12, 1.22], [0.19, 1.14], [0.205, 1.04], [0.18, 0.94], [0.125, 0.875], [0.16, 0.83], [0.27, 0.81], [0.37, 0.785],
+    [0.43, 0.75], [0.452, 0.69], [0.43, 0.635], [0.36, 0.61], [0.27, 0.585], [0.225, 0.52], [0.21, 0.43], [0.235, 0.33], [0.29, 0.23], [0.355, 0.14],
+    [0.395, 0.07], [0.375, 0.015], [0.3, 0.0], [0.225, 0.035], [0.16, 0.115], [0.095, 0.21], [0.04, 0.265], [0, 0.275]];
+  const loop = [...half, ...half.slice(1, -1).reverse().map(([x, y]) => [-x, y])];
+  const outline = new THREE.CatmullRomCurve3(loop.map(([x, y]) => V(x, y, 0)), true, 'centripetal').getPoints(240);
+  const shp = new THREE.Shape(outline.map((p) => new THREE.Vector2(p.x, p.y)));
+  const geo = new THREE.ExtrudeGeometry(shp, { depth: T, bevelEnabled: true, bevelThickness: BV, bevelSize: BV * 0.8, bevelSegments: 4, curveSegments: 1 });
+  geo.translate(0, 0, -T / 2);
+  geo.computeVertexNormals();
+  // 구운 쿠키 겉면: 잔 점 무늬 (모양 좌표 = UV라 반복)
+  const crumb = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#c8823f'; g.fillRect(0, 0, w, h);
+    const rnd = rng(7);
+    for (let i = 0; i < 900; i++) {
+      g.fillStyle = rnd() < 0.5 ? 'rgba(150,85,35,0.35)' : 'rgba(235,175,110,0.35)';
+      g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 3, 1 + rnd() * 3);
+    }
   });
-  // 쿠키 머리 + 아이싱 웃는 얼굴
-  const headTex = canvasTex(512, 256, (g, w, h) => {
-    g.fillStyle = '#bc763a'; g.fillRect(0, 0, w, h);
-    const cx = w * 0.75, cy = h * 0.52;
-    g.fillStyle = '#ffffff'; g.strokeStyle = '#ffffff'; g.lineCap = 'round';
-    // 두 눈 + 눈썹
-    circle(g, cx - 32, cy - 8, 12, '#ffffff');
-    circle(g, cx + 32, cy - 8, 12, '#ffffff');
-    g.lineWidth = 8;
-    for (const dx of [-32, 32]) { g.beginPath(); g.arc(cx + dx, cy - 22, 16, Math.PI * 1.15, Math.PI * 1.85); g.stroke(); }
-    // 웃는 입
-    g.lineWidth = 10;
-    g.beginPath(); g.arc(cx, cy + 14, 28, 0.15, Math.PI - 0.15); g.stroke();
-  });
-  const head = mesh(new THREE.SphereGeometry(0.165, 20, 14), lam('#ffffff', { map: headTex }), 0, 1.17, 0, root);
-  head.rotation.y = Math.PI;
-  // 초록·빨강 젤리 단추 2개
-  mesh(new THREE.IcosahedronGeometry(0.028, 1), phong('#2ea043', { shininess: 90, flatShading: true }), 0, 0.65, -0.184, root).scale.set(1, 1, 0.6);
-  mesh(new THREE.IcosahedronGeometry(0.028, 1), phong('#e03131', { shininess: 90, flatShading: true }), 0, 0.50, -0.184, root).scale.set(1, 1, 0.6);
+  crumb.wrapS = crumb.wrapT = THREE.RepeatWrapping; crumb.repeat.set(3, 3);
+  const face = lam('#ffffff', { map: crumb }), side = lam('#bf7434', { map: crumb });
+  const shape = new THREE.Group(); // 통통 튈 때 같이 움직이는 쿠키 전체 (발바닥 = 원점)
+  root.add(shape);
+  const cookie = mesh(geo, [face, side], 0, 0, 0, shape);
+  cookie.receiveShadow = true;
+
+  // 아이싱: 반짝이는 흰 줄 (s = -1 앞 / 1 뒤)
+  const ice = phong('#fbfaf6', { shininess: 70, specular: '#ffffff' });
+  const zOf = (s) => s * (-ZF + 0.004);
+  const line = (pts, s, r = 0.013) => {
+    const c = new THREE.CatmullRomCurve3(pts.map(([x, y]) => V(x, y, zOf(s))));
+    mesh(new THREE.TubeGeometry(c, pts.length * 8, r, 6, false), ice, 0, 0, 0, shape);
+    for (const [x, y] of [pts[0], pts[pts.length - 1]]) mesh(new THREE.SphereGeometry(r, 8, 6), ice, x, y, zOf(s), shape); // 둥근 끝
+  };
+  const zig = (x0, y0, x1, y1, n, amp) => { // (x0,y0) → (x1,y1) 지그재그, 옆으로 amp
+    const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy), nx = -dy / L, ny = dx / L, out = [];
+    for (let i = 0; i <= n; i++) { const u = i / n, k = i === 0 || i === n ? 0 : i % 2 ? 1 : -1; out.push([x0 + dx * u + nx * amp * k, y0 + dy * u + ny * amp * k]); }
+    return out;
+  };
+  for (const s of [-1, 1]) for (const m of [-1, 1]) {
+    line(zig(m * 0.35, 0.635, m * 0.37, 0.775, 4, 0.03), s, 0.015); // 팔 끝 세로 지그재그
+    line(zig(m * 0.2, 0.075, m * 0.36, 0.14, 4, 0.028), s, 0.015); // 발 끝 지그재그
+  }
+  // 앞 얼굴: 점 눈 2 + 웃는 입
+  for (const m of [-1, 1]) mesh(new THREE.SphereGeometry(0.026, 12, 8), ice, m * 0.068, 1.1, zOf(-1), shape).scale.set(1, 1.1, 0.55);
+  line([[-0.085, 1.0], [-0.04, 0.965], [0.02, 0.962], [0.085, 0.995]], -1, 0.014);
+  // 흰 단추 3
+  for (const y of [0.66, 0.55, 0.44]) mesh(new THREE.SphereGeometry(0.025, 12, 8), ice, 0, y, zOf(-1), shape).scale.set(1, 1, 0.55);
+  // 빨간 나비넥타이 (말랑한 젤리)
+  const bowM = phong('#e0414f', { shininess: 60 });
+  for (const m of [-1, 1]) {
+    const w = mesh(new THREE.SphereGeometry(0.04, 12, 8), bowM, m * 0.036, 0.775, zOf(-1) - 0.004, shape);
+    w.scale.set(1, 0.68, 0.38);
+  }
+  mesh(new THREE.SphereGeometry(0.02, 10, 8), bowM, 0, 0.775, zOf(-1) - 0.008, shape).scale.set(1, 1.1, 0.6);
+
+  const hit = swingWatch(char), cheer = cheerWatch(char);
+  let hop = 0, hopV = 0, wob = 0;
+  return (t, dt) => {
+    if (hit() || cheer()) { hopV += 2.4; wob = 1; }
+    hopV += (-hop * 120 - hopV * 9) * dt;
+    hop += hopV * dt;
+    wob = Math.max(0, wob - dt * 2);
+    shape.scale.set(1 - hop * 0.1, 1 + hop * 0.16, 1);
+    shape.rotation.z = Math.sin(t * 2.2) * 0.025 + Math.sin(t * 18) * wob * 0.06; // 평소 살랑 + 칠 때 흔들
+  };
 };
 
 // 03-05 눈사람 (고급, HIDE_HEAD): 2단 흰 눈사람 + 줄무늬 목도리 + 석탄 단추 + 미니 검정 모자(hatHide)

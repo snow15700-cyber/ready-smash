@@ -31,7 +31,7 @@
 - 29종: 일반 10(칠하기) · 고급 14(음식·동물로 변신, 소품) · **전설 5**(영웅 망토 · 오리 튜브 · 미러볼 · 기사 갑옷 · 곰 인형탈, 움직이는 효과). `src/outfits.js`(`OUTFITS`·`PAINT`·`BUILD`, `makeOutfit`), `items.js body_<id>`, 기본 `body_none`.
 - `char.setOutfit`(흰 몸통 숨김), 효과는 매 프레임 `tickOutfit`. 반사 그림 `envCube('studio'|'steel'|'disco')`(공용). LatheGeometry 점은 아래→위(겉면이 밖).
 - **병아리**: 사용자 참고 그림대로(만화 음영 `TOON` + 테두리), **흰 머리를 숨기고 병아리 한 마리**(`HIDE_HEAD`), 머리 아이템은 병아리 위에 그대로 얹음(`HAT_AT`·`hatHide`).
-- 시안 `outfits.html?id=cape&yaw=3.6&t=2&op=0.38`.
+- 시안 `outfits.html?id=cape&yaw=3.6&t=2&op=0.38`(`&hat=xmas_santa` = 머리 아이템도 같이).
 - **업적 보상 옷(뽑기·구매 X, 12/5)**: 🐋 대어잡이 사장님 옷 3벌 + 머리 3개(`items.js BOSS_SETS` — `sale: false` + `ach`, `outfits.js`/`hats.js` 맨 아래 `boss_*`). 옷장엔 보이고 사기 단추 대신 '🏆 업적 「…」 보상'. 업적을 깨면 받음(SQL 70 `pingpong_ach_items`, `bigfish.md` 2d).
 
 ## 5. 머리 · 얼굴
