@@ -4,7 +4,7 @@ import { Vector3 } from 'three';
 import { PADDLE_OFFSET, CHAR_Z } from './scene.js';
 import { HAND_R } from './hands.js';
 import { applyLook, smashFx } from './items.js';
-import { computeShot, hitOrder, LET_LATE } from './match.js';
+import { computeShot, hitOrder, LET_LATE, WIN_SCORE } from './match.js';
 import * as A from './audio.js';
 import { smashLookId } from './smashLook.js';
 import { endVictory, startVictory, tickVictory, victoryCam, victoryCamOn, victoryOwns } from './victory.js';
@@ -356,7 +356,7 @@ export class Game {
           if (ev.rally > 1) { a.dtSum += L.dt; a.dtN++; }
         }
       }
-      this.lastShot = { mine, grade: ev.grade, kind: ev.kind, rally: ev.rally };
+      this.lastShot = { mine, side: ev.side, grade: ev.grade, kind: ev.kind, rally: ev.rally };
     } else if (ev.type === 'serveReady') {
       this.lastShot = null; this.missMine = false; a.zigRun = 0; a.dirLast = null;
     } else if (ev.type === 'serveMiss' && mine) {
@@ -531,6 +531,8 @@ export class Game {
         if (this.isMe(ev.side, ev.slot ?? 0)) this.hud.hint('괜찮아요! 다시 토스해 보세요');
         break;
       case 'rallyEnd': {
+        // 🌨️ 배경 득점 연출 (혼자 하기는 점수 대신 랠리 끝): 마지막으로 친 사람이 득점한 것으로
+        if (this.lastShot) this.arenaScore(this.lastShot.side, false);
         const r = this.stats.rally;
         this.onRally?.(r);
         if (r > this.stats.best) {
@@ -546,6 +548,7 @@ export class Game {
         // 전설 탁구대 득점 연출 (보기만): 공이 빠져나간 쪽 끝 = 진 쪽
         this.w.tableScore?.({ x: this.w.ball.position.x, z: sideSign(1 - ev.winner) * HALF_L, smash: this.lastShot?.kind === 'smash' });
         this.w.tableRally = 0;
+        { const [a, b] = ev.score; this.arenaScore(ev.winner, (a >= WIN_SCORE || b >= WIN_SCORE) && Math.abs(a - b) >= 2); }
         // 전설 머리·얼굴 반응: 득점한 쪽 'score', 잃은 쪽 'miss', 그리고 랠리 끝
         for (const sd of [0, 1]) for (const sl of [0, 1]) { const c = this.w.team[sd][sl]; c.react?.(sd === ev.winner ? 'score' : 'miss'); c.react?.('end'); }
         this.score = ev.score;
@@ -753,6 +756,14 @@ export class Game {
     A.playSmashLaunch(from, A.audioNow() + Math.max(0, t0 - now), look); // 출발 순간에 정확히 맞춰 예약
   }
 
+  // 🌨️ 배경 득점 연출 (보기만, 각자 화면에서): 스매시로 득점했는지·이긴 점수인지·이번 경기 첫 스매시 득점인지
+  arenaScore(side, win) {
+    const smash = this.lastShot?.kind === 'smash';
+    const first = smash && !this.arenaSmashN;
+    if (smash) this.arenaSmashN = (this.arenaSmashN || 0) + 1;
+    this.w.arenaFx?.('score', { side, z: sideSign(side), smash, big: smash && (win || first) });
+  }
+
   endSmash() {
     this.smash = null;
     this.smashDark = 0;
@@ -775,6 +786,7 @@ export class Game {
       w.smashZoom = inK;
       this.smashDark = SMASH_FX.dark * inK;
       w.timeScale = 1 - (1 - SMASH_FX.slow) * inK; // 세상이 느려짐 (친 사람 스윙·공은 그대로)
+      w.arenaFx?.('charge', { k: Math.min(1, inK * 0.35 + u * 0.75) }); // 🌨️ 배경: 마을 불이 하나둘 꺼짐
       return;
     }
     if (!s.launched) {
@@ -783,6 +795,7 @@ export class Game {
       w.kick(SMASH_FX.shake);
       w.smashLook.launch(s.from, -sideSign(s.side));
       w.smashLook.fly(s.segs, s.t0);
+      w.arenaFx?.('launch', { side: s.side });
       this.smashFly = { segs: s.segs, look: s.look, bounced: false };
     }
     const k = Math.max(0, 1 - (now - s.t0) / SMASH_FX.back);

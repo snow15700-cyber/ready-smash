@@ -659,6 +659,8 @@ export function createWorld(canvas) {
     tableRally: 0, // 지금 랠리 수 (game.js가 넣음, 오락실 게임기 콤보)
     // 득점: 전설 탁구대 연출 (z = 공이 빠져나간 끝, smash = 스매시로 득점)
     tableScore(info) { table?.userData.score?.(info, fx); },
+    // 배경 연출 신호 (game.js): 'charge' 스매시 멈춤 {k} · 'launch' 출발 · 'score' 득점 {side, z, smash, big} — 눈 오는 밤 등
+    arenaFx(type, info) { arena?.fx?.(type, info); },
     get ballSound() { return ballModel?.userData.sound || null; },
     // 공이 delay초 뒤에 튄다 (game.js·lobbyDemo.js가 소리와 같은 세그먼트로 예약): 공의 튈 때 반응 + 효과
     ballBounce(delay, p, smash, floor) {

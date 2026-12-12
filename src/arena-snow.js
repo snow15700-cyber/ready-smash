@@ -30,6 +30,7 @@ function lumpy(geo, rnd, amt) {
 function makeBulbs() {
   const pos = [], base = [], ph = [], wires = [];
   const api = {
+    count: () => ph.length,
     add(x, y, z, color, phase = Math.random() * 6.28) { pos.push(x, y, z); const c = new THREE.Color(color); base.push(c.r, c.g, c.b); ph.push(phase); },
     // a→b 사이를 처지게 이은 전구 줄
     line(a, b, sag, step, color, wire = true) {
@@ -58,9 +59,10 @@ function makeBulbs() {
       }
       return {
         group: g,
-        tick(t) {
+        // lv(i, z): 이 전구의 밝기 배수 (스매시 득점 연출: 꺼짐·물결·트리 점등). 없으면 1
+        tick(t, lv) {
           for (let i = 0; i < ph.length; i++) {
-            const k = 0.62 + 0.38 * Math.sin(t * 2.1 + ph[i]);
+            const k = (0.62 + 0.38 * Math.sin(t * 2.1 + ph[i])) * (lv ? lv(i, pos[i * 3 + 2]) : 1);
             col[i * 3] = base[i * 3] * k; col[i * 3 + 1] = base[i * 3 + 1] * k; col[i * 3 + 2] = base[i * 3 + 2] * k;
           }
           geo.attributes.color.needsUpdate = true;
@@ -169,18 +171,28 @@ function lampPost(root, x, z, h = 3.6, light = false) {
   // 장식 받침 (작은 팔 4개)
   for (let i = 0; i < 4; i++) { const arm = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.018, 4, 10, Math.PI), iron); arm.position.set(Math.cos(i * 1.57) * 0.12, h - 0.15, Math.sin(i * 1.57) * 0.12); arm.rotation.y = -i * 1.57; arm.rotation.z = Math.PI / 2; g.add(arm); }
   // 등불: 위가 넓은 유리 상자
-  const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.16, 0.5, 4), std(0xfff0c0, { emissive: 0xffc25a, emissiveIntensity: 1.6 })); glass.rotation.y = Math.PI / 4; glass.position.y = h + 0.3; g.add(glass);
+  const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.16, 0.5, 4), std(0xfff0c0, { emissive: 0xffc25a, emissiveIntensity: 1.6 })); glass.rotation.y = Math.PI / 4; glass.position.y = h + 0.3; glass.userData.noBake = true; g.add(glass);
   const frame = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.17, 0.52, 4, 1, true), new THREE.MeshStandardMaterial({ color: 0x1c2230, wireframe: true })); frame.rotation.y = Math.PI / 4; frame.position.y = h + 0.3; g.add(frame);
   const roof = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.32, 4), iron); roof.rotation.y = Math.PI / 4; roof.position.y = h + 0.71; g.add(roof);
   const sn = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.16, 4), snowM()); sn.rotation.y = Math.PI / 4; sn.position.y = h + 0.8; g.add(sn);
   const fin = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), iron); fin.position.y = h + 0.92; g.add(fin);
-  const gl = glowSprite(0xffcf7a, 2.8, 0.85); gl.position.y = h + 0.3; g.add(gl);
-  if (light) { const pl = new THREE.PointLight(0xffc27a, 10, 13, 1.5); pl.position.y = h + 0.2; g.add(pl); }
+  const gl = glowSprite(0xffcf7a, 2.8, 0.85); gl.material = gl.material.clone(); gl.position.y = h + 0.3; g.add(gl);
+  let pl = null;
+  if (light) { pl = new THREE.PointLight(0xffc27a, 10, 13, 1.5); pl.position.y = h + 0.2; g.add(pl); }
   g.position.set(x, 0, z); root.add(g);
-  return new THREE.Vector3(x, h + 0.3, z);
+  // 스매시 득점 연출이 밝기를 바꿀 수 있게 (level 1 = 평소)
+  return { z, set(level) { glass.material.emissiveIntensity = 1.6 * level; gl.material.opacity = Math.min(1, 0.85 * level); gl.scale.setScalar(2.8 * Math.max(0.3, Math.min(1.6, level))); if (pl) pl.intensity = 10 * level; } };
 }
 
 // ---------- 집 · 가게 ----------
+// 창문 불빛 재질: 길 따라 6m 구간마다 하나 (스매시 득점 때 불이 물결처럼 켜지게). 합치기(bake)가 구간마다 따로 묶도록
+// 밝기를 아주 조금씩 다르게 하고, 합친 뒤 재질이 복사되므로 userData.winBand로 다시 찾는다
+const WIN = [];
+const winMat = (z) => {
+  const b = Math.max(0, Math.min(16, Math.round((z + 48) / 6)));
+  if (!WIN[b]) { WIN[b] = std(0xffd88a, { emissive: 0xffb04a, emissiveIntensity: 1.25 + b * 0.001 }); WIN[b].userData = { winBand: b, base: 1.25 + b * 0.001, z: b * 6 - 48 }; }
+  return WIN[b];
+};
 const stripeTex = (a, b) => canvasTex(128, 64, (g) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? b : a; g.fillRect(i * 16, 0, 16, 64); } g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(0, 54, 128, 10); });
 let AWN = null;
 function wreath(g, x, y, z, s = 1) {
@@ -190,7 +202,7 @@ function wreath(g, x, y, z, s = 1) {
 }
 
 // 상점 거리 집: 앞(+z)이 길 쪽. 1층 큰 진열창 + 줄무늬 차양 + 화환 + 지붕선 전구
-function shopHouse(rnd, bulbs, w, h, d, { awning = true, shop = true } = {}) {
+function shopHouse(rnd, bulbs, w, h, d, { awning = true, shop = true, z = 0 } = {}) {
   const g = new THREE.Group();
   const cols = [0xa8584a, 0x8a5a48, 0xc9a07a, 0x7a8fae, 0x9a6a5a, 0xd6c2a0, 0x6a7a96];
   const wallM = flat(cols[Math.floor(rnd() * cols.length)]);
@@ -208,7 +220,7 @@ function shopHouse(rnd, bulbs, w, h, d, { awning = true, shop = true } = {}) {
   if (w > 5) {
     const dx = (rnd() - 0.5) * w * 0.3;
     addBox(g, 1.1, 1.0, 1.0, wallM, dx, h + 0.6, d / 2 - 0.35);
-    addBox(g, 0.6, 0.6, 0.05, std(0xffd27a, { emissive: 0xffb84a, emissiveIntensity: 1.2 }), dx, h + 0.6, d / 2 + 0.17);
+    addBox(g, 0.6, 0.6, 0.05, winMat(z), dx, h + 0.6, d / 2 + 0.17);
     const dr = new THREE.Mesh(new THREE.ConeGeometry(0.85, 0.6, 4), snowM()); dr.rotation.y = Math.PI / 4; dr.position.set(dx, h + 1.4, d / 2 - 0.35); g.add(dr);
   }
   // 굴뚝
@@ -217,7 +229,7 @@ function shopHouse(rnd, bulbs, w, h, d, { awning = true, shop = true } = {}) {
   addBox(g, 0.68, 0.16, 0.68, snowM(), cx, h + roofH * 0.6 + 0.85, -d * 0.15);
   g.userData.chimney = new THREE.Vector3(cx, h + roofH * 0.6 + 1.0, -d * 0.15);
   // 창문
-  const winM = std(0xffd88a, { emissive: 0xffb04a, emissiveIntensity: 1.25 });
+  const winM = winMat(z);
   const dark = std(0x2a3550, { emissive: 0x1a2440, emissiveIntensity: 0.4 });
   const nW = Math.max(2, Math.floor(w / 1.7)), fz = d / 2 + 0.03;
   for (let fl = 1; fl < Math.floor((h - 0.6) / 2.2) + (shop ? 0 : 1); fl++) {
@@ -304,12 +316,14 @@ function gift(root, rnd, x, z, s, c, rc) {
 // 큰 크리스마스 트리 (색 전구 + 장식 공 + 꼭대기 별 + 선물)
 function bigTree(root, rnd, bulbs, x, z, s) {
   root.add(pineTree(rnd, bulbs, x, z, s, 0));
+  const i0 = bulbs.count();
   // 트리는 초록이 더 보이게: 위에 초록 층을 한 번 더
   const N = Math.round(80 * s);
   for (let i = 0; i < N; i++) {
     const k = i / N, y = (1.0 + k * 4.2) * s, r = pineR(y, s), a = i * 0.62;
     bulbs.add(x + Math.cos(a) * r, y, z + Math.sin(a) * r, MULTI[i % 5], i * 0.9);
   }
+  const i1 = bulbs.count();
   const ornCols = [0xd83a3a, 0xf2c230, 0x3a6fd8, 0xd8d8e8];
   for (let i = 0; i < 18 * s; i++) { const k = rnd(), y = (1.2 + k * 3.6) * s, r = pineR(y, s) - 0.02 * s, a = rnd() * 6.28; const o = new THREE.Mesh(new THREE.SphereGeometry(0.11 * s, 10, 8), std(ornCols[i % 4], { metalness: 0.6, roughness: 0.25 })); o.position.set(x + Math.cos(a) * r, y, z + Math.sin(a) * r); root.add(o); }
   const starS = new THREE.Shape();
@@ -319,7 +333,7 @@ function bigTree(root, rnd, bulbs, x, z, s) {
   const glow = glowSprite(0xffe08a, 2.4 * s, 0.9); glow.position.set(x, 5.8 * s, z); root.add(glow);
   const gc = [[0xd83a3a, 0xf2c230], [0x3a6fd8, 0xffffff], [0x2f9a49, 0xd83a3a], [0xf2c230, 0xd83a3a], [0xf4ece0, 0xc8323a]];
   for (let i = 0; i < 6; i++) { const a = i * 1.05 + 0.3, r = 1.6 * s * 0.75 + rnd() * 0.4; const c = gc[i % 5]; gift(root, rnd, x + Math.cos(a) * r, z + Math.sin(a) * r, 0.35 + rnd() * 0.3, c[0], c[1]); }
-  return { star, glow };
+  return { star, glow, i0, i1, z, top: new THREE.Vector3(x, 5.8 * s, z) };
 }
 
 function snowman(root, x, z, ry) {
@@ -385,31 +399,49 @@ function addSky(root, rnd, P, { stars = 1100, milky = false, moonAt = [60, 120, 
 }
 
 // 오로라: 하늘에 걸린 빛 커튼 (꼭짓점이 천천히 일렁임)
+// pulse(color): 스매시 득점 — 득점 팀 색 커튼이 겹쳐 확 밝아지고 크게 출렁인 뒤 2초 동안 돌아옴
 function aurora(root, rnd) {
-  // 아래는 초록, 위는 보라 + 양 끝은 흐리게 사라짐 (커튼 끝이 칼로 자른 듯 안 보이게)
-  const tex = canvasTex(128, 128, (g) => {
-    const gr = g.createLinearGradient(0, 128, 0, 0);
-    gr.addColorStop(0, 'rgba(80,255,170,0)'); gr.addColorStop(0.12, 'rgba(90,255,180,0.9)'); gr.addColorStop(0.45, 'rgba(70,220,200,0.45)'); gr.addColorStop(0.8, 'rgba(150,90,255,0.25)'); gr.addColorStop(1, 'rgba(150,90,255,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  const fade = (g) => {
     g.globalCompositeOperation = 'destination-in';
     const fx = g.createLinearGradient(0, 0, 128, 0);
     fx.addColorStop(0, 'rgba(0,0,0,0)'); fx.addColorStop(0.3, 'rgba(0,0,0,1)'); fx.addColorStop(0.7, 'rgba(0,0,0,1)'); fx.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = fx; g.fillRect(0, 0, 128, 128);
+  };
+  // 아래는 초록, 위는 보라 + 양 끝은 흐리게 사라짐 (커튼 끝이 칼로 자른 듯 안 보이게)
+  const tex = canvasTex(128, 128, (g) => {
+    const gr = g.createLinearGradient(0, 128, 0, 0);
+    gr.addColorStop(0, 'rgba(80,255,170,0)'); gr.addColorStop(0.12, 'rgba(90,255,180,0.9)'); gr.addColorStop(0.45, 'rgba(70,220,200,0.45)'); gr.addColorStop(0.8, 'rgba(150,90,255,0.25)'); gr.addColorStop(1, 'rgba(150,90,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128); fade(g);
+  });
+  // 득점 색 커튼 (흰색 그림 → 재질 색으로 물듦)
+  const texW = canvasTex(128, 128, (g) => {
+    const gr = g.createLinearGradient(0, 128, 0, 0);
+    gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.15, 'rgba(255,255,255,1)'); gr.addColorStop(0.6, 'rgba(255,255,255,0.4)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128); fade(g);
   });
   const bands = [];
   for (const [cz, cx, len, y0, op] of [[-170, -30, 280, 66, 0.4], [-150, 60, 200, 80, 0.26], [170, 10, 260, 66, 0.38], [150, -60, 180, 80, 0.24]]) {
     const geo = new THREE.PlaneGeometry(len, 60, 60, 1);
     const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
     m.position.set(cx, y0, cz); m.userData.noFocus = true; root.add(m);
-    bands.push({ m, base: Float32Array.from(geo.attributes.position.array), ph: rnd() * 6.28, op });
+    const hi = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: texW, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    hi.position.copy(m.position); hi.userData.noFocus = true; hi.visible = false; root.add(hi);
+    bands.push({ m, hi, base: Float32Array.from(geo.attributes.position.array), ph: rnd() * 6.28, op });
   }
-  return (t, focus = 0) => {
-    for (const b of bands) {
-      const p = b.m.geometry.attributes.position, a = p.array;
-      for (let i = 0; i < p.count; i++) { const x = b.base[i * 3]; a[i * 3 + 2] = Math.sin(x * 0.03 + t * 0.35 + b.ph) * 16 + Math.sin(x * 0.07 - t * 0.5) * 6; }
-      p.needsUpdate = true;
-      b.m.material.opacity = b.op * (0.75 + 0.25 * Math.sin(t * 0.4 + b.ph));
-    }
+  let p0 = -99, lastT = 0;
+  return {
+    tick(t) {
+      lastT = t;
+      const age = t - p0, k = age >= 0 && age < 2.6 ? Math.sin(Math.min(1, age / 0.25) * Math.PI / 2) * Math.exp(-Math.max(0, age - 0.25) / 0.7) : 0;
+      for (const b of bands) {
+        const p = b.m.geometry.attributes.position, a = p.array;
+        for (let i = 0; i < p.count; i++) { const x = b.base[i * 3]; a[i * 3 + 2] = Math.sin(x * 0.03 + t * 0.35 + b.ph) * (16 + 14 * k) + Math.sin(x * 0.07 - t * (0.5 + 2.5 * k)) * (6 + 6 * k); }
+        p.needsUpdate = true;
+        b.m.material.opacity = b.op * (0.75 + 0.25 * Math.sin(t * 0.4 + b.ph)) * (1 + 0.8 * k);
+        b.hi.visible = k > 0.01; b.hi.material.opacity = 0.9 * k;
+      }
+    },
+    pulse(color) { p0 = lastT; for (const b of bands) b.hi.material.color.set(color); },
   };
 }
 
@@ -492,6 +524,208 @@ function roadRibbon(root, cx, w, z0, z1, mat, step = 1) {
 }
 
 // =====================================================================
+// 💥 스매시 득점 연출 (2단계, 12/12 사용자 확정 묶음): 보기만, 각자 화면에서 (새 네트워크 메시지 없음)
+//  준비: 스매시 멈춤 동안 마을 불(가로등·전구·창문·길 반사)이 하나둘 꺼짐
+//  멈춤: 공이 날아가는 동안 꺼진 채로 숨죽임
+//  돌아오기: 스매시로 득점하면 득점한 쪽 끝에서 반대쪽으로 불이 물결처럼 '팍팍' 켜지며 번쩍
+//           + 물결이 큰 트리에 닿으면 전구가 아래에서 위로 빙글 올라가 꼭대기 별 번쩍 + 반짝이 가루
+//           + 오로라가 득점 팀 색으로 밝아지며 출렁 / 이긴 점수·경기 첫 스매시 득점이면 산타 썰매가 하늘을 지나감
+//  스매시를 받아내면(득점 아님) 1.6초 뒤 불이 조용히 다시 켜짐
+// 테스트 버전·개발 중에만: 주소 끝 &snowfx=1 이면 랠리가 끝날 때마다(스매시 아니어도) 득점 연출
+const SNOW_TEST = (() => {
+  try {
+    const env = import.meta.env || {};
+    if (!(env.DEV || (env.VITE_VERCEL_ENV && env.VITE_VERCEL_ENV !== 'production'))) return false;
+    return new URLSearchParams(location.search).get('snowfx') === '1';
+  } catch { return false; }
+})();
+export const SNOW_FX = {
+  out: 0.88, // 멈춤 때 불이 꺼지는 정도 (1 = 완전히 꺼짐)
+  hold: 1.6, // 출발 뒤 득점 소식을 기다리는 시간(초), 지나면 조용히 다시 켜짐
+  back: 0.6, // 조용히 다시 켜지는 시간(초)
+  from: 30, speed: 52, // 물결: 득점한 쪽 끝 30m에서 출발, 초속 52m (탁구대까지 약 0.6초, 반대쪽 끝까지 약 1.15초)
+  flash: 0.8, flashT: 0.28, // 켜지는 순간 번쩍 (평소보다 +80%, 0.28초에 걸쳐 사라짐)
+  treeUp: 0.7, // 트리 전구가 아래에서 꼭대기까지 올라가는 시간(초)
+  teamCol: ['#5ad2ff', '#ff7ad8'], // 오로라 득점 색: A팀(0) 하늘색 · B팀(1) 분홍
+};
+
+function makeSmashShow({ lampFx, glows, root, tree, aur, santa, burst }) {
+  const F = SNOW_FX;
+  // 트리를 나선으로 타고 올라가는 금빛 덩어리 (전구가 그 뒤로 켜짐)
+  const comet = glowSprite(0xffe08a, 2.2, 1); comet.material = comet.material.clone(); comet.visible = false; comet.userData.dyn = true; root.add(comet);
+  const cometCore = glowSprite(0xffffff, 0.9, 1); cometCore.material = cometCore.material.clone(); comet.add(cometCore); cometCore.scale.setScalar(0.45);
+  let T = 0, dim = 0, holdTo = -1, wave = null, treeT0 = -99, flash = 0;
+  let wins = null; // 합친 뒤의 창문 재질 [{ m, base, z }]
+  const findWins = () => {
+    wins = [];
+    const seen = new Set();
+    root.traverse((o) => { for (const m of [].concat(o.material || [])) if (m.userData?.winBand !== undefined && !seen.has(m)) { seen.add(m); wins.push({ m, base: m.userData.base, z: m.userData.z }); } });
+  };
+  // z 자리의 밝기 배수
+  const level = (z) => {
+    if (wave) {
+      const age = T - wave.t0 - ((z - wave.zs) * wave.dir) / F.speed; // 물결이 이 자리를 지나고 몇 초
+      if (age >= 0) return 1 + F.flash * Math.exp(-age / F.flashT);
+    }
+    return 1 - F.out * dim;
+  };
+  const api = {
+    starFlash: 0, starSpin: 0,
+    fx(type, info = {}) {
+      if (!wins) findWins();
+      if (type === 'charge') { dim = Math.max(dim, Math.min(1, info.k || 0)); holdTo = -1; }
+      else if (type === 'launch') holdTo = T + F.hold;
+      else if (type === 'score') {
+        if (!info.smash && !SNOW_TEST) return;
+        const dir = -Math.sign(info.z || 1); // 득점한 쪽 끝(z 부호)에서 반대쪽으로
+        wave = { t0: T, zs: -dir * F.from, dir };
+        dim = Math.max(dim, 0.6); // 받아내는 줄 알고 켜지던 중이어도 물결로 다시 켜지게
+        holdTo = -1;
+        if (tree) treeT0 = T + Math.max(0, ((tree.z - wave.zs) * dir) / F.speed);
+        aur.pulse(F.teamCol[info.side ? 1 : 0]);
+        if (info.big || SNOW_TEST) santa.go(T + 0.4);
+      }
+    },
+    // 전구 i(높이 z)의 밝기: 트리 전구는 점등(아래→위)이 따로
+    bulbLevel(i, z) {
+      if (tree && i >= tree.i0 && i < tree.i1) {
+        const age = T - treeT0 - ((i - tree.i0) / (tree.i1 - tree.i0)) * F.treeUp;
+        if (T >= treeT0 && T < treeT0 + 2.5) return age < 0 ? 1 - F.out * Math.max(dim, 0.7) : 1 + 2.4 * Math.exp(-age / 0.4);
+      }
+      return level(z);
+    },
+    tick(t) {
+      const dt = Math.max(0, Math.min(0.1, t - T)); T = t;
+      if (holdTo > 0 && T > holdTo && !wave) { dim = Math.max(0, dim - dt / F.back); if (dim <= 0) holdTo = -1; }
+      if (wave && T - wave.t0 > (2 * F.from) / F.speed + 0.8) { wave = null; dim = 0; }
+      // 트리 꼭대기 별: 전구가 꼭대기에 닿는 순간 번쩍 + 반짝이 가루
+      const st = T - treeT0 - F.treeUp;
+      if (tree && st >= 0 && st < dt + 1e-6) burst.go(tree.top, T);
+      const cu = (T - treeT0) / F.treeUp;
+      comet.visible = !!tree && cu >= 0 && cu <= 1;
+      if (comet.visible) {
+        const s = tree.top.y / 5.8, y = (1.0 + cu * 4.2) * s, r = pineR(y, s) + 0.15, a = cu * Math.PI * 7;
+        comet.position.set(tree.top.x + Math.cos(a) * r, y, tree.z + Math.sin(a) * r);
+      }
+      api.starFlash = st >= 0 && st < 1.5 ? Math.exp(-st / 0.3) : 0;
+      api.starSpin = st >= 0 && st < 1.2 ? (1 - Math.exp(-st * 4)) * Math.PI * 4 : 0;
+      for (const l of lampFx) l.set(level(l.z));
+      for (const g of glows) g.material.opacity = g.userData.op * Math.min(1.6, level(g.position.z));
+      if (wins) for (const w of wins) w.m.emissiveIntensity = w.base * level(w.z);
+      burst.tick(T); santa.tick(T);
+    },
+  };
+  return api;
+}
+
+// 반짝이 가루 (트리 별에서 퍼져 떨어짐)
+function makeBurst(root) {
+  const N = 90, pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), col = new Float32Array(N * 3);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.35, map: dotTex(), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  pts.visible = false; pts.frustumCulled = false; pts.userData.noFocus = true; pts.userData.dyn = true; root.add(pts);
+  const cols = [[1, 0.85, 0.4], [1, 1, 1], [1, 0.6, 0.3], [0.6, 0.9, 1]];
+  let t0 = -99, last = 0;
+  return {
+    go(p, t) {
+      t0 = t; last = t;
+      for (let i = 0; i < N; i++) {
+        pos.set([p.x, p.y, p.z], i * 3);
+        const a = Math.random() * 6.28, e = (Math.random() - 0.3) * 1.4, v = 3 + Math.random() * 5;
+        vel.set([Math.cos(a) * Math.cos(e) * v, Math.sin(e) * v + 2, Math.sin(a) * Math.cos(e) * v], i * 3);
+        col.set(cols[i % 4], i * 3);
+      }
+      pts.visible = true;
+    },
+    tick(t) {
+      const age = t - t0;
+      if (age > 2) { pts.visible = false; return; }
+      const dt = Math.min(0.05, t - last); last = t;
+      const f = Math.max(0, 1 - age / 2);
+      for (let i = 0; i < N; i++) {
+        vel[i * 3 + 1] -= 4 * dt; vel[i * 3] *= 0.985; vel[i * 3 + 2] *= 0.985;
+        for (let k = 0; k < 3; k++) pos[i * 3 + k] += vel[i * 3 + k] * dt;
+        const tw = f * (0.6 + 0.4 * Math.sin(age * 20 + i));
+        col[i * 3] = cols[i % 4][0] * tw; col[i * 3 + 1] = cols[i % 4][1] * tw; col[i * 3 + 2] = cols[i % 4][2] * tw;
+      }
+      geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true;
+    },
+  };
+}
+
+// 🛷 산타 썰매: 루돌프 4마리 + 썰매 + 산타, 반짝이 꼬리. A팀 쪽 하늘(달 앞)에서 B팀 쪽 하늘로 크게 돌아 지나감 (양 팀 모두 보이게)
+function makeSleigh(root) {
+  const g = new THREE.Group();
+  const brown = flat(0x8a5a36), red = flat(0xc8323a), gold = std(0xf2c230, { metalness: 0.6, roughness: 0.3 }), white = flat(0xf4f4f4), dark = flat(0x3a2418);
+  // 썰매 (앞이 +x)
+  addBox(g, 2.2, 0.8, 1.3, red, 0, 0.7, 0);
+  addBox(g, 0.5, 1.3, 1.3, red, -1.0, 1.0, 0);
+  for (const sd of [-1, 1]) {
+    const run = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.06, 4, 10, Math.PI), gold); run.position.set(1.1, 0.5, sd * 0.6); run.rotation.z = -Math.PI / 2; g.add(run);
+    addBox(g, 2.4, 0.08, 0.1, gold, 0, 0.05, sd * 0.6);
+  }
+  // 산타
+  const body = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 1), red); body.position.set(-0.2, 1.5, 0); g.add(body);
+  const face = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), flat(0xf2c8a8)); face.position.set(0, 2.15, 0); g.add(face);
+  const beard = new THREE.Mesh(new THREE.IcosahedronGeometry(0.26, 0), white); beard.position.set(0.12, 1.98, 0); g.add(beard);
+  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.6, 8), red); hat.position.set(-0.05, 2.55, 0); hat.rotation.z = 0.4; g.add(hat);
+  const pom = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 4), white); pom.position.set(-0.22, 2.8, 0); g.add(pom);
+  const sack = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 1), flat(0x7a5a3a)); sack.position.set(-0.9, 1.6, 0); g.add(sack);
+  // 루돌프 4마리 (맨 앞 빨간 코)
+  const deer = [];
+  for (let i = 0; i < 4; i++) {
+    const d = new THREE.Group(), x = 2.8 + i * 1.7, zz = i % 2 ? 0.45 : -0.45;
+    addBox(d, 1.1, 0.45, 0.4, brown, 0, 0, 0);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.35, 0.3), brown); head.position.set(0.65, 0.35, 0); d.add(head);
+    for (const sd of [-1, 1]) { const ant = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.4, 4), dark); ant.position.set(0.55, 0.7, sd * 0.12); ant.rotation.x = sd * 0.4; d.add(ant); }
+    const legs = [];
+    for (const lx of [-0.4, 0.4]) for (const lz of [-0.12, 0.12]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.5, 0.08), dark); l.position.set(lx, -0.4, lz); d.add(l); legs.push(l); }
+    if (i === 3) { const nose = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2a2a })); nose.position.set(0.88, 0.35, 0); d.add(nose); const ng = glowSprite(0xff4a4a, 1.2, 0.9); ng.position.copy(nose.position); d.add(ng); }
+    d.position.set(x, 0.9, zz); g.add(d); deer.push({ d, legs, ph: i * 0.9 });
+  }
+  // 고삐 (금색 줄)
+  addBox(g, 6.2, 0.04, 0.04, gold, 4.0, 1.0, 0);
+  g.scale.setScalar(4.2);
+  g.visible = false; g.userData.dyn = true; g.traverse((o) => { o.userData.noFocus = true; });
+  root.add(g);
+  // 반짝이 꼬리
+  const N = 160, tp = new Float32Array(N * 3).fill(-999), tc = new Float32Array(N * 3), born = new Float32Array(N).fill(-99);
+  const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(tp, 3)); tg.setAttribute('color', new THREE.BufferAttribute(tc, 3));
+  const trail = new THREE.Points(tg, new THREE.PointsMaterial({ size: 2.4, map: dotTex(), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  trail.frustumCulled = false; trail.userData.noFocus = true; trail.userData.dyn = true; trail.visible = false; root.add(trail);
+  // 길: A팀 쪽 하늘(-z, 달 앞)에서 시작해 옆으로 크게 돌아 B팀 쪽 하늘(+z)로
+  const path = new THREE.CatmullRomCurve3([[-130, 34, -130], [30, 46, -140], [110, 42, -50], [110, 40, 55], [20, 36, 135], [-130, 42, 130]].map((a) => new THREE.Vector3(...a)));
+  const DUR = 9;
+  let t0 = -99, k = 0;
+  const p = new THREE.Vector3(), q = new THREE.Vector3();
+  return {
+    go(t) { if (t - t0 > DUR) t0 = t; },
+    tick(t) {
+      const u = (t - t0) / DUR;
+      const on = u >= 0 && u <= 1;
+      g.visible = on;
+      if (on) {
+        path.getPointAt(u, p); path.getPointAt(Math.min(1, u + 0.01), q);
+        g.position.copy(p); g.position.y += Math.sin(t * 2.2) * 1.2;
+        g.rotation.y = Math.atan2(-(q.z - p.z), q.x - p.x);
+        for (const r of deer) { r.d.position.y = 0.9 + Math.sin(t * 9 + r.ph) * 0.12; for (let j = 0; j < 4; j++) r.legs[j].rotation.z = Math.sin(t * 12 + r.ph + j * 1.6) * 0.6; }
+        // 썰매 뒤에서 반짝이를 뿌림
+        const i = k++ % N;
+        tp.set([p.x - (q.x - p.x) * 40 + (Math.random() - 0.5) * 2, p.y + 2 + (Math.random() - 0.5) * 2, p.z - (q.z - p.z) * 40 + (Math.random() - 0.5) * 2], i * 3); born[i] = t;
+      }
+      let any = false;
+      for (let i = 0; i < N; i++) {
+        const a = t - born[i], f = a < 2.2 ? (1 - a / 2.2) * (0.6 + 0.4 * Math.sin(a * 18 + i)) : 0;
+        if (f > 0) { any = true; tp[i * 3 + 1] -= 0.04; }
+        tc[i * 3] = f; tc[i * 3 + 1] = f * 0.88; tc[i * 3 + 2] = f * 0.55;
+      }
+      trail.visible = any;
+      if (any) { tg.attributes.position.needsUpdate = true; tg.attributes.color.needsUpdate = true; }
+    },
+  };
+}
+
 export function buildSnow() {
   const root = new THREE.Group();
   const rnd = seeded(42);
@@ -509,9 +743,11 @@ export function buildSnow() {
   let crowd = [4.0, 4.9];
   let starFx = null;
   let clearAt = () => true; // 먼 숲 소나무를 놓아도 되는 곳
+  const lampFx = [], glows = []; // 스매시 득점 연출이 밝기를 바꾸는 것들
 
-  tickers.push(addSky(root, rnd, P, { stars: 1500, milky: true, moonAt: [70, 115, -210] }));
-  tickers.push(aurora(root, rnd));
+  tickers.push(addSky(root, rnd, P, { stars: 1500, milky: true, moonAt: [62, 60, -205] }));
+  const aur = aurora(root, rnd);
+  tickers.push(aur.tick);
 
   {
     const cx = (z) => (z < -10 ? (z + 10) ** 2 * 0.045 : z > 10 ? -((z - 10) ** 2) * 0.045 : 0);
@@ -536,7 +772,7 @@ export function buildSnow() {
       const w = 5.5 + rnd() * 2.5;
       const zc = z + w / 2, x = cx(zc) + W / 2 + 4.6 + 3.2;
       const ry = -Math.PI / 2 + Math.atan2(cx(zc + 0.5) - cx(zc - 0.5), 1);
-      addHouse(shopHouse(rnd, bulbs, w, 5 + rnd() * 3.5, 6.5, { shop: Math.abs(zc) < 34 }), x, zc, ry);
+      addHouse(shopHouse(rnd, bulbs, w, 5 + rnd() * 3.5, 6.5, { shop: Math.abs(zc) < 34, z: zc }), x, zc, ry);
       z += w + 0.15;
     }
     // 인도 위 카페 탁자·입간판
@@ -561,21 +797,21 @@ export function buildSnow() {
     };
     hang(-3.5, '김제빵', '#6a3424'); hang(4.5, '스매시 카페', '#2a4a3a'); hang(-11, '장난감', '#5a1e3a');
     // 가로등 (길 양쪽, 젖은 길에 길게 비침)
-    const lamps = [[-6.9, -4.5, 1], [6.9, 4.5, 1], [-6.9, 9.5], [6.9, -9.5], [cx(-20) - 7, -20], [cx(-20) + 7, -24], [cx(20) + 7, 20], [cx(22) - 7, 24]];
-    for (const [x, z, l] of lamps) { const p = lampPost(root, x, z, 3.6, !!l); floorGlow(root, x * 0.8, z, 0xffb85a, 2.2, 10, 0.75); floorGlow(root, x * 0.9, z, 0xffc070, 4, 4, 0.4); }
+    const lamps = [[-6.9, -4.5, 1], [6.9, 4.5, 1], [-6.9, 9.5], [6.9, -9.5], [-9, -20], [cx(-20) + 7, -24], [cx(20) + 7, 20], [cx(22) - 7, 24]];
+    for (const [x, z, l] of lamps) { lampFx.push(lampPost(root, x, z, 3.6, !!l)); glows.push(floorGlow(root, x * 0.8, z, 0xffb85a, 2.2, 10, 0.75), floorGlow(root, x * 0.9, z, 0xffc070, 4, 4, 0.4)); }
     // 가게 불빛도 길에 번짐
-    for (let z = -14; z <= 14; z += 4.5) floorGlow(root, 5.0, z + 1, 0xffa850, 2.2, 6, 0.4);
+    for (let z = -14; z <= 14; z += 4.5) glows.push(floorGlow(root, 5.0, z + 1, 0xffa850, 2.2, 6, 0.4));
     // A팀 쪽 끝(-z): 길이 휘는 곳에 큰 트리 + 뒤로 집들
-    starFx = bigTree(root, rnd, bulbs, -4.2, -23, 2.3);
-    floorGlow(root, -2.5, -19, 0xffd080, 4, 9, 0.4);
-    for (let x = -26; x <= 2; x += 7) addHouse(shopHouse(rnd, bulbs, 6, 5 + rnd() * 3, 6, { shop: false }), x, -38 - rnd() * 3, 0);
+    starFx = bigTree(root, rnd, bulbs, -3.8, -32, 2.05); // 꼭대기 별까지 경기 화면에 보이게 (스매시 득점 때 별이 번쩍)
+    glows.push(floorGlow(root, -2.2, -26, 0xffd080, 4, 10, 0.4));
+    for (let x = -26; x <= 2; x += 7) addHouse(shopHouse(rnd, bulbs, 6, 5 + rnd() * 3, 6, { shop: false, z: -44 }), x, -44 - rnd() * 3, 0);
     // B팀 쪽 끝(+z): 눈사람 + 간판 + 트리
     snowman(root, 3.6, 19, Math.PI + 0.4);
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.8), new THREE.MeshBasicMaterial({ map: textTex('❄ 메리 크리스마스 ❄', { w: 640, h: 150, bg: '#1d3b2a', color: '#ffe08a', font: 'bold 66px sans-serif', border: '#c99a3a' }) }));
     sign.rotation.y = Math.PI; sign.position.set(cx(16) + 8, 2.7, 16.5); sign.userData.noFocus = true; root.add(sign);
     for (const dx of [-1.5, 1.5]) addBox(root, 0.1, 2.7, 0.1, flat(0x5b3a2e), cx(16) + 8 + dx, 1.35, 16.55);
     root.add(pineTree(rnd, bulbs, 5, 24, 1.8, 40, MULTI));
-    for (let x = -4; x <= 26; x += 7) addHouse(shopHouse(rnd, bulbs, 6, 5 + rnd() * 3, 6, { shop: false }), x, 40 + rnd() * 3, Math.PI);
+    for (let x = -4; x <= 26; x += 7) addHouse(shopHouse(rnd, bulbs, 6, 5 + rnd() * 3, 6, { shop: false, z: 40 }), x, 40 + rnd() * 3, Math.PI);
     near = lamps.slice(0, 2);
     crowd = [4.2, 5.0];
     clearAt = (x, z) => Math.abs(x - cx(z)) > 22;
@@ -590,7 +826,11 @@ export function buildSnow() {
 
   const bl = bulbs.build(0.2);
   root.add(bl.group);
-  tickers.push((t) => bl.tick(t));
+  for (const g of glows) g.userData.op = g.material.opacity;
+  const santa = makeSleigh(root);
+  const burst = makeBurst(root);
+  const show = makeSmashShow({ lampFx, glows, root, tree: starFx, aur, santa, burst });
+  tickers.push((t) => { show.tick(t); bl.tick(t, show.bulbLevel); });
 
   // 눈밭 반짝이
   const sparkIn = (x, z) => x < -8 || x > 7.2;
@@ -622,10 +862,12 @@ export function buildSnow() {
     fog: [36, 200],
     far: 340,
     light: { hemi: P.hemi, sun: ['#c8d8ff', 1.0, [-5, 9, -3]] },
+    // 스매시 득점 연출 신호 (scene.js arenaFx ← game.js): 'charge' {k} · 'launch' · 'score' {side, z, smash, big}
+    fx: (type, info) => show.fx(type, info),
     tick(t, dt) {
       for (const f of tickers) f(t, dt);
       snow.tick(t, dt); snowBig.tick(t, dt);
-      if (starFx) { starFx.glow.scale.setScalar(2.4 * 2.4 * (0.9 + Math.sin(t * 2) * 0.1)); starFx.star.rotation.y = Math.sin(t * 0.6) * 0.4; }
+      if (starFx) { starFx.glow.scale.setScalar(2.4 * 2.4 * (0.9 + Math.sin(t * 2) * 0.1) * (1 + 2.2 * show.starFlash)); starFx.star.rotation.y = Math.sin(t * 0.6) * 0.4 + show.starSpin; }
       for (const b of bokeh) { b.position.y = b.userData.base.y + Math.sin(t * 0.3 + b.userData.ph) * 0.6; b.position.x = b.userData.base.x + Math.cos(t * 0.2 + b.userData.ph) * 0.4; }
       for (const s of smoke) {
         s.userData.age = (s.userData.age + dt) % 4.8;
