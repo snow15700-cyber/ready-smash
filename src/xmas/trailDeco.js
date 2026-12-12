@@ -9,7 +9,7 @@ import { canvasTex, seeded } from '../arena-kit.js';
 import { TRAIL_BENCHES } from '../campusLayout.js';
 import { trailPoints } from '../campusTrail.js';
 import { lite } from '../plazaLook.js';
-import { SPOTS_MOCK, photoClear } from './photoSpots.js';
+import { photoClear } from './photoSpots.js';
 
 const KEEP = [1, 1, 0.75, 0.5, 0.34]; // lite.step 0~4 → 보여 줄 몫
 
@@ -150,7 +150,7 @@ export function buildTrailDeco(anim) {
     if (i % 12 === 6) { // 6m마다 엇갈려 작은 눈 소나무 (지붕 아래·소나무 줄·막힌 곳은 건너뜀)
       const sd = Math.floor(i / 12) % 2 ? 1 : -1, k = 0.75 + rnd() * 0.45;
       const [x, z] = side(p, sd * (p.w / 2 + 1.6 + rnd() * 0.6));
-      if (blocked(x, z, 0.9) || underRoof(x, z) || treeBelt(x, z) || (SPOTS_MOCK && photoClear(x, z))) return;
+      if (blocked(x, z, 0.9) || underRoof(x, z) || treeBelt(x, z) || photoClear(x, z)) return;
       const n = pines.length;
       pines.push({ x, z, s: k, ry: rnd() * 6 });
       const cs = ['#c81f2a', '#f2c14e', '#e8e8f0', '#2a6fc2'];
@@ -159,7 +159,7 @@ export function buildTrailDeco(anim) {
     }
     if (i % 7 === 3) for (const sd of [-1, 1]) { // 길가 눈 둔덕
       const [x, z] = side(p, sd * (p.w / 2 + 0.9 + rnd() * 1.4));
-      if (blocked(x, z, 0.4) || underRoof(x, z) || (SPOTS_MOCK && photoClear(x, z))) continue;
+      if (blocked(x, z, 0.4) || underRoof(x, z) || photoClear(x, z)) continue;
       mounds.push({ k: mounds.length, x, z, sx: 0.6 + rnd() * 0.6, sy: 0.18 + rnd() * 0.1, sz: 0.5 + rnd() * 0.5, ry: rnd() * 3 });
     }
   });

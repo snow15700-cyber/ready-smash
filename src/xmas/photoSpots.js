@@ -1,6 +1,6 @@
 // 📸 둘레길 사진 명소 2곳 (docs/dev/xmas.md 8-4 ④) — SEASON_XMAS일 때만 (campusBuild.js)
 //   ① 본관 밑 ✨ 줄전구 터널: 둘레길이 지붕 아래를 지나는 구간. 기둥(짙은 초록) 사이로 전구 — 빛이 길을 따라 물결처럼 반짝
-//      시안 2안(?spots=a|b): A 별빛 그물 지붕(머리 위 엇갈린 줄) · B 빛 커튼(양옆에 늘어뜨린 줄 + 머리 위 가로줄)
+//      ✅ 12/12 사용자 확정: B 빛 커튼(양옆에 늘어뜨린 줄 + 머리 위 가로줄) — A 별빛 그물 지붕은 안 씀
 //   ② 동쪽 바다 언덕 ❄️ 'Merry Christmas' 빛 글자 + 절벽 난간 줄전구: 둘레길에서 바다 쪽을 보고 찍으면 글자 뒤가 바다
 // 노트북 규칙(3장): 실시간 조명 없음 — 전구 = InstancedMesh(빛 재질 userData.glow) + 반짝 빛 번짐 = Points 하나(셰이더 시간 값) ·
 //   그림자 안 드리움 · liteGuard 단계가 내려가면 빛 번짐 점을 줄임
@@ -10,8 +10,6 @@ import { FONT } from '../campusShops.js';
 import { trailPoints } from '../campusTrail.js';
 import { lite } from '../plazaLook.js';
 
-const Q = new URLSearchParams(location.search);
-export const SPOTS_MOCK = Q.get('spots'); // 시안 고르는 동안만: ?spots=a|b 일 때만 지음
 const ROOF = [{ x0: -36, x1: 8, z0: -30, z1: -17 }, { x0: 0, x1: 40, z0: -25, z1: -14.5 }];
 const underRoof = (x, z) => ROOF.some((r) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1);
 const CORES = [{ x0: -7.5, x1: -0.5, z0: -28.5, z1: -19.5 }, { x0: 10, x1: 16, z0: -24, z1: -16 }];
@@ -111,8 +109,11 @@ function sign(root, B, H) {
   const bulbMesh = { m: null };
   const draw = () => {
     const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height);
-    x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = FONT(300); x.lineJoin = 'round';
     const T = '❄ Merry Christmas ❄';
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+    x.font = FONT(300); // 글자 폭을 재서 판(양옆 여백 포함)에 다 들어가게 줄임 — 글꼴마다 폭이 달라 끝 글자가 잘리던 것
+    const px = Math.min(300, Math.floor(300 * (c.width - 120) / (x.measureText(T).width + 46)));
+    x.font = FONT(px);
     x.lineWidth = 46; x.strokeStyle = '#A31D1D'; x.strokeText(T, 1024, 270);
     x.lineWidth = 18; x.strokeStyle = '#E5D0AC'; x.strokeText(T, 1024, 270);
     x.fillStyle = '#fff6e2'; x.fillText(T, 1024, 270);
@@ -151,7 +152,7 @@ function railLights(B, H, W) {
 export function buildPhotoSpots(anim) {
   const root = new THREE.Group(); root.name = 'xmas-photo-spots';
   const B = [], H = [], W = [];
-  const posts = tunnel(SPOTS_MOCK === 'b' ? 'b' : 'a', B, H, W);
+  const posts = tunnel('b', B, H, W); // 12/12 사용자 확정: B 빛 커튼 (A 그물 지붕 = tunnel('a') 남겨 둠)
   const railPosts = railLights(B, H, W);
   // 기둥 (터널·난간): 짙은 초록 막대 + 금빛 꼭지
   const pg = new THREE.CylinderGeometry(0.05, 0.07, 1, 7).translate(0, 0.5, 0);
