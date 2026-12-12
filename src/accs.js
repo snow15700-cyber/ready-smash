@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildMask } from './hats.js';
 
 /* ───────────── 악세사리 꾸미기 (한 개씩, 모자·얼굴과 동시 착용) ─────────────
    좌표 = 캐릭터 머리 중심(scene.js makeCharacter의 head: y 1.17, 반지름 0.16). 앞 = -z, 오른쪽(탁구채 쪽) = +x.
@@ -32,6 +33,8 @@ function hollyLeafGeo(len = 0.062, wid = 0.032) {
 }
 
 const BUILD = {
+  // 🦸 영웅 가면 (12/12 머리 칸 → 악세사리 칸, 사용자 확정): 모양은 hats.js 그대로. 아이템 id는 예전 그대로 head_mask (가진 사람·세트 그대로)
+  mask: (g) => buildMask(g),
   // 02-01 루돌프 빨간 코: 정면 중앙 살짝 아래에 돌출된 반짝 저다면체 빨간 코
   xmas_nose(g) {
     const m = glossy('#e02828', { emissive: '#5a0a0a', emissiveIntensity: 0.45 });
@@ -97,15 +100,17 @@ const BUILD = {
 };
 
 export const ACCS = [
+  ['mask', '영웅 가면', 'rare', null, 'head_mask'],
   ['xmas_nose', '루돌프 빨간 코', 'common', 'xmas'],
   ['xmas_holly', '호랑가시나무', 'common', 'xmas'],
   ['xmas_beard', '산타 흰 수염', 'rare', 'xmas'],
-].map(([id, name, grade, pool]) => ({ id, name, grade, pool }));
+].map(([id, name, grade, pool, item]) => ({ id, name, grade, pool, ...(item ? { item } : {}) })); // item = 아이템 id가 acc_<id>가 아닐 때
+const HIDE_FACE = new Set(['mask']); // 얼굴 아이템을 가리는 악세사리
 
 export function makeAcc(id, char) {
   if (!BUILD[id]) return null;
   const group = new THREE.Group();
   const r = BUILD[id](group, char) || null;
   const update = typeof r === 'function' ? r : r?.update || null;
-  return { group, update, react: r?.react || null };
+  return { group, update, react: r?.react || null, hideFace: HIDE_FACE.has(id) };
 }
