@@ -26,7 +26,7 @@ import { initAudio, playUI, setEcho, setListener, setQuiet } from './audio.js';
 import { applyLook, arenaOf, ballOf, tableOf } from './items.js';
 import { createLobbyDemo } from './lobbyDemo.js';
 import { IS_TEST, ONLINE } from './net.js';
-import { CHAR_Z } from './scene.js';
+import { CHAR_Z, SHADOW_MODE } from './scene.js';
 import { aiCoins, clearAiCoins } from './ui/ai.js';
 import { crowd } from './ui/cheer.js';
 import { hud } from './ui/hud.js';
@@ -263,6 +263,7 @@ function glassGuard(now) {
   }
 }
 
+const SHADOW_LABEL = { soft: '부드럽게(지금)', hard: '딱딱하게', off: '끔' }[SHADOW_MODE]; // ?shadow=0|hard 비교 (scene.js)
 // 프레임 측정 (최적화 ④): 주소에 ?fps=1을 붙이면 왼쪽 아래에 초당 프레임·가장 느린 프레임·그리기 호출 수가 뜬다
 // 0.5초마다 갱신. 느린 PC에서 어떤 배경·화면이 무거운지 직접 확인하는 용도 (일반 사용자에게는 안 보임)
 const perf = new URLSearchParams(location.search).has('fps') ? (() => {
@@ -277,7 +278,7 @@ const perf = new URLSearchParams(location.search).has('fps') ? (() => {
       if (!t0) t0 = now;
       if (now - t0 < 0.5) return;
       const fps = n / (now - t0), info = world.renderer.info.render, b = world.arena?.bake;
-      el.textContent = `${fps.toFixed(0)} fps  (가장 느린 프레임 ${(worst * 1000).toFixed(0)}ms)\n그리기 ${info.calls}회 · 삼각형 ${(info.triangles / 1000).toFixed(0)}k\n배경 ${world.arenaId}` + (b ? ` · 합침 ${b.removed}→${b.added} (${b.ms}ms)` : '');
+      el.textContent = `${fps.toFixed(0)} fps  (가장 느린 프레임 ${(worst * 1000).toFixed(0)}ms)\n그리기 ${info.calls}회 · 삼각형 ${(info.triangles / 1000).toFixed(0)}k\n배경 ${world.arenaId} · 그림자 ${SHADOW_LABEL}` + (b ? ` · 합침 ${b.removed}→${b.added} (${b.ms}ms)` : '');
       t0 = now; n = 0; worst = 0;
     },
   };

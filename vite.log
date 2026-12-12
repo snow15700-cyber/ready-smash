@@ -1,7 +1,14 @@
-error when starting dev server:
-Error: Port 5173 is already in use
-    at httpServerStart (file:///home/user/ready-smash/node_modules/vite/dist/node/chunks/node.js:14673:10)
-    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
-    at async startServer (file:///home/user/ready-smash/node_modules/vite/dist/node/chunks/node.js:25081:30)
-    at async Object.listen (file:///home/user/ready-smash/node_modules/vite/dist/node/chunks/node.js:24887:4)
-    at async CAC.<anonymous> (file:///home/user/ready-smash/node_modules/vite/dist/node/cli.js:734:3)
+
+  VITE v8.3.8  ready in 186 ms
+
+  ➜  Local:   http://localhost:5173/
+  ➜  Network: use --host to expose
+(!) %VITE_VERCEL_ENV% is not defined in env variables found in /index.html. Is the variable mistyped?
+3:28:33 PM [vite] (client) [console.warn] THREE.Material: parameter 'color' has value of undefined.
+3:28:34 PM [vite] (client) [console.warn] THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.
+(!) %VITE_VERCEL_ENV% is not defined in env variables found in /index.html. Is the variable mistyped?
+3:29:05 PM [vite] (client) [console.warn] THREE.Material: parameter 'color' has value of undefined.
+3:29:06 PM [vite] (client) [console.warn] THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.
+(!) %VITE_VERCEL_ENV% is not defined in env variables found in /index.html. Is the variable mistyped?
+3:29:36 PM [vite] (client) [console.warn] THREE.Material: parameter 'color' has value of undefined.
+3:29:38 PM [vite] (client) [console.warn] THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.
