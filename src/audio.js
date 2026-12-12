@@ -746,7 +746,10 @@ export function playSmashLaunch(pos, when, look = 'fire') {
   if (!ctx) return;
   const t = at(when);
   const out = chain(t, pos, 0.8, true);
-  if (look === 'fire') { mode(out, t, 48, 0.5, 0.16, 0.5); burst(out, t + 0.02, { type: 'lowpass', f: 900, q: 0.5, amp: 0.25, a: 0.01, d: 0.12 }); } // 화르륵
+  if (look === 'fire' || look === 'meteor') { mode(out, t, 48, 0.5, 0.16, 0.5); burst(out, t + 0.02, { type: 'lowpass', f: 900, q: 0.5, amp: 0.25, a: 0.01, d: 0.12 }); } // 화르륵
+  if (look === 'meteor') mode(out, t, 36, 0.5, 0.3, 0.3); // 더 묵직하게
+  if (look === 'slash') { mode(out, t, 3200, 0.18, 0.12); mode(out, t, 4300, 0.1, 0.1); } // 칼바람 '쉭' 위에 쨍
+  if (look === 'bread') { mode(out, t, 900, 0.25, 0.03, 0.6); crackle(out, t, 10, 0.15, 1500, 4000, 0.2); } // 퐁 + 바삭
   if (look === 'bolt') { // 지지직 '파직!'
     const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(2600, t); o.frequency.exponentialRampToValueAtTime(120, t + 0.18);
     const g2 = ctx.createGain(); g2.gain.setValueAtTime(0.18, t); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
@@ -781,6 +784,45 @@ export function playSmashLaunch(pos, when, look = 'fire') {
   n.start(t, 0, 0.34);
 }
 
+// 🎬 전설 컷신 소리 (smashCut.js). e0 = 이미 지난 시간(늦게 시작하면 지난 소리는 건너뜀), D = 컷신 길이
+export function playSmashCut(kind, pos, e0 = 0, D = 3) {
+  if (!ctx) return;
+  const base = ctx.currentTime - e0;
+  const at2 = (e) => (e < e0 - 0.02 ? null : base + e);
+  const out = chain(ctx.currentTime, pos, 0.9, true);
+  const sweep = (e, f0, f1, len, amp, type = 'sine') => {
+    const t = at2(e); if (t == null) return;
+    const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(amp, t + len * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g).connect(out); o.start(t); o.stop(t + len + 0.02);
+  };
+  const noise = (e, f0, f1, len, amp, type = 'bandpass') => {
+    const t = at2(e); if (t == null) return;
+    const n = ctx.createBufferSource(); n.buffer = noiseBuf; n.loop = true;
+    const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = 1.2; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + len);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(amp, t + len * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    n.connect(f).connect(g).connect(out); n.start(t); n.stop(t + len + 0.02);
+  };
+  const ring = (e, f, amp, d) => { const t = at2(e); if (t != null) mode(out, t, f, amp, d); };
+  if (kind === 'meteor') {
+    sweep(0.25, 60, 160, 0.6, 0.25); noise(0.25, 300, 1200, 0.6, 0.15); // 손이 자라남 '우우웅'
+    ring(0.95, 70, 0.5, 0.12); // 움켜쥠 '쿵'
+    sweep(1.2, 180, 900, 0.65, 0.12, 'sawtooth'); noise(1.2, 800, 4000, 0.65, 0.12); // 힘의 돌이 달아오름
+    { const t = at2(1.85); if (t != null) { mode(out, t, 55, 0.7, 0.2, 0.4); burst(out, t, { type: 'lowpass', f: 2000, q: 0.5, amp: 0.6, a: 0.002, d: 0.08 }); crackle(out, t, 30, 0.35, 1000, 6000, 0.35); } } // 겉면이 깨짐
+    noise(2.3, 400, 200, 0.4, 0.12); noise(2.72, 600, 3000, 0.25, 0.3); // 젖혔다 던짐 '휘익'
+  } else if (kind === 'slash') {
+    noise(0.3, 1500, 7000, 0.45, 0.2); ring(0.72, 3600, 0.12, 0.25); // 칼 뽑는 '스르릉 - 칭'
+    noise(0.9, 200, 600, Math.max(0.5, D - 1.9), 0.08, 'lowpass'); // 바람이 모임
+    const c0 = D - 0.85;
+    { const t = at2(c0); if (t != null) { mode(out, t, 3200, 0.35, 0.4); mode(out, t, 4700, 0.2, 0.3); mode(out, t, 1600, 0.2, 0.2); burst(out, t, { type: 'highpass', f: 3000, q: 0.7, amp: 0.4, a: 0.002, d: 0.05 }); } } // '챙!'
+  } else if (kind === 'bread') {
+    sweep(0.15, 120, 300, 0.4, 0.1, 'triangle'); // 토스터가 솟음
+    { const t = at2(0.75); if (t != null) { tick(out, t, 1800, 2, 0.5, 0.01); mode(out, t + 0.03, 220, 0.3, 0.05); } } // 레버 '철컥'
+    for (let e = 0.95; e < 2.1; e += 0.12) { const t = at2(e); if (t != null) tick(out, t, 4200, 3, 0.25, 0.004); } // 째깍째깍
+    ring(2.15, 1760, 0.35, 0.5); ring(2.15, 2640, 0.18, 0.4); // '띵!'
+  }
+}
+
 // 💥 스매시가 탁구대에 꽂힘 (첫 바운드, 시안마다)
 export function playSmashBounce(pos, when, look = 'fire') {
   if (!ctx) return;
@@ -788,6 +830,9 @@ export function playSmashBounce(pos, when, look = 'fire') {
   const out = chain(t, pos, 0.9, true);
   mode(out, t, 62, 0.55, 0.12, 0.4); // 묵직한 '쿵'
   if (look === 'fire') { burst(out, t, { type: 'lowpass', f: 1400, q: 0.6, amp: 0.35, a: 0.002, d: 0.06 }); crackle(out, t + 0.02, 14, 0.4, 1500, 6000, 0.2); }
+  if (look === 'meteor') { mode(out, t, 40, 0.7, 0.35, 0.3); burst(out, t, { type: 'lowpass', f: 700, q: 0.5, amp: 0.5, a: 0.002, d: 0.15 }); crackle(out, t + 0.03, 20, 0.5, 800, 4000, 0.25); }
+  if (look === 'slash') { mode(out, t, 2900, 0.15, 0.15); tick(out, t, 7000, 1, 0.4, 0.01, 'highpass'); }
+  if (look === 'bread') burst(out, t, { type: 'lowpass', f: 600, q: 0.5, amp: 0.4, a: 0.01, d: 0.1 }); // 밀가루 '퍽'
   if (look === 'bolt') { tick(out, t, 6000, 1, 0.6, 0.01, 'highpass'); crackle(out, t, 20, 0.15, 4000, 10000, 0.35, 'highpass'); }
   if (look === 'comic') { // '쾅!' + 띠요옹
     burst(out, t, { type: 'lowpass', f: 900, q: 0.7, amp: 0.45, a: 0.002, d: 0.08 });

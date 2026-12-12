@@ -22,6 +22,22 @@ export const SMASH_LOOKS = {
     glow: [[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(200,240,255,0.9)'], [0.6, 'rgba(80,170,255,0.4)'], [1, 'rgba(60,120,255,0)']],
     trail: { head: '#ffffff', tail: '#3d8bff', w: 0.03, len: 0.26, alpha: 1, add: true, zig: 0.025 },
   },
+  // 🎬 전설 (smash.md 4단계 시안): 한 포인트 첫 전설 스매시는 컷신(smashCut.js), 그 뒤엔 아래 모습만
+  meteor: {
+    name: '☄️ 운석',
+    glow: [[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(230,190,255,0.9)'], [0.6, 'rgba(180,80,255,0.4)'], [1, 'rgba(255,120,40,0)']],
+    trail: { head: '#ffe0a0', tail: '#6a1a8a', w: 0.12, len: 0.26, alpha: 1, add: true, zig: 0 },
+  },
+  slash: {
+    name: '⚔️ 일격',
+    glow: [[0, 'rgba(255,255,255,1)'], [0.3, 'rgba(225,245,255,0.9)'], [0.65, 'rgba(130,200,255,0.35)'], [1, 'rgba(130,200,255,0)']],
+    trail: { head: '#ffffff', tail: '#7fc4ff', w: 0.022, len: 0.32, alpha: 1, add: true, zig: 0 },
+  },
+  bread: {
+    name: '🍞 갓 구운 빵',
+    glow: [[0, 'rgba(255,255,255,1)'], [0.3, 'rgba(255,236,190,0.9)'], [0.65, 'rgba(230,150,60,0.35)'], [1, 'rgba(230,150,60,0)']],
+    trail: { head: '#ffe1a0', tail: '#c97a2a', w: 0.05, len: 0.18, alpha: 0.9, add: false, zig: 0 },
+  },
   comic: {
     name: '💢 만화',
     glow: [[0, 'rgba(255,255,255,1)'], [0.35, 'rgba(255,255,255,0.8)'], [0.7, 'rgba(255,240,120,0.3)'], [1, 'rgba(255,240,120,0)']],
@@ -62,6 +78,14 @@ function boomTex() {
     g.lineJoin = 'round'; g.lineWidth = 10; g.strokeStyle = '#1b1b1b'; g.stroke();
     g.fillStyle = '#ffe14d'; g.fill();
     g.beginPath(); g.arc(cx, cy, 46, 0, Math.PI * 2); g.fillStyle = '#fff8d0'; g.fill();
+  });
+}
+// 빵 버터 자국
+function butterTex() {
+  return canvasTex(128, 128, (g) => {
+    g.fillStyle = 'rgba(255,240,170,0.95)'; g.strokeStyle = 'rgba(230,190,80,0.9)'; g.lineWidth = 6;
+    g.beginPath(); g.roundRect(28, 34, 72, 60, 14); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.7)'; g.beginPath(); g.roundRect(38, 42, 26, 10, 5); g.fill();
   });
 }
 // 탁구대에 남는 그을음 (불꽃)
@@ -164,7 +188,7 @@ export function createSmashLook(scene, camera, fx) {
   // ── 글자·터짐·그을음 (잠깐 보였다 사라지는 그림 몇 개) ──
   const pops = [];
   const texs = {};
-  const tex = (k) => texs[k] || (texs[k] = k === 'boom' ? boomTex() : k === 'scorch' ? scorchTex() : k === 'kwang' ? wordTex('쾅!', '#ffffff', '#e8243c') : wordTex('퍽', '#ffe14d', '#1b1b1b'));
+  const tex = (k) => texs[k] || (texs[k] = k === 'boom' ? boomTex() : k === 'scorch' ? scorchTex() : k === 'butter' ? butterTex() : k === 'kwang' ? wordTex('쾅!', '#ffffff', '#e8243c') : wordTex('퍽', '#ffe14d', '#1b1b1b'));
   function pop(kind, p, o) {
     let m;
     if (o.flat) {
@@ -256,6 +280,29 @@ export function createSmashLook(scene, camera, fx) {
     // 출발 순간 (fz = 공이 날아가는 쪽 z 부호)
     launch(p, fz) {
       api.chargeOff();
+      if (look === 'meteor') { // 보라 충격파 + 불덩이
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.1, grow: 8, life: 0.35, speed: 0, up: 0, add: true });
+          emit({ tex: 'ring', n: 1, color: '#c46bff', size: 0.08, grow: 6.5, life: 0.5, speed: 0, up: 0, add: true, wait: 0.04 });
+          emit({ tex: 'glow', n: 8, color: ['#ff7b1c', '#ffb02e', '#c46bff'], size: 0.13, grow: 0.4, life: 0.45, speed: 1.8, up: 0.4, g: -1, drag: 3, add: true });
+        }, p, 2, fz);
+        return;
+      }
+      if (look === 'slash') {
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.08, grow: 9, life: 0.25, speed: 0, up: 0, add: true });
+          emit({ tex: 'star4', n: 8, color: ['#ffffff', '#bfe6ff'], size: 0.06, grow: 0.4, life: 0.3, speed: 3, up: 0.2, drag: 3, add: true, spin: 4 });
+        }, p, 2, fz);
+        return;
+      }
+      if (look === 'bread') {
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#ffe1a0', size: 0.08, grow: 6, life: 0.35, speed: 0, up: 0, add: true });
+          emit({ tex: 'dot', n: 16, color: ['#d8923a', '#f2c27a', '#8a4b1a'], size: 0.013, life: 0.5, speed: 2.6, up: 0.6, g: 5 });
+          emit({ tex: 'star4', n: 6, color: ['#fff3b0', '#ffffff'], size: 0.05, grow: 0.6, life: 0.4, speed: 2, up: 0.5, drag: 2.5, add: true, spin: 6 });
+        }, p, 2, fz);
+        return;
+      }
       if (look === 'basic') { // 하얀·금빛 고리 + 반짝 불꽃 (1단계 기본 효과를 하양·금빛으로)
         fx.hit((emit) => {
           emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.08, grow: 7, life: 0.35, speed: 0, up: 0, add: true });
@@ -295,6 +342,26 @@ export function createSmashLook(scene, camera, fx) {
     bounce(p) { // 첫 바운드 (탁구대)
       const q = [p[0], TY + 0.01, p[2]];
       if (look === 'basic') return; // 기본: '쿵' 소리만
+      if (look === 'meteor') { // 크레이터 + 돌 부스러기 + 먼지
+        pop('scorch', [p[0], TY + 0.004, p[2]], { flat: true, size: 0.4, life: 1.6 });
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#ffb347', size: 0.1, grow: 7, life: 0.45, speed: 0, up: 0, add: true });
+          emit({ tex: 'ring', n: 1, color: '#c46bff', size: 0.08, grow: 9, life: 0.6, speed: 0, up: 0, add: true, wait: 0.06 });
+          emit({ tex: 'dot', n: 16, color: ['#6a4a36', '#8a6a52', '#ffb347'], size: 0.018, life: 0.7, speed: 2.4, up: 2, g: 8 });
+          emit({ tex: 'puff', n: 5, color: '#9a8a80', size: 0.08, grow: 2.6, life: 1.0, speed: 0.6, up: 0.4, g: -0.1, alpha: 0.5 });
+        }, q, 2);
+        return;
+      }
+      if (look === 'slash') {
+        api.onSlash?.(p);
+        fx.hit((emit) => emit({ tex: 'ring', n: 1, color: '#dff3ff', size: 0.08, grow: 6, life: 0.3, speed: 0, up: 0, add: true }), q, 2);
+        return;
+      }
+      if (look === 'bread') { // 밀가루 '퍽' + 버터 자국
+        pop('butter', [p[0], TY + 0.004, p[2]], { flat: true, size: 0.16, life: 1.3 });
+        fx.hit((emit) => emit({ tex: 'puff', n: 7, color: '#ffffff', size: 0.06, grow: 2.6, life: 0.9, speed: 1.0, up: 0.5, drag: 3, alpha: 0.85 }), q, 2);
+        return;
+      }
       if (look === 'fire') {
         pop('scorch', [p[0], TY + 0.004, p[2]], { flat: true, size: 0.26, life: 1.3 });
         fx.hit((emit) => {

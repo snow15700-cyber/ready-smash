@@ -3,10 +3,11 @@ import * as THREE from 'three';
 import { canvasTex as baseCanvasTex } from './util.js';
 import { createFx } from './fx.js';
 import { makeBall, ballFx } from './balls.js';
-import { playCrack, playPeep, playRoar } from './audio.js';
+import { playCrack, playPeep, playRoar, playSmashCut } from './audio.js';
 import { TABLE_L, TABLE_W, HALF_L, HALF_W, TY, NET_H, HIT_Z, sideSign, ballPos } from './physics.js';
 import { createCrowd } from './crowd.js';
 import { createSmashLook } from './smashLook.js';
+import { createSmashCut } from './smashCut.js';
 import { makeTable } from './tables.js';
 import { buildPlaza } from './arena-plaza.js';
 import { bakeArena } from './arena-bake.js';
@@ -498,6 +499,8 @@ export function createWorld(canvas) {
   const fx = createFx(scene);
   const ballBfx = ballFx(scene, fx); // 탁구공의 튈 때·스매시·알 깨짐 효과
   const smashLook = createSmashLook(scene, camera, fx); // 💥 스매시 연출 꾸미기 (smash.md 2-2 시안)
+  const smashCut = createSmashCut(scene, camera, fx, playSmashCut); // 🎬 전설 스매시 컷신 (smash.md 4단계)
+  smashLook.onSlash = (p) => smashCut.slashMark(p);
   // 💥 스매시 멈춤 동안 '세상이 느려짐': 관중·배경·탁구대·채·효과가 timeScale만큼 느리게. 멈춤이 끝나면 조금 빠르게 따라잡아 원래 시계로
   const slow = { last: 0, lag: 0, t: 0, dt: 0 };
   const fxPos = new THREE.Vector3();
@@ -510,6 +513,7 @@ export function createWorld(canvas) {
     renderer, scene, camera, chars, team, ball, shadow, ring, ringMove, aim, crowd,
     shake: 0,
     smashCharge: 0, // 💥 스매시 멈춤 진행 (0~1, 공 빛) — game.js smashFrame
+    smashCut, // 🎬 전설 스매시 컷신 — game.js startSmash·update
     smashLook, // 💥 스매시 연출 꾸미기 (모으기 장식·출발·꼬리·튈 때) — game.js가 부름
     timeScale: 1, // 💥 스매시 멈춤 동안 세상 빠르기 (1 = 보통)
     // 느려지는 시계 (main.js가 매 프레임 맨 앞에서 한 번): 관중·배경 움직임용
@@ -710,6 +714,7 @@ export function createWorld(canvas) {
       // 탁구대 스스로 움직임 (고급·전설). heat = 몰입 정도(랠리가 길어질수록 화려하게)
       table?.userData.tick?.(st, sdt, fx, { ball: ball.visible ? ball.position.toArray() : null, rally: world.tableRally, heat: Math.max(0, focusK) });
       fx.update(sdt);
+      smashCut.tick(dt);
       // 첫 화면: 그림 준비(셰이더 컴파일)를 먼저 끝낸다. 그동안 글자·버튼(HTML)은 먼저 보이고 화면이 멈추지 않는다
       if (!warm) {
         if (!warm0) { warm0 = true; (renderer.compileAsync ? renderer.compileAsync(scene, camera) : Promise.resolve()).catch(() => {}).then(() => (warm = true)); }
