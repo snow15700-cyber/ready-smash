@@ -52,7 +52,7 @@ function build() {
 }
 
 /* ───────── 2. 서버 SQL ───────── */
-const SQL_FILES = fs.readdirSync(path.join(ROOT, 'supabase')).filter((f) => /^\d+_.*\.sql$/.test(f)).sort();
+const SQL_FILES = fs.readdirSync(path.join(ROOT, 'supabase')).filter((f) => /^\d+_.*\.sql$/.test(f)).sort((a, b) => parseInt(a, 10) - parseInt(b, 10)); // 숫자 순(100이 11보다 뒤)
 let psql = null; // (db, sql) => 출력 (실패하면 throw)
 function findPostgres() {
   const run = (cmd, argv, input) => {
@@ -108,7 +108,7 @@ async function sqlCheck() {
     for (let pass = 0; pass < 4; pass++) {
       const stale = staleFns();
       if (!stale.length) return;
-      const files = [...new Set(stale.map((sig) => lastDefiner(fnName(sig))).filter(Boolean))].sort();
+      const files = [...new Set(stale.map((sig) => lastDefiner(fnName(sig))).filter(Boolean))].sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
       if (!files.length) break;
       for (const f of files) psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', f), 'utf8'));
       psql(DB, SEARCH_PATH_FIX); // 86의 search_path 통일(dynamic alter)은 파일 검색으로 안 잡히니 매번
@@ -467,6 +467,29 @@ async function sqlCheck() {
       must(json(`public.pingpong_xmas_wish_save(${ta}, '고쳐 썼어요', 'ball', false)`).status === 'ok', '91: 숨긴 뒤 고치기가 안 돼요');
       const lm = json(`public.pingpong_xmas_wishes_list(${ta})`);
       must(!lm.wishes.some((x) => x.id === w.id) && lm.mine?.hidden === true, '91: 고친 뒤 다시 보이거나 내 소원 칸에 hidden이 없어요: ' + JSON.stringify(lm.mine));
+    }
+    // 100 🎄 크리스마스 선물: 첫 소원 = 눈 오는 밤 · 5번째 = 산타 흰 수염 · 이미 가졌으면 대신 코인(고급 300 · 전설 1,000)
+    {
+      must(psql(DB, `select string_agg(key || '=' || value, ',' order by key) from public.pingpong_xmas_config where key in ('advent_reward_5', 'advent_reward_10', 'wish_reward_item_id');`)
+        === 'advent_reward_10=emote_xmas_santa,advent_reward_5=acc_xmas_beard,wish_reward_item_id=bg_snow', '100: 선물 설정이 안 들어갔어요');
+      const A = json(`public.pingpong_signup('점검선물새', '1234')`), B = json(`public.pingpong_signup('점검선물헌', '1234')`);
+      psql(DB, `insert into public.pingpong_inventory(player_id, item_id) values ('${B.player.id}', 'bg_snow'), ('${B.player.id}', 'acc_xmas_beard') on conflict do nothing;`);
+      const coins = (id) => +psql(DB, `select coins from public.pingpong_players where id = '${id}';`);
+      const a0 = coins(A.player.id), b0 = coins(B.player.id);
+      const wa = json(`public.pingpong_xmas_wish_save('${A.token}', '눈 오는 밤', 'ball', false)`);
+      const wb = json(`public.pingpong_xmas_wish_save('${B.token}', '눈 오는 밤', 'ball', false)`);
+      must(wa.reward === 'bg_snow' && wa.reward_owned === false && wa.reward_coins === 0 && coins(A.player.id) === a0
+        && +psql(DB, `select count(*) from public.pingpong_inventory where player_id = '${A.player.id}' and item_id = 'bg_snow';`) === 1, '100: 첫 소원 선물이 이상해요: ' + JSON.stringify(wa).slice(0, 200));
+      must(wb.reward === 'bg_snow' && wb.reward_owned === true && wb.reward_coins === 1000 && coins(B.player.id) === b0 + 1000 && wb.player?.coins === b0 + 1000, '100: 이미 가진 소원 선물에 1,000코인이 안 나와요: ' + JSON.stringify(wb).slice(0, 200));
+      must(json(`public.pingpong_xmas_wish_save('${B.token}', '고쳐 씀', 'ball', false)`).reward_coins === 0 && coins(B.player.id) === b0 + 1000, '100: 소원을 고칠 때마다 코인이 또 나와요');
+      // 5번째 상자: 4일치 기록을 미리 넣고 열기
+      psql(DB, `update public.pingpong_xmas_config set value = 'true' where key = 'advent_on';
+        insert into public.pingpong_xmas_checkin(player_id, day_kst, n, coins) select p, (now() at time zone 'Asia/Seoul')::date - (5 - n), n, n * 100
+          from unnest(array['${A.player.id}'::uuid, '${B.player.id}'::uuid]) p, generate_series(1, 4) n;`);
+      const ga = json(`public.pingpong_xmas_gift_open('${A.token}')`), gb = json(`public.pingpong_xmas_gift_open('${B.token}')`);
+      must(ga.n === 5 && ga.special === 'acc_xmas_beard' && ga.already_owned === false && ga.bonus === 0 && ga.player.coins === a0 + 500, '100: 5번째 선물이 이상해요: ' + JSON.stringify(ga).slice(0, 200));
+      must(gb.n === 5 && gb.already_owned === true && gb.bonus === 300 && gb.player.coins === b0 + 1000 + 500 + 300, '100: 이미 가진 수염에 300코인이 안 나와요: ' + JSON.stringify(gb).slice(0, 200));
+      psql(DB, `update public.pingpong_xmas_config set value = 'false' where key = 'advent_on'; delete from public.pingpong_xmas_checkin where player_id in ('${A.player.id}', '${B.player.id}');`);
     }
     // 86: 낚시 잡기 중복 방지 — 한 번 잡은 캐스트는 두 번 잡히지 않음 (동시 호출은 행 잠금으로 직렬화)
     {
@@ -1375,7 +1398,7 @@ async function browserChecks() {
       }
       // 휴대폰은 사람 대결 탁구대 자리에 못 선다 (김제빵·관전·채팅만)
       await p.evaluate(() => window.__smash.plaza.sit(0, 0));
-      must(await p.evaluate(() => document.body.classList.contains('mobile') && !window.__smash.plaza.pz.seat && /PC에서만/.test(document.querySelector('#toast').textContent)), '휴대폰인데 탁구대 자리에 서져요');
+      must(await p.evaluate(() => document.body.classList.contains('mobile') && !window.__smash.plaza.pz.seat && /PC에서만/.test((document.querySelector('#mobile-why')?.textContent || '') + document.querySelector('#toast').textContent)), '휴대폰인데 탁구대 자리에 서져요'); // E-15: 처음 한 번은 안내 창, 그다음은 알림
       const off = await shown('clock=10:20', '#break-banner');
       must(boost ? off.includes(boost) : !off, boost ? `이번 주 ${boost} 띠가 쉬는 시간 밖(10:20)에 안 보여요` : '쉬는 시간이 아닌데 알림이 떠요');
       await p.close();
@@ -1415,7 +1438,15 @@ async function browserChecks() {
       await page.click('#btn-login');
       await waitFor(page, () => !document.querySelector('#signup-form').classList.contains('hidden') || !document.querySelector('#lobby').classList.contains('hidden'), null, 10000, '가입 확인');
       if (await page.isVisible('#signup-form')) { await page.fill('#signup-pin', '1234'); await page.click('#btn-signup'); }
+      // N-04(12/12): 새로 가입하면 '내 복구 코드' 화면이 먼저 뜸 → '적어 뒀어요' 체크 → 확인 (그 뒤 새 회원은 튜토리얼이 뜰 수 있음 → 닫기)
+      await waitFor(page, () => !document.querySelector('#rec-show').classList.contains('hidden') && !document.querySelector('#pin-change').classList.contains('hidden') || !document.querySelector('#lobby').classList.contains('hidden'), null, 10000, '가입 뒤 복구 코드 화면 또는 로비');
+      if (await page.isVisible('#rec-show')) {
+        must(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test((await page.textContent('#rec-code')).trim()), '가입 뒤 복구 코드가 이상해요');
+        await page.evaluate(() => { const c = document.querySelector('#rec-ok'); c.checked = true; c.dispatchEvent(new Event('change')); document.querySelector('#btn-rec-done').click(); });
+      }
       await waitFor(page, () => !document.querySelector('#lobby').classList.contains('hidden'), null, 10000, '로그인 뒤 로비');
+      await page.waitForTimeout(800);
+      await page.evaluate(() => { try { localStorage.setItem('smash-howto-seen', '1'); } catch {} document.querySelector('#howto')?.classList.add('hidden'); });
       await waitFor(page, () => document.querySelectorAll('#lb-missions:not(.hidden) .lm-list li').length === 3, null, 10000, "로비 '오늘의 미션' 카드 3줄");
       await page.evaluate(() => document.querySelector('#btn-closet').click());
       await waitFor(page, () => !document.querySelector('#dress').classList.contains('hidden') && document.querySelectorAll('#item-grid > *').length > 0, null, 15000, '옷장 아이템 목록');
@@ -1501,7 +1532,7 @@ async function browserChecks() {
         const p = await ctx.newPage();
         opened.push(p); // 만드는 도중 실패해도 finally에서 닫게
         watch(p, '광장 ' + nick, errs);
-        await p.goto(URL + '/?debug=1&intro=0&acct=' + acct, { timeout: LOAD }); // 86: window.__smash는 ?debug일 때만 노출
+        await p.goto(URL + '/?debug=1&intro=0&teaser=0&acct=' + acct, { timeout: LOAD }); // 86: window.__smash는 ?debug일 때만 노출 · teaser=0: 연말 예고 상자(분수 위)가 명예의 전당 클릭을 가려서 (12/14 9시까지)
         await waitFor(p, () => window.__smash?.world && !document.querySelector('#login').classList.contains('hidden'), null, LOAD, '광장 탭 준비');
         // 치는 방법 창·업데이트 내역 창(못 본 새 업데이트가 있으면 광장에서 저절로 뜸 — 랭킹 건물 클릭을 가림)은 본 걸로
         await p.evaluate(async () => { const { LATEST_UPDATE } = await import('/src/updates.js'); try { localStorage.setItem('smash-howto-seen', '1'); localStorage.setItem('smash-updates-seen', LATEST_UPDATE); } catch {} document.querySelector('#howto')?.classList.add('hidden'); });

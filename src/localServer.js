@@ -3,6 +3,7 @@
 import { store, validPin, AI_HITS_PER_COIN, AI_DAY_MAX, AI_DAY_MAX_BOOST } from './account.js';
 import { BOSS_SETS, ITEMS, ITEM, GRADES, GACHA_PRICE, poolPity, EMOTE_SLOTS } from './items.js';
 import { SEASON_XMAS } from './xmas/flag.js';
+import { XMAS_GIFTS, xmasDupCoins } from './xmas/rewards.js'; // 100 🎄 선물 + 이미 가졌으면 코인
 import { ACH, REWARD, GAG_PADDLES } from './achievements.js';
 // 업적과 같이 주는 아이템 (supabase/70 pingpong_ach_items와 같게): 🐋 대어잡이 막 클리어 = 사장님 옷 몸 + 머리
 const ACH_ITEMS = Object.fromEntries(BOSS_SETS.map((b) => [b.ach, ['body_' + b.outfit, 'head_' + b.hat]]));
@@ -1219,11 +1220,24 @@ export function localServer(fn, a) {
         row.ornament = orn;
         row.text = text;
         row.updated_at = now;
+        // 100: 첫 소원 선물(기본 눈 오는 밤, db.xmasWishReward로 바꿔 시험) · 이미 가졌으면 대신 코인
+        let reward = null, rOwned = false, rCoins = 0;
+        const rcfg = db.xmasWishReward !== undefined ? db.xmasWishReward : XMAS_GIFTS.wish;
+        if (!row.rewarded && rcfg && ITEM[rcfg]) {
+          p.owned ||= [];
+          rOwned = p.owned.includes(rcfg);
+          if (rOwned) { rCoins = xmasDupCoins(rcfg); p.coins = (p.coins || 0) + rCoins; } else p.owned.push(rcfg);
+          row.rewarded = true;
+          reward = rcfg;
+        }
         const lk = likes[row.id] || [];
         out = {
           status: 'ok',
           is_new: isNew,
-          reward: null, // 6단계에서 보상 아이템 확정 시 연결
+          reward,
+          reward_owned: rOwned,
+          reward_coins: rCoins,
+          player: pj(p),
           wish: {
             id: row.id,
             nick: row.anonymous ? '익명의 산타' : row.nickname,
@@ -1283,7 +1297,7 @@ export function localServer(fn, a) {
     }
   } else if (fn === 'pingpong_xmas_gift_status' || fn === 'pingpong_xmas_gift_open' || fn === 'local_xmas_skip_day') {
     // 🎄 6단계 매일 선물 상자 (supabase/84_xmas_advent.sql와 같은 규칙). 로컬은 advent_on 늘 켬.
-    // 하루 1번 · N번째 = N×100코인 · 10번까지 · 5·10번째 특별 보상은 db.xmasAdventReward[5|10] (기본 없음, 'sleigh' = 눈썰매)
+    // 하루 1번 · N번째 = N×100코인 · 10번까지 · 5·10번째 특별 보상은 db.xmasAdventReward[5|10] (기본 = XMAS_GIFTS(100), 'sleigh' = 눈썰매) · 이미 가졌으면 대신 코인
     const ad = (db.xmasAdvent ||= { shift: 0, rows: {} });
     const today = koreaDay(nowMs() + (ad.shift || 0) * 86400e3);
     const p = a.p_token ? me() : null;
@@ -1298,7 +1312,7 @@ export function localServer(fn, a) {
     else {
       const n = rows.length + 1, coins = n * 100;
       let special = null, owned = false;
-      const cfg = (n === 5 || n === 10) ? (db.xmasAdventReward || {})[n] : null;
+      const cfg = (n === 5 || n === 10) ? (db.xmasAdventReward || XMAS_GIFTS)[n] : null;
       if (cfg === 'sleigh') {
         special = 'sleigh';
         const sv = (p.cm ||= { cars: ['roadster'], pets: ['corgi'], pet: 'corgi', names: {}, time: {}, st: { jumps: 0, slows: 0, quotes: 0, ee: 0, mclear: false }, pulls: 0 });
@@ -1310,9 +1324,10 @@ export function localServer(fn, a) {
         owned = p.owned.includes(cfg);
         if (!owned) p.owned.push(cfg);
       }
+      const bonus = owned ? xmasDupCoins(special) : 0; // 100
       rows.push({ n, day: today, coins, special });
-      p.coins = (p.coins || 0) + coins;
-      out = { status: 'ok', n, coins, special, already_owned: owned, player: pj(p) };
+      p.coins = (p.coins || 0) + coins + bonus;
+      out = { status: 'ok', n, coins, special, already_owned: owned, bonus, player: pj(p) };
     }
   } else if (fn === 'pingpong_logout') {
     delete db.sessions[a.p_token];
