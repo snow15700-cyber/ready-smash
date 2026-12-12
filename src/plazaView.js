@@ -530,7 +530,8 @@ export function createPlazaView(world, handlers) {
     return { ground: [groundP.x, groundP.z] };
   }
 
-  // ───── 입력: 왼쪽 클릭(탭) = 걷기, 오른쪽 버튼 끌기(휴대폰은 한 손가락 끌기) = 돌리기, 휠(두 손가락) = 가까이/멀리 ─────
+  // ───── 입력: 왼쪽 클릭(탭) = 걷기, 왼쪽·오른쪽 버튼 끌기(휴대폰은 한 손가락 끌기) = 돌리기, 휠(두 손가락) = 가까이/멀리 ─────
+  // 끄는 방향 = 보는 방향(12/12): 오른쪽으로 끌면 오른쪽을, 아래로 끌면 아래를 봄 (1인칭·3인칭·셀카 모두 같은 방식)
   const canvas = world.renderer.domElement;
   const ptrs = new Map(); // pointerId → { x, y, x0, y0, t0, btn, moved }
   let pinch0 = 0, pinchDist0 = 0;
@@ -563,10 +564,10 @@ export function createPlazaView(world, handlers) {
       if (!cam.fp) cam.dist = clampN(pinch0 * (pinchDist0 / d), CAM.minDist, CAM.maxDist);
       return;
     }
-    // 돌리기: 마우스는 오른쪽 버튼, 손가락은 한 손가락 끌기 (1인칭은 위쪽 하늘까지 올려다보기 가능)
-    if ((p.btn === 2 || p.touch) && p.moved) {
+    // 돌리기: 마우스는 왼쪽·오른쪽 버튼 끌기(조금만 움직이고 떼면 클릭), 손가락은 한 손가락 끌기 (1인칭은 위쪽 하늘까지 올려다보기 가능)
+    if ((p.btn === 0 || p.btn === 2 || p.touch) && p.moved) {
       const fp = cam.fpK > 0.5;
-      cam.yaw += dx * (fp ? 0.0045 : 0.006) / zoomK; // 당겨 볼수록 천천히 돌아감
+      cam.yaw -= dx * (fp ? 0.0045 : 0.006) / zoomK; // 오른쪽으로 끌면 오른쪽을 봄(위아래와 같은 방식) · 당겨 볼수록 천천히 돌아감
       const minP = fp ? CAM.fpMinPitch : CAM.minPitch, maxP = fp ? CAM.fpMaxPitch : CAM.maxPitch;
       cam.pitch = cam.shownPitch = clampN((cam.shownPitch ?? cam.pitch) + dy * (fp ? 0.0038 : 0.004) / zoomK, minP, maxP);
       cam.manual = true;
