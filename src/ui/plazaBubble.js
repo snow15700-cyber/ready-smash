@@ -10,7 +10,8 @@ import { myEquip, myTitle } from '../account.js';
 import { titleText } from '../achievements.js';
 import { initAudio, playUI } from '../audio.js';
 import { BUBBLE_IN, BUBBLE_OUT, PLAZA } from '../arena-plaza.js';
-import { WAVE_DUR, applyWave, prepWave, setCut, waveR } from '../bubbleFx.js';
+import { WAVE_DUR, applyWave, prepWave, setCut, waveR, wavePreview } from '../bubbleFx.js';
+import { pnow, plap } from '../perfProbe.js';
 import { Game } from '../game.js';
 import { victoryCamOn } from '../victory.js';
 import { applyLook, arenaOf } from '../items.js';
@@ -294,12 +295,32 @@ function prep() {
 }
 // 경기 시작 전 미리 준비 (12/2): 물결은 처음 한 번 광장·배경 재질을 물결용으로 바꾸는데(prepWave), 그 새 재질의 그림 준비(셰이더)가
 // 첫 경기 시작 순간에 몰려 화면이 1~2초 멈췄다. 대기실·김제빵 탁구대로 갈 때 재질을 먼저 바꾸고 그림 준비를 걸어 둔다 (scene.js warmArena)
-let warmedRoot = null;
+// 12/13 (optimization.md 9번): 광장이 보이는 채로 광장 재질을 바꾸면 다음 프레임에 셰이더 45개를 그 자리에서 만들어 0.8초 멈췄다 →
+// 세 단계로 나눔 (부를 때마다 한 단계, 여러 프레임에 걸쳐): ① 바꿀 재질의 복사본으로 셰이더를 뒤에서 만들기(compileAsync, 끝날 때까지 기다림)
+// ② 진짜 재질 바꾸기(이미 만든 셰이더를 다시 씀) ③ 경기 배경 그림 올리기·셰이더 주문(scene.js warmArena). 덜 끝났는데 경기가 시작되면 예전처럼 그때 준비
+let warmedRoot = null, plazaShaders = 'no', prepRoot = null;
 export function warmWave() {
   if (!world.plaza || !world.arena || warmedRoot === world.arena.root || !world.plazaOn || mw.on || bub.phase !== 'off') return;
-  prep();
-  resetWave();
-  if (world.warmArena()) warmedRoot = world.arena.root;
+  const t = pnow();
+  if (!world.plaza.root.userData.wave && plazaShaders !== 'ready') { // ① 처음 한 번
+    if (plazaShaders === 'no') {
+      plazaShaders = 'wait';
+      const tmp = wavePreview(world.plaza.root);
+      world.renderer.compileAsync(tmp, world.camera, world.scene).catch(() => {}).then(() => { plazaShaders = 'ready'; });
+      // 복사본 재질은 버리지 않음: 버리면(dispose) 같이 쓰는 셰이더까지 지워질 수 있음 (한 번뿐, 작음)
+    }
+    plap('경기 배경 미리 준비 ① 셰이더 뒤에서 만들기', t);
+    return;
+  }
+  if (prepRoot !== world.arena.root) { // ②
+    prep();
+    resetWave();
+    prepRoot = world.arena.root;
+    plap('경기 배경 미리 준비 ② 물결 재질 바꾸기', t);
+    return;
+  }
+  if (world.warmArena()) warmedRoot = world.arena.root; // ③
+  plap('경기 배경 미리 준비 ③ 배경 그림 올리기', t);
 }
 function resetWave() {
   if (pw) applyWave(pw, 1e5, 'off');

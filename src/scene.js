@@ -289,7 +289,12 @@ export function createWorld(canvas) {
     const b0 = bg0;
     applyEnv(arena);
     // 배경 그림(텍스처)도 미리 그래픽 카드에 올려 둔다
-    arena.root.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k of ['map', 'emissiveMap', 'alphaMap', 'normalMap']) if (m[k]?.isTexture) renderer.initTexture(m[k]); });
+    // 12/13: 한 프레임에 다 올리면 멈칫해서 프레임마다 4ms 안에서 나눠 올림 (optimization.md 9번)
+    const texs = new Set();
+    arena.root.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k of ['map', 'emissiveMap', 'alphaMap', 'normalMap']) if (m[k]?.isTexture) texs.add(m[k]); });
+    const tq = [...texs];
+    const up = () => { const t0 = performance.now(); while (tq.length && performance.now() - t0 < 4) renderer.initTexture(tq.shift()); if (tq.length) requestAnimationFrame(up); };
+    requestAnimationFrame(up);
     renderer.compileAsync(scene, camera).catch(() => {});
     // 되돌리기 (광장 하늘·빛은 plazaSky가 매 프레임 다시 맞춘다)
     plaza.root.visible = shown[0]; arena.root.visible = shown[1]; if (table) table.visible = shown[2];
