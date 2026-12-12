@@ -3,6 +3,7 @@
 // 글꼴 Pretendard(화면 글자용, 쓰는 글자 묶음만 받음). 로고는 Jua 그대로
 import { crashDebug } from './ui/crash.js'; // 🛟 그래픽 실패·오류 안내 (HANDOVER L-15) — 맨 처음에 불러야 다른 파일 오류도 잡음
 import { offlineDebug } from './ui/offline.js'; // 📡 인터넷 끊김 안내 (HANDOVER P-08)
+import { noticeDebug } from './ui/notice.js'; // 📢 관리자 공지 띠 (HANDOVER A-06, SQL 96)
 import { watchIcons } from './emojiIcons.js';
 import { SEASON_XMAS } from './xmas/flag.js';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
@@ -70,7 +71,7 @@ if (IS_TEST) {
   document.body.classList.add('is-test');
   const tag = document.createElement('div');
   tag.textContent = '🧪 테스트 버전';
-  tag.style.cssText = 'position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:9999;padding:4px 12px;border-radius:999px;background:#ffcc00;color:#222;font:bold 13px sans-serif;pointer-events:none;';
+  tag.style.cssText = 'position:fixed;top:calc(8px + var(--notice-h, 0px));left:50%;transform:translateX(-50%);z-index:9999;padding:4px 12px;border-radius:999px;background:#ffcc00;color:#222;font:bold 13px sans-serif;pointer-events:none;';
   document.body.appendChild(tag);
 }
 if (!ONLINE) { $('mode-note').classList.remove('hidden'); $('mode-note').title = '서버 설정이 없어 로컬 테스트 모드예요 (같은 브라우저의 탭끼리만 연결)'; }
@@ -268,7 +269,7 @@ const perf = new URLSearchParams(location.search).has('fps') ? (() => {
 requestAnimationFrame(loop);
 // 86: 디버그 훅은 ?debug 파라미터가 있거나 개발 모드일 때만 노출한다 (출시 빌드에서는 숨김).
 // check.cjs 브라우저 테스트는 ?debug=1로 페이지를 연다.
-if (new URLSearchParams(location.search).has('debug') || import.meta.env.DEV) window.__smash = { crash: crashDebug, offline: offlineDebug, entry: entryDebug, rm: rmDebug, qm: qmDebug, goal: goalDebug, plaza: plazaDebug, fish: fishDebug, cats: catsDebug, props: propsDebug, town: townDebug, sights: sightsDebug, commute: commuteDebug, bfBoat: bfBoatDebug, bfCrew: bfCrewDebug, xmasWish: xmasWishDebug, xmasSnow: xmasSnowDebug, xmasCarol: xmasCarolDebug, xmasAdvent: xmasAdventDebug, xmasTeaser: xmasTeaserDebug, photo: photoDebug, album: albumDebug, fourcut: fourCutDebug, photoPhone: photoPhoneDebug, newArrows: newArrowsDebug, full: fullscreenDebug, install: installDebug, PV, INTRO, world, testBan, shop: { testCoins, gacha, buyItem, equipItem, myEquip }, get intro() { return intro; }, get game() { return game; }, get match() { return match; }, get room() { return room; }, get crowd() { return crowd; } };
+if (new URLSearchParams(location.search).has('debug') || import.meta.env.DEV) window.__smash = { crash: crashDebug, offline: offlineDebug, notice: noticeDebug, entry: entryDebug, rm: rmDebug, qm: qmDebug, goal: goalDebug, plaza: plazaDebug, fish: fishDebug, cats: catsDebug, props: propsDebug, town: townDebug, sights: sightsDebug, commute: commuteDebug, bfBoat: bfBoatDebug, bfCrew: bfCrewDebug, xmasWish: xmasWishDebug, xmasSnow: xmasSnowDebug, xmasCarol: xmasCarolDebug, xmasAdvent: xmasAdventDebug, xmasTeaser: xmasTeaserDebug, photo: photoDebug, album: albumDebug, fourcut: fourCutDebug, photoPhone: photoPhoneDebug, newArrows: newArrowsDebug, full: fullscreenDebug, install: installDebug, PV, INTRO, world, testBan, shop: { testCoins, gacha, buyItem, equipItem, myEquip }, get intro() { return intro; }, get game() { return game; }, get match() { return match; }, get room() { return room; }, get crowd() { return crowd; } };
 // 창·버튼의 이모지 → 단색 선 아이콘 (design.md 1장). 말하기 문구(.pz-chat)는 data-emoji로 그대로
 // 2단계: 알림 글(토스트)·업적 알림·경기 화면·VS 소개도 (응원 버튼·팀 색 하트는 data-emoji로 그대로)
 for (const id of ['lobby', 'login', 'pin-change', 'rank', 'dress', 'updates', 'howto', 'toast', 'ach-pop', 'hud', 'vs-intro']) watchIcons(document.getElementById(id));

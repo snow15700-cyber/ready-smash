@@ -256,6 +256,13 @@ export async function aiRally(hits) {
   return r.coins || 0;
 }
 
+/* ───────── 📢 공지 + 🚨 상점 닫힘 (supabase/96_notice_shop_switch.sql) ───────── */
+// 누구나(손님도). { status: 'ok', notice: { text, level: 'info'|'warn', until } | null, shop_closed }
+export async function getNotice() {
+  return call('pingpong_notice', {});
+}
+account.shopClosed = false;
+
 /* ───────── 상점·옷장 (supabase/06_shop.sql) ───────── */
 // account.shop = { owned: Set(아이템 id), pity: { char, arena }, free: 남은 무료 뽑기 횟수(25) }  (상점을 열 때 불러온다)
 account.shop = null;
