@@ -169,3 +169,23 @@ a.adm-btn { display: inline-block; text-decoration: none; }
 .adm-hours { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; }
 .adm-hours .adm-dim { width: 100%; }
 .adm-nt-count { text-align: right; margin-top: -4px; }
+
+/* ── 🚨 상점 닫기 스위치 (SQL 96) ── */
+.adm-shop { border: 2px solid rgba(255,90,96,.55); background: rgba(215,38,46,.12); }
+.adm-shop.closed { border-color: #ff5a60; background: rgba(215,38,46,.38); box-shadow: 0 0 0 3px rgba(215,38,46,.35), 0 8px 28px rgba(0,0,0,.25); }
+.adm-shop-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.adm-shop h2 { margin-bottom: 4px; }
+.adm-shop-state { margin: 0; font-size: 15px; }
+.adm-shop-warn { margin: 12px 0 0; padding: 8px 10px; border-radius: 10px; background: rgba(0,0,0,.2); font-size: 14px; }
+.adm-toggle {
+  position: relative; flex: none; width: 132px; height: 60px; border-radius: 999px; cursor: pointer;
+  border: 2px solid rgba(255,255,255,.5); background: rgba(255,255,255,.16); transition: background .15s;
+  font: inherit; font-weight: 800; font-size: 17px; color: #fff;
+}
+.adm-toggle:hover { filter: brightness(1.1); }
+.adm-toggle-knob { position: absolute; top: 5px; left: 6px; width: 46px; height: 46px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.3); transition: left .15s; }
+.adm-toggle-txt { position: absolute; top: 0; bottom: 0; right: 18px; display: flex; align-items: center; }
+.adm-toggle.on { background: var(--tt-red-hi); border-color: #fff; }
+.adm-toggle.on .adm-toggle-knob { left: 78px; }
+.adm-toggle.on .adm-toggle-txt { right: auto; left: 18px; }
+@media (max-width: 560px) { .adm-shop-row { flex-direction: column; align-items: flex-start; } }

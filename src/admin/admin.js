@@ -7,6 +7,7 @@ import { openChange } from './change.js';
 import { esc, kst, empty, pill, toast } from './ui.js';
 import { renderPeople, playerLogVal, playerUndoPlan } from './people.js';
 import { renderReports, refreshCount } from './reports.js';
+import { shopCardHtml, bindShop, shopLogVal, shopUndoPlan } from './shop.js';
 import { loadNotice, noticeCardHtml, bindNotice, noticeLogVal, noticeUndoPlan } from './notice.js';
 
 const app = document.getElementById('adm-app');
@@ -71,6 +72,8 @@ function boardHtml(s, n) {
   const now = Date.now();
 
   return `
+    ${shopCardHtml(n)}
+
     ${noticeCardHtml(n)}
 
     <section class="adm-card">
@@ -185,6 +188,7 @@ async function showOps(box) {
   }
   box.innerHTML = boardHtml(s, n);
   lastState = s;
+  bindShop(box, ctx);
   bindNotice(box, ctx);
   box.querySelectorAll('[data-act]').forEach((b) => { b.onclick = () => onAction(b.dataset); });
   document.getElementById('adm-log-n').onchange = (e) => { logLimit = +e.target.value; loadLog(); };
@@ -318,7 +322,7 @@ const ACTION_NAME = {
   login: '로그인', login_locked: '로그인 잠김', admin_set: '관리자 만들기·비밀번호', admin_drop: '관리자 지우기',
   xmas_sale: '🛍️ 크리스마스 판매', xmas_config: '⚙️ 설정값', goal_approve: '🤝 주간 목표 허락',
   player_coins: '🪙 코인', player_ban: '⛔ 정지', player_unban: '✅ 정지 풀기', player_pin_reset: '🔑 임시 PIN',
-  player_delete: '🗑️ 계정 지우기', report_done: '🚩 신고 처리함', notice: '📢 공지',
+  player_delete: '🗑️ 계정 지우기', report_done: '🚩 신고 처리함', notice: '📢 공지', shop_closed: '🚨 상점 닫기',
 };
 const cfgLabel = (k) => CONFIG_ROWS.find((r) => r[0] === k)?.[1] || k;
 
@@ -328,6 +332,7 @@ function logVal(action, v) {
   if (action === 'xmas_sale' && 'on_sale' in v) return `${esc(v.on_sale)}개 판매`;
   if (action === 'xmas_config' && 'value' in v) return v.value == null || v.value === '' ? empty : `<code>${esc(v.value)}</code>`;
   if (action === 'goal_approve' && 'approved' in v) return pill(!!v.approved, '허락함', '안 함');
+  if (action === 'shop_closed') { const sv = shopLogVal(v); if (sv != null) return sv; }
   if (action === 'notice') { const nv = noticeLogVal(v); if (nv != null) return nv; }
   if (action === 'report_done' && 'report' in v) return `#${esc(v.report)} ${v.status === 'open' ? '안 봄' : '처리함'}`;
   const pv = playerLogVal(action, v);
@@ -376,6 +381,7 @@ function undoPlan(row) {
     };
   }
   if (row.action === 'notice') return noticeUndoPlan(row);
+  if (row.action === 'shop_closed') return shopUndoPlan(row);
   return playerUndoPlan(row); // 사람 줄(코인·정지·풀기). 로그인·임시 PIN·지우기·신고 처리 등은 null = 버튼 없음
 }
 

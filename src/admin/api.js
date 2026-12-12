@@ -52,5 +52,7 @@ export const api = {
   goalApprove: (week, on, reason) => call('pingpong_admin_goal_approve', { p_token: tok(), p_week: week, p_on: on, p_reason: reason }),
   // 📢 공지 (SQL 96) — notice()는 게임과 같은 함수(토큰 없음). adminNotice: 글 빈 값 = 지우기, 시간 0 = 지울 때까지
   notice: () => call('pingpong_notice', {}),
+  // 🚨 상점 닫기 (SQL 96) — true = 닫기(뽑기·아이템 사기 멈춤)
+  adminShop: (closed, reason) => call('pingpong_admin_shop', { p_token: tok(), p_closed: closed, p_reason: reason }),
   adminNotice: (text, level, hours, reason) => call('pingpong_admin_notice', { p_token: tok(), p_text: text, p_level: level, p_hours: hours, p_reason: reason }),
 };
