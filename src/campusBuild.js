@@ -16,6 +16,7 @@ import { buildXmasLights } from './xmas/plazaDecor.js';
 import { buildXmasTree } from './xmas/tree.js';
 import { buildXmasCozy } from './xmas/cozy.js';
 import { buildTrailDeco } from './xmas/trailDeco.js';
+import { buildPhotoSpots, SPOTS_MOCK } from './xmas/photoSpots.js';
 
 const FONT = (px) => `bold ${px}px Jua, sans-serif`;
 let rnd = seeded(2511);
@@ -205,6 +206,7 @@ export function buildCampus({ game = false } = {}) {
     root.add(buildXmasLights()); // 🎄 야간 줄전구 (docs/dev/xmas.md 1단계)
     root.add(buildXmasCozy(anim)); // 🔥 모닥불 쉼터 & 벤치 2개 (docs/dev/xmas.md 3단계)
     root.add(buildTrailDeco(anim)); // 🕯️ 둘레길 따뜻한 눈길 (docs/dev/xmas.md 8-4 ③)
+    if (SPOTS_MOCK) root.add(buildPhotoSpots(anim)); // 📸 사진 명소 시안(8-4 ④) — 고르기 전엔 ?spots=a|b 일 때만
   }
   root.traverse((o) => { if (o.isMesh && !o.material.transparent && !o.userData.noCast) o.receiveShadow = true; });
   return { root, anim, bakery: bk, dolphins, shops, ground, snowLayer, xmasTree };
