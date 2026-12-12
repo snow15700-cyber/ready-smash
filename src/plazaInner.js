@@ -1,15 +1,15 @@
-// 🧱 광장 안쪽 다듬기 시안 (docs/dev/xmas.md 8-3 · 8-4 ⑤) — 고르기 전엔 ?inner=a|b 일 때만 지음 (campusBuild.js)
+// 🧱 광장 안쪽 다듬기 (docs/dev/xmas.md 8-3 · 8-4 ⑤) — 영구(연말 스위치와 상관없음), campusBuild.js
+//   12/12 사용자 확정: 바닥 A · 화분 A (B안 코드는 'b'로 남겨 둠 — 다시 비교하려면 ?inner=b)
 //   ① 탁구대 구역 바닥(사람 대결 3개 + 김제빵): A 코트 선(밝은 화강석 네모 + 흰 선) · B 둥근 포장(따뜻한 돌 원 + 밝은 테두리, 분수 포장과 같은 느낌)
 //      — 불꽃 원(반지름 6m)보다 안쪽(가장 먼 곳 4.4m)이라 경기 중 고리와 안 겹침
 //   ② 돌바닥↔잔디 경계 낮은 화강석 연석(높이 10cm — 걷기는 그대로, 막지 않음) · 광장 안 잔디밭 테두리도
-//   ③ 빈 곳 화분 4개: A 네모 화강석 화분 + 둥근 덤불 · B 둥근 화분 + 작은 나무
+//   ③ 빈 곳 화분 4개(campusLayout.js PLANTERS, 걷기 막기 arena-plaza.js): A 네모 화강석 화분 + 둥근 덤불 · B 둥근 화분 + 작은 나무
 // 노트북 규칙: 같은 모양은 InstancedMesh 하나 · 연석은 상자 몇 개(합쳐짐) · 작은 것은 그림자 안 드리움
 import * as THREE from 'three';
 import { canvasTex } from './arena-kit.js';
-import { KIM_SPOT, LAWNS, TABLE_SPOTS } from './campusLayout.js';
+import { KIM_SPOT, LAWNS, PLANTERS, TABLE_SPOTS } from './campusLayout.js';
 
-export const INNER_MOCK = new URLSearchParams(location.search).get('inner'); // 'a' | 'b' | null
-const PLANTERS = [[-4, 13], [4, 13], [-3.5, 22.5], [8.5, 21]];
+const INNER_Q = new URLSearchParams(location.search).get('inner'); // 비교용: ?inner=b 면 버린 B안
 const lam = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
 const flat = (mesh, y) => { mesh.rotation.x = -Math.PI / 2; mesh.position.y = y; mesh.receiveShadow = true; mesh.userData.noCast = true; return mesh; };
 const deco = (m) => { m.material.polygonOffset = true; m.material.polygonOffsetFactor = -1; m.material.polygonOffsetUnits = -1; return m; };
@@ -89,7 +89,7 @@ function planters(kind, root) {
 
 export function buildPlazaInner() {
   const root = new THREE.Group(); root.name = 'plaza-inner';
-  const kind = INNER_MOCK === 'b' ? 'b' : 'a';
+  const kind = INNER_Q === 'b' ? 'b' : 'a';
   courts(kind, root); curbs(root); planters(kind, root);
   return root;
 }

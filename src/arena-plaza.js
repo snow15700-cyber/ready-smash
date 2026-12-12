@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { addBox, std } from './arena-kit.js';
 import { buildCampus } from './campusBuild.js';
 import { fillProps } from './campusModels.js';
-import { ARMS, BF_BOAT, BF_DOCK, SEA_Y, onBfDock, BOARD, CAT_NOOK, DECK, FOUNTAIN, heightAt, KIM_SPOT, LIGHTHOUSES, MARKET, onPier, PARKING, PIER, SHOP_SPOTS, STAIRS, SPAWN, SPOTS, TABLE_SPOTS, toWorld } from './campusLayout.js';
+import { ARMS, BF_BOAT, BF_DOCK, SEA_Y, onBfDock, BOARD, CAT_NOOK, DECK, FOUNTAIN, heightAt, KIM_SPOT, LIGHTHOUSES, MARKET, onPier, PARKING, PIER, PLANTERS, SHOP_SPOTS, STAIRS, SPAWN, SPOTS, TABLE_SPOTS, toWorld } from './campusLayout.js';
 import { DECK_TELE_Z } from './campusProps.js';
 import { GACHA_OUT, SHOP_D } from './campusShops.js';
 import { SEASON_XMAS } from './xmas/flag.js';
@@ -70,6 +70,7 @@ export const PLAZA = {
     box(SPOTS.board, -1.8, 1.8, -0.35, 0.35),
     box(SPOTS.fishBoard, -1.8, 1.8, -0.35, 0.35), // 낚시 게시판 (서쪽 계단 위 풀밭)
     { x: SPOTS.photo.x, z: SPOTS.photo.z, r: 2.1 },
+    ...PLANTERS.map(([x, z]) => flat(x - 0.85, x + 0.85, z - 0.85, z + 0.85)), // 🧱 네모 화분 4개 (xmas.md 8-4 ⑤)
     box(SPOTS.truck, -2.55, 2.95, -1.2, 1.55), // 푸드트럭 (11/28 새 모습, 앞으로 나온 계산대까지)
     box(SPOTS.truck, -1.6, 0.6, 2.15, 3.05), // 판매창 앞 탁자·의자 (10장 ②: 트럭과 탁자 사이를 나눠서 판매창 앞(운전석 쪽 끝)에 설 수 있게)
     box(SPOTS.vending, -0.65, 1.8, -0.5, 0.7), // 자판기 1대 + 분리수거함 2개 (11/28)

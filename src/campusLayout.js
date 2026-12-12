@@ -23,6 +23,8 @@ export const SPOTS = {
 // 김제빵 탁구대는 빵집과 같이 상점 골목 남쪽 끝)
 export const TABLE_SPOTS = [[-14, 15], [14, 15], [-7, 28.5]];
 export const KIM_SPOT = [-13.2, 7.2];
+// 🧱 빈 곳 네모 화강석 화분 4개 (xmas.md 8-4 ⑤, 12/12 사용자 확정 A — 걷기 막기: arena-plaza.js blocks, 불꽃 원 밖)
+export const PLANTERS = [[-4, 13], [4, 13], [-3.5, 22.5], [8.5, 21]];
 export const SPAWN = [0, 10.5];
 // 🚗 주차장 ('09시까지 출근하세요' 입구, docs/dev/commute.md 3장 — 사용자 확정 11/29 ③ 2층 주차 빌딩): 광장 서쪽 밖 풀밭(축구장 남쪽, 바다 앞).
 // 그룹 +z(앞) = 동쪽(광장 쪽). w = 남북 · d = 동서. gate = 누르면 걸어가는 곳(정산소 앞, 광장 서쪽 끝 안)
