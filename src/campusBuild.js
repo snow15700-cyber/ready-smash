@@ -6,7 +6,8 @@ import { buildMainHall } from './campusBuilding.js';
 import { floorMesh, pathMesh } from './campusFloor.js';
 import { closetShop, fameShop, gachaShop } from './campusShops.js';
 import { addLampGlow, makeDolphins, makeSea } from './campusFx.js';
-import { DECK, FOUNTAIN, KIM_SPOT, LAWNS, PARKING, PATHS, SEA_Y, SHOP_SPOTS, SPAWN, SPOTS, TABLE_SPOTS } from './campusLayout.js';
+import { DECK, FOUNTAIN, KIM_SPOT, LAWNS, PARKING, PATHS, SEA_Y, SHOP_SPOTS, SPAWN, SPOTS, TABLE_SPOTS, TRAIL_BENCHES } from './campusLayout.js';
+import { trailMesh } from './campusTrail.js';
 import { buildParkingLot } from './games/commute/parkingLot.js';
 import { buildPierArea } from './campusPier.js';
 import { bakery, board, clockTower, FISH_NOTES, deck, foodTruck, fountain, photoZone, vending } from './campusProps.js';
@@ -119,6 +120,9 @@ export function buildCampus({ game = false } = {}) {
   for (const [x0, z0, x1, z1] of PATHS) {
     root.add(pathMesh([x0, z0, x1, z1], 0.012));
   }
+  // 🚶 광장 바깥 둘레길 (docs/dev/xmas.md 8단계) + 길가 벤치 3개 (앉기: plazaProps.js SEATS 끝)
+  root.add(trailMesh());
+  for (const B of TRAIL_BENCHES) { const b = bench(); b.position.set(B.x, 0, B.z); b.rotation.y = B.yaw; root.add(b); }
   // 서쪽 밖 축구장 (사진 2, 줄무늬)
   const pitchT = canvasTex(256, 512, (g) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#4caf50' : '#5cbf5f'; g.fillRect(0, i * 64, 256, 64); } g.strokeStyle = '#fff'; g.lineWidth = 6; g.strokeRect(8, 8, 240, 496); g.beginPath(); g.moveTo(8, 256); g.lineTo(248, 256); g.stroke(); g.beginPath(); g.arc(128, 256, 40, 0, 7); g.stroke(); });
   const pitch = new THREE.Mesh(new THREE.PlaneGeometry(9, 20), new THREE.MeshLambertMaterial({ map: pitchT }));

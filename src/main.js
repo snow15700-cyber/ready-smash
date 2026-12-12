@@ -163,8 +163,6 @@ entrySplash.init((r) => {
   const r = await autoLogin();
   entrySplash.setAuthDone(r);
 })();
-// 🚶🎄 둘레길 시안 (docs/dev/xmas.md 8-4 ①): ?trail=a|b|c 일 때만 불러옴 — 고르면 지움
-if (/[?&]trail=/.test(location.search)) import('./xmas/trailMock.js').then((m) => m.initTrailMock(world));
 /* ───────── 매 프레임 ───────── */
 let shadowT = -9, entryPlazaHooked = false;
 function loop() {

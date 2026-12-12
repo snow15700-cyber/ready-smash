@@ -7,7 +7,7 @@ import { watchIcons } from '../../emojiIcons.js';
 import * as THREE from 'three';
 import { account, plazaBuy } from '../../account.js';
 import { playUI } from '../../audio.js';
-import { PIER, SPOTS, toWorld } from '../../campusLayout.js';
+import { PIER, SPOTS, TRAIL_BENCHES, toWorld } from '../../campusLayout.js';
 import { VEND_OUT } from '../../campusProps.js';
 import { hud } from '../../ui/hud.js';
 import { renderMe } from '../../ui/login.js';
@@ -56,6 +56,13 @@ for (const bx of [-16.6, -12.6]) {
 }
 // 🔥 연말 모닥불 쉼터 벤치 2개 (docs/dev/xmas.md 3단계 — 끝에 붙여 기존 좌석 번호 보존)
 if (SEASON_XMAS) SEATS.push(...CAMPFIRE_SEATS);
+// 🚶 둘레길 벤치 3개 (campusLayout.js TRAIL_BENCHES, xmas.md 8단계 — 영구). 맨 끝에 붙임(번호 보존). 걸어가는 곳 = 벤치 앞
+for (const [n, B] of TRAIL_BENCHES.entries()) {
+  for (const lx of [-0.42, 0.42]) {
+    const [x, z] = toWorld(B, lx, 0.05);
+    SEATS.push({ x, z, y: BENCH_Y, yaw: B.yaw, stand: toWorld(B, lx, -0.95), group: `tr${n}` });
+  }
+}
 
 // ── 내 상태 · 다른 사람 모습 ──
 const me = { h: null, s: null, busy: false }; // h = [음식, 받은 시각(ms), 무늬] · s = 앉은 자리 번호
