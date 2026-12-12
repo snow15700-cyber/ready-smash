@@ -25,6 +25,7 @@ import { ic } from '../icons.js';
 import { joinPlaza, makeCode } from '../net.js';
 import { cleanWalk, createPlazaView, planWalk, posAt } from '../plazaView.js';
 import { addons, plazaApi } from './plazaAddons.js';
+import { initKeys } from './plazaKeys.js'; // ⌨️ WASD 걷기
 import { doEmote, emotePanelHtml } from './plazaEmote.js';
 import { CHAT_CATS, PHRASES, myPhrase, phraseHint, phraseText } from './plazaChat.js';
 import { logDebug, logNews, logSay } from './plazaLog.js';
@@ -291,6 +292,12 @@ function onMsg(link, m) {
 
 // ───── 걷기 ─────
 bubbleHooks.walk = (pt) => walkTo(pt, { keepSeat: true });
+// ⌨️ WASD 걷기 (ui/plazaKeys.js, plaza/basics.md 1-1): 클릭 걷기가 되는 때만, 걷기 시작은 walkTo와 같은 준비
+const keys = initKeys({
+  pz, view, myId, myFig, sendInfo, bubbleClip, bubbleLeave,
+  canMove: () => pz.shown && curScreen === 'lobby' && view.canInput() && !addonBusy(),
+  start: () => { if (bubbleSeated()) setSeated(false); unseat(); pz.route = []; pz.pending = null; closePhrases(); },
+});
 // pt로 걸어간다 (막히면 모서리를 돌아서). then: 도착하면 할 일 · keepSeat: 탁구대 자리로 가는 길 (자리에서 안 내려옴)
 function walkTo(pt, { then = null, keepSeat = false } = {}) {
   if (bubbleSeated()) setSeated(false); // 관중석에 앉아 있었으면 일어나서 걷기
@@ -753,6 +760,7 @@ export function plazaFrame(now) {
   if (!bubbleArena()) for (const side of world.team) for (const c of side) c.group.visible = false; // 랠리하는 로비 캐릭터는 숨김
   // 걷는 중: 한 구간이 끝나면 다음 구간, 다 왔으면 도착해서 할 일 (가게 열기·혼자 하기)
   const nowMs = Date.now();
+  keys.frame(nowMs);
   const p = posAt(pz.myW, nowMs);
   if (Math.hypot(p[0] - pz.myW.to[0], p[1] - pz.myW.to[1]) < 0.02) {
     if (pz.route.length) stepWalk(p, pz.route.shift(), nowMs);
@@ -836,6 +844,6 @@ function rmJump([x, z], msg = '') {
 }
 
 export const plazaDebug = {
-  pz, spot: onSpot, view, get sky() { return sky; }, walkTo, say, PHRASES, phraseText, log: logDebug, fakeList: (list) => onList(pz.link, list), fakeState: (m) => onState(m), fakeMsg: (m) => onMsg(pz.link, m), get kimN() { return pz.kimN; },
+  pz, myId, keys, spot: onSpot, view, get sky() { return sky; }, walkTo, say, PHRASES, phraseText, log: logDebug, fakeList: (list) => onList(pz.link, list), fakeState: (m) => onState(m), fakeMsg: (m) => onMsg(pz.link, m), get kimN() { return pz.kimN; },
   bubble: bub, get mwave() { return matchWaveDebug(); }, seat: setSeated, call: sendCall, callKim, person: onPerson, invite: sendInvite, sit: onSeat, table: onTable, kim: onKim, ready: toggleReady, unseat, state: tableState, afk: () => { pz.lastAct -= AFK_MS + 1000; },
 };
