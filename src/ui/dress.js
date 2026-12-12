@@ -25,7 +25,7 @@ export const dressTabNow = () => dressTab;
 export const dressHooks = { gachaIntro: null, smashDemo: null }; // smashDemo(look) = 랠리에서 내가 스매시 (main.js) // 광장 카메라가 뽑기 탭이면 뽑기 기계를 비춘다 (ui/plaza.js)
 let shopTab = 'char'; // 뽑기 통 (char | arena | xmas)
 let closetCat = 'head'; // 옷장에서 보는 카테고리
-let closetGroup = 'char'; // 옷장 큰 탭 (char | pong | xmas, shop.md 8장)
+let closetGroup = 'char'; // 옷장 큰 탭 (char | pong, shop.md 8장)
 let selId = null; // 고른(입어 보는) 아이템. null이면 지금 장착한 것
 let shopBusy = false;
 let sureId = null; // '정말 살까요?' 확인 중인 버튼
@@ -116,36 +116,27 @@ export function renderDress() {
   renderSpot();
 }
 
-// 🗂️ 옷장 큰 탭 (shop.md 8장, 12/12): 👤 캐릭터 / 🏓 탁구 / 🎄 크리스마스(숨김 스위치 켤 때만) → 그 아래 세부 칩
+// 🗂️ 옷장 큰 탭 (shop.md 8장, 12/12): 👤 캐릭터 / 🏓 탁구 → 그 아래 세부 칩. 크리스마스 한정은 각 칸 맨 위에 (🎄 탭은 없앰, 12/12 사용자)
 // 아이템이 아직 없는 카테고리는 숨김 (HANDOVER P-03, 12/10). 크리스마스 악세사리처럼 나중에 생기면 저절로 보임
 const GROUPS = {
   char: { name: '캐릭터', icon: '👤', cats: ['head', 'face', 'acc', 'body', 'emote'] },
   pong: { name: '탁구', icon: '🏓', cats: ['bg', 'paddle', 'ball', 'table', 'smash'] },
-  xmas: { name: '크리스마스', icon: '🎄', cats: ['head', 'face', 'acc', 'body', 'emote', 'bg', 'paddle', 'ball', 'table', 'smash'] },
 };
 const groupOf = (cat) => (GROUPS.char.cats.includes(cat) ? 'char' : 'pong');
-const groupTabs = () => (SEASON_XMAS ? ['char', 'pong', 'xmas'] : ['char', 'pong']);
 const visibleInCloset = (it) => it.pool !== 'xmas' || SEASON_XMAS || owns(it.id);
-// 이 큰 탭의 이 칸에 보일 아이템 (🎄 탭은 크리스마스 한정만)
-const inGroup = (it, cat) => it.cat === cat && visibleInCloset(it) && (closetGroup !== 'xmas' || it.pool === 'xmas');
-const catsOf = (g) => GROUPS[g].cats.filter((cat) => ITEMS.some((i) => i.grade !== 'default' && (g !== 'xmas' || i.pool === 'xmas') && i.cat === cat && visibleInCloset(i)));
+const inGroup = (it, cat) => it.cat === cat && visibleInCloset(it);
+const catsOf = (g) => GROUPS[g].cats.filter((cat) => ITEMS.some((i) => i.grade !== 'default' && i.cat === cat && visibleInCloset(i)));
 function renderChips() {
-  if (!groupTabs().includes(closetGroup)) { closetGroup = groupOf(closetCat); }
   const cats = catsOf(closetGroup);
-  if (!cats.includes(closetCat) && closetGroup === 'xmas') closetCat = cats[0] || 'head';
-  $('cat-chips').innerHTML = '<div class="seg sub group-tabs">' + groupTabs().map((g) =>
+  $('cat-chips').innerHTML = '<div class="seg sub group-tabs">' + Object.keys(GROUPS).map((g) =>
     `<button class="${g === closetGroup ? 'on' : ''}" data-group="${g}">${GROUPS[g].icon} ${GROUPS[g].name}</button>`).join('') + '</div>'
-    + (closetGroup === 'xmas' ? ['char', 'pong'] : [null]).map((sub) => { // 🎄 탭은 캐릭터 줄 / 탁구 줄로 나눠 이름표 (④)
-      const row = (sub ? GROUPS[sub] : GROUPS[closetGroup]).cats.filter((cat) => cat === closetCat || cats.includes(cat));
-      if (!row.length) return '';
-      return '<div class="chip-row">' + (sub ? `<span class="row-label">${GROUPS[sub].name}</span>` : '') + row.map((cat) =>
-        `<button class="${cat === closetCat ? 'on' : ''}" data-cat="${cat}">${CAT_ICON[cat] || ''} ${CATS[cat].name}</button>`,
-      ).join('') + '</div>';
-    }).join('');
+    + '<div class="chip-row">' + GROUPS[closetGroup].cats.filter((cat) => cat === closetCat || cats.includes(cat)).map((cat) =>
+      `<button class="${cat === closetCat ? 'on' : ''}" data-cat="${cat}">${CAT_ICON[cat] || ''} ${CATS[cat].name}</button>`,
+    ).join('') + '</div>';
 }
-// 원래 칸(👤·🏓)에서는 크리스마스 한정을 맨 위에 따로 모으고 줄을 그어 구별 (사용자 확정 12/12)
+// 각 칸에서 크리스마스 한정을 맨 위에 따로 모으고 줄을 그어 구별 (사용자 확정 12/12)
 function withXmasTop(list, card) {
-  const x = closetGroup === 'xmas' ? [] : list.filter((i) => i.pool === 'xmas');
+  const x = list.filter((i) => i.pool === 'xmas');
   if (!x.length) return list.map(card).join('');
   return '<li class="grid-sep xmas">🎄 크리스마스 한정</li>' + x.map(card).join('')
     + '<li class="grid-sep">기본 아이템</li>' + list.filter((i) => i.pool !== 'xmas').map(card).join('');
