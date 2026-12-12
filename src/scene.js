@@ -500,6 +500,34 @@ export function createWorld(canvas) {
   const ballBfx = ballFx(scene, fx); // 탁구공의 튈 때·스매시·알 깨짐 효과
   const smashLook = createSmashLook(scene, camera, fx); // 💥 스매시 연출 꾸미기 (smash.md 2-2 시안)
   const smashCut = createSmashCut(scene, camera, fx, playSmashCut); // 🎬 전설 스매시 컷신 (smash.md 4단계)
+  const stageVis = [];
+  smashCut.onTex = (t) => renderer.initTexture(t); // 컷신 배경 그림을 미리 올려 둠 (처음 나올 때 멈칫 없게)
+  const keep = { sky: new THREE.Color(), ground: new THREE.Color(), sun: new THREE.Color(), pos: new THREE.Vector3(), at: new THREE.Vector3() };
+  function renderStage(stg) {
+    const kids = scene.children;
+    stageVis.length = 0;
+    for (const o of kids) { stageVis.push(o.visible); o.visible = stg.show.has(o) || o === sun || o === sun.target || !!o.isHemisphereLight || (o.visible && !!o.isSprite); } // 효과 알갱이(scene 바로 아래 Sprite)는 그대로
+    const bg = scene.background, fog = scene.fog;
+    scene.background = stg.bg;
+    // 안개는 끄지 않고 멀리 (끄고 켜면 재질을 다시 준비해서 멈칫함)
+    const fn = fog?.near, ff = fog?.far, fd = fog?.density;
+    if (fog?.isFog) { fog.near = 1e4; fog.far = 2e4; } else if (fog?.isFogExp2) fog.density = 0;
+    const L = stg.light, hm = hemi;
+    let hi = 0, si = 0;
+    if (L) {
+      if (hm) { keep.sky.copy(hm.color); keep.ground.copy(hm.groundColor); hi = hm.intensity; hm.color.copy(L.sky); hm.groundColor.copy(L.ground); hm.intensity = L.hi; }
+      keep.sun.copy(sun.color); si = sun.intensity; keep.pos.copy(sun.position); keep.at.copy(sun.target.position);
+      sun.color.copy(L.sun); sun.intensity = L.si; sun.position.copy(L.sunPos); sun.target.position.copy(L.sunAt); sun.target.updateMatrixWorld();
+    }
+    renderer.render(scene, camera); clearGrade();
+    if (L) {
+      if (hm) { hm.color.copy(keep.sky); hm.groundColor.copy(keep.ground); hm.intensity = hi; }
+      sun.color.copy(keep.sun); sun.intensity = si; sun.position.copy(keep.pos); sun.target.position.copy(keep.at); sun.target.updateMatrixWorld();
+    }
+    scene.background = bg;
+    if (fog?.isFog) { fog.near = fn; fog.far = ff; } else if (fog?.isFogExp2) fog.density = fd;
+    for (let i = 0; i < kids.length; i++) kids[i].visible = stageVis[i];
+  }
   smashLook.onSlash = (p) => smashCut.slashMark(p);
   // 💥 스매시 멈춤 동안 '세상이 느려짐': 관중·배경·탁구대·채·효과가 timeScale만큼 느리게. 멈춤이 끝나면 조금 빠르게 따라잡아 원래 시계로
   const slow = { last: 0, lag: 0, t: 0, dt: 0 };
@@ -721,7 +749,10 @@ export function createWorld(canvas) {
         return;
       }
       // 광장 분위기 시안 C·D (src/plazaLook.js): 광장을 그린 프레임에만 plazaSky가 postOn을 켬
-      if (world.postOn && world.post) { world.postOn = false; world.post.render(scene, camera); }
+      // 🎬 전설 컷신의 전용 무대 (smashCut.js stage): 그 프레임만 무대에 나올 것만 보이고 그림 배경
+      const stg = smashCut.stage;
+      if (stg) { world.postOn = false; renderStage(stg); }
+      else if (world.postOn && world.post) { world.postOn = false; world.post.render(scene, camera); }
       else { renderer.render(scene, camera); clearGrade(); }
     },
     setArena,

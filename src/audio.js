@@ -804,12 +804,14 @@ export function playSmashCut(kind, pos, e0 = 0, D = 3) {
     n.connect(f).connect(g).connect(out); n.start(t); n.stop(t + len + 0.02);
   };
   const ring = (e, f, amp, d) => { const t = at2(e); if (t != null) mode(out, t, f, amp, d); };
-  if (kind === 'meteor') {
-    sweep(0.25, 60, 160, 0.6, 0.25); noise(0.25, 300, 1200, 0.6, 0.15); // 손이 자라남 '우우웅'
-    ring(0.95, 70, 0.5, 0.12); // 움켜쥠 '쿵'
-    sweep(1.2, 180, 900, 0.65, 0.12, 'sawtooth'); noise(1.2, 800, 4000, 0.65, 0.12); // 힘의 돌이 달아오름
-    { const t = at2(1.85); if (t != null) { mode(out, t, 55, 0.7, 0.2, 0.4); burst(out, t, { type: 'lowpass', f: 2000, q: 0.5, amp: 0.6, a: 0.002, d: 0.08 }); crackle(out, t, 30, 0.35, 1000, 6000, 0.35); } } // 겉면이 깨짐
-    noise(2.3, 400, 200, 0.4, 0.12); noise(2.72, 600, 3000, 0.25, 0.3); // 젖혔다 던짐 '휘익'
+  if (kind === 'meteor') { // 시간표 = smashCut.js MT
+    noise(0.05, 2000, 300, 0.2, 0.25); // '컷!' 휙
+    sweep(0.2, 50, 140, 1.0, 0.22); noise(0.3, 200, 900, 0.95, 0.1, 'lowpass'); // 우주 무대 '우우웅'
+    { const t = at2(1.25); if (t != null) { mode(out, t, 48, 0.75, 0.25, 0.4); burst(out, t, { type: 'lowpass', f: 600, q: 0.5, amp: 0.45, a: 0.002, d: 0.12 }); } } // 거인의 손 '쿵!'
+    sweep(1.4, 180, 1100, 0.45, 0.12, 'sawtooth'); noise(1.4, 800, 5000, 0.45, 0.12); // 힘의 돌이 달아오름
+    { const t = at2(1.85); if (t != null) { mode(out, t, 55, 0.8, 0.2, 0.4); burst(out, t, { type: 'lowpass', f: 2000, q: 0.5, amp: 0.65, a: 0.002, d: 0.1 }); crackle(out, t, 30, 0.4, 1000, 6000, 0.35); } } // 겉면이 깨짐
+    noise(2.05, 500, 200, 0.15, 0.12); noise(2.15, 600, 3200, 0.2, 0.3); // 젖혔다 던짐 '휘익'
+    { const t = at2(2.3); if (t != null) { burst(out, t, { type: 'lowpass', f: 900, q: 0.5, amp: 0.3, a: 0.01, d: 0.25 }); crackle(out, t, 18, 0.5, 600, 3000, 0.2); } } // 불덩이 '화르륵'
   } else if (kind === 'slash') {
     noise(0.3, 1500, 7000, 0.45, 0.2); ring(0.72, 3600, 0.12, 0.25); // 칼 뽑는 '스르릉 - 칭'
     noise(0.9, 200, 600, Math.max(0.5, D - 1.9), 0.08, 'lowpass'); // 바람이 모임

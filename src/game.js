@@ -111,6 +111,7 @@ export class Game {
       c.fade = isMe ? null : 1; // 카메라 바로 옆에 오면 흐리게 (2v2에서 뒤로 물러난 팀원)
       // 꾸미기: looks[side][slot] = 그 선수의 장착 정보 (없으면 기본)
       applyLook(c, looks?.[side]?.[slot]);
+      world.smashCut?.preload?.(this.fxOf(side, slot)); // 🎬 전설 컷신 그림 미리 받기
       c.group.position.z = sideSign(side) * CHAR_Z;
       c.setTag(null);
     }
@@ -743,10 +744,10 @@ export class Game {
     }
   }
 
-  // 💥 스매시 멈춤 연출 시작 (t = 친 시각, t0 = 공이 출발하는 시각, 모두 방장 시계). 내 화면에서 지금부터 보이는 부분만
   // 💥 이 선수의 스매시 연출 키 (장착 정보 looks → items.js smashFx, 테스트 주소가 있으면 그것)
   fxOf(side, slot) { return smashLookId(smashFx(this.looks?.[side]?.[slot])); }
 
+  // 💥 스매시 멈춤 연출 시작 (t = 친 시각, t0 = 공이 출발하는 시각, 모두 방장 시계). 내 화면에서 지금부터 보이는 부분만
   startSmash(t, t0, side, slot, from, fx = 'basic', cut = false) {
     const now = performance.now() / 1000 + this.offset;
     this.endSmash();

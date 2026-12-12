@@ -27,36 +27,8 @@ export function createSmashCut(scene, camera, fx, sfx) {
   let cur = null; // { kind, t, t0, D, from, side, char, label, sounds }
   const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpC = new THREE.Vector3(), camLook = new THREE.Vector3();
 
-  // ── ☄️ 거인의 손 + 운석 ──
-  const hand = new THREE.Group();
-  const stone = std('#5b4a86', { emissive: '#2a1050', emissiveIntensity: 0.6 });
-  const gold = std('#e3b341', { metalness: 0.6, roughness: 0.35, emissive: '#5a3a00', emissiveIntensity: 0.4 });
-  const palm = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.11, 0.34), stone);
-  hand.add(palm);
-  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.12, 8), gold);
-  cuff.rotation.x = Math.PI / 2; cuff.position.z = 0.22;
-  hand.add(cuff);
-  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.055), new THREE.MeshBasicMaterial({ color: '#c46bff' }));
-  gem.position.set(0, 0.075, 0.02);
-  hand.add(gem);
-  const gemGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: '#b04dff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-  gemGlow.scale.setScalar(0.3); gemGlow.position.copy(gem.position);
-  hand.add(gemGlow);
-  const fingers = [];
-  for (let i = 0; i < 5; i++) {
-    const thumb = i === 4;
-    const f = new THREE.Group();
-    f.position.set(thumb ? 0.2 : -0.135 + i * 0.09, -0.01, thumb ? 0.02 : -0.17);
-    if (thumb) f.rotation.y = -1.1;
-    const a = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 0.15), stone); a.position.z = -0.075; f.add(a);
-    const j = new THREE.Group(); j.position.z = -0.15; f.add(j);
-    const b = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.068, 0.13), stone); b.position.z = -0.065; j.add(b);
-    const k = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.03, 0.04), gold); k.position.set(0, 0.045, -0.02); f.add(k); // 금빛 마디
-    hand.add(f);
-    fingers.push({ f, j, thumb });
-  }
-  root.add(hand);
-  const rockMat = std('#6a4a36', { emissive: '#ff5a12', emissiveIntensity: 0 });
+  // ── ☄️ 운석 (3D 소품: 공을 감싼 바위 · 안쪽 빛 · 조각). 거인의 손은 2D 그림(아래 ART)
+  const rockMat = std('#4a3a3a', { emissive: '#ff5a12', emissiveIntensity: 0, roughness: 0.9 });
   const rockGeo = new THREE.IcosahedronGeometry(0.1, 1);
   { const p = rockGeo.attributes.position; for (let i = 0; i < p.count; i++) { tmpA.fromBufferAttribute(p, i); tmpA.multiplyScalar(1 + Math.sin(tmpA.x * 61 + tmpA.y * 37) * 0.12 + Math.sin(tmpA.z * 47) * 0.08); p.setXYZ(i, tmpA.x, tmpA.y, tmpA.z); } rockGeo.computeVertexNormals(); }
   const rock = new THREE.Mesh(rockGeo, rockMat);
@@ -95,7 +67,39 @@ export function createSmashCut(scene, camera, fx, sfx) {
   const toast = new THREE.Mesh(new THREE.SphereGeometry(0.028, 16, 12), std('#d8923a', { flatShading: false, emissive: '#5a2a00', emissiveIntensity: 0.3 }));
   root.add(toast);
 
-  // ── 화면 위 2D: 필살기 띠 · 베기 줄 · 번쩍 ──
+  // ── 🌌 전용 무대 (smash.md 4단계 v2, 12/12): 컷신 동안 탁구장 대신 그림 배경 + 친 사람·공만, 무대 조명.
+  // scene.js render가 stage가 있으면 그 프레임만 다른 것을 숨기고 그림(가벼움: 탁구대·관중·배경을 안 그림).
+  // 조명은 새로 만들지 않고 원래 하늘빛·해의 색·세기·자리만 그 프레임 동안 바꿈 (조명 수가 바뀌면 모든 재질을 다시 준비해 멈칫함)
+  const stageShow = new Set();
+  const stageLight = { sky: new THREE.Color(), ground: new THREE.Color(), hi: 1, sun: new THREE.Color(), si: 1, sunPos: new THREE.Vector3(), sunAt: new THREE.Vector3() };
+  const topOf = (o) => { while (o && o.parent && o.parent !== scene) o = o.parent; return o; };
+  const stageBg = new THREE.Color('#14082a');
+  // 배경 그림을 화면에 꽉 차게(잘라서) + 천천히 당기기
+  function fitBg(tex, zoom, px = 0, py = 0) {
+    const ia = tex.image ? tex.image.width / tex.image.height : 16 / 9, sa = camera.aspect || 16 / 9;
+    let rx = 1, ry = 1;
+    if (sa > ia) ry = ia / sa; else rx = sa / ia;
+    rx /= zoom; ry /= zoom;
+    tex.repeat.set(rx, ry);
+    tex.offset.set((1 - rx) / 2 + px * (1 - rx) / 2, (1 - ry) / 2 + py * (1 - ry) / 2);
+  }
+
+  // 그림 파일 (public/smash/, AI 일러스트 — 사용자 제공 12/12). 경기 시작 때 preload(kind)로 미리 받음
+  const ART = { meteor: { bg: 'smash/meteor-bg.webp', art: 'smash/meteor-hand.webp' } };
+  const base = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/';
+  const art = {};
+  function preload(kind) {
+    const a = ART[kind];
+    if (!a || art[kind] || typeof document === 'undefined') return;
+    const L = (art[kind] = { tex: null, img: null });
+    new THREE.TextureLoader().load(base + a.bg, (t) => { t.colorSpace = THREE.SRGBColorSpace; L.tex = t; api.onTex?.(t); });
+    const im = new Image();
+    im.decoding = 'async';
+    im.onload = () => { L.img = im; im.decode?.().catch(() => {}); };
+    im.src = base + a.art;
+  }
+
+  // ── 화면 위 2D: 필살기 띠 · 베기 줄 · 번쩍 · 결정적 한 장면(그림) ──
   let ui = null;
   function overlay() {
     if (ui || typeof document === 'undefined') return ui;
@@ -103,10 +107,20 @@ export function createSmashCut(scene, camera, fx, sfx) {
     ui.id = 'smash-cut';
     ui.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:6;overflow:hidden;display:none;font-family:Jua,sans-serif;';
     ui.innerHTML = `
+      <div class="art" style="position:absolute;inset:0;display:none;overflow:hidden">
+        <div class="abg" style="position:absolute;inset:0;background:radial-gradient(ellipse at 58% 48%, rgba(150,60,255,.28), rgba(10,3,26,.78) 72%)"></div>
+        <div class="alines" style="position:absolute;inset:-25%;background:repeating-conic-gradient(from 0deg at 58% 48%, rgba(255,255,255,0) 0deg 3.2deg, rgba(214,170,255,.5) 3.5deg 3.9deg, rgba(255,255,255,0) 4.2deg 8deg);-webkit-mask-image:radial-gradient(circle at 58% 48%, transparent 30%, #000 70%);mask-image:radial-gradient(circle at 58% 48%, transparent 30%, #000 70%)"></div>
+        <div class="hw" style="position:absolute;left:58%;top:50%;height:min(112vh,150vw);aspect-ratio:3/4;transform-origin:50% 62%;will-change:transform,filter">
+          <img class="pic" alt="" style="position:absolute;inset:0;width:100%;height:100%;display:block">
+          <div class="heat" style="position:absolute;left:52%;top:70%;width:80%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle, rgba(255,240,200,.95), rgba(255,140,40,.65) 28%, rgba(255,80,20,0) 66%);mix-blend-mode:screen;opacity:0"></div>
+          <div class="gem" style="position:absolute;left:46%;top:27%;width:46%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle, rgba(255,255,255,1), rgba(222,150,255,.75) 20%, rgba(150,60,255,0) 62%);mix-blend-mode:screen;opacity:0"></div>
+          <div class="shards"></div>
+        </div>
+      </div>
       <div class="bars" style="position:absolute;inset:0;"><div style="position:absolute;left:0;right:0;top:0;height:9vh;background:#0b0b12;transform-origin:top"></div><div style="position:absolute;left:0;right:0;bottom:0;height:9vh;background:#0b0b12;transform-origin:bottom"></div></div>
       <div class="band" style="position:absolute;left:-20%;right:-20%;top:58%;height:21vh;transform:rotate(-8deg);display:flex;align-items:center;justify-content:center;flex-direction:column;box-shadow:0 0 40px rgba(0,0,0,.35)">
-        <div class="nm" style="font-size:7.2vh;color:#fff;letter-spacing:.06em;text-shadow:0 4px 0 rgba(0,0,0,.35),0 0 24px rgba(255,255,255,.6);white-space:nowrap"></div>
-        <div class="who" style="font-size:2.8vh;color:rgba(255,255,255,.92);margin-top:.6vh;white-space:nowrap"></div>
+        <div class="nm" style="font-size:min(7.2vh,10vw);color:#fff;letter-spacing:.06em;text-shadow:0 4px 0 rgba(0,0,0,.35),0 0 24px rgba(255,255,255,.6);white-space:nowrap"></div>
+        <div class="who" style="font-size:min(2.8vh,4.2vw);color:rgba(255,255,255,.92);margin-top:.6vh;white-space:nowrap"></div>
       </div>
       <div class="lines" style="position:absolute;inset:-10%;opacity:0;background:repeating-conic-gradient(from 0deg at 50% 50%, rgba(255,255,255,0) 0deg 3.4deg, rgba(220,240,255,.55) 3.6deg 4deg, rgba(255,255,255,0) 4.2deg 7deg);-webkit-mask-image:radial-gradient(circle at 50% 50%, transparent 28%, #000 62%);mask-image:radial-gradient(circle at 50% 50%, transparent 28%, #000 62%)"></div>
       <div class="cut" style="position:absolute;left:-10%;right:-10%;top:47%;height:1.1vh;background:linear-gradient(90deg,transparent,#fff 15%,#fff 85%,transparent);box-shadow:0 0 30px #bfe6ff,0 0 80px #7fc4ff;transform:rotate(-24deg) scaleX(0);"></div>
@@ -114,6 +128,17 @@ export function createSmashCut(scene, camera, fx, sfx) {
     document.body.appendChild(ui);
     ui.bars = ui.querySelector('.bars').children; ui.band = ui.querySelector('.band'); ui.nm = ui.querySelector('.nm'); ui.who = ui.querySelector('.who');
     ui.cut = ui.querySelector('.cut'); ui.lines = ui.querySelector('.lines'); ui.flash = ui.querySelector('.flash');
+    ui.art = ui.querySelector('.art'); ui.abg = ui.querySelector('.abg'); ui.alines = ui.querySelector('.alines');
+    ui.hw = ui.querySelector('.hw'); ui.pic = ui.querySelector('.pic'); ui.heat = ui.querySelector('.heat'); ui.gem = ui.querySelector('.gem');
+    ui.sh = [];
+    const shBox = ui.querySelector('.shards');
+    for (let i = 0; i < 16; i++) {
+      const d = document.createElement('div');
+      const w = 2 + Math.random() * 3.5;
+      d.style.cssText = `position:absolute;left:50%;top:68%;width:${w}%;aspect-ratio:1;background:${i % 3 ? '#4a3a34' : '#7a4a2a'};box-shadow:0 0 1.2vh rgba(255,140,40,.9);clip-path:polygon(${[0, 1, 2, 3, 4].map((k) => { const an = k / 5 * Math.PI * 2 + Math.random() * 0.6, r = 35 + Math.random() * 15; return `${50 + Math.cos(an) * r}% ${50 + Math.sin(an) * r}%`; }).join(',')});opacity:0`;
+      shBox.appendChild(d);
+      ui.sh.push({ d, a: Math.random() * Math.PI * 2, v: 60 + Math.random() * 110, r: (Math.random() - 0.5) * 900 });
+    }
     return ui;
   }
   function drawUI(e, D, kind) {
@@ -124,7 +149,7 @@ export function createSmashCut(scene, camera, fx, sfx) {
     const bk = ease(lin(e, 0, 0.3)) * (1 - ease(lin(e, D - 0.6, D - 0.3)));
     o.bars[0].style.transform = `scaleY(${bk})`; o.bars[1].style.transform = `scaleY(${bk})`;
     // 필살기 띠: 옆에서 쑥 들어와 잠깐 멈췄다가 반대로 빠짐
-    const b0 = kind === 'slash' ? 0.5 : 0.45, b1 = b0 + 1.15;
+    const b0 = kind === 'slash' ? 0.5 : kind === 'meteor' ? 0.4 : 0.45, b1 = kind === 'meteor' ? 1.22 : b0 + 1.15;
     const inK = ease(lin(e, b0, b0 + 0.22)), outK = ease(lin(e, b1 - 0.2, b1));
     const x = (1 - inK) * -120 + outK * 120 + (e - b0) * 6; // 머무는 동안에도 살짝 흘러감
     o.band.style.opacity = e > b0 && e < b1 ? '1' : '0';
@@ -140,19 +165,78 @@ export function createSmashCut(scene, camera, fx, sfx) {
       const lk = lin(e, 0.8, 1.3) * (1 - lin(e, c0 - 0.5, c0 - 0.4)) + (e >= c0 ? 1 - lin(e, c0, c0 + 0.3) : 0);
       o.lines.style.opacity = lk.toFixed(2);
       o.lines.style.transform = `rotate(${(e * 25) % 7}deg)`;
+    } else if (kind === 'meteor') {
+      o.cut.style.opacity = '0';
+      o.lines.style.opacity = '0';
+      drawMeteorArt(o, e, D);
     } else {
       o.cut.style.opacity = '0';
       o.lines.style.opacity = '0';
-      const f0 = kind === 'meteor' ? 1.85 : 2.15; // 운석이 깨지는 순간 · 토스터 '띵'
+      const f0 = 2.15; // 토스터 '띵'
       o.flash.style.opacity = e >= f0 ? (0.55 * (1 - lin(e, f0, f0 + 0.2))).toFixed(2) : '0';
-      o.flash.style.background = kind === 'meteor' ? '#e7c4ff' : '#fff3d0';
+      o.flash.style.background = '#fff3d0';
+    }
+    if (kind !== 'meteor' && o.art.style.display !== 'none') o.art.style.display = 'none';
+  }
+  function hideUI() { if (ui) { ui.style.display = 'none'; ui.art.style.display = 'none'; } }
+
+  // ☄️ 운석 시간표 (D = 3.4초, 공 출발 = D). 0.15 '컷!' → 무대 A(친 사람·운석) → 1.25 그림(거인의 손) → 1.85 깨짐(임팩트 프레임)
+  //   → 2.05 젖혀 던짐 → 2.3 무대 B(불덩이) → D-0.62 탁구대로 돌아옴(번쩍) → D-0.3 카메라 원래 자리
+  const MT = { cut: 0.15, art: 1.25, brk: 1.85, thr: 2.05, back: 2.3 };
+  // 번쩍: at에 가장 밝고(앞에서 up초 동안 밝아짐) down초 동안 사라짐
+  const spike = (e, at, up, down, amp) => (e < at - up ? 0 : e < at ? amp * (1 - (at - e) / up) : amp * (1 - lin(e, at, at + down)));
+  function drawMeteorArt(o, e, D) {
+    const ret = D - 0.62;
+    o.flash.style.background = e > MT.brk - 0.01 && e < MT.brk + 0.4 ? '#ffe3b0' : '#f2e4ff';
+    o.flash.style.opacity = Math.max(spike(e, MT.cut, 0.08, 0.2, 0.95), spike(e, MT.art, 0.05, 0.14, 0.7), spike(e, MT.brk + 0.1, 0.01, 0.15, 0.3), spike(e, MT.back, 0.06, 0.2, 0.85), spike(e, ret, 0.06, 0.22, 0.8)).toFixed(2);
+    const L = art.meteor;
+    const on = e >= MT.art && e < MT.back && L?.img;
+    o.art.style.display = on ? 'block' : 'none';
+    if (!on) return;
+    if (o.pic.src !== L.img.src) o.pic.src = L.img.src;
+    // 들어옴: 오른쪽 위에서 쾅 내려와 박힘 → 흔들림
+    const inK = ease(lin(e, MT.art, MT.art + 0.16));
+    let x = (1 - inK) * 30, y = (1 - inK) * -45, r = (1 - inK) * 16, s = 1.3 - 0.3 * inK;
+    // 모으는 동안 천천히 다가옴(살짝 커짐)
+    s *= 1 + 0.05 * lin(e, MT.art + 0.16, MT.brk);
+    // 깨짐: 펀치
+    if (e >= MT.brk) s *= 1 + 0.07 * (1 - lin(e, MT.brk, MT.brk + 0.18));
+    // 젖혔다 던짐: 뒤로 살짝 → 화면 앞으로 크게 다가오며 흐려짐
+    const wind = ease(lin(e, MT.thr, MT.thr + 0.12)), thr = ease(lin(e, MT.thr + 0.12, MT.back));
+    r += -9 * wind + 14 * thr; x += 6 * wind - 26 * thr; y += -4 * wind + 10 * thr; s *= 1 + 0.08 * wind + 0.9 * thr;
+    // 흔들림 (내려 박힘 · 깨짐)
+    const sh = 1.6 * (1 - lin(e, MT.art + 0.16, MT.art + 0.45)) * (e > MT.art + 0.16 ? 1 : 0) + 2.4 * (e >= MT.brk ? 1 - lin(e, MT.brk, MT.brk + 0.35) : 0) + 0.35 * lin(e, MT.art + 0.4, MT.brk);
+    x += (Math.random() - 0.5) * sh; y += (Math.random() - 0.5) * sh;
+    o.hw.style.transform = `translate(calc(-50% + ${x.toFixed(2)}vw), calc(-50% + ${y.toFixed(2)}vh)) rotate(${r.toFixed(2)}deg) scale(${s.toFixed(3)})`;
+    // 임팩트 프레임 (깨지는 순간 두 장): 검은 바탕에 하얀 손 → 하얀 바탕에 검은 손
+    const imp = e >= MT.brk && e < MT.brk + 0.1 ? (e < MT.brk + 0.05 ? 1 : 2) : 0;
+    o.hw.style.filter = imp === 1 ? 'grayscale(1) invert(1) contrast(4)' : imp === 2 ? 'grayscale(1) contrast(6) brightness(.55)' : thr > 0.05 ? `blur(${(thr * 6).toFixed(1)}px)` : '';
+    o.abg.style.background = imp === 1 ? '#05010c' : imp === 2 ? '#fff' : '';
+    o.alines.style.opacity = imp ? '0' : (0.35 + 0.65 * lin(e, MT.art + 0.3, MT.brk) + (e >= MT.brk ? 0.4 : 0)).toFixed(2);
+    o.alines.style.transform = `rotate(${((e * 40) % 8).toFixed(2)}deg)`;
+    o.art.style.opacity = (1 - lin(e, MT.back - 0.08, MT.back)).toFixed(2);
+    // 손등의 힘의 돌: 점점 세게 맥박 → 깨지는 순간 가장 밝음
+    const pulse = 0.5 + 0.5 * Math.sin(e * 34);
+    const g = lin(e, MT.art + 0.15, MT.brk);
+    o.gem.style.opacity = imp ? '0' : (g * (0.55 + 0.45 * pulse) * (e >= MT.brk ? 1 - lin(e, MT.brk + 0.1, MT.thr + 0.2) * 0.6 : 1)).toFixed(2);
+    o.gem.style.transform = `translate(-50%,-50%) scale(${(0.6 + g * 0.6 + (e >= MT.brk ? 0.5 : 0)).toFixed(2)})`;
+    // 쥔 운석 속 불빛: 달아오르다 깨지면 크게
+    const ht = lin(e, MT.art + 0.3, MT.brk) * 0.55 + (e >= MT.brk ? 0.25 + 0.3 * (1 - lin(e, MT.brk + 0.1, MT.brk + 0.35)) : 0);
+    o.heat.style.opacity = imp ? '0' : (ht * (0.85 + 0.15 * pulse)).toFixed(2);
+    o.heat.style.transform = `translate(-50%,-50%) scale(${(0.7 + ht * 0.5).toFixed(2)})`;
+    // 바위 조각: 깨지는 순간 튐
+    const k = e - MT.brk;
+    for (const p of o.sh) {
+      if (k < 0 || imp) { p.d.style.opacity = '0'; continue; }
+      const dx = Math.cos(p.a) * p.v * k, dy = Math.sin(p.a) * p.v * k + 160 * k * k;
+      p.d.style.opacity = (1 - lin(k, 0.25, 0.45)).toFixed(2);
+      p.d.style.transform = `translate(${dx.toFixed(1)}%, ${dy.toFixed(1)}%) rotate(${(p.r * k).toFixed(0)}deg)`;
     }
   }
-  function hideUI() { if (ui) ui.style.display = 'none'; }
 
   function hideAll() {
     root.visible = false;
-    hand.visible = rock.visible = core.visible = blade.visible = toaster.visible = toast.visible = false;
+    rock.visible = core.visible = blade.visible = toaster.visible = toast.visible = false;
     for (const s of shards) s.m.visible = false;
     hideUI();
   }
@@ -167,12 +251,8 @@ export function createSmashCut(scene, camera, fx, sfx) {
     const p = c.from;
     const sx = p[0] >= 0 ? -1 : 1; // 탁구대 안쪽에서 바라봄
     let pos, look, fov = 50;
-    if (c.kind === 'meteor') {
-      const orbit = lin(e, 0, D) * 0.5;
-      pos = tmpA.set(p[0] + sx * (1.1 - orbit * 0.3), p[1] + 0.35 + orbit * 0.25, p[2] + f * (1.3 - orbit * 0.6));
-      look = tmpB.set(p[0], p[1] + 0.15, p[2] - f * 0.05);
-      fov = 48;
-    } else if (c.kind === 'slash') {
+    if (c.kind === 'meteor') return camMeteor(c, e, D, f, sx, p);
+    if (c.kind === 'slash') {
       const push = ease(lin(e, 0, D - 0.9));
       const ch = c.char.group.position;
       // 탁구대 옆(밖)의 낮은 자리에서 친 사람을 올려다봄 → 천천히 다가감
@@ -198,31 +278,75 @@ export function createSmashCut(scene, camera, fx, sfx) {
     if (Math.abs(camera.fov - tf) > 0.01) { camera.fov = tf; camera.updateProjectionMatrix(); }
   }
 
+  function setCam(pos, look, fov, k) {
+    if (k <= 0) return;
+    if (camera.aspect < 1) fov = Math.min(80, fov * (1 + 0.6 * (1 - camera.aspect))); // 세로 화면(휴대폰)은 넓게
+    camera.getWorldDirection(tmpC);
+    camLook.copy(camera.position).addScaledVector(tmpC, 2);
+    camera.position.lerp(pos, k);
+    camLook.lerp(look, k);
+    camera.lookAt(camLook);
+    const tf = camera.fov + (fov - camera.fov) * k;
+    if (Math.abs(camera.fov - tf) > 0.01) { camera.fov = tf; camera.updateProjectionMatrix(); }
+  }
+  // ☄️ 운석 카메라: 무대 A(앞 아래에서 친 사람과 운석을 올려다보며 다가감) · 무대 B(옆에서 불덩이) · 돌아와서 공 가까이 → 원래 자리
+  function camMeteor(c, e, D, f, sx, p) {
+    const ch = c.char.group.position;
+    const ret = D - 0.62;
+    if (e < MT.cut) { // '컷!' 직전: 공 쪽으로 확 당김
+      setCam(tmpA.set(p[0] + sx * 0.5, p[1] + 0.25, p[2] + f * 0.7), tmpB.set(p[0], p[1], p[2]), 40, ease(e / MT.cut) * 0.6);
+      return;
+    }
+    if (e < MT.back) { // 무대 A (그림 동안에도 그대로 — 배경만 보임)
+      const k = ease(lin(e, MT.cut, MT.art));
+      const lx = ch.x * 0.45 + p[0] * 0.55, ly = 0.92 * 0.45 + p[1] * 0.55 + 0.12, lz = ch.z * 0.45 + p[2] * 0.55;
+      const d = 1.7 - 0.45 * k;
+      const orb = 1.5 - 0.35 * k; // 옆으로 비켜서 공 빛이 얼굴을 가리지 않게
+      tmpA.set(lx + sx * orb, ly - 0.42 + 0.1 * k, lz + f * d);
+      setCam(tmpA, tmpB.set(lx, ly + 0.02, lz), 44 - 6 * k, 1);
+    } else if (e < ret) { // 무대 B: 옆에서 불덩이와 친 사람
+      const k = ease(lin(e, MT.back, ret));
+      tmpA.set(p[0] + sx * (1.05 - 0.2 * k), p[1] + 0.08, p[2] + f * (0.75 - 0.25 * k));
+      setCam(tmpA, tmpB.set(p[0] * 0.6 + ch.x * 0.4, p[1] * 0.7 + 0.9 * 0.3, p[2] * 0.6 + ch.z * 0.4), 50, 1);
+    } else { // 탁구대로 돌아옴: 공 가까이에서 원래 카메라로
+      const k = 1 - ease(lin(e, ret, D - 0.3));
+      setCam(tmpA.set(p[0] + sx * 0.6, p[1] + 0.35, p[2] + f * 1.0), tmpB.set(p[0], p[1], p[2] - f * 0.4), 46, k);
+    }
+    if (c.shake > 0.001) { camera.position.x += (Math.random() - 0.5) * c.shake * 0.05; camera.position.y += (Math.random() - 0.5) * c.shake * 0.05; camera.lookAt(camLook); }
+    c.shake *= 0.85;
+  }
+
   // ── 장면별 움직임 ──
   function meteor(c, e, D, dt, ball) {
     const { f } = basis(c);
     const p = c.from;
-    // 손: 친 사람 쪽 위에서 자라나 공을 쥠 → 돌이 번쩍 → 겉면이 깨짐 → 뒤로 젖혔다 던짐 → 빛으로 흩어짐
-    const grow = ease(lin(e, 0.25, 0.85)), fade = 1 - ease(lin(e, D - 0.75, D - 0.4));
-    const sc = 0.9 * grow * fade;
-    hand.visible = sc > 0.01;
-    hand.scale.setScalar(Math.max(0.001, sc));
-    const wind = ease(lin(e, 2.25, 2.7)), throwK = ease(lin(e, 2.7, 2.85));
-    hand.position.set(p[0], p[1] + 0.2 + wind * 0.15 - throwK * 0.12, p[2] + f * (-0.12 - wind * 0.28 + throwK * 0.4));
-    hand.rotation.set(-0.35 - wind * 0.6 + throwK * 1.0, f > 0 ? Math.PI : 0, 0);
-    const curl = 0.25 + ease(lin(e, 0.85, 1.35)) * 1.05 - throwK * 1.0;
-    for (const g of fingers) { g.f.rotation.x = -curl * (g.thumb ? 0.6 : 1); g.j.rotation.x = -curl * 0.9; }
-    const glow = lin(e, 1.2, 1.85);
+    const ret = D - 0.62;
+    // 무대: '컷!'부터 돌아올 때까지. 그림(거인의 손) 동안엔 배경만
+    const L = art.meteor;
+    if (e >= MT.cut && e < ret && c.cam) {
+      stageShow.clear();
+      const artOn = e >= MT.art && e < MT.back && L?.img;
+      if (!artOn) { stageShow.add(topOf(c.char.group)); stageShow.add(topOf(ball)); stageShow.add(root); }
+      let bg = stageBg;
+      if (L?.tex) { fitBg(L.tex, 1.06 + 0.1 * lin(e, MT.cut, ret), 0.15 * Math.sin(e * 0.7), 0); bg = L.tex; }
+      // 무대 조명: 하늘빛 보라 · 땅빛(아래에서) 운석 불빛 · 해 = 뒤 위에서 보라 테두리 빛
+      const ch = c.char.group.position;
+      const hot = e >= MT.back ? 1 : lin(e, MT.cut, MT.art) * 0.6;
+      stageLight.sky.set('#a58cff'); stageLight.ground.set(e >= MT.back ? '#ff9a3c' : '#c070ff');
+      stageLight.hi = 1.5 + 0.8 * hot;
+      stageLight.sun.set('#d9a2ff'); stageLight.si = 2.6;
+      stageLight.sunPos.set(ch.x + 0.8, 3, ch.z - f * 3); stageLight.sunAt.set(ch.x, 0.8, ch.z);
+      c.stage = { bg, show: stageShow, light: stageLight };
+    } else c.stage = null;
+    // 운석 겉면: 공을 감싸고 달아오름 → (그림에서 깨짐) → 무대 B에선 조각이 튀고 불덩이 공
+    const broke = e >= MT.back;
+    const glow = lin(e, 0.4, MT.art);
     const pulse = 0.5 + 0.5 * Math.sin(e * 30);
-    gemGlow.scale.setScalar(0.25 + glow * (0.35 + 0.15 * pulse));
-    gemGlow.material.opacity = 0.5 + glow * 0.5;
-    // 운석 겉면: 공을 감싸고 금이 가며 빛나다 1.85초에 깨짐
-    const broke = e >= 1.85;
-    rock.visible = !broke && e > 0.15;
+    rock.visible = !broke && e > 0.1 && e < MT.cut; // 무대에선 바위 대신 빛만 (바위 모습은 그림이 맡음)
     rock.position.set(p[0], p[1], p[2]);
-    rock.scale.setScalar(ease(lin(e, 0.15, 0.5)) * (1 + 0.05 * Math.sin(e * 50) * glow));
+    rock.scale.setScalar(ease(lin(e, 0.1, 0.5)) * 1.15 * (1 + 0.05 * Math.sin(e * 50) * glow));
     rock.rotation.y += dt * 0.8;
-    rockMat.emissiveIntensity = glow * (0.6 + 0.6 * pulse);
+    rockMat.emissiveIntensity = 0.05 + glow * (0.3 + 0.35 * pulse);
     if (broke && !c.broke) {
       c.broke = true; c.shake = 1;
       for (const s of shards) {
@@ -241,10 +365,10 @@ export function createSmashCut(scene, camera, fx, sfx) {
       s.m.rotation.x += s.r.x * dt; s.m.rotation.y += s.r.y * dt;
       if (s.m.position.y < TY - 0.8 || e > D - 0.2) s.m.visible = false;
     }
-    // 깨진 뒤 안에서 달아오른 불덩이 공
-    core.visible = e > 1.2;
+    // 안쪽 빛: 보라로 달아오르다 깨진 뒤 주황 불덩이
+    core.visible = e > 0.3;
     core.position.set(p[0], p[1], p[2]);
-    core.scale.setScalar((broke ? 0.32 : 0.15 * glow) * (1 + 0.1 * pulse));
+    core.scale.setScalar((broke ? 0.42 * (1 - 0.4 * lin(e, ret, D)) : 0.14 + 0.22 * glow) * (1 + 0.15 * pulse));
     core.material.color.set(broke ? '#ffb347' : '#c46bff');
   }
 
@@ -295,12 +419,16 @@ export function createSmashCut(scene, camera, fx, sfx) {
     if (ball) ball.visible = false;
   }
 
-  return {
+  const api = {
     get active() { return !!cur; },
+    // 🌌 전용 무대 (있으면 scene.js render가 이것만 그림) { bg: 배경 텍스처|색, show: 보일 scene 바로 아래 물체들 }
+    get stage() { return cur?.stage || null; },
+    preload, // 경기 시작 때 장착한 전설 연출의 그림을 미리 받음 (game.js)
     // kind: 'meteor' | 'slash' | 'bread', t·t0: 친 시각·출발 시각(경기 시계), char: 친 사람 캐릭터, label: '닉네임 · 칭호'
     start(kind, { t, t0, from, side, char, label, now }) {
       if (!CUT_INFO[kind]) return;
-      cur = { kind, t, t0, D: t0 - t, from, side, char, shake: 0, broke: false, cutDone: false, popped: false };
+      preload(kind);
+      cur = { kind, t, t0, D: t0 - t, from, side, char, shake: 0, broke: false, cutDone: false, popped: false, stage: null, cam: true };
       root.visible = true;
       const o = overlay();
       if (o) {
@@ -318,7 +446,8 @@ export function createSmashCut(scene, camera, fx, sfx) {
       const c = cur;
       const e = now - c.t, D = c.D;
       if (e >= D + 0.05 || e < -0.5) { this.stop(); return; }
-      hand.visible = rock.visible = core.visible = blade.visible = toaster.visible = toast.visible = false;
+      c.cam = cam; // 관전 '자유 시점'이면 카메라·무대를 안 건드림
+      rock.visible = core.visible = blade.visible = toaster.visible = toast.visible = false;
       if (c.kind === 'meteor') meteor(c, e, D, dt, ball);
       else if (c.kind === 'slash') slash(c, e, D);
       else bread(c, e, D, dt, ball);
@@ -337,6 +466,7 @@ export function createSmashCut(scene, camera, fx, sfx) {
       if (xT > 1.1) { xT = -1; for (const m of xMarks) m.visible = false; }
     },
   };
+  return api;
 }
 
 let gt = null;
