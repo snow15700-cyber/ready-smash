@@ -3,7 +3,7 @@
 // - 누르면 상자 앞으로 걸어가 덜컹 흔들리고 말풍선 (내 화면에서만)
 // - 저사양 규칙: 실시간 조명 없음 · 그림자는 상자 몸통만 · 표지판 글은 바뀔 때만 다시 그림
 import * as THREE from 'three';
-import { XMAS_TEASER, teaserLines } from './teaserTime.js';
+import { XMAS_TEASER, XMAS_OPEN, teaserLines, teaserNow } from './teaserTime.js';
 import { canvasTex } from '../arena-kit.js';
 import { playUI } from '../audio.js';
 import { FOUNTAIN } from '../campusLayout.js';
@@ -112,7 +112,7 @@ function onClick() {
     let i;
     if (clicks === 0) { i = -1; } else { do { i = Math.floor(Math.random() * SAYS.length); } while (i === lastSay && SAYS.length > 1); }
     lastSay = i; clicks++;
-    plazaApi.view.spotSay({ id: 'xmas_teaser', x: FOUNTAIN[0], z: FOUNTAIN[1] }, i < 0 ? '🎁 12월 14일(월) 오전 9시에 열려요!' : SAYS[i], SIGN_Y - 0.4);
+    plazaApi.view.spotSay({ id: 'xmas_teaser', x: FOUNTAIN[0], z: FOUNTAIN[1] }, teaserNow() >= XMAS_OPEN ? '🎄 크리스마스가 열렸어요! 새로고침(F5) 해 주세요' : i < 0 ? '🎁 12월 14일(월) 오전 9시에 열려요!' : SAYS[i], SIGN_Y - 0.4);
   });
 }
 
