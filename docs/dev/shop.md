@@ -62,6 +62,6 @@
 - **순서(단계마다 사용자 테스트)**: ① ✅ test 옷장 큰 탭 + 크리스마스 맨 위 줄 구별 + 칭호 큰 탭(화면만) → ② ✅ test 🏓 탭 전부 랠리 화면 + 스매시 보여 주기 → ③ ✅ test 뽑기 통 바꾸기(SQL `101_pong_pool.sql` + `items.js` `CATS` pool + 안내 글, 로컬 가짜 서버는 items.js를 그대로 씀 · 업데이트 내역(`updates.js`)은 main 합치는 날 적기) → ④ ✅ test 🎄 정리(옷장 🎄 탭 없앰, 🎄 뽑기 안내 글을 '캐릭터(…) · 탁구(…) 한정'으로).
 
 ## 7. 남은 일 · 안 하기로 한 것
-- 🦸 **영웅 가면 → 악세사리 칸**(12/12 사용자 확정, **test · SQL 102는 main 합칠 때 실행 · 사용자 테스트 전**): 모자와 같이 쓸 수 있음. 아이템 id는 그대로 `head_mask`(가진 사람 그대로), 칸만 `acc`(`accs.js ACCS`의 `item`). 모양은 `hats.js BUILD.mask`를 `buildMask`로 불러 씀. 가면을 쓰면 얼굴 아이템 숨김(`accs.js HIDE_FACE` → `scene.js syncHat`). 머리 칸에 쓰던 사람은 악세사리 칸으로 옮겨 씌움(서버 102 · `localServer.js`), 옛 칸에 남은 값은 화면이 무시(`items.js equipped`). '동네 히어로' 세트 = 망토 + 가면(악세사리) + 뿅망치(완전) — `sets.js headCat`·SQL 102 `pingpong__set_of`·`localServer.js`.
+- 🦸 **영웅 가면 → 악세사리 칸**(12/12 사용자 확정, **test · SQL 102 실행 완료 · 사용자 테스트 전**): 모자와 같이 쓸 수 있음. 아이템 id는 그대로 `head_mask`(가진 사람 그대로), 칸만 `acc`(`accs.js ACCS`의 `item`). 모양은 `hats.js BUILD.mask`를 `buildMask`로 불러 씀. 가면을 쓰면 얼굴 아이템 숨김(`accs.js HIDE_FACE` → `scene.js syncHat`). 머리 칸에 쓰던 사람은 악세사리 칸으로 옮겨 씌움(서버 102 · `localServer.js`), 옛 칸에 남은 값은 화면이 무시(`items.js equipped`). '동네 히어로' 세트 = 망토 + 가면(악세사리) + 뿅망치(완전) — `sets.js headCat`·SQL 102 `pingpong__set_of`·`localServer.js`.
 - 💥 스매시 연출 아이템: 3단계 test(12/12, 서버 99 실행 전 · 판매는 main 뒤) — `smash.md` 5장. 남은 일: 4단계 전설 등 더 만들기.
 - 안 함: 옷장 🎄 크리스마스 탭(12/12 — 각 칸 맨 위 구분으로 충분) · 따로 파는 궤적 아이템(스매시 연출로 합침, 12/12) · 디스코 킹 세트 · 뽀글 파마 · 이름표·VS 소개의 아이템·세트 알약(칭호 + 닉네임만) · 카드 뒤집기 뽑기 · 불꽃놀이만 하는 전설 연출 · 뽑기 건너뛰기.
