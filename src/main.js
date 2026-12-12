@@ -45,6 +45,7 @@ import { townDebug } from './games/props/clockBakery.js'; // 🕰️ 시계탑 �
 import { sightsDebug } from './games/props/sights.js'; // ⛲ 분수 동전 · 🔭 망원경 (plaza.md 10장 ④)
 import { installDebug } from './ui/install.js'; // 📲 앱 설치 단추·말풍선 (plaza.md 10-3 ③)
 import { fullscreenDebug } from './ui/fullscreen.js'; // ⛶ 전체화면 단추·안내 (plaza.md 10-3)
+import './ui/settings.js'; // ⚙️ 설정: 화면 돌리기 좌우·상하 반전 (plaza/basics.md 1장)
 import { newArrowsDebug } from './ui/plazaNew.js'; // ✨ 새 게임 빛나는 화살표 (plaza.md 10-2장)
 import { rmDebug } from './ui/randomMatch.js'; // 🔀 랜덤 매칭 (modes.md 6장)
 import { qmDebug } from './ui/quickMatch.js'; // ⚡ 빠른 매치 1단계 시안 (modes.md 6-0, ?qm=A|B|C)
