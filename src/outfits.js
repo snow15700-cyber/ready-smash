@@ -1291,12 +1291,13 @@ function chick(root, char, headless) {
 BUILD.chick = (root, char) => chick(root, char, true);
 const HIDE_HEAD = new Set(['chick', 'xmas_ginger', 'xmas_snowman', 'xmas_tree']);
 // 팔·날개·발바닥이 이미 있는 옷: 떠 있는 손을 숨김 (사용자 확정 12/1, hands.md)
-const OWN_ARMS = new Set(['bear', 'gummy', 'chick', 'penguin']);
+const OWN_ARMS = new Set(['bear', 'gummy', 'chick', 'penguin', 'xmas_tree']); // 인간 트리: 12/12 사용자 '팔 없애기'
 // 머리 아이템 자리 (흰 머리 대신 다른 머리가 있는 옷): 머리 중심 y·크기 s(가로)·sy(세로) (사용자 확정: 병아리 위에 그대로 얹기)
+const SNOW_K = 0.85; // ⛄ 눈사람 크기 (12/12 사용자: 작게)
 const HAT_AT = {
   chick: { y: 0.94, s: 1.45, sy: 1.05 },
   xmas_ginger: { y: 1.17, s: 1.03 },
-  xmas_snowman: { y: 1.17, s: 1.0 },
+  xmas_snowman: { y: 1.0 * SNOW_K, s: SNOW_K }, // 눈사람 머리 중심 1.0 × 85%
   xmas_tree: { y: 1.24, s: 0.92 },
 };
 
@@ -2315,18 +2316,22 @@ BUILD.xmas_ginger = (root) => {
 };
 
 // 03-05 눈사람 (고급, HIDE_HEAD): 2단 흰 눈사람 + 줄무늬 목도리 + 석탄 단추 + 미니 검정 모자(hatHide)
-BUILD.xmas_snowman = (root) => {
+// 12/12 사용자: 전체 85%로 작게 + 머리를 몸에 붙임 (머리 아이템 자리 HAT_AT.xmas_snowman도 같이)
+BUILD.xmas_snowman = (root0) => {
+  const root = new THREE.Group();
+  root.scale.setScalar(SNOW_K);
+  root0.add(root);
   const snow = xFlat('#f5f7fa');
   const coal = xFlat('#222428');
   const bot = mesh(new THREE.IcosahedronGeometry(0.205, 2), snow, 0, 0.25, 0, root);
   bot.scale.set(1.02, 1.15, 1.02);
   const mid = mesh(new THREE.IcosahedronGeometry(0.185, 2), snow, 0, 0.66, 0, root);
   mid.scale.set(1.0, 1.12, 1.0);
-  mesh(new THREE.IcosahedronGeometry(0.16, 2), snow, 0, 1.16, 0, root);
+  mesh(new THREE.IcosahedronGeometry(0.16, 2), snow, 0, 1.0, 0, root);
 
   // 눈사람 얼굴: 석탄 눈 2 + 주황 당근 코
-  for (const s of [-1, 1]) mesh(new THREE.IcosahedronGeometry(0.018, 0), coal, s * 0.055, 1.19, -0.145, root);
-  const carrot = mesh(new THREE.ConeGeometry(0.02, 0.066, 6), xFlat('#f28c28'), 0, 1.145, -0.184, root);
+  for (const s of [-1, 1]) mesh(new THREE.IcosahedronGeometry(0.018, 0), coal, s * 0.055, 1.03, -0.145, root);
+  const carrot = mesh(new THREE.ConeGeometry(0.02, 0.066, 6), xFlat('#f28c28'), 0, 0.985, -0.184, root);
   carrot.rotation.x = -Math.PI / 2;
 
   // 배 위 석탄 단추 3개
@@ -2342,20 +2347,20 @@ BUILD.xmas_snowman = (root) => {
   });
   scTex.wrapS = THREE.RepeatWrapping; scTex.repeat.set(3, 1);
   const scM = lam('#ffffff', { map: scTex });
-  const scarf = mesh(new THREE.TorusGeometry(0.152, 0.036, 7, 16), scM, 0, 0.96, 0, root);
+  const scarf = mesh(new THREE.TorusGeometry(0.152, 0.036, 7, 16), scM, 0, 0.865, 0, root);
   scarf.rotation.x = Math.PI / 2;
-  const tail = mesh(new THREE.BoxGeometry(0.068, 0.24, 0.024), scM, -0.072, 0.81, -0.168, root);
+  const tail = mesh(new THREE.BoxGeometry(0.068, 0.24, 0.024), scM, -0.072, 0.73, -0.178, root);
   tail.rotation.set(-0.08, 0.22, -0.1);
 
   // 기본 미니 검정 실크햇 (모자 장착 시 hatHide로 자동 숨김)
   const miniHat = new THREE.Group();
-  miniHat.position.set(-0.045, 1.30, 0.0);
+  miniHat.position.set(-0.045, 1.14, 0.0);
   miniHat.rotation.z = 0.22;
   root.add(miniHat);
   mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.014, 10), xFlat('#25272b'), 0, 0, 0, miniHat);
   mesh(new THREE.CylinderGeometry(0.064, 0.058, 0.105, 10), xFlat('#25272b'), 0, 0.056, 0, miniHat);
   mesh(new THREE.CylinderGeometry(0.062, 0.061, 0.022, 10), xFlat('#d62828'), 0, 0.02, 0, miniHat);
-  root.userData.hatHide = [miniHat];
+  root0.userData.hatHide = [miniHat];
 };
 
 // 03-06 인간 트리 (전설, HIDE_HEAD): 5단 초록 트리 + 꼭대기 별(hatHide) + 순차 점멸 꼬마전구 24개
