@@ -1,11 +1,17 @@
-// 💥 스매시 연출 꾸미기 시안 (smash.md 5장 2-2). 보기만 다름 — 판정·궤적·네트워크는 그대로.
-// 시안 3개: fire 🔥 불꽃 · bolt ⚡ 번개 · comic 💢 만화. 테스트 주소 `&smashfx=fire|bolt|comic`(미리보기·개발에서만), 없으면 fire.
-// 한 시안 = 멈춤(공 빛 + 모으기 장식) · 출발(터짐) · 날아가기(꼬리) · 튈 때(탁구대 위 충격) · 소리(audio.js look 인자)
+// 💥 스매시 연출 (smash.md 3단계 아이템). 보기만 다름 — 판정·궤적은 그대로, 멈춤 시간만 연출마다 조금 다름(match.js SMASH_PAUSE).
+// basic 기본(모두 가짐, 하양·금빛) · 고급 fire 🔥 불꽃 · bolt ⚡ 번개 · comic 💢 만화 (items.js smash_* 의 fx).
+// 친 사람이 장착한 것이 모두에게 보임. 테스트 주소 `&smashfx=basic|fire|bolt|comic`(미리보기·개발에서만)이면 모든 스매시를 그것으로(두 창 모두 같은 주소로).
+// 한 연출 = 멈춤(공 빛 + 모으기 장식) · 출발(터짐) · 날아가기(꼬리, 기본은 없음) · 튈 때(탁구대 위 충격) · 소리(audio.js look 인자)
 import * as THREE from 'three';
 import { canvasTex } from './util.js';
 import { ballPos, TY } from './physics.js';
 
 export const SMASH_LOOKS = {
+  basic: {
+    name: '기본',
+    glow: [[0, 'rgba(255,255,255,1)'], [0.3, 'rgba(255,250,225,0.85)'], [0.65, 'rgba(255,215,110,0.35)'], [1, 'rgba(255,200,80,0)']],
+    trail: null, // 보통 공 잔상 그대로
+  },
   fire: {
     name: '🔥 불꽃',
     glow: [[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(255,236,170,0.85)'], [0.6, 'rgba(255,150,60,0.35)'], [1, 'rgba(255,120,40,0)']],
@@ -24,12 +30,12 @@ export const SMASH_LOOKS = {
 };
 export const SMASH_LOOK_IDS = Object.keys(SMASH_LOOKS);
 
-// 지금 시안 (테스트 주소로만 바꿈). 3단계 아이템 칸이 생기면 친 사람이 장착한 것으로
+// 테스트 주소로 정한 연출 (없으면 null)
 const TEST = import.meta.env.DEV || import.meta.env.VITE_VERCEL_ENV !== 'production';
 let urlLook = null;
 try { const q = new URLSearchParams(location.search).get('smashfx'); if (TEST && SMASH_LOOKS[q]) urlLook = q; } catch { /* 주소 없음 */ }
-export function smashLookId() { return urlLook || 'fire'; }
-export function setSmashLookForTest(id) { if (SMASH_LOOKS[id]) urlLook = id; } // 시안 사진 찍기용
+// 친 사람 연출 키 fx(items.js smashFx) → 실제로 쓸 키 (테스트 주소가 있으면 그것). match.js 멈춤 시간도 같은 값으로
+export function smashLookId(fx) { return urlLook || (SMASH_LOOKS[fx] ? fx : 'basic'); }
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -228,12 +234,12 @@ export function createSmashLook(scene, camera, fx) {
     o.flash.style.opacity = (fk * 0.75).toFixed(2);
   }
 
-  let look = 'fire', embT = 0, fly = null, prevFly = null;
+  let look = 'basic', embT = 0, fly = null, prevFly = null;
   const ballV = new THREE.Vector3();
   const api = {
     get look() { return look; },
     glowMap(id) { return getGlow(id || look); },
-    start(id) { look = SMASH_LOOKS[id] ? id : 'fire'; fly = null; },
+    start(id) { look = SMASH_LOOKS[id] ? id : 'basic'; fly = null; },
     // 멈춤 동안 매 프레임 (c = 0~1 모으기, ball = 공 Object3D)
     charge(c, ball, t, dt) {
       ballV.copy(ball.position);
@@ -250,7 +256,14 @@ export function createSmashLook(scene, camera, fx) {
     // 출발 순간 (fz = 공이 날아가는 쪽 z 부호)
     launch(p, fz) {
       api.chargeOff();
-      if (look === 'fire') {
+      if (look === 'basic') { // 하얀·금빛 고리 + 반짝 불꽃 (1단계 기본 효과를 하양·금빛으로)
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.08, grow: 7, life: 0.35, speed: 0, up: 0, add: true });
+          emit({ tex: 'ring', n: 1, color: '#ffd77a', size: 0.06, grow: 5, life: 0.5, speed: 0, up: 0, add: true, wait: 0.05 });
+          emit({ tex: 'star4', n: 10, color: ['#ffffff', '#fff3b0', '#ffd77a'], size: 0.05, grow: 0.6, life: 0.45, speed: 2.6, up: 0.6, g: 3, drag: 2.5, add: true, spin: 8 });
+          emit({ tex: 'dot', n: 14, color: ['#ffffff', '#fff3b0', '#ffe08a'], size: 0.014, life: 0.4, speed: 3.2, up: 0.4, g: 5, add: true });
+        }, p, 2, fz);
+      } else if (look === 'fire') {
         fx.hit((emit) => {
           emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.08, grow: 7, life: 0.35, speed: 0, up: 0, add: true });
           emit({ tex: 'ring', n: 1, color: '#ff8a2a', size: 0.06, grow: 5.5, life: 0.5, speed: 0, up: 0, add: true, wait: 0.05 });
@@ -281,6 +294,7 @@ export function createSmashLook(scene, camera, fx) {
     flyNow(now) { if (fly) fly.now = now; },
     bounce(p) { // 첫 바운드 (탁구대)
       const q = [p[0], TY + 0.01, p[2]];
+      if (look === 'basic') return; // 기본: '쿵' 소리만
       if (look === 'fire') {
         pop('scorch', [p[0], TY + 0.004, p[2]], { flat: true, size: 0.26, life: 1.3 });
         fx.hit((emit) => {
@@ -311,6 +325,7 @@ export function createSmashLook(scene, camera, fx) {
       let shown = false;
       if (f) {
         const L = SMASH_LOOKS[look].trail;
+        if (!L) { fly = prevFly = null; tmesh.visible = omesh.visible = false; drawOverlay(ballObj?.visible ? ballObj.position : null, t, dt); return false; }
         if (f === prevFly) { f.fade += dt; if (f.fade > 0.15) prevFly = null; }
         const a = f === prevFly ? Math.max(0, 1 - f.fade / 0.15) : 1;
         const end = f.now, start = Math.max(f.t0, end - L.len);
@@ -336,4 +351,42 @@ export function createSmashLook(scene, camera, fx) {
   };
   let boltHold = 0;
   return api;
+}
+
+// 옷장 목록 그림 (2D, npm run thumbs가 src/thumbs/smash_*.webp로 저장 — 없으면 그 자리에서 그림)
+const thumbCache = {};
+export function smashImage(it, px = 128) {
+  const id = it?.fx || 'basic';
+  if (thumbCache[id + px]) return thumbCache[id + px];
+  const c = document.createElement('canvas');
+  c.width = c.height = px;
+  const g = c.getContext('2d'), m = px / 2, k = px / 128;
+  const bg = { basic: ['#fff7d6', '#e7b84a'], fire: ['#ffe2a8', '#ff5a1c'], bolt: ['#e2f4ff', '#3d7dff'], comic: ['#ffffff', '#ffd23d'] }[id];
+  const gr = g.createRadialGradient(m, m, 4 * k, m, m, 62 * k);
+  gr.addColorStop(0, bg[0]); gr.addColorStop(1, bg[1]);
+  g.fillStyle = gr; g.beginPath(); g.arc(m, m, 60 * k, 0, Math.PI * 2); g.fill();
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  const path = (pts) => { g.beginPath(); pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * k, y * k)); g.closePath(); };
+  if (id === 'fire') { // 불꽃
+    path([[64, 16], [84, 48], [92, 40], [100, 72], [90, 100], [64, 112], [38, 100], [28, 72], [38, 46], [46, 58]]);
+    g.fillStyle = '#ff3b12'; g.fill();
+    path([[64, 46], [78, 70], [80, 92], [64, 104], [48, 92], [50, 70]]);
+    g.fillStyle = '#ffd23d'; g.fill();
+  } else if (id === 'bolt') { // 번개
+    path([[74, 12], [36, 70], [60, 70], [48, 116], [92, 52], [66, 52]]);
+    g.fillStyle = '#ffffff'; g.strokeStyle = '#1d4fd8'; g.lineWidth = 6 * k; g.stroke(); g.fill();
+  } else if (id === 'comic') { // 만화 터짐 + '쾅'
+    const n = 12; g.beginPath();
+    for (let i = 0; i <= n * 2; i++) { const a = (i / (n * 2)) * Math.PI * 2, r = (i % 2 ? 30 : 56) * k; g[i ? 'lineTo' : 'moveTo'](m + Math.cos(a) * r, m + Math.sin(a) * r); }
+    g.closePath(); g.fillStyle = '#ffe14d'; g.strokeStyle = '#1b1b1b'; g.lineWidth = 5 * k; g.stroke(); g.fill();
+    g.font = `900 ${34 * k}px "Black Han Sans", "Jua", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = 7 * k; g.strokeStyle = '#e8243c'; g.strokeText('쾅', m, m + 2 * k); g.fillStyle = '#fff'; g.fillText('쾅', m, m + 2 * k);
+  } else { // 기본: 반짝이는 공 + 고리
+    g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 6 * k; g.beginPath(); g.arc(m, m, 40 * k, 0, Math.PI * 2); g.stroke();
+    const st = 10; g.beginPath();
+    for (let i = 0; i <= st * 2; i++) { const a = (i / (st * 2)) * Math.PI * 2, r = (i % 2 ? 12 : 30) * k; g[i ? 'lineTo' : 'moveTo'](m + Math.cos(a) * r, m + Math.sin(a) * r); }
+    g.closePath(); g.fillStyle = '#fff3b0'; g.fill();
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(m, m, 12 * k, 0, Math.PI * 2); g.fill();
+  }
+  return (thumbCache[id + px] = c.toDataURL());
 }

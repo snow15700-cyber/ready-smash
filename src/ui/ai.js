@@ -58,7 +58,7 @@ export function startAI() {
       swing: (side, t, dir, isSwing, slot) => match.swing(side, t, dir, isSwing, slot),
     },
   }));
-  setMatch(new Match({ mode: 'ai', emit: (ev) => game.onEvent(ev) }));
+  setMatch(new Match({ mode: 'ai', emit: (ev) => game.onEvent(ev), fxOf: (side, slot) => game?.fxOf(side, slot) || 'basic' }));
   hud.stats(game.stats);
   match.start(performance.now() / 1000);
 }

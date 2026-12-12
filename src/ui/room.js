@@ -219,6 +219,7 @@ function startOnline(mode, players) {
     mode,
     isRemote: (side, slot) => !(side === mine.side && slot === (mine.slot || 0)) && !players.some((p) => p.id === KIM_ID && p.side === side && (p.slot || 0) === slot),
     bots: players.filter((p) => p.id === KIM_ID),
+    fxOf: (side, slot) => game?.fxOf(side, slot) || 'basic', // 💥 친 사람의 스매시 연출 (멈춤 시간)
     lagOf: (side, slot) => {
       const p = players.find((x) => x.side === side && (x.slot || 0) === slot);
       return p && p.id !== myId ? room?.lag[p.id] || 0 : 0;

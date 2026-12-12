@@ -3,7 +3,7 @@ import { simulate, findIdealHit, tossSegs, ballPos, segAt, posAt, velAt, judge, 
 import { Vector3 } from 'three';
 import { PADDLE_OFFSET, CHAR_Z } from './scene.js';
 import { HAND_R } from './hands.js';
-import { applyLook } from './items.js';
+import { applyLook, smashFx } from './items.js';
 import { computeShot, hitOrder, LET_LATE } from './match.js';
 import * as A from './audio.js';
 import { smashLookId } from './smashLook.js';
@@ -43,7 +43,7 @@ export class Game {
     // view: 'free' 걸어 다니며 보기(카메라는 광장이 정함) | 'me' 관중석 내 자리 1인칭 (src/ui/plazaBubble.js가 바꿈)
     this.spectator = spectator;
     this.code = code; // 방(경기 채널) 코드 — 승리 포즈 고르기 (모든 화면에서 같게)
-    this.looks = looks; // [side][slot] 꾸미기 (승리 포즈 = 감정표현 4칸)
+    this.looks = looks; // [side][slot] 꾸미기 (승리 포즈 = 감정표현 4칸 · 💥 스매시 연출)
     this.vic = null; // 경기 끝 승리 포즈 (src/victory.js)
     this.view = 'free';
     if (spectator) { authority = false; mySlot = -1; }
@@ -262,12 +262,12 @@ export class Game {
     const shot = computeShot({
       mode: this.mode, seed: this.net.seed, shotIdx: this.net.nextIdx, rally: this.net.rally,
       segs: this.segs, serve: this.phase === 'toss', side: this.mySide, t, grade, dir, hold: HOLD,
-      incoming: this.net.incoming, dt,
+      incoming: this.net.incoming, dt, fx: this.fxOf(this.mySide, this.mySlot),
     });
     this.predicted = { t, prevSegs: this.segs, prevExpect: this.expect, prevTurn: this.turn };
     this.segs = shot.segs;
     this.markChance(shot.kind, shot.next);
-    if (shot.kind === 'smash') this.startSmash(t, shot.t0, this.mySide, this.mySlot, shot.from);
+    if (shot.kind === 'smash') this.startSmash(t, shot.t0, this.mySide, this.mySlot, shot.from, shot.fx);
     this.played = new Set([0]);
     this.turn = (this.turn + 1) % this.order.length;
     this.expect = shot.next ? { ...shot.next, slot: this.order[this.turn].slot, whiffed: false } : null;
@@ -459,7 +459,7 @@ export class Game {
         this.wait = null; // 기다리던 공 소식이 왔음
         if (ev.kind === 'smash') {
           // 예측해서 이미 연출 중이면 그대로 이어 감(같은 t0), 아니면 지금 시점부터 멈춤 연출 (소식이 늦게 왔으면 앞부분은 건너뜀)
-          if (!(wasPredicted && this.smash && Math.abs(this.smash.t0 - ev.t0) < 1e-6)) this.startSmash(ev.t, ev.t0, ev.side, ev.slot ?? 0, ev.p);
+          if (!(wasPredicted && this.smash && Math.abs(this.smash.t0 - ev.t0) < 1e-6)) this.startSmash(ev.t, ev.t0, ev.side, ev.slot ?? 0, ev.p, ev.fx || this.fxOf(ev.side, ev.slot ?? 0));
           if (this.smash) this.smash.segs = this.segs;
           else if (!mine) this.charOf(ev.side, ev.slot ?? 0).swingT = performance.now() / 1000; // 너무 늦게 온 소식: 연출 없이
         } else if (!mine) this.charOf(ev.side, ev.slot ?? 0).swingT = performance.now() / 1000;
@@ -737,11 +737,14 @@ export class Game {
   }
 
   // 💥 스매시 멈춤 연출 시작 (t = 친 시각, t0 = 공이 출발하는 시각, 모두 방장 시계). 내 화면에서 지금부터 보이는 부분만
-  startSmash(t, t0, side, slot, from) {
+  // 💥 이 선수의 스매시 연출 키 (장착 정보 looks → items.js smashFx, 테스트 주소가 있으면 그것)
+  fxOf(side, slot) { return smashLookId(smashFx(this.looks?.[side]?.[slot])); }
+
+  startSmash(t, t0, side, slot, from, fx = 'basic') {
     const now = performance.now() / 1000 + this.offset;
     this.endSmash();
     if (now > t0 + 0.05) return; // 너무 늦게 왔으면 연출 없이 바로 날아감
-    const look = smashLookId(); // 2-2 시안 (3단계부터 친 사람이 장착한 것)
+    const look = smashLookId(fx); // 친 사람이 장착한 스매시 연출
     this.smash = { t, t0, side, slot, from, segs: this.segs, launched: false, look };
     this.w.smashLook.start(look);
     this.smashArm = { t, t0, side, slot, from }; // 슬로모션 스윙 (출발 뒤 휘두름 끝까지, smashFrame보다 조금 김)

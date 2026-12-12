@@ -44,7 +44,7 @@ export const SHOP_MSG = {
   bad: '저장하지 못했어요. 다시 해 보세요',
   no_session: '로그인이 풀렸어요. 다시 로그인해 주세요',
 };
-const CAT_ICON = { paddle: ic('paddle'), head: ic('hat'), face: ic('smile'), acc: ic('glasses'), body: ic('shirt'), trail: ic('trail'), table: ic('table'), bg: ic('image'), ball: ic('ball'), emote: ic('hand') };
+const CAT_ICON = { paddle: ic('paddle'), head: ic('hat'), face: ic('smile'), acc: ic('glasses'), body: ic('shirt'), smash: ic('trail'), table: ic('table'), bg: ic('image'), ball: ic('ball'), emote: ic('hand') };
 
 function needLogin() {
   if (account.loggedIn) return false;
@@ -115,7 +115,7 @@ export function renderDress() {
 
 // 카테고리 칩: 첫 줄 = 캐릭터(탁구채·머리·얼굴·악세사리·몸), 둘째 줄 = 경기장+감정표현+궤적
 // 아이템이 아직 없는 카테고리는 숨김 (HANDOVER P-03, 12/10 — 예전: 흐리게 잠금). 크리스마스 악세사리처럼 나중에 생기면 저절로 보임
-const CHIP_ROWS = [['paddle', 'head', 'face', 'acc', 'body'], ['bg', 'ball', 'table', 'emote', 'trail']];
+const CHIP_ROWS = [['paddle', 'head', 'face', 'acc', 'body'], ['bg', 'ball', 'table', 'emote', 'smash']];
 const visibleInCloset = (it) => it.pool !== 'xmas' || SEASON_XMAS || owns(it.id);
 function renderChips() {
   const has = (cat) => ITEMS.some((i) => i.cat === cat && i.grade !== 'default' && visibleInCloset(i));
@@ -215,7 +215,8 @@ function renderSpot() {
   const snd = (it.sound ? ` · ${ic('volume')} 특별한 소리` : '') // 소리 이름은 보여 주지 않는다 (사용자 결정)
     + (it.hatch ? ` · ${ic('sparkle')} 스매시 득점 시 특별한 효과` : '') // 계란·드래곤 알: 깨지고 병아리·아기 용
     + (it.cat === 'table' && it.grade === 'rare' ? ` · ${ic('sparkle')} 공이 튀면 반응해요` : '')
-    + (it.cat === 'table' && it.grade === 'legend' ? ` · ${ic('sparkle')} 스매시 득점·긴 랠리에 특별한 효과` : '');
+    + (it.cat === 'table' && it.grade === 'legend' ? ` · ${ic('sparkle')} 스매시 득점·긴 랠리에 특별한 효과` : '')
+    + (it.cat === 'smash' ? ` · ${ic('sparkle')} 내가 스매시할 때 모두에게 보여요` : '');
   $('spot-desc').innerHTML = status + snd + setInfo(it);
   let acts = '';
   if (isOn) acts += `<span class="pill">${ic('check')} 장착 중</span>`;
