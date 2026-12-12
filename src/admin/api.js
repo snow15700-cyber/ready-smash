@@ -52,6 +52,9 @@ export const api = {
   goalApprove: (week, on, reason) => call('pingpong_admin_goal_approve', { p_token: tok(), p_week: week, p_on: on, p_reason: reason }),
   // 📢 공지 (SQL 96) — notice()는 게임과 같은 함수(토큰 없음). adminNotice: 글 빈 값 = 지우기, 시간 0 = 지울 때까지
   notice: () => call('pingpong_notice', {}),
+  // 📊 통계 · 💰 코인 기록 (SQL 97, 보기만) — 기록은 97 실행한 때부터
+  stats: (days) => call('pingpong_admin_stats', { p_token: tok(), p_days: days }),
+  coinLog: (id, limit) => call('pingpong_admin_coin_log', { p_token: tok(), p_player_id: id, p_limit: limit }),
   // ⚖️ 다툼 경기 (SQL 96, 보기만) — 최근 p_days일(1~90), p_limit개(1~200)
   disputes: (days, limit) => call('pingpong_admin_disputes', { p_token: tok(), p_days: days, p_limit: limit }),
   // 🚨 상점 닫기 (SQL 96) — true = 닫기(뽑기·아이템 사기 멈춤)

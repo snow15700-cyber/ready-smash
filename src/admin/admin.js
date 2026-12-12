@@ -1,5 +1,5 @@
 // 🛠️ 관리자 화면 (admin.html) — HANDOVER A-01·A-07, 서버 = supabase/94_admin_base.sql
-// 탭: 🛠️ 운영(상태판·스위치·변경 기록) · 👥 사람(people.js, SQL 95) · 🚩 신고 · ⚖️ 다툼(disputes.js, SQL 96 보기만). 운영 탭 맨 위 🚨 상점 닫기(shop.js)·📢 공지(notice.js). 가벼운 일반 웹 페이지(3D 없음).
+// 탭: 🛠️ 운영(상태판·스위치·변경 기록) · 👥 사람(people.js, SQL 95) · 🚩 신고 · ⚖️ 다툼(disputes.js, SQL 96 보기만) · 📊 통계(stats.js, SQL 97 보기만). 운영 탭 맨 위 🚨 상점 닫기(shop.js)·📢 공지(notice.js). 가벼운 일반 웹 페이지(3D 없음).
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './admin.css';
 import { ONLINE, session, api } from './api.js';
@@ -8,6 +8,7 @@ import { esc, kst, empty, pill, toast } from './ui.js';
 import { renderPeople, playerLogVal, playerUndoPlan } from './people.js';
 import { renderReports, refreshCount } from './reports.js';
 import { renderDisputes } from './disputes.js';
+import { renderStats } from './stats.js';
 import { shopCardHtml, bindShop, shopLogVal, shopUndoPlan } from './shop.js';
 import { loadNotice, noticeCardHtml, bindNotice, noticeLogVal, noticeUndoPlan } from './notice.js';
 
@@ -131,8 +132,8 @@ function boardHtml(s, n) {
     <p class="adm-foot adm-dim">바꾼 것은 모두 서버의 변경 기록에 남아요 (누가·언제·전→후·이유). 마지막으로 불러온 때: ${kst(new Date())}</p>`;
 }
 
-// ── 틀: 머리줄 + 탭 (주소 #ops · #people · #reports · #disputes 로 기억) ──
-const TABS = [['ops', '🛠️ 운영'], ['people', '👥 사람'], ['reports', '🚩 신고'], ['disputes', '⚖️ 다툼']];
+// ── 틀: 머리줄 + 탭 (주소 #ops · #people · #reports · #disputes · #stats 로 기억) ──
+const TABS = [['ops', '🛠️ 운영'], ['people', '👥 사람'], ['reports', '🚩 신고'], ['disputes', '⚖️ 다툼'], ['stats', '📊 통계']];
 let tab = 'ops';
 const readTab = () => { const h = location.hash.slice(1).split('/')[0]; tab = TABS.some((t) => t[0] === h) ? h : 'ops'; };
 
@@ -174,6 +175,7 @@ async function showBoard() {
   refreshCount(); // 다른 탭에서도 🚩 옆 안 본 신고 수
   if (tab === 'people') return renderPeople(box, ctx);
   if (tab === 'disputes') return renderDisputes(box, ctx);
+  if (tab === 'stats') return renderStats(box, ctx);
   return showOps(box);
 }
 
