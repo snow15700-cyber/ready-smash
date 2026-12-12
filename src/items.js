@@ -20,7 +20,7 @@ export { smashImage };
 export const POOLS = {
   char: { name: '캐릭터 뽑기', icon: '🎽', desc: '머리 · 얼굴 · 악세사리 · 몸 · 감정표현', pity: 40 },
   arena: { name: '탁구 뽑기', icon: '🏓', desc: '배경 · 탁구채 · 탁구공 · 탁구대 · 스매시 연출', pity: 40 }, // 🗂️ shop.md 8장 ③
-  xmas: { name: '크리스마스 뽑기', icon: '🎄', desc: '한정 머리 · 얼굴 · 악세사리 · 몸 · 탁구채 · 경기장 · 감정표현', pity: 25 },
+  xmas: { name: '크리스마스 뽑기', icon: '🎄', desc: '캐릭터(머리 · 얼굴 · 악세사리 · 몸 · 감정표현) · 탁구(배경 · 탁구채 · 탁구공 · 탁구대) 한정', pity: 25 },
 };
 export const GRADES = {
   common: { name: '일반', rate: 0.7, buy: 500, pieces: 50, dup: 2 },

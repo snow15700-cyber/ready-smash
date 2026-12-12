@@ -135,9 +135,13 @@ function renderChips() {
   if (!cats.includes(closetCat) && closetGroup === 'xmas') closetCat = cats[0] || 'head';
   $('cat-chips').innerHTML = '<div class="seg sub group-tabs">' + groupTabs().map((g) =>
     `<button class="${g === closetGroup ? 'on' : ''}" data-group="${g}">${GROUPS[g].icon} ${GROUPS[g].name}</button>`).join('') + '</div>'
-    + '<div class="chip-row">' + GROUPS[closetGroup].cats.filter((cat) => cat === closetCat || cats.includes(cat)).map((cat) =>
-      `<button class="${cat === closetCat ? 'on' : ''}" data-cat="${cat}">${CAT_ICON[cat] || ''} ${CATS[cat].name}</button>`,
-    ).join('') + '</div>';
+    + (closetGroup === 'xmas' ? ['char', 'pong'] : [null]).map((sub) => { // 🎄 탭은 캐릭터 줄 / 탁구 줄로 나눠 이름표 (④)
+      const row = (sub ? GROUPS[sub] : GROUPS[closetGroup]).cats.filter((cat) => cat === closetCat || cats.includes(cat));
+      if (!row.length) return '';
+      return '<div class="chip-row">' + (sub ? `<span class="row-label">${GROUPS[sub].name}</span>` : '') + row.map((cat) =>
+        `<button class="${cat === closetCat ? 'on' : ''}" data-cat="${cat}">${CAT_ICON[cat] || ''} ${CATS[cat].name}</button>`,
+      ).join('') + '</div>';
+    }).join('');
 }
 // 원래 칸(👤·🏓)에서는 크리스마스 한정을 맨 위에 따로 모으고 줄을 그어 구별 (사용자 확정 12/12)
 function withXmasTop(list, card) {
