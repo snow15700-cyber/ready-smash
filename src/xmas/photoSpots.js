@@ -102,7 +102,7 @@ function sign(root, B, H) {
   const g = new THREE.Group(); g.position.set(SIGN.x, 0, SIGN.z); g.rotation.y = SIGN.yaw; root.add(g);
   const plane = noShadow(new THREE.Mesh(new THREE.PlaneGeometry(SIGN.w, SIGN.h), face)); plane.position.y = SIGN.y0 + SIGN.h / 2; g.add(plane);
   // 받침: 짙은 초록 막대 2개 + 가로대
-  const pm = new THREE.MeshLambertMaterial({ color: 0x1F4529 });
+  const pm = new THREE.MeshLambertMaterial({ color: 0x213448 });
   for (const sx of [-0.36, 0.36]) { const p = noShadow(new THREE.Mesh(new THREE.BoxGeometry(0.1, SIGN.y0 + 0.9, 0.1), pm)); p.position.set(sx * SIGN.w, (SIGN.y0 + 0.9) / 2, -0.08); g.add(p); }
   const bar = noShadow(new THREE.Mesh(new THREE.BoxGeometry(SIGN.w * 0.8, 0.08, 0.08), pm)); bar.position.set(0, SIGN.y0 + 0.75, -0.08); g.add(bar);
   // 글자 그리기 + 전구 자리(글자 테두리를 따라) — 글꼴(Jua)이 늦게 오면 다시 그림
@@ -114,8 +114,8 @@ function sign(root, B, H) {
     x.font = FONT(300); // 글자 폭을 재서 판(양옆 여백 포함)에 다 들어가게 줄임 — 글꼴마다 폭이 달라 끝 글자가 잘리던 것
     const px = Math.min(300, Math.floor(300 * (c.width - 120) / (x.measureText(T).width + 46)));
     x.font = FONT(px);
-    x.lineWidth = 46; x.strokeStyle = '#A31D1D'; x.strokeText(T, 1024, 270);
-    x.lineWidth = 18; x.strokeStyle = '#E5D0AC'; x.strokeText(T, 1024, 270);
+    x.lineWidth = 46; x.strokeStyle = '#94B4C1'; x.strokeText(T, 1024, 270);
+    x.lineWidth = 18; x.strokeStyle = '#EAE0CF'; x.strokeText(T, 1024, 270);
     x.fillStyle = '#fff6e2'; x.fillText(T, 1024, 270);
     tex.needsUpdate = true;
     // 테두리 전구: 바깥 빨간 띠 위의 점을 격자로 골라냄
@@ -144,7 +144,7 @@ function railLights(B, H, W) {
   for (let i = 0; i + 1 < pts.length; i++) {
     const a = pts[i], b = pts[i + 1], n = 10;
     for (let k = 0; k < n; k++) W.push(...cat(a, b, 0.28, k / n), ...cat(a, b, 0.28, (k + 1) / n));
-    for (let k = 1; k < n; k++) { const p = cat(a, b, 0.28, k / n); p[1] -= 0.06; const c = ['#ffd98a', '#A31D1D', '#fff3d6', '#5E8C4C'][k % 4]; B.push({ p, c }); H.push({ p, c, ph: p[2] * 0.6 }); }
+    for (let k = 1; k < n; k++) { const p = cat(a, b, 0.28, k / n); p[1] -= 0.06; const c = ['#ffd98a', '#94B4C1', '#fff3d6', '#FAB95B'][k % 4]; B.push({ p, c }); H.push({ p, c, ph: p[2] * 0.6 }); }
   }
   return pts;
 }
@@ -156,10 +156,10 @@ export function buildPhotoSpots(anim) {
   const railPosts = railLights(B, H, W);
   // 기둥 (터널·난간): 짙은 초록 막대 + 금빛 꼭지
   const pg = new THREE.CylinderGeometry(0.05, 0.07, 1, 7).translate(0, 0.5, 0);
-  const poles = noShadow(new THREE.InstancedMesh(pg, new THREE.MeshLambertMaterial({ color: 0x1F4529 }), posts.length + railPosts.length));
+  const poles = noShadow(new THREE.InstancedMesh(pg, new THREE.MeshLambertMaterial({ color: 0x213448 }), posts.length + railPosts.length));
   const o = new THREE.Object3D();
   [...posts.map((p) => [p, 3.95]), ...railPosts.map((p) => [p, 1.3])].forEach(([p, h], i) => { o.position.set(p[0], 0, p[2]); o.scale.set(1, h, 1); o.updateMatrix(); poles.setMatrixAt(i, o.matrix); });
-  const capMat = new THREE.MeshLambertMaterial({ color: 0xE5D0AC, emissive: 0xE5D0AC, emissiveIntensity: 0.2 }); capMat.userData.glow = [0.15, 0.8];
+  const capMat = new THREE.MeshLambertMaterial({ color: 0xEAE0CF, emissive: 0xEAE0CF, emissiveIntensity: 0.2 }); capMat.userData.glow = [0.15, 0.8];
   const caps = noShadow(new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 7, 5), capMat, posts.length));
   posts.forEach((p, i) => { o.position.set(p[0], 3.98, p[2]); o.scale.set(1, 1, 1); o.updateMatrix(); caps.setMatrixAt(i, o.matrix); });
   root.add(poles, caps);

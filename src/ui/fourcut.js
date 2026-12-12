@@ -19,7 +19,7 @@ export const FRAMES = [
   { id: 'red', name: '탁구 빨강', bg: '#D7262E', text: '#ffffff', accent: '#ffffff', date: 'rgba(255,255,255,.8)', line: 'rgba(0,0,0,.18)', deco: 'balls' },
   { id: 'blue', name: '탁구 파랑', bg: '#1F4E9C', text: '#ffffff', accent: '#FF8A3D', date: 'rgba(255,255,255,.8)', line: 'rgba(0,0,0,.2)', deco: 'table' },
   { id: 'night', name: '광장 밤하늘', bg: ['#141b3d', '#3a2560'], text: '#ffffff', accent: '#ffd98a', date: 'rgba(255,217,138,.85)', line: 'rgba(255,255,255,.15)', deco: 'stars' },
-  { id: 'xmas', name: '🎄 크리스마스', xmas: true, bg: ['#1F4529', '#2b5c37'], text: '#E5D0AC', accent: '#ffffff', date: '#E5D0AC', line: '#E5D0AC', deco: 'xmas' },
+  { id: 'xmas', name: '🎄 크리스마스', xmas: true, bg: ['#213448', '#2C4560'], text: '#EAE0CF', accent: '#ffffff', date: '#EAE0CF', line: '#EAE0CF', deco: 'xmas' },
 ];
 export const frameOf = (id) => FRAMES.find((f) => f.id === id) || FRAMES[0];
 
