@@ -1398,7 +1398,7 @@ async function browserChecks() {
       }
       // 휴대폰은 사람 대결 탁구대 자리에 못 선다 (김제빵·관전·채팅만)
       await p.evaluate(() => window.__smash.plaza.sit(0, 0));
-      must(await p.evaluate(() => document.body.classList.contains('mobile') && !window.__smash.plaza.pz.seat && /PC에서만/.test(document.querySelector('#toast').textContent)), '휴대폰인데 탁구대 자리에 서져요');
+      must(await p.evaluate(() => document.body.classList.contains('mobile') && !window.__smash.plaza.pz.seat && /PC에서만/.test((document.querySelector('#mobile-why')?.textContent || '') + document.querySelector('#toast').textContent)), '휴대폰인데 탁구대 자리에 서져요'); // E-15: 처음 한 번은 안내 창, 그다음은 알림
       const off = await shown('clock=10:20', '#break-banner');
       must(boost ? off.includes(boost) : !off, boost ? `이번 주 ${boost} 띠가 쉬는 시간 밖(10:20)에 안 보여요` : '쉬는 시간이 아닌데 알림이 떠요');
       await p.close();
@@ -1438,7 +1438,15 @@ async function browserChecks() {
       await page.click('#btn-login');
       await waitFor(page, () => !document.querySelector('#signup-form').classList.contains('hidden') || !document.querySelector('#lobby').classList.contains('hidden'), null, 10000, '가입 확인');
       if (await page.isVisible('#signup-form')) { await page.fill('#signup-pin', '1234'); await page.click('#btn-signup'); }
+      // N-04(12/12): 새로 가입하면 '내 복구 코드' 화면이 먼저 뜸 → '적어 뒀어요' 체크 → 확인 (그 뒤 새 회원은 튜토리얼이 뜰 수 있음 → 닫기)
+      await waitFor(page, () => !document.querySelector('#rec-show').classList.contains('hidden') && !document.querySelector('#pin-change').classList.contains('hidden') || !document.querySelector('#lobby').classList.contains('hidden'), null, 10000, '가입 뒤 복구 코드 화면 또는 로비');
+      if (await page.isVisible('#rec-show')) {
+        must(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test((await page.textContent('#rec-code')).trim()), '가입 뒤 복구 코드가 이상해요');
+        await page.evaluate(() => { const c = document.querySelector('#rec-ok'); c.checked = true; c.dispatchEvent(new Event('change')); document.querySelector('#btn-rec-done').click(); });
+      }
       await waitFor(page, () => !document.querySelector('#lobby').classList.contains('hidden'), null, 10000, '로그인 뒤 로비');
+      await page.waitForTimeout(800);
+      await page.evaluate(() => { try { localStorage.setItem('smash-howto-seen', '1'); } catch {} document.querySelector('#howto')?.classList.add('hidden'); });
       await waitFor(page, () => document.querySelectorAll('#lb-missions:not(.hidden) .lm-list li').length === 3, null, 10000, "로비 '오늘의 미션' 카드 3줄");
       await page.evaluate(() => document.querySelector('#btn-closet').click());
       await waitFor(page, () => !document.querySelector('#dress').classList.contains('hidden') && document.querySelectorAll('#item-grid > *').length > 0, null, 15000, '옷장 아이템 목록');
