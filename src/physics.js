@@ -184,7 +184,8 @@ export function findIdealHit(segs, side) {
       const dd = timeToHeight(s.p[1], s.v[1], TY + 0.2, s.g || G);
       if (dd && (d === null || dd < d)) d = dd;
       if (d === null) return null;
-      d = Math.max(d, 0.14);
+      // 바운드 뒤 최소 0.14초 (느린 공이 너무 바로 오지 않게). 빠른 스매시는 그만큼 기다리면 공이 받는 사람을 1m쯤 지나가 버려서 0.05초
+      d = Math.max(d, segs[0].smash ? 0.05 : 0.14);
       const t = s.t0 + d;
       return { t, pos: posAt(s, t), side };
     }
