@@ -10,6 +10,7 @@ import { closeWindow, show } from './screen.js';
 import { $, esc, setPreview, world } from './state.js';
 import { setOf, setsWith, setBonusText } from '../sets.js';
 import { renderTitles, runAchCheck } from './titles.js';
+import { markStep } from './firstSteps.js';
 
 // 뽑기 연출(src/gachaShow.js + gachaShow.css)은 꾸미기를 열 때 미리 불러 두고, 뽑기를 누를 때 사용
 let gachaMod = null, gachaLoad = null;
@@ -355,6 +356,7 @@ async function doGacha(count) {
     return;
   }
   const r = await (req || gacha(pool, count));
+  if (r.status === 'ok') markStep('gacha'); // 🧭 처음 할 일
   account.shopClosed = r.status === 'shop_closed'; // 다음 뽑기는 기계 연출 없이 바로 안내 (다시 열리면 ok가 와서 풀림)
   if (r.status !== 'ok') {
     let why = SHOP_MSG[r.status] || SHOP_MSG.error;
@@ -404,6 +406,7 @@ async function doEquip(it) {
   const r = await equipItem(it.cat, it.grade === 'default' ? null : it.id);
   shopBusy = false;
   if (r.status === 'ok') {
+    markStep('closet'); // 🧭 처음 할 일
     playUI('coin');
     const st = setOf(myEquip());
     if (st && setsWith(it.id).includes(st.set)) {

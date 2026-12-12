@@ -406,3 +406,25 @@ body.fishing-on .pz-log { pointer-events: none; }
 .upd-xmas-teaser .xt-sil { position: relative; aspect-ratio: 1; border-radius: 12px; background: rgba(229,208,172,.9); display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .upd-xmas-teaser .xt-sil img { width: 92%; height: 92%; object-fit: contain; }
 .upd-xmas-teaser .xt-sil i { position: absolute; right: 5px; bottom: 1px; font-style: normal; font-weight: 700; font-size: 18px; color: #A31D1D; }
+
+/* 🧭 처음 할 일 카드 (ui/firstSteps.js, HANDOVER E-07 — 시안 A 사용자 확정 12/12): 새로 가입한 회원만, 왼쪽 가운데 */
+.first-steps { position: absolute; left: var(--pz-edge, 24px); top: 50%; transform: translateY(-50%); z-index: 2; width: min(270px, 70vw);
+  padding: 12px 14px 10px; border-radius: 18px; color: #fff; font-family: var(--font-ui);
+  background: rgba(20,28,52,.72); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--glass-line); box-shadow: 0 12px 30px rgba(0,0,0,.3); }
+.first-steps.hidden, .lobby:not(.plaza-on) .first-steps, body.fishing-on .first-steps { display: none; }
+.first-steps .fs-h { display: flex; align-items: center; justify-content: space-between; font-weight: 700; font-size: 15px; margin-bottom: 6px; }
+.first-steps .fs-h small { font-weight: 600; color: var(--tt-ball); font-size: 12px; margin-left: 6px; }
+.lobby .first-steps .fs-x { width: 26px; height: 26px; padding: 0; border-radius: 50%; font-size: 13px; background: none; box-shadow: none; color: rgba(255,255,255,.65); }
+.lobby .first-steps .fs-x:hover { background: rgba(255,255,255,.14); color: #fff; }
+.first-steps .fs-li { display: flex; align-items: center; gap: 8px; min-height: 30px; font-size: 13px; padding: 3px 2px; border-top: 1px solid rgba(255,255,255,.1); }
+.first-steps .fs-li > span { flex: 1; min-width: 0; }
+.first-steps .fs-li b { color: var(--tt-ball); }
+.first-steps .fs-li i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255,255,255,.5); flex: none; display: grid; place-items: center; font-style: normal; font-size: 10px; font-weight: 800; }
+.first-steps .fs-li.done { opacity: .55; text-decoration: line-through; }
+.first-steps .fs-li.done i { background: #5be38a; border-color: #5be38a; color: #063; }
+.lobby .first-steps .fs-go { flex: none; font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; color: #fff; background: rgba(255,255,255,.16); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); }
+.lobby .first-steps .fs-go:hover { background: rgba(255,255,255,.26); }
+.first-steps .fs-foot { margin: 4px 0 0; font-size: 11px; color: rgba(255,255,255,.6); }
+@media (max-width: 760px), (max-height: 560px) { /* 휴대폰: 가운데 내 캐릭터를 가리지 않게 아래 버튼 줄 바로 위로 */
+  .first-steps { top: auto; bottom: calc(var(--pz-bot, 14px) + 62px); transform: none; }
+  .first-steps .fs-foot { display: none; } }

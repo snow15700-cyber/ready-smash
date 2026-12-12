@@ -16,6 +16,7 @@ import './ui/lobbyList.js';
 import './ui/breakPill.js';
 import './ui/missions.js';
 import './ui/freeGacha.js';
+import './ui/firstSteps.js'; // 🧭 처음 할 일 카드 (새로 가입한 회원, E-07)
 import { goalDebug } from './ui/teamGoal.js'; // 🤝 다 같이 목표 (accounts.md 8-2)
 import './ui/plaza.js';
 import './ui/soundBtn.js';
