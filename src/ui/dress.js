@@ -37,6 +37,7 @@ export const SHOP_MSG = {
   no_pieces: '조각이 모자라요',
   empty: '아직 이 뽑기에는 아이템이 없어요',
   closed: '이 뽑기는 잠시 닫혀 있어요',
+  shop_closed: '지금은 상점을 잠시 닫았어요. 코인은 그대로예요', // 🚨 관리자가 상점 닫음 (SQL 96)
   owned: '이미 가지고 있어요',
   not_owned: '가지고 있지 않은 아이템이에요',
   bad: '저장하지 못했어요. 다시 해 보세요',
@@ -332,7 +333,7 @@ async function doGacha(count) {
     lastPull = null;
     // 광장 뽑기 기계: 동전 → 손잡이 → 캡슐이 굴러 나와 연출 화면으로 (plaza.md 19장 ⓒ). 서버 요청·연출 모듈 로딩은 그동안 같이
     req = gacha(pool, count);
-    const canPay = (account.shop?.free ?? 0) > 0 || (account.player?.coins ?? 0) >= (GACHA_PRICE[count] ?? 0); // 코인이 모자라면 연출 없이 바로 안내
+    const canPay = !account.shopClosed && ((account.shop?.free ?? 0) > 0 || (account.player?.coins ?? 0) >= (GACHA_PRICE[count] ?? 0)); // 코인이 모자라거나 상점이 닫혔으면 연출 없이 바로 안내
     if (canPay) await (dressHooks.gachaIntro?.(count) || null);
     let gs;
     try { gs = await gachaP; } catch {
@@ -353,6 +354,7 @@ async function doGacha(count) {
     return;
   }
   const r = await (req || gacha(pool, count));
+  account.shopClosed = r.status === 'shop_closed'; // 다음 뽑기는 기계 연출 없이 바로 안내 (다시 열리면 ok가 와서 풀림)
   if (r.status !== 'ok') {
     let why = SHOP_MSG[r.status] || SHOP_MSG.error;
     if (r.status === 'closed' && pool === 'xmas') { // 🎄 서버가 막음: 끝났는지 / 아직 안 열렸는지 (E-04)
@@ -428,6 +430,7 @@ async function doBuy(id, pay) {
   renderSpot();
   const r = await buyItem(id, pay);
   shopBusy = false;
+  if (r.status === 'shop_closed' || r.status === 'ok') account.shopClosed = r.status === 'shop_closed';
   if (r.status === 'ok') {
     runAchCheck(900);
     playUI(ITEM[id].grade === 'common' ? 'card' : ITEM[id].grade);
