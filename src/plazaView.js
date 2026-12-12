@@ -45,6 +45,7 @@ export function cleanWalk(w, nowMs) {
     from: [clampN(n[0], P.minX, P.maxX), clampN(n[1], P.minZ, P.maxZ)],
     to: [clampN(n[2], P.minX, P.maxX), clampN(n[3], P.minZ, P.maxZ)],
     t: Math.min(n[4], nowMs), // 시계가 앞선 PC가 보낸 것도 '지금 출발'로
+    ...(w.bk === 1 ? { bk: 1 } : {}), // ⌨️ S 뒷걸음 (ui/plazaKeys.js)
   };
 }
 // 걸어서 못 지나가는 곳 (arena-plaza.js PLAZA.shops[].rect + PLAZA.blocks): 돌린 네모 { x, z, yaw, x0, x1, z0, z1 } 또는 동그라미 { x, z, r }
@@ -713,6 +714,8 @@ export function createPlazaView(world, handlers) {
     setPlazaBits(on) { for (const T of tables) { T.sign.sp.visible = on && T.sign.sp.visible; for (const m of T.marks || []) m.g.visible = on; if (T.rune) T.rune.visible = on && T.rune.visible; } kim.c.group.visible = on; plazaBits = on; },
     // 걷기·돌리기·휠 받기 (창이 떠 있는 동안은 끔)
     setInput(on) { inputOn = on; if (!on) { ptrs.clear(); canvas.style.cursor = ''; } },
+    canInput: () => active(), // ⌨️ WASD 걷기도 클릭 걷기와 같은 때만 (ui/plazaKeys.js)
+    yawOf: (id) => figs.get(id)?.yaw ?? null, // 캐릭터가 보는 방향 (W = 이쪽)
     // 카메라 날아가기: f = { pos: [x, y, z], look: [x, y, z] } (광장 좌표) | null(3인칭으로 돌아오기)
     // instant: 날아가지 않고 바로 그 자리 (광장이 막 보이기 시작했을 때 — 예: 첫 화면 로그인)
     // 📸 망원 줌: fn(배율) | null, k = 지금 배율(1 = 그대로)
@@ -762,7 +765,7 @@ export function createPlazaView(world, handlers) {
         if (moving) {
           const dx = f.w.to[0] - f.w.from[0], dz = f.w.to[1] - f.w.from[1];
           if (Math.hypot(dx, dz) > 0.01) {
-            const want = Math.atan2(-dx, -dz); // 캐릭터 앞 = -z
+            const want = Math.atan2(-dx, -dz) + (f.w.bk ? Math.PI : 0); // 캐릭터 앞 = -z · bk = ⌨️ S 뒷걸음(앞을 본 채로)
             let d = want - f.yaw;
             d = Math.atan2(Math.sin(d), Math.cos(d));
             f.yaw += d * (1 - Math.exp(-dt * 12));
