@@ -1532,7 +1532,7 @@ async function browserChecks() {
         const p = await ctx.newPage();
         opened.push(p); // 만드는 도중 실패해도 finally에서 닫게
         watch(p, '광장 ' + nick, errs);
-        await p.goto(URL + '/?debug=1&intro=0&acct=' + acct, { timeout: LOAD }); // 86: window.__smash는 ?debug일 때만 노출
+        await p.goto(URL + '/?debug=1&intro=0&teaser=0&acct=' + acct, { timeout: LOAD }); // 86: window.__smash는 ?debug일 때만 노출 · teaser=0: 연말 예고 상자(분수 위)가 명예의 전당 클릭을 가려서 (12/14 9시까지)
         await waitFor(p, () => window.__smash?.world && !document.querySelector('#login').classList.contains('hidden'), null, LOAD, '광장 탭 준비');
         // 치는 방법 창·업데이트 내역 창(못 본 새 업데이트가 있으면 광장에서 저절로 뜸 — 랭킹 건물 클릭을 가림)은 본 걸로
         await p.evaluate(async () => { const { LATEST_UPDATE } = await import('/src/updates.js'); try { localStorage.setItem('smash-howto-seen', '1'); localStorage.setItem('smash-updates-seen', LATEST_UPDATE); } catch {} document.querySelector('#howto')?.classList.add('hidden'); });
