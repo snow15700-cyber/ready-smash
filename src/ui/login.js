@@ -60,15 +60,33 @@ $('btn-sync').addEventListener('click', () => {
   import('../games/fishing/syncCal.js').then((m) => m.openSyncCal());
 });
 let tutMod = null, tutLoad = null;
+// 튜토리얼 창(#howto)은 광장(#lobby) 안에 있어서, 로그인 화면에선(광장이 숨어 있음) 안 보임
+//  → 그때만 잠깐 body로 꺼내 로그인 화면 위에 띄우고(login.css body > #howto), 닫으면 제자리로 (E-07)
+let howtoHome = null;
+function liftHowto() {
+  const box = $('howto');
+  if ($('login').classList.contains('hidden') || box.parentNode === document.body) return;
+  howtoHome = document.createComment('howto');
+  box.replaceWith(howtoHome);
+  document.body.appendChild(box);
+}
+function returnHowto() {
+  if (!howtoHome) return;
+  howtoHome.replaceWith($('howto'));
+  howtoHome = null;
+}
 export function openTutorial(tab = 0) {
+  liftHowto();
   $('howto').classList.remove('hidden');
   if (tutMod) { tutMod.showTutorialTab(tab); return; }
   (tutLoad ||= import('./tutorial.js').then((m) => (tutMod = m)).catch((e) => { tutLoad = null; console.warn('[tutorial]', e); }))
     .then((m) => m?.showTutorialTab(tab));
 }
 $('btn-howto').addEventListener('click', () => { playUI('click'); openTutorial(0); }); // 📖 튜토리얼 (ui/tutorial.js)
+$('btn-login-guide').addEventListener('click', () => { initAudio(); playUI('click'); openTutorial(0); }); // 로그인 화면 '처음 오셨나요? 1분 가이드' (E-07)
 const closeHowto = () => {
   $('howto').classList.add('hidden');
+  returnHowto();
   try { localStorage.setItem(HOWTO_KEY, '1'); } catch { /* 무시 */ }
 };
 $('btn-howto-close').addEventListener('click', () => { playUI('click'); closeHowto(); });

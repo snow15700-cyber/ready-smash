@@ -36,6 +36,12 @@ button.ghost:hover:not(:disabled) { color: var(--ink); background: var(--cream);
 .gx .panel-title, .gx .howto-title { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 22px; color: #fff; }
 .gx .howto-title { justify-content: center; }
 .gx .sub, .gx .note { color: rgba(255,255,255,.7); }
+/* 로그인 화면 '처음 오셨나요? 1분 가이드' 링크 (E-07) — 버튼이지만 글자 링크처럼 */
+.gx button.guide-link { align-self: flex-start; margin: 2px 0 6px; padding: 2px 0; background: none; box-shadow: none; font-size: 14px; font-weight: 500; color: rgba(255,255,255,.75); }
+.gx button.guide-link b { color: var(--tt-ball); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.gx button.guide-link:hover:not(:disabled) { background: none; color: #fff; }
+/* 로그인 화면에서 연 튜토리얼 창: 로그인 화면(.screen z 10) 위로 (login.js openTutorial) */
+body > #howto { z-index: 20; }
 .gx .field { color: rgba(255,255,255,.8); font-size: 14px; font-weight: 600; }
 .gx .field small { color: rgba(255,255,255,.55); font-weight: 500; }
 .gx .field input { color: #fff; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.28); border-radius: 12px; font-weight: 600; }
