@@ -3,6 +3,7 @@
 // B팀 쪽 끝 눈사람·간판. 하늘: 남색 밤하늘·초승달·별·은하수 + 오로라(호수 시안에서 가져옴)
 // 눈 덮인 둥근 나무(낮은 폴리곤) + 따뜻한 전구, 빅토리아풍 가로등, 펑펑 눈, 눈밭 반짝이
 import * as THREE from 'three';
+import { want as wantMusic } from './music.js';
 import { seeded, canvasTex, glowSprite, std, addBox, skyDome, makeDrift, dotTex, textTex } from './arena-kit.js';
 
 // 색
@@ -581,6 +582,8 @@ function makeSmashShow({ lampFx, glows, root, tree, aur, santa, burst }) {
   };
   const api = {
     starFlash: 0, starSpin: 0,
+    // 음악 숨죽이기 (0~1): 탁구대 자리의 불이 꺼진 만큼 — 불이 다시 켜질 때 음악도 같이 돌아옴
+    duck: () => Math.max(0, Math.min(1, (1 - level(0)) / F.out)),
     fx(type, info = {}) {
       if (!wins) findWins();
       if (type === 'charge') { dim = Math.max(dim, Math.min(1, info.k || 0)); holdTo = -1; }
@@ -754,6 +757,7 @@ export function buildSnow() {
   let starFx = null;
   let clearAt = () => true; // 먼 숲 소나무를 놓아도 되는 곳
   const lampFx = [], glows = []; // 스매시 득점 연출이 밝기를 바꾸는 것들
+  let focusK = 0;
 
   tickers.push(addSky(root, rnd, P, { stars: 1500, milky: true, moonAt: [62, 60, -205] }));
   const aur = aurora(root, rnd);
@@ -874,7 +878,11 @@ export function buildSnow() {
     light: { hemi: P.hemi, sun: ['#c8d8ff', 1.0, [-5, 9, -3]] },
     // 스매시 득점 연출 신호 (scene.js arenaFx ← game.js): 'charge' {k} · 'launch' · 'score' {side, z, smash, big}
     fx: (type, info) => show.fx(type, info),
+    // 몰입 정도 k (scene.js setFocus: 랠리가 길수록·스매시 멈춤) → 배경음악이 먹먹해지고 작아짐
+    setFocus(k) { focusK = k; },
     tick(t, dt) {
+      // 🎵 로비 음악과 같은 곡 (music.js). 장면에 올라가 보일 때만 (합치기 준비로 tick을 미리 돌릴 땐 안 틂)
+      if (root.parent && root.visible) wantMusic('snow', { muffle: focusK, duck: show.duck() });
       for (const f of tickers) f(t, dt);
       snow.tick(t, dt); snowBig.tick(t, dt);
       if (starFx) { starFx.glow.scale.setScalar(2.4 * 2.4 * (0.9 + Math.sin(t * 2) * 0.1) * (1 + 2.2 * show.starFlash)); starFx.star.rotation.y = Math.sin(t * 0.6) * 0.4 + show.starSpin; }
