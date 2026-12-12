@@ -1,4 +1,4 @@
-import { account, bannedText, changePin, checkGuestNick, claimDaily, cleanNick, lastNick, login, logout, logoutAll, playAsGuest, signup, takeSessionLost, validPin } from '../account.js';
+import { account, bannedText, changePin, checkGuestNick, claimDaily, cleanNick, fmtRecCode, lastNick, login, logout, logoutAll, playAsGuest, recover, recoverCode, recoverInfo, signup, store, takeSessionLost, validPin } from '../account.js';
 import { initAudio, playUI } from '../audio.js';
 import { hud } from './hud.js';
 import { HOWTO_KEY, show } from './screen.js';
@@ -30,6 +30,7 @@ export function renderMe() {
     ? `${esc(account.nick)}<small>손님</small>`
     : `${esc(account.nick)}<small>님</small>`;
   $('btn-pin').classList.toggle('hidden', account.guest);
+  $('btn-rec').classList.toggle('hidden', account.guest);
   $('me-coins').classList.toggle('hidden', account.guest);
   $('me-coins').innerHTML = `<i class="coin-dot"></i>${account.player?.coins ?? 0}`;
   $('btn-logout').textContent = account.guest ? '로그인' : '로그아웃';
@@ -151,8 +152,9 @@ $('updates').addEventListener('click', (e) => { if (e.target === $('updates')) c
 export const showLobby = () => show('lobby');
 
 // 로그인하면 하루 첫 접속 코인 받기 (한국 시간으로 하루 한 번)
-export async function checkDaily() {
+export async function checkDaily(nudge = true) {
   runAchCheck(2600);
+  if (nudge) recNudge();
   const got = await claimDaily();
   if (!got) return;
   if (!$('lobby').classList.contains('hidden')) renderMe();
@@ -163,6 +165,7 @@ export function showLogin(msg = '') {
   if (takeSessionLost() && !msg) msg = SESSION_LOST_MSG; // E-09: 자동 로그인 때 열쇠가 풀렸으면 (main.js는 빈 문구로 부름)
   $('login-form').classList.remove('hidden');
   $('signup-form').classList.add('hidden');
+  $('forgot-form').classList.add('hidden');
   $('login-nick').value = $('login-nick').value || lastNick();
   $('login-pin').value = '';
   $('login-msg').textContent = msg;
@@ -196,7 +199,7 @@ async function doLogin() {
   }
   $('login-pin').value = '';
   if (r.status === 'wrong_pin') msg.textContent = `PIN이 틀렸어요 (${r.left}번 더 틀리면 5분 동안 잠겨요)`;
-  else if (r.status === 'locked') msg.textContent = `PIN을 5번 틀려서 잠겼어요. ${waitText(r.wait)} 뒤에 다시 해 주세요`;
+  else if (r.status === 'locked') msg.textContent = `PIN을 5번 틀려서 잠겼어요. ${waitText(r.wait)} 뒤에 다시 해 주세요 (PIN을 잊었다면 아래 'PIN을 잊었어요')`;
   else if (r.status === 'banned') msg.textContent = bannedText(r); // 95 ⛔
   else msg.textContent = LOGIN_MSG[r.status] || LOGIN_MSG.error;
   $('login-pin').focus();
@@ -214,9 +217,20 @@ async function doSignup() {
   }
   busy = true;
   msg.textContent = '가입 중…';
-  const r = await signup($('login-nick').value, $('login-pin').value);
+  const pin = $('login-pin').value;
+  const r = await signup($('login-nick').value, pin);
+  if (r.status === 'ok') {
+    // 🔑 가입 직후 복구 코드 바로 보여 주기 (N-04). 못 만들면 그냥 광장 — 다음 접속 때 한 번 안내
+    msg.textContent = '복구 코드 만드는 중…';
+    const rc = await recoverCode(pin);
+    busy = false;
+    msg.textContent = '';
+    hud.toast(`가입 완료! 반가워요, ${account.nick}님`, 2400);
+    if (rc.status === 'ok') { showRecCode(rc.code, 'signup'); checkDaily(false); }
+    else { showLobby(); checkDaily(); }
+    return;
+  }
   busy = false;
-  if (r.status === 'ok') { msg.textContent = ''; showLobby(); hud.toast(`가입 완료! 반가워요, ${account.nick}님`, 2400); checkDaily(); return; }
   msg.textContent = LOGIN_MSG[r.status] || LOGIN_MSG.error;
 }
 
@@ -295,7 +309,7 @@ $('btn-pin').addEventListener('click', () => {
   $('pin-new').value = '';
   $('pin-new2').value = '';
   $('pin-msg').textContent = '';
-  show('pin-change');
+  pinPanel('pin');
   $('pin-old').focus();
 });
 $('btn-pin-go').addEventListener('click', doChangePin);
@@ -303,3 +317,152 @@ $('pin-old').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('pin-
 $('pin-new').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('pin-new2').focus(); });
 $('pin-new2').addEventListener('keydown', (e) => { if (e.key === 'Enter') doChangePin(); });
 $('btn-pin-cancel').addEventListener('click', () => { playUI('click'); showLobby(); });
+
+/* ───────── 🔑 복구 코드 · PIN을 잊었어요 (서버 89·95, HANDOVER N-04·L-19, docs/dev/accounts.md 1-1) ───────── */
+// 복구 코드 칸: 영어·숫자만, 대문자, 4글자 뒤 '-' (붙여 넣어도 정리됨)
+$('forgot-code').addEventListener('input', (e) => {
+  const v = e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 8);
+  e.target.value = v.length > 4 ? `${v.slice(0, 4)}-${v.slice(4)}` : v;
+});
+for (const id of ['forgot-pin', 'forgot-pin2', 'rec-pin']) $(id).addEventListener('input', onlyDigits);
+
+function showForgot() {
+  playUI('click');
+  $('login-form').classList.add('hidden');
+  $('signup-form').classList.add('hidden');
+  $('forgot-form').classList.remove('hidden');
+  $('forgot-nick').value = cleanNick($('login-nick').value) || lastNick();
+  for (const id of ['forgot-code', 'forgot-pin', 'forgot-pin2']) $(id).value = '';
+  $('forgot-msg').textContent = '';
+  ($('forgot-nick').value ? $('forgot-code') : $('forgot-nick')).focus();
+}
+async function doForgot() {
+  if (busy) return;
+  initAudio();
+  playUI('click');
+  const nick = cleanNick($('forgot-nick').value), code = $('forgot-code').value.replace(/[^0-9A-Z]/g, '');
+  const a = $('forgot-pin').value, b = $('forgot-pin2').value, msg = $('forgot-msg');
+  if (!nick) { msg.textContent = '닉네임을 입력해 주세요'; $('forgot-nick').focus(); return; }
+  if (code.length !== 8) { msg.textContent = '복구 코드 8글자를 입력해 주세요'; $('forgot-code').focus(); return; }
+  if (!validPin(a)) { msg.textContent = '새 PIN은 숫자 4자리예요'; $('forgot-pin').focus(); return; }
+  if (a !== b) { msg.textContent = '두 번 입력한 PIN이 달라요'; $('forgot-pin2').value = ''; $('forgot-pin2').focus(); return; }
+  busy = true;
+  msg.textContent = '확인 중…';
+  const r = await recover(nick, code, a);
+  busy = false;
+  if (r.status === 'ok') {
+    msg.textContent = '';
+    $('login-nick').value = account.nick;
+    hud.toast('PIN을 새로 정했어요! 다른 기기의 로그인은 모두 풀렸어요', 3200);
+    showRecCode(r.code, 'reset');
+    checkDaily(false);
+    return;
+  }
+  if (r.status === 'wrong_code') { msg.textContent = `복구 코드가 틀렸어요 (${r.left}번 더 틀리면 잠겨요)`; $('forgot-code').focus(); return; }
+  if (r.status === 'locked') { msg.textContent = `여러 번 틀려서 잠겼어요. ${waitText(r.wait)} 뒤에 다시 해 주세요`; return; }
+  if (r.status === 'banned') { msg.textContent = bannedText(r); return; } // 95 ⛔ (정지 중엔 PIN도 안 바뀜)
+  if (r.status === 'no_user') { msg.textContent = '그런 닉네임이 없어요. 닉네임을 다시 확인해 주세요'; $('forgot-nick').focus(); return; }
+  if (r.status === 'no_code') { msg.textContent = '이 계정은 복구 코드를 만든 적이 없어요. 운영자에게 말해 주세요'; return; }
+  msg.textContent = LOGIN_MSG[r.status] || LOGIN_MSG.error;
+}
+$('btn-forgot').addEventListener('click', showForgot);
+$('btn-forgot-go').addEventListener('click', doForgot);
+$('btn-forgot-back').addEventListener('click', () => { playUI('click'); showLogin(); });
+$('forgot-nick').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('forgot-code').focus(); });
+$('forgot-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('forgot-pin').focus(); });
+$('forgot-pin').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('forgot-pin2').focus(); });
+$('forgot-pin2').addEventListener('keydown', (e) => { if (e.key === 'Enter') doForgot(); });
+
+// PIN 화면(#pin-change) 안의 판 셋 중 하나만: 'pin' | 'make' | 'show'
+function pinPanel(which) {
+  $('pin-panel').classList.toggle('hidden', which !== 'pin');
+  $('rec-make').classList.toggle('hidden', which !== 'make');
+  $('rec-show').classList.toggle('hidden', which !== 'show');
+  show('pin-change');
+}
+
+// ⚙️ 메뉴 → 🔑 복구 코드: 현재 PIN 확인 뒤 만들기 / 새로 만들기
+async function openRecMake() {
+  playUI('click');
+  $('me-menu').classList.add('hidden');
+  $('rec-pin').value = '';
+  $('rec-msg').textContent = '';
+  $('rec-make-sub').textContent = '확인 중…';
+  $('btn-rec-go').textContent = '만들기';
+  pinPanel('make');
+  $('rec-pin').focus();
+  const r = await recoverInfo();
+  if (r.status === 'no_session') { showLogin(SESSION_LOST_MSG); return; }
+  const has = r.status === 'ok' && r.has;
+  $('btn-rec-go').textContent = has ? '새로 만들기' : '만들기';
+  $('rec-make-sub').textContent = has
+    ? `이미 복구 코드가 있어요${r.made_at ? ` (${new Date(r.made_at).toLocaleDateString('ko-KR')} 만듦)` : ''}. 잃어버렸으면 새로 만들 수 있어요 — 새로 만들면 예전 코드는 못 써요.`
+    : 'PIN을 잊었을 때 쓸 복구 코드를 만들어요. 현재 PIN을 입력해 주세요.';
+}
+async function doRecMake() {
+  if (busy) return;
+  playUI('click');
+  const pin = $('rec-pin').value, msg = $('rec-msg');
+  if (!validPin(pin)) { msg.textContent = '현재 PIN을 입력해 주세요'; $('rec-pin').focus(); return; }
+  busy = true;
+  msg.textContent = '만드는 중…';
+  const r = await recoverCode(pin);
+  busy = false;
+  $('rec-pin').value = '';
+  if (r.status === 'ok') { msg.textContent = ''; showRecCode(r.code, 'make'); return; }
+  if (r.status === 'no_session') { showLogin(SESSION_LOST_MSG); return; }
+  if (r.status === 'wrong_pin') msg.textContent = `현재 PIN이 틀렸어요 (${r.left}번 더 틀리면 잠겨요)`;
+  else if (r.status === 'locked') msg.textContent = `PIN을 5번 틀려서 잠겼어요. ${waitText(r.wait)} 뒤에 다시 해 주세요`;
+  else msg.textContent = LOGIN_MSG[r.status] || LOGIN_MSG.error;
+  $('rec-pin').focus();
+}
+$('btn-rec').addEventListener('click', openRecMake);
+$('btn-rec-go').addEventListener('click', doRecMake);
+$('rec-pin').addEventListener('keydown', (e) => { if (e.key === 'Enter') doRecMake(); });
+$('btn-rec-cancel').addEventListener('click', () => { playUI('click'); showLobby(); });
+
+// 코드 보여 주기 — '적어 뒀어요'를 눌러야 확인 버튼이 켜짐. why: 'signup' | 'reset' | 'make'
+export function showRecCode(code, why = 'make') {
+  $('rec-code').textContent = fmtRecCode(code);
+  $('rec-show-sub').textContent = why === 'signup'
+    ? '가입 완료! PIN을 잊었을 때 이 코드로 PIN을 새로 정할 수 있어요'
+    : why === 'reset'
+      ? '방금 쓴 코드는 이제 못 써요. 다음에 PIN을 잊으면 이 새 코드를 쓰세요'
+      : 'PIN을 잊었을 때 이 코드로 PIN을 새로 정할 수 있어요';
+  $('rec-ok').checked = false;
+  $('btn-rec-done').disabled = true;
+  $('btn-rec-copy').textContent = '복사';
+  pinPanel('show');
+}
+$('rec-ok').addEventListener('change', () => { $('btn-rec-done').disabled = !$('rec-ok').checked; });
+$('btn-rec-copy').addEventListener('click', async () => {
+  playUI('click');
+  try { await navigator.clipboard.writeText($('rec-code').textContent); $('btn-rec-copy').textContent = '복사됨 ✓'; }
+  catch { $('btn-rec-copy').textContent = '직접 적어 주세요'; }
+});
+$('btn-rec-done').addEventListener('click', () => {
+  playUI('click');
+  $('rec-code').textContent = ''; // 화면에 남겨 두지 않기
+  showLobby();
+  hud.toast('🔑 복구 코드를 잘 보관해 주세요', 2400);
+});
+
+// 🔑 복구 코드가 없는 사람에게 한 번 안내 (이 기기·이 계정당 한 번). 다른 창(튜토리얼·업데이트)이 닫힌 뒤 광장에서
+const nudgeKey = () => 'smash-rec-nudged:' + (account.nick || '').trim().toLowerCase();
+async function recNudge() {
+  if (!account.loggedIn || store.get(nudgeKey())) return;
+  const r = await recoverInfo();
+  if (r.status !== 'ok' || r.has) return;
+  const key = nudgeKey();
+  let tries = 0;
+  const t = setInterval(() => {
+    if (++tries > 120 || !account.loggedIn || nudgeKey() !== key) { clearInterval(t); return; }
+    if ($('lobby').classList.contains('hidden') || document.querySelector('.howto-pop:not(.hidden)')) return;
+    clearInterval(t);
+    store.set(key, '1');
+    $('rec-nudge').classList.remove('hidden');
+  }, 1000);
+}
+const closeNudge = () => $('rec-nudge').classList.add('hidden');
+$('btn-nudge-go').addEventListener('click', () => { closeNudge(); openRecMake(); });
+$('btn-nudge-later').addEventListener('click', () => { playUI('click'); closeNudge(); });

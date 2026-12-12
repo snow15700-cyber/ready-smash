@@ -8,6 +8,15 @@
 - `01_accounts.sql`: 표 `pingpong_players`·`pingpong_sessions`(RLS로 잠금), 함수 `pingpong_login`·`signup`·`me`·`change_pin`·`logout`(security definer만 anon에). PIN bcrypt, 토큰 sha256. **5번 틀리면 5분 잠금**. 86부터 잠금 누진(5→30→60분)·PIN 바꿀 때 기존 PIN 확인. 89 🔑 **복구 코드**(PIN 분실 때 닉네임+코드+새 PIN으로 스스로 되찾기, `pingpong_recover_code`·`recover_info`·`recover`, 자세히 HANDOVER N-04).
 - 화면 `src/account.js`(서버 함수 부르기 `call`) · `ui/login.js`(로그인 `#login`·PIN 바꾸기 `#pin-change`). 같은 브라우저의 탭은 같은 계정, 로컬 테스트에서 탭마다 다른 계정은 `?acct=2`.
 
+## 1-1. 🔑 복구 코드 화면 · PIN을 잊었어요 (12/12 사용자 확정, 서버 89·95 — 화면 test, 사용자 테스트 전)
+- '복구 단어 안 씀'(기획서 5장)을 바꿈: 복구 코드 씀. 코드 = 영어+숫자 8글자 `K7QF-2M9X`(서버 89, 만들 때 한 번만 보임).
+- **가입 직후** 바로 '내 복구 코드' 화면(`showRecCode`): [복사] · '적어 뒀어요'를 체크해야 [확인].
+- **⚙️ 메뉴 '🔑 복구 코드'**: 현재 PIN 확인 → 만들기 / 이미 있으면 '새로 만들기'(예전 코드 못 씀, `recover_info.made_at` 날짜 표시). 판은 PIN 화면(`#pin-change`) 안에 `#pin-panel`·`#rec-make`·`#rec-show` 셋 중 하나(`pinPanel`).
+- **코드 없는 기존 회원**: 이 기기·이 계정당 **한 번** 안내 창 `#rec-nudge`(localStorage `smash-rec-nudged:<닉>`, 튜토리얼·업데이트 창이 닫힌 뒤 광장에서, `checkDaily`가 부름).
+- **로그인 화면 'PIN을 잊었어요'** → `#forgot-form`: 닉네임 + 코드(자동 대문자·'-') + 새 PIN 2번 → 성공하면 로그인 + 새 코드 화면('방금 쓴 코드는 이제 못 써요'). `no_code`·코드 없음 = **'운영자에게 말해 주세요'만**(연락처 따로 없음, 사용자 결정). 잠금은 로그인과 같은 횟수(95).
+- 가입 확인 화면에 '⚠️ 닉네임을 꼭 기억해 두세요 — 잊으면 계정을 찾을 수 없고 같은 닉네임으로 다시 가입도 안 돼요'(L-19). PIN 잠김 문구에 'PIN을 잊었다면 아래 PIN을 잊었어요'.
+- 코드: `ui/login.js` 맨 아래 · `account.js recoverInfo·recoverCode·recover·fmtRecCode` · 스타일 `styles/login.css` 맨 아래.
+
 ## 2. 전적 · 랭킹
 - 1대1·2대2 승패·`best_rally`, 상대 전적 표 `pingpong_h2h`(내 쪽 방향만). **각 PC가 자기 결과만** 냄(아래 4장 규칙으로 확인). 경기 중 나가면 기록 없음.
 - **패 수는 화면에 안 보임**(사용자 확정): 내 전적·랭킹은 승수만. 승패가 둘 다 보이는 곳은 1대1 상대 전적뿐(서버엔 패도 저장).

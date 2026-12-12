@@ -143,6 +143,25 @@ export async function changePin(newPin, oldPin) {
   return r;
 }
 
+/* ───────── 🔑 복구 코드 (서버 89·95, HANDOVER N-04·L-19, docs/dev/accounts.md 1-1) ───────── */
+// 화면에 보일 모양: 'K7QF2M9X'·'k7qf-2m9x' → 'K7QF-2M9X'
+export const fmtRecCode = (c) => { const v = String(c || '').toUpperCase().replace(/[^0-9A-Z]/g, ''); return v.length > 4 ? `${v.slice(0, 4)}-${v.slice(4, 8)}` : v; };
+// 만들어 둔 적 있나? { status: ok(has, made_at) | no_session | error }
+export const recoverInfo = () => call('pingpong_recover_info', { p_token: token() });
+// 만들기·새로 만들기 (현재 PIN 필요, 예전 코드는 못 씀). { status: ok(code) | wrong_pin(left) | locked(wait) | no_session | error }
+export async function recoverCode(pin) {
+  const r = await call('pingpong_recover_code', { p_token: token(), p_pin: pin });
+  if (r.status === 'no_session') clearLogin();
+  return r;
+}
+// PIN을 잊었어요: 맞으면 새 PIN + 다른 기기 모두 로그아웃 + 로그인 + 새 코드.
+// { status: ok(token, player, code) | no_user | no_code | wrong_code(left) | locked(wait) | bad_pin | banned(until, forever) | error }
+export async function recover(nick, code, newPin) {
+  const r = await call('pingpong_recover', { p_nick: cleanNick(nick), p_code: code, p_new_pin: newPin });
+  if (r.status === 'ok') setUser(r.player, r.token);
+  return r;
+}
+
 /* ───────── 전적 ───────── */
 const token = () => store.get(TOKEN_KEY) || '';
 
