@@ -27,8 +27,8 @@ const SMASH_FX = { dark: 0.85, back: 0.25, shake: 1.4 };
 // 스매시 소식이 늦게 와도 공이 상대를 지나쳤다가 되돌아오지 않고, 멈춤 연출로 끊김 없이 이어진다
 const WAIT_MAX = 0.6;
 // 🐢 스매시 슬로모션 스윙 (smash.md 2-1): 멈춤 동안 느리게 휘둘러 채가 공에 닿는 순간 = 공 출발. 보기만
-// 시안 가(a) = 처음부터 느린 스윙이 점점 빨라짐 / 나(b) = 천천히 크게 뒤로 끌어당겨 모았다가 마지막에 세게. 주소 &swing=a|b
-const SWING = { mode: new URLSearchParams(typeof location !== 'undefined' ? location.search : '').get('swing') === 'b' ? 'b' : 'a',
+// 12/12 사용자 확정 '나': 천천히 크게 뒤로 끌어당겨 떨며 모았다가(멈춤의 85%) 마지막에 세게 (안 고른 '가' = 처음부터 느린 스윙은 뺌)
+const SWING = {
   back: -1.0, pull: -1.75, hit: 0.1, follow: 0.95, ready: -0.35, post: 0.42 };
 const swingTmp = new Vector3();
 // 랠리 단계(physics.js TIER_RALLY)가 오를 때 알림
@@ -447,7 +447,7 @@ export class Game {
         const mine = this.isMe(ev.side, ev.slot ?? 0);
         const wasPredicted = this.predicted && mine && Math.abs(this.predicted.t - ev.t) < 1e-6;
         this.predicted = null;
-        this.segs = simulate(ev.p, ev.v, ev.t0, 'hit', { side: ev.side, grade: ev.grade, smash: ev.kind === 'smash', serve: ev.sv || null, sound: this.charOf(ev.side, ev.slot ?? 0).sound, by: this.charOf(ev.side, ev.slot ?? 0) });
+        this.segs = simulate(ev.p, ev.v, ev.t0, 'hit', { side: ev.side, grade: ev.grade, smash: ev.kind === 'smash', ...(ev.sg ? { g: ev.sg } : null), serve: ev.sv || null, sound: this.charOf(ev.side, ev.slot ?? 0).sound, by: this.charOf(ev.side, ev.slot ?? 0) });
         this.holdPos = null;
         if (!wasPredicted) this.played = new Set();
         if (mine && Math.abs(this.localHitT - ev.t) < 0.001) this.played.add(0);
@@ -672,7 +672,10 @@ export class Game {
     // 타이밍 링
     const showRing = ex && this.isMe(ex.side, ex.slot) && !ex.whiffed && (this.phase === 'toss' || this.phase === 'rally');
     const remain = ex ? ex.t - now : 9;
-    if (showRing && remain < 0.95 && remain > -WIN_LATE.bad) {
+    // 💥 받는 스매시: 공이 출발한 뒤에야 원이 생기고, 날아오는 시간(0.35~0.5초) 동안 보통 원과 같은 크기에서 다 줄어듦 (smash.md, 미리 대비 못 하게)
+    const sm0 = this.net.incoming === 'smash' && this.segs?.[0]?.smash ? this.segs[0].t0 : null;
+    const ringSpan = sm0 != null && ex ? Math.max(0.1, ex.t - sm0) : 0.95;
+    if (showRing && remain < 0.95 && remain > -WIN_LATE.bad && (sm0 == null || now >= sm0)) {
       w.ring.visible = true;
       // 칠 자리가 화면 밖(사이드)이어도 링은 화면 안 가장자리에 붙여서 보이게 한다
       // (카메라 기준 좌표로 바꿔서: 너무 가깝거나 뒤에 있으면 앞으로 밀고, 화면 밖이면 가장자리 안쪽으로)
@@ -688,7 +691,7 @@ export class Game {
       p.set(Math.max(-ex2, Math.min(ex2, nx)) * depth * tw, Math.max(-ey, Math.min(ey, ny)) * depth * th, -depth);
       cam.localToWorld(p);
       w.ring.quaternion.copy(cam.quaternion); // 화면을 정면으로 보게 (가장자리에서도 동그랗게)
-      const k = 1 + Math.max(0, remain) * 3.4;
+      const k = 1 + Math.max(0, remain) * (0.95 / ringSpan) * 3.4;
       w.ringMove.scale.setScalar(k);
       const rw = winFor(-remain, this.tier());
       const col = Math.abs(remain) <= rw.perfect ? '#5dff8a' : Math.abs(remain) <= rw.good ? '#ffe24d' : '#ffb347';
@@ -776,10 +779,9 @@ export class Game {
       from = a.from;
       if (now < a.t0) {
         const u = Math.max(0, Math.min(1, (now - a.t) / Math.max(0.01, a.t0 - a.t)));
-        if (S.mode === 'b') { // 나: 85%까지 크게 끌어당겨 모으며 떨림 → 마지막 15%에 세게
-          if (u < 0.85) { const q = u / 0.85; yaw = S.back + (S.pull - S.back) * (1 - (1 - q) ** 3) + Math.sin(now * 43) * 0.035 * q; }
-          else { const q = (u - 0.85) / 0.15; yaw = S.pull + (S.hit - S.pull) * q * q; }
-        } else yaw = S.back + (S.hit - S.back) * u * u * u; // 가: 거의 멈춘 듯 시작 → 점점 빨라져 출발 순간 닿음
+        // 85%까지 크게 끌어당겨 모으며 떨림 → 마지막 15%에 세게 휘둘러 출발 순간 닿음
+        if (u < 0.85) { const q = u / 0.85; yaw = S.back + (S.pull - S.back) * (1 - (1 - q) ** 3) + Math.sin(now * 43) * 0.035 * q; }
+        else { const q = (u - 0.85) / 0.15; yaw = S.pull + (S.hit - S.pull) * q * q; }
       } else {
         const p = now - a.t0; // 출발 뒤: 빠르게 휘둘러 끝까지 → 준비 자세로
         if (p < 0.08) { const q = p / 0.08; yaw = S.hit + (S.follow - S.hit) * (1 - (1 - q) * (1 - q)); }
