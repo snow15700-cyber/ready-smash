@@ -9,6 +9,7 @@ import { renderFreeGacha } from './freeGacha.js';
 import { plazaApi } from './plazaAddons.js';
 import { PARKING } from '../campusLayout.js';
 import { iconize } from '../emojiIcons.js';
+import { markStep, renderFirstSteps, startFirstSteps } from './firstSteps.js';
 import { teaserCard } from '../xmas/teaserTime.js'; // 🎄 연말 예고 카드 (docs/dev/xmas.md 7장)
 
 /* ───────── 로그인 (PIN 계정 / 손님) ───────── */
@@ -31,6 +32,7 @@ export function renderMe() {
     : `${esc(account.nick)}<small>님</small>`;
   $('btn-pin').classList.toggle('hidden', account.guest);
   $('btn-rec').classList.toggle('hidden', account.guest);
+  renderFirstSteps(); // 🧭 처음 할 일 카드 (새로 가입한 회원만)
   $('me-coins').classList.toggle('hidden', account.guest);
   $('me-coins').innerHTML = `<i class="coin-dot"></i>${account.player?.coins ?? 0}`;
   $('btn-logout').textContent = account.guest ? '로그인' : '로그아웃';
@@ -87,6 +89,7 @@ $('btn-login-guide').addEventListener('click', () => { initAudio(); playUI('clic
 const closeHowto = () => {
   $('howto').classList.add('hidden');
   returnHowto();
+  markStep('tut');
   try { localStorage.setItem(HOWTO_KEY, '1'); } catch { /* 무시 */ }
 };
 $('btn-howto-close').addEventListener('click', () => { playUI('click'); closeHowto(); });
@@ -244,6 +247,7 @@ async function doSignup() {
     busy = false;
     msg.textContent = '';
     hud.toast(`가입 완료! 반가워요, ${account.nick}님`, 2400);
+    startFirstSteps(); // 🧭 처음 할 일 카드 (E-07)
     if (rc.status === 'ok') { showRecCode(rc.code, 'signup'); checkDaily(false); }
     else { showLobby(); checkDaily(); }
     return;
