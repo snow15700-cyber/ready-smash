@@ -8,7 +8,7 @@ const path = require('path');
 
 const DIR = path.join(__dirname, '..', 'supabase');
 const MARK = '-- ⚠️ 현행 아님(P-06';
-const files = fs.readdirSync(DIR).filter((f) => /^\d+_.*\.sql$/.test(f)).sort();
+const files = fs.readdirSync(DIR).filter((f) => /^\d+_.*\.sql$/.test(f)).sort((a, b) => parseInt(a, 10) - parseInt(b, 10)); // 숫자 순(100이 11보다 뒤)
 const text = Object.fromEntries(files.map((f) => [f, fs.readFileSync(path.join(DIR, f), 'utf8')]));
 const defs = (s) => [...new Set([...s.matchAll(/create or replace function\s+public\.(\w+)\s*\(/gi)].map((m) => m[1]))];
 const last = {};
@@ -18,9 +18,9 @@ let changed = 0;
 for (const f of files) {
   const lines = text[f].split('\n').filter((l) => !l.startsWith(MARK));
   const later = {};
-  for (const n of defs(text[f])) if (last[n] !== f) (later[last[n].slice(0, 2)] ||= []).push(n);
+  for (const n of defs(text[f])) if (last[n] !== f) (later[parseInt(last[n], 10)] ||= []).push(n);
   const all = defs(text[f]).length && Object.values(later).flat().length === defs(text[f]).length;
-  const parts = Object.keys(later).sort().map((no) => `${later[no].join('·')} → ${no}번`);
+  const parts = Object.keys(later).sort((a, b) => a - b).map((no) => `${later[no].join('·')} → ${no}번`);
   if (parts.length) {
     lines.splice(1, 0, `${MARK}${all ? ', 이 파일 함수는 모두 뒤 파일이 다시 만듦 — 표·데이터만 여기서' : ''}): ${parts.join(' / ')} (고칠 땐 그 번호 파일을)`);
   }

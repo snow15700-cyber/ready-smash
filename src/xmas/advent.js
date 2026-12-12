@@ -2,10 +2,11 @@
 // - 트리 정면(남쪽, 처음 들어오는 쪽) 바닥에 큰 선물 상자 1개. 오늘 아직 안 열었으면 통통 튀고 금빛이 은은하게.
 // - 누르면 상자 앞까지 걸어가서 유리 창: 오늘 열기 + 출석 도장판(1~10칸, 5·10번째는 특별 칸).
 // - 규칙(서버 84_xmas_advent.sql · localServer.js): 한국 날짜 하루 1번 · N번째 = N×100코인 · 10번까지.
-//   5·10번째 특별 보상과 이미 가졌을 때 대신 줄 것은 '나중에 정함'(12/9 사용자) → 창에는 '특별 선물 · 곧 공개'.
+//   5번째 = 산타 흰 수염 · 10번째 = 산타 선물 뿌리기(사용자 확정 12/12, rewards.js·SQL 100) · 이미 가졌으면 대신 코인(고급 300 · 전설 1,000).
 // - SEASON_XMAS=false면 아무것도 등록하지 않음 (DOM·네트워크·3D 0).
 import * as THREE from 'three';
 import { SEASON_XMAS } from './flag.js';
+import { XMAS_GIFTS, giftName, giftKind } from './rewards.js';
 import { canvasTex } from '../arena-kit.js';
 import { account, xmasGiftOpen, xmasGiftSkipDay, xmasGiftStatus } from '../account.js';
 import { playUI } from '../audio.js';
@@ -188,7 +189,7 @@ async function openGift() {
     const r = await xmasGiftOpen();
     if (r.status === 'ok') {
       const fortune = FORTUNES[Math.floor(Math.random() * FORTUNES.length)];
-      justOpened = { n: r.n, coins: r.coins, special: r.special, owned: !!r.already_owned, fortune };
+      justOpened = { n: r.n, coins: r.coins, special: r.special, owned: !!r.already_owned, bonus: r.bonus || 0, fortune };
       playUI(SPECIAL.includes(r.n) ? 'legend' : 'coin');
       if (box3d) box3d.pop = 1;
       renderMe(); // 오른쪽 위 코인
@@ -260,7 +261,7 @@ function render() {
     return `<div class="${cls}">
       <div class="xa-n">${n}번째</div>
       <div class="xa-c">${coinOf(n).toLocaleString()}</div>
-      ${sp ? '<div class="xa-sp">+ 특별 선물</div>' : ''}
+      ${sp ? `<div class="xa-sp">+ ${giftName(XMAS_GIFTS[n])}</div>` : ''}
       ${d ? `<div class="xa-stamp"><span data-emoji>🎄</span><b>${mmdd(d.day)}</b></div>` : ''}
     </div>`;
   }).join('');
@@ -269,9 +270,11 @@ function render() {
   if (justOpened) {
     const sp = SPECIAL.includes(justOpened.n);
     main = `<div class="xa-result">
-      <div class="xa-got">+${justOpened.coins.toLocaleString()} <span>코인</span></div>
+      <div class="xa-got">+${(justOpened.coins + justOpened.bonus).toLocaleString()} <span>코인</span></div>
       <div class="xa-sub">${justOpened.n}번째 출석 도장 쾅!${sp ? ' · 특별 칸 달성' : ''}</div>
-      ${sp && !justOpened.special ? '<div class="xa-note">특별 선물은 곧 공개돼요. 받은 기록은 남아 있어요!</div>' : ''}
+      ${justOpened.special ? (justOpened.owned
+        ? `<div class="xa-gift">🎁 ${giftName(justOpened.special)}<small>이미 가지고 있어서 대신 <b>${justOpened.bonus.toLocaleString()}코인</b>을 더 넣었어요</small></div>`
+        : `<div class="xa-gift">🎁 ${giftName(justOpened.special)} 받았어요!<small>${justOpened.special === 'sleigh' ? '09시 차고에서 고를 수 있어요' : `꾸미기 → ${giftKind(justOpened.special)}에서 낄 수 있어요`}</small></div>`) : ''}
       <div class="xa-fortune"><span class="xa-cookie" data-emoji>🥠</span><span>${justOpened.fortune}</span></div>
     </div>`;
   } else if (!st) {
@@ -293,7 +296,7 @@ function render() {
       <div class="xa-title"><span data-emoji>🎁</span> 매일 선물 상자 <span class="xa-badge">${count} / ${MAX}</span></div>
       <button type="button" class="xa-close" aria-label="닫기" data-emoji>✕</button>
     </div>
-    <div class="xa-desc">하루 한 번 열 수 있어요. 열 때마다 100코인씩 더 커지고, 5번째·10번째에는 특별 선물도 있어요.</div>
+    <div class="xa-desc">하루 한 번 열 수 있어요. 열 때마다 100코인씩 더 커지고, 5번째엔 ${giftName(XMAS_GIFTS[5])}, 10번째엔 ${giftName(XMAS_GIFTS[10])}도 들어 있어요.</div>
     <div class="xa-main">${main}</div>
     <div class="xa-board">${cells}</div>`;
 
