@@ -215,3 +215,8 @@ a.adm-btn { display: inline-block; text-decoration: none; }
 .adm-more { margin-top: 12px; }
 .adm-more summary { cursor: pointer; font-weight: 700; padding: 4px 0; }
 .adm-num td:not(:first-child), .adm-num th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ── 💰 코인 기록 (SQL 97) ── */
+.adm-up { color: #8be3a8; font-weight: 700; }
+.adm-down { color: #ffb3b6; font-weight: 700; }
+.adm-num th.adm-l, .adm-num td.adm-l { text-align: left; }

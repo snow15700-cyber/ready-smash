@@ -1,6 +1,7 @@
 // 👥 사람 탭 (SQL 95 pingpong_admin_players · pingpong_admin_player)
 // 주소 #people = 찾기 목록, #people/<id> = 그 사람 자세히 (새로고침·뒤로 가기·신고 탭에서 바로 열기)
 import { api } from './api.js';
+import { coinLogHtml, loadCoinLog } from './coinLog.js';
 import { esc, kst, num, pill } from './ui.js';
 import { openChange } from './change.js';
 
@@ -107,8 +108,10 @@ async function renderPerson(box, ctx, id) {
           <td class="adm-why">${x.text ? esc(x.text) : '<span class="adm-dim">—</span>'}</td>
           <td>${x.status === 'open' ? '<span class="adm-pill half">안 봄</span>' : pill(false, '', '처리함')}</td></tr>`).join('')}</tbody>
       </table></div>` : '<p class="adm-dim">신고가 없어요.</p>'}
-    </section>`;
+    </section>
+    ${coinLogHtml()}`;
   wireActions(box, ctx, p);
+  loadCoinLog(box, ctx, id); // 💰 코인 기록 (SQL 97) — 따로 불러와서 채움
 }
 
 // ───────── 2단계: 바꾸기 (코인 · 정지/풀기 · 임시 PIN · 계정 지우기) ─────────
