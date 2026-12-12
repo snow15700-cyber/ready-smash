@@ -1149,6 +1149,34 @@ async function sqlCheck() {
     psql(DB, `delete from public.pingpong_matches where id = '00000000-0000-4000-8000-0000000000d1';
       delete from public.pingpong_players where id = '${S.player.id}'; select public.pingpong__admin_drop('점검관리3');`);
   }
+  // 97 💰 코인 기록 + 📊 하루 통계 (A-04): 트리거가 어느 함수에서 바뀌었는지 남김 · 통계 · 한 사람 기록 · 표 잠금
+  {
+    psql(DB, `select public.pingpong__admin_set('점검관리4', 'check-admin-pass-3456');`);
+    const at = `'${json(`public.pingpong_admin_login('점검관리4', 'check-admin-pass-3456')`).token}'`;
+    const P = json(`public.pingpong_signup('코인기록이', '1234')`), pid = P.player.id, tp = `'${P.token}'`;
+    json(`public.pingpong_admin_coins(${at}, '${pid}', 300, '점검 지급')`);
+    const g = json(`public.pingpong_gacha(${tp}, 'char', 1)`);
+    psql(DB, `update public.pingpong_players set coins = coins + 7 where id = '${pid}';`);
+    const lg = json(`public.pingpong_admin_coin_log(${at}, '${pid}', 50)`);
+    must(lg.status === 'ok' && lg.rows.length === 3, '97: 코인 기록 줄 수가 이상해요 ' + JSON.stringify(lg).slice(0, 400));
+    const [r3, r2, r1] = lg.rows;
+    must(r1.src === 'admin_coins' && r1.coins === 300 && r1.coins_after === 300, '97: 관리자 지급 기록이 이상해요 ' + JSON.stringify(r1));
+    must(g.status === 'ok' && r2.src === 'gacha' && r2.free_pulls === -1 && r2.coins === 0, '97: 뽑기 기록이 이상해요 ' + JSON.stringify(r2));
+    must(r3.src === 'sql' && r3.coins === 7 && r3.coins_after === 307, '97: SQL로 바꾼 기록이 이상해요 ' + JSON.stringify(r3));
+    const st = json(`public.pingpong_admin_stats(${at}, 7)`);
+    const today = st.days && st.days[st.days.length - 1];
+    must(st.status === 'ok' && st.days.length === 7 && today.active >= 1 && today.new_players >= 1 && today.coins_in >= 307 && today.pulls_used >= 1
+      && st.sources.some((x) => x.src === 'admin_coins' && x.coins_in >= 300) && st.now.players > 0, '97: 통계가 이상해요 ' + JSON.stringify(st).slice(0, 500));
+    must(json(`public.pingpong_admin_stats('nope', 7)`).status === 'no_admin' && json(`public.pingpong_admin_coin_log(${tp}, '${pid}', 5)`).status === 'no_admin', '97: 관리자 아닌데 통계가 보여요');
+    for (const t of ['pingpong_coin_log', 'pingpong_seen_days']) {
+      let noRead = true;
+      try { q(`select count(*) from public.${t};`); noRead = false; } catch { /* 막힘 */ }
+      must(noRead, '97: 브라우저가 ' + t + ' 표를 직접 읽어요');
+    }
+    must('coin_log' in JSON.parse(psql(DB, `select public.pingpong__cleanup(90)::text;`)), '97: 정리 함수가 코인 기록을 안 챙겨요');
+    psql(DB, `delete from public.pingpong_players where id = '${pid}'; select public.pingpong__admin_drop('점검관리4');`);
+    must(+psql(DB, `select count(*) from public.pingpong_coin_log where player_id = '${pid}';`) === 3, '97: 계정을 지우면 코인 기록도 사라져요');
+  }
   { // L-06: 조회용 '지금 상태 사진' SQL이 최종 표 모양에서도 돌아가는지 (읽기만 함)
     const snap = JSON.parse(psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', 'snapshot_l06.sql'), 'utf8')));
     must(snap.players.count > 0 && snap.players.coins_sum > 0 && snap.xmas_items.all > 0 && Array.isArray(snap.goal_weeks) && snap.goal_weeks.length > 0 && Number.isInteger(snap.goal_weeks[0].got),
