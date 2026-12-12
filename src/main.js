@@ -1,16 +1,19 @@
 // 게임 시작점: 화면별 파일(src/ui/)을 모두 불러오고, 매 프레임 루프를 돌린다.
 // 화면별 파일은 불러오는 순간 자기 버튼을 연결하므로, 다른 곳에서 안 쓰는 파일도 여기서 꼭 불러야 한다.
 // 글꼴 Pretendard(화면 글자용, 쓰는 글자 묶음만 받음). 로고는 Jua 그대로
+import { Vector3 } from 'three';
 import { crashDebug } from './ui/crash.js'; // 🛟 그래픽 실패·오류 안내 (HANDOVER L-15) — 맨 처음에 불러야 다른 파일 오류도 잡음
 import { offlineDebug } from './ui/offline.js'; // 📡 인터넷 끊김 안내 (HANDOVER P-08)
 import { noticeDebug } from './ui/notice.js'; // 📢 관리자 공지 띠 (HANDOVER A-06, SQL 96)
 import { watchIcons } from './emojiIcons.js';
+import { PERF_ON, pevent, pnow, plap, hold as perfHold } from './perfProbe.js';
+import { createPerfPanel } from './ui/perfPanel.js';
 import { SEASON_XMAS } from './xmas/flag.js';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 { const u = parseFloat(new URLSearchParams(location.search).get('ui')); if (u > 0.3 && u <= 1.5) document.documentElement.style.setProperty('--ui-scale', u); } // 🔍 ?ui=1 예전 크기 비교 (styles/uiScale.css)
 if (SEASON_XMAS) document.documentElement.classList.add('xmas-theme'); // 🎄 연말 겨울 유리 테마 (docs/dev/xmas.md)
 import './ui/login.js';
-import './ui/dress.js';
+import { dressHooks } from './ui/dress.js';
 import './ui/titles.js';
 import './ui/lobbyList.js';
 import './ui/breakPill.js';
@@ -44,6 +47,7 @@ import { townDebug } from './games/props/clockBakery.js'; // 🕰️ 시계탑 �
 import { sightsDebug } from './games/props/sights.js'; // ⛲ 분수 동전 · 🔭 망원경 (plaza.md 10장 ④)
 import { installDebug } from './ui/install.js'; // 📲 앱 설치 단추·말풍선 (plaza.md 10-3 ③)
 import { fullscreenDebug } from './ui/fullscreen.js'; // ⛶ 전체화면 단추·안내 (plaza.md 10-3)
+import './ui/settings.js'; // ⚙️ 설정: 화면 돌리기 좌우·상하 반전 (plaza/basics.md 1장)
 import { newArrowsDebug } from './ui/plazaNew.js'; // ✨ 새 게임 빛나는 화살표 (plaza.md 10-2장)
 import { rmDebug } from './ui/randomMatch.js'; // 🔀 랜덤 매칭 (modes.md 6장)
 import { qmDebug } from './ui/quickMatch.js'; // ⚡ 빠른 매치 1단계 시안 (modes.md 6-0, ?qm=A|B|C)
@@ -63,6 +67,7 @@ import { xmasCarolDebug } from './xmas/carol.js'; // 🎵 트리 주변 캐럴 �
 import { aiWaveCam, bubbleArena, bubbleLook, bubbleSeated, warmWave } from './ui/plazaBubble.js';
 
 const lobbyDemo = createLobbyDemo();
+dressHooks.smashDemo = (look) => lobbyDemo.smash(look); // 💥 꾸미기 🏓 스매시 연출 보여 주기 (shop.md 8장 ②)
 const LOBBY_QUIET = 0.4; // 로비 배경 랠리 소리 크기 (경기 중 소리를 1로 볼 때)
 // 브라우저는 사람이 한 번 누르기 전에는 소리를 못 낸다: 첫 클릭·키 입력에 소리를 켠다
 const unlockAudio = () => { initAudio(); removeEventListener('pointerdown', unlockAudio); removeEventListener('keydown', unlockAudio); };
@@ -105,7 +110,10 @@ window.addEventListener('keydown', (e) => {
 const PV = { x: 0.75, y: 1.45, back: 2.7, lookY: 0.85, follow: 2.5 };
 // 얼굴 고르기: 카메라가 캐릭터 둘레를 돌아 앞으로 가서 얼굴을 가까이 비춘다 (사용자 확정)
 const PV_FRONT = { y: 1.32, dist: 1.85, lookY: 0.98, x: 0.5, turn: 0.9 };
-const camBlend = { f: 0, x: 0, last: 0 }; // f: 0 = 등 뒤, 1 = 앞(얼굴)
+const camBlend = { f: 0, x: 0, last: 0, fov: 0 }; // f: 0 = 등 뒤, 1 = 앞(얼굴) · fov = 스매시 당김 전 화각
+// 💥 꾸미기 스매시 보여 주기: 화각을 몇 도 좁힐지, 공 쪽을 얼마나 볼지 (world.smashZoom 0~1, lobbyDemo.js)
+const PV_SMASH = { fov: 12, look: 0.5 };
+const smashLookAt = new Vector3();
 
 function dressCam(now) {
   setQuiet(LOBBY_QUIET);
@@ -126,7 +134,12 @@ function dressCam(now) {
   const rx = Math.cos(th), rz = -Math.sin(th); // 카메라 오른쪽 방향
   const cx = camBlend.x + rx * side, cz = CHAR_Z + rz * side; // 보는 점 (캐릭터에서 화면 오른쪽으로 비킴)
   world.camera.position.set(cx + Math.sin(th) * R, PV.y + (PV_FRONT.y - PV.y) * fk, cz + Math.cos(th) * R);
-  world.camera.lookAt(cx, PV.lookY + (PV_FRONT.lookY - PV.lookY) * fk, cz);
+  const z = world.smashZoom || 0, cam = world.camera;
+  smashLookAt.set(cx, PV.lookY + (PV_FRONT.lookY - PV.lookY) * fk, cz);
+  if (z > 0.001) smashLookAt.lerp(world.ball.position, PV_SMASH.look * z);
+  cam.lookAt(smashLookAt);
+  if (z <= 0.001 && camBlend.fov) { cam.fov = camBlend.fov; camBlend.fov = 0; cam.updateProjectionMatrix(); }
+  else if (z > 0.001) { camBlend.fov ||= cam.fov; cam.fov = camBlend.fov - PV_SMASH.fov * z; cam.updateProjectionMatrix(); }
   world.ring.visible = false;
   world.aim.visible = false;
   applyLook(me, preview ? preview.look : myEquip());
@@ -164,22 +177,31 @@ function loop() {
   // 점검용(scripts/check.cjs): 쉬고 있는 탭은 그리기를 멈춤 — 헤드리스 브라우저는 그래픽 카드 없이 그려서 여러 탭이 동시에 광장을 그리면 다른 탭이 멈춘다. 일반 사용자는 안 씀
   if (window.__smashPause) { requestAnimationFrame(loop); return; }
   const now = performance.now() / 1000;
+  if (perf) perf.begin(now);
+  if (game || $('dress').classList.contains('hidden')) { // 💥 꾸미기를 떠나면 스매시 보여 주기 정리 (당긴 화각도 원래대로)
+    lobbyDemo.stopSmash(world);
+    if (camBlend.fov) { world.camera.fov = camBlend.fov; camBlend.fov = 0; world.camera.updateProjectionMatrix(); }
+  }
   // 내 스윙 판단을 먼저 끝내고 나서 경기 판정 (느린 PC에서도 늦게 친 공이 버려지지 않게)
+  let pt = pnow();
   if (game) game.decideHit(now + game.offset);
   if (match) match.update(now);
+  plap('경기 판정', pt);
   // 광장 로비 (src/ui/plaza.js): 광장 채널 붙기/빠지기는 매 프레임 확인, 광장이 보이면 광장을 그린다
   const inPlaza = plazaFrame(now);
   // 광장만 보일 때는 그림자를 0.5초마다만 다시 그린다: 광장 물건은 거의 안 움직이고(사람은 발밑 동그라미 그림자) 그림자 그리기가 매 프레임 장면을 한 번 더 그리는 일이라서 (느린 PC, 광장 20장)
   const sm = world.renderer.shadowMap;
-  if (inPlaza && !game && !bubbleArena() && !world.arena?.root.visible) { sm.autoUpdate = false; if (now - shadowT > 0.5 || now < shadowT) { shadowT = now; sm.needsUpdate = true; } }
+  if (inPlaza && !game && !bubbleArena() && !world.arena?.root.visible) { sm.autoUpdate = false; if (now - shadowT > 0.5 || now < shadowT) { shadowT = now; sm.needsUpdate = true; pevent('그림자 다시 그림'); } }
   else sm.autoUpdate = true;
   // 위치가 있는 소리 크기: 경기·대기실(연습 스윙)은 그대로, 로비·꾸미기 배경 랠리는 작게
   if (game) {
     setQuiet(1);
+    pt = pnow();
     if (!(intro && introFrame(now))) {
       game.update(now + game.offset); // 연출 중엔 introFrame이 그린다
       aiWaveCam(now); // 김제빵 혼자 하기 시작 물결: 광장 카메라 → 경기 카메라 (plaza.md 19장 ⓓ)
     }
+    plap('경기 화면', pt);
   }
   else if (inPlaza) {
     setQuiet(bubbleArena() ? 1 : LOBBY_QUIET); // 경기장 거품 안: 경기 소리 그대로
@@ -188,21 +210,28 @@ function loop() {
     const cp = world.camera.position, e = world.camera.matrixWorld.elements;
     setListener([cp.x, cp.y, cp.z], [e[0], e[1], e[2]]); // 카메라 자리에서 듣기 (오른쪽 = 카메라 x축)
   }
-  else dressCam(now);
+  else { pt = pnow(); dressCam(now); plap('꾸미기 화면', pt); }
   // 움직이는 옷(전설 효과·병아리 파닥): 보이는 캐릭터만
   const odt = Math.min(0.1, now - (loop.last || now));
   loop.last = now;
+  pt = pnow();
   for (const side of world.team) for (const c of side) if (c.group.visible) c.tickOutfit(now, odt);
+  plap('옷 움직임', pt);
   // 배경: 방(대기실·경기)에서는 방장이 장착한 배경을 모두에게, 그 밖(로비·꾸미기·혼자 하기)은 내 것(입어 보는 중이면 그것)
   const arenaLook = room ? room.hostM?.look : bubbleLook() || (preview && !game ? preview.look : myEquip()); // 경기장 거품 안이면 그 경기 방장 것
+  pt = pnow();
   world.setArena(arenaOf(arenaLook));
+  plap('배경 바꾸기·짓기', pt); pt = pnow();
   if (room) warmWave(); // 대기실: 경기 배경·물결 그림 준비를 미리 (첫 경기 시작 때 멈춤 없게)
   world.setBallSkin(ballOf(arenaLook)); // 탁구공도 배경처럼: 방에서는 방장 것
   world.setTable(tableOf(arenaLook)); // 탁구대도 (방장 것)
+  plap('경기 준비·공·탁구대', pt); pt = pnow();
 
   world.crowd.setShown(!!game || bubbleSeated()); // 관중석은 경기 화면에서만 (경기장 거품에서는 관중석에 앉았을 때만)
   world.crowd.update(world.slowClock(now)); // 관중석 (관중이 없으면 바로 끝남). 💥 스매시 멈춤 동안 느려지는 시계
-  world.render();
+  plap('관중석', pt);
+  if (!perf) world.render();
+  else { if (perf.beforeRender(now)) world.render(); perf.afterRender(); }
   if (entrySplash.active) {
     if (!entryPlazaHooked && world.plaza) {
       entryPlazaHooked = true;
@@ -211,9 +240,11 @@ function loop() {
     entrySplash.start();
     if (world.isWarm) entrySplash.markWarmFrame();
   }
+  pt = pnow();
   photoAfterRender(); // 📸 사진 찍기: 셔터 누른 프레임을 그린 바로 뒤에 담기 (켜지 않으면 바로 돌아감)
   fishAfterRender(); // 낚시 중: 찌 확대 창·낚시 화면 글자
-  if (perf) perf.frame(now);
+  plap('사진·낚시 화면 글자', pt);
+  if (perf) perf.frame(now, inPlaza);
   glassGuard(now);
   requestAnimationFrame(loop);
 }
@@ -230,7 +261,7 @@ const GLASS = (() => {
 })();
 function glassGuard(now) {
   const g = GLASS;
-  if (!g.watch) return;
+  if (!g.watch || perfHold.on) return;
   if (document.getElementById('lobby').classList.contains('hidden') || now - g.last > 0.5) { g.t0 = 0; g.n = 0; g.shownAt = 0; g.last = now; return; } // 로비가 아니거나 탭을 다녀옴 → 다시
   g.last = now;
   if (!g.shownAt) g.shownAt = now;
@@ -248,25 +279,8 @@ function glassGuard(now) {
   }
 }
 
-// 프레임 측정 (최적화 ④): 주소에 ?fps=1을 붙이면 왼쪽 아래에 초당 프레임·가장 느린 프레임·그리기 호출 수가 뜬다
-// 0.5초마다 갱신. 느린 PC에서 어떤 배경·화면이 무거운지 직접 확인하는 용도 (일반 사용자에게는 안 보임)
-const perf = new URLSearchParams(location.search).has('fps') ? (() => {
-  const el = document.createElement('div');
-  el.style.cssText = 'position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:9999;padding:6px 9px;border-radius:8px;background:rgba(0,0,0,.72);color:#fff;font:12px/1.45 ui-monospace,monospace;pointer-events:none;white-space:pre';
-  document.body.appendChild(el);
-  let t0 = 0, n = 0, last = 0, worst = 0;
-  return {
-    frame(now) {
-      if (last) worst = Math.max(worst, now - last);
-      last = now; n++;
-      if (!t0) t0 = now;
-      if (now - t0 < 0.5) return;
-      const fps = n / (now - t0), info = world.renderer.info.render, b = world.arena?.bake;
-      el.textContent = `${fps.toFixed(0)} fps  (가장 느린 프레임 ${(worst * 1000).toFixed(0)}ms)\n그리기 ${info.calls}회 · 삼각형 ${(info.triangles / 1000).toFixed(0)}k\n배경 ${world.arenaId}` + (b ? ` · 합침 ${b.removed}→${b.added} (${b.ms}ms)` : '');
-      t0 = now; n = 0; worst = 0;
-    },
-  };
-})() : null;
+// 🔎 렉 찾기 판 (?fps=1, optimization.md 9번): 프레임·계산·그래픽카드 시간 + 껐다 켜기 + 끊김 기록 (src/ui/perfPanel.js)
+const perf = PERF_ON ? createPerfPanel(world) : null;
 requestAnimationFrame(loop);
 // 86: 디버그 훅은 ?debug 파라미터가 있거나 개발 모드일 때만 노출한다 (출시 빌드에서는 숨김).
 // check.cjs 브라우저 테스트는 ?debug=1로 페이지를 연다.

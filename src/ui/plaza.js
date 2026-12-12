@@ -9,6 +9,7 @@
 // - 정해진 채팅: 문구 번호(+ 숫자 몇 개)만 보낸다({k:'say', id, c, v} — 문구는 ui/plazaChat.js), 한 사람 2초에 한 번, 머리 위 말풍선 약 3초.
 // - 최대 40명 (41번째부터는 '광장이 꽉 찼어요' → 혼자 광장, 30초 뒤 다시 시도).
 import { account, myEquip, myTitle } from '../account.js';
+import { pnow, plap } from '../perfProbe.js'; // 🔎 렉 찾기 판(?fps=1) 시간 재기
 import { autoUpdates, openTutorial } from './login.js';
 import { titleText } from '../achievements.js';
 import { initAudio, playUI } from '../audio.js';
@@ -672,7 +673,7 @@ $('pz-phrases').addEventListener('click', (e) => {
 });
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('.pz-chat')) closePhrases(); });
 
-$('pz-help').textContent = IS_MOBILE ? '탭: 걷기 · 끌기: 돌려 보기 · 두 손가락: 가까이/멀리' : '바닥 클릭: 걷기 · 탁구대 자리 클릭: 서기 · 오른쪽 버튼 끌기: 돌려 보기 · 휠: 가까이/멀리';
+$('pz-help').textContent = IS_MOBILE ? '탭: 걷기 · 끌기: 돌려 보기 · 두 손가락: 가까이/멀리' : '바닥 클릭: 걷기 · 탁구대 자리 클릭: 서기 · 끌기: 돌려 보기 · 휠: 가까이/멀리';
 
 // 👥 경기 중인 탁구 선수 (plaza/basics.md 5장): 'go'부터 광장 채널 밖이라, 방장이 로비 채널에 올린 선수 명단으로 센다.
 // 김제빵·나·광장 명단에 이미 있는 사람은 빼고, 한 사람은 한 번만. { id, nick, t(탁구대 번호|null), vs(상대 이름들) }
@@ -708,6 +709,7 @@ export const plazaShown = () => !game && ['', 'lobby', 'dress', 'rank', 'login',
 
 // 매 프레임 (main.js): 광장 채널 붙기/빠지기 + 광장이 보이면 그리기. 광장을 그렸으면 true
 export function plazaFrame(now) {
+  let pt = pnow();
   // 광장 채널: 광장·상점·꾸미기·랭킹 화면에 있을 때만 (탁구대에서 경기 채널로 가는 중에도 — 시작할 때까지).
   // 경기(혼자 하기 포함)·관전·로그인 화면에서는 빠진다 → 경기 중 선수는 광장 메시지를 하나도 안 주고받는다
   // 김제빵 탁구대 혼자 하기(네트워크 안 씀)는 광장에 남아 '도전 중'만 알린다 (그동안 광장은 그리지 않음)
@@ -738,7 +740,9 @@ export function plazaFrame(now) {
   if (pz.aiT && !inAI()) { pz.aiT = false; if (shown) matchWaveOut('kim', myEquip()); }
   world.setPlaza(shown && !bubbleArena()); // 경기장 거품 안(또는 물결 중)이면 경기장 배경 (plazaBubble.js가 둘을 섞음)
   // 김제빵 탁구대 가까이(6m) 오면 경기 배경·물결 그림 준비를 미리 (누르자마자 시작해도 첫 판 멈춤 없게, 배경마다 한 번)
+  plap('광장 준비(접속·명단·화면 전환)', pt); pt = pnow();
   if (shown && !game && !room && pz.myW) { const p = posAt(pz.myW, Date.now()), k = PLAZA.kim.spot; if (Math.hypot(p[0] - k[0], p[1] - k[1]) < 6) warmWave(); }
+  plap('경기 배경 미리 준비(김제빵 6m)', pt); pt = pnow();
   if (shown !== pz.shown) {
     pz.shown = shown;
     view.setVisible(shown);
@@ -754,7 +758,7 @@ export function plazaFrame(now) {
       closePhrases(); // 로비 캐릭터는 로비·경기 화면이 다시 켠다
     }
   }
-  if (!shown) { for (const a of addons()) a.hidden?.(); bubbleStop(); if (!arenaPreview()) view.setInput(true); return false; }
+  if (!shown) { for (const a of addons()) a.hidden?.(); bubbleStop(); if (!arenaPreview()) view.setInput(true); plap('광장 준비(접속·명단·화면 전환)', pt); return false; }
   // 대기화면(curScreen '') 중 자동 로그인이 끝나면 내 꾸미기 모습을 미리 입혀 굽기(bakeChar)까지 끝내 둔다
   if (curScreen === '' && account.loggedIn && !pz.authedPut) { pz.authedPut = true; view.put(myFig()); }
   if (!bubbleArena()) for (const side of world.team) for (const c of side) c.group.visible = false; // 랠리하는 로비 캐릭터는 숨김
@@ -766,24 +770,36 @@ export function plazaFrame(now) {
     if (pz.route.length) stepWalk(p, pz.route.shift(), nowMs);
     else if (pz.pending) { const f = pz.pending; pz.pending = null; f(); }
   }
+  plap('광장 준비(접속·명단·화면 전환)', pt); pt = pnow();
   renderTables();
+  plap('탁구대 표시', pt); pt = pnow();
   windowFrame(p, { view, pz, myFig, myLook, busy: addonBusy(), gacha: gachaFocus(performance.now() / 1000), photo: photoFocus() });
+  plap('카메라·창', pt);
   // 😀 옷장에서 고른 감정표현을 내 캐릭터가 해 봄 (내 화면에서만, 고를 때마다 처음부터)
   const emo = (curScreen === 'dress' && preview?.emote) || null, ek = emo ? `${emo.id}@${emo.at}` : '';
   if (ek !== pz.emoKey) { pz.emoKey = ek; view.emote(myId, emo?.id || null, { sound: true }); }
+  pt = pnow();
   view.update(now, myId);
+  plap('사람들 움직임', pt);
   const walking = pz.route.length > 0 || Math.hypot(p[0] - pz.myW.to[0], p[1] - pz.myW.to[1]) > 0.05;
-  for (const a of addons()) a.frame?.(now, p, walking);
+  for (const a of addons()) { if (!a.frame) continue; pt = pnow(); a.frame(now, p, walking); plap('콘텐츠 ' + a.id, pt); }
+  pt = pnow();
   autoUpdates();
+  plap('업데이트 알림', pt);
   sky ||= createPlazaSky(world);
+  pt = pnow();
   sky.update(now);
+  plap('하늘·날씨·바다', pt); pt = pnow();
   gachaFrame(now);
   boardsFrame(now); // 시계탑·쉬는 시간 판·전광판 글자 (광장 20장 ②)
+  plap('뽑기·전광판', pt);
   // 경기장 거품 (plaza.md 16장): 경기 중인 탁구대 원(6m) 안으로 들어가면 그 경기장으로, 8m 밖이면 광장으로
   const busy = PLAZA.tables.map((_, t) => lobbyRooms.find((r) => r.pt === t && r.play && r.pl) || null);
   const dt = Math.min(0.1, now - (pz.lastNow || now));
   pz.lastNow = now;
+  pt = pnow();
   bubbleFrame(view, now, dt, p, busy, !!pz.link && !room && !pz.seat, rememberPlazaEnv());
+  plap('경기장 거품', pt);
   return true;
 }
 
