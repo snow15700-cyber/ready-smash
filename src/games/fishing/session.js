@@ -12,7 +12,7 @@ import { makeCharacter } from '../../scene.js';
 import { SEASON_XMAS } from '../../xmas/flag.js';
 import { FISH, GRADE, STAGES, TUNE, biteSeq, pickCatch, stageOf, stageRhythm } from './data.js';
 import { addPaddle, applyServerCatch, dexOpen, fishCount, modelImage, openDex, ownedPaddles, recordCatch, refreshDex } from './dex.js';
-import { BIG_CM, CATCH, LEGEND_PADDLES, PADDLE_DUP_PIECES, SPECIES, STAND, activeBubbles, bubbleNear, castHeading, clampStand, standGenre, cmOfScore, fishSize, ineName, isNight, landingPoint, luckDice, modelScale, sizeTier, walkStand } from './rules.js';
+import { ALL_LEGEND_PADDLES, BIG_CM, CATCH, PADDLE_DUP_PIECES, SPECIES, STAND, activeBubbles, bubbleNear, castHeading, clampStand, standGenre, cmOfScore, fishSize, ineName, isNight, landingPoint, luckDice, modelScale, sizeTier, walkStand } from './rules.js';
 import { PIER, SEA_Y } from '../../campusLayout.js';
 import { fishCast, fishFinish, fishSwap } from '../../account.js';
 import { QUAL_X, qualityOf } from './market.js';
@@ -112,7 +112,7 @@ export function createFishing(opt) {
     if (!c) return false;
     if (c === 'fail') { S.fish = pickCatch(S.near, catchCtx()); S.srvSize = null; S.offCatch = true; return true; } // 서버가 안 되면 이번 한 번은 이 브라우저에서 (서버 도감·가방엔 안 남음 → 결과 카드에 알림)
     S.castId = c.id; S.near = c.near;
-    S.fish = c.kind === 'paddle' ? { kind: 'paddle', id: c.item, name: LEGEND_PADDLES.find(([x]) => x === c.item)?.[1] || c.item, grade: 'rare', emoji: '🏓', dup: !!c.dup } : CATCH[c.item];
+    S.fish = c.kind === 'paddle' ? { kind: 'paddle', id: c.item, name: ALL_LEGEND_PADDLES.find(([x]) => x === c.item)?.[1] || c.item, grade: 'rare', emoji: '🏓', dup: !!c.dup } : CATCH[c.item];
     const s = c.s != null ? +c.s : +c.cm; // s = 크기 점수(배율 × 50). 옛 서버(34 전)는 cm = 점수
     S.srvSize = c.kind === 'fish' ? { cm: +c.cm, s } : { cm: 0, s: 0 };
     return true;

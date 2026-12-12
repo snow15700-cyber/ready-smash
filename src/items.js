@@ -8,15 +8,17 @@ import { FACE_LIST, makeFace } from './faces.js';
 import { ACCS, makeAcc } from './accs.js';
 import { HAND_R } from './hands.js';
 import { SEASON_XMAS } from './xmas/flag.js';
+import { smashImage } from './smashLook.js';
+export { smashImage };
 
 // 상점 아이템 목록 (기획서 4장). 이름·모양은 여기, 뽑기·구매 규칙은 서버(supabase/06_shop.sql)가 정한다.
 // ⚠️ 아이템을 추가·변경하면 06_shop.sql의 pingpong_items 목록(insert)도 똑같이 고쳐야 한다.
 //
-// pool: 'char' 캐릭터 뽑기(탁구채·머리·얼굴·악세사리·몸·궤적·감정표현) | 'arena' 경기장 뽑기(탁구대·배경·탁구공) | 'xmas' 크리스마스 한정
+// pool: 'char' 캐릭터 뽑기(탁구채·머리·얼굴·악세사리·몸·스매시 연출·감정표현) | 'arena' 경기장 뽑기(탁구대·배경·탁구공) | 'xmas' 크리스마스 한정
 // grade: 'common' 일반 | 'rare' 고급 | 'legend' 전설.  기본 아이템(default)은 처음부터 가지고 있고 팔지 않는다.
 
 export const POOLS = {
-  char: { name: '캐릭터 뽑기', icon: '🎽', desc: '탁구채 · 머리 · 얼굴 · 악세사리 · 몸 · 궤적 · 감정표현', pity: 40 },
+  char: { name: '캐릭터 뽑기', icon: '🎽', desc: '탁구채 · 머리 · 얼굴 · 악세사리 · 몸 · 스매시 연출 · 감정표현', pity: 40 },
   arena: { name: '경기장 뽑기', icon: '🏟️', desc: '탁구대 · 배경 · 탁구공', pity: 40 },
   xmas: { name: '크리스마스 뽑기', icon: '🎄', desc: '한정 머리 · 얼굴 · 악세사리 · 몸 · 탁구채 · 경기장 · 감정표현', pity: 25 },
 };
@@ -30,9 +32,12 @@ export const PITY = 40; // 기본 천장 (통별 천장은 poolPity 사용: xmas
 export const poolPity = (pool) => POOLS[pool]?.pity || PITY;
 // 뽑기 통은 '일반' 아이템이 들어 있어야 열린다 (고급만 있으면 늘 고급이 나와서, 사용자 확정 2026-11-17).
 // 서버도 같은 규칙(supabase/16_gacha_open.sql). 아이템 목록은 닫혀 있어도 보여 준다
-export const poolOpen = (pool) => ITEMS.some((i) => i.pool === pool && i.grade === 'common' && i.sale !== false);
-// 뽑기·직접 구매에 들어 있는 것 (sale: false = 아직 안 팖, 서버 on_sale과 같게)
-export const forSale = (it) => it.grade !== 'default' && it.sale !== false;
+export const poolOpen = (pool) => ITEMS.some((i) => i.pool === pool && i.grade === 'common' && forSale(i));
+// 🏷️ 관리자가 하나씩 판매 중지한 아이템 (서버 상점 정보 'off', supabase/98 — xmas 통은 빼고 옴). 상점을 불러올 때마다 바뀜
+export const SALE_OFF = new Set();
+export const setSaleOff = (ids) => { SALE_OFF.clear(); for (const id of Array.isArray(ids) ? ids : []) SALE_OFF.add(id); };
+// 뽑기·직접 구매에 들어 있는 것 (sale: false = 아직 안 팖, 서버 on_sale과 같게 · 관리자 판매 중지 SALE_OFF도 빠짐)
+export const forSale = (it) => it.grade !== 'default' && it.sale !== false && !SALE_OFF.has(it.id);
 
 // 카테고리. 순서대로 옷장 탭에 나온다. ready=false는 아직 아이템이 없음(곧 열림)
 export const CATS = {
@@ -41,7 +46,7 @@ export const CATS = {
   face: { name: '얼굴', pool: 'char', ready: true },
   acc: { name: '악세사리', pool: 'char', ready: true },
   body: { name: '몸', pool: 'char', ready: true },
-  trail: { name: '궤적', pool: 'char' },
+  smash: { name: '스매시 연출', pool: 'char', ready: true }, // 💥 smash.md 3단계 (예전 '궤적' 자리)
   table: { name: '탁구대', pool: 'arena', ready: true },
   bg: { name: '배경', pool: 'arena', ready: true },
   ball: { name: '탁구공', pool: 'arena', ready: true },
@@ -68,7 +73,7 @@ export const EMOTE_LIST = [
 ].map(([key, no, name, emo, grade, pool]) => ({ key, no, name, emo, grade, ...(pool ? { pool } : {}) }));
 
 // 기본 아이템 (카테고리마다 하나, 장착 안 했을 때 이것)
-export const DEFAULTS = { paddle: 'paddle_red', head: 'head_none', face: 'face_none', acc: 'acc_none', body: 'body_none', bg: 'bg_gym', ball: 'ball_white', table: 'table_blue' };
+export const DEFAULTS = { paddle: 'paddle_red', head: 'head_none', face: 'face_none', acc: 'acc_none', body: 'body_none', bg: 'bg_gym', ball: 'ball_white', table: 'table_blue', smash: 'smash_basic' };
 
 // model: 모양이 다른 탁구채(paddles.js의 PADDLE_MODELS). 없으면 기본 탁구채에 color만 바꾼다
 const paddle = (id, name, grade, color, extra = {}) => ({ id, cat: 'paddle', name, grade, color, ...extra });
@@ -155,6 +160,11 @@ export const ITEMS = [
   // 탁구대 (경기장 뽑기). table = tables.js의 TABLES id. 방에서는 방장 것이 모두에게 보인다. 공 튀는 소리는 안 바뀜(공이 정함)
   ...TABLES.map((t) => ({ id: 'table_' + t.id, cat: 'table', name: t.grade === 'default' ? '파랑' : t.name, grade: t.grade, table: t.id, ...(t.pool ? { pool: t.pool } : {}), ...(t.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),
   // 감정표현 (캐릭터 뽑기 · 크리스마스 한정). emote = src/emotes.js EMOTES 키
+  // 💥 스매시 연출 (smash.md 3단계, 사용자 확정 12/12: 기본 = 모두 가진 하양·금빛, 고급 3종). fx = smashLook.js SMASH_LOOKS 키 · match.js SMASH_PAUSE 키
+  { id: 'smash_basic', cat: 'smash', name: '기본 스매시', grade: 'default', fx: 'basic' },
+  { id: 'smash_fire', cat: 'smash', name: '불꽃 스매시', grade: 'rare', fx: 'fire' },
+  { id: 'smash_bolt', cat: 'smash', name: '번개 스매시', grade: 'rare', fx: 'bolt' },
+  { id: 'smash_comic', cat: 'smash', name: '만화 스매시', grade: 'rare', fx: 'comic' },
   ...EMOTE_LIST.map((e) => ({ id: 'emote_' + e.key, cat: 'emote', name: e.name, grade: e.grade, emote: e.key, no: e.no, emo: e.emo, ...(e.pool ? { pool: e.pool } : {}), ...(e.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),
 ];
 for (const it of ITEMS) if (!it.pool) it.pool = CATS[it.cat].pool;
@@ -162,6 +172,8 @@ export const ITEM = Object.fromEntries(ITEMS.map((it) => [it.id, it]));
 
 // 장착 정보(equip = { paddle: 'paddle_blue', ... })에서 카테고리의 아이템
 export const equipped = (equip, cat) => ITEM[equip?.[cat]] || ITEM[DEFAULTS[cat]];
+// 💥 이 사람의 스매시 연출 키 (남이 보낸 장착 정보도 목록에 있는 것만)
+export const smashFx = (equip) => { const it = ITEM[equip?.smash]; return it?.cat === 'smash' ? it.fx : 'basic'; };
 // 고른 감정표현 4칸 (equip.emote) → [아이템 id | null] ×4. 남이 보낸 값도 이걸로 걸러 씀(목록에 있는 감정표현만, 같은 것 두 번 X)
 export function emoteSlots(equip) {
   const raw = Array.isArray(equip?.emote) ? equip.emote : [];
@@ -406,6 +418,7 @@ export function swatch(it) {
   if (it.cat === 'bg') return `<img class="sw img bg" src="${ARENA_IMG}${it.arena}.jpg" alt="" />`;
   const file = thumbFile(it.id);
   if (file) return `<img class="sw img" src="${file}" alt="" />`;
+  if (it.cat === 'smash') return `<img class="sw img" src="${smashImage(it)}" alt="" />`;
   if (it.cat === 'emote') return `<span class="sw emote">${it.no}</span>`; // 그림이 없으면 번호 (npm run thumbs로 포즈 그림)
   if (it.cat === 'ball') {
     const src = ballImage(it);

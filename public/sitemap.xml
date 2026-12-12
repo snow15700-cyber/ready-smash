@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 검색 사이트에 알릴 주소 (HANDOVER L-16) — 공개 주소가 바뀌면 robots.txt와 함께 고치기 -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://ready-smash.vercel.app/</loc></url>
+  <url><loc>https://ready-smash.vercel.app/until09/</loc></url>
+</urlset>

@@ -33,6 +33,7 @@ css.textContent = `
 #mycats .meal { font-size: 14px; line-height: 1.5; color: rgba(255,255,255,.8); }
 #mycats .wear { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
 #mycats .wear button { padding: 8px 12px; background: rgba(255,255,255,.12); font-size: 13px; }
+#mycats .wear .perk { padding: 8px 12px; border-radius: 14px; font-size: 13px; color: #fff; background: rgba(255,214,120,.16); border: 1px solid rgba(255,214,120,.45); }
 #mycats .wear button.on { background: linear-gradient(180deg, #ff8fb0, #ff5f8f); box-shadow: 0 3px 10px rgba(255,95,143,.35); }
 #mycats .wear button.go { background: linear-gradient(180deg, #7fd38a, #3fa85a); }
 #mycats .wear button.go.on { background: linear-gradient(180deg, #ffd23f, #f0a500); color: #3a2a00; }
@@ -118,8 +119,9 @@ function render() {
     const meal0 = !me ? '아직 처음 만났어요 · 선착장에서 🐟를 줘 보세요' : left > 0 ? `😴 배불러요 · 다음 밥 ${left}분 뒤` : '🐟 지금 밥을 줄 수 있어요';
     const wear = OUTFITS.map((o) => {
       const ok = canWear(pts, o.slot), on = !!out[o.slot];
+      // ♥4·♥5 옷은 아직 없어서(cats.md 남은 일) 그 하트에 실제로 생기는 것(마중·응원)을 보여 줌 (HANDOVER P-03, 12/10)
+      if (o.later) return ok ? `<span class="perk" title="${esc(o.perkTip)}">${o.perk}</span>` : `<button disabled title="♥${o.heart}에 열려요">🔒 ♥${o.heart} ${o.perk}</button>`;
       if (!ok) return `<button disabled title="♥${o.heart}에 열려요">🔒 ♥${o.heart} ${o.icon}</button>`;
-      if (o.later) return `<button disabled title="곧 나와요">${o.icon} 곧 나와요</button>`;
       return `<button class="${on ? 'on' : ''}" data-cat="${id}" data-slot="${o.slot}">${o.icon} ${esc(o.name)}${on ? ' ✓' : ''}</button>`;
     }).join('');
     const fol = isFollowing(id);

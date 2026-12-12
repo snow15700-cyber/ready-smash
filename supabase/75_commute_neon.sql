@@ -1,4 +1,5 @@
 -- 준비하시고, 스매시! — 75: 🌃 09시 새 코스 '네온 출근길'(코스 키 gaiden) 서버 연결 (docs/dev/commute/gaiden.md 3-10, 사용자 12/6)
+-- ⚠️ 현행 아님(P-06): pingpong_commute_start·pingpong__cm_ach·pingpong_commute_finish → 83번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 74 다음에 (51~54가 먼저 실행돼 있어야 함).
 --
 --  · 판 시작: 'gaiden' 코스 받음 — 무한모드만, 출근길·퇴근길·소풍길 중 2개를 서버에서 클리어했어야 함(아니면 status 'locked')

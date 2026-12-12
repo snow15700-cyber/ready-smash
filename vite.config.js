@@ -19,12 +19,15 @@ const until09Dev = {
 export default defineConfig({
   plugins: [until09Dev],
   build: {
+    // 지원 브라우저를 적어 둠 (HANDOVER E-12) — Vite 8 기본값과 같음: 크롬·엣지 111+, 파이어폭스 114+, 사파리·아이폰 16.4+ (2023년 봄 이후)
+    target: ['chrome111', 'edge111', 'firefox114', 'safari16.4', 'ios16.4'],
     rollupOptions: {
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         bigfish: fileURLToPath(new URL('./bigfish.html', import.meta.url)),
         outfits: fileURLToPath(new URL('./outfits.html', import.meta.url)), // scripts/make-thumbs.cjs 썸네일 생성용
         fishing: fileURLToPath(new URL('./fishing.html', import.meta.url)), // scripts/check.cjs 낚시·횟집 점검용
+        admin: fileURLToPath(new URL('./admin.html', import.meta.url)), // 🛠️ 관리자 화면 (src/admin/, HANDOVER A-01·A-07)
       },
       // three.js는 자주 안 바뀌므로 따로 묶어 두면 게임만 고쳐 올렸을 때 브라우저가 three를 다시 안 받는다
       output: {

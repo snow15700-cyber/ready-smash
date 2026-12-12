@@ -6,6 +6,7 @@ import { makeBall, ballFx } from './balls.js';
 import { playCrack, playPeep, playRoar } from './audio.js';
 import { TABLE_L, TABLE_W, HALF_L, HALF_W, TY, NET_H, HIT_Z, sideSign, ballPos } from './physics.js';
 import { createCrowd } from './crowd.js';
+import { createSmashLook } from './smashLook.js';
 import { makeTable } from './tables.js';
 import { buildPlaza } from './arena-plaza.js';
 import { bakeArena } from './arena-bake.js';
@@ -24,7 +25,7 @@ const goldStar = (g, x, y, r, a) => {
   for (let i = 0; i < 8; i++) { const rr = i % 2 ? r * 0.28 : r, an = i * Math.PI / 4 - Math.PI / 2; g.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); }
   g.closePath(); g.fill(); g.restore();
 };
-function drawTag(tag, text, on, title, gold, t) {
+function drawTag(tag, text, on, title, gold, t, guest = false) {
   const c = tag.material.map.image;
   const g = c.getContext('2d');
   g.clearRect(0, 0, c.width, c.height);
@@ -65,6 +66,7 @@ function drawTag(tag, text, on, title, gold, t) {
       g.fillText(title, c.width / 2, 54, 470);
     }
   }
+  if (guest) { drawGuestName(g, c, text, on); tag.material.map.needsUpdate = true; return; }
   g.font = 'bold 64px Jua, sans-serif';
   const w = Math.min(500, g.measureText(text).width + 56);
   g.fillStyle = on ? 'rgba(255,214,61,0.95)' : 'rgba(43,42,51,0.55)';
@@ -74,6 +76,18 @@ function drawTag(tag, text, on, title, gold, t) {
   g.fillStyle = on ? '#2b2a33' : '#ffffff';
   g.fillText(text, c.width / 2, 164, 470);
   tag.material.map.needsUpdate = true;
+}
+// 👤 손님 이름표 (N-01, 사용자 12/10 A안): 이름 뒤에 작은 '손님' (회원과 같은 모양의 알약)
+function drawGuestName(g, c, text, on) {
+  g.font = 'bold 64px Jua, sans-serif'; const nw = g.measureText(text).width;
+  g.font = 'bold 40px Jua, sans-serif'; const sw = g.measureText('손님').width;
+  const gap = 14, tw = Math.min(444, nw + gap + sw), k = tw / (nw + gap + sw), w = tw + 56, x0 = (c.width - w) / 2;
+  g.fillStyle = on ? 'rgba(255,214,61,0.95)' : 'rgba(43,42,51,0.55)';
+  g.beginPath(); g.roundRect(x0, 110, w, 100, 50); g.fill();
+  g.textAlign = 'left';
+  g.font = 'bold 64px Jua, sans-serif'; g.fillStyle = on ? '#2b2a33' : '#ffffff'; g.fillText(text, x0 + 28, 164, nw * k);
+  g.font = 'bold 40px Jua, sans-serif'; g.fillStyle = on ? '#6b5a1a' : '#c9cdd8'; g.fillText('손님', x0 + 28 + (nw + gap) * k, 168, sw * k);
+  g.textAlign = 'center';
 }
 
 // 광장에서 그림자를 드리울 물건 고르기 (11/29): 서 있는 불투명 물건만. 바닥·길·바다처럼 납작하거나 아주 큰 것, 빛·유리(투명)·빛나는 그림, 효과는 뺌
@@ -98,6 +112,8 @@ const mat = (color, opts = {}) => new THREE.MeshLambertMaterial({ color, flatSha
 // 카메라: 어깨 뒤 낮게 + 공 따라가기 + 타격 흔들림
 // 관전 1인칭(관중석 내 자리): 눈높이 eye, 공을 따라 고개 돌리기 follow. backX: 관중석에 자리가 없을 때 (맨 뒤 가운데)
 const SEAT_CAM = { eye: 1.2, lookY: 0.8, fov: 58, maxFov: 100, follow: 0.55, lerp: 4, backX: -(HALF_W + 4.5) };
+const SMASH_CAM = { fov: 7, look: 0.3 }; // 💥 스매시 멈춤 카메라 당김: 화각 몇 도 좁힐지, 공 쪽으로 얼마나 볼지 (smash.md)
+const camLookZ = new THREE.Vector3();
 const CAM = { y: 1.5, back: 1.2, x: 0.3, lookY: 0.86, lookZ: 1.0, fov: 60, followChar: 0.75, followBall: 0.35, lerp: 7, shake: 0.05 };
 
 // 몰입 연출: 최대일 때 체육관 밝기를 이만큼 줄인다 (0.9 = 원래의 10%)
@@ -368,6 +384,28 @@ export function createWorld(canvas) {
   }));
   ballGlow.visible = false;
   ball.add(ballGlow);
+  // 💥 스매시 멈춤(모으기) 빛: 공 둘레의 따뜻한 빛이 점점 커지며 떨림 (smash.md 1단계 기본 효과). world.smashCharge(0~1)
+  const smashGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: canvasTex(64, 64, (g, w, h) => {
+      const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,236,170,0.85)'); gr.addColorStop(0.6, 'rgba(255,150,60,0.35)'); gr.addColorStop(1, 'rgba(255,120,40,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    }),
+    transparent: true, depthWrite: false, opacity: 0, blending: THREE.AdditiveBlending,
+  }));
+  smashGlow.visible = false;
+  ball.add(smashGlow);
+  function drawSmashCharge(t) {
+    const c = world.smashCharge;
+    smashGlow.visible = c > 0.001 && ball.visible;
+    if (!smashGlow.visible) return;
+    const map = smashLook.glowMap();
+    if (smashGlow.material.map !== map) { smashGlow.material.map = map; smashGlow.material.needsUpdate = true; }
+    const pulse = 1 + Math.sin(t * (18 + 22 * c)) * 0.12 * c;
+    smashGlow.material.opacity = Math.min(1, 0.35 + 0.65 * c);
+    smashGlow.scale.setScalar((0.09 + 0.2 * c) * pulse);
+    ball.scale.setScalar(1 + 0.35 * c * pulse);
+  }
   let chance = null; // { segs, t0, tb, now, flash } — game.js가 매 프레임 넣음
   const wPts = [], wTg = new THREE.Vector3(), wN = new THREE.Vector3(), wV = new THREE.Vector3(), wS = new THREE.Vector3(), wQ = new THREE.Vector3();
   for (let i = 0; i < WAVE.max; i++) wPts.push(new THREE.Vector3());
@@ -459,6 +497,9 @@ export function createWorld(canvas) {
   // 전설 탁구채 효과 (칠 때 튀는 그림 + 탁구채가 스스로 움직이는 연출)
   const fx = createFx(scene);
   const ballBfx = ballFx(scene, fx); // 탁구공의 튈 때·스매시·알 깨짐 효과
+  const smashLook = createSmashLook(scene, camera, fx); // 💥 스매시 연출 꾸미기 (smash.md 2-2 시안)
+  // 💥 스매시 멈춤 동안 '세상이 느려짐': 관중·배경·탁구대·채·효과가 timeScale만큼 느리게. 멈춤이 끝나면 조금 빠르게 따라잡아 원래 시계로
+  const slow = { last: 0, lag: 0, t: 0, dt: 0 };
   const fxPos = new THREE.Vector3();
   let fxLast = 0;
   let warm = false, warm0 = false;
@@ -468,6 +509,21 @@ export function createWorld(canvas) {
   const world = {
     renderer, scene, camera, chars, team, ball, shadow, ring, ringMove, aim, crowd,
     shake: 0,
+    smashCharge: 0, // 💥 스매시 멈춤 진행 (0~1, 공 빛) — game.js smashFrame
+    smashLook, // 💥 스매시 연출 꾸미기 (모으기 장식·출발·꼬리·튈 때) — game.js가 부름
+    timeScale: 1, // 💥 스매시 멈춤 동안 세상 빠르기 (1 = 보통)
+    // 느려지는 시계 (main.js가 매 프레임 맨 앞에서 한 번): 관중·배경 움직임용
+    slowClock(now) {
+      const d = Math.min(0.1, now - (slow.last || now));
+      slow.last = now;
+      const k = world.timeScale;
+      if (k < 1) slow.lag += d * (1 - k);
+      else slow.lag = Math.max(0, slow.lag - d * 0.35);
+      slow.t = now - slow.lag;
+      slow.dt = d * Math.min(1.35, k < 1 ? k : slow.lag > 0 ? 1.35 : 1);
+      return slow.t;
+    },
+    smashZoom: 0, // 💥 스매시 카메라 당김 (0~1): 화각을 좁히고 공 쪽을 봄
     // 몰입 정도 k (0~1): 체육관을 어둡게 해서 선수·탁구대·공만 보이게
     setFocus(k) {
       if (Math.abs(k - focusK) < 0.003) return;
@@ -536,8 +592,11 @@ export function createWorld(canvas) {
         camera.position.y += (Math.random() - 0.5) * this.shake * P.shake;
       }
       this.shake *= Math.exp(-dt * 12);
-      if (camera.fov !== P.fov) { camera.fov = P.fov; camera.updateProjectionMatrix(); }
-      camera.lookAt(camLook);
+      // 💥 스매시 멈춤: 화각을 살짝 좁히고(당김) 공 쪽을 조금 더 봄
+      const z = this.smashZoom, fov = P.fov - SMASH_CAM.fov * z;
+      if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+      if (z > 0.001) camLookZ.copy(camLook).lerp(ball.position, SMASH_CAM.look * z);
+      camera.lookAt(z > 0.001 ? camLookZ : camLook);
     },
     // 관전 '내 자리에서'(1인칭): 관중석에 선 내 캐릭터의 눈높이에서 탁구대를 본다. 고개는 공을 따라 돌아간다
     // spot: 내 자리 {x, z} (관중석 자리가 없으면 맨 뒤 가운데), halfW: 화면 가로에 꼭 들어가야 하는 반폭
@@ -554,7 +613,7 @@ export function createWorld(canvas) {
       // 세로로 긴 화면(휴대폰)은 양쪽 선수가 들어오게 화각을 넓힌다
       const dist = Math.abs(sx) + 0.5;
       const need = (Math.atan(halfW / (camera.aspect * dist)) * 360) / Math.PI;
-      const fov = Math.min(P.maxFov, Math.max(P.fov, need));
+      const fov = Math.min(P.maxFov, Math.max(P.fov, need)) - SMASH_CAM.fov * this.smashZoom; // 💥 스매시 멈춤: 살짝 당김
       camera.position.copy(camPos);
       if (this.shake > 0.001) camera.position.y += (Math.random() - 0.5) * this.shake * CAM.shake * 0.4;
       this.shake *= Math.exp(-dt * 12);
@@ -612,18 +671,22 @@ export function createWorld(canvas) {
     clearHatch() { ballBfx.clearKid(); },
     render() {
       drawChance();
-      if (chance) for (const m of trail) m.visible = false;
-      hideTrailOverBall();
       const t = performance.now() / 1000;
       const dt = Math.min(0.1, t - fxLast || 0.016);
       fxLast = t;
-      for (const side of team) for (const c of side) if (c.group.visible) c.paddleModel?.userData.tick?.(t, dt);
+      drawSmashCharge(t);
+      if (world.smashCharge > 0.001) smashLook.charge(world.smashCharge, ball, t, dt);
+      if (smashLook.frame(t, dt, ball)) for (const m of trail) m.visible = false; // 스매시 꼬리가 보통 잔상을 대신
+      if (chance) for (const m of trail) m.visible = false;
+      hideTrailOverBall();
+      const st = slow.last ? slow.t : t, sdt = slow.last ? Math.min(0.1, slow.dt || dt) : dt; // 느려지는 시계
+      for (const side of team) for (const c of side) if (c.group.visible) c.paddleModel?.userData.tick?.(st, sdt);
       if (arena && !plazaOn) {
         // 공이 막 튄 순간(아래로 가다 위로) → 반려동물이 반응
         const vy = ball.position.y - ballPrevY;
         const bounce = ball.visible && ballPrevVy < -0.0005 && vy > 0 ? 1 : 0;
         ballPrevVy = vy; ballPrevY = ball.position.y;
-        arena.tick?.(t, dt, ball.visible ? ball.position : null, bounce);
+        arena.tick?.(st, sdt, ball.visible ? ball.position : null, bounce);
       }
       // 탁구공: 스스로 움직임(굴러감·얼굴 방향·반짝이) + 튈 때 효과 + 스매시 꼬리
       if (ballModel) {
@@ -639,13 +702,14 @@ export function createWorld(canvas) {
           if (t - q.at < 0.3 && ball.visible) {
             ballBfx.bounce(ballModel, q.p, q.smash, q.floorY);
             if (q.floorY === TY) table?.userData.bounce?.([q.p[0], TY, q.p[2]], q.smash, fx); // 탁구대도 반응 (고급·전설)
+            if (q.smash && q.floorY === TY) smashLook.bounce(q.p); // 💥 스매시가 꽂히는 순간
           }
         }
         ballBfx.frame(ballModel, ball.visible ? ball.position.toArray() : null, ballSmash && ball.visible, dt);
       }
       // 탁구대 스스로 움직임 (고급·전설). heat = 몰입 정도(랠리가 길어질수록 화려하게)
-      table?.userData.tick?.(t, dt, fx, { ball: ball.visible ? ball.position.toArray() : null, rally: world.tableRally, heat: Math.max(0, focusK) });
-      fx.update(dt);
+      table?.userData.tick?.(st, sdt, fx, { ball: ball.visible ? ball.position.toArray() : null, rally: world.tableRally, heat: Math.max(0, focusK) });
+      fx.update(sdt);
       // 첫 화면: 그림 준비(셰이더 컴파일)를 먼저 끝낸다. 그동안 글자·버튼(HTML)은 먼저 보이고 화면이 멈추지 않는다
       if (!warm) {
         if (!warm0) { warm0 = true; (renderer.compileAsync ? renderer.compileAsync(scene, camera) : Promise.resolve()).catch(() => {}).then(() => (warm = true)); }
@@ -923,8 +987,8 @@ export function makeCharacter(paddleColor) {
   // 머리 위 이름표 (2v2). text가 없으면 숨김, on이면 '다음에 칠 사람'으로 노랗게 강조
   let tag = null;
   // 이름표 (B안: 칭호가 있으면 이름 위에 남색 칭호 알약을 한 줄 더)
-  const setTag = (text, on = false, title = '') => {
-    const key = text ? `${text}/${on}/${title}` : '';
+  const setTag = (text, on = false, title = '', guest = false) => {
+    const key = text ? `${text}/${on}/${title}/${guest}` : '';
     if (group.userData.tag === key) return;
     group.userData.tag = key;
     if (!text) { if (tag) tag.visible = false; return; }
@@ -947,7 +1011,7 @@ export function makeCharacter(paddleColor) {
     // 사람이 많을 때 가볍게 (optimization.md 프레임 드랍 6-①): 가까우면(8m 안) 1초에 5번, 멀면 1초에 2번,
     // 한 번 그리는 화면에서 금빛 이름표는 2개까지만 다시 그림 (여럿이 같은 프레임에 몰리지 않게 — 나머지는 다음 프레임에)
     const gold = !!title && GOLD_TITLE_TEXT.has(title);
-    tag.userData.draw = () => drawTag(tag, text, on, title, gold, performance.now() / 1000);
+    tag.userData.draw = () => drawTag(tag, text, on, title, gold, performance.now() / 1000, guest);
     tag.userData.gold = gold;
     tag.onBeforeRender = gold ? (r, s, cam) => {
       const t = performance.now();

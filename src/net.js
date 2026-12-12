@@ -52,8 +52,9 @@ export function joinRoom(code, me, handlers, { listen = false, rtc = false, chan
     onStatus: (st, text) => h.onStatus(st, text),
   };
   const base = ONLINE ? joinSupabase(name, me, route, listen) : joinLocal(name, me, route, listen);
-  if (rtc && !listen) loadTurn(); // 출입증이 곧 만료되면 새로 (이번 연결에는 지금 있는 것)
-  if (rtc && !listen && RTC_ON) p2p = makeP2P(me.id, (m) => base.send(m), (m) => route.onMsg(m), (on) => h.onDirect?.(on));
+  // N-03: 출입증을 먼저 받고(최대 TURN_WAIT) 나서 연결을 만든다 → 첫 판부터 서울 중계를 쓸 수 있음. 그동안은 서버 길로 그대로 경기.
+  const turnReady = rtc && !listen ? turnWait() : null;
+  if (rtc && !listen && RTC_ON) p2p = makeP2P(me.id, (m) => base.send(m), (m) => route.onMsg(m), (on) => h.onDirect?.(on), turnReady);
   // 86: 발신자 표기는 탁구 경기 방 채널에만 (room.js의 완화 검증용 — from은 위조가 가능하니 완전한 방어는 아니다).
   // 다른 게임 채널(channel 옵션, 예: 대어잡이)은 from을 다른 뜻('몇 막부터')으로 써서 건드리면 안 된다 (12/10 대어잡이 출항 고장).
   // from: 0 같은 값도 그대로 두게 '있는지'로 본다.
@@ -78,23 +79,33 @@ const RTC_ON = typeof RTCPeerConnection !== 'undefined' && new URLSearchParams(l
 const STUN = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
 // 서울 중계 서버(Cloudflare TURN) 출입증: 기기끼리 막힌 교실 와이파이에서도 가까운 중계로 이어짐 (11/25 측정 162 → 34ms).
 // /api/turn(Vercel 서버 함수, api/turn.js)이 20분짜리를 만들어 준다. 경기에 들어갈 때만 받아 둠 (86: 페이지 로드 시 미리 발급하지 않음). 없으면(로컬·설정 전) 직접 연결만.
-let turn = null, turnUntil = 0, turnLoading = null;
+let turn = null, turnUntil = 0, turnTtl = 0, turnLoading = null;
 const TURN_ON = ONLINE && RTC_ON && new URLSearchParams(location.search).get('turn') !== '0';
+const TURN_WAIT = 2500; // 출입증을 이만큼까지만 기다렸다가 연결을 만든다 (늦으면 중계 없이 먼저, 다시 걸 때는 받은 것을 씀)
+// N-03: 남은 시간이 기한의 절반보다 적으면 새로 받는다 (20분짜리 → 받은 지 10분 안에 들어간 경기는 그대로 다시 씀).
+//   예전엔 '30분 남으면 새로'라서 20분짜리로 줄인 뒤(86) 경기마다 새로 받았다.
 function loadTurn() {
-  if (!TURN_ON || turnLoading || Date.now() < turnUntil - 30 * 60e3) return turnLoading;
+  if (!TURN_ON || turnLoading || Date.now() < turnUntil - turnTtl / 2) return turnLoading;
   turnLoading = fetch('/api/turn', { cache: 'no-store' })
     .then((r) => (r.ok ? r.json() : null))
-    .then((d) => { if (Array.isArray(d?.iceServers) && d.iceServers.length) { turn = d.iceServers; turnUntil = Date.now() + (d.ttl || 3600) * 1000; } })
+    .then((d) => { if (Array.isArray(d?.iceServers) && d.iceServers.length) { turn = d.iceServers; turnTtl = (d.ttl || 1200) * 1000; turnUntil = Date.now() + turnTtl; } })
     .catch(() => {}) // 못 받으면 중계 없이
     .finally(() => { turnLoading = null; });
   return turnLoading;
 }
-// 86: 페이지 로드 시 미리 발급하지 않는다. joinRoom(rtc)에서만 loadTurn()을 부른다.
+// 출입증 준비를 기다리는 약속 (이미 있으면 바로, 받는 중이면 TURN_WAIT까지만)
+function turnWait() {
+  const p = loadTurn();
+  if (!p) return Promise.resolve();
+  return Promise.race([p, new Promise((ok) => setTimeout(ok, TURN_WAIT))]);
+}
+// 86: 페이지 로드 시 미리 발급하지 않는다. joinRoom(rtc)에서만 받는다.
 const iceServers = () => (turn && Date.now() < turnUntil ? [...STUN, ...turn] : STUN);
 export const hasTurn = () => !!(turn && Date.now() < turnUntil);
 // myId: 내 id. sig(m): 서버 길로 보내기. deliver(m): 직접 길로 받은 소식. onDirect({ n, of })
 // 상대마다 연결 하나 (1대1이면 하나, 2대2 네 명이면 각자 셋 → 모두 6개). id가 작은 쪽이 먼저 연결을 건다(offer).
-function makeP2P(myId, sig, deliver, onDirect) {
+// ready: 출입증 준비 약속 — 그 전에는 연결(RTCPeerConnection)을 만들지 않고 명단·연결 소식을 순서대로 모아 둔다.
+function makeP2P(myId, sig, deliver, onDirect, ready = null) {
   const peers = new Map(); // 상대 id → { pc, dc, q(받은 순서대로 처리) }
   const tries = new Map(); // 상대 id → 연결 건 횟수 (실패하면 3초 뒤 다시, 3번까지)
   let listed = new Set(); // 지난 명단 (명단에 있다가 빠진 사람만 끊는다 — 명단보다 연결 요청이 먼저 올 수 있어서)
@@ -187,10 +198,14 @@ function makeP2P(myId, sig, deliver, onDirect) {
       call(id).catch(() => {});
     }, WATCH);
   }
-  return {
+  // 출입증을 기다리는 동안 미뤄 둔 일 (명단·연결 소식, 온 순서대로). 준비되면(또는 TURN_WAIT가 지나면) 한꺼번에 처리
+  let held = ready ? [] : null;
+  if (ready) ready.then(() => { const q = held; held = null; if (!closed) for (const f of q) f(); });
+  const api = {
     // 명단이 바뀌면: 새 선수에게 연결 걸기(내 id가 작을 때), 나간 선수 연결 끊기
     members(list) {
       if (closed) return;
+      if (held) { held.push(() => api.members(list)); return; }
       const ids = new Set(list.map((m) => m.id).filter((id) => id && id !== myId));
       for (const id of [...peers.keys()]) if (listed.has(id) && !ids.has(id)) drop(id);
       listed = ids;
@@ -199,6 +214,7 @@ function makeP2P(myId, sig, deliver, onDirect) {
     },
     signal(m) {
       if (closed || !m.from) return;
+      if (held) { held.push(() => api.signal(m)); return; }
       const d = dg(m.from);
       if (m.t === 'ice') { const k = typ(m.c); d.got[k] = (d.got[k] || 0) + 1; const ip = srflxIp(m.c); if (ip) (d.theirIp ||= new Set()).add(ip); }
       if (m.t === 'offer' && peers.has(m.from) && peers.get(m.from).pc.remoteDescription) drop(m.from); // 상대가 다시 걸어옴
@@ -256,8 +272,9 @@ function makeP2P(myId, sig, deliver, onDirect) {
       return true;
     },
     open: anyOpen,
-    close() { closed = true; for (const id of [...peers.keys()]) drop(id); },
+    close() { closed = true; held = null; for (const id of [...peers.keys()]) drop(id); },
   };
+  return api;
 }
 
 function joinSupabase(name, me, h, listen) {
@@ -434,7 +451,8 @@ function lobbyLocal(chName, onList, onMsg = null) {
     hb();
     const now = performance.now();
     let changed = false;
-    for (const [k, o] of others) if (now - o.t > 8000) { others.delete(k); changed = true; }
+    // 상대 탭이 잠깐 멈춰도(그래픽 카드 없는 점검 PC는 낚시 화면 준비 등으로 10초+) 신호가 늦을 뿐 → joinLocal처럼 15초 넘게 없을 때만 나간 걸로
+    for (const [k, o] of others) if (now - o.t > 15000) { others.delete(k); changed = true; }
     if (changed) emit();
   }, 1000);
   const bye = () => { if (mine) post({ k: 'bye', key }); };
@@ -444,7 +462,7 @@ function lobbyLocal(chName, onList, onMsg = null) {
   return {
     track(info) { mine = info; hb(); emit(); },
     untrack() { if (!mine) return; bye(); mine = null; emit(); },
-    send(p) { post({ k: 'm', p }); },
+    send(p) { hb(); post({ k: 'm', p }); }, // 메시지 바로 앞에 '나 여기 있어요' → 멈췄다 깬 탭의 메시지도 받는 쪽 명단에 있는 상태로 도착 (실제 서버 명단은 몇 초 멈춤으로 안 빠짐)
     leave() { bye(); mine = null; closed = true; clearInterval(timer); bc.close(); window.removeEventListener('beforeunload', bye); },
   };
 }

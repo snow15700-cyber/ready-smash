@@ -1,4 +1,5 @@
 -- 준비하시고, 스매시! — 1단계: PIN 계정
+-- ⚠️ 현행 아님(P-06): pingpong_signup·pingpong_change_pin → 86번 / pingpong__session_player·pingpong_login → 95번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor → 이 파일 내용을 통째로 붙여 넣고 Run.
 -- 여러 번 실행해도 괜찮다(이미 있는 표는 그대로 두고, 함수만 새로 고친다).
 --

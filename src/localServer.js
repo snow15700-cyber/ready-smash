@@ -1,8 +1,9 @@
 // 로컬 가짜 서버: 서버 설정(VITE_SUPABASE_URL)이 없을 때(로컬 테스트·npm run check) src/account.js의 call()이 대신 부른다.
 // 브라우저 localStorage('smash-local-db')에 저장. ⚠️ 서버 SQL(supabase/NN_*.sql) 규칙을 바꾸면 여기도 같은 규칙으로.
 import { store, validPin, AI_HITS_PER_COIN, AI_DAY_MAX, AI_DAY_MAX_BOOST } from './account.js';
-import { BOSS_SETS, ITEMS, ITEM, GRADES, GACHA_PRICE, poolPity, poolOpen, forSale, EMOTE_SLOTS } from './items.js';
+import { BOSS_SETS, ITEMS, ITEM, GRADES, GACHA_PRICE, poolPity, EMOTE_SLOTS } from './items.js';
 import { SEASON_XMAS } from './xmas/flag.js';
+import { XMAS_GIFTS, xmasDupCoins } from './xmas/rewards.js'; // 100 🎄 선물 + 이미 가졌으면 코인
 import { ACH, REWARD, GAG_PADDLES } from './achievements.js';
 // 업적과 같이 주는 아이템 (supabase/70 pingpong_ach_items와 같게): 🐋 대어잡이 막 클리어 = 사장님 옷 몸 + 머리
 const ACH_ITEMS = Object.fromEntries(BOSS_SETS.map((b) => [b.ach, ['body_' + b.outfit, 'head_' + b.hat]]));
@@ -16,6 +17,7 @@ import * as CR from './games/cats/rules.js';
 import { FOOD_FX, FOOD_LABEL, LUCKY_CAN, PLAZA_USE, foodPct } from './games/props/rules.js';
 import * as CM from './games/commute/rules.js';
 import { GOAL_WEEKS, goalRunOk } from './teamGoal.js';
+import { isBadNick } from './nickRules.js'; // 86: 닉네임 금칙어 (서버 pingpong__bad_nick과 같게)
 
 // 49 🚚 광장 음식 효과: at 시각에 남아 있으면 kind의 %
 const foodAt = (p, kind, at, won = false) => (p?.food && (p.foodUntil || 0) > at ? foodPct(p.food, kind, won) : 0);
@@ -49,10 +51,6 @@ const bagN = (p) => MK.bagCount(bagList(p));
 const fishUsed = (p) => (p.fishDay === koreaDay(nowMs()) ? p.fishDayCoins || 0 : 0);
 const addFishDay = (p, c) => { const u = fishUsed(p), d = koreaDay(nowMs()); if (p.fishDay !== d) p.fishDayN = 0; p.fishDay = d; p.fishDayCoins = u + c; }; // 64: 날짜가 바뀌면 오늘 잡은 수도 0
 const FISH_ACH = ['fish10', 'fish_all', 'junk_all', 'fish_bread', 'fish_big', 'fish_legend', 'fish_perf10'];
-// 86: 닉네임 금칙어 (54번 목록, 서버 pingpong__bad_nick과 같게)
-const BAD_NICKS = ['시발', '씨발', 'ㅅㅂ', '병신', 'ㅂㅅ', '좆', '존나', '개새', '새끼', '미친놈', '미친년', '지랄', '닥쳐', '꺼져',
-  '섹스', '보지', '자지', 'fuck', 'shit', 'bitch', 'sex', 'admin', '운영자', '관리자'];
-const isBadNick = (n) => { const flat = String(n || '').toLowerCase().replace(/[\s_.\-0-9]/g, ''); return BAD_NICKS.some((w) => flat.includes(w)); };
 // 44 🛒: 회차마다 팔린 수 기록 db.fishSold[회차][물고기][사람] = 마리 (팔기 + 꽉 찬 가방)
 function addSold(db, p, id, n) {
   const per = MK.periodKey(MK.period(nowMs()));
@@ -324,6 +322,44 @@ function localGoal(fn, a, p, db, now, pj) {
 }
 
 const LOCAL_DB = 'smash-local-db';
+// 90 🎄 소원 문장 금칙어 (supabase/90 pingpong__bad_text와 같게, 닉네임 목록보다 좁음) · 크리스마스 끝나는 날(db.xmasEnd = 'YYYY-MM-DD', 없으면 안 끝남)
+const BAD_TEXT = ['시발', '씨발', 'ㅅㅂ', 'ㅆㅂ', '병신', 'ㅂㅅ', '좆', '존나', '개새끼', '미친놈', '미친년', '지랄', '섹스', 'fuck', 'shit', 'bitch'];
+const isBadText = (t) => { const flat = String(t || '').toLowerCase().replace(/[\s_.,!?~\-0-9]/g, ''); return BAD_TEXT.some((w) => flat.includes(w)); };
+const xmasEnded = (db, now) => /^\d{4}-\d{2}-\d{2}$/.test(db.xmasEnd || '') && koreaDay(now) > db.xmasEnd;
+
+// 89 🔑 복구 코드 (supabase/89_recover_code.sql과 같은 규칙). 틀린 횟수·잠금은 로그인과 같은 칸(fail·lockCount·lockedUntil)
+const RECOVER_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const recoverNew = () => Array.from({ length: 8 }, () => RECOVER_ABC[Math.floor(Math.random() * 31)]).join('');
+const recoverShow = (c) => c.slice(0, 4) + '-' + c.slice(4);
+function recoverFail(p, now, wrong) {
+  p.fail = (p.fail || 0) + 1;
+  if (p.fail < 5) return { status: wrong, left: 5 - p.fail };
+  const lockMin = (p.lockCount || 0) === 0 ? 5 : (p.lockCount || 0) === 1 ? 30 : 60;
+  p.fail = 0; p.lockCount = (p.lockCount || 0) + 1; p.lockedUntil = now + lockMin * 60000;
+  return { status: 'locked', wait: lockMin * 60 };
+}
+// 95 ⛔ 정지 (supabase/95와 같은 규칙): p.bannedUntil = 시각(ms) | BAN_FOREVER(무기한, JSON에 남게 큰 숫자). PIN·코드가 맞을 때만 banned를 알려 줌
+const BAN_FOREVER = 8.64e15;
+const isBanned = (p, now) => (p?.bannedUntil || 0) > now;
+const bannedOut = (p) => ({ status: 'banned', forever: p.bannedUntil >= BAN_FOREVER, until: p.bannedUntil >= BAN_FOREVER ? null : new Date(p.bannedUntil).toISOString() });
+function localRecover(fn, a, p, now) {
+  if (fn === 'pingpong_recover_info') return p ? { status: 'ok', has: !!p.recover, made_at: p.recoverAt || null } : { status: 'no_session' };
+  if (!p) return { status: fn === 'pingpong_recover' ? 'no_user' : 'no_session' };
+  if (p.lockedUntil > now) return { status: 'locked', wait: Math.ceil((p.lockedUntil - now) / 1000) };
+  if (fn === 'pingpong_recover_code') {
+    if (a.p_pin !== p.pin) return recoverFail(p, now, 'wrong_pin');
+    p.recover = recoverNew(); p.recoverAt = new Date(now).toISOString(); p.fail = 0;
+    return { status: 'ok', code: recoverShow(p.recover) };
+  }
+  if (!p.recover) return { status: 'no_code' };
+  if (!validPin(a.p_new_pin || '')) return { status: 'bad_pin' };
+  if (String(a.p_code || '').replace(/[\s-]/g, '').toUpperCase() !== p.recover) return recoverFail(p, now, 'wrong_code');
+  if (isBanned(p, now)) { p.fail = 0; return bannedOut(p); } // 95: 정지 중엔 아무것도 안 바꿈
+  p.pin = a.p_new_pin; p.fail = 0; p.lockCount = 0; p.lockedUntil = 0;
+  p.recover = recoverNew(); p.recoverAt = new Date(now).toISOString();
+  return { status: 'ok', code: recoverShow(p.recover) };
+}
+
 export function localServer(fn, a) {
   let db;
   try { db = JSON.parse(store.get(LOCAL_DB)) || {}; } catch { db = {}; }
@@ -334,11 +370,15 @@ export function localServer(fn, a) {
   const newToken = (k) => { const t = Math.random().toString(36).slice(2) + Date.now().toString(36); db.sessions[t] = k; return t; };
   const now = Date.now();
   db.h2h ||= {};
-  const me = () => db.players[db.sessions[a.p_token]];
+  const me = () => { const p = db.players[db.sessions[a.p_token]]; return isBanned(p, now) ? undefined : p; }; // 95: 정지된 사람 토큰 = no_session
   const pj = (p) => ({ id: p.id, nick: p.nick, wins_1v1: p.w1 || 0, losses_1v1: p.l1 || 0, wins_2v2: p.w2 || 0, losses_2v2: p.l2 || 0, best_rally: p.best || 0, coins: p.coins || 0, win_streak: p.streak || 0, pieces: p.pieces || 0, equip: p.equip || {}, title: p.title || null, nemesis: p.achN?.nemesis || null,
     food: (p.foodUntil || 0) > now ? p.food : null, food_left: (p.foodUntil || 0) > now ? Math.ceil((p.foodUntil - now) / 1000) : 0 }); // 49
-  const shopOut = (p, extra = {}) => ({ status: 'ok', player: pj(p), owned: p.owned || [], pity: { char: p.pityChar || 0, arena: p.pityArena || 0, xmas: p.pityXmas || 0 }, free: p.free ?? 50, ...extra }); // free: 무료 뽑기 50회(25)
-  const onSale = (pool, grade) => ITEMS.filter((i) => i.pool === pool && forSale(i) && (!grade || i.grade === grade));
+  const shopOut = (p, extra = {}) => ({ status: 'ok', player: pj(p), owned: p.owned || [], pity: { char: p.pityChar || 0, arena: p.pityArena || 0, xmas: p.pityXmas || 0 }, free: p.free ?? 50, off: db.saleOff.filter((id) => ITEM[id]?.pool !== 'xmas'), ...extra }); // free: 무료 뽑기 50회(25) · off: 판매 중지(98)
+  // 98 🏷️ 관리자 하나씩 판매 중지: db.saleOff = 꺼 둔 아이템 id (로컬엔 관리자 화면이 없어 시험용 local_test_sale로만 바꿈)
+  db.saleOff ||= [];
+  const localSale = (i) => i.grade !== 'default' && i.sale !== false && !db.saleOff.includes(i.id);
+  const onSale = (pool, grade) => ITEMS.filter((i) => i.pool === pool && localSale(i) && (!grade || i.grade === grade));
+  const localPoolOpen = (pool) => ITEMS.some((i) => i.pool === pool && i.grade === 'common' && localSale(i));
   const h2h = (p, opp) => { const h = db.h2h[p.id + '>' + opp] || [0, 0]; return { wins: h[0], losses: h[1] }; };
   if (fn === 'pingpong_goal_status' || fn === 'pingpong_goal_claim') { // 59 🤝 다 같이 목표
     const out = localGoal(fn, a, a.p_token ? me() : null, db, now, pj);
@@ -440,7 +480,16 @@ export function localServer(fn, a) {
         p.fail = 0; p.lockCount = (p.lockCount || 0) + 1; p.lockedUntil = now + lockMin * 60000;
         out = { status: 'locked', wait: lockMin * 60 };
       } else out = { status: 'wrong_pin', left: 5 - p.fail };
-    } else { p.fail = 0; p.lockCount = 0; p.lockedUntil = 0; out = { status: 'ok', token: newToken(key(a.p_nick)), player: pj(p) }; }
+    } else if (isBanned(p, now)) { p.fail = 0; p.lockCount = 0; p.lockedUntil = 0; out = bannedOut(p); } // 95
+    else { p.fail = 0; p.lockCount = 0; p.lockedUntil = 0; out = { status: 'ok', token: newToken(key(a.p_nick)), player: pj(p) }; }
+  } else if (fn === 'local_test_ban') { // 시험용 ⛔ 정지 (진짜 서버는 관리자 pingpong_admin_ban). p_days 1·7·0(무기한)·-1(풀기)
+    const p = db.players[key(a.p_nick)], d = a.p_days | 0;
+    if (!p) out = { status: 'not_found' };
+    else {
+      p.bannedUntil = d < 0 ? 0 : d === 0 ? BAN_FOREVER : now + d * 86400e3;
+      if (d >= 0) for (const t of Object.keys(db.sessions)) if (db.sessions[t] === key(a.p_nick)) delete db.sessions[t]; // 들어와 있던 기기 로그아웃
+      out = d < 0 ? { status: 'ok' } : { ...bannedOut(p), status: 'ok' };
+    }
   } else if (fn === 'pingpong_signup') {
     const n = String(a.p_nick || '').trim();
     if (n.length < 1 || n.length > 10) out = { status: 'bad_nick' };
@@ -448,6 +497,16 @@ export function localServer(fn, a) {
     else if (!validPin(a.p_pin || '')) out = { status: 'bad_pin' };
     else if (db.players[key(n)]) out = { status: 'taken' };
     else { const p = db.players[key(n)] = { id: 'local-' + key(n), nick: n, pin: a.p_pin }; out = { status: 'ok', token: newToken(key(n)), player: pj(p) }; }
+  } else if (fn === 'pingpong_recover_code' || fn === 'pingpong_recover_info' || fn === 'pingpong_recover') { // 89 🔑 복구 코드 (N-04, 서버와 같은 규칙 · 로컬은 평문 저장)
+    out = localRecover(fn, a, fn === 'pingpong_recover' ? db.players[key(a.p_nick)] : me(), now);
+    if (out.status === 'ok' && fn === 'pingpong_recover') {
+      const p = db.players[key(a.p_nick)];
+      for (const t of Object.keys(db.sessions)) if (db.sessions[t] === key(a.p_nick)) delete db.sessions[t];
+      out = { ...out, token: newToken(key(a.p_nick)), player: pj(p) };
+    }
+  } else if (fn === 'pingpong_guest_nick') { // 87 👤 손님 닉네임 검사 (N-01)
+    const n = String(a.p_nick || '').trim();
+    out = { status: n.length < 1 || n.length > 10 || isBadNick(n) ? 'bad_nick' : db.players[key(n)] ? 'taken' : 'ok' };
   } else if (fn === 'pingpong_me') {
     out = me() ? { status: 'ok', player: pj(me()) } : { status: 'no_session' };
   } else if (fn === 'pingpong_chat_me') { // 69 💬 채팅 숫자 문구: 오늘 승패·오늘 잡은 수·가장 긴 물고기·09시 무한 최고
@@ -598,8 +657,9 @@ export function localServer(fn, a) {
         if (nPerf) items.push({ label: `퍼펙트 3연속 ×${nPerf}`, coins: 5 * nPerf });
         if (nRally) items.push({ label: `랠리 10회 이상 ×${nRally}`, coins: 5 * nRally });
         if (rec && a.p_won && p.streak % 3 === 0) items.push({ label: `${p.streak}연승`, coins: 15 });
-      } else if (join && !coinsOnly) items.push({ label: '같은 상대 오늘 6판째부터는 참여 코인만', coins: 0 });
-      else items.push({ label: hasOpp ? '같은 상대와는 하루 10판까지만 코인' : '손님 상대는 하루 5판까지만 코인', coins: 0 });
+      } else if (join) {
+        if (!coinsOnly) items.push({ label: '같은 상대 오늘 6판째부터는 참여 코인만', coins: 0 }); // 88: 타임아웃·분쟁 판은 아래 '⏰'·'⚠️' 줄만
+      } else items.push({ label: hasOpp ? '같은 상대와는 하루 10판까지만 코인' : '손님 상대는 하루 5판까지만 코인', coins: 0 });
       if (disputed) items.push({ label: '⚠️ 서로 이겼다고 해서 승패 없이 끝났어요', coins: 0 });
       else if (timeoutSettle) items.push({ label: '⏰ 상대가 결과를 보내지 않아 참여 코인만 받았어요', coins: 0 });
       else if (kim) items.push({ label: '🤖 김제빵 낀 판은 전적·랭킹에 안 들어가요', coins: 0 });
@@ -960,6 +1020,9 @@ export function localServer(fn, a) {
     const p = me();
     if (p) p.coins = (p.coins || 0) + (a.p_n | 0);
     out = p ? shopOut(p) : { status: 'no_session' };
+  } else if (fn === 'local_test_sale') { // 시험용: 아이템 하나 판매 켜기/끄기 (진짜 서버는 관리자 화면 🏷️ 아이템 탭, 98)
+    db.saleOff = a.p_on ? db.saleOff.filter((x) => x !== a.p_item) : [...new Set([...db.saleOff, a.p_item])];
+    out = { status: 'ok', off: db.saleOff };
   } else if (fn === 'local_test_emotes') { // 시험용: 감정표현 모두 (진짜 서버는 운영자 SQL, 67 맨 아래)
     const p = me();
     if (p) { p.owned ||= []; for (const it of ITEMS) if (it.cat === 'emote' && !p.owned.includes(it.id)) p.owned.push(it.id); }
@@ -979,11 +1042,12 @@ export function localServer(fn, a) {
     out = p ? shopOut(p) : { status: 'no_session' };
   } else if (fn === 'pingpong_gacha') {
     const p = me();
+    if (p && db.shopClosed) { out = { status: 'shop_closed' }; save(); return out; } // 96 🚨 상점 닫기
     const cost = GACHA_PRICE[a.p_count];
     if (!p) out = { status: 'no_session' };
     else if (!cost || !['char', 'arena', 'xmas'].includes(a.p_pool)) out = { status: 'bad' };
     else if (!onSale(a.p_pool).length) out = { status: 'empty' };
-    else if (!poolOpen(a.p_pool)) out = { status: 'closed' }; // 일반 아이템이 들어오기 전엔 잠시 닫힘 (16_gacha_open.sql)
+    else if (!localPoolOpen(a.p_pool)) out = { status: 'closed' }; // 일반 아이템이 들어오기 전엔 잠시 닫힘 (16_gacha_open.sql)
     else if ((p.free ?? 50) < a.p_count && (p.coins || 0) < cost) out = { status: 'no_coins' };
     else {
       // 무료 뽑기(25): 남은 무료 횟수가 뽑을 횟수만큼 있으면 코인 대신
@@ -996,7 +1060,7 @@ export function localServer(fn, a) {
       const results = [];
       for (let i = 0; i < a.p_count; i++) {
         const r = Math.random();
-        let g = pity >= pityMax ? 'legend' : r < GRADES.legend.rate ? 'legend' : r < GRADES.legend.rate + GRADES.rare.rate ? 'rare' : 'common';
+        let g = pity + 1 >= pityMax ? 'legend' : r < GRADES.legend.rate ? 'legend' : r < GRADES.legend.rate + GRADES.rare.rate ? 'rare' : 'common';
         if (!onSale(a.p_pool, g).length) g = ['common', 'rare', 'legend'].find((x) => onSale(a.p_pool, x).length);
         const list = onSale(a.p_pool, g);
         const it = list[Math.floor(Math.random() * list.length)].id;
@@ -1015,9 +1079,10 @@ export function localServer(fn, a) {
     }
   } else if (fn === 'pingpong_buy') {
     const p = me();
+    if (p && db.shopClosed) { out = { status: 'shop_closed' }; save(); return out; } // 96 🚨 상점 닫기
     const it = ITEM[a.p_item];
     if (!p) out = { status: 'no_session' };
-    else if (!it || it.grade === 'default' || !['coins', 'pieces'].includes(a.p_pay)) out = { status: 'bad' };
+    else if (!it || !localSale(it) || !['coins', 'pieces'].includes(a.p_pay)) out = { status: 'bad' }; // 서버: on_sale인 것만 (98 판매 중지 포함)
     else if ((p.owned ||= []).includes(it.id)) out = { status: 'owned' };
     else {
       const field = a.p_pay, cost = a.p_pay === 'coins' ? GRADES[it.grade].buy : GRADES[it.grade].pieces;
@@ -1101,7 +1166,9 @@ export function localServer(fn, a) {
     const p = a.p_token ? me() : null;
     const list = (db.xmasWishes ||= []);
     const likes = (db.xmasWishLikes ||= {});
-    const sorted = [...list].sort((x, y) => (y.updated_at || 0) - (x.updated_at || 0)).slice(0, 200);
+    const reps = (db.xmasWishReports ||= {}); // 91 🚩 신고: 소원 id → 신고한 사람 id들
+    const sorted = [...list].filter((w) => !w.hidden && !isBadText(w.text) && (w.anonymous || !isBadNick(w.nickname))) // 90: 욕설 소원 빼기
+      .sort((x, y) => (y.updated_at || 0) - (x.updated_at || 0)).slice(0, 200);
     const fmt = (w) => {
       const lk = likes[w.id] || [];
       return {
@@ -1113,6 +1180,7 @@ export function localServer(fn, a) {
         likes: lk.length,
         liked: !!(p && lk.includes(p.id)),
         is_mine: !!(p && w.player_id === p.id),
+        reported: !!(p && (reps[w.id] || []).includes(p.id)), // 91
         updated_at: new Date(w.updated_at || now).toISOString(),
       };
     };
@@ -1123,16 +1191,19 @@ export function localServer(fn, a) {
       text: mineRow.text,
       anonymous: !!mineRow.anonymous,
       likes: (likes[mineRow.id] || []).length,
+      hidden: !!mineRow.hidden, // 91
       updated_at: new Date(mineRow.updated_at || now).toISOString(),
     } : null;
-    out = { status: 'ok', wishes: sorted.map(fmt), mine };
+    out = { status: 'ok', wishes: sorted.map(fmt), mine, ended: xmasEnded(db, now) };
   } else if (fn === 'pingpong_xmas_wish_save') {
     const p = me();
     if (!p) out = { status: 'no_session' };
+    else if (xmasEnded(db, now)) out = { status: 'ended' }; // 90
     else {
       const text = String(a.p_text || '').replace(/[\r\n\t]+/g, ' ').trim();
       if (text.length < 1) out = { status: 'empty' };
       else if (text.length > 60) out = { status: 'too_long' };
+      else if (isBadText(text)) out = { status: 'bad_text' }; // 90
       else {
         const orn = ['ball', 'star', 'cane', 'gift'].includes(a.p_ornament) ? a.p_ornament : 'ball';
         const anon = !!a.p_anonymous;
@@ -1149,11 +1220,24 @@ export function localServer(fn, a) {
         row.ornament = orn;
         row.text = text;
         row.updated_at = now;
+        // 100: 첫 소원 선물(기본 눈 오는 밤, db.xmasWishReward로 바꿔 시험) · 이미 가졌으면 대신 코인
+        let reward = null, rOwned = false, rCoins = 0;
+        const rcfg = db.xmasWishReward !== undefined ? db.xmasWishReward : XMAS_GIFTS.wish;
+        if (!row.rewarded && rcfg && ITEM[rcfg]) {
+          p.owned ||= [];
+          rOwned = p.owned.includes(rcfg);
+          if (rOwned) { rCoins = xmasDupCoins(rcfg); p.coins = (p.coins || 0) + rCoins; } else p.owned.push(rcfg);
+          row.rewarded = true;
+          reward = rcfg;
+        }
         const lk = likes[row.id] || [];
         out = {
           status: 'ok',
           is_new: isNew,
-          reward: null, // 6단계에서 보상 아이템 확정 시 연결
+          reward,
+          reward_owned: rOwned,
+          reward_coins: rCoins,
+          player: pj(p),
           wish: {
             id: row.id,
             nick: row.anonymous ? '익명의 산타' : row.nickname,
@@ -1168,9 +1252,35 @@ export function localServer(fn, a) {
         };
       }
     }
+  } else if (fn === 'pingpong_xmas_wish_report') { // 91 🚩 소원 신고 (supabase/91과 같은 규칙, 기준 db.xmasHideReports || 3)
+    const p = me(), row = (db.xmasWishes ||= []).find((w) => w.id === a.p_wish_id);
+    const reps = ((db.xmasWishReports ||= {})[a.p_wish_id] ||= []);
+    if (!p) out = { status: 'no_session' };
+    else if (!row) out = { status: 'not_found' };
+    else if (row.player_id === p.id) out = { status: 'own' };
+    else if (reps.includes(p.id)) out = { status: 'already', hidden: !!row.hidden };
+    else {
+      reps.push(p.id);
+      row.reports = reps.length;
+      if (reps.length >= Math.max(db.xmasHideReports || 3, 1)) row.hidden = true;
+      out = { status: 'ok', wish_id: row.id, hidden: !!row.hidden };
+    }
+  } else if (fn === 'pingpong_notice') { // 96 📢 공지 + 상점 닫기 (로컬은 db.notice·db.shopClosed, 기본 없음)
+    const n = db.notice && db.notice.text && (!db.notice.until || db.notice.until > now) ? db.notice : null;
+    out = { status: 'ok', notice: n, shop_closed: !!db.shopClosed };
+  } else if (fn === 'pingpong_report') { // 95 🚩 광장 신고 (supabase/95와 같은 규칙: 로그인만, 같은 사람 하루 1번, 하루 10명, 사유 4종, 100자)
+    const p = me(), tn = String(a.p_target_nick || '').trim(), day = koreaDay(now);
+    const reps = (db.reports ||= []).filter((r) => r.from === p?.id && r.day === day);
+    if (!p) out = { status: 'no_session' };
+    else if (!tn || tn.length > 20 || !['swear', 'spam', 'fake', 'etc'].includes(a.p_kind) || String(a.p_text || '').length > 100) out = { status: 'bad' };
+    else if (key(tn) === key(p.nick)) out = { status: 'own' };
+    else if (reps.some((r) => r.target === key(tn))) out = { status: 'already' };
+    else if (reps.length >= 10) out = { status: 'too_many' };
+    else { db.reports.push({ from: p.id, target: key(tn), nick: tn, kind: a.p_kind, text: String(a.p_text || '').trim(), day, at: now }); out = { status: 'ok' }; }
   } else if (fn === 'pingpong_xmas_wish_like') {
     const p = me();
     if (!p) out = { status: 'no_session' };
+    else if (xmasEnded(db, now)) out = { status: 'ended' }; // 90
     else {
       const list = (db.xmasWishes ||= []);
       const row = list.find((w) => w.id === a.p_wish_id);
@@ -1187,21 +1297,22 @@ export function localServer(fn, a) {
     }
   } else if (fn === 'pingpong_xmas_gift_status' || fn === 'pingpong_xmas_gift_open' || fn === 'local_xmas_skip_day') {
     // 🎄 6단계 매일 선물 상자 (supabase/84_xmas_advent.sql와 같은 규칙). 로컬은 advent_on 늘 켬.
-    // 하루 1번 · N번째 = N×100코인 · 10번까지 · 5·10번째 특별 보상은 db.xmasAdventReward[5|10] (기본 없음, 'sleigh' = 눈썰매)
+    // 하루 1번 · N번째 = N×100코인 · 10번까지 · 5·10번째 특별 보상은 db.xmasAdventReward[5|10] (기본 = XMAS_GIFTS(100), 'sleigh' = 눈썰매) · 이미 가졌으면 대신 코인
     const ad = (db.xmasAdvent ||= { shift: 0, rows: {} });
     const today = koreaDay(nowMs() + (ad.shift || 0) * 86400e3);
     const p = a.p_token ? me() : null;
     const rows = p ? (ad.rows[p.id] ||= []) : [];
     if (fn === 'local_xmas_skip_day') { ad.shift = (ad.shift || 0) + 1; out = { status: 'ok', today: koreaDay(nowMs() + ad.shift * 86400e3) }; }
     else if (fn === 'pingpong_xmas_gift_status') {
-      out = { status: 'ok', on: true, count: rows.length, opened_today: rows.some((r) => r.day === today), days: rows, max: 10, today };
+      out = { status: 'ok', on: !xmasEnded(db, now), ended: xmasEnded(db, now), count: rows.length, opened_today: rows.some((r) => r.day === today), days: rows, max: 10, today };
     } else if (!p) out = { status: 'no_session' };
+    else if (xmasEnded(db, now)) out = { status: 'ended' }; // 90
     else if (rows.some((r) => r.day === today)) out = { status: 'already' };
     else if (rows.length >= 10) out = { status: 'done' };
     else {
       const n = rows.length + 1, coins = n * 100;
       let special = null, owned = false;
-      const cfg = (n === 5 || n === 10) ? (db.xmasAdventReward || {})[n] : null;
+      const cfg = (n === 5 || n === 10) ? (db.xmasAdventReward || XMAS_GIFTS)[n] : null;
       if (cfg === 'sleigh') {
         special = 'sleigh';
         const sv = (p.cm ||= { cars: ['roadster'], pets: ['corgi'], pet: 'corgi', names: {}, time: {}, st: { jumps: 0, slows: 0, quotes: 0, ee: 0, mclear: false }, pulls: 0 });
@@ -1213,13 +1324,21 @@ export function localServer(fn, a) {
         owned = p.owned.includes(cfg);
         if (!owned) p.owned.push(cfg);
       }
+      const bonus = owned ? xmasDupCoins(special) : 0; // 100
       rows.push({ n, day: today, coins, special });
-      p.coins = (p.coins || 0) + coins;
-      out = { status: 'ok', n, coins, special, already_owned: owned, player: pj(p) };
+      p.coins = (p.coins || 0) + coins + bonus;
+      out = { status: 'ok', n, coins, special, already_owned: owned, bonus, player: pj(p) };
     }
   } else if (fn === 'pingpong_logout') {
     delete db.sessions[a.p_token];
     out = { status: 'ok' };
+  } else if (fn === 'pingpong_logout_all') { // 86: 이 사람의 모든 기기 로그인 지우기
+    const mine = db.sessions[a.p_token];
+    if (!mine || !db.players[mine]) out = { status: 'no_session' };
+    else {
+      for (const t of Object.keys(db.sessions)) if (db.sessions[t] === mine) delete db.sessions[t];
+      out = { status: 'ok' };
+    }
   }
   save();
   return out || { status: 'error' };

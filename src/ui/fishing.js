@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { account, fishBagLoad, fishDex, fishDexImport, myEquip, srvNow, syncServerClock } from '../account.js';
 import { PLAZA } from '../arena-plaza.js';
 import { applyLook } from '../items.js';
-import { activeBubbles, CATCH, dryCorner, GENRE_LABEL, LEGEND_PADDLES, standGenre, castHeading } from '../games/fishing/rules.js';
+import { activeBubbles, ALL_LEGEND_PADDLES, CATCH, dryCorner, GENRE_LABEL, standGenre, castHeading } from '../games/fishing/rules.js';
 import { makeBobber, makeBubbleFx, makeLine, makeRod, makeSplashes, seaHeight } from '../games/fishing/world.js';
 import { PIER, STAIRS, stairAt } from '../campusLayout.js';
 import { addon, plazaApi, registerAddon } from './plazaAddons.js';
@@ -49,7 +49,7 @@ paintSoundBtns(); // 🔊 단추 그림 (soundBtn.js)
 const hudCv = $('fish-hud'), hg = hudCv.getContext('2d');
 const css = document.createElement('style');
 css.textContent = `
-#fish-ui.fish-ui { position: fixed; inset: 0; pointer-events: none !important; z-index: 6; background: none; padding: 0; margin: 0; } /* 덮개는 클릭을 그대로 아래(광장)로 */
+#fish-ui.fish-ui { position: fixed; inset: var(--sa-t, 0px) var(--sa-r, 0px) var(--sa-b, 0px) var(--sa-l, 0px); /* 노치 피하기 (HANDOVER E-12) */ pointer-events: none !important; z-index: 6; background: none; padding: 0; margin: 0; } /* 덮개는 클릭을 그대로 아래(광장)로 */
 #fish-ui .fish-hud { pointer-events: none !important; }
 .fish-ui button { pointer-events: auto; font-family: var(--font-ui, 'Pretendard Variable', system-ui, sans-serif); cursor: pointer; border: 0; }
 .fish-start { position: absolute; left: 50%; bottom: 122px; transform: translateX(-50%); height: 54px; padding: 0 28px; border-radius: 999px; font-weight: 800; font-size: 19px; color: #fff; background: linear-gradient(180deg, #2ea3e6, #1b6fb8); box-shadow: 0 8px 22px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.3); animation: fishPop .9s ease-in-out infinite alternate; }
@@ -325,7 +325,7 @@ function othersFrame(now, dt) {
 }
 // '잡았다' 메시지: 그 사람 머리 위 말풍선 · 희귀·전설·전설 탁구채면 광장 모두에게 알림
 function catchName(m) {
-  const c = CATCH[m.item], pad = LEGEND_PADDLES.find(([x]) => x === m.item);
+  const c = CATCH[m.item], pad = ALL_LEGEND_PADDLES.find(([x]) => x === m.item);
   if (!c && !pad) return null;
   const cm = Number.isFinite(m.cm) && m.cm > 0 && m.cm < 1000 ? Math.round(m.cm * 10) / 10 : 0;
   if (pad) return { txt: `🏓 전설 탁구채 「${pad[1]}」`, big: true };

@@ -1,4 +1,5 @@
 -- 준비하시고, 스매시! — 76: 💰 코인 늘리기 (docs/dev/accounts.md 3장 · commute/account.md 6장, 사용자 확정 12/6)
+-- ⚠️ 현행 아님(P-06, 이 파일 함수는 모두 뒤 파일이 다시 만듦 — 표·데이터만 여기서): pingpong_commute_finish → 83번 / pingpong_ai_rally → 86번 / pingpong_match_result → 88번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 75 다음에 (49·75가 먼저 실행돼 있어야 함).
 --
 --  · 🏓 1대1·2대2 경기 코인 2.5배: 참여 10 → 25 · 승리 10 → 25 · 퍼펙트 3연속·랠리 10회 한 번마다 5 → 12 · 3·6·9연승 15 → 40

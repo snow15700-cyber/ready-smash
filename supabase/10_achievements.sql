@@ -1,4 +1,5 @@
 -- 준비하시고, 스매시! — 10단계: 업적·칭호 1단계 (01~09 SQL을 먼저 실행해 둔 상태에서 실행)
+-- ⚠️ 현행 아님(P-06): pingpong__ach_check·pingpong_ranking → 12번 / pingpong_achievements → 24번 / pingpong__player_json → 49번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor → 이 파일 내용을 통째로 붙여 넣고 Run. 여러 번 실행해도 괜찮다.
 --
 -- · 업적 하나 = 칭호 하나. 칭호는 하나만 단다(players.title = 업적 id, null이면 안 담).

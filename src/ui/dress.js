@@ -1,8 +1,8 @@
 import { ic } from '../icons.js';
-import { account, buyItem, equipEmotes, equipItem, gacha, loadShop, myEquip, testCoins, testEmotes } from '../account.js';
+import { account, buyItem, equipEmotes, equipItem, gacha, loadShop, myEquip, testCoins, testEmotes, xmasGiftStatus } from '../account.js';
 import { initAudio, playHit, playTable, playUI } from '../audio.js';
 import { ACH } from '../achievements.js';
-import { CATS, EMOTE_SLOTS, GACHA_PRICE, GRADES, ITEM, ITEMS, POOLS, emoteSlots, equipped, forSale, poolOpen, poolPity, swatch } from '../items.js';
+import { CATS, EMOTE_SLOTS, GACHA_PRICE, GRADES, ITEM, ITEMS, POOLS, SALE_OFF, emoteSlots, equipped, forSale, poolOpen, poolPity, swatch } from '../items.js';
 import { SEASON_XMAS } from '../xmas/flag.js';
 import { ONLINE } from '../net.js';
 import { hud } from './hud.js';
@@ -10,6 +10,7 @@ import { closeWindow, show } from './screen.js';
 import { $, esc, setPreview, world } from './state.js';
 import { setOf, setsWith, setBonusText } from '../sets.js';
 import { renderTitles, runAchCheck } from './titles.js';
+import { markStep } from './firstSteps.js';
 
 // 뽑기 연출(src/gachaShow.js + gachaShow.css)은 꾸미기를 열 때 미리 불러 두고, 뽑기를 누를 때 사용
 let gachaMod = null, gachaLoad = null;
@@ -37,12 +38,13 @@ export const SHOP_MSG = {
   no_pieces: '조각이 모자라요',
   empty: '아직 이 뽑기에는 아이템이 없어요',
   closed: '이 뽑기는 잠시 닫혀 있어요',
+  shop_closed: '지금은 상점을 잠시 닫았어요. 코인은 그대로예요', // 🚨 관리자가 상점 닫음 (SQL 96)
   owned: '이미 가지고 있어요',
   not_owned: '가지고 있지 않은 아이템이에요',
   bad: '저장하지 못했어요. 다시 해 보세요',
   no_session: '로그인이 풀렸어요. 다시 로그인해 주세요',
 };
-const CAT_ICON = { paddle: ic('paddle'), head: ic('hat'), face: ic('smile'), acc: ic('glasses'), body: ic('shirt'), trail: ic('trail'), table: ic('table'), bg: ic('image'), ball: ic('ball'), emote: ic('hand') };
+const CAT_ICON = { paddle: ic('paddle'), head: ic('hat'), face: ic('smile'), acc: ic('glasses'), body: ic('shirt'), smash: ic('trail'), table: ic('table'), bg: ic('image'), ball: ic('ball'), emote: ic('hand') };
 
 function needLogin() {
   if (account.loggedIn) return false;
@@ -112,15 +114,14 @@ export function renderDress() {
 }
 
 // 카테고리 칩: 첫 줄 = 캐릭터(탁구채·머리·얼굴·악세사리·몸), 둘째 줄 = 경기장+감정표현+궤적
-// 아이템이 아직 없는 카테고리는 흐리게 잠금 (글자 '곧'은 안 씀)
-const CHIP_ROWS = [['paddle', 'head', 'face', 'acc', 'body'], ['bg', 'ball', 'table', 'emote', 'trail']];
+// 아이템이 아직 없는 카테고리는 숨김 (HANDOVER P-03, 12/10 — 예전: 흐리게 잠금). 크리스마스 악세사리처럼 나중에 생기면 저절로 보임
+const CHIP_ROWS = [['paddle', 'head', 'face', 'acc', 'body'], ['bg', 'ball', 'table', 'emote', 'smash']];
 const visibleInCloset = (it) => it.pool !== 'xmas' || SEASON_XMAS || owns(it.id);
 function renderChips() {
   const has = (cat) => ITEMS.some((i) => i.cat === cat && i.grade !== 'default' && visibleInCloset(i));
-  $('cat-chips').innerHTML = CHIP_ROWS.map((row) => '<div class="chip-row">' + row.map((cat) => {
-    const ready = has(cat);
-    return `<button class="${cat === closetCat ? 'on' : ''}" data-cat="${cat}" ${ready ? '' : 'disabled'}>${CAT_ICON[cat] || ''} ${CATS[cat].name}</button>`;
-  }).join('') + '</div>').join('');
+  $('cat-chips').innerHTML = CHIP_ROWS.map((row) => '<div class="chip-row">' + row.filter((cat) => cat === closetCat || has(cat)).map((cat) =>
+    `<button class="${cat === closetCat ? 'on' : ''}" data-cat="${cat}">${CAT_ICON[cat] || ''} ${CATS[cat].name}</button>`,
+  ).join('') + '</div>').join('');
 }
 
 // 아이템 카드: 가진 것 먼저(없는 건 🔒 흐리게). 없는 건 '크게 보기' 카드에서 사기
@@ -214,7 +215,8 @@ function renderSpot() {
   const snd = (it.sound ? ` · ${ic('volume')} 특별한 소리` : '') // 소리 이름은 보여 주지 않는다 (사용자 결정)
     + (it.hatch ? ` · ${ic('sparkle')} 스매시 득점 시 특별한 효과` : '') // 계란·드래곤 알: 깨지고 병아리·아기 용
     + (it.cat === 'table' && it.grade === 'rare' ? ` · ${ic('sparkle')} 공이 튀면 반응해요` : '')
-    + (it.cat === 'table' && it.grade === 'legend' ? ` · ${ic('sparkle')} 스매시 득점·긴 랠리에 특별한 효과` : '');
+    + (it.cat === 'table' && it.grade === 'legend' ? ` · ${ic('sparkle')} 스매시 득점·긴 랠리에 특별한 효과` : '')
+    + (it.cat === 'smash' ? ` · ${ic('sparkle')} 내가 스매시할 때 모두에게 보여요` : '');
   $('spot-desc').innerHTML = status + snd + setInfo(it);
   let acts = '';
   if (isOn) acts += `<span class="pill">${ic('check')} 장착 중</span>`;
@@ -228,6 +230,7 @@ function renderSpot() {
 function buyButtons(it) {
   if (it.grade === 'default') return '';
   if (it.ach) return `<span class="pill ach">🏆 업적 「${ACH[it.ach]?.name || ''}」 보상</span>`; // 뽑기·구매 X — 업적으로만 (대어잡이 사장님 옷)
+  if (SALE_OFF.has(it.id)) return '<span class="pill">판매 중지</span>'; // 🏷️ 관리자가 판매를 멈춤 (98) — 이미 가진 사람은 그대로
   const p = account.player || {};
   const g = GRADES[it.grade];
   const b = (pay, label, cost, has) => {
@@ -255,6 +258,17 @@ function renderEmoteSpot(it) {
 
 // 뽑기 탭
 const SHOP_TABS = SEASON_XMAS ? ['char', 'arena', 'xmas'] : ['char', 'arena'];
+// 🎄 크리스마스가 끝났는지 (HANDOVER E-04, 사용자 확정 12/10) — 서버 '끝나는 날'(SQL 90 xmas_end)을 선물 상자 상태로 읽음
+//  null = 아직 모름 · true = 끝남(탭은 남기고 '이벤트가 끝났어요' + 뽑기 막음) · false = 진행 중
+let xmasEnded = null, xmasAsking = null;
+function askXmasEnded() {
+  xmasAsking ||= xmasGiftStatus().then((r) => {
+    xmasAsking = null;
+    xmasEnded = !!r?.ended; // 못 물어보면 '진행 중'으로 (뽑을 때 서버가 막으면 그때 다시 물어봄)
+    return xmasEnded;
+  }).catch(() => { xmasAsking = null; return (xmasEnded = false); });
+  return xmasAsking;
+}
 function renderGacha() {
   $('shop-tab-xmas')?.classList.toggle('hidden', !SEASON_XMAS);
   if (!SEASON_XMAS && shopTab === 'xmas') shopTab = 'char';
@@ -265,9 +279,13 @@ function renderGacha() {
   const ready = !!account.shop;
   const headIcon = pool === 'char' ? ic('shirt') : pool === 'arena' ? ic('image') : '🎄';
   const head = `<b>${headIcon} ${POOLS[pool].name}</b><span class="g-cats">${POOLS[pool].desc}</span>`;
-  const open = poolOpen(pool);
+  if (pool === 'xmas' && xmasEnded === null) askXmasEnded().then(() => { if (shopTab === 'xmas') renderGacha(); });
+  const ended = pool === 'xmas' && xmasEnded === true;
+  const open = poolOpen(pool) && !ended;
   const pityMax = poolPity(pool);
-  if (!items.length) {
+  if (ended) {
+    $('gacha-desc').innerHTML = `${head}<p class="soon-box">🎄 크리스마스 이벤트가 끝났어요<br><small>그동안 고마웠어요! 뽑은 아이템은 옷장에 그대로 있어요</small></p>`;
+  } else if (!items.length) {
     $('gacha-desc').innerHTML = `${head}<p class="soon-box">곧 열려요! 아직 아이템을 만드는 중이에요 🛠️</p>`;
   } else if (!open) {
     // 잠시 닫힘 (일반 아이템이 아직 없음). 무엇이 들어 있는지는 보여 주고, 누르면 왼쪽 '크게 보기'에
@@ -318,7 +336,7 @@ async function doGacha(count) {
     lastPull = null;
     // 광장 뽑기 기계: 동전 → 손잡이 → 캡슐이 굴러 나와 연출 화면으로 (plaza.md 19장 ⓒ). 서버 요청·연출 모듈 로딩은 그동안 같이
     req = gacha(pool, count);
-    const canPay = (account.shop?.free ?? 0) > 0 || (account.player?.coins ?? 0) >= (GACHA_PRICE[count] ?? 0); // 코인이 모자라면 연출 없이 바로 안내
+    const canPay = !account.shopClosed && ((account.shop?.free ?? 0) > 0 || (account.player?.coins ?? 0) >= (GACHA_PRICE[count] ?? 0)); // 코인이 모자라거나 상점이 닫혔으면 연출 없이 바로 안내
     if (canPay) await (dressHooks.gachaIntro?.(count) || null);
     let gs;
     try { gs = await gachaP; } catch {
@@ -339,8 +357,15 @@ async function doGacha(count) {
     return;
   }
   const r = await (req || gacha(pool, count));
+  if (r.status === 'ok') markStep('gacha'); // 🧭 처음 할 일
+  account.shopClosed = r.status === 'shop_closed'; // 다음 뽑기는 기계 연출 없이 바로 안내 (다시 열리면 ok가 와서 풀림)
   if (r.status !== 'ok') {
-    gs.gachaError(SHOP_MSG[r.status] || SHOP_MSG.error);
+    let why = SHOP_MSG[r.status] || SHOP_MSG.error;
+    if (r.status === 'closed' && pool === 'xmas') { // 🎄 서버가 막음: 끝났는지 / 아직 안 열렸는지 (E-04)
+      xmasEnded = null;
+      why = (await askXmasEnded()) ? '🎄 크리스마스 이벤트가 끝났어요' : '🎄 크리스마스 뽑기는 아직 열리지 않았어요';
+    }
+    gs.gachaError(why);
     return;
   }
   renderWallet();
@@ -382,6 +407,7 @@ async function doEquip(it) {
   const r = await equipItem(it.cat, it.grade === 'default' ? null : it.id);
   shopBusy = false;
   if (r.status === 'ok') {
+    markStep('closet'); // 🧭 처음 할 일
     playUI('coin');
     const st = setOf(myEquip());
     if (st && setsWith(it.id).includes(st.set)) {
@@ -409,10 +435,14 @@ async function doBuy(id, pay) {
   renderSpot();
   const r = await buyItem(id, pay);
   shopBusy = false;
+  if (r.status === 'shop_closed' || r.status === 'ok') account.shopClosed = r.status === 'shop_closed';
   if (r.status === 'ok') {
     runAchCheck(900);
     playUI(ITEM[id].grade === 'common' ? 'card' : ITEM[id].grade);
     setMsg(`🎉 ${esc(ITEM[id].name)}을(를) 얻었어요! ${ITEM[id].cat === 'emote' ? "'칸에 넣기'를 누르면 광장·승리 포즈에 써요" : "'장착하기'를 누르면 바로 써요"}`, true);
+  } else if (r.status === 'bad') { // 창을 연 사이 관리자가 판매를 멈췄을 수 있음 (98) → 상점 정보 다시 받아 '판매 중지' 표시
+    await loadShop();
+    setMsg(SALE_OFF.has(id) ? '지금은 판매가 중지된 아이템이에요' : SHOP_MSG.bad);
   } else setMsg(SHOP_MSG[r.status] || SHOP_MSG.error);
   renderDress();
 }

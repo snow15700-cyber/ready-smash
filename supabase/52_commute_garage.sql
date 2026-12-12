@@ -1,4 +1,5 @@
 -- 준비하시고, 스매시! — 52: 🚗 09시 차·반려동물을 탁구 계정에 (docs/dev/commute.md 6장 2-2, 사용자 확정 11/29)
+-- ⚠️ 현행 아님(P-06): pingpong_commute_adopt → 53번 / pingpong__cm_json → 54번 / pingpong_commute_me → 77번 / pingpong__cm_pet_price·pingpong_commute_start·pingpong_commute_finish·pingpong_commute_gacha → 83번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 51 다음에 실행 (51을 다시 실행했다면 52도 다시).
 --
 --  · 09시 크레딧은 없앰 → 차 뽑기·반려동물 입양은 탁구 코인으로 (값은 원래의 절반)

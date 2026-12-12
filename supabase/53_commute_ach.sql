@@ -1,4 +1,5 @@
 -- 준비하시고, 스매시! — 53: 🚗 09시 업적·칭호 · 광장 소식 (docs/dev/commute.md 6장 2-3, 사용자 확정 11/29)
+-- ⚠️ 현행 아님(P-06): pingpong__cm_ach·pingpong_commute_finish·pingpong_commute_gacha → 83번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 52 다음에 실행 (52를 다시 실행했다면 53도 다시).
 --
 --  · 업적 8개 (보상 ★20 / ★★50 / ★★★150코인, 11의 pingpong__ach_grant):

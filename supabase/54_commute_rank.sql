@@ -1,4 +1,5 @@
 -- 준비하시고, 스매시! — 54: 🚗 09시 랭킹·명예의 전당을 탁구 서버로 (docs/dev/commute.md 6장 2-4, 사용자 확정 11/29)
+-- ⚠️ 현행 아님(P-06): pingpong_commute_fame_join·pingpong_commute_board → 75번 / pingpong_commute_finish → 83번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 53 다음에 실행 (53을 다시 실행했다면 54도 다시).
 --
 --  · 표 pingpong_commute_top  = 😭 아깝게 놓친 TOP 10 (코스마다 사람당 1줄: 일반 모드에서 60초 전에 끝난 가장 긴 판)

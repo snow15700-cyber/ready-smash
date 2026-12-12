@@ -1,4 +1,5 @@
 -- 준비하시고, 스매시! — 40: 물고기 값 올리기 + 낚시 하루 한도 (docs/dev/fishing.md 19장, 사용자 확정 11/27)
+-- ⚠️ 현행 아님(P-06): pingpong_fish_sell → 49번 / pingpong__fish_price → 85번 / pingpong_fish_finish → 86번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 35 다음에 실행(36~39 뒤에 해도 됨).
 --
 --  · 값: 일반 5(시세 0.6~0.85배, 대박 2배 — 그대로) · 희귀 20 · 전설 40 (전: 3 · 8 · 20). src/games/fishing/rules.js FISH_COINS와 같게

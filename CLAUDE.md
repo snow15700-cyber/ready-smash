@@ -16,6 +16,7 @@
 |---|---|
 | **게임 만들기 대원칙**(기획·디자인 전에 읽기) | `docs/dev/principles.md` |
 | 경기 규칙·조작·판정·찬스볼·동기화·WebRTC/TURN | `docs/dev/gameplay.md` |
+| 💥 스매시 멈췄다 날아가기·스매시 연출 아이템(궤적 대신, 12/12 기획) | `docs/dev/smash.md` |
 | 2v2·혼자 하기(김제빵)·휴대폰·관중석·응원·⚡ 빠른 매치(옛 🔀 랜덤 매칭 대신) | `docs/dev/modes.md` |
 | 계정·전적·랭킹·코인·보안·업적·칭호·쉬는 시간 보너스·🤝 다 같이 목표(주간 이벤트) | `docs/dev/accounts.md` |
 | 상점·꾸미기·탁구채·몸·머리·얼굴·세트·뽑기 연출 | `docs/dev/shop.md` |
@@ -36,13 +37,16 @@
 | **실행할 서버 SQL 목록** | `docs/dev/sql-to-run.md` |
 | 한 번에 테스트할 목록 | `docs/dev/test-checklist.md` |
 
-**지금 상태(12/9)**: `main`은 12/8 묶음 + 연말 1~2단계(숨김 스위치)까지 반영 · **`test`에는 연말 3~6단계(광장 놀거리 · 뽑기 32종 + 낚시 6종/잡동사니 2종 + 고양이 산타 모자 · 09시 루돌프 눈썰매 + 반려동물 루돌프 + 산타 모자 · 🎁 매일 선물 상자)가 올라가 있음**. **12/10 PR #43으로 `main` = `test`**(연말 단계는 `?xmas=1` 숨김 그대로). 서버 SQL은 `01`~`85` 실행 완료 + **`86`은 첫 버전·수리 SQL만 실행(12/10), 고친 `86` 다시 실행 필요**(🎄 연말 켜는 줄(81 `on_sale`·84 `advent_on`)은 아직 — `sql-to-run.md`) · 다음 번호 `87`.
+**지금 상태(12/9)**: `main`은 12/8 묶음 + 연말 1~2단계(숨김 스위치)까지 반영 · **`test`에는 연말 3~6단계(광장 놀거리 · 뽑기 32종 + 낚시 6종/잡동사니 2종 + 고양이 산타 모자 · 09시 루돌프 눈썰매 + 반려동물 루돌프 + 산타 모자 · 🎁 매일 선물 상자)가 올라가 있음**. **12/10 PR #43으로 `main` = `test`**(연말 단계는 `?xmas=1` 숨김 그대로). 서버 SQL은 `01`~`86` 모두 실행 완료(86은 12/10 고친 버전까지, 확인 SQL 0줄)(🎄 연말 켜는 줄(81 `on_sale`·84 `advent_on`)은 아직 — `sql-to-run.md`) · `87`~`94` 실행 완료(91 소원 신고·92 뽑기 천장·93 기록 정리 함수·94 관리자 1단계) · `95`(관리자 사람 관리·신고) 실행 완료 · `96`(공지·상점 닫기·다툼 경기) 실행 완료 · `97`(코인 기록·통계) 실행 완료 · `98`(🏷️ 관리자 아이템 하나씩 판매 중지) 실행 완료 · **`99`(💥 스매시 연출 고급 3종, 판매 안 함으로 넣기만) 아직** · `100`(🎄 크리스마스 선물) 실행 완료 · 다음 번호 `101`(파일은 숫자 순 실행).
 
 **진행 중 / 남은 할 일** (자세한 내용은 각 주제 문서):
+- 👤 **손님 닉네임 검사 + 이름표 '손님'**(HANDOVER N-01, 12/10 **test**, A안·광장만, SQL 87 실행 완료, 사용자 테스트 전)
 - 📖🏆✨ **12/8 묶음(main에 올림(사용자 요청), 사용자 테스트 전)**: 튜토리얼 🐋 대어잡이 탭·탁구 '위로 밀면서 누르기' 그림·휠 1인칭 / 하루 첫 입장 은은한 깜빡임(`design.md` 6-3) / 랭킹 월척·대어 한 사람 여러 칸·위 100칸·탭 순서(SQL 80) — `updates.js` 12-09 항목에 합침
-- 🎄 **연말(크리스마스) 업데이트**(`docs/dev/xmas.md`, 12/8 기획 확정, 1~8단계 — `?xmas=1` 숨김 스위치로 개발, **1~6단계 ✅ test**(6단계 매일 코인 N×100·10일, 소원/5회/10회 보상·대신 줄 것은 맨 마지막에 정함) · SQL `79`~`85` 실행 완료(켜는 줄만 오픈 날) · **7단계 📸 사진 찍기 + 🖼️ 네컷(7-1 저장/복사 · 7-2 셀카·포즈·타이머·이름표 · 7-3a 후면 1인칭+망원 줌·앨범 30장 · 7-3b 네컷 만들기(1×4·2×2, 프레임 6종) · 7-4 📱 찍는 동안 폰 들기(친구에게도, 상태 칸 `ph`)) ✅ test, 사용자 테스트 전** · 7-3c 연속 4장 보류 · 🪞 거울 폐기(12/10) · 그 뒤 8단계(후순위) · **🎁 오픈 전 예고편(오픈 12/14 09시 확정, 업데이트 창 예고 카드 + 분수 위 포장 상자·D-day, `xmas.md` 7장) — 이것만 main에 올림(12/11 사용자 요청), 사용자 테스트 전** · `bg_snow` 비주얼과 세트/업적/칭호·보상 배정은 추후)
+- 🎄 **연말(크리스마스) 업데이트**(`docs/dev/xmas.md`, 12/8 기획 확정, 1~8단계 — `?xmas=1` 숨김 스위치로 개발, **1~6단계 ✅ test**(6단계 매일 코인 N×100·10일, **선물 12/12 확정: 5회 산타 흰 수염·10회 산타 선물 뿌리기·첫 소원 눈 오는 밤·이미 가졌으면 코인 = SQL 100**) · **🎄 스위치 `'auto'` = 12/14 09:00 저절로 켜짐 + 오픈 업데이트 카드(12/12 test)** · SQL `79`~`85` 실행 완료(켜는 줄만 오픈 날) · **7단계 📸 사진 찍기 + 🖼️ 네컷(7-1 저장/복사 · 7-2 셀카·포즈·타이머·이름표 · 7-3a 후면 1인칭+망원 줌·앨범 30장 · 7-3b 네컷 만들기(1×4·2×2, 프레임 6종) · 7-4 📱 찍는 동안 폰 들기(친구에게도, 상태 칸 `ph`)) ✅ test, 사용자 테스트 전** · 7-3c 연속 4장 보류 · 🪞 거울 폐기(12/10) · 그 뒤 8단계(후순위) · **🎁 오픈 전 예고편(오픈 12/14 09시 확정, 업데이트 창 예고 카드 + 분수 위 포장 상자·D-day, `xmas.md` 7장) ✅ test, 사용자 테스트 전** · `bg_snow` 비주얼과 세트/업적/칭호·보상 배정은 추후)
 - 🔍 **화면 글자·창 80%**(12/8 기획 확정, `design.md` 6-2 — **1~3단계 main**(광장·경기·낚시·고양이·대어잡이·꾸미기·랭킹·로그인, `src/styles/uiScale.css` + 캔버스 `util.js uiScale()`, `?ui=1` 비교), 남은 것: 09시는 사용자에게 물어보기)
 - 🐋 **대어잡이**(`bigfish.md`): 12/8 피드백 3단계(7장): 1단계 난이도·릴레이 길게 · 2단계 원 알아보기 · 3단계 💪 끌어올려 연타 — **main에 올림(12/8 사용자 요청), 사용자 테스트 전** · 그 뒤 **👥 여러 명 '!'(2막 2명·3막 3명, 마지막 = 모두) + 📣 응원하기(우정 충전 이름 바꿈) + 헛 누르기 응원 뺌** — 이것도 **main에 올림(12/8 사용자 요청), 사용자 테스트 전**
+- 🔑 **복구 코드 화면 + PIN을 잊었어요**(12/12 사용자 확정, `accounts.md` 1-1, 서버 89·95는 실행 완료, HANDOVER N-04·L-19) — **test, 사용자 테스트 전**
+- 💥 **스매시 연출**(`smash.md`): 12/12 **1단계(멈춤 0.8~1.0초 + 간단한 기본 효과 + 날아가는 시간 0.35~0.5초·톱스핀 + 느린 인터넷 대비) ✅ test, 사용자 테스트 전** · 멈춤은 연출마다 조금 다르게(0.7~1.1초 안, 원칙 예외) · **2-1 🐢 슬로모션 스윙('나' 확정) + 궤적(타점 높으면 일직선·튀어오름) + 받는 원은 출발 뒤에 ✅ test, 사용자 테스트 전** · **3단계 아이템 = 기본(하양·금빛, 모두 가짐) + 고급 3종(🔥불꽃·⚡번개·💢만화, 공통 '세상 느려짐', `&smashfx=`) ✅ test, 사용자 테스트 완료 · SQL 99 실행 전(판매는 main 뒤)** · 4단계 🎬 전설 컷신은 **계획만**(12/12 만든 것 되돌림, 규칙·방법·조사는 `smash.md` 4단계)
 - 🧹 **코드 정리**(`cleanup.md`): 1~10·12번 완료 · 11번은 나중으로 보류
 - ⚡ **최적화**(`optimization.md`): 낚시 3번(도장 페이드인, 사용자 확인 먼저) · 광장 `?fps=1` 실측 비교
 - 👥 **경기·대어잡이 중인 사람도 광장 N명에**(12/9 만듦, **main에 올림(12/9 사용자 요청), 사용자 테스트 전**, `plaza/basics.md` 5장 — 탁구 = 'vs OO와 탁구 중' + 👀 관전하기 · 대어잡이 = 🐋 대어잡이 중 + 선착장 가기)
@@ -50,7 +54,7 @@
 
 ## 어디서나 지킬 규칙
 - 매 프레임 순서 `game.decideHit` → `match.update` → `game.update`. 판정·물리는 결정론적(같은 입력 → 같은 결과).
-- 꾸미기 아이템은 **보기만 다름**(판정·네트워크 메시지 그대로).
+- 꾸미기 아이템은 **보기만 다름**(판정·네트워크 메시지 그대로). 예외: 💥 스매시 연출의 멈춤 시간(모두 0.7~1.1초 안, 🎬 전설 컷신은 한 포인트에 한 번 최대 4초, `smash.md`).
 - 브라우저가 보낸 숫자는 믿지 않는다(코인·전적·기록은 서버가 계산하거나 상한).
 - 서버 SQL: 새 번호 파일(`41_...sql`부터)로 추가, 여러 번 실행해도 되게, `sql-to-run.md`에 적기. 이름은 `pingpong_` 접두어(Supabase를 다른 게임과 공유). 표는 RLS로 잠그고 security definer 함수만 anon에. 로컬 PostgreSQL 16으로 먼저 시험(`service postgresql start`, `extensions` 스키마·`anon` 역할 흉내).
 - 서버 규칙을 바꾸면 **로컬 가짜 서버**(`src/localServer.js`)도 같은 규칙으로.
@@ -65,11 +69,12 @@
 ## 배포 (사용자 확정)
 - 새 작업은 **항상 `test` 브랜치에 먼저**(작업 브랜치에서 커밋 후 `git push origin HEAD:test`). Vercel 미리보기 주소에서 사용자가 테스트.
 - **`main` 합치기는 사용자가 직접.** Claude는 `main`에 push·merge하지 않는다.
+- 🛡️ **안전장치(12/10 사용자 승인, `docs/public-launch/safety.md`)**: GitHub 점검이 빨간불이면 SQL 실행·main 합치기 안 함 · SQL 전 백업 확인 · test와 main은 **같은 DB**(분리 전까지 test SQL = 실서비스) · 실행한 SQL은 모두 저장소에.
 - 미리보기는 '🧪 테스트 버전' 표시 + 방 채널 `pingpong-test-room-XXXX`(`net.js`의 `IS_TEST`). 미리보기 주소는 `test` 브랜치만 생김(Vercel 무료 하루 100번 한도 — 한도 중 push는 나중에 저절로 배포 안 됨).
 - 환경 변수 `VITE_SUPABASE_URL`·`VITE_SUPABASE_ANON_KEY`(로컬 `.env.local`, 배포는 Vercel 설정).
 
 ## 테스트 요령
-- **전체 점검(`npm run check`, 10분+)은 생략(사용자 결정 11/26).** SQL을 바꿨으면 `node scripts/check.cjs --no-browser`(약 15초), 화면은 바꾼 부분만 Playwright로 짧게(무거운 3D 전체 시나리오 반복 금지). GitHub Actions는 그대로 돈다.
+- **전체 점검(`npm run check`, 10분+)은 생략(사용자 결정 11/26).** SQL을 바꿨으면 `node scripts/check.cjs --no-browser`(약 2분, **통과 전엔 사용자에게 SQL 넘기지 않기**), 화면은 바꾼 부분만 Playwright로 짧게(무거운 3D 전체 시나리오 반복 금지). GitHub Actions는 그대로 돈다.
 - `npm run dev`(또는 `npm run build` 뒤 `vite preview`) 후 Playwright. 헤드리스는 매우 느려 타이밍이 흔들림 → 판정은 페이지 안에서 `PointerEvent`를 직접 쏘기.
-- **헤드리스 Chrome 빠르게 쓰기(GPU 없는 VM)**: `--no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-angle=swiftshader --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows`, `/?lite=1&acct=1|2` + `devicePixelRatio=0.4`, `localStorage['smash-howto-seen']='1'`, 손님 입장은 `#login-nick` 입력 후 `#btn-guest` DOM `.click()`. 외부 폰트(`fonts.googleapis.com`/`fonts.gstatic.com`)만 route로 빈 200 응답, sync Python에선 `time.sleep` 대신 `wait_for_timeout` 사용.
+- **헤드리스 Chrome 빠르게 쓰기(GPU 없는 VM)**: 첫 화면 인트로는 `?intro=0`으로 건너뛰기 · `--no-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --use-angle=swiftshader --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows`, `/?lite=1&acct=1|2` + `devicePixelRatio=0.4`, `localStorage['smash-howto-seen']='1'`, 손님 입장은 `#login-nick` 입력 후 `#btn-guest` DOM `.click()`. 외부 폰트(`fonts.googleapis.com`/`fonts.gstatic.com`)만 route로 빈 200 응답, sync Python에선 `time.sleep` 대신 `wait_for_timeout` 사용.
 - 1v1·2인 로컬 테스트: 같은 context에서 탭 2개는 백그라운드 rAF가 멈추므로 동시 진행이 필요하면 `window.open(..., 'width=640,height=480,left=660,top=0')` 별도 창으로. 디버그 훅 `window.__smash.{world, game, match, room, plaza, bfBoat, bfCrew}` — 86부터 `?debug=1`(또는 `npm run dev`)일 때만 있음.

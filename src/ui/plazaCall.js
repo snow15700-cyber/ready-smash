@@ -1,6 +1,7 @@
 // 광장 ⑤ 모집 알림('사람 구해요')·콕 집어 초대·👥 사람 목록·김제빵 부르기 (plaza.md 4·5장)
 // ui/plaza.js에서 떼어 냄 (cleanup.md 10-3). 광장 상태(pz)·3D(view)·광장 함수들은 plaza.js가 처음에 initCall로 넘겨 준다.
 // 광장 메시지 모양은 그대로: {k:'call', id, t} · {k:'inv', id, to, t} · 김제빵은 내 상태의 kc
+import { account, reportPlayer } from '../account.js';
 import { playUI } from '../audio.js';
 import { PLAZA } from '../arena-plaza.js';
 import { posAt } from '../plazaView.js';
@@ -8,9 +9,10 @@ import { hud } from './hud.js';
 import { myId, room } from './room.js';
 import { $, IS_MOBILE, esc, myNick } from './state.js';
 import { addons } from './plazaAddons.js';
+import { hideNick, unhideNick } from './plazaHide.js'; // 🙈 이 사람 숨기기 (HANDOVER E-14)
 
-let pz, view, tableState, renderTables, onTable, walkTo, say, sendInfo, rsvOf, faceOf, kimLocal;
-export function initCall(ctx) { ({ pz, view, tableState, renderTables, onTable, walkTo, say, sendInfo, rsvOf, faceOf, kimLocal } = ctx); }
+let pz, view, tableState, renderTables, onTable, walkTo, say, sendInfo, rsvOf, faceOf, kimLocal, rebuild;
+export function initCall(ctx) { ({ pz, view, tableState, renderTables, onTable, walkTo, say, sendInfo, rsvOf, faceOf, kimLocal, rebuild } = ctx); }
 
 export const CALL_GAP = 15000; // 같은 탁구대 '사람 구해요'는 15초에 한 번 (보내는 쪽 잠금 + 받는 쪽도 무시)
 const INV_GAP = 15000; // 같은 사람에게 초대는 15초에 한 번
@@ -71,6 +73,67 @@ export function onPerson(id) {
     + `<button type="button" class="big" data-inv ${why ? 'disabled' : ''}>🏓 ${st ? `${st.t + 1}번 탁구대로 ` : ''}초대하기</button>${why ? `<p>${why}</p>` : ''}<button type="button" class="small" data-x>닫기</button>`;
   $('pz-pop').classList.remove('hidden');
 }
+// 🙈 숨기기 확인 창 (pz-pop 자리, E-14)
+function askHide(id) {
+  const p = pz.people.get(id);
+  if (!p) return;
+  playUI('click');
+  pz.popFor = id;
+  $('pz-who').classList.add('hidden');
+  $('pz-pop').innerHTML = `<b>${esc(p.nick)}</b><small>이 사람을 숨길까요?</small>`
+    + '<p style="text-align:left">내 화면에서만 이 사람의 캐릭터·이름표·말풍선·채팅·초대가 안 보여요.<br>상대방은 숨긴 걸 몰라요. 광장 사람 목록에서 언제든 다시 보이게 할 수 있어요.</p>'
+    + '<button type="button" class="big" data-hideok>🙈 숨기기</button><button type="button" class="small" data-x>취소</button>';
+  $('pz-pop').classList.remove('hidden');
+}
+// ───── 🚩 신고 (95): 사유 4개 + 한 줄(100자) → 보내기 전 확인 → 결과 알림 ─────
+const REP_KINDS = [['swear', '🤬 욕설'], ['spam', '📢 도배'], ['fake', '🎭 사칭'], ['etc', '❓ 기타']];
+const REP_MSG = {
+  ok: '신고했어요, 운영자가 확인해요',
+  already: '오늘 이미 신고했어요',
+  too_many: '오늘은 더 신고할 수 없어요',
+  own: '나 자신은 신고할 수 없어요',
+  no_session: '로그인이 풀렸어요. 다시 로그인한 뒤 신고해 주세요',
+  guest: '신고는 로그인한 사람만 할 수 있어요',
+};
+let rep = null; // { nick, kind, text, busy }
+function askReport(nick) {
+  if (!account.loggedIn || !nick) return;
+  playUI('click');
+  rep = { nick, kind: '', text: '', busy: false };
+  $('pz-who').classList.add('hidden');
+  renderReport();
+  $('pz-pop').classList.remove('hidden');
+}
+function renderReport(confirm = false) {
+  const el = $('pz-pop'), label = REP_KINDS.find((k) => k[0] === rep.kind)?.[1] || '';
+  el.innerHTML = confirm
+    ? `<b>${esc(rep.nick)}</b><small>이대로 신고할까요?</small>`
+      + `<p style="text-align:left">사유: <b>${esc(label)}</b>${rep.text ? `<br>내용: ${esc(rep.text)}` : ''}<br>운영자에게만 보이고, 상대방은 누가 신고했는지 몰라요.</p>`
+      + `<button type="button" class="big" data-repsend ${rep.busy ? 'disabled' : ''}>${rep.busy ? '보내는 중…' : '🚩 보내기'}</button><button type="button" class="small" data-repback>돌아가기</button>`
+    : `<b>${esc(rep.nick)}</b><small>왜 신고하나요?</small>`
+      + `<div class="pz-rep-kinds">${REP_KINDS.map(([k, t]) => `<button type="button" data-repkind="${k}" class="${rep.kind === k ? 'on' : ''}">${t}</button>`).join('')}</div>`
+      + `<input id="pz-rep-text" class="pz-rep-text" type="text" maxlength="100" placeholder="한 줄로 알려 주세요 (안 써도 돼요, 100자까지)" value="${esc(rep.text)}">`
+      + `<button type="button" class="big" data-repnext ${rep.kind ? '' : 'disabled'}>다음</button><button type="button" class="small" data-x>취소</button>`;
+}
+async function sendReport() {
+  if (!rep || rep.busy) return;
+  rep.busy = true; renderReport(true);
+  const r = await reportPlayer(rep.nick, rep.kind, rep.text);
+  rep = null;
+  $('pz-pop').classList.add('hidden');
+  playUI(r.status === 'ok' ? 'coin' : 'click');
+  hud.toast(REP_MSG[r.status] || '신고를 보내지 못했어요. 잠시 뒤 다시 해 주세요', 2600);
+}
+$('pz-pop').addEventListener('input', (e) => { if (rep && e.target.id === 'pz-rep-text') rep.text = e.target.value.slice(0, 100); });
+$('pz-pop').addEventListener('click', (e) => {
+  if (!rep) return;
+  const kb = e.target.closest('[data-repkind]');
+  if (kb) { playUI('click'); rep.kind = kb.dataset.repkind; renderReport(); return; }
+  if (e.target.closest('[data-repnext]') && rep.kind) { playUI('click'); renderReport(true); return; }
+  if (e.target.closest('[data-repback]') && !rep.busy) { playUI('click'); renderReport(); return; }
+  if (e.target.closest('[data-repsend]')) { sendReport(); return; }
+  if (e.target.closest('[data-x]')) rep = null;
+});
 export function sendInvite(id = pz.popFor) {
   const p = pz.people.get(id), st = pz.seat && tableState(pz.seat.t);
   $('pz-pop').classList.add('hidden');
@@ -97,29 +160,40 @@ function whereText(p) {
   if (p.seat) return `🏓 ${p.seat.t + 1}번 탁구대${tableState(p.seat.t)?.busy ? ' · 경기 중' : ''}`;
   return '광장';
 }
+// 🚩 신고 버튼 (95): 회원만 보임 · 대상은 닉네임 (손님도 신고 대상)
+const repBtn = (nick) => (account.loggedIn ? `<button type="button" class="rep" data-rep="${esc(nick)}" title="신고하기" aria-label="${esc(nick)}님 신고하기">🚩</button>` : '');
+// 👤 손님 딱지 (N-01): 회원과 같은 이름이어도 구별되게
+const gTag = (p) => (p.guest ? '<em class="g-chip">손님</em>' : '');
 export function renderWho() {
   const el = $('pz-who');
   if (el.classList.contains('hidden')) return;
   const st = pz.seat && tableState(pz.seat.t);
   const ppl = [...pz.people.values()].sort((a, b) => a.nick.localeCompare(b.nick, 'ko'));
   const row = (p) => {
-    if (p.kim) return `<li><span class="who"><b>${esc(p.nick)}</b><small>${whereText(p)}</small></span></li>`;
+    if (p.kim) return `<li><span class="who"><b>${esc(p.nick)}${gTag(p)}</b><small>${whereText(p)}</small></span></li>`;
     const ad = adRow(p);
-    if (ad) return `<li><span class="who"><b>${esc(p.nick)}</b><small>${esc(ad.where)}</small></span>` + (ad.btn ? `<button type="button" data-ad="${esc(ad.ad)}" data-pid="${esc(p.id)}">${esc(ad.btn)}</button>` : '') + '</li>';
+    if (ad) return `<li><span class="who"><b>${esc(p.nick)}${gTag(p)}</b><small>${esc(ad.where)}</small></span>` + (ad.btn ? `<button type="button" data-ad="${esc(ad.ad)}" data-pid="${esc(p.id)}">${esc(ad.btn)}</button>` : '') + repBtn(p.nick) + '</li>';
     const why = inviteWhy(p);
-    return `<li><span class="who"><b>${esc(p.nick)}</b><small>${whereText(p)}</small></span>`
+    return `<li><span class="who"><b>${esc(p.nick)}${gTag(p)}</b><small>${whereText(p)}</small></span>`
       + `<button type="button" data-go="${esc(p.id)}">🚶 가기</button>`
-      + (st ? `<button type="button" class="inv" data-inv="${esc(p.id)}" ${why ? `disabled title="${esc(why)}"` : ''}>🏓 초대</button>` : '') + '</li>';
+      + (st ? `<button type="button" class="inv" data-inv="${esc(p.id)}" ${why ? `disabled title="${esc(why)}"` : ''}>🏓 초대</button>` : '')
+      + `<button type="button" data-hide="${esc(p.id)}">숨기기</button>${repBtn(p.nick)}</li>`;
   };
-  const me = `<li><span class="who"><b>${esc(myNick())} (나)</b><small>${pz.seat ? `🏓 ${pz.seat.t + 1}번 탁구대` : '광장'}</small></span></li>`;
+  // 🙈 숨긴 사람 (E-14): 아래 칸에 따로 + [다시 보이기]
+  const hidRow = (p) => `<li class="who-hid"><span class="who"><b>${esc(p.nick)}${gTag(p)}</b><small>내 화면에서 안 보여요</small></span><button type="button" data-unhide="${esc(p.id)}">다시 보이기</button>${repBtn(p.nick)}</li>`;
+  const shown = ppl.filter((p) => !p.hid), hid = ppl.filter((p) => p.hid);
+  const me = `<li><span class="who"><b>${esc(myNick())} (나)${account.loggedIn ? '' : '<em class="g-chip">손님</em>'}</b><small>${pz.seat ? `🏓 ${pz.seat.t + 1}번 탁구대` : '광장'}</small></span></li>`;
   // 🏓 경기 중인 선수 (광장 채널 밖, plaza.js playingPpl): 'vs ○○와 탁구 중' + [👀 관전하기] = 그 탁구대 누르기
   const playRow = (p) => {
     const vs = p.vs.length ? `vs ${p.vs.join('·')}${waGwa(p.vs.at(-1))} 탁구 중` : '탁구 중';
     return `<li><span class="who"><b>${esc(p.nick)}</b><small>🏓 ${p.t != null ? `${p.t + 1}번 탁구대 · ` : ''}${esc(vs)}</small></span>`
-      + (p.t != null ? `<button type="button" data-watch="${p.t}">👀 관전하기</button>` : '') + '</li>';
+      + (p.t != null ? `<button type="button" data-watch="${p.t}">👀 관전하기</button>` : '') + repBtn(p.nick) + '</li>';
   };
-  const html = `<h4>👥 지금 광장에 ${ppl.length + pz.kimPpl.length + pz.playing.length + 1}명</h4><ul>${me}${ppl.map(row).join('')}${pz.playing.map(playRow).join('')}${pz.kimPpl.map(row).join('')}</ul>`
-    + (st ? '' : '<p>탁구대에 서 있으면 [🏓 초대] 버튼이 생겨요</p>');
+  const html = `<h4>👥 지금 광장에 ${ppl.length + pz.kimPpl.length + pz.playing.length + 1}명</h4><ul>${me}${shown.map(row).join('')}${pz.playing.map(playRow).join('')}${pz.kimPpl.map(row).join('')}</ul>`
+    + (hid.length ? `<h4 class="who-hid-h">🙈 숨긴 사람 ${hid.length}명</h4><ul>${hid.map(hidRow).join('')}</ul>` : '')
+    + (st ? '' : '<p>탁구대에 서 있으면 [🏓 초대] 버튼이 생겨요</p>')
+    + '<p>숨기면 내 화면에서만 캐릭터·이름표·말풍선·채팅이 안 보여요</p>'
+    + (account.loggedIn ? '<p>🚩 = 운영자에게 신고 (욕설·도배·사칭 등)</p>' : '');
   if (html !== pz.whoHtml) el.innerHTML = html;
   pz.whoHtml = html;
 }
@@ -132,6 +206,11 @@ function toggleWho(show = $('pz-who').classList.contains('hidden')) {
 }
 $('pz-count').addEventListener('click', () => { if (pz.full) return; playUI('click'); toggleWho(); });
 $('pz-who').addEventListener('click', (e) => {
+  const hb = e.target.closest('[data-hide]'), ub = e.target.closest('[data-unhide]');
+  if (hb) { askHide(hb.dataset.hide); return; }
+  const rb = e.target.closest('[data-rep]');
+  if (rb) { askReport(rb.dataset.rep); return; }
+  if (ub) { const p = pz.people.get(ub.dataset.unhide); if (p) { playUI('click'); unhideNick(p.nick); rebuild(); pz.whoHtml = ''; renderWho(); hud.toast(`${p.nick}님이 다시 보여요`, 1600); } return; }
   const inv = e.target.closest('[data-inv]');
   if (inv) { sendInvite(inv.dataset.inv); return; }
   const watch = e.target.closest('[data-watch]');
@@ -157,7 +236,7 @@ let invTimer = 0;
 export function onInvite(m) {
   if (m.to !== myId) return;
   const p = pz.people.get(m.id);
-  if (!p || !Number.isInteger(m.t) || p.seat?.t !== m.t || IS_MOBILE) return;
+  if (!p || p.hid || !Number.isInteger(m.t) || p.seat?.t !== m.t || IS_MOBILE) return; // 🙈 숨긴 사람의 초대는 안 받음
   if (Date.now() - (pz.invGotT.get(m.id) || 0) < INV_GAP * 0.9) return; // 같은 사람 15초에 한 번
   pz.invGotT.set(m.id, Date.now());
   const el = $('pz-invite');
@@ -168,6 +247,12 @@ export function onInvite(m) {
   invTimer = setTimeout(() => el.classList.add('hidden'), 12000);
 }
 $('pz-pop').addEventListener('click', (e) => {
+  if (e.target.closest('[data-hideok]')) {
+    const p = pz.people.get(pz.popFor);
+    $('pz-pop').classList.add('hidden');
+    if (p) { playUI('click'); hideNick(p.nick); rebuild(); hud.toast(`🙈 ${p.nick}님을 숨겼어요 · 광장 사람 목록에서 다시 보이게 할 수 있어요`, 2600); }
+    return;
+  }
   if (e.target.closest('[data-inv]')) sendInvite();
   else if (e.target.closest('[data-x]')) { playUI('click'); $('pz-pop').classList.add('hidden'); }
 });

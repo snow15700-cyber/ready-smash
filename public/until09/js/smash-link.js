@@ -10,6 +10,7 @@
 (function () {
     function bridge() {
         try { const p = window.parent; if (p && p !== window && p.smashCommute) return p.smashCommute; } catch (e) {}
+        try { const o = window.opener; if (o && o !== window && o.smashCommute) return o.smashCommute; } catch (e) {} // 🔗 광장 '새 탭에서 열기'(12/11)
         return null;
     }
     const api = bridge();

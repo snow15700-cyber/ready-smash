@@ -35,7 +35,9 @@ import { coinsHTML, hud } from './hud.js';
 import { lobbyRooms } from './lobbyList.js';
 import { TEAM_NAME, enterTable, h2hOf, leaveRoom, myId, myStreak, room, roomHooks } from './room.js';
 import { closeWindow, curScreen } from './screen.js';
-import { $, IS_MOBILE, MOBILE_MSG, esc, game, myNemesis, myNick, preview, world } from './state.js';
+import { $, IS_MOBILE, esc, game, myNemesis, myNick, preview, world } from './state.js';
+import { isHidden } from './plazaHide.js'; // 🙈 이 사람 숨기기 (HANDOVER E-14)
+import { mobileBlocked } from './mobileWhy.js'; // 📱 휴대폰 사람 대결 안내 (HANDOVER E-15)
 import { BUBBLE_IN } from '../arena-plaza.js';
 import { aiWaveStart, bub, bubbleArena, bubbleClip, bubbleFrame, bubbleHooks, bubbleLeave, bubbleSeated, matchWaveDebug, matchWaveOut, rememberPlazaEnv, setSeated, stop as bubbleStop, warmWave } from './plazaBubble.js';
 
@@ -92,14 +94,14 @@ if (povBtn) {
   view.onPov((fp) => { povBtn.textContent = fp ? '👁️ 1인칭' : '👁️ 3인칭'; povBtn.classList.toggle('on', fp); });
   povBtn.addEventListener('click', () => { playUI('click'); view.setFirstPerson(!view.isFirstPerson()); });
 }
-initCall({ pz, view, tableState, renderTables, onTable, walkTo, say, sendInfo, rsvOf, faceOf, kimLocal }); // ⑤ 모집 알림·초대·김제빵 부르기 (plazaCall.js)
+initCall({ pz, view, tableState, renderTables, onTable, walkTo, say, sendInfo, rsvOf, faceOf, kimLocal, rebuild }); // ⑤ 모집 알림·초대·김제빵 부르기 (plazaCall.js)
 let sky = null; // 시간·날씨 (src/plazaSky.js), 광장을 처음 켤 때 만든다
 
 const myPid = () => (account.loggedIn ? account.player?.id ?? null : null);
 // 명단(presence)에는 잘 안 바뀌는 것만 (Supabase는 track을 자주 하면 채널을 끊는다, net.js TRACK_MIN)
 // kim: 김제빵 탁구대에서 혼자 하기 중 (③) — 다른 사람 화면에선 내 캐릭터 대신 '🔥 N명 도전 중'
 const inAI = () => game?.mode === 'ai';
-const myInfo = () => ({ id: myId, nick: myNick(), title: myTitle(), titleX: myNemesis(), look: myEquip(), at: pz.at, mob: IS_MOBILE, kim: inAI() });
+const myInfo = () => ({ id: myId, nick: myNick(), title: myTitle(), titleX: myNemesis(), look: myEquip(), at: pz.at, mob: IS_MOBILE, kim: inAI(), g: account.loggedIn ? 0 : 1 }); // g = 손님 (이름표에 '손님', N-01)
 // 자주 바뀌는 것은 메시지로: 걷기·탁구대 자리·준비·경기 채널 코드·연승·선수 번호
 const myState = () => ({ k: 'st', id: myId, w: pz.myW, seat: pz.seat, rdy: pz.rdy, code: pz.code, st: myStreak(), pid: myPid(), kc: pz.kim, ...addonStates() });
 // 광장에 붙는 콘텐츠(낚시 등)는 ui/plazaAddons.js의 콘센트로 (cleanup.md 12번). 광장은 이름을 모르고 돌면서 부름
@@ -110,7 +112,7 @@ function addonFace(p) { for (const a of addons()) { const f = a.face?.(p); if (f
 const tagOf = (nick, rdy) => (rdy ? `${nick} ✅` : nick);
 // 꾸미기 창에서 입어 보는 중이면 그 모습 (내 화면에서만, 다른 사람에겐 장착한 것)
 const myLook = () => (curScreen === 'dress' && preview ? preview.look : myEquip());
-const myFig = () => ({ id: myId, nick: tagOf(myNick(), pz.seat && pz.rdy), title: titleText(myTitle(), myNemesis()), look: myLook(), w: pz.myW, me: true, face: pz.seat ? faceOf(pz.seat) : pz.face });
+const myFig = () => ({ id: myId, nick: tagOf(myNick(), pz.seat && pz.rdy), title: titleText(myTitle(), myNemesis()), look: myLook(), guest: !account.loggedIn, w: pz.myW, me: true, face: pz.seat ? faceOf(pz.seat) : pz.face });
 const figOf = (p) => ({ ...p, nick: tagOf(p.nick, p.seat && p.rdy), face: p.seat ? faceOf(p.seat) : addonFace(p) }); // 콘텐츠가 정한 방향 (낚시 중이면 바다 쪽)
 
 // 내 상태 보내기 (걷기·자리·준비가 바뀔 때만). 너무 잦으면 마지막 것만 조금 뒤에
@@ -193,13 +195,13 @@ function trackJoins(list) {
   for (const [id, nick] of cur) {
     if (pz.seen.has(id)) continue;
     if (pz.gone.has(id)) { clearTimeout(pz.gone.get(id)); pz.gone.delete(id); } // 잠깐 끊겼다 돌아옴
-    else if (!quiet && !pz.away.has(id)) logNews(`👋 ${nick}님이 광장에 왔어요`);
+    else if (!quiet && !pz.away.has(id) && !isHidden(nick)) logNews(`👋 ${nick}님이 광장에 왔어요`);
     pz.away.delete(id);
   }
   for (const [id, nick] of pz.seen) {
     if (cur.has(id) || pz.gone.has(id)) continue;
     if (pz.states.get(id)?.seat) { pz.away.set(id, now); continue; }
-    pz.gone.set(id, setTimeout(() => { pz.gone.delete(id); logNews(`🚪 ${nick}님이 나갔어요`); }, LEAVE_WAIT));
+    pz.gone.set(id, setTimeout(() => { pz.gone.delete(id); if (!isHidden(nick)) logNews(`🚪 ${nick}님이 나갔어요`); }, LEAVE_WAIT));
   }
   for (const [id, t] of pz.away) if (now - t > AWAY_KEEP) pz.away.delete(id);
   pz.seen = cur;
@@ -239,11 +241,12 @@ function rebuild() {
     if (old && old.at > at) continue; // 같은 사람이 두 번 있으면 나중에 들어온 것
     const mob = !!m.mob;
     byId.set(m.id, {
-      id: m.id, nick: str(m.nick, 10) || '플레이어', title: titleText(str(m.title, 40) || null, str(m.titleX, 10)), look: m.look && typeof m.look === 'object' ? m.look : {}, at, mob,
+      id: m.id, nick: str(m.nick, 10) || '플레이어', title: titleText(str(m.title, 40) || null, str(m.titleX, 10)), look: m.look && typeof m.look === 'object' ? m.look : {}, at, mob, guest: m.g === 1,
       w: m.id === myId ? null : cleanWalk(m.w, now),
       seat: mob ? null : cleanSeat(m.seat), rdy: !!m.rdy, code: typeof m.code === 'string' && /^[A-Z0-9]{4}$/.test(m.code) ? m.code : null,
       pid: (typeof m.pid === 'string' && m.pid.length <= 64) || Number.isInteger(m.pid) ? m.pid : null,
       kim: m0.kim === true, called: cleanKim(m.kc), ...addonCleans(m),
+      hid: isHidden(str(m.nick, 10)), // 🙈 내가 숨긴 사람 (E-14)
     });
   }
   // 40명까지: 먼저 들어온 순서 (들어온 시각 → id 순, 모든 PC가 같은 규칙)
@@ -254,7 +257,7 @@ function rebuild() {
   pz.kimPpl = inPlaza.filter((p) => p.kim); // 김제빵에게 도전 중 (광장에는 안 보임)
   pz.kimN = pz.kimPpl.length;
   pz.people = new Map(inPlaza.filter((p) => !p.kim && p.w).map((p) => [p.id, p]));
-  view.sync([myFig(), ...[...pz.people.values()].map(figOf)]);
+  view.sync([myFig(), ...[...pz.people.values()].filter((p) => !p.hid).map(figOf)]); // 🙈 숨긴 사람은 캐릭터를 안 그림 (탁구대 자리는 pz.people에 남아 '사람 있음')
   renderCount();
   pz.tableT = 0; // 탁구대 다시 계산
 }
@@ -273,6 +276,7 @@ function onMsg(link, m) {
   if (m.k === 'inv') { onInvite(m); return; }
   if (m.k === 'res') { if (typeof m.id === 'string') onRes(m); return; }
   const ad = addons().find((a) => a.msgKind && a.msgKind === m.k);
+  if (typeof m.id === 'string' && pz.people.get(m.id)?.hid) return; // 🙈 숨긴 사람의 말풍선·감정표현·소식은 안 받음 (E-14)
   if (ad) { if (typeof m.id === 'string' && pz.people.has(m.id)) ad.onMsg?.(m, pz.people.get(m.id)); return; }
   if (m.k !== 'say' || typeof m.id !== 'string') return;
   const text = phraseText(String(m.c), m.v); // 목록에 있는 문구 + 문구마다 정한 범위의 숫자만 (ui/plazaChat.js)
@@ -281,7 +285,7 @@ function onMsg(link, m) {
   if (now - (pz.lastSay.get(m.id) ?? -9) < SAY_GAP * 0.9) return; // 너무 자주 오면 무시
   pz.lastSay.set(m.id, now);
   view.say(m.id, text);
-  logSay(pz.people.get(m.id).nick, text); // 📜 기록 창
+  logSay(pz.people.get(m.id).nick, text, pz.people.get(m.id).guest); // 📜 기록 창
   for (const a of addons()) a.onSay?.(pz.people.get(m.id), text);
 }
 
@@ -326,7 +330,7 @@ function onSpot(sp, at) {
     const note = boardNote(at); // 왼쪽 업데이트 · 가운데 미션 · 오른쪽 치는 방법
     walkNear(sp.front(BOARD_X[note]), () => {
       if (note === 0) $('btn-updates').click();
-      else if (note === 2) openTutorial(1); // 종이 이름은 '치는 방법' 그대로 → 튜토리얼 🏓 탁구 탭
+      else if (note === 2) openTutorial(2); // 종이 이름은 '치는 방법' 그대로 → 튜토리얼 🏓 탁구 탭 (0 = 🌱 처음 시작, E-07)
       else showMissions();
     });
   } else if (sp.id === 'clock') {
@@ -416,7 +420,7 @@ function onSeat(t, s) {
   if (room) return; // 경기 채널로 가는 중
   initAudio();
   playUI('click');
-  if (IS_MOBILE) { hud.toast(MOBILE_MSG, 2600); return; }
+  if (IS_MOBILE) { mobileBlocked(); return; }
   for (const a of addons()) { const why = a.beforeSit?.(t, s); if (why) { hud.toast(why, 2000); return; } } // 🔀 랜덤 매칭: 곧 이동하는 중이면 못 섬 · 기다리는 중이면 매칭 끄기
   const st = tableState(t);
   if (st.busy) { hud.toast(`${t + 1}번 탁구대는 경기 중이에요 · 탁구대를 누르면 관전`, 2400); return; }
@@ -637,7 +641,7 @@ function say(c) {
   pz.sayT = now;
   pz.link?.send(p.v ? { k: 'say', id: myId, c: +c, v: p.v } : { k: 'say', id: myId, c: +c });
   view.say(myId, p.text);
-  logSay(myNick(), p.text);
+  logSay(myNick(), p.text, !account.loggedIn);
   closePhrases();
   const b = $('btn-say');
   b.disabled = true;
@@ -785,6 +789,8 @@ Object.assign(plazaApi, {
   send: (m) => pz.link?.send({ ...m, id: myId }), sendInfo,
   raining: () => !!sky && /비|소나기/.test(sky.label?.() || ''),
   walkTo, pos: () => posAt(pz.myW, Date.now()), walkNear, boardNote, boardX: BOARD_X,
+  // 🧭 처음 할 일 카드 '가기 ›' (ui/firstSteps.js): 김제빵 탁구대 · 가게(shop 뽑기방 · closet 옷장)로 걸어가서 열기
+  kim: onKim, goShop: (id) => { const s = PLAZA.shops.find((x) => x.id === id); if (s) goShop(s); },
   // 🔀 랜덤 매칭 (ui/randomMatch.js)
   tables: () => Array.from({ length: NT }, (_, t) => tableState(t)), connected: () => !!pz.link, busy: () => !!room || !!game, unseat,
   stepOff, // 🔀 다시 랜덤 등: 탁구대에서 내려와 2.5m 옆으로
@@ -830,6 +836,6 @@ function rmJump([x, z], msg = '') {
 }
 
 export const plazaDebug = {
-  pz, spot: onSpot, view, get sky() { return sky; }, walkTo, say, PHRASES, phraseText, log: logDebug, fakeList: (list) => onList(pz.link, list), fakeState: (m) => onState(m), get kimN() { return pz.kimN; },
+  pz, spot: onSpot, view, get sky() { return sky; }, walkTo, say, PHRASES, phraseText, log: logDebug, fakeList: (list) => onList(pz.link, list), fakeState: (m) => onState(m), fakeMsg: (m) => onMsg(pz.link, m), get kimN() { return pz.kimN; },
   bubble: bub, get mwave() { return matchWaveDebug(); }, seat: setSeated, call: sendCall, callKim, person: onPerson, invite: sendInvite, sit: onSeat, table: onTable, kim: onKim, ready: toggleReady, unseat, state: tableState, afk: () => { pz.lastAct -= AFK_MS + 1000; },
 };

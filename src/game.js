@@ -1,11 +1,12 @@
 // 화면 쪽 게임: 이벤트를 받아 공·캐릭터·소리·링을 그리고, 내 입력을 판정해 보낸다
-import { simulate, findIdealHit, tossSegs, ballPos, judge, sideSign, HIT_Z, TY, HALF_L, WIN, WIN_LATE, winFor, rallyTier, HOLD, G } from './physics.js';
+import { simulate, findIdealHit, tossSegs, ballPos, segAt, posAt, velAt, judge, sideSign, HIT_Z, TY, HALF_L, WIN, WIN_LATE, winFor, rallyTier, HOLD, G } from './physics.js';
 import { Vector3 } from 'three';
 import { PADDLE_OFFSET, CHAR_Z } from './scene.js';
 import { HAND_R } from './hands.js';
-import { applyLook } from './items.js';
+import { applyLook, smashFx } from './items.js';
 import { computeShot, hitOrder, LET_LATE } from './match.js';
 import * as A from './audio.js';
+import { smashLookId } from './smashLook.js';
 import { endVictory, startVictory, tickVictory, victoryCam, victoryCamOn, victoryOwns } from './victory.js';
 import { matchCatStart, matchCatEvent, matchCatFrame, matchCatStop } from './games/cats/matchCat.js'; // 🐱 ♥5 고양이 응원 (내 화면만, cats.md)
 
@@ -20,6 +21,17 @@ const CUE_GAP = 0.3;
 // 몰입 연출(에코·어두워짐): 랠리 FOCUS.from회부터 서서히, FOCUS.to회에 최대. 점수가 나면 약 1초에 걸쳐 원래대로 
 const FOCUS = { from: 6, to: 15, up: 0.6, down: 1 };
 const ARROW = { '-1': ' ←', '0': ' ↑', '1': ' →' };
+// 💥 스매시 연출 (docs/dev/smash.md 1단계 기본 효과, 보기만): 멈춤 동안 배경이 어두워지고(dark) 카메라가 당겨지고 공이 빛을 모음 → 출발 순간 '쾅'
+// back = 출발 뒤 원래대로 돌아오는 시간(초)
+const SMASH_FX = { dark: 0.85, back: 0.25, shake: 1.4, slow: 0.15 }; // slow = 멈춤 동안 세상 빠르기
+// 찬스볼이 네트워크 너머 선수에게 갈 때: 칠 순간이 지나도 소식이 없으면 공을 그 자리에 잠깐 세워 두고 기다린다(최대 WAIT_MAX초).
+// 스매시 소식이 늦게 와도 공이 상대를 지나쳤다가 되돌아오지 않고, 멈춤 연출로 끊김 없이 이어진다
+const WAIT_MAX = 0.6;
+// 🐢 스매시 슬로모션 스윙 (smash.md 2-1): 멈춤 동안 느리게 휘둘러 채가 공에 닿는 순간 = 공 출발. 보기만
+// 12/12 사용자 확정 '나': 천천히 크게 뒤로 끌어당겨 떨며 모았다가(멈춤의 85%) 마지막에 세게 (안 고른 '가' = 처음부터 느린 스윙은 뺌)
+const SWING = {
+  back: -1.0, pull: -1.75, hit: 0.1, follow: 0.95, ready: -0.35, post: 0.42 };
+const swingTmp = new Vector3();
 // 랠리 단계(physics.js TIER_RALLY)가 오를 때 알림
 const TIER_TOAST = ['', '🔥 랠리 20! 판정이 빡빡해져요', '🔥🔥 랠리 40! 이제 블록도 찬스볼', '🔥🔥🔥 랠리 60! 최고 난이도'];
 
@@ -31,7 +43,7 @@ export class Game {
     // view: 'free' 걸어 다니며 보기(카메라는 광장이 정함) | 'me' 관중석 내 자리 1인칭 (src/ui/plazaBubble.js가 바꿈)
     this.spectator = spectator;
     this.code = code; // 방(경기 채널) 코드 — 승리 포즈 고르기 (모든 화면에서 같게)
-    this.looks = looks; // [side][slot] 꾸미기 (승리 포즈 = 감정표현 4칸)
+    this.looks = looks; // [side][slot] 꾸미기 (승리 포즈 = 감정표현 4칸 · 💥 스매시 연출)
     this.vic = null; // 경기 끝 승리 포즈 (src/victory.js)
     this.view = 'free';
     if (spectator) { authority = false; mySlot = -1; }
@@ -86,6 +98,9 @@ export class Game {
     this.tossX = 0;
     this.pendingHit = null; // 클릭 후 방향 판단을 기다리는 타격
     this.holdPos = null;
+    this.smash = null; // 💥 스매시 멈춤 연출 중 { t, t0, side, slot, from, segs, launched }
+    this.smashDark = 0;
+    this.wait = null; // 찬스볼 결과를 기다리며 공을 세워 둔 중 { segs, at, side, slot }
     // 내 캐릭터는 반투명 (공과 상대가 가려지지 않게). 채 색: 나 빨강, 팀원, 상대 파랑
     for (const side of [0, 1]) for (const slot of [0, 1]) {
       const c = world.team[side][slot];
@@ -121,7 +136,10 @@ export class Game {
     if (!this.spectator) matchCatStop();
     window.removeEventListener('pointermove', this.onMove);
     window.removeEventListener('pointerdown', this.onDown);
-    for (const side of [0, 1]) for (const slot of [0, 1]) this.w.team[side][slot].setTag(null);
+    for (const side of [0, 1]) for (const slot of [0, 1]) { this.w.team[side][slot].setTag(null); this.w.team[side][slot].smashSwing = null; }
+    this.endSmash();
+    this.smashFly = null;
+    this.w.smashLook.clear();
     endVictory(this.vic);
     this.vic = null;
   }
@@ -179,7 +197,9 @@ export class Game {
       return;
     }
     const grade = judge(t - ex.t, true, this.tier());
-    this.startSwing(char, t);
+    // 찬스볼을 퍼펙트 타이밍에 누름 = 거의 스매시: 평소 스윙 대신 뒤로 뺀 채 기다림 (스매시면 슬로모션 스윙, 아니면 decideHit에서 평소대로)
+    const cand = this.net.incoming === 'chance' && grade === 'perfect';
+    if (!cand) this.startSwing(char, t);
     if (grade === 'early') return;
     if (grade === 'miss') {
       if (t < ex.t) {
@@ -192,12 +212,15 @@ export class Game {
       return;
     }
     // 서버를 기다리지 않고 클릭 즉시 타구음. 방향은 클릭 직후 마우스 움직임까지 보고 정한다
-    A.playHit(grade, ballPos(this.segs, t), undefined, char.sound);
-    this.w.hitFx(char, ballPos(this.segs, t), grade);
-    this.w.kick(grade === 'perfect' ? 1 : grade === 'good' ? 0.6 : 0.3);
+    if (cand) A.playCue(undefined, false); // 스매시 후보: 작은 '틱'만 (진짜 타격음은 공이 출발할 때 '쾅')
+    else {
+      A.playHit(grade, ballPos(this.segs, t), undefined, char.sound);
+      this.w.hitFx(char, ballPos(this.segs, t), grade);
+      this.w.kick(grade === 'perfect' ? 1 : grade === 'good' ? 0.6 : 0.3);
+    }
     this.localHitT = t;
     this.holdPos = ballPos(this.segs, t);
-    this.pendingHit = { t, x, y, decideAt: t + HOLD };
+    this.pendingHit = { t, x, y, decideAt: t + HOLD, cand, grade };
   }
 
   // 클릭 후 HOLD초가 지나면 스윙/블록과 방향을 확정해서 보낸다
@@ -212,6 +235,13 @@ export class Game {
     const grade = judge(h.t - ex.t, up, this.tier());
     if (!up) this.charOf(me, this.mySlot).swingBlock = true;
     const smash = this.net.incoming === 'chance' && grade === 'perfect';
+    if (h.cand && !smash) { // 스매시 후보였는데 아님(블록 등): 미뤄 둔 스윙·타구음을 지금
+      const char = this.charOf(me, this.mySlot), p = ballPos(this.segs, h.t);
+      this.startSwing(char, h.t, !up);
+      A.playHit(grade, p, undefined, char.sound);
+      this.w.hitFx(char, p, grade);
+      this.w.kick(0.6);
+    }
     this.hud.judge(grade, (smash ? 'SMASH!' : ({ perfect: 'PERFECT!', good: 'GOOD', bad: 'BAD', block: 'BLOCK' })[grade]) + ARROW[dir]);
     if (grade === 'perfect') {
       this.stats.perfectStreak++;
@@ -232,11 +262,12 @@ export class Game {
     const shot = computeShot({
       mode: this.mode, seed: this.net.seed, shotIdx: this.net.nextIdx, rally: this.net.rally,
       segs: this.segs, serve: this.phase === 'toss', side: this.mySide, t, grade, dir, hold: HOLD,
-      incoming: this.net.incoming, dt,
+      incoming: this.net.incoming, dt, fx: this.fxOf(this.mySide, this.mySlot),
     });
     this.predicted = { t, prevSegs: this.segs, prevExpect: this.expect, prevTurn: this.turn };
     this.segs = shot.segs;
     this.markChance(shot.kind, shot.next);
+    if (shot.kind === 'smash') this.startSmash(t, shot.t0, this.mySide, this.mySlot, shot.from, shot.fx);
     this.played = new Set([0]);
     this.turn = (this.turn + 1) % this.order.length;
     this.expect = shot.next ? { ...shot.next, slot: this.order[this.turn].slot, whiffed: false } : null;
@@ -273,7 +304,7 @@ export class Game {
     const target = Math.max(0, Math.min(1, (r - FOCUS.from) / (FOCUS.to - FOCUS.from)));
     const rate = target > this.focus ? FOCUS.up : FOCUS.down;
     this.focus += Math.sign(target - this.focus) * Math.min(Math.abs(target - this.focus), rate * dt);
-    this.w.setFocus(this.focus);
+    this.w.setFocus(Math.max(this.focus, this.smashDark || 0));
     A.setEcho(this.focus);
   }
 
@@ -375,6 +406,11 @@ export class Game {
         this.phase = 'serve';
         this.smashWatch = null;
         this.hatched = null;
+        this.endSmash();
+        this.smashArm = null;
+        this.smashFly = null;
+        this.w.smashLook.clear();
+        this.wait = null;
         this.server = ev.server;
         this.turn = ev.turn ?? 0;
         this.segs = null;
@@ -416,11 +452,17 @@ export class Game {
         const mine = this.isMe(ev.side, ev.slot ?? 0);
         const wasPredicted = this.predicted && mine && Math.abs(this.predicted.t - ev.t) < 1e-6;
         this.predicted = null;
-        this.segs = simulate(ev.p, ev.v, ev.t0, 'hit', { side: ev.side, grade: ev.grade, smash: ev.kind === 'smash', serve: ev.sv || null, sound: this.charOf(ev.side, ev.slot ?? 0).sound, by: this.charOf(ev.side, ev.slot ?? 0) });
+        this.segs = simulate(ev.p, ev.v, ev.t0, 'hit', { side: ev.side, grade: ev.grade, smash: ev.kind === 'smash', ...(ev.sg ? { g: ev.sg } : null), serve: ev.sv || null, sound: this.charOf(ev.side, ev.slot ?? 0).sound, by: this.charOf(ev.side, ev.slot ?? 0) });
         this.holdPos = null;
         if (!wasPredicted) this.played = new Set();
         if (mine && Math.abs(this.localHitT - ev.t) < 0.001) this.played.add(0);
-        if (!mine) this.charOf(ev.side, ev.slot ?? 0).swingT = performance.now() / 1000;
+        this.wait = null; // 기다리던 공 소식이 왔음
+        if (ev.kind === 'smash') {
+          // 예측해서 이미 연출 중이면 그대로 이어 감(같은 t0), 아니면 지금 시점부터 멈춤 연출 (소식이 늦게 왔으면 앞부분은 건너뜀)
+          if (!(wasPredicted && this.smash && Math.abs(this.smash.t0 - ev.t0) < 1e-6)) this.startSmash(ev.t, ev.t0, ev.side, ev.slot ?? 0, ev.p, ev.fx || this.fxOf(ev.side, ev.slot ?? 0));
+          if (this.smash) this.smash.segs = this.segs;
+          else if (!mine) this.charOf(ev.side, ev.slot ?? 0).swingT = performance.now() / 1000; // 너무 늦게 온 소식: 연출 없이
+        } else if (!mine) this.charOf(ev.side, ev.slot ?? 0).swingT = performance.now() / 1000;
         this.turn = ev.turn ?? (this.turn + 1) % this.order.length;
         // 전설 머리·얼굴 반응 (보기만): 친 사람은 스매시·퍼펙트, 모두 랠리 횟수(불꽃이 커짐)
         const hitter = this.charOf(ev.side, ev.slot ?? 0);
@@ -528,6 +570,12 @@ export class Game {
     const me = this.mySide;
 
     this.decideHit(now);
+    this.waitFrame(now);
+    this.smashFrame(now);
+    if (this.smashFly) { // 💥 스매시 꼬리: 받아치거나 점수가 나면 그 자리에서 사라짐
+      if (this.smashFly.segs !== this.segs) { w.smashLook.flyEnd(); this.smashFly = null; }
+      else w.smashLook.flyNow(now);
+    }
     this.updateFocus(dt);
     if (!this.spectator) matchCatFrame(w.ball.position);
     // 공
@@ -536,9 +584,13 @@ export class Game {
       w.setBall(this.holdPos);
     } else if (this.segs) {
       this.checkHatch(now);
-      w.setBall(ballPos(this.segs, now), this.hatched !== this.segs, !!this.segs[0]?.smash);
+      const tv = this.wait ? this.wait.at : now; // 공 소식을 기다리는 중이면 그 자리에 세워 둠
+      const p = ballPos(this.segs, tv);
+      const sc = w.smashCharge; // 💥 멈춤 동안 공이 힘을 모으며 떨림 (보기만)
+      if (sc > 0) { p[0] += Math.sin(now * 97) * 0.004 * sc; p[1] += Math.sin(now * 83 + 1) * 0.004 * sc; }
+      w.setBall(p, this.hatched !== this.segs, !!this.segs[0]?.smash);
       this.chanceFrame(now);
-      this.scheduleSounds(now);
+      this.scheduleSounds(tv);
     } else if (this.phase === 'serve') {
       const p = this.tossPos(this.server);
       w.setBall([p[0], p[1] + Math.sin(now * 3) * 0.01, p[2]]);
@@ -548,6 +600,7 @@ export class Game {
     // 2v2: 각 쪽에서 다음에 칠 사람만 앞에 나와 공을 따라가고, 팀원은 자기 자리(좌우)에서 한 걸음 뒤로 물러난다
     const two = this.mode === '2v2';
     const k = 1 - Math.exp(-dt * 7);
+    const kSlow = 1 - Math.exp(-dt * w.timeScale * 7); // 💥 멈춤 동안 친 사람 말고는 느리게
     const ex = this.expect;
     for (let s = 0; s < 2; s++) {
       const m = sideSign(s);
@@ -574,11 +627,16 @@ export class Game {
           tx = (sl === 0 ? -0.55 : 0.55) * m;
           tz = CHAR_Z + 0.6;
         }
+        // 🐢 스매시 슬로모션 스윙: 친 사람이 공 옆으로 붙고, 채가 공에 닿는 순간 공이 출발
+        const sw = this.smashPose(c, s, sl, now);
+        if (sw) { tx = sw.tx; tz = sw.tz; }
         const ox = this.charX[s][sl];
-        this.charX[s][sl] += (tx - ox) * k;
-        this.charZ[s][sl] += (tz - this.charZ[s][sl]) * k;
+        const kc = sw || w.timeScale >= 1 ? k : kSlow;
+        this.charX[s][sl] += (tx - ox) * kc;
+        this.charZ[s][sl] += (tz - this.charZ[s][sl]) * kc;
         c.group.position.x = this.charX[s][sl];
         c.group.position.z = m * this.charZ[s][sl];
+        c.smashSwing = sw;
         this.animArm(c, now, remain, ballY);
         offHandPose(c, serving ? this.tossPos(s) : null, k, now);
         c.body.position.y = Math.sin(now * 2.6 + s + sl * 1.7) * 0.006;
@@ -625,7 +683,10 @@ export class Game {
     // 타이밍 링
     const showRing = ex && this.isMe(ex.side, ex.slot) && !ex.whiffed && (this.phase === 'toss' || this.phase === 'rally');
     const remain = ex ? ex.t - now : 9;
-    if (showRing && remain < 0.95 && remain > -WIN_LATE.bad) {
+    // 💥 받는 스매시: 공이 출발한 뒤에야 원이 생기고, 날아오는 시간(0.35~0.5초) 동안 보통 원과 같은 크기에서 다 줄어듦 (smash.md, 미리 대비 못 하게)
+    const sm0 = this.net.incoming === 'smash' && this.segs?.[0]?.smash ? this.segs[0].t0 : null;
+    const ringSpan = sm0 != null && ex ? Math.max(0.1, ex.t - sm0) : 0.95;
+    if (showRing && remain < 0.95 && remain > -WIN_LATE.bad && (sm0 == null || now >= sm0)) {
       w.ring.visible = true;
       // 칠 자리가 화면 밖(사이드)이어도 링은 화면 안 가장자리에 붙여서 보이게 한다
       // (카메라 기준 좌표로 바꿔서: 너무 가깝거나 뒤에 있으면 앞으로 밀고, 화면 밖이면 가장자리 안쪽으로)
@@ -641,7 +702,7 @@ export class Game {
       p.set(Math.max(-ex2, Math.min(ex2, nx)) * depth * tw, Math.max(-ey, Math.min(ey, ny)) * depth * th, -depth);
       cam.localToWorld(p);
       w.ring.quaternion.copy(cam.quaternion); // 화면을 정면으로 보게 (가장자리에서도 동그랗게)
-      const k = 1 + Math.max(0, remain) * 3.4;
+      const k = 1 + Math.max(0, remain) * (0.95 / ringSpan) * 3.4;
       w.ringMove.scale.setScalar(k);
       const rw = winFor(-remain, this.tier());
       const col = Math.abs(remain) <= rw.perfect ? '#5dff8a' : Math.abs(remain) <= rw.good ? '#ffe24d' : '#ffb347';
@@ -667,10 +728,121 @@ export class Game {
       else if (s.ev === 'table' || s.ev === 'floor') {
         const skin = this.w.ballSound; // 방장(또는 내)이 장착한 탁구공의 바운드음
         if (s.ev === 'table') A.playTable(s.speed, s.p, when, skin);
+        if (s.ev === 'table' && segs[0]?.smash && this.smashFly?.segs === segs && !this.smashFly.bounced) { this.smashFly.bounced = true; A.playSmashBounce(s.p, when, this.smashFly.look); }
         else A.playFloor(s.speed, s.p, when, skin);
         this.w.ballBounce(Math.max(0, ahead), s.p, !!segs[0]?.smash, s.ev === 'floor');
       }
       else if (s.ev === 'net') A.playNet(s.p, when);
+    }
+  }
+
+  // 💥 스매시 멈춤 연출 시작 (t = 친 시각, t0 = 공이 출발하는 시각, 모두 방장 시계). 내 화면에서 지금부터 보이는 부분만
+  // 💥 이 선수의 스매시 연출 키 (장착 정보 looks → items.js smashFx, 테스트 주소가 있으면 그것)
+  fxOf(side, slot) { return smashLookId(smashFx(this.looks?.[side]?.[slot])); }
+
+  startSmash(t, t0, side, slot, from, fx = 'basic') {
+    const now = performance.now() / 1000 + this.offset;
+    this.endSmash();
+    if (now > t0 + 0.05) return; // 너무 늦게 왔으면 연출 없이 바로 날아감
+    const look = smashLookId(fx); // 친 사람이 장착한 스매시 연출
+    this.smash = { t, t0, side, slot, from, segs: this.segs, launched: false, look };
+    this.w.smashLook.start(look);
+    this.smashArm = { t, t0, side, slot, from }; // 슬로모션 스윙 (출발 뒤 휘두름 끝까지, smashFrame보다 조금 김)
+    this.charOf(side, slot).swingT = 0;
+    A.playSmashCharge(from, t0 - now, look);
+    A.playSmashLaunch(from, A.audioNow() + Math.max(0, t0 - now), look); // 출발 순간에 정확히 맞춰 예약
+  }
+
+  endSmash() {
+    this.smash = null;
+    this.smashDark = 0;
+    this.w.timeScale = 1;
+    this.w.smashLook.chargeOff();
+    this.w.smashCharge = 0;
+    this.w.smashZoom = 0;
+  }
+
+  // 매 프레임: 멈춤(어두워짐·당김·빛 모으기) → 출발(쾅·흔들림·불꽃) → 원래대로
+  smashFrame(now) {
+    const s = this.smash;
+    if (!s) return;
+    if (s.segs !== this.segs) { this.endSmash(); return; } // 받아쳤거나 점수가 남
+    const w = this.w;
+    if (now < s.t0) {
+      const u = Math.max(0, Math.min(1, (now - s.t) / Math.max(0.01, s.t0 - s.t)));
+      const inK = Math.min(1, (now - s.t) / 0.15); // 처음 0.15초 동안 빠르게 들어감
+      w.smashCharge = u;
+      w.smashZoom = inK;
+      this.smashDark = SMASH_FX.dark * inK;
+      w.timeScale = 1 - (1 - SMASH_FX.slow) * inK; // 세상이 느려짐 (친 사람 스윙·공은 그대로)
+      return;
+    }
+    if (!s.launched) {
+      s.launched = true;
+      w.timeScale = 1;
+      w.kick(SMASH_FX.shake);
+      w.smashLook.launch(s.from, -sideSign(s.side));
+      w.smashLook.fly(s.segs, s.t0);
+      this.smashFly = { segs: s.segs, look: s.look, bounced: false };
+    }
+    const k = Math.max(0, 1 - (now - s.t0) / SMASH_FX.back);
+    w.smashCharge = 0;
+    w.smashZoom = k * k;
+    this.smashDark = SMASH_FX.dark * k;
+    if (k <= 0) { this.smash = null; this.smashDark = 0; w.smashZoom = 0; }
+  }
+
+  // 🐢 이 선수의 스매시 스윙 자세 { yaw, pitch, tx, tz } (아니면 null). 멈춤 동안 느리게 → 출발 순간 채가 공에 닿음 → 휘두름 끝까지
+  // 스매시 소식을 기다리는 동안(waitFrame)은 뒤로 뺀 자세로 공 옆에서 기다림
+  smashPose(c, side, slot, now) {
+    const a = this.smashArm, wt = this.wait;
+    let from, yaw;
+    const S = SWING;
+    if (a && a.side === side && a.slot === slot && now < a.t0 + S.post) {
+      from = a.from;
+      if (now < a.t0) {
+        const u = Math.max(0, Math.min(1, (now - a.t) / Math.max(0.01, a.t0 - a.t)));
+        // 85%까지 크게 끌어당겨 모으며 떨림 → 마지막 15%에 세게 휘둘러 출발 순간 닿음
+        if (u < 0.85) { const q = u / 0.85; yaw = S.back + (S.pull - S.back) * (1 - (1 - q) ** 3) + Math.sin(now * 43) * 0.035 * q; }
+        else { const q = (u - 0.85) / 0.15; yaw = S.pull + (S.hit - S.pull) * q * q; }
+      } else {
+        const p = now - a.t0; // 출발 뒤: 빠르게 휘둘러 끝까지 → 준비 자세로
+        if (p < 0.08) { const q = p / 0.08; yaw = S.hit + (S.follow - S.hit) * (1 - (1 - q) * (1 - q)); }
+        else { const q = Math.min(1, (p - 0.08) / (S.post - 0.08)); yaw = S.follow + (S.ready - S.follow) * q * q * (3 - 2 * q); }
+      }
+    } else if (wt && wt.side === side && wt.slot === slot && wt.segs === this.segs) {
+      from = ballPos(this.segs, wt.at);
+      yaw = S.back + Math.sin(now * 41) * 0.03;
+    } else return null;
+    const dy = Math.max(-0.425, Math.min(0.425, from[1] - 0.98 - c.body.position.y));
+    const pitch = Math.asin(dy / 0.427) - 0.359;
+    // 채가 닿는 자세(yaw = SWING.hit)일 때 채 가운데가 공과 얼마나 어긋나는지 재서, 그만큼 몸을 옮긴다
+    const r = c.arm.rotation, y0 = r.y, x0 = r.x, b0 = c.body.rotation.y;
+    r.order = 'YXZ'; r.y = S.hit; r.x = pitch; c.body.rotation.y = (S.hit - S.ready) * 0.25;
+    c.group.updateMatrixWorld(true);
+    c.arm.localToWorld(swingTmp.set(0, 0.15, -0.4));
+    r.y = y0; r.x = x0; c.body.rotation.y = b0;
+    const m = sideSign(side);
+    return { yaw, pitch, tx: c.group.position.x + (from[0] - swingTmp.x), tz: m * (c.group.position.z + (from[2] - swingTmp.z)) };
+  }
+
+  // 찬스볼이 네트워크 너머 선수(또는 김제빵)에게 갈 때: 칠 순간이 지나도 결과가 안 왔으면 공을 그 자리에 세워 둔다 (WAIT_MAX 참고)
+  waitFrame(now) {
+    const ex = this.expect, segs = this.segs;
+    const ok = segs && ex && this.phase === 'rally' && this.net.incoming === 'chance' && !ex.whiffed && !this.holdPos
+      && !this.isMe(ex.side, ex.slot) && now > ex.t && now < ex.t + WAIT_MAX;
+    if (ok) {
+      if (!this.wait || this.wait.segs !== segs) this.wait = { segs, at: ex.t, side: ex.side, slot: ex.slot ?? 0 };
+      return;
+    }
+    const wt = this.wait;
+    if (!wt) return;
+    this.wait = null;
+    // 결과 없이 기다림이 끝남(놓침·헛스윙·너무 늦음): 세워 둔 자리에서 원래 움직임 그대로 다시 날아감 (순간 이동 없이)
+    if (this.segs === wt.segs) {
+      const sg = segAt(segs, wt.at);
+      this.segs = simulate(posAt(sg, wt.at), velAt(sg, wt.at), now, 'resume', { side: segs[0].side, grade: segs[0].grade });
+      this.played = new Set([0]);
     }
   }
 
@@ -704,6 +876,14 @@ export function armPose(c, now, remain, ballY) {
   let yaw = READY;
   if (remain < 0.4 && remain > -0.2) yaw = READY + (BACK - READY) * Math.min(1, (0.4 - remain) / 0.25);
   const st = performance.now() / 1000 - c.swingT;
+  const sw = c.smashSwing; // 🐢 스매시 슬로모션 스윙 (game.js smashPose): 정확한 자세를 바로 씀
+  if (sw) {
+    c.arm.rotation.order = 'YXZ';
+    c.arm.rotation.y = sw.yaw;
+    c.arm.rotation.x += (sw.pitch - c.arm.rotation.x) * 0.35;
+    c.body.rotation.y = (sw.yaw - READY) * 0.25;
+    return;
+  }
   if (c.swingT > 0 && st < 0.45) {
     if (c.swingBlock) {
       yaw = READY + Math.sin(Math.min(1, st / 0.3) * Math.PI) * 0.3;

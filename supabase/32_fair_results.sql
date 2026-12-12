@@ -1,4 +1,5 @@
 -- 준비하시고, 스매시! — 32단계: 코인·전적 속이기 막기 (docs/dev/accounts.md '32 공정한 결과'). 31 다음에 실행.
+-- ⚠️ 현행 아님(P-06, 이 파일 함수는 모두 뒤 파일이 다시 만듦 — 표·데이터만 여기서): pingpong_ai_rally → 86번 / pingpong_match_result → 88번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor → 이 파일 내용을 통째로 붙여 넣고 Run. 여러 번 실행해도 괜찮다.
 --
 -- ① 혼자 하기 (pingpong_ai_rally, 26의 것에 두 가지만 더함)

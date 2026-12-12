@@ -128,7 +128,7 @@
             <button type="button" onclick="openRanking()" class="lb-pill lb-rank" aria-label="랭킹"><svg class="ic big" aria-hidden="true"><use href="#i-trophy"/></svg></button>
         </div>
         <div class="lb-logo"><span id="lobbyTitle">09시까지 출근하세요</span><small id="lobbyWho">출근길 · 김부장이 기다려요</small><small id="lobbyPetTime" class="lb-pettime"></small></div>
-        <a href="/" class="lb-back" onclick="if (window.parent !== window) { parent.postMessage({ smash: 'until09-back' }, location.origin); return false; }"><span aria-hidden="true">←</span> 🏓 광장으로</a>
+        <a href="/" class="lb-back" onclick="if (window.parent !== window) { parent.postMessage({ smash: 'until09-back' }, location.origin); return false; } try { if (window.opener && window.opener.smashCommute) { window.close(); return false; } } catch (e) {}"><span aria-hidden="true">←</span> 🏓 광장으로</a>
         <div class="lb-fade" id="lobbyFade"></div>
         <div class="lb-sheet open" id="lobbySheet">
             <button type="button" class="lb-handle" id="lobbyHandle" onclick="toggleLobbySheet()" aria-label="패널 접기/펼치기" aria-expanded="true"><span></span></button>

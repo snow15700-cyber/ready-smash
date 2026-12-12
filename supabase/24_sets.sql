@@ -1,4 +1,5 @@
 -- 준비하시고, 스매시! — 24단계: 세트 보너스 (23_heads_faces.sql 다음)
+-- ⚠️ 현행 아님(P-06): pingpong_match_finish → 27번 / pingpong_ai_rally → 86번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다.
 --
 -- 머리 + 몸을 같이 입으면 '세트', 세 번째 아이템(얼굴·탁구채)까지 입으면 '완전 세트' (src/sets.js와 같게).

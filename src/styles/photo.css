@@ -1,7 +1,7 @@
 /* 📸 사진 찍기 (docs/dev/xmas.md 7단계, src/ui/photoCam.js) — '탁구 색 + 유리'
    찍는 동안 광장 버튼·채팅·알림을 다 숨기고(3D 캔버스·뷰파인더·알림 글만) 뷰파인더만 보인다 */
 body.photo-on > :not(#c):not(#photo-cam):not(#photo-album):not(#photo-fourcut):not(#toast) { visibility: hidden !important; }
-.photo-cam { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
+.photo-cam { position: fixed; inset: var(--sa-t) var(--sa-r) var(--sa-b) var(--sa-l); /* 노치 피하기 (HANDOVER E-12) */ z-index: 40; pointer-events: none; }
 .photo-cam.hidden { display: none; }
 .photo-cam button { pointer-events: auto; }
 
@@ -109,7 +109,7 @@ body.photo-on > :not(#c):not(#photo-cam):not(#photo-album):not(#photo-fourcut):n
 .pc-kept .ic { width: 15px; height: 15px; }
 
 /* 📁 앨범 창 (src/ui/photoAlbum.js) — 화면을 다 덮고 그동안 3D는 쉼 */
-.photo-album { position: fixed; inset: 0; z-index: 45; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(14,20,38,.92); }
+.photo-album { position: fixed; inset: 0; z-index: 45; display: flex; align-items: center; justify-content: center; padding: max(20px, var(--sa-t)) max(20px, var(--sa-r)) max(20px, var(--sa-b)) max(20px, var(--sa-l)); background: rgba(14,20,38,.92); }
 .photo-album.hidden { display: none; }
 .pa-card { width: min(980px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 18px; border-radius: 22px;
   background: rgba(28,38,66,.9); border: 1.5px solid var(--glass-line); color: #fff; font-family: var(--font-ui); }
@@ -160,7 +160,7 @@ body.photo-on > :not(#c):not(#photo-cam):not(#photo-album):not(#photo-fourcut):n
 .picking .pa-th:not(.picked) img { opacity: .75; }
 
 /* 🖼️ 네컷 만들기 창 (src/ui/fourcutMaker.js) — 왼쪽 미리 보기(크게) · 오른쪽 고르기 */
-.photo-fourcut { position: fixed; inset: 0; z-index: 46; display: flex; flex-direction: column; padding: 14px 18px; gap: 10px; background: #0e1426; color: #fff; font-family: var(--font-ui); }
+.photo-fourcut { position: fixed; inset: 0; z-index: 46; display: flex; flex-direction: column; padding: max(14px, var(--sa-t)) max(18px, var(--sa-r)) max(14px, var(--sa-b)) max(18px, var(--sa-l)); gap: 10px; background: #0e1426; color: #fff; font-family: var(--font-ui); }
 .photo-fourcut.hidden { display: none; }
 .fc-card { display: contents; }
 .fc-head { display: flex; align-items: center; justify-content: space-between; }

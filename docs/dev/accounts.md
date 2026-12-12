@@ -4,9 +4,18 @@
 > 서버 규칙을 바꾸면 로컬 가짜 서버(`src/localServer.js`, 브라우저 localStorage `smash-local-db`)도 같은 규칙으로.
 
 ## 1. PIN 계정
-- 설계는 기획서 5장. 진짜 정보는 Supabase DB, 브라우저에는 로그인 열쇠(`smash-token`, 30일·쓸 때마다 연장)만. 복구 단어 없음, **손님 모드** 있음(presence `guest: true`).
-- `01_accounts.sql`: 표 `pingpong_players`·`pingpong_sessions`(RLS로 잠금), 함수 `pingpong_login`·`signup`·`me`·`change_pin`·`logout`(security definer만 anon에). PIN bcrypt, 토큰 sha256. **5번 틀리면 5분 잠금**.
+- 설계는 기획서 5장. 진짜 정보는 Supabase DB, 브라우저에는 로그인 열쇠(`smash-token`, 30일·쓸 때마다 연장)만. 복구 단어 없음, **손님 모드** 있음(광장 presence `g: 1` → 머리 위 이름표 뒤 작은 '손님'·👥 목록·📜 기록 딱지, 12/10 A안). 손님 닉네임도 검사: 금칙어 + 회원 닉네임이면 막음(SQL 87 `pingpong_guest_nick`, 금칙어 목록 `src/nickRules.js` = 서버 86).
+- `01_accounts.sql`: 표 `pingpong_players`·`pingpong_sessions`(RLS로 잠금), 함수 `pingpong_login`·`signup`·`me`·`change_pin`·`logout`(security definer만 anon에). PIN bcrypt, 토큰 sha256. **5번 틀리면 5분 잠금**. 86부터 잠금 누진(5→30→60분)·PIN 바꿀 때 기존 PIN 확인. 89 🔑 **복구 코드**(PIN 분실 때 닉네임+코드+새 PIN으로 스스로 되찾기, `pingpong_recover_code`·`recover_info`·`recover`, 자세히 HANDOVER N-04).
 - 화면 `src/account.js`(서버 함수 부르기 `call`) · `ui/login.js`(로그인 `#login`·PIN 바꾸기 `#pin-change`). 같은 브라우저의 탭은 같은 계정, 로컬 테스트에서 탭마다 다른 계정은 `?acct=2`.
+
+## 1-1. 🔑 복구 코드 화면 · PIN을 잊었어요 (12/12 사용자 확정, 서버 89·95 — 화면 test, 사용자 테스트 전)
+- '복구 단어 안 씀'(기획서 5장)을 바꿈: 복구 코드 씀. 코드 = 영어+숫자 8글자 `K7QF-2M9X`(서버 89, 만들 때 한 번만 보임).
+- **가입 직후** 바로 '내 복구 코드' 화면(`showRecCode`): [복사] · '적어 뒀어요'를 체크해야 [확인].
+- **⚙️ 메뉴 '🔑 복구 코드'**: 현재 PIN 확인 → 만들기 / 이미 있으면 '새로 만들기'(예전 코드 못 씀, `recover_info.made_at` 날짜 표시). 판은 PIN 화면(`#pin-change`) 안에 `#pin-panel`·`#rec-make`·`#rec-show` 셋 중 하나(`pinPanel`).
+- **코드 없는 기존 회원**: 이 기기·이 계정당 **한 번** 안내 창 `#rec-nudge`(localStorage `smash-rec-nudged:<닉>`, 튜토리얼·업데이트 창이 닫힌 뒤 광장에서, `checkDaily`가 부름).
+- **로그인 화면 'PIN을 잊었어요'** → `#forgot-form`: 닉네임 + 코드(자동 대문자·'-') + 새 PIN 2번 → 성공하면 로그인 + 새 코드 화면('방금 쓴 코드는 이제 못 써요'). `no_code`·코드 없음 = **'운영자에게 말해 주세요'만**(연락처 따로 없음, 사용자 결정). 잠금은 로그인과 같은 횟수(95).
+- 가입 확인 화면에 '⚠️ 닉네임을 꼭 기억해 두세요 — 잊으면 계정을 찾을 수 없고 같은 닉네임으로 다시 가입도 안 돼요'(L-19). PIN 잠김 문구에 'PIN을 잊었다면 아래 PIN을 잊었어요'.
+- 코드: `ui/login.js` 맨 아래 · `account.js recoverInfo·recoverCode·recover·fmtRecCode` · 스타일 `styles/login.css` 맨 아래.
 
 ## 2. 전적 · 랭킹
 - 1대1·2대2 승패·`best_rally`, 상대 전적 표 `pingpong_h2h`(내 쪽 방향만). **각 PC가 자기 결과만** 냄(아래 4장 규칙으로 확인). 경기 중 나가면 기록 없음.
@@ -82,6 +91,9 @@
 - **코드**: 서버 `59_team_goal.sql` — 표 `pingpong_goal_weeks`(주 목록: 시작·끝·목표 2개·인정 초·뽑기 수·칭호, **1주차 시작 = SQL 처음 실행한 때**, 다시 실행해도 안 바뀜) · `pingpong_goal_got`(받은 사람) · `pingpong_goal_status(토큰|null)`(지금 주, 없으면 가장 최근에 끝난 주 + `fish`·`runs`·`people`·`done`·`ended`·`me`·`todo`) · `pingpong_goal_claim(토큰, 주)`(`ok`·`already`·`not_done`·`not_in`·`bad`). 규칙 `src/teamGoal.js`(가짜 서버 주 목록 `GOAL_WEEKS`·`goalRunOk`·마감 글자) · 화면 `ui/teamGoal.js`(불러오기·알림·받기 창, `__smash.goal`) · 전광판 `ui/plazaBoards.js` · 금빛 칭호 `achievements.js GOLD_TITLES` → `state.js pillHtml`(`.tpill.gold`, 별 `i.gs`) · 머리 위 이름표 `scene.js drawTag`(금빛이면 그려질 때 1초에 15번 다시 그림).
 - **다음 주 추가**: SQL Editor에서 `insert into public.pingpong_goal_weeks values ('2026-w2', '2026-12-07 00:00+09', '2026-12-14 00:00+09', 물고기, 주행, 10, 뽑기, 'dreamteam');`(59 맨 아래 예) + `src/teamGoal.js GOAL_WEEKS`에도 한 줄(가짜 서버). 새 칭호를 주려면 업적도 새로(achievements.js + SQL insert).
 - 아직 정할 것: 2주차부터의 목표·보상(칭호 [드림팀]은 이미 있는 사람에게 어떻게? — 사용자에게 확인).
+
+## 8-3. 🛠️ 관리자 화면 (`admin.html`, 서버 SQL 94)
+- 따로 된 페이지 `/admin.html`(`src/admin/`, 3D 없음, noindex·sitemap 안 넣음). 관리자 계정은 탁구 계정과 따로(SQL Editor에서 `pingpong__admin_set`). 토큰은 sessionStorage(창 닫으면 로그아웃). **test와 진짜는 같은 DB → 바꾸면 바로 진짜에 적용.** 12/10 test: 1단계 로그인 + 상태판 · 2단계 스위치(크리스마스 판매·설정값·주간 목표 허락, 바꾸기 창 = 지금→바뀐 뒤 + 이유 2자 이상 + 경고, `src/admin/change.js`) · 3단계 📜 변경 기록 + ↶ 되돌리기('전' 값으로, 이유 기본 '되돌리기: #id') — `HANDOVER.md` A-01·A-07. **사람 관리·신고 서버(SQL 95, 12/11)**: 찾기·코인·정지(로그인 `banned`)·임시 PIN·지우기·신고 처리 + 게임 `pingpong_report` — A-05·E-08·E-14. 화면: 탭 🛠️ 운영 · 👥 사람(`src/admin/people.js`, 찾기 → 자세히 `#people/<id>`) — 12/11 1단계(보기만) test · 2단계 바꾸기(코인·정지/풀기·임시 PIN·지우기 + 되돌리기) · 3단계 🚩 신고 탭(`src/admin/reports.js`, 안 본 것 → 대상 자세히 → 처리함, 탭 옆 안 본 수) — 2·3단계 test, 사용자 테스트 전. 공용 도우미 `src/admin/ui.js`. **SQL 96 화면(12/12, 단계별)**: 🛠️ 운영 탭 맨 위 📢 공지 한 줄(`src/admin/notice.js` — 지금 공지·쓰기(120자·파랑/주황·1~168시간/0)·지우기·기록 되돌리기 = 그때 글·종류로 시간 0) — 1단계 test(사용자 확인 12/12) · 2단계 🚨 상점 닫기 스위치(`src/admin/shop.js`, 운영 탭 맨 위 빨간 큰 토글, 닫기 창은 빨간 테두리, 기록 되돌리기 = before.closed로) test(사용자 확인 12/12) · 3단계 탭 ⚖️ 다툼(`src/admin/disputes.js`, 보기만: 날짜·1v1/2v2·🍞·A/B 팀 사람마다 보낸 결과 이겼다/졌다/안 보냄, 최근 7·14·30·90일, 200판까지) test, 사용자 테스트 전. **SQL 97 화면(12/12, 단계별)**: 1단계 탭 📊 통계(`src/admin/stats.js`, 보기만: 지금 합계 4칸 · 7/14/30일 날마다 작은 막대 그래프 7개 + 표 · 💰 코인 어디서 생기고 갔나 표(src 쉬운 말 = `SRC_NAME`, 모르는 건 그대로)) test(사용자 확인 12/12) · 2단계 👥 사람 자세히 맨 아래 💰 코인 기록(`src/admin/coinLog.js`, 최근 50줄: 언제·어디서·코인·조각·무료 뽑기·남은 코인) test, 사용자 테스트 전. 기록은 97 실행한 때부터. **🏷️ 아이템 탭(12/12, SQL 98, HANDOVER A-01 '아이템 개별 판매 중지')**: `src/admin/items.js` — 통(캐릭터·경기장·크리스마스) 칩 · 찾기 · '판매 중지만' · 표(그림·이름·종류·등급·가진 사람·판매) · [판매 중지]/[다시 팔기] → 바꾸기 창(이유) · 변경 기록 `item_sale` 되돌리기. 🎄 크리스마스 통은 운영 탭 '모두 켜기/끄기'로만, 🏆 업적 보상 옷은 못 바꿈(서버 `item_locked`). 일반 등급이 다 꺼지면 뽑기 '잠시 닫힘' → 요약 줄·바꾸기 창 경고. 이름·그림은 게임 `src/items.js`를 이 탭 처음 열 때만 불러옴(3D 라이브러리가 같이 와서). 게임 쪽: 상점 정보 `off` → `items.js SALE_OFF`(`setSaleOff`, `forSale`·`poolOpen`이 뺌) → 뽑기 목록에서 빠지고 크게 보기에 '판매 중지', 창을 연 사이 멈춘 걸 사려 하면 상점 다시 불러와 안내. 로컬 가짜 서버 `db.saleOff`(시험용 `local_test_sale`). test(사용자 확인 12/12).
 
 ## 9. 남은 일
 - **출석 도장판**(보류 중 — 낚시 먼저): 광장에 이번 주 월~금 도장 5칸, 다 찍으면 +50(주 개근). 연속 출석(「성실 교육생」)은 **주말을 건너뛰고** 셈(금 → 월도 연속)으로 고치기.

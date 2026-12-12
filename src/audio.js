@@ -683,6 +683,121 @@ export function playToss(pos) {
   tick(out, t, 2400, 1.5, 0.06, 0.006);
 }
 
+// 💥 스매시 멈춤(모으기): dur초 동안 낮은 '우우웅'이 올라가며 커지고, 출발 순간 뚝 끊김 (docs/dev/smash.md 1단계 기본 효과)
+// look: 스매시 연출 시안 (fire 🔥 · bolt ⚡ · comic 💢, smashLook.js) — 기본 소리 위에 시안마다 조금씩 덧붙임
+export function playSmashCharge(pos, dur, look = 'fire') {
+  if (!ctx || dur < 0.05) return;
+  const t = at(), end = t + dur;
+  const out = chain(t, pos, 0.5);
+  if (look === 'fire') crackle(out, t + dur * 0.2, Math.round(dur * 40), dur * 0.8, 1500, 5000, 0.18); // 불 타는 타닥타닥
+  if (look === 'bolt') { // 전기 웅웅 + 지직
+    const o = ctx.createOscillator(); o.type = 'square'; o.frequency.setValueAtTime(110, t); o.frequency.linearRampToValueAtTime(150, end);
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 23; const lg = ctx.createGain(); lg.gain.value = 0.035; lfo.connect(lg);
+    const vg = ctx.createGain(); vg.gain.setValueAtTime(0.0001, t); vg.gain.exponentialRampToValueAtTime(0.05, end - 0.02); vg.gain.linearRampToValueAtTime(0, end);
+    lg.connect(vg.gain);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800;
+    o.connect(lp).connect(vg).connect(out); o.start(t); o.stop(end + 0.02); lfo.start(t); lfo.stop(end + 0.02);
+    crackle(out, t + dur * 0.3, Math.round(dur * 25), dur * 0.7, 3000, 8000, 0.22, 'highpass');
+  }
+  if (look === 'comic') { // 만화 '뿌우웅' 올라가는 휘파람 (기본 소리는 작게)
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(300, t); o.frequency.exponentialRampToValueAtTime(1400, end);
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 9; const lg = ctx.createGain(); lg.gain.value = 30; lfo.connect(lg).connect(o.frequency);
+    const g2 = ctx.createGain(); g2.gain.setValueAtTime(0.0001, t); g2.gain.exponentialRampToValueAtTime(0.09, end - 0.03); g2.gain.linearRampToValueAtTime(0, end);
+    o.connect(g2).connect(out); o.start(t); o.stop(end + 0.02); lfo.start(t); lfo.stop(end + 0.02);
+  }
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.16, end - 0.02);
+  g.gain.linearRampToValueAtTime(0, end);
+  g.connect(out);
+  for (const [f0, f1, type, a] of [[90, 260, 'sawtooth', 0.5], [180, 520, 'triangle', 0.6]]) {
+    const o = ctx.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(f1, end);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(400, t);
+    lp.frequency.exponentialRampToValueAtTime(2200, end);
+    const k = ctx.createGain();
+    k.gain.value = a;
+    o.connect(lp).connect(k).connect(g);
+    o.start(t);
+    o.stop(end + 0.02);
+  }
+  // 바람 모이는 소리 (거꾸로 부는 휙)
+  const n = ctx.createBufferSource();
+  n.buffer = noiseBuf;
+  n.loop = true;
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.Q.value = 1.4;
+  bp.frequency.setValueAtTime(500, t);
+  bp.frequency.exponentialRampToValueAtTime(3200, end);
+  const k = ctx.createGain();
+  k.gain.value = 0.5;
+  n.connect(bp).connect(k).connect(g);
+  n.start(t);
+  n.stop(end + 0.02);
+}
+
+// 💥 스매시 출발: 묵직한 '쾅' + 날카로운 '파앙' (when = 오디오 시계, 출발 순간에 맞춰 예약)
+export function playSmashLaunch(pos, when, look = 'fire') {
+  if (!ctx) return;
+  const t = at(when);
+  const out = chain(t, pos, 0.8, true);
+  if (look === 'fire') { mode(out, t, 48, 0.5, 0.16, 0.5); burst(out, t + 0.02, { type: 'lowpass', f: 900, q: 0.5, amp: 0.25, a: 0.01, d: 0.12 }); } // 화르륵
+  if (look === 'bolt') { // 지지직 '파직!'
+    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(2600, t); o.frequency.exponentialRampToValueAtTime(120, t + 0.18);
+    const g2 = ctx.createGain(); g2.gain.setValueAtTime(0.18, t); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+    o.connect(g2).connect(out); o.start(t); o.stop(t + 0.22);
+    crackle(out, t, 18, 0.12, 4000, 10000, 0.4, 'highpass');
+  }
+  if (look === 'comic') { // '슈웅~' 내려가는 휘파람 + 뿅
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(2200, t); o.frequency.exponentialRampToValueAtTime(500, t + 0.3);
+    const g2 = ctx.createGain(); g2.gain.setValueAtTime(0.12, t); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+    o.connect(g2).connect(out); o.start(t); o.stop(t + 0.34);
+    mode(out, t, 900, 0.25, 0.03, 0.6);
+  }
+  mode(out, t, 70, 0.6, 0.09, 0.8);
+  mode(out, t, 140, 0.3, 0.05, 0.5);
+  burst(out, t, { type: 'lowpass', f: 1200, q: 0.7, amp: 0.5, a: 0.001, d: 0.09 });
+  tick(out, t, 3800, 1.2, 0.5, 0.012);
+  mode(out, t, 1400, 0.25, 0.03);
+  mode(out, t, 2900, 0.15, 0.02);
+  // 공이 찢고 지나가는 '쉬익'
+  const n = ctx.createBufferSource();
+  n.buffer = noiseBuf;
+  const hp = ctx.createBiquadFilter();
+  hp.type = 'bandpass';
+  hp.Q.value = 0.9;
+  hp.frequency.setValueAtTime(4000, t);
+  hp.frequency.exponentialRampToValueAtTime(900, t + 0.3);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.22, t + 0.03);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+  n.connect(hp).connect(g).connect(out);
+  n.start(t, 0, 0.34);
+}
+
+// 💥 스매시가 탁구대에 꽂힘 (첫 바운드, 시안마다)
+export function playSmashBounce(pos, when, look = 'fire') {
+  if (!ctx) return;
+  const t = at(when);
+  const out = chain(t, pos, 0.9, true);
+  mode(out, t, 62, 0.55, 0.12, 0.4); // 묵직한 '쿵'
+  if (look === 'fire') { burst(out, t, { type: 'lowpass', f: 1400, q: 0.6, amp: 0.35, a: 0.002, d: 0.06 }); crackle(out, t + 0.02, 14, 0.4, 1500, 6000, 0.2); }
+  if (look === 'bolt') { tick(out, t, 6000, 1, 0.6, 0.01, 'highpass'); crackle(out, t, 20, 0.15, 4000, 10000, 0.35, 'highpass'); }
+  if (look === 'comic') { // '쾅!' + 띠요옹
+    burst(out, t, { type: 'lowpass', f: 900, q: 0.7, amp: 0.45, a: 0.002, d: 0.08 });
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(180, t + 0.04); o.frequency.exponentialRampToValueAtTime(420, t + 0.3);
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 14; const lg = ctx.createGain(); lg.gain.value = 40; lfo.connect(lg).connect(o.frequency);
+    const g2 = ctx.createGain(); g2.gain.setValueAtTime(0.0001, t); g2.gain.linearRampToValueAtTime(0.12, t + 0.05); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+    o.connect(g2).connect(out); o.start(t + 0.04); o.stop(t + 0.42); lfo.start(t); lfo.stop(t + 0.42);
+  }
+}
+
 // 헛스윙: 작은 휙
 export function playWhoosh(pos) {
   if (!ctx) return;

@@ -38,14 +38,17 @@ function open() {
   q.set('v', '1211');
   if (SEASON_XMAS) q.set('xmas', '1');
   if (new URLSearchParams(location.search).get('sleigh') === '1') q.set('sleigh', '1');
-  f.src = q.toString() ? `${UNTIL09_URL}?${q}` : UNTIL09_URL;
+  const url = q.toString() ? `${UNTIL09_URL}?${q}` : UNTIL09_URL;
+  f.src = url;
   f.title = '09시까지 출근하세요';
   f.allow = 'autoplay; fullscreen';
   f.style.cssText = 'display:block;width:100%;height:100%;border:0;background:#0b1020';
   f.addEventListener('load', () => { try { f.contentWindow.focus(); } catch { f.focus(); } });
   cover.appendChild(f);
   document.body.appendChild(cover);
-  unguard = guardFrame(f, cover, { label: '🚗 출근길을 불러오는 중…', marker: '.lb-back', onBack: () => close(), onFail: () => close('🚗 출근길을 열지 못했어요 · 잠시 뒤 다시 눌러 주세요') });
+  unguard = guardFrame(f, cover, { label: '🚗 출근길을 불러오는 중…', marker: '.lb-back', onBack: () => close(), onFail: () => close('🚗 출근길을 열지 못했어요 · 잠시 뒤 다시 눌러 주세요'),
+    // 덮개가 안 열리는 브라우저(12/11 삼성 인터넷): 새 탭으로 — 09시가 window.opener.smashCommute로 계정을 이어 씀(smash-link.js)
+    alt: { label: '🔗 새 탭에서 열기', go: () => { const w = window.open(url, '_blank'); close(w ? '🚗 새 탭에서 출근길이 열렸어요' : '🚗 새 탭을 열지 못했어요 · 팝업 차단을 꺼 주세요'); } } });
   requestAnimationFrame(() => { if (cover) cover.style.opacity = '1'; });
   document.body.classList.add('cover-on'); // main.js: 덮개가 있는 동안 광장 3D를 쉬게
   plazaApi.sendInfo?.(); // 다른 사람에게 '출근 중'

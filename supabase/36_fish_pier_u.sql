@@ -1,4 +1,5 @@
 -- 준비하시고, 스매시! — 36: 'ㄷ자' 넓은 선착장 (docs/dev/fishing.md 14-9 1b, 사용자 확정 11/26 A안)
+-- ⚠️ 현행 아님(P-06): pingpong__fish_land → 46번 / pingpong__fish_bubbles → 47번 / pingpong__fish_stand → 48번 / pingpong_fish_cast → 86번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 35 다음에 실행.
 --
 --  · 나무 판: 앞 판 x −6~28 · z 39~46.5, 서쪽 팔 x −6~−2 · 동쪽 팔 x 24~28 (z 46.5~57.5), 등대 돌 받침 x −8.4~−6 · 28~30.4 (z 54.6~57.5). src/games/fishing/rules.js WOOD와 같게

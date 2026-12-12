@@ -15,8 +15,9 @@ export const OUTFITS = [
   { slot: 'bell', heart: 1, icon: '🔔', name: '방울 목걸이' },
   { slot: 'ribbon', heart: 2, icon: '🎀', name: '리본' },
   { slot: 'hat', heart: 3, icon: '🎅', name: '산타 모자' },
-  { slot: 'coat', heart: 4, icon: '🧥', name: '옷', later: true },
-  { slot: 'set', heart: 5, icon: '✨', name: '전용 세트', later: true },
+  // later = 옷 모양이 아직 없음 → 내 고양이 창에는 옷 대신 그 하트에 생기는 것(perk)을 보여 줌 (HANDOVER P-03)
+  { slot: 'coat', heart: 4, icon: '🧥', name: '옷', later: true, perk: '🏃 마중 나와요', perkTip: '들어오면 멀리서 달려와 반겨 줘요 · 탁구할 때 내 점수에 폴짝!' },
+  { slot: 'set', heart: 5, icon: '✨', name: '전용 세트', later: true, perk: '📣 탁구 응원', perkTip: '데리고 다니면 탁구대 옆에서 응원해요' },
 ];
 export const canWear = (pts, slot) => { const o = OUTFITS.find((x) => x.slot === slot); return !!o && heartOf(pts) >= o.heart; };
 export const heartsText = (pts) => '♥'.repeat(heartOf(pts)) + '♡'.repeat(MAX_HEART - heartOf(pts));

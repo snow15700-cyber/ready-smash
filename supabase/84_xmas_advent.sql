@@ -1,4 +1,5 @@
 -- 84 🎄 연말 6단계: 트리 아래 매일 선물 상자(출석) (docs/dev/xmas.md 6단계)
+-- ⚠️ 현행 아님(P-06, 이 파일 함수는 모두 뒤 파일이 다시 만듦 — 표·데이터만 여기서): pingpong_xmas_gift_status → 90번 / pingpong_xmas_gift_open → 100번 (고칠 땐 그 번호 파일을)
 -- 여러 번 실행해도 안전. 79_xmas_wishes.sql(pingpong_xmas_config 표) · 83_xmas_commute.sql 뒤에 실행.
 --
 -- 규칙 (12/9 사용자 확정):

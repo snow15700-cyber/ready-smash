@@ -773,6 +773,48 @@ html.xmas-theme.lite-glass #xmas-wish-pop .xw-card {
   color: #fff;
 }
 #xmas-wish-pop .xw-like:hover { border-color: var(--x-cream); }
+/* 🚩 소원 신고 (91) — 공감 버튼보다 조용하게, 누르면 그 자리에서 한 번 더 묻기 */
+#xmas-wish-pop .xw-item-foot { justify-content: space-between; align-items: center; gap: 8px; }
+#xmas-wish-pop .xw-rep {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: none;
+  color: rgba(255, 255, 255, .5);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#xmas-wish-pop button.xw-rep:hover { color: #fff; border-color: var(--x-cream-line-s); }
+#xmas-wish-pop .xw-rep.done { cursor: default; color: rgba(229, 208, 172, .6); }
+#xmas-wish-pop .xw-rep-ask { flex-wrap: wrap; }
+#xmas-wish-pop .xw-rep-q { font-size: 12.5px; font-weight: 700; color: #fff; line-height: 1.4; }
+#xmas-wish-pop .xw-rep-q small { display: block; font-weight: 500; color: rgba(229, 208, 172, .8); font-size: 11px; }
+#xmas-wish-pop .xw-rep-acts { display: inline-flex; gap: 6px; margin-left: auto; }
+#xmas-wish-pop .xw-rep-yes,
+#xmas-wish-pop .xw-rep-no {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--x-cream-line-s);
+  background: rgba(31, 69, 41, .68);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+#xmas-wish-pop .xw-rep-yes { background: rgba(163, 29, 29, .85); border-color: var(--x-cream); }
+#xmas-wish-pop .xw-rep-yes:disabled { opacity: .6; cursor: default; }
+#xmas-wish-pop .xw-hidden-note {
+  margin-bottom: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(109, 35, 35, .45);
+  border: 1px solid var(--x-cream-line-s);
+  color: #fff;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+#xmas-wish-pop .xw-hidden-note a { color: var(--x-cream); font-weight: 700; }
 #xmas-wish-pop .xw-empty,
 #xmas-wish-pop .xw-guest {
   text-align: center;
@@ -1162,3 +1204,6 @@ html.xmas-theme .pz-top button.pz-xmas-carol.off {
 @media (max-width: 720px) {
   #xmas-gift-pop.xa-backdrop { justify-content: center; padding: 14px; }
 }
+/* 🎁 5·10번째 특별 선물 결과 (SQL 100) */
+#xmas-gift-pop .xa-gift { margin-top: 8px; padding: 7px 12px; border-radius: 10px; background: rgba(255, 228, 158, .14); border: 1px solid rgba(255, 228, 158, .45); color: #ffe49e; font-weight: 800; font-size: 14px; }
+#xmas-gift-pop .xa-gift small { display: block; margin-top: 2px; font-weight: 600; font-size: 11.5px; color: rgba(255, 255, 255, .8); }

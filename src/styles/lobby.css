@@ -59,6 +59,8 @@ button.gear:active:not(:disabled) { box-shadow: none; transform: scale(.94); }
   background: rgba(28,38,66,.96); border: 1px solid var(--glass-line); box-shadow: 0 16px 40px rgba(0,0,0,.3); } /* 유리 칩 안이라 흐림 효과가 안 먹어서 거의 불투명 */
 .me-menu button { width: 100%; text-align: left; font-weight: 500; color: #fff; box-shadow: none; background: transparent; border-radius: 10px; }
 .me-menu button:hover { background: rgba(255,255,255,.14); transform: none !important; }
+.me-menu .me-legal { display: block; font-size: 15px; padding: 8px 12px; font-weight: 500; color: #fff; text-decoration: none; border-radius: 10px; }
+.me-menu .me-legal:hover { background: rgba(255,255,255,.14); }
 .me-stats { display: flex; gap: 6px; }
 .me-stats span { min-width: 64px; text-align: center; border-radius: 14px; padding: 5px 10px; font-size: 13px; font-weight: 500; color: rgba(255,255,255,.75); white-space: nowrap; }
 .me-stats b { display: block; font-weight: 700; font-size: 19px; color: #fff; }

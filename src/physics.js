@@ -36,15 +36,22 @@ export const winFor = (dt, tier = 0) => WINS[tier][dt > 0 ? 1 : 0];
 
 const E_TABLE = 0.8;
 // 스매시는 상대 탁구대에 처음 맞을 때 덜 튀어서 낮고 빠르게 깔려 온다 (높이 뜨지 않게)
-export const E_SMASH = 0.4;
+export const E_SMASH = 0.9; // 12/12: 내리꽂힌 만큼 높이 튀어오르게 (예전 0.4 = 낮게 깔림)
 const E_FLOOR = 0.72;
+// 💥 스매시 앞 회전(톱스핀): 친 뒤 첫 바운드까지 중력을 G × 이 값 중 하나로 (planSmash가 고름, docs/dev/smash.md).
+// 정한 날아가는 시간(match.js SMASH_FLY)이 나오는 가장 작은 값 → 높은 타점은 거의 일직선으로 내리꽂고, 낮은 타점은 네트를 넘으려고 조금 꺾임
+export const SMASH_SPINS = [0.1, 0.25, 0.4, 0.6, 0.8, 1, 1.3, 1.6, 2, 2.5, 3];
+export const SMASH_SPIN = 3;
+// 스매시가 떨어지는 자리(네트에서 m): 타점이 높으면 가깝게(가파르게 내리꽂혀 높이 튀어오름), 낮으면 멀게(덜 꺾이게)
+const smashDepth = (h) => Math.max(0.6, Math.min(1.05, 1.05 - ((h - 0.2) / 0.4) * 0.45));
 
+// seg.g: 이 구간의 중력 (스매시 첫 구간만 G × 회전 값, 나머지는 G)
 export function posAt(seg, t) {
   if (seg.rest) return [seg.p[0], seg.p[1], seg.p[2]];
   const d = Math.max(0, t - seg.t0);
   return [
     seg.p[0] + seg.v[0] * d,
-    seg.p[1] + seg.v[1] * d - 0.5 * G * d * d,
+    seg.p[1] + seg.v[1] * d - 0.5 * (seg.g || G) * d * d,
     seg.p[2] + seg.v[2] * d,
   ];
 }
@@ -52,7 +59,7 @@ export function posAt(seg, t) {
 export function velAt(seg, t) {
   if (seg.rest) return [0, 0, 0];
   const d = Math.max(0, t - seg.t0);
-  return [seg.v[0], seg.v[1] - G * d, seg.v[2]];
+  return [seg.v[0], seg.v[1] - (seg.g || G) * d, seg.v[2]];
 }
 
 // 세그먼트 목록에서 t 시점의 세그먼트
@@ -70,21 +77,22 @@ export function ballPos(segs, t) {
 }
 
 // 높이 c까지 내려오는 시간 (내려가는 쪽 근)
-function timeToHeight(y0, vy, c) {
-  const disc = vy * vy + 2 * G * (y0 - c);
+function timeToHeight(y0, vy, c, g = G) {
+  const disc = vy * vy + 2 * g * (y0 - c);
   if (disc < 0) return null;
-  const d = (vy + Math.sqrt(disc)) / G;
+  const d = (vy + Math.sqrt(disc)) / g;
   return d > 1e-5 ? d : null;
 }
 
 // 시작 상태로부터 바운드/네트/바닥 이벤트를 따라가며 궤적 세그먼트를 만든다
 export function simulate(p, v, t0, ev, extra = {}, maxDur = 4) {
-  const segs = [{ t0, p: [...p], v: [...v], ev, ...extra }];
+  const segs = [{ t0, p: [...p], v: [...v], ev, ...extra, ...(extra.smash && !extra.g ? { g: G * SMASH_SPIN } : null) }];
   for (let i = 0; i < 16; i++) {
     const s = segs[segs.length - 1];
     if (s.rest) break;
     const [x0, y0, z0] = s.p;
     const [vx, vy, vz] = s.v;
+    const g = s.g || G;
     let best = null;
 
     // 테이블 윗면. 탁구대 높이보다 낮은 곳에서 친 공(낮은 스매시를 받을 때)도
@@ -92,14 +100,14 @@ export function simulate(p, v, t0, ev, extra = {}, maxDur = 4) {
     const inside = (x, z) => Math.abs(x) <= HALF_W + R && Math.abs(z) <= HALF_L + R;
     let above = y0 >= TY + R - 1e-4;
     if (!above && vy > 0) {
-      const disc = vy * vy - 2 * G * (TY + R - y0);
+      const disc = vy * vy - 2 * g * (TY + R - y0);
       if (disc >= 0) {
-        const du = (vy - Math.sqrt(disc)) / G; // 위로 올라가며 윗면 높이를 지나는 순간
+        const du = (vy - Math.sqrt(disc)) / g; // 위로 올라가며 윗면 높이를 지나는 순간
         above = !inside(x0 + vx * du, z0 + vz * du);
       }
     }
     if (above) {
-      const d = timeToHeight(y0, vy, TY + R);
+      const d = timeToHeight(y0, vy, TY + R, g);
       if (d) {
         const x = x0 + vx * d, z = z0 + vz * d;
         if (inside(x, z)) best = { d, type: 'table' };
@@ -109,14 +117,14 @@ export function simulate(p, v, t0, ev, extra = {}, maxDur = 4) {
     if (Math.abs(vz) > 1e-4 && s.ev !== 'net') {
       const d = -z0 / vz;
       if (d > 1e-4 && (!best || d < best.d)) {
-        const y = y0 + vy * d - 0.5 * G * d * d;
+        const y = y0 + vy * d - 0.5 * g * d * d;
         const x = x0 + vx * d;
         if (Math.abs(x) < HALF_W + 0.15 && y < TY + NET_H + R && y > TY - 0.01) best = { d, type: 'net' };
       }
     }
     // 바닥
     {
-      const d = timeToHeight(y0, vy, R);
+      const d = timeToHeight(y0, vy, R, g);
       if (d && (!best || d < best.d)) best = { d, type: 'floor' };
     }
     if (!best) break;
@@ -176,10 +184,11 @@ export function findIdealHit(segs, side) {
         const dc = (planeZ - s.p[2]) / s.v[2];
         if (dc > 0) d = dc;
       }
-      const dd = timeToHeight(s.p[1], s.v[1], TY + 0.2);
+      const dd = timeToHeight(s.p[1], s.v[1], TY + 0.2, s.g || G);
       if (dd && (d === null || dd < d)) d = dd;
       if (d === null) return null;
-      d = Math.max(d, 0.14);
+      // 바운드 뒤 최소 0.14초 (느린 공이 너무 바로 오지 않게). 빠른 스매시는 그만큼 기다리면 공이 받는 사람을 1m쯤 지나가 버려서 0.05초
+      d = Math.max(d, segs[0].smash ? 0.05 : 0.14);
       const t = s.t0 + d;
       return { t, pos: posAt(s, t), side };
     }
@@ -211,28 +220,51 @@ const SHOT = {
 // 등급과 방향으로 공의 출발 속도를 계획한다
 // dir: 치는 사람 화면 기준 -1(왼쪽) ~ 1(오른쪽)
 // speed: 1이면 기본, 1.04면 4% 빠르게 (비행 시간이 그만큼 짧아짐)
-export function planShot(from, hitter, grade, dir, seed, serve = false, speed = 1) {
+// g: 날아가는 동안의 중력 (스매시 = G * SMASH_SPIN)
+export function planShot(from, hitter, grade, dir, seed, serve = false, speed = 1, g = G, depth = null) {
   const r = rng(seed);
   const cfg = SHOT[grade];
   const rs = sideSign(1 - hitter); // 받는 쪽 z 부호
   const mirror = hitter === 0 ? 1 : -1;
   let x = dir * cfg.aim * mirror + (r() * 2 - 1) * cfg.jit;
   x = Math.max(-0.66, Math.min(0.66, x));
-  const target = [x, TY + R, rs * cfg.depth];
+  const target = [x, TY + R, rs * (depth ?? cfg.depth)];
   let T = (cfg.T + (serve ? 0.1 : 0)) / speed;
   let v;
   for (let k = 0; k < 25; k++) {
     v = [
       (target[0] - from[0]) / T,
-      (target[1] - from[1] + 0.5 * G * T * T) / T,
+      (target[1] - from[1] + 0.5 * g * T * T) / T,
       (target[2] - from[2]) / T,
     ];
     const dn = -from[2] / v[2];
-    const yn = from[1] + v[1] * dn - 0.5 * G * dn * dn;
+    const yn = from[1] + v[1] * dn - 0.5 * g * dn * dn;
     if (yn > TY + NET_H + R + 0.05) break;
     T += 0.04;
   }
   return v;
+}
+
+// 💥 스매시: 출발 → 받는 사람이 칠 이상적인 순간까지 정확히 fly초가 걸리게 속도와 회전을 정한다 (docs/dev/smash.md) → { v, g }
+// 회전은 작은 값부터: 그 회전으로 정한 시간이 나오면 그걸 씀(타점이 높을수록 일직선). 속도는 배수를 반씩 좁혀 가며 찾는다(결정론)
+export function planSmash(from, hitter, dir, seed, fly) {
+  const recv = 1 - hitter;
+  let best = null;
+  for (const sp of SMASH_SPINS) {
+    const g = G * sp;
+    let lo = 0.5, hi = 8;
+    for (let i = 0; i < 26; i++) {
+      const k = (lo + hi) / 2;
+      const v = planShot(from, hitter, 'perfect', dir, seed, false, k, g, smashDepth(from[1] - TY));
+      const n = findIdealHit(simulate(from, v, 0, 'hit', { side: hitter, smash: true, g }), recv);
+      if (!n) { hi = k; continue; } // 못 받는 공이면 조금 느리게
+      const err = Math.abs(n.t - fly);
+      if (!best || err < best.err - 1e-9) best = { v, g, err };
+      if (n.t > fly) lo = k; else hi = k;
+    }
+    if (best && best.err < 0.004) break;
+  }
+  return best ? { v: best.v, g: best.g } : { v: planShot(from, hitter, 'perfect', dir, seed, false, 1.3, G * SMASH_SPIN), g: G * SMASH_SPIN };
 }
 
 // 서브: 실제 탁구처럼 친 사람 쪽 탁구대에 먼저 한 번 튄 뒤 네트를 넘어 상대 탁구대에 떨어진다.
