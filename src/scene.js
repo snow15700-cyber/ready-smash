@@ -111,6 +111,8 @@ const mat = (color, opts = {}) => new THREE.MeshLambertMaterial({ color, flatSha
 // 카메라: 어깨 뒤 낮게 + 공 따라가기 + 타격 흔들림
 // 관전 1인칭(관중석 내 자리): 눈높이 eye, 공을 따라 고개 돌리기 follow. backX: 관중석에 자리가 없을 때 (맨 뒤 가운데)
 const SEAT_CAM = { eye: 1.2, lookY: 0.8, fov: 58, maxFov: 100, follow: 0.55, lerp: 4, backX: -(HALF_W + 4.5) };
+const SMASH_CAM = { fov: 7, look: 0.3 }; // 💥 스매시 멈춤 카메라 당김: 화각 몇 도 좁힐지, 공 쪽으로 얼마나 볼지 (smash.md)
+const camLookZ = new THREE.Vector3();
 const CAM = { y: 1.5, back: 1.2, x: 0.3, lookY: 0.86, lookZ: 1.0, fov: 60, followChar: 0.75, followBall: 0.35, lerp: 7, shake: 0.05 };
 
 // 몰입 연출: 최대일 때 체육관 밝기를 이만큼 줄인다 (0.9 = 원래의 10%)
@@ -381,6 +383,26 @@ export function createWorld(canvas) {
   }));
   ballGlow.visible = false;
   ball.add(ballGlow);
+  // 💥 스매시 멈춤(모으기) 빛: 공 둘레의 따뜻한 빛이 점점 커지며 떨림 (smash.md 1단계 기본 효과). world.smashCharge(0~1)
+  const smashGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: canvasTex(64, 64, (g, w, h) => {
+      const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,236,170,0.85)'); gr.addColorStop(0.6, 'rgba(255,150,60,0.35)'); gr.addColorStop(1, 'rgba(255,120,40,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    }),
+    transparent: true, depthWrite: false, opacity: 0, blending: THREE.AdditiveBlending,
+  }));
+  smashGlow.visible = false;
+  ball.add(smashGlow);
+  function drawSmashCharge(t) {
+    const c = world.smashCharge;
+    smashGlow.visible = c > 0.001 && ball.visible;
+    if (!smashGlow.visible) return;
+    const pulse = 1 + Math.sin(t * (18 + 22 * c)) * 0.12 * c;
+    smashGlow.material.opacity = Math.min(1, 0.35 + 0.65 * c);
+    smashGlow.scale.setScalar((0.09 + 0.2 * c) * pulse);
+    ball.scale.setScalar(1 + 0.35 * c * pulse);
+  }
   let chance = null; // { segs, t0, tb, now, flash } — game.js가 매 프레임 넣음
   const wPts = [], wTg = new THREE.Vector3(), wN = new THREE.Vector3(), wV = new THREE.Vector3(), wS = new THREE.Vector3(), wQ = new THREE.Vector3();
   for (let i = 0; i < WAVE.max; i++) wPts.push(new THREE.Vector3());
@@ -481,6 +503,17 @@ export function createWorld(canvas) {
   const world = {
     renderer, scene, camera, chars, team, ball, shadow, ring, ringMove, aim, crowd,
     shake: 0,
+    smashCharge: 0, // 💥 스매시 멈춤 진행 (0~1, 공 빛) — game.js smashFrame
+    smashZoom: 0, // 💥 스매시 카메라 당김 (0~1): 화각을 좁히고 공 쪽을 봄
+    // 💥 스매시 출발 순간: 퍼지는 고리 + 불꽃 (보기만). fz = 공이 날아가는 쪽(z 부호)
+    smashBurst(pos, fz) {
+      fx.hit((emit) => {
+        emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.08, grow: 7, life: 0.35, speed: 0, up: 0, add: true });
+        emit({ tex: 'ring', n: 1, color: '#ffb347', size: 0.06, grow: 5, life: 0.5, speed: 0, up: 0, add: true, wait: 0.05 });
+        emit({ tex: 'star4', n: 10, color: ['#ffffff', '#ffe066', '#ff9a3c'], size: 0.05, grow: 0.6, life: 0.45, speed: 2.6, up: 0.6, g: 3, drag: 2.5, add: true, spin: 8 });
+        emit({ tex: 'dot', n: 14, color: ['#fff3b0', '#ffd43b', '#ffffff'], size: 0.014, life: 0.4, speed: 3.2, up: 0.4, g: 5, add: true });
+      }, pos, 2, fz);
+    },
     // 몰입 정도 k (0~1): 체육관을 어둡게 해서 선수·탁구대·공만 보이게
     setFocus(k) {
       if (Math.abs(k - focusK) < 0.003) return;
@@ -549,8 +582,11 @@ export function createWorld(canvas) {
         camera.position.y += (Math.random() - 0.5) * this.shake * P.shake;
       }
       this.shake *= Math.exp(-dt * 12);
-      if (camera.fov !== P.fov) { camera.fov = P.fov; camera.updateProjectionMatrix(); }
-      camera.lookAt(camLook);
+      // 💥 스매시 멈춤: 화각을 살짝 좁히고(당김) 공 쪽을 조금 더 봄
+      const z = this.smashZoom, fov = P.fov - SMASH_CAM.fov * z;
+      if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+      if (z > 0.001) camLookZ.copy(camLook).lerp(ball.position, SMASH_CAM.look * z);
+      camera.lookAt(z > 0.001 ? camLookZ : camLook);
     },
     // 관전 '내 자리에서'(1인칭): 관중석에 선 내 캐릭터의 눈높이에서 탁구대를 본다. 고개는 공을 따라 돌아간다
     // spot: 내 자리 {x, z} (관중석 자리가 없으면 맨 뒤 가운데), halfW: 화면 가로에 꼭 들어가야 하는 반폭
@@ -567,7 +603,7 @@ export function createWorld(canvas) {
       // 세로로 긴 화면(휴대폰)은 양쪽 선수가 들어오게 화각을 넓힌다
       const dist = Math.abs(sx) + 0.5;
       const need = (Math.atan(halfW / (camera.aspect * dist)) * 360) / Math.PI;
-      const fov = Math.min(P.maxFov, Math.max(P.fov, need));
+      const fov = Math.min(P.maxFov, Math.max(P.fov, need)) - SMASH_CAM.fov * this.smashZoom; // 💥 스매시 멈춤: 살짝 당김
       camera.position.copy(camPos);
       if (this.shake > 0.001) camera.position.y += (Math.random() - 0.5) * this.shake * CAM.shake * 0.4;
       this.shake *= Math.exp(-dt * 12);
@@ -625,6 +661,7 @@ export function createWorld(canvas) {
     clearHatch() { ballBfx.clearKid(); },
     render() {
       drawChance();
+      drawSmashCharge(performance.now() / 1000);
       if (chance) for (const m of trail) m.visible = false;
       hideTrailOverBall();
       const t = performance.now() / 1000;

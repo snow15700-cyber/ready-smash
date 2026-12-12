@@ -683,6 +683,74 @@ export function playToss(pos) {
   tick(out, t, 2400, 1.5, 0.06, 0.006);
 }
 
+// 💥 스매시 멈춤(모으기): dur초 동안 낮은 '우우웅'이 올라가며 커지고, 출발 순간 뚝 끊김 (docs/dev/smash.md 1단계 기본 효과)
+export function playSmashCharge(pos, dur) {
+  if (!ctx || dur < 0.05) return;
+  const t = at(), end = t + dur;
+  const out = chain(t, pos, 0.5);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.16, end - 0.02);
+  g.gain.linearRampToValueAtTime(0, end);
+  g.connect(out);
+  for (const [f0, f1, type, a] of [[90, 260, 'sawtooth', 0.5], [180, 520, 'triangle', 0.6]]) {
+    const o = ctx.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(f1, end);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(400, t);
+    lp.frequency.exponentialRampToValueAtTime(2200, end);
+    const k = ctx.createGain();
+    k.gain.value = a;
+    o.connect(lp).connect(k).connect(g);
+    o.start(t);
+    o.stop(end + 0.02);
+  }
+  // 바람 모이는 소리 (거꾸로 부는 휙)
+  const n = ctx.createBufferSource();
+  n.buffer = noiseBuf;
+  n.loop = true;
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.Q.value = 1.4;
+  bp.frequency.setValueAtTime(500, t);
+  bp.frequency.exponentialRampToValueAtTime(3200, end);
+  const k = ctx.createGain();
+  k.gain.value = 0.5;
+  n.connect(bp).connect(k).connect(g);
+  n.start(t);
+  n.stop(end + 0.02);
+}
+
+// 💥 스매시 출발: 묵직한 '쾅' + 날카로운 '파앙' (when = 오디오 시계, 출발 순간에 맞춰 예약)
+export function playSmashLaunch(pos, when) {
+  if (!ctx) return;
+  const t = at(when);
+  const out = chain(t, pos, 0.8, true);
+  mode(out, t, 70, 0.6, 0.09, 0.8);
+  mode(out, t, 140, 0.3, 0.05, 0.5);
+  burst(out, t, { type: 'lowpass', f: 1200, q: 0.7, amp: 0.5, a: 0.001, d: 0.09 });
+  tick(out, t, 3800, 1.2, 0.5, 0.012);
+  mode(out, t, 1400, 0.25, 0.03);
+  mode(out, t, 2900, 0.15, 0.02);
+  // 공이 찢고 지나가는 '쉬익'
+  const n = ctx.createBufferSource();
+  n.buffer = noiseBuf;
+  const hp = ctx.createBiquadFilter();
+  hp.type = 'bandpass';
+  hp.Q.value = 0.9;
+  hp.frequency.setValueAtTime(4000, t);
+  hp.frequency.exponentialRampToValueAtTime(900, t + 0.3);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.22, t + 0.03);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+  n.connect(hp).connect(g).connect(out);
+  n.start(t, 0, 0.34);
+}
+
 // 헛스윙: 작은 휙
 export function playWhoosh(pos) {
   if (!ctx) return;
