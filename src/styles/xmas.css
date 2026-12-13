@@ -1162,3 +1162,17 @@ html.xmas-theme .pz-top button.pz-xmas-carol.off {
 @media (max-width: 720px) {
   #xmas-gift-pop.xa-backdrop { justify-content: center; padding: 14px; }
 }
+
+/* 🎬 소원 달기 컷씬 (src/xmas/wishCut.js): 위아래 검은 띠 + 건너뛰기 안내, 그동안 화면 단추·창은 숨김 (📸 photo-on과 같은 방식) */
+body.xw-cutting > :not(#c):not(#xw-cut) { visibility: hidden !important; }
+#xw-cut { position: fixed; inset: 0; z-index: 800; pointer-events: none; }
+#xw-cut.hidden { display: none; }
+#xw-cut .xw-cut-bar { position: absolute; left: 0; right: 0; height: 9vh; background: #000; transition: transform 0.35s ease; }
+#xw-cut .xw-cut-bar.top { top: 0; transform: translateY(-100%); }
+#xw-cut .xw-cut-bar.bot { bottom: 0; transform: translateY(100%); }
+#xw-cut.on .xw-cut-bar { transform: none; }
+#xw-cut .xw-cut-skip {
+  position: absolute; right: 18px; bottom: calc(9vh + 10px); padding: 5px 12px; border-radius: 999px;
+  font-size: 13px; color: #fff6e0; background: rgba(20, 12, 10, 0.45); opacity: 0; transition: opacity 0.4s ease 0.3s;
+}
+#xw-cut.on .xw-cut-skip { opacity: 0.85; }

@@ -10,6 +10,7 @@
 //   msgKind       이 콘텐츠의 광장 메시지 종류 ('fish') → onMsg(m, 보낸 사람). 광장에 있는 사람이 보낸 것만 옴
 //   onSay(사람, 글)  정해진 채팅이 왔을 때
 //   spots         { 눌린 곳 id: (sp, at) => ... } 광장 3D에서 그곳을 눌렀을 때
+//   camera()      잠깐 카메라를 맡을 때 { pos, look, rate, dur } (광장 좌표, view.setFocus와 같은 모양) 또는 null — 그동안 걷기 입력도 멈춤 (🎬 소원 달기 컷씬)
 //   takesOver()   true면 광장 걷기 멈춤·내 캐릭터 숨김 (그 콘텐츠가 화면을 맡음)
 //   face(사람)     다른 사람이 볼 방향(라디안) 또는 null
 //   noEmote(사람)  😀 감정표현을 못 하는 이유(글) 또는 null — 사람 = 다른 사람(없으면 나). 음식·의자·낚시 (ui/plazaEmote.js)

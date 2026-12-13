@@ -659,6 +659,16 @@ export const EMOTES = {
       box.rotation.y = Math.sin(t * 2.4) * 0.14;
     } },
 
+  // 🎬 소원 달기 컷씬 전용 (상점·목록에 없음, xmas/wishCut.js): 두 손을 머리 위로 — 오너먼트를 들어 올림 (오너먼트는 컷씬이 손 사이에 띄움)
+  xmas_wish: { len: 1.5, hands: ['open', 'open'],
+    pose(c, k, t) {
+      tilt(c.body, 0.1 * k, 0);
+      const bob = Math.sin(t * 4) * 0.01 * k;
+      c.L.to(V(-0.1, 1.46 + bob, -0.1), [0, 0, 0.5]);
+      c.R.to(V(0.1, 1.46 + bob, -0.1), [0, 0, -0.5]);
+      c.look(0, 0, 0.22 * k); // 위를 올려다봄
+    } },
+
   // 27 눈사람 만들기 (고급): 앞에서 눈을 뭉쳐 미니 눈사람을 2단으로 짠! 완성
   xmas_snowman: { len: 3, hands: ['open', 'open'], sfx: [[0.4, 'whirl'], [1.7, 'tada']],
     build: (c) => {

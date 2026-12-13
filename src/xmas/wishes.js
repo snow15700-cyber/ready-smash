@@ -9,6 +9,7 @@ import { watchIcons } from '../emojiIcons.js';
 import { hud } from '../ui/hud.js';
 import { registerAddon, plazaApi } from '../ui/plazaAddons.js';
 import { logNews } from '../ui/plazaLog.js';
+import { playWishCut, stopWishCut, tickWishCut, wishCutCam, wishCutPlaying } from './wishCut.js';
 import { IS_MOBILE, esc, world } from '../ui/state.js';
 
 const ORNAMENTS = [
@@ -33,9 +34,10 @@ let formOrn = 'ball';
 let formText = '';
 let formAnon = false;
 let saving = false;
+let lastDir = [0, 1]; // 트리 → 나 방향 (창을 열 때 자리)
 
-function syncTree(highlightId = null) {
-  world.plaza?.xmasTree?.setWishes(wishes, highlightId);
+function syncTree(highlightId = null, opts) {
+  world.plaza?.xmasTree?.setWishes(wishes, highlightId, opts);
 }
 
 async function loadWishes(highlightId = null) {
@@ -79,6 +81,7 @@ function openModal(dir = [0, 1]) {
   ensureModal();
   isOpen = true;
   tab = 'browse';
+  lastDir = dir;
   if (mine) {
     formOrn = ORN_MAP[mine.ornament] ? mine.ornament : 'ball';
     formText = mine.text || '';
@@ -305,14 +308,28 @@ async function onSubmit(e) {
       formText = r.wish.text;
       formOrn = r.wish.ornament;
       formAnon = r.wish.anonymous;
-      syncTree(r.wish.id);
-      playUI(r.is_new ? 'legend' : 'click');
-      hud.toast(r.is_new ? '🎄 트리에 내 소원 오너먼트를 달았어요!' : '🎄 내 소원을 수정했어요!', 2600);
+      tab = 'browse';
+      // 🎬 소원 달기 컷씬 (4초, 누르면 건너뛰기 — wishCut.js): 창을 닫고 오너먼트가 트리로 날아가 붙음
+      const tree = world.plaza?.xmasTree;
+      const isNew = !!r.is_new;
+      syncTree(r.wish.id, { hold: !!tree });
+      if (isOpen && tree) {
+        isOpen = false;
+        modal?.classList.add('hidden');
+        const ok = playWishCut({
+          tree, wish: r.wish, center: [TREE.x, TREE.z], dir: lastDir,
+          onEnd: () => hud.toast(isNew ? '🎄 트리에 내 소원 오너먼트를 달았어요!' : '🎄 내 소원을 수정했어요!', 2600),
+        });
+        if (!ok) { tree.releasePulse?.(); closeModal(); }
+      } else {
+        tree?.releasePulse?.();
+        playUI(isNew ? 'legend' : 'click');
+        hud.toast(isNew ? '🎄 트리에 내 소원 오너먼트를 달았어요!' : '🎄 내 소원을 수정했어요!', 2600);
+      }
       if (r.is_new) {
         logNews(`🎄 ${r.wish.nick}님이 트리에 소원을 달았어요!`);
         plazaApi.send?.({ k: 'xwish', nick: r.wish.nick, orn: r.wish.ornament, id: r.wish.id, isNew: true });
       }
-      tab = 'browse';
     } else if (r.status === 'no_session' || r.status === 'guest') {
       hud.toast('🔒 로그인하면 소원을 달 수 있어요!', 2200);
     } else if (r.status === 'empty') {
@@ -346,15 +363,18 @@ if (SEASON_XMAS) {
     id: 'xmas_wishes',
     spots: { xmas_tree: onTreeClick },
     msgKind: 'xwish',
+    camera: wishCutCam,
     onMsg(m, who) {
       const nick = String(m.nick || who?.nick || '익명의 산타').slice(0, 12);
       if (m.isNew) logNews(`🎄 ${nick}님이 트리에 소원을 달았어요!`);
-      if (performance.now() - lastRefresh > 1200) loadWishes(m.id || null);
+      if (performance.now() - lastRefresh > 1200 && !wishCutPlaying()) loadWishes(m.id || null);
     },
     frame() {
+      tickWishCut();
       if (!loaded && !loading && world.plaza?.xmasTree) loadWishes();
     },
     hidden() {
+      stopWishCut();
       if (isOpen) closeModal();
     },
   });
@@ -362,6 +382,14 @@ if (SEASON_XMAS) {
 
 export const xmasWishDebug = SEASON_XMAS ? {
   open: () => openModal([0, 1]),
+  // 🎬 컷씬만 다시 보기 (내 소원이 있을 때): __smash.xmasWish.cut()
+  cut: () => {
+    const tree = world.plaza?.xmasTree;
+    if (!mine || !tree) return false;
+    const w = wishes.find((x) => x.id === mine.id) || mine;
+    syncTree(mine.id, { hold: true });
+    return playWishCut({ tree, wish: w, center: [TREE.x, TREE.z], dir: lastDir });
+  },
   close: closeModal,
   reload: () => loadWishes(),
   get wishes() { return wishes; },
