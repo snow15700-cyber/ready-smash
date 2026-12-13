@@ -833,10 +833,11 @@ const LASTRIDE_SCENES = [
 
 /* ---------- 이어 달리기 순서 (장면 이음새 시안, 12/13) ----------
    tour = 장면을 차례로 지나감(초). 곡이 정해지면(3단계) 곡의 바뀌는 마디에 맞춰 다시 정함.
-   home = 집으로 가는 길(엔딩 ①·②) · lake = 갈림길에서 얼음 호수 지름길(엔딩 ③) */
+   home = 집으로 가는 길(엔딩 ①·②) · lake = 갈림길에서 얼음 호수 지름길(엔딩 ③)
+   같은 장면이 다시 나와도 됨(12/13 사용자) — 도시 → 다리 → 설원으로 갈수록 황량해지되 사이사이 앞 장면이 한 번 더. */
 const LASTRIDE_TOURS = {
-    home: [['office', 18], ['steam', 18], ['bridge', 16], ['train', 18], ['house', 14]],
-    lake: [['office', 18], ['steam', 18], ['bridge', 16], ['train', 18], ['lake', 14]],
+    home: [['office', 16], ['steam', 14], ['office', 10], ['bridge', 16], ['steam', 10], ['train', 18], ['bridge', 10], ['train', 16], ['house', 14]],
+    lake: [['office', 16], ['steam', 14], ['office', 10], ['bridge', 16], ['steam', 10], ['train', 18], ['bridge', 10], ['train', 16], ['lake', 14]],
 };
 function makeTimeline(list) {
     const total = list.reduce((a, [, d]) => a + d, 0);
@@ -895,7 +896,7 @@ function buildLastride(scene, which) {
         });
         // 하늘(멀리 큰 판, 안개 안 받음) — 장면마다 하나, 서로 겹쳐 바뀜
         const sky = mesh(new THREE.PlaneGeometry(1500, 460), basic(0xffffff, { map: s.sky, fog: false, depthWrite: false, transparent: true }), 0, 210, -585 + kinds.indexOf(kind) * 0.5, root);
-        sky.renderOrder = -1;
+        sky.renderOrder = -1; sky.material.userData.curved = true;   // 하늘은 굽은 길(19)에서 뺌
         // 멀리 있는 것(실루엣·탑·오로라)은 투명도로 천천히 나타남/사라짐
         const fadeMats = [];
         far.traverse(o => { if (o.material && !fadeMats.includes(o.material)) { fadeMats.push(o.material); if (o.material.userData.base == null) o.material.userData.base = o.material.opacity; o.material.transparent = true; } });
@@ -920,13 +921,13 @@ function buildLastride(scene, which) {
     for (let i = 0; i < N; i++) { pos[i * 3] = (r() - 0.5) * BX * 2; pos[i * 3 + 1] = r() * BY; pos[i * 3 + 2] = BZ0 + r() * (BZ1 - BZ0); vel[i] = 0.6 + r() * 0.8; }
     const pgeo = new THREE.BufferGeometry(); pgeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const points = new THREE.Points(pgeo, new THREE.PointsMaterial({ map: TEX.soft, color: 0xeef4ff, size: 0.42, transparent: true, opacity: 0.9, depthWrite: false, fog: true }));
-    points.frustumCulled = false; root.add(points);
+    points.frustumCulled = false; points.material.userData.curved = true; root.add(points);
     let lines = null, streakPos = null;
     if (NL) {
         streakPos = new Float32Array(NL * 6);
         const lgeo = new THREE.BufferGeometry(); lgeo.setAttribute('position', new THREE.BufferAttribute(streakPos, 3));
         lines = new THREE.LineSegments(lgeo, new THREE.LineBasicMaterial({ color: 0xdfe8ff, transparent: true, opacity: 0.32, fog: true, depthWrite: false }));
-        lines.frustumCulled = false; root.add(lines);
+        lines.frustumCulled = false; lines.material.userData.curved = true; root.add(lines);
     }
 
     // 내 차 빛: 헤드라이트가 길에 비침 + 빨간 미등 번짐 (차 메시에 붙임)
