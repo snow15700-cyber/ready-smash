@@ -99,9 +99,16 @@ $('howto').addEventListener('click', (e) => { if (e.target === $('howto')) close
 const UPD_KEY = 'smash-updates-seen'; // 본 업데이트 id
 let updMod = null, updLoad = null, updRendered = false;
 const loadUpdates = () => (updMod ? Promise.resolve(updMod) : (updLoad ||= import('../updates.js').then((m) => (updMod = m)).catch((e) => { updLoad = null; throw e; })));
+// 처음 해 보는 사람(이 브라우저에서 튜토리얼·업데이트 둘 다 본 적 없음)은 업데이트 창을 저절로 안 띄우고 N 표시도 없음 (xmas.md 9장 0번, 12/13)
+//  → 처음 확인할 때 지금 최신 업데이트를 '본 것'으로 조용히 적어 둠. 다음 새 업데이트부터는 보통 사람처럼 뜸
+let updFresh = false;
+try { updFresh = !localStorage.getItem(UPD_KEY) && !localStorage.getItem(HOWTO_KEY); } catch { /* 무시 */ }
 export function updSeen(latest = updMod?.LATEST_UPDATE) {
   if (!latest) return true;
-  try { return localStorage.getItem(UPD_KEY) === latest; } catch { return true; }
+  try {
+    if (updFresh) { localStorage.setItem(UPD_KEY, latest); updFresh = false; return true; }
+    return localStorage.getItem(UPD_KEY) === latest;
+  } catch { return true; }
 }
 export function refreshUpdDot() {
   loadUpdates().then((m) => { $('upd-dot').classList.toggle('hidden', updSeen(m.LATEST_UPDATE)); }).catch(() => {});
