@@ -232,7 +232,8 @@ export function createWorld(canvas) {
     // (12/2 고침: 전에는 이때 arena가 없어 멈춰서 ?bg= 주소로 열면 화면이 안 나왔음)
     const e = arena || a;
     scene.fog = new THREE.Fog(e.sky, e.fog[0], e.fog[1]);
-    camera.far = e.far; camera.updateProjectionMatrix();
+    // 보이는 거리는 넘겨받은 것(광장이면 광장 700) — 12/13 고침: 전에는 광장도 고른 배경 값(체육관 80)을 써서 하늘 공(반지름 90) 꼭대기가 잘려 하늘에 다각형 구멍이 보였음
+    camera.far = a.far || e.far; camera.updateProjectionMatrix();
     const [hs, hg, hi] = e.light.hemi;
     hemi.color.set(hs); hemi.groundColor.set(hg); hemi.intensity = hi;
     sun.color.set(e.light.sun[0]); sun.intensity = e.light.sun[1]; sun.position.set(...e.light.sun[2]);
