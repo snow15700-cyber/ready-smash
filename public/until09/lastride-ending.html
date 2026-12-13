@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex, nofollow"> <!-- 시안 페이지: 검색에 안 나오게 (HANDOVER L-16) -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>마지막 퇴근길 — 엔딩 컷신 시안</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  canvas#c { display: block; position: fixed; inset: 0; width: 100%; height: 100%; }
+  .bar { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 5; display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; max-width: 96vw;
+         padding: 6px 10px; border-radius: 16px; background: rgba(10,16,32,0.6); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.14); }
+  .bar button { border: 0; border-radius: 12px; padding: 8px 12px; font: 700 14px inherit; font-family: inherit; color: #fff; background: rgba(255,255,255,0.12); cursor: pointer; }
+  .bar button.sel { background: #ffb45a; color: #1a1206; box-shadow: 0 0 12px #ffb45a; }
+  .bar b { color: #fff; font-size: 14px; align-self: center; padding: 0 4px; }
+  #cap { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 5; color: #fff; font: 700 14px inherit; font-family: inherit; padding: 6px 12px; border-radius: 10px; background: rgba(5,8,15,0.6); white-space: nowrap; }
+  body.clean .bar, body.clean #cap { display: none; }
+  @media (max-width: 900px) { .bar button { padding: 6px 9px; font-size: 12px; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="cap"></div>
+<div class="bar"><b id="etitle">🎬 엔딩</b><span id="eBtns" style="display:contents"></span><b>|</b><span id="cutBtns" style="display:contents"></span>
+  <b>|</b><button id="again">↺ 처음부터</button><button id="pause">⏸ 멈춤</button><button id="sound">🔊 소리 켜기</button>
+  <audio id="song" src="audio/lastride.mp3" preload="auto"></audio>
+</div>
+<script src="js/lib/three.min.js"></script>
+<script>
+/* 차 모델이 쓰는 빛 번짐 도우미 (js/11-effects.js 맨 위와 같음 — lastride.html과 같은 사본) */
+const GLOW_TEX = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.65)');
+    gr.addColorStop(0.6, 'rgba(255,255,255,0.15)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+})();
+const GLOW_MATS = [], glowMatCache = {};
+function glowMat(color, opts = {}) {
+    const key = color + '_' + (opts.fog === false ? 'nf' : 'f') + '_' + (opts.opacity || 1);
+    if (glowMatCache[key]) return glowMatCache[key];
+    const m = new THREE.SpriteMaterial({ map: GLOW_TEX, color, transparent: true, opacity: opts.opacity || 1, blending: THREE.AdditiveBlending, depthWrite: false, fog: opts.fog !== false });
+    GLOW_MATS.push(m); glowMatCache[key] = m; return m;
+}
+function glowSprite(color, size, opts) { const s = new THREE.Sprite(glowMat(color, opts)); s.scale.set(size, size, 1); s.userData.isGlow = true; return s; }
+</script>
+<script src="js/07-car-models.js"></script>
+<script src="js/27-lastride-scenes.js"></script>
+<script src="js/28-lastride-radio.js"></script>
+<script src="js/29-lastride-fx.js"></script>
+<script src="js/30-lastride-phone.js"></script>
+<script src="js/32-lastride-paint.js"></script>
+<script src="js/33-lastride-ending.js"></script>
+<script>
+/* 5단계 🎬 엔딩 컷신 시안 (docs/dev/commute/lastride.md 4-8장) — 필터 B · 그림 한 장 + 줌 (12/13 사용자 확정)
+   주소 ?e=1|2|3(엔딩 고르기, 기본 ①) &cut=1~7(그 컷부터) &t=초(그 컷의 그 때에서 멈춤, 스크린샷용) &clean=1(버튼 숨김)
+   🔊 소리 = 곡의 마지막 부분(140초부터, 라디오 소리)이 이어짐 + 새 문자 '띵' */
+const q = new URLSearchParams(location.search);
+if (q.get('clean')) document.body.classList.add('clean');
+const canvas = document.getElementById('c'), DPR = Math.min(devicePixelRatio, 2);
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false }); renderer.autoClear = false;
+let radio = null;
+const song = document.getElementById('song');
+const E = [1, 2, 3].includes(+q.get('e')) ? +q.get('e') : 1;   // ?e=2 → ② 함께 얼어붙기 · ?e=3 → ③ 닿지 않는 길
+document.getElementById('etitle').textContent = '🎬';
+const eBtns = document.getElementById('eBtns');
+[[1, '① 꺼진 불빛'], [2, '② 함께 얼어붙기'], [3, '③ 닿지 않는 길']].forEach(([n, name]) => { const b = document.createElement('button'); b.textContent = name; b.className = n === E ? 'sel' : ''; b.onclick = () => { q.set('e', n); q.delete('cut'); q.delete('t'); location.search = q.toString(); }; eBtns.appendChild(b); });
+const ending = makeLastrideEnding(renderer, { ending: E, pixelRatio: DPR,
+    onCue: () => { if (radio && !song.paused) lastrideChime(radio.ac || radio._ac, false); } });
+const HOLD = q.get('t') != null ? +q.get('t') : null;
+if (q.get('cut')) ending.jump(+q.get('cut') - 1);
+let paused = HOLD != null, last = performance.now(), held = false;
+const cap = document.getElementById('cap');
+const btns = document.getElementById('cutBtns');
+ending.cuts.forEach((c, i) => { const b = document.createElement('button'); b.textContent = i + 1; b.onclick = () => { ending.jump(i); paused = false; startSong(i); }; btns.appendChild(b); });
+
+function frame(now) {
+    let dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (HOLD != null && !held) { dt = HOLD; held = true; } else if (paused) dt = 0;
+    const W = innerWidth, H = innerHeight, PW = Math.floor(W * DPR), PH = Math.floor(H * DPR);
+    if (canvas.width !== PW || canvas.height !== PH) renderer.setSize(PW, PH, false);
+    renderer.setRenderTarget(null); renderer.setViewport(0, 0, PW, PH); renderer.setClearColor(0, 1); renderer.clear();
+    const s = Math.min(PW / 16, PH / 9), w = Math.floor(16 * s), h = Math.floor(9 * s);   // 16:9 틀
+    ending.draw(Math.floor((PW - w) / 2), Math.floor((PH - h) / 2), w, h, dt);
+    const c = ending.cuts[ending.cut];
+    cap.textContent = `컷 ${ending.cut + 1}/${ending.cuts.length} · ${c.cap}` + (ending.done ? ' · 끝' : '');
+    btns.querySelectorAll('button').forEach((b, i) => b.classList.toggle('sel', i === ending.cut));
+    requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// 🔊 곡의 마지막 부분: 컷신 시작 = 곡 140초 (컷 i부터 보면 그만큼 뒤에서)
+function startSong(fromCut = 0) {
+    if (!radio) return;
+    const off = ending.cuts.slice(0, fromCut).reduce((a, c) => a + c.dur, 0);
+    song.currentTime = 140 + off; song.play();
+}
+document.getElementById('sound').onclick = (e) => {
+    if (!radio) { radio = makeRadio(song); radio.setStatic(0.15); e.target.textContent = '🔇 소리 끄기'; radio.resume(); startSong(ending.cut); return; }
+    if (song.paused) { song.play(); e.target.textContent = '🔇 소리 끄기'; } else { song.pause(); e.target.textContent = '🔊 소리 켜기'; }
+};
+document.getElementById('again').onclick = () => { ending.restart(); paused = false; startSong(0); };
+document.getElementById('pause').onclick = (e) => { paused = !paused; e.target.textContent = paused ? '▶ 이어서' : '⏸ 멈춤'; if (radio) paused ? song.pause() : song.play(); };
+window.__ending = ending;
+</script>
+</body>
+</html>

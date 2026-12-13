@@ -1,4 +1,4 @@
-// 🎄 소원 탭 (SQL 103 pingpong_admin_wishes · _wish_edit · _wish_hide · _wish_delete)
+// 🎄 소원 탭 (SQL 103 pingpong_admin_wishes · _wish_edit · _wish_hide · _wish_delete · 109 📷 _wish_photo · _wish_photo_delete)
 // 사람들은 소원을 여러 개 달 수 있고 고칠 수 없음(하루 5개) → 고치기·숨기기·지우기는 여기서만.
 // 바꿀 때마다 이유(2자 이상) + 확인 창, 변경 기록에 남음.
 import { api } from './api.js';
@@ -50,21 +50,54 @@ export async function renderWishes(box, ctx) {
           <td>${kst(w.created_at)}</td>
           <td>${w.player_id ? `<a class="adm-link" href="#people/${encodeURIComponent(w.player_id)}">${esc(w.nick)}</a>` : esc(w.nick)}
             ${w.anonymous ? '<span class="adm-pill off" title="다른 사람에겐 익명의 산타로 보여요">익명</span>' : ''}</td>
-          <td class="adm-why">${ORN[w.ornament] || ''} ${esc(w.text)}</td>
+          <td class="adm-why">${ORN[w.ornament] || ''} ${esc(w.text)}${w.has_photo ? `<div class="adm-wph" data-wph="${esc(w.id)}"><button class="adm-btn ghost sm" data-w="photo" data-id="${esc(w.id)}" type="button">📷 사진 보기</button></div>` : ''}</td>
           <td>${num(w.likes)}</td>
           <td>${+w.reports ? `<b>${num(w.reports)}</b>` : '<span class="adm-dim">0</span>'}</td>
           <td>${w.hidden ? '<span class="adm-pill bad">숨김</span>' : '<span class="adm-pill on">보임</span>'}</td>
           <td class="adm-act">
             <button class="adm-btn ghost sm" data-w="edit" data-id="${esc(w.id)}" type="button">✏️ 고치기</button>
             <button class="adm-btn ghost sm" data-w="hide" data-id="${esc(w.id)}" type="button">${w.hidden ? '👁️ 되살리기' : '🙈 숨기기'}</button>
+            ${w.has_photo ? `<button class="adm-btn ghost sm" data-w="phdel" data-id="${esc(w.id)}" type="button">📷 사진만 지우기</button>` : ''}
             <button class="adm-btn red sm" data-w="del" data-id="${esc(w.id)}" type="button">🗑️ 지우기</button>
           </td>
         </tr>`).join('')}</tbody>
     </table></div>`;
   body.querySelectorAll('[data-w]').forEach((b) => {
     const w = rows.find((x) => String(x.id) === b.dataset.id);
-    b.onclick = () => (b.dataset.w === 'edit' ? onEdit : b.dataset.w === 'hide' ? onHide : onDelete)(w, ctx);
+    const k = b.dataset.w;
+    if (k === 'photo') { b.onclick = () => showPhoto(w, b, ctx); return; }
+    b.onclick = () => (k === 'edit' ? onEdit : k === 'hide' ? onHide : k === 'phdel' ? onPhotoDelete : onDelete)(w, ctx);
   });
+}
+
+// 📷 109: 사진 보기 (숨긴 소원도) — 그 칸에 작게, 누르면 새 탭에서 크게
+async function showPhoto(w, btn, ctx) {
+  if (!w) return;
+  btn.disabled = true; btn.textContent = '불러오는 중…';
+  const r = await api.wishPhoto(w.id);
+  if (r.status === 'no_admin') return ctx.kick();
+  const box = btn.parentElement;
+  if (r.status !== 'ok' || !/^data:image\/jpeg;base64,/.test(r.photo || '')) { box.innerHTML = '<span class="adm-dim">사진이 없어요(지워졌을 수 있어요)</span>'; return; }
+  const img = new Image();
+  img.src = r.photo; img.alt = '소원 사진'; img.title = '누르면 크게';
+  img.style.cssText = 'display:block;max-width:260px;max-height:180px;margin-top:6px;border-radius:8px;cursor:zoom-in';
+  img.onclick = () => { const wv = window.open(); if (wv) { wv.document.title = '소원 사진'; const im = wv.document.createElement('img'); im.src = r.photo; im.style.maxWidth = '100%'; wv.document.body.appendChild(im); } };
+  box.replaceChildren(img);
+}
+
+async function onPhotoDelete(w, ctx) {
+  if (!w) return;
+  const r = await openChange({
+    title: '📷 사진만 지우기',
+    now: `${who(w)} · "${esc(w.text)}" · 사진 있음`,
+    preview: () => ({ html: '사진 없음 <span class="adm-dim">(글·공감은 그대로)</span>', value: true }),
+    note: '<b>되돌릴 수 없어요.</b> 글은 괜찮은데 사진만 문제일 때 써요. 소원을 통째로 가리려면 \'숨기기\'를 써 주세요.',
+    reasonHint: '예: 다른 사람 얼굴이 허락 없이 찍힘',
+    okLabel: '사진 지우기',
+    danger: true,
+    run: (_v, reason) => api.wishPhotoDelete(w.id, reason),
+  });
+  return ctx.after(r, '사진을 지웠어요');
 }
 
 const who = (w) => `<b>${esc(w.nick)}</b>${w.anonymous ? ' <span class="adm-dim">(익명)</span>' : ''}`;

@@ -96,8 +96,17 @@ button.icon-btn:active:not(:disabled) i { transform: scale(.95); }
 .howto-pop .howto ul { margin: 4px 0; }
 /* 업데이트 내역 창 */
 .howto-pop .howto.upd { width: min(500px, 100%); overflow: hidden; } /* 목록만 스크롤, 닫기 버튼은 늘 보임 */
-.upd-list { flex: 1 1 auto; min-height: 0; overscroll-behavior: contain; overflow-y: auto; margin: 0 -10px; padding: 0 10px; display: flex; flex-direction: column; gap: 14px; }
-.upd-day h3 { margin: 4px 0 8px; font-size: 18px; font-weight: normal; color: var(--ink); display: flex; align-items: center; gap: 6px; }
+.upd-list { flex: 1 1 auto; min-height: 0; overscroll-behavior: contain; overflow-y: auto; margin: 0 -10px; padding: 0 10px; display: flex; flex-direction: column; gap: 8px; }
+/* 날짜별 접기·펴기 (login.js toggleUpdDay) — 처음엔 최신만 펼침 */
+.upd-day { border-radius: 16px; border: 2px solid transparent; background: rgba(255, 255, 255, .35); }
+.upd-day.open { border-color: #f3c58a; }
+.upd-head { width: 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 10px 12px; margin: 0; background: none; box-shadow: none; border-radius: 14px; text-align: left; font-size: 18px; color: var(--ink); }
+.upd-head:active { transform: none; }
+.upd-date { font-size: 18px; }
+.upd-arrow { margin-left: auto; color: var(--muted); font-size: 14px; transition: transform .2s; }
+.upd-day.open .upd-arrow { transform: rotate(180deg); }
+.upd-body { display: none; padding: 0 10px 10px; }
+.upd-day.open .upd-body { display: block; }
 .upd-new { font-size: 12px; color: #fff; background: #ff3b30; border-radius: 999px; padding: 2px 8px; }
 .upd-tag { font-size: 13px; color: var(--orange-ink); background: #ffe9d8; border-radius: 999px; padding: 2px 10px; }
 .howto-pop .upd-big { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }

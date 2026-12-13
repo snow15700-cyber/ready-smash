@@ -4,7 +4,7 @@
 //  · 가로등 밤 불빛: 진짜 조명(무거움) 대신 바닥에 빛 웅덩이 그림 + 전구 둘레 빛 번짐 (가벼움)
 import * as THREE from 'three';
 import { canvasTex, glowSprite, std } from './arena-kit.js';
-import { ARMS, BF_DOCK, LH_BASES, PIER } from './campusLayout.js';
+import { ARMS, BF_DOCK, CLIFF, LH_BASES, PIER } from './campusLayout.js';
 
 // ── 바다 2단계 (plaza.md 9장, 사용자 확정 11/29 ①②③④, 기본으로 켬 · ?sea2=0 이면 예전 바다)
 //  ① 보는 각도에 따라: 발밑은 맑은 청록, 비스듬히 보이는 먼 바다는 하늘색을 비춤(시간대·날씨 하늘색 그대로)
@@ -19,7 +19,7 @@ export const SEA_U = {
   uSunDir: { value: new THREE.Vector3(0.3, 0.6, 0.5).normalize() }, uSunCol: { value: new THREE.Color('#fff4e0') }, uSunK: { value: 1 },
   uRipple: { value: null },
   // ③ 기슭 네모들 (x0, z0, x1, z1): 섬(광장 땅) · 선착장 앞 판 · 양쪽 팔 · 등대 받침 2 · 대어잡이 방파제 2
-  uShore: { value: [[-36, -31, 34, 39], [PIER.x0, PIER.z0, PIER.x1, PIER.z1], ...ARMS.map((A) => [A.x0, A.z0, A.x1, A.z1]), ...LH_BASES.map((B) => [B.x0, B.z0, B.x1, B.z1]),
+  uShore: { value: [[CLIFF.x0, -31, 34, 39], [PIER.x0, PIER.z0, PIER.x1, PIER.z1], ...ARMS.map((A) => [A.x0, A.z0, A.x1, A.z1]), ...LH_BASES.map((B) => [B.x0, B.z0, B.x1, B.z1]),
     // 🐋 대어잡이 방파제(테트라포드까지 조금 넓게, 배 쪽은 그대로) — bigfish.md 8-7
     [BF_DOCK[0].x0 - 1.6, 38.6, BF_DOCK[0].x1, BF_DOCK[0].z1 + 1.6], [BF_DOCK[1].x0, BF_DOCK[1].z0, BF_DOCK[1].x1 + 1.6, BF_DOCK[1].z1 + 1.6]].map((r) => new THREE.Vector4(...r)) },
 };

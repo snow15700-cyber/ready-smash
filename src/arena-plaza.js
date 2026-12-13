@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { addBox, std } from './arena-kit.js';
 import { buildCampus } from './campusBuild.js';
 import { fillProps } from './campusModels.js';
-import { ARMS, BF_BOAT, BF_DOCK, SEA_Y, onBfDock, BOARD, CAT_NOOK, DECK, FOUNTAIN, heightAt, KIM_SPOT, LIGHTHOUSES, MARKET, onPier, PARKING, PIER, PLANTERS, SHOP_SPOTS, STAIRS, SPAWN, SPOTS, TABLE_SPOTS, toWorld } from './campusLayout.js';
+import { ARMS, CLIFF, BF_BOAT, BF_DOCK, SEA_Y, onBfDock, BOARD, CAT_NOOK, DECK, FOUNTAIN, heightAt, KIM_SPOT, LIGHTHOUSES, MARKET, onPier, PARKING, PIER, PLANTERS, SHOP_SPOTS, STAIRS, SPAWN, SPOTS, TABLE_SPOTS, toWorld } from './campusLayout.js';
 import { DECK_TELE_Z } from './campusProps.js';
 import { ALLEY_LAMPS, REST_PLANTERS, SIGNPOST, STATUE } from './plazaInner.js';
 import { GACHA_OUT, SHOP_D } from './campusShops.js';
@@ -49,7 +49,7 @@ const GACHA = SHOPS.find((s) => s.id === 'shop');
 // 걸을 수 있는 곳 (m)
 export const PLAZA = {
   // 12/1 사용자: 광장 바깥 잔디도 눌러서 걸어감 — 서쪽 축구장·주차 빌딩 둘레 · 북쪽 본관 앞 · 동쪽 풀밭 · 남쪽 절벽 끝 앞까지
-  minX: -35.9, maxX: 31, minZ: -28.6, // 12/12 🚶 둘레길(xmas.md 8단계): 서쪽 땅 끝(주차 빌딩 뒤)·북쪽 본관 밑(기둥은 blocks)까지
+  minX: CLIFF.x0 + 0.3, maxX: 31, minZ: -28.6, // 12/12 🚶 둘레길(xmas.md 8단계): 서쪽 땅 끝(주차 빌딩 뒤)·북쪽 본관 밑(기둥은 blocks)까지
   maxZ: ARMS[0].z1 - 0.35, // 남·동쪽은 'ㄷ자' 낚시 선착장까지 (14장 1b — 항구·바다·계단 옆·절벽 끝은 아래 blocks로 막음)
   floorMin: PIER.y, // 가장 낮은 바닥 (바닥 클릭 계산용)
   heightAt, // 서 있는 바닥 높이 (데크 위 0.25m · 계단 · 낚시 판 −4.35m)

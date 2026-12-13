@@ -4,10 +4,9 @@ import * as THREE from 'three';
 import { pathMat } from './campusFloor.js';
 import { TRAIL, TRAIL_W } from './campusLayout.js';
 
-// 주차 빌딩 뒤(서쪽 땅 끝)는 좁은 뒷길
-export function trailWidth(x, z) {
-  const k = x < -33.4 ? Math.min(1, Math.max(0, Math.min(z - 13, 34 - z) / 3)) : 0;
-  return TRAIL_W - 0.5 * k;
+// 길 폭 — 어디나 같음 (12/13: 주차 빌딩 뒤 좁은 뒷길이 다니기 힘들어 서쪽 땅을 넓히고 폭도 같게)
+export function trailWidth() {
+  return TRAIL_W;
 }
 
 // 길 가운데 점들 (0.5m 간격, 고리) + 앞 방향 + 처음부터 거리 s — 연말 장식(xmas)도 이걸 따라 놓음

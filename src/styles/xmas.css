@@ -1212,3 +1212,91 @@ body.xw-cutting > :not(#c):not(#xw-cut) { visibility: hidden !important; }
   font-size: 13px; color: #fff6e0; background: rgba(20, 12, 10, 0.45); opacity: 0; transition: opacity 0.4s ease 0.3s;
 }
 #xw-cut.on .xw-cut-skip { opacity: 0.85; }
+
+/* ── 📷 소원 사진 (109, src/xmas/wishes.js photoFormHtml·fillPhotos) ── */
+#xmas-wish-pop .xw-card { position: relative; }
+#xmas-wish-pop .xw-photo { display: flex; flex-direction: column; gap: 8px; margin-bottom: 4px; }
+#xmas-wish-pop .xw-ph-btn { align-self: flex-start; }
+#xmas-wish-pop .xw-ph-sel { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#xmas-wish-pop .xw-ph-sel img { height: 84px; max-width: 160px; object-fit: cover; border-radius: 10px; border: 1.5px solid var(--x-cream-line); }
+#xmas-wish-pop .xw-ph-note { font-size: 12.5px; color: rgba(255, 255, 255, .8); padding: 8px 10px; border-radius: 10px; background: rgba(6, 11, 26, .35); }
+#xmas-wish-pop .xw-ph-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; max-height: 210px; overflow-y: auto; padding: 2px; }
+#xmas-wish-pop .xw-ph-grid button { padding: 0; border: 2px solid transparent; border-radius: 9px; overflow: hidden; cursor: pointer; background: #0b1020; aspect-ratio: 16 / 10; }
+#xmas-wish-pop .xw-ph-grid button.on, #xmas-wish-pop .xw-ph-grid button:hover { border-color: #FAB95B; }
+#xmas-wish-pop .xw-ph-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#xmas-wish-pop .xw-wph { margin: 6px 0 4px; }
+#xmas-wish-pop .xw-wph img { display: block; max-width: 100%; max-height: 180px; border-radius: 10px; cursor: zoom-in; border: 1px solid var(--x-cream-line-s); }
+#xmas-wish-pop .xw-mpick .xw-wph img { max-height: 140px; }
+#xmas-wish-pop .xw-wph-load { font-size: 12px; color: rgba(255, 255, 255, .6); }
+#xmas-wish-pop .xw-bigph { position: absolute; inset: 0; z-index: 5; border-radius: inherit; background: rgba(6, 11, 26, .92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; cursor: zoom-out; padding: 16px; }
+#xmas-wish-pop .xw-bigph img { max-width: 100%; max-height: calc(100% - 30px); border-radius: 12px; }
+#xmas-wish-pop .xw-bigph span { font-size: 12px; color: rgba(255, 255, 255, .7); }
+
+/* ── ❄️ 겨울 맞이 대단장 안내 창 (src/xmas/news.js, xmas.md 9장) — 늘 겨울색(테마 클래스와 상관없이) ── */
+#xmas-news.xn-pop { zoom: 1; } /* 큰 소식 창은 80% 줄임(uiScale.css)에서 뺌 — 화면 거의 꽉 */
+.xn-pop { z-index: 40; background: rgba(8, 16, 30, .62); }
+.xn-win { position: relative; width: min(1400px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 14px; padding: 22px 26px 18px; box-sizing: border-box;
+  border-radius: 28px; border: 2px solid rgba(234, 224, 207, .55); color: #fff6e6; overflow: hidden; animation: popIn .25s ease-out;
+  background: radial-gradient(120% 70% at 50% -10%, #3B5A78 0%, #213448 55%, #16263A 100%); box-shadow: 0 24px 70px rgba(0, 0, 0, .45); }
+.xn-win::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .5; /* 잔잔한 눈송이 점 */
+  background-image: radial-gradient(1.6px 1.6px at 12% 18%, #fff 50%, transparent 51%), radial-gradient(1.2px 1.2px at 34% 8%, #fff 50%, transparent 51%), radial-gradient(1.8px 1.8px at 58% 14%, #fff 50%, transparent 51%), radial-gradient(1.2px 1.2px at 77% 6%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 91% 20%, #fff 50%, transparent 51%), radial-gradient(1.2px 1.2px at 5% 6%, #fff 50%, transparent 51%); }
+.xn-x { position: absolute; top: 14px; right: 16px; width: 44px; height: 44px; padding: 0; border-radius: 50%; font-size: 20px; background: rgba(234, 224, 207, .16); color: #EAE0CF; box-shadow: none; z-index: 2; }
+.xn-head { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; position: relative; }
+.xn-title { font-size: clamp(28px, 4.2vw, 46px); color: #FAB95B; letter-spacing: 1px; text-shadow: 0 3px 0 rgba(0, 0, 0, .25), 0 0 24px rgba(250, 185, 91, .35); }
+.xn-sub { font-size: 16px; color: #EAE0CF; opacity: .85; padding: 3px 14px; border-radius: 99px; background: rgba(234, 224, 207, .12); }
+.xn-stage { flex: 1; min-height: 0; display: flex; align-items: stretch; gap: 10px; position: relative; }
+.xn-view { flex: 1; min-width: 0; overflow: hidden; touch-action: pan-y; }
+.xn-track { height: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: calc(100% / var(--xn-per, 3)); transition: transform .38s cubic-bezier(.2, .8, .2, 1); }
+.xn-card { margin: 0 8px; display: flex; flex-direction: column; min-height: 0; border-radius: 20px; overflow: hidden; background: rgba(234, 224, 207, .08); border: 1.5px solid rgba(234, 224, 207, .3); }
+.xn-pic { position: relative; aspect-ratio: 4 / 3; flex: none; background: linear-gradient(160deg, #547792, #0C2C55); overflow: hidden; }
+.xn-ph { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 54px; color: #EAE0CF; }
+.xn-ph small { font-size: 13px; opacity: .6; }
+.xn-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s; }
+.xn-pic img.on { opacity: 1; }
+.xn-num { position: absolute; left: 10px; top: 10px; min-width: 28px; height: 28px; border-radius: 99px; display: grid; place-items: center; font-style: normal; font-size: 15px; background: #FAB95B; color: #0C2C55; }
+.xn-txt { flex: 1; min-height: 150px; overflow: auto; padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 6px; }
+.xn-txt b { font-size: 21px; color: #fff; }
+.xn-txt p { margin: 0; font-size: 16px; line-height: 1.5; color: #EAE0CF; }
+.xn-go { margin-top: 4px; align-self: flex-start; font-size: 15px; padding: 8px 14px; background: #94B4C1; color: #0C2C55; box-shadow: 0 3px 0 #547792; }
+.xn-arr { flex: none; align-self: center; width: 52px; height: 52px; padding: 0; border-radius: 50%; font-size: 20px; background: #EAE0CF; color: #0C2C55; box-shadow: 0 4px 0 #94B4C1; }
+.xn-arr:disabled { opacity: .25; cursor: default; }
+.xn-foot { display: flex; align-items: center; justify-content: center; gap: 18px; position: relative; min-height: 46px; }
+.xn-dots { display: flex; gap: 8px; }
+.xn-dots i { width: 10px; height: 10px; border-radius: 99px; background: rgba(234, 224, 207, .35); cursor: pointer; transition: width .2s, background .2s; }
+.xn-dots i.on { width: 28px; background: #FAB95B; }
+.xn-done { position: absolute; right: 0; font-size: 16px; padding: 10px 18px; background: rgba(234, 224, 207, .16); color: #EAE0CF; box-shadow: none; }
+.xn-done.last { background: #FAB95B; color: #0C2C55; box-shadow: 0 4px 0 #b9832f; }
+@media (max-width: 759px) {
+  .xn-win { padding: 16px 12px 14px; border-radius: 22px; gap: 10px; }
+  .xn-arr { position: absolute; top: 28%; z-index: 2; width: 40px; height: 40px; font-size: 16px; opacity: .92; }
+  .xn-arr.prev { left: 2px; } .xn-arr.next { right: 2px; }
+  .xn-arr:disabled { opacity: 0; pointer-events: none; }
+  .xn-win { height: 100%; }
+  .xn-head { padding: 0 40px; }
+  .xn-title { font-size: 26px; }
+  .xn-sub { font-size: 13px; white-space: nowrap; }
+  .xn-pic { aspect-ratio: auto; flex: 1 1 auto; min-height: 150px; }
+  .xn-txt { flex: none; min-height: 0; max-height: 50%; }
+  .xn-card { margin: 0 4px; }
+  .xn-foot { flex-direction: column; gap: 10px; }
+  .xn-done { position: static; width: 100%; }
+}
+.xn-pic video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s; }
+.xn-pic video.on { opacity: 1; }
+.xn-play { position: absolute; right: 10px; bottom: 10px; font-size: 12px; font-weight: normal; padding: 3px 9px; border-radius: 99px; background: rgba(12, 44, 85, .7); color: #EAE0CF; }
+.xn-keys { position: absolute; right: 14px; bottom: 14px; display: grid; grid-template-columns: repeat(3, 34px); grid-template-rows: 34px 34px; gap: 5px; }
+.xn-keys i { font-style: normal; display: grid; place-items: center; font-size: 16px; border-radius: 8px; background: #EAE0CF; color: #0C2C55; box-shadow: 0 3px 0 #94B4C1; }
+.xn-keys i:nth-child(1) { grid-area: 1 / 2; }
+.xn-keys i:nth-child(2) { grid-area: 2 / 1; }
+.xn-keys i:nth-child(3) { grid-area: 2 / 2; }
+.xn-keys i:nth-child(4) { grid-area: 2 / 3; }
+/* 🪙 코인 카드: 사진 위 금빛 숫자 3개 */
+.xn-coins { position: absolute; left: 10px; right: 10px; bottom: 12px; display: flex; gap: 6px; justify-content: center; }
+.xn-coins i { font-style: normal; display: flex; flex-direction: column; align-items: center; min-width: 0; flex: 1; max-width: 120px; padding: 6px 4px 5px; border-radius: 12px; background: rgba(12, 44, 85, .82); color: #EAE0CF; font-size: 12px; box-shadow: 0 3px 0 rgba(0, 0, 0, .25); }
+.xn-coins b { font-size: 22px; line-height: 1.1; color: #FAB95B; text-shadow: 0 2px 0 rgba(0, 0, 0, .35); }
+/* 📢 업데이트 창 맨 위 '❄️ 겨울 맞이 대단장 다시 보기' 배너 (news.js newsCard) */
+.upd-xmas-news { display: flex; align-items: center; gap: 12px; border-radius: 16px; padding: 12px 14px; background: radial-gradient(120% 120% at 0% 0%, #3B5A78, #213448 70%); border: 2px solid #EAE0CF; color: #fff6e6; }
+.upd-xmas-news > div { flex: 1; min-width: 0; }
+.upd-xmas-news b { font-size: 17px; color: #FAB95B; }
+.upd-xmas-news p { margin: 2px 0 0; font-size: 13px; color: #EAE0CF; }
+.upd-xmas-news button { flex: none; font-size: 15px; padding: 9px 14px; background: #FAB95B; color: #0C2C55; box-shadow: 0 3px 0 #b9832f; }

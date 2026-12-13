@@ -1,4 +1,5 @@
 // 🐟 도감 (fishing.md 9장): 잡은 종·잡은 수·가장 큰 cm. 못 잡은 칸 = 검은 그림자 + 조건 아이콘. 물고기·잡동사니 탭.
+// 줄 나누기 (12/13 사용자, 옷장처럼): 🎄 크리스마스 한정(맨 위) · 기본 물고기 · 🐋 대어잡이(참치·개복치·핑퐁 고래, 서버 110 'bigfish')
 // 손님: 이 브라우저(localStorage)에만 기록. 로그인: 서버 도감만(useServerDex) — 이 브라우저 기록은 안 보이고 안 섞음.
 import { watchIcons } from '../../emojiIcons.js';
 import * as THREE from 'three';
@@ -7,6 +8,13 @@ import { COND, JUNK, SPECIES } from './rules.js';
 import { scoreOfCm, sizeTier } from './rules.js';
 import { makeModel } from './models.js';
 import { SEASON_XMAS } from '../../xmas/flag.js';
+import { BIG_FISH, bfTierOfCm } from '../bigfish/fish.js';
+import { makeBigFish } from '../bigfish/models.js';
+
+// 🐋 대어잡이 물고기 3종 (막 1~3). 도감 칸 모양만 — 잡은 기록은 서버(110)가 막마다 { n, best }
+const BIG = BIG_FISH.map((b, i) => ({ ...b, kind: 'big', act: i + 1 }));
+const BIG_IDS = new Set(BIG.map((b) => b.id));
+let bigDex = {}; // 막 → { n, best }
 
 const KEY = 'fishing-dex', PKEY = 'fishing-sim-paddles';
 let dex = {}, paddles = [];
@@ -16,11 +24,11 @@ let online = false, records = {};
 // srv: '' 손님 | 'loading' 받아 오는 중 | 'ok' | 'fail' 못 받아 옴(도감을 다시 열면 다시 시도)
 let srv = '', fetcher = null, importer = null, pulling = null, seen = new Set();
 const IKEY = 'fishing-dex-imported'; // 이 기기의 도감을 서버로 한 번 보냈음 (72)
-export function setServerDex(r) { online = true; srv = 'ok'; seen = new Set(r.seen || []); dex = Object.fromEntries((r.dex || []).map((x) => [x.id, { n: x.n, best: +x.best }])); records = Object.fromEntries((r.records || []).map((x) => [x.id, x])); }
+export function setServerDex(r) { online = true; srv = 'ok'; bigDex = Object.fromEntries((r.bigfish || []).map((x) => [x.act, { n: x.n, best: +x.best }])); seen = new Set(r.seen || []); dex = Object.fromEntries((r.dex || []).map((x) => [x.id, { n: x.n, best: +x.best }])); records = Object.fromEntries((r.records || []).map((x) => [x.id, x])); }
 // 로그인했을 때 부름: 바로 이 브라우저 기록을 치우고(보이지도 섞이지도 않게) 서버 도감을 받아 옴. fetch = account.fishDex
 // imp = account.fishDexImport: 받아 온 뒤 이 기기에만 있던 종류를 '예전에 잡아 봤음'으로 한 번 보냄 (72, 종류만 — 수·cm·랭킹·업적은 그대로)
 export function useServerDex(fetch, imp) {
-  if (!online) { online = true; dex = {}; records = {}; seen = new Set(); }
+  if (!online) { online = true; dex = {}; records = {}; seen = new Set(); bigDex = {}; }
   fetcher = fetch; importer = imp || null;
   return refreshDex();
 }
@@ -92,7 +100,7 @@ export function modelImage(id, sil = false, px = 180) {
   }
   const { renderer, scene, cam, silMat } = snapR;
   renderer.setSize(px, px, false);
-  const m = makeModel(id), holder = new THREE.Group();
+  const m = BIG_IDS.has(id) ? makeBigFish(id) : makeModel(id), holder = new THREE.Group();
   holder.add(m); holder.rotation.y = m.userData.faceZ || JUNK.some((j) => j.id === id) ? 0 : -0.55;
   m.userData.anim?.(0.7);
   if (sil) m.traverse((o) => { if (o.isSprite) o.visible = false; });
@@ -122,6 +130,14 @@ const css = `
 #dex .card { position: relative; border-radius: 16px; padding: 6px 6px 8px; text-align: center; background: linear-gradient(180deg, rgba(191,230,251,.25), rgba(143,208,242,.12)); border: 2px solid rgba(255,255,255,.12); }
 #dex .card.rare { background: linear-gradient(180deg, rgba(110,160,255,.35), rgba(90,140,240,.15)); }
 #dex .card.legend { background: linear-gradient(180deg, rgba(255,214,90,.45), rgba(255,170,60,.18)); border-color: rgba(255,210,90,.5); }
+#dex .card.bf { background: linear-gradient(180deg, rgba(70,200,230,.35), rgba(40,110,200,.18)); border-color: rgba(120,220,255,.4); }
+#dex .sep { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-size: 14px; color: rgba(255,255,255,.7); margin-top: 6px; }
+#dex .sep::after { content: ''; flex: 1; height: 2px; border-radius: 2px; background: rgba(255,255,255,.2); }
+#dex .sep.first { margin-top: 0; }
+#dex .sep.xmas { color: #ff9b8f; }
+#dex .sep.xmas::after { background: linear-gradient(90deg, #e0554a, #3fae6e); }
+#dex .sep.bf { color: #8fe3ff; }
+#dex .sep.bf::after { background: linear-gradient(90deg, #5ad1ff, rgba(90,209,255,.15)); }
 #dex .card.junk { background: linear-gradient(180deg, rgba(160,220,195,.3), rgba(120,200,170,.12)); }
 #dex .card.no { opacity: .85; }
 #dex .card img { width: 100%; aspect-ratio: 1; display: block; }
@@ -158,14 +174,38 @@ function card(s) {
   d.insertAdjacentHTML('beforeend', `${gr}${cond}<div class="n">${show ? s.name : '???'}</div><div class="s">${sub}</div>${rec}`);
   return d;
 }
+// 🐋 대어잡이 칸: 잡은 수 · 최고 cm(등급 아이콘) · 못 잡았으면 그림자 + '대어잡이에서'
+function bigCard(b) {
+  const e = bigDex[b.act], got = !!e?.n, show = got || PEEK;
+  const d = document.createElement('div'); d.className = `card bf${show ? '' : ' no'}`;
+  d.appendChild(modelImage(b.id, !show).cloneNode());
+  const tier = got ? bfTierOfCm(b.act - 1, e.best) : null;
+  const sub = !got ? `대어잡이 ${b.act}막에서` : `${e.n}마리 · 최고 <span class="${tier ? 'big' : ''}">${e.best}cm${tier ? ' ' + tier.icon : ''}</span>`;
+  d.insertAdjacentHTML('beforeend', `<span class="gr" style="background:#5ad1ff">${b.grade}</span><span class="cond" title="대어잡이">🐋</span><div class="n">${show ? b.name : '???'}</div><div class="s">${sub}</div>`);
+  return d;
+}
+const sep = (g, text, cls = '') => g.insertAdjacentHTML('beforeend', `<div class="sep ${cls}">${text}</div>`);
 function render() {
   const raw = tab === 'fish' ? SPECIES : JUNK;
   const list = raw.filter((s) => s.cond !== 'xmas' || SEASON_XMAS || dex[s.id]?.n || seen.has(s.id));
+  const xmas = list.filter((s) => s.cond === 'xmas'), base = list.filter((s) => s.cond !== 'xmas');
+  const big = tab === 'fish' ? BIG : [];
   const note = !online ? '' : srv === 'loading' ? ' · 불러오는 중…' : srv === 'fail' ? ' · ⚠️ 못 불러옴(다시 열면 재시도)' : '';
-  el.querySelector('small').textContent = `${list.filter((s) => dex[s.id]?.n || seen.has(s.id)).length} / ${list.length}${note}`;
+  const got = list.filter((s) => dex[s.id]?.n || seen.has(s.id)).length + big.filter((b) => bigDex[b.act]?.n).length;
+  el.querySelector('small').textContent = `${got} / ${list.length + big.length}${note}`;
   el.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
   const g = el.querySelector('.grid'); g.innerHTML = '';
-  for (const s of list) g.appendChild(card(s));
+  // 줄 나누기 (옷장처럼): 🎄 크리스마스 한정 맨 위 → 기본 → 🐋 대어잡이
+  if (xmas.length) {
+    sep(g, '🎄 크리스마스 한정', 'xmas first');
+    for (const s of xmas) g.appendChild(card(s));
+  }
+  if (xmas.length || big.length) sep(g, tab === 'fish' ? '🐟 기본 물고기' : '🥾 기본 잡동사니', xmas.length ? '' : 'first');
+  for (const s of base) g.appendChild(card(s));
+  if (big.length) {
+    sep(g, '🐋 대어잡이', 'bf');
+    for (const b of big) g.appendChild(bigCard(b));
+  }
 }
 export function openDex() { if (!el) build(); render(); el.classList.add('open'); if (srv === 'fail') refreshDex(); }
 export function closeDex() { el?.classList.remove('open'); }

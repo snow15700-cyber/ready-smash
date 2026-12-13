@@ -702,6 +702,17 @@ export async function reportPlayer(nick, kind, text) {
 }
 // 로컬 가짜 서버에서만: 하루 넘기기 (시험용)
 export const xmasGiftSkipDay = () => (ONLINE ? null : call('local_xmas_skip_day', {}));
+// 📷 소원에 사진 붙이기 (109, 로그인 필요, 내 소원·단 지 10분 안·한 번만) — photo = 'data:image/jpeg;base64,…' (16만 자 아래)
+// → { status: ok | already | too_late | bad_photo | not_found | ended | no_session | guest | error }
+export async function xmasWishPhotoAdd(wishId, photo) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return call('pingpong_xmas_wish_photo_add', { p_token: token(), p_wish_id: wishId, p_photo: photo });
+}
+// 📷 소원 사진 보기 (손님도) → data URL | null
+export async function xmasWishPhoto(wishId) {
+  const r = await call('pingpong_xmas_wish_photo', { p_wish_id: wishId });
+  return r && r.status === 'ok' ? r.photo : null;
+}
 // 🚩 소원 신고 (91, 로그인 필요, 1인 1번, 서로 다른 3명이면 저절로 숨김)
 // → { status: ok | already | own | not_found | no_session | guest | error, hidden }
 export async function xmasWishReport(wishId) {
