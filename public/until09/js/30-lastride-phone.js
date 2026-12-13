@@ -1,0 +1,194 @@
+/* 30-lastride-phone.js — '마지막 퇴근길' 💬 남자친구 문자 + 휴대폰 말풍선 (3단계 시안, 12/13)
+   · 잔소리 대신 휴대폰 문자. 애써 밝은 말 → 조용히 받아들이는 말. 미래 이야기는 그가 피함(에필로그에서 이유가 드러남).
+   · 갈림길(약 96초) 전에 길 힌트 문자 3개(큰길·호수·돌아가는 길) — lastride.md 2장 '길 힌트' 2번.
+   · 갈림길 뒤엔 고른 길마다 다른 문자(back = ← 돌아가는 길 · main = ↑ 큰길 · lake = → 얼음 호수).
+   · 📶 신호: 시간이 갈수록·눈보라 때·호수 위에서 약해짐 → 글자가 끊기고(cut), 📻 라디오 지지직(setStatic)도 커짐.
+   · 그녀(플레이어)의 짧은 답장도 오른쪽에 — 상태: 1(안 읽음) · 전송 중 · 전송 실패.
+   쓰는 법: const phone = makePhone(document.body); phone.update(t, { route, blizzard }) → { signal } (t = 곡 위치 초)
+   시간은 초로 적고, 곡 박자(BPM·첫 박)에 맞춰 가장 가까운 박으로 붙임 → 곡이 바뀌면 lastridePhoneBeat(bpm, beat0)만.
+   docs/dev/commute/lastride.md 4-5장 */
+(function () {
+const FORK = 96;                    // 갈림길(초) — 27-lastride-scenes 와 4단계에서 같이 맞춤
+let BPM = 89.1, BEAT0 = 0.43;       // 지금 임시 곡 분석값(4-3장)
+const snap = t => { const b = 60 / BPM; return BEAT0 + Math.round((t - BEAT0) / b) * b; };
+
+// 💬 대본 — who: 'him' 그 · 'me' 그녀 / cut: 신호가 약할 때 보이는 끊긴 글 / st: 그녀 문자 상태(unread·fail·sending)
+// typing: 그가 쓰다가 마는 것(… 만 보이고 사라짐)
+const COMMON = [
+    { t: 3,  who: 'him', text: '춥지? 히터 세게 틀어. 난 여기 있을게.' },                 // = 에필로그 마지막 컷의 첫 문자
+    { t: 9,  who: 'me',  text: '응. 방금 회사 나왔어' },
+    { t: 14, who: 'him', text: '불 다 끄고 맨 마지막에 나왔지? 너답다 ㅎㅎ' },
+    { t: 22, who: 'me',  text: '길에 차가 하나도 없어' },
+    { t: 27, who: 'him', text: '다들 일찍 들어갔나 봐. 천천히 와, 미끄러워' },
+    { t: 36, who: 'him', text: '난로에 장작 넣었어. 머그컵도 두 개 꺼내 놨고' },
+    { t: 44, who: 'me',  text: '뉴스 봤어? 내일은 더 춥대' },
+    { t: 49, who: 'him', text: '뉴스 끄고 라디오 틀어. 이 노래 좋다' },               // 내일 이야기를 피함
+    { t: 54, who: 'him', text: '처음 만난 날도 이렇게 눈 왔던 거 기억나?' },
+    { t: 61, who: 'him', text: '앞이 안 보이면 앞차 불빛만 보고 와', cut: '앞이 안 보…면 앞차 불빛만 …고 와' },   // 눈보라 한가운데(58~67초)
+    { t: 70, who: 'me',  text: '길이 세 갈래로 갈라진대' },
+    { t: 74, who: 'him', text: '큰길로 와. 눈보라만 버티면 제일 빨라' },              // 🪧 길 힌트 ↑
+    { t: 79, who: 'him', text: '호수는 건너지 마. 얼음 얇대' },                         // 🪧 길 힌트 →
+    { t: 84, who: 'him', text: '돌아오는 길은 안전한데… 너무 멀다' },                  // 🪧 길 힌트 ←
+    { t: 89, who: 'me',  text: '금방 갈게. 기다려' },
+    { t: 92, who: 'him', text: '응. 기다릴게. 얼마든지', cut: '응. 기다릴…. 얼마든지' },
+];
+const ROUTES = {
+    back: [   // ← 돌아가는 길 → 엔딩 ① 꺼진 불빛(늦었다 · '읽지 않음')
+        { t: 100, who: 'him', text: '위치 보니까 돌아오는 길이네. 잘했어' },
+        { t: 108, who: 'him', text: '천천히 와. 난 괜찮아' },
+        { t: 116, who: 'me',  text: '아직 한참 남았어… 미안해' },
+        { t: 122, who: 'him', text: '미안할 거 없어. 창에 불 켜 둘게', cut: '미안할 거 없어. 창에 … 켜 둘게' },
+        { t: 130, who: 'him', text: '장작이 얼마 안 남았네 ㅎㅎ', cut: '장작이 얼마 …남았네 ㅎㅎ' },
+        { t: 137, who: 'him', text: '도착하면 손부터 녹여 줄게', cut: '도착하면 손…터 녹여 줄게' },   // = 엔딩 ① 마지막 컷
+        { t: 143, who: 'me',  text: '거의 다 왔어', st: 'unread' },                       // '1'이 끝내 안 사라짐
+    ],
+    main: [   // ↑ 큰길 → 엔딩 ② 함께 얼어붙기(제때 닿음 · '전송 실패')
+        { t: 100, who: 'him', text: '큰길이구나. 버텨. 제일 빨리 올 수 있어' },
+        { t: 107, who: 'him', text: '문 열어 둘게. 불빛 보이면 그게 나야' },
+        { t: 114, who: 'me',  text: '눈 때문에 아무것도 안 보여' },
+        { t: 123, who: 'him', text: '괜찮아. 앞차 불빛만 따라와', cut: '괜찮…. 앞… 불빛만 따라…' },   // 두 번째 눈보라(120~131초)
+        { t: 133, who: 'him', text: '보인다. 네 불빛', cut: '보인다. 네 불…' },
+        { t: 140, who: 'me',  text: '다 왔어', st: 'fail' },
+    ],
+    lake: [   // → 얼음 호수 지름길 → 엔딩 ③ 닿지 않는 길
+        { t: 99,  who: 'him', text: '거기 호수 쪽 아니야?', cut: '거기 호수 … 아니야?' },
+        { t: 104, who: 'him', text: '돌아가. 제발', cut: '돌아…. 제…' },
+        { t: 111, who: 'me',  text: '불빛 보여. 바로 앞이야' },
+        { t: 117, who: 'him', typing: 4.5 },                                               // 쓰다가 끊김
+        { t: 128, who: 'me',  text: '금방 건널게', st: 'sending' },                        // 끝내 안 보내짐
+    ],
+};
+
+// 📶 신호 세기 0~1 (시간 · 고른 길 · 눈보라 세기)
+function signalAt(t, route, blizz = 0) {
+    let s;
+    if (t < FORK || !route) s = 1 - 0.3 * Math.min(1, t / FORK);                         // 1 → 0.7
+    else {
+        const k = Math.min(1, (t - FORK) / 46);
+        s = route === 'back' ? 0.68 - 0.43 * k                                             // 천천히 멀어짐
+          : route === 'main' ? 0.62 - 0.27 * k                                             // 눈보라로 더 흔들림
+          : Math.max(0, 0.45 - 0.45 * Math.min(1, (t - FORK) / 20));                       // 호수 = 금방 끊김
+    }
+    return Math.max(0, Math.min(1, s - 0.45 * blizz));
+}
+
+function lastridePhoneBeat(bpm, beat0) { BPM = bpm; BEAT0 = beat0; }
+function scriptFor(route) {
+    return COMMON.concat(route ? ROUTES[route] || [] : []).map(m => Object.assign({}, m, { at: snap(m.t) }));
+}
+
+function makePhone(parent, opts = {}) {
+    const st = document.createElement('style');
+    st.textContent = `
+    .lr-phone{position:fixed;right:14px;top:104px;z-index:3;width:min(270px,62vw);pointer-events:none;font-family:"Noto Sans KR","Apple SD Gothic Neo",sans-serif;
+      border-radius:22px;padding:9px 10px 11px;background:rgba(8,12,24,.78);border:1.5px solid rgba(200,220,255,.22);box-shadow:0 6px 24px rgba(0,0,0,.55),inset 0 0 0 4px rgba(0,0,0,.35);
+      transition:opacity .6s,transform .6s}
+    .lr-phone.hide{opacity:0;transform:translateX(16px)}
+    .lr-phone .hd{display:flex;align-items:center;gap:7px;padding:0 4px 7px;border-bottom:1px solid rgba(200,220,255,.12);margin-bottom:7px;color:#dfe8ff;font:700 13px/1 "Noto Sans KR",sans-serif}
+    .lr-phone .hd .av{width:22px;height:22px;border-radius:50%;background:#2a1a14;display:flex;align-items:center;justify-content:center;font-size:12px;box-shadow:0 0 8px rgba(255,170,90,.45)}
+    .lr-phone .hd .nm{flex:1}
+    .lr-phone .sig{display:flex;align-items:flex-end;gap:2px;height:12px}
+    .lr-phone .sig i{width:3px;background:#dfe8ff;border-radius:1px;opacity:.9}
+    .lr-phone .sig i.off{opacity:.18}
+    .lr-phone .weak{font:700 11px/1 "Noto Sans KR",sans-serif;color:#ffb45a;margin-left:4px}
+    .lr-phone .weak.none{color:#ff7a6a}
+    .lr-phone .list{display:flex;flex-direction:column;gap:6px;min-height:40px}
+    .lr-phone .m{max-width:86%;padding:7px 10px;border-radius:14px;font:500 13.5px/1.4 inherit;word-break:keep-all;animation:lrIn .35s ease-out}
+    .lr-phone .m.him{align-self:flex-start;background:rgba(222,232,255,.14);color:#eef3ff;border-top-left-radius:4px}
+    .lr-phone .m.me{align-self:flex-end;background:#ffb45a;color:#2a1606;border-top-right-radius:4px;position:relative}
+    .lr-phone .m.cut{color:#b9c6e6}
+    .lr-phone .m.old{opacity:.55}
+    .lr-phone .tag{display:block;font:700 11px/1.2 "Noto Sans KR",sans-serif;margin-top:3px;opacity:.85}
+    .lr-phone .m.him .tag{color:#ffb45a}
+    .lr-phone .row-me{display:flex;align-items:flex-end;justify-content:flex-end;gap:5px}
+    .lr-phone .st{font:800 11px/1 "Noto Sans KR",sans-serif;color:#ffcf7a;white-space:nowrap}
+    .lr-phone .st.fail{color:#ff6a5a}
+    .lr-phone .st.sending{color:#b9c6e6}
+    .lr-phone .typ{align-self:flex-start;padding:8px 12px;border-radius:14px;background:rgba(222,232,255,.1);display:flex;gap:4px}
+    .lr-phone .typ i{width:6px;height:6px;border-radius:50%;background:#dfe8ff;opacity:.4;animation:lrDot 1s infinite}
+    .lr-phone .typ i:nth-child(2){animation-delay:.2s}.lr-phone .typ i:nth-child(3){animation-delay:.4s}
+    @keyframes lrIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+    @keyframes lrDot{0%,100%{opacity:.25}50%{opacity:.95}}
+    @keyframes lrSpin{to{transform:rotate(360deg)}}
+    .lr-phone .spin{display:inline-block;animation:lrSpin 1s linear infinite}`;
+    document.head.appendChild(st);
+    const el = document.createElement('div'); el.className = 'lr-phone';
+    el.innerHTML = `<div class="hd"><span class="av">☕</span><span class="nm">${opts.contact || '그 사람'}</span><span class="sig"><i style="height:4px"></i><i style="height:6px"></i><i style="height:9px"></i><i style="height:12px"></i></span><span class="weak"></span></div><div class="list"></div>`;
+    parent.appendChild(el);
+    const list = el.querySelector('.list'), bars = [...el.querySelectorAll('.sig i')], weakEl = el.querySelector('.weak');
+    const SHOW = opts.show || 3;   // 화면에 남기는 말풍선 수
+    let key = '', route = null, script = scriptFor(null), lastNew = -1, onNew = opts.onNew || null, sigShown = -1;
+
+    function render(t) {
+        const past = script.filter(m => m.at <= t && !m.typing);
+        const shown = past.slice(-SHOW);
+        const typing = script.find(m => m.who === 'him' && (m.typing ? t >= m.at && t < m.at + m.typing : t >= m.at - 1.3 && t < m.at));
+        // 그녀 문자 상태: 기본 = 그의 다음 문자가 올 때까지 '1'
+        const k = shown.map(m => m.t).join(',') + '|' + (typing ? typing.t : '');
+        if (k === key) return; key = k;
+        list.innerHTML = '';
+        shown.forEach((m, i) => {
+            const weak = !!m.cut;   // 끊긴 글은 대본에서 직접 정함(신호가 약한 때에만 붙여 둠)
+            const txt = weak ? m.cut : m.text;
+            const b = document.createElement('div'); b.className = 'm ' + m.who + (weak ? ' cut' : '') + (i < shown.length - 2 ? ' old' : '');
+            b.textContent = txt;
+            if (weak) { const tg = document.createElement('span'); tg.className = 'tag'; tg.textContent = '📶 신호 약함'; b.appendChild(tg); }
+            if (m.who === 'me') {
+                const row = document.createElement('div'); row.className = 'row-me';
+                const read = script.some(n => n.who === 'him' && !n.typing && n.at > m.at && n.at <= t);
+                const s = document.createElement('span'); s.className = 'st';
+                if (m.st === 'fail') { s.className += ' fail'; s.textContent = '⚠ 전송 실패'; }
+                else if (m.st === 'sending') { s.className += ' sending'; s.innerHTML = '<span class="spin">◌</span> 전송 중'; }
+                else if (!read) s.textContent = '1';
+                row.appendChild(s); row.appendChild(b); list.appendChild(row);
+            } else list.appendChild(b);
+        });
+        if (typing) { const d = document.createElement('div'); d.className = 'typ'; d.innerHTML = '<i></i><i></i><i></i>'; list.appendChild(d); }
+    }
+    function setSignal(s) {
+        const n = s <= 0.02 ? 0 : Math.min(4, Math.ceil(s * 4 - 1e-6));
+        if (n === sigShown * 4) return;
+        bars.forEach((b, i) => b.classList.toggle('off', i >= n));
+        weakEl.textContent = n === 0 ? '신호 없음' : n === 1 ? '신호 약함' : '';
+        weakEl.classList.toggle('none', n === 0);
+        sigShown = n / 4;
+    }
+    return {
+        el,
+        setRoute(r) { if (r === route) return; route = r; script = scriptFor(r); key = ''; },
+        get route() { return route; },
+        // t = 곡 위치(초). 돌려주는 signal 로 📻 지지직을 맞춤
+        update(t, o = {}) {
+            if (o.route !== undefined) this.setRoute(o.route);
+            const s = signalAt(t, route, o.blizzard || 0);
+            setSignal(s);
+            render(t);
+            // 새 문자 소리(그의 문자만) — 뒤로 감기·처음으로 돌아가면 다시 셈
+            const newest = script.filter(m => m.at <= t && m.who === 'him' && !m.typing).pop();
+            const idx = newest ? script.indexOf(newest) : -1;
+            if (idx > lastNew && onNew && newest && t - newest.at < 0.5) onNew(newest);
+            lastNew = idx;
+            return { signal: s };
+        },
+        show(on) { el.classList.toggle('hide', !on); },
+    };
+}
+
+// 띵 — 문자 알림(아주 작게, 라디오 소리를 덮지 않게)
+function lastrideChime(ac, weak) {
+    if (!ac) return;
+    const t = ac.currentTime, out = ac.createGain(); out.gain.value = weak ? 0.035 : 0.06; out.connect(ac.destination);
+    [[1318.5, 0], [1760, 0.11]].forEach(([f, d]) => {
+        const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(1, t + d + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + d + 0.5);
+        o.connect(g); g.connect(out); o.start(t + d); o.stop(t + d + 0.55);
+    });
+}
+
+window.makePhone = makePhone;
+window.lastrideSignal = signalAt;
+window.lastridePhoneBeat = lastridePhoneBeat;
+window.lastrideChime = lastrideChime;
+window.LASTRIDE_FORK = FORK;
+window.LASTRIDE_TEXTS = { COMMON, ROUTES };
+})();

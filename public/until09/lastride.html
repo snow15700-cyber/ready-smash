@@ -37,6 +37,10 @@
 <div class="bar top" id="sceneBar"><b>❄️ 마지막 퇴근길</b><button data-tour="home">▶ 이어 달리기(집)</button><button data-tour="lake">▶ 이어 달리기(얼음 호수)</button><b>|</b></div>
 <div id="now"></div>
 <div id="dock">
+<div class="bar mid3">
+  <b>3단계</b><button id="textsBtn">💬 문자</button>
+  <b>|</b><b>갈림길(96초)에서 고른 길</b><button data-route="auto">차선 따라</button><button data-route="back">← 돌아가는 길</button><button data-route="main">↑ 큰길</button><button data-route="lake">→ 얼음 호수</button>
+</div>
 <div class="bar mid2">
   <b>2단계</b><button data-fx="train">🚂 열차 차선</button><button data-fx="blizz">🌨️ 눈보라</button><button data-fx="temp">🌡️ 온도계</button>
   <b>|</b><button id="blizzNow">🌨️ 지금 눈보라</button>
@@ -49,7 +53,7 @@
 </div>
 <div class="bar mid">
   <b>📻 라디오</b><button id="playBtn">▶ 노래 + 처음부터</button><label class="file">🎵 내 컴퓨터 노래 고르기<input type="file" id="songFile" accept="audio/*" hidden></label>
-  <button id="radioBtn">📻 라디오 켬</button><button data-static="0">지지직 없음</button><button data-static="0.15">조금</button><button data-static="0.5">중간</button><button data-static="1">많이(신호 약함)</button>
+  <button id="radioBtn">📻 라디오 켬</button><button data-static="0">지지직 없음</button><button data-static="0.15">조금</button><button data-static="0.5">중간</button><button data-static="1">많이(신호 약함)</button><button data-static="auto">📶 신호 따라</button>
   <audio id="song" loop></audio>
 </div>
 </div>
@@ -82,12 +86,14 @@ function glowSprite(color, size, opts) {
 <script src="js/27-lastride-scenes.js"></script>
 <script src="js/28-lastride-radio.js"></script>
 <script src="js/29-lastride-fx.js"></script>
+<script src="js/30-lastride-phone.js"></script>
 <script>
 /* 시안 페이지 — &curve=0|1|2|3(굽은 길 없음·A·B·C, 기본 B) · 📻 노래는 사용자 컴퓨터 파일을 고르면 이 브라우저에서만 재생(올리지 않음)
    주소 ?scene=office|steam|bridge|train|house|blizzard|lake | home|lake 이어 달리기(장면 이음새)
    &cam=game|ref &clean=1(버튼 숨김, 스크린샷용) &t=초(이어 달리기 그 시간부터, 2초 달린 뒤 멈춤 — 스크린샷용)
    2단계 새 요소(기본 모두 켬): &train=0 &blizz=0 &temp=0 으로 끔 · &lane=0~3 (❄️ 성에는 12/13 사용자 결정으로 뺌)
-   docs/dev/commute/lastride.md 4장 1단계 · 4-4장 2단계 */
+   3단계 💬 문자: &texts=0 으로 끔 · &route=back|main|lake (없으면 96초 갈림길에서 내 차선으로: 맨 왼쪽 = 돌아가는 길 · 가운데 둘 = 큰길 · 맨 오른쪽 = 얼음 호수)
+   docs/dev/commute/lastride.md 4장 1단계 · 4-4장 2단계 · 4-5장 3단계 */
 const q = new URLSearchParams(location.search);
 const SCENE = q.get('tour') || q.get('scene') || 'home', CAM = q.get('cam') || 'game';
 const HOLD = q.get('t') != null ? +q.get('t') : null;
@@ -112,6 +118,14 @@ const me = createCarMesh('pony', 0xa3232b); me.mesh.position.set(LANES[myLane], 
 // 🌡️ 온도계 (29-lastride-fx.js)
 const thermo = makeThermo(document.body); thermo.show(FX.temp);
 world.carLight(me.mesh);
+// 💬 남자친구 문자 (30-lastride-phone.js) — 시계 = 곡 위치
+const TEXTS = q.get('texts') !== '0';
+const ROUTE_Q = q.get('route');   // 없으면 갈림길에서 차선으로
+lastridePhoneBeat(BPM, BEAT0);
+const phone = makePhone(document.body, { onNew: m => { if (radio && !song.paused) lastrideChime(radio.ac, !!m.cut); } });
+phone.show(TEXTS);
+let route = ROUTE_Q || null, prevT = null, autoStatic = true, lastStatic = -1;
+const ROUTE_NAMES = { back: '← 돌아가는 길', main: '↑ 큰길', lake: '→ 얼음 호수' };
 
 const cars = [];
 const MODELS = ['santafe', 'pony', 'sonata'];   // 그랜저는 하늘색 네온이라 이 코스 분위기와 안 맞아 뺌(시안)
@@ -138,7 +152,6 @@ const song = document.getElementById('song');
 let radio = null;
 const radioBtn = document.getElementById('radioBtn');
 const staticBtns = [...document.querySelectorAll('[data-static]')];
-function markStatic(v) { staticBtns.forEach(b => b.classList.toggle('sel', +b.dataset.static === v)); }
 // ▶ 노래 + 처음부터: audio/lastride.mp3 를 라디오 소리로 틀고, 이어 달리기 시간을 곡 위치에 맞춤
 document.getElementById('playBtn').onclick = async () => {
     song.src = 'audio/lastride.mp3'; world.time = 0; lastSong = 0;
@@ -155,7 +168,19 @@ document.getElementById('songFile').onchange = async (e) => {
     radioBtn.classList.add('sel');
 };
 radioBtn.onclick = () => { if (!radio) return; radio.setOn(!radio.on); radioBtn.textContent = radio.on ? '📻 라디오 켬' : '🔈 원래 소리'; radioBtn.classList.toggle('sel', radio.on); };
-staticBtns.forEach(b => b.onclick = () => { if (!radio) return; radio.setStatic(+b.dataset.static); markStatic(+b.dataset.static); });
+function markStatic(v) { staticBtns.forEach(b => b.classList.toggle('sel', autoStatic ? b.dataset.static === 'auto' : +b.dataset.static === v)); }
+staticBtns.forEach(b => b.onclick = () => {
+    if (!radio) return;
+    autoStatic = b.dataset.static === 'auto'; lastStatic = -1;   // 📶 신호 따라 = 문자 신호가 약해질수록 지지직 커짐
+    if (!autoStatic) radio.setStatic(+b.dataset.static);
+    markStatic(+b.dataset.static);
+});
+const textsBtn = document.getElementById('textsBtn'); textsBtn.classList.toggle('sel', TEXTS);
+textsBtn.onclick = () => { if (TEXTS) q.set('texts', '0'); else q.delete('texts'); location.search = q; };
+document.querySelectorAll('[data-route]').forEach(b => {
+    b.classList.toggle('sel', (ROUTE_Q || 'auto') === b.dataset.route);
+    b.onclick = () => { if (b.dataset.route === 'auto') q.delete('route'); else q.set('route', b.dataset.route); location.search = q; };
+});
 let paused = false, lastSong = 0;
 // 2단계 켜고 끄기(다시 불러옴) · 바로 눈보라
 document.querySelectorAll('[data-fx]').forEach(b => { b.classList.toggle('sel', FX[b.dataset.fx]); b.onclick = () => { if (FX[b.dataset.fx]) q.set(b.dataset.fx, '0'); else q.delete(b.dataset.fx); location.search = q; }; });
@@ -211,13 +236,24 @@ function frame(now) {
     // 🌡️ 온도
     const tNow = world.tour ? world.timeline.wrap(world.time) : world.time % 168.6;
     if (FX.temp) thermo.update(lastrideTemp(tNow));
+    // 💬 문자: 갈림길(96초)을 지나는 순간의 차선으로 길이 정해짐(시안 — 4단계에서 진짜 갈림길로) · 처음으로 돌아가면 다시
+    if (!ROUTE_Q) {
+        if (tNow < LASTRIDE_FORK) route = null;
+        else if (route == null && prevT != null && prevT < LASTRIDE_FORK) { route = myLane === 0 ? 'back' : myLane === 3 ? 'lake' : 'main'; say('갈림길 — ' + ROUTE_NAMES[route], false, 2.2); }
+        else if (route == null && prevT == null) route = myLane === 0 ? 'back' : myLane === 3 ? 'lake' : 'main';   // &t= 로 갈림길 뒤에서 시작
+    }
+    prevT = tNow;
+    if (TEXTS) {
+        const sig = phone.update(tNow, { route: tNow < LASTRIDE_FORK ? null : route, blizzard: bz.b }).signal;
+        if (radio && autoStatic) { const v = 0.08 + (1 - sig) * 0.92; if (Math.abs(v - lastStatic) > 0.03) { radio.setStatic(v); lastStatic = v; } }
+    }
     msgT -= dt; if (msgT <= 0) banner.classList.remove('show');
     hitFlash = Math.max(0, hitFlash - dt * 1.5); hitEl.style.opacity = hitFlash;
     const x = me.mesh.position.x;
     if (CAM === 'game') { camera.position.set(x * 0.8, 8, 12); camera.lookAt(x * 0.8, 0, -20); }   // 원래 09시 카메라
     else { camera.position.set(x * 0.4, 15, 21); camera.lookAt(0, 0, -48); }                     // 참고 그림처럼 조금 더 위에서
     document.getElementById('dark').style.opacity = world.loopDark();
-    const info = bz.b > 0.05 ? '🌨️ 눈보라 ' + Math.round(bz.b * 100) + '%' : '';
+    const info = [bz.b > 0.05 ? '🌨️ 눈보라 ' + Math.round(bz.b * 100) + '%' : '', route && tNow >= LASTRIDE_FORK ? ROUTE_NAMES[route] : ''].filter(Boolean).join(' · ');
     if (world.tour) { const m = world.timeline.wrap(world.time); document.getElementById('now').textContent = `${NAMES[world.sceneNow()]} · ${m.toFixed(1)}초 / ${world.timeline.total}초${info ? ' · ' + info : ''}`; }
     else document.getElementById('now').textContent = info || NAMES[SCENE] || '';
     if ((curveCheck -= dt || 0.016) <= 0) { curveScene(scene); curveCheck = 0.3; }   // 새로 생긴 차에도 굽힘
@@ -226,7 +262,7 @@ function frame(now) {
     requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__lastride = { world, scene, camera, move, get lane() { return myLane; } };
+window.__lastride = { world, scene, camera, move, phone, get lane() { return myLane; } };
 </script>
 </body>
 </html>
