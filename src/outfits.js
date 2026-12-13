@@ -1289,7 +1289,7 @@ function chick(root, char, headless) {
 }
 // 사용자 확정: B안(흰 머리를 숨기고 병아리 한 마리). A안은 chick(root, char, false)
 BUILD.chick = (root, char) => chick(root, char, true);
-const HIDE_HEAD = new Set(['chick', 'xmas_ginger', 'xmas_snowman', 'xmas_tree']);
+const HIDE_HEAD = new Set(['chick', 'xmas_ginger', 'xmas_snowman']); // 🎄 인간 트리는 12/13부터 머리를 보임(별 모자와 세트)
 // 팔·날개·발바닥이 이미 있는 옷: 떠 있는 손을 숨김 (사용자 확정 12/1, hands.md)
 const OWN_ARMS = new Set(['bear', 'gummy', 'chick', 'penguin', 'xmas_tree', 'xmas_ginger']); // 인간 트리: 12/12 사용자 '팔 없애기'
 // 머리 아이템 자리 (흰 머리 대신 다른 머리가 있는 옷): 머리 중심 y·크기 s(가로)·sy(세로) (사용자 확정: 병아리 위에 그대로 얹기)
@@ -1299,7 +1299,6 @@ const HAT_AT = {
   chick: { y: 0.94, s: 1.45, sy: 1.05 },
   xmas_ginger: { y: 1.09 * GINGER_K, s: 1.2 * GINGER_K, sy: GINGER_K }, // 납작한 쿠키 머리 (중심 1.04 · 반지름 0.2) × 크기
   xmas_snowman: { y: 1.0 * SNOW_K, s: SNOW_K }, // 눈사람 머리 중심 1.0 × 85%
-  xmas_tree: { y: 1.24, s: 0.92 },
 };
 
 // 곰젤리: 반투명 빨간 젤리 곰 몸 (배·팔·다리), 설탕 반짝
@@ -2402,26 +2401,39 @@ BUILD.xmas_snowman = (root0) => {
   root0.userData.hatHide = [miniHat];
 };
 
-// 03-06 인간 트리 (전설, HIDE_HEAD): 5단 초록 트리 + 꼭대기 별(hatHide) + 순차 점멸 꼬마전구 24개
+// 03-06 인간 트리 (전설): 12/13 사용자 — 머리·몸으로 나눔. 몸 = 목 아래 초록 트리(얼굴은 그대로 보임), 머리 = ⭐ 별 모자(hats.js xmas_star, 같이 입으면 세트)
+// 4단 각진 초록 잎 + 순차 점멸 꼬마전구 24개(한 번에 그리기) + 빨강·금빛 방울 + 나무 밑동
 BUILD.xmas_tree = (root, char) => {
   // 짧은 나무 밑동
-  mesh(new THREE.CylinderGeometry(0.085, 0.11, 0.18, 8), xFlat('#5c3a21'), 0, 0.09, 0, root);
-  // 5단 각진 초록 잎 층
-  const greens = ['#23622a', '#2b7332', '#33853b', '#3d9845', '#49ab51'];
+  mesh(new THREE.CylinderGeometry(0.085, 0.11, 0.16, 8), xFlat('#5c3a21'), 0, 0.08, 0, root);
+  // 4단 각진 초록 잎 층 (꼭대기는 턱 밑까지)
+  const greens = ['#23622a', '#2b7332', '#33853b', '#3d9845'];
   const tiers = [
-    [0.34, 0.32, 0.30],
-    [0.29, 0.30, 0.52],
-    [0.24, 0.28, 0.74],
-    [0.19, 0.26, 0.96],
-    [0.14, 0.26, 1.18],
+    [0.37, 0.36, 0.33],
+    [0.31, 0.33, 0.56],
+    [0.25, 0.3, 0.77],
+    [0.18, 0.26, 0.95],
   ];
   tiers.forEach(([r, h, y], i) => {
     const c = mesh(new THREE.ConeGeometry(r, h, 8), xFlat(greens[i]), 0, y, 0, root);
     c.rotation.y = i * 0.4;
   });
+  // 층마다 잎 겉 반지름 (y 높이에서)
+  const rAt = ([r, h, ty], y) => r * (ty + h / 2 - y) / h;
+  // 잎 겉에 콕 박힌 방울 (빨강·금빛) — 층마다 2~3개, 전구 사이
+  const oGeo = new THREE.IcosahedronGeometry(0.027, 1);
+  const ornM = [phong('#d62828', { shininess: 90, specular: '#ffffff', flatShading: true }), phong('#f2c14e', { shininess: 90, specular: '#ffffff', flatShading: true })];
+  let oi = 0;
+  tiers.forEach((t, k) => {
+    const y = t[2] - t[1] / 2 + 0.1, n = k < 2 ? 3 : 2;
+    for (let j = 0; j < n; j++) {
+      const a = (j / n) * Math.PI * 2 + k * 1.1 + 0.5, r = rAt(t, y) + 0.008;
+      mesh(oGeo, ornM[oi++ % 2], Math.sin(a) * r, y, Math.cos(a) * r, root);
+    }
+  });
 
-  // 감긴 전선 + 반짝이는 꼬마전구 24개 — 한 번에 그리기(InstancedMesh, optimization.md 10번): 전구 색 = 조각마다 색,
-  // 깜빡임(밝기 0.25 + k×0.95 + flash×0.8, k = 0.5+0.5·sin(4.5t + 0.65i))은 그래픽 카드가 전구마다 계산 — 예전 24개 따로 그릴 때와 같은 모습
+  // 감긴 전선 + 반짝이는 꼬마전구 24개 — 한 번에 그리기(InstancedMesh, optimization.md 11번): 전구 색 = 조각마다 색,
+  // 깜빡임(밝기 0.25 + k×0.95 + flash×0.8, k = 0.5+0.5·sin(4.5t + 0.65i))은 그래픽 카드가 전구마다 계산
   const bulbCols = ['#ff3b3b', '#ffd43b', '#38d9ff', '#ff7eb6', '#74f26b'];
   const N_BULB = 24;
   const bGeo = new THREE.IcosahedronGeometry(0.022, 0);
@@ -2438,10 +2450,10 @@ BUILD.xmas_tree = (root, char) => {
   const bulbs = new THREE.InstancedMesh(bGeo, bulbM, N_BULB);
   const m4 = new THREE.Matrix4(), cTmp = new THREE.Color();
   for (let i = 0; i < N_BULB; i++) {
-    const u = i / 23; // 0(아래) → 1(위)
-    const y = 0.24 + u * 0.92;
-    const r = 0.31 * (1 - u * 0.66) + 0.02;
-    const a = u * Math.PI * 7.2;
+    const k = Math.floor(i / 6), t = tiers[k]; // 층마다 6개, 잎 아랫단을 따라
+    const y = t[2] - t[1] / 2 + 0.035;
+    const a = ((i % 6) / 6) * Math.PI * 2 + k * 0.5;
+    const r = rAt(t, y) + 0.012;
     bulbs.setMatrixAt(i, m4.makeTranslation(Math.sin(a) * r, y, Math.cos(a) * r));
     bulbs.setColorAt(i, cTmp.set(bulbCols[i % bulbCols.length]));
     phase[i] = i * 0.65;
@@ -2450,26 +2462,11 @@ BUILD.xmas_tree = (root, char) => {
   bulbs.castShadow = false;
   root.add(bulbs);
 
-  // 꼭대기 황금 별 (모자 장착 시 hatHide로 숨김)
-  const st = new THREE.Shape();
-  for (let i = 0; i < 10; i++) {
-    const a = (i * Math.PI) / 5 + Math.PI / 2, r = i % 2 ? 0.032 : 0.076;
-    if (i === 0) st.moveTo(Math.cos(a) * r, Math.sin(a) * r); else st.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-  }
-  st.closePath();
-  const sGeo = new THREE.ExtrudeGeometry(st, { depth: 0.02, bevelEnabled: false });
-  sGeo.translate(0, 0, -0.01);
-  const starM = phong('#ffd54f', { shininess: 120, emissive: '#8a6200', emissiveIntensity: 0.55, flatShading: true });
-  const topStar = mesh(sGeo, starM, 0, 1.36, 0, root);
-  root.userData.hatHide = [topStar];
-
   const hit = swingWatch(char), cheer = cheerWatch(char);
   let flash = 0;
   return (t, dt) => {
     if (hit() || cheer()) flash = 0.6;
     if (flash > 0) flash = Math.max(0, flash - dt);
-    topStar.rotation.y = Math.sin(t * 1.6) * 0.45;
-    starM.emissiveIntensity = 0.5 + Math.sin(t * 4) * 0.25 + flash * 1.0;
     bU.uT.value = t % ((Math.PI * 2) / 4.5); // sin(4.5t) 한 바퀴로 접어 큰 t에서도 정확하게
     bU.uFlash.value = flash;
   };

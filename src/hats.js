@@ -1593,6 +1593,58 @@ BUILD.xmas_crown = (g) => {
   };
 };
 
+// 01-06 ⭐ 별 모자 (고급, 12/13 사용자: 인간 트리를 머리·몸으로 나눔 — 몸 = 🎄 인간 트리, 같이 입으면 세트)
+// 참고 사진: 노란 봉제 별 탈 — 얼굴이 별 가운데 동그란 구멍으로 보이고, 뒤통수는 노란 두건이 감쌈 + 턱 밑 찍찍이 끈
+BUILD.xmas_star = (g, char) => {
+  const plush = canvasTex(256, 256, (c, w, h) => {
+    c.fillStyle = '#ffd83a'; c.fillRect(0, 0, w, h);
+    const r = rng(33);
+    for (let i = 0; i < 2600; i++) { // 보송한 털 결
+      const x = r() * w, y = r() * h;
+      c.strokeStyle = r() < 0.6 ? 'rgba(255,245,170,0.4)' : 'rgba(220,160,0,0.16)';
+      c.lineWidth = 1.2; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (r() - 0.5) * 4, y + 2 + r() * 3); c.stroke();
+    }
+  });
+  plush.wrapS = plush.wrapT = THREE.RepeatWrapping; plush.repeat.set(4, 4);
+  const fab = lam('#ffffff', { map: plush });
+  const st = grp(g, 0, 0.02, -0.045); // 얼굴을 감싸는 두건처럼 앞으로 · 통통 튈 때 같이 움직이는 별 전체
+  // 끝이 둥근 통통한 별 (위 꼭짓점 하나) + 얼굴 구멍
+  const pts = [];
+  for (let i = 0; i < 10; i++) {
+    const a = Math.PI / 2 + (i * Math.PI) / 5, R = i % 2 ? 0.225 : 0.385;
+    pts.push(new THREE.Vector3(Math.cos(a) * R, Math.sin(a) * R - (i % 2 ? 0 : 0.012 * Math.abs(Math.cos(a))), 0));
+  }
+  const outline = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.35).getPoints(160);
+  const shp = new THREE.Shape(outline.map((p) => new THREE.Vector2(p.x, p.y)));
+  const hole = new THREE.Path(); hole.absarc(0, -0.022, 0.182, 0, Math.PI * 2, true);
+  shp.holes.push(hole);
+  const geo = new THREE.ExtrudeGeometry(shp, { depth: 0.07, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.03, bevelSegments: 5, curveSegments: 40 });
+  geo.translate(0, 0, -0.035);
+  geo.computeVertexNormals();
+  mesh(geo, fab, 0, 0, 0, st);
+  // 뒤통수 두건 (머리 뒤쪽 반구)
+  const hood = mesh(new THREE.SphereGeometry(0.172, 32, 16, 0, Math.PI), fab, 0, -0.022, 0.045, st);
+  hood.scale.set(1, 1.02, 1.05);
+  // 턱 밑 찍찍이 끈
+  const strap = mesh(new THREE.TorusGeometry(0.15, 0.022, 8, 24, Math.PI * 0.62), fab, 0, -0.03, 0.01, st);
+  strap.rotation.set(0.25, 0, Math.PI + Math.PI * 0.19);
+  strap.scale.set(1, 1, 0.7);
+
+  let hop = 0, hopV = 0, wob = 0;
+  return {
+    update(t, dt) {
+      const h = sinceSwing(char);
+      if (h < dt * 1.5) { hopV += 2.2; wob = 1; }
+      hopV += (-hop * 110 - hopV * 9) * dt;
+      hop += hopV * dt;
+      wob = Math.max(0, wob - dt * 2);
+      st.scale.set(1 - hop * 0.08, 1 + hop * 0.12, 1);
+      st.rotation.z = Math.sin(t * 1.9) * 0.03 + Math.sin(t * 16) * wob * 0.07; // 평소 살랑 + 칠 때 흔들
+    },
+    react(kind) { if (kind === 'perfect' || kind === 'score') { hopV += 2.6; wob = 1; } },
+  };
+};
+
 export const HATS = [
   ['band', '빨간 헤어밴드', 'common'],
   ['cap', '야구 모자', 'common'],
@@ -1627,6 +1679,7 @@ export const HATS = [
   ['xmas_antler', '루돌프 뿔 머리띠', 'rare', 'xmas'],
   ['xmas_treecone', '트리 고깔', 'rare', 'xmas'],
   ['xmas_crown', '눈송이 왕관', 'legend', 'xmas'],
+  ['xmas_star', '별 모자', 'rare', 'xmas'],
 ].map(([id, name, grade, pool]) => ({ id, name, grade, ...(pool ? { pool } : {}) }));
 
 // 얼굴 아이템을 가리는 머리 (투구·가면)
