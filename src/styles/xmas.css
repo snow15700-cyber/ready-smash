@@ -1281,3 +1281,12 @@ body.xw-cutting > :not(#c):not(#xw-cut) { visibility: hidden !important; }
   .xn-foot { flex-direction: column; gap: 10px; }
   .xn-done { position: static; width: 100%; }
 }
+.xn-pic video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s; }
+.xn-pic video.on { opacity: 1; }
+.xn-play { position: absolute; right: 10px; bottom: 10px; font-size: 12px; font-weight: normal; padding: 3px 9px; border-radius: 99px; background: rgba(12, 44, 85, .7); color: #EAE0CF; }
+.xn-keys { position: absolute; right: 14px; bottom: 14px; display: grid; grid-template-columns: repeat(3, 34px); grid-template-rows: 34px 34px; gap: 5px; }
+.xn-keys i { font-style: normal; display: grid; place-items: center; font-size: 16px; border-radius: 8px; background: #EAE0CF; color: #0C2C55; box-shadow: 0 3px 0 #94B4C1; }
+.xn-keys i:nth-child(1) { grid-area: 1 / 2; }
+.xn-keys i:nth-child(2) { grid-area: 2 / 1; }
+.xn-keys i:nth-child(3) { grid-area: 2 / 2; }
+.xn-keys i:nth-child(4) { grid-area: 2 / 3; }
