@@ -80,8 +80,16 @@ css.textContent = `
 @keyframes lrBlink2{from{opacity:1}to{opacity:.45}}
 #lrDark{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:24;transition:none}
 #lrFlash{position:fixed;inset:0;pointer-events:none;z-index:24;opacity:0;background:radial-gradient(ellipse at center,rgba(220,240,255,0) 30%,rgba(220,240,255,.5) 100%)}
-.hud-col.left .lr-thermo{position:static!important;margin-bottom:4px}
-body.lr-run .hud-col.left > .seg-device{display:none}
+.lr-tdev .seg-screen{justify-content:flex-end;padding-right:12px}
+.lr-tdev .seg-unit.tr{top:6px;right:8px}
+.lr-tdev .lr-tube{position:absolute;left:12px;top:9px;bottom:15px;width:8px;border-radius:5px;background:rgba(30,40,60,.9);border:1.5px solid rgba(220,230,255,.5);box-sizing:border-box}
+.lr-tdev .lr-tube i{position:absolute;left:1px;right:1px;bottom:1px;border-radius:3px;background:#ff6a4a;transition:height .3s,background .6s}
+.lr-tdev .lr-tube b{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);width:13px;height:13px;border-radius:50%;background:#ff6a4a;border:1.5px solid rgba(220,230,255,.5);box-sizing:border-box;transition:background .6s}
+.lr-tdev .lr-tnum{color:#cfe9ff}
+.lr-tdev.cold .lr-tnum{color:#9fe0ff;animation:lrShiver 2.6s infinite}
+@keyframes lrShiver{0%,92%,100%{transform:none}94%{transform:translateX(-1px)}96%{transform:translateX(1px)}98%{transform:translateX(-1px)}}
+#lrGlare{position:fixed;inset:0;pointer-events:none;z-index:40;opacity:0;display:none;background:radial-gradient(ellipse 70% 60% at 50% 40%,rgba(255,255,255,1) 0%,rgba(235,245,255,.9) 40%,rgba(200,225,255,.5) 75%,rgba(160,190,230,.2) 100%)}
+body.lr-run .hud-col.left > .seg-device:not(.lr-tdev){display:none}
 body.lr-run #characterPopup{display:none!important}
 .lr-phone{z-index:25!important}
 .lr-end-note{margin-top:6px;font:700 13px "Noto Sans KR",sans-serif;color:#a9bcd8;text-align:center}
@@ -92,6 +100,28 @@ document.head.appendChild(css);
 const banner = document.createElement('div'); banner.id = 'lrBanner'; document.body.appendChild(banner);
 const dark = document.createElement('div'); dark.id = 'lrDark'; document.body.appendChild(dark);
 const flash = document.createElement('div'); flash.id = 'lrFlash'; document.body.appendChild(flash);
+const glare = document.createElement('div'); glare.id = 'lrGlare'; document.body.appendChild(glare);
+/* 🖥️ PC 화면 가득(25-gaiden-wide.js 와 같은 방법) — 막힌 도시를 빠져나와 다리에 들어설 때(48초) 하얀 눈빛과 함께 양옆이 열림 */
+const WIDE_AT = 48, WIDE_PRE = 1.2;
+let glareT = -1;
+function setGlare(o) {
+    if (o <= 0.003) { if (glare.style.display !== 'none') { glare.style.display = 'none'; glare.style.opacity = 0; } return; }
+    glare.style.display = 'block'; glare.style.opacity = o.toFixed(3);
+}
+function tickWide(active) {
+    const W = window.gaidenWide;
+    if (!W) return;
+    const pc = active && W.isPC();
+    const want = pc && songPos >= WIDE_AT;
+    if (pc && W.state === 'narrow' && songPos > WIDE_AT - WIDE_PRE && songPos < WIDE_AT) { const k = (songPos - (WIDE_AT - WIDE_PRE)) / WIDE_PRE; setGlare(0.85 * k * k * k); }
+    const before = W.state;
+    W.plain(active, want);
+    if (before === 'narrow' && W.state === 'wide') glareT = songPos < WIDE_AT + 1 ? performance.now() : performance.now() - 5000;   // 곡 중간부터(시험)면 눈빛 없이
+    if (glareT >= 0) { const s = (performance.now() - glareT) / 1000; setGlare(0.85 * Math.exp(-Math.max(0, s - 0.12) / 0.5)); if (s > 4) glareT = -1; }
+    else if (!pc || songPos < WIDE_AT - WIDE_PRE) setGlare(0);
+    if (W.state !== lastWide) { lastWide = W.state; setTimeout(placePhone, 950); }
+}
+let lastWide = 'narrow';
 let bannerUntil = 0;
 function say(text, red, sec = 1.6, blink = false) { banner.textContent = text; banner.classList.add('show'); banner.classList.toggle('red', !!red); banner.classList.toggle('blink', blink); bannerUntil = performance.now() + sec * 1000; }
 
@@ -105,13 +135,55 @@ function ensureWorld() {
     const bg = scene.background, fog = scene.fog;
     world = buildLastride(scene, { list: TOURS.main, blizz: BLIZZ.main }, worldOpts);
     scene.background = bg; scene.fog = fog;
-    thermo = makeThermo(document.body);
+    thermo = makeSegThermo();
     const col = document.querySelector('#hud .hud-col.left'); if (col) col.insertBefore(thermo.el, col.firstChild);
     const hud = document.getElementById('hud');
     phone = makePhone(hud ? hud.parentElement : document.body, { absolute: !!hud, top: 'calc(7.9rem + env(safe-area-inset-top, 0px))', onNew: m => chime(!!m.cut) });
+    placePhone(); addEventListener('resize', placePhone);
     lastridePhoneBeat(BPM, BEAT0);
     phone.show(false); thermo.show(false);
     return world;
+}
+/* 🌡️ 온도계 = 오른쪽 속도계와 똑같은 상자(.seg-device · 7세그먼트 숫자) 안에 막대 온도계 + 숫자 + °C (29번 makeThermo 는 시안 페이지용) */
+function makeSegThermo() {
+    const el = document.createElement('div'); el.className = 'seg-device lr-tdev';
+    el.innerHTML = '<div class="seg-screen"><span class="lr-tube"><i></i><b></b></span><span class="seg-digits speed lr-tnum"></span><span class="seg-unit tr">°C</span></div>';
+    const num = el.querySelector('.lr-tnum'), fill = el.querySelector('.lr-tube i'), bulb = el.querySelector('.lr-tube b');
+    segInit(num, '888');
+    let shown = null;
+    return {
+        el,
+        update(tempC) {
+            const v = Math.max(-99, Math.round(tempC));
+            if (v === shown) return; shown = v;
+            segSet(num, String(v));                                   // '-17' → 7세그먼트 가운데 칸이 빼기
+            const k = Math.max(0, Math.min(1, (tempC + 40) / 28));    // −12°C = 가득 · −40°C = 바닥
+            fill.style.height = Math.round(10 + k * 90) + '%';
+            const c = k > 0.5 ? '#ff6a4a' : k > 0.2 ? '#7fb6ff' : '#bfe8ff';
+            fill.style.background = bulb.style.background = c;
+            el.classList.toggle('cold', tempC <= -30);
+        },
+        show(on) { el.style.display = on ? '' : 'none'; },
+    };
+}
+/* 💬 휴대폰 자리: PC 넓은 화면(게임 칸 옆이 300px 넘게 빔) = 옆 빈 곳에 크게 · 좁은 화면(휴대폰) = 작은 알림(mini) · ?phone=full|mini|side 로 비교 */
+const PHONE_Q = Q.get('phone');
+function placePhone() {
+    if (!phone) return;
+    const box = document.getElementById('hud'), cont = box ? box.parentElement : null;
+    const r = cont ? cont.getBoundingClientRect() : { left: 0, right: innerWidth, width: innerWidth, top: 0 };
+    const margin = innerWidth - r.right;
+    const mode = ['full', 'mini', 'side'].includes(PHONE_Q) ? PHONE_Q : margin >= 340 ? 'side' : r.width < 520 ? 'mini' : 'full';
+    phone.setMode(mode);
+    const st = phone.el.style;
+    if (mode === 'side' && margin >= 320) {
+        st.position = 'fixed'; st.right = 'auto';
+        st.left = Math.round(r.right + Math.min(48, (margin - 300) / 2)) + 'px';
+        st.top = Math.round(r.top + Math.min(160, r.height * 0.2)) + 'px';
+    } else {
+        st.position = 'absolute'; st.left = 'auto'; st.right = mode === 'mini' ? '8px' : '12px';
+        st.top = 'calc(7.9rem + env(safe-area-inset-top, 0px))';
+    }
 }
 function chime(weak) { if (actx && !isMuted && sfxGain) try { lastrideChimeTo(weak); } catch (e) {} }
 function lastrideChimeTo(weak) {   // 30번 lastrideChime 과 같은 소리를 09시 효과음 길로
@@ -170,6 +242,7 @@ function newRun() {
     worldOpts.trainGone = runEndless ? [] : [FORK - 4];
     phone.setRoute(null);
     dark.style.opacity = 0;
+    glareT = -1; setGlare(0); placePhone();
 }
 
 /* ---- 🪧 길 안내 표지판 (갈림길 전 2번 + 갈림길) — 머리 위 가로 판 3칸(차선 위치대로) ---- */
@@ -298,6 +371,7 @@ scrollEnvironment = function (dist) {
     if (radio) radio.setOn(currentMusic === K);
     const show = playing || ending;
     phone.show(show && phase === 'run' || (ending && songPos < ARRIVE + 4)); thermo.show(show);
+    tickWide(show);
     document.body.classList.toggle('lr-run', show || gameState === 'COUNTDOWN');
     dark.style.opacity = ending ? Math.max(0, Math.min(1, (songPos - ARRIVE - 4) / 3.5)) : 0;
     if (performance.now() > bannerUntil) banner.classList.remove('show');

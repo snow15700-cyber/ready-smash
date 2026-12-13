@@ -5,6 +5,7 @@
    · 📶 신호: 시간이 갈수록·눈보라 때·호수 위에서 약해짐 → 글자가 끊기고(cut), 📻 라디오 지지직(setStatic)도 커짐.
    · 그녀(플레이어)의 짧은 답장도 오른쪽에 — 상태: 1(안 읽음) · 전송 중 · 전송 실패.
    쓰는 법: const phone = makePhone(document.body); phone.update(t, { route, blizzard }) → { signal } (t = 곡 위치 초)
+   모양(opts.mode · setMode): full = 말풍선 3개(시안) · side = PC 넓은 화면에서 게임 칸 옆에 크게(5개) · mini = 휴대폰: 새 문자 1개만 잠깐 → 접혀 이름·신호만
    시간은 초로 적고, 곡 박자(BPM·첫 박)에 맞춰 가장 가까운 박으로 붙임 → 곡이 바뀌면 lastridePhoneBeat(bpm, beat0)만.
    docs/dev/commute/lastride.md 4-5장 */
 (function () {
@@ -113,15 +114,36 @@ function makePhone(parent, opts = {}) {
     @keyframes lrIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
     @keyframes lrDot{0%,100%{opacity:.25}50%{opacity:.95}}
     @keyframes lrSpin{to{transform:rotate(360deg)}}
-    .lr-phone .spin{display:inline-block;animation:lrSpin 1s linear infinite}`;
+    .lr-phone .spin{display:inline-block;animation:lrSpin 1s linear infinite}
+    /* 📱 mini = 휴대폰(좁은 화면): 새 문자 1개만 잠깐 → 접혀서 이름·신호만 남는 작은 알림 (앞이 잘 보이게) */
+    .lr-phone.mini{width:min(214px,56vw);padding:6px 8px 7px;border-radius:16px;background:rgba(8,12,24,.66);transition:opacity .6s,transform .6s,width .35s}
+    .lr-phone.mini .hd{font-size:12px;padding:0 2px 5px;margin-bottom:5px;gap:5px}
+    .lr-phone.mini .hd .av{width:18px;height:18px;font-size:10px}
+    .lr-phone.mini .m{max-width:100%;padding:6px 9px;font-size:12.5px;border-radius:12px}
+    .lr-phone.mini.fold{width:auto;min-width:118px}
+    .lr-phone.mini.fold .hd{padding-bottom:0;margin-bottom:0;border-bottom:none}
+    .lr-phone.mini.fold .list{display:none}
+    .lr-phone .unr{display:none;min-width:16px;height:16px;border-radius:8px;background:#ff8a3d;color:#1a0d04;font:800 10px/16px "Noto Sans KR",sans-serif;text-align:center;padding:0 4px}
+    /* 🖥️ side = PC 넓은 화면: 게임 칸 옆 빈 곳에 크게 (길을 하나도 안 가림) */
+    .lr-phone.side{width:300px;padding:11px 12px 13px;border-radius:26px}
+    .lr-phone.side .m{font-size:14.5px}
+    .lr-phone.side .hd{font-size:14px}`;
     document.head.appendChild(st);
     const el = document.createElement('div'); el.className = 'lr-phone';
     if (opts.top) el.style.top = opts.top;
     if (opts.absolute) { el.style.position = 'absolute'; el.style.right = '12px'; }   // 게임 틀(가운데 칸) 안에
-    el.innerHTML = `<div class="hd"><span class="av">☕</span><span class="nm">${opts.contact || '그 사람'}</span><span class="sig"><i style="height:4px"></i><i style="height:6px"></i><i style="height:9px"></i><i style="height:12px"></i></span><span class="weak"></span></div><div class="list"></div>`;
+    el.innerHTML = `<div class="hd"><span class="av">☕</span><span class="nm">${opts.contact || '그 사람'}</span><span class="sig"><i style="height:4px"></i><i style="height:6px"></i><i style="height:9px"></i><i style="height:12px"></i></span><span class="weak"></span><span class="unr"></span></div><div class="list"></div>`;
     parent.appendChild(el);
     const list = el.querySelector('.list'), bars = [...el.querySelectorAll('.sig i')], weakEl = el.querySelector('.weak');
-    const SHOW = opts.show || 3;   // 화면에 남기는 말풍선 수
+    let mode = null;
+    const SHOWN = { full: opts.show || 3, side: 5, mini: 1 };   // 화면에 남기는 말풍선 수
+    let SHOW = SHOWN.full, folded = false;
+    const unrEl = el.querySelector('.unr');
+    function setMode(m) {
+        if (!SHOWN[m] || m === mode) return; mode = m; SHOW = SHOWN[m]; key = '';
+        el.classList.toggle('mini', m === 'mini'); el.classList.toggle('side', m === 'side');
+        if (m !== 'mini') { el.classList.remove('fold'); folded = false; unrEl.style.display = 'none'; }
+    }
     let key = '', shownTs = [], route = null, script = scriptFor(null), lastNew = -1, onNew = opts.onNew || null, sigShown = -1;
 
     function render(t) {
@@ -159,8 +181,21 @@ function makePhone(parent, opts = {}) {
         weakEl.classList.toggle('none', n === 0);
         sigShown = n / 4;
     }
+    setMode(opts.mode || 'full');
+    // mini: 새 문자(또는 '…' 쓰는 중)가 오면 펼쳐서 5초 → 접힘. 접혀 있을 땐 그의 마지막 문자 뒤로 몇 개 왔는지 대신 '💬'
+    function fold(t) {
+        if (mode !== 'mini') return;
+        const last = script.filter(m => m.at <= t && !m.typing).pop();
+        const typing = script.some(m => m.who === 'him' && (m.typing ? t >= m.at && t < m.at + m.typing : t >= m.at - 1.3 && t < m.at));
+        const f = !typing && (!last || t - last.at > (last.who === 'me' ? 3 : 5.5));
+        if (f !== folded) { folded = f; el.classList.toggle('fold', f); }
+        unrEl.style.display = f && last && last.who === 'him' && t - last.at < 12 ? 'inline-block' : 'none';
+        if (f) unrEl.textContent = '💬';
+    }
     return {
         el,
+        setMode,
+        get mode() { return mode; },
         setRoute(r) { if (r === route) return; route = r; script = scriptFor(r); key = ''; },
         get route() { return route; },
         // t = 곡 위치(초). 돌려주는 signal 로 📻 지지직을 맞춤
@@ -169,6 +204,7 @@ function makePhone(parent, opts = {}) {
             const s = signalAt(t, route, o.blizzard || 0);
             setSignal(s);
             render(t);
+            fold(t);
             // 새 문자 소리(그의 문자만) — 뒤로 감기·처음으로 돌아가면 다시 셈
             const newest = script.filter(m => m.at <= t && m.who === 'him' && !m.typing).pop();
             const idx = newest ? script.indexOf(newest) : -1;
