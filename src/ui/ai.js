@@ -7,6 +7,7 @@ import { hud } from './hud.js';
 import { show, stopGame } from './screen.js';
 import { game, match, setGame, setMatch, world } from './state.js';
 import { gotAch, runAchCheck } from './titles.js';
+import { markStep } from './firstSteps.js';
 
 /* ───────── 혼자 하기 (AI 상대) ───────── */
 const GUEST_BEST_KEY = 'smash-ai-best'; // 손님의 최고 랠리 기록 (이 브라우저에만)
@@ -24,6 +25,7 @@ export function startAI() {
   aiCoins = 0;
   let capTold = false; // 32: 하루 상한 알림은 한 번만
   aiStart();
+  markStep('kim'); // 🧭 처음 할 일
   show('hud');
   setGame(new Game(world, {
     mySide: 0,
@@ -56,7 +58,7 @@ export function startAI() {
       swing: (side, t, dir, isSwing, slot) => match.swing(side, t, dir, isSwing, slot),
     },
   }));
-  setMatch(new Match({ mode: 'ai', emit: (ev) => game.onEvent(ev) }));
+  setMatch(new Match({ mode: 'ai', emit: (ev) => game.onEvent(ev), fxOf: (side, slot) => game?.fxOf(side, slot) || 'basic' }));
   hud.stats(game.stats);
   match.start(performance.now() / 1000);
 }

@@ -108,7 +108,7 @@ function onMembers(list) {
   announceRoom();
 }
 
-// 97 🏃 경기 중 선수가 나가면 그때 점수로 정산 (accounts.md 4장): 나간 사람의 팀이 짐.
+// 107 🏃 경기 중 선수가 나가면 그때 점수로 정산 (accounts.md 4장): 나간 사람의 팀이 짐.
 //   둘이 합쳐 5점 미만이면 기록·코인 없음 (서버도 같은 규칙 'short'). 이미 끝난 판(결과 화면 중)은 그대로. 돌려주는 값 = 알림 뒤에 붙일 말
 function quitSettle(goneP) {
   const r = room, g = game;
@@ -234,6 +234,7 @@ function startOnline(mode, players) {
     mode,
     isRemote: (side, slot) => !(side === mine.side && slot === (mine.slot || 0)) && !players.some((p) => p.id === KIM_ID && p.side === side && (p.slot || 0) === slot),
     bots: players.filter((p) => p.id === KIM_ID),
+    fxOf: (side, slot) => game?.fxOf(side, slot) || 'basic', // 💥 친 사람의 스매시 연출 (멈춤 시간)
     lagOf: (side, slot) => {
       const p = players.find((x) => x.side === side && (x.slot || 0) === slot);
       return p && p.id !== myId ? room?.lag[p.id] || 0 : 0;
@@ -297,7 +298,7 @@ export function backToRoom() {
 
 /* ───────── 전적 ───────── */
 // 경기가 끝나면 내 PC가 내 결과만 기록한다. 1v1이면 상대의 선수 번호(pid)도 함께 (상대 전적)
-// quit = { pts } : 97 경기 중 누가 나가서 끝난 판 (quitSettle)
+// quit = { pts } : 107 경기 중 누가 나가서 끝난 판 (quitSettle)
 export async function saveResult(mode, win, stats, achStats, quit = null) {
   if (!account.loggedIn) return;
   const r0 = room;
@@ -311,7 +312,7 @@ export async function saveResult(mode, win, stats, achStats, quit = null) {
   if (r.status === 'ok') {
     if (r.disputed) hud.toast('서로 이겼다고 해서 이번 판은 승패 없이 끝났어요', 3000);
     if (opp?.pid && r.h2h) { h2hCache.set(opp.pid, r.h2h); if (r0) r0.h2h[opp.pid] = r.h2h; }
-    // 86: 하루 경기 코인 상한(서버 match_day_max, 97부터 1500)에 걸리면 내역 합계보다 적게 들어오니 이유를 한 줄로
+    // 86: 하루 경기 코인 상한(서버 match_day_max, 107부터 1500)에 걸리면 내역 합계보다 적게 들어오니 이유를 한 줄로
     if (r.coins && r.capped) r.coins = { ...r.coins, items: [...r.coins.items, { label: `🔒 경기 코인은 하루 ${r.match_day_max || 1500}까지라 ${r.coins.total ? `이번 판은 +${r.coins.total}만 받았어요` : '오늘은 다 받았어요 (내일 다시)'}`, coins: 0 }] };
     if (r.coins && r0) r0.coins = r.coins;
     if (r.coins && !r0?.inGame) playUI('coin');

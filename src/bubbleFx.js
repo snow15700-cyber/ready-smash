@@ -55,12 +55,11 @@ function patch(m, U, { pivAttr, kind = pivAttr ? 'piv' : 'big' }) {
   m.needsUpdate = true;
 }
 
-// 한 세상(root)을 물결 효과용으로 준비 (한 번). extra = root 밖이지만 같이 움직일 물건(경기장 탁구대 등)
-export function prepWave(root, extra = []) {
-  if (root.userData.wave) return root.userData.wave;
-  const U = { uR: { value: -1 }, uMode: { value: -1 }, uRootM: { value: root.matrixWorld }, uCut: { value: 0 }, uCam: { value: new THREE.Vector3() }, uMe: { value: new THREE.Vector3() } };
-  const done = new WeakSet();
-  const units = [];
+// 어떤 재질을 어떻게 바꿀지 정하기 (재질은 아직 안 바꿈) — prepWave와 미리 그림 준비(wavePreview)가 같이 씀
+// 돌려줌: plan = [{ m: 메시, opts, copy }] (copy = 이 메시만 재질을 복사해서) · units = 자바스크립트로 움직일 물건
+function planWave(root, extra) {
+  const plan = [], units = [];
+  const pivMats = new Set(), bigMeshes = new Set();
   const box = new THREE.Box3(), size = new THREE.Vector3(), ctr = new THREE.Vector3();
   root.updateMatrixWorld(true);
   const inv = root.matrixWorld.clone().invert();
@@ -69,7 +68,8 @@ export function prepWave(root, extra = []) {
   for (const o of [...root.children, ...extra]) {
     if (o.isLight) continue;
     if (o.userData.piv) { // 합친 메시: 셰이더가 물건마다
-      for (const mm of [].concat(o.material)) { patch(mm, U, { pivAttr: true }); done.add(mm); }
+      plan.push({ m: o, opts: { pivAttr: true }, copy: false });
+      for (const mm of [].concat(o.material)) pivMats.add(mm);
       continue;
     }
     box.setFromObject(o);
@@ -77,24 +77,60 @@ export function prepWave(root, extra = []) {
     box.getSize(size); box.getCenter(ctr);
     if (Math.max(size.x, size.z) > 24 || Math.hypot(ctr.x, ctr.z) > 60) {
       // 큰 것: 원으로 자르기 (재질을 복사해서 이 물건만)
-      o.traverse((m) => {
-        if (!(m.isMesh || m.isPoints || m.isLine)) return;
-        // clone()은 셰이더 바꾸기(onBeforeCompile)를 안 옮김 → 직접 옮김 (안 하면 바다 2단계가 판판한 파란 판이 됨, plaza/sky.md 9장)
-        const cp = (x) => { const c = x.clone(); c.onBeforeCompile = x.onBeforeCompile; c.customProgramCacheKey = x.customProgramCacheKey; patch(c, U, { pivAttr: false }); done.add(c); return c; };
-        m.material = Array.isArray(m.material) ? m.material.map(cp) : cp(m.material);
-      });
+      o.traverse((m) => { if (m.isMesh || m.isPoints || m.isLine) { plan.push({ m, opts: { pivAttr: false }, copy: true }); bigMeshes.add(m); } });
     } else {
       const local = extra.includes(o) ? ctr.clone() : ctr.clone().applyMatrix4(inv);
       units.push({ o, c: local, own: extra.includes(o), d0: jitter(), s0: o.scale.clone(), y0: o.position.y, h: size.y });
     }
   }
   // 나머지(따로 움직이는 물건) 재질: 투명 구멍만
-  root.traverse((m) => {
-    if (!m.isMesh) return;
-    for (const mm of [].concat(m.material)) if (mm && !done.has(mm) && !mm.isShaderMaterial && !mm.isRawShaderMaterial) { patch(mm, U, { pivAttr: false, kind: 'unit' }); done.add(mm); }
-  });
+  root.traverse((m) => { if (m.isMesh && !bigMeshes.has(m)) plan.push({ m, opts: { pivAttr: false, kind: 'unit' }, copy: false, rest: true, skip: pivMats }); });
+  return { plan, units };
+}
+// clone()은 셰이더 바꾸기(onBeforeCompile)를 안 옮김 → 직접 옮김 (안 하면 바다 2단계가 판판한 파란 판이 됨, plaza/sky.md 9장)
+const copyMat = (x) => { const c = x.clone(); c.onBeforeCompile = x.onBeforeCompile; c.customProgramCacheKey = x.customProgramCacheKey; return c; };
+const restOk = (mm) => mm && !mm.isShaderMaterial && !mm.isRawShaderMaterial;
+
+// 한 세상(root)을 물결 효과용으로 준비 (한 번). extra = root 밖이지만 같이 움직일 물건(경기장 탁구대 등)
+export function prepWave(root, extra = []) {
+  if (root.userData.wave) return root.userData.wave;
+  const U = { uR: { value: -1 }, uMode: { value: -1 }, uRootM: { value: root.matrixWorld }, uCut: { value: 0 }, uCam: { value: new THREE.Vector3() }, uMe: { value: new THREE.Vector3() } };
+  const done = new WeakSet();
+  const { plan, units } = planWave(root, extra);
+  for (const { m, opts, copy, rest } of plan) {
+    if (copy) {
+      const cp = (x) => { const c = copyMat(x); patch(c, U, opts); done.add(c); return c; };
+      m.material = Array.isArray(m.material) ? m.material.map(cp) : cp(m.material);
+    } else for (const mm of [].concat(m.material)) {
+      if (!mm || done.has(mm) || (rest && !restOk(mm))) continue;
+      patch(mm, U, opts); done.add(mm);
+    }
+  }
   root.userData.wave = { U, units, root };
   return root.userData.wave;
+}
+// 미리 그림 준비 (12/13, optimization.md 9번): prepWave가 바꿀 재질과 똑같이 바꾼 '복사본'을 같은 모양에 입힌 임시 장면.
+// renderer.compileAsync(이 장면, 카메라, 진짜 장면)으로 셰이더를 뒤에서 만들어 두면, 나중에 prepWave로 진짜 재질을 바꿔도
+// 같은 셰이더를 다시 쓰므로(customProgramCacheKey가 같음) 그 자리에서 만드느라 멈추지 않는다. 진짜 장면·재질은 그대로
+export function wavePreview(root, extra = []) {
+  const tmp = new THREE.Scene();
+  if (root.userData.wave) return tmp;
+  const U = { uR: { value: -1 }, uMode: { value: -1 }, uRootM: { value: new THREE.Matrix4() }, uCut: { value: 0 }, uCam: { value: new THREE.Vector3() }, uMe: { value: new THREE.Vector3() } };
+  const { plan } = planWave(root, extra);
+  const seen = new Set();
+  for (const { m, opts, copy, rest, skip } of plan) {
+    for (const mm of [].concat(m.material)) {
+      if (!mm || (rest && (!restOk(mm) || skip.has(mm)))) continue;
+      const key = (m.isInstancedMesh ? 'I' : m.isPoints ? 'P' : m.isLine ? 'L' : 'M') + (copy ? mm.uuid + m.geometry.uuid : mm.uuid + Object.keys(m.geometry.attributes).join()) + (opts.kind || opts.pivAttr);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const c = copyMat(mm); patch(c, U, opts);
+      const o = m.isInstancedMesh ? new THREE.InstancedMesh(m.geometry, c, 1) : m.isPoints ? new THREE.Points(m.geometry, c) : m.isLineSegments ? new THREE.LineSegments(m.geometry, c) : m.isLine ? new THREE.Line(m.geometry, c) : new THREE.Mesh(m.geometry, c);
+      o.frustumCulled = false;
+      tmp.add(o);
+    }
+  }
+  return tmp;
 }
 
 // 투명 구멍 켜기/끄기 (cam·me = 세상 좌표)

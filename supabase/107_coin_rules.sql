@@ -1,5 +1,5 @@
--- 준비하시고, 스매시! — 97: 탁구·김제빵·09시 코인 새 규칙 + 경기 중 나가면 그때 점수로 정산 (accounts.md 3장·4장, 사용자 확정 12/13)
--- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 96 다음에.
+-- 준비하시고, 스매시! — 107: 탁구·김제빵·09시 코인 새 규칙 + 경기 중 나가면 그때 점수로 정산 (accounts.md 3장·4장, 사용자 확정 12/13)
+-- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 106 다음에.
 --  · 1대1·2대2: 참여 30 · 승리 +50 / 패배 +30 · 퍼펙트 3연속마다 15(한 판 100까지) · 랠리 10회마다 10(한 판 100까지)
 --               · 2·4·6…연승마다 +15 · 하루 경기 코인 1500까지 (86: 500)
 --               · 같은 상대·손님 상대 판 수 제한, 타임아웃·분쟁 판 = 참여 코인만 은 그대로
@@ -14,7 +14,7 @@
 --  · 옛 화면(main)이 부르는 5칸짜리 pingpong_match_result는 7칸짜리를 부름(나가기 없음)
 --  · 규칙은 src/localServer.js(로컬 가짜 서버)·src/account.js·src/games/commute/rules.js와 같게
 
--- ───────── 1. 경기 결과 (88 기반 + 97) ─────────
+-- ───────── 1. 경기 결과 (88 기반 + 107) ─────────
 create or replace function public.pingpong_match_result(
   p_token text, p_match uuid, p_won boolean, p_perfect3 int, p_rally10 int, p_quit boolean, p_pts int) returns json
 language plpgsql security definer set search_path = public, extensions as $$
@@ -34,11 +34,11 @@ declare
   played int;
   full_coins boolean;
   join_coins boolean;
-  n_perf int := least(greatest(coalesce(p_perfect3, 0), 0), 7);    -- 97: 15코인씩, 한 판 100까지 (7번 = 105 → 100)
-  n_rally int := least(greatest(coalesce(p_rally10, 0), 0), 10);   -- 97: 10코인씩, 한 판 100까지
-  quit boolean := coalesce(p_quit, false);   -- 97: 경기 중 누가 나가서 끝난 판 (그때 점수로 정산)
-  forfeit boolean := false;  -- 97: 1대1에서 나간 상대가 결과를 안 보내 → 남은 사람 말대로 승패 (타임아웃과 달리 승리 인정)
-  lp record;       -- 97: 나간 사람 (패배로 적음)
+  n_perf int := least(greatest(coalesce(p_perfect3, 0), 0), 7);    -- 107: 15코인씩, 한 판 100까지 (7번 = 105 → 100)
+  n_rally int := least(greatest(coalesce(p_rally10, 0), 0), 10);   -- 107: 10코인씩, 한 판 100까지
+  quit boolean := coalesce(p_quit, false);   -- 107: 경기 중 누가 나가서 끝난 판 (그때 점수로 정산)
+  forfeit boolean := false;  -- 107: 1대1에서 나간 상대가 결과를 안 보내 → 남은 사람 말대로 승패 (타임아웃과 달리 승리 인정)
+  lp record;       -- 107: 나간 사람 (패배로 적음)
   lkey text;
   my_side_won int;
   won_n boolean;   -- 승수에 넣을 승리 (상대가 손님이면 false)
@@ -56,8 +56,8 @@ declare
   today date := (now() at time zone 'Asia/Seoul')::date;   -- 86: 하루 경기 코인 상한용
   timeout_settle boolean := false;   -- 86: 상대 무보고 20초 타임아웃 정산
   match_used int := 0;   -- 86: 오늘 이미 받은 경기 코인
-  capped boolean := false;   -- 97: 하루 1500 상한에 걸림 (86: 500)
-  day_max int := 1500;       -- 97: 계정당 하루 경기 코인 상한
+  capped boolean := false;   -- 107: 하루 1500 상한에 걸림 (86: 500)
+  day_max int := 1500;       -- 107: 계정당 하루 경기 코인 상한
 begin
   if pl.id is null then return json_build_object('status', 'no_session'); end if;
   if p_won is null then return json_build_object('status', 'bad'); end if;
@@ -69,7 +69,7 @@ begin
   if me.reported_at is not null then return json_build_object('status', 'done'); end if;
   if m.started_at > now() - interval '25 seconds' then return json_build_object('status', 'too_fast'); end if;
   if m.started_at < now() - interval '1 hour' then return json_build_object('status', 'too_old'); end if;
-  -- 97: 나가서 끝난 판인데 둘이 합쳐 5점도 안 했으면 기록·코인 없음 (계정 두 개로 바로 나가 승리 쌓기 막기)
+  -- 107: 나가서 끝난 판인데 둘이 합쳐 5점도 안 했으면 기록·코인 없음 (계정 두 개로 바로 나가 승리 쌓기 막기)
   if quit and coalesce(p_pts, 0) < 5 then
     update pingpong_match_players set reported_at = now() where match_id = m.id and player_id = pl.id;
     return json_build_object('status', 'short');
@@ -113,12 +113,12 @@ begin
     disputed := conflict;
   end if;
   -- 86: 상대가 20초 안에 보고하지 않아 타임아웃으로 정산되면 승패·연승·랭킹 없이 참여 코인만
-  -- 97: 나가서 끝난 판이면 타임아웃 대신 '기권' — 남은 사람 말대로 승패·코인 다 (나간 사람은 아래에서 패배로)
+  -- 107: 나가서 끝난 판이면 타임아웃 대신 '기권' — 남은 사람 말대로 승패·코인 다 (나간 사람은 아래에서 패배로)
   forfeit := quit and has_opp and not conflict and not agreed;
   timeout_settle := has_opp and not conflict and not agreed and not forfeit;
   -- 27: 김제빵 판 = 표시가 있고, 로그인해서 입장한 사람이 3명 이하 (사람 4명이 다 입장한 판은 표시가 있어도 보통 판)
   kim := m.kim and (select count(*) from pingpong_match_players where match_id = m.id) <= 3;
-  rec := (agreed or forfeit) and not kim and not disputed;   -- 86: agreed 판만 전적·랭킹·연승에 · 97: 기권 판도
+  rec := (agreed or forfeit) and not kim and not disputed;   -- 86: agreed 판만 전적·랭킹·연승에 · 107: 기권 판도
   okey := m.mode || ':' || coalesce(okey, 'guest');
   select count(*) into played from pingpong_match_players
     where player_id = pl.id and opp_key = okey and reported_at >= day_start;
@@ -136,7 +136,7 @@ begin
   won_n := v_won and rec;
   streak := case when not rec then pl.win_streak when v_won then pl.win_streak + 1 else 0 end;
 
-  -- 97: 참여 30 · 승리 +50 / 패배 +30 · 퍼펙트 3연속 15씩(한 판 100까지) · 랠리 10회 10씩(한 판 100까지) · 2·4·6…연승 +15
+  -- 107: 참여 30 · 승리 +50 / 패배 +30 · 퍼펙트 3연속 15씩(한 판 100까지) · 랠리 10회 10씩(한 판 100까지) · 2·4·6…연승 +15
   if join_coins then
     items := items || json_build_object('label', '경기 참여', 'coins', 30); total := total + 30;
   end if;
@@ -163,7 +163,7 @@ begin
   end if;
   if disputed then
     items := items || json_build_object('label', '⚠️ 서로 이겼다고 해서 승패 없이 끝났어요', 'coins', 0);
-  elsif quit then   -- 97: 나가서 끝난 판
+  elsif quit then   -- 107: 나가서 끝난 판
     items := items || json_build_object('label', case when v_won then '🏃 상대가 나가서 그때 점수로 정산했어요' else '🏃 우리 팀이 나가서 그때 점수로 정산했어요' end, 'coins', 0);
   elsif timeout_settle then   -- 86: 타임아웃 정산임을 표시
     items := items || json_build_object('label', '⏰ 상대가 결과를 보내지 않아 참여 코인만 받았어요', 'coins', 0);
@@ -173,7 +173,7 @@ begin
     items := items || json_build_object('label', '손님 상대 경기는 승수에 안 들어가요', 'coins', 0);
   end if;
 
-  -- 97: 보너스는 모두 '더하기' — 세트 %·음식 %·쉬는 시간 %·이벤트 %가 다 같은 기본 코인(base)에 붙는다 (세트 보너스에 또 붙지 않음)
+  -- 107: 보너스는 모두 '더하기' — 세트 %·음식 %·쉬는 시간 %·이벤트 %가 다 같은 기본 코인(base)에 붙는다 (세트 보너스에 또 붙지 않음)
   base := total;
   -- 24: 세트 보너스 (src/sets.js와 같은 규칙). 퍼센트는 이 판 코인 합에 붙고 올림, 완전 세트 = 2배
   select * into st from pingpong__set_of(pl.equip);
@@ -182,7 +182,7 @@ begin
     elsif st.kind = 'perfect' and full_coins and n_perf > 0 and total > 0 then sb := (total * st.amount + 99) / 100;
     elsif st.kind = 'rally' and full_coins and n_rally > 0 and total > 0 then sb := (total * st.amount + 99) / 100;
     elsif st.kind = 'lose' and not v_won and not disputed and join_coins then sb := st.amount;
-    elsif st.kind = 'streak' and full_coins and won_n and streak % 2 = 0 then sb := st.amount;   -- 97: 2연승마다
+    elsif st.kind = 'streak' and full_coins and won_n and streak % 2 = 0 then sb := st.amount;   -- 107: 2연승마다
     elsif st.kind = 'break' then brk_pct := 50 + st.amount;
     end if;
     if sb > 0 then
@@ -211,7 +211,7 @@ begin
     total := total + brk;
   end if;
   total := total + fb;
-  -- 86: 계정당 하루 경기 코인 총상한 (한국 날짜, 부스트·세트·음식까지 더한 total에 적용) · 97: 500 → 1500
+  -- 86: 계정당 하루 경기 코인 총상한 (한국 날짜, 부스트·세트·음식까지 더한 total에 적용) · 107: 500 → 1500
   match_used := case when pl.match_day = today then coalesce(pl.match_day_coins, 0) else 0 end;
   if total > greatest(day_max - match_used, 0) then
     total := greatest(day_max - match_used, 0);
@@ -232,7 +232,7 @@ begin
     last_match_at = now()
   where id = pl.id returning * into pl;
 
-  -- 97: 나가서 끝난 판이 전적에 들어가면, 진 쪽에서 결과를 안 보낸 사람(= 나간 사람)을 패배로 적는다 (코인 없음, 연승 끊김)
+  -- 107: 나가서 끝난 판이 전적에 들어가면, 진 쪽에서 결과를 안 보낸 사람(= 나간 사람)을 패배로 적는다 (코인 없음, 연승 끊김)
   --     1대1은 20초 기다려도 상대가 안 보냈을 때(기권)만, 2대2는 나간 사람의 팀원이 '졌다'고 같이 말했을 때
   if quit and rec then
     select m.mode || ':' || string_agg(player_id::text, ',' order by player_id::text) into lkey
@@ -282,7 +282,7 @@ end $$;
 revoke all on function public.pingpong_match_result(text, uuid, boolean, int, int) from public;
 grant execute on function public.pingpong_match_result(text, uuid, boolean, int, int) to anon, authenticated;
 
--- ───────── 2. 혼자 하기 (86 기반 + 97: 2번에 1코인 · 하루 1000 · 보너스 더하기) ─────────
+-- ───────── 2. 혼자 하기 (86 기반 + 107: 2번에 1코인 · 하루 1000 · 보너스 더하기) ─────────
 create or replace function public.pingpong_ai_rally(p_token text, p_hits int) returns json
 language plpgsql security definer set search_path = public, extensions as $$
 declare
@@ -302,7 +302,7 @@ declare
   fp int;          -- 49: 음식 효과 %
   fb int := 0;     -- 49: 음식 효과 코인
   bp int := pingpong__boost_pct(now());   -- 77: 🎉 이번 주 +150% (쉬는 시간 대신)
-  cap int := case when bp > 0 then 2500 else 1000 end;   -- 97: 하루 1000 (이벤트 동안 2500) · 77·86: 250/625
+  cap int := case when bp > 0 then 2500 else 1000 end;   -- 107: 하루 1000 (이벤트 동안 2500) · 77·86: 250/625
 begin
   if pl.id is null then return json_build_object('status', 'no_session'); end if;
   select * into pl from pingpong_players where id = pl.id for update;   -- 32: 동시에 여러 번 불러도 상한이 새지 않게
@@ -310,18 +310,18 @@ begin
                   else floor(extract(epoch from now() - pl.ai_at) / 1.2)::int + 1 end;   -- 32: 1초 → 1.2초에 1번
   hits := least(greatest(coalesce(p_hits, 0), 0), allowed, 1000);
   total := pl.ai_rem + hits;
-  got := total / 2;  -- 97: 2번 칠 때마다 1코인 (26: 3번)
+  got := total / 2;  -- 107: 2번 칠 때마다 1코인 (26: 3번)
   -- 19: 쉬는 시간 보너스 (랠리가 끝난 시각이 평일 쉬는 시간이면 이번 코인 +50%, 올림)
   -- 24: 세트 보너스 ('꿀잠' 세트 = 혼자 하기 코인 +15%, 완전 +30% / '휴가 중' = 쉬는 시간 +75%, 완전 +100%)
   select * into st from pingpong__set_of(pl.equip);
   if st.kind = 'ai' and got > 0 then sb := (got * st.amount + 99) / 100; end if;
   if st.kind = 'break' then brk_pct := 50 + st.amount; end if;
   if bp > 0 then brk_pct := bp; end if;   -- 77: 이벤트 동안은 쉬는 시간 +50% 대신 +150% (언제나)
-  if got > 0 and (bp > 0 or pingpong__is_break(now())) then brk := (got * brk_pct + 99) / 100; end if;   -- 97: 더하기 (세트 보너스에 또 붙지 않음)
-  -- 49: 🥤 에이드 +30% · 🥫 캔 +15% (쉬는 시간·세트와 더하기 · 97: 모두 got에 붙음)
+  if got > 0 and (bp > 0 or pingpong__is_break(now())) then brk := (got * brk_pct + 99) / 100; end if;   -- 107: 더하기 (세트 보너스에 또 붙지 않음)
+  -- 49: 🥤 에이드 +30% · 🥫 캔 +15% (쉬는 시간·세트와 더하기 · 107: 모두 got에 붙음)
   fp := pingpong__food_pct(pl.food, pl.food_until, 'ai', now(), false);
-  if got > 0 and fp > 0 then fb := (got * fp + 99) / 100; end if;   -- 97: 더하기
-  -- 97: 하루 1000코인까지 · 이벤트 동안 2500
+  if got > 0 and fp > 0 then fb := (got * fp + 99) / 100; end if;   -- 107: 더하기
+  -- 107: 하루 1000코인까지 · 이벤트 동안 2500
   used := case when pl.ai_day = today then pl.ai_day_coins else 0 end;
   raw := got + sb + brk + fb;
   give := least(raw, greatest(cap - used, 0));
@@ -337,7 +337,7 @@ end $$;
 revoke all on function public.pingpong_ai_rally(text, int) from public;
 grant execute on function public.pingpong_ai_rally(text, int) to anon, authenticated;
 
--- ───────── 3. 🚗 09시 판 끝 (83 기반 + 97: 1.5초에 1코인 · 하루 1500) ─────────
+-- ───────── 3. 🚗 09시 판 끝 (83 기반 + 107: 1.5초에 1코인 · 하루 1500) ─────────
 create or replace function public.pingpong_commute_finish(p_token text, p_run uuid, p_secs numeric, p_stat jsonb) returns json
 language plpgsql security definer set search_path = public, extensions as $$
 declare
@@ -368,11 +368,11 @@ begin
   end if;
   s := least(greatest(coalesce(p_secs, 0), 0), extract(epoch from now() - r.started_at) + 2, 3600);
   s := round(floor(s * 10) / 10, 1);
-  base := floor((case when r.mode = 'endless' then s else least(s, 60) end) / 1.5)::int;   -- 97: 1.5초에 1코인 (일반 60초 = 40)
+  base := floor((case when r.mode = 'endless' then s else least(s, 60) end) / 1.5)::int;   -- 107: 1.5초에 1코인 (일반 60초 = 40)
   if r.car in ('roadster', 'sleigh') then base := floor(base * 1.2)::int; end if;   -- 83: 루돌프 눈썰매도 +20%
   used := case when pl.cm_day = today then pl.cm_day_coins else 0 end;
   bp := pingpong__boost_pct(now());
-  cap := case when bp > 0 then 3750 else 1500 end;   -- 97: 하루 1500 (이벤트 동안 3750)
+  cap := case when bp > 0 then 3750 else 1500 end;   -- 107: 하루 1500 (이벤트 동안 3750)
   raw := base + (base * bp + 99) / 100;
   give := least(raw, greatest(cap - used, 0));
   update pingpong_commute_runs set finished_at = now(), secs = s, coins = give where id = r.id;
@@ -427,7 +427,7 @@ end $$;
 revoke all on function public.pingpong_commute_finish(text, uuid, numeric, jsonb) from public;
 grant execute on function public.pingpong_commute_finish(text, uuid, numeric, jsonb) to anon, authenticated;
 
--- ───────── 4. 🚗 09시 오늘 받은 코인 (77 기반 + 97: 한도 1500) ─────────
+-- ───────── 4. 🚗 09시 오늘 받은 코인 (77 기반 + 107: 한도 1500) ─────────
 create or replace function public.pingpong_commute_me(p_token text) returns json
 language plpgsql security definer set search_path = public, extensions as $$
 declare

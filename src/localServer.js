@@ -1,8 +1,9 @@
 // 로컬 가짜 서버: 서버 설정(VITE_SUPABASE_URL)이 없을 때(로컬 테스트·npm run check) src/account.js의 call()이 대신 부른다.
 // 브라우저 localStorage('smash-local-db')에 저장. ⚠️ 서버 SQL(supabase/NN_*.sql) 규칙을 바꾸면 여기도 같은 규칙으로.
 import { store, validPin, AI_HITS_PER_COIN, AI_DAY_MAX, AI_DAY_MAX_BOOST } from './account.js';
-import { BOSS_SETS, ITEMS, ITEM, GRADES, GACHA_PRICE, poolPity, poolOpen, forSale, EMOTE_SLOTS } from './items.js';
+import { BOSS_SETS, ITEMS, ITEM, GRADES, GACHA_PRICE, poolPity, EMOTE_SLOTS } from './items.js';
 import { SEASON_XMAS } from './xmas/flag.js';
+import { XMAS_GIFTS, xmasDupCoins } from './xmas/rewards.js'; // 100 🎄 선물 + 이미 가졌으면 코인
 import { ACH, REWARD, GAG_PADDLES } from './achievements.js';
 // 업적과 같이 주는 아이템 (supabase/70 pingpong_ach_items와 같게): 🐋 대어잡이 막 클리어 = 사장님 옷 몸 + 머리
 const ACH_ITEMS = Object.fromEntries(BOSS_SETS.map((b) => [b.ach, ['body_' + b.outfit, 'head_' + b.hat]]));
@@ -16,6 +17,7 @@ import * as CR from './games/cats/rules.js';
 import { FOOD_FX, FOOD_LABEL, LUCKY_CAN, PLAZA_USE, foodPct } from './games/props/rules.js';
 import * as CM from './games/commute/rules.js';
 import { GOAL_WEEKS, goalRunOk } from './teamGoal.js';
+import { BF_HOME_COINS, BF_LOST_COINS, BF_DAY_CAP, bfSizeBonus } from './games/bigfish/coins.js'; // 105 🐋 대어잡이 판마다 코인
 import { isBadNick } from './nickRules.js'; // 86: 닉네임 금칙어 (서버 pingpong__bad_nick과 같게)
 
 // 49 🚚 광장 음식 효과: at 시각에 남아 있으면 kind의 %
@@ -325,6 +327,8 @@ const LOCAL_DB = 'smash-local-db';
 const BAD_TEXT = ['시발', '씨발', 'ㅅㅂ', 'ㅆㅂ', '병신', 'ㅂㅅ', '좆', '존나', '개새끼', '미친놈', '미친년', '지랄', '섹스', 'fuck', 'shit', 'bitch'];
 const isBadText = (t) => { const flat = String(t || '').toLowerCase().replace(/[\s_.,!?~\-0-9]/g, ''); return BAD_TEXT.some((w) => flat.includes(w)); };
 const xmasEnded = (db, now) => /^\d{4}-\d{2}-\d{2}$/.test(db.xmasEnd || '') && koreaDay(now) > db.xmasEnd;
+// 103 🎄 소원 하루 최대 개수 (supabase/103 wish_daily_max, 로컬은 db.wishDailyMax로 바꿔 시험, 기본 5)
+const wishDailyMax = (db) => Math.min(50, Math.max(1, Number(db.wishDailyMax) || 5));
 
 // 89 🔑 복구 코드 (supabase/89_recover_code.sql과 같은 규칙). 틀린 횟수·잠금은 로그인과 같은 칸(fail·lockCount·lockedUntil)
 const RECOVER_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -363,6 +367,8 @@ export function localServer(fn, a) {
   let db;
   try { db = JSON.parse(store.get(LOCAL_DB)) || {}; } catch { db = {}; }
   db.players ||= {};
+  // 102: 🦸 영웅 가면 머리 칸 → 악세사리 칸 (supabase/102와 같게)
+  for (const p of Object.values(db.players)) if (p.equip?.head === 'head_mask') { p.equip = { ...p.equip, acc: 'head_mask' }; delete p.equip.head; }
   db.sessions ||= {};
   const save = () => store.set(LOCAL_DB, JSON.stringify(db));
   const key = (n) => String(n || '').trim().toLowerCase();
@@ -372,13 +378,64 @@ export function localServer(fn, a) {
   const me = () => { const p = db.players[db.sessions[a.p_token]]; return isBanned(p, now) ? undefined : p; }; // 95: 정지된 사람 토큰 = no_session
   const pj = (p) => ({ id: p.id, nick: p.nick, wins_1v1: p.w1 || 0, losses_1v1: p.l1 || 0, wins_2v2: p.w2 || 0, losses_2v2: p.l2 || 0, best_rally: p.best || 0, coins: p.coins || 0, win_streak: p.streak || 0, pieces: p.pieces || 0, equip: p.equip || {}, title: p.title || null, nemesis: p.achN?.nemesis || null,
     food: (p.foodUntil || 0) > now ? p.food : null, food_left: (p.foodUntil || 0) > now ? Math.ceil((p.foodUntil - now) / 1000) : 0 }); // 49
-  const shopOut = (p, extra = {}) => ({ status: 'ok', player: pj(p), owned: p.owned || [], pity: { char: p.pityChar || 0, arena: p.pityArena || 0, xmas: p.pityXmas || 0 }, free: p.free ?? 50, ...extra }); // free: 무료 뽑기 50회(25)
-  const onSale = (pool, grade) => ITEMS.filter((i) => i.pool === pool && forSale(i) && (!grade || i.grade === grade));
+  const shopOut = (p, extra = {}) => ({ status: 'ok', player: pj(p), owned: p.owned || [], pity: { char: p.pityChar || 0, arena: p.pityArena || 0, xmas: p.pityXmas || 0 }, free: p.free ?? 50, off: db.saleOff.filter((id) => ITEM[id]?.pool !== 'xmas'), ...extra }); // free: 무료 뽑기 50회(25) · off: 판매 중지(98)
+  // 98 🏷️ 관리자 하나씩 판매 중지: db.saleOff = 꺼 둔 아이템 id (로컬엔 관리자 화면이 없어 시험용 local_test_sale로만 바꿈)
+  db.saleOff ||= [];
+  const localSale = (i) => i.grade !== 'default' && i.sale !== false && !db.saleOff.includes(i.id);
+  const onSale = (pool, grade) => ITEMS.filter((i) => i.pool === pool && localSale(i) && (!grade || i.grade === grade));
+  const localPoolOpen = (pool) => ITEMS.some((i) => i.pool === pool && i.grade === 'common' && localSale(i));
+  // 105·106 🐋 대어잡이 판마다 코인 + 업적: 한 배에 한 번 · 하루(한국 날짜) 합 1500까지 (supabase/105 pingpong__bf_pay와 같게)
+  function bfPay(p, v, kind, act, base, bonus) {
+    const day = koreaDay(nowMs()), used = () => (p.bfDay === day ? p.bfDayCoins || 0 : 0);
+    v.pay ||= {};
+    let pay = v.pay[p.id];
+    const fresh = [];
+    if (!pay) {
+      const coins = Math.min(base + bonus, Math.max(0, BF_DAY_CAP - used()));
+      pay = v.pay[p.id] = { kind, act, base, bonus, coins };
+      p.bfDayCoins = used() + coins; p.bfDay = day; p.coins = (p.coins || 0) + coins;
+      // 106 🏅 업적 8개: 출항 수 · 1막 귀항 수 · 같이 탄 사람(로그인, 10명까지)은 achN에
+      const n = (p.achN ||= {}), ok = [];
+      n.bf_voy = (n.bf_voy || 0) + 1;
+      if (kind === 'home' && act === 1) n.bf_safe = (n.bf_safe || 0) + 1;
+      n.bf_mates ||= [];
+      for (const k of v.crew) if (!k.startsWith('g:') && k !== p.id && n.bf_mates.length < 10 && !n.bf_mates.includes(k)) n.bf_mates.push(k);
+      if (kind === 'home' && act === 3) ok.push('bf_home3');
+      if (kind === 'home' && bonus >= 100) ok.push('bf_monster');
+      if (kind === 'lost' && act >= 2) ok.push('bf_bust');
+      if ((n.bf_safe || 0) >= 5) ok.push('bf_safe5');
+      if (n.bf_voy >= 10) ok.push('bf_voy10');
+      if (n.bf_voy >= 30) ok.push('bf_voy30');
+      if (n.bf_mates.length >= 10) ok.push('bf_mates10');
+      if (kind === 'home' && act === 3 && v.crew.length >= 3) ok.push('bf_full3');
+      p.ach ||= {};
+      for (const id of ok) if (!p.ach[id] && ACH[id]) { p.ach[id] = new Date(now).toISOString(); p.coins += REWARD[ACH[id].grade]; fresh.push({ id, coins: REWARD[ACH[id].grade] }); }
+    }
+    return { status: 'ok', player: pj(p), got: Object.entries(p.ach || {}).map(([x, at]) => ({ id: x, at })), new: fresh,
+      pay: { ...pay, cut: pay.coins < pay.base + pay.bonus, day_coins: used(), day_cap: BF_DAY_CAP } };
+  }
   const h2h = (p, opp) => { const h = db.h2h[p.id + '>' + opp] || [0, 0]; return { wins: h[0], losses: h[1] }; };
   if (fn === 'pingpong_goal_status' || fn === 'pingpong_goal_claim') { // 59 🤝 다 같이 목표
     const out = localGoal(fn, a, a.p_token ? me() : null, db, now, pj);
     save();
     return out;
+  }
+  // 104 ❄️ 눈싸움 업적: 지난번 부른 뒤 1.5초마다 1번(+1, 최대 40) · 하루(한국 날짜) 맞힘·맞음 각 100번 · 쓰러뜨림 ≤ 맞힘 · 3연속은 누적 3번 넘어야
+  if (fn === 'pingpong_xmas_snow') {
+    const p = me();
+    if (!p) return { status: 'no_session' };
+    if (xmasEnded(db, now)) return { status: 'ended' };
+    const n = (p.achN ||= {}), day = koreaDay(now), t = now / 1000;
+    if (n.snow_day !== day) { n.snow_day = day; n.snow_dh = 0; n.snow_dg = 0; }
+    const cap = Math.min(40, Math.max(0, Math.floor((t - (n.snow_t || 0)) / 1.5) + 1));
+    const cl = (v) => Math.max(0, Math.floor(+v || 0));
+    const h = Math.min(cl(a.p_hit), cap, 100 - n.snow_dh), g = Math.min(cl(a.p_got), cap * 2, 100 - n.snow_dg), d = Math.min(cl(a.p_down), h);
+    if (h || g) {
+      n.snow_t = t; n.snow_dh += h; n.snow_dg += g;
+      n.snow_hit = (n.snow_hit || 0) + h; n.snow_got = (n.snow_got || 0) + g; n.snow_down = (n.snow_down || 0) + d;
+      if (a.p_combo3 === true && h >= 1 && n.snow_hit >= 3) n.snow_c3 = 1;
+    }
+    fn = 'pingpong_achievements'; a = { p_token: a.p_token }; // 아래 업적 확인 표(xm_)에서 지급
   }
   // 13의 경기 업적 함수 → 11·12의 규칙 (입장해서 결과를 낸 경기에 한 번씩만)
   if (fn === 'pingpong_ai_ach') { fn = 'pingpong_ach_match'; a = { p_token: a.p_token, p_mode: 'ai', p_won: false, p_s: a.p_s }; }
@@ -571,13 +628,27 @@ export function localServer(fn, a) {
     all.forEach((x, i) => { x.rank = i + 1; x.at = new Date(x.at).toISOString(); });
     const mine = all.find((x) => x.me);
     out = { status: 'ok', rows: all.slice(0, fn === 'pingpong_bf_fame_all' ? 100 : 10), me: mine ? { rank: mine.rank, cm: mine.cm, act: mine.act } : null };
-  } else if (fn === 'pingpong_bf_home') { // 74 🏠 들고 돌아왔어요 (그 막을 잡았고 그 뒤 막은 안 잡음)
-    const p = me(), got = p && db.bfVoy?.[a.p_voyage]?.got[p.id], act = a.p_act;
+  } else if (fn === 'pingpong_bf_home') { // 74·105 🏠 들고 돌아왔어요 (그 막을 잡았고 그 뒤 막은 안 잡음) → 귀항 코인 + 크기 보너스
+    const p = me(), v = db.bfVoy?.[a.p_voyage], got = p && v?.got[p.id], act = a.p_act;
+    const done = got && Object.entries(got).find(([, g]) => g.home);
     if (!p) out = { status: 'no_session' };
     else if (![1, 2, 3].includes(act)) out = { status: 'bad' };
-    else if (got && Object.values(got).some((g) => g.home)) out = { status: 'ok' };
+    else if (v.pay?.[p.id]?.kind === 'lost') out = { status: 'lost' };
+    else if (done) out = bfPay(p, v, 'home', +done[0], BF_HOME_COINS[done[0] - 1], bfSizeBonus(done[0] - 1, done[1].cm));
     else if (!got?.[act] || Object.keys(got).some((k) => +k > act)) out = { status: 'no_catch' };
-    else { got[act].home = now; out = { status: 'ok' }; }
+    else { got[act].home = now; out = bfPay(p, v, 'home', act, BF_HOME_COINS[act - 1], bfSizeBonus(act - 1, got[act].cm)); }
+  } else if (fn === 'pingpong_bf_lost') { // 105 💥 줄이 끊김 → 출항 참여 50 (앞 막은 다 잡았고 그 막부터는 안 잡음)
+    const p = me(), v = db.bfVoy?.[a.p_voyage], act = a.p_act, got = (v && p && v.got[p.id]) || {}, GAP = [0, 20, 35];
+    if (!p) out = { status: 'no_session' };
+    else if (![1, 2, 3].includes(act)) out = { status: 'bad' };
+    else if (!v || !v.crew.includes(p.id)) out = { status: 'no_voyage' };
+    else if (v.pay?.[p.id]) out = bfPay(p, v, 'lost', act, BF_LOST_COINS, 0);
+    else if (v.crew.length < 2) out = { status: 'alone' };
+    else if (now > v.at + 40 * 60e3) out = { status: 'too_old' };
+    else if (Object.values(got).some((g) => g.home)) out = { status: 'home' };
+    else if (Object.keys(got).filter((k) => +k < act).length !== act - 1 || Object.keys(got).some((k) => +k >= act)) out = { status: 'order' };
+    else if (now < v.at + 25000 || (act > 1 && now < got[act - 1].at + GAP[act - 1] * 1000)) out = { status: 'too_fast' };
+    else out = bfPay(p, v, 'lost', act, BF_LOST_COINS, 0);
   } else if (fn === 'pingpong_match_join') {
     const p = me();
     db.matches ||= {};
@@ -610,7 +681,7 @@ export function localServer(fn, a) {
     else if (m.at > now - 25000) out = { status: 'too_fast' };
     else if (m.at < now - 3600e3) out = { status: 'too_old' };
     else if (a.p_pts != null && (a.p_pts < 0 || a.p_pts > 200)) out = { status: 'bad' };
-    // 97: 나가서 끝난 판인데 둘이 합쳐 5점도 안 했으면 기록·코인 없음
+    // 107: 나가서 끝난 판인데 둘이 합쳐 5점도 안 했으면 기록·코인 없음
     else if (a.p_quit && (a.p_pts | 0) < 5) { mp.at = now; out = { status: 'short' }; }
     // 18: 이 경기 뒤에 다른 경기에 또 입장했으면 결과를 낼 수 없다 (32: 이미 결과를 말해 두고 기다리던 중이면 그대로)
     else if (mp.claim == null && Object.entries(db.matches).some(([id, x]) => id !== a.p_match && x.players[p.id]?.joined > (mp.joined || 0))) out = { status: 'stale' };
@@ -630,13 +701,13 @@ export function localServer(fn, a) {
         return { status: 'wait', left: Math.ceil((20000 - (now - mp.claimAt)) / 1000) };
       }
       const disputed = conflict;
-      const quit = !!a.p_quit; // 97: 경기 중 누가 나가서 끝난 판
-      const forfeit = quit && hasOpp && !conflict && !agreed; // 97: 1대1 기권 = 남은 사람 말대로 승패
+      const quit = !!a.p_quit; // 107: 경기 중 누가 나가서 끝난 판
+      const forfeit = quit && hasOpp && !conflict && !agreed; // 107: 1대1 기권 = 남은 사람 말대로 승패
       const timeoutSettle = hasOpp && !conflict && !agreed && !forfeit; // 86: 상대 무보고 20초 타임아웃 정산
       a = { ...a, p_won: mp.claim && !disputed && !timeoutSettle };
       // 27: 김제빵 낀 판(표시 + 로그인 입장 3명 이하)은 전적·랭킹·연승 X, 코인은 보통 2대2와 같게
       const kim = !!m.kim && Object.keys(m.players).length <= 3;
-      const rec = (agreed || forfeit) && !kim && !disputed; // 86: agreed 판만 전적·랭킹·연승에 · 97: 기권 판도
+      const rec = (agreed || forfeit) && !kim && !disputed; // 86: agreed 판만 전적·랭킹·연승에 · 107: 기권 판도
       const okey = m.mode + ':' + (opps.join(',') || 'guest');
       const dayStart = Date.parse(new Date(now + 9 * 3600e3).toISOString().slice(0, 10) + 'T00:00:00+09:00');
       const played = Object.values(db.matches).filter((x) => { const y = x.players[p.id]; return y && y.okey === okey && y.at >= dayStart; }).length;
@@ -649,7 +720,7 @@ export function localServer(fn, a) {
         if (a.p_won) p['w' + f] = (p['w' + f] || 0) + 1; else p['l' + f] = (p['l' + f] || 0) + 1;
         p.streak = a.p_won ? (p.streak || 0) + 1 : 0;
       }
-      // 97: 참여 30 · 승리 +50 / 패배 +30 · 퍼펙트 3연속 15씩(한 판 100까지) · 랠리 10회 10씩(한 판 100까지) · 2·4·6…연승 +15
+      // 107: 참여 30 · 승리 +50 / 패배 +30 · 퍼펙트 3연속 15씩(한 판 100까지) · 랠리 10회 10씩(한 판 100까지) · 2·4·6…연승 +15
       const clamp = (n, mx) => Math.min(mx, Math.max(0, n | 0));
       const nPerf = clamp(a.p_perfect3, 7), nRally = clamp(a.p_rally10, 10);
       const items = join ? [{ label: '경기 참여', coins: 30 }] : [];
@@ -668,7 +739,7 @@ export function localServer(fn, a) {
       else if (!hasOpp) items.push({ label: '손님 상대 경기는 승수에 안 들어가요', coins: 0 });
       // 19: 쉬는 시간 보너스 (경기 시작이나 끝이 평일 쉬는 시간이면 +50%, 올림). 가짜 서버는 ?clock= 시각을 따른다
       // 24: 세트 보너스 (supabase/24_sets.sql과 같은 규칙: 퍼센트는 이 판 코인 합에 붙고 올림, 완전 세트 = 2배)
-      // 97: 보너스는 모두 더하기 — 세트 %·음식 %·쉬는 시간 %·이벤트 %가 다 같은 기본 코인(base)에 붙는다
+      // 107: 보너스는 모두 더하기 — 세트 %·음식 %·쉬는 시간 %·이벤트 %가 다 같은 기본 코인(base)에 붙는다
       const base = items.reduce((s, i) => s + i.coins, 0);
       const st = setOf(p.equip);
       let brkPct = 50;
@@ -680,7 +751,7 @@ export function localServer(fn, a) {
         else if (k === 'perfect' && full && nPerf > 0 && sum > 0) sb = pctOf(sum);
         else if (k === 'rally' && full && nRally > 0 && sum > 0) sb = pctOf(sum);
         else if (k === 'lose' && !a.p_won && !disputed && join) sb = amt;
-        else if (k === 'streak' && full && rec && a.p_won && p.streak % 2 === 0) sb = amt; // 97: 2연승마다
+        else if (k === 'streak' && full && rec && a.p_won && p.streak % 2 === 0) sb = amt; // 107: 2연승마다
         else if (k === 'break') brkPct = 50 + amt;
         if (sb > 0) items.push({ label: setLabel(st.set, st.full) + (k === 'lose' || k === 'streak' ? '' : ` +${amt}%`), coins: sb });
       }
@@ -692,7 +763,7 @@ export function localServer(fn, a) {
       if (base > 0 && bst && !coinsOnly) items.push({ label: `🎉 이번 주 +${bst.pct}%`, coins: Math.ceil((base * bst.pct) / 100) });
       else if (base > 0 && !coinsOnly && (breakAt(m.at + clk) || breakAt(now + clk))) items.push({ label: `☕ 쉬는 시간 +${brkPct}%`, coins: Math.ceil((base * brkPct) / 100) });
       let total = items.reduce((s, i) => s + i.coins, 0);
-      // 86: 계정당 하루 경기 코인 총상한 (한국 날짜, 서버와 같게) · 97: 500 → 1500
+      // 86: 계정당 하루 경기 코인 총상한 (한국 날짜, 서버와 같게) · 107: 500 → 1500
       const DAY_MAX = 1500;
       const mDay = koreaDay(now), mUsed = p.matchDay === mDay ? p.matchDayCoins || 0 : 0;
       const capped = total > Math.max(DAY_MAX - mUsed, 0);
@@ -700,7 +771,7 @@ export function localServer(fn, a) {
       p.matchDay = mDay; p.matchDayCoins = mUsed + total;
       p.coins = (p.coins || 0) + total;
       Object.assign(mp, { at: now, won: a.p_won, okey });
-      // 97: 나가서 끝난 판이 전적에 들어가면, 진 쪽에서 결과를 안 보낸 사람(= 나간 사람)을 패배로 (코인 없음, 연승 끊김)
+      // 107: 나가서 끝난 판이 전적에 들어가면, 진 쪽에서 결과를 안 보낸 사람(= 나간 사람)을 패배로 (코인 없음, 연승 끊김)
       if (quit && rec) {
         const loseSide = a.p_won ? 1 - mp.side : mp.side, winSide = 1 - loseSide;
         const lkey = m.mode + ':' + (Object.entries(m.players).filter(([, x]) => x.side === winSide).map(([id]) => id).sort().join(',') || 'guest');
@@ -1019,12 +1090,12 @@ export function localServer(fn, a) {
       // 24: '꿀잠' 세트 = 혼자 하기 코인 +15% (완전 +30%) / '휴가 중' = 쉬는 시간 +75% (완전 +100%)
       const st = setOf(p.equip);
       const sb = st?.set.kind === 'ai' && got > 0 ? Math.ceil((got * setAmount(st.set, st.full)) / 100) : 0;
-      const bst = boostAt(nowMs()), cap = bst ? AI_DAY_MAX_BOOST : AI_DAY_MAX; // 97: 하루 1000 · 🎉 이벤트 동안 2500
+      const bst = boostAt(nowMs()), cap = bst ? AI_DAY_MAX_BOOST : AI_DAY_MAX; // 107: 하루 1000 · 🎉 이벤트 동안 2500
       const brkPct = bst ? bst.pct : st?.set.kind === 'break' ? 50 + setAmount(st.set, st.full) : 50;
-      const brk = got > 0 && (bst || breakAt(nowMs())) ? Math.ceil((got * brkPct) / 100) : 0; // 19: 쉬는 시간 +50% · 97: 더하기
-      // 32: 하루 AI_DAY_MAX(97: 1000, 이벤트 동안 2500)코인까지 (한국 날짜)
+      const brk = got > 0 && (bst || breakAt(nowMs())) ? Math.ceil((got * brkPct) / 100) : 0; // 19: 쉬는 시간 +50% · 107: 더하기
+      // 32: 하루 AI_DAY_MAX(107: 1000, 이벤트 동안 2500)코인까지 (한국 날짜)
       const today = koreaDay(now), used = p.aiDay === today ? p.aiDayCoins || 0 : 0;
-      const fp = foodAt(p, 'ai', now), fb = got > 0 && fp ? Math.ceil((got * fp) / 100) : 0; // 49 🥤·🥫 · 97: 더하기
+      const fp = foodAt(p, 'ai', now), fb = got > 0 && fp ? Math.ceil((got * fp) / 100) : 0; // 49 🥤·🥫 · 107: 더하기
       const raw = got + sb + brk + fb, give = Math.min(raw, Math.max(cap - used, 0));
       p.aiDay = today; p.aiDayCoins = used + give;
       p.coins = (p.coins || 0) + give;
@@ -1036,6 +1107,9 @@ export function localServer(fn, a) {
     const p = me();
     if (p) p.coins = (p.coins || 0) + (a.p_n | 0);
     out = p ? shopOut(p) : { status: 'no_session' };
+  } else if (fn === 'local_test_sale') { // 시험용: 아이템 하나 판매 켜기/끄기 (진짜 서버는 관리자 화면 🏷️ 아이템 탭, 98)
+    db.saleOff = a.p_on ? db.saleOff.filter((x) => x !== a.p_item) : [...new Set([...db.saleOff, a.p_item])];
+    out = { status: 'ok', off: db.saleOff };
   } else if (fn === 'local_test_emotes') { // 시험용: 감정표현 모두 (진짜 서버는 운영자 SQL, 67 맨 아래)
     const p = me();
     if (p) { p.owned ||= []; for (const it of ITEMS) if (it.cat === 'emote' && !p.owned.includes(it.id)) p.owned.push(it.id); }
@@ -1060,7 +1134,7 @@ export function localServer(fn, a) {
     if (!p) out = { status: 'no_session' };
     else if (!cost || !['char', 'arena', 'xmas'].includes(a.p_pool)) out = { status: 'bad' };
     else if (!onSale(a.p_pool).length) out = { status: 'empty' };
-    else if (!poolOpen(a.p_pool)) out = { status: 'closed' }; // 일반 아이템이 들어오기 전엔 잠시 닫힘 (16_gacha_open.sql)
+    else if (!localPoolOpen(a.p_pool)) out = { status: 'closed' }; // 일반 아이템이 들어오기 전엔 잠시 닫힘 (16_gacha_open.sql)
     else if ((p.free ?? 50) < a.p_count && (p.coins || 0) < cost) out = { status: 'no_coins' };
     else {
       // 무료 뽑기(25): 남은 무료 횟수가 뽑을 횟수만큼 있으면 코인 대신
@@ -1095,7 +1169,7 @@ export function localServer(fn, a) {
     if (p && db.shopClosed) { out = { status: 'shop_closed' }; save(); return out; } // 96 🚨 상점 닫기
     const it = ITEM[a.p_item];
     if (!p) out = { status: 'no_session' };
-    else if (!it || it.grade === 'default' || !['coins', 'pieces'].includes(a.p_pay)) out = { status: 'bad' };
+    else if (!it || !localSale(it) || !['coins', 'pieces'].includes(a.p_pay)) out = { status: 'bad' }; // 서버: on_sale인 것만 (98 판매 중지 포함)
     else if ((p.owned ||= []).includes(it.id)) out = { status: 'owned' };
     else {
       const field = a.p_pay, cost = a.p_pay === 'coins' ? GRADES[it.grade].buy : GRADES[it.grade].pieces;
@@ -1164,6 +1238,8 @@ export function localServer(fn, a) {
           duck10: N('duck_wins') >= 10, bread100: N('bread_perf') >= 100, day20: N('day_n') >= 20,
           gacha100: N('gacha') >= 100, days5: N('days_run') >= 5, days20: N('days') >= 20,
           duo5: Object.values(p.achN.duo || {}).some((v) => v >= 5),
+          xm_snowhit10: N('snow_hit') >= 10, xm_snowhit100: N('snow_hit') >= 100, xm_snowgot20: N('snow_got') >= 20, // 104 ❄️
+          xm_snowdown5: N('snow_down') >= 5, xm_snow3: N('snow_c3') >= 1,
           early: N('dt_n') >= 50 && N('dt_sum') / N('dt_n') < -50, late: N('dt_n') >= 50 && N('dt_sum') / N('dt_n') > 50,
         };
         grant(Object.keys(ok).filter((id) => ok[id]));
@@ -1181,7 +1257,7 @@ export function localServer(fn, a) {
     const likes = (db.xmasWishLikes ||= {});
     const reps = (db.xmasWishReports ||= {}); // 91 🚩 신고: 소원 id → 신고한 사람 id들
     const sorted = [...list].filter((w) => !w.hidden && !isBadText(w.text) && (w.anonymous || !isBadNick(w.nickname))) // 90: 욕설 소원 빼기
-      .sort((x, y) => (y.updated_at || 0) - (x.updated_at || 0)).slice(0, 200);
+      .sort((x, y) => (y.created_at || 0) - (x.created_at || 0)).slice(0, 300); // 103: 단 순서 = 단 때
     const fmt = (w) => {
       const lk = likes[w.id] || [];
       return {
@@ -1197,7 +1273,9 @@ export function localServer(fn, a) {
         updated_at: new Date(w.updated_at || now).toISOString(),
       };
     };
-    const mineRow = p ? list.find((w) => w.player_id === p.id) : null;
+    // 103: 한 사람 여러 개 — mine = 내 가장 최근 소원 + 하루 개수·기다릴 초·숨겨진 수
+    const myRows = p ? list.filter((w) => w.player_id === p.id).sort((x, y) => (y.created_at || 0) - (x.created_at || 0)) : [];
+    const mineRow = myRows[0] || null;
     const mine = mineRow ? {
       id: mineRow.id,
       ornament: mineRow.ornament,
@@ -1207,7 +1285,12 @@ export function localServer(fn, a) {
       hidden: !!mineRow.hidden, // 91
       updated_at: new Date(mineRow.updated_at || now).toISOString(),
     } : null;
-    out = { status: 'ok', wishes: sorted.map(fmt), mine, ended: xmasEnded(db, now) };
+    const kday = (t) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10), today = kday(now);
+    const last = mineRow ? mineRow.created_at || 0 : 0;
+    out = { status: 'ok', wishes: sorted.map(fmt), mine, ended: xmasEnded(db, now),
+      my_today: myRows.filter((w) => kday(w.created_at || 0) === today).length, my_max: wishDailyMax(db),
+      my_wait: last && now - last < 30e3 ? Math.ceil((last + 30e3 - now) / 1000) : 0,
+      my_hidden: myRows.filter((w) => w.hidden).length, my_count: myRows.length };
   } else if (fn === 'pingpong_xmas_wish_save') {
     const p = me();
     if (!p) out = { status: 'no_session' };
@@ -1222,22 +1305,41 @@ export function localServer(fn, a) {
         const anon = !!a.p_anonymous;
         const list = (db.xmasWishes ||= []);
         const likes = (db.xmasWishLikes ||= {});
-        let row = list.find((w) => w.player_id === p.id);
-        const isNew = !row;
-        if (!row) {
-          row = { id: 'wish-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36), player_id: p.id, rewarded: false, created_at: now };
-          list.push(row);
-        }
+        // 103: 늘 새 소원 (고치기 없음) · 한국 날짜 하루 wishDailyMax개 · 30초 간격 · 첫 선물은 처음 한 번
+        const kday = (t) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
+        const mine = list.filter((w) => w.player_id === p.id);
+        const nToday = mine.filter((w) => kday(w.created_at || 0) === kday(now)).length, max = wishDailyMax(db);
+        const last = Math.max(0, ...mine.map((w) => w.created_at || 0));
+        if (nToday >= max) { out = { status: 'limit', max, today: nToday }; return out; }
+        if (last && now - last < 30e3) { out = { status: 'wait', wait: Math.ceil((last + 30e3 - now) / 1000) }; return out; }
+        const isNew = true, first = !mine.some((w) => w.rewarded);
+        const row = { id: 'wish-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36), player_id: p.id, rewarded: false, created_at: now };
+        list.push(row);
         row.nickname = p.nick;
         row.anonymous = anon;
         row.ornament = orn;
         row.text = text;
         row.updated_at = now;
+        // 100: 첫 소원 선물(기본 눈 오는 밤, db.xmasWishReward로 바꿔 시험) · 이미 가졌으면 대신 코인
+        let reward = null, rOwned = false, rCoins = 0;
+        const rcfg = db.xmasWishReward !== undefined ? db.xmasWishReward : XMAS_GIFTS.wish;
+        if (first && rcfg && ITEM[rcfg]) {
+          p.owned ||= [];
+          rOwned = p.owned.includes(rcfg);
+          if (rOwned) { rCoins = xmasDupCoins(rcfg); p.coins = (p.coins || 0) + rCoins; } else p.owned.push(rcfg);
+          row.rewarded = true;
+          reward = rcfg;
+        }
         const lk = likes[row.id] || [];
         out = {
           status: 'ok',
           is_new: isNew,
-          reward: null, // 6단계에서 보상 아이템 확정 시 연결
+          reward,
+          reward_owned: rOwned,
+          reward_coins: rCoins,
+          today: nToday + 1,
+          max,
+          player: pj(p),
           wish: {
             id: row.id,
             nick: row.anonymous ? '익명의 산타' : row.nickname,
@@ -1297,7 +1399,7 @@ export function localServer(fn, a) {
     }
   } else if (fn === 'pingpong_xmas_gift_status' || fn === 'pingpong_xmas_gift_open' || fn === 'local_xmas_skip_day') {
     // 🎄 6단계 매일 선물 상자 (supabase/84_xmas_advent.sql와 같은 규칙). 로컬은 advent_on 늘 켬.
-    // 하루 1번 · N번째 = N×100코인 · 10번까지 · 5·10번째 특별 보상은 db.xmasAdventReward[5|10] (기본 없음, 'sleigh' = 눈썰매)
+    // 하루 1번 · N번째 = N×100코인 · 10번까지 · 5·10번째 특별 보상은 db.xmasAdventReward[5|10] (기본 = XMAS_GIFTS(100), 'sleigh' = 눈썰매) · 이미 가졌으면 대신 코인
     const ad = (db.xmasAdvent ||= { shift: 0, rows: {} });
     const today = koreaDay(nowMs() + (ad.shift || 0) * 86400e3);
     const p = a.p_token ? me() : null;
@@ -1312,7 +1414,7 @@ export function localServer(fn, a) {
     else {
       const n = rows.length + 1, coins = n * 100;
       let special = null, owned = false;
-      const cfg = (n === 5 || n === 10) ? (db.xmasAdventReward || {})[n] : null;
+      const cfg = (n === 5 || n === 10) ? (db.xmasAdventReward || XMAS_GIFTS)[n] : null;
       if (cfg === 'sleigh') {
         special = 'sleigh';
         const sv = (p.cm ||= { cars: ['roadster'], pets: ['corgi'], pet: 'corgi', names: {}, time: {}, st: { jumps: 0, slows: 0, quotes: 0, ee: 0, mclear: false }, pulls: 0 });
@@ -1324,9 +1426,10 @@ export function localServer(fn, a) {
         owned = p.owned.includes(cfg);
         if (!owned) p.owned.push(cfg);
       }
+      const bonus = owned ? xmasDupCoins(special) : 0; // 100
       rows.push({ n, day: today, coins, special });
-      p.coins = (p.coins || 0) + coins;
-      out = { status: 'ok', n, coins, special, already_owned: owned, player: pj(p) };
+      p.coins = (p.coins || 0) + coins + bonus;
+      out = { status: 'ok', n, coins, special, already_owned: owned, bonus, player: pj(p) };
     }
   } else if (fn === 'pingpong_logout') {
     delete db.sessions[a.p_token];

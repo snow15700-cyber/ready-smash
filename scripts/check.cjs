@@ -52,7 +52,7 @@ function build() {
 }
 
 /* ───────── 2. 서버 SQL ───────── */
-const SQL_FILES = fs.readdirSync(path.join(ROOT, 'supabase')).filter((f) => /^\d+_.*\.sql$/.test(f)).sort();
+const SQL_FILES = fs.readdirSync(path.join(ROOT, 'supabase')).filter((f) => /^\d+_.*\.sql$/.test(f)).sort((a, b) => parseInt(a, 10) - parseInt(b, 10)); // 숫자 순(100이 11보다 뒤)
 let psql = null; // (db, sql) => 출력 (실패하면 throw)
 function findPostgres() {
   const run = (cmd, argv, input) => {
@@ -108,7 +108,7 @@ async function sqlCheck() {
     for (let pass = 0; pass < 4; pass++) {
       const stale = staleFns();
       if (!stale.length) return;
-      const files = [...new Set(stale.map((sig) => lastDefiner(fnName(sig))).filter(Boolean))].sort();
+      const files = [...new Set(stale.map((sig) => lastDefiner(fnName(sig))).filter(Boolean))].sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
       if (!files.length) break;
       for (const f of files) psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', f), 'utf8'));
       psql(DB, SEARCH_PATH_FIX); // 86의 search_path 통일(dynamic alter)은 파일 검색으로 안 잡히니 매번
@@ -142,7 +142,7 @@ async function sqlCheck() {
     must(fi.status === 'ok' && fi.coins === (BST ? 68 : 27) && fi.top_new === true && fi.save.best.gaiden === 35.4, '75: 네온 출근길 판 끝 ' + JSON.stringify(fi).slice(0, 300));
     const bd = json(`public.pingpong_commute_board(${tn}, 'gaiden')`);
     must(bd.status === 'ok' && bd.top.length === 1 && bd.top[0].me, '75: 네온 출근길 랭킹 ' + JSON.stringify(bd).slice(0, 300));
-    // 75 업적: 170초 버티면 네온 출근(클리어)·한 바퀴 더, 1.3배(436.8초)는 아직 · 97: 무한모드 170초 = 113코인(1.5초에 1) × 로드스터 1.2 = 135
+    // 75 업적: 170초 버티면 네온 출근(클리어)·한 바퀴 더, 1.3배(436.8초)는 아직 · 107: 무한모드 170초 = 113코인(1.5초에 1) × 로드스터 1.2 = 135
     const st2 = json(`public.pingpong_commute_start(${tn}, 'gaiden', 'endless', 'roadster', null)`);
     psql(DB, `update public.pingpong_commute_runs set started_at = now() - interval '175 seconds' where id = '${st2.run}';`);
     const f2 = json(`public.pingpong_commute_finish(${tn}, '${st2.run}', 170, '{}'::jsonb)`);
@@ -221,6 +221,69 @@ async function sqlCheck() {
     must(f.rows.length === 2 && f.rows[0].cm === 700 && f.rows[0].act === 1 && f.rows[0].names.length === 2 && f.rows[0].guests === 1 && f.rows[1].cm === 168 && f.rows[1].guests === 1 && !f.rows[0].me && f.me === null,
       '74: 명예의 전당이 이상해요: ' + JSON.stringify(f));
     must(fm.rows[0].me && fm.me?.rank === 1 && fm.me.cm === 700, '74: 명예의 전당 내 기록이 이상해요: ' + JSON.stringify(fm.me));
+    // 105 💰 판마다 코인: 귀항 80·180·320 + 크기 보너스(월척 20·대물 50·괴물 100) · 실패 50 · 한 배 한 번 · 하루 1500
+    const coinsNow = () => json(`public.pingpong_me(${tk})`).player.coins;
+    const hv = home(V, 2), cA = coinsNow(), hv2 = home(V, 2);
+    must(hv.pay?.kind === 'home' && hv.pay.base === 180 && hv.pay.bonus === 0 && hv.pay.coins === 180 && hv2.pay.coins === 180 && coinsNow() === cA,
+      '105: 2막 귀항 코인이 이상하거나 두 번 받아요: ' + JSON.stringify({ hv: hv.pay, hv2: hv2.pay }));
+    const hx = home(X, 1);
+    must(hx.pay?.base === 80 && hx.pay.bonus === 20 && hx.pay.coins === 100, '105: 1막 700cm(월척) 귀항 코인이 이상해요: ' + JSON.stringify(hx.pay));
+    must(+psql(DB, `select public.pingpong__bf_bonus(1, 770);`) === 50 && +psql(DB, `select public.pingpong__bf_bonus(3, 1560);`) === 100 && +psql(DB, `select public.pingpong__bf_bonus(2, 700);`) === 0,
+      '105: 크기 보너스 등급이 이상해요');
+    const { bfSizeBonus } = await import(path.join(ROOT, 'src', 'games', 'bigfish', 'coins.js'));
+    for (const [a, cm] of [[1, 615], [1, 616], [1, 769], [1, 770], [1, 1049], [1, 1050], [2, 738], [2, 739], [2, 923], [2, 924], [2, 1259], [2, 1260], [3, 914], [3, 915], [3, 1143], [3, 1144], [3, 1559], [3, 1560], [3, 10400]])
+      must(+psql(DB, `select public.pingpong__bf_bonus(${a}, ${cm});`) === bfSizeBonus(a - 1, cm), `105: 크기 보너스가 서버와 화면이 달라요: ${a}막 ${cm}cm`);
+    const lost = (v, act, t = tk) => json(`public.pingpong_bf_lost(${t}, ${v}, ${act})`);
+    const Y = "'7a000000-0000-4000-8000-000000000004'";
+    json(`public.pingpong_bf_join(${tk}, ${Y}, null)`);
+    must(lost(Y, 1).status === 'alone', '105: 혼자 탄 배인데 참여 코인을 받아요');
+    json(`public.pingpong_bf_join(null, ${Y}, 'guesty1')`);
+    must(lost(Y, 1).status === 'too_fast', '105: 출항하자마자 참여 코인을 받아요');
+    psql(DB, `update public.pingpong_bf_voyages set started_at = now() - interval '30 seconds' where id = ${Y};`);
+    must(lost(Y, 2).status === 'order', '105: 1막도 안 잡았는데 2막에서 끊겼다고 할 수 있어요');
+    const cB = coinsNow(), ly = lost(Y, 1), ly2 = lost(Y, 1);
+    must(ly.status === 'ok' && ly.pay.kind === 'lost' && ly.pay.coins === 50 && ly2.pay.coins === 50 && coinsNow() === cB + 50, '105: 실패 참여 코인이 이상해요: ' + JSON.stringify({ ly, c: coinsNow(), cB }));
+    psql(DB, `update public.pingpong_bf_voyages set started_at = now() - interval '60 seconds' where id = ${Y};`);
+    json(`public.pingpong_bf_clear(${tk}, ${Y}, 1, 500)`);
+    must(home(Y, 1).status === 'lost', '105: 끊겼다고 한 배에서 들고 돌아올 수 있어요');
+    // 하루 한도: 오늘 받은 합을 1490으로 → 다음 배 참여 50 중 10만
+    psql(DB, `update public.pingpong_bf_pay set coins = 1490 - 50 - 100 where voyage_id = ${V};`);
+    const Z = "'7a000000-0000-4000-8000-000000000005'";
+    json(`public.pingpong_bf_join(${tk}, ${Z}, null)`); json(`public.pingpong_bf_join(null, ${Z}, 'guestz1')`);
+    psql(DB, `update public.pingpong_bf_voyages set started_at = now() - interval '30 seconds' where id = ${Z};`);
+    const lz = lost(Z, 1);
+    must(lz.pay?.coins === 10 && lz.pay.cut === true && lz.pay.day_coins === 1500 && lz.pay.day_cap === 1500, '105: 하루 1500 한도가 이상해요: ' + JSON.stringify(lz.pay));
+    // 106 🏅 업적 8개: 출항(끝까지) 수 · 1막 귀항 수 · 같이 탄 사람은 ach_n에, 코인이 한도로 0이어도 셈
+    const nOf = () => JSON.parse(psql(DB, `select ach_n::text from public.pingpong_players where nick = '점검봇';`));
+    const n0 = nOf();
+    must(n0.bf_voy === 4 && n0.bf_safe === 1 && n0.bf_mates?.length === 1, '106: 출항 수·1막 귀항 수·같이 탄 사람 수가 이상해요: ' + JSON.stringify(n0));
+    const ids = (r) => (r.new || []).map((x) => x.id).sort().join(',');
+    const ship = (id, ts, guest) => { for (const t of ts) json(`public.pingpong_bf_join(${t}, ${id}, null)`); if (guest) json(`public.pingpong_bf_join(null, ${id}, '${guest}')`);
+      psql(DB, `update public.pingpong_bf_voyages set started_at = now() - interval '10 minutes' where id = ${id};`); };
+    const back = (id) => psql(DB, `update public.pingpong_bf_catches set caught_at = now() - interval '40 seconds' where voyage_id = ${id};`);
+    // 사람 3명(손님 포함) 3막 👑 괴물 귀항 → 만선의 귀환 + 괴물 사냥 + 완전체 선단
+    const Q = "'7a000000-0000-4000-8000-000000000006'";
+    ship(Q, [tk, `'${other}'`], 'guestq1');
+    json(`public.pingpong_bf_clear(${tk}, ${Q}, 1, 400)`); back(Q);
+    json(`public.pingpong_bf_clear(${tk}, ${Q}, 2, 400)`); back(Q);
+    json(`public.pingpong_bf_clear(${tk}, ${Q}, 3, 1560)`);
+    const hq = home(Q, 3);
+    must(ids(hq) === 'bf_full3,bf_home3,bf_monster' && hq.pay.bonus === 100, '106: 3막 괴물 귀항 업적이 이상해요: ' + JSON.stringify({ new: hq.new, pay: hq.pay }));
+    // 2막에서 끊김 → 묻고 더블로
+    const R = "'7a000000-0000-4000-8000-000000000007'";
+    ship(R, [tk], 'guestr1');
+    json(`public.pingpong_bf_clear(${tk}, ${R}, 1, 400)`); back(R);
+    must(ids(lost(R, 2)) === 'bf_bust', '106: 더 깊이 갔다 끊겼는데 묻고 더블로 업적이 없어요');
+    // 1막 귀항 5번째 · 출항 30번째 · 같이 탄 사람 10번째 → 안전제일 + 단골 선원 + 뱃사람 + 배 위의 인싸 (1막에서 끊김은 묻고 더블로 아님)
+    must(nOf().bf_voy === 6, '106: 출항 수가 안 늘어요');
+    const fake = Array.from({ length: 9 }, (_, i) => `"00000000-0000-4000-8000-00000000010${i}"`).join(',');
+    psql(DB, `update public.pingpong_players set ach_n = ach_n || '{"bf_voy": 29, "bf_safe": 4, "bf_mates": [${fake}]}'::jsonb where nick = '점검봇';`);
+    const S = "'7a000000-0000-4000-8000-000000000008'";
+    ship(S, [tk, `'${other}'`]);
+    json(`public.pingpong_bf_clear(${tk}, ${S}, 1, 400)`);
+    const hs = home(S, 1);
+    must(ids(hs) === 'bf_mates10,bf_safe5,bf_voy10,bf_voy30', '106: 쌓는 업적 4개가 이상해요: ' + JSON.stringify(hs.new));
+    must(nOf().bf_mates.length === 10, '106: 같이 탄 사람 목록이 10명을 넘어요');
   }
   json(`public.pingpong_ranking('wins')`);
   json(`public.pingpong_ranking('rally')`);
@@ -240,7 +303,7 @@ async function sqlCheck() {
   psql(DB, `update public.pingpong_matches set started_at = now() - interval '2 minutes' where id = '${mid}';`);
   const fin = json(`public.pingpong_match_result(${tk}, '${mid}', true, 0, 0)`); // 32 새 함수 (옛 함수는 33이 닫음, 19를 다시 실행하면 다시 열림)
   must(fin.status === 'ok', '경기 정산 실패: ' + JSON.stringify(fin).slice(0, 200));
-  // 혼자 하기: 8번 친 랠리 = 4코인(97: 2번에 1) + 쉬는 시간 2코인 (19를 다시 실행하기 전, 아직 '언제나 쉬는 시간')
+  // 혼자 하기: 8번 친 랠리 = 4코인(107: 2번에 1) + 쉬는 시간 2코인 (19를 다시 실행하기 전, 아직 '언제나 쉬는 시간')
   json(`public.pingpong_ai_start(${tk})`);
   psql(DB, `update public.pingpong_players set ai_at = now() - interval '1 minute', ai_rem = 0 where nick = '점검봇';`);
   const air = json(`public.pingpong_ai_rally(${tk}, 8)`);
@@ -316,7 +379,7 @@ async function sqlCheck() {
     psql(DB, `update public.pingpong_players set ai_at = now() - interval '12 seconds' where nick = '점검혼자';`);
     const r1 = json(`public.pingpong_ai_rally(${t1}, 50)`);
     must(r1.status === 'ok' && r1.player.best_rally === 11, '혼자 하기: 12초에 친 횟수는 11번까지만 인정해야 해요: ' + JSON.stringify(r1).slice(0, 200));
-    // 97: 하루 1000 (🎉 이벤트 기간에는 2500) — 상한 10 전까지 받아 둔 상태에서 1000번
+    // 107: 하루 1000 (🎉 이벤트 기간에는 2500) — 상한 10 전까지 받아 둔 상태에서 1000번
     const aiCap = +psql(DB, `select public.pingpong__boost_pct(now());`) ? 2500 : 1000;
     psql(DB, `update public.pingpong_players set ai_at = now() - interval '2000 seconds', ai_day = (now() at time zone 'Asia/Seoul')::date, ai_day_coins = ${aiCap - 10} where nick = '점검혼자';`);
     const before = json(`public.pingpong_me(${t1})`).player.coins;
@@ -368,12 +431,12 @@ async function sqlCheck() {
     const a4 = fin(ta, m4, true);
     must(a4.status === 'ok' && !won(a4) && wins('점검결과갑') === 2 && a4.coins.total === 30 && a4.timeout === true, '86: 상대가 안 보내면 20초 뒤 참여 코인만, 승패·승수 없이 정산해야 해요: ' + JSON.stringify(a4).slice(0, 200));
     must(!a4.coins.items.some((i) => /10판까지만|6판째/.test(i.label)) && a4.coins.items.some((i) => /⏰/.test(i.label)), '88: 타임아웃 판에 엉뚱한 판 수 줄이 떠요: ' + JSON.stringify(a4.coins.items));
-    // 97: 새 코인 숫자 + 🏃 나가서 끝난 판 (새 상대 쌍으로)
+    // 107: 새 코인 숫자 + 🏃 나가서 끝난 판 (새 상대 쌍으로)
     {
       const Q1 = json(`public.pingpong_signup('점검기권갑', '1234')`), Q2 = json(`public.pingpong_signup('점검기권을', '1234')`);
       const q1 = `'${Q1.token}'`, q2 = `'${Q2.token}'`;
       const qstart = (id) => {
-        must(json(`public.pingpong_match_join(${q1}, '${id}', '1v1', 0)`).status === 'ok' && json(`public.pingpong_match_join(${q2}, '${id}', '1v1', 1)`).status === 'ok', '97 경기 입장 실패');
+        must(json(`public.pingpong_match_join(${q1}, '${id}', '1v1', 0)`).status === 'ok' && json(`public.pingpong_match_join(${q2}, '${id}', '1v1', 1)`).status === 'ok', '107 경기 입장 실패');
         psql(DB, `update public.pingpong_matches set started_at = now() - interval '2 minutes' where id = '${id}';`);
       };
       const B97 = +psql(DB, `select public.pingpong__boost_pct(now());`) / 100;
@@ -386,26 +449,26 @@ async function sqlCheck() {
       const w1 = json(`public.pingpong_match_result(${q1}, '${k1}', true, 8, 3)`);
       const lab = (r, re) => r.coins.items.find((i) => re.test(i.label))?.coins;
       must(lab(w1, /^경기 참여/) === 30 && lab(w1, /^승리/) === 50 && lab(w1, /퍼펙트/) === 100 && lab(w1, /랠리/) === 30 && w1.coins.total === up(210),
-        '97: 이긴 판 코인이 이상해요: ' + JSON.stringify(w1.coins));
-      must(lab(l1, /^패배/) === 30 && lab(l1, /랠리/) === 100 && l1.coins.total === up(160), '97: 진 판 코인이 이상해요: ' + JSON.stringify(l1.coins));
+        '107: 이긴 판 코인이 이상해요: ' + JSON.stringify(w1.coins));
+      must(lab(l1, /^패배/) === 30 && lab(l1, /랠리/) === 100 && l1.coins.total === up(160), '107: 진 판 코인이 이상해요: ' + JSON.stringify(l1.coins));
       // 나가서 끝났는데 5점 미만 → 기록 없음
       const k2 = '00000000-0000-4000-8000-000000000972';
       qstart(k2);
-      must(json(`public.pingpong_match_result(${q1}, '${k2}', true, 0, 0, true, 4)`).status === 'short', '97: 5점 미만에 나간 판인데 기록이 남아요');
+      must(json(`public.pingpong_match_result(${q1}, '${k2}', true, 0, 0, true, 4)`).status === 'short', '107: 5점 미만에 나간 판인데 기록이 남아요');
       // 1대1 기권: 을이 나감(결과 안 보냄) → 20초 뒤 갑 승리(승수·연승 O, 코인 다), 을은 패배·연승 끊김
       const k3 = '00000000-0000-4000-8000-000000000973';
       qstart(k3);
       psql(DB, `update public.pingpong_players set win_streak = 3 where nick = '점검기권을';`);
       const w0 = +psql(DB, `select wins_1v1 from public.pingpong_players where nick = '점검기권갑';`);
       const lo0 = +psql(DB, `select losses_1v1 from public.pingpong_players where nick = '점검기권을';`);
-      must(json(`public.pingpong_match_result(${q1}, '${k3}', true, 1, 1, true, 9)`).status === 'wait', '97: 기권 판도 20초는 기다려야 해요');
+      must(json(`public.pingpong_match_result(${q1}, '${k3}', true, 1, 1, true, 9)`).status === 'wait', '107: 기권 판도 20초는 기다려야 해요');
       psql(DB, `update public.pingpong_match_players set claimed_at = now() - interval '25 seconds' where match_id = '${k3}';`);
       const f3 = json(`public.pingpong_match_result(${q1}, '${k3}', true, 1, 1, true, 9)`);
       must(f3.status === 'ok' && f3.quit === true && !f3.timeout && lab(f3, /^승리/) === 50 && lab(f3, /퍼펙트/) === 15 && lab(f3, /랠리/) === 10 && f3.coins.items.some((i) => /🏃/.test(i.label)),
-        '97: 기권 판 정산이 이상해요: ' + JSON.stringify(f3).slice(0, 400));
-      must(+psql(DB, `select wins_1v1 from public.pingpong_players where nick = '점검기권갑';`) === w0 + 1, '97: 기권 승리가 승수에 안 들어가요');
-      must(psql(DB, `select losses_1v1 || ',' || win_streak from public.pingpong_players where nick = '점검기권을';`) === `${lo0 + 1},0`, '97: 나간 사람이 패배·연승 끊김으로 안 적혀요');
-      must(json(`public.pingpong_match_result(${q2}, '${k3}', true, 0, 0)`).status === 'done', '97: 나간 사람이 나중에 결과를 낼 수 있어요');
+        '107: 기권 판 정산이 이상해요: ' + JSON.stringify(f3).slice(0, 400));
+      must(+psql(DB, `select wins_1v1 from public.pingpong_players where nick = '점검기권갑';`) === w0 + 1, '107: 기권 승리가 승수에 안 들어가요');
+      must(psql(DB, `select losses_1v1 || ',' || win_streak from public.pingpong_players where nick = '점검기권을';`) === `${lo0 + 1},0`, '107: 나간 사람이 패배·연승 끊김으로 안 적혀요');
+      must(json(`public.pingpong_match_result(${q2}, '${k3}', true, 0, 0)`).status === 'done', '107: 나간 사람이 나중에 결과를 낼 수 있어요');
     }
     // 33: 옛 함수는 브라우저(anon)에서 못 부름
     psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '33_close_old_finish.sql'), 'utf8'));
@@ -468,6 +531,21 @@ async function sqlCheck() {
       must(lk.status === 'locked' && lk.wait === 300 && json(`public.pingpong_recover('점검복구', '${ok.code}', '9999')`).status === 'locked', '89: 코드 5번 틀려도 잠기지 않아요: ' + JSON.stringify(lk));
       must(json(`public.pingpong_login('점검복구', '5678')`).status === 'locked', '89: 코드로 잠근 계정이 로그인돼요 (잠금은 같은 칸)');
     }
+    // 104 ❄️ 눈싸움 업적: 처음엔 40번까지 · 바로 또 부르면 1번만 · 쓰러뜨림 ≤ 맞힘 · 하루 100번 · 손님 X
+    {
+      const S = json(`public.pingpong_signup('점검눈싸움', '1234')`), ts = `'${S.token}'`;
+      const snow = (h, g, d, c) => json(`public.pingpong_xmas_snow(${ts}, ${h}, ${g}, ${d}, ${c})`);
+      must(json(`public.pingpong_xmas_snow(null, 5, 0, 0, false)`).status === 'no_session', '104: 손님이 눈싸움 업적을 셌어요');
+      const r1 = snow(999, 999, 999, true), ids = (r) => (r.new || []).map((x) => x.id);
+      must(r1.status === 'ok' && ['xm_snowhit10', 'xm_snowgot20', 'xm_snowdown5', 'xm_snow3'].every((id) => ids(r1).includes(id)) && !ids(r1).includes('xm_snowhit100'), '104: 첫 묶음(최대 40) 업적이 이상해요: ' + JSON.stringify(ids(r1)));
+      snow(50, 0, 0, false); // 바로 또 → 1번만
+      const n = JSON.parse(q(`reset role; select ach_n::text from public.pingpong_players where nick = '점검눈싸움';`));
+      must(n.snow_hit === 41 && n.snow_got === 80 && n.snow_down === 40 && n.snow_dh === 41, '104: 1.5초 상한이 안 맞아요: ' + JSON.stringify(n));
+      q(`reset role; update public.pingpong_players set ach_n = ach_n || '{"snow_t": 0}'::jsonb where nick = '점검눈싸움';`);
+      snow(999, 0, 0, false);
+      const n2 = JSON.parse(q(`reset role; select ach_n::text from public.pingpong_players where nick = '점검눈싸움';`));
+      must(n2.snow_dh === 81 && n2.snow_hit === 81, '104: 두 번째 묶음 상한(40)이 안 맞아요: ' + JSON.stringify(n2));
+    }
     // 90 🎄 소원 금칙어 + 크리스마스 끝나는 날 (L-12·L-13): 욕설 소원 저장 막음·목록에서 뺌, 보통 문장은 통과 / xmas_end 다음 날부터 소원·공감·선물 상자 ended
     {
       const W = json(`public.pingpong_signup('점검소원', '1234')`), tw = `'${W.token}'`;
@@ -487,6 +565,7 @@ async function sqlCheck() {
       must(json(`public.pingpong_xmas_gift_open(${tw})`).status === 'ended' && save('메리 크리스마스').status === 'ended'
         && json(`public.pingpong_xmas_wish_like(${tw}, '${okW.wish.id}')`).status === 'ended' && json(`public.pingpong_xmas_wishes_list(${tw})`).ended === true, '90: 끝난 뒤에도 소원·공감·선물 상자가 돼요');
       psql(DB, `update public.pingpong_xmas_config set value = 'false' where key = 'advent_on'; update public.pingpong_xmas_config set value = null where key = 'xmas_end'; delete from public.pingpong_xmas_checkin where player_id = '${W.player.id}';`);
+      psql(DB, `update public.pingpong_xmas_wishes set created_at = created_at - interval '1 minute' where player_id = '${W.player.id}';`); // 103: 30초 간격 건너뛰기
       must(save('메리 크리스마스').status === 'ok', '90: 끝나는 날을 지웠는데 소원이 안 돼요');
     }
     // 91 🚩 소원 신고 (L-12, D-13 ㉯): 서로 다른 3명이 신고하면 숨김 · 내 소원·두 번 신고 막기 · 고쳐도 계속 숨김 · 내 소원 칸엔 hidden
@@ -503,9 +582,57 @@ async function sqlCheck() {
       must(l1 && l1.reported === true, '91: 신고 2명까지는 보여야 하고 내가 신고한 표시가 있어야 해요');
       must(rep(R[1]).hidden === false && rep(R[2]).hidden === true, '91: 3명째 신고에 숨겨지지 않아요');
       must(!json(`public.pingpong_xmas_wishes_list(${R[0]})`).wishes.some((x) => x.id === w.id), '91: 숨긴 소원이 목록에 보여요');
-      must(json(`public.pingpong_xmas_wish_save(${ta}, '고쳐 썼어요', 'ball', false)`).status === 'ok', '91: 숨긴 뒤 고치기가 안 돼요');
+      must(json(`public.pingpong_xmas_wishes_list(${ta})`).mine?.hidden === true, '91: 내 소원 칸에 hidden이 없어요');
+      psql(DB, `update public.pingpong_xmas_wishes set created_at = created_at - interval '1 minute' where player_id = '${A.player.id}';`);
+      const w2 = json(`public.pingpong_xmas_wish_save(${ta}, '새 소원', 'ball', false)`);
+      must(w2.status === 'ok' && w2.wish.id !== w.id, '103: 숨겨진 뒤 새 소원이 안 달려요: ' + JSON.stringify(w2).slice(0, 200));
       const lm = json(`public.pingpong_xmas_wishes_list(${ta})`);
-      must(!lm.wishes.some((x) => x.id === w.id) && lm.mine?.hidden === true, '91: 고친 뒤 다시 보이거나 내 소원 칸에 hidden이 없어요: ' + JSON.stringify(lm.mine));
+      must(!lm.wishes.some((x) => x.id === w.id) && lm.wishes.some((x) => x.id === w2.wish.id) && lm.my_hidden === 1 && lm.my_count === 2 && lm.mine?.id === w2.wish.id,
+        '103: 숨긴 소원이 보이거나 새 소원이 안 보이거나 내 칸이 이상해요: ' + JSON.stringify({ ...lm, wishes: undefined }));
+    }
+    // 100 🎄 크리스마스 선물: 첫 소원 = 눈 오는 밤 · 5번째 = 산타 흰 수염 · 이미 가졌으면 대신 코인(고급 300 · 전설 1,000)
+    {
+      must(psql(DB, `select string_agg(key || '=' || value, ',' order by key) from public.pingpong_xmas_config where key in ('advent_reward_5', 'advent_reward_10', 'wish_reward_item_id');`)
+        === 'advent_reward_10=emote_xmas_santa,advent_reward_5=acc_xmas_beard,wish_reward_item_id=bg_snow', '100: 선물 설정이 안 들어갔어요');
+      const A = json(`public.pingpong_signup('점검선물새', '1234')`), B = json(`public.pingpong_signup('점검선물헌', '1234')`);
+      psql(DB, `insert into public.pingpong_inventory(player_id, item_id) values ('${B.player.id}', 'bg_snow'), ('${B.player.id}', 'acc_xmas_beard') on conflict do nothing;`);
+      const coins = (id) => +psql(DB, `select coins from public.pingpong_players where id = '${id}';`);
+      const a0 = coins(A.player.id), b0 = coins(B.player.id);
+      const wa = json(`public.pingpong_xmas_wish_save('${A.token}', '눈 오는 밤', 'ball', false)`);
+      const wb = json(`public.pingpong_xmas_wish_save('${B.token}', '눈 오는 밤', 'ball', false)`);
+      must(wa.reward === 'bg_snow' && wa.reward_owned === false && wa.reward_coins === 0 && coins(A.player.id) === a0
+        && +psql(DB, `select count(*) from public.pingpong_inventory where player_id = '${A.player.id}' and item_id = 'bg_snow';`) === 1, '100: 첫 소원 선물이 이상해요: ' + JSON.stringify(wa).slice(0, 200));
+      must(wb.reward === 'bg_snow' && wb.reward_owned === true && wb.reward_coins === 1000 && coins(B.player.id) === b0 + 1000 && wb.player?.coins === b0 + 1000, '100: 이미 가진 소원 선물에 1,000코인이 안 나와요: ' + JSON.stringify(wb).slice(0, 200));
+      psql(DB, `update public.pingpong_xmas_wishes set created_at = created_at - interval '1 minute' where player_id = '${B.player.id}';`);
+      const wb2 = json(`public.pingpong_xmas_wish_save('${B.token}', '두 번째 소원', 'ball', false)`);
+      must(wb2.status === 'ok' && wb2.reward == null && wb2.reward_coins === 0 && coins(B.player.id) === b0 + 1000, '103: 두 번째 소원에 선물·코인이 또 나와요: ' + JSON.stringify(wb2).slice(0, 200));
+      // 5번째 상자: 4일치 기록을 미리 넣고 열기
+      psql(DB, `update public.pingpong_xmas_config set value = 'true' where key = 'advent_on';
+        insert into public.pingpong_xmas_checkin(player_id, day_kst, n, coins) select p, (now() at time zone 'Asia/Seoul')::date - (5 - n), n, n * 100
+          from unnest(array['${A.player.id}'::uuid, '${B.player.id}'::uuid]) p, generate_series(1, 4) n;`);
+      const ga = json(`public.pingpong_xmas_gift_open('${A.token}')`), gb = json(`public.pingpong_xmas_gift_open('${B.token}')`);
+      must(ga.n === 5 && ga.special === 'acc_xmas_beard' && ga.already_owned === false && ga.bonus === 0 && ga.player.coins === a0 + 500, '100: 5번째 선물이 이상해요: ' + JSON.stringify(ga).slice(0, 200));
+      must(gb.n === 5 && gb.already_owned === true && gb.bonus === 300 && gb.player.coins === b0 + 1000 + 500 + 300, '100: 이미 가진 수염에 300코인이 안 나와요: ' + JSON.stringify(gb).slice(0, 200));
+      psql(DB, `update public.pingpong_xmas_config set value = 'false' where key = 'advent_on'; delete from public.pingpong_xmas_checkin where player_id in ('${A.player.id}', '${B.player.id}');`);
+    }
+    // 103 🎄 소원 여러 개: 늘 새 소원 · 30초 간격(wait) · 한국 날짜 하루 5개(limit) · 어제 것은 안 셈
+    {
+      const P = json(`public.pingpong_signup('점검여러소원', '1234')`), tp = `'${P.token}'`;
+      const sv = (t) => json(`public.pingpong_xmas_wish_save(${tp}, '${t}', 'cane', true)`);
+      const back = (iv) => psql(DB, `update public.pingpong_xmas_wishes set created_at = created_at - interval '${iv}' where player_id = '${P.player.id}';`);
+      const s1 = sv('하나');
+      must(s1.status === 'ok' && s1.today === 1 && s1.max === 5 && s1.is_new === true, '103: 첫 소원이 이상해요: ' + JSON.stringify(s1).slice(0, 200));
+      const sw = sv('바로 또');
+      must(sw.status === 'wait' && sw.wait > 0 && sw.wait <= 30 && json(`public.pingpong_xmas_wishes_list(${tp})`).my_wait > 0, '103: 30초 안에 또 달려요: ' + JSON.stringify(sw));
+      for (const t of ['둘', '셋', '넷', '다섯']) { back('1 minute'); must(sv(t).status === 'ok', '103: 하루 5개 안인데 안 달려요'); }
+      back('1 minute');
+      const sl = sv('여섯');
+      must(sl.status === 'limit' && sl.max === 5, '103: 하루 6번째가 달려요: ' + JSON.stringify(sl));
+      const ll = json(`public.pingpong_xmas_wishes_list(${tp})`);
+      must(ll.my_today === 5 && ll.my_max === 5 && ll.my_count === 5 && ll.mine?.text === '다섯' && ll.wishes.filter((x) => x.is_mine).length === 5, '103: 목록의 내 개수가 이상해요: ' + JSON.stringify({ ...ll, wishes: undefined }));
+      back('1 day');
+      must(sv('내일 첫 소원').status === 'ok' && json(`public.pingpong_xmas_wishes_list(${tp})`).my_today === 1, '103: 날이 바뀌어도 하루 개수가 안 풀려요');
+      psql(DB, `delete from public.pingpong_xmas_wishes where player_id = '${P.player.id}';`);
     }
     // 86: 낚시 잡기 중복 방지 — 한 번 잡은 캐스트는 두 번 잡히지 않음 (동시 호출은 행 잠금으로 직렬화)
     {
@@ -570,7 +697,7 @@ async function sqlCheck() {
     psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '86_security_patch.sql'), 'utf8')); // 86: 77을 다시 실행해 덮인 경기·혼자 하기 정산을 보안 패치 버전으로 되돌림
     psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '88_match_result_lines.sql'), 'utf8')); // 88: 86이 덮은 경기 결과 줄 고침 되돌림
     restoreFinal('49·50·76·77 다시 실행'); // E-05: 77이 덮은 83 눈썰매 +20% 등 모두 최종 버전으로
-    const BST = +psql(DB, `select public.pingpong__boost_pct(now());`), AICAP = BST ? 2500 : 1000; // 97
+    const BST = +psql(DB, `select public.pingpong__boost_pct(now());`), AICAP = BST ? 2500 : 1000; // 107
     must(+psql(DB, `select public.pingpong__boost_pct(timestamptz '2026-12-13 23:59:59+09');`) === 150 && +psql(DB, `select public.pingpong__boost_pct(timestamptz '2026-12-14 00:00:00+09');`) === 0, '77: 이벤트 기간(12/13 밤까지)이 이상해요');
     {
       const C = json(`public.pingpong_signup('점검코인갑', '1234')`), D = json(`public.pingpong_signup('점검코인을', '1234')`);
@@ -585,9 +712,9 @@ async function sqlCheck() {
         '77: 경기 코인(기본 + 이번 주 +150%)이 이상해요: ' + JSON.stringify(r7.coins).slice(0, 300));
       json(`public.pingpong_ai_start(${tc})`);
       psql(DB, `update public.pingpong_players set ai_at = now() - interval '100 seconds', ai_rem = 0, ai_day = (now() at time zone 'Asia/Seoul')::date, ai_day_coins = ${AICAP - 30} where nick = '점검코인갑';`);
-      const a7 = json(`public.pingpong_ai_rally(${tc}, 13)`);   // 97: 13번 = 6코인(2번에 1, +이번 주 9 또는 쉬는 시간 3), 남은 1번
+      const a7 = json(`public.pingpong_ai_rally(${tc}, 13)`);   // 107: 13번 = 6코인(2번에 1, +이번 주 9 또는 쉬는 시간 3), 남은 1번
       must(a7.status === 'ok' && a7.coins - a7.bonus === 6 && (!BST || a7.bonus === 9) && a7.day_max === AICAP && +psql(DB, `select ai_rem from public.pingpong_players where nick = '점검코인갑';`) === 1,
-        '97: 혼자 하기(2번에 1 + 이번 주 +150%)가 이상해요: ' + JSON.stringify(a7).slice(0, 200));
+        '107: 혼자 하기(2번에 1 + 이번 주 +150%)가 이상해요: ' + JSON.stringify(a7).slice(0, 200));
       psql(DB, `update public.pingpong_players set ai_at = now() - interval '100 seconds' where nick = '점검코인갑';`);
       const b7 = json(`public.pingpong_ai_rally(${tc}, 100)`);
       must(b7.capped === true && b7.day_coins === AICAP, '77: 혼자 하기 하루 상한이 이상해요: ' + JSON.stringify(b7).slice(0, 200));
@@ -702,10 +829,9 @@ async function sqlCheck() {
       psql(DB, `delete from public.pingpong_fish_sold;`);
       MK.clearSold();
     }
-    const brkPct = 0; // 팔 때 쉬는 시간 보너스 없음(사용자 11/26)
-    const want = MK.sellCoins([['dragon', 1], ['mackerel', 1]], Date.now(), brkPct);
+    const want = MK.sellCoins([['dragon', 1], ['mackerel', 1]], Date.now()); // 팔 때 쉬는 시간 보너스 없음(사용자 11/26)
     const sold = json(`public.pingpong_fish_sell(${tk}, null)`);
-    must(sold.status === 'ok' && sold.coins === want.total && sold.bag.length === 0, '팔기 코인이 market.js와 달라요: ' + JSON.stringify([sold, want]).slice(0, 300));
+    must(sold.status === 'ok' && sold.coins === want && sold.bag.length === 0, '팔기 코인이 market.js와 달라요: ' + JSON.stringify([sold, want]).slice(0, 300));
     must(json(`public.pingpong_fish_sell(${tk}, null)`).status === 'empty', '빈 가방을 또 팔았어요');
     { // 44 🛒: 판 마리 수가 지금 회차에 기록됨 · 지금 회차 판매는 브라우저에 안 보여 줌
       const n = +psql(DB, `select coalesce(sum(n), 0) from public.pingpong_fish_sold where period = public.pingpong__fish_period(now());`);
@@ -717,7 +843,7 @@ async function sqlCheck() {
     const f3 = json(`public.pingpong_fish_finish(${tk}, 'chk', true, true)`);
     must(f3.sold && !f3.bagged && f3.coins === Math.floor(MK.priceOf('seabream', Date.now()) / 10), '가방이 꽉 찼을 때 바로 팔리지 않아요: ' + JSON.stringify(f3).slice(0, 200));
     const s1 = json(`public.pingpong_fish_sell(${tk}, 'horse')`);
-    must(s1.coins === MK.sellCoins([['horse', 30]], Date.now(), brkPct).total, '종류별 팔기 코인이 달라요: ' + JSON.stringify(s1).slice(0, 200));
+    must(s1.coins === MK.sellCoins([['horse', 30]], Date.now()), '종류별 팔기 코인이 달라요: ' + JSON.stringify(s1).slice(0, 200));
     // 40 하루 한도 1000 (fishing.md 19장): 비싼 것부터 한도 안에서만 · 나머지는 가방에 · 다 차면 capped · 꽉 찬 가방 바로 팔기도 막힘
     must(s1.day_coins === sold.coins + f3.coins + s1.coins && s1.day_cap === MK.DAY_CAP, '오늘 판 코인이 이상해요: ' + JSON.stringify(s1).slice(0, 200));
     psql(DB, `update public.pingpong_players set fish_day = (now() at time zone 'Asia/Seoul')::date, fish_day_coins = 975 where nick = '점검봇';
@@ -961,7 +1087,7 @@ async function sqlCheck() {
     };
     const boost = (b) => b + Math.floor((b * BST + 99) / 100);
     psql(DB, `update public.pingpong_commute_save set cars = cars || '{suv}'::text[] where player_id = (select id from public.pingpong_players where nick = '점검산타뽑기');`);
-    const cs = run('sleigh'), cv = run('suv');   // 97: 100초 = 66코인(1.5초에 1), 눈썰매 +20% = 79
+    const cs = run('sleigh'), cv = run('suv');   // 107: 100초 = 66코인(1.5초에 1), 눈썰매 +20% = 79
     must(cs === boost(79) && cv === boost(66), `83: 눈썰매 +20%가 이상해요 (눈썰매 ${cs}, suv ${cv}, 기대 ${boost(79)}/${boost(66)})`);
   }
   // E-05 · 59/60 🤝 다 같이 목표: 허락 전 wait · 허락 뒤 무료 뽑기+칭호 · 두 번 X · 안 거든 사람 not_in · 목표 못 채우면 not_done
@@ -1059,6 +1185,29 @@ async function sqlCheck() {
     must(json(`public.pingpong_admin_goal_approve(${at}, 'chk-admin', true, '점검 허락')`).status === 'ok' && psql(DB, `select approved from public.pingpong_goal_weeks where id = 'chk-admin';`) === 't', '94: 목표 허락 실패');
     const lgs = json(`public.pingpong_admin_log(${at}, 10)`).rows;
     must(lgs[0].action === 'goal_approve' && lgs[0].before.approved === false && lgs[0].reason === '점검 허락' && lgs.some((r) => r.action === 'xmas_sale' && r.admin === '점검관리'), '94: 변경 기록이 이상해요: ' + JSON.stringify(lgs.slice(0, 3)));
+    // 103 🎄 관리자 소원: 보기(숨긴 것·진짜 닉네임) · 고치기 · 숨기기/되살리기(신고 지움) · 지우기 · 이유 필수 · 기록
+    {
+      const U = json(`public.pingpong_signup('점검관소원', '1234')`);
+      const ww = json(`public.pingpong_xmas_wish_save('${U.token}', '관리자 시험 소원', 'gift', true)`).wish;
+      const aw = json(`public.pingpong_admin_wishes(${at}, '점검관소원', false, 50)`);
+      must(json(`public.pingpong_admin_wishes(${tk}, '', false, 50)`).status === 'no_admin', '103: 회원 토큰으로 관리자 소원 목록이 열려요');
+      must(aw.status === 'ok' && aw.rows.length === 1 && aw.rows[0].nick === '점검관소원' && aw.rows[0].anonymous === true, '103: 관리자 소원 목록이 이상해요: ' + JSON.stringify(aw).slice(0, 300));
+      must(json(`public.pingpong_admin_wish_edit(${at}, '${ww.id}', '고친 글', '')`).status === 'need_reason'
+        && json(`public.pingpong_admin_wish_edit(${at}, '${ww.id}', '', '점검')`).status === 'bad', '103: 이유·빈 글 검사가 안 돼요');
+      must(json(`public.pingpong_admin_wish_edit(${at}, '${ww.id}', '고친 글', '점검 고침')`).status === 'ok'
+        && psql(DB, `select text from public.pingpong_xmas_wishes where id = '${ww.id}';`) === '고친 글', '103: 관리자 고치기 실패');
+      psql(DB, `update public.pingpong_xmas_wishes set reports = 2 where id = '${ww.id}';`);
+      must(json(`public.pingpong_admin_wish_hide(${at}, '${ww.id}', true, '점검 숨김')`).status === 'ok'
+        && json(`public.pingpong_admin_wishes(${at}, '', true, 500)`).rows.some((x) => x.id === ww.id)
+        && !json(`public.pingpong_xmas_wishes_list('')`).wishes.some((x) => x.id === ww.id), '103: 관리자 숨기기 실패');
+      must(json(`public.pingpong_admin_wish_hide(${at}, '${ww.id}', false, '점검 되살림')`).status === 'ok'
+        && psql(DB, `select hidden::text || reports from public.pingpong_xmas_wishes where id = '${ww.id}';`) === 'false0', '103: 되살리기가 신고 수를 안 지워요');
+      must(json(`public.pingpong_admin_wish_delete(${at}, '${ww.id}', '점검 지움')`).status === 'ok'
+        && json(`public.pingpong_admin_wish_delete(${at}, '${ww.id}', '점검 지움')`).status === 'not_found'
+        && +psql(DB, `select count(*) from public.pingpong_xmas_wishes where id = '${ww.id}';`) === 0, '103: 관리자 지우기 실패');
+      const wl = json(`public.pingpong_admin_log(${at}, 5)`).rows;
+      must(wl[0].action === 'wish_delete' && wl[0].before.text === '고친 글' && wl.some((r) => r.action === 'wish_edit' && r.before.text === '관리자 시험 소원'), '103: 소원 변경 기록이 이상해요: ' + JSON.stringify(wl.slice(0, 3)).slice(0, 300));
+    }
     // 되돌리기 (뒤 점검에 영향 없게)
     json(`public.pingpong_admin_xmas_sale(${at}, ${wasOn > 0}, '점검 되돌림')`);
     json(`public.pingpong_admin_xmas_config(${at}, 'advent_on', '${wasAdv}', '점검 되돌림')`);
@@ -1072,6 +1221,31 @@ async function sqlCheck() {
     let noRead = true;
     try { q(`select count(*) from public.pingpong_admin_log;`); noRead = false; } catch { /* 막힘 */ }
     must(noRead, '94: 브라우저가 관리자 기록 표를 직접 읽어요');
+  }
+  // 98 🏷️ 관리자 아이템 하나씩 판매 중지: 토큰·이유 필수 · 끄면 상점 off에 + 사기 bad · xmas/업적 보상은 item_locked · 기록 · 되돌림
+  {
+    psql(DB, `select public.pingpong__admin_set('점검아이템', 'check-admin-pass-9876');`);
+    const at = `'${json(`public.pingpong_admin_login('점검아이템', 'check-admin-pass-9876')`).token}'`;
+    must(json(`public.pingpong_admin_items('nope')`).status === 'no_admin' && json(`public.pingpong_admin_item_sale('nope', 'paddle_blue', false, '점검')`).status === 'no_admin', '98: 관리자 토큰 없이 됐어요');
+    const li = json(`public.pingpong_admin_items(${at})`);
+    must(li.status === 'ok' && li.items.some((i) => i.id === 'paddle_blue' && i.on_sale && i.lock == null)
+      && li.items.find((i) => i.id === 'body_boss_uncle')?.lock === 'ach' && li.items.filter((i) => i.pool === 'xmas').every((i) => i.lock === 'xmas'), '98: 관리자 아이템 목록 ' + JSON.stringify(li).slice(0, 200));
+    must(json(`public.pingpong_admin_item_sale(${at}, 'paddle_blue', false, '')`).status === 'need_reason', '98: 이유 없이 바뀌었어요');
+    must(json(`public.pingpong_admin_item_sale(${at}, 'no_such', false, '점검')`).status === 'not_found', '98: 없는 아이템이 not_found가 아니에요');
+    must(json(`public.pingpong_admin_item_sale(${at}, 'body_boss_uncle', true, '점검')`).status === 'item_locked', '98: 업적 보상 옷이 판매로 바뀌었어요');
+    const xm = psql(DB, `select id from public.pingpong_items where pool = 'xmas' limit 1;`);
+    if (xm) must(json(`public.pingpong_admin_item_sale(${at}, '${xm}', true, '점검')`).status === 'item_locked', '98: 크리스마스 아이템이 하나씩 열렸어요');
+    const off = json(`public.pingpong_admin_item_sale(${at}, 'paddle_blue', false, '점검 중지')`);
+    must(off.status === 'ok' && off.on_sale === false, '98: 판매 중지 실패 ' + JSON.stringify(off));
+    const sh = json(`public.pingpong_shop(${tk})`);
+    must(sh.off.includes('paddle_blue') && !sh.off.some((id) => /xmas/.test(id)), '98: 상점 off 목록이 이상해요 ' + JSON.stringify(sh.off));
+    psql(DB, `update public.pingpong_players set coins = coins + 600 where nick = '점검봇';`);
+    must(json(`public.pingpong_buy(${tk}, 'paddle_blue', 'coins')`).status === 'bad', '98: 판매 중지 아이템이 사졌어요');
+    psql(DB, `update public.pingpong_players set coins = coins - 600 where nick = '점검봇';`);
+    const lg = json(`public.pingpong_admin_log(${at}, 5)`).rows[0];
+    must(lg.action === 'item_sale' && lg.target === 'paddle_blue' && lg.before.on_sale === true && lg.after.on_sale === false && lg.reason === '점검 중지', '98: 변경 기록이 이상해요 ' + JSON.stringify(lg));
+    must(json(`public.pingpong_admin_item_sale(${at}, 'paddle_blue', true, '점검 되돌림')`).status === 'ok' && !json(`public.pingpong_shop(${tk})`).off.includes('paddle_blue'), '98: 다시 팔기 실패');
+    json(`public.pingpong_admin_logout(${at})`);
   }
   // 95 🛠️ 관리자 사람 관리 + 🚩 신고 (A-05·E-08·E-14): 신고 규칙 · 코인 · 정지(로그인 banned, 토큰 막힘) · 임시 PIN · 지우기 · 신고 처리 · 기록
   {
@@ -1188,6 +1362,34 @@ async function sqlCheck() {
     psql(DB, `delete from public.pingpong_matches where id = '00000000-0000-4000-8000-0000000000d1';
       delete from public.pingpong_players where id = '${S.player.id}'; select public.pingpong__admin_drop('점검관리3');`);
   }
+  // 97 💰 코인 기록 + 📊 하루 통계 (A-04): 트리거가 어느 함수에서 바뀌었는지 남김 · 통계 · 한 사람 기록 · 표 잠금
+  {
+    psql(DB, `select public.pingpong__admin_set('점검관리4', 'check-admin-pass-3456');`);
+    const at = `'${json(`public.pingpong_admin_login('점검관리4', 'check-admin-pass-3456')`).token}'`;
+    const P = json(`public.pingpong_signup('코인기록이', '1234')`), pid = P.player.id, tp = `'${P.token}'`;
+    json(`public.pingpong_admin_coins(${at}, '${pid}', 300, '점검 지급')`);
+    const g = json(`public.pingpong_gacha(${tp}, 'char', 1)`);
+    psql(DB, `update public.pingpong_players set coins = coins + 7 where id = '${pid}';`);
+    const lg = json(`public.pingpong_admin_coin_log(${at}, '${pid}', 50)`);
+    must(lg.status === 'ok' && lg.rows.length === 3, '97: 코인 기록 줄 수가 이상해요 ' + JSON.stringify(lg).slice(0, 400));
+    const [r3, r2, r1] = lg.rows;
+    must(r1.src === 'admin_coins' && r1.coins === 300 && r1.coins_after === 300, '97: 관리자 지급 기록이 이상해요 ' + JSON.stringify(r1));
+    must(g.status === 'ok' && r2.src === 'gacha' && r2.free_pulls === -1 && r2.coins === 0, '97: 뽑기 기록이 이상해요 ' + JSON.stringify(r2));
+    must(r3.src === 'sql' && r3.coins === 7 && r3.coins_after === 307, '97: SQL로 바꾼 기록이 이상해요 ' + JSON.stringify(r3));
+    const st = json(`public.pingpong_admin_stats(${at}, 7)`);
+    const today = st.days && st.days[st.days.length - 1];
+    must(st.status === 'ok' && st.days.length === 7 && today.active >= 1 && today.new_players >= 1 && today.coins_in >= 307 && today.pulls_used >= 1
+      && st.sources.some((x) => x.src === 'admin_coins' && x.coins_in >= 300) && st.now.players > 0, '97: 통계가 이상해요 ' + JSON.stringify(st).slice(0, 500));
+    must(json(`public.pingpong_admin_stats('nope', 7)`).status === 'no_admin' && json(`public.pingpong_admin_coin_log(${tp}, '${pid}', 5)`).status === 'no_admin', '97: 관리자 아닌데 통계가 보여요');
+    for (const t of ['pingpong_coin_log', 'pingpong_seen_days']) {
+      let noRead = true;
+      try { q(`select count(*) from public.${t};`); noRead = false; } catch { /* 막힘 */ }
+      must(noRead, '97: 브라우저가 ' + t + ' 표를 직접 읽어요');
+    }
+    must('coin_log' in JSON.parse(psql(DB, `select public.pingpong__cleanup(90)::text;`)), '97: 정리 함수가 코인 기록을 안 챙겨요');
+    psql(DB, `delete from public.pingpong_players where id = '${pid}'; select public.pingpong__admin_drop('점검관리4');`);
+    must(+psql(DB, `select count(*) from public.pingpong_coin_log where player_id = '${pid}';`) === 3, '97: 계정을 지우면 코인 기록도 사라져요');
+  }
   { // L-06: 조회용 '지금 상태 사진' SQL이 최종 표 모양에서도 돌아가는지 (읽기만 함)
     const snap = JSON.parse(psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', 'snapshot_l06.sql'), 'utf8')));
     must(snap.players.count > 0 && snap.players.coins_sum > 0 && snap.xmas_items.all > 0 && Array.isArray(snap.goal_weeks) && snap.goal_weeks.length > 0 && Number.isInteger(snap.goal_weeks[0].got),
@@ -1220,6 +1422,11 @@ function sqlLists() {
     const s = fs.readFileSync(path.join(ROOT, 'supabase', f), 'utf8');
     for (const m of s.matchAll(/insert into public\.pingpong_items[^;]*?values([\s\S]*?)on conflict/g)) {
       for (const t of m[1].matchAll(/\(\s*'([^']+)'\s*,\s*'([^']+)'\s*,\s*'([^']+)'\s*,\s*'([^']+)'/g)) items.set(t[1], { pool: t[2], cat: t[3], grade: t[4] });
+    }
+    // 통 옮기기 (101: update … set pool = 'arena' where cat in (…) and pool = 'char')
+    for (const m of s.matchAll(/update public\.pingpong_items set pool = '([^']+)'\s*where cat in \(([^)]*)\) and pool = '([^']+)'/g)) {
+      const cats = [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]);
+      for (const it of items.values()) if (cats.includes(it.cat) && it.pool === m[3]) it.pool = m[1];
     }
     for (const m of s.matchAll(/insert into public\.pingpong_ach\s*\(id, grade\)\s*values([\s\S]*?)(on conflict|;)/g)) {
       for (const t of m[1].matchAll(/\(\s*'([^']+)'\s*,\s*(\d)\s*\)/g)) achs.set(t[1], +t[2]);
@@ -1362,7 +1569,7 @@ async function browserChecks() {
       }
       // 휴대폰은 사람 대결 탁구대 자리에 못 선다 (김제빵·관전·채팅만)
       await p.evaluate(() => window.__smash.plaza.sit(0, 0));
-      must(await p.evaluate(() => document.body.classList.contains('mobile') && !window.__smash.plaza.pz.seat && /PC에서만/.test(document.querySelector('#toast').textContent)), '휴대폰인데 탁구대 자리에 서져요');
+      must(await p.evaluate(() => document.body.classList.contains('mobile') && !window.__smash.plaza.pz.seat && /PC에서만/.test((document.querySelector('#mobile-why')?.textContent || '') + document.querySelector('#toast').textContent)), '휴대폰인데 탁구대 자리에 서져요'); // E-15: 처음 한 번은 안내 창, 그다음은 알림
       const off = await shown('clock=10:20', '#break-banner');
       must(boost ? off.includes(boost) : !off, boost ? `이번 주 ${boost} 띠가 쉬는 시간 밖(10:20)에 안 보여요` : '쉬는 시간이 아닌데 알림이 떠요');
       await p.close();
@@ -1402,7 +1609,15 @@ async function browserChecks() {
       await page.click('#btn-login');
       await waitFor(page, () => !document.querySelector('#signup-form').classList.contains('hidden') || !document.querySelector('#lobby').classList.contains('hidden'), null, 10000, '가입 확인');
       if (await page.isVisible('#signup-form')) { await page.fill('#signup-pin', '1234'); await page.click('#btn-signup'); }
+      // N-04(12/12): 새로 가입하면 '내 복구 코드' 화면이 먼저 뜸 → '적어 뒀어요' 체크 → 확인 (그 뒤 새 회원은 튜토리얼이 뜰 수 있음 → 닫기)
+      await waitFor(page, () => !document.querySelector('#rec-show').classList.contains('hidden') && !document.querySelector('#pin-change').classList.contains('hidden') || !document.querySelector('#lobby').classList.contains('hidden'), null, 10000, '가입 뒤 복구 코드 화면 또는 로비');
+      if (await page.isVisible('#rec-show')) {
+        must(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test((await page.textContent('#rec-code')).trim()), '가입 뒤 복구 코드가 이상해요');
+        await page.evaluate(() => { const c = document.querySelector('#rec-ok'); c.checked = true; c.dispatchEvent(new Event('change')); document.querySelector('#btn-rec-done').click(); });
+      }
       await waitFor(page, () => !document.querySelector('#lobby').classList.contains('hidden'), null, 10000, '로그인 뒤 로비');
+      await page.waitForTimeout(800);
+      await page.evaluate(() => { try { localStorage.setItem('smash-howto-seen', '1'); } catch {} document.querySelector('#howto')?.classList.add('hidden'); });
       await waitFor(page, () => document.querySelectorAll('#lb-missions:not(.hidden) .lm-list li').length === 3, null, 10000, "로비 '오늘의 미션' 카드 3줄");
       await page.evaluate(() => document.querySelector('#btn-closet').click());
       await waitFor(page, () => !document.querySelector('#dress').classList.contains('hidden') && document.querySelectorAll('#item-grid > *').length > 0, null, 15000, '옷장 아이템 목록');
@@ -1488,7 +1703,7 @@ async function browserChecks() {
         const p = await ctx.newPage();
         opened.push(p); // 만드는 도중 실패해도 finally에서 닫게
         watch(p, '광장 ' + nick, errs);
-        await p.goto(URL + '/?debug=1&intro=0&acct=' + acct, { timeout: LOAD }); // 86: window.__smash는 ?debug일 때만 노출
+        await p.goto(URL + '/?debug=1&intro=0&teaser=0&acct=' + acct, { timeout: LOAD }); // 86: window.__smash는 ?debug일 때만 노출 · teaser=0: 연말 예고 상자(분수 위)가 명예의 전당 클릭을 가려서 (12/14 9시까지)
         await waitFor(p, () => window.__smash?.world && !document.querySelector('#login').classList.contains('hidden'), null, LOAD, '광장 탭 준비');
         // 치는 방법 창·업데이트 내역 창(못 본 새 업데이트가 있으면 광장에서 저절로 뜸 — 랭킹 건물 클릭을 가림)은 본 걸로
         await p.evaluate(async () => { const { LATEST_UPDATE } = await import('/src/updates.js'); try { localStorage.setItem('smash-howto-seen', '1'); localStorage.setItem('smash-updates-seen', LATEST_UPDATE); } catch {} document.querySelector('#howto')?.classList.add('hidden'); });

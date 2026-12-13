@@ -1,14 +1,15 @@
 // 🎄 광장 중앙 크리스마스 트리 — 소원 달기 · 보기 · 공감 (docs/dev/xmas.md 2단계)
 // SEASON_XMAS=false면 아무것도 등록하지 않고 DOM·네트워크 부하 0.
 import { SEASON_XMAS } from './flag.js';
-import { isCarolOn, toggleCarol } from './carol.js';
-import { account, xmasWishLike, xmasWishSave, xmasWishesList } from '../account.js';
+import { XMAS_GIFTS, giftName, giftKind } from './rewards.js';
+import { account, xmasWishLike, xmasWishReport, xmasWishSave, xmasWishesList } from '../account.js';
 import { playUI } from '../audio.js';
 import { FOUNTAIN } from '../campusLayout.js';
 import { watchIcons } from '../emojiIcons.js';
 import { hud } from '../ui/hud.js';
 import { registerAddon, plazaApi } from '../ui/plazaAddons.js';
 import { logNews } from '../ui/plazaLog.js';
+import { renderMe } from '../ui/login.js';
 import { IS_MOBILE, esc, world } from '../ui/state.js';
 
 const ORNAMENTS = [
@@ -22,17 +23,33 @@ const TREE = { x: FOUNTAIN[0], z: FOUNTAIN[1], stand: 4.45 };
 
 let wishes = [];
 let mine = null;
+// 103: 한 사람 여러 개 (고치기 없음, 운영자만) — 오늘 단 개수·하루 최대·다음까지 기다릴 때·숨겨진 내 소원 수·내 소원 수
+let my = { today: 0, max: 5, waitUntil: 0, hidden: 0, count: 0 };
+const WISH_GAP = 30; // 초 — 서버(supabase/103)와 같게
 let loaded = false;
 let loading = false;
 let lastRefresh = 0;
 let modal = null;
 let isOpen = false;
-let tab = 'browse'; // 'browse' | 'write'
+let tab = 'browse'; // 'browse' | 'write' (12/13: 🎁 오늘의 선물은 화면 위 버튼 + 따로 창 — advent.js)
 let sortBy = 'recent'; // 'recent' | 'likes'
 let formOrn = 'ball';
 let formText = '';
 let formAnon = false;
 let saving = false;
+let ended = false; // 90: 크리스마스 끝난 뒤(xmas_end 다음 날) — 보기·신고만, 달기·공감 X
+let askRep = null; // 🚩 지금 '신고할까요?'를 묻고 있는 소원 id
+let reporting = false;
+const REP_MSG = {
+  ok: '🚩 신고했어요. 여러 명이 신고하면 이 소원은 숨겨져요',
+  hidden: '🚩 신고했어요. 신고가 많아 이 소원은 이제 숨겨져요',
+  already: '이미 신고한 소원이에요',
+  own: '내 소원은 신고할 수 없어요',
+  not_found: '이미 지워진 소원이에요',
+  no_session: '🔒 로그인이 풀렸어요. 다시 로그인한 뒤 신고해 주세요',
+  guest: '🔒 신고는 로그인한 사람만 할 수 있어요',
+};
+const ENDED_MSG = '🎄 크리스마스가 끝나서 소원 달기·공감은 닫혔어요. 구경은 계속할 수 있어요';
 
 function syncTree(highlightId = null) {
   world.plaza?.xmasTree?.setWishes(wishes, highlightId);
@@ -46,13 +63,16 @@ async function loadWishes(highlightId = null) {
     if (r) {
       wishes = Array.isArray(r.wishes) ? r.wishes : [];
       mine = r.mine || null;
+      ended = !!r.ended;
       loaded = true;
       lastRefresh = performance.now();
-      if (mine && !formText) {
-        formOrn = ORN_MAP[mine.ornament] ? mine.ornament : 'ball';
-        formText = mine.text || '';
-        formAnon = !!mine.anonymous;
-      }
+      my = {
+        today: r.my_today ?? (mine ? 1 : 0),
+        max: r.my_max || 5,
+        waitUntil: r.my_wait ? Date.now() + r.my_wait * 1000 : my.waitUntil,
+        hidden: r.my_hidden ?? (mine?.hidden ? 1 : 0),
+        count: r.my_count ?? (mine ? 1 : 0),
+      };
       syncTree(highlightId);
       if (isOpen) render();
     }
@@ -75,19 +95,12 @@ function ensureModal() {
   return modal;
 }
 
-function openModal(dir = [0, 1]) {
+function openModal(dir = [0, 1], startTab = 'browse') {
   ensureModal();
   isOpen = true;
-  tab = 'browse';
-  if (mine) {
-    formOrn = ORN_MAP[mine.ornament] ? mine.ornament : 'ball';
-    formText = mine.text || '';
-    formAnon = !!mine.anonymous;
-  } else {
-    formOrn = 'ball';
-    formText = '';
-    formAnon = false;
-  }
+  tab = startTab;
+  askRep = null;
+  // 103: 쓰기 칸은 늘 새 소원 (쓰다 만 글·고른 오너먼트는 그대로 둠)
 
   // 트리가 왼쪽에 멋지게 보이고 오른쪽에 소원 유리 창이 뜨도록 카메라 포커스
   const ux = dir[0], uz = dir[1];
@@ -128,8 +141,13 @@ function render() {
   if (!modal) return;
   const card = modal.querySelector('.xw-card');
   const count = wishes.length;
-  const writeLabel = mine ? '✍️ 내 소원 수정' : '✍️ 내 소원 달기';
+  const writeLabel = ended ? '✍️ 소원 (끝남)' : '✍️ 소원 달기';
 
+  // 91: 내 소원이 신고로 숨겨졌을 때 (고쳐도 계속 숨김 — 잘못 숨겨졌으면 운영자가 되살림)
+  const hiddenNote = my.hidden ? `
+    <div class="xw-hidden-note"><span data-emoji>🙈</span> 내 소원 ${my.hidden}개가 신고가 많아 지금 다른 사람에게 안 보여요.
+      잘못 숨겨졌다면 <a href="/contact.html" target="_blank" rel="noopener">운영자에게 문의</a>해 주세요.</div>` : '';
+  const endedNote = ended ? `<div class="xw-hidden-note"><span data-emoji>🎄</span> 크리스마스가 끝나서 소원 달기·공감은 닫혔어요. 구경은 계속할 수 있어요.</div>` : '';
   let body = '';
   if (tab === 'browse') {
     const list = sortedWishes();
@@ -142,27 +160,41 @@ function render() {
         </div>
       </div>`;
     if (!list.length) {
-      body = sortBar + `
+      body = endedNote + hiddenNote + sortBar + `
         <div class="xw-empty">
           <div class="xw-empty-ico">🎄</div>
           <p>아직 트리에 달린 소원이 없어요.<br>첫 번째 오너먼트의 주인공이 되어 보세요!</p>
-          <button type="button" class="xw-primary" data-go="write">✍️ 첫 소원 달기</button>
+          ${ended ? '' : '<button type="button" class="xw-primary" data-go="write">✍️ 첫 소원 달기</button>'}
         </div>`;
     } else {
-      body = sortBar + `<div class="xw-list">${list.map((w) => {
+      body = endedNote + hiddenNote + sortBar + `<div class="xw-list">${list.map((w) => {
         const o = ORN_MAP[w.ornament] || ORNAMENTS[0];
+        // 🚩 신고: 로그인 + 남의 소원만. 누르면 그 자리에서 한 번 더 묻기
+        const canRep = account.loggedIn && !w.is_mine;
+        const repBtn = !canRep ? '<span></span>'
+          : w.reported ? '<span class="xw-rep done">🚩 신고함</span>'
+          : `<button type="button" class="xw-rep" data-rep="${esc(w.id)}" title="나쁜 말이 있으면 알려 주세요">🚩 신고</button>`;
+        const foot = askRep === w.id ? `
+            <div class="xw-item-foot xw-rep-ask">
+              <span class="xw-rep-q">이 소원을 신고할까요? <small>여러 명이 신고하면 숨겨져요 · 누가 신고했는지는 안 알려져요</small></span>
+              <span class="xw-rep-acts">
+                <button type="button" class="xw-rep-yes" data-repyes="${esc(w.id)}"${reporting ? ' disabled' : ''}>${reporting ? '보내는 중…' : '🚩 신고하기'}</button>
+                <button type="button" class="xw-rep-no" data-repno>취소</button>
+              </span>
+            </div>` : `
+            <div class="xw-item-foot">
+              ${repBtn}
+              <button type="button" class="xw-like${w.liked ? ' on' : ''}" data-like="${esc(w.id)}">
+                <span data-emoji>${w.liked ? '❤️' : '🤍'}</span> <b>${w.likes || 0}</b>
+              </button>
+            </div>`;
         return `
           <div class="xw-item${w.is_mine ? ' mine' : ''}" data-orn="${esc(o.id)}">
             <div class="xw-item-top">
               <span class="xw-orn"><span data-emoji>${o.icon}</span> ${esc(o.label)}</span>
               <span class="xw-who">${esc(w.nick)}${w.is_mine ? ' <em>내 소원</em>' : ''}</span>
             </div>
-            <div class="xw-text">${esc(w.text)}</div>
-            <div class="xw-item-foot">
-              <button type="button" class="xw-like${w.liked ? ' on' : ''}" data-like="${esc(w.id)}">
-                <span data-emoji>${w.liked ? '❤️' : '🤍'}</span> <b>${w.likes || 0}</b>
-              </button>
-            </div>
+            <div class="xw-text">${esc(w.text)}</div>${foot}
           </div>`;
       }).join('')}</div>`;
     }
@@ -174,9 +206,20 @@ function render() {
           <p><b>로그인</b>하면 광장 트리에 내 소원을 달고<br>친구들 소원에 공감을 누를 수 있어요!</p>
           <button type="button" class="xw-sub" data-go="browse">✨ 소원 구경하러 가기</button>
         </div>`;
+    } else if (ended) {
+      body = `
+        <div class="xw-guest">
+          <div class="xw-empty-ico">🎄</div>
+          <p>크리스마스가 끝나서 <b>소원 달기</b>는 닫혔어요.<br>트리에 달린 소원은 계속 구경할 수 있어요!</p>
+          <button type="button" class="xw-sub" data-go="browse">✨ 소원 구경하러 가기</button>
+        </div>`;
     } else {
       const len = formText.length;
-      body = `
+      const full = my.today >= my.max;
+      const wait = Math.max(0, Math.ceil((my.waitUntil - Date.now()) / 1000));
+      if (wait) waitTick();
+      body = hiddenNote + `
+        <div class="xw-today">오늘 단 소원 <b>${Math.min(my.today, my.max)} / ${my.max}</b>${full ? ' · 내일 또 달 수 있어요' : ''}</div>
         <form class="xw-form" id="xw-form">
           <label class="xw-lbl">1. 트리에 걸 오너먼트 고르기</label>
           <div class="xw-orns">
@@ -191,31 +234,26 @@ function render() {
             <input type="checkbox" id="xw-anon"${formAnon ? ' checked' : ''}>
             <span>익명으로 달기 <small>(이름 대신 '익명의 산타'로 표시)</small></span>
           </label>
-          <button type="submit" class="xw-primary xw-submit"${saving ? ' disabled' : ''}>
-            ${saving ? '다는 중…' : (mine ? '소원 수정하기' : '트리에 소원 달기')}
+          <button type="submit" class="xw-primary xw-submit"${saving || full || wait ? ' disabled' : ''}>
+            ${saving ? '다는 중…' : full ? `오늘은 ${my.max}개를 다 달았어요` : wait ? `${wait}초 뒤에 또 달 수 있어요` : '트리에 소원 달기'}
           </button>
-          <div class="xw-note">✨ 1인 1개의 소원을 달 수 있고, 언제든 다시 수정할 수 있어요.</div>
+          <div class="xw-note">✨ 하루 ${my.max}개까지 소원을 달 수 있어요. 단 소원은 고칠 수 없으니 천천히 적어 주세요.${my.count ? '' : `<br>🎁 첫 소원을 달면 <b>${giftName(XMAS_GIFTS.wish)}</b>(${giftKind(XMAS_GIFTS.wish)})을 선물로 드려요!`}</div>
         </form>`;
     }
   }
 
-  const carolOn = isCarolOn();
   card.innerHTML = `
     <div class="xw-head">
       <div class="xw-title"><span data-emoji>🎄</span> 광장 크리스마스 트리 <span class="xw-badge">소원 ${count}개</span></div>
-      <div class="xw-head-acts">
-        <button type="button" class="xw-carol${carolOn ? ' on' : ''}" title="트리 주변 캐럴 오르골 켜기/끄기"><span data-emoji>${carolOn ? '🎵' : '🔇'}</span> 오르골 ${carolOn ? 'ON' : 'OFF'}</button>
-        <button type="button" class="xw-close" aria-label="닫기" data-emoji>✕</button>
-      </div>
+      <button type="button" class="xw-close" aria-label="닫기" data-emoji>✕</button>
     </div>
     <div class="xw-tabs">
-      <button type="button" data-tab="browse" class="${tab === 'browse' ? 'on' : ''}">✨ 소원 구경하기</button>
+      <button type="button" data-tab="browse" class="${tab === 'browse' ? 'on' : ''}">✨ 소원 구경</button>
       <button type="button" data-tab="write" class="${tab === 'write' ? 'on' : ''}">${writeLabel}</button>
     </div>
     <div class="xw-body">${body}</div>`;
 
   // 이벤트 연결
-  card.querySelector('.xw-carol')?.addEventListener('click', () => { playUI('click'); toggleCarol(); render(); });
   card.querySelector('.xw-close')?.addEventListener('click', () => { playUI('click'); closeModal(); });
   card.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => {
     playUI('click');
@@ -233,6 +271,17 @@ function render() {
     render();
   }));
   card.querySelectorAll('[data-like]').forEach((b) => b.addEventListener('click', () => onLike(b.dataset.like)));
+  card.querySelectorAll('[data-rep]').forEach((b) => b.addEventListener('click', () => {
+    playUI('click');
+    askRep = b.dataset.rep;
+    render();
+  }));
+  card.querySelector('[data-repno]')?.addEventListener('click', () => {
+    playUI('click');
+    askRep = null;
+    render();
+  });
+  card.querySelector('[data-repyes]')?.addEventListener('click', (e) => onReport(e.currentTarget.dataset.repyes));
   card.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => {
     playUI('click');
     formOrn = b.dataset.pick;
@@ -271,7 +320,38 @@ async function onLike(wishId) {
     if (isOpen) render();
   } else if (r.status === 'no_session') {
     hud.toast('🔒 다시 로그인해 주세요', 2200);
+  } else if (r.status === 'ended') {
+    ended = true;
+    hud.toast(ENDED_MSG, 2800);
+    if (isOpen) render();
   }
+}
+
+async function onReport(wishId) {
+  if (reporting || !wishId) return;
+  reporting = true;
+  render();
+  let r;
+  try {
+    r = await xmasWishReport(wishId);
+  } finally {
+    reporting = false;
+  }
+  askRep = null;
+  const st = r?.status;
+  if (st === 'ok' || st === 'already') {
+    const i = wishes.findIndex((x) => x.id === wishId);
+    if (r.hidden && i >= 0) {
+      wishes.splice(i, 1); // 숨겨진 소원은 목록·트리에서 바로 빼기
+      syncTree();
+    } else if (i >= 0) wishes[i].reported = true;
+  } else if (st === 'not_found') {
+    wishes = wishes.filter((x) => x.id !== wishId);
+    syncTree();
+  }
+  playUI(st === 'ok' ? 'coin' : 'click');
+  hud.toast((st === 'ok' && r.hidden ? REP_MSG.hidden : REP_MSG[st]) || '신고를 보내지 못했어요. 잠시 뒤 다시 해 주세요', 2800);
+  if (isOpen) render();
 }
 
 async function onSubmit(e) {
@@ -291,10 +371,14 @@ async function onSubmit(e) {
   try {
     const r = await xmasWishSave(cleaned, formOrn, formAnon);
     if (r.status === 'ok' && r.wish) {
-      const idx = wishes.findIndex((x) => x.id === r.wish.id || x.is_mine);
-      if (idx >= 0) wishes[idx] = r.wish;
-      else wishes.unshift(r.wish);
+      wishes = wishes.filter((x) => x.id !== r.wish.id);
+      wishes.unshift(r.wish);
+      my.today = r.today ?? my.today + 1;
+      if (r.max) my.max = r.max;
+      my.count += 1;
+      my.waitUntil = Date.now() + WISH_GAP * 1000;
       mine = {
+        hidden: false,
         id: r.wish.id,
         ornament: r.wish.ornament,
         text: r.wish.text,
@@ -302,23 +386,43 @@ async function onSubmit(e) {
         likes: r.wish.likes,
         updated_at: r.wish.updated_at,
       };
-      formText = r.wish.text;
-      formOrn = r.wish.ornament;
-      formAnon = r.wish.anonymous;
+      formText = ''; // 다음 소원은 빈 칸에서 (오너먼트·익명은 그대로)
       syncTree(r.wish.id);
-      playUI(r.is_new ? 'legend' : 'click');
-      hud.toast(r.is_new ? '🎄 트리에 내 소원 오너먼트를 달았어요!' : '🎄 내 소원을 수정했어요!', 2600);
+      playUI('legend');
+      hud.toast(`🎄 트리에 내 소원 오너먼트를 달았어요! (오늘 ${Math.min(my.today, my.max)}/${my.max})`, 2600);
+      // 100: 첫 소원 선물 (이미 가졌으면 대신 코인)
+      if (r.reward) {
+        const nm = giftName(r.reward);
+        setTimeout(() => hud.toast(r.reward_owned
+          ? `🎁 ${nm}은 이미 가지고 있어서 대신 ${(r.reward_coins || 0).toLocaleString()}코인을 드렸어요!`
+          : `🎁 소원 선물로 ${nm}을 받았어요! 꾸미기 → ${giftKind(r.reward)}에서 바꿀 수 있어요`, 4200), 2700);
+        if (r.reward_owned) renderMe();
+      }
       if (r.is_new) {
         logNews(`🎄 ${r.wish.nick}님이 트리에 소원을 달았어요!`);
         plazaApi.send?.({ k: 'xwish', nick: r.wish.nick, orn: r.wish.ornament, id: r.wish.id, isNew: true });
       }
       tab = 'browse';
+    } else if (r.status === 'limit') {
+      if (r.max) my.max = r.max;
+      my.today = Math.max(my.today, r.today ?? my.max);
+      hud.toast(`🎄 소원은 하루 ${my.max}개까지 달 수 있어요. 내일 또 달아 주세요!`, 2600);
+    } else if (r.status === 'wait') {
+      my.waitUntil = Date.now() + (r.wait || WISH_GAP) * 1000;
+      hud.toast(`⏳ 방금 소원을 달았어요. ${r.wait || WISH_GAP}초 뒤에 또 달 수 있어요`, 2400);
+      waitTick();
     } else if (r.status === 'no_session' || r.status === 'guest') {
       hud.toast('🔒 로그인하면 소원을 달 수 있어요!', 2200);
     } else if (r.status === 'empty') {
       hud.toast('✍️ 소원 내용을 적어 주세요!', 2000);
     } else if (r.status === 'too_long') {
       hud.toast('소원은 60자까지 적을 수 있어요!', 2000);
+    } else if (r.status === 'bad_text') {
+      hud.toast('🙅 나쁜 말이 들어 있어서 달 수 없어요. 다른 말로 바꿔 주세요', 2800);
+    } else if (r.status === 'ended') {
+      ended = true;
+      tab = 'browse';
+      hud.toast(ENDED_MSG, 2800);
     } else {
       hud.toast('소원 저장에 실패했어요. 잠시 후 다시 시도해 주세요.', 2400);
     }
@@ -326,6 +430,23 @@ async function onSubmit(e) {
     saving = false;
     if (isOpen) render();
   }
+}
+
+// 103: 30초 기다리는 동안 버튼 글자 줄여 가기 (쓰기 탭이 열려 있을 때만 다시 그림)
+let waitTimer = 0;
+function waitTick() {
+  if (waitTimer) return;
+  waitTimer = setInterval(() => {
+    const left = my.waitUntil - Date.now();
+    if (isOpen && tab === 'write' && !saving) {
+      const btn = modal?.querySelector('.xw-submit');
+      if (btn && my.today < my.max) {
+        btn.textContent = left > 0 ? `${Math.ceil(left / 1000)}초 뒤에 또 달 수 있어요` : '트리에 소원 달기';
+        btn.disabled = left > 0;
+      }
+    }
+    if (left <= 0) { clearInterval(waitTimer); waitTimer = 0; }
+  }, 500);
 }
 
 function onTreeClick() {
