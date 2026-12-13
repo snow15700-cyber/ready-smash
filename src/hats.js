@@ -1611,7 +1611,7 @@ BUILD.xmas_star = (g, char) => {
   // 끝이 둥근 통통한 별 (위 꼭짓점 하나) + 얼굴 구멍
   const pts = [];
   for (let i = 0; i < 10; i++) {
-    const a = Math.PI / 2 + (i * Math.PI) / 5, R = i % 2 ? 0.225 : 0.385;
+    const a = Math.PI / 2 + (i * Math.PI) / 5, R = i % 2 ? 0.207 : 0.32;
     pts.push(new THREE.Vector3(Math.cos(a) * R, Math.sin(a) * R - (i % 2 ? 0 : 0.012 * Math.abs(Math.cos(a))), 0));
   }
   const outline = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.35).getPoints(160);
