@@ -203,6 +203,112 @@ function buildCozyBench() {
   return g;
 }
 
+// ── 🔥 불꽃 모양들 (모닥불 재디자인 12/13) ──
+// 예전 원뿔 불꽃 (?fire=old, 비교용)
+function buildOldFire(fire, rnd, flick) {
+  const ash = new THREE.Mesh(new THREE.CircleGeometry(0.76, 14), new THREE.MeshLambertMaterial({ color: 0x2d2724 }));
+  ash.rotation.x = -Math.PI / 2; ash.position.y = 0.024; fire.add(ash);
+  const stones = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.18, 0), new THREE.MeshLambertMaterial({ color: 0x7d7a74, flatShading: true }), 10);
+  const m4 = new THREE.Matrix4(), pos = new THREE.Vector3(), q = new THREE.Quaternion(), scl = new THREE.Vector3(), eul = new THREE.Euler();
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    pos.set(Math.cos(a) * 0.78, 0.11, Math.sin(a) * 0.78); eul.set(rnd() * 2, rnd() * 6, rnd() * 2); q.setFromEuler(eul);
+    scl.set(1.0 + rnd() * 0.3, 0.65 + rnd() * 0.2, 0.9 + rnd() * 0.3); stones.setMatrixAt(i, m4.compose(pos, q, scl));
+  }
+  fire.add(stones);
+  const defs = [[0.34, 0.92, 0.56, 0xff5a22, 0xff4510, [0.85, 2.0]], [0.24, 0.74, 0.52, 0xff9b28, 0xff8c1a, [1.0, 2.2]], [0.14, 0.5, 0.44, 0xffe494, 0xffd25a, [1.1, 2.4]]];
+  defs.forEach(([r, h, y, col, em, glow], i) => {
+    const mat = new THREE.MeshLambertMaterial({ color: col, emissive: em, emissiveIntensity: glow[0], flatShading: true });
+    mat.userData.glow = glow;
+    const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 6), mat);
+    m.position.y = y; m.rotation.y = i * 0.9; m.userData.noCast = true; fire.add(m);
+    flick.push((t) => { const s = 1 + Math.sin(t * 7.2 + i * 1.9) * 0.1 + Math.cos(t * 11.4 + i * 2.5) * 0.06; m.scale.set(1 - (s - 1) * 0.35, s, 1 - (s - 1) * 0.35); m.position.y = y + (s - 1) * 0.25; });
+  });
+}
+
+// 물방울을 뒤집은 불꽃 혀 하나 (아래 통통, 위로 뾰족)
+function tongueGeo() {
+  const pts = [];
+  for (let i = 0; i <= 14; i++) {
+    const u = i / 14, r = Math.pow(Math.sin(Math.PI * Math.min(1, u * 1.25 + 0.08) * 0.92), 0.9) * Math.pow(1 - u, 0.75) * 0.5;
+    pts.push(new THREE.Vector2(Math.max(0.0005, r), u));
+  }
+  return new THREE.LatheGeometry(pts, 8);
+}
+
+// A안 🔥 만화풍 불꽃 혀: 빨강(바깥 5) · 주황(가운데 4) · 노랑(속 3) — 층마다 InstancedMesh 1번, 혀마다 따로 일렁임
+function buildToonFlame(fire, rnd, flick) {
+  const geo = tongueGeo();
+  const layers = [
+    { n: 5, col: 0xff4a1c, em: 0xff3a10, glow: [0.8, 0.95], R: 0.17, w: 0.42, h: [0.8, 1.2] },
+    { n: 4, col: 0xff9a2a, em: 0xff8418, glow: [0.9, 1.0], R: 0.09, w: 0.31, h: [0.68, 1.0] },
+    { n: 3, col: 0xffe27a, em: 0xffd04a, glow: [1.0, 1.1], R: 0.04, w: 0.2, h: [0.45, 0.65] },
+  ];
+  const m4 = new THREE.Matrix4(), pos = new THREE.Vector3(), q = new THREE.Quaternion(), scl = new THREE.Vector3(), eul = new THREE.Euler();
+  layers.forEach((L, li) => {
+    const mat = new THREE.MeshLambertMaterial({ color: L.col, emissive: L.em, emissiveIntensity: L.glow[0], flatShading: true });
+    mat.userData.glow = L.glow;
+    const im = new THREE.InstancedMesh(geo, mat, L.n);
+    im.castShadow = false; im.receiveShadow = false; im.userData.noCast = true;
+    im.frustumCulled = false; // 혀가 늘었다 줄었다 해서 경계가 바뀜 (작은 물건이라 그냥 늘 그림)
+    const T = Array.from({ length: L.n }, (_, i) => ({ a: (i / L.n) * Math.PI * 2 + li * 0.7, h: L.h[0] + rnd() * (L.h[1] - L.h[0]), ph: rnd() * 6.28, sp: 0.8 + rnd() * 0.5 }));
+    fire.add(im);
+    flick.push((t) => {
+      T.forEach((d, i) => {
+        const k = Math.sin(t * 7.3 * d.sp + d.ph) * 0.12 + Math.sin(t * 12.1 * d.sp + d.ph * 1.7) * 0.07;
+        pos.set(Math.cos(d.a) * L.R, 0.12, Math.sin(d.a) * L.R);
+        eul.set(Math.sin(t * 4.1 + d.ph) * 0.12 + Math.sin(d.a) * 0.18 * (L.R > 0.05 ? 1 : 0), d.a, -Math.cos(d.a) * 0.18 * (L.R > 0.05 ? 1 : 0) + Math.cos(t * 3.7 + d.ph) * 0.1);
+        q.setFromEuler(eul);
+        scl.set(L.w * (1 - k * 0.4), d.h * (1 + k), L.w * (1 - k * 0.4));
+        im.setMatrixAt(i, m4.compose(pos, q, scl));
+      });
+      im.instanceMatrix.needsUpdate = true;
+    });
+  });
+}
+
+// B안 🌫️ 부드럽게 일렁이는 빛 불꽃: 카메라를 보는 판 1장에 노이즈로 불꽃 모양을 그림 (더하기 빛, 1번 그리기)
+function buildSoftFlame(fire, flick) {
+  const U = { uT: { value: 0 } };
+  const mat = new THREE.ShaderMaterial({
+    uniforms: U, transparent: true, depthWrite: false, toneMapped: false, // 보통 섞기: 낮에도 또렷하게
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+      uniform float uT; varying vec2 vUv;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++){ v += a * n(p); p *= 2.03; a *= 0.5; } return v; }
+      void main(){
+        vec2 uv = vUv; float y = uv.y;
+        float x = (uv.x - 0.5) * 2.0;
+        float nz = fbm(vec2(uv.x * 3.0, y * 2.6 - uT * 1.9));
+        float w = mix(0.95, 0.06, pow(y, 0.85)) * (0.75 + nz * 0.55);   // 위로 갈수록 가늘게, 노이즈로 일렁
+        x += (nz - 0.5) * 0.55 * y;                                      // 위쪽은 옆으로 흔들
+        float body = smoothstep(w, w * 0.45, abs(x)) * smoothstep(1.0, 0.55, y + (nz - 0.5) * 0.35) * smoothstep(0.0, 0.08, y);
+        float core = smoothstep(w * 0.55, 0.0, abs(x)) * smoothstep(0.62, 0.1, y);
+        vec3 col = mix(vec3(1.0, 0.22, 0.05), vec3(1.0, 0.62, 0.12), body);
+        col = mix(col, vec3(1.0, 0.95, 0.65), core * 0.9);
+        float a = body * (0.85 + core * 0.3);
+        gl_FragColor = vec4(col, min(1.0, a * 1.15));
+      }`,
+  });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.65), mat);
+  quad.position.y = 0.86;
+  quad.userData.noCast = true; quad.userData.noFocus = true;
+  quad.frustumCulled = false;
+  // 카메라 쪽으로 돌기 (세로축만)
+  quad.onBeforeRender = (r, sc, cam) => {
+    const wp = quad.parent.localToWorld(new THREE.Vector3(0, quad.position.y, 0));
+    quad.rotation.y = Math.atan2(cam.position.x - wp.x, cam.position.z - wp.z) - (quad.parent.rotation?.y || 0);
+    quad.updateMatrix(); quad.matrixWorld.multiplyMatrices(quad.parent.matrixWorld, quad.matrix);
+    quad.modelViewMatrix.multiplyMatrices(cam.matrixWorldInverse, quad.matrixWorld);
+    quad.normalMatrix.getNormalMatrix(quad.modelViewMatrix);
+  };
+  fire.add(quad);
+  flick.push((t) => { U.uT.value = t % 1000; });
+}
+
 export function buildXmasCozy(anim) {
   const root = new THREE.Group();
   root.name = 'xmas-cozy';
@@ -212,95 +318,113 @@ export function buildXmasCozy(anim) {
   fire.position.set(CAMPFIRE.x, 0, CAMPFIRE.z);
   root.add(fire);
 
-  // 1) 재 바닥 판
-  const ash = new THREE.Mesh(
-    new THREE.CircleGeometry(0.76, 14),
-    new THREE.MeshLambertMaterial({ color: 0x2d2724 }),
-  );
-  ash.rotation.x = -Math.PI / 2;
-  ash.position.y = 0.024;
-  ash.receiveShadow = true;
-  fire.add(ash);
-
-  // 2) 돌 테두리 10개 (InstancedMesh 1회, castShadow = false)
+  // 🔥 12/13 재디자인(사용자 요청, 시안 고르기 전): 공통 = 장작 원뿔 쌓기 + 빨갛게 빛나는 숯 바닥 + 고른 돌 테두리
+  //    불꽃 = ?fire=a 만화풍 불꽃 혀(기본) | ?fire=b 부드럽게 일렁이는 빛 불꽃 | ?fire=old 예전 원뿔
+  const FIRE_LOOK = new URLSearchParams(location.search).get('fire') || 'a';
   const rnd = seeded(122503);
-  const N_STONES = 10;
-  const stones = new THREE.InstancedMesh(
-    new THREE.IcosahedronGeometry(0.18, 0),
-    new THREE.MeshLambertMaterial({ color: 0x7d7a74, flatShading: true }),
-    N_STONES,
-  );
-  stones.castShadow = false;
-  stones.receiveShadow = true;
-  stones.userData.noCast = true;
   const m4 = new THREE.Matrix4(), pos = new THREE.Vector3(), q = new THREE.Quaternion(), scl = new THREE.Vector3(), eul = new THREE.Euler();
-  for (let i = 0; i < N_STONES; i++) {
-    const a = (i / N_STONES) * Math.PI * 2;
-    pos.set(Math.cos(a) * 0.78, 0.11, Math.sin(a) * 0.78);
-    eul.set(rnd() * 2, rnd() * 6, rnd() * 2);
-    q.setFromEuler(eul);
-    scl.set(1.0 + rnd() * 0.3, 0.65 + rnd() * 0.2, 0.9 + rnd() * 0.3);
-    m4.compose(pos, q, scl);
-    stones.setMatrixAt(i, m4);
+  const flick = []; // 프레임마다 부를 불꽃 움직임
+  if (FIRE_LOOK === 'old') buildOldFire(fire, rnd, flick);
+  else {
+    // 1) 숯 바닥: 어두운 재 + 빨갛게 빛나는 숯 점 (밤엔 더 빛남)
+    const coalTex = canvasTex(128, 128, (g, w, h) => {
+      g.fillStyle = '#000000'; g.fillRect(0, 0, w, h);
+      const r = seeded(77);
+      for (let i = 0; i < 160; i++) {
+        const x = r() * w, y = r() * h, d = Math.hypot(x - w / 2, y - h / 2) / (w / 2);
+        if (d > 0.95) continue;
+        const k = Math.max(0, 1 - d * 0.9) * (0.4 + r() * 0.6);
+        g.fillStyle = `rgba(255,${80 + Math.round(r() * 90)},20,${k})`;
+        g.beginPath(); g.arc(x, y, 2 + r() * 5, 0, Math.PI * 2); g.fill();
+      }
+    });
+    const bedM = new THREE.MeshLambertMaterial({ color: 0x2a2320, emissive: 0xffffff, emissiveMap: coalTex, emissiveIntensity: 0.6 });
+    bedM.userData.glow = [0.6, 1.5];
+    const bed = new THREE.Mesh(new THREE.CircleGeometry(0.72, 20), bedM);
+    bed.rotation.x = -Math.PI / 2;
+    bed.position.y = 0.026;
+    bed.receiveShadow = true;
+    fire.add(bed);
+    // 숯 덩어리 (가운데, 빛나는 주황)
+    const coalM = new THREE.MeshLambertMaterial({ color: 0x3a1a10, emissive: 0xff5a1a, emissiveIntensity: 0.7, flatShading: true });
+    coalM.userData.glow = [0.7, 1.6];
+    const coals = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.07, 0), coalM, 9);
+    for (let i = 0; i < 9; i++) {
+      const a = rnd() * Math.PI * 2, r = 0.05 + rnd() * 0.26;
+      pos.set(Math.cos(a) * r, 0.04, Math.sin(a) * r); eul.set(rnd() * 3, rnd() * 3, 0); q.setFromEuler(eul);
+      scl.set(0.8 + rnd() * 0.6, 0.5 + rnd() * 0.3, 0.8 + rnd() * 0.6);
+      coals.setMatrixAt(i, m4.compose(pos, q, scl));
+    }
+    coals.castShadow = false; coals.userData.noCast = true;
+    fire.add(coals);
+
+    // 2) 돌 테두리 12개: 둥글둥글, 색을 조금씩 다르게 (InstancedMesh 1번)
+    const N_STONES = 12;
+    // 밤엔 불빛을 받은 것처럼 주황빛 (실시간 조명 대신 발광, xmas.md 2장 규칙)
+    const stoneM = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true, emissive: 0xff6a20, emissiveIntensity: 0 });
+    stoneM.userData.glow = [0.02, 0.09];
+    const stones = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.16, 1), stoneM, N_STONES);
+    const sc = ['#9a958c', '#8a857d', '#a8a196', '#7e7a74', '#b3ab9c'], cT = new THREE.Color();
+    for (let i = 0; i < N_STONES; i++) {
+      const a = (i / N_STONES) * Math.PI * 2 + rnd() * 0.15;
+      pos.set(Math.cos(a) * 0.8, 0.08, Math.sin(a) * 0.8);
+      eul.set(rnd() * 2, a, rnd() * 0.6); q.setFromEuler(eul);
+      scl.set(1.05 + rnd() * 0.3, 0.62 + rnd() * 0.18, 0.85 + rnd() * 0.25);
+      stones.setMatrixAt(i, m4.compose(pos, q, scl));
+      stones.setColorAt(i, cT.set(sc[i % sc.length]));
+    }
+    stones.castShadow = false; stones.receiveShadow = true; stones.userData.noCast = true;
+    fire.add(stones);
+
+    // 3) 장작: 원뿔처럼 기대 세운 6개 + 바닥에 눕힌 2개. 아래쪽은 그을려 검고, 끝은 밝은 나무 단면 (꼭짓점 색)
+    const logM = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, flatShading: true, emissive: 0xff6a20, emissiveIntensity: 0 });
+    logM.userData.glow = [0.02, 0.12];
+    const logGeo = new THREE.CylinderGeometry(0.055, 0.07, 0.78, 7, 4);
+    { const p = logGeo.attributes.position, col = new Float32Array(p.count * 3), bark = new THREE.Color('#87542f'), burnt = new THREE.Color('#1e1410'), cut = new THREE.Color('#d9a66b'), c = new THREE.Color();
+      for (let i = 0; i < p.count; i++) {
+        const y = p.getY(i), cap = Math.abs(y) > 0.389 && Math.hypot(p.getX(i), p.getZ(i)) < 0.05;
+        if (cap && y > 0) c.copy(cut); else c.copy(bark).lerp(burnt, Math.max(0, Math.min(1, (0.05 - y) / 0.3)));
+        col.set([c.r, c.g, c.b], i * 3);
+      }
+      logGeo.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
+    const logs = new THREE.InstancedMesh(logGeo, logM, 7);
+    for (let i = 0; i < 5; i++) { // 기대 세운 장작: 밑동은 바깥, 윗끝은 가운데로 (그을린 쪽이 아래)
+      const a = (i / 5) * Math.PI * 2 + 0.2, lean = 0.5;
+      pos.set(Math.cos(a) * 0.25, 0.32, Math.sin(a) * 0.25);
+      q.setFromAxisAngle(new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)), lean); // 가운데 쪽으로 기울임
+      scl.set(1, 1, 1);
+      logs.setMatrixAt(i, m4.compose(pos, q, scl));
+    }
+    for (let i = 0; i < 2; i++) { // 바닥에 눕힌 장작 2개 (엇갈려)
+      const a = i * 1.7 + 0.6;
+      pos.set(Math.cos(a) * 0.12, 0.07, Math.sin(a) * 0.12);
+      eul.set(Math.PI / 2, 0, a + Math.PI / 2, 'YXZ'); q.setFromEuler(new THREE.Euler(0, -a, Math.PI / 2));
+      scl.set(1.1, 1, 1.1);
+      logs.setMatrixAt(5 + i, m4.compose(pos, q, scl));
+    }
+    logs.castShadow = false; logs.userData.noCast = true;
+    fire.add(logs);
+
+    if (FIRE_LOOK === 'b') buildSoftFlame(fire, flick);
+    else buildToonFlame(fire, rnd, flick);
   }
-  stones.instanceMatrix.needsUpdate = true;
-  fire.add(stones);
 
-  // 3) 엇갈린 장작 4개 (InstancedMesh 1회)
-  const logs = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.075, 0.09, 0.92, 7),
-    new THREE.MeshLambertMaterial({ color: 0x4f301b }),
-    4,
-  );
-  logs.castShadow = false;
-  logs.userData.noCast = true;
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2 + 0.3;
-    pos.set(Math.cos(a) * 0.14, 0.22, Math.sin(a) * 0.14);
-    eul.set(0.75, a, 0.25);
-    q.setFromEuler(eul);
-    scl.set(1, 1, 1);
-    m4.compose(pos, q, scl);
-    logs.setMatrixAt(i, m4);
-  }
-  logs.instanceMatrix.needsUpdate = true;
-  fire.add(logs);
-
-  // 4) 부드러운 3겹 불꽃 (userData.glow, castShadow = false)
-  const flameDefs = [
-    { r: 0.34, h: 0.92, y: 0.56, col: 0xff5a22, em: 0xff4510, glow: [0.85, 2.0] },
-    { r: 0.24, h: 0.74, y: 0.52, col: 0xff9b28, em: 0xff8c1a, glow: [1.0, 2.2] },
-    { r: 0.14, h: 0.50, y: 0.44, col: 0xffe494, em: 0xffd25a, glow: [1.1, 2.4] },
-  ];
-  const flames = flameDefs.map((d, i) => {
-    const mat = new THREE.MeshLambertMaterial({ color: d.col, emissive: d.em, emissiveIntensity: d.glow[0], flatShading: true });
-    mat.userData.glow = d.glow;
-    const mesh = new THREE.Mesh(new THREE.ConeGeometry(d.r, d.h, 6), mat);
-    mesh.position.y = d.y;
-    mesh.rotation.y = i * 0.9;
-    mesh.castShadow = false;
-    mesh.receiveShadow = false;
-    mesh.userData.noCast = true;
-    fire.add(mesh);
-    return { mesh, baseY: d.y, phase: i * 1.9 };
-  });
-
-  // 5) 떠오르는 불티 14개 (단일 Points)
-  const N_EMBERS = 14;
+  // 5) 떠오르는 불티 20개 (단일 Points)
+  const N_EMBERS = 20;
   const emberBase = new Float32Array(N_EMBERS * 4);
   for (let i = 0; i < N_EMBERS; i++) {
-    emberBase.set([rnd() * Math.PI * 2, 0.08 + rnd() * 0.26, 0.55 + rnd() * 0.5, rnd()], i * 4);
+    emberBase.set([rnd() * Math.PI * 2, 0.06 + rnd() * 0.24, 0.45 + rnd() * 0.5, rnd()], i * 4);
   }
   const emberPos = new Float32Array(N_EMBERS * 3);
   const emberGeo = new THREE.BufferGeometry();
   emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPos, 3));
   const embers = new THREE.Points(emberGeo, new THREE.PointsMaterial({
-    size: 0.12,
+    size: 0.1,
     sizeAttenuation: true,
     map: fireGlowTex(),
     color: 0xffcf70,
     transparent: true,
-    opacity: 0.85,
+    opacity: 0.9,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     toneMapped: false,
@@ -340,17 +464,9 @@ export function buildXmasCozy(anim) {
     root.add(bench);
   }
 
-  // 부드러운 불꽃 & 불티 애니메이션
+  // 불꽃 & 불티 애니메이션
   anim?.push((t) => {
-    for (const f of flames) {
-      const f1 = Math.sin(t * 7.2 + f.phase) * 0.10;
-      const f2 = Math.cos(t * 11.4 + f.phase * 1.3) * 0.06;
-      const sy = 1 + f1 + f2;
-      const sxz = 1 - f1 * 0.35;
-      f.mesh.scale.set(sxz, sy, sxz);
-      f.mesh.position.y = f.baseY + (sy - 1) * 0.25;
-      f.mesh.rotation.z = Math.sin(t * 5.1 + f.phase) * 0.09;
-    }
+    for (const f of flick) f(t);
     const pulse = 1 + Math.sin(t * 8.5) * 0.05;
     floorGlow.scale.setScalar(pulse);
     glowMat.opacity = (0.18 + nightAmt * 0.52) * (0.92 + Math.sin(t * 9.3) * 0.08);
@@ -359,7 +475,7 @@ export function buildXmasCozy(anim) {
       const a = emberBase[i * 4] + k * 2.4;
       const r = emberBase[i * 4 + 1] * (1 + k * 0.6);
       emberPos[i * 3] = Math.cos(a) * r;
-      emberPos[i * 3 + 1] = 0.45 + k * 1.75;
+      emberPos[i * 3 + 1] = 0.5 + k * 1.6;
       emberPos[i * 3 + 2] = Math.sin(a) * r;
     }
     emberGeo.attributes.position.needsUpdate = true;
