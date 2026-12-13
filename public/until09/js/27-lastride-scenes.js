@@ -221,7 +221,6 @@ function streetLamp(side, lit, opts = {}) {
         const p = pool(C.warm, 11, 11, 0.32, g, hx, 0);
         g.userData.lit = [gl, cone, p];
         g.userData.flicker = !!opts.flicker;
-        g.userData.heatSrc = gl; g.userData.heat = 0.6;   // ❄️ 성에(2단계 A): 켜진 가로등 옆을 지나면 조금 녹음
     }
     g.userData.head = head;
     return g;
@@ -308,7 +307,6 @@ function brazier(parent, x, z, r) {
     const f2 = glow(0xffc070, 1.2, 1, true); f2.position.y = 1.3; g.add(f2);
     pool(0xff8a3a, 10, 10, 0.45, g, 0, 0);
     g.userData.fire = [f1, f2]; g.userData.seed = r() * 10;
-    g.userData.heatSrc = f1; g.userData.heat = 1;   // ❄️ 성에(2단계 A): 화로 옆을 지나면 많이 녹음
     parent.add(g); return g;
 }
 function flickerFires(fires, t) {
@@ -913,10 +911,7 @@ function buildLastride(scene, which, opts = {}) {
         // 멀리 있는 것은 굽은 길(19)에서 뺌 → 길이 휘어도 지평선 그 자리에 가만히 (12/13 사용자: 정면에 있다가 갑자기 치우침)
         far.traverse(o => { if (o.isSprite) o.userData.cpuCurve = true; else if (o.material) o.material.userData.curved = true; });
         far.traverse(o => { if (o.material && !fadeMats.includes(o.material)) { fadeMats.push(o.material); if (o.material.userData.base == null) o.material.userData.base = o.material.opacity; o.material.transparent = true; } });
-        // ❄️ 온기 내는 것(화로·켜진 가로등) 목록
-        const heat = [];
-        ctx.sc.list.forEach(top => top.traverse(o => { if (o.userData.heatSrc) heat.push({ top, src: o.userData.heatSrc, k: o.userData.heat }); }));
-        built[kind] = { s, ctx, sky, fadeMats, w: null, heat };
+        built[kind] = { s, ctx, sky, fadeMats, w: null };
     });
 
     // 빛 · 안개 (장면 쪽으로 천천히)
@@ -990,19 +985,7 @@ function buildLastride(scene, which, opts = {}) {
         [-0.8, 0.8].forEach(x => { const h = new THREE.Sprite(onMat); h.scale.set(2.6, 2.6, 1); h.position.set(x, 0.9, 0); g.add(h); });
         g.position.set(-(HALF + 6 + (i % 2) * 4), 0, -60 - i * 120); g.visible = false; root.add(g); oncoming.push(g);
     }
-    // ❄️ 내 차 옆 온기(2단계 A): 화로·켜진 가로등이 차 옆(앞뒤 ±14m) 가까이 지나갈수록 큼 (0 ~ 1쯤)
-    const wp = new THREE.Vector3();
-    function warmthAt(x) {
-        let w = 0;
-        kinds.forEach(kind => built[kind].heat.forEach(h => {
-            const z = h.top.position.z;
-            if (z < -14 || z > 14 || !h.top.visible || !h.src.visible) return;
-            h.src.getWorldPosition(wp);
-            const dx = Math.abs(wp.x - x);
-            if (dx < 16) w += h.k * (1 - dx / 16) * (1 - Math.abs(z) / 14);   // 가까운 차선일수록 많이
-        }));
-        return Math.min(1.5, w);
-    }
+
 
     function update(dt, speed) {
         t += dt; const dz = speed * dt; if (speed > 0) lastSpeed = speed;
@@ -1065,7 +1048,7 @@ function buildLastride(scene, which, opts = {}) {
     }
 
     return {
-        root, which, tour, timeline: tl, fog: scene.fog, carLight, trafficLight, update, warmthAt,
+        root, which, tour, timeline: tl, fog: scene.fog, carLight, trafficLight, update,
         // 🌨️ 눈보라: b = 0~1 세기 · warn = 시작까지 남은 초(알림 중일 때만, 아니면 -1)
         blizzard: () => ({ b: blizzB, warn: blizzState(t).warn }),
         forceBlizzard: (d = 10) => { const m = tour ? tl.wrap(t) : t; blizzList.push([m + BLIZZ_WARN, d]); },

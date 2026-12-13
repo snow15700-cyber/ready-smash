@@ -1,8 +1,7 @@
-/* 29-lastride-fx.js — '마지막 퇴근길' 2단계 새 요소 중 화면 위에 그리는 것 (시안, 12/13)
-   ❄️ A 성에: makeFrost(parent) → { level(0~1), update(dt, warmth), set(v) }
-      · 시간이 지나면 화면 가장자리(특히 네 모서리)부터 얼음 꽃이 자라 들어옴
-      · 화로·켜진 가로등 옆을 지나면(warmth > 0) 녹음 + 가장자리가 잠깐 주황빛
-      · 4단계 엔딩 조건 = 집에 닿을 때의 level (따로 게이지를 만들지 않음, lastride.md 2장)
+/* 29-lastride-fx.js — '마지막 퇴근길' 화면 위에 그리는 것 (시안, 12/13)
+   ❄️ 성에 화면: makeFrost(parent) → { level(0~1), update(dt), set(v) }
+      · 주행 중 시스템(시간 따라 얼고 불 옆에서 녹음)은 12/13 사용자 결정으로 뺌.
+      · 남겨 둔 쓰임 = 5단계 컷신 넘어가기('주행 끝 → 화면이 성에로 얼어붙으며 첫 컷', lastride.md 2-1장) — set()으로 0 → 1
    🌡️ D 온도계: makeThermo(parent) → { update(tempC) } — 원래 09시 시계 자리(왼쪽 위)에 같은 '탁상 전자시계' 틀
    THREE 없이 2D 캔버스·DOM만. docs/dev/commute/lastride.md 4-4장 */
 (function () {

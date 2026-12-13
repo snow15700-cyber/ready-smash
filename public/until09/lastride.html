@@ -38,8 +38,8 @@
 <div id="now"></div>
 <div id="dock">
 <div class="bar mid2">
-  <b>2단계</b><button data-fx="frost">❄️ 성에</button><button data-fx="train">🚂 열차 차선</button><button data-fx="blizz">🌨️ 눈보라</button><button data-fx="temp">🌡️ 온도계</button>
-  <b>|</b><button id="blizzNow">🌨️ 지금 눈보라</button><button data-frost="0">성에 0</button><button data-frost="0.5">반</button><button data-frost="0.9">가득</button>
+  <b>2단계</b><button data-fx="train">🚂 열차 차선</button><button data-fx="blizz">🌨️ 눈보라</button><button data-fx="temp">🌡️ 온도계</button>
+  <b>|</b><button id="blizzNow">🌨️ 지금 눈보라</button>
   <b>|</b><button id="leftBtn">◀</button><button id="jumpBtn">점프</button><button id="rightBtn">▶</button><b style="font-weight:400;font-size:12px;opacity:.7">← → 차선 · 스페이스 점프</b>
 </div>
 <div class="bar bottom">
@@ -86,7 +86,7 @@ function glowSprite(color, size, opts) {
 /* 시안 페이지 — &curve=0|1|2|3(굽은 길 없음·A·B·C, 기본 B) · 📻 노래는 사용자 컴퓨터 파일을 고르면 이 브라우저에서만 재생(올리지 않음)
    주소 ?scene=office|steam|bridge|train|house|blizzard|lake | home|lake 이어 달리기(장면 이음새)
    &cam=game|ref &clean=1(버튼 숨김, 스크린샷용) &t=초(이어 달리기 그 시간부터, 2초 달린 뒤 멈춤 — 스크린샷용)
-   2단계 새 요소(기본 모두 켬): &frost=0 &train=0 &blizz=0 &temp=0 으로 끔 · &ice=0~1(성에 처음 값, 스크린샷용) · &lane=0~3
+   2단계 새 요소(기본 모두 켬): &train=0 &blizz=0 &temp=0 으로 끔 · &lane=0~3 (❄️ 성에는 12/13 사용자 결정으로 뺌)
    docs/dev/commute/lastride.md 4장 1단계 · 4-4장 2단계 */
 const q = new URLSearchParams(location.search);
 const SCENE = q.get('tour') || q.get('scene') || 'home', CAM = q.get('cam') || 'game';
@@ -103,14 +103,13 @@ const camera = new THREE.PerspectiveCamera(CAM === 'game' ? 70 : 58, 1, 0.1, 600
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 
-const FX = { frost: q.get('frost') !== '0', train: q.get('train') !== '0', blizz: q.get('blizz') !== '0', temp: q.get('temp') !== '0' };
+const FX = { train: q.get('train') !== '0', blizz: q.get('blizz') !== '0', temp: q.get('temp') !== '0' };
 const world = buildLastride(scene, SCENE, { trainLane: FX.train, blizzard: FX.blizz });
 if (HOLD != null) world.time = HOLD - 2;
 const LANES = [-9, -3, 3, 9];
 let myLane = q.get('lane') != null ? +q.get('lane') : 1;
 const me = createCarMesh('pony', 0xa3232b); me.mesh.position.set(LANES[myLane], 0, 0); scene.add(me.mesh);
-// ❄️ 성에 · 🌡️ 온도계 (29-lastride-fx.js)
-const frost = makeFrost(document.body); frost.show(FX.frost); if (q.get('ice') != null) frost.set(+q.get('ice'));
+// 🌡️ 온도계 (29-lastride-fx.js)
 const thermo = makeThermo(document.body); thermo.show(FX.temp);
 world.carLight(me.mesh);
 
@@ -158,10 +157,9 @@ document.getElementById('songFile').onchange = async (e) => {
 radioBtn.onclick = () => { if (!radio) return; radio.setOn(!radio.on); radioBtn.textContent = radio.on ? '📻 라디오 켬' : '🔈 원래 소리'; radioBtn.classList.toggle('sel', radio.on); };
 staticBtns.forEach(b => b.onclick = () => { if (!radio) return; radio.setStatic(+b.dataset.static); markStatic(+b.dataset.static); });
 let paused = false, lastSong = 0;
-// 2단계 켜고 끄기(다시 불러옴) · 바로 눈보라 · 성에 값
+// 2단계 켜고 끄기(다시 불러옴) · 바로 눈보라
 document.querySelectorAll('[data-fx]').forEach(b => { b.classList.toggle('sel', FX[b.dataset.fx]); b.onclick = () => { if (FX[b.dataset.fx]) q.set(b.dataset.fx, '0'); else q.delete(b.dataset.fx); location.search = q; }; });
 document.getElementById('blizzNow').onclick = () => world.forceBlizzard(10);
-document.querySelectorAll('[data-frost]').forEach(b => b.onclick = () => frost.set(+b.dataset.frost));
 // 차선 바꾸기 · 점프 (원래 09시처럼 ← → · 스페이스) — 🚂 열차가 옆을 막고 있으면 못 들어감(점프 중에도)
 let hop = 0, shake = 0, msgT = 0;
 const banner = document.getElementById('banner'), hitEl = document.getElementById('hit');
@@ -210,9 +208,7 @@ function frame(now) {
     // 🌨️ 눈보라 미리 알림
     const bz = world.blizzard();
     if (bz.warn >= 0) say(`🌨️ 눈보라가 와요 — 앞차 미등을 보세요 (${Math.ceil(bz.warn)})`, false, 0.3);
-    // ❄️ 성에 · 🌡️ 온도
-    const warmth = world.warmthAt(me.mesh.position.x);
-    if (FX.frost) frost.update(dt, warmth);
+    // 🌡️ 온도
     const tNow = world.tour ? world.timeline.wrap(world.time) : world.time % 168.6;
     if (FX.temp) thermo.update(lastrideTemp(tNow));
     msgT -= dt; if (msgT <= 0) banner.classList.remove('show');
@@ -221,16 +217,16 @@ function frame(now) {
     if (CAM === 'game') { camera.position.set(x * 0.8, 8, 12); camera.lookAt(x * 0.8, 0, -20); }   // 원래 09시 카메라
     else { camera.position.set(x * 0.4, 15, 21); camera.lookAt(0, 0, -48); }                     // 참고 그림처럼 조금 더 위에서
     document.getElementById('dark').style.opacity = world.loopDark();
-    const info = `❄️ 성에 ${Math.round(frost.level * 100)}%${warmth > 0.05 ? ' 🔥' : ''}${bz.b > 0.05 ? ' · 🌨️ ' + Math.round(bz.b * 100) + '%' : ''}`;
-    if (world.tour) { const m = world.timeline.wrap(world.time); document.getElementById('now').textContent = `${NAMES[world.sceneNow()]} · ${m.toFixed(1)}초 / ${world.timeline.total}초 · ${info}`; }
-    else document.getElementById('now').textContent = info;
+    const info = bz.b > 0.05 ? '🌨️ 눈보라 ' + Math.round(bz.b * 100) + '%' : '';
+    if (world.tour) { const m = world.timeline.wrap(world.time); document.getElementById('now').textContent = `${NAMES[world.sceneNow()]} · ${m.toFixed(1)}초 / ${world.timeline.total}초${info ? ' · ' + info : ''}`; }
+    else document.getElementById('now').textContent = info || NAMES[SCENE] || '';
     if ((curveCheck -= dt || 0.016) <= 0) { curveScene(scene); curveCheck = 0.3; }   // 새로 생긴 차에도 굽힘
     curveTick((world.time - BEAT0) * BPM / 60, SPEED, BPM, CURVE, false);
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__lastride = { world, scene, camera, frost, move, get lane() { return myLane; } };
+window.__lastride = { world, scene, camera, move, get lane() { return myLane; } };
 </script>
 </body>
 </html>
