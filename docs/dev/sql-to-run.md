@@ -6,7 +6,7 @@
 > **86(12/10 사용자 실행 완료)**: 첫 버전 → 수리 SQL(저장소 밖) → **고친 86번 다시 실행**, search_path 확인 SQL 결과 0줄(사용자 확인). 86 내용: 경기 타임아웃·분쟁 = 참여 코인만, 하루 경기 코인 500(사용자 확정), 낚시 쿨다운 5초·행 잠금, PIN 누진·기존 PIN 검증·bcrypt 12, 세션 절대 만료 90일, 닉네임 금칙어, revoke·search_path 정리.
 > **87·88·89·90(12/10 사용자 실행 완료)**: 손님 닉네임(N-01)·경기 결과 줄 고침(N-02)·복구 코드(N-04)·소원 금칙어·크리스마스 끝나는 날(L-12·L-13).
 > **91~94(12/10 사용자 실행 완료)**: 소원 신고·뽑기 천장 고침·기록 정리 함수·관리자 1단계.
-> 다음 새 SQL 번호는 **`110_...sql`**. (파일 이름은 숫자 순서로 실행 — `100`은 `99` 뒤, 점검 스크립트도 숫자 순) 새 파일이 옛 함수를 다시 만들면 `node scripts/sql-superseded.cjs`로 옛 파일 머리 '현행 아님' 표시를 고친다(주석만, 실행 불필요 · 점검이 확인). ⚠️ SQL은 로컬 점검(`node scripts/check.cjs --no-browser`) 통과 + 백업 확인 뒤에만(`docs/public-launch/safety.md`).
+> 다음 새 SQL 번호는 **`111_...sql`**. (파일 이름은 숫자 순서로 실행 — `100`은 `99` 뒤, 점검 스크립트도 숫자 순) 새 파일이 옛 함수를 다시 만들면 `node scripts/sql-superseded.cjs`로 옛 파일 머리 '현행 아님' 표시를 고친다(주석만, 실행 불필요 · 점검이 확인). ⚠️ SQL은 로컬 점검(`node scripts/check.cjs --no-browser`) 통과 + 백업 확인 뒤에만(`docs/public-launch/safety.md`).
 > search_path 확인 SQL(결과 0줄이어야 정상):
 > ```sql
 > select p.proname, p.proconfig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -41,6 +41,7 @@
 
 - **`108_boost_end_early.sql`**(12/13, **아직 실행 안 함**) — 🎉 이번 주 코인 +150% 조기 종료(사용자 요청 12/13): `pingpong__boost_pct`를 늘 0으로(함수 하나만). 107과 순서 상관없음, 아무 때나 실행해도 됨(실행하는 순간 main·test 모두 기본 코인 + 쉬는 시간 +50%). 확인: `select public.pingpong__boost_pct(now());` → `0`.
 - **`109_wish_photo.sql`**(12/13, test, **아직 실행 안 함**) — 🎄📷 소원에 사진 붙이기(`xmas.md`, 사용자 확정 12/13): 표 `pingpong_xmas_wish_photos` 추가 + 함수 `pingpong_xmas_wish_photo_add`·`pingpong_xmas_wish_photo`·`pingpong_admin_wish_photo`·`pingpong_admin_wish_photo_delete` 새로 + `pingpong_xmas_wishes_list`·`pingpong_admin_wishes` 다시(사진 있음 표시 `has_photo`만 더함). 아무 때나 실행해도 됨(옛 화면은 `has_photo`를 모를 뿐). 실행 전엔 test 화면에서 사진이 안 붙음('사진은 붙이지 못했어요' 알림, 소원은 달림). 확인: 맨 아래 줄 `t · t` · `check_l01.sql` 0줄.
+- **`110_fish_dex_bigfish.sql`**(12/13, test, **아직 실행 안 함**) — 📖 도감에 🐋 대어잡이 3종 줄(`fishing/market.md` 8장): `pingpong_fish_dex` 다시 만듦(72 것 + `bigfish` 목록만 더함, 읽기만). 표·코인·업적 안 바뀜. 아무 때나 실행해도 됨(실행 전엔 test 도감의 대어잡이 칸이 늘 그림자, 옛 화면은 `bigfish`를 모를 뿐). 확인: `select public.pingpong_fish_dex('')::jsonb->'bigfish';` → `[]` · `check_l01.sql` 0줄.
 
 > **86번 말미 revoke 규칙**: 86번 SQL 말미에는 14/33번 revoke(옛 정산 함수 5개 + `pingpong_record_rally`)가 매번 포함돼 있다. 이후 어떤 파일을 재실행해도 86번을 다시 실행하면 옛 함수가 닫힌다.
 > **단일 파일 재실행 금지**: 13·18·19·24·27번을 다시 실행하면 옛 정산 함수가 다시 열린다. 그 뒤에는 반드시 14/33번(또는 86번)을 다시 실행한다. `check.cjs`는 옛 파일을 다시 실행한 뒤 `restoreFinal()`로 모든 함수를 최종 버전(처음 전체 실행 직후 찍어 둔 것)으로 되돌리고, 맨 끝에서 최종 버전이 아닌 함수가 0개인지 확인한다(E-05). **86번을 다시 실행하면 88번도 다시**(경기 결과 함수를 86이 덮음).
