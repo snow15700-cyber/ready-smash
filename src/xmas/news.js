@@ -3,6 +3,10 @@
 // - 1단계(12/13) 창 · 2단계(12/13) 실제 게임 사진 10장 + 영상 2개(public/xmas-news/) · 뜨는 때·다시 보기·바로 가기는 3단계. 시험: ?xmasnews=1 → 광장이 보이면 한 번 열림 · __smash.xmasNews.open()
 import { watchIcons } from '../emojiIcons.js';
 import { playUI } from '../audio.js';
+import { SEASON_XMAS } from './flag.js';
+import { plazaApi } from '../ui/plazaAddons.js';
+import { hud } from '../ui/hud.js';
+import { PARKING, PIER } from '../campusLayout.js';
 
 // [아이콘, 제목, 설명, 바로 가기 글(없으면 ''), id(= public/xmas-news/<id>.webp, 영상이면 <id>.mp4도), 영상?]
 // 사진·영상은 실제 게임 화면 (12/13, 영상 = 🎬 촬영 모드 src/dev/film.js)
@@ -118,11 +122,41 @@ function go(p, quiet = false) {
   });
 }
 
-let onGo = () => {}; // 3단계: 바로 가기(트리로 걸어가기 등) — 지금은 닫기만
-export function setNewsGo(fn) { onGo = fn; }
+// 바로 가기 (3단계, 12/13): 카드 id → 할 일. 모듈은 누를 때 불러옴(창을 열 때 무거운 것까지 안 불러오게)
+const walk = (pt, msg) => plazaApi.walkNear?.(pt, () => msg && hud.toast(msg, 3200));
+const GO = {
+  tree: () => import('./wishes.js').then((m) => m.onTreeClick()),
+  advent: () => import('./advent.js').then((m) => m.openGiftPop(m.giftFocus())),
+  gacha: () => import('../ui/dress.js').then(async (m) => { await m.openDress('gacha'); document.getElementById('shop-tab-xmas')?.click(); }),
+  walk: () => walk([29.6, 22.5], '🎄 Merry Christmas 앞이에요! 📸 사진 한 장 어때요?'),
+  photo: () => import('../ui/photoCam.js').then((m) => m.photoDebug.open()),
+  fish: () => walk([11, (PIER.z0 + PIER.z1) / 2], "🎣 선착장 도착! '낚시하기'를 눌러 보세요"),
+  sled: () => walk(PARKING.gate, '🚗 주차 빌딩에 도착! 건물을 누르면 출근길로 출발해요'),
+  dress: () => import('../ui/dress.js').then((m) => m.openDress('closet')),
+};
+const onGo = (id) => { try { GO[id]?.()?.catch?.((e) => console.warn('[xmas-news]', e)); } catch (e) { console.warn('[xmas-news]', e); } };
+
+// 저절로 한 번 (ui/login.js autoUpdates): 연말이 켜진 뒤, 이 브라우저에서 아직 안 본 '원래 하던 사람'만
+const SEEN_KEY = 'smash-xmas-news-seen';
+export function newsDue(fresh) {
+  if (!SEASON_XMAS) return false;
+  try {
+    if (localStorage.getItem(SEEN_KEY)) return false;
+    if (fresh) { localStorage.setItem(SEEN_KEY, '1'); return false; } // 처음 하는 사람은 안 띄움(바뀐 것을 알릴 대상이 아님) — 📢 다시 보기로는 볼 수 있음
+    return true;
+  } catch { return false; }
+}
+const markSeen = () => { try { localStorage.setItem(SEEN_KEY, '1'); } catch { /* 무시 */ } };
+// 📢 업데이트 창 맨 위 '다시 보기' 배너 (ui/login.js renderUpdates)
+export const newsCard = () => (SEASON_XMAS ? `
+  <section class="upd-xmas-news">
+    <div><b>❄️ 겨울 맞이 대단장</b><p>크리스마스로 바뀐 ${NEWS.length}가지를 사진과 영상으로 한눈에!</p></div>
+    <button type="button" data-news="1">다시 보기 →</button>
+  </section>` : '');
 
 export function openNews(startPage = 0) {
   if (!el) build();
+  markSeen();
   page = startPage;
   el.classList.remove('hidden');
   layout();
