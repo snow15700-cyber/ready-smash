@@ -69,6 +69,14 @@ export async function autoLogin() {
   if (r.status === 'no_session') { store.set(TOKEN_KEY, null); sessionLost = true; return 'none'; } // E-09: 열쇠가 있었는데 서버가 모른다 = 로그인이 풀림
   return 'error';
 }
+// 내 숫자(코인·전적)만 다시 불러오기 — 상점·업적 목록은 그대로 (🐋 대어잡이 덮개에서 돌아올 때, supabase/105)
+export async function refreshMe() {
+  if (!account.loggedIn) return false;
+  const r = await call('pingpong_me', { p_token: token() });
+  if (r.status !== 'ok') return false;
+  account.player = { ...account.player, ...r.player };
+  return true;
+}
 // E-09: 자동 로그인 때 '로그인이 풀림'이었는지 한 번만 알려 준다 (로그인 화면이 안내 문구를 띄우고 지움)
 let sessionLost = false;
 export function takeSessionLost() { const v = sessionLost; sessionLost = false; return v; }
@@ -388,10 +396,16 @@ export async function bfClear(voyage, act, cm) {
   if (!account.loggedIn) return { status: 'guest', new: [] };
   return takeAch(await call('pingpong_bf_clear', { p_token: token(), p_voyage: voyage, p_act: act, p_cm: cm }));
 }
-// 🏠 들고 돌아왔어요(act = 마지막으로 잡은 막 1~3) → 📏 크기 명예의 전당에 올라감 (supabase/74). 손님은 기록 없음
+// 🏠 들고 돌아왔어요(act = 마지막으로 잡은 막 1~3) → 📏 크기 명예의 전당 (74) + 💰 귀항 코인 (105). 손님은 기록 없음
+//  결과 { status, player, pay: { kind, act, base, bonus, coins, cut, day_coins, day_cap } }
 export async function bfHome(voyage, act) {
   if (!account.loggedIn) return { status: 'guest' };
-  return call('pingpong_bf_home', { p_token: token(), p_voyage: voyage, p_act: act });
+  return takeAch(await call('pingpong_bf_home', { p_token: token(), p_voyage: voyage, p_act: act }));
+}
+// 💥 줄이 끊겼어요(act = 끊긴 막 1~3) → 출항 참여 코인 (105). 결과는 bfHome과 같은 모양
+export async function bfLost(voyage, act) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeAch(await call('pingpong_bf_lost', { p_token: token(), p_voyage: voyage, p_act: act }));
 }
 // 📏 크기 명예의 전당 (손님도 봄): { rows: [{ rank, cm, act, names, guests, at, me }], me: { rank, cm, act } | null } 또는 null(실패)
 export async function bfFame() {

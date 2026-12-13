@@ -17,6 +17,7 @@ import * as CR from './games/cats/rules.js';
 import { FOOD_FX, FOOD_LABEL, LUCKY_CAN, PLAZA_USE, foodPct } from './games/props/rules.js';
 import * as CM from './games/commute/rules.js';
 import { GOAL_WEEKS, goalRunOk } from './teamGoal.js';
+import { BF_HOME_COINS, BF_LOST_COINS, BF_DAY_CAP, bfSizeBonus } from './games/bigfish/coins.js'; // 105 🐋 대어잡이 판마다 코인
 import { isBadNick } from './nickRules.js'; // 86: 닉네임 금칙어 (서버 pingpong__bad_nick과 같게)
 
 // 49 🚚 광장 음식 효과: at 시각에 남아 있으면 kind의 %
@@ -383,6 +384,19 @@ export function localServer(fn, a) {
   const localSale = (i) => i.grade !== 'default' && i.sale !== false && !db.saleOff.includes(i.id);
   const onSale = (pool, grade) => ITEMS.filter((i) => i.pool === pool && localSale(i) && (!grade || i.grade === grade));
   const localPoolOpen = (pool) => ITEMS.some((i) => i.pool === pool && i.grade === 'common' && localSale(i));
+  // 105 🐋 대어잡이 판마다 코인: 한 배에 한 번 · 하루(한국 날짜) 합 1500까지 (supabase/105 pingpong__bf_pay와 같게)
+  function bfPay(p, v, kind, act, base, bonus) {
+    const day = koreaDay(nowMs()), used = () => (p.bfDay === day ? p.bfDayCoins || 0 : 0);
+    v.pay ||= {};
+    let pay = v.pay[p.id];
+    if (!pay) {
+      const coins = Math.min(base + bonus, Math.max(0, BF_DAY_CAP - used()));
+      pay = v.pay[p.id] = { kind, act, base, bonus, coins };
+      p.bfDayCoins = used() + coins; p.bfDay = day; p.coins = (p.coins || 0) + coins;
+    }
+    return { status: 'ok', player: pj(p), got: Object.entries(p.ach || {}).map(([x, at]) => ({ id: x, at })), new: [],
+      pay: { ...pay, cut: pay.coins < pay.base + pay.bonus, day_coins: used(), day_cap: BF_DAY_CAP } };
+  }
   const h2h = (p, opp) => { const h = db.h2h[p.id + '>' + opp] || [0, 0]; return { wins: h[0], losses: h[1] }; };
   if (fn === 'pingpong_goal_status' || fn === 'pingpong_goal_claim') { // 59 🤝 다 같이 목표
     const out = localGoal(fn, a, a.p_token ? me() : null, db, now, pj);
@@ -597,13 +611,27 @@ export function localServer(fn, a) {
     all.forEach((x, i) => { x.rank = i + 1; x.at = new Date(x.at).toISOString(); });
     const mine = all.find((x) => x.me);
     out = { status: 'ok', rows: all.slice(0, fn === 'pingpong_bf_fame_all' ? 100 : 10), me: mine ? { rank: mine.rank, cm: mine.cm, act: mine.act } : null };
-  } else if (fn === 'pingpong_bf_home') { // 74 🏠 들고 돌아왔어요 (그 막을 잡았고 그 뒤 막은 안 잡음)
-    const p = me(), got = p && db.bfVoy?.[a.p_voyage]?.got[p.id], act = a.p_act;
+  } else if (fn === 'pingpong_bf_home') { // 74·105 🏠 들고 돌아왔어요 (그 막을 잡았고 그 뒤 막은 안 잡음) → 귀항 코인 + 크기 보너스
+    const p = me(), v = db.bfVoy?.[a.p_voyage], got = p && v?.got[p.id], act = a.p_act;
+    const done = got && Object.entries(got).find(([, g]) => g.home);
     if (!p) out = { status: 'no_session' };
     else if (![1, 2, 3].includes(act)) out = { status: 'bad' };
-    else if (got && Object.values(got).some((g) => g.home)) out = { status: 'ok' };
+    else if (v.pay?.[p.id]?.kind === 'lost') out = { status: 'lost' };
+    else if (done) out = bfPay(p, v, 'home', +done[0], BF_HOME_COINS[done[0] - 1], bfSizeBonus(done[0] - 1, done[1].cm));
     else if (!got?.[act] || Object.keys(got).some((k) => +k > act)) out = { status: 'no_catch' };
-    else { got[act].home = now; out = { status: 'ok' }; }
+    else { got[act].home = now; out = bfPay(p, v, 'home', act, BF_HOME_COINS[act - 1], bfSizeBonus(act - 1, got[act].cm)); }
+  } else if (fn === 'pingpong_bf_lost') { // 105 💥 줄이 끊김 → 출항 참여 50 (앞 막은 다 잡았고 그 막부터는 안 잡음)
+    const p = me(), v = db.bfVoy?.[a.p_voyage], act = a.p_act, got = (v && p && v.got[p.id]) || {}, GAP = [0, 20, 35];
+    if (!p) out = { status: 'no_session' };
+    else if (![1, 2, 3].includes(act)) out = { status: 'bad' };
+    else if (!v || !v.crew.includes(p.id)) out = { status: 'no_voyage' };
+    else if (v.pay?.[p.id]) out = bfPay(p, v, 'lost', act, BF_LOST_COINS, 0);
+    else if (v.crew.length < 2) out = { status: 'alone' };
+    else if (now > v.at + 40 * 60e3) out = { status: 'too_old' };
+    else if (Object.values(got).some((g) => g.home)) out = { status: 'home' };
+    else if (Object.keys(got).filter((k) => +k < act).length !== act - 1 || Object.keys(got).some((k) => +k >= act)) out = { status: 'order' };
+    else if (now < v.at + 25000 || (act > 1 && now < got[act - 1].at + GAP[act - 1] * 1000)) out = { status: 'too_fast' };
+    else out = bfPay(p, v, 'lost', act, BF_LOST_COINS, 0);
   } else if (fn === 'pingpong_match_join') {
     const p = me();
     db.matches ||= {};
