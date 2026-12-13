@@ -374,6 +374,11 @@ export async function aiAch(s) {
   if (!account.loggedIn) return { status: 'guest', new: [] };
   return takeAch(await call('pingpong_ai_ach', { p_token: token(), p_s: s }));
 }
+// ❄️ 눈싸움 업적 (supabase/104, snowball.md 2-2): 몇 초 모은 수 { hit, got, down, c3 }. 서버가 1.5초에 1번·하루 100번으로 자르고 지급
+export async function xmasSnowAch(s) {
+  if (!account.loggedIn) return { status: 'guest', new: [] };
+  return takeAch(await call('pingpong_xmas_snow', { p_token: token(), p_hit: s.hit | 0, p_got: s.got | 0, p_down: s.down | 0, p_combo3: !!s.c3 }));
+}
 // 🐋 대어잡이 (supabase/73): 배 타기 — 출항할 때 탄 사람마다. 손님은 손님 표(guestKey)로 (사람 수에만 들어감)
 export async function bfJoin(voyage, guestKey) {
   return call('pingpong_bf_join', { p_token: account.loggedIn ? token() : null, p_voyage: voyage, p_guest: account.loggedIn ? null : guestKey });

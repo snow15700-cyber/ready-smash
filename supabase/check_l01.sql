@@ -32,7 +32,7 @@ with expected(name) as (
     'pingpong_recover', 'pingpong_recover_code', 'pingpong_recover_info', 'pingpong_report', 'pingpong_rm_skill', 
     'pingpong_set_title', 'pingpong_shop', 'pingpong_signup', 'pingpong_xmas_gift_open', 
     'pingpong_xmas_gift_status', 'pingpong_xmas_wish_like', 'pingpong_xmas_wish_report', 
-    'pingpong_xmas_wish_save', 'pingpong_xmas_wishes_list'
+    'pingpong_xmas_snow', 'pingpong_xmas_wish_save', 'pingpong_xmas_wishes_list'
   ])
 ),
 fns as (

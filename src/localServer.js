@@ -389,6 +389,23 @@ export function localServer(fn, a) {
     save();
     return out;
   }
+  // 104 ❄️ 눈싸움 업적: 지난번 부른 뒤 1.5초마다 1번(+1, 최대 40) · 하루(한국 날짜) 맞힘·맞음 각 100번 · 쓰러뜨림 ≤ 맞힘 · 3연속은 누적 3번 넘어야
+  if (fn === 'pingpong_xmas_snow') {
+    const p = me();
+    if (!p) return { status: 'no_session' };
+    if (xmasEnded(db, now)) return { status: 'ended' };
+    const n = (p.achN ||= {}), day = koreaDay(now), t = now / 1000;
+    if (n.snow_day !== day) { n.snow_day = day; n.snow_dh = 0; n.snow_dg = 0; }
+    const cap = Math.min(40, Math.max(0, Math.floor((t - (n.snow_t || 0)) / 1.5) + 1));
+    const cl = (v) => Math.max(0, Math.floor(+v || 0));
+    const h = Math.min(cl(a.p_hit), cap, 100 - n.snow_dh), g = Math.min(cl(a.p_got), cap * 2, 100 - n.snow_dg), d = Math.min(cl(a.p_down), h);
+    if (h || g) {
+      n.snow_t = t; n.snow_dh += h; n.snow_dg += g;
+      n.snow_hit = (n.snow_hit || 0) + h; n.snow_got = (n.snow_got || 0) + g; n.snow_down = (n.snow_down || 0) + d;
+      if (a.p_combo3 === true && h >= 1 && n.snow_hit >= 3) n.snow_c3 = 1;
+    }
+    fn = 'pingpong_achievements'; a = { p_token: a.p_token }; // 아래 업적 확인 표(xm_)에서 지급
+  }
   // 13의 경기 업적 함수 → 11·12의 규칙 (입장해서 결과를 낸 경기에 한 번씩만)
   if (fn === 'pingpong_ai_ach') { fn = 'pingpong_ach_match'; a = { p_token: a.p_token, p_mode: 'ai', p_won: false, p_s: a.p_s }; }
   if (fn === 'pingpong_match_ach' || fn === 'pingpong_match_people') {
@@ -1155,6 +1172,8 @@ export function localServer(fn, a) {
           duck10: N('duck_wins') >= 10, bread100: N('bread_perf') >= 100, day20: N('day_n') >= 20,
           gacha100: N('gacha') >= 100, days5: N('days_run') >= 5, days20: N('days') >= 20,
           duo5: Object.values(p.achN.duo || {}).some((v) => v >= 5),
+          xm_snowhit10: N('snow_hit') >= 10, xm_snowhit100: N('snow_hit') >= 100, xm_snowgot20: N('snow_got') >= 20, // 104 ❄️
+          xm_snowdown5: N('snow_down') >= 5, xm_snow3: N('snow_c3') >= 1,
           early: N('dt_n') >= 50 && N('dt_sum') / N('dt_n') < -50, late: N('dt_n') >= 50 && N('dt_sum') / N('dt_n') > 50,
         };
         grant(Object.keys(ok).filter((id) => ok[id]));

@@ -21,6 +21,8 @@ import { registerAddon, plazaApi } from '../ui/plazaAddons.js';
 import { world } from '../ui/state.js';
 import { volume } from '../volume.js';
 import { photoDebug } from '../ui/photoCam.js'; // 📸 사진 망원 줌 중엔 눈싸움 줌을 건드리지 않음
+import { account, xmasSnowAch } from '../account.js';
+import { gotAch } from '../ui/titles.js';
 
 const COOLDOWN_MS = 1500;
 const MAX_RANGE = 16; // 최대 투척 거리(m) — 안 모았을 때
@@ -47,6 +49,27 @@ const lerpR = (a, p) => a[0] + (a[1] - a[0]) * p;
 // 스프링 (출렁이지 않고 딱 멈춤 — 정확한 식이라 느린 PC도 같음, FPS gun.js springStep). kick = 최대로 벌어질 양
 function springStep(sp, w, dt) { const e = Math.exp(-w * dt), x = sp.x, v = sp.v, c = v + w * x; sp.x = (x + c * dt) * e; sp.v = (v - c * w * dt) * e; }
 const kick = (sp, amt, w) => { sp.v += amt * w * Math.E; };
+// 🏅 업적 (snowball.md 2-2, SQL 104): 맞힘·맞음은 각자 화면 판정 그대로 → 모았다가 ACH_SEND_MS마다 한 번 묶어 보냄 (서버가 상한)
+const ACH_SEND_MS = 6000;
+const C3_S = 10; // '스트라이크아웃' = 빗나감 없이 이 시간(초) 안에 연달아 3번 맞히기 (사용자 확정 12/13)
+const achQ = { hit: 0, got: 0, down: 0, c3: false, t: 0, busy: false };
+let hitTimes = []; // 빗나가면 비움
+function achNote(kind, now, p = 0) {
+  if (!account.loggedIn) return;
+  if (kind === 'miss') { hitTimes = []; return; }
+  if (kind === 'got') { achQ.got++; return; }
+  achQ.hit++;
+  if (p >= DOWN_P) achQ.down++;
+  hitTimes.push(now);
+  if (hitTimes.length > 3) hitTimes.shift();
+  if (hitTimes.length === 3 && hitTimes[2] - hitTimes[0] <= C3_S) achQ.c3 = true;
+}
+function achFlush(nowMs) {
+  if (achQ.busy || nowMs - achQ.t < ACH_SEND_MS || !(achQ.hit || achQ.got || achQ.c3)) return;
+  const s = { hit: achQ.hit, got: achQ.got, down: achQ.down, c3: achQ.c3 };
+  Object.assign(achQ, { hit: 0, got: 0, down: 0, c3: false, t: nowMs, busy: true });
+  xmasSnowAch(s).then(gotAch).catch(() => {}).finally(() => { achQ.busy = false; });
+}
 const MAX_BALLS = 24;
 const MAX_PUFFS = 120;
 
@@ -642,10 +665,11 @@ function frame() {
             spawnPuff(gp.x, gp.y + 0.95, gp.z, 14 + Math.round(26 * b.p));
             if (b.p >= RING_P) spawnRing(gp.x, gp.y + 0.9, gp.z, b.p, now);
             if (b.sender === plazaApi.myId()) hitMark(gp, b.p, now); // 던진 나에게 손맛
-            if (f.me) hurtFlash(b.p); // 내가 맞음
+            if (f.me) { hurtFlash(b.p); achNote('got', now); } // 내가 맞음
           }
         }
       }
+      if (b.sender === plazaApi.myId()) achNote(hitSomeone ? 'hit' : 'miss', now, b.p); // 업적: 한 번 던져 여러 명 맞혀도 1번
       if (!hitSomeone) spawnPuff(b.to.x, b.to.y + 0.08, b.to.z, 10 + Math.round(24 * b.p));
       if (!hitSomeone && b.sender === plazaApi.myId()) combo.n = 0; // 빗나가면 연속 끊김
       playSnowSfx(hitSomeone ? 'hit' : 'land', b.p);
@@ -655,6 +679,7 @@ function frame() {
     b.mesh.position.y += 4 * b.arc * k * (1 - k);
   }
 
+  achFlush(performance.now());
   // 2) 눈가루 파티클 갱신
   if (puffPts) {
     let alive = 0;
@@ -727,4 +752,5 @@ export const xmasSnowDebug = SEASON_XMAS ? {
   get activeBalls() { return balls.length; },
   get flinching() { return [...react.keys()]; },
   get combo() { return combo.n; },
+  achQ, achNote, achFlush,
 } : null;

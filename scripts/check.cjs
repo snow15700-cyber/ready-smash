@@ -429,6 +429,21 @@ async function sqlCheck() {
       must(lk.status === 'locked' && lk.wait === 300 && json(`public.pingpong_recover('점검복구', '${ok.code}', '9999')`).status === 'locked', '89: 코드 5번 틀려도 잠기지 않아요: ' + JSON.stringify(lk));
       must(json(`public.pingpong_login('점검복구', '5678')`).status === 'locked', '89: 코드로 잠근 계정이 로그인돼요 (잠금은 같은 칸)');
     }
+    // 104 ❄️ 눈싸움 업적: 처음엔 40번까지 · 바로 또 부르면 1번만 · 쓰러뜨림 ≤ 맞힘 · 하루 100번 · 손님 X
+    {
+      const S = json(`public.pingpong_signup('점검눈싸움', '1234')`), ts = `'${S.token}'`;
+      const snow = (h, g, d, c) => json(`public.pingpong_xmas_snow(${ts}, ${h}, ${g}, ${d}, ${c})`);
+      must(json(`public.pingpong_xmas_snow(null, 5, 0, 0, false)`).status === 'no_session', '104: 손님이 눈싸움 업적을 셌어요');
+      const r1 = snow(999, 999, 999, true), ids = (r) => (r.new || []).map((x) => x.id);
+      must(r1.status === 'ok' && ['xm_snowhit10', 'xm_snowgot20', 'xm_snowdown5', 'xm_snow3'].every((id) => ids(r1).includes(id)) && !ids(r1).includes('xm_snowhit100'), '104: 첫 묶음(최대 40) 업적이 이상해요: ' + JSON.stringify(ids(r1)));
+      snow(50, 0, 0, false); // 바로 또 → 1번만
+      const n = JSON.parse(q(`reset role; select ach_n::text from public.pingpong_players where nick = '점검눈싸움';`));
+      must(n.snow_hit === 41 && n.snow_got === 80 && n.snow_down === 40 && n.snow_dh === 41, '104: 1.5초 상한이 안 맞아요: ' + JSON.stringify(n));
+      q(`reset role; update public.pingpong_players set ach_n = ach_n || '{"snow_t": 0}'::jsonb where nick = '점검눈싸움';`);
+      snow(999, 0, 0, false);
+      const n2 = JSON.parse(q(`reset role; select ach_n::text from public.pingpong_players where nick = '점검눈싸움';`));
+      must(n2.snow_dh === 81 && n2.snow_hit === 81, '104: 두 번째 묶음 상한(40)이 안 맞아요: ' + JSON.stringify(n2));
+    }
     // 90 🎄 소원 금칙어 + 크리스마스 끝나는 날 (L-12·L-13): 욕설 소원 저장 막음·목록에서 뺌, 보통 문장은 통과 / xmas_end 다음 날부터 소원·공감·선물 상자 ended
     {
       const W = json(`public.pingpong_signup('점검소원', '1234')`), tw = `'${W.token}'`;
