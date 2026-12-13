@@ -298,7 +298,14 @@ const keys = initKeys({
   pz, view, myId, myFig, sendInfo, bubbleClip, bubbleLeave,
   canMove: () => pz.shown && curScreen === 'lobby' && view.canInput() && !addonBusy(),
   start: () => { if (bubbleSeated()) setSeated(false); unseat(); pz.route = []; pz.pending = null; closePhrases(); },
+  speed: () => walkMul(),
 });
+// 걷는 빠르기 배수 (콘텐츠가 정함 — ❄️ 눈덩이 모으는 동안 느리게, snowball.md 2-1). 0.2 단위로 끊어서 바뀔 때만 보냄(1 → 0.8 → 0.6 → 0.4)
+function walkMul() {
+  let m = 1;
+  for (const a of addons()) { const v = a.walkMul?.(); if (v != null) m = Math.min(m, v); }
+  return Math.max(0.4, Math.min(1, Math.round(m * 5) / 5));
+}
 // pt로 걸어간다 (막히면 모서리를 돌아서). then: 도착하면 할 일 · keepSeat: 탁구대 자리로 가는 길 (자리에서 안 내려옴)
 function walkTo(pt, { then = null, keepSeat = false } = {}) {
   if (bubbleSeated()) setSeated(false); // 관중석에 앉아 있었으면 일어나서 걷기
@@ -323,7 +330,8 @@ function walkTo(pt, { then = null, keepSeat = false } = {}) {
   closePhrases();
 }
 function stepWalk(from, to, nowMs) {
-  pz.myW = { from: [from[0], from[1]], to: [to[0], to[1]], t: nowMs };
+  const v = walkMul();
+  pz.myW = { from: [from[0], from[1]], to: [to[0], to[1]], t: nowMs, ...(v < 1 ? { v } : {}) };
   view.put(myFig());
   sendInfo();
 }
@@ -765,7 +773,12 @@ export function plazaFrame(now) {
   // 걷는 중: 한 구간이 끝나면 다음 구간, 다 왔으면 도착해서 할 일 (가게 열기·혼자 하기)
   const nowMs = Date.now();
   keys.frame(nowMs);
-  const p = posAt(pz.myW, nowMs);
+  let p = posAt(pz.myW, nowMs);
+  // 클릭으로 걷던 중에 빠르기가 바뀌면(❄️ 눈덩이 모으기) 지금 자리에서 같은 곳으로 새 구간 (WASD는 keys.frame이 알아서)
+  if (!keys.moving && Math.hypot(p[0] - pz.myW.to[0], p[1] - pz.myW.to[1]) > 0.05) {
+    const v = walkMul();
+    if ((pz.myW.v || 1) !== v) { stepWalk(p, pz.myW.to, nowMs); p = posAt(pz.myW, nowMs); }
+  }
   if (Math.hypot(p[0] - pz.myW.to[0], p[1] - pz.myW.to[1]) < 0.02) {
     if (pz.route.length) stepWalk(p, pz.route.shift(), nowMs);
     else if (pz.pending) { const f = pz.pending; pz.pending = null; f(); }
