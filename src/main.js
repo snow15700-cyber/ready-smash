@@ -58,6 +58,7 @@ import { xmasWishDebug } from './xmas/wishes.js'; // 🎄 연말 중앙 트리 �
 import { xmasSnowDebug } from './xmas/snowball.js'; // ❄️ 연말 광장 눈싸움 (docs/dev/xmas.md 3단계)
 import { xmasAdventDebug } from './xmas/advent.js'; // 🎁 트리 아래 매일 선물 상자(출석) (docs/dev/xmas.md 6단계)
 import { xmasTeaserDebug } from './xmas/teaser.js'; // 🎁 연말 예고: 분수 위 포장 상자 + D-day (docs/dev/xmas.md 7장)
+import { xmasNewsDebug } from './xmas/news.js'; // ❄️ 겨울 맞이 대단장 안내 창 (docs/dev/xmas.md 9장)
 import { photoAfterRender, photoDebug } from './ui/photoCam.js'; // 📸 사진 찍기 (docs/dev/xmas.md 7단계, 영구)
 import { albumDebug } from './ui/photoAlbum.js'; // 📁 앨범
 import { photoPhoneDebug } from './ui/photoPhone.js'; // 📱 찍는 동안 폰 들기 (7-4)
@@ -283,7 +284,7 @@ const perf = PERF_ON ? createPerfPanel(world) : null;
 requestAnimationFrame(loop);
 // 86: 디버그 훅은 ?debug 파라미터가 있거나 개발 모드일 때만 노출한다 (출시 빌드에서는 숨김).
 // check.cjs 브라우저 테스트는 ?debug=1로 페이지를 연다.
-if (new URLSearchParams(location.search).has('debug') || import.meta.env.DEV) window.__smash = { crash: crashDebug, offline: offlineDebug, notice: noticeDebug, entry: entryDebug, rm: rmDebug, qm: qmDebug, goal: goalDebug, plaza: plazaDebug, fish: fishDebug, cats: catsDebug, props: propsDebug, town: townDebug, sights: sightsDebug, commute: commuteDebug, bfBoat: bfBoatDebug, bfCrew: bfCrewDebug, xmasWish: xmasWishDebug, xmasSnow: xmasSnowDebug, xmasCarol: xmasCarolDebug, xmasAdvent: xmasAdventDebug, xmasTeaser: xmasTeaserDebug, photo: photoDebug, album: albumDebug, fourcut: fourCutDebug, photoPhone: photoPhoneDebug, full: fullscreenDebug, install: installDebug, PV, INTRO, world, testBan, shop: { testCoins, gacha, buyItem, equipItem, myEquip }, get intro() { return intro; }, get game() { return game; }, get match() { return match; }, get room() { return room; }, get crowd() { return crowd; } };
+if (new URLSearchParams(location.search).has('debug') || import.meta.env.DEV) window.__smash = { crash: crashDebug, offline: offlineDebug, notice: noticeDebug, entry: entryDebug, rm: rmDebug, qm: qmDebug, goal: goalDebug, plaza: plazaDebug, fish: fishDebug, cats: catsDebug, props: propsDebug, town: townDebug, sights: sightsDebug, commute: commuteDebug, bfBoat: bfBoatDebug, bfCrew: bfCrewDebug, xmasWish: xmasWishDebug, xmasSnow: xmasSnowDebug, xmasCarol: xmasCarolDebug, xmasAdvent: xmasAdventDebug, xmasTeaser: xmasTeaserDebug, xmasNews: xmasNewsDebug, photo: photoDebug, album: albumDebug, fourcut: fourCutDebug, photoPhone: photoPhoneDebug, full: fullscreenDebug, install: installDebug, PV, INTRO, world, testBan, shop: { testCoins, gacha, buyItem, equipItem, myEquip }, get intro() { return intro; }, get game() { return game; }, get match() { return match; }, get room() { return room; }, get crowd() { return crowd; } };
 // 창·버튼의 이모지 → 단색 선 아이콘 (design.md 1장). 말하기 문구(.pz-chat)는 data-emoji로 그대로
 // 2단계: 알림 글(토스트)·업적 알림·경기 화면·VS 소개도 (응원 버튼·팀 색 하트는 data-emoji로 그대로)
 for (const id of ['lobby', 'login', 'pin-change', 'rank', 'dress', 'updates', 'howto', 'rec-nudge', 'toast', 'ach-pop', 'hud', 'vs-intro']) watchIcons(document.getElementById(id));
