@@ -221,6 +221,7 @@ function streetLamp(side, lit, opts = {}) {
         const p = pool(C.warm, 11, 11, 0.32, g, hx, 0);
         g.userData.lit = [gl, cone, p];
         g.userData.flicker = !!opts.flicker;
+        g.userData.heatSrc = gl; g.userData.heat = 0.6;   // ❄️ 성에(2단계 A): 켜진 가로등 옆을 지나면 조금 녹음
     }
     g.userData.head = head;
     return g;
@@ -307,6 +308,7 @@ function brazier(parent, x, z, r) {
     const f2 = glow(0xffc070, 1.2, 1, true); f2.position.y = 1.3; g.add(f2);
     pool(0xff8a3a, 10, 10, 0.45, g, 0, 0);
     g.userData.fire = [f1, f2]; g.userData.seed = r() * 10;
+    g.userData.heatSrc = f1; g.userData.heat = 1;   // ❄️ 성에(2단계 A): 화로 옆을 지나면 많이 녹음
     parent.add(g); return g;
 }
 function flickerFires(fires, t) {
@@ -579,7 +581,8 @@ function buildTrain(root, ctx) {
     const sc = ctx.sc, r = seeded(404), smokes = [];
     // 왼쪽 가드레일
     // 선로(왼쪽): 침목 그림 + 레일 2줄 (40m 조각, 가드레일도)
-    const TX = -(HALF + 9);
+    // 🚂 2단계 B(ctx.opts.trainLane): 선로가 도로 맨 왼쪽 차선 안으로 → 열차가 그 차선을 길게 차지(점프로 못 넘음)
+    const TX = ctx.opts.trainLane ? -9 : -(HALF + 9);
     const sleepers = canvasTex(64, 256, (g, w, h) => {
         g.fillStyle = '#8a98ae'; g.fillRect(0, 0, w, h);
         for (let y = 0; y < h; y += 32) { g.fillStyle = '#3a2e28'; g.fillRect(4, y, w - 8, 12); g.fillStyle = 'rgba(220,230,245,0.5)'; g.fillRect(4, y, w - 8, 3); }
@@ -589,6 +592,7 @@ function buildTrain(root, ctx) {
     ctx.strip((g) => {
         railing(g, -(HALF + 1.5), 'guard', 1.1);
         const bed = mesh(new THREE.PlaneGeometry(4.6, SEG), bedMat, TX, 0.08, 0, g); bed.rotation.x = -Math.PI / 2;
+        if (ctx.opts.trainLane) for (let k = 0; k < SEG / 4; k++) box(0.35, 0.5, 0.35, (k % 2) ? MAT.snow : basic(0xc0392b), TX + 3, 0.25, -SEG / 2 + 2 + k * 4, g);   // 선로와 도로 사이 빨강·하양 말뚝
         [-1, 1].forEach(sd => box(0.18, 0.25, SEG, railMat, TX + sd * 1.45, 0.25, 0, g));
     });
     // 열차: 기관차 + 객차 20칸 (창마다 따뜻한 불빛)
@@ -665,6 +669,8 @@ function buildTrain(root, ctx) {
             if (info.tLeft < 6) z = z + (-700 - z) * ease(1 - info.tLeft / 6);
             train.position.z = z;
         },
+        // 🚂 2단계 B: 열차가 차지한 차선(x)과 앞뒤 끝(z, 크기 1.3배 반영) — 없으면 null
+        trainBlock: () => train.visible ? { x: TX, z0: train.position.z - 11.5, z1: train.position.z + 430 } : null,
     };
 }
 
@@ -841,6 +847,9 @@ const LASTRIDE_TOURS = {
     home: [['office', 20], ['steam', 16], ['office', 12], ['bridge', 20], ['steam', 12], ['train', 22], ['bridge', 12], ['train', 20], ['house', 34.6]],
     lake: [['office', 20], ['steam', 16], ['office', 12], ['bridge', 20], ['steam', 12], ['train', 22], ['bridge', 12], ['train', 20], ['lake', 34.6]],
 };
+/* 🌨️ 2단계 C 눈보라 = 장면이 아니라 갑자기 오는 일(초, 길이) — 미리 알림 BLIZZ_WARN초 전. 곡이 정해지면(3단계) 다시 맞춤 */
+const LASTRIDE_BLIZZARDS = { home: [[58, 9], [120, 11]], lake: [[58, 9], [120, 11]] };
+const BLIZZ_WARN = 4, BLIZZ_FOG = [0x2c3549, 2, 58];
 function makeTimeline(list) {
     const total = list.reduce((a, [, d]) => a + d, 0);
     const wrap = (t) => ((t % total) + total) % total;
@@ -861,7 +870,7 @@ function makeTimeline(list) {
    buildLastride(scene, 'office' 같은 장면 하나 | 'home' · 'lake' 이어 달리기)
    이음새 = 네온 출근길 3-8장 방식: 물체마다 '내 차가 그 자리에 닿는 때'의 장면일 때만 보임
    → 다음 장면 입구가 멀리서 다가오고 지나온 뒤쪽은 앞 장면이 남음. 안개·하늘·빛·눈은 천천히 바뀜. */
-function buildLastride(scene, which) {
+function buildLastride(scene, which, opts = {}) {
     const list = LASTRIDE_TOURS[which] || [[which, 1e6]];
     const tour = !!LASTRIDE_TOURS[which];
     const tl = makeTimeline(list);
@@ -887,7 +896,7 @@ function buildLastride(scene, which) {
     kinds.forEach(kind => {
         const sroot = new THREE.Group(); root.add(sroot);
         const far = new THREE.Group(); sroot.add(far);
-        const ctx = { root: sroot, sc: scroller(sroot), far, roadMat, groundKind: 'full' };
+        const ctx = { root: sroot, sc: scroller(sroot), far, roadMat, groundKind: 'full', opts };
         ctx.strip = (make) => { for (let i = 0; i < SPAN / SEG; i++) { const g = new THREE.Group(); make(g, i); ctx.sc.add(g, Z_NEAR + 30 - SEG / 2 - i * SEG); } };
         const s = BUILDERS[kind](sroot, ctx);
         // 도로 + 눈밭 (40m 조각)
@@ -904,7 +913,10 @@ function buildLastride(scene, which) {
         // 멀리 있는 것은 굽은 길(19)에서 뺌 → 길이 휘어도 지평선 그 자리에 가만히 (12/13 사용자: 정면에 있다가 갑자기 치우침)
         far.traverse(o => { if (o.isSprite) o.userData.cpuCurve = true; else if (o.material) o.material.userData.curved = true; });
         far.traverse(o => { if (o.material && !fadeMats.includes(o.material)) { fadeMats.push(o.material); if (o.material.userData.base == null) o.material.userData.base = o.material.opacity; o.material.transparent = true; } });
-        built[kind] = { s, ctx, sky, fadeMats, w: null };
+        // ❄️ 온기 내는 것(화로·켜진 가로등) 목록
+        const heat = [];
+        ctx.sc.list.forEach(top => top.traverse(o => { if (o.userData.heatSrc) heat.push({ top, src: o.userData.heatSrc, k: o.userData.heat }); }));
+        built[kind] = { s, ctx, sky, fadeMats, w: null, heat };
     });
 
     // 빛 · 안개 (장면 쪽으로 천천히)
@@ -915,6 +927,19 @@ function buildLastride(scene, which) {
     const moon = new THREE.DirectionalLight(first.moon[0], first.moon[1] * 2); moon.position.set(-40, 80, -60); root.add(moon);
     const fill = new THREE.DirectionalLight(0x8090c0, 0.35); fill.position.set(10, 20, 40); root.add(fill);   // 뒤에서 차·건물 앞면을 살짝
     const env = { n: first.snow.n, fall: first.snow.fall, wind: first.snow.wind, streak: first.snow.streak ? 1 : 0 };
+    const fogBase = { color: new THREE.Color(first.fog[0]), near: first.fog[1], far: first.fog[2] };   // 장면 안개(눈보라 덮기 전)
+    // 🌨️ 눈보라(2단계 C): 이어 달리기는 정해진 때 · 버튼으로 바로(forceBlizzard) · opts.blizzard === false 면 끔
+    const blizzList = opts.blizzard === false ? [] : (LASTRIDE_BLIZZARDS[which] || []).slice();
+    let blizzB = 0;   // 0 = 없음 · 1 = 한가운데
+    function blizzState(tt) {
+        const m = tour ? tl.wrap(tt) : tt;
+        let target = 0, warn = -1;
+        blizzList.forEach(([st, d]) => {
+            if (m >= st && m < st + d) target = 1;
+            else if (m < st && st - m <= BLIZZ_WARN) warn = st - m;
+        });
+        return { target, warn };
+    }
     const tmpC = new THREE.Color();
 
     // 눈: 점(보통) + 선(눈보라 = 빠르게 날아와 줄처럼, 눈보라 장면 쪽으로 갈수록 진하게)
@@ -944,11 +969,39 @@ function buildLastride(scene, which) {
     }
     let t = 0, lastSpeed = 100, snap = true;   // snap = 처음 한 번은 바로 그 장면 모습으로
     // 다른 차: 뒤에서 보이는 미등(어둠·눈보라 속에서도 보이게)
+    // 눈보라(2단계 C) 때만 켜지는 '안개를 뚫는 미등' — 모든 차가 같은 재질을 써서 한 번에 밝기 조절
+    const blizzTail = new THREE.SpriteMaterial({ map: TEX.soft, color: 0xff2a1a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    const blizzBeam = additive(0xffd890, 0, TEX.beam, { fog: false });
     function trafficLight(carMesh) {
         const strong = !!built[tl.at(t + 2)].s.tailLights;
         [-0.75, 0.75].forEach(x => { const g = glow(0xff2a1a, strong ? 2.2 : 1.4, 0.95, !strong); g.position.set(x, 0.85, 2.15); carMesh.add(g); });
         pool(0xff2a1a, 4, 5, 0.25, carMesh, 0, 3.6, 0.07);
         if (strong) { const hb = mesh(new THREE.PlaneGeometry(7, 22), additive(0xffd890, 0.3, TEX.beam, { fog: false }), 0, 0.08, -13, carMesh); hb.rotation.x = -Math.PI / 2; }
+        else {
+            [-0.75, 0.75].forEach(x => { const g = new THREE.Sprite(blizzTail); g.scale.set(2.3, 2.3, 1); g.position.set(x, 0.85, 2.15); carMesh.add(g); });
+            const hb = mesh(new THREE.PlaneGeometry(7, 22), blizzBeam, 0, 0.08, -13, carMesh); hb.rotation.x = -Math.PI / 2;
+        }
+    }
+    // 반대편에서 오는 차 불빛(눈보라 때만, 왼쪽 가드레일 너머)
+    const oncoming = [];
+    const onMat = new THREE.SpriteMaterial({ map: TEX.soft, color: 0xfff2d0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    for (let i = 0; i < 4; i++) {
+        const g = new THREE.Group();
+        [-0.8, 0.8].forEach(x => { const h = new THREE.Sprite(onMat); h.scale.set(2.6, 2.6, 1); h.position.set(x, 0.9, 0); g.add(h); });
+        g.position.set(-(HALF + 6 + (i % 2) * 4), 0, -60 - i * 120); g.visible = false; root.add(g); oncoming.push(g);
+    }
+    // ❄️ 내 차 옆 온기(2단계 A): 화로·켜진 가로등이 차 옆(앞뒤 ±14m) 가까이 지나갈수록 큼 (0 ~ 1쯤)
+    const wp = new THREE.Vector3();
+    function warmthAt(x) {
+        let w = 0;
+        kinds.forEach(kind => built[kind].heat.forEach(h => {
+            const z = h.top.position.z;
+            if (z < -14 || z > 14 || !h.top.visible || !h.src.visible) return;
+            h.src.getWorldPosition(wp);
+            const dx = Math.abs(wp.x - x);
+            if (dx < 16) w += h.k * (1 - dx / 16) * (1 - Math.abs(z) / 14);   // 가까운 차선일수록 많이
+        }));
+        return Math.min(1.5, w);
     }
 
     function update(dt, speed) {
@@ -970,12 +1023,26 @@ function buildLastride(scene, which) {
         });
         // 안개·빛·눈: 조금 앞(1.2초)의 장면 쪽으로
         const e = built[tl.at(t + 1.2)].s;
-        scene.fog.color.lerp(tmpC.set(e.fog[0]), k); scene.background.copy(scene.fog.color);
-        scene.fog.near += (e.fog[1] - scene.fog.near) * k; scene.fog.far += (e.fog[2] - scene.fog.far) * k;
+        fogBase.color.lerp(tmpC.set(e.fog[0]), k);
+        fogBase.near += (e.fog[1] - fogBase.near) * k; fogBase.far += (e.fog[2] - fogBase.far) * k;
+        // 🌨️ 눈보라: 1.5초에 걸쳐 덮치고 2.5초에 걸쳐 걷힘 → 안개를 장면 안개 위에 섞음
+        const bz = blizzState(t);
+        blizzB += (bz.target - blizzB) * Math.min(1, dt * (bz.target ? 1 / 1.5 : 1 / 2.5) * 3);
+        if (blizzB < 0.002) blizzB = 0;
+        const bb = blizzB * blizzB * (3 - 2 * blizzB);
+        scene.fog.color.copy(fogBase.color).lerp(tmpC.set(BLIZZ_FOG[0]), bb); scene.background.copy(scene.fog.color);
+        scene.fog.near = fogBase.near + (BLIZZ_FOG[1] - fogBase.near) * bb;
+        scene.fog.far = fogBase.far + (BLIZZ_FOG[2] - fogBase.far) * Math.min(1, bb * 1.4);
+        blizzTail.opacity = 0.95 * bb; blizzBeam.opacity = 0.3 * bb;
+        onMat.opacity = 0.9 * bb;
+        oncoming.forEach(g => { g.visible = bb > 0.01; g.position.z += dz * 2.2; if (g.position.z > 30) g.position.z -= 480; });
+        kinds.forEach(kind => { const b = built[kind]; b.sky.material.opacity = b.w * (1 - bb); b.fadeMats.forEach(m => { m.opacity = m.userData.base * b.w * (1 - bb); }); });
         hemi.color.lerp(tmpC.set(e.hemi[0]), k); hemi.groundColor.lerp(tmpC.set(e.hemi[1]), k); hemi.intensity += (e.hemi[2] * 1.7 - hemi.intensity) * k;
         moon.color.lerp(tmpC.set(e.moon[0]), k); moon.intensity += (e.moon[1] * 2 - moon.intensity) * k;
-        const st = e.snow.streak ? 1 : 0;
-        env.n += ((st ? 300 : e.snow.n) - env.n) * k; env.fall += (e.snow.fall - env.fall) * k; env.wind += (e.snow.wind - env.wind) * k; env.streak += (st - env.streak) * k;
+        const st = Math.max(e.snow.streak ? 1 : 0, bb > 0.3 ? 1 : 0);
+        if (bb > 0.3) { env.fall += (2 - env.fall) * k; env.wind += (3 - env.wind) * k; }
+        env.n += ((st ? 300 : e.snow.n) - env.n) * k; env.streak += (st - env.streak) * k;
+        if (bb <= 0.3) { env.fall += (e.snow.fall - env.fall) * k; env.wind += (e.snow.wind - env.wind) * k; }
         // 눈
         const nP = Math.min(N, Math.round(env.n)), nL = lines ? Math.round(NL * env.streak) : 0, streaky = env.streak > 0.5;
         const n = Math.max(nP, nL);
@@ -998,7 +1065,13 @@ function buildLastride(scene, which) {
     }
 
     return {
-        root, which, tour, timeline: tl, fog: scene.fog, carLight, trafficLight, update,
+        root, which, tour, timeline: tl, fog: scene.fog, carLight, trafficLight, update, warmthAt,
+        // 🌨️ 눈보라: b = 0~1 세기 · warn = 시작까지 남은 초(알림 중일 때만, 아니면 -1)
+        blizzard: () => ({ b: blizzB, warn: blizzState(t).warn }),
+        forceBlizzard: (d = 10) => { const m = tour ? tl.wrap(t) : t; blizzList.push([m + BLIZZ_WARN, d]); },
+        // 🚂 열차가 막은 차선 (없으면 null) · lanesBlockedAhead = 2초 앞 장면에서 다른 차가 못 들어갈 차선 x
+        trainBlock: () => (built.train && built.train.s.trainBlock && opts.trainLane) ? built.train.s.trainBlock() : null,
+        trainLaneAhead: () => opts.trainLane && tl.at(t + 2) === 'train' ? -9 : null,
         get time() { return t; }, set time(v) { t = v; },
         sceneNow: () => tl.at(t),
         trafficAhead: () => built[tl.at(t + 2)].s.traffic !== false,

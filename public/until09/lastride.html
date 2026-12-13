@@ -11,21 +11,37 @@
   canvas { display: block; width: 100%; height: 100%; }
   .bar { position: fixed; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; max-width: 96vw;
          padding: 8px 10px; border-radius: 16px; background: rgba(10,16,32,0.6); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.14); }
-  .top { top: 10px; } .bottom { bottom: 12px; } .mid { bottom: 66px; }
+  .top { top: 10px; }
+  #dock { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 96vw; }
+  #dock .bar { position: static; transform: none; padding: 6px 10px; }
+  .bar, #now { z-index: 5; } #dark { z-index: 4; }
+  .lr-thermo { top: 64px !important; }
+  #banner { position: fixed; left: 50%; top: 30%; transform: translate(-50%, -50%); z-index: 5; pointer-events: none; padding: 12px 22px; border-radius: 16px;
+            font: 900 20px inherit; font-family: inherit; color: #fff; background: rgba(10,16,32,0.72); border: 1px solid rgba(255,255,255,0.2); opacity: 0; transition: opacity .25s; text-align: center; white-space: nowrap; }
+  #banner.show { opacity: 1; } #banner.red { background: rgba(140,20,20,0.8); border-color: #ff6a5a; } #banner.blink { animation: lrBlink .5s infinite alternate; }
+  @keyframes lrBlink { from { opacity: 1; } to { opacity: .45; } }
+  #hit { position: fixed; inset: 0; z-index: 4; pointer-events: none; background: radial-gradient(ellipse at center, rgba(255,60,40,0) 40%, rgba(255,60,40,.55) 100%); opacity: 0; }
   .bar label.file { border-radius: 12px; padding: 8px 12px; font-weight: 700; font-size: 14px; color: #1a1206; background: #ffb45a; cursor: pointer; }
   .bar button { border: 0; border-radius: 12px; padding: 8px 12px; font: 700 14px inherit; font-family: inherit; color: #fff; background: rgba(255,255,255,0.12); cursor: pointer; }
   .bar button.sel { background: #ffb45a; color: #1a1206; box-shadow: 0 0 12px #ffb45a; }
   .bar b { color: #fff; font-size: 14px; align-self: center; padding: 0 4px; }
   body.clean .bar, body.clean #now { display: none; }
+  @media (max-width: 900px) { .bar button { padding: 6px 9px; font-size: 12px; } }
   #now { position: fixed; right: 14px; top: 64px; color: #fff; font: 700 13px inherit; font-family: inherit; background: rgba(10,16,32,0.6); padding: 6px 10px; border-radius: 10px; }
   #dark { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; }
 </style>
 </head>
 <body>
 <div id="game-container"><canvas id="gameCanvas"></canvas></div>
-<div id="dark"></div>
+<div id="dark"></div><div id="hit"></div><div id="banner"></div>
 <div class="bar top" id="sceneBar"><b>❄️ 마지막 퇴근길</b><button data-tour="home">▶ 이어 달리기(집)</button><button data-tour="lake">▶ 이어 달리기(얼음 호수)</button><b>|</b></div>
 <div id="now"></div>
+<div id="dock">
+<div class="bar mid2">
+  <b>2단계</b><button data-fx="frost">❄️ 성에</button><button data-fx="train">🚂 열차 차선</button><button data-fx="blizz">🌨️ 눈보라</button><button data-fx="temp">🌡️ 온도계</button>
+  <b>|</b><button id="blizzNow">🌨️ 지금 눈보라</button><button data-frost="0">성에 0</button><button data-frost="0.5">반</button><button data-frost="0.9">가득</button>
+  <b>|</b><button id="leftBtn">◀</button><button id="jumpBtn">점프</button><button id="rightBtn">▶</button><b style="font-weight:400;font-size:12px;opacity:.7">← → 차선 · 스페이스 점프</b>
+</div>
 <div class="bar bottom">
   <button data-cam="game">🚗 게임 시점</button><button data-cam="ref">🎬 참고 그림 시점</button>
   <button id="pauseBtn">⏸ 멈춤</button>
@@ -35,6 +51,7 @@
   <b>📻 라디오</b><button id="playBtn">▶ 노래 + 처음부터</button><label class="file">🎵 내 컴퓨터 노래 고르기<input type="file" id="songFile" accept="audio/*" hidden></label>
   <button id="radioBtn">📻 라디오 켬</button><button data-static="0">지지직 없음</button><button data-static="0.15">조금</button><button data-static="0.5">중간</button><button data-static="1">많이(신호 약함)</button>
   <audio id="song" loop></audio>
+</div>
 </div>
 <script src="js/lib/three.min.js"></script>
 <script>
@@ -64,11 +81,13 @@ function glowSprite(color, size, opts) {
 <script src="js/19-curve-road.js"></script>
 <script src="js/27-lastride-scenes.js"></script>
 <script src="js/28-lastride-radio.js"></script>
+<script src="js/29-lastride-fx.js"></script>
 <script>
 /* 시안 페이지 — &curve=0|1|2|3(굽은 길 없음·A·B·C, 기본 B) · 📻 노래는 사용자 컴퓨터 파일을 고르면 이 브라우저에서만 재생(올리지 않음)
    주소 ?scene=office|steam|bridge|train|house|blizzard|lake | home|lake 이어 달리기(장면 이음새)
    &cam=game|ref &clean=1(버튼 숨김, 스크린샷용) &t=초(이어 달리기 그 시간부터, 2초 달린 뒤 멈춤 — 스크린샷용)
-   docs/dev/commute/lastride.md 4장 1단계 */
+   2단계 새 요소(기본 모두 켬): &frost=0 &train=0 &blizz=0 &temp=0 으로 끔 · &ice=0~1(성에 처음 값, 스크린샷용) · &lane=0~3
+   docs/dev/commute/lastride.md 4장 1단계 · 4-4장 2단계 */
 const q = new URLSearchParams(location.search);
 const SCENE = q.get('tour') || q.get('scene') || 'home', CAM = q.get('cam') || 'game';
 const HOLD = q.get('t') != null ? +q.get('t') : null;
@@ -84,11 +103,15 @@ const camera = new THREE.PerspectiveCamera(CAM === 'game' ? 70 : 58, 1, 0.1, 600
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 
-const world = buildLastride(scene, SCENE);
+const FX = { frost: q.get('frost') !== '0', train: q.get('train') !== '0', blizz: q.get('blizz') !== '0', temp: q.get('temp') !== '0' };
+const world = buildLastride(scene, SCENE, { trainLane: FX.train, blizzard: FX.blizz });
 if (HOLD != null) world.time = HOLD - 2;
 const LANES = [-9, -3, 3, 9];
-const MY_LANE = 1;
-const me = createCarMesh('pony', 0xa3232b); me.mesh.position.set(LANES[MY_LANE], 0, 0); scene.add(me.mesh);
+let myLane = q.get('lane') != null ? +q.get('lane') : 1;
+const me = createCarMesh('pony', 0xa3232b); me.mesh.position.set(LANES[myLane], 0, 0); scene.add(me.mesh);
+// ❄️ 성에 · 🌡️ 온도계 (29-lastride-fx.js)
+const frost = makeFrost(document.body); frost.show(FX.frost); if (q.get('ice') != null) frost.set(+q.get('ice'));
+const thermo = makeThermo(document.body); thermo.show(FX.temp);
 world.carLight(me.mesh);
 
 const cars = [];
@@ -97,7 +120,9 @@ const COLORS = [0x3a4252, 0x5a2a2a, 0x2a3a4a, 0x4a4a52];
 let spawnT = 0;
 function spawn(z = -200) {
     if (!world.trafficAhead()) return;
-    let lane = Math.floor(Math.random() * 4); if (lane === MY_LANE) lane = 2 + Math.floor(Math.random() * 2);
+    const blocked = world.trainLaneAhead();
+    let lane = Math.floor(Math.random() * 4); if (lane === myLane && Math.random() < 0.5) lane = (lane + 2) % 4;
+    if (blocked != null && LANES[lane] === blocked) lane = 1 + Math.floor(Math.random() * 3);
     const c = createCarMesh(MODELS[Math.floor(Math.random() * MODELS.length)], COLORS[Math.floor(Math.random() * COLORS.length)]);
     c.mesh.position.set(LANES[lane], 0, z); world.trafficLight(c.mesh); scene.add(c.mesh); cars.push(c.mesh);
 }
@@ -133,6 +158,28 @@ document.getElementById('songFile').onchange = async (e) => {
 radioBtn.onclick = () => { if (!radio) return; radio.setOn(!radio.on); radioBtn.textContent = radio.on ? '📻 라디오 켬' : '🔈 원래 소리'; radioBtn.classList.toggle('sel', radio.on); };
 staticBtns.forEach(b => b.onclick = () => { if (!radio) return; radio.setStatic(+b.dataset.static); markStatic(+b.dataset.static); });
 let paused = false, lastSong = 0;
+// 2단계 켜고 끄기(다시 불러옴) · 바로 눈보라 · 성에 값
+document.querySelectorAll('[data-fx]').forEach(b => { b.classList.toggle('sel', FX[b.dataset.fx]); b.onclick = () => { if (FX[b.dataset.fx]) q.set(b.dataset.fx, '0'); else q.delete(b.dataset.fx); location.search = q; }; });
+document.getElementById('blizzNow').onclick = () => world.forceBlizzard(10);
+document.querySelectorAll('[data-frost]').forEach(b => b.onclick = () => frost.set(+b.dataset.frost));
+// 차선 바꾸기 · 점프 (원래 09시처럼 ← → · 스페이스) — 🚂 열차가 옆을 막고 있으면 못 들어감(점프 중에도)
+let hop = 0, shake = 0, msgT = 0;
+const banner = document.getElementById('banner'), hitEl = document.getElementById('hit');
+function say(text, red, sec = 1.6, blink = false) { banner.textContent = text; banner.classList.add('show'); banner.classList.toggle('red', !!red); banner.classList.toggle('blink', blink); msgT = sec; }
+function trainHere(tb) { return tb && tb.z0 < 4 && tb.z1 > -4; }
+function move(d) {
+    const to = myLane + d; if (to < 0 || to > 3) return;
+    const tb = world.trainBlock();
+    if (tb && LANES[to] === tb.x && trainHere(tb)) { shake = 0.35; say(hop > 0 ? '🚂 열차는 점프로도 못 넘어요' : '🚂 열차가 막고 있어요', true); return; }
+    myLane = to;
+}
+addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft') move(-1); if (e.key === 'ArrowRight') move(1);
+    if (e.key === ' ') { e.preventDefault(); if (hop <= 0) hop = 0.6; }
+});
+document.getElementById('leftBtn').onclick = () => move(-1); document.getElementById('rightBtn').onclick = () => move(1);
+document.getElementById('jumpBtn').onclick = () => { if (hop <= 0) hop = 0.6; };
+let hitFlash = 0;
 document.getElementById('pauseBtn').onclick = (e) => { paused = !paused; e.target.textContent = paused ? '▶ 다시' : '⏸ 멈춤'; };
 
 const SPEED = 100;   // 길 흐르는 빠르기(m/s, 원래 코스 시작 속도쯤)
@@ -147,18 +194,43 @@ function frame(now) {
     world.update(dt, SPEED);
     spawnT -= dt; if (spawnT <= 0) { spawn(); spawnT = 1.1; }
     for (let i = cars.length - 1; i >= 0; i--) { cars[i].position.z += 60 * dt; if (cars[i].position.z > 25) { removeCar(cars[i]); cars.splice(i, 1); } }
-    const x = LANES[MY_LANE];
+    // 내 차: 차선으로 미끄러지듯 · 점프 · 흔들림
+    me.mesh.position.x += (LANES[myLane] - me.mesh.position.x) * Math.min(1, dt * 12);
+    hop = Math.max(0, hop - dt); me.mesh.position.y = hop > 0 ? Math.sin((1 - hop / 0.6) * Math.PI) * 2.2 : 0;
+    shake = Math.max(0, shake - dt); me.mesh.position.x += shake > 0 ? Math.sin(now * 0.09) * 0.25 : 0;
+    // 다른 차와 부딪힘(시안: 끝나지 않고 '쿵' 표시만)
+    cars.forEach(c => { if (!c.userData.hitDone && hop <= 0 && Math.abs(c.position.x - me.mesh.position.x) < 2.2 && Math.abs(c.position.z) < 4) { c.userData.hitDone = true; hitFlash = 1; say('💥 쿵! (게임에선 끝)', true, 1.2); } });
+    // 🚂 열차: 뒤에서 다가오면 알림 · 그 차선에 있다 따라잡히면 부딪힘
+    const tb = world.trainBlock();
+    if (tb) for (let i = cars.length - 1; i >= 0; i--) if (Math.abs(cars[i].position.x - tb.x) < 1 && cars[i].position.z > tb.z0 - 6 && cars[i].position.z < tb.z1) { removeCar(cars[i]); cars.splice(i, 1); }
+    if (tb && LANES[myLane] === tb.x) {
+        if (trainHere(tb)) { hitFlash = 1; say('💥 열차에 부딪혔어요 (게임에선 끝)', true, 1.6); myLane = 1; }
+        else if (tb.z0 > 4 && tb.z0 < 260) say('🚂 뒤에서 열차! 왼쪽 차선 비우기', true, 0.3, true);
+    } else if (world.trainLaneAhead() != null && !tb && LANES[myLane] === -9) say('🚂 왼쪽 차선에 선로 — 곧 열차가 와요', false, 0.3);
+    // 🌨️ 눈보라 미리 알림
+    const bz = world.blizzard();
+    if (bz.warn >= 0) say(`🌨️ 눈보라가 와요 — 앞차 미등을 보세요 (${Math.ceil(bz.warn)})`, false, 0.3);
+    // ❄️ 성에 · 🌡️ 온도
+    const warmth = world.warmthAt(me.mesh.position.x);
+    if (FX.frost) frost.update(dt, warmth);
+    const tNow = world.tour ? world.timeline.wrap(world.time) : world.time % 168.6;
+    if (FX.temp) thermo.update(lastrideTemp(tNow));
+    msgT -= dt; if (msgT <= 0) banner.classList.remove('show');
+    hitFlash = Math.max(0, hitFlash - dt * 1.5); hitEl.style.opacity = hitFlash;
+    const x = me.mesh.position.x;
     if (CAM === 'game') { camera.position.set(x * 0.8, 8, 12); camera.lookAt(x * 0.8, 0, -20); }   // 원래 09시 카메라
     else { camera.position.set(x * 0.4, 15, 21); camera.lookAt(0, 0, -48); }                     // 참고 그림처럼 조금 더 위에서
     document.getElementById('dark').style.opacity = world.loopDark();
-    if (world.tour) { const m = world.timeline.wrap(world.time); document.getElementById('now').textContent = `${NAMES[world.sceneNow()]} · ${m.toFixed(1)}초 / ${world.timeline.total}초`; }
+    const info = `❄️ 성에 ${Math.round(frost.level * 100)}%${warmth > 0.05 ? ' 🔥' : ''}${bz.b > 0.05 ? ' · 🌨️ ' + Math.round(bz.b * 100) + '%' : ''}`;
+    if (world.tour) { const m = world.timeline.wrap(world.time); document.getElementById('now').textContent = `${NAMES[world.sceneNow()]} · ${m.toFixed(1)}초 / ${world.timeline.total}초 · ${info}`; }
+    else document.getElementById('now').textContent = info;
     if ((curveCheck -= dt || 0.016) <= 0) { curveScene(scene); curveCheck = 0.3; }   // 새로 생긴 차에도 굽힘
     curveTick((world.time - BEAT0) * BPM / 60, SPEED, BPM, CURVE, false);
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__lastride = { world, scene, camera };
+window.__lastride = { world, scene, camera, frost, move, get lane() { return myLane; } };
 </script>
 </body>
 </html>
