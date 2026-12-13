@@ -171,13 +171,13 @@ export function buildPierArea(anim = null) {
     addTexBox(g, uw, upH, ud, wallStone, ucx, midY + upH / 2, ucz, 5.2, 2.8);
     addBox(g, alongX ? w : 0.45, 0.14, alongX ? 0.45 : d, stoneTop, alongX ? cx : (x0 < 0 ? x0 + 0.25 : x1 - 0.25), midY + 0.04, alongX ? z1 - 0.2 : cz); // 중간 단차 띠
   };
-  // 남쪽 전체 절벽 (x: -36.2 ~ 34.2, z = 39)
+  // 남쪽 전체 절벽 (x: CLIFF.x0 ~ 34.2, z = 39)
   addCliffRun(C.x0, C.x1, C.face - 4.4, C.face, true);
-  // 서쪽 해안 절벽 (주차장·축구장 밑, x = -36.2, z: 8 ~ 39) · 동쪽 해안 절벽 (x = 34.2, z: 18 ~ 39)
+  // 서쪽 해안 절벽 (주차장·축구장 밑, x = CLIFF.x0, z: 8 ~ 39) · 동쪽 해안 절벽 (x = 34.2, z: 18 ~ 39)
   addCliffRun(C.x0, C.x0 + 4.4, 8, C.face - 0.02, false);
   addCliffRun(C.x1 - 4.4, C.x1, 18, C.face - 0.02, false);
   // 상단 갓돌 + 낮은 나무 난간 (계단 3곳과 데크 자리만 개방 — 같은 wood/woodDark 재질이라 bakeArena가 한 번에 합침)
-  const capX = [[-36.2, STAIRS[2].x0], [STAIRS[2].x1, STAIRS[0].x0], [STAIRS[1].x1, 34.2]];
+  const capX = [[C.x0, STAIRS[2].x0], [STAIRS[2].x1, STAIRS[0].x0], [STAIRS[1].x1, 34.2]];
   for (const [x0, x1] of capX) addBox(g, x1 - x0, 0.12, 0.48, stoneTop, (x0 + x1) / 2, 0.02, C.face - 0.24).receiveShadow = true;
   addBox(g, 0.48, 0.12, C.face - 8, stoneTop, C.x0 + 0.24, 0.02, (8 + C.face) / 2).receiveShadow = true;
   addBox(g, 0.48, 0.12, C.face - 18, stoneTop, C.x1 - 0.24, 0.02, (18 + C.face) / 2).receiveShadow = true;
@@ -195,7 +195,7 @@ export function buildPierArea(anim = null) {
       addBox(g, alongX ? L : 0.07, 0.08, alongX ? 0.07 : L, wood, (x0 + x1) / 2, ry, (z0 + z1) / 2).castShadow = true;
     }
   };
-  coastFence(-35.9, C.face - 0.24, STAIRS[2].x0 - 0.18, C.face - 0.24);
+  coastFence(C.x0 + 0.3, C.face - 0.24, STAIRS[2].x0 - 0.18, C.face - 0.24);
   coastFence(STAIRS[2].x1 + 0.18, C.face - 0.24, STAIRS[0].x0 - 0.18, C.face - 0.24);
   coastFence(STAIRS[1].x1 + 0.18, C.face - 0.24, 33.9, C.face - 0.24);
   coastFence(C.x0 + 0.24, 10, C.x0 + 0.24, C.face - 0.24); // 서쪽 해안(주차장 뒤 바다 끝)
