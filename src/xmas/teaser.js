@@ -28,7 +28,7 @@ let box = null, picker = false, clicks = 0, lastSay = -1;
 
 function wrapTex() {
   const t = canvasTex(256, 256, (g) => {
-    g.fillStyle = '#A31D1D'; g.fillRect(0, 0, 256, 256);
+    g.fillStyle = '#94B4C1'; g.fillRect(0, 0, 256, 256);
     g.fillStyle = 'rgba(255,244,226,0.85)';
     for (let i = 0; i < 18; i++) {
       const x = (i * 71) % 256, y = (i * 113 + (i % 3) * 37) % 256, r = 5 + (i % 3) * 2;
@@ -44,11 +44,11 @@ function wrapTex() {
 function drawSign(g, w, h, [big, small]) {
   g.clearRect(0, 0, w, h);
   const r = 46;
-  g.fillStyle = 'rgba(31,69,41,0.92)';
+  g.fillStyle = 'rgba(33,52,72,0.92)';
   g.beginPath(); g.roundRect(8, 8, w - 16, h - 16, r); g.fill();
-  g.lineWidth = 10; g.strokeStyle = '#E5D0AC'; g.stroke();
+  g.lineWidth = 10; g.strokeStyle = '#EAE0CF'; g.stroke();
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillStyle = '#ffe08a'; g.font = FONT(big.length > 5 ? 92 : 128); g.fillText(big, w / 2, h * 0.43);
+  g.fillStyle = '#FAB95B'; g.font = FONT(big.length > 5 ? 92 : 128); g.fillText(big, w / 2, h * 0.43);
   g.fillStyle = '#fff6e6'; g.font = FONT(44); g.fillText(small, w / 2, h * 0.78);
 }
 
@@ -66,8 +66,8 @@ function build() {
   g.position.set(FOUNTAIN[0], Y0, FOUNTAIN[1]);
   g.rotation.y = 0.35;
   const wrap = new THREE.MeshLambertMaterial({ map: wrapTex() });
-  const lidM = new THREE.MeshLambertMaterial({ color: 0xB82626 });
-  const rib = new THREE.MeshLambertMaterial({ color: 0xE5D0AC, emissive: 0x7a5f2e, emissiveIntensity: 0.3 });
+  const lidM = new THREE.MeshLambertMaterial({ color: 0xA9C6D1 });
+  const rib = new THREE.MeshLambertMaterial({ color: 0xEAE0CF, emissive: 0x4A5A6A, emissiveIntensity: 0.3 });
   const body = new THREE.Group(); g.add(body);
   const b = new THREE.Mesh(new THREE.BoxGeometry(W, H, W), wrap); b.position.y = H / 2; b.castShadow = true; body.add(b);
   const rb = (w, h, d, y) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), rib); m.position.y = y; body.add(m); return m; };

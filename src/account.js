@@ -69,6 +69,14 @@ export async function autoLogin() {
   if (r.status === 'no_session') { store.set(TOKEN_KEY, null); sessionLost = true; return 'none'; } // E-09: 열쇠가 있었는데 서버가 모른다 = 로그인이 풀림
   return 'error';
 }
+// 내 숫자(코인·전적)만 다시 불러오기 — 상점·업적 목록은 그대로 (🐋 대어잡이 덮개에서 돌아올 때, supabase/105)
+export async function refreshMe() {
+  if (!account.loggedIn) return false;
+  const r = await call('pingpong_me', { p_token: token() });
+  if (r.status !== 'ok') return false;
+  account.player = { ...account.player, ...r.player };
+  return true;
+}
 // E-09: 자동 로그인 때 '로그인이 풀림'이었는지 한 번만 알려 준다 (로그인 화면이 안내 문구를 띄우고 지움)
 let sessionLost = false;
 export function takeSessionLost() { const v = sessionLost; sessionLost = false; return v; }
@@ -190,13 +198,15 @@ export async function matchKim(matchId) {
 // 결과 { status, player, h2h, coins: { total, items: [{ label, coins }] } }
 // 32: 상대 쪽에 로그인한 사람이 있으면 서버가 상대 결과를 기다리며 'wait'를 준다 → 1.5초마다 다시 (서버가 20초 뒤엔 내 말대로 정산)
 // onWait(r): 기다리는 동안 한 번씩 (화면에 '상대 결과 확인 중…')
-export async function matchFinish(matchId, won, bonus, onWait = null) {
+// quit = { pts } : 107 경기 중 누가 나가서 끝난 판 (pts = 그때까지 둘이 합친 점수, 5점 미만이면 서버가 'short')
+export async function matchFinish(matchId, won, bonus, onWait = null, quit = null) {
   if (!account.loggedIn) return { status: 'guest' };
   let r;
   for (let i = 0; i < 30; i++) {
     r = await call('pingpong_match_result', { // 32: 새 함수 (옛 pingpong_match_finish는 main 배포본용, 33로 닫음)
       p_token: token(), p_match: matchId, p_won: won,
       p_perfect3: bonus.perfect3 | 0, p_rally10: bonus.rally10 | 0,
+      ...(quit ? { p_quit: true, p_pts: quit.pts | 0 } : {}), // 107: 나가서 끝난 판만 (보통 판은 옛 5칸 그대로)
     });
     if (r.status !== 'wait') break;
     onWait?.(r);
@@ -259,13 +269,13 @@ export async function missionCheer() {
 }
 
 // 혼자 하기 코인 (supabase/05_ai_coins.sql): 시작할 때 aiStart, 랠리가 끝날 때마다 aiRally(내가 친 횟수)
-// 3번 칠 때마다 1코인(26). 결과 이번에 받은 코인 수
-export const AI_HITS_PER_COIN = 3; // 26: 4 → 3 (77: 76의 6번에 5코인은 되돌리고, 이번 주는 🎉 +150%)
+// 2번 칠 때마다 1코인(107). 결과 이번에 받은 코인 수
+export const AI_HITS_PER_COIN = 2; // 107: 2번 칠 때마다 1코인 (26: 3번)
 export async function aiStart() {
   if (account.loggedIn) await call('pingpong_ai_start', { p_token: token() });
 }
 // 32: 혼자 하기 코인은 하루 AI_DAY_MAX까지 (서버가 셈). 상한에 닿으면 account.aiCapped = true
-export const AI_DAY_MAX = 250, AI_DAY_MAX_BOOST = 625; // 77: 🎉 이번 주 +150% 동안 625 (breaks.js boostAt)
+export const AI_DAY_MAX = 1000, AI_DAY_MAX_BOOST = 2500; // 107: 하루 1000 · 🎉 이벤트 동안 2500 (breaks.js boostAt)
 account.aiCapped = false;
 export async function aiRally(hits) {
   if (!account.loggedIn || hits < 1) return 0;
@@ -374,6 +384,11 @@ export async function aiAch(s) {
   if (!account.loggedIn) return { status: 'guest', new: [] };
   return takeAch(await call('pingpong_ai_ach', { p_token: token(), p_s: s }));
 }
+// ❄️ 눈싸움 업적 (supabase/104, snowball.md 2-2): 몇 초 모은 수 { hit, got, down, c3 }. 서버가 1.5초에 1번·하루 100번으로 자르고 지급
+export async function xmasSnowAch(s) {
+  if (!account.loggedIn) return { status: 'guest', new: [] };
+  return takeAch(await call('pingpong_xmas_snow', { p_token: token(), p_hit: s.hit | 0, p_got: s.got | 0, p_down: s.down | 0, p_combo3: !!s.c3 }));
+}
 // 🐋 대어잡이 (supabase/73): 배 타기 — 출항할 때 탄 사람마다. 손님은 손님 표(guestKey)로 (사람 수에만 들어감)
 export async function bfJoin(voyage, guestKey) {
   return call('pingpong_bf_join', { p_token: account.loggedIn ? token() : null, p_voyage: voyage, p_guest: account.loggedIn ? null : guestKey });
@@ -383,10 +398,16 @@ export async function bfClear(voyage, act, cm) {
   if (!account.loggedIn) return { status: 'guest', new: [] };
   return takeAch(await call('pingpong_bf_clear', { p_token: token(), p_voyage: voyage, p_act: act, p_cm: cm }));
 }
-// 🏠 들고 돌아왔어요(act = 마지막으로 잡은 막 1~3) → 📏 크기 명예의 전당에 올라감 (supabase/74). 손님은 기록 없음
+// 🏠 들고 돌아왔어요(act = 마지막으로 잡은 막 1~3) → 📏 크기 명예의 전당 (74) + 💰 귀항 코인 (105). 손님은 기록 없음
+//  결과 { status, player, pay: { kind, act, base, bonus, coins, cut, day_coins, day_cap } }
 export async function bfHome(voyage, act) {
   if (!account.loggedIn) return { status: 'guest' };
-  return call('pingpong_bf_home', { p_token: token(), p_voyage: voyage, p_act: act });
+  return takeAch(await call('pingpong_bf_home', { p_token: token(), p_voyage: voyage, p_act: act }));
+}
+// 💥 줄이 끊겼어요(act = 끊긴 막 1~3) → 출항 참여 코인 (105). 결과는 bfHome과 같은 모양
+export async function bfLost(voyage, act) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeAch(await call('pingpong_bf_lost', { p_token: token(), p_voyage: voyage, p_act: act }));
 }
 // 📏 크기 명예의 전당 (손님도 봄): { rows: [{ rank, cm, act, names, guests, at, me }], me: { rank, cm, act } | null } 또는 null(실패)
 export async function bfFame() {

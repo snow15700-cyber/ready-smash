@@ -11,7 +11,26 @@ import { $, esc, game } from './state.js';
 const GRADE_TEXT = { perfect: 'PERFECT!', good: 'GOOD', bad: 'BAD', block: 'BLOCK', miss: 'MISS' };
 let toastTimer = 0;
 
-let lastScore = null; // 점수가 바뀐 쪽 숫자만 통통 튀게
+let lastScore = null; // 점수가 바뀌면 관중 함성
+
+// 넘김식 점수판 숫자 카드: 위 반(새 숫자) · 아래 반(옛 숫자) 위에서 날개 두 장이 차례로 넘어감 (CSS .fc.go)
+const flipCard = (side) => `<div class="fc" data-side="${side}"><div class="fh up"><span></span></div><div class="fh dn"><span></span></div><div class="fh up f1"><span></span></div><div class="fh dn f2"><span></span></div></div>`;
+function setFlip(el, val) {
+  if (!el) return;
+  const v = String(val), old = el.dataset.v;
+  const [up, dn, f1, f2] = el.querySelectorAll('span');
+  el.classList.toggle('two', v.length > 1 || (old || '').length > 1);
+  if (old === v) return;
+  el.dataset.v = v;
+  clearTimeout(el._t);
+  el.classList.remove('go');
+  if (old === undefined) { up.textContent = dn.textContent = v; return; } // 처음엔 넘기지 않고 바로
+  up.textContent = f2.textContent = v;
+  dn.textContent = f1.textContent = old;
+  void el.offsetWidth; // 애니메이션 다시 시작
+  el.classList.add('go');
+  el._t = setTimeout(() => { dn.textContent = v; el.classList.remove('go'); el.classList.toggle('two', v.length > 1); }, 460);
+}
 export const resetScore = () => { lastScore = null; };
 let resultTimer = 0, resultTick = 0, resultUp = 0;
 
@@ -31,13 +50,19 @@ export const hud = {
   score(s, deuce) {
     if (!game) return;
     const me = game.mySide, op = 1 - me;
-    const bump = (side) => (lastScore && lastScore[side] !== s[side] ? ' bump' : '');
     if (lastScore && (lastScore[0] !== s[0] || lastScore[1] !== s[1])) crowdRoar();
     const myLabel = game.spectator ? esc(game.names[me]) : game.mode === '2v2' ? '우리 팀' : '나';
-    $('scoreboard').innerHTML = `<div class="sb t${me}"><span>${myLabel}</span><b class="${bump(me)}">${s[me]}</b></div>`
-      + '<i class="sb-colon">:</i>'
-      + `<div class="sb t${op}"><b class="${bump(op)}">${s[op]}</b><span>${esc(game.names[op])}</span></div>`
-      + (deuce ? '<em class="sb-deuce">듀스!</em>' : '');
+    const box = $('scoreboard');
+    const key = `${me}|${myLabel}|${game.names[op]}`;
+    if (box.dataset.key !== key || !box.firstChild) { // 넘김식 점수판 틀은 한 번만 만들고, 숫자 카드만 넘김
+      const col = (side, label) => `<div class="sb-col t${side}">${flipCard(side)}<div class="sb-name"><i></i><b>${label}</b></div></div>`;
+      box.innerHTML = '<div class="sbA"><i class="sb-ring l"></i><i class="sb-ring r"></i>'
+        + col(me, myLabel) + '<i class="sb-colon">:</i>' + col(op, esc(game.names[op]))
+        + '<em class="sb-deuce hidden">듀스!</em></div>';
+      box.dataset.key = key;
+    }
+    for (const side of [0, 1]) setFlip(box.querySelector(`.fc[data-side="${side}"]`), s[side]);
+    box.querySelector('.sb-deuce').classList.toggle('hidden', !deuce);
     lastScore = [...s];
   },
   stats(st) {

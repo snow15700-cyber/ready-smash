@@ -14,7 +14,7 @@ import { initAudio } from '../../audio.js';
 import { EMOTES } from '../../emotes.js';
 import { createOnline } from './online.js';
 import { ONLINE } from '../../net.js';
-import { account, autoLogin, bfClear, bfFame, bfHome, bfJoin, myEquip, myTitle } from '../../account.js';
+import { account, autoLogin, bfClear, bfFame, bfHome, bfJoin, bfLost, myEquip, myTitle } from '../../account.js';
 import { ACH, titleText } from '../../achievements.js';
 import { emoteSlots } from '../../items.js';
 import { BIG_FISH, bfTierOfCm, fameDate, fameNames } from './fish.js';
@@ -95,6 +95,7 @@ function showResult() {
     $('rTitle').textContent = '💥 툭… 줄이 끊어졌다';
     $('rSub').textContent = `${r.lostAt + 1}막 시간 안에 못 끌어올렸어요 (수심 ${depthLabel(G.R.depth, G.R.need)}까지)` + (r.lost.length ? ` · 걸어 둔 ${r.lost.map((a) => REWARDS[a]).join(' ')}까지 전부 잃었어요` : '');
   }
+  showCoins();
   // 📸 기념사진 폴라로이드: 마지막에 잡은 물고기 + 크기·등급 · 날짜 · 같이 탄 사람 · 그 전에 잡은 것(방생)
   const cmTag = (a) => {
     const v = r.sizes[a]; if (!v) return '';
@@ -323,11 +324,43 @@ G.onCatch = (a, cm) => {
     else if (!['ok', 'done'].includes(r.status)) console.warn('[대어잡이] 막 클리어(서버)', r.status);
   });
 };
-// 🏠 들고 돌아옴(🎣 돌아가기 · 3막까지 다 잡음) → 📏 크기 명예의 전당 (supabase/74). 막 클리어 알림이 끝난 뒤에
+// 💰 판마다 코인 (supabase/105, 사용자 확정 12/13): 결과 창 한 줄. 서버 답이 결과 창보다 늦으면 답이 올 때 다시 그림
+let payRes = null; // null = 아직/해당 없음 · { status, pay }
+const BONUS_NAME = { 20: '🏆 월척', 50: '🐋 대물', 100: '👑 괴물' };
+function showCoins() {
+  const el = $('rCoins'); if (!el) return;
+  let h = '';
+  if (G.net && !account.loggedIn) h = '<small>손님은 코인을 못 받아요 (광장에서 로그인하면 받아요)</small>';
+  else if (payRes?.status === 'ok' && payRes.pay) {
+    const p = payRes.pay;
+    const why = p.kind === 'lost' ? '출항 참여' : `${p.act}막 귀항 ${p.base}` + (p.bonus ? ` + ${BONUS_NAME[p.bonus] || '크기'} 보너스 ${p.bonus}` : '');
+    h = `💰 <b>+${p.coins}코인</b> <small>(${why})</small>`
+      + (p.cut ? `<br><small>오늘 대어잡이 코인 ${p.day_cap}까지 다 차서 ${p.coins}만 받았어요</small>` : '')
+      + (payRes.new || []).map((n) => (ACH[n.id] ? `<br>🏆 업적 「${esc(ACH[n.id].name)}」 +${n.coins}코인 · 칭호 [${esc(ACH[n.id].title)}]` : '')).join(''); // 106
+  } else if (payRes?.status === 'alone') h = '<small>사람 2명 이상 탄 배만 코인이 나와요</small>';
+  else if (payRes === 'wait') h = '<small>💰 코인 확인 중…</small>';
+  el.innerHTML = h; el.classList.toggle('hide', !h);
+}
+const gotPay = (what) => (r) => {
+  payRes = r;
+  if (r.status !== 'ok') console.warn(`[대어잡이] ${what}(서버)`, r.status);
+  for (const n of r.new || []) { const x = ACH[n.id]; if (x) toast(`🏆 업적 「${x.name}」 +${n.coins}코인`, 4500); } // 106 업적 8개
+  if (G.mode === 'result') showCoins();
+  return r;
+};
+// 🏠 들고 돌아옴(🎣 돌아가기 · 3막까지 다 잡음) → 📏 크기 명예의 전당 (supabase/74) + 💰 귀항 코인 (105). 막 클리어 알림이 끝난 뒤에
 G.onHome = (a) => {
+  payRes = null;
   if (!G.net || !G.vid || !account.loggedIn) return;
-  const vid = G.vid;
-  clearP.then(() => bfHome(vid, a + 1)).then((r) => { if (r.status !== 'ok') console.warn('[대어잡이] 들고 돌아옴(서버)', r.status); else loadFame(); });
+  const vid = G.vid; payRes = 'wait';
+  clearP.then(() => bfHome(vid, a + 1)).then(gotPay('들고 돌아옴')).then((r) => { if (r.status === 'ok') loadFame(); });
+};
+// 💥 줄이 끊김 → 💰 출항 참여 코인 (105)
+G.onLost = (a) => {
+  payRes = null;
+  if (!G.net || !G.vid || !account.loggedIn) return;
+  const vid = G.vid; payRes = 'wait';
+  clearP.then(() => bfLost(vid, a + 1)).then(gotPay('줄 끊김'));
 };
 // ── 🐋 광장 배에서 왔을 때 (bigfish.md 8-7 ②, 사용자 확정 12/6): 주소 ?plaza=1&room=코드&host=1|0&n=선원 수&nick=이름
 //  광장 배 위가 대기실 → 여기선 바로 방에 들어가 선장이 모두 모이면(또는 8초 뒤 2명 이상) 출항. 출항·귀항 장면은 광장(덮개 밖)이 보여 줌 —
@@ -484,9 +517,14 @@ addEventListener('pointerup', () => G.release());
 addEventListener('pointercancel', () => G.release());
 addEventListener('blur', () => G.release());
 // 탭을 떠나면 그 판은 멈춤 (박자가 어긋나니까) — 🌐 온라인은 판이 계속 감: 내 칸은 빈칸(놓침), 돌아오면 저절로 다시 타기 → 다음 막부터 나 (online.js)
+//  12/13: 크롬·엣지는 창 크기를 바꿀 때 '숨김'을 잠깐 알려 줌 → 2초 넘게 계속 숨었을 때만 멈춤 (online.js HIDE_GRACE와 같음)
+let hideT = 0;
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && online.out) waitBar('🐋 배로 돌아가는 중…');
-  if (document.hidden && !G.net && (G.mode === 'play' || G.mode === 'vote' || G.mode === 'roulette' || G.mode === 'cine')) { G.stop(); $('startMsg').textContent = '탭을 떠나서 판을 멈췄어요. 다시 시작해요!'; $('start').classList.remove('hide'); }
+  clearTimeout(hideT);
+  if (document.hidden) hideT = setTimeout(() => {
+    if (document.hidden && !G.net && (G.mode === 'play' || G.mode === 'vote' || G.mode === 'roulette' || G.mode === 'cine')) { G.stop(); $('startMsg').textContent = '탭을 떠나서 판을 멈췄어요. 다시 시작해요!'; $('start').classList.remove('hide'); }
+  }, 2000);
 });
 
 // ── 그리기 루프

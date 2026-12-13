@@ -12,7 +12,7 @@ import { BF_BOAT, BF_DOCK, PIER, SEA_Y } from '../../campusLayout.js';
 import { addon, plazaApi, registerAddon } from '../../ui/plazaAddons.js';
 import { bfBoatDebug, boatGo, boatReset, boatTrip, seatAt } from './plazaBoat.js';
 import { makeCode } from '../../net.js';
-import { srvNow, account, myEquip } from '../../account.js';
+import { srvNow, account, myEquip, refreshMe } from '../../account.js';
 import { hud } from '../../ui/hud.js';
 import { IS_MOBILE, esc, myNick, world } from '../../ui/state.js';
 import { playUI } from '../../audio.js';
@@ -554,6 +554,11 @@ function showGame(on) {
   if (on) { try { frameEl.contentWindow.focus(); } catch { /* 안 됨 */ } }
 }
 const flash = (on) => { if (white) white.style.opacity = on ? '1' : '0'; };
+// 12/13 버그: 창 크기를 바꾸면(최대화 단추·창 제목줄) 키보드가 광장 쪽으로 돌아와 스페이스가 대어잡이에 안 갔음 → 덮개가 보이면 다시 대어잡이로
+const refocusGame = () => { if (cover && cover.style.opacity === '1') { try { frameEl.contentWindow.focus(); } catch { /* 안 됨 */ } } };
+addEventListener('resize', refocusGame);
+addEventListener('focus', refocusGame);
+addEventListener('keydown', (e) => { if (e.code === 'Space' && cover && cover.style.opacity === '1' && document.activeElement !== frameEl) { e.preventDefault(); refocusGame(); } });
 
 // ── 🎬 탄 사람 카메라 (B안, 사용자 확정 12/7 — 전엔 카메라가 부두에 남아 배가 화면 밖으로 사라졌음)
 //  출항: ① 배 뒤를 따라감(선원들 손 흔듦) → ② 서쪽 등대 옆에 선 카메라 앞을 배가 지나감 → ③ 높이 뒤에서 수평선으로 멀어짐 → 하얗게
@@ -621,6 +626,8 @@ function closeCover(msg) {
   setTimeout(() => { c.remove(); w.remove(); }, 600);
   plazaApi.view?.setInput?.(true);
   block(false);
+  // 💰 대어잡이 코인·업적 코인은 덮개(iframe) 안에서 받음 → 광장 위 코인 숫자 다시 불러오기 (supabase/105)
+  if (account.loggedIn) refreshMe().then((ok) => ok && import('../../ui/login.js').then((l) => l.renderMe())).catch(() => {});
   me.s = null; me.o = 0; me.d = 0; me.auto = null; amHost = false; outCrew = [];
   syncAboard();
   if (wasOut) plazaApi.walkTo?.(DOCK_AT); // 배 옆 부두에 섬 (다시 타기 실패로 바로 닫힌 경우는 원래 자리에)

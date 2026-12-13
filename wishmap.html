@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <!-- 🚧 진짜 서비스에서는 시안·시험용 주소 꼬리표(?xmas=1 · ?dex=1 · ?act=3 · ?debug …)를 지운다 (docs/public-launch/HANDOVER.md P-05).
+       시안 페이지라 모두 지움.
+       게임 파일보다 먼저 돌아야 해서 여기(머리)에 둠 — 묶음 파일 순서와 상관없이 맨 처음. test 미리보기·내 컴퓨터·점검(check.cjs)에서는 아무것도 안 함.
+       Vercel이 production을 알려 주지 않을 때(L-04 미확인)를 대비해 진짜 주소도 같이 봄 — 새 도메인을 달면 H에 추가. -->
+  <script>(function () {
+    var H = ['ready-smash.vercel.app'], K = [];
+    if (!location.search || ('%VITE_VERCEL_ENV%' !== 'production' && H.indexOf(location.hostname) < 0)) return;
+    var q = new URLSearchParams(location.search), d = [];
+    q.forEach(function (v, k) { if (K.indexOf(k) < 0 && d.indexOf(k) < 0) d.push(k); });
+    if (!d.length) return;
+    d.forEach(function (k) { q.delete(k); });
+    var s = q.toString();
+    try { history.replaceState(history.state, '', location.pathname + (s ? '?' + s : '') + location.hash); } catch (e) {}
+  })();</script>
+  <meta name="robots" content="noindex, nofollow" /> <!-- 시안·점검용 페이지: 검색에 안 나오게 (HANDOVER L-16) -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>소원 마인드맵 시안</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; font-family: Pretendard, system-ui, sans-serif; color: #fff;
+      background: linear-gradient(160deg, #3b5268, #1c2a3a); display: flex; align-items: center; justify-content: center; padding: 18px; }
+    .pick { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; z-index: 5; }
+    .pick a { padding: 6px 12px; border-radius: 999px; background: rgba(12,20,36,.6); color: #EAE0CF; text-decoration: none; font-size: 13px; border: 1px solid rgba(234,224,207,.3); }
+    .pick a.on { background: #94B4C1; color: #13233a; font-weight: 700; }
+    .card { width: min(880px, 96vw); height: min(600px, 86vh); display: flex; flex-direction: column; border-radius: 22px; overflow: hidden;
+      background: rgba(33,52,72,.92); border: 1.5px solid rgba(234,224,207,.55); box-shadow: 0 22px 54px rgba(8,15,24,.58); }
+    .head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px 10px; border-bottom: 1px solid rgba(234,224,207,.22); }
+    .title { font-size: 19px; font-weight: 800; color: #EAE0CF; display: flex; gap: 8px; align-items: center; }
+    .badge { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: rgba(148,180,193,.78); }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 16px; }
+    .tabs button { padding: 9px; border-radius: 12px; border: 1px solid rgba(234,224,207,.25); background: rgba(12,44,85,.34); color: #fff; font-weight: 700; font-size: 14px; }
+    .tabs button.on { background: linear-gradient(180deg, #94B4C1, #547792); color: #13233a; border-color: #EAE0CF; }
+    .stage { position: relative; flex: 1; margin: 0 16px 16px; border-radius: 16px; overflow: hidden; border: 1px solid rgba(234,224,207,.18); }
+    canvas { width: 100%; height: 100%; display: block; }
+    .bar { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
+    .bar > * { pointer-events: auto; }
+    .hint { font-size: 12px; color: rgba(234,224,207,.8); background: rgba(6,11,26,.55); padding: 5px 10px; border-radius: 999px; }
+    .tools { display: flex; gap: 6px; }
+    .tools button { height: 30px; min-width: 30px; padding: 0 10px; border-radius: 999px; border: 1px solid rgba(234,224,207,.35); background: rgba(6,11,26,.6); color: #EAE0CF; font-size: 13px; cursor: pointer; }
+    .legend { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 8px; font-size: 12px; color: rgba(234,224,207,.85); background: rgba(6,11,26,.55); padding: 5px 10px; border-radius: 999px; }
+    .legend i { font-style: normal; color: #FAB95B; }
+    .pop { position: absolute; right: 12px; bottom: 12px; width: 260px; padding: 12px 14px; border-radius: 14px; background: rgba(16,26,44,.92);
+      border: 1px solid rgba(234,224,207,.45); box-shadow: 0 10px 30px rgba(0,0,0,.4); display: none; }
+    .pop.show { display: block; animation: up .18s ease-out; }
+    @keyframes up { from { transform: translateY(8px); opacity: 0; } }
+    .pop .who { font-size: 12px; color: #EAE0CF; display: flex; gap: 6px; align-items: center; }
+    .pop .who em { font-style: normal; font-size: 10px; padding: 1px 6px; border-radius: 999px; background: #FAB95B; color: #213448; font-weight: 700; }
+    .pop .txt { margin: 8px 0 10px; font-size: 15px; line-height: 1.45; }
+    .pop .foot { display: flex; justify-content: space-between; }
+    .pop button { padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(234,224,207,.35); background: rgba(84,119,146,.4); color: #fff; font-size: 12.5px; }
+  </style>
+</head>
+<body>
+  <nav class="pick" id="pick"></nav>
+  <div class="card">
+    <div class="head"><div class="title">🎄 광장 크리스마스 트리 <span class="badge" id="cnt"></span></div><span style="opacity:.7">✕</span></div>
+    <div class="tabs"><button class="on">✨ 소원 구경</button><button>✍️ 소원 달기</button></div>
+    <div class="stage">
+      <canvas id="cv"></canvas>
+      <div class="bar"><span class="hint">끌어서 둘러보기 · 휠로 크게 · 점을 누르면 소원</span>
+        <span class="tools"><button id="zin">＋</button><button id="zout">－</button><button id="home">🎄 가운데</button><button id="mine">⭐ 내 소원</button><button>☰ 목록으로 보기</button></span></div>
+      <div class="legend">점이 클수록 공감이 많아요 · <i>금빛 테두리</i> = 내 소원</div>
+      <div class="pop" id="pop"><div class="who" id="pwho"></div><div class="txt" id="ptxt"></div><div class="foot"><button id="plike"></button><button>🚩 신고</button></div></div>
+    </div>
+  </div>
+  <script type="module">
+    import { createWishMap, MAP_STYLES } from './src/xmas/wishMap.js';
+    const q = new URLSearchParams(location.search), v = MAP_STYLES[q.get('v')] ? q.get('v') : 'a';
+    document.getElementById('pick').innerHTML = Object.entries(MAP_STYLES).map(([k, s]) => `<a href="?v=${k}" class="${k === v ? 'on' : ''}">${k.toUpperCase()} ${s.name}</a>`).join('');
+    // 가짜 소원 (시안용)
+    const T = ['올해도 다들 고생 많았어요!', '수료까지 아무도 안 아프기', '탁구 김제빵 이기게 해 주세요', '취업 성공!!', '눈 펑펑 오는 크리스마스', '엄마 아빠 건강하세요',
+      '스매시 한 번만 성공하고 싶다', '월척 잡게 해주세요 🐟', '다 같이 송년회 가요', '내년엔 운동 꾸준히', '산타 할아버지 저 착하게 살았어요', '코딩 실력 쑥쑥',
+      '고양이 친구 더 많이 생기기', '09시까지 지각 안 하기', '맛있는 거 많이 먹기', '모두 메리 크리스마스 🎄', '여기서 만난 사람들 계속 연락하기', '잠 좀 푹 자고 싶어요'];
+    const N = ['탁구왕', '민트초코', '고등어', '스매시장인', '김밥천국', '하늘', '도토리', '눈사람', '루돌프', '감자', '별빛', '토끼'];
+    const O = ['ball', 'star', 'cane', 'gift'];
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const wishes = Array.from({ length: 100 }, (_, i) => {
+      const anon = rnd() < 0.2;
+      return { id: 'w' + i, nick: anon ? '익명의 산타' : N[Math.floor(rnd() * N.length)], ornament: O[Math.floor(rnd() * (rnd() < 0.5 ? 2 : 4))], text: T[Math.floor(rnd() * T.length)],
+        likes: Math.floor(Math.pow(rnd(), 3) * 30), is_mine: i === 3 || i === 41 || i === 77, liked: rnd() < 0.2 };
+    });
+    document.getElementById('cnt').textContent = `소원 ${wishes.length}개`;
+    const pop = document.getElementById('pop');
+    const map = createWishMap(document.getElementById('cv'), {
+      style: v,
+      onPick(w) {
+        if (!w) { pop.classList.remove('show'); return; }
+        document.getElementById('pwho').innerHTML = `${w.nick}${w.is_mine ? ' <em>내 소원</em>' : ''}`;
+        document.getElementById('ptxt').textContent = w.text;
+        document.getElementById('plike').textContent = `${w.liked ? '❤️' : '🤍'} 공감 ${w.likes}`;
+        pop.classList.add('show');
+      },
+    });
+    map.setWishes(wishes);
+    map.start(); map.settle(220); map.fit();
+    addEventListener('resize', () => map.resize());
+    document.getElementById('zin').onclick = () => { map.zoom = map.zoom * 1.25; };
+    document.getElementById('zout').onclick = () => { map.zoom = map.zoom / 1.25; };
+    document.getElementById('home').onclick = () => map.reset();
+    let mi = 0; const mineIds = wishes.filter((w) => w.is_mine).map((w) => w.id);
+    document.getElementById('mine').onclick = () => { map.focus(mineIds[mi++ % mineIds.length]); };
+    window.__map = map; window.__wishes = wishes;
+  </script>
+</body>
+</html>

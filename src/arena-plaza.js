@@ -7,11 +7,13 @@ import * as THREE from 'three';
 import { addBox, std } from './arena-kit.js';
 import { buildCampus } from './campusBuild.js';
 import { fillProps } from './campusModels.js';
-import { ARMS, BF_BOAT, BF_DOCK, SEA_Y, onBfDock, BOARD, CAT_NOOK, DECK, FOUNTAIN, heightAt, KIM_SPOT, LIGHTHOUSES, MARKET, onPier, PARKING, PIER, SHOP_SPOTS, STAIRS, SPAWN, SPOTS, TABLE_SPOTS, toWorld } from './campusLayout.js';
+import { ARMS, BF_BOAT, BF_DOCK, SEA_Y, onBfDock, BOARD, CAT_NOOK, DECK, FOUNTAIN, heightAt, KIM_SPOT, LIGHTHOUSES, MARKET, onPier, PARKING, PIER, PLANTERS, SHOP_SPOTS, STAIRS, SPAWN, SPOTS, TABLE_SPOTS, toWorld } from './campusLayout.js';
 import { DECK_TELE_Z } from './campusProps.js';
+import { ALLEY_LAMPS, REST_PLANTERS, SIGNPOST, STATUE } from './plazaInner.js';
 import { GACHA_OUT, SHOP_D } from './campusShops.js';
 import { SEASON_XMAS } from './xmas/flag.js';
 import { CAMPFIRE_BLOCKS } from './xmas/cozy.js';
+import { TREE_HIT, treeHitRadius } from './xmas/tree.js';
 
 // 탁구대 (② 탁구대에 서서 경기, plaza.md 2장): 긴 쪽이 x. A팀(side 0) = 서쪽(x−) 끝, B팀(side 1) = 동쪽(x+) 끝.
 // 자리 4칸: 0·1 = A팀 1번·2번, 2·3 = B팀 1번·2번 (각 팀이 탁구대를 볼 때 1번이 왼쪽)
@@ -46,8 +48,9 @@ const GACHA = SHOPS.find((s) => s.id === 'shop');
 
 // 걸을 수 있는 곳 (m)
 export const PLAZA = {
-  // 12/1 사용자: 광장 바깥 잔디도 눌러서 걸어감 — 서쪽 축구장·주차 빌딩 둘레 · 북쪽 본관 앞 · 동쪽 풀밭 · 남쪽 절벽 끝 앞까지 (땅 끝 언덕 바위·본관 밑은 안 감)
-  minX: -33, maxX: 31, minZ: -14, maxZ: ARMS[0].z1 - 0.35, // 남·동쪽은 'ㄷ자' 낚시 선착장까지 (14장 1b — 항구·바다·계단 옆·절벽 끝은 아래 blocks로 막음)
+  // 12/1 사용자: 광장 바깥 잔디도 눌러서 걸어감 — 서쪽 축구장·주차 빌딩 둘레 · 북쪽 본관 앞 · 동쪽 풀밭 · 남쪽 절벽 끝 앞까지
+  minX: -35.9, maxX: 31, minZ: -28.6, // 12/12 🚶 둘레길(xmas.md 8단계): 서쪽 땅 끝(주차 빌딩 뒤)·북쪽 본관 밑(기둥은 blocks)까지
+  maxZ: ARMS[0].z1 - 0.35, // 남·동쪽은 'ㄷ자' 낚시 선착장까지 (14장 1b — 항구·바다·계단 옆·절벽 끝은 아래 blocks로 막음)
   floorMin: PIER.y, // 가장 낮은 바닥 (바닥 클릭 계산용)
   heightAt, // 서 있는 바닥 높이 (데크 위 0.25m · 계단 · 낚시 판 −4.35m)
   onPier, // 낚시 판 위인지 (4단계 ②: '🎣 낚시하기' 버튼)
@@ -60,6 +63,7 @@ export const PLAZA = {
   kim: KIM,
   // 가게 말고 걸어서 못 지나가는 곳
   blocks: [
+    flat(-7.6, -0.4, -28.6, -19.4), flat(9.9, 16.1, -24.1, -15.9), flat(-34.1, -29.9, -27.1, -20.9), // 본관 검은 돌 기둥 3개 (둘레길이 본관 밑을 지나감, xmas.md 8단계)
     { x: FOUNTAIN[0], z: FOUNTAIN[1], r: 4.05 }, // 분수 (11/28 새 모습: 바깥 낮은 계단·돌멩이까지)
     ...TABLES.map((t) => flat(t.rect.x0, t.rect.x1, t.rect.z0, t.rect.z1)),
     flat(KIM.rect.x0, KIM.rect.x1, KIM.rect.z0, KIM.rect.z1),
@@ -68,6 +72,11 @@ export const PLAZA = {
     box(SPOTS.board, -1.8, 1.8, -0.35, 0.35),
     box(SPOTS.fishBoard, -1.8, 1.8, -0.35, 0.35), // 낚시 게시판 (서쪽 계단 위 풀밭)
     { x: SPOTS.photo.x, z: SPOTS.photo.z, r: 2.1 },
+    ...PLANTERS.map(([x, z]) => flat(x - 0.85, x + 0.85, z - 0.85, z + 0.85)), // 🧱 네모 화분 4개 (xmas.md 8-4 ⑤)
+    ...REST_PLANTERS.map(([x, z]) => flat(x - 0.85, x + 0.85, z - 0.85, z + 0.85)), // 🧱 쉼터 네모 화분 2개
+    flat(STATUE.x - 2.35, STATUE.x + 2.35, STATUE.z - 1.75, STATUE.z + 1.75), // 🌳 본관 앞 작은 정원 (xmas.md 8-4 ⑤-2)
+    flat(SIGNPOST.x - 0.35, SIGNPOST.x + 0.35, SIGNPOST.z - 0.35, SIGNPOST.z + 0.35), // 🪧 길 안내 표지판 (네모로 막아야 꺾어 돌아감)
+    ...ALLEY_LAMPS.map(([x, z]) => flat(x - 0.25, x + 0.25, z - 0.25, z + 0.25)), // 상점 골목 가로등 2개
     box(SPOTS.truck, -2.55, 2.95, -1.2, 1.55), // 푸드트럭 (11/28 새 모습, 앞으로 나온 계산대까지)
     box(SPOTS.truck, -1.6, 0.6, 2.15, 3.05), // 판매창 앞 탁자·의자 (10장 ②: 트럭과 탁자 사이를 나눠서 판매창 앞(운전석 쪽 끝)에 설 수 있게)
     box(SPOTS.vending, -0.65, 1.8, -0.5, 0.7), // 자판기 1대 + 분리수거함 2개 (11/28)
@@ -113,7 +122,7 @@ export const PLAZA = {
     { id: 'vending', ...SPOTS.vending, box: [-0.62, 0.62, -0.45, 0.5, 2.05] }, // 🥤 자판기 (분리수거함은 빼고)
     { id: 'parking', ...PARKING, box: [-PARKING.w / 2, PARKING.w / 2, -PARKING.d / 2, PARKING.d / 2, 9.5] }, // 🚗 주차장 → '09시까지 출근하세요' (src/games/commute/plazaCommute.js)
     SEASON_XMAS
-      ? { id: 'xmas_tree', x: FOUNTAIN[0], z: FOUNTAIN[1], yaw: 0, box: [-4.0, 4.0, -4.0, 4.0, 11.5], round: [4.0, 11.5] } // 🎄 연말 중앙 트리 → 소원 달기/보기 (src/xmas/wishes.js)
+      ? { id: 'xmas_tree', x: FOUNTAIN[0], z: FOUNTAIN[1], yaw: 0, box: [-4.0, 4.0, -4.0, 4.0, 11.5], round: [TREE_HIT.R, TREE_HIT.H], profile: treeHitRadius } // 🎄 연말 중앙 트리 → 소원 달기/보기 (src/xmas/wishes.js) — 12/13: 원뿔 모양 + 바닥 선물 상자도
       : { id: 'fountain', x: FOUNTAIN[0], z: FOUNTAIN[1], yaw: 0, box: [-3.62, 3.62, -3.62, 3.62, 1.05], round: [3.62, 1.05] }, // ⛲ 동전 던지기 — 1층 돌 테두리(반지름 3.62·높이 ~1m)만 눌림(11/29) (10장 ④, src/games/props/sights.js)
     ...[-3, 3].map((dx) => ({ id: 'scope', x: SPOTS.deck.x + dx, z: SPOTS.deck.z + DECK_TELE_Z(DECK.z1 - DECK.z0), y: DECK.h, yaw: 0, box: [-0.35, 0.35, -0.45, 0.4, 1.6] })), // 🔭 망원경 2개
     { id: 'market', x: MARKET.x, z: MARKET.z, y: PIER.y, yaw: 0, box: [-MARKET.w / 2, MARKET.w / 2, -MARKET.d / 2, MARKET.d / 2 + 0.6, 4.3], door: MARKET.door }, // 🍣 횟집 (지붕 초밥을 눌러도) (낚시 14장 1b) — 문 앞으로 걸어가 횟집 창
@@ -132,7 +141,7 @@ function plazaTable(t, color) {
   g.position.set(t.x, 0, t.z);
   const L = T_HALF[0] * 2, W = T_HALF[1] * 2, Y = 0.76;
   const top = std(color, { roughness: 0.6 }), white = std(0xffffff), dark = std(0x2b2a33);
-  addBox(g, L, 0.05, W, top, 0, Y - 0.025, 0).castShadow = true;
+  addBox(g, L - 0.004, 0.046, W - 0.004, top, 0, Y - 0.025, 0).castShadow = true; // 흰 테두리 안쪽으로 2mm 들여 — 옆면이 흰 테두리와 같은 면이면 깜빡임
   addBox(g, L, 0.052, 0.03, white, 0, Y - 0.024, -W / 2 + 0.015);
   addBox(g, L, 0.052, 0.03, white, 0, Y - 0.024, W / 2 - 0.015);
   for (const sx of [-1, 1]) addBox(g, 0.03, 0.052, W, white, sx * (L / 2 - 0.015), Y - 0.024, 0);
