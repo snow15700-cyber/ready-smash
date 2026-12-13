@@ -226,48 +226,7 @@ function buildOldFire(fire, rnd, flick) {
   });
 }
 
-// 물방울을 뒤집은 불꽃 혀 하나 (아래 통통, 위로 뾰족)
-function tongueGeo() {
-  const pts = [];
-  for (let i = 0; i <= 14; i++) {
-    const u = i / 14, r = Math.pow(Math.sin(Math.PI * Math.min(1, u * 1.25 + 0.08) * 0.92), 0.9) * Math.pow(1 - u, 0.75) * 0.5;
-    pts.push(new THREE.Vector2(Math.max(0.0005, r), u));
-  }
-  return new THREE.LatheGeometry(pts, 8);
-}
-
-// A안 🔥 만화풍 불꽃 혀: 빨강(바깥 5) · 주황(가운데 4) · 노랑(속 3) — 층마다 InstancedMesh 1번, 혀마다 따로 일렁임
-function buildToonFlame(fire, rnd, flick) {
-  const geo = tongueGeo();
-  const layers = [
-    { n: 5, col: 0xff4a1c, em: 0xff3a10, glow: [0.8, 0.95], R: 0.17, w: 0.42, h: [0.8, 1.2] },
-    { n: 4, col: 0xff9a2a, em: 0xff8418, glow: [0.9, 1.0], R: 0.09, w: 0.31, h: [0.68, 1.0] },
-    { n: 3, col: 0xffe27a, em: 0xffd04a, glow: [1.0, 1.1], R: 0.04, w: 0.2, h: [0.45, 0.65] },
-  ];
-  const m4 = new THREE.Matrix4(), pos = new THREE.Vector3(), q = new THREE.Quaternion(), scl = new THREE.Vector3(), eul = new THREE.Euler();
-  layers.forEach((L, li) => {
-    const mat = new THREE.MeshLambertMaterial({ color: L.col, emissive: L.em, emissiveIntensity: L.glow[0], flatShading: true });
-    mat.userData.glow = L.glow;
-    const im = new THREE.InstancedMesh(geo, mat, L.n);
-    im.castShadow = false; im.receiveShadow = false; im.userData.noCast = true;
-    im.frustumCulled = false; // 혀가 늘었다 줄었다 해서 경계가 바뀜 (작은 물건이라 그냥 늘 그림)
-    const T = Array.from({ length: L.n }, (_, i) => ({ a: (i / L.n) * Math.PI * 2 + li * 0.7, h: L.h[0] + rnd() * (L.h[1] - L.h[0]), ph: rnd() * 6.28, sp: 0.8 + rnd() * 0.5 }));
-    fire.add(im);
-    flick.push((t) => {
-      T.forEach((d, i) => {
-        const k = Math.sin(t * 7.3 * d.sp + d.ph) * 0.12 + Math.sin(t * 12.1 * d.sp + d.ph * 1.7) * 0.07;
-        pos.set(Math.cos(d.a) * L.R, 0.12, Math.sin(d.a) * L.R);
-        eul.set(Math.sin(t * 4.1 + d.ph) * 0.12 + Math.sin(d.a) * 0.18 * (L.R > 0.05 ? 1 : 0), d.a, -Math.cos(d.a) * 0.18 * (L.R > 0.05 ? 1 : 0) + Math.cos(t * 3.7 + d.ph) * 0.1);
-        q.setFromEuler(eul);
-        scl.set(L.w * (1 - k * 0.4), d.h * (1 + k), L.w * (1 - k * 0.4));
-        im.setMatrixAt(i, m4.compose(pos, q, scl));
-      });
-      im.instanceMatrix.needsUpdate = true;
-    });
-  });
-}
-
-// B안 🌫️ 부드럽게 일렁이는 빛 불꽃: 카메라를 보는 판 1장에 노이즈로 불꽃 모양을 그림 (더하기 빛, 1번 그리기)
+// 🌫️ 부드럽게 일렁이는 빛 불꽃(12/13 사용자 B안 확정): 카메라를 보는 판 1장에 노이즈로 불꽃 모양을 그림 (더하기 빛, 1번 그리기)
 function buildSoftFlame(fire, flick) {
   const U = { uT: { value: 0 } };
   const mat = new THREE.ShaderMaterial({
@@ -318,9 +277,9 @@ export function buildXmasCozy(anim) {
   fire.position.set(CAMPFIRE.x, 0, CAMPFIRE.z);
   root.add(fire);
 
-  // 🔥 12/13 재디자인(사용자 요청, 시안 고르기 전): 공통 = 장작 원뿔 쌓기 + 빨갛게 빛나는 숯 바닥 + 고른 돌 테두리
-  //    불꽃 = ?fire=a 만화풍 불꽃 혀(기본) | ?fire=b 부드럽게 일렁이는 빛 불꽃 | ?fire=old 예전 원뿔
-  const FIRE_LOOK = new URLSearchParams(location.search).get('fire') || 'a';
+  // 🔥 12/13 재디자인(사용자 B안 확정): 장작 원뿔 쌓기 + 빨갛게 빛나는 숯 바닥 + 고른 돌 테두리 + 일렁이는 빛 불꽃
+  //    ?fire=old 면 예전 원뿔 불꽃 (비교용)
+  const FIRE_LOOK = new URLSearchParams(location.search).get('fire') === 'old' ? 'old' : 'new';
   const rnd = seeded(122503);
   const m4 = new THREE.Matrix4(), pos = new THREE.Vector3(), q = new THREE.Quaternion(), scl = new THREE.Vector3(), eul = new THREE.Euler();
   const flick = []; // 프레임마다 부를 불꽃 움직임
@@ -405,8 +364,7 @@ export function buildXmasCozy(anim) {
     logs.castShadow = false; logs.userData.noCast = true;
     fire.add(logs);
 
-    if (FIRE_LOOK === 'b') buildSoftFlame(fire, flick);
-    else buildToonFlame(fire, rnd, flick);
+    buildSoftFlame(fire, flick);
   }
 
   // 5) 떠오르는 불티 20개 (단일 Points)
