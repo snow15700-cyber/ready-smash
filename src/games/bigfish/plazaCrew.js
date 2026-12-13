@@ -24,6 +24,7 @@ import { makeCharacter } from '../../scene.js';
 import { makeFace } from '../../faces.js';
 import { applyLook, snap } from '../../items.js';
 import { dressBoss } from './boss.js';
+import { makeSign, drawSign as drawPlate } from '../../plazaSigns.js';
 import { guardFrame } from '../../ui/frameGuard.js'; // 🚪 덮개가 안 열릴 때 빠져나오기 (HANDOVER E-06)
 
 const SEAT_ORDER = [1, 0, 2]; // 먼저 탄 사람 = 1(가운데·선장), 다음 0 → 2 (대어잡이 online.js와 같음)
@@ -750,7 +751,7 @@ function frame(now, p, walking) {
     put(my, me.s, key);
     for (const [id, q] of ppl) if (id !== my && (q.bf?.o === 1 || q.bf?.o === 2) && q.bf.c === me.c) put(id, q.bf.s, key);
   }
-  others(ppl, figs, put);
+  others(ppl, figs, put, list.length);
   // 출항 소식을 받고도 대어잡이가 너무 오래 시작 안 하면 (덮개 안이 멈춤) 접기
   if (cover && scene === 'wait' && now && performance.now() - launchT > 25000) { boatReset(me.c); closeCover('⛵ 출항을 못 했어요 (연결 확인)'); }
 }
@@ -787,7 +788,7 @@ function rmPlace(r, ids) {
 // ③ 다른 팀 (내 화면): 출항 준비 = 부두 배 자리 · 바다 = 그 팀 배 자리(배가 멀리 가면 안 보임) · 돌아옴 = 부두에 나란히 · 오가는 배엔 그 선원들
 //  🚤 팀(방 코드)마다 배 한 척 — 늦게 들어온 사람: 바다 선원이 있는데 배가 없으면 3초 뒤 바다로 · 선원이 다 사라진 배는 5초 뒤 치움
 const seaSince = new Map(), emptySince = new Map();
-function others(ppl, figs, put) {
+function others(ppl, figs, put, aboardN = 0) {
   const my = plazaApi.myId?.(), mine = me.o ? me.c : null, t = performance.now();
   for (const [key, r] of riders) { const tr = boatTrip(key); if (!(tr && tr.kind === r.kind && !tr.done)) riders.delete(key); }
   const tm = new Map(); // 방 코드 → 남은 사람 수 (우리 팀 포함 — 배 치우기용)
@@ -815,43 +816,35 @@ function others(ppl, figs, put) {
     if (!emptySince.has(key)) emptySince.set(key, t);
     else if (t - emptySince.get(key) > 5000) { emptySince.delete(key); boatRemove(key); }
   }
-  const sea = [...teams().values()].filter((x) => x.sea);
-  drawSign(!cover && sea.length ? sea : null);
+  const tl = [...teams().values()];
+  drawSign(cover || me.o ? null : { sea: tl.filter((x) => x.sea), wait: tl.reduce((a, x) => a + x.wait, 0), n: aboardN, ready: dockReady() }); // 내 출항·귀항 장면엔 판 숨김
 }
 
-// 🪧 부두 표지판 (다른 팀이 바다에 나가 있는 동안) — 항상 카메라를 보는 판. teams = [{ names, d }]
-let sign = null, signKey = '';
-function drawSign(list) {
-  if (!list) { if (sign) sign.visible = false; return; }
+// 🪧 배 위 인포 판 (탁구대 위 판과 같은 모양·겨울 색, plazaSigns.js — 12/13 사용자 요청). 상태마다 글자·테두리 색:
+//  빈 배 = 초록 · 타는 중·출항 준비·새 배 들어오는 중 = 노랑 · 바다에 MAX_SEA팀(못 탐) = 빨강
+//  🚤 여러 팀(12/13): 부두 배는 늘 있으니 '출항 중'은 빈 배 판 아랫줄에 '바다에 N팀'으로
+let sign = null;
+function drawSign(info) {
+  if (!info) { if (sign) sign.sp.visible = false; return; }
   if (!sign) {
     if (!plazaApi.view?.root) return;
-    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256;
-    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-    sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false }));
-    sign.scale.set(3.4, 1.7, 1);
-    sign.position.set(DOCK_AT[0] + 1.2, PIER.y + 2.6, BF_BOAT.z - 4.2); // 🚤 부두 위 (배는 늘 묶여 있어서 배 옆 길가로 옮김)
-    sign.userData = { cv, tex, noBake: true };
-    sign.name = 'bfSign';
-    plazaApi.view.root.add(sign);
+    sign = makeSign(3.1);
+    sign.sp.position.set(BF_BOAT.x + 0.3, PIER.y + 3.3, BF_BOAT.z);
+    sign.sp.userData.noBake = true;
+    sign.sp.name = 'bfSign';
+    plazaApi.view.root.add(sign.sp);
   }
-  sign.visible = true;
-  const d = Math.min(...list.map((x) => x.d));
-  const mins = Number.isFinite(d) ? Math.ceil((d + TRIP_GUESS - srvNow()) / 60e3) : null;
-  const when = mins == null ? '곧 돌아와요' : mins >= 1 ? `약 ${mins}분 뒤 돌아와요` : '곧 돌아와요';
-  const who = list.map((x) => x.names.join('·') || '선원들').join(' / ');
-  const title = list.length > 1 ? `🐋 바다에 ${list.length}팀` : '🐋 출항 중';
-  const key = title + '|' + who + '|' + when;
-  if (key === signKey) return;
-  signKey = key;
-  const { cv, tex } = sign.userData, c = cv.getContext('2d');
-  c.clearRect(0, 0, 512, 256);
-  c.fillStyle = 'rgba(255,255,255,.92)'; c.strokeStyle = '#FF8A1F'; c.lineWidth = 8;
-  c.beginPath(); c.roundRect(8, 8, 496, 240, 36); c.fill(); c.stroke();
-  c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#22303f';
-  c.font = '800 54px system-ui, sans-serif'; c.fillText(title, 256, 70);
-  c.font = '700 36px system-ui, sans-serif'; c.fillText(who.length > 22 ? who.slice(0, 21) + '…' : who, 256, 140, 470);
-  c.fillStyle = '#c25e00'; c.font = '700 32px system-ui, sans-serif'; c.fillText(when, 256, 200);
-  tex.needsUpdate = true;
+  sign.sp.visible = true;
+  const { sea, wait, n, ready } = info, k = sea.length;
+  let lines, color;
+  if (wait) { lines = ['⛵ 출항 준비 중', `${wait}명 · 곧 떠나요`]; color = '#ffd23f'; }
+  else if (!ready) { lines = ['🚤 새 배가 들어오는 중', '잠깐만 기다려 주세요']; color = '#ffd23f'; }
+  else if (k >= MAX_SEA) {
+    const d = Math.min(...sea.map((x) => x.d)), mins = Number.isFinite(d) ? Math.ceil((d + TRIP_GUESS - srvNow()) / 60e3) : null;
+    lines = [`🐋 배 ${MAX_SEA}척 모두 바다에`, mins >= 1 ? `약 ${mins}분 뒤 귀항` : '곧 귀항']; color = '#ff5a5f';
+  } else if (n) { lines = [`🐋 대어잡이 배 · ${n}/3명`, n >= 3 ? '꽉 찼어요 · 곧 출항!' : '배를 눌러 같이 타기!']; color = '#ffd23f'; }
+  else { lines = ['🐋 다 같이 대어잡이', k ? `바다에 ${k}팀 · 배를 눌러 타기` : '배를 눌러 타기 · 2~3명']; color = '#7ad35a'; }
+  drawPlate(sign, lines, color);
 }
 
 registerAddon({
@@ -870,4 +863,4 @@ registerAddon({
   hidden: () => { if (me.s != null && !me.o) leaveBoat(); drawPanel([]); if (rejoinPop) rejoinPop.style.display = 'none'; },
 });
 
-export const bfCrewDebug = { me, crew, board, depart, launch, launchRejoin, closeCover, onTrip, sim: onFrame, camS, voyage: plazaVoyage, get scene() { return scene; }, riders, teams, get sign() { return sign; } };
+export const bfCrewDebug = { me, crew, board, depart, launch, launchRejoin, closeCover, onTrip, sim: onFrame, camS, voyage: plazaVoyage, get scene() { return scene; }, riders, teams, get sign() { return sign?.sp; } };

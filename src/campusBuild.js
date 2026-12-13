@@ -87,7 +87,7 @@ export function buildCampus({ game = false } = {}) {
   const anim = [];
   // 언덕 위 땅 (광장 둘레 잔디) + 가장자리 절벽 아래 바다
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(34 - CLIFF.x0, 70), new THREE.MeshLambertMaterial({ color: 0x86b96a }));
-  ground.rotation.x = -Math.PI / 2; ground.position.set((34 + CLIFF.x0) / 2, -0.02, 4); // 서쪽 끝 = 해안 절벽(CLIFF.x0) ground.receiveShadow = true; ground.name = 'grass'; ground.userData.noBake = true; root.add(ground); // 눈이 오면 하얗게 (plazaSky)
+  ground.rotation.x = -Math.PI / 2; ground.position.set((34 + CLIFF.x0) / 2, -0.02, 4); ground.receiveShadow = true; ground.name = 'grass'; ground.userData.noBake = true; root.add(ground); // 서쪽 끝 = 해안 절벽(CLIFF.x0) · 눈이 오면 하얗게 (plazaSky)
   // 땅 둘레 숲 언덕 (사진 3: 숲 언덕 위 건물)
   const slope = std(0x4e7d3e, { flatShading: true }), seaRock = std(0x6f7468, { roughness: 0.95, flatShading: true });
   for (let i = 0; i < 40; i++) {

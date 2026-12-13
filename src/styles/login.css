@@ -69,7 +69,10 @@ body > #howto { z-index: 20; }
 .gx .howto b { font-weight: 700; }
 .gx .dirs span { color: #fff; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2); font-weight: 700; }
 .gx .dirs small { color: rgba(255,255,255,.7); font-weight: 500; }
-.gx .upd-day h3 { color: #fff; font-weight: 700; }
+.gx .upd-head { color: #fff; font-weight: 700; }
+.gx .upd-day { background: rgba(255, 255, 255, .06); }
+.gx .upd-day.open { border-color: rgba(250, 185, 91, .7); }
+.gx .upd-arrow { color: rgba(255, 255, 255, .6); }
 .gx .upd-new { background: var(--tt-red-glow); }
 .gx .upd-tag { color: #fff; background: rgba(255,255,255,.16); }
 .gx .upd-big li { background: rgba(255,255,255,.1); }

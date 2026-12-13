@@ -22,6 +22,7 @@ export const SETS = [
   { id: 'knight', name: '원탁의 기사', head: 'head_helm', body: 'body_knight', third: 'paddle_board', kind: 'win', pct: 15 },
   { id: 'hero', name: '동네 히어로', head: 'head_mask', headCat: 'acc', body: 'body_cape', third: 'paddle_hammer', kind: 'win', pct: 15 },
   { id: 'bear', name: '곰돌이', head: 'head_bear', body: 'body_bear', third: 'paddle_duck', kind: 'mission', pct: 15 },
+  { id: 'xmastree', name: '인간 트리', head: 'head_xmas_star', body: 'body_xmas_tree', third: 'paddle_xmas_gift', kind: 'daily', flat: 15 }, // 🎄 12/13 사용자 확정 (SQL 112)
 ];
 
 // 장착 정보로 세트 찾기: { set, full } 또는 null (머리와 몸이 둘 다 맞아야 세트)
