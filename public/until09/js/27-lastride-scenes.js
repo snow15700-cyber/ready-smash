@@ -13,7 +13,7 @@
    docs/dev/commute/lastride.md 4장 1단계 */
 (function () {
 const ROAD_W = 24, HALF = ROAD_W / 2;
-const SPAN = 520, Z_NEAR = 50;
+const SPAN = 520, Z_NEAR = 50, SEG = 40;   // 길게 뻗은 것(도로·땅·인도·난간)은 40m 조각 → 장면이 조각마다 바뀜
 const C = { amber: 0xffb45a, warm: 0xffd59a, ice: 0x6fd8ff, red: 0xff3a2a };
 
 function seeded(s) { return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
@@ -117,7 +117,7 @@ function roadTex(kind) {
         [w / 4, w * 3 / 4].forEach(x => { for (let y = 0; y < h; y += 128) g.fillRect(x - 2, y, 4, 64); });
     }, true);
 }
-const ROAD_TEX_LEN = 24;   // 그림 한 장 = 24m
+const ROAD_TEX_LEN = 20;   // 그림 한 장 = 20m (조각 40m에 2장)
 
 // 눈밭 땅
 function snowTex(tint = '#8291ae') {
@@ -239,6 +239,9 @@ function abandonedCar(r, opts = {}) {
     const type = CAR_MODELS[Math.floor(r() * CAR_MODELS.length)];
     const shade = 0x8a95a8 + Math.floor(r() * 3) * 0x060606;
     const c = createCarMesh(type, opts.color != null ? opts.color : shade);
+    // 버려진 차라 불빛은 모두 꺼짐(전조등·미등·네온 → 어두운 색, 빛 번짐 숨김)
+    const dead = [CARMAT.head, CARMAT.tail, CARMAT.neonCyan, CARMAT.neonCyanGlow, CARMAT.orange];
+    c.mesh.traverse(o => { if (o.isSprite) o.visible = false; else if (o.material && dead.includes(o.material)) o.material = MAT.lampOff; });
     const g = new THREE.Group(); g.add(c.mesh);
     const roofY = type === 'santafe' ? 1.9 : 1.55;
     box(c.width * 0.8, 0.22, c.length * 0.42, MAT.snow, 0, roofY, 0.15, g);           // 지붕 눈
@@ -273,15 +276,16 @@ function railTex(kind) {
         }
     }, true);
 }
-function railing(root, x, kind, len = 900, h = 1.4) {
-    const tex = railTex(kind); tex.repeat.set(len / (kind === 'bridge' ? 6 : 12), 1);
-    const m = mesh(new THREE.PlaneGeometry(len, h), new THREE.MeshLambertMaterial({ map: tex, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide }), x, h / 2, -len / 2 + 60, root);
+// 난간 한 조각(길이 SEG) — 장면 조각(strip)마다 하나씩
+const railMats = {};
+function railing(parent, x, kind, h = 1.4) {
+    if (!railMats[kind]) { const tex = railTex(kind); tex.repeat.set(SEG / (kind === 'bridge' ? 5 : 20), 1); railMats[kind] = new THREE.MeshLambertMaterial({ map: tex, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide }); }
+    const m = mesh(new THREE.PlaneGeometry(SEG, h), railMats[kind], x, h / 2, 0, parent);
     m.rotation.y = Math.PI / 2;
     if (kind !== 'fence') {   // 가로대(W빔) + 위에 쌓인 눈
-        box(0.25, 0.35, len, MAT.steel, x, h * 0.75, -len / 2 + 60, root);
-        box(0.3, 0.1, len, MAT.snow, x, h * 0.75 + 0.22, -len / 2 + 60, root);
+        box(0.25, 0.35, SEG, MAT.steel, x, h * 0.75, 0, parent);
+        box(0.3, 0.1, SEG, MAT.snow, x, h * 0.75 + 0.22, 0, parent);
     }
-    return tex;
 }
 // 사람 실루엣(웅크림) — 주행 장면에선 작게, 불가에만
 function huddled(r, sit) {
@@ -336,11 +340,11 @@ function tickSmoke(list, t) {
 
 /* ---------- 장면 1: 🏢 마지막 퇴근 ---------- */
 function buildOffice(root, ctx) {
-    const sc = scroller(root), r = seeded(101), lamps = [];
+    const sc = ctx.sc, r = seeded(101), lamps = [];
     const facades = [0, 1, 2, 3, 4].map(i => facadeTex(200 + i, 0.012 + (i % 2) * 0.008));
     const mats = facades.map(f => new THREE.MeshLambertMaterial({ map: f.map, emissive: 0xffffff, emissiveMap: f.glow, color: 0xb8c0d0 }));
     // 인도(눈 덮임)
-    [-1, 1].forEach(sd => { box(9, 0.3, 900, MAT.snowDim, sd * (HALF + 4.5), 0.15, -390, root); });
+    ctx.strip(g => [-1, 1].forEach(sd => box(9, 0.3, SEG, MAT.snowDim, sd * (HALF + 4.5), 0.15, 0, g)));
     // 교차로 2개(260m마다): 가로 도로 · 횡단보도 · 전선에 매달린 신호등
     const crossTex = roadTex('clear');
     [0, -260].forEach(z0 => {
@@ -400,7 +404,7 @@ function buildOffice(root, ctx) {
         box(w, h, 20, basic(0x0b0d16, { fog: false }), x, h / 2 - 5, -500 - r() * 30, far);
         if (r() < 0.4) { const gl = glow(C.amber, 2.2, 0.8); gl.position.set(x + (r() - 0.5) * w * 0.6, h * (0.3 + r() * 0.5), -488); far.add(gl); }
     }
-    root.add(far);
+    ctx.far.add(far);
     return {
         sc, roadKind: 'clear', fog: [0x161626, 70, 330], snow: { n: 1200, fall: 3, wind: 0.2 },
         sky: skyTex([[0, '#070912'], [0.55, '#151a33'], [0.8, '#3a1d2e'], [0.9, '#a3271f'], [0.95, '#d23a22'], [1, '#2a1520']]),
@@ -411,10 +415,10 @@ function buildOffice(root, ctx) {
 
 /* ---------- 장면 2: 🏭 증기 도시 ---------- */
 function buildSteam(root, ctx) {
-    const sc = scroller(root), r = seeded(202), lamps = [], fires = [], smokes = [];
+    const sc = ctx.sc, r = seeded(202), lamps = [], fires = [], smokes = [];
     const facades = [0, 1, 2].map(i => facadeTex(300 + i, 0.02, true));
     const mats = facades.map(f => new THREE.MeshLambertMaterial({ map: f.map, emissive: 0xffffff, emissiveMap: f.glow, color: 0xc0a8a0 }));
-    [-1, 1].forEach(sd => { box(10, 0.3, 900, MAT.snowDim, sd * (HALF + 5), 0.15, -390, root); });
+    ctx.strip(g => [-1, 1].forEach(sd => box(10, 0.3, SEG, MAT.snowDim, sd * (HALF + 5), 0.15, 0, g)));
     // 벽돌 공장·집 (낮고 바짝)
     [-1, 1].forEach(sd => {
         let z = 30;
@@ -486,7 +490,7 @@ function buildSteam(root, ctx) {
     const core = glow(0xff6a2a, 110, 0.55); core.position.set(0, 100, 10); tower.add(core);
     const core2 = glow(0xffa050, 50, 0.6); core2.position.set(0, 98, 20); tower.add(core2);
     smokes.push(smoke(tower, 0, 120, 0, { color: 0x3a2a30, size: 70, rise: 120, drift: 40, op: 0.55, speed: 0.04, n: 8 }));
-    root.add(tower);
+    ctx.far.add(tower);
     return {
         sc, roadKind: 'snowy', fog: [0x1a2030, 50, 300], snow: { n: 1500, fall: 3.5, wind: 0.6 },
         sky: skyTex([[0, '#06080f'], [0.5, '#141a2c'], [0.82, '#2c2532'], [0.93, '#4a2a2a'], [1, '#1a2030']]),
@@ -494,25 +498,26 @@ function buildSteam(root, ctx) {
         update(t) {
             flickerFires(fires, t); tickSmoke(smokes, t);
             const k = 0.5 + 0.12 * Math.sin(t * 1.7) + 0.08 * Math.sin(t * 5.3) - (Math.sin(t * 0.6) > 0.93 ? 0.3 : 0);   // 꺼질 듯 말 듯
-            core.material.opacity = k; core2.material.opacity = k + 0.05;
+            core.material.userData.base = k; core2.material.userData.base = k + 0.05;
         },
     };
 }
 
 /* ---------- 장면 3: 🌉 얼어붙은 강 다리 ---------- */
 function buildBridge(root, ctx) {
-    const sc = scroller(root), r = seeded(303), lamps = [];
-    ctx.ground.visible = false;
-    // 아래 얼어붙은 강
+    const sc = ctx.sc, r = seeded(303), lamps = [];
+    ctx.groundKind = 'none';
+    // 아래 얼어붙은 강 + 다리 바닥 + 난간 (40m 조각)
     const ice = iceTex(false), iceG = iceTex(true);
-    [ice, iceG].forEach(t => t.repeat.set(12, 8));
-    const river = mesh(new THREE.PlaneGeometry(1600, 1000), new THREE.MeshLambertMaterial({ map: ice, emissive: 0xffffff, emissiveMap: iceG, emissiveIntensity: 0.55 }), 0, -26, -300, root);
-    river.rotation.x = -Math.PI / 2;
-    ctx.scrollTex.push([ice, 1000 / 8], [iceG, 1000 / 8]);
-    // 다리 바닥 + 난간
-    box(ROAD_W + 4, 2.2, 900, MAT.concrete, 0, -1.1, -390, root);
-    box(ROAD_W + 6, 1.2, 900, lambert(0x2a313c), 0, -2.8, -390, root);
-    [-1, 1].forEach(sd => { box(1.6, 0.5, 900, MAT.snow, sd * (HALF + 0.9), 0.25, -390, root); ctx.scrollTex.push([railing(root, sd * (HALF + 1.8), 'bridge'), 6]); });
+    [ice, iceG].forEach(t => t.repeat.set(1600 / 80, SEG / 80));
+    const iceMat = new THREE.MeshLambertMaterial({ map: ice, emissive: 0xffffff, emissiveMap: iceG, emissiveIntensity: 0.55 });
+    const deckMat = lambert(0x2a313c);
+    ctx.strip((g) => {
+        const river = mesh(new THREE.PlaneGeometry(1600, SEG), iceMat, 0, -26, 0, g); river.rotation.x = -Math.PI / 2;
+        box(ROAD_W + 4, 2.2, SEG, MAT.concrete, 0, -1.1, 0, g);
+        box(ROAD_W + 6, 1.2, SEG, deckMat, 0, -2.8, 0, g);
+        [-1, 1].forEach(sd => { box(1.6, 0.5, SEG, MAT.snow, sd * (HALF + 0.9), 0.25, 0, g); railing(g, sd * (HALF + 1.8), 'bridge'); });
+    });
     // 주탑(260m마다) + 늘어진 큰 줄 + 세로 줄
     const TH = 62, TX = HALF + 4.5;
     for (let i = 0; i < 2; i++) {
@@ -560,7 +565,7 @@ function buildBridge(root, ctx) {
     // 멀리 완전히 꺼진 도시(가만히)
     const far = new THREE.Group();
     for (let i = 0; i < 40; i++) { const w = 12 + r() * 26, h = 20 + r() * 70, x = (r() - 0.5) * 900; box(w, h, 20, basic(0x0a0e18, { fog: false }), x, h / 2 - 20, -520 - r() * 40, far); }
-    root.add(far);
+    ctx.far.add(far);
     return {
         sc, roadKind: 'snowy', fog: [0x0c1222, 60, 340], snow: { n: 900, fall: 2.5, wind: 0.4 },
         sky: skyTex([[0, '#03050a'], [0.6, '#070b16'], [0.92, '#0f1626'], [1, '#0c1222']]),
@@ -571,19 +576,21 @@ function buildBridge(root, ctx) {
 
 /* ---------- 장면 4: 🚂 설원의 열차 ---------- */
 function buildTrain(root, ctx) {
-    const sc = scroller(root), r = seeded(404), smokes = [];
+    const sc = ctx.sc, r = seeded(404), smokes = [];
     // 왼쪽 가드레일
-    ctx.scrollTex.push([railing(root, -(HALF + 1.5), 'guard', 900, 1.1), 12]);
-    // 선로(왼쪽): 침목 그림(흐름) + 레일 2줄
+    // 선로(왼쪽): 침목 그림 + 레일 2줄 (40m 조각, 가드레일도)
     const TX = -(HALF + 9);
     const sleepers = canvasTex(64, 256, (g, w, h) => {
         g.fillStyle = '#8a98ae'; g.fillRect(0, 0, w, h);
         for (let y = 0; y < h; y += 32) { g.fillStyle = '#3a2e28'; g.fillRect(4, y, w - 8, 12); g.fillStyle = 'rgba(220,230,245,0.5)'; g.fillRect(4, y, w - 8, 3); }
     }, true);
-    sleepers.repeat.set(1, 900 / 8);
-    const bed = mesh(new THREE.PlaneGeometry(4.6, 900), new THREE.MeshLambertMaterial({ map: sleepers }), TX, 0.08, -390, root); bed.rotation.x = -Math.PI / 2;
-    ctx.scrollTex.push([sleepers, 8]);
-    [-1, 1].forEach(sd => box(0.18, 0.25, 900, lambert(0x5a6070), TX + sd * 1.45, 0.25, -390, root));
+    sleepers.repeat.set(1, SEG / 8);
+    const bedMat = new THREE.MeshLambertMaterial({ map: sleepers }), railMat = lambert(0x5a6070);
+    ctx.strip((g) => {
+        railing(g, -(HALF + 1.5), 'guard', 1.1);
+        const bed = mesh(new THREE.PlaneGeometry(4.6, SEG), bedMat, TX, 0.08, 0, g); bed.rotation.x = -Math.PI / 2;
+        [-1, 1].forEach(sd => box(0.18, 0.25, SEG, railMat, TX + sd * 1.45, 0.25, 0, g));
+    });
     // 열차: 기관차 + 객차 20칸 (창마다 따뜻한 불빛)
     const train = new THREE.Group(); train.position.x = TX; train.scale.setScalar(1.3); root.add(train);
     const winTex = canvasTex(512, 64, (g, w, h) => {
@@ -647,16 +654,23 @@ function buildTrain(root, ctx) {
         sc, roadKind: 'snowy', fog: [0x0e1526, 40, 290], snow: { n: 1600, fall: 3, wind: 1.6 },
         sky: skyTex([[0, '#020308'], [0.7, '#060a14'], [0.93, '#101a2c'], [1, '#0e1526']]),
         hemi: [0x46587e, 0x05070c, 0.55], moon: [0x9ab0ff, 0.3],
-        update(t) {
+        update(t, dz, info) {
             tickSmoke(smokes, t);
-            train.position.z = -40 - 30 * Math.sin(t * 0.12);   // 앞서거니 뒤서거니
+            // 장면이 시작되면 뒤에서 따라와 옆에 붙고(8초), 끝나기 6초 전부터 앞으로 멀어져 사라짐
+            train.visible = info.active;
+            if (!info.active) return;
+            const ease = k => k * k * (3 - 2 * k);
+            let z = -40 - 30 * Math.sin(t * 0.12);   // 앞서거니 뒤서거니
+            if (info.tIn < 8) z = 420 + (z - 420) * ease(info.tIn / 8);
+            if (info.tLeft < 6) z = z + (-700 - z) * ease(1 - info.tLeft / 6);
+            train.position.z = z;
         },
     };
 }
 
 /* ---------- 장면 5: 🏠 그의 집 ---------- */
 function buildHouse(root, ctx) {
-    const sc = scroller(root), r = seeded(505), smokes = [];
+    const sc = ctx.sc, r = seeded(505), smokes = [];
     // 부러진 울타리 + 반사 기둥
     for (let i = 0; i < 24; i++) {
         const sd = i % 2 ? 1 : -1, g = new THREE.Group();
@@ -706,7 +720,7 @@ function buildHouse(root, ctx) {
             g.fillStyle = gr; g.fillRect(x, top, 3, 120);
         }
     }, true);
-    const aurora = mesh(new THREE.PlaneGeometry(900, 260), additive(0xffffff, 0.9, auroraTex, { fog: false, side: THREE.DoubleSide }), 0, 190, -540, root);
+    const aurora = mesh(new THREE.PlaneGeometry(900, 260), additive(0xffffff, 0.9, auroraTex, { fog: false, side: THREE.DoubleSide }), 0, 190, -540, ctx.far);
     aurora.rotation.x = 0.25;
     return {
         sc, roadKind: 'buried', fog: [0x0f1828, 60, 300], snow: { n: 2200, fall: 4, wind: 1.2 }, traffic: false,
@@ -714,9 +728,12 @@ function buildHouse(root, ctx) {
             const r2 = seeded(9); for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(255,255,255,${0.15 + r2() * 0.5})`; g.fillRect(r2() * w, r2() * h * 0.7, 1.5, 1.5); }
         }),
         hemi: [0x5a72a0, 0x06080e, 0.6], moon: [0x9adcd0, 0.28],
-        update(t, dz) {
+        update(t, dz, info) {
             tickSmoke(smokes, t);
-            auroraTex.offset.x = t * 0.004; aurora.material.opacity = 0.75 + 0.2 * Math.sin(t * 0.4);
+            // 집 = 도착지: 장면이 시작되면 멀리서 다가와 8초 뒤 길 끝(z -62)에 멈춤
+            house.visible = info.active || info.tNext < 6;
+            house.position.z = info.active ? -62 - Math.max(0, 8 - info.tIn) * info.speed : -62 - (info.tNext + 8) * info.speed;
+            auroraTex.offset.x = t * 0.004; aurora.material.userData.base = 0.75 + 0.2 * Math.sin(t * 0.4);
             wg.material.opacity = 0.65 + 0.12 * Math.sin(t * 2.1) + (Math.sin(t * 0.9) > 0.97 ? -0.4 : 0);   // 겨우 버티는 불빛
         },
     };
@@ -724,10 +741,12 @@ function buildHouse(root, ctx) {
 
 /* ---------- 장면 6: 🌨️ 눈보라 ---------- */
 function buildBlizzard(root, ctx) {
-    const sc = scroller(root), r = seeded(606), lamps = [];
-    [-1, 1].forEach(sd => ctx.scrollTex.push([railing(root, sd * (HALF + 1.5), 'guard', 900, 1.1), 12]));
-    // 반대편 차로(왼쪽 너머)
-    const opp = mesh(new THREE.PlaneGeometry(22, 900), new THREE.MeshLambertMaterial({ map: ctx.roadTexFor('snowy') }), -(HALF + 16), 0.02, -390, root); opp.rotation.x = -Math.PI / 2;
+    const sc = ctx.sc, r = seeded(606), lamps = [];
+    // 가드레일 + 반대편 차로(왼쪽 너머) (40m 조각)
+    ctx.strip((g) => {
+        [-1, 1].forEach(sd => railing(g, sd * (HALF + 1.5), 'guard', 1.1));
+        const opp = mesh(new THREE.PlaneGeometry(22, SEG), ctx.roadMat('snowy'), -(HALF + 16), 0.02, 0, g); opp.rotation.x = -Math.PI / 2;
+    });
     for (let i = 0; i < 9; i++) { const sd = i % 2 ? 1 : -1, l = streetLamp(sd, i % 2 === 0, { h: 10, reach: 3 }); l.position.x = sd * (HALF + 3); lamps.push(sc.add(l, -i * 58)); }
     for (let i = 0; i < 14; i++) {
         const sd = r() < 0.5 ? -1 : 1, c = abandonedCar(r, { buried: r() < 0.4 });
@@ -740,38 +759,40 @@ function buildBlizzard(root, ctx) {
         const g = new THREE.Group();
         [-0.8, 0.8].forEach(x => { const h = glow(0xfff2d0, 2.6, 0.9); h.position.set(x, 0.9, 0); g.add(h); });
         g.position.set(-(HALF + 11 + (i % 2) * 6), 0, -60 - i * 120);
-        root.add(g); oncoming.push(g);
+        ctx.root.add(g); oncoming.push(g);
     }
     return {
         sc, roadKind: 'snowy', fog: [0x2c3549, 2, 62], snow: { n: 3500, fall: 2, wind: 3, streak: true }, tailLights: true,
         sky: skyTex([[0, '#0a0f1a'], [1, '#1a2234']]),
         hemi: [0x5a6a90, 0x0a0c14, 0.7], moon: [0x9ab0ff, 0.2],
-        update(t, dz) {
+        update(t, dz, info) {
             flickerLamps(lamps, t);
             oncoming.forEach(g => { g.position.z += dz * 2.2; if (g.position.z > 30) g.position.z -= 480; });
+            oncoming.forEach(g => { g.visible = info.active; });
         },
     };
 }
 
 /* ---------- 장면 7: 🧊 갈림길 · 얼음 호수 ---------- */
 function buildLake(root, ctx) {
-    const sc = scroller(root), r = seeded(707);
-    ctx.ground.position.x = HALF + 4 - 800;   // 눈밭은 왼쪽만, 오른쪽은 얼음
-    // 오른쪽 = 얼음 호수 (도로 오른쪽 가장자리부터)
+    const sc = ctx.sc, r = seeded(707);
+    ctx.groundKind = 'left';   // 눈밭은 왼쪽만, 오른쪽은 얼음
+    // 오른쪽 = 얼음 호수 (도로 오른쪽 가장자리부터) + 왼쪽 가드레일 (40m 조각)
     const ice = iceTex(false), iceG = iceTex(true);
-    [ice, iceG].forEach(t => t.repeat.set(6, 10));
-    const lake = mesh(new THREE.PlaneGeometry(700, 1000), new THREE.MeshLambertMaterial({ map: ice, emissive: 0xffffff, emissiveMap: iceG, emissiveIntensity: 0.8 }), HALF + 4 + 350, -0.25, -300, root);
-    lake.rotation.x = -Math.PI / 2;
-    ctx.scrollTex.push([ice, 100], [iceG, 100]);
+    [ice, iceG].forEach(t => t.repeat.set(700 / 100, SEG / 100));
+    const iceMat = new THREE.MeshLambertMaterial({ map: ice, emissive: 0xffffff, emissiveMap: iceG, emissiveIntensity: 0.8 });
+    ctx.strip((g) => {
+        const lake = mesh(new THREE.PlaneGeometry(700, SEG), iceMat, HALF + 4 + 350, -0.25, 0, g); lake.rotation.x = -Math.PI / 2;
+        railing(g, -(HALF + 1.5), 'guard', 1.1);
+    });
     // 호숫가 눈 둔덕 · 깨진 얼음 조각
     for (let i = 0; i < 22; i++) { const d = drift(r, 2 + r() * 4, 0.4 + r() * 0.6, 3 + r() * 5); d.position.x = HALF + 3 + r() * 4; sc.add(d, -r() * SPAN + 40); }
     for (let i = 0; i < 18; i++) { const s = box(2 + r() * 4, 0.35, 2 + r() * 4, lambert(0x5c7aa0), HALF + 10 + r() * 30, -0.1, 0); s.rotation.set((r() - 0.5) * 0.4, r() * 3, (r() - 0.5) * 0.4); sc.add(s, -r() * SPAN + 40); }
-    // 가드레일: 왼쪽 끝까지 · 오른쪽은 갈림목 앞에서 끊김
-    ctx.scrollTex.push([railing(root, -(HALF + 1.5), 'guard', 900, 1.1), 12]);
+    // 오른쪽 가드레일은 갈림목 앞뒤만
     // 갈림목(260m마다): 오른쪽으로 빠지는 길 + 반쯤 묻힌 '통행 금지' 표지판 + 줄무늬 막대
     for (let i = 0; i < 2; i++) {
         const g = new THREE.Group();
-        const ramp = mesh(new THREE.PlaneGeometry(10, 60), new THREE.MeshLambertMaterial({ map: ctx.roadTexFor('snowy') }), HALF + 6, 0.03, -30, g); ramp.rotation.x = -Math.PI / 2; ramp.rotation.z = -0.35;
+        const ramp = mesh(new THREE.PlaneGeometry(10, 60), ctx.roadMat('snowy', 60), HALF + 6, 0.03, -30, g); ramp.rotation.x = -Math.PI / 2; ramp.rotation.z = -0.35;
         const post = box(0.35, 7, 0.35, MAT.pole, HALF + 2, 3.2, -6, g); post.rotation.z = -0.18;
         const signTex = canvasTex(256, 128, (c, w, h) => {
             c.fillStyle = '#c9c2a8'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(90,50,30,0.5)'; for (let k = 0; k < 40; k++) c.fillRect(Math.random() * w, Math.random() * h, 6, 3);
@@ -788,19 +809,19 @@ function buildLake(root, ctx) {
         sc.add(g, -40 - i * 260);
     }
     // 왼쪽 눈밭 너머 돌아가는 길(가만히 · 멀리)
-    const loop = mesh(new THREE.PlaneGeometry(14, 700), new THREE.MeshLambertMaterial({ map: ctx.roadTexFor('snowy') }), -60, 0.03, -380, root);
+    const loop = mesh(new THREE.PlaneGeometry(14, 700), ctx.roadMat('snowy', 700), -60, 0.03, -380, ctx.far);
     loop.rotation.x = -Math.PI / 2; loop.rotation.z = 0.12;
     for (let i = 0; i < 16; i++) { const d = drift(r, 4 + r() * 8, 0.8 + r() * 1.5, 6 + r() * 8); d.position.x = -(HALF + 6 + r() * 40); sc.add(d, -r() * SPAN + 40); }
     // 호수 건너 작은 집 불빛(가만히) — 가깝지만 닿지 않는
-    const far = glow(0xffc070, 7, 0.95); far.position.set(150, 2, -470); root.add(far);
-    const far2 = glow(0xffa040, 22, 0.25); far2.position.set(150, 2, -471); root.add(far2);
-    box(8, 5, 6, basic(0x0a0c12, { fog: false }), 150, 2.5, -476, root);
-    const refl = mesh(new THREE.PlaneGeometry(4, 80), additive(0xffa040, 0.18, TEX.soft, { fog: false }), 150, -0.2, -430, root); refl.rotation.x = -Math.PI / 2;
+    const far = glow(0xffc070, 7, 0.95); far.position.set(150, 2, -470); ctx.far.add(far);
+    const far2 = glow(0xffa040, 22, 0.25); far2.position.set(150, 2, -471); ctx.far.add(far2);
+    box(8, 5, 6, basic(0x0a0c12, { fog: false }), 150, 2.5, -476, ctx.far);
+    const refl = mesh(new THREE.PlaneGeometry(4, 80), additive(0xffa040, 0.18, TEX.soft, { fog: false }), 150, -0.2, -430, ctx.far); refl.rotation.x = -Math.PI / 2;
     return {
         sc, roadKind: 'snowy', fog: [0x0b1120, 50, 320], snow: { n: 1100, fall: 2.5, wind: 0.8 },
         sky: skyTex([[0, '#020308'], [0.75, '#060a14'], [0.94, '#0e1626'], [1, '#0b1120']]),
         hemi: [0x46587e, 0x05070c, 0.5], moon: [0x9ab0ff, 0.3],
-        update(t) { far.material.opacity = 0.8 + 0.15 * Math.sin(t * 1.3); },
+        update(t) { far.material.userData.base = 0.8 + 0.15 * Math.sin(t * 1.3); },
     };
 }
 
@@ -810,87 +831,179 @@ const LASTRIDE_SCENES = [
     ['house', '🏠 그의 집'], ['blizzard', '🌨️ 눈보라'], ['lake', '🧊 갈림길·얼음 호수'],
 ];
 
-/* ---------- 공통 틀: 하늘 · 땅 · 도로 · 빛 · 눈 ---------- */
-function buildLastride(scene, kind) {
+/* ---------- 이어 달리기 순서 (장면 이음새 시안, 12/13) ----------
+   tour = 장면을 차례로 지나감(초). 곡이 정해지면(3단계) 곡의 바뀌는 마디에 맞춰 다시 정함.
+   home = 집으로 가는 길(엔딩 ①·②) · lake = 갈림길에서 얼음 호수 지름길(엔딩 ③) */
+const LASTRIDE_TOURS = {
+    home: [['office', 18], ['steam', 18], ['bridge', 16], ['train', 18], ['house', 14]],
+    lake: [['office', 18], ['steam', 18], ['bridge', 16], ['train', 18], ['lake', 14]],
+};
+function makeTimeline(list) {
+    const total = list.reduce((a, [, d]) => a + d, 0);
+    const wrap = (t) => ((t % total) + total) % total;
+    function occurrence(t) {
+        const base = t - wrap(t); let acc = 0;
+        for (const [kind, d] of list) { if (wrap(t) < acc + d) return { kind, start: base + acc, end: base + acc + d }; acc += d; }
+        return { kind: list[0][0], start: base, end: base + list[0][1] };
+    }
+    function untilNext(kind, t) {   // 다음에 그 장면이 시작될 때까지 남은 초
+        let best = Infinity, acc = 0;
+        for (const [k, d] of list) { if (k === kind) { let dt = acc - wrap(t); if (dt < 0) dt += total; best = Math.min(best, dt); } acc += d; }
+        return best;
+    }
+    return { total, wrap, occurrence, untilNext, at: (t) => occurrence(t).kind };
+}
+
+/* ---------- 공통 틀: 하늘 · 땅 · 도로 · 빛 · 눈 + 장면 이음새 ----------
+   buildLastride(scene, 'office' 같은 장면 하나 | 'home' · 'lake' 이어 달리기)
+   이음새 = 네온 출근길 3-8장 방식: 물체마다 '내 차가 그 자리에 닿는 때'의 장면일 때만 보임
+   → 다음 장면 입구가 멀리서 다가오고 지나온 뒤쪽은 앞 장면이 남음. 안개·하늘·빛·눈은 천천히 바뀜. */
+function buildLastride(scene, which) {
+    const list = LASTRIDE_TOURS[which] || [[which, 1e6]];
+    const tour = !!LASTRIDE_TOURS[which];
+    const tl = makeTimeline(list);
+    const kinds = [...new Set(list.map(([k]) => k))];
     const root = new THREE.Group(); scene.add(root);
-    const scrollTex = [];   // [그림, 그림 한 장 길이(m)] — 매 프레임 흐름
-    const roadTexCache = {};
-    const roadTexFor = (k) => { if (!roadTexCache[k]) { const t = roadTex(k); t.repeat.set(1, 900 / ROAD_TEX_LEN); roadTexCache[k] = t; scrollTex.push([t, ROAD_TEX_LEN]); } return roadTexCache[k]; };
-    const snowT = snowTex(); snowT.repeat.set(1600 / 40, 900 / 40); scrollTex.push([snowT, 40]);
-    const ground = mesh(new THREE.PlaneGeometry(1600, 900), new THREE.MeshLambertMaterial({ map: snowT }), 0, -0.05, -390, root); ground.rotation.x = -Math.PI / 2;
-    const ctx = { ground, scrollTex, roadTexFor };
-    const s = BUILDERS[kind](root, ctx);
-    // 도로
-    const road = mesh(new THREE.PlaneGeometry(ROAD_W + 2, 900), new THREE.MeshLambertMaterial({ map: roadTexFor(s.roadKind) }), 0, 0.01, -390, root); road.rotation.x = -Math.PI / 2;
-    // 하늘(멀리 큰 판, 안개 안 받음)
-    const sky = mesh(new THREE.PlaneGeometry(1500, 460), basic(0xffffff, { map: s.sky, fog: false, depthWrite: false }), 0, 210, -585, root);
-    sky.renderOrder = -1;
-    scene.background = new THREE.Color(s.fog[0]);
-    scene.fog = new THREE.Fog(s.fog[0], s.fog[1], s.fog[2]);
-    // 빛: 하늘빛(위 푸름/아래 어둠) + 달빛
-    const hemi = new THREE.HemisphereLight(s.hemi[0], s.hemi[1], s.hemi[2] * 1.7); root.add(hemi);
-    const moon = new THREE.DirectionalLight(s.moon[0], s.moon[1] * 2); moon.position.set(-40, 80, -60); root.add(moon);
+
+    // 도로 그림(눈 정도마다 하나) · 길이마다 반복 수가 달라 그림을 복제해 씀
+    const roadCanvas = {}, roadMats = {};
+    function roadMat(k, len = SEG) {
+        const key = k + '_' + len;
+        if (!roadMats[key]) {
+            if (!roadCanvas[k]) roadCanvas[k] = roadTex(k);
+            const t = roadCanvas[k].clone(); t.needsUpdate = true; t.repeat.set(1, len / ROAD_TEX_LEN);
+            roadMats[key] = new THREE.MeshLambertMaterial({ map: t });
+        }
+        return roadMats[key];
+    }
+    const snowFull = snowTex(); snowFull.repeat.set(1600 / 40, SEG / 40);
+    const snowLeft = snowFull.clone(); snowLeft.needsUpdate = true; snowLeft.repeat.set(800 / 40, SEG / 40);
+    const groundMats = { full: new THREE.MeshLambertMaterial({ map: snowFull }), left: new THREE.MeshLambertMaterial({ map: snowLeft }) };
+
+    const built = {};
+    kinds.forEach(kind => {
+        const sroot = new THREE.Group(); root.add(sroot);
+        const far = new THREE.Group(); sroot.add(far);
+        const ctx = { root: sroot, sc: scroller(sroot), far, roadMat, groundKind: 'full' };
+        ctx.strip = (make) => { for (let i = 0; i < SPAN / SEG; i++) { const g = new THREE.Group(); make(g, i); ctx.sc.add(g, Z_NEAR + 30 - SEG / 2 - i * SEG); } };
+        const s = BUILDERS[kind](sroot, ctx);
+        // 도로 + 눈밭 (40m 조각)
+        ctx.strip((g) => {
+            const road = mesh(new THREE.PlaneGeometry(ROAD_W + 2, SEG), roadMat(s.roadKind), 0, 0.01, 0, g); road.rotation.x = -Math.PI / 2;
+            if (ctx.groundKind === 'full') { const gr = mesh(new THREE.PlaneGeometry(1600, SEG), groundMats.full, 0, -0.05, 0, g); gr.rotation.x = -Math.PI / 2; }
+            if (ctx.groundKind === 'left') { const gr = mesh(new THREE.PlaneGeometry(800, SEG), groundMats.left, HALF + 4 - 400, -0.05, 0, g); gr.rotation.x = -Math.PI / 2; }
+        });
+        // 하늘(멀리 큰 판, 안개 안 받음) — 장면마다 하나, 서로 겹쳐 바뀜
+        const sky = mesh(new THREE.PlaneGeometry(1500, 460), basic(0xffffff, { map: s.sky, fog: false, depthWrite: false, transparent: true }), 0, 210, -585 + kinds.indexOf(kind) * 0.5, root);
+        sky.renderOrder = -1;
+        // 멀리 있는 것(실루엣·탑·오로라)은 투명도로 천천히 나타남/사라짐
+        const fadeMats = [];
+        far.traverse(o => { if (o.material && !fadeMats.includes(o.material)) { fadeMats.push(o.material); if (o.material.userData.base == null) o.material.userData.base = o.material.opacity; o.material.transparent = true; } });
+        built[kind] = { s, ctx, sky, fadeMats, w: null };
+    });
+
+    // 빛 · 안개 (장면 쪽으로 천천히)
+    const first = built[tl.at(0)].s;
+    scene.fog = new THREE.Fog(first.fog[0], first.fog[1], first.fog[2]);
+    scene.background = new THREE.Color(first.fog[0]);
+    const hemi = new THREE.HemisphereLight(first.hemi[0], first.hemi[1], first.hemi[2] * 1.7); root.add(hemi);
+    const moon = new THREE.DirectionalLight(first.moon[0], first.moon[1] * 2); moon.position.set(-40, 80, -60); root.add(moon);
     const fill = new THREE.DirectionalLight(0x8090c0, 0.35); fill.position.set(10, 20, 40); root.add(fill);   // 뒤에서 차·건물 앞면을 살짝
-    // 눈: 점(보통) 또는 선(눈보라 = 빠르게 날아와 줄처럼)
-    const N = s.snow.n, pos = new Float32Array(N * 3), vel = new Float32Array(N), r = seeded(77);
+    const env = { n: first.snow.n, fall: first.snow.fall, wind: first.snow.wind, streak: first.snow.streak ? 1 : 0 };
+    const tmpC = new THREE.Color();
+
+    // 눈: 점(보통) + 선(눈보라 = 빠르게 날아와 줄처럼, 눈보라 장면 쪽으로 갈수록 진하게)
+    const NP = Math.max(...kinds.map(k => built[k].s.snow.streak ? 0 : built[k].s.snow.n), 1);
+    const NL = Math.max(...kinds.map(k => built[k].s.snow.streak ? built[k].s.snow.n : 0), 0);
+    const N = Math.max(NP, NL), pos = new Float32Array(N * 3), vel = new Float32Array(N), r = seeded(77);
     const BX = 70, BY = 34, BZ0 = -170, BZ1 = 24;
     for (let i = 0; i < N; i++) { pos[i * 3] = (r() - 0.5) * BX * 2; pos[i * 3 + 1] = r() * BY; pos[i * 3 + 2] = BZ0 + r() * (BZ1 - BZ0); vel[i] = 0.6 + r() * 0.8; }
-    let snow, snowPos, streakPos;
-    if (s.snow.streak) {
-        streakPos = new Float32Array(N * 6);
-        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(streakPos, 3));
-        snow = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xdfe8ff, transparent: true, opacity: 0.32, fog: true, depthWrite: false }));
-    } else {
-        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-        snow = new THREE.Points(geo, new THREE.PointsMaterial({ map: TEX.soft, color: 0xeef4ff, size: 0.42, transparent: true, opacity: 0.9, depthWrite: false, fog: true }));
+    const pgeo = new THREE.BufferGeometry(); pgeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const points = new THREE.Points(pgeo, new THREE.PointsMaterial({ map: TEX.soft, color: 0xeef4ff, size: 0.42, transparent: true, opacity: 0.9, depthWrite: false, fog: true }));
+    points.frustumCulled = false; root.add(points);
+    let lines = null, streakPos = null;
+    if (NL) {
+        streakPos = new Float32Array(NL * 6);
+        const lgeo = new THREE.BufferGeometry(); lgeo.setAttribute('position', new THREE.BufferAttribute(streakPos, 3));
+        lines = new THREE.LineSegments(lgeo, new THREE.LineBasicMaterial({ color: 0xdfe8ff, transparent: true, opacity: 0.32, fog: true, depthWrite: false }));
+        lines.frustumCulled = false; root.add(lines);
     }
-    snow.frustumCulled = false; root.add(snow);
-    snowPos = pos;
 
     // 내 차 빛: 헤드라이트가 길에 비침 + 빨간 미등 번짐 (차 메시에 붙임)
     function carLight(carMesh) {
         const beam = mesh(new THREE.PlaneGeometry(9, 30), additive(0xffd890, 0.55, TEX.beam, { fog: true }), 0, 0.08, -17, carMesh);
         beam.rotation.x = -Math.PI / 2;
-        const near = pool(0xffd890, 6, 6, 0.3, carMesh, 0, -3.5, 0.07);
-        [-0.7, 0.7].forEach(x => { const hl = glow(0xfff0c8, 1.6, 0.95, true); hl.position.set(x, 0.75, -2.2); carMesh.add(hl); const tl = glow(0xff2a1a, 1.3, 0.9, true); tl.position.set(x, 0.85, 2.15); carMesh.add(tl); });
+        pool(0xffd890, 6, 6, 0.3, carMesh, 0, -3.5, 0.07);
+        [-0.7, 0.7].forEach(x => { const hl = glow(0xfff0c8, 1.6, 0.95, true); hl.position.set(x, 0.75, -2.2); carMesh.add(hl); const tl2 = glow(0xff2a1a, 1.3, 0.9, true); tl2.position.set(x, 0.85, 2.15); carMesh.add(tl2); });
         pool(0xff2a1a, 4, 4, 0.22, carMesh, 0, 3.4, 0.07);
     }
-    // 다른 차: 뒤에서 보이는 미등(어둠·눈보라 속에서도 보이게 안개 무시)
+    let t = 0, lastSpeed = 100, snap = true;   // snap = 처음 한 번은 바로 그 장면 모습으로
+    // 다른 차: 뒤에서 보이는 미등(어둠·눈보라 속에서도 보이게)
     function trafficLight(carMesh) {
-        [-0.75, 0.75].forEach(x => { const tl = glow(0xff2a1a, s.tailLights ? 2.2 : 1.4, 0.95, !s.tailLights); tl.position.set(x, 0.85, 2.15); carMesh.add(tl); });
+        const strong = !!built[tl.at(t + 2)].s.tailLights;
+        [-0.75, 0.75].forEach(x => { const g = glow(0xff2a1a, strong ? 2.2 : 1.4, 0.95, !strong); g.position.set(x, 0.85, 2.15); carMesh.add(g); });
         pool(0xff2a1a, 4, 5, 0.25, carMesh, 0, 3.6, 0.07);
-        if (s.tailLights) { const hb = mesh(new THREE.PlaneGeometry(7, 22), additive(0xffd890, 0.3, TEX.beam, { fog: false }), 0, 0.08, -13, carMesh); hb.rotation.x = -Math.PI / 2; }
+        if (strong) { const hb = mesh(new THREE.PlaneGeometry(7, 22), additive(0xffd890, 0.3, TEX.beam, { fog: false }), 0, 0.08, -13, carMesh); hb.rotation.x = -Math.PI / 2; }
     }
 
-    let t = 0;
-    return {
-        root, kind, fog: scene.fog, traffic: s.traffic !== false, carLight, trafficLight,
-        update(dt, speed) {
-            t += dt; const dz = speed * dt;
-            s.sc.tick(dz);
-            scrollTex.forEach(([tex, len]) => { tex.offset.y = (tex.offset.y + dz / len) % 1; });
-            // 눈
-            const wind = s.snow.wind, fall = s.snow.fall;
-            for (let i = 0; i < N; i++) {
-                const k = i * 3, v = vel[i];
-                pos[k] += Math.sin(t * 0.8 + i) * 0.02 + wind * v * dt * (s.snow.streak ? 4 : 1);
-                pos[k + 1] -= fall * v * dt * (s.snow.streak ? 2.5 : 1);
-                pos[k + 2] += dz * (s.snow.streak ? 1.5 : 0.85) + (s.snow.streak ? 30 * v * dt : 0);
-                if (pos[k + 1] < 0 || pos[k + 2] > BZ1 || pos[k] > BX) { pos[k] = (r() - 0.5) * BX * 2; pos[k + 1] = BY * (0.3 + r() * 0.7); pos[k + 2] = BZ0 + r() * 30; }
-                if (pos[k] < -BX) pos[k] += BX * 2;
-                if (streakPos) {
-                    const j = i * 6, L = 0.012 * v;
-                    streakPos[j] = pos[k]; streakPos[j + 1] = pos[k + 1]; streakPos[j + 2] = pos[k + 2];
-                    streakPos[j + 3] = pos[k] - wind * 4 * L * 3; streakPos[j + 4] = pos[k + 1] + fall * L * 4; streakPos[j + 5] = pos[k + 2] - (speed * 0.6 + 20) * L;
-                }
+    function update(dt, speed) {
+        t += dt; const dz = speed * dt; if (speed > 0) lastSpeed = speed;
+        const sp = Math.max(1, lastSpeed), occ = tl.occurrence(t);
+        const k = snap ? 1 : Math.min(1, dt * 0.5);
+        kinds.forEach(kind => {
+            const b = built[kind];
+            b.ctx.sc.tick(dz);
+            if (tour) b.ctx.sc.list.forEach(o => { o.visible = tl.at(t - o.position.z / sp) === kind; });
+            // 멀리 있는 것·하늘: 지평선(약 350m = 3.5초 앞)이 그 장면이면 나타남
+            const target = tl.at(t + 3.5) === kind ? 1 : 0;
+            b.w = b.w == null || snap ? target : b.w + (target - b.w) * Math.min(1, dt * 0.8);
+            b.ctx.far.visible = b.w > 0.01;
+            b.fadeMats.forEach(m => { m.opacity = m.userData.base * b.w; });
+            b.sky.material.opacity = b.w; b.sky.visible = b.w > 0.01;
+            const active = occ.kind === kind;
+            b.s.update(t, dz, { active, tIn: t - occ.start, tLeft: occ.end - t, tNext: active ? 0 : tl.untilNext(kind, t), speed: sp });
+        });
+        // 안개·빛·눈: 조금 앞(1.2초)의 장면 쪽으로
+        const e = built[tl.at(t + 1.2)].s;
+        scene.fog.color.lerp(tmpC.set(e.fog[0]), k); scene.background.copy(scene.fog.color);
+        scene.fog.near += (e.fog[1] - scene.fog.near) * k; scene.fog.far += (e.fog[2] - scene.fog.far) * k;
+        hemi.color.lerp(tmpC.set(e.hemi[0]), k); hemi.groundColor.lerp(tmpC.set(e.hemi[1]), k); hemi.intensity += (e.hemi[2] * 1.7 - hemi.intensity) * k;
+        moon.color.lerp(tmpC.set(e.moon[0]), k); moon.intensity += (e.moon[1] * 2 - moon.intensity) * k;
+        const st = e.snow.streak ? 1 : 0;
+        env.n += ((st ? 300 : e.snow.n) - env.n) * k; env.fall += (e.snow.fall - env.fall) * k; env.wind += (e.snow.wind - env.wind) * k; env.streak += (st - env.streak) * k;
+        // 눈
+        const nP = Math.min(N, Math.round(env.n)), nL = lines ? Math.round(NL * env.streak) : 0, streaky = env.streak > 0.5;
+        const n = Math.max(nP, nL);
+        for (let i = 0; i < n; i++) {
+            const j = i * 3, v = vel[i];
+            pos[j] += Math.sin(t * 0.8 + i) * 0.02 + env.wind * v * dt * (streaky ? 4 : 1);
+            pos[j + 1] -= env.fall * v * dt * (streaky ? 2.5 : 1);
+            pos[j + 2] += dz * (streaky ? 1.5 : 0.85) + (streaky ? 30 * v * dt : 0);
+            if (pos[j + 1] < 0 || pos[j + 2] > BZ1 || pos[j] > BX) { pos[j] = (r() - 0.5) * BX * 2; pos[j + 1] = BY * (0.3 + r() * 0.7); pos[j + 2] = BZ0 + r() * 30; }
+            if (pos[j] < -BX) pos[j] += BX * 2;
+            if (lines && i < NL) {
+                const q = i * 6, L = 0.012 * v;
+                streakPos[q] = pos[j]; streakPos[q + 1] = pos[j + 1]; streakPos[q + 2] = pos[j + 2];
+                streakPos[q + 3] = pos[j] - env.wind * 12 * L; streakPos[q + 4] = pos[j + 1] + env.fall * L * 4; streakPos[q + 5] = pos[j + 2] - (speed * 0.6 + 20) * L;
             }
-            snow.geometry.attributes.position.needsUpdate = true;
-            s.update(t, dz);
-        },
+        }
+        pgeo.setDrawRange(0, nP); pgeo.attributes.position.needsUpdate = true;
+        if (lines) { lines.geometry.setDrawRange(0, nL * 2); lines.geometry.attributes.position.needsUpdate = true; lines.visible = nL > 0; }
+        snap = false;
+    }
+
+    return {
+        root, which, tour, timeline: tl, fog: scene.fog, carLight, trafficLight, update,
+        get time() { return t; }, set time(v) { t = v; },
+        sceneNow: () => tl.at(t),
+        trafficAhead: () => built[tl.at(t + 2)].s.traffic !== false,
+        // 이어 달리기가 처음으로 돌아갈 때 화면을 잠깐 어둡게 (0 = 밝음 · 1 = 깜깜)
+        loopDark: () => { if (!tour) return 0; const m = tl.wrap(t); return Math.max(0, 1 - m / 1.2, 1 - (tl.total - m) / 1.2); },
     };
 }
 
 window.LASTRIDE_KIT = { ROAD_W, SPAN, TEX, glow, pool };
 window.LASTRIDE_SCENES = LASTRIDE_SCENES;
+window.LASTRIDE_TOURS = LASTRIDE_TOURS;
 window.buildLastride = buildLastride;
 })();

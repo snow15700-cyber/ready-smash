@@ -15,12 +15,16 @@
   .bar button { border: 0; border-radius: 12px; padding: 8px 12px; font: 700 14px inherit; font-family: inherit; color: #fff; background: rgba(255,255,255,0.12); cursor: pointer; }
   .bar button.sel { background: #ffb45a; color: #1a1206; box-shadow: 0 0 12px #ffb45a; }
   .bar b { color: #fff; font-size: 14px; align-self: center; padding: 0 4px; }
-  body.clean .bar { display: none; }
+  body.clean .bar, body.clean #now { display: none; }
+  #now { position: fixed; right: 14px; top: 64px; color: #fff; font: 700 13px inherit; font-family: inherit; background: rgba(10,16,32,0.6); padding: 6px 10px; border-radius: 10px; }
+  #dark { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; }
 </style>
 </head>
 <body>
 <div id="game-container"><canvas id="gameCanvas"></canvas></div>
-<div class="bar top" id="sceneBar"><b>❄️ 마지막 퇴근길 — 장면 시안</b></div>
+<div id="dark"></div>
+<div class="bar top" id="sceneBar"><b>❄️ 마지막 퇴근길</b><button data-tour="home">▶ 이어 달리기(집)</button><button data-tour="lake">▶ 이어 달리기(얼음 호수)</button><b>|</b></div>
+<div id="now"></div>
 <div class="bar bottom">
   <button data-cam="game">🚗 게임 시점</button><button data-cam="ref">🎬 참고 그림 시점</button>
   <button id="pauseBtn">⏸ 멈춤</button>
@@ -52,10 +56,12 @@ function glowSprite(color, size, opts) {
 <script src="js/07-car-models.js"></script>
 <script src="js/27-lastride-scenes.js"></script>
 <script>
-/* 시안 페이지 — 주소 ?scene=office|steam|bridge|train|house|blizzard|lake &cam=game|ref &clean=1(버튼 숨김, 스크린샷용)
+/* 시안 페이지 — 주소 ?scene=office|steam|bridge|train|house|blizzard|lake | home|lake 이어 달리기(장면 이음새)
+   &cam=game|ref &clean=1(버튼 숨김, 스크린샷용) &t=초(이어 달리기 그 시간부터, 2초 달린 뒤 멈춤 — 스크린샷용)
    docs/dev/commute/lastride.md 4장 1단계 */
 const q = new URLSearchParams(location.search);
-const SCENE = q.get('scene') || 'office', CAM = q.get('cam') || 'game';
+const SCENE = q.get('tour') || q.get('scene') || 'home', CAM = q.get('cam') || 'game';
+const HOLD = q.get('t') != null ? +q.get('t') : null;
 if (q.get('clean')) document.body.classList.add('clean');
 const canvas = document.getElementById('gameCanvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -66,17 +72,18 @@ function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.asp
 addEventListener('resize', resize); resize();
 
 const world = buildLastride(scene, SCENE);
+if (HOLD != null) world.time = HOLD - 2;
 const LANES = [-9, -3, 3, 9];
 const MY_LANE = 1;
 const me = createCarMesh('pony', 0xa3232b); me.mesh.position.set(LANES[MY_LANE], 0, 0); scene.add(me.mesh);
 world.carLight(me.mesh);
 
 const cars = [];
-const MODELS = ['santafe', 'pony', 'sonata', 'grandeur'];
+const MODELS = ['santafe', 'pony', 'sonata'];   // 그랜저는 하늘색 네온이라 이 코스 분위기와 안 맞아 뺌(시안)
 const COLORS = [0x3a4252, 0x5a2a2a, 0x2a3a4a, 0x4a4a52];
 let spawnT = 0;
 function spawn(z = -200) {
-    if (!world.traffic) return;
+    if (!world.trafficAhead()) return;
     let lane = Math.floor(Math.random() * 4); if (lane === MY_LANE) lane = 2 + Math.floor(Math.random() * 2);
     const c = createCarMesh(MODELS[Math.floor(Math.random() * MODELS.length)], COLORS[Math.floor(Math.random() * COLORS.length)]);
     c.mesh.position.set(LANES[lane], 0, z); world.trafficLight(c.mesh); scene.add(c.mesh); cars.push(c.mesh);
@@ -84,7 +91,9 @@ function spawn(z = -200) {
 for (let i = 0; i < 4; i++) spawn(-40 - i * 45);
 
 const bar = document.getElementById('sceneBar');
-LASTRIDE_SCENES.forEach(([k, name]) => { const b = document.createElement('button'); b.textContent = name; b.classList.toggle('sel', k === SCENE); b.onclick = () => { q.set('scene', k); location.search = q; }; bar.appendChild(b); });
+LASTRIDE_SCENES.forEach(([k, name]) => { const b = document.createElement('button'); b.textContent = name; b.classList.toggle('sel', k === SCENE); b.onclick = () => { q.delete('tour'); q.delete('t'); q.set('scene', k); location.search = q; }; bar.appendChild(b); });
+document.querySelectorAll('[data-tour]').forEach(b => { b.classList.toggle('sel', b.dataset.tour === SCENE); b.onclick = () => { q.delete('t'); q.set('scene', b.dataset.tour); location.search = q; }; });
+const NAMES = Object.fromEntries(LASTRIDE_SCENES);
 document.querySelectorAll('[data-cam]').forEach(b => { b.classList.toggle('sel', b.dataset.cam === CAM); b.onclick = () => { q.set('cam', b.dataset.cam); location.search = q; }; });
 let paused = false;
 document.getElementById('pauseBtn').onclick = (e) => { paused = !paused; e.target.textContent = paused ? '▶ 다시' : '⏸ 멈춤'; };
@@ -92,13 +101,16 @@ document.getElementById('pauseBtn').onclick = (e) => { paused = !paused; e.targe
 const SPEED = 100;   // 길 흐르는 빠르기(m/s, 원래 코스 시작 속도쯤)
 let last = performance.now();
 function frame(now) {
-    const dt = paused ? 0 : Math.min(0.05, (now - last) / 1000); last = now;
+    let dt = paused ? 0 : Math.min(0.05, (now - last) / 1000); last = now;
+    if (HOLD != null && world.time >= HOLD) dt = 0;
     world.update(dt, SPEED);
     spawnT -= dt; if (spawnT <= 0) { spawn(); spawnT = 1.1; }
     for (let i = cars.length - 1; i >= 0; i--) { cars[i].position.z += 60 * dt; if (cars[i].position.z > 25) { removeCar(cars[i]); cars.splice(i, 1); } }
     const x = LANES[MY_LANE];
     if (CAM === 'game') { camera.position.set(x * 0.8, 8, 12); camera.lookAt(x * 0.8, 0, -20); }   // 원래 09시 카메라
     else { camera.position.set(x * 0.4, 15, 21); camera.lookAt(0, 0, -48); }                     // 참고 그림처럼 조금 더 위에서
+    document.getElementById('dark').style.opacity = world.loopDark();
+    if (world.tour) { const m = world.timeline.wrap(world.time); document.getElementById('now').textContent = `${NAMES[world.sceneNow()]} · ${m.toFixed(1)}초 / ${world.timeline.total}초`; }
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
 }
