@@ -11,7 +11,6 @@ import { canvasTex } from '../arena-kit.js';
 import { account, xmasGiftOpen, xmasGiftSkipDay, xmasGiftStatus } from '../account.js';
 import { playUI } from '../audio.js';
 import { FOUNTAIN } from '../campusLayout.js';
-import { watchIcons } from '../emojiIcons.js';
 import { hud } from '../ui/hud.js';
 import { renderMe } from '../ui/login.js';
 import { registerAddon, plazaApi } from '../ui/plazaAddons.js';
@@ -50,8 +49,6 @@ let lastLoad = 0;
 let loadedFor = null; // 누구 기준으로 불렀는지 (로그인 바뀌면 다시)
 let opening = false;
 let justOpened = null; // 방금 연 결과 { n, coins, special, fortune }
-let modal = null;
-let isOpen = false;
 
 // ───── 3D 상자 ─────
 let box3d = null; // { group, body, lid, halo, badge, hit: Box3, lidOpen: 0~1, pop: 0 }
@@ -175,7 +172,7 @@ async function load(force = false) {
       status = r;
       loadedFor = account.loggedIn ? account.nick : '';
       lastLoad = performance.now();
-      if (isOpen) render();
+      render();
     }
   } finally {
     loading = false;
@@ -207,71 +204,45 @@ async function openGift() {
   }
 }
 
-// ───── 창 ─────
-function ensureModal() {
-  if (modal) return modal;
-  modal = document.createElement('div');
-  modal.id = 'xmas-gift-pop';
-  modal.className = 'xa-backdrop hidden';
-  modal.innerHTML = '<div class="xa-card" role="dialog" aria-label="매일 선물 상자"></div>';
-  modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
-  document.body.appendChild(modal);
-  watchIcons(modal);
-  return modal;
-}
-
-function openModal() {
-  ensureModal();
-  isOpen = true;
-  justOpened = null;
-  // 상자가 왼쪽 아래, 창이 오른쪽에 오도록
+// ───── 트리 창 안 '🎁 오늘의 선물' 탭 (12/13 사용자 확정: 트리 소원 창과 한 창, 탭 3개 중 맨 앞 — 창은 wishes.js) ─────
+// wishes.js가 부름: giftTab.badge() 머리 줄 숫자 · giftTab.html() 탭 내용 · giftTab.bind(card) 버튼 연결 · giftTab.dot() 빨간 점
+// giftHooks.open(tab, focus) / .rerender() / .close() = wishes.js가 채움 (서로 불러오면 돌고 돌아서 이렇게)
+export const giftHooks = { open: null, rerender: null, close: null };
+const render = () => giftHooks.rerender?.();
+// 상자가 왼쪽 아래, 창이 오른쪽에 오도록 하는 카메라 (상자를 눌러 열 때)
+export function giftFocus() {
   const shift = IS_MOBILE ? 0 : 1.6;
-  plazaApi.view?.setInput(false);
-  plazaApi.view?.setFocus({
-    pos: [BOX.x - shift * 0.4, 3.1, BOX.z + 6.2],
-    look: [BOX.x + shift, 1.0, BOX.z],
-    rate: 4.5,
-    dur: 0.45,
-  });
-  modal.classList.remove('hidden');
-  render();
-  load(true);
-}
-
-function closeModal() {
-  if (!isOpen) return;
-  isOpen = false;
-  modal?.classList.add('hidden');
-  plazaApi.view?.setFocus(null);
-  plazaApi.view?.setInput(true);
+  return { pos: [BOX.x - shift * 0.4, 3.1, BOX.z + 6.2], look: [BOX.x + shift, 1.0, BOX.z], rate: 4.5, dur: 0.45 };
 }
 
 const mmdd = (d) => { const s = String(d || ''); return s.length >= 10 ? `${+s.slice(5, 7)}/${+s.slice(8, 10)}` : ''; };
 
-function render() {
-  if (!modal || !isOpen) return;
-  const card = modal.querySelector('.xa-card');
-  const st = status;
-  const count = st?.count || 0;
-  const days = new Map((st?.days || []).map((d) => [d.n, d]));
-  const nextN = Math.min(MAX, count + 1);
-
-  const cells = Array.from({ length: MAX }, (_, i) => {
-    const n = i + 1, d = days.get(n), sp = SPECIAL.includes(n);
-    const isNext = !d && n === nextN && ready();
-    const cls = ['xa-cell', d ? 'done' : '', sp ? 'sp' : '', isNext ? 'next' : '', justOpened?.n === n ? 'fresh' : ''].filter(Boolean).join(' ');
-    return `<div class="${cls}">
+export const giftTab = {
+  // 탭을 열 때마다: 지난 결과 지우고 서버 상태 다시
+  enter() { justOpened = null; load(true); },
+  badge: () => `${status?.count || 0} / ${MAX}`,
+  dot: () => ready(),
+  html() {
+    const st = status;
+    const count = st?.count || 0;
+    const days = new Map((st?.days || []).map((d) => [d.n, d]));
+    const nextN = Math.min(MAX, count + 1);
+    const cells = Array.from({ length: MAX }, (_, i) => {
+      const n = i + 1, d = days.get(n), sp = SPECIAL.includes(n);
+      const isNext = !d && n === nextN && ready();
+      const cls = ['xa-cell', d ? 'done' : '', sp ? 'sp' : '', isNext ? 'next' : '', justOpened?.n === n ? 'fresh' : ''].filter(Boolean).join(' ');
+      return `<div class="${cls}">
       <div class="xa-n">${n}번째</div>
       <div class="xa-c">${coinOf(n).toLocaleString()}</div>
       ${sp ? `<div class="xa-sp">+ ${giftName(XMAS_GIFTS[n])}</div>` : ''}
       ${d ? `<div class="xa-stamp"><span data-emoji>🎄</span><b>${mmdd(d.day)}</b></div>` : ''}
     </div>`;
-  }).join('');
+    }).join('');
 
-  let main;
-  if (justOpened) {
-    const sp = SPECIAL.includes(justOpened.n);
-    main = `<div class="xa-result">
+    let main;
+    if (justOpened) {
+      const sp = SPECIAL.includes(justOpened.n);
+      main = `<div class="xa-result">
       <div class="xa-got">+${(justOpened.coins + justOpened.bonus).toLocaleString()} <span>코인</span></div>
       <div class="xa-sub">${justOpened.n}번째 출석 도장 쾅!${sp ? ' · 특별 칸 달성' : ''}</div>
       ${justOpened.special ? (justOpened.owned
@@ -279,40 +250,34 @@ function render() {
         : `<div class="xa-gift">🎁 ${giftName(justOpened.special)} 받았어요!<small>${justOpened.special === 'sleigh' ? '09시 차고에서 고를 수 있어요' : `꾸미기 → ${giftKind(justOpened.special)}에서 낄 수 있어요`}</small></div>`) : ''}
       <div class="xa-fortune"><span class="xa-cookie" data-emoji>🥠</span><span>${justOpened.fortune}</span></div>
     </div>`;
-  } else if (!st) {
-    main = '<div class="xa-msg">불러오는 중…</div>';
-  } else if (!account.loggedIn) {
-    main = '<div class="xa-msg">🔒 로그인하면 매일 선물 상자를 열 수 있어요</div>';
-  } else if (!st.on) {
-    main = '<div class="xa-msg">선물 상자는 아직 준비 중이에요. 조금만 기다려 주세요!</div>';
-  } else if (count >= MAX) {
-    main = '<div class="xa-msg">10번 출석을 모두 마쳤어요. 메리 크리스마스!</div>';
-  } else if (st.opened_today) {
-    main = `<div class="xa-msg">오늘 선물은 받았어요. 내일은 <b>${coinOf(nextN).toLocaleString()}코인</b> 상자가 기다려요!</div>`;
-  } else {
-    main = `<button type="button" class="xa-open"${opening ? ' disabled' : ''}>🎁 ${opening ? '여는 중…' : `오늘의 선물 열기 · ${coinOf(nextN).toLocaleString()}코인`}</button>`;
-  }
-
-  card.innerHTML = `
-    <div class="xa-head">
-      <div class="xa-title"><span data-emoji>🎁</span> 매일 선물 상자 <span class="xa-badge">${count} / ${MAX}</span></div>
-      <button type="button" class="xa-close" aria-label="닫기" data-emoji>✕</button>
-    </div>
-    <div class="xa-desc">하루 한 번 열 수 있어요. 열 때마다 100코인씩 더 커지고, 5번째엔 ${giftName(XMAS_GIFTS[5])}, 10번째엔 ${giftName(XMAS_GIFTS[10])}도 들어 있어요.</div>
+    } else if (!st) {
+      main = '<div class="xa-msg">불러오는 중…</div>';
+    } else if (!account.loggedIn) {
+      main = '<div class="xa-msg">🔒 로그인하면 매일 선물 상자를 열 수 있어요</div>';
+    } else if (!st.on) {
+      main = '<div class="xa-msg">선물 상자는 아직 준비 중이에요. 조금만 기다려 주세요!</div>';
+    } else if (count >= MAX) {
+      main = '<div class="xa-msg">10번 출석을 모두 마쳤어요. 메리 크리스마스!</div>';
+    } else if (st.opened_today) {
+      main = `<div class="xa-msg">오늘 선물은 받았어요. 내일은 <b>${coinOf(nextN).toLocaleString()}코인</b> 상자가 기다려요!</div>`;
+    } else {
+      main = `<button type="button" class="xa-open"${opening ? ' disabled' : ''}>🎁 ${opening ? '여는 중…' : `오늘의 선물 열기 · ${coinOf(nextN).toLocaleString()}코인`}</button>`;
+    }
+    return `<div class="xa-wrap">
+    <div class="xa-desc">트리 아래 선물 상자는 하루 한 번 열 수 있어요. 열 때마다 100코인씩 더 커지고, 5번째엔 ${giftName(XMAS_GIFTS[5])}, 10번째엔 ${giftName(XMAS_GIFTS[10])}도 들어 있어요.</div>
     <div class="xa-main">${main}</div>
-    <div class="xa-board">${cells}</div>`;
-
-  card.querySelector('.xa-close')?.addEventListener('click', () => { playUI('click'); closeModal(); });
-  card.querySelector('.xa-open')?.addEventListener('click', () => openGift());
-}
+    <div class="xa-board">${cells}</div></div>`;
+  },
+  bind(card) {
+    card.querySelector('.xa-open')?.addEventListener('click', () => openGift());
+  },
+};
 
 function onBoxClick() {
-  plazaApi.walkNear(STAND, openModal);
+  plazaApi.walkNear(STAND, () => giftHooks.open?.('gift', giftFocus()));
 }
 
 if (SEASON_XMAS) {
-  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen) closeModal(); });
-
   let lastT = 0;
   registerAddon({
     id: 'xmas_advent',
@@ -328,15 +293,12 @@ if (SEASON_XMAS) {
       }
       if (loadedFor !== (account.loggedIn ? account.nick : '') || performance.now() - lastLoad > 5 * 60e3) load();
     },
-    hidden() {
-      if (isOpen) closeModal();
-    },
   });
 }
 
 export const xmasAdventDebug = SEASON_XMAS ? {
-  open: openModal,
-  close: closeModal,
+  open: () => giftHooks.open?.('gift', giftFocus()),
+  close: () => giftHooks.close?.(),
   reload: () => load(true),
   skipDay: async () => { const r = await xmasGiftSkipDay(); await load(true); return r; },
   get status() { return status; },

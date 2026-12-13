@@ -2,7 +2,7 @@
 // SEASON_XMAS=false면 아무것도 등록하지 않고 DOM·네트워크 부하 0.
 import { SEASON_XMAS } from './flag.js';
 import { XMAS_GIFTS, giftName, giftKind } from './rewards.js';
-import { isCarolOn, toggleCarol } from './carol.js';
+import { giftTab, giftHooks } from './advent.js'; // 🎁 오늘의 선물 탭 (12/13: 트리 창 하나에 탭 3개 — 선물 · 소원 구경 · 내 소원)
 import { account, xmasWishLike, xmasWishReport, xmasWishSave, xmasWishesList } from '../account.js';
 import { playUI } from '../audio.js';
 import { FOUNTAIN } from '../campusLayout.js';
@@ -29,7 +29,7 @@ let loading = false;
 let lastRefresh = 0;
 let modal = null;
 let isOpen = false;
-let tab = 'browse'; // 'browse' | 'write'
+let tab = 'browse'; // 'gift' | 'browse' | 'write' — 트리를 누르면 browse, 선물 상자를 누르면 gift
 let sortBy = 'recent'; // 'recent' | 'likes'
 let formOrn = 'ball';
 let formText = '';
@@ -91,10 +91,11 @@ function ensureModal() {
   return modal;
 }
 
-function openModal(dir = [0, 1]) {
+function openModal(dir = [0, 1], startTab = 'browse', focus = null) {
   ensureModal();
   isOpen = true;
-  tab = 'browse';
+  tab = startTab;
+  if (tab === 'gift') giftTab.enter();
   askRep = null;
   if (mine) {
     formOrn = ORN_MAP[mine.ornament] ? mine.ornament : 'ball';
@@ -111,7 +112,7 @@ function openModal(dir = [0, 1]) {
   const rx = -uz, rz = ux; // 화면 오른쪽 방향
   const shift = IS_MOBILE ? 0 : 2.8;
   plazaApi.view?.setInput(false);
-  plazaApi.view?.setFocus({
+  plazaApi.view?.setFocus(focus || { // 선물 상자를 눌러 열면 상자를 보는 카메라 (advent.js giftFocus)
     pos: [TREE.x + ux * 14.5, 5.6, TREE.z + uz * 14.5],
     look: [TREE.x + rx * shift, 5.4, TREE.z + rz * shift],
     rate: 4.5,
@@ -145,7 +146,7 @@ function render() {
   if (!modal) return;
   const card = modal.querySelector('.xw-card');
   const count = wishes.length;
-  const writeLabel = ended ? '✍️ 소원 달기 (끝남)' : mine ? '✍️ 내 소원 수정' : '✍️ 내 소원 달기';
+  const writeLabel = ended ? '✍️ 소원 (끝남)' : mine ? '✍️ 소원 고치기' : '✍️ 소원 달기';
 
   // 91: 내 소원이 신고로 숨겨졌을 때 (고쳐도 계속 숨김 — 잘못 숨겨졌으면 운영자가 되살림)
   const hiddenNote = mine?.hidden ? `
@@ -153,7 +154,9 @@ function render() {
       잘못 숨겨졌다면 <a href="/contact.html" target="_blank" rel="noopener">운영자에게 문의</a>해 주세요.</div>` : '';
   const endedNote = ended ? `<div class="xw-hidden-note"><span data-emoji>🎄</span> 크리스마스가 끝나서 소원 달기·공감은 닫혔어요. 구경은 계속할 수 있어요.</div>` : '';
   let body = '';
-  if (tab === 'browse') {
+  if (tab === 'gift') {
+    body = giftTab.html();
+  } else if (tab === 'browse') {
     const list = sortedWishes();
     const sortBar = `
       <div class="xw-bar">
@@ -242,26 +245,24 @@ function render() {
     }
   }
 
-  const carolOn = isCarolOn();
   card.innerHTML = `
     <div class="xw-head">
-      <div class="xw-title"><span data-emoji>🎄</span> 광장 크리스마스 트리 <span class="xw-badge">소원 ${count}개</span></div>
-      <div class="xw-head-acts">
-        <button type="button" class="xw-carol${carolOn ? ' on' : ''}" title="트리 주변 캐럴 오르골 켜기/끄기"><span data-emoji>${carolOn ? '🎵' : '🔇'}</span> 오르골 ${carolOn ? 'ON' : 'OFF'}</button>
-        <button type="button" class="xw-close" aria-label="닫기" data-emoji>✕</button>
-      </div>
+      <div class="xw-title"><span data-emoji>🎄</span> 광장 크리스마스 트리 <span class="xw-badge">${tab === 'gift' ? `출석 ${giftTab.badge()}` : `소원 ${count}개`}</span></div>
+      <button type="button" class="xw-close" aria-label="닫기" data-emoji>✕</button>
     </div>
     <div class="xw-tabs">
-      <button type="button" data-tab="browse" class="${tab === 'browse' ? 'on' : ''}">✨ 소원 구경하기</button>
+      <button type="button" data-tab="gift" class="${tab === 'gift' ? 'on' : ''}">🎁 오늘의 선물${giftTab.dot() ? '<i class="xw-dot" title="오늘 선물을 아직 안 열었어요"></i>' : ''}</button>
+      <button type="button" data-tab="browse" class="${tab === 'browse' ? 'on' : ''}">✨ 소원 구경</button>
       <button type="button" data-tab="write" class="${tab === 'write' ? 'on' : ''}">${writeLabel}</button>
     </div>
     <div class="xw-body">${body}</div>`;
 
   // 이벤트 연결
-  card.querySelector('.xw-carol')?.addEventListener('click', () => { playUI('click'); toggleCarol(); render(); });
+  if (tab === 'gift') giftTab.bind(card);
   card.querySelector('.xw-close')?.addEventListener('click', () => { playUI('click'); closeModal(); });
   card.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => {
     playUI('click');
+    if (b.dataset.tab === 'gift' && tab !== 'gift') giftTab.enter();
     tab = b.dataset.tab;
     render();
   }));
@@ -440,6 +441,9 @@ function onTreeClick() {
 }
 
 if (SEASON_XMAS) {
+  giftHooks.open = (t, focus) => openModal([0, 1], t, focus);
+  giftHooks.rerender = () => { if (isOpen) render(); };
+  giftHooks.close = closeModal;
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && isOpen) closeModal();
   });
