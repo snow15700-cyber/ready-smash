@@ -45,7 +45,7 @@ export function cleanWalk(w, nowMs) {
     from: [clampN(n[0], P.minX, P.maxX), clampN(n[1], P.minZ, P.maxZ)],
     to: [clampN(n[2], P.minX, P.maxX), clampN(n[3], P.minZ, P.maxZ)],
     t: Math.min(n[4], nowMs), // 시계가 앞선 PC가 보낸 것도 '지금 출발'로
-    ...(w.bk === 1 ? { bk: 1 } : {}), // ⌨️ S 뒷걸음 (ui/plazaKeys.js)
+    ...(Number.isInteger(w.o) && w.o && Math.abs(w.o) <= 4 ? { o: w.o } : {}), // ⌨️ 앞을 본 채 걷기: 걷는 쪽 − 보는 쪽(45° 단위, ui/plazaKeys.js)
   };
 }
 // 걸어서 못 지나가는 곳 (arena-plaza.js PLAZA.shops[].rect + PLAZA.blocks): 돌린 네모 { x, z, yaw, x0, x1, z0, z1 } 또는 동그라미 { x, z, r }
@@ -765,7 +765,7 @@ export function createPlazaView(world, handlers) {
         if (moving) {
           const dx = f.w.to[0] - f.w.from[0], dz = f.w.to[1] - f.w.from[1];
           if (Math.hypot(dx, dz) > 0.01) {
-            const want = Math.atan2(-dx, -dz) + (f.w.bk ? Math.PI : 0); // 캐릭터 앞 = -z · bk = ⌨️ S 뒷걸음(앞을 본 채로)
+            const want = Math.atan2(-dx, -dz) - (f.w.o || 0) * (Math.PI / 4); // 캐릭터 앞 = -z · o = ⌨️ 뒷걸음·옆걸음(앞을 본 채로)
             let d = want - f.yaw;
             d = Math.atan2(Math.sin(d), Math.cos(d));
             f.yaw += d * (1 - Math.exp(-dt * 12));
