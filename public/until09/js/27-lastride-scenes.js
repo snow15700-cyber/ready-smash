@@ -800,7 +800,7 @@ function buildLake(root, ctx) {
     for (let i = 0; i < 18; i++) { const s = box(2 + r() * 4, 0.35, 2 + r() * 4, lambert(0x5c7aa0), HALF + 10 + r() * 30, -0.1, 0); s.rotation.set((r() - 0.5) * 0.4, r() * 3, (r() - 0.5) * 0.4); sc.add(s, -r() * SPAN + 40); }
     // 오른쪽 가드레일은 갈림목 앞뒤만
     // 갈림목(260m마다): 오른쪽으로 빠지는 길 + 반쯤 묻힌 '통행 금지' 표지판 + 줄무늬 막대
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < (ctx.opts && ctx.opts.noLakeFork ? 0 : 2); i++) {   // 게임에선 갈림길이 96초 표지판이라 이 갈림목은 없음(계속 되풀이돼 다른 길이 따라오는 것처럼 보였음)
         const g = new THREE.Group();
         const ramp = mesh(new THREE.PlaneGeometry(10, 60), ctx.roadMat('snowy', 60), HALF + 6, 0.03, -30, g); ramp.rotation.x = -Math.PI / 2; ramp.rotation.z = -0.35;
         const post = box(0.35, 7, 0.35, MAT.pole, HALF + 2, 3.2, -6, g); post.rotation.z = -0.18;
@@ -818,9 +818,7 @@ function buildLake(root, ctx) {
         box(0.25, 0.35, 100, MAT.steel, HALF + 1.5, 0.85, -80, g); box(0.3, 0.1, 100, MAT.snow, HALF + 1.5, 1.07, -80, g);
         sc.add(g, -40 - i * 260);
     }
-    // 왼쪽 눈밭 너머 돌아가는 길(가만히 · 멀리)
-    const loop = mesh(new THREE.PlaneGeometry(14, 700), ctx.roadMat('snowy', 700), -60, 0.03, -380, ctx.far);
-    loop.rotation.x = -Math.PI / 2; loop.rotation.z = 0.12;
+    // (왼쪽 눈밭 너머 '돌아가는 길'은 뺌 — 먼 풍경 칸(ctx.far)이라 차와 같이 움직여 계속 따라오는 것처럼 보였음, 12/13 사용자 제보)
     for (let i = 0; i < 16; i++) { const d = drift(r, 4 + r() * 8, 0.8 + r() * 1.5, 6 + r() * 8); d.position.x = -(HALF + 6 + r() * 40); sc.add(d, -r() * SPAN + 40); }
     // 호수 건너 작은 집 불빛(가만히) — 가깝지만 닿지 않는
     const far = glow(0xffc070, 7, 0.95); far.position.set(150, 2, -470); ctx.far.add(far);
