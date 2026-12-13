@@ -54,7 +54,7 @@ function glowSprite(color, size, opts) { const s = new THREE.Sprite(glowMat(colo
 <script src="js/33-lastride-ending.js"></script>
 <script>
 /* 5단계 🎬 엔딩 컷신 시안 (docs/dev/commute/lastride.md 4-8장) — 필터 B · 그림 한 장 + 줌 (12/13 사용자 확정)
-   주소 ?cut=1~6(그 컷부터) &t=초(그 컷의 그 때에서 멈춤, 스크린샷용) &name=(창 성에 이름, 아직 안 정함 → 기본 ♡) &clean=1(버튼 숨김)
+   주소 ?cut=1~6(그 컷부터) &t=초(그 컷의 그 때에서 멈춤, 스크린샷용) &clean=1(버튼 숨김)
    🔊 소리 = 곡의 마지막 부분(140초부터, 라디오 소리)이 이어짐 + 새 문자 '띵' */
 const q = new URLSearchParams(location.search);
 if (q.get('clean')) document.body.classList.add('clean');
@@ -62,7 +62,7 @@ const canvas = document.getElementById('c'), DPR = Math.min(devicePixelRatio, 2)
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false }); renderer.autoClear = false;
 let radio = null;
 const song = document.getElementById('song');
-const ending = makeLastrideEnding(renderer, { ending: 1, name: q.get('name') || '♡', pixelRatio: DPR,
+const ending = makeLastrideEnding(renderer, { ending: 1, pixelRatio: DPR,
     onCue: () => { if (radio && !song.paused) lastrideChime(radio.ac || radio._ac, false); } });
 const HOLD = q.get('t') != null ? +q.get('t') : null;
 if (q.get('cut')) ending.jump(+q.get('cut') - 1);

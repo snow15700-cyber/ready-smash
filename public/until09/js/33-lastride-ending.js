@@ -1,7 +1,7 @@
 /* 33-lastride-ending.js — '마지막 퇴근길' 엔딩 컷신 (5단계, 12/13~)
    12/13 사용자 확정: 필터 = B 붓결 유화(32번 f 2) · 움직임 = 그림 한 장 + 줌(컷마다 한 번 그려 두고 천천히 줌·흘림).
    사람은 안 나옴 — 흔적(발자국·목도리·머그컵·차·불빛)과 휴대폰 문자로만. 눈송이·문자·성에는 그림 위에 코드로.
-   makeLastrideEnding(renderer, { ending: 1, name: '♡', onCue(kind) }) → {
+   makeLastrideEnding(renderer, { ending: 1, onCue(kind) }) → {
      draw(x, y, w, h, dt)   기기 픽셀 칸에 지금 컷을 그림(시간도 dt만큼 감)
      jump(i) · restart() · get cut · get t · get total · get done · cuts
    }
@@ -74,30 +74,38 @@ function buildOutside() {
 }
 
 /* ---------- 안쪽 무대: 그의 방(어두움·식은 머그컵 두 개·꺼진 난로·빈 의자·성에 낀 창·휴대폰) ---------- */
-function frostTex(name) {
-    return canvasTex(512, 512, (g, w, h) => {
+function frostTex() {
+    // 창 판 비율(1.3 × 1.1)과 같은 그림 · 가운데 십자 창살을 피해 한 칸 안에
+    return canvasTex(1024, 866, (g, w, h) => {
         const r = rnd(77);
-        g.fillStyle = 'rgba(190,210,240,0.55)'; g.fillRect(0, 0, w, h);
+        g.fillStyle = 'rgba(190,210,240,0.6)'; g.fillRect(0, 0, w, h);
         g.lineCap = 'round';
         function fern(x, y, a, len, lw, d) {   // 얼음 결
-            for (let i = 0; i < len / 6; i++) {
-                a += (r() - 0.5) * 0.4; const nx = x + Math.cos(a) * 6, ny = y + Math.sin(a) * 6;
-                g.strokeStyle = `rgba(245,250,255,${0.5 - i / len * 2})`; g.lineWidth = lw; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke();
+            for (let i = 0; i < len / 8; i++) {
+                a += (r() - 0.5) * 0.4; const nx = x + Math.cos(a) * 8, ny = y + Math.sin(a) * 8;
+                g.strokeStyle = `rgba(245,250,255,${0.5 - i / len * 2.5})`; g.lineWidth = lw; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke();
                 if (d > 0 && i % 3 === 0) fern(nx, ny, a + (r() < 0.5 ? 0.9 : -0.9), len * 0.35, lw * 0.6, d - 1);
                 x = nx; y = ny;
             }
         }
-        for (let i = 0; i < 70; i++) fern(r() * w, r() < 0.5 ? 0 : h, r() * Math.PI * 2, 80 + r() * 160, 2.2, 2);
-        // 손가락으로 쓴 이름 = 성에를 지운 자국(그 자리로 바깥 어둠이 보임)
+        for (let i = 0; i < 110; i++) fern(r() * w, r() < 0.5 ? 0 : h, r() * Math.PI * 2, 100 + r() * 220, 3, 2);
+        // 손가락으로 지운 자국(그 자리로 바깥 어둠이 보임)
         g.globalCompositeOperation = 'destination-out';
-        g.font = `900 ${name.length > 2 ? 150 : 220}px "Noto Sans KR", "Apple SD Gothic Neo", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.lineWidth = 16; g.lineJoin = 'round'; g.strokeStyle = '#000'; g.fillStyle = '#000';
-        g.save(); g.translate(w / 2, h / 2 + 10); g.rotate(-0.06); g.strokeText(name, 0, 0); g.fillText(name, 0, 0); g.restore();
+        g.strokeStyle = '#000'; g.fillStyle = '#000'; g.lineJoin = 'round';
+        const drips = [];
+        // 오른쪽 아래 칸 한쪽에만: 손가락으로 그린 작은 하트(테두리) — 글자는 안 씀(12/13 사용자)
+        const hx = w * 0.72, hy = h * 0.7, hs = 80;
+        g.lineWidth = 15; g.beginPath();
+        g.moveTo(hx, hy + hs * 0.9);
+        g.bezierCurveTo(hx - hs * 1.3, hy + hs * 0.05, hx - hs * 0.75, hy - hs * 0.95, hx, hy - hs * 0.3);
+        g.bezierCurveTo(hx + hs * 0.8, hy - hs * 0.95, hx + hs * 1.25, hy + hs * 0.1, hx + 4, hy + hs * 0.88);
+        g.stroke();
+        drips.push([hx - hs * 0.7, hy + hs * 0.2, 40], [hx + 6, hy + hs * 0.95, 55]);
         // 지운 자국 아래로 흘러내린 물방울
-        [[-60, 70], [10, 95], [70, 60]].forEach(([dx, len]) => { g.lineWidth = 4; g.beginPath(); g.moveTo(w / 2 + dx, h / 2 + 50); g.lineTo(w / 2 + dx + 2, h / 2 + 50 + len); g.stroke(); g.beginPath(); g.arc(w / 2 + dx + 2, h / 2 + 52 + len, 4, 0, 7); g.fill(); });
+        drips.forEach(([x, y, len]) => { g.lineWidth = 4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 2, y + len); g.stroke(); g.beginPath(); g.arc(x + 2, y + len + 2, 4.5, 0, 7); g.fill(); });
     });
 }
-function buildRoom(name) {
+function buildRoom() {
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x03050a); scene.fog = new THREE.Fog(0x03050a, 6, 16);
     scene.add(new THREE.HemisphereLight(0x3a4c70, 0x0a0806, 0.55));
@@ -116,7 +124,7 @@ function buildRoom(name) {
     const wx = 1.3, wy = 2.0, WW = 1.3, WH = 1.1;
     mesh(new THREE.PlaneGeometry(WW, WH), bas(0x0c1a34), wx, wy, -2.99, scene);
     const outGlow = mesh(new THREE.PlaneGeometry(WW, WH), new THREE.MeshBasicMaterial({ map: LASTRIDE_KIT.TEX.soft, color: 0x3a5a90, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }), wx + 0.2, wy + 0.2, -2.985, scene);
-    const frost = mesh(new THREE.PlaneGeometry(WW, WH), new THREE.MeshBasicMaterial({ map: frostTex(name), transparent: true, depthWrite: false }), wx, wy, -2.975, scene);
+    const frost = mesh(new THREE.PlaneGeometry(WW, WH), new THREE.MeshBasicMaterial({ map: frostTex(), transparent: true, depthWrite: false }), wx, wy, -2.975, scene);
     const fm = lam(0x3b2a1c);
     box(WW + 0.16, 0.08, 0.1, fm, wx, wy + WH / 2 + 0.04, -2.96, scene); box(WW + 0.16, 0.12, 0.18, fm, wx, wy - WH / 2 - 0.05, -2.92, scene);
     box(0.08, WH, 0.1, fm, wx - WW / 2 - 0.04, wy, -2.96, scene); box(0.08, WH, 0.1, fm, wx + WW / 2 + 0.04, wy, -2.96, scene);
@@ -160,23 +168,22 @@ function buildRoom(name) {
 
 /* ---------- 컷 목록: 엔딩 ① 꺼진 불빛 (lastride.md 2-1장 콘티) ---------- */
 // cam = [위치, 바라보는 곳] · zoom = [처음, 끝] · drift = 끝에 옆/위로 흐른 양(그림 비율) · snow = 그림 위 눈송이
-function lightCut1(t) { if (t < 1.5) return 0.9 + 0.1 * Math.sin(t * 5); if (t < 4.6) { const k = (t - 1.5) / 3.1, f = Math.sin(t * 23) * Math.sin(t * 7.3); return Math.max(0, (1 - k) * (f > 0.1 ? 1 : 0.25)); } return 0; }
+function lightCut1(t) { if (t < 1.2) return 0.9 + 0.1 * Math.sin(t * 5); if (t < 3.9) { const k = (t - 1.2) / 2.7, f = Math.sin(t * 23) * Math.sin(t * 7.3); return Math.max(0, (1 - k) * (f > 0.1 ? 1 : 0.25)); } return 0; }
 const ENDINGS = {
     1: [
-        { id: 1, stage: 'out', dur: 6.5, cam: [[3, 3.2, -9], [-0.5, 3.2, -70]], fov: 46, zoom: [1, 1.1], drift: [0.02, 0.008], snow: 1, light: lightCut1, cap: '멈춘 빨간 차 · 창 불빛이 깜빡이다 꺼짐' },
-        { id: 2, stage: 'out', dur: 5, cam: [[0.4, 1.9, -31], [-2.3, 0.2, -43]], fov: 52, zoom: [1.04, 1.13], drift: [-0.015, 0.01], snow: 0.8, light: () => 0, dim: 0.6, cap: '현관까지 그의 발자국 · 눈에 거의 덮임' },
-        { id: 3, stage: 'out', dur: 5.5, cam: [[-1.6, 5.8, -43.5], [-2.9, 5.0, -53]], fov: 46, zoom: [1, 1.08], drift: [-0.01, -0.006], snow: 1.2, light: () => 0, door: true, dim: 1.05, cap: '살짝 열린 문 · 들이친 눈 · 문고리의 빨간 목도리' },
-        { id: 4, stage: 'room', dur: 6, cam: [[-1.6, 1.55, 2.3], [0.1, 0.8, -0.8]], fov: 48, zoom: [1, 1.1], drift: [0.015, 0.0], cap: '어두운 방 · 식은 머그컵 두 개 · 꺼진 난로' },
-        { id: 5, stage: 'room', dur: 5, cam: [[1.3, 2.0, -1.55], [1.3, 2.0, -3]], fov: 44, zoom: [1, 1.07], drift: [0, 0.006], cap: '창 성에에 손가락으로 쓴 그녀 이름' },
-        { id: 6, stage: 'room', dur: 8.5, cam: [[0.8, 1.8, 0.4], [0.3, 0.8, -0.5]], fov: 38, zoom: [1, 1.12], drift: [-0.01, -0.01], phone: true, cap: '탁자 위 휴대폰 · 답장 \'읽지 않음\' → 얼어붙음' },
+        { id: 1, stage: 'out', dur: 5.5, cam: [[3, 3.2, -9], [-0.5, 3.2, -70]], fov: 46, zoom: [1, 1.1], drift: [0.02, 0.008], snow: 1, light: lightCut1, cap: '멈춘 빨간 차 · 창 불빛이 깜빡이다 꺼짐' },
+        { id: 2, stage: 'out', dur: 4, cam: [[0.4, 1.9, -31], [-2.3, 0.2, -43]], fov: 52, zoom: [1.04, 1.13], drift: [-0.015, 0.01], snow: 0.8, light: () => 0, dim: 0.6, cap: '현관까지 그의 발자국 · 눈에 거의 덮임' },
+        { id: 3, stage: 'out', dur: 4.5, cam: [[-1.6, 5.8, -43.5], [-2.9, 5.0, -53]], fov: 46, zoom: [1, 1.08], drift: [-0.01, -0.006], snow: 1.2, light: () => 0, door: true, dim: 1.05, cap: '살짝 열린 문 · 들이친 눈 · 문고리의 빨간 목도리' },
+        { id: 4, stage: 'room', dur: 5, cam: [[-1.6, 1.55, 2.3], [0.1, 0.8, -0.8]], fov: 48, zoom: [1, 1.1], drift: [0.015, 0.0], cap: '어두운 방 · 식은 머그컵 두 개 · 꺼진 난로' },
+        { id: 5, stage: 'room', dur: 4, cam: [[1.3, 2.0, -1.55], [1.3, 2.0, -3]], fov: 44, zoom: [1, 1.08], drift: [0.012, -0.008], cap: '창 성에 한쪽에 손가락으로 그린 작은 하트' },
+        { id: 6, stage: 'room', dur: 7.5, cam: [[0.8, 1.8, 0.4], [0.3, 0.8, -0.5]], fov: 38, zoom: [1, 1.12], drift: [-0.01, -0.01], phone: true, cap: '탁자 위 휴대폰 · 답장 \'읽지 않음\' → 얼어붙음' },
     ],
 };
 const FADE_IN = 0.6, FADE_OUT = 0.45;
 
 function makeLastrideEnding(renderer, opts = {}) {
     const which = opts.ending || 1, cuts = ENDINGS[which];
-    const name = opts.name || '♡';
-    const stages = { out: buildOutside(), room: buildRoom(name) };
+    const stages = { out: buildOutside(), room: buildRoom() };
     const paint = makeLastridePaint(renderer);
     const camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.05, 600);
     // 그림 위 눈송이(필터 밖)
@@ -257,9 +264,9 @@ function makeLastrideEnding(renderer, opts = {}) {
             const u = ((phoneNdc[0] * 0.5 + 0.5) - 0.5 - ox) * zoom + 0.5, vv = ((phoneNdc[1] * 0.5 + 0.5) - 0.5 - oy) * zoom + 0.5;
             ph.style.display = ''; ph.style.left = ((x + u * w) / pr) + 'px'; ph.style.top = ((opts.cssHeight || innerHeight) - (y + vv * h) / pr - h * 0.04 / pr) + 'px';
             ph.style.fontSize = Math.max(12, h / pr * 0.028) + 'px';
-            phHim.classList.toggle('on', tc > 0.8); phRow.classList.toggle('on', tc > 2.4);
-            if (tc > 0.8) cue('him'); if (tc > 2.4) cue('me');
-            frost.show(true); frost.set(Math.max(0, Math.min(1, (tc - 3.8) / 3.6))); frost.update(0, 0);
+            phHim.classList.toggle('on', tc > 0.7); phRow.classList.toggle('on', tc > 2.1);
+            if (tc > 0.7) cue('him'); if (tc > 2.1) cue('me');
+            frost.show(true); frost.set(Math.max(0, Math.min(1, (tc - 3.3) / 3.2))); frost.update(0, 0);
         } else { ph.style.display = 'none'; phHim.classList.remove('on'); phRow.classList.remove('on'); frost.show(false); frost.set(0); }
     }
     return {
