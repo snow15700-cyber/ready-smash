@@ -59,6 +59,7 @@ import { xmasSnowDebug } from './xmas/snowball.js'; // ❄️ 연말 광장 눈�
 import { xmasAdventDebug } from './xmas/advent.js'; // 🎁 트리 아래 매일 선물 상자(출석) (docs/dev/xmas.md 6단계)
 import { xmasTeaserDebug } from './xmas/teaser.js'; // 🎁 연말 예고: 분수 위 포장 상자 + D-day (docs/dev/xmas.md 7장)
 import { xmasNewsDebug } from './xmas/news.js'; // ❄️ 겨울 맞이 대단장 안내 창 (docs/dev/xmas.md 9장)
+if (import.meta.env.DEV && new URLSearchParams(location.search).has('film')) import('./dev/film.js'); // 🎬 촬영 모드 (개발용만, 대단장 움직이는 카드 녹화)
 import { photoAfterRender, photoDebug } from './ui/photoCam.js'; // 📸 사진 찍기 (docs/dev/xmas.md 7단계, 영구)
 import { albumDebug } from './ui/photoAlbum.js'; // 📁 앨범
 import { photoPhoneDebug } from './ui/photoPhone.js'; // 📱 찍는 동안 폰 들기 (7-4)
