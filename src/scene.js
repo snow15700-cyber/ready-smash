@@ -533,7 +533,7 @@ export function createWorld(canvas) {
       slow.dt = d * Math.min(1.35, k < 1 ? k : slow.lag > 0 ? 1.35 : 1);
       return slow.t;
     },
-    smashRecv: null, // 🔍 받는 쪽 줌인 시안 { fov, look, push } (game.js SMASH_RECV, smash.md 5단계)
+    smashRecv: null, // 🔍 받는 쪽 줌인 { fov, look, push } (game.js SMASH_RECV, smash.md 5단계)
     smashZoom: 0, // 💥 스매시 카메라 당김 (0~1): 화각을 좁히고 공 쪽을 봄
     // 몰입 정도 k (0~1): 체육관을 어둡게 해서 선수·탁구대·공만 보이게
     setFocus(k) {
