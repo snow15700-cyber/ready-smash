@@ -16,6 +16,7 @@ const nowS = () => performance.now() / 1000;
 const SEAT_ORDER = [1, 0, 2];
 const START_LEAD = 3; // 출항 신호 뒤 몇 초 뒤에 시작 (모두 소식을 받을 시간, 메모 12/5)
 const HB = 2, SILENT = 6; // 살아 있음 소식(초) · 이만큼 아무 소식이 없으면 사장님으로 (사용자 12/7: 6초 그대로)
+const HIDE_GRACE = 2; // 숨김이 이만큼(초) 이어져야 '탭을 떠남' (창 크기 바꿀 때 잠깐 숨김 → 내 칸 빠지던 버그, 12/13)
 const ASK_EVERY = 2, ASK_MAX = 8; // 다시 타기: 2초마다 선장에게 물음 · 8번(16초) 답이 없으면 포기
 export const GAME_MSGS = new Set(['res', 'skip', 'tutGo', 'cineEnd', 'vote', 'decide', 'pose', 'snap', 'ctr', 'grp', 'cheer', 'chk', 'mash', 'mashEnd']); // game.js recv로 넘기는 소식 (mash·mashEnd = 💪 끌어올려 연타, 12/8)
 
@@ -138,13 +139,24 @@ export function createOnline(on) {
     }
   }
   // 탭을 숨기면 '빈칸(놓침)' — 접속은 그대로 · 돌아오면 저절로 다시 타기 (다음 막부터)
+  //  12/13 버그: 크롬·엣지는 창 크기를 바꾸거나(최대화·스냅) 다른 창이 잠깐 덮일 때 '숨김'을 아주 잠깐 알려 줌 → 그때마다 내 칸이 빠져
+  //  다음 막까지 클릭·스페이스가 안 먹었음. 그래서 HIDE_GRACE초 넘게 계속 숨어 있을 때만 빈칸으로
+  let hideT = 0;
   function onVisible() {
-    if (!playing || !link || seats[me.id] == null) return;
     if (document.hidden) {
-      if ((st[me.id] ?? 'h') !== 'h') return;
-      setSeat(seats[me.id], 'e');
-      on.selfOut();
-    } else if (st[me.id] === 'e' || st[me.id] === 'b') ask();
+      clearTimeout(hideT);
+      hideT = setTimeout(() => {
+        hideT = 0;
+        if (!document.hidden || !playing || !link || seats[me.id] == null) return;
+        if ((st[me.id] ?? 'h') !== 'h') return;
+        setSeat(seats[me.id], 'e');
+        on.selfOut();
+      }, HIDE_GRACE * 1000);
+      return;
+    }
+    clearTimeout(hideT); hideT = 0;
+    if (!playing || !link || seats[me.id] == null) return;
+    if (st[me.id] === 'e' || st[me.id] === 'b') ask();
   }
   document.addEventListener('visibilitychange', onVisible);
   // 다시 타기를 선장에게 물음 (답 = wait · resume · over · busy) — 2초마다, 16초 넘으면 포기

@@ -37,6 +37,18 @@ function coneRadiusAt(y) {
   return best;
 }
 
+// 👆 누르는 곳 모양 (12/13 사용자 요청: 원기둥 대신 트리 원뿔 모양 + 바닥 선물 상자들도) — arena-plaza.js 'xmas_tree' spot → plazaView.js hitProfile
+//   높이 y(트리 안쪽 좌표, 바닥 0)에서 이 반지름 안이면 트리. 바닥 선물 띠(반지름 3.45~3.67 + 상자 반 폭) · 화단 위 선물 · 5단 잎 · 꼭대기 별
+export const TREE_HIT = { R: 4.0, H: 11.45 };
+export function treeHitRadius(y) {
+  if (y < 0 || y > TREE_HIT.H) return 0;
+  if (y <= 1.0) return 3.98; // 바닥 선물 상자 띠 + 돌 계단
+  let r = y <= 1.62 ? 3.4 : 0; // 화단 + 화단 위 선물
+  r = Math.max(r, coneRadiusAt(y) + 0.12);
+  if (y >= 9.85) r = Math.max(r, 0.8); // 별
+  return r;
+}
+
 function makeStarGeo() {
   const sh = new THREE.Shape();
   const outer = 0.72, inner = 0.31;

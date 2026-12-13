@@ -35,13 +35,13 @@ let modal = null;
 let isOpen = false;
 let tab = 'browse'; // 'browse' | 'write' (12/13: 🎁 오늘의 선물은 화면 위 버튼 + 따로 창 — advent.js)
 let sortBy = 'recent'; // 'recent' | 'likes'
-// 🕸️ 소원 구경 = 밤하늘 마인드맵(12/13 사용자 확정 A ✨ 별자리) · '☰ 목록으로 보기'로 예전 목록
+// 🌌 소원 구경 = 밤하늘 은하수(옛 이름 마인드맵)(12/13 사용자 확정 A ✨ 별자리) · '☰ 목록으로 보기'로 예전 목록
 let view = (() => { try { return localStorage.getItem('smash-wish-view') === 'list' ? 'list' : 'map'; } catch { return 'map'; } })();
 let stage = null; // 캔버스·버튼·카드가 든 덩어리 (다시 그려도 그대로 두고 옮겨 붙임 → 그물 자리 유지)
 let wmap = null;
 let mapKey = '';
-let pickId = null; // 마인드맵에서 누른 소원
-let freshId = null; // 방금 단 소원 (마인드맵에서 반짝 + 거기로)
+let pickId = null; // 은하수에서 누른 소원
+let freshId = null; // 방금 단 소원 (은하수에서 반짝 + 거기로)
 let mineIdx = 0;
 let formOrn = 'ball';
 let formText = '';
@@ -168,7 +168,7 @@ function render() {
       <div class="xw-bar">
         <span class="xw-hint">트리에 달린 오너먼트 하나하나가 모두의 소원이에요</span>
         <div class="xw-sort">
-          <button type="button" data-view="map" title="밤하늘 마인드맵으로 보기">🕸️ 마인드맵</button>
+          <button type="button" data-view="map" title="밤하늘 은하수로 보기">🌌 은하수</button>
           <button type="button" data-sort="recent" class="${sortBy === 'recent' ? 'on' : ''}">최신순</button>
           <button type="button" data-sort="likes" class="${sortBy === 'likes' ? 'on' : ''}">공감순</button>
         </div>
@@ -269,9 +269,10 @@ function render() {
     </div>
     <div class="xw-body">${body}</div>`;
 
-  // 🕸️ 마인드맵 붙이기 (창은 넓게)
+  // 🌌 은하수 붙이기 (12/13: 창 크기는 탭과 상관없이 늘 '소원 구경' 크기로 같게 — wide 고정, 은하수일 때만 꽉 채움)
   const slot = card.querySelector('.xw-stage-slot');
-  card.classList.toggle('wide', !!slot);
+  card.classList.add('wide');
+  card.classList.toggle('map', !!slot);
   if (slot) mountMap(slot); else wmap?.stop();
 
   // 이벤트 연결
@@ -390,7 +391,7 @@ function mountMap(slot) {
   renderPick();
 }
 
-// 마인드맵에서 누른 소원 카드 (공감·신고는 목록과 같은 함수)
+// 은하수에서 누른 소원 카드 (공감·신고는 목록과 같은 함수)
 function renderPick() {
   const box = stage?.querySelector('.xw-mpick');
   if (!box) return;
@@ -634,7 +635,7 @@ export const xmasWishDebug = SEASON_XMAS ? {
   close: closeModal,
   reload: () => loadWishes(),
   get wishes() { return wishes; },
-  // 🕸️ 마인드맵 시험: 가짜 소원 n개 (내 화면에서만, 서버 X)
+  // 🌌 은하수 시험: 가짜 소원 n개 (내 화면에서만, 서버 X)
   fake(n = 80) {
     const O = ['ball', 'star', 'cane', 'gift'];
     wishes = Array.from({ length: n }, (_, i) => ({ id: 'fake' + i, nick: '친구' + (i % 12), ornament: O[i % (i % 3 ? 2 : 4)], text: '가짜 소원 ' + i + ' — 메리 크리스마스!', likes: (i * 7) % 23 === 0 ? 20 : i % 5, is_mine: i % 31 === 3, liked: false, updated_at: new Date(Date.now() - i * 6e4).toISOString() }));

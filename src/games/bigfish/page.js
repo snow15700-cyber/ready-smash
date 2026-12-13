@@ -517,9 +517,14 @@ addEventListener('pointerup', () => G.release());
 addEventListener('pointercancel', () => G.release());
 addEventListener('blur', () => G.release());
 // 탭을 떠나면 그 판은 멈춤 (박자가 어긋나니까) — 🌐 온라인은 판이 계속 감: 내 칸은 빈칸(놓침), 돌아오면 저절로 다시 타기 → 다음 막부터 나 (online.js)
+//  12/13: 크롬·엣지는 창 크기를 바꿀 때 '숨김'을 잠깐 알려 줌 → 2초 넘게 계속 숨었을 때만 멈춤 (online.js HIDE_GRACE와 같음)
+let hideT = 0;
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && online.out) waitBar('🐋 배로 돌아가는 중…');
-  if (document.hidden && !G.net && (G.mode === 'play' || G.mode === 'vote' || G.mode === 'roulette' || G.mode === 'cine')) { G.stop(); $('startMsg').textContent = '탭을 떠나서 판을 멈췄어요. 다시 시작해요!'; $('start').classList.remove('hide'); }
+  clearTimeout(hideT);
+  if (document.hidden) hideT = setTimeout(() => {
+    if (document.hidden && !G.net && (G.mode === 'play' || G.mode === 'vote' || G.mode === 'roulette' || G.mode === 'cine')) { G.stop(); $('startMsg').textContent = '탭을 떠나서 판을 멈췄어요. 다시 시작해요!'; $('start').classList.remove('hide'); }
+  }, 2000);
 });
 
 // ── 그리기 루프

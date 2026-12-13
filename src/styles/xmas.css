@@ -1158,9 +1158,11 @@ html.xmas-theme .pz-top button.pz-xmas-carol.off {
 :is(#xmas-wish-pop, #xmas-gift-pop) .xa-gift { margin-top: 8px; padding: 7px 12px; border-radius: 10px; background: rgba(250, 185, 91, .14); border: 1px solid rgba(250, 185, 91, .45); color: #FAB95B; font-weight: 800; font-size: 14px; }
 :is(#xmas-wish-pop, #xmas-gift-pop) .xa-gift small { display: block; margin-top: 2px; font-weight: 600; font-size: 11.5px; color: rgba(255, 255, 255, .8); }
 
-/* ── 🕸️ 소원 구경 마인드맵 (12/13 A ✨ 별자리, src/xmas/wishMap.js · wishes.js mountMap) ── */
+/* ── 🌌 소원 구경 은하수(옛 마인드맵) (12/13 A ✨ 별자리, src/xmas/wishMap.js · wishes.js mountMap) ── */
 #xmas-wish-pop .xw-card.wide { width: min(860px, 94vw); height: min(640px, 88vh); max-height: none; }
-#xmas-wish-pop .xw-card.wide .xw-body { display: flex; flex-direction: column; overflow: hidden; }
+#xmas-wish-pop .xw-card.wide.map .xw-body { display: flex; flex-direction: column; overflow: hidden; }
+/* 소원 달기·목록도 같은 창 크기 — 쓰기 칸은 가운데에 알맞은 너비로 */
+#xmas-wish-pop .xw-card.wide .xw-form, #xmas-wish-pop .xw-card.wide .xw-today, #xmas-wish-pop .xw-card.wide .xw-guest { max-width: 620px; margin-left: auto; margin-right: auto; }
 #xmas-wish-pop .xw-stage {
   position: relative; flex: 1; min-height: 300px; border-radius: 16px; overflow: hidden;
   border: 1px solid var(--x-cream-line-s); background: #060b1a;
