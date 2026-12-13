@@ -119,7 +119,8 @@ function update(realDt) {
     if (gameState !== 'PLAYING') return;
 
     // 무한모드: 60초에 목적지 없이 '지각' 알림(시계 파동·late-fx.js)만 주고 계속 달림
-    if (runEndless && gameTime >= 60 && !endlessAnnounced) {
+    const GOAL = tConfig.goalTime || 60;   // 일반 모드 끝(마지막 퇴근길은 Infinity — 곡 시계로 31-lastride.js가 도착시킴)
+    if (runEndless && gameTime >= GOAL && !endlessAnnounced) {
         endlessAnnounced = true; endlessNextBanner = 70;
         showEndlessBanner(0);
     }
@@ -128,7 +129,7 @@ function update(realDt) {
         endlessNextBanner += 10;
     }
     // 60초 도달 시 도착 애니메이션 진입 (일반 모드)
-    if (gameTime >= 60 && !runEndless) {
+    if (gameTime >= GOAL && !runEndless) {
         gameState = 'SUCCESS_ANIM';
         hideRaceNotices();
         petSay('win', true);

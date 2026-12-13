@@ -665,6 +665,9 @@ function buildTrain(root, ctx) {
             let z = -40 - 30 * Math.sin(t * 0.12);   // 앞서거니 뒤서거니
             if (info.tIn < 8) z = 420 + (z - 420) * ease(info.tIn / 8);
             if (info.tLeft < 6) z = z + (-700 - z) * ease(1 - info.tLeft / 6);
+            // 게임: 갈림길 앞에선 더 일찍 떠남(opts.trainGone = 다 떠나 있을 때(초) 목록) → 왼쪽 차선이 비어 '돌아가는 길'을 고를 수 있음
+            const gone = (ctx.opts.trainGone || []).find(g => g > t - info.tIn && g <= t + info.tLeft);
+            if (gone != null) { const k = Math.max(0, Math.min(1, (t - (gone - 6)) / 6)); z = z + (-700 - z) * ease(k); if (k >= 1) train.visible = false; }
             train.position.z = z;
         },
         // 🚂 2단계 B: 열차가 차지한 차선(x)과 앞뒤 끝(z, 크기 1.3배 반영) — 없으면 null
@@ -707,8 +710,9 @@ function buildHouse(root, ctx) {
     box(14.8, 0.3, 3.8, wm, 0, 5.8, 6.8, house); box(15, 0.35, 4, MAT.snow, 0, 6.1, 6.8, house);
     box(1.8, 3, 0.1, lambert(0x2a1a10), -1.5, 3.1, 5.06, house);
     const win = box(2.2, 1.7, 0.1, basic(0xffc46a), 3.2, 3.4, 5.06, house);
+    let lightV = 1;   // 창 불빛 0~1 (게임: 돌아가는 길이면 닿을 무렵 꺼짐)
     const wg = glow(0xffb050, 6, 0.75, true); wg.position.set(3.2, 3.4, 5.6); house.add(wg);
-    pool(0xffb050, 16, 12, 0.35, house, 2, 10);
+    const winPool = pool(0xffb050, 16, 12, 0.35, house, 2, 10);
     // 집 둘레 울타리
     [[-1], [1]].forEach(([sd]) => { for (let k = 0; k < 6; k++) { box(0.25, 1.3, 0.25, MAT.wood, sd * (5 + k * 2), 0.65, 11 - k * 0.5, house); } box(0.12, 0.15, 11, MAT.wood, sd * 10, 0.9, 9.7, house).rotation.y = Math.PI / 2 - sd * 0.05; });
     const yard = drift(r, 24, 1.6, 18); yard.position.set(0, -0.3, 0); house.add(yard);
@@ -738,8 +742,10 @@ function buildHouse(root, ctx) {
             house.visible = info.active || info.tNext < 6;
             house.position.z = info.active ? -62 - Math.max(0, 8 - info.tIn) * info.speed : -62 - (info.tNext + 8) * info.speed;
             auroraTex.offset.x = t * 0.004; aurora.material.userData.base = 0.75 + 0.2 * Math.sin(t * 0.4);
-            wg.material.opacity = 0.65 + 0.12 * Math.sin(t * 2.1) + (Math.sin(t * 0.9) > 0.97 ? -0.4 : 0);   // 겨우 버티는 불빛
+            wg.material.opacity = (0.65 + 0.12 * Math.sin(t * 2.1) + (Math.sin(t * 0.9) > 0.97 ? -0.4 : 0)) * lightV;   // 겨우 버티는 불빛
+            win.material.color.setHex(0xffc46a).multiplyScalar(0.08 + 0.92 * lightV); winPool.material.opacity = 0.35 * lightV;
         },
+        setLight(v) { lightV = Math.max(0, Math.min(1, v)); },
     };
 }
 
@@ -848,9 +854,10 @@ const LASTRIDE_TOURS = {
 /* 🌨️ 2단계 C 눈보라 = 장면이 아니라 갑자기 오는 일(초, 길이) — 미리 알림 BLIZZ_WARN초 전. 곡이 정해지면(3단계) 다시 맞춤 */
 const LASTRIDE_BLIZZARDS = { home: [[58, 9], [120, 11]], lake: [[58, 9], [120, 11]] };
 const BLIZZ_WARN = 4, BLIZZ_FOG = [0x2c3549, 2, 58];
-function makeTimeline(list) {
-    const total = list.reduce((a, [, d]) => a + d, 0);
-    const wrap = (t) => ((t % total) + total) % total;
+// loopFrom = 그 초부터 끝까지만 되풀이(무한모드 '끝나지 않는 설원' — 앞부분은 한 번만). 없으면 처음부터 되풀이.
+function makeTimeline(list, loopFrom = 0) {
+    const total = list.reduce((a, [, d]) => a + d, 0), period = total - loopFrom;
+    const wrap = (t) => loopFrom ? (t < total ? Math.max(0, t) : loopFrom + (t - loopFrom) % period) : ((t % total) + total) % total;
     function occurrence(t) {
         const base = t - wrap(t); let acc = 0;
         for (const [kind, d] of list) { if (wrap(t) < acc + d) return { kind, start: base + acc, end: base + acc + d }; acc += d; }
@@ -858,21 +865,23 @@ function makeTimeline(list) {
     }
     function untilNext(kind, t) {   // 다음에 그 장면이 시작될 때까지 남은 초
         let best = Infinity, acc = 0;
-        for (const [k, d] of list) { if (k === kind) { let dt = acc - wrap(t); if (dt < 0) dt += total; best = Math.min(best, dt); } acc += d; }
+        for (const [k, d] of list) { if (k === kind) { let dt = acc - wrap(t); if (dt < 0) dt = acc >= loopFrom ? dt + period : Infinity; best = Math.min(best, dt); } acc += d; }
         return best;
     }
-    return { total, wrap, occurrence, untilNext, at: (t) => occurrence(t).kind };
+    return { total, loopFrom, wrap, occurrence, untilNext, at: (t) => occurrence(t).kind };
 }
 
 /* ---------- 공통 틀: 하늘 · 땅 · 도로 · 빛 · 눈 + 장면 이음새 ----------
    buildLastride(scene, 'office' 같은 장면 하나 | 'home' · 'lake' 이어 달리기)
    이음새 = 네온 출근길 3-8장 방식: 물체마다 '내 차가 그 자리에 닿는 때'의 장면일 때만 보임
    → 다음 장면 입구가 멀리서 다가오고 지나온 뒤쪽은 앞 장면이 남음. 안개·하늘·빛·눈은 천천히 바뀜. */
+// 게임(31-lastride.js): which = { list, loop, blizz } 직접 순서 + opts.kinds(미리 다 만들어 둘 장면) → 갈림길에서 setTour 로 길마다 순서를 바꿈
 function buildLastride(scene, which, opts = {}) {
-    const list = LASTRIDE_TOURS[which] || [[which, 1e6]];
-    const tour = !!LASTRIDE_TOURS[which];
-    const tl = makeTimeline(list);
-    const kinds = [...new Set(list.map(([k]) => k))];
+    const custom = typeof which === 'object' && which;
+    const list = custom ? custom.list : LASTRIDE_TOURS[which] || [[which, 1e6]];
+    const tour = custom ? true : !!LASTRIDE_TOURS[which];
+    let tl = makeTimeline(list, custom ? custom.loop || 0 : 0);
+    const kinds = [...new Set(list.map(([k]) => k).concat(opts.kinds || []))];
     const root = new THREE.Group(); scene.add(root);
 
     // 도로 그림(눈 정도마다 하나) · 길이마다 반복 수가 달라 그림을 복제해 씀
@@ -924,7 +933,7 @@ function buildLastride(scene, which, opts = {}) {
     const env = { n: first.snow.n, fall: first.snow.fall, wind: first.snow.wind, streak: first.snow.streak ? 1 : 0 };
     const fogBase = { color: new THREE.Color(first.fog[0]), near: first.fog[1], far: first.fog[2] };   // 장면 안개(눈보라 덮기 전)
     // 🌨️ 눈보라(2단계 C): 이어 달리기는 정해진 때 · 버튼으로 바로(forceBlizzard) · opts.blizzard === false 면 끔
-    const blizzList = opts.blizzard === false ? [] : (LASTRIDE_BLIZZARDS[which] || []).slice();
+    let blizzList = opts.blizzard === false ? [] : (custom ? custom.blizz || [] : LASTRIDE_BLIZZARDS[which] || []).slice();
     let blizzB = 0;   // 0 = 없음 · 1 = 한가운데
     function blizzState(tt) {
         const m = tour ? tl.wrap(tt) : tt;
@@ -988,7 +997,7 @@ function buildLastride(scene, which, opts = {}) {
 
 
     function update(dt, speed) {
-        t += dt; const dz = speed * dt; if (speed > 0) lastSpeed = speed;
+        t += dt; const dz = speed * dt; if (speed > 30) lastSpeed = speed;   // 멈출 때(게임 도착)도 '몇 초 앞' 계산은 달리던 빠르기로
         const sp = Math.max(1, lastSpeed), occ = tl.occurrence(t);
         const k = snap ? 1 : Math.min(1, dt * 0.5);
         kinds.forEach(kind => {
@@ -1048,7 +1057,11 @@ function buildLastride(scene, which, opts = {}) {
     }
 
     return {
-        root, which, tour, timeline: tl, fog: scene.fog, carLight, trafficLight, update,
+        root, which, tour, get timeline() { return tl; }, fog: scene.fog, carLight, trafficLight, update,
+        // 갈림길: 순서·눈보라를 바꿈(이미 만든 장면만 — opts.kinds)
+        setTour(list2, loop2 = 0, blizz2) { tl = makeTimeline(list2, loop2); if (blizz2 && opts.blizzard !== false) blizzList = blizz2.slice(); },
+        // 🏠 그의 집 창 불빛 0~1 (돌아가는 길 엔딩: 닿을 무렵 깜빡이다 꺼짐)
+        houseLight: (v) => { if (built.house && built.house.s.setLight) built.house.s.setLight(v); },
         // 🌨️ 눈보라: b = 0~1 세기 · warn = 시작까지 남은 초(알림 중일 때만, 아니면 -1)
         blizzard: () => ({ b: blizzB, warn: blizzState(t).warn }),
         forceBlizzard: (d = 10) => { const m = tour ? tl.wrap(t) : t; blizzList.push([m + BLIZZ_WARN, d]); },

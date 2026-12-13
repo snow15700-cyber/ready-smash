@@ -50,6 +50,7 @@ const ROUTES = {
         { t: 133, who: 'him', text: '보인다. 네 불빛', cut: '보인다. 네 불…' },
         { t: 140, who: 'me',  text: '다 왔어', st: 'fail' },
     ],
+    endless: [],   // ♾️ 무한모드 '끝나지 않는 설원': 갈림길 없이 더 문자가 안 옴(신호가 꺼져 감)
     lake: [   // → 얼음 호수 지름길 → 엔딩 ③ 닿지 않는 길
         { t: 99,  who: 'him', text: '거기 호수 쪽 아니야?', cut: '거기 호수 … 아니야?' },
         { t: 104, who: 'him', text: '돌아가. 제발', cut: '돌아…. 제…' },
@@ -65,7 +66,8 @@ function signalAt(t, route, blizz = 0) {
     if (t < FORK || !route) s = 1 - 0.3 * Math.min(1, t / FORK);                         // 1 → 0.7
     else {
         const k = Math.min(1, (t - FORK) / 46);
-        s = route === 'back' ? 0.68 - 0.43 * k                                             // 천천히 멀어짐
+        s = route === 'endless' ? Math.max(0, 0.6 - 0.6 * Math.min(1, (t - FORK) / 30))
+          : route === 'back' ? 0.68 - 0.43 * k                                             // 천천히 멀어짐
           : route === 'main' ? 0.62 - 0.27 * k                                             // 눈보라로 더 흔들림
           : Math.max(0, 0.45 - 0.45 * Math.min(1, (t - FORK) / 20));                       // 호수 = 금방 끊김
     }
@@ -93,7 +95,8 @@ function makePhone(parent, opts = {}) {
     .lr-phone .weak{font:700 11px/1 "Noto Sans KR",sans-serif;color:#ffb45a;margin-left:4px}
     .lr-phone .weak.none{color:#ff7a6a}
     .lr-phone .list{display:flex;flex-direction:column;gap:6px;min-height:40px}
-    .lr-phone .m{max-width:86%;padding:7px 10px;border-radius:14px;font:500 13.5px/1.4 inherit;word-break:keep-all;animation:lrIn .35s ease-out}
+    .lr-phone .m{max-width:86%;padding:7px 10px;border-radius:14px;font:500 13.5px/1.4 "Noto Sans KR",sans-serif;word-break:keep-all}
+    .lr-phone .m.new{animation:lrIn .35s ease-out}
     .lr-phone .m.him{align-self:flex-start;background:rgba(222,232,255,.14);color:#eef3ff;border-top-left-radius:4px}
     .lr-phone .m.me{align-self:flex-end;background:#ffb45a;color:#2a1606;border-top-right-radius:4px;position:relative}
     .lr-phone .m.cut{color:#b9c6e6}
@@ -113,11 +116,13 @@ function makePhone(parent, opts = {}) {
     .lr-phone .spin{display:inline-block;animation:lrSpin 1s linear infinite}`;
     document.head.appendChild(st);
     const el = document.createElement('div'); el.className = 'lr-phone';
+    if (opts.top) el.style.top = opts.top;
+    if (opts.absolute) { el.style.position = 'absolute'; el.style.right = '12px'; }   // 게임 틀(가운데 칸) 안에
     el.innerHTML = `<div class="hd"><span class="av">☕</span><span class="nm">${opts.contact || '그 사람'}</span><span class="sig"><i style="height:4px"></i><i style="height:6px"></i><i style="height:9px"></i><i style="height:12px"></i></span><span class="weak"></span></div><div class="list"></div>`;
     parent.appendChild(el);
     const list = el.querySelector('.list'), bars = [...el.querySelectorAll('.sig i')], weakEl = el.querySelector('.weak');
     const SHOW = opts.show || 3;   // 화면에 남기는 말풍선 수
-    let key = '', route = null, script = scriptFor(null), lastNew = -1, onNew = opts.onNew || null, sigShown = -1;
+    let key = '', shownTs = [], route = null, script = scriptFor(null), lastNew = -1, onNew = opts.onNew || null, sigShown = -1;
 
     function render(t) {
         const past = script.filter(m => m.at <= t && !m.typing);
@@ -126,11 +131,12 @@ function makePhone(parent, opts = {}) {
         // 그녀 문자 상태: 기본 = 그의 다음 문자가 올 때까지 '1'
         const k = shown.map(m => m.t).join(',') + '|' + (typing ? typing.t : '');
         if (k === key) return; key = k;
+        const prevTs = shownTs; shownTs = shown.map(m => m.t);
         list.innerHTML = '';
         shown.forEach((m, i) => {
             const weak = !!m.cut;   // 끊긴 글은 대본에서 직접 정함(신호가 약한 때에만 붙여 둠)
             const txt = weak ? m.cut : m.text;
-            const b = document.createElement('div'); b.className = 'm ' + m.who + (weak ? ' cut' : '') + (i < shown.length - 2 ? ' old' : '');
+            const b = document.createElement('div'); b.className = 'm ' + m.who + (weak ? ' cut' : '') + (i < shown.length - 2 ? ' old' : '') + (prevTs.includes(m.t) ? '' : ' new');
             b.textContent = txt;
             if (weak) { const tg = document.createElement('span'); tg.className = 'tag'; tg.textContent = '📶 신호 약함'; b.appendChild(tg); }
             if (m.who === 'me') {

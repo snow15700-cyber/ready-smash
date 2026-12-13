@@ -62,7 +62,7 @@ let isMuted = false;
 try { isMuted = localStorage.getItem('racingMuted') === '1'; } catch (e) {}
 
 // Web Audio 그래프 (미지원 브라우저면 audio.volume으로 대체)
-let actx = null, masterGain = null, musicGain = null, sfxGain = null;
+let actx = null, masterGain = null, musicGain = null, sfxGain = null, musicSrc = null;
 try {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (AC) {
@@ -70,7 +70,7 @@ try {
         masterGain = actx.createGain(); masterGain.gain.value = isMuted ? 0 : 1; masterGain.connect(actx.destination);
         musicGain = actx.createGain(); musicGain.gain.value = 0; musicGain.connect(masterGain);
         sfxGain = actx.createGain(); sfxGain.gain.value = 0.8; sfxGain.connect(masterGain);
-        actx.createMediaElementSource(musicEl).connect(musicGain);
+        musicSrc = actx.createMediaElementSource(musicEl); musicSrc.connect(musicGain);   // musicSrc: 마지막 퇴근길 📻 라디오가 이 사이에 끼움(31-lastride.js)
         actx.createMediaElementSource(sfxEl).connect(sfxGain);
     }
 } catch (e) { actx = null; }
