@@ -1,0 +1,896 @@
+/* 27-lastride-scenes.js — 5번째 코스 '마지막 퇴근길' 장면 시안 (1단계, 12/13)
+   참고 그림: docs/dev/commute/img/lastride-ref-1~7.webp (사용자가 준 AI 그림)
+   three.js r128 (09시 원래 엔진) · THREE만 씀 → 시안 페이지(lastride.html)와 나중에 게임에서 같이 씀.
+   좌표: 게임과 같음 — 도로 가운데 x 0, 4차선 폭 24, 차는 -z로 달림(배경이 +z로 흐름). 도로 바닥 y 0.
+   만들기: buildLastride(scene, kind) → { update(dt, speed, t), fog, traffic(true/false), carLight(mesh) }
+     office   🏢 마지막 퇴근 — 불 꺼져 가는 회사 거리 + 핏빛 노을
+     steam    🏭 증기 도시 — 꺼져 가는 발전탑 · 증기 관 · 화로 가의 사람들
+     bridge   🌉 얼어붙은 강 다리 — 얼음에 갇힌 배 · 세 개 중 하나만 켜진 가로등
+     train    🚂 설원의 열차 — 옆을 같이 달리는 긴 열차 · 기운 전봇대
+     house    🏠 그의 집 — 눈에 묻힌 길 끝 작은 집 · 오로라
+     blizzard 🌨️ 눈보라 — 앞이 안 보이고 다른 차 불빛만
+     lake     🧊 갈림길 — 얼음 호수 지름길 · '통행 금지'
+   docs/dev/commute/lastride.md 4장 1단계 */
+(function () {
+const ROAD_W = 24, HALF = ROAD_W / 2;
+const SPAN = 520, Z_NEAR = 50;
+const C = { amber: 0xffb45a, warm: 0xffd59a, ice: 0x6fd8ff, red: 0xff3a2a };
+
+function seeded(s) { return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
+function canvasTex(w, h, draw, repeat) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    draw(c.getContext('2d'), w, h);
+    const t = new THREE.CanvasTexture(c); t.anisotropy = 4;
+    if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
+    return t;
+}
+const lambert = (c, o = {}) => new THREE.MeshLambertMaterial(Object.assign({ color: c }, o));
+const basic = (c, o = {}) => new THREE.MeshBasicMaterial(Object.assign({ color: c }, o));
+const additive = (c, opacity, map, o = {}) => new THREE.MeshBasicMaterial(Object.assign({ color: c, map: map || null, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending }, o));
+function mesh(geo, mat, x = 0, y = 0, z = 0, parent) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (parent) parent.add(m); return m; }
+const box = (w, h, d, mat, x, y, z, parent) => mesh(new THREE.BoxGeometry(w, h, d), mat, x, y, z, parent);
+
+// 상자 면마다 UV를 실제 크기(m) / cell 로 → 창문이 늘어나지 않게
+function boxUV(geo, w, h, d, cell) {
+    const uv = geo.attributes.uv, sz = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+    for (let i = 0; i < uv.count; i++) { const [su, sv] = sz[Math.floor(i / 4)]; uv.setXY(i, uv.getX(i) * su / cell, uv.getY(i) * sv / cell); }
+    return geo;
+}
+
+/* ---------- 공용 그림 ---------- */
+const TEX = {};
+// 부드러운 동그라미(빛 번짐·눈송이·빛 웅덩이)
+TEX.soft = canvasTex(64, 64, (g) => {
+    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,255,255,0.55)'); gr.addColorStop(0.65, 'rgba(255,255,255,0.12)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+});
+// 연기·증기 뭉게
+TEX.puff = canvasTex(128, 128, (g) => {
+    const r = seeded(11);
+    for (let i = 0; i < 14; i++) {
+        const x = 30 + r() * 68, y = 30 + r() * 68, rad = 14 + r() * 26;
+        const gr = g.createRadialGradient(x, y, 0, x, y, rad);
+        gr.addColorStop(0, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill();
+    }
+});
+// 헤드라이트가 길에 비치는 모양(차 앞으로 넓어지는 부채꼴)
+TEX.beam = canvasTex(128, 256, (g, w, h) => {
+    const img = g.createImageData(w, h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const v = 1 - y / h;                       // 0 = 먼 쪽(위), 1 = 차 쪽(아래)
+        const spread = 0.22 + 0.78 * (1 - v);      // 멀수록 넓게
+        const dx = Math.abs(x / w - 0.5) * 2 / spread;
+        let a = Math.max(0, 1 - dx * dx) * Math.pow(v, 0.55) * Math.min(1, (1 - v) * 6);
+        const i = (y * w + x) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = 255; img.data[i + 3] = a * 255;
+    }
+    g.putImageData(img, 0, 0);
+});
+
+function glow(color, size, opacity = 1, fog = false) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.soft, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, fog }));
+    s.scale.set(size, size, 1); return s;
+}
+// 땅에 깔리는 빛 웅덩이
+function pool(color, w, l, opacity, parent, x = 0, z = 0, y = 0.06) {
+    const m = mesh(new THREE.PlaneGeometry(w, l), additive(color, opacity, TEX.soft, { fog: true }), x, y, z, parent);
+    m.rotation.x = -Math.PI / 2; return m;
+}
+
+// 도로: 아스팔트 + 눈 덮인 가장자리 + 바퀴 자국 + 차선 (kind: clear | snowy | buried)
+function roadTex(kind) {
+    return canvasTex(256, 512, (g, w, h) => {
+        const r = seeded(kind.length * 31 + 5);
+        g.fillStyle = kind === 'buried' ? '#7f8ca6' : '#232a38'; g.fillRect(0, 0, w, h);
+        for (let i = 0; i < 2600; i++) { const s = r() * 0.05; g.fillStyle = `rgba(${kind === 'buried' ? '255,255,255' : '120,140,170'},${s})`; g.fillRect(r() * w, r() * h, 2, 2); }
+        // 흩뿌린 눈(가장자리 쪽 많이)
+        const snowAmt = kind === 'clear' ? 0.35 : kind === 'snowy' ? 0.9 : 1.4;
+        for (let i = 0; i < 500 * snowAmt; i++) {
+            const edge = r() < 0.7, x = edge ? (r() < 0.5 ? r() * 34 : w - r() * 34) : r() * w;
+            g.fillStyle = `rgba(215,228,245,${edge ? 0.1 + r() * 0.3 * snowAmt : 0.04 + r() * 0.08 * snowAmt})`;
+            g.beginPath(); g.ellipse(x, r() * h, edge ? 2 + r() * 6 : 1 + r() * 2, edge ? 3 + r() * 12 : 2 + r() * 5, 0, 0, Math.PI * 2); g.fill();
+        }
+        // 차선 사이 옅은 눈 줄(바퀴가 안 닿는 곳)
+        for (let l = 1; l < 4; l++) { const gr = g.createLinearGradient(w * l / 4 - 14, 0, w * l / 4 + 14, 0); gr.addColorStop(0, 'rgba(200,215,235,0)'); gr.addColorStop(0.5, `rgba(200,215,235,${0.07 * snowAmt})`); gr.addColorStop(1, 'rgba(200,215,235,0)'); g.fillStyle = gr; g.fillRect(w * l / 4 - 14, 0, 28, h); }
+        // 가장자리 눈 둔덕
+        [[0, 1], [w, -1]].forEach(([x0, sd]) => {
+            const gr = g.createLinearGradient(x0, 0, x0 + sd * 26, 0);
+            gr.addColorStop(0, 'rgba(225,235,250,0.95)'); gr.addColorStop(1, 'rgba(225,235,250,0)');
+            g.fillStyle = gr; g.fillRect(Math.min(x0, x0 + sd * 26), 0, 26, h);
+        });
+        // 바퀴 자국(차선마다 두 줄)
+        for (let l = 0; l < 4; l++) {
+            const cx = w * (l + 0.5) / 4;
+            [-11, 11].forEach(o => {
+                g.strokeStyle = kind === 'buried' ? 'rgba(70,82,104,0.55)' : 'rgba(10,12,18,0.55)'; g.lineWidth = 5;
+                g.beginPath(); g.moveTo(cx + o, 0);
+                for (let y = 0; y <= h; y += 64) g.lineTo(cx + o + Math.sin(y / h * Math.PI * 2 + l) * 1.2, y);
+                g.stroke();
+            });
+        }
+        if (kind === 'buried') return;   // 눈에 묻힌 길은 차선이 안 보임
+        // 차선: 가운데 두 줄 + 나머지 점선 (눈에 덜 덮여 흐림)
+        const a = kind === 'clear' ? 0.85 : 0.5;
+        g.fillStyle = `rgba(235,240,250,${a})`;
+        g.fillRect(w / 2 - 6, 0, 3, h); g.fillRect(w / 2 + 3, 0, 3, h);
+        [w / 4, w * 3 / 4].forEach(x => { for (let y = 0; y < h; y += 128) g.fillRect(x - 2, y, 4, 64); });
+    }, true);
+}
+const ROAD_TEX_LEN = 24;   // 그림 한 장 = 24m
+
+// 눈밭 땅
+function snowTex(tint = '#8291ae') {
+    return canvasTex(256, 256, (g, w, h) => {
+        const r = seeded(3);
+        g.fillStyle = tint; g.fillRect(0, 0, w, h);
+        for (let i = 0; i < 260; i++) {
+            const x = r() * w, y = r() * h, rad = 6 + r() * 30;
+            const gr = g.createRadialGradient(x, y, 0, x, y, rad);
+            const v = r() < 0.5 ? '255,255,255' : '120,140,180';
+            gr.addColorStop(0, `rgba(${v},0.12)`); gr.addColorStop(1, `rgba(${v},0)`);
+            g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+        }
+    }, true);
+}
+// 얼음(진한 남색 + 얼음 조각 + 파랗게 빛나는 금) — 빛나는 금만 따로(발광 그림)
+function iceTex(glowOnly) {
+    return canvasTex(512, 512, (g, w, h) => {
+        const r = seeded(19);
+        g.fillStyle = glowOnly ? '#000' : '#0f1c2e'; g.fillRect(0, 0, w, h);
+        if (!glowOnly) {
+            for (let i = 0; i < 40; i++) {   // 얼음 조각(밝은 판 + 눈 덮임)
+                const cx = r() * w, cy = r() * h, n = 5 + Math.floor(r() * 3), rad = 20 + r() * 60;
+                g.fillStyle = r() < 0.5 ? 'rgba(170,190,215,0.35)' : 'rgba(60,85,120,0.45)';
+                g.beginPath();
+                for (let k = 0; k < n; k++) { const an = k / n * Math.PI * 2 + r() * 0.5, rr = rad * (0.6 + r() * 0.5); g.lineTo(cx + Math.cos(an) * rr, cy + Math.sin(an) * rr); }
+                g.closePath(); g.fill();
+            }
+        }
+        // 금: 갈라지는 선
+        g.strokeStyle = glowOnly ? 'rgba(90,210,255,0.9)' : 'rgba(80,190,240,0.5)';
+        g.shadowColor = '#4fd0ff'; g.shadowBlur = glowOnly ? 8 : 0;
+        for (let i = 0; i < 16; i++) {
+            let x = r() * w, y = r() * h; g.lineWidth = 1 + r() * 1.6;
+            g.beginPath(); g.moveTo(x, y);
+            const steps = 6 + Math.floor(r() * 10), dir = r() * Math.PI * 2;
+            for (let k = 0; k < steps; k++) { const an = dir + (r() - 0.5) * 1.4; x += Math.cos(an) * (10 + r() * 22); y += Math.sin(an) * (10 + r() * 22); g.lineTo(x, y); }
+            g.stroke();
+        }
+    }, true);
+}
+// 사무실 건물 앞면: 어두운 창 격자 + 몇 개만 켜진 노란 창 (켜진 창은 발광 그림에만)
+function facadeTex(seed, lit, brick) {
+    const mk = (glowOnly) => canvasTex(512, 1024, (g, w, h) => {
+        const r = seeded(seed);
+        const cols = 8, rows = 16, cw = w / cols, rh = h / rows;
+        g.fillStyle = glowOnly ? '#000' : (brick ? '#4a302a' : '#2c3446'); g.fillRect(0, 0, w, h);
+        if (!glowOnly && brick) { for (let y = 0; y < h; y += 8) for (let x = (y / 8) % 2 * 8; x < w; x += 16) { g.fillStyle = `rgba(0,0,0,${0.1 + r() * 0.15})`; g.fillRect(x, y, 15, 7); } }
+        for (let row = 0; row < rows; row++) for (let c = 0; c < cols; c++) {
+            const x = c * cw + cw * 0.18, y = row * rh + rh * 0.2, ww = cw * 0.64, hh = rh * 0.58;
+            const on = r() < lit;
+            if (glowOnly) { if (on) { g.fillStyle = r() < 0.7 ? '#ffc070' : '#ffe2a8'; g.fillRect(x, y, ww, hh); } continue; }
+            g.fillStyle = on ? '#ffbf6a' : (brick ? '#1a1c24' : `rgb(${44 + r() * 14},${54 + r() * 14},${76 + r() * 16})`);
+            if (brick) { g.beginPath(); g.moveTo(x, y + hh); g.lineTo(x, y + ww / 2); g.arc(x + ww / 2, y + ww / 2, ww / 2, Math.PI, 0); g.lineTo(x + ww, y + hh); g.fill(); }
+            else g.fillRect(x, y, ww, hh);
+            if (!on && !brick) { g.fillStyle = 'rgba(160,190,230,0.10)'; g.fillRect(x, y, ww, hh * 0.25); }
+            // 창틀 위 눈
+            g.fillStyle = 'rgba(200,215,235,0.35)'; g.fillRect(x - 2, y + hh, ww + 4, 3);
+        }
+    }, true);
+    return { map: mk(false), glow: mk(true) };
+}
+// 하늘: 세로 그라데이션 (stops = [[위치(0 위 ~ 1 아래), 색], ...]) + 덧그리기
+function skyTex(stops, extra) {
+    return canvasTex(1024, 512, (g, w, h) => {
+        const gr = g.createLinearGradient(0, 0, 0, h);
+        stops.forEach(([p, c]) => gr.addColorStop(p, c));
+        g.fillStyle = gr; g.fillRect(0, 0, w, h);
+        if (extra) extra(g, w, h);
+    });
+}
+
+/* ---------- 공용 물체 ---------- */
+const MAT = {
+    pole: lambert(0x2a2f3a), dark: lambert(0x161a22), snow: lambert(0xd2dcec), snowDim: lambert(0x93a3be),
+    wood: lambert(0x4a3526), rust: lambert(0x6b4128), steel: lambert(0x39414f), concrete: lambert(0x56606f),
+    lampHead: basic(0xfff0c8), drift: lambert(0xb4c2d8, { flatShading: true }), lampOff: lambert(0x3a3f4a), person: lambert(0x14131a),
+};
+
+// 흐르는 물체 묶음: 매 프레임 dz만큼 다가오고 지나가면 SPAN만큼 뒤로
+function scroller(root) {
+    const list = [];
+    return {
+        list,
+        add(o, z) { if (z != null) o.position.z = z; root.add(o); list.push(o); return o; },
+        tick(dz) { list.forEach(o => { let z = o.position.z + dz; if (z > Z_NEAR + 30) z -= SPAN; o.position.z = z; }); },
+    };
+}
+
+// 가로등: lit = 켜짐(빛 원뿔 + 땅 웅덩이), flicker = 깜빡임
+function streetLamp(side, lit, opts = {}) {
+    const g = new THREE.Group(), h = opts.h || 9, reach = opts.reach || 3.2;
+    box(0.3, h, 0.3, MAT.pole, 0, h / 2, 0, g);
+    box(reach, 0.22, 0.22, MAT.pole, -side * reach / 2, h, 0, g);
+    box(0.08, 0.3, 0.08, MAT.snow, 0, h + 0.2, 0, g);   // 꼭대기 눈
+    const head = box(1.1, 0.25, 0.5, lit ? MAT.lampHead : MAT.lampOff, -side * reach, h - 0.15, 0, g);
+    if (lit) {
+        const hx = -side * reach;
+        const gl = glow(C.warm, 3.2, 0.9, true); gl.position.set(hx, h - 0.4, 0); g.add(gl);
+        const cone = mesh(new THREE.ConeGeometry(4.2, h - 0.4, 20, 1, true), additive(C.warm, 0.03, null, { side: THREE.DoubleSide, fog: true }), hx, (h - 0.4) / 2, 0, g);
+        const p = pool(C.warm, 11, 11, 0.32, g, hx, 0);
+        g.userData.lit = [gl, cone, p];
+        g.userData.flicker = !!opts.flicker;
+    }
+    g.userData.head = head;
+    return g;
+}
+function flickerLamps(lamps, t) {
+    lamps.forEach((l, i) => {
+        if (!l.userData.flicker) return;
+        const on = Math.sin(t * 23 + i) + Math.sin(t * 7.3 + i * 2) > -0.6 || Math.sin(t * 1.3 + i) > 0.6;
+        l.userData.lit.forEach(o => { o.visible = on; });
+    });
+}
+
+// 버려진 차: 회색 몸체 + 지붕 눈 + 열린 문(가끔)
+const CAR_MODELS = ['sonata', 'grandeur', 'pony', 'santafe'];
+function abandonedCar(r, opts = {}) {
+    const type = CAR_MODELS[Math.floor(r() * CAR_MODELS.length)];
+    const shade = 0x8a95a8 + Math.floor(r() * 3) * 0x060606;
+    const c = createCarMesh(type, opts.color != null ? opts.color : shade);
+    const g = new THREE.Group(); g.add(c.mesh);
+    const roofY = type === 'santafe' ? 1.9 : 1.55;
+    box(c.width * 0.8, 0.22, c.length * 0.42, MAT.snow, 0, roofY, 0.15, g);           // 지붕 눈
+    box(c.width * 0.9, 0.14, c.length * 0.22, MAT.snow, 0, 1.05, -c.length * 0.36, g);   // 보닛 눈
+    if (r() < 0.45) { const d = box(0.08, 0.75, 1.2, MAT.steel, c.width / 2 + 0.45, 0.95, -0.1, g); d.rotation.y = -0.9; d.position.z -= 0.45; }
+    if (opts.buried) { const m = mesh(new THREE.SphereGeometry(1, 10, 6), MAT.snow, 0, 0, 0, g); m.scale.set(c.width * 0.85, 0.75, c.length * 0.6); }
+    g.rotation.y = (r() - 0.5) * (opts.turn ?? 0.6);
+    return g;
+}
+// 눈 둔덕 (납작한 공)
+function drift(r, w, h, l, mat = MAT.snow) {
+    const geo = new THREE.IcosahedronGeometry(1, 1), pa = geo.attributes.position;
+    const seed = r() * 100;   // 같은 꼭짓점은 같은 만큼 흔들기(조각 사이 틈이 안 생기게)
+    const jit = (x, y, z, k) => { const v = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719 + seed + k) * 43758.5453; return v - Math.floor(v); };
+    for (let i = 0; i < pa.count; i++) { const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i); pa.setXYZ(i, x * (0.85 + jit(x, y, z, 1) * 0.3), Math.max(0, y) * (0.7 + jit(x, y, z, 2) * 0.6), z * (0.85 + jit(x, y, z, 3) * 0.3)); }
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, mat === MAT.snow ? MAT.drift : mat);
+    m.scale.set(w, h, l); m.position.y = -h * 0.25; m.rotation.y = r() * Math.PI; return m;
+}
+// 가드레일/난간: 긴 가로대(가만히) + 기둥 그림(흐르는 판)
+function railTex(kind) {
+    return canvasTex(256, 64, (g, w, h) => {
+        g.clearRect(0, 0, w, h);
+        if (kind === 'bridge') {   // 다리 난간: 세로 살 촘촘
+            g.fillStyle = '#5a6576'; for (let x = 0; x < w; x += 16) g.fillRect(x, 8, 4, h - 8);
+            g.fillRect(0, 4, w, 6); g.fillStyle = '#dfe8f5'; g.fillRect(0, 0, w, 5);
+        } else if (kind === 'fence') {
+            g.fillStyle = '#4a3526'; for (let x = 0; x < w; x += 64) g.fillRect(x, 4, 10, h - 4);
+        } else {                    // 고속도로 가드레일 기둥
+            g.fillStyle = '#3e4553'; for (let x = 0; x < w; x += 128) g.fillRect(x, 10, 10, h - 10);
+            g.fillStyle = '#dfe8f5'; for (let x = 0; x < w; x += 128) g.fillRect(x - 1, 6, 12, 5);
+        }
+    }, true);
+}
+function railing(root, x, kind, len = 900, h = 1.4) {
+    const tex = railTex(kind); tex.repeat.set(len / (kind === 'bridge' ? 6 : 12), 1);
+    const m = mesh(new THREE.PlaneGeometry(len, h), new THREE.MeshLambertMaterial({ map: tex, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide }), x, h / 2, -len / 2 + 60, root);
+    m.rotation.y = Math.PI / 2;
+    if (kind !== 'fence') {   // 가로대(W빔) + 위에 쌓인 눈
+        box(0.25, 0.35, len, MAT.steel, x, h * 0.75, -len / 2 + 60, root);
+        box(0.3, 0.1, len, MAT.snow, x, h * 0.75 + 0.22, -len / 2 + 60, root);
+    }
+    return tex;
+}
+// 사람 실루엣(웅크림) — 주행 장면에선 작게, 불가에만
+function huddled(r, sit) {
+    const g = new THREE.Group();
+    const body = mesh(new THREE.CylinderGeometry(0.28, 0.4, 1.1, 7), MAT.person, 0, sit ? 0.95 : 0.95, 0, g);
+    body.rotation.x = 0.35;
+    mesh(new THREE.SphereGeometry(0.24, 8, 6), MAT.person, 0, sit ? 1.6 : 1.65, -0.22, g);
+    if (sit) box(0.7, 0.45, 0.6, MAT.wood, 0, 0.22, 0.1, g);
+    g.position.y = sit ? 0 : 0.0;
+    g.rotation.y = r() * Math.PI * 2;
+    return g;
+}
+// 화로: 쇠 바구니 + 흔들리는 불빛 + 땅 주황 웅덩이
+function brazier(parent, x, z, r) {
+    const g = new THREE.Group(); g.position.set(x, 0, z);
+    mesh(new THREE.CylinderGeometry(0.55, 0.45, 0.9, 8, 1, true), MAT.dark, 0, 0.75, 0, g);
+    mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.15, 8), basic(0xff7a2a), 0, 1.1, 0, g);
+    const f1 = glow(0xff8a30, 2.6, 0.95, true); f1.position.y = 1.5; g.add(f1);
+    const f2 = glow(0xffc070, 1.2, 1, true); f2.position.y = 1.3; g.add(f2);
+    pool(0xff8a3a, 10, 10, 0.45, g, 0, 0);
+    g.userData.fire = [f1, f2]; g.userData.seed = r() * 10;
+    parent.add(g); return g;
+}
+function flickerFires(fires, t) {
+    fires.forEach(f => {
+        const s = f.userData.seed, k = 0.85 + Math.sin(t * 11 + s) * 0.08 + Math.sin(t * 27 + s * 3) * 0.06;
+        f.userData.fire[0].scale.set(2.6 * k, 3.0 * k, 1); f.userData.fire[1].scale.setScalar(1.2 * k);
+    });
+}
+// 피어오르는 연기/증기 (한 묶음 = 여러 뭉게가 차례로 올라가며 사라짐)
+function smoke(parent, x, y, z, opts = {}) {
+    const g = new THREE.Group(); g.position.set(x, y, z);
+    const n = opts.n || 6, puffs = [];
+    for (let i = 0; i < n; i++) {
+        const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.puff, color: opts.color || 0x9aa6bd, transparent: true, opacity: 0, depthWrite: false, fog: true }));
+        g.add(s); puffs.push({ s, ph: i / n });
+    }
+    g.userData.smoke = { puffs, rise: opts.rise || 8, size: opts.size || 4, drift: opts.drift || 3, speed: opts.speed || 0.25, op: opts.op || 0.5 };
+    parent.add(g); return g;
+}
+function tickSmoke(list, t) {
+    list.forEach(g => {
+        const d = g.userData.smoke;
+        d.puffs.forEach(p => {
+            const k = (t * d.speed + p.ph) % 1;
+            p.s.position.set(k * d.drift, k * d.rise, k * d.drift * 0.4);
+            p.s.scale.setScalar(d.size * (0.5 + k * 1.4));
+            p.s.material.opacity = d.op * Math.sin(k * Math.PI);
+        });
+    });
+}
+
+/* ---------- 장면 1: 🏢 마지막 퇴근 ---------- */
+function buildOffice(root, ctx) {
+    const sc = scroller(root), r = seeded(101), lamps = [];
+    const facades = [0, 1, 2, 3, 4].map(i => facadeTex(200 + i, 0.012 + (i % 2) * 0.008));
+    const mats = facades.map(f => new THREE.MeshLambertMaterial({ map: f.map, emissive: 0xffffff, emissiveMap: f.glow, color: 0xb8c0d0 }));
+    // 인도(눈 덮임)
+    [-1, 1].forEach(sd => { box(9, 0.3, 900, MAT.snowDim, sd * (HALF + 4.5), 0.15, -390, root); });
+    // 교차로 2개(260m마다): 가로 도로 · 횡단보도 · 전선에 매달린 신호등
+    const crossTex = roadTex('clear');
+    [0, -260].forEach(z0 => {
+        const g = new THREE.Group();
+        const cross = mesh(new THREE.PlaneGeometry(400, 22), lambert(0x1c2230), 0, 0.02, 0, g); cross.rotation.x = -Math.PI / 2;
+        [-14, 14].forEach(off => { for (let i = 0; i < 11; i++) { const s = mesh(new THREE.PlaneGeometry(1.2, 4), basic(0xc8d2e2, { transparent: true, opacity: 0.7 }), -10.8 + i * 2.15, 0.04, off, g); s.rotation.x = -Math.PI / 2; } });
+        // 전선 + 신호등 2개
+        box(28, 0.06, 0.06, MAT.dark, 0, 10.2, -11, g);
+        [-1, 1].forEach(sd => box(0.35, 11, 0.35, MAT.pole, sd * 14.5, 5.5, -11, g));
+        [-3.2, 4.5].forEach((x, i) => {
+            const t = box(0.9, 2.2, 0.8, MAT.dark, x, 8.9, -11, g);
+            const lit = i === 0;   // 하나만 빨갛게 남음, 나머지는 꺼짐
+            mesh(new THREE.CircleGeometry(0.26, 12), basic(lit ? 0xff4030 : 0x2a1a1a), x, 9.55, -10.58, g);
+            mesh(new THREE.CircleGeometry(0.26, 12), basic(0x1f2418), x, 8.9, -10.58, g);
+            mesh(new THREE.CircleGeometry(0.26, 12), basic(0x182018), x, 8.25, -10.58, g);
+            if (lit) { const gl = glow(0xff3a2a, 1.6, 0.8, true); gl.position.set(x, 9.55, -10.4); g.add(gl); }
+        });
+        sc.add(g, z0);
+    });
+    // 빌딩(교차로 자리는 비움)
+    [-1, 1].forEach(sd => {
+        let z = 30;
+        while (z > -SPAN + 30) {
+            const w = 20 + r() * 12, d = 22 + r() * 16, h = 26 + r() * 60;
+            const zc = z - d / 2;
+            const nearCross = [0, -260, -520].some(c => Math.abs(zc - c) < d / 2 + 13);
+            if (!nearCross) {
+                const g = new THREE.Group();
+                const geo = boxUV(new THREE.BoxGeometry(w, h, d), w, h, d, 32);
+                mesh(geo, mats[Math.floor(r() * mats.length)], 0, h / 2, 0, g);
+                box(w + 0.4, 0.5, d + 0.4, MAT.snow, 0, h + 0.25, 0, g);          // 옥상 눈
+                box(w + 1.2, 0.35, d + 1.2, MAT.snowDim, 0, 6.2, 0, g);            // 1층 차양 눈
+                box(w + 0.8, 5.8, d + 0.8, lambert(0x10141c), 0, 2.9, 0, g);        // 어두운 1층
+                g.position.x = sd * (HALF + 9 + w / 2);
+                sc.add(g, zc);
+            }
+            z -= d + 1 + r() * 4;
+        }
+    });
+    // 가로등(오른쪽 45m마다, 넷 중 하나만 켜짐 · 하나는 깜빡)
+    for (let i = 0; i < 12; i++) {
+        const sd = i % 2 ? 1 : -1, lit = i % 4 === 1, l = streetLamp(sd, lit, { flicker: i === 5 });
+        l.position.x = sd * (HALF + 1.2); lamps.push(sc.add(l, 20 - i * 43.3));
+    }
+    // 길가에 버려진 차(문 열린 채)
+    for (let i = 0; i < 14; i++) {
+        const sd = r() < 0.5 ? -1 : 1, c = abandonedCar(r);
+        c.position.x = sd * (HALF - 0.6 + r() * 1.5); c.rotation.y += sd * 0.15;
+        sc.add(c, 10 - i * 37 - r() * 10);
+        const d = drift(r, 2.2, 0.5, 3.5); d.position.set(c.position.x + sd * 0.8, 0, 0); sc.add(d, c.position.z + 1);
+    }
+    // 멀리 빌딩 실루엣(가만히, 안개 밖 · 노을 앞)
+    const far = new THREE.Group();
+    for (let i = 0; i < 26; i++) {
+        const w = 18 + r() * 30, h = 40 + r() * 120, x = (r() - 0.5) * 700;
+        if (Math.abs(x) < 24) continue;
+        box(w, h, 20, basic(0x0b0d16, { fog: false }), x, h / 2 - 5, -500 - r() * 30, far);
+        if (r() < 0.4) { const gl = glow(C.amber, 2.2, 0.8); gl.position.set(x + (r() - 0.5) * w * 0.6, h * (0.3 + r() * 0.5), -488); far.add(gl); }
+    }
+    root.add(far);
+    return {
+        sc, roadKind: 'clear', fog: [0x161626, 70, 330], snow: { n: 1200, fall: 3, wind: 0.2 },
+        sky: skyTex([[0, '#070912'], [0.55, '#151a33'], [0.8, '#3a1d2e'], [0.9, '#a3271f'], [0.95, '#d23a22'], [1, '#2a1520']]),
+        hemi: [0x4a5a8a, 0x0a0c14, 0.55], moon: [0xff8a70, 0.18],
+        update(t) { flickerLamps(lamps, t); },
+    };
+}
+
+/* ---------- 장면 2: 🏭 증기 도시 ---------- */
+function buildSteam(root, ctx) {
+    const sc = scroller(root), r = seeded(202), lamps = [], fires = [], smokes = [];
+    const facades = [0, 1, 2].map(i => facadeTex(300 + i, 0.02, true));
+    const mats = facades.map(f => new THREE.MeshLambertMaterial({ map: f.map, emissive: 0xffffff, emissiveMap: f.glow, color: 0xc0a8a0 }));
+    [-1, 1].forEach(sd => { box(10, 0.3, 900, MAT.snowDim, sd * (HALF + 5), 0.15, -390, root); });
+    // 벽돌 공장·집 (낮고 바짝)
+    [-1, 1].forEach(sd => {
+        let z = 30;
+        while (z > -SPAN + 30) {
+            const w = 16 + r() * 10, d = 18 + r() * 18, h = 14 + r() * 16;
+            const g = new THREE.Group();
+            mesh(boxUV(new THREE.BoxGeometry(w, h, d), w, h, d, 20), mats[Math.floor(r() * 3)], 0, h / 2, 0, g);
+            box(w + 0.6, 0.5, d + 0.6, MAT.snow, 0, h + 0.25, 0, g);
+            box(w + 1.0, 1.0, d + 1.0, lambert(0x2a1c1a), 0, h - 0.5, 0, g);   // 처마 띠
+            if (r() < 0.75) {   // 굴뚝 + 연기
+                const cx = (r() - 0.5) * w * 0.5, cz = (r() - 0.5) * d * 0.5, ch = 4 + r() * 6;
+                box(1.4, ch, 1.4, lambert(0x3a2622), cx, h + ch / 2, cz, g);
+                smokes.push(smoke(g, cx, h + ch, cz, { color: 0x7a8296, size: 5, rise: 14, drift: 6, op: 0.35, speed: 0.12 + r() * 0.08 }));
+            }
+            g.position.x = sd * (HALF + 10 + w / 2);
+            sc.add(g, z - d / 2);
+            z -= d + 2 + r() * 5;
+        }
+    });
+    // 길 위를 건너는 큰 증기 관(130m마다) + 이음매에서 새는 김
+    for (let i = 0; i < 4; i++) {
+        const g = new THREE.Group(), y = 12.5;
+        [-1, 1].forEach(sd => {
+            const x = sd * (HALF + 3);
+            [-1.2, 1.2].forEach(dz => box(0.35, y, 0.35, MAT.steel, x, y / 2, dz, g));
+            for (let k = 1; k < 4; k++) { const b = box(0.15, 3.4, 0.15, MAT.steel, x, k * 3, 0, g); b.rotation.x = 0.7 * (k % 2 ? 1 : -1); }
+            // 길가로 내려가는 관
+            const down = mesh(new THREE.CylinderGeometry(1.0, 1.0, y, 12), MAT.rust, x + sd * 2.6, y / 2, 0, g);
+            smokes.push(smoke(g, x + sd * 2.6, 3, 0, { color: 0xb8c4d8, size: 3.5, rise: 7, drift: -sd * 3, op: 0.45, speed: 0.3 }));
+        });
+        const pipe = mesh(new THREE.CylinderGeometry(1.2, 1.2, ROAD_W + 12, 14), MAT.rust, 0, y, 0, g); pipe.rotation.z = Math.PI / 2;
+        box(ROAD_W + 12, 0.4, 1.5, MAT.snow, 0, y + 1.25, 0, g);
+        [-8, 0, 8].forEach(x => { const ring = mesh(new THREE.TorusGeometry(1.3, 0.18, 6, 14), MAT.dark, x, y, 0, g); ring.rotation.y = Math.PI / 2; });
+        smokes.push(smoke(g, 4 - i * 2, y, 0, { color: 0xc8d2e4, size: 3, rise: 6, drift: 2, op: 0.4, speed: 0.35 }));
+        // 관 밑 등
+        const l = glow(C.warm, 2.4, 0.8, true); l.position.set(-6, y - 1.6, 0); g.add(l);
+        pool(C.warm, 9, 9, 0.22, g, -6, 0);
+        sc.add(g, -20 - i * 130);
+    }
+    // 길가: 화로 + 웅크린 사람 · 눈 덮인 장터 가판대 · 나무 상자
+    for (let i = 0; i < 10; i++) {
+        const sd = i % 2 ? 1 : -1, g = new THREE.Group(), zc = -i * 52 - r() * 10;
+        g.position.x = sd * (HALF + 3.5);
+        fires.push(brazier(g, 0, 0, r));
+        const n = 1 + Math.floor(r() * 2);
+        for (let k = 0; k < n; k++) { const p = huddled(r, r() < 0.5); const an = r() * Math.PI * 2; p.position.set(Math.cos(an) * 1.4, 0, Math.sin(an) * 1.4); p.lookAt(0, p.position.y, 0); g.add(p); }
+        sc.add(g, zc);
+    }
+    for (let i = 0; i < 12; i++) {
+        const sd = r() < 0.5 ? -1 : 1, g = new THREE.Group();
+        [-1.6, 1.6].forEach(x => [-1, 1].forEach(z => box(0.18, 2.4, 0.18, MAT.wood, x, 1.2, z, g)));
+        const roof = box(4, 0.15, 2.8, MAT.wood, 0, 2.6, 0, g); roof.rotation.x = 0.18;
+        const rs = box(4.2, 0.25, 2.9, MAT.snow, 0, 2.8, 0, g); rs.rotation.x = 0.18;
+        box(3.4, 0.9, 1.6, MAT.wood, 0, 0.8, 0, g); box(3.5, 0.15, 1.7, MAT.snow, 0, 1.3, 0, g);
+        g.position.x = sd * (HALF + 6 + r() * 2); g.rotation.y = (r() - 0.5) * 0.3;
+        sc.add(g, -15 - i * 43);
+        if (r() < 0.6) { const b = box(1.2, 0.9, 1.2, MAT.wood, sd * (HALF + 2.2), 0.45, 0); b.rotation.y = r(); sc.add(b, -30 - i * 43); }
+    }
+    for (let i = 0; i < 10; i++) { const sd = i % 2 ? -1 : 1, l = streetLamp(sd, i % 3 === 0); l.position.x = sd * (HALF + 1); lamps.push(sc.add(l, -8 - i * 52)); }
+    for (let i = 0; i < 6; i++) { const sd = r() < 0.5 ? -1 : 1, c = abandonedCar(r, { buried: r() < 0.3 }); c.position.x = sd * (HALF - 0.4); sc.add(c, -40 - i * 85); }
+    // 지평선의 꺼져 가는 발전탑(가만히)
+    const tower = new THREE.Group(); tower.position.set(0, 0, -470);
+    const tmat = basic(0x120e14, { fog: false });
+    mesh(new THREE.CylinderGeometry(26, 34, 70, 16), tmat, 0, 35, 0, tower);
+    mesh(new THREE.CylinderGeometry(30, 26, 26, 16), tmat, 0, 83, 0, tower);
+    for (let k = 0; k < 10; k++) { const an = k / 10 * Math.PI * 2; box(2.4, 40, 2.4, tmat, Math.cos(an) * 31, 108, Math.sin(an) * 31, tower); }
+    for (let k = 0; k < 6; k++) { mesh(new THREE.TorusGeometry(35 + k * 0.3, 1.0, 4, 24), tmat, 0, 20 + k * 12, 0, tower).rotation.x = Math.PI / 2; }
+    [[-12, 40], [10, 52], [-4, 22]].forEach(([x, y]) => box(5, 7, 1, basic(0xff7a3a, { fog: false }), x, y, 34, tower));
+    const core = glow(0xff6a2a, 110, 0.55); core.position.set(0, 100, 10); tower.add(core);
+    const core2 = glow(0xffa050, 50, 0.6); core2.position.set(0, 98, 20); tower.add(core2);
+    smokes.push(smoke(tower, 0, 120, 0, { color: 0x3a2a30, size: 70, rise: 120, drift: 40, op: 0.55, speed: 0.04, n: 8 }));
+    root.add(tower);
+    return {
+        sc, roadKind: 'snowy', fog: [0x1a2030, 50, 300], snow: { n: 1500, fall: 3.5, wind: 0.6 },
+        sky: skyTex([[0, '#06080f'], [0.5, '#141a2c'], [0.82, '#2c2532'], [0.93, '#4a2a2a'], [1, '#1a2030']]),
+        hemi: [0x50608a, 0x140c0a, 0.6], moon: [0xff9a6a, 0.22],
+        update(t) {
+            flickerFires(fires, t); tickSmoke(smokes, t);
+            const k = 0.5 + 0.12 * Math.sin(t * 1.7) + 0.08 * Math.sin(t * 5.3) - (Math.sin(t * 0.6) > 0.93 ? 0.3 : 0);   // 꺼질 듯 말 듯
+            core.material.opacity = k; core2.material.opacity = k + 0.05;
+        },
+    };
+}
+
+/* ---------- 장면 3: 🌉 얼어붙은 강 다리 ---------- */
+function buildBridge(root, ctx) {
+    const sc = scroller(root), r = seeded(303), lamps = [];
+    ctx.ground.visible = false;
+    // 아래 얼어붙은 강
+    const ice = iceTex(false), iceG = iceTex(true);
+    [ice, iceG].forEach(t => t.repeat.set(12, 8));
+    const river = mesh(new THREE.PlaneGeometry(1600, 1000), new THREE.MeshLambertMaterial({ map: ice, emissive: 0xffffff, emissiveMap: iceG, emissiveIntensity: 0.55 }), 0, -26, -300, root);
+    river.rotation.x = -Math.PI / 2;
+    ctx.scrollTex.push([ice, 1000 / 8], [iceG, 1000 / 8]);
+    // 다리 바닥 + 난간
+    box(ROAD_W + 4, 2.2, 900, MAT.concrete, 0, -1.1, -390, root);
+    box(ROAD_W + 6, 1.2, 900, lambert(0x2a313c), 0, -2.8, -390, root);
+    [-1, 1].forEach(sd => { box(1.6, 0.5, 900, MAT.snow, sd * (HALF + 0.9), 0.25, -390, root); ctx.scrollTex.push([railing(root, sd * (HALF + 1.8), 'bridge'), 6]); });
+    // 주탑(260m마다) + 늘어진 큰 줄 + 세로 줄
+    const TH = 62, TX = HALF + 4.5;
+    for (let i = 0; i < 2; i++) {
+        const g = new THREE.Group();
+        [-1, 1].forEach(sd => {
+            box(3, TH + 26, 3.6, MAT.concrete, sd * TX, (TH - 26) / 2 + 0, 0, g);
+            box(3.3, 0.6, 3.9, MAT.snow, sd * TX, TH + 0.3, 0, g);
+            // 큰 줄: 주탑 꼭대기 → 가운데 아래로 늘어짐 → 다음 주탑
+            const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(sd * TX, TH, 0), new THREE.Vector3(sd * TX, -36, -130), new THREE.Vector3(sd * TX, TH, -260));
+            mesh(new THREE.TubeGeometry(curve, 40, 0.45, 6), lambert(0x8a96aa), 0, 0, 0, g);
+            for (let z = -8; z > -260; z -= 9) {
+                const tt = -z / 260, y = (1 - tt) * (1 - tt) * TH + 2 * (1 - tt) * tt * -36 + tt * tt * TH;
+                box(0.12, y - 1, 0.12, lambert(0x7a8496), sd * TX, (y + 1) / 2, z, g);
+            }
+        });
+        box(TX * 2 + 3, 3, 3.4, MAT.concrete, 0, TH - 4, 0, g);
+        const xb = box(TX * 2 + 3, 0.5, 3.6, MAT.snow, 0, TH - 2.3, 0, g);
+        [[-1, 1], [1, -1]].forEach(([a, b]) => { const brace = box(0.8, 30, 0.8, MAT.concrete, 0, TH - 22, 0, g); brace.rotation.z = Math.atan2(TX * 2, 30) * a * 0.92; });
+        sc.add(g, -60 - i * 260);
+    }
+    // 가로등 30m마다, 셋 중 하나만 켜짐
+    for (let i = 0; i < 18; i++) {
+        const sd = i % 2 ? 1 : -1, l = streetLamp(sd, Math.floor(i / 2) % 3 === 0, { flicker: i === 7, reach: 2.6 });
+        l.position.x = sd * (HALF + 1.4); lamps.push(sc.add(l, 10 - i * 29));
+    }
+    // 눈에 묻힌 차
+    for (let i = 0; i < 16; i++) {
+        const sd = r() < 0.5 ? -1 : 1, c = abandonedCar(r, { buried: r() < 0.5, turn: 0.4 });
+        c.position.x = sd * (HALF - 0.5 + r()); sc.add(c, -i * 33 - r() * 12);
+        const d = drift(r, 2.6, 0.7, 5); d.position.x = sd * (HALF + 0.2); sc.add(d, c.position.z + 2);
+    }
+    // 얼음에 갇혀 기운 배
+    const shipMat = lambert(0x2a3442), shipRed = lambert(0x5a2224), shipW = lambert(0x9aa6b8);
+    for (let i = 0; i < 6; i++) {
+        const sd = i % 2 ? 1 : -1, g = new THREE.Group(), L = 30 + r() * 40, W = 7 + r() * 5;
+        box(W, 5, L, i % 3 === 0 ? shipRed : shipMat, 0, 0, 0, g);
+        box(W * 0.8, 4, L * 0.25, shipW, 0, 4.5, L * 0.2, g);
+        box(W * 0.6, 3, L * 0.15, shipW, 0, 8, L * 0.2, g);
+        box(W + 0.4, 0.4, L, MAT.snow, 0, 2.7, 0, g);
+        if (r() < 0.5) { const gl = glow(C.amber, 2.5, 0.7, true); gl.position.set(W * 0.3, 8, L * 0.2 - 2); g.add(gl); }
+        g.rotation.set((r() - 0.5) * 0.15, r() * 0.6 - 0.3, sd * (0.08 + r() * 0.12));
+        g.position.set(sd * (60 + r() * 120), -25, 0);
+        sc.add(g, -i * 87 - r() * 30);
+    }
+    // 멀리 완전히 꺼진 도시(가만히)
+    const far = new THREE.Group();
+    for (let i = 0; i < 40; i++) { const w = 12 + r() * 26, h = 20 + r() * 70, x = (r() - 0.5) * 900; box(w, h, 20, basic(0x0a0e18, { fog: false }), x, h / 2 - 20, -520 - r() * 40, far); }
+    root.add(far);
+    return {
+        sc, roadKind: 'snowy', fog: [0x0c1222, 60, 340], snow: { n: 900, fall: 2.5, wind: 0.4 },
+        sky: skyTex([[0, '#03050a'], [0.6, '#070b16'], [0.92, '#0f1626'], [1, '#0c1222']]),
+        hemi: [0x40507a, 0x05070c, 0.5], moon: [0x9ab0ff, 0.3],
+        update(t) { flickerLamps(lamps, t); },
+    };
+}
+
+/* ---------- 장면 4: 🚂 설원의 열차 ---------- */
+function buildTrain(root, ctx) {
+    const sc = scroller(root), r = seeded(404), smokes = [];
+    // 왼쪽 가드레일
+    ctx.scrollTex.push([railing(root, -(HALF + 1.5), 'guard', 900, 1.1), 12]);
+    // 선로(왼쪽): 침목 그림(흐름) + 레일 2줄
+    const TX = -(HALF + 9);
+    const sleepers = canvasTex(64, 256, (g, w, h) => {
+        g.fillStyle = '#8a98ae'; g.fillRect(0, 0, w, h);
+        for (let y = 0; y < h; y += 32) { g.fillStyle = '#3a2e28'; g.fillRect(4, y, w - 8, 12); g.fillStyle = 'rgba(220,230,245,0.5)'; g.fillRect(4, y, w - 8, 3); }
+    }, true);
+    sleepers.repeat.set(1, 900 / 8);
+    const bed = mesh(new THREE.PlaneGeometry(4.6, 900), new THREE.MeshLambertMaterial({ map: sleepers }), TX, 0.08, -390, root); bed.rotation.x = -Math.PI / 2;
+    ctx.scrollTex.push([sleepers, 8]);
+    [-1, 1].forEach(sd => box(0.18, 0.25, 900, lambert(0x5a6070), TX + sd * 1.45, 0.25, -390, root));
+    // 열차: 기관차 + 객차 20칸 (창마다 따뜻한 불빛)
+    const train = new THREE.Group(); train.position.x = TX; train.scale.setScalar(1.3); root.add(train);
+    const winTex = canvasTex(512, 64, (g, w, h) => {
+        g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+        for (let i = 0; i < 10; i++) { const on = (i * 7) % 10 !== 3; g.fillStyle = on ? '#ffbf70' : '#1a1410'; g.fillRect(14 + i * 50, 16, 30, 30); }
+    });
+    const carMat = new THREE.MeshLambertMaterial({ color: 0x2c3442 });
+    const winMat = new THREE.MeshBasicMaterial({ map: winTex, color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    const CL = 15;
+    for (let i = 0; i < 20; i++) {
+        const z = 14 + i * (CL + 1.2);
+        box(3.4, 3.8, CL, carMat, 0, 2.6, z, train);
+        box(3.6, 0.3, CL, MAT.snow, 0, 4.65, z, train);
+        box(3.0, 0.5, CL - 1, MAT.dark, 0, 0.55, z, train);
+        [-1, 1].forEach(sd => { const w = mesh(new THREE.PlaneGeometry(CL - 1, 1.6), winMat, sd * 1.72, 3.0, z, train); w.rotation.y = sd * Math.PI / 2; });
+        if (i % 3 === 0) { const gl = glow(C.amber, 4, 0.25, true); gl.position.set(1.9, 3, z); train.add(gl); }
+    }
+    // 기관차(앞 = -z)
+    const loco = new THREE.Group(); train.add(loco);
+    const lm = lambert(0x232a34);
+    const boiler = mesh(new THREE.CylinderGeometry(1.8, 1.8, 11, 12), lm, 0, 2.9, -2, loco); boiler.rotation.x = Math.PI / 2;
+    box(3.6, 4.6, 4.5, lm, 0, 3.0, 5.5, loco);
+    box(3.8, 0.3, 4.8, MAT.snow, 0, 5.4, 5.5, loco);
+    mesh(new THREE.CylinderGeometry(0.6, 0.8, 2.2, 8), lm, 0, 5.4, -5.5, loco);
+    const plow = box(3.6, 1.6, 1.6, MAT.steel, 0, 0.9, -8, loco); plow.rotation.x = -0.6;
+    box(3.2, 1.0, 13, MAT.dark, 0, 0.9, 0, loco);
+    for (let k = -3; k <= 3; k++) [-1, 1].forEach(sd => { const wh = mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.3, 12), MAT.dark, sd * 1.6, 0.95, k * 1.9, loco); wh.rotation.z = Math.PI / 2; });
+    const head = glow(0xfff0c0, 6, 0.9, true); head.position.set(0, 3.3, -7.8); loco.add(head);
+    const beam = mesh(new THREE.PlaneGeometry(9, 40), additive(0xffe0a0, 0.35, TEX.beam, { fog: true }), 0, 0.12, -28, loco); beam.rotation.x = -Math.PI / 2;
+    const cab = glow(C.amber, 3, 0.6, true); cab.position.set(1.9, 3.6, 5.5); loco.add(cab);
+    smokes.push(smoke(loco, 0, 6.6, -5.5, { color: 0x30343e, size: 6, rise: 6, drift: 0, op: 0.7, speed: 0.6, n: 10 }));
+    // 열차가 일으키는 눈보라
+    smokes.push(smoke(loco, 2.5, 0.8, 0, { color: 0xc8d4e8, size: 5, rise: 2, drift: 4, op: 0.35, speed: 0.8, n: 8 }));
+    // 오른쪽: 기운 전봇대 + 늘어진 전선 + 고드름
+    const PX = HALF + 9;
+    for (let i = 0; i < 13; i++) {
+        const g = new THREE.Group();
+        box(0.45, 11, 0.45, MAT.wood, 0, 5.5, 0, g);
+        box(4.2, 0.3, 0.3, MAT.wood, 0, 10, 0, g);
+        box(0.6, 0.2, 0.5, MAT.snow, 0, 11.1, 0, g);
+        [-1.8, 0, 1.8].forEach(x => {
+            const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(x, 10.2, 0), new THREE.Vector3(x, 6.5, -20), new THREE.Vector3(x, 10.2, -40));
+            mesh(new THREE.TubeGeometry(curve, 10, 0.05, 3), MAT.dark, 0, 0, 0, g);
+            for (let k = 1; k < 6; k++) { const tt = k / 6, y = (1 - tt) * (1 - tt) * 10.2 + 2 * (1 - tt) * tt * 6.5 + tt * tt * 10.2; const ic = mesh(new THREE.ConeGeometry(0.07, 0.6, 4), lambert(0xcfe4ff), x, y - 0.35, -tt * 40, g); ic.rotation.x = Math.PI; }
+        });
+        g.rotation.z = (r() - 0.5) * 0.25 + 0.08; g.position.set(PX, -0.4, 0);
+        sc.add(g, 10 - i * 40);
+    }
+    // 눈밭에 버려진 것들: 차 · 상자 · 가방
+    for (let i = 0; i < 12; i++) {
+        const g = new THREE.Group(), x = HALF + 3 + r() * 14;
+        const k = r();
+        if (k < 0.4) { const c = abandonedCar(r, { buried: true, turn: 2 }); g.add(c); }
+        else if (k < 0.75) { const b = box(1.6, 1.3, 1.6, MAT.wood, 0, 0.6, 0, g); b.rotation.y = r(); box(1.7, 0.15, 1.7, MAT.snow, 0, 1.3, 0, g).rotation.y = b.rotation.y; }
+        else { const s = box(1.1, 0.7, 0.4, lambert(0x5a3a2a), 0, 0.3, 0, g); s.rotation.set(0, r() * 3, 0.3); }
+        g.position.x = r() < 0.25 ? -(HALF + 4 + r() * 6) : x;
+        sc.add(g, -i * 43 - r() * 15);
+    }
+    for (let i = 0; i < 26; i++) { const d = drift(r, 3 + r() * 6, 0.6 + r() * 1.2, 4 + r() * 8); d.position.x = (r() < 0.5 ? -1 : 1) * (HALF + 6 + r() * 60); sc.add(d, -r() * SPAN + 40); }
+    return {
+        sc, roadKind: 'snowy', fog: [0x0e1526, 40, 290], snow: { n: 1600, fall: 3, wind: 1.6 },
+        sky: skyTex([[0, '#020308'], [0.7, '#060a14'], [0.93, '#101a2c'], [1, '#0e1526']]),
+        hemi: [0x46587e, 0x05070c, 0.55], moon: [0x9ab0ff, 0.3],
+        update(t) {
+            tickSmoke(smokes, t);
+            train.position.z = -40 - 30 * Math.sin(t * 0.12);   // 앞서거니 뒤서거니
+        },
+    };
+}
+
+/* ---------- 장면 5: 🏠 그의 집 ---------- */
+function buildHouse(root, ctx) {
+    const sc = scroller(root), r = seeded(505), smokes = [];
+    // 부러진 울타리 + 반사 기둥
+    for (let i = 0; i < 24; i++) {
+        const sd = i % 2 ? 1 : -1, g = new THREE.Group();
+        const n = 2 + Math.floor(r() * 3);
+        for (let k = 0; k < n; k++) { const p = box(0.3, 1.6 + r() * 0.4, 0.3, MAT.wood, 0, 0.8, -k * 2.4, g); p.rotation.z = (r() - 0.5) * 0.4; box(0.34, 0.12, 0.34, MAT.snow, p.position.x, 1.65, p.position.z, g); }
+        [0.6, 1.2].forEach(y => { if (r() < 0.8) { const rail = box(0.12, 0.18, 2.4 * (n - 1) + 0.4, MAT.wood, 0, y, -1.2 * (n - 1), g); rail.rotation.x = (r() - 0.5) * 0.25; } });
+        if (r() < 0.4) { const fallen = box(0.14, 0.18, 2.6, MAT.wood, sd * 0.6, 0.15, -2.4 * n, g); fallen.rotation.y = 0.5; }
+        g.position.x = sd * (HALF + 0.8 + r() * 1.5); g.rotation.y = sd * (r() * 0.25);
+        sc.add(g, 10 - i * 22);
+        if (i % 3 === 0) { const rp = new THREE.Group(); box(0.3, 1.3, 0.3, basic(0xd8dee8), 0, 0.65, 0, rp); box(0.32, 0.25, 0.32, basic(0x111111), 0, 1.0, 0, rp); box(0.18, 0.12, 0.05, basic(0xff4030), 0, 1.15, 0.16, rp); rp.position.x = -sd * (HALF + 0.5); sc.add(rp, 4 - i * 22); }
+    }
+    for (let i = 0; i < 30; i++) { const d = drift(r, 4 + r() * 10, 0.8 + r() * 2, 5 + r() * 10); d.position.x = (r() < 0.5 ? -1 : 1) * (HALF + 3 + r() * 50); sc.add(d, -r() * SPAN + 40); }
+    // 길 끝 작은 집(가만히 — 게임에선 도착지)
+    const hz = -62, house = new THREE.Group(); house.position.set(0, 0, hz); house.scale.setScalar(1.8); root.add(house);
+    const logs = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#3a2618'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 16) { g.fillStyle = '#4e3422'; g.fillRect(0, y, w, 12); g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(0, y + 12, w, 4); } }, true);
+    logs.repeat.set(3, 2);
+    const wm = new THREE.MeshLambertMaterial({ map: logs });
+    box(14, 7, 10, wm, 0, 3.5, 0, house);
+    const roofL = box(16, 0.6, 7.2, MAT.snow, 0, 9.3, -2.5, house); roofL.rotation.x = -0.71;
+    const roofR = box(16, 0.6, 7.2, MAT.snow, 0, 9.3, 2.5, house); roofR.rotation.x = 0.71;
+    const gable = new THREE.Shape(); gable.moveTo(-5, 0); gable.lineTo(5, 0); gable.lineTo(0, 4.3); gable.closePath();
+    [-7, 7].forEach(x => { const gm = mesh(new THREE.ShapeGeometry(gable), wm, x, 7, 0, house); gm.rotation.y = Math.PI / 2; });
+    box(1.4, 4, 1.4, lambert(0x3a3030), 3.5, 10.5, 1.5, house);
+    box(1.6, 0.4, 1.6, MAT.snow, 3.5, 12.6, 1.5, house);
+    smokes.push(smoke(house, 3.5, 13, 1.5, { color: 0xb0b8c8, size: 2.6, rise: 9, drift: 2.5, op: 0.4, speed: 0.15 }));
+    // 현관(길 쪽 = +z) · 계단 · 노란 창 하나
+    box(14.5, 0.4, 3.5, wm, 0, 1.2, 6.6, house); box(14.6, 0.3, 3.6, MAT.snow, 0, 1.5, 6.6, house);
+    for (let k = 0; k < 3; k++) box(2.4, 0.35, 0.8, wm, -1.5, 0.2 + k * 0.4, 9 - k * 0.6, house);
+    [-6.8, -1.5 - 1.3, -1.5 + 1.3, 6.8].forEach(x => box(0.25, 4.5, 0.25, wm, x, 3.5, 8.2, house));
+    box(14.8, 0.3, 3.8, wm, 0, 5.8, 6.8, house); box(15, 0.35, 4, MAT.snow, 0, 6.1, 6.8, house);
+    box(1.8, 3, 0.1, lambert(0x2a1a10), -1.5, 3.1, 5.06, house);
+    const win = box(2.2, 1.7, 0.1, basic(0xffc46a), 3.2, 3.4, 5.06, house);
+    const wg = glow(0xffb050, 6, 0.75, true); wg.position.set(3.2, 3.4, 5.6); house.add(wg);
+    pool(0xffb050, 16, 12, 0.35, house, 2, 10);
+    // 집 둘레 울타리
+    [[-1], [1]].forEach(([sd]) => { for (let k = 0; k < 6; k++) { box(0.25, 1.3, 0.25, MAT.wood, sd * (5 + k * 2), 0.65, 11 - k * 0.5, house); } box(0.12, 0.15, 11, MAT.wood, sd * 10, 0.9, 9.7, house).rotation.y = Math.PI / 2 - sd * 0.05; });
+    const yard = drift(r, 24, 1.6, 18); yard.position.set(0, -0.3, 0); house.add(yard);
+    // 오로라(흐르는 커튼)
+    const auroraTex = canvasTex(1024, 256, (g, w, h) => {
+        g.filter = 'blur(7px)';
+        for (let band = 0; band < 2; band++) for (let x = -20; x < w + 20; x += 2) {
+            const top = 50 + band * 30 + Math.sin(x * 0.006 + band * 2) * 34 + Math.sin(x * 0.019 + band) * 12;
+            const a = (0.10 + 0.10 * Math.sin(x * 0.045 + band * 3) * Math.sin(x * 0.011)) * (band ? 0.6 : 1);
+            if (a <= 0) continue;
+            const gr = g.createLinearGradient(0, top, 0, top + 120);
+            gr.addColorStop(0, 'rgba(110,255,190,0)'); gr.addColorStop(0.25, `rgba(110,250,190,${a * 1.4})`); gr.addColorStop(0.6, `rgba(70,210,180,${a * 0.6})`); gr.addColorStop(1, 'rgba(50,140,170,0)');
+            g.fillStyle = gr; g.fillRect(x, top, 3, 120);
+        }
+    }, true);
+    const aurora = mesh(new THREE.PlaneGeometry(900, 260), additive(0xffffff, 0.9, auroraTex, { fog: false, side: THREE.DoubleSide }), 0, 190, -540, root);
+    aurora.rotation.x = 0.25;
+    return {
+        sc, roadKind: 'buried', fog: [0x0f1828, 60, 300], snow: { n: 2200, fall: 4, wind: 1.2 }, traffic: false,
+        sky: skyTex([[0, '#02040a'], [0.6, '#081020'], [0.9, '#122036'], [1, '#0f1828']], (g, w, h) => {
+            const r2 = seeded(9); for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(255,255,255,${0.15 + r2() * 0.5})`; g.fillRect(r2() * w, r2() * h * 0.7, 1.5, 1.5); }
+        }),
+        hemi: [0x5a72a0, 0x06080e, 0.6], moon: [0x9adcd0, 0.28],
+        update(t, dz) {
+            tickSmoke(smokes, t);
+            auroraTex.offset.x = t * 0.004; aurora.material.opacity = 0.75 + 0.2 * Math.sin(t * 0.4);
+            wg.material.opacity = 0.65 + 0.12 * Math.sin(t * 2.1) + (Math.sin(t * 0.9) > 0.97 ? -0.4 : 0);   // 겨우 버티는 불빛
+        },
+    };
+}
+
+/* ---------- 장면 6: 🌨️ 눈보라 ---------- */
+function buildBlizzard(root, ctx) {
+    const sc = scroller(root), r = seeded(606), lamps = [];
+    [-1, 1].forEach(sd => ctx.scrollTex.push([railing(root, sd * (HALF + 1.5), 'guard', 900, 1.1), 12]));
+    // 반대편 차로(왼쪽 너머)
+    const opp = mesh(new THREE.PlaneGeometry(22, 900), new THREE.MeshLambertMaterial({ map: ctx.roadTexFor('snowy') }), -(HALF + 16), 0.02, -390, root); opp.rotation.x = -Math.PI / 2;
+    for (let i = 0; i < 9; i++) { const sd = i % 2 ? 1 : -1, l = streetLamp(sd, i % 2 === 0, { h: 10, reach: 3 }); l.position.x = sd * (HALF + 3); lamps.push(sc.add(l, -i * 58)); }
+    for (let i = 0; i < 14; i++) {
+        const sd = r() < 0.5 ? -1 : 1, c = abandonedCar(r, { buried: r() < 0.4 });
+        c.position.x = sd < 0 ? -(HALF + 6 + r() * 20) : HALF + 4 + r() * 6; sc.add(c, -i * 38 - r() * 10);
+    }
+    for (let i = 0; i < 20; i++) { const d = drift(r, 3 + r() * 5, 0.6 + r(), 5 + r() * 6); d.position.x = (r() < 0.5 ? -1 : 1) * (HALF + 2 + r() * 12); sc.add(d, -r() * SPAN + 40); }
+    // 반대편에서 오는 차 불빛(멀리 흐릿하게, 안개를 뚫고)
+    const oncoming = [];
+    for (let i = 0; i < 4; i++) {
+        const g = new THREE.Group();
+        [-0.8, 0.8].forEach(x => { const h = glow(0xfff2d0, 2.6, 0.9); h.position.set(x, 0.9, 0); g.add(h); });
+        g.position.set(-(HALF + 11 + (i % 2) * 6), 0, -60 - i * 120);
+        root.add(g); oncoming.push(g);
+    }
+    return {
+        sc, roadKind: 'snowy', fog: [0x2c3549, 2, 62], snow: { n: 3500, fall: 2, wind: 3, streak: true }, tailLights: true,
+        sky: skyTex([[0, '#0a0f1a'], [1, '#1a2234']]),
+        hemi: [0x5a6a90, 0x0a0c14, 0.7], moon: [0x9ab0ff, 0.2],
+        update(t, dz) {
+            flickerLamps(lamps, t);
+            oncoming.forEach(g => { g.position.z += dz * 2.2; if (g.position.z > 30) g.position.z -= 480; });
+        },
+    };
+}
+
+/* ---------- 장면 7: 🧊 갈림길 · 얼음 호수 ---------- */
+function buildLake(root, ctx) {
+    const sc = scroller(root), r = seeded(707);
+    ctx.ground.position.x = HALF + 4 - 800;   // 눈밭은 왼쪽만, 오른쪽은 얼음
+    // 오른쪽 = 얼음 호수 (도로 오른쪽 가장자리부터)
+    const ice = iceTex(false), iceG = iceTex(true);
+    [ice, iceG].forEach(t => t.repeat.set(6, 10));
+    const lake = mesh(new THREE.PlaneGeometry(700, 1000), new THREE.MeshLambertMaterial({ map: ice, emissive: 0xffffff, emissiveMap: iceG, emissiveIntensity: 0.8 }), HALF + 4 + 350, -0.25, -300, root);
+    lake.rotation.x = -Math.PI / 2;
+    ctx.scrollTex.push([ice, 100], [iceG, 100]);
+    // 호숫가 눈 둔덕 · 깨진 얼음 조각
+    for (let i = 0; i < 22; i++) { const d = drift(r, 2 + r() * 4, 0.4 + r() * 0.6, 3 + r() * 5); d.position.x = HALF + 3 + r() * 4; sc.add(d, -r() * SPAN + 40); }
+    for (let i = 0; i < 18; i++) { const s = box(2 + r() * 4, 0.35, 2 + r() * 4, lambert(0x5c7aa0), HALF + 10 + r() * 30, -0.1, 0); s.rotation.set((r() - 0.5) * 0.4, r() * 3, (r() - 0.5) * 0.4); sc.add(s, -r() * SPAN + 40); }
+    // 가드레일: 왼쪽 끝까지 · 오른쪽은 갈림목 앞에서 끊김
+    ctx.scrollTex.push([railing(root, -(HALF + 1.5), 'guard', 900, 1.1), 12]);
+    // 갈림목(260m마다): 오른쪽으로 빠지는 길 + 반쯤 묻힌 '통행 금지' 표지판 + 줄무늬 막대
+    for (let i = 0; i < 2; i++) {
+        const g = new THREE.Group();
+        const ramp = mesh(new THREE.PlaneGeometry(10, 60), new THREE.MeshLambertMaterial({ map: ctx.roadTexFor('snowy') }), HALF + 6, 0.03, -30, g); ramp.rotation.x = -Math.PI / 2; ramp.rotation.z = -0.35;
+        const post = box(0.35, 7, 0.35, MAT.pole, HALF + 2, 3.2, -6, g); post.rotation.z = -0.18;
+        const signTex = canvasTex(256, 128, (c, w, h) => {
+            c.fillStyle = '#c9c2a8'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(90,50,30,0.5)'; for (let k = 0; k < 40; k++) c.fillRect(Math.random() * w, Math.random() * h, 6, 3);
+            c.strokeStyle = '#222'; c.lineWidth = 8; c.strokeRect(6, 6, w - 12, h - 12);
+            c.fillStyle = '#222'; c.beginPath(); c.moveTo(150, 44); c.lineTo(200, 64); c.lineTo(150, 84); c.closePath(); c.fill(); c.fillRect(60, 56, 92, 16);
+        });
+        const sign = mesh(new THREE.PlaneGeometry(6, 3), new THREE.MeshLambertMaterial({ map: signTex, side: THREE.DoubleSide }), HALF + 3.2, 6.2, -6, g); sign.rotation.z = -0.2;
+        const stripes = canvasTex(64, 64, (c, w, h) => { c.fillStyle = '#e8c020'; c.fillRect(0, 0, w, h); c.fillStyle = '#111'; for (let k = -2; k < 4; k++) { c.beginPath(); c.moveTo(k * 24, 0); c.lineTo(k * 24 + 12, 0); c.lineTo(k * 24 + 12 + 32, h); c.lineTo(k * 24 + 32, h); c.fill(); } });
+        box(0.6, 1.4, 0.6, new THREE.MeshLambertMaterial({ map: stripes }), HALF + 1.4, 0.7, -2, g);
+        const sm = drift(r, 2, 0.8, 2); sm.position.set(HALF + 2, 0, -6); g.add(sm);
+        // 오른쪽 가드레일 토막(갈림목 앞뒤만)
+        box(0.25, 0.35, 120, MAT.steel, HALF + 1.5, 0.85, 64, g); box(0.3, 0.1, 120, MAT.snow, HALF + 1.5, 1.07, 64, g);
+        box(0.25, 0.35, 100, MAT.steel, HALF + 1.5, 0.85, -80, g); box(0.3, 0.1, 100, MAT.snow, HALF + 1.5, 1.07, -80, g);
+        sc.add(g, -40 - i * 260);
+    }
+    // 왼쪽 눈밭 너머 돌아가는 길(가만히 · 멀리)
+    const loop = mesh(new THREE.PlaneGeometry(14, 700), new THREE.MeshLambertMaterial({ map: ctx.roadTexFor('snowy') }), -60, 0.03, -380, root);
+    loop.rotation.x = -Math.PI / 2; loop.rotation.z = 0.12;
+    for (let i = 0; i < 16; i++) { const d = drift(r, 4 + r() * 8, 0.8 + r() * 1.5, 6 + r() * 8); d.position.x = -(HALF + 6 + r() * 40); sc.add(d, -r() * SPAN + 40); }
+    // 호수 건너 작은 집 불빛(가만히) — 가깝지만 닿지 않는
+    const far = glow(0xffc070, 7, 0.95); far.position.set(150, 2, -470); root.add(far);
+    const far2 = glow(0xffa040, 22, 0.25); far2.position.set(150, 2, -471); root.add(far2);
+    box(8, 5, 6, basic(0x0a0c12, { fog: false }), 150, 2.5, -476, root);
+    const refl = mesh(new THREE.PlaneGeometry(4, 80), additive(0xffa040, 0.18, TEX.soft, { fog: false }), 150, -0.2, -430, root); refl.rotation.x = -Math.PI / 2;
+    return {
+        sc, roadKind: 'snowy', fog: [0x0b1120, 50, 320], snow: { n: 1100, fall: 2.5, wind: 0.8 },
+        sky: skyTex([[0, '#020308'], [0.75, '#060a14'], [0.94, '#0e1626'], [1, '#0b1120']]),
+        hemi: [0x46587e, 0x05070c, 0.5], moon: [0x9ab0ff, 0.3],
+        update(t) { far.material.opacity = 0.8 + 0.15 * Math.sin(t * 1.3); },
+    };
+}
+
+const BUILDERS = { office: buildOffice, steam: buildSteam, bridge: buildBridge, train: buildTrain, house: buildHouse, blizzard: buildBlizzard, lake: buildLake };
+const LASTRIDE_SCENES = [
+    ['office', '🏢 마지막 퇴근'], ['steam', '🏭 증기 도시'], ['bridge', '🌉 얼어붙은 다리'], ['train', '🚂 설원의 열차'],
+    ['house', '🏠 그의 집'], ['blizzard', '🌨️ 눈보라'], ['lake', '🧊 갈림길·얼음 호수'],
+];
+
+/* ---------- 공통 틀: 하늘 · 땅 · 도로 · 빛 · 눈 ---------- */
+function buildLastride(scene, kind) {
+    const root = new THREE.Group(); scene.add(root);
+    const scrollTex = [];   // [그림, 그림 한 장 길이(m)] — 매 프레임 흐름
+    const roadTexCache = {};
+    const roadTexFor = (k) => { if (!roadTexCache[k]) { const t = roadTex(k); t.repeat.set(1, 900 / ROAD_TEX_LEN); roadTexCache[k] = t; scrollTex.push([t, ROAD_TEX_LEN]); } return roadTexCache[k]; };
+    const snowT = snowTex(); snowT.repeat.set(1600 / 40, 900 / 40); scrollTex.push([snowT, 40]);
+    const ground = mesh(new THREE.PlaneGeometry(1600, 900), new THREE.MeshLambertMaterial({ map: snowT }), 0, -0.05, -390, root); ground.rotation.x = -Math.PI / 2;
+    const ctx = { ground, scrollTex, roadTexFor };
+    const s = BUILDERS[kind](root, ctx);
+    // 도로
+    const road = mesh(new THREE.PlaneGeometry(ROAD_W + 2, 900), new THREE.MeshLambertMaterial({ map: roadTexFor(s.roadKind) }), 0, 0.01, -390, root); road.rotation.x = -Math.PI / 2;
+    // 하늘(멀리 큰 판, 안개 안 받음)
+    const sky = mesh(new THREE.PlaneGeometry(1500, 460), basic(0xffffff, { map: s.sky, fog: false, depthWrite: false }), 0, 210, -585, root);
+    sky.renderOrder = -1;
+    scene.background = new THREE.Color(s.fog[0]);
+    scene.fog = new THREE.Fog(s.fog[0], s.fog[1], s.fog[2]);
+    // 빛: 하늘빛(위 푸름/아래 어둠) + 달빛
+    const hemi = new THREE.HemisphereLight(s.hemi[0], s.hemi[1], s.hemi[2] * 1.7); root.add(hemi);
+    const moon = new THREE.DirectionalLight(s.moon[0], s.moon[1] * 2); moon.position.set(-40, 80, -60); root.add(moon);
+    const fill = new THREE.DirectionalLight(0x8090c0, 0.35); fill.position.set(10, 20, 40); root.add(fill);   // 뒤에서 차·건물 앞면을 살짝
+    // 눈: 점(보통) 또는 선(눈보라 = 빠르게 날아와 줄처럼)
+    const N = s.snow.n, pos = new Float32Array(N * 3), vel = new Float32Array(N), r = seeded(77);
+    const BX = 70, BY = 34, BZ0 = -170, BZ1 = 24;
+    for (let i = 0; i < N; i++) { pos[i * 3] = (r() - 0.5) * BX * 2; pos[i * 3 + 1] = r() * BY; pos[i * 3 + 2] = BZ0 + r() * (BZ1 - BZ0); vel[i] = 0.6 + r() * 0.8; }
+    let snow, snowPos, streakPos;
+    if (s.snow.streak) {
+        streakPos = new Float32Array(N * 6);
+        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(streakPos, 3));
+        snow = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xdfe8ff, transparent: true, opacity: 0.32, fog: true, depthWrite: false }));
+    } else {
+        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        snow = new THREE.Points(geo, new THREE.PointsMaterial({ map: TEX.soft, color: 0xeef4ff, size: 0.42, transparent: true, opacity: 0.9, depthWrite: false, fog: true }));
+    }
+    snow.frustumCulled = false; root.add(snow);
+    snowPos = pos;
+
+    // 내 차 빛: 헤드라이트가 길에 비침 + 빨간 미등 번짐 (차 메시에 붙임)
+    function carLight(carMesh) {
+        const beam = mesh(new THREE.PlaneGeometry(9, 30), additive(0xffd890, 0.55, TEX.beam, { fog: true }), 0, 0.08, -17, carMesh);
+        beam.rotation.x = -Math.PI / 2;
+        const near = pool(0xffd890, 6, 6, 0.3, carMesh, 0, -3.5, 0.07);
+        [-0.7, 0.7].forEach(x => { const hl = glow(0xfff0c8, 1.6, 0.95, true); hl.position.set(x, 0.75, -2.2); carMesh.add(hl); const tl = glow(0xff2a1a, 1.3, 0.9, true); tl.position.set(x, 0.85, 2.15); carMesh.add(tl); });
+        pool(0xff2a1a, 4, 4, 0.22, carMesh, 0, 3.4, 0.07);
+    }
+    // 다른 차: 뒤에서 보이는 미등(어둠·눈보라 속에서도 보이게 안개 무시)
+    function trafficLight(carMesh) {
+        [-0.75, 0.75].forEach(x => { const tl = glow(0xff2a1a, s.tailLights ? 2.2 : 1.4, 0.95, !s.tailLights); tl.position.set(x, 0.85, 2.15); carMesh.add(tl); });
+        pool(0xff2a1a, 4, 5, 0.25, carMesh, 0, 3.6, 0.07);
+        if (s.tailLights) { const hb = mesh(new THREE.PlaneGeometry(7, 22), additive(0xffd890, 0.3, TEX.beam, { fog: false }), 0, 0.08, -13, carMesh); hb.rotation.x = -Math.PI / 2; }
+    }
+
+    let t = 0;
+    return {
+        root, kind, fog: scene.fog, traffic: s.traffic !== false, carLight, trafficLight,
+        update(dt, speed) {
+            t += dt; const dz = speed * dt;
+            s.sc.tick(dz);
+            scrollTex.forEach(([tex, len]) => { tex.offset.y = (tex.offset.y + dz / len) % 1; });
+            // 눈
+            const wind = s.snow.wind, fall = s.snow.fall;
+            for (let i = 0; i < N; i++) {
+                const k = i * 3, v = vel[i];
+                pos[k] += Math.sin(t * 0.8 + i) * 0.02 + wind * v * dt * (s.snow.streak ? 4 : 1);
+                pos[k + 1] -= fall * v * dt * (s.snow.streak ? 2.5 : 1);
+                pos[k + 2] += dz * (s.snow.streak ? 1.5 : 0.85) + (s.snow.streak ? 30 * v * dt : 0);
+                if (pos[k + 1] < 0 || pos[k + 2] > BZ1 || pos[k] > BX) { pos[k] = (r() - 0.5) * BX * 2; pos[k + 1] = BY * (0.3 + r() * 0.7); pos[k + 2] = BZ0 + r() * 30; }
+                if (pos[k] < -BX) pos[k] += BX * 2;
+                if (streakPos) {
+                    const j = i * 6, L = 0.012 * v;
+                    streakPos[j] = pos[k]; streakPos[j + 1] = pos[k + 1]; streakPos[j + 2] = pos[k + 2];
+                    streakPos[j + 3] = pos[k] - wind * 4 * L * 3; streakPos[j + 4] = pos[k + 1] + fall * L * 4; streakPos[j + 5] = pos[k + 2] - (speed * 0.6 + 20) * L;
+                }
+            }
+            snow.geometry.attributes.position.needsUpdate = true;
+            s.update(t, dz);
+        },
+    };
+}
+
+window.LASTRIDE_KIT = { ROAD_W, SPAN, TEX, glow, pool };
+window.LASTRIDE_SCENES = LASTRIDE_SCENES;
+window.buildLastride = buildLastride;
+})();

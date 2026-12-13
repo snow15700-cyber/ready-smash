@@ -1,10 +1,10 @@
 # ❄️ 09시 5번째 코스 '마지막 퇴근길' (기획 중)
 
-> `commute.md`의 장. 지금 모습만 적고, 바뀌면 그 자리를 고쳐 쓴다. **12/13 기획 끝 — 아직 만든 것 없음(코드 0줄). 다음 = 아래 '새 대화에서 이어 가기'.**
+> `commute.md`의 장. 지금 모습만 적고, 바뀌면 그 자리를 고쳐 쓴다. **12/13 1단계 장면 시안 7개 test(4-1장) — 사용자 확인 전. 다음 = 장면 하나씩 확정 → 장면 이음새.**
 
 ## 0. 새 대화에서 이어 가기
 - 이 파일 + `lastride-prompts.md`만 읽으면 됨(09시 코드 구조는 네온 출근길 `gaiden.md`가 가장 가까운 본보기 — 코스 추가·장면 전환·곡 시계·서버 75가 모두 거기 있음).
-- 첫 작업 = **4장 1단계 장면 시안**. 사용자에게 3장 레퍼런스 그림을 받았는지 먼저 묻기(없으면 받기 전에는 만들지 않음). 그림은 `img/lastride-ref-N.webp`로 저장.
+- 레퍼런스 그림 7장 받음(12/13) = `img/lastride-ref-1~7.webp`(3장 프롬프트 번호 그대로). 1단계 시안 = 4-1장.
 - 아직 사용자가 안 정한 것은 '남은 일'에 — 만들기 전에 그 단계에 필요한 것만 묻기.
 
 ## 1. 정한 것 (사용자 확정 12/13)
@@ -61,6 +61,13 @@
 6. 🌨️ (눈보라 C) `A sudden blizzard at night on a dark snowy road, visibility almost zero, everything swallowed by roaring snow and darkness, only the glowing headlights and red taillights of other cars visible as soft blurred lights ahead, oppressive and frightening`
 7. 🧊 (갈림길 → 엔딩 ③ 얼음 호수 지름길) `A road splitting in two in a dark snowfield, a half-buried 'road closed' sign pointing to a shortcut across a vast frozen lake, black ice with deep blue cracks spreading under the car, a tiny warm house light visible across the lake, so close yet unreachable`
 
+## 4-1. 1단계 장면 시안 (test, 12/13 — 사용자 확인 전)
+- 주소 **`/until09/lastride.html`** `?scene=office|steam|bridge|train|house|blizzard|lake` `&cam=game|ref`(게임 시점 = 원래 09시 카메라 높이 8 · 참고 그림 시점 = 조금 더 위에서) `&clean=1`(버튼 숨김, 스크린샷용).
+- 파일 `public/until09/js/27-lastride-scenes.js` `buildLastride(scene, kind)` → `{ update(dt, speed), carLight(차), trafficLight(차), traffic }` (THREE r128만, 게임에서도 그대로 쓸 것). 시안 페이지는 차 모델(07)만 더 불러옴.
+- 공통: 하늘 판(안개 안 받음) + 눈밭 땅 + 도로(아스팔트·가장자리 눈 둔덕·바퀴 자국·차선, 눈 정도 clear/snowy/buried) + 내리는 눈(점, 눈보라는 선) · 내 차 = 작은 빨간 차 + 길에 비치는 헤드라이트 부채꼴 + 빨간 미등 번짐 · 다른 차도 미등 번짐(어둠 속에서 보이게) · 가로등 = 빛 원뿔 + 땅 빛 웅덩이(꺼진 것·깜빡이는 것 섞음). 흐르는 물체는 520m 한 바퀴.
+- 장면: 🏢 회사 거리(창 몇 개만 켜진 빌딩 · 교차로·횡단보도·빨간불 하나 남은 신호등 · 문 열린 버려진 차 · 핏빛 노을) · 🏭 증기 도시(벽돌 건물·굴뚝 연기 · 길 건너는 녹슨 증기 관 + 새는 김 · 화로 + 웅크린 사람 · 눈 덮인 가판대 · 지평선의 꺼질 듯 깜빡이는 발전탑) · 🌉 다리(아래 얼음 강 + 파랗게 빛나는 금 · 주탑·늘어진 줄 · 셋 중 하나만 켜진 가로등 · 묻힌 차 · 얼음에 갇혀 기운 배 · 꺼진 도시) · 🚂 열차(왼쪽 선로를 같이 달리는 기관차 + 객차 20칸, 창 불빛·연기 · 오른쪽 기운 전봇대·늘어진 전선·고드름 · 버려진 차·상자·가방) · 🏠 그의 집(차선 안 보이는 눈길 · 부러진 울타리·반사 기둥 · 길 끝 통나무집 노란 창 하나·굴뚝 연기 · 오로라 · 차 안 나옴) · 🌨️ 눈보라(안개 2~62m · 눈이 줄처럼 · 반대편 차 불빛과 앞차 미등만 안개를 뚫음) · 🧊 갈림길(오른쪽 얼음 호수 · 빠지는 길 + 기운 표지판 + 줄무늬 막대 · 왼쪽 멀리 돌아가는 길 · 호수 건너 작은 집 불빛).
+- 비교 스크린샷 = 참고 그림 | 시안(참고 그림 시점) | 시안(게임 시점).
+
 ## 4. 단계 (단계마다 사용자 테스트)
 1. 장면 시안 5개 + 5′ 얼음 호수(레퍼런스와 나란히 스크린샷 → 하나씩 확정) + 장면 이음새
 2. 새 요소 A 성에 · B 열차 · C 눈보라 · D 온도계 시안
@@ -70,7 +77,7 @@
 6. 서버(코인·랭킹·업적·본 엔딩, SQL 그때의 다음 번호) + 가짜 서버·`rules.js` + 업데이트 내역
 
 ## 남은 일
-- 사용자: 3D 배경 레퍼런스 그림(3장, 1단계 전에 꼭) · 컷신 목표 그림(`lastride-prompts.md`, 5단계 전까지, 선택) · 그를 부르는 이름 · 음악 찾기(잔잔한 인디 기타·쓸쓸함, BPM 일정, 게임에 써도 되는 라이선스, 2~3분).
+- 사용자: 1단계 장면 시안 7개 확인(4-1장) · 컷신 목표 그림(`lastride-prompts.md`, 5단계 전까지, 선택) · 그를 부르는 이름 · 음악 찾기(잔잔한 인디 기타·쓸쓸함, BPM 일정, 게임에 써도 되는 라이선스, 2~3분).
 - 정할 것: 일반 모드가 60초보다 길어서 **코인·'클리어' 기준**(지금 서버는 일반 모드 60초까지 코인) — 6단계 전에 사용자와.
 
 ## 안 하기로 한 것
