@@ -533,6 +533,7 @@ export function createWorld(canvas) {
       slow.dt = d * Math.min(1.35, k < 1 ? k : slow.lag > 0 ? 1.35 : 1);
       return slow.t;
     },
+    smashRecv: null, // 🔍 받는 쪽 줌인 시안 { fov, look, push } (game.js SMASH_RECV, smash.md 5단계)
     smashZoom: 0, // 💥 스매시 카메라 당김 (0~1): 화각을 좁히고 공 쪽을 봄
     // 몰입 정도 k (0~1): 체육관을 어둡게 해서 선수·탁구대·공만 보이게
     setFocus(k) {
@@ -603,10 +604,13 @@ export function createWorld(canvas) {
       }
       this.shake *= Math.exp(-dt * 12);
       // 💥 스매시 멈춤: 화각을 살짝 좁히고(당김) 공 쪽을 조금 더 봄
-      const z = this.smashZoom, fov = P.fov - SMASH_CAM.fov * z;
+      const z = this.smashZoom, r = this.smashRecv;
+      const fov = P.fov - SMASH_CAM.fov * z - (r ? r.fov : 0);
+      const lk = Math.max(SMASH_CAM.look * z, r ? r.look : 0);
+      if (r && r.push > 0.001) camera.position.add(camLookZ.subVectors(ball.position, camera.position).normalize().multiplyScalar(r.push));
       if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
-      if (z > 0.001) camLookZ.copy(camLook).lerp(ball.position, SMASH_CAM.look * z);
-      camera.lookAt(z > 0.001 ? camLookZ : camLook);
+      if (lk > 0.001) camLookZ.copy(camLook).lerp(ball.position, lk);
+      camera.lookAt(lk > 0.001 ? camLookZ : camLook);
     },
     // 관전 '내 자리에서'(1인칭): 관중석에 선 내 캐릭터의 눈높이에서 탁구대를 본다. 고개는 공을 따라 돌아간다
     // spot: 내 자리 {x, z} (관중석 자리가 없으면 맨 뒤 가운데), halfW: 화면 가로에 꼭 들어가야 하는 반폭
