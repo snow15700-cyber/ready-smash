@@ -5,7 +5,7 @@
      draw(x, y, w, h, dt)   기기 픽셀 칸에 지금 컷을 그림(시간도 dt만큼 감)
      jump(i) · restart() · get cut · get t · get total · get done · cuts
    }
-   지금 있는 것: 엔딩 ① 꺼진 불빛(6컷) · ② 함께 얼어붙기(7컷). ③ 에필로그는 다음 순서.
+   지금 있는 것: 엔딩 ① 꺼진 불빛(6컷) · ② 함께 얼어붙기(7컷) · ③ 닿지 않는 길(6컷). 에필로그는 다음 순서.
    필요: three r128 · 07 차 모델 · 27 장면(buildLastride) · 29 makeFrost · 32 makeLastridePaint. docs/dev/commute/lastride.md 4-8장 */
 (function () {
 const FILTER = 2;   // B 붓결 유화 (사용자 확정 12/13)
@@ -246,6 +246,83 @@ function buildTogether(scene, hg, car, groundAt, world) {
     };
 }
 
+/* ---------- 엔딩 ③ 닿지 않는 길 무대: 27번 얼음 호수 + 호수 위 빨간 차 · 금 가는 얼음 · 열린 문·목도리 · 발자국 한 줄 · 눈보라 ---------- */
+function crackTex() {
+    return canvasTex(512, 512, (g, w, h) => {
+        const r = rnd(909); g.lineCap = 'round';
+        function crack(x, y, a, len, lw, d) {
+            g.beginPath(); g.moveTo(x, y);
+            for (let i = 0; i < len / 10; i++) { a += (r() - 0.5) * 0.5; x += Math.cos(a) * 10; y += Math.sin(a) * 10; g.lineTo(x, y); if (d > 0 && r() < 0.12) crack(x, y, a + (r() < 0.5 ? 0.8 : -0.8), len * 0.4, lw * 0.6, d - 1); }
+            g.lineWidth = lw * 3; g.strokeStyle = 'rgba(80,170,255,0.25)'; g.stroke(); g.lineWidth = lw; g.strokeStyle = 'rgba(190,235,255,0.95)'; g.stroke();
+        }
+        for (let i = 0; i < 9; i++) crack(w / 2, h / 2, i / 9 * Math.PI * 2 + r() * 0.4, 170 + r() * 80, 4, 3);
+    });
+}
+function buildLakeStage() {
+    const scene = new THREE.Scene();
+    const world = buildLastride(scene, { list: [['lake', 1e6]] }, { trainLane: false, blizzard: false, noLakeFork: true });   // 'lake'는 코스 이름이라 장면 하나만 고름
+    world.root.traverse(o => { if (o.isPoints || o.isLineSegments) o.visible = false; });
+    world.update(0, 0);
+    const lights = []; world.root.traverse(o => { if (o.isLight) lights.push(o); });
+    // 하늘 판이 차 쪽(x 60)에서 끝이 보이지 않게 넓힘
+    const skies = []; world.root.traverse(o => { if (o.isMesh && o.geometry.parameters && o.geometry.parameters.width === 1500) { o.scale.x = 4; skies.push(o); } });
+    // 건너편 집 불빛(27번 것은 너무 작아 컷신용으로 하나 더 · 안개 안 받음)
+    const farLight = new THREE.Group(); farLight.position.set(150, 2.5, -470); scene.add(farLight);
+    const farCore = LASTRIDE_KIT.glow(0xffc070, 26, 1, false), farHalo = LASTRIDE_KIT.glow(0xffa040, 120, 0.35, false); farLight.add(farCore, farHalo);
+    const ICE = -0.25, CX = 60, CZ = -30;
+    // 호수 위 빨간 차 (건너편 집 불빛 쪽을 봄)
+    const carG = new THREE.Group(); carG.position.set(CX, ICE, CZ); carG.rotation.y = -0.2; scene.add(carG);
+    const car = createCarMesh('pony', 0xa3232b); carG.add(car.mesh);
+    world.carLight(car.mesh);
+    const carGlows = []; car.mesh.traverse(o => { if (o.material && o.material.blending === THREE.AdditiveBlending) { o.material = o.material.clone(); o.material.userData.b = o.material.opacity; carGlows.push(o.material); } });
+    // 열린 운전석 문(왼쪽) · 얼음 위 빨간 목도리
+    const doorPiv = new THREE.Group(); doorPiv.position.set(-0.92, 0.75, -0.55); carG.add(doorPiv);
+    box(0.07, 0.62, 1.15, lam(0xa3232b), 0, 0, 0.575, doorPiv);
+    box(0.05, 0.3, 0.9, bas(0x0c1018), 0.02, 0.43, 0.55, doorPiv);   // 창
+    const scarfMat = lam(0xa01a1e, { emissive: 0x3a0406 }), fringeMat = lam(0x6a0c10, { emissive: 0x200204 });
+    const scarf = new THREE.Group(); scarf.position.set(CX - 2.6, ICE + 0.03, CZ + 0.8); scarf.rotation.y = 0.6; scene.add(scarf);
+    [[0, 0, 0.9, 0.2], [0.35, 0.42, 0.6, -0.5], [0.2, -0.55, 0.5, 0.9]].forEach(([x, z, l, ry]) => { const b = box(0.24, 0.05, l, scarfMat, x, 0, z, scarf); b.rotation.y = ry; });
+    for (let k = 0; k < 4; k++) box(0.03, 0.03, 0.12, fringeMat, 0.12 + k * 0.06, 0, -0.85, scarf);
+    // 금 가는 얼음(파랗게 빛남) — 바퀴 아래에서 퍼짐
+    const crackMat = new THREE.MeshBasicMaterial({ map: crackTex(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    const cracks = mesh(new THREE.PlaneGeometry(1, 1), crackMat, CX - 0.7, ICE + 0.02, CZ + 0.6, scene); cracks.rotation.x = -Math.PI / 2;
+    const crackGlow = mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: LASTRIDE_KIT.TEX.soft, color: 0x3a90ff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }), CX - 0.7, ICE + 0.015, CZ + 0.6, scene); crackGlow.rotation.x = -Math.PI / 2;
+    // 발자국 한 줄: 운전석 문 → 건너편 불빛 쪽
+    const fp = new THREE.Group(); scene.add(fp);
+    const foot = new THREE.CircleGeometry(0.5, 12), prints = [];
+    const ax = CX - 1.6, az = CZ - 0.2, dx = 150 - ax, dz = -470 - az, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, rz = Math.atan2(-ux, -uz);
+    for (let i = 0; i < 110; i++) {
+        const d = 0.6 + i * 0.62, s = i % 2 ? 0.24 : -0.24, x = ax + ux * d - uz * s, z = az + uz * d + ux * s;
+        const m = new THREE.MeshBasicMaterial({ color: 0xc8d8f0, transparent: true, opacity: 0.85, depthWrite: false });   // 얼음 위 눈가루에 찍힌 하얀 발자국
+        const f = mesh(foot, m, x, ICE + 0.03, z, fp); f.rotation.x = -Math.PI / 2; f.rotation.z = rz; f.scale.set(0.3, 0.7, 1);
+        prints.push({ m, k: i / 110, j: (i * 37 % 11) / 11 });
+    }
+    const BLIZZ_C = new THREE.Color(0x56647e);
+    return {
+        scene, world, car: { mesh: carG },
+        set(s) {
+            const tilt = s.tilt || 0;   // 0 = 바로 섬 · 1 = 앞이 꺼져 기욺
+            car.mesh.position.set(0, -0.45 * tilt, 0); car.mesh.rotation.set(-0.13 * tilt, 0, 0.1 * tilt);
+            doorPiv.position.y = 0.75 - 0.45 * tilt;
+            doorPiv.visible = !!s.door; doorPiv.rotation.y = -1.05; scarf.visible = !!s.door;
+            const c = s.crack || 0; cracks.visible = crackGlow.visible = c > 0.01;
+            cracks.scale.set(1.5 + 13 * c, 1.5 + 13 * c, 1); crackGlow.scale.set(3 + 10 * c, 3 + 10 * c, 1); crackGlow.material.opacity = 0.35 + 0.3 * c;
+            fp.visible = (s.prints || 0) > 0;
+            const er = s.erase || 0;   // 0 → 1: 멀리서부터 바람에 지워짐
+            prints.forEach(p => { const gone = Math.max(0, Math.min(1, (er * 1.35 - (1 - p.k) * 0.6 - p.j * 0.3) / 0.4)); p.m.opacity = 0.85 * (1 - gone); });
+            const head = s.head == null ? 1 : s.head; carGlows.forEach(m => { m.opacity = m.userData.b * head; });
+            lights.forEach(l => { if (l.userData.base != null) l.intensity = l.userData.base; });
+            world.update(0, 0);
+            lights.forEach(l => { l.userData.base = l.intensity; l.intensity *= s.dim || 0.6; });
+            const fv = s.far == null ? 1 : s.far, b = s.blizz || 0;
+            farCore.material.opacity = fv * (1 - b * 0.35); farHalo.material.opacity = 0.35 * fv;
+            // 눈보라: 안개를 희뿌옇게·가깝게, 하늘도 안개 색으로
+            if (b > 0) { scene.fog.color.lerp(BLIZZ_C, b); scene.fog.near = 50 - 46 * b; scene.fog.far = 320 - 250 * b; scene.background.copy(scene.fog.color); skies.forEach(k => { k.material.opacity *= 1 - b; }); }
+        },
+        tick() {},
+    };
+}
+
 /* ---------- 안쪽 무대: 그의 방(어두움·식은 머그컵 두 개·꺼진 난로·빈 의자·성에 낀 창·휴대폰) ---------- */
 function frostTex() {
     // 창 판 비율(1.3 × 1.1)과 같은 그림 · 가운데 십자 창살을 피해 한 칸 안에
@@ -368,23 +445,39 @@ const ENDINGS = {
         { id: 7, stage: 'out', dur: 7.5, cam: [[4.5, 4.6, -15], [-9, 2.2, -52]], fov: 44, zoom: [1, 1.1], drift: [-0.012, 0.004], snow: 0.9, dim: 0.85, msg: 'car', white: true,
           state: (t) => ({ e2: 1, light: 0, props: 1, pile: 1, bury: 1, dawn: Math.min(1, t / 5), head: Math.max(0, 1 - t / 3.6), auroraBack: 0.15 }), cap: '눈에 묻힌 집과 빨간 차 · 꺼지는 헤드라이트 · 목도리 끝 · 전송 실패' },
     ],
+    // ③ 닿지 않는 길 (2-1장 콘티 6컷) — 무대 = 27번 얼음 호수. 발자국은 얼음 위 눈가루에 찍힌 하얀 자국
+    3: [
+        { id: 1, stage: 'lake', dur: 5, cam: [[55.5, 5, -12], [82, 0.5, -200]], fov: 46, zoom: [1, 1.1], drift: [0.015, 0.006], snow: 0.7,
+          state: () => ({}), cap: '얼음 호수 위 빨간 차 · 멀리 집 불빛' },
+        { id: 2, stage: 'lake', dur: 4, cam: [[56.6, 0.6, -26.4], [59.6, -0.3, -28.9]], fov: 52, zoom: [1, 1.1], drift: [-0.01, 0.008], snow: 0.8, dim: 0.75,
+          state: (t) => ({ crack: Math.min(1, 0.08 + t / 3.2) }), cap: '바퀴 아래 파랗게 금 가는 얼음' },
+        { id: 3, stage: 'lake', dur: 4.5, cam: [[54.5, 2.4, -25.5], [60, -0.2, -31]], fov: 46, zoom: [1, 1.08], drift: [0.01, -0.006], snow: 1, dim: 0.75,
+          state: () => ({ crack: 1, tilt: 1, door: 1 }), cap: '기운 차 · 열린 운전석 문 · 얼음 위 빨간 목도리' },
+        { id: 4, stage: 'lake', dur: 5, cam: [[57, 3.4, -22], [76, 0, -110]], fov: 48, zoom: [1, 1.08], drift: [0.012, 0.004], snow: 2, wind: 3,
+          state: () => ({ crack: 1, tilt: 1, door: 1, prints: 1, blizz: 0.75 }), cap: '차에서 불빛 쪽으로 이어진 발자국 한 줄 · 눈보라' },
+        { id: 5, stage: 'lake', dur: 4.5, cam: [[60.2, 1.3, -37], [66, -0.2, -66]], fov: 44, zoom: [1, 1.07], drift: [-0.008, 0.004], snow: 2.2, wind: 4,
+          state: (t) => ({ crack: 1, tilt: 1, door: 1, prints: 1, blizz: 0.85, erase: Math.min(1, t / 4.3) }), cap: '눈에 지워지는 발자국' },
+        { id: 6, stage: 'lake', dur: 7, cam: [[50, 6, 2], [84, 0.5, -200]], fov: 46, zoom: [1, 1.1], drift: [0.012, 0.006], snow: 1.6, wind: 2.5,
+          state: (t) => ({ crack: 1, tilt: 1, door: 1, blizz: 0.6, head: Math.max(0, 1 - t / 3.4), far: t > 4.3 && t < 4.75 ? 0.05 : 1 }), cap: '꺼지는 헤드라이트 · 멀리 창 불빛이 한 번 깜빡' },
+    ],
 };
 const FADE_IN = 0.6, FADE_OUT = 0.45;
 
 function makeLastrideEnding(renderer, opts = {}) {
     const which = opts.ending || 1, cuts = ENDINGS[which];
-    const stages = { out: buildOutside(), room: buildRoom() };
+    const BUILD = { out: buildOutside, room: buildRoom, lake: buildLakeStage }, stages = {};
+    cuts.forEach(c => { if (!stages[c.stage]) stages[c.stage] = BUILD[c.stage](); });   // 그 엔딩에 쓰는 무대만
     const paint = makeLastridePaint(renderer);
-    const camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.05, 600);
+    const camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.05, 1500);   // 멀리(하늘 판 z -585)까지 — 옆을 보면 600에선 하늘이 비스듬히 잘림
     // 그림 위 눈송이(필터 밖)
-    const snowScene = new THREE.Scene(), SN = 900, sPos = new Float32Array(SN * 3), sVel = new Float32Array(SN), r = rnd(11);
+    const snowScene = new THREE.Scene(), SN = 2000, sPos = new Float32Array(SN * 3), sVel = new Float32Array(SN), r = rnd(11);
     const snowCam = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 100);
     for (let i = 0; i < SN; i++) { sPos[i * 3] = (r() - 0.5) * 40; sPos[i * 3 + 1] = (r() - 0.5) * 24; sPos[i * 3 + 2] = -4 - r() * 40; sVel[i] = 0.5 + r(); }
     const sGeo = new THREE.BufferGeometry(); sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
     const snowMat = new THREE.PointsMaterial({ map: LASTRIDE_KIT.TEX.soft, color: 0xe8f0ff, size: 0.36, transparent: true, opacity: 0.85, depthWrite: false });
     const snow = new THREE.Points(sGeo, snowMat); snow.frustumCulled = false; snowScene.add(snow);
-    function tickSnow(dt, t) {
-        for (let i = 0; i < SN; i++) { const j = i * 3; sPos[j] += (0.9 + Math.sin(t * 0.7 + i) * 0.4) * sVel[i] * dt; sPos[j + 1] -= 1.5 * sVel[i] * dt; if (sPos[j + 1] < -12) { sPos[j + 1] = 12; sPos[j] = (r() - 0.5) * 40; } if (sPos[j] > 20) sPos[j] -= 40; }
+    function tickSnow(dt, t, wind = 1) {
+        for (let i = 0; i < SN; i++) { const j = i * 3; sPos[j] += (0.9 + Math.sin(t * 0.7 + i) * 0.4) * sVel[i] * dt * wind * wind; sPos[j + 1] -= 1.5 * sVel[i] * dt; if (sPos[j + 1] < -12) { sPos[j + 1] = 12; sPos[j] = (r() - 0.5) * 40; } if (sPos[j] > 20) sPos[j] -= 40; }
         sGeo.attributes.position.needsUpdate = true;
     }
     // 화면 위(DOM): 어둡게 넘어가기 · 휴대폰 문자 · 성에
@@ -408,7 +501,7 @@ function makeLastrideEnding(renderer, opts = {}) {
     const ph = document.createElement('div'); ph.className = 'lre-ph';
     ph.innerHTML = '<div class="m him">도착하면 손부터 녹여 줄게</div><div class="row"><span class="one">1</span><div class="m me">거의 다 왔어</div></div>';
     const ph2 = document.createElement('div'); ph2.className = 'lre-ph';   // 엔딩 ②: 그녀가 보낸 마지막 문자 — 전송 실패
-    ph2.innerHTML = '<div class="row"><span class="fail">!</span><div class="m me">이제 하나도 안 추워</div></div><div class="failtxt">전송 실패</div>';
+    ph2.innerHTML = '<div class="row"><span class="fail">!</span><div class="m me">우리 둘은 얼어붙지 않을 거야</div></div><div class="failtxt">전송 실패</div>';
     const white = document.createElement('div'); white.style.cssText = 'position:fixed;inset:0;background:#f4f7fc;pointer-events:none;z-index:3;opacity:0';
     host.appendChild(ph); host.appendChild(ph2); host.appendChild(dark); host.appendChild(white);
     const frost = makeFrost(host); frost.show(false);
@@ -434,11 +527,11 @@ function makeLastrideEnding(renderer, opts = {}) {
         // 그림 한 장: 컷이 바뀔 때·창 불빛이 바뀔 때·칸 크기가 바뀔 때만 다시 그림
         const key = ci + '_' + w + 'x' + h + '_' + (cc.state ? keyOf(s) : Math.round(s.light * 50));
         if (key !== bakedKey) {
-            if (cc.stage === 'out') S.set(s);
+            if (cc.stage !== 'room') S.set(s);
             placeCam(cc); camera.aspect = w / h; camera.updateProjectionMatrix();
             baked = paint.bake(S.scene, camera, FILTER, w, h, baked);
             bakedKey = key;
-            if (cc.phone) { stages.room.phone.getWorldPosition(v3); v3.project(camera); phoneNdc = [v3.x, v3.y]; }
+            if (cc.phone && stages.room) { stages.room.phone.getWorldPosition(v3); v3.project(camera); phoneNdc = [v3.x, v3.y]; }
             if (cc.msg === 'car') { stages.out.car.mesh.getWorldPosition(v3); v3.y += 2.4; v3.project(camera); phoneNdc = [v3.x, v3.y]; }
         }
         const k = Math.min(1, tc / cc.dur), e = k * k * (3 - 2 * k);
@@ -446,7 +539,8 @@ function makeLastrideEnding(renderer, opts = {}) {
         paint.show(baked, x, y, w, h, zoom, ox, oy);
         // 눈송이(바깥 컷만)
         if (cc.snow) {
-            tickSnow(dt, performance.now() / 1000); snowMat.opacity = 0.85 * Math.min(1, cc.snow);
+            tickSnow(dt, performance.now() / 1000, cc.wind || 1); snowMat.opacity = 0.85 * Math.min(1, cc.snow);
+            snow.geometry.setDrawRange(0, Math.min(SN, Math.round(900 * Math.max(1, cc.snow))));   // ③ 눈보라 컷만 더 많이
             snowCam.aspect = w / h; snowCam.updateProjectionMatrix();
             renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h); renderer.setScissorTest(true);
             renderer.render(snowScene, snowCam); renderer.setScissorTest(false);
@@ -478,7 +572,7 @@ function makeLastrideEnding(renderer, opts = {}) {
         } else { ph2.style.display = 'none'; ph2Row.classList.remove('on'); ph2Fail.classList.remove('on'); }
     }
     return {
-        draw, cuts,
+        draw, cuts, stages,
         jump(i) { ci = Math.max(0, Math.min(cuts.length - 1, i)); t = 0; done = false; bakedKey = ''; Object.keys(cueSent).forEach(k => delete cueSent[k]); },
         restart() { this.jump(0); },
         get cut() { return ci; }, get t() { return t; }, set t(v) { t = v; },

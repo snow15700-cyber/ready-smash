@@ -54,7 +54,7 @@ function glowSprite(color, size, opts) { const s = new THREE.Sprite(glowMat(colo
 <script src="js/33-lastride-ending.js"></script>
 <script>
 /* 5단계 🎬 엔딩 컷신 시안 (docs/dev/commute/lastride.md 4-8장) — 필터 B · 그림 한 장 + 줌 (12/13 사용자 확정)
-   주소 ?e=1|2(엔딩 고르기, 기본 ①) &cut=1~7(그 컷부터) &t=초(그 컷의 그 때에서 멈춤, 스크린샷용) &clean=1(버튼 숨김)
+   주소 ?e=1|2|3(엔딩 고르기, 기본 ①) &cut=1~7(그 컷부터) &t=초(그 컷의 그 때에서 멈춤, 스크린샷용) &clean=1(버튼 숨김)
    🔊 소리 = 곡의 마지막 부분(140초부터, 라디오 소리)이 이어짐 + 새 문자 '띵' */
 const q = new URLSearchParams(location.search);
 if (q.get('clean')) document.body.classList.add('clean');
@@ -62,10 +62,10 @@ const canvas = document.getElementById('c'), DPR = Math.min(devicePixelRatio, 2)
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false }); renderer.autoClear = false;
 let radio = null;
 const song = document.getElementById('song');
-const E = q.get('e') === '2' ? 2 : 1;   // ?e=2 → 엔딩 ② 함께 얼어붙기
+const E = [1, 2, 3].includes(+q.get('e')) ? +q.get('e') : 1;   // ?e=2 → ② 함께 얼어붙기 · ?e=3 → ③ 닿지 않는 길
 document.getElementById('etitle').textContent = '🎬';
 const eBtns = document.getElementById('eBtns');
-[[1, '① 꺼진 불빛'], [2, '② 함께 얼어붙기']].forEach(([n, name]) => { const b = document.createElement('button'); b.textContent = name; b.className = n === E ? 'sel' : ''; b.onclick = () => { q.set('e', n); q.delete('cut'); q.delete('t'); location.search = q.toString(); }; eBtns.appendChild(b); });
+[[1, '① 꺼진 불빛'], [2, '② 함께 얼어붙기'], [3, '③ 닿지 않는 길']].forEach(([n, name]) => { const b = document.createElement('button'); b.textContent = name; b.className = n === E ? 'sel' : ''; b.onclick = () => { q.set('e', n); q.delete('cut'); q.delete('t'); location.search = q.toString(); }; eBtns.appendChild(b); });
 const ending = makeLastrideEnding(renderer, { ending: E, pixelRatio: DPR,
     onCue: () => { if (radio && !song.paused) lastrideChime(radio.ac || radio._ac, false); } });
 const HOLD = q.get('t') != null ? +q.get('t') : null;
