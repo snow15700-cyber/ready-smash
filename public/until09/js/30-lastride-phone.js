@@ -61,6 +61,38 @@ const ROUTES = {
     ],
 };
 
+// 💬 대화 바꾸기(12/13 사용자: 계속 하니 같은 말이 되풀이됨) — 같은 때·같은 사람·같은 상태로 말만 다른 판.
+//   판마다 차례로 바뀜(공통 3가지 × 길마다 2가지 → 6판마다 한 바퀴). 꼭 같아야 하는 말은 그대로: 3초 첫 문자(에필로그 마지막 컷) · 돌아가는 길 137초(엔딩 ① 마지막 컷).
+//   글 = '말' 또는 ['말', '끊긴 말'(신호 약할 때)] · null = 원래(첫 판) 그대로
+const alt = (base, texts) => base.map((m, i) => {
+    const x = texts[i];
+    if (x == null || m.typing) return m;
+    const [text, cut] = Array.isArray(x) ? x : [x, null];
+    return Object.assign({}, m, { text }, m.cut ? { cut: cut || text } : {});
+});
+const COMMON_SETS = [COMMON,
+    alt(COMMON, [null, '이제 출발해. 오늘 너무 길었어', '고생했어. 오늘도 제일 늦게까지 있었구나', '신호등이 다 꺼져 있어', '그럼 더 천천히. 서두를 거 하나도 없어',
+        '수프 데워 놨어. 네가 좋아하는 거', '라디오에서 도로를 다 막는대', '그런 얘긴 됐어. 노래나 크게 틀어', '그 겨울에 너 장갑 한 짝 잃어버렸던 거 기억나?',
+        ['눈 세지면 비상등 켜고 천천히 와', '눈 세지면 …상등 켜고 천…히 와'], '앞에 길이 세 갈래야',
+        '큰길이 제일 빨라. 눈보라만 견디면 돼', '호수 쪽은 안 돼. 얼음이 얇아', '돌아오는 길은 안전해… 근데 많이 멀어',
+        '조금만 기다려. 곧 가', ['괜찮아. 기다리는 거 잘해', '괜찮아. 기다리는 거 …해']]),
+    alt(COMMON, [null, '퇴근! 드디어', '오늘 어땠어? 말 안 해도 알 것 같지만 ㅎㅎ', '가로등이 깜빡깜빡해', '무서우면 계속 문자해. 바로 답할게',
+        '네 자리 비워 놨어. 담요도 펴 놓고', '내일은 출근 못 할 수도 있대', '내일 얘기는 내일 하자. 오늘은 오늘만', '첫눈 오던 날 편의점 앞에서 컵라면 먹었던 거 생각나',
+        ['하얗게만 보이면 차선 하나만 보고 와', '하얗게만 보이…면 차선 하나만 …고 와'], '표지판에 갈림길이래',
+        '큰길 타. 눈보라 구간만 지나면 금방이야', '호수 지름길은 절대 안 돼. 얼음 얇아', '돌아서 오면 안전하긴 한데… 한참 걸려',
+        '꼭 갈게', ['응. 불 켜 놓고 있을게', '응. 불 켜 …고 있을게']]),
+];
+const ROUTE_SETS = {
+    back: [ROUTES.back, alt(ROUTES.back, ['돌아오는 길 골랐구나. 잘했어, 진짜로', '시간 걱정하지 마. 난 어디 안 가', '생각보다 훨씬 멀어',
+        ['괜찮아. 창가에 앉아서 기다릴게', '괜찮아. 창가에 …아서 기다릴게'], ['집이 조금 추워졌어 ㅎㅎ 괜찮아', '집이 조금 추…졌어 ㅎㅎ 괜찮아'], null, '골목 들어왔어'])],
+    main: [ROUTES.main, alt(ROUTES.main, ['큰길이네. 너답다. 끝까지 와', '현관 불 켜 둘게. 그 불빛 보고 와', '와이퍼가 얼어서 안 움직여',
+        ['거의 다 왔어. 조금만 더', '거의 다…어. 조금…'], ['저기 온다. 너지?', '저기 온…. 너…'], '도착했어'])],
+    lake: [ROUTES.lake, alt(ROUTES.lake, [['지금 호수 쪽으로 가는 거야?', '지금 호수 쪽…로 가는 거…?'], ['멈춰. 거기서 돌아', '멈…. 거기서 …아'], '집 불빛이 보여. 금방이야', null, '거의 다 건넜어'])],
+    endless: [ROUTES.endless],
+};
+let TALK = 0;   // 몇 번째 대화(판마다 +1)
+const pick = (sets, n) => sets[((n % sets.length) + sets.length) % sets.length];
+
 // 📶 신호 세기 0~1 (시간 · 고른 길 · 눈보라 세기)
 function signalAt(t, route, blizz = 0) {
     let s;
@@ -76,8 +108,9 @@ function signalAt(t, route, blizz = 0) {
 }
 
 function lastridePhoneBeat(bpm, beat0) { BPM = bpm; BEAT0 = beat0; }
+function lastrideTalk(n) { TALK = n | 0; }
 function scriptFor(route) {
-    return COMMON.concat(route ? ROUTES[route] || [] : []).map(m => Object.assign({}, m, { at: snap(m.t) }));
+    return pick(COMMON_SETS, TALK).concat(route && ROUTE_SETS[route] ? pick(ROUTE_SETS[route], TALK) : []).map(m => Object.assign({}, m, { at: snap(m.t) }));
 }
 
 function makePhone(parent, opts = {}) {
@@ -127,7 +160,24 @@ function makePhone(parent, opts = {}) {
     /* 🖥️ side = PC 넓은 화면: 게임 칸 옆 빈 곳에 크게 (길을 하나도 안 가림) */
     .lr-phone.side{width:300px;padding:11px 12px 13px;border-radius:26px}
     .lr-phone.side .m{font-size:14.5px}
-    .lr-phone.side .hd{font-size:14px}`;
+    .lr-phone.side .hd{font-size:14px}
+    /* 📝 갈림길 메모: 휴대폰 바로 아래 붙은 쪽지 — 길 정보가 생길 때마다 한 줄씩 채워짐 · 갈림길 5초 전부터 지금 내 차선 줄이 빛남 */
+    .lr-memo{position:absolute;right:0;top:calc(100% + 8px);width:100%;min-width:206px;box-sizing:border-box;padding:8px 10px 9px;border-radius:12px;
+      background:rgba(250,240,205,.93);color:#3a2a12;box-shadow:0 4px 14px rgba(0,0,0,.45);transform:rotate(-.6deg);transition:opacity .5s}
+    .lr-memo.off{opacity:0}
+    .lr-memo .mt{font:800 12px/1 "Noto Sans KR",sans-serif;margin-bottom:6px;display:flex;justify-content:space-between;color:#6a4a1a}
+    .lr-memo .r{display:flex;gap:6px;align-items:flex-start;padding:4px 5px;border-radius:7px;font:600 12px/1.35 "Noto Sans KR",sans-serif;transition:background .25s}
+    .lr-memo .r b{flex:none;width:58px;font-weight:900}
+    .lr-memo .r span{flex:1;word-break:keep-all}
+    .lr-memo .r .q{color:#a08a66}
+    .lr-memo .r.up{animation:lrMemo 1.2s ease-out}
+    .lr-memo .r.cur{background:#ffb45a;color:#2a1606;box-shadow:0 0 0 2px #ff8a3d}
+    @keyframes lrMemo{0%{background:#fff3b0}100%{background:transparent}}
+    .lr-phone.mini .lr-memo{min-width:196px;padding:6px 8px 7px}
+    .lr-phone.mini .lr-memo .r{font-size:11px;padding:3px 4px}
+    .lr-phone.mini .lr-memo .r b{width:14px}
+    .lr-phone.mini .lr-memo .mt span + span{display:none}
+    .lr-phone.side .lr-memo .r{font-size:13px}`;
     document.head.appendChild(st);
     const el = document.createElement('div'); el.className = 'lr-phone';
     if (opts.top) el.style.top = opts.top;
@@ -192,8 +242,23 @@ function makePhone(parent, opts = {}) {
         unrEl.style.display = f && last && last.who === 'him' && t - last.at < 12 ? 'inline-block' : 'none';
         if (f) unrEl.textContent = '💬';
     }
+    // 📝 메모: setMemo(줄 3개 [{k:'back'|'main'|'lake', lane:'← 왼쪽', name, info}], 켬?, 지금 차선 줄 k)
+    const memo = document.createElement('div'); memo.className = 'lr-memo off'; el.appendChild(memo);
+    let memoKey = '', memoInfo = {};
+    function setMemo(rows, on, cur) {
+        memo.classList.toggle('off', !on);
+        if (!on) return;
+        const k = rows.map(r => r.info).join('|') + '#' + (cur || '');
+        if (k === memoKey) return; memoKey = k;
+        memo.innerHTML = '<div class="mt"><span>📝 갈림길 메모</span><span>차선 = 길</span></div>' + rows.map(r =>
+            `<div class="r${cur === r.k ? ' cur' : ''}${memoInfo[r.k] !== undefined && memoInfo[r.k] !== r.info ? ' up' : ''}" data-k="${r.k}"><b>${r.lane}</b><span>${r.name}${r.info ? ' · ' + r.info : ' <i class="q">· ?</i>'}</span></div>`).join('');
+        rows.forEach(r => { memoInfo[r.k] = r.info; });
+    }
     return {
         el,
+        setMemo,
+        setTalk(n) { lastrideTalk(n); script = scriptFor(route); key = ''; lastNew = -1; },
+        resetMemo() { memoInfo = {}; memoKey = ''; memo.classList.add('off'); },
         setMode,
         get mode() { return mode; },
         setRoute(r) { if (r === route) return; route = r; script = scriptFor(r); key = ''; },
@@ -230,7 +295,8 @@ function lastrideChime(ac, weak) {
 window.makePhone = makePhone;
 window.lastrideSignal = signalAt;
 window.lastridePhoneBeat = lastridePhoneBeat;
+window.lastrideTalk = lastrideTalk;
 window.lastrideChime = lastrideChime;
 window.LASTRIDE_FORK = FORK;
-window.LASTRIDE_TEXTS = { COMMON, ROUTES };
+window.LASTRIDE_TEXTS = { COMMON, ROUTES, COMMON_SETS, ROUTE_SETS };
 })();

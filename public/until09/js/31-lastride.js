@@ -88,6 +88,18 @@ css.textContent = `
 .lr-tdev .lr-tnum{color:#cfe9ff}
 .lr-tdev.cold .lr-tnum{color:#9fe0ff;animation:lrShiver 2.6s infinite}
 @keyframes lrShiver{0%,92%,100%{transform:none}94%{transform:translateX(-1px)}96%{transform:translateX(1px)}98%{transform:translateX(-1px)}}
+#lrPick{position:fixed;left:50%;top:21%;transform:translateX(-50%);z-index:26;pointer-events:none;width:min(92vw,430px);box-sizing:border-box;padding:12px 12px 13px;border-radius:18px;
+  background:rgba(10,16,32,.94);border:2px solid #ffb45a;box-shadow:0 0 22px rgba(255,180,90,.45);text-align:center;font-family:"Noto Sans KR",sans-serif;color:#fff;display:none}
+#lrPick.show{display:block;animation:lrPickIn .35s ease-out}
+#lrPick .pt{font:900 15px/1.35 "Noto Sans KR",sans-serif;word-break:keep-all}
+#lrPick .pt em{font-style:normal;color:#ffd27a}
+#lrPick .pn{font:900 40px/1 "Consolas","Menlo",monospace;color:#ffb45a;margin:6px 0 8px;text-shadow:0 0 12px rgba(255,180,90,.7)}
+#lrPick .pl{display:flex;gap:6px}
+#lrPick .pl span{flex:1;padding:7px 4px;border-radius:10px;background:rgba(255,255,255,.08);color:#a9bcd8;font:800 12.5px/1.25 "Noto Sans KR",sans-serif;word-break:keep-all;transition:all .15s}
+#lrPick .pl span.main{flex:1.6}
+#lrPick .pl small{display:block;margin-top:3px;font:700 10.5px/1.2 "Noto Sans KR",sans-serif;opacity:.85}
+#lrPick .pl span.on{background:#ffb45a;color:#2a1606;transform:scale(1.06);box-shadow:0 0 12px rgba(255,180,90,.8)}
+@keyframes lrPickIn{from{opacity:0;transform:translate(-50%,-10px)}to{opacity:1;transform:translateX(-50%)}}
 #lrGlare{position:fixed;inset:0;pointer-events:none;z-index:40;opacity:0;display:none;background:radial-gradient(ellipse 70% 60% at 50% 40%,rgba(255,255,255,1) 0%,rgba(235,245,255,.9) 40%,rgba(200,225,255,.5) 75%,rgba(160,190,230,.2) 100%)}
 body.lr-run .hud-col.left > .seg-device:not(.lr-tdev){display:none}
 body.lr-run #characterPopup{display:none!important}
@@ -101,6 +113,41 @@ const banner = document.createElement('div'); banner.id = 'lrBanner'; document.b
 const dark = document.createElement('div'); dark.id = 'lrDark'; document.body.appendChild(dark);
 const flash = document.createElement('div'); flash.id = 'lrFlash'; document.body.appendChild(flash);
 const glare = document.createElement('div'); glare.id = 'lrGlare'; document.body.appendChild(glare);
+/* 🧭 갈림길 5초 전: '5초 안에 차선을 골라 목적지를 정하세요' + 숫자 + 지금 차선이 고른 길(빛남) · 1초마다 삑 */
+const pickEl = document.createElement('div'); pickEl.id = 'lrPick';
+pickEl.innerHTML = '<div class="pt">🧭 <em>5초 안에</em> 차선을 골라 목적지를 정하세요</div><div class="pn">5</div><div class="pl"><span data-k="back">← 돌아가는 길<small></small></span><span class="main" data-k="main">↑ 큰길<small></small></span><span data-k="lake">→ 얼음 호수<small></small></span></div>';
+document.body.appendChild(pickEl);
+const PICK_SEC = 5;
+let pickN = -1, pickCur = '';
+function tickPick(playing) {
+    const left = FORK - songPos;
+    const on = playing && !runEndless && route == null && left > 0 && left <= PICK_SEC;
+    pickEl.classList.toggle('show', on);
+    if (!on) { pickN = -1; return; }
+    if (pickN < 0) pickEl.querySelectorAll('.pl span').forEach(e => { e.querySelector('small').textContent = memoGot(e.dataset.k, 3); });
+    const n = Math.ceil(left);
+    if (n !== pickN) { pickN = n; pickEl.querySelector('.pn').textContent = n; try { if (actx && !isMuted) playBeep(false); } catch (e) {} }
+    const cur = ROUTE_LANE(player.lane);
+    if (cur !== pickCur) { pickCur = cur; pickEl.querySelectorAll('.pl span').forEach(e => e.classList.toggle('on', e.dataset.k === cur)); }
+}
+/* 📝 갈림길 메모(휴대폰 아래): 70초 첫 표지판부터 정보가 생길 때마다 한 줄씩 채움 → 갈림길 지나고 조금 뒤 사라짐
+   [언제(초), 어느 길, 메모 글] — 74·79·84초 = 그의 길 힌트 문자(30번 대본, 판마다 말은 달라도 뜻은 같음) */
+const MEMO_ROWS = [{ k: 'back', lane: '← 왼쪽', name: '돌아가는 길' }, { k: 'main', lane: '↑ 가운데', name: '큰길' }, { k: 'lake', lane: '→ 오른쪽', name: '얼음 호수' }];
+const MEMO_INFO = [   // [초, 길, 메모 글, 짧은 글(휴대폰 작은 알림 · 🧭 갈림길 알림 칸)]
+    [SIGNS[0], 'back', '38km', '38km'], [SIGNS[0], 'main', '21km · 눈보라 경보', '21km · 눈보라'], [SIGNS[0], 'lake', '9km · 통행 금지', '9km · 금지'],
+    [74, 'main', '21km · 제일 빠름 · 눈보라만 버티면', '제일 빠름 · 눈보라'],
+    [79, 'lake', '9km · 얼음이 얇대 · 건너지 말래', '지름길 · 얼음 얇음'],
+    [84, 'back', '38km · 안전 · 하지만 너무 멂', '안전 · 너무 멂'],
+];
+const memoGot = (k, i) => { const m = MEMO_INFO.filter(m => m[1] === k && songPos >= m[0]).pop(); return m ? m[i] : ''; };
+function tickMemo(playing) {
+    const on = (playing || gameState === 'SUCCESS_ANIM') && !runEndless && songPos >= SIGNS[0] && songPos < FORK + 3;
+    if (!on) { phone.setMemo([], false); return; }
+    const mini = phone.mode === 'mini';
+    const rows = MEMO_ROWS.map(r => Object.assign({}, r, { info: memoGot(r.k, mini ? 3 : 2) }, mini ? { lane: r.lane.slice(0, 1) } : {}));
+    const cur = route || (FORK - songPos <= PICK_SEC ? ROUTE_LANE(player.lane) : '');
+    phone.setMemo(rows, true, cur);
+}
 /* 🖥️ PC 화면 가득(25-gaiden-wide.js 와 같은 방법) — 막힌 도시를 빠져나와 다리에 들어설 때(48초) 하얀 눈빛과 함께 양옆이 열림 */
 const WIDE_AT = 48, WIDE_PRE = 1.2;
 let glareT = -1;
@@ -129,7 +176,7 @@ const isL = () => selectedTheme === K;
 
 /* ---- 세상 (처음 고를 때 한 번 만듦) ---- */
 let world = null, phone = null, thermo = null, radio = null;
-const worldOpts = { trainLane: true, kinds: KINDS, trainGone: [] };   // trainGone: 갈림길 4초 전에 열차가 다 떠나 있게(newRun에서)
+const worldOpts = { trainLane: true, kinds: KINDS, trainGone: [], noLakeFork: true };   // trainGone: 갈림길 4초 전에 열차가 다 떠나 있게(newRun에서)
 function ensureWorld() {
     if (world) return world;
     const bg = scene.background, fog = scene.fog;
@@ -241,6 +288,10 @@ function newRun() {
     world.houseLight(1);
     worldOpts.trainGone = runEndless ? [] : [FORK - 4];
     phone.setRoute(null);
+    // 💬 판마다 다른 대화(30번 대본 공통 3가지 × 길마다 2가지) — 몇 번째 판인지 이 기기에 기억 · ?talk=0~5 고정(시험)
+    let n = +(localStorage.getItem('lrTalk') || 0);
+    if (Q.has('talk')) n = +Q.get('talk') || 0; else try { localStorage.setItem('lrTalk', n + 1); } catch (e) {}
+    phone.setTalk(n); phone.resetMemo();
     dark.style.opacity = 0;
     glareT = -1; setGlare(0); placePhone();
 }
@@ -304,7 +355,8 @@ function pickRoute() {
     route = ROUTE_LANE(player.lane);
     world.setTour(TOURS[route], 0, BLIZZ[route]);
     phone.setRoute(route);
-    say('갈림길 — ' + ROUTE_NAMES[route], false, 2.4);
+    say('📍 목적지: ' + ROUTE_NAMES[route], false, 2.4);
+    try { if (actx && !isMuted) playBeep(true); } catch (e) {}
     setTimeout(() => {
         if (!isL() || gameState !== 'PLAYING') return;
         if (route === 'back') say('… 고요해졌어요', false, 2.2);
@@ -370,8 +422,10 @@ scrollEnvironment = function (dist) {
     if (!radio && actx && musicSrc && currentMusic === K) radio = makeRadioChain(actx, musicSrc, musicGain);
     if (radio) radio.setOn(currentMusic === K);
     const show = playing || ending;
-    phone.show(show && phase === 'run' || (ending && songPos < ARRIVE + 4)); thermo.show(show);
+    const pickHide = phone.mode === 'mini' && !runEndless && songPos > FORK - PICK_SEC && songPos < FORK + 2.5;   // 휴대폰 화면: 🧭 알림이 같은 정보를 보여 주는 동안 휴대폰·메모는 비킴
+    phone.show(!pickHide && (show && phase === 'run' || (ending && songPos < ARRIVE + 4))); thermo.show(show);
     tickWide(show);
+    tickPick(playing); tickMemo(playing);
     document.body.classList.toggle('lr-run', show || gameState === 'COUNTDOWN');
     dark.style.opacity = ending ? Math.max(0, Math.min(1, (songPos - ARRIVE - 4) / 3.5)) : 0;
     if (performance.now() > bannerUntil) banner.classList.remove('show');
