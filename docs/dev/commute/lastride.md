@@ -1,52 +1,59 @@
 # ❄️ 09시 5번째 코스 '마지막 퇴근길' (기획 중)
 
-> `commute.md`의 장. 지금 모습만 적고, 바뀌면 그 자리를 고쳐 쓴다. **12/13 기획 1차 사용자 확정 — 아직 만든 것 없음. 다음 = 레퍼런스 그림 5장 받기 → 1단계 장면 시안.**
+> `commute.md`의 장. 지금 모습만 적고, 바뀌면 그 자리를 고쳐 쓴다. **12/13 기획 2차 — 아직 만든 것 없음. 다음 = 엔딩 갈림길 정하기(2장 질문) + 레퍼런스 그림 받기 → 1단계 장면 시안.**
 
 ## 1. 정한 것 (사용자 확정 12/13)
 - **이야기**: 세상이 얼어붙는 날, 여자친구(플레이어)가 남자친구를 만나러 가는 **마지막 퇴근길**. 끝을 알면서도 간다.
 - **분위기**: 프로스트펑크(얼음 도시·증기·추위 속 주황 불빛) + 검정치마 'Antifreeze'(담담하고 애틋한 정서) + 설국열차(끝없는 설원·나란히 달리는 열차). **분위기만** 가져옴 — 게임·영화의 디자인·이름을 그대로 쓰지 않고, **곡·가사는 쓰지 않음**(저작권, 대사에도 가사 인용 없음).
-- **색**: 하얀 눈 + 옅은 하늘색 + 따뜻한 주황 불빛. 슬프지만 **밝은 화면**(`principles.md` 2번).
+- **훨씬 비극적으로, 어두워도 됨**(12/13 사용자 — `principles.md` 2번 예외로 적음). 깊은 남색 어둠 + 얼음 하늘색 + **몇 안 남은 주황 불빛**이 유일한 온기. 대신 길·차·장애물은 헤드라이트·불빛·테두리로 또렷하게.
 - **배경 5개, 주행 중 자연스럽게 바뀜**(네온 출근길 3-8장 방식 — 물체마다 '내 차가 닿는 박'의 장면일 때만 보임, 입구가 멀리서 다가옴, 안개 색 천천히):
-  1. 🏢 마지막 퇴근 — 불이 하나둘 꺼지는 회사 거리, 아직 따뜻한 노을
-  2. 🏭 증기 도시 — 발전탑·증기 파이프, 주황 불빛 시장, 불가에 모인 사람들
-  3. 🌉 얼어붙은 강 다리 — 멈춘 배, 얼음 바다, 하늘이 차가워짐
-  4. 🚂 설원의 열차 선로 — 옆을 거대한 열차가 같이 달림, 끝없는 하얀 들판
-  5. 🏠 그의 집 — 눈보라 속 작은 불빛 하나, 오로라
+  1. 🏢 마지막 퇴근 — 불이 하나둘 꺼지는 텅 빈 회사 거리
+  2. 🏭 증기 도시 — 꺼져 가는 발전탑, 마지막 불가에 모인 사람들
+  3. 🌉 얼어붙은 강 다리 — 얼음에 갇힌 배, 버려진 차들
+  4. 🚂 설원의 열차 선로 — 옆을 거대한 열차가 같이 달림, 끝없는 들판
+  5. 🏠 그의 집 — 눈보라 속 작은 불빛 하나
 - **그림 방식**: AI 레퍼런스는 '목표 그림'. 3D 낮은 폴리곤으로 만들어 나란히 비교(그림을 배경에 붙이지 않음).
 - **새 요소 = 전부**:
-  - **A ❄️ 성에**: 시간이 지나면 화면 가장자리부터 하얗게 얼어붙음. 길가 🔥 화로·가로등 옆을 지나면 녹음.
+  - **A ❄️ 성에**: 시간이 지나면 화면 가장자리부터 얼어붙음. 길가 🔥 화로·가로등 옆을 지나면 녹음.
   - **B 🚂 나란히 달리는 열차**: 4번 장면에서 옆 차선을 길게 차지, 점프로 못 넘음.
-  - **C 🌨️ 눈보라 = 가시거리 감소**(차가 밀리지 않음): 화면이 **하얗게**(어둡게 아님) 덮이고 **다른 차의 헤드라이트 빛만 거의 보임**. 미리 알림 있음.
-  - **D 🌡️ 온도계**: 시계 자리에 떨어지는 온도(예: −12°C → −40°C). 연출만, 규칙 그대로.
+  - **C 🌨️ 눈보라 = 가시거리 감소**(차가 밀리지 않음): 앞이 눈에 묻히고 **다른 차의 헤드라이트 빛만 거의 보임**. 미리 알림 있음.
+  - **D 🌡️ 온도계**: 시계 자리에 떨어지는 온도(예: −12°C → −40°C).
 - **남자친구 대사**(잔소리 대신): 애틋한 말 + 애써 미래를 외면하는 말. **휴대폰 문자 말풍선**, 갈수록 '📶 신호 약함'으로 끊김. 애써 밝은 말 → 조용히 받아들이는 말 순서. 반려동물은 대답 없이 기대어 있음. (부르는 이름은 아직)
-- **모드**
-  - **일반 모드 = 노래의 끝까지**(60초 아님) → **비극적 엔딩**(내용은 2장, 아직 정하는 중).
-  - **무한모드 = 끝나지 않는 설원.**
+- **모드**: 일반 모드 = **노래의 끝까지** → 엔딩(2장) · 무한모드 = **끝나지 않는 설원**(엔딩 없음).
 - **열리는 조건**: 앞 4개 코스(출근길·퇴근길·소풍길·네온 출근길) 모두 클리어.
 - **코스 키** `lastride`(정하면 바꾸지 않기).
 
-## 2. 비극적 엔딩 후보 (사용자가 생각 중)
-끝을 직접(죽음 등) 보여 주지 않고 '애틋함'까지. 교육생용.
-- **① 꺼진 불빛**: 도착하니 집 불이 꺼져 있고, 창 성에에 그가 써 둔 그녀 이름만 남아 있음. 마지막 문자 "도착하면 손부터 녹여 줄게"가 '읽지 않음'.
-- **② 함께 얼어붙기**: 문 앞에서 그가 기다리다 손을 잡음 → 둘이 앉아 오로라를 봄 → 화면이 천천히 하얗게 얼어 멈춤, 눈이 쌓임. 마지막 문자 '전송 실패'.
-- **③ 닿지 않는 길**: 집 불빛이 보이는 곳에서 길이 얼음으로 끊김 → 차에서 내려 걸어가는 뒷모습 → 하얗게 사라짐(닿았는지 보여 주지 않음).
-- **④ 떠나는 열차**: 그가 마지막 열차에 타 있고, 그녀가 닿는 순간 열차가 떠남. 창 너머로 웃는 그.
+## 2. 엔딩 3개 모으기 (12/13 사용자 방향 — 갈림길·조건으로 엔딩 ①②③을 모두 볼 수 있게. 세부는 제안, 확정 전)
+- 엔딩 내용(사용자가 고름): **① 꺼진 불빛** — 도착하니 집 불이 꺼져 있고, 창 성에에 그가 써 둔 그녀 이름만. 마지막 문자 '읽지 않음'. **② 함께 얼어붙기** — 문 앞에서 기다리던 그가 손을 잡고, 둘이 앉아 오로라를 봄 → 화면이 천천히 얼어 멈춤, 눈이 쌓임. 마지막 문자 '전송 실패'. **③ 닿지 않는 길** — 집 불빛이 보이는 곳에서 얼음이 갈라짐 → 차에서 내려 걸어가는 뒷모습이 눈보라에 사라짐.
+- **제안: 갈림길 1번 + 조건 1개**
+  - **갈림길**(4번 설원 끝, 곡의 마지막 터지는 부분 직전): 길이 둘로 갈라짐. 왼쪽 2차선 = '집으로 가는 길'(길게 돌아감) · 오른쪽 2차선 = '얼음 호수 지름길'(반쯤 묻힌 '통행 금지' 표지판). **갈라지는 순간 내 차가 있는 차선**으로 정해짐(조작은 그대로, 표지판으로 미리 알림). 지름길 → 얼음 호수 위를 달림(장면 5′) → **엔딩 ③**.
+  - **조건 = 도착할 때의 성에(A)**: 집 길로 도착했을 때 화면이 많이 얼어 있으면 → **엔딩 ①**(너무 늦었다) · 화로를 많이 지나 성에가 적으면 → **엔딩 ②**(제때 닿았다). 따로 게이지를 더 만들지 않고 성에가 곧 '남은 온기'.
+  - 어려움 순서: ① 그냥 끝까지 가면 봄 · ③ 갈림길에서 다른 길 · ② 화로를 챙기면서 버텨야.
+  - 부딪혀서 판이 끝나면 엔딩 없음(곡 끝까지 가야 엔딩).
+- **엔딩 모음**: 로비 카드에 엔딩 칸 3개(본 것 = 장면 그림, 못 본 것 = 흐린 칸 + 힌트 한 줄). 서버에 본 엔딩 저장(5단계 SQL) · 업적과 엮기.
+- **물어볼 것**: 자유롭게 모으기 vs ①→②→③ 차례로 열기 · 3개 다 본 뒤 숨은 이야기(예: 안 고른 ④ 떠나는 열차를 에필로그로) 넣을지 · 갈림길을 하나 더 둘지.
 
-## 3. 레퍼런스 그림 프롬프트 (12/13)
-- 게임 화면과 맞추려고 **모든 장면에 같은 길·같은 시점**(차 뒤 조금 위에서, 4차선 도로가 가운데로 멀리) + 같은 그림체 꼬리말을 붙임. 게임·영화 이름은 일부러 안 넣음(그대로 베낀 모양이 나오지 않게).
-- 공통 꼬리말: `stylized low-poly 3D game art, soft rounded shapes, third-person chase camera slightly above and behind a small car driving on a straight four-lane road leading to the horizon, bright and readable, white snow, pale icy blue and warm amber light palette, gentle melancholic mood, no text, 16:9`
-- 프롬프트 본문은 채팅 기록(12/13)과 같음 — 그림을 받으면 `img/lastride-ref-1~5.webp`로 저장.
+## 3. 레퍼런스 그림 프롬프트 (12/13 2차 — 비극적·어둡게)
+- 모든 장면에 **같은 길·같은 시점**(차 뒤 조금 위에서, 4차선 도로가 멀리) + 같은 그림체 꼬리말. 게임·영화 이름은 안 넣음(그대로 베낀 모양이 나오지 않게). 받으면 `img/lastride-ref-N.webp`.
+- 공통 꼬리말: `, stylized low-poly 3D game art, soft rounded shapes, third-person chase camera slightly above and behind a small lone car with warm headlights driving on a four-lane road leading to the horizon, dark and tragic atmosphere, deep navy darkness and icy blue cold, the only warmth coming from a few small amber lights, heavy silence, cinematic lighting, no text, 16:9`
+1. 🏢 `The last evening of a dying world, an empty office district at nightfall, towering dark office buildings with their final window lights going out one by one, abandoned cars frozen along the roadside with doors left open, a dead traffic light hanging over the road, snow falling through the beam of a single flickering street lamp, a blood-red last sunset sinking behind the skyline as cold darkness swallows the city`
+2. 🏭 `A freezing industrial city where the great heat tower on the horizon is failing, its last orange glow sputtering, rusted brass steam pipes cracked and leaking frozen vapor along the road, a few hunched silhouettes huddled around dying fires in iron braziers, shuttered market stalls buried in snow, windows of empty homes dark, ash and snow drifting together`
+3. 🌉 `A long bridge over a completely frozen black river at night, ships and ferries trapped and tilted in thick ice below, frost-covered bridge towers disappearing into a starless sky, abandoned cars buried in snow along the bridge lanes, only every third street lamp still lit, cracks glowing faintly blue in the ice, the city behind fully dark`
+4. 🚂 `An endless dark snowfield under a heavy black sky, a colossal armored train with countless carriages roaring alongside the road, its small warm windows the last lights in the world, snow torn into storms by its passing, power line poles leaning and half buried, frozen shapes of things left behind scattered in the snow, nothing ahead but darkness`
+5. 🏠 `At the end of a snow-buried road, a small lonely house in a raging blizzard at night, a single faint golden window light barely holding on, snow drifts swallowing the porch and fence, a pale cold aurora bleeding across the black sky, the road ahead almost gone, tender, heartbreaking and final`
+6. 🌨️ (눈보라 C) `A sudden blizzard at night on a dark snowy road, visibility almost zero, everything swallowed by roaring snow and darkness, only the glowing headlights and red taillights of other cars visible as soft blurred lights ahead, oppressive and frightening`
+7. 🧊 (갈림길 → 엔딩 ③ 얼음 호수 지름길) `A road splitting in two in a dark snowfield, a half-buried 'road closed' sign pointing to a shortcut across a vast frozen lake, black ice with deep blue cracks spreading under the car, a tiny warm house light visible across the lake, so close yet unreachable`
 
 ## 4. 단계 (단계마다 사용자 테스트)
-1. 장면 시안 5개(레퍼런스와 나란히 스크린샷 → 하나씩 확정) + 장면 이음새
+1. 장면 시안 5개 + 5′ 얼음 호수(레퍼런스와 나란히 스크린샷 → 하나씩 확정) + 장면 이음새
 2. 새 요소 A 성에 · B 열차 · C 눈보라 · D 온도계 시안
 3. 대사·문자 말풍선·음악(사용자가 곡을 찾으면 BPM 재서 장면 전환을 곡에 맞춤)
-4. 코스 연결: 로비 카드 · 열림 조건 · 일반 모드 길이 = 곡 끝 · 엔딩 · 결과 화면
-5. 서버(코인·랭킹·업적, SQL 그때의 다음 번호) + 가짜 서버·`rules.js` + 업데이트 내역
+4. 코스 연결: 로비 카드 · 열림 조건 · 일반 모드 길이 = 곡 끝 · 갈림길 · 엔딩 3개 · 엔딩 모음 · 결과 화면
+5. 서버(코인·랭킹·업적·본 엔딩, SQL 그때의 다음 번호) + 가짜 서버·`rules.js` + 업데이트 내역
 
 ## 남은 일
-- 사용자: 레퍼런스 그림 5장(3장 프롬프트) · 엔딩 고르기(2장) · 그를 부르는 이름 · 음악 찾기(조건: 잔잔한 인디 기타·쓸쓸함, BPM 일정, 게임에 써도 되는 라이선스).
+- 사용자: 2장 '물어볼 것' · 레퍼런스 그림(3장) · 그를 부르는 이름 · 음악 찾기(잔잔한 인디 기타·쓸쓸함, BPM 일정, 게임에 써도 되는 라이선스, 2~3분).
 - 정할 것: 일반 모드가 60초보다 길어서 **코인·'클리어' 기준**(지금 서버는 일반 모드 60초까지 코인) — 5단계 전에 사용자와.
 
 ## 안 하기로 한 것
-- 눈보라 돌풍으로 차가 옆으로 밀리기(→ 가시거리 감소로)
+- 눈보라 돌풍으로 차가 옆으로 밀리기(→ 가시거리 감소로) · 밝은 화면 유지(→ 이 코스는 어둡게, 12/13)
