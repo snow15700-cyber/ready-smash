@@ -1,0 +1,11 @@
+// 🐋 대어잡이 💰 판마다 코인 (사용자 확정 12/13, supabase/105_bigfish_coins.sql 과 같은 숫자 — 바꾸면 SQL·로컬 가짜 서버도 같이)
+//  들고 돌아오면 막마다 80·180·320 + 들고 온 물고기 크기 보너스(🏆 월척 20 · 🐋 대물 50 · 👑 괴물 100)
+//  줄이 끊기면 출항 참여 50 · 한 배에 한 번 · 하루 1500까지(대어잡이 판 코인 합, 업적 코인은 따로)
+import { bfTierOfCm } from './fish.js';
+
+export const BF_HOME_COINS = [80, 180, 320];
+export const BF_LOST_COINS = 50;
+export const BF_DAY_CAP = 1500;
+const TIER_BONUS = { big: 20, huge: 50, monster: 100 };
+// act = 0~2(막 번호 - 1)
+export const bfSizeBonus = (act, cm) => TIER_BONUS[bfTierOfCm(act, cm)?.id] || 0;

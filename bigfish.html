@@ -124,6 +124,9 @@
     #rCredits .crRow:last-child { border-bottom: 0; }
     #rCredits .crRow span { color: rgba(255, 255, 255, .6); flex-shrink: 0; }
     #rCredits .crRow b { color: #fff; font-weight: 700; text-align: right; }
+    #rCoins { margin: 0 0 12px; padding: 8px 12px; border-radius: 12px; background: rgba(255, 200, 60, .14); border: 1px solid rgba(255, 200, 60, .35); font-size: 15px; color: #ffe08a; }
+    #rCoins b { font: 400 18px Jua, sans-serif; color: #ffd23f; } #rCoins small { color: rgba(255, 255, 255, .8); font-size: 12px; }
+    #rCoins.hide { display: none; }
     #rAwards { margin: 0 0 12px; display: flex; flex-direction: column; gap: 5px; text-align: left; }
     #rAwards.hide { display: none; }
     #rAwards .aw { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 11px; border-radius: 12px; background: rgba(255, 255, 255, .09); border: 1px solid rgba(255, 255, 255, .12); font-size: 13px; }
@@ -399,6 +402,7 @@
     <div id="polaroid" class="hide"><img id="polImg" alt="기념사진" /><p class="cap" id="polCap"></p><p class="cap2" id="polCap2"></p><p class="cap3" id="polCap3"></p><button type="button" id="polSave">💾 사진 저장</button></div>
     <h2 id="rTitle"></h2>
     <p class="sub" id="rSub"></p>
+    <div id="rCoins" class="hide"></div>
     <div id="rCredits"></div>
     <div id="rAwards" class="hide"></div>
     <div id="rStats"></div>
