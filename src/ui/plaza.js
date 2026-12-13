@@ -110,6 +110,7 @@ const myState = () => ({ k: 'st', id: myId, w: pz.myW, seat: pz.seat, rdy: pz.rd
 function addonStates() { const o = {}; for (const a of addons()) if (a.key) o[a.key] = a.state?.() ?? null; return o; }
 function addonCleans(m) { const o = {}; for (const a of addons()) if (a.key) o[a.key] = a.clean?.(m[a.key]) ?? null; return o; }
 const addonBusy = () => addons().some((a) => a.takesOver?.());
+function addonCam() { for (const a of addons()) { const f = a.camera?.(); if (f) return f; } return null; } // 콘텐츠가 잠깐 맡은 카메라 (🎬 소원 달기 컷씬)
 function addonFace(p) { for (const a of addons()) { const f = a.face?.(p); if (f != null) return f; } return null; }
 const tagOf = (nick, rdy) => (rdy ? `${nick} ✅` : nick);
 // 꾸미기 창에서 입어 보는 중이면 그 모습 (내 화면에서만, 다른 사람에겐 장착한 것)
@@ -786,7 +787,7 @@ export function plazaFrame(now) {
   plap('광장 준비(접속·명단·화면 전환)', pt); pt = pnow();
   renderTables();
   plap('탁구대 표시', pt); pt = pnow();
-  windowFrame(p, { view, pz, myFig, myLook, busy: addonBusy(), gacha: gachaFocus(performance.now() / 1000), photo: photoFocus() });
+  windowFrame(p, { view, pz, myFig, myLook, busy: addonBusy(), gacha: gachaFocus(performance.now() / 1000), photo: photoFocus(), cut: addonCam() });
   plap('카메라·창', pt);
   // 😀 옷장에서 고른 감정표현을 내 캐릭터가 해 봄 (내 화면에서만, 고를 때마다 처음부터)
   const emo = (curScreen === 'dress' && preview?.emote) || null, ek = emo ? `${emo.id}@${emo.at}` : '';

@@ -388,13 +388,16 @@ export function buildXmasTree(anim) {
   }
 
   let wishCount = 0;
-  let pulse = null; // 방금 단 소원 잠깐 반짝 강조 { type, index, basePos, baseQuat, t0 }
+  let pulse = null; // 방금 단 소원 잠깐 반짝 강조 { type, index, basePos, baseQuat, t0 } — t0 = null이면 숨긴 채 기다림(🎬 컷씬)
+  const slotPos = new Map(); // 소원 id → 트리 안 자리 (컷씬이 날아갈 곳)
 
-  function setWishes(wishes = [], highlightId = null) {
+  // hold: 그 소원 오너먼트를 숨겨 두기 (🎬 소원 달기 컷씬에서 날아온 뒤 releasePulse()로 나타남)
+  function setWishes(wishes = [], highlightId = null, { hold = false } = {}) {
     const list = Array.isArray(wishes) ? wishes : [];
     wishCount = list.length;
     const counts = { ball: 0, star: 0, cane: 0, gift: 0 };
     pulse = null;
+    slotPos.clear();
     const goldenAngle = 2.399963229728653;
     const total = Math.max(1, list.length);
 
@@ -419,13 +422,15 @@ export function buildXmasTree(anim) {
         type === 'cane' ? -0.35 : (h - 0.5) * 0.25,
       );
       const qt = new THREE.Quaternion().setFromEuler(e);
-      const sc = new THREE.Vector3(1, 1, 1);
+      const held = hold && highlightId && w.id === highlightId;
+      const sc = new THREE.Vector3(1, 1, 1).setScalar(held ? 0.0001 : 1);
       m4.compose(p, qt, sc);
       ornPools[type].setMatrixAt(idx, m4);
       counts[type] = idx + 1;
+      if (w.id != null) slotPos.set(w.id, p.clone());
 
       if (highlightId && w.id === highlightId) {
-        pulse = { type, index: idx, basePos: p.clone(), baseQuat: qt.clone(), t0: performance.now() / 1000 };
+        pulse = { type, index: idx, basePos: p.clone(), baseQuat: qt.clone(), t0: held ? null : performance.now() / 1000 };
       }
     }
 
@@ -519,7 +524,7 @@ export function buildXmasTree(anim) {
         fwGeo.attributes.position.needsUpdate = true;
       }
     }
-    if (pulse) {
+    if (pulse && pulse.t0 != null) {
       const dt = performance.now() / 1000 - pulse.t0;
       const im = ornPools[pulse.type];
       if (dt < 2.2 && pulse.index < im.count) {
@@ -538,9 +543,33 @@ export function buildXmasTree(anim) {
     }
   });
 
+  // 🎬 소원 달기 컷씬 (src/xmas/wishCut.js): 그 소원 자리(월드 좌표) · 숨겨 둔 오너먼트 나타내기 · 오너먼트 모양 하나 복사
+  function slotWorld(id) {
+    const p = slotPos.get(id);
+    if (!p) return null;
+    root.updateMatrixWorld(true);
+    return root.localToWorld(p.clone());
+  }
+  function releasePulse() {
+    if (pulse && pulse.t0 == null) pulse.t0 = performance.now() / 1000;
+  }
+  function makeOrnament(type) {
+    const im = ornPools[type] || ornPools.ball;
+    const m = new THREE.Mesh(im.geometry, im.material);
+    if (type === 'cane') m.rotation.set(0.32, 0, -0.35);
+    m.castShadow = false;
+    m.userData.noCast = true;
+    m.userData.noBake = true;
+    return m;
+  }
+
   return {
     group: root,
     setWishes,
+    slotWorld,
+    releasePulse,
+    makeOrnament,
+    softTex,
     burstFirework,
     getWishCount: () => wishCount,
   };

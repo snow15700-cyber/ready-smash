@@ -665,6 +665,8 @@ export function createPlazaView(world, handlers) {
       if (emoteId) f.emo = { id: emoteId, sound, play: null, t0: performance.now() / 1000 }; // 바라보던 쪽 그대로 (카메라는 오른쪽 끌기로 돌려 봄, 사용자 12/4)
     },
     emoting(id) { return !!figs.get(id)?.emo; },
+    // 그 사람 캐릭터 (🎬 소원 달기 컷씬이 손 위치를 읽음, xmas/wishCut.js). 없으면 null
+    charOf(id) { return figs.get(id)?.c || null; },
     // 머리 위 말풍선 (약 3초)
     say(id, text) {
       const f = figs.get(id);

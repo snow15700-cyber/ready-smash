@@ -10,6 +10,7 @@
 //   msgKind       이 콘텐츠의 광장 메시지 종류 ('fish') → onMsg(m, 보낸 사람). 광장에 있는 사람이 보낸 것만 옴
 //   onSay(사람, 글)  정해진 채팅이 왔을 때
 //   spots         { 눌린 곳 id: (sp, at) => ... } 광장 3D에서 그곳을 눌렀을 때
+//   camera()      잠깐 카메라를 맡을 때 { pos, look, rate, dur } (광장 좌표, view.setFocus와 같은 모양) 또는 null — 그동안 걷기 입력도 멈춤 (🎬 소원 달기 컷씬)
 //   takesOver()   true면 광장 걷기 멈춤·내 캐릭터 숨김 (그 콘텐츠가 화면을 맡음)
 //   walkMul()     내 걷는 빠르기 배수(0.4~1) 또는 null — 광장이 0.2 단위로 끊어 걷기 구간에 v로 실어 보냄 (❄️ 눈덩이 모으기, snowball.md 2-1)
 //   face(사람)     다른 사람이 볼 방향(라디안) 또는 null

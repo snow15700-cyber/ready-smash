@@ -9,6 +9,7 @@ import { watchIcons } from '../emojiIcons.js';
 import { hud } from '../ui/hud.js';
 import { registerAddon, plazaApi } from '../ui/plazaAddons.js';
 import { logNews } from '../ui/plazaLog.js';
+import { playWishCut, stopWishCut, tickWishCut, wishCutCam, wishCutPlaying } from './wishCut.js';
 import { renderMe } from '../ui/login.js';
 import { IS_MOBILE, esc, world } from '../ui/state.js';
 import { createWishMap } from './wishMap.js';
@@ -46,6 +47,7 @@ let formOrn = 'ball';
 let formText = '';
 let formAnon = false;
 let saving = false;
+let lastDir = [0, 1]; // 트리 → 나 방향 (창을 열 때 자리)
 let ended = false; // 90: 크리스마스 끝난 뒤(xmas_end 다음 날) — 보기·신고만, 달기·공감 X
 let askRep = null; // 🚩 지금 '신고할까요?'를 묻고 있는 소원 id
 let reporting = false;
@@ -60,8 +62,8 @@ const REP_MSG = {
 };
 const ENDED_MSG = '🎄 크리스마스가 끝나서 소원 달기·공감은 닫혔어요. 구경은 계속할 수 있어요';
 
-function syncTree(highlightId = null) {
-  world.plaza?.xmasTree?.setWishes(wishes, highlightId);
+function syncTree(highlightId = null, opts) {
+  world.plaza?.xmasTree?.setWishes(wishes, highlightId, opts);
 }
 
 async function loadWishes(highlightId = null) {
@@ -108,6 +110,7 @@ function openModal(dir = [0, 1], startTab = 'browse') {
   ensureModal();
   isOpen = true;
   tab = startTab;
+  lastDir = dir;
   askRep = null;
   // 103: 쓰기 칸은 늘 새 소원 (쓰다 만 글·고른 오너먼트는 그대로 둠)
 
@@ -506,24 +509,37 @@ async function onSubmit(e) {
         updated_at: r.wish.updated_at,
       };
       formText = ''; // 다음 소원은 빈 칸에서 (오너먼트·익명은 그대로)
-      syncTree(r.wish.id);
       freshId = r.wish.id;
       pickId = r.wish.id;
-      playUI('legend');
-      hud.toast(`🎄 트리에 내 소원 오너먼트를 달았어요! (오늘 ${Math.min(my.today, my.max)}/${my.max})`, 2600);
-      // 100: 첫 소원 선물 (이미 가졌으면 대신 코인)
-      if (r.reward) {
-        const nm = giftName(r.reward);
-        setTimeout(() => hud.toast(r.reward_owned
-          ? `🎁 ${nm}은 이미 가지고 있어서 대신 ${(r.reward_coins || 0).toLocaleString()}코인을 드렸어요!`
-          : `🎁 소원 선물로 ${nm}을 받았어요! 꾸미기 → ${giftKind(r.reward)}에서 바꿀 수 있어요`, 4200), 2700);
-        if (r.reward_owned) renderMe();
+      tab = 'browse';
+      const doneToast = () => {
+        hud.toast(`🎄 트리에 내 소원 오너먼트를 달았어요! (오늘 ${Math.min(my.today, my.max)}/${my.max})`, 2600);
+        // 100: 첫 소원 선물 (이미 가졌으면 대신 코인)
+        if (r.reward) {
+          const nm = giftName(r.reward);
+          setTimeout(() => hud.toast(r.reward_owned
+            ? `🎁 ${nm}은 이미 가지고 있어서 대신 ${(r.reward_coins || 0).toLocaleString()}코인을 드렸어요!`
+            : `🎁 소원 선물로 ${nm}을 받았어요! 꾸미기 → ${giftKind(r.reward)}에서 바꿀 수 있어요`, 4200), 2700);
+          if (r.reward_owned) renderMe();
+        }
+      };
+      // 🎬 소원 달기 컷씬 (4초, 누르면 건너뛰기 — wishCut.js): 창을 닫고 오너먼트가 트리로 날아가 붙음. 알림은 끝난 뒤
+      const tree = world.plaza?.xmasTree;
+      syncTree(r.wish.id, { hold: !!tree });
+      if (isOpen && tree) {
+        isOpen = false;
+        modal?.classList.add('hidden');
+        const ok = playWishCut({ tree, wish: r.wish, center: [TREE.x, TREE.z], dir: lastDir, onEnd: doneToast });
+        if (!ok) { tree.releasePulse?.(); closeModal(); }
+      } else {
+        tree?.releasePulse?.();
+        playUI('legend');
+        doneToast();
       }
       if (r.is_new) {
         logNews(`🎄 ${r.wish.nick}님이 트리에 소원을 달았어요!`);
         plazaApi.send?.({ k: 'xwish', nick: r.wish.nick, orn: r.wish.ornament, id: r.wish.id, isNew: true });
       }
-      tab = 'browse';
     } else if (r.status === 'limit') {
       if (r.max) my.max = r.max;
       my.today = Math.max(my.today, r.today ?? my.max);
@@ -588,15 +604,18 @@ if (SEASON_XMAS) {
     id: 'xmas_wishes',
     spots: { xmas_tree: onTreeClick },
     msgKind: 'xwish',
+    camera: wishCutCam,
     onMsg(m, who) {
       const nick = String(m.nick || who?.nick || '익명의 산타').slice(0, 12);
       if (m.isNew) logNews(`🎄 ${nick}님이 트리에 소원을 달았어요!`);
-      if (performance.now() - lastRefresh > 1200) loadWishes(m.id || null);
+      if (performance.now() - lastRefresh > 1200 && !wishCutPlaying()) loadWishes(m.id || null);
     },
     frame() {
+      tickWishCut();
       if (!loaded && !loading && world.plaza?.xmasTree) loadWishes();
     },
     hidden() {
+      stopWishCut();
       if (isOpen) closeModal();
     },
   });
@@ -604,6 +623,14 @@ if (SEASON_XMAS) {
 
 export const xmasWishDebug = SEASON_XMAS ? {
   open: () => openModal([0, 1]),
+  // 🎬 컷씬만 다시 보기 (내 소원이 있을 때): __smash.xmasWish.cut()
+  cut: () => {
+    const tree = world.plaza?.xmasTree;
+    if (!mine || !tree) return false;
+    const w = wishes.find((x) => x.id === mine.id) || mine;
+    syncTree(mine.id, { hold: true });
+    return playWishCut({ tree, wish: w, center: [TREE.x, TREE.z], dir: lastDir });
+  },
   close: closeModal,
   reload: () => loadWishes(),
   get wishes() { return wishes; },
