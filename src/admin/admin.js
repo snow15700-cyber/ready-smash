@@ -7,6 +7,7 @@ import { openChange } from './change.js';
 import { esc, kst, empty, pill, toast } from './ui.js';
 import { renderPeople, playerLogVal, playerUndoPlan } from './people.js';
 import { renderReports, refreshCount } from './reports.js';
+import { renderWishes } from './wishes.js';
 import { renderDisputes } from './disputes.js';
 import { renderStats } from './stats.js';
 import { shopCardHtml, bindShop, shopLogVal, shopUndoPlan } from './shop.js';
@@ -133,8 +134,8 @@ function boardHtml(s, n) {
     <p class="adm-foot adm-dim">바꾼 것은 모두 서버의 변경 기록에 남아요 (누가·언제·전→후·이유). 마지막으로 불러온 때: ${kst(new Date())}</p>`;
 }
 
-// ── 틀: 머리줄 + 탭 (주소 #ops · #items · #people · #reports · #disputes · #stats 로 기억) ──
-const TABS = [['ops', '🛠️ 운영'], ['items', '🏷️ 아이템'], ['people', '👥 사람'], ['reports', '🚩 신고'], ['disputes', '⚖️ 다툼'], ['stats', '📊 통계']];
+// ── 틀: 머리줄 + 탭 (주소 #ops · #items · #people · #reports · #wishes · #disputes · #stats 로 기억) ──
+const TABS = [['ops', '🛠️ 운영'], ['items', '🏷️ 아이템'], ['people', '👥 사람'], ['reports', '🚩 신고'], ['wishes', '🎄 소원'], ['disputes', '⚖️ 다툼'], ['stats', '📊 통계']];
 let tab = 'ops';
 const readTab = () => { const h = location.hash.slice(1).split('/')[0]; tab = TABS.some((t) => t[0] === h) ? h : 'ops'; };
 
@@ -176,6 +177,7 @@ async function showBoard() {
   refreshCount(); // 다른 탭에서도 🚩 옆 안 본 신고 수
   if (tab === 'people') return renderPeople(box, ctx);
   if (tab === 'items') return renderItems(box, ctx);
+  if (tab === 'wishes') return renderWishes(box, ctx);
   if (tab === 'disputes') return renderDisputes(box, ctx);
   if (tab === 'stats') return renderStats(box, ctx);
   return showOps(box);
@@ -329,6 +331,7 @@ const ACTION_NAME = {
   xmas_sale: '🛍️ 크리스마스 판매', xmas_config: '⚙️ 설정값', goal_approve: '🤝 주간 목표 허락',
   player_coins: '🪙 코인', player_ban: '⛔ 정지', player_unban: '✅ 정지 풀기', player_pin_reset: '🔑 임시 PIN',
   player_delete: '🗑️ 계정 지우기', report_done: '🚩 신고 처리함', notice: '📢 공지', shop_closed: '🚨 상점 닫기', item_sale: '🏷️ 아이템 판매',
+  wish_edit: '🎄 소원 고치기', wish_hide: '🎄 소원 숨기기·되살리기', wish_delete: '🎄 소원 지우기',
 };
 const cfgLabel = (k) => CONFIG_ROWS.find((r) => r[0] === k)?.[1] || k;
 
@@ -341,6 +344,7 @@ function logVal(action, v) {
   if (action === 'shop_closed') { const sv = shopLogVal(v); if (sv != null) return sv; }
   if (action === 'item_sale') { const iv = itemLogVal(v); if (iv != null) return iv; }
   if (action === 'notice') { const nv = noticeLogVal(v); if (nv != null) return nv; }
+  if (/^wish_/.test(action) && 'wish' in v) return `${'hidden' in v ? (v.hidden ? '숨김 ' : '보임 ') : ''}${v.text != null ? `"${esc(v.text)}"` : ''}` || '—';
   if (action === 'report_done' && 'report' in v) return `#${esc(v.report)} ${v.status === 'open' ? '안 봄' : '처리함'}`;
   const pv = playerLogVal(action, v);
   if (pv != null) return pv || '<span class="adm-dim">—</span>';
@@ -406,7 +410,7 @@ function logHtml(rows) {
     <thead><tr><th>#</th><th>언제</th><th>누가</th><th>무엇을</th><th>전 → 후</th><th>이유</th><th></th></tr></thead>
     <tbody>${rows.map((r) => {
       const plan = undoPlan(r);
-      const what = `${esc(ACTION_NAME[r.action] || r.action)}${r.action === 'xmas_config' ? `<div class="adm-dim">${esc(cfgLabel(r.target))}</div>` : r.target && r.action === 'goal_approve' ? ` <code>${esc(r.target)}</code>` : r.target && r.action === 'item_sale' ? itemLogName(r.target) : personLink(r)}`;
+      const what = `${esc(ACTION_NAME[r.action] || r.action)}${r.action === 'xmas_config' ? `<div class="adm-dim">${esc(cfgLabel(r.target))}</div>` : r.target && r.action === 'goal_approve' ? ` <code>${esc(r.target)}</code>` : r.target && r.action === 'item_sale' ? itemLogName(r.target) : r.target && /^wish_/.test(r.action) ? ` <b>${esc(r.target)}</b>` : personLink(r)}`;
       const diff = r.before == null && r.after == null ? '<span class="adm-dim">—</span>' : `${logVal(r.action, r.before)} → ${logVal(r.action, r.after)}`;
       const btn = !plan ? '' : plan.none ? `<span class="adm-dim" title="${esc(plan.none)}">되돌릴 수 없음</span>`
         : `<button class="adm-btn ghost sm" data-undo="${esc(r.id)}" type="button">↶ 되돌리기</button>`;

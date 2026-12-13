@@ -833,6 +833,8 @@ html.xmas-theme.lite-glass #xmas-wish-pop .xw-card {
   line-height: 1.5;
 }
 #xmas-wish-pop .xw-hidden-note a { color: var(--x-cream); font-weight: 700; }
+#xmas-wish-pop .xw-today { margin: 0 0 8px; font-size: 12.5px; color: rgba(255, 255, 255, .85); text-align: right; }
+#xmas-wish-pop .xw-today b { color: var(--x-cream); }
 #xmas-wish-pop .xw-empty,
 #xmas-wish-pop .xw-guest {
   text-align: center;

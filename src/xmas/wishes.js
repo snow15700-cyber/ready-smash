@@ -24,6 +24,9 @@ const TREE = { x: FOUNTAIN[0], z: FOUNTAIN[1], stand: 4.45 };
 
 let wishes = [];
 let mine = null;
+// 103: 한 사람 여러 개 (고치기 없음, 운영자만) — 오늘 단 개수·하루 최대·다음까지 기다릴 때·숨겨진 내 소원 수·내 소원 수
+let my = { today: 0, max: 5, waitUntil: 0, hidden: 0, count: 0 };
+const WISH_GAP = 30; // 초 — 서버(supabase/103)와 같게
 let loaded = false;
 let loading = false;
 let lastRefresh = 0;
@@ -64,11 +67,13 @@ async function loadWishes(highlightId = null) {
       ended = !!r.ended;
       loaded = true;
       lastRefresh = performance.now();
-      if (mine && !formText) {
-        formOrn = ORN_MAP[mine.ornament] ? mine.ornament : 'ball';
-        formText = mine.text || '';
-        formAnon = !!mine.anonymous;
-      }
+      my = {
+        today: r.my_today ?? (mine ? 1 : 0),
+        max: r.my_max || 5,
+        waitUntil: r.my_wait ? Date.now() + r.my_wait * 1000 : my.waitUntil,
+        hidden: r.my_hidden ?? (mine?.hidden ? 1 : 0),
+        count: r.my_count ?? (mine ? 1 : 0),
+      };
       syncTree(highlightId);
       if (isOpen) render();
     }
@@ -97,15 +102,7 @@ function openModal(dir = [0, 1], startTab = 'browse', focus = null) {
   tab = startTab;
   if (tab === 'gift') giftTab.enter();
   askRep = null;
-  if (mine) {
-    formOrn = ORN_MAP[mine.ornament] ? mine.ornament : 'ball';
-    formText = mine.text || '';
-    formAnon = !!mine.anonymous;
-  } else {
-    formOrn = 'ball';
-    formText = '';
-    formAnon = false;
-  }
+  // 103: 쓰기 칸은 늘 새 소원 (쓰다 만 글·고른 오너먼트는 그대로 둠)
 
   // 트리가 왼쪽에 멋지게 보이고 오른쪽에 소원 유리 창이 뜨도록 카메라 포커스
   const ux = dir[0], uz = dir[1];
@@ -146,11 +143,11 @@ function render() {
   if (!modal) return;
   const card = modal.querySelector('.xw-card');
   const count = wishes.length;
-  const writeLabel = ended ? '✍️ 소원 (끝남)' : mine ? '✍️ 소원 고치기' : '✍️ 소원 달기';
+  const writeLabel = ended ? '✍️ 소원 (끝남)' : '✍️ 소원 달기';
 
   // 91: 내 소원이 신고로 숨겨졌을 때 (고쳐도 계속 숨김 — 잘못 숨겨졌으면 운영자가 되살림)
-  const hiddenNote = mine?.hidden ? `
-    <div class="xw-hidden-note"><span data-emoji>🙈</span> 내 소원은 신고가 많아 지금 다른 사람에게 안 보여요. 고쳐 써도 다시 보이지 않아요.
+  const hiddenNote = my.hidden ? `
+    <div class="xw-hidden-note"><span data-emoji>🙈</span> 내 소원 ${my.hidden}개가 신고가 많아 지금 다른 사람에게 안 보여요.
       잘못 숨겨졌다면 <a href="/contact.html" target="_blank" rel="noopener">운영자에게 문의</a>해 주세요.</div>` : '';
   const endedNote = ended ? `<div class="xw-hidden-note"><span data-emoji>🎄</span> 크리스마스가 끝나서 소원 달기·공감은 닫혔어요. 구경은 계속할 수 있어요.</div>` : '';
   let body = '';
@@ -222,7 +219,11 @@ function render() {
         </div>`;
     } else {
       const len = formText.length;
+      const full = my.today >= my.max;
+      const wait = Math.max(0, Math.ceil((my.waitUntil - Date.now()) / 1000));
+      if (wait) waitTick();
       body = hiddenNote + `
+        <div class="xw-today">오늘 단 소원 <b>${Math.min(my.today, my.max)} / ${my.max}</b>${full ? ' · 내일 또 달 수 있어요' : ''}</div>
         <form class="xw-form" id="xw-form">
           <label class="xw-lbl">1. 트리에 걸 오너먼트 고르기</label>
           <div class="xw-orns">
@@ -237,10 +238,10 @@ function render() {
             <input type="checkbox" id="xw-anon"${formAnon ? ' checked' : ''}>
             <span>익명으로 달기 <small>(이름 대신 '익명의 산타'로 표시)</small></span>
           </label>
-          <button type="submit" class="xw-primary xw-submit"${saving ? ' disabled' : ''}>
-            ${saving ? '다는 중…' : (mine ? '소원 수정하기' : '트리에 소원 달기')}
+          <button type="submit" class="xw-primary xw-submit"${saving || full || wait ? ' disabled' : ''}>
+            ${saving ? '다는 중…' : full ? `오늘은 ${my.max}개를 다 달았어요` : wait ? `${wait}초 뒤에 또 달 수 있어요` : '트리에 소원 달기'}
           </button>
-          <div class="xw-note">✨ 1인 1개의 소원을 달 수 있고, 언제든 다시 수정할 수 있어요.${mine ? '' : `<br>🎁 첫 소원을 달면 <b>${giftName(XMAS_GIFTS.wish)}</b>(${giftKind(XMAS_GIFTS.wish)})을 선물로 드려요!`}</div>
+          <div class="xw-note">✨ 하루 ${my.max}개까지 소원을 달 수 있어요. 단 소원은 고칠 수 없으니 천천히 적어 주세요.${my.count ? '' : `<br>🎁 첫 소원을 달면 <b>${giftName(XMAS_GIFTS.wish)}</b>(${giftKind(XMAS_GIFTS.wish)})을 선물로 드려요!`}</div>
         </form>`;
     }
   }
@@ -377,13 +378,14 @@ async function onSubmit(e) {
   try {
     const r = await xmasWishSave(cleaned, formOrn, formAnon);
     if (r.status === 'ok' && r.wish) {
-      const wasHidden = !!mine?.hidden; // 91: 숨겨진 소원은 고쳐도 계속 숨김 → 목록에 넣지 않음
-      const idx = wishes.findIndex((x) => x.id === r.wish.id || x.is_mine);
-      if (wasHidden) { if (idx >= 0) wishes.splice(idx, 1); }
-      else if (idx >= 0) wishes[idx] = r.wish;
-      else wishes.unshift(r.wish);
+      wishes = wishes.filter((x) => x.id !== r.wish.id);
+      wishes.unshift(r.wish);
+      my.today = r.today ?? my.today + 1;
+      if (r.max) my.max = r.max;
+      my.count += 1;
+      my.waitUntil = Date.now() + WISH_GAP * 1000;
       mine = {
-        hidden: wasHidden,
+        hidden: false,
         id: r.wish.id,
         ornament: r.wish.ornament,
         text: r.wish.text,
@@ -391,12 +393,10 @@ async function onSubmit(e) {
         likes: r.wish.likes,
         updated_at: r.wish.updated_at,
       };
-      formText = r.wish.text;
-      formOrn = r.wish.ornament;
-      formAnon = r.wish.anonymous;
+      formText = ''; // 다음 소원은 빈 칸에서 (오너먼트·익명은 그대로)
       syncTree(r.wish.id);
-      playUI(r.is_new ? 'legend' : 'click');
-      hud.toast(wasHidden ? '🎄 고쳤어요. 신고로 숨겨진 소원이라 아직 다른 사람에겐 안 보여요' : r.is_new ? '🎄 트리에 내 소원 오너먼트를 달았어요!' : '🎄 내 소원을 수정했어요!', 2600);
+      playUI('legend');
+      hud.toast(`🎄 트리에 내 소원 오너먼트를 달았어요! (오늘 ${Math.min(my.today, my.max)}/${my.max})`, 2600);
       // 100: 첫 소원 선물 (이미 가졌으면 대신 코인)
       if (r.reward) {
         const nm = giftName(r.reward);
@@ -410,6 +410,14 @@ async function onSubmit(e) {
         plazaApi.send?.({ k: 'xwish', nick: r.wish.nick, orn: r.wish.ornament, id: r.wish.id, isNew: true });
       }
       tab = 'browse';
+    } else if (r.status === 'limit') {
+      if (r.max) my.max = r.max;
+      my.today = Math.max(my.today, r.today ?? my.max);
+      hud.toast(`🎄 소원은 하루 ${my.max}개까지 달 수 있어요. 내일 또 달아 주세요!`, 2600);
+    } else if (r.status === 'wait') {
+      my.waitUntil = Date.now() + (r.wait || WISH_GAP) * 1000;
+      hud.toast(`⏳ 방금 소원을 달았어요. ${r.wait || WISH_GAP}초 뒤에 또 달 수 있어요`, 2400);
+      waitTick();
     } else if (r.status === 'no_session' || r.status === 'guest') {
       hud.toast('🔒 로그인하면 소원을 달 수 있어요!', 2200);
     } else if (r.status === 'empty') {
@@ -429,6 +437,23 @@ async function onSubmit(e) {
     saving = false;
     if (isOpen) render();
   }
+}
+
+// 103: 30초 기다리는 동안 버튼 글자 줄여 가기 (쓰기 탭이 열려 있을 때만 다시 그림)
+let waitTimer = 0;
+function waitTick() {
+  if (waitTimer) return;
+  waitTimer = setInterval(() => {
+    const left = my.waitUntil - Date.now();
+    if (isOpen && tab === 'write' && !saving) {
+      const btn = modal?.querySelector('.xw-submit');
+      if (btn && my.today < my.max) {
+        btn.textContent = left > 0 ? `${Math.ceil(left / 1000)}초 뒤에 또 달 수 있어요` : '트리에 소원 달기';
+        btn.disabled = left > 0;
+      }
+    }
+    if (left <= 0) { clearInterval(waitTimer); waitTimer = 0; }
+  }, 500);
 }
 
 function onTreeClick() {

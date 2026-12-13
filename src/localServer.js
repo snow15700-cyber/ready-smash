@@ -326,6 +326,8 @@ const LOCAL_DB = 'smash-local-db';
 const BAD_TEXT = ['시발', '씨발', 'ㅅㅂ', 'ㅆㅂ', '병신', 'ㅂㅅ', '좆', '존나', '개새끼', '미친놈', '미친년', '지랄', '섹스', 'fuck', 'shit', 'bitch'];
 const isBadText = (t) => { const flat = String(t || '').toLowerCase().replace(/[\s_.,!?~\-0-9]/g, ''); return BAD_TEXT.some((w) => flat.includes(w)); };
 const xmasEnded = (db, now) => /^\d{4}-\d{2}-\d{2}$/.test(db.xmasEnd || '') && koreaDay(now) > db.xmasEnd;
+// 103 🎄 소원 하루 최대 개수 (supabase/103 wish_daily_max, 로컬은 db.wishDailyMax로 바꿔 시험, 기본 5)
+const wishDailyMax = (db) => Math.min(50, Math.max(1, Number(db.wishDailyMax) || 5));
 
 // 89 🔑 복구 코드 (supabase/89_recover_code.sql과 같은 규칙). 틀린 횟수·잠금은 로그인과 같은 칸(fail·lockCount·lockedUntil)
 const RECOVER_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -1170,7 +1172,7 @@ export function localServer(fn, a) {
     const likes = (db.xmasWishLikes ||= {});
     const reps = (db.xmasWishReports ||= {}); // 91 🚩 신고: 소원 id → 신고한 사람 id들
     const sorted = [...list].filter((w) => !w.hidden && !isBadText(w.text) && (w.anonymous || !isBadNick(w.nickname))) // 90: 욕설 소원 빼기
-      .sort((x, y) => (y.updated_at || 0) - (x.updated_at || 0)).slice(0, 200);
+      .sort((x, y) => (y.created_at || 0) - (x.created_at || 0)).slice(0, 300); // 103: 단 순서 = 단 때
     const fmt = (w) => {
       const lk = likes[w.id] || [];
       return {
@@ -1186,7 +1188,9 @@ export function localServer(fn, a) {
         updated_at: new Date(w.updated_at || now).toISOString(),
       };
     };
-    const mineRow = p ? list.find((w) => w.player_id === p.id) : null;
+    // 103: 한 사람 여러 개 — mine = 내 가장 최근 소원 + 하루 개수·기다릴 초·숨겨진 수
+    const myRows = p ? list.filter((w) => w.player_id === p.id).sort((x, y) => (y.created_at || 0) - (x.created_at || 0)) : [];
+    const mineRow = myRows[0] || null;
     const mine = mineRow ? {
       id: mineRow.id,
       ornament: mineRow.ornament,
@@ -1196,7 +1200,12 @@ export function localServer(fn, a) {
       hidden: !!mineRow.hidden, // 91
       updated_at: new Date(mineRow.updated_at || now).toISOString(),
     } : null;
-    out = { status: 'ok', wishes: sorted.map(fmt), mine, ended: xmasEnded(db, now) };
+    const kday = (t) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10), today = kday(now);
+    const last = mineRow ? mineRow.created_at || 0 : 0;
+    out = { status: 'ok', wishes: sorted.map(fmt), mine, ended: xmasEnded(db, now),
+      my_today: myRows.filter((w) => kday(w.created_at || 0) === today).length, my_max: wishDailyMax(db),
+      my_wait: last && now - last < 30e3 ? Math.ceil((last + 30e3 - now) / 1000) : 0,
+      my_hidden: myRows.filter((w) => w.hidden).length, my_count: myRows.length };
   } else if (fn === 'pingpong_xmas_wish_save') {
     const p = me();
     if (!p) out = { status: 'no_session' };
@@ -1211,12 +1220,16 @@ export function localServer(fn, a) {
         const anon = !!a.p_anonymous;
         const list = (db.xmasWishes ||= []);
         const likes = (db.xmasWishLikes ||= {});
-        let row = list.find((w) => w.player_id === p.id);
-        const isNew = !row;
-        if (!row) {
-          row = { id: 'wish-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36), player_id: p.id, rewarded: false, created_at: now };
-          list.push(row);
-        }
+        // 103: 늘 새 소원 (고치기 없음) · 한국 날짜 하루 wishDailyMax개 · 30초 간격 · 첫 선물은 처음 한 번
+        const kday = (t) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
+        const mine = list.filter((w) => w.player_id === p.id);
+        const nToday = mine.filter((w) => kday(w.created_at || 0) === kday(now)).length, max = wishDailyMax(db);
+        const last = Math.max(0, ...mine.map((w) => w.created_at || 0));
+        if (nToday >= max) { out = { status: 'limit', max, today: nToday }; return out; }
+        if (last && now - last < 30e3) { out = { status: 'wait', wait: Math.ceil((last + 30e3 - now) / 1000) }; return out; }
+        const isNew = true, first = !mine.some((w) => w.rewarded);
+        const row = { id: 'wish-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36), player_id: p.id, rewarded: false, created_at: now };
+        list.push(row);
         row.nickname = p.nick;
         row.anonymous = anon;
         row.ornament = orn;
@@ -1225,7 +1238,7 @@ export function localServer(fn, a) {
         // 100: 첫 소원 선물(기본 눈 오는 밤, db.xmasWishReward로 바꿔 시험) · 이미 가졌으면 대신 코인
         let reward = null, rOwned = false, rCoins = 0;
         const rcfg = db.xmasWishReward !== undefined ? db.xmasWishReward : XMAS_GIFTS.wish;
-        if (!row.rewarded && rcfg && ITEM[rcfg]) {
+        if (first && rcfg && ITEM[rcfg]) {
           p.owned ||= [];
           rOwned = p.owned.includes(rcfg);
           if (rOwned) { rCoins = xmasDupCoins(rcfg); p.coins = (p.coins || 0) + rCoins; } else p.owned.push(rcfg);
@@ -1239,6 +1252,8 @@ export function localServer(fn, a) {
           reward,
           reward_owned: rOwned,
           reward_coins: rCoins,
+          today: nToday + 1,
+          max,
           player: pj(p),
           wish: {
             id: row.id,
