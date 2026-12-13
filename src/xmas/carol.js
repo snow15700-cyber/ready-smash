@@ -1,16 +1,16 @@
 // 🎵 광장 캐럴(mp3 4곡, 시계로 모두 같은 곳) + 🕰️ 시계탑 정각 캐럴 종소리 (docs/dev/xmas.md 3단계 ②)
 // - 캐럴 = public/carol/carol1~4.mp3 (64kbps 모노, 합쳐서 3.2MB · 한 번 받으면 브라우저에 저장)
 //   '지금 시각 ÷ 4곡 전체 길이'의 나머지로 몇 번째 곡 몇 초인지 정함 → 모두 같은 곡 같은 곳(기기 시계 차이만큼만 어긋남)
-// - 소리 크기: 트리 옆 40% → 광장 가장자리 25% (기존 소리 버튼 volume.js · M키 곱함) · Web Audio 음량이라 아이폰도 됨
-// - 끔: 낚시 선착장(절벽 아래)·대어잡이 부두·09시 출근 중·탁구 경기(배경 '눈 오는 밤'일 때만 켬)
+// - 소리 크기: 트리 옆 25% → 광장 가장자리·선착장·산책로 12% (기존 소리 버튼 volume.js · M키 곱함) · Web Audio 음량이라 아이폰도 됨
+// - 끔(바로): 🎣 낚시하기 중(body.fishing-on)·🐋 대어잡이 배에 탐(bf-aboard)·09시/대어잡이 덮개(cover-on — 이때 광장 프레임이 안 돌아서 body 클래스를 지켜봄)
+//   · 탁구 경기(배경 '눈 오는 밤'일 때만 켬)
 // - 정각 종소리는 Web Audio 합성 그대로 (시계탑 clockBakery.js)
 import { SEASON_XMAS } from './flag.js';
-import { CLIFF, FOUNTAIN, onBfDock } from '../campusLayout.js';
+import { FOUNTAIN } from '../campusLayout.js';
 import { watchIcons } from '../emojiIcons.js';
 import { registerAddon } from '../ui/plazaAddons.js';
 import { onVolume, volume } from '../volume.js';
 import { game, world } from '../ui/state.js';
-import { commuteDebug } from '../games/commute/plazaCommute.js';
 
 const KEY = 'pp-xmas-carol';
 // 🎶 곡 목록 (길이 d = 초, ffprobe로 잰 값 — 곡을 바꾸면 길이도 같이 고치기. 모든 사람이 같은 목록이어야 맞음)
@@ -22,9 +22,11 @@ const TRACKS = [
 ];
 const TOTAL = TRACKS.reduce((a, t) => a + t.d, 0);
 const TREE_X = FOUNTAIN[0], TREE_Z = FOUNTAIN[1];
-const NEAR = 6, EDGE = 34; // m: NEAR 안 = 40%, EDGE 밖 = 25%, 그 사이는 조금씩
-const VOL_NEAR = 0.4, VOL_EDGE = 0.25;
-const VOL_MATCH = 0.25; // 탁구 경기 '눈 오는 밤' 배경 (가장자리와 같게)
+const NEAR = 6, EDGE = 34; // m: NEAR 안 = 25%, EDGE 밖(선착장·산책로 포함) = 12%, 그 사이는 조금씩
+const VOL_NEAR = 0.25, VOL_EDGE = 0.12;
+const VOL_MATCH = 0.12; // 탁구 경기 '눈 오는 밤' 배경 (가장자리와 같게)
+const BLOCK = ['fishing-on', 'bf-aboard', 'cover-on']; // body에 이 중 하나라도 있으면 바로 끔
+const blocked = () => BLOCK.some((c) => document.body.classList.contains(c));
 const PAUSE_AFTER = 20; // 초: 이만큼 계속 꺼져 있으면 멈춤 → 다시 켤 때 시계로 다시 맞춤
 const DRIFT = 1.5; // 초: 시계와 이만큼 어긋나면 다시 맞춤
 
@@ -174,12 +176,13 @@ export function playCarolChime(vol = 1) {
 // 매 프레임: 원하는 크기(want) → 음량 (부드럽게) · 오래 꺼지면 멈춤 · 가끔 시계와 맞는지 확인
 function apply() {
   const now = performance.now() / 1000;
-  const target = enabled ? want * volume() : 0;
+  const block = blocked();
+  const target = enabled && !block ? want * volume() : 0;
   if (target <= 0) { if (!offSince) offSince = now; } else offSince = 0;
   const on = target > 0;
   if (on !== audible) { audible = on; paintUI(); }
   if (!el || !ctx || ctx.state !== 'running') return;
-  if (!paused && (!enabled || (offSince && now - offSince > PAUSE_AFTER))) {
+  if (!paused && (!enabled || block || (offSince && now - offSince > PAUSE_AFTER))) {
     el.pause();
     paused = true;
   }
@@ -209,7 +212,7 @@ export const isCarolOn = () => enabled;
 export function setCarolOn(on) {
   enabled = !!on;
   try { localStorage.setItem(KEY, enabled ? '1' : '0'); } catch { /* 무시 */ }
-  if (enabled && want > 0) syncPlay(); // 버튼 누름 = 사용자 동작이라 바로 재생 가능
+  if (enabled && want > 0 && !blocked()) syncPlay(); // 버튼 누름 = 사용자 동작이라 바로 재생 가능
   apply();
   paintUI();
 }
@@ -238,9 +241,8 @@ function mountButton() {
   paintUI();
 }
 
-// 광장에서 내 자리 → 크기 (트리 옆 40% → 가장자리 25%, 선착장·부두 = 0)
+// 광장에서 내 자리 → 크기 (트리 옆 25% → 가장자리 12%, 그 밖 선착장·항구·산책로도 12%)
 export function plazaLevel(x, z) {
-  if (z > CLIFF.face || onBfDock(x, z)) return 0; // 낚시 선착장(절벽 아래)·대어잡이 부두
   const d = Math.hypot(x - TREE_X, z - TREE_Z);
   const k = Math.min(1, Math.max(0, (d - NEAR) / (EDGE - NEAR)));
   return VOL_NEAR + (VOL_EDGE - VOL_NEAR) * k;
@@ -248,7 +250,7 @@ export function plazaLevel(x, z) {
 
 function frame(_now, p) {
   if (!pillBtn) mountButton();
-  want = commuteDebug.playing ? 0 : plazaLevel(p[0], p[1]);
+  want = plazaLevel(p[0], p[1]);
   apply();
 }
 
@@ -262,10 +264,12 @@ if (SEASON_XMAS) {
   // 브라우저 규칙: 소리는 사용자가 한 번 누른 뒤부터 → 누를 때 (멈춰 있으면) 시작
   const unlock = () => {
     ensureCtx();
-    if (enabled && want > 0 && (paused || el?.paused)) syncPlay();
+    if (enabled && want > 0 && !blocked() && (paused || el?.paused)) syncPlay();
   };
   addEventListener('pointerdown', unlock);
   addEventListener('keydown', unlock);
+  // 09시·대어잡이 덮개 동안은 광장 프레임(frame/hidden)이 안 불려서 → body 클래스가 바뀌면 바로 확인
+  new MutationObserver(() => apply()).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
   registerAddon({
     id: 'xmas_carol',
@@ -281,6 +285,7 @@ export const xmasCarolDebug = SEASON_XMAS ? {
   get track() { return curTrack; },
   get time() { return el?.currentTime; },
   get paused() { return paused; },
+  get blocked() { return blocked(); },
   clockPos,
   level: plazaLevel,
   toggle: toggleCarol,
