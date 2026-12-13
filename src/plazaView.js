@@ -325,6 +325,7 @@ export function createPlazaView(world, handlers) {
   let last = 0, markerT = -9, fov0 = 0;
   // 📸 사진 후면(1인칭) 망원 줌 (docs/dev/xmas.md 7-3a): zoomHook이 있으면 휠·두 손가락이 시점 바꾸기 대신 그걸 부름(배율 곱하기), zoomK = 화각 배율
   let zoomHook = null, zoomK = 1;
+  let grab = null; // ❄️ 누르고 있기 { down(e) → true면 맡음, up(e), cancel() } (setGrab)
 
   function make(me) {
     const c = makeCharacter('#e0333c');
@@ -542,6 +543,12 @@ export function createPlazaView(world, handlers) {
   canvas.addEventListener('contextmenu', (e) => { if (active()) e.preventDefault(); });
   canvas.addEventListener('pointerdown', (e) => {
     if (!active()) return;
+    // ❄️ 누르고 있기를 맡는 곳 (눈싸움 모으기, xmas/snowball.js): 왼쪽 버튼(한 손가락) 하나일 때 grab.down이 true면 그쪽이 떼기까지 맡음 — 걷기·돌리기 안 함
+    if (grab && e.button === 0 && !ptrs.size && grab.down(e)) {
+      ptrs.set(e.pointerId, { grab: true });
+      try { canvas.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
+      return;
+    }
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now(), btn: e.button, moved: false, touch: e.pointerType !== 'mouse' });
     try { canvas.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
     if (ptrs.size === 2) {
@@ -553,6 +560,7 @@ export function createPlazaView(world, handlers) {
   canvas.addEventListener('pointermove', (e) => {
     if (!active()) return;
     const p = ptrs.get(e.pointerId);
+    if (p?.grab) return;
     if (!p) { const h = pick(e.clientX, e.clientY); canvas.style.cursor = h && !h.ground ? 'pointer' : ''; return; }
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
     p.x = e.clientX; p.y = e.clientY;
@@ -581,6 +589,7 @@ export function createPlazaView(world, handlers) {
     const p = ptrs.get(e.pointerId);
     if (!p) return;
     ptrs.delete(e.pointerId);
+    if (p.grab) { grab?.up(e); return; }
     if (!active() || p.moved || p.btn !== 0 || performance.now() - p.t0 > 900) return;
     const h = pick(e.clientX, e.clientY);
     if (h?.extra) h.extra.click();
@@ -593,7 +602,7 @@ export function createPlazaView(world, handlers) {
     else if (h?.ground) handlers.onGround?.(h.ground);
   };
   canvas.addEventListener('pointerup', up);
-  canvas.addEventListener('pointercancel', (e) => ptrs.delete(e.pointerId));
+  canvas.addEventListener('pointercancel', (e) => { if (ptrs.get(e.pointerId)?.grab) grab?.cancel?.(); ptrs.delete(e.pointerId); });
   canvas.addEventListener('wheel', (e) => {
     if (!active()) return;
     e.preventDefault();
@@ -713,7 +722,8 @@ export function createPlazaView(world, handlers) {
     // 탁구대 자리 칸·표지판·김제빵·걷기 표시 (광장 것: 거품 안에서는 숨김)
     setPlazaBits(on) { for (const T of tables) { T.sign.sp.visible = on && T.sign.sp.visible; for (const m of T.marks || []) m.g.visible = on; if (T.rune) T.rune.visible = on && T.rune.visible; } kim.c.group.visible = on; plazaBits = on; },
     // 걷기·돌리기·휠 받기 (창이 떠 있는 동안은 끔)
-    setInput(on) { inputOn = on; if (!on) { ptrs.clear(); canvas.style.cursor = ''; } },
+    setInput(on) { inputOn = on; if (!on) { if ([...ptrs.values()].some((p) => p.grab)) grab?.cancel?.(); ptrs.clear(); canvas.style.cursor = ''; } },
+    setGrab(h) { grab = h; },
     canInput: () => active(), // ⌨️ WASD 걷기도 클릭 걷기와 같은 때만 (ui/plazaKeys.js)
     yawOf: (id) => figs.get(id)?.yaw ?? null, // 캐릭터가 보는 방향 (W = 이쪽)
     // 카메라 날아가기: f = { pos: [x, y, z], look: [x, y, z] } (광장 좌표) | null(3인칭으로 돌아오기)
