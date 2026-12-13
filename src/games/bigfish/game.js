@@ -728,6 +728,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     if (!R.caught) {
       lineSnap();
       const r = { outcome: 'lost', lostAt: R.a, lost: [...run.caught] };
+      G.onLost?.(R.a); // 💰 줄 끊김 → 서버에 알림(출항 참여 코인, 온라인만, page.js — supabase/105)
       const after = () => (G.plaza ? cine('home', () => finish(r)) : finish(r)); // 🐋 광장 배(8-7 ②): 줄이 끊겨도 빈 배로 광장 선착장에 돌아옴
       return TUNE.cine ? cine('fail', after) : after(); // 💥 1단계 실패(줄 끊김) 컷 (2.6초, 건너뛰기 가능)
     }

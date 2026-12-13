@@ -6,6 +6,7 @@ import { isBadNick } from './nickRules.js';
 import { koreaDay } from './missions.js';
 import { nowMs } from './breaks.js';
 import { period, periodKey, setNewsWx, setSold } from './games/fishing/market.js';
+import { setSaleOff } from './items.js';
 
 let localSrvLoad = null;
 const getLocalServer = () => (localSrvLoad ||= import('./localServer.js').then((m) => m.localServer).catch((e) => { localSrvLoad = null; throw e; }));
@@ -67,6 +68,14 @@ export async function autoLogin() {
   if (r.status === 'ok') { setUser(r.player); return 'ok'; }
   if (r.status === 'no_session') { store.set(TOKEN_KEY, null); sessionLost = true; return 'none'; } // E-09: 열쇠가 있었는데 서버가 모른다 = 로그인이 풀림
   return 'error';
+}
+// 내 숫자(코인·전적)만 다시 불러오기 — 상점·업적 목록은 그대로 (🐋 대어잡이 덮개에서 돌아올 때, supabase/105)
+export async function refreshMe() {
+  if (!account.loggedIn) return false;
+  const r = await call('pingpong_me', { p_token: token() });
+  if (r.status !== 'ok') return false;
+  account.player = { ...account.player, ...r.player };
+  return true;
 }
 // E-09: 자동 로그인 때 '로그인이 풀림'이었는지 한 번만 알려 준다 (로그인 화면이 안내 문구를 띄우고 지움)
 let sessionLost = false;
@@ -143,6 +152,25 @@ export async function changePin(newPin, oldPin) {
   return r;
 }
 
+/* ───────── 🔑 복구 코드 (서버 89·95, HANDOVER N-04·L-19, docs/dev/accounts.md 1-1) ───────── */
+// 화면에 보일 모양: 'K7QF2M9X'·'k7qf-2m9x' → 'K7QF-2M9X'
+export const fmtRecCode = (c) => { const v = String(c || '').toUpperCase().replace(/[^0-9A-Z]/g, ''); return v.length > 4 ? `${v.slice(0, 4)}-${v.slice(4, 8)}` : v; };
+// 만들어 둔 적 있나? { status: ok(has, made_at) | no_session | error }
+export const recoverInfo = () => call('pingpong_recover_info', { p_token: token() });
+// 만들기·새로 만들기 (현재 PIN 필요, 예전 코드는 못 씀). { status: ok(code) | wrong_pin(left) | locked(wait) | no_session | error }
+export async function recoverCode(pin) {
+  const r = await call('pingpong_recover_code', { p_token: token(), p_pin: pin });
+  if (r.status === 'no_session') clearLogin();
+  return r;
+}
+// PIN을 잊었어요: 맞으면 새 PIN + 다른 기기 모두 로그아웃 + 로그인 + 새 코드.
+// { status: ok(token, player, code) | no_user | no_code | wrong_code(left) | locked(wait) | bad_pin | banned(until, forever) | error }
+export async function recover(nick, code, newPin) {
+  const r = await call('pingpong_recover', { p_nick: cleanNick(nick), p_code: code, p_new_pin: newPin });
+  if (r.status === 'ok') setUser(r.player, r.token);
+  return r;
+}
+
 /* ───────── 전적 ───────── */
 const token = () => store.get(TOKEN_KEY) || '';
 
@@ -170,13 +198,15 @@ export async function matchKim(matchId) {
 // 결과 { status, player, h2h, coins: { total, items: [{ label, coins }] } }
 // 32: 상대 쪽에 로그인한 사람이 있으면 서버가 상대 결과를 기다리며 'wait'를 준다 → 1.5초마다 다시 (서버가 20초 뒤엔 내 말대로 정산)
 // onWait(r): 기다리는 동안 한 번씩 (화면에 '상대 결과 확인 중…')
-export async function matchFinish(matchId, won, bonus, onWait = null) {
+// quit = { pts } : 107 경기 중 누가 나가서 끝난 판 (pts = 그때까지 둘이 합친 점수, 5점 미만이면 서버가 'short')
+export async function matchFinish(matchId, won, bonus, onWait = null, quit = null) {
   if (!account.loggedIn) return { status: 'guest' };
   let r;
   for (let i = 0; i < 30; i++) {
     r = await call('pingpong_match_result', { // 32: 새 함수 (옛 pingpong_match_finish는 main 배포본용, 33로 닫음)
       p_token: token(), p_match: matchId, p_won: won,
       p_perfect3: bonus.perfect3 | 0, p_rally10: bonus.rally10 | 0,
+      ...(quit ? { p_quit: true, p_pts: quit.pts | 0 } : {}), // 107: 나가서 끝난 판만 (보통 판은 옛 5칸 그대로)
     });
     if (r.status !== 'wait') break;
     onWait?.(r);
@@ -239,13 +269,13 @@ export async function missionCheer() {
 }
 
 // 혼자 하기 코인 (supabase/05_ai_coins.sql): 시작할 때 aiStart, 랠리가 끝날 때마다 aiRally(내가 친 횟수)
-// 3번 칠 때마다 1코인(26). 결과 이번에 받은 코인 수
-export const AI_HITS_PER_COIN = 3; // 26: 4 → 3 (77: 76의 6번에 5코인은 되돌리고, 이번 주는 🎉 +150%)
+// 2번 칠 때마다 1코인(107). 결과 이번에 받은 코인 수
+export const AI_HITS_PER_COIN = 2; // 107: 2번 칠 때마다 1코인 (26: 3번)
 export async function aiStart() {
   if (account.loggedIn) await call('pingpong_ai_start', { p_token: token() });
 }
 // 32: 혼자 하기 코인은 하루 AI_DAY_MAX까지 (서버가 셈). 상한에 닿으면 account.aiCapped = true
-export const AI_DAY_MAX = 250, AI_DAY_MAX_BOOST = 625; // 77: 🎉 이번 주 +150% 동안 625 (breaks.js boostAt)
+export const AI_DAY_MAX = 1000, AI_DAY_MAX_BOOST = 2500; // 107: 하루 1000 · 🎉 이벤트 동안 2500 (breaks.js boostAt)
 account.aiCapped = false;
 export async function aiRally(hits) {
   if (!account.loggedIn || hits < 1) return 0;
@@ -256,6 +286,13 @@ export async function aiRally(hits) {
   return r.coins || 0;
 }
 
+/* ───────── 📢 공지 + 🚨 상점 닫힘 (supabase/96_notice_shop_switch.sql) ───────── */
+// 누구나(손님도). { status: 'ok', notice: { text, level: 'info'|'warn', until } | null, shop_closed }
+export async function getNotice() {
+  return call('pingpong_notice', {});
+}
+account.shopClosed = false;
+
 /* ───────── 상점·옷장 (supabase/06_shop.sql) ───────── */
 // account.shop = { owned: Set(아이템 id), pity: { char, arena }, free: 남은 무료 뽑기 횟수(25) }  (상점을 열 때 불러온다)
 account.shop = null;
@@ -263,6 +300,7 @@ function takeShop(r) {
   if (r.status !== 'ok') return r;
   account.player = { ...EMPTY_STATS, ...r.player };
   account.shop = { owned: new Set(r.owned || []), pity: r.pity || { char: 0, arena: 0 }, free: r.free ?? 0 };
+  setSaleOff(r.off); // 🏷️ 관리자 판매 중지 목록 (98)
   return r;
 }
 // 상점 정보 불러오기
@@ -346,6 +384,11 @@ export async function aiAch(s) {
   if (!account.loggedIn) return { status: 'guest', new: [] };
   return takeAch(await call('pingpong_ai_ach', { p_token: token(), p_s: s }));
 }
+// ❄️ 눈싸움 업적 (supabase/104, snowball.md 2-2): 몇 초 모은 수 { hit, got, down, c3 }. 서버가 1.5초에 1번·하루 100번으로 자르고 지급
+export async function xmasSnowAch(s) {
+  if (!account.loggedIn) return { status: 'guest', new: [] };
+  return takeAch(await call('pingpong_xmas_snow', { p_token: token(), p_hit: s.hit | 0, p_got: s.got | 0, p_down: s.down | 0, p_combo3: !!s.c3 }));
+}
 // 🐋 대어잡이 (supabase/73): 배 타기 — 출항할 때 탄 사람마다. 손님은 손님 표(guestKey)로 (사람 수에만 들어감)
 export async function bfJoin(voyage, guestKey) {
   return call('pingpong_bf_join', { p_token: account.loggedIn ? token() : null, p_voyage: voyage, p_guest: account.loggedIn ? null : guestKey });
@@ -355,10 +398,16 @@ export async function bfClear(voyage, act, cm) {
   if (!account.loggedIn) return { status: 'guest', new: [] };
   return takeAch(await call('pingpong_bf_clear', { p_token: token(), p_voyage: voyage, p_act: act, p_cm: cm }));
 }
-// 🏠 들고 돌아왔어요(act = 마지막으로 잡은 막 1~3) → 📏 크기 명예의 전당에 올라감 (supabase/74). 손님은 기록 없음
+// 🏠 들고 돌아왔어요(act = 마지막으로 잡은 막 1~3) → 📏 크기 명예의 전당 (74) + 💰 귀항 코인 (105). 손님은 기록 없음
+//  결과 { status, player, pay: { kind, act, base, bonus, coins, cut, day_coins, day_cap } }
 export async function bfHome(voyage, act) {
   if (!account.loggedIn) return { status: 'guest' };
-  return call('pingpong_bf_home', { p_token: token(), p_voyage: voyage, p_act: act });
+  return takeAch(await call('pingpong_bf_home', { p_token: token(), p_voyage: voyage, p_act: act }));
+}
+// 💥 줄이 끊겼어요(act = 끊긴 막 1~3) → 출항 참여 코인 (105). 결과는 bfHome과 같은 모양
+export async function bfLost(voyage, act) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeAch(await call('pingpong_bf_lost', { p_token: token(), p_voyage: voyage, p_act: act }));
 }
 // 📏 크기 명예의 전당 (손님도 봄): { rows: [{ rank, cm, act, names, guests, at, me }], me: { rank, cm, act } | null } 또는 null(실패)
 export async function bfFame() {
@@ -616,7 +665,7 @@ export async function xmasWishesList() {
   const r = await call('pingpong_xmas_wishes_list', { p_token: account.loggedIn ? token() : null });
   return r && r.status === 'ok' ? r : null;
 }
-// 내 소원 달기/수정 (로그인 필요) → { status: ok | empty | too_long | no_session | error, is_new, reward, wish }
+// 내 소원 달기/수정 (로그인 필요) → { status: ok | empty | too_long | bad_text | ended | no_session | error, is_new, reward, wish }
 export async function xmasWishSave(text, ornament = 'ball', anonymous = false) {
   if (!account.loggedIn) return { status: 'guest' };
   const r = await call('pingpong_xmas_wish_save', {
@@ -626,6 +675,7 @@ export async function xmasWishSave(text, ornament = 'ball', anonymous = false) {
     p_anonymous: !!anonymous,
   });
   if (r.status === 'ok' && r.reward) account.shop?.owned?.add(r.reward); // owned = Set
+  if (r.status === 'ok' && r.player) account.player = { ...EMPTY_STATS, ...r.player }; // 100: 이미 가진 선물 대신 코인
   return r;
 }
 /* ───────── 🎁 연말 트리 아래 매일 선물 상자 (supabase/84_xmas_advent.sql, docs/dev/xmas.md 6단계) ───────── */
@@ -634,7 +684,7 @@ export async function xmasGiftStatus() {
   const r = await call('pingpong_xmas_gift_status', { p_token: account.loggedIn ? token() : null });
   return r && r.status === 'ok' ? r : null;
 }
-// 열기 → { status: ok | already | done | closed | no_session | guest | error, n, coins, special, already_owned }
+// 열기 → { status: ok | already | done | closed | no_session | guest | error, n, coins, special, already_owned, bonus(100: 이미 가졌을 때 대신 준 코인) }
 export async function xmasGiftOpen() {
   if (!account.loggedIn) return { status: 'guest' };
   const r = await call('pingpong_xmas_gift_open', { p_token: token() });
@@ -652,7 +702,13 @@ export async function reportPlayer(nick, kind, text) {
 }
 // 로컬 가짜 서버에서만: 하루 넘기기 (시험용)
 export const xmasGiftSkipDay = () => (ONLINE ? null : call('local_xmas_skip_day', {}));
-// 소원 공감(❤️) 토글 (로그인 필요) → { status: ok | not_found | no_session | error, wish_id, liked, likes }
+// 🚩 소원 신고 (91, 로그인 필요, 1인 1번, 서로 다른 3명이면 저절로 숨김)
+// → { status: ok | already | own | not_found | no_session | guest | error, hidden }
+export async function xmasWishReport(wishId) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return call('pingpong_xmas_wish_report', { p_token: token(), p_wish_id: wishId });
+}
+// 소원 공감(❤️) 토글 (로그인 필요) → { status: ok | not_found | ended | no_session | error, wish_id, liked, likes }
 export async function xmasWishLike(wishId) {
   if (!account.loggedIn) return { status: 'guest' };
   return call('pingpong_xmas_wish_like', { p_token: token(), p_wish_id: wishId });
