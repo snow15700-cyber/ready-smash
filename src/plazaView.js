@@ -45,7 +45,7 @@ export function cleanWalk(w, nowMs) {
     from: [clampN(n[0], P.minX, P.maxX), clampN(n[1], P.minZ, P.maxZ)],
     to: [clampN(n[2], P.minX, P.maxX), clampN(n[3], P.minZ, P.maxZ)],
     t: Math.min(n[4], nowMs), // 시계가 앞선 PC가 보낸 것도 '지금 출발'로
-    ...(w.bk === 1 ? { bk: 1 } : {}), // ⌨️ S 뒷걸음 (ui/plazaKeys.js)
+    ...(w.bk === 1 ? { bk: 1 } : {}), // ⌨️ S 뒷걸음 — 12/12 예전 WASD 버전이 보냄 (12/13부터 화면 기준이라 안 보냄)
     ...(typeof w.v === 'number' && Number.isFinite(w.v) && w.v < 1 ? { v: Math.max(0.3, w.v) } : {}), // 느리게 걷기 (0.3~1로 자름)
   };
 }
