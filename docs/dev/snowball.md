@@ -33,7 +33,7 @@
 - **만드는 방법(제안)**:
   - 새 SQL `pingpong_xmas_snow_hit(token, kind)` — kind = 'hit'(내가 맞힘, 던진 사람 화면 판정) / 'got'(내가 맞음, 맞은 사람 화면 판정). 서버가 **같은 사람 1.5초에 1번까지**(쿨타임과 같음) + **하루 상한**(예: 각 100번)으로 세고, 선수 `ach_n`에 누적 → `pingpong__ach_check`로 지급(기존 업적 길 그대로, `accounts.md` 6장).
   - 매번 부르지 말고 화면에서 모았다가 **몇 초에 한 번 묶어서** 보내도 됨(서버 부담↓) — 그때는 서버가 '지난번부터 지난 시간 ÷ 1.5초'로 상한.
-  - 목록 두 곳: `src/achievements.js ACHS` + SQL insert(`pingpong_ach`). `src/localServer.js`도 같은 규칙. 새 SQL 번호는 **103번부터**(102까지 실행 완료), `sql-to-run.md`에 적고 `node scripts/check.cjs --no-browser` 통과 뒤 사용자에게.
+  - 목록 두 곳: `src/achievements.js ACHS` + SQL insert(`pingpong_ach`). `src/localServer.js`도 같은 규칙. 새 SQL 번호는 **104번부터**(103 = 소원 여러 개, 12/13), `sql-to-run.md`에 적고 `node scripts/check.cjs --no-browser` 통과 뒤 사용자에게.
   - 손님(로그인 안 함)은 업적 없음(지금 규칙 그대로).
 - ❓ 업적 등급(★ 몇 개 = 코인) · 칭호 글자 확정 · 더 넣을지(예: 꽉 모아 쓰러뜨리기 N번, 3연속) · 하루 상한 숫자.
 
