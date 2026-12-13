@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex, nofollow"> <!-- 시안 페이지: 검색에 안 나오게 (HANDOVER L-16) -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>마지막 퇴근길 — 컷신 유화 필터 시안</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05080f; overflow: hidden; font-family: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  canvas { display: block; position: fixed; inset: 0; width: 100%; height: 100%; }
+  .bar { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 5; display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; max-width: 96vw;
+         padding: 6px 10px; border-radius: 16px; background: rgba(10,16,32,0.6); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.14); }
+  .bar.top { top: 10px; bottom: auto; }
+  .bar button { border: 0; border-radius: 12px; padding: 8px 12px; font: 700 14px inherit; font-family: inherit; color: #fff; background: rgba(255,255,255,0.12); cursor: pointer; }
+  .bar button.sel { background: #ffb45a; color: #1a1206; box-shadow: 0 0 12px #ffb45a; }
+  .bar b { color: #fff; font-size: 14px; align-self: center; padding: 0 4px; }
+  .lbl { position: fixed; z-index: 4; color: #fff; font: 800 15px inherit; font-family: inherit; padding: 5px 10px; border-radius: 10px; background: rgba(5,8,15,0.6); pointer-events: none; }
+  #bars { display: contents; }
+  body.clean .bar { display: none; }
+  @media (max-width: 900px) { .bar button { padding: 6px 9px; font-size: 12px; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="labels"></div>
+<div id="bars">
+<div class="bar top"><b>🎬 엔딩 ① 첫 컷</b><b>|</b><b>필터</b>
+  <button data-f="grid">▦ 4개 한 번에</button><button data-f="0">0 원본</button><button data-f="1">A 쿠와하라</button><button data-f="2">B 붓결 유화</button><button data-f="3">C 두꺼운 유화</button>
+</div>
+<div class="bar">
+  <b>움직임</b><button data-m="live">🎥 3D 카메라 천천히</button><button data-m="bake">🖼️ 그림 한 장 + 줌</button>
+  <b>|</b><button id="again">↺ 처음부터</button><button id="pause">⏸ 멈춤</button>
+</div>
+</div>
+<script src="js/lib/three.min.js"></script>
+<script>
+/* 차 모델이 쓰는 빛 번짐 도우미 (js/11-effects.js 맨 위와 같음 — lastride.html과 같은 사본) */
+const GLOW_TEX = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.65)');
+    gr.addColorStop(0.6, 'rgba(255,255,255,0.15)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+})();
+const GLOW_MATS = [], glowMatCache = {};
+function glowMat(color, opts = {}) {
+    const key = color + '_' + (opts.fog === false ? 'nf' : 'f') + '_' + (opts.opacity || 1);
+    if (glowMatCache[key]) return glowMatCache[key];
+    const m = new THREE.SpriteMaterial({ map: GLOW_TEX, color, transparent: true, opacity: opts.opacity || 1, blending: THREE.AdditiveBlending, depthWrite: false, fog: opts.fog !== false });
+    GLOW_MATS.push(m); glowMatCache[key] = m; return m;
+}
+function glowSprite(color, size, opts) { const s = new THREE.Sprite(glowMat(color, opts)); s.scale.set(size, size, 1); s.userData.isGlow = true; return s; }
+</script>
+<script src="js/07-car-models.js"></script>
+<script src="js/27-lastride-scenes.js"></script>
+<script src="js/32-lastride-paint.js"></script>
+<script>
+/* 5단계 🎬 컷신 — 유화 필터 시안 (docs/dev/commute/lastride.md 4-7장)
+   엔딩 ① 꺼진 불빛 컷 1: 눈 속에 멈춘 빨간 차 · 헤드라이트 · 그의 집 창 불빛이 깜빡이다 꺼짐 (약 9초, 되풀이)
+   주소 ?f=grid|0|1|2|3 (4개 한 번에 · 원본 · A 쿠와하라 · B 붓결 유화 · C 두꺼운 유화)  &m=live|bake  &t=초(그 시간에서 멈춤, 스크린샷용)  &clean=1(버튼 숨김)
+   눈송이는 필터 밖(그림 위에 코드로 얹음) — 쿠와하라가 작은 점을 지워 버려서 */
+const q = new URLSearchParams(location.search);
+let F = q.get('f') || 'grid', MODE = q.get('m') || 'live';
+const HOLD = q.get('t') != null ? +q.get('t') : null;
+if (q.get('clean')) document.body.classList.add('clean');
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+const DPR = Math.min(devicePixelRatio, 2);   // 픽셀 비율은 직접(뷰포트 = 기기 픽셀)
+renderer.autoClear = false;
+
+// ---- 장면: 그의 집(27번 장면 그대로) + 멈춘 빨간 차 ----
+const scene = new THREE.Scene();
+const world = buildLastride(scene, 'house', { trainLane: false, blizzard: false });
+world.time = 30;   // 집이 길 끝(z -62)에 도착해 있는 때
+world.root.traverse(o => { if (o.isPoints || o.isLineSegments) o.visible = false; });   // 장면 눈은 끄고 위에 얹음
+const lights = []; world.root.traverse(o => { if (o.isLight) lights.push(o); });   // 컷신은 주행보다 어둡게(헤드라이트·창 불빛이 돋보이게) — 매 프레임 27번이 빛을 맞추므로 그린 뒤 낮춤
+const CUT_DIM = 0.55;
+const car = createCarMesh('pony', 0xa3232b); car.mesh.position.set(-3.5, 0, -30); car.mesh.rotation.y = -0.08; scene.add(car.mesh);
+world.carLight(car.mesh);
+const camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.1, 600);
+
+// ---- 위에 얹는 눈 (필터 밖) ----
+const snowScene = new THREE.Scene();
+const SN = 900, sPos = new Float32Array(SN * 3), sVel = new Float32Array(SN);
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+for (let i = 0; i < SN; i++) { sPos[i * 3] = (rnd() - 0.5) * 60; sPos[i * 3 + 1] = rnd() * 22; sPos[i * 3 + 2] = -60 + rnd() * 66; sVel[i] = 0.5 + rnd(); }
+const sGeo = new THREE.BufferGeometry(); sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+const snow = new THREE.Points(sGeo, new THREE.PointsMaterial({ map: LASTRIDE_KIT.TEX.soft, color: 0xe8f0ff, size: 0.34, transparent: true, opacity: 0.85, depthWrite: false }));
+snow.frustumCulled = false; snowScene.add(snow);
+function tickSnow(dt, t) {
+    for (let i = 0; i < SN; i++) {
+        const j = i * 3;
+        sPos[j] += (0.9 + Math.sin(t * 0.7 + i) * 0.4) * sVel[i] * dt; sPos[j + 1] -= 1.6 * sVel[i] * dt;
+        if (sPos[j + 1] < 0) { sPos[j + 1] = 22; sPos[j] = (rnd() - 0.5) * 60; }
+        if (sPos[j] > 30) sPos[j] -= 60;
+    }
+    sGeo.attributes.position.needsUpdate = true;
+}
+
+// ---- 컷 진행: 시간(초) → 창 불빛 · 카메라 ----
+const CUT_LEN = 9;
+function lightAt(t) {   // 0~3초 겨우 켜짐 · 3~6초 깜빡이다 · 6초 꺼짐
+    if (t < 3) return 0.9 + 0.1 * Math.sin(t * 5);
+    if (t < 6.2) { const k = (t - 3) / 3.2, f = Math.sin(t * 23) * Math.sin(t * 7.3); return Math.max(0, (1 - k) * (f > 0.1 ? 1 : 0.25)); }
+    return 0;
+}
+// 3D 카메라: 차 뒤 왼쪽 낮은 곳에서 아주 천천히 앞으로 (밀어 들어감)
+const CAM0 = new THREE.Vector3(3, 3.2, -9), CAM1 = new THREE.Vector3(2.4, 3.0, -14), LOOK = new THREE.Vector3(-0.5, 3.2, -70);
+function placeCam(t, live) {
+    const k = live ? Math.min(1, t / CUT_LEN) : 0, e = k * k * (3 - 2 * k);
+    camera.position.lerpVectors(CAM0, CAM1, e); camera.lookAt(LOOK);
+}
+
+// ---- 그리기 ----
+const paint = makeLastridePaint(renderer);
+const NAMES = ['0 원본', 'A 쿠와하라', 'B 붓결 유화', 'C 두꺼운 유화'];
+const labels = document.getElementById('labels');
+function setLabels(rects) {
+    labels.innerHTML = rects.map(([f, x, y]) => `<div class="lbl" style="left:${x + 10}px;top:${y + 10}px">${NAMES[f]}</div>`).join('');
+}
+let baked = {}, bakedLight = -1;
+function dropBaked() { Object.values(baked).forEach(rt => rt.dispose()); baked = {}; }
+function drawView(f, x, y, w, h, t) {
+    camera.aspect = w / h; camera.updateProjectionMatrix();
+    if (MODE === 'bake') {
+        // 그림 한 장: 불빛이 바뀔 때만 다시 그리고, 그린 그림을 천천히 줌(켄 번스)
+        const key = f + '_' + w + 'x' + h, L = lightAt(t);
+        if (Math.abs(bakedLight - L) > 0.02) { bakedLight = L; Object.keys(baked).forEach(k => { baked[k].stale = true; }); }
+        if (!baked[key] || baked[key].stale) {
+            placeCam(0, false); baked[key] = paint.bake(scene, camera, f, w, h, baked[key]); baked[key].stale = false;
+        }
+        const k = Math.min(1, t / CUT_LEN), e = k * k * (3 - 2 * k);
+        paint.show(baked[key], x, y, w, h, 1 + 0.12 * e, 0.02 * e, 0.01 * e);
+    } else {
+        placeCam(t, true);
+        paint.draw(scene, camera, f, x, y, w, h);
+    }
+    // 눈송이는 필터 밖에 얹음
+    if (MODE !== 'bake') placeCam(t, true); else placeCam(0, false);
+    renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h); renderer.setScissorTest(true);
+    renderer.render(snowScene, camera);
+    renderer.setScissorTest(false);
+}
+
+let t0 = performance.now(), last = t0, paused = HOLD != null, tCut = HOLD != null ? HOLD : 0;
+function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (!paused) { tCut += dt; if (tCut > CUT_LEN + 1.5) tCut = 0; }
+    const tc = Math.min(tCut, CUT_LEN);
+    world.houseLight(lightAt(tc));
+    world.update(paused ? 0 : dt, 0);
+    lights.forEach(l => { l.userData.base = l.intensity; l.intensity *= CUT_DIM; });
+    if (!paused || HOLD != null) tickSnow(paused ? 0.016 : dt, now / 1000);
+    const W = innerWidth, H = innerHeight;
+    const pr = DPR, PW = Math.floor(W * pr), PH = Math.floor(H * pr);
+    if (canvas.width !== PW || canvas.height !== PH) renderer.setSize(PW, PH, false);
+    renderer.setRenderTarget(null); renderer.setViewport(0, 0, PW, PH); renderer.setClearColor(0x05080f, 1); renderer.clear();
+    // 16:9 틀(레터박스) 안에 그림
+    const fit = (aw, ah) => { const s = Math.min(aw / 16, ah / 9); return [Math.floor(16 * s), Math.floor(9 * s)]; };
+    if (F === 'grid') {
+        const [w, h] = fit(PW / 2 - 4, PH / 2 - 4), rects = [];
+        [0, 1, 2, 3].forEach(f => {
+            const cx = f % 2, cy = f < 2 ? 1 : 0;   // 위 줄 = 0·A, 아래 줄 = B·C (WebGL은 아래가 y 0)
+            const x = Math.floor(cx * PW / 2 + (PW / 2 - w) / 2), y = Math.floor(cy * PH / 2 + (PH / 2 - h) / 2);
+            drawView(f, x, y, w, h, tc);
+            rects.push([f, x / pr, (PH - y - h) / pr]);
+        });
+        setLabels(rects);
+    } else {
+        const f = +F, [w, h] = fit(PW, PH), x = Math.floor((PW - w) / 2), y = Math.floor((PH - h) / 2);
+        drawView(f, x, y, w, h, tc); setLabels([[f, x / pr, (PH - y - h) / pr]]);
+    }
+    lights.forEach(l => { l.intensity = l.userData.base; });
+    requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+function sel() {
+    document.querySelectorAll('[data-f]').forEach(b => b.classList.toggle('sel', b.dataset.f === F));
+    document.querySelectorAll('[data-m]').forEach(b => b.classList.toggle('sel', b.dataset.m === MODE));
+}
+document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { F = b.dataset.f; dropBaked(); sel(); });
+document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { MODE = b.dataset.m; dropBaked(); sel(); });
+document.getElementById('again').onclick = () => { tCut = 0; paused = false; dropBaked(); };
+document.getElementById('pause').onclick = () => { paused = !paused; };
+sel();
+window.__cut = { get t() { return tCut; }, set t(v) { tCut = v; } };
+</script>
+</body>
+</html>
