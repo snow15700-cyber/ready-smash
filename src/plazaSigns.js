@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { SEASON_XMAS } from './xmas/flag.js';
 
-const WINTER = 'a'; // 사용자가 스크린샷으로 고를 때까지 임시
+const WINTER = 'a'; // ❄️ 눈꽃 — 12/13 사용자 확정
 const Q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
 const pick = Q.get('signs');
 export const SIGN_THEME = ['old', 'a', 'b', 'c'].includes(pick) ? pick : SEASON_XMAS ? WINTER : 'old';
