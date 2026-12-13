@@ -267,8 +267,9 @@ function hedgeBox(g, len, x, z, rot, seed) {
 // 흰 T자 주차선 (데크 위, 칸 너비 bw · 길이 len, 앞 끝에 가로줄)
 function bayLines(b, y, x0, x1, zBack, len, bw) {
   for (let x = x0; x <= x1 + 1e-6; x += bw) {
-    addBox(b, 0.09, 0.02, len, D4.line, x, y + 0.01, zBack + len / 2);
-    addBox(b, 0.7, 0.02, 0.09, D4.line, x, y + 0.01, zBack + len);
+    // y + 0.03: 1층은 바닥(윗면 0.02)과 윗면이 겹쳐 깜빡였음 → 바닥보다 1.5cm 위로 (12/13)
+    addBox(b, 0.09, 0.02, len, D4.line, x, y + 0.03, zBack + len / 2);
+    addBox(b, 0.7, 0.02, 0.09, D4.line, x, y + 0.031, zBack + len);
   }
 }
 // 난간 3줄 (가는 막대) — from → to 한 변

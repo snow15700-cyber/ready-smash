@@ -939,7 +939,7 @@ BUILD.helm = (g) => {
   return (t) => { feathers.forEach((f, i) => { f.rotation.z = ((i - 4) / 4) * 0.25 + Math.sin(t * 2.5 + i * 0.6) * 0.04; }); };
 };
 
-// 영웅 가면: 빨간 눈 가면 (흰 눈구멍) + 뒤로 묶은 끈 (펄럭)
+// 영웅 가면: 빨간 눈 가면 (흰 눈구멍) + 뒤로 묶은 끈 (펄럭). 12/12부터 악세사리 칸 아이템 — accs.js가 buildMask로 불러 씀(머리 중심 좌표 같음)
 BUILD.mask = (g) => {
   const RED = '#d8333a';
   const s = new THREE.Shape();
@@ -1616,7 +1616,6 @@ export const HATS = [
   ['scarf', '꽃무늬 두건', 'rare'],
   ['nightcap', '나이트캡', 'rare'],
   ['helm', '기사 투구', 'rare'],
-  ['mask', '영웅 가면', 'rare'],
   ['crown', '왕관', 'legend'],
   ['halo', '천사 고리', 'legend'],
   ['cloud', '작은 구름', 'legend'],
@@ -1631,9 +1630,10 @@ export const HATS = [
 ].map(([id, name, grade, pool]) => ({ id, name, grade, ...(pool ? { pool } : {}) }));
 
 // 얼굴 아이템을 가리는 머리 (투구·가면)
-const HIDE_FACE = new Set(['helm', 'mask', 'bear']);
+const HIDE_FACE = new Set(['helm', 'bear']); // 🦸 영웅 가면은 12/12 악세사리 칸으로 (accs.js, 모양은 여기 BUILD.mask)
 
 // 머리 만들기: { group, update(t, dt) | null, react(kind, n) | null, hideFace }
+export const buildMask = (g) => BUILD.mask(g); // 🦸 영웅 가면 (accs.js)
 export function makeHat(id, char) {
   if (!BUILD[id]) return null;
   const group = new THREE.Group();

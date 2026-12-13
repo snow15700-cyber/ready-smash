@@ -24,14 +24,14 @@ export function drawXmasFood(x, id, cx, cy, s) {
 
   if (id === 'coffee') {
     // ☕ 핫초코: 딥 버건디 머그컵 + 크림 휘핑 + 마시멜로 2개 + 김
-    x.strokeStyle = '#6D2323'; x.lineWidth = 8;
+    x.strokeStyle = '#547792'; x.lineWidth = 8;
     x.beginPath(); x.arc(24, 6, 14, -Math.PI * 0.45, Math.PI * 0.45); x.stroke();
     line(3.5); x.beginPath(); x.arc(24, 6, 17, -Math.PI * 0.45, Math.PI * 0.45); x.stroke();
-    x.fillStyle = '#A31D1D';
+    x.fillStyle = '#94B4C1';
     x.beginPath(); x.roundRect(-28, -16, 52, 52, [6, 6, 16, 16]); x.fill(); line(); x.stroke();
     // 샴페인 크림 띠 + 눈꽃 점
-    x.fillStyle = '#E5D0AC'; x.fillRect(-26, 4, 48, 12);
-    x.fillStyle = '#6D2323';
+    x.fillStyle = '#EAE0CF'; x.fillRect(-26, 4, 48, 12);
+    x.fillStyle = '#547792';
     for (const dx of [-14, -2, 10]) { x.beginPath(); x.arc(dx, 10, 3, 0, Math.PI * 2); x.fill(); }
     // 코코아 윗면 + 하얀 휘핑 + 미니 마시멜로
     x.fillStyle = '#5a2e1a'; x.beginPath(); x.ellipse(-2, -16, 24, 8, 0, 0, Math.PI * 2); x.fill(); line(3); x.stroke();
@@ -40,16 +40,16 @@ export function drawXmasFood(x, id, cx, cy, s) {
     line(3); x.beginPath(); x.arc(2, -24, 10, Math.PI * 1.05, Math.PI * 1.95); x.stroke();
     x.fillStyle = '#ffe5ec'; x.beginPath(); x.roundRect(-14, -28, 10, 8, 3); x.fill(); line(2.5); x.stroke();
     // 따뜻한 김
-    x.strokeStyle = 'rgba(229,208,172,.9)'; x.lineWidth = 3.5;
+    x.strokeStyle = 'rgba(234,224,207,.9)'; x.lineWidth = 3.5;
     for (const dx of [-10, 6]) { x.beginPath(); x.moveTo(dx, -38); x.bezierCurveTo(dx - 6, -46, dx + 6, -50, dx, -58); x.stroke(); }
   } else if (id === 'ade') {
     // 🥛 따뜻한 우유: 크림색 둥근 잔 + 보송한 우유 거품 + 시나몬 스틱 + 김
-    x.strokeStyle = '#E5D0AC'; x.lineWidth = 8;
+    x.strokeStyle = '#EAE0CF'; x.lineWidth = 8;
     x.beginPath(); x.arc(24, 8, 13, -Math.PI * 0.45, Math.PI * 0.45); x.stroke();
     line(3.5); x.beginPath(); x.arc(24, 8, 16, -Math.PI * 0.45, Math.PI * 0.45); x.stroke();
-    x.fillStyle = '#E5D0AC';
+    x.fillStyle = '#EAE0CF';
     x.beginPath(); x.roundRect(-27, -14, 50, 50, [6, 6, 18, 18]); x.fill(); line(); x.stroke();
-    x.fillStyle = '#47663B'; x.fillRect(-25, 8, 46, 10);
+    x.fillStyle = '#0C2C55'; x.fillRect(-25, 8, 46, 10);
     // 시나몬 스틱
     x.fillStyle = '#8b4e27';
     x.save(); x.translate(10, -24); x.rotate(0.35);
@@ -77,7 +77,7 @@ export function drawXmasFood(x, id, cx, cy, s) {
     x.beginPath(); x.ellipse(-2, 1, 9, 12, 0, 0, Math.PI * 2); x.fill();
     // 김
     x.rotate(0.22);
-    x.strokeStyle = 'rgba(229,208,172,.92)'; x.lineWidth = 3.5;
+    x.strokeStyle = 'rgba(234,224,207,.92)'; x.lineWidth = 3.5;
     for (const dx of [-10, 4, 16]) { x.beginPath(); x.moveTo(dx, -22); x.bezierCurveTo(dx - 5, -32, dx + 5, -38, dx, -48); x.stroke(); }
   } else if (id === 'hotdog') {
     // 🍪 진저브레드 쿠키: 귀여운 생강빵 사람 + 하얀 아이싱 + 리본
@@ -95,10 +95,10 @@ export function drawXmasFood(x, id, cx, cy, s) {
     x.strokeStyle = '#fff'; x.lineWidth = 3;
     x.beginPath(); x.arc(0, -22, 6, 0.2, Math.PI - 0.2); x.stroke();
     // 빨간 리본 & 초록 단추
-    x.fillStyle = '#A31D1D';
+    x.fillStyle = '#94B4C1';
     x.beginPath(); x.moveTo(0, -8); x.lineTo(-9, -13); x.lineTo(-9, -3); x.closePath(); x.fill();
     x.beginPath(); x.moveTo(0, -8); x.lineTo(9, -13); x.lineTo(9, -3); x.closePath(); x.fill();
-    x.fillStyle = '#47663B';
+    x.fillStyle = '#0C2C55';
     x.beginPath(); x.arc(0, 3, 3.8, 0, Math.PI * 2); x.arc(0, 14, 3.8, 0, Math.PI * 2); x.fill();
   }
   x.restore();
@@ -157,8 +157,8 @@ function buildCozyBench() {
   const g = new THREE.Group();
   const woodDark = new THREE.MeshLambertMaterial({ color: 0x5c3a21 });
   const woodSeat = new THREE.MeshLambertMaterial({ color: 0x9b6638 });
-  const plaid = new THREE.MeshLambertMaterial({ color: 0x6D2323 });
-  const cream = new THREE.MeshLambertMaterial({ color: 0xE5D0AC });
+  const plaid = new THREE.MeshLambertMaterial({ color: 0x547792 });
+  const cream = new THREE.MeshLambertMaterial({ color: 0xEAE0CF });
 
   // 다리 2개
   for (const sx of [-0.68, 0.68]) {
