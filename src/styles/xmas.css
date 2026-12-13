@@ -570,14 +570,14 @@ html.xmas-theme.lite-glass .gx .panel,
 html.xmas-theme.lite-glass .gx .howto,
 html.xmas-theme.lite-glass .gx .dress-panel,
 html.xmas-theme.lite-glass .gx .spot,
-html.xmas-theme.lite-glass #xmas-wish-pop .xw-card {
+html.xmas-theme.lite-glass :is(#xmas-wish-pop, #xmas-gift-pop) .xw-card {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   background: var(--x-snow-cap), rgba(33, 52, 72, .94);
 }
 
-/* ── 🎄 2단계: 광장 크리스마스 트리 소원 창 (#xmas-wish-pop) ── */
-#xmas-wish-pop.xw-backdrop {
+/* ── 🎄 2단계: 광장 크리스마스 트리 소원 창 (:is(#xmas-wish-pop, #xmas-gift-pop)) ── */
+:is(#xmas-wish-pop, #xmas-gift-pop).xw-backdrop {
   position: fixed;
   inset: 0;
   z-index: 900;
@@ -587,8 +587,8 @@ html.xmas-theme.lite-glass #xmas-wish-pop .xw-card {
   padding: 24px 36px;
   background: radial-gradient(circle at 30% 50%, rgba(33, 52, 72, .08), rgba(13, 22, 33, .48) 78%);
 }
-#xmas-wish-pop.hidden { display: none; }
-#xmas-wish-pop .xw-card {
+:is(#xmas-wish-pop, #xmas-gift-pop).hidden { display: none; }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-card {
   width: min(460px, 92vw);
   max-height: min(680px, 88vh);
   display: flex;
@@ -603,7 +603,7 @@ html.xmas-theme.lite-glass #xmas-wish-pop .xw-card {
   overflow: hidden;
   font-family: Pretendard, system-ui, sans-serif;
 }
-#xmas-wish-pop .xw-head {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -611,7 +611,7 @@ html.xmas-theme.lite-glass #xmas-wish-pop .xw-card {
   border-bottom: 1px solid var(--x-cream-line-s);
   background: linear-gradient(180deg, rgba(84, 119, 146, .42), rgba(33, 52, 72, 0));
 }
-#xmas-wish-pop .xw-title {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-title {
   white-space: nowrap;
   font-family: Jua, Pretendard, sans-serif;
   font-size: 20px;
@@ -620,7 +620,7 @@ html.xmas-theme.lite-glass #xmas-wish-pop .xw-card {
   align-items: center;
   gap: 8px;
 }
-#xmas-wish-pop .xw-badge {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-badge {
   font-family: Pretendard, sans-serif;
   font-size: 12px;
   font-weight: 700;
@@ -630,7 +630,7 @@ html.xmas-theme.lite-glass #xmas-wish-pop .xw-card {
   color: var(--x-cream);
   border: 1px solid var(--x-cream-line-s);
 }
-#xmas-wish-pop .xw-close {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-close {
   width: 32px;
   height: 32px;
   padding: 0;
@@ -646,14 +646,14 @@ html.xmas-theme.lite-glass #xmas-wish-pop .xw-card {
   font-weight: 700;
   cursor: pointer;
 }
-#xmas-wish-pop .xw-close:hover { background: var(--x-red); color: #fff; }
-#xmas-wish-pop .xw-tabs {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-close:hover { background: var(--x-red); color: #fff; }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-tabs {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
   padding: 12px 16px 10px;
 }
-#xmas-wish-pop .xw-tabs button {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-tabs button {
   position: relative;
   padding: 10px 6px;
   white-space: nowrap;
@@ -667,39 +667,39 @@ html.xmas-theme.lite-glass #xmas-wish-pop .xw-card {
   transition: background .15s, border-color .15s, transform .1s;
 }
 /* 오늘 선물을 아직 안 열었으면 선물 탭에 빨간 점 */
-#xmas-wish-pop .xw-dot {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-dot {
   position: absolute; top: 5px; right: 7px;
   width: 9px; height: 9px; border-radius: 50%;
   background: #BD4444; box-shadow: 0 0 0 2px rgba(250, 250, 250, .85);
 }
-#xmas-wish-pop .xw-tabs button.on {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-tabs button.on {
   background: linear-gradient(180deg, var(--x-red), var(--x-red-lo));
   border-color: var(--x-cream);
   color: var(--x-ink);
   box-shadow: 0 5px 14px rgba(84, 119, 146, .42);
 }
-#xmas-wish-pop .xw-body {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-body {
   padding: 4px 16px 16px;
   overflow-y: auto;
   flex: 1;
 }
-#xmas-wish-pop .xw-bar {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 10px;
 }
-#xmas-wish-pop .xw-hint {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-hint {
   font-size: 12px;
   color: rgba(234, 224, 207, .85);
 }
-#xmas-wish-pop .xw-sort {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-sort {
   display: flex;
   gap: 4px;
   flex-shrink: 0;
 }
-#xmas-wish-pop .xw-sort button {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-sort button {
   padding: 4px 9px;
   border-radius: 999px;
   border: 1px solid var(--x-cream-line-s);
@@ -709,17 +709,17 @@ html.xmas-theme.lite-glass #xmas-wish-pop .xw-card {
   font-weight: 600;
   cursor: pointer;
 }
-#xmas-wish-pop .xw-sort button.on {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-sort button.on {
   background: var(--x-green);
   border-color: var(--x-cream);
   color: var(--x-cream);
 }
-#xmas-wish-pop .xw-list {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-list {
   display: flex;
   flex-direction: column;
   gap: 9px;
 }
-#xmas-wish-pop .xw-item {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-item {
   padding: 12px 14px;
   border-radius: 14px;
   background: rgba(12, 44, 85, .32);
@@ -728,18 +728,18 @@ html.xmas-theme.lite-glass #xmas-wish-pop .xw-card {
   flex-direction: column;
   gap: 7px;
 }
-#xmas-wish-pop .xw-item.mine {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-item.mine {
   background: rgba(84, 119, 146, .4);
   border-color: var(--x-cream);
 }
-#xmas-wish-pop .xw-item-top {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-item-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   font-size: 12px;
 }
-#xmas-wish-pop .xw-orn {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-orn {
   padding: 2px 8px;
   border-radius: 999px;
   background: rgba(33, 52, 72, .75);
@@ -747,11 +747,11 @@ html.xmas-theme.lite-glass #xmas-wish-pop .xw-card {
   color: var(--x-cream);
   font-weight: 700;
 }
-#xmas-wish-pop .xw-who {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-who {
   color: rgba(255, 255, 255, .88);
   font-weight: 700;
 }
-#xmas-wish-pop .xw-who em {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-who em {
   font-style: normal;
   margin-left: 4px;
   padding: 1px 6px;
@@ -761,18 +761,18 @@ html.xmas-theme.lite-glass #xmas-wish-pop .xw-card {
   font-size: 11px;
   font-weight: 800;
 }
-#xmas-wish-pop .xw-text {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-text {
   font-size: 14.5px;
   line-height: 1.48;
   color: #fff;
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
-#xmas-wish-pop .xw-item-foot {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-item-foot {
   display: flex;
   justify-content: flex-end;
 }
-#xmas-wish-pop .xw-like {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-like {
   padding: 4px 10px;
   border-radius: 999px;
   border: 1px solid var(--x-cream-line-s);
@@ -785,15 +785,15 @@ html.xmas-theme.lite-glass #xmas-wish-pop .xw-card {
   align-items: center;
   gap: 4px;
 }
-#xmas-wish-pop .xw-like.on {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-like.on {
   background: rgba(148, 180, 193, .78);
   border-color: var(--x-cream);
   color: #fff;
 }
-#xmas-wish-pop .xw-like:hover { border-color: var(--x-cream); }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-like:hover { border-color: var(--x-cream); }
 /* 🚩 소원 신고 (91) — 공감 버튼보다 조용하게, 누르면 그 자리에서 한 번 더 묻기 */
-#xmas-wish-pop .xw-item-foot { justify-content: space-between; align-items: center; gap: 8px; }
-#xmas-wish-pop .xw-rep {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-item-foot { justify-content: space-between; align-items: center; gap: 8px; }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-rep {
   padding: 3px 8px;
   border-radius: 999px;
   border: 1px solid transparent;
@@ -803,14 +803,14 @@ html.xmas-theme.lite-glass #xmas-wish-pop .xw-card {
   font-weight: 600;
   cursor: pointer;
 }
-#xmas-wish-pop button.xw-rep:hover { color: #fff; border-color: var(--x-cream-line-s); }
-#xmas-wish-pop .xw-rep.done { cursor: default; color: rgba(234, 224, 207, .6); }
-#xmas-wish-pop .xw-rep-ask { flex-wrap: wrap; }
-#xmas-wish-pop .xw-rep-q { font-size: 12.5px; font-weight: 700; color: #fff; line-height: 1.4; }
-#xmas-wish-pop .xw-rep-q small { display: block; font-weight: 500; color: rgba(234, 224, 207, .8); font-size: 11px; }
-#xmas-wish-pop .xw-rep-acts { display: inline-flex; gap: 6px; margin-left: auto; }
-#xmas-wish-pop .xw-rep-yes,
-#xmas-wish-pop .xw-rep-no {
+:is(#xmas-wish-pop, #xmas-gift-pop) button.xw-rep:hover { color: #fff; border-color: var(--x-cream-line-s); }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-rep.done { cursor: default; color: rgba(234, 224, 207, .6); }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-rep-ask { flex-wrap: wrap; }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-rep-q { font-size: 12.5px; font-weight: 700; color: #fff; line-height: 1.4; }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-rep-q small { display: block; font-weight: 500; color: rgba(234, 224, 207, .8); font-size: 11px; }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-rep-acts { display: inline-flex; gap: 6px; margin-left: auto; }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-rep-yes,
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-rep-no {
   padding: 5px 11px;
   border-radius: 999px;
   border: 1px solid var(--x-cream-line-s);
@@ -820,9 +820,9 @@ html.xmas-theme.lite-glass #xmas-wish-pop .xw-card {
   font-weight: 700;
   cursor: pointer;
 }
-#xmas-wish-pop .xw-rep-yes { background: rgba(148, 180, 193, .85); border-color: var(--x-cream); }
-#xmas-wish-pop .xw-rep-yes:disabled { opacity: .6; cursor: default; }
-#xmas-wish-pop .xw-hidden-note {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-rep-yes { background: rgba(148, 180, 193, .85); border-color: var(--x-cream); }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-rep-yes:disabled { opacity: .6; cursor: default; }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-hidden-note {
   margin-bottom: 10px;
   padding: 9px 12px;
   border-radius: 12px;
@@ -832,27 +832,27 @@ html.xmas-theme.lite-glass #xmas-wish-pop .xw-card {
   font-size: 12.5px;
   line-height: 1.5;
 }
-#xmas-wish-pop .xw-hidden-note a { color: var(--x-cream); font-weight: 700; }
-#xmas-wish-pop .xw-today { margin: 0 0 8px; font-size: 12.5px; color: rgba(255, 255, 255, .85); text-align: right; }
-#xmas-wish-pop .xw-today b { color: var(--x-cream); }
-#xmas-wish-pop .xw-empty,
-#xmas-wish-pop .xw-guest {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-hidden-note a { color: var(--x-cream); font-weight: 700; }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-today { margin: 0 0 8px; font-size: 12.5px; color: rgba(255, 255, 255, .85); text-align: right; }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-today b { color: var(--x-cream); }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-empty,
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-guest {
   text-align: center;
   padding: 34px 16px 26px;
   color: rgba(255, 255, 255, .9);
   line-height: 1.6;
 }
-#xmas-wish-pop .xw-empty-ico {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-empty-ico {
   font-size: 40px;
   margin-bottom: 10px;
 }
-#xmas-wish-pop .xw-form {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-form {
   display: flex;
   flex-direction: column;
   gap: 11px;
   padding-top: 4px;
 }
-#xmas-wish-pop .xw-lbl {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-lbl {
   font-size: 13px;
   font-weight: 700;
   color: var(--x-cream);
@@ -860,16 +860,16 @@ html.xmas-theme.lite-glass #xmas-wish-pop .xw-card {
   justify-content: space-between;
   align-items: center;
 }
-#xmas-wish-pop .xw-cnt {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-cnt {
   font-weight: 600;
   color: rgba(234, 224, 207, .78);
 }
-#xmas-wish-pop .xw-orns {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-orns {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 7px;
 }
-#xmas-wish-pop .xw-orn-btn {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-orn-btn {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -883,14 +883,14 @@ html.xmas-theme.lite-glass #xmas-wish-pop .xw-card {
   font-weight: 700;
   cursor: pointer;
 }
-#xmas-wish-pop .xw-orn-btn i { font-style: normal; font-size: 20px; }
-#xmas-wish-pop .xw-orn-btn.on {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-orn-btn i { font-style: normal; font-size: 20px; }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-orn-btn.on {
   background: linear-gradient(180deg, rgba(148, 180, 193, .94), rgba(126, 159, 179, .96));
   border-color: var(--x-cream);
   color: var(--x-ink);
   box-shadow: 0 4px 12px rgba(84, 119, 146, .42);
 }
-#xmas-wish-pop .xw-input {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-input {
   width: 100%;
   box-sizing: border-box;
   resize: none;
@@ -902,11 +902,11 @@ html.xmas-theme.lite-glass #xmas-wish-pop .xw-card {
   font: 14.5px/1.45 Pretendard, system-ui, sans-serif;
   outline: none;
 }
-#xmas-wish-pop .xw-input:focus {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-input:focus {
   border-color: var(--x-cream);
   box-shadow: 0 0 0 2px rgba(234, 224, 207, .28);
 }
-#xmas-wish-pop .xw-anon {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-anon {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -914,9 +914,9 @@ html.xmas-theme.lite-glass #xmas-wish-pop .xw-card {
   color: rgba(255, 255, 255, .92);
   cursor: pointer;
 }
-#xmas-wish-pop .xw-anon small { color: rgba(234, 224, 207, .75); }
-#xmas-wish-pop .xw-anon input { accent-color: var(--x-red); width: 16px; height: 16px; }
-#xmas-wish-pop .xw-primary {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-anon small { color: rgba(234, 224, 207, .75); }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-anon input { accent-color: var(--x-red); width: 16px; height: 16px; }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-primary {
   padding: 12px 16px;
   border-radius: 14px;
   border: 1px solid var(--x-cream);
@@ -927,11 +927,11 @@ html.xmas-theme.lite-glass #xmas-wish-pop .xw-card {
   cursor: pointer;
   box-shadow: 0 7px 18px rgba(84, 119, 146, .45), inset 0 1px 0 rgba(234, 224, 207, .45);
 }
-#xmas-wish-pop .xw-primary:hover:not(:disabled) {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-primary:hover:not(:disabled) {
   background: linear-gradient(180deg, var(--x-red-hi), var(--x-red));
 }
-#xmas-wish-pop .xw-primary:disabled { opacity: .6; cursor: default; }
-#xmas-wish-pop .xw-sub {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-primary:disabled { opacity: .6; cursor: default; }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-sub {
   margin-top: 12px;
   padding: 10px 16px;
   border-radius: 12px;
@@ -942,13 +942,13 @@ html.xmas-theme.lite-glass #xmas-wish-pop .xw-card {
   font-weight: 700;
   cursor: pointer;
 }
-#xmas-wish-pop .xw-note {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xw-note {
   font-size: 12px;
   color: rgba(234, 224, 207, .78);
   text-align: center;
 }
 @media (max-width: 720px) {
-  #xmas-wish-pop.xw-backdrop {
+  :is(#xmas-wish-pop, #xmas-gift-pop).xw-backdrop {
     justify-content: center;
     padding: 14px;
   }
@@ -990,6 +990,20 @@ html.xmas-snow-aim canvas {
   cursor: crosshair !important;
 }
 
+/* 광장 상단 🎁 오늘의 선물 알약 (12/13 — 트리 창에서 빼서 위로). 오늘 안 열었으면 빨간 점 + 살짝 금빛 */
+html.xmas-theme .pz-top button.pz-xmas-gift { position: relative; display: inline-flex; align-items: center; gap: 3px; }
+html.xmas-theme .pz-top button.pz-xmas-gift .pz-gift-dot {
+  display: none; position: absolute; top: 5px; right: 4px;
+  width: 10px; height: 10px; border-radius: 50%;
+  background: #BD4444; box-shadow: 0 0 0 2px rgba(250, 250, 250, .9);
+}
+html.xmas-theme .pz-top button.pz-xmas-gift.ready .pz-gift-dot { display: block; }
+html.xmas-theme .pz-top button.pz-xmas-gift.ready { border-color: #FAB95B; box-shadow: 0 0 10px rgba(250, 185, 91, .35); }
+#xmas-gift-pop .xw-card { width: min(420px, 92vw); }
+@media (max-width: 720px) {
+  html.xmas-theme .pz-top button.pz-xmas-gift .t { display: none; }
+}
+
 /* 광장 상단 🎵 캐럴 오르골 알약 */
 html.xmas-theme .pz-top button.pz-xmas-carol {
   display: inline-flex;
@@ -1010,16 +1024,16 @@ html.xmas-theme .pz-top button.pz-xmas-carol.off {
 }
 
 /* ── 6단계: 🎁 트리 아래 매일 선물 상자 (src/xmas/advent.js) ── */
-/* 12/13: 트리 창(#xmas-wish-pop) 안 '🎁 오늘의 선물' 탭으로 합침 — 창 바탕·머리 줄은 트리 창 것을 씀 */
-#xmas-wish-pop .xa-wrap { margin: 0 -16px; }
-#xmas-wish-pop .xa-desc {
+/* 12/13: 트리 창(:is(#xmas-wish-pop, #xmas-gift-pop)) 안 '🎁 오늘의 선물' 탭으로 합침 — 창 바탕·머리 줄은 트리 창 것을 씀 */
+:is(#xmas-wish-pop, #xmas-gift-pop) .xa-wrap { margin: 0 -16px; }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xa-desc {
   padding: 10px 18px 0;
   font-size: 13px;
   line-height: 1.5;
   color: rgba(234, 224, 207, .9);
 }
-#xmas-wish-pop .xa-main { padding: 12px 16px 6px; }
-#xmas-wish-pop .xa-open {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xa-main { padding: 12px 16px 6px; }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xa-open {
   width: 100%;
   padding: 14px 12px;
   border-radius: 14px;
@@ -1032,9 +1046,9 @@ html.xmas-theme .pz-top button.pz-xmas-carol.off {
   box-shadow: 0 6px 18px rgba(84, 119, 146, .5);
   animation: xa-pulse 1.6s ease-in-out infinite;
 }
-#xmas-wish-pop .xa-open:disabled { opacity: .7; cursor: default; animation: none; }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xa-open:disabled { opacity: .7; cursor: default; animation: none; }
 @keyframes xa-pulse { 50% { transform: scale(1.02); box-shadow: 0 6px 24px rgba(234, 224, 207, .45); } }
-#xmas-wish-pop .xa-msg {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xa-msg {
   padding: 12px 14px;
   border-radius: 12px;
   background: rgba(33, 52, 72, .55);
@@ -1043,8 +1057,8 @@ html.xmas-theme .pz-top button.pz-xmas-carol.off {
   line-height: 1.5;
   text-align: center;
 }
-#xmas-wish-pop .xa-msg b { color: var(--x-cream); }
-#xmas-wish-pop .xa-result {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xa-msg b { color: var(--x-cream); }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xa-result {
   padding: 14px;
   border-radius: 14px;
   text-align: center;
@@ -1053,16 +1067,16 @@ html.xmas-theme .pz-top button.pz-xmas-carol.off {
   animation: xa-in .5s cubic-bezier(.2, 1.4, .4, 1);
 }
 @keyframes xa-in { from { transform: scale(.7); opacity: 0; } }
-#xmas-wish-pop .xa-got {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xa-got {
   font-family: Jua, Pretendard, sans-serif;
   font-size: 34px;
   color: #FAB95B;
   text-shadow: 0 2px 10px rgba(250, 185, 91, .5);
 }
-#xmas-wish-pop .xa-got span { font-size: 18px; }
-#xmas-wish-pop .xa-sub { font-size: 13px; color: var(--x-cream); margin-top: 2px; }
-#xmas-wish-pop .xa-note { font-size: 12px; color: rgba(255, 255, 255, .75); margin-top: 6px; }
-#xmas-wish-pop .xa-fortune {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xa-got span { font-size: 18px; }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xa-sub { font-size: 13px; color: var(--x-cream); margin-top: 2px; }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xa-note { font-size: 12px; color: rgba(255, 255, 255, .75); margin-top: 6px; }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xa-fortune {
   margin-top: 10px;
   padding: 9px 12px;
   border-radius: 10px;
@@ -1075,14 +1089,14 @@ html.xmas-theme .pz-top button.pz-xmas-carol.off {
   gap: 8px;
   text-align: left;
 }
-#xmas-wish-pop .xa-cookie { font-size: 20px; flex-shrink: 0; }
-#xmas-wish-pop .xa-board {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xa-cookie { font-size: 20px; flex-shrink: 0; }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xa-board {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   gap: 7px;
   padding: 8px 16px 0;
 }
-#xmas-wish-pop .xa-cell {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xa-cell {
   position: relative;
   min-height: 70px;
   padding: 7px 3px 6px;
@@ -1092,16 +1106,16 @@ html.xmas-theme .pz-top button.pz-xmas-carol.off {
   border: 1px solid var(--x-cream-line-s);
   overflow: hidden;
 }
-#xmas-wish-pop .xa-n { font-size: 11px; color: rgba(255, 255, 255, .7); }
-#xmas-wish-pop .xa-c { font-family: Jua, Pretendard, sans-serif; font-size: 16px; color: var(--x-cream); margin-top: 3px; }
-#xmas-wish-pop .xa-sp { font-size: 10px; font-weight: 700; color: #FAB95B; margin-top: 2px; }
-#xmas-wish-pop .xa-cell.sp {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xa-n { font-size: 11px; color: rgba(255, 255, 255, .7); }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xa-c { font-family: Jua, Pretendard, sans-serif; font-size: 16px; color: var(--x-cream); margin-top: 3px; }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xa-sp { font-size: 10px; font-weight: 700; color: #FAB95B; margin-top: 2px; }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xa-cell.sp {
   background: linear-gradient(180deg, rgba(148, 180, 193, .6), rgba(84, 119, 146, .55));
   border: 1.5px solid #FAB95B;
   box-shadow: inset 0 0 12px rgba(250, 185, 91, .25);
 }
-#xmas-wish-pop .xa-cell.next { border-color: var(--x-cream); box-shadow: 0 0 0 2px rgba(234, 224, 207, .35); }
-#xmas-wish-pop .xa-stamp {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xa-cell.next { border-color: var(--x-cream); box-shadow: 0 0 0 2px rgba(234, 224, 207, .35); }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xa-stamp {
   position: absolute;
   inset: 0;
   display: flex;
@@ -1111,8 +1125,8 @@ html.xmas-theme .pz-top button.pz-xmas-carol.off {
   gap: 1px;
   background: #1B2B3C;
 }
-#xmas-wish-pop .xa-cell.sp .xa-stamp { background: #3E5A72; }
-#xmas-wish-pop .xa-stamp span {
+:is(#xmas-wish-pop, #xmas-gift-pop) .xa-cell.sp .xa-stamp { background: #3E5A72; }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xa-stamp span {
   width: 34px;
   height: 34px;
   border-radius: 50%;
@@ -1124,9 +1138,9 @@ html.xmas-theme .pz-top button.pz-xmas-carol.off {
   transform: rotate(-12deg);
   background: rgba(255, 255, 255, .1);
 }
-#xmas-wish-pop .xa-stamp b { font-size: 11px; color: var(--x-cream); }
-#xmas-wish-pop .xa-cell.fresh .xa-stamp span { animation: xa-stamp .45s cubic-bezier(.3, 1.6, .5, 1); }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xa-stamp b { font-size: 11px; color: var(--x-cream); }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xa-cell.fresh .xa-stamp span { animation: xa-stamp .45s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes xa-stamp { from { transform: rotate(-12deg) scale(2.2); opacity: 0; } }
 /* 🎁 5·10번째 특별 선물 결과 (SQL 100) */
-#xmas-wish-pop .xa-gift { margin-top: 8px; padding: 7px 12px; border-radius: 10px; background: rgba(250, 185, 91, .14); border: 1px solid rgba(250, 185, 91, .45); color: #FAB95B; font-weight: 800; font-size: 14px; }
-#xmas-wish-pop .xa-gift small { display: block; margin-top: 2px; font-weight: 600; font-size: 11.5px; color: rgba(255, 255, 255, .8); }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xa-gift { margin-top: 8px; padding: 7px 12px; border-radius: 10px; background: rgba(250, 185, 91, .14); border: 1px solid rgba(250, 185, 91, .45); color: #FAB95B; font-weight: 800; font-size: 14px; }
+:is(#xmas-wish-pop, #xmas-gift-pop) .xa-gift small { display: block; margin-top: 2px; font-weight: 600; font-size: 11.5px; color: rgba(255, 255, 255, .8); }

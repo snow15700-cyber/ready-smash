@@ -15,6 +15,7 @@ import { hud } from '../ui/hud.js';
 import { renderMe } from '../ui/login.js';
 import { registerAddon, plazaApi } from '../ui/plazaAddons.js';
 import { IS_MOBILE, world } from '../ui/state.js';
+import { watchIcons } from '../emojiIcons.js';
 
 const MAX = 10;
 const SPECIAL = [5, 10];
@@ -204,15 +205,91 @@ async function openGift() {
   }
 }
 
-// ───── 트리 창 안 '🎁 오늘의 선물' 탭 (12/13 사용자 확정: 트리 소원 창과 한 창, 탭 3개 중 맨 앞 — 창은 wishes.js) ─────
-// wishes.js가 부름: giftTab.badge() 머리 줄 숫자 · giftTab.html() 탭 내용 · giftTab.bind(card) 버튼 연결 · giftTab.dot() 빨간 점
-// giftHooks.open(tab, focus) / .rerender() / .close() = wishes.js가 채움 (서로 불러오면 돌고 돌아서 이렇게)
-export const giftHooks = { open: null, rerender: null, close: null };
-const render = () => giftHooks.rerender?.();
+// ───── 🎁 오늘의 선물 창 (12/13 사용자 확정: 트리 소원 창에서 빼고 화면 위 🎁 버튼 + 따로 창) ─────
+// 창 모양은 트리 소원 창과 같은 유리(#xmas-gift-pop, 같은 xw-* 칸). 화면 위 버튼·큰 상자 둘 다 여기로.
+let pop = null;
+let popOpen = false;
+let topBtn = null;
+let popFocus = false; // 상자를 눌러 열었으면 카메라를 상자 쪽으로 (위 버튼은 카메라 그대로)
+const render = () => { if (popOpen) renderPop(); paintBtn(); };
 // 상자가 왼쪽 아래, 창이 오른쪽에 오도록 하는 카메라 (상자를 눌러 열 때)
 export function giftFocus() {
   const shift = IS_MOBILE ? 0 : 1.6;
   return { pos: [BOX.x - shift * 0.4, 3.1, BOX.z + 6.2], look: [BOX.x + shift, 1.0, BOX.z], rate: 4.5, dur: 0.45 };
+}
+
+function ensurePop() {
+  if (pop) return pop;
+  pop = document.createElement('div');
+  pop.id = 'xmas-gift-pop';
+  pop.className = 'xw-backdrop hidden';
+  pop.innerHTML = '<div class="xw-card" role="dialog" aria-label="오늘의 선물"></div>';
+  pop.addEventListener('click', (e) => { if (e.target === pop) closeGift(); });
+  document.body.appendChild(pop);
+  watchIcons(pop);
+  return pop;
+}
+function renderPop() {
+  const card = ensurePop().querySelector('.xw-card');
+  card.innerHTML = `
+    <div class="xw-head">
+      <div class="xw-title"><span data-emoji>🎁</span> 오늘의 선물 <span class="xw-badge">출석 ${giftTab.badge()}</span></div>
+      <button type="button" class="xw-close" aria-label="닫기" data-emoji>✕</button>
+    </div>
+    <div class="xw-body">${giftTab.html()}</div>`;
+  card.querySelector('.xw-close').addEventListener('click', () => { playUI('click'); closeGift(); });
+  giftTab.bind(card);
+}
+export function openGiftPop(focus = null) {
+  ensurePop();
+  popOpen = true;
+  popFocus = !!focus;
+  giftTab.enter();
+  if (focus) {
+    plazaApi.view?.setInput(false);
+    plazaApi.view?.setFocus(focus);
+  }
+  pop.classList.remove('hidden');
+  renderPop();
+}
+function closeGift() {
+  if (!popOpen) return;
+  popOpen = false;
+  pop?.classList.add('hidden');
+  if (popFocus) {
+    plazaApi.view?.setFocus(null);
+    plazaApi.view?.setInput(true);
+    popFocus = false;
+  }
+}
+
+// 화면 위 줄 🎁 버튼 (캐럴 버튼 옆) — 오늘 안 열었으면 빨간 점
+function mountBtn() {
+  if (topBtn) return;
+  const top = document.querySelector('#plaza-ui .pz-top');
+  if (!top) return;
+  const btn = document.createElement('button');
+  btn.id = 'pz-xmas-gift';
+  btn.type = 'button';
+  btn.className = 'pz-pill pz-xmas-gift';
+  btn.title = '오늘의 선물 (매일 출석)';
+  btn.innerHTML = '<span data-emoji>🎁</span><span class="t"> 선물</span><i class="pz-gift-dot"></i>';
+  btn.addEventListener('pointerdown', (e) => e.stopPropagation());
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    playUI('click');
+    btn.blur();
+    if (popOpen) closeGift(); else openGiftPop();
+  });
+  const after = document.getElementById('pz-xmas-carol') || document.getElementById('pz-snd');
+  if (after && after.parentNode === top) after.insertAdjacentElement('afterend', btn);
+  else top.appendChild(btn);
+  topBtn = btn;
+  watchIcons(btn);
+  paintBtn();
+}
+function paintBtn() {
+  topBtn?.classList.toggle('ready', ready());
 }
 
 const mmdd = (d) => { const s = String(d || ''); return s.length >= 10 ? `${+s.slice(5, 7)}/${+s.slice(8, 10)}` : ''; };
@@ -274,14 +351,16 @@ export const giftTab = {
 };
 
 function onBoxClick() {
-  plazaApi.walkNear(STAND, () => giftHooks.open?.('gift', giftFocus()));
+  plazaApi.walkNear(STAND, () => openGiftPop(giftFocus()));
 }
 
 if (SEASON_XMAS) {
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && popOpen) closeGift(); });
   let lastT = 0;
   registerAddon({
     id: 'xmas_advent',
     frame() {
+      if (!topBtn) mountBtn();
       if (!box3d && world.plaza?.xmasTree) box3d = buildBox();
       addPicker();
       const t = performance.now() / 1000;
@@ -297,8 +376,9 @@ if (SEASON_XMAS) {
 }
 
 export const xmasAdventDebug = SEASON_XMAS ? {
-  open: () => giftHooks.open?.('gift', giftFocus()),
-  close: () => giftHooks.close?.(),
+  open: () => openGiftPop(giftFocus()),
+  openTop: () => openGiftPop(),
+  close: () => closeGift(),
   reload: () => load(true),
   skipDay: async () => { const r = await xmasGiftSkipDay(); await load(true); return r; },
   get status() { return status; },
