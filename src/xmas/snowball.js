@@ -68,7 +68,7 @@ const remoteCd = new Map(); // senderId → lastMs
 // 모으기: { t0: 누른 때(초), cx, cy: 지금 커서, full: '딩' 울렸나 } | null
 let charge = null;
 let aimPt = null; // 조준 원이 가리키는 { xz, id } (마우스 위치)
-let aimRing = null, handBall = null, vigEl = null, zoomNow = 1;
+let aimRing = null, handBall = null, vigEl = null, zoomNow = 1, vigO = 0;
 const pElapsed = (now) => Math.max(0, now - Math.max(charge.t0, (lastThrow + COOLDOWN_MS) / 1000)); // 쿨타임 중에 누르면 끝난 뒤부터 모임
 const pOf = (now) => { const e = pElapsed(now); return e < TAP_S ? 0 : Math.min(1, (e - TAP_S) / (CHARGE_S - TAP_S)); };
 
@@ -205,7 +205,7 @@ function ensureScene() {
   grp.add(aimRing, handBall);
   plazaApi.view.root.add(grp);
   vigEl = document.createElement('div');
-  vigEl.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:3;opacity:0;background:radial-gradient(ellipse at center, rgba(0,0,0,0) 38%, rgba(8,18,40,0.95) 100%);';
+  vigEl.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:3;opacity:0;display:none;background:radial-gradient(ellipse at center, rgba(0,0,0,0) 38%, rgba(8,18,40,0.95) 100%);';
   document.body.appendChild(vigEl);
 }
 
@@ -566,6 +566,8 @@ function chargeFrame() {
   if (!view || !grp) return;
   const now = performance.now() / 1000;
   if (charge && (!mode || !view.canInput?.())) cancelCharge();
+  // 눈싸움을 안 하고 있으면 아무것도 안 함 (줌·가장자리가 다 돌아온 뒤)
+  if (!mode && !charge && zoomNow === 1 && vigO === 0) { if (aimRing.visible || handBall.visible) { aimRing.visible = false; handBall.visible = false; } return; }
   const p = charge ? pOf(now) : 0;
   if (charge) {
     humSet(p, now);
@@ -603,7 +605,12 @@ function chargeFrame() {
   zoomNow += (want - zoomNow) * (charge ? 0.12 : 0.35);
   if (Math.abs(zoomNow - 1) < 0.002 && !charge) zoomNow = 1;
   if (!photoDebug?.on && (zoomNow !== 1 || prev !== 1)) view.setZoom?.(zoomNow);
-  if (vigEl) { const o = charge ? VIGNETTE * ease(p) : 0; vigEl.style.opacity = String(+(parseFloat(vigEl.style.opacity || 0) + (o - parseFloat(vigEl.style.opacity || 0)) * 0.25).toFixed(3)); }
+  if (vigEl) {
+    const o = charge ? VIGNETTE * ease(p) : 0;
+    let n = +(vigO + (o - vigO) * 0.25).toFixed(3);
+    if (!charge && n < 0.005) n = 0;
+    if (n !== vigO) { vigO = n; vigEl.style.opacity = String(n); vigEl.style.display = n ? '' : 'none'; } // 바뀔 때만 · 0이면 아예 숨김(겹친 판 그리기 안 함)
+  }
 }
 
 function frame() {
@@ -691,7 +698,7 @@ function hidden() {
   if (mode) setMode(false);
   for (const [id, r] of react) { const f = plazaApi.view?.figs?.get(id); if (f) { f.c.group.rotation.set(0, f.yaw, 0); f.c.group.scale.copy(r.s0); } if (r.glow) r.glow.visible = false; }
   react.clear();
-  if (vigEl) vigEl.style.opacity = '0';
+  if (vigEl) { vigO = 0; vigEl.style.opacity = '0'; vigEl.style.display = 'none'; }
   if (zoomNow !== 1) { zoomNow = 1; if (!photoDebug?.on) plazaApi.view?.setZoom?.(1); }
 }
 
