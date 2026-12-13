@@ -28,7 +28,7 @@ const HIT_RADIUS = 0.88; // 피격 판정 반경(m) — 안 모았을 때
 // ⭐ 모아 던지기 숫자 (여기만 바꾸면 됨). p = 모은 정도 0~1
 const CHARGE_S = 1.5; // 꽉 차는 데 걸리는 시간(초)
 const TAP_S = 0.12; // 이보다 짧게 누르면 안 모은 작은 눈덩이 (p = 0)
-const FULL = { size: 3.2, range: 24, hit: 1.7, slow: 1.35 }; // 꽉 찼을 때: 눈덩이 크기 배수 · 거리(m) · 맞는 반경(m) · 날아가는 시간 배수
+const FULL = { size: 3.2, range: 24, hit: 1.7, slow: 2.0, walk: 0.4 }; // 꽉 찼을 때: 눈덩이 크기 배수 · 거리(m) · 맞는 반경(m) · 날아가는 시간 배수(12/13 1.35 → 2.0) · 걷는 빠르기(원래의 40%, snowball.md 2-1)
 const ZOOM_MAX = 0.32; // 모으는 동안 당겨지는 정도 (화각 1 → 1.32배 좁게)
 const VIGNETTE = 0.6; // 모으는 동안 가장자리 어둡게 (꽉 찼을 때 진하기)
 const rangeOf = (p) => MAX_RANGE + (FULL.range - MAX_RANGE) * p;
@@ -236,7 +236,7 @@ function spawnSnowball(fromXZ, toXZ, senderId, targetY = null, p = 0) {
   const fy = (PLAZA.heightAt?.(fromXZ[0], fromXZ[1]) || 0) + 1.05;
   const ty = targetY != null ? targetY : (PLAZA.heightAt?.(toXZ[0], toXZ[1]) || 0) + 0.15;
   const dist = Math.hypot(toXZ[0] - fromXZ[0], toXZ[1] - fromXZ[1]);
-  const dur = Math.max(0.26, Math.min(1.25, dist / 13.5)) * (1 + (FULL.slow - 1) * p); // 큰 눈덩이는 조금 느리게
+  const dur = Math.max(0.26, Math.min(1.25, dist / 13.5)) * (1 + (FULL.slow - 1) * p); // 큰 눈덩이는 느리게 (피할 틈)
   const arc = (0.55 + dist * 0.12) * (1 + 0.25 * p);
   const mesh = new THREE.Mesh(ballGeo, ballMat);
   mesh.scale.setScalar(sizeOf(p));
@@ -712,6 +712,7 @@ if (SEASON_XMAS) {
     id: 'xmas_snowball',
     msgKind: 'snow',
     onMsg,
+    walkMul: () => (charge ? 1 - (1 - FULL.walk) * pOf(performance.now() / 1000) : null), // 🐢 모을수록 느리게 걷기 (광장이 0.2 단위로 끊어 보냄)
     frame,
     hidden,
   });

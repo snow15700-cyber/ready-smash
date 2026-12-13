@@ -26,12 +26,12 @@ export const CAM = {
 };
 const TOUCH_SLOP = 8; // 이만큼(px) 안 움직이고 떼면 '클릭(탭)'
 
-// 걷기 정보 w = {from:[x,z], to:[x,z], t} → 지금(ms) 서 있는 곳
+// 걷기 정보 w = {from:[x,z], to:[x,z], t, v?} → 지금(ms) 서 있는 곳. v = 걷는 빠르기 배수(0.3~1, 없으면 1 — ❄️ 눈덩이 모으는 동안 느리게, snowball.md 2-1)
 export function posAt(w, nowMs) {
   const [fx, fz] = w.from, [tx, tz] = w.to;
   const dx = tx - fx, dz = tz - fz, d = Math.hypot(dx, dz);
   if (d < 1e-6) return [tx, tz];
-  const s = Math.min(d, Math.max(0, (nowMs - w.t) / 1000) * WALK_SPEED) / d;
+  const s = Math.min(d, Math.max(0, (nowMs - w.t) / 1000) * WALK_SPEED * (w.v || 1)) / d;
   return [fx + dx * s, fz + dz * s];
 }
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -46,6 +46,7 @@ export function cleanWalk(w, nowMs) {
     to: [clampN(n[2], P.minX, P.maxX), clampN(n[3], P.minZ, P.maxZ)],
     t: Math.min(n[4], nowMs), // 시계가 앞선 PC가 보낸 것도 '지금 출발'로
     ...(w.bk === 1 ? { bk: 1 } : {}), // ⌨️ S 뒷걸음 (ui/plazaKeys.js)
+    ...(typeof w.v === 'number' && Number.isFinite(w.v) && w.v < 1 ? { v: Math.max(0.3, w.v) } : {}), // 느리게 걷기 (0.3~1로 자름)
   };
 }
 // 걸어서 못 지나가는 곳 (arena-plaza.js PLAZA.shops[].rect + PLAZA.blocks): 돌린 네모 { x, z, yaw, x0, x1, z0, z1 } 또는 동그라미 { x, z, r }
@@ -780,7 +781,7 @@ export function createPlazaView(world, handlers) {
             d = Math.atan2(Math.sin(d), Math.cos(d));
             f.yaw += d * (1 - Math.exp(-dt * 12));
           }
-          f.phase += dt * 11;
+          f.phase += dt * 11 * (0.4 + 0.6 * (f.w.v || 1)); // 느리게 걸으면 발걸음도 느리게
         }
         else if (f.face != null) { // 탁구대 자리에 서 있으면 탁구대 쪽을 본다
           let d = f.face - f.yaw;
