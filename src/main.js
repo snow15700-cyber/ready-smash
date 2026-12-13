@@ -58,12 +58,14 @@ import { xmasWishDebug } from './xmas/wishes.js'; // 🎄 연말 중앙 트리 �
 import { xmasSnowDebug } from './xmas/snowball.js'; // ❄️ 연말 광장 눈싸움 (docs/dev/xmas.md 3단계)
 import { xmasAdventDebug } from './xmas/advent.js'; // 🎁 트리 아래 매일 선물 상자(출석) (docs/dev/xmas.md 6단계)
 import { xmasTeaserDebug } from './xmas/teaser.js'; // 🎁 연말 예고: 분수 위 포장 상자 + D-day (docs/dev/xmas.md 7장)
+import { xmasNewsDebug } from './xmas/news.js'; // ❄️ 겨울 맞이 대단장 안내 창 (docs/dev/xmas.md 9장)
+if (import.meta.env.DEV && new URLSearchParams(location.search).has('film')) import('./dev/film.js'); // 🎬 촬영 모드 (개발용만, 대단장 움직이는 카드 녹화)
 import { photoAfterRender, photoDebug } from './ui/photoCam.js'; // 📸 사진 찍기 (docs/dev/xmas.md 7단계, 영구)
 import { albumDebug } from './ui/photoAlbum.js'; // 📁 앨범
 import { photoPhoneDebug } from './ui/photoPhone.js'; // 📱 찍는 동안 폰 들기 (7-4)
 import { fourCutDebug } from './ui/fourcutMaker.js'; // 🖼️ 네컷 만들기 (7-3b)
 import { xmasCarolDebug } from './xmas/carol.js'; // 🎵 트리 주변 캐럴 오르골 + 정각 캐럴 (docs/dev/xmas.md 3단계)
-import { aiWaveCam, bubbleArena, bubbleLook, bubbleSeated, warmWave } from './ui/plazaBubble.js';
+import { aiWaveCam, bubbleArena, bubbleLook, bubbleSeated, warmWave, waveMoving } from './ui/plazaBubble.js';
 
 const lobbyDemo = createLobbyDemo();
 dressHooks.smashDemo = (look) => lobbyDemo.smash(look); // 💥 꾸미기 🏓 스매시 연출 보여 주기 (shop.md 8장 ②)
@@ -190,7 +192,9 @@ function loop() {
   const inPlaza = plazaFrame(now);
   // 광장만 보일 때는 그림자를 0.5초마다만 다시 그린다: 광장 물건은 거의 안 움직이고(사람은 발밑 동그라미 그림자) 그림자 그리기가 매 프레임 장면을 한 번 더 그리는 일이라서 (느린 PC, 광장 20장)
   const sm = world.renderer.shadowMap;
-  if (inPlaza && !game && !bubbleArena() && !world.arena?.root.visible) { sm.autoUpdate = false; if (now - shadowT > 0.5 || now < shadowT) { shadowT = now; sm.needsUpdate = true; pevent('그림자 다시 그림'); } }
+  // 물결이 퍼지는 2초 동안은 그림자를 아예 다시 그리지 않는다: 진하기가 0이라 안 보이는데 두 세상을 한 번 더 그리던 일 (12/13 렉 1단계)
+  if (waveMoving()) { sm.autoUpdate = false; shadowT = -1e9; }
+  else if (inPlaza && !game && !bubbleArena() && !world.arena?.root.visible) { sm.autoUpdate = false; if (now - shadowT > 0.5 || now < shadowT) { shadowT = now; sm.needsUpdate = true; pevent('그림자 다시 그림'); } }
   else sm.autoUpdate = true;
   // 위치가 있는 소리 크기: 경기·대기실(연습 스윙)은 그대로, 로비·꾸미기 배경 랠리는 작게
   if (game) {
@@ -283,7 +287,7 @@ const perf = PERF_ON ? createPerfPanel(world) : null;
 requestAnimationFrame(loop);
 // 86: 디버그 훅은 ?debug 파라미터가 있거나 개발 모드일 때만 노출한다 (출시 빌드에서는 숨김).
 // check.cjs 브라우저 테스트는 ?debug=1로 페이지를 연다.
-if (new URLSearchParams(location.search).has('debug') || import.meta.env.DEV) window.__smash = { crash: crashDebug, offline: offlineDebug, notice: noticeDebug, entry: entryDebug, rm: rmDebug, qm: qmDebug, goal: goalDebug, plaza: plazaDebug, fish: fishDebug, cats: catsDebug, props: propsDebug, town: townDebug, sights: sightsDebug, commute: commuteDebug, bfBoat: bfBoatDebug, bfCrew: bfCrewDebug, xmasWish: xmasWishDebug, xmasSnow: xmasSnowDebug, xmasCarol: xmasCarolDebug, xmasAdvent: xmasAdventDebug, xmasTeaser: xmasTeaserDebug, photo: photoDebug, album: albumDebug, fourcut: fourCutDebug, photoPhone: photoPhoneDebug, full: fullscreenDebug, install: installDebug, PV, INTRO, world, testBan, shop: { testCoins, gacha, buyItem, equipItem, myEquip }, get intro() { return intro; }, get game() { return game; }, get match() { return match; }, get room() { return room; }, get crowd() { return crowd; } };
+if (new URLSearchParams(location.search).has('debug') || import.meta.env.DEV) window.__smash = { crash: crashDebug, offline: offlineDebug, notice: noticeDebug, entry: entryDebug, rm: rmDebug, qm: qmDebug, goal: goalDebug, plaza: plazaDebug, fish: fishDebug, cats: catsDebug, props: propsDebug, town: townDebug, sights: sightsDebug, commute: commuteDebug, bfBoat: bfBoatDebug, bfCrew: bfCrewDebug, xmasWish: xmasWishDebug, xmasSnow: xmasSnowDebug, xmasCarol: xmasCarolDebug, xmasAdvent: xmasAdventDebug, xmasTeaser: xmasTeaserDebug, xmasNews: xmasNewsDebug, photo: photoDebug, album: albumDebug, fourcut: fourCutDebug, photoPhone: photoPhoneDebug, full: fullscreenDebug, install: installDebug, PV, INTRO, world, testBan, shop: { testCoins, gacha, buyItem, equipItem, myEquip }, get intro() { return intro; }, get game() { return game; }, get match() { return match; }, get room() { return room; }, get crowd() { return crowd; } };
 // 창·버튼의 이모지 → 단색 선 아이콘 (design.md 1장). 말하기 문구(.pz-chat)는 data-emoji로 그대로
 // 2단계: 알림 글(토스트)·업적 알림·경기 화면·VS 소개도 (응원 버튼·팀 색 하트는 data-emoji로 그대로)
 for (const id of ['lobby', 'login', 'pin-change', 'rank', 'dress', 'updates', 'howto', 'rec-nudge', 'toast', 'ach-pop', 'hud', 'vs-intro']) watchIcons(document.getElementById(id));
