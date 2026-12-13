@@ -684,7 +684,7 @@ function fillPhotos(root) {
   });
 }
 
-function onTreeClick() {
+export function onTreeClick() { // ❄️ 대단장 창 '트리로 가기'도 이것 (news.js)
   const p = plazaApi.pos();
   const dx = p[0] - TREE.x, dz = p[1] - TREE.z;
   const L = Math.hypot(dx, dz) || 1;
