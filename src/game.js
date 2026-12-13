@@ -24,6 +24,28 @@ const ARROW = { '-1': ' ←', '0': ' ↑', '1': ' →' };
 // 💥 스매시 연출 (docs/dev/smash.md 1단계 기본 효과, 보기만): 멈춤 동안 배경이 어두워지고(dark) 카메라가 당겨지고 공이 빛을 모음 → 출발 순간 '쾅'
 // back = 출발 뒤 원래대로 돌아오는 시간(초)
 const SMASH_FX = { dark: 0.85, back: 0.25, shake: 1.4, slow: 0.15 }; // slow = 멈춤 동안 세상 빠르기
+// 🔍 받는 쪽(상대 편) 화면 줌인 시안 (smash.md 5단계, 사용자 고르기 전). 테스트 버전·개발에서만 주소 끝 &smashcam=a|b|c, 없으면 지금 그대로
+// fov = 화각을 몇 도 더 좁힐지 · look = 공 쪽으로 얼마나 볼지 · push = 카메라가 공 쪽으로 몇 m 다가갈지 · back = 출발 몇 초 전에 원래 자리(모두 0)
+const SMASH_RECV = {
+  a: { fov: 12, look: 0.5, push: 0, back: 0.05 },
+  b: { fov: 18, look: 0.7, push: 0.4, back: 0.1 },
+  c: { fov: 18, look: 0.7, push: 0.4, back: 0.1, low: 0.45 }, // 두 박자: 처음엔 45%로 살짝 → 끝 무렵 '쿵' 100%
+};
+let recvCam = null;
+try {
+  const q = new URLSearchParams(location.search).get('smashcam');
+  if ((import.meta.env.DEV || import.meta.env.VITE_VERCEL_ENV !== 'production') && SMASH_RECV[q]) recvCam = q;
+} catch { /* 주소 없음 */ }
+const ease = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+// 받는 쪽 줌인 세기 0~1 (now·t·t0 = 방장 시계). 출발 전에 0으로 돌아와 날아오는 동안 카메라가 안 움직임
+function recvZoomK(v, now, t, t0) {
+  const P = SMASH_RECV[v], end = t0 - P.back, OUT = 0.15;
+  const out = 1 - ease((now - (end - OUT)) / OUT); // 끝에서 0.15초 동안 원래대로
+  const inK = ease((now - t) / 0.18);
+  if (!P.low) return Math.min(inK, out);
+  const punch = ease((now - (end - OUT - 0.2)) / 0.07); // 돌아오기 0.2초 전에 0.07초 만에 '쿵'
+  return Math.min(inK * (P.low + (1 - P.low) * punch), out);
+}
 // 찬스볼이 네트워크 너머 선수에게 갈 때: 칠 순간이 지나도 소식이 없으면 공을 그 자리에 잠깐 세워 두고 기다린다(최대 WAIT_MAX초).
 // 스매시 소식이 늦게 와도 공이 상대를 지나쳤다가 되돌아오지 않고, 멈춤 연출로 끊김 없이 이어진다
 const WAIT_MAX = 0.6;
@@ -771,6 +793,7 @@ export class Game {
     this.w.smashLook.chargeOff();
     this.w.smashCharge = 0;
     this.w.smashZoom = 0;
+    this.w.smashRecv = null;
   }
 
   // 매 프레임: 멈춤(어두워짐·당김·빛 모으기) → 출발(쾅·흔들림·불꽃) → 원래대로
@@ -784,6 +807,12 @@ export class Game {
       const inK = Math.min(1, (now - s.t) / 0.15); // 처음 0.15초 동안 빠르게 들어감
       w.smashCharge = u;
       w.smashZoom = inK;
+      // 🔍 받는 쪽(상대 편 선수) 화면만 더 당김 — 친 사람·관전은 그대로
+      if (recvCam && !this.spectator && this.mySide !== s.side) {
+        const P = SMASH_RECV[recvCam], r = recvZoomK(recvCam, now, s.t, s.t0);
+        w.smashZoom = 0;
+        w.smashRecv = { fov: P.fov * r, look: P.look * r, push: P.push * r };
+      }
       this.smashDark = SMASH_FX.dark * inK;
       w.timeScale = 1 - (1 - SMASH_FX.slow) * inK; // 세상이 느려짐 (친 사람 스윙·공은 그대로)
       w.arenaFx?.('charge', { k: Math.min(1, inK * 0.35 + u * 0.75) }); // 🌨️ 배경: 마을 불이 하나둘 꺼짐
@@ -801,6 +830,7 @@ export class Game {
     const k = Math.max(0, 1 - (now - s.t0) / SMASH_FX.back);
     w.smashCharge = 0;
     w.smashZoom = k * k;
+    if (w.smashRecv) { w.smashRecv = null; w.smashZoom = 0; } // 받는 쪽 줌인 시안: 이미 원래 자리 (날아오는 동안 카메라 그대로)
     this.smashDark = SMASH_FX.dark * k;
     if (k <= 0) { this.smash = null; this.smashDark = 0; w.smashZoom = 0; }
   }
