@@ -32,7 +32,8 @@ export function breakAt(ms = nowMs()) {
 
 // 🎉 이번 주 탁구·09시 코인 +150% (사용자 확정 12/6, SQL 77 pingpong__boost_pct와 같은 날짜). 그동안 쉬는 시간 +50%는 쉼.
 //   끝나면 저절로 원래대로. 서버 코인은 서버 시계로, 여기는 화면 알림·로컬 가짜 서버만
-export const BOOST = { pct: 150, end: Date.parse('2026-12-14T00:00:00+09:00'), until: '12/13(일)' };
+//   12/13 사용자 요청: 조기 종료 (원래 12/14 0시까지) — 서버는 SQL 108 (pingpong__boost_pct = 0)
+export const BOOST = { pct: 150, end: Date.parse('2026-12-13T00:00:00+09:00'), until: '12/12(토)' };
 export const boostAt = (ms = nowMs()) => (ms < BOOST.end ? BOOST : null);
 
 // 쉬는 시간 안내 글자 (광장 시계탑, ui/plazaBoards.js): [위 줄, 아래 줄]

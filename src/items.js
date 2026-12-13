@@ -14,13 +14,13 @@ export { smashImage };
 // 상점 아이템 목록 (기획서 4장). 이름·모양은 여기, 뽑기·구매 규칙은 서버(supabase/06_shop.sql)가 정한다.
 // ⚠️ 아이템을 추가·변경하면 06_shop.sql의 pingpong_items 목록(insert)도 똑같이 고쳐야 한다.
 //
-// pool: 'char' 캐릭터 뽑기(탁구채·머리·얼굴·악세사리·몸·스매시 연출·감정표현) | 'arena' 경기장 뽑기(탁구대·배경·탁구공) | 'xmas' 크리스마스 한정
+// pool: 'char' 캐릭터 뽑기(머리·얼굴·악세사리·몸·감정표현) | 'arena' 🏓 탁구 뽑기(배경·탁구채·탁구공·탁구대·스매시 연출 — 예전 '탁구 뽑기', 키는 그대로, SQL 101) | 'xmas' 크리스마스 한정
 // grade: 'common' 일반 | 'rare' 고급 | 'legend' 전설.  기본 아이템(default)은 처음부터 가지고 있고 팔지 않는다.
 
 export const POOLS = {
-  char: { name: '캐릭터 뽑기', icon: '🎽', desc: '탁구채 · 머리 · 얼굴 · 악세사리 · 몸 · 스매시 연출 · 감정표현', pity: 40 },
-  arena: { name: '경기장 뽑기', icon: '🏟️', desc: '탁구대 · 배경 · 탁구공', pity: 40 },
-  xmas: { name: '크리스마스 뽑기', icon: '🎄', desc: '한정 머리 · 얼굴 · 악세사리 · 몸 · 탁구채 · 경기장 · 감정표현', pity: 25 },
+  char: { name: '캐릭터 뽑기', icon: '🎽', desc: '머리 · 얼굴 · 악세사리 · 몸 · 감정표현', pity: 40 },
+  arena: { name: '탁구 뽑기', icon: '🏓', desc: '배경 · 탁구채 · 탁구공 · 탁구대 · 스매시 연출', pity: 40 }, // 🗂️ shop.md 8장 ③
+  xmas: { name: '크리스마스 뽑기', icon: '🎄', desc: '캐릭터(머리 · 얼굴 · 악세사리 · 몸 · 감정표현) · 탁구(배경 · 탁구채 · 탁구공 · 탁구대) 한정', pity: 25 },
 };
 export const GRADES = {
   common: { name: '일반', rate: 0.7, buy: 500, pieces: 50, dup: 2 },
@@ -41,12 +41,12 @@ export const forSale = (it) => it.grade !== 'default' && it.sale !== false && !S
 
 // 카테고리. 순서대로 옷장 탭에 나온다. ready=false는 아직 아이템이 없음(곧 열림)
 export const CATS = {
-  paddle: { name: '탁구채', pool: 'char', ready: true },
+  paddle: { name: '탁구채', pool: 'arena', ready: true }, // 🏓 탁구 뽑기 (12/12, SQL 101)
   head: { name: '머리', pool: 'char', ready: true },
   face: { name: '얼굴', pool: 'char', ready: true },
   acc: { name: '악세사리', pool: 'char', ready: true },
   body: { name: '몸', pool: 'char', ready: true },
-  smash: { name: '스매시 연출', pool: 'char', ready: true }, // 💥 smash.md 3단계 (예전 '궤적' 자리)
+  smash: { name: '스매시 연출', pool: 'arena', ready: true }, // 💥 smash.md 3단계 (예전 '궤적' 자리)
   table: { name: '탁구대', pool: 'arena', ready: true },
   bg: { name: '배경', pool: 'arena', ready: true },
   ball: { name: '탁구공', pool: 'arena', ready: true },
@@ -142,8 +142,8 @@ export const ITEMS = [
   ...FACE_LIST.map((f) => ({ id: 'face_' + f.id, cat: 'face', name: f.name, grade: f.grade, face: f.id, ...(f.pool ? { pool: f.pool } : {}), ...(f.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),
   // 악세사리 (모양은 accs.js, 모자·얼굴과 동시 착용). 기본 = 없음
   { id: 'acc_none', cat: 'acc', name: '없음', grade: 'default' },
-  ...ACCS.map((a) => ({ id: 'acc_' + a.id, cat: 'acc', name: a.name, grade: a.grade, acc: a.id, ...(a.pool ? { pool: a.pool } : {}), ...(a.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),
-  // 배경 (경기장 뽑기). arena = scene.js의 setArena / arenas.js의 ARENAS 이름. 방에서는 방장 것이 모두에게 보인다
+  ...ACCS.map((a) => ({ id: a.item || 'acc_' + a.id, cat: 'acc', name: a.name, grade: a.grade, acc: a.id, ...(a.pool ? { pool: a.pool } : {}), ...(a.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),
+  // 배경 (탁구 뽑기). arena = scene.js의 setArena / arenas.js의 ARENAS 이름. 방에서는 방장 것이 모두에게 보인다
   { id: 'bg_gym', cat: 'bg', name: '체육관·강당', grade: 'default', arena: 'gym' },
   { id: 'bg_classroom', cat: 'bg', name: '교실', grade: 'common', arena: 'classroom' },
   { id: 'bg_training', cat: 'bg', name: '교육장', grade: 'common', arena: 'training' },
@@ -154,10 +154,10 @@ export const ITEMS = [
   { id: 'bg_beach', cat: 'bg', name: '해변', grade: 'rare', arena: 'beach' },
   { id: 'bg_bakery', cat: 'bg', name: '빵집', grade: 'rare', arena: 'bakery' },
   { id: 'bg_snow', cat: 'bg', name: '눈 오는 밤', grade: 'legend', arena: 'snow', pool: 'xmas', sale: SEASON_XMAS },
-  // 탁구공 (경기장 뽑기). ball = balls.js의 BALLS id, sound = 바운드음(audio.js의 BOUNCE_SKINS). 방에서는 방장 것이 모두에게 보인다
+  // 탁구공 (탁구 뽑기). ball = balls.js의 BALLS id, sound = 바운드음(audio.js의 BOUNCE_SKINS). 방에서는 방장 것이 모두에게 보인다
   { id: 'ball_white', cat: 'ball', name: '흰색', grade: 'default', ball: 'white' },
   ...BALLS.map((b) => ({ id: 'ball_' + b.id, cat: 'ball', name: b.name, grade: b.grade, ball: b.id, ...(b.sound ? { sound: b.sound } : {}), ...(b.hatch ? { hatch: b.hatch } : {}), ...(b.pool ? { pool: b.pool } : {}), ...(b.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),
-  // 탁구대 (경기장 뽑기). table = tables.js의 TABLES id. 방에서는 방장 것이 모두에게 보인다. 공 튀는 소리는 안 바뀜(공이 정함)
+  // 탁구대 (탁구 뽑기). table = tables.js의 TABLES id. 방에서는 방장 것이 모두에게 보인다. 공 튀는 소리는 안 바뀜(공이 정함)
   ...TABLES.map((t) => ({ id: 'table_' + t.id, cat: 'table', name: t.grade === 'default' ? '파랑' : t.name, grade: t.grade, table: t.id, ...(t.pool ? { pool: t.pool } : {}), ...(t.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),
   // 감정표현 (캐릭터 뽑기 · 크리스마스 한정). emote = src/emotes.js EMOTES 키
   // 💥 스매시 연출 (smash.md 3단계, 사용자 확정 12/12: 기본 = 모두 가진 하양·금빛, 고급 3종). fx = smashLook.js SMASH_LOOKS 키 · match.js SMASH_PAUSE 키
@@ -171,7 +171,7 @@ for (const it of ITEMS) if (!it.pool) it.pool = CATS[it.cat].pool;
 export const ITEM = Object.fromEntries(ITEMS.map((it) => [it.id, it]));
 
 // 장착 정보(equip = { paddle: 'paddle_blue', ... })에서 카테고리의 아이템
-export const equipped = (equip, cat) => ITEM[equip?.[cat]] || ITEM[DEFAULTS[cat]];
+export const equipped = (equip, cat) => { const it = ITEM[equip?.[cat]]; return it && it.cat === cat ? it : ITEM[DEFAULTS[cat]]; }; // 칸이 바뀐 아이템(영웅 가면 head → acc)은 옛 칸에서 무시
 // 💥 이 사람의 스매시 연출 키 (남이 보낸 장착 정보도 목록에 있는 것만)
 export const smashFx = (equip) => { const it = ITEM[equip?.smash]; return it?.cat === 'smash' ? it.fx : 'basic'; };
 // 고른 감정표현 4칸 (equip.emote) → [아이템 id | null] ×4. 남이 보낸 값도 이걸로 걸러 씀(목록에 있는 감정표현만, 같은 것 두 번 X)

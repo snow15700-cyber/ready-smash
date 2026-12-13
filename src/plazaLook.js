@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { WX2, WXU } from './plazaWeather2.js';
 import { PIER } from './campusLayout.js';
+import { hold } from './perfProbe.js';
 
 const q = (new URLSearchParams(location.search).get('look') || '').toUpperCase();
 const FORCED = q.length === 1 && 'ABCD'.includes(q);
@@ -52,6 +53,7 @@ const G = { t0: 0, n: 0, last: 0, on0: 0, slow: 0 };
 const SLOW_FPS = 50;
 export function liteGuard(now, world) {
   if (LITE_FORCED || lite.step >= 4) return;
+  if (hold.on) { G.last = 0; return; } // 🔎 렉 찾기 판이 재는 중 — 끼어들지 않음 (끝나면 처음부터 다시 잼)
   if (now - G.last > 1.5) { G.t0 = 0; G.n = 0; G.on0 = now; G.slow = 0; } // 처음·탭 다녀옴·광장 밖에 있다 옴 → 다시 (아주 느린 PC도 재지게 1.5초)
   G.last = now;
   if (now - G.on0 < 3) return; // 막 켜진 직후(셰이더 준비)는 빼고

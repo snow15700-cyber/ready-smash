@@ -17,7 +17,7 @@ let q = '';
 let onlyOff = false;
 
 const POOL_ORDER = ['char', 'arena', 'xmas'];
-const POOL_NAME = { char: '🎽 캐릭터 뽑기', arena: '🏟️ 경기장 뽑기', xmas: '🎄 크리스마스' };
+const POOL_NAME = { char: '🎽 캐릭터 뽑기', arena: '🏓 탁구 뽑기', xmas: '🎄 크리스마스' };
 const GRADE_NAME = { common: '일반', rare: '고급', legend: '전설' };
 const LOCK_TEXT = { xmas: '🎄 운영 탭에서 한꺼번에', ach: '🏆 업적 보상 (안 팖)' };
 const saleHtml = (on) => (on ? '<span class="adm-pill on">판매 중</span>' : '<span class="adm-pill bad">판매 중지</span>');

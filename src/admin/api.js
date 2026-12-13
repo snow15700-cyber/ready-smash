@@ -62,5 +62,12 @@ export const api = {
   items: () => call('pingpong_admin_items', { p_token: tok() }),
   itemSale: (id, on, reason) => call('pingpong_admin_item_sale', { p_token: tok(), p_item: id, p_on: on, p_reason: reason }),
   adminShop: (closed, reason) => call('pingpong_admin_shop', { p_token: tok(), p_closed: closed, p_reason: reason }),
+  // 🎄 소원 (SQL 103) — 숨긴 것까지 모두 · 고치기 · 숨기기/되살리기 · 지우기
+  wishes: (q, hiddenOnly, limit) => call('pingpong_admin_wishes', { p_token: tok(), p_q: q, p_hidden_only: hiddenOnly, p_limit: limit }),
+  wishEdit: (id, text, reason) => call('pingpong_admin_wish_edit', { p_token: tok(), p_id: id, p_text: text, p_reason: reason }),
+  wishHide: (id, hidden, reason) => call('pingpong_admin_wish_hide', { p_token: tok(), p_id: id, p_hidden: hidden, p_reason: reason }),
+  wishPhoto: (id) => call('pingpong_admin_wish_photo', { p_token: tok(), p_id: id }), // 109 📷
+  wishPhotoDelete: (id, reason) => call('pingpong_admin_wish_photo_delete', { p_token: tok(), p_id: id, p_reason: reason }),
+  wishDelete: (id, reason) => call('pingpong_admin_wish_delete', { p_token: tok(), p_id: id, p_reason: reason }),
   adminNotice: (text, level, hours, reason) => call('pingpong_admin_notice', { p_token: tok(), p_text: text, p_level: level, p_hours: hours, p_reason: reason }),
 };

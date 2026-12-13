@@ -145,11 +145,15 @@ export function setNameTagsHidden(on) {
 // 금빛 이름표 다시 그리기 몫 (그리기 한 번마다 2개까지, setTag)
 const goldBudget = { frame: -1, n: 0 }, goldV = new THREE.Vector3();
 
+// 그림자 비교 스위치 (optimization.md 8번, 12/12): 노트북에서 ?fps=1과 같이 켜서 그림자가 얼마나 무거운지 재 보기 — 진짜 서비스 주소에선 꼬리표가 지워짐(P-05)
+//   ?shadow=0 = 그림자 끔 · ?shadow=hard = 가장자리 딱딱한 그림자(Basic, 한 점에 확인 1번, 가장 가벼움) · 없으면 지금처럼(PCF, 가장자리 살짝 흐림)
+const SHADOW_Q = new URLSearchParams(location.search).get('shadow');
+export const SHADOW_MODE = SHADOW_Q === '0' ? 'off' : SHADOW_Q === 'hard' ? 'hard' : 'soft';
 export function createWorld(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(pxRatio()); // 느린 PC는 저절로 낮춤 (plazaLook.js liteGuard)
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = SHADOW_MODE !== 'off';
+  renderer.shadowMap.type = SHADOW_MODE === 'hard' ? THREE.BasicShadowMap : THREE.PCFShadowMap; // three 0.187은 PCFSoft를 없애고 PCF로 바꿔 씀(경고만) → 처음부터 PCF
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   installGrade(renderer); // 광장 색보정을 재질 안에서 (optimization.md 7-B, ?grade=post = 예전 방식)
 
@@ -168,7 +172,7 @@ export function createWorld(canvas) {
   sun.shadow.bias = -0.0005;
   scene.add(sun);
 
-  // 배경 (경기장 뽑기의 '배경'). 체육관도 배경 하나로 다룬다. setArena(id)로 언제든 바꾼다
+  // 배경 (탁구 뽑기의 '배경'). 체육관도 배경 하나로 다룬다. setArena(id)로 언제든 바꾼다
   // 주소에 ?bg=... 가 있으면 그 배경으로 고정 (시안 보기용)
   const urlBg = arenaFromUrl();
   const hemi = scene.children.find((o) => o.isHemisphereLight);
@@ -228,7 +232,8 @@ export function createWorld(canvas) {
     // (12/2 고침: 전에는 이때 arena가 없어 멈춰서 ?bg= 주소로 열면 화면이 안 나왔음)
     const e = arena || a;
     scene.fog = new THREE.Fog(e.sky, e.fog[0], e.fog[1]);
-    camera.far = e.far; camera.updateProjectionMatrix();
+    // 보이는 거리는 넘겨받은 것(광장이면 광장 700) — 12/13 고침: 전에는 광장도 고른 배경 값(체육관 80)을 써서 하늘 공(반지름 90) 꼭대기가 잘려 하늘에 다각형 구멍이 보였음
+    camera.far = a.far || e.far; camera.updateProjectionMatrix();
     const [hs, hg, hi] = e.light.hemi;
     hemi.color.set(hs); hemi.groundColor.set(hg); hemi.intensity = hi;
     sun.color.set(e.light.sun[0]); sun.intensity = e.light.sun[1]; sun.position.set(...e.light.sun[2]);
@@ -285,7 +290,12 @@ export function createWorld(canvas) {
     const b0 = bg0;
     applyEnv(arena);
     // 배경 그림(텍스처)도 미리 그래픽 카드에 올려 둔다
-    arena.root.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k of ['map', 'emissiveMap', 'alphaMap', 'normalMap']) if (m[k]?.isTexture) renderer.initTexture(m[k]); });
+    // 12/13: 한 프레임에 다 올리면 멈칫해서 프레임마다 4ms 안에서 나눠 올림 (optimization.md 9번)
+    const texs = new Set();
+    arena.root.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k of ['map', 'emissiveMap', 'alphaMap', 'normalMap']) if (m[k]?.isTexture) texs.add(m[k]); });
+    const tq = [...texs];
+    const up = () => { const t0 = performance.now(); while (tq.length && performance.now() - t0 < 4) renderer.initTexture(tq.shift()); if (tq.length) requestAnimationFrame(up); };
+    requestAnimationFrame(up);
     renderer.compileAsync(scene, camera).catch(() => {});
     // 되돌리기 (광장 하늘·빛은 plazaSky가 매 프레임 다시 맞춘다)
     plaza.root.visible = shown[0]; arena.root.visible = shown[1]; if (table) table.visible = shown[2];
@@ -659,6 +669,8 @@ export function createWorld(canvas) {
     tableRally: 0, // 지금 랠리 수 (game.js가 넣음, 오락실 게임기 콤보)
     // 득점: 전설 탁구대 연출 (z = 공이 빠져나간 끝, smash = 스매시로 득점)
     tableScore(info) { table?.userData.score?.(info, fx); },
+    // 배경 연출 신호 (game.js): 'charge' 스매시 멈춤 {k} · 'launch' 출발 · 'score' 득점 {side, z, smash, big} — 눈 오는 밤 등
+    arenaFx(type, info) { arena?.fx?.(type, info); },
     get ballSound() { return ballModel?.userData.sound || null; },
     // 공이 delay초 뒤에 튄다 (game.js·lobbyDemo.js가 소리와 같은 세그먼트로 예약): 공의 튈 때 반응 + 효과
     ballBounce(delay, p, smash, floor) {
@@ -859,7 +871,7 @@ export function makeCharacter(paddleColor) {
   const syncHat = () => {
     for (const m of outfit?.hatHide || []) m.visible = !hat;
     const hideFace = !!(outfit?.hideHead || hat?.hideFace);
-    if (face) face.group.visible = !hideFace;
+    if (face) face.group.visible = !hideFace && !acc?.hideFace; // 🦸 영웅 가면(악세사리)도 얼굴을 가림
     if (acc) acc.group.visible = !hideFace;
   };
   // 얼굴 꾸미기 (faces.js의 makeFace): 흰 머리 앞면에 그린 그림. null이면 얼굴 없음(기본)

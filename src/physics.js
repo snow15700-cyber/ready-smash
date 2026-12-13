@@ -21,10 +21,10 @@ export const HOLD = 0.09;
 export const WIN = { perfect: 0.045, good: 0.1, bad: 0.17, whiff: 0.5 };
 // 늦게 친 쪽은 더 좁게 (공이 몸을 지나간 뒤에 넘어가지 않게). bad를 넘기면 블록도 놓침
 export const WIN_LATE = { perfect: 0.045, good: 0.08, bad: 0.14 };
-// 랠리 단계 (사용자 확정): 화면에 보이는 랠리가 20·40·60회를 넘으면 한 단계씩 올라간다.
+// 랠리 단계 (사용자 확정): 화면에 보이는 랠리가 10·20·30회를 넘으면 한 단계씩 올라간다.
 // 단계가 오를수록 GOOD 범위가 PERFECT 쪽으로 좁아져(PERFECT·BAD 범위는 그대로) BAD → 찬스볼이 늘어난다.
 // 블록: 1단계부터 GOOD 범위 밖 블록 = 찬스볼, 2단계부터 모든 블록 = 찬스볼 (match.js computeShot)
-export const TIER_RALLY = [20, 40, 60];
+export const TIER_RALLY = [10, 20, 30]; // 12/12 사용자 확정 (예전 20·40·60)
 const GOOD_BY_TIER = [[0.1, 0.08], [0.085, 0.07], [0.07, 0.06], [0.055, 0.05]]; // [일찍, 늦게]
 const WINS = GOOD_BY_TIER.map(([e, l]) => [{ ...WIN, good: e }, { ...WIN_LATE, good: l }]);
 // 보이는 랠리 수 → 단계 (0~3)
@@ -214,7 +214,6 @@ const SHOT = {
   good:    { T: 0.62, depth: 0.95, aim: 0.5, jit: 0.15 },
   bad:     { T: 0.98, depth: 0.5, aim: 0.3, jit: 0.22 },
   block:   { T: 0.85, depth: 0.62, aim: 0.38, jit: 0.08 },
-  out:     { T: 0.6, depth: 1.95, aim: 0.45, jit: 0.2 }, // 스매시를 어설프게 받음: 테이블 끝을 넘겨 아웃
 };
 
 // 등급과 방향으로 공의 출발 속도를 계획한다
@@ -243,6 +242,43 @@ export function planShot(from, hitter, grade, dir, seed, serve = false, speed = 
     T += 0.04;
   }
   return v;
+}
+
+// 💥 스매시를 어설프게 받았을 때(BAD·GOOD 밖 블록) 공이 나가는 모습 (docs/dev/gameplay.md 3장, 12/12 사용자 확정)
+// 내가 친 대로: 일찍 침·블록 → 🥅 네트 / 늦게 침 → 🚀 길게(65%) 또는 ☁️ 하늘로(35%). 좌·중·우는 내 스윙 방향(dir)
+// 결정론적(seed) → { v, type: 'net'|'long'|'sky' }. 어떤 경우든 받는 쪽 탁구대에는 떨어지지 않는다
+export function planOut(from, hitter, dir, seed, early) {
+  const r = rng(seed ^ 0x5bd1e995);
+  const rs = sideSign(1 - hitter);
+  const mirror = hitter === 0 ? 1 : -1;
+  const d = Math.sign(Math.round(dir)) * mirror; // -1·0·1 (치는 사람 화면 기준 → 세상 x)
+  const aim = (y, x, z, T) => [(x - from[0]) / T, (y - from[1] + 0.5 * G * T * T) / T, (z - from[2]) / T];
+  if (early) {
+    // 네트 아래쪽에 박힌다: 네트 면(z=0)에 높이 TY+0.04~0.11, 좌·중·우 ±0.45
+    const x = d * 0.45 + (r() * 2 - 1) * 0.08;
+    const y = TY + 0.04 + r() * 0.07;
+    const T = 0.3 + r() * 0.08;
+    return { v: aim(y, x, 0, T), type: 'net' };
+  }
+  if (r() < 0.65) {
+    // 길게: 정면은 탁구대 끝을 한참 넘겨(1.2~1.6m 뒤), 옆은 탁구대 옆으로 크게 빗나감
+    const x = d === 0 ? (r() * 2 - 1) * 0.3 : d * (1.05 + r() * 0.3);
+    const z = rs * (d === 0 ? HALF_L + 1.2 + r() * 0.4 : 1.2 + r() * 0.9);
+    let T = 0.55;
+    let v;
+    for (let k = 0; k < 25; k++) { // 네트는 넘기게
+      v = aim(TY + R, x, z, T);
+      const dn = -from[2] / v[2];
+      if (from[1] + v[1] * dn - 0.5 * G * dn * dn > TY + NET_H + R + 0.08) break;
+      T += 0.04;
+    }
+    return { v, type: 'long' };
+  }
+  // 하늘로: 높이 솟았다가(약 2.5m 위) 탁구대 끝 너머로 떨어짐
+  const x = d * 0.8 + (r() * 2 - 1) * 0.3;
+  const z = rs * (HALF_L + 0.4 + r() * 0.6);
+  const T = 1.4 + r() * 0.2;
+  return { v: aim(TY + R, x, z, T), type: 'sky' };
 }
 
 // 💥 스매시: 출발 → 받는 사람이 칠 이상적인 순간까지 정확히 fly초가 걸리게 속도와 회전을 정한다 (docs/dev/smash.md) → { v, g }

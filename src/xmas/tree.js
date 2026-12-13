@@ -37,6 +37,18 @@ function coneRadiusAt(y) {
   return best;
 }
 
+// 👆 누르는 곳 모양 (12/13 사용자 요청: 원기둥 대신 트리 원뿔 모양 + 바닥 선물 상자들도) — arena-plaza.js 'xmas_tree' spot → plazaView.js hitProfile
+//   높이 y(트리 안쪽 좌표, 바닥 0)에서 이 반지름 안이면 트리. 바닥 선물 띠(반지름 3.45~3.67 + 상자 반 폭) · 화단 위 선물 · 5단 잎 · 꼭대기 별
+export const TREE_HIT = { R: 4.0, H: 11.45 };
+export function treeHitRadius(y) {
+  if (y < 0 || y > TREE_HIT.H) return 0;
+  if (y <= 1.0) return 3.98; // 바닥 선물 상자 띠 + 돌 계단
+  let r = y <= 1.62 ? 3.4 : 0; // 화단 + 화단 위 선물
+  r = Math.max(r, coneRadiusAt(y) + 0.12);
+  if (y >= 9.85) r = Math.max(r, 0.8); // 별
+  return r;
+}
+
 function makeStarGeo() {
   const sh = new THREE.Shape();
   const outer = 0.72, inner = 0.31;
@@ -57,7 +69,7 @@ function makeCandyTex() {
   return canvasTex(64, 64, (g) => {
     g.fillStyle = '#fff9f2';
     g.fillRect(0, 0, 64, 64);
-    g.fillStyle = '#B82626';
+    g.fillStyle = '#A9C6D1';
     for (let i = -64; i < 128; i += 16) {
       g.beginPath();
       g.moveTo(i, 0); g.lineTo(i + 8, 0); g.lineTo(i + 72, 64); g.lineTo(i + 64, 64);
@@ -69,9 +81,9 @@ function makeCandyTex() {
 
 function makeGiftTex() {
   return canvasTex(64, 64, (g) => {
-    g.fillStyle = '#6D2323';
+    g.fillStyle = '#547792';
     g.fillRect(0, 0, 64, 64);
-    g.fillStyle = '#E5D0AC';
+    g.fillStyle = '#EAE0CF';
     g.fillRect(26, 0, 12, 64);
     g.fillRect(0, 26, 64, 12);
     g.strokeStyle = 'rgba(255,255,255,0.28)';
@@ -107,8 +119,8 @@ export function buildXmasTree(anim) {
 
   // 2) 받침 화단 (낮은 돌 계단 + 딥 버건디 화단 벽 + 샴페인 골드 테두리 + 눈 덮인 윗면)
   const stoneM = new THREE.MeshLambertMaterial({ color: 0xd8d2c6 });
-  const burgM = new THREE.MeshLambertMaterial({ color: 0x6D2323 });
-  const creamM = new THREE.MeshLambertMaterial({ color: 0xE5D0AC });
+  const burgM = new THREE.MeshLambertMaterial({ color: 0x547792 });
+  const creamM = new THREE.MeshLambertMaterial({ color: 0xEAE0CF });
   const snowM = new THREE.MeshLambertMaterial({ color: 0xedf4fa });
 
   const step = new THREE.Mesh(new THREE.CylinderGeometry(3.72, 3.9, 0.22, 16), stoneM);
@@ -130,7 +142,7 @@ export function buildXmasTree(anim) {
 
   const snowCap = new THREE.Mesh(new THREE.CircleGeometry(3.23, 24), snowM);
   snowCap.rotation.x = -Math.PI / 2;
-  snowCap.position.y = 0.825;
+  snowCap.position.y = 0.84; // 화단 윗면(0.825)보다 살짝 위 — 같은 높이면 깜빡임
   snowCap.receiveShadow = true;
   root.add(snowCap);
 
@@ -175,7 +187,7 @@ export function buildXmasTree(anim) {
     const r = coneRadiusAt(y) + 0.09;
     ribbonPts.push(new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r));
   }
-  const ribbonMat = new THREE.MeshLambertMaterial({ color: 0xE5D0AC, emissive: 0x7a5f2e, emissiveIntensity: 0.14 });
+  const ribbonMat = new THREE.MeshLambertMaterial({ color: 0xEAE0CF, emissive: 0x4A5A6A, emissiveIntensity: 0.14 });
   ribbonMat.userData.glow = [0.14, 0.58];
   const ribbon = new THREE.Mesh(
     new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ribbonPts), 72, 0.07, 5, false),
@@ -187,9 +199,9 @@ export function buildXmasTree(anim) {
 
   // 6) 트리 기본 꼬마전구 (색상별 InstancedMesh 3개 + 밤 빛 번짐 Points 1개)
   const BULB_COLS = [
-    { color: 0xE5D0AC, emissive: 0xFFE3A8 }, // 샴페인 크림 골드
-    { color: 0xA31D1D, emissive: 0xD63030 }, // 크림슨 레드
-    { color: 0x47663B, emissive: 0x67A353 }, // 포레스트 그린
+    { color: 0xEAE0CF, emissive: 0xFFE3A8 }, // 샴페인 크림 골드
+    { color: 0x94B4C1, emissive: 0xB8D4E0 }, // 크림슨 레드
+    { color: 0x0C2C55, emissive: 0xFFD08A }, // 포레스트 그린
   ];
   const BULB_PAT = [0, 0, 1, 0, 2];
   const buckets = [[], [], []];
@@ -253,7 +265,7 @@ export function buildXmasTree(anim) {
   root.add(halos);
 
   // 7) 꼭대기 황금 별 (천천히 회전 + 반짝임, 밤엔 부드러운 빛 번짐 스프라이트)
-  const starMat = new THREE.MeshLambertMaterial({ color: 0xffe49e, emissive: 0xffc84a, emissiveIntensity: 0.5 });
+  const starMat = new THREE.MeshLambertMaterial({ color: 0xFAB95B, emissive: 0xffc84a, emissiveIntensity: 0.5 });
   starMat.userData.glow = [0.45, 1.85];
   const star = new THREE.Mesh(makeStarGeo(), starMat);
   star.position.y = 10.65;
@@ -280,10 +292,12 @@ export function buildXmasTree(anim) {
 
   // 8) 트리 바닥 선물 상자 장식 (InstancedMesh 2개: 상자 + 리본 띠)
   const rnd = seeded(122502);
-  const giftColors = [0xA31D1D, 0x6D2323, 0x47663B, 0xE5D0AC];
+  // 상자 색 5가지 (12/13 사용자 지정) + 각 상자 리본 색 (같은 5색 안에서 잘 보이는 짝)
+  const giftColors = [0xBD4444, 0x677E61, 0xFF9C4C, 0xFAFAFA, 0x6E1A37];
+  const ribColors = [0xFAFAFA, 0xBD4444, 0xFAFAFA, 0xBD4444, 0xFF9C4C];
   const N_GIFTS = 12;
   const giftBoxes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xffffff }), N_GIFTS);
-  const giftRibs = new THREE.InstancedMesh(new THREE.BoxGeometry(1.04, 1.03, 0.22), new THREE.MeshLambertMaterial({ color: 0xE5D0AC }), N_GIFTS);
+  const giftRibs = new THREE.InstancedMesh(new THREE.BoxGeometry(1.04, 1.03, 0.22), new THREE.MeshLambertMaterial({ color: 0xffffff }), N_GIFTS);
   giftBoxes.castShadow = giftRibs.castShadow = false;
   giftBoxes.userData.noCast = giftRibs.userData.noCast = true;
   giftBoxes.userData.noBake = giftRibs.userData.noBake = true;
@@ -305,10 +319,12 @@ export function buildXmasTree(anim) {
     giftRibs.setMatrixAt(i, m4);
     tmpC.setHex(giftColors[i % giftColors.length]);
     giftBoxes.setColorAt(i, tmpC);
+    giftRibs.setColorAt(i, tmpC.setHex(ribColors[i % ribColors.length]));
   }
   giftBoxes.instanceMatrix.needsUpdate = true;
   if (giftBoxes.instanceColor) giftBoxes.instanceColor.needsUpdate = true;
   giftRibs.instanceMatrix.needsUpdate = true;
+  if (giftRibs.instanceColor) giftRibs.instanceColor.needsUpdate = true;
   root.add(giftBoxes, giftRibs);
 
   // 9) 둘레 바닥 조명 기둥 8개 (기존 분수 자리 조명 재사용) + 밤 바닥 빛 웅덩이
@@ -358,7 +374,7 @@ export function buildXmasTree(anim) {
   };
 
   // 10) 동적 소원 오너먼트 (종류별 InstancedMesh 4개 — 소원 개수에 따라 트리 겉면에 자동 배치)
-  const ornMatBall = new THREE.MeshLambertMaterial({ color: 0xC62828, emissive: 0x801515, emissiveIntensity: 0.16 });
+  const ornMatBall = new THREE.MeshLambertMaterial({ color: 0x7FA6BA, emissive: 0x3E5A72, emissiveIntensity: 0.16 });
   ornMatBall.userData.glow = [0.16, 0.72];
   const ornMatStar = new THREE.MeshLambertMaterial({ color: 0xF5D996, emissive: 0xd9a738, emissiveIntensity: 0.25 });
   ornMatStar.userData.glow = [0.25, 1.0];
@@ -384,13 +400,16 @@ export function buildXmasTree(anim) {
   }
 
   let wishCount = 0;
-  let pulse = null; // 방금 단 소원 잠깐 반짝 강조 { type, index, basePos, baseQuat, t0 }
+  let pulse = null; // 방금 단 소원 잠깐 반짝 강조 { type, index, basePos, baseQuat, t0 } — t0 = null이면 숨긴 채 기다림(🎬 컷씬)
+  const slotPos = new Map(); // 소원 id → 트리 안 자리 (컷씬이 날아갈 곳)
 
-  function setWishes(wishes = [], highlightId = null) {
+  // hold: 그 소원 오너먼트를 숨겨 두기 (🎬 소원 달기 컷씬에서 날아온 뒤 releasePulse()로 나타남)
+  function setWishes(wishes = [], highlightId = null, { hold = false } = {}) {
     const list = Array.isArray(wishes) ? wishes : [];
     wishCount = list.length;
     const counts = { ball: 0, star: 0, cane: 0, gift: 0 };
     pulse = null;
+    slotPos.clear();
     const goldenAngle = 2.399963229728653;
     const total = Math.max(1, list.length);
 
@@ -415,13 +434,15 @@ export function buildXmasTree(anim) {
         type === 'cane' ? -0.35 : (h - 0.5) * 0.25,
       );
       const qt = new THREE.Quaternion().setFromEuler(e);
-      const sc = new THREE.Vector3(1, 1, 1);
+      const held = hold && highlightId && w.id === highlightId;
+      const sc = new THREE.Vector3(1, 1, 1).setScalar(held ? 0.0001 : 1);
       m4.compose(p, qt, sc);
       ornPools[type].setMatrixAt(idx, m4);
       counts[type] = idx + 1;
+      if (w.id != null) slotPos.set(w.id, p.clone());
 
       if (highlightId && w.id === highlightId) {
-        pulse = { type, index: idx, basePos: p.clone(), baseQuat: qt.clone(), t0: performance.now() / 1000 };
+        pulse = { type, index: idx, basePos: p.clone(), baseQuat: qt.clone(), t0: held ? null : performance.now() / 1000 };
       }
     }
 
@@ -437,7 +458,7 @@ export function buildXmasTree(anim) {
   const fwCol = new Float32Array(N_FW * 3);
   const fwVel = new Float32Array(N_FW * 3);
   const fwDelay = new Float32Array(N_FW);
-  const fwPalette = [0xffe7a0, 0xE5D0AC, 0xffc44d, 0xff8a65, 0xffffff];
+  const fwPalette = [0xffe7a0, 0xEAE0CF, 0xffc44d, 0xff8a65, 0xffffff];
   const fwGeo = new THREE.BufferGeometry();
   fwGeo.setAttribute('position', new THREE.BufferAttribute(fwPos, 3));
   fwGeo.setAttribute('color', new THREE.BufferAttribute(fwCol, 3));
@@ -515,7 +536,7 @@ export function buildXmasTree(anim) {
         fwGeo.attributes.position.needsUpdate = true;
       }
     }
-    if (pulse) {
+    if (pulse && pulse.t0 != null) {
       const dt = performance.now() / 1000 - pulse.t0;
       const im = ornPools[pulse.type];
       if (dt < 2.2 && pulse.index < im.count) {
@@ -534,9 +555,33 @@ export function buildXmasTree(anim) {
     }
   });
 
+  // 🎬 소원 달기 컷씬 (src/xmas/wishCut.js): 그 소원 자리(월드 좌표) · 숨겨 둔 오너먼트 나타내기 · 오너먼트 모양 하나 복사
+  function slotWorld(id) {
+    const p = slotPos.get(id);
+    if (!p) return null;
+    root.updateMatrixWorld(true);
+    return root.localToWorld(p.clone());
+  }
+  function releasePulse() {
+    if (pulse && pulse.t0 == null) pulse.t0 = performance.now() / 1000;
+  }
+  function makeOrnament(type) {
+    const im = ornPools[type] || ornPools.ball;
+    const m = new THREE.Mesh(im.geometry, im.material);
+    if (type === 'cane') m.rotation.set(0.32, 0, -0.35);
+    m.castShadow = false;
+    m.userData.noCast = true;
+    m.userData.noBake = true;
+    return m;
+  }
+
   return {
     group: root,
     setWishes,
+    slotWorld,
+    releasePulse,
+    makeOrnament,
+    softTex,
     burstFirework,
     getWishCount: () => wishCount,
   };

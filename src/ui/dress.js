@@ -22,9 +22,10 @@ const loadGacha = () => (gachaMod ? Promise.resolve(gachaMod) : (gachaLoad ||= i
 let dressTab = 'closet'; // closet | gacha | title
 export const dressTabNow = () => dressTab;
 // 광장이 연결 (ui/plaza.js → ui/plazaGacha.js): gachaIntro(count) = 뽑기 기계에서 캡슐이 굴러 나오는 연출 (Promise, 못 하면 바로 끝남)
-export const dressHooks = { gachaIntro: null }; // 광장 카메라가 뽑기 탭이면 뽑기 기계를 비춘다 (ui/plaza.js)
+export const dressHooks = { gachaIntro: null, smashDemo: null }; // smashDemo(look) = 랠리에서 내가 스매시 (main.js) // 광장 카메라가 뽑기 탭이면 뽑기 기계를 비춘다 (ui/plaza.js)
 let shopTab = 'char'; // 뽑기 통 (char | arena | xmas)
-let closetCat = 'paddle'; // 옷장에서 보는 카테고리
+let closetCat = 'head'; // 옷장에서 보는 카테고리
+let closetGroup = 'char'; // 옷장 큰 탭 (char | pong, shop.md 8장)
 let selId = null; // 고른(입어 보는) 아이템. null이면 지금 장착한 것
 let shopBusy = false;
 let sureId = null; // '정말 살까요?' 확인 중인 버튼
@@ -54,7 +55,9 @@ function needLogin() {
 }
 
 export const setMsg = (html, ok = false) => { $('dress-msg').innerHTML = html; $('dress-msg').classList.toggle('ok', ok); };
-const ARENA_CATS = ['bg', 'table', 'ball'];
+const ARENA_CATS = ['bg', 'table', 'ball', 'paddle', 'smash']; // 🏓 탁구 탭은 모두 랠리 화면 (shop.md 8장 ②)
+// 💥 스매시 연출: 랠리에서 내가 한 번 스매시해서 보여 줌
+const showSmash = (it) => { if (it?.cat === 'smash') dressHooks.smashDemo?.(it.fx || 'basic'); };
 // 아이템 고르기 = 캐릭터에 입혀 보기
 function select(id) {
   selId = id;
@@ -76,7 +79,7 @@ export async function openDress(tab, cat = null) { // cat: 옷장 칩 (광장 �
   if (needLogin()) return;
   playUI('click');
   dressTab = tab;
-  if (cat && CATS[cat]) { closetCat = cat; pickSlot = -1; }
+  if (cat && CATS[cat]) { closetCat = cat; closetGroup = groupOf(cat); pickSlot = -1; }
   sureId = null;
   select(null);
   $('gacha-result').innerHTML = '';
@@ -113,40 +116,55 @@ export function renderDress() {
   renderSpot();
 }
 
-// 카테고리 칩: 첫 줄 = 캐릭터(탁구채·머리·얼굴·악세사리·몸), 둘째 줄 = 경기장+감정표현+궤적
-// 아이템이 아직 없는 카테고리는 숨김 (HANDOVER P-03, 12/10 — 예전: 흐리게 잠금). 크리스마스 악세사리처럼 나중에 생기면 저절로 보임
-const CHIP_ROWS = [['paddle', 'head', 'face', 'acc', 'body'], ['bg', 'ball', 'table', 'emote', 'smash']];
+// 🗂️ 옷장 큰 탭 (shop.md 8장, 12/12): 👤 캐릭터 / 🏓 탁구 → 그 아래 세부 칩. 크리스마스 한정은 각 칸 맨 위에 (🎄 탭은 없앰, 12/12 사용자)
+// 아이템이 아직 없는 카테고리는 숨김 (HANDOVER P-03, 12/10). 크리스마스 악세사리처럼 나중에 생기면 저절로 보임
+const GROUPS = {
+  char: { name: '캐릭터', icon: '👤', cats: ['head', 'face', 'acc', 'body', 'emote'] },
+  pong: { name: '탁구', icon: '🏓', cats: ['bg', 'paddle', 'ball', 'table', 'smash'] },
+};
+const groupOf = (cat) => (GROUPS.char.cats.includes(cat) ? 'char' : 'pong');
 const visibleInCloset = (it) => it.pool !== 'xmas' || SEASON_XMAS || owns(it.id);
+const inGroup = (it, cat) => it.cat === cat && visibleInCloset(it);
+const catsOf = (g) => GROUPS[g].cats.filter((cat) => ITEMS.some((i) => i.grade !== 'default' && i.cat === cat && visibleInCloset(i)));
 function renderChips() {
-  const has = (cat) => ITEMS.some((i) => i.cat === cat && i.grade !== 'default' && visibleInCloset(i));
-  $('cat-chips').innerHTML = CHIP_ROWS.map((row) => '<div class="chip-row">' + row.filter((cat) => cat === closetCat || has(cat)).map((cat) =>
-    `<button class="${cat === closetCat ? 'on' : ''}" data-cat="${cat}">${CAT_ICON[cat] || ''} ${CATS[cat].name}</button>`,
-  ).join('') + '</div>').join('');
+  const cats = catsOf(closetGroup);
+  $('cat-chips').innerHTML = '<div class="seg sub group-tabs">' + Object.keys(GROUPS).map((g) =>
+    `<button class="${g === closetGroup ? 'on' : ''}" data-group="${g}">${GROUPS[g].icon} ${GROUPS[g].name}</button>`).join('') + '</div>'
+    + '<div class="chip-row">' + GROUPS[closetGroup].cats.filter((cat) => cat === closetCat || cats.includes(cat)).map((cat) =>
+      `<button class="${cat === closetCat ? 'on' : ''}" data-cat="${cat}">${CAT_ICON[cat] || ''} ${CATS[cat].name}</button>`,
+    ).join('') + '</div>';
+}
+// 각 칸에서 크리스마스 한정을 맨 위에 따로 모으고 줄을 그어 구별 (사용자 확정 12/12)
+function withXmasTop(list, card) {
+  const x = list.filter((i) => i.pool === 'xmas');
+  if (!x.length) return list.map(card).join('');
+  return '<li class="grid-sep xmas">🎄 크리스마스 한정</li>' + x.map(card).join('')
+    + '<li class="grid-sep">기본 아이템</li>' + list.filter((i) => i.pool !== 'xmas').map(card).join('');
 }
 
 // 아이템 카드: 가진 것 먼저(없는 건 🔒 흐리게). 없는 건 '크게 보기' 카드에서 사기
 function renderGrid() {
   if (closetCat === 'emote') { renderEmoteGrid(); return; }
   const on = equipped(myEquip(), closetCat)?.id;
-  const list = ITEMS.filter((i) => i.cat === closetCat && visibleInCloset(i)).sort((a, b) => (owns(b.id) - owns(a.id)) || (a.grade === 'default' ? -1 : b.grade === 'default' ? 1 : 0));
-  $('item-grid').innerHTML = list.length ? list.map((it) => {
+  const list = ITEMS.filter((i) => inGroup(i, closetCat)).sort((a, b) => (owns(b.id) - owns(a.id)) || (a.grade === 'default' ? -1 : b.grade === 'default' ? 1 : 0));
+  $('item-grid').innerHTML = list.length ? withXmasTop(list, (it) => {
     const have = owns(it.id);
     const cls = ['card', `g-${it.grade}`, it.id === on ? 'on' : '', it.id === selId ? 'sel' : '', have ? '' : 'locked'].join(' ');
     const corner = it.id === on ? `<span class="corner on">${ic('check')}</span>` : have ? '' : `<span class="corner">${ic('lock')}</span>`;
     return `<li class="${cls}" data-id="${it.id}">${corner}${swatch(it)}<span class="nm">${esc(it.name)}</span><i class="bar"></i></li>`;
-  }).join('') : '<li class="empty-msg">곧 열려요!</li>';
+  }) : '<li class="empty-msg">곧 열려요!</li>';
 }
 
 // 😀 감정표현 (emotes.md 2단계): 위에 고른 4칸, 아래에 감정표현 카드(칸에 든 것은 칸 번호). 일반 → 고급 → 전설 순
 function renderEmoteGrid() {
   const slots = emoteSlots(myEquip());
-  const list = ITEMS.filter((i) => i.cat === 'emote' && visibleInCloset(i)).sort((a, b) => (owns(b.id) - owns(a.id)) || (gOrder[a.grade] - gOrder[b.grade]) || (a.no - b.no));
-  $('item-grid').innerHTML = list.map((it) => {
+  const list = ITEMS.filter((i) => inGroup(i, 'emote')).sort((a, b) => (owns(b.id) - owns(a.id)) || (gOrder[a.grade] - gOrder[b.grade]) || (a.no - b.no));
+  $('item-grid').innerHTML = withXmasTop(list, (it) => {
     const have = owns(it.id), n = slots.indexOf(it.id);
     const cls = ['card', `g-${it.grade}`, n >= 0 ? 'on' : '', it.id === selId ? 'sel' : '', have ? '' : 'locked'].join(' ');
     const corner = n >= 0 ? `<span class="corner on num">${n + 1}</span>` : have ? '' : `<span class="corner">${ic('lock')}</span>`;
     return `<li class="${cls}" data-id="${it.id}">${corner}${swatch(it)}<span class="nm">${esc(it.name)}</span><i class="bar"></i></li>`;
-  }).join('');
+  });
 }
 const gOrder = { common: 0, rare: 1, legend: 2 };
 function renderSlots() {
@@ -223,6 +241,7 @@ function renderSpot() {
   else if (have) acts += `<button class="small primary" data-act="equip" ${shopBusy ? 'disabled' : ''}>장착하기</button>`;
   else acts += buyButtons(it);
   if (it.cat === 'paddle' || it.cat === 'ball') acts += '<button class="small" data-act="sound" title="소리 들어 보기">' + ic('volume') + '</button>';
+  if (it.cat === 'smash') acts += '<button class="small" data-act="smash" title="랠리에서 한 번 더 스매시">▶ 스매시 보기</button>';
   $('spot-acts').innerHTML = acts;
 }
 
@@ -277,7 +296,7 @@ function renderGacha() {
   const items = ITEMS.filter((i) => i.pool === pool && forSale(i));
   const coins = account.player?.coins ?? 0;
   const ready = !!account.shop;
-  const headIcon = pool === 'char' ? ic('shirt') : pool === 'arena' ? ic('image') : '🎄';
+  const headIcon = pool === 'char' ? ic('shirt') : pool === 'arena' ? ic('paddle') : '🎄';
   const head = `<b>${headIcon} ${POOLS[pool].name}</b><span class="g-cats">${POOLS[pool].desc}</span>`;
   if (pool === 'xmas' && xmasEnded === null) askXmasEnded().then(() => { if (shopTab === 'xmas') renderGacha(); });
   const ended = pool === 'xmas' && xmasEnded === true;
@@ -472,11 +491,25 @@ for (const t of ['char', 'arena', 'xmas']) {
   });
 }
 $('cat-chips').addEventListener('click', (e) => {
+  const gb = e.target.closest('button[data-group]');
+  if (gb) {
+    if (gb.dataset.group === closetGroup) return;
+    playUI('click');
+    closetGroup = gb.dataset.group;
+    const cats = catsOf(closetGroup);
+    if (!cats.includes(closetCat)) closetCat = cats[0] || GROUPS[closetGroup].cats[0];
+    pickSlot = -1;
+    select(null);
+    setMsg('');
+    renderDress();
+    return;
+  }
   const b = e.target.closest('button[data-cat]');
   if (!b || b.disabled || b.dataset.cat === closetCat) return;
   playUI('click');
   closetCat = b.dataset.cat;
   select(null);
+  if (closetCat === 'smash') showSmash(equipped(myEquip(), 'smash'));
   setMsg('');
   renderDress();
 });
@@ -487,6 +520,7 @@ $('item-grid').addEventListener('click', (e) => {
   playUI('click');
   sureId = null;
   if (dressTab === 'closet' && it.cat === 'emote') { emoteCard(it); return; }
+  showSmash(it);
   // 옷장: 가진 것을 누르면 바로 장착. 나머지는 입어 보기
   if (dressTab === 'closet' && owns(it.id) && equipped(myEquip(), it.cat).id !== it.id) { doEquip(it); return; }
   select(it.id);
@@ -517,6 +551,7 @@ $('spot-acts').addEventListener('click', (e) => {
   if (b.dataset.act === 'unslot') { const sl = emoteSlots(myEquip()); sl[sl.indexOf(it.id)] = null; saveSlots(sl, `${esc(it.name)}을(를) 칸에서 뺐어요`); return; }
   if (b.dataset.buy) doBuy(b.dataset.buy, b.dataset.pay);
   else if (b.dataset.act === 'equip') { playUI('click'); doEquip(it); }
+  else if (b.dataset.act === 'smash') { initAudio(); showSmash(it); }
   else if (b.dataset.act === 'sound' && it.cat === 'ball') { initAudio(); playTable(4.5, null, null, it.sound || null); } // 탁구공: 튀는 소리
   else if (b.dataset.act === 'sound') { initAudio(); playHit('perfect', null, null, it.sound || null); world.hitFx(world.team[0][0], null, 'perfect'); }
 });
