@@ -2,8 +2,8 @@
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 안전합니다. (72·74 다음에)
 --
 --  · pingpong_fish_dex 결과에 'bigfish': [{ act, n, best }] 를 더함 (나머지는 72와 똑같음)
---    act = 막(1 참치 · 2 개복치 · 3 핑퐁 고래) · n = 그 막을 잡은(클리어한) 횟수 · best = 가장 큰 cm
---    '잡았다' = 막을 잡음(pingpong_bf_catches 한 줄) — 들고 돌아왔는지는 상관없음(명예의 전당은 그대로 귀항만)
+--    act = 막(1 참치 · 2 개복치 · 3 핑퐁 고래) · n = 들고 돌아온 횟수 · best = 가장 큰 cm
+--    '잡았다' = 들고 돌아옴(home_at 있음, 사용자 12/13) — 명예의 전당과 같음. 더 깊이 가다 줄이 끊기면 안 셈
 --  · pingpong_fish_dex_import는 이 함수를 그대로 부르므로 고칠 것 없음
 --  · 표·업적·코인은 바뀌지 않음 (보기만)
 
@@ -22,7 +22,7 @@ begin
          order by x.fish_id, x.best desc, x.best_at) r), '[]'::json),
     'bigfish', coalesce((select json_agg(json_build_object('act', b.act, 'n', b.n, 'best', b.best) order by b.act) from (
         select c.act, count(*)::int as n, max(c.cm)::int as best
-          from pingpong_bf_catches c where c.player_id = pl.id group by c.act) b), '[]'::json));
+          from pingpong_bf_catches c where c.player_id = pl.id and c.home_at is not null group by c.act) b), '[]'::json));
 end $$;
 
 revoke all on function public.pingpong_fish_dex(text) from public;

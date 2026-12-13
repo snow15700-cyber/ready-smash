@@ -183,9 +183,9 @@ function localFish(fn, a, p, db, now) {
       if (FR.CATCH[id]?.kind !== 'fish' || !e.best) continue;
       if (!recs[id] || e.best > recs[id].cm || (e.best === recs[id].cm && (e.at || 0) < recs[id].at)) recs[id] = { id, nick: q.nick, cm: e.best, at: e.at || 0 };
     }
-    // 110 🐋 대어잡이: 내가 잡은(클리어한) 막마다 횟수·가장 큰 cm (귀항과 상관없이)
+    // 110 🐋 대어잡이: 들고 돌아온 막마다 횟수·가장 큰 cm (명예의 전당과 같게)
     const bf = {};
-    for (const v of Object.values(db.bfVoy || {})) for (const [act, g] of Object.entries((p && v.got?.[p.id]) || {})) {
+    for (const v of Object.values(db.bfVoy || {})) for (const [act, g] of Object.entries((p && v.got?.[p.id]) || {})) if (g.home) {
       const e = (bf[act] ||= { act: +act, n: 0, best: 0 }); e.n++; e.best = Math.max(e.best, g.cm);
     }
     return { status: 'ok', dex: Object.entries(p?.fishDex || {}).map(([id, e]) => ({ id, n: e.n, best: e.best })), records: Object.values(recs).map(({ at, ...r }) => r), bigfish: Object.values(bf).sort((x, y) => x.act - y.act) };
