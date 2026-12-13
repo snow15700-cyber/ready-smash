@@ -68,15 +68,16 @@ const softTex = () => (SOFT ||= canvasTex(64, 64, (g) => {
 let BADGE = null;
 const badgeTex = () => (BADGE ||= canvasTex(128, 128, (g) => {
   // 크림색 동그라미 + 빨간 선물 그림 (이모지 글꼴에 기대지 않음)
-  g.fillStyle = '#EAE0CF';
+  g.fillStyle = '#FAFAFA';
   g.beginPath(); g.arc(64, 60, 50, 0, Math.PI * 2); g.fill();
   g.beginPath(); g.moveTo(52, 104); g.lineTo(76, 104); g.lineTo(64, 122); g.closePath(); g.fill();
-  g.lineWidth = 5; g.strokeStyle = '#547792';
+  g.lineWidth = 5; g.strokeStyle = '#BD4444';
   g.beginPath(); g.arc(64, 60, 50, 0, Math.PI * 2); g.stroke();
-  g.fillStyle = '#94B4C1'; g.fillRect(38, 52, 52, 34); // 상자
-  g.fillStyle = '#A9C6D1'; g.fillRect(34, 42, 60, 13); // 뚜껑
-  g.fillStyle = '#0C2C55'; g.fillRect(59, 42, 10, 44); // 세로 리본
-  g.beginPath(); g.ellipse(54, 36, 10, 7, -0.5, 0, Math.PI * 2); g.ellipse(74, 36, 10, 7, 0.5, 0, Math.PI * 2); g.fill(); // 매듭
+  // 12/13 사용자 지정 선물 색 (BD4444 677E61 FF9C4C FAFAFA 6E1A37)
+  g.fillStyle = '#BD4444'; g.fillRect(38, 52, 52, 34); // 상자
+  g.fillStyle = '#6E1A37'; g.fillRect(34, 42, 60, 13); // 뚜껑
+  g.fillStyle = '#FAFAFA'; g.fillRect(59, 42, 10, 44); // 세로 리본
+  g.fillStyle = '#BD4444'; g.beginPath(); g.ellipse(54, 36, 10, 7, -0.5, 0, Math.PI * 2); g.ellipse(74, 36, 10, 7, 0.5, 0, Math.PI * 2); g.fill(); // 매듭
 }));
 
 function buildBox() {
@@ -86,9 +87,10 @@ function buildBox() {
   g.position.set(0, 0, BOX_R); // 트리 그룹 안쪽 좌표 (트리 그룹 = FOUNTAIN 위치, 돌림 없음)
   g.rotation.y = 0.12;
   const W = 1.05, H = 0.78, LID = 0.2;
-  const red = new THREE.MeshLambertMaterial({ color: 0x94B4C1 });
-  const lidM = new THREE.MeshLambertMaterial({ color: 0xA9C6D1 });
-  const rib = new THREE.MeshLambertMaterial({ color: 0xEAE0CF, emissive: 0x4A5A6A, emissiveIntensity: 0.25 });
+  // 12/13 사용자 지정 선물 색: 상자 BD4444 · 뚜껑 6E1A37 · 리본 FAFAFA
+  const red = new THREE.MeshLambertMaterial({ color: 0xBD4444 });
+  const lidM = new THREE.MeshLambertMaterial({ color: 0x6E1A37 });
+  const rib = new THREE.MeshLambertMaterial({ color: 0xFAFAFA, emissive: 0x5a4a40, emissiveIntensity: 0.25 });
   const body = new THREE.Group();
   const b = new THREE.Mesh(new THREE.BoxGeometry(W, H, W), red);
   b.position.y = H / 2;

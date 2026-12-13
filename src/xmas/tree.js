@@ -280,10 +280,12 @@ export function buildXmasTree(anim) {
 
   // 8) 트리 바닥 선물 상자 장식 (InstancedMesh 2개: 상자 + 리본 띠)
   const rnd = seeded(122502);
-  const giftColors = [0x94B4C1, 0x547792, 0x0C2C55, 0xEAE0CF];
+  // 상자 색 5가지 (12/13 사용자 지정) + 각 상자 리본 색 (같은 5색 안에서 잘 보이는 짝)
+  const giftColors = [0xBD4444, 0x677E61, 0xFF9C4C, 0xFAFAFA, 0x6E1A37];
+  const ribColors = [0xFAFAFA, 0xBD4444, 0xFAFAFA, 0xBD4444, 0xFF9C4C];
   const N_GIFTS = 12;
   const giftBoxes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xffffff }), N_GIFTS);
-  const giftRibs = new THREE.InstancedMesh(new THREE.BoxGeometry(1.04, 1.03, 0.22), new THREE.MeshLambertMaterial({ color: 0xEAE0CF }), N_GIFTS);
+  const giftRibs = new THREE.InstancedMesh(new THREE.BoxGeometry(1.04, 1.03, 0.22), new THREE.MeshLambertMaterial({ color: 0xffffff }), N_GIFTS);
   giftBoxes.castShadow = giftRibs.castShadow = false;
   giftBoxes.userData.noCast = giftRibs.userData.noCast = true;
   giftBoxes.userData.noBake = giftRibs.userData.noBake = true;
@@ -305,10 +307,12 @@ export function buildXmasTree(anim) {
     giftRibs.setMatrixAt(i, m4);
     tmpC.setHex(giftColors[i % giftColors.length]);
     giftBoxes.setColorAt(i, tmpC);
+    giftRibs.setColorAt(i, tmpC.setHex(ribColors[i % ribColors.length]));
   }
   giftBoxes.instanceMatrix.needsUpdate = true;
   if (giftBoxes.instanceColor) giftBoxes.instanceColor.needsUpdate = true;
   giftRibs.instanceMatrix.needsUpdate = true;
+  if (giftRibs.instanceColor) giftRibs.instanceColor.needsUpdate = true;
   root.add(giftBoxes, giftRibs);
 
   // 9) 둘레 바닥 조명 기둥 8개 (기존 분수 자리 조명 재사용) + 밤 바닥 빛 웅덩이
