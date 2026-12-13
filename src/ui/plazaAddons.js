@@ -12,6 +12,7 @@
 //   spots         { 눌린 곳 id: (sp, at) => ... } 광장 3D에서 그곳을 눌렀을 때
 //   camera()      잠깐 카메라를 맡을 때 { pos, look, rate, dur } (광장 좌표, view.setFocus와 같은 모양) 또는 null — 그동안 걷기 입력도 멈춤 (🎬 소원 달기 컷씬)
 //   takesOver()   true면 광장 걷기 멈춤·내 캐릭터 숨김 (그 콘텐츠가 화면을 맡음)
+//   walkMul()     내 걷는 빠르기 배수(0.4~1) 또는 null — 광장이 0.2 단위로 끊어 걷기 구간에 v로 실어 보냄 (❄️ 눈덩이 모으기, snowball.md 2-1)
 //   face(사람)     다른 사람이 볼 방향(라디안) 또는 null
 //   noEmote(사람)  😀 감정표현을 못 하는 이유(글) 또는 null — 사람 = 다른 사람(없으면 나). 음식·의자·낚시 (ui/plazaEmote.js)
 //   frame(now, 내 자리, 걷는 중)  광장이 보이는 동안 매 프레임 — order 순서대로 부름

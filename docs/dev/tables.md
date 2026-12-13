@@ -9,7 +9,7 @@
 - **공 튀는 소리는 안 바꿈**(사용자 확정). 바운드음은 공(`BOUNCE_SKINS`)이 정한다.
 - 판 가장자리가 잘 보여야 함(공이 밖으로 나갔는지 알게).
 - 공 19종이 모두 잘 보여야 함 → 탁구대마다 공을 올려 사진 점검. 흰 공이 묻히는 흰색·연한 색 판은 피한다.
-- 방장 탁구대가 모두에게 보임(경기장 뽑기). 관전 카메라가 옆면을 보므로 옆면·다리도 꾸민다.
+- 방장 탁구대가 모두에게 보임(탁구 뽑기). 관전 카메라가 옆면을 보므로 옆면·다리도 꾸민다.
 - 효과는 공보다 작고 흐리게(배경 규칙과 같음).
 
 ### 등급별 차이 (사용자 확정)
@@ -86,7 +86,7 @@
 ## 2단계: 게임·상점 연결 (2026-11-22, `22_tables.sql`)
 - **식빵 고양이 삭제**(사용자 요청) → 일반 6 · 고급 7 · 전설 5 = 18종 + 기본 파랑.
 - `items.js`: `table_<id>`(`table` 필드 = tables.js id, 기본 `table_blue` 이름 '파랑', `DEFAULTS.table`), `CATS.table.ready`, `tableOf(look)`, 목록 그림 `tableImage`(비스듬히 내려다본 모양, 옆 소품 포함). `snap`은 숨겨 둔 것(지니)을 크기에서 빼고, 큰 물건이 안 잘리게 카메라 far를 늘림. `npm run thumbs`가 탁구대도 찍음(`src/thumbs/table_*.webp`).
-- 서버 `supabase/22_tables.sql`: insert만(경기장 뽑기 `arena`).
+- 서버 `supabase/22_tables.sql`: insert만(탁구 뽑기 `arena`).
 - `scene.js`: 예전 `buildTable` 대신 `world.setTable(id)`(바꿀 때 메시·재질 정리, 캐시 그림은 그대로). 매 프레임 `table.userData.tick(t, dt, fx, { ball, rally: world.tableRally, heat: 몰입 정도 focusK })`. 공이 판에 튈 때 `ballBounce` 예약 처리에서 `bounce`(바닥 튐은 제외), 선수가 칠 때 `hitFx`에서 `hit`, `world.tableScore(info)` → `score`.
 - `game.js`: 'shot'마다 `world.tableRally = ev.rally`, 'point'에서 `world.tableScore({ x, z: 진 쪽 끝, smash: 마지막 샷이 스매시 })` 후 0으로. 전설의 큰 득점 연출(K.O.·양탄자 말림+지니·거북이 쏙/빼꼼·케이크 촛불)은 **스매시 득점일 때만**, 보통 득점은 작게('POINT' 글자·반짝이·끄덕·색종이 조금, 구름은 하트 풍선 3개).
 - 어떤 탁구대를 보이나(`main.js` 루프, 배경·공과 같음): 경기·거품 관전 = 방장 presence `look.table`, 꾸미기에서 입어 보는 중이면 그것, 혼자 하기 = 내 장착. 꾸미기 설명: 고급 '공이 튀면 반응해요', 전설 '스매시 득점·긴 랠리에 특별한 효과'.

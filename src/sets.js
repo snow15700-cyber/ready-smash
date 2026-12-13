@@ -20,14 +20,14 @@ export const SETS = [
   { id: 'granny', name: '동네 할매', head: 'head_scarf', body: 'body_monpe', third: 'paddle_scoop', kind: 'daily', flat: 15 },
   { id: 'sleepy', name: '꿀잠', head: 'head_nightcap', body: 'body_starpj', third: 'face_sleepy', kind: 'ai', pct: 15 },
   { id: 'knight', name: '원탁의 기사', head: 'head_helm', body: 'body_knight', third: 'paddle_board', kind: 'win', pct: 15 },
-  { id: 'hero', name: '동네 히어로', head: 'head_mask', body: 'body_cape', third: 'paddle_hammer', kind: 'win', pct: 15 },
+  { id: 'hero', name: '동네 히어로', head: 'head_mask', headCat: 'acc', body: 'body_cape', third: 'paddle_hammer', kind: 'win', pct: 15 },
   { id: 'bear', name: '곰돌이', head: 'head_bear', body: 'body_bear', third: 'paddle_duck', kind: 'mission', pct: 15 },
 ];
 
 // 장착 정보로 세트 찾기: { set, full } 또는 null (머리와 몸이 둘 다 맞아야 세트)
 export function setOf(equip) {
   const e = equip || {};
-  const s = SETS.find((x) => e.head === x.head && e.body === x.body);
+  const s = SETS.find((x) => e[x.headCat || 'head'] === x.head && e.body === x.body); // headCat: 영웅 가면은 악세사리 칸 (12/12)
   if (!s) return null;
   const cat = s.third.split('_')[0];
   return { set: s, full: e[cat] === s.third };

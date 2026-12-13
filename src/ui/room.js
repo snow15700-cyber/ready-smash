@@ -97,7 +97,7 @@ function onMembers(list) {
   room.hostM = kept.find((m) => m.host) || null;
   // 경기 중인 선수가 나가면 경기 끝내고 광장으로
   const goneP = room.inGame && room.players ? gone.find((m) => room.players.some((p) => p.id === m.id)) : null;
-  if (goneP) { endRoom('gone', `${goneP.nick}님이 나가서 경기가 끝났어요`); return; }
+  if (goneP) { const q = quitSettle(goneP); endRoom('gone', `${goneP.nick}님이 나가서 경기가 끝났어요${q}`); return; }
   if (room.inGame && !room.host && room.sawHost && !room.hostM) { endRoom('gone', '방장이 나가서 경기가 끝났어요'); return; }
   if (room.hostM) room.sawHost = true;
   // 방장: 이 판 선수가 모두 들어오면 시작 (참가자 PC가 시계 맞추기를 한 번은 하게 조금 뒤에)
@@ -106,6 +106,21 @@ function onMembers(list) {
     r0.goT = setTimeout(() => { if (room === r0 && !r0.inGame) startOnline(r0.mode, r0.want); }, 500);
   }
   announceRoom();
+}
+
+// 107 🏃 경기 중 선수가 나가면 그때 점수로 정산 (accounts.md 4장): 나간 사람의 팀이 짐.
+//   둘이 합쳐 5점 미만이면 기록·코인 없음 (서버도 같은 규칙 'short'). 이미 끝난 판(결과 화면 중)은 그대로. 돌려주는 값 = 알림 뒤에 붙일 말
+function quitSettle(goneP) {
+  const r = room, g = game;
+  if (!r || r.final || !g || g.spectator || !r.players) return '';
+  const lp = r.players.find((p) => p.id === goneP.id);
+  if (!lp) return '';
+  const win = lp.side !== g.mySide, me = g.mySide, sc = [g.score?.[0] | 0, g.score?.[1] | 0];
+  r.final = { win, me, score: sc, names: playerNames(), quit: true };
+  r.result = `🏃 ${win ? '승리' : '패배'} ${sc[me]} : ${sc[1 - me]} (${win ? '상대가' : '우리 팀이'} 나감)`;
+  if (sc[0] + sc[1] < 5) { r.noCoins = true; return account.loggedIn ? ' (너무 일찍 끝나서 기록·코인은 없어요)' : ''; }
+  saveResult(r.mode, win, g.stats, g.achSummary(sc), { pts: sc[0] + sc[1] });
+  return account.loggedIn ? ' · 그때 점수로 정산해요' : '';
 }
 
 function onRoomMsg(m) {
@@ -219,6 +234,7 @@ function startOnline(mode, players) {
     mode,
     isRemote: (side, slot) => !(side === mine.side && slot === (mine.slot || 0)) && !players.some((p) => p.id === KIM_ID && p.side === side && (p.slot || 0) === slot),
     bots: players.filter((p) => p.id === KIM_ID),
+    fxOf: (side, slot) => game?.fxOf(side, slot) || 'basic', // 💥 친 사람의 스매시 연출 (멈춤 시간)
     lagOf: (side, slot) => {
       const p = players.find((x) => x.side === side && (x.slot || 0) === slot);
       return p && p.id !== myId ? room?.lag[p.id] || 0 : 0;
@@ -282,7 +298,8 @@ export function backToRoom() {
 
 /* ───────── 전적 ───────── */
 // 경기가 끝나면 내 PC가 내 결과만 기록한다. 1v1이면 상대의 선수 번호(pid)도 함께 (상대 전적)
-export async function saveResult(mode, win, stats, achStats) {
+// quit = { pts } : 107 경기 중 누가 나가서 끝난 판 (quitSettle)
+export async function saveResult(mode, win, stats, achStats, quit = null) {
   if (!account.loggedIn) return;
   const r0 = room;
   const mid = r0?.mid;
@@ -290,13 +307,13 @@ export async function saveResult(mode, win, stats, achStats) {
   const bonus = { perfect3: stats.perfect3, rally10: stats.rally10 };
   // 32: 상대 결과를 기다리는 동안 결과 아래에 '상대 결과 확인 중…'
   const onWait = () => { if (r0 && !r0.checking) { r0.checking = true; roomHooks.onResult?.(r0); } };
-  const r = mid ? await matchFinish(mid, win, bonus, onWait) : { status: 'no_match' };
+  const r = mid ? await matchFinish(mid, win, bonus, onWait, quit) : { status: 'no_match' };
   if (r0) r0.checking = false;
   if (r.status === 'ok') {
     if (r.disputed) hud.toast('서로 이겼다고 해서 이번 판은 승패 없이 끝났어요', 3000);
     if (opp?.pid && r.h2h) { h2hCache.set(opp.pid, r.h2h); if (r0) r0.h2h[opp.pid] = r.h2h; }
-    // 86: 하루 경기 코인 상한(서버 match_day_max, 지금 500)에 걸리면 내역 합계보다 적게 들어오니 이유를 한 줄로
-    if (r.coins && r.capped) r.coins = { ...r.coins, items: [...r.coins.items, { label: `🔒 경기 코인은 하루 ${r.match_day_max || 500}까지라 ${r.coins.total ? `이번 판은 +${r.coins.total}만 받았어요` : '오늘은 다 받았어요 (내일 다시)'}`, coins: 0 }] };
+    // 86: 하루 경기 코인 상한(서버 match_day_max, 107부터 1500)에 걸리면 내역 합계보다 적게 들어오니 이유를 한 줄로
+    if (r.coins && r.capped) r.coins = { ...r.coins, items: [...r.coins.items, { label: `🔒 경기 코인은 하루 ${r.match_day_max || 1500}까지라 ${r.coins.total ? `이번 판은 +${r.coins.total}만 받았어요` : '오늘은 다 받았어요 (내일 다시)'}`, coins: 0 }] };
     if (r.coins && r0) r0.coins = r.coins;
     if (r.coins && !r0?.inGame) playUI('coin');
     if (r0) roomHooks.onResult?.(r0);
@@ -316,7 +333,8 @@ export async function saveResult(mode, win, stats, achStats) {
     } else runAchCheck();
   } else {
     if (r0) { r0.noCoins = true; roomHooks.onResult?.(r0); }
-    if (r.status === 'too_fast') hud.toast('너무 빨리 끝난 경기라 기록·코인이 남지 않아요', 2600);
+    if (r.status === 'short') hud.toast('너무 일찍 끝난 경기라 기록·코인이 남지 않아요', 2600);
+    else if (r.status === 'too_fast') hud.toast('너무 빨리 끝난 경기라 기록·코인이 남지 않아요', 2600);
     else if (r.status === 'stale') hud.toast('다른 경기에 들어가서 이 경기 기록은 남지 않았어요', 2600);
     else if (r.status === 'no_match') hud.toast('이번 경기는 서버에 등록되지 않아 기록이 남지 않았어요', 2600);
     else if (r.status !== 'done') hud.toast('전적을 저장하지 못했어요 (인터넷 연결 확인)', 2600);

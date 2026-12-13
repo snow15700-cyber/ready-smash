@@ -166,13 +166,12 @@ export function history(ms, n = 8) {
   for (let i = 0; i < n; i++) { out.unshift({ p, ...prices(p) }); p = prevPeriod(p); }
   return out;
 }
-// 팔 때 코인: 합(0.1 단위)을 내림 + 쉬는 시간이면 +pct%(올림) — 서버 pingpong_fish_sell과 같게
-export function sellCoins(items, ms, breakPct = 0) {
+// 팔 때 코인: 합(0.1 단위)을 내림 — 서버 pingpong_fish_sell(49)과 같게. 쉬는 시간 보너스는 없음(사용자 11/26, P-06에서 죽은 breakPct 뺌)
+//   (서버의 🍱 음식 보너스 food_coins는 여기 안 넣음 — 점검은 음식 없이 비교)
+export function sellCoins(items, ms) {
   let t10 = 0;
   for (const [id, n, q] of items) t10 += priceOf(id, ms, q) * n;
-  const coins = Math.floor(t10 / 10);
-  const bonus = breakPct ? Math.floor((coins * breakPct + 99) / 100) : 0;
-  return { coins, bonus, total: coins + bonus };
+  return Math.floor(t10 / 10);
 }
 // 한도 안에서 팔기 (서버 41 pingpong_fish_sell과 같게): 비싼 것부터(같은 값이면 id 순서, 그다음 별 많은 것), 남은 한도 left코인을 넘지 않게
 // items = [[id, 마리, 별?]] → { sold: [[id, 마리, 값, 별]], coins, kept(한도 때문에 남긴 마리 수) }

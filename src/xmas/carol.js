@@ -1,91 +1,100 @@
-// 🎵 트리 주변 캐럴 오르골 + 🕰️ 시계탑 정각 캐럴 종소리 (docs/dev/xmas.md 3단계)
-// - Web Audio 100% 실시간 합성 (외부 음원 0KB, 저작권 무료 캐럴 2곡 순환: 징글벨 · 고요한 밤)
-// - 트리(FOUNTAIN = [0, 2]) 반경 12m 안에서만 거리에 비례해 은은하게 재생 (밖에서는 부하 0%)
-// - 기존 소리 버튼(volume.js · M키) 연동 + 광장/트리 창 오르골 ON/OFF 토글
+// 🎵 광장 캐럴(mp3 4곡, 시계로 모두 같은 곳) + 🕰️ 시계탑 정각 캐럴 종소리 (docs/dev/xmas.md 3단계 ②)
+// - 캐럴 = public/carol/carol1~4.mp3 (64kbps 모노, 합쳐서 3.2MB · 한 번 받으면 브라우저에 저장)
+//   '지금 시각 ÷ 4곡 전체 길이'의 나머지로 몇 번째 곡 몇 초인지 정함 → 모두 같은 곡 같은 곳(기기 시계 차이만큼만 어긋남)
+// - 소리 크기: 트리 옆 40% → 광장 가장자리 25% (기존 소리 버튼 volume.js · M키 곱함) · Web Audio 음량이라 아이폰도 됨
+// - 끔: 낚시 선착장(절벽 아래)·대어잡이 부두·09시 출근 중·탁구 경기(배경 '눈 오는 밤'일 때만 켬)
+// - 정각 종소리는 Web Audio 합성 그대로 (시계탑 clockBakery.js)
 import { SEASON_XMAS } from './flag.js';
-import { FOUNTAIN } from '../campusLayout.js';
+import { CLIFF, FOUNTAIN, onBfDock } from '../campusLayout.js';
 import { watchIcons } from '../emojiIcons.js';
-import { registerAddon, plazaApi } from '../ui/plazaAddons.js';
+import { registerAddon } from '../ui/plazaAddons.js';
 import { onVolume, volume } from '../volume.js';
+import { game, world } from '../ui/state.js';
+import { commuteDebug } from '../games/commute/plazaCommute.js';
 
 const KEY = 'pp-xmas-carol';
+// 🎶 곡 목록 (길이 d = 초, ffprobe로 잰 값 — 곡을 바꾸면 길이도 같이 고치기. 모든 사람이 같은 목록이어야 맞음)
+const TRACKS = [
+  { src: '/carol/carol1.mp3', d: 88.058776 }, // vibehorn - Magic Christmas Holiday
+  { src: '/carol/carol2.mp3', d: 66.925714 }, // nastelbom - Christmas
+  { src: '/carol/carol3.mp3', d: 129.802449 }, // mickeyscat - Christmas Magic Bells
+  { src: '/carol/carol4.mp3', d: 114.938776 }, // sub_clair - Christmas
+];
+const TOTAL = TRACKS.reduce((a, t) => a + t.d, 0);
 const TREE_X = FOUNTAIN[0], TREE_Z = FOUNTAIN[1];
-const RADIUS = 12; // m
-
-// MIDI 번호 → 주파수(Hz)
-const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
-
-// 곡 1: 징글벨 (Jingle Bells, C장조, 밝고 경쾌한 오르골) — [멜로디 MIDI(0=쉼표), 박자, 화음 MIDI(선택)]
-const JINGLE_BELLS = {
-  name: '징글벨',
-  beat: 0.34,
-  notes: [
-    [76, 1, 60], [76, 1, 0], [76, 2, 64],
-    [76, 1, 60], [76, 1, 0], [76, 2, 64],
-    [76, 1, 60], [79, 1, 0], [72, 1.5, 64], [74, 0.5, 0], [76, 4, 60],
-    [77, 1, 65], [77, 1, 0], [77, 1.5, 69], [77, 0.5, 0],
-    [77, 1, 60], [76, 1, 0], [76, 1, 64], [76, 0.5, 0], [76, 0.5, 0],
-    [76, 1, 62], [74, 1, 0], [74, 1, 67], [76, 1, 0], [74, 2, 62], [79, 2, 67],
-    [76, 1, 60], [76, 1, 0], [76, 2, 64],
-    [76, 1, 60], [76, 1, 0], [76, 2, 64],
-    [76, 1, 60], [79, 1, 0], [72, 1.5, 64], [74, 0.5, 0], [76, 4, 60],
-    [77, 1, 65], [77, 1, 0], [77, 1.5, 69], [77, 0.5, 0],
-    [77, 1, 60], [76, 1, 0], [76, 1, 64], [76, 0.5, 0], [76, 0.5, 0],
-    [79, 1, 67], [79, 1, 0], [77, 1, 65], [74, 1, 62], [72, 4, 60],
-    [0, 5, 0],
-  ],
-};
-
-// 곡 2: 고요한 밤 (Silent Night, C장조 3/4, 따뜻하고 잔잔한 오르골)
-const SILENT_NIGHT = {
-  name: '고요한 밤',
-  beat: 0.48,
-  notes: [
-    [79, 1.5, 60], [81, 0.5, 0], [79, 1, 64], [76, 3, 60],
-    [79, 1.5, 60], [81, 0.5, 0], [79, 1, 64], [76, 3, 60],
-    [86, 2, 67], [86, 1, 62], [83, 3, 67],
-    [84, 2, 60], [84, 1, 64], [79, 3, 60],
-    [81, 2, 65], [81, 1, 69], [84, 1.5, 65], [83, 0.5, 0], [81, 1, 69],
-    [79, 1.5, 60], [81, 0.5, 0], [79, 1, 64], [76, 3, 60],
-    [86, 2, 67], [86, 1, 62], [89, 1.5, 67], [86, 0.5, 0], [83, 1, 62],
-    [84, 3, 60], [88, 3, 64],
-    [84, 1.5, 60], [79, 0.5, 0], [76, 1, 64], [79, 1.5, 67], [77, 0.5, 0], [74, 1, 62],
-    [72, 4.5, 60],
-    [0, 5, 0],
-  ],
-};
-
-const SONGS = [JINGLE_BELLS, SILENT_NIGHT];
+const NEAR = 6, EDGE = 34; // m: NEAR 안 = 40%, EDGE 밖 = 25%, 그 사이는 조금씩
+const VOL_NEAR = 0.4, VOL_EDGE = 0.25;
+const VOL_MATCH = 0.25; // 탁구 경기 '눈 오는 밤' 배경 (가장자리와 같게)
+const PAUSE_AFTER = 20; // 초: 이만큼 계속 꺼져 있으면 멈춤 → 다시 켤 때 시계로 다시 맞춤
+const DRIFT = 1.5; // 초: 시계와 이만큼 어긋나면 다시 맞춤
 
 let ctx = null;
-let bus = null; // 거리 감쇄 × 볼륨 × ON/OFF
-let chimeBus = null; // 정각 캐럴 종소리 (거리 감쇄와 독립)
+let chimeBus = null; // 정각 캐럴 종소리
 let enabled = true;
 try { if (localStorage.getItem(KEY) === '0') enabled = false; } catch { /* 무시 */ }
 
-let songIdx = 0;
-let noteIdx = 0;
-let nextAt = 0;
-let curAtt = 0;
-let nearTree = false;
+let want = 0; // 지금 나야 할 크기 (0~1, 소리 버튼 곱하기 전)
+let curGain = -1; // 마지막으로 넣은 음량
+let offSince = 0; // 꺼진(want 0) 때부터 (performance.now 초)
+let audible = false; // 지금 캐럴이 들리는 자리인지 (버튼 반짝임)
 let pillBtn = null;
 const subs = new Set();
+
+// ── mp3 재생 (audio 1개 → Web Audio 음량) ──
+let el = null; // <audio>
+let musicGain = null;
+let curTrack = -1;
+let paused = true;
+let checkAt = 0;
+
+// 지금 시각이면 몇 번째 곡 몇 초?
+function clockPos() {
+  let t = (Date.now() / 1000) % TOTAL;
+  for (let i = 0; i < TRACKS.length; i++) {
+    if (t < TRACKS[i].d) return [i, t];
+    t -= TRACKS[i].d;
+  }
+  return [0, 0];
+}
+
+function ensureEl() {
+  if (el || !ensureCtx()) return el;
+  el = new Audio();
+  el.preload = 'auto';
+  el.loop = false;
+  el.setAttribute('playsinline', '');
+  musicGain = ctx.createGain();
+  musicGain.gain.value = 0;
+  ctx.createMediaElementSource(el).connect(musicGain);
+  musicGain.connect(ctx.destination);
+  el.addEventListener('ended', () => { if (!paused) syncPlay(); }); // 다음 곡 (시계가 이미 다음 곡 첫머리)
+  el.addEventListener('error', () => console.warn('[캐럴] 곡을 불러오지 못했어요', el?.src));
+  return el;
+}
+
+// 시계에 맞춰 그 곡 그 자리부터 재생
+function syncPlay() {
+  if (!ensureEl()) return;
+  const [i, off] = clockPos();
+  const seek = () => { try { el.currentTime = Math.min(off + 0.15, TRACKS[i].d - 0.05); } catch { /* 무시 */ } };
+  if (i !== curTrack) {
+    curTrack = i;
+    el.src = TRACKS[i].src;
+    el.addEventListener('loadedmetadata', seek, { once: true });
+  } else seek();
+  paused = false;
+  el.play()?.catch(() => { paused = true; }); // 아직 사용자가 안 눌렀으면 다음 누를 때 다시
+}
 
 function ensureCtx() {
   if (!ctx) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     ctx = new AC();
-    bus = ctx.createGain();
-    bus.gain.value = 0;
-    bus.connect(ctx.destination);
     chimeBus = ctx.createGain();
     chimeBus.gain.value = volume();
     chimeBus.connect(ctx.destination);
-    onVolume((v) => {
-      if (chimeBus && ctx) chimeBus.gain.setTargetAtTime(v, ctx.currentTime, 0.03);
-      updateGain();
-    });
+    onVolume((v) => { if (chimeBus && ctx) chimeBus.gain.setTargetAtTime(v, ctx.currentTime, 0.03); });
   }
   if (ctx.state === 'suspended') ctx.resume().catch(() => {});
   return ctx;
@@ -162,17 +171,35 @@ export function playCarolChime(vol = 1) {
   }
 }
 
-function updateGain() {
-  if (!bus || !ctx) return;
-  const target = enabled && nearTree ? curAtt * volume() * 0.85 : 0;
-  bus.gain.setTargetAtTime(target, ctx.currentTime, 0.18);
+// 매 프레임: 원하는 크기(want) → 음량 (부드럽게) · 오래 꺼지면 멈춤 · 가끔 시계와 맞는지 확인
+function apply() {
+  const now = performance.now() / 1000;
+  const target = enabled ? want * volume() : 0;
+  if (target <= 0) { if (!offSince) offSince = now; } else offSince = 0;
+  const on = target > 0;
+  if (on !== audible) { audible = on; paintUI(); }
+  if (!el || !ctx || ctx.state !== 'running') return;
+  if (!paused && (!enabled || (offSince && now - offSince > PAUSE_AFTER))) {
+    el.pause();
+    paused = true;
+  }
+  if (on && paused) syncPlay();
+  if (!paused && now > checkAt) { // 2초마다: 다른 곡이 됐거나 1.5초 넘게 어긋나면 다시 맞춤
+    checkAt = now + 2;
+    const [i, off] = clockPos();
+    if (!el.seeking && el.readyState >= 2 && (i !== curTrack || Math.abs(el.currentTime - off) > DRIFT)) syncPlay();
+  }
+  if (Math.abs(target - curGain) > 0.002) {
+    curGain = target;
+    musicGain.gain.setTargetAtTime(target, ctx.currentTime, 0.25);
+  }
 }
 
 function paintUI() {
   if (pillBtn) {
     pillBtn.classList.toggle('off', !enabled);
-    pillBtn.classList.toggle('near', enabled && nearTree);
-    pillBtn.title = enabled ? '트리 캐럴 오르골 켜짐 (눌러서 끄기)' : '트리 캐럴 오르골 꺼짐 (눌러서 켜기)';
+    pillBtn.classList.toggle('near', enabled && audible);
+    pillBtn.title = enabled ? '광장 캐럴 켜짐 (눌러서 끄기)' : '광장 캐럴 꺼짐 (눌러서 켜기)';
     pillBtn.innerHTML = `<span data-emoji>${enabled ? '🎵' : '🔇'}</span><span class="t"> 캐럴</span>`;
   }
   for (const fn of subs) fn(enabled);
@@ -182,8 +209,8 @@ export const isCarolOn = () => enabled;
 export function setCarolOn(on) {
   enabled = !!on;
   try { localStorage.setItem(KEY, enabled ? '1' : '0'); } catch { /* 무시 */ }
-  if (enabled) ensureCtx();
-  updateGain();
+  if (enabled && want > 0) syncPlay(); // 버튼 누름 = 사용자 동작이라 바로 재생 가능
+  apply();
   paintUI();
 }
 export function toggleCarol() { setCarolOn(!enabled); }
@@ -211,53 +238,31 @@ function mountButton() {
   paintUI();
 }
 
-function frame(_now, p) {
-  if (!pillBtn) mountButton();
-  const dist = Math.hypot(p[0] - TREE_X, p[1] - TREE_Z);
-  const isNear = dist < RADIUS;
-  curAtt = isNear ? Math.pow(1 - dist / RADIUS, 1.35) : 0;
-  if (isNear !== nearTree) {
-    nearTree = isNear;
-    paintUI();
-  }
-  if (!enabled || !isNear || volume() <= 0) {
-    if (bus && ctx) bus.gain.setTargetAtTime(0, ctx.currentTime, 0.18);
-    nextAt = 0;
-    return;
-  }
-  if (!ctx || ctx.state !== 'running') return;
-  updateGain();
-
-  const tNow = ctx.currentTime;
-  if (!nextAt || nextAt < tNow - 0.5) nextAt = tNow + 0.08;
-  // 최대 0.35초 앞까지 미리 예약 (부드러운 박자 + 프레임 드랍 영향 없음)
-  while (nextAt < tNow + 0.35) {
-    const song = SONGS[songIdx];
-    const [mel, beats, bass] = song.notes[noteIdx];
-    const dur = beats * song.beat;
-    if (mel) pluck(bus, nextAt, mel, 0.14, Math.min(1.5, dur * 1.65 + 0.35));
-    if (bass) pluck(bus, nextAt, bass, 0.065, Math.min(1.6, dur * 1.8 + 0.4));
-    nextAt += dur;
-    noteIdx++;
-    if (noteIdx >= song.notes.length) {
-      noteIdx = 0;
-      songIdx = (songIdx + 1) % SONGS.length;
-    }
-  }
+// 광장에서 내 자리 → 크기 (트리 옆 40% → 가장자리 25%, 선착장·부두 = 0)
+export function plazaLevel(x, z) {
+  if (z > CLIFF.face || onBfDock(x, z)) return 0; // 낚시 선착장(절벽 아래)·대어잡이 부두
+  const d = Math.hypot(x - TREE_X, z - TREE_Z);
+  const k = Math.min(1, Math.max(0, (d - NEAR) / (EDGE - NEAR)));
+  return VOL_NEAR + (VOL_EDGE - VOL_NEAR) * k;
 }
 
+function frame(_now, p) {
+  if (!pillBtn) mountButton();
+  want = commuteDebug.playing ? 0 : plazaLevel(p[0], p[1]);
+  apply();
+}
+
+// 광장이 안 보일 때: 탁구 경기 중 + 배경 '눈 오는 밤'만 켬
 function hidden() {
-  nearTree = false;
-  curAtt = 0;
-  nextAt = 0;
-  if (bus && ctx) bus.gain.setTargetAtTime(0, ctx.currentTime, 0.12);
+  want = game && world.arenaId === 'snow' ? VOL_MATCH : 0;
+  apply();
 }
 
 if (SEASON_XMAS) {
+  // 브라우저 규칙: 소리는 사용자가 한 번 누른 뒤부터 → 누를 때 (멈춰 있으면) 시작
   const unlock = () => {
     ensureCtx();
-    removeEventListener('pointerdown', unlock);
-    removeEventListener('keydown', unlock);
+    if (enabled && want > 0 && (paused || el?.paused)) syncPlay();
   };
   addEventListener('pointerdown', unlock);
   addEventListener('keydown', unlock);
@@ -271,9 +276,13 @@ if (SEASON_XMAS) {
 
 export const xmasCarolDebug = SEASON_XMAS ? {
   get on() { return enabled; },
-  get near() { return nearTree; },
-  get att() { return curAtt; },
-  get song() { return SONGS[songIdx].name; },
+  get want() { return want; },
+  get gain() { return curGain; },
+  get track() { return curTrack; },
+  get time() { return el?.currentTime; },
+  get paused() { return paused; },
+  clockPos,
+  level: plazaLevel,
   toggle: toggleCarol,
   setOn: setCarolOn,
   chime: playCarolChime,

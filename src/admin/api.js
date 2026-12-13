@@ -50,4 +50,22 @@ export const api = {
   reports: (openOnly, limit) => call('pingpong_admin_reports', { p_token: tok(), p_open_only: openOnly, p_limit: limit }),
   reportDone: (id, reason) => call('pingpong_admin_report_done', { p_token: tok(), p_id: id, p_reason: reason }),
   goalApprove: (week, on, reason) => call('pingpong_admin_goal_approve', { p_token: tok(), p_week: week, p_on: on, p_reason: reason }),
+  // 📢 공지 (SQL 96) — notice()는 게임과 같은 함수(토큰 없음). adminNotice: 글 빈 값 = 지우기, 시간 0 = 지울 때까지
+  notice: () => call('pingpong_notice', {}),
+  // 📊 통계 · 💰 코인 기록 (SQL 97, 보기만) — 기록은 97 실행한 때부터
+  stats: (days) => call('pingpong_admin_stats', { p_token: tok(), p_days: days }),
+  coinLog: (id, limit) => call('pingpong_admin_coin_log', { p_token: tok(), p_player_id: id, p_limit: limit }),
+  // ⚖️ 다툼 경기 (SQL 96, 보기만) — 최근 p_days일(1~90), p_limit개(1~200)
+  disputes: (days, limit) => call('pingpong_admin_disputes', { p_token: tok(), p_days: days, p_limit: limit }),
+  // 🚨 상점 닫기 (SQL 96) — true = 닫기(뽑기·아이템 사기 멈춤)
+  // 🏷️ 아이템 하나씩 판매 중지 (SQL 98) — itemSale 결과 ok | item_locked(크리스마스·업적 보상) | not_found | need_reason
+  items: () => call('pingpong_admin_items', { p_token: tok() }),
+  itemSale: (id, on, reason) => call('pingpong_admin_item_sale', { p_token: tok(), p_item: id, p_on: on, p_reason: reason }),
+  adminShop: (closed, reason) => call('pingpong_admin_shop', { p_token: tok(), p_closed: closed, p_reason: reason }),
+  // 🎄 소원 (SQL 103) — 숨긴 것까지 모두 · 고치기 · 숨기기/되살리기 · 지우기
+  wishes: (q, hiddenOnly, limit) => call('pingpong_admin_wishes', { p_token: tok(), p_q: q, p_hidden_only: hiddenOnly, p_limit: limit }),
+  wishEdit: (id, text, reason) => call('pingpong_admin_wish_edit', { p_token: tok(), p_id: id, p_text: text, p_reason: reason }),
+  wishHide: (id, hidden, reason) => call('pingpong_admin_wish_hide', { p_token: tok(), p_id: id, p_hidden: hidden, p_reason: reason }),
+  wishDelete: (id, reason) => call('pingpong_admin_wish_delete', { p_token: tok(), p_id: id, p_reason: reason }),
+  adminNotice: (text, level, hours, reason) => call('pingpong_admin_notice', { p_token: tok(), p_text: text, p_level: level, p_hours: hours, p_reason: reason }),
 };
