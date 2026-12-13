@@ -2152,7 +2152,7 @@ async function browserChecks() {
           must(got.join() === 'junk,paddle,fish', '낚시 잡기 결과가 이상해요: ' + got.join());
           await p.evaluate(() => window.__fish.openDex());
           const cards = await p.evaluate(() => document.querySelectorAll('#dex .card').length);
-          must(cards === 17, '도감 물고기 칸이 17개가 아니에요: ' + cards);
+          must(cards === 20, '도감 물고기 칸이 20개(기본 17 + 🐋 대어잡이 3)가 아니에요: ' + cards);
           // 로그인(가짜 서버) → 던지면 서버가 정하고, 잡으면 코인·도감·월척 랭킹 (28과 같은 규칙)
           await p.evaluate(async () => { const A = await import('/src/account.js'); await A.signup('낚시점검', '1234'); });
           await p.reload(); await p.waitForFunction(() => window.__fish?.online(), null, { timeout: 60000 });
