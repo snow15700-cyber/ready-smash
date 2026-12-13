@@ -32,7 +32,7 @@
   <b>|</b><b>굽은 길</b><button data-curve="0">없음</button><button data-curve="1">A 살짝</button><button data-curve="2">B 중간</button><button data-curve="3">C 크게</button>
 </div>
 <div class="bar mid">
-  <b>📻 라디오</b><label class="file">🎵 내 컴퓨터 노래 고르기<input type="file" id="songFile" accept="audio/*" hidden></label>
+  <b>📻 라디오</b><button id="playBtn">▶ 노래 + 처음부터</button><label class="file">🎵 내 컴퓨터 노래 고르기<input type="file" id="songFile" accept="audio/*" hidden></label>
   <button id="radioBtn">📻 라디오 켬</button><button data-static="0">지지직 없음</button><button data-static="0.15">조금</button><button data-static="0.5">중간</button><button data-static="1">많이(신호 약함)</button>
   <audio id="song" loop></audio>
 </div>
@@ -72,8 +72,8 @@ function glowSprite(color, size, opts) {
 const q = new URLSearchParams(location.search);
 const SCENE = q.get('tour') || q.get('scene') || 'home', CAM = q.get('cam') || 'game';
 const HOLD = q.get('t') != null ? +q.get('t') : null;
-const CURVE = +(q.get('curve') ?? 2);
-const BPM = 100;   // 곡이 정해지기 전 임시 박 (굽이는 32박마다 왼쪽 ↔ 오른쪽 — 곡이 정해지면 그 BPM으로)
+const CURVE = +(q.get('curve') ?? 3);   // 12/13 사용자 확정: C 크게
+const BPM = 89.1, BEAT0 = 0.43;   // 곡 분석값(lastride.md 4-3장) — 굽이는 32박(약 21.5초)마다 왼쪽 ↔ 오른쪽
 window.CURVE_SPRITES_ON = true;   // 빛 번짐도 길을 따라 굽게
 if (q.get('clean')) document.body.classList.add('clean');
 const canvas = document.getElementById('gameCanvas');
@@ -115,6 +115,14 @@ let radio = null;
 const radioBtn = document.getElementById('radioBtn');
 const staticBtns = [...document.querySelectorAll('[data-static]')];
 function markStatic(v) { staticBtns.forEach(b => b.classList.toggle('sel', +b.dataset.static === v)); }
+// ▶ 노래 + 처음부터: audio/lastride.mp3 를 라디오 소리로 틀고, 이어 달리기 시간을 곡 위치에 맞춤
+document.getElementById('playBtn').onclick = async () => {
+    song.src = 'audio/lastride.mp3'; world.time = 0; lastSong = 0;
+    if (!radio) { radio = makeRadio(song); markStatic(radio.staticLevel); }
+    await radio.resume(); song.currentTime = 0;
+    song.play().catch(() => alert('노래 파일(audio/lastride.mp3)이 아직 없어요'));
+    radioBtn.classList.add('sel');
+};
 document.getElementById('songFile').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
     song.src = URL.createObjectURL(f);
@@ -124,7 +132,7 @@ document.getElementById('songFile').onchange = async (e) => {
 };
 radioBtn.onclick = () => { if (!radio) return; radio.setOn(!radio.on); radioBtn.textContent = radio.on ? '📻 라디오 켬' : '🔈 원래 소리'; radioBtn.classList.toggle('sel', radio.on); };
 staticBtns.forEach(b => b.onclick = () => { if (!radio) return; radio.setStatic(+b.dataset.static); markStatic(+b.dataset.static); });
-let paused = false;
+let paused = false, lastSong = 0;
 document.getElementById('pauseBtn').onclick = (e) => { paused = !paused; e.target.textContent = paused ? '▶ 다시' : '⏸ 멈춤'; };
 
 const SPEED = 100;   // 길 흐르는 빠르기(m/s, 원래 코스 시작 속도쯤)
@@ -132,6 +140,10 @@ let last = performance.now(), curveCheck = 0;
 function frame(now) {
     let dt = paused ? 0 : Math.min(0.05, (now - last) / 1000); last = now;
     if (HOLD != null && world.time >= HOLD) dt = 0;
+    if (world.tour && !song.paused && song.currentTime > 0) {   // 시계 = 곡 위치 (곡이 처음으로 돌아가면 이어서 셈)
+        let d = song.currentTime - lastSong; if (d < -1) d += song.duration; lastSong = song.currentTime;
+        dt = Math.max(0, Math.min(0.1, d));
+    }
     world.update(dt, SPEED);
     spawnT -= dt; if (spawnT <= 0) { spawn(); spawnT = 1.1; }
     for (let i = cars.length - 1; i >= 0; i--) { cars[i].position.z += 60 * dt; if (cars[i].position.z > 25) { removeCar(cars[i]); cars.splice(i, 1); } }
@@ -141,7 +153,7 @@ function frame(now) {
     document.getElementById('dark').style.opacity = world.loopDark();
     if (world.tour) { const m = world.timeline.wrap(world.time); document.getElementById('now').textContent = `${NAMES[world.sceneNow()]} · ${m.toFixed(1)}초 / ${world.timeline.total}초`; }
     if ((curveCheck -= dt || 0.016) <= 0) { curveScene(scene); curveCheck = 0.3; }   // 새로 생긴 차에도 굽힘
-    curveTick(world.time * BPM / 60, SPEED, BPM, CURVE, false);
+    curveTick((world.time - BEAT0) * BPM / 60, SPEED, BPM, CURVE, false);
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
 }

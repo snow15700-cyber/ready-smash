@@ -31,7 +31,7 @@ function makeRadio(el) {
     // 잡음이 숨 쉬듯 출렁(전파가 약했다 강했다)
     const lfo = ac.createOscillator(); lfo.frequency.value = 0.23; const lfoGain = ac.createGain(); lfoGain.gain.value = 0;
     lfo.connect(lfoGain); lfoGain.connect(noiseGain.gain); lfo.start();
-    const out = ac.createGain(); out.gain.value = 0.9;
+    const out = ac.createGain(); out.gain.value = 0.54;   // 12/13 사용자: 노래 소리 60%로 (0.9 → 0.54)
     radioGain.connect(out); dryGain.connect(out); noiseGain.connect(out); out.connect(ac.destination);
 
     let on = true, stat = 0.15;

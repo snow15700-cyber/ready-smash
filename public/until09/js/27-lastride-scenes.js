@@ -834,10 +834,12 @@ const LASTRIDE_SCENES = [
 /* ---------- 이어 달리기 순서 (장면 이음새 시안, 12/13) ----------
    tour = 장면을 차례로 지나감(초). 곡이 정해지면(3단계) 곡의 바뀌는 마디에 맞춰 다시 정함.
    home = 집으로 가는 길(엔딩 ①·②) · lake = 갈림길에서 얼음 호수 지름길(엔딩 ③)
-   같은 장면이 다시 나와도 됨(12/13 사용자) — 도시 → 다리 → 설원으로 갈수록 황량해지되 사이사이 앞 장면이 한 번 더. */
+   같은 장면이 다시 나와도 됨(12/13 사용자) — 도시 → 다리 → 설원으로 갈수록 황량해지되 사이사이 앞 장면이 한 번 더.
+   한 바퀴 = 곡 길이(168.6초, 곡이 바뀌면 다시) — 곡이 끝나 갈 때(약 142초) 집에 닿고 남은 시간은 고요히.
+   곡의 바뀌는 마디에 맞추는 건 3단계. */
 const LASTRIDE_TOURS = {
-    home: [['office', 16], ['steam', 14], ['office', 10], ['bridge', 16], ['steam', 10], ['train', 18], ['bridge', 10], ['train', 16], ['house', 14]],
-    lake: [['office', 16], ['steam', 14], ['office', 10], ['bridge', 16], ['steam', 10], ['train', 18], ['bridge', 10], ['train', 16], ['lake', 14]],
+    home: [['office', 20], ['steam', 16], ['office', 12], ['bridge', 20], ['steam', 12], ['train', 22], ['bridge', 12], ['train', 20], ['house', 34.6]],
+    lake: [['office', 20], ['steam', 16], ['office', 12], ['bridge', 20], ['steam', 12], ['train', 22], ['bridge', 12], ['train', 20], ['lake', 34.6]],
 };
 function makeTimeline(list) {
     const total = list.reduce((a, [, d]) => a + d, 0);
@@ -899,6 +901,8 @@ function buildLastride(scene, which) {
         sky.renderOrder = -1; sky.material.userData.curved = true;   // 하늘은 굽은 길(19)에서 뺌
         // 멀리 있는 것(실루엣·탑·오로라)은 투명도로 천천히 나타남/사라짐
         const fadeMats = [];
+        // 멀리 있는 것은 굽은 길(19)에서 뺌 → 길이 휘어도 지평선 그 자리에 가만히 (12/13 사용자: 정면에 있다가 갑자기 치우침)
+        far.traverse(o => { if (o.isSprite) o.userData.cpuCurve = true; else if (o.material) o.material.userData.curved = true; });
         far.traverse(o => { if (o.material && !fadeMats.includes(o.material)) { fadeMats.push(o.material); if (o.material.userData.base == null) o.material.userData.base = o.material.opacity; o.material.transparent = true; } });
         built[kind] = { s, ctx, sky, fadeMats, w: null };
     });
