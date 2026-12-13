@@ -22,6 +22,7 @@ import { makeCharacter } from '../../scene.js';
 import { makeFace } from '../../faces.js';
 import { applyLook, snap } from '../../items.js';
 import { dressBoss } from './boss.js';
+import { makeSign, drawSign as drawPlate } from '../../plazaSigns.js';
 import { guardFrame } from '../../ui/frameGuard.js'; // 🚪 덮개가 안 열릴 때 빠져나오기 (HANDOVER E-06)
 
 const SEAT_ORDER = [1, 0, 2]; // 먼저 탄 사람 = 1(가운데·선장), 다음 0 → 2 (대어잡이 online.js와 같음)
@@ -728,7 +729,8 @@ function frame(now, p, walking) {
   if (me.o && me.s != null) { // 나간 동안(광장 출항·귀항 장면): 나와 같이 나간 선원은 배와 같이
     put(my, me.s);
     for (const [id, q] of ppl) if (id !== my && (q.bf?.o === 1 || q.bf?.o === 2)) put(id, q.bf.s);
-  } else others(ppl, figs, put);
+    drawSign(null); // 내 출항·귀항 장면엔 판 숨김
+  } else others(ppl, figs, put, list.length);
   // 출항 소식을 받고도 대어잡이가 너무 오래 시작 안 하면 (덮개 안이 멈춤) 접기
   if (cover && scene === 'wait' && now && performance.now() - launchT > 25000) { boatReset(); closeCover('⛵ 출항을 못 했어요 (연결 확인)'); }
 }
@@ -764,7 +766,7 @@ function rmPlace(r, ids) {
 
 // ③ 다른 사람 화면: 출항 준비·바다 = 배 자리(배가 멀리 가면 안 보임) · 돌아옴 = 부두에 나란히 · 오가는 배엔 그 선원들
 let emptySince = 0, seaSince = 0;
-function others(ppl, figs, put) {
+function others(ppl, figs, put, aboardN = 0) {
   const tr = boatTrip();
   if (riders && !(tr && tr.kind === riders.kind && !tr.done)) riders = null;
   let sea = 0, wait = 0, d = Infinity;
@@ -781,40 +783,35 @@ function others(ppl, figs, put) {
   // 바다에 나간 선원이 다 사라졌는데(창 닫음 등) 배가 안 돌아오면 → 5초 뒤 빈 배로 돌아옴
   const away = tr && tr.kind === 'out' && tr.done;
   if (away && !sea && !wait && !cover) { emptySince ||= performance.now(); if (performance.now() - emptySince > 5000) { emptySince = 0; boatGo('home', null); } } else emptySince = 0;
-  drawSign(!cover && away ? { names, d } : null);
+  drawSign(cover ? null : { away, tr, names, d, wait, n: aboardN });
 }
 
-// 🪧 빈 부두 표지판 (배가 바다에 나가 있는 동안) — 항상 카메라를 보는 판
-let sign = null, signKey = '';
+// 🪧 배 위 인포 판 (탁구대 위 판과 같은 모양·겨울 색, plazaSigns.js — 12/13 사용자 요청). 상태마다 글자·테두리 색:
+//  빈 배 = 초록 · 타는 중·출항 준비 = 노랑 · 출항·바다(누구누구 · 약 N분 뒤) = 빨강 · 귀항 = 주황
+let sign = null;
 function drawSign(info) {
-  if (!info) { if (sign) sign.visible = false; return; }
+  if (!info) { if (sign) sign.sp.visible = false; return; }
   if (!sign) {
     if (!plazaApi.view?.root) return;
-    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256;
-    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-    sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false }));
-    sign.scale.set(3.4, 1.7, 1);
-    sign.position.set(BF_BOAT.x + 0.8, PIER.y + 2.2, BF_BOAT.z);
-    sign.userData = { cv, tex, noBake: true };
-    sign.name = 'bfSign';
-    plazaApi.view.root.add(sign);
+    sign = makeSign(3.1);
+    sign.sp.position.set(BF_BOAT.x + 0.3, PIER.y + 3.3, BF_BOAT.z);
+    sign.sp.userData.noBake = true;
+    sign.sp.name = 'bfSign';
+    plazaApi.view.root.add(sign.sp);
   }
-  sign.visible = true;
-  const mins = Number.isFinite(info.d) ? Math.ceil((info.d + TRIP_GUESS - srvNow()) / 60e3) : null;
-  const when = mins == null ? '곧 돌아와요' : mins >= 1 ? `약 ${mins}분 뒤 돌아와요` : '곧 돌아와요';
-  const who = info.names.length ? info.names.join(' · ') : '선원들';
-  const key = who + '|' + when;
-  if (key === signKey) return;
-  signKey = key;
-  const { cv, tex } = sign.userData, c = cv.getContext('2d');
-  c.clearRect(0, 0, 512, 256);
-  c.fillStyle = 'rgba(255,255,255,.92)'; c.strokeStyle = '#FF8A1F'; c.lineWidth = 8;
-  c.beginPath(); c.roundRect(8, 8, 496, 240, 36); c.fill(); c.stroke();
-  c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#22303f';
-  c.font = '800 54px system-ui, sans-serif'; c.fillText('🐋 출항 중', 256, 70);
-  c.font = '700 36px system-ui, sans-serif'; c.fillText(who.length > 22 ? who.slice(0, 21) + '…' : who, 256, 140, 470);
-  c.fillStyle = '#c25e00'; c.font = '700 32px system-ui, sans-serif'; c.fillText(when, 256, 200);
-  tex.needsUpdate = true;
+  sign.sp.visible = true;
+  const { away, tr, names, d, wait, n } = info;
+  let lines, color;
+  if (away) {
+    const mins = Number.isFinite(d) ? Math.ceil((d + TRIP_GUESS - srvNow()) / 60e3) : null;
+    const who = names.length ? names.join(' · ') : '선원들';
+    lines = [`🐋 출항 중 · ${mins >= 1 ? `약 ${mins}분 뒤 귀항` : '곧 귀항'}`, who.length > 18 ? who.slice(0, 17) + '…' : who]; color = '#ff5a5f';
+  } else if (tr?.kind === 'out') { lines = ['⛵ 출항!', '🐋 대어 잡으러 가는 중']; color = '#ff5a5f'; }
+  else if (tr?.kind === 'home') { lines = ['🐋 귀항 중!', '곧 부두에 도착해요']; color = '#ff8a3d'; }
+  else if (wait) { lines = ['⛵ 출항 준비 중', `${wait}명 · 곧 떠나요`]; color = '#ffd23f'; }
+  else if (n) { lines = [`🐋 대어잡이 배 · ${n}/3명`, n >= 3 ? '꽉 찼어요 · 곧 출항!' : '배를 눌러 같이 타기!']; color = '#ffd23f'; }
+  else { lines = ['🐋 다 같이 대어잡이', '배를 눌러 타기 · 2~3명']; color = '#7ad35a'; }
+  drawPlate(sign, lines, color);
 }
 
 registerAddon({
@@ -833,4 +830,4 @@ registerAddon({
   hidden: () => { if (me.s != null && !me.o) leaveBoat(); drawPanel([]); if (rejoinPop) rejoinPop.style.display = 'none'; },
 });
 
-export const bfCrewDebug = { me, crew, board, depart, launch, launchRejoin, closeCover, onTrip, sim: onFrame, camS, voyage: plazaVoyage, get scene() { return scene; }, get riders() { return riders; }, get sign() { return sign; } };
+export const bfCrewDebug = { me, crew, board, depart, launch, launchRejoin, closeCover, onTrip, sim: onFrame, camS, voyage: plazaVoyage, get scene() { return scene; }, get riders() { return riders; }, get sign() { return sign?.sp; } };
