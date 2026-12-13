@@ -4,7 +4,7 @@
 //  · 연출 고르기: &smashfx=fire|bolt|comic (smashLook.js) · 배경은 그 계정이 장착한 것(로컬 서버면 아래 equipBg로 바꿈)
 //  · 녹화는 Playwright page.clock으로 시계를 멈추고 1/30초씩 넘기며 한 장씩 찍음(scripts 밖, 작업용 스크립트)
 //  · 조절: window.__film = { auto, chanceAt, missAfterSmash, done }
-import { game } from '../ui/state.js';
+import { game, world } from '../ui/state.js';
 import { AI } from '../match.js';
 import { account, buyItem, equipItem, testCoins } from '../account.js';
 import { startAI } from '../ui/ai.js';
@@ -29,9 +29,18 @@ function stroke(g, t) {
   g.click(t, x, y);
 }
 
+// 글자 숨기기(12/13 사용자 확정): 점수판·안내 글·판정 글자·업적 알림·김제빵 이름표 — 3D 화면만. &filmui=1이면 그대로
+const HIDE_UI = Q.get('filmui') !== '1';
+if (HIDE_UI) {
+  const st = document.createElement('style');
+  st.textContent = '#hud, #toast, #ach-pop, #crash, .howto-pop { visibility: hidden !important; }';
+  document.head.appendChild(st);
+}
+
 function tick() {
   requestAnimationFrame(tick);
   const g = game;
+  if (g && HIDE_UI) world.team[1][0].setTag(null);
   if (!film.auto || !g || g.paused || g.spectator) return;
   const now = performance.now() / 1000 + g.offset;
   const who = g.order?.[g.turn];
