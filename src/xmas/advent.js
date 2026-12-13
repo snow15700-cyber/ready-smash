@@ -263,17 +263,16 @@ function closeGift() {
   }
 }
 
-// 화면 위 줄 🎁 버튼 (캐럴 버튼 옆) — 오늘 안 열었으면 빨간 점
+// 화면 위 가운데 🎁 알약 (12/13 사용자: '이번 주 코인 +150%' 알림 자리 — 그 알림은 12/13에 끝남)
+// 평일 쉬는 시간 '코인 +50%' 알림(#break-banner)이 같은 자리에 뜨면 그 오른쪽에 나란히 (좁은 화면은 아래)
 function mountBtn() {
   if (topBtn) return;
-  const top = document.querySelector('#plaza-ui .pz-top');
-  if (!top) return;
+  const banner = document.getElementById('break-banner');
+  if (!banner) return;
   const btn = document.createElement('button');
   btn.id = 'pz-xmas-gift';
   btn.type = 'button';
-  btn.className = 'pz-pill pz-xmas-gift';
-  btn.title = '오늘의 선물 (매일 출석)';
-  btn.innerHTML = '<span data-emoji>🎁</span><span class="t"> 선물</span><i class="pz-gift-dot"></i>';
+  btn.className = 'pz-xmas-gift';
   btn.addEventListener('pointerdown', (e) => e.stopPropagation());
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -281,15 +280,45 @@ function mountBtn() {
     btn.blur();
     if (popOpen) closeGift(); else openGiftPop();
   });
-  const after = document.getElementById('pz-xmas-carol') || document.getElementById('pz-snd');
-  if (after && after.parentNode === top) after.insertAdjacentElement('afterend', btn);
-  else top.appendChild(btn);
+  banner.insertAdjacentElement('afterend', btn);
   topBtn = btn;
-  watchIcons(btn);
   paintBtn();
 }
+let btnKey = '';
 function paintBtn() {
-  topBtn?.classList.toggle('ready', ready());
+  if (!topBtn) return;
+  const on = ready();
+  const n = status?.count || 0;
+  const key = `${on}|${n}|${account.loggedIn}`;
+  if (key !== btnKey) {
+    btnKey = key;
+    topBtn.classList.toggle('ready', on);
+    topBtn.innerHTML = on
+      ? '<span class="g-ico" data-emoji>🎁</span><b>오늘의 선물</b><span class="g-go">열기</span><i class="g-dot"></i>'
+      : `<span class="g-ico" data-emoji>🎁</span><b>오늘의 선물</b><span class="g-n">${account.loggedIn ? `출석 ${n} / ${MAX}` : '로그인하면 받아요'}</span>`;
+    watchIcons(topBtn);
+  }
+}
+// 쉬는 시간 알림과 겹치지 않게 (매 프레임, 알림이 보일 때만 자리 계산)
+function placeBtn() {
+  if (!topBtn) return;
+  const banner = document.getElementById('break-banner');
+  const shown = banner && !banner.classList.contains('hidden') && banner.offsetParent;
+  if (!shown) { if (topBtn.style.left) topBtn.removeAttribute('style'); return; }
+  const r = banner.getBoundingClientRect(), pr = topBtn.offsetParent?.getBoundingClientRect() || { left: 0, top: 0 };
+  // 화면 글자 80%(uiScale.css zoom)면 화면 좌표와 style px가 달라서 비율로 나눔
+  const k = (topBtn.getBoundingClientRect().width / (topBtn.offsetWidth || 1)) || 1;
+  const w = topBtn.offsetWidth * k, h = topBtn.offsetHeight * k;
+  const me = document.querySelector('#lobby .lb-me')?.getBoundingClientRect();
+  const limit = Math.min(innerWidth - 8, me && me.width ? me.left - 10 : innerWidth);
+  if (r.right + 10 + w < limit) { // 오른쪽에 자리 있으면 나란히 (내 정보 창은 피해서)
+    topBtn.style.left = `${(r.right + 10 - pr.left) / k}px`;
+    topBtn.style.top = `${(r.top + (r.height - h) / 2 - pr.top) / k}px`;
+  } else { // 좁으면 알림 아래
+    topBtn.style.left = `${(r.left + r.width / 2 - w / 2 - pr.left) / k}px`;
+    topBtn.style.top = `${(r.bottom + 6 - pr.top) / k}px`;
+  }
+  topBtn.style.transform = 'none';
 }
 
 const mmdd = (d) => { const s = String(d || ''); return s.length >= 10 ? `${+s.slice(5, 7)}/${+s.slice(8, 10)}` : ''; };
@@ -361,6 +390,7 @@ if (SEASON_XMAS) {
     id: 'xmas_advent',
     frame() {
       if (!topBtn) mountBtn();
+      placeBtn();
       if (!box3d && world.plaza?.xmasTree) box3d = buildBox();
       addPicker();
       const t = performance.now() / 1000;

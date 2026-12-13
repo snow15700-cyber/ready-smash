@@ -990,18 +990,31 @@ html.xmas-snow-aim canvas {
   cursor: crosshair !important;
 }
 
-/* 광장 상단 🎁 오늘의 선물 알약 (12/13 — 트리 창에서 빼서 위로). 오늘 안 열었으면 빨간 점 + 살짝 금빛 */
-html.xmas-theme .pz-top button.pz-xmas-gift { position: relative; display: inline-flex; align-items: center; gap: 3px; }
-html.xmas-theme .pz-top button.pz-xmas-gift .pz-gift-dot {
-  display: none; position: absolute; top: 5px; right: 4px;
-  width: 10px; height: 10px; border-radius: 50%;
-  background: #BD4444; box-shadow: 0 0 0 2px rgba(250, 250, 250, .9);
+/* 화면 위 가운데 🎁 오늘의 선물 알약 (12/13 — '이번 주 코인' 알림 자리, advent.js mountBtn).
+   오늘 안 열었으면 금빛 테 + '열기' + 빨간 점. 쉬는 시간 알림이 뜨면 JS가 그 옆으로 옮김 */
+#pz-xmas-gift {
+  position: absolute; top: var(--pz-edge, 18px); left: 50%; transform: translateX(-50%); z-index: 2;
+  display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 10px;
+  border-radius: 999px; white-space: nowrap; cursor: pointer; pointer-events: auto;
+  background: linear-gradient(135deg, var(--x-burg, #6E1A37), var(--x-deep, #213448));
+  border: 1px solid var(--x-cream, #EAE0CF); color: #fff;
+  box-shadow: 0 0 0 1.5px rgba(234, 224, 207, .45), 0 8px 22px rgba(14, 24, 36, .38);
+  font: 600 14px var(--font-ui, Pretendard, sans-serif);
 }
-html.xmas-theme .pz-top button.pz-xmas-gift.ready .pz-gift-dot { display: block; }
-html.xmas-theme .pz-top button.pz-xmas-gift.ready { border-color: #FAB95B; box-shadow: 0 0 10px rgba(250, 185, 91, .35); }
+body.is-test #pz-xmas-gift { top: 40px; }
+.lobby:not(.plaza-on) #pz-xmas-gift, .lobby.hidden #pz-xmas-gift { display: none; }
+#pz-xmas-gift .g-ico { font-size: 20px; line-height: 1; }
+#pz-xmas-gift b { font-size: 15px; color: var(--x-cream, #EAE0CF); }
+#pz-xmas-gift .g-n { font-size: 12.5px; opacity: .85; }
+#pz-xmas-gift .g-go { font-size: 12.5px; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: #FAB95B; color: #213448; }
+#pz-xmas-gift .g-dot { position: absolute; top: -2px; right: 2px; width: 11px; height: 11px; border-radius: 50%; background: #BD4444; box-shadow: 0 0 0 2px rgba(250, 250, 250, .9); }
+#pz-xmas-gift.ready { border-color: #FAB95B; box-shadow: 0 0 0 1.5px rgba(250, 185, 91, .6), 0 0 16px rgba(250, 185, 91, .35), 0 8px 22px rgba(14, 24, 36, .38); }
+#pz-xmas-gift:hover { filter: brightness(1.08); }
 #xmas-gift-pop .xw-card { width: min(420px, 92vw); }
 @media (max-width: 720px) {
-  html.xmas-theme .pz-top button.pz-xmas-gift .t { display: none; }
+  #pz-xmas-gift, body.is-test #pz-xmas-gift { top: 100px; height: 34px; font-size: 13px; }
+  #pz-xmas-gift b { font-size: 13.5px; }
+  body:has(#pz-xmas-gift) .lobby.plaza-on .pz-call { top: 142px; } /* 모집 알림은 선물 알약 아래로 */
 }
 
 /* 광장 상단 🎵 캐럴 오르골 알약 */
