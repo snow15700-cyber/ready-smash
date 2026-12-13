@@ -1212,3 +1212,22 @@ body.xw-cutting > :not(#c):not(#xw-cut) { visibility: hidden !important; }
   font-size: 13px; color: #fff6e0; background: rgba(20, 12, 10, 0.45); opacity: 0; transition: opacity 0.4s ease 0.3s;
 }
 #xw-cut.on .xw-cut-skip { opacity: 0.85; }
+
+/* ── 📷 소원 사진 (109, src/xmas/wishes.js photoFormHtml·fillPhotos) ── */
+#xmas-wish-pop .xw-card { position: relative; }
+#xmas-wish-pop .xw-photo { display: flex; flex-direction: column; gap: 8px; margin-bottom: 4px; }
+#xmas-wish-pop .xw-ph-btn { align-self: flex-start; }
+#xmas-wish-pop .xw-ph-sel { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#xmas-wish-pop .xw-ph-sel img { height: 84px; max-width: 160px; object-fit: cover; border-radius: 10px; border: 1.5px solid var(--x-cream-line); }
+#xmas-wish-pop .xw-ph-note { font-size: 12.5px; color: rgba(255, 255, 255, .8); padding: 8px 10px; border-radius: 10px; background: rgba(6, 11, 26, .35); }
+#xmas-wish-pop .xw-ph-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; max-height: 210px; overflow-y: auto; padding: 2px; }
+#xmas-wish-pop .xw-ph-grid button { padding: 0; border: 2px solid transparent; border-radius: 9px; overflow: hidden; cursor: pointer; background: #0b1020; aspect-ratio: 16 / 10; }
+#xmas-wish-pop .xw-ph-grid button.on, #xmas-wish-pop .xw-ph-grid button:hover { border-color: #FAB95B; }
+#xmas-wish-pop .xw-ph-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#xmas-wish-pop .xw-wph { margin: 6px 0 4px; }
+#xmas-wish-pop .xw-wph img { display: block; max-width: 100%; max-height: 180px; border-radius: 10px; cursor: zoom-in; border: 1px solid var(--x-cream-line-s); }
+#xmas-wish-pop .xw-mpick .xw-wph img { max-height: 140px; }
+#xmas-wish-pop .xw-wph-load { font-size: 12px; color: rgba(255, 255, 255, .6); }
+#xmas-wish-pop .xw-bigph { position: absolute; inset: 0; z-index: 5; border-radius: inherit; background: rgba(6, 11, 26, .92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; cursor: zoom-out; padding: 16px; }
+#xmas-wish-pop .xw-bigph img { max-width: 100%; max-height: calc(100% - 30px); border-radius: 12px; }
+#xmas-wish-pop .xw-bigph span { font-size: 12px; color: rgba(255, 255, 255, .7); }

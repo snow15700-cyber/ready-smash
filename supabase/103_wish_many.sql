@@ -1,4 +1,5 @@
 -- 준비하시고, 스매시! — 103: 🎄 소원 여러 개 달기 + 관리자 소원 관리 (docs/dev/xmas.md 2단계, 사용자 확정 12/13)
+-- ⚠️ 현행 아님(P-06): pingpong_xmas_wishes_list·pingpong_admin_wishes → 109번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 100 뒤에.
 --
 --  · 한 사람 소원 1개(고치기) → **여러 개 달기**. 한국 날짜 하루 'wish_daily_max'개(기본 5) · 한 번 달고 30초 뒤에 다음

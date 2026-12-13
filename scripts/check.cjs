@@ -590,6 +590,26 @@ async function sqlCheck() {
       must(!lm.wishes.some((x) => x.id === w.id) && lm.wishes.some((x) => x.id === w2.wish.id) && lm.my_hidden === 1 && lm.my_count === 2 && lm.mine?.id === w2.wish.id,
         '103: 숨긴 소원이 보이거나 새 소원이 안 보이거나 내 칸이 이상해요: ' + JSON.stringify({ ...lm, wishes: undefined }));
     }
+    // 109 📷 소원 사진: 내 소원·10분 안·한 번만·JPEG 모양·크기 · 목록 has_photo · 숨기면 사진도 안 보임
+    {
+      const P = json(`public.pingpong_signup('점검사진', '1234')`), O = json(`public.pingpong_signup('점검사진남', '1234')`), tp = `'${P.token}'`;
+      const w = json(`public.pingpong_xmas_wish_save(${tp}, '사진 소원', 'gift', false)`).wish;
+      const img = 'data:image/jpeg;base64,' + 'QUJD'.repeat(50);
+      const add = (t, id, ph) => json(`public.pingpong_xmas_wish_photo_add(${t}, '${id}', '${ph}')`).status;
+      must(add(`'${O.token}'`, w.id, img) === 'not_found' && add(`''`, w.id, img) === 'no_session', '109: 남의 소원·로그인 없이 사진이 붙어요');
+      must(add(tp, w.id, 'data:image/png;base64,QUJD') === 'bad_photo' && add(tp, w.id, img + '<script>') === 'bad_photo'
+        && add(tp, w.id, 'data:image/jpeg;base64,' + 'A'.repeat(160000)) === 'bad_photo', '109: 이상한 사진·큰 사진이 붙어요');
+      must(add(tp, w.id, img) === 'ok' && add(tp, w.id, img) === 'already', '109: 사진 붙이기·두 번 막기가 이상해요');
+      const lw = json(`public.pingpong_xmas_wishes_list('')`).wishes.find((x) => x.id === w.id);
+      must(lw && lw.has_photo === true && json(`public.pingpong_xmas_wish_photo('${w.id}')`).photo === img, '109: 목록 has_photo·사진 보기가 이상해요');
+      psql(DB, `update public.pingpong_xmas_wishes set created_at = created_at - interval '11 minutes' where player_id = '${P.player.id}';`);
+      const w2 = json(`public.pingpong_xmas_wish_save(${tp}, '두 번째', 'ball', false)`).wish;
+      must(add(tp, w.id, img) !== 'ok', '109: 오래된 소원에 사진이 또 붙어요');
+      psql(DB, `update public.pingpong_xmas_wishes set created_at = created_at - interval '11 minutes' where id = '${w2.id}';`);
+      must(add(tp, w2.id, img) === 'too_late', '109: 10분 지난 소원에 사진이 붙어요');
+      psql(DB, `update public.pingpong_xmas_wishes set hidden = true where id = '${w.id}';`);
+      must(json(`public.pingpong_xmas_wish_photo('${w.id}')`).status === 'not_found', '109: 숨긴 소원 사진이 보여요');
+    }
     // 100 🎄 크리스마스 선물: 첫 소원 = 눈 오는 밤 · 5번째 = 산타 흰 수염 · 이미 가졌으면 대신 코인(고급 300 · 전설 1,000)
     {
       must(psql(DB, `select string_agg(key || '=' || value, ',' order by key) from public.pingpong_xmas_config where key in ('advent_reward_5', 'advent_reward_10', 'wish_reward_item_id');`)
@@ -1202,11 +1222,20 @@ async function sqlCheck() {
         && !json(`public.pingpong_xmas_wishes_list('')`).wishes.some((x) => x.id === ww.id), '103: 관리자 숨기기 실패');
       must(json(`public.pingpong_admin_wish_hide(${at}, '${ww.id}', false, '점검 되살림')`).status === 'ok'
         && psql(DB, `select hidden::text || reports from public.pingpong_xmas_wishes where id = '${ww.id}';`) === 'false0', '103: 되살리기가 신고 수를 안 지워요');
+      // 109: 관리자 사진 보기·사진만 지우기 (이유 필수, 글은 그대로)
+      json(`public.pingpong_xmas_wish_photo_add('${U.token}', '${ww.id}', 'data:image/jpeg;base64,QUJD')`);
+      must(json(`public.pingpong_admin_wishes(${at}, '점검관소원', false, 50)`).rows[0].has_photo === true
+        && json(`public.pingpong_admin_wish_photo(${at}, '${ww.id}')`).photo === 'data:image/jpeg;base64,QUJD'
+        && json(`public.pingpong_admin_wish_photo(${tk}, '${ww.id}')`).status === 'no_admin', '109: 관리자 사진 보기가 이상해요');
+      must(json(`public.pingpong_admin_wish_photo_delete(${at}, '${ww.id}', '')`).status === 'need_reason'
+        && json(`public.pingpong_admin_wish_photo_delete(${at}, '${ww.id}', '점검 사진 지움')`).status === 'ok'
+        && json(`public.pingpong_xmas_wish_photo('${ww.id}')`).status === 'not_found'
+        && +psql(DB, `select count(*) from public.pingpong_xmas_wishes where id = '${ww.id}';`) === 1, '109: 관리자 사진만 지우기 실패');
       must(json(`public.pingpong_admin_wish_delete(${at}, '${ww.id}', '점검 지움')`).status === 'ok'
         && json(`public.pingpong_admin_wish_delete(${at}, '${ww.id}', '점검 지움')`).status === 'not_found'
         && +psql(DB, `select count(*) from public.pingpong_xmas_wishes where id = '${ww.id}';`) === 0, '103: 관리자 지우기 실패');
       const wl = json(`public.pingpong_admin_log(${at}, 5)`).rows;
-      must(wl[0].action === 'wish_delete' && wl[0].before.text === '고친 글' && wl.some((r) => r.action === 'wish_edit' && r.before.text === '관리자 시험 소원'), '103: 소원 변경 기록이 이상해요: ' + JSON.stringify(wl.slice(0, 3)).slice(0, 300));
+      must(wl[0].action === 'wish_delete' && wl.some((r) => r.action === 'wish_photo_delete') && wl[0].before.text === '고친 글' && wl.some((r) => r.action === 'wish_edit' && r.before.text === '관리자 시험 소원'), '103: 소원 변경 기록이 이상해요: ' + JSON.stringify(wl.slice(0, 3)).slice(0, 300));
     }
     // 되돌리기 (뒤 점검에 영향 없게)
     json(`public.pingpong_admin_xmas_sale(${at}, ${wasOn > 0}, '점검 되돌림')`);

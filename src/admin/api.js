@@ -66,6 +66,8 @@ export const api = {
   wishes: (q, hiddenOnly, limit) => call('pingpong_admin_wishes', { p_token: tok(), p_q: q, p_hidden_only: hiddenOnly, p_limit: limit }),
   wishEdit: (id, text, reason) => call('pingpong_admin_wish_edit', { p_token: tok(), p_id: id, p_text: text, p_reason: reason }),
   wishHide: (id, hidden, reason) => call('pingpong_admin_wish_hide', { p_token: tok(), p_id: id, p_hidden: hidden, p_reason: reason }),
+  wishPhoto: (id) => call('pingpong_admin_wish_photo', { p_token: tok(), p_id: id }), // 109 📷
+  wishPhotoDelete: (id, reason) => call('pingpong_admin_wish_photo_delete', { p_token: tok(), p_id: id, p_reason: reason }),
   wishDelete: (id, reason) => call('pingpong_admin_wish_delete', { p_token: tok(), p_id: id, p_reason: reason }),
   adminNotice: (text, level, hours, reason) => call('pingpong_admin_notice', { p_token: tok(), p_text: text, p_level: level, p_hours: hours, p_reason: reason }),
 };

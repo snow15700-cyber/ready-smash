@@ -1,5 +1,5 @@
 -- 준비하시고, 스매시! — 91: 🚩 소원 신고 → 3명이 신고하면 저절로 숨김 (docs/public-launch/HANDOVER.md L-12 · D-13 ㉯ 사용자 결정 12/10)
--- ⚠️ 현행 아님(P-06): pingpong_xmas_wishes_list → 103번 (고칠 땐 그 번호 파일을)
+-- ⚠️ 현행 아님(P-06): pingpong_xmas_wishes_list → 109번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 90 뒤에 실행 (90을 다시 실행하면 91도 다시 — 소원 목록 함수를 90이 덮음).
 --  · pingpong_xmas_wish_report(p_token, p_wish_id): 로그인한 사람만, 내 소원은 신고 못 함, 한 사람이 한 소원에 1번
 --      → ok(hidden: 이번 신고로 숨겨졌는지 포함 현재 상태) | already | own | not_found | no_session

@@ -2,7 +2,8 @@
 // SEASON_XMAS=false면 아무것도 등록하지 않고 DOM·네트워크 부하 0.
 import { SEASON_XMAS } from './flag.js';
 import { XMAS_GIFTS, giftName, giftKind } from './rewards.js';
-import { account, xmasWishLike, xmasWishReport, xmasWishSave, xmasWishesList } from '../account.js';
+import { account, xmasWishLike, xmasWishPhoto, xmasWishPhotoAdd, xmasWishReport, xmasWishSave, xmasWishesList } from '../account.js';
+import { listShots } from '../ui/photoAlbum.js';
 import { playUI } from '../audio.js';
 import { FOUNTAIN } from '../campusLayout.js';
 import { watchIcons } from '../emojiIcons.js';
@@ -46,6 +47,13 @@ let mineIdx = 0;
 let formOrn = 'ball';
 let formText = '';
 let formAnon = false;
+// 📷 109: 소원에 붙일 앨범 사진 (선택) — 앨범은 이 기기 브라우저에만 있고, 소원에 붙인 사진만 서버로 (480px 안으로 줄여서)
+let formPhoto = null; // { id, url, blob }
+let photoPick = false; // 앨범 고르는 칸 열림
+let albumShots = null; // [{ id, url, blob }] (창을 열 때 한 번 불러옴)
+const shotUrls = new Map(); // 앨범 사진 id → objectURL
+const photoCache = new Map(); // 소원 id → Promise<data URL | null>
+let bigPhoto = null; // 크게 보는 사진 data URL
 let saving = false;
 let lastDir = [0, 1]; // 트리 → 나 방향 (창을 열 때 자리)
 let ended = false; // 90: 크리스마스 끝난 뒤(xmas_end 다음 날) — 보기·신고만, 달기·공감 X
@@ -112,6 +120,9 @@ function openModal(dir = [0, 1], startTab = 'browse') {
   tab = startTab;
   lastDir = dir;
   askRep = null;
+  albumShots = null; // 📷 앨범은 열 때마다 새로 (그 사이 찍은 사진)
+  photoPick = false;
+  bigPhoto = null;
   // 103: 쓰기 칸은 늘 새 소원 (쓰다 만 글·고른 오너먼트는 그대로 둠)
 
   // 트리가 왼쪽에 멋지게 보이고 오른쪽에 소원 유리 창이 뜨도록 카메라 포커스
@@ -210,7 +221,7 @@ function render() {
               <span class="xw-orn"><span data-emoji>${o.icon}</span> ${esc(o.label)}</span>
               <span class="xw-who">${esc(w.nick)}${w.is_mine ? ' <em>내 소원</em>' : ''}</span>
             </div>
-            <div class="xw-text">${esc(w.text)}</div>${foot}
+            <div class="xw-text">${esc(w.text)}</div>${w.has_photo ? `<div class="xw-wph" data-ph="${esc(w.id)}"></div>` : ''}${foot}
           </div>`;
       }).join('')}</div>`;
     }
@@ -246,6 +257,8 @@ function render() {
           </div>
           <label class="xw-lbl" for="xw-input">2. 소원 적기 <small class="xw-cnt">${len} / 60</small></label>
           <textarea id="xw-input" class="xw-input" maxlength="60" rows="3" placeholder="연말 소원이나 친구들에게 전하고 싶은 따뜻한 한마디를 적어 보세요!">${esc(formText)}</textarea>
+          <label class="xw-lbl">3. 사진 붙이기 <small>(안 붙여도 돼요 · 📸 사진 앨범에서 1장)</small></label>
+          ${photoFormHtml()}
           <label class="xw-anon">
             <input type="checkbox" id="xw-anon"${formAnon ? ' checked' : ''}>
             <span>익명으로 달기 <small>(이름 대신 '익명의 산타'로 표시)</small></span>
@@ -267,7 +280,17 @@ function render() {
       <button type="button" data-tab="browse" class="${tab === 'browse' ? 'on' : ''}">✨ 소원 구경</button>
       <button type="button" data-tab="write" class="${tab === 'write' ? 'on' : ''}">${writeLabel}</button>
     </div>
-    <div class="xw-body">${body}</div>`;
+    <div class="xw-body">${body}</div>${bigPhoto ? `<div class="xw-bigph" data-bigx><img src="${bigPhoto}" alt="소원 사진"><span>누르면 닫혀요</span></div>` : ''}`;
+  fillPhotos(card);
+  card.querySelector('[data-bigx]')?.addEventListener('click', () => { bigPhoto = null; render(); });
+  card.querySelector('[data-ph-open]')?.addEventListener('click', () => { playUI('click'); photoPick = !photoPick; if (photoPick) loadAlbum(); render(); });
+  card.querySelector('[data-ph-x]')?.addEventListener('click', () => { playUI('click'); formPhoto = null; render(); });
+  card.querySelectorAll('[data-shot]').forEach((b) => b.addEventListener('click', () => {
+    playUI('click');
+    formPhoto = albumShots?.find((x) => String(x.id) === b.dataset.shot) || null;
+    photoPick = false;
+    render();
+  }));
 
   // 🌌 은하수 붙이기 (12/13: 창 크기는 탭과 상관없이 늘 '소원 구경' 크기로 같게 — wide 고정, 은하수일 때만 꽉 채움)
   const slot = card.querySelector('.xw-stage-slot');
@@ -417,8 +440,9 @@ function renderPick() {
       <span class="xw-orn"><span data-emoji>${o.icon}</span> ${esc(o.label)}</span>
       <span class="xw-who">${esc(w.nick)}${w.is_mine ? ' <em>내 소원</em>' : ''}</span>
     </div>
-    <div class="xw-text">${esc(w.text)}</div>${foot}`;
+    <div class="xw-text">${esc(w.text)}</div>${w.has_photo ? `<div class="xw-wph" data-ph="${esc(w.id)}"></div>` : ''}${foot}`;
   box.classList.add('show');
+  fillPhotos(box);
   box.querySelector('.xw-mpick-x').addEventListener('click', () => { playUI('click'); pickId = null; askRep = null; renderPick(); });
   box.querySelector('[data-like]')?.addEventListener('click', () => onLike(w.id));
   box.querySelector('[data-rep]')?.addEventListener('click', () => { playUI('click'); askRep = w.id; renderPick(); });
@@ -510,6 +534,7 @@ async function onSubmit(e) {
         updated_at: r.wish.updated_at,
       };
       formText = ''; // 다음 소원은 빈 칸에서 (오너먼트·익명은 그대로)
+      if (formPhoto) { uploadPhoto(r.wish, formPhoto.blob); formPhoto = null; }
       freshId = r.wish.id;
       pickId = r.wish.id;
       tab = 'browse';
@@ -585,6 +610,78 @@ function waitTick() {
     }
     if (left <= 0) { clearInterval(waitTimer); waitTimer = 0; }
   }, 500);
+}
+
+/* ───────── 📷 소원 사진 (109) ───────── */
+function photoFormHtml() {
+  const sel = formPhoto ? `
+    <div class="xw-ph-sel"><img src="${formPhoto.url}" alt="고른 사진">
+      <button type="button" class="xw-sub" data-ph-open>🔄 다른 사진</button>
+      <button type="button" class="xw-sub" data-ph-x>✕ 빼기</button></div>`
+    : `<button type="button" class="xw-sub xw-ph-btn" data-ph-open>${photoPick ? '▲ 닫기' : '📷 앨범에서 고르기'}</button>`;
+  let grid = '';
+  if (photoPick) {
+    if (!albumShots) grid = '<div class="xw-ph-note">앨범 불러오는 중…</div>';
+    else if (!albumShots.length) grid = '<div class="xw-ph-note">앨범이 비어 있어요. 광장 아래 📸 <b>사진</b> 버튼으로 먼저 찍어 보세요!</div>';
+    else grid = `<div class="xw-ph-grid">${albumShots.map((x) => `<button type="button" class="${formPhoto?.id === x.id ? 'on' : ''}" data-shot="${x.id}"><img src="${x.url}" alt="" loading="lazy"></button>`).join('')}</div>`;
+  }
+  return `<div class="xw-photo">${sel}${grid}</div>`;
+}
+async function loadAlbum() {
+  const all = await listShots().catch(() => []);
+  albumShots = all.map((x) => {
+    if (!shotUrls.has(x.id)) shotUrls.set(x.id, URL.createObjectURL(x.blob));
+    return { id: x.id, blob: x.blob, url: shotUrls.get(x.id) };
+  });
+  if (isOpen) render();
+}
+// 가로·세로 480px 안의 JPEG data URL (16만 자 아래 — 서버 109와 같은 상한)
+async function shrinkPhoto(blob) {
+  const img = await createImageBitmap(blob);
+  for (const [max, q] of [[480, 0.8], [400, 0.65], [320, 0.55]]) {
+    const k = Math.min(1, max / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const url = c.toDataURL('image/jpeg', q);
+    if (url.length < 155000) return url;
+  }
+  return null;
+}
+async function uploadPhoto(wish, blob) {
+  let st = 'bad_photo';
+  try {
+    const url = await shrinkPhoto(blob);
+    if (url) {
+      st = (await xmasWishPhotoAdd(wish.id, url)).status;
+      if (st === 'ok') {
+        photoCache.set(wish.id, Promise.resolve(url));
+        const w = wishes.find((x) => x.id === wish.id);
+        if (w) w.has_photo = true;
+        if (isOpen) render();
+      }
+    }
+  } catch { st = 'error'; }
+  if (st !== 'ok') hud.toast('📷 소원은 달았지만 사진은 붙이지 못했어요', 2600);
+}
+function getPhoto(id) {
+  if (!photoCache.has(id)) photoCache.set(id, xmasWishPhoto(id).catch(() => null));
+  return photoCache.get(id);
+}
+function fillPhotos(root) {
+  root.querySelectorAll('[data-ph]').forEach((el) => {
+    if (el.dataset.done) return;
+    el.dataset.done = '1';
+    el.innerHTML = '<span class="xw-wph-load">📷 사진 불러오는 중…</span>';
+    getPhoto(el.dataset.ph).then((url) => {
+      if (!url) { el.remove(); return; }
+      el.innerHTML = '';
+      const img = new Image();
+      img.src = url; img.alt = '소원 사진'; img.title = '누르면 크게 봐요';
+      img.addEventListener('click', () => { playUI('click'); bigPhoto = url; render(); });
+      el.appendChild(img);
+    });
+  });
 }
 
 function onTreeClick() {

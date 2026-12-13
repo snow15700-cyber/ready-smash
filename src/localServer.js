@@ -1270,6 +1270,7 @@ export function localServer(fn, a) {
         liked: !!(p && lk.includes(p.id)),
         is_mine: !!(p && w.player_id === p.id),
         reported: !!(p && (reps[w.id] || []).includes(p.id)), // 91
+        has_photo: !!(db.xmasWishPhotos || {})[w.id], // 109
         updated_at: new Date(w.updated_at || now).toISOString(),
       };
     };
@@ -1354,6 +1355,19 @@ export function localServer(fn, a) {
         };
       }
     }
+  } else if (fn === 'pingpong_xmas_wish_photo_add') { // 109 📷 (supabase/109과 같은 규칙)
+    const p = me(), photos = (db.xmasWishPhotos ||= {}), ph = String(a.p_photo || '');
+    const row = (db.xmasWishes ||= []).find((w) => w.id === a.p_wish_id);
+    if (!p) out = { status: 'no_session' };
+    else if (xmasEnded(db, now)) out = { status: 'ended' };
+    else if (ph.length > 160000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(ph)) out = { status: 'bad_photo' };
+    else if (!row || row.player_id !== p.id) out = { status: 'not_found' };
+    else if (now - (row.created_at || 0) > 10 * 60e3) out = { status: 'too_late' };
+    else if (photos[row.id]) out = { status: 'already' };
+    else { photos[row.id] = ph; out = { status: 'ok', wish_id: row.id }; }
+  } else if (fn === 'pingpong_xmas_wish_photo') { // 109 📷 보기 (숨긴 소원은 안 보임)
+    const row = (db.xmasWishes || []).find((w) => w.id === a.p_wish_id), ph = (db.xmasWishPhotos || {})[a.p_wish_id];
+    out = row && !row.hidden && ph ? { status: 'ok', photo: ph } : { status: 'not_found' };
   } else if (fn === 'pingpong_xmas_wish_report') { // 91 🚩 소원 신고 (supabase/91과 같은 규칙, 기준 db.xmasHideReports || 3)
     const p = me(), row = (db.xmasWishes ||= []).find((w) => w.id === a.p_wish_id);
     const reps = ((db.xmasWishReports ||= {})[a.p_wish_id] ||= []);
