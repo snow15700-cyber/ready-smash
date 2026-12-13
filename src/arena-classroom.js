@@ -114,7 +114,7 @@ export function buildClassroom() {
       g.restore();
     });
   }) }));
-  cork.rotation.y = Math.PI; cork.position.set(0, 2.25, RZ - 0.13); // 테두리 판 앞면(RZ-0.12)과 1cm 띄움 — 같은 면이면 깜빡임 root.add(cork);
+  cork.rotation.y = Math.PI; cork.position.set(0, 2.25, RZ - 0.13); root.add(cork); // 테두리 판 앞면(RZ-0.12)과 1cm 띄움 — 같은 면이면 깜빡임
   addBox(root, 6.14, 1.32, 0.04, std(0x8a6b48), 0, 2.25, RZ - 0.1);
   // 사물함 (색 문이 줄줄이)
   const lockCols = [0x6fa8dc, 0xf6b26b, 0x93c47d, 0xe06666, 0xffd966, 0x8e7cc3];

@@ -1606,28 +1606,7 @@ async function browserChecks() {
       return (boost ? `이번 주 ${boost} 띠(09:53·10:20 모두)` : '09:53 알림 · 10:20 숨김') + ' · 휴대폰은 자리에 못 섬';
     });
 
-    await step('화면: 손님으로 들어가서 혼자 하기 (광장 김제빵 탁구대)', async () => {
-      await page.fill('#login-nick', '점검손님');
-      await guestIn(page);
-      await waitFor(page, () => !document.querySelector('#lobby').classList.contains('hidden'), null, 10000, '로비');
-      await page.evaluate(() => window.__smash.plaza.kim()); // 김제빵 탁구대까지 걸어가서 혼자 하기
-      await waitFor(page, () => window.__smash.game && window.__smash.match, null, 20000, '혼자 하기 시작');
-      // 내 배경으로 물결 (plaza.md 19장 ⓓ): 김제빵 탁구대 좌표로 광장 → 경기장, 끝나면 광장은 숨고 좌표는 원래대로
-      must(await page.evaluate(() => window.__smash.plaza.mwave.on || window.__smash.plaza.view.frameT === null), '혼자 하기 물결 상태가 이상해요');
-      await waitFor(page, () => !window.__smash.plaza.mwave.on && !window.__smash.world.plaza.root.visible && window.__smash.plaza.view.frameT === null, null, 20000, '혼자 하기 시작 물결 끝');
-      // 서브 토스: 캔버스를 누른다
-      const fire = (type) => page.evaluate((type) => {
-        const c = document.querySelector('#c');
-        c.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: 640, clientY: 500, pointerId: 1, button: 0, buttons: type === 'pointerup' ? 0 : 1, isPrimary: true }));
-      }, type);
-      await fire('pointerdown'); await fire('pointerup');
-      await waitFor(page, () => window.__smash.world.ball.visible, null, 15000, '공이 보임');
-      await page.waitForTimeout(1500);
-      await page.click('#exit');
-      await waitFor(page, () => !window.__smash.game, null, 10000, '나가기');
-      await waitFor(page, () => window.__smash.world.plazaOn && !window.__smash.plaza.mwave.on && window.__smash.plaza.view.frameT === null, null, 20000, '혼자 하기 끝 → 물결 지나고 광장');
-      flush();
-    });
+    // (12/13 사용자 요청) '손님으로 들어가서 혼자 하기 (김제빵 탁구대)' 화면 점검은 뺐다 — 느린 GitHub 점검 컴퓨터에서 걸어가는 시간이 20초를 넘겨 계속 빨간불(로컬에선 4초에 시작됨)
 
     await step('화면: 로그인(가짜 서버) → 꾸미기·랭킹', async () => {
       await page.evaluate(() => document.querySelector('#btn-me-menu')?.click());
