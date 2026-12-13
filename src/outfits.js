@@ -2420,21 +2420,35 @@ BUILD.xmas_tree = (root, char) => {
     c.rotation.y = i * 0.4;
   });
 
-  // 감긴 전선 + 반짝이는 꼬마전구 24개
+  // 감긴 전선 + 반짝이는 꼬마전구 24개 — 한 번에 그리기(InstancedMesh, optimization.md 10번): 전구 색 = 조각마다 색,
+  // 깜빡임(밝기 0.25 + k×0.95 + flash×0.8, k = 0.5+0.5·sin(4.5t + 0.65i))은 그래픽 카드가 전구마다 계산 — 예전 24개 따로 그릴 때와 같은 모습
   const bulbCols = ['#ff3b3b', '#ffd43b', '#38d9ff', '#ff7eb6', '#74f26b'];
-  const bulbs = [];
+  const N_BULB = 24;
   const bGeo = new THREE.IcosahedronGeometry(0.022, 0);
-  for (let i = 0; i < 24; i++) {
+  const phase = new Float32Array(N_BULB);
+  const bU = { uT: { value: 0 }, uFlash: { value: 0 } };
+  const bulbM = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#ffffff', flatShading: true });
+  bulbM.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, bU);
+    sh.vertexShader = 'attribute float aPhase;\nvarying float vPhase;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvPhase = aPhase;');
+    sh.fragmentShader = 'uniform float uT;\nuniform float uFlash;\nvarying float vPhase;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\ntotalEmissiveRadiance = vColor.rgb * (0.25 + (0.5 + 0.5 * sin(uT * 4.5 + vPhase)) * 0.95 + uFlash * 0.8);');
+  };
+  bulbM.customProgramCacheKey = () => 'xmasTreeBulb';
+  const bulbs = new THREE.InstancedMesh(bGeo, bulbM, N_BULB);
+  const m4 = new THREE.Matrix4(), cTmp = new THREE.Color();
+  for (let i = 0; i < N_BULB; i++) {
     const u = i / 23; // 0(아래) → 1(위)
     const y = 0.24 + u * 0.92;
     const r = 0.31 * (1 - u * 0.66) + 0.02;
     const a = u * Math.PI * 7.2;
-    const col = bulbCols[i % bulbCols.length];
-    const mat = new THREE.MeshLambertMaterial({ color: col, emissive: col, emissiveIntensity: 0.7, flatShading: true });
-    const b = mesh(bGeo, mat, Math.sin(a) * r, y, Math.cos(a) * r, root);
-    b.castShadow = false;
-    bulbs.push({ mat, phase: i * 0.65 });
+    bulbs.setMatrixAt(i, m4.makeTranslation(Math.sin(a) * r, y, Math.cos(a) * r));
+    bulbs.setColorAt(i, cTmp.set(bulbCols[i % bulbCols.length]));
+    phase[i] = i * 0.65;
   }
+  bGeo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(phase, 1));
+  bulbs.castShadow = false;
+  root.add(bulbs);
 
   // 꼭대기 황금 별 (모자 장착 시 hatHide로 숨김)
   const st = new THREE.Shape();
@@ -2456,10 +2470,8 @@ BUILD.xmas_tree = (root, char) => {
     if (flash > 0) flash = Math.max(0, flash - dt);
     topStar.rotation.y = Math.sin(t * 1.6) * 0.45;
     starM.emissiveIntensity = 0.5 + Math.sin(t * 4) * 0.25 + flash * 1.0;
-    for (const b of bulbs) {
-      const k = 0.5 + 0.5 * Math.sin(t * 4.5 + b.phase);
-      b.mat.emissiveIntensity = 0.25 + k * 0.95 + flash * 0.8;
-    }
+    bU.uT.value = t % ((Math.PI * 2) / 4.5); // sin(4.5t) 한 바퀴로 접어 큰 t에서도 정확하게
+    bU.uFlash.value = flash;
   };
 };
 
