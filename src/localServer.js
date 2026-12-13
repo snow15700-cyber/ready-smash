@@ -384,17 +384,34 @@ export function localServer(fn, a) {
   const localSale = (i) => i.grade !== 'default' && i.sale !== false && !db.saleOff.includes(i.id);
   const onSale = (pool, grade) => ITEMS.filter((i) => i.pool === pool && localSale(i) && (!grade || i.grade === grade));
   const localPoolOpen = (pool) => ITEMS.some((i) => i.pool === pool && i.grade === 'common' && localSale(i));
-  // 105 🐋 대어잡이 판마다 코인: 한 배에 한 번 · 하루(한국 날짜) 합 1500까지 (supabase/105 pingpong__bf_pay와 같게)
+  // 105·106 🐋 대어잡이 판마다 코인 + 업적: 한 배에 한 번 · 하루(한국 날짜) 합 1500까지 (supabase/105 pingpong__bf_pay와 같게)
   function bfPay(p, v, kind, act, base, bonus) {
     const day = koreaDay(nowMs()), used = () => (p.bfDay === day ? p.bfDayCoins || 0 : 0);
     v.pay ||= {};
     let pay = v.pay[p.id];
+    const fresh = [];
     if (!pay) {
       const coins = Math.min(base + bonus, Math.max(0, BF_DAY_CAP - used()));
       pay = v.pay[p.id] = { kind, act, base, bonus, coins };
       p.bfDayCoins = used() + coins; p.bfDay = day; p.coins = (p.coins || 0) + coins;
+      // 106 🏅 업적 8개: 출항 수 · 1막 귀항 수 · 같이 탄 사람(로그인, 10명까지)은 achN에
+      const n = (p.achN ||= {}), ok = [];
+      n.bf_voy = (n.bf_voy || 0) + 1;
+      if (kind === 'home' && act === 1) n.bf_safe = (n.bf_safe || 0) + 1;
+      n.bf_mates ||= [];
+      for (const k of v.crew) if (!k.startsWith('g:') && k !== p.id && n.bf_mates.length < 10 && !n.bf_mates.includes(k)) n.bf_mates.push(k);
+      if (kind === 'home' && act === 3) ok.push('bf_home3');
+      if (kind === 'home' && bonus >= 100) ok.push('bf_monster');
+      if (kind === 'lost' && act >= 2) ok.push('bf_bust');
+      if ((n.bf_safe || 0) >= 5) ok.push('bf_safe5');
+      if (n.bf_voy >= 10) ok.push('bf_voy10');
+      if (n.bf_voy >= 30) ok.push('bf_voy30');
+      if (n.bf_mates.length >= 10) ok.push('bf_mates10');
+      if (kind === 'home' && act === 3 && v.crew.length >= 3) ok.push('bf_full3');
+      p.ach ||= {};
+      for (const id of ok) if (!p.ach[id] && ACH[id]) { p.ach[id] = new Date(now).toISOString(); p.coins += REWARD[ACH[id].grade]; fresh.push({ id, coins: REWARD[ACH[id].grade] }); }
     }
-    return { status: 'ok', player: pj(p), got: Object.entries(p.ach || {}).map(([x, at]) => ({ id: x, at })), new: [],
+    return { status: 'ok', player: pj(p), got: Object.entries(p.ach || {}).map(([x, at]) => ({ id: x, at })), new: fresh,
       pay: { ...pay, cut: pay.coins < pay.base + pay.bonus, day_coins: used(), day_cap: BF_DAY_CAP } };
   }
   const h2h = (p, opp) => { const h = db.h2h[p.id + '>' + opp] || [0, 0]; return { wins: h[0], losses: h[1] }; };

@@ -253,6 +253,37 @@ async function sqlCheck() {
     psql(DB, `update public.pingpong_bf_voyages set started_at = now() - interval '30 seconds' where id = ${Z};`);
     const lz = lost(Z, 1);
     must(lz.pay?.coins === 10 && lz.pay.cut === true && lz.pay.day_coins === 1500 && lz.pay.day_cap === 1500, '105: 하루 1500 한도가 이상해요: ' + JSON.stringify(lz.pay));
+    // 106 🏅 업적 8개: 출항(끝까지) 수 · 1막 귀항 수 · 같이 탄 사람은 ach_n에, 코인이 한도로 0이어도 셈
+    const nOf = () => JSON.parse(psql(DB, `select ach_n::text from public.pingpong_players where nick = '점검봇';`));
+    const n0 = nOf();
+    must(n0.bf_voy === 4 && n0.bf_safe === 1 && n0.bf_mates?.length === 1, '106: 출항 수·1막 귀항 수·같이 탄 사람 수가 이상해요: ' + JSON.stringify(n0));
+    const ids = (r) => (r.new || []).map((x) => x.id).sort().join(',');
+    const ship = (id, ts, guest) => { for (const t of ts) json(`public.pingpong_bf_join(${t}, ${id}, null)`); if (guest) json(`public.pingpong_bf_join(null, ${id}, '${guest}')`);
+      psql(DB, `update public.pingpong_bf_voyages set started_at = now() - interval '10 minutes' where id = ${id};`); };
+    const back = (id) => psql(DB, `update public.pingpong_bf_catches set caught_at = now() - interval '40 seconds' where voyage_id = ${id};`);
+    // 사람 3명(손님 포함) 3막 👑 괴물 귀항 → 만선의 귀환 + 괴물 사냥 + 완전체 선단
+    const Q = "'7a000000-0000-4000-8000-000000000006'";
+    ship(Q, [tk, `'${other}'`], 'guestq1');
+    json(`public.pingpong_bf_clear(${tk}, ${Q}, 1, 400)`); back(Q);
+    json(`public.pingpong_bf_clear(${tk}, ${Q}, 2, 400)`); back(Q);
+    json(`public.pingpong_bf_clear(${tk}, ${Q}, 3, 1560)`);
+    const hq = home(Q, 3);
+    must(ids(hq) === 'bf_full3,bf_home3,bf_monster' && hq.pay.bonus === 100, '106: 3막 괴물 귀항 업적이 이상해요: ' + JSON.stringify({ new: hq.new, pay: hq.pay }));
+    // 2막에서 끊김 → 묻고 더블로
+    const R = "'7a000000-0000-4000-8000-000000000007'";
+    ship(R, [tk], 'guestr1');
+    json(`public.pingpong_bf_clear(${tk}, ${R}, 1, 400)`); back(R);
+    must(ids(lost(R, 2)) === 'bf_bust', '106: 더 깊이 갔다 끊겼는데 묻고 더블로 업적이 없어요');
+    // 1막 귀항 5번째 · 출항 30번째 · 같이 탄 사람 10번째 → 안전제일 + 단골 선원 + 뱃사람 + 배 위의 인싸 (1막에서 끊김은 묻고 더블로 아님)
+    must(nOf().bf_voy === 6, '106: 출항 수가 안 늘어요');
+    const fake = Array.from({ length: 9 }, (_, i) => `"00000000-0000-4000-8000-00000000010${i}"`).join(',');
+    psql(DB, `update public.pingpong_players set ach_n = ach_n || '{"bf_voy": 29, "bf_safe": 4, "bf_mates": [${fake}]}'::jsonb where nick = '점검봇';`);
+    const S = "'7a000000-0000-4000-8000-000000000008'";
+    ship(S, [tk, `'${other}'`]);
+    json(`public.pingpong_bf_clear(${tk}, ${S}, 1, 400)`);
+    const hs = home(S, 1);
+    must(ids(hs) === 'bf_mates10,bf_safe5,bf_voy10,bf_voy30', '106: 쌓는 업적 4개가 이상해요: ' + JSON.stringify(hs.new));
+    must(nOf().bf_mates.length === 10, '106: 같이 탄 사람 목록이 10명을 넘어요');
   }
   json(`public.pingpong_ranking('wins')`);
   json(`public.pingpong_ranking('rally')`);
