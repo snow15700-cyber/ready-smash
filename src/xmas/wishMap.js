@@ -32,6 +32,14 @@ export function createWishMap(canvas, { style = 'a', onPick = null, onHover = nu
   let pinch = null;
   // 밤하늘 별 (배경, 화면 크기 따라 다시 만듦)
   let sky = [];
+  let follow = null; // 카메라가 따라가는 중 (fit / 소원 하나)
+  function fitTarget() {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const N of nodes) { const r = N.r * 1.6 + (N.kind === 'hub' ? 14 : 0); x0 = Math.min(x0, N.x - r); y0 = Math.min(y0, N.y - r); x1 = Math.max(x1, N.x + r); y1 = Math.max(y1, N.y + r); }
+    if (!isFinite(x0)) return null;
+    const z = Math.min((W - 24) / (x1 - x0), (H - 72) / (y1 - y0));
+    return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 - 8 / Math.max(z, 0.4), z: Math.max(0.4, Math.min(2.2, z)) };
+  }
 
   function resize() {
     const r = canvas.getBoundingClientRect();
@@ -267,6 +275,12 @@ export function createWishMap(canvas, { style = 'a', onPick = null, onHover = nu
     const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
     last = now; t += dt;
     step(dt);
+    if (follow) {
+      const g = follow.kind === 'fit' ? fitTarget() : { x: follow.node.x, y: follow.node.y, z: follow.z };
+      const k = 1 - Math.exp(-dt * 8);
+      if (g) { cam.x += (g.x - cam.x) * k; cam.y += (g.y - cam.y) * k; cam.z += (g.z - cam.z) * k; }
+      if (now > follow.until) follow = null;
+    }
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     drawSky();
     const lit = near(hover);
@@ -283,6 +297,7 @@ export function createWishMap(canvas, { style = 'a', onPick = null, onHover = nu
       const [p1, p2] = [...pointers.values()];
       pinch = { d: Math.hypot(p1[0] - p2[0], p1[1] - p2[1]), z: cam.z }; drag = pan = null; return;
     }
+    follow = null;
     const [sx, sy] = pos(e), N = pick(sx, sy);
     if (N && !N.fixed) { drag = { node: N, moved: 0, sx, sy }; heat = Math.max(heat, 0.5); }
     else pan = { sx, sy, cx: cam.x, cy: cam.y, moved: 0, node: N };
@@ -317,6 +332,7 @@ export function createWishMap(canvas, { style = 'a', onPick = null, onHover = nu
   }
   function onWheel(e) {
     e.preventDefault();
+    follow = null;
     const [sx, sy] = pos(e), [wx, wy] = toWorld(sx, sy);
     cam.z = Math.max(0.4, Math.min(3, cam.z * Math.exp(-e.deltaY * 0.0015)));
     const [nx, ny] = toWorld(sx, sy); cam.x += wx - nx; cam.y += wy - ny;
@@ -337,19 +353,18 @@ export function createWishMap(canvas, { style = 'a', onPick = null, onHover = nu
     resize,
     // 한 번에 자리 잡게 (처음 열 때 흔들림 줄이기)
     settle(n = 160) { for (let i = 0; i < n; i++) { t += 1 / 60; step(1 / 60); } },
-    focus(id) { const N = byId.get(id); if (N) { cam.x = N.x; cam.y = N.y; cam.z = Math.max(cam.z, 1.4); hover = N; } },
+    // 그 소원으로 날아가서 1.2초 동안 따라감 (움직이는 점이라)
+    focus(id) { const N = byId.get(id); if (N) { hover = N; follow = { kind: 'node', node: N, z: Math.max(cam.z, 1.5), until: performance.now() + 1200 }; } },
     reset() { api.fit(); },
     // 그물 전체가 창 안에 들어오게 (위·아래 버튼 줄 자리 비움)
+    // 그물 전체가 창에 꽉 차게 — 1.5초 동안 부드럽게 따라 맞춤 (그물이 자리 잡는 동안). 손대면 멈춤
     fit() {
       if (!W) resize();
-      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-      for (const N of nodes) { x0 = Math.min(x0, N.x - N.r); y0 = Math.min(y0, N.y - N.r); x1 = Math.max(x1, N.x + N.r); y1 = Math.max(y1, N.y + N.r); }
-      if (!isFinite(x0)) return;
-      const z = Math.min((W - 40) / (x1 - x0), (H - 110) / (y1 - y0));
-      cam = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: Math.max(0.4, Math.min(1.4, z)) };
+      const g = fitTarget(); if (!g) return;
+      cam = g; follow = { kind: 'fit', until: performance.now() + 1500 };
     },
     get zoom() { return cam.z; },
-    set zoom(z) { cam.z = Math.max(0.4, Math.min(3, z)); },
+    set zoom(z) { follow = null; cam.z = Math.max(0.4, Math.min(3, z)); },
   };
   return api;
 }

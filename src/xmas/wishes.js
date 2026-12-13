@@ -11,6 +11,7 @@ import { registerAddon, plazaApi } from '../ui/plazaAddons.js';
 import { logNews } from '../ui/plazaLog.js';
 import { renderMe } from '../ui/login.js';
 import { IS_MOBILE, esc, world } from '../ui/state.js';
+import { createWishMap } from './wishMap.js';
 
 const ORNAMENTS = [
   { id: 'ball', icon: '🔴', label: '빨간 방울' },
@@ -33,6 +34,14 @@ let modal = null;
 let isOpen = false;
 let tab = 'browse'; // 'browse' | 'write' (12/13: 🎁 오늘의 선물은 화면 위 버튼 + 따로 창 — advent.js)
 let sortBy = 'recent'; // 'recent' | 'likes'
+// 🕸️ 소원 구경 = 밤하늘 마인드맵(12/13 사용자 확정 A ✨ 별자리) · '☰ 목록으로 보기'로 예전 목록
+let view = (() => { try { return localStorage.getItem('smash-wish-view') === 'list' ? 'list' : 'map'; } catch { return 'map'; } })();
+let stage = null; // 캔버스·버튼·카드가 든 덩어리 (다시 그려도 그대로 두고 옮겨 붙임 → 그물 자리 유지)
+let wmap = null;
+let mapKey = '';
+let pickId = null; // 마인드맵에서 누른 소원
+let freshId = null; // 방금 단 소원 (마인드맵에서 반짝 + 거기로)
+let mineIdx = 0;
 let formOrn = 'ball';
 let formText = '';
 let formAnon = false;
@@ -123,6 +132,7 @@ function closeModal() {
   if (!isOpen) return;
   isOpen = false;
   modal?.classList.add('hidden');
+  wmap?.stop();
   plazaApi.view?.setFocus(null);
   plazaApi.view?.setInput(true);
 }
@@ -155,11 +165,14 @@ function render() {
       <div class="xw-bar">
         <span class="xw-hint">트리에 달린 오너먼트 하나하나가 모두의 소원이에요</span>
         <div class="xw-sort">
+          <button type="button" data-view="map" title="밤하늘 마인드맵으로 보기">🕸️ 마인드맵</button>
           <button type="button" data-sort="recent" class="${sortBy === 'recent' ? 'on' : ''}">최신순</button>
           <button type="button" data-sort="likes" class="${sortBy === 'likes' ? 'on' : ''}">공감순</button>
         </div>
       </div>`;
-    if (!list.length) {
+    if (list.length && view === 'map') {
+      body = endedNote + hiddenNote + '<div class="xw-stage-slot"></div>';
+    } else if (!list.length) {
       body = endedNote + hiddenNote + sortBar + `
         <div class="xw-empty">
           <div class="xw-empty-ico">🎄</div>
@@ -253,6 +266,11 @@ function render() {
     </div>
     <div class="xw-body">${body}</div>`;
 
+  // 🕸️ 마인드맵 붙이기 (창은 넓게)
+  const slot = card.querySelector('.xw-stage-slot');
+  card.classList.toggle('wide', !!slot);
+  if (slot) mountMap(slot); else wmap?.stop();
+
   // 이벤트 연결
   card.querySelector('.xw-close')?.addEventListener('click', () => { playUI('click'); closeModal(); });
   card.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => {
@@ -265,6 +283,7 @@ function render() {
     tab = b.dataset.go;
     render();
   }));
+  card.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => { playUI('click'); setView(b.dataset.view); }));
   card.querySelectorAll('[data-sort]').forEach((b) => b.addEventListener('click', () => {
     playUI('click');
     sortBy = b.dataset.sort;
@@ -301,6 +320,106 @@ function render() {
 
   const form = card.querySelector('#xw-form');
   if (form) form.addEventListener('submit', onSubmit);
+}
+
+function setView(v) {
+  view = v === 'list' ? 'list' : 'map';
+  try { localStorage.setItem('smash-wish-view', view); } catch { /* 무시 */ }
+  askRep = null;
+  render();
+}
+
+function buildStage() {
+  stage = document.createElement('div');
+  stage.className = 'xw-stage';
+  stage.innerHTML = `
+    <canvas class="xw-map"></canvas>
+    <div class="xw-mbar">
+      <span class="xw-mhint">끌어서 둘러보기 · ${IS_MOBILE ? '두 손가락으로' : '휠로'} 크게 · 점을 누르면 소원</span>
+      <span class="xw-mtools">
+        <button type="button" data-m="in" aria-label="크게">＋</button>
+        <button type="button" data-m="out" aria-label="작게">－</button>
+        <button type="button" data-m="home"><span data-emoji>🎄</span> 가운데</button>
+        <button type="button" data-m="mine" class="xw-m-mine"><span data-emoji>⭐</span> 내 소원</button>
+        <button type="button" data-m="list">☰ 목록으로 보기</button>
+      </span>
+    </div>
+    <div class="xw-mlegend">점이 클수록 공감이 많아요 · <b>금빛 테두리</b> = 내 소원</div>
+    <div class="xw-mpick"></div>`;
+  stage.addEventListener('pointerdown', (e) => e.stopPropagation());
+  stage.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
+  stage.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => {
+    playUI('click');
+    const m = b.dataset.m;
+    if (m === 'in') wmap.zoom = wmap.zoom * 1.25;
+    else if (m === 'out') wmap.zoom = wmap.zoom / 1.25;
+    else if (m === 'home') wmap.fit();
+    else if (m === 'list') setView('list');
+    else if (m === 'mine') {
+      const ids = wishes.filter((w) => w.is_mine).map((w) => w.id);
+      if (!ids.length) { hud.toast('아직 트리에 단 내 소원이 없어요', 1800); return; }
+      pickId = ids[mineIdx++ % ids.length];
+      wmap.focus(pickId);
+      renderPick();
+    }
+  }));
+  wmap = createWishMap(stage.querySelector('canvas'), {
+    style: 'a',
+    onPick(w) { pickId = w ? w.id : null; askRep = null; if (w) playUI('click'); renderPick(); },
+  });
+  watchIcons(stage);
+  if (new URLSearchParams(location.search).has('debug')) window.__wm = wmap;
+}
+
+function mountMap(slot) {
+  if (!stage) buildStage();
+  slot.replaceWith(stage);
+  const first = !mapKey;
+  const key = wishes.map((w) => `${w.id}:${w.likes || 0}`).join(',');
+  wmap.start();
+  if (key !== mapKey) {
+    mapKey = key;
+    wmap.setWishes(wishes, { fresh: freshId });
+    if (first) { wmap.settle(220); wmap.fit(); }
+  }
+  if (freshId) { wmap.focus(freshId); freshId = null; }
+  stage.querySelector('.xw-m-mine').style.display = wishes.some((w) => w.is_mine) ? '' : 'none';
+  renderPick();
+}
+
+// 마인드맵에서 누른 소원 카드 (공감·신고는 목록과 같은 함수)
+function renderPick() {
+  const box = stage?.querySelector('.xw-mpick');
+  if (!box) return;
+  const w = pickId && wishes.find((x) => x.id === pickId);
+  if (!w) { box.classList.remove('show'); box.innerHTML = ''; return; }
+  const o = ORN_MAP[w.ornament] || ORNAMENTS[0];
+  const canRep = account.loggedIn && !w.is_mine;
+  const foot = askRep === w.id ? `
+      <div class="xw-item-foot xw-rep-ask">
+        <span class="xw-rep-q">이 소원을 신고할까요? <small>여러 명이 신고하면 숨겨져요 · 누가 신고했는지는 안 알려져요</small></span>
+        <span class="xw-rep-acts">
+          <button type="button" class="xw-rep-yes" data-repyes="${esc(w.id)}"${reporting ? ' disabled' : ''}>${reporting ? '보내는 중…' : '🚩 신고하기'}</button>
+          <button type="button" class="xw-rep-no" data-repno>취소</button>
+        </span>
+      </div>` : `
+      <div class="xw-item-foot">
+        ${!canRep ? '<span></span>' : w.reported ? '<span class="xw-rep done">🚩 신고함</span>' : `<button type="button" class="xw-rep" data-rep="${esc(w.id)}">🚩 신고</button>`}
+        <button type="button" class="xw-like${w.liked ? ' on' : ''}" data-like="${esc(w.id)}"><span data-emoji>${w.liked ? '❤️' : '🤍'}</span> <b>${w.likes || 0}</b></button>
+      </div>`;
+  box.innerHTML = `
+    <button type="button" class="xw-mpick-x" aria-label="닫기">✕</button>
+    <div class="xw-item-top">
+      <span class="xw-orn"><span data-emoji>${o.icon}</span> ${esc(o.label)}</span>
+      <span class="xw-who">${esc(w.nick)}${w.is_mine ? ' <em>내 소원</em>' : ''}</span>
+    </div>
+    <div class="xw-text">${esc(w.text)}</div>${foot}`;
+  box.classList.add('show');
+  box.querySelector('.xw-mpick-x').addEventListener('click', () => { playUI('click'); pickId = null; askRep = null; renderPick(); });
+  box.querySelector('[data-like]')?.addEventListener('click', () => onLike(w.id));
+  box.querySelector('[data-rep]')?.addEventListener('click', () => { playUI('click'); askRep = w.id; renderPick(); });
+  box.querySelector('[data-repno]')?.addEventListener('click', () => { playUI('click'); askRep = null; renderPick(); });
+  box.querySelector('[data-repyes]')?.addEventListener('click', () => onReport(w.id));
 }
 
 async function onLike(wishId) {
@@ -388,6 +507,8 @@ async function onSubmit(e) {
       };
       formText = ''; // 다음 소원은 빈 칸에서 (오너먼트·익명은 그대로)
       syncTree(r.wish.id);
+      freshId = r.wish.id;
+      pickId = r.wish.id;
       playUI('legend');
       hud.toast(`🎄 트리에 내 소원 오너먼트를 달았어요! (오늘 ${Math.min(my.today, my.max)}/${my.max})`, 2600);
       // 100: 첫 소원 선물 (이미 가졌으면 대신 코인)
@@ -486,4 +607,11 @@ export const xmasWishDebug = SEASON_XMAS ? {
   close: closeModal,
   reload: () => loadWishes(),
   get wishes() { return wishes; },
+  // 🕸️ 마인드맵 시험: 가짜 소원 n개 (내 화면에서만, 서버 X)
+  fake(n = 80) {
+    const O = ['ball', 'star', 'cane', 'gift'];
+    wishes = Array.from({ length: n }, (_, i) => ({ id: 'fake' + i, nick: '친구' + (i % 12), ornament: O[i % (i % 3 ? 2 : 4)], text: '가짜 소원 ' + i + ' — 메리 크리스마스!', likes: (i * 7) % 23 === 0 ? 20 : i % 5, is_mine: i % 31 === 3, liked: false, updated_at: new Date(Date.now() - i * 6e4).toISOString() }));
+    syncTree();
+    if (isOpen) render();
+  },
 } : null;
