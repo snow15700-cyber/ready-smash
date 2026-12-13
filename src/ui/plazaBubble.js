@@ -10,7 +10,8 @@ import { myEquip, myTitle } from '../account.js';
 import { titleText } from '../achievements.js';
 import { initAudio, playUI } from '../audio.js';
 import { BUBBLE_IN, BUBBLE_OUT, PLAZA } from '../arena-plaza.js';
-import { WAVE_DUR, applyWave, prepWave, setCut, waveR, wavePreview } from '../bubbleFx.js';
+import { WAVE_DUR, applyWave, prepWave, setCut, waveR, wavePreview, waveRest } from '../bubbleFx.js';
+import { look as plazaLookLevel, lite, pxRatio } from '../plazaLook.js';
 import { pnow, plap, pmark } from '../perfProbe.js';
 import { Game } from '../game.js';
 import { victoryCamOn } from '../victory.js';
@@ -39,6 +40,15 @@ const mwOut = () => mw.on && !mw.enter;
 export const bubbleArena = () => bub.phase === 'in' || bub.phase === 'inside' || bub.phase === 'out' || mwOut(); // 경기장을 그리는 중
 export const bubbleLook = () => (mwOut() ? mw.look : bubbleArena() || bub.phase === 'join' ? bub.hostM?.look || null : null);
 export const bubbleSeated = () => bub.phase === 'inside' && bub.seated;
+// 물결이 퍼지는 중 (선수·관전자 모두) — main.js가 이 동안 그림자를 다시 그리지 않음 (어차피 진하기 0, 12/13 렉 1단계)
+export const waveMoving = () => (mw.on && mw.q > 0 && mw.q < 1) || ((bub.phase === 'in' || bub.phase === 'out') && bub.q > 0 && bub.q < 1);
+// 느린 PC(가볍게 1단계 이상)는 물결 2초 동안만 화면 선명도를 ¾로 (12/13 렉 1단계). 분위기 C(마무리 그리기 있음)는 그대로
+let pxLow = false;
+function lowPx(on) {
+  const r = world.renderer;
+  if (on && !pxLow && lite.step >= 1 && plazaLookLevel.level < 2) { pxLow = true; r.setPixelRatio(Math.max(0.6, pxRatio() * 0.75)); }
+  else if (!on && pxLow) { pxLow = false; r.setPixelRatio(pxRatio()); }
+}
 let view = null;
 // plaza.js가 연결: walk(광장 좌표) = 거기로 걷기 (원 안에 들어왔는데 벽 밖이면 방 안으로)
 export const bubbleHooks = { walk: null };
@@ -299,7 +309,7 @@ function prep() {
 // 12/13 (optimization.md 9번): 광장이 보이는 채로 광장 재질을 바꾸면 다음 프레임에 셰이더 45개를 그 자리에서 만들어 0.8초 멈췄다 →
 // 세 단계로 나눔 (부를 때마다 한 단계, 여러 프레임에 걸쳐): ① 바꿀 재질의 복사본으로 셰이더를 뒤에서 만들기(compileAsync, 끝날 때까지 기다림)
 // ② 진짜 재질 바꾸기(이미 만든 셰이더를 다시 씀) ③ 경기 배경 그림 올리기·셰이더 주문(scene.js warmArena). 덜 끝났는데 경기가 시작되면 예전처럼 그때 준비
-let warmedRoot = null, plazaShaders = 'no', prepRoot = null;
+let warmedRoot = null, plazaShaders = 'no', prepRoot = null, arenaWarm = null, restWarm = null;
 export function warmWave() {
   if (!world.plaza || !world.arena || warmedRoot === world.arena.root || !world.plazaOn || mw.on || bub.phase !== 'off') return;
   const t = pnow();
@@ -330,10 +340,38 @@ export function warmWave() {
     plap('경기 배경 미리 준비 ② 물결 재질 바꾸기', t);
     return;
   }
-  if (world.warmArena()) { warmedRoot = world.arena.root; pmark('경기 준비③ 배경 셰이더 주문'); } // ③
-  plap('경기 배경 미리 준비 ③ 배경 그림 올리기', t);
+  if (arenaWarm !== world.arena.root) { // ③
+    if (world.warmArena()) { arenaWarm = world.arena.root; pmark('경기 준비③ 배경 셰이더 주문'); }
+    plap('경기 배경 미리 준비 ③ 배경 그림 올리기', t);
+    return;
+  }
+  // ④ (12/13 렉 1단계) ③은 그 순간 보이는 물건만 준비해서, 숨어 있다가 물결 때 처음 보이는 물건(광장·배경)은 경기 시작 때 그 자리에서 만들었다
+  // → 물결용 재질을 쓰는 메시를 숨은 것까지 복사본 모양(진짜 재질)으로 모아 12개씩 뒤에서 준비. 빛은 물결 때처럼 두 세상 다 켠 상태로
+  if (restWarm !== world.arena.root) {
+    if (restWarm === 'wait') return;
+    const all = [...waveRest(world.plaza.root).children, ...waveRest(world.arena.root).children];
+    const root = world.arena.root;
+    restWarm = 'wait';
+    pmark(`경기 준비④ 숨은 물건 셰이더 ${all.length}개 주문`);
+    const next = () => {
+      if (!all.length || !world.plaza || world.arena?.root !== root) { restWarm = root; pmark('경기 준비④ 끝'); return; }
+      const part = new THREE.Scene();
+      for (const o of all.splice(0, 12)) part.add(o);
+      const shown = [world.plaza.root.visible, root.visible];
+      world.plaza.root.visible = root.visible = true; // 빛 개수를 물결 때와 같게 (compileAsync는 여기서 바로 빛을 셈)
+      const p = world.renderer.compileAsync(part, world.camera, world.scene);
+      world.plaza.root.visible = shown[0]; root.visible = shown[1];
+      p.catch(() => {}).then(() => requestAnimationFrame(next));
+    };
+    next();
+    plap('경기 배경 미리 준비 ④ 숨은 물건 셰이더', t);
+    return;
+  }
+  warmedRoot = world.arena.root;
 }
 function resetWave() {
+  lowPx(false);
+  world.renderer.shadowMap.needsUpdate = true;
   if (pw) applyWave(pw, 1e5, 'off');
   if (aw) applyWave(aw, 1e5, 'off');
   if (world.table) { world.table.scale.setScalar(1); world.table.position.y = 0; }
@@ -379,6 +417,8 @@ function drawWave(q, enter, now, env, fire) {
   world.arena.root.visible = !(!enter && q >= 1);
   // 물결 중엔 그림자를 잠깐 안 보이게 (줄어드는 물건 그림자가 남지 않게). castShadow를 끄고 켜면 모든 재질을 다시 만들어 화면이 멈춰서(느린 PC) 진하기만 0으로
   sun.shadow.intensity = q >= 1 || q <= 0 ? 1 : 0;
+  lowPx(q > 0 && q < 1);
+  if (!(q > 0 && q < 1)) world.renderer.shadowMap.needsUpdate = true; // 물결 동안 멈췄던 그림자를 끝나는 프레임에 바로 새로 (main.js)
   mixEnv(enter ? q : 1 - q, env);
   fireFront(R, now, fire);
   return R;

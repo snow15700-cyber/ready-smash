@@ -63,7 +63,7 @@ import { albumDebug } from './ui/photoAlbum.js'; // 📁 앨범
 import { photoPhoneDebug } from './ui/photoPhone.js'; // 📱 찍는 동안 폰 들기 (7-4)
 import { fourCutDebug } from './ui/fourcutMaker.js'; // 🖼️ 네컷 만들기 (7-3b)
 import { xmasCarolDebug } from './xmas/carol.js'; // 🎵 트리 주변 캐럴 오르골 + 정각 캐럴 (docs/dev/xmas.md 3단계)
-import { aiWaveCam, bubbleArena, bubbleLook, bubbleSeated, warmWave } from './ui/plazaBubble.js';
+import { aiWaveCam, bubbleArena, bubbleLook, bubbleSeated, warmWave, waveMoving } from './ui/plazaBubble.js';
 
 const lobbyDemo = createLobbyDemo();
 dressHooks.smashDemo = (look) => lobbyDemo.smash(look); // 💥 꾸미기 🏓 스매시 연출 보여 주기 (shop.md 8장 ②)
@@ -190,7 +190,9 @@ function loop() {
   const inPlaza = plazaFrame(now);
   // 광장만 보일 때는 그림자를 0.5초마다만 다시 그린다: 광장 물건은 거의 안 움직이고(사람은 발밑 동그라미 그림자) 그림자 그리기가 매 프레임 장면을 한 번 더 그리는 일이라서 (느린 PC, 광장 20장)
   const sm = world.renderer.shadowMap;
-  if (inPlaza && !game && !bubbleArena() && !world.arena?.root.visible) { sm.autoUpdate = false; if (now - shadowT > 0.5 || now < shadowT) { shadowT = now; sm.needsUpdate = true; pevent('그림자 다시 그림'); } }
+  // 물결이 퍼지는 2초 동안은 그림자를 아예 다시 그리지 않는다: 진하기가 0이라 안 보이는데 두 세상을 한 번 더 그리던 일 (12/13 렉 1단계)
+  if (waveMoving()) { sm.autoUpdate = false; shadowT = -1e9; }
+  else if (inPlaza && !game && !bubbleArena() && !world.arena?.root.visible) { sm.autoUpdate = false; if (now - shadowT > 0.5 || now < shadowT) { shadowT = now; sm.needsUpdate = true; pevent('그림자 다시 그림'); } }
   else sm.autoUpdate = true;
   // 위치가 있는 소리 크기: 경기·대기실(연습 스윙)은 그대로, 로비·꾸미기 배경 랠리는 작게
   if (game) {
