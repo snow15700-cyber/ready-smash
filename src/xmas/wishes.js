@@ -204,7 +204,7 @@ function render() {
     <div class="xw-head">
       <div class="xw-title"><span data-emoji>🎄</span> 광장 크리스마스 트리 <span class="xw-badge">소원 ${count}개</span></div>
       <div class="xw-head-acts">
-        <button type="button" class="xw-carol${carolOn ? ' on' : ''}" title="트리 주변 캐럴 오르골 켜기/끄기"><span data-emoji>${carolOn ? '🎵' : '🔇'}</span> 오르골 ${carolOn ? 'ON' : 'OFF'}</button>
+        <button type="button" class="xw-carol${carolOn ? ' on' : ''}" title="광장 캐럴 켜기/끄기"><span data-emoji>${carolOn ? '🎵' : '🔇'}</span> 캐럴 ${carolOn ? 'ON' : 'OFF'}</button>
         <button type="button" class="xw-close" aria-label="닫기" data-emoji>✕</button>
       </div>
     </div>

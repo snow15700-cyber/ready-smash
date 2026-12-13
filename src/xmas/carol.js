@@ -1,91 +1,106 @@
-// 🎵 트리 주변 캐럴 오르골 + 🕰️ 시계탑 정각 캐럴 종소리 (docs/dev/xmas.md 3단계)
-// - Web Audio 100% 실시간 합성 (외부 음원 0KB, 저작권 무료 캐럴 2곡 순환: 징글벨 · 고요한 밤)
-// - 트리(FOUNTAIN = [0, 2]) 반경 12m 안에서만 거리에 비례해 은은하게 재생 (밖에서는 부하 0%)
-// - 기존 소리 버튼(volume.js · M키) 연동 + 광장/트리 창 오르골 ON/OFF 토글
+// 🎵 광장 캐럴(유튜브 라이브) + 🕰️ 시계탑 정각 캐럴 종소리 (docs/dev/xmas.md 3단계 ②)
+// - 캐럴 = 유튜브 라이브(YT_ID)를 화면 밖 작은 플레이어로 소리만. 라이브라서 모두 '지금 방송 중'을 들음(사람마다 몇 초 차이)
+// - 소리 크기: 트리 옆 60% → 광장 가장자리 30% (기존 소리 버튼 volume.js · M키 곱함) · 아이폰은 음량 조절이 안 돼 켜기/끄기만
+// - 끔: 낚시 선착장(절벽 아래)·대어잡이 부두·09시 출근 중·탁구 경기(배경 '눈 오는 밤'일 때만 켬)
+// - 정각 종소리는 Web Audio 합성 그대로 (시계탑 clockBakery.js)
 import { SEASON_XMAS } from './flag.js';
-import { FOUNTAIN } from '../campusLayout.js';
+import { CLIFF, FOUNTAIN, onBfDock } from '../campusLayout.js';
 import { watchIcons } from '../emojiIcons.js';
-import { registerAddon, plazaApi } from '../ui/plazaAddons.js';
+import { registerAddon } from '../ui/plazaAddons.js';
 import { onVolume, volume } from '../volume.js';
+import { game, world } from '../ui/state.js';
+import { hud } from '../ui/hud.js';
+import { commuteDebug } from '../games/commute/plazaCommute.js';
 
 const KEY = 'pp-xmas-carol';
+// 🔗 유튜브 라이브 주소가 바뀌면 여기 한 줄만 (https://www.youtube.com/watch?v=<이 부분>)
+export const YT_ID = '4t4AQ15yj1M';
 const TREE_X = FOUNTAIN[0], TREE_Z = FOUNTAIN[1];
-const RADIUS = 12; // m
-
-// MIDI 번호 → 주파수(Hz)
-const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
-
-// 곡 1: 징글벨 (Jingle Bells, C장조, 밝고 경쾌한 오르골) — [멜로디 MIDI(0=쉼표), 박자, 화음 MIDI(선택)]
-const JINGLE_BELLS = {
-  name: '징글벨',
-  beat: 0.34,
-  notes: [
-    [76, 1, 60], [76, 1, 0], [76, 2, 64],
-    [76, 1, 60], [76, 1, 0], [76, 2, 64],
-    [76, 1, 60], [79, 1, 0], [72, 1.5, 64], [74, 0.5, 0], [76, 4, 60],
-    [77, 1, 65], [77, 1, 0], [77, 1.5, 69], [77, 0.5, 0],
-    [77, 1, 60], [76, 1, 0], [76, 1, 64], [76, 0.5, 0], [76, 0.5, 0],
-    [76, 1, 62], [74, 1, 0], [74, 1, 67], [76, 1, 0], [74, 2, 62], [79, 2, 67],
-    [76, 1, 60], [76, 1, 0], [76, 2, 64],
-    [76, 1, 60], [76, 1, 0], [76, 2, 64],
-    [76, 1, 60], [79, 1, 0], [72, 1.5, 64], [74, 0.5, 0], [76, 4, 60],
-    [77, 1, 65], [77, 1, 0], [77, 1.5, 69], [77, 0.5, 0],
-    [77, 1, 60], [76, 1, 0], [76, 1, 64], [76, 0.5, 0], [76, 0.5, 0],
-    [79, 1, 67], [79, 1, 0], [77, 1, 65], [74, 1, 62], [72, 4, 60],
-    [0, 5, 0],
-  ],
-};
-
-// 곡 2: 고요한 밤 (Silent Night, C장조 3/4, 따뜻하고 잔잔한 오르골)
-const SILENT_NIGHT = {
-  name: '고요한 밤',
-  beat: 0.48,
-  notes: [
-    [79, 1.5, 60], [81, 0.5, 0], [79, 1, 64], [76, 3, 60],
-    [79, 1.5, 60], [81, 0.5, 0], [79, 1, 64], [76, 3, 60],
-    [86, 2, 67], [86, 1, 62], [83, 3, 67],
-    [84, 2, 60], [84, 1, 64], [79, 3, 60],
-    [81, 2, 65], [81, 1, 69], [84, 1.5, 65], [83, 0.5, 0], [81, 1, 69],
-    [79, 1.5, 60], [81, 0.5, 0], [79, 1, 64], [76, 3, 60],
-    [86, 2, 67], [86, 1, 62], [89, 1.5, 67], [86, 0.5, 0], [83, 1, 62],
-    [84, 3, 60], [88, 3, 64],
-    [84, 1.5, 60], [79, 0.5, 0], [76, 1, 64], [79, 1.5, 67], [77, 0.5, 0], [74, 1, 62],
-    [72, 4.5, 60],
-    [0, 5, 0],
-  ],
-};
-
-const SONGS = [JINGLE_BELLS, SILENT_NIGHT];
+const NEAR = 6, EDGE = 34; // m: NEAR 안 = 60%, EDGE 밖 = 30%, 그 사이는 조금씩
+const VOL_NEAR = 0.6, VOL_EDGE = 0.3;
+const VOL_MATCH = 0.3; // 탁구 경기 '눈 오는 밤' 배경 (경기 소리에 묻히지 않게 가장자리와 같게)
+const PAUSE_AFTER = 20; // 초: 이만큼 계속 꺼져 있으면 멈춤(데이터·CPU 아끼기) → 다시 켤 때 방송 '지금'으로 점프
 
 let ctx = null;
-let bus = null; // 거리 감쇄 × 볼륨 × ON/OFF
-let chimeBus = null; // 정각 캐럴 종소리 (거리 감쇄와 독립)
+let chimeBus = null; // 정각 캐럴 종소리
 let enabled = true;
 try { if (localStorage.getItem(KEY) === '0') enabled = false; } catch { /* 무시 */ }
 
-let songIdx = 0;
-let noteIdx = 0;
-let nextAt = 0;
-let curAtt = 0;
-let nearTree = false;
+let want = 0; // 지금 나야 할 크기 (0~1, 소리 버튼 곱하기 전)
+let curVol = -1; // 유튜브에 마지막으로 넣은 음량 (0~100)
+let offSince = 0; // 꺼진(want 0) 때부터 (performance.now 초)
+let audible = false; // 지금 캐럴이 들리는 자리인지 (버튼 반짝임)
 let pillBtn = null;
 const subs = new Set();
+
+// ── 유튜브 플레이어 ──
+let yt = null; // YT.Player
+let ytReady = false;
+let ytLoading = false;
+let ytErr = 0; // 오류 번호 (101·150 = 다른 사이트 재생 막힘)
+let paused = true; // 우리가 멈춰 둔 상태(방송 '지금'으로 점프 필요)
+
+function loadYT() {
+  if (ytLoading || yt) return;
+  ytLoading = true;
+  // iframe을 직접 만듦: 사이트 전체가 Referrer-Policy no-referrer라서, 유튜브가 요구하는 출처 정보를 이 iframe에만 보냄
+  const box = document.createElement('div');
+  box.id = 'xmas-carol-yt';
+  box.setAttribute('aria-hidden', 'true');
+  box.style.cssText = 'position:fixed;left:0;bottom:0;width:200px;height:200px;opacity:0;pointer-events:none;z-index:-1;overflow:hidden';
+  const f = document.createElement('iframe');
+  f.id = 'xmas-carol-yt-frame';
+  f.width = '200'; f.height = '200';
+  f.allow = 'autoplay; encrypted-media';
+  f.referrerPolicy = 'strict-origin-when-cross-origin';
+  f.tabIndex = -1;
+  f.src = `https://www.youtube.com/embed/${YT_ID}?enablejsapi=1&controls=0&disablekb=1&playsinline=1&rel=0&origin=${encodeURIComponent(location.origin)}`;
+  box.appendChild(f);
+  document.body.appendChild(box);
+  const make = () => {
+    yt = new window.YT.Player('xmas-carol-yt-frame', {
+      events: {
+        onReady: () => { ytReady = true; curVol = -1; yt.setVolume(0); paused = true; },
+        onError: (e) => {
+          ytErr = e?.data || 1;
+          console.warn('[캐럴] 유튜브 오류', ytErr);
+          if (ytErr === 101 || ytErr === 150 || ytErr === 153) hud.toast('🎵 이 유튜브 캐럴은 다른 사이트에서 재생이 막혀 있어요', 3200);
+        },
+      },
+    });
+  };
+  if (window.YT?.Player) { make(); return; }
+  const prev = window.onYouTubeIframeAPIReady;
+  window.onYouTubeIframeAPIReady = () => { prev?.(); make(); };
+  const sc = document.createElement('script');
+  sc.src = 'https://www.youtube.com/iframe_api';
+  sc.async = true;
+  sc.onerror = () => { ytLoading = false; console.warn('[캐럴] 유튜브를 불러오지 못했어요(인터넷에서 막혔을 수 있음)'); };
+  document.head.appendChild(sc);
+}
+
+// 방송 '지금' 부분으로 점프해서 재생 (라이브가 아니면 시계로 모두 같은 곳)
+function playNow() {
+  if (!ytReady || ytErr) return;
+  try {
+    const live = yt.getVideoData?.()?.isLive;
+    const dur = yt.getDuration?.() || 0;
+    if (live) yt.seekTo(dur + 60, true); // 라이브: 끝(= 지금)으로
+    else if (dur > 10) yt.seekTo((Date.now() / 1000) % dur, true);
+    yt.playVideo();
+    paused = false;
+  } catch { /* 무시 */ }
+}
 
 function ensureCtx() {
   if (!ctx) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     ctx = new AC();
-    bus = ctx.createGain();
-    bus.gain.value = 0;
-    bus.connect(ctx.destination);
     chimeBus = ctx.createGain();
     chimeBus.gain.value = volume();
     chimeBus.connect(ctx.destination);
-    onVolume((v) => {
-      if (chimeBus && ctx) chimeBus.gain.setTargetAtTime(v, ctx.currentTime, 0.03);
-      updateGain();
-    });
+    onVolume((v) => { if (chimeBus && ctx) chimeBus.gain.setTargetAtTime(v, ctx.currentTime, 0.03); });
   }
   if (ctx.state === 'suspended') ctx.resume().catch(() => {});
   return ctx;
@@ -162,17 +177,34 @@ export function playCarolChime(vol = 1) {
   }
 }
 
-function updateGain() {
-  if (!bus || !ctx) return;
-  const target = enabled && nearTree ? curAtt * volume() * 0.85 : 0;
-  bus.gain.setTargetAtTime(target, ctx.currentTime, 0.18);
+// 매 프레임: 원하는 크기(want)를 유튜브 음량으로 (부드럽게 · 바뀔 때만 보냄)
+function apply() {
+  const now = performance.now() / 1000;
+  const target = enabled ? want * volume() : 0;
+  if (target <= 0) { if (!offSince) offSince = now; } else offSince = 0;
+  const on = target > 0;
+  if (on !== audible) { audible = on; paintUI(); }
+  if (!ytReady || ytErr) return;
+  // 오래 꺼져 있었거나 캐럴 끔 → 멈춤
+  if (!paused && (!enabled || (offSince && now - offSince > PAUSE_AFTER))) {
+    try { yt.pauseVideo(); } catch { /* 무시 */ }
+    paused = true;
+  }
+  if (on && paused) playNow();
+  const goal = Math.round(target * 100);
+  const v = curVol < 0 ? goal : Math.round(curVol + (goal - curVol) * 0.12 + Math.sign(goal - curVol) * 0.5);
+  const nv = Math.max(0, Math.min(100, Math.abs(goal - v) <= 1 ? goal : v));
+  if (nv !== curVol) {
+    curVol = nv;
+    try { yt.setVolume(nv); if (nv > 0 && yt.isMuted?.()) yt.unMute(); } catch { /* 무시 */ }
+  }
 }
 
 function paintUI() {
   if (pillBtn) {
     pillBtn.classList.toggle('off', !enabled);
-    pillBtn.classList.toggle('near', enabled && nearTree);
-    pillBtn.title = enabled ? '트리 캐럴 오르골 켜짐 (눌러서 끄기)' : '트리 캐럴 오르골 꺼짐 (눌러서 켜기)';
+    pillBtn.classList.toggle('near', enabled && audible);
+    pillBtn.title = enabled ? '광장 캐럴 켜짐 (눌러서 끄기)' : '광장 캐럴 꺼짐 (눌러서 켜기)';
     pillBtn.innerHTML = `<span data-emoji>${enabled ? '🎵' : '🔇'}</span><span class="t"> 캐럴</span>`;
   }
   for (const fn of subs) fn(enabled);
@@ -182,8 +214,8 @@ export const isCarolOn = () => enabled;
 export function setCarolOn(on) {
   enabled = !!on;
   try { localStorage.setItem(KEY, enabled ? '1' : '0'); } catch { /* 무시 */ }
-  if (enabled) ensureCtx();
-  updateGain();
+  if (enabled) { loadYT(); if (ytReady && want > 0) playNow(); } // 버튼 누름 = 사용자 동작이라 바로 재생 가능
+  apply();
   paintUI();
 }
 export function toggleCarol() { setCarolOn(!enabled); }
@@ -211,53 +243,38 @@ function mountButton() {
   paintUI();
 }
 
-function frame(_now, p) {
-  if (!pillBtn) mountButton();
-  const dist = Math.hypot(p[0] - TREE_X, p[1] - TREE_Z);
-  const isNear = dist < RADIUS;
-  curAtt = isNear ? Math.pow(1 - dist / RADIUS, 1.35) : 0;
-  if (isNear !== nearTree) {
-    nearTree = isNear;
-    paintUI();
-  }
-  if (!enabled || !isNear || volume() <= 0) {
-    if (bus && ctx) bus.gain.setTargetAtTime(0, ctx.currentTime, 0.18);
-    nextAt = 0;
-    return;
-  }
-  if (!ctx || ctx.state !== 'running') return;
-  updateGain();
-
-  const tNow = ctx.currentTime;
-  if (!nextAt || nextAt < tNow - 0.5) nextAt = tNow + 0.08;
-  // 최대 0.35초 앞까지 미리 예약 (부드러운 박자 + 프레임 드랍 영향 없음)
-  while (nextAt < tNow + 0.35) {
-    const song = SONGS[songIdx];
-    const [mel, beats, bass] = song.notes[noteIdx];
-    const dur = beats * song.beat;
-    if (mel) pluck(bus, nextAt, mel, 0.14, Math.min(1.5, dur * 1.65 + 0.35));
-    if (bass) pluck(bus, nextAt, bass, 0.065, Math.min(1.6, dur * 1.8 + 0.4));
-    nextAt += dur;
-    noteIdx++;
-    if (noteIdx >= song.notes.length) {
-      noteIdx = 0;
-      songIdx = (songIdx + 1) % SONGS.length;
-    }
-  }
+// 광장에서 내 자리 → 크기 (트리 옆 60% → 가장자리 30%, 선착장·부두·09시 = 0)
+export function plazaLevel(x, z) {
+  if (z > CLIFF.face || onBfDock(x, z)) return 0; // 낚시 선착장(절벽 아래)·대어잡이 부두
+  const d = Math.hypot(x - TREE_X, z - TREE_Z);
+  const k = Math.min(1, Math.max(0, (d - NEAR) / (EDGE - NEAR)));
+  return VOL_NEAR + (VOL_EDGE - VOL_NEAR) * k;
 }
 
+function frame(_now, p) {
+  if (!pillBtn) mountButton();
+  want = commuteDebug.playing ? 0 : plazaLevel(p[0], p[1]);
+  apply();
+}
+
+// 광장이 안 보일 때: 탁구 경기 중 + 배경 '눈 오는 밤'만 켬
 function hidden() {
-  nearTree = false;
-  curAtt = 0;
-  nextAt = 0;
-  if (bus && ctx) bus.gain.setTargetAtTime(0, ctx.currentTime, 0.12);
+  want = game && world.arenaId === 'snow' ? VOL_MATCH : 0;
+  apply();
 }
 
 if (SEASON_XMAS) {
+  // 브라우저 규칙: 소리는 사용자가 한 번 누른 뒤부터 → 누를 때마다 (아직이면) 불러오고 재생
   const unlock = () => {
     ensureCtx();
-    removeEventListener('pointerdown', unlock);
-    removeEventListener('keydown', unlock);
+    if (!enabled) return;
+    loadYT();
+    if (ytReady && !ytErr && want > 0) {
+      try {
+        if (yt.isMuted?.()) yt.unMute();
+        if (yt.getPlayerState?.() !== 1) playNow();
+      } catch { /* 무시 */ }
+    }
   };
   addEventListener('pointerdown', unlock);
   addEventListener('keydown', unlock);
@@ -271,9 +288,12 @@ if (SEASON_XMAS) {
 
 export const xmasCarolDebug = SEASON_XMAS ? {
   get on() { return enabled; },
-  get near() { return nearTree; },
-  get att() { return curAtt; },
-  get song() { return SONGS[songIdx].name; },
+  get want() { return want; },
+  get vol() { return curVol; },
+  get ready() { return ytReady; },
+  get err() { return ytErr; },
+  get state() { return yt?.getPlayerState?.(); },
+  level: plazaLevel,
   toggle: toggleCarol,
   setOn: setCarolOn,
   chime: playCarolChime,
