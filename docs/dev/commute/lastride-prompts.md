@@ -1,56 +1,47 @@
 # ❄️ 마지막 퇴근길 — 엔딩 컷신 그림 프롬프트 (12/13)
 
-> `lastride.md` 2-1장의 그림 프롬프트 모음. 그림체 = **C 유화 콘셉트 아트풍**(사용자 확정 12/13). 받은 그림은 `img/lastride-cut-<엔딩>-<컷>.webp`(예: `lastride-cut-2-4.webp`), 인물 설정은 `img/lastride-char-her.webp`·`-him.webp`.
+> `lastride.md` 2-1장의 그림 프롬프트 모음. **사람은 안 나옴**(사용자 확정 12/13 — AI 사람이든 광장 캐릭터든 몰입이 깨짐). 사람은 **흔적(발자국·머그컵·목도리·차·불빛)과 휴대폰 문자로만** 나온다. 그림체 = C 유화 콘셉트 아트풍(12/13 선택, 2-1장 '그림 방식' 질문 열려 있음). 받은 그림은 `img/lastride-cut-<엔딩>-<컷>.webp`(예: `lastride-cut-2-4.webp`).
 
 ## 쓰는 법
-- **모든 컷 프롬프트 뒤에 공통 꼬리말**을 붙인다. 인물이 나오면 프롬프트 안에 **옷 설명(아래 '그녀'·'그')을 그대로** 넣었다(같은 사람처럼 보이게).
-- 같은 AI 도구의 **같은 대화창에서 이어서** 뽑고, 되면 인물 설정 그림을 참고 그림으로 같이 넣는다.
-- 그림에 글자를 넣지 않는다(휴대폰 화면·성에 위 이름은 코드로 얹음 → 화면·성에 자리는 비워 둠).
+- **모든 컷 프롬프트 뒤에 공통 꼬리말**. 같은 AI 도구의 같은 대화창에서 이어서 뽑기.
+- 그림에 글자 없음(휴대폰 화면·성에 위 이름은 코드로 얹음 → 그 자리는 비워 둠).
+- 반복 소품(같은 물건처럼 보이게 문구 그대로): 그녀의 **작은 빨간 차**(`a small red hatchback car`) · **빨간 뜨개 목도리**(`a deep red knitted scarf`) · **머그컵 두 개**(`two white enamel mugs`) · **작은 나무집**(`a small wooden house with one window`).
 
 ## 공통 꼬리말
 ```
-, painterly digital concept art, visible oil paint brushstrokes, cinematic composition, heavy moody atmosphere, deep navy darkness and icy blue cold with only small warm amber lights, no faces visible, no text, 16:9
+, painterly digital concept art, visible oil paint brushstrokes, cinematic composition, heavy moody atmosphere, deep navy darkness and icy blue cold with only small warm amber lights, absolutely no people, no human figures, no hands, no text, 16:9
 ```
 
-## 인물 (옷 설명 — 컷 프롬프트에 그대로 들어 있음)
-- 그녀: `a young woman in a long camel wool coat, a deep red knitted scarf, dark leather gloves, shoulder-length dark hair`
-- 그: `a young man in a dark navy padded jacket, a grey knit beanie, dark trousers`
-- 빨간 목도리 = 모든 컷의 눈에 띄는 따뜻한 색(그녀를 찾는 표시).
-
-### 인물 설정 그림 (먼저 뽑기, 2장)
-- 그녀: `Character design sheet of a young woman in a long camel wool coat, a deep red knitted scarf, dark leather gloves, shoulder-length dark hair, shown in back view, side view and three-quarter back view, face turned away or hidden by hair and scarf, standing in light snow, plain dark background`
-- 그: `Character design sheet of a young man in a dark navy padded jacket, a grey knit beanie, dark trousers, shown in back view, side view and three-quarter back view, face turned away or in shadow, standing in light snow, plain dark background`
-
 ## 엔딩 ① 꺼진 불빛
-1. `A small car stopped in deep snow at night, its warm headlights cutting through falling snow toward a small lonely wooden house, the single window light of the house flickering out, wide shot`
-2. `Close low shot of a line of a man's footprints leading to the porch of a dark wooden house, almost completely filled with fresh snow, faint headlight glow from behind`
-3. `Close-up of a gloved hand, dark leather glove and the end of a deep red knitted scarf visible, resting on the handle of a wooden front door left slightly open, darkness inside, snow on the doorstep`
-4. `Inside a dark cold small room, two mugs left on a wooden table gone cold, a dead iron stove with no fire, frost creeping on the walls, pale blue moonlight through the window, empty chair`
-5. `Close-up of a frosted window pane from inside a dark room, an empty smooth area in the frost where something was written by a finger, blue night outside, delicate ice crystals, the empty area centered for later text`
-6. `A gloved hand holding a smartphone with a blank softly glowing screen in a dark freezing room, the screen as the only light, frost forming on the edges of the phone, the end of a deep red scarf visible`
+1. `A small red hatchback car stopped in deep snow at night, its warm headlights cutting through falling snow toward a small wooden house with one window, the window light flickering out, wide shot`
+2. `Close low shot of a single line of large footprints leading to the porch of a dark small wooden house, almost completely filled with fresh snow, faint headlight glow from behind`
+3. `A wooden front door left slightly open into darkness, snow drifting in across the threshold, a deep red knitted scarf caught and fluttering on the door handle, cold blue night`
+4. `Inside a dark cold small room, two white enamel mugs left on a wooden table gone cold, a dead iron stove with no fire, frost creeping on the walls, pale blue moonlight through the window, an empty chair`
+5. `Close-up of a frosted window pane from inside a dark room, an empty smooth area in the frost where something was written by a finger, blue night outside, delicate ice crystals, the empty area centered`
+6. `A smartphone lying face up on a dark wooden table beside two cold white enamel mugs, its blank screen softly glowing as the only light in the freezing room, frost forming on the phone's edges`
 
 ## 엔딩 ② 함께 얼어붙기
-1. `A small car stopped in deep snow at night in front of a small wooden house, the warm golden window light still glowing, snow falling softly in the headlights, wide shot, a fragile hope`
-2. `The wooden front door of a small house opening, strong warm golden backlight from inside, the dark silhouette of a young man in a dark navy padded jacket and a grey knit beanie standing in the doorway holding a folded blanket, snow blowing in`
-3. `Close-up of two hands clasping in the cold, a woman's bare hand with a dark leather glove half pulled off and a man's hand, the end of a deep red knitted scarf, warm light from the side, snowflakes`
-4. `Two people seen only from behind, sitting close together on the snowy front steps of a small wooden house at night, sharing one blanket over their shoulders, a young woman with a deep red knitted scarf and a young man in a grey knit beanie, her head almost on his shoulder, a faint warm light from the window behind them, a vast green and violet aurora over a dark frozen land, snow quietly falling`
-5. `Closer view from behind, the young woman's head resting on the young man's shoulder under one shared blanket, her deep red scarf, his grey knit beanie, snow gathering on their shoulders and hair, aurora light on the snow, silent and tender`
-6. `The same two people seen from behind on the front steps under one blanket, now covered with much more snow, the aurora fading, the window light behind them going dark, stillness`
-7. `Two soft shapes completely covered in white snow on the front steps of a dark house, only a small edge of deep red scarf showing through the snow, pale dawn light beginning, peaceful and heartbreaking, wide quiet composition`
+1. `A small red hatchback car stopped in deep snow at night in front of a small wooden house with one window, the warm golden window light still glowing, snow falling softly in the headlights, a fragile hope, wide shot`
+2. `The front door of a small wooden house wide open, warm golden light pouring out onto the snow, two long overlapping shadows stretched across the snow from the doorway, snow blowing in the light`
+3. `Snowy front steps of a small wooden house, two lines of footprints meeting and going up the steps together, a deep red knitted scarf and a thick blanket left on the top step, warm window light`
+4. `The snowy front steps of a small wooden house at night seen from below, two white enamel mugs steaming side by side on the step, a thick blanket and a deep red knitted scarf, a vast green and violet aurora over a dark frozen land, snow quietly falling`
+5. `The same front steps, snow gathering on the two mugs, the steam getting thinner, the aurora light reflected on the snow, silent and tender`
+6. `The same front steps now covered with much more snow, the mugs almost buried, no steam, the aurora fading, the window light behind going dark, stillness`
+7. `A small red hatchback car and a small wooden house both almost buried in white snow, the car headlights dimming to a faint glow and going out, only a tiny edge of a deep red scarf showing in the snow on the steps, pale dawn light beginning, peaceful and heartbreaking, wide quiet composition`
 
 ## 엔딩 ③ 닿지 않는 길
-1. `A small car driving across a vast frozen black lake at night, its headlights on the ice, a tiny warm house light far away on the other shore, the scale of emptiness enormous`
+1. `A small red hatchback car driving across a vast frozen black lake at night, its headlights on the ice, a tiny warm house light far away on the other shore, enormous emptiness`
 2. `Low close shot of black ice under a car tire, deep glowing blue cracks spreading fast across the ice, snow dust, tension`
-3. `A small car tilted on cracked lake ice at night, its driver door open, a young woman in a long camel wool coat and a deep red knitted scarf stepping out onto the ice, seen from behind, headlights shining sideways`
-4. `A tiny lone figure of a young woman in a long camel wool coat with a deep red scarf walking away across a frozen lake into a heavy blizzard, seen from far behind, a small warm house light far ahead, overwhelming white storm and darkness`
-5. `Over-the-shoulder view of a gloved hand reaching out toward a tiny distant warm house light across the frozen lake, in perspective the light seems to sit inside the open hand, blizzard, the edge of a deep red scarf blowing`
-6. `An empty frozen lake in a blizzard at night, a line of footprints disappearing under blowing snow, no person visible, far away a tiny warm window light, very quiet and final, wide shot`
+3. `A small red hatchback car tilted on cracked lake ice at night, its driver door left open, headlights shining sideways across the ice, a deep red knitted scarf fallen on the ice beside the car`
+4. `A single line of footprints leading away from a tilted small red car across a frozen lake into a heavy blizzard, toward a tiny warm house light far ahead, no person visible, overwhelming white storm and darkness`
+5. `The line of footprints on the frozen lake being erased by blowing snow, the tiny warm house light far away, wide and empty`
+6. `An empty frozen lake in a blizzard at night, the tilted small red car's headlights slowly going dark, no footprints left, far away a tiny warm window light blinking once, very quiet and final`
 
 ## 🚂 에필로그 떠나는 열차 (그의 이야기)
-1. `Close-up of a man's hand holding two paper train tickets, dark navy padded jacket sleeve, grey morning light, snow on the glove, a station blurred in the background`
-2. `A crowded snowy train platform in cold grey morning, people with bags hurrying to board a colossal armored train with warm windows, a young man in a dark navy padded jacket and a grey knit beanie standing still among them looking down at a phone, seen from behind`
-3. `Close-up over his shoulder of a man's hand holding a smartphone with a blank softly glowing screen, grey knit beanie edge visible, train platform and steam blurred behind`
-4. `The doors of a colossal armored train closing, steam bursting, the young man in a dark navy padded jacket and a grey knit beanie standing on the platform outside the doors, not boarding, seen from behind`
-5. `The colossal armored train leaving the station into a white snowfield, an empty platform, a single young man in a dark navy padded jacket and a grey knit beanie standing alone seen from behind, hand in his pocket, falling snow`
-6. `Inside a small wooden house at dusk, a young man in a grey knit beanie seen from behind lighting a fire in an iron stove, two mugs set on the table, his finger touching the frosted window as if writing something, warm firelight against blue cold outside`
-7. `A smartphone lying on a wooden table beside two steaming mugs, its screen glowing blank, warm stove light, frosted window behind, quiet waiting`
+1. `Two paper train tickets lying on a wooden table in grey morning light, beside a single white enamel mug and a phone, frost on the window behind`
+2. `A snowy train platform in cold grey morning, a colossal armored train with warm windows and open doors, steam rising, abandoned suitcases and footprints everywhere in the snow leading into the train, no people visible`
+3. `A smartphone lying on a snowy platform bench with a blank softly glowing screen, the colossal train blurred in steam behind`
+4. `The doors of a colossal armored train closing, steam bursting, on the platform a single pair of footprints turning away from the train toward the exit`
+5. `The colossal armored train leaving into a white snowfield, an empty platform, two paper train tickets left on the bench being covered by falling snow`
+6. `Inside a small wooden house at dusk, a fresh fire just lit in an iron stove, two white enamel mugs set on the table, a frosted window with an empty smooth area as if a finger is writing on it, warm firelight against blue cold outside`
+7. `A smartphone on a wooden table beside two steaming white enamel mugs, its screen glowing blank, warm stove light, frosted window behind, quiet waiting`
