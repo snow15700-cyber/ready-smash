@@ -170,13 +170,15 @@ export async function matchKim(matchId) {
 // 결과 { status, player, h2h, coins: { total, items: [{ label, coins }] } }
 // 32: 상대 쪽에 로그인한 사람이 있으면 서버가 상대 결과를 기다리며 'wait'를 준다 → 1.5초마다 다시 (서버가 20초 뒤엔 내 말대로 정산)
 // onWait(r): 기다리는 동안 한 번씩 (화면에 '상대 결과 확인 중…')
-export async function matchFinish(matchId, won, bonus, onWait = null) {
+// quit = { pts } : 97 경기 중 누가 나가서 끝난 판 (pts = 그때까지 둘이 합친 점수, 5점 미만이면 서버가 'short')
+export async function matchFinish(matchId, won, bonus, onWait = null, quit = null) {
   if (!account.loggedIn) return { status: 'guest' };
   let r;
   for (let i = 0; i < 30; i++) {
     r = await call('pingpong_match_result', { // 32: 새 함수 (옛 pingpong_match_finish는 main 배포본용, 33로 닫음)
       p_token: token(), p_match: matchId, p_won: won,
       p_perfect3: bonus.perfect3 | 0, p_rally10: bonus.rally10 | 0,
+      ...(quit ? { p_quit: true, p_pts: quit.pts | 0 } : {}), // 97: 나가서 끝난 판만 (보통 판은 옛 5칸 그대로)
     });
     if (r.status !== 'wait') break;
     onWait?.(r);
@@ -239,13 +241,13 @@ export async function missionCheer() {
 }
 
 // 혼자 하기 코인 (supabase/05_ai_coins.sql): 시작할 때 aiStart, 랠리가 끝날 때마다 aiRally(내가 친 횟수)
-// 3번 칠 때마다 1코인(26). 결과 이번에 받은 코인 수
-export const AI_HITS_PER_COIN = 3; // 26: 4 → 3 (77: 76의 6번에 5코인은 되돌리고, 이번 주는 🎉 +150%)
+// 2번 칠 때마다 1코인(97). 결과 이번에 받은 코인 수
+export const AI_HITS_PER_COIN = 2; // 97: 2번 칠 때마다 1코인 (26: 3번)
 export async function aiStart() {
   if (account.loggedIn) await call('pingpong_ai_start', { p_token: token() });
 }
 // 32: 혼자 하기 코인은 하루 AI_DAY_MAX까지 (서버가 셈). 상한에 닿으면 account.aiCapped = true
-export const AI_DAY_MAX = 250, AI_DAY_MAX_BOOST = 625; // 77: 🎉 이번 주 +150% 동안 625 (breaks.js boostAt)
+export const AI_DAY_MAX = 1000, AI_DAY_MAX_BOOST = 2500; // 97: 하루 1000 · 🎉 이벤트 동안 2500 (breaks.js boostAt)
 account.aiCapped = false;
 export async function aiRally(hits) {
   if (!account.loggedIn || hits < 1) return 0;
