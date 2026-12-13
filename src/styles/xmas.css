@@ -1290,6 +1290,10 @@ body.xw-cutting > :not(#c):not(#xw-cut) { visibility: hidden !important; }
 .xn-keys i:nth-child(2) { grid-area: 2 / 1; }
 .xn-keys i:nth-child(3) { grid-area: 2 / 2; }
 .xn-keys i:nth-child(4) { grid-area: 2 / 3; }
+/* 🪙 코인 카드: 사진 위 금빛 숫자 3개 */
+.xn-coins { position: absolute; left: 10px; right: 10px; bottom: 12px; display: flex; gap: 6px; justify-content: center; }
+.xn-coins i { font-style: normal; display: flex; flex-direction: column; align-items: center; min-width: 0; flex: 1; max-width: 120px; padding: 6px 4px 5px; border-radius: 12px; background: rgba(12, 44, 85, .82); color: #EAE0CF; font-size: 12px; box-shadow: 0 3px 0 rgba(0, 0, 0, .25); }
+.xn-coins b { font-size: 22px; line-height: 1.1; color: #FAB95B; text-shadow: 0 2px 0 rgba(0, 0, 0, .35); }
 /* 📢 업데이트 창 맨 위 '❄️ 겨울 맞이 대단장 다시 보기' 배너 (news.js newsCard) */
 .upd-xmas-news { display: flex; align-items: center; gap: 12px; border-radius: 16px; padding: 12px 14px; background: radial-gradient(120% 120% at 0% 0%, #3B5A78, #213448 70%); border: 2px solid #EAE0CF; color: #fff6e6; }
 .upd-xmas-news > div { flex: 1; min-width: 0; }
