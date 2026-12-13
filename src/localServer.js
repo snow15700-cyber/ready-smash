@@ -680,6 +680,9 @@ export function localServer(fn, a) {
     else if (mp.at) out = { status: 'done' };
     else if (m.at > now - 25000) out = { status: 'too_fast' };
     else if (m.at < now - 3600e3) out = { status: 'too_old' };
+    else if (a.p_pts != null && (a.p_pts < 0 || a.p_pts > 200)) out = { status: 'bad' };
+    // 107: 나가서 끝난 판인데 둘이 합쳐 5점도 안 했으면 기록·코인 없음
+    else if (a.p_quit && (a.p_pts | 0) < 5) { mp.at = now; out = { status: 'short' }; }
     // 18: 이 경기 뒤에 다른 경기에 또 입장했으면 결과를 낼 수 없다 (32: 이미 결과를 말해 두고 기다리던 중이면 그대로)
     else if (mp.claim == null && Object.entries(db.matches).some(([id, x]) => id !== a.p_match && x.players[p.id]?.joined > (mp.joined || 0))) out = { status: 'stale' };
     else {
@@ -698,11 +701,13 @@ export function localServer(fn, a) {
         return { status: 'wait', left: Math.ceil((20000 - (now - mp.claimAt)) / 1000) };
       }
       const disputed = conflict;
-      const timeoutSettle = hasOpp && !conflict && !agreed; // 86: 상대 무보고 20초 타임아웃 정산
+      const quit = !!a.p_quit; // 107: 경기 중 누가 나가서 끝난 판
+      const forfeit = quit && hasOpp && !conflict && !agreed; // 107: 1대1 기권 = 남은 사람 말대로 승패
+      const timeoutSettle = hasOpp && !conflict && !agreed && !forfeit; // 86: 상대 무보고 20초 타임아웃 정산
       a = { ...a, p_won: mp.claim && !disputed && !timeoutSettle };
       // 27: 김제빵 낀 판(표시 + 로그인 입장 3명 이하)은 전적·랭킹·연승 X, 코인은 보통 2대2와 같게
       const kim = !!m.kim && Object.keys(m.players).length <= 3;
-      const rec = agreed && !kim && !disputed; // 86: agreed 판만 전적·랭킹·연승에
+      const rec = (agreed || forfeit) && !kim && !disputed; // 86: agreed 판만 전적·랭킹·연승에 · 107: 기권 판도
       const okey = m.mode + ':' + (opps.join(',') || 'guest');
       const dayStart = Date.parse(new Date(now + 9 * 3600e3).toISOString().slice(0, 10) + 'T00:00:00+09:00');
       const played = Object.values(db.matches).filter((x) => { const y = x.players[p.id]; return y && y.okey === okey && y.at >= dayStart; }).length;
@@ -715,23 +720,27 @@ export function localServer(fn, a) {
         if (a.p_won) p['w' + f] = (p['w' + f] || 0) + 1; else p['l' + f] = (p['l' + f] || 0) + 1;
         p.streak = a.p_won ? (p.streak || 0) + 1 : 0;
       }
-      const clamp = (n) => Math.min(3, Math.max(0, n | 0));
-      const nPerf = clamp(a.p_perfect3), nRally = clamp(a.p_rally10);
-      const items = join ? [{ label: '경기 참여', coins: 10 }] : [];
+      // 107: 참여 30 · 승리 +50 / 패배 +30 · 퍼펙트 3연속 15씩(한 판 100까지) · 랠리 10회 10씩(한 판 100까지) · 2·4·6…연승 +15
+      const clamp = (n, mx) => Math.min(mx, Math.max(0, n | 0));
+      const nPerf = clamp(a.p_perfect3, 7), nRally = clamp(a.p_rally10, 10);
+      const items = join ? [{ label: '경기 참여', coins: 30 }] : [];
       if (full && !coinsOnly) {
-        if (a.p_won) items.push({ label: '승리', coins: 10 });
-        if (nPerf) items.push({ label: `퍼펙트 3연속 ×${nPerf}`, coins: 5 * nPerf });
-        if (nRally) items.push({ label: `랠리 10회 이상 ×${nRally}`, coins: 5 * nRally });
-        if (rec && a.p_won && p.streak % 3 === 0) items.push({ label: `${p.streak}연승`, coins: 15 });
+        items.push(a.p_won ? { label: '승리', coins: 50 } : { label: '패배', coins: 30 });
+        if (nPerf) items.push({ label: `퍼펙트 3연속 ×${nPerf}`, coins: Math.min(15 * nPerf, 100) });
+        if (nRally) items.push({ label: `랠리 10회 이상 ×${nRally}`, coins: Math.min(10 * nRally, 100) });
+        if (rec && a.p_won && p.streak % 2 === 0) items.push({ label: `${p.streak}연승`, coins: 15 });
       } else if (join) {
         if (!coinsOnly) items.push({ label: '같은 상대 오늘 6판째부터는 참여 코인만', coins: 0 }); // 88: 타임아웃·분쟁 판은 아래 '⏰'·'⚠️' 줄만
       } else items.push({ label: hasOpp ? '같은 상대와는 하루 10판까지만 코인' : '손님 상대는 하루 5판까지만 코인', coins: 0 });
       if (disputed) items.push({ label: '⚠️ 서로 이겼다고 해서 승패 없이 끝났어요', coins: 0 });
+      else if (quit) items.push({ label: a.p_won ? '🏃 상대가 나가서 그때 점수로 정산했어요' : '🏃 우리 팀이 나가서 그때 점수로 정산했어요', coins: 0 });
       else if (timeoutSettle) items.push({ label: '⏰ 상대가 결과를 보내지 않아 참여 코인만 받았어요', coins: 0 });
       else if (kim) items.push({ label: '🤖 김제빵 낀 판은 전적·랭킹에 안 들어가요', coins: 0 });
       else if (!hasOpp) items.push({ label: '손님 상대 경기는 승수에 안 들어가요', coins: 0 });
       // 19: 쉬는 시간 보너스 (경기 시작이나 끝이 평일 쉬는 시간이면 +50%, 올림). 가짜 서버는 ?clock= 시각을 따른다
       // 24: 세트 보너스 (supabase/24_sets.sql과 같은 규칙: 퍼센트는 이 판 코인 합에 붙고 올림, 완전 세트 = 2배)
+      // 107: 보너스는 모두 더하기 — 세트 %·음식 %·쉬는 시간 %·이벤트 %가 다 같은 기본 코인(base)에 붙는다
+      const base = items.reduce((s, i) => s + i.coins, 0);
       const st = setOf(p.equip);
       let brkPct = 50;
       if (st && !coinsOnly) { // 86: 타임아웃·분쟁 판은 세트 보너스도 없음
@@ -742,11 +751,10 @@ export function localServer(fn, a) {
         else if (k === 'perfect' && full && nPerf > 0 && sum > 0) sb = pctOf(sum);
         else if (k === 'rally' && full && nRally > 0 && sum > 0) sb = pctOf(sum);
         else if (k === 'lose' && !a.p_won && !disputed && join) sb = amt;
-        else if (k === 'streak' && full && rec && a.p_won && p.streak % 3 === 0) sb = amt;
+        else if (k === 'streak' && full && rec && a.p_won && p.streak % 2 === 0) sb = amt; // 107: 2연승마다
         else if (k === 'break') brkPct = 50 + amt;
         if (sb > 0) items.push({ label: setLabel(st.set, st.full) + (k === 'lose' || k === 'streak' ? '' : ` +${amt}%`), coins: sb });
       }
-      const base = items.reduce((s, i) => s + i.coins, 0);
       const clk = nowMs() - Date.now();
       // 49 🚚 음식 효과 (경기 시작이나 끝에 남아 있으면) — 쉬는 시간과 더하기 (둘 다 base에 붙음)
       const fp = Math.max(foodAt(p, 'match', m.at, a.p_won), foodAt(p, 'match', now, a.p_won));
@@ -755,19 +763,32 @@ export function localServer(fn, a) {
       if (base > 0 && bst && !coinsOnly) items.push({ label: `🎉 이번 주 +${bst.pct}%`, coins: Math.ceil((base * bst.pct) / 100) });
       else if (base > 0 && !coinsOnly && (breakAt(m.at + clk) || breakAt(now + clk))) items.push({ label: `☕ 쉬는 시간 +${brkPct}%`, coins: Math.ceil((base * brkPct) / 100) });
       let total = items.reduce((s, i) => s + i.coins, 0);
-      // 86: 계정당 하루 경기 코인 총상한 500 (한국 날짜, 서버와 같게)
+      // 86: 계정당 하루 경기 코인 총상한 (한국 날짜, 서버와 같게) · 107: 500 → 1500
+      const DAY_MAX = 1500;
       const mDay = koreaDay(now), mUsed = p.matchDay === mDay ? p.matchDayCoins || 0 : 0;
-      const capped = total > Math.max(500 - mUsed, 0);
-      if (capped) total = Math.max(500 - mUsed, 0);
+      const capped = total > Math.max(DAY_MAX - mUsed, 0);
+      if (capped) total = Math.max(DAY_MAX - mUsed, 0);
       p.matchDay = mDay; p.matchDayCoins = mUsed + total;
       p.coins = (p.coins || 0) + total;
       Object.assign(mp, { at: now, won: a.p_won, okey });
+      // 107: 나가서 끝난 판이 전적에 들어가면, 진 쪽에서 결과를 안 보낸 사람(= 나간 사람)을 패배로 (코인 없음, 연승 끊김)
+      if (quit && rec) {
+        const loseSide = a.p_won ? 1 - mp.side : mp.side, winSide = 1 - loseSide;
+        const lkey = m.mode + ':' + (Object.entries(m.players).filter(([, x]) => x.side === winSide).map(([id]) => id).sort().join(',') || 'guest');
+        for (const [id, x] of Object.entries(m.players)) {
+          if (id === p.id || x.side !== loseSide || x.claim != null || x.at) continue;
+          Object.assign(x, { claim: false, claimAt: now, at: now, won: false, okey: lkey });
+          const lp = db.players?.[id] || Object.values(db.players || {}).find((q) => q.id === id);
+          if (lp) { lp['l' + f] = (lp['l' + f] || 0) + 1; lp.streak = 0; }
+          if (m.mode === '1v1') (db.h2h[id + '>' + p.id] ||= [0, 0])[1]++;
+        }
+      }
       const opp = m.mode === '1v1' && !disputed && !timeoutSettle ? opps[0] : null; // 86: 타임아웃 정산도 상대 전적에 안 셈
       if (opp) {
         const h = db.h2h[p.id + '>' + opp] ||= [0, 0];
         h[a.p_won ? 0 : 1]++;
       }
-      out = { status: 'ok', disputed, timeout: timeoutSettle, capped, match_day_coins: mUsed + total, match_day_max: 500, player: pj(p), h2h: opp ? h2h(p, opp) : null, coins: { total, items } };
+      out = { status: 'ok', disputed, timeout: timeoutSettle, quit, capped, match_day_coins: mUsed + total, match_day_max: DAY_MAX, player: pj(p), h2h: opp ? h2h(p, opp) : null, coins: { total, items } };
     }
   } else if (fn === 'pingpong_daily') {
     const p = me();
@@ -1069,12 +1090,12 @@ export function localServer(fn, a) {
       // 24: '꿀잠' 세트 = 혼자 하기 코인 +15% (완전 +30%) / '휴가 중' = 쉬는 시간 +75% (완전 +100%)
       const st = setOf(p.equip);
       const sb = st?.set.kind === 'ai' && got > 0 ? Math.ceil((got * setAmount(st.set, st.full)) / 100) : 0;
-      const bst = boostAt(nowMs()), cap = bst ? AI_DAY_MAX_BOOST : AI_DAY_MAX; // 77: 🎉 이번 주 +150% · 하루 625
+      const bst = boostAt(nowMs()), cap = bst ? AI_DAY_MAX_BOOST : AI_DAY_MAX; // 107: 하루 1000 · 🎉 이벤트 동안 2500
       const brkPct = bst ? bst.pct : st?.set.kind === 'break' ? 50 + setAmount(st.set, st.full) : 50;
-      const brk = got > 0 && (bst || breakAt(nowMs())) ? Math.ceil(((got + sb) * brkPct) / 100) : 0; // 19: 쉬는 시간 +50%
-      // 32: 하루 AI_DAY_MAX(250, 77 이벤트 동안 625)코인까지 (한국 날짜)
+      const brk = got > 0 && (bst || breakAt(nowMs())) ? Math.ceil((got * brkPct) / 100) : 0; // 19: 쉬는 시간 +50% · 107: 더하기
+      // 32: 하루 AI_DAY_MAX(107: 1000, 이벤트 동안 2500)코인까지 (한국 날짜)
       const today = koreaDay(now), used = p.aiDay === today ? p.aiDayCoins || 0 : 0;
-      const fp = foodAt(p, 'ai', now), fb = got > 0 && fp ? Math.ceil(((got + sb) * fp) / 100) : 0; // 49 🥤·🥫
+      const fp = foodAt(p, 'ai', now), fb = got > 0 && fp ? Math.ceil((got * fp) / 100) : 0; // 49 🥤·🥫 · 107: 더하기
       const raw = got + sb + brk + fb, give = Math.min(raw, Math.max(cap - used, 0));
       p.aiDay = today; p.aiDayCoins = used + give;
       p.coins = (p.coins || 0) + give;
