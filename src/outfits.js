@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { rng, canvasTex, shared } from './util.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { lite } from './plazaLook.js';
 
 /* ───────────── 몸 꾸미기 (한 벌씩 통째로) ─────────────
    캐릭터 몸통(scene.js makeCharacter) = 캡슐 반지름 0.18, 높이 y 0.01 ~ 0.99, 머리는 y 1.17(반지름 0.16).
@@ -1289,7 +1291,7 @@ function chick(root, char, headless) {
 }
 // 사용자 확정: B안(흰 머리를 숨기고 병아리 한 마리). A안은 chick(root, char, false)
 BUILD.chick = (root, char) => chick(root, char, true);
-const HIDE_HEAD = new Set(['chick', 'xmas_ginger', 'xmas_snowman', 'xmas_tree']);
+const HIDE_HEAD = new Set(['chick', 'xmas_ginger', 'xmas_snowman']); // 🎄 인간 트리는 12/13부터 머리를 보임(별 모자와 세트)
 // 팔·날개·발바닥이 이미 있는 옷: 떠 있는 손을 숨김 (사용자 확정 12/1, hands.md)
 const OWN_ARMS = new Set(['bear', 'gummy', 'chick', 'penguin', 'xmas_tree', 'xmas_ginger']); // 인간 트리: 12/12 사용자 '팔 없애기'
 // 머리 아이템 자리 (흰 머리 대신 다른 머리가 있는 옷): 머리 중심 y·크기 s(가로)·sy(세로) (사용자 확정: 병아리 위에 그대로 얹기)
@@ -1299,7 +1301,6 @@ const HAT_AT = {
   chick: { y: 0.94, s: 1.45, sy: 1.05 },
   xmas_ginger: { y: 1.09 * GINGER_K, s: 1.2 * GINGER_K, sy: GINGER_K }, // 납작한 쿠키 머리 (중심 1.04 · 반지름 0.2) × 크기
   xmas_snowman: { y: 1.0 * SNOW_K, s: SNOW_K }, // 눈사람 머리 중심 1.0 × 85%
-  xmas_tree: { y: 1.24, s: 0.92 },
 };
 
 // 곰젤리: 반투명 빨간 젤리 곰 몸 (배·팔·다리), 설탕 반짝
@@ -2402,66 +2403,217 @@ BUILD.xmas_snowman = (root0) => {
   root0.userData.hatHide = [miniHat];
 };
 
-// 03-06 인간 트리 (전설, HIDE_HEAD): 5단 초록 트리 + 꼭대기 별(hatHide) + 순차 점멸 꼬마전구 24개
-BUILD.xmas_tree = (root, char) => {
-  // 짧은 나무 밑동
-  mesh(new THREE.CylinderGeometry(0.085, 0.11, 0.18, 8), xFlat('#5c3a21'), 0, 0.09, 0, root);
-  // 5단 각진 초록 잎 층
-  const greens = ['#23622a', '#2b7332', '#33853b', '#3d9845', '#49ab51'];
+// 03-06 🎄 인간 트리 (전설, xmas-legend.md 1 — 12/14 사용자 B안 확정). 몸 = 목 아래 트리(얼굴은 보임), 머리 = ⭐ 별 모자(hats.js xmas_star, 세트)
+// 잎 4단(끝이 뾰족 + 가지 끝에 눈, 꼭짓점 색) · 금빛 반짝이 줄(반짝임이 줄을 따라 흐름) · 꼬마전구 24개 아래→위 물결 · 칠 때 금빛 → 꼭대기로 빛이 올라감
+// + 걸으면 잎 끝 살랑(셰이더) + 발밑 따뜻한 빛
+// 무게: 잎+밑동 1 · 방울 1 · 전구 1 · 반짝이 줄 1 · 바닥 빛 1 (사람 한 명 8 → 10). 실시간 조명 0, 새 장식 그림자 끔, 매 프레임 새 물체 없음.
+// ?lite=1 이상(자동 경량화 포함)이면 늘 움직이는 것(물결·반짝임·살랑)은 멈추고 칠 때 번쩍만
+let TREE_POOL = null;
+function buildTree(root, char, B) { // B = 살랑 + 바닥 빛 (false면 A안 모습)
+  const U = { uT: { value: 0 }, uHit: { value: 9 }, uWalk: { value: 0 } };
+  // 공통 셰이더 조각: 살랑(B) — 자리(꼭짓점 위치)만으로 정해서 잎·방울·전구·줄이 함께 흔들림
+  const SWAY = `
+uniform float uT; uniform float uWalk;
+vec3 treeSway(vec3 p) {
+  float r = length(p.xz);
+  float tip = smoothstep(0.08, 0.36, r) * uWalk;
+  float a = atan(p.x, p.z);
+  float w = sin(uT * 7.0 + p.y * 11.0 + a * 3.0);
+  vec2 d = normalize(p.xz + 1e-4) * w * 0.018 * tip;
+  return vec3(d.x, cos(uT * 7.0 + a * 3.0) * 0.008 * tip, d.y);
+}`;
+  const PROJ = `vec4 mvPosition = vec4( transformed, 1.0 );
+#ifdef USE_INSTANCING
+mvPosition = instanceMatrix * mvPosition;
+#endif
+${B ? 'mvPosition.xyz += treeSway(mvPosition.xyz);' : ''}
+mvPosition = modelViewMatrix * mvPosition;
+gl_Position = projectionMatrix * mvPosition;`;
+  // 셰이더 고리: 높이(vH) 넘기기 + 살랑(B) + 빛 계산(emit: totalEmissiveRadiance 바꾸는 GLSL). extraV: 꼭짓점 쪽 추가(varying 등)
+  const hook = (m, key, emit = '', extraV = ['', '']) => {
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, U);
+      sh.vertexShader = 'varying float vH;\n' + (B ? SWAY : '') + extraV[0] + '\n' + sh.vertexShader
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + extraV[1])
+        .replace('#include <project_vertex>', PROJ + '\n#ifdef USE_INSTANCING\nvH = (instanceMatrix * vec4(transformed, 1.0)).y;\n#else\nvH = transformed.y;\n#endif');
+      sh.fragmentShader = 'uniform float uT; uniform float uHit; varying float vH;\n' + extraV[0].replace(/attribute[^;]*;/g, '') + '\n' + sh.fragmentShader
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + emit);
+    };
+    m.customProgramCacheKey = () => key + (B ? 'B' : 'A');
+    return m;
+  };
+  // 칠 때 빛: g = 전체 금빛(0.05초 숨 고르고 확 켜졌다가 사라짐), band = 꼭대기로 올라가는 빛 띠
+  const HIT = `
+  float hitG = uHit < 0.06 ? -0.6 : exp(-(uHit - 0.06) * 2.6);
+  float front = 0.12 + (uHit - 0.06) * 1.5;
+  float band = uHit < 0.06 ? 0.0 : exp(-pow((vH - front) / 0.07, 2.0)) * smoothstep(1.4, 0.9, uHit);`;
+
   const tiers = [
-    [0.34, 0.32, 0.30],
-    [0.29, 0.30, 0.52],
-    [0.24, 0.28, 0.74],
-    [0.19, 0.26, 0.96],
-    [0.14, 0.26, 1.18],
+    [0.37, 0.36, 0.33],
+    [0.31, 0.33, 0.56],
+    [0.25, 0.3, 0.77],
+    [0.18, 0.26, 0.95],
   ];
+  const rAt = ([r, h, ty], y) => r * (ty + h / 2 - y) / h;
+  const greens = ['#23622a', '#2b7332', '#33853b', '#3d9845'];
+  const SNOW = new THREE.Color('#f3f8ff'), cT = new THREE.Color(), cG = new THREE.Color();
+  // ── 잎 4단 + 밑동: 한 모양(꼭짓점 색). 아랫단 끝이 뾰족뾰족(가지 끝) + 끝에 눈이 소복
+  const parts = [];
+  const trunk = new THREE.CylinderGeometry(0.085, 0.11, 0.16, 8).toNonIndexed();
+  trunk.translate(0, 0.08, 0);
+  paint(trunk, () => cT.set('#5c3a21'));
+  parts.push(trunk);
+  const SEG = 16;
   tiers.forEach(([r, h, y], i) => {
-    const c = mesh(new THREE.ConeGeometry(r, h, 8), xFlat(greens[i]), 0, y, 0, root);
-    c.rotation.y = i * 0.4;
+    const g = new THREE.ConeGeometry(r, h, SEG, 4);
+    const pos = g.attributes.position;
+    // 줄 높이 다시 잡기: 꼭대기 0 · 0.5 · 0.8 · 0.9 · 바닥 1 (끝 쪽 눈 띠를 얇게)
+    const T = [0, 0.5, 0.8, 0.9, 1];
+    for (let k = 0; k < pos.count; k++) {
+      const py = pos.getY(k), x = pos.getX(k), z = pos.getZ(k);
+      let t = (h / 2 - py) / h; // 0 꼭대기 → 1 바닥
+      const row = Math.round(t * 4);
+      if (Math.abs(t * 4 - row) < 1e-3 && t < 0.999) t = T[row];
+      const tip = Math.cos(Math.atan2(x, z) * SEG / 2) > 0 ? 1 : 0; // 가지 끝(짝수 칸)
+      const rr = Math.hypot(x, z) > 1e-5 ? r * t : 0;
+      let s = 1, dy = 0;
+      if (t > 0.999) { s = tip ? 1.1 : 0.9; dy = tip ? -0.035 : 0.01; }
+      const nr = rr * s, aa = Math.atan2(x, z);
+      if (rr > 0) pos.setXYZ(k, Math.sin(aa) * nr, h / 2 - t * h + dy, Math.cos(aa) * nr);
+      else pos.setY(k, py > 0 ? h / 2 : -h / 2 + dy);
+    }
+    let gg = g.toNonIndexed();
+    gg.rotateY(i * 0.4);
+    gg.translate(0, y, 0);
+    cG.set(greens[i]);
+    const dark = cG.clone().multiplyScalar(0.72);
+    paint(gg, (px, py2, pz, ny) => {
+      const t = (y + h / 2 - py2) / h;
+      if (ny < -0.6) return cT.copy(dark); // 밑면
+      const a = Math.atan2(px, pz);
+      const tip = Math.cos((a - i * 0.4) * SEG / 2) > 0;
+      if (t > 0.88 && tip) return cT.copy(SNOW); // 가지 끝에만 눈
+      return cT.copy(cG).multiplyScalar(0.9 + 0.2 * (1 - t));
+    });
+    parts.push(gg);
   });
+  const leafM = hook(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 'xmasTreeLeaf');
+  const leaves = new THREE.Mesh(mergeG(parts), leafM);
+  leaves.castShadow = true;
+  root.add(leaves);
 
-  // 감긴 전선 + 반짝이는 꼬마전구 24개
+  // ── 방울(빨강·금빛) — 한 모양(꼭짓점 색)
+  const oParts = [];
+  const oCols = ['#d62828', '#f2c14e'];
+  let oi = 0;
+  tiers.forEach((t, k) => {
+    const y = t[2] - t[1] / 2 + 0.11, n = k < 2 ? 3 : 2;
+    for (let j = 0; j < n; j++) {
+      const a = (j / n) * Math.PI * 2 + k * 1.1 + 0.5, r = rAt(t, y) + 0.008;
+      const g = new THREE.IcosahedronGeometry(0.027, 1);
+      g.translate(Math.sin(a) * r, y, Math.cos(a) * r);
+      const c = oCols[oi++ % 2];
+      paint(g, () => cT.set(c));
+      oParts.push(g);
+    }
+  });
+  const ornM = hook(new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: '#ffffff', flatShading: true }), 'xmasTreeOrn');
+  const orns = new THREE.Mesh(mergeG(oParts), ornM);
+  orns.castShadow = false;
+  root.add(orns);
+
+  // ── 금빛 반짝이 줄(갈런드): 층마다 한 바퀴 살짝 늘어진 나선 → 한 모양. 반짝임이 줄을 따라 흐름
+  const gParts = [];
+  tiers.forEach((t, k) => {
+    const y0 = t[2] - t[1] / 2 + 0.06, y1 = y0 + t[1] * 0.42;
+    const pts = [];
+    const N = 48;
+    for (let j = 0; j <= N; j++) {
+      const u = j / N, a = u * Math.PI * 2 * 0.92 + k * 1.7;
+      const yy = y0 + (y1 - y0) * u - Math.abs(Math.sin(u * Math.PI * 3)) * 0.025;
+      const r = rAt(t, yy) + 0.012;
+      pts.push(new THREE.Vector3(Math.sin(a) * r, yy, Math.cos(a) * r));
+    }
+    const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 44, 0.0095, 4, false);
+    // uv.x 를 줄 전체 기준으로 (층마다 이어서)
+    const uv = tube.attributes.uv;
+    for (let q = 0; q < uv.count; q++) uv.setX(q, (uv.getX(q) + k) / 4);
+    gParts.push(tube);
+  });
+  const garM = hook(new THREE.MeshPhongMaterial({ color: '#e8b53c', emissive: '#000000', shininess: 120, specular: '#fff4c8' }), 'xmasTreeGarland', `
+  ${HIT}
+  float gl = pow(max(0.0, sin(vGU * 90.0 - uT * 6.0)), 10.0);
+  totalEmissiveRadiance = vec3(1.0, 0.78, 0.3) * (0.18 + gl * 0.9 + max(hitG, 0.0) * 0.7 + band * 1.6);`, ['varying float vGU;', 'vGU = uv.x;']);
+  const garland = new THREE.Mesh(mergeG(gParts), garM);
+  garland.castShadow = false;
+  root.add(garland);
+
+  // ── 꼬마전구 24개(한 번에 그리기): 아래 → 위로 물결처럼 차례로 켜짐 · 칠 때 금빛
   const bulbCols = ['#ff3b3b', '#ffd43b', '#38d9ff', '#ff7eb6', '#74f26b'];
-  const bulbs = [];
+  const N_BULB = 24;
   const bGeo = new THREE.IcosahedronGeometry(0.022, 0);
-  for (let i = 0; i < 24; i++) {
-    const u = i / 23; // 0(아래) → 1(위)
-    const y = 0.24 + u * 0.92;
-    const r = 0.31 * (1 - u * 0.66) + 0.02;
-    const a = u * Math.PI * 7.2;
-    const col = bulbCols[i % bulbCols.length];
-    const mat = new THREE.MeshLambertMaterial({ color: col, emissive: col, emissiveIntensity: 0.7, flatShading: true });
-    const b = mesh(bGeo, mat, Math.sin(a) * r, y, Math.cos(a) * r, root);
-    b.castShadow = false;
-    bulbs.push({ mat, phase: i * 0.65 });
+  const phase = new Float32Array(N_BULB);
+  const bulbM = hook(new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#ffffff', flatShading: true }), 'xmasTreeBulb2', `
+  ${HIT}
+  float wave = smoothstep(0.35, 1.0, sin(uT * 4.0 - vH * 9.0));
+  float tw = 0.85 + 0.15 * sin(uT * 9.0 + vPhase);
+  vec3 col = mix(vColor.rgb, vec3(1.0, 0.8, 0.32), clamp(hitG, 0.0, 1.0));
+  totalEmissiveRadiance = col * max(0.05, (0.22 + wave * 1.05) * tw + hitG * 1.1 + band * 1.8);`, ['attribute float aPhase;\nvarying float vPhase;', 'vPhase = aPhase;']);
+  const bulbs = new THREE.InstancedMesh(bGeo, bulbM, N_BULB);
+  const m4 = new THREE.Matrix4();
+  for (let i = 0; i < N_BULB; i++) {
+    const k = Math.floor(i / 6), t = tiers[k];
+    const y = t[2] - t[1] / 2 + 0.045;
+    const a = ((i % 6) / 6) * Math.PI * 2 + k * 0.5 + 0.26;
+    const r = rAt(t, y) + 0.012;
+    bulbs.setMatrixAt(i, m4.makeTranslation(Math.sin(a) * r, y, Math.cos(a) * r));
+    bulbs.setColorAt(i, cT.set(bulbCols[i % bulbCols.length]));
+    phase[i] = i * 2.3;
+  }
+  bGeo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(phase, 1));
+  bulbs.castShadow = false;
+  root.add(bulbs);
+
+  // ── B: 발밑 따뜻한 빛 (바닥 빛 그림 1장, 더하기 섞기)
+  let pool = null;
+  if (B) {
+    if (!TREE_POOL) TREE_POOL = shared(canvasTex(128, 128, (g) => { const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,205,120,0.9)'); gr.addColorStop(0.5, 'rgba(255,170,80,0.35)'); gr.addColorStop(1, 'rgba(255,160,70,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); }));
+    pool = new THREE.Mesh(shared(TREE_PLANE), new THREE.MeshBasicMaterial({ map: TREE_POOL, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    pool.rotation.x = -Math.PI / 2; pool.position.y = 0.012; pool.renderOrder = 2;
+    pool.castShadow = false; pool.userData.fx = true;
+    root.add(pool);
   }
 
-  // 꼭대기 황금 별 (모자 장착 시 hatHide로 숨김)
-  const st = new THREE.Shape();
-  for (let i = 0; i < 10; i++) {
-    const a = (i * Math.PI) / 5 + Math.PI / 2, r = i % 2 ? 0.032 : 0.076;
-    if (i === 0) st.moveTo(Math.cos(a) * r, Math.sin(a) * r); else st.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-  }
-  st.closePath();
-  const sGeo = new THREE.ExtrudeGeometry(st, { depth: 0.02, bevelEnabled: false });
-  sGeo.translate(0, 0, -0.01);
-  const starM = phong('#ffd54f', { shininess: 120, emissive: '#8a6200', emissiveIntensity: 0.55, flatShading: true });
-  const topStar = mesh(sGeo, starM, 0, 1.36, 0, root);
-  root.userData.hatHide = [topStar];
-
-  const hit = swingWatch(char), cheer = cheerWatch(char);
-  let flash = 0;
+  const hit = swingWatch(char), cheer = cheerWatch(char), motion = B ? motionWatch(char) : null;
+  let hitT = 9, tt = 0, walk = 0;
   return (t, dt) => {
-    if (hit() || cheer()) flash = 0.6;
-    if (flash > 0) flash = Math.max(0, flash - dt);
-    topStar.rotation.y = Math.sin(t * 1.6) * 0.45;
-    starM.emissiveIntensity = 0.5 + Math.sin(t * 4) * 0.25 + flash * 1.0;
-    for (const b of bulbs) {
-      const k = 0.5 + 0.5 * Math.sin(t * 4.5 + b.phase);
-      b.mat.emissiveIntensity = 0.25 + k * 0.95 + flash * 0.8;
+    if (hit() || cheer()) hitT = 0;
+    hitT = Math.min(9, hitT + dt);
+    const still = lite.step >= 1; // 가볍게 단계: 늘 움직이는 것 멈춤
+    if (!still) tt = (tt + dt) % (Math.PI * 2); // 셰이더 속도는 모두 정수배 → 2π로 접어도 이어짐
+    U.uT.value = tt;
+    U.uHit.value = hitT;
+    if (B) {
+      const v = motion(dt);
+      walk += ((still ? 0 : Math.min(1, Math.hypot(v.x, v.z) / 1.6)) - walk) * Math.min(1, dt * 5);
+      U.uWalk.value = walk;
+      const hg = hitT < 0.06 ? 0 : Math.exp(-(hitT - 0.06) * 2.6);
+      pool.material.opacity = 0.42 + 0.08 * Math.sin(tt * 4) + hg * 0.5;
     }
   };
-};
+}
+const TREE_PLANE = new THREE.PlaneGeometry(1.25, 1.25);
+// 모양마다 꼭짓점 색 칠하기: fn(x, y, z, 법선y) → Color
+function paint(g, fn) {
+  const p = g.attributes.position, n = g.attributes.normal, a = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) { const c = fn(p.getX(i), p.getY(i), p.getZ(i), n ? n.getY(i) : 0); a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
+  g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+}
+function mergeG(list) {
+  const gs = list.map((g) => { const x = g.index ? g.toNonIndexed() : g; for (const n of Object.keys(x.attributes)) if (!/^(position|normal|uv|color)$/.test(n)) x.deleteAttribute(n); if (!x.attributes.uv) x.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(x.attributes.position.count * 2), 2)); if (!x.attributes.color) x.setAttribute('color', new THREE.BufferAttribute(new Float32Array(x.attributes.position.count * 3).fill(1), 3)); return x; });
+  return mergeGeometries(gs, false);
+}
+BUILD.xmas_tree = (root, char) => buildTree(root, char, true);
 
 /* ═════════════ 목록 ═════════════ */
 // [id, 이름, 등급]. 일반은 칠하기(PAINT), 고급·전설은 BUILD

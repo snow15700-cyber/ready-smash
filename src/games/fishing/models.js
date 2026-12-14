@@ -590,7 +590,7 @@ export const FISH_LIST = [
   // 🎄 연말 한정 6종
   ['xm_smelt', '❄️ 눈꽃 빙어', 'common'], ['xm_atka', '🐟 임연수 씨', 'common'],
   ['xm_eel', '🧊 얼음 장어', 'rare'], ['xm_rudolph', '🔴 빨간 코 삼치', 'rare'], ['xm_cod', '🎅 산타 모자 대구', 'rare'],
-  ['xm_dev', '👨‍💻 개발자 신재현', 'legend'],
+  ['xm_dev', '👨‍💻 개발자 물고기', 'legend'],
 ];
 export const JUNK_LIST = [
   ['stick', '나뭇가지'], ['can', '빈 캔'], ['boot', '장화'], ['bottle', '페트병'], ['kelp', '해초'], ['shell', '조개껍데기'], ['oldball', '낡은 탁구공'], ['brokenpaddle', '부러진 탁구채'], ['baguette', '김제빵의 바게트'],

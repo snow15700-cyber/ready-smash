@@ -143,7 +143,7 @@ export const SPECIES = [
   // 🎄 연말 한정 물고기 6종 (docs/dev/xmas.md, cond = 'xmas' — 도감 완성 업적 제외)
   ['xm_smelt', '눈꽃 빙어', 'common', '❄️', 75, 'xmas'], ['xm_atka', '임연수 씨', 'common', '🐟', 90, 'xmas'],
   ['xm_eel', '얼음 장어', 'rare', '🧊', 115, 'xmas'], ['xm_rudolph', '빨간 코 삼치', 'rare', '🔴', 105, 'xmas'], ['xm_cod', '산타 모자 대구', 'rare', '🎅', 120, 'xmas'],
-  ['xm_dev', '개발자 신재현', 'legend', '👨‍💻', 191, 'xmas'],
+  ['xm_dev', '개발자 물고기', 'legend', '👨‍💻', 191, 'xmas'],
 ].map(([id, name, grade, emoji, base, cond]) => ({ kind: 'fish', id, name, grade, emoji, base, cond }));
 // 13-3 ⑤ 3단계 (11/27 사용자 확정): 장르 구역 물고기 — 그 자리에서 '잘 나오는 물고기'. 전설 2종은 구역 없음(어디서나 같게)
 //   = SQL 48 pingpong_fish.genre. 시세 성격(록 크게 출렁 · 재즈 보통 · 발라드 잔잔)도 이 장르로(market.js GENRE_SWING)
