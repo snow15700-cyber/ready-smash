@@ -568,7 +568,7 @@ export function createPlazaView(world, handlers) {
     if (!active()) return;
     // ❄️ 누르고 있기를 맡는 곳 (눈싸움 모으기, xmas/snowball.js): 왼쪽 버튼(한 손가락) 하나일 때 grab.down이 true면 그쪽이 떼기까지 맡음 — 걷기·돌리기 안 함
     if (grab && e.button === 0 && !ptrs.size && grab.down(e)) {
-      ptrs.set(e.pointerId, { grab: true });
+      ptrs.set(e.pointerId, { grab: true, x: e.clientX, y: e.clientY, mouse: e.pointerType === 'mouse' });
       try { canvas.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
       return;
     }
@@ -583,7 +583,19 @@ export function createPlazaView(world, handlers) {
   canvas.addEventListener('pointermove', (e) => {
     if (!active()) return;
     const p = ptrs.get(e.pointerId);
-    if (p?.grab) return;
+    if (p?.grab) {
+      // ❄️ PC: 왼쪽 꾹(모으는 중) + 오른쪽 버튼 끌기 = 화면 돌리기 (마우스는 두 번째 버튼이 pointermove로만 옴, snowball.md 1장)
+      const dx = e.clientX - p.x, dy = e.clientY - p.y;
+      p.x = e.clientX; p.y = e.clientY;
+      if (!p.mouse) return;
+      if (!(e.buttons & 1)) { // 오른쪽을 누른 채 왼쪽만 뗌 → 던지기 (pointerup이 안 옴), 남은 오른쪽은 그냥 화면 돌리기로
+        ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now(), btn: 2, moved: true, touch: false });
+        grab?.up(e);
+        return;
+      }
+      if (e.buttons & 2) turnBy(dx, dy);
+      return;
+    }
     if (!p) { const h = pick(e.clientX, e.clientY); canvas.style.cursor = h && !h.ground ? 'pointer' : ''; return; }
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
     p.x = e.clientX; p.y = e.clientY;
@@ -599,15 +611,16 @@ export function createPlazaView(world, handlers) {
       return;
     }
     // 돌리기: 마우스는 왼쪽·오른쪽 버튼 끌기(조금만 움직이고 떼면 클릭), 손가락은 한 손가락 끌기 (1인칭은 위쪽 하늘까지 올려다보기 가능)
-    if ((p.btn === 0 || p.btn === 2 || p.touch) && p.moved) {
-      const fp = cam.fpK > 0.5;
-      const inv = camInvert(), sx = inv.x ? -1 : 1, sy = inv.y ? -1 : 1; // 기본 = 잡아끄는 방식(풍경이 손을 따라옴), ⚙️ 반전 켜면 그 축만 반대
-      cam.yaw += sx * dx * (fp ? 0.0045 : 0.006) / zoomK; // 당겨 볼수록 천천히 돌아감
-      const minP = fp ? CAM.fpMinPitch : CAM.minPitch, maxP = fp ? CAM.fpMaxPitch : CAM.maxPitch;
-      cam.pitch = cam.shownPitch = clampN((cam.shownPitch ?? cam.pitch) - sy * dy * (fp ? 0.0038 : 0.004) / zoomK, minP, maxP);
-      cam.manual = true;
-    }
+    if ((p.btn === 0 || p.btn === 2 || p.touch) && p.moved) turnBy(dx, dy);
   });
+  function turnBy(dx, dy) {
+    const fp = cam.fpK > 0.5;
+    const inv = camInvert(), sx = inv.x ? -1 : 1, sy = inv.y ? -1 : 1; // 기본 = 잡아끄는 방식(풍경이 손을 따라옴), ⚙️ 반전 켜면 그 축만 반대
+    cam.yaw += sx * dx * (fp ? 0.0045 : 0.006) / zoomK; // 당겨 볼수록 천천히 돌아감
+    const minP = fp ? CAM.fpMinPitch : CAM.minPitch, maxP = fp ? CAM.fpMaxPitch : CAM.maxPitch;
+    cam.pitch = cam.shownPitch = clampN((cam.shownPitch ?? cam.pitch) - sy * dy * (fp ? 0.0038 : 0.004) / zoomK, minP, maxP);
+    cam.manual = true;
+  }
   const up = (e) => {
     const p = ptrs.get(e.pointerId);
     if (!p) return;

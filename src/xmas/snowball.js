@@ -5,7 +5,7 @@
 // - 노트북 저사양: 공유 SphereGeometry 1개 · 단일 Points 눈가루 풀 · castShadow = false
 // - 12/13 '더 재밌게' 1단계 (test-fps FPS 시안의 차지 샷·차지 줌을 옮김, xmas.md 3단계 ①-2):
 //   꾹 눌러 모으기(최대 CHARGE_S초) → 손의 눈덩이가 커지고 '웅—' 모이는 소리, 꽉 차면 '딩' → 떼면 던짐.
-//   모을수록 크고·멀리·넓게 맞음. 누른 채 움직이면 바닥 조준 원이 따라감(화면은 안 돎).
+//   모을수록 크고·멀리·넓게 맞음. 누른 채 움직이면 바닥 조준 원 + 예상 궤적 점선이 따라감(PC는 오른쪽 버튼 끌기로 화면 돌리기).
 //   모으는 동안 화면이 살짝 당겨지고(view.setZoom) 가장자리가 어두워짐. 보내는 메시지는 던질 때 1번 그대로 + 세기 p(0~1)
 // - 12/13 2단계 (FPS 시안의 맞은 적 리액션·반동·맞힘 표시를 옮김) — 모두 보기만(메시지 추가 없음, 맞음 판정은 각자 화면에서 그대로):
 //   맞은 사람: 하얗게 번쩍 · 맞은 쪽으로 젖혀짐·밀림 · 찌그러졌다 통(스프링) · 큰 눈덩이(p ≥ RING_P)는 퍼지는 고리 · 거의 꽉 찬 것(p ≥ DOWN_P)은 넘어졌다 일어남.
@@ -36,6 +36,7 @@ const VIGNETTE = 0.6; // 모으는 동안 가장자리 어둡게 (꽉 찼을 때
 const rangeOf = (p) => MAX_RANGE + (FULL.range - MAX_RANGE) * p;
 const hitOf = (p) => HIT_RADIUS + (FULL.hit - HIT_RADIUS) * p;
 const sizeOf = (p) => 1 + (FULL.size - 1) * p;
+const arcOf = (dist, p) => (0.55 + dist * 0.12) * (1 + 0.25 * p); // 포물선 높이(m) — 날아가는 눈덩이·예상 궤적이 같은 식
 // ⭐ 맞은 사람 리액션 숫자 (FPS 시안 tune.js react에서 눈싸움에 맞게). 앞 숫자 = 안 모았을 때, 뒤 숫자 = 꽉 찼을 때
 const REACT = {
   flash: [0.55, 1], flashTime: 0.16, // 하얗게 번쩍 진하기 · 사라지는 시간(초)
@@ -92,6 +93,9 @@ const remoteCd = new Map(); // senderId → lastMs
 let charge = null;
 let aimPt = null; // 조준 원이 가리키는 { xz, id } (마우스 위치)
 let aimRing = null, handBall = null, vigEl = null, zoomNow = 1, vigO = 0;
+// 예상 궤적 점선 (모으는 동안만, 내 화면에만 — 메시지 없음 · 점 PATH_N개를 Points 하나로 = 그리기 1번)
+const PATH_N = 16;
+let pathPts = null, pathPos = null;
 const pElapsed = (now) => Math.max(0, now - Math.max(charge.t0, (lastThrow + COOLDOWN_MS) / 1000)); // 쿨타임 중에 누르면 끝난 뒤부터 모임
 const pOf = (now) => { const e = pElapsed(now); return e < TAP_S ? 0 : Math.min(1, (e - TAP_S) / (CHARGE_S - TAP_S)); };
 
@@ -225,7 +229,16 @@ function ensureScene() {
   handBall = new THREE.Mesh(ballGeo, ballMat);
   handBall.visible = false;
   handBall.userData.noCast = true;
-  grp.add(aimRing, handBall);
+  pathPos = new Float32Array(PATH_N * 3);
+  const qg = new THREE.BufferGeometry();
+  qg.setAttribute('position', new THREE.BufferAttribute(pathPos, 3));
+  pathPts = new THREE.Points(qg, new THREE.PointsMaterial({ size: 0.16, sizeAttenuation: true, map: dotTex(), color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false }));
+  pathPts.frustumCulled = false;
+  pathPts.visible = false;
+  pathPts.renderOrder = 5;
+  pathPts.userData.noCast = true;
+  pathPts.userData.noFocus = true;
+  grp.add(aimRing, handBall, pathPts);
   plazaApi.view.root.add(grp);
   vigEl = document.createElement('div');
   vigEl.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:3;opacity:0;display:none;background:radial-gradient(ellipse at center, rgba(0,0,0,0) 38%, rgba(8,18,40,0.95) 100%);';
@@ -260,7 +273,7 @@ function spawnSnowball(fromXZ, toXZ, senderId, targetY = null, p = 0) {
   const ty = targetY != null ? targetY : (PLAZA.heightAt?.(toXZ[0], toXZ[1]) || 0) + 0.15;
   const dist = Math.hypot(toXZ[0] - fromXZ[0], toXZ[1] - fromXZ[1]);
   const dur = Math.max(0.26, Math.min(1.25, dist / 13.5)) * (1 + (FULL.slow - 1) * p); // 큰 눈덩이는 느리게 (피할 틈)
-  const arc = (0.55 + dist * 0.12) * (1 + 0.25 * p);
+  const arc = arcOf(dist, p);
   const mesh = new THREE.Mesh(ballGeo, ballMat);
   mesh.scale.setScalar(sizeOf(p));
   mesh.castShadow = false;
@@ -359,7 +372,7 @@ function mountButton() {
   watchIcons(btn);
 }
 
-// 눈싸움 모드: 왼쪽 버튼(손가락) 누르기 = 모으기 시작 · 떼기 = 던지기 (view.setGrab — 그동안 걷기·화면 돌리기 안 함)
+// 눈싸움 모드: 왼쪽 버튼(손가락) 누르기 = 모으기 시작 · 떼기 = 던지기 (view.setGrab — 그동안 클릭 걷기 안 함, PC는 오른쪽 버튼 끌기로 화면 돌리기)
 const pBox = new THREE.Box3();
 const hitP = new THREE.Vector3();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -590,8 +603,9 @@ function chargeFrame() {
   const now = performance.now() / 1000;
   if (charge && (!mode || !view.canInput?.())) cancelCharge();
   // 눈싸움을 안 하고 있으면 아무것도 안 함 (줌·가장자리가 다 돌아온 뒤)
-  if (!mode && !charge && zoomNow === 1 && vigO === 0) { if (aimRing.visible || handBall.visible) { aimRing.visible = false; handBall.visible = false; } return; }
+  if (!mode && !charge && zoomNow === 1 && vigO === 0) { if (aimRing.visible || handBall.visible || pathPts.visible) { aimRing.visible = false; handBall.visible = false; pathPts.visible = false; } return; }
   const p = charge ? pOf(now) : 0;
+  if (charge) aimPt = pickTarget(charge.cx, charge.cy) || aimPt; // 화면을 돌리거나 걸어도 커서 아래가 조준점 (모으는 동안만, 가벼운 상자·평면 검사)
   if (charge) {
     humSet(p, now);
     if (p >= 1 && !charge.full) { charge.full = true; playSnowSfx('ding'); }
@@ -621,7 +635,22 @@ function chargeFrame() {
       // 오른손 앞쪽 (캐릭터 앞 = -z): 오른쪽 0.32 · 앞 0.18 · 높이 1.0 + 큰 눈덩이는 조금 위로
       handBall.position.set(gp.x + Math.cos(y) * 0.32 - Math.sin(y) * 0.18 + sh, gp.y + 1.0 + 0.11 * (sc - 1), gp.z - Math.sin(y) * 0.32 - Math.cos(y) * 0.18);
     } else handBall.visible = false;
-  } else { aimRing.visible = false; handBall.visible = false; }
+    // 예상 궤적: throwAt·spawnSnowball과 같은 출발점·도착점·포물선 (사람을 겨누면 가슴 높이, 바닥이면 발밑)
+    if (charge) {
+      const h0 = (PLAZA.heightAt?.(myP[0], myP[1]) || 0) + 1.05;
+      const h1 = (PLAZA.heightAt?.(tx, tz) || 0) + (aimPt.id && d <= MAX ? 0.95 : 0.15);
+      const arc = arcOf(Math.hypot(tx - myP[0], tz - myP[1]), p);
+      for (let i = 0; i < PATH_N; i++) {
+        const k = (i + 1.5) / (PATH_N + 1); // 몸 안·도착 원 안은 비움
+        pathPos[i * 3] = myP[0] + (tx - myP[0]) * k;
+        pathPos[i * 3 + 1] = h0 + (h1 - h0) * k + 4 * arc * k * (1 - k);
+        pathPos[i * 3 + 2] = myP[1] + (tz - myP[1]) * k;
+      }
+      pathPts.geometry.attributes.position.needsUpdate = true;
+      pathPts.material.color.copy(aimRing.material.color);
+      pathPts.visible = true;
+    } else pathPts.visible = false;
+  } else { aimRing.visible = false; handBall.visible = false; pathPts.visible = false; }
   // 줌인 + 가장자리 어둡게: 누를 때 빨리 당겨지고, 떼면 확 풀림 (사진 찍기 줌과 겹치지 않게)
   const want = charge ? 1 + ZOOM_MAX * ease(p) + (p >= 1 ? Math.sin(now * 3) * 0.006 : 0) : 1;
   const prev = zoomNow;
