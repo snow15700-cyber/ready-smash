@@ -27,7 +27,7 @@ export const CAM = {
 };
 const TOUCH_SLOP = 8; // 이만큼(px) 안 움직이고 떼면 '클릭(탭)'
 
-// 걷기 정보 w = {from:[x,z], to:[x,z], t, v?} → 지금(ms) 서 있는 곳. v = 걷는 빠르기 배수(0.3~1, 없으면 1 — ❄️ 눈덩이 모으는 동안 느리게, snowball.md 2-1)
+// 걷기 정보 w = {from:[x,z], to:[x,z], t, v?} → 지금(ms) 서 있는 곳. v = 걷는 빠르기 배수(0.1~1, 없으면 1 — ❄️ 눈덩이 모으는 동안 느리게, snowball.md 2-1)
 export function posAt(w, nowMs) {
   const [fx, fz] = w.from, [tx, tz] = w.to;
   const dx = tx - fx, dz = tz - fz, d = Math.hypot(dx, dz);
@@ -47,7 +47,7 @@ export function cleanWalk(w, nowMs) {
     to: [clampN(n[2], P.minX, P.maxX), clampN(n[3], P.minZ, P.maxZ)],
     t: Math.min(n[4], nowMs), // 시계가 앞선 PC가 보낸 것도 '지금 출발'로
     ...(w.bk === 1 ? { bk: 1 } : {}), // ⌨️ S 뒷걸음 — 12/12 예전 WASD 버전이 보냄 (12/13부터 화면 기준이라 안 보냄)
-    ...(typeof w.v === 'number' && Number.isFinite(w.v) && w.v < 1 ? { v: Math.max(0.3, w.v) } : {}), // 느리게 걷기 (0.3~1로 자름)
+    ...(typeof w.v === 'number' && Number.isFinite(w.v) && w.v < 1 ? { v: Math.max(0.1, w.v) } : {}), // 느리게 걷기 (0.1~1로 자름 — ❄️ 큰 눈덩이 15%, 12/14)
   };
 }
 // 걸어서 못 지나가는 곳 (arena-plaza.js PLAZA.shops[].rect + PLAZA.blocks): 돌린 네모 { x, z, yaw, x0, x1, z0, z1 } 또는 동그라미 { x, z, r }
@@ -543,7 +543,7 @@ export function createPlazaView(world, handlers) {
     if (!active()) return;
     // ❄️ 누르고 있기를 맡는 곳 (눈싸움 모으기, xmas/snowball.js): 왼쪽 버튼(한 손가락) 하나일 때 grab.down이 true면 그쪽이 떼기까지 맡음 — 걷기·돌리기 안 함
     if (grab && e.button === 0 && !ptrs.size && grab.down(e)) {
-      ptrs.set(e.pointerId, { grab: true });
+      ptrs.set(e.pointerId, { grab: true, x: e.clientX, y: e.clientY, mouse: e.pointerType === 'mouse' });
       try { canvas.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
       return;
     }
@@ -558,7 +558,19 @@ export function createPlazaView(world, handlers) {
   canvas.addEventListener('pointermove', (e) => {
     if (!active()) return;
     const p = ptrs.get(e.pointerId);
-    if (p?.grab) return;
+    if (p?.grab) {
+      // ❄️ PC: 왼쪽 꾹(모으는 중) + 오른쪽 버튼 끌기 = 화면 돌리기 (마우스는 두 번째 버튼이 pointermove로만 옴, snowball.md 1장)
+      const dx = e.clientX - p.x, dy = e.clientY - p.y;
+      p.x = e.clientX; p.y = e.clientY;
+      if (!p.mouse) return;
+      if (!(e.buttons & 1)) { // 오른쪽을 누른 채 왼쪽만 뗌 → 던지기 (pointerup이 안 옴), 남은 오른쪽은 그냥 화면 돌리기로
+        ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now(), btn: 2, moved: true, touch: false });
+        grab?.up(e);
+        return;
+      }
+      if (e.buttons & 2) turnBy(dx, dy);
+      return;
+    }
     if (!p) { const h = pick(e.clientX, e.clientY); canvas.style.cursor = h && !h.ground ? 'pointer' : ''; return; }
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
     p.x = e.clientX; p.y = e.clientY;
@@ -574,15 +586,16 @@ export function createPlazaView(world, handlers) {
       return;
     }
     // 돌리기: 마우스는 왼쪽·오른쪽 버튼 끌기(조금만 움직이고 떼면 클릭), 손가락은 한 손가락 끌기 (1인칭은 위쪽 하늘까지 올려다보기 가능)
-    if ((p.btn === 0 || p.btn === 2 || p.touch) && p.moved) {
-      const fp = cam.fpK > 0.5;
-      const inv = camInvert(), sx = inv.x ? -1 : 1, sy = inv.y ? -1 : 1; // 기본 = 잡아끄는 방식(풍경이 손을 따라옴), ⚙️ 반전 켜면 그 축만 반대
-      cam.yaw += sx * dx * (fp ? 0.0045 : 0.006) / zoomK; // 당겨 볼수록 천천히 돌아감
-      const minP = fp ? CAM.fpMinPitch : CAM.minPitch, maxP = fp ? CAM.fpMaxPitch : CAM.maxPitch;
-      cam.pitch = cam.shownPitch = clampN((cam.shownPitch ?? cam.pitch) - sy * dy * (fp ? 0.0038 : 0.004) / zoomK, minP, maxP);
-      cam.manual = true;
-    }
+    if ((p.btn === 0 || p.btn === 2 || p.touch) && p.moved) turnBy(dx, dy);
   });
+  function turnBy(dx, dy) {
+    const fp = cam.fpK > 0.5;
+    const inv = camInvert(), sx = inv.x ? -1 : 1, sy = inv.y ? -1 : 1; // 기본 = 잡아끄는 방식(풍경이 손을 따라옴), ⚙️ 반전 켜면 그 축만 반대
+    cam.yaw += sx * dx * (fp ? 0.0045 : 0.006) / zoomK; // 당겨 볼수록 천천히 돌아감
+    const minP = fp ? CAM.fpMinPitch : CAM.minPitch, maxP = fp ? CAM.fpMaxPitch : CAM.maxPitch;
+    cam.pitch = cam.shownPitch = clampN((cam.shownPitch ?? cam.pitch) - sy * dy * (fp ? 0.0038 : 0.004) / zoomK, minP, maxP);
+    cam.manual = true;
+  }
   const up = (e) => {
     const p = ptrs.get(e.pointerId);
     if (!p) return;
@@ -684,6 +697,7 @@ export function createPlazaView(world, handlers) {
       const T = tables[t];
       if (!T) return;
       T.rune.visible = busy;
+      T.busy = busy; // 🛡️ 눈싸움 보호막이 읽음 (busyTables)
       seats.forEach((st, i) => {
         const m = T.marks[i];
         m.fill.material.opacity = st === 'empty' ? 0.18 : st === 'ready' ? 0.85 : 0.55;
@@ -692,6 +706,8 @@ export function createPlazaView(world, handlers) {
       });
       drawSign(T.sign, lines, color);
     },
+    // 경기 중인 탁구대 [{ i, x, z }] — 🛡️ 눈싸움 보호막 (xmas/snowShield.js)
+    busyTables() { const out = []; tables.forEach((T, i) => { if (T.busy) out.push({ i, x: T.t.x, z: T.t.z }); }); return out; },
     // 김제빵 모습 (꾸미기·이름표) + 도전 중인 사람 수
     setKim(look, name, n) {
       if (!kim.look) { kim.look = true; applyLook(kim.c, look); kim.c.group.traverse((o) => { if (o.isMesh) o.castShadow = false; }); bakeChar(kim.c); kim.c.setTag(name, false, ''); }

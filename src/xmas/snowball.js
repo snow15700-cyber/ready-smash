@@ -5,7 +5,7 @@
 // - 노트북 저사양: 공유 SphereGeometry 1개 · 단일 Points 눈가루 풀 · castShadow = false
 // - 12/13 '더 재밌게' 1단계 (test-fps FPS 시안의 차지 샷·차지 줌을 옮김, xmas.md 3단계 ①-2):
 //   꾹 눌러 모으기(최대 CHARGE_S초) → 손의 눈덩이가 커지고 '웅—' 모이는 소리, 꽉 차면 '딩' → 떼면 던짐.
-//   모을수록 크고·멀리·넓게 맞음. 누른 채 움직이면 바닥 조준 원이 따라감(화면은 안 돎).
+//   모을수록 크고·멀리·넓게 맞음. 누른 채 움직이면 바닥 조준 원이 따라감(PC는 오른쪽 버튼 끌기로 화면 돌리기).
 //   모으는 동안 화면이 살짝 당겨지고(view.setZoom) 가장자리가 어두워짐. 보내는 메시지는 던질 때 1번 그대로 + 세기 p(0~1)
 // - 12/13 2단계 (FPS 시안의 맞은 적 리액션·반동·맞힘 표시를 옮김) — 모두 보기만(메시지 추가 없음, 맞음 판정은 각자 화면에서 그대로):
 //   맞은 사람: 하얗게 번쩍 · 맞은 쪽으로 젖혀짐·밀림 · 찌그러졌다 통(스프링) · 큰 눈덩이(p ≥ RING_P)는 퍼지는 고리 · 거의 꽉 찬 것(p ≥ DOWN_P)은 넘어졌다 일어남.
@@ -23,19 +23,25 @@ import { volume } from '../volume.js';
 import { photoDebug } from '../ui/photoCam.js'; // 📸 사진 망원 줌 중엔 눈싸움 줌을 건드리지 않음
 import { account, xmasSnowAch } from '../account.js';
 import { gotAch } from '../ui/titles.js';
+import { shieldAt, shieldCut, shieldHit, shieldFrame, shieldDebug } from './snowShield.js'; // 🛡️ 경기 중인 탁구대 보호막
 
 const COOLDOWN_MS = 1500;
 const MAX_RANGE = 16; // 최대 투척 거리(m) — 안 모았을 때
 const HIT_RADIUS = 0.88; // 피격 판정 반경(m) — 안 모았을 때
 // ⭐ 모아 던지기 숫자 (여기만 바꾸면 됨). p = 모은 정도 0~1
-const CHARGE_S = 1.5; // 꽉 차는 데 걸리는 시간(초)
+const CHARGE_S = 4; // 꽉 차는 데 걸리는 시간(초) — 12/14 큰 눈덩이 1.5 → 4
 const TAP_S = 0.12; // 이보다 짧게 누르면 안 모은 작은 눈덩이 (p = 0)
-const FULL = { size: 3.2, range: 24, hit: 1.7, slow: 2.0, walk: 0.4 }; // 꽉 찼을 때: 눈덩이 크기 배수 · 거리(m) · 맞는 반경(m) · 날아가는 시간 배수(12/13 1.35 → 2.0) · 걷는 빠르기(원래의 40%, snowball.md 2-1)
+const FULL = { size: 5, range: 24, hit: 1.7, slow: 3.2, walk: 0.15 }; // 꽉 찼을 때: 눈덩이 크기 배수(12/14 3.2 → 5) · 거리(m) · 맞는 반경(m) · 날아가는 시간 배수(24m = 약 4초, 12/14 2.0 → 3.2) · 걷는 빠르기(원래의 15%, 12/14 40 → 15)
 const ZOOM_MAX = 0.32; // 모으는 동안 당겨지는 정도 (화각 1 → 1.32배 좁게)
 const VIGNETTE = 0.6; // 모으는 동안 가장자리 어둡게 (꽉 찼을 때 진하기)
 const rangeOf = (p) => MAX_RANGE + (FULL.range - MAX_RANGE) * p;
 const hitOf = (p) => HIT_RADIUS + (FULL.hit - HIT_RADIUS) * p;
 const sizeOf = (p) => 1 + (FULL.size - 1) * p;
+// 🙌 커지면 머리 위로 번쩍 (12/14 사용자 확정): 0 = 오른손 앞 · 1 = 머리 위. 날아가는 출발 높이도 같은 식(모두의 화면이 p로 같게 계산)
+const liftOf = (p) => { const x = Math.max(0, Math.min(1, (p - 0.15) / 0.4)); return x * x * (3 - 2 * x); };
+const HEAD_TOP = 1.3; // 몸 기준 머리 꼭대기 높이(m) — 머리 가운데(hatAt) 1.17 + 머리 반지름
+const BALL_R = 0.115; // ballGeo 반지름
+const arcOf = (dist, p) => (0.55 + dist * 0.12) * (1 + 0.25 * p); // 포물선 높이(m)
 // ⭐ 맞은 사람 리액션 숫자 (FPS 시안 tune.js react에서 눈싸움에 맞게). 앞 숫자 = 안 모았을 때, 뒤 숫자 = 꽉 찼을 때
 const REACT = {
   flash: [0.55, 1], flashTime: 0.16, // 하얗게 번쩍 진하기 · 사라지는 시간(초)
@@ -92,6 +98,11 @@ const remoteCd = new Map(); // senderId → lastMs
 let charge = null;
 let aimPt = null; // 조준 원이 가리키는 { xz, id } (마우스 위치)
 let aimRing = null, handBall = null, vigEl = null, zoomNow = 1, vigO = 0;
+// 〰️ 날아가는 눈덩이 뒤 흔적(잔상) — 모두의 화면, 메시지 없음(이미 받은 눈덩이 길에서 계산) · 점 풀 하나 = 그리기 1번
+const TRAIL_N = 10; // 눈덩이 하나 뒤 점 개수
+const TRAIL = { len: 0.16, lenFull: 0.32, alpha: 0.55 }; // 흔적 길이(초, 안 모음 → 꽉 참) · 맨 앞 진하기
+const trails = []; // { from, to, arc, t0, dur, p } — 땅에 닿은 뒤에도 꼬리가 다 들어갈 때까지 남음
+let trailPts = null;
 const pElapsed = (now) => Math.max(0, now - Math.max(charge.t0, (lastThrow + COOLDOWN_MS) / 1000)); // 쿨타임 중에 누르면 끝난 뒤부터 모임
 const pOf = (now) => { const e = pElapsed(now); return e < TAP_S ? 0 : Math.min(1, (e - TAP_S) / (CHARGE_S - TAP_S)); };
 
@@ -132,6 +143,20 @@ function playSnowSfx(kind, p = 0) {
       g.gain.setValueAtTime(((kind === 'thud' ? 0.22 : 0.12) + 0.1 * p) * v, t);
       g.gain.exponentialRampToValueAtTime(0.001, t + len);
       o.connect(g); o.start(t); o.stop(t + len + 0.02);
+    } else if (kind === 'shield') {
+      // 🛡️ 보호막에 막힘: 맑게 울리는 '지잉' (조금 어긋난 두 음이 떨림) + 아래 폭신한 '퍽'은 따로
+      for (const [f, a] of [[880 - 220 * p, 0.07], [1326 - 330 * p, 0.05], [1760 - 440 * p, 0.025]]) {
+        const o = sfxCtx.createOscillator(), gg = sfxCtx.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(f * 1.25, t);
+        o.frequency.exponentialRampToValueAtTime(f, t + 0.08);
+        gg.gain.setValueAtTime(0.001, t);
+        gg.gain.linearRampToValueAtTime(a * (1 + 0.6 * p) * v, t + 0.01);
+        gg.gain.exponentialRampToValueAtTime(0.001, t + 0.45 + 0.3 * p);
+        o.connect(gg).connect(g); o.start(t); o.stop(t + 0.8 + 0.3 * p);
+      }
+      g.gain.value = 1;
+      setTimeout(() => playSnowSfx('land', p * 0.6), 0);
     } else if (kind === 'ding') {
       // 꽉 참 '딩' (맑은 종 두 겹)
       for (const [f, a] of [[1320, 0.11], [1980, 0.05]]) {
@@ -194,8 +219,9 @@ function ensureScene() {
   grp = new THREE.Group();
   grp.name = 'xmas-snowballs';
   grp.userData.noCast = true;
-  ballGeo = new THREE.SphereGeometry(0.115, 8, 6);
+  ballGeo = new THREE.SphereGeometry(BALL_R, 10, 8);
   ballMat = new THREE.MeshLambertMaterial({ color: 0xf7fbff, emissive: 0xcbe0f5, emissiveIntensity: 0.12 });
+  goldMat = new THREE.MeshLambertMaterial({ color: 0xffe7a3, emissive: 0xffb63d, emissiveIntensity: 0.45 }); // 꽉 찬 눈덩이 (B안)
 
   // 눈가루 파티클 풀 (단일 Points, 드로우콜 1회)
   puffPos = new Float32Array(MAX_PUFFS * 3);
@@ -226,6 +252,23 @@ function ensureScene() {
   handBall.visible = false;
   handBall.userData.noCast = true;
   grp.add(aimRing, handBall);
+  // 흔적 점: 점마다 크기·진하기가 달라서 작은 셰이더 (PointsMaterial은 한 크기·한 진하기뿐)
+  const NT = MAX_BALLS * TRAIL_N, tg = new THREE.BufferGeometry();
+  tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NT * 3), 3));
+  tg.setAttribute('aSize', new THREE.BufferAttribute(new Float32Array(NT), 1));
+  tg.setAttribute('aAlpha', new THREE.BufferAttribute(new Float32Array(NT), 1));
+  tg.setDrawRange(0, 0);
+  trailPts = new THREE.Points(tg, new THREE.ShaderMaterial({
+    uniforms: { map: { value: dotTex() }, uScale: { value: 500 }, color: { value: new THREE.Color(0xeef6ff) } },
+    vertexShader: 'attribute float aSize; attribute float aAlpha; uniform float uScale; varying float vA; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uScale / max(0.1, -mv.z); gl_Position = projectionMatrix * mv; vA = aAlpha; }',
+    fragmentShader: 'uniform sampler2D map; uniform vec3 color; varying float vA; void main(){ float a = texture2D(map, gl_PointCoord).a * vA; if (a < 0.01) discard; gl_FragColor = vec4(color, a); }',
+    transparent: true, depthWrite: false,
+  }));
+  trailPts.frustumCulled = false;
+  trailPts.visible = false;
+  trailPts.userData.noCast = true;
+  trailPts.userData.noFocus = true;
+  grp.add(trailPts);
   plazaApi.view.root.add(grp);
   vigEl = document.createElement('div');
   vigEl.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:3;opacity:0;display:none;background:radial-gradient(ellipse at center, rgba(0,0,0,0) 38%, rgba(8,18,40,0.95) 100%);';
@@ -256,12 +299,12 @@ function spawnSnowball(fromXZ, toXZ, senderId, targetY = null, p = 0) {
     const old = balls.shift();
     grp.remove(old.mesh);
   }
-  const fy = (PLAZA.heightAt?.(fromXZ[0], fromXZ[1]) || 0) + 1.05;
+  const fy = (PLAZA.heightAt?.(fromXZ[0], fromXZ[1]) || 0) + 1.05 + (HEAD_TOP + BALL_R * sizeOf(p) - 1.05) * liftOf(p); // 머리 위로 든 큰 눈덩이는 거기서 출발
   const ty = targetY != null ? targetY : (PLAZA.heightAt?.(toXZ[0], toXZ[1]) || 0) + 0.15;
   const dist = Math.hypot(toXZ[0] - fromXZ[0], toXZ[1] - fromXZ[1]);
   const dur = Math.max(0.26, Math.min(1.25, dist / 13.5)) * (1 + (FULL.slow - 1) * p); // 큰 눈덩이는 느리게 (피할 틈)
-  const arc = (0.55 + dist * 0.12) * (1 + 0.25 * p);
-  const mesh = new THREE.Mesh(ballGeo, ballMat);
+  const arc = arcOf(dist, p);
+  const mesh = new THREE.Mesh(ballGeo, p >= 1 ? goldMat : ballMat); // 꽉 찬 것은 날아가는 동안도 금빛
   mesh.scale.setScalar(sizeOf(p));
   mesh.castShadow = false;
   mesh.receiveShadow = false;
@@ -274,16 +317,21 @@ function spawnSnowball(fromXZ, toXZ, senderId, targetY = null, p = 0) {
   if (f && dist > 0.2) {
     f.yaw = Math.atan2(-(toXZ[0] - fromXZ[0]), -(toXZ[1] - fromXZ[1]));
   }
+  const from = new THREE.Vector3(fromXZ[0], fy, fromXZ[1]), to = new THREE.Vector3(toXZ[0], ty, toXZ[1]);
+  if (trails.length >= MAX_BALLS) trails.shift();
   balls.push({
     mesh,
-    from: new THREE.Vector3(fromXZ[0], fy, fromXZ[1]),
-    to: new THREE.Vector3(toXZ[0], ty, toXZ[1]),
+    from,
+    to,
+    cut: shieldCut(from, to, arc), // 🛡️ 보호막에 막히는 곳 { k, i, x, y, z } 또는 null — 던진 곳·목표·세기로 정해져 모든 화면이 같음
     arc,
     t0: performance.now() / 1000,
     dur,
     sender: senderId,
     p,
   });
+  const b = balls[balls.length - 1];
+  trails.push({ from: b.from, to: b.to, arc, t0: b.t0, dur, p, end: b.cut ? b.cut.k : 1 }); // 🛡️ 보호막에 막히면 흔적도 거기까지
 }
 
 function throwAt(targetXZ, targetId = null, p = 0) {
@@ -293,6 +341,7 @@ function throwAt(targetXZ, targetId = null, p = 0) {
   const MAX = rangeOf(p);
   const myPos = plazaApi.pos?.();
   if (!myPos) return;
+  if (shieldAt(myPos[0], myPos[1])) { shieldToast(); return; } // 🛡️ 보호막 안에서는 못 던짐
   lastThrow = nowMs;
 
   let tx = targetXZ[0], tz = targetXZ[1];
@@ -313,6 +362,15 @@ function throwAt(targetXZ, targetId = null, p = 0) {
   playSnowSfx('throw', p);
   throwKick(p);
   plazaApi.send?.({ k: 'snow', from, to, t: Date.now(), ...(p ? { p } : {}) });
+  return true;
+}
+
+let shieldToastT = 0;
+function shieldToast() {
+  const now = performance.now();
+  if (now - shieldToastT < 2500) return;
+  shieldToastT = now;
+  hud.toast('🛡️ 경기 중인 탁구대 보호막 안에서는 눈을 던질 수 없어요', 2200);
 }
 
 function setMode(on) {
@@ -359,7 +417,7 @@ function mountButton() {
   watchIcons(btn);
 }
 
-// 눈싸움 모드: 왼쪽 버튼(손가락) 누르기 = 모으기 시작 · 떼기 = 던지기 (view.setGrab — 그동안 걷기·화면 돌리기 안 함)
+// 눈싸움 모드: 왼쪽 버튼(손가락) 누르기 = 모으기 시작 · 떼기 = 던지기 (view.setGrab — 그동안 클릭 걷기 안 함, PC는 오른쪽 버튼 끌기로 화면 돌리기)
 const pBox = new THREE.Box3();
 const hitP = new THREE.Vector3();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -390,11 +448,16 @@ function pickTarget(cx, cy) {
   if (ray.intersectPlane(groundPlane, hitP)) return { xz: [hitP.x, hitP.z], id: null };
   return null;
 }
-function cancelCharge() {
+// thrown = 던져서 끝남 (친구 화면은 'snow' 메시지로 알아서 끝냄 → 상태를 다시 안 보냄)
+function cancelCharge(thrown = false) {
   if (!charge) return;
+  const sent = charge.sent;
   charge = null;
+  letGo(myIdOf());
   humStop();
+  if (sent && !thrown) plazaApi.sendInfo?.(); // 👀 친구 화면의 '모으는 중'을 끝냄 (취소할 때만 1번)
 }
+const myIdOf = () => plazaApi.myId?.();
 function addGrab() {
   if (pickerAdded || !plazaApi.view?.setGrab) return;
   pickerAdded = true;
@@ -402,7 +465,9 @@ function addGrab() {
     down(e) {
       if (!mode) return false;
       ensureScene();
-      charge = { t0: performance.now() / 1000, cx: e.clientX, cy: e.clientY, full: false };
+      const me = plazaApi.pos?.();
+      if (me && shieldAt(me[0], me[1])) { shieldToast(); return true; } // 🛡️ 누른 것만 받고 안 모음
+      charge = { t0: performance.now() / 1000, cx: e.clientX, cy: e.clientY, full: false, sent: false, id: (chargeNo = (chargeNo % 99) + 1) };
       aimPt = pickTarget(e.clientX, e.clientY);
       playSnowSfx('none'); // 소리 준비 (첫 누름에 AudioContext 깨우기)
       humStart();
@@ -412,8 +477,9 @@ function addGrab() {
       if (!charge) return;
       const p = pOf(performance.now() / 1000);
       const tg = pickTarget(e.clientX, e.clientY) || aimPt;
-      cancelCharge();
-      if (tg) throwAt(tg.xz, tg.id, p);
+      const sent = charge.sent;
+      cancelCharge(true);
+      if (!(tg && throwAt(tg.xz, tg.id, p)) && sent) plazaApi.sendInfo?.(); // 못 던졌으면 '모으는 중'을 끝냄
     },
     cancel: cancelCharge,
   });
@@ -435,12 +501,14 @@ function cleanPt(v) {
 
 function onMsg(m, who) {
   if (!who?.id) return;
+  friendThrew(who.id); // 👀 들고 있던 눈덩이는 손을 떠남
   const now = performance.now();
   if (now - (remoteCd.get(who.id) || 0) < 900) return; // 과도한 연속 전송 방지
   const from = cleanPt(m.from), to = cleanPt(m.to);
   if (!from || !to) return;
   const p = Math.max(0, Math.min(1, Number(m.p) || 0)); // 모은 정도 (믿지 않고 0~1로)
   if (Math.hypot(to[0] - from[0], to[1] - from[1]) > rangeOf(p) + 2) return;
+  if (shieldAt(from[0], from[1])) return; // 🛡️ 보호막 안에서 던진 것은 없던 일 (옛 버전 화면)
   remoteCd.set(who.id, now);
   // 목표 근처에 사람이 있으면 가슴 높이로, 아니면 바닥으로
   let ty = null;
@@ -582,6 +650,102 @@ function hurtFlash(p) {
   hurtEl.animate([{ opacity: 0.55 + 0.45 * p }, { opacity: 0 }], { duration: 380 + 400 * p, easing: 'ease-out' });
 }
 
+// 🙌 모으는 동안 손의 눈덩이 (나·친구 같은 모습): 작을 땐 오른손 앞 → 커지면 두 손으로 머리 위 (몸 기준 자리, 손은 눈덩이 아래 양옆을 받침)
+// 손 붙이기는 photoPhone.js와 같은 길(gripPaddleIn·holdIn) — 그동안 탁구채는 숨김. 폰·음식을 들고 있으면 그 손은 건드리지 않음
+// 꽉 차면 금빛 + 떨림 (12/14 B안) — 재질 2개(하양·금빛)를 바꿔 끼우기만
+const holds = new Map(); // 사람 id → { f, holder, two, ball }
+let goldMat = null;
+const _L = new THREE.Vector3();
+function holdFrame(id, f, p, now, ball) {
+  const c = f.c, sc = sizeOf(p), r = BALL_R * sc, k = liftOf(p), sh = p >= 1 ? Math.sin(now * 40) * 0.012 * sc : 0;
+  // 몸 기준(앞 = −z, 오른쪽 = +x): 오른손 앞 (0.32, 1.0+, −0.18) → 머리 위 (0, 머리 꼭대기 + 반지름, −0.05)
+  _L.set(0.32 * (1 - k) + sh, (1.0 + 0.11 * (sc - 1)) * (1 - k) + (HEAD_TOP + r) * k, -0.18 * (1 - k) - 0.05 * k);
+  let o = holds.get(id);
+  if (o && o.f !== f) { letGo(id); o = null; } // 다시 만들어진 캐릭터 (옷 바꿈 등)
+  if (!o) {
+    if (!ball) { ball = new THREE.Mesh(ballGeo, ballMat); ball.userData.noCast = true; grp.add(ball); }
+    o = { f, holder: null, two: false, ball, own: ball !== handBall };
+    holds.set(id, o);
+  }
+  ball = o.ball;
+  ball.visible = c.group.visible;
+  ball.scale.setScalar(sc);
+  ball.material = p >= 1 ? goldMat : ballMat;
+  grp.worldToLocal(c.body.localToWorld(ball.position.copy(_L)));
+  const h = c.hands;
+  if (!h) return;
+  if (!o.holder) {
+    if (h.paddleHeld) return; // 📱 폰을 들고 있음
+    o.holder = new THREE.Group();
+    c.body.add(o.holder);
+    h.gripPaddleIn(o.holder, 0, 0, 0);
+  }
+  o.holder.position.copy(_L);
+  h.paddle.position.set(r * (0.3 + 0.65 * k), -r * 0.5, r * 0.45 * (1 - k)); // 작을 땐 뒤쪽 아래를 쥠 → 커지면 오른쪽 아래를 받침 (표면 바로 바깥)
+  const two = k > 0.05 && (!h.holding || h.holding === o.holder);
+  if (two && !o.two) { h.holdIn(o.holder, 0, 0, 0); o.two = true; }
+  if (!two && o.two) { h.release(); o.two = false; }
+  if (o.two) h.off.position.set(-r * (0.3 + 0.65 * k), -r * 0.5, r * 0.2 * (1 - k)); // 눈덩이 표면 바로 바깥 (안에 묻히지 않게)
+  if (c.handle) c.handle.visible = false;
+  if (c.blade) c.blade.visible = false;
+  if (c.paddleModel) c.paddleModel.visible = false;
+}
+function letGo(id) {
+  const o = holds.get(id);
+  if (!o) return;
+  holds.delete(id);
+  if (o.own) grp?.remove(o.ball); else o.ball.visible = false;
+  if (!o.holder) return;
+  const c = o.f.c, h = c.hands;
+  if (h?.paddleHeld === o.holder) h.releasePaddle();
+  if (h?.holding === o.holder) h.release();
+  o.holder.removeFromParent();
+  const model = c.paddleModel; // 탁구채 다시 보이기 (photoPhone.js showPaddle과 같음)
+  if (model) model.visible = true;
+  if (c.handle) c.handle.visible = !model;
+  if (c.blade) c.blade.visible = !model;
+}
+
+// 👀 친구가 모으는 것 (12/14 A+B, snowball.md 2-2-1): 친구가 0.12초 넘게 누르면 광장 상태 칸 'sc'에 [모으기 번호·그때까지 모은 시간]이 1번 옴.
+// 모으는 정도는 시간만으로 정해지므로 받은 화면이 각자 시계로 키움 (계속 보내지 않음). 끝 = 'snow' 메시지(던짐) 또는 sc가 비워짐(취소)
+const SC_KEY = 'sc'; // ⚠️ 바꾸지 않기 (다른 버전 화면과 메시지 모양이 같아야 함)
+let chargeNo = 0;
+const friends = new Map(); // 친구 id → { no, t0: 모으기 시작(초, 내 시계), done: 던져서 끝남 }
+const pFromElapsed = (e) => (e < TAP_S ? 0 : Math.min(1, (e - TAP_S) / (CHARGE_S - TAP_S)));
+function myChargeState() {
+  if (!charge?.sent) return null;
+  const cs = Math.min(999, Math.round(pElapsed(performance.now() / 1000) * 100));
+  return charge.id * 1000 + cs; // 한 숫자: 번호(1~99) × 1000 + 모은 시간(1/100초)
+}
+function cleanCharge(v) {
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 1000 && n < 100000 ? n : null;
+}
+function friendsFrame(now) {
+  const view = plazaApi.view, people = plazaApi.people?.();
+  if (!view || !people) return;
+  const me = myIdOf();
+  for (const [id, f] of view.figs) {
+    if (id === me) continue;
+    const v = people.get(id)?.[SC_KEY];
+    let fr = friends.get(id);
+    if (!v) { if (fr) { friends.delete(id); letGo(id); } continue; }
+    const no = Math.floor(v / 1000);
+    if (!fr || fr.no !== no) { fr = { no, t0: now - (v % 1000) / 100, done: false }; friends.set(id, fr); } // 새 모으기 (같은 번호를 또 받으면 처음 시각 그대로)
+    if (fr.done) continue;
+    if (!grp) ensureScene(); // 나는 눈싸움을 안 했어도 친구 눈덩이는 보이게
+    if (!grp) continue;
+    holdFrame(id, f, pFromElapsed(now - fr.t0), now, null);
+  }
+  for (const id of [...friends.keys()]) if (!view.figs.has(id)) { friends.delete(id); letGo(id); } // 나감
+  for (const id of [...holds.keys()]) if (id !== me && !friends.has(id)) letGo(id);
+}
+function friendThrew(id) {
+  const fr = friends.get(id);
+  if (fr) fr.done = true; // 같은 번호의 상태가 또 와도 안 그림
+  letGo(id);
+}
+
 // 모으는 동안: 손의 눈덩이·조준 원·줌·가장자리·소리 (매 프레임, view.update 뒤)
 const ease = (x) => 1 - (1 - x) * (1 - x);
 function chargeFrame() {
@@ -592,6 +756,8 @@ function chargeFrame() {
   // 눈싸움을 안 하고 있으면 아무것도 안 함 (줌·가장자리가 다 돌아온 뒤)
   if (!mode && !charge && zoomNow === 1 && vigO === 0) { if (aimRing.visible || handBall.visible) { aimRing.visible = false; handBall.visible = false; } return; }
   const p = charge ? pOf(now) : 0;
+  if (charge && !charge.sent && pElapsed(now) >= TAP_S) { charge.sent = true; plazaApi.sendInfo?.(); } // 👀 친구에게 '모으는 중' 1번 (톡 치기는 안 보냄)
+  if (charge) aimPt = pickTarget(charge.cx, charge.cy) || aimPt; // 화면을 돌리거나 걸어도 커서 아래가 조준점 (모으는 동안만, 가벼운 상자·평면 검사)
   if (charge) {
     humSet(p, now);
     if (p >= 1 && !charge.full) { charge.full = true; playSnowSfx('ding'); }
@@ -614,14 +780,9 @@ function chargeFrame() {
       me.yaw = Math.atan2(-dx, -dz);
       me.c.group.rotation.y = me.yaw;
     }
-    if (charge && me) {
-      const y = me.yaw, gp = me.c.group.position, sc = sizeOf(p), sh = p >= 1 ? Math.sin(now * 40) * 0.01 : 0;
-      handBall.visible = me.c.group.visible;
-      handBall.scale.setScalar(sc);
-      // 오른손 앞쪽 (캐릭터 앞 = -z): 오른쪽 0.32 · 앞 0.18 · 높이 1.0 + 큰 눈덩이는 조금 위로
-      handBall.position.set(gp.x + Math.cos(y) * 0.32 - Math.sin(y) * 0.18 + sh, gp.y + 1.0 + 0.11 * (sc - 1), gp.z - Math.sin(y) * 0.32 - Math.cos(y) * 0.18);
-    } else handBall.visible = false;
-  } else { aimRing.visible = false; handBall.visible = false; }
+    if (charge && me) holdFrame(plazaApi.myId(), me, p, now, handBall);
+    else { handBall.visible = false; letGo(plazaApi.myId()); }
+  } else { aimRing.visible = false; handBall.visible = false; letGo(plazaApi.myId()); }
   // 줌인 + 가장자리 어둡게: 누를 때 빨리 당겨지고, 떼면 확 풀림 (사진 찍기 줌과 겹치지 않게)
   const want = charge ? 1 + ZOOM_MAX * ease(p) + (p >= 1 ? Math.sin(now * 3) * 0.006 : 0) : 1;
   const prev = zoomNow;
@@ -636,16 +797,30 @@ function chargeFrame() {
   }
 }
 
+let lastFrameS = 0;
 function frame() {
   if (!btnEl) mountButton();
   if (!pickerAdded) addGrab();
   chargeFrame();
+  friendsFrame(performance.now() / 1000);
 
   const now = performance.now() / 1000;
+  shieldFrame(Math.min(0.1, Math.max(0, now - (lastFrameS || now))));
+  lastFrameS = now;
   // 1) 날아가는 눈덩이 갱신
   for (let i = balls.length - 1; i >= 0; i--) {
     const b = balls[i];
     const k = (now - b.t0) / b.dur;
+    if (b.cut && k >= b.cut.k) { // 🛡️ 보호막에 막힘: 그 자리에서 부서짐 + 막 빛남
+      grp?.remove(b.mesh);
+      balls.splice(i, 1);
+      const c = b.cut;
+      shieldHit(c.i, c.x, c.y, c.z, b.p);
+      spawnPuff(c.x, c.y, c.z, 10 + Math.round(22 * b.p));
+      playSnowSfx('shield', b.p);
+      if (b.sender === plazaApi.myId()) { achNote('miss', now, b.p); combo.n = 0; }
+      continue;
+    }
     if (k >= 1) {
       grp?.remove(b.mesh);
       balls.splice(i, 1);
@@ -656,6 +831,7 @@ function frame() {
         for (const [id, f] of figs) {
           if (id === b.sender || !f.c.group.visible) continue;
           const gp = f.c.group.position;
+          if (shieldAt(gp.x, gp.z)) continue; // 🛡️ 보호막 안 사람은 안 맞음
           const d = Math.hypot(gp.x - b.to.x, gp.z - b.to.z);
           if (d < hitOf(b.p)) {
             hitCount++;
@@ -690,6 +866,7 @@ function frame() {
     b.mesh.position.y += 4 * b.arc * k * (1 - k);
   }
 
+  trailFrame(now);
   achFlush(performance.now());
   // 2) 눈가루 파티클 갱신
   if (puffPts) {
@@ -730,8 +907,42 @@ function frame() {
   }
 }
 
+// 흔적: 눈덩이가 지나온 길(같은 포물선 식)을 거슬러 점 TRAIL_N개, 뒤로 갈수록 작고 옅게. 땅에 닿으면 꼬리가 착지점으로 빨려 들어가며 사라짐
+function trailFrame(now) {
+  if (!trailPts) return;
+  if (!trails.length) { if (trailPts.visible) trailPts.visible = false; return; }
+  const g = trailPts.geometry, pos = g.attributes.position.array, sz = g.attributes.aSize.array, al = g.attributes.aAlpha.array;
+  let n = 0;
+  for (let i = trails.length - 1; i >= 0; i--) {
+    const t = trails[i], len = (TRAIL.len + (TRAIL.lenFull - TRAIL.len) * t.p) / t.dur, k0 = (now - t.t0) / t.dur;
+    const end = t.end ?? 1;
+    if (k0 - len > end) { trails.splice(i, 1); continue; }
+    const d0 = 0.23 * sizeOf(t.p); // 눈덩이 지름(ballGeo 반지름 0.115)
+    for (let j = 1; j <= TRAIL_N; j++) {
+      const f = j / TRAIL_N, k = k0 - len * f;
+      if (k < 0.03 || k > end) continue;
+      pos[n * 3] = t.from.x + (t.to.x - t.from.x) * k;
+      pos[n * 3 + 1] = t.from.y + (t.to.y - t.from.y) * k + 4 * t.arc * k * (1 - k);
+      pos[n * 3 + 2] = t.from.z + (t.to.z - t.from.z) * k;
+      sz[n] = d0 * (1 - 0.65 * f);
+      al[n] = TRAIL.alpha * (1 - f) * (1 - f * 0.3);
+      n++;
+    }
+  }
+  g.setDrawRange(0, n);
+  trailPts.visible = n > 0;
+  if (!n) return;
+  g.attributes.position.needsUpdate = true; g.attributes.aSize.needsUpdate = true; g.attributes.aAlpha.needsUpdate = true;
+  const cam = world.camera, h = world.renderer.getDrawingBufferSize(_dbs).y;
+  trailPts.material.uniforms.uScale.value = (h / 2) / Math.tan((cam.fov * Math.PI) / 360); // 점 크기 = 월드 지름(m)
+}
+const _dbs = new THREE.Vector2();
+
 function hidden() {
   if (mode) setMode(false);
+  for (const id of [...holds.keys()]) letGo(id);
+  friends.clear();
+  trails.length = 0;
   for (const [id, r] of react) { const f = plazaApi.view?.figs?.get(id); if (f) { f.c.group.rotation.set(0, f.yaw, 0); f.c.group.scale.copy(r.s0); } if (r.glow) r.glow.visible = false; }
   react.clear();
   if (vigEl) { vigO = 0; vigEl.style.opacity = '0'; vigEl.style.display = 'none'; }
@@ -746,8 +957,12 @@ if (SEASON_XMAS) {
 
   registerAddon({
     id: 'xmas_snowball',
+    order: 53, // 낚싯대 들고 다니기(fishing, 0)가 탁구채를 다시 보여도 그 뒤에 숨김
     msgKind: 'snow',
     onMsg,
+    key: SC_KEY, // 👀 '모으는 중' (번호 × 1000 + 모은 시간) — 시작·취소 때만 보냄
+    state: myChargeState,
+    clean: cleanCharge,
     walkMul: () => (charge ? 1 - (1 - FULL.walk) * pOf(performance.now() / 1000) : null), // 🐢 모을수록 느리게 걷기 (광장이 0.2 단위로 끊어 보냄)
     frame,
     hidden,
@@ -763,5 +978,7 @@ export const xmasSnowDebug = SEASON_XMAS ? {
   get activeBalls() { return balls.length; },
   get flinching() { return [...react.keys()]; },
   get combo() { return combo.n; },
+  friends, holds,
   achQ, achNote, achFlush,
+  shield: shieldDebug,
 } : null;
