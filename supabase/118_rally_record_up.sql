@@ -2,7 +2,7 @@
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 114 다음에(114를 다시 실행하면 이것도 다시).
 --
 --  · 랠리 한 번 인정 최대치 1000 → 9999 (1028회 랠리가 1000으로 잘리던 것)
---  · 한 번 저장할 때 최고 기록이 오르는 폭 +100 → +300 (86 S-15 완화: 700 → 1000처럼 한 판에 크게 늘어도 반영)
+--  · 한 번 저장할 때 최고 기록이 오르는 폭 +100 → +500 (사용자가 실행하며 정함, 86 S-15 완화: 700 → 1000처럼 한 판에 크게 늘어도 반영)
 --  · '시작 뒤 지난 시간 1.2초에 1번'(32) 시간 검사와 하루 코인 상한(107)은 그대로 → 코인은 더 나가지 않음
 --  · 114의 pingpong_ai_rally를 그대로 옮기고 표시한 두 줄(-- 118)만 바꿈
 
@@ -49,7 +49,7 @@ begin
   raw := got + sb + brk + fb;
   give := least(raw, greatest(cap - used, 0));
   update pingpong_players set coins = coins + give, ai_rem = total % 2, ai_at = now(),
-    best_rally = least(greatest(coalesce(pl.best_rally, 0), hits), coalesce(pl.best_rally, 0) + 300), ai_day = today, ai_day_coins = used + give   -- 118: 1회 호출당 best_rally 증가 +300까지 (86: +100)
+    best_rally = least(greatest(coalesce(pl.best_rally, 0), hits), coalesce(pl.best_rally, 0) + 500), ai_day = today, ai_day_coins = used + give   -- 118: 1회 호출당 best_rally 증가 +500까지 (86: +100 · 사용자가 실행하며 300 → 500으로 정함)
     where id = pl.id returning * into pl;
   return json_build_object('status', 'ok', 'coins', give, 'bonus', case when give < raw then 0 else brk end, 'bonus_pct', brk_pct,
     'set', case when sb > 0 and give = raw then st.label else null end, 'set_coins', case when give = raw then sb else 0 end,

@@ -1182,7 +1182,7 @@ export function localServer(fn, a) {
       const allowed = p.aiAt ? Math.floor((now - p.aiAt) / 1200) + 1 : 0; // 32: 1.2초에 1번
       const hits = Math.min(Math.max(a.p_hits | 0, 0), allowed, 9999); // 118: 랠리 한 번 최대 9999
       const total = (p.aiRem || 0) + hits;
-      p.best = Math.min(Math.max(p.best || 0, hits), (p.best || 0) + 300); // 118: 1회 호출당 +300까지 (서버와 같게, 86: +100)
+      p.best = Math.min(Math.max(p.best || 0, hits), (p.best || 0) + 500); // 118: 1회 호출당 +500까지 (서버와 같게, 86: +100)
       const got = Math.floor(total / AI_HITS_PER_COIN);
       p.aiRem = total % AI_HITS_PER_COIN;
       p.aiAt = now;
