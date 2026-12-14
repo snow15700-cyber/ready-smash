@@ -1,5 +1,5 @@
 // 화면 쪽 게임: 이벤트를 받아 공·캐릭터·소리·링을 그리고, 내 입력을 판정해 보낸다
-import { simulate, findIdealHit, tossSegs, ballPos, segAt, posAt, velAt, judge, sideSign, HIT_Z, TY, HALF_L, WIN, WIN_LATE, winFor, rallyTier, HOLD, G } from './physics.js';
+import { simulate, findIdealHit, tossSegs, ballPos, segAt, posAt, velAt, judge, sideSign, HIT_Z, TY, HALF_L, WIN, WIN_LATE, winFor, rallyTier, TIER_RALLY, HOLD, G } from './physics.js';
 import { Vector3 } from 'three';
 import { PADDLE_OFFSET, CHAR_Z } from './scene.js';
 import { HAND_R } from './hands.js';
@@ -42,7 +42,8 @@ const SWING = {
   back: -1.0, pull: -1.75, hit: 0.1, follow: 0.95, ready: -0.35, post: 0.42 };
 const swingTmp = new Vector3();
 // 랠리 단계(physics.js TIER_RALLY)가 오를 때 알림
-const TIER_TOAST = ['', '🔥 랠리 20! 판정이 빡빡해져요', '🔥🔥 랠리 40! 이제 블록도 찬스볼', '🔥🔥🔥 랠리 60! 최고 난이도'];
+// 랠리 단계 알림 — 숫자는 physics.js TIER_RALLY(10·20·30)에서 (예전 20·40·60 문구가 남아 있던 것 12/13 고침)
+const TIER_TOAST = ['', `🔥 랠리 ${TIER_RALLY[0]}! 판정이 빡빡해져요`, `🔥🔥 랠리 ${TIER_RALLY[1]}! 이제 블록도 찬스볼`, `🔥🔥🔥 랠리 ${TIER_RALLY[2]}! 최고 난이도`];
 
 export class Game {
   // authority: 이 PC가 경기를 계산하는지 (혼자 모드, 방장). 아니면 방장 이벤트를 받아 그리고 내 타격은 예측해서 먼저 보여준다

@@ -862,6 +862,7 @@ registerAddon({
   spots: { bfboat: () => plazaApi.walkNear(DOCK_AT, board) },
   rmBoat, rmPlace, aboard: () => me.s != null && !me.o, leave: () => leaveBoat('⬇️ 배에서 내렸어요'),
   noEmote: (q) => ((q ? q.bf : me.s != null) ? '배 위에서는 감정표현을 할 수 없어요' : null),
+  noWalk: () => !!cover || blockEl.style.display === 'block', // ⌨️ 출항 ~ 귀항(덮개가 닫힐 때까지) WASD도 막음 (클릭 막기 #bf-block과 같은 동안)
   frame,
   hidden: () => { if (me.s != null && !me.o) leaveBoat(); drawPanel([]); if (rejoinPop) rejoinPop.style.display = 'none'; },
 });
