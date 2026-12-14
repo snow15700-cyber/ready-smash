@@ -1,6 +1,6 @@
 // 💥 스매시 연출 (smash.md 3단계 아이템). 보기만 다름 — 판정·궤적은 그대로, 멈춤 시간만 연출마다 조금 다름(match.js SMASH_PAUSE).
-// basic 기본(모두 가짐, 하양·금빛) · 고급 fire 🔥 불꽃 · bolt ⚡ 번개 · comic 💢 만화 · 전설 winter ❄️ 영원한 겨울(컷신 smashCut.js) (items.js smash_* 의 fx).
-// 친 사람이 장착한 것이 모두에게 보임. 테스트 주소 `&smashfx=basic|fire|bolt|comic|winter`(미리보기·개발에서만)이면 모든 스매시를 그것으로(두 창 모두 같은 주소로).
+// basic 기본(모두 가짐, 하양·금빛) · 고급 fire 🔥 불꽃 · bolt ⚡ 번개 · comic 💢 만화 · 전설 winter ❄️ 영원한 겨울 · samurai ⚔️ 무사 일섬(컷신 smashCut.js, legend: true = ❗ 예고 smashAlert.js) (items.js smash_* 의 fx).
+// 친 사람이 장착한 것이 모두에게 보임. 테스트 주소 `&smashfx=basic|fire|bolt|comic|winter|samurai`(미리보기·개발에서만)이면 모든 스매시를 그것으로(두 창 모두 같은 주소로).
 // 한 연출 = 멈춤(공 빛 + 모으기 장식) · 출발(터짐) · 날아가기(꼬리, 기본은 없음) · 튈 때(탁구대 위 충격) · 소리(audio.js look 인자)
 import * as THREE from 'three';
 import { canvasTex } from './util.js';
@@ -24,9 +24,14 @@ export const SMASH_LOOKS = {
   },
   // 🌟 전설 (smash-legend.md): 한 포인트 첫 전설 스매시는 컷신(smashCut.js), 그 뒤엔 아래 '짧은 버전'만
   winter: {
-    name: '❄️ 영원한 겨울',
+    name: '❄️ 영원한 겨울', legend: true,
     glow: [[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(225,246,255,0.95)'], [0.6, 'rgba(110,200,255,0.45)'], [1, 'rgba(80,170,255,0)']],
     trail: { head: '#ffffff', tail: '#5cc8ff', w: 0.085, len: 0.26, alpha: 1, add: true, zig: 0 },
+  },
+  samurai: {
+    name: '⚔️ 무사 일섬', legend: true,
+    glow: [[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(255,232,228,0.95)'], [0.6, 'rgba(255,80,70,0.4)'], [1, 'rgba(220,30,40,0)']],
+    trail: { head: '#ffffff', tail: '#ff2a3a', w: 0.04, len: 0.32, alpha: 1, add: true, zig: 0 }, // 가늘고 날카로운 칼빛
   },
   comic: {
     name: '💢 만화',
@@ -83,6 +88,24 @@ function frostTex() {
       g.lineWidth = 3; g.beginPath(); g.moveTo(x, y);
       for (let k = 0; k < 5; k++) { const a = a0 + rnd(-0.4, 0.4); x += Math.cos(a) * rnd(12, 22); y += Math.sin(a) * rnd(12, 22); g.lineTo(x, y); }
       g.stroke();
+    }
+  });
+}
+// ⚔️ 무사 일섬: 베기 한 줄(초승달 칼빛) · 탁구대에 남는 X자 벤 자국
+function slashTex() {
+  return canvasTex(256, 128, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, w, 0);
+    gr.addColorStop(0, 'rgba(255,60,60,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,60,60,0)');
+    g.fillStyle = gr; g.shadowColor = '#ff3b3b'; g.shadowBlur = 14;
+    g.beginPath(); g.moveTo(8, h * 0.62); g.quadraticCurveTo(w / 2, h * 0.08, w - 8, h * 0.62); g.quadraticCurveTo(w / 2, h * 0.34, 8, h * 0.62); g.fill();
+  });
+}
+function xcutTex() {
+  return canvasTex(256, 256, (g, w) => {
+    g.lineCap = 'round';
+    for (const [x1, y1, x2, y2] of [[40, 50, 216, 206], [210, 44, 50, 212]]) {
+      g.strokeStyle = 'rgba(255,70,70,0.55)'; g.lineWidth = 16; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 5; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
     }
   });
 }
@@ -221,7 +244,7 @@ export function createSmashLook(scene, camera, fx) {
   // ── 글자·터짐·그을음 (잠깐 보였다 사라지는 그림 몇 개) ──
   const pops = [];
   const texs = {};
-  const tex = (k) => texs[k] || (texs[k] = k === 'boom' ? boomTex() : k === 'scorch' ? scorchTex() : k === 'frost' ? frostTex() : k === 'kwang' ? wordTex('쾅!', '#ffffff', '#e8243c') : wordTex('퍽', '#ffe14d', '#1b1b1b'));
+  const tex = (k) => texs[k] || (texs[k] = k === 'boom' ? boomTex() : k === 'scorch' ? scorchTex() : k === 'frost' ? frostTex() : k === 'slash' ? slashTex() : k === 'xcut' ? xcutTex() : k === 'kwang' ? wordTex('쾅!', '#ffffff', '#e8243c') : wordTex('퍽', '#ffe14d', '#1b1b1b'));
   function pop(kind, p, o) {
     let m;
     if (o.flat) {
@@ -318,6 +341,10 @@ export function createSmashLook(scene, camera, fx) {
           fx.hit((emit) => emit({ tex: 'flake', n: 2, color: ['#ffffff', '#cdeeff'], size: 0.03 + 0.03 * c, grow: 0.6, life: 0.6, speed: 0.3, up: 0.25, g: 0.3, drag: 1.5, add: true, spin: 3, spread: 0.14 }), ballV.toArray(), 2);
         }
       }
+      if (look === 'samurai' && c > 0.05 && ball.visible && t - embT > 0.08) { // 붉은 잎이 공 둘레를 스침
+        embT = t;
+        fx.hit((emit) => emit({ tex: 'dot', n: 2, color: ['#ff4a3a', '#ff8a6a', '#ffd0c8'], size: 0.018, life: 0.6, speed: 0.6, up: 0.1, g: 0.6, drag: 1.2, add: true, spread: 0.18 }), ballV.toArray(), 2);
+      }
       if (look === 'fire' && c > 0.05 && ball.visible && t - embT > 0.05) { // 불씨가 위로 피어오름
         embT = t;
         fx.hit((emit) => {
@@ -337,6 +364,17 @@ export function createSmashLook(scene, camera, fx) {
           emit({ tex: 'ring', n: 1, color: '#6fd0ff', size: 0.08, grow: 6.5, life: 0.5, speed: 0, up: 0, add: true, wait: 0.04 });
           emit({ tex: 'flake', n: 9, color: ['#ffffff', '#cdeeff', '#8fd6ff'], size: 0.05, grow: 0.7, life: 0.6, speed: 2.6, up: 0.4, g: 1, drag: 2.4, add: true, spin: 5 });
           emit({ tex: 'dot', n: 14, color: ['#ffffff', '#bfe8ff'], size: 0.012, life: 0.5, speed: 3.4, up: 0.5, g: 5, add: true });
+        }, p, 2, fz);
+        return;
+      }
+      if (look === 'samurai') { // 슉! 칼빛 한 줄이 공을 가름
+        flashT = 0.04; flashCol = 'radial-gradient(circle, rgba(255,245,240,0.8) 0%, rgba(255,90,80,0.35) 70%, rgba(160,0,20,0.2) 100%)';
+        pop('slash', p, { size: 0.55, ar: 2, life: 0.32, rot: rnd(-0.6, -0.3) });
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.08, grow: 7, life: 0.3, speed: 0, up: 0, add: true });
+          emit({ tex: 'ring', n: 1, color: '#ff4a4a', size: 0.06, grow: 5, life: 0.45, speed: 0, up: 0, add: true, wait: 0.04 });
+          emit({ tex: 'star4', n: 8, color: ['#ffffff', '#ffd0c8'], size: 0.05, grow: 0.5, life: 0.35, speed: 3, up: 0.3, drag: 3, add: true, spin: 9 });
+          emit({ tex: 'dot', n: 12, color: ['#ff4a3a', '#ff8a6a', '#ffffff'], size: 0.016, life: 0.7, speed: 2, up: 0.6, g: 1.5, drag: 1.5, add: true });
         }, p, 2, fz);
         return;
       }
@@ -386,6 +424,14 @@ export function createSmashLook(scene, camera, fx) {
           emit({ tex: 'ring', n: 1, color: '#bfe8ff', size: 0.1, grow: 7.5, life: 0.5, speed: 0, up: 0, add: true });
           emit({ tex: 'flake', n: 8, color: ['#ffffff', '#cdeeff'], size: 0.045, grow: 0.8, life: 0.9, speed: 1.4, up: 1.6, g: 3, drag: 1.5, spin: 4 });
           emit({ tex: 'puff', n: 4, color: '#f2faff', size: 0.07, grow: 2.4, life: 0.9, speed: 0.6, up: 0.4, g: -0.1, alpha: 0.6 });
+        }, q, 2);
+        return;
+      }
+      if (look === 'samurai') { // 탁구대에 X자 벤 자국 + 붉은 잎
+        pop('xcut', [p[0], TY + 0.004, p[2]], { flat: true, size: 0.36, life: 1.8 });
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#ff6a5a', size: 0.08, grow: 6, life: 0.4, speed: 0, up: 0, add: true });
+          emit({ tex: 'dot', n: 12, color: ['#ff4a3a', '#ff8a6a', '#ffd0c8'], size: 0.018, life: 0.9, speed: 1.4, up: 1.4, g: 2.2, drag: 1.4, add: true });
         }, q, 2);
         return;
       }
@@ -456,7 +502,7 @@ export function smashImage(it, px = 128) {
   const c = document.createElement('canvas');
   c.width = c.height = px;
   const g = c.getContext('2d'), m = px / 2, k = px / 128;
-  const bg = { basic: ['#fff7d6', '#e7b84a'], fire: ['#ffe2a8', '#ff5a1c'], bolt: ['#e2f4ff', '#3d7dff'], comic: ['#ffffff', '#ffd23d'], winter: ['#f2fbff', '#3d8fe0'] }[id] || ['#ffffff', '#cccccc'];
+  const bg = { basic: ['#fff7d6', '#e7b84a'], fire: ['#ffe2a8', '#ff5a1c'], bolt: ['#e2f4ff', '#3d7dff'], comic: ['#ffffff', '#ffd23d'], winter: ['#f2fbff', '#3d8fe0'], samurai: ['#ffd89a', '#b3122a'] }[id] || ['#ffffff', '#cccccc'];
   const gr = g.createRadialGradient(m, m, 4 * k, m, m, 62 * k);
   gr.addColorStop(0, bg[0]); gr.addColorStop(1, bg[1]);
   g.fillStyle = gr; g.beginPath(); g.arc(m, m, 60 * k, 0, Math.PI * 2); g.fill();
@@ -485,6 +531,11 @@ export function smashImage(it, px = 128) {
       for (const s of [-1, 1]) { const b = a + s * 0.75; g.moveTo(m + ca * 24 * k, m + sa * 24 * k); g.lineTo(m + ca * 24 * k + Math.cos(b) * 13 * k, m + sa * 24 * k + Math.sin(b) * 13 * k); }
     }
     g.stroke(); g.shadowBlur = 0;
+  } else if (id === 'samurai') { // 붉은 해 + 칼빛 두 줄
+    g.fillStyle = '#e8262e'; g.beginPath(); g.arc(m, m + 6 * k, 30 * k, 0, Math.PI * 2); g.fill();
+    g.lineCap = 'round'; g.shadowColor = '#ff3b3b'; g.shadowBlur = 6 * k;
+    for (const [x1, y1, x2, y2] of [[24, 34, 104, 96], [100, 28, 30, 100]]) { g.strokeStyle = '#ffffff'; g.lineWidth = 6 * k; g.beginPath(); g.moveTo(x1 * k, y1 * k); g.lineTo(x2 * k, y2 * k); g.stroke(); }
+    g.shadowBlur = 0;
   } else { // 기본: 반짝이는 공 + 고리
     g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 6 * k; g.beginPath(); g.arc(m, m, 40 * k, 0, Math.PI * 2); g.stroke();
     const st = 10; g.beginPath();

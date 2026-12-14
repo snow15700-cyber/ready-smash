@@ -6,8 +6,9 @@ import { HAND_R } from './hands.js';
 import { applyLook, smashFx } from './items.js';
 import { computeShot, hitOrder, LET_LATE, WIN_SCORE } from './match.js';
 import * as A from './audio.js';
-import { smashLookId } from './smashLook.js';
+import { smashLookId, SMASH_LOOKS } from './smashLook.js';
 import { CUT_INFO } from './smashCut.js';
+import { HITSTOP } from './smashAlert.js';
 import { choosePose, endVictory, myPick, startVictory, tickVictory, victoryCam, victoryCamOn, victoryOwns } from './victory.js';
 import { syncVictoryPick } from './ui/victoryPick.js';
 import { matchCatStart, matchCatEvent, matchCatFrame, matchCatStop } from './games/cats/matchCat.js'; // 🐱 ♥5 고양이 응원 (내 화면만, cats.md)
@@ -724,6 +725,7 @@ export class Game {
     const camOk = !victoryCamOn(this.vic, now) && (!this.spectator || this.view === 'me');
     w.smashCut.frame(now, dt, w.ball, camOk);
     w.smashFinish.frame(performance.now() / 1000, dt, camOk);
+    w.smashAlert.frame(now);
 
     // 타이밍 링
     const showRing = ex && this.isMe(ex.side, ex.slot) && !ex.whiffed && (this.phase === 'toss' || this.phase === 'rally');
@@ -793,6 +795,10 @@ export class Game {
     this.smash = { t, t0, side, slot, from, segs: this.segs, launched: false, look };
     this.w.smashLook.start(look);
     this.smashArm = { t, t0, side, slot, from }; // 슬로모션 스윙 (출발 뒤 휘두름 끝까지, smashFrame보다 조금 김)
+    if (SMASH_LOOKS[look]?.legend) { // ❗ 전설 예고: 머리 위 '!' + 히트스톱 (멈춤 시간 안, 보기만)
+      this.smash.hs = this.smashArm.hs = t + HITSTOP;
+      this.w.smashAlert.start({ t, char: this.charOf(side, slot), me: this.isMe(side, slot), f: -sideSign(side), now });
+    }
     this.charOf(side, slot).swingT = 0;
     if (cut && CUT_INFO[look]) { // 🎬 전설 컷신 (한 포인트에 한 번)
       const nm = this.playerNames?.[side]?.[slot] || this.names?.[side] || '', tl = this.playerTitles?.[side]?.[slot] || '';
@@ -818,6 +824,7 @@ export class Game {
     this.w.timeScale = 1;
     this.w.smashLook.chargeOff();
     this.w.smashCut.stop();
+    this.w.smashAlert.stop();
     this.w.smashCharge = 0;
     this.w.smashZoom = 0;
     this.w.smashRecv = null;
@@ -842,6 +849,7 @@ export class Game {
       }
       this.smashDark = SMASH_FX.dark * inK * (s.cut ? 0.4 : 1); // 컷신은 밝게 (대원칙: 어둡게 덮지 않기)
       w.timeScale = 1 - (1 - SMASH_FX.slow) * inK; // 세상이 느려짐 (친 사람 스윙·공은 그대로)
+      if (s.hs && now < s.hs) w.timeScale = 0.001; // ❗ 히트스톱: 세상이 딱 멈춤
       w.arenaFx?.('charge', { k: Math.min(1, inK * 0.35 + u * 0.75) }); // 🌨️ 배경: 마을 불이 하나둘 꺼짐
       return;
     }
@@ -871,7 +879,8 @@ export class Game {
     if (a && a.side === side && a.slot === slot && now < a.t0 + S.post) {
       from = a.from;
       if (now < a.t0) {
-        const u = Math.max(0, Math.min(1, (now - a.t) / Math.max(0.01, a.t0 - a.t)));
+        const a0 = a.hs || a.t; // ❗ 히트스톱 동안은 스윙도 멈춤
+        const u = Math.max(0, Math.min(1, (now - a0) / Math.max(0.01, a.t0 - a0)));
         // 85%까지 크게 끌어당겨 모으며 떨림 → 마지막 15%에 세게 휘둘러 출발 순간 닿음
         if (u < 0.85) { const q = u / 0.85; yaw = S.back + (S.pull - S.back) * (1 - (1 - q) ** 3) + Math.sin(now * 43) * 0.035 * q; }
         else { const q = (u - 0.85) / 0.15; yaw = S.pull + (S.hit - S.pull) * q * q; }

@@ -3,14 +3,17 @@
 // 보기만 다름: 판정·궤적은 그대로, 멈춤 시간만 match.js SMASH_CUT.
 // 🖥️ 노트북 대비: 컷신 동안 '전용 무대'(탁구대·관중·배경을 안 그리고 친 사람·공·무대 소품만) — scene.js renderStage.
 //   소품은 처음에 한 번 만들어 두고 보였다 숨겼다만 함 · 조명 수·안개는 안 바꿈(바꾸면 재질을 다시 준비해 멈칫) · 배경 그림은 코드로 한 장.
+//   samurai ⚔️ 무사 일섬 — smashCutSamurai.js (얼굴 스냅 줌 → 노을 무대 → 슉슉슉 → 찰칵)
 //   winter ❄️ 영원한 겨울 — 얼음 길이 친 사람 발밑까지 깔리며 양옆에 얼음 가시가 솟음 → 공 둘레에 얼음 결정·눈보라 → 쨍! → 얼음 혜성
 import * as THREE from 'three';
 import { sideSign } from './physics.js';
 import { fxTex } from './fx.js';
 import { canvasTex } from './util.js';
+import { createSamuraiCut } from './smashCutSamurai.js';
 
 export const CUT_INFO = {
   winter: { name: '❄️ 영원한 겨울', band: ['#0b2a4a', '#3aa0e8', '#e8f8ff'] },
+  samurai: { name: '⚔️ 무사 일섬', band: ['#2a0a0a', '#b3122a', '#ffe9e0'] }, // 장면은 smashCutSamurai.js
 };
 
 const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
@@ -144,7 +147,9 @@ export function createSmashCut(scene, camera, fx, sfx) {
   const stageLight = { sky: new THREE.Color(), ground: new THREE.Color(), hi: 1, sun: new THREE.Color(), si: 1, sunPos: new THREE.Vector3(), sunAt: new THREE.Vector3() };
   const topOf = (o) => { while (o && o.parent && o.parent !== scene) o = o.parent; return o; };
   const fallbackBg = new THREE.Color('#0f2c5c');
-  function preload(kind) { if (CUT_INFO[kind]) getBg(); }
+  function preload(kind) { if (kind === 'winter') getBg(); else if (kind === 'samurai') sam.preload(); }
+  // ⚔️ 무사 일섬 장면 (같은 무대·카메라 도우미를 씀)
+  const sam = createSamuraiCut({ camera, fx, root, setCam: (...a) => setCam(...a), fitBg: (...a) => fitBg(...a), stageShow, stageLight, topOf, onTex: (t) => api.onTex?.(t), getCanvas: () => api.canvas });
 
   // ── 화면 위 2D: 영화 띠 · 필살기 띠 · 번쩍 · 서리 테두리 ──
   let ui = null;
@@ -192,9 +197,12 @@ export function createSmashCut(scene, camera, fx, sfx) {
   }
   function hideUI() { if (ui) ui.style.display = 'none'; if (api.canvas) api.canvas.style.filter = ''; }
 
-  function hideAll() {
+  // 겨울 소품만 (무사 일섬 소품은 sam이 따로)
+  const winterParts = [floor, path, crystal, flake, core, shell, snow, ...spikes.map((q) => q.m)];
+  function hideAll(c = null) {
     root.visible = false;
     hideUI();
+    sam.hide(c);
   }
 
   // ── 카메라 (원래 카메라 위치에서 섞어 들어갔다 나옴) ──
@@ -330,9 +338,12 @@ export function createSmashCut(scene, camera, fx, sfx) {
     start(kind, { t, t0, from, side, char, label, now }) {
       if (!CUT_INFO[kind]) return;
       preload(kind);
+      if (cur) this.stop();
       cur = { kind, t, t0, D: t0 - t, from, side, char, f: -sideSign(side), sx: from[0] >= 0 ? -1 : 1, p: from, shake: 0, burst: false, imp: 0, stage: null, cam: true };
-      for (const q of flakes) { q.r = rnd(0.3, 1.2); q.y = rnd(-0.4, 0.6); }
       root.visible = true;
+      for (const m of winterParts) m.visible = false;
+      if (kind === 'samurai') { sam.start(cur, label); sfx?.(kind, from, now - t, t0 - t); return; }
+      for (const q of flakes) { q.r = rnd(0.3, 1.2); q.y = rnd(-0.4, 0.6); }
       const o = overlay();
       if (o) {
         const [a, b, cc] = CUT_INFO[kind].band;
@@ -350,11 +361,12 @@ export function createSmashCut(scene, camera, fx, sfx) {
       const e = now - c.t, D = c.D;
       if (e >= D + 0.05 || e < -0.5) { this.stop(); return; }
       c.cam = cam;
+      if (c.kind === 'samurai') { sam.frame(c, e, D, dt, ball); return; }
       winter(c, e, D, dt, ball);
       if (cam) camWinter(c, e, D);
       drawUI(c, e, D);
     },
-    stop() { cur = null; hideAll(); },
+    stop() { const c = cur; cur = null; hideAll(c); },
   };
   hideAll();
   return api;
