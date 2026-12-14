@@ -2403,80 +2403,13 @@ BUILD.xmas_snowman = (root0) => {
   root0.userData.hatHide = [miniHat];
 };
 
-// 03-06 인간 트리 (전설): 12/13 사용자 — 머리·몸으로 나눔. 몸 = 목 아래 초록 트리(얼굴은 그대로 보임), 머리 = ⭐ 별 모자(hats.js xmas_star, 같이 입으면 세트)
-// 4단 각진 초록 잎 + 순차 점멸 꼬마전구 24개(한 번에 그리기) + 빨강·금빛 방울 + 나무 밑동
-BUILD.xmas_tree = (root, char) => {
-  // 짧은 나무 밑동
-  mesh(new THREE.CylinderGeometry(0.085, 0.11, 0.16, 8), xFlat('#5c3a21'), 0, 0.08, 0, root);
-  // 4단 각진 초록 잎 층 (꼭대기는 턱 밑까지)
-  const greens = ['#23622a', '#2b7332', '#33853b', '#3d9845'];
-  const tiers = [
-    [0.37, 0.36, 0.33],
-    [0.31, 0.33, 0.56],
-    [0.25, 0.3, 0.77],
-    [0.18, 0.26, 0.95],
-  ];
-  tiers.forEach(([r, h, y], i) => {
-    const c = mesh(new THREE.ConeGeometry(r, h, 8), xFlat(greens[i]), 0, y, 0, root);
-    c.rotation.y = i * 0.4;
-  });
-  // 층마다 잎 겉 반지름 (y 높이에서)
-  const rAt = ([r, h, ty], y) => r * (ty + h / 2 - y) / h;
-  // 잎 겉에 콕 박힌 방울 (빨강·금빛) — 층마다 2~3개, 전구 사이
-  const oGeo = new THREE.IcosahedronGeometry(0.027, 1);
-  const ornM = [phong('#d62828', { shininess: 90, specular: '#ffffff', flatShading: true }), phong('#f2c14e', { shininess: 90, specular: '#ffffff', flatShading: true })];
-  let oi = 0;
-  tiers.forEach((t, k) => {
-    const y = t[2] - t[1] / 2 + 0.1, n = k < 2 ? 3 : 2;
-    for (let j = 0; j < n; j++) {
-      const a = (j / n) * Math.PI * 2 + k * 1.1 + 0.5, r = rAt(t, y) + 0.008;
-      mesh(oGeo, ornM[oi++ % 2], Math.sin(a) * r, y, Math.cos(a) * r, root);
-    }
-  });
-
-  // 감긴 전선 + 반짝이는 꼬마전구 24개 — 한 번에 그리기(InstancedMesh, optimization.md 11번): 전구 색 = 조각마다 색,
-  // 깜빡임(밝기 0.25 + k×0.95 + flash×0.8, k = 0.5+0.5·sin(4.5t + 0.65i))은 그래픽 카드가 전구마다 계산
-  const bulbCols = ['#ff3b3b', '#ffd43b', '#38d9ff', '#ff7eb6', '#74f26b'];
-  const N_BULB = 24;
-  const bGeo = new THREE.IcosahedronGeometry(0.022, 0);
-  const phase = new Float32Array(N_BULB);
-  const bU = { uT: { value: 0 }, uFlash: { value: 0 } };
-  const bulbM = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#ffffff', flatShading: true });
-  bulbM.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, bU);
-    sh.vertexShader = 'attribute float aPhase;\nvarying float vPhase;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvPhase = aPhase;');
-    sh.fragmentShader = 'uniform float uT;\nuniform float uFlash;\nvarying float vPhase;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
-      '#include <emissivemap_fragment>\ntotalEmissiveRadiance = vColor.rgb * (0.25 + (0.5 + 0.5 * sin(uT * 4.5 + vPhase)) * 0.95 + uFlash * 0.8);');
-  };
-  bulbM.customProgramCacheKey = () => 'xmasTreeBulb';
-  const bulbs = new THREE.InstancedMesh(bGeo, bulbM, N_BULB);
-  const m4 = new THREE.Matrix4(), cTmp = new THREE.Color();
-  for (let i = 0; i < N_BULB; i++) {
-    const k = Math.floor(i / 6), t = tiers[k]; // 층마다 6개, 잎 아랫단을 따라
-    const y = t[2] - t[1] / 2 + 0.035;
-    const a = ((i % 6) / 6) * Math.PI * 2 + k * 0.5;
-    const r = rAt(t, y) + 0.012;
-    bulbs.setMatrixAt(i, m4.makeTranslation(Math.sin(a) * r, y, Math.cos(a) * r));
-    bulbs.setColorAt(i, cTmp.set(bulbCols[i % bulbCols.length]));
-    phase[i] = i * 0.65;
-  }
-  bGeo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(phase, 1));
-  bulbs.castShadow = false;
-  root.add(bulbs);
-
-  const hit = swingWatch(char), cheer = cheerWatch(char);
-  let flash = 0;
-  return (t, dt) => {
-    if (hit() || cheer()) flash = 0.6;
-    if (flash > 0) flash = Math.max(0, flash - dt);
-    bU.uT.value = t % ((Math.PI * 2) / 4.5); // sin(4.5t) 한 바퀴로 접어 큰 t에서도 정확하게
-    bU.uFlash.value = flash;
-  };
-};
-
-const TREE_V = new URLSearchParams(location.search).get('tree');
+// 03-06 🎄 인간 트리 (전설, xmas-legend.md 1 — 12/14 사용자 B안 확정). 몸 = 목 아래 트리(얼굴은 보임), 머리 = ⭐ 별 모자(hats.js xmas_star, 세트)
+// 잎 4단(끝이 뾰족 + 가지 끝에 눈, 꼭짓점 색) · 금빛 반짝이 줄(반짝임이 줄을 따라 흐름) · 꼬마전구 24개 아래→위 물결 · 칠 때 금빛 → 꼭대기로 빛이 올라감
+// + 걸으면 잎 끝 살랑(셰이더) + 발밑 따뜻한 빛
+// 무게: 잎+밑동 1 · 방울 1 · 전구 1 · 반짝이 줄 1 · 바닥 빛 1 (사람 한 명 8 → 10). 실시간 조명 0, 새 장식 그림자 끔, 매 프레임 새 물체 없음.
+// ?lite=1 이상(자동 경량화 포함)이면 늘 움직이는 것(물결·반짝임·살랑)은 멈추고 칠 때 번쩍만
 let TREE_POOL = null;
-function buildTreeV2(root, char, B) {
+function buildTree(root, char, B) { // B = 살랑 + 바닥 빛 (false면 A안 모습)
   const U = { uT: { value: 0 }, uHit: { value: 9 }, uWalk: { value: 0 } };
   // 공통 셰이더 조각: 살랑(B) — 자리(꼭짓점 위치)만으로 정해서 잎·방울·전구·줄이 함께 흔들림
   const SWAY = `
@@ -2601,7 +2534,7 @@ gl_Position = projectionMatrix * mvPosition;`;
       const r = rAt(t, yy) + 0.012;
       pts.push(new THREE.Vector3(Math.sin(a) * r, yy, Math.cos(a) * r));
     }
-    const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 72, 0.0095, 5, false);
+    const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 44, 0.0095, 4, false);
     // uv.x 를 줄 전체 기준으로 (층마다 이어서)
     const uv = tube.attributes.uv;
     for (let q = 0; q < uv.count; q++) uv.setX(q, (uv.getX(q) + k) / 4);
@@ -2680,10 +2613,7 @@ function mergeG(list) {
   const gs = list.map((g) => { const x = g.index ? g.toNonIndexed() : g; for (const n of Object.keys(x.attributes)) if (!/^(position|normal|uv|color)$/.test(n)) x.deleteAttribute(n); if (!x.attributes.uv) x.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(x.attributes.position.count * 2), 2)); if (!x.attributes.color) x.setAttribute('color', new THREE.BufferAttribute(new Float32Array(x.attributes.position.count * 3).fill(1), 3)); return x; });
   return mergeGeometries(gs, false);
 }
-if (TREE_V === 'a' || TREE_V === 'b') {
-  const B = TREE_V === 'b';
-  BUILD.xmas_tree = (root, char) => buildTreeV2(root, char, B);
-}
+BUILD.xmas_tree = (root, char) => buildTree(root, char, true);
 
 /* ═════════════ 목록 ═════════════ */
 // [id, 이름, 등급]. 일반은 칠하기(PAINT), 고급·전설은 BUILD
