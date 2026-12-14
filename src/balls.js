@@ -765,8 +765,6 @@ BUILD.xmas_deernose = () => {
 // 🎄 05-02 눈 뭉치 (전설, docs/dev/xmas-legend.md 5)): 다면체 뽀송 눈덩이 + 햇빛 받은 눈처럼 자잘한 반짝임(셰이더)
 // + 튈 때 눈가루·탁구대에 눈 자국 도장(잠깐 남았다 녹음) + 스매시 얼음 혜성(파란 빛 + 긴 꼬리 + 눈결정)
 BUILD.xmas_snow = () => {
-  const XL = new URLSearchParams(location.search).get('xl') || 'b'; // 시안 비교용 (고른 뒤 지움)
-  const B = XL === 'b';
   const b = base('spin');
   const geo = new THREE.IcosahedronGeometry(1, 2);
   const p = geo.attributes.position, v = new THREE.Vector3();
@@ -792,31 +790,35 @@ BUILD.xmas_snow = () => {
   };
   mesh(geo, m, b.spin);
   const halo = spr('glow', '#bfe8ff', 0.095, b.root);
-  let tt = 0, ice = 0;
+  let tt = 0, ice = 0, rally = 0, grow = 1;
+  // 랠리가 길수록 눈덩이가 조금씩 커짐 (탁구대에 튈 때마다 +1%, 최대 1.1배, 12/14 사용자 확정). 보기만 — 판정·공 크기 그대로.
+  // 바닥에 떨어지거나 공이 사라지면(득점·새 서브) 원래 크기로
+  b.root.userData.bounce = ({ pos } = {}) => { if (pos && pos[1] < 0.5) rally = 0; else rally = Math.min(10, rally + 1); };
   b.root.userData.tick = (t, dt, s) => {
     b.move(dt, s);
+    if (!b.root.visible) rally = 0;
+    grow += (1 + rally * 0.01 - grow) * Math.min(1, dt * 6);
+    b.spin.scale.setScalar(grow);
     if (!still()) tt += dt;
     su.uT.value = tt;
-    ice += ((B && s.smash ? 1 : 0) - ice) * Math.min(1, dt * 10); // 스매시 = 얼음 혜성 (B)
+    ice += ((s.smash ? 1 : 0) - ice) * Math.min(1, dt * 10); // 스매시 = 얼음 혜성
     su.uIce.value = ice * 0.55;
     halo.visible = true;
     halo.material.color.set(ice > 0.5 ? '#7cc8ff' : '#bfe8ff');
-    halo.scale.setScalar(0.095 * (1 + ice * 0.6));
+    halo.scale.setScalar(0.095 * grow * (1 + ice * 0.6));
     halo.material.opacity = (s.smash ? 0.55 : 0.24) + ice * 0.3 + (still() ? 0 : Math.sin(tt * 5) * 0.06);
   };
   b.root.userData.fx = {
     bounce(emit, { smash }) {
       emit({ tex: 'dot', n: smash ? 14 : 7, color: ['#ffffff', '#d8f3ff'], size: 0.018, life: 0.65, speed: smash ? 1.5 : 0.9, up: 1.0, g: 3.5, wob: 0.2 });
       emit({ tex: 'puff', n: smash ? 4 : 2, color: '#f2f9ff', size: 0.055, grow: 1.8, life: 0.55, speed: 0.3, up: 0.35, g: -0.1, alpha: 0.55 });
-      if (B && smash) { // 얼음 혜성이 꽂힘: 눈결정 팡 + 파란 고리
+      if (smash) { // 얼음 혜성이 꽂힘: 눈결정 팡 + 파란 고리
         emit({ tex: 'star4', n: 8, color: ['#ffffff', '#9fdcff', '#6fc0ff'], size: 0.04, life: 0.6, speed: 1.2, up: 0.8, g: 2, add: true, spin: 6 });
         emit({ tex: 'ring', n: 1, color: '#9fdcff', size: 0.05, grow: 5, life: 0.4, speed: 0, up: 0, add: true });
       }
     },
     mark: 'snow', // 탁구대에 눈 자국 도장 (잠깐 남았다 녹음, ballFx 자국 5장 돌려 씀)
-    trail: B
-      ? { tex: ['glow', 'glow', 'star4', 'star4', 'dot'], color: ['#6fc0ff', '#9fdcff', '#ffffff', '#d8f3ff'], size: 0.05, life: 0.6, rate: 75 }
-      : { tex: 'star4', color: ['#ffffff', '#bfe8ff'], size: 0.042, life: 0.32, rate: 45 },
+    trail: { tex: ['glow', 'glow', 'star4', 'star4', 'dot'], color: ['#6fc0ff', '#9fdcff', '#ffffff', '#d8f3ff'], size: 0.05, life: 0.6, rate: 75 },
   };
   return b;
 };
