@@ -144,7 +144,7 @@ export function buildXmasFishModels(KIT) {
       },
     }),
 
-    // 07-06 👨‍💻 개발자 신재현 (전설 이스터에그): 세로 길쭉 + 뿔테 안경 + 줄무늬 목도리 + 황제펭귄 그려진 흰 티셔츠!
+    // 07-06 👨‍💻 개발자 물고기 (전설 이스터에그): 세로 길쭉 + 뿔테 안경 + 줄무늬 목도리 + 황제펭귄 그려진 흰 티셔츠!
     xm_dev() {
       const g = new THREE.Group();
       g.userData.faceZ = true;
