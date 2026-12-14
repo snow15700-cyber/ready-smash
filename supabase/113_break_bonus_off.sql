@@ -9,7 +9,7 @@
 
 create or replace function public.pingpong__break_bonus_on(t timestamptz) returns boolean
 language sql immutable as $$ select false $$;
-revoke all on function public.pingpong__break_bonus_on(timestamptz) from public;
+revoke all on function public.pingpong__break_bonus_on(timestamptz) from public, anon, authenticated;
 
 -- ───────── 1. 경기 결과 (107과 같음 + 113) ─────────
 create or replace function public.pingpong_match_result(
