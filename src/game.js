@@ -1,5 +1,5 @@
 // 화면 쪽 게임: 이벤트를 받아 공·캐릭터·소리·링을 그리고, 내 입력을 판정해 보낸다
-import { simulate, findIdealHit, tossSegs, ballPos, segAt, posAt, velAt, judge, sideSign, HIT_Z, TY, HALF_L, WIN, WIN_LATE, winFor, rallyTier, HOLD, G } from './physics.js';
+import { simulate, findIdealHit, tossSegs, ballPos, segAt, posAt, velAt, judge, sideSign, HIT_Z, TY, HALF_L, WIN, WIN_LATE, winFor, rallyTier, TIER_RALLY, HOLD, G } from './physics.js';
 import { Vector3 } from 'three';
 import { PADDLE_OFFSET, CHAR_Z } from './scene.js';
 import { HAND_R } from './hands.js';
@@ -7,7 +7,8 @@ import { applyLook, smashFx } from './items.js';
 import { computeShot, hitOrder, LET_LATE, WIN_SCORE } from './match.js';
 import * as A from './audio.js';
 import { smashLookId } from './smashLook.js';
-import { endVictory, startVictory, tickVictory, victoryCam, victoryCamOn, victoryOwns } from './victory.js';
+import { choosePose, endVictory, myPick, startVictory, tickVictory, victoryCam, victoryCamOn, victoryOwns } from './victory.js';
+import { syncVictoryPick } from './ui/victoryPick.js';
 import { matchCatStart, matchCatEvent, matchCatFrame, matchCatStop } from './games/cats/matchCat.js'; // 🐱 ♥5 고양이 응원 (내 화면만, cats.md)
 
 // 스윙 동작은 '클릭 직전 0.15초 ~ 클릭 직후 HOLD초' 동안의 마우스 움직임으로 판단한다.
@@ -24,6 +25,15 @@ const ARROW = { '-1': ' ←', '0': ' ↑', '1': ' →' };
 // 💥 스매시 연출 (docs/dev/smash.md 1단계 기본 효과, 보기만): 멈춤 동안 배경이 어두워지고(dark) 카메라가 당겨지고 공이 빛을 모음 → 출발 순간 '쾅'
 // back = 출발 뒤 원래대로 돌아오는 시간(초)
 const SMASH_FX = { dark: 0.85, back: 0.25, shake: 1.4, slow: 0.15 }; // slow = 멈춤 동안 세상 빠르기
+// 🔍 받는 쪽(상대 편 선수) 화면 줌인 (smash.md 5단계, 사용자 확정 12/13 = 시안 b '확 당기기')
+// fov = 화각을 몇 도 더 좁힐지 · look = 공 쪽으로 얼마나 볼지 · push = 카메라가 공 쪽으로 몇 m 다가갈지 · back = 출발 몇 초 전에 원래 자리(모두 0)
+const SMASH_RECV = { fov: 18, look: 0.7, push: 0.4, back: 0.1 };
+const ease = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+// 받는 쪽 줌인 세기 0~1 (now·t·t0 = 방장 시계). 출발 전에 0으로 돌아와 날아오는 동안 카메라가 안 움직임
+function recvZoomK(now, t, t0) {
+  const OUT = 0.15, end = t0 - SMASH_RECV.back;
+  return Math.min(ease((now - t) / 0.18), 1 - ease((now - (end - OUT)) / OUT)); // 0.18초 동안 들어감 · 끝에서 0.15초 동안 원래대로
+}
 // 찬스볼이 네트워크 너머 선수에게 갈 때: 칠 순간이 지나도 소식이 없으면 공을 그 자리에 잠깐 세워 두고 기다린다(최대 WAIT_MAX초).
 // 스매시 소식이 늦게 와도 공이 상대를 지나쳤다가 되돌아오지 않고, 멈춤 연출로 끊김 없이 이어진다
 const WAIT_MAX = 0.6;
@@ -33,7 +43,8 @@ const SWING = {
   back: -1.0, pull: -1.75, hit: 0.1, follow: 0.95, ready: -0.35, post: 0.42 };
 const swingTmp = new Vector3();
 // 랠리 단계(physics.js TIER_RALLY)가 오를 때 알림
-const TIER_TOAST = ['', '🔥 랠리 20! 판정이 빡빡해져요', '🔥🔥 랠리 40! 이제 블록도 찬스볼', '🔥🔥🔥 랠리 60! 최고 난이도'];
+// 랠리 단계 알림 — 숫자는 physics.js TIER_RALLY(10·20·30)에서 (예전 20·40·60 문구가 남아 있던 것 12/13 고침)
+const TIER_TOAST = ['', `🔥 랠리 ${TIER_RALLY[0]}! 판정이 빡빡해져요`, `🔥🔥 랠리 ${TIER_RALLY[1]}! 이제 블록도 찬스볼`, `🔥🔥🔥 랠리 ${TIER_RALLY[2]}! 최고 난이도`];
 
 export class Game {
   // authority: 이 PC가 경기를 계산하는지 (혼자 모드, 방장). 아니면 방장 이벤트를 받아 그리고 내 타격은 예측해서 먼저 보여준다
@@ -142,6 +153,7 @@ export class Game {
     this.w.smashLook.clear();
     endVictory(this.vic);
     this.vic = null;
+    if (!this.spectator) syncVictoryPick(null);
   }
 
   // 2v2: 이제 내가 칠 차례면 크게 알려 준다 (서브는 '내 서브!')
@@ -561,9 +573,19 @@ export class Game {
         this.vic = startVictory(this, ev.winner, ev.score); // 🏆 이긴 사람 승리 포즈 (emotes.md 4단계)
         if (this.spectator) { A.playUI('win'); this.hud.watchOver(ev.winner, ev.score); break; }
         A.playUI(ev.winner === me ? 'win' : 'lose');
-        this.hud.gameOver(ev.winner === me, ev.score, this.vic.dur, this.vic.line);
+        this.hud.gameOver(ev.winner === me, ev.score); // 길이는 포즈가 정해지면 hud.resultTime (update)
         break;
     }
+  }
+
+  // 🙋 승리 포즈 고르기 (victory.js): 내가 단추를 누름 → 모두에게 알림
+  pickMyPose(id) {
+    const p = myPick(this.vic);
+    if (p && choosePose(this.vic, p.slot, id)) this.send.pose?.(id);
+  }
+  // 경기 채널로 온 남의 포즈 (room.js·plazaBubble.js — 보낸 사람의 자리)
+  onPose(side, slot, id) {
+    if (this.vic && side === this.vic.winner) choosePose(this.vic, slot, id);
   }
 
   update(now) {
@@ -662,7 +684,11 @@ export class Game {
       }
     }
 
-    if (this.vic) tickVictory(this, this.vic, now); // 승리 포즈는 걷기·팔 움직임 다음에 덮어씀
+    if (this.vic) {
+      tickVictory(this, this.vic, now); // 승리 포즈는 걷기·팔 움직임 다음에 덮어씀
+      if (this.vic.dur != null && !this.vic.told) { this.vic.told = true; if (!this.spectator) this.hud.resultTime(this.vic.dur, this.vic.line); }
+    }
+    if (!this.spectator) syncVictoryPick(this); // 🙋 이긴 사람: 포즈 고르기 단추
 
     // 카메라 / 소리 위치
     const cam = w.camera;
@@ -771,6 +797,7 @@ export class Game {
     this.w.smashLook.chargeOff();
     this.w.smashCharge = 0;
     this.w.smashZoom = 0;
+    this.w.smashRecv = null;
   }
 
   // 매 프레임: 멈춤(어두워짐·당김·빛 모으기) → 출발(쾅·흔들림·불꽃) → 원래대로
@@ -784,6 +811,12 @@ export class Game {
       const inK = Math.min(1, (now - s.t) / 0.15); // 처음 0.15초 동안 빠르게 들어감
       w.smashCharge = u;
       w.smashZoom = inK;
+      // 🔍 받는 쪽(상대 편 선수) 화면만 더 당김 — 친 사람·관전은 그대로
+      if (!this.spectator && this.mySide !== s.side) {
+        const P = SMASH_RECV, r = recvZoomK(now, s.t, s.t0);
+        w.smashZoom = 0;
+        w.smashRecv = { fov: P.fov * r, look: P.look * r, push: P.push * r };
+      }
       this.smashDark = SMASH_FX.dark * inK;
       w.timeScale = 1 - (1 - SMASH_FX.slow) * inK; // 세상이 느려짐 (친 사람 스윙·공은 그대로)
       w.arenaFx?.('charge', { k: Math.min(1, inK * 0.35 + u * 0.75) }); // 🌨️ 배경: 마을 불이 하나둘 꺼짐
@@ -801,6 +834,7 @@ export class Game {
     const k = Math.max(0, 1 - (now - s.t0) / SMASH_FX.back);
     w.smashCharge = 0;
     w.smashZoom = k * k;
+    if (w.smashRecv) { w.smashRecv = null; w.smashZoom = 0; } // 받는 쪽 줌인: 이미 원래 자리 (날아오는 동안 카메라 그대로)
     this.smashDark = SMASH_FX.dark * k;
     if (k <= 0) { this.smash = null; this.smashDark = 0; w.smashZoom = 0; }
   }

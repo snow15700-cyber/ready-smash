@@ -1,4 +1,4 @@
-import { account, bannedText, changePin, checkGuestNick, claimDaily, cleanNick, fmtRecCode, lastNick, login, logout, logoutAll, playAsGuest, recover, recoverCode, recoverInfo, signup, store, takeSessionLost, validPin } from '../account.js';
+import { account, bannedText, changePin, checkGuestNick, claimDaily, cleanNick, fmtRecCode, getMyRanks, lastNick, login, logout, logoutAll, playAsGuest, recover, recoverCode, recoverInfo, signup, store, takeSessionLost, validPin } from '../account.js';
 import { initAudio, playUI } from '../audio.js';
 import { hud } from './hud.js';
 import { HOWTO_KEY, show } from './screen.js';
@@ -6,11 +6,14 @@ import { $, esc } from './state.js';
 import { runAchCheck } from './titles.js';
 import { renderMissions } from './missions.js';
 import { renderFreeGacha } from './freeGacha.js';
+import { openRank } from './rank.js';
 import { plazaApi } from './plazaAddons.js';
 import { PARKING } from '../campusLayout.js';
+import { CM_COURSE_NAME } from '../games/commute/rules.js';
 import { iconize } from '../emojiIcons.js';
 import { markStep, renderFirstSteps, startFirstSteps } from './firstSteps.js';
 import { teaserCard } from '../xmas/teaserTime.js'; // 🎄 연말 예고 카드 (docs/dev/xmas.md 7장)
+import { newsCard, newsDue, openNews } from '../xmas/news.js'; // ❄️ 겨울 맞이 대단장 창 (docs/dev/xmas.md 9장)
 
 /* ───────── 로그인 (PIN 계정 / 손님) ───────── */
 const LOGIN_MSG = {
@@ -26,6 +29,63 @@ const SESSION_LOST_MSG = '로그인이 풀렸어요 (30일이 지났거나, 다�
 const waitText = (sec) => (sec >= 60 ? `${Math.ceil(sec / 60)}분` : `${sec}초`);
 let busy = false;
 
+// 🏆 광장 오른쪽 위 내 순위 3칸 (탁구 총 승리 · 낚시 이번 주 · 09시 제일 높은 순위 맵)
+const CM_SHORT = { morning: '출근길', evening: '퇴근길', night: '소풍길', gaiden: '네온' };
+let myRanksAt = 0, myRanksNick = '', myRanksReq = 0;
+function renderMyStats() {
+  const el = $('me-stats');
+  if (!account.player) {
+    el.innerHTML = '<span class="guest">손님은 전적·코인이 저장되지 않아요</span>';
+    return;
+  }
+  const r = account.myRanks;
+  const ppVal = r?.pingpong ? `${r.pingpong.rank}위` : '-';
+  const fishVal = r?.fish ? `${r.fish.rank}위` : '-';
+  const cm = r?.commute;
+  const cmLabel = cm ? `🚗 ${CM_SHORT[cm.course] || '09시'}` : '🚗 09시';
+  const cmVal = cm ? `${cm.rank}위` : '-';
+  const cmTip = cm
+    ? `09시 ${CM_COURSE_NAME[cm.course] || ''} ${cm.kind === 'fame' ? '명예의 전당' : 'TOP 10'} 순위 (눌러서 보기)`
+    : '09시 순위 (눌러서 명예의 전당 보기)';
+  el.innerHTML =
+    `<span class="me-stat" role="button" tabindex="0" data-rank="wins" title="탁구 총 승리 순위 (눌러서 명예의 전당 보기)">🏓 탁구<b>${ppVal}</b></span>`
+    + `<span class="me-stat" role="button" tabindex="0" data-rank="fish" title="낚시 이번 주 순위 (눌러서 명예의 전당 보기)">🐟 이번주<b>${fishVal}</b></span>`
+    + `<span class="me-stat" role="button" tabindex="0" data-rank="cm" title="${esc(cmTip)}">${esc(cmLabel)}<b>${cmVal}</b></span>`;
+}
+function refreshMyRanks(force = false) {
+  if (!account.loggedIn) { myRanksAt = 0; myRanksNick = ''; return; }
+  const now = Date.now();
+  if (!force && account.myRanks && myRanksNick === account.nick && now - myRanksAt < 1500) return;
+  myRanksAt = now;
+  myRanksNick = account.nick;
+  const req = ++myRanksReq;
+  getMyRanks().then((r) => {
+    if (req !== myRanksReq || !account.loggedIn || !r) return;
+    renderMyStats();
+  });
+}
+function openMyStatRank(el) {
+  const kind = el?.dataset?.rank;
+  if (!kind) return;
+  playUI('click');
+  if (kind === 'wins') openRank('wins');
+  else if (kind === 'fish') openRank('fish', { fishKind: 'week' });
+  else if (kind === 'cm') {
+    const cm = account.myRanks?.commute;
+    openRank('cm', { cmCourse: cm?.course || 'morning', cmKind: cm?.kind || 'fame' });
+  }
+}
+$('me-stats').addEventListener('click', (e) => {
+  openMyStatRank(e.target.closest('.me-stat'));
+});
+$('me-stats').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const el = e.target.closest('.me-stat');
+  if (!el) return;
+  e.preventDefault();
+  openMyStatRank(el);
+});
+
 export function renderMe() {
   $('me-name').innerHTML = account.guest
     ? `${esc(account.nick)}<small>손님</small>`
@@ -37,10 +97,8 @@ export function renderMe() {
   $('me-coins').innerHTML = `<i class="coin-dot"></i>${account.player?.coins ?? 0}`;
   $('btn-logout').textContent = account.guest ? '로그인' : '로그아웃';
   $('btn-logout-all').classList.toggle('hidden', account.guest);
-  const p = account.player;
-  $('me-stats').innerHTML = p
-    ? `<span>1v1 <b>${p.wins_1v1}승</b></span><span>2v2 <b>${p.wins_2v2}승</b></span><span>최장 랠리 <b>${p.best_rally}</b></span>` // 패 수는 보여 주지 않는다 (사용자 결정, 상대 전적만 승패 둘 다)
-    : '<span class="guest">손님은 전적·코인이 저장되지 않아요</span>';
+  renderMyStats();
+  refreshMyRanks();
   $('me-menu').classList.add('hidden');
   renderMissions();
   renderFreeGacha();
@@ -99,9 +157,17 @@ $('howto').addEventListener('click', (e) => { if (e.target === $('howto')) close
 const UPD_KEY = 'smash-updates-seen'; // 본 업데이트 id
 let updMod = null, updLoad = null, updRendered = false;
 const loadUpdates = () => (updMod ? Promise.resolve(updMod) : (updLoad ||= import('../updates.js').then((m) => (updMod = m)).catch((e) => { updLoad = null; throw e; })));
+// 처음 해 보는 사람(이 브라우저에서 튜토리얼·업데이트 둘 다 본 적 없음)은 업데이트 창을 저절로 안 띄우고 N 표시도 없음 (xmas.md 9장 0번, 12/13)
+//  → 처음 확인할 때 지금 최신 업데이트를 '본 것'으로 조용히 적어 둠. 다음 새 업데이트부터는 보통 사람처럼 뜸
+let updFresh = false;
+try { updFresh = !localStorage.getItem(UPD_KEY) && !localStorage.getItem(HOWTO_KEY); } catch { /* 무시 */ }
+const FRESH = updFresh; // 처음 해 보는 사람 (❄️ 대단장 창도 안 띄움)
 export function updSeen(latest = updMod?.LATEST_UPDATE) {
   if (!latest) return true;
-  try { return localStorage.getItem(UPD_KEY) === latest; } catch { return true; }
+  try {
+    if (updFresh) { localStorage.setItem(UPD_KEY, latest); updFresh = false; return true; }
+    return localStorage.getItem(UPD_KEY) === latest;
+  } catch { return true; }
 }
 export function refreshUpdDot() {
   loadUpdates().then((m) => { $('upd-dot').classList.toggle('hidden', updSeen(m.LATEST_UPDATE)); }).catch(() => {});
@@ -122,14 +188,25 @@ const MOVE_CARD = `
 function renderUpdates(m) {
   if (updRendered) return;
   updRendered = true;
-  $('upd-list').innerHTML = iconize(teaserCard() + MOVE_CARD + m.UPDATES.map((u, i) => `
-  <section class="upd-day">
-    <h3>${u.date}${u.tag ? ` <span class="upd-tag">${u.tag}</span>` : ''}${i === 0 ? ' <span class="upd-new">NEW</span>' : ''}</h3>
+  $('upd-list').innerHTML = iconize(newsCard() + teaserCard() + MOVE_CARD + m.UPDATES.map((u, i) => `
+  <section class="upd-day${i === 0 ? ' open' : ''}">
+    <button type="button" class="upd-head" aria-expanded="${i === 0}"><span class="upd-date">${u.date}</span>${i === 0 ? '<span class="upd-new">NEW</span>' : ''}${u.tag ? `<span class="upd-tag">${u.tag}</span>` : ''}<span class="upd-arrow">▾</span></button>
+    <div class="upd-body">
     <ul class="upd-big">${u.big.map(([ico, t, d]) => `<li><i>${ico}</i><div><b>${t}</b><p>${d}</p></div></li>`).join('')}</ul>
     ${u.small.length ? `<details><summary>자잘한 변경·고침 ${u.small.length}개</summary><ul>${u.small.map((t) => `<li>${t}</li>`).join('')}</ul></details>` : ''}
+    </div>
   </section>`).join('')); // 이모지 → 선 아이콘 (emojiIcons.js)
 }
+// 날짜별 접기·펴기 (12/13 사용자 요청, 09시 '업데이트 소식'처럼): 처음엔 맨 위(최신)만 펼침 · 하나를 펴면 나머지는 접힘 · 다시 누르면 접힘
+function toggleUpdDay(sec) {
+  const open = !sec.classList.contains('open');
+  for (const d of $('upd-list').querySelectorAll('.upd-day.open')) { d.classList.remove('open'); d.querySelector('.upd-head').setAttribute('aria-expanded', 'false'); }
+  if (open) { sec.classList.add('open'); sec.querySelector('.upd-head').setAttribute('aria-expanded', 'true'); sec.scrollIntoView({ block: 'nearest' }); }
+}
 $('upd-list').addEventListener('click', (e) => {
+  if (e.target.closest('[data-news]')) { playUI('click'); closeUpdates(); openNews(); return; } // ❄️ 대단장 다시 보기
+  const head = e.target.closest('.upd-head');
+  if (head) { playUI('click'); toggleUpdDay(head.parentElement); return; }
   const b = e.target.closest('[data-cm]');
   if (!b) return;
   playUI('click');
@@ -157,7 +234,8 @@ export function autoUpdates() {
   if (updAutoDone) return;
   if ($('lobby').classList.contains('hidden') || document.querySelector('.howto-pop:not(.hidden)')) { updAutoAt = 0; return; } // 로그인한 뒤 광장(로비)에서만
   if (!updMod) { loadUpdates().catch(() => {}); return; }
-  if (updSeen(updMod.LATEST_UPDATE)) { updAutoDone = true; return; }
+  const news = newsDue(FRESH); // ❄️ 연말이 켜진 뒤 처음: 업데이트 창 대신 대단장 창 (N 표시는 남음)
+  if (!news && updSeen(updMod.LATEST_UPDATE)) { updAutoDone = true; return; }
   let moving = false;
   try { moving = !!sessionStorage.getItem('smash-cm-move'); } catch { /* 무시 */ }
   const now = performance.now();
@@ -165,6 +243,7 @@ export function autoUpdates() {
   if (!updAutoAt) { updAutoAt = now; return; }
   if (now - updAutoAt < 1200) return;
   updAutoDone = true;
+  if (news) { openNews(); return; }
   $('btn-updates').click();
 }
 const closeUpdates = () => $('updates').classList.add('hidden');
