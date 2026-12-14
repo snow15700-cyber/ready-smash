@@ -1,0 +1,119 @@
+// 🏠 내 집 0단계 시안 페이지 (home-mock.html) — 게임과 연결 없음. 왼쪽 = AI 참고 그림, 오른쪽 = 코드로 만든 3D 안.
+// 주소: ?v=2-A (안 번호) · &grid=1 (0.5m 칸) · &cam=eye (캐릭터 시점) · &shot=1 (위 버튼 숨김, 비교 스크린샷용)
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { makeCharacter } from '../../scene.js';
+import { HOUSE_PLANS } from './plans.js';
+import { houseKit, setGrid } from './homeBuild.js';
+
+const REFS = {
+  '0-1': ['원룸 — 바닷가 오두막', new URL('../../../docs/dev/ref/home/0-1-seaside-cabin.jpg', import.meta.url).href],
+  '0-2': ['투룸 — 눈 오는 밤 통창', new URL('../../../docs/dev/ref/home/0-2-snowy-loft.jpg', import.meta.url).href],
+  '0-3': ['쓰리룸 — 취미방', new URL('../../../docs/dev/ref/home/0-3-hobby-room.jpg', import.meta.url).href],
+};
+const SIZE = { 1: '원룸', 2: '투룸', 3: '쓰리룸' };
+const q = new URLSearchParams(location.search);
+if (q.get('shot') === '1') document.body.classList.add('shot');
+
+// ── 3D 무대
+const canvas = document.getElementById('cv');
+const ren = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+ren.setPixelRatio(Math.min(devicePixelRatio, 2));
+ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFSoftShadowMap;
+ren.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#f4ead8');
+scene.add(new THREE.HemisphereLight('#fff8ec', '#c9a57c', 1.5));
+const sun = new THREE.DirectionalLight('#fff0d8', 1.9);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
+Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 50 });
+sun.position.set(-6, 14, 9); scene.add(sun); scene.add(sun.target);
+const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
+const orbit = new OrbitControls(cam, canvas);
+orbit.enableDamping = true; orbit.maxPolarAngle = Math.PI * 0.47; orbit.minDistance = 3; orbit.maxDistance = 60;
+
+const char = makeCharacter('#e0333c');
+let house = null, kit = null, cur = null, grid = q.get('grid') === '1', eye = q.get('cam') === 'eye', spin = false;
+
+function roomLabel(text) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 80;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(255,255,255,0.92)'; g.beginPath(); g.roundRect(4, 8, 248, 64, 32); g.fill();
+  g.fillStyle = '#2b2a33'; g.font = 'bold 34px Pretendard, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 41);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false }));
+  s.scale.set(1.6, 0.5, 1); s.renderOrder = 5;
+  return s;
+}
+
+function show(id) {
+  const plan = HOUSE_PLANS.find((p) => p.id === id) || HOUSE_PLANS[0];
+  cur = plan;
+  if (house) scene.remove(house);
+  kit = houseKit();
+  const info = plan.build(kit) || {};
+  house = kit.root; scene.add(house);
+  setGrid(kit, grid);
+  // 방 이름표 (방이 둘 이상일 때)
+  const named = kit.rooms.filter((r) => r.name);
+  if (named.length > 1) for (const r of named) { const s = roomLabel(r.name); s.position.set((r.x0 + r.x1) / 2, 3.1, (r.z0 + r.z1) / 2); house.add(s); }
+  const [sx, sz] = info.spawn || [0, 0];
+  char.group.position.set(sx, 0.05, sz); char.group.rotation.y = Math.PI * 0.85; house.add(char.group);
+  // 글자
+  document.getElementById('no').textContent = plan.id;
+  document.getElementById('nm').textContent = `${SIZE[plan.size]} · ${plan.name}`;
+  document.getElementById('nt').textContent = plan.note;
+  const total = kit.rooms.reduce((a, r) => a + r.area, 0);
+  const byName = {};
+  for (const r of kit.rooms) { const n = r.name || '거실'; byName[n] = (byName[n] || 0) + r.area; }
+  document.getElementById('nums').innerHTML = (Object.keys(byName).length > 1 ? Object.entries(byName).map(([n, a]) => `<span>${n} ${a.toFixed(1).replace('.0', '')}㎡</span>`).join('') : '')
+    + `<span class="tot">바닥 ${total.toFixed(1).replace('.0', '')}㎡ · 0.5m 칸 ${Math.round(total / 0.25)}개</span>`;
+  const [rt, src] = REFS[plan.ref];
+  document.getElementById('refimg').src = src;
+  document.getElementById('reftag').textContent = `참고 그림 ${plan.ref} · ${rt}`;
+  // 카메라: 집 전체가 보이게 (앞오른쪽 위)
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+  for (const r of kit.rooms) { x0 = Math.min(x0, r.x0); x1 = Math.max(x1, r.x1); z0 = Math.min(z0, r.z0); z1 = Math.max(z1, r.z1); }
+  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, span = Math.max(x1 - x0, (z1 - z0) * 1.25);
+  home = { target: new THREE.Vector3(cx, 0.9, cz), pos: new THREE.Vector3(cx, 0.9, cz).add(new THREE.Vector3(0.62, 0.82, 1).normalize().multiplyScalar(span * 2.05 + 4)) };
+  setView();
+  for (const b of document.querySelectorAll('nav button[data-v]')) b.classList.toggle('on', b.dataset.v === plan.id);
+  history.replaceState(null, '', `?v=${plan.id}${grid ? '&grid=1' : ''}${eye ? '&cam=eye' : ''}${q.get('shot') === '1' ? '&shot=1' : ''}`);
+}
+let home = null;
+function setView() {
+  if (eye) {
+    const p = char.group.position.clone();
+    orbit.target.copy(p).add(new THREE.Vector3(0, 0.9, -1.2));
+    cam.position.copy(p).add(new THREE.Vector3(1.6, 2.6, 4.2));
+  } else { orbit.target.copy(home.target); cam.position.copy(home.pos); }
+  orbit.update();
+  document.getElementById('bEye').classList.toggle('on', eye);
+  document.getElementById('bGrid').classList.toggle('on', grid);
+}
+
+// ── 위 버튼 (묶음 1 = 집 모양 · 2 = 가구 · 3 = 차고·가구점은 다음 묶음에서)
+const nav = document.getElementById('nav');
+for (const s of [1, 2, 3]) {
+  const g = document.createElement('div'); g.className = 'grp';
+  g.innerHTML = `<b>${SIZE[s]}</b>` + HOUSE_PLANS.filter((p) => p.size === s).map((p) => `<button data-v="${p.id}">${p.id} ${p.name}</button>`).join('');
+  nav.appendChild(g);
+}
+nav.insertAdjacentHTML('beforeend', '<div class="grp"><b>다음 묶음</b><button disabled>🛋️ 가구 8개</button><button disabled>🚗 차고 · 🛋️ 가구점</button></div>');
+nav.addEventListener('click', (e) => { const v = e.target.closest('button[data-v]')?.dataset.v; if (v) show(v); });
+document.getElementById('bGrid').onclick = () => { grid = !grid; setGrid(kit, grid); setView(); };
+document.getElementById('bEye').onclick = () => { eye = !eye; setView(); };
+document.getElementById('bSpin').onclick = (e) => { spin = !spin; orbit.autoRotate = spin; e.target.classList.toggle('on', spin); };
+orbit.autoRotateSpeed = 1.2;
+
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * ren.getPixelRatio()) || canvas.height !== Math.round(h * ren.getPixelRatio())) { ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+}
+show(q.get('v') || HOUSE_PLANS[0].id);
+let frames = 0;
+ren.setAnimationLoop(() => {
+  resize(); orbit.update(); ren.render(scene, cam);
+  if (++frames === 3) window.__ready = true; // 스크린샷 신호
+});
+window.__home = { show, HOUSE_PLANS };
