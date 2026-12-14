@@ -51,7 +51,7 @@ const bagN = (p) => MK.bagCount(bagList(p));
 // 40: 오늘(한국 날짜) 물고기를 팔아 받은 코인 — 하루 MK.DAY_CAP까지
 const fishUsed = (p) => (p.fishDay === koreaDay(nowMs()) ? p.fishDayCoins || 0 : 0);
 const addFishDay = (p, c) => { const u = fishUsed(p), d = koreaDay(nowMs()); if (p.fishDay !== d) p.fishDayN = 0; p.fishDay = d; p.fishDayCoins = u + c; }; // 64: 날짜가 바뀌면 오늘 잡은 수도 0
-const FISH_ACH = ['fish10', 'fish_all', 'junk_all', 'fish_bread', 'fish_big', 'fish_legend', 'fish_perf10'];
+const FISH_ACH = ['fish10', 'fish_all', 'junk_all', 'fish_bread', 'fish_big', 'fish_legend', 'fish_perf10', 'fish_dev'];
 // 44 🛒: 회차마다 팔린 수 기록 db.fishSold[회차][물고기][사람] = 마리 (팔기 + 꽉 찬 가방)
 function addSold(db, p, id, n) {
   const per = MK.periodKey(MK.period(nowMs()));
@@ -141,7 +141,7 @@ function localFish(fn, a, p, db, now) {
       fish10: dex.filter((id) => FR.CATCH[id]?.kind === 'fish').length >= 10,
       fish_all: FR.SPECIES.filter((s) => s.cond !== 'xmas').every((s) => dex.includes(s.id)),
       junk_all: FR.JUNK.filter((s) => s.cond !== 'xmas').every((s) => dex.includes(s.id)),
-      fish_bread: c.item === 'baguette', fish_big: c.kind === 'fish' && (c.s ?? c.cm) >= FR.BIG_CM, fish_legend: c.kind === 'fish' && c.grade === 'legend', fish_perf10: run >= 10,
+      fish_bread: c.item === 'baguette', fish_big: c.kind === 'fish' && (c.s ?? c.cm) >= FR.BIG_CM, fish_legend: c.kind === 'fish' && c.grade === 'legend', fish_dev: c.item === 'xm_dev', fish_perf10: run >= 10,
     };
     p.ach ||= {};
     const fresh = [];

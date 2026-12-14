@@ -1304,8 +1304,13 @@ body.xw-cutting > :not(#c):not(#xw-cut) { visibility: hidden !important; }
 .xn-coins i { font-style: normal; display: flex; flex-direction: column; align-items: center; min-width: 0; flex: 1; max-width: 120px; padding: 6px 4px 5px; border-radius: 12px; background: rgba(12, 44, 85, .82); color: #EAE0CF; font-size: 12px; box-shadow: 0 3px 0 rgba(0, 0, 0, .25); }
 .xn-coins b { font-size: 22px; line-height: 1.1; color: #FAB95B; text-shadow: 0 2px 0 rgba(0, 0, 0, .35); }
 /* 📢 업데이트 창 맨 위 '❄️ 겨울 맞이 대단장 다시 보기' 배너 (news.js newsCard) */
-.upd-xmas-news { display: flex; align-items: center; gap: 12px; border-radius: 16px; padding: 12px 14px; background: radial-gradient(120% 120% at 0% 0%, #3B5A78, #213448 70%); border: 2px solid #EAE0CF; color: #fff6e6; }
+.upd-xmas-news { position: relative; margin-top: 6px; display: flex; align-items: center; gap: 12px; border-radius: 16px; padding: 12px 14px; background: radial-gradient(120% 120% at 0% 0%, #3B5A78, #213448 70%); border: 2px solid #EAE0CF; color: #fff6e6; }
 .upd-xmas-news > div { flex: 1; min-width: 0; }
+/* ✨ 은은한 노란 빛 — 📢 업데이트 버튼 깜빡임(ui/glow.js)과 같은 색·속도, 창이 떠 있는 동안 계속 (사용자 요청 12/14) */
+.upd-xmas-news::after { content: ''; position: absolute; inset: -2px; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 0 2px rgba(255, 214, 120, .75), 0 0 16px 3px rgba(255, 196, 90, .55); opacity: 0; animation: pz-glow 2.4s ease-in-out infinite; }
+@keyframes pz-glow { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .upd-xmas-news::after { animation: none; opacity: .7; } }
 .upd-xmas-news b { font-size: 17px; color: #FAB95B; }
 .upd-xmas-news p { margin: 2px 0 0; font-size: 13px; color: #EAE0CF; }
 .upd-xmas-news button { flex: none; font-size: 15px; padding: 9px 14px; background: #FAB95B; color: #0C2C55; box-shadow: 0 3px 0 #b9832f; }
