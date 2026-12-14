@@ -72,6 +72,7 @@ button.gear:active:not(:disabled) { box-shadow: none; transform: scale(.94); }
 .me-menu .me-cam input:checked::after { transform: translateX(16px); }
 .me-stats { display: flex; gap: 6px; }
 .me-stats span { min-width: 64px; text-align: center; border-radius: 14px; padding: 5px 10px; font-size: 13px; font-weight: 500; color: rgba(255,255,255,.75); white-space: nowrap; }
+.me-stats span.me-stat { cursor: pointer; }
 .me-stats b { display: block; font-weight: 700; font-size: 19px; color: #fff; }
 .me-stats span.guest { font-size: 13px; padding: 6px 12px; }
 

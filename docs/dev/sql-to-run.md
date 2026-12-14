@@ -6,7 +6,7 @@
 > **86(12/10 사용자 실행 완료)**: 첫 버전 → 수리 SQL(저장소 밖) → **고친 86번 다시 실행**, search_path 확인 SQL 결과 0줄(사용자 확인). 86 내용: 경기 타임아웃·분쟁 = 참여 코인만, 하루 경기 코인 500(사용자 확정), 낚시 쿨다운 5초·행 잠금, PIN 누진·기존 PIN 검증·bcrypt 12, 세션 절대 만료 90일, 닉네임 금칙어, revoke·search_path 정리.
 > **87·88·89·90(12/10 사용자 실행 완료)**: 손님 닉네임(N-01)·경기 결과 줄 고침(N-02)·복구 코드(N-04)·소원 금칙어·크리스마스 끝나는 날(L-12·L-13).
 > **91~94(12/10 사용자 실행 완료)**: 소원 신고·뽑기 천장 고침·기록 정리 함수·관리자 1단계.
-> 다음 새 SQL 번호는 **`115_...sql`**. (파일 이름은 숫자 순서로 실행 — `100`은 `99` 뒤, 점검 스크립트도 숫자 순) 새 파일이 옛 함수를 다시 만들면 `node scripts/sql-superseded.cjs`로 옛 파일 머리 '현행 아님' 표시를 고친다(주석만, 실행 불필요 · 점검이 확인). ⚠️ SQL은 로컬 점검(`node scripts/check.cjs --no-browser`) 통과 + 백업 확인 뒤에만(`docs/public-launch/safety.md`).
+> 다음 새 SQL 번호는 **`117_...sql`**. (파일 이름은 숫자 순서로 실행 — `100`은 `99` 뒤, 점검 스크립트도 숫자 순) 새 파일이 옛 함수를 다시 만들면 `node scripts/sql-superseded.cjs`로 옛 파일 머리 '현행 아님' 표시를 고친다(주석만, 실행 불필요 · 점검이 확인). ⚠️ SQL은 로컬 점검(`node scripts/check.cjs --no-browser`) 통과 + 백업 확인 뒤에만(`docs/public-launch/safety.md`).
 > search_path 확인 SQL(결과 0줄이어야 정상):
 > ```sql
 > select p.proname, p.proconfig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -47,6 +47,7 @@
 - **`113_break_bonus_off.sql`**(12/14, test, **실행 완료**(12/14, 사용자)) — ☕ 쉬는 시간 코인 +50% 폐기(사용자 12/14, `accounts.md` 7장): 1대1·2대2(`pingpong_match_result` 7칸·5칸)·혼자 하기(`pingpong_ai_rally`)를 107과 똑같이 다시 만들고 쉬는 시간 확인만 `pingpong__break_bonus_on`(늘 false)으로. 쉬는 시간 물고기(`pingpong__is_break`)는 그대로. 확인: `select public.pingpong__break_bonus_on(now());` → `false`.
 - **`114_vacation_set_coin.sql`**(12/14, test, **실행 완료**(12/14, 사용자)) — 🏖️ '휴가 중' 세트 = 탁구 코인 +25%(완전 +50%, 사용자 12/14 — 113으로 쉬는 시간 보너스가 없어져 효과가 사라졌던 것): `pingpong__set_of`(112와 같고 vacation kind만 'coin') + 경기·혼자 하기(113과 같고 'coin' 한 줄씩). 확인: `select kind, amount from public.pingpong__set_of('{"head":"head_straw","body":"body_hawaii","face":"face_happy"}'::jsonb);` → `coin 50`.
 - **`115_missions_v2.sql`**(12/14, main, **실행 완료**(12/14, 사용자 · `check_l01.sql` 0줄 확인)) — 📋 오늘의 미션 개편(사용자 확정 12/14): 기본 3개(09시·탁구·낚시 각 1개, 네온 출근길 해금자는 네온 미션 높은 비중) + 크리스마스 기간(`2026-12-14` ~ `xmas_end`) 🎄 2개 추가 = 총 5개 · 사람마다 매일 다른 미션 · B안 보상(개당 +30 · 기본 3개 올클 +50 · 🎄 2개 올클 +50 · 곰돌이 세트 보너스 유지) · DB 자동 동기화(`pingpong_mission_sync`) + 광장 이벤트(`pingpong_mission_event`) 추가. 확인: `check_l01.sql` 0줄.
+- **`116_my_ranks.sql`**(12/14, test, **실행 전**) — 🏆 광장 오른쪽 위 내 순위 3칸(탁구 총 승리 순위 · 낚시 이번 주 순위 · 09시 제일 높은 순위 맵): 읽기 전용 함수 `pingpong_my_ranks` 하나 추가만(표·코인·기존 함수 안 바꿈). 아무 때나 실행해도 됨(실행 전엔 test 화면 3칸이 `-`로만 보임). 확인: `select public.pingpong_my_ranks('');` → `{"status" : "no_session"}` · `check_l01.sql` 0줄.
 
 > **86번 말미 revoke 규칙**: 86번 SQL 말미에는 14/33번 revoke(옛 정산 함수 5개 + `pingpong_record_rally`)가 매번 포함돼 있다. 이후 어떤 파일을 재실행해도 86번을 다시 실행하면 옛 함수가 닫힌다.
 > **단일 파일 재실행 금지**: 13·18·19·24·27번을 다시 실행하면 옛 정산 함수가 다시 열린다. 그 뒤에는 반드시 14/33번(또는 86번)을 다시 실행한다. `check.cjs`는 옛 파일을 다시 실행한 뒤 `restoreFinal()`로 모든 함수를 최종 버전(처음 전체 실행 직후 찍어 둔 것)으로 되돌리고, 맨 끝에서 최종 버전이 아닌 함수가 0개인지 확인한다(E-05). **86번을 다시 실행하면 88번도 다시**(경기 결과 함수를 86이 덮음).

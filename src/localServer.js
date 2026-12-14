@@ -1302,6 +1302,35 @@ export function localServer(fn, a) {
       .slice(0, 50);
     rows.forEach((x, i) => { x.rank = i && rows[i - 1].score === x.score ? rows[i - 1].rank : i + 1; });
     return rows;
+  } else if (fn === 'pingpong_my_ranks') { // 116 🏆 광장 오른쪽 위 내 순위 3칸 (탁구 · 낚시 이번 주 · 09시)
+    const p = me();
+    if (!p) return { status: 'no_session' };
+    const wins = (p.wins_1v1 || 0) + (p.wins_2v2 || 0);
+    const pingpong = wins > 0 ? { rank: 1 + Object.values(db.players).filter((q) => (q.wins_1v1 || 0) + (q.wins_2v2 || 0) > wins).length, wins } : null;
+    const since = fishWeekStart(now);
+    const weekLogs = (db.fishLog || []).filter((l) => l.at >= since);
+    const myFish = weekLogs.filter((l) => l.pid === p.id);
+    const maxCm = myFish.length ? Math.max(...myFish.map((l) => l.cm)) : null;
+    const fish = maxCm != null ? { rank: 1 + weekLogs.filter((l) => l.cm > maxCm).length, cm: maxCm } : null;
+    const order = ['gaiden', 'night', 'evening', 'morning'];
+    const pickBest = (list) => list.sort((x, y) => x.rank - y.rank || order.indexOf(x.course) - order.indexOf(y.course))[0] || null;
+    const fameMine = [];
+    for (const c of CM.CM_COURSES) {
+      const fames = (db.cmFame || []).filter((x) => x.course === c).sort((x, y) => (y.eb || 60) - (x.eb || 60) || (x.ebAt ?? Infinity) - (y.ebAt ?? Infinity) || x.clearedAt - y.clearedAt);
+      const idx = fames.findIndex((x) => x.pid === p.id);
+      if (idx >= 0) fameMine.push({ rank: idx + 1, course: c, kind: 'fame' });
+    }
+    let commute = pickBest(fameMine);
+    if (!commute) {
+      const topMine = [];
+      for (const c of CM.CM_COURSES) {
+        const tops = (db.cmTop || []).filter((x) => x.course === c);
+        const mt = tops.find((x) => x.pid === p.id);
+        if (mt) topMine.push({ rank: 1 + tops.filter((y) => y.secs > mt.secs).length, course: c, kind: 'top' });
+      }
+      commute = pickBest(topMine);
+    }
+    return { status: 'ok', pingpong, fish, commute };
   } else if (fn === 'pingpong_achievements' || fn === 'pingpong_set_title' || fn === 'pingpong_ach_match' || fn === 'pingpong_ach_people') {
     const p = me();
     if (!p) out = { status: 'no_session' };
