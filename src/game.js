@@ -153,6 +153,7 @@ export class Game {
     this.endSmash();
     this.smashFly = null;
     this.w.smashLook.clear();
+    this.w.smashFinish.stop();
     endVictory(this.vic);
     this.vic = null;
     if (!this.spectator) syncVictoryPick(null);
@@ -418,6 +419,7 @@ export class Game {
         break;
       case 'serveReady':
         this.phase = 'serve';
+        this.lastSmashFx = null;
         this.smashWatch = null;
         this.hatched = null;
         this.endSmash();
@@ -465,6 +467,7 @@ export class Game {
         this.w.tableRally = ev.rally;
         this.net.incoming = ev.kind === 'chance' || ev.kind === 'smash' ? ev.kind : null;
         if (ev.cut) this.net.cutUsed = true;
+        this.lastSmashFx = ev.kind === 'smash' ? ev.fx || this.fxOf(ev.side, ev.slot ?? 0) : null; // 💫 못 받으면 마무리 장면
         const mine = this.isMe(ev.side, ev.slot ?? 0);
         const wasPredicted = this.predicted && mine && Math.abs(this.predicted.t - ev.t) < 1e-6;
         this.predicted = null;
@@ -528,6 +531,9 @@ export class Game {
         this.holdPos = null;
         this.pendingHit = null;
         this.expect = null;
+        // 💫 전설 스매시를 못 받음: 그 사람에게 마무리 장면 (다음 서브 전까지, 보기만)
+        if (this.lastSmashFx) this.w.smashFinish.start(this.lastSmashFx, { char: this.charOf(ev.side, ev.slot ?? 0), me: this.isMe(ev.side, ev.slot ?? 0), now: performance.now() / 1000 });
+        this.lastSmashFx = null;
         if (this.isMe(ev.side, ev.slot ?? 0)) {
           this.hud.judge('miss');
           this.stats.perfectStreak = 0;
@@ -715,7 +721,9 @@ export class Game {
 
     if (this.cutOpaque && (now > this.cutOpaque.until || !this.smash)) { this.cutOpaque.c.setOpacity(0.38, 0.9); this.cutOpaque = null; } // 다시 반투명 (탁구대를 가리지 않게)
     // 🎬 전설 컷신 (카메라는 선수 화면과 관중석 1인칭에서만, 관전 자유 시점은 그대로)
-    w.smashCut.frame(now, dt, w.ball, !victoryCamOn(this.vic, now) && (!this.spectator || this.view === 'me'));
+    const camOk = !victoryCamOn(this.vic, now) && (!this.spectator || this.view === 'me');
+    w.smashCut.frame(now, dt, w.ball, camOk);
+    w.smashFinish.frame(performance.now() / 1000, dt, camOk);
 
     // 타이밍 링
     const showRing = ex && this.isMe(ex.side, ex.slot) && !ex.whiffed && (this.phase === 'toss' || this.phase === 'rally');

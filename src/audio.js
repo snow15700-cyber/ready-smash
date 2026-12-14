@@ -822,6 +822,29 @@ export function playSmashCut(kind, pos, e0 = 0, D = 3) {
   }
 }
 
+// 💫 전설 스매시 마무리 장면 소리 (smashFinish.js, 시간표 FT). 못 받은 사람 자리에서
+export function playSmashFinish(kind, pos) {
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  const out = chain(t, pos, 0.8, true);
+  if (kind === 'winter') {
+    crackle(out, t, 34, 0.28, 2500, 9000, 0.28, 'highpass'); // 쩌저적 얼어붙음
+    mode(out, t, 70, 0.45, 0.25, 0.5);
+    mode(out, t + 0.22, 2349, 0.1, 0.5); mode(out, t + 0.22, 3136, 0.07, 0.5); // 꽁! (맑은 얼음 소리)
+    for (const e of [1.15, 1.25, 1.32]) tick(out, t + e, 2200 + e * 600, 3, 0.45, 0.012); // 쩍 · 쩍 · 쩍
+    const s = t + 1.38; // 와장창
+    burst(out, s, { type: 'highpass', f: 3000, q: 0.7, amp: 0.5, a: 0.002, d: 0.08 });
+    crackle(out, s, 40, 0.5, 2500, 11000, 0.35, 'highpass');
+    [2637, 3520, 4186, 5274].forEach((f, i) => mode(out, s + i * 0.03, f, 0.12, 0.35));
+    mode(out, s, 55, 0.5, 0.2, 0.4);
+    // 덜덜 (떨리는 낮은 소리)
+    const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(150, s + 0.1);
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 22; const lg = ctx.createGain(); lg.gain.value = 40; lfo.connect(lg).connect(o.frequency);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, s + 0.1); g.gain.exponentialRampToValueAtTime(0.06, s + 0.18); g.gain.exponentialRampToValueAtTime(0.0001, s + 0.55);
+    o.connect(g).connect(out); o.start(s + 0.1); o.stop(s + 0.58); lfo.start(s + 0.1); lfo.stop(s + 0.58);
+  }
+}
+
 // 💥 스매시가 탁구대에 꽂힘 (첫 바운드, 시안마다)
 export function playSmashBounce(pos, when, look = 'fire') {
   if (!ctx) return;

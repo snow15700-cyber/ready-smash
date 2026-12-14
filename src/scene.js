@@ -3,11 +3,12 @@ import * as THREE from 'three';
 import { canvasTex as baseCanvasTex } from './util.js';
 import { createFx } from './fx.js';
 import { makeBall, ballFx } from './balls.js';
-import { playCrack, playPeep, playRoar, playSmashCut } from './audio.js';
+import { playCrack, playPeep, playRoar, playSmashCut, playSmashFinish } from './audio.js';
 import { TABLE_L, TABLE_W, HALF_L, HALF_W, TY, NET_H, HIT_Z, sideSign, ballPos } from './physics.js';
 import { createCrowd } from './crowd.js';
 import { createSmashLook } from './smashLook.js';
 import { createSmashCut } from './smashCut.js';
+import { createSmashFinish } from './smashFinish.js';
 import { makeTable } from './tables.js';
 import { buildPlaza } from './arena-plaza.js';
 import { bakeArena } from './arena-bake.js';
@@ -510,6 +511,7 @@ export function createWorld(canvas) {
   const ballBfx = ballFx(scene, fx); // 탁구공의 튈 때·스매시·알 깨짐 효과
   const smashLook = createSmashLook(scene, camera, fx); // 💥 스매시 연출 꾸미기 (smash.md 2-2 시안)
   const smashCut = createSmashCut(scene, camera, fx, playSmashCut); // 🎬 전설 스매시 컷신 (smash.md 4단계)
+  const smashFinish = createSmashFinish(scene, camera, fx, playSmashFinish); // 💫 전설 스매시 마무리 장면 (못 받은 사람)
   const stageVis = [];
   smashCut.onTex = (t) => renderer.initTexture(t); // 컷신 배경 그림을 미리 올려 둠 (처음 나올 때 멈칫 없게)
   smashCut.canvas = renderer.domElement; // 임팩트 프레임(색 뒤집기)은 캔버스에 필터만
@@ -552,6 +554,7 @@ export function createWorld(canvas) {
     shake: 0,
     smashCharge: 0, // 💥 스매시 멈춤 진행 (0~1, 공 빛) — game.js smashFrame
     smashCut, // 🎬 전설 스매시 컷신 — game.js startSmash·update
+    smashFinish, // 💫 전설 스매시 마무리 장면 — game.js 'miss'·update
     smashLook, // 💥 스매시 연출 꾸미기 (모으기 장식·출발·꼬리·튈 때) — game.js가 부름
     timeScale: 1, // 💥 스매시 멈춤 동안 세상 빠르기 (1 = 보통)
     // 느려지는 시계 (main.js가 매 프레임 맨 앞에서 한 번): 관중·배경 움직임용
