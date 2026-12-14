@@ -11,6 +11,9 @@ import * as THREE from 'three';
 import { rng, easeOut as ease } from './util.js';
 import { fxTex } from './fx.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { lite } from './plazaLook.js';
+
+const still = () => lite.step >= 1; // ?lite=1 이상이면 상시 움직임 멈춤
 
 export const BALL_R = 0.028; // 보이는 공 반지름 (scene.js의 기본 공과 같음)
 
@@ -759,7 +762,8 @@ BUILD.xmas_deernose = () => {
   return b;
 };
 
-// 🎄 05-02 눈 뭉치 (전설): 다면체 뽀송 눈덩이 + 튈 때마다 눈가루 + 스매시 눈보라 꼬리
+// 🎄 05-02 눈 뭉치 (전설, docs/dev/xmas-legend.md 5)): 다면체 뽀송 눈덩이 + 햇빛 받은 눈처럼 자잘한 반짝임(셰이더)
+// + 튈 때 눈가루·탁구대에 눈 자국 도장(잠깐 남았다 녹음) + 스매시 얼음 혜성(파란 빛 + 긴 꼬리 + 눈결정)
 BUILD.xmas_snow = () => {
   const b = base('spin');
   const geo = new THREE.IcosahedronGeometry(1, 2);
@@ -770,19 +774,51 @@ BUILD.xmas_snow = () => {
     p.setXYZ(i, v.x * n, v.y * n, v.z * n);
   }
   geo.computeVertexNormals();
-  mesh(geo, lam('#f4f9ff', { emissive: '#89c4f4', emissiveIntensity: 0.22, flatShading: true }), b.spin);
+  const m = lam('#f4f9ff', { emissive: '#89c4f4', emissiveIntensity: 0.22, flatShading: true });
+  // 반짝임: 겉면을 작은 칸으로 나눠, 칸마다 정해진 박자에 잠깐 하얗게 (그래픽 카드 계산, 그리기 0 추가)
+  const su = { uT: { value: 0 }, uIce: { value: 0 } };
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, su);
+    sh.vertexShader = 'varying vec3 vObj;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vObj = position;');
+    sh.fragmentShader = 'uniform float uT, uIce;\nvarying vec3 vObj;\nfloat hh(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453); }\n'
+      + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  vec3 cel = floor(vObj * 7.0);
+  float ph = hh(cel);
+  float tw = fract(uT * (0.8 + ph) + ph * 7.0);
+  float sp = smoothstep(0.86, 1.0, hh(cel + 3.1)) * smoothstep(0.0, 0.15, tw) * (1.0 - smoothstep(0.15, 0.45, tw));
+  totalEmissiveRadiance += vec3(0.9, 0.97, 1.0) * sp * 1.6 + vec3(0.25, 0.6, 1.0) * uIce;`);
+  };
+  mesh(geo, m, b.spin);
   const halo = spr('glow', '#bfe8ff', 0.095, b.root);
+  let tt = 0, ice = 0, rally = 0, grow = 1;
+  // 랠리가 길수록 눈덩이가 조금씩 커짐 (탁구대에 튈 때마다 +1%, 최대 1.1배, 12/14 사용자 확정). 보기만 — 판정·공 크기 그대로.
+  // 바닥에 떨어지거나 공이 사라지면(득점·새 서브) 원래 크기로
+  b.root.userData.bounce = ({ pos } = {}) => { if (pos && pos[1] < 0.5) rally = 0; else rally = Math.min(10, rally + 1); };
   b.root.userData.tick = (t, dt, s) => {
     b.move(dt, s);
+    if (!b.root.visible) rally = 0;
+    grow += (1 + rally * 0.01 - grow) * Math.min(1, dt * 6);
+    b.spin.scale.setScalar(grow);
+    if (!still()) tt += dt;
+    su.uT.value = tt;
+    ice += ((s.smash ? 1 : 0) - ice) * Math.min(1, dt * 10); // 스매시 = 얼음 혜성
+    su.uIce.value = ice * 0.55;
     halo.visible = true;
-    halo.material.opacity = (s.smash ? 0.55 : 0.24) + Math.sin(t * 5) * 0.06;
+    halo.material.color.set(ice > 0.5 ? '#7cc8ff' : '#bfe8ff');
+    halo.scale.setScalar(0.095 * grow * (1 + ice * 0.6));
+    halo.material.opacity = (s.smash ? 0.55 : 0.24) + ice * 0.3 + (still() ? 0 : Math.sin(tt * 5) * 0.06);
   };
   b.root.userData.fx = {
     bounce(emit, { smash }) {
       emit({ tex: 'dot', n: smash ? 14 : 7, color: ['#ffffff', '#d8f3ff'], size: 0.018, life: 0.65, speed: smash ? 1.5 : 0.9, up: 1.0, g: 3.5, wob: 0.2 });
       emit({ tex: 'puff', n: smash ? 4 : 2, color: '#f2f9ff', size: 0.055, grow: 1.8, life: 0.55, speed: 0.3, up: 0.35, g: -0.1, alpha: 0.55 });
+      if (smash) { // 얼음 혜성이 꽂힘: 눈결정 팡 + 파란 고리
+        emit({ tex: 'star4', n: 8, color: ['#ffffff', '#9fdcff', '#6fc0ff'], size: 0.04, life: 0.6, speed: 1.2, up: 0.8, g: 2, add: true, spin: 6 });
+        emit({ tex: 'ring', n: 1, color: '#9fdcff', size: 0.05, grow: 5, life: 0.4, speed: 0, up: 0, add: true });
+      }
     },
-    trail: { tex: 'star4', color: ['#ffffff', '#bfe8ff'], size: 0.042, life: 0.32, rate: 45 },
+    mark: 'snow', // 탁구대에 눈 자국 도장 (잠깐 남았다 녹음, ballFx 자국 5장 돌려 씀)
+    trail: { tex: ['glow', 'glow', 'star4', 'star4', 'dot'], color: ['#6fc0ff', '#9fdcff', '#ffffff', '#d8f3ff'], size: 0.05, life: 0.6, rate: 75 },
   };
   return b;
 };
@@ -904,6 +940,18 @@ export function ballFx(scene, fx) {
   };
   const TEX = {
     scorch: markTex([[0, 'rgba(255,220,120,1)'], [0.25, 'rgba(255,120,20,0.9)'], [0.55, 'rgba(60,20,10,0.6)'], [1, 'rgba(0,0,0,0)']]),
+    snow: (() => { // 눈 자국: 하얀 눈 도장 + 둘레 눈가루 점
+      const c = document.createElement('canvas'); c.width = c.height = 128;
+      const g = c.getContext('2d');
+      const gr = g.createRadialGradient(64, 64, 0, 64, 64, 50);
+      gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(0.55, 'rgba(240,248,255,0.85)'); gr.addColorStop(0.8, 'rgba(210,232,255,0.4)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.beginPath();
+      for (let i = 0; i <= 24; i++) { const a = (i / 24) * Math.PI * 2, r = 44 + Math.sin(i * 2.7) * 6; g.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); }
+      g.fill();
+      const r = rng(11);
+      for (let i = 0; i < 26; i++) { const a = r() * Math.PI * 2, d = 46 + r() * 16; g.fillStyle = `rgba(255,255,255,${0.5 + r() * 0.5})`; g.beginPath(); g.arc(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 1.5 + r() * 3, 0, Math.PI * 2); g.fill(); }
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+    })(),
     crater: markTex([[0, 'rgba(30,26,40,0.75)'], [0.45, 'rgba(50,46,60,0.55)'], [0.62, 'rgba(210,205,225,0.5)'], [0.75, 'rgba(120,115,135,0.25)'], [1, 'rgba(0,0,0,0)']]),
   };
   const marks = [];
@@ -1028,7 +1076,7 @@ export function ballFx(scene, fx) {
       for (const mk of marks) {
         if (!mk.m.visible) continue;
         mk.age += dt;
-        const k = mk.age / (mk.kind === 'crater' ? 2.2 : 1.6);
+        const k = mk.age / (mk.kind === 'crater' ? 2.2 : mk.kind === 'snow' ? 1.8 : 1.6);
         if (k >= 1) { mk.m.visible = false; continue; }
         mk.m.material.opacity = (1 - k) * (1 - k) * 0.9;
         mk.m.scale.setScalar(mk.size * (0.7 + 0.3 * ease(mk.age * 6)));

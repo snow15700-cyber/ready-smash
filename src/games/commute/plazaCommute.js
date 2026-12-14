@@ -12,6 +12,7 @@ import { gotAch } from '../../ui/titles.js';
 import { ACH } from '../../achievements.js';
 import { CM_COURSES, CM_COURSE_NAME, cmDevOk } from './rules.js';
 import { PARKING, toWorld } from '../../campusLayout.js';
+import { fillBg, flakes, holly, roofTheme, snowCap } from '../../plazaSigns.js';
 import { hud } from '../../ui/hud.js';
 import { esc, myNick } from '../../ui/state.js';
 import { logNews } from '../../ui/plazaLog.js';
@@ -111,11 +112,16 @@ function makeRoofSign() {
   const c = document.createElement('canvas');
   c.width = 1024; c.height = 300;
   const g = c.getContext('2d');
-  g.fillStyle = '#1b2440'; g.beginPath(); g.roundRect(8, 8, 1008, 284, 46); g.fill();
-  g.strokeStyle = '#ffc83d'; g.lineWidth = 12; g.stroke();
+  const R = roofTheme(), top = R.cap ? 26 : 8; // 🎄 겨울 색 (plazaSigns.js, 12/13 사용자 요청)
+  fillBg(g, R.bg, top, 292); g.beginPath(); g.roundRect(8, top, 1008, 292 - top, 46); g.fill();
+  g.strokeStyle = R.border; g.lineWidth = 12; g.stroke();
+  if (R.inner) { g.strokeStyle = R.inner; g.lineWidth = 4; g.beginPath(); g.roundRect(26, top + 18, 972, 292 - top - 36, 34); g.stroke(); }
+  if (R.flakes) flakes(g, 8, top, 1016, 292, 40);
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = 'bold 96px Jua, sans-serif'; g.fillStyle = '#ffe08a';
-  g.fillText('🚗 09시까지 출근하세요', 512, 112, 960);
+  g.font = 'bold 96px Jua, sans-serif'; g.fillStyle = R.title;
+  g.fillText('🚗 09시까지 출근하세요', 512, 112, R.holly ? 860 : 960);
+  if (R.cap) snowCap(g, 30, 994, top + 2, 20);
+  if (R.holly) holly(g, 64, top + 14, 1.4);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   const grp = new THREE.Group();
@@ -129,8 +135,8 @@ function makeRoofSign() {
   const pc = document.createElement('canvas');
   pc.width = 640; pc.height = 120;
   const pg = pc.getContext('2d');
-  pg.fillStyle = '#ff8a3d'; pg.beginPath(); pg.roundRect(6, 6, 628, 108, 54); pg.fill();
-  pg.strokeStyle = '#fff3dc'; pg.lineWidth = 6; pg.stroke();
+  pg.fillStyle = R.pill; pg.beginPath(); pg.roundRect(6, 6, 628, 108, 54); pg.fill();
+  pg.strokeStyle = R.pillEdge; pg.lineWidth = 6; pg.stroke();
   pg.fillStyle = '#fff'; pg.font = 'bold 62px Jua, sans-serif'; pg.textAlign = 'center'; pg.textBaseline = 'middle';
   pg.fillText('▶ 누르면 바로 출발!', 320, 63, 600);
   const ptex = new THREE.CanvasTexture(pc);
@@ -328,6 +334,7 @@ window.smashCommute = {
   async finish(run, secs, stat) {
     const r = await commuteFinish(run, secs, stat);
     shareNews(r);
+    if (r?.status === 'ok') import('../../ui/missions.js').then((m) => m.syncMissions()).catch(() => {});
     return { ...coinsChanged(r), new: withAch(r.new) };
   },
   async gacha() { const r = await commuteGacha(); return { ...coinsChanged(r), ach: withAch(r.ach) }; },

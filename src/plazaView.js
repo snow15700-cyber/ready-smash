@@ -3,6 +3,7 @@
 // 보기만 하는 장면이라 경기 판정과 상관없음. 네트워크·화면 흐름은 src/ui/plaza.js.
 import { bakeChar } from './charBake.js';
 import * as THREE from 'three';
+import { makeSign, drawSign } from './plazaSigns.js';
 import { BUBBLE_IN, PLAZA } from './arena-plaza.js';
 import { SHOP_D } from './campusShops.js';
 import { bubble } from './crowd.js';
@@ -226,32 +227,6 @@ function makeSeatMark(team) {
   g.position.y = 0.022;
   return { g, ring, fill };
 }
-function makeSign() {
-  const c = document.createElement('canvas');
-  c.width = 640; c.height = 200;
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-  sp.scale.set(2.6, 0.81, 1);
-  sp.renderOrder = 5;
-  return { sp, c, tex, key: '' };
-}
-function drawSign(sg, lines, color) {
-  const key = JSON.stringify([lines, color]);
-  if (sg.key === key) return;
-  sg.key = key;
-  const g = sg.c.getContext('2d'), W = sg.c.width, H = sg.c.height;
-  g.clearRect(0, 0, W, H);
-  g.fillStyle = 'rgba(28,38,66,.82)';
-  g.beginPath(); g.roundRect(6, 6, W - 12, H - 12, 40); g.fill();
-  g.strokeStyle = color; g.lineWidth = 8; g.stroke();
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillStyle = '#fff'; g.font = 'bold 64px Jua, sans-serif';
-  g.fillText(lines[0] || '', W / 2, lines[1] ? 66 : H / 2);
-  if (lines[1]) { g.fillStyle = '#ffe9a8'; g.font = 'bold 50px Jua, sans-serif'; g.fillText(lines[1], W / 2, 140); }
-  sg.tex.needsUpdate = true;
-}
-
 // 경기장 거품 원(plaza.md 16장): 경기 중인 탁구대 둘레 바닥에 천천히 도는 주황 불꽃 고리 마법진 (반지름 = 들어가기 BUBBLE_IN 6m)
 function ringTex(dashes) {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 64;

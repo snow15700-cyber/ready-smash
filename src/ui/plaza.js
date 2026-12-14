@@ -297,7 +297,9 @@ bubbleHooks.walk = (pt) => walkTo(pt, { keepSeat: true });
 // ⌨️ WASD 걷기 (ui/plazaKeys.js, plaza/basics.md 1-1): 클릭 걷기가 되는 때만, 걷기 시작은 walkTo와 같은 준비
 const keys = initKeys({
   pz, view, myId, myFig, sendInfo, bubbleClip, bubbleLeave,
-  canMove: () => pz.shown && curScreen === 'lobby' && view.canInput() && !addonBusy(),
+  // 12/13 사용자: 매칭 잡힌 때 ~ 경기 끝날 때까지는 클릭 막기처럼 WASD도 막음
+  //  (경기 채널로 가는 중에 WASD를 누르면 unseat → leaveRoom 돼서 선수가 탁구대를 떠나 관전자처럼 돌아다니던 문제)
+  canMove: () => pz.shown && curScreen === 'lobby' && view.canInput() && !addonBusy() && !room && !game && !addons().some((a) => a.noWalk?.()),
   start: () => { if (bubbleSeated()) setSeated(false); unseat(); pz.route = []; pz.pending = null; closePhrases(); },
   speed: () => walkMul(),
 });
