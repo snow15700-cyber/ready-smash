@@ -48,6 +48,7 @@ let status = null; // 서버 상태 { on, count, opened_today, days, max }
 let loading = false;
 let lastLoad = 0;
 let loadedFor = null; // 누구 기준으로 불렀는지 (로그인 바뀌면 다시)
+let loadAgain = false; // 불러오는 중에 다시 불러 달라고 했는지
 let opening = false;
 let justOpened = null; // 방금 연 결과 { n, coins, special, fortune }
 
@@ -129,7 +130,9 @@ function buildBox() {
   return { group: g, body, lid, halo, badge, hit, lidOpen: 0, pop: 0 };
 }
 
-const ready = () => !!status?.on && account.loggedIn && !status.opened_today && (status.count || 0) < MAX;
+const who = () => (account.loggedIn ? account.nick : '');
+// 12/14: 지금 로그인한 사람의 상태일 때만 '열 수 있음' (로그인 전 상태가 남아 빨간 점이 뜨던 것)
+const ready = () => !!status?.on && account.loggedIn && loadedFor === who() && !status.opened_today && (status.count || 0) < MAX;
 
 const hitP = new THREE.Vector3();
 let pickerAdded = false;
@@ -164,20 +167,23 @@ function frame3d(dt, t) {
 
 // ───── 서버 ─────
 async function load(force = false) {
-  if (loading) return;
-  if (!force && performance.now() - lastLoad < 60e3 && loadedFor === (account.loggedIn ? account.nick : '')) return;
+  if (loading) { if (force) loadAgain = true; return; }
+  if (!force && performance.now() - lastLoad < 60e3 && loadedFor === who()) return;
   loading = true;
+  const asked = who(); // 물어본 때의 사람 — 답이 오는 사이 로그인하면 그 답은 '로그인 전' 것
   try {
     const r = await xmasGiftStatus();
     if (r) {
       status = r;
-      loadedFor = account.loggedIn ? account.nick : '';
+      loadedFor = asked;
       lastLoad = performance.now();
       render();
     }
   } finally {
     loading = false;
   }
+  // 답이 오는 사이 로그인이 바뀌었거나, 기다리는 동안 새로 불러 달라고 했으면 한 번 더
+  if (loadAgain || asked !== who()) { loadAgain = false; load(true); }
 }
 
 async function openGift() {
@@ -400,7 +406,7 @@ if (SEASON_XMAS) {
         box3d.group.visible = true;
         frame3d(dt, t);
       }
-      if (loadedFor !== (account.loggedIn ? account.nick : '') || performance.now() - lastLoad > 5 * 60e3) load();
+      if (loadedFor !== who() || performance.now() - lastLoad > 5 * 60e3) load();
     },
   });
 }
