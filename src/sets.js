@@ -4,7 +4,7 @@
 // 세트를 입으면(서버가 장착 정보 equip으로 판단): 칭호(업적 set_<id>), 완전 세트면 칭호 하나 더(setfull_<id>),
 // 그리고 컨셉에 맞는 코인 보너스 (완전 세트 = 2배). 퍼센트는 그 판(그 상황)의 코인 합에 붙고 올림.
 //   kind 'win'     이긴 판 코인 +pct%          'perfect' 퍼펙트 3연속이 나온 판 +pct%
-//   kind 'lose'    진 판에도 +flat              'break'   쉬는 시간 보너스 +50% → +(50+pct)%
+//   kind 'lose'    진 판에도 +flat              'coin'    탁구 코인(1대1·2대2·혼자 하기) +pct% (12/14, 옛 'break' 쉬는 시간 보너스 폐기)
 //   kind 'rally'   랠리 10회 넘긴 판 +pct%      'streak'  연승 보너스 받을 때 +flat
 //   kind 'daily'   하루 첫 접속 +flat           'ai'      혼자 하기 코인 +pct%
 //   kind 'mission' 미션 코인 +pct%
@@ -14,7 +14,7 @@ export const SETS = [
   { id: 'korea', name: '국가대표', head: 'head_band', body: 'body_uniform', third: 'face_glare', kind: 'win', pct: 15 },
   { id: 'chef', name: '오늘의 셰프', head: 'head_chef', body: 'body_apron', third: 'paddle_pan', kind: 'perfect', pct: 25 },
   { id: 'safety', name: '안전제일', head: 'head_hardhat', body: 'body_vest', third: 'face_sweat', kind: 'lose', flat: 8 },
-  { id: 'vacation', name: '휴가 중', head: 'head_straw', body: 'body_hawaii', third: 'face_happy', kind: 'break', pct: 25 },
+  { id: 'vacation', name: '휴가 중', head: 'head_straw', body: 'body_hawaii', third: 'face_happy', kind: 'coin', pct: 25 }, // 12/14 사용자: 쉬는 시간 +75% → 코인 +25% (SQL 114)
   { id: 'exam', name: '수험생', head: 'head_pass', body: 'body_padding', third: 'paddle_book', kind: 'rally', pct: 15 },
   { id: 'hiker', name: '등산왕', head: 'head_hiking', body: 'body_hiking', third: 'face_mustache', kind: 'streak', flat: 15 },
   { id: 'granny', name: '동네 할매', head: 'head_scarf', body: 'body_monpe', third: 'paddle_scoop', kind: 'daily', flat: 15 },
@@ -44,7 +44,7 @@ export function setBonusText(s, full = false) {
     win: `이긴 판 코인 +${n}%`,
     perfect: `퍼펙트 3연속이 나온 판 코인 +${n}%`,
     lose: `진 판에도 코인 +${n}`,
-    break: `쉬는 시간 보너스 +50% → +${50 + n}%`,
+    coin: `탁구 코인 +${n}% (1대1·2대2·혼자 하기)`,
     rally: `랠리 10회 넘긴 판 코인 +${n}%`,
     streak: `연승 보너스 받을 때 +${n}`,
     daily: `하루 첫 접속 코인 +${n}`,
