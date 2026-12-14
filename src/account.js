@@ -50,6 +50,7 @@ const EMPTY_STATS = { wins_1v1: 0, losses_1v1: 0, wins_2v2: 0, losses_2v2: 0, be
 function setUser(player, token) {
   account.player = { ...EMPTY_STATS, ...player };
   account.shop = null;
+  account.outfitSets = null;
   account.ach = null;
   account.nick = player.nick;
   account.guest = false;
@@ -340,6 +341,27 @@ export async function equipItem(cat, item) {
 export async function equipEmotes(items) {
   if (!account.loggedIn) return { status: 'guest' };
   return takeShop(await call('pingpong_equip_emotes', { p_token: token(), p_items: items }));
+}
+// 👕 옷 세트 3칸 (supabase/119_outfit_sets.sql, 🏠 내 집 1단계). account.outfitSets = [{ slot, look, icon }] | null(아직 안 불러옴)
+account.outfitSets = null;
+const takeSets = (r) => { if (r.status === 'ok' && Array.isArray(r.sets)) account.outfitSets = r.sets; return r; };
+export async function loadOutfitSets() {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeSets(await call('pingpong_outfit_sets_get', { p_token: token() }));
+}
+// 지금 옷(서버의 장착)을 칸에 저장 — 덮어쓰기
+export async function saveOutfitSet(slot, icon) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeSets(await call('pingpong_outfit_set_save', { p_token: token(), p_slot: slot, p_icon: icon }));
+}
+export async function setOutfitIcon(slot, icon) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeSets(await call('pingpong_outfit_set_icon', { p_token: token(), p_slot: slot, p_icon: icon }));
+}
+// 세트 입기. 결과 = 상점 정보 + skipped(지금 없어서 못 입은 아이템 id)
+export async function wearOutfitSet(slot) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeShop(await call('pingpong_outfit_set_wear', { p_token: token(), p_slot: slot }));
 }
 // 테스트용 감정표현 모두 받기 (가짜 서버에서만, 5단계에서 뽑기 통에 넣기 전까지 시험용)
 export async function testEmotes() {

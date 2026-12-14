@@ -161,6 +161,17 @@ async function sqlCheck() {
   const b = json(`public.pingpong_buy(${tk}, 'paddle_gold', 'coins')`);
   must(['ok', 'owned'].includes(b.status), '직접 구매 실패: ' + JSON.stringify(b).slice(0, 200));
   must(json(`public.pingpong_equip(${tk}, 'paddle', 'paddle_gold')`).status === 'ok', '장착 실패');
+  // 119 👕 옷 세트: 저장 = 지금 장착 복사 · 아이콘은 정해진 것만 · 입기 = 가진 것만(없는 것은 skipped, 그 칸 그대로)
+  must(json(`public.pingpong_outfit_set_save(${tk}, 1, '아무글')`).status === 'bad', '119: 정해진 아이콘이 아닌데 저장돼요');
+  must(json(`public.pingpong_outfit_set_wear(${tk}, 2)`).status === 'empty', '119: 빈 칸 입기가 empty가 아니에요');
+  const os1 = json(`public.pingpong_outfit_set_save(${tk}, 1, '😎')`);
+  must(os1.status === 'ok' && os1.sets[0]?.look?.paddle === 'paddle_gold' && os1.sets[0].icon === '😎', '119: 옷 세트 저장이 이상해요: ' + JSON.stringify(os1).slice(0, 200));
+  must(json(`public.pingpong_outfit_set_icon(${tk}, 1, '🔥')`).sets?.[0]?.icon === '🔥', '119: 아이콘 바꾸기 실패');
+  const headBefore = json(`public.pingpong_equip(${tk}, 'paddle', null)`).player.equip.head;
+  psql(DB, `update public.pingpong_outfit_sets s set look = look || '{"head":"head_gone_zz"}' from public.pingpong_players p where s.player_id = p.id and p.nick = '점검봇';`);
+  const ow = json(`public.pingpong_outfit_set_wear(${tk}, 1)`);
+  must(ow.status === 'ok' && ow.player.equip.paddle === 'paddle_gold' && ow.player.equip.head === headBefore && JSON.stringify(ow.skipped) === '["head_gone_zz"]',
+    '119: 옷 세트 입기가 이상해요(가진 것만·없는 것은 skipped): ' + JSON.stringify(ow).slice(0, 240));
   // 67 감정표현 4칸: 안 가진 것 X (68부터 위 뽑기에서 감정표현이 나올 수 있어 먼저 비움)
   psql(DB, `delete from public.pingpong_inventory v using public.pingpong_players p where v.player_id = p.id and p.nick = '점검봇' and v.item_id like 'emote_%';`);
   must(psql(DB, `select count(*) from public.pingpong_items where cat = 'emote' and on_sale;`).trim() === '25', '68: 감정표현 25개가 뽑기 통에 안 들어갔어요');

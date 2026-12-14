@@ -11,6 +11,7 @@ function achItems(p, id) { for (const it of ACH_ITEMS[id] || []) { p.owned ||= [
 import { boostAt, breakAt, breakBonusAt, nowMs } from './breaks.js';
 import { koreaDay, missionsFor, MISSION_ALL, MISSION_COIN, MISSION_XMAS_ALL, xmasMissionsOn } from './missions.js';
 import { setOf, setAmount, setLabel } from './sets.js';
+import { SET_CATS, SET_ICONS, lookOf } from './outfitSets.js';
 import * as FR from './games/fishing/rules.js';
 import * as MK from './games/fishing/market.js';
 import * as CR from './games/cats/rules.js';
@@ -1282,6 +1283,35 @@ export function localServer(fn, a) {
     else if (a.p_item == null) { p.equip = { ...p.equip }; delete p.equip[a.p_cat]; out = shopOut(p); }
     else if (!(p.owned || []).includes(a.p_item) || ITEM[a.p_item]?.cat !== a.p_cat) out = { status: 'not_owned' };
     else { p.equip = { ...p.equip, [a.p_cat]: a.p_item }; out = shopOut(p); }
+  } else if (fn.startsWith('pingpong_outfit_set')) { // 119 👕 옷 세트 3칸: 저장 = 서버의 지금 장착 복사 · 입기 = 가진 것만, 없는 것은 그 칸 그대로 + skipped
+    const p = me(), slot = a.p_slot;
+    const list = () => Object.entries(p.outfitSets || {}).map(([k, v]) => ({ slot: +k, look: v.look, icon: v.icon })).sort((x, y) => x.slot - y.slot);
+    const okSlot = Number.isInteger(slot) && slot >= 1 && slot <= 3;
+    if (!p) out = { status: 'no_session' };
+    else if (fn === 'pingpong_outfit_sets_get') out = { status: 'ok', sets: list() };
+    else if (fn === 'pingpong_outfit_set_save' || fn === 'pingpong_outfit_set_icon') {
+      if (!okSlot || !SET_ICONS.includes(a.p_icon)) out = { status: 'bad' };
+      else if (fn === 'pingpong_outfit_set_icon' && !p.outfitSets?.[slot]) out = { status: 'empty' };
+      else {
+        p.outfitSets = { ...p.outfitSets, [slot]: { look: fn === 'pingpong_outfit_set_save' ? lookOf(p.equip) : p.outfitSets[slot].look, icon: a.p_icon } };
+        out = { status: 'ok', sets: list() };
+      }
+    } else if (fn === 'pingpong_outfit_set_wear') {
+      const set = okSlot ? p.outfitSets?.[slot] : null;
+      if (!okSlot) out = { status: 'bad' };
+      else if (!set) out = { status: 'empty' };
+      else {
+        const eq = { ...p.equip }, skipped = [];
+        for (const c of SET_CATS) {
+          const id = set.look[c];
+          if (id == null) delete eq[c];
+          else if ((p.owned || []).includes(id) && ITEM[id]?.cat === c) eq[c] = id;
+          else skipped.push(id);
+        }
+        p.equip = eq;
+        out = shopOut(p, { skipped });
+      }
+    } else out = { status: 'bad' };
   } else if (fn === 'pingpong_rm_skill') { // 62 🔀 랜덤 매칭 실력: 전체 승률(2승 2패 깔고) 반 + 최근 10판(1승 1패 깔고) 반, 김제빵 판 빼고
     const skill = {};
     for (const id of [...new Set((a.p_ids || []).filter(Boolean))].slice(0, 8)) {
