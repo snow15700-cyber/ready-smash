@@ -19,9 +19,6 @@ export const SMASH_PAUSE_LIMIT = [0.7, 1.1];
 // 연출 id → 컷신 길이(초). 컷신이 아닌 전설 스매시는 SMASH_PAUSE 구간 그대로
 export const SMASH_CUT = { winter: 3.2 };
 export const SMASH_CUT_MAX = 4;
-// 🛡️ 반격 컷신(12/14 사용자 확정): 컷신이 나온 전설 스매시를 PERFECT로 받아치면, 받아친 공이 이만큼 라켓 앞에 머문 뒤 출발 [최소, 최대] (seed로 정함).
-// 컷신은 한 포인트에 한 번이라 반격도 한 포인트에 최대 한 번. '보기만 다름' 규칙의 예외 (smash-legend.md 2장)
-export const COUNTER_PAUSE = [1.2, 1.5];
 // 연출 id(items.js smash_*의 fx) → [최소, 최대] (사용자 확정 12/12: 번개는 번쩍 빠르게, 만화는 뜸 들이기)
 export const SMASH_PAUSE = { basic: [0.8, 1.0], fire: [0.85, 1.05], bolt: [0.7, 0.9], comic: [0.9, 1.1], winter: [1.0, 1.1] };
 // 💥 날아가는 시간(초): 공 출발 → 받는 사람이 칠 이상적인 순간. 연출과 상관없이 모두 같음(사용자 확정 12/12)
@@ -68,8 +65,7 @@ export const LET_MAX = 3;
 // 한 번의 타격 결과 계산. 방장과 상대 PC가 같은 입력이면 똑같은 결과가 나온다 (상대 PC의 예측용)
 // incoming: 지금 받는 공의 종류 ('chance' | 'smash' | null), dt: 이상적인 타격 시각과의 차이
 // fx: 친 사람의 스매시 연출 id (멈춤 시간 구간이 연출마다 조금 다름, SMASH_PAUSE)
-// cutUsed: 이번 포인트에 컷신이 나왔나 · counterOk: 지금 받는 스매시가 컷신 스매시였나 (PERFECT로 받으면 🛡️ 반격)
-export function computeShot({ mode, seed, shotIdx, rally, segs, serve, side, t, grade, dir, hold, incoming = null, dt = 0, fx = 'basic', cutUsed = false, counterOk = false }) {
+export function computeShot({ mode, seed, shotIdx, rally, segs, serve, side, t, grade, dir, hold, incoming = null, dt = 0, fx = 'basic', cutUsed = false }) {
   const from = ballPos(segs, t);
   const s = (seed + shotIdx * 7919) >>> 0;
   // 랠리 수: AI 모드는 내가 친 횟수, 1v1은 양쪽 합계
@@ -89,8 +85,6 @@ export function computeShot({ mode, seed, shotIdx, rally, segs, serve, side, t, 
   }
   const speed = 1 + speedLv * SPEED_STEP;
   const cut = kind === 'smash' && smashCut(fx, cutUsed);
-  const ctr = !serve && kind === null && incoming === 'smash' && grade === 'perfect' && counterOk;
-  const cp = ctr ? COUNTER_PAUSE[0] + rng((s ^ 0x2c1b3c6d) >>> 0)() * (COUNTER_PAUSE[1] - COUNTER_PAUSE[0]) : 0;
   const sm = kind === 'smash' ? smashTiming(s, fx, cut) : null;
   const sp = serve ? planServe(from, side, grade, dir, s) : null; // 서브: 내 쪽에 한 번 튀고 넘어감
   const ps = sm ? planSmash(from, side, dir, s, sm.fly) : null; // 스매시: 속도 + 회전(중력 sg)
@@ -100,9 +94,9 @@ export function computeShot({ mode, seed, shotIdx, rally, segs, serve, side, t, 
   const sg = ps ? ps.g : null;
   const sv = sp ? sp.sv : null;
   // 스매시: 멈춤 시간 동안 라켓 앞에 머문다. 인터넷 지연 때문에 늘어난 hold(LATE_OK·RECV_LAG_MAX)는 멈춤 안에 흡수
-  const t0 = t + (sm ? Math.max(hold, sm.pause) : ctr ? Math.max(hold, cp) : hold);
-  const out = simulate(from, v, t0, 'hit', { side, grade, smash: kind === 'smash', serve: sv, ...(sg ? { g: sg } : null), ...(ctr ? { ctr: true } : null) });
-  return { from, v, sv, sg, fx, cut, ctr, t0, segs: out, speedLv, shotIdx, kind, outType: po ? po.type : undefined, next: findIdealHit(out, 1 - side) };
+  const t0 = t + (sm ? Math.max(hold, sm.pause) : hold);
+  const out = simulate(from, v, t0, 'hit', { side, grade, smash: kind === 'smash', serve: sv, ...(sg ? { g: sg } : null) });
+  return { from, v, sv, sg, fx, cut, t0, segs: out, speedLv, shotIdx, kind, outType: po ? po.type : undefined, next: findIdealHit(out, 1 - side) };
 }
 
 // AI(탁구왕 김제빵): 연습 상대라서 절대 실수하지 않는다 (헛스윙·아웃 없음, 스매시도 다 받아냄)
@@ -188,7 +182,6 @@ export class Match {
     this.late = null;
     this.missed = null;
     this.cutUsed = false; // 🎬 컷신은 포인트마다 한 번
-    this.incomingCut = false; // 지금 오는 공이 컷신 스매시인가 (🛡️ 반격)
     this.emit({ type: 'serveReady', server: this.server, turn: this.turn, score: [...this.score] });
   }
 
@@ -232,10 +225,9 @@ export class Match {
     this.missed = null;
     const shot = computeShot({
       mode: this.mode, seed: this.seed, shotIdx: this.shotIdx, rally: this.rally,
-      segs: this.segs, serve: this.phase === 'toss', side, t, grade, dir, hold, incoming: this.incoming, dt, fx: this.fxOf(side, slot), cutUsed: this.cutUsed, counterOk: this.incomingCut,
+      segs: this.segs, serve: this.phase === 'toss', side, t, grade, dir, hold, incoming: this.incoming, dt, fx: this.fxOf(side, slot), cutUsed: this.cutUsed,
     });
     if (shot.cut) this.cutUsed = true;
-    this.incomingCut = !!shot.cut;
     this.incoming = shot.kind === 'out' ? null : shot.kind;
     this.shotIdx++;
     this.segs = shot.segs;
@@ -246,7 +238,7 @@ export class Match {
     this.expect = shot.next ? { ...shot.next, slot: nextSlot, whiffed: false } : null;
     // AI 차례면 이번 공을 어떻게 칠지 미리 정해 둔다
     if (this.expect && ((this.mode === 'ai' && this.expect.side === 1) || this.isBot(this.expect.side, this.expect.slot))) this.expect.ai = aiPlan(this.incoming);
-    this.emit({ type: 'shot', side, slot, turn: this.turn, t, t0: shot.t0, p: shot.from, v: shot.v, sv: shot.sv, sg: shot.sg, fx: shot.kind === 'smash' ? shot.fx : undefined, cut: shot.cut || undefined, ctr: shot.ctr || undefined, grade, rally: this.rally, speedLv: shot.speedLv, idx: shot.shotIdx, kind: shot.kind });
+    this.emit({ type: 'shot', side, slot, turn: this.turn, t, t0: shot.t0, p: shot.from, v: shot.v, sv: shot.sv, sg: shot.sg, fx: shot.kind === 'smash' ? shot.fx : undefined, cut: shot.cut || undefined, grade, rally: this.rally, speedLv: shot.speedLv, idx: shot.shotIdx, kind: shot.kind });
     if (!shot.next) {
       // 스매시 실패가 하늘로 솟으면 떨어질 때까지 기다렸다 점수 (처음 닿는 때 + 0.15초)
       const land = shot.kind === 'out' ? shot.segs.find((g, i) => i > 0 && g.ev !== 'net') : null;
