@@ -1526,75 +1526,6 @@ BUILD.xmas_treecone = (g) => {
   return (t) => { star.rotation.y = Math.sin(t * 1.8) * 0.35; };
 };
 
-// 01-05 눈송이 왕관 (전설): 얼음빛 결정 왕관 + 정면 큰 눈결정 + 반짝 눈결정 입자 + 경기 반응
-BUILD.xmas_crown = (g) => {
-  const cr = grp(g, 0, 0.105, 0.008);
-  cr.rotation.x = 0.16;
-  const ice = phong('#9ad6f7', { shininess: 140, specular: '#ffffff', emissive: '#2d6c94', emissiveIntensity: 0.38, flatShading: true, side: THREE.DoubleSide });
-  const frost = phong('#e4f6ff', { shininess: 160, specular: '#ffffff', emissive: '#58a8d8', emissiveIntensity: 0.45, flatShading: true });
-  const R = 0.122;
-
-  // 결정 띠
-  mesh(new THREE.CylinderGeometry(R * 1.03, R, 0.042, 12, 1, true), ice, 0, 0.022, 0, cr);
-  const rimBot = mesh(new THREE.TorusGeometry(R, 0.008, 6, 12), frost, 0, 0.004, 0, cr);
-  rimBot.rotation.x = Math.PI / 2;
-
-  // 둘레 6개 눈송이 뾰족 기둥 (가지 달린 결정)
-  const spPos = [];
-  for (let i = 0; i < 6; i++) {
-    const a = Math.PI + (i / 6) * Math.PI * 2;
-    const x = Math.sin(a) * R, z = Math.cos(a) * R;
-    const h = i === 0 ? 0.092 : 0.072;
-    const sg = grp(cr, x, 0.036, z);
-    sg.rotation.y = a;
-    mesh(new THREE.ConeGeometry(0.016, h, 4), ice, 0, h * 0.5, 0, sg);
-    for (const d of [-1, 1]) {
-      const br = mesh(new THREE.BoxGeometry(0.008, 0.034, 0.008), frost, d * 0.016, h * 0.55, 0, sg);
-      br.rotation.z = -d * 0.65;
-    }
-    spPos.push(new THREE.Vector3(x, 0.036 + h, z));
-  }
-
-  // 정면(-z) 큰 6각 눈결정 엠블럼
-  const emb = grp(cr, 0, 0.045, -(R + 0.012));
-  mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.01, 6), ice, 0, 0, 0, emb).rotation.x = Math.PI / 2;
-  for (let i = 0; i < 3; i++) {
-    const bar = mesh(new THREE.BoxGeometry(0.01, 0.068, 0.012), frost, 0, 0, -0.004, emb);
-    bar.rotation.z = (i * Math.PI) / 3;
-  }
-
-  // 전설 연출: 얼음 오라 + 꼭대기 반짝이 + 스매시/득점 시 눈결정 폭죽
-  const aura = fxSprite('glow', '#9be2ff', 0.44);
-  aura.material.opacity = 0.34;
-  aura.position.set(0, 0.075, 0);
-  cr.add(aura);
-  const twinkles = spPos.map((p) => { const sp = fxSprite('spark', '#ffffff', 0.052); sp.position.copy(p); cr.add(sp); return sp; });
-  const fx = bursts(g);
-  let accT = 0;
-  return {
-    update(t, dt) {
-      twinkles.forEach((sp, i) => { const k = Math.max(0, Math.sin(t * 3.4 + i * 1.4)); sp.material.opacity = Math.pow(k, 5); sp.material.rotation = t * 1.2 + i; });
-      aura.material.opacity = 0.26 + Math.sin(t * 2.2) * 0.09;
-      accT += dt;
-      if (accT > 0.28) {
-        accT = 0;
-        const sp = fxSprite('spark', '#d8f4ff', rnd(0.025, 0.045));
-        sp.position.set(rnd(-0.14, 0.14), rnd(0.14, 0.24), rnd(-0.14, 0.14));
-        fx.add(sp, { vel: new THREE.Vector3(rnd(-0.04, 0.04), rnd(0.04, 0.12), rnd(-0.04, 0.04)), life: rnd(0.7, 1.1), grow: -0.6 });
-      }
-      fx.tick(dt);
-    },
-    react(kind) {
-      if (kind !== 'perfect' && kind !== 'score' && kind !== 'smash') return;
-      for (let i = 0; i < (kind === 'perfect' ? 12 : 6); i++) {
-        const sp = fxSprite('spark', i % 2 ? '#9be2ff' : '#ffffff', rnd(0.04, 0.08));
-        sp.position.set(rnd(-0.12, 0.12), 0.2, rnd(-0.12, 0.12));
-        fx.add(sp, { vel: new THREE.Vector3(rnd(-0.18, 0.18), rnd(0.25, 0.55), rnd(-0.18, 0.18)), life: rnd(0.6, 1.05), grow: -0.5 });
-      }
-    },
-  };
-};
-
 /* ── 👑 눈송이 왕관 다시 만들기 (xmas-legend.md 2) — 그리기 2번: 얼음 왕관 한 덩어리 + 반짝이 한 번에 그리기 ──
    얼음 왕관: 조각을 처음부터 한 모양으로 합침(색은 꼭짓점 색) · 보는 각도에 따라 가장자리가 푸르게 빛남(그래픽 카드 계산)
    반짝이: 얼음 빛무리 1 + 꼭대기 반짝 6 + 떠오르는 반짝 6개 돌려 쓰기(0.28초마다 하나씩) + 터지는 반짝 12(+ B: 눈송이 궤도 3·얼음꽃 1)
@@ -1722,7 +1653,7 @@ void main() {
   float A = clamp(f, 0.0, 1.0) * vA * uOp;
   gl_FragColor = vec4(vC * A, A * vN);
 }`;
-function crownCommon(g, orbit) {
+function crownCommon(g, orbit) { // orbit = B안(눈송이 궤도·얼음꽃) — A안(false)은 고르지 않음, 비교용으로 남김
   const cr = grp(g, 0, 0.105, 0.008);
   cr.rotation.x = 0.16;
   const R = 0.122;
@@ -1756,8 +1687,8 @@ function crownCommon(g, orbit) {
     },
   };
 }
-BUILD.xmas_crown_a = (g) => crownCommon(g, false);
-BUILD.xmas_crown_b = (g) => crownCommon(g, true);
+// 01-05 👑 눈송이 왕관 (전설, 12/14 사용자 B안 확정): 위 얼음 왕관 + 머리 위 눈송이 궤도 3 + 득점·스매시 얼음꽃
+BUILD.xmas_crown = (g) => crownCommon(g, true);
 
 // 01-06 ⭐ 별 모자 (고급, 12/13 사용자: 인간 트리를 머리·몸으로 나눔 — 몸 = 🎄 인간 트리, 같이 입으면 세트)
 // 참고 사진: 노란 봉제 별 탈 — 얼굴이 별 가운데 동그란 구멍으로 보이고, 뒤통수는 노란 두건이 감쌈 + 턱 밑 찍찍이 끈
