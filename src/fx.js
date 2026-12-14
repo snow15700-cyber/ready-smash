@@ -225,7 +225,7 @@ const HITS = {
     emit({ tex: 'puff', n: [2, 3, 5][lv], color: '#f2f8ff', size: 0.06, grow: 1.8, life: 0.65, speed: 0.35, up: 0.5, g: -0.1, alpha: 0.55 });
     if (lv === 2) emit({ tex: 'glow', n: 1, color: '#ffd859', size: 0.26, grow: 2.2, life: 0.32, speed: 0, up: 0, add: true, alpha: 0.75 });
     if (sm && xpad() === 'b') {
-      emit({ tex: 'xgift', n: 5, color: ['#ffffff', '#ffe0e0', '#e0ffe6'], size: 0.05, grow: 1.1, life: 0.95, speed: 0.7, up: 2.0, g: 4.5, drag: 1.2, spin: 6, wait: 0.06, pop: true });
+      emit({ tex: 'xgift', n: 6, color: ['#ffffff', '#ffe0e0', '#e0ffe6'], size: 0.055, grow: 1.1, life: 1.1, speed: 0.9, up: 1.3, g: 2.6, drag: 1.4, spin: 5, wait: 0.04, pop: true, spread: 0.02 });
       emit({ tex: 'star4', n: 6, color: ['#ffd859', '#fff3c0'], size: 0.045, life: 0.7, speed: 0.6, up: 1.6, g: 2, drag: 1.5, add: true, spin: 5, wait: 0.08 });
     }
   },

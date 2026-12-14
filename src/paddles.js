@@ -1300,12 +1300,12 @@ export const PADDLE_MODELS = {
     }, lidG);
     // 리본 꼬리 2개 (살랑, 한 번에)
     const tails = new THREE.Group();
-    tails.position.set(...L(0, 0.066, 0.012));
+    tails.position.set(...L(0, 0.064, 0.05)); // 매듭 아래, 뚜껑 앞면에 늘어짐
     lidG.add(tails);
     merged(green, (t) => {
       for (const s of [-1, 1]) {
-        const tl = mesh(new THREE.BoxGeometry(0.013, 0.046, 0.004), null, s * 0.016, -0.02, 0, t);
-        tl.rotation.z = s * 0.45;
+        const tl = mesh(new THREE.BoxGeometry(0.014, 0.05, 0.004), null, s * 0.013, -0.022, 0, t);
+        tl.rotation.z = s * 0.4;
       }
     }, tails);
     merged(snow, (t) => {
