@@ -753,11 +753,11 @@ export function localServer(fn, a) {
         const pctOf = (n) => Math.ceil((n * amt) / 100);
         let sb = 0;
         if (k === 'win' && a.p_won && sum > 0) sb = pctOf(sum);
+        else if (k === 'coin' && sum > 0) sb = pctOf(sum); // 114: 휴가 중 = 탁구 코인 +25%
         else if (k === 'perfect' && full && nPerf > 0 && sum > 0) sb = pctOf(sum);
         else if (k === 'rally' && full && nRally > 0 && sum > 0) sb = pctOf(sum);
         else if (k === 'lose' && !a.p_won && !disputed && join) sb = amt;
         else if (k === 'streak' && full && rec && a.p_won && p.streak % 2 === 0) sb = amt; // 107: 2연승마다
-        else if (k === 'break') brkPct = 50 + amt;
         if (sb > 0) items.push({ label: setLabel(st.set, st.full) + (k === 'lose' || k === 'streak' ? '' : ` +${amt}%`), coins: sb });
       }
       const clk = nowMs() - Date.now();
@@ -1094,9 +1094,9 @@ export function localServer(fn, a) {
       p.aiAt = now;
       // 24: '꿀잠' 세트 = 혼자 하기 코인 +15% (완전 +30%) / '휴가 중' = 쉬는 시간 +75% (완전 +100%)
       const st = setOf(p.equip);
-      const sb = st?.set.kind === 'ai' && got > 0 ? Math.ceil((got * setAmount(st.set, st.full)) / 100) : 0;
+      const sb = (st?.set.kind === 'ai' || st?.set.kind === 'coin') && got > 0 ? Math.ceil((got * setAmount(st.set, st.full)) / 100) : 0; // 114: 휴가 중도
       const bst = boostAt(nowMs()), cap = bst ? AI_DAY_MAX_BOOST : AI_DAY_MAX; // 107: 하루 1000 · 🎉 이벤트 동안 2500
-      const brkPct = bst ? bst.pct : st?.set.kind === 'break' ? 50 + setAmount(st.set, st.full) : 50;
+      const brkPct = bst ? bst.pct : 50;
       const brk = got > 0 && (bst || breakBonusAt(nowMs())) ? // 12/14: 쉬는 시간 +50% 폐기(SQL 113)
         Math.ceil((got * brkPct) / 100) : 0; // 19: 쉬는 시간 +50% · 107: 더하기
       // 32: 하루 AI_DAY_MAX(107: 1000, 이벤트 동안 2500)코인까지 (한국 날짜)

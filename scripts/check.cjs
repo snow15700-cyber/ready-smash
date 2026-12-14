@@ -373,6 +373,15 @@ async function sqlCheck() {
   psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '86_security_patch.sql'), 'utf8')); // 86: 32를 다시 실행해 덮인 경기·혼자 하기 정산을 보안 패치 버전으로 되돌림
   psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '88_match_result_lines.sql'), 'utf8')); // 88: 86이 덮은 경기 결과 줄 고침 되돌림
   restoreFinal('19·21·24·26·27·32 다시 실행'); // E-05: 위에서 다시 실행한 옛 파일이 덮은 것 모두 최종 버전으로
+  { // 114: 🏖️ 휴가 중 세트 = 탁구 코인 +25% (완전 +50%) — 혼자 하기 40번 = 20코인 + 완전 세트 10
+    psql(DB, `insert into public.pingpong_inventory(player_id, item_id) select id, x from public.pingpong_players, unnest(array['head_straw', 'body_hawaii', 'face_happy']) x where nick = '점검봇' on conflict do nothing;`);
+    for (const [c, i] of [['head', 'head_straw'], ['body', 'body_hawaii'], ['face', 'face_happy']]) json(`public.pingpong_equip(${tk}, '${c}', '${i}')`);
+    json(`public.pingpong_ai_start(${tk})`);
+    psql(DB, `update public.pingpong_players set ai_at = now() - interval '100 seconds', ai_rem = 0, ai_day_coins = 0 where nick = '점검봇';`);
+    const va = json(`public.pingpong_ai_rally(${tk}, 40)`);
+    const bp = +psql(DB, `select public.pingpong__boost_pct(now());`);
+    must(va.status === 'ok' && va.set_coins === 10 && /휴가 중/.test(va.set || '') && va.coins - va.bonus === 30 && (bp > 0 || va.bonus === 0), '114: 휴가 중 완전 세트(혼자 하기 +50%)가 이상해요: ' + JSON.stringify(va).slice(0, 200));
+  }
   {
     const one = json(`public.pingpong_signup('점검혼자', '1234')`), t1 = `'${one.token}'`;
     json(`public.pingpong_ai_start(${t1})`);
