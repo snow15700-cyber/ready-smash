@@ -845,6 +845,22 @@ export function playSmashFinish(kind, pos) {
   }
 }
 
+// 🛡️ 전설 스매시 반격 (받아친 사람 쪽, smashCounter.js): 깡!(맞부딪침) → 지잉(버팀, 점점 높아짐) → 팡!(밀어냄 = 공 출발 when2)
+export function playSmashCounter(pos, when2) {
+  if (!ctx) return;
+  const t = ctx.currentTime, t2 = Math.max(t + 0.3, at(when2));
+  const out = chain(t, pos, 0.8, true);
+  mode(out, t, 1760, 0.16, 0.6); mode(out, t, 2637, 0.1, 0.5); mode(out, t, 90, 0.4, 0.25, 0.4); // 깡!
+  crackle(out, t, 18, 0.25, 2500, 8000, 0.2, 'highpass'); // 부딪쳐 튀는 불꽃
+  const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(110, t + 0.1); o.frequency.exponentialRampToValueAtTime(330, t2);
+  const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(500, t + 0.1); f.frequency.exponentialRampToValueAtTime(2400, t2);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t + 0.1); g.gain.exponentialRampToValueAtTime(0.05, t + 0.4); g.gain.exponentialRampToValueAtTime(0.09, t2 - 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t2 + 0.05);
+  o.connect(f).connect(g).connect(out); o.start(t + 0.1); o.stop(t2 + 0.08);
+  burst(out, t2, { type: 'lowpass', f: 1600, q: 0.7, amp: 0.5, a: 0.002, d: 0.08 }); // 팡!
+  mode(out, t2, 70, 0.5, 0.25, 0.5);
+  [1318, 1976, 2637].forEach((fq, i) => mode(out, t2 + i * 0.04, fq, 0.1, 0.4));
+}
+
 // 💥 스매시가 탁구대에 꽂힘 (첫 바운드, 시안마다)
 export function playSmashBounce(pos, when, look = 'fire') {
   if (!ctx) return;

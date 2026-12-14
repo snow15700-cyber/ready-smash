@@ -64,7 +64,7 @@ export class Game {
     this.playerNames = playerNames;
     this.playerTitles = playerTitles; // 칭호 글자 (이름표 위 알약)
     this.offset = 0; // 방장 시계 - 내 시계 (초)
-    this.net = { seed: 0, nextIdx: 0, rally: 0, incoming: null, cutUsed: false }; // cutUsed: 🎬 이번 포인트에 전설 컷신이 나왔나 (방장 match.cutUsed와 같게)
+    this.net = { seed: 0, nextIdx: 0, rally: 0, incoming: null, cutUsed: false, incomingCut: false }; // cutUsed: 🎬 이번 포인트에 전설 컷신이 나왔나 (방장 match.cutUsed와 같게) · incomingCut: 지금 오는 공이 컷신 스매시(🛡️ 반격 가능)
     this.rallyTierShown = 0; // 이번 랠리에서 알린 단계
     this.focus = 0; // 몰입 정도 (0~1)
     this.focusRally = 0; // 몰입 연출 기준 랠리 수 (점수 나면 0)
@@ -154,6 +154,7 @@ export class Game {
     this.smashFly = null;
     this.w.smashLook.clear();
     this.w.smashFinish.stop();
+    this.w.smashCounter.stop();
     endVictory(this.vic);
     this.vic = null;
     if (!this.spectator) syncVictoryPick(null);
@@ -277,12 +278,13 @@ export class Game {
     const shot = computeShot({
       mode: this.mode, seed: this.net.seed, shotIdx: this.net.nextIdx, rally: this.net.rally,
       segs: this.segs, serve: this.phase === 'toss', side: this.mySide, t, grade, dir, hold: HOLD,
-      incoming: this.net.incoming, dt, fx: this.fxOf(this.mySide, this.mySlot), cutUsed: this.net.cutUsed,
+      incoming: this.net.incoming, dt, fx: this.fxOf(this.mySide, this.mySlot), cutUsed: this.net.cutUsed, counterOk: this.net.incomingCut,
     });
     this.predicted = { t, prevSegs: this.segs, prevExpect: this.expect, prevTurn: this.turn };
     this.segs = shot.segs;
     this.markChance(shot.kind, shot.next);
     if (shot.kind === 'smash') this.startSmash(t, shot.t0, this.mySide, this.mySlot, shot.from, shot.fx, shot.cut);
+    if (shot.ctr) this.startCounter(t, shot.t0, this.mySide, this.mySlot, shot.from, this.lastSmashFx);
     this.played = new Set([0]);
     this.turn = (this.turn + 1) % this.order.length;
     this.expect = shot.next ? { ...shot.next, slot: this.order[this.turn].slot, whiffed: false } : null;
@@ -436,6 +438,8 @@ export class Game {
         this.speedLv = 0;
         this.net.rally = 0;
         this.net.cutUsed = false;
+        this.net.incomingCut = false;
+        this.w.smashCounter.stop();
         this.rallyTierShown = 0;
         this.net.incoming = null;
         this.focusRally = 0;
@@ -460,6 +464,7 @@ export class Game {
         break;
       }
       case 'shot': {
+        const ctrFx = this.lastSmashFx; // 🛡️ 반격이면 받은 스매시 연출 (불꽃 색)
         this.phase = 'rally';
         this.net.nextIdx = (ev.idx ?? this.net.nextIdx) + 1;
         this.net.rally = ev.rally;
@@ -467,11 +472,12 @@ export class Game {
         this.w.tableRally = ev.rally;
         this.net.incoming = ev.kind === 'chance' || ev.kind === 'smash' ? ev.kind : null;
         if (ev.cut) this.net.cutUsed = true;
+        this.net.incomingCut = !!ev.cut;
         this.lastSmashFx = ev.kind === 'smash' ? ev.fx || this.fxOf(ev.side, ev.slot ?? 0) : null; // 💫 못 받으면 마무리 장면
         const mine = this.isMe(ev.side, ev.slot ?? 0);
         const wasPredicted = this.predicted && mine && Math.abs(this.predicted.t - ev.t) < 1e-6;
         this.predicted = null;
-        this.segs = simulate(ev.p, ev.v, ev.t0, 'hit', { side: ev.side, grade: ev.grade, smash: ev.kind === 'smash', ...(ev.sg ? { g: ev.sg } : null), serve: ev.sv || null, sound: this.charOf(ev.side, ev.slot ?? 0).sound, by: this.charOf(ev.side, ev.slot ?? 0) });
+        this.segs = simulate(ev.p, ev.v, ev.t0, 'hit', { side: ev.side, grade: ev.grade, smash: ev.kind === 'smash', ...(ev.sg ? { g: ev.sg } : null), serve: ev.sv || null, ...(ev.ctr ? { ctr: true } : null), sound: this.charOf(ev.side, ev.slot ?? 0).sound, by: this.charOf(ev.side, ev.slot ?? 0) });
         this.holdPos = null;
         if (!wasPredicted) this.played = new Set();
         if (mine && Math.abs(this.localHitT - ev.t) < 0.001) this.played.add(0);
@@ -482,6 +488,8 @@ export class Game {
           if (this.smash) this.smash.segs = this.segs;
           else if (!mine) this.charOf(ev.side, ev.slot ?? 0).swingT = performance.now() / 1000; // 너무 늦게 온 소식: 연출 없이
         } else if (!mine) this.charOf(ev.side, ev.slot ?? 0).swingT = performance.now() / 1000;
+        // 🛡️ 반격 (예측해서 이미 보여 주는 중이면 그대로)
+        if (ev.ctr && !(wasPredicted && this.w.smashCounter.active)) this.startCounter(ev.t, ev.t0, ev.side, ev.slot ?? 0, ev.p, ctrFx);
         this.turn = ev.turn ?? (this.turn + 1) % this.order.length;
         // 전설 머리·얼굴 반응 (보기만): 친 사람은 스매시·퍼펙트, 모두 랠리 횟수(불꽃이 커짐)
         const hitter = this.charOf(ev.side, ev.slot ?? 0);
@@ -527,6 +535,7 @@ export class Game {
           this.segs = this.predicted.prevSegs;
           this.turn = this.predicted.prevTurn;
           this.predicted = null;
+          this.w.smashCounter.stop();
         }
         this.holdPos = null;
         this.pendingHit = null;
@@ -724,12 +733,14 @@ export class Game {
     const camOk = !victoryCamOn(this.vic, now) && (!this.spectator || this.view === 'me');
     w.smashCut.frame(now, dt, w.ball, camOk);
     w.smashFinish.frame(performance.now() / 1000, dt, camOk);
+    w.smashCounter.frame(now, dt, w.ball, camOk);
 
     // 타이밍 링
     const showRing = ex && this.isMe(ex.side, ex.slot) && !ex.whiffed && (this.phase === 'toss' || this.phase === 'rally');
     const remain = ex ? ex.t - now : 9;
     // 💥 받는 스매시: 공이 출발한 뒤에야 원이 생기고, 날아오는 시간(0.35~0.5초) 동안 보통 원과 같은 크기에서 다 줄어듦 (smash.md, 미리 대비 못 하게)
-    const sm0 = this.net.incoming === 'smash' && this.segs?.[0]?.smash ? this.segs[0].t0 : null;
+    // 🛡️ 반격 공도 같음 (멈춘 동안은 원이 없고, 출발한 뒤 날아오는 시간 동안 줄어듦)
+    const sm0 = (this.net.incoming === 'smash' && this.segs?.[0]?.smash) || this.segs?.[0]?.ctr ? this.segs[0].t0 : null;
     const ringSpan = sm0 != null && ex ? Math.max(0.1, ex.t - sm0) : 0.95;
     if (showRing && remain < 0.95 && remain > -WIN_LATE.bad && (sm0 == null || now >= sm0)) {
       w.ring.visible = true;
@@ -802,6 +813,12 @@ export class Game {
       this.w.smashCut.start(look, { t, t0, from, side, char: this.charOf(side, slot), label: [nm, tl].filter(Boolean).join(' · '), now });
     } else A.playSmashCharge(from, t0 - now, look);
     A.playSmashLaunch(from, A.audioNow() + Math.max(0, t0 - now), look); // 출발 순간에 정확히 맞춰 예약
+  }
+
+  // 🛡️ 전설 스매시 반격 장면 시작 (t = 받아친 시각, t0 = 공 출발, 방장 시계). kind = 받은 스매시 연출
+  startCounter(t, t0, side, slot, from, kind) {
+    const nm = this.playerNames?.[side]?.[slot] || this.names?.[side] || '';
+    this.w.smashCounter.start(kind || 'winter', { t, t0, from, side, char: this.charOf(side, slot), me: this.isMe(side, slot), label: nm, now: performance.now() / 1000 + this.offset });
   }
 
   // 🌨️ 배경 득점 연출 (보기만, 각자 화면에서): 스매시로 득점했는지·이긴 점수인지·이번 경기 첫 스매시 득점인지
