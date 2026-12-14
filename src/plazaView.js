@@ -3,6 +3,7 @@
 // 보기만 하는 장면이라 경기 판정과 상관없음. 네트워크·화면 흐름은 src/ui/plaza.js.
 import { bakeChar } from './charBake.js';
 import * as THREE from 'three';
+import { makeSign, drawSign } from './plazaSigns.js';
 import { BUBBLE_IN, PLAZA } from './arena-plaza.js';
 import { SHOP_D } from './campusShops.js';
 import { bubble } from './crowd.js';
@@ -226,32 +227,6 @@ function makeSeatMark(team) {
   g.position.y = 0.022;
   return { g, ring, fill };
 }
-function makeSign() {
-  const c = document.createElement('canvas');
-  c.width = 640; c.height = 200;
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-  sp.scale.set(2.6, 0.81, 1);
-  sp.renderOrder = 5;
-  return { sp, c, tex, key: '' };
-}
-function drawSign(sg, lines, color) {
-  const key = JSON.stringify([lines, color]);
-  if (sg.key === key) return;
-  sg.key = key;
-  const g = sg.c.getContext('2d'), W = sg.c.width, H = sg.c.height;
-  g.clearRect(0, 0, W, H);
-  g.fillStyle = 'rgba(28,38,66,.82)';
-  g.beginPath(); g.roundRect(6, 6, W - 12, H - 12, 40); g.fill();
-  g.strokeStyle = color; g.lineWidth = 8; g.stroke();
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillStyle = '#fff'; g.font = 'bold 64px Jua, sans-serif';
-  g.fillText(lines[0] || '', W / 2, lines[1] ? 66 : H / 2);
-  if (lines[1]) { g.fillStyle = '#ffe9a8'; g.font = 'bold 50px Jua, sans-serif'; g.fillText(lines[1], W / 2, 140); }
-  sg.tex.needsUpdate = true;
-}
-
 // 경기장 거품 원(plaza.md 16장): 경기 중인 탁구대 둘레 바닥에 천천히 도는 주황 불꽃 고리 마법진 (반지름 = 들어가기 BUBBLE_IN 6m)
 function ringTex(dashes) {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 64;
@@ -568,7 +543,7 @@ export function createPlazaView(world, handlers) {
     if (!active()) return;
     // ❄️ 누르고 있기를 맡는 곳 (눈싸움 모으기, xmas/snowball.js): 왼쪽 버튼(한 손가락) 하나일 때 grab.down이 true면 그쪽이 떼기까지 맡음 — 걷기·돌리기 안 함
     if (grab && e.button === 0 && !ptrs.size && grab.down(e)) {
-      ptrs.set(e.pointerId, { grab: true });
+      ptrs.set(e.pointerId, { grab: true, x: e.clientX, y: e.clientY, mouse: e.pointerType === 'mouse' });
       try { canvas.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
       return;
     }
@@ -583,7 +558,19 @@ export function createPlazaView(world, handlers) {
   canvas.addEventListener('pointermove', (e) => {
     if (!active()) return;
     const p = ptrs.get(e.pointerId);
-    if (p?.grab) return;
+    if (p?.grab) {
+      // ❄️ PC: 왼쪽 꾹(모으는 중) + 오른쪽 버튼 끌기 = 화면 돌리기 (마우스는 두 번째 버튼이 pointermove로만 옴, snowball.md 1장)
+      const dx = e.clientX - p.x, dy = e.clientY - p.y;
+      p.x = e.clientX; p.y = e.clientY;
+      if (!p.mouse) return;
+      if (!(e.buttons & 1)) { // 오른쪽을 누른 채 왼쪽만 뗌 → 던지기 (pointerup이 안 옴), 남은 오른쪽은 그냥 화면 돌리기로
+        ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now(), btn: 2, moved: true, touch: false });
+        grab?.up(e);
+        return;
+      }
+      if (e.buttons & 2) turnBy(dx, dy);
+      return;
+    }
     if (!p) { const h = pick(e.clientX, e.clientY); canvas.style.cursor = h && !h.ground ? 'pointer' : ''; return; }
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
     p.x = e.clientX; p.y = e.clientY;
@@ -599,15 +586,16 @@ export function createPlazaView(world, handlers) {
       return;
     }
     // 돌리기: 마우스는 왼쪽·오른쪽 버튼 끌기(조금만 움직이고 떼면 클릭), 손가락은 한 손가락 끌기 (1인칭은 위쪽 하늘까지 올려다보기 가능)
-    if ((p.btn === 0 || p.btn === 2 || p.touch) && p.moved) {
-      const fp = cam.fpK > 0.5;
-      const inv = camInvert(), sx = inv.x ? -1 : 1, sy = inv.y ? -1 : 1; // 기본 = 잡아끄는 방식(풍경이 손을 따라옴), ⚙️ 반전 켜면 그 축만 반대
-      cam.yaw += sx * dx * (fp ? 0.0045 : 0.006) / zoomK; // 당겨 볼수록 천천히 돌아감
-      const minP = fp ? CAM.fpMinPitch : CAM.minPitch, maxP = fp ? CAM.fpMaxPitch : CAM.maxPitch;
-      cam.pitch = cam.shownPitch = clampN((cam.shownPitch ?? cam.pitch) - sy * dy * (fp ? 0.0038 : 0.004) / zoomK, minP, maxP);
-      cam.manual = true;
-    }
+    if ((p.btn === 0 || p.btn === 2 || p.touch) && p.moved) turnBy(dx, dy);
   });
+  function turnBy(dx, dy) {
+    const fp = cam.fpK > 0.5;
+    const inv = camInvert(), sx = inv.x ? -1 : 1, sy = inv.y ? -1 : 1; // 기본 = 잡아끄는 방식(풍경이 손을 따라옴), ⚙️ 반전 켜면 그 축만 반대
+    cam.yaw += sx * dx * (fp ? 0.0045 : 0.006) / zoomK; // 당겨 볼수록 천천히 돌아감
+    const minP = fp ? CAM.fpMinPitch : CAM.minPitch, maxP = fp ? CAM.fpMaxPitch : CAM.maxPitch;
+    cam.pitch = cam.shownPitch = clampN((cam.shownPitch ?? cam.pitch) - sy * dy * (fp ? 0.0038 : 0.004) / zoomK, minP, maxP);
+    cam.manual = true;
+  }
   const up = (e) => {
     const p = ptrs.get(e.pointerId);
     if (!p) return;

@@ -1,6 +1,6 @@
 // 💥 스매시 연출 (smash.md 3단계 아이템). 보기만 다름 — 판정·궤적은 그대로, 멈춤 시간만 연출마다 조금 다름(match.js SMASH_PAUSE).
-// basic 기본(모두 가짐, 하양·금빛) · 고급 fire 🔥 불꽃 · bolt ⚡ 번개 · comic 💢 만화 (items.js smash_* 의 fx).
-// 친 사람이 장착한 것이 모두에게 보임. 테스트 주소 `&smashfx=basic|fire|bolt|comic`(미리보기·개발에서만)이면 모든 스매시를 그것으로(두 창 모두 같은 주소로).
+// basic 기본(모두 가짐, 하양·금빛) · 고급 fire 🔥 불꽃 · bolt ⚡ 번개 · comic 💢 만화 · 전설 winter ❄️ 영원한 겨울 · samurai ⚔️ 무사 일섬(컷신 smashCut.js, legend: true = ❗ 예고 smashAlert.js) (items.js smash_* 의 fx).
+// 친 사람이 장착한 것이 모두에게 보임. 테스트 주소 `&smashfx=basic|fire|bolt|comic|winter|samurai`(미리보기·개발에서만)이면 모든 스매시를 그것으로(두 창 모두 같은 주소로).
 // 한 연출 = 멈춤(공 빛 + 모으기 장식) · 출발(터짐) · 날아가기(꼬리, 기본은 없음) · 튈 때(탁구대 위 충격) · 소리(audio.js look 인자)
 import * as THREE from 'three';
 import { canvasTex } from './util.js';
@@ -21,6 +21,17 @@ export const SMASH_LOOKS = {
     name: '⚡ 번개',
     glow: [[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(200,240,255,0.9)'], [0.6, 'rgba(80,170,255,0.4)'], [1, 'rgba(60,120,255,0)']],
     trail: { head: '#ffffff', tail: '#3d8bff', w: 0.03, len: 0.26, alpha: 1, add: true, zig: 0.025 },
+  },
+  // 🌟 전설 (smash-legend.md): 한 포인트 첫 전설 스매시는 컷신(smashCut.js), 그 뒤엔 아래 '짧은 버전'만
+  winter: {
+    name: '❄️ 영원한 겨울', legend: true,
+    glow: [[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(225,246,255,0.95)'], [0.6, 'rgba(110,200,255,0.45)'], [1, 'rgba(80,170,255,0)']],
+    trail: { head: '#ffffff', tail: '#5cc8ff', w: 0.085, len: 0.26, alpha: 1, add: true, zig: 0 },
+  },
+  samurai: {
+    name: '⚔️ 무사 일섬', legend: true,
+    glow: [[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(255,232,228,0.95)'], [0.6, 'rgba(255,80,70,0.4)'], [1, 'rgba(220,30,40,0)']],
+    trail: { head: '#ffffff', tail: '#ff2a3a', w: 0.04, len: 0.32, alpha: 1, add: true, zig: 0 }, // 가늘고 날카로운 칼빛
   },
   comic: {
     name: '💢 만화',
@@ -62,6 +73,40 @@ function boomTex() {
     g.lineJoin = 'round'; g.lineWidth = 10; g.strokeStyle = '#1b1b1b'; g.stroke();
     g.fillStyle = '#ffe14d'; g.fill();
     g.beginPath(); g.arc(cx, cy, 46, 0, Math.PI * 2); g.fillStyle = '#fff8d0'; g.fill();
+  });
+}
+// 탁구대에 남는 얼음 자국 (영원한 겨울): 가운데 하얀 서리 + 사방으로 뻗은 얼음 금
+function frostTex() {
+  return canvasTex(256, 256, (g, w) => {
+    const m = w / 2;
+    const gr = g.createRadialGradient(m, m, 0, m, m, m);
+    gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(0.3, 'rgba(200,236,255,0.75)'); gr.addColorStop(0.7, 'rgba(120,200,255,0.25)'); gr.addColorStop(1, 'rgba(120,200,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, w);
+    g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineCap = 'round';
+    for (let i = 0; i < 12; i++) {
+      let x = m, y = m; const a0 = (i / 12) * Math.PI * 2 + rnd(-0.2, 0.2);
+      g.lineWidth = 3; g.beginPath(); g.moveTo(x, y);
+      for (let k = 0; k < 5; k++) { const a = a0 + rnd(-0.4, 0.4); x += Math.cos(a) * rnd(12, 22); y += Math.sin(a) * rnd(12, 22); g.lineTo(x, y); }
+      g.stroke();
+    }
+  });
+}
+// ⚔️ 무사 일섬: 베기 한 줄(초승달 칼빛) · 탁구대에 남는 X자 벤 자국
+function slashTex() {
+  return canvasTex(256, 128, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, w, 0);
+    gr.addColorStop(0, 'rgba(255,60,60,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,60,60,0)');
+    g.fillStyle = gr; g.shadowColor = '#ff3b3b'; g.shadowBlur = 14;
+    g.beginPath(); g.moveTo(8, h * 0.62); g.quadraticCurveTo(w / 2, h * 0.08, w - 8, h * 0.62); g.quadraticCurveTo(w / 2, h * 0.34, 8, h * 0.62); g.fill();
+  });
+}
+function xcutTex() {
+  return canvasTex(256, 256, (g, w) => {
+    g.lineCap = 'round';
+    for (const [x1, y1, x2, y2] of [[40, 50, 216, 206], [210, 44, 50, 212]]) {
+      g.strokeStyle = 'rgba(255,70,70,0.55)'; g.lineWidth = 16; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 5; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+    }
   });
 }
 // 탁구대에 남는 그을음 (불꽃)
@@ -161,10 +206,45 @@ export function createSmashLook(scene, camera, fx) {
     }
   }
 
+  // ── ❄️ 영원한 겨울: 모으는 동안 공 둘레에 자라는 얼음 결정 6개 · 꽂힌 자리에 솟았다 녹는 얼음 가시 5개 ──
+  const iceMat = new THREE.MeshStandardMaterial({ color: '#cdeeff', emissive: '#3d9be0', emissiveIntensity: 0.45, roughness: 0.12, metalness: 0.15, flatShading: true, transparent: true, opacity: 0.9 });
+  const shardGeo = new THREE.OctahedronGeometry(0.022, 0);
+  shardGeo.scale(1, 3.4, 1); shardGeo.translate(0, 0.075, 0);
+  const crystals = new THREE.Group();
+  for (const d of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
+    const m = new THREE.Mesh(shardGeo, iceMat);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...d));
+    crystals.add(m);
+  }
+  crystals.visible = false; crystals.userData.noFocus = true;
+  scene.add(crystals);
+  const coneGeo = new THREE.ConeGeometry(0.035, 1, 5);
+  coneGeo.translate(0, 0.5, 0);
+  const ices = [];
+  for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(coneGeo, iceMat); m.visible = false; m.userData.noFocus = true; scene.add(m); ices.push({ m, h: 0, a: 0 }); }
+  let iceT = -1;
+  function iceAt(q) {
+    iceT = 0;
+    ices.forEach((c, i) => {
+      const a = (i / ices.length) * Math.PI * 2 + rnd(-0.3, 0.3), r = rnd(0.05, 0.12);
+      c.m.position.set(q[0] + Math.cos(a) * r, q[1] - 0.005, q[2] + Math.sin(a) * r);
+      c.m.rotation.set(Math.sin(a) * 0.45, 0, -Math.cos(a) * 0.45);
+      c.h = rnd(0.07, 0.16);
+      c.m.visible = true;
+    });
+  }
+  function tickIce(dt) {
+    if (iceT < 0) return;
+    iceT += dt;
+    const up = Math.min(1, iceT / 0.09), melt = Math.max(0, 1 - Math.max(0, iceT - 1.0) / 0.6);
+    for (const c of ices) c.m.scale.set(melt, Math.max(0.001, c.h * up * melt), melt);
+    if (iceT > 1.6) { iceT = -1; for (const c of ices) c.m.visible = false; }
+  }
+
   // ── 글자·터짐·그을음 (잠깐 보였다 사라지는 그림 몇 개) ──
   const pops = [];
   const texs = {};
-  const tex = (k) => texs[k] || (texs[k] = k === 'boom' ? boomTex() : k === 'scorch' ? scorchTex() : k === 'kwang' ? wordTex('쾅!', '#ffffff', '#e8243c') : wordTex('퍽', '#ffe14d', '#1b1b1b'));
+  const tex = (k) => texs[k] || (texs[k] = k === 'boom' ? boomTex() : k === 'scorch' ? scorchTex() : k === 'frost' ? frostTex() : k === 'slash' ? slashTex() : k === 'xcut' ? xcutTex() : k === 'kwang' ? wordTex('쾅!', '#ffffff', '#e8243c') : wordTex('퍽', '#ffe14d', '#1b1b1b'));
   function pop(kind, p, o) {
     let m;
     if (o.flat) {
@@ -205,12 +285,14 @@ export function createSmashLook(scene, camera, fx) {
     lines.style.cssText = 'position:absolute;inset:-10%;';
     const flash = document.createElement('div');
     flash.style.cssText = 'position:absolute;inset:0;opacity:0;';
-    ovl.append(lines, flash);
-    ovl.lines = lines; ovl.flash = flash;
+    const frost = document.createElement('div'); // ❄️ 화면 가장자리 서리
+    frost.style.cssText = 'position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at 50% 50%, rgba(255,255,255,0) 55%, rgba(200,235,255,.3) 75%, rgba(235,248,255,.75) 100%);';
+    ovl.append(lines, flash, frost);
+    ovl.lines = lines; ovl.flash = flash; ovl.frost = frost;
     document.body.appendChild(ovl);
     return ovl;
   }
-  let flashT = -1, flashCol = '#fff', linesK = 0, linesOut = -1;
+  let flashT = -1, flashCol = '#fff', linesK = 0, linesOut = -1, frostK = 0, frostT = -9;
   const sv = new THREE.Vector3();
   function drawOverlay(ballP, t, dt) {
     const o = overlay();
@@ -218,8 +300,10 @@ export function createSmashLook(scene, camera, fx) {
     if (linesOut >= 0) { linesOut += dt; linesK = Math.max(0, 1 - linesOut / 0.3); if (linesK <= 0) linesOut = -1; }
     const fk = flashT >= 0 ? Math.max(0, 1 - flashT / 0.16) : 0;
     if (flashT >= 0) { flashT += dt; if (fk <= 0) flashT = -1; }
-    if (linesK <= 0.01 && fk <= 0.01) { o.style.opacity = '0'; return; }
+    if (t - frostT > 0.05) frostK = Math.max(0, frostK - dt * 3); // 모으기가 끝나면 서리가 녹음
+    if (linesK <= 0.01 && fk <= 0.01 && frostK <= 0.01) { o.style.opacity = '0'; return; }
     o.style.opacity = '1';
+    o.frost.style.opacity = frostK.toFixed(2);
     if (linesK > 0.01 && ballP) {
       sv.copy(ballP).project(camera);
       const x = ((sv.x + 1) / 2) * 100, y = ((1 - sv.y) / 2) * 100;
@@ -245,6 +329,22 @@ export function createSmashLook(scene, camera, fx) {
       ballV.copy(ball.position);
       drawArcs(ballV, 0.035, 0.07 + 0.08 * c, look === 'bolt' && c > 0.02 && ball.visible, t);
       if (look === 'comic' && c > 0.02) { linesK = Math.min(1, c * 2.5); linesOut = -1; }
+      if (look === 'winter' && ball.visible) { // 얼음 결정이 자라고 눈송이가 공 쪽으로 모임 + 화면 가장자리 서리
+        crystals.visible = c > 0.03;
+        crystals.position.copy(ballV);
+        const k = c * c * (3 - 2 * c);
+        crystals.scale.setScalar(Math.max(0.001, k * (1 + 0.06 * Math.sin(t * 40) * c)));
+        crystals.rotation.y += dt * (1 + 4 * c); crystals.rotation.x += dt * 0.6;
+        frostK = 0.85 * c; frostT = t;
+        if (c > 0.05 && t - embT > 0.06) {
+          embT = t;
+          fx.hit((emit) => emit({ tex: 'flake', n: 2, color: ['#ffffff', '#cdeeff'], size: 0.03 + 0.03 * c, grow: 0.6, life: 0.6, speed: 0.3, up: 0.25, g: 0.3, drag: 1.5, add: true, spin: 3, spread: 0.14 }), ballV.toArray(), 2);
+        }
+      }
+      if (look === 'samurai' && c > 0.05 && ball.visible && t - embT > 0.08) { // 붉은 잎이 공 둘레를 스침
+        embT = t;
+        fx.hit((emit) => emit({ tex: 'dot', n: 2, color: ['#ff4a3a', '#ff8a6a', '#ffd0c8'], size: 0.018, life: 0.6, speed: 0.6, up: 0.1, g: 0.6, drag: 1.2, add: true, spread: 0.18 }), ballV.toArray(), 2);
+      }
       if (look === 'fire' && c > 0.05 && ball.visible && t - embT > 0.05) { // 불씨가 위로 피어오름
         embT = t;
         fx.hit((emit) => {
@@ -252,10 +352,32 @@ export function createSmashLook(scene, camera, fx) {
         }, ballV.toArray(), 2);
       }
     },
-    chargeOff() { drawArcs(null, 0, 0, false, 0); if (linesK > 0 && linesOut < 0) linesOut = 0; },
+    chargeOff() { drawArcs(null, 0, 0, false, 0); if (linesK > 0 && linesOut < 0) linesOut = 0; crystals.visible = false; },
     // 출발 순간 (fz = 공이 날아가는 쪽 z 부호)
     launch(p, fz) {
       api.chargeOff();
+      if (look === 'winter') { // 쨍! 얼음 결정이 깨지며 터짐
+        crystals.visible = false;
+        flashT = 0; flashCol = 'radial-gradient(circle, rgba(240,250,255,0.9) 0%, rgba(160,220,255,0.5) 60%, rgba(90,170,255,0.25) 100%)';
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.1, grow: 8.5, life: 0.35, speed: 0, up: 0, add: true });
+          emit({ tex: 'ring', n: 1, color: '#6fd0ff', size: 0.08, grow: 6.5, life: 0.5, speed: 0, up: 0, add: true, wait: 0.04 });
+          emit({ tex: 'flake', n: 9, color: ['#ffffff', '#cdeeff', '#8fd6ff'], size: 0.05, grow: 0.7, life: 0.6, speed: 2.6, up: 0.4, g: 1, drag: 2.4, add: true, spin: 5 });
+          emit({ tex: 'dot', n: 14, color: ['#ffffff', '#bfe8ff'], size: 0.012, life: 0.5, speed: 3.4, up: 0.5, g: 5, add: true });
+        }, p, 2, fz);
+        return;
+      }
+      if (look === 'samurai') { // 슉! 칼빛 한 줄이 공을 가름
+        flashT = 0.04; flashCol = 'radial-gradient(circle, rgba(255,245,240,0.8) 0%, rgba(255,90,80,0.35) 70%, rgba(160,0,20,0.2) 100%)';
+        pop('slash', p, { size: 0.55, ar: 2, life: 0.32, rot: rnd(-0.6, -0.3) });
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.08, grow: 7, life: 0.3, speed: 0, up: 0, add: true });
+          emit({ tex: 'ring', n: 1, color: '#ff4a4a', size: 0.06, grow: 5, life: 0.45, speed: 0, up: 0, add: true, wait: 0.04 });
+          emit({ tex: 'star4', n: 8, color: ['#ffffff', '#ffd0c8'], size: 0.05, grow: 0.5, life: 0.35, speed: 3, up: 0.3, drag: 3, add: true, spin: 9 });
+          emit({ tex: 'dot', n: 12, color: ['#ff4a3a', '#ff8a6a', '#ffffff'], size: 0.016, life: 0.7, speed: 2, up: 0.6, g: 1.5, drag: 1.5, add: true });
+        }, p, 2, fz);
+        return;
+      }
       if (look === 'basic') { // 하얀·금빛 고리 + 반짝 불꽃 (1단계 기본 효과를 하양·금빛으로)
         fx.hit((emit) => {
           emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.08, grow: 7, life: 0.35, speed: 0, up: 0, add: true });
@@ -295,6 +417,24 @@ export function createSmashLook(scene, camera, fx) {
     bounce(p) { // 첫 바운드 (탁구대)
       const q = [p[0], TY + 0.01, p[2]];
       if (look === 'basic') return; // 기본: '쿵' 소리만
+      if (look === 'winter') { // 탁구대가 얼어붙음: 얼음 자국 + 얼음 가시 + 눈가루
+        pop('frost', [p[0], TY + 0.004, p[2]], { flat: true, size: 0.5, life: 2.4 });
+        iceAt(q);
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#bfe8ff', size: 0.1, grow: 7.5, life: 0.5, speed: 0, up: 0, add: true });
+          emit({ tex: 'flake', n: 8, color: ['#ffffff', '#cdeeff'], size: 0.045, grow: 0.8, life: 0.9, speed: 1.4, up: 1.6, g: 3, drag: 1.5, spin: 4 });
+          emit({ tex: 'puff', n: 4, color: '#f2faff', size: 0.07, grow: 2.4, life: 0.9, speed: 0.6, up: 0.4, g: -0.1, alpha: 0.6 });
+        }, q, 2);
+        return;
+      }
+      if (look === 'samurai') { // 탁구대에 X자 벤 자국 + 붉은 잎
+        pop('xcut', [p[0], TY + 0.004, p[2]], { flat: true, size: 0.36, life: 1.8 });
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#ff6a5a', size: 0.08, grow: 6, life: 0.4, speed: 0, up: 0, add: true });
+          emit({ tex: 'dot', n: 12, color: ['#ff4a3a', '#ff8a6a', '#ffd0c8'], size: 0.018, life: 0.9, speed: 1.4, up: 1.4, g: 2.2, drag: 1.4, add: true });
+        }, q, 2);
+        return;
+      }
       if (look === 'fire') {
         pop('scorch', [p[0], TY + 0.004, p[2]], { flat: true, size: 0.26, life: 1.3 });
         fx.hit((emit) => {
@@ -320,6 +460,7 @@ export function createSmashLook(scene, camera, fx) {
     // 매 프레임 (scene render)
     frame(t, dt, ballObj) {
       tickPops(dt);
+      tickIce(dt);
       if (boltHold > 0) { boltHold -= dt; if (boltHold <= 0) drawArcs(null, 0, 0, false, 0); }
       const f = fly || prevFly;
       let shown = false;
@@ -347,7 +488,7 @@ export function createSmashLook(scene, camera, fx) {
       drawOverlay(ballObj?.visible ? ballObj.position : null, t, dt);
       return shown;
     },
-    clear() { fly = prevFly = null; drawArcs(null, 0, 0, false, 0); linesK = 0; linesOut = -1; flashT = -1; for (const q of pops) q.t = q.life; },
+    clear() { fly = prevFly = null; drawArcs(null, 0, 0, false, 0); linesK = 0; linesOut = -1; flashT = -1; frostK = 0; crystals.visible = false; for (const q of pops) q.t = q.life; },
   };
   let boltHold = 0;
   return api;
@@ -361,7 +502,7 @@ export function smashImage(it, px = 128) {
   const c = document.createElement('canvas');
   c.width = c.height = px;
   const g = c.getContext('2d'), m = px / 2, k = px / 128;
-  const bg = { basic: ['#fff7d6', '#e7b84a'], fire: ['#ffe2a8', '#ff5a1c'], bolt: ['#e2f4ff', '#3d7dff'], comic: ['#ffffff', '#ffd23d'] }[id];
+  const bg = { basic: ['#fff7d6', '#e7b84a'], fire: ['#ffe2a8', '#ff5a1c'], bolt: ['#e2f4ff', '#3d7dff'], comic: ['#ffffff', '#ffd23d'], winter: ['#f2fbff', '#3d8fe0'], samurai: ['#ffd89a', '#b3122a'] }[id] || ['#ffffff', '#cccccc'];
   const gr = g.createRadialGradient(m, m, 4 * k, m, m, 62 * k);
   gr.addColorStop(0, bg[0]); gr.addColorStop(1, bg[1]);
   g.fillStyle = gr; g.beginPath(); g.arc(m, m, 60 * k, 0, Math.PI * 2); g.fill();
@@ -381,6 +522,20 @@ export function smashImage(it, px = 128) {
     g.closePath(); g.fillStyle = '#ffe14d'; g.strokeStyle = '#1b1b1b'; g.lineWidth = 5 * k; g.stroke(); g.fill();
     g.font = `900 ${34 * k}px "Black Han Sans", "Jua", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.lineWidth = 7 * k; g.strokeStyle = '#e8243c'; g.strokeText('쾅', m, m + 2 * k); g.fillStyle = '#fff'; g.fillText('쾅', m, m + 2 * k);
+  } else if (id === 'winter') { // 눈 결정
+    g.strokeStyle = '#ffffff'; g.lineWidth = 7 * k; g.shadowColor = 'rgba(40,110,200,0.8)'; g.shadowBlur = 6 * k;
+    g.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 - Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a);
+      g.moveTo(m, m); g.lineTo(m + ca * 44 * k, m + sa * 44 * k);
+      for (const s of [-1, 1]) { const b = a + s * 0.75; g.moveTo(m + ca * 24 * k, m + sa * 24 * k); g.lineTo(m + ca * 24 * k + Math.cos(b) * 13 * k, m + sa * 24 * k + Math.sin(b) * 13 * k); }
+    }
+    g.stroke(); g.shadowBlur = 0;
+  } else if (id === 'samurai') { // 붉은 해 + 칼빛 두 줄
+    g.fillStyle = '#e8262e'; g.beginPath(); g.arc(m, m + 6 * k, 30 * k, 0, Math.PI * 2); g.fill();
+    g.lineCap = 'round'; g.shadowColor = '#ff3b3b'; g.shadowBlur = 6 * k;
+    for (const [x1, y1, x2, y2] of [[24, 34, 104, 96], [100, 28, 30, 100]]) { g.strokeStyle = '#ffffff'; g.lineWidth = 6 * k; g.beginPath(); g.moveTo(x1 * k, y1 * k); g.lineTo(x2 * k, y2 * k); g.stroke(); }
+    g.shadowBlur = 0;
   } else { // 기본: 반짝이는 공 + 고리
     g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 6 * k; g.beginPath(); g.arc(m, m, 40 * k, 0, Math.PI * 2); g.stroke();
     const st = 10; g.beginPath();

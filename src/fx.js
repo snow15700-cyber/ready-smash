@@ -50,6 +50,20 @@ const DRAW = {
     c.beginPath(); c.moveTo(46, 98); c.lineTo(46, 30); c.moveTo(102, 88); c.lineTo(102, 20); c.stroke();
     c.lineWidth = 16; c.beginPath(); c.moveTo(46, 34); c.lineTo(102, 24); c.stroke();
   },
+  flake(c) { // ❄️ 눈 결정 (영원한 겨울 스매시)
+    c.strokeStyle = '#fff'; c.lineCap = 'round'; c.lineWidth = 9;
+    c.shadowColor = 'rgba(255,255,255,0.9)'; c.shadowBlur = 8;
+    c.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+      c.moveTo(64, 64); c.lineTo(64 + ca * 54, 64 + sa * 54);
+      for (const r of [26, 40]) for (const s of [-1, 1]) {
+        const b = a + s * 0.75, l = r === 26 ? 14 : 10;
+        c.moveTo(64 + ca * r, 64 + sa * r); c.lineTo(64 + ca * r + Math.cos(b) * l, 64 + sa * r + Math.sin(b) * l);
+      }
+    }
+    c.stroke();
+  },
   dot(c) {
     const g = c.createRadialGradient(64, 64, 0, 64, 64, 60);
     g.addColorStop(0, '#fff'); g.addColorStop(0.75, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)');
@@ -127,6 +141,13 @@ const DRAW = {
   tada(c) { text(c, '짜잔!', 50, '#fff3a0', '#7a3cff', 11); },
   excl(c) { text(c, '!', 110, '#ffe14d', '#d23a2a', 14); },
   pix(c) { c.fillStyle = '#fff'; c.fillRect(24, 24, 80, 80); }, // 네모 조각 (색종이·픽셀)
+  xgift(c) { // 🎁 작은 선물 상자 (선물 상자 탁구채 스매시)
+    c.fillStyle = '#e03434'; c.fillRect(24, 46, 80, 64);
+    c.fillStyle = '#ff5252'; c.fillRect(18, 34, 92, 20);
+    c.fillStyle = '#2fa14e'; c.fillRect(56, 34, 16, 76); c.fillRect(18, 40, 92, 10);
+    c.strokeStyle = '#2fa14e'; c.lineWidth = 9;
+    c.beginPath(); c.ellipse(48, 24, 15, 10, -0.4, 0, Math.PI * 2); c.ellipse(80, 24, 15, 10, 0.4, 0, Math.PI * 2); c.stroke();
+  },
   rock(c) { // 울퉁불퉁 돌 조각
     c.beginPath();
     const n = 9;
@@ -204,17 +225,27 @@ const HITS = {
     if (lv >= 1) emit({ tex: 'ppyong', n: 1, color: '#ffffff', size: lv === 2 ? 0.115 : 0.085, grow: 1.25, life: 0.6, speed: 0, up: 0.5, drag: 3, rot: rnd(-0.25, 0.25), pop: true });
     if (lv === 2) emit({ tex: 'ring', n: 1, color: '#ffe680', size: 0.08, grow: 5.5, life: 0.38, speed: 0, up: 0, add: true });
   },
-  xmas_cane(emit, lv) { // 징글벨 황금 별 + 눈가루 반짝
+  xmas_cane(emit, lv) { // 징글벨 황금 별 + 눈가루 반짝 · 퍼펙트 = 별가루가 휘익 솟음, 스매시 = ♪ 음표 톡
+    const sm = xmasHit.smash; xmasHit.smash = false;
     emit({ tex: 'star4', n: [4, 7, 11][lv], color: ['#ffd859', '#ffffff', '#ff6b6b'], size: 0.05, grow: 0.85, life: 0.7, speed: 1.3, up: 1.0, g: 2.0, drag: 2.2, add: true, spin: 6 });
     emit({ tex: 'dot', n: [4, 7, 12][lv], color: ['#ffffff', '#d8f3ff'], size: 0.018, life: 0.8, speed: 0.85, up: 0.7, g: 1.6, wob: 0.25 });
     if (lv === 2) emit({ tex: 'ring', n: 1, color: '#ffe285', size: 0.08, grow: 5.8, life: 0.42, speed: 0, up: 0, add: true });
+    if (lv === 2) for (let i = 0; i < 9; i++) emit({ tex: i % 3 ? 'dot' : 'star4', n: 1, color: ['#fff3b0', '#ffd859', '#ffffff'], size: i % 3 ? 0.02 : 0.06, life: 0.9, speed: 0.1, up: 0.95 - i * 0.05, g: -0.2, drag: 1.4, wob: 0.5, add: true, spin: 4, wait: i * 0.03, spread: 0.015 });
+    if (sm) for (let i = 0; i < 3; i++) emit({ tex: ['note1', 'note2'], n: 1, color: ['#ff5a5a', '#3fbf62', '#ffd23d'][i], size: 0.065, grow: 1.2, life: 0.95, speed: 0.5, up: 0.85, g: -0.3, drag: 2.2, wob: 0.2, rot: 0, pop: true, wait: i * 0.08 });
   },
-  xmas_gift(emit, lv) { // 선물 상자 리본/별 팡! + 눈가루
+  xmas_gift(emit, lv) { // 선물 상자 리본/별 팡! + 눈가루 · 스매시 = 뚜껑에서 작은 선물·별이 튀어나옴
+    const sm = xmasHit.smash; xmasHit.smash = false;
     emit({ tex: 'star5', n: [4, 7, 12][lv], color: ['#ff4d4d', '#38b058', '#ffd859', '#ffffff'], size: 0.048, grow: 0.8, life: 0.75, speed: 1.5, up: 1.3, g: 3.2, drag: 2.0, spin: 8 });
     emit({ tex: 'puff', n: [2, 3, 5][lv], color: '#f2f8ff', size: 0.06, grow: 1.8, life: 0.65, speed: 0.35, up: 0.5, g: -0.1, alpha: 0.55 });
     if (lv === 2) emit({ tex: 'glow', n: 1, color: '#ffd859', size: 0.26, grow: 2.2, life: 0.32, speed: 0, up: 0, add: true, alpha: 0.75 });
+    if (sm) {
+      emit({ tex: 'xgift', n: 6, color: ['#ffffff', '#ffe0e0', '#e0ffe6'], size: 0.055, grow: 1.1, life: 1.1, speed: 0.9, up: 1.3, g: 2.6, drag: 1.4, spin: 5, wait: 0.04, pop: true, spread: 0.02 });
+      emit({ tex: 'star4', n: 6, color: ['#ffd859', '#fff3c0'], size: 0.045, life: 0.7, speed: 0.6, up: 1.6, g: 2, drag: 1.5, add: true, spin: 5, wait: 0.08 });
+    }
   },
 };
+// 🎄 지팡이 사탕·선물 상자: 탁구채가 '방금 스매시'라고 알려 줌 (paddles.js smashSense → 바로 다음 hit에서 읽고 끔)
+export const xmasHit = { smash: false };
 const LEVEL = { perfect: 2, good: 1 };
 
 // opts.ground = { rings: createGroundRings(scene) (src/vfx/groundRing.js), at(pos) → { p: [x, 바닥 y, z], stand: 서서 퍼지나 } }:

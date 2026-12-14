@@ -7,7 +7,7 @@
 //      · 찍은 사진은 이 기기 앨범(ui/photoAlbum.js)에 최근 30장 자동 보관 · [앨범] 버튼 (폴라로이드는 버리고 7-3b 네컷으로)
 // 📱 찍는 동안 손에 폰을 듦(친구들에게도 보임) → ui/photoPhone.js
 // 켜지 않으면 매 프레임 하는 일 0 (photoAfterRender·photoFocus가 바로 돌아감).
-import { account, loadShop, myEquip } from '../account.js';
+import { account, myEquip } from '../account.js';
 import { playCountdown, playUI } from '../audio.js';
 import { ic } from '../icons.js';
 import { ITEM, emoteSlots, swatch } from '../items.js';
@@ -161,16 +161,13 @@ export function photoFocus() {
   return { pos: [x + fx * Math.cos(pitch) * R, lookY + Math.sin(pitch) * R + 0.15, z + fz * Math.cos(pitch) * R], look: [x, lookY, z], rate: 12 };
 }
 
-// 포즈 줄: 내 4칸(친구들 화면에도 보임) | 나머지 가진 감정표현(내 화면에서만)
+// 포즈 줄: 옷장에서 고른 감정표현 4칸만 (친구들 화면에도 보임 — 12/14 사용자 요청, 탁구 승리 포즈·대어잡이 기념사진과 같게)
 function renderPoses() {
   if (!account.loggedIn) { posesEl.innerHTML = '<p class="pc-pmsg">로그인하면 감정표현 포즈를 쓸 수 있어요</p>'; return; }
-  if (!account.shop) { posesEl.innerHTML = '<p class="pc-pmsg">감정표현 불러오는 중…</p>'; loadShop().then(() => { if (ph.on && ph.mode === 'self') renderPoses(); }); return; }
-  const slots = emoteSlots(myEquip()).filter(Boolean);
-  const rest = Object.values(ITEM).filter((it) => it.cat === 'emote' && account.shop.owned.has(it.id) && !slots.includes(it.id)).sort((a, b) => (a.no || 0) - (b.no || 0));
-  const btn = (it, mine) => `<button type="button" class="pc-pose g-${it.grade}${mine ? ' mine' : ''}" data-emo="${it.emote}" title="${esc(it.name)}${mine ? '' : ' (내 화면에서만)'}">${swatch(it)}<span>${esc(it.name)}</span></button>`;
-  if (!slots.length && !rest.length) { posesEl.innerHTML = '<p class="pc-pmsg">아직 가진 감정표현이 없어요 · 뽑기에서 얻을 수 있어요</p>'; return; }
-  posesEl.innerHTML = (slots.length ? `<div class="pc-pgrp"><b>내 4칸 · 친구들도 보여요</b><div>${slots.map((id) => btn(ITEM[id], true)).join('')}</div></div>` : '')
-    + (rest.length ? `<div class="pc-pgrp"><b>다른 포즈 · 내 화면에서만</b><div>${rest.map((it) => btn(it, false)).join('')}</div></div>` : '');
+  const slots = emoteSlots(myEquip()).filter((id) => id && ITEM[id]);
+  if (!slots.length) { posesEl.innerHTML = '<p class="pc-pmsg">꾸미기 → 감정표현에서 4칸을 고르면 여기서 포즈를 할 수 있어요</p>'; return; }
+  const btn = (it) => `<button type="button" class="pc-pose g-${it.grade} mine" data-emo="${it.emote}" title="${esc(it.name)}">${swatch(it)}<span>${esc(it.name)}</span></button>`;
+  posesEl.innerHTML = `<div class="pc-pgrp"><b>내 감정표현 4칸</b><div>${slots.map((id) => btn(ITEM[id])).join('')}</div></div>`;
 }
 
 // ⏱ 3초 타이머: 3 · 2 · 1 · 찰칵 (숫자는 화면 글자라 사진에는 안 찍힘). 세는 중에 셔터를 다시 누르면 취소
@@ -221,6 +218,7 @@ export function photoAfterRender() {
   resultEl.classList.remove('hidden');
   el.classList.add('res');
   addShot(c); // 📁 앨범에 자동 보관 (최근 30장)
+  import('./missions.js').then((m) => m.reportMissionEvent('xm_photo')).catch(() => {});
 }
 
 const outBlob = () => new Promise((res) => outEl.toBlob(res, 'image/png'));
@@ -254,7 +252,7 @@ q('.pc-timer').addEventListener('click', () => { playUI('click'); ph.timer = !ph
 q('.pc-tags').addEventListener('click', () => { playUI('click'); ph.noTags = !ph.noTags; setNameTagsHidden(ph.noTags); renderOpts(); });
 posesEl.addEventListener('click', (e) => {
   const b = e.target.closest('[data-emo]');
-  if (b) doEmote(b.dataset.emo, { anyOwned: true });
+  if (b) doEmote(b.dataset.emo);
 });
 addEventListener('keydown', (e) => {
   if (!ph.on || e.code !== 'Escape') return;

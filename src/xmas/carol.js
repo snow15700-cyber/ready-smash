@@ -102,6 +102,8 @@ function ensureCtx() {
   return ctx;
 }
 
+const hz = (m) => 440 * Math.pow(2, (m - 69) / 12); // 미디 번호 → 주파수 (12/13 mp3로 바꿀 때 빠져서 정각 종이 오류 났던 것)
+
 // 맑은 오르골 음 1개 합성 (사인 기본음 + 2배음 + 4배음 반짝임)
 function pluck(dest, when, midi, amp = 0.14, decay = 1.15) {
   if (!ctx || !dest || !midi) return;
