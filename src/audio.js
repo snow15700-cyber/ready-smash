@@ -699,6 +699,10 @@ export function playSmashCharge(pos, dur, look = 'fire') {
     o.connect(lp).connect(vg).connect(out); o.start(t); o.stop(end + 0.02); lfo.start(t); lfo.stop(end + 0.02);
     crackle(out, t + dur * 0.3, Math.round(dur * 25), dur * 0.7, 3000, 8000, 0.22, 'highpass');
   }
+  if (look === 'winter') { // 얼음 결정이 자라는 '찌릿찌릿' + 바람
+    crackle(out, t + dur * 0.1, Math.round(dur * 22), dur * 0.85, 4000, 10000, 0.12, 'highpass');
+    [1568, 2093, 2637].forEach((f, i) => mode(out, t + dur * (0.2 + i * 0.25), f, 0.07, 0.5));
+  }
   if (look === 'comic') { // 만화 '뿌우웅' 올라가는 휘파람 (기본 소리는 작게)
     const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(300, t); o.frequency.exponentialRampToValueAtTime(1400, end);
     const lfo = ctx.createOscillator(); lfo.frequency.value = 9; const lg = ctx.createGain(); lg.gain.value = 30; lfo.connect(lg).connect(o.frequency);
@@ -747,6 +751,7 @@ export function playSmashLaunch(pos, when, look = 'fire') {
   const t = at(when);
   const out = chain(t, pos, 0.8, true);
   if (look === 'fire') { mode(out, t, 48, 0.5, 0.16, 0.5); burst(out, t + 0.02, { type: 'lowpass', f: 900, q: 0.5, amp: 0.25, a: 0.01, d: 0.12 }); } // 화르륵
+  if (look === 'winter') { mode(out, t, 3136, 0.2, 0.35); mode(out, t, 4699, 0.12, 0.3); mode(out, t, 44, 0.45, 0.2, 0.4); crackle(out, t, 16, 0.12, 4000, 10000, 0.25, 'highpass'); } // 얼음 깨지는 '쨍!'
   if (look === 'bolt') { // 지지직 '파직!'
     const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(2600, t); o.frequency.exponentialRampToValueAtTime(120, t + 0.18);
     const g2 = ctx.createGain(); g2.gain.setValueAtTime(0.18, t); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
@@ -781,6 +786,42 @@ export function playSmashLaunch(pos, when, look = 'fire') {
   n.start(t, 0, 0.34);
 }
 
+// 🎬 전설 컷신 소리 (smashCut.js). e0 = 이미 지난 시간(늦게 시작하면 지난 소리는 건너뜀), D = 컷신 길이
+export function playSmashCut(kind, pos, e0 = 0, D = 3) {
+  if (!ctx) return;
+  const base = ctx.currentTime - e0;
+  const at2 = (e) => (e < e0 - 0.02 ? null : base + e);
+  const out = chain(ctx.currentTime, pos, 0.9, true);
+  const sweep = (e, f0, f1, len, amp, type = 'sine') => {
+    const t = at2(e); if (t == null) return;
+    const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(amp, t + len * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g).connect(out); o.start(t); o.stop(t + len + 0.02);
+  };
+  const noise = (e, f0, f1, len, amp, type = 'bandpass') => {
+    const t = at2(e); if (t == null) return;
+    const n = ctx.createBufferSource(); n.buffer = noiseBuf; n.loop = true;
+    const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = 1.2; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + len);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(amp, t + len * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    n.connect(f).connect(g).connect(out); n.start(t); n.stop(t + len + 0.02);
+  };
+  const ring = (e, f, amp, d) => { const t = at2(e); if (t != null) mode(out, t, f, amp, d); };
+  if (kind === 'winter') { // 시간표 = smashCut.js WT (cut 0.15 · form 1.15 · imp 2.05)
+    noise(0.03, 2400, 400, 0.22, 0.25); // '컷!' 휙
+    noise(0.2, 300, 1400, 1.9, 0.12); noise(0.4, 2500, 900, 1.6, 0.05, 'highpass'); // 눈보라 '휘이잉'
+    for (let i = 0; i < 7; i++) { // 얼음 가시가 차례로 '빠직' (먼 곳 → 발밑)
+      const e = 0.27 + i * 0.12, t = at2(e);
+      if (t != null) { tick(out, t, 2600 + i * 250, 3, 0.35, 0.012); mode(out, t, 160 + i * 12, 0.18, 0.06); }
+    }
+    const NOTE = [1319, 1568, 1760, 2093, 2349, 2637, 3136]; // 얼음 결정이 모임: 올라가는 종소리
+    NOTE.forEach((f, i) => ring(1.2 + i * 0.11, f, 0.09 + i * 0.01, 0.7));
+    sweep(1.2, 220, 880, 0.85, 0.06, 'triangle'); // 차오름
+    { const t = at2(2.05); if (t != null) { mode(out, t, 3520, 0.3, 0.6); mode(out, t, 5274, 0.15, 0.5); mode(out, t, 50, 0.8, 0.25, 0.4); burst(out, t, { type: 'highpass', f: 3500, q: 0.7, amp: 0.45, a: 0.002, d: 0.06 }); crackle(out, t, 30, 0.35, 3000, 10000, 0.3, 'highpass'); } } // '쨍!'
+    noise(2.15, 600, 3200, 0.25, 0.22); // 얼음 혜성 '슈웅'
+    noise(D - 0.68, 3000, 500, 0.2, 0.15); // 탁구대로 돌아옴
+  }
+}
+
 // 💥 스매시가 탁구대에 꽂힘 (첫 바운드, 시안마다)
 export function playSmashBounce(pos, when, look = 'fire') {
   if (!ctx) return;
@@ -788,6 +829,7 @@ export function playSmashBounce(pos, when, look = 'fire') {
   const out = chain(t, pos, 0.9, true);
   mode(out, t, 62, 0.55, 0.12, 0.4); // 묵직한 '쿵'
   if (look === 'fire') { burst(out, t, { type: 'lowpass', f: 1400, q: 0.6, amp: 0.35, a: 0.002, d: 0.06 }); crackle(out, t + 0.02, 14, 0.4, 1500, 6000, 0.2); }
+  if (look === 'winter') { mode(out, t, 40, 0.6, 0.3, 0.3); crackle(out, t, 26, 0.3, 3000, 9000, 0.3, 'highpass'); mode(out, t + 0.02, 2794, 0.12, 0.4); } // 탁구대가 얼어붙음 '쩌적'
   if (look === 'bolt') { tick(out, t, 6000, 1, 0.6, 0.01, 'highpass'); crackle(out, t, 20, 0.15, 4000, 10000, 0.35, 'highpass'); }
   if (look === 'comic') { // '쾅!' + 띠요옹
     burst(out, t, { type: 'lowpass', f: 900, q: 0.7, amp: 0.45, a: 0.002, d: 0.08 });

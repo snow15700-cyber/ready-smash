@@ -50,6 +50,20 @@ const DRAW = {
     c.beginPath(); c.moveTo(46, 98); c.lineTo(46, 30); c.moveTo(102, 88); c.lineTo(102, 20); c.stroke();
     c.lineWidth = 16; c.beginPath(); c.moveTo(46, 34); c.lineTo(102, 24); c.stroke();
   },
+  flake(c) { // ❄️ 눈 결정 (영원한 겨울 스매시)
+    c.strokeStyle = '#fff'; c.lineCap = 'round'; c.lineWidth = 9;
+    c.shadowColor = 'rgba(255,255,255,0.9)'; c.shadowBlur = 8;
+    c.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+      c.moveTo(64, 64); c.lineTo(64 + ca * 54, 64 + sa * 54);
+      for (const r of [26, 40]) for (const s of [-1, 1]) {
+        const b = a + s * 0.75, l = r === 26 ? 14 : 10;
+        c.moveTo(64 + ca * r, 64 + sa * r); c.lineTo(64 + ca * r + Math.cos(b) * l, 64 + sa * r + Math.sin(b) * l);
+      }
+    }
+    c.stroke();
+  },
   dot(c) {
     const g = c.createRadialGradient(64, 64, 0, 64, 64, 60);
     g.addColorStop(0, '#fff'); g.addColorStop(0.75, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)');
