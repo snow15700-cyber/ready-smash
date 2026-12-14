@@ -173,9 +173,10 @@ export function openNews(startPage = 0) {
   markSeen();
   page = startPage;
   el.classList.remove('hidden');
+  document.body.classList.add('news-cover'); // 창이 떠 있는 동안 광장 3D 쉬기 (main.js 루프, 12/14 약한 노트북)
   layout();
 }
-export function close() { el?.classList.add('hidden'); el?.querySelectorAll('video').forEach((v) => v.pause()); }
+export function close() { document.body.classList.remove('news-cover'); el?.classList.add('hidden'); el?.querySelectorAll('video').forEach((v) => v.pause()); }
 export const newsOpen = () => !!el && !el.classList.contains('hidden');
 
 // 시험: ?xmasnews=1 → 광장(로비)이 보이고 다른 창이 없을 때 한 번
