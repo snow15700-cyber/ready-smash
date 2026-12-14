@@ -2,8 +2,42 @@
 // models.js의 KIT(3단 툰 + 굵은 테두리 + 반짝 눈)를 그대로 사용해 그림체 통일.
 import * as THREE from 'three';
 
+// 👨‍💻 개발자 물고기 셔츠의 황제펭귄 + 'SECOND PENGUIN' (원점 = 그림 가운데, 위 = 등 쪽)
+function penguinPrint(x) {
+  x.save();
+  // 바닥 그림자
+  x.fillStyle = '#16181d'; x.beginPath(); x.ellipse(0, 70, 62, 9, 0, 0, Math.PI * 2); x.fill();
+  // 몸 (검정, 살짝 오른쪽을 봄)
+  x.fillStyle = '#16181d';
+  x.beginPath(); x.moveTo(-8, -150);
+  x.bezierCurveTo(-40, -140, -46, -60, -44, 0); x.bezierCurveTo(-42, 40, -50, 60, -30, 68);
+  x.lineTo(24, 68); x.bezierCurveTo(30, 40, 26, 0, 22, -60); x.bezierCurveTo(20, -110, 18, -140, -8, -150); x.fill();
+  // 머리 + 부리
+  x.beginPath(); x.ellipse(0, -160, 26, 22, 0, 0, Math.PI * 2); x.fill();
+  x.beginPath(); x.moveTo(18, -170); x.quadraticCurveTo(52, -166, 66, -156); x.quadraticCurveTo(44, -158, 18, -152); x.fill();
+  x.fillStyle = '#f08a3c'; x.beginPath(); x.moveTo(30, -160); x.quadraticCurveTo(48, -160, 60, -157); x.lineTo(30, -155); x.fill();
+  // 흰 배
+  x.fillStyle = '#ffffff';
+  x.beginPath(); x.moveTo(6, -128); x.bezierCurveTo(28, -110, 22, -20, 18, 40); x.quadraticCurveTo(10, 60, -4, 62);
+  x.bezierCurveTo(-14, 20, -8, -60, 6, -128); x.fill();
+  // 목의 주황·노랑 무늬
+  const gr = x.createLinearGradient(0, -150, 0, -100);
+  gr.addColorStop(0, '#f29a2e'); gr.addColorStop(1, 'rgba(255,214,90,0)');
+  x.fillStyle = gr; x.beginPath(); x.ellipse(10, -128, 14, 26, 0.15, 0, Math.PI * 2); x.fill();
+  x.fillStyle = '#f7b23b'; x.beginPath(); x.ellipse(-6, -158, 6, 9, 0, 0, Math.PI * 2); x.fill();
+  // 날개
+  x.fillStyle = '#16181d'; x.beginPath(); x.moveTo(-30, -90); x.quadraticCurveTo(-56, -20, -40, 30); x.quadraticCurveTo(-30, -20, -30, -90); x.fill();
+  // 발
+  x.fillStyle = '#16181d'; x.fillRect(-22, 62, 16, 12); x.fillRect(2, 62, 16, 12);
+  // 글씨
+  x.fillStyle = '#16181d'; x.font = 'bold 44px "Arial Narrow", "Roboto Condensed", Arial, sans-serif';
+  x.textAlign = 'center'; x.textBaseline = 'top';
+  x.save(); x.scale(0.7, 1); x.fillText('SECOND PENGUIN', 0, 96); x.restore();
+  x.restore();
+}
+
 export function buildXmasFishModels(KIT) {
-  const { toon, basic, finish, sph, mesh, noOl, makeBlush, blinker, makeEye, fish, bodyTex, backBelly, dot, SH, finGeo, addAura } = KIT;
+  const { toon, basic, finish, sph, mesh, noOl, makeBlush, blinker, makeEye, fish, bodyTex, backBelly, dot, SH, finGeo, addAura, surf, topY, pair } = KIT;
 
   const santaMiniHat = (s = 1) => {
     const h = new THREE.Group();
@@ -144,69 +178,88 @@ export function buildXmasFishModels(KIT) {
       },
     }),
 
-    // 07-06 👨‍💻 개발자 신재현 (전설 이스터에그): 세로 길쭉 + 뿔테 안경 + 줄무늬 목도리 + 황제펭귄 그려진 흰 티셔츠!
-    xm_dev() {
-      const g = new THREE.Group();
-      g.userData.faceZ = true;
-      const bodyM = toon(0xd6cfc0);
-      const body = mesh(new THREE.CapsuleGeometry(0.14, 0.56, 8, 16), bodyM, 0, 0.05, 0);
-      body.scale.set(1.0, 1.0, 0.72); g.add(body);
-      const tail = mesh(finGeo(SH.fork(0.85), 0.024), toon(0xa69c88), 0, -0.38, 0);
-      tail.rotation.z = Math.PI / 2; g.add(tail);
-
-      // 흰 티셔츠 + 가슴 위 서 있는 황제펭귄 그림
-      const shirtTex = bodyTex((x, W, H) => {
-        x.fillStyle = '#fbfaf5'; x.fillRect(0, 0, W, H);
-        const cx = W * 0.5, cy = H * 0.52;
-        x.fillStyle = '#1f232c';
-        x.beginPath(); x.ellipse(cx, cy + 10, 38, 62, 0, 0, Math.PI * 2); x.fill();
-        x.beginPath(); x.arc(cx, cy - 52, 26, 0, Math.PI * 2); x.fill();
-        x.fillStyle = '#ffffff';
-        x.beginPath(); x.ellipse(cx, cy + 16, 24, 48, 0, 0, Math.PI * 2); x.fill();
-        x.fillStyle = '#f5b82e';
-        x.beginPath(); x.moveTo(cx + 14, cy - 54); x.lineTo(cx + 42, cy - 48); x.lineTo(cx + 16, cy - 40); x.closePath(); x.fill();
-        x.fillStyle = '#ffd24c';
-        x.beginPath(); x.ellipse(cx + 8, cy - 36, 12, 8, 0, 0, Math.PI * 2); x.fill();
-        x.fillStyle = '#ffffff'; dot(x, cx + 6, cy - 56, 5);
-        x.fillStyle = '#111111'; dot(x, cx + 7, cy - 56, 2.5);
-      }, 512, 256);
-      const shirt = mesh(new THREE.CylinderGeometry(0.152, 0.158, 0.34, 18), toon(0xffffff, { map: shirtTex }), 0, 0.02, 0);
-      shirt.scale.set(1, 1, 0.76); shirt.rotation.y = -Math.PI / 2; g.add(shirt);
-      for (const sx of [-1, 1]) {
-        const sl = mesh(new THREE.CylinderGeometry(0.052, 0.048, 0.11, 8), toon(0xfbfaf5), sx * 0.165, 0.11, 0);
-        sl.rotation.z = sx * 0.55; g.add(sl);
-        const arm = mesh(new THREE.ConeGeometry(0.036, 0.14, 6), toon(0xbab19f), sx * 0.195, 0.01, 0);
-        arm.rotation.z = Math.PI + sx * 0.25; g.add(arm);
-      }
-
-      // 빨강·초록 줄무늬 목도리
-      const scTex = bodyTex((x, W, H) => {
-        x.fillStyle = '#2b7d42'; x.fillRect(0, 0, W, H);
-        x.fillStyle = '#d62828';
-        for (let i = 0; i < W; i += 40) x.fillRect(i, 0, 20, H);
-      }, 256, 64);
-      const sc = mesh(new THREE.TorusGeometry(0.145, 0.034, 7, 16), toon(0xffffff, { map: scTex }), 0, 0.20, 0);
-      sc.rotation.x = Math.PI / 2; sc.scale.set(1, 0.78, 1); g.add(sc);
-
-      const eyes = [];
-      for (const sx of [-1, 1]) {
-        const e = makeEye(0.68); e.position.set(sx * 0.055, 0.31, 0.095); g.add(e); eyes.push(e);
-        const frame = mesh(new THREE.TorusGeometry(0.052, 0.011, 6, 12), basic(0x1a1a1f), sx * 0.055, 0.31, 0.115);
-        g.add(noOl(frame));
-      }
-      g.add(noOl(mesh(new THREE.BoxGeometry(0.035, 0.012, 0.012), basic(0x1a1a1f), 0, 0.315, 0.115)));
-      const bL = makeBlush(0.6); bL.position.set(-0.085, 0.25, 0.1); g.add(bL);
-      const bR = makeBlush(0.6); bR.position.set(0.085, 0.25, 0.1); g.add(bR);
-
-      const auraTick = addAura(g, 0xffd859);
-      const blink = blinker(eyes);
-      finish(g);
-      g.userData.anim = (t) => {
-        blink(t); auraTick(t);
-        tail.rotation.y = Math.sin(t * 5) * 0.35;
-        g.rotation.z = Math.sin(t * 2.2) * 0.06;
-      };
-      return g;
+    // 07-06 👨‍💻 개발자 신재현 (전설 이스터에그, 12/14 새 디자인): 통통한 베이지 물고기 + 굵은 검은 뿔테 안경
+    //   + 몸 뒤쪽 2/3를 덮는 흰 긴팔 티셔츠(소매에서 가슴지느러미) + 옆구리에 황제펭귄 그림과 'SECOND PENGUIN' 글씨
+    xm_dev: () => {
+      const o = { a: 0.4, b: 0.28, c: 0.24, taper: 0.32 };
+      const SKIN = '#cdc5b4', SHIRT = '#f5f0e3', S0 = 0.3, S1 = 0.86; // 셔츠: 코끝에서 30% ~ 86%
+      // 그림 한 장(2048×1024)에 몸 + 셔츠 + 양옆 펭귄 프린트
+      const tex = bodyTex((x, W, H) => {
+        backBelly(x, W, H, '#bfb6a3', '#e6dfd0', 0.3);
+        x.fillStyle = SHIRT; x.fillRect(0, H * S0, W, H * (S1 - S0));
+        x.fillStyle = 'rgba(150,140,120,0.35)'; // 셔츠 앞·뒤 끝 살짝 그늘
+        x.fillRect(0, H * S0, W, 14); x.fillRect(0, H * S1 - 14, W, 14);
+        // 옆구리 프린트: 그림 가로(u) = 등→배, 세로(v) = 코→꼬리. 몸 둘레·길이 비율 맞춰 글자 방향(v)을 줄임
+        const K = 0.62;
+        for (const side of [1, -1]) {
+          x.save();
+          x.translate(side > 0 ? W * 0.22 : W * 0.78, H * 0.58);
+          x.scale(1.5, 1.5);
+          // 글자 오른쪽 = 머리 쪽, 글자 아래 = 배 쪽
+          if (side > 0) x.transform(0, -K, 1, 0, 0, 0); else x.transform(0, K, -1, 0, 0, 0);
+          penguinPrint(x);
+          x.restore();
+        }
+      }, 2048, 1024);
+      return fish({
+        ...o, fin: 0xd2c9b6, bodyMat: { map: tex }, paint: () => {},
+        tail: { type: 'fan', w: 1.15 }, dorsal: { type: 'round', l: 0.2, h: 0.13, x: 0.02 },
+        anal: { l: 0.1, h: 0.06, x: -0.12 },
+        pec: { rx: 0.075, ry: 0.045, x: 0.1, y: -0.17 },
+        eye: { x: 0.3, y: 0.06, s: 0.9 }, blush: { x: 0.27, y: -0.1, s: 1.1 }, mouth: { x: 0.36, y: -0.06, s: 1.0 },
+        extra(g) {
+          const shirtM = toon(0xf5f0e3);
+          // 셔츠 앞·뒤 테두리(도톰한 띠) — 몸 단면 타원을 따라
+          const ring = (xf, r) => {
+            const xx = o.a * xf, pts = [];
+            for (let i = 0; i < 40; i++) {
+              const t = (i / 40) * Math.PI * 2, y = Math.sin(t);
+              const B = topY(o, xx), Bd = topY({ ...o, hump: 0 }, xx), C = surf(o, xx, 0).p.z;
+              pts.push(new THREE.Vector3(xx, (y > 0 ? B : Bd) * y * 1.02, C * Math.cos(t) * 1.02));
+            }
+            return mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 64, r, 8, true), shirtM);
+          };
+          g.add(ring(1 - 2 * S0, 0.02));   // 목둘레 (머리 쪽)
+          g.add(ring(1 - 2 * S1, 0.016));  // 밑단 (꼬리 쪽)
+          // 소매: 가슴지느러미가 나오는 자리에 짧은 원통
+          for (const sz of [1, -1]) {
+            const at = surf(o, 0.1, -0.17);
+            const sl = mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.07, 12), shirtM);
+            sl.position.copy(at.p).addScaledVector(at.n, 0.012); sl.position.z *= sz;
+            sl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(at.n.x, at.n.y, at.n.z * sz));
+            g.add(sl);
+          }
+          // 굵은 검은 뿔테 안경: 양쪽 네모난 알 + 코끝을 넘는 다리
+          const ink = toon(0x1d1d22), glass = basic(0xdff2ff, { transparent: true, opacity: 0.22, depthWrite: false });
+          const eAt = surf(o, 0.3, 0.06);
+          const frameShape = () => {
+            const s = new THREE.Shape(), w = 0.1, h = 0.082, r = 0.024;
+            s.moveTo(-w + r, -h); s.lineTo(w - r, -h); s.quadraticCurveTo(w, -h, w, -h + r); s.lineTo(w, h - r); s.quadraticCurveTo(w, h, w - r, h);
+            s.lineTo(-w + r, h); s.quadraticCurveTo(-w, h, -w, h - r); s.lineTo(-w, -h + r); s.quadraticCurveTo(-w, -h, -w + r, -h);
+            const hole = new THREE.Path(), iw = w - 0.024, ih = h - 0.024, ir = 0.012;
+            hole.moveTo(-iw + ir, -ih); hole.lineTo(iw - ir, -ih); hole.quadraticCurveTo(iw, -ih, iw, -ih + ir); hole.lineTo(iw, ih - ir); hole.quadraticCurveTo(iw, ih, iw - ir, ih);
+            hole.lineTo(-iw + ir, ih); hole.quadraticCurveTo(-iw, ih, -iw, ih - ir); hole.lineTo(-iw, -ih + ir); hole.quadraticCurveTo(-iw, -ih, -iw + ir, -ih);
+            s.holes.push(hole); return s;
+          };
+          const lens = () => {
+            const l = new THREE.Group();
+            l.add(mesh(new THREE.ExtrudeGeometry(frameShape(), { depth: 0.018, bevelEnabled: true, bevelThickness: 0.005, bevelSize: 0.005, bevelSegments: 2 }), ink));
+            l.add(noOl(mesh(new THREE.PlaneGeometry(0.16, 0.13), glass, 0, 0, 0.012)));
+            return l;
+          };
+          pair(g, lens, eAt, 0.035);
+          // 코다리: 두 알 위쪽을 코끝 너머로 잇는 굵은 테
+          const ez = eAt.p.z + 0.02, nx = o.a * Math.sqrt(1 - (0.1 / o.b) ** 2) + 0.03;
+          const bridge = [[0.33, ez * 0.75], [nx - 0.02, ez * 0.4], [nx, 0], [nx - 0.02, -ez * 0.4], [0.33, -ez * 0.75]].map(([bx, bz]) => new THREE.Vector3(bx, 0.1, bz));
+          g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bridge), 24, 0.014, 6), ink));
+          // 안경다리: 알 바깥쪽에서 몸을 따라 셔츠 목둘레까지
+          for (const sz of [1, -1]) {
+            const pts = [0.22, 0.17, 0.12, 0.08].map((tx) => { const at = surf(o, tx, 0.1); const v = at.p.clone().addScaledVector(at.n, 0.02); v.z *= sz; return v; });
+            g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, 0.011, 6), ink));
+          }
+          return addAura(g, 0xffd859);
+        },
+      });
     },
   };
 }
