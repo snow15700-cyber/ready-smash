@@ -107,6 +107,10 @@ html.xmas-theme .lobby.plaza-on .lm-note b,
 html.xmas-theme .lobby.plaza-on .lm-list li.done i {
   color: var(--x-cream);
 }
+html.xmas-theme .lobby.plaza-on .lm-sep { color: var(--x-cream); }
+html.xmas-theme .lobby.plaza-on .lm-sep::before,
+html.xmas-theme .lobby.plaza-on .lm-sep::after { background: var(--x-cream-line-s); }
+html.xmas-theme .lobby.plaza-on .lm-sep span { background: rgba(250, 185, 91, .18); border: 1px solid rgba(250, 185, 91, .38); }
 
 /* ── 메인 버튼: 크림슨 레드(#94B4C1) → 딥 버건디(#547792) + 샴페인 크림(#EAE0CF) 테두리 ── */
 html.xmas-theme .lobby button.pz-say,

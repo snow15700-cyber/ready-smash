@@ -9,7 +9,7 @@ import { ACH, REWARD, GAG_PADDLES } from './achievements.js';
 const ACH_ITEMS = Object.fromEntries(BOSS_SETS.map((b) => [b.ach, ['body_' + b.outfit, 'head_' + b.hat]]));
 function achItems(p, id) { for (const it of ACH_ITEMS[id] || []) { p.owned ||= []; if (!p.owned.includes(it)) p.owned.push(it); } }
 import { boostAt, breakAt, breakBonusAt, nowMs } from './breaks.js';
-import { koreaDay, missionsOf, MISSION_ALL, MISSION_COIN } from './missions.js';
+import { koreaDay, missionsFor, MISSION_ALL, MISSION_COIN, MISSION_XMAS_ALL, xmasMissionsOn } from './missions.js';
 import { setOf, setAmount, setLabel } from './sets.js';
 import * as FR from './games/fishing/rules.js';
 import * as MK from './games/fishing/market.js';
@@ -813,37 +813,131 @@ export function localServer(fn, a) {
       }
       out = { status: 'ok', coins: got, ...extra, player: pj(p) };
     }
-  } else if (fn === 'pingpong_missions' || fn === 'pingpong_mission_match' || fn === 'pingpong_mission_cheer') {
-    // 21: 오늘의 미션 (서버와 같은 규칙)
+  } else if (fn === 'pingpong_missions' || fn === 'pingpong_mission_sync' || fn === 'pingpong_mission_match' || fn === 'pingpong_mission_cheer' || fn === 'pingpong_mission_event') {
+    // 115: 오늘의 미션 v2 (09시·탁구·낚시 각 1개 + 🎄 2개, 개인별 배정, B안 보상 — supabase/115_missions_v2.sql과 같게)
     const p = me();
     const day = koreaDay(now);
     const dayStart = Date.parse(day + 'T00:00:00+09:00');
-    const today = missionsOf(day);
+    const xmasEnd = db.xmasEnd || null;
+    const xmasOn = xmasMissionsOn(day) && !(xmasEnd && /^\d{4}-\d{2}-\d{2}$/.test(xmasEnd) && day > xmasEnd);
     if (!p) out = { status: 'no_session' };
     else {
-      if (p.mission?.d !== day) p.mission = { d: day, done: [], cheer: 0 };
+      const hasNeon = () => ['morning', 'evening', 'night'].filter((c) => (p.commute?.clears || []).includes(c)).length >= 2;
+      if (p.mission?.d !== day || p.mission?.v !== 2) {
+        p.mission = { v: 2, d: day, done: [], cheer: 0, snow: 0, neon: hasNeon(), xmas: xmasOn };
+      } else if (!!p.mission.xmas !== xmasOn) {
+        p.mission.xmas = xmasOn;
+      }
       const ms = p.mission;
-      const mj = () => ({ day, list: today.map((id) => ({ id, done: ms.done.includes(id) })), cheer: ms.cheer || 0 });
+      const today = missionsFor(p.id, day, !!ms.neon, !!ms.xmas);
+      const isXmasFish = (fid) => FR.FISH.find((f) => f.id === fid)?.cond === 'xmas';
+      const cmToday = () => Object.values(db.cmRuns || {}).filter((r) => r.pid === p.id && r.fin && !r.dropped && r.fin >= dayStart);
+      const fishToday = () => (db.fishLog || []).filter((l) => l.pid === p.id && l.at >= dayStart);
+      const bfToday = () => Object.values(db.bfVoyages || {}).some((v) => v.pay?.[p.id] && koreaDay(v.pay[p.id].at || 0) === day);
+      const wishToday = () => (db.xmasWishes || []).some((w) => w.pid === p.id && (w.createdAt || 0) >= dayStart);
+      const wishLikesToday = () => {
+        let n = 0;
+        const likes = db.xmasWishLikes || {};
+        const likeAt = db.xmasWishLikeAt || {};
+        for (const [wid, arr] of Object.entries(likes)) {
+          if (arr.includes(p.id) && (likeAt[`${wid}:${p.id}`] ?? dayStart) >= dayStart) n++;
+        }
+        return n;
+      };
+      const giftToday = () => !!(db.xmasAdvent?.rows?.[p.id] || []).some((r) => r.day === day);
+
+      const mj = () => {
+        const nCm = today.includes('cm_run2') ? cmToday().length : 0;
+        const nNeon = today.includes('cm_neon2') ? cmToday().filter((r) => r.course === 'gaiden').length : 0;
+        const nFish = (today.includes('fish_3') || today.includes('fish_5')) ? fishToday().length : 0;
+        const nLike = today.includes('xm_wish') ? wishLikesToday() : 0;
+        const progOf = (id) => {
+          if (id === 'cm_run2') return [Math.min(nCm, 2), 2];
+          if (id === 'cm_neon2') return [Math.min(nNeon, 2), 2];
+          if (id === 'fish_3') return [Math.min(nFish, 3), 3];
+          if (id === 'fish_5') return [Math.min(nFish, 5), 5];
+          if (id === 'cheer3') return [Math.min(ms.cheer || 0, 3), 3];
+          if (id === 'xm_snow5') return [Math.min(ms.snow || 0, 5), 5];
+          if (id === 'xm_wish') return [Math.min(nLike, 3), 3];
+          return [null, null];
+        };
+        return {
+          day, xmas: today.length >= 5,
+          list: today.map((id, idx) => {
+            const [cur, goal] = progOf(id);
+            return { id, done: ms.done.includes(id), xmas: idx >= 3, cur, goal };
+          }),
+          cheer: ms.cheer || 0, snow: ms.snow || 0,
+        };
+      };
       const grant = (ids) => {
+        const hadBase = today.slice(0, 3).every((id) => ms.done.includes(id));
+        const hadXmas = today.length >= 5 && today.slice(3, 5).every((id) => ms.done.includes(id));
         const fresh = [...new Set(ids)].filter((id) => today.includes(id) && !ms.done.includes(id));
         ms.done.push(...fresh);
-        const all = fresh.length > 0 && ms.done.length >= today.length;
-        let coins = fresh.length * MISSION_COIN + (all ? MISSION_ALL : 0);
-        // 24: '곰돌이' 세트 = 미션 코인 +15% (완전 +30%), 올림
-        const st = setOf(p.equip);
-        const setCoins = coins > 0 && st?.set.kind === 'mission' ? Math.ceil((coins * setAmount(st.set, st.full)) / 100) : 0;
-        coins += setCoins;
-        p.coins = (p.coins || 0) + coins;
-        return { new: fresh, all, coins, set_coins: setCoins };
+        let coins = 0, baseNow = false, xmasNow = false, setCoins = 0;
+        if (fresh.length) {
+          coins = fresh.length * MISSION_COIN;
+          if (!hadBase && today.slice(0, 3).every((id) => ms.done.includes(id))) { baseNow = true; coins += MISSION_ALL; }
+          if (today.length >= 5 && !hadXmas && today.slice(3, 5).every((id) => ms.done.includes(id))) { xmasNow = true; coins += MISSION_XMAS_ALL; }
+          const st = setOf(p.equip);
+          setCoins = coins > 0 && st?.set.kind === 'mission' ? Math.ceil((coins * setAmount(st.set, st.full)) / 100) : 0;
+          coins += setCoins;
+          p.coins = (p.coins || 0) + coins;
+        }
+        return { new: fresh, all: baseNow, xmas_all: xmasNow, coins, set_coins: setCoins };
       };
-      if (fn === 'pingpong_missions') out = { status: 'ok', missions: mj() };
-      else if (fn === 'pingpong_mission_cheer') {
-        let g = { new: [], all: false, coins: 0 };
+      const syncDb = () => {
+        const ok = [];
+        const cms = cmToday();
+        const fl = fishToday();
+        for (const id of today) {
+          if (ms.done.includes(id)) continue;
+          if (id === 'cm_run1' && cms.length >= 1) ok.push(id);
+          else if (id === 'cm_run2' && cms.length >= 2) ok.push(id);
+          else if (id === 'cm_30s' && cms.some((r) => r.secs >= 30)) ok.push(id);
+          else if (id === 'cm_60s' && cms.some((r) => r.secs >= 60)) ok.push(id);
+          else if (id === 'cm_neon1' && cms.some((r) => r.course === 'gaiden')) ok.push(id);
+          else if (id === 'cm_neon2' && cms.filter((r) => r.course === 'gaiden').length >= 2) ok.push(id);
+          else if (id === 'cm_neon30' && cms.some((r) => r.course === 'gaiden' && r.secs >= 30)) ok.push(id);
+          else if (id === 'cm_neon60' && cms.some((r) => r.course === 'gaiden' && r.secs >= 60)) ok.push(id);
+          else if (id === 'fish_3' && fl.length >= 3) ok.push(id);
+          else if (id === 'fish_5' && fl.length >= 5) ok.push(id);
+          else if (id === 'fish_xmas' && fl.some((l) => isXmasFish(l.id))) ok.push(id);
+          else if (id === 'fish_sell' && p.fishDay === day && (p.fishDayCoins || 0) > 0) ok.push(id);
+          else if (id === 'bf_play' && bfToday()) ok.push(id);
+          else if (id === 'xm_wish' && (wishToday() || wishLikesToday() >= 3)) ok.push(id);
+          else if (id === 'xm_gift' && giftToday()) ok.push(id);
+        }
+        return grant(ok);
+      };
+
+      if (fn === 'pingpong_missions' || fn === 'pingpong_mission_sync') {
+        const g = syncDb();
+        out = { status: 'ok', ...g, missions: mj(), player: pj(p) };
+      } else if (fn === 'pingpong_mission_cheer') {
+        let g = { new: [], all: false, xmas_all: false, coins: 0, set_coins: 0 };
         if (today.includes('cheer3') && !ms.done.includes('cheer3') && now - (ms.cheerAt || 0) >= 1500) {
           ms.cheer = (ms.cheer || 0) + 1; ms.cheerAt = now;
           if (ms.cheer >= 3) g = grant(['cheer3']);
         }
         out = { status: 'ok', ...g, missions: mj(), player: pj(p) };
+      } else if (fn === 'pingpong_mission_event') {
+        const kind = a.p_kind;
+        if (!['xm_snow2', 'xm_snow3', 'xm_snow5', 'xm_snowdown', 'xm_trail', 'xm_photo', 'xm_campfire'].includes(kind)) {
+          out = { status: 'bad' };
+        } else {
+          let g = { new: [], all: false, xmas_all: false, coins: 0, set_coins: 0 };
+          if (today.includes(kind) && !ms.done.includes(kind)) {
+            if (kind === 'xm_snow5') {
+              if (now - (ms.snowAt || 0) >= 1200) {
+                ms.snow = (ms.snow || 0) + 1; ms.snowAt = now;
+                if (ms.snow >= 5) g = grant(['xm_snow5']);
+              }
+            } else g = grant([kind]);
+          }
+          out = { status: 'ok', ...g, missions: mj(), player: pj(p) };
+        }
       } else {
         const m = db.matches?.[a.p_match];
         const mp = m && m.players[p.id];
@@ -1412,8 +1506,9 @@ export function localServer(fn, a) {
         const arr = (likes[row.id] ||= []);
         const i = arr.indexOf(p.id);
         let liked;
-        if (i >= 0) { arr.splice(i, 1); liked = false; }
-        else { arr.push(p.id); liked = true; }
+        const likeAt = (db.xmasWishLikeAt ||= {});
+        if (i >= 0) { arr.splice(i, 1); delete likeAt[`${row.id}:${p.id}`]; liked = false; }
+        else { arr.push(p.id); likeAt[`${row.id}:${p.id}`] = now; liked = true; }
         out = { status: 'ok', wish_id: row.id, liked, likes: arr.length };
       }
     }

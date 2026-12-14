@@ -650,7 +650,7 @@ function frame() {
       grp?.remove(b.mesh);
       balls.splice(i, 1);
       // 착탄 눈가루 + 맞은 캐릭터 움찔 판정
-      let hitSomeone = false;
+      let hitCount = 0;
       const figs = plazaApi.view?.figs;
       if (figs) {
         for (const [id, f] of figs) {
@@ -658,7 +658,7 @@ function frame() {
           const gp = f.c.group.position;
           const d = Math.hypot(gp.x - b.to.x, gp.z - b.to.z);
           if (d < hitOf(b.p)) {
-            hitSomeone = true;
+            hitCount++;
             const dx = b.to.x - b.from.x, dz = b.to.z - b.from.z;
             const L = Math.hypot(dx, dz) || 1;
             hitReact(id, f, dx / L, dz / L, b.p, now);
@@ -669,7 +669,18 @@ function frame() {
           }
         }
       }
-      if (b.sender === plazaApi.myId()) achNote(hitSomeone ? 'hit' : 'miss', now, b.p); // 업적: 한 번 던져 여러 명 맞혀도 1번
+      const hitSomeone = hitCount > 0;
+      if (b.sender === plazaApi.myId()) {
+        achNote(hitSomeone ? 'hit' : 'miss', now, b.p); // 업적: 한 번 던져 여러 명 맞혀도 1번
+        if (hitCount > 0) {
+          import('../ui/missions.js').then((m) => {
+            m.reportMissionEvent('xm_snow5');
+            if (hitCount >= 2) m.reportMissionEvent('xm_snow2');
+            if (hitCount >= 3) m.reportMissionEvent('xm_snow3');
+            if (b.p >= DOWN_P) m.reportMissionEvent('xm_snowdown');
+          }).catch(() => {});
+        }
+      }
       if (!hitSomeone) spawnPuff(b.to.x, b.to.y + 0.08, b.to.z, 10 + Math.round(24 * b.p));
       if (!hitSomeone && b.sender === plazaApi.myId()) combo.n = 0; // 빗나가면 연속 끊김
       playSnowSfx(hitSomeone ? 'hit' : 'land', b.p);

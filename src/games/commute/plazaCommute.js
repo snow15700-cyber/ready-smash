@@ -334,6 +334,7 @@ window.smashCommute = {
   async finish(run, secs, stat) {
     const r = await commuteFinish(run, secs, stat);
     shareNews(r);
+    if (r?.status === 'ok') import('../../ui/missions.js').then((m) => m.syncMissions()).catch(() => {});
     return { ...coinsChanged(r), new: withAch(r.new) };
   },
   async gacha() { const r = await commuteGacha(); return { ...coinsChanged(r), ach: withAch(r.ach) }; },

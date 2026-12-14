@@ -646,7 +646,10 @@ function closeCover(msg) {
   plazaApi.view?.setInput?.(true);
   block(false);
   // 💰 대어잡이 코인·업적 코인은 덮개(iframe) 안에서 받음 → 광장 위 코인 숫자 다시 불러오기 (supabase/105)
-  if (account.loggedIn) refreshMe().then((ok) => ok && import('../../ui/login.js').then((l) => l.renderMe())).catch(() => {});
+  if (account.loggedIn) {
+    refreshMe().then((ok) => ok && import('../../ui/login.js').then((l) => l.renderMe())).catch(() => {});
+    import('../../ui/missions.js').then((m) => m.syncMissions()).catch(() => {});
+  }
   me.s = null; me.o = 0; me.d = 0; me.c = null; me.auto = null; amHost = false; outCrew = [];
   syncAboard();
   if (wasOut) plazaApi.walkTo?.(DOCK_AT); // 배 옆 부두에 섬 (다시 타기 실패로 바로 닫힌 경우는 원래 자리에)
