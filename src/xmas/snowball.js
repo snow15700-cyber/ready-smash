@@ -23,6 +23,7 @@ import { volume } from '../volume.js';
 import { photoDebug } from '../ui/photoCam.js'; // 📸 사진 망원 줌 중엔 눈싸움 줌을 건드리지 않음
 import { account, xmasSnowAch } from '../account.js';
 import { gotAch } from '../ui/titles.js';
+import { shieldAt, shieldCut, shieldHit, shieldFrame, shieldDebug } from './snowShield.js'; // 🛡️ 경기 중인 탁구대 보호막
 
 const COOLDOWN_MS = 1500;
 const MAX_RANGE = 16; // 최대 투척 거리(m) — 안 모았을 때
@@ -142,6 +143,20 @@ function playSnowSfx(kind, p = 0) {
       g.gain.setValueAtTime(((kind === 'thud' ? 0.22 : 0.12) + 0.1 * p) * v, t);
       g.gain.exponentialRampToValueAtTime(0.001, t + len);
       o.connect(g); o.start(t); o.stop(t + len + 0.02);
+    } else if (kind === 'shield') {
+      // 🛡️ 보호막에 막힘: 맑게 울리는 '지잉' (조금 어긋난 두 음이 떨림) + 아래 폭신한 '퍽'은 따로
+      for (const [f, a] of [[880 - 220 * p, 0.07], [1326 - 330 * p, 0.05], [1760 - 440 * p, 0.025]]) {
+        const o = sfxCtx.createOscillator(), gg = sfxCtx.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(f * 1.25, t);
+        o.frequency.exponentialRampToValueAtTime(f, t + 0.08);
+        gg.gain.setValueAtTime(0.001, t);
+        gg.gain.linearRampToValueAtTime(a * (1 + 0.6 * p) * v, t + 0.01);
+        gg.gain.exponentialRampToValueAtTime(0.001, t + 0.45 + 0.3 * p);
+        o.connect(gg).connect(g); o.start(t); o.stop(t + 0.8 + 0.3 * p);
+      }
+      g.gain.value = 1;
+      setTimeout(() => playSnowSfx('land', p * 0.6), 0);
     } else if (kind === 'ding') {
       // 꽉 참 '딩' (맑은 종 두 겹)
       for (const [f, a] of [[1320, 0.11], [1980, 0.05]]) {
@@ -301,11 +316,13 @@ function spawnSnowball(fromXZ, toXZ, senderId, targetY = null, p = 0) {
   if (f && dist > 0.2) {
     f.yaw = Math.atan2(-(toXZ[0] - fromXZ[0]), -(toXZ[1] - fromXZ[1]));
   }
+  const from = new THREE.Vector3(fromXZ[0], fy, fromXZ[1]), to = new THREE.Vector3(toXZ[0], ty, toXZ[1]);
   if (trails.length >= MAX_BALLS) trails.shift();
   balls.push({
     mesh,
-    from: new THREE.Vector3(fromXZ[0], fy, fromXZ[1]),
-    to: new THREE.Vector3(toXZ[0], ty, toXZ[1]),
+    from,
+    to,
+    cut: shieldCut(from, to, arc), // 🛡️ 보호막에 막히는 곳 { k, i, x, y, z } 또는 null — 던진 곳·목표·세기로 정해져 모든 화면이 같음
     arc,
     t0: performance.now() / 1000,
     dur,
@@ -313,7 +330,7 @@ function spawnSnowball(fromXZ, toXZ, senderId, targetY = null, p = 0) {
     p,
   });
   const b = balls[balls.length - 1];
-  trails.push({ from: b.from, to: b.to, arc, t0: b.t0, dur, p });
+  trails.push({ from: b.from, to: b.to, arc, t0: b.t0, dur, p, end: b.cut ? b.cut.k : 1 }); // 🛡️ 보호막에 막히면 흔적도 거기까지
 }
 
 function throwAt(targetXZ, targetId = null, p = 0) {
@@ -323,6 +340,7 @@ function throwAt(targetXZ, targetId = null, p = 0) {
   const MAX = rangeOf(p);
   const myPos = plazaApi.pos?.();
   if (!myPos) return;
+  if (shieldAt(myPos[0], myPos[1])) { shieldToast(); return; } // 🛡️ 보호막 안에서는 못 던짐
   lastThrow = nowMs;
 
   let tx = targetXZ[0], tz = targetXZ[1];
@@ -343,6 +361,14 @@ function throwAt(targetXZ, targetId = null, p = 0) {
   playSnowSfx('throw', p);
   throwKick(p);
   plazaApi.send?.({ k: 'snow', from, to, t: Date.now(), ...(p ? { p } : {}) });
+}
+
+let shieldToastT = 0;
+function shieldToast() {
+  const now = performance.now();
+  if (now - shieldToastT < 2500) return;
+  shieldToastT = now;
+  hud.toast('🛡️ 경기 중인 탁구대 보호막 안에서는 눈을 던질 수 없어요', 2200);
 }
 
 function setMode(on) {
@@ -433,6 +459,8 @@ function addGrab() {
     down(e) {
       if (!mode) return false;
       ensureScene();
+      const me = plazaApi.pos?.();
+      if (me && shieldAt(me[0], me[1])) { shieldToast(); return true; } // 🛡️ 누른 것만 받고 안 모음
       charge = { t0: performance.now() / 1000, cx: e.clientX, cy: e.clientY, full: false };
       aimPt = pickTarget(e.clientX, e.clientY);
       playSnowSfx('none'); // 소리 준비 (첫 누름에 AudioContext 깨우기)
@@ -472,6 +500,7 @@ function onMsg(m, who) {
   if (!from || !to) return;
   const p = Math.max(0, Math.min(1, Number(m.p) || 0)); // 모은 정도 (믿지 않고 0~1로)
   if (Math.hypot(to[0] - from[0], to[1] - from[1]) > rangeOf(p) + 2) return;
+  if (shieldAt(from[0], from[1])) return; // 🛡️ 보호막 안에서 던진 것은 없던 일 (옛 버전 화면)
   remoteCd.set(who.id, now);
   // 목표 근처에 사람이 있으면 가슴 높이로, 아니면 바닥으로
   let ty = null;
@@ -708,16 +737,29 @@ function chargeFrame() {
   }
 }
 
+let lastFrameS = 0;
 function frame() {
   if (!btnEl) mountButton();
   if (!pickerAdded) addGrab();
   chargeFrame();
 
   const now = performance.now() / 1000;
+  shieldFrame(Math.min(0.1, Math.max(0, now - (lastFrameS || now))));
+  lastFrameS = now;
   // 1) 날아가는 눈덩이 갱신
   for (let i = balls.length - 1; i >= 0; i--) {
     const b = balls[i];
     const k = (now - b.t0) / b.dur;
+    if (b.cut && k >= b.cut.k) { // 🛡️ 보호막에 막힘: 그 자리에서 부서짐 + 막 빛남
+      grp?.remove(b.mesh);
+      balls.splice(i, 1);
+      const c = b.cut;
+      shieldHit(c.i, c.x, c.y, c.z, b.p);
+      spawnPuff(c.x, c.y, c.z, 10 + Math.round(22 * b.p));
+      playSnowSfx('shield', b.p);
+      if (b.sender === plazaApi.myId()) { achNote('miss', now, b.p); combo.n = 0; }
+      continue;
+    }
     if (k >= 1) {
       grp?.remove(b.mesh);
       balls.splice(i, 1);
@@ -728,6 +770,7 @@ function frame() {
         for (const [id, f] of figs) {
           if (id === b.sender || !f.c.group.visible) continue;
           const gp = f.c.group.position;
+          if (shieldAt(gp.x, gp.z)) continue; // 🛡️ 보호막 안 사람은 안 맞음
           const d = Math.hypot(gp.x - b.to.x, gp.z - b.to.z);
           if (d < hitOf(b.p)) {
             hitCount++;
@@ -811,11 +854,12 @@ function trailFrame(now) {
   let n = 0;
   for (let i = trails.length - 1; i >= 0; i--) {
     const t = trails[i], len = (TRAIL.len + (TRAIL.lenFull - TRAIL.len) * t.p) / t.dur, k0 = (now - t.t0) / t.dur;
-    if (k0 - len > 1) { trails.splice(i, 1); continue; }
+    const end = t.end ?? 1;
+    if (k0 - len > end) { trails.splice(i, 1); continue; }
     const d0 = 0.23 * sizeOf(t.p); // 눈덩이 지름(ballGeo 반지름 0.115)
     for (let j = 1; j <= TRAIL_N; j++) {
       const f = j / TRAIL_N, k = k0 - len * f;
-      if (k < 0.03 || k > 1) continue;
+      if (k < 0.03 || k > end) continue;
       pos[n * 3] = t.from.x + (t.to.x - t.from.x) * k;
       pos[n * 3 + 1] = t.from.y + (t.to.y - t.from.y) * k + 4 * t.arc * k * (1 - k);
       pos[n * 3 + 2] = t.from.z + (t.to.z - t.from.z) * k;
@@ -870,4 +914,5 @@ export const xmasSnowDebug = SEASON_XMAS ? {
   get flinching() { return [...react.keys()]; },
   get combo() { return combo.n; },
   achQ, achNote, achFlush,
+  shield: shieldDebug,
 } : null;

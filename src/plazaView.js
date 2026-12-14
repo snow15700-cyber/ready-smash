@@ -697,6 +697,7 @@ export function createPlazaView(world, handlers) {
       const T = tables[t];
       if (!T) return;
       T.rune.visible = busy;
+      T.busy = busy; // 🛡️ 눈싸움 보호막이 읽음 (busyTables)
       seats.forEach((st, i) => {
         const m = T.marks[i];
         m.fill.material.opacity = st === 'empty' ? 0.18 : st === 'ready' ? 0.85 : 0.55;
@@ -705,6 +706,8 @@ export function createPlazaView(world, handlers) {
       });
       drawSign(T.sign, lines, color);
     },
+    // 경기 중인 탁구대 [{ i, x, z }] — 🛡️ 눈싸움 보호막 (xmas/snowShield.js)
+    busyTables() { const out = []; tables.forEach((T, i) => { if (T.busy) out.push({ i, x: T.t.x, z: T.t.z }); }); return out; },
     // 김제빵 모습 (꾸미기·이름표) + 도전 중인 사람 수
     setKim(look, name, n) {
       if (!kim.look) { kim.look = true; applyLook(kim.c, look); kim.c.group.traverse((o) => { if (o.isMesh) o.castShadow = false; }); bakeChar(kim.c); kim.c.setTag(name, false, ''); }
