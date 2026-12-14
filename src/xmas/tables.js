@@ -402,10 +402,9 @@ export const XMAS_TABLES = {
   },
 
   // 06-03 썰매 탁구대 (전설, docs/dev/xmas-legend.md 7)): 빨간 썰매 몸체 + 금색 난간·러너 + 리본
-  // + 난간 꼬마전구 줄 + 양 끝 아래 선물 보따리 + 눈 자국 길 + 날 끝 눈가루. 금색·빨강 조각은 합쳐서 그림
+  // + 난간 꼬마전구 줄 + 양 끝 아래 선물 보따리 + 눈 자국 길 + 날 끝 눈가루 + 앞쪽 고삐 줄·방울 (B안, 12/14 사용자 확정)
+  // 스매시 득점 = 썰매 들썩 + 방울 소리 + 눈가루. 금색·빨강 조각은 합쳐서 그림(그리기 53 → 19회)
   xmas_sled(root) {
-    const XL = new URLSearchParams(location.search).get('xl') || 'b'; // 시안 비교용 (고른 뒤 지움)
-    const B = XL === 'b';
     const red = flat('#c8232c');
     const gold = shiny('#eab836', 120, { emissive: '#5a3e00', emissiveIntensity: 0.22 });
     const colM = flat('#ffffff', { vertexColors: true });
@@ -488,10 +487,10 @@ export const XMAS_TABLES = {
     for (const sx of [-1, 1]) for (let i = 0; i < 14; i++) sp.push([sx * RX, 0.06, -(HALF_L + 0.2), i / 14 + sx * 0.05, sx * 0.25 * Math.sin(i * 1.7), 1]);
     const snow = puffPoints(root, sp, { rise: 0.14, drift: 1.8, size0: 0.08, size1: 0.04, speed: 0.55, color: '#ffffff', alpha: 0.95 });
 
-    // 고삐 줄 + 작은 방울 (B): 앞(-z) 끝 아래, 탁구대 앞면에 늘어진 줄 (밖으로 안 나감)
+    // 고삐 줄 + 작은 방울: 앞(-z) 끝 아래, 탁구대 앞면에 늘어진 줄 (밖으로 안 나감)
     let bells = null;
     const bellBase = [];
-    if (B) {
+    {
       const z = -(HALF_L + 0.035), pts = [];
       for (let i = 0; i <= 20; i++) { const u = i / 20, x = -0.66 + 1.32 * u; pts.push(new THREE.Vector3(x, TY - 0.05 - Math.sin(Math.PI * u) * 0.16, z)); }
       const rope = put(body, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.008, 5), flat('#7a3b1d'), 0, 0, 0, { shadow: false });
@@ -531,10 +530,9 @@ export const XMAS_TABLES = {
         glint = smash ? 1 : 0.4;
         if (!fx) return;
         fx.hit((emit) => emit({ tex: 'star4', n: smash ? 10 : 4, color: ['#ffd859', '#ffffff', '#ff6b6b'], size: 0.045, life: 0.55, speed: smash ? 1.4 : 0.8, up: 0.95, g: 2.2, add: true, spin: 5 }), [p[0], TY + 0.03, p[2]], smash ? 2 : 1, 0);
-        if (B && smash) jingle(fx);
+        if (smash) jingle(fx);
       },
       score({ smash }, fx) {
-        if (!B) return;
         glint = 1;
         jingle(fx);
         if (!smash) return;
