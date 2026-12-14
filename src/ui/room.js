@@ -162,6 +162,11 @@ function onRoomMsg(m) {
       if (room.hostM && m.from && m.from !== room.hostM.id) break;
       game.onEvent(m.ev);
       break;
+    case 'vpose': { // 🙋 이긴 사람이 고른 승리 포즈 (보낸 사람의 자리로 — 그 사람 4칸에 있는 것만, victory.js)
+      const p = game && room.players?.find((x) => x.id === m.from);
+      if (p && typeof m.id === 'string') game.onPose(p.side, p.slot || 0, m.id);
+      break;
+    }
     case 'in': {
       if (!room.host || !match || !room.players) break;
       const p = room.players.find((x) => x.id === m.from);
@@ -228,6 +233,7 @@ function startOnline(mode, players) {
     send: {
       toss: (side, t, x, slot) => match.toss(side, t, x, slot),
       swing: (side, t, dir, up, slot) => match.swing(side, t, dir, up, slot),
+      pose: (id) => room && room.link.send({ k: 'vpose', id }), // 🙋 승리 포즈 고름 (victory.js)
     },
   }));
   setMatch(new Match({
@@ -259,6 +265,7 @@ function startGuestGame(mode, players, mine, mid) {
       toss: (s, t, x) => room && room.link.send({ k: 'in', kind: 'toss', t, x, from: myId }),
       swing: (s, t, dir, up) => room && room.link.send({ k: 'in', kind: 'swing', t, dir, up, from: myId }),
       late: (idx) => room && room.link.send({ k: 'in', kind: 'late', idx, from: myId }),
+      pose: (id) => room && room.link.send({ k: 'vpose', id }), // 🙋 승리 포즈 고름 (victory.js)
     },
   }));
   game.offset = room.offset;

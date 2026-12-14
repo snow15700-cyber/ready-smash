@@ -304,6 +304,11 @@ function clock(hostT) {
 function onMsg(m) {
   if (!m) return;
   if (m.k === 'pong' && typeof m.th === 'number') { clock(m.th); return; }
+  if (m.k === 'vpose') { // 🙋 이긴 사람이 고른 승리 포즈 (victory.js)
+    const p = bub.r?.pl?.find((x) => x.id === m.from);
+    if (p && bub.game && typeof m.id === 'string') bub.game.onPose(p.side, p.slot || 0, m.id);
+    return;
+  }
   if (m.k !== 'ev' || !m.ev || typeof m.ev !== 'object') return;
   const ev = m.ev;
   if (typeof ev.t === 'number' && (ev.type === 'shot' || ev.type === 'toss')) clock(ev.t);

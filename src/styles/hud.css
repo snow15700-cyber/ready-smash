@@ -326,3 +326,18 @@ html.lite-glass .break-banner { backdrop-filter: none; -webkit-backdrop-filter: 
 .t-groups { flex: none; }
 .t-groups button { font-size: 14px; padding: 6px 4px; display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
 .t-groups button small { font-size: 11px; opacity: .75; }
+/* 🙋 승리 포즈 고르기 (이긴 사람 화면, 도열 동안 — ui/victoryPick.js). 결과 띠(아래 80%)와 이긴 사람 머리를 가리지 않게 위쪽에 */
+#vpick { position: fixed; left: 50%; top: calc(10% + var(--notice-h, 0px)); transform: translateX(-50%); z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: calc(100vw - 20px); animation: resultIn .35s cubic-bezier(.2,1.4,.4,1); }
+#vpick.hidden { display: none; }
+#vpick p { margin: 0; padding: 4px 14px; border-radius: 999px; font: 400 18px 'Jua', system-ui, sans-serif; color: #fff; background: rgba(16,22,40,.78); border: 1px solid var(--glass-line); }
+#vpick p i { font-style: normal; color: #ffd23f; margin-left: 4px; font-variant-numeric: tabular-nums; }
+#vpick > div { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+#vpick button { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 84px; padding: 8px 4px 6px; border-radius: 16px; cursor: pointer; color: #fff; font: 600 13px system-ui, sans-serif; background: rgba(16,22,40,.8); border: 0; box-shadow: inset 0 0 0 2px rgba(255,210,58,.7); }
+#vpick button:hover { background: rgba(215,38,46,.92); }
+#vpick button .sw { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; }
+#vpick button .sw.emote { display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.2); font-size: 18px; font-weight: 700; }
+#vpick button.g-rare .sw { box-shadow: 0 0 0 2px #a46bff; }
+#vpick button.g-legend .sw { box-shadow: 0 0 0 2px #ffc93d; }
+#vpick button span { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
+#vpick button kbd { font: 700 11px system-ui; opacity: .6; }
+@media (pointer: coarse) { #vpick kbd { display: none; } }
