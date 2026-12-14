@@ -854,6 +854,7 @@ export function playSmashFinish(kind, pos) {
   if (!ctx) return;
   const t = ctx.currentTime;
   const out = chain(t, pos, 0.8, true);
+  if (kind === 'samurai') playSamuraiFinish(out, t);
   if (kind === 'winter') {
     crackle(out, t, 34, 0.28, 2500, 9000, 0.28, 'highpass'); // 쩌저적 얼어붙음
     mode(out, t, 70, 0.45, 0.25, 0.5);
@@ -870,6 +871,19 @@ export function playSmashFinish(kind, pos) {
     const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, s + 0.1); g.gain.exponentialRampToValueAtTime(0.06, s + 0.18); g.gain.exponentialRampToValueAtTime(0.0001, s + 0.55);
     o.connect(g).connect(out); o.start(s + 0.1); o.stop(s + 0.58); lfo.start(s + 0.1); lfo.stop(s + 0.58);
   }
+}
+
+// ⚔️ 무사 일섬 마무리 소리 (smashFinish.js SAM): 고요한 바람 → 슉·슉·슉 + 칭 → 모자 '스르륵' → 털썩
+function playSamuraiFinish(out, t) {
+  const n = ctx.createBufferSource(); n.buffer = noiseBuf; n.loop = true;
+  const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1; f.frequency.value = 500;
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.06, t + 0.2); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+  n.connect(f).connect(g).connect(out); n.start(t); n.stop(t + 0.6); // 휘이 (고요)
+  [0.5, 0.58, 0.66].forEach((e, i) => { burst(out, t + e, { type: 'bandpass', f: 2400 + i * 500, f2: 8000, q: 1.2, amp: 0.4, a: 0.003, d: 0.07, sweep: 0.07 }); mode(out, t + e + 0.01, 3520 + i * 400, 0.09, 0.3); });
+  const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(700, t + 0.8); o.frequency.exponentialRampToValueAtTime(250, t + 1.25);
+  const g2 = ctx.createGain(); g2.gain.setValueAtTime(0.0001, t + 0.8); g2.gain.exponentialRampToValueAtTime(0.04, t + 0.9); g2.gain.exponentialRampToValueAtTime(0.0001, t + 1.28);
+  o.connect(g2).connect(out); o.start(t + 0.8); o.stop(t + 1.3); // 스르륵
+  mode(out, t + 1.0, 70, 0.5, 0.18, 0.4); burst(out, t + 1.0, { type: 'lowpass', f: 600, q: 0.6, amp: 0.3, a: 0.004, d: 0.06 }); // 털썩
 }
 
 // 💥 스매시가 탁구대에 꽂힘 (첫 바운드, 시안마다)
