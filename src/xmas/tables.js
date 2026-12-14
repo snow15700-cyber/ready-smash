@@ -250,10 +250,9 @@ export const XMAS_TABLES = {
   },
 
   // 06-02 과자집 탁구대 (전설, docs/dev/xmas-legend.md 6)): 생강쿠키 상판·집 몸체 + 흘러내린 아이싱 + 캔디케인 기둥
-  // + 굴뚝 네트 기둥(연기 몽글) + 진저브레드맨 그림자가 지나가는 창문 + 젤리. 조각은 합쳐서 그림(그리기 횟수 줄임)
+  // + 굴뚝 네트 기둥(연기 몽글) + 진저브레드맨 그림자가 지나가는 창문 + 젤리 + 바닥 창문 빛 (B안, 12/14 사용자 확정)
+  // 득점 = 창문 불이 꺼졌다 차례로 켜짐 · 스매시 = 굴뚝 사탕 별가루. 조각은 합쳐서 그림(그리기 64 → 21회)
   xmas_ginger(root) {
-    const XL = new URLSearchParams(location.search).get('xl') || 'b'; // 시안 비교용 (고른 뒤 지움)
-    const B = XL === 'b';
     const cookie = flat('#bd783c');
     const cookieDark = flat('#9e5f2b');
     const icingM = flat('#ffffff', { vertexColors: true, emissive: '#fff4e6', emissiveIntensity: 0.55 });
@@ -349,10 +348,10 @@ export const XMAS_TABLES = {
     for (const sx of [-1, 1]) for (let i = 0; i < 5; i++) sm.push([sx * chX, chTop + 0.02, 0, i / 5 + sx * 0.07, sx * 0.6, 0.25 * Math.sin(i * 2.1)]);
     const smoke = puffPoints(root, sm, { rise: 0.34, drift: 0.12, size0: 0.06, size1: 0.16, speed: 0.22, color: '#ffffff', alpha: 0.62 });
 
-    const glowM = B ? floorGlow(root, 'xmas-ginger-floor', TABLE_W + 1.3, TABLE_L + 0.9, [
+    const glowM = floorGlow(root, 'xmas-ginger-floor', TABLE_W + 1.3, TABLE_L + 0.9, [
       [-(BW + 0.12), -0.62, 0.34, 0.9], [-(BW + 0.12), 0.62, 0.34, 0.9], [BW + 0.12, -0.62, 0.34, 0.9], [BW + 0.12, 0.62, 0.34, 0.9],
       [-(BW + 0.1), 0, 0.22, 0.45], [BW + 0.1, 0, 0.22, 0.45], [0, -(BL + 0.12), 0.25, 0.5], [0, BL + 0.12, 0.25, 0.5],
-    ], '#ffb060') : null;
+    ], '#ffb060');
 
     const winPos = [[-(BW + 0.02), 0.38, -0.62], [-(BW + 0.02), 0.38, 0.62], [BW + 0.02, 0.38, -0.62], [BW + 0.02, 0.38, 0.62]];
     const lvl = [1, 1, 1, 1]; // 창마다 밝기
@@ -380,13 +379,13 @@ export const XMAS_TABLES = {
         }
         for (let k = 0; k < 4; k++) setWin(k, lvl[k] * base);
         winCol.needsUpdate = true;
-        if (glowM) glowM.opacity = (0.5 + glow * 0.35 + boost * 0.3) * (seq >= 0 ? 0.4 + 0.6 * Math.min(1, lvl.reduce((a, b) => a + b, 0) / 4) : 1);
+        glowM.opacity = (0.5 + glow * 0.35 + boost * 0.3) * (seq >= 0 ? 0.4 + 0.6 * Math.min(1, lvl.reduce((a, b) => a + b, 0) / 4) : 1);
       },
       bounce(p, smash, fx) {
         glow = smash ? 1 : 0.45;
         if (!fx) return;
         fx.hit((emit) => emit({ tex: 'star5', n: smash ? 10 : 4, color: jellyCols, size: 0.04, life: 0.6, speed: smash ? 1.3 : 0.7, up: 0.9, g: 3, spin: 6 }), [p[0], TY + 0.03, p[2]], smash ? 2 : 1, 0);
-        if (B && smash) { // 스매시: 굴뚝에서 사탕 별가루 + 연기 펑
+        if (smash) { // 스매시: 굴뚝에서 사탕 별가루 + 연기 펑
           boost = 1;
           for (const sx of [-1, 1]) fx.hit((emit) => {
             emit({ tex: 'star5', n: 6, color: jellyCols, size: 0.035, life: 0.8, speed: 0.5, up: 1.4, g: 2.6, spin: 6 });
@@ -395,7 +394,6 @@ export const XMAS_TABLES = {
         }
       },
       score({ z, smash }, fx) {
-        if (!B) return;
         seq = 0; seqSide = z > 0 ? 1 : -1; boost = smash ? 1 : 0.5;
         if (smash && fx) for (const sx of [-1, 1]) fx.hit((emit) => emit({ tex: 'puff', n: 3, color: '#ffffff', size: 0.08, grow: 2.2, life: 0.9, speed: 0.15, up: 0.6, g: -0.2, alpha: 0.55 }), [sx * chX, chTop + 0.03, 0], 2, 0);
       },
