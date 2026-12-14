@@ -8,7 +8,7 @@ import { ACH, REWARD, GAG_PADDLES } from './achievements.js';
 // 업적과 같이 주는 아이템 (supabase/70 pingpong_ach_items와 같게): 🐋 대어잡이 막 클리어 = 사장님 옷 몸 + 머리
 const ACH_ITEMS = Object.fromEntries(BOSS_SETS.map((b) => [b.ach, ['body_' + b.outfit, 'head_' + b.hat]]));
 function achItems(p, id) { for (const it of ACH_ITEMS[id] || []) { p.owned ||= []; if (!p.owned.includes(it)) p.owned.push(it); } }
-import { boostAt, breakAt, nowMs } from './breaks.js';
+import { boostAt, breakAt, breakBonusAt, nowMs } from './breaks.js';
 import { koreaDay, missionsOf, MISSION_ALL, MISSION_COIN } from './missions.js';
 import { setOf, setAmount, setLabel } from './sets.js';
 import * as FR from './games/fishing/rules.js';
@@ -766,7 +766,7 @@ export function localServer(fn, a) {
       if (base > 0 && fp > 0 && !coinsOnly) items.push({ label: `${FOOD_LABEL[p.food]} +${fp}%`, coins: Math.ceil((base * fp) / 100) }); // 86: 타임아웃·분쟁 판은 음식 보너스도 없음
       const bst = boostAt(m.at + clk) || boostAt(now + clk); // 77: 🎉 이번 주 +150% (그동안 쉬는 시간 보너스 없음)
       if (base > 0 && bst && !coinsOnly) items.push({ label: `🎉 이번 주 +${bst.pct}%`, coins: Math.ceil((base * bst.pct) / 100) });
-      else if (base > 0 && !coinsOnly && (breakAt(m.at + clk) || breakAt(now + clk))) items.push({ label: `☕ 쉬는 시간 +${brkPct}%`, coins: Math.ceil((base * brkPct) / 100) });
+      else if (base > 0 && !coinsOnly && (breakBonusAt(m.at + clk) || breakBonusAt(now + clk))) items.push({ label: `☕ 쉬는 시간 +${brkPct}%`, coins: Math.ceil((base * brkPct) / 100) });
       let total = items.reduce((s, i) => s + i.coins, 0);
       // 86: 계정당 하루 경기 코인 총상한 (한국 날짜, 서버와 같게) · 107: 500 → 1500
       const DAY_MAX = 1500;
@@ -1097,7 +1097,8 @@ export function localServer(fn, a) {
       const sb = st?.set.kind === 'ai' && got > 0 ? Math.ceil((got * setAmount(st.set, st.full)) / 100) : 0;
       const bst = boostAt(nowMs()), cap = bst ? AI_DAY_MAX_BOOST : AI_DAY_MAX; // 107: 하루 1000 · 🎉 이벤트 동안 2500
       const brkPct = bst ? bst.pct : st?.set.kind === 'break' ? 50 + setAmount(st.set, st.full) : 50;
-      const brk = got > 0 && (bst || breakAt(nowMs())) ? Math.ceil((got * brkPct) / 100) : 0; // 19: 쉬는 시간 +50% · 107: 더하기
+      const brk = got > 0 && (bst || breakBonusAt(nowMs())) ? // 12/14: 쉬는 시간 +50% 폐기(SQL 113)
+        Math.ceil((got * brkPct) / 100) : 0; // 19: 쉬는 시간 +50% · 107: 더하기
       // 32: 하루 AI_DAY_MAX(107: 1000, 이벤트 동안 2500)코인까지 (한국 날짜)
       const today = koreaDay(now), used = p.aiDay === today ? p.aiDayCoins || 0 : 0;
       const fp = foodAt(p, 'ai', now), fb = got > 0 && fp ? Math.ceil((got * fp) / 100) : 0; // 49 🥤·🥫 · 107: 더하기

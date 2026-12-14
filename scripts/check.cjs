@@ -296,22 +296,22 @@ async function sqlCheck() {
   const srv = psql(DB, `select string_agg(public.pingpong__is_break(t::timestamptz)::text, ',' order by n) from unnest(array['${times.join("','")}']) with ordinality as x(t, n);`).split(',');
   times.forEach((t, i) => must((srv[i] === 'true') === !!breakAt(Date.parse(t)), `쉬는 시간 규칙이 서버와 화면이 달라요: ${t} 서버 ${srv[i]}`));
   must(srv.filter((x) => x === 'true').length > 0, '쉬는 시간이 하나도 없어요');
-  // 보너스가 실제로 붙는지: 잠시 '언제나 쉬는 시간'으로 바꾸고 경기 하나 정산 → 19를 다시 실행해 되돌림
+  // 113: 쉬는 시간 +50% 폐기(사용자 12/14) — 잠시 '언제나 쉬는 시간'으로 바꿔도 보너스가 안 붙는지 경기 하나 정산 → 19를 다시 실행해 되돌림
   psql(DB, `create or replace function public.pingpong__is_break(t timestamptz) returns boolean language sql as $$ select true $$;`);
   const mid = '00000000-0000-4000-8000-000000000019';
   must(json(`public.pingpong_match_join(${tk}, '${mid}', '1v1', 0)`).status === 'ok', '경기 입장 실패');
   psql(DB, `update public.pingpong_matches set started_at = now() - interval '2 minutes' where id = '${mid}';`);
   const fin = json(`public.pingpong_match_result(${tk}, '${mid}', true, 0, 0)`); // 32 새 함수 (옛 함수는 33이 닫음, 19를 다시 실행하면 다시 열림)
   must(fin.status === 'ok', '경기 정산 실패: ' + JSON.stringify(fin).slice(0, 200));
-  // 혼자 하기: 8번 친 랠리 = 4코인(107: 2번에 1) + 쉬는 시간 2코인 (19를 다시 실행하기 전, 아직 '언제나 쉬는 시간')
+  // 혼자 하기: 8번 친 랠리 = 4코인(107: 2번에 1), 쉬는 시간 코인 없음(113) (19를 다시 실행하기 전, 아직 '언제나 쉬는 시간')
   json(`public.pingpong_ai_start(${tk})`);
   psql(DB, `update public.pingpong_players set ai_at = now() - interval '1 minute', ai_rem = 0 where nick = '점검봇';`);
   const air = json(`public.pingpong_ai_rally(${tk}, 8)`);
   psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '19_break_bonus.sql'), 'utf8'));
   const BST0 = +psql(DB, `select public.pingpong__boost_pct(now());`); // 77: 이벤트 동안은 쉬는 시간 +50% 대신 🎉 +150%
-  const brk = fin.coins.items.find((i) => (BST0 ? /이번 주/ : /쉬는 시간/).test(i.label));
-  must(brk && brk.coins === (BST0 ? 120 : 40) && fin.coins.total === (BST0 ? 200 : 120), '쉬는 시간 보너스가 안 붙어요: ' + JSON.stringify(fin.coins));
-  must(air.status === 'ok' && air.coins === (BST0 ? 10 : 6) && air.bonus === (BST0 ? 6 : 2), '혼자 하기 쉬는 시간 보너스가 이상해요: ' + JSON.stringify(air).slice(0, 200));
+  const brk = BST0 ? fin.coins.items.find((i) => /이번 주/.test(i.label)) : null;
+  must(!fin.coins.items.some((i) => /쉬는 시간/.test(i.label)) && (BST0 ? brk && brk.coins === 120 && fin.coins.total === 200 : fin.coins.total === 80), '113: 쉬는 시간인데 경기 코인에 +50%가 붙어요(폐기됨): ' + JSON.stringify(fin.coins));
+  must(air.status === 'ok' && air.coins === (BST0 ? 10 : 4) && air.bonus === (BST0 ? 6 : 0), '113: 혼자 하기에 쉬는 시간 보너스가 붙어요(폐기됨): ' + JSON.stringify(air).slice(0, 200));
   // 21 오늘의 미션: 날짜로 고르는 규칙 서버 == 화면(src/missions.js), 미션 달성·코인
   const { missionsOf } = await import(path.join(ROOT, 'src', 'missions.js'));
   const days = Array.from({ length: 40 }, (_, i) => new Date(Date.UTC(2026, 10, 10 + i)).toISOString().slice(0, 10));
@@ -1574,7 +1574,7 @@ async function browserChecks() {
       return `아이템 ${web.items.length}개, 업적 ${web.achs.length}개 일치 (${from} 기준), 목록 그림 있음`;
     });
 
-    // 휴대폰(?mobile=1)과 쉬는 시간 알림(?clock=시각): 쉬는 시간이면 로비 위 '☕ 쉬는 시간 코인 +50% · n분 남음 · 한시적', 아니면 숨김
+    // 휴대폰(?mobile=1)과 쉬는 시간 알림(?clock=시각): 113(12/14) 쉬는 시간 +50% 폐기 → 쉬는 시간이어도 띠가 안 뜸
     await step('화면: 휴대폰 로비 · 쉬는 시간 알림', async () => {
       const p = await ctx.newPage();
       watch(p, '휴대폰', errs);
@@ -1593,8 +1593,8 @@ async function browserChecks() {
         must(t.includes(boost) && /이번 주 코인/.test(t) && /일 남음/.test(t), `이번 주 ${boost} 기간인데 알림이 이상해요: ` + t);
         must((await shown('mobile=1&clock=09:53', '#break-banner')).includes(boost), `휴대폰 로비에 이번 주 ${boost} 알림이 없어요`);
       } else {
-        must(/\+50%/.test(t) && /7분 남음/.test(t) && /한시적/.test(t), '쉬는 시간(09:53)인데 알림이 이상해요: ' + t);
-        must(/\+50%/.test(await shown('mobile=1&clock=09:53', '#break-banner')), '휴대폰 로비에 쉬는 시간 알림이 없어요');
+        must(!t, '113: 쉬는 시간 +50%는 폐기됐는데 쉬는 시간(09:53)에 알림이 떠요: ' + t);
+        must(!(await shown('mobile=1&clock=09:53', '#break-banner')), '113: 휴대폰 로비에 폐기된 쉬는 시간 알림이 떠요');
       }
       // 휴대폰은 사람 대결 탁구대 자리에 못 선다 (김제빵·관전·채팅만)
       await p.evaluate(() => window.__smash.plaza.sit(0, 0));
@@ -1603,7 +1603,7 @@ async function browserChecks() {
       must(boost ? off.includes(boost) : !off, boost ? `이번 주 ${boost} 띠가 쉬는 시간 밖(10:20)에 안 보여요` : '쉬는 시간이 아닌데 알림이 떠요');
       await p.close();
       flush();
-      return (boost ? `이번 주 ${boost} 띠(09:53·10:20 모두)` : '09:53 알림 · 10:20 숨김') + ' · 휴대폰은 자리에 못 섬';
+      return (boost ? `이번 주 ${boost} 띠(09:53·10:20 모두)` : '09:53·10:20 모두 숨김(쉬는 시간 +50% 폐기)') + ' · 휴대폰은 자리에 못 섬';
     });
 
     // (12/13 사용자 요청) '손님으로 들어가서 혼자 하기 (김제빵 탁구대)' 화면 점검은 뺐다 — 느린 GitHub 점검 컴퓨터에서 걸어가는 시간이 20초를 넘겨 계속 빨간불(로컬에선 4초에 시작됨)
