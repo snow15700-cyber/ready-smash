@@ -27,7 +27,7 @@ export const CAM = {
 };
 const TOUCH_SLOP = 8; // 이만큼(px) 안 움직이고 떼면 '클릭(탭)'
 
-// 걷기 정보 w = {from:[x,z], to:[x,z], t, v?} → 지금(ms) 서 있는 곳. v = 걷는 빠르기 배수(0.3~1, 없으면 1 — ❄️ 눈덩이 모으는 동안 느리게, snowball.md 2-1)
+// 걷기 정보 w = {from:[x,z], to:[x,z], t, v?} → 지금(ms) 서 있는 곳. v = 걷는 빠르기 배수(0.1~1, 없으면 1 — ❄️ 눈덩이 모으는 동안 느리게, snowball.md 2-1)
 export function posAt(w, nowMs) {
   const [fx, fz] = w.from, [tx, tz] = w.to;
   const dx = tx - fx, dz = tz - fz, d = Math.hypot(dx, dz);
@@ -47,7 +47,7 @@ export function cleanWalk(w, nowMs) {
     to: [clampN(n[2], P.minX, P.maxX), clampN(n[3], P.minZ, P.maxZ)],
     t: Math.min(n[4], nowMs), // 시계가 앞선 PC가 보낸 것도 '지금 출발'로
     ...(w.bk === 1 ? { bk: 1 } : {}), // ⌨️ S 뒷걸음 — 12/12 예전 WASD 버전이 보냄 (12/13부터 화면 기준이라 안 보냄)
-    ...(typeof w.v === 'number' && Number.isFinite(w.v) && w.v < 1 ? { v: Math.max(0.3, w.v) } : {}), // 느리게 걷기 (0.3~1로 자름)
+    ...(typeof w.v === 'number' && Number.isFinite(w.v) && w.v < 1 ? { v: Math.max(0.1, w.v) } : {}), // 느리게 걷기 (0.1~1로 자름 — ❄️ 큰 눈덩이 15%, 12/14)
   };
 }
 // 걸어서 못 지나가는 곳 (arena-plaza.js PLAZA.shops[].rect + PLAZA.blocks): 돌린 네모 { x, z, yaw, x0, x1, z0, z1 } 또는 동그라미 { x, z, r }

@@ -28,14 +28,18 @@ const COOLDOWN_MS = 1500;
 const MAX_RANGE = 16; // 최대 투척 거리(m) — 안 모았을 때
 const HIT_RADIUS = 0.88; // 피격 판정 반경(m) — 안 모았을 때
 // ⭐ 모아 던지기 숫자 (여기만 바꾸면 됨). p = 모은 정도 0~1
-const CHARGE_S = 1.5; // 꽉 차는 데 걸리는 시간(초)
+const CHARGE_S = 4; // 꽉 차는 데 걸리는 시간(초) — 12/14 큰 눈덩이 1.5 → 4
 const TAP_S = 0.12; // 이보다 짧게 누르면 안 모은 작은 눈덩이 (p = 0)
-const FULL = { size: 3.2, range: 24, hit: 1.7, slow: 2.0, walk: 0.4 }; // 꽉 찼을 때: 눈덩이 크기 배수 · 거리(m) · 맞는 반경(m) · 날아가는 시간 배수(12/13 1.35 → 2.0) · 걷는 빠르기(원래의 40%, snowball.md 2-1)
+const FULL = { size: 5, range: 24, hit: 1.7, slow: 3.2, walk: 0.15 }; // 꽉 찼을 때: 눈덩이 크기 배수(12/14 3.2 → 5) · 거리(m) · 맞는 반경(m) · 날아가는 시간 배수(24m = 약 4초, 12/14 2.0 → 3.2) · 걷는 빠르기(원래의 15%, 12/14 40 → 15)
 const ZOOM_MAX = 0.32; // 모으는 동안 당겨지는 정도 (화각 1 → 1.32배 좁게)
 const VIGNETTE = 0.6; // 모으는 동안 가장자리 어둡게 (꽉 찼을 때 진하기)
 const rangeOf = (p) => MAX_RANGE + (FULL.range - MAX_RANGE) * p;
 const hitOf = (p) => HIT_RADIUS + (FULL.hit - HIT_RADIUS) * p;
 const sizeOf = (p) => 1 + (FULL.size - 1) * p;
+// 🙌 커지면 머리 위로 번쩍 (12/14 사용자 확정): 0 = 오른손 앞 · 1 = 머리 위. 날아가는 출발 높이도 같은 식(모두의 화면이 p로 같게 계산)
+const liftOf = (p) => { const x = Math.max(0, Math.min(1, (p - 0.15) / 0.4)); return x * x * (3 - 2 * x); };
+const HEAD_TOP = 1.3; // 몸 기준 머리 꼭대기 높이(m) — 머리 가운데(hatAt) 1.17 + 머리 반지름
+const BALL_R = 0.115; // ballGeo 반지름
 const arcOf = (dist, p) => (0.55 + dist * 0.12) * (1 + 0.25 * p); // 포물선 높이(m)
 // ⭐ 맞은 사람 리액션 숫자 (FPS 시안 tune.js react에서 눈싸움에 맞게). 앞 숫자 = 안 모았을 때, 뒤 숫자 = 꽉 찼을 때
 const REACT = {
@@ -200,7 +204,7 @@ function ensureScene() {
   grp = new THREE.Group();
   grp.name = 'xmas-snowballs';
   grp.userData.noCast = true;
-  ballGeo = new THREE.SphereGeometry(0.115, 8, 6);
+  ballGeo = new THREE.SphereGeometry(BALL_R, 10, 8);
   ballMat = new THREE.MeshLambertMaterial({ color: 0xf7fbff, emissive: 0xcbe0f5, emissiveIntensity: 0.12 });
 
   // 눈가루 파티클 풀 (단일 Points, 드로우콜 1회)
@@ -279,7 +283,7 @@ function spawnSnowball(fromXZ, toXZ, senderId, targetY = null, p = 0) {
     const old = balls.shift();
     grp.remove(old.mesh);
   }
-  const fy = (PLAZA.heightAt?.(fromXZ[0], fromXZ[1]) || 0) + 1.05;
+  const fy = (PLAZA.heightAt?.(fromXZ[0], fromXZ[1]) || 0) + 1.05 + (HEAD_TOP + BALL_R * sizeOf(p) - 1.05) * liftOf(p); // 머리 위로 든 큰 눈덩이는 거기서 출발
   const ty = targetY != null ? targetY : (PLAZA.heightAt?.(toXZ[0], toXZ[1]) || 0) + 0.15;
   const dist = Math.hypot(toXZ[0] - fromXZ[0], toXZ[1] - fromXZ[1]);
   const dur = Math.max(0.26, Math.min(1.25, dist / 13.5)) * (1 + (FULL.slow - 1) * p); // 큰 눈덩이는 느리게 (피할 틈)
@@ -419,6 +423,7 @@ function pickTarget(cx, cy) {
 function cancelCharge() {
   if (!charge) return;
   charge = null;
+  letGo();
   humStop();
 }
 function addGrab() {
@@ -608,6 +613,51 @@ function hurtFlash(p) {
   hurtEl.animate([{ opacity: 0.55 + 0.45 * p }, { opacity: 0 }], { duration: 380 + 400 * p, easing: 'ease-out' });
 }
 
+// 🙌 모으는 동안 내 손의 눈덩이: 작을 땐 오른손 앞 → 커지면 두 손으로 머리 위 (몸 기준 자리, 손은 눈덩이 아래 양옆을 받침)
+// 손 붙이기는 photoPhone.js와 같은 길(gripPaddleIn·holdIn) — 그동안 탁구채는 숨김. 폰·음식을 들고 있으면 그 손은 건드리지 않음
+let hold = null; // { f, holder, two }
+const _L = new THREE.Vector3();
+function holdFrame(me, p, now) {
+  const c = me.c, sc = sizeOf(p), r = BALL_R * sc, k = liftOf(p), sh = p >= 1 ? Math.sin(now * 40) * 0.012 : 0;
+  // 몸 기준(앞 = −z, 오른쪽 = +x): 오른손 앞 (0.32, 1.0+, −0.18) → 머리 위 (0, 머리 꼭대기 + 반지름, −0.05)
+  _L.set(0.32 * (1 - k) + sh, (1.0 + 0.11 * (sc - 1)) * (1 - k) + (HEAD_TOP + r) * k, -0.18 * (1 - k) - 0.05 * k);
+  handBall.visible = c.group.visible;
+  handBall.scale.setScalar(sc);
+  grp.worldToLocal(c.body.localToWorld(handBall.position.copy(_L)));
+  const h = c.hands;
+  if (!h) return;
+  if (!hold || hold.f !== me) {
+    letGo();
+    if (h.paddleHeld) return; // 📱 폰을 들고 있음
+    const holder = new THREE.Group();
+    c.body.add(holder);
+    h.gripPaddleIn(holder, 0, 0, 0);
+    hold = { f: me, holder, two: false };
+  }
+  hold.holder.position.copy(_L);
+  // 작을 땐 오른손이 눈덩이 뒤쪽 아래를 쥠 → 커지면 오른쪽 아래를 받침, 반대 손은 들어 올리기 시작하면 왼쪽 아래로
+  h.paddle.position.set(r * (0.3 + 0.65 * k), -r * 0.5, r * 0.45 * (1 - k)); // 작을 땐 뒤쪽 아래를 쥠 → 커지면 오른쪽 아래를 받침 (표면 바로 바깥)
+  const two = k > 0.05 && (!h.holding || h.holding === hold.holder);
+  if (two && !hold.two) { h.holdIn(hold.holder, 0, 0, 0); hold.two = true; }
+  if (!two && hold.two) { h.release(); hold.two = false; }
+  if (hold.two) h.off.position.set(-r * (0.3 + 0.65 * k), -r * 0.5, r * 0.2 * (1 - k)); // 눈덩이 표면 바로 바깥 (안에 묻히지 않게)
+  if (c.handle) c.handle.visible = false;
+  if (c.blade) c.blade.visible = false;
+  if (c.paddleModel) c.paddleModel.visible = false;
+}
+function letGo() {
+  if (!hold) return;
+  const c = hold.f.c, h = c.hands;
+  if (h?.paddleHeld === hold.holder) h.releasePaddle();
+  if (h?.holding === hold.holder) h.release();
+  hold.holder.removeFromParent();
+  const model = c.paddleModel; // 탁구채 다시 보이기 (photoPhone.js showPaddle과 같음)
+  if (model) model.visible = true;
+  if (c.handle) c.handle.visible = !model;
+  if (c.blade) c.blade.visible = !model;
+  hold = null;
+}
+
 // 모으는 동안: 손의 눈덩이·조준 원·줌·가장자리·소리 (매 프레임, view.update 뒤)
 const ease = (x) => 1 - (1 - x) * (1 - x);
 function chargeFrame() {
@@ -641,14 +691,9 @@ function chargeFrame() {
       me.yaw = Math.atan2(-dx, -dz);
       me.c.group.rotation.y = me.yaw;
     }
-    if (charge && me) {
-      const y = me.yaw, gp = me.c.group.position, sc = sizeOf(p), sh = p >= 1 ? Math.sin(now * 40) * 0.01 : 0;
-      handBall.visible = me.c.group.visible;
-      handBall.scale.setScalar(sc);
-      // 오른손 앞쪽 (캐릭터 앞 = -z): 오른쪽 0.32 · 앞 0.18 · 높이 1.0 + 큰 눈덩이는 조금 위로
-      handBall.position.set(gp.x + Math.cos(y) * 0.32 - Math.sin(y) * 0.18 + sh, gp.y + 1.0 + 0.11 * (sc - 1), gp.z - Math.sin(y) * 0.32 - Math.cos(y) * 0.18);
-    } else handBall.visible = false;
-  } else { aimRing.visible = false; handBall.visible = false; }
+    if (charge && me) holdFrame(me, p, now);
+    else { handBall.visible = false; letGo(); }
+  } else { aimRing.visible = false; handBall.visible = false; letGo(); }
   // 줌인 + 가장자리 어둡게: 누를 때 빨리 당겨지고, 떼면 확 풀림 (사진 찍기 줌과 겹치지 않게)
   const want = charge ? 1 + ZOOM_MAX * ease(p) + (p >= 1 ? Math.sin(now * 3) * 0.006 : 0) : 1;
   const prev = zoomNow;
@@ -790,6 +835,7 @@ const _dbs = new THREE.Vector2();
 
 function hidden() {
   if (mode) setMode(false);
+  letGo();
   trails.length = 0;
   for (const [id, r] of react) { const f = plazaApi.view?.figs?.get(id); if (f) { f.c.group.rotation.set(0, f.yaw, 0); f.c.group.scale.copy(r.s0); } if (r.glow) r.glow.visible = false; }
   react.clear();
@@ -805,6 +851,7 @@ if (SEASON_XMAS) {
 
   registerAddon({
     id: 'xmas_snowball',
+    order: 53, // 낚싯대 들고 다니기(fishing, 0)가 탁구채를 다시 보여도 그 뒤에 숨김
     msgKind: 'snow',
     onMsg,
     walkMul: () => (charge ? 1 - (1 - FULL.walk) * pOf(performance.now() / 1000) : null), // 🐢 모을수록 느리게 걷기 (광장이 0.2 단위로 끊어 보냄)

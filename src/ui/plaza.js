@@ -303,11 +303,12 @@ const keys = initKeys({
   start: () => { if (bubbleSeated()) setSeated(false); unseat(); pz.route = []; pz.pending = null; closePhrases(); },
   speed: () => walkMul(),
 });
-// 걷는 빠르기 배수 (콘텐츠가 정함 — ❄️ 눈덩이 모으는 동안 느리게, snowball.md 2-1). 0.2 단위로 끊어서 바뀔 때만 보냄(1 → 0.8 → 0.6 → 0.4)
+// 걷는 빠르기 배수 (콘텐츠가 정함 — ❄️ 눈덩이 모으는 동안 느리게, snowball.md 2-1). 0.2 단위로 끊어서 바뀔 때만 보냄(1 → 0.8 → 0.6 → 0.4 → 0.2 → 꽉 차면 0.15)
 function walkMul() {
   let m = 1;
   for (const a of addons()) { const v = a.walkMul?.(); if (v != null) m = Math.min(m, v); }
-  return Math.max(0.4, Math.min(1, Math.round(m * 5) / 5));
+  if (m <= 0.16) return 0.15; // 꽉 찬 큰 눈덩이 = 15% (12/14)
+  return Math.max(0.2, Math.min(1, Math.round(m * 5) / 5));
 }
 // pt로 걸어간다 (막히면 모서리를 돌아서). then: 도착하면 할 일 · keepSeat: 탁구대 자리로 가는 길 (자리에서 안 내려옴)
 function walkTo(pt, { then = null, keepSeat = false } = {}) {
