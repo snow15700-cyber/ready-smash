@@ -114,6 +114,7 @@ export async function checkGuestNick(nick) {
 
 export function playAsGuest(nick) {
   account.player = null;
+  account.myRanks = null;
   account.nick = cleanNick(nick) || '플레이어';
   account.guest = true;
   account.loggedIn = false; account.chat = null;
@@ -125,6 +126,7 @@ function clearLogin() {
   account.guest = true;
   account.loggedIn = false; account.chat = null;
   account.player = null;
+  account.myRanks = null;
   account.shop = null;
   account.ach = null;
   account.missions = null;
@@ -437,6 +439,17 @@ export const myTitle = () => (account.loggedIn && account.player?.title) || null
 export async function getRanking(kind) {
   const r = await call('pingpong_ranking', { p_kind: kind });
   return Array.isArray(r) ? r : null;
+}
+// 🏆 광장 오른쪽 위 내 순위 3칸 (116_my_ranks.sql): { pingpong, fish, commute } 또는 null
+account.myRanks = null;
+export async function getMyRanks() {
+  if (!account.loggedIn) { account.myRanks = null; return null; }
+  const r = await call('pingpong_my_ranks', { p_token: token() });
+  if (r?.status === 'ok') {
+    account.myRanks = { pingpong: r.pingpong || null, fish: r.fish || null, commute: r.commute || null };
+    return account.myRanks;
+  }
+  return null;
 }
 
 /* ───────── 낚시 (supabase/28_fishing.sql, docs/dev/fishing.md 9장) ───────── */
