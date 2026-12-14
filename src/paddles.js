@@ -1146,9 +1146,8 @@ export const PADDLE_MODELS = {
   },
 
   // 04-03 지팡이 사탕 (전설): 줄무늬가 이발소 기둥처럼 흐르는 말랑 사탕 + 초록 리본 + 금·은 방울 2개(칠 때 서로 부딪혀 딸랑)
-  // B안: 퍼펙트 때 별가루가 휘익 솟고, 스매시 때 ♪ 음표 (fx.js xmas_cane)
+  // 퍼펙트 때 별가루가 휘익 솟고, 스매시 때 ♪ 음표 (fx.js xmas_cane) — 12/14 B안 사용자 확정
   xmas_cane() {
-    if (xpadV() === '0') return PADDLE_MODELS.xmas_cane0();
     const g = new THREE.Group();
     const stripe = canvasTex(128, 128, (c, w) => {
       c.fillStyle = '#fbfaf6'; c.fillRect(0, 0, w, w);
@@ -1365,68 +1364,6 @@ export const PADDLE_MODELS = {
   },
 
   // (지금 모습 — 시안 비교용)
-  // 04-03 지팡이 사탕 (전설): 빨강·흰 줄무늬 캔디케인 + 초록 리본 + 흔들리는 황금 징글벨
-  xmas_cane0() {
-    const g = new THREE.Group();
-    const stripe = canvasTex(128, 128, (c, w) => {
-      c.fillStyle = '#f8f8f5'; c.fillRect(0, 0, w, w);
-      c.fillStyle = '#d92626';
-      for (let i = -w; i < w * 2; i += 32) {
-        c.beginPath(); c.moveTo(i, 0); c.lineTo(i + 15, 0); c.lineTo(i + w + 15, w); c.lineTo(i + w, w); c.fill();
-      }
-    });
-    stripe.wrapS = stripe.wrapT = THREE.RepeatWrapping;
-    stripe.repeat.set(3, 1);
-
-    const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.0, -0.15, 0),
-      new THREE.Vector3(0.0, -0.02, 0),
-      new THREE.Vector3(0.0, 0.075, 0),
-      new THREE.Vector3(-0.022, 0.118, 0),
-      new THREE.Vector3(-0.062, 0.112, 0),
-      new THREE.Vector3(-0.078, 0.072, 0),
-    ]);
-    const caneMat = phong('#ffffff', 80, '#ffffff', { map: stripe });
-    mesh(new THREE.TubeGeometry(curve, 28, 0.021, 10, false), caneMat, 0, 0, 0, g);
-    mesh(new THREE.SphereGeometry(0.021, 10, 8), caneMat, 0, -0.15, 0, g);
-    mesh(new THREE.SphereGeometry(0.021, 10, 8), caneMat, -0.078, 0.072, 0, g);
-
-    // 초록 리본 + 황금 징글벨 (칠 때 딸랑 흔들림)
-    const green = lam('#2d8242', { flatShading: true });
-    const bow = new THREE.Group();
-    bow.position.set(0, -0.015, 0);
-    g.add(bow);
-    bothSides((s) => {
-      const z = s * 0.022;
-      for (const dx of [-1, 1]) {
-        const lp = mesh(new THREE.ConeGeometry(0.018, 0.044, 5), green, dx * 0.024, 0.008, z, bow);
-        lp.rotation.z = dx * 1.35; lp.scale.set(1, 1, 0.45);
-        const tl = mesh(new THREE.BoxGeometry(0.014, 0.036, 0.004), green, dx * 0.014, -0.024, z, bow);
-        tl.rotation.z = dx * 0.38;
-      }
-      mesh(new THREE.SphereGeometry(0.01, 8, 6), green, 0, 0.004, z + s * 0.003, bow);
-    });
-
-    const bellG = new THREE.Group();
-    bellG.position.set(0, -0.022, 0.028);
-    g.add(bellG);
-    const gold = phong('#f2c037', 120, '#fff5c0', { emissive: '#5a3e00', emissiveIntensity: 0.25 });
-    mesh(new THREE.SphereGeometry(0.021, 12, 10), gold, 0, -0.022, 0, bellG);
-    mesh(new THREE.BoxGeometry(0.036, 0.004, 0.008), lam('#5c3d00'), 0, -0.024, 0.016, bellG);
-
-    const aura = legendAura(g, { color: '#ffd86b', y: 0.02, r: 0.11, n: 5 });
-    let hitT = -9, hitNow = false;
-    g.userData.hit = () => { hitNow = true; };
-    g.userData.tick = (t) => {
-      if (hitNow) { hitNow = false; hitT = t; }
-      const tau = t - hitT;
-      aura(t);
-      const ring = tau < 0.9 ? Math.exp(-tau * 5) * Math.sin(tau * 34) * 0.55 : Math.sin(t * 2.5) * 0.08;
-      bellG.rotation.z = ring;
-    };
-    return g;
-  },
-
   // 04-05 선물 상자 (전설): 빨간 상자 + 초록 십자 리본·큰 매듭 + 모서리 눈 + 금색 태그
   xmas_gift0() {
     const g = new THREE.Group();
