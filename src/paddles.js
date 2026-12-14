@@ -115,8 +115,6 @@ function merged(m, build, parent) {
   if (parent) parent.add(out);
   return out;
 }
-// 🎄 전설 다시 만들기 시안 (docs/dev/xmas-legend.md 3)·4)): ?xpad=0 지금 · a · b
-const xpadV = () => new URLSearchParams(location.search).get('xpad') || '0';
 // 💥 스매시인지 알아채기: 스매시 멈춤 동안은 느려지는 시계(tick의 dt)가 실제 시간보다 훨씬 느리게 간다 (scene.js slowClock).
 // 그 직후(0.5초 안)에 맞으면 스매시. 보기만 다름 — 판정과 상관없음
 function smashSense() {
@@ -1240,15 +1238,13 @@ export const PADDLE_MODELS = {
   },
 
   // 04-05 선물 상자 (전설): 빨간 상자 + 초록 리본. 퍼펙트·스매시 때 뚜껑이 퐁! 열리며 금빛이 새어 나옴, 리본 꼬리 살랑
-  // B안: 가만히 있으면 가끔 덜컥 들썩(안에 뭔가 있는 듯) + 옆면 금박 눈꽃 + 스매시 때 작은 선물·별이 튀어나옴 (fx.js xmas_gift)
+  // 가만히 있으면 가끔 덜컥 들썩(안에 뭔가 있는 듯) + 옆면 금박 눈꽃 + 스매시 때 작은 선물·별이 튀어나옴 (fx.js xmas_gift) — 12/14 B안 사용자 확정
   xmas_gift() {
-    if (xpadV() === '0') return PADDLE_MODELS.xmas_gift0();
-    const B = xpadV() === 'b';
     const g = new THREE.Group();
     const boxG = new THREE.Group();
     g.add(boxG);
 
-    const side = B ? canvasTex(128, 128, (c, w) => { // 금박 눈꽃 무늬
+    const side = canvasTex(128, 128, (c, w) => { // 금박 눈꽃 무늬
       c.fillStyle = '#d62828'; c.fillRect(0, 0, w, w);
       c.strokeStyle = '#f5cf5a'; c.lineCap = 'round';
       for (const [x, y, r] of [[0.22, 0.26, 0.11], [0.76, 0.3, 0.08], [0.3, 0.76, 0.08], [0.78, 0.78, 0.11]]) {
@@ -1263,8 +1259,8 @@ export const PADDLE_MODELS = {
           }
         }
       }
-    }) : null;
-    const red = lam(side ? '#ffffff' : '#d62828', { flatShading: true, map: side });
+    });
+    const red = lam('#ffffff', { flatShading: true, map: side });
     const redTop = lam('#e03434', { flatShading: true });
     const green = lam('#2d8242', { flatShading: true });
     const snow = lam('#f2f6fa', { flatShading: true });
@@ -1341,9 +1337,9 @@ export const PADDLE_MODELS = {
         else if (tau < 0.38) lid = -1.05 * open;
         else { const u = tau - 0.38; lid = -1.05 * open * Math.max(0, Math.exp(-u * 9) * Math.cos(u * 14)); }
       }
-      // B: 가끔 덜컥 (안에 뭔가 있는 듯)
+      // 가끔 덜컥 (안에 뭔가 있는 듯)
       let hop = 0;
-      if (B && !calm() && tau > 1.2) {
+      if (!calm() && tau > 1.2) {
         if (t > nextJolt + 0.5) nextJolt = t + 2.5 + Math.random() * 2.5;
         const u = t - nextJolt;
         if (u > 0 && u < 0.45) { const e = Math.sin(Math.PI * Math.min(1, u / 0.12)) * Math.exp(-u * 6); lid = Math.min(lid, -0.35 * Math.abs(Math.sin(u * 30)) * Math.exp(-u * 6)); hop = e * 0.006; boxG.rotation.z = Math.sin(u * 40) * 0.05 * Math.exp(-u * 8); }
@@ -1359,58 +1355,6 @@ export const PADDLE_MODELS = {
       shine2.material.rotation = t * 1.5;
       shine.scale.setScalar(0.2 * (0.8 + 0.3 * k));
       tails.rotation.z = calm() ? 0 : Math.sin(t * 2.3) * 0.12 + Math.sin(t * 3.7) * 0.05;
-    };
-    return g;
-  },
-
-  // (지금 모습 — 시안 비교용)
-  // 04-05 선물 상자 (전설): 빨간 상자 + 초록 십자 리본·큰 매듭 + 모서리 눈 + 금색 태그
-  xmas_gift0() {
-    const g = new THREE.Group();
-    const boxG = new THREE.Group();
-    g.add(boxG);
-
-    const red = lam('#d62828', { flatShading: true });
-    const redTop = lam('#e03434', { flatShading: true });
-    const green = lam('#2d8242', { flatShading: true });
-    const snow = lam('#f2f6fa', { flatShading: true });
-    const gold = phong('#f2c037', 100, '#fff5c0');
-
-    // 상자 본체 + 살짝 넓은 뚜껑
-    mesh(new THREE.BoxGeometry(0.128, 0.112, 0.082), red, 0, -0.006, 0, boxG);
-    mesh(new THREE.BoxGeometry(0.138, 0.032, 0.09), redTop, 0, 0.044, 0, boxG);
-
-    // 초록 십자 리본
-    mesh(new THREE.BoxGeometry(0.026, 0.128, 0.094), green, 0, -0.002, 0, boxG);
-    mesh(new THREE.BoxGeometry(0.142, 0.128, 0.026), green, 0, -0.002, 0, boxG);
-
-    // 위쪽 큰 초록 리본 매듭
-    for (const s of [-1, 1]) {
-      const lp = mesh(new THREE.TorusGeometry(0.024, 0.0085, 6, 12), green, s * 0.026, 0.078, 0, boxG);
-      lp.rotation.set(0.25, 0, -s * 0.35);
-      lp.scale.set(1.15, 0.85, 0.8);
-    }
-    mesh(new THREE.BoxGeometry(0.02, 0.02, 0.024), green, 0, 0.068, 0, boxG);
-
-    // 모서리 눈 + 금색 태그
-    for (const sx of [-1, 1]) {
-      mesh(new THREE.IcosahedronGeometry(0.018, 1), snow, sx * 0.056, 0.062, 0.028, boxG).scale.set(1.3, 0.55, 1.1);
-    }
-    const tag = mesh(new THREE.BoxGeometry(0.024, 0.032, 0.004), gold, 0.028, 0.048, 0.048, boxG);
-    tag.rotation.z = -0.35;
-
-    // 짧은 나무 손잡이
-    mesh(new THREE.BoxGeometry(0.024, 0.082, 0.02), lam('#c99560'), 0, -0.102, 0, g);
-
-    const aura = legendAura(g, { color: '#ff7070', y: 0.01, r: 0.11, n: 5 });
-    let hitT = -9, hitNow = false;
-    g.userData.hit = () => { hitNow = true; };
-    g.userData.tick = (t) => {
-      if (hitNow) { hitNow = false; hitT = t; }
-      const tau = t - hitT;
-      aura(t);
-      const pop = tau < 0.6 ? Math.exp(-tau * 7) * Math.sin(tau * 22) * 0.18 : Math.sin(t * 2.4) * 0.015;
-      boxG.scale.set(1 + pop, 1 - pop * 0.8, 1 + pop);
     };
     return g;
   },

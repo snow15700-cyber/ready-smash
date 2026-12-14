@@ -219,12 +219,12 @@ const HITS = {
     if (lv === 2) for (let i = 0; i < 9; i++) emit({ tex: i % 3 ? 'dot' : 'star4', n: 1, color: ['#fff3b0', '#ffd859', '#ffffff'], size: i % 3 ? 0.02 : 0.06, life: 0.9, speed: 0.1, up: 0.95 - i * 0.05, g: -0.2, drag: 1.4, wob: 0.5, add: true, spin: 4, wait: i * 0.03, spread: 0.015 });
     if (sm) for (let i = 0; i < 3; i++) emit({ tex: ['note1', 'note2'], n: 1, color: ['#ff5a5a', '#3fbf62', '#ffd23d'][i], size: 0.065, grow: 1.2, life: 0.95, speed: 0.5, up: 0.85, g: -0.3, drag: 2.2, wob: 0.2, rot: 0, pop: true, wait: i * 0.08 });
   },
-  xmas_gift(emit, lv) { // 선물 상자 리본/별 팡! + 눈가루 · B안: 스매시 = 뚜껑에서 작은 선물·별이 튀어나옴
+  xmas_gift(emit, lv) { // 선물 상자 리본/별 팡! + 눈가루 · 스매시 = 뚜껑에서 작은 선물·별이 튀어나옴
     const sm = xmasHit.smash; xmasHit.smash = false;
     emit({ tex: 'star5', n: [4, 7, 12][lv], color: ['#ff4d4d', '#38b058', '#ffd859', '#ffffff'], size: 0.048, grow: 0.8, life: 0.75, speed: 1.5, up: 1.3, g: 3.2, drag: 2.0, spin: 8 });
     emit({ tex: 'puff', n: [2, 3, 5][lv], color: '#f2f8ff', size: 0.06, grow: 1.8, life: 0.65, speed: 0.35, up: 0.5, g: -0.1, alpha: 0.55 });
     if (lv === 2) emit({ tex: 'glow', n: 1, color: '#ffd859', size: 0.26, grow: 2.2, life: 0.32, speed: 0, up: 0, add: true, alpha: 0.75 });
-    if (sm && xpad() === 'b') {
+    if (sm) {
       emit({ tex: 'xgift', n: 6, color: ['#ffffff', '#ffe0e0', '#e0ffe6'], size: 0.055, grow: 1.1, life: 1.1, speed: 0.9, up: 1.3, g: 2.6, drag: 1.4, spin: 5, wait: 0.04, pop: true, spread: 0.02 });
       emit({ tex: 'star4', n: 6, color: ['#ffd859', '#fff3c0'], size: 0.045, life: 0.7, speed: 0.6, up: 1.6, g: 2, drag: 1.5, add: true, spin: 5, wait: 0.08 });
     }
@@ -232,7 +232,6 @@ const HITS = {
 };
 // 🎄 지팡이 사탕·선물 상자: 탁구채가 '방금 스매시'라고 알려 줌 (paddles.js smashSense → 바로 다음 hit에서 읽고 끔)
 export const xmasHit = { smash: false };
-const xpad = () => new URLSearchParams(location.search).get('xpad') || '0'; // 시안 (docs/dev/xmas-legend.md 3)·4))
 const LEVEL = { perfect: 2, good: 1 };
 
 // opts.ground = { rings: createGroundRings(scene) (src/vfx/groundRing.js), at(pos) → { p: [x, 바닥 y, z], stand: 서서 퍼지나 } }:
