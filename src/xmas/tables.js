@@ -5,6 +5,7 @@ import { TABLE_L, TABLE_W, HALF_L, HALF_W, TY, NET_H } from '../physics.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { canvasTex, lam, flat, shiny, put, box, cyl } from '../table-kit.js';
 import { lite } from '../plazaLook.js';
+import { playHit } from '../audio.js';
 
 function addLines(root, color = '#ffffff') {
   const m = new THREE.MeshBasicMaterial({ color });
@@ -400,50 +401,149 @@ export const XMAS_TABLES = {
     };
   },
 
-  // 06-03 썰매 탁구대 (전설): 빨간 곡선 썰매 몸체 + 금색 난간·러너 + 호랑가시나무 리본 장식
+  // 06-03 썰매 탁구대 (전설, docs/dev/xmas-legend.md 7)): 빨간 썰매 몸체 + 금색 난간·러너 + 리본
+  // + 난간 꼬마전구 줄 + 양 끝 아래 선물 보따리 + 눈 자국 길 + 날 끝 눈가루. 금색·빨강 조각은 합쳐서 그림
   xmas_sled(root) {
+    const XL = new URLSearchParams(location.search).get('xl') || 'b'; // 시안 비교용 (고른 뒤 지움)
+    const B = XL === 'b';
     const red = flat('#c8232c');
-    const redDark = flat('#9e1920');
     const gold = shiny('#eab836', 120, { emissive: '#5a3e00', emissiveIntensity: 0.22 });
-    const green = flat('#2b7d42');
+    const colM = flat('#ffffff', { vertexColors: true });
+    const body = new THREE.Group(); // 득점 때 들썩이는 썰매 (B)
+    root.add(body);
 
-    const top = box(root, TABLE_W, 0.055, TABLE_L, red, 0, TY - 0.0275, 0);
+    const top = box(body, TABLE_W, 0.055, TABLE_L, red, 0, TY - 0.0275, 0);
     top.userData.part = 'top';
-    addLines(root, '#ffe8a8');
+    addLines(body, '#ffe8a8');
 
-    // 썰매 하단 측면 패널 + 아치형 절개 느낌
+    const G = [], C = []; // 금색 조각, 색 조각
+    const RX = HALF_W - 0.12; // 썰매 날 x
     for (const sx of [-1, 1]) {
       const px = sx * (HALF_W - 0.03);
-      box(root, 0.06, 0.28, TABLE_L - 0.08, redDark, px, TY - 0.17, 0);
-      // 위쪽 금색 난간 (경기 방해 안 되게 상판 바깥쪽 낮게)
-      box(root, 0.03, 0.03, TABLE_L + 0.06, gold, sx * (HALF_W + 0.02), TY + 0.015, 0);
-      // 앞·뒤 말린 금색 장식 기둥
+      C.push(placed(new THREE.BoxGeometry(0.06, 0.28, TABLE_L - 0.08), { x: px, y: TY - 0.17 }, '#9e1920'));
+      G.push(placed(new THREE.BoxGeometry(0.03, 0.03, TABLE_L + 0.06), { x: sx * (HALF_W + 0.02), y: TY + 0.015 }));
       for (const sz of [-1, 1]) {
-        put(root, new THREE.TorusGeometry(0.085, 0.022, 6, 12), gold, sx * (HALF_W + 0.01), TY - 0.02, sz * (HALF_L + 0.02), { ry: Math.PI / 2 });
-        // 썰매 다리 기둥
-        box(root, 0.05, TY - 0.14, 0.07, gold, sx * (HALF_W - 0.12), (TY - 0.14) / 2 + 0.05, sz * 0.92);
+        G.push(placed(new THREE.TorusGeometry(0.085, 0.022, 6, 12), { x: sx * (HALF_W + 0.01), y: TY - 0.02, z: sz * (HALF_L + 0.02), ry: Math.PI / 2 }));
+        G.push(placed(new THREE.BoxGeometry(0.05, TY - 0.14, 0.07), { x: sx * RX, y: (TY - 0.14) / 2 + 0.05, z: sz * 0.92 }));
+        G.push(placed(new THREE.TorusGeometry(0.11, 0.028, 6, 12, Math.PI), { x: sx * RX, y: 0.14, z: sz * (HALF_L + 0.16), ry: Math.PI / 2, rx: sz > 0 ? 0 : Math.PI }));
       }
-      // 바닥 금색 썰매 러너(날) + 앞뒤 말림
-      box(root, 0.055, 0.055, TABLE_L + 0.34, gold, sx * (HALF_W - 0.12), 0.035, 0);
-      for (const sz of [-1, 1]) {
-        put(root, new THREE.TorusGeometry(0.11, 0.028, 6, 12, Math.PI), gold, sx * (HALF_W - 0.12), 0.14, sz * (HALF_L + 0.16), { ry: Math.PI / 2, rx: sz > 0 ? 0 : Math.PI });
+      G.push(placed(new THREE.BoxGeometry(0.055, 0.055, TABLE_L + 0.34), { x: sx * RX, y: 0.035 }));
+      C.push(placed(new THREE.BoxGeometry(0.072, 0.045, TABLE_L - 0.1), { x: px, y: TY - 0.21 }, '#2b7d42'));
+      C.push(placed(new THREE.BoxGeometry(0.085, 0.09, 0.14), { x: px, y: TY - 0.21 }, '#c8232c'));
+    }
+    for (const x of [-0.915, 0.915]) G.push(placed(new THREE.CylinderGeometry(0.014, 0.014, NET_H + 0.025, 8), { x, y: TY + NET_H / 2 }));
+    // 양 끝 아래 선물 보따리 (산타 썰매 느낌): 자루 + 묶은 끈 + 선물 상자 몇 개
+    const sackR = (n) => { const g = new THREE.IcosahedronGeometry(1, 1); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setY(i, y * (y > 0 ? 1.15 : 0.85)); } g.computeVertexNormals(); return g; };
+    for (const sz of [-1, 1]) {
+      const z = sz * 1.14;
+      C.push(placed(sackR(), { x: -0.18, y: 0.19, z, sx: 0.2, sy: 0.19, sz: 0.17 }, '#b5402f'));
+      C.push(placed(new THREE.CylinderGeometry(0.05, 0.07, 0.04, 8), { x: -0.18, y: 0.4, z }, '#eab836'));
+      C.push(placed(new THREE.ConeGeometry(0.06, 0.08, 7), { x: -0.18, y: 0.46, z, rx: Math.PI }, '#b5402f'));
+      for (const [x, s, h, cA, cB, ry] of [[0.12, 0.16, 0.14, '#2f8a4c', '#ffd859', 0.4], [0.3, 0.12, 0.2, '#3b7fd9', '#ffffff', -0.3], [0.1, 0.1, 0.1, '#f4f0e6', '#d92626', 0.9]]) {
+        const y = x === 0.1 ? 0.14 + 0.05 : h / 2;
+        C.push(placed(new THREE.BoxGeometry(s, h, s), { x, y, z: z - sz * 0.05, ry }, cA));
+        C.push(placed(new THREE.BoxGeometry(s + 0.006, h + 0.006, 0.025), { x, y, z: z - sz * 0.05, ry }, cB));
+        C.push(placed(new THREE.BoxGeometry(0.025, h + 0.006, s + 0.006), { x, y, z: z - sz * 0.05, ry }, cB));
       }
-      // 옆면 초록 리본 띠 + 빨간 리본 포인트
-      box(root, 0.072, 0.045, TABLE_L - 0.1, green, px, TY - 0.21, 0, { shadow: false });
-      box(root, 0.085, 0.09, 0.14, red, px, TY - 0.21, 0, { shadow: false });
+    }
+    merged(body, G, gold);
+    merged(body, C, colM);
+    addNet(body, { postMat: null, tapeColor: '#f5cc58', meshColor: 'rgba(255,244,210,0.85)' });
+
+    // 난간을 따라 꼬마전구 줄 (한 번에 그리기, 반짝임은 셰이더)
+    const NB = 14, bulbCols = ['#fff3c4', '#ff5050', '#5fe07a', '#ffd23d'];
+    const bulbM = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+    const bu = { uT: { value: 0 }, uBoost: { value: 0 } };
+    bulbM.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, bu);
+      sh.vertexShader = 'uniform float uT, uBoost;\nvarying float vTw;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vTw = 0.8 + 0.3 * sin(uT * 3.0 + float(gl_InstanceID) * 1.7) + uBoost;');
+      sh.fragmentShader = 'varying float vTw;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= vTw;');
+    };
+    const bulbs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.017, 1), bulbM, NB * 2);
+    let k = 0;
+    for (const sx of [-1, 1]) for (let i = 0; i < NB; i++) {
+      bulbs.setMatrixAt(k, _m4.makeTranslation(sx * (HALF_W + 0.02), TY + 0.045, -HALF_L + (i + 0.5) * (TABLE_L / NB)));
+      bulbs.setColorAt(k, new THREE.Color(bulbCols[k % bulbCols.length])); k++;
+    }
+    bulbs.castShadow = false;
+    body.add(bulbs);
+
+    // 눈 자국 길 (썰매 날 두 줄이 뒤(+z)로 길게) — 바닥 그림 1장
+    const trackTex = canvasTex('xmas-sled-track', 128, 512, (g, w, h) => {
+      for (const cx of [w * 0.12, w * 0.88]) {
+        const gr = g.createLinearGradient(cx - 9, 0, cx + 9, 0);
+        gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.3, 'rgba(240,248,255,0.95)'); gr.addColorStop(0.5, 'rgba(200,220,240,0.8)'); gr.addColorStop(0.7, 'rgba(240,248,255,0.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = gr; g.fillRect(cx - 9, 0, 18, h);
+      }
+      const fade = g.createLinearGradient(0, 0, 0, h); // 뒤쪽 끝은 흐려짐
+      fade.addColorStop(0, 'rgba(0,0,0,1)'); fade.addColorStop(0.75, 'rgba(0,0,0,0.4)'); fade.addColorStop(1, 'rgba(0,0,0,0)');
+      g.globalCompositeOperation = 'destination-in'; g.fillStyle = fade; g.fillRect(0, 0, w, h);
+    });
+    const TL = TABLE_L + 2.2;
+    const track = put(root, new THREE.PlaneGeometry(RX * 2 / 0.76, TL), new THREE.MeshBasicMaterial({ map: trackTex, transparent: true, depthWrite: false, opacity: 0.85 }), 0, 0.003, -HALF_L - 0.25 + TL / 2, { shadow: false, rx: -Math.PI / 2 });
+    track.receiveShadow = false; track.renderOrder = 3;
+
+    // 날 앞끝에서 뒤로 흩날리는 눈가루 (달리는 느낌, 셰이더)
+    const sp = [];
+    for (const sx of [-1, 1]) for (let i = 0; i < 14; i++) sp.push([sx * RX, 0.06, -(HALF_L + 0.2), i / 14 + sx * 0.05, sx * 0.25 * Math.sin(i * 1.7), 1]);
+    const snow = puffPoints(root, sp, { rise: 0.14, drift: 1.8, size0: 0.08, size1: 0.04, speed: 0.55, color: '#ffffff', alpha: 0.95 });
+
+    // 고삐 줄 + 작은 방울 (B): 앞(-z) 끝 아래, 탁구대 앞면에 늘어진 줄 (밖으로 안 나감)
+    let bells = null;
+    const bellBase = [];
+    if (B) {
+      const z = -(HALF_L + 0.035), pts = [];
+      for (let i = 0; i <= 20; i++) { const u = i / 20, x = -0.66 + 1.32 * u; pts.push(new THREE.Vector3(x, TY - 0.05 - Math.sin(Math.PI * u) * 0.16, z)); }
+      const rope = put(body, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.008, 5), flat('#7a3b1d'), 0, 0, 0, { shadow: false });
+      rope.receiveShadow = false;
+      bells = new THREE.InstancedMesh(new THREE.SphereGeometry(0.022, 8, 6), gold, 7);
+      for (let i = 0; i < 7; i++) { const u = (i + 1) / 8, p = new THREE.Vector3(-0.66 + 1.32 * u, TY - 0.05 - Math.sin(Math.PI * u) * 0.16 - 0.022, z); bellBase.push(p); bells.setMatrixAt(i, _m4.makeTranslation(p.x, p.y, p.z)); }
+      bells.castShadow = false;
+      body.add(bells);
     }
 
-    addNet(root, { postMat: gold, tapeColor: '#f5cc58', meshColor: 'rgba(255,244,210,0.85)' });
-    let glint = 0;
+    let glint = 0, tt = 0, hop = -1, ring = 0;
+    const q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1);
+    const jingle = (fx) => { ring = 1; if (fx && bells) fx.hit((emit) => emit({ tex: 'star4', n: 5, color: ['#ffd859', '#ffffff'], size: 0.035, life: 0.5, speed: 0.6, up: 0.4, add: true, spin: 5 }), [0, TY - 0.2, -(HALF_L + 0.05)], 1, 0); };
     return {
       tick(t, dt) {
         if (glint > 0) glint = Math.max(0, glint - dt * 1.8);
-        gold.emissiveIntensity = 0.2 + Math.sin(t * 2.4) * 0.08 + glint * 0.7;
+        if (!still()) tt += dt;
+        gold.emissiveIntensity = 0.2 + (still() ? 0 : Math.sin(tt * 2.4) * 0.08) + glint * 0.7;
+        bu.uT.value = tt; bu.uBoost.value = glint * 0.8;
+        snow.uT.value = tt; snow.uBoost.value = glint;
+        // 스매시 득점: 썰매가 살짝 들썩 (두 번 통통)
+        if (hop >= 0) {
+          hop += dt;
+          body.position.y = hop < 0.6 ? Math.abs(Math.sin(hop / 0.6 * Math.PI * 2)) * 0.025 * (1 - hop / 0.6) : 0;
+          if (hop >= 0.6) hop = -1;
+        }
+        if (bells && ring > 0) { // 방울 흔들림 (그때만 계산)
+          ring = Math.max(0, ring - dt * 1.2);
+          for (let i = 0; i < 7; i++) {
+            q.setFromEuler(e.set(Math.sin(t * 30 + i * 1.3) * 0.5 * ring, 0, Math.sin(t * 24 + i) * 0.5 * ring));
+            bells.setMatrixAt(i, _m4.compose(bellBase[i], q, one));
+          }
+          bells.instanceMatrix.needsUpdate = true;
+        }
       },
       bounce(p, smash, fx) {
         glint = smash ? 1 : 0.4;
         if (!fx) return;
         fx.hit((emit) => emit({ tex: 'star4', n: smash ? 10 : 4, color: ['#ffd859', '#ffffff', '#ff6b6b'], size: 0.045, life: 0.55, speed: smash ? 1.4 : 0.8, up: 0.95, g: 2.2, add: true, spin: 5 }), [p[0], TY + 0.03, p[2]], smash ? 2 : 1, 0);
+        if (B && smash) jingle(fx);
+      },
+      score({ smash }, fx) {
+        if (!B) return;
+        glint = 1;
+        jingle(fx);
+        if (!smash) return;
+        hop = 0;
+        playHit('perfect', [0, TY, 0], null, 'jingle');
+        if (fx) for (const sx of [-1, 1]) for (const sz of [-1, 1]) fx.hit((emit) => {
+          emit({ tex: 'puff', n: 3, color: '#f4f9ff', size: 0.09, grow: 2.2, life: 0.8, speed: 0.6, up: 0.4, g: 0.4, alpha: 0.7 });
+          emit({ tex: 'dot', n: 8, color: ['#ffffff', '#d8f3ff'], size: 0.02, life: 0.7, speed: 1.1, up: 1.1, g: 4 });
+        }, [sx * RX, 0.05, sz * (HALF_L + 0.1)], 2, 0);
       },
     };
   },
