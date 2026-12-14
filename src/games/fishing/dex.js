@@ -167,9 +167,9 @@ function card(s) {
   const d = document.createElement('div'); d.className = `card ${junk ? 'junk' : s.grade}${show ? '' : ' no'}`;
   d.appendChild(modelImage(s.id, !show).cloneNode());
   const gr = junk ? '' : `<span class="gr" style="background:${GRADE[s.grade].color}">${GRADE[s.grade].label}</span>`;
-  const cond = s.cond ? `<span class="cond" title="${COND[s.cond].label}">${COND[s.cond].icon}</span>` : '';
+  const cond = s.cond && s.id !== 'xm_dev' ? `<span class="cond" title="${COND[s.cond].label}">${COND[s.cond].icon}</span>` : '';
   const tier = !junk && got && !old ? sizeTier(scoreOfCm(s.id, e.best)) : null; // 등급은 그 물고기 보통 크기 대비 (fishing.md 13장)
-  const sub = !got ? (s.cond ? COND[s.cond].label : '아직 못 잡았어요') : old ? '예전에 잡았어요' : junk ? `${e.n}개` : `${e.n}마리 · 최고 <span class="${tier ? 'big' : ''}">${e.best}cm${tier ? ' ' + tier.icon : ''}</span>`;
+  const sub = !got ? (s.cond && s.id !== 'xm_dev' ? COND[s.cond].label : '아직 못 잡았어요') : old ? '예전에 잡았어요' : junk ? `${e.n}개` : `${e.n}마리 · 최고 <span class="${tier ? 'big' : ''}">${e.best}cm${tier ? ' ' + tier.icon : ''}</span>`;
   const rec = records[s.id] ? `<div class="s">👑 ${records[s.id].nick.replace(/[<>&]/g, '')} ${+records[s.id].cm}cm</div>` : ''; // 어종별 기록 1명 (서버)
   d.insertAdjacentHTML('beforeend', `${gr}${cond}<div class="n">${show ? s.name : '???'}</div><div class="s">${sub}</div>${rec}`);
   return d;
@@ -184,11 +184,13 @@ function bigCard(b) {
   d.insertAdjacentHTML('beforeend', `<span class="gr" style="background:#5ad1ff">${b.grade}</span><span class="cond" title="대어잡이">🐋</span><div class="n">${show ? b.name : '???'}</div><div class="s">${sub}</div>`);
   return d;
 }
+// 👨‍💻 개발자 물고기는 연말이 끝나도 낚임(SQL 117) → 기본 줄에, 🎄 표시 없이
+const xmasOnly = (s) => s.cond === 'xmas' && s.id !== 'xm_dev';
 const sep = (g, text, cls = '') => g.insertAdjacentHTML('beforeend', `<div class="sep ${cls}">${text}</div>`);
 function render() {
   const raw = tab === 'fish' ? SPECIES : JUNK;
-  const list = raw.filter((s) => s.cond !== 'xmas' || SEASON_XMAS || dex[s.id]?.n || seen.has(s.id));
-  const xmas = list.filter((s) => s.cond === 'xmas'), base = list.filter((s) => s.cond !== 'xmas');
+  const list = raw.filter((s) => !xmasOnly(s) || SEASON_XMAS || dex[s.id]?.n || seen.has(s.id));
+  const xmas = list.filter(xmasOnly), base = list.filter((s) => !xmasOnly(s));
   const big = tab === 'fish' ? BIG : [];
   const note = !online ? '' : srv === 'loading' ? ' · 불러오는 중…' : srv === 'fail' ? ' · ⚠️ 못 불러옴(다시 열면 재시도)' : '';
   const got = list.filter((s) => dex[s.id]?.n || seen.has(s.id)).length + big.filter((b) => bigDex[b.act]?.n).length;
