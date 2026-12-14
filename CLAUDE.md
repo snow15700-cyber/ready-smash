@@ -25,6 +25,7 @@
 | 낚시(리듬·물고기·도감·가방·횟집·선착장) | `docs/dev/fishing.md`(요약·장→파일 표) → `fishing/*.md` |
 | 🐋 다 같이 대어잡이(2~3인 협동 리듬 낚시, 1단계 시안) | `docs/dev/bigfish.md` |
 | 고양이 친구 | `docs/dev/cats.md` |
+| 🏠 내 집(광장과 분리된 개인 공간·가구·주인 있을 때 놀러 오기·전시·옷 세트, 12/14 기획 — 정할 것 Q표) | `docs/dev/home.md` |
 | ✋ 떠 있는 손(탁구채·음식·낚싯대·쓰다듬기·포즈) | `docs/dev/hands.md` |
 | ❄️ 광장 눈싸움(모아 던지기·리액션·다음: 걷기 느리게·업적·눈싸움 대회) | `docs/dev/snowball.md` |
 | 😀 감정표현·🏆 승리 포즈(목록 = `emotes.xlsx`) | `docs/dev/emotes.md` |
