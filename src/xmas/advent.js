@@ -200,6 +200,7 @@ async function openGift() {
       if (box3d) box3d.pop = 1;
       renderMe(); // 오른쪽 위 코인
       await load(true);
+      import('../ui/missions.js').then((m) => m.syncMissions()).catch(() => {});
     } else if (r.status === 'already') { hud.toast('🎁 오늘 선물은 이미 열었어요. 내일 또 만나요!', 2200); await load(true); }
     else if (r.status === 'done') { hud.toast('🎉 10번 출석을 모두 마쳤어요!', 2200); await load(true); }
     else if (r.status === 'closed') hud.toast('🎁 선물 상자는 아직 준비 중이에요', 2200);

@@ -312,14 +312,16 @@ async function sqlCheck() {
   const brk = BST0 ? fin.coins.items.find((i) => /이번 주/.test(i.label)) : null;
   must(!fin.coins.items.some((i) => /쉬는 시간/.test(i.label)) && (BST0 ? brk && brk.coins === 120 && fin.coins.total === 200 : fin.coins.total === 80), '113: 쉬는 시간인데 경기 코인에 +50%가 붙어요(폐기됨): ' + JSON.stringify(fin.coins));
   must(air.status === 'ok' && air.coins === (BST0 ? 10 : 4) && air.bonus === (BST0 ? 6 : 0), '113: 혼자 하기에 쉬는 시간 보너스가 붙어요(폐기됨): ' + JSON.stringify(air).slice(0, 200));
-  // 21 오늘의 미션: 날짜로 고르는 규칙 서버 == 화면(src/missions.js), 미션 달성·코인
-  const { missionsOf } = await import(path.join(ROOT, 'src', 'missions.js'));
-  const days = Array.from({ length: 40 }, (_, i) => new Date(Date.UTC(2026, 10, 10 + i)).toISOString().slice(0, 10));
-  const srvM = psql(DB, `select string_agg(array_to_string(public.pingpong__missions_of(d::date), ','), ';' order by n) from unnest(array['${days.join("','")}']) with ordinality as x(d, n);`).split(';');
-  days.forEach((d, i) => must(srvM[i] === missionsOf(d).join(','), `오늘의 미션 고르기가 서버와 화면이 달라요: ${d} 서버 ${srvM[i]} 화면 ${missionsOf(d)}`));
-  must(new Set(srvM.slice(0, 15)).size === 15, '15일 동안 미션 짝이 다 한 번씩 안 나와요');
-  // 잠시 오늘의 미션을 '새 상대·2대2·응원'으로 고정 → 정산 → 21을 다시 실행해 되돌림
-  psql(DB, `create or replace function public.pingpong__missions_of(d date) returns text[] language sql immutable as $$ select array['new_opp', 'duo', 'cheer3'] $$;`);
+  // 21·115 오늘의 미션 v2: 개인별 배정 서버 == 화면(src/missions.js), B안 보상, 경기·응원·이벤트·DB 동기화
+  const { missionsFor } = await import(path.join(ROOT, 'src', 'missions.js'));
+  const days = Array.from({ length: 20 }, (_, i) => new Date(Date.UTC(2026, 11, 5 + i)).toISOString().slice(0, 10));
+  const testUid = '00000000-0000-4000-8000-000000000115';
+  const srvM = psql(DB, `select string_agg(array_to_string(public.pingpong__missions_for('${testUid}'::uuid, d::date, false, null), ','), ';' order by n) from unnest(array['${days.join("','")}']) with ordinality as x(d, n);`).split(';');
+  days.forEach((d, i) => must(srvM[i] === missionsFor(testUid, d, false).join(','), `오늘의 미션 v2 고르기가 서버와 화면이 달라요: ${d} 서버 ${srvM[i]} 화면 ${missionsFor(testUid, d, false)}`));
+  const srvNeon = psql(DB, `select array_to_string(public.pingpong__missions_for('${testUid}'::uuid, date '2026-12-15', true, true), ',');`);
+  must(srvNeon === missionsFor(testUid, '2026-12-15', true, true).join(','), `네온 해금 미션 고르기가 달라요: 서버 ${srvNeon}`);
+  // 잠시 오늘의 미션을 '새 상대·2대2·응원 + 눈덩이2명·사진' 5개로 고정 → B안 정산 확인 → 115 다시 실행해 되돌림
+  psql(DB, `create or replace function public.pingpong__missions_for(p_id uuid, d date, p_neon boolean default false, p_xmas boolean default null) returns text[] language sql stable as $$ select array['new_opp', 'duo', 'cheer3', 'xm_snow2', 'xm_photo'] $$;`);
   const su2 = json(`public.pingpong_signup('점검봇2', '1234')`);
   const tk2 = `'${su2.token}'`;
   const playMatch = (id, mode) => {
@@ -329,7 +331,7 @@ async function sqlCheck() {
     must(json(`public.pingpong_match_finish(${tk}, '${id}', true, 0, 0)`).status === 'ok', '미션 경기 정산 실패');
     return json(`public.pingpong_mission_match(${tk}, '${id}', 0, 0)`);
   };
-  must(json(`public.pingpong_missions(${tk})`).missions.list.length === 3, '오늘의 미션이 3개가 아니에요');
+  must(json(`public.pingpong_missions(${tk})`).missions.list.length === 5, '오늘의 미션 v2가 5개가 아니에요');
   const mm1 = playMatch('00000000-0000-4000-8000-000000000211', '1v1');
   must(mm1.status === 'ok' && mm1.new.join() === 'new_opp' && mm1.coins === 30, '새 상대 미션이 이상해요: ' + JSON.stringify(mm1).slice(0, 300));
   must(json(`public.pingpong_mission_match(${tk}, '00000000-0000-4000-8000-000000000211', 0, 0)`).status === 'done', '같은 경기로 미션을 두 번 확인했어요');
@@ -341,12 +343,16 @@ async function sqlCheck() {
   psql(DB, `update public.pingpong_players set mission = jsonb_set(mission, '{cheer_at}', '0') where nick = '점검봇';`); cheer();
   psql(DB, `update public.pingpong_players set mission = jsonb_set(mission, '{cheer_at}', '0') where nick = '점검봇';`);
   const c3 = cheer();
-  must(c3.new.join() === 'cheer3' && c3.all === true && c3.coins === 80, '응원 3번 → 미션 + 모두 달성 +50이 이상해요: ' + JSON.stringify(c3).slice(0, 300));
-  psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '21_missions.sql'), 'utf8'));
-  // 24 세트: 위에서 19·21을 다시 실행해 세트가 빠진 함수로 돌아갔으니 24를 다시 → 세트 칭호·코인
+  must(c3.new.join() === 'cheer3' && c3.all === true && c3.xmas_all === false && c3.coins === 80, '기본 3개 달성 보너스(+50)가 이상해요: ' + JSON.stringify(c3).slice(0, 300));
+  const ev1 = json(`public.pingpong_mission_event(${tk}, 'xm_snow2')`);
+  must(ev1.new.join() === 'xm_snow2' && ev1.coins === 30 && ev1.xmas_all === false, '크리스마스 이벤트 미션 1개가 이상해요: ' + JSON.stringify(ev1).slice(0, 300));
+  const ev2 = json(`public.pingpong_mission_event(${tk}, 'xm_photo')`);
+  must(ev2.new.join() === 'xm_photo' && ev2.xmas_all === true && ev2.all === false && ev2.coins === 80, '크리스마스 2개 올클 보너스(+50)가 이상해요: ' + JSON.stringify(ev2).slice(0, 300));
+  // 24 세트 → 115 순서로 복구 (24가 mission_grant를 덮으므로 115를 뒤에)
   psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '24_sets.sql'), 'utf8'));
   psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '26_ai_coins_up.sql'), 'utf8')); // 26: 혼자 하기 3번에 1코인
   psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '27_kim_match.sql'), 'utf8')); // 27: 24를 다시 실행해 덮인 경기 정산을 김제빵 판 규칙으로
+  psql(DB, fs.readFileSync(path.join(ROOT, 'supabase', '115_missions_v2.sql'), 'utf8'));
   // 27 김제빵 낀 2대2: 전적(승수)·연승은 그대로, 코인은 보통 2대2와 같게(참여+승리), '김제빵' 줄
   {
     const km = '00000000-0000-4000-8000-000000000027';
@@ -1635,7 +1641,7 @@ async function browserChecks() {
       await waitFor(page, () => !document.querySelector('#lobby').classList.contains('hidden'), null, 10000, '로그인 뒤 로비');
       await page.waitForTimeout(800);
       await page.evaluate(() => { try { localStorage.setItem('smash-howto-seen', '1'); } catch {} document.querySelector('#howto')?.classList.add('hidden'); });
-      await waitFor(page, () => document.querySelectorAll('#lb-missions:not(.hidden) .lm-list li').length === 3, null, 10000, "로비 '오늘의 미션' 카드 3줄");
+      await waitFor(page, () => { const n = document.querySelectorAll('#lb-missions:not(.hidden) .lm-list li').length; return n === 3 || n === 5; }, null, 10000, "로비 '오늘의 미션' 카드 3~5줄");
       await page.evaluate(() => document.querySelector('#btn-closet').click());
       await waitFor(page, () => !document.querySelector('#dress').classList.contains('hidden') && document.querySelectorAll('#item-grid > *').length > 0, null, 15000, '옷장 아이템 목록');
       const n = await page.evaluate(() => document.querySelectorAll('#item-grid > *').length);

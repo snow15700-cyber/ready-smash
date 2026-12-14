@@ -57,6 +57,7 @@ import { bfCrewDebug } from './games/bigfish/plazaCrew.js'; // 🐋 배에 타�
 import { xmasWishDebug } from './xmas/wishes.js'; // 🎄 연말 중앙 트리 소원 달기/보기 (docs/dev/xmas.md 2단계)
 import { xmasSnowDebug } from './xmas/snowball.js'; // ❄️ 연말 광장 눈싸움 (docs/dev/xmas.md 3단계)
 import { xmasAdventDebug } from './xmas/advent.js'; // 🎁 트리 아래 매일 선물 상자(출석) (docs/dev/xmas.md 6단계)
+import './xmas/missionsWatch.js'; // 🎄 광장 크리스마스 미션 감시(둘레길·모닥불, 115)
 import { xmasTeaserDebug } from './xmas/teaser.js'; // 🎁 연말 예고: 분수 위 포장 상자 + D-day (docs/dev/xmas.md 7장)
 import { xmasNewsDebug } from './xmas/news.js'; // ❄️ 겨울 맞이 대단장 안내 창 (docs/dev/xmas.md 9장)
 if (import.meta.env.DEV && new URLSearchParams(location.search).has('film')) import('./dev/film.js'); // 🎬 촬영 모드 (개발용만, 대단장 움직이는 카드 녹화)

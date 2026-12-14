@@ -465,6 +465,7 @@ async function onLike(wishId) {
       if (mine && mine.id === wishId) mine.likes = r.likes;
     }
     if (isOpen) render();
+    if (r.liked) import('../ui/missions.js').then((m) => m.syncMissions()).catch(() => {});
   } else if (r.status === 'no_session') {
     hud.toast('🔒 다시 로그인해 주세요', 2200);
   } else if (r.status === 'ended') {
@@ -518,6 +519,7 @@ async function onSubmit(e) {
   try {
     const r = await xmasWishSave(cleaned, formOrn, formAnon);
     if (r.status === 'ok' && r.wish) {
+      import('../ui/missions.js').then((m) => m.syncMissions()).catch(() => {});
       wishes = wishes.filter((x) => x.id !== r.wish.id);
       wishes.unshift(r.wish);
       my.today = r.today ?? my.today + 1;
