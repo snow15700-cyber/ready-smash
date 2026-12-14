@@ -78,6 +78,7 @@
 - 보상(B안): 하나 **+30**, 기본 3개 다 깨면 **+50**, 🎄 2개 다 깨면 따로 **+50**(하루 최대 250 + 곰돌이 세트 보너스).
 - 서버 `115_missions_v2.sql`: `pingpong_missions` · `pingpong_mission_sync`(09시·낚시·판매·대어잡이·소원/공감·선물상자는 DB 기록 직접 확인) · `pingpong_mission_match` · `pingpong_mission_cheer` · `pingpong_mission_event`(광장 눈싸움·둘레길·사진·모닥불, 오늘 내 목록에 있을 때만).
 - 화면 `ui/missions.js` · `xmas/missionsWatch.js`: 광장 오른쪽 위 `#lb-missions` 카드(기본 3개 아래 얇은 구분선 + 작은 `🎄 크리스마스` 꼬리표로 2개 구분, 진행도 `cur/goal` 표시, 머리줄 눌러 접기 `smash-missions-fold`).
+  - `missionsWatch.js`(🔥 모닥불 4.5m 안 3초 · 🚶 둘레길 동서남북)는 광장 콘센트 `frame(now 초, 내 자리 [x,z])`로 내 자리를 받는다(12/14 고침: 예전엔 부르지도 않는 `init`을 기다려서 두 미션이 아예 안 됐음).
 
 ## 8-2. 🤝 다 같이 목표 (주간 협동 이벤트 — 사용자 확정 12/2, **main(12/2), SQL 59 실행 완료(12/2 — 이때부터 셈)**)
 - 목적: 교육생 **모두가 힘을 합쳐** 한 주 목표를 채우면 기여한 사람 모두가 보상을 받음. 탁구가 서툰 사람도 낚시·09시로 거들 수 있게.

@@ -15,7 +15,7 @@ const CHECK_GAP = 0.4; // 초
 const CAMP_R = 4.5;    // 모닥불 반경(m)
 const CAMP_SEC = 3.0;  // 모닥불 옆 머무는 시간(초)
 
-let api = null;
+let lastNow = 0;
 let acc = 0;
 let campSec = 0;
 let trailSent = false;
@@ -35,8 +35,11 @@ function saveTrail(day, set) {
   try { sessionStorage.setItem(TRAIL_KEY, JSON.stringify({ d: day, pts: [...set] })); } catch { /* 무시 */ }
 }
 
-function frame(dt) {
-  if (!SEASON_XMAS || !api) return;
+// 광장이 부르는 모양: frame(now 초, 내 자리 [x, z], 걷는 중) — plazaAddons.js
+function frame(now, p) {
+  if (!SEASON_XMAS || !p) return;
+  const dt = lastNow ? Math.min(1, Math.max(0, now - lastNow)) : 0; // 다른 화면 갔다 오면 큰 간격은 1초로 자름
+  lastNow = now;
   acc += dt;
   if (acc < CHECK_GAP) return;
   const step = acc;
@@ -49,8 +52,7 @@ function frame(dt) {
   const wantCamp = !campSent && missionOpen('xm_campfire');
   if (!wantTrail && !wantCamp) return;
 
-  const me = api.view?.figs?.get(api.myId())?.c?.group?.position;
-  if (!me) return;
+  const me = { x: p[0], z: p[1] };
 
   // 1) 🚶 광장 둘레길 동·서·남·북 4구간
   if (wantTrail) {
@@ -89,7 +91,6 @@ function frame(dt) {
 if (SEASON_XMAS) {
   registerAddon({
     id: 'xmas-missions',
-    init(a) { api = a; },
     frame,
   });
 }
