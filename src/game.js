@@ -7,7 +7,8 @@ import { applyLook, smashFx } from './items.js';
 import { computeShot, hitOrder, LET_LATE, WIN_SCORE } from './match.js';
 import * as A from './audio.js';
 import { smashLookId } from './smashLook.js';
-import { endVictory, startVictory, tickVictory, victoryCam, victoryCamOn, victoryOwns } from './victory.js';
+import { choosePose, endVictory, myPick, startVictory, tickVictory, victoryCam, victoryCamOn, victoryOwns } from './victory.js';
+import { syncVictoryPick } from './ui/victoryPick.js';
 import { matchCatStart, matchCatEvent, matchCatFrame, matchCatStop } from './games/cats/matchCat.js'; // 🐱 ♥5 고양이 응원 (내 화면만, cats.md)
 
 // 스윙 동작은 '클릭 직전 0.15초 ~ 클릭 직후 HOLD초' 동안의 마우스 움직임으로 판단한다.
@@ -142,6 +143,7 @@ export class Game {
     this.w.smashLook.clear();
     endVictory(this.vic);
     this.vic = null;
+    if (!this.spectator) syncVictoryPick(null);
   }
 
   // 2v2: 이제 내가 칠 차례면 크게 알려 준다 (서브는 '내 서브!')
@@ -561,9 +563,19 @@ export class Game {
         this.vic = startVictory(this, ev.winner, ev.score); // 🏆 이긴 사람 승리 포즈 (emotes.md 4단계)
         if (this.spectator) { A.playUI('win'); this.hud.watchOver(ev.winner, ev.score); break; }
         A.playUI(ev.winner === me ? 'win' : 'lose');
-        this.hud.gameOver(ev.winner === me, ev.score, this.vic.dur, this.vic.line);
+        this.hud.gameOver(ev.winner === me, ev.score); // 길이는 포즈가 정해지면 hud.resultTime (update)
         break;
     }
+  }
+
+  // 🙋 승리 포즈 고르기 (victory.js): 내가 단추를 누름 → 모두에게 알림
+  pickMyPose(id) {
+    const p = myPick(this.vic);
+    if (p && choosePose(this.vic, p.slot, id)) this.send.pose?.(id);
+  }
+  // 경기 채널로 온 남의 포즈 (room.js·plazaBubble.js — 보낸 사람의 자리)
+  onPose(side, slot, id) {
+    if (this.vic && side === this.vic.winner) choosePose(this.vic, slot, id);
   }
 
   update(now) {
@@ -662,7 +674,11 @@ export class Game {
       }
     }
 
-    if (this.vic) tickVictory(this, this.vic, now); // 승리 포즈는 걷기·팔 움직임 다음에 덮어씀
+    if (this.vic) {
+      tickVictory(this, this.vic, now); // 승리 포즈는 걷기·팔 움직임 다음에 덮어씀
+      if (this.vic.dur != null && !this.vic.told) { this.vic.told = true; if (!this.spectator) this.hud.resultTime(this.vic.dur, this.vic.line); }
+    }
+    if (!this.spectator) syncVictoryPick(this); // 🙋 이긴 사람: 포즈 고르기 단추
 
     // 카메라 / 소리 위치
     const cam = w.camera;
