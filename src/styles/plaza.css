@@ -175,11 +175,16 @@ body.pz-gacha #dress { opacity: 0; pointer-events: none; transition: opacity .25
 .lobby.plaza-on .me-coins { font-size: 15px; padding: 3px 10px 3px 8px; }
 .lobby.plaza-on button.gear { width: 34px; height: 34px; font-size: 17px; background: rgba(255,255,255,.12); }
 .lobby.plaza-on .me-box { width: auto; max-width: none; gap: 0; }
-.lobby.plaza-on .me-stats { gap: 0; margin: 6px 0 2px; padding: 6px 0; border-radius: 14px; background: rgba(255,255,255,.07); }
-.lobby.plaza-on .me-stats span { flex: 1; min-width: 0; padding: 0 4px; border-radius: 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; font-size: 11.5px; color: rgba(255,255,255,.65); }
+.lobby.plaza-on .me-stats { gap: 0; margin: 6px 0 2px; padding: 4px 2px; border-radius: 14px; background: rgba(255,255,255,.07); }
+.lobby.plaza-on .me-stats span { flex: 1; min-width: 0; padding: 2px 4px; border-radius: 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; font-size: 11.5px; color: rgba(255,255,255,.72); overflow: hidden; text-overflow: ellipsis; }
 .lobby.plaza-on .me-stats span + span { border-left: 1px solid rgba(255,255,255,.14); }
+.lobby.plaza-on .me-stats span.me-stat { cursor: pointer; transition: background .15s, color .15s; border-radius: 0; }
+.lobby.plaza-on .me-stats span.me-stat:first-child { border-radius: 10px 0 0 10px; }
+.lobby.plaza-on .me-stats span.me-stat:last-child { border-radius: 0 10px 10px 0; }
+.lobby.plaza-on .me-stats span.me-stat:hover, .lobby.plaza-on .me-stats span.me-stat:focus-visible { background: rgba(255,255,255,.14); color: #fff; outline: none; }
+.lobby.plaza-on .me-stats span.me-stat:active { background: rgba(255,255,255,.22); }
 .lobby.plaza-on .me-stats b { font-size: 17px; }
-.lobby.plaza-on .me-stats span.guest { font-size: 12.5px; padding: 2px 8px; white-space: normal; }
+.lobby.plaza-on .me-stats span.guest { font-size: 12.5px; padding: 4px 8px; white-space: normal; }
 .lobby.plaza-on .lb-missions { background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; border-radius: 0; padding: 2px 0 0; margin-top: 4px; border-top: 1px solid rgba(255,255,255,.12); }
 .lobby.plaza-on .lb-missions.folded { padding-bottom: 0; }
 .lobby.plaza-on .lm-title { font-size: 14px; }

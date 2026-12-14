@@ -280,7 +280,7 @@ export function buildPierArea(anim = null) {
     for (const z of [BF_BOAT.z - 2, BF_BOAT.z + 2, BF_BOAT.z + 5.5, BF_BOAT.z - 5.5]) {
       const t = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.13, 6, 10), tireMat); t.position.set(BD.x0 - 0.1, top - 0.55, z); t.rotation.y = Math.PI / 2; g.add(t);
     }
-    // ⚓ 항구 표지판 2개 (coast-polish.md 2단계, 사용자 확정: 따뜻한 나무 틀 + 네이비 바탕 + 오른쪽 위 작은 노란 BETA 꼬리표)
+    // ⚓ 항구 표지판 2개 (coast-polish.md 2단계, 사용자 확정: 따뜻한 나무 틀 + 네이비 바탕 — BETA 꼬리표는 12/13 사용자 요청으로 뗌)
     const wallTop = top + 0.78;
     const harborBoard = (tex, w, h, x, z, ry, postH) => {
       const sg = new THREE.Group(); sg.position.set(x, wallTop, z); sg.rotation.y = ry;
@@ -293,18 +293,6 @@ export function buildPierArea(anim = null) {
       const back = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); back.position.set(0, cy, -0.066); back.rotation.y = Math.PI; sg.add(back);
       const px = w * 0.36;
       for (const s of [-1, 1]) addBox(sg, 0.11, postH + 0.24, 0.11, woodDark, s * px, (postH + 0.2) / 2 - 0.06, 0).castShadow = true;
-      // 오른쪽 위 모서리에 살짝 기울여 붙인 작은 노란 BETA 꼬리표
-      const tagTex = canvasTex(160, 64, (c) => {
-        c.fillStyle = '#ffd84a'; c.beginPath(); c.roundRect(4, 4, 152, 56, 12); c.fill();
-        c.strokeStyle = '#7a4f12'; c.lineWidth = 4; c.stroke();
-        c.fillStyle = '#1d2b44'; c.font = FONT(36); c.textAlign = 'center'; c.textBaseline = 'middle';
-        c.fillText('BETA', 80, 34);
-      });
-      const tagM = new THREE.MeshStandardMaterial({ map: tagTex, emissiveMap: tagTex, emissive: 0xffffff, emissiveIntensity: 0.1, roughness: 0.7, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-      tagM.userData.glow = [0.1, 0.55];
-      const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.23), tagM);
-      tag.position.set(w / 2 - 0.12, cy + h / 2 + 0.03, 0.125); tag.rotation.z = -0.18;
-      sg.add(tag);
       g.add(sg);
     };
     const entTex = canvasTex(512, 240, (c) => {

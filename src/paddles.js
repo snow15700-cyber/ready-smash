@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { rng, canvasTex } from './util.js';
-import { fxTex } from './fx.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { fxTex, xmasHit } from './fx.js';
+import { lite } from './plazaLook.js';
 
 /* ───────────── 탁구채 모양 ─────────────
    좌표: 기본 탁구채 판 가운데 = (0,0,0). 판의 면은 ±z (+z = 내 쪽, 카메라가 보는 면), 손잡이는 아래(-y).
@@ -101,6 +103,33 @@ function legendAura(g, { color, y = 0, r = 0.1, n = 4, glow = 0.3 }) {
     }
   };
 }
+
+// 같은 재질 조각을 하나로 합쳐 한 번에 그리기(그리기 1번). build(tmp)에서 tmp 그룹에 조각을 놓으면 그 모양 그대로 합친다
+function merged(m, build, parent) {
+  const tmp = new THREE.Group();
+  build(tmp);
+  tmp.updateMatrixWorld(true);
+  const geos = [];
+  tmp.traverse((o) => { if (o.isMesh) { geos.push(o.geometry.clone().applyMatrix4(o.matrixWorld)); o.geometry.dispose(); } });
+  const out = new THREE.Mesh(mergeGeometries(geos, false), m);
+  if (parent) parent.add(out);
+  return out;
+}
+// 💥 스매시인지 알아채기: 스매시 멈춤 동안은 느려지는 시계(tick의 dt)가 실제 시간보다 훨씬 느리게 간다 (scene.js slowClock).
+// 그 직후(0.5초 안)에 맞으면 스매시. 보기만 다름 — 판정과 상관없음
+function smashSense() {
+  let last = 0, slowAt = -9;
+  return {
+    tick(dt) {
+      const now = performance.now() / 1000, real = last ? now - last : 0;
+      last = now;
+      if (real > 0.004 && real < 0.2 && dt < real * 0.6) slowAt = now;
+    },
+    recent: () => performance.now() / 1000 - slowAt < 0.5,
+  };
+}
+// 늘 움직이는 장식은 느린 PC(?lite=1·자동 경량화)에서 멈춤
+const calm = () => lite.step >= 1;
 
 export const PADDLE_MODELS = {
   // ── 무늬 ──
@@ -1114,14 +1143,21 @@ export const PADDLE_MODELS = {
     return g;
   },
 
-  // 04-03 지팡이 사탕 (전설): 빨강·흰 줄무늬 캔디케인 + 초록 리본 + 흔들리는 황금 징글벨
+  // 04-03 지팡이 사탕 (전설): 줄무늬가 이발소 기둥처럼 흐르는 말랑 사탕 + 초록 리본 + 금·은 방울 2개(칠 때 서로 부딪혀 딸랑)
+  // 퍼펙트 때 별가루가 휘익 솟고, 스매시 때 ♪ 음표 (fx.js xmas_cane) — 12/14 B안 사용자 확정
   xmas_cane() {
     const g = new THREE.Group();
     const stripe = canvasTex(128, 128, (c, w) => {
-      c.fillStyle = '#f8f8f5'; c.fillRect(0, 0, w, w);
+      c.fillStyle = '#fbfaf6'; c.fillRect(0, 0, w, w);
       c.fillStyle = '#d92626';
       for (let i = -w; i < w * 2; i += 32) {
         c.beginPath(); c.moveTo(i, 0); c.lineTo(i + 15, 0); c.lineTo(i + w + 15, w); c.lineTo(i + w, w); c.fill();
+      }
+      // 사탕 광택: 둘레 앞·뒤 두 군데에 하얀 줄 (무늬가 흘러도 광택은 제자리)
+      for (const y0 of [0.25, 0.75]) {
+        const gr = c.createLinearGradient(0, (y0 - 0.08) * w, 0, (y0 + 0.08) * w);
+        gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+        c.fillStyle = gr; c.fillRect(0, (y0 - 0.08) * w, w, 0.16 * w);
       }
     });
     stripe.wrapS = stripe.wrapT = THREE.RepeatWrapping;
@@ -1135,94 +1171,190 @@ export const PADDLE_MODELS = {
       new THREE.Vector3(-0.062, 0.112, 0),
       new THREE.Vector3(-0.078, 0.072, 0),
     ]);
-    const caneMat = phong('#ffffff', 80, '#ffffff', { map: stripe });
-    mesh(new THREE.TubeGeometry(curve, 28, 0.021, 10, false), caneMat, 0, 0, 0, g);
-    mesh(new THREE.SphereGeometry(0.021, 10, 8), caneMat, 0, -0.15, 0, g);
-    mesh(new THREE.SphereGeometry(0.021, 10, 8), caneMat, -0.078, 0.072, 0, g);
+    const caneMat = phong('#ffffff', 110, '#ffffff', { map: stripe, emissive: '#2a0d0d', emissiveIntensity: 0.35 });
+    merged(caneMat, (t) => {
+      mesh(new THREE.TubeGeometry(curve, 28, 0.021, 10, false), null, 0, 0, 0, t);
+      mesh(new THREE.SphereGeometry(0.021, 10, 8), null, 0, -0.15, 0, t);
+      mesh(new THREE.SphereGeometry(0.021, 10, 8), null, -0.078, 0.072, 0, t);
+    }, g);
 
-    // 초록 리본 + 황금 징글벨 (칠 때 딸랑 흔들림)
-    const green = lam('#2d8242', { flatShading: true });
-    const bow = new THREE.Group();
-    bow.position.set(0, -0.015, 0);
-    g.add(bow);
-    bothSides((s) => {
-      const z = s * 0.022;
-      for (const dx of [-1, 1]) {
-        const lp = mesh(new THREE.ConeGeometry(0.018, 0.044, 5), green, dx * 0.024, 0.008, z, bow);
-        lp.rotation.z = dx * 1.35; lp.scale.set(1, 1, 0.45);
-        const tl = mesh(new THREE.BoxGeometry(0.014, 0.036, 0.004), green, dx * 0.014, -0.024, z, bow);
-        tl.rotation.z = dx * 0.38;
+    // 초록 리본 (조각 10개를 한 번에)
+    merged(lam('#2d8242', { flatShading: true }), (t) => {
+      bothSides((s) => {
+        const z = s * 0.022;
+        for (const dx of [-1, 1]) {
+          const lp = mesh(new THREE.ConeGeometry(0.018, 0.044, 5), null, dx * 0.024, -0.007, z, t);
+          lp.rotation.z = dx * 1.35; lp.scale.set(1, 1, 0.45);
+          const tl = mesh(new THREE.BoxGeometry(0.014, 0.036, 0.004), null, dx * 0.014, -0.039, z, t);
+          tl.rotation.z = dx * 0.38;
+        }
+        mesh(new THREE.SphereGeometry(0.01, 8, 6), null, 0, -0.011, z + s * 0.003, t);
+      });
+    }, g);
+
+    // 금·은 방울 2개 (방울 구멍은 그림으로 → 방울 하나 = 그리기 1번)
+    const bellTex = (base, dark) => canvasTex(64, 64, (c, w) => {
+      c.fillStyle = base; c.fillRect(0, 0, w, w);
+      c.fillStyle = dark;
+      for (const u of [0.25, 0.75]) { // 앞(+z)·뒤
+        c.fillRect((u - 0.12) * w, 0.6 * w, 0.24 * w, 0.06 * w);
+        c.beginPath(); c.arc(u * w, 0.66 * w, 0.045 * w, 0, Math.PI * 2); c.fill();
       }
-      mesh(new THREE.SphereGeometry(0.01, 8, 6), green, 0, 0.004, z + s * 0.003, bow);
+      c.fillStyle = 'rgba(255,255,255,0.55)'; c.fillRect(0, 0.36 * w, w, 0.03 * w); // 가는 띠
+    });
+    const bells = [
+      { x: -0.021, m: phong('#ffffff', 120, '#fff5c0', { map: bellTex('#f2c037', '#5c3d00'), emissive: '#5a3e00', emissiveIntensity: 0.3 }) },
+      { x: 0.021, m: phong('#ffffff', 140, '#ffffff', { map: bellTex('#dfe6ee', '#3a4048'), emissive: '#2a3038', emissiveIntensity: 0.25 }) },
+    ].map(({ x, m }) => {
+      const p = new THREE.Group();
+      p.position.set(x, -0.026, 0.03);
+      g.add(p);
+      mesh(new THREE.SphereGeometry(0.0185, 12, 10), m, 0, -0.021, 0, p);
+      return p;
     });
 
-    const bellG = new THREE.Group();
-    bellG.position.set(0, -0.022, 0.028);
-    g.add(bellG);
-    const gold = phong('#f2c037', 120, '#fff5c0', { emissive: '#5a3e00', emissiveIntensity: 0.25 });
-    mesh(new THREE.SphereGeometry(0.021, 12, 10), gold, 0, -0.022, 0, bellG);
-    mesh(new THREE.BoxGeometry(0.036, 0.004, 0.008), lam('#5c3d00'), 0, -0.024, 0.016, bellG);
-
     const aura = legendAura(g, { color: '#ffd86b', y: 0.02, r: 0.11, n: 5 });
-    let hitT = -9, hitNow = false;
-    g.userData.hit = () => { hitNow = true; };
-    g.userData.tick = (t) => {
+    const sense = smashSense();
+    let hitT = -9, hitNow = false, big = 0.5;
+    g.userData.hit = (grade) => {
+      hitNow = true;
+      const sm = sense.recent();
+      xmasHit.smash = sm;
+      big = sm ? 0.75 : grade === 'perfect' ? 0.6 : grade === 'good' ? 0.45 : 0.3;
+    };
+    g.userData.tick = (t, dt = 0.016) => {
+      sense.tick(dt);
       if (hitNow) { hitNow = false; hitT = t; }
       const tau = t - hitT;
       aura(t);
-      const ring = tau < 0.9 ? Math.exp(-tau * 5) * Math.sin(tau * 34) * 0.55 : Math.sin(t * 2.5) * 0.08;
-      bellG.rotation.z = ring;
+      if (!calm()) stripe.offset.x = -t * 0.18; // 줄무늬가 천천히 흘러감
+      // 칠 때: 두 방울이 서로 쪽으로 휙 → 딸랑 부딪힘 → 흔들리며 돌아옴. 평소엔 살랑
+      const idle = calm() ? 0 : Math.sin(t * 2.5) * 0.07;
+      const ring = tau < 1.1 ? Math.exp(-tau * 4.5) * Math.sin(tau * 30) * big : 0;
+      bells[0].rotation.z = idle + Math.max(-0.3, ring);
+      bells[1].rotation.z = idle - Math.max(-0.3, ring);
     };
     return g;
   },
 
-  // 04-05 선물 상자 (전설): 빨간 상자 + 초록 십자 리본·큰 매듭 + 모서리 눈 + 금색 태그
+  // 04-05 선물 상자 (전설): 빨간 상자 + 초록 리본. 퍼펙트·스매시 때 뚜껑이 퐁! 열리며 금빛이 새어 나옴, 리본 꼬리 살랑
+  // 가만히 있으면 가끔 덜컥 들썩(안에 뭔가 있는 듯) + 옆면 금박 눈꽃 + 스매시 때 작은 선물·별이 튀어나옴 (fx.js xmas_gift) — 12/14 B안 사용자 확정
   xmas_gift() {
     const g = new THREE.Group();
     const boxG = new THREE.Group();
     g.add(boxG);
 
-    const red = lam('#d62828', { flatShading: true });
+    const side = canvasTex(128, 128, (c, w) => { // 금박 눈꽃 무늬
+      c.fillStyle = '#d62828'; c.fillRect(0, 0, w, w);
+      c.strokeStyle = '#f5cf5a'; c.lineCap = 'round';
+      for (const [x, y, r] of [[0.22, 0.26, 0.11], [0.76, 0.3, 0.08], [0.3, 0.76, 0.08], [0.78, 0.78, 0.11]]) {
+        c.lineWidth = w * 0.018;
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2, ex = Math.cos(a), ey = Math.sin(a);
+          c.beginPath(); c.moveTo(x * w, y * w); c.lineTo((x + ex * r) * w, (y + ey * r) * w); c.stroke();
+          const bx = x + ex * r * 0.55, by = y + ey * r * 0.55;
+          for (const s of [-1, 1]) {
+            const a2 = a + s * 0.8;
+            c.beginPath(); c.moveTo(bx * w, by * w); c.lineTo((bx + Math.cos(a2) * r * 0.35) * w, (by + Math.sin(a2) * r * 0.35) * w); c.stroke();
+          }
+        }
+      }
+    });
+    const red = lam('#ffffff', { flatShading: true, map: side });
     const redTop = lam('#e03434', { flatShading: true });
     const green = lam('#2d8242', { flatShading: true });
     const snow = lam('#f2f6fa', { flatShading: true });
     const gold = phong('#f2c037', 100, '#fff5c0');
 
-    // 상자 본체 + 살짝 넓은 뚜껑
+    // 상자 몸통 + 몸통 리본 (리본 두 줄을 한 번에)
     mesh(new THREE.BoxGeometry(0.128, 0.112, 0.082), red, 0, -0.006, 0, boxG);
-    mesh(new THREE.BoxGeometry(0.138, 0.032, 0.09), redTop, 0, 0.044, 0, boxG);
+    merged(green, (t) => {
+      mesh(new THREE.BoxGeometry(0.026, 0.114, 0.086), null, 0, -0.007, 0, t);
+      mesh(new THREE.BoxGeometry(0.132, 0.114, 0.026), null, 0, -0.007, 0, t);
+    }, boxG);
+    // 상자 안 금빛 (뚜껑이 열릴 때만)
+    const shine = keep(spr('glow', '#ffd24a', 0.2, true, boxG));
+    shine.position.set(0, 0.058, 0.01);
+    const shine2 = keep(spr('star4', '#fff3c0', 0.12, true, boxG));
+    shine2.position.set(0, 0.07, 0.02);
 
-    // 초록 십자 리본
-    mesh(new THREE.BoxGeometry(0.026, 0.128, 0.094), green, 0, -0.002, 0, boxG);
-    mesh(new THREE.BoxGeometry(0.142, 0.128, 0.026), green, 0, -0.002, 0, boxG);
-
-    // 위쪽 큰 초록 리본 매듭
-    for (const s of [-1, 1]) {
-      const lp = mesh(new THREE.TorusGeometry(0.024, 0.0085, 6, 12), green, s * 0.026, 0.078, 0, boxG);
-      lp.rotation.set(0.25, 0, -s * 0.35);
-      lp.scale.set(1.15, 0.85, 0.8);
-    }
-    mesh(new THREE.BoxGeometry(0.02, 0.02, 0.024), green, 0, 0.068, 0, boxG);
-
-    // 모서리 눈 + 금색 태그
-    for (const sx of [-1, 1]) {
-      mesh(new THREE.IcosahedronGeometry(0.018, 1), snow, sx * 0.056, 0.062, 0.028, boxG).scale.set(1.3, 0.55, 1.1);
-    }
-    const tag = mesh(new THREE.BoxGeometry(0.024, 0.032, 0.004), gold, 0.028, 0.048, 0.048, boxG);
+    // 뚜껑: 뒤쪽 모서리를 축으로 열림 (+z = 내 쪽 → 앞이 들림)
+    const lidG = new THREE.Group();
+    lidG.position.set(0, 0.028, -0.045);
+    boxG.add(lidG);
+    const L = (x, y, z) => [x, y - 0.028, z + 0.045]; // 상자 좌표 → 뚜껑 좌표
+    mesh(new THREE.BoxGeometry(0.138, 0.032, 0.09), redTop, ...L(0, 0.044, 0), lidG);
+    merged(green, (t) => {
+      mesh(new THREE.BoxGeometry(0.028, 0.034, 0.094), null, ...L(0, 0.044, 0), t);
+      mesh(new THREE.BoxGeometry(0.142, 0.034, 0.028), null, ...L(0, 0.044, 0), t);
+      for (const s of [-1, 1]) {
+        const lp = mesh(new THREE.TorusGeometry(0.024, 0.0085, 6, 12), null, ...L(s * 0.026, 0.078, 0), t);
+        lp.rotation.set(0.25, 0, -s * 0.35);
+        lp.scale.set(1.15, 0.85, 0.8);
+      }
+      mesh(new THREE.BoxGeometry(0.02, 0.02, 0.024), null, ...L(0, 0.068, 0), t);
+    }, lidG);
+    // 리본 꼬리 2개 (살랑, 한 번에)
+    const tails = new THREE.Group();
+    tails.position.set(...L(0, 0.064, 0.05)); // 매듭 아래, 뚜껑 앞면에 늘어짐
+    lidG.add(tails);
+    merged(green, (t) => {
+      for (const s of [-1, 1]) {
+        const tl = mesh(new THREE.BoxGeometry(0.014, 0.05, 0.004), null, s * 0.013, -0.022, 0, t);
+        tl.rotation.z = s * 0.4;
+      }
+    }, tails);
+    merged(snow, (t) => {
+      for (const sx of [-1, 1]) mesh(new THREE.IcosahedronGeometry(0.018, 1), null, ...L(sx * 0.056, 0.062, 0.028), t).scale.set(1.3, 0.55, 1.1);
+    }, lidG);
+    const tag = mesh(new THREE.BoxGeometry(0.024, 0.032, 0.004), gold, ...L(0.028, 0.048, 0.048), lidG);
     tag.rotation.z = -0.35;
 
     // 짧은 나무 손잡이
     mesh(new THREE.BoxGeometry(0.024, 0.082, 0.02), lam('#c99560'), 0, -0.102, 0, g);
 
     const aura = legendAura(g, { color: '#ff7070', y: 0.01, r: 0.11, n: 5 });
-    let hitT = -9, hitNow = false;
-    g.userData.hit = () => { hitNow = true; };
-    g.userData.tick = (t) => {
+    const sense = smashSense();
+    let hitT = -9, hitNow = false, open = 0, nextJolt = 3;
+    g.userData.hit = (grade) => {
+      hitNow = true;
+      const sm = sense.recent();
+      xmasHit.smash = sm;
+      open = sm ? 1.25 : grade === 'perfect' ? 1 : 0;
+    };
+    g.userData.tick = (t, dt = 0.016) => {
+      sense.tick(dt);
       if (hitNow) { hitNow = false; hitT = t; }
       const tau = t - hitT;
       aura(t);
-      const pop = tau < 0.6 ? Math.exp(-tau * 7) * Math.sin(tau * 22) * 0.18 : Math.sin(t * 2.4) * 0.015;
+      // 통 튀기 (모든 타격)
+      let pop = tau < 0.6 ? Math.exp(-tau * 7) * Math.sin(tau * 22) * 0.18 : calm() ? 0 : Math.sin(t * 2.4) * 0.015;
+      // 뚜껑: 준비(살짝 눌림) → 퐁! 열림 → 잠깐 멈춤 → 통통 닫힘
+      let lid = 0;
+      if (open && tau < 1) {
+        if (tau < 0.05) lid = 0.06 * (tau / 0.05);
+        else if (tau < 0.13) lid = -1.05 * open * ((tau - 0.05) / 0.08);
+        else if (tau < 0.38) lid = -1.05 * open;
+        else { const u = tau - 0.38; lid = -1.05 * open * Math.max(0, Math.exp(-u * 9) * Math.cos(u * 14)); }
+      }
+      // 가끔 덜컥 (안에 뭔가 있는 듯)
+      let hop = 0;
+      if (!calm() && tau > 1.2) {
+        if (t > nextJolt + 0.5) nextJolt = t + 2.5 + Math.random() * 2.5;
+        const u = t - nextJolt;
+        if (u > 0 && u < 0.45) { const e = Math.sin(Math.PI * Math.min(1, u / 0.12)) * Math.exp(-u * 6); lid = Math.min(lid, -0.35 * Math.abs(Math.sin(u * 30)) * Math.exp(-u * 6)); hop = e * 0.006; boxG.rotation.z = Math.sin(u * 40) * 0.05 * Math.exp(-u * 8); }
+        else boxG.rotation.z = 0;
+      }
+      lidG.rotation.x = lid;
+      boxG.position.y = hop;
       boxG.scale.set(1 + pop, 1 - pop * 0.8, 1 + pop);
+      const k = Math.max(0, Math.min(1, -lid / 0.8));
+      shine.visible = shine2.visible = k > 0.02;
+      shine.material.opacity = k * 0.95;
+      shine2.material.opacity = k * 0.9;
+      shine2.material.rotation = t * 1.5;
+      shine.scale.setScalar(0.2 * (0.8 + 0.3 * k));
+      tails.rotation.z = calm() ? 0 : Math.sin(t * 2.3) * 0.12 + Math.sin(t * 3.7) * 0.05;
     };
     return g;
   },
