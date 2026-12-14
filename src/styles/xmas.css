@@ -476,6 +476,11 @@ html.xmas-theme #cat-pop button {
 }
 html.xmas-theme #cat-pop .pet {
   background: linear-gradient(180deg, var(--x-green), var(--x-deep));
+  color: var(--x-cream); /* 12/14: 남색 바탕에 남색 글씨라 안 보이던 것 — 밝은 크림 글씨 */
+}
+html.xmas-theme #cat-pop button:disabled { /* 못 누를 때(배불러요·쓰다듬는 중)는 흐리게 — 테마 색이 기본 회색을 덮던 것 */
+  background: rgba(33, 52, 72, .16);
+  color: rgba(33, 52, 72, .55);
 }
 html.xmas-theme #cat-pop .my {
   background: rgba(33, 52, 72, .14);
