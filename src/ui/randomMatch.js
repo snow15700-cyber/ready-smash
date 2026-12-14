@@ -429,6 +429,7 @@ registerAddon({
   boatRsv: (p) => (p ? (p.rq?.r?.b ? p.rq.r : null) : (rm.st === 'hit' || rm.st === 'go') && rm.rsv?.b ? rm.rsv : null),
   beforeBoard: () => (rm.st === 'hit' || rm.st === 'go' ? { no: rm.rsv?.b ? '⚡ 곧 매칭된 배로 이동해요' : '⚡ 곧 매칭된 탁구대로 이동해요' } : null), // 매칭 성공 뒤엔 배에 직접 못 탐
   beforeSit: () => (rm.st === 'hit' || rm.st === 'go' ? '⚡ 곧 매칭된 탁구대로 이동해요' : ''),
+  noWalk: () => rm.st === 'hit' || rm.st === 'go' || !!blockAt, // ⌨️ 매칭 성공 ~ 클릭 막기(#rm-block)가 풀릴 때까지 WASD도 막음
   // 빠른 매치로 온 판이 '상대와 연결하지 못했어요'(ui/room.js timeout)로 끝나면 내려옴
   roomEnd: (r, why) => {
     const pl = rm.placed;

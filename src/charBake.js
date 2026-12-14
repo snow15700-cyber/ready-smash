@@ -21,15 +21,16 @@ export function matKey(m) {
   return k.join(',');
 }
 // 같은 모습으로 그려지는 재질끼리 하나로 (처음부터 따로 만든 같은 색 재질 등)
-export function sameLookKey(m) {
+// noColor: 색만 다른 재질도 같은 열쇠로 (색은 조각마다 '꼭짓점 색'으로 옮겨 한 번에 그림)
+export function sameLookKey(m, noColor = false) {
   if (!PLAIN.has(m.type) || m.onBeforeCompile !== BASE_BC || m.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey) return null;
   const tex = (t) => (t ? t.uuid : '');
-  return [m.type, m.color?.getHex(), m.emissive?.getHex(), m.emissiveIntensity, m.specular?.getHex(), m.shininess, m.roughness, m.metalness, m.reflectivity, m.combine,
+  return [m.type, noColor ? '*' : m.color?.getHex(), m.emissive?.getHex(), m.emissiveIntensity, m.specular?.getHex(), m.shininess, m.roughness, m.metalness, m.reflectivity, m.combine,
     m.opacity, m.transparent, m.side, m.flatShading, m.vertexColors, m.depthWrite, m.depthTest, m.blending, m.alphaTest, m.fog, m.toneMapped, m.wireframe, m.visible,
     m.polygonOffset, m.colorWrite, tex(m.map), tex(m.emissiveMap), tex(m.alphaMap), tex(m.normalMap), tex(m.bumpMap), m.bumpScale, tex(m.envMap), tex(m.gradientMap), tex(m.matcap),
     tex(m.specularMap), tex(m.lightMap), tex(m.aoMap), JSON.stringify(m.userData)].join('|');
 }
-export const attrSig = (g) => Object.keys(g.attributes).sort().map((n) => { const a = g.attributes[n]; return `${n}:${a.itemSize}:${a.normalized}:${a.array.constructor.name}`; }).join(',') + (g.index ? '|i' : '|n');
+export const attrSig = (g, skip = null) => Object.keys(g.attributes).filter((n) => n !== skip).sort().map((n) => { const a = g.attributes[n]; return `${n}:${a.itemSize}:${a.normalized}:${a.array.constructor.name}`; }).join(',') + (g.index ? '|i' : '|n');
 
 // root 아래에서 효과 함수(tick)가 움직이는 물건·재질 찾기. sim(i): 시험 i번째 단계에서 캐릭터 상태 바꾸기(휘두르기·걷기 흉내)
 function probe(root, tick, sim) {
@@ -74,33 +75,61 @@ export function bakePart(root, { tick = null, sim = null, keep = [], dry = false
   const keepSet = new Set();
   for (const k of keep) k?.traverse((o) => keepSet.add(o));
   root.updateMatrixWorld(true);
-  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
-  // 움직이지 않고, 조상(root까지)도 안 움직이고, 보이는 조각만
-  const still = (o) => { for (let p = o; p && p !== root; p = p.parent) if (moved.has(p) || keepSet.has(p) || !p.visible) return false; return true; };
+  // 붙일 곳(anchor): 조각에서 위로 올라가다 처음 만나는 '움직이는 그룹'(없으면 root).
+  // 통째로 흔들리는 쿠키처럼 그룹이 움직여도 그 안의 조각끼리는 자리가 그대로 → 그 그룹 안에서 합치면 같이 움직인다
+  // 조각 자신이 움직이거나, 위쪽(root까지)에 숨김·keep이 있으면 null
+  const anchorOf = (o) => {
+    if (moved.has(o)) return null;
+    let a = null;
+    for (let p = o; p && p !== root; p = p.parent) {
+      if (keepSet.has(p) || !p.visible) return null;
+      if (!a && p !== o && moved.has(p)) a = p;
+    }
+    return a || root;
+  };
+  const invOf = new Map();
   const groups = new Map(), lookOf = new Map();
   root.traverse((o) => {
-    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || !o.geometry || !still(o)) return;
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || !o.geometry) return;
+    const anchor = anchorOf(o);
+    if (!anchor) return;
     const m = o.material, g = o.geometry;
     if (o.userData.fx || o.userData.fxKeep || o.userData.keepOp || o.onBeforeRender !== BASE_BR || o.onAfterRender !== BASE_AR) return;
     if (m.transparent || m.opacity < 1 || m.isShaderMaterial || geoMoved.has(g) || Object.keys(g.morphAttributes).length || !g.attributes.position) return;
     // 같은 모습 재질은 하나로 (효과가 바꾸는 재질은 그 재질 그대로)
-    let mat = m;
+    // 색만 다른 재질(초록 잎 5단·알록달록 방울 등)도 한 묶음 → 합칠 때 색을 꼭짓점 색으로 (diffuse = 재질 색 × 꼭짓점 색이라 같은 모습)
+    let mat = m, tint = false;
     if (!matMoved.has(m)) {
+      const ck = !m.vertexColors && m.color ? sameLookKey(m, true) : null;
       const lk = sameLookKey(m);
-      if (lk) { if (!lookOf.has(lk)) lookOf.set(lk, m); mat = lookOf.get(lk); }
+      if (ck) { if (!lookOf.has('c:' + ck)) lookOf.set('c:' + ck, m); mat = lookOf.get('c:' + ck); tint = true; }
+      else if (lk) { if (!lookOf.has(lk)) lookOf.set(lk, m); mat = lookOf.get(lk); }
     }
-    const key = [mat.uuid, attrSig(g), o.renderOrder, o.castShadow, o.receiveShadow, o.frustumCulled, o.layers.mask].join('#');
-    if (!groups.has(key)) groups.set(key, { mat, list: [] });
+    const key = [anchor.uuid, mat.uuid, attrSig(g, tint ? 'color' : null), o.renderOrder, o.castShadow, o.receiveShadow, o.frustumCulled, o.layers.mask].join('#');
+    if (!groups.has(key)) groups.set(key, { mat, anchor, tint, list: [] });
     groups.get(key).list.push(o);
   });
   let saved = 0;
   const gone = [];
-  for (const { mat, list } of groups.values()) {
+  for (const grp of groups.values()) {
+    const { anchor, tint, list } = grp;
+    let { mat } = grp;
     if (list.length < 2) continue;
+    // 색이 여럿이면: 흰 재질 + 꼭짓점 색 (하나뿐이면 그 재질 그대로)
+    const multi = tint && new Set(list.map((o) => o.material.color.getHex())).size > 1;
+    if (multi) { mat = mat.clone(); mat.color.set(0xffffff); mat.vertexColors = true; }
+    else if (tint) mat = list[0].material; // 색이 하나뿐: 그 색 재질 그대로 (묶음 대표 재질은 다른 색일 수 있음)
+    if (!invOf.has(anchor)) invOf.set(anchor, new THREE.Matrix4().copy(anchor.matrixWorld).invert());
+    const inv = invOf.get(anchor);
     const geos = list.map((o) => {
       const g = o.geometry.clone();
       g.morphAttributes = {};
-      for (const n of Object.keys(g.attributes)) if (!/^(position|normal|uv\d*|color|tangent)$/.test(n)) g.deleteAttribute(n);
+      for (const n of Object.keys(g.attributes)) if (!/^(position|normal|uv\d*|color|tangent)$/.test(n) || (tint && n === 'color')) g.deleteAttribute(n);
+      if (multi) {
+        const c = o.material.color, a = new Float32Array(g.attributes.position.count * 3);
+        for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; }
+        g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+      }
       const mw = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
       g.applyMatrix4(mw);
       if (mw.determinant() < 0) flipWinding(g);
@@ -114,7 +143,7 @@ export function bakePart(root, { tick = null, sim = null, keep = [], dry = false
     const o0 = list[0];
     mesh.renderOrder = o0.renderOrder; mesh.castShadow = o0.castShadow; mesh.receiveShadow = o0.receiveShadow; mesh.frustumCulled = o0.frustumCulled; mesh.layers.mask = o0.layers.mask;
     mesh.userData.bakedFrom = list.length;
-    root.add(mesh);
+    anchor.add(mesh);
     for (const o of list) { o.parent.remove(o); gone.push(o); }
     saved += list.length - 1;
   }

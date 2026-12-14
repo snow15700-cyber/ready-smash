@@ -218,6 +218,7 @@ export function photoAfterRender() {
   resultEl.classList.remove('hidden');
   el.classList.add('res');
   addShot(c); // 📁 앨범에 자동 보관 (최근 30장)
+  import('./missions.js').then((m) => m.reportMissionEvent('xm_photo')).catch(() => {});
 }
 
 const outBlob = () => new Promise((res) => outEl.toBlob(res, 'image/png'));

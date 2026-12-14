@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import { HAND_R } from './hands.js';
 import { EMOTE_LIST } from './items.js';
 import { createFx, fxTex } from './fx.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { shared, isShared } from './util.js';
 import { makeRod } from './games/fishing/world.js'; // 23 강태공: 낚시 게임의 낚싯대
 import { makeModel } from './games/fishing/models.js'; // 23 강태공: 낚시 게임의 물고기 (🏓 황금 탁구공 물고기, 사용자 12/3)
 import t1LogoUrl from './emotes/t1-logo.webp?url'; // 25 티~원 깃발 (사용자가 준 그림, 12/3)
@@ -26,7 +28,7 @@ const cap = (len) => { const k = len.toFixed(4); if (!capGeo.has(k)) capGeo.set(
 const palmGeo = new THREE.SphereGeometry(1, 20, 14);
 const rollGeo = new THREE.CapsuleGeometry(R * 0.2, R * 0.75, 4, 8); // 주먹의 접은 손가락 한 줄
 const thumbGeo = new THREE.CapsuleGeometry(R * 0.42, R * 0.95, 4, 10); // 굵은 엄지
-export function makeHand(kind, side = 1, color = '#f6f5f1') {
+export function makeHand(kind, side = 1, color = '#f6f5f1', merge = false) { // merge = 손가락을 한 모양으로 합침(그리기 2번: 손바닥 + 손가락, 모습 같음)
   const g = new THREE.Group(), m = new THREE.MeshLambertMaterial({ color });
   const palm = new THREE.Mesh(palmGeo, m); palm.scale.setScalar(R); g.add(palm);
   const fingers = new THREE.Group(); g.add(fingers); // 감정표현이 시작되면 쑥 돋아남 (scale 0 → 1)
@@ -60,6 +62,14 @@ export function makeHand(kind, side = 1, color = '#f6f5f1') {
     // 손 = 하트 바깥 옆. 하트 가운데는 손에서 안쪽(-x)으로 8.5cm
     tube([P(0, 0), P(0.004, 0.045), P(-0.025, 0.08), P(-0.06, 0.078), P(-0.082, 0.045)], R * 0.38);
     tube([P(-0.004, -0.02), P(-0.04, -0.05), P(-0.082, -0.075)], R * 0.32);
+  }
+  if (merge && fingers.children.length > 1) {
+    fingers.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(fingers.matrixWorld).invert(), parts = [];
+    fingers.traverse((o) => { if (o.isMesh) { const q = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); for (const n of Object.keys(q.attributes)) if (n !== 'position' && n !== 'normal') q.deleteAttribute(n); parts.push(q.index ? q.toNonIndexed() : q); } });
+    fingers.clear();
+    const one = new THREE.Mesh(mergeGeometries(parts, false), m); one.userData.ownGeo = true; fingers.add(one);
+    parts.forEach((q) => q.dispose());
   }
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   g.userData = { kind, fingers, palm, mat: m };
@@ -99,17 +109,22 @@ function makeStickArm(parent, color) {
 // ── 전설 소품 (1-3단계). 모두 char.group에 붙음(몸이 돌거나 기울어도 그대로) — 끝나면 clear()가 치움
 const GOLD = ['#ffd34d', '#fff2b0', '#ffb31f'], RAINBOW = ['#ff6b81', '#ffa94d', '#ffd43b', '#69db7c', '#4dabf7', '#b197fc', '#f783ac'];
 // 금빛 글자 (항상 우리 쪽을 봄). 돌려줌 Sprite (가로 w m)
-function goldText(text, w = 1.6) {
-  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256;
-  const g = cv.getContext('2d');
+// 금빛 글자 그리기 (가로 1024 · 세로 256 칸, cy = 칸 가운데 높이)
+function drawGold(g, text, cy = 128) {
   let px = 190; g.font = `bold ${px}px Jua, sans-serif`;
   const tw = g.measureText(text).width; if (tw > 940) { px = Math.floor(px * 940 / tw); g.font = `bold ${px}px Jua, sans-serif`; }
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-  const gr = g.createLinearGradient(0, 128 - px / 2, 0, 128 + px / 2);
+  g.save(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  const gr = g.createLinearGradient(0, cy - px / 2, 0, cy + px / 2);
   gr.addColorStop(0, '#fffbe0'); gr.addColorStop(0.45, '#ffd23a'); gr.addColorStop(1, '#e07b00');
   g.shadowColor = 'rgba(255,200,60,0.9)'; g.shadowBlur = 30;
-  g.lineWidth = 22; g.strokeStyle = '#6b3a00'; g.strokeText(text, 512, 134);
-  g.shadowBlur = 0; g.fillStyle = gr; g.fillText(text, 512, 134);
+  g.lineWidth = 22; g.strokeStyle = '#6b3a00'; g.strokeText(text, 512, cy + 6);
+  g.shadowBlur = 0; g.fillStyle = gr; g.fillText(text, 512, cy + 6);
+  g.restore();
+}
+// 금빛 글자 (항상 우리 쪽을 봄). 돌려줌 Sprite (가로 w m)
+function goldText(text, w = 1.6) {
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256;
+  drawGold(cv.getContext('2d'), text);
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
   s.scale.set(w, w / 4, 1); s.renderOrder = 7; s.userData.ownTex = tex;
@@ -714,72 +729,223 @@ export const EMOTES = {
       c.look(0, 0, (-0.22 * roll + 0.15 * show) * k);
     } },
 
-  // 28 산타 선물 뿌리기 (전설): 빨간 선물 보따리에서 알록달록 선물 6개가 사방으로 팡팡 + MERRY X-MAS!
-  xmas_santa: { len: 3.2, hands: ['open', 'open'], sfx: [[0.2, 'fanfare'], [0.7, 'launch'], [1.1, 'firework'], [1.6, 'firework']],
-    build: (c) => {
-      const sack = c.add(new THREE.Group());
-      sack.position.set(-0.46, 0.34, 0.1);
-      const red = new THREE.MeshLambertMaterial({ color: '#c8232c', flatShading: true });
-      const gold = new THREE.MeshLambertMaterial({ color: '#f2c037', flatShading: true });
-      const body = new THREE.Mesh(new THREE.IcosahedronGeometry(0.32, 1), red);
-      body.scale.set(1, 1.15, 1); body.castShadow = true; sack.add(body);
-      const neck = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.03, 6, 10), gold);
-      neck.rotation.x = Math.PI / 2; neck.position.y = 0.28; sack.add(neck);
-      const top = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.2, 7), red);
-      top.rotation.x = Math.PI; top.position.y = 0.38; sack.add(top);
-
-      // 사방으로 튀어나가는 미니 선물 상자 6개
-      const cols = ['#e03131', '#2b8a3e', '#3898e8', '#f59f00', '#ae3ec9', '#ff6b81'];
-      const gifts = cols.map((col, i) => {
-        const g = c.add(new THREE.Group());
-        const m = new THREE.MeshLambertMaterial({ color: col, flatShading: true });
-        const rib = new THREE.MeshLambertMaterial({ color: '#fff4d2', flatShading: true });
-        g.add(new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), m));
-        g.add(new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.16, 0.16), rib));
-        g.add(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.035), rib));
-        g.visible = false;
-        const ang = (i / 6) * Math.PI * 2 + 0.3;
-        return { g, ang, delay: 0.45 + i * 0.22 };
-      });
-      const banner = c.add(goldText('MERRY X-MAS!', 1.85));
-      banner.position.set(0, 2.05, 0);
-      return { sack, gifts, banner };
-    },
-    fx: [
-      [0.7, (c) => c.emit([0, 1.35, -0.1], { tex: 'star5', n: 18, color: ['#ff4d4d', '#38b058', '#ffd859', '#ffffff'], size: 0.075, life: 1.0, speed: 1.7, up: 1.4, g: 2.6, add: true, spin: 7 })],
-      [1.3, (c) => c.emit([0, 1.85, 0], { tex: 'dot', n: 28, color: ['#ffffff', '#d8f4ff'], size: 0.035, life: 1.4, speed: 1.2, up: 0.8, g: 1.0, wob: 0.35, spread: 0.8 })],
-      [1.7, (c) => c.confetti(2.5, 0.1)],
-    ],
-    pose(c, k, t) {
-      const a = c.a, P = c.p;
-      P.sack.visible = k > 0.02;
-      P.sack.scale.setScalar(Math.max(0.001, easeOutBack(clamp01(k * 1.4))));
-      P.sack.rotation.z = Math.sin(t * 6) * 0.08;
-
-      const hop = Math.abs(Math.sin(t * 7.5));
-      tilt(c.body, 0.06 * k, Math.sin(t * 6) * 0.12 * k);
-      c.lift(hop * 0.16 * k);
-      const toss = Math.sin(t * 9);
-      c.L.to(V(-0.34, 1.15 + toss * 0.16, -0.12), [0, 0, 0.55 + toss * 0.3]);
-      c.R.to(V(0.34, 1.25 - toss * 0.16, -0.14), [0, 0, -0.55 + toss * 0.3]);
-      c.look(Math.sin(t * 3) * 0.15 * k, 0, 0.14 * k);
-
-      for (const it of P.gifts) {
-        const u = clamp01((a - it.delay) / 1.15);
-        it.g.visible = u > 0 && u < 1 && k > 0.05;
-        if (it.g.visible) {
-          const dist = 0.25 + u * 1.15;
-          it.g.position.set(Math.cos(it.ang) * dist, 1.05 + Math.sin(u * Math.PI) * 1.15 - u * 0.55, Math.sin(it.ang) * dist);
-          it.g.rotation.set(t * 4 + it.ang, t * 5, it.ang);
-          it.g.scale.setScalar(Math.sin(u * Math.PI) * 1.15 * k);
-        }
-      }
-      const bk = ramp(a, 0.8, 0.35);
-      P.banner.visible = bk > 0.02 && k > 0.02;
-      P.banner.material.opacity = bk * k;
-      P.banner.position.y = 2.0 + Math.sin(t * 3) * 0.06;
-    } },
 };
+/* ── 🎅 산타 선물 뿌리기 다시 만들기 (xmas-legend.md 9) — 하는 동안만 그리기 2번, 끝나면 0 ──
+   ① 보따리·선물 10개(·B: 산타 모자)를 처음부터 한 모양으로 합침 → 1번. 선물이 날아가 바닥에 통통 튀는 움직임은 그래픽 카드가 계산(uA = 동작 시각)
+   ② 별 터짐·눈가루·선물 사라지는 반짝·MERRY X-MAS! 글자(금빛 훑기)·(B: 루돌프 썰매 + 빛 꼬리)를 판 하나로 한 번에 → 1번
+   (예전 효과 풀은 입자 하나가 그리기 1번이라 하는 동안 +40~87 → 같은 모양 입자를 한 번에 그리는 판으로 바꿈)
+   매 프레임 새 물체 0 · 그림자 끔(새 소품은 castShadow 안 켬) · 끝나면 clear()가 치움 · 두 모양은 한 번 만들어 계속 씀(clear가 안 버림)
+   손: 'open' 손가락을 한 모양으로(oneHand) → 손 하나 그리기 2번 */
+const SANTA_N = 10;
+const SANTA_SACK = [-0.46, 0.34, 0.1];
+const SANTA_GIFT = [['#e03131', '#ffe08a'], ['#2b8a3e', '#ffffff'], ['#3898e8', '#ffe08a'], ['#f59f00', '#e03131'], ['#ae3ec9', '#ffffff'],
+  ['#ff6b81', '#ffffff'], ['#ffffff', '#e03131'], ['#12b886', '#ffe08a'], ['#c8232c', '#ffffff'], ['#4263eb', '#ffd43b']];
+const santaHash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+// 착지 자리: 캐릭터 둘레에 고르게 (앞쪽 -z가 조금 더 많이 보이게)
+const santaLand = (i) => { const a = (i / SANTA_N) * Math.PI * 2 + 0.3 + (santaHash(i) - 0.5) * 0.4, d = 0.7 + santaHash(i + 9) * 0.55; return [Math.cos(a) * d, 0, Math.sin(a) * d]; };
+let santaAtlas = null; // 위 반 = MERRY X-MAS! 금빛 글자 · 아래 반 = 루돌프 썰매 실루엣 (한 번 그려 계속 씀)
+function santaTex() {
+  if (santaAtlas) return santaAtlas;
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512;
+  const g = cv.getContext('2d');
+  drawGold(g, 'MERRY X-MAS!', 128);
+  // 썰매 + 사슴 2마리 (왼쪽을 보고 달림), 금빛 실루엣 + 빛 번짐
+  g.save(); g.translate(0, 256);
+  g.shadowColor = 'rgba(255,214,90,0.95)'; g.shadowBlur = 18; g.fillStyle = '#ffe9a8'; g.strokeStyle = '#ffe9a8'; g.lineCap = 'round'; g.lineJoin = 'round';
+  const deer = (x, y) => {
+    g.beginPath(); g.ellipse(x, y, 62, 24, -0.08, 0, Math.PI * 2); g.fill(); // 몸
+    g.lineWidth = 11; g.beginPath(); g.moveTo(x - 48, y - 8); g.lineTo(x - 70, y - 44); g.stroke(); // 목
+    g.beginPath(); g.ellipse(x - 80, y - 50, 20, 12, 0.3, 0, Math.PI * 2); g.fill(); // 머리
+    g.lineWidth = 6; g.beginPath(); g.moveTo(x - 74, y - 60); g.lineTo(x - 62, y - 92); g.lineTo(x - 48, y - 98); g.moveTo(x - 64, y - 84); g.lineTo(x - 78, y - 100); g.stroke(); // 뿔
+    g.lineWidth = 8; for (const [a, b] of [[-40, -70], [-26, -10], [30, 60], [44, 10]]) { g.beginPath(); g.moveTo(x + a, y + 14); g.lineTo(x + a + (b < 0 ? -30 : 26), y + 58); g.stroke(); } // 다리 (뛰는 모양)
+  };
+  deer(250, 128); deer(430, 120);
+  g.lineWidth = 4; g.beginPath(); g.moveTo(480, 118); g.lineTo(600, 150); g.moveTo(300, 124); g.lineTo(600, 150); g.stroke(); // 고삐
+  g.beginPath(); g.moveTo(600, 110); g.lineTo(820, 110); g.quadraticCurveTo(860, 110, 860, 70); g.lineTo(900, 70); g.lineTo(880, 190); g.lineTo(640, 190); g.quadraticCurveTo(600, 190, 600, 150); g.closePath(); g.fill(); // 썰매
+  g.lineWidth = 9; g.beginPath(); g.moveTo(580, 214); g.lineTo(890, 214); g.quadraticCurveTo(930, 214, 930, 190); g.stroke(); // 썰매 날
+  g.beginPath(); g.arc(760, 82, 34, 0, Math.PI * 2); g.fill(); // 산타
+  g.beginPath(); g.ellipse(820, 70, 46, 40, 0, 0, Math.PI * 2); g.fill(); // 선물 보따리
+  g.restore();
+  santaAtlas = shared(new THREE.CanvasTexture(cv)); santaAtlas.colorSpace = THREE.SRGBColorSpace;
+  return santaAtlas;
+}
+// ① 한 덩어리: aG = 선물 번호(0~9) · -1 보따리 · -2 산타 모자(B)
+function santaSolid(hat) {
+  const parts = [];
+  const push = (geo, col, gid, land = [0, 0, 0], h = 0, m = null) => {
+    let g2 = geo.clone(); if (m) g2.applyMatrix4(m);
+    for (const n of Object.keys(g2.attributes)) if (n !== 'position') g2.deleteAttribute(n);
+    g2 = g2.index ? g2.toNonIndexed() : g2;
+    const n = g2.attributes.position.count, c = new THREE.Color(col);
+    g2.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).map((_, k) => [c.r, c.g, c.b][k % 3]), 3));
+    g2.setAttribute('aG', new THREE.BufferAttribute(new Float32Array(n).fill(gid), 1));
+    g2.setAttribute('aL', new THREE.BufferAttribute(new Float32Array(n * 3).map((_, k) => land[k % 3]), 3));
+    g2.setAttribute('aH', new THREE.BufferAttribute(new Float32Array(n).fill(h), 1));
+    parts.push(g2);
+  };
+  const M = (x, y, z, rx = 0, ry = 0, rz = 0, s = [1, 1, 1]) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), V(...s));
+  // 보따리 (바닥 기준)
+  push(new THREE.IcosahedronGeometry(0.32, 1), '#c8232c', -1, undefined, 0, M(0, 0, 0, 0, 0, 0, [1, 1.15, 1]));
+  push(new THREE.TorusGeometry(0.14, 0.03, 6, 10), '#f2c037', -1, undefined, 0, M(0, 0.28, 0, Math.PI / 2));
+  push(new THREE.ConeGeometry(0.18, 0.2, 7), '#c8232c', -1, undefined, 0, M(0, 0.38, 0, Math.PI));
+  // 선물 10개: 상자 + 리본 두 줄 + 매듭 고리 2개 (가운데 = 0)
+  const box = new THREE.BoxGeometry(0.14, 0.14, 0.14), rib = new THREE.BoxGeometry(0.03, 0.146, 0.146), loop = new THREE.TorusGeometry(0.026, 0.009, 5, 10);
+  for (let i = 0; i < SANTA_N; i++) {
+    const [bc, rc] = SANTA_GIFT[i], L = santaLand(i), h = santaHash(i + 3);
+    push(box, bc, i, L, h);
+    push(rib, rc, i, L, h);
+    push(rib, rc, i, L, h, M(0, 0, 0, 0, Math.PI / 2));
+    for (const d of [-1, 1]) push(loop, rc, i, L, h, M(d * 0.022, 0.09, 0, 0, 0, d * 0.7));
+  }
+  if (hat) { // 산타 모자 (머리 기준, 살짝 뒤로 꺾인 고깔 + 흰 털 테 + 방울)
+    push(new THREE.ConeGeometry(0.135, 0.26, 10), '#d62828', -2, undefined, 0, M(0, 0.2, 0.03, -0.35));
+    push(new THREE.TorusGeometry(0.14, 0.035, 6, 14), '#ffffff', -2, undefined, 0, M(0, 0.1, 0, Math.PI / 2 - 0.12));
+    push(new THREE.IcosahedronGeometry(0.04, 1), '#ffffff', -2, undefined, 0, M(0, 0.31, 0.12));
+  }
+  const geo = mergeGeometries(parts, false);
+  parts.forEach((p) => p.dispose()); box.dispose(); rib.dispose(); loop.dispose();
+  return geo;
+}
+const SANTA_SOLID_VS = `
+attribute float aG; attribute vec3 aL; attribute float aH;
+uniform float uA, uT, uK, uHat, uSackR; uniform vec3 uSackS, uSack0; uniform mat4 uHead;
+mat3 rotAx(vec3 a, float t) { float c = cos(t), s = sin(t), k = 1.0 - c; return mat3(c + a.x*a.x*k, a.y*a.x*k + a.z*s, a.z*a.x*k - a.y*s, a.x*a.y*k - a.z*s, c + a.y*a.y*k, a.z*a.y*k + a.x*s, a.x*a.z*k + a.y*s, a.y*a.z*k - a.x*s, c + a.z*a.z*k); }
+`;
+const SANTA_SOLID_BV = `
+vec3 transformed = vec3(position);
+if (aG < -1.5) transformed = (uHead * vec4(position * uHat, 1.0)).xyz;
+else if (aG < -0.5) transformed = rotAx(vec3(0.0, 0.0, 1.0), uSackR) * (position * uSackS) + uSack0;
+else {
+  float u = uA - (0.62 + aG * 0.09), F = 0.55, s = 0.0, f = 1.0;
+  vec3 st = uSack0 + vec3(0.0, 0.45, 0.0), p = st;
+  if (u > 0.0) {
+    if (u < F) { f = u / F; p = mix(st, aL, f); p.y = mix(st.y, 0.07, f) + sin(3.14159 * f) * (0.75 + 0.35 * aH); s = smoothstep(0.0, 0.1, u); }
+    else { float v = u - F, b1 = 0.3 + 0.1 * aH; p = aL; p.y = 0.07;
+      if (v < b1) p.y += (0.16 + 0.08 * aH) * sin(3.14159 * v / b1); else if (v < b1 + 0.2) p.y += 0.06 * sin(3.14159 * (v - b1) / 0.2);
+      s = 1.0; }
+    float tv = 2.45 + aG * 0.06; s *= 1.0 - smoothstep(tv, tv + 0.18, uA) * 1.0; s *= 1.0 + 0.35 * smoothstep(tv - 0.12, tv, uA) * (1.0 - step(tv, uA)); // 사라지기 직전 살짝 부풂
+  }
+  mat3 R = rotAx(vec3(0.0, 1.0, 0.0), aH * 6.0) * rotAx(normalize(vec3(1.0, 0.4, 0.3 + aH)), f * 12.566);
+  transformed = R * (position * s * uK) + p;
+}
+`;
+const SANTA_FX_VS = `
+attribute float aK; attribute float aI; attribute vec3 aP;
+uniform float uA, uT, uK, uSleigh; uniform vec3 uSack0;
+varying vec2 vUv; varying float vA; varying vec3 vC; varying float vS; varying float vN; varying float vSw;
+float h(float n) { return fract(sin(n * 127.1 + 311.7) * 43758.5453); }
+float fade(float k) { return k < 0.12 ? k / 0.12 : 1.0 - (k - 0.12) / 0.88; }
+vec3 pal(float i) { float m = mod(i, 4.0); return m < 0.5 ? vec3(1.0, 0.3, 0.3) : m < 1.5 ? vec3(0.22, 0.69, 0.35) : m < 2.5 ? vec3(1.0, 0.85, 0.35) : vec3(1.0); }
+vec3 sled(float f) { return vec3(mix(2.8, -2.8, f), 2.3 + sin(f * 3.14159) * 0.35, 0.55); }
+void main() {
+  vec3 p = vec3(0.0); vec2 size = vec2(0.06); float a = 0.0, rot = 0.0, shape = 0.0, n = 0.0; vec3 col = vec3(1.0); vSw = -9.0;
+  if (aK < 0.5) { // 보따리가 열리며 별 터짐
+    float age = uA - 0.62, life = 0.8 + 0.4 * h(aI), k = age / life, an = h(aI + 1.0) * 6.2832;
+    vec3 v = vec3(cos(an) * 1.5 * (0.5 + h(aI + 2.0)), 1.2 + 1.0 * h(aI + 3.0), sin(an) * 1.5 * (0.5 + h(aI + 2.0)));
+    p = uSack0 + vec3(0.0, 0.5, 0.0) + v * age + vec3(0.0, -1.3 * age * age, 0.0);
+    size = vec2(0.12); a = (age >= 0.0 && k < 1.0) ? fade(k) : 0.0; col = pal(aI); shape = 2.0; n = 0.5; rot = age * 7.0 + aI;
+  } else if (aK < 1.5) { // 눈가루가 머리 위에서 살랑 내림
+    float age = uA - 1.25 - h(aI) * 0.4, life = 1.4 + 0.5 * h(aI + 1.0), k = age / life, an = h(aI + 2.0) * 6.2832, r = 0.2 + 0.75 * h(aI + 3.0);
+    p = vec3(cos(an) * r + sin(age * 3.0 + aI) * 0.08, 2.0 + 0.2 * h(aI + 4.0) - age * 0.55, sin(an) * r);
+    size = vec2(0.045); a = (age >= 0.0 && k < 1.0) ? fade(k) : 0.0; col = vec3(0.92, 0.97, 1.0); shape = 0.0; n = 0.8;
+  } else if (aK < 2.5) { // 선물이 반짝 사라짐 (선물 자리에서)
+    float age = uA - (2.45 + aI * 0.06 + 0.1), k = age / 0.5;
+    p = aP + vec3(0.0, 0.1, 0.0); size = vec2(0.08 + 0.18 * k); a = (age >= 0.0 && k < 1.0) ? 1.0 - k : 0.0; col = mix(vec3(1.0, 0.88, 0.4), vec3(1.0), 0.4); shape = 1.0; rot = k * 1.5;
+  } else if (aK < 3.5) { // MERRY X-MAS! (금빛이 왼쪽 → 오른쪽으로 훑음)
+    float bk = smoothstep(0.0, 1.0, clamp((uA - 0.8) / 0.35, 0.0, 1.0));
+    p = vec3(0.0, 2.0 + sin(uT * 3.0) * 0.06, 0.0); size = vec2(1.85, 0.4625); a = bk; shape = 3.0; n = 1.0;
+    float sw = (uA - 1.1) / 0.9; vSw = (sw > 0.0 && sw < 2.0) ? fract(sw) * 1.5 - 0.25 : -9.0;
+  } else if (aK < 4.5) { // B: 루돌프 썰매가 머리 위로 휙
+    float f = (uA - 1.95) / 1.15;
+    p = sled(f); size = vec2(1.5, 0.375); a = uSleigh * ((f > 0.0 && f < 1.0) ? min(1.0, min(f, 1.0 - f) * 8.0) : 0.0); shape = 4.0; n = 1.0;
+  } else { // B: 썰매 빛 꼬리 (뒤따르는 반짝이)
+    float f = (uA - 1.95) / 1.15 - 0.02 - aI * 0.028;
+    p = sled(clamp(f, 0.0, 1.0)) + vec3(0.6, -0.08 + sin(aI * 1.7 + uT * 9.0) * 0.03, 0.0);
+    size = vec2(0.1 * (1.0 - aI / 18.0)); a = uSleigh * ((f > 0.0 && f < 1.0) ? (1.0 - aI / 16.0) * (0.6 + 0.4 * sin(uT * 20.0 + aI)) : 0.0);
+    col = mod(aI, 3.0) < 1.0 ? vec3(1.0) : vec3(1.0, 0.85, 0.4); shape = 1.0; rot = aI;
+  }
+  a *= uK; vUv = position.xy + 0.5; vA = a; vC = col; vS = shape; vN = n;
+  if (a <= 0.002) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  vec4 mv = modelViewMatrix * vec4(p, 1.0); float c = cos(rot), sn = sin(rot);
+  mv.xy += mat2(c, sn, -sn, c) * (position.xy * size) * length(modelMatrix[0].xyz);
+  gl_Position = projectionMatrix * mv;
+}`;
+const SANTA_FX_FS = `
+uniform sampler2D uMap; varying vec2 vUv; varying float vA; varying vec3 vC; varying float vS; varying float vN; varying float vSw;
+void main() {
+  vec2 q = vUv * 2.0 - 1.0; float r = length(q), f = 0.0; vec3 col = vC;
+  if (vS < 0.5) f = exp(-r * r * 6.0);
+  else if (vS < 1.5) { vec2 aq = abs(q); f = exp(-r * r * 30.0) + max(0.0, 1.0 - aq.x * 10.0) * max(0.0, 1.0 - aq.y) + max(0.0, 1.0 - aq.y * 10.0) * max(0.0, 1.0 - aq.x); f *= 1.0 - smoothstep(0.85, 1.0, r); }
+  else if (vS < 2.5) { float an = atan(q.y, q.x) + 1.5708, k = abs(mod(an, 1.2566) - 0.6283) / 0.6283; f = 1.0 - smoothstep(-0.04, 0.04, r - mix(0.85, 0.38, k)); }
+  else { vec4 t = texture2D(uMap, vec2(vUv.x, vS < 3.5 ? 0.5 + vUv.y * 0.5 : vUv.y * 0.5)); col = t.rgb; f = t.a;
+    float band = 1.0 - smoothstep(0.0, 0.07, abs(vUv.x - vSw - (vUv.y - 0.5) * 0.25)); col += vec3(1.0, 0.95, 0.7) * band * 0.9 * step(0.35, t.a); }
+  float A = clamp(f, 0.0, 1.0) * vA;
+  gl_FragColor = vec4(col * A, A * vN);
+}`;
+function santaBuild(c, sleigh) {
+  const U = { uA: { value: 0 }, uT: { value: 0 }, uK: { value: 0 }, uHat: { value: 0 }, uSackR: { value: 0 }, uSleigh: { value: sleigh ? 1 : 0 },
+    uSackS: { value: V(0, 0, 0) }, uSack0: { value: V(...SANTA_SACK) }, uHead: { value: new THREE.Matrix4() } };
+  const sm = new THREE.MeshLambertMaterial({ color: '#ffffff', vertexColors: true, flatShading: true });
+  sm.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = SANTA_SOLID_VS + sh.vertexShader.replace('#include <begin_vertex>', SANTA_SOLID_BV);
+  };
+  sm.customProgramCacheKey = () => 'xmas-santa-solid';
+  const key = sleigh ? 'b' : 'a';
+  santaGeo[key] ||= shared(santaSolid(sleigh)); // 모양은 늘 같음 → 한 번 만들어 계속 씀 (시작 순간 끊김 줄이기)
+  const solid = c.add(new THREE.Mesh(santaGeo[key], sm));
+  solid.frustumCulled = false; // 모양은 그래픽 카드가 옮김
+  const list = [];
+  for (let i = 0; i < 20; i++) list.push([0, i, [0, 0, 0]]);
+  for (let i = 0; i < 24; i++) list.push([1, i, [0, 0, 0]]);
+  for (let i = 0; i < SANTA_N; i++) list.push([2, i, santaLand(i)]);
+  list.push([3, 0, [0, 0, 0]]);
+  if (sleigh) { list.push([4, 0, [0, 0, 0]]); for (let i = 0; i < 16; i++) list.push([5, i, [0, 0, 0]]); }
+  const geo = santaFxGeo[key] ||= shared(new THREE.InstancedBufferGeometry()); // 이것도 한 번만
+  if (!geo.index) {
+    const quad = new THREE.PlaneGeometry(1, 1);
+    geo.index = quad.index; geo.setAttribute('position', quad.attributes.position);
+    geo.setAttribute('aK', new THREE.InstancedBufferAttribute(new Float32Array(list.map((l) => l[0])), 1));
+    geo.setAttribute('aI', new THREE.InstancedBufferAttribute(new Float32Array(list.map((l) => l[1])), 1));
+    geo.setAttribute('aP', new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap((l) => l[2])), 3));
+    geo.instanceCount = list.length;
+  }
+  const fm = new THREE.ShaderMaterial({ vertexShader: SANTA_FX_VS, fragmentShader: SANTA_FX_FS, transparent: true, depthWrite: false,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { ...U, uMap: { value: santaTex() } } });
+  const fxm = c.add(new THREE.Mesh(geo, fm));
+  fxm.frustumCulled = false; fxm.renderOrder = 7;
+  return { U, hat: sleigh, solid, fxm };
+}
+const santaInv = new THREE.Matrix4(), santaGeo = {}, santaFxGeo = {};
+function santaPose(c, k, t) {
+  const a = c.a, P = c.p, U = P.U;
+  U.uA.value = a; U.uT.value = t; U.uK.value = Math.max(0, k);
+  P.solid.visible = P.fxm.visible = k > 0.15; // 준비·돌아오기 끝(손·탁구채가 바뀌는 순간)엔 아예 안 그림
+  // 보따리: 쑥 나타나 흔들 → 0.62초에 '팡'(납작했다 부풂)
+  const s0 = easeOutBack(clamp01(k * 1.4)), pop = Math.sin(clamp01((a - 0.5) / 0.3) * Math.PI);
+  U.uSackS.value.set(s0 * (1 + 0.12 * pop), s0 * (1 - 0.15 * pop), s0 * (1 + 0.12 * pop));
+  U.uSackR.value = Math.sin(t * 6) * 0.08;
+  const hop = Math.abs(Math.sin(t * 7.5));
+  tilt(c.body, 0.06 * k, Math.sin(t * 6) * 0.12 * k);
+  c.lift(hop * 0.16 * k);
+  const toss = Math.sin(t * 9);
+  c.L.to(V(-0.34, 1.15 + toss * 0.16, -0.12), [0, 0, 0.55 + toss * 0.3]);
+  c.R.to(V(0.34, 1.25 - toss * 0.16, -0.14), [0, 0, -0.55 + toss * 0.3]);
+  c.look(Math.sin(t * 3) * 0.15 * k, 0, 0.14 * k);
+  if (P.hat) { // B: 산타 모자 (원래 모자가 있으면 그 위로)
+    U.uHat.value = easeOutBack(clamp01((a - 0.1) / 0.35)) * clamp01(k);
+    c.char.group.updateMatrixWorld(true);
+    const hatOn = c.char.parts?.().hat;
+    santaInv.copy(P.solid.parent.matrixWorld).invert();
+    U.uHead.value.multiplyMatrices(santaInv, c.char.hatAt.matrixWorld);
+    if (hatOn) U.uHead.value.multiply(new THREE.Matrix4().makeTranslation(0, 0.1, 0));
+  }
+}
+const santaDef = (sleigh) => ({ len: 3.2, hands: ['open', 'open'], oneHand: true,
+  sfx: [[0.2, 'fanfare'], [0.62, 'launch'], [1.0, 'firework'], [1.5, 'firework'], ...(sleigh ? [[1.95, 'whirl']] : [])],
+  build: (c) => santaBuild(c, sleigh), pose: santaPose });
+// 28 🎅 산타 선물 뿌리기 (전설, 12/14 사용자 B안 확정): 보따리 → 선물 10개 통통 + 별·눈가루 + 금빛 훑는 MERRY X-MAS! + 산타 모자 + 루돌프 썰매
+EMOTES.xmas_santa = santaDef(true); // santaDef(false) = A안(모자·썰매 없음, 고르지 않음)
 // 이름·번호·이모지·등급은 아이템 목록(items.js EMOTE_LIST) 한 곳에서
 for (const e of EMOTE_LIST) Object.assign(EMOTES[e.key], { no: e.no, name: e.name, emo: e.emo, grade: e.grade });
 export const EMOTE_IDS = EMOTE_LIST.map((e) => e.key).filter((k) => EMOTES[k]); // 시안 순서 = 목록 순서
@@ -821,7 +987,7 @@ export function playEmote(char, id, { handScale = 1, run = 2 } = {}) { // run = 
   const mk = (kinds, side, from) => {
     if (!kinds) return null;
     const gs = {};
-    for (const kind of [].concat(kinds)) { const g = makeHand(kind, side, color); body.add(g); g.position.copy(from); g.visible = false; gs[kind] = g; }
+    for (const kind of [].concat(kinds)) { const g = makeHand(kind, side, color, !!def.oneHand); body.add(g); g.position.copy(from); g.visible = false; gs[kind] = g; }
     const s = {
       g: gs[[].concat(kinds)[0]], all: Object.values(gs), from,
       to(pos, rot = [0, 0, 0]) { s.g.position.lerpVectors(from, pos, c.k); s.g.rotation.set(rot[0] * c.k, rot[1] * c.k, rot[2] * c.k); },
@@ -913,13 +1079,13 @@ export function playEmote(char, id, { handScale = 1, run = 2 } = {}) { // run = 
   };
   const clear = () => {
     reset();
-    for (const s of [c.L, c.R]) if (s) for (const g of s.all) { body.remove(g); g.userData.mat.dispose(); }
+    for (const s of [c.L, c.R]) if (s) for (const g of s.all) { body.remove(g); g.userData.mat.dispose(); g.traverse((o) => { if (o.userData.ownGeo) o.geometry.dispose(); }); }
     arms?.forEach((a) => a.remove());
     zs?.forEach((s) => { body.remove(s); s.material.dispose(); });
     if (c.p) for (const o of Object.values(c.p)) if (o?.userData?.onBody) { body.remove(o); if (!o.userData.keep) o.traverse((m) => { m.geometry?.dispose(); for (const x of [].concat(m.material || [])) x.dispose(); }); }
     if (props) { // 전설 소품: 같이 쓰는 그림(입자·Z)은 남기고 나머지 버림
       char.group.remove(props);
-      props.traverse((o) => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) m.dispose(); o.userData.ownTex?.dispose(); });
+      props.traverse((o) => { if (o.geometry && !isShared(o.geometry)) o.geometry.dispose(); for (const m of [].concat(o.material || [])) m.dispose(); o.userData.ownTex?.dispose(); });
     }
     h.off.visible = save.off; h.paddle.visible = save.pad; char.arm.visible = save.arm;
     char.arm.position.copy(save.armPos); char.arm.rotation.copy(save.armRot);

@@ -106,7 +106,15 @@ export function prepWave(root, extra = []) {
       patch(mm, U, opts); done.add(mm);
     }
   }
-  root.userData.wave = { U, units, root };
+  // 통째로 숨길 수 있는 메시 (12/13 렉 1단계): 셰이더로 줄이거나 원으로 자르는 메시는 다 사라졌거나 아직 안 솟았으면 그리지 않음
+  const cull = [], seenM = new Set();
+  for (const { m, rest } of plan) {
+    if (rest || seenM.has(m) || m.isInstancedMesh || m.isSkinnedMesh || !m.geometry) continue;
+    seenM.add(m);
+    if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+    if (m.geometry.boundingSphere && Number.isFinite(m.geometry.boundingSphere.radius)) cull.push({ m, hid: false });
+  }
+  root.userData.wave = { U, units, root, cull };
   return root.userData.wave;
 }
 // 미리 그림 준비 (12/13, optimization.md 9번): prepWave가 바꿀 재질과 똑같이 바꾼 '복사본'을 같은 모양에 입힌 임시 장면.
@@ -133,6 +141,29 @@ export function wavePreview(root, extra = []) {
   return tmp;
 }
 
+// 숨은 물건 미리 준비 (12/13 렉 1단계): root 안에서 지금 숨어 있는(자기나 조상이 visible=false) 메시를 진짜 재질 그대로 입힌 임시 장면.
+// compileAsync로 셰이더를 뒤에서 만들어 두면, 물결 때 처음 보여도 그 자리에서 만들지 않음. 진짜 장면은 그대로
+export function waveRest(root) {
+  const tmp = new THREE.Scene(), seen = new Set();
+  const walk = (o, hidden) => {
+    hidden = hidden || !o.visible;
+    if (hidden && (o.isMesh || o.isPoints || o.isLine) && o.geometry && !o.isSkinnedMesh) {
+      for (const mm of [].concat(o.material)) {
+        if (!mm) continue;
+        const key = (o.isInstancedMesh ? 'I' : o.isPoints ? 'P' : o.isLineSegments ? 'S' : o.isLine ? 'L' : 'M') + mm.uuid + Object.keys(o.geometry.attributes).join() + (o.geometry.morphAttributes.position ? 'm' : '');
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const x = o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, mm, 1) : o.isPoints ? new THREE.Points(o.geometry, mm) : o.isLineSegments ? new THREE.LineSegments(o.geometry, mm) : o.isLine ? new THREE.Line(o.geometry, mm) : new THREE.Mesh(o.geometry, mm);
+        x.frustumCulled = false;
+        tmp.add(x);
+      }
+    }
+    for (const c of o.children) walk(c, hidden);
+  };
+  walk(root, false);
+  return tmp;
+}
+
 // 투명 구멍 켜기/끄기 (cam·me = 세상 좌표)
 export function setCut(wv, on, cam, me) {
   wv.U.uCut.value = on ? 1 : 0;
@@ -140,11 +171,23 @@ export function setCut(wv, on, cam, me) {
 }
 // mode: 'come' = 오는 세상(물결 안쪽부터 나타남) · 'go' = 떠나는 세상(물결 안쪽부터 사라짐) · 'off' = 효과 없이 그대로
 export function applyWave(wv, R, mode) {
-  const { U, units, root } = wv;
+  const { U, units, root, cull } = wv;
   U.uR.value = R;
   U.uMode.value = mode === 'come' ? 1 : mode === 'go' ? 0 : -1;
   root.updateMatrixWorld();
   const p = new THREE.Vector3();
+  // 다 사라진('go') · 아직 하나도 안 솟은('come') 메시는 숨김 — 그래픽 카드가 안 보이는 것까지 그리지 않게 (12/13 렉 1단계, 겉모습 그대로)
+  for (const c of cull) {
+    let hide = false;
+    if (mode !== 'off') {
+      const bs = c.m.geometry.boundingSphere;
+      p.copy(bs.center).applyMatrix4(c.m.matrixWorld);
+      const r = bs.radius * c.m.matrixWorld.getMaxScaleOnAxis() + 1, d = Math.hypot(p.x, p.z);
+      hide = mode === 'go' ? R - W > d + r : R < d - r;
+    }
+    if (hide && !c.hid && c.m.visible) { c.m.visible = false; c.hid = true; }
+    else if (!hide && c.hid) { if (!c.m.visible) c.m.visible = true; c.hid = false; }
+  }
   for (const u of units) {
     if (mode === 'off') { u.o.scale.copy(u.s0); u.o.position.y = u.y0; u.o.visible = true; continue; }
     p.copy(u.c);
