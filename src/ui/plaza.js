@@ -832,6 +832,9 @@ Object.assign(plazaApi, {
   walkTo, pos: () => posAt(pz.myW, Date.now()), walkNear, boardNote, boardX: BOARD_X,
   // 🧭 처음 할 일 카드 '가기 ›' (ui/firstSteps.js): 김제빵 탁구대 · 가게(shop 뽑기방 · closet 옷장)로 걸어가서 열기
   kim: onKim, goShop: (id) => { const s = PLAZA.shops.find((x) => x.id === id); if (s) goShop(s); },
+  // 🎂 도장판 '바로 가기' (ui/anniv.js): 그 자리를 누른 것과 같음 (트럭·횟집·주차장·트리·배) · 경기 중인 탁구대로 가서 관전 (없으면 false)
+  spot: (id) => { const sp = PLAZA.spots.find((x) => x.id === id); if (sp) onSpot(sp, [0, 0, 0]); return !!sp; },
+  watchAny: () => { for (let t = 0; t < NT; t++) if (tableState(t).busy) { onTable(t); return true; } return false; },
   // 🔀 랜덤 매칭 (ui/randomMatch.js)
   tables: () => Array.from({ length: NT }, (_, t) => tableState(t)), connected: () => !!pz.link, busy: () => !!room || !!game, unseat,
   stepOff, // 🔀 다시 랜덤 등: 탁구대에서 내려와 2.5m 옆으로
