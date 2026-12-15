@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { canvasTex } from './util.js';
 
-export const FINISH = { winter: 1.9, samurai: 1.9, western: 1.9 }; // 연출 id → 길이(초). 다음 서브 전에 끝나게 1.9초 이하
+export const FINISH = { winter: 1.9, samurai: 1.9, western: 1.9, bakery: 1.9 }; // 연출 id → 길이(초). 다음 서브 전에 끝나게 1.9초 이하
 
 const lin = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a)));
 const back = (x) => { if (x <= 0) return 0; if (x >= 1) return 1; const s = 1.7; x -= 1; return 1 + x * x * ((s + 1) * x + s); };
@@ -19,6 +19,8 @@ const BW = 0.74, BH = 1.62; // 얼음 덩어리 크기 (캐릭터: 머리 꼭대
 const SAM = { still: 0.5, slash: [0.5, 0.58, 0.66], hat: 0.8, sit: 1.0 };
 // 🤠 황야의 한 발 시간표: 0.05 총알 구멍 '탕!' + 연기 → 0.25~0.85 빙글 한 바퀴 → 0.85 털썩 → 0.65~1.9 회전초 데굴데굴
 const WST = { hit: 0.05, spin0: 0.25, sit: 0.85, tumble0: 0.6 };
+// 🥖 갓 구운 스매시 시간표: 0.06 밀가루 와르르 → 0.55 하얗게 뒤집어씀 → 0.78~1.12 고개 젖히며 '흐읍...' → 1.12 '에취!!' 밀가루 펑!
+const BAK = { pour: 0.06, covered: 0.52, inhale: 0.76, sneeze: 1.12 };
 const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 
 export function createSmashFinish(scene, camera, fx, sfx) {
@@ -164,6 +166,14 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%">${hole(48, 46)}${hole(58, 56)}</svg>`;
     ui.appendChild(west);
     ui.west = west; ui.wv = west.querySelector('.wv'); ui.bh = [...west.querySelectorAll('.bh')];
+    // 🥖 내가 밀가루를 뒤집어썼을 때: 화면 가장자리에 하얀 밀가루가 퍽! 묻고 '에취!!' 순간 후— 날아감
+    const bak = document.createElement('div');
+    bak.style.cssText = 'position:absolute;inset:0;display:none;font-family:"Black Han Sans",Jua,sans-serif;';
+    bak.innerHTML = `
+      <div class="bf" style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%, rgba(255,252,244,.16) 24%, rgba(255,250,238,.68) 66%, rgba(255,253,246,.96) 100%);opacity:0"></div>
+      <div class="bsn" style="position:absolute;left:50%;top:36%;transform:translate(-50%,-50%) scale(0.5);opacity:0;padding:1.2vh 3.4vh;border-radius:999px;background:#fffdf7;border:.5vh solid #6b3d20;color:#5c2e12;font-size:min(6vh,8.5vw);box-shadow:0 8px 26px rgba(60,30,10,.38);white-space:nowrap">🤧 에취!!</div>`;
+    ui.appendChild(bak);
+    ui.bak = bak; ui.bf = bak.querySelector('.bf'); ui.bsn = bak.querySelector('.bsn');
     return ui;
   }
 
@@ -188,6 +198,39 @@ export function createSmashFinish(scene, camera, fx, sfx) {
     new THREE.Mesh(new THREE.DodecahedronGeometry(0.11, 0), new THREE.MeshStandardMaterial({ color: '#a87846', roughness: 0.95, flatShading: true })),
   );
   westRoot.add(tumble);
+
+  // 🥖 소품: 하얀 밀가루 바닥 웅덩이 · 몸 위 밀가루 코팅 · '에취!!' 말풍선
+  const bakRoot = new THREE.Group();
+  bakRoot.visible = false;
+  root.add(bakRoot);
+  const flourFloorTex = canvasTex(256, 256, (g, w) => {
+    const m = w / 2;
+    const gr = g.createRadialGradient(m, m, 8, m, m, m);
+    gr.addColorStop(0, 'rgba(255,253,246,0.95)'); gr.addColorStop(0.6, 'rgba(255,250,238,0.68)'); gr.addColorStop(1, 'rgba(255,250,238,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, w);
+  });
+  const flourFloor = new THREE.Mesh(new THREE.CircleGeometry(0.95, 28), new THREE.MeshBasicMaterial({ map: flourFloorTex, transparent: true, depthWrite: false }));
+  flourFloor.rotation.x = -Math.PI / 2;
+  flourFloor.position.y = 0.005;
+  bakRoot.add(flourFloor);
+  const flourCoatMat = new THREE.MeshStandardMaterial({ color: '#fffdf7', roughness: 0.98, transparent: true, opacity: 0.72, depthWrite: false });
+  const flourCoat = new THREE.Group();
+  const fcBody = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 12), flourCoatMat);
+  fcBody.scale.set(1, 1.4, 0.95); fcBody.position.y = 0.65;
+  const fcHead = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), flourCoatMat);
+  fcHead.position.y = 1.18;
+  flourCoat.add(fcBody, fcHead);
+  bakRoot.add(flourCoat);
+  const sneezeTex = canvasTex(256, 128, (g, w, h) => {
+    g.fillStyle = '#fffdf7'; g.strokeStyle = '#6b3d20'; g.lineWidth = 7;
+    g.beginPath(); g.roundRect(12, 14, w - 24, h - 42, 34); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(w * 0.44, h - 30); g.lineTo(w * 0.38, h - 6); g.lineTo(w * 0.54, h - 30); g.fill();
+    g.font = '900 46px "Black Han Sans", Jua, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#5c2e12'; g.fillText('에취!!', w / 2, h * 0.42);
+  });
+  const sneezeSign = new THREE.Sprite(new THREE.SpriteMaterial({ map: sneezeTex, transparent: true, depthWrite: false, depthTest: false }));
+  sneezeSign.renderOrder = 13;
+  bakRoot.add(sneezeSign);
 
   let cur = null;
   function hide() {
@@ -311,12 +354,85 @@ export function createSmashFinish(scene, camera, fx, sfx) {
     if (c.me) {
       const o = overlay();
       if (o) {
-        o.style.display = 'block'; o.fr.style.opacity = '0'; o.cr.style.opacity = '0'; o.sam.style.display = 'none'; o.west.style.display = 'block';
+        o.style.display = 'block'; o.fr.style.opacity = '0'; o.cr.style.opacity = '0'; o.sam.style.display = 'none'; o.west.style.display = 'block'; o.bak.style.display = 'none';
         o.bh.forEach((g, i) => {
           const t0 = WST.hit + i * 0.14;
           g.style.opacity = (e < t0 ? 0 : 1 - lin(e, c.D - 0.45, c.D)).toFixed(2);
         });
         o.wv.style.opacity = (lin(e, WST.hit, WST.hit + 0.15) * (1 - lin(e, c.D - 0.5, c.D))).toFixed(2);
+      }
+    }
+  }
+  // 🥖 갓 구운 스매시 마무리: 밀가루 와르르 뒤집어씀 → 고개 젖히며 '흐읍...' → '에취!!' 밀가루 구름 펑!
+  function bakery(c, e, dt, cam) {
+    const ch = c.char, p = ch.group.position;
+    bakRoot.position.set(p.x, 0, p.z);
+    if (cam && !c.me) pullCam(c, e, p);
+    // 0.06~0.52: 위에서 하얀 밀가루가 와르르 쏟아짐!
+    if (e >= BAK.pour && e < BAK.covered && e - c.flk > 0.065) {
+      c.flk = e;
+      fx.hit((emit) => {
+        emit({ tex: 'puff', n: 5, color: '#fffdf7', size: 0.11, grow: 1.9, life: 0.65, speed: 0.55, up: -1.4, g: 3.5, alpha: 0.85, spread: 0.25 });
+        emit({ tex: 'dot', n: 6, color: ['#ffffff', '#fff6dc'], size: 0.018, life: 0.55, speed: 0.7, up: -1.6, g: 4.5, spread: 0.28 });
+      }, [p.x, 1.85, p.z], 2);
+    }
+    // 바닥 밀가루 웅덩이
+    flourFloor.visible = e >= BAK.pour;
+    flourFloor.scale.setScalar(0.25 + 0.85 * ease(lin(e, BAK.pour, BAK.covered)));
+    flourFloor.material.opacity = 1 - lin(e, c.D - 0.38, c.D);
+    // 몸 위 하얀 밀가루 코팅 (0.12~1.12 쌓였다가 '에취!!' 순간 펑 날아감)
+    flourCoat.visible = !c.me && e >= BAK.pour + 0.06 && e < BAK.sneeze + 0.18;
+    if (flourCoat.visible) {
+      const ck = ease(lin(e, BAK.pour + 0.06, BAK.covered));
+      const blow = lin(e, BAK.sneeze, BAK.sneeze + 0.18);
+      flourCoat.scale.setScalar(0.85 + 0.18 * ck + 0.45 * blow);
+      flourCoatMat.opacity = (0.72 * ck) * (1 - blow);
+    }
+    // 캐릭터 움직임: 0.55~1.12 부르르 + 고개 뒤로 젖힘('흐읍...') → 1.12 '에취!!' 앞으로 팍 숙였다 뒤로 톡!
+    if (e < BAK.sneeze) {
+      const inh = ease(lin(e, BAK.inhale, BAK.sneeze));
+      const shiv = Math.sin(e * 52) * 0.014 * inh;
+      p.x += shiv;
+      ch.body.rotation.x = -0.34 * inh;
+      ch.body.position.y += 0.04 * inh;
+    } else {
+      const sn = ease(lin(e, BAK.sneeze, BAK.sneeze + 0.11));
+      const rec = 1 - ease(lin(e, BAK.sneeze + 0.28, c.D - 0.1));
+      ch.body.rotation.x = 0.52 * sn * rec;
+      ch.body.position.y += -0.1 * sn * rec;
+    }
+    // '에취!!' 순간: 거대한 밀가루 구름 + 빵 부스러기 펑!
+    if (e >= BAK.sneeze && !c.sat) {
+      c.sat = true;
+      fx.hit((emit) => {
+        emit({ tex: 'ring', n: 1, color: '#fffdf7', size: 0.1, grow: 7.5, life: 0.4, speed: 0, up: 0, alpha: 0.8 });
+        emit({ tex: 'puff', n: 14, color: '#fffdf7', size: 0.11, grow: 2.5, life: 0.78, speed: 2.2, up: 0.65, drag: 2.5, alpha: 0.86 });
+        emit({ tex: 'star4', n: 8, color: ['#ffffff', '#ffe566'], size: 0.045, grow: 0.4, life: 0.45, speed: 2.4, up: 0.9, g: 3, add: true, spin: 9 });
+      }, [p.x, 1.05, p.z], 2);
+    }
+    // '에취!!' 말풍선
+    sneezeSign.visible = !c.me && e >= BAK.sneeze && e < c.D - 0.08;
+    if (sneezeSign.visible) {
+      const sk = back(lin(e, BAK.sneeze, BAK.sneeze + 0.16));
+      sneezeSign.position.set(0, 1.66 + 0.08 * sk, 0);
+      sneezeSign.scale.set(0.46 * sk, 0.23 * sk, 1);
+      sneezeSign.material.opacity = 1 - lin(e, c.D - 0.35, c.D - 0.08);
+    }
+    // 내 화면: 밀가루가 가장자리에 퍽! 덮였다 '에취!!' 순간 팍 날아감
+    if (c.me) {
+      const o = overlay();
+      if (o) {
+        o.style.display = 'block'; o.fr.style.opacity = '0'; o.cr.style.opacity = '0'; o.sam.style.display = 'none'; o.west.style.display = 'none'; o.bak.style.display = 'block';
+        const cov = e < BAK.sneeze ? 0.92 * lin(e, BAK.pour, BAK.covered) : 0.92 * (1 - lin(e, BAK.sneeze, BAK.sneeze + 0.45));
+        o.bf.style.opacity = cov.toFixed(2);
+        if (e >= BAK.sneeze && e < c.D - 0.1) {
+          const sk = back(lin(e, BAK.sneeze, BAK.sneeze + 0.15));
+          const fd = 1 - lin(e, c.D - 0.4, c.D - 0.1);
+          o.bsn.style.opacity = (Math.min(1, sk) * fd).toFixed(2);
+          o.bsn.style.transform = `translate(-50%,-50%) scale(${(0.55 + 0.52 * sk).toFixed(3)})`;
+        } else {
+          o.bsn.style.opacity = '0';
+        }
       }
     }
   }
@@ -329,9 +445,9 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       if (cur) this.stop();
       cur = { kind, char, me, t: now, D: FINISH[kind], smashed: false, flk: 0, cut: 0, sat: false, hat: null };
       root.visible = true;
-      if (ui) { ui.sam.style.display = 'none'; ui.west.style.display = 'none'; }
+      if (ui) { ui.sam.style.display = 'none'; ui.west.style.display = 'none'; ui.bak.style.display = 'none'; }
       if (kind === 'samurai') {
-        samRoot.visible = true; westRoot.visible = block.visible = floor.visible = false;
+        samRoot.visible = true; westRoot.visible = bakRoot.visible = block.visible = floor.visible = false;
         const h = char.hatAt;
         if (h && h.children.some((o) => o.visible)) cur.hat = { o: h, p: h.position.clone(), r: h.rotation.clone() };
         const p = char.group.position;
@@ -339,12 +455,18 @@ export function createSmashFinish(scene, camera, fx, sfx) {
         return;
       }
       if (kind === 'western') {
-        westRoot.visible = true; samRoot.visible = block.visible = floor.visible = false;
+        westRoot.visible = true; samRoot.visible = bakRoot.visible = block.visible = floor.visible = false;
         const p = char.group.position;
         sfx?.(kind, [p.x, 0.8, p.z]);
         return;
       }
-      samRoot.visible = westRoot.visible = false;
+      if (kind === 'bakery') {
+        bakRoot.visible = true; samRoot.visible = westRoot.visible = block.visible = floor.visible = false;
+        const p = char.group.position;
+        sfx?.(kind, [p.x, 0.8, p.z]);
+        return;
+      }
+      samRoot.visible = westRoot.visible = bakRoot.visible = false;
       block.visible = true; floor.visible = true;
       edges.visible = !me; // 내 캐릭터는 카메라 바로 앞이라 모서리 줄이 화면을 가로지름 → 내 화면은 서리·금(2D)이 맡음
       iceMat.opacity = me ? 0.35 : 0.55;
@@ -360,6 +482,7 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       if (e >= c.D || e < -0.5) { this.stop(); return; }
       if (c.kind === 'samurai') { samurai(c, e, dt, cam); return; }
       if (c.kind === 'western') { western(c, e, dt, cam); return; }
+      if (c.kind === 'bakery') { bakery(c, e, dt, cam); return; }
       const p = c.char.group.position;
       // 떨림: 갇혀서 부르르(조금씩 세게) · 깨진 뒤엔 덜덜(크게 → 잦아듦). 캐릭터 자리는 다음 프레임에 게임이 다시 정함
       const shiver = e < FT.smash ? 0.004 + 0.01 * lin(e, FT.shiver, FT.smash) : 0.025 * (1 - lin(e, FT.smash, c.D));

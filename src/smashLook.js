@@ -38,6 +38,11 @@ export const SMASH_LOOKS = {
     glow: [[0, 'rgba(255,255,240,1)'], [0.28, 'rgba(255,215,100,0.92)'], [0.62, 'rgba(220,120,35,0.42)'], [1, 'rgba(160,70,15,0)']],
     trail: { head: '#fff2b8', tail: '#9e968e', w: 0.062, len: 0.28, alpha: 0.94, add: false, zig: 0 }, // 금빛 탄환 + 화약 연기 꼬리
   },
+  bakery: {
+    name: '🥖 갓 구운 스매시!', legend: true,
+    glow: [[0, 'rgba(255,255,245,1)'], [0.28, 'rgba(255,228,130,0.94)'], [0.62, 'rgba(235,155,60,0.42)'], [1, 'rgba(210,120,35,0)']],
+    trail: { head: '#ffe278', tail: '#fff7e6', w: 0.074, len: 0.25, alpha: 0.94, add: false, zig: 0 }, // 노릇한 금빛 + 하얀 밀가루 꼬리
+  },
   comic: {
     name: '💢 만화',
     glow: [[0, 'rgba(255,255,255,1)'], [0.35, 'rgba(255,255,255,0.8)'], [0.7, 'rgba(255,240,120,0.3)'], [1, 'rgba(255,240,120,0)']],
@@ -195,6 +200,33 @@ function scorchTex() {
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
   });
 }
+// 🥖 탁구대에 남는 밀가루 '푸석!' + 녹는 버터 한 조각 (갓 구운 스매시)
+function flourButterTex() {
+  return canvasTex(256, 256, (g, w) => {
+    const m = w / 2;
+    const gr = g.createRadialGradient(m, m, 6, m, m, m);
+    gr.addColorStop(0, 'rgba(255,253,246,0.96)');
+    gr.addColorStop(0.45, 'rgba(255,248,232,0.75)');
+    gr.addColorStop(0.8, 'rgba(255,244,220,0.28)');
+    gr.addColorStop(1, 'rgba(255,244,220,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, w);
+    // 흩뿌려진 밀가루 방울
+    g.fillStyle = 'rgba(255,252,244,0.85)';
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2 + rnd(-0.2, 0.2), r = rnd(48, 108);
+      g.beginPath(); g.arc(m + Math.cos(a) * r, m + Math.sin(a) * r, rnd(5, 14), 0, Math.PI * 2); g.fill();
+    }
+    // 가운데 녹는 노란 버터 한 조각
+    g.save(); g.translate(m, m); g.rotate(0.24);
+    g.fillStyle = 'rgba(255,216,74,0.55)';
+    g.beginPath(); g.ellipse(0, 4, 38, 30, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ffe566'; g.strokeStyle = '#d9981e'; g.lineWidth = 4;
+    g.beginPath(); g.roundRect(-24, -22, 48, 44, 8); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(255,255,245,0.65)';
+    g.beginPath(); g.roundRect(-16, -15, 16, 10, 4); g.fill();
+    g.restore();
+  });
+}
 
 export function createSmashLook(scene, camera, fx) {
   const glowTex = {};
@@ -339,7 +371,7 @@ export function createSmashLook(scene, camera, fx) {
   // ── 글자·터짐·그을음 (잠깐 보였다 사라지는 그림 몇 개) ──
   const pops = [];
   const texs = {};
-  const tex = (k) => texs[k] || (texs[k] = k === 'boom' ? boomTex() : k === 'scorch' ? scorchTex() : k === 'frost' ? frostTex() : k === 'slash' ? slashTex() : k === 'xcut' ? xcutTex() : k === 'muzzle' ? muzzlePopTex() : k === 'bullet' ? bulletTex() : k === 'kwang' ? wordTex('쾅!', '#ffffff', '#e8243c') : wordTex('퍽', '#ffe14d', '#1b1b1b'));
+  const tex = (k) => texs[k] || (texs[k] = k === 'boom' ? boomTex() : k === 'scorch' ? scorchTex() : k === 'frost' ? frostTex() : k === 'slash' ? slashTex() : k === 'xcut' ? xcutTex() : k === 'muzzle' ? muzzlePopTex() : k === 'bullet' ? bulletTex() : k === 'flour' ? flourButterTex() : k === 'kwang' ? wordTex('쾅!', '#ffffff', '#e8243c') : wordTex('퍽', '#ffe14d', '#1b1b1b'));
   function pop(kind, p, o) {
     let m;
     if (o.flat) {
@@ -452,6 +484,13 @@ export function createSmashLook(scene, camera, fx) {
         embT = t;
         fx.hit((emit) => emit({ tex: 'star4', n: 2, color: ['#ffffff', '#ff4838', '#ffb838'], size: 0.03 + 0.025 * c, grow: 0.3, life: 0.45, speed: 0.5, up: 0.15, drag: 2, add: true, spread: 0.16, spin: 8 }), ballV.toArray(), 2);
       }
+      if (look === 'bakery' && c > 0.05 && ball.visible && t - embT > 0.07) { // 밀가루 폴폴 + 따끈한 김 + 황금 부스러기
+        embT = t;
+        fx.hit((emit) => {
+          emit({ tex: 'puff', n: 2, color: '#fffbf0', size: 0.045 + 0.03 * c, grow: 1.8, life: 0.55, speed: 0.25, up: 0.45, g: -0.3, alpha: 0.65, spread: 0.12 });
+          emit({ tex: 'star4', n: 1, color: ['#fff6c4', '#ffd858'], size: 0.028 + 0.02 * c, grow: 0.3, life: 0.42, speed: 0.4, up: 0.25, add: true, spread: 0.14, spin: 7 });
+        }, ballV.toArray(), 2);
+      }
       if (look === 'fire' && c > 0.05 && ball.visible && t - embT > 0.05) { // 불씨가 위로 피어오름
         embT = t;
         fx.hit((emit) => {
@@ -496,6 +535,16 @@ export function createSmashLook(scene, camera, fx) {
           emit({ tex: 'ring', n: 1, color: '#d4ccc2', size: 0.07, grow: 6.0, life: 0.58, speed: 0, up: 0, alpha: 0.65, wait: 0.03 });
           emit({ tex: 'star4', n: 10, color: ['#ffffff', '#ffd452', '#ff8c24'], size: 0.055, grow: 0.5, life: 0.38, speed: 3.3, up: 0.3, drag: 2.8, add: true, spin: 9 });
           emit({ tex: 'puff', n: 6, color: '#cfc7bc', size: 0.08, grow: 2.2, life: 0.65, speed: 1.2, up: 0.45, drag: 3, alpha: 0.6 });
+        }, p, 2, fz);
+        return;
+      }
+      if (look === 'bakery') { // 🔔 땡! 황금 빵 고리 + 밀가루 팡 + 버터 별
+        flashT = 0.035; flashCol = 'radial-gradient(circle, rgba(255,253,235,0.9) 0%, rgba(255,220,115,0.48) 60%, rgba(220,145,55,0.18) 100%)';
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#fff8d6', size: 0.1, grow: 7.6, life: 0.34, speed: 0, up: 0, add: true });
+          emit({ tex: 'ring', n: 1, color: '#ffe072', size: 0.075, grow: 6.0, life: 0.48, speed: 0, up: 0, add: true, wait: 0.03 });
+          emit({ tex: 'star4', n: 12, color: ['#ffffff', '#ffe566', '#ffb43a'], size: 0.055, grow: 0.52, life: 0.42, speed: 3.1, up: 0.4, drag: 2.5, add: true, spin: 9 });
+          emit({ tex: 'puff', n: 8, color: '#fffbf0', size: 0.09, grow: 2.3, life: 0.62, speed: 1.5, up: 0.4, drag: 2.8, alpha: 0.78 });
         }, p, 2, fz);
         return;
       }
@@ -567,6 +616,15 @@ export function createSmashLook(scene, camera, fx) {
         }, q, 2);
         return;
       }
+      if (look === 'bakery') { // 탁구대에 밀가루 '푸석!' + 녹는 버터 한 조각 + 따끈한 김
+        pop('flour', [p[0], TY + 0.004, p[2]], { flat: true, size: 0.52, life: 2.3 });
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#ffe566', size: 0.085, grow: 6.2, life: 0.36, speed: 0, up: 0, add: true });
+          emit({ tex: 'puff', n: 7, color: '#fffbf0', size: 0.075, grow: 2.4, life: 0.85, speed: 0.8, up: 0.45, g: -0.15, alpha: 0.78 });
+          emit({ tex: 'star4', n: 8, color: ['#ffffff', '#ffe566', '#ffb43a'], size: 0.045, grow: 0.45, life: 0.45, speed: 2.0, up: 1.4, g: 3.5, add: true, spin: 9 });
+        }, q, 2);
+        return;
+      }
       if (look === 'fire') {
         pop('scorch', [p[0], TY + 0.004, p[2]], { flat: true, size: 0.26, life: 1.3 });
         fx.hit((emit) => {
@@ -634,7 +692,7 @@ export function smashImage(it, px = 128) {
   const c = document.createElement('canvas');
   c.width = c.height = px;
   const g = c.getContext('2d'), m = px / 2, k = px / 128;
-  const bg = { basic: ['#fff7d6', '#e7b84a'], fire: ['#ffe2a8', '#ff5a1c'], bolt: ['#e2f4ff', '#3d7dff'], comic: ['#ffffff', '#ffd23d'], winter: ['#f2fbff', '#3d8fe0'], samurai: ['#ffd89a', '#b3122a'], western: ['#ffe7a8', '#b85616'] }[id] || ['#ffffff', '#cccccc'];
+  const bg = { basic: ['#fff7d6', '#e7b84a'], fire: ['#ffe2a8', '#ff5a1c'], bolt: ['#e2f4ff', '#3d7dff'], comic: ['#ffffff', '#ffd23d'], winter: ['#f2fbff', '#3d8fe0'], samurai: ['#ffd89a', '#b3122a'], western: ['#ffe7a8', '#b85616'], bakery: ['#fff9e6', '#d88c3a'] }[id] || ['#ffffff', '#cccccc'];
   const gr = g.createRadialGradient(m, m, 4 * k, m, m, 62 * k);
   gr.addColorStop(0, bg[0]); gr.addColorStop(1, bg[1]);
   g.fillStyle = gr; g.beginPath(); g.arc(m, m, 60 * k, 0, Math.PI * 2); g.fill();
@@ -673,6 +731,13 @@ export function smashImage(it, px = 128) {
     for (let i = 0; i <= n * 2; i++) { const a = (i / (n * 2)) * Math.PI * 2 - Math.PI / 2, r = (i % 2 ? 19 : 46) * k; g[i ? 'lineTo' : 'moveTo'](m + Math.cos(a) * r, m + Math.sin(a) * r); }
     g.closePath(); g.fillStyle = '#ffd452'; g.strokeStyle = '#6b2c08'; g.lineWidth = 5 * k; g.stroke(); g.fill();
     g.fillStyle = '#2b1104'; g.beginPath(); g.arc(m, m, 9 * k, 0, Math.PI * 2); g.fill();
+  } else if (id === 'bakery') { // 민트 토스터 + 튀어나오는 노릇한 빵
+    g.fillStyle = '#f2a43b'; g.strokeStyle = '#5c2e12'; g.lineWidth = 4.5 * k;
+    g.beginPath(); g.roundRect(36 * k, 22 * k, 56 * k, 42 * k, 12 * k); g.fill(); g.stroke();
+    g.fillStyle = '#ffe566'; g.beginPath(); g.roundRect(54 * k, 32 * k, 20 * k, 14 * k, 4 * k); g.fill();
+    g.fillStyle = '#7ee0c6'; g.strokeStyle = '#3d5e54'; g.lineWidth = 5 * k;
+    g.beginPath(); g.roundRect(24 * k, 56 * k, 80 * k, 48 * k, 14 * k); g.fill(); g.stroke();
+    g.fillStyle = '#ff9a52'; g.beginPath(); g.arc(107 * k, 74 * k, 7 * k, 0, Math.PI * 2); g.fill();
   } else { // 기본: 반짝이는 공 + 고리
     g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 6 * k; g.beginPath(); g.arc(m, m, 40 * k, 0, Math.PI * 2); g.stroke();
     const st = 10; g.beginPath();
