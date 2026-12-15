@@ -41,9 +41,11 @@
 1. `A small cozy furniture shop building in a sunny campus plaza, big display window showing a sofa, a lamp and a rug, a striped awning, a wooden sign board without text, potted plants by the door`
 2. `A cute low-poly furniture store with an outdoor display of chairs and a small table on the sidewalk, warm wooden facade, round windows`
 
-### 0-7. 🏢 부동산 (광장 — 집 사기·넓히기, 12/15 사용자 제안)
-1. `A small cute real estate office building in a sunny campus plaza, a big front window showing tiny house models on little display stands (a wooden cabin, a square cottage, a two-room house with a big glass wall), a pitched roof with a small chimney, a big key-shaped ornament above the door, a round sign board without text, potted plants by the door`
-2. `A cozy low-poly real estate agency shaped like a little house with a striped awning, a display board of framed house pictures beside the door (no text), a small bench in front, a mailbox shaped like a tiny house`
+### 0-7. 🏢 부동산 (광장 — 집 사기·넓히기, 12/15 사용자: **지붕 위에 큰 열쇠**)
+1. `A small cute real estate office building in a sunny campus plaza, a giant shiny golden house key sculpture standing proudly on top of the roof as the shop's landmark (the key is as big as half the building), a big front window showing tiny house models on little display stands (a wooden cabin, a square cottage, a two-room house with a big glass wall), a light blue door, potted plants and a small bench by the door, a round sign board without text`
+2. `A cozy low-poly real estate agency shaped like a little house with a steep blue tiled roof, a huge golden key lying diagonally across the roof ridge like a giant rooftop sign, a striped awning over a display window full of tiny house models, flower boxes under the window, a mailbox shaped like a tiny house`
+3. `Front three-quarter view of a cheerful little real estate shop, its rooftop topped with an oversized golden key standing upright on a small round pedestal, the key's round head has a house-shaped cutout, warm cream walls, blue window frames, a display window with miniature houses, stone path in front`
+- 공통 꼬리말 그대로(`bright cheerful daylight` …). 열쇠가 작게 나오면 `the key must be clearly visible from far away` 를 덧붙이기.
 
 ### 0-6. 기본 가구 8개 (스타터팩) — 한 장에 모아 보기
 1. `A neat game item sheet of 8 cozy furniture pieces on a plain light background, evenly spaced: a single bed, a small desk, a chair, a round rug, a floor lamp, a potted plant, a small fish tank, a picture frame, each shown from the same three-quarter angle`

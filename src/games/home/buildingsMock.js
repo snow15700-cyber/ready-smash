@@ -1,6 +1,7 @@
 // 🏠 내 집 시안 묶음 ③ — 광장 새 건물 3채 모양 + 광장 자리 후보 (home-mock.html ?v=B-1 · B-2 · B-3 · M-1 · M-2)
 import * as THREE from 'three';
 import { buildCampus } from '../../campusBuild.js';
+import { KIM_SPOT, TABLE_SPOTS } from '../../campusLayout.js';
 import { buildFurnitureShop, buildGarage, buildRealEstate } from './plazaBuildings.js';
 import { rbox, toon } from './homeBuild.js';
 
@@ -33,7 +34,27 @@ function mapView(k, combo) {
   return { noChar: true, cam: { target: [0, 0, 13], dir: [0.05, 2.0, 1], dist: 100 } };
 }
 
+// 탁구대 둘레 8m 비우기 (12/15 사용자) + 광장 넓히기 후보 땅 (보기만)
+function clearView(k) {
+  const { root } = buildCampus(); k.root.add(root);
+  const red = new THREE.MeshBasicMaterial({ color: 0xe0333c, transparent: true, opacity: 0.32, depthWrite: false });
+  for (const [x, z] of [...TABLE_SPOTS, KIM_SPOT]) {
+    const c = new THREE.Mesh(new THREE.CircleGeometry(8, 48), red); c.rotation.x = -Math.PI / 2; c.position.set(x, 0.3, z); c.renderOrder = 3; k.root.add(c);
+  }
+  const zone = (x0, z0, x1, z1, col, text) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.45, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, 0.35, (z0 + z1) / 2); m.renderOrder = 3; k.root.add(m);
+    const t = tag(text); t.position.set((x0 + x1) / 2, 6, (z0 + z1) / 2); k.root.add(t);
+  };
+  zone(35, -12, 55, 32, 0x7cc46a, 'A 동쪽 새 땅 (20m)');
+  zone(-58, -12, -39, 32, 0x6fa0e0, 'B 서쪽 새 땅 (20m)');
+  for (const [id, S] of Object.entries(SPOTS)) { const t = tag(`${id} ${S.name}`); t.scale.multiplyScalar(0.7); t.position.set(S.x, 5, S.z); k.root.add(t); }
+  return { noChar: true, cam: { target: [-1, 0, 10], dir: [0.02, 2.4, 1], dist: 150 } };
+}
+
 export const BUILDING_VIEWS = [
+  { id: 'M-0', size: 'M', ref: 'map', name: '탁구대 둘레 8m(빨간 원) + 넓힐 땅 후보', note: '빨간 원 안에는 건물을 안 놓음 · A = 동쪽 바다 쪽 새 땅 · B = 서쪽 새 땅',
+    build(k) { return clearView(k); } },
   { id: 'B-1', size: 'B', ref: '0-4', name: '🚗 작은 차고', note: '둥근 지붕 + 민트 갈빗대 · 파란 셔터 · 빨간 로드스터 · 3.4×4.4m',
     build(k) { ground(k, 9, 10); k.root.add(buildGarage()); return { spawn: [2.3, 3.6], cam: { target: [0, 1.1, 0.8], dir: [-0.75, 0.75, 1], dist: 15 } }; } },
   { id: 'B-2', size: 'B', ref: '0-5', name: '🛋️ 가구점', note: '주황 기와 · 줄무늬 차양 · 진열창 안 소파·스탠드 · 밖 의자 세트 · 6.6×4.4m',

@@ -38,7 +38,7 @@ Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, n
 sun.position.set(-6, 14, 9); scene.add(sun); scene.add(sun.target);
 const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
 const orbit = new OrbitControls(cam, canvas);
-orbit.enableDamping = true; orbit.maxPolarAngle = Math.PI * 0.47; orbit.minDistance = 3; orbit.maxDistance = 60;
+orbit.enableDamping = true; orbit.maxPolarAngle = Math.PI * 0.47; orbit.minDistance = 3; orbit.maxDistance = 300;
 
 const char = makeCharacter('#e0333c');
 let house = null, kit = null, cur = null, grid = q.get('grid') === '1', eye = q.get('cam') === 'eye', spin = false;
