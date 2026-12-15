@@ -12,12 +12,13 @@ import { ISLAND_BUILDINGS, toWorld } from '../../campusLayout.js';
 import { watchIcons } from '../../emojiIcons.js';
 import { HOUSE_PLANS } from './plans.js';
 import { SIZE_NAME } from './rules.js';
+import { REALTY_FRONT } from './plazaRealty.js';
 
 export const GARAGE_FRONT = toWorld(ISLAND_BUILDINGS.garage, 0, 3.4); // 섬 차고 셔터 앞 돌길 (나올 때 서는 곳)
 const OPEN_MS = 900, CLOSE_MS = 380;
 const $ = (id) => document.getElementById(id);
 
-let cover = null, view = null, inHome = false, moving = false, homeLoad = { busy: false, at: -1e9 };
+let cover = null, view = null, inHome = false, mode = 'own', modelId = '', moving = false, homeLoad = { busy: false, at: -1e9 };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // 지금 들어가면 안 되는 이유 (없으면 '')
@@ -63,10 +64,25 @@ async function enter() {
     addon('realty')?.spots?.realestate?.();
     return;
   }
+  await go(plan, 'own');
+}
+// 🏡 모델 하우스 구경 (부동산 창 [👀 들어가 보기]) — 안 산 집도 혼자 들어가 걸어 보기 · 손님도 됨 · 내 집이면 그냥 내 집으로
+async function visit(id) {
+  if (inHome || moving) return;
+  const plan = HOUSE_PLANS.find((p) => p.id === id);
+  if (!plan) return;
+  const why = busyWhy();
+  if (why) { hud.toast(why, 2200); return; }
+  await go(plan, account.loggedIn && account.home?.house === id ? 'own' : 'model');
+}
+async function go(plan, m) {
+  mode = m; modelId = plan.id;
   moving = true;
   if (!cover) build();
   if (plazaApi.seat?.()) plazaApi.unseat?.(); // 탁구대 자리에서 내려옴
-  cover.querySelector('.hm-name').textContent = `🏠 ${plan.name} · ${SIZE_NAME[plan.size]}`;
+  cover.querySelector('.hm-name').textContent = `${m === 'model' ? '🏡 모델 하우스' : '🏠'} ${plan.name} · ${SIZE_NAME[plan.size]}`;
+  cover.querySelector('.hm-exit').textContent = m === 'model' ? '🏢 부동산으로' : '🚪 광장으로';
+  cover.classList.toggle('model', m === 'model');
   cover.classList.remove('door-open');
   cover.classList.add('on', 'door-shut'); // 문이 닫힌 막이 먼저 덮음
   playUI('click');
@@ -107,14 +123,16 @@ async function leave(quiet = false, stay = false) {
   view?.dispose(); view = null;
   inHome = false;
   document.body.classList.remove('home-on');
-  if (!stay) plazaApi.jump?.(GARAGE_FRONT); // 섬 차고 앞에 섬 (카메라도 거기로)
+  const model = mode === 'model';
+  if (!stay) plazaApi.jump?.(model ? REALTY_FRONT : GARAGE_FRONT); // 내 집 = 섬 차고 앞 · 모델 하우스 = 부동산 진열창 앞 (카메라도 거기로)
   plazaApi.sendInfo?.();
   await wait(60);
   cover.classList.add('fade-out');
   await wait(320);
   cover.classList.remove('on', 'door-shut', 'fade-out');
   moving = false;
-  if (!quiet) hud.toast('🏓 광장으로 나왔어요 · 섬 차고 앞', 1800);
+  if (model && !stay) { if (!quiet) addon('realty')?.reopen?.(modelId); } // 부동산 창을 그 집으로 다시 열기
+  else if (!quiet) hud.toast('🏓 광장으로 나왔어요 · 섬 차고 앞', 1800);
 }
 
 // 광장 왼쪽 아래 버튼: 손님은 숨김 · 집이 없으면 '🏠 내 집 사기'
@@ -142,13 +160,14 @@ function frame() {
 registerAddon({
   id: 'home',
   key: 'hm', // 광장 상태 칸 (⚠️ 바꾸지 않기) — 1 = 내 집에 있음
-  state: () => (inHome ? 1 : null),
-  clean: (v) => (v === 1 ? 1 : null),
-  away: (p) => p.hm === 1, // 광장에서 그 사람 캐릭터를 안 그림
-  whoRow: (p) => (p.hm === 1 ? { where: '🏠 집에 있음' } : null), // 놀러 가기 버튼은 5단계
+  state: () => (inHome ? (mode === 'model' ? 2 : 1) : null), // 1 = 내 집 · 2 = 🏡 모델 하우스 구경
+  clean: (v) => (v === 1 || v === 2 ? v : null),
+  away: (p) => !!p.hm, // 광장에서 그 사람 캐릭터를 안 그림
+  whoRow: (p) => (p.hm === 1 ? { where: '🏠 집에 있음' } : p.hm === 2 ? { where: '🏡 모델 하우스 구경 중' } : null), // 놀러 가기 버튼은 5단계
+  visit,
   yieldTo: () => { if (inHome) leave(true, true); }, // ⚡ 빠른 매치 GO 등 다른 일이 화면을 가져갈 때
   frame,
   hidden: renderBtn,
 });
 
-export const homeDebug = { enter, leave, get view() { return view?.debug; }, get inHome() { return inHome; } };
+export const homeDebug = { enter, visit, leave, get mode() { return mode; }, get view() { return view?.debug; }, get inHome() { return inHome; } };
