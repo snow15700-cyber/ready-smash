@@ -224,11 +224,22 @@ function setInfo(it) {
   }).join('');
 }
 
-// 🎄 크리스마스 전설 아이템이 하는 일 (크게 보기 카드에 한 줄) — 실제 효과: fx.js · balls.js · xmas/tables.js · arena-snow.js · hats.js · outfits.js
-const XMAS_FX = {
-  paddle_xmas_cane: '칠 때 황금 별·눈가루가 반짝 (스매시면 더 크게)',
-  paddle_xmas_gift: '칠 때 리본·별이 팡! (스매시면 더 크게)',
-  ball_xmas_snow: '튈 때 눈가루 · 날아갈 때 눈꽃 꼬리',
+// ✨ 전설 탁구채·공·🎄 크리스마스 전설 아이템이 하는 일 (크게 보기 카드에 한 줄)
+//  실제 효과: fx.js(탁구채, 퍼펙트일수록 크게) · balls.js · xmas/tables.js · arena-snow.js · hats.js · outfits.js — 효과를 바꾸면 여기도
+const LEGEND_FX = {
+  paddle_pan: '칠 때 기름이 탁! 튀고 김이 모락 (퍼펙트면 불꽃까지)',
+  paddle_guitar: '칠 때 음표가 둥실 (퍼펙트면 더 많이)',
+  paddle_keyboard: '칠 때 키캡이 톡톡 (퍼펙트면 ㅋㅋㅋ)',
+  paddle_mouse: '칠 때 클릭 물결·화살표 (퍼펙트면 더블클릭)',
+  paddle_phone: '칠 때 하트·좋아요가 뿅뿅 (잘 칠수록 더 많이)',
+  paddle_duck: '칠 때 물이 첨벙·비눗방울 (잘 칠수록 더 많이)',
+  paddle_hammer: "칠 때 별이 팡 + '뿅!' (잘 칠수록 더 크게)",
+  paddle_xmas_cane: '칠 때 황금 별·눈가루가 반짝 (퍼펙트면 더 크게)',
+  paddle_xmas_gift: '칠 때 리본·별이 팡! (퍼펙트면 더 크게)',
+  ball_asteroid: '튈 때 충격파·돌 조각 + 탁구대에 충돌 자국 · 불꼬리 (스매시면 더 크게)',
+  ball_dragon: '튈수록 금이 더 가고 불씨가 튀어요 · 스매시 때 날개를 펼쳐요',
+  ball_sun: '튈 때 불꽃 + 탁구대에 불꽃 자국 · 스매시면 플레어 폭발',
+  ball_xmas_snow: '튈 때 눈가루 · 날아갈 때 눈꽃 꼬리 (스매시면 더 크게)',
   table_xmas_ginger: '공이 튀면 창문이 반짝·젤리 별 (스매시면 더 크게)',
   table_xmas_sled: '공이 튀면 금빛 반짝·별 (스매시면 더 크게)',
   bg_snow: '스매시 득점 시 특별한 연출 (마을 불빛·트리 점등·오로라·산타 썰매)',
@@ -253,9 +264,9 @@ function renderSpot() {
   const snd = (it.sound ? ` · ${ic('volume')} 특별한 소리` : '') // 소리 이름은 보여 주지 않는다 (사용자 결정)
     + (it.hatch ? ` · ${ic('sparkle')} 스매시 득점 시 특별한 효과` : '') // 계란·드래곤 알: 깨지고 병아리·아기 용
     + (it.cat === 'table' && it.grade === 'rare' ? ` · ${ic('sparkle')} 공이 튀면 반응해요` : '')
-    + (it.cat === 'table' && it.grade === 'legend' && !XMAS_FX[it.id] ? ` · ${ic('sparkle')} 스매시 득점·긴 랠리에 특별한 효과` : '')
+    + (it.cat === 'table' && it.grade === 'legend' && !LEGEND_FX[it.id] ? ` · ${ic('sparkle')} 스매시 득점·긴 랠리에 특별한 효과` : '')
     + (it.cat === 'smash' ? ` · ${ic('sparkle')} 내가 스매시할 때 모두에게 보여요` : '')
-    + (XMAS_FX[it.id] ? ` · ${ic('sparkle')} ${XMAS_FX[it.id]}` : '');
+    + (LEGEND_FX[it.id] ? ` · ${ic('sparkle')} ${LEGEND_FX[it.id]}` : '');
   $('spot-desc').innerHTML = status + snd + setInfo(it);
   let acts = '';
   if (isOn) acts += `<span class="pill">${ic('check')} 장착 중</span>`;
