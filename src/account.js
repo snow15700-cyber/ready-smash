@@ -51,6 +51,7 @@ function setUser(player, token) {
   account.player = { ...EMPTY_STATS, ...player };
   account.shop = null;
   account.outfitSets = null;
+  account.home = null;
   account.ach = null;
   account.nick = player.nick;
   account.guest = false;
@@ -362,6 +363,24 @@ export async function setOutfitIcon(slot, icon) {
 export async function wearOutfitSet(slot) {
   if (!account.loggedIn) return { status: 'guest' };
   return takeShop(await call('pingpong_outfit_set_wear', { p_token: token(), p_slot: slot }));
+}
+// 🏢 집 사기 (supabase/122_home_buy.sql, 🏠 내 집 7단계). account.home = { house: '1-A' | null, moves } | null(아직 안 불러옴)
+account.home = null;
+export async function loadHome() {
+  if (!account.loggedIn) return { status: 'guest' };
+  const r = await call('pingpong_home_get', { p_token: token() });
+  if (r.status === 'ok') account.home = { house: r.house || null, moves: r.moves || 0 };
+  return r;
+}
+// 사기·이사: 가격은 서버가 계산. 결과 ok면 코인·내 집을 바로 고쳐 둠
+export async function buyHome(house) {
+  if (!account.loggedIn) return { status: 'guest' };
+  const r = await call('pingpong_home_buy', { p_token: token(), p_house: house });
+  if (r.status === 'ok') {
+    account.home = { house: r.house, moves: (account.home?.moves || 0) + (r.moved_from ? 1 : 0) };
+    if (account.player && Number.isFinite(r.coins)) account.player.coins = r.coins;
+  }
+  return r;
 }
 // 테스트용 감정표현 모두 받기 (가짜 서버에서만, 5단계에서 뽑기 통에 넣기 전까지 시험용)
 export async function testEmotes() {

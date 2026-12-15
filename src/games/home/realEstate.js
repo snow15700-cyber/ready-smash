@@ -3,7 +3,8 @@
 // ✅ 12/15 사용자: 집은 한 채만(새로 사면 이사, 코인은 안 돌려줌) · 크기 순서 없이 아무거나 바로.
 import * as THREE from 'three';
 import { watchIcons } from '../../emojiIcons.js';
-import { account } from '../../account.js';
+import { account, buyHome, loadHome } from '../../account.js';
+import { renderMe } from '../../ui/login.js';
 import { hud } from '../../ui/hud.js';
 import { playUI } from '../../audio.js';
 import { houseKit } from './homeBuild.js';
@@ -54,7 +55,8 @@ const css = `
 const ORDER = ['1-A', '1-B', '1-C', '2-A', '2-B', '2-C', '3-A', '3-B'];
 const PLANS = ORDER.map((id) => HOUSE_PLANS.find((p) => p.id === id)).filter(Boolean);
 const fmt = (n) => n.toLocaleString('ko-KR');
-const myHouse = () => account.player?.house || null; // 2단계에서 서버 값(지금 사는 집 id)이 들어옴
+const myHouse = () => account.home?.house || null; // 서버 값(122 pingpong_home_get) — 창을 열 때 불러옴
+let homeSt = 'idle', busy = false; // homeSt: 'load' 불러오는 중 · 'ok' · 'err' 서버 안 됨(122 실행 전 등)
 
 let el = null, cur = PLANS[0], sure = false;
 const thumbs = {}; // id → 그림 주소 (한 번 찍으면 계속 씀)
@@ -158,7 +160,7 @@ function build() {
       <div class="info"><h4><span class="nm"></span><small class="sz"></small></h4><div class="nt"></div><div class="rooms"></div></div>
       <div class="buy"><span class="pr"></span><button type="button" class="go"></button></div><div class="warn"></div></div>
     <div class="panel list">${grp(1)}${grp(2)}${grp(3)}
-      <div class="foot">🔑 집은 <b>한 채</b>만 가질 수 있어요. 다른 집을 사면 그 집으로 <b>이사</b>해요 (살던 집 코인은 돌려받지 않아요).<br>🚧 집에 들어가기·가구 놓기는 곧 열려요!</div></div></div></div>`;
+      <div class="foot">🔑 집은 <b>한 채</b>만 가질 수 있어요. 다른 집을 사면 그 집으로 <b>이사</b>해요 (살던 집 코인은 돌려받지 않아요).<br>🚧 산 집에 들어가기·가구 놓기는 곧 열려요!</div></div></div></div>`;
   document.body.appendChild(el); watchIcons(el);
   for (const ev of ['pointerdown', 'pointerup', 'keydown', 'wheel']) el.addEventListener(ev, (e) => { e.stopPropagation(); if (ev === 'keydown' && e.key === 'Escape') closeRealty(); });
   el.addEventListener('click', (e) => {
@@ -186,7 +188,8 @@ function roomAreas(plan) {
 function render() {
   const mine = myHouse(), owned = mine === cur.id;
   const mp = PLANS.find((p) => p.id === mine);
-  el.querySelector('.now').textContent = !account.loggedIn ? '손님은 집을 살 수 없어요' : mp ? `지금 사는 집: ${mp.name}` : '아직 집이 없어요';
+  const waitSv = account.loggedIn && homeSt !== 'ok';
+  el.querySelector('.now').textContent = !account.loggedIn ? '손님은 집을 살 수 없어요' : homeSt === 'load' ? '내 집 확인 중…' : homeSt === 'err' ? '서버 준비 중이에요' : mp ? `지금 사는 집: ${mp.name}` : '아직 집이 없어요';
   el.querySelector('.nm').textContent = cur.name;
   el.querySelector('.sz').textContent = SIZE_NAME[cur.size];
   el.querySelector('.nt').textContent = cur.note;
@@ -198,8 +201,8 @@ function render() {
   el.querySelector('.pr').innerHTML = `🪙 ${fmt(price)}${account.loggedIn ? `<small>내 코인 ${fmt(coins)}</small>` : ''}`;
   const go = el.querySelector('.go');
   go.classList.toggle('sure', sure);
-  go.disabled = !account.loggedIn || owned || coins < price;
-  go.textContent = !account.loggedIn ? '🔒 로그인하면 살 수 있어요' : owned ? '🏠 살고 있어요' : coins < price ? '🪙 코인이 모자라요' : sure ? (mine ? '✔ 정말 이사할래요' : '✔ 정말 살래요') : (mine ? '🔑 이 집으로 이사' : '🔑 이 집 사기');
+  go.disabled = !account.loggedIn || waitSv || busy || owned || coins < price;
+  go.textContent = !account.loggedIn ? '🔒 로그인하면 살 수 있어요' : homeSt === 'load' ? '확인 중…' : homeSt === 'err' ? '🚧 서버 준비 중' : busy ? '사는 중…' : owned ? '🏠 살고 있어요' : coins < price ? '🪙 코인이 모자라요' : sure ? (mine ? '✔ 정말 이사할래요' : '✔ 정말 살래요') : (mine ? '🔑 이 집으로 이사' : '🔑 이 집 사기');
   el.querySelector('.warn').textContent = sure ? (mine ? `⚠️ 지금 집(${mp?.name || mine})은 없어지고 코인은 돌려받지 않아요. 한 번 더 누르면 ${fmt(price)}코인으로 이사해요.` : `한 번 더 누르면 ${fmt(price)}코인으로 사요.`) : '';
   for (const c of el.querySelectorAll('.card')) {
     c.classList.toggle('on', c.dataset.id === cur.id);
@@ -216,21 +219,44 @@ function pick(id) {
   if (ren) showHouse(p);
   render();
 }
-function onBuy() {
+async function onBuy() {
+  if (busy) return;
   if (!sure) { sure = true; playUI('click'); render(); return; } // 두 번 눌러야 삼 (실수 막기)
-  sure = false; render();
-  // 2단계: 서버(SQL 122)로 진짜 사기 — 지금은 창 모양만
-  hud.toast('🚧 집 사기는 다음 단계에서 열려요 (지금은 구경만)', 2400);
+  sure = false; busy = true; render();
+  const plan = cur, r = await buyHome(plan.id);
+  busy = false;
+  if (r.status === 'ok') {
+    playUI('coin'); renderMe();
+    hud.toast(r.moved_from ? `🚚 ${plan.name}(으)로 이사했어요!` : `🎉 ${plan.name} — 내 집이 생겼어요!`, 2800);
+  } else if (r.status === 'same') hud.toast('🏠 이미 이 집에 살고 있어요', 2000);
+  else if (r.status === 'coins') { hud.toast(`🪙 코인이 모자라요 (${fmt(r.price)}코인)`, 2200); if (account.player && Number.isFinite(r.coins)) account.player.coins = r.coins; }
+  else if (r.status === 'shop_closed') hud.toast('🚨 지금은 상점이 잠시 닫혀 있어요', 2400);
+  else if (r.status === 'no_session') hud.toast('🔒 로그인이 풀렸어요. 다시 로그인해 주세요', 2400);
+  else hud.toast('잠깐 연결이 안 돼요. 다시 눌러 주세요', 2200);
+  if (el?.classList.contains('open')) render();
 }
+async function fetchHome() {
+  if (!account.loggedIn) return;
+  if (!account.home) homeSt = 'load';
+  else homeSt = 'ok'; // 이미 아는 값으로 먼저 보여 주고 새로 받음
+  render();
+  const r = await loadHome();
+  homeSt = r.status === 'ok' ? 'ok' : account.home ? 'ok' : 'err';
+  if (r.status === 'ok' && el?.classList.contains('open')) { const p = PLANS.find((q) => q.id === myHouse()); if (p && cur !== p && !sure && homeSt === 'ok' && firstLoad) { cur = p; if (ren) showHouse(p); } }
+  firstLoad = false;
+  if (el?.classList.contains('open')) render();
+}
+let firstLoad = true;
 
 export function openRealty() {
   if (!el) build();
   const mine = myHouse();
   cur = PLANS.find((p) => p.id === mine) || cur;
-  sure = false;
+  sure = false; firstLoad = !account.home;
   el.classList.add('open');
   startView();
   render();
+  fetchHome();
 }
 export function closeRealty() {
   if (!el?.classList.contains('open')) return;

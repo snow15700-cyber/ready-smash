@@ -172,6 +172,25 @@ async function sqlCheck() {
   const ow = json(`public.pingpong_outfit_set_wear(${tk}, 1)`);
   must(ow.status === 'ok' && ow.player.equip.paddle === 'paddle_gold' && ow.player.equip.head === headBefore && JSON.stringify(ow.skipped) === '["head_gone_zz"]',
     '119: 옷 세트 입기가 이상해요(가진 것만·없는 것은 skipped): ' + JSON.stringify(ow).slice(0, 240));
+  // 122 🏢 집 사기: 가격은 서버(원룸 2,000·투룸 6,000·쓰리룸 15,000) · 한 채만(사면 이사, 코인 안 돌려줌) · 같은 집 same · 모르는 집 bad · 모자라면 coins
+  {
+    const c0 = psql(DB, `select coins from public.pingpong_players where nick = '점검봇';`).trim();
+    psql(DB, `update public.pingpong_players set coins = 7000 where nick = '점검봇';`);
+    must(json(`public.pingpong_home_get(${tk})`).house === null, '122: 처음인데 집이 있어요');
+    must(json(`public.pingpong_home_buy(${tk}, '9-Z')`).status === 'bad', '122: 없는 집이 사져요');
+    const h1 = json(`public.pingpong_home_buy(${tk}, '1-A')`);
+    must(h1.status === 'ok' && h1.coins === 5000 && h1.price === 2000 && h1.moved_from === null, '122: 원룸 사기가 이상해요: ' + JSON.stringify(h1));
+    must(json(`public.pingpong_home_buy(${tk}, '1-A')`).status === 'same', '122: 같은 집을 또 사져요');
+    const h2 = json(`public.pingpong_home_buy(${tk}, '2-A')`);
+    must(h2.status === 'coins' && h2.price === 6000, '122: 코인이 모자란데 투룸이 사져요: ' + JSON.stringify(h2));
+    psql(DB, `update public.pingpong_players set coins = 7000 where nick = '점검봇';`);
+    const h3 = json(`public.pingpong_home_buy(${tk}, '2-A')`);
+    must(h3.status === 'ok' && h3.coins === 1000 && h3.moved_from === '1-A', '122: 이사가 이상해요: ' + JSON.stringify(h3));
+    const hg = json(`public.pingpong_home_get(${tk})`);
+    must(hg.house === '2-A' && hg.moves === 1, '122: 이사 뒤 내 집이 이상해요: ' + JSON.stringify(hg));
+    must(psql(DB, `select count(*) from public.pingpong_coin_log l join public.pingpong_players p on p.id = l.player_id where p.nick = '점검봇' and l.src = 'home_buy';`).trim() === '2', '122: 코인 기록(home_buy)이 2줄이 아니에요');
+    psql(DB, `update public.pingpong_players set coins = ${+c0 || 0} where nick = '점검봇';`);
+  }
   // 67 감정표현 4칸: 안 가진 것 X (68부터 위 뽑기에서 감정표현이 나올 수 있어 먼저 비움)
   psql(DB, `delete from public.pingpong_inventory v using public.pingpong_players p where v.player_id = p.id and p.nick = '점검봇' and v.item_id like 'emote_%';`);
   must(psql(DB, `select count(*) from public.pingpong_items where cat = 'emote' and on_sale;`).trim() === '25', '68: 감정표현 25개가 뽑기 통에 안 들어갔어요');
