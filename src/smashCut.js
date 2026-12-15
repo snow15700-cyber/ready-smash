@@ -105,9 +105,25 @@ export function createSmashCut(scene, camera, fx, sfx) {
   const flakes = [];
   for (let i = 0; i < SNOW; i++) flakes.push({ a: rnd(0, Math.PI * 2), r: rnd(0.3, 1.2), y: rnd(-0.4, 0.6), w: rnd(2, 4.5) });
 
-  // ── 배경: 밤하늘 + 오로라 + 별 (코드로 그린 그림 한 장) ──
+  // ── 배경: AI 그림(/smash-bg/winter.webp) 우선 로드, 없으면 밤하늘 + 오로라 코드 배경 ──
   let bgTex = null;
+  let extTried = false;
+  function tryLoadExtBg() {
+    if (extTried || typeof Image === 'undefined') return;
+    extTried = true;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const tex = new THREE.Texture(img);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.needsUpdate = true;
+      bgTex = tex;
+      api.onTex?.(tex);
+    };
+    img.src = '/smash-bg/winter.webp';
+  }
   function getBg() {
+    tryLoadExtBg();
     if (bgTex || typeof document === 'undefined') return bgTex;
     bgTex = canvasTex(1024, 576, (g, w, h) => {
       const sky = g.createLinearGradient(0, 0, 0, h);

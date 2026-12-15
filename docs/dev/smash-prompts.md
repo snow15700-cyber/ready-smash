@@ -42,6 +42,6 @@
 ## 고른 그림
 | 전설 | 저장 경로 | 상태 |
 |---|---|---|
-| ⚔️ 무사 일섬 | `public/smash-bg/samurai.webp` | ⏳ 사용자 생성 대기 (현재 코드 배경 자동 적용) |
-| ❄️ 영원한 겨울 | `public/smash-bg/winter.webp` | ⏳ 사용자 생성 대기 (현재 코드 배경 자동 적용) |
-| 🤠 황야의 한 발 | `public/smash-bg/western.webp` | ⏳ 추후 |
+| ⚔️ 무사 일섬 | `public/smash-bg/samurai.webp` | ✅ 적용 완료 (70KB) |
+| ❄️ 영원한 겨울 | `public/smash-bg/winter.webp` | ✅ 적용 완료 (66KB) |
+| 🤠 황야의 한 발 | `public/smash-bg/western.webp` | ✅ 저장 완료 (69KB, 황야의 한 발 제작 시 자동 연결) |
