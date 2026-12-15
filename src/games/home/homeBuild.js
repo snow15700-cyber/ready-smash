@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { TOON } from '../../outfits.js';
 import { canvasTex, seeded } from '../../arena-kit.js';
+import { wallpaperOf, floorOf } from './surfaces.js';
 
 export const WALL_H = 2.6; // 벽 높이 (캐릭터 키 약 1.35m)
 export const WALL_T = 0.16; // 벽 두께
@@ -90,7 +91,9 @@ export function wall(p, a, b, o = {}) {
   const geo = new THREE.ExtrudeGeometry(s, { depth: t - bev * 2, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 2, curveSegments: 28 });
   geo.translate(0, 0, -(t - bev * 2) / 2);
   const paint = o.planks ? toon(o.paint ?? COL.cream, { map: plankWallTex() }) : toon(o.paint ?? COL.cream);
-  const mesh = new THREE.Mesh(geo, [paint, toon(o.trim ?? COL.trim)]);
+  const mats = [paint, toon(o.trim ?? COL.trim)];
+  if (o.split) { splitCaps(geo); mats.push(paint); } // 🏠 ④ 벽지: 앞(+법선 쪽) = 칸 0 · 뒤 = 칸 2 (houseKit이 방마다 바꿔 끼움)
+  const mesh = new THREE.Mesh(geo, mats);
   mesh.position.set(a[0], 0, a[1]); mesh.rotation.y = Math.atan2(-dz, dx);
   mesh.castShadow = true; mesh.receiveShadow = true; p.add(mesh);
   // 창틀·유리·문틀 (벽과 같이 돌아가게 벽 그룹 안에)
@@ -125,6 +128,33 @@ export function wall(p, a, b, o = {}) {
   }
   return mesh;
 }
+// 벽 판 앞·뒤 면 나누기: ExtrudeGeometry 그룹 0(앞·뒤 면 함께) → 그룹 0 = 로컬 +z 면 · 그룹 2 = −z 면 · 그룹 1 = 옆·윗면·구멍 안쪽 그대로
+function splitCaps(geo) {
+  const g0 = geo.groups[0], rest = geo.groups.slice(1), names = Object.keys(geo.attributes);
+  const nrm = geo.attributes.normal, plus = [], minus = [];
+  for (let i = g0.start; i < g0.start + g0.count; i += 3) ((nrm.getZ(i) + nrm.getZ(i + 1) + nrm.getZ(i + 2)) >= 0 ? plus : minus).push(i);
+  const order = [...plus, ...minus];
+  const total = geo.attributes.position.count;
+  for (const n of names) {
+    const at = geo.attributes[n], sz = at.itemSize, src = at.array, out = new src.constructor(src.length);
+    let k = 0;
+    for (const i of order) for (let v = 0; v < 3; v++) for (let c = 0; c < sz; c++) out[k++] = src[(i + v) * sz + c];
+    out.set(src.subarray((g0.start + g0.count) * sz, total * sz), k);
+    geo.setAttribute(n, new THREE.BufferAttribute(out, sz));
+  }
+  geo.clearGroups();
+  geo.addGroup(0, plus.length * 3, 0);
+  geo.addGroup(plus.length * 3, minus.length * 3, 2);
+  for (const r of rest) geo.addGroup(r.start, r.count, r.materialIndex);
+}
+// 벽지 재질 (방마다 고른 것) — 무늬는 벽 판 m 좌표 UV 그대로
+const wpMats = new Map();
+export function wallpaperMat(id) {
+  const d = wallpaperOf(id); if (!d) return null;
+  if (!wpMats.has(id)) wpMats.set(id, new THREE.MeshToonMaterial({ color: d.color, gradientMap: TOON, map: d.map?.() || null }));
+  return wpMats.get(id);
+}
+
 // 바닥 걸레받이 (안쪽)
 export function baseboard(p, a, b, side = 1, color = COL.trim) {
   const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz);
@@ -157,6 +187,29 @@ export function planks(p, x0, z0, x1, z1, o = {}) {
   });
   inst.receiveShadow = true; p.add(inst);
   return inst;
+}
+// 🏠 ④ 바닥 (방 네모 하나) — 고른 바닥 id가 없으면 처음 마루(planks) 그대로. 돌려주는 그룹을 통째로 바꿔 끼울 수 있게
+const floorMats = new Map();
+export function floorRect(p, x0, z0, x1, z1, o = {}, fid = null) {
+  const g = new THREE.Group(); p.add(g);
+  const d = floorOf(fid);
+  if (!d) { planks(g, x0, z0, x1, z1, o); return g; }
+  if (d.planks) { planks(g, x0, z0, x1, z1, { ...o, color: d.planks }); return g; }
+  const T = 0.05, w = x1 - x0, dd = z1 - z0;
+  if (!floorMats.has(d.id)) floorMats.set(d.id, new THREE.MeshToonMaterial({ color: d.color, gradientMap: TOON, map: d.map?.() || null }));
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(w, dd), floorMats.get(d.id));
+  const uv = top.geometry.attributes.uv; // 바닥 그림 = 세상 x·z(m) 기준 → 방마다 무늬가 0.5m 칸과 맞음
+  const pos = top.geometry.attributes.position;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, x0 + w / 2 + pos.getX(i), -(z0 + dd / 2 - pos.getY(i)));
+  top.rotation.x = -Math.PI / 2; top.position.set(x0 + w / 2, T, z0 + dd / 2); top.receiveShadow = true; g.add(top);
+  rbox(g, w, T - 0.004, dd, toon(d.table ? 0x24508f : d.color === 0xffffff ? 0xe9dfcf : d.color), x0 + w / 2, (T - 0.004) / 2, z0 + dd / 2, 0.01).castShadow = false;
+  if (d.table) { // 탁구대: 가장자리 하얀 선 + 가운데 선
+    const lm = toon(0xffffff), lw = 0.05, y = T + 0.002;
+    for (const [cx, cz, sx, sz] of [[x0 + w / 2, z0 + lw / 2 + 0.03, w - 0.06, lw], [x0 + w / 2, z1 - lw / 2 - 0.03, w - 0.06, lw], [x0 + lw / 2 + 0.03, z0 + dd / 2, lw, dd - 0.06], [x1 - lw / 2 - 0.03, z0 + dd / 2, lw, dd - 0.06], [x0 + w / 2, z0 + dd / 2, w - 0.06, lw * 0.6]]) {
+      const ln = new THREE.Mesh(new THREE.PlaneGeometry(sx, sz), lm); ln.rotation.x = -Math.PI / 2; ln.position.set(cx, y, cz); ln.receiveShadow = true; g.add(ln);
+    }
+  }
+  return g;
 }
 // 집 받침 (두꺼운 판 — 인형집처럼 옆면이 보임)
 export function slab(p, x0, z0, x1, z1, color = COL.slab) {
@@ -211,13 +264,33 @@ export function outside(p, x0, z0, x1, z1, kind = 'grass', seed = 3) {
 
 /* ── 집 한 채 짓기: 방(바닥) · 벽 · 통창 · 보 · 지붕을 차례로 부르는 작은 도구
    rooms: 이름·넓이 표 (시안 라벨에 씀) */
-export function houseKit() {
+/* deco (🏠 ④ 벽지·바닥, 방마다): [{ w: 벽지 id, f: 바닥 id }, …] — 순서 = kit.zones (이름 있는 방 차례, 이름 빈 네모는 앞 방에 붙음 = 3-A ㄱ자 거실)
+   kit.restyle(deco) = 다시 짓지 않고 벽 면 재질·바닥만 바꿈 (꾸미기 미리보기) */
+export function houseKit(opt = {}) {
   const root = new THREE.Group();
   const rooms = [];
   const grids = [];
   // 2단계 집 장면(homeView.js)이 쓰는 것: walls = 걷기 막기·카메라 가림 흐리기 { a, b, h, holes, mesh } · blocks = 못 지나가는 네모 [x0, z0, x1, z1]
   const walls = [];
   const blocks = [];
+  const zones = []; // { name, rects: [rooms 번호] }
+  const floors = []; // { i: rooms 번호, g: 바닥 그룹, o }
+  const faces = []; // { mesh, idx: 재질 칸(0 = +법선 쪽 · 2 = −), zone, base: 처음 재질 }
+  let deco = opt.deco || [];
+  const zoneAt = (x, z) => { const i = rooms.findIndex((q) => x > q.x0 + 1e-3 && x < q.x1 - 1e-3 && z > q.z0 + 1e-3 && z < q.z1 - 1e-3); return i < 0 ? -1 : rooms[i].zone; };
+  const wpOf = (zone) => (zone >= 0 && deco[zone]?.w ? wallpaperMat(deco[zone].w) : null);
+  // 벽 a→b 양쪽 면이 어느 방인지 (u = 벽 위 어디서 잴지 0~1)
+  function sides(a, b, u = 0.5) {
+    const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), nx = -dz / L, nz = dx / L, mx = a[0] + dx * u, mz = a[1] + dz * u;
+    return [zoneAt(mx + nx * 0.3, mz + nz * 0.3), zoneAt(mx - nx * 0.3, mz - nz * 0.3)];
+  }
+  function paintFaces(mesh, zP, zM) {
+    if (zP < 0 && zM < 0) return;
+    const base = mesh.material[0];
+    if (mesh.material.length < 3) return;
+    if (zP >= 0) { faces.push({ mesh, idx: 0, zone: zP, base }); mesh.material[0] = wpOf(zP) || base; }
+    if (zM >= 0) { faces.push({ mesh, idx: 2, zone: zM, base }); mesh.material[2] = wpOf(zM) || base; }
+  }
   // 벽 a→b의 한쪽에만 방이 있으면 바깥쪽으로 밀 값 { s: 바깥 방향(법선 n = (−dz, dx)/L 기준 ±1, 0 = 안 밂), off }
   const inRoom = (x, z) => rooms.some((q) => x > q.x0 + 1e-3 && x < q.x1 - 1e-3 && z > q.z0 + 1e-3 && z < q.z1 - 1e-3);
   function shiftOf(a, b) {
@@ -227,20 +300,35 @@ export function houseKit() {
     return { s, off: [nx * s * WALL_T / 2, nz * s * WALL_T / 2] };
   }
   // 밀어낸 벽 두 끝 바깥 모서리 기둥 (벽 두께 네모 — 벽 묶음 안에 넣어 벽과 같이 흐려짐)
-  function corners(mesh, sa, sb, h, mat) {
+  function corners(mesh, sa, sb, h, mat, ends = [true, true]) {
     const L = Math.hypot(sb[0] - sa[0], sb[1] - sa[1]), ux = (sb[0] - sa[0]) / L, uz = (sb[1] - sa[1]) / L, t = WALL_T - 0.004;
     for (const x of [-WALL_T / 2, L + WALL_T / 2]) {
+      if (!ends[x < 0 ? 0 : 1]) continue; // 나눠 지은 앞벽의 가운데 이음은 기둥 없이
       if (inRoom(sa[0] + ux * x, sa[1] + uz * x)) continue; // 안쪽으로 꺾인 모서리(ㄱ자 방)는 방 바닥 위라 안 세움
       rbox(mesh.userData.trim, t, h - 0.002, t, mat, x, (h - 0.002) / 2, 0, 0.02);
     }
   }
   const kit = {
-    root, rooms, grids, walls, blocks,
+    root, rooms, grids, walls, blocks, zones,
     room(name, x0, z0, x1, z1, o = {}) {
-      planks(root, x0, z0, x1, z1, o);
+      if (name || !zones.length) zones.push({ name: name || '방', rects: [] });
+      const zone = zones.length - 1;
+      zones[zone].rects.push(rooms.length);
+      floors.push({ i: rooms.length, o, g: floorRect(root, x0, z0, x1, z1, o, deco[zone]?.f) });
       slab(root, x0, z0, x1, z1, o.slab ?? COL.slab);
       grids.push(gridOverlay(root, x0, z0, x1, z1));
-      rooms.push({ name, x0, z0, x1, z1, area: (x1 - x0) * (z1 - z0) });
+      rooms.push({ name, x0, z0, x1, z1, area: (x1 - x0) * (z1 - z0), zone });
+      return kit;
+    },
+    restyle(next = []) {
+      deco = next;
+      for (const f of faces) f.mesh.material[f.idx] = wpOf(f.zone) || f.base;
+      for (const f of floors) {
+        const q = rooms[f.i];
+        f.g.traverse((m) => { if (m.geometry && !m.isInstancedMesh) m.geometry.dispose(); if (m.isInstancedMesh) m.dispose(); });
+        root.remove(f.g);
+        f.g = floorRect(root, q.x0, q.z0, q.x1, q.z1, f.o, deco[q.zone]?.f);
+      }
       return kit;
     },
     // 바깥벽은 벽 두께 반만큼 바깥으로 밀어서 안쪽 면 = 방(격자) 끝 (✏️ 끝 칸에 놓은 가구가 벽에 묻히지 않게, 12/15 사용자)
@@ -248,7 +336,9 @@ export function houseKit() {
     //  · 두 방 사이 벽(양쪽이 방)은 그대로 가운데 · 모서리는 작은 기둥으로 메움
     wall(a, b, o = {}) {
       const h = o.h ?? WALL_H, sh = shiftOf(a, b), sa = [a[0] + sh.off[0], a[1] + sh.off[1]], sb = [b[0] + sh.off[0], b[1] + sh.off[1]];
-      const mesh = wall(root, sa, sb, o);
+      const [zP, zM] = sides(a, b);
+      const mesh = wall(root, sa, sb, { ...o, split: zP >= 0 || zM >= 0 });
+      paintFaces(mesh, zP, zM);
       if (sh.s) corners(mesh, sa, sb, h, toon(o.paint ?? COL.cream));
       walls.push({ a, b, sa, sb, off: sh.off, h, holes: o.holes || [], mesh });
       if (!o.noBase && h > 1) {
@@ -257,11 +347,22 @@ export function houseKit() {
       }
       return kit;
     },
-    low(a, b, o = {}) { // 잘라 낸 앞벽
-      const sh = shiftOf(a, b), sa = [a[0] + sh.off[0], a[1] + sh.off[1]], sb = [b[0] + sh.off[0], b[1] + sh.off[1]];
-      const mesh = wall(root, sa, sb, { ...o, h: LOW_H, holes: [] });
-      if (sh.s) corners(mesh, sa, sb, LOW_H, toon(o.paint ?? COL.cream));
-      walls.push({ a, b, sa, sb, off: sh.off, h: LOW_H, holes: [], mesh });
+    low(a, b, o = {}) { // 잘라 낸 앞벽 — 안쪽 면이 여러 방에 걸치면(투룸·쓰리룸 앞벽) 방 경계에서 나눠 지음 (방마다 벽지)
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 0.25)), cuts = [0];
+      let prev = sides(a, b, 0.5 / n).join();
+      for (let i = 1; i < n; i++) { const k = sides(a, b, (i + 0.5) / n).join(); if (k !== prev) { cuts.push(i / n); prev = k; } }
+      cuts.push(1);
+      const sh = shiftOf(a, b);
+      for (let c = 0; c < cuts.length - 1; c++) {
+        const P = (u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+        const pa = P(cuts[c]), pb = P(cuts[c + 1]);
+        const sa = [pa[0] + sh.off[0], pa[1] + sh.off[1]], sb = [pb[0] + sh.off[0], pb[1] + sh.off[1]];
+        const [zP, zM] = sides(pa, pb);
+        const mesh = wall(root, sa, sb, { ...o, h: LOW_H, holes: [], split: zP >= 0 || zM >= 0 });
+        paintFaces(mesh, zP, zM);
+        if (sh.s) corners(mesh, sa, sb, LOW_H, toon(o.paint ?? COL.cream), [c === 0, c === cuts.length - 2]);
+        walls.push({ a: pa, b: pb, sa, sb, off: sh.off, h: LOW_H, holes: [], mesh });
+      }
       return kit;
     },
     beam(a, b, w = 0.16, h = 0.2) { const mesh = beamBetween(root, a, b, w, h, toon(COL.beam)); if (Math.max(a[1], b[1]) > 1.6) walls.push({ a: [a[0], a[2]], b: [b[0], b[2]], h: Math.max(a[1], b[1]), holes: [], mesh, beam: true }); return kit; }, // 높은 보도 카메라를 가리면 흐리게 (걷기는 안 막음)

@@ -2,6 +2,7 @@
 // 그리기는 ui/fourcut.js. 이 창이 떠 있는 동안도 광장 3D는 쉰다(앨범이 건 body.photo-cover 그대로).
 // 칸 자르기: 미리 보기에서 칸을 눌러 고르고 → 끌기 = 옮기기 · 휠/두 손가락/아래 막대 = 확대(×1~×3) · [처음대로]
 // 마지막에 고른 배치·프레임은 이 기기에 기억(smash-fourcut).
+import { annivEvent } from '../account.js';
 import { playUI } from '../audio.js';
 import { ic } from '../icons.js';
 import { SEASON_XMAS } from '../xmas/flag.js';
@@ -155,11 +156,13 @@ const outName = () => fileName(new Date(), 'png').replace('smash-', 'smash-4cut-
 q('.fc-save').addEventListener('click', () => {
   playUI('click');
   render().toBlob((b) => b && saveBlob(b, outName()), 'image/png');
+  annivEvent('netcut'); // 🎂 도장판 '사진 4장 → 네컷' (네컷을 저장하거나 복사하면)
 });
 q('.fc-copy').addEventListener('click', () => {
   playUI('click');
   const c = render();
   copyBlob(new Promise((res) => c.toBlob(res, 'image/png'))); // 사파리: 누른 순간에 Promise로
+  annivEvent('netcut');
 });
 
 /* ───────── 미리 보기에서 자르기 (끌기·휠·두 손가락) ───────── */

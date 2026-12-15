@@ -69,6 +69,7 @@ const css = document.createElement('style');
 css.textContent = `
 #cat-pop { position: fixed; z-index: 30; transform: translate(-50%, -100%); min-width: 220px; padding: 10px 12px 12px; border-radius: 16px;
   background: rgba(255,255,255,.92); backdrop-filter: blur(8px); box-shadow: 0 6px 20px rgba(0,0,0,.18); text-align: center; font-size: 14px; color: #33302c; pointer-events: auto; }
+html.lite-glass #cat-pop { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(255,255,255,.97); }
 #cat-pop::after { content: ''; position: absolute; left: 50%; bottom: -8px; margin-left: -8px; border: 8px solid transparent; border-bottom: 0; border-top-color: rgba(255,255,255,.92); }
 #cat-pop .nm { font-weight: 700; font-size: 16px; }
 #cat-pop .ht { color: #ff5f8f; font-size: 17px; letter-spacing: 1px; margin: 2px 0; }
@@ -349,9 +350,11 @@ function frame(now, p) {
     const ek = t - c.earT; fx.ear = ek >= 0 && ek < 1.4 ? Math.min(1, (1.4 - ek) * 2) : 0;
     const hk = t - c.hopT; fx.hop = hk >= 0 && hk < 0.45 ? Math.sin((hk / 0.45) * Math.PI) * 0.22 : 0;
     fx.tailUp = tailUp;
-    // 멀면 몸짓 계산 안 함 (선착장이 안 보이는 광장 위쪽)
+    // 멀면(50m 밖) 숨기고 몸짓 계산도 생략 (선착장이 안 보이는 광장 위쪽 · 망원경/줌 중엔 보임)
     v3.set(c.cur.x, y, c.cur.z); plazaApi.view.root.localToWorld(v3);
-    if (v3.distanceTo(camP) < 70) c.m.userData.anim(t + c.m.id, pose);
+    const near = world.camera.fov < 35 || v3.distanceTo(camP) < 50;
+    c.g.visible = near;
+    if (near) c.m.userData.anim(t + c.m.id, pose);
   }
   petFrame(t);
   followFrame(t, dt, p, sp);
@@ -392,6 +395,13 @@ registerAddon({
   frame,
   hidden: () => closePop(),
   fishEvent,
+  // 🎂 도장판 '바로 가기' (ui/anniv.js): 가장 가까운 고양이 창 열기 (밥·쓰다듬기는 창에서 — 누르면 알아서 걸어감)
+  goNear: () => {
+    const p = plazaApi.pos(), c = (cats || []).filter((x) => x.g.visible).sort((a, b) => Math.hypot(a.g.position.x - p[0], a.g.position.z - p[1]) - Math.hypot(b.g.position.x - p[0], b.g.position.z - p[1]))[0];
+    if (!c) return false;
+    plazaApi.walkNear([c.g.position.x, c.g.position.z], () => openPop(c));
+    return true;
+  },
 });
 
 let myFollows = [], sentKey = '', greetFor = null;
@@ -438,7 +448,9 @@ function stepFollower(f, own, h, t, dt) {
     else { f.wantYaw = Math.atan2(dx, dz); pose = f.idleT > 6 ? 'loaf' : 'sit'; }
     y = gy(f.cur.x, f.cur.z);
   }
-  f.g.visible = own.vis;
+  v3.set(f.cur.x, y, f.cur.z); plazaApi.view.root.localToWorld(v3);
+  const near = own.vis && (world.camera.fov < 35 || v3.distanceTo(world.camera.position) < 48);
+  f.g.visible = near;
   f.g.position.set(f.cur.x, y, f.cur.z);
   let dy = (f.wantYaw ?? f.yaw) - f.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
   f.yaw += dy * Math.min(1, dt * 8);
@@ -447,7 +459,7 @@ function stepFollower(f, own, h, t, dt) {
   const ek = t - f.earT; fx.ear = ek >= 0 && ek < 1.4 ? Math.min(1, (1.4 - ek) * 2) : 0;
   const hk = t - f.hopT; fx.hop = hk >= 0 && hk < 0.45 ? Math.sin((hk / 0.45) * Math.PI) * 0.22 : 0;
   fx.tailUp = tailUp;
-  if (own.vis) f.m.userData.anim(t + f.m.id, pose);
+  if (near) f.m.userData.anim(t + f.m.id, pose);
 }
 // 말풍선에서 밥 주기·쓰다듬기 하는 동안 데리고 다니는 고양이는 그 자리에 앉아 나를 봄 (배회 고양이의 'pet'·먹기와 같은 몸짓)
 function holdFollower(f, p, t) {

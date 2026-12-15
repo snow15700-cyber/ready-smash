@@ -263,6 +263,8 @@
         </div>
         <ul id="gacha-result" class="gacha-result"></ul>
         <button id="btn-test-coins" class="small hidden">🧪 테스트 코인 +1000 (이 브라우저에서만)</button>
+        <button id="btn-myth-demo" class="small hidden">🧪 신화 1회 연출</button>
+        <button id="btn-myth-demo10" class="small hidden">🧪 신화 10회 연출 (10개 중 하나 · 저장 안 됨 · 테스트 버전만)</button>
       </div>
       <div id="emote-slots" class="emote-slots hidden"></div>
       <ul id="item-grid" class="item-grid"></ul>
@@ -298,6 +300,13 @@
             <span class="me-cam-h">🖱️ 화면 돌리기</span>
             <label><span>좌우 반전</span><input type="checkbox" id="cam-inv-x"></label>
             <label><span>상하 반전</span><input type="checkbox" id="cam-inv-y"></label>
+          </div>
+          <div class="me-qual" title="화면 화질 (이 기기에 기억)">
+            <span class="me-cam-h">🖥️ 화면 화질 <small id="qual-step"></small></span>
+            <div class="me-qual-btns">
+              <button id="btn-qual-hi" type="button" class="small">고사양</button>
+              <button id="btn-qual-lo" type="button" class="small">저사양</button>
+            </div>
           </div>
           <a class="small me-legal" href="/terms.html" target="_blank" rel="noopener">📄 약관·개인정보</a>
           <button id="btn-logout" class="small">로그아웃</button>

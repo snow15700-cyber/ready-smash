@@ -11,7 +11,7 @@ import { addon, addons, plazaApi, registerAddon } from '../../ui/plazaAddons.js'
 import { ISLAND_BUILDINGS, toWorld } from '../../campusLayout.js';
 import { watchIcons } from '../../emojiIcons.js';
 import { HOUSE_PLANS } from './plans.js';
-import { FURN_MAX, SIZE_NAME } from './rules.js';
+import { FURN_MAX, SIZE_NAME, HOME_OPEN } from './rules.js';
 import { FURNITURE } from './furniture.js';
 import { furnThumbs } from './homeDeco.js';
 import { REALTY_FRONT } from './plazaRealty.js';
@@ -85,7 +85,7 @@ async function startEdit() {
     if (!view) return;
   }
   view.deco.start();
-  if (!Object.values(account.furn?.furn || {}).some((n) => n > 0)) hud.toast('🛋️ 아직 가진 가구가 없어요 · 섬 가구점에서 살 수 있어요', 2800);
+  if (!Object.entries(account.furn?.furn || {}).some(([k, n]) => n > 0 && !/^[wf]_/.test(k))) hud.toast('🛋️ 아직 가진 가구가 없어요 · 섬 가구점에서 살 수 있어요', 2800);
 }
 let listKey = '';
 function renderDeco(s) {
@@ -233,7 +233,7 @@ let btnKey = '';
 function renderBtn() {
   const b = $('btn-home');
   if (!b) return;
-  const has = account.home?.house, key = !account.loggedIn ? 'guest' : has ? 'home' : account.home ? 'buy' : 'home';
+  const has = account.home?.house, key = !HOME_OPEN || !account.loggedIn /* 🚧 내 집 닫힘이면 숨김 */ ? 'guest' : has ? 'home' : account.home ? 'buy' : 'home';
   if (key === btnKey) return;
   btnKey = key;
   b.classList.toggle('hidden', key === 'guest');
@@ -243,7 +243,7 @@ $('btn-home')?.addEventListener('click', () => { playUI('click'); enter(); });
 
 function frame() {
   // 로그인한 사람은 집이 있는지 한 번 알아 둠 (버튼 글자 — 안 되면 30초 뒤 다시)
-  if (account.loggedIn && !account.home && !homeLoad.busy && performance.now() - homeLoad.at > 30000) {
+  if (HOME_OPEN && account.loggedIn && !account.home && !homeLoad.busy && performance.now() - homeLoad.at > 30000) {
     homeLoad.busy = true; homeLoad.at = performance.now();
     loadHome().catch(() => {}).finally(() => { homeLoad.busy = false; });
   }

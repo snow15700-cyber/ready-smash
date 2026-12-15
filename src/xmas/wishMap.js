@@ -24,7 +24,7 @@ const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${
 export function createWishMap(canvas, { style = 'a', onPick = null, onHover = null } = {}) {
   const S = MAP_STYLES[style] || MAP_STYLES.a;
   const ctx = canvas.getContext('2d');
-  let W = 0, H = 0, DPR = 1;
+  let W = 0, H = 0, DPR = 1, skyGrad = null;
   let nodes = [], links = [], byId = new Map();
   let cam = { x: 0, y: 0, z: 1 };
   let hover = null, drag = null, pan = null, running = false, raf = 0, last = 0, heat = 1, t = 0;
@@ -33,6 +33,19 @@ export function createWishMap(canvas, { style = 'a', onPick = null, onHover = nu
   // 밤하늘 별 (배경, 화면 크기 따라 다시 만듦)
   let sky = [];
   let follow = null; // 카메라가 따라가는 중 (fit / 소원 하나)
+  // 소원이 많아져도 매 프레임 createRadialGradient를 수백 번 만들지 않도록 색별 글로우 스프라이트를 1회만 구워 재사용
+  const glowCache = {}, orbCache = {};
+  const makeSpr = (sz, fn) => { const c = document.createElement('canvas'); c.width = c.height = sz; fn(c.getContext('2d'), sz / 2); return c; };
+  const glowSpr = (hex) => (glowCache[hex] ||= makeSpr(64, (g, m) => {
+    const gr = g.createRadialGradient(m, m, 0, m, m, m);
+    gr.addColorStop(0, rgba(hex, 1)); gr.addColorStop(1, rgba(hex, 0));
+    g.fillStyle = gr; g.fillRect(0, 0, m * 2, m * 2);
+  }));
+  const orbSpr = (hex) => (orbCache[hex] ||= makeSpr(64, (g, m) => {
+    const gr = g.createRadialGradient(m, m, 0, m, m, m);
+    gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(0.35, rgba(hex, 0.75)); gr.addColorStop(1, rgba(hex, 0));
+    g.fillStyle = gr; g.fillRect(0, 0, m * 2, m * 2);
+  }));
   function fitTarget() {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const N of nodes) { const r = N.r * 1.6 + (N.kind === 'hub' ? 14 : 0); x0 = Math.min(x0, N.x - r); y0 = Math.min(y0, N.y - r); x1 = Math.max(x1, N.x + r); y1 = Math.max(y1, N.y + r); }
@@ -46,6 +59,9 @@ export function createWishMap(canvas, { style = 'a', onPick = null, onHover = nu
     DPR = Math.min(2, window.devicePixelRatio || 1);
     W = Math.max(1, r.width); H = Math.max(1, r.height);
     canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+    skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+    if (S.sky === 'flat') { skyGrad.addColorStop(0, '#0f1724'); skyGrad.addColorStop(1, '#141d2c'); }
+    else { skyGrad.addColorStop(0, '#060b1a'); skyGrad.addColorStop(0.55, '#0c1838'); skyGrad.addColorStop(1, '#1a2448'); }
     sky = Array.from({ length: Math.round(W * H / 2600) }, (_, i) => ({
       x: hash('x' + i) * W, y: hash('y' + i) * H, r: 0.3 + hash('r' + i) * 1.1, p: hash('p' + i) * TAU, s: 0.6 + hash('s' + i) * 1.6,
     }));
@@ -137,10 +153,7 @@ export function createWishMap(canvas, { style = 'a', onPick = null, onHover = nu
 
   // ── 그리기 ──
   function drawSky() {
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    if (S.sky === 'flat') { g.addColorStop(0, '#0f1724'); g.addColorStop(1, '#141d2c'); }
-    else { g.addColorStop(0, '#060b1a'); g.addColorStop(0.55, '#0c1838'); g.addColorStop(1, '#1a2448'); }
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = skyGrad || '#0c1838'; ctx.fillRect(0, 0, W, H);
     if (S.sky === 'aurora') {
       for (let k = 0; k < 3; k++) {
         ctx.beginPath();
@@ -197,10 +210,8 @@ export function createWishMap(canvas, { style = 'a', onPick = null, onHover = nu
       const dim = lit && !lit.has(N);
       const zr = Math.max(0.75, Math.min(1.8, cam.z));
       if (N.kind === 'root') {
-        const r = N.r * zr;
-        const glow = ctx.createRadialGradient(x, y, 0, x, y, r * 2.6);
-        glow.addColorStop(0, 'rgba(255,214,120,.55)'); glow.addColorStop(1, 'rgba(255,214,120,0)');
-        ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(x, y, r * 2.6, 0, TAU); ctx.fill();
+        const r = N.r * zr, R = r * 2.6;
+        ctx.globalAlpha = 0.55; ctx.drawImage(glowSpr('#ffd678'), x - R, y - R, R * 2, R * 2); ctx.globalAlpha = 1;
         ctx.fillStyle = '#1f5b45'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
         ctx.strokeStyle = '#EAE0CF'; ctx.lineWidth = 2; ctx.stroke();
         ctx.font = `${Math.round(r * 1.1)}px system-ui, "Apple Color Emoji", "Segoe UI Emoji"`;
@@ -210,9 +221,8 @@ export function createWishMap(canvas, { style = 'a', onPick = null, onHover = nu
       if (N.kind === 'hub') {
         const r = N.r * zr, col = N.g.color, a = dim ? 0.25 : 1;
         if (S.hub === 'nebula' || S.hub === 'orb') {
-          const glow = ctx.createRadialGradient(x, y, 0, x, y, r * (S.hub === 'nebula' ? 5 : 3));
-          glow.addColorStop(0, rgba(col, 0.35 * a)); glow.addColorStop(1, rgba(col, 0));
-          ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(x, y, r * (S.hub === 'nebula' ? 5 : 3), 0, TAU); ctx.fill();
+          const R = r * (S.hub === 'nebula' ? 5 : 3);
+          ctx.globalAlpha = 0.35 * a; ctx.drawImage(glowSpr(col), x - R, y - R, R * 2, R * 2); ctx.globalAlpha = 1;
         }
         ctx.fillStyle = S.hub === 'ring' ? `rgba(20,28,44,${a})` : rgba(col, 0.9 * a);
         ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
@@ -232,15 +242,13 @@ export function createWishMap(canvas, { style = 'a', onPick = null, onHover = nu
       const a = dim ? 0.18 : 1;
       const isHover = N === hover;
       if (S.node === 'star') {
-        const glow = ctx.createRadialGradient(x, y, 0, x, y, r * 3.2);
-        glow.addColorStop(0, rgba(col, 0.45 * a * tw)); glow.addColorStop(1, rgba(col, 0));
-        ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(x, y, r * 3.2, 0, TAU); ctx.fill();
+        const R = r * 3.2;
+        ctx.globalAlpha = 0.45 * a * tw; ctx.drawImage(glowSpr(col), x - R, y - R, R * 2, R * 2); ctx.globalAlpha = 1;
         drawStar(x, y, r * 1.5, '#FFFFFF', a * (0.7 + tw * 0.3));
         ctx.fillStyle = rgba(col, a); ctx.beginPath(); ctx.arc(x, y, r * 0.55, 0, TAU); ctx.fill();
       } else if (S.node === 'glow') {
-        const glow = ctx.createRadialGradient(x, y, 0, x, y, r * 2.4);
-        glow.addColorStop(0, rgba('#FFFFFF', 0.95 * a)); glow.addColorStop(0.35, rgba(col, 0.75 * a)); glow.addColorStop(1, rgba(col, 0));
-        ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(x, y, r * 2.4, 0, TAU); ctx.fill();
+        const R = r * 2.4;
+        ctx.globalAlpha = a; ctx.drawImage(orbSpr(col), x - R, y - R, R * 2, R * 2); ctx.globalAlpha = 1;
       } else {
         ctx.fillStyle = rgba(col, 0.92 * a); ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
       }

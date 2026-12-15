@@ -1,9 +1,9 @@
-// 🎣 전설 스매시 '냥냥 월척 토스!' 컷신 (선착장 고양이 + 아기 고등어 떼 모티브). smashCut.js가 부름 — 같은 규칙:
+// 🎣 전설 스매시 '고양이 토스 !' 컷신 (선착장 고양이 + 아기 고등어 떼 모티브). smashCut.js가 부름 — 같은 규칙:
 // 보기만 다름(멈춤 3.2초 = match.js SMASH_CUT) · 출발 0.3초 전에 카메라 원래 자리 · 전용 무대(탁구대·관중 안 그림) · 조명 수·안개 그대로.
 // 시간표 WT_F (D = 3.2초, 공 출발 = D, audio.js fishing 타이밍과 일치):
 //   0 ❗ 예고·히트스톱(smashAlert.js) → 0.15 스냅 줌(반짝 기대 눈빛 + 오른쪽 위 빨강·하양 낚시 찌 톡톡)
 //   → 0.48 파스텔 선착장 & 바다 무대(/smash-bg/fishing.webp): 플레이어 앞쪽 열린 공간에 선착장 치즈 고양이(makeCat) + 아기 고등어 3마리(makeModel) 대기
-//   → 0.85 · 1.15 · 1.45 아기 고등어 3마리가 박자에 맞춰 '톡! 톡! 톡!' 폴짝 튀어 오르며 공을 릴레이 토스! · 필살기 띠 '🎣 냥냥 월척 토스!'
+//   → 0.85 · 1.15 · 1.45 아기 고등어 3마리가 박자에 맞춰 '톡! 톡! 톡!' 폴짝 튀어 오르며 공을 릴레이 토스! · 필살기 띠 '🎣 고양이 토스 !'
 //   → 1.78 치즈 고양이가 폴짝 뛰어오르며 앞발로 '🐱 냥!!' 하이 토스 → 공이 스매시 자리로 높게 뿅!
 //   → 2.18 '💦 팡!!' 시원한 물보라 스매시 (청량 아쿠아 임팩트 + 물보라 고리·별)
 //   → D-0.62 탁구대로 → D-0.3 카메라 원래 자리 → D 출발(smashLook.js)
@@ -130,7 +130,7 @@ export function createFishingCut({ camera, fx, root, setCam, fitBg, stageShow, s
   }
   const fallbackBg = new THREE.Color('#42b8e0');
 
-  // ── 화면 위 2D: 오션 영화 띠 · 낚시 찌 아이콘 · 필살기 띠 '🎣 냥냥 월척 토스!' (하단) · '🐱 냥!!' 팝업 ──
+  // ── 화면 위 2D: 오션 영화 띠 · 낚시 찌 아이콘 · 필살기 띠 '🎣 고양이 토스 !' (하단) · '🐱 냥!!' 팝업 ──
   let ui = null;
   function overlay() {
     if (ui || typeof document === 'undefined') return ui;
@@ -154,7 +154,7 @@ export function createFishingCut({ camera, fx, root, setCam, fitBg, stageShow, s
       <div class="band" style="position:absolute;left:-14%;right:-14%;top:72%;height:15vh;transform:rotate(-3.5deg);display:flex;align-items:center;justify-content:center;gap:2vh;background:linear-gradient(90deg,transparent 4%,#0a3052 15%,#1687c9 42%,#38d2e8 56%,#0a3052 85%,transparent 96%);border-top:.5vh solid #e6fbff;border-bottom:.4vh solid #ffe37a;box-shadow:0 12px 36px rgba(6,34,64,.55);opacity:0">
         <div style="width:7vh;height:7vh;border-radius:50%;border:.4vh solid #ffffff;background:radial-gradient(circle,#fff6d6 20%,#ffae42 95%);display:flex;align-items:center;justify-content:center;font-size:4.1vh;box-shadow:0 0 20px rgba(120,235,255,.95);flex-shrink:0">🐱</div>
         <div style="display:flex;flex-direction:column;align-items:flex-start">
-          <div class="nm" style="font-size:min(6.4vh,9vw);color:#ffffff;letter-spacing:.08em;line-height:1;text-shadow:0 .45vh 0 #0a3458,0 0 2vh rgba(120,235,255,.95);white-space:nowrap">냥냥 월척 토스!</div>
+          <div class="nm" style="font-size:min(6.4vh,9vw);color:#ffffff;letter-spacing:.08em;line-height:1;text-shadow:0 .45vh 0 #0a3458,0 0 2vh rgba(120,235,255,.95);white-space:nowrap">고양이 토스 !</div>
           <div class="who" style="font-family:Jua,sans-serif;font-size:min(2.4vh,3.6vw);color:#dffaff;margin-top:.35vh;letter-spacing:.08em;white-space:nowrap;text-shadow:0 2px 6px rgba(6,28,54,.85)"></div>
         </div>
       </div>
@@ -459,7 +459,7 @@ export function createFishingCut({ camera, fx, root, setCam, fitBg, stageShow, s
         o.bobber.style.opacity = '0';
       }
 
-      // 사선 필살기 띠 '🎣 냥냥 월척 토스!' (화면 아래 72%)
+      // 사선 필살기 띠 '🎣 고양이 토스 !' (화면 아래 72%)
       const b0 = WT_F.stage + 0.06, b1 = WT_F.cat - 0.02;
       const inK = easeOut(lin(e, b0, b0 + 0.18)), outK = ease(lin(e, b1 - 0.16, b1));
       o.band.style.opacity = e > b0 && e < b1 ? '1' : '0';

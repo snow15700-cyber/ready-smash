@@ -5,6 +5,7 @@ import { joinWatch } from '../net.js';
 import { myId } from './room.js';
 import { $, esc, game, world } from './state.js';
 import { cheerMission } from './missions.js';
+import { annivEvent } from '../account.js';
 
 export let crowd = null; // 관중석 채널 (아래 '관중석·응원')
 // 경기장 거품 관전(src/ui/plazaBubble.js)이 연결: game() = 관전 중인 경기(이름·소리 크기), onCheer(id, text) = 응원한 사람 머리 위 말풍선, onList() = 관중 수 바뀜
@@ -81,6 +82,7 @@ export function sendCheer(kind) {
   cheerHooks.onList?.();
   setTimeout(() => cheerHooks.onList?.(), CHEER_GAP * 1000 + 30);
   cheerMission(); // 오늘 응원 미션이 있으면 서버에 한 번 알림
+  annivEvent('cheer'); // 🎂 도장판 '관전하며 응원 3번'
 }
 // 관중: 응원할 팀 고르기 (다시 누르면 취소). 관중석 자리도 그 팀 쪽으로
 export function pickCheerTeam(t) {

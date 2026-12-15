@@ -128,6 +128,16 @@ async function sqlCheck() {
   must(json(`public.pingpong_me(${tk})`).status === 'ok', 'me 실패');
   json(`public.pingpong_daily(${tk})`);
   must(json(`public.pingpong_shop(${tk})`).status === 'ok', '상점 목록 실패');
+  // 128 🎂 한 달 도장판: 16칸 · 도장 없이 보상 X · 모르는 종류 X · 김제빵 칸은 방금 랠리한 사람만 (날짜와 상관없이 맞아야 함)
+  {
+    const ta = `'${json(`public.pingpong_signup('점검도장', '1234')`).token}'`;
+    const r = json(`public.pingpong_anniv(${ta})`);
+    must(r.status === 'ok' && r.stamps.length === 16 && +r.count === 0, '128: 도장판이 16칸·0개가 아님 ' + JSON.stringify(r).slice(0, 200));
+    must(json(`public.pingpong_anniv_claim(${ta}, 1)`).status !== 'ok', '128: 도장 없이 보상이 받아짐');
+    must(['bad_kind', 'not_yet', 'ended'].includes(json(`public.pingpong_anniv_event(${ta}, 'hack', 1)`).status), '128: 모르는 종류가 통과됨');
+    must(json(`public.pingpong_anniv_event(${ta}, 'ai20', 30)`).status !== 'ok', '128: 김제빵 랠리 없이 김제빵 칸이 찍힘');
+    must(r.stamps.find((x) => x.id === 'cm_ride')?.goal === 45, '129: 퇴근길·소풍길 칸 목표가 45초가 아님');
+  }
   // 75 🌃 네온 출근길(gaiden): 다른 코스 2개 클리어해야 시작 · 무한모드만 · 60초 전 판은 TOP 10 · 랭킹 열림
   {
     const tn = `'${json(`public.pingpong_signup('점검네온', '1234')`).token}'`;
@@ -243,6 +253,24 @@ async function sqlCheck() {
     psql(DB, `update public.pingpong_players set coins = ${+c0 || 0} where nick = '점검봇';`);
     const n0 = json(`public.pingpong_signup('점검집없음', '1234')`).token;
     must(json(`public.pingpong_home_save('${n0}', '[]'::jsonb)`).status === 'no_house', '124: 집이 없는데 저장돼요');
+  }
+  // 125 🎨 벽지·바닥 사기: 14개 · 500코인 · 하나만(두 번째 had) · 가구 40개 규칙은 그대로
+  {
+    const c0 = psql(DB, `select coins from public.pingpong_players where nick = '점검봇';`).trim();
+    must(psql(DB, `select count(*) from public.pingpong_furniture where id like 'w\\_%' or id like 'f\\_%';`).trim() === '14', '125: 벽지·바닥이 14개가 아니에요');
+    psql(DB, `update public.pingpong_players set coins = 800 where nick = '점검봇';`);
+    const w1 = json(`public.pingpong_furn_buy(${tk}, 'w_pong')`);
+    must(w1.status === 'ok' && w1.price === 500 && w1.coins === 300 && w1.furn.w_pong === 1, '125: 벽지 사기가 이상해요: ' + JSON.stringify(w1));
+    psql(DB, `update public.pingpong_players set coins = 800 where nick = '점검봇';`);
+    must(json(`public.pingpong_furn_buy(${tk}, 'w_pong')`).status === 'had', '125: 같은 벽지가 두 번 사져요');
+    must(json(`public.pingpong_furn_buy(${tk}, 'f_zz')`).status === 'bad', '125: 없는 바닥이 사져요');
+    psql(DB, `update public.pingpong_players set coins = 100 where nick = '점검봇';`);
+    must(json(`public.pingpong_furn_buy(${tk}, 'f_table')`).status === 'coins', '125: 코인이 모자란데 바닥이 사져요');
+    psql(DB, `update public.pingpong_players set coins = 800 where nick = '점검봇';`);
+    const f1 = json(`public.pingpong_furn_buy(${tk}, 'f_table')`);
+    must(f1.status === 'ok' && f1.furn.f_table === 1 && f1.furn.w_pong === 1, '125: 바닥 사기가 이상해요: ' + JSON.stringify(f1));
+    must(json(`public.pingpong_furn_buy(${tk}, 'chair')`).status === 'max', '125: 가구 40개 규칙이 바뀌었어요');
+    psql(DB, `update public.pingpong_players set coins = ${+c0 || 0} where nick = '점검봇';`);
   }
   // 67 감정표현 4칸: 안 가진 것 X (68부터 위 뽑기에서 감정표현이 나올 수 있어 먼저 비움)
   psql(DB, `delete from public.pingpong_inventory v using public.pingpong_players p where v.player_id = p.id and p.nick = '점검봇' and v.item_id like 'emote_%';`);
@@ -1798,7 +1826,8 @@ async function browserChecks() {
       await page.evaluate(() => window.__gachaTest.finishNow());
       await waitFor(page, () => !!document.querySelector('#gacha-exit:not(.gs-hide)'), null, 10000, '뽑기 연출: 나가기 버튼');
       await click('#gacha-exit');
-      must(!(await page.evaluate(() => window.__gachaTest.active)), '나가기를 눌러도 뽑기 연출 화면이 안 닫혀요');
+      // 12/15부터 나가기는 뒤 3D 그림 준비를 기다렸다 닫음(최대 1.5초, dress.js exitGacha) → 바로 보지 않고 잠깐 기다림
+      await waitFor(page, () => !window.__gachaTest.active, null, 5000, '나가기를 눌러도 뽑기 연출 화면이 안 닫혀요');
       must(await page.evaluate(() => !document.body.classList.contains('pz-gacha')), '뽑기를 나가도 꾸미기 창이 숨어 있어요');
       await waitFor(page, () => document.querySelectorAll('#gacha-result > li').length === 10, null, 15000, '뽑기 10장');
       await waitFor(page, () => !document.querySelector('#btn-gacha-1').disabled, null, 15000, '뽑기 끝');

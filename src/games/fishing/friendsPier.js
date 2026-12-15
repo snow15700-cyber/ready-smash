@@ -49,10 +49,18 @@ export function addPierFriends(g, anim, { seaH, seaY, rockMat, boat }) {
     }
     list.push({ m, genre, x, z, kind, y0 });
   }
-  const B = { ...IDLE };
-  anim?.push((t) => {
+  const B = { ...IDLE }, wp = new THREE.Vector3();
+  anim?.push((t, cam) => {
     const on = BEAT.on && BEAT.fx.pier;
     for (const f of list) {
+      if (cam && !on) {
+        f.m.getWorldPosition(wp);
+        const show = cam.fov < 35 || wp.distanceTo(cam.position) < 58;
+        f.m.visible = show;
+        if (!show) continue;
+      } else {
+        f.m.visible = true;
+      }
       if (f.kind === 'float') f.m.position.y = seaH(f.x, f.z, t) - 0.05;
       if (on && BEAT.genre === f.genre) { Object.assign(B, BEAT); f.m.userData.anim(t, B); } else f.m.userData.anim(t, IDLE);
     }

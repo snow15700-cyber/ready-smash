@@ -130,7 +130,7 @@ function glassBar(root, rnd, { x0, x1, z0, z1, y0, y1, floors, gardens }) {
   const fin = new THREE.InstancedMesh(new THREE.BoxGeometry(0.09, h + 0.2, 0.22), alu, pts.length);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
   pts.forEach(([x, z, rot], i) => { q.setFromAxisAngle(up, rot ? Math.PI / 2 : 0); m4.compose(new THREE.Vector3(x, y0 + h / 2, z), q, sc); fin.setMatrixAt(i, m4); });
-  fin.castShadow = true; g.add(fin);
+  fin.castShadow = false; fin.userData.noCast = true; g.add(fin);
 
   // 지붕: 두꺼운 흰 난간(둥근 모서리) + 자갈 지붕
   const PT = 0.45, PH = 1.1;

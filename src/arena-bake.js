@@ -12,7 +12,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const SIM_SECONDS = 60, SIM_DT = 0.2;
-const CELL = +(new URLSearchParams(location.search).get('cell') || 60);
+const CELL_Q = +(new URLSearchParams(location.search).get('cell') || 0);
+const CELL = CELL_Q || 60;
 const SKIP_KEYS = new Set(['uuid', 'name', 'id', 'version', 'type', 'isMaterial', 'userData', 'needsUpdate', 'color', 'vertexColors']);
 const MAP_KEYS = ['map', 'normalMap', 'emissiveMap', 'alphaMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'bumpMap', 'lightMap', 'specularMap', 'displacementMap'];
 const baseCompile = THREE.Material.prototype.onBeforeCompile;
@@ -184,9 +185,10 @@ export function bakeArena(a, id) {
     // 멀리 떨어진 것끼리는 따로 묶어 화면 밖 덩어리는 안 그리게 (구역 CELL m 격자, 기준 물건 안에서는 한 구역)
     let cell = '';
     if (anchor === root) {
+      const cellSz = id === 'plaza' ? (CELL_Q || 28) : CELL;
       g.boundingSphere || g.computeBoundingSphere();
       const c = g.boundingSphere.center.clone().applyMatrix4(m4);
-      cell = Math.floor(c.x / CELL) + ',' + Math.floor(c.z / CELL);
+      cell = Math.floor(c.x / cellSz) + ',' + Math.floor(c.z / cellSz);
     }
     for (const { mat, geo } of parts) {
       const key = [anchor.uuid, cell, matKey(mat), usesUV(mat), o.castShadow, o.receiveShadow, o.renderOrder, o.frustumCulled, o.layers.mask, !!o.userData.noFocus, !!o.userData.noOutline].join('#');

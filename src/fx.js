@@ -50,7 +50,7 @@ const DRAW = {
     c.beginPath(); c.moveTo(46, 98); c.lineTo(46, 30); c.moveTo(102, 88); c.lineTo(102, 20); c.stroke();
     c.lineWidth = 16; c.beginPath(); c.moveTo(46, 34); c.lineTo(102, 24); c.stroke();
   },
-  flake(c) { // ❄️ 눈 결정 (영원한 겨울 스매시)
+  flake(c) { // ❄️ 눈 결정 (이터널 블리자드 스매시)
     c.strokeStyle = '#fff'; c.lineCap = 'round'; c.lineWidth = 9;
     c.shadowColor = 'rgba(255,255,255,0.9)'; c.shadowBlur = 8;
     c.beginPath();

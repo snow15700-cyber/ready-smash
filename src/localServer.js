@@ -1,7 +1,7 @@
 // 로컬 가짜 서버: 서버 설정(VITE_SUPABASE_URL)이 없을 때(로컬 테스트·npm run check) src/account.js의 call()이 대신 부른다.
 // 브라우저 localStorage('smash-local-db')에 저장. ⚠️ 서버 SQL(supabase/NN_*.sql) 규칙을 바꾸면 여기도 같은 규칙으로.
 import { store, validPin, AI_HITS_PER_COIN, AI_DAY_MAX, AI_DAY_MAX_BOOST } from './account.js';
-import { BOSS_SETS, ITEMS, ITEM, GRADES, GACHA_PRICE, poolPity, EMOTE_SLOTS } from './items.js';
+import { BOSS_SETS, ITEMS, ITEM, GRADES, GACHA_PRICE, poolPity, EMOTE_SLOTS, inPool, isHigh } from './items.js';
 import { SEASON_XMAS } from './xmas/flag.js';
 import { XMAS_GIFTS, xmasDupCoins } from './xmas/rewards.js'; // 100 🎄 선물 + 이미 가졌으면 코인
 import { ACH, REWARD, GAG_PADDLES } from './achievements.js';
@@ -19,7 +19,8 @@ import { FOOD_FX, FOOD_LABEL, LUCKY_CAN, PLAZA_USE, foodPct } from './games/prop
 import * as CM from './games/commute/rules.js';
 import { GOAL_WEEKS, goalRunOk } from './teamGoal.js';
 import { BF_HOME_COINS, BF_LOST_COINS, BF_DAY_CAP, bfSizeBonus } from './games/bigfish/coins.js'; // 105 🐋 대어잡이 판마다 코인
-import { isBadNick } from './nickRules.js'; // 86: 닉네임 금칙어 (서버 pingpong__bad_nick과 같게)
+import { isBadNick } from './nickRules.js';
+import { ANNIV_STAMPS, ANNIV_GOAL, ANNIV_TIERS, ANNIV_EVENT_SID, ANNIV_FOODS, ANNIV_START, ANNIV_END, ANNIV_CLAIM_END, annivOn } from './anniv/rules.js'; // 128 🎂 한 달 도장판 // 86: 닉네임 금칙어 (서버 pingpong__bad_nick과 같게)
 
 // 49 🚚 광장 음식 효과: at 시각에 남아 있으면 kind의 %
 const foodAt = (p, kind, at, won = false) => (p?.food && (p.foodUntil || 0) > at ? foodPct(p.food, kind, won) : 0);
@@ -369,7 +370,116 @@ function localRecover(fn, a, p, now) {
   return { status: 'ok', code: recoverShow(p.recover) };
 }
 
+// ── 128 🎂 한 달 기념 도장판 (supabase/128과 같은 규칙) ──
+// 로컬은 지난 기록이 다 남지 않아서 Ⓐ 칸은 그 함수가 성공할 때 바로 표시(annivHook), Ⓑ 시작 사진은 기간 안 처음 볼 때 찍음.
+// p.anniv = { base: { cats: {id: 점수}, snowDown }, st: { 칸: { n, at, upd } }, got: { 단계: 시각 } }
+function annivInit(p) {
+  if (!p.anniv) p.anniv = { base: { cats: Object.fromEntries(Object.entries(p.cats || {}).map(([k, c]) => [k, c.pts || 0])), snowDown: p.achN?.snow_down || 0 }, st: {}, got: {} };
+  return p.anniv;
+}
+function annivMark(p, sid, n, max = false) {
+  const st = annivInit(p).st, s = (st[sid] ||= { n: 0 });
+  if (s.at) return;
+  s.n = max ? Math.max(s.n, n) : n;
+  if (s.n >= ANNIV_GOAL[sid]) s.at = nowMs();
+}
+function annivEval(p) { // Ⓑ 칸 (서버 pingpong__anniv_eval)
+  if (nowMs() < ANNIV_START) return;
+  const an = annivInit(p);
+  if (nowMs() < ANNIV_END) {
+    annivMark(p, 'snow5', Math.min(5, Math.max(0, (p.achN?.snow_down || 0) - (an.base.snowDown || 0))), true);
+    const cats = Object.entries(p.cats || {}), heart = (v) => Math.min(5, Math.floor((v || 0) / 10));
+    if (cats.some(([id, c]) => heart(c.pts) > heart(an.base.cats[id])) || cats.filter(([, c]) => (c.pts || 0) >= 50).length >= 6) annivMark(p, 'cat_heart', 1);
+  }
+}
+const annivDone = (p) => Object.entries(p.anniv?.st || {}).filter(([, s]) => s.at).map(([k]) => k);
+function annivJson(p, before, pj, extra = {}) {
+  const st = p.anniv?.st || {}, done = annivDone(p);
+  return {
+    status: 'ok', start: new Date(ANNIV_START).toISOString(), end: new Date(ANNIV_END).toISOString(), claim_end: new Date(ANNIV_CLAIM_END).toISOString(), now: new Date(nowMs()).toISOString(),
+    stamps: ANNIV_STAMPS.map(({ id, goal }) => ({ id, goal, cur: Math.min(st[id]?.n || 0, goal), done: !!st[id]?.at, at: st[id]?.at ? new Date(st[id].at).toISOString() : null })),
+    count: done.length, got: Object.keys(p.anniv?.got || {}).map(Number).sort(), tiers: ANNIV_TIERS,
+    new: done.filter((k) => !before.includes(k)), player: pj(p), ...extra,
+  };
+}
+function localAnniv(fn, a, p, db, now, pj) {
+  const before = annivDone(p);
+  if (fn === 'pingpong_anniv') { annivEval(p); return annivJson(p, before, pj); }
+  if (fn === 'pingpong_anniv_event') {
+    if (nowMs() < ANNIV_START) return { status: 'not_yet' };
+    if (nowMs() >= ANNIV_END) return { status: 'ended' };
+    const sid = ANNIV_EVENT_SID[a.p_kind];
+    if (!sid) return { status: 'bad_kind' };
+    const val = Math.min(Math.max(a.p_val | 0, 0), 9999), s = annivInit(p).st[sid];
+    if (!s?.at) {
+      if (a.p_kind === 'ai20') {
+        if (!p.aiAt || p.aiAt < now - 120e3) return { status: 'stale' }; // 방금(2분 안) 김제빵 랠리를 기록한 사람만
+        annivMark(p, sid, val, true);
+      } else if (a.p_kind === 'rally30') {
+        if (!Object.values(db.matches || {}).some((m) => (m.players?.[p.id]?.claimAt || 0) > now - 300e3)) return { status: 'stale' }; // 방금(5분 안) 결과를 낸 경기
+        annivMark(p, sid, Math.min(val, 500), true);
+      } else if (a.p_kind === 'cheer') {
+        if ((s?.upd || 0) > now - 1500) return { status: 'busy' }; // 1.5초에 한 번만
+        annivMark(p, sid, (s?.n || 0) + 1);
+      } else annivMark(p, sid, 1);
+      p.anniv.st[sid].upd = now;
+    }
+    annivEval(p);
+    return annivJson(p, before, pj);
+  }
+  if (fn === 'pingpong_anniv_claim') {
+    const t = a.p_tier | 0, tier = ANNIV_TIERS[t - 1];
+    if (!tier || a.p_tier !== t) return { status: 'bad' };
+    if (nowMs() >= ANNIV_CLAIM_END) return { status: 'ended' };
+    annivEval(p);
+    const have = annivDone(p).length;
+    if (have < tier.need) return { status: 'not_enough', have, need: tier.need };
+    if (p.anniv.got[t]) return { status: 'already' };
+    p.anniv.got[t] = now;
+    p.coins = (p.coins || 0) + tier.coins;
+    p.free = (p.free ?? 50) + tier.free;
+    return annivJson(p, before, pj, { claimed: { tier: t, coins: tier.coins, free: tier.free } });
+  }
+  return { status: 'error' };
+}
+// 다른 함수가 성공한 뒤: Ⓐ 칸 표시 (서버는 같은 것을 지난 기록에서 셈)
+function annivHook(fn, a, out, db) {
+  if (!annivOn(nowMs()) || !out || out.status !== 'ok') return false;
+  const p = db.players?.[db.sessions?.[a.p_token]];
+  if (!p) return false;
+  if (fn === 'pingpong_plaza_buy' && ANNIV_FOODS.includes(a.p_item)) annivMark(p, 'food', 1);
+  else if (fn === 'pingpong_fish_sell') annivMark(p, 'fish_sell', 1);
+  else if (fn === 'pingpong_cat_feed' || fn === 'pingpong_cat_pet') annivMark(p, 'cat_care', 1);
+  else if (fn === 'pingpong_xmas_wish_save') annivMark(p, 'wish', 1);
+  else if (fn === 'pingpong_xmas_wish_like' && out.liked) annivMark(p, 'like3', (p.anniv?.st?.like3?.n || 0) + 1);
+  else if (fn === 'pingpong_bf_home') { annivMark(p, 'bf_home', 1); annivMark(p, 'bf_act3', out.pay?.act || 0, true); }
+  else if (fn === 'pingpong_match_result') {
+    const m = db.matches?.[a.p_match];
+    if (m?.mode === '2v2' && m.players?.[p.id]?.claim != null) annivMark(p, 'duo', 1); else return false;
+  } else if (fn === 'pingpong_commute_finish') {
+    const r = db.cmRuns?.[a.p_run];
+    if (!r) return false;
+    if (r.course === 'evening' || r.course === 'night') annivMark(p, 'cm_ride', Math.min(45, Math.floor(r.secs || 0)), true); // 129: 45초 버티기
+    if (r.course === 'gaiden') annivMark(p, 'neon60', Math.min(60, Math.floor(r.secs || 0)), true);
+  } else return false;
+  return true;
+}
+
+// 128: 바깥 입구 — 도장판 시작 사진(고양이·눈덩이가 바뀌기 전)과 Ⓐ 칸 표시를 앞뒤로
 export function localServer(fn, a) {
+  if (annivOn(nowMs()) && (fn === 'pingpong_cat_feed' || fn === 'pingpong_cat_pet' || fn === 'pingpong_xmas_snow')) annivTouch(a, (p) => { annivInit(p); return true; });
+  const out = localServerCore(fn, a);
+  if (out && typeof out.then !== 'function') annivTouch(a, null, fn, out);
+  return out;
+}
+function annivTouch(a, f, fn, out) {
+  try {
+    const db = JSON.parse(store.get(LOCAL_DB)) || {};
+    const ok = f ? (() => { const p = db.players?.[db.sessions?.[a.p_token]]; return p ? f(p) : false; })() : annivHook(fn, a, out, db);
+    if (ok) store.set(LOCAL_DB, JSON.stringify(db));
+  } catch { /* 도장판 기록이 안 돼도 게임은 그대로 */ }
+}
+function localServerCore(fn, a) {
   let db;
   try { db = JSON.parse(store.get(LOCAL_DB)) || {}; } catch { db = {}; }
   db.players ||= {};
@@ -388,7 +498,7 @@ export function localServer(fn, a) {
   // 98 🏷️ 관리자 하나씩 판매 중지: db.saleOff = 꺼 둔 아이템 id (로컬엔 관리자 화면이 없어 시험용 local_test_sale로만 바꿈)
   db.saleOff ||= [];
   const localSale = (i) => i.grade !== 'default' && i.sale !== false && !db.saleOff.includes(i.id);
-  const onSale = (pool, grade) => ITEMS.filter((i) => i.pool === pool && localSale(i) && (!grade || i.grade === grade));
+  const onSale = (pool, grade) => ITEMS.filter((i) => inPool(i, pool) && localSale(i) && (!grade || i.grade === grade)); // 🔴 신화는 모든 통 (SQL 126)
   const localPoolOpen = (pool) => ITEMS.some((i) => i.pool === pool && i.grade === 'common' && localSale(i));
   // 105·106 🐋 대어잡이 판마다 코인 + 업적: 한 배에 한 번 · 하루(한국 날짜) 합 1500까지 (supabase/105 pingpong__bf_pay와 같게)
   function bfPay(p, v, kind, act, base, bonus) {
@@ -522,6 +632,11 @@ export function localServer(fn, a) {
     if (!p && !fn.startsWith('pingpong_fish_rank') && fn !== 'pingpong_fish_dex') return { status: 'no_session' };
     const r = localFish(fn, a, p, db, now);
     if (r && !Array.isArray(r) && p && (fn === 'pingpong_fish_finish' || fn === 'pingpong_fish_sell') && r.status === 'ok') r.player = pj(p);
+    save();
+    return r;
+  }
+  if (fn.startsWith('pingpong_anniv')) { // 128 🎂 한 달 도장판
+    const p = me(), r = p ? localAnniv(fn, a, p, db, now, pj) : { status: 'no_session' };
     save();
     return r;
   }
@@ -1248,11 +1363,14 @@ export function localServer(fn, a) {
       const results = [];
       for (let i = 0; i < a.p_count; i++) {
         const r = Math.random();
-        let g = pity + 1 >= pityMax ? 'legend' : r < GRADES.legend.rate ? 'legend' : r < GRADES.legend.rate + GRADES.rare.rate ? 'rare' : 'common';
+        // 126: 신화 2% (일반에서) · 천장은 '전설 이상'(그때도 신화 2%) · 판매 중인 신화가 없으면 천장이면 전설, 아니면 일반
+        const M = GRADES.myth.rate, L = GRADES.legend.rate;
+        let g = r < M ? 'myth' : pity + 1 >= pityMax ? 'legend' : r < M + L ? 'legend' : r < M + L + GRADES.rare.rate ? 'rare' : 'common';
+        if (g === 'myth' && !onSale(a.p_pool, 'myth').length) g = pity + 1 >= pityMax ? 'legend' : 'common';
         if (!onSale(a.p_pool, g).length) g = ['common', 'rare', 'legend'].find((x) => onSale(a.p_pool, x).length);
         const list = onSale(a.p_pool, g);
         const it = list[Math.floor(Math.random() * list.length)].id;
-        pity = g === 'legend' ? 0 : pity + 1;
+        pity = isHigh(g) ? 0 : pity + 1;
         const dup = p.owned.includes(it);
         if (!dup) p.owned.push(it);
         const got = dup ? GRADES[g].dup : 0;
@@ -1321,6 +1439,8 @@ export function localServer(fn, a) {
     }
   } else if (fn === 'pingpong_furn_get' || fn === 'pingpong_furn_buy') { // 123 🛋️ 가구 사기: 가격은 서버 · 스타터팩 한 번만 · 가구마다 40까지 · 상점 닫기·판매 중지면 못 삼
     const p = me(), PRICE = { starter: 1500, bed: 500, deskB: 350, chair: 150, rug: 250, lamp: 250, plant: 150, tank: 400, frame: 150, frameB: 150 };
+    for (const id of ['w_cream', 'w_mint', 'w_sky', 'w_blush', 'w_stripe', 'w_dot', 'w_plank', 'w_pong', 'f_oak', 'f_pale', 'f_walnut', 'f_check', 'f_carpet', 'f_table']) PRICE[id] = 500; // 125 🎨 벽지·바닥 (하나만)
+    const surf = /^[wf]_/.test(a.p_id || '');
     const PACK = ['bed', 'deskB', 'chair', 'rug', 'lamp', 'plant', 'tank', 'frame'], MAX = 40, off = db.furnOff || [];
     const res = () => ({ furn: { ...(p.furn || {}) }, starter: !!p.furnStarter });
     const price = PRICE[a.p_id];
@@ -1330,12 +1450,13 @@ export function localServer(fn, a) {
     else if (db.shopClosed && !(db.shopTesters || []).includes(p.id)) out = { status: 'shop_closed' };
     else if (off.includes(a.p_id)) out = { status: 'off' };
     else if (a.p_id === 'starter' && p.furnStarter) out = { status: 'had' };
+    else if (surf && (p.furn?.[a.p_id] || 0) >= 1) out = { status: 'had' };
     else if (a.p_id !== 'starter' && (p.furn?.[a.p_id] || 0) >= MAX) out = { status: 'max', max: MAX };
     else if ((p.coins || 0) < price) out = { status: 'coins', price, coins: p.coins || 0 };
     else {
       const got = a.p_id === 'starter' ? PACK : [a.p_id];
       p.coins -= price; p.furn ||= {};
-      for (const id of got) p.furn[id] = Math.min((p.furn[id] || 0) + 1, MAX);
+      for (const id of got) p.furn[id] = Math.min((p.furn[id] || 0) + 1, surf ? 1 : MAX);
       if (a.p_id === 'starter') p.furnStarter = true;
       out = { status: 'ok', ...res(), coins: p.coins, price, got };
     }
@@ -1446,7 +1567,7 @@ export function localServer(fn, a) {
           streak5: (p.streak || 0) >= 5, streak10: (p.streak || 0) >= 10,
           meet5: hs.length >= 5, beat10: hs.filter((h) => h[0] > 0).length >= 10, rival10: hs.some((h) => h[0] + h[1] >= 10),
           ai20: (p.best || 0) >= 20, ai50: (p.best || 0) >= 50, ai100: (p.best || 0) >= 100,
-          own10: owned.length >= 10, legend1: owned.some((id) => ITEM[id]?.grade === 'legend'),
+          own10: owned.length >= 10, legend1: owned.some((id) => isHigh(ITEM[id]?.grade)),
           gag15: GAG_PADDLES.every((id) => owned.includes(id)),
           perf500: N('perfects') >= 500, center300: N('centers') >= 300, smash30: N('smash_pts') >= 30, chance10: N('chance_run') >= 10,
           quick5: N('quick') >= 5, ace20: N('aces') >= 20, deuce5: N('deuce_wins') >= 5, aizero: N('aizero') >= 5,

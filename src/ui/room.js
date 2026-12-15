@@ -1,4 +1,4 @@
-import { account, getH2H, matchAch, matchFinish, matchJoin, matchKim, matchPeople, myEquip, myTitle, newMatchId } from '../account.js';
+import { account, annivEvent, getH2H, matchAch, matchFinish, matchJoin, matchKim, matchPeople, myEquip, myTitle, newMatchId } from '../account.js';
 import { titleText } from '../achievements.js';
 import { initAudio, playUI } from '../audio.js';
 import { Game } from '../game.js';
@@ -324,6 +324,7 @@ export async function saveResult(mode, win, stats, achStats, quit = null) {
     if (r.coins && r0) r0.coins = r.coins;
     if (r.coins && !r0?.inGame) playUI('coin');
     if (r0) roomHooks.onResult?.(r0);
+    if (stats.top >= 2 && humans(r0?.players || []).length >= 2) annivEvent('rally30', stats.top); // 🎂 도장판 '사람과 랠리 30번' (결과를 낸 뒤 — 서버가 5분 안 결과를 확인)
     // 오늘의 미션 (supabase/21) → 코인 내역에 '미션 달성!' 줄
     const rm = await checkMatchMissions(mid, bonus);
     const mi = missionItems(rm);
