@@ -260,7 +260,7 @@ function rebuild() {
   pz.kimPpl = inPlaza.filter((p) => p.kim); // 김제빵에게 도전 중 (광장에는 안 보임)
   pz.kimN = pz.kimPpl.length;
   pz.people = new Map(inPlaza.filter((p) => !p.kim && p.w).map((p) => [p.id, p]));
-  view.sync([myFig(), ...[...pz.people.values()].filter((p) => !p.hid).map(figOf)]); // 🙈 숨긴 사람은 캐릭터를 안 그림 (탁구대 자리는 pz.people에 남아 '사람 있음')
+  view.sync([myFig(), ...[...pz.people.values()].filter((p) => !p.hid && !addons().some((a) => a.away?.(p))).map(figOf)]); // 🙈 숨긴 사람은 캐릭터를 안 그림 (탁구대 자리는 pz.people에 남아 '사람 있음') · 🏠 집에 간 사람도(away)
   renderCount();
   pz.tableT = 0; // 탁구대 다시 계산
 }
@@ -844,6 +844,7 @@ Object.assign(plazaApi, {
 function rmPrep() {
   if (room || game || curScreen === 'login') return false;
   if (document.body.classList.contains('cover-on')) postMessage({ smash: 'until09-back', why: 'rm' }, location.origin); // 09시 덮개 닫기 (games/commute/plazaCommute.js)
+  for (const a of addons()) a.yieldTo?.(); // 🏠 내 집 등 화면을 맡은 콘텐츠가 스스로 나옴
   if (curScreen === 'dress' || curScreen === 'rank') closeWindow();
   if (bubbleSeated()) setSeated(false);
   $('pz-pop').classList.add('hidden'); $('pz-invite').classList.add('hidden'); closePhrases();
