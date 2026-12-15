@@ -64,13 +64,22 @@ export function createSmashFinish(scene, camera, fx, sfx) {
   const shards = [];
   for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(shardGeo, iceMat); m.visible = false; root.add(m); shards.push({ m, v: new THREE.Vector3(), r: new THREE.Vector3() }); }
 
-  // ⚔️ 소품: 몸을 가르는 베기 선 3개 · '…' 말풍선 · 붉은 잎은 공용 fx
+  // ⚔️ 소품: 몸을 가르는 붓터치 검기 3개 · '…' 말풍선 · 붉은 잎은 공용 fx
   const samRoot = new THREE.Group();
   samRoot.visible = false;
   root.add(samRoot);
-  const cutMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-  const cutGeo = new THREE.PlaneGeometry(1.5, 0.045);
-  const cuts = [0.6, -0.55, 0.05].map((r, i) => { const m = new THREE.Mesh(cutGeo, cutMat.clone()); m.rotation.z = r; m.position.y = 0.55 + i * 0.22; m.renderOrder = 12; samRoot.add(m); return m; });
+  const samSlashTex = canvasTex(512, 128, (g, w, h) => {
+    const cy = h * 0.5;
+    const gr = g.createLinearGradient(0, 0, w, 0);
+    gr.addColorStop(0, 'rgba(255,30,45,0)'); gr.addColorStop(0.2, 'rgba(255,35,50,0.9)'); gr.addColorStop(0.5, 'rgba(255,170,150,1)'); gr.addColorStop(0.8, 'rgba(255,35,50,0.9)'); gr.addColorStop(1, 'rgba(255,30,45,0)');
+    g.fillStyle = gr;
+    g.beginPath(); g.moveTo(8, cy + 16); g.quadraticCurveTo(w * 0.5, cy - 38, w - 8, cy + 12); g.quadraticCurveTo(w * 0.5, cy - 6, 8, cy + 16); g.fill();
+    g.fillStyle = '#ffffff';
+    g.beginPath(); g.moveTo(34, cy + 8); g.quadraticCurveTo(w * 0.5, cy - 26, w - 34, cy + 6); g.quadraticCurveTo(w * 0.5, cy - 12, 34, cy + 8); g.fill();
+  });
+  const cutMat = new THREE.MeshBasicMaterial({ map: samSlashTex, color: '#ffffff', transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const cutGeo = new THREE.PlaneGeometry(1.85, 0.34);
+  const cuts = [0.58, -0.54, 0.06].map((r, i) => { const m = new THREE.Mesh(cutGeo, cutMat.clone()); m.rotation.z = r; m.position.y = 0.55 + i * 0.24; m.renderOrder = 12; samRoot.add(m); return m; });
   const dotsTex = canvasTex(256, 128, (g, w, h) => {
     g.fillStyle = 'rgba(255,255,255,0.95)'; g.strokeStyle = '#2a1a1e'; g.lineWidth = 6;
     g.beginPath(); g.roundRect(10, 14, w - 20, h - 40, 40); g.fill(); g.stroke();
@@ -98,13 +107,14 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       <svg class="cr" viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;fill:none;stroke:#fff;stroke-width:.5;stroke-linecap:round;filter:drop-shadow(0 0 .6px #7fc4ff)">${lines}</svg>`;
     document.body.appendChild(ui);
     ui.fr = ui.querySelector('.fr'); ui.cr = ui.querySelector('.cr');
-    // ⚔️ 내가 베였을 때: 화면을 가르는 선 3개 + 붉은 테두리
+    // ⚔️ 내가 베였을 때: 화면을 가르는 붓터치 검기 3개 + 붉은 테두리
     const sam = document.createElement('div');
     sam.style.cssText = 'position:absolute;inset:0;display:none;';
-    sam.innerHTML = `<div class="rv" style="position:absolute;inset:0;box-shadow:inset 0 0 14vh rgba(200,20,40,.75);opacity:0"></div>
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#fff;stroke-width:.8;stroke-linecap:round;filter:drop-shadow(0 0 .8px #ff3b3b)">${[[-5, 25, 105, 75], [-5, 80, 105, 20], [15, -5, 80, 105]].map(([a, b, c, d]) => `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>`).join('')}</svg>`;
+    const sPaths = ['M -6 24 Q 48 42 106 76 Q 48 49 -6 27 Z', 'M -6 82 Q 52 54 106 20 Q 52 62 -6 85 Z', 'M 14 -6 Q 54 48 84 106 Q 46 52 11 -6 Z'];
+    sam.innerHTML = `<div class="rv" style="position:absolute;inset:0;box-shadow:inset 0 0 18vh rgba(190,12,32,.82);opacity:0"></div>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%">${sPaths.map((d) => `<g class="slg" style="opacity:0"><path d="${d}" fill="#ff1e32" style="filter:drop-shadow(0 0 1.4px #ff1e32)"/><path d="${d}" fill="#ffffff" transform="scale(0.96 0.96) translate(2 2)"/></g>`).join('')}</svg>`;
     ui.appendChild(sam);
-    ui.sam = sam; ui.rv = sam.querySelector('.rv'); ui.sl = [...sam.querySelectorAll('line')];
+    ui.sam = sam; ui.rv = sam.querySelector('.rv'); ui.sl = [...sam.querySelectorAll('.slg')];
     return ui;
   }
 
@@ -169,12 +179,19 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       c.sat = true;
       fx.hit((emit) => emit({ tex: 'puff', n: 6, color: '#e9dccf', size: 0.08, grow: 2.2, life: 0.6, speed: 0.9, up: 0.15, drag: 3, alpha: 0.6 }), [p.x, 0.05, p.z], 2);
     }
-    // 내 화면: 선 3개가 화면을 가르고 가장자리가 붉게
+    // 내 화면: 붓터치 검기 3개가 화면을 가르고 가장자리가 붉게
     if (c.me) {
       const o = overlay();
       if (o) {
         o.style.display = 'block'; o.fr.style.opacity = '0'; o.cr.style.opacity = '0'; o.sam.style.display = 'block';
-        o.sl.forEach((l, i) => { const s0 = SAM.slash[i]; l.style.strokeDashoffset = (100 * (1 - lin(e, s0, s0 + 0.06))).toFixed(1); l.style.opacity = (e < s0 ? 0 : 1 - lin(e, s0 + 0.15, s0 + 0.6)).toFixed(2); });
+        o.sl.forEach((g, i) => {
+          const s0 = SAM.slash[i];
+          if (e < s0 || e > s0 + 0.6) { g.style.opacity = '0'; return; }
+          const inS = lin(e, s0, s0 + 0.055);
+          g.style.opacity = (1 - lin(e, s0 + 0.14, s0 + 0.6)).toFixed(2);
+          g.style.transformOrigin = '50% 50%';
+          g.style.transform = `scaleX(${(0.35 + 0.72 * inS).toFixed(2)})`;
+        });
         o.rv.style.opacity = (lin(e, SAM.slash[0], SAM.slash[2]) * (1 - lin(e, c.D - 0.5, c.D))).toFixed(2);
       }
     }

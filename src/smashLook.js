@@ -91,22 +91,47 @@ function frostTex() {
     }
   });
 }
-// ⚔️ 무사 일섬: 베기 한 줄(초승달 칼빛) · 탁구대에 남는 X자 벤 자국
+// ⚔️ 무사 일섬: 붓터치 초승달 검기 · 탁구대에 남는 빛나는 X자 검흔(먹물+붉은 균열)
 function slashTex() {
-  return canvasTex(256, 128, (g, w, h) => {
+  return canvasTex(512, 160, (g, w, h) => {
+    const cy = h * 0.56;
+    // 먹물 어두운 테두리
+    g.fillStyle = 'rgba(25,4,10,0.55)';
+    g.beginPath(); g.moveTo(6, cy + 28); g.quadraticCurveTo(w * 0.5, cy - 68, w - 6, cy + 22); g.quadraticCurveTo(w * 0.5, cy - 10, 6, cy + 28); g.fill();
+    // 핏빛 외곽 광채
     const gr = g.createLinearGradient(0, 0, w, 0);
-    gr.addColorStop(0, 'rgba(255,60,60,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,60,60,0)');
-    g.fillStyle = gr; g.shadowColor = '#ff3b3b'; g.shadowBlur = 14;
-    g.beginPath(); g.moveTo(8, h * 0.62); g.quadraticCurveTo(w / 2, h * 0.08, w - 8, h * 0.62); g.quadraticCurveTo(w / 2, h * 0.34, 8, h * 0.62); g.fill();
+    gr.addColorStop(0, 'rgba(255,30,45,0)'); gr.addColorStop(0.22, 'rgba(255,40,55,0.9)'); gr.addColorStop(0.5, 'rgba(255,150,130,1)'); gr.addColorStop(0.78, 'rgba(255,40,55,0.9)'); gr.addColorStop(1, 'rgba(255,30,45,0)');
+    g.fillStyle = gr;
+    g.beginPath(); g.moveTo(14, cy + 20); g.quadraticCurveTo(w * 0.5, cy - 56, w - 14, cy + 16); g.quadraticCurveTo(w * 0.5, cy - 14, 14, cy + 20); g.fill();
+    // 하얀 날카로운 심지
+    g.fillStyle = '#ffffff';
+    g.beginPath(); g.moveTo(42, cy + 10); g.quadraticCurveTo(w * 0.5, cy - 38, w - 42, cy + 8); g.quadraticCurveTo(w * 0.5, cy - 18, 42, cy + 10); g.fill();
+    // 붓 갈필 점
+    g.fillStyle = 'rgba(255,220,210,0.85)';
+    for (let i = 0; i < 16; i++) { const x = rnd(50, w - 50), t = (x - w * 0.5) / (w * 0.5); g.fillRect(x, cy - 28 * (1 - t * t) + rnd(-10, 12), rnd(5, 16), rnd(1.5, 3)); }
   });
 }
 function xcutTex() {
   return canvasTex(256, 256, (g, w) => {
-    g.lineCap = 'round';
-    for (const [x1, y1, x2, y2] of [[40, 50, 216, 206], [210, 44, 50, 212]]) {
-      g.strokeStyle = 'rgba(255,70,70,0.55)'; g.lineWidth = 16; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
-      g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 5; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+    const m = w / 2;
+    // 바닥 먹물 그을림
+    const bg = g.createRadialGradient(m, m, 0, m, m, m * 0.9);
+    bg.addColorStop(0, 'rgba(30,4,12,0.68)'); bg.addColorStop(0.55, 'rgba(60,8,18,0.28)'); bg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = bg; g.fillRect(0, 0, w, w);
+    // 양 끝이 날카로운 붉은·하얀 X자 검흔
+    const blade = (ang, len, thick, col) => {
+      g.save(); g.translate(m, m); g.rotate(ang);
+      g.fillStyle = col;
+      g.beginPath(); g.moveTo(-len, 0); g.quadraticCurveTo(0, -thick, len, 0); g.quadraticCurveTo(0, thick, -len, 0); g.fill();
+      g.restore();
+    };
+    for (const a of [0.74, -0.82]) {
+      blade(a, 114, 13, 'rgba(255,35,50,0.65)');
+      blade(a, 108, 5.5, 'rgba(255,255,255,0.98)');
     }
+    // 먹물 튐 점
+    g.fillStyle = 'rgba(255,80,85,0.75)';
+    for (let i = 0; i < 12; i++) { const a = rnd(0, Math.PI * 2), r = rnd(25, 105); g.beginPath(); g.arc(m + Math.cos(a) * r, m + Math.sin(a) * r, rnd(2, 5), 0, Math.PI * 2); g.fill(); }
   });
 }
 // 탁구대에 남는 그을음 (불꽃)
@@ -367,14 +392,16 @@ export function createSmashLook(scene, camera, fx) {
         }, p, 2, fz);
         return;
       }
-      if (look === 'samurai') { // 슉! 칼빛 한 줄이 공을 가름
-        flashT = 0.04; flashCol = 'radial-gradient(circle, rgba(255,245,240,0.8) 0%, rgba(255,90,80,0.35) 70%, rgba(160,0,20,0.2) 100%)';
-        pop('slash', p, { size: 0.55, ar: 2, life: 0.32, rot: rnd(-0.6, -0.3) });
+      if (look === 'samurai') { // 슉! 붓터치 초승달 검기가 공을 가름
+        flashT = 0.035; flashCol = 'radial-gradient(circle, rgba(255,245,240,0.85) 0%, rgba(255,60,70,0.42) 65%, rgba(120,0,18,0.22) 100%)';
+        const r0 = rnd(-0.62, -0.28);
+        pop('slash', p, { size: 0.78, ar: 2.2, life: 0.34, rot: r0 });
+        pop('slash', p, { size: 0.54, ar: 2.0, life: 0.24, rot: r0 + 0.38 });
         fx.hit((emit) => {
-          emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.08, grow: 7, life: 0.3, speed: 0, up: 0, add: true });
-          emit({ tex: 'ring', n: 1, color: '#ff4a4a', size: 0.06, grow: 5, life: 0.45, speed: 0, up: 0, add: true, wait: 0.04 });
-          emit({ tex: 'star4', n: 8, color: ['#ffffff', '#ffd0c8'], size: 0.05, grow: 0.5, life: 0.35, speed: 3, up: 0.3, drag: 3, add: true, spin: 9 });
-          emit({ tex: 'dot', n: 12, color: ['#ff4a3a', '#ff8a6a', '#ffffff'], size: 0.016, life: 0.7, speed: 2, up: 0.6, g: 1.5, drag: 1.5, add: true });
+          emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.09, grow: 7.5, life: 0.28, speed: 0, up: 0, add: true });
+          emit({ tex: 'ring', n: 1, color: '#ff2a3a', size: 0.065, grow: 5.5, life: 0.44, speed: 0, up: 0, add: true, wait: 0.035 });
+          emit({ tex: 'star4', n: 10, color: ['#ffffff', '#ffd0c8'], size: 0.055, grow: 0.5, life: 0.35, speed: 3.2, up: 0.3, drag: 3, add: true, spin: 9 });
+          emit({ tex: 'dot', n: 14, color: ['#ff2a3a', '#ff7a6a', '#ffffff'], size: 0.017, life: 0.72, speed: 2.2, up: 0.6, g: 1.5, drag: 1.5, add: true });
         }, p, 2, fz);
         return;
       }
@@ -427,11 +454,12 @@ export function createSmashLook(scene, camera, fx) {
         }, q, 2);
         return;
       }
-      if (look === 'samurai') { // 탁구대에 X자 벤 자국 + 붉은 잎
-        pop('xcut', [p[0], TY + 0.004, p[2]], { flat: true, size: 0.36, life: 1.8 });
+      if (look === 'samurai') { // 탁구대에 빛나는 X자 검흔 + 먹물 연기 + 붉은 불티
+        pop('xcut', [p[0], TY + 0.004, p[2]], { flat: true, size: 0.48, life: 1.9 });
         fx.hit((emit) => {
-          emit({ tex: 'ring', n: 1, color: '#ff6a5a', size: 0.08, grow: 6, life: 0.4, speed: 0, up: 0, add: true });
-          emit({ tex: 'dot', n: 12, color: ['#ff4a3a', '#ff8a6a', '#ffd0c8'], size: 0.018, life: 0.9, speed: 1.4, up: 1.4, g: 2.2, drag: 1.4, add: true });
+          emit({ tex: 'ring', n: 1, color: '#ff3040', size: 0.09, grow: 6.5, life: 0.4, speed: 0, up: 0, add: true });
+          emit({ tex: 'puff', n: 4, color: '#240812', size: 0.07, grow: 2.2, life: 0.7, speed: 0.5, up: 0.35, g: -0.1, alpha: 0.55 });
+          emit({ tex: 'dot', n: 15, color: ['#ff2a3a', '#ff8a6a', '#ffd0c8'], size: 0.019, life: 0.9, speed: 1.6, up: 1.5, g: 2.2, drag: 1.4, add: true });
         }, q, 2);
         return;
       }
