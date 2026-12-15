@@ -182,9 +182,11 @@ async function fetchWeather() {
   weather.at = Date.now();
   weather.busy = false;
 }
-const currentWx = () => (WX[Q.get('wx')] ? Q.get('wx') : weather.wx);
+// 🎄 크리스마스 기간엔 비 대신 눈 (12/13 사용자 요청) — 맑음·흐림이어도 연말 눈(xmasSnow)이 계속 내림
+const xmasWx = (w) => (SEASON_XMAS && w === 'rain' ? 'snow' : w);
+const currentWx = () => (WX[Q.get('wx')] ? xmasWx(Q.get('wx')) : xmasWx(weather.wx));
 // 📰 시세 소식용(fishing.md 13-1 ④): 진짜로 받은 대구 날씨(또는 ?wx= 시험), 아직 못 받았으면 null — 맑음으로 잘못 알리지 않게
-export const liveWx = () => (WX[Q.get('wx')] ? Q.get('wx') : weather.ok ? weather.wx : null);
+export const liveWx = () => (WX[Q.get('wx')] ? xmasWx(Q.get('wx')) : weather.ok ? xmasWx(weather.wx) : null);
 
 // ───── 장면 ─────
 function skyMesh() {

@@ -6,7 +6,8 @@ import { buildMainHall } from './campusBuilding.js';
 import { floorMesh, pathMesh } from './campusFloor.js';
 import { closetShop, fameShop, gachaShop } from './campusShops.js';
 import { addLampGlow, makeDolphins, makeSea } from './campusFx.js';
-import { DECK, FOUNTAIN, KIM_SPOT, LAWNS, PARKING, PATHS, SEA_Y, SHOP_SPOTS, SPAWN, SPOTS, TABLE_SPOTS, TRAIL_BENCHES } from './campusLayout.js';
+import { buildIsland } from './campusIsland.js';
+import { CLIFF, DECK, FOUNTAIN, KIM_SPOT, LAWNS, PARKING, PATHS, SEA_Y, SHOP_SPOTS, SPAWN, SPOTS, TABLE_SPOTS, TRAIL_BENCHES } from './campusLayout.js';
 import { trailMesh } from './campusTrail.js';
 import { buildParkingLot } from './games/commute/parkingLot.js';
 import { buildPierArea } from './campusPier.js';
@@ -86,8 +87,8 @@ export function buildCampus({ game = false } = {}) {
   const root = new THREE.Group();
   const anim = [];
   // 언덕 위 땅 (광장 둘레 잔디) + 가장자리 절벽 아래 바다
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), new THREE.MeshLambertMaterial({ color: 0x86b96a }));
-  ground.rotation.x = -Math.PI / 2; ground.position.set(-1, -0.02, 4); ground.receiveShadow = true; ground.name = 'grass'; ground.userData.noBake = true; root.add(ground); // 눈이 오면 하얗게 (plazaSky)
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(34 - CLIFF.x0, 70), new THREE.MeshLambertMaterial({ color: 0x86b96a }));
+  ground.rotation.x = -Math.PI / 2; ground.position.set((34 + CLIFF.x0) / 2, -0.02, 4); ground.receiveShadow = true; ground.name = 'grass'; ground.userData.noBake = true; root.add(ground); // 서쪽 끝 = 해안 절벽(CLIFF.x0) · 눈이 오면 하얗게 (plazaSky)
   // 땅 둘레 숲 언덕 (사진 3: 숲 언덕 위 건물)
   const slope = std(0x4e7d3e, { flatShading: true }), seaRock = std(0x6f7468, { roughness: 0.95, flatShading: true });
   for (let i = 0; i < 40; i++) {
@@ -128,6 +129,7 @@ export function buildCampus({ game = false } = {}) {
   // 🚶 광장 바깥 둘레길 (docs/dev/xmas.md 8단계) + 길가 벤치 3개 (앉기: plazaProps.js SEATS 끝)
   root.add(trailMesh());
   for (const B of TRAIL_BENCHES) { const b = bench(); b.position.set(B.x, 0, B.z); b.rotation.y = B.yaw; root.add(b); }
+  buildIsland(root, { groundMat: ground.material, lamp, tree, rnd }); // 🏝️ 서쪽 섬 + 나무 다리 2개 + 🏠 내 집 건물 3채 (plaza.md 14장, src/campusIsland.js)
   // 서쪽 밖 축구장 (사진 2, 줄무늬)
   const pitchT = canvasTex(256, 512, (g) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#4caf50' : '#5cbf5f'; g.fillRect(0, i * 64, 256, 64); } g.strokeStyle = '#fff'; g.lineWidth = 6; g.strokeRect(8, 8, 240, 496); g.beginPath(); g.moveTo(8, 256); g.lineTo(248, 256); g.stroke(); g.beginPath(); g.arc(128, 256, 40, 0, 7); g.stroke(); });
   const pitch = new THREE.Mesh(new THREE.PlaneGeometry(9, 20), new THREE.MeshLambertMaterial({ map: pitchT }));

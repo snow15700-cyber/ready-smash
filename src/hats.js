@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { rng, canvasTex, envCube, TOON } from './outfits.js';
 import { shared } from './util.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { lite } from './plazaLook.js';
 
 /* ───────────── 머리 꾸미기 (한 개씩) ─────────────
    좌표 = 캐릭터 머리 중심(scene.js makeCharacter의 head: y 1.17, 반지름 0.16). 앞 = -z, 오른쪽(탁구채 쪽) = +x.
@@ -1524,72 +1526,219 @@ BUILD.xmas_treecone = (g) => {
   return (t) => { star.rotation.y = Math.sin(t * 1.8) * 0.35; };
 };
 
-// 01-05 눈송이 왕관 (전설): 얼음빛 결정 왕관 + 정면 큰 눈결정 + 반짝 눈결정 입자 + 경기 반응
-BUILD.xmas_crown = (g) => {
-  const cr = grp(g, 0, 0.105, 0.008);
-  cr.rotation.x = 0.16;
-  const ice = phong('#9ad6f7', { shininess: 140, specular: '#ffffff', emissive: '#2d6c94', emissiveIntensity: 0.38, flatShading: true, side: THREE.DoubleSide });
-  const frost = phong('#e4f6ff', { shininess: 160, specular: '#ffffff', emissive: '#58a8d8', emissiveIntensity: 0.45, flatShading: true });
-  const R = 0.122;
-
-  // 결정 띠
-  mesh(new THREE.CylinderGeometry(R * 1.03, R, 0.042, 12, 1, true), ice, 0, 0.022, 0, cr);
-  const rimBot = mesh(new THREE.TorusGeometry(R, 0.008, 6, 12), frost, 0, 0.004, 0, cr);
-  rimBot.rotation.x = Math.PI / 2;
-
-  // 둘레 6개 눈송이 뾰족 기둥 (가지 달린 결정)
-  const spPos = [];
+/* ── 👑 눈송이 왕관 다시 만들기 (xmas-legend.md 2) — 그리기 2번: 얼음 왕관 한 덩어리 + 반짝이 한 번에 그리기 ──
+   얼음 왕관: 조각을 처음부터 한 모양으로 합침(색은 꼭짓점 색) · 보는 각도에 따라 가장자리가 푸르게 빛남(그래픽 카드 계산)
+   반짝이: 얼음 빛무리 1 + 꼭대기 반짝 6 + 떠오르는 반짝 6개 돌려 쓰기(0.28초마다 하나씩) + 터지는 반짝 12(+ B: 눈송이 궤도 3·얼음꽃 1)
+   모두 판 하나를 여러 번 그리는 '한 번에 그리기'(InstancedBufferGeometry), 움직임은 셰이더 숫자(uT 등)만 바꿈 → 매 프레임 새 물체 0
+   느린 PC(lite.step ≥ 1 = ?lite=1·자동 경량화): 상시 움직임 멈춤, 터지는 효과만 */
+const CROWN_ICE = new THREE.Color('#9ad6f7'), CROWN_FROST = new THREE.Color('#e4f6ff');
+function crownSolid(R) {
+  const parts = [];
+  const tmp = new THREE.Group();
+  const put = (geo, col, x, y, z, parent, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.userData.col = col; (parent || tmp).add(m); return m; };
+  const g = (parent, x, y, z, ry = 0) => { const o = new THREE.Group(); o.position.set(x, y, z); o.rotation.y = ry; parent.add(o); return o; };
+  // 결정 띠 + 아래·위 테
+  put(new THREE.CylinderGeometry(R * 1.03, R, 0.042, 12, 1, true), CROWN_ICE, 0, 0.022, 0);
+  put(new THREE.TorusGeometry(R, 0.008, 6, 12), CROWN_FROST, 0, 0.004, 0, null, Math.PI / 2);
+  put(new THREE.TorusGeometry(R * 1.03, 0.006, 6, 12), CROWN_FROST, 0, 0.043, 0, null, Math.PI / 2);
+  // 진짜 눈꽃 가지 기둥 6개: 가운데 줄기 + 위로 벌어진 가지 2쌍 + 끝 육각 결정
+  const shaft = new THREE.BoxGeometry(0.015, 1, 0.009), twig = new THREE.BoxGeometry(0.009, 1, 0.007);
+  const tipG = new THREE.OctahedronGeometry(0.014, 0);
   for (let i = 0; i < 6; i++) {
     const a = Math.PI + (i / 6) * Math.PI * 2;
-    const x = Math.sin(a) * R, z = Math.cos(a) * R;
-    const h = i === 0 ? 0.092 : 0.072;
-    const sg = grp(cr, x, 0.036, z);
-    sg.rotation.y = a;
-    mesh(new THREE.ConeGeometry(0.016, h, 4), ice, 0, h * 0.5, 0, sg);
-    for (const d of [-1, 1]) {
-      const br = mesh(new THREE.BoxGeometry(0.008, 0.034, 0.008), frost, d * 0.016, h * 0.55, 0, sg);
-      br.rotation.z = -d * 0.65;
+    const h = i === 0 ? 0.1 : 0.078;
+    const sg = g(tmp, Math.sin(a) * R, 0.036, Math.cos(a) * R, a);
+    put(shaft, CROWN_ICE, 0, h * 0.5, 0, sg).scale.y = h;
+    for (const [hy, len] of [[0.4, 0.5], [0.66, 0.36]]) for (const d of [-1, 1]) {
+      const L = h * len, ang = d * 0.95; // 60°쯤 위로 벌어짐
+      const tw = put(twig, CROWN_FROST, -Math.sin(ang) * L * 0.5, h * hy + Math.cos(ang) * L * 0.5, 0, sg, 0, 0, ang);
+      tw.scale.y = L;
     }
-    spPos.push(new THREE.Vector3(x, 0.036 + h, z));
+    put(tipG, CROWN_FROST, 0, h + 0.004, 0, sg).scale.set(0.8, 1.3, 0.5);
   }
-
-  // 정면(-z) 큰 6각 눈결정 엠블럼
-  const emb = grp(cr, 0, 0.045, -(R + 0.012));
-  mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.01, 6), ice, 0, 0, 0, emb).rotation.x = Math.PI / 2;
-  for (let i = 0; i < 3; i++) {
-    const bar = mesh(new THREE.BoxGeometry(0.01, 0.068, 0.012), frost, 0, 0, -0.004, emb);
-    bar.rotation.z = (i * Math.PI) / 3;
+  // 정면 큰 눈결정: 육각판 + 팔 6개(끝 가지)
+  const emb = g(tmp, 0, 0.045, -(R + 0.012));
+  put(new THREE.CylinderGeometry(0.03, 0.03, 0.01, 6), CROWN_ICE, 0, 0, 0, emb, Math.PI / 2);
+  for (let i = 0; i < 6; i++) {
+    const an = (i * Math.PI) / 3, arm = g(emb, 0, 0, -0.004);
+    arm.rotation.z = an;
+    put(twig, CROWN_FROST, 0, 0.022, 0, arm).scale.set(1.3, 0.044, 1.6);
+    for (const d of [-1, 1]) put(twig, CROWN_FROST, d * 0.006, 0.034, 0, arm, 0, 0, -d * 0.9).scale.set(1, 0.016, 1.4);
   }
-
-  // 전설 연출: 얼음 오라 + 꼭대기 반짝이 + 스매시/득점 시 눈결정 폭죽
-  const aura = fxSprite('glow', '#9be2ff', 0.44);
-  aura.material.opacity = 0.34;
-  aura.position.set(0, 0.075, 0);
-  cr.add(aura);
-  const twinkles = spPos.map((p) => { const sp = fxSprite('spark', '#ffffff', 0.052); sp.position.copy(p); cr.add(sp); return sp; });
-  const fx = bursts(g);
-  let accT = 0;
+  tmp.updateMatrixWorld(true);
+  tmp.traverse((o) => {
+    if (!o.isMesh) return;
+    let geo = o.geometry.clone().applyMatrix4(o.matrixWorld);
+    for (const n of Object.keys(geo.attributes)) if (n !== 'position' && n !== 'normal') geo.deleteAttribute(n);
+    geo = geo.index ? geo.toNonIndexed() : geo;
+    const c = o.userData.col, arr = new Float32Array(geo.attributes.position.count * 3);
+    for (let k = 0; k < arr.length; k += 3) { arr[k] = c.r; arr[k + 1] = c.g; arr[k + 2] = c.b; }
+    geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    parts.push(geo);
+  });
+  const merged = mergeGeometries(parts, false);
+  parts.forEach((p) => p.dispose()); shaft.dispose(); twig.dispose(); tipG.dispose();
+  return merged;
+}
+// 얼음 재질: 가장자리 빛(보는 각도) — onBeforeCompile로 퐁 재질에 한 줄
+function crownIceMat(U) {
+  const m = phong('#ffffff', { vertexColors: true, shininess: 140, specular: '#ffffff', emissive: '#2d6c94', emissiveIntensity: 0.3, flatShading: true, side: THREE.DoubleSide });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uT = U.uT; sh.uniforms.uMove = U.uMove;
+    sh.fragmentShader = 'uniform float uT;\nuniform float uMove;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { float fr = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.2);
+        float sh = 0.85 + 0.25 * sin(uT * 2.2 + vViewPosition.x * 30.0) * uMove;
+        totalEmissiveRadiance += vec3(0.42, 0.82, 1.0) * fr * 1.3 * sh; }`);
+  };
+  m.customProgramCacheKey = () => 'xmas-crown-ice';
+  return m;
+}
+const CROWN_VS = `
+attribute float aK; attribute float aI; attribute vec3 aP;
+uniform float uT, uB, uBN, uBy, uBl, uMove;
+varying vec2 vUv; varying float vA; varying vec3 vC; varying float vS; varying float vN;
+float h(float n) { return fract(sin(n) * 43758.5453); }
+float fade(float k) { return k < 0.15 ? k / 0.15 : 1.0 - (k - 0.15) / 0.85; }
+void main() {
+  vec3 p = aP; float size = 0.05, a = 0.0, rot = 0.0, shape = 1.0; vec3 col = vec3(1.0);
+  if (aK < 0.5) { // 얼음 빛무리
+    shape = 0.0; size = 0.44; col = vec3(0.61, 0.89, 1.0); a = 0.3 + 0.09 * sin(uT * 2.2) * uMove;
+  } else if (aK < 1.5) { // 꼭대기 반짝 6
+    float k = max(0.0, sin(uT * 3.4 + aI * 1.4)); a = mix(0.45, pow(k, 5.0), uMove); size = 0.052; rot = uT * 1.2 * uMove + aI;
+  } else if (aK < 2.5) { // 떠오르는 반짝: 6개를 0.28초 간격으로 돌려 씀 (한 바퀴 1.68초)
+    float P = 1.68, tt = uT + aI * 0.28, n = floor(tt / P), age = mod(tt, P), s = n * 7.13 + aI * 3.7;
+    float life = 0.7 + 0.4 * h(s + 1.0), k = age / life;
+    p = vec3(h(s + 2.0) * 0.28 - 0.14, 0.14 + 0.1 * h(s + 3.0), h(s + 4.0) * 0.28 - 0.14) + vec3(h(s + 5.0) * 0.08 - 0.04, 0.04 + 0.08 * h(s + 6.0), h(s + 7.0) * 0.08 - 0.04) * age;
+    size = (0.025 + 0.02 * h(s + 8.0)) * (1.0 - 0.6 * k); a = (k < 1.0 ? fade(k) : 0.0) * uMove; col = vec3(0.85, 0.96, 1.0); rot = aI;
+  } else if (aK < 3.5) { // 터지는 반짝 (퍼펙트 12 · 득점·스매시 6)
+    float age = uT - uB, s = aI * 5.31 + floor(uB * 10.0), life = 0.6 + 0.45 * h(s + 1.0), k = age / life;
+    p = vec3(h(s + 2.0) * 0.24 - 0.12, uBy, h(s + 3.0) * 0.24 - 0.12) + vec3(h(s + 4.0) * 0.36 - 0.18, 0.25 + 0.3 * h(s + 5.0), h(s + 6.0) * 0.36 - 0.18) * age;
+    size = (0.04 + 0.04 * h(s + 7.0)) * (1.0 - 0.5 * k); a = (age >= 0.0 && k < 1.0 && aI < uBN) ? fade(k) : 0.0;
+    col = mod(aI, 2.0) > 0.5 ? vec3(0.61, 0.89, 1.0) : vec3(1.0); rot = age * 4.0 + aI;
+  } else if (aK < 4.5) { // B: 머리 위 눈송이 3개 궤도
+    float an = aI * 2.0944 + uT * 0.6 * uMove; shape = 2.0;
+    p = vec3(cos(an) * 0.2, 0.31 + 0.025 * sin(uT * 1.5 * uMove + aI * 2.0), sin(an) * 0.2); size = 0.07; a = 0.8; rot = uT * 0.8 * uMove + aI; col = vec3(0.7, 0.9, 1.0);
+  } else { // B: 득점·스매시 때 머리 위 얼음꽃이 활짝 → 반짝 부서짐(터지는 반짝)
+    float age = uT - uBl, k = age / 0.75; shape = 2.0; p = vec3(0.0, 0.4, 0.0);
+    size = 0.36 * smoothstep(0.0, 0.3, age) * (1.0 + 0.15 * k); a = (age >= 0.0 && k < 1.0) ? (k < 0.6 ? 1.0 : 1.0 - (k - 0.6) / 0.4) : 0.0; rot = age * 1.5; col = vec3(0.6, 0.86, 1.0);
+  }
+  vUv = position.xy * 2.0; vA = a; vC = col; vS = shape; vN = shape > 1.5 ? 0.75 : 0.0; // 눈송이는 반쯤 덮어 칠함(밝은 곳에서도 보이게), 빛은 더하기
+  if (a <= 0.002) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  float c = cos(rot), sn = sin(rot);
+  mv.xy += mat2(c, sn, -sn, c) * position.xy * size * length(modelMatrix[0].xyz);
+  gl_Position = projectionMatrix * mv;
+}`;
+const CROWN_FS = `
+uniform float uOp; varying vec2 vUv; varying float vA; varying vec3 vC; varying float vS; varying float vN;
+void main() {
+  float r = length(vUv), f;
+  if (vS < 0.5) f = exp(-r * r * 4.5) * (1.0 - smoothstep(0.8, 1.0, r));
+  else if (vS < 1.5) { // 네 갈래 반짝
+    vec2 q = abs(vUv);
+    f = exp(-r * r * 40.0) + max(0.0, 1.0 - q.x * 12.0) * max(0.0, 1.0 - q.y) + max(0.0, 1.0 - q.y * 12.0) * max(0.0, 1.0 - q.x);
+    f *= 1.0 - smoothstep(0.85, 1.0, r);
+  } else { // 6갈래 눈송이
+    float an = mod(atan(vUv.y, vUv.x) + 0.5236, 1.0472) - 0.5236;
+    vec2 d = vec2(cos(an), abs(sin(an))) * r;
+    float arm = (1.0 - smoothstep(0.035, 0.06, d.y)) * (1.0 - smoothstep(0.82, 0.9, d.x));
+    float br = 0.0;
+    for (int i = 0; i < 2; i++) {
+      float b = i == 0 ? 0.42 : 0.64, L = i == 0 ? 0.3 : 0.2;
+      vec2 e = vec2(d.x - b, d.y); float al = dot(e, vec2(0.5, 0.866));
+      br = max(br, (1.0 - smoothstep(0.035, 0.06, abs(e.x * 0.866 - e.y * 0.5))) * step(0.0, al) * (1.0 - smoothstep(L - 0.03, L, al)));
+    }
+    f = max(max(arm, br), 1.0 - smoothstep(0.12, 0.15, r)) * 0.95 + exp(-r * r * 5.0) * 0.2;
+  }
+  float A = clamp(f, 0.0, 1.0) * vA * uOp;
+  gl_FragColor = vec4(vC * A, A * vN);
+}`;
+function crownCommon(g, orbit) { // orbit = B안(눈송이 궤도·얼음꽃) — A안(false)은 고르지 않음, 비교용으로 남김
+  const cr = grp(g, 0, 0.105, 0.008);
+  cr.rotation.x = 0.16;
+  const R = 0.122;
+  const U = { uT: { value: 0 }, uB: { value: -99 }, uBN: { value: 0 }, uBy: { value: 0.2 }, uBl: { value: -99 }, uMove: { value: 1 } };
+  mesh(crownSolid(R), crownIceMat(U), 0, 0, 0, cr);
+  // 반짝이 판: [종류, 번호, 자리]
+  const tips = [];
+  for (let i = 0; i < 6; i++) { const a = Math.PI + (i / 6) * Math.PI * 2, h = i === 0 ? 0.1 : 0.078; tips.push([Math.sin(a) * R, 0.036 + h + 0.012, Math.cos(a) * R]); }
+  const list = [[0, 0, [0, 0.075, 0]], ...tips.map((p, i) => [1, i, p]), ...[0, 1, 2, 3, 4, 5].map((i) => [2, i, [0, 0, 0]]), ...Array.from({ length: 12 }, (_, i) => [3, i, [0, 0, 0]])];
+  if (orbit) list.push([4, 0, [0, 0, 0]], [4, 1, [0, 0, 0]], [4, 2, [0, 0, 0]], [5, 0, [0, 0, 0]]);
+  const geo = new THREE.InstancedBufferGeometry();
+  const quad = new THREE.PlaneGeometry(1, 1);
+  geo.index = quad.index; geo.setAttribute('position', quad.attributes.position);
+  geo.setAttribute('aK', new THREE.InstancedBufferAttribute(new Float32Array(list.map((l) => l[0])), 1));
+  geo.setAttribute('aI', new THREE.InstancedBufferAttribute(new Float32Array(list.map((l) => l[1])), 1));
+  geo.setAttribute('aP', new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap((l) => l[2])), 3));
+  geo.instanceCount = list.length;
+  const mat = new THREE.ShaderMaterial({ vertexShader: CROWN_VS, fragmentShader: CROWN_FS, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    uniforms: { ...U, uOp: { get value() { return mat.opacity; } } } });
+  const sp = new THREE.Mesh(geo, mat);
+  sp.frustumCulled = false; sp.renderOrder = 6; sp.userData.fx = true; // 몸이 반투명이면 같이 흐리게 (scene.js setHat)
+  cr.add(sp);
+  let T = 0;
   return {
-    update(t, dt) {
-      twinkles.forEach((sp, i) => { const k = Math.max(0, Math.sin(t * 3.4 + i * 1.4)); sp.material.opacity = Math.pow(k, 5); sp.material.rotation = t * 1.2 + i; });
-      aura.material.opacity = 0.26 + Math.sin(t * 2.2) * 0.09;
-      accT += dt;
-      if (accT > 0.28) {
-        accT = 0;
-        const sp = fxSprite('spark', '#d8f4ff', rnd(0.025, 0.045));
-        sp.position.set(rnd(-0.14, 0.14), rnd(0.14, 0.24), rnd(-0.14, 0.14));
-        fx.add(sp, { vel: new THREE.Vector3(rnd(-0.04, 0.04), rnd(0.04, 0.12), rnd(-0.04, 0.04)), life: rnd(0.7, 1.1), grow: -0.6 });
-      }
-      fx.tick(dt);
-    },
+    update(t) { T = t; U.uT.value = t; U.uMove.value = lite.step >= 1 ? 0 : 1; },
     react(kind) {
       if (kind !== 'perfect' && kind !== 'score' && kind !== 'smash') return;
-      for (let i = 0; i < (kind === 'perfect' ? 12 : 6); i++) {
-        const sp = fxSprite('spark', i % 2 ? '#9be2ff' : '#ffffff', rnd(0.04, 0.08));
-        sp.position.set(rnd(-0.12, 0.12), 0.2, rnd(-0.12, 0.12));
-        fx.add(sp, { vel: new THREE.Vector3(rnd(-0.18, 0.18), rnd(0.25, 0.55), rnd(-0.18, 0.18)), life: rnd(0.6, 1.05), grow: -0.5 });
-      }
+      U.uBN.value = kind === 'perfect' ? 12 : 6;
+      if (orbit && kind !== 'perfect') { U.uBl.value = T; U.uB.value = T + 0.45; U.uBy.value = 0.38; U.uBN.value = 12; } // 얼음꽃이 피었다가 0.45초에 부서짐
+      else { U.uB.value = T; U.uBy.value = 0.2; }
     },
+  };
+}
+// 01-05 👑 눈송이 왕관 (전설, 12/14 사용자 B안 확정): 위 얼음 왕관 + 머리 위 눈송이 궤도 3 + 득점·스매시 얼음꽃
+BUILD.xmas_crown = (g) => crownCommon(g, true);
+
+// 01-06 ⭐ 별 모자 (고급, 12/13 사용자: 인간 트리를 머리·몸으로 나눔 — 몸 = 🎄 인간 트리, 같이 입으면 세트)
+// 참고 사진: 노란 봉제 별 탈 — 얼굴이 별 가운데 동그란 구멍으로 보이고, 뒤통수는 노란 두건이 감쌈 + 턱 밑 찍찍이 끈
+BUILD.xmas_star = (g, char) => {
+  const plush = canvasTex(256, 256, (c, w, h) => {
+    c.fillStyle = '#ffd83a'; c.fillRect(0, 0, w, h);
+    const r = rng(33);
+    for (let i = 0; i < 2600; i++) { // 보송한 털 결
+      const x = r() * w, y = r() * h;
+      c.strokeStyle = r() < 0.6 ? 'rgba(255,245,170,0.4)' : 'rgba(220,160,0,0.16)';
+      c.lineWidth = 1.2; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (r() - 0.5) * 4, y + 2 + r() * 3); c.stroke();
+    }
+  });
+  plush.wrapS = plush.wrapT = THREE.RepeatWrapping; plush.repeat.set(4, 4);
+  const fab = lam('#ffffff', { map: plush });
+  const st = grp(g, 0, 0.02, -0.045); // 얼굴을 감싸는 두건처럼 앞으로 · 통통 튈 때 같이 움직이는 별 전체
+  // 끝이 둥근 통통한 별 (위 꼭짓점 하나) + 얼굴 구멍
+  const pts = [];
+  for (let i = 0; i < 10; i++) {
+    const a = Math.PI / 2 + (i * Math.PI) / 5, R = i % 2 ? 0.207 : 0.32;
+    pts.push(new THREE.Vector3(Math.cos(a) * R, Math.sin(a) * R - (i % 2 ? 0 : 0.012 * Math.abs(Math.cos(a))), 0));
+  }
+  const outline = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.35).getPoints(160);
+  const shp = new THREE.Shape(outline.map((p) => new THREE.Vector2(p.x, p.y)));
+  const hole = new THREE.Path(); hole.absarc(0, -0.022, 0.182, 0, Math.PI * 2, true);
+  shp.holes.push(hole);
+  const geo = new THREE.ExtrudeGeometry(shp, { depth: 0.07, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.03, bevelSegments: 5, curveSegments: 40 });
+  geo.translate(0, 0, -0.035);
+  geo.computeVertexNormals();
+  mesh(geo, fab, 0, 0, 0, st);
+  // 뒤통수 두건 (머리 뒤쪽 반구)
+  const hood = mesh(new THREE.SphereGeometry(0.172, 32, 16, 0, Math.PI), fab, 0, -0.022, 0.045, st);
+  hood.scale.set(1, 1.02, 1.05);
+  // 턱 밑 찍찍이 끈
+  const strap = mesh(new THREE.TorusGeometry(0.15, 0.022, 8, 24, Math.PI * 0.62), fab, 0, -0.03, 0.01, st);
+  strap.rotation.set(0.25, 0, Math.PI + Math.PI * 0.19);
+  strap.scale.set(1, 1, 0.7);
+
+  let hop = 0, hopV = 0, wob = 0;
+  return {
+    update(t, dt) {
+      const h = sinceSwing(char);
+      if (h < dt * 1.5) { hopV += 2.2; wob = 1; }
+      hopV += (-hop * 110 - hopV * 9) * dt;
+      hop += hopV * dt;
+      wob = Math.max(0, wob - dt * 2);
+      st.scale.set(1 - hop * 0.08, 1 + hop * 0.12, 1);
+      st.rotation.z = Math.sin(t * 1.9) * 0.03 + Math.sin(t * 16) * wob * 0.07; // 평소 살랑 + 칠 때 흔들
+    },
+    react(kind) { if (kind === 'perfect' || kind === 'score') { hopV += 2.6; wob = 1; } },
   };
 };
 
@@ -1627,6 +1776,7 @@ export const HATS = [
   ['xmas_antler', '루돌프 뿔 머리띠', 'rare', 'xmas'],
   ['xmas_treecone', '트리 고깔', 'rare', 'xmas'],
   ['xmas_crown', '눈송이 왕관', 'legend', 'xmas'],
+  ['xmas_star', '별 모자', 'rare', 'xmas'],
 ].map(([id, name, grade, pool]) => ({ id, name, grade, ...(pool ? { pool } : {}) }));
 
 // 얼굴 아이템을 가리는 머리 (투구·가면)

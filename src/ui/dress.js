@@ -12,6 +12,7 @@ import { setOf, setsWith, setBonusText } from '../sets.js';
 import { renderTitles, runAchCheck } from './titles.js';
 import { markStep } from './firstSteps.js';
 import { clearUnseen, peekUnseen, saveUnseen } from '../gachaUnseen.js';
+import { initOutfitSets, lookWith, renderOutfitSets, resetOutfitSets } from './outfitSetsBar.js';
 
 // 뽑기 연출(src/gachaShow.js + gachaShow.css)은 꾸미기를 열 때 미리 불러 두고, 뽑기를 누를 때 사용
 let gachaMod = null, gachaLoad = null;
@@ -82,6 +83,7 @@ export async function openDress(tab, cat = null) { // cat: 옷장 칩 (광장 �
   dressTab = tab;
   if (cat && CATS[cat]) { closetCat = cat; closetGroup = groupOf(cat); pickSlot = -1; }
   sureId = null;
+  resetOutfitSets();
   select(null);
   $('gacha-result').innerHTML = '';
   setMsg('');
@@ -115,6 +117,7 @@ export function renderDress() {
   $('cat-chips').classList.toggle('hidden', g || tt);
   $('item-grid').classList.toggle('hidden', g || tt);
   $('emote-slots').classList.toggle('hidden', g || tt || closetCat !== 'emote');
+  renderOutfitSets(dressTab === 'closet');
   if (tt) { renderTitles(); $('spot').classList.add('hidden'); if (!account.ach) runAchCheck(); return; }
   if (g) renderGacha();
   else { renderChips(); renderGrid(); if (closetCat === 'emote') renderSlots(); }
@@ -457,6 +460,29 @@ async function doEquip(it) {
   renderDress();
 }
 
+// 👕 옷 세트 3칸 (ui/outfitSetsBar.js, 🏠 내 집 1단계)
+initOutfitSets({
+  msg: setMsg,
+  err: (st) => (st === 'empty' ? '빈 칸이에요. 먼저 지금 옷을 저장해 주세요' : SHOP_MSG[st] || SHOP_MSG.error),
+  // 세트 칸을 누르면 그 세트를 입혀 봄 (null = 지금 옷)
+  preview: (look) => {
+    if (!look) { select(null); return; }
+    selId = null;
+    setPreview({ look: lookWith(myEquip(), look), arena: closetGroup === 'pong' });
+  },
+  worn: (slot, miss) => {
+    markStep('closet');
+    select(null);
+    const st = setOf(myEquip());
+    let html = `👕 ${slot}번 세트를 입었어요!`;
+    if (st) html += ` ${ic('sparkle')} 「${esc(st.set.name)}」${st.full ? ' 완전' : ''} 세트`;
+    if (miss.length) html += `<br><small>지금 없는 아이템은 빼고 입었어요: ${miss.map(esc).join(', ')}</small>`;
+    setMsg(html, true);
+    if (st) runAchCheck(300); // 세트 칭호
+    renderDress();
+  },
+});
+
 async function doBuy(id, pay) {
   const key = `${id}/${pay}`;
   playUI('click');
@@ -491,6 +517,7 @@ for (const t of ['closet', 'gacha', 'title']) {
     playUI('click');
     dressTab = t;
     sureId = null;
+    resetOutfitSets();
     select(null);
     setMsg('');
     renderDress();
@@ -514,6 +541,7 @@ $('cat-chips').addEventListener('click', (e) => {
     if (gb.dataset.group === closetGroup) return;
     playUI('click');
     closetGroup = gb.dataset.group;
+    resetOutfitSets();
     const cats = catsOf(closetGroup);
     if (!cats.includes(closetCat)) closetCat = cats[0] || GROUPS[closetGroup].cats[0];
     pickSlot = -1;
@@ -526,6 +554,7 @@ $('cat-chips').addEventListener('click', (e) => {
   if (!b || b.disabled || b.dataset.cat === closetCat) return;
   playUI('click');
   closetCat = b.dataset.cat;
+  resetOutfitSets();
   select(null);
   if (closetCat === 'smash') showSmash(equipped(myEquip(), 'smash'));
   setMsg('');
@@ -537,6 +566,7 @@ $('item-grid').addEventListener('click', (e) => {
   const it = ITEM[li.dataset.id];
   playUI('click');
   sureId = null;
+  resetOutfitSets();
   if (dressTab === 'closet' && it.cat === 'emote') { emoteCard(it); return; }
   showSmash(it);
   // 옷장: 가진 것을 누르면 바로 장착. 나머지는 입어 보기

@@ -1,12 +1,12 @@
 // 🎄 둘레길 연말 장식 — 1안 '🕯️ 따뜻한 눈길' (docs/dev/xmas.md 8-4 ③, 12/12 사용자 확정). SEASON_XMAS일 때만 campusBuild.js가 붙임
 // 길 자리는 src/campusTrail.js trailPoints()를 따라감 (길은 영구, 이 장식만 스위치로 켜고 끔)
-// - 눈 덮인 잔디 띠(지붕 아래는 뺌) · 양옆 촛불 랜턴(2.5m마다) · 랜턴 빛이 길바닥에 번지는 띠 · 오너먼트 단 작은 눈 소나무 · 눈 둔덕
+// - 눈 덮인 잔디 띠(지붕 아래는 뺌) · 양옆 촛불 랜턴(2.5m마다) · 랜턴 발밑 둥근 빛 · 오너먼트 단 작은 눈 소나무 · 눈 둔덕
 // - 곳곳 4곳: 눈사람 + 선물 상자 더미
-// 노트북 규칙(3장): 반복 장식 = InstancedMesh · 실시간 조명 없음(발광 재질 userData.glow + 빛 번짐 Points + 바닥 빛 띠) ·
+// 노트북 규칙(3장): 반복 장식 = InstancedMesh · 실시간 조명 없음(발광 재질 userData.glow + 빛 번짐 Points + 랜턴 발밑 빛) ·
 //   그림자 안 드리움 · liteGuard 단계가 내려가면 랜턴·나무 장식·빛 번짐 개수를 줄임(InstancedMesh.count)
 import * as THREE from 'three';
 import { canvasTex, seeded } from '../arena-kit.js';
-import { TRAIL_BENCHES } from '../campusLayout.js';
+import { CLIFF, ISLAND_BRIDGES, TRAIL_BENCHES } from '../campusLayout.js';
 import { trailPoints } from '../campusTrail.js';
 import { lite } from '../plazaLook.js';
 import { photoClear } from './photoSpots.js';
@@ -26,9 +26,10 @@ const NO = [
   { x0: 4, x1: 18, z0: 32.3, z1: 39 }, // 전망대 데크
 ];
 function blocked(x, z, m = 0.3, pitch = true) {
-  if (x < -35.7 || x > 33.2 || z < -30.3 || z > 38.2) return true;
+  if (x < CLIFF.x0 + 0.5 || x > 33.2 || z < -30.3 || z > 38.2) return true;
   if (NO.some((r) => (pitch || r !== NO[1]) && inR(r, x, z, m))) return true; // 랜턴은 축구장 가장자리에 서도 됨
   if (Math.hypot(x + 2.6, z - 35.4) < 1.4) return true; // 낚시 게시판
+  if (x < CLIFF.x0 + 4.5 && ISLAND_BRIDGES.some((B) => Math.abs(z - B.z) < B.w / 2 + 0.9)) return true; // 🏝️ 섬 다리로 가는 길 입구
   if (TRAIL_BENCHES.some((B) => Math.hypot(x - B.x, z - B.z) < 1.6)) return true;
   return false;
 }
@@ -125,18 +126,13 @@ export function buildTrailDeco(anim) {
   const snow = ribbon(S, 7.4, 0.008, snowMat, { skip: (p) => underRoof(p.x, p.z) || inR(NO[0], p.x, p.z, -0.6) || inR(NO[4], p.x, p.z) });
   snow.renderOrder = 1; snow.userData.noBake = true; root.add(snow);
 
-  // 2) 랜턴 빛이 길바닥에 번지는 띠 (밤에만, 2.5m마다 양쪽 가장자리에 둥근 빛) — 바닥 빛 웅덩이 대신 그리기 1번
-  const poolT = canvasTex(64, 128, (g) => {
-    for (const x of [2, 62]) {
-      const gr = g.createRadialGradient(x, 64, 0, x, 64, 34);
-      gr.addColorStop(0, 'rgba(255,200,120,0.85)'); gr.addColorStop(0.5, 'rgba(255,190,110,0.3)'); gr.addColorStop(1, 'rgba(255,180,100,0)');
-      g.fillStyle = gr; g.fillRect(0, 0, 64, 128);
-    }
+  // 2) 랜턴 빛이 바닥에 번지는 둥근 빛 — 랜턴이 실제로 선 자리에만 하나씩 (12/13: 예전 길 띠는 랜턴 사이에 빛이 떠 있었음)
+  const poolT = canvasTex(64, 64, (g) => {
+    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,200,120,0.85)'); gr.addColorStop(0.45, 'rgba(255,190,110,0.3)'); gr.addColorStop(1, 'rgba(255,180,100,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
   });
-  poolT.wrapT = THREE.RepeatWrapping;
   const poolMat = new THREE.MeshBasicMaterial({ map: poolT, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
-  const pool = ribbon(S, 3.6, 0.045, poolMat, { vLen: 2.5 });
-  pool.renderOrder = 2; pool.visible = false; inst0.add(pool);
 
   // 3) 놓을 것 모으기
   const lanterns = [], pines = [], orns = [], mounds = [], hl = [];
@@ -181,7 +177,9 @@ export function buildTrailDeco(anim) {
   ];
   const ornMesh = inst(new THREE.SphereGeometry(1, 8, 6), lam(0xffffff, { emissive: 0x331100 }), spread(orns));
   const moundMesh = inst(new THREE.SphereGeometry(1, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), lam(0xf4f8fb), spread(mounds));
-  inst0.add(...lanternParts, ...pineParts, ornMesh, moundMesh);
+  const pool = inst(new THREE.PlaneGeometry(2.6, 2.6).rotateX(-Math.PI / 2), poolMat, L.map((l) => ({ ...l, y: 0.045 })));
+  pool.renderOrder = 2; pool.visible = false;
+  inst0.add(...lanternParts, pool, ...pineParts, ornMesh, moundMesh);
 
   // 빛 번짐 점 (Points 하나, 밤에만)
   const H = spread(hl);
@@ -219,7 +217,7 @@ export function buildTrailDeco(anim) {
     if (lite.step === step) return;
     step = lite.step;
     const k = KEEP[step] ?? 0.34;
-    for (const m of [...lanternParts, ornMesh, moundMesh]) m.count = Math.ceil(m.userData.full * k);
+    for (const m of [...lanternParts, pool, ornMesh, moundMesh]) m.count = Math.ceil(m.userData.full * k);
     hg.setDrawRange(0, Math.ceil(H.length * k));
     snow.visible = step < 4;
   });

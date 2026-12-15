@@ -128,3 +128,25 @@ button.big small { display: block; font-size: 14px; opacity: .92; }
   .spot { bottom: 12px; left: 12px; right: 12px; width: auto; }
 }
 
+
+/* 👕 옷 세트 3칸 (ui/outfitSetsBar.js, 🏠 내 집 1단계) — 꾸미기 패널(어두운 유리 .gx)에 맞춤 */
+.gx .outfit-sets { flex: none; display: flex; flex-direction: column; gap: 6px; background: rgba(0,0,0,.18); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); border-radius: 14px; padding: 6px 8px; }
+.gx .os-row { display: flex; align-items: center; gap: 6px; }
+.gx .os-label { flex: 1; font-size: 14px; font-weight: 600; color: rgba(255,255,255,.75); white-space: nowrap; }
+.gx .os-card { flex: none; position: relative; width: 54px; height: 40px; padding: 0; border-radius: 12px; color: #fff; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); display: flex; align-items: center; justify-content: center; }
+.gx .os-card:hover:not(:disabled) { background: rgba(255,255,255,.18); }
+.gx .os-card .os-ic { font-size: 21px; line-height: 1; }
+.gx .os-card .os-n { position: absolute; right: 5px; bottom: 2px; font-size: 10px; font-weight: 700; color: rgba(255,255,255,.55); }
+.gx .os-card.empty .os-ic { font-size: 17px; color: rgba(255,255,255,.45); }
+.gx .os-card.on { background: rgba(255,255,255,.92); box-shadow: 0 0 0 2px var(--tt-red-glow, #ff5a5f), 0 4px 12px rgba(0,0,0,.25); }
+.gx .os-card.on .os-n { color: var(--tt-ink, #333); }
+.gx .os-card.on.empty .os-ic { color: var(--tt-red, #d7262e); }
+.gx .os-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.gx .os-acts > button { padding: 6px 12px; font-size: 14px; font-weight: 700; border-radius: 999px; color: #fff; background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
+.gx .os-acts > button.primary { background: linear-gradient(180deg, var(--tt-red-hi, #f0474e), var(--tt-red-lo, #c41f27)); box-shadow: 0 4px 12px rgba(215,38,46,.35); }
+.gx .os-icons { display: flex; flex-wrap: wrap; gap: 2px; margin-left: auto; }
+.gx .os-icon { width: 30px; height: 30px; padding: 0; font-size: 16px; border-radius: 9px; background: transparent; box-shadow: none; }
+.gx .os-icon:hover:not(:disabled) { background: rgba(255,255,255,.12); }
+.gx .os-icon.on { background: rgba(255,255,255,.2); box-shadow: inset 0 0 0 2px rgba(255,255,255,.85); }
+.gx .os-note { font-size: 13px; color: rgba(255,255,255,.7); }
+html.xmas-theme .gx .os-card.on { background: var(--x-cream); }

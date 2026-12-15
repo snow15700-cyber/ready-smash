@@ -51,12 +51,13 @@ export function showFatal(err) {
   style();
   const d = document.createElement('div');
   d.className = 'sm-crash';
+  // 12/14: 브라우저(크롬·엣지)는 그래픽이 한 번 멈추면 그 사이트 3D를 잠깐 막음 → 새로고침으론 안 풀리고 창을 모두 닫았다 열어야 풀림.
+  //  09시도 3D라서 '09시 출근하기만 하기' 버튼은 뺌 (09시 쪽 같은 안내 = public/until09/index.html noGL)
   d.innerHTML = `<div class="sm-card"><div class="em">🖥️</div><h2>3D 화면을 켤 수 없어요</h2>
-<p>이 브라우저에서는 그래픽이 안 켜져요.<br>크롬이나 엣지 최신 버전으로 열어 주세요.<br>그래도 안 되면 브라우저 설정에서<br>'<b>하드웨어 가속 사용</b>'을 켜 주세요.</p>
-<div class="sm-btns"><button class="sm-b" data-a="re">🔄 다시 시도</button><button class="sm-b g" data-a="cm">🚗 09시 출근하기만 하기</button></div>
-<small>3D 없이도 되는 '09시까지 출근하세요'는 따로 열 수 있어요</small></div>`;
+<p style="text-align:left">1. 크롬·엣지 창을 <b>모두 닫고</b> 다시 열어 주세요<br>2. 그래도 안 되면 브라우저 설정에서<br>&nbsp;&nbsp;&nbsp;&nbsp;<b>'그래픽 가속 사용'</b>을 켜 주세요</p>
+<small>엣지: 설정 → 시스템 및 성능 · 크롬: 설정 → 시스템</small>
+<div class="sm-btns"><button class="sm-b" data-a="re">🔄 다시 시도</button></div></div>`;
   d.querySelector('[data-a=re]').onclick = reload;
-  d.querySelector('[data-a=cm]').onclick = () => { location.href = '/until09/'; };
   document.body.appendChild(d);
 }
 // 렌더러를 만들기 전에 WebGL2가 되는지 미리 본다 (Three.js는 WebGL2만 씀). 본 뒤엔 바로 놓아 준다.

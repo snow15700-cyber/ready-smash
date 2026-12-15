@@ -206,6 +206,7 @@ function stop() {
   for (const f of plazaApi.view.figs.values()) if (!f.me && f.fishOp) { f.c.setOpacity(1, 1); f.fishOp = false; }
   plazaApi.sendInfo();
   renderMe();
+  import('./missions.js').then((m) => m.syncMissions()).catch(() => {});
 }
 let fadeT = 0, preload = null, lastFrameT = 0;
 function hidePaddle(c) {
