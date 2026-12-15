@@ -12,7 +12,7 @@ import { easeOut as ease } from './util.js';
 import './gachaShow.css';
 import { GRADES, makePaddle, swatch, outfitImage, headImage, faceImage, accImage, ballImage, tableImage } from './items.js';
 import * as A from './audio.js';
-import { report } from './ui/crash.js';
+import { noteGL } from './ui/crash.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 let cfg = {};
@@ -38,8 +38,8 @@ function build() {
     hint: q('.gs-hint'), btns: q('.gs-btns'), pity: q('.gs-pity'), pityTxt: q('.gs-pity span'), pityBar: q('.gs-pity i') });
   g2 = el.stage.getContext('2d');
   // 그래픽 리셋 기록 (원인 찾기용, ui/crash.js의 최근 오류 20개에 같이 남김)
-  el.stage.addEventListener('contextlost', () => report('gacha2d', 'canvas2d contextlost'));
-  el.stage.addEventListener('contextrestored', () => report('gacha2d', 'canvas2d contextrestored'));
+  el.stage.addEventListener('contextlost', () => noteGL('2D 리셋'));
+  el.stage.addEventListener('contextrestored', () => noteGL('2D 돌아옴'));
   // 입력
   el.stage.addEventListener('pointerdown', (e) => {
     A.initAudio();
@@ -59,7 +59,8 @@ function build() {
   window.addEventListener('resize', () => { if (active) resize(); });
 }
 function resize() {
-  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  // 1배로 고정: 빛·그러데이션 위주라 선명도 차이는 작고, 화면 배율 150%면 그릴 점이 2.25배 줄어 그래픽 카드 부담이 덜함 (12/15 그래픽 리셋 대비)
+  DPR = 1;
   W = window.innerWidth; H = window.innerHeight;
   el.stage.width = W * DPR; el.stage.height = H * DPR;
   g2.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -446,7 +447,7 @@ const three = (() => {
   function init() {
     canvas = el.three;
     R = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    R.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    R.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     R.outputColorSpace = THREE.SRGBColorSpace;
     scene = new THREE.Scene();
     scene.add(new THREE.HemisphereLight('#fff6e0', '#6b4a8a', 2.2));
@@ -928,6 +929,8 @@ export function uncoverBehind() {
   el.root.style.pointerEvents = 'none';
   document.body.classList.remove('gacha-on');
 }
+// 🛟 그래픽 리셋 기록용 (ui/crash.js가 꺼진 순간 읽음): 지금 단계·뽑기 연 뒤 초·뽑은 수·나가는 중
+window.__gachaInfo = () => ({ active, mode, t: Math.round(nowT), n: count, exiting: el.root?.style.pointerEvents === 'none' });
 export const gachaState = { get active() { return active; }, get mode() { return mode; } };
 // 자동 점검용: 남은 공을 모두 깨고 바로 결과로 (화면에는 이런 버튼이 없다)
 export function gachaFinishNow() {
