@@ -21,24 +21,29 @@ const LITE_FORCED = lq != null && /^[0-4]$/.test(lq); // ?lite=0~4 로 고정 (�
 let saved = 0;
 if (lq === '0') try { localStorage.removeItem(STEP_KEY); localStorage.removeItem(LITE_KEY); } catch {} // ?lite=0 = 기억 지우기 (다음부터 처음 모습에서 다시 잼)
 try { saved = Math.min(4, Math.max(0, parseInt(localStorage.getItem(STEP_KEY), 10) || (localStorage.getItem(LITE_KEY) === '1' ? 1 : 0))); } catch {}
-// 가볍게 단계 (optimization.md 프레임 드랍 6-④): 0 처음 모습 · 1 분위기 C→B · 2 화면 선명도 ¾ · 3 그림자 2048→1024 · 4 화면 선명도 1
+// 가볍게 단계 (12/15 재설계): 0 처음(DPR≤1.5 · 그림자 2048 · C) · 1 그림자 1024 · 2 선명도 0.8배(≤1.2) · 3 분위기 B + 선명도 1 · 4 그림자 512 + 선명도 1
 export const lite = { step: LITE_FORCED ? +lq : saved };
-// 0=A 1=B 2=C 3=D. 처음 정한 값(재질·시간대 값을 이걸로 지음). 느려서 내려가면 look.level만 1로 (마무리 그리기·구석 그늘 끔)
-export const LOOK = FORCED ? 'ABCD'.indexOf(q) : lite.step >= 1 ? 1 : 2;
+// 0=A 1=B 2=C 3=D. 3단계부터 분위기 B로 내려감 (GRADE_MAT 기본이라 0~2단계는 그릇 없이 색보정 유지)
+export const LOOK = FORCED ? 'ABCD'.indexOf(q) : lite.step >= 3 ? 1 : 2;
 export const look = { level: LOOK };
 // 구석 그늘 세기 (모든 재질이 같이 씀). plazaSky가 시간대(pp)에 맞춰 바꿈
 export const AO = { value: 0 };
 
-// 화면 선명도(픽셀 비율): 보통 화면 배율(최대 2). 2단계부터 ¾ (1보다는 안 낮춤), 4단계는 1
+// 화면 선명도(픽셀 비율): 내장 그래픽 노트북 고배율(2배+MSAA) 과부하 방지를 위해 기본 상한 1.5
+// 2단계: 0.8배(1~1.2 사이) · 3~4단계: 1
 export function pxRatio() {
-  const base = Math.min(window.devicePixelRatio || 1, 2);
+  const base = Math.min(window.devicePixelRatio || 1, 1.5);
   if (base <= 1 || lite.step < 2) return base;
-  return lite.step >= 4 ? 1 : Math.max(1, base * 0.75);
+  return lite.step >= 3 ? 1 : Math.min(1.2, Math.max(1, base * 0.8));
 }
-// 해 그림자 그림 크기
-export const shadowSize = () => (lite.step >= 3 ? 1024 : 2048);
-// 지금 단계를 화면에 바로 적용 (선명도·그림자. 분위기는 look.level을 plazaSky가 매 프레임 봄)
+// 해 그림자 그림 크기: 0단계 2048 · 1~3단계 1024 · 4단계 512
+export const shadowSize = () => (lite.step >= 4 ? 512 : lite.step >= 1 ? 1024 : 2048);
+// 지금 단계를 화면에 바로 적용 (선명도·그림자·분위기)
 function applyLite(world) {
+  if (!FORCED) {
+    look.level = lite.step >= 3 ? 1 : 2;
+    if (look.level < 2) AO.value = 0;
+  }
   const r = world.renderer;
   if (r.getPixelRatio() !== pxRatio()) r.setPixelRatio(pxRatio());
   const sun = world.scene.children.find((o) => o.isDirectionalLight);
@@ -46,15 +51,16 @@ function applyLite(world) {
   if (sun && sun.shadow.mapSize.x !== n) { sun.shadow.mapSize.setScalar(n); sun.shadow.map?.dispose(); sun.shadow.map = null; }
 }
 
-// ───── 느리면 저절로 가볍게 (유리 지킴이 main.js glassGuard와 같은 방식, optimization.md 프레임 드랍 6-④) ─────
-// 광장(낚시 포함)이 보이는 동안 2초씩 프레임을 재서, 두 번 연달아 50fps 아래면 한 단계 내리고 이 브라우저에 기억.
-// 내린 뒤 다시 재서 또 느리면 다음 단계. 바뀌는 것이 없는 단계(예: 화면 배율 1인 PC의 선명도)는 건너뜀
-const G = { t0: 0, n: 0, last: 0, on0: 0, slow: 0 };
-const SLOW_FPS = 50;
+// ───── 느리면 저절로 가볍게 (12/15 재설계) ─────
+// 광장(낚시 포함)이 보이는 동안 2초씩 프레임을 재서:
+//  - 세 번 연달아(6초) 44fps 아래면 한 단계 내리고 이 브라우저에 기억 (60Hz 노트북의 순간 드랍으로 바로 4단계 떨어지는 것 방지)
+//  - 이번 접속에서 아직 내려간 적 없고, 다섯 번 연달아(10초) 56fps 이상이면 한 단계 회복 (예전에 4단계로 굳어 있던 노트북 자동 복구)
+const G = { t0: 0, n: 0, last: 0, on0: 0, slow: 0, fast: 0, dropped: false };
+const SLOW_FPS = 44, FAST_FPS = 56;
 export function liteGuard(now, world) {
-  if (LITE_FORCED || lite.step >= 4) return;
+  if (LITE_FORCED) return;
   if (hold.on) { G.last = 0; return; } // 🔎 렉 찾기 판이 재는 중 — 끼어들지 않음 (끝나면 처음부터 다시 잼)
-  if (now - G.last > 1.5) { G.t0 = 0; G.n = 0; G.on0 = now; G.slow = 0; } // 처음·탭 다녀옴·광장 밖에 있다 옴 → 다시 (아주 느린 PC도 재지게 1.5초)
+  if (now - G.last > 1.5) { G.t0 = 0; G.n = 0; G.on0 = now; G.slow = 0; G.fast = 0; } // 처음·탭 다녀옴·광장 밖에 있다 옴 → 다시
   G.last = now;
   if (now - G.on0 < 3) return; // 막 켜진 직후(셰이더 준비)는 빼고
   if (!G.t0) { G.t0 = now; G.n = 0; return; }
@@ -63,17 +69,28 @@ export function liteGuard(now, world) {
   const fps = G.n / (now - G.t0);
   G.t0 = now; G.n = 0;
   G.slow = fps < SLOW_FPS ? G.slow + 1 : 0;
-  if (G.slow < 2) return;
-  G.slow = 0; G.t0 = 0; G.on0 = now; // 내린 뒤 3초 쉬고 다시 잼
-  while (lite.step < 4) {
-    const before = [look.level, pxRatio(), shadowSize()].join();
-    lite.step++;
-    if (lite.step === 1 && !FORCED && look.level >= 2) { look.level = 1; AO.value = 0; }
-    if ([look.level, pxRatio(), shadowSize()].join() !== before) break;
+  G.fast = fps >= FAST_FPS ? G.fast + 1 : 0;
+  if (G.slow >= 3 && lite.step < 4) {
+    G.slow = 0; G.fast = 0; G.t0 = 0; G.on0 = now; G.dropped = true; // 내린 뒤 3초 쉬고 다시 잼
+    while (lite.step < 4) {
+      const before = [lite.step >= 3 ? 1 : 2, pxRatio(), shadowSize()].join();
+      lite.step++;
+      if ([lite.step >= 3 ? 1 : 2, pxRatio(), shadowSize()].join() !== before) break;
+    }
+    applyLite(world);
+    try { localStorage.setItem(STEP_KEY, String(lite.step)); } catch {}
+    console.info(`[가볍게] 느려서 ${lite.step}단계로 (fps ${fps.toFixed(0)})`);
+  } else if (!G.dropped && G.fast >= 5 && lite.step > 0) {
+    G.slow = 0; G.fast = 0; G.t0 = 0; G.on0 = now;
+    while (lite.step > 0) {
+      const before = [lite.step >= 3 ? 1 : 2, pxRatio(), shadowSize()].join();
+      lite.step--;
+      if ([lite.step >= 3 ? 1 : 2, pxRatio(), shadowSize()].join() !== before) break;
+    }
+    applyLite(world);
+    try { localStorage.setItem(STEP_KEY, String(lite.step)); } catch {}
+    console.info(`[가볍게] 쾌적해서 ${lite.step}단계로 회복 (fps ${fps.toFixed(0)})`);
   }
-  applyLite(world);
-  try { localStorage.setItem(STEP_KEY, String(lite.step)); } catch {}
-  console.info(`[가볍게] 느려서 ${lite.step}단계로 (fps ${fps.toFixed(0)})`);
 }
 
 // ───── 흉내 낸 구석 그늘 (C·D): 서 있는 면(벽·기둥·나무 밑동)의 땅에 가까운 부분을 조금 어둡게 ─────
@@ -101,9 +118,11 @@ export function addGroundAO(mt) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vAoW;\nvarying float vAoUp;\nuniform float aoAmt;')
       .replace('#include <color_fragment>', `#include <color_fragment>
-        float aoH = vAoW.y;
-        float aoK = (1.0 - smoothstep(0.0, 1.4, aoH)) * step(-0.2, aoH) * (1.0 - vAoUp);
-        diffuseColor.rgb *= 1.0 - aoAmt * aoK;${SW ? SNOW_WET : ''}`)
+        if (aoAmt > 0.005) {
+          float aoH = vAoW.y;
+          float aoK = (1.0 - smoothstep(0.0, 1.4, aoH)) * step(-0.2, aoH) * (1.0 - vAoUp);
+          diffuseColor.rgb *= 1.0 - aoAmt * aoK;
+        }${SW ? SNOW_WET : ''}`)
       .replace('#include <common>', SW ? '#include <common>\nvarying float vSnUp;\nuniform float snowTop;\nuniform float wet;\nuniform vec3 wetCol;' : '#include <common>');
   };
   mt.customProgramCacheKey = () => (SW ? 'groundAO2' : 'groundAO');
@@ -113,13 +132,16 @@ export function addGroundAO(mt) {
 
 // H 위를 향한 면(지붕·나뭇잎·벤치 윗면·잔디밭·선착장 판·먼 산)에 눈. 1m 칸마다 조금씩 덜 쌓여 얼룩덜룩
 // C 젖은 바닥: 누운 면 + 땅 높이(광장 0 · 선착장 판 PIER.y, 0.6m 아래)만 살짝 진하게 + 하늘빛 (어둡게 만들지 않게 0.85배까지만)
+// 맑은 날(snowTop == 0 && wet == 0)에는 uniform 분기로 전체 연산을 건너뜀
 const SNOW_WET = `
-        float snK = smoothstep(0.55, 0.85, vSnUp);
-        float snN = fract(sin(dot(floor(vAoW.xz * 1.5), vec2(12.9898, 78.233))) * 43758.5453);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.94, 0.97, 1.0), snowTop * snK * (0.7 + 0.3 * snN));
-        float wH = vAoW.y, wP = vAoW.y - (${PIER.y.toFixed(2)});
-        float wK = smoothstep(0.9, 0.98, vSnUp) * ((1.0 - smoothstep(0.1, 0.6, wH)) * step(-0.2, wH) + (1.0 - smoothstep(0.1, 0.6, wP)) * step(-0.2, wP));
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.85 + wetCol * 0.1, wet * wK);`;
+        if (snowTop > 0.005 || wet > 0.005) {
+          float snK = smoothstep(0.55, 0.85, vSnUp);
+          float snN = fract(sin(dot(floor(vAoW.xz * 1.5), vec2(12.9898, 78.233))) * 43758.5453);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.94, 0.97, 1.0), snowTop * snK * (0.7 + 0.3 * snN));
+          float wH = vAoW.y, wP = vAoW.y - (${PIER.y.toFixed(2)});
+          float wK = smoothstep(0.9, 0.98, vSnUp) * ((1.0 - smoothstep(0.1, 0.6, wH)) * step(-0.2, wH) + (1.0 - smoothstep(0.1, 0.6, wP)) * step(-0.2, wP));
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.85 + wetCol * 0.1, wet * wK);
+        }`;
 
 // ───── 마무리 그리기 (C·D) ─────
 // 장면을 한 번 그림(따로 그릇에, 계단 현상 줄이기 4배) → (D: 1/4 크기에서 밝은 곳만 뽑아 흐리게) → 한 번에 색 보정·번짐·가장자리 어둡게
