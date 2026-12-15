@@ -1,5 +1,7 @@
 // 🐋 다 같이 대어잡이 — 광장 선착장의 배 (docs/dev/bigfish.md 8-7, 사용자 확정 12/6)
-//  · 횟집 서쪽 새 부두(campusLayout.js BF_DOCK)에 대어잡이 배가 묶여 있음. 한 번에 한 팀만 나감.
+//  · 횟집 서쪽 새 부두(campusLayout.js BF_DOCK)에 대어잡이 배가 묶여 있음.
+//  · 🚤 여러 팀 출항(A안, 사용자 확정 12/13): 부두 배(dock)는 늘 그대로 — 출항하는 팀은 복사본 배(trip, 방 코드마다 한 척)를 타고 나가고,
+//    부두엔 새 배가 항구 앞바다에서 들어와 다시 묶임 · 돌아오는 배는 부두 바깥 옆 칸(BERTHS)에 붙었다가 선원이 다 내리면 사라짐.
 //  · 출항: 부두 → 남쪽으로 빠져 항구 앞바다를 지나 → 동쪽 바다로 사라짐. 귀항은 그 길을 거꾸로(잡은 물고기를 싣고 / 빈 배).
 //  · 실시간 위치는 안 보냄(서버 사용량 최소) — '나감'·'들어옴' 두 순간만 알리고 나머지는 모든 PC가 같은 애니메이션.
 //  1단계: 배 모습 + 오가는 길. 2단계: 배 위 자리 3개(seatAt) — 타기·출항은 plazaCrew.js. 시험 = 주소 ?bfboat=1 (오른쪽 아래 단추) 또는 콘솔 __smash.bfBoat.go('out' | 'home', 'tuna' | 'sunfish' | 'pingwhale' | null)
@@ -22,28 +24,40 @@ const ROUTE_HOME = new THREE.CatmullRomCurve3([
 export const TRIP = { out: 18, home: 18 }; // 초 (나갈 때 천천히 출발 · 들어올 때 천천히 멈춤)
 const FADE = 0.06; // 길 끝 6%에서 바다 위로 사라짐/나타남
 
-let boat = null, parts = null, trip = null, cargo = null, cargoId = null, rack = null;
-function ensure() {
-  if (boat || !plazaApi.view?.root) return boat;
-  parts = makeFishingBoat();
-  boat = parts.boat; boat.name = 'bfPlazaBoat';
+const SPIN = 4; // 부두(옆 칸)에 닿으면 제자리에서 돌아 묶이는 초
+// 🚤 돌아온 배가 붙는 옆 칸 (부두 배 바깥 서쪽 바다, 배 폭 3.7m + 틈) — 두 팀이 같이 돌아오면 두 번째 칸
+const BERTHS = [{ x: BF_BOAT.x - 4.1, z: BF_BOAT.z }, { x: BF_BOAT.x - 8.2, z: BF_BOAT.z }];
+// 🚤 부두에 새 배가 들어오기: 출항한 배가 멀어지면(길 45%) 항구 앞바다(돌아오는 길 30%)에서 스르륵 나타나 들어와 돌아 묶임
+const ARRIVE = { u0: 0.3, len: 7, spin: 3, after: 0.45, fadeIn: 1.5 };
+const FADE_OUT = 1.5; // 선원이 다 내린 배가 사라지는 초
+
+// 🛳️ 배 한 척 = { boat, parts, trip, cargo, cargoId, rack, berth, docked, fade, u } — 부두 배(dock)는 away(출항한 배 key 동안 숨김)도
+let dock = null;
+const trips = new Map(); // 방 코드 → 바다에 나간(또는 돌아와 옆 칸에 붙은) 배
+const now = () => performance.now() / 1000;
+function mk() {
+  const parts = makeFishingBoat(), boat = parts.boat;
   boat.traverse((o) => { o.userData.noBake = true; if (o.isMesh) { o.castShadow = true; } });
   plazaApi.view.root.add(boat);
-  place(0, 0);
-  return boat;
+  return { boat, parts, trip: null, cargo: null, cargoId: null, rack: null, berth: null, docked: false, fade: 0, u: 0, alpha: 1, mats: null, lastP: null, acc: 0 };
+}
+function ensure() {
+  if (dock || !plazaApi.view?.root) return dock;
+  dock = mk(); dock.boat.name = 'bfPlazaBoat'; dock.away = null;
+  place(dock, 0, 0);
+  return dock;
 }
 // u = 길 위 자리(0 = 부두, 1 = 바다 끝)
-// back = 귀항(길을 거꾸로 감) → 뱃머리도 가는 쪽(후진 X, 사용자 12/6). 부두에 닿으면 제자리에서 SPIN초 동안 돌아 묶인 방향(남쪽)으로
-const SPIN = 4;
-function place(u, t, back = false, spin = -1) {
-  const R = back ? ROUTE_HOME : ROUTE;
+// back = 귀항(길을 거꾸로 감) → 뱃머리도 가는 쪽(후진 X, 사용자 12/6). 닿으면 제자리에서 돌아 묶인 방향(남쪽)으로 — 부두 배는 부두, 돌아온 배는 옆 칸(berth)
+function place(b, u, t, back = false, spin = -1) {
+  const boat = b.boat, R = back ? ROUTE_HOME : ROUTE, at = b.berth || BF_BOAT;
   const p = R.getPointAt(u), d = R.getTangentAt(Math.min(0.999, Math.max(0.001, u)));
   let yaw = Math.atan2(-d.z, d.x) + (back ? Math.PI : 0);
-  if (spin >= 0) { // 0 = 돌 자리에 닿음(가던 방향) → 1 = 부두 옆에 묶인 방향. 먼저 돌고, 다 돌 무렵 옆으로 붙음
+  if (spin >= 0) { // 0 = 돌 자리에 닿음(가던 방향) → 1 = 묶인 방향. 먼저 돌고, 다 돌 무렵 옆으로 붙음
     const w = Math.min(1, spin * 1.4), ws = w * w * (3 - 2 * w), m = spin * spin * (3 - 2 * spin);
     const diff = Math.atan2(Math.sin(yaw - BF_BOAT.yaw), Math.cos(yaw - BF_BOAT.yaw));
     yaw = BF_BOAT.yaw + diff * (1 - ws);
-    p.x += (BF_BOAT.x - p.x) * m * m; p.z += (BF_BOAT.z - p.z) * m * m;
+    p.x += (at.x - p.x) * m * m; p.z += (at.z - p.z) * m * m;
   } else if (u <= 0.001 && !back) yaw = BF_BOAT.yaw;
   const h = seaH(p.x, p.z, t);
   boat.position.set(p.x, h - 0.05, p.z);
@@ -56,40 +70,71 @@ function place(u, t, back = false, spin = -1) {
   boat.visible = k > 0.02;
   boat.position.y -= (1 - k) * 2.5;
 }
+// 배 한 척 투명도 (새 배가 나타날 때 · 다 내린 배가 사라질 때) — 재질은 배마다 따로(arena-kit std)
+function setAlpha(b, a) {
+  if (b.alpha === a) return;
+  b.alpha = a;
+  if (!b.mats) { b.mats = new Map(); b.boat.traverse((o) => { for (const m of [].concat(o.material || [])) if (!b.mats.has(m)) b.mats.set(m, { op: m.opacity, tr: m.transparent }); }); }
+  for (const [m, v] of b.mats) {
+    m.opacity = v.op * a;
+    const tr = a < 1 || v.tr;
+    if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; }
+  }
+}
 const easeIn = (x) => x * x * (3 - 2 * x) * 0.35 + x * x * 0.65; // 천천히 출발해 점점 빨리
 // 잡은 물고기를 갑판 거치대에 세로로 세워 싣기 (귀항, 사용자 확정 12/7 — 선원들과 겹치지 않게)
-async function load(id, cm = null) {
-  if (cargo) { boat.remove(cargo); cargo = null; }
-  if (rack) rack.visible = false;
-  cargoId = id;
+async function load(b, id, cm = null) {
+  if (b.mats) { setAlpha(b, 1); b.mats = null; } // 물고기·거치대도 같이 투명해지게 다시 모음
+  if (b.cargo) { b.boat.remove(b.cargo); b.cargo = null; }
+  if (b.rack) b.rack.visible = false;
+  b.cargoId = id;
   if (!id) return;
   const [{ makeBigFish, makeMountRack, mountFishPose }, { BIG_FISH, bfScoreOfCm }] = await Promise.all([import('./models.js'), import('./fish.js')]);
-  if (cargoId !== id) return;
-  if (!rack) {
-    rack = makeMountRack(BOAT.deck);
-    rack.traverse((o) => { o.userData.noBake = true; if (o.isMesh) o.castShadow = true; });
-    boat.add(rack);
+  if (b.cargoId !== id || b.gone) return;
+  if (!b.rack) {
+    b.rack = makeMountRack(BOAT.deck);
+    b.rack.traverse((o) => { o.userData.noBake = true; if (o.isMesh) o.castShadow = true; });
+    b.boat.add(b.rack);
   }
-  rack.visible = true;
+  b.rack.visible = true;
   const act = Math.max(0, BIG_FISH.findIndex((x) => x.id === id));
   const vis = cm ? 1 + 0.15 * Math.max(-0.8, Math.min(1.6, (bfScoreOfCm(act, cm) - 50) / 50)) : 1;
   const f = makeBigFish(id);
   mountFishPose(f, id, BOAT.deck, vis);
   f.traverse((o) => { o.userData.noBake = true; if (o.isMesh) o.castShadow = true; });
-  cargo = f; boat.add(f);
+  b.cargo = f; b.boat.add(f);
+  if (b.mats) { const a = b.alpha; b.alpha = 1; b.mats = null; setAlpha(b, a); }
 }
-// kind 'out' = 출항, 'home' = 귀항 (fish = 실은 물고기 id 또는 null = 빈 배)
+function freeBerth(b) {
+  const used = new Set([...trips.values()].filter((x) => x !== b && x.berth && (x.docked || x.trip?.kind === 'home')).map((x) => x.berth));
+  return BERTHS.find((x) => !used.has(x)) || BERTHS[0];
+}
+// key = 방 코드(팀) · kind 'out' = 출항, 'home' = 귀항 (fish = 실은 물고기 id 또는 null = 빈 배)
 //  o.len = 걸리는 초(기본 TRIP) · o.u0 = 귀항을 길 어디서부터(1 = 바다 끝, 0.4 = 항구 앞바다쯤 — 탄 사람 화면은 짧게) · o.cm = 잡은 크기(cm)
-function go(kind, fish = null, o = {}) {
-  if (!ensure()) return false;
-  trip = { kind, t0: performance.now() / 1000, len: o.len ?? TRIP[kind], u0: o.u0 ?? 1 };
-  load(kind === 'home' ? fish : null, o.cm || null);
+//  o.quick = 늦게 들어온 사람 화면: 이미 바다에 있는 배(부두 배는 그대로)
+function go(key, kind, fish = null, o = {}) {
+  if (!ensure() || !key) return false;
+  let b = trips.get(key);
+  if (!b) { b = mk(); b.key = key; b.boat.name = 'bfTripBoat'; trips.set(key, b); }
+  b.fade = 0; setAlpha(b, 1); b.docked = false;
+  b.berth = kind === 'home' ? (b.berth || freeBerth(b)) : null;
+  b.trip = { kind, t0: now(), len: o.len ?? TRIP[kind], u0: o.u0 ?? 1, quick: !!o.quick };
+  if (kind === 'out' && !o.quick) { dock.away = key; dock.trip = null; dock.docked = false; } // 부두 배 자리에서 떠남 → 부두 배는 잠깐 숨김
+  if (kind === 'out' && o.quick) b.trip.t0 -= b.trip.len; // 바로 바다 끝
+  load(b, kind === 'home' ? fish : null, o.cm || null);
   // 🚢 뱃고동 (사용자 B안 12/7): 출항은 막 떠날 때 · 귀항은 들어오기 시작할 때 — 광장이 보일 때만, 탄 사람(o.near) 화면은 크게
-  if (o.horn !== false && plazaApi.view.root.visible) setTimeout(() => playHorn(o.near ? 1 : 0.55), kind === 'out' ? 600 : 300);
+  if (!o.quick && o.horn !== false && plazaApi.view.root.visible) setTimeout(() => playHorn(o.near ? 1 : 0.55), kind === 'out' ? 600 : 300);
+  step(b, now());
   return true;
 }
-// 🌊 배 뒤 하얀 물길 (사용자 B안 12/7): 움직이는 동안 배 꼬리 양쪽에서 거품 원판이 생겨 퍼지며 사라짐 (V자)
-const WAKE_N = 110, WAKE_LIFE = 2.6, wake = [], wakeGeo = new THREE.CircleGeometry(1, 18).rotateX(-Math.PI / 2);
+function drop(b) {
+  b.gone = true;
+  trips.delete(b.key);
+  plazaApi.view?.root?.remove(b.boat);
+  b.boat.traverse((o) => { o.geometry?.dispose?.(); for (const m of [].concat(o.material || [])) { m.map?.dispose?.(); m.dispose?.(); } });
+}
+// 🌊 배 뒤 하얀 물길 (사용자 B안 12/7): 움직이는 동안 배 꼬리 양쪽에서 거품 원판이 생겨 퍼지며 사라짐 (V자) — 배 여러 척이 같은 거품 묶음을 나눠 씀
+const WAKE_N = 160, WAKE_LIFE = 2.6, wake = [], wakeGeo = new THREE.CircleGeometry(1, 18).rotateX(-Math.PI / 2);
 let wakeTex = null; // 가장자리가 부드러운 거품 (가운데 진하고 바깥으로 옅어짐)
 function foamTex() {
   if (wakeTex) return wakeTex;
@@ -99,7 +144,7 @@ function foamTex() {
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
   return (wakeTex = new THREE.CanvasTexture(c));
 }
-let wakeI = 0, wakeAcc = 0, lastP = null, lastT = 0;
+let wakeI = 0, lastT = 0;
 const tmpS = new THREE.Vector3();
 function wakeFrame(t) {
   if (!wake.length) for (let i = 0; i < WAKE_N; i++) {
@@ -108,17 +153,19 @@ function wakeFrame(t) {
     plazaApi.view.root.add(m); wake.push(m);
   }
   const dt = lastT ? Math.min(0.1, t - lastT) : 0; lastT = t;
-  const p = boat.position, sp = lastP && dt > 0 ? Math.hypot(p.x - lastP.x, p.z - lastP.z) / dt : 0;
-  lastP = (lastP || new THREE.Vector3()).copy(p);
-  if (sp > 0.6 && boat.visible) {
-    wakeAcc += dt;
-    for (; wakeAcc > 0.05; wakeAcc -= 0.05) for (const side of [-1, 1]) {
-      const m = wake[wakeI++ % WAKE_N], w = m.userData.w, yaw = boat.rotation.y;
-      tmpS.set(-4.7, 0, side * 0.9).applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw).add(p); // 배 꼬리 (배 앞 = +x)
-      const out = Math.min(1.2, sp * 0.12); // 빠를수록 V가 넓게
-      w.t0 = t; w.x = tmpS.x; w.z = tmpS.z; w.vx = side * Math.sin(yaw) * out; w.vz = side * Math.cos(yaw) * out; w.k = 0.5 + Math.min(1, sp / 6) * 0.5;
-    }
-  } else wakeAcc = 0;
+  for (const b of [dock, ...trips.values()]) {
+    const boat = b.boat, p = boat.position, sp = b.lastP && dt > 0 ? Math.hypot(p.x - b.lastP.x, p.z - b.lastP.z) / dt : 0;
+    b.lastP = (b.lastP || new THREE.Vector3()).copy(p);
+    if (sp > 0.6 && sp < 60 && boat.visible) {
+      b.acc += dt;
+      for (; b.acc > 0.05; b.acc -= 0.05) for (const side of [-1, 1]) {
+        const m = wake[wakeI++ % WAKE_N], w = m.userData.w, yaw = boat.rotation.y;
+        tmpS.set(-4.7, 0, side * 0.9).applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw).add(p); // 배 꼬리 (배 앞 = +x)
+        const out = Math.min(1.2, sp * 0.12); // 빠를수록 V가 넓게
+        w.t0 = t; w.x = tmpS.x; w.z = tmpS.z; w.vx = side * Math.sin(yaw) * out; w.vz = side * Math.cos(yaw) * out; w.k = 0.5 + Math.min(1, sp / 6) * 0.5;
+      }
+    } else b.acc = 0;
+  }
   for (const m of wake) {
     const w = m.userData.w, a = (t - w.t0) / WAKE_LIFE;
     if (a < 0 || a >= 1) { m.visible = false; continue; }
@@ -129,51 +176,99 @@ function wakeFrame(t) {
     m.material.opacity = 0.6 * (1 - a) * (1 - a) * Math.min(1, a * 8);
   }
 }
-function frame() {
-  if (!ensure()) return;
-  const t = performance.now() / 1000;
-  wakeFrame(t);
+// 배 한 척 한 프레임: 출항 = 바다 끝까지 · 귀항 = 바다 끝(u0)에서 점점 느려지며 → 제자리에서 돌아 묶임 · 묶임(docked) = 그 자리
+function step(b, t) {
+  const tr = b.trip;
   let u = 0;
-  if (trip) {
-    const x = Math.min(1, (t - trip.t0) / trip.len);
-    u = trip.kind === 'out' ? easeIn(x) : easeIn(1 - x) * trip.u0; // 귀항: 바다 끝(1)에서 점점 느려지며 부두(0)로
-    if (x >= 1 && trip.kind === 'out') { u = 1; trip.done = true; }
-    if (x >= 1 && trip.kind === 'home') { // 부두에 닿음 → 제자리에서 돌아 묶임
-      const sp = (t - trip.t0 - trip.len) / SPIN;
-      if (sp >= 1) trip = null; else { place(0, t, true, sp); return after(t); }
+  if (tr) {
+    const x = Math.min(1, (t - tr.t0) / tr.len);
+    u = tr.kind === 'out' ? easeIn(x) : easeIn(1 - x) * tr.u0;
+    if (x >= 1 && tr.kind === 'out') { u = 1; tr.done = true; }
+    if (x >= 1 && tr.kind === 'home') {
+      const sp = (t - tr.t0 - tr.len) / (tr.spin || SPIN);
+      if (sp >= 1) { b.trip = null; b.docked = true; } else { b.u = 0; place(b, 0, t, true, sp); return; }
     }
   }
-  place(u, t, trip?.kind === 'home');
-  after(t);
+  b.u = u;
+  if (!b.trip && b.docked) place(b, 0, t, true, 1);
+  else place(b, u, t, tr?.kind === 'home');
 }
-function after(t) {
-  parts.flag && (parts.flag.rotation.y = Math.sin(t * (trip && !trip.done ? 9 : 3)) * 0.25);
-  cargo?.userData.anim?.(t);
+function frame() {
+  if (!ensure()) return;
+  const t = now();
+  // 🚤 부두 배: 출항한 배가 멀어지면 새 배가 들어옴
+  if (dock.away) {
+    const tb = trips.get(dock.away);
+    if (!tb || !tb.trip || tb.trip.done || (tb.trip.kind === 'out' && tb.u > ARRIVE.after)) {
+      // 광장이 쉬던 동안(대어잡이 덮개) 놓쳤으면 새 배는 벌써 묶여 있음 — 돌아오는 내 배와 길이 겹치지 않게
+      const missed = !tb?.trip || t - tb.trip.t0 > tb.trip.len + 2;
+      dock.away = null; dock.docked = false;
+      dock.trip = missed ? null : { kind: 'home', t0: t, len: ARRIVE.len, u0: ARRIVE.u0, spin: ARRIVE.spin, arrive: true };
+    }
+  }
+  step(dock, t);
+  if (dock.away) dock.boat.visible = false;
+  setAlpha(dock, dock.trip?.arrive ? Math.min(1, (t - dock.trip.t0) / ARRIVE.fadeIn) : 1);
+  after(dock, t);
+  for (const b of [...trips.values()]) {
+    step(b, t);
+    if (b.fade) { const a = 1 - (t - b.fade) / FADE_OUT; if (a <= 0) { drop(b); continue; } setAlpha(b, a); }
+    after(b, t);
+  }
+  wakeFrame(t);
+}
+function after(b, t) {
+  b.parts.flag && (b.parts.flag.rotation.y = Math.sin(t * (b.trip && !b.trip.done ? 9 : 3)) * 0.25);
+  b.cargo?.userData.anim?.(t);
 }
 
 registerAddon({ id: 'bigfish', order: 50, frame });
 
 // 🪑 배 위 자리 s(0·1·2, 선장 = 1)의 광장 좌표·캐릭터 방향 — 대어잡이 화면과 같은 자리(world.js LANE_X, 바다 쪽 난간 앞)
+//  key 없음 = 부두 배 · key = 그 팀의 배 (없으면 null)
 const SEAT_X = [-2.6, 0, 2.6], SEAT_Z = 1.12, tv = new THREE.Vector3();
-export function seatAt(s) {
+export function seatAt(s, key = null) {
   if (!ensure()) return null;
-  boat.updateMatrix();
-  tv.set(SEAT_X[s] ?? 0, BOAT.deck - 0.05, SEAT_Z).applyMatrix4(boat.matrix);
-  return { x: tv.x, y: tv.y, z: tv.z, yaw: boat.rotation.y + Math.PI, shown: boat.visible };
+  const b = key ? trips.get(key) : dock;
+  if (!b) return null;
+  b.boat.updateMatrix();
+  tv.set(SEAT_X[s] ?? 0, BOAT.deck - 0.05, SEAT_Z).applyMatrix4(b.boat.matrix);
+  return { x: tv.x, y: tv.y, z: tv.z, yaw: b.boat.rotation.y + Math.PI, shown: b.boat.visible && !(key == null && dock.away) };
 }
-export const boatTrip = () => trip;
+// 그 팀 배의 지금 길 (없거나 묶였으면 null) · 배가 있나 · 옆 칸에 묶였나
+export const boatTrip = (key) => trips.get(key)?.trip || null;
+export const hasBoat = (key) => trips.has(key);
+export const boatDocked = (key) => !!trips.get(key)?.docked;
+export const boatOf = (key) => (key ? trips.get(key)?.boat : dock?.boat) || null;
+export const berthOf = (key) => trips.get(key)?.berth || BERTHS[0];
+export const tripKeys = () => [...trips.keys()];
+// 부두 배가 묶여 있어 탈 수 있나 (새 배가 들어오는 중이면 false)
+export const dockReady = () => !!ensure() && !dock.away && !dock.trip;
+// 선원이 다 내린 배 치우기: 보이면 스르륵 사라짐 · 안 보이면(바다 끝) 바로
+export function boatRemove(key) {
+  const b = trips.get(key);
+  if (!b || b.fade) return;
+  if (!b.boat.visible) { drop(b); return; }
+  b.fade = now();
+}
 export { go as boatGo };
-export function boatReset() { trip = null; if (boat) load(null); } // 부두에 묶인 빈 배로 (출항이 안 됐을 때)
+// 출항이 안 됐을 때: 그 팀 배를 바로 치우고 부두 배를 그대로 보임
+export function boatReset(key) {
+  const b = key && trips.get(key);
+  if (b) drop(b);
+  if (dock && dock.away === key) dock.away = null;
+}
 
-// 시험 (1단계): ?bfboat=1 이면 오른쪽 아래에 단추
-export const bfBoatDebug = { go, seatAt, ROUTE, get trip() { return trip; }, get boat() { return boat; } };
+// 시험: ?bfboat=1 이면 오른쪽 아래에 단추 (누를 때마다 새 팀 배)
+let dbgN = 0;
+export const bfBoatDebug = { go, seatAt, ROUTE, BERTHS, trips, get dock() { return dock; }, get boat() { return dock?.boat; } };
 if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('bfboat') === '1') {
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:300;display:flex;flex-direction:column;gap:6px;font:700 13px system-ui';
-  for (const [t, k, f] of [['⛵ 출항', 'out', null], ['🏠 귀항 · 빈 배', 'home', null], ['🏠 귀항 · 🐟 참치', 'home', 'tuna'], ['🏠 귀항 · 🐡 개복치', 'home', 'sunfish'], ['🏠 귀항 · 🏓 핑퐁 고래', 'home', 'pingwhale']]) {
+  for (const [t, k, f] of [['⛵ 출항', 'out', null], ['🏠 귀항 · 빈 배', 'home', null], ['🏠 귀항 · 🐟 참치', 'home', 'tuna'], ['🏠 귀항 · 🐡 개복치', 'home', 'sunfish'], ['🏠 귀항 · 🏓 핑퐁 고래', 'home', 'pingwhale'], ['🧹 돌아온 배 치우기', 'clear', null]]) {
     const b = document.createElement('button'); b.textContent = t;
     b.style.cssText = 'padding:8px 12px;border:0;border-radius:99px;background:#FF8A1F;color:#fff;cursor:pointer';
-    b.onclick = (e) => { e.stopPropagation(); go(k, f); };
+    b.onclick = (e) => { e.stopPropagation(); if (k === 'clear') { for (const key of tripKeys()) boatRemove(key); return; } go('DBG' + dbgN++, k, f); };
     box.appendChild(b);
   }
   if (document.body) document.body.appendChild(box); else addEventListener('DOMContentLoaded', () => document.body.appendChild(box));

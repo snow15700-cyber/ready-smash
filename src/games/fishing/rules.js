@@ -143,7 +143,7 @@ export const SPECIES = [
   // 🎄 연말 한정 물고기 6종 (docs/dev/xmas.md, cond = 'xmas' — 도감 완성 업적 제외)
   ['xm_smelt', '눈꽃 빙어', 'common', '❄️', 75, 'xmas'], ['xm_atka', '임연수 씨', 'common', '🐟', 90, 'xmas'],
   ['xm_eel', '얼음 장어', 'rare', '🧊', 115, 'xmas'], ['xm_rudolph', '빨간 코 삼치', 'rare', '🔴', 105, 'xmas'], ['xm_cod', '산타 모자 대구', 'rare', '🎅', 120, 'xmas'],
-  ['xm_dev', '개발자 신재현', 'legend', '👨‍💻', 191, 'xmas'],
+  ['xm_dev', '개발자 물고기', 'legend', '👨‍💻', 191, 'xmas'],
 ].map(([id, name, grade, emoji, base, cond]) => ({ kind: 'fish', id, name, grade, emoji, base, cond }));
 // 13-3 ⑤ 3단계 (11/27 사용자 확정): 장르 구역 물고기 — 그 자리에서 '잘 나오는 물고기'. 전설 2종은 구역 없음(어디서나 같게)
 //   = SQL 48 pingpong_fish.genre. 시세 성격(록 크게 출렁 · 재즈 보통 · 발라드 잔잔)도 이 장르로(market.js GENRE_SWING)
@@ -169,6 +169,7 @@ export const XMAS_LEGEND_PADDLES = [['paddle_xmas_cane', '지팡이 사탕'], ['
 export const ALL_LEGEND_PADDLES = [...LEGEND_PADDLES, ...XMAS_LEGEND_PADDLES]; // 이름 찾기용 (잡은 결과·남의 말풍선) — 연말 것도 이름이 나오게
 export const PADDLE_DUP_PIECES = 30; // 이미 가진 것이면 상점 조각 30개 (뽑기 전설 중복과 같음)
 export const COND = { break: { icon: '☕', label: '쉬는 시간에만' }, night: { icon: '🌙', label: '밤에만' }, rain: { icon: '🌧️', label: '비 올 때만' }, xmas: { icon: '🎄', label: '연말에만' } };
+export const DEV_RATE = 0.15; // 👨‍💻 전설이 뽑히면 그 안에서 개발자 물고기 15% (연말이 끝나도, SQL 117)
 export const PADDLE_RATE = 0.01, JUNK_RATE = 0.13, COND_RATE = 0.4; // 잡동사니 = '일반'의 13%(전체 약 10%) · 조건 물고기 = 조건이 맞을 때 희귀의 40%
 // 기포 가까이 떨어질수록 희귀·전설 ↑ (빗나가도 일반은 잡힘). [일반, 희귀, 전설] %, near 0·1·2
 export const ODDS = [[72, 25, 3], [45, 43, 12], [25, 55, 20]];
@@ -196,7 +197,8 @@ export function rollCatch(near, ctx, rnd = Math.random) {
     if (conds.length && rnd() < COND_RATE) return pickZone(conds, g, rnd);
     return pickZone(SPECIES.filter((s) => s.grade === 'rare' && !s.cond), g, rnd);
   }
-  return pick(SPECIES.filter((s) => s.grade === 'legend' && (!s.cond || ctx.cond?.[s.cond])), rnd);
+  if (rnd() < DEV_RATE) return CATCH.xm_dev;
+  return pick(SPECIES.filter((s) => s.grade === 'legend' && !s.cond), rnd);
 }
 // 아직 없는 전설 탁구채 중 하나, 다 있으면 아무거나 + 조각 30개 (사용자 확정 11/25). 리듬은 희귀처럼 두 단계
 export function paddleCatch(owned, rnd = Math.random, xmas = false) {

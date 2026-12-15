@@ -50,6 +50,7 @@ const EMPTY_STATS = { wins_1v1: 0, losses_1v1: 0, wins_2v2: 0, losses_2v2: 0, be
 function setUser(player, token) {
   account.player = { ...EMPTY_STATS, ...player };
   account.shop = null;
+  account.outfitSets = null;
   account.ach = null;
   account.nick = player.nick;
   account.guest = false;
@@ -114,6 +115,7 @@ export async function checkGuestNick(nick) {
 
 export function playAsGuest(nick) {
   account.player = null;
+  account.myRanks = null;
   account.nick = cleanNick(nick) || '플레이어';
   account.guest = true;
   account.loggedIn = false; account.chat = null;
@@ -125,6 +127,7 @@ function clearLogin() {
   account.guest = true;
   account.loggedIn = false; account.chat = null;
   account.player = null;
+  account.myRanks = null;
   account.shop = null;
   account.ach = null;
   account.missions = null;
@@ -259,13 +262,24 @@ export async function missionMatch(matchId, bonus) {
   }));
 }
 // 관전 응원 한 번 (오늘 응원 미션이 있고 아직 안 깼을 때만 부른다)
-export function cheerMissionOpen() {
+export function missionOpen(id) {
   const m = account.loggedIn && account.missions;
-  return !!m && m.day === koreaDay() && m.list.some((x) => x.id === 'cheer3' && !x.done);
+  return !!m && m.day === koreaDay() && Array.isArray(m.list) && m.list.some((x) => x.id === id && !x.done);
 }
+export const cheerMissionOpen = () => missionOpen('cheer3');
 export async function missionCheer() {
   if (!cheerMissionOpen()) return { status: 'skip' };
   return takeMissions(await call('pingpong_mission_cheer', { p_token: token() }));
+}
+// 115: DB 기록 기반 미션 즉시 확인 (09시·낚시·판매·대어잡이·소원/공감·선물상자)
+export async function missionSync() {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeMissions(await call('pingpong_mission_sync', { p_token: token() }));
+}
+// 115: 광장 크리스마스 미션 이벤트 (오늘 내 목록에 있고 안 깬 것만 서버로)
+export async function missionEvent(kind) {
+  if (!missionOpen(kind)) return { status: 'skip' };
+  return takeMissions(await call('pingpong_mission_event', { p_token: token(), p_kind: kind }));
 }
 
 // 혼자 하기 코인 (supabase/05_ai_coins.sql): 시작할 때 aiStart, 랠리가 끝날 때마다 aiRally(내가 친 횟수)
@@ -327,6 +341,27 @@ export async function equipItem(cat, item) {
 export async function equipEmotes(items) {
   if (!account.loggedIn) return { status: 'guest' };
   return takeShop(await call('pingpong_equip_emotes', { p_token: token(), p_items: items }));
+}
+// 👕 옷 세트 3칸 (supabase/119_outfit_sets.sql, 🏠 내 집 1단계). account.outfitSets = [{ slot, look, icon }] | null(아직 안 불러옴)
+account.outfitSets = null;
+const takeSets = (r) => { if (r.status === 'ok' && Array.isArray(r.sets)) account.outfitSets = r.sets; return r; };
+export async function loadOutfitSets() {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeSets(await call('pingpong_outfit_sets_get', { p_token: token() }));
+}
+// 지금 옷(서버의 장착)을 칸에 저장 — 덮어쓰기
+export async function saveOutfitSet(slot, icon) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeSets(await call('pingpong_outfit_set_save', { p_token: token(), p_slot: slot, p_icon: icon }));
+}
+export async function setOutfitIcon(slot, icon) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeSets(await call('pingpong_outfit_set_icon', { p_token: token(), p_slot: slot, p_icon: icon }));
+}
+// 세트 입기. 결과 = 상점 정보 + skipped(지금 없어서 못 입은 아이템 id)
+export async function wearOutfitSet(slot) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeShop(await call('pingpong_outfit_set_wear', { p_token: token(), p_slot: slot }));
 }
 // 테스트용 감정표현 모두 받기 (가짜 서버에서만, 5단계에서 뽑기 통에 넣기 전까지 시험용)
 export async function testEmotes() {
@@ -426,6 +461,17 @@ export const myTitle = () => (account.loggedIn && account.player?.title) || null
 export async function getRanking(kind) {
   const r = await call('pingpong_ranking', { p_kind: kind });
   return Array.isArray(r) ? r : null;
+}
+// 🏆 광장 오른쪽 위 내 순위 3칸 (116_my_ranks.sql): { pingpong, fish, commute } 또는 null
+account.myRanks = null;
+export async function getMyRanks() {
+  if (!account.loggedIn) { account.myRanks = null; return null; }
+  const r = await call('pingpong_my_ranks', { p_token: token() });
+  if (r?.status === 'ok') {
+    account.myRanks = { pingpong: r.pingpong || null, fish: r.fish || null, commute: r.commute || null };
+    return account.myRanks;
+  }
+  return null;
 }
 
 /* ───────── 낚시 (supabase/28_fishing.sql, docs/dev/fishing.md 9장) ───────── */

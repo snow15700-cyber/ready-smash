@@ -1,5 +1,5 @@
 -- 준비하시고, 스매시! — 21단계: 오늘의 미션 (20 다음에 실행)
--- ⚠️ 현행 아님(P-06): pingpong__mission_grant → 24번 (고칠 땐 그 번호 파일을)
+-- ⚠️ 현행 아님(P-06, 이 파일 함수는 모두 뒤 파일이 다시 만듦 — 표·데이터만 여기서): pingpong__missions_of·pingpong__mission_today·pingpong__mission_json·pingpong__mission_grant·pingpong_missions·pingpong_mission_match·pingpong_mission_cheer → 115번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor → 이 파일 내용을 통째로 붙여 넣고 Run. 여러 번 실행해도 괜찮다.
 --
 -- 사람을 섞는 일일 미션 (사용자 확정 11/19, docs/dev/accounts.md '출석·일일 미션').

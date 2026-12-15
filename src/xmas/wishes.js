@@ -465,6 +465,7 @@ async function onLike(wishId) {
       if (mine && mine.id === wishId) mine.likes = r.likes;
     }
     if (isOpen) render();
+    if (r.liked) import('../ui/missions.js').then((m) => m.syncMissions()).catch(() => {});
   } else if (r.status === 'no_session') {
     hud.toast('🔒 다시 로그인해 주세요', 2200);
   } else if (r.status === 'ended') {
@@ -518,6 +519,7 @@ async function onSubmit(e) {
   try {
     const r = await xmasWishSave(cleaned, formOrn, formAnon);
     if (r.status === 'ok' && r.wish) {
+      import('../ui/missions.js').then((m) => m.syncMissions()).catch(() => {});
       wishes = wishes.filter((x) => x.id !== r.wish.id);
       wishes.unshift(r.wish);
       my.today = r.today ?? my.today + 1;
@@ -684,7 +686,7 @@ function fillPhotos(root) {
   });
 }
 
-function onTreeClick() {
+export function onTreeClick() { // ❄️ 대단장 창 '트리로 가기'도 이것 (news.js)
   const p = plazaApi.pos();
   const dx = p[0] - TREE.x, dz = p[1] - TREE.z;
   const L = Math.hypot(dx, dz) || 1;

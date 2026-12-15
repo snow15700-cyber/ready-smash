@@ -16,7 +16,7 @@ const SLIDE = [0.6, -0.6, 1.2, -1.2]; // 앞이 막혔을 때 비스듬히 미�
 const KEYS = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r' };
 
 // ctx: { pz, view, myId, myFig, sendInfo, canMove(), start(), bubbleClip(from, to), bubbleLeave(), speed() }
-//   speed() = 걷는 빠르기 배수(0.3~1, 몇 단계로 끊어서) — ❄️ 눈덩이 모으는 동안 느려짐 (snowball.md 2-1). 바뀌면 새 구간에 v로 실어 바로 보냄
+//   speed() = 걷는 빠르기 배수(0.15~1, 몇 단계로 끊어서) — ❄️ 눈덩이 모으는 동안 느려짐 (snowball.md 2-1). 바뀌면 새 구간에 v로 실어 바로 보냄
 export function initKeys(ctx) {
   const { pz, view } = ctx;
   const down = new Set(); // 'f' 'b' 'l' 'r'

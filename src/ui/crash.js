@@ -51,12 +51,13 @@ export function showFatal(err) {
   style();
   const d = document.createElement('div');
   d.className = 'sm-crash';
+  // 12/14: 브라우저(크롬·엣지)는 그래픽이 한 번 멈추면 그 사이트 3D를 잠깐 막음 → 새로고침으론 안 풀리고 창을 모두 닫았다 열어야 풀림.
+  //  09시도 3D라서 '09시 출근하기만 하기' 버튼은 뺌 (09시 쪽 같은 안내 = public/until09/index.html noGL)
   d.innerHTML = `<div class="sm-card"><div class="em">🖥️</div><h2>3D 화면을 켤 수 없어요</h2>
-<p>이 브라우저에서는 그래픽이 안 켜져요.<br>크롬이나 엣지 최신 버전으로 열어 주세요.<br>그래도 안 되면 브라우저 설정에서<br>'<b>하드웨어 가속 사용</b>'을 켜 주세요.</p>
-<div class="sm-btns"><button class="sm-b" data-a="re">🔄 다시 시도</button><button class="sm-b g" data-a="cm">🚗 09시 출근하기만 하기</button></div>
-<small>3D 없이도 되는 '09시까지 출근하세요'는 따로 열 수 있어요</small></div>`;
+<p style="text-align:left">1. 크롬·엣지 창을 <b>모두 닫고</b> 다시 열어 주세요<br>2. 그래도 안 되면 브라우저 설정에서<br>&nbsp;&nbsp;&nbsp;&nbsp;<b>'그래픽 가속 사용'</b>을 켜 주세요</p>
+<small>엣지: 설정 → 시스템 및 성능 · 크롬: 설정 → 시스템</small>
+<div class="sm-btns"><button class="sm-b" data-a="re">🔄 다시 시도</button></div></div>`;
   d.querySelector('[data-a=re]').onclick = reload;
-  d.querySelector('[data-a=cm]').onclick = () => { location.href = '/until09/'; };
   document.body.appendChild(d);
 }
 // 렌더러를 만들기 전에 WebGL2가 되는지 미리 본다 (Three.js는 WebGL2만 씀). 본 뒤엔 바로 놓아 준다.
@@ -70,23 +71,37 @@ export function canWebGL2() {
 }
 
 // ── ② 게임 중 그래픽이 멈춤 (메인 캔버스) — 저절로 돌아오면 창을 걷는다
-let lostEl = null;
+//  뽑기 연출 중(body.gacha-on·pz-gacha)에는 창을 띄우지 않는다: 연출은 2D라 끝까지 볼 수 있고, 그동안 뒤의 3D는 쉬는 중.
+//  연출이 끝났을 때도 3D가 안 돌아왔으면 그때 창을 띄운다 (12/15, 뽑기 중 새로고침 → 결과를 못 보던 문제)
+let lostEl = null, glLost = false, held = false;
+const covered = () => document.body.classList.contains('gacha-on') || document.body.classList.contains('pz-gacha'); // 뽑기 기계 연출 ~ 뽑기 화면 나가기까지
 export function watchGL(canvas) {
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault(); // 브라우저가 다시 살려 줄 수 있게
-    report('glLost', 'webglcontextlost');
-    if (fatal || lostEl) return;
-    style();
-    lostEl = document.createElement('div');
-    lostEl.className = 'sm-crash soft';
-    lostEl.innerHTML = `<div class="sm-card"><div class="em">⏸️</div><h2>화면이 잠깐 멈췄어요</h2>
+    glLost = true;
+    report('glLost', covered() ? 'webglcontextlost (gacha)' : 'webglcontextlost');
+    if (covered()) { held = true; return; }
+    showLost();
+  });
+  canvas.addEventListener('webglcontextrestored', () => { glLost = false; held = false; lostEl?.remove(); lostEl = null; });
+  // 뽑기 연출이 닫히면: 아직 3D가 꺼져 있을 때만 안내 (조금 기다려 저절로 돌아올 틈을 줌)
+  new MutationObserver(() => {
+    if (!held || covered()) return;
+    held = false;
+    setTimeout(() => { if (glLost && !covered()) showLost(); else if (glLost) held = true; }, 1500);
+  }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+}
+function showLost() {
+  if (fatal || lostEl) return;
+  style();
+  lostEl = document.createElement('div');
+  lostEl.className = 'sm-crash soft';
+  lostEl.innerHTML = `<div class="sm-card"><div class="em">⏸️</div><h2>화면이 잠깐 멈췄어요</h2>
 <p>컴퓨터가 잠시 바빴나 봐요.<br>새로고침하면 다시 이어서 놀 수 있어요.<br>(코인·기록은 그대로예요)</p>
 <div class="sm-btns"><button class="sm-b">🔄 새로고침</button></div>
 <small>저절로 돌아오면 이 창은 사라져요</small></div>`;
-    lostEl.querySelector('button').onclick = reload;
-    document.body.appendChild(lostEl);
-  });
-  canvas.addEventListener('webglcontextrestored', () => { lostEl?.remove(); lostEl = null; });
+  lostEl.querySelector('button').onclick = reload;
+  document.body.appendChild(lostEl);
 }
 
 // ── ③④ 아래 작은 알림 (6초 뒤 사라짐)

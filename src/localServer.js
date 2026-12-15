@@ -8,9 +8,10 @@ import { ACH, REWARD, GAG_PADDLES } from './achievements.js';
 // 업적과 같이 주는 아이템 (supabase/70 pingpong_ach_items와 같게): 🐋 대어잡이 막 클리어 = 사장님 옷 몸 + 머리
 const ACH_ITEMS = Object.fromEntries(BOSS_SETS.map((b) => [b.ach, ['body_' + b.outfit, 'head_' + b.hat]]));
 function achItems(p, id) { for (const it of ACH_ITEMS[id] || []) { p.owned ||= []; if (!p.owned.includes(it)) p.owned.push(it); } }
-import { boostAt, breakAt, nowMs } from './breaks.js';
-import { koreaDay, missionsOf, MISSION_ALL, MISSION_COIN } from './missions.js';
+import { boostAt, breakAt, breakBonusAt, nowMs } from './breaks.js';
+import { koreaDay, missionsFor, MISSION_ALL, MISSION_COIN, MISSION_XMAS_ALL, xmasMissionsOn } from './missions.js';
 import { setOf, setAmount, setLabel } from './sets.js';
+import { SET_CATS, SET_ICONS, lookOf } from './outfitSets.js';
 import * as FR from './games/fishing/rules.js';
 import * as MK from './games/fishing/market.js';
 import * as CR from './games/cats/rules.js';
@@ -51,7 +52,7 @@ const bagN = (p) => MK.bagCount(bagList(p));
 // 40: 오늘(한국 날짜) 물고기를 팔아 받은 코인 — 하루 MK.DAY_CAP까지
 const fishUsed = (p) => (p.fishDay === koreaDay(nowMs()) ? p.fishDayCoins || 0 : 0);
 const addFishDay = (p, c) => { const u = fishUsed(p), d = koreaDay(nowMs()); if (p.fishDay !== d) p.fishDayN = 0; p.fishDay = d; p.fishDayCoins = u + c; }; // 64: 날짜가 바뀌면 오늘 잡은 수도 0
-const FISH_ACH = ['fish10', 'fish_all', 'junk_all', 'fish_bread', 'fish_big', 'fish_legend', 'fish_perf10'];
+const FISH_ACH = ['fish10', 'fish_all', 'junk_all', 'fish_bread', 'fish_big', 'fish_legend', 'fish_perf10', 'fish_dev'];
 // 44 🛒: 회차마다 팔린 수 기록 db.fishSold[회차][물고기][사람] = 마리 (팔기 + 꽉 찬 가방)
 function addSold(db, p, id, n) {
   const per = MK.periodKey(MK.period(nowMs()));
@@ -141,7 +142,7 @@ function localFish(fn, a, p, db, now) {
       fish10: dex.filter((id) => FR.CATCH[id]?.kind === 'fish').length >= 10,
       fish_all: FR.SPECIES.filter((s) => s.cond !== 'xmas').every((s) => dex.includes(s.id)),
       junk_all: FR.JUNK.filter((s) => s.cond !== 'xmas').every((s) => dex.includes(s.id)),
-      fish_bread: c.item === 'baguette', fish_big: c.kind === 'fish' && (c.s ?? c.cm) >= FR.BIG_CM, fish_legend: c.kind === 'fish' && c.grade === 'legend', fish_perf10: run >= 10,
+      fish_bread: c.item === 'baguette', fish_big: c.kind === 'fish' && (c.s ?? c.cm) >= FR.BIG_CM, fish_legend: c.kind === 'fish' && c.grade === 'legend', fish_dev: c.item === 'xm_dev', fish_perf10: run >= 10,
     };
     p.ach ||= {};
     const fresh = [];
@@ -753,11 +754,11 @@ export function localServer(fn, a) {
         const pctOf = (n) => Math.ceil((n * amt) / 100);
         let sb = 0;
         if (k === 'win' && a.p_won && sum > 0) sb = pctOf(sum);
+        else if (k === 'coin' && sum > 0) sb = pctOf(sum); // 114: 휴가 중 = 탁구 코인 +25%
         else if (k === 'perfect' && full && nPerf > 0 && sum > 0) sb = pctOf(sum);
         else if (k === 'rally' && full && nRally > 0 && sum > 0) sb = pctOf(sum);
         else if (k === 'lose' && !a.p_won && !disputed && join) sb = amt;
         else if (k === 'streak' && full && rec && a.p_won && p.streak % 2 === 0) sb = amt; // 107: 2연승마다
-        else if (k === 'break') brkPct = 50 + amt;
         if (sb > 0) items.push({ label: setLabel(st.set, st.full) + (k === 'lose' || k === 'streak' ? '' : ` +${amt}%`), coins: sb });
       }
       const clk = nowMs() - Date.now();
@@ -766,7 +767,7 @@ export function localServer(fn, a) {
       if (base > 0 && fp > 0 && !coinsOnly) items.push({ label: `${FOOD_LABEL[p.food]} +${fp}%`, coins: Math.ceil((base * fp) / 100) }); // 86: 타임아웃·분쟁 판은 음식 보너스도 없음
       const bst = boostAt(m.at + clk) || boostAt(now + clk); // 77: 🎉 이번 주 +150% (그동안 쉬는 시간 보너스 없음)
       if (base > 0 && bst && !coinsOnly) items.push({ label: `🎉 이번 주 +${bst.pct}%`, coins: Math.ceil((base * bst.pct) / 100) });
-      else if (base > 0 && !coinsOnly && (breakAt(m.at + clk) || breakAt(now + clk))) items.push({ label: `☕ 쉬는 시간 +${brkPct}%`, coins: Math.ceil((base * brkPct) / 100) });
+      else if (base > 0 && !coinsOnly && (breakBonusAt(m.at + clk) || breakBonusAt(now + clk))) items.push({ label: `☕ 쉬는 시간 +${brkPct}%`, coins: Math.ceil((base * brkPct) / 100) });
       let total = items.reduce((s, i) => s + i.coins, 0);
       // 86: 계정당 하루 경기 코인 총상한 (한국 날짜, 서버와 같게) · 107: 500 → 1500
       const DAY_MAX = 1500;
@@ -813,37 +814,131 @@ export function localServer(fn, a) {
       }
       out = { status: 'ok', coins: got, ...extra, player: pj(p) };
     }
-  } else if (fn === 'pingpong_missions' || fn === 'pingpong_mission_match' || fn === 'pingpong_mission_cheer') {
-    // 21: 오늘의 미션 (서버와 같은 규칙)
+  } else if (fn === 'pingpong_missions' || fn === 'pingpong_mission_sync' || fn === 'pingpong_mission_match' || fn === 'pingpong_mission_cheer' || fn === 'pingpong_mission_event') {
+    // 115: 오늘의 미션 v2 (09시·탁구·낚시 각 1개 + 🎄 2개, 개인별 배정, B안 보상 — supabase/115_missions_v2.sql과 같게)
     const p = me();
     const day = koreaDay(now);
     const dayStart = Date.parse(day + 'T00:00:00+09:00');
-    const today = missionsOf(day);
+    const xmasEnd = db.xmasEnd || null;
+    const xmasOn = xmasMissionsOn(day) && !(xmasEnd && /^\d{4}-\d{2}-\d{2}$/.test(xmasEnd) && day > xmasEnd);
     if (!p) out = { status: 'no_session' };
     else {
-      if (p.mission?.d !== day) p.mission = { d: day, done: [], cheer: 0 };
+      const hasNeon = () => ['morning', 'evening', 'night'].filter((c) => (p.commute?.clears || []).includes(c)).length >= 2;
+      if (p.mission?.d !== day || p.mission?.v !== 2) {
+        p.mission = { v: 2, d: day, done: [], cheer: 0, snow: 0, neon: hasNeon(), xmas: xmasOn };
+      } else if (!!p.mission.xmas !== xmasOn) {
+        p.mission.xmas = xmasOn;
+      }
       const ms = p.mission;
-      const mj = () => ({ day, list: today.map((id) => ({ id, done: ms.done.includes(id) })), cheer: ms.cheer || 0 });
+      const today = missionsFor(p.id, day, !!ms.neon, !!ms.xmas);
+      const isXmasFish = (fid) => FR.FISH.find((f) => f.id === fid)?.cond === 'xmas';
+      const cmToday = () => Object.values(db.cmRuns || {}).filter((r) => r.pid === p.id && r.fin && !r.dropped && r.fin >= dayStart);
+      const fishToday = () => (db.fishLog || []).filter((l) => l.pid === p.id && l.at >= dayStart);
+      const bfToday = () => Object.values(db.bfVoyages || {}).some((v) => v.pay?.[p.id] && koreaDay(v.pay[p.id].at || 0) === day);
+      const wishToday = () => (db.xmasWishes || []).some((w) => w.pid === p.id && (w.createdAt || 0) >= dayStart);
+      const wishLikesToday = () => {
+        let n = 0;
+        const likes = db.xmasWishLikes || {};
+        const likeAt = db.xmasWishLikeAt || {};
+        for (const [wid, arr] of Object.entries(likes)) {
+          if (arr.includes(p.id) && (likeAt[`${wid}:${p.id}`] ?? dayStart) >= dayStart) n++;
+        }
+        return n;
+      };
+      const giftToday = () => !!(db.xmasAdvent?.rows?.[p.id] || []).some((r) => r.day === day);
+
+      const mj = () => {
+        const nCm = today.includes('cm_run2') ? cmToday().length : 0;
+        const nNeon = today.includes('cm_neon2') ? cmToday().filter((r) => r.course === 'gaiden').length : 0;
+        const nFish = (today.includes('fish_3') || today.includes('fish_5')) ? fishToday().length : 0;
+        const nLike = today.includes('xm_wish') ? wishLikesToday() : 0;
+        const progOf = (id) => {
+          if (id === 'cm_run2') return [Math.min(nCm, 2), 2];
+          if (id === 'cm_neon2') return [Math.min(nNeon, 2), 2];
+          if (id === 'fish_3') return [Math.min(nFish, 3), 3];
+          if (id === 'fish_5') return [Math.min(nFish, 5), 5];
+          if (id === 'cheer3') return [Math.min(ms.cheer || 0, 3), 3];
+          if (id === 'xm_snow5') return [Math.min(ms.snow || 0, 5), 5];
+          if (id === 'xm_wish') return [Math.min(nLike, 3), 3];
+          return [null, null];
+        };
+        return {
+          day, xmas: today.length >= 5,
+          list: today.map((id, idx) => {
+            const [cur, goal] = progOf(id);
+            return { id, done: ms.done.includes(id), xmas: idx >= 3, cur, goal };
+          }),
+          cheer: ms.cheer || 0, snow: ms.snow || 0,
+        };
+      };
       const grant = (ids) => {
+        const hadBase = today.slice(0, 3).every((id) => ms.done.includes(id));
+        const hadXmas = today.length >= 5 && today.slice(3, 5).every((id) => ms.done.includes(id));
         const fresh = [...new Set(ids)].filter((id) => today.includes(id) && !ms.done.includes(id));
         ms.done.push(...fresh);
-        const all = fresh.length > 0 && ms.done.length >= today.length;
-        let coins = fresh.length * MISSION_COIN + (all ? MISSION_ALL : 0);
-        // 24: '곰돌이' 세트 = 미션 코인 +15% (완전 +30%), 올림
-        const st = setOf(p.equip);
-        const setCoins = coins > 0 && st?.set.kind === 'mission' ? Math.ceil((coins * setAmount(st.set, st.full)) / 100) : 0;
-        coins += setCoins;
-        p.coins = (p.coins || 0) + coins;
-        return { new: fresh, all, coins, set_coins: setCoins };
+        let coins = 0, baseNow = false, xmasNow = false, setCoins = 0;
+        if (fresh.length) {
+          coins = fresh.length * MISSION_COIN;
+          if (!hadBase && today.slice(0, 3).every((id) => ms.done.includes(id))) { baseNow = true; coins += MISSION_ALL; }
+          if (today.length >= 5 && !hadXmas && today.slice(3, 5).every((id) => ms.done.includes(id))) { xmasNow = true; coins += MISSION_XMAS_ALL; }
+          const st = setOf(p.equip);
+          setCoins = coins > 0 && st?.set.kind === 'mission' ? Math.ceil((coins * setAmount(st.set, st.full)) / 100) : 0;
+          coins += setCoins;
+          p.coins = (p.coins || 0) + coins;
+        }
+        return { new: fresh, all: baseNow, xmas_all: xmasNow, coins, set_coins: setCoins };
       };
-      if (fn === 'pingpong_missions') out = { status: 'ok', missions: mj() };
-      else if (fn === 'pingpong_mission_cheer') {
-        let g = { new: [], all: false, coins: 0 };
+      const syncDb = () => {
+        const ok = [];
+        const cms = cmToday();
+        const fl = fishToday();
+        for (const id of today) {
+          if (ms.done.includes(id)) continue;
+          if (id === 'cm_run1' && cms.length >= 1) ok.push(id);
+          else if (id === 'cm_run2' && cms.length >= 2) ok.push(id);
+          else if (id === 'cm_30s' && cms.some((r) => r.secs >= 30)) ok.push(id);
+          else if (id === 'cm_60s' && cms.some((r) => r.secs >= 60)) ok.push(id);
+          else if (id === 'cm_neon1' && cms.some((r) => r.course === 'gaiden')) ok.push(id);
+          else if (id === 'cm_neon2' && cms.filter((r) => r.course === 'gaiden').length >= 2) ok.push(id);
+          else if (id === 'cm_neon30' && cms.some((r) => r.course === 'gaiden' && r.secs >= 30)) ok.push(id);
+          else if (id === 'cm_neon60' && cms.some((r) => r.course === 'gaiden' && r.secs >= 60)) ok.push(id);
+          else if (id === 'fish_3' && fl.length >= 3) ok.push(id);
+          else if (id === 'fish_5' && fl.length >= 5) ok.push(id);
+          else if (id === 'fish_xmas' && fl.some((l) => isXmasFish(l.id))) ok.push(id);
+          else if (id === 'fish_sell' && p.fishDay === day && (p.fishDayCoins || 0) > 0) ok.push(id);
+          else if (id === 'bf_play' && bfToday()) ok.push(id);
+          else if (id === 'xm_wish' && (wishToday() || wishLikesToday() >= 3)) ok.push(id);
+          else if (id === 'xm_gift' && giftToday()) ok.push(id);
+        }
+        return grant(ok);
+      };
+
+      if (fn === 'pingpong_missions' || fn === 'pingpong_mission_sync') {
+        const g = syncDb();
+        out = { status: 'ok', ...g, missions: mj(), player: pj(p) };
+      } else if (fn === 'pingpong_mission_cheer') {
+        let g = { new: [], all: false, xmas_all: false, coins: 0, set_coins: 0 };
         if (today.includes('cheer3') && !ms.done.includes('cheer3') && now - (ms.cheerAt || 0) >= 1500) {
           ms.cheer = (ms.cheer || 0) + 1; ms.cheerAt = now;
           if (ms.cheer >= 3) g = grant(['cheer3']);
         }
         out = { status: 'ok', ...g, missions: mj(), player: pj(p) };
+      } else if (fn === 'pingpong_mission_event') {
+        const kind = a.p_kind;
+        if (!['xm_snow2', 'xm_snow3', 'xm_snow5', 'xm_snowdown', 'xm_trail', 'xm_photo', 'xm_campfire'].includes(kind)) {
+          out = { status: 'bad' };
+        } else {
+          let g = { new: [], all: false, xmas_all: false, coins: 0, set_coins: 0 };
+          if (today.includes(kind) && !ms.done.includes(kind)) {
+            if (kind === 'xm_snow5') {
+              if (now - (ms.snowAt || 0) >= 1200) {
+                ms.snow = (ms.snow || 0) + 1; ms.snowAt = now;
+                if (ms.snow >= 5) g = grant(['xm_snow5']);
+              }
+            } else g = grant([kind]);
+          }
+          out = { status: 'ok', ...g, missions: mj(), player: pj(p) };
+        }
       } else {
         const m = db.matches?.[a.p_match];
         const mp = m && m.players[p.id];
@@ -1086,18 +1181,19 @@ export function localServer(fn, a) {
     if (!p) out = { status: 'no_session' };
     else {
       const allowed = p.aiAt ? Math.floor((now - p.aiAt) / 1200) + 1 : 0; // 32: 1.2초에 1번
-      const hits = Math.min(Math.max(a.p_hits | 0, 0), allowed, 1000);
+      const hits = Math.min(Math.max(a.p_hits | 0, 0), allowed, 9999); // 118: 랠리 한 번 최대 9999
       const total = (p.aiRem || 0) + hits;
-      p.best = Math.min(Math.max(p.best || 0, hits), (p.best || 0) + 100); // 86: 1회 호출당 +100까지 (서버와 같게)
+      p.best = Math.min(Math.max(p.best || 0, hits), (p.best || 0) + 500); // 118: 1회 호출당 +500까지 (서버와 같게, 86: +100)
       const got = Math.floor(total / AI_HITS_PER_COIN);
       p.aiRem = total % AI_HITS_PER_COIN;
       p.aiAt = now;
       // 24: '꿀잠' 세트 = 혼자 하기 코인 +15% (완전 +30%) / '휴가 중' = 쉬는 시간 +75% (완전 +100%)
       const st = setOf(p.equip);
-      const sb = st?.set.kind === 'ai' && got > 0 ? Math.ceil((got * setAmount(st.set, st.full)) / 100) : 0;
+      const sb = (st?.set.kind === 'ai' || st?.set.kind === 'coin') && got > 0 ? Math.ceil((got * setAmount(st.set, st.full)) / 100) : 0; // 114: 휴가 중도
       const bst = boostAt(nowMs()), cap = bst ? AI_DAY_MAX_BOOST : AI_DAY_MAX; // 107: 하루 1000 · 🎉 이벤트 동안 2500
-      const brkPct = bst ? bst.pct : st?.set.kind === 'break' ? 50 + setAmount(st.set, st.full) : 50;
-      const brk = got > 0 && (bst || breakAt(nowMs())) ? Math.ceil((got * brkPct) / 100) : 0; // 19: 쉬는 시간 +50% · 107: 더하기
+      const brkPct = bst ? bst.pct : 50;
+      const brk = got > 0 && (bst || breakBonusAt(nowMs())) ? // 12/14: 쉬는 시간 +50% 폐기(SQL 113)
+        Math.ceil((got * brkPct) / 100) : 0; // 19: 쉬는 시간 +50% · 107: 더하기
       // 32: 하루 AI_DAY_MAX(107: 1000, 이벤트 동안 2500)코인까지 (한국 날짜)
       const today = koreaDay(now), used = p.aiDay === today ? p.aiDayCoins || 0 : 0;
       const fp = foodAt(p, 'ai', now), fb = got > 0 && fp ? Math.ceil((got * fp) / 100) : 0; // 49 🥤·🥫 · 107: 더하기
@@ -1134,7 +1230,7 @@ export function localServer(fn, a) {
     out = p ? shopOut(p) : { status: 'no_session' };
   } else if (fn === 'pingpong_gacha') {
     const p = me();
-    if (p && db.shopClosed) { out = { status: 'shop_closed' }; save(); return out; } // 96 🚨 상점 닫기
+    if (p && db.shopClosed && !(db.shopTesters || []).includes(p.id)) { out = { status: 'shop_closed' }; save(); return out; } // 96 🚨 상점 닫기 (120: 테스트 계정 db.shopTesters는 예외)
     const cost = GACHA_PRICE[a.p_count];
     if (!p) out = { status: 'no_session' };
     else if (!cost || !['char', 'arena', 'xmas'].includes(a.p_pool)) out = { status: 'bad' };
@@ -1171,7 +1267,7 @@ export function localServer(fn, a) {
     }
   } else if (fn === 'pingpong_buy') {
     const p = me();
-    if (p && db.shopClosed) { out = { status: 'shop_closed' }; save(); return out; } // 96 🚨 상점 닫기
+    if (p && db.shopClosed && !(db.shopTesters || []).includes(p.id)) { out = { status: 'shop_closed' }; save(); return out; } // 96 🚨 상점 닫기 (120: 테스트 계정 db.shopTesters는 예외)
     const it = ITEM[a.p_item];
     if (!p) out = { status: 'no_session' };
     else if (!it || !localSale(it) || !['coins', 'pieces'].includes(a.p_pay)) out = { status: 'bad' }; // 서버: on_sale인 것만 (98 판매 중지 포함)
@@ -1187,6 +1283,35 @@ export function localServer(fn, a) {
     else if (a.p_item == null) { p.equip = { ...p.equip }; delete p.equip[a.p_cat]; out = shopOut(p); }
     else if (!(p.owned || []).includes(a.p_item) || ITEM[a.p_item]?.cat !== a.p_cat) out = { status: 'not_owned' };
     else { p.equip = { ...p.equip, [a.p_cat]: a.p_item }; out = shopOut(p); }
+  } else if (fn.startsWith('pingpong_outfit_set')) { // 119 👕 옷 세트 3칸: 저장 = 서버의 지금 장착 복사 · 입기 = 가진 것만, 없는 것은 그 칸 그대로 + skipped
+    const p = me(), slot = a.p_slot;
+    const list = () => Object.entries(p.outfitSets || {}).map(([k, v]) => ({ slot: +k, look: v.look, icon: v.icon })).sort((x, y) => x.slot - y.slot);
+    const okSlot = Number.isInteger(slot) && slot >= 1 && slot <= 3;
+    if (!p) out = { status: 'no_session' };
+    else if (fn === 'pingpong_outfit_sets_get') out = { status: 'ok', sets: list() };
+    else if (fn === 'pingpong_outfit_set_save' || fn === 'pingpong_outfit_set_icon') {
+      if (!okSlot || !SET_ICONS.includes(a.p_icon)) out = { status: 'bad' };
+      else if (fn === 'pingpong_outfit_set_icon' && !p.outfitSets?.[slot]) out = { status: 'empty' };
+      else {
+        p.outfitSets = { ...p.outfitSets, [slot]: { look: fn === 'pingpong_outfit_set_save' ? lookOf(p.equip) : p.outfitSets[slot].look, icon: a.p_icon } };
+        out = { status: 'ok', sets: list() };
+      }
+    } else if (fn === 'pingpong_outfit_set_wear') {
+      const set = okSlot ? p.outfitSets?.[slot] : null;
+      if (!okSlot) out = { status: 'bad' };
+      else if (!set) out = { status: 'empty' };
+      else {
+        const eq = { ...p.equip }, skipped = [];
+        for (const c of SET_CATS) {
+          const id = set.look[c];
+          if (id == null) delete eq[c];
+          else if ((p.owned || []).includes(id) && ITEM[id]?.cat === c) eq[c] = id;
+          else skipped.push(id);
+        }
+        p.equip = eq;
+        out = shopOut(p, { skipped });
+      }
+    } else out = { status: 'bad' };
   } else if (fn === 'pingpong_rm_skill') { // 62 🔀 랜덤 매칭 실력: 전체 승률(2승 2패 깔고) 반 + 최근 10판(1승 1패 깔고) 반, 김제빵 판 빼고
     const skill = {};
     for (const id of [...new Set((a.p_ids || []).filter(Boolean))].slice(0, 8)) {
@@ -1207,6 +1332,35 @@ export function localServer(fn, a) {
       .slice(0, 50);
     rows.forEach((x, i) => { x.rank = i && rows[i - 1].score === x.score ? rows[i - 1].rank : i + 1; });
     return rows;
+  } else if (fn === 'pingpong_my_ranks') { // 116 🏆 광장 오른쪽 위 내 순위 3칸 (탁구 · 낚시 이번 주 · 09시)
+    const p = me();
+    if (!p) return { status: 'no_session' };
+    const wins = (p.wins_1v1 || 0) + (p.wins_2v2 || 0);
+    const pingpong = wins > 0 ? { rank: 1 + Object.values(db.players).filter((q) => (q.wins_1v1 || 0) + (q.wins_2v2 || 0) > wins).length, wins } : null;
+    const since = fishWeekStart(now);
+    const weekLogs = (db.fishLog || []).filter((l) => l.at >= since);
+    const myFish = weekLogs.filter((l) => l.pid === p.id);
+    const maxCm = myFish.length ? Math.max(...myFish.map((l) => l.cm)) : null;
+    const fish = maxCm != null ? { rank: 1 + weekLogs.filter((l) => l.cm > maxCm).length, cm: maxCm } : null;
+    const order = ['gaiden', 'night', 'evening', 'morning'];
+    const pickBest = (list) => list.sort((x, y) => x.rank - y.rank || order.indexOf(x.course) - order.indexOf(y.course))[0] || null;
+    const fameMine = [];
+    for (const c of CM.CM_COURSES) {
+      const fames = (db.cmFame || []).filter((x) => x.course === c).sort((x, y) => (y.eb || 60) - (x.eb || 60) || (x.ebAt ?? Infinity) - (y.ebAt ?? Infinity) || x.clearedAt - y.clearedAt);
+      const idx = fames.findIndex((x) => x.pid === p.id);
+      if (idx >= 0) fameMine.push({ rank: idx + 1, course: c, kind: 'fame' });
+    }
+    let commute = pickBest(fameMine);
+    if (!commute) {
+      const topMine = [];
+      for (const c of CM.CM_COURSES) {
+        const tops = (db.cmTop || []).filter((x) => x.course === c);
+        const mt = tops.find((x) => x.pid === p.id);
+        if (mt) topMine.push({ rank: 1 + tops.filter((y) => y.secs > mt.secs).length, course: c, kind: 'top' });
+      }
+      commute = pickBest(topMine);
+    }
+    return { status: 'ok', pingpong, fish, commute };
   } else if (fn === 'pingpong_achievements' || fn === 'pingpong_set_title' || fn === 'pingpong_ach_match' || fn === 'pingpong_ach_people') {
     const p = me();
     if (!p) out = { status: 'no_session' };
@@ -1411,8 +1565,9 @@ export function localServer(fn, a) {
         const arr = (likes[row.id] ||= []);
         const i = arr.indexOf(p.id);
         let liked;
-        if (i >= 0) { arr.splice(i, 1); liked = false; }
-        else { arr.push(p.id); liked = true; }
+        const likeAt = (db.xmasWishLikeAt ||= {});
+        if (i >= 0) { arr.splice(i, 1); delete likeAt[`${row.id}:${p.id}`]; liked = false; }
+        else { arr.push(p.id); likeAt[`${row.id}:${p.id}`] = now; liked = true; }
         out = { status: 'ok', wish_id: row.id, liked, likes: arr.length };
       }
     }

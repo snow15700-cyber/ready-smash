@@ -11,6 +11,8 @@ import { $, esc, setPreview, world } from './state.js';
 import { setOf, setsWith, setBonusText } from '../sets.js';
 import { renderTitles, runAchCheck } from './titles.js';
 import { markStep } from './firstSteps.js';
+import { clearUnseen, peekUnseen, saveUnseen } from '../gachaUnseen.js';
+import { initOutfitSets, lookWith, renderOutfitSets, resetOutfitSets } from './outfitSetsBar.js';
 
 // 뽑기 연출(src/gachaShow.js + gachaShow.css)은 꾸미기를 열 때 미리 불러 두고, 뽑기를 누를 때 사용
 let gachaMod = null, gachaLoad = null;
@@ -81,9 +83,13 @@ export async function openDress(tab, cat = null) { // cat: 옷장 칩 (광장 �
   dressTab = tab;
   if (cat && CATS[cat]) { closetCat = cat; closetGroup = groupOf(cat); pickSlot = -1; }
   sureId = null;
+  resetOutfitSets();
   select(null);
   $('gacha-result').innerHTML = '';
   setMsg('');
+  // 🎁 지난번 뽑기 연출을 끝까지 못 봤으면(오류·새로고침) 그 결과를 뽑기 탭에 다시 보여 준다 (gachaUnseen.js)
+  const unseen = peekUnseen();
+  if (unseen) { dressTab = 'gacha'; if (POOLS[unseen.pool]) shopTab = unseen.pool; }
   show('dress');
   renderDress();
   loadGacha().catch(() => {});
@@ -93,6 +99,7 @@ export async function openDress(tab, cat = null) { // cat: 옷장 칩 (광장 �
     setMsg(r.status === 'ok' ? '' : SHOP_MSG[r.status] || SHOP_MSG.error);
     renderDress();
   }
+  if (unseen && dressTab === 'gacha') showUnseen(unseen);
 }
 
 function renderWallet() {
@@ -110,6 +117,7 @@ export function renderDress() {
   $('cat-chips').classList.toggle('hidden', g || tt);
   $('item-grid').classList.toggle('hidden', g || tt);
   $('emote-slots').classList.toggle('hidden', g || tt || closetCat !== 'emote');
+  renderOutfitSets(dressTab === 'closet');
   if (tt) { renderTitles(); $('spot').classList.add('hidden'); if (!account.ach) runAchCheck(); return; }
   if (g) renderGacha();
   else { renderChips(); renderGrid(); if (closetCat === 'emote') renderSlots(); }
@@ -402,13 +410,32 @@ async function doGacha(count) {
   }
   renderWallet();
   lastPull = r.results;
+  saveUnseen(pool, r.results); // 연출 중 화면이 꺼져도 다음에 다시 볼 수 있게 (나가기에서 지움)
   gs.playGacha(r.results.map((x) => ({ it: ITEM[x.item] || { id: x.item, name: x.item, grade: x.grade, cat: '' }, grade: x.grade, dup: x.dup, pieces: x.pieces })), gachaPity(pool));
 }
 function exitGacha() {
   gachaMod?.closeGacha();
   document.body.classList.remove('pz-gacha'); // 꾸미기 창 다시 (뽑기 기계 연출 때 숨김)
   shopBusy = false;
+  clearUnseen();
   const res = lastPull || [];
+  renderPull(res);
+  // 마지막에 뽑은 것 중 가장 좋은 아이템을 캐릭터에 입혀 크게 보여 주기
+  const rank = (g) => ['common', 'rare', 'legend'].indexOf(g);
+  const best = [...res].sort((a, b) => rank(b.grade) - rank(a.grade))[0];
+  if (best && ITEM[best.item]) select(best.item);
+  renderDress();
+  runAchCheck(400); // 업적 알림은 연출이 끝난 뒤에
+}
+// 🎁 못 본 뽑기 결과 다시 보기 (새로고침 뒤 꾸미기를 열 때) — 한 번 보여 주면 지운다
+function showUnseen(u) {
+  clearUnseen();
+  renderPull(u.results);
+  const t = new Date(u.at), hm = `${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')}`;
+  setMsg(`🎁 지난번에 끝까지 못 본 뽑기 결과예요 (${hm}, ${u.results.length}회)<br><small>아이템은 옷장에 들어 있어요 · 이미 가진 것은 조각으로 바뀌었어요</small>`, true);
+}
+// 뽑기 결과 카드 목록 (오른쪽 뽑기 탭 아래)
+function renderPull(res) {
   const box = $('gacha-result');
   box.className = `gacha-result${res.length === 1 ? ' one' : ''}`;
   box.innerHTML = res.map((x, i) => {
@@ -417,12 +444,6 @@ function exitGacha() {
       + `${x.dup ? '' : '<span class="new">NEW</span>'}${swatch(it)}<span class="nm">${esc(it.name)}</span>`
       + `<span class="tag">${x.dup ? `중복 ${ic('puzzle')}+${x.pieces}` : gradeName(x.grade)}</span><i class="bar"></i></li>`;
   }).join('');
-  // 마지막에 뽑은 것 중 가장 좋은 아이템을 캐릭터에 입혀 크게 보여 주기
-  const rank = (g) => ['common', 'rare', 'legend'].indexOf(g);
-  const best = [...res].sort((a, b) => rank(b.grade) - rank(a.grade))[0];
-  if (best && ITEM[best.item]) select(best.item);
-  renderDress();
-  runAchCheck(400); // 업적 알림은 연출이 끝난 뒤에
 }
 // 자동 점검용 (scripts/check.cjs)
 window.__gachaTest = {
@@ -451,6 +472,29 @@ async function doEquip(it) {
   select(null);
   renderDress();
 }
+
+// 👕 옷 세트 3칸 (ui/outfitSetsBar.js, 🏠 내 집 1단계)
+initOutfitSets({
+  msg: setMsg,
+  err: (st) => (st === 'empty' ? '빈 칸이에요. 먼저 지금 옷을 저장해 주세요' : SHOP_MSG[st] || SHOP_MSG.error),
+  // 세트 칸을 누르면 그 세트를 입혀 봄 (null = 지금 옷)
+  preview: (look) => {
+    if (!look) { select(null); return; }
+    selId = null;
+    setPreview({ look: lookWith(myEquip(), look), arena: closetGroup === 'pong' });
+  },
+  worn: (slot, miss) => {
+    markStep('closet');
+    select(null);
+    const st = setOf(myEquip());
+    let html = `👕 ${slot}번 세트를 입었어요!`;
+    if (st) html += ` ${ic('sparkle')} 「${esc(st.set.name)}」${st.full ? ' 완전' : ''} 세트`;
+    if (miss.length) html += `<br><small>지금 없는 아이템은 빼고 입었어요: ${miss.map(esc).join(', ')}</small>`;
+    setMsg(html, true);
+    if (st) runAchCheck(300); // 세트 칭호
+    renderDress();
+  },
+});
 
 async function doBuy(id, pay) {
   const key = `${id}/${pay}`;
@@ -486,6 +530,7 @@ for (const t of ['closet', 'gacha', 'title']) {
     playUI('click');
     dressTab = t;
     sureId = null;
+    resetOutfitSets();
     select(null);
     setMsg('');
     renderDress();
@@ -509,6 +554,7 @@ $('cat-chips').addEventListener('click', (e) => {
     if (gb.dataset.group === closetGroup) return;
     playUI('click');
     closetGroup = gb.dataset.group;
+    resetOutfitSets();
     const cats = catsOf(closetGroup);
     if (!cats.includes(closetCat)) closetCat = cats[0] || GROUPS[closetGroup].cats[0];
     pickSlot = -1;
@@ -521,6 +567,7 @@ $('cat-chips').addEventListener('click', (e) => {
   if (!b || b.disabled || b.dataset.cat === closetCat) return;
   playUI('click');
   closetCat = b.dataset.cat;
+  resetOutfitSets();
   select(null);
   if (closetCat === 'smash') showSmash(equipped(myEquip(), 'smash'));
   setMsg('');
@@ -532,6 +579,7 @@ $('item-grid').addEventListener('click', (e) => {
   const it = ITEM[li.dataset.id];
   playUI('click');
   sureId = null;
+  resetOutfitSets();
   if (dressTab === 'closet' && it.cat === 'emote') { emoteCard(it); return; }
   showSmash(it);
   // 옷장: 가진 것을 누르면 바로 장착. 나머지는 입어 보기
