@@ -75,18 +75,33 @@ function boomTex() {
     g.beginPath(); g.arc(cx, cy, 46, 0, Math.PI * 2); g.fillStyle = '#fff8d0'; g.fill();
   });
 }
-// 탁구대에 남는 얼음 자국 (영원한 겨울): 가운데 하얀 서리 + 사방으로 뻗은 얼음 금
+// 탁구대에 남는 얼음 자국 (영원한 겨울): 6각 눈결정 문양 + 방사형 빙결 균열 + 시안 광채
 function frostTex() {
   return canvasTex(256, 256, (g, w) => {
     const m = w / 2;
     const gr = g.createRadialGradient(m, m, 0, m, m, m);
-    gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(0.3, 'rgba(200,236,255,0.75)'); gr.addColorStop(0.7, 'rgba(120,200,255,0.25)'); gr.addColorStop(1, 'rgba(120,200,255,0)');
+    gr.addColorStop(0, 'rgba(255,255,255,0.98)'); gr.addColorStop(0.28, 'rgba(170,240,255,0.82)'); gr.addColorStop(0.68, 'rgba(70,190,255,0.28)'); gr.addColorStop(1, 'rgba(70,190,255,0)');
     g.fillStyle = gr; g.fillRect(0, 0, w, w);
-    g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineCap = 'round';
+    // 6각 눈결정 핵심 문양
+    g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineCap = 'round'; g.lineWidth = 3.2;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const dx = Math.cos(a), dy = Math.sin(a);
+      g.beginPath(); g.moveTo(m, m); g.lineTo(m + dx * 102, m + dy * 102); g.stroke();
+      for (const r of [42, 70]) {
+        const bx = m + dx * r, by = m + dy * r;
+        for (const s of [-1, 1]) {
+          const ba = a + s * 0.65;
+          g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + Math.cos(ba) * 20, by + Math.sin(ba) * 20); g.stroke();
+        }
+      }
+    }
+    // 방사형 빙결 균열
+    g.strokeStyle = 'rgba(210,248,255,0.85)'; g.lineWidth = 2;
     for (let i = 0; i < 12; i++) {
-      let x = m, y = m; const a0 = (i / 12) * Math.PI * 2 + rnd(-0.2, 0.2);
-      g.lineWidth = 3; g.beginPath(); g.moveTo(x, y);
-      for (let k = 0; k < 5; k++) { const a = a0 + rnd(-0.4, 0.4); x += Math.cos(a) * rnd(12, 22); y += Math.sin(a) * rnd(12, 22); g.lineTo(x, y); }
+      let x = m, y = m; const a0 = (i / 12) * Math.PI * 2 + rnd(-0.18, 0.18);
+      g.beginPath(); g.moveTo(x, y);
+      for (let k = 0; k < 5; k++) { const a = a0 + rnd(-0.35, 0.35); x += Math.cos(a) * rnd(13, 23); y += Math.sin(a) * rnd(13, 23); g.lineTo(x, y); }
       g.stroke();
     }
   });
@@ -381,14 +396,15 @@ export function createSmashLook(scene, camera, fx) {
     // 출발 순간 (fz = 공이 날아가는 쪽 z 부호)
     launch(p, fz) {
       api.chargeOff();
-      if (look === 'winter') { // 쨍! 얼음 결정이 깨지며 터짐
+      if (look === 'winter') { // 쨍! 얼음 결정이 깨지며 시안-화이트 파열
         crystals.visible = false;
-        flashT = 0; flashCol = 'radial-gradient(circle, rgba(240,250,255,0.9) 0%, rgba(160,220,255,0.5) 60%, rgba(90,170,255,0.25) 100%)';
+        flashT = 0; flashCol = 'radial-gradient(circle, rgba(245,253,255,0.92) 0%, rgba(110,225,255,0.52) 58%, rgba(50,155,255,0.26) 100%)';
         fx.hit((emit) => {
-          emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.1, grow: 8.5, life: 0.35, speed: 0, up: 0, add: true });
-          emit({ tex: 'ring', n: 1, color: '#6fd0ff', size: 0.08, grow: 6.5, life: 0.5, speed: 0, up: 0, add: true, wait: 0.04 });
-          emit({ tex: 'flake', n: 9, color: ['#ffffff', '#cdeeff', '#8fd6ff'], size: 0.05, grow: 0.7, life: 0.6, speed: 2.6, up: 0.4, g: 1, drag: 2.4, add: true, spin: 5 });
-          emit({ tex: 'dot', n: 14, color: ['#ffffff', '#bfe8ff'], size: 0.012, life: 0.5, speed: 3.4, up: 0.5, g: 5, add: true });
+          emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.11, grow: 9.2, life: 0.34, speed: 0, up: 0, add: true });
+          emit({ tex: 'ring', n: 1, color: '#42dcff', size: 0.085, grow: 7.2, life: 0.5, speed: 0, up: 0, add: true, wait: 0.035 });
+          emit({ tex: 'flake', n: 13, color: ['#ffffff', '#c8f5ff', '#62e0ff'], size: 0.052, grow: 0.78, life: 0.65, speed: 2.9, up: 0.45, g: 1, drag: 2.2, add: true, spin: 5 });
+          emit({ tex: 'star4', n: 10, color: ['#ffffff', '#9ef0ff'], size: 0.055, grow: 0.5, life: 0.4, speed: 3.4, up: 0.4, drag: 2.8, add: true, spin: 9 });
+          emit({ tex: 'dot', n: 16, color: ['#ffffff', '#9ef0ff'], size: 0.013, life: 0.52, speed: 3.6, up: 0.5, g: 5, add: true });
         }, p, 2, fz);
         return;
       }
@@ -444,13 +460,14 @@ export function createSmashLook(scene, camera, fx) {
     bounce(p) { // 첫 바운드 (탁구대)
       const q = [p[0], TY + 0.01, p[2]];
       if (look === 'basic') return; // 기본: '쿵' 소리만
-      if (look === 'winter') { // 탁구대가 얼어붙음: 얼음 자국 + 얼음 가시 + 눈가루
-        pop('frost', [p[0], TY + 0.004, p[2]], { flat: true, size: 0.5, life: 2.4 });
+      if (look === 'winter') { // 탁구대가 얼어붙음: 6각 눈결정 빙결 자국 + 얼음 가시 + 서리 안개
+        pop('frost', [p[0], TY + 0.004, p[2]], { flat: true, size: 0.64, life: 2.5 });
         iceAt(q);
         fx.hit((emit) => {
-          emit({ tex: 'ring', n: 1, color: '#bfe8ff', size: 0.1, grow: 7.5, life: 0.5, speed: 0, up: 0, add: true });
-          emit({ tex: 'flake', n: 8, color: ['#ffffff', '#cdeeff'], size: 0.045, grow: 0.8, life: 0.9, speed: 1.4, up: 1.6, g: 3, drag: 1.5, spin: 4 });
-          emit({ tex: 'puff', n: 4, color: '#f2faff', size: 0.07, grow: 2.4, life: 0.9, speed: 0.6, up: 0.4, g: -0.1, alpha: 0.6 });
+          emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.11, grow: 8.2, life: 0.42, speed: 0, up: 0, add: true });
+          emit({ tex: 'ring', n: 1, color: '#58dcff', size: 0.08, grow: 6.5, life: 0.55, speed: 0, up: 0, add: true, wait: 0.04 });
+          emit({ tex: 'flake', n: 11, color: ['#ffffff', '#c8f5ff', '#78e4ff'], size: 0.048, grow: 0.85, life: 0.95, speed: 1.6, up: 1.7, g: 3, drag: 1.5, spin: 5 });
+          emit({ tex: 'puff', n: 5, color: '#e6f9ff', size: 0.075, grow: 2.5, life: 0.95, speed: 0.65, up: 0.42, g: -0.1, alpha: 0.65 });
         }, q, 2);
         return;
       }

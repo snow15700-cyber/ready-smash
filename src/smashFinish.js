@@ -26,43 +26,73 @@ export function createSmashFinish(scene, camera, fx, sfx) {
   root.userData.noFocus = true;
   scene.add(root);
 
-  // 얼음 덩어리: 꼭짓점을 조금씩 흔든 상자(울퉁불퉁) + 반투명 + 하얀 모서리
-  const geo = new THREE.BoxGeometry(BW, BH, BW, 2, 3, 2);
-  { const p = geo.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 0.035; v.x += Math.sin(v.y * 9 + v.z * 5) * k; v.z += Math.sin(v.y * 7 + v.x * 6) * k; v.y += Math.sin(v.x * 8) * k * 0.6; p.setXYZ(i, v.x, v.y, v.z); } geo.computeVertexNormals(); }
+  // 다각 수정 빙하 기둥: 7각 깎인 수정 기둥 + 발밑 서브 수정 4개 + 빛나는 모서리
+  const geo = new THREE.CylinderGeometry(BW * 0.44, BW * 0.62, BH, 7, 3);
+  {
+    const p = geo.attributes.position, v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i);
+      const k = 0.045;
+      v.x += Math.sin(v.y * 8 + v.z * 5) * k;
+      v.z += Math.sin(v.y * 6 + v.x * 7) * k;
+      if (v.y > BH * 0.4) { v.x *= 0.82; v.z *= 0.82; }
+      p.setXYZ(i, v.x, v.y, v.z);
+    }
+    geo.computeVertexNormals();
+  }
   geo.translate(0, BH / 2, 0); // 바닥에서 위로 자람
-  const iceMat = new THREE.MeshStandardMaterial({ color: '#a8dcff', emissive: '#3d8fd8', emissiveIntensity: 0.45, roughness: 0.06, metalness: 0.1, flatShading: true, transparent: true, opacity: 0.55, depthWrite: false });
+  const iceMat = new THREE.MeshStandardMaterial({ color: '#c4f0ff', emissive: '#22a6e8', emissiveIntensity: 0.55, roughness: 0.06, metalness: 0.2, flatShading: true, transparent: true, opacity: 0.58, depthWrite: false });
   const block = new THREE.Mesh(geo, iceMat);
   block.renderOrder = 6;
   root.add(block);
-  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(BW, BH, BW).translate(0, BH / 2, 0)), new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75 }));
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 18), new THREE.LineBasicMaterial({ color: '#e8fbff', transparent: true, opacity: 0.82 }));
   block.add(edges);
-  // 금: 같은 상자보다 살짝 큰 껍질에 금 그림
+  // 발밑 서브 수정 4개 (바깥으로 비스듬히 솟아오름)
+  const subGeo = new THREE.ConeGeometry(0.16, 0.72, 5);
+  subGeo.translate(0, 0.36, 0);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + 0.4;
+    const sub = new THREE.Mesh(subGeo, iceMat);
+    sub.position.set(Math.cos(a) * BW * 0.48, 0, Math.sin(a) * BW * 0.48);
+    sub.rotation.set(Math.sin(a) * 0.35, a, -Math.cos(a) * 0.35);
+    sub.renderOrder = 6;
+    block.add(sub);
+  }
+  // 금: 수정 기둥보다 살짝 큰 껍질에 선명한 빙결 금
   const crackTex = canvasTex(256, 512, (g, w, h) => {
-    g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineCap = 'round';
-    for (let i = 0; i < 5; i++) {
-      let x = rnd(w * 0.3, w * 0.7), y = rnd(h * 0.2, h * 0.8);
-      g.lineWidth = rnd(3, 6); g.beginPath(); g.moveTo(x, y);
-      for (let k = 0; k < 7; k++) { x += rnd(-45, 45); y += rnd(-60, 60); g.lineTo(x, y); }
+    g.strokeStyle = 'rgba(255,255,255,0.98)'; g.lineCap = 'round';
+    for (let i = 0; i < 7; i++) {
+      let x = rnd(w * 0.2, w * 0.8), y = rnd(h * 0.15, h * 0.85);
+      g.lineWidth = rnd(3, 6.5); g.beginPath(); g.moveTo(x, y);
+      for (let k = 0; k < 7; k++) { x += rnd(-45, 45); y += rnd(-58, 58); g.lineTo(x, y); }
       g.stroke();
     }
   });
-  const crackMat = new THREE.MeshBasicMaterial({ map: crackTex, transparent: true, opacity: 0, depthWrite: false });
-  const crack = new THREE.Mesh(new THREE.BoxGeometry(BW * 1.02, BH * 1.01, BW * 1.02).translate(0, BH / 2, 0), crackMat);
+  const crackMat = new THREE.MeshBasicMaterial({ map: crackTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const crack = new THREE.Mesh(new THREE.CylinderGeometry(BW * 0.47, BW * 0.65, BH * 1.01, 7, 1).translate(0, BH / 2, 0), crackMat);
   crack.renderOrder = 7;
   block.add(crack);
-  // 바닥 서리
-  const frostTex = canvasTex(128, 128, (g, w) => {
-    const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
-    gr.addColorStop(0, 'rgba(240,250,255,0.95)'); gr.addColorStop(0.6, 'rgba(170,220,255,0.6)'); gr.addColorStop(1, 'rgba(170,220,255,0)');
+  // 바닥 6각 얼음 마법진 서리
+  const frostTex = canvasTex(256, 256, (g, w) => {
+    const m = w / 2;
+    const gr = g.createRadialGradient(m, m, 0, m, m, m);
+    gr.addColorStop(0, 'rgba(235,252,255,0.95)'); gr.addColorStop(0.55, 'rgba(110,220,255,0.55)'); gr.addColorStop(1, 'rgba(60,180,255,0)');
     g.fillStyle = gr; g.fillRect(0, 0, w, w);
+    g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 3;
+    g.beginPath(); g.arc(m, m, m * 0.78, 0, Math.PI * 2); g.stroke();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      g.beginPath(); g.moveTo(m, m); g.lineTo(m + Math.cos(a) * m * 0.78, m + Math.sin(a) * m * 0.78); g.stroke();
+    }
   });
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(0.75, 24), new THREE.MeshBasicMaterial({ map: frostTex, transparent: true, depthWrite: false }));
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(0.95, 32), new THREE.MeshBasicMaterial({ map: frostTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   floor.rotation.x = -Math.PI / 2;
   root.add(floor);
-  // 조각
-  const shardGeo = new THREE.TetrahedronGeometry(0.07);
+  // 수정 파편 14개
+  const shardGeo = new THREE.OctahedronGeometry(0.075, 0);
+  shardGeo.scale(0.8, 1.8, 0.8);
   const shards = [];
-  for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(shardGeo, iceMat); m.visible = false; root.add(m); shards.push({ m, v: new THREE.Vector3(), r: new THREE.Vector3() }); }
+  for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(shardGeo, iceMat); m.visible = false; root.add(m); shards.push({ m, v: new THREE.Vector3(), r: new THREE.Vector3() }); }
 
   // ⚔️ 소품: 몸을 가르는 붓터치 검기 3개 · '…' 말풍선 · 붉은 잎은 공용 fx
   const samRoot = new THREE.Group();
