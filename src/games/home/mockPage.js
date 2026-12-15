@@ -5,13 +5,16 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { makeCharacter } from '../../scene.js';
 import { HOUSE_PLANS } from './plans.js';
 import { houseKit, setGrid } from './homeBuild.js';
+import { FURN_VIEWS } from './furnishMock.js';
 
 const REFS = {
   '0-1': ['원룸 — 바닷가 오두막', new URL('../../../docs/dev/ref/home/0-1-seaside-cabin.jpg', import.meta.url).href],
   '0-2': ['투룸 — 눈 오는 밤 통창', new URL('../../../docs/dev/ref/home/0-2-snowy-loft.jpg', import.meta.url).href],
   '0-3': ['쓰리룸 — 취미방', new URL('../../../docs/dev/ref/home/0-3-hobby-room.jpg', import.meta.url).href],
+  '0-6': ['기본 가구 8개', new URL('../../../docs/dev/ref/home/0-6-starter-8.jpg', import.meta.url).href],
 };
-const SIZE = { 1: '원룸', 2: '투룸', 3: '쓰리룸' };
+const SIZE = { 1: '원룸', 2: '투룸', 3: '쓰리룸', F: '가구' };
+const ALL = [...HOUSE_PLANS, ...FURN_VIEWS];
 const q = new URLSearchParams(location.search);
 if (q.get('shot') === '1') document.body.classList.add('shot');
 
@@ -47,7 +50,7 @@ function roomLabel(text) {
 }
 
 function show(id) {
-  const plan = HOUSE_PLANS.find((p) => p.id === id) || HOUSE_PLANS[0];
+  const plan = ALL.find((p) => p.id === id) || HOUSE_PLANS[0];
   cur = plan;
   if (house) scene.remove(house);
   kit = houseKit();
@@ -56,7 +59,7 @@ function show(id) {
   setGrid(kit, grid);
   // 방 이름표 (방이 둘 이상일 때)
   const named = kit.rooms.filter((r) => r.name);
-  if (named.length > 1) for (const r of named) { const s = roomLabel(r.name); s.position.set((r.x0 + r.x1) / 2, 3.1, (r.z0 + r.z1) / 2); house.add(s); }
+  if (named.length > 1 && plan.size !== 'F') for (const r of named) { const s = roomLabel(r.name); s.position.set((r.x0 + r.x1) / 2, 3.1, (r.z0 + r.z1) / 2); house.add(s); }
   const [sx, sz] = info.spawn || [0, 0];
   char.group.position.set(sx, 0.05, sz); char.group.rotation.y = Math.PI * 0.85; house.add(char.group);
   // 글자
@@ -67,15 +70,17 @@ function show(id) {
   const byName = {};
   for (const r of kit.rooms) { const n = r.name || '거실'; byName[n] = (byName[n] || 0) + r.area; }
   document.getElementById('nums').innerHTML = (Object.keys(byName).length > 1 ? Object.entries(byName).map(([n, a]) => `<span>${n} ${a.toFixed(1).replace('.0', '')}㎡</span>`).join('') : '')
-    + `<span class="tot">바닥 ${total.toFixed(1).replace('.0', '')}㎡ · 0.5m 칸 ${Math.round(total / 0.25)}개</span>`;
+    + (total ? `<span class="tot">바닥 ${total.toFixed(1).replace('.0', '')}㎡ · 0.5m 칸 ${Math.round(total / 0.25)}개</span>` : '');
   const [rt, src] = REFS[plan.ref];
   document.getElementById('refimg').src = src;
   document.getElementById('reftag').textContent = `참고 그림 ${plan.ref} · ${rt}`;
   // 카메라: 집 전체가 보이게 (앞오른쪽 위)
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
   for (const r of kit.rooms) { x0 = Math.min(x0, r.x0); x1 = Math.max(x1, r.x1); z0 = Math.min(z0, r.z0); z1 = Math.max(z1, r.z1); }
-  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, span = Math.max(x1 - x0, (z1 - z0) * 1.25);
+  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, span = Math.max(x1 - x0, (z1 - z0) * 1.25) * (plan.size === 'F' ? 0.92 : 1);
   home = { target: new THREE.Vector3(cx, 0.9, cz), pos: new THREE.Vector3(cx, 0.9, cz).add(new THREE.Vector3(0.62, 0.82, 1).normalize().multiplyScalar(span * 2.05 + 4)) };
+  if (info.cam) home = { target: new THREE.Vector3(...info.cam.target), pos: new THREE.Vector3(...info.cam.target).add(new THREE.Vector3(...info.cam.dir).normalize().multiplyScalar(info.cam.dist)) };
+  char.group.visible = !info.noChar;
   setView();
   for (const b of document.querySelectorAll('nav button[data-v]')) b.classList.toggle('on', b.dataset.v === plan.id);
   history.replaceState(null, '', `?v=${plan.id}${grid ? '&grid=1' : ''}${eye ? '&cam=eye' : ''}${q.get('shot') === '1' ? '&shot=1' : ''}`);
@@ -94,12 +99,12 @@ function setView() {
 
 // ── 위 버튼 (묶음 1 = 집 모양 · 2 = 가구 · 3 = 차고·가구점은 다음 묶음에서)
 const nav = document.getElementById('nav');
-for (const s of [1, 2, 3]) {
+for (const s of [1, 2, 3, 'F']) {
   const g = document.createElement('div'); g.className = 'grp';
-  g.innerHTML = `<b>${SIZE[s]}</b>` + HOUSE_PLANS.filter((p) => p.size === s).map((p) => `<button data-v="${p.id}">${p.id} ${p.name}</button>`).join('');
+  g.innerHTML = `<b>${SIZE[s]}</b>` + ALL.filter((p) => p.size === s).map((p) => `<button data-v="${p.id}">${p.id} ${p.name}</button>`).join('');
   nav.appendChild(g);
 }
-nav.insertAdjacentHTML('beforeend', '<div class="grp"><b>다음 묶음</b><button disabled>🛋️ 가구 8개</button><button disabled>🚗 차고 · 🛋️ 가구점</button></div>');
+nav.insertAdjacentHTML('beforeend', '<div class="grp"><b>다음 묶음</b><button disabled>🚗 차고 · 🛋️ 가구점 · 🏢 부동산</button></div>');
 nav.addEventListener('click', (e) => { const v = e.target.closest('button[data-v]')?.dataset.v; if (v) show(v); });
 document.getElementById('bGrid').onclick = () => { grid = !grid; setGrid(kit, grid); setView(); };
 document.getElementById('bEye').onclick = () => { eye = !eye; setView(); };
@@ -113,7 +118,9 @@ function resize() {
 show(q.get('v') || HOUSE_PLANS[0].id);
 let frames = 0;
 ren.setAnimationLoop(() => {
-  resize(); orbit.update(); ren.render(scene, cam);
+  resize(); orbit.update();
+  const t = performance.now() / 1000; house?.traverse((o) => o.userData.tick?.(t)); // 수조 물고기
+  ren.render(scene, cam);
   if (++frames === 3) window.__ready = true; // 스크린샷 신호
 });
 window.__home = { show, HOUSE_PLANS };
