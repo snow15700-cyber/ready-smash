@@ -51,6 +51,13 @@
 .sw.paddle { background: var(--c); box-shadow: inset 0 0 0 3px rgba(255,255,255,.35); position: relative; }
 .sw.paddle::after { content: ''; position: absolute; left: 50%; top: 88%; width: 7px; height: 12px; margin-left: -3.5px; border-radius: 2px; background: #c99560; }
 .sw.img { border-radius: 0; background: none; object-fit: contain; }
+/* 👑 신화 스매시 그림: 몇 초마다 빛이 한 번 스쳐 지나감 (12/16 사용자 확정 — 위치만 움직여 그래픽 부담 거의 없음) */
+.myth-shine { position: relative; display: inline-block; vertical-align: middle; line-height: 0; overflow: hidden; border-radius: 16%; }
+.card .myth-shine, .spot-pic .myth-shine { display: block; width: fit-content; margin: 0 auto; }
+.myth-shine::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(110deg, transparent 35%, rgba(255,255,255,.75) 50%, transparent 65%); transform: translateX(-120%); animation: mythShine 2.6s ease-in-out infinite; }
+@keyframes mythShine { 0%, 60% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+.card.locked .myth-shine::after { display: none; }
+@media (prefers-reduced-motion: reduce) { .myth-shine::after { display: none; } }
 /* 배경 아이템: 경기 화면 사진 (가로로 긴 그림을 카드에 꽉 채워 둥글게) */
 .sw.img.bg { object-fit: cover; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
 .card .sw.img.bg { width: 70px; height: 58px; }

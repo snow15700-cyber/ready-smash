@@ -97,7 +97,7 @@ function preEmote(it) {
 // 큰 그림 파일은 공이 떨어지는 동안 미리 받아 둠 (깨는 순간 바로 보이게)
 const BIG_IMG = {};
 function preBig(it) {
-  const f = it?.grade === 'legend' && bigFile(it.id);
+  const f = isHigh(it?.grade) && bigFile(it.id); // 전설·신화 (신화 스매시 = AI 배경 그림, 12/16)
   if (f && !BIG_IMG[it.id]) BIG_IMG[it.id] = Object.assign(new Image(), { src: f });
 }
 function bigImage(it) {

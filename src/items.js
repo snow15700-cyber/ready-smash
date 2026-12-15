@@ -8,8 +8,8 @@ import { FACE_LIST, makeFace } from './faces.js';
 import { ACCS, makeAcc } from './accs.js';
 import { HAND_R } from './hands.js';
 import { SEASON_XMAS } from './xmas/flag.js';
-import { smashImage } from './smashLook.js';
-export { smashImage };
+import { smashImage, smashArtImage } from './smashLook.js';
+export { smashImage, smashArtImage };
 
 // 상점 아이템 목록 (기획서 4장). 이름·모양은 여기, 뽑기·구매 규칙은 서버(supabase/06_shop.sql)가 정한다.
 // ⚠️ 아이템을 추가·변경하면 06_shop.sql의 pingpong_items 목록(insert)도 똑같이 고쳐야 한다.
@@ -431,7 +431,7 @@ const thumbFile = (id) => THUMB_FILES[`./thumbs/${id}.webp`];
 export function swatch(it) {
   if (it.cat === 'bg') return `<img class="sw img bg" src="${ARENA_IMG}${it.arena}.jpg" alt="" />`;
   const file = thumbFile(it.id);
-  if (file) return `<img class="sw img" src="${file}" alt="" />`;
+  if (file) return it.grade === 'myth' && it.cat === 'smash' ? `<span class="myth-shine"><img class="sw img" src="${file}" alt="" /></span>` : `<img class="sw img" src="${file}" alt="" />`; // 👑 신화 스매시 = 빛이 스쳐 지나감 (dress.css)
   if (it.cat === 'smash') return `<img class="sw img" src="${smashImage(it)}" alt="" />`;
   if (it.cat === 'emote') return `<span class="sw emote">${it.no}</span>`; // 그림이 없으면 번호 (npm run thumbs로 포즈 그림)
   if (it.cat === 'ball') {

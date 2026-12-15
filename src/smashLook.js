@@ -898,16 +898,16 @@ export function createSmashLook(scene, camera, fx) {
 
 // 옷장 목록 그림 (2D, npm run thumbs가 src/thumbs/smash_*.webp로 저장 — 없으면 그 자리에서 그림)
 const thumbCache = {};
-export function smashImage(it, px = 128) {
+export function smashImage(it, px = 128, noBg = false) {
   const id = it?.fx || 'basic';
-  if (thumbCache[id + px]) return thumbCache[id + px];
+  if (!noBg && thumbCache[id + px]) return thumbCache[id + px];
   const c = document.createElement('canvas');
   c.width = c.height = px;
   const g = c.getContext('2d'), m = px / 2, k = px / 128;
   const bg = { basic: ['#fff7d6', '#e7b84a'], fire: ['#ffe2a8', '#ff5a1c'], bolt: ['#e2f4ff', '#3d7dff'], comic: ['#ffffff', '#ffd23d'], winter: ['#f2fbff', '#3d8fe0'], samurai: ['#ffd89a', '#b3122a'], western: ['#ffe7a8', '#b85616'], bakery: ['#fff9e6', '#d88c3a'], fishing: ['#e0fcff', '#1687c9'], neon: ['#ff60c8', '#1c0840'], meteor: ['#d45cff', '#260836'], triangle: ['#d88aff', '#240848'] }[id] || ['#ffffff', '#cccccc'];
   const gr = g.createRadialGradient(m, m, 4 * k, m, m, 62 * k);
   gr.addColorStop(0, bg[0]); gr.addColorStop(1, bg[1]);
-  g.fillStyle = gr; g.beginPath(); g.arc(m, m, 60 * k, 0, Math.PI * 2); g.fill();
+  if (!noBg) { g.fillStyle = gr; g.beginPath(); g.arc(m, m, 60 * k, 0, Math.PI * 2); g.fill(); }
   g.lineJoin = 'round'; g.lineCap = 'round';
   const path = (pts) => { g.beginPath(); pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * k, y * k)); g.closePath(); };
   if (id === 'fire') { // 불꽃
@@ -993,5 +993,47 @@ export function smashImage(it, px = 128) {
     g.closePath(); g.fillStyle = '#fff3b0'; g.fill();
     g.fillStyle = '#ffffff'; g.beginPath(); g.arc(m, m, 12 * k, 0, Math.PI * 2); g.fill();
   }
+  if (noBg) return c;
   return (thumbCache[id + px] = c.toDataURL());
+}
+
+// 👑 신화 스매시 그림 (12/16 사용자 확정): 컷신 AI 배경(/smash-bg/<fx>.webp, 1024×576)에서 정사각형으로 잘라 씀
+//   옷장 목록 = 그림 + 위 상징(withSymbol) + CSS 반짝(dress.css .myth-shine) · 뽑기 큰 그림 = 그림만
+//   npm run thumbs가 미리 찍어 src/thumbs/smash_*.webp · src/thumbs/big/smash_*.webp로 저장 → 게임은 그림 파일만 읽음
+//   [x, y, 한 변] — 원본 그림 좌표
+export const SMASH_ART_CROP = {
+  winter: [60, 0, 440], samurai: [176, 0, 440], western: [130, 0, 440], bakery: [584, 0, 440],
+  fishing: [180, 60, 440], neon: [296, 20, 440], meteor: [292, 90, 440], triangle: [584, 70, 440],
+};
+export function smashArtImage(it, px = 128, withSymbol = false) {
+  const id = it?.fx, crop = SMASH_ART_CROP[id];
+  if (!crop) return Promise.resolve('');
+  return new Promise((res) => {
+    const img = new Image();
+    img.onerror = () => res('');
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = c.height = px;
+      const g = c.getContext('2d');
+      g.save();
+      g.beginPath(); g.roundRect(0, 0, px, px, px * 0.16); g.clip(); // 모서리 둥글게 (바깥은 투명)
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(img, crop[0], crop[1], crop[2], crop[2], 0, 0, px, px);
+      if (withSymbol) { // 가운데를 살짝 어둡게 → 상징이 잘 보이게
+        const v = g.createRadialGradient(px / 2, px / 2, px * 0.1, px / 2, px / 2, px * 0.5);
+        v.addColorStop(0, 'rgba(0,0,0,.35)'); v.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = v; g.fillRect(0, 0, px, px);
+      }
+      g.restore();
+      if (withSymbol) {
+        g.save();
+        g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = px * 0.05;
+        g.translate(px * 0.15, px * 0.15); g.scale(0.7, 0.7);
+        g.drawImage(smashImage(it, px, true), 0, 0);
+        g.restore();
+      }
+      res(c.toDataURL());
+    };
+    img.src = `/smash-bg/${id}.webp`;
+  });
 }
