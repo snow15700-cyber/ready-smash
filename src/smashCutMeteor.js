@@ -78,7 +78,7 @@ export function createMeteorCut({ camera, fx, root, setCam, fitBg, stageShow, st
   floor.rotation.x = -Math.PI / 2;
   grp.add(floor);
 
-  // 🪐 하늘을 통째로 짓누르는 초거대 3D 위성(달) 그룹: 짙은 흑요석 암석 지각 + 붉은 용암/보라 코어 + 식(Eclipse) 중력 고리 + 핏빛·보라 균열
+  // 🪐 하늘을 통째로 짓누르는 초거대 3D 위성(달) 그룹: 질감이 또렷한 어두운 흑요석 암반 + 용암/보라 코어 + 식(Eclipse) 중력 고리 + 핏빛·보라 균열
   const moonGrp = new THREE.Group();
   grp.add(moonGrp);
   const moonCoreMat = new THREE.MeshStandardMaterial({
@@ -88,9 +88,37 @@ export function createMeteorCut({ camera, fx, root, setCam, fitBg, stageShow, st
   const moonCore = new THREE.Mesh(new THREE.IcosahedronGeometry(2.15, 2), moonCoreMat);
   moonGrp.add(moonCore);
 
+  // 어두운 흑요석 암반 표면 텍스처 (크레이터 테두리·화산암 결·은은한 보라/은빛 광물 반사)
+  const rockTex = canvasTex(512, 256, (g, w, h) => {
+    g.fillStyle = '#4e3c4c'; g.fillRect(0, 0, w, h);
+    // 암반 명암 얼룩
+    for (let i = 0; i < 48; i++) {
+      const x = rnd(0, w), y = rnd(0, h), r = rnd(18, 64);
+      const gr = g.createRadialGradient(x, y, 2, x, y, r);
+      gr.addColorStop(0, i % 2 === 0 ? 'rgba(116,92,118,0.45)' : 'rgba(26,14,28,0.55)');
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    // 크레이터 (어두운 안쪽 + 밝게 깎인 테두리 하이라이트)
+    for (let i = 0; i < 18; i++) {
+      const x = rnd(20, w - 20), y = rnd(20, h - 20), r = rnd(10, 32);
+      g.fillStyle = 'rgba(24,14,26,0.58)';
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = 'rgba(154,126,162,0.55)'; g.lineWidth = 2.5;
+      g.beginPath(); g.arc(x - 1.5, y - 1.5, r, -Math.PI * 0.85, Math.PI * 0.25); g.stroke();
+    }
+    // 흑요석 유리질 절단면 결선
+    g.strokeStyle = 'rgba(182,148,204,0.28)'; g.lineWidth = 1.6;
+    for (let i = 0; i < 24; i++) {
+      let x = rnd(0, w), y = rnd(0, h);
+      g.beginPath(); g.moveTo(x, y);
+      for (let k = 0; k < 3; k++) { x += rnd(-40, 40); y += rnd(-28, 28); g.lineTo(x, y); }
+      g.stroke();
+    }
+  });
   const moonCrustMat = new THREE.MeshStandardMaterial({
-    color: '#2a1a22', emissive: '#140512', emissiveIntensity: 0.2,
-    roughness: 0.96, metalness: 0.05, flatShading: true, transparent: true, opacity: 1,
+    map: rockTex, color: '#8f7a90', emissive: '#2e1834', emissiveIntensity: 0.42,
+    roughness: 0.58, metalness: 0.22, flatShading: true, transparent: true, opacity: 1,
   });
   const moonCrustGeo = new THREE.IcosahedronGeometry(2.45, 2);
   {
@@ -165,8 +193,8 @@ export function createMeteorCut({ camera, fx, root, setCam, fitBg, stageShow, st
   const flameGeo = new THREE.ConeGeometry(0.46, 1.75, 7, 1, true);
   flameGeo.rotateX(-Math.PI / 2); // 뒤쪽(-Z)으로 거대한 대기권 화염 꼬리
   const chunkRockMat = new THREE.MeshStandardMaterial({
-    color: '#2b1820', emissive: '#941eff', emissiveIntensity: 0.85,
-    roughness: 0.92, flatShading: true,
+    map: rockTex, color: '#7a6276', emissive: '#6e1ec4', emissiveIntensity: 0.55,
+    roughness: 0.62, metalness: 0.2, flatShading: true,
   });
   const chunkFireMat = new THREE.MeshBasicMaterial({
     color: '#ff4210', transparent: true, opacity: 0,
@@ -470,14 +498,14 @@ export function createMeteorCut({ camera, fx, root, setCam, fitBg, stageShow, st
         const bg = getBg();
         if (bg) fitBg(bg, 1.05 + 0.16 * lin(e, WT_M.stage, ret), 0.02 * Math.sin(e * 0.8), -0.05);
         const firePhase = lin(e, WT_M.throwAt, WT_M.hit);
-        // 어둡고 묵직한 고대비 조명: 행성 그림자 아래 눌린 느낌 → 화염 돌입 시 핏빛 주홍 역광
-        stageLight.sky.set('#8c38d6').lerp(new THREE.Color('#e6521e'), firePhase);
-        stageLight.ground.set('#1a071c').lerp(new THREE.Color('#3b100a'), firePhase);
-        stageLight.hi = 1.08 + 0.28 * firePhase;
-        stageLight.sun.set('#cc78ff').lerp(new THREE.Color('#ff8838'), firePhase);
-        stageLight.si = 2.15 + 0.65 * firePhase;
-        stageLight.sunPos.set(ch.x - sx * 1.4, 4.6, ch.z - f * 2.8);
-        stageLight.sunAt.set(ch.x, 0.9, ch.z);
+        // 어두운 흑요석 암반의 각진 면이 또렷이 드러나도록 앞쪽 사선에서 비추는 고대비 조명
+        stageLight.sky.set('#b468f0').lerp(new THREE.Color('#f06830'), firePhase);
+        stageLight.ground.set('#301638').lerp(new THREE.Color('#4a1c12'), firePhase);
+        stageLight.hi = 1.42 + 0.24 * firePhase;
+        stageLight.sun.set('#e6b8ff').lerp(new THREE.Color('#ffa252'), firePhase);
+        stageLight.si = 2.75 + 0.5 * firePhase;
+        stageLight.sunPos.set(ch.x + sx * 2.6, 5.2, ch.z + f * 3.4);
+        stageLight.sunAt.set(ch.x - sx * 0.9, 3.6, ch.z - f * 3.8);
         c.stage = { bg: bg || fallbackBg, show: stageShow, light: stageLight };
       } else c.stage = null;
 

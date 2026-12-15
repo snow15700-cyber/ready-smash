@@ -348,8 +348,8 @@ export function createSmashFinish(scene, camera, fx, sfx) {
 
   const metDrop = new THREE.Group();
   const metRockMat = new THREE.MeshStandardMaterial({
-    color: '#26141c', emissive: '#ff380c', emissiveIntensity: 1.2,
-    roughness: 0.9, flatShading: true,
+    color: '#5a4456', emissive: '#942812', emissiveIntensity: 0.72,
+    roughness: 0.58, metalness: 0.22, flatShading: true,
   });
   const metRock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15, 1), metRockMat);
   const metFlame = new THREE.Mesh(
