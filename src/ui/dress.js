@@ -4,7 +4,7 @@ import { initAudio, playHit, playTable, playUI } from '../audio.js';
 import { ACH } from '../achievements.js';
 import { CATS, EMOTE_SLOTS, GACHA_PRICE, GRADES, GRADE_ORDER, ITEM, ITEMS, POOLS, SALE_OFF, emoteSlots, equipped, forSale, inPool, isHigh, poolOpen, poolPity, swatch } from '../items.js';
 import { SEASON_XMAS } from '../xmas/flag.js';
-import { ONLINE } from '../net.js';
+import { IS_TEST, ONLINE } from '../net.js';
 import { hud } from './hud.js';
 import { closeWindow, show } from './screen.js';
 import { $, esc, preview, setPreview, world } from './state.js';
@@ -738,3 +738,21 @@ $('btn-gacha-10').addEventListener('click', () => doGacha(10));
 // 서버 없이 도는 테스트 모드에서만: 뽑기를 시험해 볼 코인
 $('btn-test-coins').classList.toggle('hidden', ONLINE);
 $('btn-test-coins').addEventListener('click', async () => { playUI('coin'); await testCoins(1000); renderDress(); });
+// 🧪 신화 연출 보기 (테스트 버전·개발만, 12/15 사용자): 서버·코인 없이 가짜 결과로 연출만. 뽑은 것은 저장되지 않음
+//   1회 = 신화 하나 · 10회('한 번 더 10회') = 신화 하나 + 나머지 일반·고급
+$('btn-myth-demo').classList.toggle('hidden', !(IS_TEST || import.meta.env.DEV));
+async function mythDemo(n = 1) {
+  if (shopBusy && !gachaMod?.gachaState.active) return;
+  initAudio();
+  shopBusy = true;
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  const myth = ITEMS.filter((it) => it.grade === 'myth'), low = ITEMS.filter((it) => it.grade === 'common' || it.grade === 'rare');
+  const at = Math.floor(Math.random() * n);
+  const list = Array.from({ length: n }, (_, i) => { const it = i === at ? pick(myth) : pick(low); return { it, grade: it.grade, dup: false, pieces: 0 }; });
+  let gs;
+  try { gs = await loadGacha(); } catch { shopBusy = false; return; }
+  lastPull = null;
+  if (!gs.gachaState.active) gs.openGacha({ coins: () => Infinity, free: () => 0, price: GACHA_PRICE, pity: null, onAgain: (k) => mythDemo(k), onExit: exitGacha, onMyth: mythCut });
+  gs.playGacha(list, null);
+}
+$('btn-myth-demo').addEventListener('click', () => { playUI('click'); mythDemo(1); });
