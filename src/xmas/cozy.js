@@ -367,16 +367,17 @@ export function buildXmasCozy(anim) {
     buildSoftFlame(fire, flick);
   }
 
-  // 5) 떠오르는 불티 20개 (단일 Points)
+  // 5) 떠오르는 불티 20개 (단일 Points · GPU 셰이더 이동)
   const N_EMBERS = 20;
   const emberBase = new Float32Array(N_EMBERS * 4);
   for (let i = 0; i < N_EMBERS; i++) {
     emberBase.set([rnd() * Math.PI * 2, 0.06 + rnd() * 0.24, 0.45 + rnd() * 0.5, rnd()], i * 4);
   }
-  const emberPos = new Float32Array(N_EMBERS * 3);
   const emberGeo = new THREE.BufferGeometry();
-  emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPos, 3));
-  const embers = new THREE.Points(emberGeo, new THREE.PointsMaterial({
+  emberGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N_EMBERS * 3), 3));
+  emberGeo.setAttribute('aEmber', new THREE.BufferAttribute(emberBase, 4));
+  const emberT = { value: 0 };
+  const emberMat = new THREE.PointsMaterial({
     size: 0.1,
     sizeAttenuation: true,
     map: fireGlowTex(),
@@ -386,7 +387,20 @@ export function buildXmasCozy(anim) {
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     toneMapped: false,
-  }));
+  });
+  emberMat.onBeforeCompile = (sh) => {
+    sh.uniforms.uEmberT = emberT;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 aEmber;\nuniform float uEmberT;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        float ek = fract(uEmberT * aEmber.z + aEmber.w);
+        float ea = aEmber.x + ek * 2.4;
+        float er = aEmber.y * (1.0 + ek * 0.6);
+        transformed = vec3(cos(ea) * er, 0.5 + ek * 1.6, sin(ea) * er);`);
+  };
+  emberMat.customProgramCacheKey = () => 'xmasCozyEmbersGpu';
+  const embers = new THREE.Points(emberGeo, emberMat);
+  embers.frustumCulled = false;
   embers.userData.noCast = true;
   embers.userData.noFocus = true;
   fire.add(embers);
@@ -428,15 +442,7 @@ export function buildXmasCozy(anim) {
     const pulse = 1 + Math.sin(t * 8.5) * 0.05;
     floorGlow.scale.setScalar(pulse);
     glowMat.opacity = (0.18 + nightAmt * 0.52) * (0.92 + Math.sin(t * 9.3) * 0.08);
-    for (let i = 0; i < N_EMBERS; i++) {
-      const k = (t * emberBase[i * 4 + 2] + emberBase[i * 4 + 3]) % 1;
-      const a = emberBase[i * 4] + k * 2.4;
-      const r = emberBase[i * 4 + 1] * (1 + k * 0.6);
-      emberPos[i * 3] = Math.cos(a) * r;
-      emberPos[i * 3 + 1] = 0.5 + k * 1.6;
-      emberPos[i * 3 + 2] = Math.sin(a) * r;
-    }
-    emberGeo.attributes.position.needsUpdate = true;
+    emberT.value = t;
   });
 
   return root;

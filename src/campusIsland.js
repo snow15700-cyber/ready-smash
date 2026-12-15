@@ -62,6 +62,7 @@ export function buildIsland(root, { groundMat, lamp, tree, rnd }) {
   const I = ISLAND, loop = islandLoop();
   const g = new THREE.Group(); g.name = 'island'; root.add(g);
   g.userData.dyn = true; // 합치기(bakeArena)를 섬 안에서만 → 섬 덩어리가 따로라 화면 밖이면 안 그림 (광장 첫 화면이 무거워지지 않게)
+  g.userData.staticShadow = true; // 안 움직이는 덩어리 → 그림자 전용 모형(plazaShadow.js)에 합침
   // 땅: 윗면 잔디(광장 잔디와 같은 재질 — 눈이 오면 같이 하얗게, 합치지 않음) + 옆 바위 절벽(바다 속까지)
   const shape = new THREE.Shape(loop.map(([x, z]) => new THREE.Vector2(x, z)));
   const top = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(loop.map(([x, z]) => new THREE.Vector2(x, -z)))), groundMat);

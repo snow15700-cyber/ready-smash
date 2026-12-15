@@ -183,32 +183,34 @@ export function buildXmasLights(extraSpans = []) {
   return root;
 }
 
-// ───── 상시 가벼운 눈송이 (460개, liteGuard 연동) ─────
-const wrap = (v, c, B) => (((v - c) % (2 * B)) + 3 * B) % (2 * B) - B + c;
+// ───── 상시 가벼운 눈송이 (460개, liteGuard 연동 · GPU 셰이더 이동으로 매 프레임 CPU 업로드 0) ─────
 const LITE_SCALE = [1, 0.72, 0.48, 0.32, 0.25];
 
 export function createXmasSnow() {
   const rnd = seeded(1225), B = 14, H = 13;
   const root = new THREE.Group();
   root.name = 'xmas-snow';
+  const sharedU = { uTime: { value: 0 }, uFallen: { value: 0 }, uCam: { value: new THREE.Vector3() }, uGy: { value: 0 } };
   const layers = [
     { n: 380, size: 0.12, tex: dotTex(), op: 0.85, near: 1.1, spd: [0.42, 0.42] },
     { n: 80, size: 0.26, tex: softTex(), op: 0.62, near: 1.7, spd: [0.34, 0.3] },
-  ].map((L) => {
-    const base = new Float32Array(L.n * 6);
+  ].map((L, idx) => {
+    const pos = new Float32Array(L.n * 3);
+    const param = new Float32Array(L.n * 4);
     for (let i = 0; i < L.n; i++) {
-      base.set([
-        (rnd() - 0.5) * 2 * B,
-        rnd() * H,
-        (rnd() - 0.5) * 2 * B,
+      pos.set([(rnd() - 0.5) * 2 * B, rnd() * H, (rnd() - 0.5) * 2 * B], i * 3);
+      param.set([
         L.spd[0] + rnd() * L.spd[1],
         0.18 + rnd() * 0.42,
         (0.5 + rnd() * 0.9) * (rnd() < 0.5 ? -1 : 1),
-      ], i * 6);
+        i,
+      ], i * 4);
     }
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(L.n * 3), 3));
-    const o = new THREE.Points(g, new THREE.PointsMaterial({
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('aSnow', new THREE.BufferAttribute(param, 4));
+    const nearSq = L.near * L.near;
+    const mat = new THREE.PointsMaterial({
       size: L.size,
       sizeAttenuation: true,
       map: L.tex,
@@ -216,12 +218,28 @@ export function createXmasSnow() {
       transparent: true,
       opacity: L.op,
       depthWrite: false,
-    }));
+    });
+    mat.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, sharedU);
+      sh.uniforms.uNearSq = { value: nearSq };
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec4 aSnow;\nuniform float uTime, uFallen, uGy, uNearSq;\nuniform vec3 uCam;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          float snA = uTime * aSnow.z + aSnow.w;
+          float snR = aSnow.y;
+          transformed.x = mod(position.x + cos(snA) * snR + uFallen * 0.18 - uCam.x + ${B.toFixed(1)}, ${(2 * B).toFixed(1)}) - ${B.toFixed(1)} + uCam.x;
+          transformed.z = mod(position.z + sin(snA) * snR * 0.85 - uCam.z + ${B.toFixed(1)}, ${(2 * B).toFixed(1)}) - ${B.toFixed(1)} + uCam.z;
+          transformed.y = uGy + mod(position.y - uFallen * aSnow.x, ${H.toFixed(1)});
+          vec3 snD = transformed - uCam;
+          if (dot(snD, snD) < uNearSq) transformed.y = -500.0;`);
+    };
+    mat.customProgramCacheKey = () => `xmasSnowGpu_${idx}`;
+    const o = new THREE.Points(g, mat);
     o.frustumCulled = false;
     o.visible = false;
     o.userData.noFocus = true;
     root.add(o);
-    return { ...L, base, o };
+    return { ...L, o };
   });
 
   let fallen = 0;
@@ -231,25 +249,16 @@ export function createXmasSnow() {
       const on = amount > 0.02;
       fallen += dt;
       const scale = LITE_SCALE[lite.step] ?? 0.25;
-      const cx = cam.position.x, cy = cam.position.y, cz = cam.position.z;
+      sharedU.uTime.value = t;
+      sharedU.uFallen.value = fallen;
+      sharedU.uCam.value.copy(cam.position);
+      sharedU.uGy.value = gy;
       for (const L of layers) {
         L.o.visible = on;
         if (!on) continue;
         L.o.material.opacity = L.op * Math.min(1, amount);
-        const a = L.o.geometry.attributes.position.array;
-        const b = L.base;
         const shown = Math.floor(L.n * Math.min(1, amount) * scale);
-        for (let i = 0; i < L.n; i++) {
-          const k = i * 6, an = t * b[k + 5] + i, r = b[k + 4];
-          const x = wrap(b[k] + Math.cos(an) * r + fallen * 0.18, cx, B);
-          const z = wrap(b[k + 2] + Math.sin(an) * r * 0.85, cz, B);
-          let y = gy + (((b[k + 1] - fallen * b[k + 3]) % H) + H) % H;
-          if (i >= shown || (x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2 < L.near * L.near) y = -50;
-          a[i * 3] = x;
-          a[i * 3 + 1] = y;
-          a[i * 3 + 2] = z;
-        }
-        L.o.geometry.attributes.position.needsUpdate = true;
+        L.o.geometry.setDrawRange(0, shown);
       }
     },
   };

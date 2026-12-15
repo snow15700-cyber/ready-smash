@@ -8,39 +8,96 @@ import * as THREE from 'three';
 import { pxRatio } from './plazaLook.js';
 import { dotTex, seeded } from './arena-kit.js';
 
-const N = 200, B = 6, Y0 = 0.3, Y1 = 4.5; // 낮 먼지 수 · 상자 반 너비(m) · 높이
+const N = 200, B = 6, Y0 = 0.3, Y1 = 4.5, YH = Y1 - Y0; // 낮 먼지 수 · 상자 반 너비(m) · 높이
 const PER_LAMP = 14; // 가로등 하나에 빛 점
 const WARM = new THREE.Color('#ffc890');
 // 날씨별 양 (사용자 확정: 흐림 조금, 비·눈 끔)
 export const DUST_WX = { clear: 1, cloudy: 0.4, rain: 0, snow: 0 };
 
-function points(n, px, rnd) {
+function makeDayPoints(n, px, rnd, uTime, uCenter) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
-  const col = new Float32Array(n * 3).fill(1);
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const m = new THREE.PointsMaterial({ size: px * pxRatio(), sizeAttenuation: false, map: dotTex(), vertexColors: true, color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
-  const o = new THREE.Points(g, m);
-  o.frustumCulled = false; o.visible = false; o.userData.noFocus = true; o.renderOrder = 3;
   const ph = new Float32Array(n * 4);
   for (let i = 0; i < ph.length; i++) ph[i] = rnd();
-  return { o, g, ph };
+  g.setAttribute('aPh', new THREE.BufferAttribute(ph, 4));
+  const m = new THREE.PointsMaterial({ size: px * pxRatio(), sizeAttenuation: false, map: dotTex(), color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = uTime;
+    sh.uniforms.uCenter = uCenter;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 aPh;\nuniform float uTime;\nuniform vec2 uCenter;\nvarying float vTw;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        float a = aPh.x, b = aPh.y, h = aPh.z, s = aPh.w;
+        float bx = a * ${(2 * B).toFixed(1)} + uTime * 0.12 + sin(uTime * 0.5 + s * 6.28) * 0.35;
+        float bz = b * ${(2 * B).toFixed(1)} + uTime * 0.05 + cos(uTime * 0.4 + s * 6.28) * 0.3;
+        transformed.x = mod(bx - uCenter.x + ${B.toFixed(1)}, ${(2 * B).toFixed(1)}) - ${B.toFixed(1)} + uCenter.x;
+        transformed.z = mod(bz - uCenter.y + ${B.toFixed(1)}, ${(2 * B).toFixed(1)}) - ${B.toFixed(1)} + uCenter.y;
+        transformed.y = ${Y0.toFixed(2)} + mod(h * ${YH.toFixed(2)} - uTime * 0.04 * (0.6 + s), ${YH.toFixed(2)});
+        vTw = 0.45 + 0.55 * max(0.0, sin(uTime * (0.6 + s) + a * 20.0));`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vTw;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vTw;');
+  };
+  m.customProgramCacheKey = () => 'plazaDustDayGpu';
+  const o = new THREE.Points(g, m);
+  o.frustumCulled = false; o.visible = false; o.userData.noFocus = true; o.renderOrder = 3;
+  return { o, g };
+}
+
+function makeBugPoints(n, px, rnd, uTime) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+  const ph = new Float32Array(n * 4), dir = new Float32Array(n);
+  for (let i = 0; i < ph.length; i++) ph[i] = rnd();
+  for (let i = 0; i < n; i++) dir[i] = i % 2 ? 1 : -1;
+  g.setAttribute('aPh', new THREE.BufferAttribute(ph, 4));
+  g.setAttribute('aDir', new THREE.BufferAttribute(dir, 1));
+  const m = new THREE.PointsMaterial({ size: px * pxRatio(), sizeAttenuation: false, map: dotTex(), color: '#ffd88c', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = uTime;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 aPh;\nattribute float aDir;\nuniform float uTime;\nvarying float vTw;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        float a = aPh.x, b = aPh.y, h = aPh.z, s = aPh.w;
+        float r = 0.3 + b * 1.2 + sin(uTime * (0.7 + s) + a * 9.0) * 0.25;
+        float ang = a * 6.28 + uTime * (0.25 + s * 0.6) * aDir;
+        transformed.x = position.x + cos(ang) * r + sin(uTime * 9.0 + a * 40.0) * 0.03;
+        transformed.y = position.y - 0.2 - h * 1.6 + sin(uTime * (0.9 + s) + b * 7.0) * 0.35;
+        transformed.z = position.z + sin(ang) * r + cos(uTime * 8.0 + b * 40.0) * 0.03;
+        vTw = 0.35 + 0.65 * max(0.0, sin(uTime * (1.5 + s * 2.0) + h * 30.0));`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vTw;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vTw;');
+  };
+  m.customProgramCacheKey = () => 'plazaDustBugGpu';
+  const o = new THREE.Points(g, m);
+  o.frustumCulled = false; o.visible = false; o.userData.noFocus = true; o.renderOrder = 3;
+  return { o, g, max: n };
 }
 
 // plaza: arena-plaza.js 의 광장 (plaza.lamps = 가로등 전구 자리, relink 때 모음)
 export function createPlazaDust(plaza) {
   const rnd = seeded(29);
-  const day = points(N, 2.5, rnd), bug = points(PER_LAMP * 40, 3, rnd);
+  const uTime = { value: 0 }, uCenter = { value: new THREE.Vector2() };
+  const day = makeDayPoints(N, 2.5, rnd, uTime, uCenter), bug = makeBugPoints(PER_LAMP * 40, 3, rnd, uTime);
   const root = new THREE.Group(); root.name = 'plaza-dust';
   root.add(day.o, bug.o);
   const c = new THREE.Color(), fwd = new THREE.Vector3();
-  let dayA = 0, bugA = 0, lampSrc = null, lampList = [];
-  // 가로등 전구 자리 (광장 root 기준). 소품 모델이 늦게 와서 relink 되면 다시 셈
-  const lampPos = () => {
-    if (plaza.lamps === lampSrc) return lampList;
+  let dayA = 0, bugA = 0, lampSrc = null, nb = 0;
+  // 가로등 전구 자리 (광장 root 기준). 소품 모델이 늦게 와서 relink 될 때만 한 번 버퍼에 채움
+  const syncLamps = () => {
+    if (plaza.lamps === lampSrc) return nb;
     lampSrc = plaza.lamps; plaza.root.updateMatrixWorld(true);
-    lampList = (lampSrc || []).map((h) => plaza.root.worldToLocal(h.getWorldPosition(new THREE.Vector3())));
-    return lampList;
+    const list = (lampSrc || []).map((h) => plaza.root.worldToLocal(h.getWorldPosition(new THREE.Vector3())));
+    nb = Math.min(list.length * PER_LAMP, bug.max);
+    const p = bug.g.attributes.position.array;
+    for (let i = 0; i < nb; i++) {
+      const L0 = list[(i / PER_LAMP) | 0];
+      p[i * 3] = L0.x; p[i * 3 + 1] = L0.y; p[i * 3 + 2] = L0.z;
+    }
+    bug.g.attributes.position.needsUpdate = true;
+    bug.g.setDrawRange(0, nb);
+    return nb;
   };
 
   // L: 지금 섞인 시간대 값(du 낮 먼지 · bu 밤 빛 점 · sc 햇빛 색), wxK: 날씨 양(0~1), glowK: 불빛 정도
@@ -48,6 +105,7 @@ export function createPlazaDust(plaza) {
     const k = 1 - Math.exp(-dt * 0.8); // 바뀔 때 천천히
     dayA += ((L.du || 0) * wxK - dayA) * k;
     bugA += ((L.bu || 0) * glowK * Math.min(1, wxK * 2.5) - bugA) * k;
+    uTime.value = t;
 
     // ── 낮 먼지: 카메라 앞 5m 둘레 상자
     day.o.visible = dayA > 0.02;
@@ -56,47 +114,14 @@ export function createPlazaDust(plaza) {
       day.o.material.color.copy(c);
       day.o.material.opacity = 0.7 * Math.min(1, dayA);
       cam.getWorldDirection(fwd);
-      const cx = cam.position.x + fwd.x * 5, cz = cam.position.z + fwd.z * 5;
-      const p = day.g.attributes.position.array, col = day.g.attributes.color.array, ph = day.ph;
-      for (let i = 0; i < N; i++) {
-        const a = ph[i * 4], b = ph[i * 4 + 1], h = ph[i * 4 + 2], s = ph[i * 4 + 3];
-        // 바람에 아주 천천히 흘러가며 흔들림 (퇴근길: 떨어짐 0.05 · 흔들림 0.12 m/s)
-        const bx = a * 2 * B + t * 0.12 + Math.sin(t * 0.5 + s * 6.28) * 0.35;
-        const bz = b * 2 * B + t * 0.05 + Math.cos(t * 0.4 + s * 6.28) * 0.3;
-        p[i * 3] = ((bx - cx) % (2 * B) + 3 * B) % (2 * B) - B + cx;
-        p[i * 3 + 2] = ((bz - cz) % (2 * B) + 3 * B) % (2 * B) - B + cz;
-        p[i * 3 + 1] = Y0 + (((h * (Y1 - Y0) - t * 0.04 * (0.6 + s)) % (Y1 - Y0)) + (Y1 - Y0)) % (Y1 - Y0);
-        // 빛을 받아 반짝 — 점마다 밝기가 천천히 오르내림
-        const tw = 0.45 + 0.55 * Math.max(0, Math.sin(t * (0.6 + s) + a * 20));
-        col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = tw;
-      }
-      day.g.attributes.position.needsUpdate = true;
-      day.g.attributes.color.needsUpdate = true;
+      uCenter.value.set(cam.position.x + fwd.x * 5, cam.position.z + fwd.z * 5);
     }
 
     // ── 밤 빛 점: 가로등 전구 둘레만
-    const lamps = lampPos();
-    const nb = Math.min(lamps.length * PER_LAMP, bug.ph.length / 4);
-    bug.o.visible = bugA > 0.02 && nb > 0;
+    const count = syncLamps();
+    bug.o.visible = bugA > 0.02 && count > 0;
     if (bug.o.visible) {
-      bug.o.material.color.set('#ffd88c');
       bug.o.material.opacity = 0.9 * Math.min(1, bugA);
-      bug.g.setDrawRange(0, nb);
-      const p = bug.g.attributes.position.array, col = bug.g.attributes.color.array, ph = bug.ph;
-      for (let i = 0; i < nb; i++) {
-        const L0 = lamps[(i / PER_LAMP) | 0];
-        const a = ph[i * 4], b = ph[i * 4 + 1], h = ph[i * 4 + 2], s = ph[i * 4 + 3];
-        // 전구 둘레를 느리게 맴돌고(반지름 0.3~1.5m), 위아래로 떠다니며, 가끔 파르르 떨림
-        const r = 0.3 + b * 1.2 + Math.sin(t * (0.7 + s) + a * 9) * 0.25;
-        const ang = a * 6.28 + t * (0.25 + s * 0.6) * (i % 2 ? 1 : -1);
-        p[i * 3] = L0.x + Math.cos(ang) * r + Math.sin(t * 9 + a * 40) * 0.03;
-        p[i * 3 + 1] = L0.y - 0.2 - h * 1.6 + Math.sin(t * (0.9 + s) + b * 7) * 0.35;
-        p[i * 3 + 2] = L0.z + Math.sin(ang) * r + Math.cos(t * 8 + b * 40) * 0.03;
-        const tw = 0.35 + 0.65 * Math.max(0, Math.sin(t * (1.5 + s * 2) + h * 30));
-        col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = tw;
-      }
-      bug.g.attributes.position.needsUpdate = true;
-      bug.g.attributes.color.needsUpdate = true;
     }
   }
   return { root, update, get amount() { return { day: dayA, bug: bugA }; } };
