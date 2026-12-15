@@ -9,7 +9,7 @@ let days = 14;
 // 코인 기록 src(바꾼 함수 이름, pingpong_ 뺀 것) → 쉬운 말. 모르는 건 그대로 보여 줌
 export const SRC_NAME = {
   sql: 'SQL 직접 고침',
-  gacha: '뽑기', buy: '아이템 사기', plaza_buy: '광장 음식·물건 사기',
+  gacha: '뽑기', buy: '아이템 사기', plaza_buy: '광장 음식·물건 사기', home_buy: '🏢 집 사기·이사',
   fish_sell: '물고기 판매', fish_finish: '낚시', fish_cast: '낚시 던지기', fish_swap: '낚시 가방 바꾸기',
   match_result: '경기', finish_match: '경기 끝', match_finish: '경기 끝', record_match: '경기 기록', record_rally: '랠리 기록',
   match_kim: '김제빵 경기', ai_start: '김제빵 경기 시작', ai_rally: '김제빵 랠리', ai_ach: '김제빵 업적',
