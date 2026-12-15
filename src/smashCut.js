@@ -11,11 +11,13 @@ import { fxTex } from './fx.js';
 import { canvasTex } from './util.js';
 import { createSamuraiCut } from './smashCutSamurai.js';
 import { createWesternCut } from './smashCutWestern.js';
+import { createBakeryCut } from './smashCutBakery.js';
 
 export const CUT_INFO = {
   winter: { name: '영원한 겨울', badge: '氷', band: ['#051d3a', '#1b7ec9', '#c8f4ff'] },
   samurai: { name: '⚔️ 무사 일섬', band: ['#2a0a0a', '#b3122a', '#ffe9e0'] }, // 장면은 smashCutSamurai.js
   western: { name: '🤠 황야의 한 발', band: ['#220e05', '#c96a1c', '#ffe9a8'] }, // 장면은 smashCutWestern.js
+  bakery: { name: '🍳 반숙 후라이 스매시', band: ['#3e1d08', '#ffae24', '#fffdf5'] }, // 장면은 smashCutBakery.js
 };
 
 const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
@@ -249,11 +251,12 @@ export function createSmashCut(scene, camera, fx, sfx) {
   const stageLight = { sky: new THREE.Color(), ground: new THREE.Color(), hi: 1, sun: new THREE.Color(), si: 1, sunPos: new THREE.Vector3(), sunAt: new THREE.Vector3() };
   const topOf = (o) => { while (o && o.parent && o.parent !== scene) o = o.parent; return o; };
   const fallbackBg = new THREE.Color('#0c2b56');
-  function preload(kind) { if (kind === 'winter') getBg(); else if (kind === 'samurai') sam.preload(); else if (kind === 'western') west.preload(); }
-  // ⚔️ 무사 일섬 · 🤠 황야의 한 발 장면 (같은 무대·카메라 도우미를 씀)
+  function preload(kind) { if (kind === 'winter') getBg(); else if (kind === 'samurai') sam.preload(); else if (kind === 'western') west.preload(); else if (kind === 'bakery') bak.preload(); }
+  // ⚔️ 무사 일섬 · 🤠 황야의 한 발 · 🥖 갓 구운 스매시 장면 (같은 무대·카메라 도우미를 씀)
   const cutCtx = { camera, fx, root, setCam: (...a) => setCam(...a), fitBg: (...a) => fitBg(...a), stageShow, stageLight, topOf, onTex: (t) => api.onTex?.(t), getCanvas: () => api.canvas };
   const sam = createSamuraiCut(cutCtx);
   const west = createWesternCut(cutCtx);
+  const bak = createBakeryCut(cutCtx);
 
   // ── 화면 위 2D: 영화 띠 · 서리 결정 테두리 · 사선 크리스탈 엠블럼 타이틀 띠 · 유리 파열 금 SVG · 번쩍 ──
   let ui = null;
@@ -353,6 +356,7 @@ export function createSmashCut(scene, camera, fx, sfx) {
     hideUI();
     sam.hide(c);
     west.hide(c);
+    bak.hide(c);
   }
 
   // ── 카메라 (원래 카메라 위치에서 섞어 들어갔다 나옴) ──
@@ -528,6 +532,7 @@ export function createSmashCut(scene, camera, fx, sfx) {
       for (const m of winterParts) m.visible = false;
       if (kind === 'samurai') { sam.start(cur, label); sfx?.(kind, from, now - t, t0 - t); return; }
       if (kind === 'western') { west.start(cur, label); sfx?.(kind, from, now - t, t0 - t); return; }
+      if (kind === 'bakery') { bak.start(cur, label); sfx?.(kind, from, now - t, t0 - t); return; }
       for (const q of flakes) { q.r = rnd(0.3, 1.35); q.y = rnd(-0.45, 0.65); }
       const o = overlay();
       if (o) {
@@ -545,6 +550,7 @@ export function createSmashCut(scene, camera, fx, sfx) {
       c.cam = cam;
       if (c.kind === 'samurai') { sam.frame(c, e, D, dt, ball); return; }
       if (c.kind === 'western') { west.frame(c, e, D, dt, ball); return; }
+      if (c.kind === 'bakery') { bak.frame(c, e, D, dt, ball); return; }
       winter(c, e, D, dt, ball);
       if (cam) camWinter(c, e, D);
       drawUI(c, e, D);

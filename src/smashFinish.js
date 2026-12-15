@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { canvasTex } from './util.js';
 
-export const FINISH = { winter: 1.9, samurai: 1.9, western: 1.9 }; // 연출 id → 길이(초). 다음 서브 전에 끝나게 1.9초 이하
+export const FINISH = { winter: 1.9, samurai: 1.9, western: 1.9, bakery: 1.9 }; // 연출 id → 길이(초). 다음 서브 전에 끝나게 1.9초 이하
 
 const lin = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a)));
 const back = (x) => { if (x <= 0) return 0; if (x >= 1) return 1; const s = 1.7; x -= 1; return 1 + x * x * ((s + 1) * x + s); };
@@ -19,6 +19,8 @@ const BW = 0.74, BH = 1.62; // 얼음 덩어리 크기 (캐릭터: 머리 꼭대
 const SAM = { still: 0.5, slash: [0.5, 0.58, 0.66], hat: 0.8, sit: 1.0 };
 // 🤠 황야의 한 발 시간표: 0.05 총알 구멍 '탕!' + 연기 → 0.25~0.85 빙글 한 바퀴 → 0.85 털썩 → 0.65~1.9 회전초 데굴데굴
 const WST = { hit: 0.05, spin0: 0.25, sit: 0.85, tumble0: 0.6 };
+// 🍳 반숙 후라이 스매시 시간표: 0.05 달걀 낙하 → 0.28 머리 위 '탁! 철썩!' 계란 후라이 얹힘 → 0.92 어이없어 털썩
+const BAK = { drop: 0.05, splat: 0.28, sit: 0.92 };
 const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 
 export function createSmashFinish(scene, camera, fx, sfx) {
@@ -164,6 +166,19 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%">${hole(48, 46)}${hole(58, 56)}</svg>`;
     ui.appendChild(west);
     ui.west = west; ui.wv = west.querySelector('.wv'); ui.bh = [...west.querySelectorAll('.bh')];
+    // 🍳 내가 계란 후라이를 맞았을 때: 화면 한가운데에 계란 후라이가 '철썩!' 부딪혔다 아래로 스르륵 미끄러져 내림
+    const bak = document.createElement('div');
+    bak.style.cssText = 'position:absolute;inset:0;display:none;';
+    bak.innerHTML = `
+      <div class="bv" style="position:absolute;inset:0;box-shadow:inset 0 0 18vh rgba(255,175,30,.65);opacity:0"></div>
+      <svg class="begg" viewBox="0 0 220 220" style="position:absolute;left:50%;top:44%;width:48vh;height:48vh;margin:-24vh 0 0 -24vh;opacity:0;filter:drop-shadow(0 12px 24px rgba(80,40,5,.38))">
+        <path d="M110 24 C150 18 190 48 196 86 C204 128 186 178 144 192 C108 204 54 196 34 160 C14 124 22 68 54 42 C72 28 88 26 110 24 Z" fill="#fffef7" stroke="#e2a854" stroke-width="5"/>
+        <circle cx="112" cy="112" r="42" fill="url(#yolkG)"/>
+        <ellipse cx="96" cy="96" rx="12" ry="6.5" transform="rotate(-28 96 96)" fill="rgba(255,255,248,.88)"/>
+        <defs><radialGradient id="yolkG" cx="38%" cy="35%" r="65%"><stop offset="0%" stop-color="#ffe254"/><stop offset="60%" stop-color="#ff9b18"/><stop offset="100%" stop-color="#d86408"/></radialGradient></defs>
+      </svg>`;
+    ui.appendChild(bak);
+    ui.bak = bak; ui.bv = bak.querySelector('.bv'); ui.begg = bak.querySelector('.begg');
     return ui;
   }
 
@@ -188,6 +203,30 @@ export function createSmashFinish(scene, camera, fx, sfx) {
     new THREE.Mesh(new THREE.DodecahedronGeometry(0.11, 0), new THREE.MeshStandardMaterial({ color: '#a87846', roughness: 0.95, flatShading: true })),
   );
   westRoot.add(tumble);
+
+  // 🍳 소품: 떨어지는 3D 달걀 · 머리 꼭대기에 '철썩!' 얹히는 3D 계란 후라이
+  const bakRoot = new THREE.Group();
+  bakRoot.visible = false;
+  root.add(bakRoot);
+  const dropEgg = new THREE.Mesh(
+    new THREE.SphereGeometry(0.12, 16, 12),
+    new THREE.MeshStandardMaterial({ color: '#f7e1c4', roughness: 0.42 }),
+  );
+  dropEgg.scale.set(1, 1.28, 1);
+  bakRoot.add(dropEgg);
+  const headEgg = new THREE.Group();
+  const heWhite = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.24, 0.27, 0.035, 18),
+    new THREE.MeshStandardMaterial({ color: '#fffef6', roughness: 0.45 }),
+  );
+  heWhite.scale.set(1.12, 1, 0.95);
+  const heYolk = new THREE.Mesh(
+    new THREE.SphereGeometry(0.105, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.6),
+    new THREE.MeshStandardMaterial({ color: '#ff9d18', emissive: '#e86800', emissiveIntensity: 0.22, roughness: 0.16 }),
+  );
+  heYolk.position.y = 0.012;
+  headEgg.add(heWhite, heYolk);
+  bakRoot.add(headEgg);
 
   let cur = null;
   function hide() {
@@ -311,12 +350,82 @@ export function createSmashFinish(scene, camera, fx, sfx) {
     if (c.me) {
       const o = overlay();
       if (o) {
-        o.style.display = 'block'; o.fr.style.opacity = '0'; o.cr.style.opacity = '0'; o.sam.style.display = 'none'; o.west.style.display = 'block';
+        o.style.display = 'block'; o.fr.style.opacity = '0'; o.cr.style.opacity = '0'; o.sam.style.display = 'none'; o.west.style.display = 'block'; o.bak.style.display = 'none';
         o.bh.forEach((g, i) => {
           const t0 = WST.hit + i * 0.14;
           g.style.opacity = (e < t0 ? 0 : 1 - lin(e, c.D - 0.45, c.D)).toFixed(2);
         });
         o.wv.style.opacity = (lin(e, WST.hit, WST.hit + 0.15) * (1 - lin(e, c.D - 0.5, c.D))).toFixed(2);
+      }
+    }
+  }
+  // 🍳 반숙 후라이 스매시 마무리: 달걀이 머리 위로 '탁!' 깨지며 계란 후라이(🍳) 철썩! → 어이없어 털썩
+  function bakery(c, e, dt, cam) {
+    const ch = c.char, p = ch.group.position;
+    bakRoot.position.set(p.x, 0, p.z);
+    if (cam && !c.me) pullCam(c, e, p);
+    // 0.05~0.28: 커다란 달걀이 머리 위로 뚝! 낙하
+    dropEgg.visible = !c.me && e >= BAK.drop && e < BAK.splat;
+    if (dropEgg.visible) {
+      const dk = lin(e, BAK.drop, BAK.splat);
+      dropEgg.position.set(0, 2.45 - 1.08 * dk * dk, 0);
+      dropEgg.rotation.set(dk * 4, 0, dk * 2.5);
+    }
+    // 0.28: '탁! 철썩!!' 껍질 조각 & 노른자 방울 팡!
+    if (e >= BAK.splat && !c.cut) {
+      c.cut = 1;
+      fx.hit((emit) => {
+        emit({ tex: 'ring', n: 1, color: '#fff4cc', size: 0.08, grow: 5.5, life: 0.34, speed: 0, up: 0, add: true });
+        emit({ tex: 'dot', n: 14, color: ['#fffdf5', '#f7e1c4', '#ffae24', '#ff8c1a'], size: 0.018, life: 0.52, speed: 2.2, up: 1.1, g: 5.5 });
+        emit({ tex: 'puff', n: 5, color: '#fffdf7', size: 0.07, grow: 2.1, life: 0.65, speed: 0.4, up: 0.7, g: -0.25, alpha: 0.68 });
+      }, [p.x, 1.38, p.z], 2);
+    }
+    // 모락모락 김
+    if (e > BAK.splat && e < c.D - 0.35 && e - c.flk > 0.16) {
+      c.flk = e;
+      fx.hit((emit) => emit({ tex: 'puff', n: 1, color: '#fffdf7', size: 0.05, grow: 2.0, life: 0.65, speed: 0.14, up: 0.65, g: -0.2, alpha: 0.52 }), [p.x, 1.42, p.z], 2);
+    }
+    // 0.92: 어안이 벙벙해 털썩 주저앉음
+    const sk = lin(e, BAK.sit, BAK.sit + 0.14);
+    const bounce = e > BAK.sit + 0.14 ? 0.028 * Math.sin(lin(e, BAK.sit + 0.14, BAK.sit + 0.42) * Math.PI) : 0;
+    const dropY = -0.2 * sk * sk + bounce;
+    ch.body.position.y += dropY;
+    if (e >= BAK.splat && e < BAK.sit) {
+      // 철썩! 맞은 직후 어이없어 좌우로 부르르
+      const imp = Math.sin(e * 48) * 0.014 * (1 - lin(e, BAK.splat, BAK.sit));
+      p.x += imp;
+      ch.body.rotation.x = 0.12 * (1 - lin(e, BAK.splat, BAK.splat + 0.25));
+    } else if (e >= BAK.sit) {
+      ch.body.rotation.x = 0.24 * ease(lin(e, BAK.sit, BAK.sit + 0.28)) * (1 - lin(e, c.D - 0.25, c.D));
+    }
+    if (e >= BAK.sit && !c.sat) {
+      c.sat = true;
+      fx.hit((emit) => emit({ tex: 'puff', n: 6, color: '#fff2d8', size: 0.075, grow: 2.1, life: 0.58, speed: 0.9, up: 0.16, drag: 3, alpha: 0.62 }), [p.x, 0.05, p.z], 2);
+    }
+    // 머리 꼭대기 3D 계란 후라이(🍳): 철썩! 얹혀서 캐릭터와 함께 내려감
+    headEgg.visible = !c.me && e >= BAK.splat && e < c.D - 0.08;
+    if (headEgg.visible) {
+      const ek = back(lin(e, BAK.splat, BAK.splat + 0.14));
+      const fade = 1 - lin(e, c.D - 0.28, c.D - 0.08);
+      headEgg.position.set(0, 1.35 + dropY, 0);
+      headEgg.scale.set(ek * fade, Math.max(0.01, (1.3 - 0.3 * ek) * fade), ek * fade);
+      headEgg.rotation.set(0.12 * Math.sin(e * 5), 0.3, 0.08);
+    }
+    // 내 화면: 화면 한가운데에 계란 후라이(🍳)가 '철썩!' 부딪혔다 아래로 스르륵 미끄러져 내림
+    if (c.me) {
+      const o = overlay();
+      if (o) {
+        o.style.display = 'block'; o.fr.style.opacity = '0'; o.cr.style.opacity = '0'; o.sam.style.display = 'none'; o.west.style.display = 'none'; o.bak.style.display = 'block';
+        o.bv.style.opacity = (lin(e, BAK.splat, BAK.splat + 0.14) * (1 - lin(e, c.D - 0.45, c.D))).toFixed(2);
+        if (e >= BAK.splat) {
+          const sp = back(lin(e, BAK.splat, BAK.splat + 0.12));
+          const slide = ease(lin(e, BAK.splat + 0.22, c.D));
+          const fade = 1 - lin(e, c.D - 0.35, c.D);
+          o.begg.style.opacity = fade.toFixed(2);
+          o.begg.style.transform = `translateY(${(slide * 34).toFixed(1)}vh) scale(${(0.55 + 0.52 * sp).toFixed(3)}, ${(0.55 + 0.45 * sp + 0.12 * slide).toFixed(3)})`;
+        } else {
+          o.begg.style.opacity = '0';
+        }
       }
     }
   }
@@ -329,9 +438,9 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       if (cur) this.stop();
       cur = { kind, char, me, t: now, D: FINISH[kind], smashed: false, flk: 0, cut: 0, sat: false, hat: null };
       root.visible = true;
-      if (ui) { ui.sam.style.display = 'none'; ui.west.style.display = 'none'; }
+      if (ui) { ui.sam.style.display = 'none'; ui.west.style.display = 'none'; ui.bak.style.display = 'none'; }
       if (kind === 'samurai') {
-        samRoot.visible = true; westRoot.visible = block.visible = floor.visible = false;
+        samRoot.visible = true; westRoot.visible = bakRoot.visible = block.visible = floor.visible = false;
         const h = char.hatAt;
         if (h && h.children.some((o) => o.visible)) cur.hat = { o: h, p: h.position.clone(), r: h.rotation.clone() };
         const p = char.group.position;
@@ -339,12 +448,18 @@ export function createSmashFinish(scene, camera, fx, sfx) {
         return;
       }
       if (kind === 'western') {
-        westRoot.visible = true; samRoot.visible = block.visible = floor.visible = false;
+        westRoot.visible = true; samRoot.visible = bakRoot.visible = block.visible = floor.visible = false;
         const p = char.group.position;
         sfx?.(kind, [p.x, 0.8, p.z]);
         return;
       }
-      samRoot.visible = westRoot.visible = false;
+      if (kind === 'bakery') {
+        bakRoot.visible = true; samRoot.visible = westRoot.visible = block.visible = floor.visible = false;
+        const p = char.group.position;
+        sfx?.(kind, [p.x, 0.8, p.z]);
+        return;
+      }
+      samRoot.visible = westRoot.visible = bakRoot.visible = false;
       block.visible = true; floor.visible = true;
       edges.visible = !me; // 내 캐릭터는 카메라 바로 앞이라 모서리 줄이 화면을 가로지름 → 내 화면은 서리·금(2D)이 맡음
       iceMat.opacity = me ? 0.35 : 0.55;
@@ -360,6 +475,7 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       if (e >= c.D || e < -0.5) { this.stop(); return; }
       if (c.kind === 'samurai') { samurai(c, e, dt, cam); return; }
       if (c.kind === 'western') { western(c, e, dt, cam); return; }
+      if (c.kind === 'bakery') { bakery(c, e, dt, cam); return; }
       const p = c.char.group.position;
       // 떨림: 갇혀서 부르르(조금씩 세게) · 깨진 뒤엔 덜덜(크게 → 잦아듦). 캐릭터 자리는 다음 프레임에 게임이 다시 정함
       const shiver = e < FT.smash ? 0.004 + 0.01 * lin(e, FT.shiver, FT.smash) : 0.025 * (1 - lin(e, FT.smash, c.D));

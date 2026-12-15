@@ -712,6 +712,9 @@ export function playSmashCharge(pos, dur, look = 'fire') {
   if (look === 'western') { // 리볼버 실린더 '찰칵찰칵'
     for (let i = 0; i < 4; i++) tick(out, t + dur * (0.15 + i * 0.18), 3200 + i * 350, 4, 0.32, 0.008);
   }
+  if (look === 'bakery') { // 프라이팬 위 '치이이익~' 지글지글
+    crackle(out, t, 22, Math.min(0.85, dur), 2800, 9000, 0.22, 'highpass');
+  }
   if (look === 'comic') { // 만화 '뿌우웅' 올라가는 휘파람 (기본 소리는 작게)
     const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(300, t); o.frequency.exponentialRampToValueAtTime(1400, end);
     const lfo = ctx.createOscillator(); lfo.frequency.value = 9; const lg = ctx.createGain(); lg.gain.value = 30; lfo.connect(lg).connect(o.frequency);
@@ -768,6 +771,11 @@ export function playSmashLaunch(pos, when, look = 'fire') {
     const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(2900, t + 0.04); o.frequency.exponentialRampToValueAtTime(920, t + 0.28);
     const g2 = ctx.createGain(); g2.gain.setValueAtTime(0.0001, t + 0.04); g2.gain.linearRampToValueAtTime(0.11, t + 0.06); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
     o.connect(g2).connect(out); o.start(t + 0.04); o.stop(t + 0.32);
+  }
+  if (look === 'bakery') { // 계란 '탁!' + 프라이팬 '캉!'
+    tick(out, t, 2800, 4, 0.35, 0.009);
+    mode(out, t + 0.01, 587.3, 0.28, 0.55); mode(out, t + 0.01, 1175, 0.14, 0.38); mode(out, t + 0.01, 1760, 0.08, 0.25);
+    crackle(out, t + 0.02, 14, 0.22, 3000, 9000, 0.2, 'highpass');
   }
   if (look === 'bolt') { // 지지직 '파직!'
     const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(2600, t); o.frequency.exponentialRampToValueAtTime(120, t + 0.18);
@@ -859,6 +867,15 @@ export function playSmashCut(kind, pos, e0 = 0, D = 3) {
     sweep(2.0, 3000, 880, 0.32, 0.11, 'sine'); // 도탄음 '삐융~'
     noise(D - 0.68, 3000, 500, 0.2, 0.15); // 탁구대로 돌아옴
   }
+  if (kind === 'bakery') { // 시간표 = smashCutBakery.js WT_B (zoom 0.15 · tap1 0.72 · tap2 0.94 · crack 1.15 · sizzle 1.38 · toss 1.82 · hit 2.18)
+    sweep(0.15, 520, 1040, 0.14, 0.1, 'sine'); // 스냅 줌 '뿅!'
+    [0.72, 0.94].forEach((e, i) => { const t = at2(e); if (t != null) { tick(out, t, 2200 + i * 350, 5, 0.34, 0.008); mode(out, t, 440 + i * 70, 0.1, 0.06); } }); // 달걀 '톡! 톡!'
+    { const t = at2(1.15); if (t != null) { tick(out, t, 3100, 3, 0.45, 0.012); crackle(out, t, 14, 0.12, 2600, 8500, 0.25, 'highpass'); } } // '파각!!'
+    { const t = at2(1.38); if (t != null) { burst(out, t, { type: 'lowpass', f: 750, q: 0.7, amp: 0.3, a: 0.005, d: 0.08 }); crackle(out, t, 36, 0.48, 3200, 10000, 0.26, 'highpass'); } } // 철푸덕 + 치이이익!
+    sweep(1.82, 380, 1180, 0.22, 0.11, 'triangle'); // 프라이팬 웍질 '촥!'
+    { const t = at2(2.18); if (t != null) { mode(out, t, 587.3, 0.36, 0.65); mode(out, t, 1175, 0.2, 0.45); mode(out, t, 1760, 0.1, 0.32); mode(out, t, 64, 0.7, 0.22, 0.45); burst(out, t, { type: 'bandpass', f: 1800, q: 0.7, amp: 0.48, a: 0.002, d: 0.12 }); } } // 프라이팬 풀스윙 '캉!!'
+    noise(D - 0.68, 3000, 500, 0.2, 0.15); // 탁구대로 돌아옴
+  }
 }
 
 // ❗ 전설 스매시 예고 '띵!' (smashAlert.js) — 머리 위 '!'
@@ -883,6 +900,15 @@ export function playSmashFinish(kind, pos) {
     const g2 = ctx.createGain(); g2.gain.setValueAtTime(0.0001, t + 0.1); g2.gain.linearRampToValueAtTime(0.1, t + 0.13); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.38);
     o.connect(g2).connect(out); o.start(t + 0.1); o.stop(t + 0.4);
     mode(out, t + 0.85, 68, 0.52, 0.2, 0.4); burst(out, t + 0.85, { type: 'lowpass', f: 620, q: 0.6, amp: 0.32, a: 0.004, d: 0.07 }); // 털썩
+  }
+  if (kind === 'bakery') { // 달걀 낙하 '휘익~' → 0.28 '탁! 철썩!!' + 지글지글 → 0.92 털썩
+    const f = ctx.createOscillator(); f.type = 'sine'; f.frequency.setValueAtTime(1100, t + 0.05); f.frequency.exponentialRampToValueAtTime(340, t + 0.27);
+    const fg = ctx.createGain(); fg.gain.setValueAtTime(0.0001, t + 0.05); fg.gain.linearRampToValueAtTime(0.08, t + 0.1); fg.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+    f.connect(fg).connect(out); f.start(t + 0.05); f.stop(t + 0.29);
+    tick(out, t + 0.28, 3000, 3, 0.42, 0.01); // '탁!'
+    burst(out, t + 0.29, { type: 'lowpass', f: 900, q: 0.7, amp: 0.48, a: 0.004, d: 0.12 }); // '철썩!'
+    crackle(out, t + 0.32, 18, 0.35, 3000, 9000, 0.18, 'highpass'); // 지글지글
+    mode(out, t + 0.92, 68, 0.5, 0.18, 0.4); burst(out, t + 0.92, { type: 'lowpass', f: 620, q: 0.6, amp: 0.3, a: 0.004, d: 0.07 }); // 털썩
   }
   if (kind === 'winter') {
     crackle(out, t, 34, 0.28, 2500, 9000, 0.28, 'highpass'); // 쩌저적 얼어붙음
@@ -928,6 +954,10 @@ export function playSmashBounce(pos, when, look = 'fire') {
     const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(2400, t + 0.02); o.frequency.exponentialRampToValueAtTime(950, t + 0.22);
     const g2 = ctx.createGain(); g2.gain.setValueAtTime(0.0001, t + 0.02); g2.gain.linearRampToValueAtTime(0.08, t + 0.04); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
     o.connect(g2).connect(out); o.start(t + 0.02); o.stop(t + 0.26);
+  }
+  if (look === 'bakery') { // 계란 '철썩!' + 지글지글
+    burst(out, t, { type: 'lowpass', f: 950, q: 0.7, amp: 0.46, a: 0.004, d: 0.11 });
+    crackle(out, t + 0.02, 18, 0.38, 3000, 9500, 0.22, 'highpass');
   }
   if (look === 'winter') { mode(out, t, 40, 0.6, 0.3, 0.3); crackle(out, t, 26, 0.3, 3000, 9000, 0.3, 'highpass'); mode(out, t + 0.02, 2794, 0.12, 0.4); } // 탁구대가 얼어붙음 '쩌적'
   if (look === 'bolt') { tick(out, t, 6000, 1, 0.6, 0.01, 'highpass'); crackle(out, t, 20, 0.15, 4000, 10000, 0.35, 'highpass'); }
