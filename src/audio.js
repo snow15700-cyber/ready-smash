@@ -721,6 +721,10 @@ export function playSmashCharge(pos, dur, look = 'fire') {
   if (look === 'neon') { // 신스웨이브 아르페지오 + 깜빡이 '띡띡'
     [523, 659, 784, 1046].forEach((f, i) => mode(out, t + dur * (0.12 + i * 0.2), f, 0.14, 0.14));
   }
+  if (look === 'meteor') { // 묵직한 보라 중력장 '우우웅—' + 암석 균열
+    mode(out, t, 58, 0.42, Math.min(0.8, dur), 0.3);
+    crackle(out, t + 0.06, 16, Math.min(0.85, dur), 1200, 4800, 0.24, 'bandpass');
+  }
   if (look === 'comic') { // 만화 '뿌우웅' 올라가는 휘파람 (기본 소리는 작게)
     const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(300, t); o.frequency.exponentialRampToValueAtTime(1400, end);
     const lfo = ctx.createOscillator(); lfo.frequency.value = 9; const lg = ctx.createGain(); lg.gain.value = 30; lfo.connect(lg).connect(o.frequency);
@@ -793,6 +797,11 @@ export function playSmashLaunch(pos, when, look = 'fire') {
     mode(out, t, 55, 0.72, 0.24, 0.45);
     mode(out, t, 523.3, 0.16, 0.35); mode(out, t, 784, 0.14, 0.35); mode(out, t, 1046.5, 0.12, 0.38);
     burst(out, t + 0.01, { type: 'bandpass', f: 1800, f2: 4600, q: 1.2, amp: 0.45, a: 0.004, d: 0.15, sweep: 0.14 });
+  }
+  if (look === 'meteor') { // ☄️ 콰앙! 깊은 저음 폭발 + 대기권 화염 포효 + 보라 파열
+    mode(out, t, 42, 0.85, 0.32, 0.45);
+    burst(out, t, { type: 'lowpass', f: 1200, q: 0.55, amp: 0.62, a: 0.003, d: 0.22 });
+    crackle(out, t + 0.02, 18, 0.22, 1800, 6800, 0.26, 'bandpass');
   }
   if (look === 'bolt') { // 지지직 '파직!'
     const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(2600, t); o.frequency.exponentialRampToValueAtTime(120, t + 0.18);
@@ -923,6 +932,40 @@ export function playSmashCut(kind, pos, e0 = 0, D = 3) {
     { const t = at2(2.18); if (t != null) { mode(out, t, 52, 0.8, 0.28, 0.45); mode(out, t, 523.3, 0.2, 0.48); mode(out, t, 659.3, 0.16, 0.48); mode(out, t, 1046.5, 0.14, 0.5); burst(out, t, { type: 'highpass', f: 2800, q: 0.8, amp: 0.42, a: 0.002, d: 0.12 }); } }
     noise(D - 0.68, 3000, 500, 0.2, 0.15); // 탁구대로 돌아옴
   }
+  if (kind === 'meteor') { // 시간표 = smashCutMeteor.js WT_M (zoom 0.15 · snap 0.22 · stage 0.48 · beam 0.62 · shatter 1.38 · throwAt 1.88 · hit 2.18)
+    // 0.15~0.28 스냅 줌 보라 힘의 보석 점화 '웅—칭!'
+    sweep(0.15, 220, 880, 0.24, 0.12, 'triangle');
+    { const t = at2(0.24); if (t != null) { mode(out, t, 1568, 0.15, 0.35); mode(out, t + 0.03, 2349, 0.1, 0.32); } }
+    // 0.62 보라 에너지 광선 조사 + 행성 표면 균열 '쩌저적!'
+    sweep(0.62, 110, 420, 0.72, 0.16, 'sawtooth');
+    { const t = at2(0.62); if (t != null) mode(out, t, 56, 0.65, 0.65, 0.35); }
+    [0.86, 1.04, 1.22].forEach((e, i) => {
+      const t = at2(e);
+      if (t != null) { tick(out, t, 1800 + i * 500, 3, 0.42, 0.012); crackle(out, t, 14, 0.16, 1600, 5600, 0.24, 'bandpass'); }
+    });
+    // 1.38 💥 행성 겉면 산산조각 '파과광!!'
+    {
+      const t = at2(1.38);
+      if (t != null) {
+        mode(out, t, 38, 0.95, 0.42, 0.4);
+        burst(out, t, { type: 'lowpass', f: 1100, q: 0.55, amp: 0.75, a: 0.002, d: 0.3 });
+        crackle(out, t + 0.03, 36, 0.45, 1400, 7200, 0.35, 'bandpass');
+      }
+    }
+    // 1.88 ☄️ 끌어내려 투척 — 대기권 화염 돌입 '화아아악—!'
+    sweep(1.88, 920, 180, 0.32, 0.14, 'sawtooth');
+    noise(1.88, 2200, 420, 0.36, 0.24);
+    // 2.18 '☄️ 심판!!' 핵심 운석 폭발 점화
+    {
+      const t = at2(2.18);
+      if (t != null) {
+        mode(out, t, 40, 0.92, 0.36, 0.45);
+        burst(out, t, { type: 'lowpass', f: 1400, q: 0.6, amp: 0.72, a: 0.002, d: 0.24 });
+        mode(out, t + 0.01, 523.3, 0.16, 0.45); mode(out, t + 0.01, 784, 0.12, 0.42);
+      }
+    }
+    noise(D - 0.68, 3000, 500, 0.2, 0.15); // 탁구대로 돌아옴
+  }
 }
 
 // ❗ 전설 스매시 예고 '띵!' (smashAlert.js) — 머리 위 '!'
@@ -972,6 +1015,15 @@ export function playSmashFinish(kind, pos) {
       burst(out, t + e + 0.08, { type: 'bandpass', f: 1500, f2: 4200, q: 1.1, amp: 0.38, a: 0.01, d: 0.18, sweep: 0.16 });
     });
     mode(out, t + 0.88, 68, 0.52, 0.18, 0.4); burst(out, t + 0.88, { type: 'lowpass', f: 620, q: 0.6, amp: 0.3, a: 0.004, d: 0.07 }); // 털썩
+  }
+  if (kind === 'meteor') { // 0.06 거대 운석 낙하 '쉬이이이익—' → 0.44 '콰과광!!' 대폭발 + 암석 파편
+    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(760, t + 0.06); o.frequency.exponentialRampToValueAtTime(140, t + 0.44);
+    const g2 = ctx.createGain(); g2.gain.setValueAtTime(0.0001, t + 0.06); g2.gain.linearRampToValueAtTime(0.12, t + 0.24); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.46);
+    o.connect(g2).connect(out); o.start(t + 0.06); o.stop(t + 0.48);
+    const s = t + 0.44;
+    mode(out, s, 36, 0.98, 0.45, 0.38);
+    burst(out, s, { type: 'lowpass', f: 1150, q: 0.55, amp: 0.78, a: 0.002, d: 0.32 });
+    crackle(out, s + 0.03, 32, 0.5, 1200, 6200, 0.32, 'bandpass');
   }
   if (kind === 'winter') {
     crackle(out, t, 34, 0.28, 2500, 9000, 0.28, 'highpass'); // 쩌저적 얼어붙음
@@ -1029,6 +1081,11 @@ export function playSmashBounce(pos, when, look = 'fire') {
   if (look === 'neon') { // 네온 신스 '삐융! 쿵!'
     mode(out, t, 52, 0.65, 0.22, 0.4);
     mode(out, t + 0.01, 1046.5, 0.14, 0.24); mode(out, t + 0.04, 1568, 0.1, 0.22);
+  }
+  if (look === 'meteor') { // ☄️ 운석 크레이터 '콰앙!' + 용암 파열
+    mode(out, t, 44, 0.85, 0.28, 0.4);
+    burst(out, t, { type: 'lowpass', f: 1300, q: 0.55, amp: 0.58, a: 0.002, d: 0.18 });
+    crackle(out, t + 0.02, 20, 0.38, 1600, 6400, 0.26, 'bandpass');
   }
   if (look === 'winter') { mode(out, t, 40, 0.6, 0.3, 0.3); crackle(out, t, 26, 0.3, 3000, 9000, 0.3, 'highpass'); mode(out, t + 0.02, 2794, 0.12, 0.4); } // 탁구대가 얼어붙음 '쩌적'
   if (look === 'bolt') { tick(out, t, 6000, 1, 0.6, 0.01, 'highpass'); crackle(out, t, 20, 0.15, 4000, 10000, 0.35, 'highpass'); }
