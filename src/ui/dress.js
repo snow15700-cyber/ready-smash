@@ -225,7 +225,7 @@ function setInfo(it) {
 }
 
 // ✨ 전설 탁구채·공·🎄 크리스마스 전설 아이템이 하는 일 (크게 보기 카드에 한 줄)
-//  실제 효과: fx.js(탁구채) · balls.js · tables-legend.js · xmas/tables.js · arena-snow.js · hats.js · outfits.js — 효과를 바꾸면 여기도
+//  실제 효과: fx.js(탁구채) · balls.js · tables-legend.js · faces.js · xmas/tables.js · arena-snow.js · hats.js · outfits.js — 효과를 바꾸면 여기도
 const LEGEND_FX = {
   paddle_pan: '칠 때 기름이 탁! 튀고 김이 모락',
   paddle_guitar: '칠 때 음표가 둥실',
@@ -248,6 +248,9 @@ const LEGEND_FX = {
   table_xmas_ginger: '공이 튀면 창문이 반짝·젤리 별',
   table_xmas_sled: '공이 튀면 금빛 반짝·별',
   bg_snow: '스매시 득점 시 특별한 연출',
+  face_mood: '퍼펙트·스매시 때 >▽< · 득점하면 의기양양 · 실점하면 X_X',
+  face_laser: '눈이 붉게 빛나요 · 퍼펙트·스매시 때 레이저 발사',
+  face_fire: '랠리가 길수록 눈의 불꽃이 커지고 · 퍼펙트·스매시 때 확 타올라요',
   head_crown: '보석이 반짝 · 퍼펙트·스매시·득점 때 빛줄기와 별이 솟아요',
   head_halo: '빛 고리가 빙글 · 날개가 파닥 · 퍼펙트·스매시·득점 때 고리가 번쩍',
   head_cloud: '가끔 보슬비·무지개 · 퍼펙트·스매시 때 번개가 찌릿',
