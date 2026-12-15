@@ -160,7 +160,7 @@ function build() {
       <div class="info"><h4><span class="nm"></span><small class="sz"></small></h4><div class="nt"></div><div class="rooms"></div></div>
       <div class="buy"><span class="pr"></span><button type="button" class="go"></button></div><div class="warn"></div></div>
     <div class="panel list">${grp(1)}${grp(2)}${grp(3)}
-      <div class="foot">🔑 집은 <b>한 채</b>만 가질 수 있어요. 다른 집을 사면 그 집으로 <b>이사</b>해요 (살던 집 코인은 돌려받지 않아요).<br>🚧 산 집에 들어가기·가구 놓기는 곧 열려요!</div></div></div></div>`;
+      <div class="foot">🔑 집은 <b>한 채</b>만 가질 수 있어요. 다른 집을 사면 그 집으로 <b>이사</b>해요 (살던 집 코인은 돌려받지 않아요).<br>🏠 산 집은 광장 왼쪽 아래 <b>[🏠 내 집]</b> 버튼으로 들어가요 · 🚧 가구 놓기는 곧 열려요!</div></div></div></div>`;
   document.body.appendChild(el); watchIcons(el);
   for (const ev of ['pointerdown', 'pointerup', 'keydown', 'wheel']) el.addEventListener(ev, (e) => { e.stopPropagation(); if (ev === 'keydown' && e.key === 'Escape') closeRealty(); });
   el.addEventListener('click', (e) => {

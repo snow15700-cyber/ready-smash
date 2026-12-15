@@ -95,6 +95,7 @@ export function wall(p, a, b, o = {}) {
   mesh.castShadow = true; mesh.receiveShadow = true; p.add(mesh);
   // 창틀·유리·문틀 (벽과 같이 돌아가게 벽 그룹 안에)
   const g = new THREE.Group(); g.position.copy(mesh.position); g.rotation.copy(mesh.rotation); p.add(g);
+  mesh.userData.trim = g; // 창틀·문틀 묶음 (2단계 집 장면: 벽이 카메라를 가리면 같이 흐리게)
   const fm = toon(o.frame ?? COL.frame), tm = toon(o.doorTrim ?? COL.trim);
   for (const q of holes) {
     if (q.k === 'win') {
@@ -214,8 +215,11 @@ export function houseKit() {
   const root = new THREE.Group();
   const rooms = [];
   const grids = [];
+  // 2단계 집 장면(homeView.js)이 쓰는 것: walls = 걷기 막기·카메라 가림 흐리기 { a, b, h, holes, mesh } · blocks = 못 지나가는 네모 [x0, z0, x1, z1]
+  const walls = [];
+  const blocks = [];
   const kit = {
-    root, rooms, grids,
+    root, rooms, grids, walls, blocks,
     room(name, x0, z0, x1, z1, o = {}) {
       planks(root, x0, z0, x1, z1, o);
       slab(root, x0, z0, x1, z1, o.slab ?? COL.slab);
@@ -223,9 +227,9 @@ export function houseKit() {
       rooms.push({ name, x0, z0, x1, z1, area: (x1 - x0) * (z1 - z0) });
       return kit;
     },
-    wall(a, b, o = {}) { wall(root, a, b, o); if (!o.noBase && (o.h ?? WALL_H) > 1) { baseboard(root, a, b, o.side ?? 1); if (o.both) baseboard(root, a, b, -(o.side ?? 1)); } return kit; },
-    low(a, b, o = {}) { wall(root, a, b, { ...o, h: LOW_H, holes: [] }); return kit; }, // 잘라 낸 앞벽
-    beam(a, b, w = 0.16, h = 0.2) { beamBetween(root, a, b, w, h, toon(COL.beam)); return kit; },
+    wall(a, b, o = {}) { walls.push({ a, b, h: o.h ?? WALL_H, holes: o.holes || [], mesh: wall(root, a, b, o) }); if (!o.noBase && (o.h ?? WALL_H) > 1) { baseboard(root, a, b, o.side ?? 1); if (o.both) baseboard(root, a, b, -(o.side ?? 1)); } return kit; },
+    low(a, b, o = {}) { walls.push({ a, b, h: LOW_H, holes: [], mesh: wall(root, a, b, { ...o, h: LOW_H, holes: [] }) }); return kit; }, // 잘라 낸 앞벽
+    beam(a, b, w = 0.16, h = 0.2) { const mesh = beamBetween(root, a, b, w, h, toon(COL.beam)); if (Math.max(a[1], b[1]) > 1.6) walls.push({ a: [a[0], a[2]], b: [b[0], b[2]], h: Math.max(a[1], b[1]), holes: [], mesh, beam: true }); return kit; }, // 높은 보도 카메라를 가리면 흐리게 (걷기는 안 막음)
     // 문틀만 선 입구 (반벽 사이, 참고 그림 0-3의 하얀 문틀) — alongX: 벽이 x 방향으로 놓임
     portal(cx, cz, alongX, w = 1.1, h = 2.15) {
       const g = new THREE.Group(); g.position.set(cx, 0, cz); if (!alongX) g.rotation.y = Math.PI / 2; root.add(g);
@@ -240,10 +244,12 @@ export function houseKit() {
       const ang = Math.atan2(rise, run);
       const m = rbox(root, len, 0.09, z1 - z0 + 0.3, toon(COL.walnut), xe + 0.4 * Math.sign(xe) - Math.sign(xe) * Math.cos(ang) * len / 2, 2.4 + Math.sin(ang) * len / 2 + 0.08, (z0 + z1) / 2, 0.03);
       m.rotation.z = -Math.sign(xe) * ang;
+      walls.push({ a: [xe, z0], b: [xe, z1], h: 2.6, holes: [], mesh: m, beam: true });
       return kit;
     },
     // 창가 앉는 자리 (붙박이 — 집 모양의 일부)
     windowSeat(cx, cz, w) {
+      blocks.push([cx - w / 2, cz - 0.31, cx + w / 2, cz + 0.31]);
       rbox(root, w, 0.42, 0.62, toon(COL.trim), cx, 0.21, cz, 0.05);
       rbox(root, w - 0.08, 0.12, 0.56, toon(COL.blue), cx, 0.48, cz, 0.06);
       for (const sx of [-1, 1]) { const c = rbox(root, 0.42, 0.3, 0.14, toon(sx < 0 ? COL.orange : 0xfff4dc), cx + sx * (w / 2 - 0.35), 0.66, cz - 0.18, 0.07); c.rotation.y = sx * 0.2; }

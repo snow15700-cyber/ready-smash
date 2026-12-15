@@ -22,6 +22,8 @@
 //   longAfk(t)    true면 그 탁구대 자리 비움이 2분 (기본 1분)
 //   noAfk(t)      true면 내가 그 탁구대에서 자리 비움으로 내려오지 않음
 //   whoRow(사람)   👥 광장 사람 목록에서 그 사람 줄을 콘텐츠가 정함: { where: '🐋 대어잡이 중', btn: '🚶 선착장 가기', go() } 또는 null (초대 버튼 없음)
+//   away(사람)     true면 그 사람 캐릭터를 광장에 안 그림 (🏠 내 집에 있음 — 명단·사람 목록에는 남음)
+//   yieldTo()     ⚡ 빠른 매치 GO처럼 광장이 나를 다른 자리로 옮길 때: 화면을 맡고 있던 콘텐츠가 스스로 닫기 (🏠 내 집)
 //   roomEnd(r, why)  경기 채널(ui/room.js)이 끝나고 광장으로 돌아왔을 때 (why: 'end'·'gone'·'quit'·'timeout'·'error')
 const list = [];
 export function registerAddon(def) {
