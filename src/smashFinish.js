@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { canvasTex } from './util.js';
 
-export const FINISH = { winter: 1.9, samurai: 1.9 }; // 연출 id → 길이(초). 다음 서브 전에 끝나게 1.9초 이하
+export const FINISH = { winter: 1.9, samurai: 1.9, western: 1.9 }; // 연출 id → 길이(초). 다음 서브 전에 끝나게 1.9초 이하
 
 const lin = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a)));
 const back = (x) => { if (x <= 0) return 0; if (x >= 1) return 1; const s = 1.7; x -= 1; return 1 + x * x * ((s + 1) * x + s); };
@@ -17,6 +17,8 @@ const BW = 0.74, BH = 1.62; // 얼음 덩어리 크기 (캐릭터: 머리 꼭대
 
 // ⚔️ 무사 일섬 시간표: 0~0.5 가만히 '…'(잎만 날림) → 0.5·0.58·0.66 몸 위로 베기 선 3개가 늦게 번쩍 → 0.8 모자(머리 꾸밈)가 스르륵 미끄러져 떨어짐 → 1.0 털썩 주저앉음
 const SAM = { still: 0.5, slash: [0.5, 0.58, 0.66], hat: 0.8, sit: 1.0 };
+// 🤠 황야의 한 발 시간표: 0.05 총알 구멍 '탕!' + 연기 → 0.25~0.85 빙글 한 바퀴 → 0.85 털썩 → 0.65~1.9 회전초 데굴데굴
+const WST = { hit: 0.05, spin0: 0.25, sit: 0.85, tumble0: 0.6 };
 const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 
 export function createSmashFinish(scene, camera, fx, sfx) {
@@ -145,8 +147,47 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%">${sPaths.map((d) => `<g class="slg" style="opacity:0"><path d="${d}" fill="#ff1e32" style="filter:drop-shadow(0 0 1.4px #ff1e32)"/><path d="${d}" fill="#ffffff" transform="scale(0.96 0.96) translate(2 2)"/></g>`).join('')}</svg>`;
     ui.appendChild(sam);
     ui.sam = sam; ui.rv = sam.querySelector('.rv'); ui.sl = [...sam.querySelectorAll('.slg')];
+    // 🤠 내가 총알을 맞았을 때: 화면에 유리창 총알 구멍 + 방사형 금 + 황금 비네트
+    const west = document.createElement('div');
+    west.style.cssText = 'position:absolute;inset:0;display:none;';
+    const hole = (cx, cy) => `<g class="bh" style="opacity:0">
+      <circle cx="${cx}" cy="${cy}" r="2.2" fill="#0d0705" stroke="#ffd880" stroke-width=".45"/>
+      <g stroke="rgba(255,248,235,.92)" stroke-width=".4" stroke-linecap="round" fill="none" style="filter:drop-shadow(0 0 .8px rgba(0,0,0,.7))">
+        <path d="M ${cx} ${cy} L ${cx - 12} ${cy - 9} L ${cx - 20} ${cy - 12}"/>
+        <path d="M ${cx} ${cy} L ${cx + 14} ${cy - 7} L ${cx + 24} ${cy - 14}"/>
+        <path d="M ${cx} ${cy} L ${cx + 11} ${cy + 13} L ${cx + 18} ${cy + 22}"/>
+        <path d="M ${cx} ${cy} L ${cx - 10} ${cy + 11} L ${cx - 19} ${cy + 17}"/>
+        <path d="M ${cx} ${cy} L ${cx + 2} ${cy - 16}"/>
+        <path d="M ${cx} ${cy} L ${cx - 3} ${cy + 15}"/>
+      </g></g>`;
+    west.innerHTML = `<div class="wv" style="position:absolute;inset:0;box-shadow:inset 0 0 18vh rgba(175,85,15,.72);opacity:0"></div>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%">${hole(48, 46)}${hole(58, 56)}</svg>`;
+    ui.appendChild(west);
+    ui.west = west; ui.wv = west.querySelector('.wv'); ui.bh = [...west.querySelectorAll('.bh')];
     return ui;
   }
+
+  // 🤠 소품: 몸 위 총알 구멍 + 데굴데굴 3D 회전초
+  const westRoot = new THREE.Group();
+  westRoot.visible = false;
+  root.add(westRoot);
+  const bhTex = canvasTex(128, 128, (g, w) => {
+    const m = w / 2;
+    const gr = g.createRadialGradient(m, m, 6, m, m, m * 0.85);
+    gr.addColorStop(0, 'rgba(12,6,4,0.98)'); gr.addColorStop(0.45, 'rgba(40,18,8,0.75)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, w);
+    g.fillStyle = '#0a0503'; g.beginPath(); g.arc(m, m, 18, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#ffd27a'; g.lineWidth = 4; g.stroke();
+  });
+  const bhMark = new THREE.Sprite(new THREE.SpriteMaterial({ map: bhTex, transparent: true, depthWrite: false, depthTest: false }));
+  bhMark.renderOrder = 13;
+  westRoot.add(bhMark);
+  const tumble = new THREE.Group();
+  tumble.add(
+    new THREE.Mesh(new THREE.IcosahedronGeometry(0.16, 1), new THREE.MeshStandardMaterial({ color: '#8f6236', wireframe: true })),
+    new THREE.Mesh(new THREE.DodecahedronGeometry(0.11, 0), new THREE.MeshStandardMaterial({ color: '#a87846', roughness: 0.95, flatShading: true })),
+  );
+  westRoot.add(tumble);
 
   let cur = null;
   function hide() {
@@ -155,7 +196,7 @@ export function createSmashFinish(scene, camera, fx, sfx) {
     if (ui) ui.style.display = 'none';
     const c = cur;
     if (c?.hat) { c.hat.o.position.copy(c.hat.p); c.hat.o.rotation.copy(c.hat.r); c.hat = null; } // 떨어진 모자 제자리로
-    if (c?.char) c.char.body.rotation.x = 0;
+    if (c?.char) { c.char.body.rotation.x = 0; c.char.body.rotation.y = 0; }
   }
   // 카메라: 남이 당하면 그 사람 쪽으로 살짝 당김 (점수가 난 뒤라 경기에 영향 없음, 끝나기 전에 원래대로)
   function pullCam(c, e, p) {
@@ -213,7 +254,7 @@ export function createSmashFinish(scene, camera, fx, sfx) {
     if (c.me) {
       const o = overlay();
       if (o) {
-        o.style.display = 'block'; o.fr.style.opacity = '0'; o.cr.style.opacity = '0'; o.sam.style.display = 'block';
+        o.style.display = 'block'; o.fr.style.opacity = '0'; o.cr.style.opacity = '0'; o.sam.style.display = 'block'; o.west.style.display = 'none';
         o.sl.forEach((g, i) => {
           const s0 = SAM.slash[i];
           if (e < s0 || e > s0 + 0.6) { g.style.opacity = '0'; return; }
@@ -226,6 +267,59 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       }
     }
   }
+  // 🤠 황야의 한 발 마무리: 총알 구멍+연기 → 빙글 한 바퀴 돌고 털썩 → 회전초 데굴데굴
+  function western(c, e, dt, cam) {
+    const ch = c.char, p = ch.group.position;
+    westRoot.position.set(p.x, 0, p.z);
+    if (cam && !c.me) pullCam(c, e, p);
+    // 총알 구멍 '탕!' + 모락모락 연기
+    if (e >= WST.hit && !c.cut) {
+      c.cut = 1;
+      fx.hit((emit) => {
+        emit({ tex: 'star4', n: 8, color: ['#ffffff', '#ffd452', '#ff8c24'], size: 0.055, grow: 0.45, life: 0.35, speed: 2.2, up: 0.5, drag: 2.5, add: true, spin: 9 });
+        emit({ tex: 'puff', n: 5, color: '#cfc7bc', size: 0.06, grow: 2.2, life: 0.9, speed: 0.3, up: 0.75, g: -0.25, alpha: 0.65 });
+      }, [p.x, 0.85, p.z], 2);
+    }
+    if (e > WST.hit && e < WST.sit && e - c.flk > 0.14) {
+      c.flk = e;
+      fx.hit((emit) => emit({ tex: 'puff', n: 1, color: '#d8d0c5', size: 0.045, grow: 2.2, life: 0.75, speed: 0.12, up: 0.65, g: -0.2, alpha: 0.5 }), [p.x, 0.85, p.z], 2);
+    }
+    bhMark.visible = !c.me && e >= WST.hit && e < c.D - 0.15;
+    bhMark.position.set(0, 0.86, 0);
+    bhMark.scale.setScalar(0.24 * back(lin(e, WST.hit, WST.hit + 0.12)));
+    bhMark.material.opacity = 1 - lin(e, c.D - 0.4, c.D - 0.15);
+    // 빙글 한 바퀴 돌고 털썩 주저앉음
+    const sp = ease(lin(e, WST.spin0, WST.sit));
+    ch.body.rotation.y = sp * Math.PI * 2 * (1 - lin(e, c.D - 0.15, c.D));
+    const sk = lin(e, WST.sit, WST.sit + 0.12);
+    const bounce = e > WST.sit + 0.12 ? 0.03 * Math.sin(lin(e, WST.sit + 0.12, WST.sit + 0.4) * Math.PI) : 0;
+    ch.body.position.y += -0.22 * sk * sk + bounce;
+    ch.body.rotation.x = -0.26 * ease(lin(e, WST.sit, WST.sit + 0.28)) * (1 - lin(e, c.D - 0.25, c.D));
+    if (e >= WST.sit && !c.sat) {
+      c.sat = true;
+      fx.hit((emit) => emit({ tex: 'puff', n: 7, color: '#e2c499', size: 0.08, grow: 2.3, life: 0.65, speed: 1.0, up: 0.18, drag: 3, alpha: 0.65 }), [p.x, 0.05, p.z], 2);
+    }
+    // 3D 회전초가 앞을 데굴데굴 지나감
+    tumble.visible = !c.me && e >= WST.tumble0;
+    if (tumble.visible) {
+      const tk = lin(e, WST.tumble0, c.D);
+      tumble.position.set(-1.35 + 2.7 * tk, 0.16 + Math.abs(Math.sin(e * 8)) * 0.11, 0.45);
+      tumble.rotation.z = -e * 8;
+      tumble.rotation.x = e * 2.5;
+    }
+    // 내 화면: 유리창 총알 구멍 2개 + 방사형 금 + 황금 비네트
+    if (c.me) {
+      const o = overlay();
+      if (o) {
+        o.style.display = 'block'; o.fr.style.opacity = '0'; o.cr.style.opacity = '0'; o.sam.style.display = 'none'; o.west.style.display = 'block';
+        o.bh.forEach((g, i) => {
+          const t0 = WST.hit + i * 0.14;
+          g.style.opacity = (e < t0 ? 0 : 1 - lin(e, c.D - 0.45, c.D)).toFixed(2);
+        });
+        o.wv.style.opacity = (lin(e, WST.hit, WST.hit + 0.15) * (1 - lin(e, c.D - 0.5, c.D))).toFixed(2);
+      }
+    }
+  }
 
   return {
     get active() { return !!cur; },
@@ -235,16 +329,22 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       if (cur) this.stop();
       cur = { kind, char, me, t: now, D: FINISH[kind], smashed: false, flk: 0, cut: 0, sat: false, hat: null };
       root.visible = true;
-      if (ui) { ui.sam.style.display = 'none'; }
+      if (ui) { ui.sam.style.display = 'none'; ui.west.style.display = 'none'; }
       if (kind === 'samurai') {
-        samRoot.visible = true; block.visible = floor.visible = false;
+        samRoot.visible = true; westRoot.visible = block.visible = floor.visible = false;
         const h = char.hatAt;
         if (h && h.children.some((o) => o.visible)) cur.hat = { o: h, p: h.position.clone(), r: h.rotation.clone() };
         const p = char.group.position;
         sfx?.(kind, [p.x, 0.8, p.z]);
         return;
       }
-      samRoot.visible = false;
+      if (kind === 'western') {
+        westRoot.visible = true; samRoot.visible = block.visible = floor.visible = false;
+        const p = char.group.position;
+        sfx?.(kind, [p.x, 0.8, p.z]);
+        return;
+      }
+      samRoot.visible = westRoot.visible = false;
       block.visible = true; floor.visible = true;
       edges.visible = !me; // 내 캐릭터는 카메라 바로 앞이라 모서리 줄이 화면을 가로지름 → 내 화면은 서리·금(2D)이 맡음
       iceMat.opacity = me ? 0.35 : 0.55;
@@ -259,6 +359,7 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       const c = cur, e = now - c.t;
       if (e >= c.D || e < -0.5) { this.stop(); return; }
       if (c.kind === 'samurai') { samurai(c, e, dt, cam); return; }
+      if (c.kind === 'western') { western(c, e, dt, cam); return; }
       const p = c.char.group.position;
       // 떨림: 갇혀서 부르르(조금씩 세게) · 깨진 뒤엔 덜덜(크게 → 잦아듦). 캐릭터 자리는 다음 프레임에 게임이 다시 정함
       const shiver = e < FT.smash ? 0.004 + 0.01 * lin(e, FT.shiver, FT.smash) : 0.025 * (1 - lin(e, FT.smash, c.D));
