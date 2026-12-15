@@ -18,9 +18,9 @@ export { smashImage };
 // grade: 'common' 일반 | 'rare' 고급 | 'legend' 전설 | 'myth' 신화(12/15, 전설 위 — 스매시 연출 8종, 모든 뽑기 통에서 2%, SQL 126).  기본 아이템(default)은 처음부터 가지고 있고 팔지 않는다.
 
 export const POOLS = {
-  char: { name: '캐릭터 뽑기', icon: '🎽', desc: '머리 · 얼굴 · 악세사리 · 몸 · 감정표현', pity: 40 },
+  char: { name: '캐릭터 뽑기', icon: '🎽', desc: '머리 · 얼굴 · 악세사리 · 몸 · 감정표현 · (신화)스매시 연출', pity: 40 }, // (신화) = 🔴 신화 스매시는 모든 통에서 (12/15 사용자)
   arena: { name: '탁구 뽑기', icon: '🏓', desc: '배경 · 탁구채 · 탁구공 · 탁구대 · 스매시 연출', pity: 40 }, // 🗂️ shop.md 8장 ③
-  xmas: { name: '크리스마스 뽑기', icon: '🎄', desc: '캐릭터(머리 · 얼굴 · 악세사리 · 몸 · 감정표현) · 탁구(배경 · 탁구채 · 탁구공 · 탁구대) 한정', pity: 25 },
+  xmas: { name: '크리스마스 뽑기', icon: '🎄', desc: '캐릭터(머리 · 얼굴 · 악세사리 · 몸 · 감정표현) · 탁구(배경 · 탁구채 · 탁구공 · 탁구대) 한정 · (신화)스매시 연출', pity: 25 },
 };
 export const GRADES = {
   common: { name: '일반', rate: 0.68, buy: 500, pieces: 50, dup: 2 }, // 12/15 신화 2%를 일반에서 뺌 (70 → 68)
