@@ -224,6 +224,18 @@ function setInfo(it) {
   }).join('');
 }
 
+// 🎄 크리스마스 전설 아이템이 하는 일 (크게 보기 카드에 한 줄) — 실제 효과: fx.js · balls.js · xmas/tables.js · arena-snow.js · hats.js · outfits.js
+const XMAS_FX = {
+  paddle_xmas_cane: '칠 때 황금 별·눈가루가 반짝 (스매시면 더 크게)',
+  paddle_xmas_gift: '칠 때 리본·별이 팡! (스매시면 더 크게)',
+  ball_xmas_snow: '튈 때 눈가루 · 날아갈 때 눈꽃 꼬리',
+  table_xmas_ginger: '공이 튀면 창문이 반짝·젤리 별 (스매시면 더 크게)',
+  table_xmas_sled: '공이 튀면 금빛 반짝·별 (스매시면 더 크게)',
+  bg_snow: '스매시 득점 시 특별한 연출 (마을 불빛·트리 점등·오로라·산타 썰매)',
+  head_xmas_crown: '눈결정이 반짝반짝 · 스매시·득점 때 눈결정 폭죽',
+  body_xmas_tree: '꼬마전구가 차례로 반짝여요',
+};
+
 // 왼쪽 아래 '크게 보기' 카드: 고른 아이템(없으면 지금 장착한 것)과 할 수 있는 일(장착·사기·소리 듣기)
 function renderSpot() {
   const it = selId ? ITEM[selId] : dressTab === 'gacha' ? null : equipped(myEquip(), closetCat);
@@ -241,8 +253,9 @@ function renderSpot() {
   const snd = (it.sound ? ` · ${ic('volume')} 특별한 소리` : '') // 소리 이름은 보여 주지 않는다 (사용자 결정)
     + (it.hatch ? ` · ${ic('sparkle')} 스매시 득점 시 특별한 효과` : '') // 계란·드래곤 알: 깨지고 병아리·아기 용
     + (it.cat === 'table' && it.grade === 'rare' ? ` · ${ic('sparkle')} 공이 튀면 반응해요` : '')
-    + (it.cat === 'table' && it.grade === 'legend' ? ` · ${ic('sparkle')} 스매시 득점·긴 랠리에 특별한 효과` : '')
-    + (it.cat === 'smash' ? ` · ${ic('sparkle')} 내가 스매시할 때 모두에게 보여요` : '');
+    + (it.cat === 'table' && it.grade === 'legend' && !XMAS_FX[it.id] ? ` · ${ic('sparkle')} 스매시 득점·긴 랠리에 특별한 효과` : '')
+    + (it.cat === 'smash' ? ` · ${ic('sparkle')} 내가 스매시할 때 모두에게 보여요` : '')
+    + (XMAS_FX[it.id] ? ` · ${ic('sparkle')} ${XMAS_FX[it.id]}` : '');
   $('spot-desc').innerHTML = status + snd + setInfo(it);
   let acts = '';
   if (isOn) acts += `<span class="pill">${ic('check')} 장착 중</span>`;
