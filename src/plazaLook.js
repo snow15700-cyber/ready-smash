@@ -51,16 +51,32 @@ function applyLite(world) {
   if (sun && sun.shadow.mapSize.x !== n) { sun.shadow.mapSize.setScalar(n); sun.shadow.map?.dispose(); sun.shadow.map = null; }
 }
 
-// ───── 느리면 저절로 가볍게 (12/15 재설계) ─────
-// 광장(낚시 포함)이 보이는 동안 2초씩 프레임을 재서:
-//  - 세 번 연달아(6초) 44fps 아래면 한 단계 내리고 이 브라우저에 기억 (60Hz 노트북의 순간 드랍으로 바로 4단계 떨어지는 것 방지)
-//  - 이번 접속에서 아직 내려간 적 없고, 다섯 번 연달아(10초) 56fps 이상이면 한 단계 회복 (예전에 4단계로 굳어 있던 노트북 자동 복구)
-const G = { t0: 0, n: 0, last: 0, on0: 0, slow: 0, fast: 0, dropped: false };
-const SLOW_FPS = 44, FAST_FPS = 56;
+// ───── 느리면 저절로 가볍게 (12/15) ─────
+// 광장(낚시 포함)이 보이는 동안 2초씩 프레임을 재서, 세 번 연달아(6초) 44fps 아래면 한 단계 내리고 이 브라우저에 기억.
+// 자동 회복은 하지 않음 (가만히 있을 때 잘못 올라가는 것 방지) — 되돌리거나 저사양으로 고정하려면 ⚙️ 설정의 고사양/저사양 모드 사용
+const G = { t0: 0, n: 0, last: 0, on0: 0, slow: 0 };
+const SLOW_FPS = 44;
+export function setLiteStep(step, world) {
+  lite.step = Math.min(4, Math.max(0, Math.round(step)));
+  G.slow = 0; G.t0 = 0; G.on0 = 0;
+  try {
+    localStorage.setItem(STEP_KEY, String(lite.step));
+    if (lite.step === 0) {
+      localStorage.removeItem(LITE_KEY);
+      localStorage.removeItem('smash-lite-glass');
+      document.documentElement.classList.remove('lite-glass');
+    } else if (lite.step >= 4) {
+      localStorage.setItem('smash-lite-glass', '1');
+      document.documentElement.classList.add('lite-glass');
+    }
+  } catch {}
+  if (world) applyLite(world);
+  window.dispatchEvent(new Event('smash-lite-change'));
+}
 export function liteGuard(now, world) {
-  if (LITE_FORCED) return;
+  if (LITE_FORCED || lite.step >= 4) return;
   if (hold.on) { G.last = 0; return; } // 🔎 렉 찾기 판이 재는 중 — 끼어들지 않음 (끝나면 처음부터 다시 잼)
-  if (now - G.last > 1.5) { G.t0 = 0; G.n = 0; G.on0 = now; G.slow = 0; G.fast = 0; } // 처음·탭 다녀옴·광장 밖에 있다 옴 → 다시
+  if (now - G.last > 1.5) { G.t0 = 0; G.n = 0; G.on0 = now; G.slow = 0; } // 처음·탭 다녀옴·광장 밖에 있다 옴 → 다시
   G.last = now;
   if (now - G.on0 < 3) return; // 막 켜진 직후(셰이더 준비)는 빼고
   if (!G.t0) { G.t0 = now; G.n = 0; return; }
@@ -69,28 +85,17 @@ export function liteGuard(now, world) {
   const fps = G.n / (now - G.t0);
   G.t0 = now; G.n = 0;
   G.slow = fps < SLOW_FPS ? G.slow + 1 : 0;
-  G.fast = fps >= FAST_FPS ? G.fast + 1 : 0;
-  if (G.slow >= 3 && lite.step < 4) {
-    G.slow = 0; G.fast = 0; G.t0 = 0; G.on0 = now; G.dropped = true; // 내린 뒤 3초 쉬고 다시 잼
-    while (lite.step < 4) {
-      const before = [lite.step >= 3 ? 1 : 2, pxRatio(), shadowSize()].join();
-      lite.step++;
-      if ([lite.step >= 3 ? 1 : 2, pxRatio(), shadowSize()].join() !== before) break;
-    }
-    applyLite(world);
-    try { localStorage.setItem(STEP_KEY, String(lite.step)); } catch {}
-    console.info(`[가볍게] 느려서 ${lite.step}단계로 (fps ${fps.toFixed(0)})`);
-  } else if (!G.dropped && G.fast >= 5 && lite.step > 0) {
-    G.slow = 0; G.fast = 0; G.t0 = 0; G.on0 = now;
-    while (lite.step > 0) {
-      const before = [lite.step >= 3 ? 1 : 2, pxRatio(), shadowSize()].join();
-      lite.step--;
-      if ([lite.step >= 3 ? 1 : 2, pxRatio(), shadowSize()].join() !== before) break;
-    }
-    applyLite(world);
-    try { localStorage.setItem(STEP_KEY, String(lite.step)); } catch {}
-    console.info(`[가볍게] 쾌적해서 ${lite.step}단계로 회복 (fps ${fps.toFixed(0)})`);
+  if (G.slow < 3) return;
+  G.slow = 0; G.t0 = 0; G.on0 = now; // 내린 뒤 3초 쉬고 다시 잼
+  while (lite.step < 4) {
+    const before = [lite.step >= 3 ? 1 : 2, pxRatio(), shadowSize()].join();
+    lite.step++;
+    if ([lite.step >= 3 ? 1 : 2, pxRatio(), shadowSize()].join() !== before) break;
   }
+  applyLite(world);
+  try { localStorage.setItem(STEP_KEY, String(lite.step)); } catch {}
+  window.dispatchEvent(new Event('smash-lite-change'));
+  console.info(`[가볍게] 느려서 ${lite.step}단계로 (fps ${fps.toFixed(0)})`);
 }
 
 // ───── 흉내 낸 구석 그늘 (C·D): 서 있는 면(벽·기둥·나무 밑동)의 땅에 가까운 부분을 조금 어둡게 ─────
