@@ -1,6 +1,8 @@
 // 옷장 목록 그림 미리 찍기: 탁구채·몸·머리·얼굴·탁구공·탁구대·감정표현·스매시 연출 아이템을 3D로 그려 src/thumbs/<아이템 id>.webp 로 저장한다.
 // 아이템을 추가하거나 모양을 바꾸면 한 번 실행: npm run thumbs
 // (그림 파일이 없는 아이템은 게임이 예전처럼 그 자리에서 찍는다 — 느릴 뿐 고장은 아님)
+// 전설(탁구채·스매시 빼고)은 뽑기 등장용 큰 그림(512px)도 src/thumbs/big/<id>.webp 로 (gachaShow.js — 깨는 순간 3D로 찍으면 화면이 멈칫)
+// npm run thumbs -- --big : 큰 그림만 (목록 그림은 그대로)
 const { chromium } = require('playwright');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -8,7 +10,8 @@ const path = require('node:path');
 
 const PORT = 5199;
 const OUT = path.join(__dirname, '..', 'src', 'thumbs');
-const only = process.argv.slice(2); // 아이템 id를 주면 그것만
+const bigOnly = process.argv.includes('--big');
+const only = process.argv.slice(2).filter((a) => a !== '--big'); // 아이템 id를 주면 그것만
 
 (async () => {
   const vite = spawn('npx', ['vite', '--port', String(PORT), '--strictPort'], { cwd: path.join(__dirname, '..'), stdio: 'ignore' });
@@ -18,7 +21,7 @@ const only = process.argv.slice(2); // 아이템 id를 주면 그것만
     const page = await browser.newPage();
     await page.goto(`http://localhost:${PORT}/outfits.html`); // 가벼운 페이지 (게임 화면은 안 띄움)
     await page.evaluate(() => document.fonts.load('20px Jua')); // 탁구대 그림 속 글씨
-    const shots = await page.evaluate(async (only) => {
+    const shots = await page.evaluate(async ({ only, bigOnly }) => {
       const I = await import('/src/items.js');
       const E = await import('/src/emoteThumb.js'); // 😀 감정표현 포즈 그림
       const make = { paddle: I.paddleImage, body: I.outfitImage, head: I.headImage, face: I.faceImage, acc: I.accImage, ball: I.ballImage, table: I.tableImage, emote: E.emoteImage, smash: I.smashImage };
@@ -34,22 +37,29 @@ const only = process.argv.slice(2); // 아이템 id를 주면 그것만
         img.src = url;
       });
       const out = [];
+      const BIG = ['body', 'head', 'face', 'acc', 'ball', 'table', 'emote'];
       for (const it of I.ITEMS) {
         if (!make[it.cat] || (only.length && !only.includes(it.id))) continue;
-        const png = await make[it.cat](it, 128); // 감정표현은 Promise
-        out.push([it.id, png ? await toWebp(png) : '']);
+        if (!bigOnly) {
+          const png = await make[it.cat](it, 128); // 감정표현은 Promise
+          out.push([it.id, png ? await toWebp(png) : '']);
+        }
+        if (it.grade === 'legend' && BIG.includes(it.cat)) {
+          const png = await make[it.cat](it, 512); // 같은 크기 그림이 캐시에 있으면 그대로 (탁구채 외는 크기별로 따로 찍음)
+          out.push(['big/' + it.id, png ? await toWebp(png) : '']);
+        }
       }
       return out;
-    }, only);
+    }, { only, bigOnly });
     await browser.close();
-    fs.mkdirSync(OUT, { recursive: true });
+    fs.mkdirSync(path.join(OUT, 'big'), { recursive: true });
     let n = 0;
     for (const [id, url] of shots) {
       if (!url.startsWith('data:image/webp')) { console.log('실패:', id); continue; }
       fs.writeFileSync(path.join(OUT, id + '.webp'), Buffer.from(url.split(',')[1], 'base64'));
       n++;
     }
-    console.log(`그림 ${n}개 저장 → src/thumbs/`);
+    console.log(`그림 ${n}개 저장 → src/thumbs/ (전설 큰 그림은 src/thumbs/big/)`);
   } finally {
     vite.kill();
   }

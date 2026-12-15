@@ -78,15 +78,27 @@ function imgOf(it) {
   return IMG[it.id];
 }
 // 전설 등장용 큰 그림 (탁구채는 3D로 따로)
+// 미리 찍어 둔 큰 그림(npm run thumbs → src/thumbs/big/<id>.webp)을 먼저 쓴다. 없을 때만 그 자리에서 3D로 찍음
+// (12/15: 전설 공을 깨는 순간 3D 판을 새로 만들고 그림을 찍느라 화면이 멈칫 → 약한 노트북은 그래픽이 리셋될 수도)
+const BIG_FILES = import.meta.glob('./thumbs/big/*.webp', { eager: true, query: '?no-inline', import: 'default' });
+const bigFile = (id) => BIG_FILES[`./thumbs/big/${id}.webp`];
 const BIG = { body: outfitImage, head: headImage, face: faceImage, acc: accImage, ball: ballImage, table: tableImage };
-// 😀 전설 감정표현은 그 포즈를 크게 새로 찍음(시간이 걸려서 뽑기를 시작할 때 미리, emoteThumb.js)
+// 😀 그림 파일이 없는 전설 감정표현은 그 포즈를 크게 새로 찍음(시간이 걸려서 뽑기를 시작할 때 미리, emoteThumb.js)
 const EMO_BIG = {};
 function preEmote(it) {
-  if (it?.cat !== 'emote' || it.grade !== 'legend' || it.id in EMO_BIG) return;
+  if (it?.cat !== 'emote' || it.grade !== 'legend' || it.id in EMO_BIG || bigFile(it.id)) return;
   EMO_BIG[it.id] = '';
   import('./emoteThumb.js').then((m) => m.emoteImage(it, 512)).then((u) => { EMO_BIG[it.id] = u || ''; }).catch(() => {});
 }
+// 큰 그림 파일은 공이 떨어지는 동안 미리 받아 둠 (깨는 순간 바로 보이게)
+const BIG_IMG = {};
+function preBig(it) {
+  const f = it?.grade === 'legend' && bigFile(it.id);
+  if (f && !BIG_IMG[it.id]) BIG_IMG[it.id] = Object.assign(new Image(), { src: f });
+}
 function bigImage(it) {
+  const f = bigFile(it.id);
+  if (f) return f;
   if (it.cat === 'emote') return EMO_BIG[it.id] || imgOf(it)?.src;
   try { if (BIG[it.cat]) return BIG[it.cat](it, 512) || imgOf(it)?.src; } catch { /* 작은 그림으로 */ }
   return imgOf(it)?.src;
@@ -184,7 +196,10 @@ function start(list, newPity) {
   count = list.length;
   nextPity = newPity;
   const n = count;
-  for (const r of list) { imgOf(r.it); preEmote(r.it); }
+  for (const r of list) { imgOf(r.it); preEmote(r.it); preBig(r.it); }
+  // 전설 탁구채: 공이 떨어지고 두드리는 동안 3D를 미리 만들고 그림 준비(셰이더)를 뒤에서 끝내 둔다
+  const legPaddle = list.find((r) => r.grade === 'legend' && r.it?.cat === 'paddle');
+  if (legPaddle) later(0.3, () => three.prep(legPaddle.it)); // 공이 막 떨어지기 시작할 때는 피해서
   const r0 = ballR(n);
   results.forEach((res, i) => {
     const b = {
@@ -440,6 +455,17 @@ const three = (() => {
     cam = new THREE.PerspectiveCamera(30, 1, 0.01, 10);
     holder = new THREE.Group(); scene.add(holder);
   }
+  // 미리 만들기: 3D 판·탁구채 모양 + 그림 준비(compileAsync = 그래픽 카드가 따로, 화면 안 멈춤)
+  let ready = null; // { id, model }
+  function prep(it) {
+    try {
+      if (!R) init();
+      if (ready?.id === it.id) return;
+      const m = makePaddle(it);
+      ready = { id: it.id, model: m };
+      if (R.compileAsync) { holder.add(m); R.compileAsync(scene, cam).catch(() => {}); holder.remove(m); }
+    } catch { ready = null; }
+  }
   function show(it) {
     if (it.cat !== 'paddle') { // 탁구채가 아니면(몸 등) 크게 찍은 그림이 둥실 돌며 나온다
       const pic = el.reveal.querySelector('.pic');
@@ -450,7 +476,8 @@ const three = (() => {
     if (!R) init();
     const s = canvas.clientWidth; R.setSize(s, s, false);
     if (model) holder.remove(model);
-    model = makePaddle(it);
+    model = ready?.id === it.id ? ready.model : makePaddle(it);
+    ready = null;
     // 크기·가운데 맞추기 (효과 그림은 빼고 실제 부품만)
     model.updateMatrixWorld(true);
     const box = new THREE.Box3(), bb = new THREE.Box3();
@@ -480,7 +507,7 @@ const three = (() => {
     model?.userData.tick?.(nowT);
     R.render(scene, cam);
   }
-  return { show, hide, swing, tick };
+  return { prep, show, hide, swing, tick };
 })();
 
 /* ───────── 매 프레임 (연출 화면이 떠 있을 때만) ───────── */
@@ -891,7 +918,14 @@ export function closeGacha() {
   if (!active) return;
   active = false;
   reset();
+  el.root.style.pointerEvents = '';
   el.root.classList.add('hidden');
+  document.body.classList.remove('gacha-on');
+}
+// 나가기 준비: 뒤의 3D가 다시 돌게 하되(그림 준비용) 연출 화면은 덮은 채로, 누르기는 막음 → 준비가 끝나면 closeGacha (dress.js)
+export function uncoverBehind() {
+  if (!active) return;
+  el.root.style.pointerEvents = 'none';
   document.body.classList.remove('gacha-on');
 }
 export const gachaState = { get active() { return active; }, get mode() { return mode; } };

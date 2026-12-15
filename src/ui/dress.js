@@ -397,9 +397,10 @@ async function doGacha(count) {
   saveUnseen(pool, r.results); // 연출 중 화면이 꺼져도 다음에 다시 볼 수 있게 (나가기에서 지움)
   gs.playGacha(r.results.map((x) => ({ it: ITEM[x.item] || { id: x.item, name: x.item, grade: x.grade, cat: '' }, grade: x.grade, dup: x.dup, pieces: x.pieces })), gachaPity(pool));
 }
+let exiting = false;
 function exitGacha() {
-  gachaMod?.closeGacha();
-  document.body.classList.remove('pz-gacha'); // 꾸미기 창 다시 (뽑기 기계 연출 때 숨김)
+  if (exiting) return;
+  exiting = true;
   shopBusy = false;
   clearUnseen();
   const res = lastPull || [];
@@ -409,7 +410,19 @@ function exitGacha() {
   const best = [...res].sort((a, b) => rank(b.grade) - rank(a.grade))[0];
   if (best && ITEM[best.item]) select(best.item);
   renderDress();
-  runAchCheck(400); // 업적 알림은 연출이 끝난 뒤에
+  // 🛟 뽑기 화면은 덮은 채로 뒤의 3D(입어 보기·🏓 랠리)부터 다시 돌려 그림 준비(셰이더)를 그래픽 카드가 따로 끝낸 뒤에 걷는다 (최대 1.5초)
+  //   예전엔 걷는 순간 한꺼번에 만들어 멈칫 → 약한 노트북은 그래픽이 리셋될 수도 (12/15)
+  world.rewarm?.();
+  gachaMod?.uncoverBehind?.();
+  const t0 = performance.now();
+  const done = () => {
+    exiting = false;
+    gachaMod?.closeGacha();
+    document.body.classList.remove('pz-gacha'); // 꾸미기 창 다시 (뽑기 기계 연출 때 숨김)
+    runAchCheck(400); // 업적 알림은 연출이 끝난 뒤에
+  };
+  const wait = () => (world.isWarm !== false || performance.now() - t0 > 1500 ? done() : requestAnimationFrame(wait));
+  requestAnimationFrame(() => requestAnimationFrame(wait)); // 뒤 3D가 한 프레임 돌아 준비를 시작한 뒤부터 확인
 }
 // 🎁 못 본 뽑기 결과 다시 보기 (새로고침 뒤 꾸미기를 열 때) — 한 번 보여 주면 지운다
 function showUnseen(u) {

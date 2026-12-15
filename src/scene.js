@@ -512,7 +512,32 @@ export function createWorld(canvas) {
   const slow = { last: 0, lag: 0, t: 0, dt: 0 };
   const fxPos = new THREE.Vector3();
   let fxLast = 0;
-  let warm = false, warm0 = false;
+  let warm = false, warm0 = false, viewWarm = 2; // viewWarm: 음수 = 기다리는 프레임 · 0 = 준비 걸기 · 1 = 준비 중 · 2 = 됨
+  // 지금 카메라에 보이는 것만 모아 뒤에서 준비 — 이미 있는 셰이더는 그대로 다시 씀 (compile에 장면을 통째로 주면 숨긴 것까지 훑어서 필요한 것의 몇 배를 만듦)
+  const wvFr = new THREE.Frustum(), wvM = new THREE.Matrix4();
+  function warmView() {
+    if (!renderer.compileAsync) return Promise.resolve();
+    scene.updateMatrixWorld(); camera.updateMatrixWorld();
+    wvFr.setFromProjectionMatrix(wvM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const list = [];
+    scene.traverseVisible((o) => {
+      if (!(o.isMesh || o.isSprite || o.isPoints || o.isLine) || !o.material || !o.layers.test(camera.layers)) return;
+      if (o.frustumCulled && !(o.isSprite ? wvFr.intersectsSprite(o) : wvFr.intersectsObject(o))) return;
+      list.push(o);
+    });
+    if (!list.length) return Promise.resolve();
+    const g = new THREE.Group();
+    g.children = list; // 부모는 그대로 두고 훑을 목록만 (compile은 훑기만 하고 옮기지 않음)
+    // 그림(텍스처)도 그래픽 카드에 미리 — 한 프레임에 4ms까지만 나눠 올림 (warmArena와 같은 방법)
+    const texs = new Set();
+    for (const o of list) for (const m of [].concat(o.material)) for (const k of ['map', 'emissiveMap', 'alphaMap', 'normalMap']) if (m[k]?.isTexture) texs.add(m[k]);
+    const tq = [...texs];
+    const up = new Promise((res) => {
+      const step = () => { const t0 = performance.now(); while (tq.length && performance.now() - t0 < 4) renderer.initTexture(tq.shift()); if (tq.length) requestAnimationFrame(step); else res(); };
+      requestAnimationFrame(step);
+    });
+    return Promise.all([renderer.compileAsync(g, camera, scene).catch(() => {}), up]);
+  }
   let ballPrevY = 0, ballPrevVy = 0;
 
   const crowd = createCrowd(scene, makeCharacter); // 관중석 (관전 4단계): 관중도 선수와 같은 캐릭터
@@ -731,6 +756,16 @@ export function createWorld(canvas) {
         if (!warm0) { warm0 = true; (renderer.compileAsync ? renderer.compileAsync(scene, camera) : Promise.resolve()).catch(() => {}).then(() => (warm = true)); }
         return;
       }
+      if (viewWarm !== 2) { // rewarm() 뒤 (덮개 아래)
+        if (viewWarm < 0) { viewWarm++; return; } // 입어 보기·랠리 화면이 다 차려지도록 몇 프레임 기다림 (그리지는 않음)
+        if (viewWarm === 0) {
+          viewWarm = 1;
+          const ok = () => { if (viewWarm === 1) viewWarm = 2; };
+          warmView().then(ok);
+          setTimeout(ok, 2000); // 준비가 안 끝나도 2초 뒤엔 그냥 그린다 (화면이 멈춘 채로 남지 않게)
+        }
+        return;
+      }
       // 광장 분위기 시안 C·D (src/plazaLook.js): 광장을 그린 프레임에만 plazaSky가 postOn을 켬
       if (world.postOn && world.post) { world.postOn = false; world.post.render(scene, camera); }
       else { renderer.render(scene, camera); clearGrade(); }
@@ -738,7 +773,11 @@ export function createWorld(canvas) {
     setArena,
     warmArena,
     setPlaza,
-    get isWarm() { return warm; },
+    // 덮개(뽑기 화면 등)를 걷기 직전: 다음 프레임에 지금 카메라에 보이는 것 중 아직 그림 준비(셰이더)가 안 된 것만 골라
+    // 그래픽 카드가 따로 준비하게 하고(warmView), 끝날 때까지 그리지 않는다.
+    // 끝나면 isWarm = true (dress.js 뽑기 나가기 — 걷는 순간 🏓 랠리 화면 셰이더를 한꺼번에 만들어 멈칫하던 것, 12/15)
+    rewarm() { viewWarm = -4; },
+    get isWarm() { return warm && viewWarm === 2; },
     get plazaOn() { return plazaOn; },
     get plaza() { return plaza; },
     get arenaId() { return arenaId; },
