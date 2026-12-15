@@ -36,7 +36,9 @@ function build() {
   const q = (s) => root.querySelector(s);
   Object.assign(el, { root, stage: q('.gs-stage'), three: q('.gs-three'), reveal: q('.gs-reveal'), sum: q('.gs-sum'), exit: q('.gs-exit'), coins: q('.gs-coins'),
     hint: q('.gs-hint'), btns: q('.gs-btns'), pity: q('.gs-pity'), pityTxt: q('.gs-pity span'), pityBar: q('.gs-pity i') });
-  g2 = el.stage.getContext('2d');
+  // CPU로 그리는 그림판(willReadFrequently = 크롬·엣지가 그래픽 칩 가속을 끔): 12/15 Intel Iris Xe + 엣지에서
+  // 공 깨기·전설 등장처럼 2D가 가장 바쁜 순간마다 그래픽 칩 전체가 리셋됨(2D 리셋 → 뒤 3D도 꺼짐) → 뽑기 화면은 그래픽 칩을 안 쓰게
+  g2 = el.stage.getContext('2d', { willReadFrequently: true });
   // 그래픽 리셋 기록 (원인 찾기용, ui/crash.js의 최근 오류 20개에 같이 남김)
   el.stage.addEventListener('contextlost', () => noteGL('2D 리셋'));
   el.stage.addEventListener('contextrestored', () => noteGL('2D 돌아옴'));
@@ -444,9 +446,17 @@ function explode(x, y) {
 const three = (() => {
   let canvas = null;
   let R = null, scene, cam, holder, model, t0 = 0, swingT = -1, on = false;
+  // 3D가 꺼지면(그래픽 리셋) 그 뒤로는 탁구채도 미리 찍어 둔 큰 그림으로 (하얀 네모 ☹ 대신, 12/15)
+  let lost = false, shownIt = null;
+  function picOf(it) {
+    const pic = el.reveal.querySelector('.pic');
+    const src = bigImage(it);
+    if (pic && src) pic.innerHTML = `<img class="float" src="${src}" alt="">`;
+  }
   function init() {
     canvas = el.three;
-    R = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; if (on) { hide(); picOf(shownIt); } });
+    try { R = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); } catch { lost = true; return; }
     R.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     R.outputColorSpace = THREE.SRGBColorSpace;
     scene = new THREE.Scene();
@@ -460,7 +470,8 @@ const three = (() => {
   let ready = null; // { id, model }
   function prep(it) {
     try {
-      if (!R) init();
+      if (!R && !lost) init();
+      if (lost) return;
       if (ready?.id === it.id) return;
       const m = makePaddle(it);
       ready = { id: it.id, model: m };
@@ -468,13 +479,10 @@ const three = (() => {
     } catch { ready = null; }
   }
   function show(it) {
-    if (it.cat !== 'paddle') { // 탁구채가 아니면(몸 등) 크게 찍은 그림이 둥실 돌며 나온다
-      const pic = el.reveal.querySelector('.pic');
-      const src = bigImage(it);
-      if (pic && src) pic.innerHTML = `<img class="float" src="${src}" alt="">`;
-      return;
-    }
+    if (it.cat !== 'paddle' || lost) { picOf(it); return; } // 탁구채가 아니면(몸 등) 크게 찍은 그림이 둥실 돌며 나온다
     if (!R) init();
+    if (lost || !R) { picOf(it); return; }
+    shownIt = it;
     const s = canvas.clientWidth; R.setSize(s, s, false);
     if (model) holder.remove(model);
     model = ready?.id === it.id ? ready.model : makePaddle(it);
@@ -493,7 +501,7 @@ const three = (() => {
   function hide() { on = false; el.three?.classList.remove('on'); }
   function swing() { swingT = nowT; }
   function tick() {
-    if (!R || !on) return;
+    if (!R || !on || lost) return;
     const t = nowT - t0;
     // 위에서 천천히 내려오며 빠르게 돌다가 점점 느려져 앞을 본다
     const k = ease(t / 2.2);
