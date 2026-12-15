@@ -943,34 +943,36 @@ export function playSmashCut(kind, pos, e0 = 0, D = 3) {
   }
   if (kind === 'meteor') { // 시간표 = smashCutMeteor.js WT_M (zoom 0.15 · snap 0.22 · stage 0.48 · beam 0.62 · shatter 1.38 · throwAt 1.88 · hit 2.18)
     // 0.15~0.28 스냅 줌 보라 힘의 보석 점화 '웅—칭!'
-    sweep(0.15, 220, 880, 0.24, 0.12, 'triangle');
-    { const t = at2(0.24); if (t != null) { mode(out, t, 1568, 0.15, 0.35); mode(out, t + 0.03, 2349, 0.1, 0.32); } }
-    // 0.62 보라 에너지 광선 조사 + 행성 표면 균열 '쩌저적!'
-    sweep(0.62, 110, 420, 0.72, 0.16, 'sawtooth');
-    { const t = at2(0.62); if (t != null) mode(out, t, 56, 0.65, 0.65, 0.35); }
+    sweep(0.15, 180, 720, 0.24, 0.13, 'triangle');
+    { const t = at2(0.24); if (t != null) { mode(out, t, 1480, 0.14, 0.35); mode(out, t + 0.03, 2217, 0.09, 0.32); } }
+    // 0.48~1.38 압도적 초저음 우주 드론(34Hz+52Hz) + 보라 광선 조사 + 행성 균열 지진
+    { const t = at2(0.48); if (t != null) { mode(out, t, 34, 0.92, 0.95, 0.25); mode(out, t + 0.14, 52, 0.72, 0.8, 0.3); } }
+    sweep(0.62, 82, 320, 0.74, 0.18, 'sawtooth');
     [0.86, 1.04, 1.22].forEach((e, i) => {
       const t = at2(e);
-      if (t != null) { tick(out, t, 1800 + i * 500, 3, 0.42, 0.012); crackle(out, t, 14, 0.16, 1600, 5600, 0.24, 'bandpass'); }
+      if (t != null) { tick(out, t, 1600 + i * 450, 3, 0.46, 0.014); crackle(out, t, 16, 0.18, 1200, 4800, 0.28, 'bandpass'); }
     });
-    // 1.38 💥 행성 겉면 산산조각 '파과광!!'
+    // 1.38 💥 행성 겉면 산산조각 '콰과과광!!' (이중 초저음 + 거대 암석 파쇄)
     {
       const t = at2(1.38);
       if (t != null) {
-        mode(out, t, 38, 0.95, 0.42, 0.4);
-        burst(out, t, { type: 'lowpass', f: 1100, q: 0.55, amp: 0.75, a: 0.002, d: 0.3 });
-        crackle(out, t + 0.03, 36, 0.45, 1400, 7200, 0.35, 'bandpass');
+        mode(out, t, 30, 1.05, 0.55, 0.35);
+        mode(out, t + 0.02, 46, 0.85, 0.42, 0.4);
+        burst(out, t, { type: 'lowpass', f: 950, q: 0.5, amp: 0.86, a: 0.002, d: 0.38 });
+        crackle(out, t + 0.03, 42, 0.52, 1000, 6200, 0.38, 'bandpass');
       }
     }
     // 1.88 ☄️ 끌어내려 투척 — 대기권 화염 돌입 '화아아악—!'
-    sweep(1.88, 920, 180, 0.32, 0.14, 'sawtooth');
-    noise(1.88, 2200, 420, 0.36, 0.24);
+    sweep(1.88, 780, 130, 0.36, 0.17, 'sawtooth');
+    noise(1.88, 1800, 320, 0.4, 0.28);
     // 2.18 '☄️ 심판!!' 핵심 운석 폭발 점화
     {
       const t = at2(2.18);
       if (t != null) {
-        mode(out, t, 40, 0.92, 0.36, 0.45);
-        burst(out, t, { type: 'lowpass', f: 1400, q: 0.6, amp: 0.72, a: 0.002, d: 0.24 });
-        mode(out, t + 0.01, 523.3, 0.16, 0.45); mode(out, t + 0.01, 784, 0.12, 0.42);
+        mode(out, t, 32, 1.02, 0.45, 0.4);
+        mode(out, t + 0.01, 52, 0.78, 0.36, 0.45);
+        burst(out, t, { type: 'lowpass', f: 1200, q: 0.55, amp: 0.82, a: 0.002, d: 0.28 });
+        mode(out, t + 0.01, 440, 0.16, 0.48); mode(out, t + 0.01, 659.3, 0.12, 0.44);
       }
     }
     noise(D - 0.68, 3000, 500, 0.2, 0.15); // 탁구대로 돌아옴

@@ -78,27 +78,27 @@ export function createMeteorCut({ camera, fx, root, setCam, fitBg, stageShow, st
   floor.rotation.x = -Math.PI / 2;
   grp.add(floor);
 
-  // 🪐 거대한 3D 위성(달) 그룹: 내부 용암/보라 코어 + 바깥 암석 지각 + 보라빛 균열 껍질 + 후광
+  // 🪐 하늘을 통째로 짓누르는 초거대 3D 위성(달) 그룹: 짙은 흑요석 암석 지각 + 붉은 용암/보라 코어 + 식(Eclipse) 중력 고리 + 핏빛·보라 균열
   const moonGrp = new THREE.Group();
   grp.add(moonGrp);
   const moonCoreMat = new THREE.MeshStandardMaterial({
-    color: '#ff6e2a', emissive: '#a826ff', emissiveIntensity: 0.9,
-    roughness: 0.4, metalness: 0.1, flatShading: true,
+    color: '#ff3412', emissive: '#9412ff', emissiveIntensity: 1.25,
+    roughness: 0.35, metalness: 0.12, flatShading: true,
   });
-  const moonCore = new THREE.Mesh(new THREE.IcosahedronGeometry(1.26, 2), moonCoreMat);
+  const moonCore = new THREE.Mesh(new THREE.IcosahedronGeometry(2.15, 2), moonCoreMat);
   moonGrp.add(moonCore);
 
   const moonCrustMat = new THREE.MeshStandardMaterial({
-    color: '#6e5058', emissive: '#2c1026', emissiveIntensity: 0.25,
-    roughness: 0.92, metalness: 0.08, flatShading: true, transparent: true, opacity: 1,
+    color: '#2a1a22', emissive: '#140512', emissiveIntensity: 0.2,
+    roughness: 0.96, metalness: 0.05, flatShading: true, transparent: true, opacity: 1,
   });
-  const moonCrustGeo = new THREE.IcosahedronGeometry(1.48, 2);
+  const moonCrustGeo = new THREE.IcosahedronGeometry(2.45, 2);
   {
-    // 울퉁불퉁한 크레이터 지형감
+    // 깊고 거친 크레이터·절벽 지형감
     const p = moonCrustGeo.attributes.position, v = new THREE.Vector3();
     for (let i = 0; i < p.count; i++) {
       v.fromBufferAttribute(p, i);
-      const bump = 1 + 0.065 * Math.sin(v.x * 4.5 + v.y * 3.8) * Math.cos(v.z * 4.2);
+      const bump = 1 + 0.095 * Math.sin(v.x * 3.4 + v.y * 2.9) * Math.cos(v.z * 3.2);
       v.multiplyScalar(bump);
       p.setXYZ(i, v.x, v.y, v.z);
     }
@@ -111,22 +111,30 @@ export function createMeteorCut({ camera, fx, root, setCam, fitBg, stageShow, st
     map: crackShellTex(), transparent: true, opacity: 0,
     depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
   });
-  const moonCrack = new THREE.Mesh(new THREE.SphereGeometry(1.56, 24, 18), moonCrackMat);
+  const moonCrack = new THREE.Mesh(new THREE.SphereGeometry(2.58, 24, 18), moonCrackMat);
   moonGrp.add(moonCrack);
 
+  // 행성을 감싸며 일그러지는 어두운 보라 식(Eclipse) 중력 고리
+  const eclipseRingMat = new THREE.MeshBasicMaterial({
+    color: '#a826ff', transparent: true, opacity: 0,
+    depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  });
+  const eclipseRing = new THREE.Mesh(new THREE.RingGeometry(2.65, 3.25, 40), eclipseRingMat);
+  moonGrp.add(eclipseRing);
+
   const moonAura = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: fxTex('glow'), color: '#c44dff', transparent: true, opacity: 0,
+    map: fxTex('glow'), color: '#9e1eff', transparent: true, opacity: 0,
     depthWrite: false, blending: THREE.AdditiveBlending,
   }));
-  moonAura.scale.setScalar(4.8);
+  moonAura.scale.setScalar(8.4);
   moonGrp.add(moonAura);
 
-  // 💜 친 사람 손/탁구채에서 점화되는 힘의 보석(Power Gem) + 행성으로 뻗는 보라빛 에너지 광선
+  // 💜 친 사람 손/탁구채에서 점화되는 힘의 보석(Power Gem) + 행성으로 뻗는 굵고 압도적인 보라빛 에너지 광선
   const gemMat = new THREE.MeshStandardMaterial({
-    color: '#f4c6ff', emissive: '#b832ff', emissiveIntensity: 2.2,
+    color: '#f4c6ff', emissive: '#b832ff', emissiveIntensity: 2.4,
     roughness: 0.1, metalness: 0.25, flatShading: true,
   });
-  const gemMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.085, 0), gemMat);
+  const gemMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.095, 0), gemMat);
   grp.add(gemMesh);
   const gemGlow = new THREE.Sprite(new THREE.SpriteMaterial({
     map: fxTex('glow'), color: '#d45cff', transparent: true, opacity: 0,
@@ -134,16 +142,16 @@ export function createMeteorCut({ camera, fx, root, setCam, fitBg, stageShow, st
   }));
   grp.add(gemGlow);
 
-  const beamGeo = new THREE.CylinderGeometry(0.075, 0.045, 1, 8, 1, true);
+  const beamGeo = new THREE.CylinderGeometry(0.14, 0.065, 1, 8, 1, true);
   beamGeo.rotateX(Math.PI / 2);
   const beamMat = new THREE.MeshBasicMaterial({
-    color: '#c842ff', transparent: true, opacity: 0,
+    color: '#b828ff', transparent: true, opacity: 0,
     depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
   });
   const beam = new THREE.Mesh(beamGeo, beamMat);
   grp.add(beam);
 
-  const beamCoreGeo = new THREE.CylinderGeometry(0.028, 0.018, 1, 8, 1, true);
+  const beamCoreGeo = new THREE.CylinderGeometry(0.045, 0.024, 1, 8, 1, true);
   beamCoreGeo.rotateX(Math.PI / 2);
   const beamCoreMat = new THREE.MeshBasicMaterial({
     color: '#fff2ff', transparent: true, opacity: 0,
@@ -152,41 +160,41 @@ export function createMeteorCut({ camera, fx, root, setCam, fitBg, stageShow, st
   const beamCore = new THREE.Mesh(beamCoreGeo, beamCoreMat);
   grp.add(beamCore);
 
-  // ☄️ 행성에서 뜯겨 나와 대기권 화염 운석우로 변하는 3D 거대 암석 파편 18개
-  const chunkGeo = new THREE.DodecahedronGeometry(0.24, 0);
-  const flameGeo = new THREE.ConeGeometry(0.28, 1.05, 7, 1, true);
-  flameGeo.rotateX(-Math.PI / 2); // 뒤쪽(-Z)으로 화염 꼬리
+  // ☄️ 행성에서 뜯겨 나와 시야를 짓누르며 쏟아지는 초거대 3D 암석 파편 18개
+  const chunkGeo = new THREE.DodecahedronGeometry(0.38, 0);
+  const flameGeo = new THREE.ConeGeometry(0.46, 1.75, 7, 1, true);
+  flameGeo.rotateX(-Math.PI / 2); // 뒤쪽(-Z)으로 거대한 대기권 화염 꼬리
   const chunkRockMat = new THREE.MeshStandardMaterial({
-    color: '#5a3f46', emissive: '#b430ff', emissiveIntensity: 0.75,
-    roughness: 0.85, flatShading: true,
+    color: '#2b1820', emissive: '#941eff', emissiveIntensity: 0.85,
+    roughness: 0.92, flatShading: true,
   });
   const chunkFireMat = new THREE.MeshBasicMaterial({
-    color: '#ff5a18', transparent: true, opacity: 0,
+    color: '#ff4210', transparent: true, opacity: 0,
     depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
   });
   const chunks = [];
   for (let i = 0; i < CHUNKS; i++) {
     const g = new THREE.Group();
     const rock = new THREE.Mesh(chunkGeo, chunkRockMat);
-    const sc = rnd(0.75, 1.55);
-    rock.scale.set(sc * rnd(0.85, 1.25), sc * rnd(0.7, 1.15), sc * rnd(0.85, 1.25));
+    const sc = rnd(0.95, 2.05);
+    rock.scale.set(sc * rnd(0.85, 1.3), sc * rnd(0.65, 1.15), sc * rnd(0.85, 1.3));
     const fl = new THREE.Mesh(flameGeo, chunkFireMat);
-    fl.position.z = -0.52 * sc;
+    fl.position.z = -0.82 * sc;
     fl.scale.setScalar(sc);
     g.add(rock, fl);
     g.visible = false;
     grp.add(g);
     const th = (i / CHUNKS) * Math.PI * 2 + rnd(-0.2, 0.2);
-    const ph = rnd(-0.6, 0.75);
+    const ph = rnd(-0.55, 0.72);
     chunks.push({
       g, rock, fl,
       dx: Math.cos(th) * Math.cos(ph),
       dy: Math.sin(ph),
       dz: Math.sin(th) * Math.cos(ph),
-      spread: rnd(1.5, 2.8),
-      delay: rnd(0, 0.22),
-      rx: rnd(-4, 4), ry: rnd(-4, 4),
-      tx: rnd(-2.2, 2.2), ty: rnd(-0.2, 1.6), tz: rnd(0.5, 2.4),
+      spread: rnd(1.8, 3.3),
+      delay: rnd(0, 0.24),
+      rx: rnd(-1.8, 1.8), ry: rnd(-1.8, 1.8), // 무거울수록 천천히 회전!
+      tx: rnd(-2.5, 2.5), ty: rnd(-0.3, 1.5), tz: rnd(0.6, 2.8),
     });
   }
 
@@ -404,32 +412,35 @@ export function createMeteorCut({ camera, fx, root, setCam, fitBg, stageShow, st
       const fov = 40 - 23 * easeOut(lin(e, WT_M.zoom, WT_M.snap)) - 1.5 * lin(e, WT_M.snap, WT_M.stage);
       setCam(tA, tB, fov, 1);
     } else if (e < WT_M.throwAt) {
-      // 로우 앵글: 친 사람(전경 아래) + 하늘을 채운 거대 3D 행성(위)을 한 화면에!
+      // 극단적 바닥 로우 앵글: 땅바닥에서 올려다보며 하늘을 통째로 짓누르는 초거대 행성의 위압감 극대화!
       const k = ease(lin(e, WT_M.stage, WT_M.throwAt));
-      const shPunch = spike(e, WT_M.shatter, 0.02, 0.28, 1);
-      camera.up.set(sx * (-0.07 + 0.04 * k), 1, 0).normalize();
-      tA.set(ch.x + sx * (1.42 - 0.18 * k), 0.56 - 0.06 * k, ch.z + f * (2.15 - 0.2 * k));
-      tB.set(ch.x - sx * (0.3 + 0.25 * k), 1.48 + 0.42 * k, ch.z - f * (1.0 + 0.5 * k));
-      setCam(tA, tB, 52 - 5 * k - 5 * shPunch, 1);
+      const shPunch = spike(e, WT_M.shatter, 0.02, 0.34, 1);
+      camera.up.set(sx * (-0.09 + 0.03 * k), 1, 0).normalize();
+      tA.set(ch.x + sx * (1.32 - 0.16 * k), 0.28 - 0.04 * k, ch.z + f * (2.25 - 0.15 * k));
+      tB.set(ch.x - sx * (0.25 + 0.22 * k), 1.95 + 0.65 * k, ch.z - f * (1.4 + 0.6 * k));
+      setCam(tA, tB, 58 - 6 * k - 6 * shPunch, 1);
     } else if (e < ret) {
-      // 끌어내려 투척 → 대기권 화염 운석우 쇄도 → 핵심 운석(= 탁구공) 폭발 점화!
+      // 끌어내려 투척 → 시야를 덮는 불타는 암석우 쇄도 → 핵심 운석 폭발!
       const k = ease(lin(e, WT_M.throwAt, ret));
-      const hitPunch = spike(e, WT_M.hit, 0.018, 0.26, 1);
-      camera.up.set(sx * (0.06 * (1 - k)), 1, 0).normalize();
-      const lx = ch.x * 0.35 + p[0] * 0.65, ly = 0.92 * 0.35 + p[1] * 0.65 + 0.08, lz = ch.z * 0.35 + p[2] * 0.65;
-      tA.set(lx + sx * (1.36 - 0.4 * k), ly - 0.18 + 0.22 * k + 0.12 * hitPunch, lz + f * (1.78 - 0.28 * k + 0.2 * hitPunch));
-      setCam(tA, tB.set(lx, ly, lz), 46 - 7 * k - 6 * hitPunch, 1);
+      const hitPunch = spike(e, WT_M.hit, 0.018, 0.28, 1);
+      camera.up.set(sx * (0.08 * (1 - k)), 1, 0).normalize();
+      const lx = ch.x * 0.35 + p[0] * 0.65, ly = 0.92 * 0.35 + p[1] * 0.65 + 0.1, lz = ch.z * 0.35 + p[2] * 0.65;
+      tA.set(lx + sx * (1.38 - 0.42 * k), ly - 0.32 + 0.24 * k + 0.14 * hitPunch, lz + f * (1.82 - 0.28 * k + 0.22 * hitPunch));
+      setCam(tA, tB.set(lx, ly + 0.06, lz), 49 - 8 * k - 7 * hitPunch, 1);
     } else {
       // 탁구대로 복귀 (D-0.3 완전 원복)
       camera.up.set(0, 1, 0);
       const k = 1 - ease(lin(e, ret, D - 0.3));
       setCam(tA.set(p[0] + sx * 0.6, p[1] + 0.35, p[2] + f * 1.0), tB.set(p[0], p[1], p[2] - f * 0.4), 46, k);
     }
-    if (c.shake > 0.001) {
-      camera.position.x += (Math.random() - 0.5) * c.shake * 0.085;
-      camera.position.y += (Math.random() - 0.5) * c.shake * 0.085;
+    // 땅이 울리는 지속 저주파 지진 진동 (광선 조사·파쇄·운석우 쇄도 동안 멈추지 않는 공포감)
+    const rumble = e >= WT_M.beam && e < ret ? (e >= WT_M.throwAt ? 0.36 : 0.14 + 0.22 * lin(e, WT_M.beam, WT_M.shatter)) : 0;
+    const sh = Math.max(c.shake, rumble);
+    if (sh > 0.001) {
+      camera.position.x += (Math.random() - 0.5) * sh * 0.095;
+      camera.position.y += (Math.random() - 0.5) * sh * 0.095;
     }
-    c.shake *= 0.83;
+    c.shake *= 0.84;
   }
 
   return {
@@ -457,14 +468,15 @@ export function createMeteorCut({ camera, fx, root, setCam, fitBg, stageShow, st
         stageShow.add(topOf(ball));
         stageShow.add(root);
         const bg = getBg();
-        if (bg) fitBg(bg, 1.04 + 0.14 * lin(e, WT_M.stage, ret), 0.03 * Math.sin(e * 1.1), -0.04);
+        if (bg) fitBg(bg, 1.05 + 0.16 * lin(e, WT_M.stage, ret), 0.02 * Math.sin(e * 0.8), -0.05);
         const firePhase = lin(e, WT_M.throwAt, WT_M.hit);
-        stageLight.sky.set('#c468ff').lerp(new THREE.Color('#ff8e48'), firePhase);
-        stageLight.ground.set('#381434').lerp(new THREE.Color('#5a2016'), firePhase);
-        stageLight.hi = 1.6;
-        stageLight.sun.set('#e8a2ff').lerp(new THREE.Color('#ffaa5a'), firePhase);
-        stageLight.si = 2.6;
-        stageLight.sunPos.set(ch.x - sx * 1.2, 4.2, ch.z - f * 2.5);
+        // 어둡고 묵직한 고대비 조명: 행성 그림자 아래 눌린 느낌 → 화염 돌입 시 핏빛 주홍 역광
+        stageLight.sky.set('#8c38d6').lerp(new THREE.Color('#e6521e'), firePhase);
+        stageLight.ground.set('#1a071c').lerp(new THREE.Color('#3b100a'), firePhase);
+        stageLight.hi = 1.08 + 0.28 * firePhase;
+        stageLight.sun.set('#cc78ff').lerp(new THREE.Color('#ff8838'), firePhase);
+        stageLight.si = 2.15 + 0.65 * firePhase;
+        stageLight.sunPos.set(ch.x - sx * 1.4, 4.6, ch.z - f * 2.8);
         stageLight.sunAt.set(ch.x, 0.9, ch.z);
         c.stage = { bg: bg || fallbackBg, show: stageShow, light: stageLight };
       } else c.stage = null;
@@ -472,25 +484,29 @@ export function createMeteorCut({ camera, fx, root, setCam, fitBg, stageShow, st
       floor.visible = dustPts.visible = onStage;
       floor.position.set(ch.x, 0.002, ch.z);
 
-      // 🪐 거대 위성 자리: 친 사람 뒤쪽 위 하늘 (로우 앵글 카메라에 꽉 차게!)
-      const moonX = ch.x - sx * 1.05, moonY = 3.35, moonZ = ch.z - f * 3.55;
+      // 🪐 초거대 위성 자리: 하늘 전체를 짓누르듯 가까이·묵직하게! (매우 느린 자전 = 압도적 질량감)
+      const moonX = ch.x - sx * 0.9, moonY = 3.85, moonZ = ch.z - f * 3.85;
       moonGrp.visible = onStage;
       if (onStage) {
         moonGrp.position.set(moonX, moonY, moonZ);
-        moonGrp.rotation.y = e * 0.22;
+        moonGrp.rotation.y = e * 0.055; // 무거울수록 천천히!
         const crackK = lin(e, WT_M.beam, WT_M.shatter);
-        const shK = lin(e, WT_M.shatter, WT_M.shatter + 0.32);
-        // 산산조각 전 지각이 부풀고 균열이 강하게 빛남 → 파쇄 후 지각이 흩어져 사라지며 붉은·보라 코어 노출!
+        const shK = lin(e, WT_M.shatter, WT_M.shatter + 0.36);
         moonCrust.visible = shK < 0.95;
-        moonCrust.scale.setScalar(1 + 0.05 * crackK + 0.22 * shK);
+        moonCrust.scale.setScalar(1 + 0.04 * crackK + 0.24 * shK);
         moonCrustMat.opacity = Math.max(0, 1 - shK);
         moonCrack.visible = crackK > 0.02 && shK < 0.85;
-        moonCrackMat.opacity = Math.min(1, crackK * 1.15) * (1 - shK);
-        moonCrack.scale.setScalar(1 + 0.06 * crackK + 0.16 * shK);
-        moonCore.scale.setScalar(0.95 + 0.12 * Math.sin(e * 18) * crackK + 0.08 * shK);
-        moonCoreMat.emissive.set('#a826ff').lerp(new THREE.Color('#ff5418'), lin(e, WT_M.throwAt, WT_M.hit));
-        moonAura.material.opacity = 0.25 + 0.65 * crackK + 0.35 * spike(e, WT_M.shatter, 0.02, 0.35, 1);
-        moonAura.material.color.set(e >= WT_M.throwAt ? '#ff6a28' : '#c44dff');
+        moonCrackMat.opacity = Math.min(1, crackK * 1.25) * (1 - shK);
+        moonCrack.scale.setScalar(1 + 0.05 * crackK + 0.18 * shK);
+        moonCore.scale.setScalar(0.95 + 0.1 * Math.sin(e * 14) * crackK + 0.1 * shK);
+        moonCoreMat.emissive.set('#9412ff').lerp(new THREE.Color('#ff3410'), lin(e, WT_M.throwAt, WT_M.hit));
+        eclipseRing.lookAt(camera.position);
+        eclipseRing.rotateZ(e * 0.45);
+        eclipseRing.scale.setScalar(0.92 + 0.18 * crackK + 0.45 * shK);
+        eclipseRingMat.opacity = (0.28 + 0.55 * crackK) * (1 - 0.6 * lin(e, WT_M.throwAt, ret));
+        eclipseRingMat.color.set(e >= WT_M.throwAt ? '#ff4614' : '#a826ff');
+        moonAura.material.opacity = 0.32 + 0.68 * crackK + 0.4 * spike(e, WT_M.shatter, 0.02, 0.38, 1);
+        moonAura.material.color.set(e >= WT_M.throwAt ? '#ff4a18' : '#9e1eff');
       }
 
       // 친 사람 자세: 하늘로 팔을 높이 들어 힘의 보석 조사 → 1.88 아래(상대 방향)로 묵직하게 끌어내려 투척!
@@ -687,33 +703,36 @@ export function createMeteorCut({ camera, fx, root, setCam, fitBg, stageShow, st
         o.sfx.style.opacity = '0';
       }
 
-      // 비네트: 보라 에너지 → 투척 후 붉은 대기권 화염으로 전환
-      const vigOp = (0.35 + 0.45 * lin(e, WT_M.beam, WT_M.hit)) * (1 - lin(e, ret, D - 0.3));
+      // 압도적 어둠·화염 비네트: 행성 그림자에 짓눌리는 무력감 → 투척 후 핏빛 대기권 화염
+      const vigOp = (0.58 + 0.38 * lin(e, WT_M.beam, WT_M.hit)) * (1 - lin(e, ret, D - 0.3));
       o.vig.style.opacity = (e >= WT_M.stage ? vigOp : 0).toFixed(2);
       o.vig.style.boxShadow = e >= WT_M.throwAt
-        ? 'inset 0 0 26vh rgba(255,82,22,.64)'
-        : 'inset 0 0 24vh rgba(172,42,255,.58)';
+        ? 'inset 0 0 34vh rgba(18,2,8,.88), inset 0 0 18vh rgba(255,66,18,.72)'
+        : 'inset 0 0 36vh rgba(8,2,16,.92), inset 0 0 16vh rgba(154,28,255,.55)';
 
       // 번쩍: 스냅 줌 · 행성 파쇄 · 심판 스매시 · 탁구대 복귀
-      o.flash.style.background = e >= WT_M.throwAt ? '#ffe2c2' : '#f4d4ff';
+      o.flash.style.background = e >= WT_M.throwAt ? '#ffd8b0' : '#ebd0ff';
       o.flash.style.opacity = Math.max(
         spike(e, WT_M.stage, 0.03, 0.12, 0.72),
-        spike(e, WT_M.shatter, 0.015, 0.16, 0.88),
-        spike(e, WT_M.hit, 0.015, 0.18, 0.88),
+        spike(e, WT_M.shatter, 0.012, 0.18, 0.94),
+        spike(e, WT_M.hit, 0.012, 0.2, 0.94),
         spike(e, ret, 0.04, 0.18, 0.7),
       ).toFixed(2);
 
-      // 임팩트 프레임 (행성 파쇄 1.38 & 심판 스매시 2.18)
+      // 임팩트 프레임: 파쇄 직전 0.05초 숨 멎는 암전 → 흑백 반전 파쇄 & 심판 스매시!
       const cv = getCanvas?.();
       if (cv) {
-        const shImp = e >= WT_M.shatter && e < WT_M.shatter + 0.11 ? (e < WT_M.shatter + 0.055 ? 1 : 2) : 0;
-        const hitImp = e >= WT_M.hit && e < WT_M.hit + 0.11 ? (e < WT_M.hit + 0.055 ? 3 : 4) : 0;
-        const imp = hitImp || shImp;
+        const preDread = e >= WT_M.shatter - 0.055 && e < WT_M.shatter ? 5 : 0;
+        const shImp = e >= WT_M.shatter && e < WT_M.shatter + 0.12 ? (e < WT_M.shatter + 0.06 ? 1 : 2) : 0;
+        const hitImp = e >= WT_M.hit && e < WT_M.hit + 0.12 ? (e < WT_M.hit + 0.06 ? 3 : 4) : 0;
+        const imp = hitImp || shImp || preDread;
         if (imp) {
-          cv.style.filter = imp === 1 || imp === 3
-            ? 'grayscale(1) invert(1) contrast(3.2)'
-            : imp === 2 ? 'contrast(2.4) saturate(2.5) hue-rotate(-15deg)' : 'contrast(2.6) saturate(2.6) brightness(1.12)';
-          cv.style.transform = imp === 1 || imp === 3 ? 'scale(1.045)' : 'scale(1.02)';
+          cv.style.filter = imp === 5
+            ? 'brightness(0.32) contrast(2.2) saturate(0.4)'
+            : imp === 1 || imp === 3
+              ? 'grayscale(1) invert(1) contrast(3.6)'
+              : imp === 2 ? 'contrast(2.6) saturate(2.4) hue-rotate(-18deg)' : 'contrast(2.8) saturate(2.6) brightness(1.1)';
+          cv.style.transform = imp === 5 ? 'scale(1.015)' : imp === 1 || imp === 3 ? 'scale(1.055)' : 'scale(1.025)';
           c.filtered = true; c.shifted = true;
         } else if (c.filtered || c.shifted) {
           resetCanvas(c);

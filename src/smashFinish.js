@@ -310,13 +310,13 @@ export function createSmashFinish(scene, camera, fx, sfx) {
   const passBikes = [makeNeonBike(), makeNeonBike()];
   for (const b of passBikes) neonRoot.add(b);
 
-  // ☄️ 소품: 하늘에서 급강하하는 거대 3D 운석 + 발밑 그림자 + 불타는 크레이터 + 흩어지는 암석 파편 6개
+  // ☄️ 소품: 하늘에서 급강하하는 초거대 3D 흑요석 운석 + 상대를 집어삼키는 칠흑 그림자 + 거대 크레이터 + 흩어지는 암석 파편 6개
   const metRoot = new THREE.Group();
   metRoot.visible = false;
   root.add(metRoot);
   const metShadow = new THREE.Mesh(
-    new THREE.CircleGeometry(1.0, 28),
-    new THREE.MeshBasicMaterial({ color: '#140418', transparent: true, opacity: 0.65, depthWrite: false }),
+    new THREE.CircleGeometry(1.85, 32),
+    new THREE.MeshBasicMaterial({ color: '#08020c', transparent: true, opacity: 0.85, depthWrite: false }),
   );
   metShadow.rotation.x = -Math.PI / 2;
   metShadow.position.y = 0.008;
@@ -325,21 +325,21 @@ export function createSmashFinish(scene, camera, fx, sfx) {
   const metCraterTex = canvasTex(256, 256, (g, w) => {
     const m = w / 2;
     const gr = g.createRadialGradient(m, m, 8, m, m, m * 0.95);
-    gr.addColorStop(0, 'rgba(255,112,32,0.92)');
-    gr.addColorStop(0.32, 'rgba(54,14,26,0.9)');
-    gr.addColorStop(0.7, 'rgba(24,8,20,0.68)');
-    gr.addColorStop(1, 'rgba(12,4,14,0)');
+    gr.addColorStop(0, 'rgba(255,90,22,0.96)');
+    gr.addColorStop(0.32, 'rgba(34,8,18,0.95)');
+    gr.addColorStop(0.7, 'rgba(14,4,12,0.78)');
+    gr.addColorStop(1, 'rgba(8,2,10,0)');
     g.fillStyle = gr; g.fillRect(0, 0, w, w);
     g.lineCap = 'round';
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2;
-      g.strokeStyle = i % 3 === 0 ? 'rgba(210,88,255,0.88)' : 'rgba(255,112,32,0.9)';
-      g.lineWidth = 4.5;
-      g.beginPath(); g.moveTo(m, m); g.lineTo(m + Math.cos(a) * m * 0.88, m + Math.sin(a) * m * 0.88); g.stroke();
+      g.strokeStyle = i % 3 === 0 ? 'rgba(196,68,255,0.92)' : 'rgba(255,92,24,0.94)';
+      g.lineWidth = 5;
+      g.beginPath(); g.moveTo(m, m); g.lineTo(m + Math.cos(a) * m * 0.9, m + Math.sin(a) * m * 0.9); g.stroke();
     }
   });
   const metCrater = new THREE.Mesh(
-    new THREE.CircleGeometry(1.45, 32),
+    new THREE.CircleGeometry(2.15, 32),
     new THREE.MeshBasicMaterial({ map: metCraterTex, transparent: true, depthWrite: false }),
   );
   metCrater.rotation.x = -Math.PI / 2;
@@ -348,26 +348,26 @@ export function createSmashFinish(scene, camera, fx, sfx) {
 
   const metDrop = new THREE.Group();
   const metRockMat = new THREE.MeshStandardMaterial({
-    color: '#4a2632', emissive: '#ff4810', emissiveIntensity: 1.15,
-    roughness: 0.78, flatShading: true,
+    color: '#26141c', emissive: '#ff380c', emissiveIntensity: 1.2,
+    roughness: 0.9, flatShading: true,
   });
-  const metRock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.68, 1), metRockMat);
+  const metRock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15, 1), metRockMat);
   const metFlame = new THREE.Mesh(
-    new THREE.ConeGeometry(0.76, 2.2, 10, 1, true),
-    new THREE.MeshBasicMaterial({ color: '#ff641c', transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+    new THREE.ConeGeometry(1.28, 3.4, 10, 1, true),
+    new THREE.MeshBasicMaterial({ color: '#ff4e14', transparent: true, opacity: 0.86, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
   );
-  metFlame.position.y = 1.1;
+  metFlame.position.y = 1.75;
   metDrop.add(metRock, metFlame);
   metRoot.add(metDrop);
 
-  const metDebGeo = new THREE.DodecahedronGeometry(0.16, 0);
+  const metDebGeo = new THREE.DodecahedronGeometry(0.24, 0);
   const metDebris = [];
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2 + 0.3;
     const m = new THREE.Mesh(metDebGeo, metRockMat);
     m.visible = false;
     metRoot.add(m);
-    metDebris.push({ m, vx: Math.cos(a) * rnd(1.4, 2.4), vz: Math.sin(a) * rnd(1.4, 2.4), vy: rnd(1.8, 3.0) });
+    metDebris.push({ m, vx: Math.cos(a) * rnd(1.5, 2.6), vz: Math.sin(a) * rnd(1.5, 2.6), vy: rnd(1.9, 3.2) });
   }
 
   // △ 소품: 발밑 삼각 결계 마법진 + 3개의 보라 빛 기둥 + 머리 위 빙빙 도는 기절 별 3개
@@ -732,28 +732,37 @@ export function createSmashFinish(scene, camera, fx, sfx) {
 
     const dropK = lin(e, MET.drop, MET.impact);
     const hit = e >= MET.impact;
-    // 발밑 그림자: 운석이 가까워질수록 빠르게 커짐
+    // 발밑 그림자: 상대를 통째로 집어삼키듯 칠흑같이 빠르게 커짐
     metShadow.visible = !c.me && e >= MET.drop && !hit;
     if (metShadow.visible) {
-      const sc = 0.18 + 1.18 * dropK * dropK;
+      const sc = 0.2 + 1.25 * dropK * dropK;
       metShadow.scale.setScalar(sc);
-      metShadow.material.opacity = 0.25 + 0.52 * dropK;
+      metShadow.material.opacity = 0.35 + 0.55 * dropK;
     }
-    // 하늘에서 불타는 거대 운석 급강하
-    metDrop.visible = !c.me && e >= MET.drop && !hit;
+    // 하늘에서 초거대 흑요석 운석이 묵직하게 급강하 → 직격 후 크레이터에 잠시 꽂혀 짓누름!
+    const embedFade = 1 - lin(e, MET.impact + 0.45, c.D - 0.35);
+    metDrop.visible = !c.me && e >= MET.drop && embedFade > 0.02;
     if (metDrop.visible) {
-      metDrop.position.set(0, 6.2 * (1 - dropK * dropK) + 0.55, 0);
-      metRock.rotation.x += dt * 6; metRock.rotation.y += dt * 4.5;
+      if (!hit) {
+        metDrop.position.set(0, 7.2 * (1 - dropK * dropK) + 0.65, 0);
+        metDrop.scale.setScalar(1);
+        metRock.rotation.x += dt * 2.2; metRock.rotation.y += dt * 1.6; // 무거울수록 천천히!
+        metFlame.visible = true;
+      } else {
+        metDrop.position.set(0, 0.35 * embedFade, 0);
+        metDrop.scale.setScalar(Math.max(0.01, 0.92 * embedFade));
+        metFlame.visible = false;
+      }
     }
     // 직격 순간! 대폭발 + 크레이터 + 파편 비산
     if (hit && !c.smashed) {
       c.smashed = true;
       fx.hit((emit) => {
-        emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.14, grow: 10.5, life: 0.36, speed: 0, up: 0, add: true });
-        emit({ tex: 'ring', n: 1, color: '#ff5a18', size: 0.11, grow: 8.6, life: 0.5, speed: 0, up: 0, add: true, wait: 0.025 });
-        emit({ tex: 'ring', n: 1, color: '#c842ff', size: 0.09, grow: 7.2, life: 0.58, speed: 0, up: 0, add: true, wait: 0.05 });
-        emit({ tex: 'star4', n: 20, color: ['#ffffff', '#ffbe48', '#ff4810', '#d45cff'], size: 0.075, grow: 0.65, life: 0.56, speed: 4.2, up: 1.6, g: 5, add: true, spin: 10 });
-        emit({ tex: 'puff', n: 10, color: '#3b242c', size: 0.14, grow: 2.8, life: 0.95, speed: 1.8, up: 0.9, drag: 2.4, alpha: 0.72 });
+        emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.18, grow: 12.5, life: 0.38, speed: 0, up: 0, add: true });
+        emit({ tex: 'ring', n: 1, color: '#ff4810', size: 0.14, grow: 10.2, life: 0.54, speed: 0, up: 0, add: true, wait: 0.025 });
+        emit({ tex: 'ring', n: 1, color: '#a826ff', size: 0.11, grow: 8.4, life: 0.62, speed: 0, up: 0, add: true, wait: 0.05 });
+        emit({ tex: 'star4', n: 24, color: ['#ffffff', '#ffbe48', '#ff380c', '#c842ff'], size: 0.082, grow: 0.72, life: 0.6, speed: 4.5, up: 1.8, g: 5, add: true, spin: 8 });
+        emit({ tex: 'puff', n: 14, color: '#24141c', size: 0.18, grow: 3.2, life: 1.05, speed: 2.0, up: 1.0, drag: 2.2, alpha: 0.82 });
       }, [p.x, 0.55, p.z], 2);
     }
     metCrater.visible = hit;
@@ -765,26 +774,26 @@ export function createSmashFinish(scene, camera, fx, sfx) {
     // 흩어지는 암석 파편 6개
     const dtHit = e - MET.impact;
     for (const d of metDebris) {
-      d.m.visible = !c.me && hit && dtHit < 1.1;
+      d.m.visible = !c.me && hit && dtHit < 1.15;
       if (d.m.visible) {
         const y = Math.max(0.08, 0.45 + d.vy * dtHit - 4.8 * dtHit * dtHit);
         d.m.position.set(d.vx * dtHit, y, d.vz * dtHit);
-        d.m.rotation.x += dt * 5; d.m.rotation.z += dt * 4;
-        d.m.scale.setScalar(Math.max(0.01, 1 - lin(dtHit, 0.65, 1.1)));
+        d.m.rotation.x += dt * 3; d.m.rotation.z += dt * 2.5;
+        d.m.scale.setScalar(Math.max(0.01, 1 - lin(dtHit, 0.7, 1.15)));
       }
     }
-    // 맞은 캐릭터: 크레이터 한가운데 납작 뻗고 그을린 연기 모락모락!
+    // 맞은 캐릭터: 크레이터 한가운데 납작 뻗고 검은 연기 모락모락!
     if (hit) {
       const sk = lin(e, MET.impact, MET.impact + 0.12);
       const recover = 1 - lin(e, c.D - 0.28, c.D);
-      ch.body.position.y += -0.3 * sk * recover;
-      ch.body.rotation.x = -0.38 * ease(sk) * recover;
-      if (e - c.flk > 0.18 && e < c.D - 0.3) {
+      ch.body.position.y += -0.34 * sk * recover;
+      ch.body.rotation.x = -0.42 * ease(sk) * recover;
+      if (e - c.flk > 0.16 && e < c.D - 0.3) {
         c.flk = e;
-        fx.hit((emit) => emit({ tex: 'puff', n: 1, color: '#4c3840', size: 0.08, grow: 2.2, life: 0.68, speed: 0.18, up: 0.65, g: -0.2, alpha: 0.55 }), [p.x, 0.82, p.z], 2);
+        fx.hit((emit) => emit({ tex: 'puff', n: 1, color: '#2b1b24', size: 0.1, grow: 2.5, life: 0.72, speed: 0.2, up: 0.7, g: -0.2, alpha: 0.65 }), [p.x, 0.82, p.z], 2);
       }
     }
-    // 내 화면: 정면으로 거대 운석 돌진 → 화면 방사형 균열 + 화염·보라 비네트 + 섬광!
+    // 내 화면: 그림자로 시야가 어두워지다 초거대 운석이 화면 100%를 덮으며 돌진 → 방사형 균열 + 핏빛·칠흑 비네트 + 섬광!
     if (c.me) {
       const o = overlay();
       if (o) {
@@ -792,13 +801,16 @@ export function createSmashFinish(scene, camera, fx, sfx) {
         const rockShow = e >= MET.drop && !hit;
         o.mrock.style.opacity = rockShow ? '1' : '0';
         if (rockShow) {
-          const sc = 0.18 + 2.2 * dropK * dropK;
-          o.mrock.style.transform = `translate(-50%,-50%) scale(${sc.toFixed(3)}) rotate(${(dropK * 95).toFixed(1)}deg)`;
+          const sc = 0.22 + 3.1 * dropK * dropK;
+          o.mrock.style.transform = `translate(-50%,-50%) scale(${sc.toFixed(3)}) rotate(${(dropK * 55).toFixed(1)}deg)`;
         }
         const fade = 1 - lin(e, c.D - 0.5, c.D);
         o.mcr.style.opacity = hit ? fade.toFixed(2) : '0';
-        o.mv.style.opacity = hit ? fade.toFixed(2) : (dropK * 0.45).toFixed(2);
-        o.mfl.style.opacity = hit ? (0.85 * (1 - lin(e, MET.impact, MET.impact + 0.24))).toFixed(2) : '0';
+        o.mv.style.boxShadow = hit
+          ? 'inset 0 0 34vh rgba(12,2,8,.92), inset 0 0 18vh rgba(255,66,18,.82)'
+          : 'inset 0 0 42vh rgba(6,2,12,.94)';
+        o.mv.style.opacity = hit ? fade.toFixed(2) : (0.35 + dropK * 0.62).toFixed(2);
+        o.mfl.style.opacity = hit ? (0.94 * (1 - lin(e, MET.impact, MET.impact + 0.26))).toFixed(2) : '0';
       }
     }
   }
