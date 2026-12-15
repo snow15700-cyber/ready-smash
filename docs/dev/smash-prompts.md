@@ -45,4 +45,4 @@
 | ⚔️ 무사 일섬 | `public/smash-bg/samurai.webp` | ✅ 적용 완료 (70KB) |
 | ❄️ 영원한 겨울 | `public/smash-bg/winter.webp` | ✅ 적용 완료 (66KB) |
 | 🤠 황야의 한 발 | `public/smash-bg/western.webp` | ✅ 적용 완료 (69KB) |
-| 🥖 갓 구운 스매시! | `public/smash-bg/bakery.webp` | ✅ 적용 완료 (104KB) |
+| 🍳 반숙 후라이 스매시 | `public/smash-bg/bakery.webp` | ✅ 적용 완료 (104KB) |

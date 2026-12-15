@@ -17,7 +17,7 @@ export const CUT_INFO = {
   winter: { name: '영원한 겨울', badge: '氷', band: ['#051d3a', '#1b7ec9', '#c8f4ff'] },
   samurai: { name: '⚔️ 무사 일섬', band: ['#2a0a0a', '#b3122a', '#ffe9e0'] }, // 장면은 smashCutSamurai.js
   western: { name: '🤠 황야의 한 발', band: ['#220e05', '#c96a1c', '#ffe9a8'] }, // 장면은 smashCutWestern.js
-  bakery: { name: '🥖 갓 구운 스매시!', band: ['#522d16', '#e8a248', '#fff4d2'] }, // 장면은 smashCutBakery.js
+  bakery: { name: '🍳 반숙 후라이 스매시', band: ['#3e1d08', '#ffae24', '#fffdf5'] }, // 장면은 smashCutBakery.js
 };
 
 const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));

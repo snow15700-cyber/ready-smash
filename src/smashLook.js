@@ -39,9 +39,9 @@ export const SMASH_LOOKS = {
     trail: { head: '#fff2b8', tail: '#9e968e', w: 0.062, len: 0.28, alpha: 0.94, add: false, zig: 0 }, // 금빛 탄환 + 화약 연기 꼬리
   },
   bakery: {
-    name: '🥖 갓 구운 스매시!', legend: true,
-    glow: [[0, 'rgba(255,255,245,1)'], [0.28, 'rgba(255,228,130,0.94)'], [0.62, 'rgba(235,155,60,0.42)'], [1, 'rgba(210,120,35,0)']],
-    trail: { head: '#ffe278', tail: '#fff7e6', w: 0.074, len: 0.25, alpha: 0.94, add: false, zig: 0 }, // 노릇한 금빛 + 하얀 밀가루 꼬리
+    name: '🍳 반숙 후라이 스매시', legend: true,
+    glow: [[0, 'rgba(255,254,242,1)'], [0.28, 'rgba(255,186,42,0.95)'], [0.62, 'rgba(255,130,20,0.45)'], [1, 'rgba(220,90,10,0)']],
+    trail: { head: '#ffaa1c', tail: '#fffef6', w: 0.076, len: 0.25, alpha: 0.95, add: false, zig: 0 }, // 진한 노른자 오렌지 + 하얀 흰자 꼬리
   },
   comic: {
     name: '💢 만화',
@@ -200,30 +200,31 @@ function scorchTex() {
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
   });
 }
-// 🥖 탁구대에 남는 밀가루 '푸석!' + 녹는 버터 한 조각 (갓 구운 스매시)
+// 🍳 탁구대에 남는 계란 후라이 '철썩!' 자국 (반숙 후라이 스매시)
 function flourButterTex() {
   return canvasTex(256, 256, (g, w) => {
     const m = w / 2;
-    const gr = g.createRadialGradient(m, m, 6, m, m, m);
-    gr.addColorStop(0, 'rgba(255,253,246,0.96)');
-    gr.addColorStop(0.45, 'rgba(255,248,232,0.75)');
-    gr.addColorStop(0.8, 'rgba(255,244,220,0.28)');
-    gr.addColorStop(1, 'rgba(255,244,220,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, w, w);
-    // 흩뿌려진 밀가루 방울
-    g.fillStyle = 'rgba(255,252,244,0.85)';
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2 + rnd(-0.2, 0.2), r = rnd(48, 108);
-      g.beginPath(); g.arc(m + Math.cos(a) * r, m + Math.sin(a) * r, rnd(5, 14), 0, Math.PI * 2); g.fill();
+    // 물결치는 흰자 + 노릇한 가장자리
+    g.save(); g.translate(m, m);
+    g.beginPath();
+    const pts = 18;
+    for (let i = 0; i <= pts; i++) {
+      const a = (i / pts) * Math.PI * 2;
+      const r = 84 + Math.sin(a * 3 + 0.6) * 16 + Math.cos(a * 5) * 9;
+      const x = Math.cos(a) * r, y = Math.sin(a) * r;
+      if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
     }
-    // 가운데 녹는 노란 버터 한 조각
-    g.save(); g.translate(m, m); g.rotate(0.24);
-    g.fillStyle = 'rgba(255,216,74,0.55)';
-    g.beginPath(); g.ellipse(0, 4, 38, 30, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#ffe566'; g.strokeStyle = '#d9981e'; g.lineWidth = 4;
-    g.beginPath(); g.roundRect(-24, -22, 48, 44, 8); g.fill(); g.stroke();
-    g.fillStyle = 'rgba(255,255,245,0.65)';
-    g.beginPath(); g.roundRect(-16, -15, 16, 10, 4); g.fill();
+    g.closePath();
+    const wg = g.createRadialGradient(0, 0, 20, 0, 0, 108);
+    wg.addColorStop(0, '#fffef8'); wg.addColorStop(0.72, '#fff9e6'); wg.addColorStop(0.9, '#e8b366'); wg.addColorStop(1, '#b8742a');
+    g.fillStyle = wg; g.fill();
+    g.strokeStyle = 'rgba(155,88,24,0.65)'; g.lineWidth = 4; g.stroke();
+    // 가운데 탱글탱글 주황 노른자 + 윤기 하이라이트
+    const yg = g.createRadialGradient(-8, -8, 4, 0, 0, 42);
+    yg.addColorStop(0, '#ffe052'); yg.addColorStop(0.55, '#ff9d18'); yg.addColorStop(1, '#d96608');
+    g.fillStyle = yg; g.beginPath(); g.arc(4, 2, 38, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255,255,245,0.85)';
+    g.beginPath(); g.ellipse(-10, -11, 11, 6, -0.5, 0, Math.PI * 2); g.fill();
     g.restore();
   });
 }
@@ -731,13 +732,14 @@ export function smashImage(it, px = 128) {
     for (let i = 0; i <= n * 2; i++) { const a = (i / (n * 2)) * Math.PI * 2 - Math.PI / 2, r = (i % 2 ? 19 : 46) * k; g[i ? 'lineTo' : 'moveTo'](m + Math.cos(a) * r, m + Math.sin(a) * r); }
     g.closePath(); g.fillStyle = '#ffd452'; g.strokeStyle = '#6b2c08'; g.lineWidth = 5 * k; g.stroke(); g.fill();
     g.fillStyle = '#2b1104'; g.beginPath(); g.arc(m, m, 9 * k, 0, Math.PI * 2); g.fill();
-  } else if (id === 'bakery') { // 민트 토스터 + 튀어나오는 노릇한 빵
-    g.fillStyle = '#f2a43b'; g.strokeStyle = '#5c2e12'; g.lineWidth = 4.5 * k;
-    g.beginPath(); g.roundRect(36 * k, 22 * k, 56 * k, 42 * k, 12 * k); g.fill(); g.stroke();
-    g.fillStyle = '#ffe566'; g.beginPath(); g.roundRect(54 * k, 32 * k, 20 * k, 14 * k, 4 * k); g.fill();
-    g.fillStyle = '#7ee0c6'; g.strokeStyle = '#3d5e54'; g.lineWidth = 5 * k;
-    g.beginPath(); g.roundRect(24 * k, 56 * k, 80 * k, 48 * k, 14 * k); g.fill(); g.stroke();
-    g.fillStyle = '#ff9a52'; g.beginPath(); g.arc(107 * k, 74 * k, 7 * k, 0, Math.PI * 2); g.fill();
+  } else if (id === 'bakery') { // 프라이팬 위 반숙 계란 후라이
+    g.strokeStyle = '#1c1c22'; g.lineWidth = 10 * k; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(86 * k, 86 * k); g.lineTo(110 * k, 110 * k); g.stroke();
+    g.fillStyle = '#2d2d36'; g.strokeStyle = '#15151a'; g.lineWidth = 5 * k;
+    g.beginPath(); g.arc(58 * k, 58 * k, 40 * k, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#fffef6'; g.beginPath(); g.arc(58 * k, 58 * k, 27 * k, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ff9d18'; g.beginPath(); g.arc(60 * k, 58 * k, 14 * k, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(55 * k, 53 * k, 4 * k, 0, Math.PI * 2); g.fill();
   } else { // 기본: 반짝이는 공 + 고리
     g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 6 * k; g.beginPath(); g.arc(m, m, 40 * k, 0, Math.PI * 2); g.stroke();
     const st = 10; g.beginPath();

@@ -19,8 +19,8 @@ const BW = 0.74, BH = 1.62; // 얼음 덩어리 크기 (캐릭터: 머리 꼭대
 const SAM = { still: 0.5, slash: [0.5, 0.58, 0.66], hat: 0.8, sit: 1.0 };
 // 🤠 황야의 한 발 시간표: 0.05 총알 구멍 '탕!' + 연기 → 0.25~0.85 빙글 한 바퀴 → 0.85 털썩 → 0.65~1.9 회전초 데굴데굴
 const WST = { hit: 0.05, spin0: 0.25, sit: 0.85, tumble0: 0.6 };
-// 🥖 갓 구운 스매시 시간표: 0.06 밀가루 와르르 → 0.55 하얗게 뒤집어씀 → 0.78~1.12 고개 젖히며 '흐읍...' → 1.12 '에취!!' 밀가루 펑!
-const BAK = { pour: 0.06, covered: 0.52, inhale: 0.76, sneeze: 1.12 };
+// 🍳 반숙 후라이 스매시 시간표: 0.05 달걀 낙하 → 0.28 머리 위 '탁! 철썩!' 계란 후라이 얹힘 → 0.92 어이없어 털썩
+const BAK = { drop: 0.05, splat: 0.28, sit: 0.92 };
 const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 
 export function createSmashFinish(scene, camera, fx, sfx) {
@@ -166,14 +166,19 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%">${hole(48, 46)}${hole(58, 56)}</svg>`;
     ui.appendChild(west);
     ui.west = west; ui.wv = west.querySelector('.wv'); ui.bh = [...west.querySelectorAll('.bh')];
-    // 🥖 내가 밀가루를 뒤집어썼을 때: 화면 가장자리에 하얀 밀가루가 퍽! 묻고 '에취!!' 순간 후— 날아감
+    // 🍳 내가 계란 후라이를 맞았을 때: 화면 한가운데에 계란 후라이가 '철썩!' 부딪혔다 아래로 스르륵 미끄러져 내림
     const bak = document.createElement('div');
-    bak.style.cssText = 'position:absolute;inset:0;display:none;font-family:"Black Han Sans",Jua,sans-serif;';
+    bak.style.cssText = 'position:absolute;inset:0;display:none;';
     bak.innerHTML = `
-      <div class="bf" style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%, rgba(255,252,244,.16) 24%, rgba(255,250,238,.68) 66%, rgba(255,253,246,.96) 100%);opacity:0"></div>
-      <div class="bsn" style="position:absolute;left:50%;top:36%;transform:translate(-50%,-50%) scale(0.5);opacity:0;padding:1.2vh 3.4vh;border-radius:999px;background:#fffdf7;border:.5vh solid #6b3d20;color:#5c2e12;font-size:min(6vh,8.5vw);box-shadow:0 8px 26px rgba(60,30,10,.38);white-space:nowrap">🤧 에취!!</div>`;
+      <div class="bv" style="position:absolute;inset:0;box-shadow:inset 0 0 18vh rgba(255,175,30,.65);opacity:0"></div>
+      <svg class="begg" viewBox="0 0 220 220" style="position:absolute;left:50%;top:44%;width:48vh;height:48vh;margin:-24vh 0 0 -24vh;opacity:0;filter:drop-shadow(0 12px 24px rgba(80,40,5,.38))">
+        <path d="M110 24 C150 18 190 48 196 86 C204 128 186 178 144 192 C108 204 54 196 34 160 C14 124 22 68 54 42 C72 28 88 26 110 24 Z" fill="#fffef7" stroke="#e2a854" stroke-width="5"/>
+        <circle cx="112" cy="112" r="42" fill="url(#yolkG)"/>
+        <ellipse cx="96" cy="96" rx="12" ry="6.5" transform="rotate(-28 96 96)" fill="rgba(255,255,248,.88)"/>
+        <defs><radialGradient id="yolkG" cx="38%" cy="35%" r="65%"><stop offset="0%" stop-color="#ffe254"/><stop offset="60%" stop-color="#ff9b18"/><stop offset="100%" stop-color="#d86408"/></radialGradient></defs>
+      </svg>`;
     ui.appendChild(bak);
-    ui.bak = bak; ui.bf = bak.querySelector('.bf'); ui.bsn = bak.querySelector('.bsn');
+    ui.bak = bak; ui.bv = bak.querySelector('.bv'); ui.begg = bak.querySelector('.begg');
     return ui;
   }
 
@@ -199,38 +204,29 @@ export function createSmashFinish(scene, camera, fx, sfx) {
   );
   westRoot.add(tumble);
 
-  // 🥖 소품: 하얀 밀가루 바닥 웅덩이 · 몸 위 밀가루 코팅 · '에취!!' 말풍선
+  // 🍳 소품: 떨어지는 3D 달걀 · 머리 꼭대기에 '철썩!' 얹히는 3D 계란 후라이
   const bakRoot = new THREE.Group();
   bakRoot.visible = false;
   root.add(bakRoot);
-  const flourFloorTex = canvasTex(256, 256, (g, w) => {
-    const m = w / 2;
-    const gr = g.createRadialGradient(m, m, 8, m, m, m);
-    gr.addColorStop(0, 'rgba(255,253,246,0.95)'); gr.addColorStop(0.6, 'rgba(255,250,238,0.68)'); gr.addColorStop(1, 'rgba(255,250,238,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, w, w);
-  });
-  const flourFloor = new THREE.Mesh(new THREE.CircleGeometry(0.95, 28), new THREE.MeshBasicMaterial({ map: flourFloorTex, transparent: true, depthWrite: false }));
-  flourFloor.rotation.x = -Math.PI / 2;
-  flourFloor.position.y = 0.005;
-  bakRoot.add(flourFloor);
-  const flourCoatMat = new THREE.MeshStandardMaterial({ color: '#fffdf7', roughness: 0.98, transparent: true, opacity: 0.72, depthWrite: false });
-  const flourCoat = new THREE.Group();
-  const fcBody = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 12), flourCoatMat);
-  fcBody.scale.set(1, 1.4, 0.95); fcBody.position.y = 0.65;
-  const fcHead = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), flourCoatMat);
-  fcHead.position.y = 1.18;
-  flourCoat.add(fcBody, fcHead);
-  bakRoot.add(flourCoat);
-  const sneezeTex = canvasTex(256, 128, (g, w, h) => {
-    g.fillStyle = '#fffdf7'; g.strokeStyle = '#6b3d20'; g.lineWidth = 7;
-    g.beginPath(); g.roundRect(12, 14, w - 24, h - 42, 34); g.fill(); g.stroke();
-    g.beginPath(); g.moveTo(w * 0.44, h - 30); g.lineTo(w * 0.38, h - 6); g.lineTo(w * 0.54, h - 30); g.fill();
-    g.font = '900 46px "Black Han Sans", Jua, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = '#5c2e12'; g.fillText('에취!!', w / 2, h * 0.42);
-  });
-  const sneezeSign = new THREE.Sprite(new THREE.SpriteMaterial({ map: sneezeTex, transparent: true, depthWrite: false, depthTest: false }));
-  sneezeSign.renderOrder = 13;
-  bakRoot.add(sneezeSign);
+  const dropEgg = new THREE.Mesh(
+    new THREE.SphereGeometry(0.12, 16, 12),
+    new THREE.MeshStandardMaterial({ color: '#f7e1c4', roughness: 0.42 }),
+  );
+  dropEgg.scale.set(1, 1.28, 1);
+  bakRoot.add(dropEgg);
+  const headEgg = new THREE.Group();
+  const heWhite = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.24, 0.27, 0.035, 18),
+    new THREE.MeshStandardMaterial({ color: '#fffef6', roughness: 0.45 }),
+  );
+  heWhite.scale.set(1.12, 1, 0.95);
+  const heYolk = new THREE.Mesh(
+    new THREE.SphereGeometry(0.105, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.6),
+    new THREE.MeshStandardMaterial({ color: '#ff9d18', emissive: '#e86800', emissiveIntensity: 0.22, roughness: 0.16 }),
+  );
+  heYolk.position.y = 0.012;
+  headEgg.add(heWhite, heYolk);
+  bakRoot.add(headEgg);
 
   let cur = null;
   function hide() {
@@ -363,75 +359,72 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       }
     }
   }
-  // 🥖 갓 구운 스매시 마무리: 밀가루 와르르 뒤집어씀 → 고개 젖히며 '흐읍...' → '에취!!' 밀가루 구름 펑!
+  // 🍳 반숙 후라이 스매시 마무리: 달걀이 머리 위로 '탁!' 깨지며 계란 후라이(🍳) 철썩! → 어이없어 털썩
   function bakery(c, e, dt, cam) {
     const ch = c.char, p = ch.group.position;
     bakRoot.position.set(p.x, 0, p.z);
     if (cam && !c.me) pullCam(c, e, p);
-    // 0.06~0.52: 위에서 하얀 밀가루가 와르르 쏟아짐!
-    if (e >= BAK.pour && e < BAK.covered && e - c.flk > 0.065) {
+    // 0.05~0.28: 커다란 달걀이 머리 위로 뚝! 낙하
+    dropEgg.visible = !c.me && e >= BAK.drop && e < BAK.splat;
+    if (dropEgg.visible) {
+      const dk = lin(e, BAK.drop, BAK.splat);
+      dropEgg.position.set(0, 2.45 - 1.08 * dk * dk, 0);
+      dropEgg.rotation.set(dk * 4, 0, dk * 2.5);
+    }
+    // 0.28: '탁! 철썩!!' 껍질 조각 & 노른자 방울 팡!
+    if (e >= BAK.splat && !c.cut) {
+      c.cut = 1;
+      fx.hit((emit) => {
+        emit({ tex: 'ring', n: 1, color: '#fff4cc', size: 0.08, grow: 5.5, life: 0.34, speed: 0, up: 0, add: true });
+        emit({ tex: 'dot', n: 14, color: ['#fffdf5', '#f7e1c4', '#ffae24', '#ff8c1a'], size: 0.018, life: 0.52, speed: 2.2, up: 1.1, g: 5.5 });
+        emit({ tex: 'puff', n: 5, color: '#fffdf7', size: 0.07, grow: 2.1, life: 0.65, speed: 0.4, up: 0.7, g: -0.25, alpha: 0.68 });
+      }, [p.x, 1.38, p.z], 2);
+    }
+    // 모락모락 김
+    if (e > BAK.splat && e < c.D - 0.35 && e - c.flk > 0.16) {
       c.flk = e;
-      fx.hit((emit) => {
-        emit({ tex: 'puff', n: 5, color: '#fffdf7', size: 0.11, grow: 1.9, life: 0.65, speed: 0.55, up: -1.4, g: 3.5, alpha: 0.85, spread: 0.25 });
-        emit({ tex: 'dot', n: 6, color: ['#ffffff', '#fff6dc'], size: 0.018, life: 0.55, speed: 0.7, up: -1.6, g: 4.5, spread: 0.28 });
-      }, [p.x, 1.85, p.z], 2);
+      fx.hit((emit) => emit({ tex: 'puff', n: 1, color: '#fffdf7', size: 0.05, grow: 2.0, life: 0.65, speed: 0.14, up: 0.65, g: -0.2, alpha: 0.52 }), [p.x, 1.42, p.z], 2);
     }
-    // 바닥 밀가루 웅덩이
-    flourFloor.visible = e >= BAK.pour;
-    flourFloor.scale.setScalar(0.25 + 0.85 * ease(lin(e, BAK.pour, BAK.covered)));
-    flourFloor.material.opacity = 1 - lin(e, c.D - 0.38, c.D);
-    // 몸 위 하얀 밀가루 코팅 (0.12~1.12 쌓였다가 '에취!!' 순간 펑 날아감)
-    flourCoat.visible = !c.me && e >= BAK.pour + 0.06 && e < BAK.sneeze + 0.18;
-    if (flourCoat.visible) {
-      const ck = ease(lin(e, BAK.pour + 0.06, BAK.covered));
-      const blow = lin(e, BAK.sneeze, BAK.sneeze + 0.18);
-      flourCoat.scale.setScalar(0.85 + 0.18 * ck + 0.45 * blow);
-      flourCoatMat.opacity = (0.72 * ck) * (1 - blow);
+    // 0.92: 어안이 벙벙해 털썩 주저앉음
+    const sk = lin(e, BAK.sit, BAK.sit + 0.14);
+    const bounce = e > BAK.sit + 0.14 ? 0.028 * Math.sin(lin(e, BAK.sit + 0.14, BAK.sit + 0.42) * Math.PI) : 0;
+    const dropY = -0.2 * sk * sk + bounce;
+    ch.body.position.y += dropY;
+    if (e >= BAK.splat && e < BAK.sit) {
+      // 철썩! 맞은 직후 어이없어 좌우로 부르르
+      const imp = Math.sin(e * 48) * 0.014 * (1 - lin(e, BAK.splat, BAK.sit));
+      p.x += imp;
+      ch.body.rotation.x = 0.12 * (1 - lin(e, BAK.splat, BAK.splat + 0.25));
+    } else if (e >= BAK.sit) {
+      ch.body.rotation.x = 0.24 * ease(lin(e, BAK.sit, BAK.sit + 0.28)) * (1 - lin(e, c.D - 0.25, c.D));
     }
-    // 캐릭터 움직임: 0.55~1.12 부르르 + 고개 뒤로 젖힘('흐읍...') → 1.12 '에취!!' 앞으로 팍 숙였다 뒤로 톡!
-    if (e < BAK.sneeze) {
-      const inh = ease(lin(e, BAK.inhale, BAK.sneeze));
-      const shiv = Math.sin(e * 52) * 0.014 * inh;
-      p.x += shiv;
-      ch.body.rotation.x = -0.34 * inh;
-      ch.body.position.y += 0.04 * inh;
-    } else {
-      const sn = ease(lin(e, BAK.sneeze, BAK.sneeze + 0.11));
-      const rec = 1 - ease(lin(e, BAK.sneeze + 0.28, c.D - 0.1));
-      ch.body.rotation.x = 0.52 * sn * rec;
-      ch.body.position.y += -0.1 * sn * rec;
-    }
-    // '에취!!' 순간: 거대한 밀가루 구름 + 빵 부스러기 펑!
-    if (e >= BAK.sneeze && !c.sat) {
+    if (e >= BAK.sit && !c.sat) {
       c.sat = true;
-      fx.hit((emit) => {
-        emit({ tex: 'ring', n: 1, color: '#fffdf7', size: 0.1, grow: 7.5, life: 0.4, speed: 0, up: 0, alpha: 0.8 });
-        emit({ tex: 'puff', n: 14, color: '#fffdf7', size: 0.11, grow: 2.5, life: 0.78, speed: 2.2, up: 0.65, drag: 2.5, alpha: 0.86 });
-        emit({ tex: 'star4', n: 8, color: ['#ffffff', '#ffe566'], size: 0.045, grow: 0.4, life: 0.45, speed: 2.4, up: 0.9, g: 3, add: true, spin: 9 });
-      }, [p.x, 1.05, p.z], 2);
+      fx.hit((emit) => emit({ tex: 'puff', n: 6, color: '#fff2d8', size: 0.075, grow: 2.1, life: 0.58, speed: 0.9, up: 0.16, drag: 3, alpha: 0.62 }), [p.x, 0.05, p.z], 2);
     }
-    // '에취!!' 말풍선
-    sneezeSign.visible = !c.me && e >= BAK.sneeze && e < c.D - 0.08;
-    if (sneezeSign.visible) {
-      const sk = back(lin(e, BAK.sneeze, BAK.sneeze + 0.16));
-      sneezeSign.position.set(0, 1.66 + 0.08 * sk, 0);
-      sneezeSign.scale.set(0.46 * sk, 0.23 * sk, 1);
-      sneezeSign.material.opacity = 1 - lin(e, c.D - 0.35, c.D - 0.08);
+    // 머리 꼭대기 3D 계란 후라이(🍳): 철썩! 얹혀서 캐릭터와 함께 내려감
+    headEgg.visible = !c.me && e >= BAK.splat && e < c.D - 0.08;
+    if (headEgg.visible) {
+      const ek = back(lin(e, BAK.splat, BAK.splat + 0.14));
+      const fade = 1 - lin(e, c.D - 0.28, c.D - 0.08);
+      headEgg.position.set(0, 1.35 + dropY, 0);
+      headEgg.scale.set(ek * fade, Math.max(0.01, (1.3 - 0.3 * ek) * fade), ek * fade);
+      headEgg.rotation.set(0.12 * Math.sin(e * 5), 0.3, 0.08);
     }
-    // 내 화면: 밀가루가 가장자리에 퍽! 덮였다 '에취!!' 순간 팍 날아감
+    // 내 화면: 화면 한가운데에 계란 후라이(🍳)가 '철썩!' 부딪혔다 아래로 스르륵 미끄러져 내림
     if (c.me) {
       const o = overlay();
       if (o) {
         o.style.display = 'block'; o.fr.style.opacity = '0'; o.cr.style.opacity = '0'; o.sam.style.display = 'none'; o.west.style.display = 'none'; o.bak.style.display = 'block';
-        const cov = e < BAK.sneeze ? 0.92 * lin(e, BAK.pour, BAK.covered) : 0.92 * (1 - lin(e, BAK.sneeze, BAK.sneeze + 0.45));
-        o.bf.style.opacity = cov.toFixed(2);
-        if (e >= BAK.sneeze && e < c.D - 0.1) {
-          const sk = back(lin(e, BAK.sneeze, BAK.sneeze + 0.15));
-          const fd = 1 - lin(e, c.D - 0.4, c.D - 0.1);
-          o.bsn.style.opacity = (Math.min(1, sk) * fd).toFixed(2);
-          o.bsn.style.transform = `translate(-50%,-50%) scale(${(0.55 + 0.52 * sk).toFixed(3)})`;
+        o.bv.style.opacity = (lin(e, BAK.splat, BAK.splat + 0.14) * (1 - lin(e, c.D - 0.45, c.D))).toFixed(2);
+        if (e >= BAK.splat) {
+          const sp = back(lin(e, BAK.splat, BAK.splat + 0.12));
+          const slide = ease(lin(e, BAK.splat + 0.22, c.D));
+          const fade = 1 - lin(e, c.D - 0.35, c.D);
+          o.begg.style.opacity = fade.toFixed(2);
+          o.begg.style.transform = `translateY(${(slide * 34).toFixed(1)}vh) scale(${(0.55 + 0.52 * sp).toFixed(3)}, ${(0.55 + 0.45 * sp + 0.12 * slide).toFixed(3)})`;
         } else {
-          o.bsn.style.opacity = '0';
+          o.begg.style.opacity = '0';
         }
       }
     }
