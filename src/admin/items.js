@@ -18,7 +18,7 @@ let onlyOff = false;
 
 const POOL_ORDER = ['char', 'arena', 'xmas'];
 const POOL_NAME = { char: '🎽 캐릭터 뽑기', arena: '🏓 탁구 뽑기', xmas: '🎄 크리스마스' };
-const GRADE_NAME = { common: '일반', rare: '고급', legend: '전설' };
+const GRADE_NAME = { common: '일반', rare: '고급', legend: '전설', myth: '신화' };
 const LOCK_TEXT = { xmas: '🎄 운영 탭에서 한꺼번에', ach: '🏆 업적 보상 (안 팖)' };
 const saleHtml = (on) => (on ? '<span class="adm-pill on">판매 중</span>' : '<span class="adm-pill bad">판매 중지</span>');
 
@@ -85,7 +85,7 @@ function draw(box, ctx) {
     else if (commonOn <= 2) sum += ` · <span class="adm-bad">일반 등급이 ${commonOn}종 남았어요 (모두 끄면 뽑기가 닫혀요)</span>`;
   }
 
-  const gOrder = { legend: 0, rare: 1, common: 2 };
+  const gOrder = { myth: -1, legend: 0, rare: 1, common: 2 };
   const catOrder = Object.keys(G?.CATS || {});
   const list = inPool
     .filter((i) => (!onlyOff || (!i.on_sale && !i.lock)) && (!q || i.id.toLowerCase().includes(q) || nameOf(i.id).toLowerCase().includes(q)))

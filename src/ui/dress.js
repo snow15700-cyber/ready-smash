@@ -2,12 +2,12 @@ import { ic } from '../icons.js';
 import { account, buyItem, equipEmotes, equipItem, gacha, loadShop, myEquip, testCoins, testEmotes, xmasGiftStatus } from '../account.js';
 import { initAudio, playHit, playTable, playUI } from '../audio.js';
 import { ACH } from '../achievements.js';
-import { CATS, EMOTE_SLOTS, GACHA_PRICE, GRADES, ITEM, ITEMS, POOLS, SALE_OFF, emoteSlots, equipped, forSale, poolOpen, poolPity, swatch } from '../items.js';
+import { CATS, EMOTE_SLOTS, GACHA_PRICE, GRADES, GRADE_ORDER, ITEM, ITEMS, POOLS, SALE_OFF, emoteSlots, equipped, forSale, inPool, isHigh, poolOpen, poolPity, swatch } from '../items.js';
 import { SEASON_XMAS } from '../xmas/flag.js';
 import { ONLINE } from '../net.js';
 import { hud } from './hud.js';
 import { closeWindow, show } from './screen.js';
-import { $, esc, setPreview, world } from './state.js';
+import { $, esc, preview, setPreview, world } from './state.js';
 import { setOf, setsWith, setBonusText } from '../sets.js';
 import { renderTitles, runAchCheck } from './titles.js';
 import { markStep } from './firstSteps.js';
@@ -24,7 +24,7 @@ const loadGacha = () => (gachaMod ? Promise.resolve(gachaMod) : (gachaLoad ||= i
 let dressTab = 'closet'; // closet | gacha | title
 export const dressTabNow = () => dressTab;
 // 광장이 연결 (ui/plaza.js → ui/plazaGacha.js): gachaIntro(count) = 뽑기 기계에서 캡슐이 굴러 나오는 연출 (Promise, 못 하면 바로 끝남)
-export const dressHooks = { gachaIntro: null, smashDemo: null }; // smashDemo(look) = 랠리에서 내가 스매시 (main.js) // 광장 카메라가 뽑기 탭이면 뽑기 기계를 비춘다 (ui/plaza.js)
+export const dressHooks = { gachaIntro: null, smashDemo: null, smashBusy: null }; // smashDemo(look) = 랠리에서 내가 스매시 (main.js) // 광장 카메라가 뽑기 탭이면 뽑기 기계를 비춘다 (ui/plaza.js)
 let shopTab = 'char'; // 뽑기 통 (char | arena | xmas)
 let closetCat = 'head'; // 옷장에서 보는 카테고리
 let closetGroup = 'char'; // 옷장 큰 탭 (char | pong, shop.md 8장)
@@ -60,6 +60,22 @@ export const setMsg = (html, ok = false) => { $('dress-msg').innerHTML = html; $
 const ARENA_CATS = ['bg', 'table', 'ball', 'paddle', 'smash']; // 🏓 탁구 탭은 모두 랠리 화면 (shop.md 8장 ②)
 // 💥 스매시 연출: 랠리에서 내가 한 번 스매시해서 보여 줌
 const showSmash = (it, cut = false) => { if (it?.cat === 'smash') dressHooks.smashDemo?.(it.fx || 'basic', cut ? { label: account.player?.nick || '' } : null); };
+// 🔴 뽑기에서 신화 스매시 공을 깬 순간: 뒤를 🏓 랠리 화면으로 바꾸고 그림 준비 → 뽑기 화면을 숨기고(hide) 바로 그 🎬 컷신 → 끝나면 원래대로
+//   (gachaShow.js mythCut이 끝나길 기다렸다가 빛기둥 등장을 이어서 함)
+async function mythCut(it, hide) {
+  if (!it?.fx || !dressHooks.smashDemo) return;
+  const old = preview;
+  setPreview({ look: { ...myEquip(), smash: it.id }, arena: true });
+  world.rewarm?.();
+  const t0 = performance.now();
+  await new Promise((ok) => { const w = () => (world.isWarm !== false || performance.now() - t0 > 1500 ? ok() : requestAnimationFrame(w)); requestAnimationFrame(() => requestAnimationFrame(w)); });
+  hide();
+  dressHooks.smashDemo(it.fx, { label: account.player?.nick || '', now: true });
+  const t1 = performance.now();
+  await new Promise((ok) => { const w = () => (!dressHooks.smashBusy?.() || performance.now() - t1 > 7000 ? ok() : requestAnimationFrame(w)); requestAnimationFrame(() => requestAnimationFrame(w)); });
+  await new Promise((ok) => setTimeout(ok, 350)); // 스매시가 날아가는 끝자락까지 조금
+  setPreview(old);
+}
 // 아이템 고르기 = 캐릭터에 입혀 보기
 function select(id) {
   selId = id;
@@ -174,7 +190,7 @@ function renderEmoteGrid() {
     return `<li class="${cls}" data-id="${it.id}">${corner}${swatch(it)}<span class="nm">${esc(it.name)}</span><i class="bar"></i></li>`;
   });
 }
-const gOrder = { common: 0, rare: 1, legend: 2 };
+const gOrder = { common: 0, rare: 1, legend: 2, myth: 3 };
 function renderSlots() {
   const slots = emoteSlots(myEquip());
   $('emote-slots').innerHTML = `<div class="es-head">${ic('hand')} 내 감정표현 <small>광장·승리 포즈에 쓸 ${EMOTE_SLOTS}개</small></div><div class="es-row">`
@@ -322,7 +338,7 @@ function renderSpot() {
   else acts += buyButtons(it);
   if (it.cat === 'paddle' || it.cat === 'ball') acts += '<button class="small" data-act="sound" title="소리 들어 보기">' + ic('volume') + '</button>';
   if (it.cat === 'smash') acts += '<button class="small" data-act="smash" title="랠리에서 한 번 더 스매시">▶ 스매시 보기</button>';
-  if (it.cat === 'smash' && it.grade === 'legend') acts += '<button class="small" data-act="smashcut" title="매치 포인트·랠리 30회+에 나오는 긴 연출">🎬 컷신 보기</button>';
+  if (it.cat === 'smash' && it.grade === 'myth') acts += '<button class="small" data-act="smashcut" title="매치 포인트·랠리 30회+에 나오는 긴 연출">🎬 컷신 보기</button>';
   $('spot-acts').innerHTML = acts;
 }
 
@@ -374,7 +390,7 @@ function renderGacha() {
   if (!SEASON_XMAS && shopTab === 'xmas') shopTab = 'char';
   for (const t of SHOP_TABS) $(`shop-tab-${t}`)?.classList.toggle('on', shopTab === t);
   const pool = shopTab;
-  const items = ITEMS.filter((i) => i.pool === pool && forSale(i));
+  const items = ITEMS.filter((i) => inPool(i, pool) && forSale(i)); // 🔴 신화는 모든 통에
   const coins = account.player?.coins ?? 0;
   const ready = !!account.shop;
   const headIcon = pool === 'char' ? ic('shirt') : pool === 'arena' ? ic('paddle') : '🎄';
@@ -393,9 +409,12 @@ function renderGacha() {
     $('gacha-desc').innerHTML = `${head}<p class="soon-box">${ic('lock')} 잠시 닫혀 있어요<br><small>일반 아이템이 들어오면 열려요</small></p>`
       + `<div class="pity-row">지금 들어 있는 것 ${items.length}종</div><ul class="pool-peek">${list}</ul>`;
   } else {
-    const hasLegend = items.some((i) => i.grade === 'legend');
+    const hasLegend = items.some((i) => isHigh(i.grade));
     const used = account.shop?.pity[pool] ?? 0;
-    const rates = Object.entries(GRADES).map(([g, v]) => `<span class="gbadge g-${g}">${v.name} ${Math.round(v.rate * 100)}%</span>`).join('');
+    // 🔴 판매 중인 신화가 없으면 그 2%는 일반으로 (서버 126과 같게) → 신화 칸은 안 보임
+    const hasMyth = items.some((i) => i.grade === 'myth');
+    const rate = (g) => GRADES[g].rate + (g === 'common' && !hasMyth ? GRADES.myth.rate : 0);
+    const rates = GRADE_ORDER.filter((g) => g !== 'myth' || hasMyth).map((g) => `<span class="gbadge g-${g}">${GRADES[g].name} ${Math.round(rate(g) * 100)}%</span>`).join('');
     $('gacha-desc').innerHTML = `${head}<div class="rates">${rates}</div>`
       + (hasLegend
         ? `<div class="pity-row">전설 보장까지 <em>${Math.max(0, pityMax - used)}번</em></div><div class="pity"><i style="width:${Math.min(100, (used / pityMax) * 100)}%"></i></div>`
@@ -418,7 +437,7 @@ function renderGacha() {
 let lastPull = null;
 const pullPool = () => shopTab;
 function gachaPity(pool) {
-  const hasLegend = ITEMS.some((i) => i.pool === pool && i.grade === 'legend' && forSale(i));
+  const hasLegend = ITEMS.some((i) => inPool(i, pool) && isHigh(i.grade) && forSale(i));
   return hasLegend ? { used: account.shop?.pity[pool] ?? 0, max: poolPity(pool) } : null;
 }
 async function doGacha(count) {
@@ -446,7 +465,7 @@ async function doGacha(count) {
       renderDress();
       return;
     }
-    gs.openGacha({ coins: () => account.player?.coins ?? 0, free: () => account.shop?.free ?? 0, price: GACHA_PRICE, pity: gachaPity(pool), onAgain: (n) => doGacha(n), onExit: exitGacha });
+    gs.openGacha({ coins: () => account.player?.coins ?? 0, free: () => account.shop?.free ?? 0, price: GACHA_PRICE, pity: gachaPity(pool), onAgain: (n) => doGacha(n), onExit: exitGacha, onMyth: mythCut });
   }
   let gs;
   try { gs = await gachaP; } catch {
@@ -482,7 +501,7 @@ function exitGacha() {
   const res = lastPull || [];
   renderPull(res);
   // 마지막에 뽑은 것 중 가장 좋은 아이템을 캐릭터에 입혀 크게 보여 주기
-  const rank = (g) => ['common', 'rare', 'legend'].indexOf(g);
+  const rank = (g) => GRADE_ORDER.indexOf(g);
   const best = [...res].sort((a, b) => rank(b.grade) - rank(a.grade))[0];
   if (best && ITEM[best.item]) select(best.item);
   renderDress();
@@ -496,8 +515,6 @@ function exitGacha() {
     gachaMod?.closeGacha();
     document.body.classList.remove('pz-gacha'); // 꾸미기 창 다시 (뽑기 기계 연출 때 숨김)
     runAchCheck(400); // 업적 알림은 연출이 끝난 뒤에
-    // 🎬 전설 스매시를 얻었으면 랠리에서 내 캐릭터로 그 컷신을 한 번 (smash-legend.md 4장 2번)
-    if (best && ITEM[best.item]?.cat === 'smash' && best.grade === 'legend') showSmash(ITEM[best.item], true);
   };
   const wait = () => (world.isWarm !== false || performance.now() - t0 > 1500 ? done() : requestAnimationFrame(wait));
   requestAnimationFrame(() => requestAnimationFrame(wait)); // 뒤 3D가 한 프레임 돌아 준비를 시작한 뒤부터 확인

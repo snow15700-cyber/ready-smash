@@ -114,7 +114,8 @@ export function createLobbyDemo() {
 
   return {
     // 💥 꾸미기에서 스매시 연출을 고르거나 '스매시 보기'를 누름: 다음에 내가 칠 때 그 연출로 스매시
-    smash(look, cut = null) { want = look || 'basic'; wantCut = cut; }, // cut = { label } 이면 🎬 전설 컷신으로
+    smash(look, cut = null) { want = look || 'basic'; wantCut = cut; }, // cut = { label, now } 이면 🎬 전설 컷신으로 (now = 랠리를 기다리지 않고 바로)
+    get cutting() { return !!wantCut || !!cutFov; }, // 컷신을 기다리거나 보여 주는 중 (뽑기 🔴 신화가 끝나길 기다림)
     // 꾸미기를 떠나면 멈춤·꼬리 정리
     stopSmash(world) {
       want = null;
@@ -136,6 +137,13 @@ export function createLobbyDemo() {
         restart = 0;
         if (fly) { world.smashLook.flyEnd(); fly = null; }
         serve(now, chars);
+      }
+      // 🔴 뽑기 신화: 지금 내 캐릭터 앞에 공을 세우고 바로 컷신
+      if (wantCut?.now && want && !hold) {
+        if (fly) { world.smashLook.flyEnd(); fly = null; }
+        const m = sideSign(0);
+        next = null;
+        startHold({ pos: [charX[0] + PADDLE_OFFSET.right * m, TY + 0.3, m * HIT_Z] }, now, world, sound, chars);
       }
       if (next && now >= next.t) {
         const n = next;

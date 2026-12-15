@@ -60,6 +60,9 @@
 .gshow .gs-reveal.leg .big { font-weight: 200; font-size: 22px; letter-spacing: .6em; color: #fff3cf; text-shadow: 0 0 18px #ffcf5a, 0 0 40px #ff9d2a; margin-right: -.6em; animation: gsFadeUp 1.2s .1s both; }
 .gshow .gs-reveal.leg .nm { font-size: 40px; font-weight: 800; background: linear-gradient(100deg, #fff6d8 0%, #ffd25a 30%, #fff 45%, #ffd25a 60%, #e39b12 100%); background-size: 250% 100%;
   -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 0 14px rgba(255,190,60,.7)); animation: gsFadeUp 1s .45s both, gsShimmer 2.8s 1.4s linear infinite; }
+/* 🔴 신화: 진홍빛 글자 */
+.gshow .gs-reveal.leg.myth .big { color: #ffe1e4; text-shadow: 0 0 18px #ff4a5e, 0 0 40px #c8102e; }
+.gshow .gs-reveal.leg.myth .nm { background-image: linear-gradient(100deg, #ffe4e6 0%, #ff5a6a 30%, #fff 45%, #ff5a6a 60%, #b3001f 100%); filter: drop-shadow(0 0 14px rgba(255,50,78,.75)); }
 .gshow .gs-reveal.leg .sub { animation: gsFadeUp 1s .8s both; }
 @keyframes gsFadeUp { 0% { opacity: 0; transform: translateY(14px); filter: blur(6px); } 100% { opacity: 1; transform: none; } }
 @keyframes gsShimmer { 0% { background-position: 120% 0; } 100% { background-position: -130% 0; } }
@@ -82,6 +85,7 @@
 .gshow .gs-sum li .t { display: block; font-size: 11px; color: rgba(255,255,255,.6); }
 .gshow .gs-sum li .new { position: absolute; top: 4px; left: 5px; font-size: 10px; font-weight: 800; background: #ff4d6d; border-radius: 6px; padding: 0 4px; }
 .gshow .gs-sum li.g-rare { background: linear-gradient(180deg, rgba(176,124,255,.35), rgba(176,124,255,.1)); box-shadow: inset 0 0 0 1px rgba(196,160,255,.6); }
+.gshow .gs-sum li.g-myth { background: linear-gradient(180deg, rgba(255,40,70,.5), rgba(160,10,30,.14)); box-shadow: inset 0 0 0 2px #ff3b55; }
 .gshow .gs-sum li.g-legend { background: linear-gradient(180deg, rgba(255,201,60,.45), rgba(255,160,40,.12)); box-shadow: inset 0 0 0 2px #ffc93c, 0 0 18px rgba(255,190,60,.55); }
 @media (max-width: 560px) {
   .gshow .gs-sum ul { gap: 5px; } .gshow .gs-sum li img { width: 40px; height: 40px; }
