@@ -244,6 +244,24 @@ async function sqlCheck() {
     const n0 = json(`public.pingpong_signup('점검집없음', '1234')`).token;
     must(json(`public.pingpong_home_save('${n0}', '[]'::jsonb)`).status === 'no_house', '124: 집이 없는데 저장돼요');
   }
+  // 125 🎨 벽지·바닥 사기: 14개 · 500코인 · 하나만(두 번째 had) · 가구 40개 규칙은 그대로
+  {
+    const c0 = psql(DB, `select coins from public.pingpong_players where nick = '점검봇';`).trim();
+    must(psql(DB, `select count(*) from public.pingpong_furniture where id like 'w\\_%' or id like 'f\\_%';`).trim() === '14', '125: 벽지·바닥이 14개가 아니에요');
+    psql(DB, `update public.pingpong_players set coins = 800 where nick = '점검봇';`);
+    const w1 = json(`public.pingpong_furn_buy(${tk}, 'w_pong')`);
+    must(w1.status === 'ok' && w1.price === 500 && w1.coins === 300 && w1.furn.w_pong === 1, '125: 벽지 사기가 이상해요: ' + JSON.stringify(w1));
+    psql(DB, `update public.pingpong_players set coins = 800 where nick = '점검봇';`);
+    must(json(`public.pingpong_furn_buy(${tk}, 'w_pong')`).status === 'had', '125: 같은 벽지가 두 번 사져요');
+    must(json(`public.pingpong_furn_buy(${tk}, 'f_zz')`).status === 'bad', '125: 없는 바닥이 사져요');
+    psql(DB, `update public.pingpong_players set coins = 100 where nick = '점검봇';`);
+    must(json(`public.pingpong_furn_buy(${tk}, 'f_table')`).status === 'coins', '125: 코인이 모자란데 바닥이 사져요');
+    psql(DB, `update public.pingpong_players set coins = 800 where nick = '점검봇';`);
+    const f1 = json(`public.pingpong_furn_buy(${tk}, 'f_table')`);
+    must(f1.status === 'ok' && f1.furn.f_table === 1 && f1.furn.w_pong === 1, '125: 바닥 사기가 이상해요: ' + JSON.stringify(f1));
+    must(json(`public.pingpong_furn_buy(${tk}, 'chair')`).status === 'max', '125: 가구 40개 규칙이 바뀌었어요');
+    psql(DB, `update public.pingpong_players set coins = ${+c0 || 0} where nick = '점검봇';`);
+  }
   // 67 감정표현 4칸: 안 가진 것 X (68부터 위 뽑기에서 감정표현이 나올 수 있어 먼저 비움)
   psql(DB, `delete from public.pingpong_inventory v using public.pingpong_players p where v.player_id = p.id and p.nick = '점검봇' and v.item_id like 'emote_%';`);
   must(psql(DB, `select count(*) from public.pingpong_items where cat = 'emote' and on_sale;`).trim() === '25', '68: 감정표현 25개가 뽑기 통에 안 들어갔어요');

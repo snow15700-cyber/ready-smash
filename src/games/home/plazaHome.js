@@ -85,7 +85,7 @@ async function startEdit() {
     if (!view) return;
   }
   view.deco.start();
-  if (!Object.values(account.furn?.furn || {}).some((n) => n > 0)) hud.toast('🛋️ 아직 가진 가구가 없어요 · 섬 가구점에서 살 수 있어요', 2800);
+  if (!Object.entries(account.furn?.furn || {}).some(([k, n]) => n > 0 && !/^[wf]_/.test(k))) hud.toast('🛋️ 아직 가진 가구가 없어요 · 섬 가구점에서 살 수 있어요', 2800);
 }
 let listKey = '';
 function renderDeco(s) {

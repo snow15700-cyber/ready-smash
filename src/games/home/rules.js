@@ -7,3 +7,5 @@ export const FURN_MAX = 40; // 한 집 가구 상한 (Q7)
 export const FURN_PRICE = { bed: 500, deskB: 350, chair: 150, rug: 250, lamp: 250, plant: 150, tank: 400, frame: 150, frameB: 150 };
 // 🎁 스타터팩 = 기본 8개 묶음 (따로 사면 2,200 → 1,500) · 세우는 액자(frameB)는 따로만
 export const STARTER = { price: 1500, items: ['bed', 'deskB', 'chair', 'rug', 'lamp', 'plant', 'tank', 'frame'] };
+// 🎨 벽지·바닥 (3단계 ④, ✅ 12/15 사용자: 모두 판매 · 일반 등급 값) — 하나 500, 한 번 사면 모든 방에 (서버 SQL 125와 같게)
+export const SURF_PRICE = 500;
