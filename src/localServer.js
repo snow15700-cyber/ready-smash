@@ -1297,6 +1297,26 @@ export function localServer(fn, a) {
       p.coins -= price; p.house = a.p_house; if (old) p.houseMoves = (p.houseMoves || 0) + 1;
       out = { status: 'ok', house: p.house, coins: p.coins, price, moved_from: old };
     }
+  } else if (fn === 'pingpong_furn_get' || fn === 'pingpong_furn_buy') { // 123 🛋️ 가구 사기: 가격은 서버 · 스타터팩 한 번만 · 가구마다 40까지 · 상점 닫기·판매 중지면 못 삼
+    const p = me(), PRICE = { starter: 1500, bed: 500, deskB: 350, chair: 150, rug: 250, lamp: 250, plant: 150, tank: 400, frame: 150, frameB: 150 };
+    const PACK = ['bed', 'deskB', 'chair', 'rug', 'lamp', 'plant', 'tank', 'frame'], MAX = 40, off = db.furnOff || [];
+    const res = () => ({ furn: { ...(p.furn || {}) }, starter: !!p.furnStarter });
+    const price = PRICE[a.p_id];
+    if (!p) out = { status: 'no_session' };
+    else if (fn === 'pingpong_furn_get') out = { status: 'ok', ...res(), off: [...off] };
+    else if (!price) out = { status: 'bad' };
+    else if (db.shopClosed && !(db.shopTesters || []).includes(p.id)) out = { status: 'shop_closed' };
+    else if (off.includes(a.p_id)) out = { status: 'off' };
+    else if (a.p_id === 'starter' && p.furnStarter) out = { status: 'had' };
+    else if (a.p_id !== 'starter' && (p.furn?.[a.p_id] || 0) >= MAX) out = { status: 'max', max: MAX };
+    else if ((p.coins || 0) < price) out = { status: 'coins', price, coins: p.coins || 0 };
+    else {
+      const got = a.p_id === 'starter' ? PACK : [a.p_id];
+      p.coins -= price; p.furn ||= {};
+      for (const id of got) p.furn[id] = Math.min((p.furn[id] || 0) + 1, MAX);
+      if (a.p_id === 'starter') p.furnStarter = true;
+      out = { status: 'ok', ...res(), coins: p.coins, price, got };
+    }
   } else if (fn.startsWith('pingpong_outfit_set')) { // 119 👕 옷 세트 3칸: 저장 = 서버의 지금 장착 복사 · 입기 = 가진 것만, 없는 것은 그 칸 그대로 + skipped
     const p = me(), slot = a.p_slot;
     const list = () => Object.entries(p.outfitSets || {}).map(([k, v]) => ({ slot: +k, look: v.look, icon: v.icon })).sort((x, y) => x.slot - y.slot);

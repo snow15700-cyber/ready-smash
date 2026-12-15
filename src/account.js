@@ -52,6 +52,7 @@ function setUser(player, token) {
   account.shop = null;
   account.outfitSets = null;
   account.home = null;
+  account.furn = null;
   account.ach = null;
   account.nick = player.nick;
   account.guest = false;
@@ -380,6 +381,24 @@ export async function buyHome(house) {
     account.home = { house: r.house, moves: (account.home?.moves || 0) + (r.moved_from ? 1 : 0) };
     if (account.player && Number.isFinite(r.coins)) account.player.coins = r.coins;
   }
+  return r;
+}
+// 🛋️ 가구 사기 (supabase/123_home_furn.sql, 🏠 내 집 3단계 ②). account.furn = { furn: {id: 개수}, starter, off: [판매 중지] } | null(아직 안 불러옴)
+account.furn = null;
+export async function loadFurn() {
+  if (!account.loggedIn) return { status: 'guest' };
+  const r = await call('pingpong_furn_get', { p_token: token() });
+  if (r.status === 'ok') account.furn = { furn: r.furn || {}, starter: !!r.starter, off: r.off || [] };
+  return r;
+}
+// 사기: 가격은 서버가 계산. 결과 ok면 코인·가진 가구를 바로 고쳐 둠
+export async function buyFurn(id) {
+  if (!account.loggedIn) return { status: 'guest' };
+  const r = await call('pingpong_furn_buy', { p_token: token(), p_id: id });
+  if (r.status === 'ok') {
+    account.furn = { furn: r.furn || {}, starter: !!r.starter, off: account.furn?.off || [] };
+    if (account.player && Number.isFinite(r.coins)) account.player.coins = r.coins;
+  } else if (r.status === 'off' && account.furn && !account.furn.off.includes(id)) account.furn.off.push(id);
   return r;
 }
 // 테스트용 감정표현 모두 받기 (가짜 서버에서만, 5단계에서 뽑기 통에 넣기 전까지 시험용)

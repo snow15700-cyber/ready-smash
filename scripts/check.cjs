@@ -191,6 +191,31 @@ async function sqlCheck() {
     must(psql(DB, `select count(*) from public.pingpong_coin_log l join public.pingpong_players p on p.id = l.player_id where p.nick = '점검봇' and l.src = 'home_buy';`).trim() === '2', '122: 코인 기록(home_buy)이 2줄이 아니에요');
     psql(DB, `update public.pingpong_players set coins = ${+c0 || 0} where nick = '점검봇';`);
   }
+  // 123 🛋️ 가구 사기: 가격은 서버 · 🎁 스타터팩(1,500, 8개) 한 번만 · 같은 가구 여러 개(40까지) · 판매 중지 off · 모르는 것 bad · 모자라면 coins
+  {
+    const c0 = psql(DB, `select coins from public.pingpong_players where nick = '점검봇';`).trim();
+    psql(DB, `update public.pingpong_players set coins = 2000 where nick = '점검봇';`);
+    const g0 = json(`public.pingpong_furn_get(${tk})`);
+    must(g0.status === 'ok' && JSON.stringify(g0.furn) === '{}' && g0.starter === false, '123: 처음인데 가구가 있어요: ' + JSON.stringify(g0));
+    must(json(`public.pingpong_furn_buy(${tk}, 'sofa_zz')`).status === 'bad', '123: 없는 가구가 사져요');
+    const s1 = json(`public.pingpong_furn_buy(${tk}, 'starter')`);
+    must(s1.status === 'ok' && s1.coins === 500 && s1.price === 1500 && s1.starter === true && s1.furn.bed === 1 && s1.furn.frame === 1 && !s1.furn.frameB && Object.keys(s1.furn).length === 8,
+      '123: 스타터팩이 이상해요: ' + JSON.stringify(s1));
+    must(json(`public.pingpong_furn_buy(${tk}, 'starter')`).status === 'had', '123: 스타터팩을 또 사져요');
+    const b1 = json(`public.pingpong_furn_buy(${tk}, 'chair')`);
+    must(b1.status === 'ok' && b1.coins === 350 && b1.furn.chair === 2, '123: 의자 하나 더 사기가 이상해요: ' + JSON.stringify(b1));
+    const b2 = json(`public.pingpong_furn_buy(${tk}, 'bed')`);
+    must(b2.status === 'coins' && b2.price === 500 && b2.coins === 350, '123: 코인이 모자란데 침대가 사져요: ' + JSON.stringify(b2));
+    psql(DB, `update public.pingpong_furniture set on_sale = false where id = 'plant';`);
+    must(json(`public.pingpong_furn_buy(${tk}, 'plant')`).status === 'off', '123: 판매 중지 가구가 사져요');
+    must(JSON.stringify(json(`public.pingpong_furn_get(${tk})`).off) === '["plant"]', '123: 판매 중지 목록이 이상해요');
+    psql(DB, `update public.pingpong_furniture set on_sale = true where id = 'plant';`);
+    psql(DB, `update public.pingpong_home_furn f set n = 40 from public.pingpong_players p where f.player_id = p.id and p.nick = '점검봇' and f.furn_id = 'chair';`);
+    must(json(`public.pingpong_furn_buy(${tk}, 'chair')`).status === 'max', '123: 40개 넘게 사져요');
+    must(psql(DB, `select count(*) from public.pingpong_coin_log l join public.pingpong_players p on p.id = l.player_id where p.nick = '점검봇' and l.src = 'furn_buy';`).trim() === '2', '123: 코인 기록(furn_buy)이 2줄이 아니에요');
+    must(json(`public.pingpong_furn_get('')`).status === 'no_session', '123: 로그인 없이 가구가 보여요');
+    psql(DB, `update public.pingpong_players set coins = ${+c0 || 0} where nick = '점검봇';`);
+  }
   // 67 감정표현 4칸: 안 가진 것 X (68부터 위 뽑기에서 감정표현이 나올 수 있어 먼저 비움)
   psql(DB, `delete from public.pingpong_inventory v using public.pingpong_players p where v.player_id = p.id and p.nick = '점검봇' and v.item_id like 'emote_%';`);
   must(psql(DB, `select count(*) from public.pingpong_items where cat = 'emote' and on_sale;`).trim() === '25', '68: 감정표현 25개가 뽑기 통에 안 들어갔어요');

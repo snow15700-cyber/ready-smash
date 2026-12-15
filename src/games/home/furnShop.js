@@ -1,15 +1,16 @@
 // 🛋️ 가구점 창 — 🎁 스타터팩 + 가구 9개 구경 · 돌아가는 3D 미리보기 · 가격 (docs/dev/home.md 3단계 ①)
 // 광장 서쪽 섬 가구점 건물을 누르면 열림(plazaFurn.js). 가구 모양·크기는 furniture.js, 가격은 rules.js.
-// 지금(3-①)은 구경만 — [🪙 사기]는 '다음 단계에서 열려요' 알림. 진짜 사기는 3-② (서버 SQL).
+// [🪙 사기] = 서버 SQL 123(pingpong_furn_buy, 3단계 ②): 가격은 서버 · 두 번 눌러야 삼(방금 산 것은 '➕ 하나 더' 한 번에) · 🎁 스타터팩은 한 번만.
 import * as THREE from 'three';
 import { watchIcons } from '../../emojiIcons.js';
-import { account } from '../../account.js';
+import { account, buyFurn, loadFurn } from '../../account.js';
+import { renderMe } from '../../ui/login.js';
 import { hud } from '../../ui/hud.js';
 import { playUI } from '../../audio.js';
 import { houseKit, toon, wall, COL } from './homeBuild.js';
 import { HOUSE_PLANS } from './plans.js';
 import { FURNITURE, makeFurniture } from './furniture.js';
-import { FURN_PRICE, STARTER } from './rules.js';
+import { FURN_MAX, FURN_PRICE, STARTER } from './rules.js';
 
 const css = `
 #furnshop { position: fixed; inset: 0; z-index: 80; display: none; align-items: center; justify-content: center; background: rgba(8,16,34,.55); font-family: 'Pretendard Variable', system-ui, sans-serif; color: #fff; }
@@ -41,6 +42,10 @@ const css = `
 #furnshop .card { position: relative; padding: 4px 4px 6px; border-radius: 12px; background: rgba(255,255,255,.07); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); display: flex; flex-direction: column; align-items: center; gap: 2px; font-weight: 600 !important; font-size: 12px !important; line-height: 1.25; }
 #furnshop .card img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 9px; background: #f1e4cf; }
 #furnshop .card b { font-weight: 700; color: var(--tt-ball, #ffb02e); font-size: 11.5px; }
+#furnshop .card .own { position: absolute; right: 6px; top: 6px; padding: 1px 7px; border-radius: 99px; background: var(--tt-blue, #2f6fd6); font-size: 10.5px; font-weight: 700; }
+#furnshop .card.off img { filter: grayscale(.8) opacity(.6); }
+#furnshop .buy button.sure { background: #f08a24; box-shadow: 0 6px 16px rgba(240,138,36,.4); }
+#furnshop .warn { margin-top: 8px; font-size: 12.5px; color: #ffd27a; min-height: 1em; line-height: 1.4; }
 #furnshop .card.on { box-shadow: inset 0 0 0 2px #fff; background: rgba(255,255,255,.16); }
 #furnshop .card.pack { flex-direction: row; gap: 10px; padding: 6px 10px 6px 6px; margin-bottom: 12px; text-align: left; background: linear-gradient(135deg, rgba(255,154,82,.22), rgba(240,106,31,.12)); box-shadow: inset 0 0 0 1px rgba(255,176,100,.45); }
 #furnshop .card.pack.on { box-shadow: inset 0 0 0 2px #ffcf8a; }
@@ -58,7 +63,8 @@ const fmt = (n) => n.toLocaleString('ko-KR');
 const PACK = 'starter';
 const byId = Object.fromEntries(FURNITURE.map((f) => [f.id, f]));
 const packSum = STARTER.items.reduce((a, id) => a + (FURN_PRICE[id] || 0), 0); // 따로 사면 (2,200)
-let el = null, cur = PACK;
+let el = null, cur = PACK, sure = false, busy = false, again = null; // again = 방금 산 가구 (다음은 한 번에)
+let fSt = 'idle'; // 가진 가구: 'load' 불러오는 중 · 'ok' · 'err' 서버 안 됨(123 실행 전 등)
 const thumbs = {}; // id → 그림 주소 (한 번 찍으면 계속 씀)
 
 /* ── 3D 미리보기: 창이 열려 있는 동안만 작은 렌더러 하나 (닫으면 정리) — 부동산 창(realEstate.js)과 같은 방식 */
@@ -168,18 +174,18 @@ function build() {
   el.innerHTML = `<div class="box"><div class="top"><h3>🛋️ 가구점<small class="now"></small></h3><button class="x" type="button">✕</button></div>
     <div class="body"><div class="panel"><div class="view"><span class="hint">끌어서 돌려 보기</span></div>
       <div class="info"><h4><span class="nm"></span><small class="sz"></small></h4><div class="nt"></div><div class="tags"></div></div>
-      <div class="buy"><span class="pr"></span><button type="button" class="go"></button></div></div>
+      <div class="buy"><span class="pr"></span><button type="button" class="go"></button></div><div class="warn"></div></div>
     <div class="panel list">
       <button class="card pack" type="button" data-id="${PACK}"><img alt=""><div class="pt"><div class="pn">🎁 스타터팩</div><div class="ps">기본 가구 8개 한 번에</div><b>🪙 ${fmt(STARTER.price)}<s>${fmt(packSum)}</s></b></div></button>
       <h5>가구 하나씩</h5><div class="grp">${FURNITURE.map(card).join('')}</div>
-      <div class="foot">🛋️ 산 가구는 집에서 <b>✏️ 꾸미기</b>로 놓아요 (곧 열려요!)<br>🚚 다른 집으로 이사하면 놓아 둔 가구는 <b>가진 가구</b>로 돌아와요 — 잃어버리는 것 없어요.</div></div></div></div>`;
+      <div class="foot">🛋️ 산 가구는 집에서 <b>✏️ 꾸미기</b>로 놓아요 (곧 열려요!) · 집이 없어도 미리 사 둘 수 있어요<br>🚚 다른 집으로 이사하면 놓아 둔 가구는 <b>가진 가구</b>로 돌아와요 — 잃어버리는 것 없어요.</div></div></div></div>`;
   document.body.appendChild(el); watchIcons(el);
   for (const ev of ['pointerdown', 'pointerup', 'keydown', 'wheel']) el.addEventListener(ev, (e) => { e.stopPropagation(); if (ev === 'keydown' && e.key === 'Escape') closeFurnShop(); });
   el.addEventListener('click', (e) => {
     if (e.target === el || e.target.closest('.x')) return closeFurnShop();
     const c = e.target.closest('.card');
     if (c) { pick(c.dataset.id); return; }
-    if (e.target.closest('.go')) { playUI('click'); hud.toast('🚧 가구 사기는 다음 단계에서 열려요!', 2200); }
+    if (e.target.closest('.go')) onBuy();
   });
   const v = el.querySelector('.view');
   v.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y0: yaw }; v.setPointerCapture(e.pointerId); v.style.cursor = 'grabbing'; });
@@ -199,18 +205,61 @@ function render() {
     : `<span>📐 ${it.wall ? `벽 ${cells(it.w)}칸` : `${cells(it.w)}×${cells(it.d)}칸`} (${it.w}${it.wall ? '' : `×${it.d}`}m)</span><span>↕ 높이 ${it.h}m</span>`;
   const price = pack ? STARTER.price : FURN_PRICE[cur], coins = account.player?.coins ?? 0;
   el.querySelector('.pr').innerHTML = `🪙 ${fmt(price)}${pack ? `<s>${fmt(packSum)}</s>` : ''}${account.loggedIn ? `<small>내 코인 ${fmt(coins)}</small>` : ''}`;
+  const F = account.furn, have = F?.furn || {}, n = pack ? 0 : have[cur] || 0;
+  const had = pack && !!F?.starter, off = !!F?.off?.includes(cur), full = !pack && n >= FURN_MAX;
+  const wait = account.loggedIn && fSt !== 'ok';
+  const total = Object.values(have).reduce((a, b) => a + b, 0);
+  if (account.loggedIn) el.querySelector('.now').textContent = fSt === 'load' ? '가진 가구 확인 중…' : fSt === 'err' ? '서버 준비 중이에요' : `가진 가구 ${total}개`;
   const go = el.querySelector('.go');
-  go.disabled = !account.loggedIn;
-  go.textContent = !account.loggedIn ? '🔒 로그인하면 살 수 있어요' : '🪙 사기';
+  go.classList.toggle('sure', sure);
+  go.disabled = !account.loggedIn || wait || busy || had || off || full || coins < price;
+  go.textContent = !account.loggedIn ? '🔒 로그인하면 살 수 있어요' : fSt === 'load' ? '확인 중…' : fSt === 'err' ? '🚧 서버 준비 중' : busy ? '사는 중…'
+    : had ? '✔ 이미 샀어요' : off ? '판매 중지' : full ? `${FURN_MAX}개까지 가질 수 있어요` : coins < price ? '🪙 코인이 모자라요'
+    : sure ? '✔ 정말 살래요' : again === cur ? '➕ 하나 더 사기' : '🪙 사기';
+  el.querySelector('.warn').textContent = sure ? `한 번 더 누르면 ${fmt(price)}코인으로 사요.`
+    : had ? '🎁 스타터팩은 한 사람 한 번만 살 수 있어요. 더 필요한 가구는 하나씩 사요.'
+    : n ? `🛋️ 지금 ${n}개 가지고 있어요.` : '';
   for (const c of el.querySelectorAll('.card')) {
-    c.classList.toggle('on', c.dataset.id === cur);
-    const img = c.querySelector('img'); if (thumbs[c.dataset.id] && img.src !== thumbs[c.dataset.id]) img.src = thumbs[c.dataset.id];
+    const id = c.dataset.id;
+    c.classList.toggle('on', id === cur);
+    c.classList.toggle('off', !!F?.off?.includes(id));
+    const img = c.querySelector('img'); if (thumbs[id] && img.src !== thumbs[id]) img.src = thumbs[id];
+    const tag = id === PACK ? (F?.starter ? '✔ 샀어요' : '') : have[id] ? `×${have[id]}` : '';
+    let t = c.querySelector('.own');
+    if (tag && !t) { t = document.createElement('span'); t.className = 'own'; c.appendChild(t); }
+    if (t) { if (tag) t.textContent = tag; else t.remove(); }
   }
+}
+async function onBuy() {
+  if (busy) return;
+  if (!sure && again !== cur) { sure = true; playUI('click'); render(); return; } // 두 번 눌러야 삼 (방금 산 것은 '하나 더' 한 번에)
+  sure = false; busy = true; render();
+  const id = cur, r = await buyFurn(id);
+  busy = false;
+  if (r.status === 'ok') {
+    playUI('coin'); renderMe(); again = id === PACK ? null : id;
+    hud.toast(id === PACK ? '🎁 스타터팩 — 가구 8개가 들어왔어요!' : `🛋️ ${byId[id].name.replace(/ · .*/, '')}을(를) 샀어요! (가진 ${r.furn?.[id] || 1}개)`, 2600);
+  } else if (r.status === 'coins') { hud.toast(`🪙 코인이 모자라요 (${fmt(r.price)}코인)`, 2200); if (account.player && Number.isFinite(r.coins)) account.player.coins = r.coins; }
+  else if (r.status === 'had') { hud.toast('🎁 스타터팩은 이미 샀어요', 2000); if (account.furn) account.furn.starter = true; }
+  else if (r.status === 'max') hud.toast(`${FURN_MAX}개까지 가질 수 있어요`, 2000);
+  else if (r.status === 'off') hud.toast('지금은 판매 중지된 가구예요', 2000);
+  else if (r.status === 'shop_closed') hud.toast('🚨 지금은 상점이 잠시 닫혀 있어요', 2400);
+  else if (r.status === 'no_session') hud.toast('🔒 로그인이 풀렸어요. 다시 로그인해 주세요', 2400);
+  else hud.toast('잠깐 연결이 안 돼요. 다시 눌러 주세요', 2200);
+  if (el?.classList.contains('open')) render();
+}
+async function fetchFurn() {
+  if (!account.loggedIn) return;
+  fSt = account.furn ? 'ok' : 'load'; // 이미 아는 값으로 먼저 보여 주고 새로 받음
+  render();
+  const r = await loadFurn();
+  fSt = r.status === 'ok' || account.furn ? 'ok' : 'err';
+  if (el?.classList.contains('open')) render();
 }
 function pick(id) {
   if (id === cur || (id !== PACK && !byId[id])) return;
   playUI('click');
-  cur = id;
+  cur = id; sure = false;
   if (ren) show(id);
   render();
 }
@@ -218,9 +267,11 @@ function pick(id) {
 export function openFurnShop(id) {
   if (!el) build();
   if (id && (id === PACK || byId[id])) cur = id;
+  sure = false; again = null;
   el.classList.add('open');
   startView();
   render();
+  fetchFurn();
 }
 export function closeFurnShop() {
   if (!el?.classList.contains('open')) return;
