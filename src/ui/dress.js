@@ -740,7 +740,7 @@ $('btn-test-coins').classList.toggle('hidden', ONLINE);
 $('btn-test-coins').addEventListener('click', async () => { playUI('coin'); await testCoins(1000); renderDress(); });
 // 🧪 신화 연출 보기 (테스트 버전·개발만, 12/15 사용자): 서버·코인 없이 가짜 결과로 연출만. 뽑은 것은 저장되지 않음
 //   1회 = 신화 하나 · 10회('한 번 더 10회') = 신화 하나 + 나머지 일반·고급
-$('btn-myth-demo').classList.toggle('hidden', !(IS_TEST || import.meta.env.DEV));
+for (const id of ['btn-myth-demo', 'btn-myth-demo10']) $(id).classList.toggle('hidden', !(IS_TEST || import.meta.env.DEV));
 async function mythDemo(n = 1) {
   if (shopBusy && !gachaMod?.gachaState.active) return;
   initAudio();
@@ -756,3 +756,4 @@ async function mythDemo(n = 1) {
   gs.playGacha(list, null);
 }
 $('btn-myth-demo').addEventListener('click', () => { playUI('click'); mythDemo(1); });
+$('btn-myth-demo10').addEventListener('click', () => { playUI('click'); mythDemo(10); });

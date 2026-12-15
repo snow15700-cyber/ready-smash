@@ -209,7 +209,7 @@ function reset() {
   unhideCut();
 }
 function unhideCut() { // 컷신 도중 다시 뽑기·자동 점검 끝내기: 숨김·누르기 막음을 되돌림
-  cutHidden = false; el.root.style.visibility = '';
+  cutHidden = false; el.root.style.visibility = ''; document.body.classList.remove('myth-cut');
   if (mode === 'mythCut') { el.root.style.pointerEvents = ''; if (active) document.body.classList.add('gacha-on'); }
 }
 
@@ -366,12 +366,13 @@ function mythCut(b) {
   const my = gen;
   el.root.style.pointerEvents = 'none';
   document.body.classList.remove('gacha-on'); // 뒤 3D가 그림 준비를 시작 (컷신 직전 멈칫 줄이기)
-  const hide = () => { if (gen !== my || !active) return; cutHidden = true; el.root.style.visibility = 'hidden'; };
+  const hide = () => { if (gen !== my || !active) return; cutHidden = true; el.root.style.visibility = 'hidden'; document.body.classList.add('myth-cut'); };
   const back = () => {
     if (gen !== my || !active) return;
     cutHidden = false;
     el.root.style.visibility = '';
     el.root.style.pointerEvents = '';
+    document.body.classList.remove('myth-cut');
     document.body.classList.add('gacha-on');
     fx.dim = 1; // 3D에서 돌아오면 바로 어둡게 (빛기둥이 또렷하게)
     legendReveal(b);
