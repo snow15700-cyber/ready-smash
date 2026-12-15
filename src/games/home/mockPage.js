@@ -6,15 +6,20 @@ import { makeCharacter } from '../../scene.js';
 import { HOUSE_PLANS } from './plans.js';
 import { houseKit, setGrid } from './homeBuild.js';
 import { FURN_VIEWS } from './furnishMock.js';
+import { BUILDING_VIEWS } from './buildingsMock.js';
 
 const REFS = {
   '0-1': ['원룸 — 바닷가 오두막', new URL('../../../docs/dev/ref/home/0-1-seaside-cabin.jpg', import.meta.url).href],
   '0-2': ['투룸 — 눈 오는 밤 통창', new URL('../../../docs/dev/ref/home/0-2-snowy-loft.jpg', import.meta.url).href],
   '0-3': ['쓰리룸 — 취미방', new URL('../../../docs/dev/ref/home/0-3-hobby-room.jpg', import.meta.url).href],
+  '0-4': ['차고', new URL('../../../docs/dev/ref/home/0-4-garage.jpg', import.meta.url).href],
+  '0-5': ['가구점', new URL('../../../docs/dev/ref/home/0-5-furniture-shop.jpg', import.meta.url).href],
+  '0-7': ['부동산 — 그림 아직 없음 (프롬프트 home-prompts.md 0-7)', ''],
+  map: ['광장 지도 — 위가 북쪽 · 왼쪽 아래 회색 건물 = 09시 주차 빌딩', ''],
   '0-6': ['기본 가구 8개', new URL('../../../docs/dev/ref/home/0-6-starter-8.jpg', import.meta.url).href],
 };
-const SIZE = { 1: '원룸', 2: '투룸', 3: '쓰리룸', F: '가구' };
-const ALL = [...HOUSE_PLANS, ...FURN_VIEWS];
+const SIZE = { 1: '원룸', 2: '투룸', 3: '쓰리룸', F: '가구', B: '건물', M: '광장 자리' };
+const ALL = [...HOUSE_PLANS, ...FURN_VIEWS, ...BUILDING_VIEWS];
 const q = new URLSearchParams(location.search);
 if (q.get('shot') === '1') document.body.classList.add('shot');
 
@@ -72,7 +77,9 @@ function show(id) {
   document.getElementById('nums').innerHTML = (Object.keys(byName).length > 1 ? Object.entries(byName).map(([n, a]) => `<span>${n} ${a.toFixed(1).replace('.0', '')}㎡</span>`).join('') : '')
     + (total ? `<span class="tot">바닥 ${total.toFixed(1).replace('.0', '')}㎡ · 0.5m 칸 ${Math.round(total / 0.25)}개</span>` : '');
   const [rt, src] = REFS[plan.ref];
-  document.getElementById('refimg').src = src;
+  const img = document.getElementById('refimg'); img.style.visibility = src ? 'visible' : 'hidden'; if (src) img.src = src;
+  const note = document.getElementById('refnote'); note.style.display = src ? 'none' : 'block';
+  note.textContent = plan.ref === '0-7' ? '🏢 부동산은 아직 AI 참고 그림이 없어서, 프롬프트 0-7의 생각대로 만들었어요.\n\n• 작은 집 모양 가게 + 파란 기와 지붕 · 굴뚝\n• 큰 진열창 안에 집 모형 3채 (우리 집 안 1-A · 2-A · 3-B를 작게)\n• 문 위 금 열쇠 · 동그란 간판\n\n그림을 뽑아 주시면 나란히 놓고 다시 맞출게요.' : '';
   document.getElementById('reftag').textContent = `참고 그림 ${plan.ref} · ${rt}`;
   // 카메라: 집 전체가 보이게 (앞오른쪽 위)
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
@@ -82,6 +89,7 @@ function show(id) {
   if (info.cam) home = { target: new THREE.Vector3(...info.cam.target), pos: new THREE.Vector3(...info.cam.target).add(new THREE.Vector3(...info.cam.dir).normalize().multiplyScalar(info.cam.dist)) };
   char.group.visible = !info.noChar;
   setView();
+  if (plan.size === 'M') { const ov = document.querySelector('.ref'); ov.style.display = 'none'; document.querySelector('main').style.gridTemplateColumns = '1fr'; } else { document.querySelector('.ref').style.display = ''; document.querySelector('main').style.gridTemplateColumns = ''; }
   for (const b of document.querySelectorAll('nav button[data-v]')) b.classList.toggle('on', b.dataset.v === plan.id);
   history.replaceState(null, '', `?v=${plan.id}${grid ? '&grid=1' : ''}${eye ? '&cam=eye' : ''}${q.get('shot') === '1' ? '&shot=1' : ''}`);
 }
@@ -99,12 +107,11 @@ function setView() {
 
 // ── 위 버튼 (묶음 1 = 집 모양 · 2 = 가구 · 3 = 차고·가구점은 다음 묶음에서)
 const nav = document.getElementById('nav');
-for (const s of [1, 2, 3, 'F']) {
+for (const s of [1, 2, 3, 'F', 'B', 'M']) {
   const g = document.createElement('div'); g.className = 'grp';
   g.innerHTML = `<b>${SIZE[s]}</b>` + ALL.filter((p) => p.size === s).map((p) => `<button data-v="${p.id}">${p.id} ${p.name}</button>`).join('');
   nav.appendChild(g);
 }
-nav.insertAdjacentHTML('beforeend', '<div class="grp"><b>다음 묶음</b><button disabled>🚗 차고 · 🛋️ 가구점 · 🏢 부동산</button></div>');
 nav.addEventListener('click', (e) => { const v = e.target.closest('button[data-v]')?.dataset.v; if (v) show(v); });
 document.getElementById('bGrid').onclick = () => { grid = !grid; setGrid(kit, grid); setView(); };
 document.getElementById('bEye').onclick = () => { eye = !eye; setView(); };

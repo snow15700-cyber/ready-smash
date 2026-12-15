@@ -76,7 +76,9 @@ export function wall(p, a, b, o = {}) {
   }
   s.lineTo(L, 0); s.lineTo(L, h);
   if (o.peak) s.lineTo(L / 2, o.peak);
-  s.lineTo(0, h); s.lineTo(0, 0);
+  if (o.arch) s.quadraticCurveTo(L / 2, o.arch * 2 - h, 0, h); // 둥근 지붕 벽 (꼭대기 높이 = arch)
+  if (!o.arch) s.lineTo(0, h);
+  s.lineTo(0, 0);
   for (const q of holes) {
     const hp = new THREE.Path();
     if (q.k === 'win') { hp.moveTo(q.u - q.w / 2, q.y0); hp.lineTo(q.u + q.w / 2, q.y0); hp.lineTo(q.u + q.w / 2, q.y1); hp.lineTo(q.u - q.w / 2, q.y1); hp.lineTo(q.u - q.w / 2, q.y0); }
