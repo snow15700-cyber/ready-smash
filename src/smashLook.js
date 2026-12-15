@@ -296,6 +296,23 @@ export function createSmashLook(scene, camera, fx) {
   }
   crystals.visible = false; crystals.userData.noFocus = true;
   scene.add(crystals);
+  // 🤠 황야의 한 발 짧은 버전 모으기: 공 위에서 좁혀지는 빨간 조준선
+  const redScopeTex = canvasTex(256, 256, (g, w) => {
+    const m = w / 2;
+    g.strokeStyle = 'rgba(255,32,48,0.98)'; g.lineWidth = 8;
+    g.beginPath(); g.arc(m, m, m * 0.72, 0, Math.PI * 2); g.stroke();
+    g.lineWidth = 5;
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      g.beginPath(); g.moveTo(m + Math.cos(a) * m * 0.24, m + Math.sin(a) * m * 0.24);
+      g.lineTo(m + Math.cos(a) * m * 0.96, m + Math.sin(a) * m * 0.96); g.stroke();
+    }
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(m, m, 9, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#ff1a2a'; g.lineWidth = 4; g.stroke();
+  });
+  const westScope = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), new THREE.MeshBasicMaterial({ map: redScopeTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+  westScope.visible = false; westScope.userData.noFocus = true; westScope.renderOrder = 8;
+  scene.add(westScope);
   const coneGeo = new THREE.ConeGeometry(0.035, 1, 5);
   coneGeo.translate(0, 0.5, 0);
   const ices = [];
@@ -423,9 +440,17 @@ export function createSmashLook(scene, camera, fx) {
         embT = t;
         fx.hit((emit) => emit({ tex: 'dot', n: 2, color: ['#ff4a3a', '#ff8a6a', '#ffd0c8'], size: 0.018, life: 0.6, speed: 0.6, up: 0.1, g: 0.6, drag: 1.2, add: true, spread: 0.18 }), ballV.toArray(), 2);
       }
+      westScope.visible = look === 'western' && c > 0.03 && ball.visible;
+      if (westScope.visible) {
+        westScope.position.copy(ballV);
+        westScope.lookAt(camera.position);
+        westScope.rotateZ(-c * Math.PI * 0.65);
+        westScope.scale.setScalar(Math.max(0.45, 1.85 - 1.25 * c));
+        westScope.material.opacity = 0.45 + 0.55 * c;
+      }
       if (look === 'western' && c > 0.05 && ball.visible && t - embT > 0.07) { // 황금 탄환 불티 + 모래바람
         embT = t;
-        fx.hit((emit) => emit({ tex: 'star4', n: 2, color: ['#fff2b8', '#ffb838'], size: 0.03 + 0.025 * c, grow: 0.3, life: 0.45, speed: 0.5, up: 0.15, drag: 2, add: true, spread: 0.16, spin: 8 }), ballV.toArray(), 2);
+        fx.hit((emit) => emit({ tex: 'star4', n: 2, color: ['#ffffff', '#ff4838', '#ffb838'], size: 0.03 + 0.025 * c, grow: 0.3, life: 0.45, speed: 0.5, up: 0.15, drag: 2, add: true, spread: 0.16, spin: 8 }), ballV.toArray(), 2);
       }
       if (look === 'fire' && c > 0.05 && ball.visible && t - embT > 0.05) { // 불씨가 위로 피어오름
         embT = t;
@@ -434,7 +459,7 @@ export function createSmashLook(scene, camera, fx) {
         }, ballV.toArray(), 2);
       }
     },
-    chargeOff() { drawArcs(null, 0, 0, false, 0); if (linesK > 0 && linesOut < 0) linesOut = 0; crystals.visible = false; },
+    chargeOff() { drawArcs(null, 0, 0, false, 0); if (linesK > 0 && linesOut < 0) linesOut = 0; crystals.visible = false; westScope.visible = false; },
     // 출발 순간 (fz = 공이 날아가는 쪽 z 부호)
     launch(p, fz) {
       api.chargeOff();
@@ -595,7 +620,7 @@ export function createSmashLook(scene, camera, fx) {
       drawOverlay(ballObj?.visible ? ballObj.position : null, t, dt);
       return shown;
     },
-    clear() { fly = prevFly = null; drawArcs(null, 0, 0, false, 0); linesK = 0; linesOut = -1; flashT = -1; frostK = 0; crystals.visible = false; for (const q of pops) q.t = q.life; },
+    clear() { fly = prevFly = null; drawArcs(null, 0, 0, false, 0); linesK = 0; linesOut = -1; flashT = -1; frostK = 0; crystals.visible = false; westScope.visible = false; for (const q of pops) q.t = q.life; },
   };
   let boltHold = 0;
   return api;
