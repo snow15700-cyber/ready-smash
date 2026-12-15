@@ -6,8 +6,9 @@
 import * as THREE from 'three';
 import { canvasTex } from './util.js';
 import { makeModel } from './games/fishing/models.js';
+import { makeNeonBike } from './smashCutNeon.js';
 
-export const FINISH = { winter: 1.9, samurai: 1.9, western: 1.9, bakery: 1.9, fishing: 1.9 }; // 연출 id → 길이(초). 다음 서브 전에 끝나게 1.9초 이하
+export const FINISH = { winter: 1.9, samurai: 1.9, western: 1.9, bakery: 1.9, fishing: 1.9, neon: 1.9 }; // 연출 id → 길이(초). 다음 서브 전에 끝나게 1.9초 이하
 
 const lin = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a)));
 const back = (x) => { if (x <= 0) return 0; if (x >= 1) return 1; const s = 1.7; x -= 1; return 1 + x * x * ((s + 1) * x + s); };
@@ -24,6 +25,8 @@ const WST = { hit: 0.05, spin0: 0.25, sit: 0.85, tumble0: 0.6 };
 const BAK = { drop: 0.05, splat: 0.28, sit: 0.92 };
 // 🎣 냥냥 월척 토스 시간표: 0.06 고등어 돌진 → 0.30 뺨에 '철썩!' + 바닥 파닥파닥 → 0.85 털썩
 const FSH = { fly: 0.06, slap: 0.3, sit: 0.85 };
+// 🌃 네온 출근 특급 시간표(안 B): 0.08~0.68 네온 오토바이 2대가 양옆 칼회피 통과 → 바람에 팽이처럼 빙글 → 0.88 털썩
+const NEO = { pass0: 0.08, spin0: 0.22, sit: 0.88 };
 const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 
 export function createSmashFinish(scene, camera, fx, sfx) {
@@ -198,6 +201,15 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       </svg>`;
     ui.appendChild(fish);
     ui.fish = fish; ui.fv = fish.querySelector('.fv'); ui.fmac = fish.querySelector('.fmac');
+    // 🌃 내가 네온 오토바이 칼회피 바람을 맞았을 때: 화면 양옆 네온 속도선 + 분홍/하늘 보케 빛 망울 + '› › ›' 깜빡이!
+    const neon = document.createElement('div');
+    neon.style.cssText = 'position:absolute;inset:0;display:none;font-family:"Black Han Sans",Jua,sans-serif;';
+    neon.innerHTML = `
+      <div class="nv" style="position:absolute;inset:0;box-shadow:inset 0 0 22vh rgba(255,56,184,.72),inset 0 0 9vh rgba(66,240,255,.55);opacity:0"></div>
+      <div class="nlines" style="position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 10%,rgba(66,240,255,.22) 10% 11%,transparent 11% 22%,rgba(255,56,184,.24) 22% 23%);opacity:0"></div>
+      <div class="nbl" style="position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);font-size:min(9vh,13vw);color:#42f0ff;letter-spacing:.15em;text-shadow:0 0 22px #42f0ff,0 0 42px #ff38b8;opacity:0;white-space:nowrap">› › ›</div>`;
+    ui.appendChild(neon);
+    ui.neon = neon; ui.nv = neon.querySelector('.nv'); ui.nlines = neon.querySelector('.nlines'); ui.nbl = neon.querySelector('.nbl');
     return ui;
   }
 
@@ -253,6 +265,13 @@ export function createSmashFinish(scene, camera, fx, sfx) {
   root.add(fishRoot);
   const slapFish = makeModel('mackerel');
   fishRoot.add(slapFish);
+
+  // 🌃 소품: 양옆으로 휙— 칼회피 스쳐 지나가는 분홍 꼬리 네온 오토바이 2대 (안 B)
+  const neonRoot = new THREE.Group();
+  neonRoot.visible = false;
+  root.add(neonRoot);
+  const passBikes = [makeNeonBike(), makeNeonBike()];
+  for (const b of passBikes) neonRoot.add(b);
 
   let cur = null;
   function hide() {
@@ -506,7 +525,7 @@ export function createSmashFinish(scene, camera, fx, sfx) {
     if (c.me) {
       const o = overlay();
       if (o) {
-        o.style.display = 'block'; o.fr.style.opacity = '0'; o.cr.style.opacity = '0'; o.sam.style.display = 'none'; o.west.style.display = 'none'; o.bak.style.display = 'none'; o.fish.style.display = 'block';
+        o.style.display = 'block'; o.fr.style.opacity = '0'; o.cr.style.opacity = '0'; o.sam.style.display = 'none'; o.west.style.display = 'none'; o.bak.style.display = 'none'; o.fish.style.display = 'block'; o.neon.style.display = 'none';
         o.fv.style.opacity = (lin(e, FSH.slap, FSH.slap + 0.14) * (1 - lin(e, c.D - 0.45, c.D))).toFixed(2);
         if (e >= FSH.slap) {
           const sp = back(lin(e, FSH.slap, FSH.slap + 0.12));
@@ -520,6 +539,57 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       }
     }
   }
+  // 🌃 네온 출근 특급 마무리(안 B): 분홍 꼬리 네온 오토바이 2대가 양옆을 '휙—!' 칼회피 → 바람에 상대가 팽이처럼 빙글 돌고 털썩!
+  function neon(c, e, dt, cam) {
+    const ch = c.char, p = ch.group.position;
+    neonRoot.position.set(p.x, 0, p.z);
+    if (cam && !c.me) pullCam(c, e, p);
+    // 오토바이 2대가 좌·우 옆을 반대 방향으로 고속 칼회피!
+    passBikes.forEach((b, i) => {
+      const t0 = NEO.pass0 + i * 0.22;
+      const u = lin(e, t0, t0 + 0.52);
+      b.visible = !c.me && u > 0.01 && u < 0.99;
+      if (b.visible) {
+        const dir = i === 0 ? 1 : -1;
+        b.position.set(dir * 0.68, 0.02, dir * (-3.6 + 7.2 * u));
+        b.rotation.set(0, dir > 0 ? 0 : Math.PI, dir * 0.24);
+        b.scale.setScalar(1.1);
+      }
+    });
+    // 스쳐 지나가는 순간 네온 불티 팍!
+    if (e >= NEO.spin0 && !c.cut) {
+      c.cut = 1;
+      fx.hit((emit) => {
+        emit({ tex: 'ring', n: 1, color: '#42f0ff', size: 0.09, grow: 6.5, life: 0.36, speed: 0, up: 0, add: true });
+        emit({ tex: 'ring', n: 1, color: '#ff38b8', size: 0.075, grow: 5.5, life: 0.44, speed: 0, up: 0, add: true, wait: 0.03 });
+        emit({ tex: 'star4', n: 14, color: ['#ffffff', '#ff38b8', '#42f0ff'], size: 0.055, grow: 0.48, life: 0.48, speed: 2.8, up: 0.8, drag: 2.2, add: true, spin: 10 });
+      }, [p.x, 0.72, p.z], 2);
+    }
+    // 바람에 팽이처럼 두 바퀴 빙글 → 0.88 털썩!
+    const sp = ease(lin(e, NEO.spin0, NEO.sit));
+    ch.body.rotation.y = sp * Math.PI * 4 * (1 - lin(e, c.D - 0.16, c.D));
+    const sk = lin(e, NEO.sit, NEO.sit + 0.14);
+    const bounce = e > NEO.sit + 0.14 ? 0.03 * Math.sin(lin(e, NEO.sit + 0.14, NEO.sit + 0.42) * Math.PI) : 0;
+    ch.body.position.y += -0.22 * sk * sk + bounce;
+    ch.body.rotation.x = -0.26 * ease(lin(e, NEO.sit, NEO.sit + 0.28)) * (1 - lin(e, c.D - 0.25, c.D));
+    if (e >= NEO.sit && !c.sat) {
+      c.sat = true;
+      fx.hit((emit) => emit({ tex: 'puff', n: 7, color: '#f2b8ff', size: 0.08, grow: 2.3, life: 0.62, speed: 1.0, up: 0.18, drag: 3, alpha: 0.68 }), [p.x, 0.05, p.z], 2);
+    }
+    // 내 화면: 양옆 네온 속도선 + 보케 비네트 + '› › ›' 깜빡이 촤악!
+    if (c.me) {
+      const o = overlay();
+      if (o) {
+        o.style.display = 'block'; o.fr.style.opacity = '0'; o.cr.style.opacity = '0'; o.sam.style.display = 'none'; o.west.style.display = 'none'; o.bak.style.display = 'none'; o.fish.style.display = 'none'; o.neon.style.display = 'block';
+        const fk = lin(e, NEO.pass0, NEO.spin0) * (1 - lin(e, c.D - 0.45, c.D));
+        o.nv.style.opacity = fk.toFixed(2);
+        o.nlines.style.opacity = (fk * 0.85).toFixed(2);
+        o.nlines.style.transform = `translateX(${((e * 180) % 24 - 12).toFixed(1)}vw)`;
+        const bl = Math.floor(e * 14) % 2 === 0 ? 1 : 0.3;
+        o.nbl.style.opacity = (fk * bl).toFixed(2);
+      }
+    }
+  }
 
   return {
     get active() { return !!cur; },
@@ -529,9 +599,9 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       if (cur) this.stop();
       cur = { kind, char, me, t: now, D: FINISH[kind], smashed: false, flk: 0, cut: 0, sat: false, hat: null };
       root.visible = true;
-      if (ui) { ui.sam.style.display = 'none'; ui.west.style.display = 'none'; ui.bak.style.display = 'none'; ui.fish.style.display = 'none'; }
+      if (ui) { ui.sam.style.display = 'none'; ui.west.style.display = 'none'; ui.bak.style.display = 'none'; ui.fish.style.display = 'none'; ui.neon.style.display = 'none'; }
       if (kind === 'samurai') {
-        samRoot.visible = true; westRoot.visible = bakRoot.visible = fishRoot.visible = block.visible = floor.visible = false;
+        samRoot.visible = true; westRoot.visible = bakRoot.visible = fishRoot.visible = neonRoot.visible = block.visible = floor.visible = false;
         const h = char.hatAt;
         if (h && h.children.some((o) => o.visible)) cur.hat = { o: h, p: h.position.clone(), r: h.rotation.clone() };
         const p = char.group.position;
@@ -539,24 +609,30 @@ export function createSmashFinish(scene, camera, fx, sfx) {
         return;
       }
       if (kind === 'western') {
-        westRoot.visible = true; samRoot.visible = bakRoot.visible = fishRoot.visible = block.visible = floor.visible = false;
+        westRoot.visible = true; samRoot.visible = bakRoot.visible = fishRoot.visible = neonRoot.visible = block.visible = floor.visible = false;
         const p = char.group.position;
         sfx?.(kind, [p.x, 0.8, p.z]);
         return;
       }
       if (kind === 'bakery') {
-        bakRoot.visible = true; samRoot.visible = westRoot.visible = fishRoot.visible = block.visible = floor.visible = false;
+        bakRoot.visible = true; samRoot.visible = westRoot.visible = fishRoot.visible = neonRoot.visible = block.visible = floor.visible = false;
         const p = char.group.position;
         sfx?.(kind, [p.x, 0.8, p.z]);
         return;
       }
       if (kind === 'fishing') {
-        fishRoot.visible = true; samRoot.visible = westRoot.visible = bakRoot.visible = block.visible = floor.visible = false;
+        fishRoot.visible = true; samRoot.visible = westRoot.visible = bakRoot.visible = neonRoot.visible = block.visible = floor.visible = false;
         const p = char.group.position;
         sfx?.(kind, [p.x, 0.8, p.z]);
         return;
       }
-      samRoot.visible = westRoot.visible = bakRoot.visible = fishRoot.visible = false;
+      if (kind === 'neon') {
+        neonRoot.visible = true; samRoot.visible = westRoot.visible = bakRoot.visible = fishRoot.visible = block.visible = floor.visible = false;
+        const p = char.group.position;
+        sfx?.(kind, [p.x, 0.8, p.z]);
+        return;
+      }
+      samRoot.visible = westRoot.visible = bakRoot.visible = fishRoot.visible = neonRoot.visible = false;
       block.visible = true; floor.visible = true;
       edges.visible = !me; // 내 캐릭터는 카메라 바로 앞이라 모서리 줄이 화면을 가로지름 → 내 화면은 서리·금(2D)이 맡음
       iceMat.opacity = me ? 0.35 : 0.55;
@@ -574,6 +650,7 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       if (c.kind === 'western') { western(c, e, dt, cam); return; }
       if (c.kind === 'bakery') { bakery(c, e, dt, cam); return; }
       if (c.kind === 'fishing') { fishing(c, e, dt, cam); return; }
+      if (c.kind === 'neon') { neon(c, e, dt, cam); return; }
       const p = c.char.group.position;
       // 떨림: 갇혀서 부르르(조금씩 세게) · 깨진 뒤엔 덜덜(크게 → 잦아듦). 캐릭터 자리는 다음 프레임에 게임이 다시 정함
       const shiver = e < FT.smash ? 0.004 + 0.01 * lin(e, FT.shiver, FT.smash) : 0.025 * (1 - lin(e, FT.smash, c.D));

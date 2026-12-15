@@ -210,21 +210,22 @@ export function createFishingCut({ camera, fx, root, setCam, fitBg, stageShow, s
     const ch = c.char.group.position;
     return [ch.x - c.sx * 0.22, 0.0, ch.z + c.f * 1.12];
   };
-  // 아기 고등어 3마리 & 고양이 자리 (좌→중→우→고양이 순서로 릴레이!)
+  // 아기 고등어 3마리 & 고양이 자리 (좌→중→우→고양이 순서로 릴레이! 플레이어 옆 앞쪽에서 둘 다 한 화면에!)
   const relayPts = (c) => {
     const [cx, , cz] = pierPos(c);
     const { sx, f } = c;
     return [
-      [cx - sx * 0.95, 0.52, cz + f * 0.25], // 고등어 1
-      [cx - sx * 0.35, 0.62, cz + f * 0.12], // 고등어 2
-      [cx + sx * 0.25, 0.72, cz],            // 고등어 3
-      [cx + sx * 0.78, 0.58, cz - f * 0.18], // 치즈 고양이!
+      [cx - sx * 0.92, 0.52, cz + f * 0.22], // 고등어 1
+      [cx - sx * 0.34, 0.62, cz + f * 0.1],  // 고등어 2
+      [cx + sx * 0.22, 0.72, cz - f * 0.02], // 고등어 3
+      [cx + sx * 0.68, 0.48, cz - f * 0.28], // 치즈 고양이 (플레이어 대각선 앞, 카메라 정면!)
     ];
   };
 
   function camera_(c, e, D, ret) {
     const { f, sx, p } = c;
     const [cx, , cz] = pierPos(c);
+    const cp = relayPts(c)[3];
     if (e < WT_F.zoom) { camera.up.set(0, 1, 0); return; }
     if (e < WT_F.stage) { // 기대 가득 스냅 줌
       camera.up.set(0, 1, 0);
@@ -232,21 +233,22 @@ export function createFishingCut({ camera, fx, root, setCam, fitBg, stageShow, s
       tA.copy(tB); tA.z += f * 0.85; tA.x += sx * 0.04; tA.y += 0.03;
       const fov = 38 - 19 * easeOut(lin(e, WT_F.zoom, WT_F.zoom + 0.08)) - 1.5 * lin(e, WT_F.zoom + 0.08, WT_F.stage);
       setCam(tA, tB, fov, 1);
-    } else if (e < WT_F.cat) { // 아기 고등어 3마리 릴레이 토스 → 고양이 쪽으로 부드럽게 패닝!
+    } else if (e < WT_F.cat) { // 아기 고등어 3마리 릴레이 토스 → 고양이 정면 쪽으로 패닝!
       const k = ease(lin(e, WT_F.stage, WT_F.cat));
       camera.up.set(0, 1, 0);
-      tA.set(cx + sx * (-0.3 + 0.95 * k), 0.95 + 0.12 * k, cz + f * (1.85 - 0.2 * k));
-      tB.set(cx + sx * (-0.2 + 0.75 * k), 0.58 + 0.08 * k, cz - f * 0.05);
-      setCam(tA, tB, 42 - 4 * k, 1);
-    } else if (e < ret) { // '🐱 냥!!' 고양이 하이 토스 → 플레이어 스매시!
+      tA.set(cx + sx * (-0.25 + 0.85 * k), 0.92 + 0.08 * k, cz + f * (1.88 - 0.16 * k));
+      tB.set(cx + sx * (-0.2 + 0.68 * k), 0.56 + 0.06 * k, cz - f * (0.05 + 0.18 * k));
+      setCam(tA, tB, 42 - 3 * k, 1);
+    } else if (e < ret) { // '🐱 냥!!' 고양이 정면 하이 토스 → 공을 따라 플레이어 스매시까지 한눈에!
       const k = ease(lin(e, WT_F.cat, ret));
       const bump = spike(e, WT_F.hit, 0.015, 0.26, 1);
       camera.up.set(0, 1, 0);
-      const lx = (cx + sx * 0.5) * (1 - k) + p[0] * k;
-      const ly = 0.82 * (1 - k) + (p[1] + 0.08) * k;
-      const lz = cz * (1 - k) + p[2] * k;
-      tA.set(lx + sx * (1.1 - 0.25 * k), ly + 0.12 + 0.12 * bump, lz + f * (1.72 - 0.24 * k + 0.22 * bump));
-      setCam(tA, tB.set(lx, ly + 0.08 * bump, lz), 43 - 6 * k - 5 * bump, 1);
+      // 고양이와 플레이어 중간을 넓게 잡아, 고양이 앞모습 토스 + 플레이어 점프 스매시가 동시에 또렷이 보임
+      const mx = cp[0] * (1 - 0.65 * k) + p[0] * (0.65 * k);
+      const my = 0.68 * (1 - 0.55 * k) + (p[1] + 0.12) * (0.55 * k);
+      const mz = cp[2] * (1 - 0.65 * k) + p[2] * (0.65 * k);
+      tA.set(mx + sx * (1.05 - 0.25 * k), my + 0.24 + 0.12 * bump, mz + f * (2.05 - 0.25 * k + 0.22 * bump));
+      setCam(tA, tB.set(mx, my + 0.1 * bump, mz), 45 - 5 * k - 5 * bump, 1);
     } else { // 탁구대로 복귀 (D-0.3 완전 원복)
       camera.up.set(0, 1, 0);
       const k = 1 - ease(lin(e, ret, D - 0.3));
@@ -313,14 +315,15 @@ export function createFishingCut({ camera, fx, root, setCam, fitBg, stageShow, s
         }
       });
 
-      // 🐱 선착장 치즈 고양이: 0.48~1.78 선착장 끝에서 꼬리 살랑 기다림 → 1.78 '냥!!' 폴짝 하이 토스!
+      // 🐱 선착장 치즈 고양이: 얼굴(+Z)이 카메라 쪽을 바라보게 정면 3/4 구도! → 1.78 '냥!!' 폴짝 하이 토스!
       if (cat.visible) {
         const cp = pts[3];
         const hop = spike(e, WT_F.cat, 0.08, 0.34, 1);
         const popIn = back(lin(e, WT_F.stage, WT_F.stage + 0.22));
-        cat.position.set(cp[0], 0.02 + hop * 0.46, cp[2]);
-        cat.scale.setScalar(Math.max(0.01, 1.35 * popIn));
-        cat.rotation.y = f > 0 ? Math.PI - sx * 0.38 : sx * 0.38; // 카메라와 플레이어 사이를 바라봄
+        cat.position.set(cp[0], 0.02 + hop * 0.48, cp[2]);
+        cat.scale.setScalar(Math.max(0.01, 1.42 * popIn));
+        // makeCat 얼굴은 +Z 방향: f > 0이면 카메라가 +Z 쪽에 있으므로 0 근처, f < 0이면 Math.PI 근처로 정면!
+        cat.rotation.y = f > 0 ? -sx * 0.32 : Math.PI + sx * 0.32;
         cat.userData.fx.tailUp = e >= WT_F.toss2 ? 1 : 0.4;
         cat.userData.anim?.(e * 1.6, e >= WT_F.cat - 0.1 ? 'happy' : 'sit');
       }

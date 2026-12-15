@@ -47,3 +47,4 @@
 | 🤠 황야의 한 발 | `public/smash-bg/western.webp` | ✅ 적용 완료 (69KB) |
 | 🍳 반숙 후라이 스매시 | `public/smash-bg/bakery.webp` | ✅ 적용 완료 (104KB) |
 | 🎣 냥냥 월척 토스! | `public/smash-bg/fishing.webp` | ✅ 적용 완료 (72KB) |
+| 🌃 네온 출근 특급! | `public/smash-bg/neon.webp` | ✅ 적용 완료 (80KB) |
