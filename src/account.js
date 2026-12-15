@@ -2,7 +2,7 @@
 // 브라우저에는 '로그인 열쇠(토큰)'만 기억한다. 열쇠가 지워져도 닉네임+PIN으로 다시 로그인하면 된다.
 // 서버 설정이 없으면(로컬 테스트) 브라우저 안의 가짜 서버(src/localServer.js)로 똑같이 동작한다.
 import { ONLINE, getClient } from './net.js';
-import { ANNIV_EVENT_SID } from './anniv/rules.js'; // 128 🎂
+import { ANNIV_EVENT_SID, annivOn } from './anniv/rules.js'; // 128 🎂
 import { isBadNick } from './nickRules.js';
 import { koreaDay } from './missions.js';
 import { nowMs } from './breaks.js';
@@ -302,9 +302,11 @@ export async function annivGet() {
 // Ⓒ 칸: 'ai20'(김제빵 한 랠리 수) · 'cheer'(응원 1번) · 'netcut'(네컷 만듦) · 'rally30'(방금 경기 가장 긴 랠리)
 export async function annivEvent(kind, val = 0) {
   if (!account.loggedIn) return { status: 'guest' };
+  if (!annivOn(Date.now())) return { status: 'skip' }; // 도장 찍는 기간(12/16~12/25) 밖
   const sid = ANNIV_EVENT_SID[kind];
   const s = account.anniv?.stamps?.find((x) => x.id === sid);
   if (s?.done) return { status: 'skip' }; // 이미 찍힌 칸은 서버에 안 보냄
+  if ((kind === 'ai20' || kind === 'rally30') && s && +val <= s.cur) return { status: 'skip' }; // 지난 기록보다 짧은 랠리
   return takeAnniv(await call('pingpong_anniv_event', { p_token: token(), p_kind: kind, p_val: Math.max(0, Math.floor(+val || 0)) }));
 }
 export async function annivClaim(tier) {

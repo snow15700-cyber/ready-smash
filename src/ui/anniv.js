@@ -28,7 +28,7 @@ const TXT = {
   cheer3: { ic: '👏', name: '관전하며 응원 3번', desc: '다른 사람 경기를 관전하면서 응원 버튼을 3번 눌러요.', gotxt: '경기 중인 탁구대로 가기', fn: () => plazaApi.watchAny?.() || say('지금은 경기 중인 탁구대가 없어요') },
   wish: { ic: '🎄', name: '소원 한 번 빌기', desc: '광장 가운데 트리에 소원을 달아요.', gotxt: '트리로 가기', fn: () => goTree() },
   like3: { ic: '💗', name: '소원 공감 3번', desc: '트리에 달린 다른 사람 소원에 💗 공감을 3번 눌러요.', gotxt: '트리로 가기', fn: () => goTree() },
-  cm_ride: { ic: '🚗', name: '퇴근길·소풍길 달리기', desc: '주차장(09시까지 출근하세요)에서 퇴근길이나 소풍길을 60초 넘게 달려요.', gotxt: '주차장으로 가기', fn: () => plazaApi.spot?.('parking') },
+  cm_ride: { ic: '🚗', name: '퇴근길·소풍길 45초', desc: '주차장(09시까지 출근하세요)에서 퇴근길이나 소풍길을 한 판에 45초 넘게 버텨요.', gotxt: '주차장으로 가기', fn: () => plazaApi.spot?.('parking'), unit: '초' },
   snow5: { ic: '❄️', name: '꽉 모은 눈덩이 5번', desc: '❄️ 눈싸움에서 꾹 눌러 눈덩이를 끝까지(금빛) 키운 뒤 친구를 맞혀 쓰러뜨려요.', gotxt: '눈싸움 켜기', fn: () => goSnow() },
   netcut: { ic: '📸', name: '사진 4장 → 네컷', desc: '📸 사진을 4장 넘게 찍고, 앨범에서 🖼️ 네컷을 만들어요.', gotxt: '사진 찍으러 가기', fn: () => $('btn-photo')?.click() },
   bf_home: { ic: '🐋', name: '대어잡이 귀항 성공', desc: '친구와 배를 타고 대어를 잡아 항구로 돌아와요.', ...QM_PP(['bf']) },
@@ -143,6 +143,35 @@ html:not(.lite-glass) #anniv .an-win { background: rgba(33,52,72,.86); backdrop-
 #anniv .an-bar { flex: 1; height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); margin: 26px -40px 0; }
 #anniv .an-bar > b { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #94B4C1, #FAB95B); }
 #anniv .an-foot { padding: 0 22px 16px; font-size: 12px; color: #94B4C1; text-align: center; }
+#anniv .an-cell.fresh .st { animation: abSlam .45s cubic-bezier(.3,1.6,.5,1) both; }
+/* 3단계 '쾅!' 알림 (화면 위 가운데) */
+#anniv-bang { position: fixed; left: 50%; top: 64px; z-index: 300; pointer-events: none; zoom: var(--ui-scale, 1); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 14px; padding: 12px 22px 12px 14px; border-radius: 18px; background: #EAE0CF; color: #2b2a33; font-family: var(--font-ui);
+  background-image: radial-gradient(rgba(0,0,0,.035) 1px, transparent 1px); background-size: 6px 6px;
+  box-shadow: 0 14px 40px rgba(0,0,0,.4), 0 0 0 1px rgba(33,52,72,.25); animation: abIn .28s ease-out both; }
+#anniv-bang.hidden { display: none; }
+#anniv-bang.shake { animation: abShake .3s ease-out both; }
+#anniv-bang.out { animation: abOut .35s ease-in both; }
+#anniv-bang .ab-st { position: relative; flex: none; width: 66px; height: 66px; border-radius: 50%; border: 4px solid rgba(215,38,46,.9); box-sizing: border-box;
+  color: rgba(215,38,46,.95); display: grid; place-items: center; font-weight: 800; font-size: 12px; line-height: 1.1; text-align: center;
+  box-shadow: inset 0 0 0 2px rgba(215,38,46,.35); animation: abSlam .42s cubic-bezier(.3,1.6,.5,1) .18s both; }
+#anniv-bang .ab-st i { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: rgba(215,38,46,.8); opacity: 0; animation: abInk .5s ease-out .38s both; }
+#anniv-bang .ab-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+#anniv-bang .ab-tx b { font-size: 17px; font-weight: 800; letter-spacing: -.3px; white-space: nowrap; }
+#anniv-bang .ab-tx b em { font-style: normal; color: #D7262E; }
+#anniv-bang .ab-tx span { font-size: 13px; font-weight: 700; color: #4a4a55; max-width: 340px; }
+#anniv-bang .ab-tx .nx { color: #a8741a; }
+#anniv-bang .ab-tx .nx.go { color: #D7262E; }
+@keyframes abIn { from { opacity: 0; transform: translate(-50%, -18px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes abOut { to { opacity: 0; transform: translate(-50%, -14px); } }
+@keyframes abShake { 0% { transform: translate(-50%, 0); } 25% { transform: translate(calc(-50% - 4px), 3px); } 50% { transform: translate(calc(-50% + 3px), -2px); } 75% { transform: translate(calc(-50% - 2px), 1px); } 100% { transform: translate(-50%, 0); } }
+@keyframes abSlam { 0% { opacity: 0; transform: scale(2.6) rotate(-34deg); } 70% { opacity: 1; transform: scale(.92) rotate(-12deg); } 100% { opacity: 1; transform: scale(1) rotate(-14deg); } }
+@keyframes abInk { 0% { opacity: .9; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.4); } }
+@media (max-width: 760px) {
+  #anniv-bang { top: 52px; padding: 9px 14px 9px 10px; gap: 10px; max-width: calc(100vw - 20px); box-sizing: border-box; }
+  #anniv-bang .ab-st { width: 50px; height: 50px; font-size: 9.5px; border-width: 3px; }
+  #anniv-bang .ab-tx b { font-size: 15px; } #anniv-bang .ab-tx span { font-size: 12px; }
+}
 @media (max-width: 760px) {
   #anniv .an-hd { padding: 14px 14px 8px; flex-wrap: wrap; }
   #anniv .an-hd h2 { font-size: 18px; }
@@ -228,7 +257,7 @@ function draw() {
     h += `<div class="an-row"><div class="an-rl"><span class="an-tag t-${k}">${name}</span></div>`;
     for (const s of st.slice(ri * 4, ri * 4 + 4)) {
       const t = TXT[s.id];
-      h += `<button type="button" class="an-cell${s.done ? ' on' : ''}${sel === s.id ? ' sel' : ''}${hint?.sid === s.id ? ' qmhit' : ''}" data-sid="${s.id}"><div class="ic">${t.ic}</div><div class="lb">${t.name}</div>`
+      h += `<button type="button" class="an-cell${s.done ? ' on' : ''}${s.done && fresh.has(s.id) ? ' fresh' : ''}${sel === s.id ? ' sel' : ''}${hint?.sid === s.id ? ' qmhit' : ''}" data-sid="${s.id}"><div class="ic">${t.ic}</div><div class="lb">${t.name}</div>`
         + (!s.done && s.goal > 1 && d ? `<div class="pg">${prog(s, t)}</div>` : '')
         + (s.done ? '<div class="st">참<br>잘했어요</div>' : '') + '</button>';
     }
@@ -343,15 +372,37 @@ setInterval(() => {
   const key = JSON.stringify([hint, f]);
   if (key !== lastKey) { lastKey = key; draw(); }
 }, 1000);
-// 새 도장·보상 (account.js 'anniv' 이벤트) → 줄·창 다시 그림. '쾅!' 연출은 3단계
+// ── 3단계 '쾅!' 도장 알림 (화면 위 가운데: 빨간 도장 + 'N/16' + 다음 보상까지 몇 칸) ──
+const bang = Object.assign(document.createElement('div'), { id: 'anniv-bang', className: 'hidden' });
+document.body.appendChild(bang);
+const fresh = new Set(); // 방금 찍힌 칸 (창이 열려 있으면 그 칸 도장도 '쾅' 하고 찍힘)
+let bangT = 0, bangOutT = 0;
+export function stampBang(ids, n = countOf(data()), got = gotOf(data())) {
+  if (!ids.length) return;
+  const names = ids.map((id) => `${TXT[id]?.ic || ''} ${TXT[id]?.name || id}`).join(' · ');
+  const can = ANNIV_TIERS.find((t, i) => n >= t.need && !got.has(i + 1));
+  const next = ANNIV_TIERS.find((t) => t.need > n);
+  const nx = can ? `<span class="nx go">🎁 ${can.need}칸 보상을 받을 수 있어요! 도장판에서 받기</span>`
+    : next ? `<span class="nx">🎁 ${next.need}칸 보상까지 ${next.need - n}칸</span>` : '<span class="nx">🎉 16칸을 다 모았어요!</span>';
+  const ink = [[-30, -22], [34, -18], [-26, 30], [30, 28], [0, -36], [-38, 4]]
+    .map(([x, y], i) => `<i style="left:${30 + (i % 3)}px;top:${29 + (i % 2) * 2}px;--dx:${x}px;--dy:${y}px"></i>`).join('');
+  bang.innerHTML = `<div class="ab-st">참<br>잘했어요${ink}</div><div class="ab-tx"><b><em>쾅!</em> 도장 찍었어요 · ${n}/16</b><span>${esc(names)}</span>${nx}</div>`;
+  bang.classList.remove('hidden', 'out', 'shake');
+  void bang.offsetWidth; // 다시 찍힐 때도 처음부터
+  playUI('stamp');
+  clearTimeout(bangT); clearTimeout(bangOutT);
+  bangT = setTimeout(() => { // 도장이 종이에 닿는 순간 살짝 흔들림 (흔들림이 끝나도 그 자리 그대로)
+    bang.classList.add('shake');
+    bangT = setTimeout(() => { bang.classList.add('out'); bangOutT = setTimeout(() => bang.classList.add('hidden'), 360); }, 3700);
+  }, 430);
+}
+// 새 도장·보상 (account.js 'anniv' 이벤트) → 줄·창 다시 그림 + '쾅!'
 addEventListener('anniv', (e) => {
+  const nw = (e.detail?.new || []).filter((id) => TXT[id]);
+  for (const id of nw) { fresh.add(id); setTimeout(() => fresh.delete(id), 1500); }
   renderAnniv(); draw();
-  const nw = e.detail?.new || [];
-  if (nw.length) {
-    playUI('coin');
-    const n = countOf(data()), next = ANNIV_TIERS.find((t) => t.need > n);
-    hud.toast(`🎂 도장 찍었어요! ${nw.map((id) => `${TXT[id]?.ic || ''} ${TXT[id]?.name || id}`).join(' · ')} · ${n}/16${next ? ` · ${next.need}칸까지 ${next.need - n}칸` : ''}`, 3400);
-  }
+  const d = e.detail || {};
+  stampBang(nw, +d.count || 0, gotOf(d)); // 숫자는 방금 받은 서버 답에서 (창·줄이 아직 안 그려졌어도 맞게)
 });
 
-export const annivDebug = { openAnniv, closeAnniv, load, get sel() { return sel; }, set sel(v) { sel = v; draw(); }, TXT };
+export const annivDebug = { openAnniv, closeAnniv, load, stampBang, get sel() { return sel; }, set sel(v) { sel = v; draw(); }, TXT };

@@ -1251,6 +1251,13 @@ export function playUI(kind = 'click') {
     tick(out, t, 900, 0.9, 0.25, 0.02, 'lowpass');
     tick(out, t + 0.085, 2400, 1.1, 0.4, 0.022, 'bandpass');
     tick(out, t + 0.085, 700, 0.9, 0.22, 0.025, 'lowpass');
+  } else if (kind === 'stamp') {
+    // 🎂 도장판 '쾅!': 나무 도장이 종이를 찍는 낮은 '탁' + 종이 소리, 조금 뒤 작은 '띠링' (docs/dev/anniversary.md 3단계)
+    mode(out, t, 110, 0.45, 0.08, 0.8);
+    tick(out, t, 520, 0.9, 0.55, 0.035, 'lowpass');
+    tick(out, t, 2600, 0.7, 0.18, 0.03, 'bandpass');
+    mode(out, t + 0.28, 1319, 0.035, 0.1);
+    mode(out, t + 0.34, 1976, 0.03, 0.2);
   } else if (kind === 'win') {
     [660, 830, 990, 1320].forEach((f, i) => mode(out, t + i * 0.1, f, 0.06, 0.18));
   } else if (kind === 'enter') {

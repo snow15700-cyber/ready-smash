@@ -15,7 +15,7 @@ export const ANNIV_STAMPS = [
   { id: 'cheer3', goal: 3, how: 'C' },     // 👏 관전하며 응원 3번
   { id: 'wish', goal: 1, how: 'A' },       // 🎄 소원 한 번
   { id: 'like3', goal: 3, how: 'A' },      // 💗 소원 공감 3번
-  { id: 'cm_ride', goal: 1, how: 'A' },    // 🚗 퇴근길·소풍길 클리어(60초)
+  { id: 'cm_ride', goal: 45, how: 'A' },   // 🚗 퇴근길·소풍길 45초 버티기(129, 처음엔 60초 완주)
   { id: 'snow5', goal: 5, how: 'B' },      // ❄️ 꽉 모은 눈덩이로 5번 맞히기(쓰러뜨림)
   { id: 'netcut', goal: 1, how: 'C' },     // 📸 사진 4장 → 네컷
   { id: 'bf_home', goal: 1, how: 'A' },    // 🐋 대어잡이 귀항

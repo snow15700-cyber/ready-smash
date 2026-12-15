@@ -136,6 +136,7 @@ async function sqlCheck() {
     must(json(`public.pingpong_anniv_claim(${ta}, 1)`).status !== 'ok', '128: 도장 없이 보상이 받아짐');
     must(['bad_kind', 'not_yet', 'ended'].includes(json(`public.pingpong_anniv_event(${ta}, 'hack', 1)`).status), '128: 모르는 종류가 통과됨');
     must(json(`public.pingpong_anniv_event(${ta}, 'ai20', 30)`).status !== 'ok', '128: 김제빵 랠리 없이 김제빵 칸이 찍힘');
+    must(r.stamps.find((x) => x.id === 'cm_ride')?.goal === 45, '129: 퇴근길·소풍길 칸 목표가 45초가 아님');
   }
   // 75 🌃 네온 출근길(gaiden): 다른 코스 2개 클리어해야 시작 · 무한모드만 · 60초 전 판은 TOP 10 · 랭킹 열림
   {

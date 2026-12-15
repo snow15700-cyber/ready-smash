@@ -511,6 +511,7 @@ export class Game {
         if (mine) this.hud.hint('');
         this.stats.rally = this.mode === 'ai' ? Math.ceil(ev.rally / 2) : ev.rally;
         if (ev.rally === 10 && this.mode !== 'ai') this.stats.rally10++;
+        if (this.mode !== 'ai') this.stats.top = Math.max(this.stats.top || 0, ev.rally); // 🎂 도장판 '사람과 랠리 30번'(이 판 가장 긴 랠리)
         this.hud.stats(this.stats);
         if (ev.speedLv > (this.speedLv || 0)) this.hud.toast(`속도 UP! Lv.${ev.speedLv + 1}`);
         this.speedLv = ev.speedLv;

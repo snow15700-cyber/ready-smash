@@ -459,7 +459,7 @@ function annivHook(fn, a, out, db) {
   } else if (fn === 'pingpong_commute_finish') {
     const r = db.cmRuns?.[a.p_run];
     if (!r) return false;
-    if ((r.course === 'evening' || r.course === 'night') && r.secs >= 60) annivMark(p, 'cm_ride', 1);
+    if (r.course === 'evening' || r.course === 'night') annivMark(p, 'cm_ride', Math.min(45, Math.floor(r.secs || 0)), true); // 129: 45초 버티기
     if (r.course === 'gaiden') annivMark(p, 'neon60', Math.min(60, Math.floor(r.secs || 0)), true);
   } else return false;
   return true;
