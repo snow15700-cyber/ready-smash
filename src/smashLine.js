@@ -19,6 +19,8 @@ const GLOW = {
 };
 // 시간표 (컷신 시작부터 초): 앞부분 [나타남, 다 씀, 사라짐] · 뒷부분 [나타남, 다 씀] · 끝 = D - 0.3
 const T1 = [0.35, 1.15, 1.55], T2 = [1.6, 2.3];
+// 위로 더 올리는 컷신 (12/15 사용자: 별의 심판·결계 장면을 가림) → 위 검은 띠(8.5vh) 안에, 큰 줄은 작은 줄 자리로 올라감
+const UP = { meteor: true, triangle: true };
 
 const lin = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a)));
 
@@ -41,7 +43,12 @@ export function createCutLine() {
       if (!line || !make()) { cur = null; return; }
       const i = line.indexOf('…');
       const a = i < 0 ? '' : line.slice(0, i + 1).trim(), b = i < 0 ? line : line.slice(i + 1).trim();
-      cur = { a: Array.from(a), b: Array.from(b), na: -1, nb: -1 };
+      cur = { a: Array.from(a), b: Array.from(b), na: -1, nb: -1, up: !!UP[kind] };
+      el.style.top = cur.up ? '.6vh' : '11.5vh';
+      el.style.padding = cur.up ? '.4vh 2vw' : '1.2vh 2vw';
+      el.a.style.display = '';
+      el.b.style.fontSize = cur.up ? 'min(4.4vh,2.6vw)' : 'min(4.4vh,6.4vw)'; // 띠 안 한 줄에 (긴 대사도)
+      el.b.style.whiteSpace = cur.up ? 'nowrap' : '';
       const g = GLOW[kind] || '#fff';
       el.a.style.textShadow = `0 0 .5vh #000, 0 0 1.4vh ${g}aa`;
       el.b.style.textShadow = `0 0 .25vh #000, 0 0 .25vh #000, 0 0 1.8vh ${g}, 0 0 4vh ${g}88`;
@@ -57,6 +64,7 @@ export function createCutLine() {
       if (na !== c.na) { c.na = na; el.a.textContent = c.a.slice(0, na).join(''); }
       if (nb !== c.nb) { c.nb = nb; el.b.textContent = c.b.slice(0, nb).join(''); }
       el.a.style.opacity = String(1 - lin(e, T1[2], T1[2] + 0.2));
+      if (c.up) el.a.style.display = c.a.length && e < b0 ? '' : 'none';
       const pop = lin(e, b0, b0 + 0.12); // 뒷부분이 나올 때 살짝 커졌다 돌아옴
       el.b.style.transform = `scale(${1 + (1 - pop) * 0.12})`;
       el.style.opacity = String(1 - lin(e, end - 0.15, end));
