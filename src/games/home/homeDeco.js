@@ -59,13 +59,14 @@ export function createDeco(o) {
     const L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
     return { w, L, ux: (w.b[0] - w.a[0]) / L, uz: (w.b[1] - w.a[1]) / L };
   });
-  const solid = [], doors = [];
+  const solid = [], doors = [], mids = []; // mids = 두 방 사이 벽 조각 (붙은 가구를 그릴 때 벽 두께 반만큼 띄움)
   for (const w of kit.walls) {
     if (w.beam) continue;
     const [ax, az] = w.sa || w.a, [bx, bz] = w.sb || w.b, L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L; // 실제 벽 줄
     const gaps = w.holes.filter((q) => q.k === 'door').map((q) => [q.u - q.w / 2, q.u + q.w / 2]).sort((p, q) => p[0] - q[0]);
     let u = 0;
-    const put = (u0, u1) => { if (u1 - u0 > 1e-3) solid.push([ax + ux * u0, az + uz * u0, ax + ux * u1, az + uz * u1]); };
+    const inner = !w.off || (!w.off[0] && !w.off[1]); // 두 방 사이 벽(가운데 그대로)
+    const put = (u0, u1) => { if (u1 - u0 > 1e-3) { const sg = [ax + ux * u0, az + uz * u0, ax + ux * u1, az + uz * u1]; solid.push(sg); if (inner) mids.push(sg); } };
     for (const [g0, g1] of gaps) {
       put(u, g0); u = g1;
       const p0 = [ax + ux * g0, az + uz * g0], p1 = [ax + ux * g1, az + uz * g1], nx = -uz * 0.7, nz = ux * 0.7;
@@ -144,10 +145,31 @@ export function createDeco(o) {
   }
 
   // 그리기
+  // 두 방 사이 벽에 붙은 가구 → 그릴 때만 벽 면까지 띄움 (저장 자리·격자는 그대로 — 보기만 다름, 12/15 사용자)
+  function pushOf(it) {
+    if (it.t) { // 책상 위 액자는 책상과 같이
+      const R = rectOf(it.f, it.x, it.z, it.r), desk = items.find((q) => q !== it && q.f === 'deskB' && !q.t && inside(R, rectOf(q.f, q.x, q.z, q.r)));
+      return desk ? pushOf(desk) : [0, 0];
+    }
+    const R = rectOf(it.f, it.x, it.z, it.r), h = WALL_T / 2 + 0.005;
+    let px = 0, pz = 0;
+    for (const [ax, az, bx, bz] of mids) {
+      if (Math.abs(ax - bx) < EPS) { // z 방향 벽 (x = ax)
+        if (Math.max(R[1], Math.min(az, bz)) >= Math.min(R[3], Math.max(az, bz)) - 0.05) continue; // 벽 조각과 옆으로 안 겹침
+        if (Math.abs(R[0] - ax) < h) px = Math.max(px, ax + h - R[0]);
+        else if (Math.abs(R[2] - ax) < h) px = Math.min(px, ax - h - R[2]);
+      } else if (Math.abs(az - bz) < EPS) { // x 방향 벽 (z = az)
+        if (Math.max(R[0], Math.min(ax, bx)) >= Math.min(R[2], Math.max(ax, bx)) - 0.05) continue;
+        if (Math.abs(R[1] - az) < h) pz = Math.max(pz, az + h - R[1]);
+        else if (Math.abs(R[3] - az) < h) pz = Math.min(pz, az - h - R[3]);
+      }
+    }
+    return [px, pz];
+  }
   function place(obj, it) {
     const d = FURN_BY_ID[it.f];
     if (d.wall) { const o = it.wall.w.off || [0, 0]; obj.position.set(it.x + o[0] + it.nx * (WALL_T / 2 + 0.004), WALL_Y, it.z + o[1] + it.nz * (WALL_T / 2 + 0.004)); }
-    else obj.position.set(it.x, Y + (it.t ? DESK_TOP : 0), it.z);
+    else { const [px, pz] = pushOf(it); obj.position.set(it.x + px, Y + (it.t ? DESK_TOP : 0), it.z + pz); }
     obj.rotation.y = it.r * Math.PI / 2;
   }
   function draw(it) {
