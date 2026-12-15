@@ -18,7 +18,7 @@ const REFS = {
   map: ['광장 지도 — 위가 북쪽 · 왼쪽 아래 회색 건물 = 09시 주차 빌딩', ''],
   '0-6': ['기본 가구 8개', new URL('../../../docs/dev/ref/home/0-6-starter-8.jpg', import.meta.url).href],
 };
-const SIZE = { 1: '원룸', 2: '투룸', 3: '쓰리룸', F: '가구', B: '건물', M: '광장 자리' };
+const SIZE = { 1: '원룸', 2: '투룸', 3: '쓰리룸', F: '가구', B: '건물', M: '광장 자리', W: '서쪽 새 땅' };
 const ALL = [...HOUSE_PLANS, ...FURN_VIEWS, ...BUILDING_VIEWS];
 const q = new URLSearchParams(location.search);
 if (q.get('shot') === '1') document.body.classList.add('shot');
@@ -36,7 +36,7 @@ const sun = new THREE.DirectionalLight('#fff0d8', 1.9);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
 Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 50 });
 sun.position.set(-6, 14, 9); scene.add(sun); scene.add(sun.target);
-const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
+const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 600);
 const orbit = new OrbitControls(cam, canvas);
 orbit.enableDamping = true; orbit.maxPolarAngle = Math.PI * 0.47; orbit.minDistance = 3; orbit.maxDistance = 300;
 
@@ -87,11 +87,14 @@ function show(id) {
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, span = Math.max(x1 - x0, (z1 - z0) * 1.25) * (plan.size === 'F' ? 0.92 : 1);
   home = { target: new THREE.Vector3(cx, 0.9, cz), pos: new THREE.Vector3(cx, 0.9, cz).add(new THREE.Vector3(0.62, 0.82, 1).normalize().multiplyScalar(span * 2.05 + 4)) };
   if (info.cam) home = { target: new THREE.Vector3(...info.cam.target), pos: new THREE.Vector3(...info.cam.target).add(new THREE.Vector3(...info.cam.dir).normalize().multiplyScalar(info.cam.dist)) };
+  // 시안용 카메라 바꾸기: &ct=x,y,z (보는 곳) &cd=dx,dy,dz (방향) &cr=거리 · &fov=도
+  if (q.get('ct')) { const T = q.get('ct').split(',').map(Number), D = (q.get('cd') || '0.02,2.4,1').split(',').map(Number); home = { target: new THREE.Vector3(...T), pos: new THREE.Vector3(...T).add(new THREE.Vector3(...D).normalize().multiplyScalar(+(q.get('cr') || 60))) }; }
+  if (q.get('fov')) { cam.fov = +q.get('fov'); cam.updateProjectionMatrix(); }
   char.group.visible = !info.noChar;
   setView();
-  if (plan.size === 'M') { const ov = document.querySelector('.ref'); ov.style.display = 'none'; document.querySelector('main').style.gridTemplateColumns = '1fr'; } else { document.querySelector('.ref').style.display = ''; document.querySelector('main').style.gridTemplateColumns = ''; }
+  if (plan.size === 'M' || plan.size === 'W') { const ov = document.querySelector('.ref'); ov.style.display = 'none'; document.querySelector('main').style.gridTemplateColumns = '1fr'; } else { document.querySelector('.ref').style.display = ''; document.querySelector('main').style.gridTemplateColumns = ''; }
   for (const b of document.querySelectorAll('nav button[data-v]')) b.classList.toggle('on', b.dataset.v === plan.id);
-  history.replaceState(null, '', `?v=${plan.id}${grid ? '&grid=1' : ''}${eye ? '&cam=eye' : ''}${q.get('shot') === '1' ? '&shot=1' : ''}`);
+  if (!q.get('ct')) history.replaceState(null, '', `?v=${plan.id}${grid ? '&grid=1' : ''}${eye ? '&cam=eye' : ''}${q.get('shot') === '1' ? '&shot=1' : ''}`);
 }
 let home = null;
 function setView() {
@@ -107,7 +110,7 @@ function setView() {
 
 // ── 위 버튼 (묶음 1 = 집 모양 · 2 = 가구 · 3 = 차고·가구점은 다음 묶음에서)
 const nav = document.getElementById('nav');
-for (const s of [1, 2, 3, 'F', 'B', 'M']) {
+for (const s of [1, 2, 3, 'F', 'B', 'M', 'W']) {
   const g = document.createElement('div'); g.className = 'grp';
   g.innerHTML = `<b>${SIZE[s]}</b>` + ALL.filter((p) => p.size === s).map((p) => `<button data-v="${p.id}">${p.id} ${p.name}</button>`).join('');
   nav.appendChild(g);

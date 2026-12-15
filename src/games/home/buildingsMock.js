@@ -4,6 +4,7 @@ import { buildCampus } from '../../campusBuild.js';
 import { KIM_SPOT, TABLE_SPOTS } from '../../campusLayout.js';
 import { buildFurnitureShop, buildGarage, buildRealEstate } from './plazaBuildings.js';
 import { rbox, toon } from './homeBuild.js';
+import { WEST_LANDS, westLandView } from './westLandMock.js';
 
 // 자리 후보 (광장 좌표 m, 위가 북쪽 −z · yaw = 그룹 돌림, 그룹 +z = 문)
 export const SPOTS = {
@@ -52,7 +53,27 @@ function clearView(k) {
   return { noChar: true, cam: { target: [-1, 0, 10], dir: [0.02, 2.4, 1], dist: 150 } };
 }
 
+// 8m를 어디부터 잴지 비교 (12/15) — 빨강 = 탁구대 가운데부터 8m 원 · 주황 선 = 탁구대 끝(모서리)부터 8m (둥근 네모)
+function measureView(k) {
+  const { root } = buildCampus(); k.root.add(root);
+  const red = new THREE.MeshBasicMaterial({ color: 0xe0333c, transparent: true, opacity: 0.3, depthWrite: false });
+  const org = new THREE.MeshBasicMaterial({ color: 0xff8a3d, transparent: true, opacity: 0.95, depthWrite: false });
+  const edge = () => { // 2.74×1.525 탁구대를 8m 부풀린 둥근 네모 테두리
+    const S = new THREE.Shape(), a = 1.37, b = 0.7625, R = 8, Ri = 7.7;
+    const ring = (r, sh) => { sh.moveTo(a + r, -b); sh.lineTo(a + r, b); sh.absarc(a, b, r, 0, Math.PI / 2); sh.lineTo(-a, b + r); sh.absarc(-a, b, r, Math.PI / 2, Math.PI); sh.lineTo(-a - r, -b); sh.absarc(-a, -b, r, Math.PI, Math.PI * 1.5); sh.lineTo(a, -b - r); sh.absarc(a, -b, r, Math.PI * 1.5, Math.PI * 2); };
+    ring(R, S); const H = new THREE.Path(); ring(Ri, H); S.holes.push(H);
+    return new THREE.ShapeGeometry(S, 24);
+  };
+  for (const [x, z] of [...TABLE_SPOTS, KIM_SPOT]) {
+    const c = new THREE.Mesh(new THREE.CircleGeometry(8, 64), red); c.rotation.x = -Math.PI / 2; c.position.set(x, 0.3, z); c.renderOrder = 3; k.root.add(c);
+    const e = new THREE.Mesh(edge(), org); e.rotation.x = -Math.PI / 2; e.position.set(x, 0.34, z); e.renderOrder = 4; k.root.add(e);
+  }
+  return { noChar: true, cam: { target: [-2, 0, 15], dir: [0.02, 2.4, 1], dist: 78 } };
+}
+
 export const BUILDING_VIEWS = [
+  { id: 'M-0b', size: 'M', ref: 'map', name: '8m 재는 법 비교', note: '빨간 원 = 탁구대 가운데부터 8m · 주황 선 = 탁구대 끝부터 8m',
+    build(k) { return measureView(k); } },
   { id: 'M-0', size: 'M', ref: 'map', name: '탁구대 둘레 8m(빨간 원) + 넓힐 땅 후보', note: '빨간 원 안에는 건물을 안 놓음 · A = 동쪽 바다 쪽 새 땅 · B = 서쪽 새 땅',
     build(k) { return clearView(k); } },
   { id: 'B-1', size: 'B', ref: '0-4', name: '🚗 작은 차고', note: '둥근 지붕 + 민트 갈빗대 · 파란 셔터 · 빨간 로드스터 · 3.4×4.4m',
@@ -65,4 +86,5 @@ export const BUILDING_VIEWS = [
     build(k) { return mapView(k, [[buildFurnitureShop, 'P1', '🛋️ 가구점'], [buildRealEstate, 'P2', '🏢 부동산'], [buildGarage, 'P3', '🚗 차고']]); } },
   { id: 'M-2', size: 'M', ref: 'map', name: '자리 ② 가구점 남동 · 부동산 남서', note: '차고 = 동쪽 잔디 띠 · ①과 가구점·부동산 자리만 바꿈',
     build(k) { return mapView(k, [[buildRealEstate, 'P1', '🏢 부동산'], [buildFurnitureShop, 'P2', '🛋️ 가구점'], [buildGarage, 'P3', '🚗 차고']]); } },
+  ...Object.entries(WEST_LANDS).map(([n, L]) => ({ id: `W-${n}`, size: 'W', ref: 'map', name: L.name, note: L.note, build(k) { return westLandView(k, n, tag); } })),
 ];
