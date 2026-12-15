@@ -7,6 +7,7 @@ import { account, buyHome, loadHome } from '../../account.js';
 import { renderMe } from '../../ui/login.js';
 import { hud } from '../../ui/hud.js';
 import { playUI } from '../../audio.js';
+import { addon } from '../../ui/plazaAddons.js';
 import { houseKit } from './homeBuild.js';
 import { HOUSE_PLANS } from './plans.js';
 import { HOUSE_PRICE, SIZE_NAME } from './rules.js';
@@ -27,6 +28,8 @@ const css = `
 #realty .view .hint { position: absolute; left: 8px; bottom: 6px; font-size: 11.5px; color: rgba(40,50,70,.7); pointer-events: none; }
 #realty .view .mine { position: absolute; left: 8px; top: 8px; padding: 3px 10px; border-radius: 99px; background: var(--tt-blue, #2f6fd6); font-size: 12.5px; font-weight: 700; display: none; }
 #realty .view .mine.on { display: block; }
+#realty .view .peek { position: absolute; right: 8px; bottom: 8px; padding: 8px 14px; background: linear-gradient(135deg, #ff9a52, #f06a1f); box-shadow: 0 4px 12px rgba(200,90,20,.35); font-size: 14px; }
+#realty .view .peek:hover { filter: brightness(1.06); }
 #realty .info h4 { margin: 10px 0 2px; font: 400 20px Jua, sans-serif; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 #realty .info h4 small { font: 600 13px 'Pretendard Variable', sans-serif; color: rgba(255,255,255,.65); }
 #realty .info .nt { font-size: 13.5px; color: rgba(255,255,255,.8); line-height: 1.45; }
@@ -156,7 +159,7 @@ function build() {
   const grp = (size) => `<h5>${SIZE_NAME[size]} <small>🪙 ${fmt(HOUSE_PRICE[size])}</small></h5><div class="grp">${PLANS.filter((p) => p.size === size)
     .map((p) => `<button class="card" type="button" data-id="${p.id}"><img alt=""><span>${p.name}</span></button>`).join('')}</div>`;
   el.innerHTML = `<div class="box"><div class="top"><h3>🏢 부동산<small class="now"></small></h3><button class="x" type="button">✕</button></div>
-    <div class="body"><div class="panel"><div class="view"><span class="mine">🏠 지금 사는 집</span><span class="hint">끌어서 돌려 보기</span></div>
+    <div class="body"><div class="panel"><div class="view"><span class="mine">🏠 지금 사는 집</span><span class="hint">끌어서 돌려 보기</span><button type="button" class="peek">👀 들어가 보기</button></div>
       <div class="info"><h4><span class="nm"></span><small class="sz"></small></h4><div class="nt"></div><div class="rooms"></div></div>
       <div class="buy"><span class="pr"></span><button type="button" class="go"></button></div><div class="warn"></div></div>
     <div class="panel list">${grp(1)}${grp(2)}${grp(3)}
@@ -168,10 +171,11 @@ function build() {
     const c = e.target.closest('.card');
     if (c) { pick(c.dataset.id); return; }
     if (e.target.closest('.go')) onBuy();
+    if (e.target.closest('.peek')) { playUI('click'); const id = cur.id; closeRealty(); addon('home')?.visit?.(id); } // 🏡 모델 하우스 구경 (plazaHome.js)
   });
   // 끌어서 돌리기
   const v = el.querySelector('.view');
-  v.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y0: yaw }; v.setPointerCapture(e.pointerId); v.style.cursor = 'grabbing'; });
+  v.addEventListener('pointerdown', (e) => { if (e.target.closest('.peek')) return; drag = { x: e.clientX, y0: yaw }; v.setPointerCapture(e.pointerId); v.style.cursor = 'grabbing'; });
   v.addEventListener('pointermove', (e) => { if (drag) yaw = drag.y0 + (e.clientX - drag.x) * 0.012; });
   const up = () => { if (!drag) return; drag = null; idleAt = performance.now() + 2000; v.style.cursor = ''; };
   v.addEventListener('pointerup', up); v.addEventListener('pointercancel', up);
@@ -248,10 +252,10 @@ async function fetchHome() {
 }
 let firstLoad = true;
 
-export function openRealty() {
+export function openRealty(id) {
   if (!el) build();
   const mine = myHouse();
-  cur = PLANS.find((p) => p.id === mine) || cur;
+  cur = PLANS.find((p) => p.id === (id || mine)) || cur;
   sure = false; firstLoad = !account.home;
   el.classList.add('open');
   startView();
