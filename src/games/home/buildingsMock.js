@@ -4,7 +4,7 @@ import { buildCampus } from '../../campusBuild.js';
 import { KIM_SPOT, TABLE_SPOTS } from '../../campusLayout.js';
 import { buildFurnitureShop, buildGarage, buildRealEstate } from './plazaBuildings.js';
 import { rbox, toon } from './homeBuild.js';
-import { WEST_LANDS, westLandView } from './westLandMock.js';
+import { WEST_LANDS, WEST_LAYOUTS, westLandView, westLayoutView } from './westLandMock.js';
 
 // 자리 후보 (광장 좌표 m, 위가 북쪽 −z · yaw = 그룹 돌림, 그룹 +z = 문)
 export const SPOTS = {
@@ -87,4 +87,5 @@ export const BUILDING_VIEWS = [
   { id: 'M-2', size: 'M', ref: 'map', name: '자리 ② 가구점 남동 · 부동산 남서', note: '차고 = 동쪽 잔디 띠 · ①과 가구점·부동산 자리만 바꿈',
     build(k) { return mapView(k, [[buildRealEstate, 'P1', '🏢 부동산'], [buildFurnitureShop, 'P2', '🛋️ 가구점'], [buildGarage, 'P3', '🚗 차고']]); } },
   ...Object.entries(WEST_LANDS).map(([n, L]) => ({ id: `W-${n}`, size: 'W', ref: 'map', name: L.name, note: L.note, build(k) { return westLandView(k, n, tag); } })),
+  ...Object.entries(WEST_LAYOUTS).map(([n, L]) => ({ id: `L-${n}`, size: 'L', ref: 'map', name: L.name, note: L.note, build(k) { return westLayoutView(k, n, tag); } })),
 ];

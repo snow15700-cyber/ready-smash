@@ -18,7 +18,7 @@ const REFS = {
   map: ['광장 지도 — 위가 북쪽 · 왼쪽 아래 회색 건물 = 09시 주차 빌딩', ''],
   '0-6': ['기본 가구 8개', new URL('../../../docs/dev/ref/home/0-6-starter-8.jpg', import.meta.url).href],
 };
-const SIZE = { 1: '원룸', 2: '투룸', 3: '쓰리룸', F: '가구', B: '건물', M: '광장 자리', W: '서쪽 새 땅' };
+const SIZE = { 1: '원룸', 2: '투룸', 3: '쓰리룸', F: '가구', B: '건물', M: '광장 자리', W: '서쪽 새 땅', L: '섬 배치' };
 const ALL = [...HOUSE_PLANS, ...FURN_VIEWS, ...BUILDING_VIEWS];
 const q = new URLSearchParams(location.search);
 if (q.get('shot') === '1') document.body.classList.add('shot');
@@ -92,7 +92,7 @@ function show(id) {
   if (q.get('fov')) { cam.fov = +q.get('fov'); cam.updateProjectionMatrix(); }
   char.group.visible = !info.noChar;
   setView();
-  if (plan.size === 'M' || plan.size === 'W') { const ov = document.querySelector('.ref'); ov.style.display = 'none'; document.querySelector('main').style.gridTemplateColumns = '1fr'; } else { document.querySelector('.ref').style.display = ''; document.querySelector('main').style.gridTemplateColumns = ''; }
+  if (plan.size === 'M' || plan.size === 'W' || plan.size === 'L') { const ov = document.querySelector('.ref'); ov.style.display = 'none'; document.querySelector('main').style.gridTemplateColumns = '1fr'; } else { document.querySelector('.ref').style.display = ''; document.querySelector('main').style.gridTemplateColumns = ''; }
   for (const b of document.querySelectorAll('nav button[data-v]')) b.classList.toggle('on', b.dataset.v === plan.id);
   if (!q.get('ct')) history.replaceState(null, '', `?v=${plan.id}${grid ? '&grid=1' : ''}${eye ? '&cam=eye' : ''}${q.get('shot') === '1' ? '&shot=1' : ''}`);
 }
@@ -110,7 +110,7 @@ function setView() {
 
 // ── 위 버튼 (묶음 1 = 집 모양 · 2 = 가구 · 3 = 차고·가구점은 다음 묶음에서)
 const nav = document.getElementById('nav');
-for (const s of [1, 2, 3, 'F', 'B', 'M', 'W']) {
+for (const s of [1, 2, 3, 'F', 'B', 'M', 'W', 'L']) {
   const g = document.createElement('div'); g.className = 'grp';
   g.innerHTML = `<b>${SIZE[s]}</b>` + ALL.filter((p) => p.size === s).map((p) => `<button data-v="${p.id}">${p.id} ${p.name}</button>`).join('');
   nav.appendChild(g);

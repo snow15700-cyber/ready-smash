@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { buildCampus } from '../../campusBuild.js';
 import { CLIFF, SEA_Y, TRAIL } from '../../campusLayout.js';
 import { pathMat } from '../../campusFloor.js';
+import { buildFurnitureShop, buildGarage, buildRealEstate } from './plazaBuildings.js';
 
 const GRASS = 0x86b96a;
 const mat = {
@@ -153,3 +154,44 @@ export function westLandView(k, id, tag) {
   return { noChar: true, cam: { target: [-44, 0, 9], dir: [0.02, 2.4, 1], dist: 105 } };
 }
 export { TRAIL };
+
+// ── 2단계: W-3 섬(사용자 확정 12/15) 위 건물 3채 배치 3안 (home-mock.html ?v=L-1 · L-2 · L-3)
+// yaw: 그룹 +z(문)가 보는 쪽 — 0 = 남, π/2 = 동(광장 쪽), π = 북
+const E = Math.PI / 2;
+export const WEST_LAYOUTS = {
+  1: {
+    name: '섬 서쪽에 한 줄 (모두 광장 쪽을 봄)', note: '북→남 차고 · 가구점 · 부동산 · 문이 모두 동쪽(광장·다리 쪽) · 고리 길 하나로 셋을 지나감',
+    roads: [WEST_LANDS[3].roads[0]],
+    b: [['garage', -58.4, 0.2, E], ['furniture', -58.6, 9.6, E], ['realestate', -58.2, 19.2, E]],
+  },
+  2: {
+    name: '가운데 둥근 마당을 둘러쌈', note: '차고 = 북쪽(마당을 봄) · 가구점 = 서쪽 · 부동산 = 남쪽 · 다리 2개 길이 마당으로 모임',
+    roads: [[[-44, -2], [-48.5, -1.5], [-51, 4.6]], [[-44.5, 20.5], [-48.5, 19.5], [-51, 14.4]]],
+    plaza: [-53.2, 9.6, 5.2],
+    b: [['garage', -54.6, -4.6, 0], ['furniture', -58.8, 9.6, E], ['realestate', -53.6, 22.2, Math.PI]],
+  },
+  3: {
+    name: '부동산이 가운데 + 앞마당', note: '부동산이 섬 가운데에서 광장을 봄(지붕 금 열쇠가 바다 건너로 보임) · 차고 = 북쪽 다리 옆 · 가구점 = 남쪽 다리 옆 · 다리 사이 곧은 길',
+    roads: [[[-44, -2], [-50.5, -1.5], [-51.2, 4], [-51.2, 15], [-50.5, 20.5], [-44.5, 20.5]]],
+    plaza: [-52.6, 9.6, 3.4],
+    b: [['garage', -56.6, -3.2, E], ['realestate', -57.2, 9.6, E], ['furniture', -56.4, 20.4, E]],
+  },
+};
+const MAKERS = { garage: buildGarage, furniture: buildFurnitureShop, realestate: buildRealEstate };
+const NAMES = { garage: '🚗 차고', furniture: '🛋️ 가구점', realestate: '🏢 부동산' };
+export function westLayoutView(k, id, tag) {
+  const L = WEST_LANDS[3], P = WEST_LAYOUTS[id];
+  const { root } = buildCampus(); k.root.add(root);
+  landMass(k.root, L.loop, { open: L.open });
+  for (const r of P.roads) road(k.root, r);
+  for (const b of L.bridges) bridge(k.root, ...b);
+  if (P.plaza) {
+    const [x, z, r] = P.plaza, c = new THREE.Mesh(new THREE.CircleGeometry(r, 40), pathMat());
+    c.rotation.x = -Math.PI / 2; c.position.set(x, 0.04, z); c.receiveShadow = true; k.root.add(c);
+  }
+  for (const [kind, x, z, yaw] of P.b) {
+    const g = MAKERS[kind](); g.position.set(x, 0, z); g.rotation.y = yaw; k.root.add(g);
+    const t = tag(NAMES[kind]); t.scale.multiplyScalar(0.6); t.position.set(x, 9, z); k.root.add(t);
+  }
+  return { noChar: true, cam: { target: [-52, 0, 8.5], dir: [0.02, 2.4, 1], dist: 72 } };
+}
