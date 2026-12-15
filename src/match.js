@@ -15,7 +15,8 @@ export const CHANCE_RALLY = 6;
 // 💥 멈춤 시간(초): 스매시 연출마다 구간이 조금씩 다름(사용자 확정 12/12 — '보기만 다름'의 예외).
 // 모든 연출은 SMASH_PAUSE_LIMIT 안에서만 정한다(차이를 작게). 멈춤 동안 공 소식이 받는 사람에게 도착해서 인터넷이 느려도 끊김 없이 보인다
 export const SMASH_PAUSE_LIMIT = [0.7, 1.1];
-// 🎬 전설 컷신(사용자 확정 12/12): 전설 스매시는 **한 포인트에 한 번**(그 포인트의 첫 전설 스매시만, 점수가 나면 다시) 컷신만큼 멈춤 — 최대 4초.
+// 🎬 전설 컷신(12/15 사용자 확정): 평소엔 짧은 버전(SMASH_PAUSE)만. **어느 팀이든 CUT_SCORE점 이상**(매치 포인트·듀스)
+// 이거나 **보이는 랠리 CUT_RALLY회 이상**이면 전설 스매시마다 항상 컷신(한 포인트에 한 번 제한 없음) — 최대 4초.
 // 연출 id → 컷신 길이(초). 컷신이 아닌 전설 스매시는 SMASH_PAUSE 구간 그대로
 export const SMASH_CUT = { winter: 3.2, samurai: 3.2, western: 3.2, bakery: 3.2, fishing: 3.2, neon: 3.2, meteor: 3.2, triangle: 3.2 };
 export const SMASH_CUT_MAX = 4;
@@ -23,7 +24,7 @@ export const SMASH_CUT_MAX = 4;
 export const SMASH_PAUSE = { basic: [0.8, 1.0], fire: [0.85, 1.05], bolt: [0.7, 0.9], comic: [0.9, 1.1], winter: [1.0, 1.1], samurai: [1.0, 1.1], western: [1.0, 1.1], bakery: [1.0, 1.1], fishing: [1.0, 1.1], neon: [1.0, 1.1], meteor: [1.0, 1.1], triangle: [1.0, 1.1] };
 // 💥 날아가는 시간(초): 공 출발 → 받는 사람이 칠 이상적인 순간. 연출과 상관없이 모두 같음(사용자 확정 12/12)
 export const SMASH_FLY = [0.35, 0.5];
-// 테스트 버전·개발 중에만: 주소 끝 ?smashpause=0.8,1.0&smashfly=0.35,0.5 로 바꿔 보기 (두 창 모두 같은 주소로)
+// 테스트 버전·개발 중에만: 주소 끝 ?smashpause=0.8,1.0&smashfly=0.35,0.5&smashcut=1 로 바꿔 보기 (두 창 모두 같은 주소로)
 const TUNE = (() => {
   try {
     const env = import.meta.env || {};
@@ -35,7 +36,7 @@ const TUNE = (() => {
       const r = a.map((x) => Math.max(lo, Math.min(hi, x)));
       return r[0] <= r[1] ? r : null;
     };
-    return { pause: pair('smashpause', 0.5, 2), fly: pair('smashfly', 0.2, 1) };
+    return { pause: pair('smashpause', 0.5, 2), fly: pair('smashfly', 0.2, 1), cut: q.get('smashcut') === '1' }; // ?smashcut=1 = 전설 스매시마다 컷신(시험용)
   } catch { return {}; }
 })();
 // 스매시 하나의 멈춤·날아가는 시간 (seed로 정해서 모든 PC가 같은 값). fx = 친 사람의 스매시 연출 id, cut = 🎬 컷신으로 멈추나
@@ -46,8 +47,11 @@ export function smashTiming(s, fx = 'basic', cut = false) {
   const pause = p0 + r() * (p1 - p0), fly = f0 + r() * (f1 - f0);
   return { pause: cut && SMASH_CUT[fx] ? Math.min(SMASH_CUT_MAX, SMASH_CUT[fx]) : pause, fly };
 }
-// 🎬 이 스매시에 컷신을 붙이나: 컷신이 있는 연출 + 이번 포인트에 아직 컷신이 없었음
-export const smashCut = (fx, used) => !!SMASH_CUT[fx] && !used;
+// 🎬 이 스매시에 컷신을 붙이나: 컷신이 있는 연출 + (어느 쪽이든 CUT_SCORE점 이상 또는 랠리 CUT_RALLY회 이상)
+// score는 이번 포인트가 시작될 때 점수(포인트 중엔 안 바뀜) — 방장 match.score와 상대 PC game.score가 같아서 예측도 같다
+export const CUT_SCORE = 4;
+export const CUT_RALLY = 30;
+export const smashCut = (fx, score, shown) => !!SMASH_CUT[fx] && (TUNE.cut || (score?.[0] ?? 0) >= CUT_SCORE || (score?.[1] ?? 0) >= CUT_SCORE || shown >= CUT_RALLY);
 export const SMASH_OUT = true;
 
 // 인터넷 지연: 네트워크 너머 선수의 타격이 방장에게 늦게 도착하면, 공이 이미 그만큼 날아간 것으로 계산돼
@@ -65,7 +69,7 @@ export const LET_MAX = 3;
 // 한 번의 타격 결과 계산. 방장과 상대 PC가 같은 입력이면 똑같은 결과가 나온다 (상대 PC의 예측용)
 // incoming: 지금 받는 공의 종류 ('chance' | 'smash' | null), dt: 이상적인 타격 시각과의 차이
 // fx: 친 사람의 스매시 연출 id (멈춤 시간 구간이 연출마다 조금 다름, SMASH_PAUSE)
-export function computeShot({ mode, seed, shotIdx, rally, segs, serve, side, t, grade, dir, hold, incoming = null, dt = 0, fx = 'basic', cutUsed = false }) {
+export function computeShot({ mode, seed, shotIdx, rally, segs, serve, side, t, grade, dir, hold, incoming = null, dt = 0, fx = 'basic', score = null }) {
   const from = ballPos(segs, t);
   const s = (seed + shotIdx * 7919) >>> 0;
   // 랠리 수: AI 모드는 내가 친 횟수, 1v1은 양쪽 합계
@@ -84,7 +88,7 @@ export function computeShot({ mode, seed, shotIdx, rally, segs, serve, side, t, 
     else if (weak && rallyNow > CHANCE_RALLY) kind = 'chance';
   }
   const speed = 1 + speedLv * SPEED_STEP;
-  const cut = kind === 'smash' && smashCut(fx, cutUsed);
+  const cut = kind === 'smash' && smashCut(fx, score, shown);
   const sm = kind === 'smash' ? smashTiming(s, fx, cut) : null;
   const sp = serve ? planServe(from, side, grade, dir, s) : null; // 서브: 내 쪽에 한 번 튀고 넘어감
   const ps = sm ? planSmash(from, side, dir, s, sm.fly) : null; // 스매시: 속도 + 회전(중력 sg)
@@ -181,7 +185,6 @@ export class Match {
     this.incoming = null;
     this.late = null;
     this.missed = null;
-    this.cutUsed = false; // 🎬 컷신은 포인트마다 한 번
     this.emit({ type: 'serveReady', server: this.server, turn: this.turn, score: [...this.score] });
   }
 
@@ -225,9 +228,8 @@ export class Match {
     this.missed = null;
     const shot = computeShot({
       mode: this.mode, seed: this.seed, shotIdx: this.shotIdx, rally: this.rally,
-      segs: this.segs, serve: this.phase === 'toss', side, t, grade, dir, hold, incoming: this.incoming, dt, fx: this.fxOf(side, slot), cutUsed: this.cutUsed,
+      segs: this.segs, serve: this.phase === 'toss', side, t, grade, dir, hold, incoming: this.incoming, dt, fx: this.fxOf(side, slot), score: this.score,
     });
-    if (shot.cut) this.cutUsed = true;
     this.incoming = shot.kind === 'out' ? null : shot.kind;
     this.shotIdx++;
     this.segs = shot.segs;

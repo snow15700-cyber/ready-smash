@@ -1,4 +1,4 @@
-// ⚔️ 전설 스매시 '무사 일섬' 컷신 (리뉴얼 — 수묵·핏빛 보름달·사선 컷인·흑백 임팩트 프레임).
+// ⚔️ 전설 스매시 '천뢰일섬(天雷一閃)' 컷신 (리뉴얼 — 수묵·핏빛 보름달·사선 컷인·흑백 임팩트 프레임).
 // smashCut.js가 부름 — 같은 규칙:
 // 보기만 다름(멈춤 3.2초 = match.js SMASH_CUT) · 출발 0.3초 전에 카메라 원래 자리 · 전용 무대(탁구대·관중 안 그림) · 조명 수·안개 그대로.
 // 시간표 ST (D = 3.2초, 공 출발 = D, audio.js 타이밍과 일치):
@@ -346,7 +346,7 @@ export function createSamuraiCut({ camera, fx, root, setCam, fitBg, stageShow, s
       <div class="band" style="position:absolute;left:-12%;right:-12%;top:62%;height:18vh;transform:rotate(-5.5deg);display:flex;align-items:center;justify-content:center;gap:2.2vh;background:linear-gradient(90deg,transparent 4%,#0c0308 16%,#7a0c1d 44%,#b81228 54%,#0c0308 84%,transparent 96%);border-top:.55vh solid #ffdfd6;border-bottom:.35vh solid #ff4050;box-shadow:0 12px 44px rgba(0,0,0,.65);opacity:0">
         <div style="width:7.6vh;height:7.6vh;border:.45vh solid #ff2a3a;background:rgba(160,10,24,.92);color:#fff5f0;display:flex;align-items:center;justify-content:center;font-size:3.2vh;line-height:1;letter-spacing:-.04em;transform:rotate(5deg);box-shadow:0 0 18px rgba(255,40,60,.75),inset 0 0 8px rgba(0,0,0,.4);flex-shrink:0">一閃</div>
         <div style="display:flex;flex-direction:column;align-items:flex-start">
-          <div class="nm" style="font-size:min(7.8vh,10.5vw);color:#ffffff;letter-spacing:.14em;line-height:1;text-shadow:0 .5vh 0 #2b040a,0 0 2.4vh rgba(255,70,80,.95);white-space:nowrap">무사 일섬</div>
+          <div class="nm" style="font-size:min(6.6vh,8.4vw);color:#ffffff;letter-spacing:.1em;line-height:1;text-shadow:0 .5vh 0 #2b040a,0 0 2.4vh rgba(255,70,80,.95);white-space:nowrap">천뢰일섬(天雷一閃)</div>
           <div class="who" style="font-family:Jua,sans-serif;font-size:min(2.6vh,3.8vw);color:#ffd8ce;margin-top:.4vh;letter-spacing:.08em;white-space:nowrap;text-shadow:0 2px 6px rgba(0,0,0,.8)"></div>
         </div>
       </div>

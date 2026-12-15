@@ -1085,7 +1085,7 @@ export function playSmashFinish(kind, pos) {
   }
 }
 
-// ⚔️ 무사 일섬 마무리 소리 (smashFinish.js SAM): 고요한 바람 → 슉·슉·슉 + 칭 → 모자 '스르륵' → 털썩
+// ⚔️ 천뢰일섬(天雷一閃) 마무리 소리 (smashFinish.js SAM): 고요한 바람 → 슉·슉·슉 + 칭 → 모자 '스르륵' → 털썩
 function playSamuraiFinish(out, t) {
   const n = ctx.createBufferSource(); n.buffer = noiseBuf; n.loop = true;
   const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1; f.frequency.value = 500;

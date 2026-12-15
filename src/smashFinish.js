@@ -1,7 +1,7 @@
 // 💫 전설 스매시 '마무리 장면' (smash-legend.md 2·5장 ③): 전설 스매시를 받는 사람이 못 받으면(놓침 = 'miss')
 // 점수가 난 뒤 다음 서브까지 남는 시간(혼자 하기 약 1.9초 · 경기 약 2.3초) 안에서 그 사람에게 짧은 장면. 보기만 다름(시간·판정 그대로).
-//   winter ❄️ 영원한 겨울 — 발밑부터 얼음 덩어리가 솟아 꽁꽁 갇힘 → 부르르 → 쩍쩍 금 → 와장창 깨지고 덜덜 떪
-//   samurai ⚔️ 무사 일섬 — 가만히 '…' → 몸 위로 베기 선 3개가 늦게 번쩍 → 모자가 스르륵 떨어짐 → 털썩 주저앉음
+//   winter ❄️ 이터널 블리자드 — 발밑부터 얼음 덩어리가 솟아 꽁꽁 갇힘 → 부르르 → 쩍쩍 금 → 와장창 깨지고 덜덜 떪
+//   samurai ⚔️ 천뢰일섬(天雷一閃) — 가만히 '…' → 몸 위로 베기 선 3개가 늦게 번쩍 → 모자가 스르륵 떨어짐 → 털썩 주저앉음
 // 🖥️ 노트북 대비: 소품은 처음에 한 번만 만들고 보였다 숨겼다만 함 (얼음 덩어리 1 + 금 1 + 조각 10 + 바닥 서리 1)
 import * as THREE from 'three';
 import { canvasTex } from './util.js';
@@ -18,15 +18,15 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const FT = { freeze: 0.28, shiver: 0.9, crack: 1.15, smash: 1.38 };
 const BW = 0.74, BH = 1.62; // 얼음 덩어리 크기 (캐릭터: 머리 꼭대기 약 1.33m)
 
-// ⚔️ 무사 일섬 시간표: 0~0.5 가만히 '…'(잎만 날림) → 0.5·0.58·0.66 몸 위로 베기 선 3개가 늦게 번쩍 → 0.8 모자(머리 꾸밈)가 스르륵 미끄러져 떨어짐 → 1.0 털썩 주저앉음
+// ⚔️ 천뢰일섬(天雷一閃) 시간표: 0~0.5 가만히 '…'(잎만 날림) → 0.5·0.58·0.66 몸 위로 베기 선 3개가 늦게 번쩍 → 0.8 모자(머리 꾸밈)가 스르륵 미끄러져 떨어짐 → 1.0 털썩 주저앉음
 const SAM = { still: 0.5, slash: [0.5, 0.58, 0.66], hat: 0.8, sit: 1.0 };
-// 🤠 황야의 한 발 시간표: 0.05 총알 구멍 '탕!' + 연기 → 0.25~0.85 빙글 한 바퀴 → 0.85 털썩 → 0.65~1.9 회전초 데굴데굴
+// 🤠 하이눈 매그넘 시간표: 0.05 총알 구멍 '탕!' + 연기 → 0.25~0.85 빙글 한 바퀴 → 0.85 털썩 → 0.65~1.9 회전초 데굴데굴
 const WST = { hit: 0.05, spin0: 0.25, sit: 0.85, tumble0: 0.6 };
 // 🍳 반숙 후라이 스매시 시간표: 0.05 달걀 낙하 → 0.28 머리 위 '탁! 철썩!' 계란 후라이 얹힘 → 0.92 어이없어 털썩
 const BAK = { drop: 0.05, splat: 0.28, sit: 0.92 };
-// 🎣 냥냥 월척 토스 시간표: 0.06 고등어 돌진 → 0.30 뺨에 '철썩!' + 바닥 파닥파닥 → 0.85 털썩
+// 🎣 고양이 토스 시간표: 0.06 고등어 돌진 → 0.30 뺨에 '철썩!' + 바닥 파닥파닥 → 0.85 털썩
 const FSH = { fly: 0.06, slap: 0.3, sit: 0.85 };
-// 🌃 네온 출근 특급 시간표(안 B): 0.08~0.68 네온 오토바이 2대가 양옆 칼회피 통과 → 바람에 팽이처럼 빙글 → 0.88 털썩
+// 🌃 네온 러시 시간표(안 B): 0.08~0.68 네온 오토바이 2대가 양옆 칼회피 통과 → 바람에 팽이처럼 빙글 → 0.88 털썩
 const NEO = { pass0: 0.08, spin0: 0.22, sit: 0.88 };
 // ☄️ 별의 심판 시간표(안 A): 0.06 그림자 확대 + 하늘에서 거대 운석 급강하 → 0.44 '콰과광!!' 직격·크레이터 → 그을린 채 뻗음
 const MET = { drop: 0.06, impact: 0.44 };
@@ -427,7 +427,7 @@ export function createSmashFinish(scene, camera, fx, sfx) {
     camera.lookAt(tA.lerp(tB, k));
     camera.fov -= 6 * k; camera.updateProjectionMatrix(); // scene.js가 매 프레임 화각을 다시 정함
   }
-  // ⚔️ 무사 일섬 마무리
+  // ⚔️ 천뢰일섬(天雷一閃) 마무리
   function samurai(c, e, dt, cam) {
     const ch = c.char, p = ch.group.position;
     samRoot.position.set(p.x, 0, p.z);
@@ -485,7 +485,7 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       }
     }
   }
-  // 🤠 황야의 한 발 마무리: 총알 구멍+연기 → 빙글 한 바퀴 돌고 털썩 → 회전초 데굴데굴
+  // 🤠 하이눈 매그넘 마무리: 총알 구멍+연기 → 빙글 한 바퀴 돌고 털썩 → 회전초 데굴데굴
   function western(c, e, dt, cam) {
     const ch = c.char, p = ch.group.position;
     westRoot.position.set(p.x, 0, p.z);
@@ -608,7 +608,7 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       }
     }
   }
-  // 🎣 냥냥 월척 토스 마무리: 통통한 고등어가 뺨에 '철썩!' → 바닥에서 파닥파닥 → 상대 어안이 벙벙해 털썩!
+  // 🎣 고양이 토스 마무리: 통통한 고등어가 뺨에 '철썩!' → 바닥에서 파닥파닥 → 상대 어안이 벙벙해 털썩!
   function fishing(c, e, dt, cam) {
     const ch = c.char, p = ch.group.position;
     fishRoot.position.set(p.x, 0, p.z);
@@ -673,7 +673,7 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       }
     }
   }
-  // 🌃 네온 출근 특급 마무리(안 B): 분홍 꼬리 네온 오토바이 2대가 양옆을 '휙—!' 칼회피 → 바람에 상대가 팽이처럼 빙글 돌고 털썩!
+  // 🌃 네온 러시 마무리(안 B): 분홍 꼬리 네온 오토바이 2대가 양옆을 '휙—!' 칼회피 → 바람에 상대가 팽이처럼 빙글 돌고 털썩!
   function neon(c, e, dt, cam) {
     const ch = c.char, p = ch.group.position;
     neonRoot.position.set(p.x, 0, p.z);

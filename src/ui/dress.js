@@ -59,7 +59,7 @@ function needLogin() {
 export const setMsg = (html, ok = false) => { $('dress-msg').innerHTML = html; $('dress-msg').classList.toggle('ok', ok); };
 const ARENA_CATS = ['bg', 'table', 'ball', 'paddle', 'smash']; // 🏓 탁구 탭은 모두 랠리 화면 (shop.md 8장 ②)
 // 💥 스매시 연출: 랠리에서 내가 한 번 스매시해서 보여 줌
-const showSmash = (it) => { if (it?.cat === 'smash') dressHooks.smashDemo?.(it.fx || 'basic'); };
+const showSmash = (it, cut = false) => { if (it?.cat === 'smash') dressHooks.smashDemo?.(it.fx || 'basic', cut ? { label: account.player?.nick || '' } : null); };
 // 아이템 고르기 = 캐릭터에 입혀 보기
 function select(id) {
   selId = id;
@@ -322,6 +322,7 @@ function renderSpot() {
   else acts += buyButtons(it);
   if (it.cat === 'paddle' || it.cat === 'ball') acts += '<button class="small" data-act="sound" title="소리 들어 보기">' + ic('volume') + '</button>';
   if (it.cat === 'smash') acts += '<button class="small" data-act="smash" title="랠리에서 한 번 더 스매시">▶ 스매시 보기</button>';
+  if (it.cat === 'smash' && it.grade === 'legend') acts += '<button class="small" data-act="smashcut" title="매치 포인트·랠리 30회+에 나오는 긴 연출">🎬 컷신 보기</button>';
   $('spot-acts').innerHTML = acts;
 }
 
@@ -495,6 +496,8 @@ function exitGacha() {
     gachaMod?.closeGacha();
     document.body.classList.remove('pz-gacha'); // 꾸미기 창 다시 (뽑기 기계 연출 때 숨김)
     runAchCheck(400); // 업적 알림은 연출이 끝난 뒤에
+    // 🎬 전설 스매시를 얻었으면 랠리에서 내 캐릭터로 그 컷신을 한 번 (smash-legend.md 4장 2번)
+    if (best && ITEM[best.item]?.cat === 'smash' && best.grade === 'legend') showSmash(ITEM[best.item], true);
   };
   const wait = () => (world.isWarm !== false || performance.now() - t0 > 1500 ? done() : requestAnimationFrame(wait));
   requestAnimationFrame(() => requestAnimationFrame(wait)); // 뒤 3D가 한 프레임 돌아 준비를 시작한 뒤부터 확인
@@ -689,6 +692,7 @@ $('spot-acts').addEventListener('click', (e) => {
   if (b.dataset.buy) doBuy(b.dataset.buy, b.dataset.pay);
   else if (b.dataset.act === 'equip') { playUI('click'); doEquip(it); }
   else if (b.dataset.act === 'smash') { initAudio(); showSmash(it); }
+  else if (b.dataset.act === 'smashcut') { initAudio(); showSmash(it, true); }
   else if (b.dataset.act === 'sound' && it.cat === 'ball') { initAudio(); playTable(4.5, null, null, it.sound || null); } // 탁구공: 튀는 소리
   else if (b.dataset.act === 'sound') { initAudio(); playHit('perfect', null, null, it.sound || null); world.hitFx(world.team[0][0], null, 'perfect'); }
 });

@@ -15,6 +15,7 @@
 > ```
 
 ## 실행할 것
+- **`126_smash_legend_items.sql`**(12/15, test, **실행 전**) — 🌟 전설 스매시 연출 8종(`smash_winter`·`smash_samurai`·`smash_western`·`smash_bakery`·`smash_fishing`·`smash_neon`·`smash_meteor`·`smash_triangle`)을 아이템 표에 넣기(🏓 탁구 뽑기 `arena`, 전설). **처음엔 판매 안 함**(test·main 같은 DB — main에 아직 없는 아이템이 실서비스 뽑기에서 나오면 안 됨) → test를 main에 합친 뒤 관리자 🏷️에서 켜거나 맨 아래 줄. 여러 번 실행해도 됨, 99·101 뒤. 점검(`check.cjs --no-browser`) 통과. 확인: 파일 안 `select` 줄 8줄.
 - **`62_rm_skill.sql`**(12/11 발견·**실행 완료**, 점검 0줄 확인) — ⚡ 빠른 매치 짝 정할 때 쓰는 '실력' 숫자 함수 하나. 문 잠김 점검(`check_l01.sql`)에서 ② 함수_없음으로 나옴. 없으면 모두 '중간 실력'으로 짝이 정해지고(고장은 아님) 콘솔에 오류. 함수 하나 추가만, 읽기만 하는 함수, 아무 때나 실행해도 됨. search_path를 86 기준(`public, extensions`)으로 맞춤. 실행 뒤 `check_l01.sql` 0줄인지.
 - **`87_guest_nick.sql`**(12/10, test, **실행 완료**) — 👤 손님 닉네임 검사(금칙어·회원 닉네임 사칭 막기, HANDOVER N-01). 함수 하나 추가만, 코드보다 먼저·나중 아무 때나 실행해도 됨(없으면 화면이 금칙어만 검사). 실행 뒤 위 search_path 확인 SQL 0줄인지.
 - **`88_match_result_lines.sql`**(12/10, test, **실행 완료**) — 경기 결과 창에서 타임아웃·분쟁 판에 '같은 상대와는 하루 10판까지만 코인' 줄이 엉뚱하게 뜨던 것 고침(HANDOVER N-02). 코인·전적 계산은 86과 같음(보이는 줄만). 86 뒤에 실행(86을 다시 실행하면 88도 다시).

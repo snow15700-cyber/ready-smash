@@ -72,7 +72,7 @@ import { xmasCarolDebug } from './xmas/carol.js'; // 🎵 트리 주변 캐럴 �
 import { aiWaveCam, bubbleArena, bubbleLook, bubbleSeated, warmWave, waveMoving } from './ui/plazaBubble.js';
 
 const lobbyDemo = createLobbyDemo();
-dressHooks.smashDemo = (look) => lobbyDemo.smash(look); // 💥 꾸미기 🏓 스매시 연출 보여 주기 (shop.md 8장 ②)
+dressHooks.smashDemo = (look, cut) => lobbyDemo.smash(look, cut); // cut = { label } → 🎬 전설 컷신 // 💥 꾸미기 🏓 스매시 연출 보여 주기 (shop.md 8장 ②)
 const LOBBY_QUIET = 0.4; // 로비 배경 랠리 소리 크기 (경기 중 소리를 1로 볼 때)
 // 브라우저는 사람이 한 번 누르기 전에는 소리를 못 낸다: 첫 클릭·키 입력에 소리를 켠다
 const unlockAudio = () => { initAudio(); removeEventListener('pointerdown', unlockAudio); removeEventListener('keydown', unlockAudio); };

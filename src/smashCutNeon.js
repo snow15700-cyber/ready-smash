@@ -1,8 +1,8 @@
-// 🌃 전설 스매시 '네온 출근 특급!' 컷신 (09시 네온 출근길 모티브). smashCut.js가 부름 — 같은 규칙:
+// 🌃 전설 스매시 '네온 러시' 컷신 (09시 네온 출근길 모티브). smashCut.js가 부름 — 같은 규칙:
 // 보기만 다름(멈춤 3.2초 = match.js SMASH_CUT) · 출발 0.3초 전에 카메라 원래 자리 · 전용 무대(탁구대·관중 안 그림) · 조명 수·안개 그대로.
 // 시간표 WT_N (D = 3.2초, 공 출발 = D, audio.js neon 타이밍과 일치):
 //   0 ❗ 예고·히트스톱(smashAlert.js) → 0.15 네온 가로 컷인 슬릿 + '› › ›' 깜빡이 띡·띡·띡 + 선글라스 눈빛
-//   → 0.48 분홍 노을 네온 고가도로(/smash-bg/neon.webp): 3D 네온 빛 터널 사각 고리 6개 휙휙 · 미니 네온 로드스터 질주 · 하단 사선 띠 '🌃 네온 출근 특급!'
+//   → 0.48 분홍 노을 네온 고가도로(/smash-bg/neon.webp): 3D 네온 빛 터널 사각 고리 6개 휙휙 · 미니 네온 로드스터 질주 · 하단 사선 띠 '🌃 네온 러시'
 //   → 0.96 1차 칼회피 드리프트(거대 네온 '09 출근' 버스 휙!) → 1.42 2차 칼회피 드리프트(분홍 꼬리 네온 오토바이 휙!)
 //   → 1.82 네온 부스터 점프! (플레이어·공이 하늘로 뿅!)
 //   → 2.18 '⚡ 부스터!!' 네온 신스웨이브 스매시 (분홍·하늘 임팩트 프레임 + 네온 별·고리 팡!)
@@ -228,7 +228,7 @@ export function createNeonCut({ camera, fx, root, setCam, fitBg, stageShow, stag
   }
   const fallbackBg = new THREE.Color('#240c44');
 
-  // ── 화면 위 2D: 네온 영화 띠 · 가로 컷인 + '› › ›' 깜빡이 · 하단 사선 띠 '🌃 네온 출근 특급!' · '⚡ 부스터!!' ──
+  // ── 화면 위 2D: 네온 영화 띠 · 가로 컷인 + '› › ›' 깜빡이 · 하단 사선 띠 '🌃 네온 러시' · '⚡ 부스터!!' ──
   let ui = null;
   function overlay() {
     if (ui || typeof document === 'undefined') return ui;
@@ -246,11 +246,11 @@ export function createNeonCut({ camera, fx, root, setCam, fitBg, stageShow, stag
         <div style="position:absolute;left:0;right:0;bottom:0;height:30vh;background:linear-gradient(0deg,#0e0520 84%,#42f0ff 97%,#ff38b8 100%);box-shadow:0 -8px 28px rgba(66,240,255,.55)"></div>
         <div class="blinks" style="position:absolute;right:7vw;top:50%;transform:translateY(-50%);font-size:min(8vh,11vw);color:#42f0ff;letter-spacing:.12em;text-shadow:0 0 18px #42f0ff,0 0 36px #ff38b8">› › ›</div>
       </div>
-      <!-- 하단 사선 필살기 띠 '🌃 네온 출근 특급!' (분홍→보라→하늘 네온 카드 감성) -->
+      <!-- 하단 사선 필살기 띠 '🌃 네온 러시' (분홍→보라→하늘 네온 카드 감성) -->
       <div class="band" style="position:absolute;left:-14%;right:-14%;top:72%;height:15vh;transform:rotate(-3.5deg);display:flex;align-items:center;justify-content:center;gap:2vh;background:linear-gradient(90deg,transparent 4%,#160730 15%,#a61c88 42%,#2898d8 60%,#160730 85%,transparent 96%);border-top:.5vh solid #42f0ff;border-bottom:.45vh solid #ff38b8;box-shadow:0 12px 40px rgba(20,4,48,.7),0 0 28px rgba(255,56,184,.45);opacity:0">
         <div style="width:7vh;height:7vh;border-radius:50%;border:.4vh solid #42f0ff;background:radial-gradient(circle,#ff66c8,#361268);display:flex;align-items:center;justify-content:center;font-size:4vh;box-shadow:0 0 22px rgba(66,240,255,.95);flex-shrink:0">🌃</div>
         <div style="display:flex;flex-direction:column;align-items:flex-start">
-          <div class="nm" style="font-size:min(6.4vh,9vw);color:#ffffff;letter-spacing:.08em;line-height:1;text-shadow:0 .42vh 0 #2b094e,0 0 2.2vh #ff38b8,0 0 3.6vh #42f0ff;white-space:nowrap">네온 출근 특급!</div>
+          <div class="nm" style="font-size:min(6.4vh,9vw);color:#ffffff;letter-spacing:.08em;line-height:1;text-shadow:0 .42vh 0 #2b094e,0 0 2.2vh #ff38b8,0 0 3.6vh #42f0ff;white-space:nowrap">네온 러시</div>
           <div class="who" style="font-family:Jua,sans-serif;font-size:min(2.4vh,3.6vw);color:#b8f7ff;margin-top:.35vh;letter-spacing:.08em;white-space:nowrap;text-shadow:0 2px 8px rgba(10,4,30,.9)"></div>
         </div>
       </div>
@@ -501,7 +501,7 @@ export function createNeonCut({ camera, fx, root, setCam, fitBg, stageShow, stag
         o.blinks.style.opacity = blink + '';
       }
 
-      // 하단 사선 필살기 띠 '🌃 네온 출근 특급!'
+      // 하단 사선 필살기 띠 '🌃 네온 러시'
       const b0 = WT_N.stage + 0.06, b1 = WT_N.jump - 0.02;
       const inK = easeOut(lin(e, b0, b0 + 0.18)), outK = ease(lin(e, b1 - 0.16, b1));
       o.band.style.opacity = e > b0 && e < b1 ? '1' : '0';

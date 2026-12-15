@@ -6,6 +6,7 @@ import { addBox, std } from './arena-kit.js';
 import { pathMat } from './campusFloor.js';
 import { CLIFF, ISLAND, ISLAND_BRIDGES, ISLAND_BUILDINGS, ISLAND_YARD, SEA_Y } from './campusLayout.js';
 import { buildFurnitureShop, buildGarage, buildRealEstate } from './games/home/plazaBuildings.js';
+import { HOME_OPEN } from './games/home/rules.js';
 
 // 둘레 점 (모서리 둥근 네모, 시계 반대 방향 상관없이 고리) — 둥근 모서리마다 7칸
 export function islandLoop(step = 7) {
@@ -47,6 +48,14 @@ function bridge(root, z, w) {
     }
   }
   for (const s of [-1, 1]) for (const ry of [0.55, 0.92]) addBox(root, L, 0.08, 0.08, wood, cx, ry, z + s * (w / 2 - 0.1)).castShadow = true;
+}
+
+// 🚧 공사 중 차단봉 (다리 광장 쪽 끝): 다리 두 개 + 빨강·하양 줄무늬 가로대 2줄
+function roadblock(root, z, w) {
+  const x = CLIFF.x0 - 0.1, red = std(0xd8342c, { roughness: 0.6 }), white = std(0xf4f1ea, { roughness: 0.6 }), dk = std(0x3a3a3a, { roughness: 0.8 });
+  const span = w - 0.5, n = 7, seg = span / n;
+  for (const s of [-1, 1]) { addBox(root, 0.12, 1.0, 0.12, dk, x, 0.5, z + s * span / 2).castShadow = true; addBox(root, 0.4, 0.06, 0.4, dk, x, 0.03, z + s * span / 2); }
+  for (const y of [0.85, 0.55]) for (let i = 0; i < n; i++) addBox(root, 0.08, 0.16, seg, (i + (y > 0.7 ? 0 : 1)) % 2 ? white : red, x, y, z - span / 2 + seg * (i + 0.5)).castShadow = true;
 }
 
 export function buildIsland(root, { groundMat, lamp, tree, rnd }) {
@@ -103,6 +112,7 @@ export function buildIsland(root, { groundMat, lamp, tree, rnd }) {
   road(g, [[CLIFF.x0 - 0.3, bn.z], [-36.6, bn.z - 0.2], [-35.2, bn.z - 0.6]]);
   road(g, [[CLIFF.x0 - 0.3, bs.z], [-37.2, bs.z - 0.1], [-36.3, bs.z - 0.4]]);
   for (const B of ISLAND_BRIDGES) bridge(g, B.z, B.w);
+  if (!HOME_OPEN) for (const B of ISLAND_BRIDGES) roadblock(g, B.z, B.w); // 🚧 내 집 닫힘: 다리 광장 쪽 끝에 공사 중 차단봉 (걷기는 arena-plaza.js가 막음)
   // 건물 3채 (광장에선 차고 안 진짜 빛 끔)
   const make = { garage: () => buildGarage({ light: false }), realestate: buildRealEstate, furniture: buildFurnitureShop };
   for (const [id, S] of Object.entries(ISLAND_BUILDINGS)) { const b = make[id](); b.name = `home-${id}`; b.position.set(S.x, 0, S.z); b.rotation.y = S.yaw; g.add(b); }

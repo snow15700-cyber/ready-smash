@@ -2,6 +2,7 @@
 import { plazaApi, registerAddon } from '../../ui/plazaAddons.js';
 import { ISLAND_BUILDINGS, toWorld } from '../../campusLayout.js';
 import { hud } from '../../ui/hud.js';
+import { HOME_OPEN, HOME_CLOSED_MSG } from './rules.js';
 
 const RE = ISLAND_BUILDINGS.realestate;
 export const REALTY_FRONT = toWorld(RE, 0.6, 3.6); // 진열창 앞 (왼쪽 탁구 원탁·오른쪽 문 옆 의자 사이)
@@ -12,7 +13,7 @@ async function open(id) {
 }
 registerAddon({
   id: 'realty',
-  spots: { realestate: () => plazaApi.walkNear(REALTY_FRONT, open) },
+  spots: { realestate: () => (HOME_OPEN ? plazaApi.walkNear(REALTY_FRONT, open) : hud.toast(HOME_CLOSED_MSG, 2200)) }, // 🚧 닫힘이면 안내만
   reopen: (id) => open(id), // 🏡 모델 하우스에서 나오면 그 집으로 다시 엶 (plazaHome.js)
 });
 export const realtyDebug = { open };

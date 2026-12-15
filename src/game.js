@@ -65,7 +65,7 @@ export class Game {
     this.playerNames = playerNames;
     this.playerTitles = playerTitles; // 칭호 글자 (이름표 위 알약)
     this.offset = 0; // 방장 시계 - 내 시계 (초)
-    this.net = { seed: 0, nextIdx: 0, rally: 0, incoming: null, cutUsed: false }; // cutUsed: 🎬 이번 포인트에 전설 컷신이 나왔나 (방장 match.cutUsed와 같게)
+    this.net = { seed: 0, nextIdx: 0, rally: 0, incoming: null };
     this.rallyTierShown = 0; // 이번 랠리에서 알린 단계
     this.focus = 0; // 몰입 정도 (0~1)
     this.focusRally = 0; // 몰입 연출 기준 랠리 수 (점수 나면 0)
@@ -278,7 +278,7 @@ export class Game {
     const shot = computeShot({
       mode: this.mode, seed: this.net.seed, shotIdx: this.net.nextIdx, rally: this.net.rally,
       segs: this.segs, serve: this.phase === 'toss', side: this.mySide, t, grade, dir, hold: HOLD,
-      incoming: this.net.incoming, dt, fx: this.fxOf(this.mySide, this.mySlot), cutUsed: this.net.cutUsed,
+      incoming: this.net.incoming, dt, fx: this.fxOf(this.mySide, this.mySlot), score: this.score, // 🎬 컷신 조건(점수)도 방장과 같게
     });
     this.predicted = { t, prevSegs: this.segs, prevExpect: this.expect, prevTurn: this.turn };
     this.segs = shot.segs;
@@ -436,7 +436,6 @@ export class Game {
         this.stats.rally = 0;
         this.speedLv = 0;
         this.net.rally = 0;
-        this.net.cutUsed = false;
         this.rallyTierShown = 0;
         this.net.incoming = null;
         this.focusRally = 0;
@@ -467,7 +466,6 @@ export class Game {
         this.focusRally = ev.rally;
         this.w.tableRally = ev.rally;
         this.net.incoming = ev.kind === 'chance' || ev.kind === 'smash' ? ev.kind : null;
-        if (ev.cut) this.net.cutUsed = true;
         this.lastSmashFx = ev.kind === 'smash' ? ev.fx || this.fxOf(ev.side, ev.slot ?? 0) : null; // 💫 못 받으면 마무리 장면
         const mine = this.isMe(ev.side, ev.slot ?? 0);
         const wasPredicted = this.predicted && mine && Math.abs(this.predicted.t - ev.t) < 1e-6;
@@ -800,7 +798,7 @@ export class Game {
       this.w.smashAlert.start({ t, char: this.charOf(side, slot), me: this.isMe(side, slot), f: -sideSign(side), now });
     }
     this.charOf(side, slot).swingT = 0;
-    if (cut && CUT_INFO[look]) { // 🎬 전설 컷신 (한 포인트에 한 번)
+    if (cut && CUT_INFO[look]) { // 🎬 전설 컷신 (4점+·랠리 30+, match.js smashCut)
       const nm = this.playerNames?.[side]?.[slot] || this.names?.[side] || '', tl = this.playerTitles?.[side]?.[slot] || '';
       this.smash.cut = true;
       const hc = this.charOf(side, slot);

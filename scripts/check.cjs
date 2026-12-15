@@ -1794,7 +1794,8 @@ async function browserChecks() {
       await page.evaluate(() => window.__gachaTest.finishNow());
       await waitFor(page, () => !!document.querySelector('#gacha-exit:not(.gs-hide)'), null, 10000, '뽑기 연출: 나가기 버튼');
       await click('#gacha-exit');
-      must(!(await page.evaluate(() => window.__gachaTest.active)), '나가기를 눌러도 뽑기 연출 화면이 안 닫혀요');
+      // 12/15부터 나가기는 뒤 3D 그림 준비를 기다렸다 닫음(최대 1.5초, dress.js exitGacha) → 바로 보지 않고 잠깐 기다림
+      await waitFor(page, () => !window.__gachaTest.active, null, 5000, '나가기를 눌러도 뽑기 연출 화면이 안 닫혀요');
       must(await page.evaluate(() => !document.body.classList.contains('pz-gacha')), '뽑기를 나가도 꾸미기 창이 숨어 있어요');
       await waitFor(page, () => document.querySelectorAll('#gacha-result > li').length === 10, null, 15000, '뽑기 10장');
       await waitFor(page, () => !document.querySelector('#btn-gacha-1').disabled, null, 15000, '뽑기 끝');

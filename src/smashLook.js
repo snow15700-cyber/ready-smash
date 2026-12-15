@@ -1,5 +1,5 @@
 // 💥 스매시 연출 (smash.md 3단계 아이템). 보기만 다름 — 판정·궤적은 그대로, 멈춤 시간만 연출마다 조금 다름(match.js SMASH_PAUSE).
-// basic 기본(모두 가짐, 하양·금빛) · 고급 fire 🔥 불꽃 · bolt ⚡ 번개 · comic 💢 만화 · 전설 winter ❄️ 영원한 겨울 · samurai ⚔️ 무사 일섬(컷신 smashCut.js, legend: true = ❗ 예고 smashAlert.js) (items.js smash_* 의 fx).
+// basic 기본(모두 가짐, 하양·금빛) · 고급 fire 🔥 불꽃 · bolt ⚡ 번개 · comic 💢 만화 · 전설 winter ❄️ 이터널 블리자드 · samurai ⚔️ 천뢰일섬(天雷一閃)(컷신 smashCut.js, legend: true = ❗ 예고 smashAlert.js) (items.js smash_* 의 fx).
 // 친 사람이 장착한 것이 모두에게 보임. 테스트 주소 `&smashfx=basic|fire|bolt|comic|winter|samurai`(미리보기·개발에서만)이면 모든 스매시를 그것으로(두 창 모두 같은 주소로).
 // 한 연출 = 멈춤(공 빛 + 모으기 장식) · 출발(터짐) · 날아가기(꼬리, 기본은 없음) · 튈 때(탁구대 위 충격) · 소리(audio.js look 인자)
 import * as THREE from 'three';
@@ -22,19 +22,19 @@ export const SMASH_LOOKS = {
     glow: [[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(200,240,255,0.9)'], [0.6, 'rgba(80,170,255,0.4)'], [1, 'rgba(60,120,255,0)']],
     trail: { head: '#ffffff', tail: '#3d8bff', w: 0.03, len: 0.26, alpha: 1, add: true, zig: 0.025 },
   },
-  // 🌟 전설 (smash-legend.md): 한 포인트 첫 전설 스매시는 컷신(smashCut.js), 그 뒤엔 아래 '짧은 버전'만
+  // 🌟 전설 (smash-legend.md): 매치 포인트(4점+)·랠리 30회+면 컷신(smashCut.js), 평소엔 아래 '짧은 버전'만
   winter: {
-    name: '❄️ 영원한 겨울', legend: true,
+    name: '❄️ 이터널 블리자드', legend: true,
     glow: [[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(225,246,255,0.95)'], [0.6, 'rgba(110,200,255,0.45)'], [1, 'rgba(80,170,255,0)']],
     trail: { head: '#ffffff', tail: '#5cc8ff', w: 0.085, len: 0.26, alpha: 1, add: true, zig: 0 },
   },
   samurai: {
-    name: '⚔️ 무사 일섬', legend: true,
+    name: '⚔️ 천뢰일섬(天雷一閃)', legend: true,
     glow: [[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(255,232,228,0.95)'], [0.6, 'rgba(255,80,70,0.4)'], [1, 'rgba(220,30,40,0)']],
     trail: { head: '#ffffff', tail: '#ff2a3a', w: 0.04, len: 0.32, alpha: 1, add: true, zig: 0 }, // 가늘고 날카로운 칼빛
   },
   western: {
-    name: '🤠 황야의 한 발', legend: true,
+    name: '🤠 하이눈 매그넘', legend: true,
     glow: [[0, 'rgba(255,255,240,1)'], [0.28, 'rgba(255,215,100,0.92)'], [0.62, 'rgba(220,120,35,0.42)'], [1, 'rgba(160,70,15,0)']],
     trail: { head: '#fff2b8', tail: '#9e968e', w: 0.062, len: 0.28, alpha: 0.94, add: false, zig: 0 }, // 금빛 탄환 + 화약 연기 꼬리
   },
@@ -44,12 +44,12 @@ export const SMASH_LOOKS = {
     trail: { head: '#ffaa1c', tail: '#fffef6', w: 0.076, len: 0.25, alpha: 0.95, add: false, zig: 0 }, // 진한 노른자 오렌지 + 하얀 흰자 꼬리
   },
   fishing: {
-    name: '🎣 냥냥 월척 토스!', legend: true,
+    name: '🎣 고양이 토스 !', legend: true,
     glow: [[0, 'rgba(255,255,255,1)'], [0.28, 'rgba(130,240,255,0.95)'], [0.62, 'rgba(38,185,240,0.45)'], [1, 'rgba(20,120,210,0)']],
     trail: { head: '#3de0ff', tail: '#f2fcff', w: 0.074, len: 0.26, alpha: 0.95, add: true, zig: 0 }, // 시원한 아쿠아 물보라 꼬리
   },
   neon: {
-    name: '🌃 네온 출근 특급!', legend: true,
+    name: '🌃 네온 러시', legend: true,
     glow: [[0, 'rgba(255,255,255,1)'], [0.28, 'rgba(255,88,200,0.95)'], [0.62, 'rgba(66,240,255,0.48)'], [1, 'rgba(40,12,96,0)']],
     trail: { head: '#ff38b8', tail: '#42f0ff', w: 0.076, len: 0.28, alpha: 0.96, add: true, zig: 0 }, // 분홍 + 하늘 네온 이중 빛 띠
   },
@@ -105,7 +105,7 @@ function boomTex() {
     g.beginPath(); g.arc(cx, cy, 46, 0, Math.PI * 2); g.fillStyle = '#fff8d0'; g.fill();
   });
 }
-// 탁구대에 남는 얼음 자국 (영원한 겨울): 6각 눈결정 문양 + 방사형 빙결 균열 + 시안 광채
+// 탁구대에 남는 얼음 자국 (이터널 블리자드): 6각 눈결정 문양 + 방사형 빙결 균열 + 시안 광채
 function frostTex() {
   return canvasTex(256, 256, (g, w) => {
     const m = w / 2;
@@ -136,7 +136,7 @@ function frostTex() {
     }
   });
 }
-// ⚔️ 무사 일섬: 붓터치 초승달 검기 · 탁구대에 남는 빛나는 X자 검흔(먹물+붉은 균열)
+// ⚔️ 천뢰일섬(天雷一閃): 붓터치 초승달 검기 · 탁구대에 남는 빛나는 X자 검흔(먹물+붉은 균열)
 function slashTex() {
   return canvasTex(512, 160, (g, w, h) => {
     const cy = h * 0.56;
@@ -179,7 +179,7 @@ function xcutTex() {
     for (let i = 0; i < 12; i++) { const a = rnd(0, Math.PI * 2), r = rnd(25, 105); g.beginPath(); g.arc(m + Math.cos(a) * r, m + Math.sin(a) * r, rnd(2, 5), 0, Math.PI * 2); g.fill(); }
   });
 }
-// 🤠 황야의 한 발: 출발 총구 섬광 · 탁구대 총알 구멍 + 그을림 균열
+// 🤠 하이눈 매그넘: 출발 총구 섬광 · 탁구대 총알 구멍 + 그을림 균열
 function muzzlePopTex() {
   return canvasTex(256, 256, (g, w) => {
     const m = w / 2;
@@ -248,7 +248,7 @@ function flourButterTex() {
     g.restore();
   });
 }
-// 🎣 탁구대에 남는 반짝이는 물웅덩이 + 물결 고리 (냥냥 월척 토스)
+// 🎣 탁구대에 남는 반짝이는 물웅덩이 + 물결 고리 (고양이 토스)
 function splashTex() {
   return canvasTex(256, 256, (g, w) => {
     const m = w / 2;
@@ -267,7 +267,7 @@ function splashTex() {
     }
   });
 }
-// 🌃 탁구대에 남는 분홍·하늘 네온 격자 자국 (네온 출근 특급)
+// 🌃 탁구대에 남는 분홍·하늘 네온 격자 자국 (네온 러시)
 function neonGridTex() {
   return canvasTex(256, 256, (g, w) => {
     const m = w / 2;
@@ -423,7 +423,7 @@ export function createSmashLook(scene, camera, fx) {
     }
   }
 
-  // ── ❄️ 영원한 겨울: 모으는 동안 공 둘레에 자라는 얼음 결정 6개 · 꽂힌 자리에 솟았다 녹는 얼음 가시 5개 ──
+  // ── ❄️ 이터널 블리자드: 모으는 동안 공 둘레에 자라는 얼음 결정 6개 · 꽂힌 자리에 솟았다 녹는 얼음 가시 5개 ──
   const iceMat = new THREE.MeshStandardMaterial({ color: '#cdeeff', emissive: '#3d9be0', emissiveIntensity: 0.45, roughness: 0.12, metalness: 0.15, flatShading: true, transparent: true, opacity: 0.9 });
   const shardGeo = new THREE.OctahedronGeometry(0.022, 0);
   shardGeo.scale(1, 3.4, 1); shardGeo.translate(0, 0.075, 0);
@@ -435,7 +435,7 @@ export function createSmashLook(scene, camera, fx) {
   }
   crystals.visible = false; crystals.userData.noFocus = true;
   scene.add(crystals);
-  // 🤠 황야의 한 발 짧은 버전 모으기: 공 위에서 좁혀지는 빨간 조준선
+  // 🤠 하이눈 매그넘 짧은 버전 모으기: 공 위에서 좁혀지는 빨간 조준선
   const redScopeTex = canvasTex(256, 256, (g, w) => {
     const m = w / 2;
     g.strokeStyle = 'rgba(255,32,48,0.98)'; g.lineWidth = 8;

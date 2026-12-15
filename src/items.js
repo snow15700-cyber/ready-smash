@@ -165,6 +165,15 @@ export const ITEMS = [
   { id: 'smash_fire', cat: 'smash', name: '불꽃 스매시', grade: 'rare', fx: 'fire' },
   { id: 'smash_bolt', cat: 'smash', name: '번개 스매시', grade: 'rare', fx: 'bolt' },
   { id: 'smash_comic', cat: 'smash', name: '만화 스매시', grade: 'rare', fx: 'comic' },
+  // 🌟 전설 8종 (smash-legend.md, 12/15 사용자 이름 확정). 매치 포인트(4점+)·랠리 30회+면 컷신, 평소엔 짧은 버전 (match.js smashCut)
+  { id: 'smash_winter', cat: 'smash', name: '이터널 블리자드', grade: 'legend', fx: 'winter' },
+  { id: 'smash_samurai', cat: 'smash', name: '천뢰일섬(天雷一閃)', grade: 'legend', fx: 'samurai' },
+  { id: 'smash_western', cat: 'smash', name: '하이눈 매그넘', grade: 'legend', fx: 'western' },
+  { id: 'smash_bakery', cat: 'smash', name: '반숙 후라이 스매시', grade: 'legend', fx: 'bakery' },
+  { id: 'smash_fishing', cat: 'smash', name: '고양이 토스 !', grade: 'legend', fx: 'fishing' },
+  { id: 'smash_neon', cat: 'smash', name: '네온 러시', grade: 'legend', fx: 'neon' },
+  { id: 'smash_meteor', cat: 'smash', name: '별의 심판', grade: 'legend', fx: 'meteor' },
+  { id: 'smash_triangle', cat: 'smash', name: '결계 : 삼위일체', grade: 'legend', fx: 'triangle' },
   ...EMOTE_LIST.map((e) => ({ id: 'emote_' + e.key, cat: 'emote', name: e.name, grade: e.grade, emote: e.key, no: e.no, emo: e.emo, ...(e.pool ? { pool: e.pool } : {}), ...(e.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),
 ];
 for (const it of ITEMS) if (!it.pool) it.pool = CATS[it.cat].pool;
