@@ -804,8 +804,9 @@ export class Game {
       const nm = this.playerNames?.[side]?.[slot] || this.names?.[side] || '', tl = this.playerTitles?.[side]?.[slot] || '';
       this.smash.cut = true;
       const hc = this.charOf(side, slot);
+      const mate = this.mode === '2v2' ? this.charOf(side, 1 - slot) : null;
       if (this.isMe(side, slot)) { hc.setOpacity(1, 1); this.cutOpaque = { c: hc, until: t0 - 0.55 }; } // 컷신 동안 내 캐릭터도 진하게
-      this.w.smashCut.start(look, { t, t0, from, side, char: this.charOf(side, slot), label: [nm, tl].filter(Boolean).join(' · '), now });
+      this.w.smashCut.start(look, { t, t0, from, side, char: hc, mate, label: [nm, tl].filter(Boolean).join(' · '), now });
     } else A.playSmashCharge(from, t0 - now, look);
     A.playSmashLaunch(from, A.audioNow() + Math.max(0, t0 - now), look); // 출발 순간에 정확히 맞춰 예약
   }

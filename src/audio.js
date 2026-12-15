@@ -725,6 +725,10 @@ export function playSmashCharge(pos, dur, look = 'fire') {
     mode(out, t, 58, 0.42, Math.min(0.8, dur), 0.3);
     crackle(out, t + 0.06, 16, Math.min(0.85, dur), 1200, 4800, 0.24, 'bandpass');
   }
+  if (look === 'triangle') { // 삼위일체 3화음 결계 공명 + 전기 스파크
+    [440, 554.4, 659.3].forEach((f, i) => mode(out, t + dur * (0.1 + i * 0.24), f, 0.14, 0.2));
+    crackle(out, t + 0.05, 14, Math.min(0.8, dur), 2400, 7200, 0.2, 'highpass');
+  }
   if (look === 'comic') { // 만화 '뿌우웅' 올라가는 휘파람 (기본 소리는 작게)
     const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(300, t); o.frequency.exponentialRampToValueAtTime(1400, end);
     const lfo = ctx.createOscillator(); lfo.frequency.value = 9; const lg = ctx.createGain(); lg.gain.value = 30; lfo.connect(lg).connect(o.frequency);
@@ -802,6 +806,11 @@ export function playSmashLaunch(pos, when, look = 'fire') {
     mode(out, t, 42, 0.85, 0.32, 0.45);
     burst(out, t, { type: 'lowpass', f: 1200, q: 0.55, amp: 0.62, a: 0.003, d: 0.22 });
     crackle(out, t + 0.02, 18, 0.22, 1800, 6800, 0.26, 'bandpass');
+  }
+  if (look === 'triangle') { // △ 삼위일체 파열! 3화음 + 보라 충격파
+    mode(out, t, 50, 0.78, 0.26, 0.45);
+    mode(out, t, 587.3, 0.16, 0.4); mode(out, t, 880, 0.14, 0.42); mode(out, t, 1174.7, 0.12, 0.45);
+    crackle(out, t + 0.01, 16, 0.18, 2800, 8800, 0.26, 'highpass');
   }
   if (look === 'bolt') { // 지지직 '파직!'
     const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(2600, t); o.frequency.exponentialRampToValueAtTime(120, t + 0.18);
@@ -966,6 +975,28 @@ export function playSmashCut(kind, pos, e0 = 0, D = 3) {
     }
     noise(D - 0.68, 3000, 500, 0.2, 0.15); // 탁구대로 돌아옴
   }
+  if (kind === 'triangle') { // 시간표 = smashCutTriangle.js WT_T (zoom 0.15 · snap 0.22 · stage 0.48 · spin 0.65 · leap 1.55 · hit 2.15)
+    // 0.15~0.24 스냅 줌 보라 △ 공명
+    sweep(0.15, 320, 1180, 0.22, 0.11, 'triangle');
+    { const t = at2(0.24); if (t != null) { mode(out, t, 1760, 0.14, 0.32); mode(out, t + 0.03, 2637, 0.1, 0.3); } }
+    // 0.65~1.45 삼각 결계 고속 회전 3박자 공명
+    [[0.68, 440], [0.95, 554.4], [1.22, 659.3], [1.42, 880]].forEach(([e, f]) => {
+      const t = at2(e);
+      if (t != null) { mode(out, t, f, 0.15, 0.28); burst(out, t, { type: 'bandpass', f: 1400, f2: 3600, q: 1.2, amp: 0.32, a: 0.006, d: 0.16, sweep: 0.16 }); }
+    });
+    // 1.55 삼위일체 도약 + 에너지 집중
+    sweep(1.55, 240, 1320, 0.52, 0.15, 'sawtooth');
+    // 2.15 '△ 삼위일체!!' 3화음 폭발 + 결계 파열
+    {
+      const t = at2(2.15);
+      if (t != null) {
+        mode(out, t, 46, 0.9, 0.36, 0.42);
+        mode(out, t, 587.3, 0.2, 0.5); mode(out, t, 880, 0.16, 0.5); mode(out, t, 1174.7, 0.14, 0.52);
+        crackle(out, t + 0.02, 26, 0.36, 2600, 9200, 0.3, 'highpass');
+      }
+    }
+    noise(D - 0.68, 3000, 500, 0.2, 0.15); // 탁구대로 돌아옴
+  }
 }
 
 // ❗ 전설 스매시 예고 '띵!' (smashAlert.js) — 머리 위 '!'
@@ -1024,6 +1055,15 @@ export function playSmashFinish(kind, pos) {
     mode(out, s, 36, 0.98, 0.45, 0.38);
     burst(out, s, { type: 'lowpass', f: 1150, q: 0.55, amp: 0.78, a: 0.002, d: 0.32 });
     crackle(out, s + 0.03, 32, 0.5, 1200, 6200, 0.32, 'bandpass');
+  }
+  if (kind === 'triangle') { // 0.06 삼각 결계 봉인 → 0.48 찌릿 → 0.92 파열 + 기절 별 띠링링 + 털썩
+    [440, 659.3, 880].forEach((f, i) => mode(out, t + 0.06 + i * 0.04, f, 0.14, 0.35));
+    crackle(out, t + 0.48, 22, 0.4, 2400, 8600, 0.25, 'highpass');
+    const s = t + 0.92;
+    mode(out, s, 54, 0.72, 0.24, 0.4);
+    burst(out, s, { type: 'highpass', f: 2400, q: 0.8, amp: 0.45, a: 0.002, d: 0.14 });
+    [1318, 1568, 1976, 1568].forEach((f, i) => mode(out, s + 0.14 + i * 0.14, f, 0.08, 0.18)); // 기절 별 띠링링
+    mode(out, s + 0.1, 68, 0.5, 0.18, 0.4); // 털썩
   }
   if (kind === 'winter') {
     crackle(out, t, 34, 0.28, 2500, 9000, 0.28, 'highpass'); // 쩌저적 얼어붙음
@@ -1086,6 +1126,11 @@ export function playSmashBounce(pos, when, look = 'fire') {
     mode(out, t, 44, 0.85, 0.28, 0.4);
     burst(out, t, { type: 'lowpass', f: 1300, q: 0.55, amp: 0.58, a: 0.002, d: 0.18 });
     crackle(out, t + 0.02, 20, 0.38, 1600, 6400, 0.26, 'bandpass');
+  }
+  if (look === 'triangle') { // △ 삼각 결계 각인 '치잉! 쿵!'
+    mode(out, t, 50, 0.74, 0.24, 0.4);
+    mode(out, t + 0.01, 880, 0.14, 0.3); mode(out, t + 0.03, 1318.5, 0.11, 0.28);
+    crackle(out, t + 0.02, 16, 0.25, 2600, 8800, 0.22, 'highpass');
   }
   if (look === 'winter') { mode(out, t, 40, 0.6, 0.3, 0.3); crackle(out, t, 26, 0.3, 3000, 9000, 0.3, 'highpass'); mode(out, t + 0.02, 2794, 0.12, 0.4); } // 탁구대가 얼어붙음 '쩌적'
   if (look === 'bolt') { tick(out, t, 6000, 1, 0.6, 0.01, 'highpass'); crackle(out, t, 20, 0.15, 4000, 10000, 0.35, 'highpass'); }
