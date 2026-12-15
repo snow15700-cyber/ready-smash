@@ -1230,7 +1230,7 @@ export function localServer(fn, a) {
     out = p ? shopOut(p) : { status: 'no_session' };
   } else if (fn === 'pingpong_gacha') {
     const p = me();
-    if (p && db.shopClosed) { out = { status: 'shop_closed' }; save(); return out; } // 96 🚨 상점 닫기
+    if (p && db.shopClosed && !(db.shopTesters || []).includes(p.id)) { out = { status: 'shop_closed' }; save(); return out; } // 96 🚨 상점 닫기 (120: 테스트 계정 db.shopTesters는 예외)
     const cost = GACHA_PRICE[a.p_count];
     if (!p) out = { status: 'no_session' };
     else if (!cost || !['char', 'arena', 'xmas'].includes(a.p_pool)) out = { status: 'bad' };
@@ -1267,7 +1267,7 @@ export function localServer(fn, a) {
     }
   } else if (fn === 'pingpong_buy') {
     const p = me();
-    if (p && db.shopClosed) { out = { status: 'shop_closed' }; save(); return out; } // 96 🚨 상점 닫기
+    if (p && db.shopClosed && !(db.shopTesters || []).includes(p.id)) { out = { status: 'shop_closed' }; save(); return out; } // 96 🚨 상점 닫기 (120: 테스트 계정 db.shopTesters는 예외)
     const it = ITEM[a.p_item];
     if (!p) out = { status: 'no_session' };
     else if (!it || !localSale(it) || !['coins', 'pieces'].includes(a.p_pay)) out = { status: 'bad' }; // 서버: on_sale인 것만 (98 판매 중지 포함)
