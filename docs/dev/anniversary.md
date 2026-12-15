@@ -47,7 +47,7 @@
 | 🟡 | 🎄 소원 한 번 빌기 | Ⓐ | `pingpong_xmas_wishes.created_at` |
 | 🟡 | 💗 다른 사람 소원에 공감 3번 | Ⓐ | `pingpong_xmas_wish_likes.created_at` |
 | 🟡 | 🚗 퇴근길이나 소풍길 1번 완주 | Ⓐ | `pingpong_commute_runs` 코스 `evening`·`night`, `dropped` 아님 |
-| 🟡 | ❄️ 눈덩이로 친구 5번 맞히기 | Ⓑ | `ach_n.snow_hit` − 시작 사진 ≥ 5 |
+| 🟡 | ❄️ 최대 크기(꽉 모은) 눈덩이로 친구 5번 맞히기 | Ⓑ | `ach_n.snow_down`(꽉 모아 맞혀 쓰러뜨림, p ≥ 0.9) − 시작 사진 ≥ 5 (12/16 사용자 수정) |
 | 🟡 | 📸 사진 4장 찍어서 🖼️ 네컷 만들기 | Ⓒ | 화면(미션 방식) |
 | 🟡 | 🐋 대어잡이 귀항 성공 1번 | Ⓐ | 코인 기록 `bf_home` |
 | 🔴 어려움 | 🌃 네온 출근길 60초 넘게 달리기 | Ⓐ | `pingpong_commute_runs` 코스 `gaiden`, `secs ≥ 60` |
