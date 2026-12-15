@@ -260,7 +260,7 @@ function rebuild() {
   pz.kimPpl = inPlaza.filter((p) => p.kim); // 김제빵에게 도전 중 (광장에는 안 보임)
   pz.kimN = pz.kimPpl.length;
   pz.people = new Map(inPlaza.filter((p) => !p.kim && p.w).map((p) => [p.id, p]));
-  view.sync([myFig(), ...[...pz.people.values()].filter((p) => !p.hid).map(figOf)]); // 🙈 숨긴 사람은 캐릭터를 안 그림 (탁구대 자리는 pz.people에 남아 '사람 있음')
+  view.sync([myFig(), ...[...pz.people.values()].filter((p) => !p.hid && !addons().some((a) => a.away?.(p))).map(figOf)]); // 🙈 숨긴 사람은 캐릭터를 안 그림 (탁구대 자리는 pz.people에 남아 '사람 있음') · 🏠 집에 간 사람도(away)
   renderCount();
   pz.tableT = 0; // 탁구대 다시 계산
 }
@@ -832,6 +832,9 @@ Object.assign(plazaApi, {
   walkTo, pos: () => posAt(pz.myW, Date.now()), walkNear, boardNote, boardX: BOARD_X,
   // 🧭 처음 할 일 카드 '가기 ›' (ui/firstSteps.js): 김제빵 탁구대 · 가게(shop 뽑기방 · closet 옷장)로 걸어가서 열기
   kim: onKim, goShop: (id) => { const s = PLAZA.shops.find((x) => x.id === id); if (s) goShop(s); },
+  // 🎂 도장판 '바로 가기' (ui/anniv.js): 그 자리를 누른 것과 같음 (트럭·횟집·주차장·트리·배) · 경기 중인 탁구대로 가서 관전 (없으면 false)
+  spot: (id) => { const sp = PLAZA.spots.find((x) => x.id === id); if (sp) onSpot(sp, [0, 0, 0]); return !!sp; },
+  watchAny: () => { for (let t = 0; t < NT; t++) if (tableState(t).busy) { onTable(t); return true; } return false; },
   // 🔀 랜덤 매칭 (ui/randomMatch.js)
   tables: () => Array.from({ length: NT }, (_, t) => tableState(t)), connected: () => !!pz.link, busy: () => !!room || !!game, unseat,
   stepOff, // 🔀 다시 랜덤 등: 탁구대에서 내려와 2.5m 옆으로
@@ -844,6 +847,7 @@ Object.assign(plazaApi, {
 function rmPrep() {
   if (room || game || curScreen === 'login') return false;
   if (document.body.classList.contains('cover-on')) postMessage({ smash: 'until09-back', why: 'rm' }, location.origin); // 09시 덮개 닫기 (games/commute/plazaCommute.js)
+  for (const a of addons()) a.yieldTo?.(); // 🏠 내 집 등 화면을 맡은 콘텐츠가 스스로 나옴
   if (curScreen === 'dress' || curScreen === 'rank') closeWindow();
   if (bubbleSeated()) setSeated(false);
   $('pz-pop').classList.add('hidden'); $('pz-invite').classList.add('hidden'); closePhrases();

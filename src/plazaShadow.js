@@ -14,7 +14,12 @@ export function addShadowProxies(root, sun) {
   root.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), m4 = new THREE.Matrix4(), c = new THREE.Vector3();
   const groups = new Map();
-  for (const o of root.children) {
+  const sources = [];
+  for (const c of root.children) {
+    if (c.userData.staticShadow) sources.push(...c.children);
+    else sources.push(c);
+  }
+  for (const o of sources) {
     if (!o.isMesh || !o.castShadow || !o.userData.baked || o.isInstancedMesh || o.isSkinnedMesh || !o.visible) continue;
     if (o.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender || o.customDepthMaterial) continue;
     const mats = [].concat(o.material);

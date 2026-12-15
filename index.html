@@ -247,6 +247,7 @@
         <button id="tab-gacha"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg> 뽑기</button>
         <button id="tab-title"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="6"/><path d="M15.48 12.89 17 22l-5-3-5 3 1.52-9.11"/></svg> 칭호</button>
       </div>
+      <div id="outfit-sets" class="outfit-sets hidden"></div>
       <div id="cat-chips" class="chips"></div>
 
       <div id="pane-gacha" class="pane">
@@ -262,6 +263,8 @@
         </div>
         <ul id="gacha-result" class="gacha-result"></ul>
         <button id="btn-test-coins" class="small hidden">🧪 테스트 코인 +1000 (이 브라우저에서만)</button>
+        <button id="btn-myth-demo" class="small hidden">🧪 신화 1회 연출</button>
+        <button id="btn-myth-demo10" class="small hidden">🧪 신화 10회 연출 (10개 중 하나 · 저장 안 됨 · 테스트 버전만)</button>
       </div>
       <div id="emote-slots" class="emote-slots hidden"></div>
       <ul id="item-grid" class="item-grid"></ul>
@@ -297,6 +300,13 @@
             <span class="me-cam-h">🖱️ 화면 돌리기</span>
             <label><span>좌우 반전</span><input type="checkbox" id="cam-inv-x"></label>
             <label><span>상하 반전</span><input type="checkbox" id="cam-inv-y"></label>
+          </div>
+          <div class="me-qual" title="화면 화질 (이 기기에 기억)">
+            <span class="me-cam-h">🖥️ 화면 화질 <small id="qual-step"></small></span>
+            <div class="me-qual-btns">
+              <button id="btn-qual-hi" type="button" class="small">고사양</button>
+              <button id="btn-qual-lo" type="button" class="small">저사양</button>
+            </div>
           </div>
           <a class="small me-legal" href="/terms.html" target="_blank" rel="noopener">📄 약관·개인정보</a>
           <button id="btn-logout" class="small">로그아웃</button>
@@ -352,6 +362,8 @@
       <button id="btn-updates" class="lb-help lb-upd"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg> 업데이트<b id="upd-dot" class="new-dot hidden">N</b></button>
       <!-- 📸 사진 찍기 (docs/dev/xmas.md 7단계, src/ui/photoCam.js) — 업데이트 오른쪽 (사용자 확정 12/9) -->
       <button id="btn-photo" class="lb-help lb-photo"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg> 사진</button>
+      <!-- 🏠 내 집 (docs/dev/home.md 2단계, src/games/home/plazaHome.js) — 손님은 숨김, 집이 없으면 '🏠 내 집 사기' -->
+      <button id="btn-home" class="lb-help lb-home hidden" type="button">🏠 내 집</button>
     </div>
     <!-- 📖 튜토리얼 창: 속은 src/ui/tutorial.js가 채움 (탭 4개) -->
     <div id="howto" class="howto-pop gx hidden">

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { addBox, canvasTex, seeded, std } from './arena-kit.js';
-import { BF_BOAT, BF_DOCK, ARMS, BOARD, CAT_NOOK, CLIFF, HARBOR, LH_BASES, LIGHTHOUSES, MARKET, PIER, SEA_Y, STAIRS } from './campusLayout.js';
+import { BF_BOAT, BF_DOCK, ARMS, BOARD, CAT_NOOK, CLIFF, ISLAND_BRIDGES, HARBOR, LH_BASES, LIGHTHOUSES, MARKET, PIER, SEA_Y, STAIRS } from './campusLayout.js';
 import { BIG_FISH, MARKET_FISH, history, nextLabel, demandOf, period, wxFor } from './games/fishing/market.js';
 import { fishNews, newsKnown } from './account.js';
 import { liveWx } from './plazaSky.js';
@@ -198,7 +198,11 @@ export function buildPierArea(anim = null) {
   coastFence(C.x0 + 0.3, C.face - 0.24, STAIRS[2].x0 - 0.18, C.face - 0.24);
   coastFence(STAIRS[2].x1 + 0.18, C.face - 0.24, STAIRS[0].x0 - 0.18, C.face - 0.24);
   coastFence(STAIRS[1].x1 + 0.18, C.face - 0.24, 33.9, C.face - 0.24);
-  coastFence(C.x0 + 0.24, 10, C.x0 + 0.24, C.face - 0.24); // 서쪽 해안(주차장 뒤 바다 끝)
+  { // 서쪽 해안(주차장 뒤 바다 끝) — 🏝️ 섬 나무 다리 자리는 열어 둠 (plaza.md 14장)
+    let z0 = 10;
+    for (const B of ISLAND_BRIDGES.filter((q) => q.z > 10).sort((a, b) => a.z - b.z)) { coastFence(C.x0 + 0.24, z0, C.x0 + 0.24, B.z - B.w / 2 - 0.1); z0 = B.z + B.w / 2 + 0.1; }
+    coastFence(C.x0 + 0.24, z0, C.x0 + 0.24, C.face - 0.24);
+  }
   coastFence(C.x1 - 0.24, 18, C.x1 - 0.24, C.face - 0.24); // 동쪽 해안
   // 남쪽 절벽 앞 울퉁불퉁 해안 바위 (계단·횟집·고양이 쉼터·항구 연결로 담 안 침범하게)
   const behind = (x) => STAIRS.some((S) => x > S.x0 - 1 && x < S.x1 + 1) || (x > BF_DOCK[0].x0 - 0.8 && x < PIER.x0 + 0.3) || (x > MARKET.x - MARKET.w / 2 - 0.5 && x < MARKET.x + MARKET.w / 2 + 0.5) || (x > CAT_NOOK.x0 && x < CAT_NOOK.x1);

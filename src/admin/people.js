@@ -4,6 +4,7 @@ import { api } from './api.js';
 import { coinLogHtml, loadCoinLog } from './coinLog.js';
 import { esc, kst, num, pill } from './ui.js';
 import { openChange } from './change.js';
+import { isBadNick } from '../nickRules.js'; // 130 ✏️ 닉네임 바꾸기 미리 검사 (서버 86과 같은 목록)
 
 export const KIND = { swear: '욕설', spam: '도배', fake: '사칭', etc: '기타' };
 
@@ -114,7 +115,7 @@ async function renderPerson(box, ctx, id) {
   loadCoinLog(box, ctx, id); // 💰 코인 기록 (SQL 97) — 따로 불러와서 채움
 }
 
-// ───────── 2단계: 바꾸기 (코인 · 정지/풀기 · 임시 PIN · 계정 지우기) ─────────
+// ───────── 2단계: 바꾸기 (코인 · 정지/풀기 · 임시 PIN · ✏️ 닉네임 · 계정 지우기) ─────────
 // 모두 openChange 창(지금 → 바뀐 뒤 · 이유 2자 이상 · 진짜 서비스 경고)을 거친다.
 const DAYS = [[1, '하루'], [7, '일주일'], [0, '무기한']];
 const banText = (forever, until) => (forever ? '<b>무기한</b> 정지' : `<b>${kst(until)}</b>까지 정지`);
@@ -128,6 +129,7 @@ export function actionsHtml(p) {
         <button class="adm-btn ${p.banned ? 'ghost' : 'red'}" data-pact="ban" type="button">⛔ ${p.banned ? '정지 기간 바꾸기' : '정지하기'}</button>
         ${p.banned ? `<button class="adm-btn blue" data-pact="unban" type="button">✅ 정지 풀기</button>` : ''}
         <button class="adm-btn ghost" data-pact="pin" type="button">🔑 임시 PIN 만들기</button>
+        <button class="adm-btn ghost" data-pact="rename" type="button">✏️ 닉네임 바꾸기</button>
       </div>
     </section>
     <section class="adm-card adm-danger">
@@ -203,6 +205,28 @@ async function onPersonAction(act, ctx, p) {
     if (r?.status === 'ok') await showPin(p.nick, r.pin);
     return ctx.after(r, `${p.nick} 임시 PIN을 만들었어요`);
   }
+  if (act === 'rename') { // 130 ✏️ — 서버도 같은 검사(1~10자·금칙어·겹침)
+    const r = await openChange({
+      title: `✏️ ${esc(p.nick)} 닉네임 바꾸기`,
+      now: who,
+      input: `<input class="adm-input adm-v" maxlength="10" placeholder="새 닉네임 (1~10자)" autocomplete="off" spellcheck="false" style="width:100%">`,
+      inputLabel: '새 닉네임',
+      preview: (box) => {
+        const v = box.querySelector('.adm-v').value.trim();
+        if (!v) return { err: '새 닉네임을 넣어 주세요' };
+        if (v.length > 10) return { err: '10자까지예요' };
+        if (isBadNick(v)) return { err: '금칙어가 들어 있어요' };
+        if (v === p.nick) return { err: '지금 닉네임과 똑같아요' };
+        return { html: `<b>${esc(v)}</b>`, value: v };
+      },
+      note: `랭킹·전적·낚시·09시 기록은 <b>저절로 새 이름</b>으로 보여요. 🎄 소원 닉네임·다른 사람의 천적 칭호·신고 기록도 같이 바뀌어요(09시 명예의 전당 이름은 본인이 따로 지은 것이라 그대로).<br>
+        바꾸면 ${who}의 <b>모든 기기가 로그아웃</b>돼요. <b>새 닉네임 + 원래 PIN</b>으로 로그인하라고 본인에게 알려 주세요. 변경 기록에서 되돌릴 수 있어요.`,
+      okLabel: '닉네임 바꾸기',
+      reasonHint: '예: 본인 요청 · 부적절한 이름',
+      run: (v, reason) => api.rename(p.id, v, reason),
+    });
+    return ctx.after(r, r?.status === 'ok' ? `닉네임을 바꿨어요: ${r.old} → ${r.nick} (새 닉네임 + 원래 PIN으로 로그인)` : '');
+  }
   if (act === 'delete') {
     const r = await openChange({
       title: `🗑️ ${esc(p.nick)} 계정 지우기`,
@@ -252,6 +276,7 @@ export function playerLogVal(action, v) {
   if (action === 'player_coins' && 'coins' in v) return `${num(v.coins)} 코인${v.delta != null ? ` <span class="adm-dim">(${v.delta > 0 ? '+' : ''}${num(v.delta)})</span>` : ''}`;
   if ((action === 'player_ban' || action === 'player_unban') && 'banned_until' in v) return esc(untilText(v.banned_until));
   if (action === 'player_delete' && v.nick) return `코인 ${num(v.coins)} · ${num(v.games)}판`;
+  if (action === 'player_rename' && v.nick != null) return `<b>${esc(v.nick)}</b>`;
   if (action === 'player_pin_reset' || action === 'report_done') return '';
   return null;
 }
@@ -277,6 +302,14 @@ export function playerUndoPlan(row) {
       title: `✅ ${nick} 정지 풀기`, now: esc(untilText(a.banned_until)), html: '정지 아님',
       note: prev ? `그 전에도 정지 중이었어요(${esc(untilText(b.banned_until))}). 이 버튼은 <b>풀기만</b> 해요 — 필요하면 사람 탭에서 다시 정지해 주세요.` : '',
       run: (reason) => api.unban(a.id, reason),
+    };
+  }
+  if (row.action === 'player_rename' && b.id && b.nick) {
+    return {
+      title: `✏️ 닉네임 되돌리기`, now: `<b>${esc(a.nick)}</b> <span class="adm-dim">(#${esc(row.id)} 때 바꾼 이름 — 그 뒤 또 바뀌었으면 지금 이름)</span>`,
+      html: `<b>${esc(b.nick)}</b>`,
+      note: '그사이 다른 사람이 그 이름으로 가입했으면 되돌릴 수 없어요. 이 사람의 모든 기기가 로그아웃돼요.',
+      run: (reason) => api.rename(b.id, b.nick, reason),
     };
   }
   if (row.action === 'player_unban' && b.id) {

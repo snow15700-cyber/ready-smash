@@ -1,0 +1,77 @@
+/* 🏠 내 집 들어가기 (docs/dev/home.md 2단계, src/games/home/plazaHome.js) — 집 장면 덮개 + 문 열림 화면 전환 */
+.home-cover { position: fixed; inset: 0; z-index: 15; display: none; background: #cfe6f2; font-family: var(--font-ui); color: #fff; }
+.home-cover.on { display: block; animation: hmIn .22s ease-out; }
+.home-cover.fade-out { opacity: 0; transition: opacity .3s ease-in; }
+@keyframes hmIn { from { opacity: 0; } }
+.hm-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+.hm-top { position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); display: flex; gap: 8px; align-items: center; pointer-events: none; }
+.hm-top > * { pointer-events: auto; }
+.hm-pill { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 999px; font: 600 15px var(--font-ui); color: #fff; border: 0;
+  background: rgba(28,38,66,.55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); }
+button.hm-pill { cursor: pointer; }
+button.hm-pill:hover { background: rgba(28,38,66,.72); }
+.hm-exit { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); height: 52px; padding: 0 24px; border-radius: 999px; border: 0; cursor: pointer;
+  font: 700 17px var(--font-ui); color: #fff; background: linear-gradient(135deg, #ff9a52, #f06a1f); box-shadow: 0 6px 18px rgba(200,90,20,.35); }
+.hm-exit:hover { filter: brightness(1.06); }
+.hm-help { position: absolute; left: 50%; bottom: max(26px, env(safe-area-inset-bottom)); transform: translateX(-50%); margin: 0; padding: 7px 16px; border-radius: 999px; white-space: nowrap; pointer-events: none;
+  font: 500 13px var(--font-ui); color: #fff; background: rgba(28,38,66,.45); }
+html.lite-glass .hm-pill { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(28,38,66,.72); }
+@media (max-width: 760px) { .hm-help { bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 50px); font-size: 12px; } .hm-pill { height: 36px; padding: 0 12px; font-size: 13px; } }
+/* 문 열림: 크림색 막 가운데 파란 문이 안쪽으로 열리며 막이 걷힘 */
+.hm-door { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 45%, #fbf3e2, #f0dfbf); opacity: 0; pointer-events: none; transition: opacity .3s ease; }
+.home-cover.door-shut .hm-door { opacity: 1; pointer-events: auto; }
+.home-cover.door-open .hm-door { opacity: 0; transition: opacity .5s ease .38s; }
+.hm-frame { width: 132px; height: 216px; padding: 10px 10px 0; border-radius: 14px 14px 4px 4px; background: #fbf6ec; box-shadow: 0 10px 30px rgba(120,80,30,.25), inset 0 0 0 3px #e6d8c0; perspective: 600px; }
+.hm-panel { display: block; width: 100%; height: 100%; border-radius: 8px 8px 2px 2px; background: linear-gradient(180deg, #4a7cc2, #3f6fb5); transform-origin: left center; transition: transform .3s ease;
+  box-shadow: inset 0 0 0 8px rgba(255,255,255,.08), inset 0 -60px 0 -52px rgba(255,255,255,.1); position: relative; }
+.hm-panel b { position: absolute; right: 14px; top: 52%; width: 13px; height: 13px; border-radius: 50%; background: #f2c14e; box-shadow: 0 2px 4px rgba(0,0,0,.25); }
+.home-cover.door-open .hm-panel { transform: rotateY(-105deg); transition: transform .62s cubic-bezier(.4,.1,.3,1); }
+/* 광장 왼쪽 아래 [🏠 내 집] */
+.lb-home { white-space: nowrap; }
+/* 휴대폰: 아이콘만 있는 아래 줄이 가운데 [💬 채팅]과 겹치지 않게 🏠는 도움말 위로 한 칸 */
+@media (max-width: 760px), (max-height: 560px) {
+  .lobby.plaza-on .lb-bottom .lb-home { position: absolute; left: 0; bottom: calc(100% + 8px); }
+}
+/* ✏️ 꾸미기 (3단계 ③): 위 [✏️ 꾸미기] (내 집에서만) · 아래 가진 가구 목록 + 든 가구 줄 + [↩️ 취소][✅ 완료] */
+.home-cover.model .hm-edit, .home-cover.editing .hm-edit { display: none; }
+.home-cover.editing .hm-exit { display: none; }
+.home-cover.editing .hm-help { bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 50px); }
+.hm-deco { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(760px, calc(100% - 24px)); display: none; flex-direction: column; gap: 8px;
+  padding: 10px 12px 12px; border-radius: 20px; background: rgba(28,38,66,.62); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2), 0 8px 24px rgba(20,30,60,.25); }
+.home-cover.editing .hm-deco { display: flex; }
+html.lite-glass .hm-deco { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(28,38,66,.84); }
+.hmd-bar, .hmd-held { display: flex; align-items: center; gap: 8px; }
+.hmd-title { font: 700 16px var(--font-ui); }
+.hmd-n { font: 500 13px var(--font-ui); opacity: .85; }
+.hmd-sp { flex: 1; }
+.hmd-btn { height: 36px; padding: 0 14px; border: 0; border-radius: 999px; cursor: pointer; font: 600 14px var(--font-ui); color: #fff; background: rgba(255,255,255,.16); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); }
+.hmd-btn:hover { background: rgba(255,255,255,.26); }
+.hmd-btn:disabled { opacity: .4; cursor: default; }
+.hmd-done { background: linear-gradient(135deg, #4fc27a, #2f9d5b); box-shadow: 0 3px 10px rgba(30,120,60,.35); }
+.hmd-done:hover { background: linear-gradient(135deg, #5dd088, #34ab63); }
+.hmd-held { display: none; padding: 6px 8px 6px 14px; border-radius: 999px; background: rgba(70,196,106,.22); box-shadow: inset 0 0 0 1px rgba(120,230,150,.5); }
+.hmd-held.on { display: flex; }
+.hmd-held.bad { background: rgba(224,51,60,.22); box-shadow: inset 0 0 0 1px rgba(255,120,120,.55); }
+.hmd-hname { flex: 1; font: 600 14px var(--font-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hmd-put { display: none; background: linear-gradient(135deg, #ff9a52, #f06a1f); }
+@media (pointer: coarse) { .hmd-put { display: inline-block; } }
+.hmd-list { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
+.hmd-card { flex: 0 0 auto; width: 84px; height: 84px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; position: relative; cursor: pointer;
+  border: 0; border-radius: 16px; color: #2b2a33; background: rgba(255,255,255,.9); box-shadow: 0 2px 6px rgba(0,0,0,.12); font: 600 12px var(--font-ui); }
+.hmd-card i { font-style: normal; font-size: 28px; line-height: 1.1; }
+.hmd-card span { max-width: 78px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hmd-card em { position: absolute; top: 4px; right: 7px; font: 700 12px var(--font-ui); font-style: normal; color: #3f6fb5; }
+.hmd-card:hover { transform: translateY(-2px); }
+.hmd-card.held { box-shadow: 0 0 0 3px #46c46a, 0 2px 6px rgba(0,0,0,.12); }
+.hmd-card.off { opacity: .45; }
+.hmd-card.off:hover { transform: none; }
+.hmd-empty { margin: 6px 4px; font: 500 14px var(--font-ui); }
+@media (max-width: 760px) {
+  .hm-deco { padding: 8px 8px 10px; gap: 6px; border-radius: 16px; }
+  .hmd-title { font-size: 14px; } .hmd-n { font-size: 12px; }
+  .hmd-btn { height: 32px; padding: 0 10px; font-size: 13px; }
+  .hmd-card { width: 68px; height: 68px; border-radius: 13px; font-size: 11px; } .hmd-card i { font-size: 22px; }
+}
+.hmd-card img { width: 46px; height: 46px; object-fit: contain; pointer-events: none; }
+@media (max-width: 760px) { .hmd-card img { width: 34px; height: 34px; } }
+@media (max-width: 760px) { .home-cover.editing .hm-help { white-space: normal; width: max-content; max-width: calc(100% - 24px); text-align: center; } }

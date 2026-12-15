@@ -54,7 +54,13 @@ export function bakeFriend(root, dry = false) { // dry: 시험만 (점검에서 
   root.userData.baked = true;
   const pr = probe(root);
   if (!pr || dry) return 0;
-  const { moved, matMoved, geoMoved } = pr;
+  return bakeWithMoving(root, pr.moved, pr.matMoved, pr.geoMoved);
+}
+
+// 움직이는 덩어리(moved) 목록이 이미 정해진 모형(고양이 등)을 바로 합치기
+export function bakeWithMoving(root, moved, matMoved = new Set(), geoMoved = new Set()) {
+  if (!BAKE_ON || !root) return 0;
+  root.userData.baked = true;
   root.updateMatrixWorld(true);
   // 조각마다 '주인' = 자기 또는 가장 가까운 움직이는 조상(없으면 root). 가는 길에 숨은 것이 있으면 안 합침
   const ownerOf = (o) => {

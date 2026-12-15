@@ -1,6 +1,6 @@
 // 💥 스매시 연출 (smash.md 3단계 아이템). 보기만 다름 — 판정·궤적은 그대로, 멈춤 시간만 연출마다 조금 다름(match.js SMASH_PAUSE).
-// basic 기본(모두 가짐, 하양·금빛) · 고급 fire 🔥 불꽃 · bolt ⚡ 번개 · comic 💢 만화 (items.js smash_* 의 fx).
-// 친 사람이 장착한 것이 모두에게 보임. 테스트 주소 `&smashfx=basic|fire|bolt|comic`(미리보기·개발에서만)이면 모든 스매시를 그것으로(두 창 모두 같은 주소로).
+// basic 기본(모두 가짐, 하양·금빛) · 고급 fire 🔥 불꽃 · bolt ⚡ 번개 · comic 💢 만화 · 전설 winter ❄️ 이터널 블리자드 · samurai ⚔️ 천뢰일섬(天雷一閃)(컷신 smashCut.js, legend: true = ❗ 예고 smashAlert.js) (items.js smash_* 의 fx).
+// 친 사람이 장착한 것이 모두에게 보임. 테스트 주소 `&smashfx=basic|fire|bolt|comic|winter|samurai`(미리보기·개발에서만)이면 모든 스매시를 그것으로(두 창 모두 같은 주소로).
 // 한 연출 = 멈춤(공 빛 + 모으기 장식) · 출발(터짐) · 날아가기(꼬리, 기본은 없음) · 튈 때(탁구대 위 충격) · 소리(audio.js look 인자)
 import * as THREE from 'three';
 import { canvasTex } from './util.js';
@@ -21,6 +21,47 @@ export const SMASH_LOOKS = {
     name: '⚡ 번개',
     glow: [[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(200,240,255,0.9)'], [0.6, 'rgba(80,170,255,0.4)'], [1, 'rgba(60,120,255,0)']],
     trail: { head: '#ffffff', tail: '#3d8bff', w: 0.03, len: 0.26, alpha: 1, add: true, zig: 0.025 },
+  },
+  // 🌟 전설 (smash-legend.md): 매치 포인트(4점+)·랠리 30회+면 컷신(smashCut.js), 평소엔 아래 '짧은 버전'만
+  winter: {
+    name: '❄️ 이터널 블리자드', legend: true,
+    glow: [[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(225,246,255,0.95)'], [0.6, 'rgba(110,200,255,0.45)'], [1, 'rgba(80,170,255,0)']],
+    trail: { head: '#ffffff', tail: '#5cc8ff', w: 0.085, len: 0.26, alpha: 1, add: true, zig: 0 },
+  },
+  samurai: {
+    name: '⚔️ 천뢰일섬(天雷一閃)', legend: true,
+    glow: [[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(255,232,228,0.95)'], [0.6, 'rgba(255,80,70,0.4)'], [1, 'rgba(220,30,40,0)']],
+    trail: { head: '#ffffff', tail: '#ff2a3a', w: 0.04, len: 0.32, alpha: 1, add: true, zig: 0 }, // 가늘고 날카로운 칼빛
+  },
+  western: {
+    name: '🤠 하이눈 매그넘', legend: true,
+    glow: [[0, 'rgba(255,255,240,1)'], [0.28, 'rgba(255,215,100,0.92)'], [0.62, 'rgba(220,120,35,0.42)'], [1, 'rgba(160,70,15,0)']],
+    trail: { head: '#fff2b8', tail: '#9e968e', w: 0.062, len: 0.28, alpha: 0.94, add: false, zig: 0 }, // 금빛 탄환 + 화약 연기 꼬리
+  },
+  bakery: {
+    name: '🍳 반숙 후라이 스매시', legend: true,
+    glow: [[0, 'rgba(255,254,242,1)'], [0.28, 'rgba(255,186,42,0.95)'], [0.62, 'rgba(255,130,20,0.45)'], [1, 'rgba(220,90,10,0)']],
+    trail: { head: '#ffaa1c', tail: '#fffef6', w: 0.076, len: 0.25, alpha: 0.95, add: false, zig: 0 }, // 진한 노른자 오렌지 + 하얀 흰자 꼬리
+  },
+  fishing: {
+    name: '🎣 고양이 토스 !', legend: true,
+    glow: [[0, 'rgba(255,255,255,1)'], [0.28, 'rgba(130,240,255,0.95)'], [0.62, 'rgba(38,185,240,0.45)'], [1, 'rgba(20,120,210,0)']],
+    trail: { head: '#3de0ff', tail: '#f2fcff', w: 0.074, len: 0.26, alpha: 0.95, add: true, zig: 0 }, // 시원한 아쿠아 물보라 꼬리
+  },
+  neon: {
+    name: '🌃 네온 러시', legend: true,
+    glow: [[0, 'rgba(255,255,255,1)'], [0.28, 'rgba(255,88,200,0.95)'], [0.62, 'rgba(66,240,255,0.48)'], [1, 'rgba(40,12,96,0)']],
+    trail: { head: '#ff38b8', tail: '#42f0ff', w: 0.076, len: 0.28, alpha: 0.96, add: true, zig: 0 }, // 분홍 + 하늘 네온 이중 빛 띠
+  },
+  meteor: {
+    name: '☄️ 별의 심판', legend: true,
+    glow: [[0, 'rgba(255,250,255,1)'], [0.26, 'rgba(218,108,255,0.95)'], [0.6, 'rgba(255,90,26,0.52)'], [1, 'rgba(110,18,40,0)']],
+    trail: { head: '#e67cff', tail: '#ff4610', w: 0.088, len: 0.28, alpha: 0.98, add: true, zig: 0 }, // 보라빛 힘의 핵 + 시뻘건 대기권 화염 꼬리
+  },
+  triangle: {
+    name: '△ 결계 : 삼위일체', legend: true,
+    glow: [[0, 'rgba(255,255,255,1)'], [0.28, 'rgba(228,150,255,0.96)'], [0.62, 'rgba(147,51,234,0.52)'], [1, 'rgba(56,12,110,0)']],
+    trail: { head: '#f4d0ff', tail: '#9333ea', w: 0.082, len: 0.28, alpha: 0.98, add: true, zig: 0 }, // 선명한 보라·연보라 삼위일체 결계 띠
   },
   comic: {
     name: '💢 만화',
@@ -64,12 +105,233 @@ function boomTex() {
     g.beginPath(); g.arc(cx, cy, 46, 0, Math.PI * 2); g.fillStyle = '#fff8d0'; g.fill();
   });
 }
+// 탁구대에 남는 얼음 자국 (이터널 블리자드): 6각 눈결정 문양 + 방사형 빙결 균열 + 시안 광채
+function frostTex() {
+  return canvasTex(256, 256, (g, w) => {
+    const m = w / 2;
+    const gr = g.createRadialGradient(m, m, 0, m, m, m);
+    gr.addColorStop(0, 'rgba(255,255,255,0.98)'); gr.addColorStop(0.28, 'rgba(170,240,255,0.82)'); gr.addColorStop(0.68, 'rgba(70,190,255,0.28)'); gr.addColorStop(1, 'rgba(70,190,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, w);
+    // 6각 눈결정 핵심 문양
+    g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineCap = 'round'; g.lineWidth = 3.2;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const dx = Math.cos(a), dy = Math.sin(a);
+      g.beginPath(); g.moveTo(m, m); g.lineTo(m + dx * 102, m + dy * 102); g.stroke();
+      for (const r of [42, 70]) {
+        const bx = m + dx * r, by = m + dy * r;
+        for (const s of [-1, 1]) {
+          const ba = a + s * 0.65;
+          g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + Math.cos(ba) * 20, by + Math.sin(ba) * 20); g.stroke();
+        }
+      }
+    }
+    // 방사형 빙결 균열
+    g.strokeStyle = 'rgba(210,248,255,0.85)'; g.lineWidth = 2;
+    for (let i = 0; i < 12; i++) {
+      let x = m, y = m; const a0 = (i / 12) * Math.PI * 2 + rnd(-0.18, 0.18);
+      g.beginPath(); g.moveTo(x, y);
+      for (let k = 0; k < 5; k++) { const a = a0 + rnd(-0.35, 0.35); x += Math.cos(a) * rnd(13, 23); y += Math.sin(a) * rnd(13, 23); g.lineTo(x, y); }
+      g.stroke();
+    }
+  });
+}
+// ⚔️ 천뢰일섬(天雷一閃): 붓터치 초승달 검기 · 탁구대에 남는 빛나는 X자 검흔(먹물+붉은 균열)
+function slashTex() {
+  return canvasTex(512, 160, (g, w, h) => {
+    const cy = h * 0.56;
+    // 먹물 어두운 테두리
+    g.fillStyle = 'rgba(25,4,10,0.55)';
+    g.beginPath(); g.moveTo(6, cy + 28); g.quadraticCurveTo(w * 0.5, cy - 68, w - 6, cy + 22); g.quadraticCurveTo(w * 0.5, cy - 10, 6, cy + 28); g.fill();
+    // 핏빛 외곽 광채
+    const gr = g.createLinearGradient(0, 0, w, 0);
+    gr.addColorStop(0, 'rgba(255,30,45,0)'); gr.addColorStop(0.22, 'rgba(255,40,55,0.9)'); gr.addColorStop(0.5, 'rgba(255,150,130,1)'); gr.addColorStop(0.78, 'rgba(255,40,55,0.9)'); gr.addColorStop(1, 'rgba(255,30,45,0)');
+    g.fillStyle = gr;
+    g.beginPath(); g.moveTo(14, cy + 20); g.quadraticCurveTo(w * 0.5, cy - 56, w - 14, cy + 16); g.quadraticCurveTo(w * 0.5, cy - 14, 14, cy + 20); g.fill();
+    // 하얀 날카로운 심지
+    g.fillStyle = '#ffffff';
+    g.beginPath(); g.moveTo(42, cy + 10); g.quadraticCurveTo(w * 0.5, cy - 38, w - 42, cy + 8); g.quadraticCurveTo(w * 0.5, cy - 18, 42, cy + 10); g.fill();
+    // 붓 갈필 점
+    g.fillStyle = 'rgba(255,220,210,0.85)';
+    for (let i = 0; i < 16; i++) { const x = rnd(50, w - 50), t = (x - w * 0.5) / (w * 0.5); g.fillRect(x, cy - 28 * (1 - t * t) + rnd(-10, 12), rnd(5, 16), rnd(1.5, 3)); }
+  });
+}
+function xcutTex() {
+  return canvasTex(256, 256, (g, w) => {
+    const m = w / 2;
+    // 바닥 먹물 그을림
+    const bg = g.createRadialGradient(m, m, 0, m, m, m * 0.9);
+    bg.addColorStop(0, 'rgba(30,4,12,0.68)'); bg.addColorStop(0.55, 'rgba(60,8,18,0.28)'); bg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = bg; g.fillRect(0, 0, w, w);
+    // 양 끝이 날카로운 붉은·하얀 X자 검흔
+    const blade = (ang, len, thick, col) => {
+      g.save(); g.translate(m, m); g.rotate(ang);
+      g.fillStyle = col;
+      g.beginPath(); g.moveTo(-len, 0); g.quadraticCurveTo(0, -thick, len, 0); g.quadraticCurveTo(0, thick, -len, 0); g.fill();
+      g.restore();
+    };
+    for (const a of [0.74, -0.82]) {
+      blade(a, 114, 13, 'rgba(255,35,50,0.65)');
+      blade(a, 108, 5.5, 'rgba(255,255,255,0.98)');
+    }
+    // 먹물 튐 점
+    g.fillStyle = 'rgba(255,80,85,0.75)';
+    for (let i = 0; i < 12; i++) { const a = rnd(0, Math.PI * 2), r = rnd(25, 105); g.beginPath(); g.arc(m + Math.cos(a) * r, m + Math.sin(a) * r, rnd(2, 5), 0, Math.PI * 2); g.fill(); }
+  });
+}
+// 🤠 하이눈 매그넘: 출발 총구 섬광 · 탁구대 총알 구멍 + 그을림 균열
+function muzzlePopTex() {
+  return canvasTex(256, 256, (g, w) => {
+    const m = w / 2;
+    const gr = g.createRadialGradient(m, m, 0, m, m, m);
+    gr.addColorStop(0, 'rgba(255,255,235,1)'); gr.addColorStop(0.28, 'rgba(255,210,80,0.9)'); gr.addColorStop(0.65, 'rgba(255,115,28,0.4)'); gr.addColorStop(1, 'rgba(255,80,20,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, w);
+    g.fillStyle = '#fff9d6';
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2, len = i % 2 === 0 ? 118 : 76, th = i % 2 === 0 ? 16 : 9;
+      g.save(); g.translate(m, m); g.rotate(a);
+      g.beginPath(); g.moveTo(0, -th); g.lineTo(len, 0); g.lineTo(0, th); g.closePath(); g.fill();
+      g.restore();
+    }
+  });
+}
+function bulletTex() {
+  return canvasTex(256, 256, (g, w) => {
+    const m = w / 2;
+    const bg = g.createRadialGradient(m, m, 8, m, m, m * 0.9);
+    bg.addColorStop(0, 'rgba(18,10,6,0.98)'); bg.addColorStop(0.26, 'rgba(42,20,10,0.88)'); bg.addColorStop(0.6, 'rgba(70,35,15,0.38)'); bg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = bg; g.fillRect(0, 0, w, w);
+    // 방사형 탄흔 균열
+    g.strokeStyle = 'rgba(255,210,130,0.75)'; g.lineWidth = 3;
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + rnd(-0.2, 0.2);
+      g.beginPath(); g.moveTo(m + Math.cos(a) * 18, m + Math.sin(a) * 18); g.lineTo(m + Math.cos(a) * rnd(58, 108), m + Math.sin(a) * rnd(58, 108)); g.stroke();
+    }
+    // 가운데 까만 총알 구멍 + 황동 테두리
+    g.fillStyle = '#0d0705'; g.beginPath(); g.arc(m, m, 22, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(255,195,90,0.85)'; g.lineWidth = 4; g.stroke();
+  });
+}
 // 탁구대에 남는 그을음 (불꽃)
 function scorchTex() {
   return canvasTex(128, 128, (g, w, h) => {
     const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
     gr.addColorStop(0, 'rgba(255,170,60,0.95)'); gr.addColorStop(0.25, 'rgba(120,40,10,0.8)'); gr.addColorStop(0.6, 'rgba(30,15,10,0.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  });
+}
+// 🍳 탁구대에 남는 계란 후라이 '철썩!' 자국 (반숙 후라이 스매시)
+function flourButterTex() {
+  return canvasTex(256, 256, (g, w) => {
+    const m = w / 2;
+    // 물결치는 흰자 + 노릇한 가장자리
+    g.save(); g.translate(m, m);
+    g.beginPath();
+    const pts = 18;
+    for (let i = 0; i <= pts; i++) {
+      const a = (i / pts) * Math.PI * 2;
+      const r = 84 + Math.sin(a * 3 + 0.6) * 16 + Math.cos(a * 5) * 9;
+      const x = Math.cos(a) * r, y = Math.sin(a) * r;
+      if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+    }
+    g.closePath();
+    const wg = g.createRadialGradient(0, 0, 20, 0, 0, 108);
+    wg.addColorStop(0, '#fffef8'); wg.addColorStop(0.72, '#fff9e6'); wg.addColorStop(0.9, '#e8b366'); wg.addColorStop(1, '#b8742a');
+    g.fillStyle = wg; g.fill();
+    g.strokeStyle = 'rgba(155,88,24,0.65)'; g.lineWidth = 4; g.stroke();
+    // 가운데 탱글탱글 주황 노른자 + 윤기 하이라이트
+    const yg = g.createRadialGradient(-8, -8, 4, 0, 0, 42);
+    yg.addColorStop(0, '#ffe052'); yg.addColorStop(0.55, '#ff9d18'); yg.addColorStop(1, '#d96608');
+    g.fillStyle = yg; g.beginPath(); g.arc(4, 2, 38, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255,255,245,0.85)';
+    g.beginPath(); g.ellipse(-10, -11, 11, 6, -0.5, 0, Math.PI * 2); g.fill();
+    g.restore();
+  });
+}
+// 🎣 탁구대에 남는 반짝이는 물웅덩이 + 물결 고리 (고양이 토스)
+function splashTex() {
+  return canvasTex(256, 256, (g, w) => {
+    const m = w / 2;
+    const gr = g.createRadialGradient(m, m, 6, m, m, m * 0.92);
+    gr.addColorStop(0, 'rgba(180,250,255,0.92)');
+    gr.addColorStop(0.5, 'rgba(56,208,245,0.68)');
+    gr.addColorStop(0.85, 'rgba(30,155,220,0.22)');
+    gr.addColorStop(1, 'rgba(30,155,220,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, w);
+    g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 4;
+    for (const r of [42, 74, 102]) { g.beginPath(); g.arc(m, m, r, 0, Math.PI * 2); g.stroke(); }
+    g.fillStyle = 'rgba(255,255,255,0.85)';
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + rnd(-0.2, 0.2), r = rnd(58, 112);
+      g.beginPath(); g.arc(m + Math.cos(a) * r, m + Math.sin(a) * r, rnd(4, 10), 0, Math.PI * 2); g.fill();
+    }
+  });
+}
+// 🌃 탁구대에 남는 분홍·하늘 네온 격자 자국 (네온 러시)
+function neonGridTex() {
+  return canvasTex(256, 256, (g, w) => {
+    const m = w / 2;
+    const gr = g.createRadialGradient(m, m, 8, m, m, m * 0.94);
+    gr.addColorStop(0, 'rgba(255,56,184,0.72)');
+    gr.addColorStop(0.5, 'rgba(66,240,255,0.42)');
+    gr.addColorStop(1, 'rgba(20,8,48,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, w);
+    g.strokeStyle = 'rgba(66,240,255,0.92)'; g.lineWidth = 3.5;
+    for (let i = 32; i < w; i += 32) {
+      g.beginPath(); g.moveTo(i, 24); g.lineTo(i, w - 24); g.stroke();
+      g.beginPath(); g.moveTo(24, i); g.lineTo(w - 24, i); g.stroke();
+    }
+    g.strokeStyle = '#ff38b8'; g.lineWidth = 6;
+    g.beginPath(); g.arc(m, m, 84, 0, Math.PI * 2); g.stroke();
+  });
+}
+// ☄️ 탁구대에 남는 불타는 운석 크레이터 + 용암·보라 균열 (별의 심판)
+function craterTex() {
+  return canvasTex(256, 256, (g, w) => {
+    const m = w / 2;
+    const gr = g.createRadialGradient(m, m, 6, m, m, m * 0.95);
+    gr.addColorStop(0, 'rgba(255,120,38,0.92)');
+    gr.addColorStop(0.28, 'rgba(68,18,32,0.88)');
+    gr.addColorStop(0.62, 'rgba(34,12,28,0.68)');
+    gr.addColorStop(1, 'rgba(18,6,20,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, w);
+    g.lineCap = 'round';
+    for (let i = 0; i < 11; i++) {
+      const a = (i / 11) * Math.PI * 2 + rnd(-0.18, 0.18);
+      const len = rnd(62, 114);
+      g.strokeStyle = i % 3 === 0 ? 'rgba(210,88,255,0.9)' : 'rgba(255,112,32,0.92)';
+      g.lineWidth = rnd(3, 6);
+      g.beginPath(); g.moveTo(m, m);
+      const mx = m + Math.cos(a + 0.12) * len * 0.55, my = m + Math.sin(a + 0.12) * len * 0.55;
+      g.lineTo(mx, my); g.lineTo(m + Math.cos(a) * len, m + Math.sin(a) * len); g.stroke();
+    }
+    g.strokeStyle = 'rgba(255,180,80,0.82)'; g.lineWidth = 4;
+    g.beginPath(); g.arc(m, m, 44, 0, Math.PI * 2); g.stroke();
+  });
+}
+// △ 탁구대에 남는 빛나는 보라 삼각 결계 문양 (결계 : 삼위일체)
+function triMarkTex() {
+  return canvasTex(256, 256, (g, w) => {
+    const m = w / 2;
+    const gr = g.createRadialGradient(m, m, 6, m, m, m * 0.94);
+    gr.addColorStop(0, 'rgba(232,168,255,0.85)');
+    gr.addColorStop(0.5, 'rgba(147,51,234,0.48)');
+    gr.addColorStop(1, 'rgba(40,8,88,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, w);
+    g.strokeStyle = '#e8a8ff'; g.lineWidth = 4.5;
+    g.beginPath(); g.arc(m, m, m * 0.84, 0, Math.PI * 2); g.stroke();
+    g.lineJoin = 'round';
+    const tri = (r, rot, col, lw) => {
+      g.strokeStyle = col; g.lineWidth = lw;
+      g.beginPath();
+      for (let i = 0; i <= 3; i++) {
+        const a = rot + (i / 3) * Math.PI * 2 - Math.PI / 2;
+        g[i ? 'lineTo' : 'moveTo'](m + Math.cos(a) * r, m + Math.sin(a) * r);
+      }
+      g.stroke();
+    };
+    tri(m * 0.78, 0, '#ffffff', 6);
+    tri(m * 0.42, Math.PI, '#d46bff', 4);
   });
 }
 
@@ -161,10 +423,62 @@ export function createSmashLook(scene, camera, fx) {
     }
   }
 
+  // ── ❄️ 이터널 블리자드: 모으는 동안 공 둘레에 자라는 얼음 결정 6개 · 꽂힌 자리에 솟았다 녹는 얼음 가시 5개 ──
+  const iceMat = new THREE.MeshStandardMaterial({ color: '#cdeeff', emissive: '#3d9be0', emissiveIntensity: 0.45, roughness: 0.12, metalness: 0.15, flatShading: true, transparent: true, opacity: 0.9 });
+  const shardGeo = new THREE.OctahedronGeometry(0.022, 0);
+  shardGeo.scale(1, 3.4, 1); shardGeo.translate(0, 0.075, 0);
+  const crystals = new THREE.Group();
+  for (const d of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
+    const m = new THREE.Mesh(shardGeo, iceMat);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...d));
+    crystals.add(m);
+  }
+  crystals.visible = false; crystals.userData.noFocus = true;
+  scene.add(crystals);
+  // 🤠 하이눈 매그넘 짧은 버전 모으기: 공 위에서 좁혀지는 빨간 조준선
+  const redScopeTex = canvasTex(256, 256, (g, w) => {
+    const m = w / 2;
+    g.strokeStyle = 'rgba(255,32,48,0.98)'; g.lineWidth = 8;
+    g.beginPath(); g.arc(m, m, m * 0.72, 0, Math.PI * 2); g.stroke();
+    g.lineWidth = 5;
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      g.beginPath(); g.moveTo(m + Math.cos(a) * m * 0.24, m + Math.sin(a) * m * 0.24);
+      g.lineTo(m + Math.cos(a) * m * 0.96, m + Math.sin(a) * m * 0.96); g.stroke();
+    }
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(m, m, 9, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#ff1a2a'; g.lineWidth = 4; g.stroke();
+  });
+  const westScope = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), new THREE.MeshBasicMaterial({ map: redScopeTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+  westScope.visible = false; westScope.userData.noFocus = true; westScope.renderOrder = 8;
+  scene.add(westScope);
+  const coneGeo = new THREE.ConeGeometry(0.035, 1, 5);
+  coneGeo.translate(0, 0.5, 0);
+  const ices = [];
+  for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(coneGeo, iceMat); m.visible = false; m.userData.noFocus = true; scene.add(m); ices.push({ m, h: 0, a: 0 }); }
+  let iceT = -1;
+  function iceAt(q) {
+    iceT = 0;
+    ices.forEach((c, i) => {
+      const a = (i / ices.length) * Math.PI * 2 + rnd(-0.3, 0.3), r = rnd(0.05, 0.12);
+      c.m.position.set(q[0] + Math.cos(a) * r, q[1] - 0.005, q[2] + Math.sin(a) * r);
+      c.m.rotation.set(Math.sin(a) * 0.45, 0, -Math.cos(a) * 0.45);
+      c.h = rnd(0.07, 0.16);
+      c.m.visible = true;
+    });
+  }
+  function tickIce(dt) {
+    if (iceT < 0) return;
+    iceT += dt;
+    const up = Math.min(1, iceT / 0.09), melt = Math.max(0, 1 - Math.max(0, iceT - 1.0) / 0.6);
+    for (const c of ices) c.m.scale.set(melt, Math.max(0.001, c.h * up * melt), melt);
+    if (iceT > 1.6) { iceT = -1; for (const c of ices) c.m.visible = false; }
+  }
+
   // ── 글자·터짐·그을음 (잠깐 보였다 사라지는 그림 몇 개) ──
   const pops = [];
   const texs = {};
-  const tex = (k) => texs[k] || (texs[k] = k === 'boom' ? boomTex() : k === 'scorch' ? scorchTex() : k === 'kwang' ? wordTex('쾅!', '#ffffff', '#e8243c') : wordTex('퍽', '#ffe14d', '#1b1b1b'));
+  const tex = (k) => texs[k] || (texs[k] = k === 'boom' ? boomTex() : k === 'scorch' ? scorchTex() : k === 'frost' ? frostTex() : k === 'slash' ? slashTex() : k === 'xcut' ? xcutTex() : k === 'muzzle' ? muzzlePopTex() : k === 'bullet' ? bulletTex() : k === 'flour' ? flourButterTex() : k === 'splash' ? splashTex() : k === 'neongrid' ? neonGridTex() : k === 'crater' ? craterTex() : k === 'trimark' ? triMarkTex() : k === 'kwang' ? wordTex('쾅!', '#ffffff', '#e8243c') : wordTex('퍽', '#ffe14d', '#1b1b1b'));
   function pop(kind, p, o) {
     let m;
     if (o.flat) {
@@ -205,12 +519,14 @@ export function createSmashLook(scene, camera, fx) {
     lines.style.cssText = 'position:absolute;inset:-10%;';
     const flash = document.createElement('div');
     flash.style.cssText = 'position:absolute;inset:0;opacity:0;';
-    ovl.append(lines, flash);
-    ovl.lines = lines; ovl.flash = flash;
+    const frost = document.createElement('div'); // ❄️ 화면 가장자리 서리
+    frost.style.cssText = 'position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at 50% 50%, rgba(255,255,255,0) 55%, rgba(200,235,255,.3) 75%, rgba(235,248,255,.75) 100%);';
+    ovl.append(lines, flash, frost);
+    ovl.lines = lines; ovl.flash = flash; ovl.frost = frost;
     document.body.appendChild(ovl);
     return ovl;
   }
-  let flashT = -1, flashCol = '#fff', linesK = 0, linesOut = -1;
+  let flashT = -1, flashCol = '#fff', linesK = 0, linesOut = -1, frostK = 0, frostT = -9;
   const sv = new THREE.Vector3();
   function drawOverlay(ballP, t, dt) {
     const o = overlay();
@@ -218,8 +534,10 @@ export function createSmashLook(scene, camera, fx) {
     if (linesOut >= 0) { linesOut += dt; linesK = Math.max(0, 1 - linesOut / 0.3); if (linesK <= 0) linesOut = -1; }
     const fk = flashT >= 0 ? Math.max(0, 1 - flashT / 0.16) : 0;
     if (flashT >= 0) { flashT += dt; if (fk <= 0) flashT = -1; }
-    if (linesK <= 0.01 && fk <= 0.01) { o.style.opacity = '0'; return; }
+    if (t - frostT > 0.05) frostK = Math.max(0, frostK - dt * 3); // 모으기가 끝나면 서리가 녹음
+    if (linesK <= 0.01 && fk <= 0.01 && frostK <= 0.01) { o.style.opacity = '0'; return; }
     o.style.opacity = '1';
+    o.frost.style.opacity = frostK.toFixed(2);
     if (linesK > 0.01 && ballP) {
       sv.copy(ballP).project(camera);
       const x = ((sv.x + 1) / 2) * 100, y = ((1 - sv.y) / 2) * 100;
@@ -245,6 +563,68 @@ export function createSmashLook(scene, camera, fx) {
       ballV.copy(ball.position);
       drawArcs(ballV, 0.035, 0.07 + 0.08 * c, look === 'bolt' && c > 0.02 && ball.visible, t);
       if (look === 'comic' && c > 0.02) { linesK = Math.min(1, c * 2.5); linesOut = -1; }
+      if (look === 'winter' && ball.visible) { // 얼음 결정이 자라고 눈송이가 공 쪽으로 모임 + 화면 가장자리 서리
+        crystals.visible = c > 0.03;
+        crystals.position.copy(ballV);
+        const k = c * c * (3 - 2 * c);
+        crystals.scale.setScalar(Math.max(0.001, k * (1 + 0.06 * Math.sin(t * 40) * c)));
+        crystals.rotation.y += dt * (1 + 4 * c); crystals.rotation.x += dt * 0.6;
+        frostK = 0.85 * c; frostT = t;
+        if (c > 0.05 && t - embT > 0.06) {
+          embT = t;
+          fx.hit((emit) => emit({ tex: 'flake', n: 2, color: ['#ffffff', '#cdeeff'], size: 0.03 + 0.03 * c, grow: 0.6, life: 0.6, speed: 0.3, up: 0.25, g: 0.3, drag: 1.5, add: true, spin: 3, spread: 0.14 }), ballV.toArray(), 2);
+        }
+      }
+      if (look === 'samurai' && c > 0.05 && ball.visible && t - embT > 0.08) { // 붉은 잎이 공 둘레를 스침
+        embT = t;
+        fx.hit((emit) => emit({ tex: 'dot', n: 2, color: ['#ff4a3a', '#ff8a6a', '#ffd0c8'], size: 0.018, life: 0.6, speed: 0.6, up: 0.1, g: 0.6, drag: 1.2, add: true, spread: 0.18 }), ballV.toArray(), 2);
+      }
+      westScope.visible = look === 'western' && c > 0.03 && ball.visible;
+      if (westScope.visible) {
+        westScope.position.copy(ballV);
+        westScope.lookAt(camera.position);
+        westScope.rotateZ(-c * Math.PI * 0.65);
+        westScope.scale.setScalar(Math.max(0.45, 1.85 - 1.25 * c));
+        westScope.material.opacity = 0.45 + 0.55 * c;
+      }
+      if (look === 'western' && c > 0.05 && ball.visible && t - embT > 0.07) { // 황금 탄환 불티 + 모래바람
+        embT = t;
+        fx.hit((emit) => emit({ tex: 'star4', n: 2, color: ['#ffffff', '#ff4838', '#ffb838'], size: 0.03 + 0.025 * c, grow: 0.3, life: 0.45, speed: 0.5, up: 0.15, drag: 2, add: true, spread: 0.16, spin: 8 }), ballV.toArray(), 2);
+      }
+      if (look === 'bakery' && c > 0.05 && ball.visible && t - embT > 0.07) { // 밀가루 폴폴 + 따끈한 김 + 황금 부스러기
+        embT = t;
+        fx.hit((emit) => {
+          emit({ tex: 'puff', n: 2, color: '#fffbf0', size: 0.045 + 0.03 * c, grow: 1.8, life: 0.55, speed: 0.25, up: 0.45, g: -0.3, alpha: 0.65, spread: 0.12 });
+          emit({ tex: 'star4', n: 1, color: ['#fff6c4', '#ffd858'], size: 0.028 + 0.02 * c, grow: 0.3, life: 0.42, speed: 0.4, up: 0.25, add: true, spread: 0.14, spin: 7 });
+        }, ballV.toArray(), 2);
+      }
+      if (look === 'fishing' && c > 0.05 && ball.visible && t - embT > 0.07) { // 바다 기포 보글보글 + 물방울 반짝이
+        embT = t;
+        fx.hit((emit) => {
+          emit({ tex: 'dot', n: 3, color: ['#ffffff', '#94f4ff', '#38d2ff'], size: 0.02 + 0.014 * c, life: 0.5, speed: 0.45, up: 0.65, g: -0.4, add: true, spread: 0.16 });
+          emit({ tex: 'star4', n: 1, color: ['#ffffff', '#8ef4ff'], size: 0.03 + 0.02 * c, grow: 0.3, life: 0.42, speed: 0.35, up: 0.3, add: true, spread: 0.14, spin: 8 });
+        }, ballV.toArray(), 2);
+      }
+      if (look === 'neon' && c > 0.05 && ball.visible && t - embT > 0.065) { // 분홍·하늘 네온 디지털 픽셀 반짝
+        embT = t;
+        fx.hit((emit) => {
+          emit({ tex: 'star4', n: 2, color: ['#ffffff', '#ff38b8', '#42f0ff'], size: 0.032 + 0.025 * c, grow: 0.3, life: 0.44, speed: 0.55, up: 0.2, drag: 2, add: true, spread: 0.16, spin: 9 });
+          emit({ tex: 'dot', n: 2, color: ['#ff38b8', '#42f0ff'], size: 0.018, life: 0.48, speed: 0.6, up: 0.3, add: true, spread: 0.18 });
+        }, ballV.toArray(), 2);
+      }
+      if (look === 'meteor' && c > 0.05 && ball.visible && t - embT > 0.06) { // 보라 중력 파동 + 화염 불티
+        embT = t;
+        fx.hit((emit) => {
+          emit({ tex: 'star4', n: 2, color: ['#ffffff', '#d45cff', '#ff6a22'], size: 0.034 + 0.028 * c, grow: 0.32, life: 0.46, speed: 0.52, up: 0.28, drag: 2.1, add: true, spread: 0.18, spin: 9 });
+          emit({ tex: 'dot', n: 3, color: ['#c842ff', '#ff5a18', '#ffcf66'], size: 0.018, life: 0.5, speed: 0.65, up: 0.35, add: true, spread: 0.2 });
+        }, ballV.toArray(), 2);
+      }
+      if (look === 'triangle' && c > 0.05 && ball.visible && t - embT > 0.06) { // 보라 삼각 결계 스파크
+        embT = t;
+        fx.hit((emit) => {
+          emit({ tex: 'star4', n: 3, color: ['#ffffff', '#e8a8ff', '#a855f7'], size: 0.034 + 0.026 * c, grow: 0.34, life: 0.44, speed: 0.55, up: 0.22, drag: 2.2, add: true, spread: 0.18, spin: 10 });
+        }, ballV.toArray(), 2);
+      }
       if (look === 'fire' && c > 0.05 && ball.visible && t - embT > 0.05) { // 불씨가 위로 피어오름
         embT = t;
         fx.hit((emit) => {
@@ -252,10 +632,97 @@ export function createSmashLook(scene, camera, fx) {
         }, ballV.toArray(), 2);
       }
     },
-    chargeOff() { drawArcs(null, 0, 0, false, 0); if (linesK > 0 && linesOut < 0) linesOut = 0; },
+    chargeOff() { drawArcs(null, 0, 0, false, 0); if (linesK > 0 && linesOut < 0) linesOut = 0; crystals.visible = false; westScope.visible = false; },
     // 출발 순간 (fz = 공이 날아가는 쪽 z 부호)
     launch(p, fz) {
       api.chargeOff();
+      if (look === 'winter') { // 쨍! 얼음 결정이 깨지며 시안-화이트 파열
+        crystals.visible = false;
+        flashT = 0; flashCol = 'radial-gradient(circle, rgba(245,253,255,0.92) 0%, rgba(110,225,255,0.52) 58%, rgba(50,155,255,0.26) 100%)';
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.11, grow: 9.2, life: 0.34, speed: 0, up: 0, add: true });
+          emit({ tex: 'ring', n: 1, color: '#42dcff', size: 0.085, grow: 7.2, life: 0.5, speed: 0, up: 0, add: true, wait: 0.035 });
+          emit({ tex: 'flake', n: 13, color: ['#ffffff', '#c8f5ff', '#62e0ff'], size: 0.052, grow: 0.78, life: 0.65, speed: 2.9, up: 0.45, g: 1, drag: 2.2, add: true, spin: 5 });
+          emit({ tex: 'star4', n: 10, color: ['#ffffff', '#9ef0ff'], size: 0.055, grow: 0.5, life: 0.4, speed: 3.4, up: 0.4, drag: 2.8, add: true, spin: 9 });
+          emit({ tex: 'dot', n: 16, color: ['#ffffff', '#9ef0ff'], size: 0.013, life: 0.52, speed: 3.6, up: 0.5, g: 5, add: true });
+        }, p, 2, fz);
+        return;
+      }
+      if (look === 'samurai') { // 슉! 붓터치 초승달 검기가 공을 가름
+        flashT = 0.035; flashCol = 'radial-gradient(circle, rgba(255,245,240,0.85) 0%, rgba(255,60,70,0.42) 65%, rgba(120,0,18,0.22) 100%)';
+        const r0 = rnd(-0.62, -0.28);
+        pop('slash', p, { size: 0.78, ar: 2.2, life: 0.34, rot: r0 });
+        pop('slash', p, { size: 0.54, ar: 2.0, life: 0.24, rot: r0 + 0.38 });
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.09, grow: 7.5, life: 0.28, speed: 0, up: 0, add: true });
+          emit({ tex: 'ring', n: 1, color: '#ff2a3a', size: 0.065, grow: 5.5, life: 0.44, speed: 0, up: 0, add: true, wait: 0.035 });
+          emit({ tex: 'star4', n: 10, color: ['#ffffff', '#ffd0c8'], size: 0.055, grow: 0.5, life: 0.35, speed: 3.2, up: 0.3, drag: 3, add: true, spin: 9 });
+          emit({ tex: 'dot', n: 14, color: ['#ff2a3a', '#ff7a6a', '#ffffff'], size: 0.017, life: 0.72, speed: 2.2, up: 0.6, g: 1.5, drag: 1.5, add: true });
+        }, p, 2, fz);
+        return;
+      }
+      if (look === 'western') { // 탕! 황금 총구 섬광 + 연기 고리 + 화약 불티
+        flashT = 0.03; flashCol = 'radial-gradient(circle, rgba(255,250,225,0.88) 0%, rgba(255,175,60,0.45) 60%, rgba(160,70,15,0.2) 100%)';
+        pop('muzzle', p, { size: 0.56, life: 0.28, rot: rnd(-0.4, 0.4) });
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#fff2b8', size: 0.09, grow: 7.5, life: 0.3, speed: 0, up: 0, add: true });
+          emit({ tex: 'ring', n: 1, color: '#d4ccc2', size: 0.07, grow: 6.0, life: 0.58, speed: 0, up: 0, alpha: 0.65, wait: 0.03 });
+          emit({ tex: 'star4', n: 10, color: ['#ffffff', '#ffd452', '#ff8c24'], size: 0.055, grow: 0.5, life: 0.38, speed: 3.3, up: 0.3, drag: 2.8, add: true, spin: 9 });
+          emit({ tex: 'puff', n: 6, color: '#cfc7bc', size: 0.08, grow: 2.2, life: 0.65, speed: 1.2, up: 0.45, drag: 3, alpha: 0.6 });
+        }, p, 2, fz);
+        return;
+      }
+      if (look === 'bakery') { // 🔔 땡! 황금 빵 고리 + 밀가루 팡 + 버터 별
+        flashT = 0.035; flashCol = 'radial-gradient(circle, rgba(255,253,235,0.9) 0%, rgba(255,220,115,0.48) 60%, rgba(220,145,55,0.18) 100%)';
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#fff8d6', size: 0.1, grow: 7.6, life: 0.34, speed: 0, up: 0, add: true });
+          emit({ tex: 'ring', n: 1, color: '#ffe072', size: 0.075, grow: 6.0, life: 0.48, speed: 0, up: 0, add: true, wait: 0.03 });
+          emit({ tex: 'star4', n: 12, color: ['#ffffff', '#ffe566', '#ffb43a'], size: 0.055, grow: 0.52, life: 0.42, speed: 3.1, up: 0.4, drag: 2.5, add: true, spin: 9 });
+          emit({ tex: 'puff', n: 8, color: '#fffbf0', size: 0.09, grow: 2.3, life: 0.62, speed: 1.5, up: 0.4, drag: 2.8, alpha: 0.78 });
+        }, p, 2, fz);
+        return;
+      }
+      if (look === 'fishing') { // 💦 첨벙! 물보라 고리 + 반짝 물방울
+        flashT = 0.035; flashCol = 'radial-gradient(circle, rgba(238,254,255,0.9) 0%, rgba(76,225,255,0.48) 60%, rgba(20,140,210,0.2) 100%)';
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.1, grow: 8.0, life: 0.34, speed: 0, up: 0, add: true });
+          emit({ tex: 'ring', n: 1, color: '#38e0ff', size: 0.078, grow: 6.4, life: 0.48, speed: 0, up: 0, add: true, wait: 0.03 });
+          emit({ tex: 'dot', n: 16, color: ['#ffffff', '#8ff4ff', '#38c8ff'], size: 0.016, life: 0.52, speed: 3.2, up: 0.8, g: 5, add: true });
+          emit({ tex: 'star4', n: 10, color: ['#ffffff', '#8ff4ff', '#ffe570'], size: 0.052, grow: 0.5, life: 0.42, speed: 2.8, up: 0.4, drag: 2.5, add: true, spin: 9 });
+        }, p, 2, fz);
+        return;
+      }
+      if (look === 'neon') { // 🌃 부스터! 분홍·하늘 네온 이중 고리 + 별 불티
+        flashT = 0.032; flashCol = 'radial-gradient(circle, rgba(255,242,255,0.92) 0%, rgba(255,56,184,0.46) 56%, rgba(66,240,255,0.28) 100%)';
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#ff38b8', size: 0.1, grow: 8.2, life: 0.34, speed: 0, up: 0, add: true });
+          emit({ tex: 'ring', n: 1, color: '#42f0ff', size: 0.08, grow: 6.8, life: 0.48, speed: 0, up: 0, add: true, wait: 0.03 });
+          emit({ tex: 'star4', n: 12, color: ['#ffffff', '#ff38b8', '#42f0ff'], size: 0.056, grow: 0.52, life: 0.44, speed: 3.3, up: 0.4, drag: 2.5, add: true, spin: 10 });
+          emit({ tex: 'dot', n: 14, color: ['#ff38b8', '#42f0ff', '#ffffff'], size: 0.016, life: 0.48, speed: 3.5, up: 0.5, g: 4, add: true });
+        }, p, 2, fz);
+        return;
+      }
+      if (look === 'meteor') { // ☄️ 콰앙! 보라 에너지 파열 + 화염 고리 + 검은 연기
+        flashT = 0.03; flashCol = 'radial-gradient(circle, rgba(255,245,235,0.92) 0%, rgba(255,96,28,0.5) 55%, rgba(168,38,255,0.28) 100%)';
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.11, grow: 9.0, life: 0.34, speed: 0, up: 0, add: true });
+          emit({ tex: 'ring', n: 1, color: '#ff5a18', size: 0.088, grow: 7.4, life: 0.48, speed: 0, up: 0, add: true, wait: 0.025 });
+          emit({ tex: 'ring', n: 1, color: '#c842ff', size: 0.075, grow: 6.2, life: 0.54, speed: 0, up: 0, add: true, wait: 0.05 });
+          emit({ tex: 'star4', n: 14, color: ['#ffffff', '#ffbe48', '#ff4a12', '#d45cff'], size: 0.058, grow: 0.54, life: 0.46, speed: 3.6, up: 0.45, drag: 2.4, add: true, spin: 10 });
+          emit({ tex: 'puff', n: 6, color: '#4a2e38', size: 0.09, grow: 2.4, life: 0.68, speed: 1.4, up: 0.45, drag: 2.8, alpha: 0.6 });
+        }, p, 2, fz);
+        return;
+      }
+      if (look === 'triangle') { // △ 삼위일체! 보라 결계 삼중 고리 + 번개 불티
+        flashT = 0.03; flashCol = 'radial-gradient(circle, rgba(252,242,255,0.92) 0%, rgba(200,88,255,0.48) 56%, rgba(108,34,210,0.26) 100%)';
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.11, grow: 9.0, life: 0.34, speed: 0, up: 0, add: true });
+          emit({ tex: 'ring', n: 1, color: '#d46bff', size: 0.085, grow: 7.2, life: 0.48, speed: 0, up: 0, add: true, wait: 0.025 });
+          emit({ tex: 'ring', n: 1, color: '#7c3aed', size: 0.07, grow: 6.0, life: 0.54, speed: 0, up: 0, add: true, wait: 0.05 });
+          emit({ tex: 'star4', n: 15, color: ['#ffffff', '#e8a8ff', '#c026d3', '#8b5cf6'], size: 0.058, grow: 0.52, life: 0.46, speed: 3.5, up: 0.45, drag: 2.4, add: true, spin: 10 });
+        }, p, 2, fz);
+        return;
+      }
       if (look === 'basic') { // 하얀·금빛 고리 + 반짝 불꽃 (1단계 기본 효과를 하양·금빛으로)
         fx.hit((emit) => {
           emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.08, grow: 7, life: 0.35, speed: 0, up: 0, add: true });
@@ -295,6 +762,81 @@ export function createSmashLook(scene, camera, fx) {
     bounce(p) { // 첫 바운드 (탁구대)
       const q = [p[0], TY + 0.01, p[2]];
       if (look === 'basic') return; // 기본: '쿵' 소리만
+      if (look === 'winter') { // 탁구대가 얼어붙음: 6각 눈결정 빙결 자국 + 얼음 가시 + 서리 안개
+        pop('frost', [p[0], TY + 0.004, p[2]], { flat: true, size: 0.64, life: 2.5 });
+        iceAt(q);
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.11, grow: 8.2, life: 0.42, speed: 0, up: 0, add: true });
+          emit({ tex: 'ring', n: 1, color: '#58dcff', size: 0.08, grow: 6.5, life: 0.55, speed: 0, up: 0, add: true, wait: 0.04 });
+          emit({ tex: 'flake', n: 11, color: ['#ffffff', '#c8f5ff', '#78e4ff'], size: 0.048, grow: 0.85, life: 0.95, speed: 1.6, up: 1.7, g: 3, drag: 1.5, spin: 5 });
+          emit({ tex: 'puff', n: 5, color: '#e6f9ff', size: 0.075, grow: 2.5, life: 0.95, speed: 0.65, up: 0.42, g: -0.1, alpha: 0.65 });
+        }, q, 2);
+        return;
+      }
+      if (look === 'samurai') { // 탁구대에 빛나는 X자 검흔 + 먹물 연기 + 붉은 불티
+        pop('xcut', [p[0], TY + 0.004, p[2]], { flat: true, size: 0.48, life: 1.9 });
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#ff3040', size: 0.09, grow: 6.5, life: 0.4, speed: 0, up: 0, add: true });
+          emit({ tex: 'puff', n: 4, color: '#240812', size: 0.07, grow: 2.2, life: 0.7, speed: 0.5, up: 0.35, g: -0.1, alpha: 0.55 });
+          emit({ tex: 'dot', n: 15, color: ['#ff2a3a', '#ff8a6a', '#ffd0c8'], size: 0.019, life: 0.9, speed: 1.6, up: 1.5, g: 2.2, drag: 1.4, add: true });
+        }, q, 2);
+        return;
+      }
+      if (look === 'western') { // 탁구대에 총알 구멍 + 모락모락 화약 연기 + 도탄 스파크
+        pop('bullet', [p[0], TY + 0.004, p[2]], { flat: true, size: 0.44, life: 2.2 });
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#ffd452', size: 0.08, grow: 6.2, life: 0.35, speed: 0, up: 0, add: true });
+          emit({ tex: 'puff', n: 5, color: '#cbc3b8', size: 0.065, grow: 2.4, life: 0.95, speed: 0.35, up: 0.65, g: -0.25, alpha: 0.62 });
+          emit({ tex: 'star4', n: 8, color: ['#ffffff', '#ffd452', '#ff9428'], size: 0.045, grow: 0.45, life: 0.4, speed: 2.6, up: 1.8, g: 4, add: true, spin: 10 });
+        }, q, 2);
+        return;
+      }
+      if (look === 'bakery') { // 탁구대에 계란 후라이(🍳) 자국 + 따끈한 김
+        pop('flour', [p[0], TY + 0.004, p[2]], { flat: true, size: 0.52, life: 2.3 });
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#ffe566', size: 0.085, grow: 6.2, life: 0.36, speed: 0, up: 0, add: true });
+          emit({ tex: 'puff', n: 7, color: '#fffbf0', size: 0.075, grow: 2.4, life: 0.85, speed: 0.8, up: 0.45, g: -0.15, alpha: 0.78 });
+          emit({ tex: 'star4', n: 8, color: ['#ffffff', '#ffe566', '#ffb43a'], size: 0.045, grow: 0.45, life: 0.45, speed: 2.0, up: 1.4, g: 3.5, add: true, spin: 9 });
+        }, q, 2);
+        return;
+      }
+      if (look === 'fishing') { // 탁구대에 반짝이는 물웅덩이 + 물결 고리 + 물방울 톡톡
+        pop('splash', [p[0], TY + 0.004, p[2]], { flat: true, size: 0.56, life: 2.2 });
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#8ff4ff', size: 0.09, grow: 6.8, life: 0.4, speed: 0, up: 0, add: true });
+          emit({ tex: 'dot', n: 16, color: ['#ffffff', '#8ff4ff', '#38c8ff'], size: 0.017, life: 0.6, speed: 2.2, up: 1.9, g: 6, add: true });
+          emit({ tex: 'puff', n: 4, color: '#e6fcff', size: 0.07, grow: 2.2, life: 0.75, speed: 0.5, up: 0.4, g: -0.1, alpha: 0.62 });
+        }, q, 2);
+        return;
+      }
+      if (look === 'neon') { // 탁구대에 분홍·하늘 네온 격자 + 디지털 불티
+        pop('neongrid', [p[0], TY + 0.004, p[2]], { flat: true, size: 0.58, life: 2.2 });
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#ff38b8', size: 0.09, grow: 7.0, life: 0.38, speed: 0, up: 0, add: true });
+          emit({ tex: 'ring', n: 1, color: '#42f0ff', size: 0.07, grow: 5.5, life: 0.48, speed: 0, up: 0, add: true, wait: 0.03 });
+          emit({ tex: 'star4', n: 10, color: ['#ffffff', '#ff38b8', '#42f0ff'], size: 0.048, grow: 0.45, life: 0.46, speed: 2.6, up: 1.6, g: 4, add: true, spin: 10 });
+        }, q, 2);
+        return;
+      }
+      if (look === 'meteor') { // 탁구대에 불타는 운석 크레이터 + 용암 불티 + 연기
+        pop('crater', [p[0], TY + 0.004, p[2]], { flat: true, size: 0.58, life: 2.3 });
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#ff5a18', size: 0.1, grow: 7.4, life: 0.4, speed: 0, up: 0, add: true });
+          emit({ tex: 'ring', n: 1, color: '#c842ff', size: 0.075, grow: 5.8, life: 0.52, speed: 0, up: 0, add: true, wait: 0.03 });
+          emit({ tex: 'dot', n: 16, color: ['#fff2b8', '#ff7a22', '#ff3c12', '#d45cff'], size: 0.015, life: 0.55, speed: 2.9, up: 1.9, g: 7, add: true });
+          emit({ tex: 'puff', n: 4, color: '#4a3238', size: 0.08, grow: 2.4, life: 0.95, speed: 0.35, up: 0.65, g: -0.2, alpha: 0.55 });
+        }, q, 2);
+        return;
+      }
+      if (look === 'triangle') { // 탁구대에 빛나는 보라 삼각 결계 문양(△) + 보라 불티
+        pop('trimark', [p[0], TY + 0.004, p[2]], { flat: true, size: 0.58, life: 2.3 });
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#d46bff', size: 0.1, grow: 7.4, life: 0.4, speed: 0, up: 0, add: true });
+          emit({ tex: 'ring', n: 1, color: '#7c3aed', size: 0.075, grow: 5.8, life: 0.52, speed: 0, up: 0, add: true, wait: 0.03 });
+          emit({ tex: 'star4', n: 12, color: ['#ffffff', '#e8a8ff', '#a855f7'], size: 0.05, grow: 0.48, life: 0.48, speed: 2.7, up: 1.7, g: 4, add: true, spin: 10 });
+        }, q, 2);
+        return;
+      }
       if (look === 'fire') {
         pop('scorch', [p[0], TY + 0.004, p[2]], { flat: true, size: 0.26, life: 1.3 });
         fx.hit((emit) => {
@@ -320,6 +862,7 @@ export function createSmashLook(scene, camera, fx) {
     // 매 프레임 (scene render)
     frame(t, dt, ballObj) {
       tickPops(dt);
+      tickIce(dt);
       if (boltHold > 0) { boltHold -= dt; if (boltHold <= 0) drawArcs(null, 0, 0, false, 0); }
       const f = fly || prevFly;
       let shown = false;
@@ -347,7 +890,7 @@ export function createSmashLook(scene, camera, fx) {
       drawOverlay(ballObj?.visible ? ballObj.position : null, t, dt);
       return shown;
     },
-    clear() { fly = prevFly = null; drawArcs(null, 0, 0, false, 0); linesK = 0; linesOut = -1; flashT = -1; for (const q of pops) q.t = q.life; },
+    clear() { fly = prevFly = null; drawArcs(null, 0, 0, false, 0); linesK = 0; linesOut = -1; flashT = -1; frostK = 0; crystals.visible = false; westScope.visible = false; for (const q of pops) q.t = q.life; },
   };
   let boltHold = 0;
   return api;
@@ -361,7 +904,7 @@ export function smashImage(it, px = 128) {
   const c = document.createElement('canvas');
   c.width = c.height = px;
   const g = c.getContext('2d'), m = px / 2, k = px / 128;
-  const bg = { basic: ['#fff7d6', '#e7b84a'], fire: ['#ffe2a8', '#ff5a1c'], bolt: ['#e2f4ff', '#3d7dff'], comic: ['#ffffff', '#ffd23d'] }[id];
+  const bg = { basic: ['#fff7d6', '#e7b84a'], fire: ['#ffe2a8', '#ff5a1c'], bolt: ['#e2f4ff', '#3d7dff'], comic: ['#ffffff', '#ffd23d'], winter: ['#f2fbff', '#3d8fe0'], samurai: ['#ffd89a', '#b3122a'], western: ['#ffe7a8', '#b85616'], bakery: ['#fff9e6', '#d88c3a'], fishing: ['#e0fcff', '#1687c9'], neon: ['#ff60c8', '#1c0840'], meteor: ['#d45cff', '#260836'], triangle: ['#d88aff', '#240848'] }[id] || ['#ffffff', '#cccccc'];
   const gr = g.createRadialGradient(m, m, 4 * k, m, m, 62 * k);
   gr.addColorStop(0, bg[0]); gr.addColorStop(1, bg[1]);
   g.fillStyle = gr; g.beginPath(); g.arc(m, m, 60 * k, 0, Math.PI * 2); g.fill();
@@ -381,6 +924,68 @@ export function smashImage(it, px = 128) {
     g.closePath(); g.fillStyle = '#ffe14d'; g.strokeStyle = '#1b1b1b'; g.lineWidth = 5 * k; g.stroke(); g.fill();
     g.font = `900 ${34 * k}px "Black Han Sans", "Jua", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.lineWidth = 7 * k; g.strokeStyle = '#e8243c'; g.strokeText('쾅', m, m + 2 * k); g.fillStyle = '#fff'; g.fillText('쾅', m, m + 2 * k);
+  } else if (id === 'winter') { // 눈 결정
+    g.strokeStyle = '#ffffff'; g.lineWidth = 7 * k; g.shadowColor = 'rgba(40,110,200,0.8)'; g.shadowBlur = 6 * k;
+    g.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 - Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a);
+      g.moveTo(m, m); g.lineTo(m + ca * 44 * k, m + sa * 44 * k);
+      for (const s of [-1, 1]) { const b = a + s * 0.75; g.moveTo(m + ca * 24 * k, m + sa * 24 * k); g.lineTo(m + ca * 24 * k + Math.cos(b) * 13 * k, m + sa * 24 * k + Math.sin(b) * 13 * k); }
+    }
+    g.stroke(); g.shadowBlur = 0;
+  } else if (id === 'samurai') { // 붉은 해 + 칼빛 두 줄
+    g.fillStyle = '#e8262e'; g.beginPath(); g.arc(m, m + 6 * k, 30 * k, 0, Math.PI * 2); g.fill();
+    g.lineCap = 'round'; g.shadowColor = '#ff3b3b'; g.shadowBlur = 6 * k;
+    for (const [x1, y1, x2, y2] of [[24, 34, 104, 96], [100, 28, 30, 100]]) { g.strokeStyle = '#ffffff'; g.lineWidth = 6 * k; g.beginPath(); g.moveTo(x1 * k, y1 * k); g.lineTo(x2 * k, y2 * k); g.stroke(); }
+    g.shadowBlur = 0;
+  } else if (id === 'western') { // 보안관 황금 별 배지
+    const n = 5; g.beginPath();
+    for (let i = 0; i <= n * 2; i++) { const a = (i / (n * 2)) * Math.PI * 2 - Math.PI / 2, r = (i % 2 ? 19 : 46) * k; g[i ? 'lineTo' : 'moveTo'](m + Math.cos(a) * r, m + Math.sin(a) * r); }
+    g.closePath(); g.fillStyle = '#ffd452'; g.strokeStyle = '#6b2c08'; g.lineWidth = 5 * k; g.stroke(); g.fill();
+    g.fillStyle = '#2b1104'; g.beginPath(); g.arc(m, m, 9 * k, 0, Math.PI * 2); g.fill();
+  } else if (id === 'bakery') { // 프라이팬 위 반숙 계란 후라이
+    g.strokeStyle = '#1c1c22'; g.lineWidth = 10 * k; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(86 * k, 86 * k); g.lineTo(110 * k, 110 * k); g.stroke();
+    g.fillStyle = '#2d2d36'; g.strokeStyle = '#15151a'; g.lineWidth = 5 * k;
+    g.beginPath(); g.arc(58 * k, 58 * k, 40 * k, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#fffef6'; g.beginPath(); g.arc(58 * k, 58 * k, 27 * k, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ff9d18'; g.beginPath(); g.arc(60 * k, 58 * k, 14 * k, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(55 * k, 53 * k, 4 * k, 0, Math.PI * 2); g.fill();
+  } else if (id === 'fishing') { // 빨강·하양 낚시 찌 + 파도 물결
+    g.strokeStyle = '#ffffff'; g.lineWidth = 6 * k; g.beginPath(); g.moveTo(m, 16 * k); g.lineTo(m, 34 * k); g.stroke();
+    g.fillStyle = '#ffffff'; g.strokeStyle = '#0e3658'; g.lineWidth = 5 * k;
+    g.beginPath(); g.arc(m, 64 * k, 32 * k, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#ff4a42';
+    g.beginPath(); g.arc(m, 64 * k, 32 * k, Math.PI, 0); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = '#aef6ff'; g.lineWidth = 6 * k;
+    g.beginPath(); g.moveTo(22 * k, 96 * k); g.quadraticCurveTo(44 * k, 84 * k, 64 * k, 96 * k); g.quadraticCurveTo(84 * k, 108 * k, 106 * k, 96 * k); g.stroke();
+  } else if (id === 'neon') { // 줄무늬 레트로 신스웨이브 해 + 네온 그리드
+    const sg = g.createLinearGradient(0, 22 * k, 0, 86 * k);
+    sg.addColorStop(0, '#ffe566'); sg.addColorStop(0.55, '#ff5c98'); sg.addColorStop(1, '#c81c96');
+    g.fillStyle = sg; g.beginPath(); g.arc(m, 56 * k, 34 * k, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#1c0840';
+    for (const y of [58, 68, 77]) g.fillRect(26 * k, y * k, 76 * k, 4.5 * k);
+    g.strokeStyle = '#42f0ff'; g.lineWidth = 4.5 * k;
+    g.beginPath(); g.moveTo(18 * k, 92 * k); g.lineTo(110 * k, 92 * k); g.moveTo(28 * k, 104 * k); g.lineTo(100 * k, 104 * k); g.stroke();
+  } else if (id === 'meteor') { // 불타는 운석 + 보라 균열 꼬리
+    const tg = g.createLinearGradient(22 * k, 104 * k, 108 * k, 20 * k);
+    tg.addColorStop(0, '#ff4610'); tg.addColorStop(0.55, '#ff9a2e'); tg.addColorStop(1, 'rgba(200,66,255,0)');
+    g.fillStyle = tg;
+    path([[40, 88], [108, 18], [94, 48], [112, 34], [74, 96]]);
+    g.fill();
+    g.fillStyle = '#482436'; g.strokeStyle = '#ff6a22'; g.lineWidth = 5 * k;
+    g.beginPath(); g.arc(52 * k, 76 * k, 28 * k, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.strokeStyle = '#e48aff'; g.lineWidth = 4 * k;
+    g.beginPath(); g.moveTo(38 * k, 66 * k); g.lineTo(54 * k, 78 * k); g.lineTo(66 * k, 64 * k); g.moveTo(54 * k, 78 * k); g.lineTo(48 * k, 94 * k); g.stroke();
+  } else if (id === 'triangle') { // 빛나는 보라 삼각 결계(△)
+    g.strokeStyle = '#e8a8ff'; g.lineWidth = 4 * k;
+    g.beginPath(); g.arc(m, m, 46 * k, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = '#ffffff'; g.lineWidth = 7 * k; g.shadowColor = '#c026d3'; g.shadowBlur = 8 * k;
+    path([[64, 20], [104, 92], [24, 92]]);
+    g.stroke(); g.shadowBlur = 0;
+    g.strokeStyle = '#d46bff'; g.lineWidth = 4 * k;
+    path([[64, 92], [84, 56], [44, 56]]);
+    g.stroke();
   } else { // 기본: 반짝이는 공 + 고리
     g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 6 * k; g.beginPath(); g.arc(m, m, 40 * k, 0, Math.PI * 2); g.stroke();
     const st = 10; g.beginPath();

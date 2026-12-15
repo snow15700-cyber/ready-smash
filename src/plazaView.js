@@ -90,7 +90,9 @@ export function clipWalk(from, to) {
   const tx = clampN(to[0], P.minX, P.maxX), tz = clampN(to[1], P.minZ, P.maxZ);
   const dx = tx - from[0], dz = tz - from[1];
   let best = 1;
+  const east = from[0] > -37 && tx > -37; // 🏝️ 섬 쪽 막기(o.west)는 광장 안 걸음과 상관없음
   for (const o of obstacles()) {
+    if (east && o.west) continue;
     const t = hitT(o, from, [tx, tz], 0.35);
     if (t != null && t > 0) best = Math.min(best, Math.max(0, t - 0.02)); // 이미 그 안에 있으면(t = 0) 빠져나가는 길은 막지 않음
   }
@@ -114,7 +116,8 @@ function cornersOf(o, pad) {
 }
 export function planWalk(from, to) {
   const P = PLAZA;
-  const end = [clampN(to[0], P.minX, P.maxX), clampN(to[1], P.minZ, P.maxZ)];
+  let end = [clampN(to[0], P.minX, P.maxX), clampN(to[1], P.minZ, P.maxZ)];
+  if (P.snapEnd) end = P.snapEnd(end); // 🏝️ 섬 둘레 바다를 누르면 가까운 땅(섬·해안)으로
   // 높이가 다른 곳(광장 ↔ 전망대 밑 낚시 판)은 돌계단으로 (fishing.md 12장): 계단 입구 → 계단 → 그다음 평소처럼. 계단은 데크 양옆 2개 → 가까운 쪽
   const SS = P.stairs ? [].concat(P.stairs) : [];
   if (SS.length) {
@@ -132,14 +135,19 @@ export function planWalk(from, to) {
     if (!fromSt && endSt) { const g = low(from) ? endSt.bottom : endSt.top; return [...planWalk(from, g), end]; }
   }
   // 문 하나로만 이어진 곳(🐋 대어잡이 부두 등, PLAZA.gates): 안 ↔ 밖은 그 문을 지나감 (모서리 2개로 못 찾는 길)
+  //   문이 여러 개면(🏝️ 섬 다리 2개) 돌아가는 길이 가장 짧은 문
   for (const G of P.gates || []) {
     const a = G.in(from[0], from[1]), b = G.in(end[0], end[1]);
-    if (a !== b && !inside(end) && dist2(from, G.door) > 0.01 && dist2(end, G.door) > 0.01) return [...planWalk(from, G.door), ...planWalk(G.door, end)];
+    if (a === b || inside(end)) continue;
+    const via = (d) => Math.sqrt(dist2(from, d)) + Math.sqrt(dist2(d, end));
+    const D = (G.doors || [G.door]).reduce((m, d) => (via(d) < via(m) ? d : m));
+    if (dist2(from, D) > 0.01 && dist2(end, D) > 0.01) return [...planWalk(from, D), ...planWalk(D, end)];
   }
   if (clear(from, end)) return [end];
   const pad = 0.62; // 모서리에서 조금 떨어져서 (clipWalk 여유 0.35보다 넉넉히)
   const corners = [];
-  for (const o of obstacles()) for (const [x, z] of cornersOf(o, pad)) {
+  const west = Math.min(from[0], end[0]) < -37; // 🏝️ 섬 쪽 막기(o.west)의 모서리는 섬 쪽으로 갈 때만 (광장 안 길 찾기가 느려지지 않게)
+  for (const o of obstacles()) if (west || !o.west) for (const [x, z] of cornersOf(o, pad)) {
     if (x >= P.minX && x <= P.maxX && z >= P.minZ && z <= P.maxZ && !inside([x, z])) corners.push([x, z]);
   }
   let best = null, bd = Infinity;

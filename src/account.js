@@ -2,6 +2,7 @@
 // 브라우저에는 '로그인 열쇠(토큰)'만 기억한다. 열쇠가 지워져도 닉네임+PIN으로 다시 로그인하면 된다.
 // 서버 설정이 없으면(로컬 테스트) 브라우저 안의 가짜 서버(src/localServer.js)로 똑같이 동작한다.
 import { ONLINE, getClient } from './net.js';
+import { ANNIV_EVENT_SID, annivOn } from './anniv/rules.js'; // 128 🎂
 import { isBadNick } from './nickRules.js';
 import { koreaDay } from './missions.js';
 import { nowMs } from './breaks.js';
@@ -50,6 +51,9 @@ const EMPTY_STATS = { wins_1v1: 0, losses_1v1: 0, wins_2v2: 0, losses_2v2: 0, be
 function setUser(player, token) {
   account.player = { ...EMPTY_STATS, ...player };
   account.shop = null;
+  account.outfitSets = null;
+  account.home = null;
+  account.furn = null;
   account.ach = null;
   account.nick = player.nick;
   account.guest = false;
@@ -281,6 +285,35 @@ export async function missionEvent(kind) {
   return takeMissions(await call('pingpong_mission_event', { p_token: token(), p_kind: kind }));
 }
 
+// 128 🎂 한 달 기념 도장판 (docs/dev/anniversary.md). 결과를 account.anniv에 두고, new = 이번에 새로 찍힌 칸 → 'anniv' 이벤트로 알림
+// (도장판 창·광장 한 줄·'쾅!' 알림은 2단계에서 이 이벤트를 듣는다)
+function takeAnniv(r) {
+  if (r?.player) account.player = { ...EMPTY_STATS, ...r.player };
+  if (r?.status === 'ok') {
+    account.anniv = r;
+    if (r.new?.length || r.claimed) globalThis.dispatchEvent?.(new CustomEvent('anniv', { detail: r }));
+  }
+  return r || { status: 'error' };
+}
+export async function annivGet() {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeAnniv(await call('pingpong_anniv', { p_token: token() }));
+}
+// Ⓒ 칸: 'ai20'(김제빵 한 랠리 수) · 'cheer'(응원 1번) · 'netcut'(네컷 만듦) · 'rally30'(방금 경기 가장 긴 랠리)
+export async function annivEvent(kind, val = 0) {
+  if (!account.loggedIn) return { status: 'guest' };
+  if (!annivOn(Date.now())) return { status: 'skip' }; // 도장 찍는 기간(12/16~12/25) 밖
+  const sid = ANNIV_EVENT_SID[kind];
+  const s = account.anniv?.stamps?.find((x) => x.id === sid);
+  if (s?.done) return { status: 'skip' }; // 이미 찍힌 칸은 서버에 안 보냄
+  if ((kind === 'ai20' || kind === 'rally30') && s && +val <= s.cur) return { status: 'skip' }; // 지난 기록보다 짧은 랠리
+  return takeAnniv(await call('pingpong_anniv_event', { p_token: token(), p_kind: kind, p_val: Math.max(0, Math.floor(+val || 0)) }));
+}
+export async function annivClaim(tier) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeAnniv(await call('pingpong_anniv_claim', { p_token: token(), p_tier: tier }));
+}
+
 // 혼자 하기 코인 (supabase/05_ai_coins.sql): 시작할 때 aiStart, 랠리가 끝날 때마다 aiRally(내가 친 횟수)
 // 2번 칠 때마다 1코인(107). 결과 이번에 받은 코인 수
 export const AI_HITS_PER_COIN = 2; // 107: 2번 칠 때마다 1코인 (26: 3번)
@@ -340,6 +373,70 @@ export async function equipItem(cat, item) {
 export async function equipEmotes(items) {
   if (!account.loggedIn) return { status: 'guest' };
   return takeShop(await call('pingpong_equip_emotes', { p_token: token(), p_items: items }));
+}
+// 👕 옷 세트 3칸 (supabase/119_outfit_sets.sql, 🏠 내 집 1단계). account.outfitSets = [{ slot, look, icon }] | null(아직 안 불러옴)
+account.outfitSets = null;
+const takeSets = (r) => { if (r.status === 'ok' && Array.isArray(r.sets)) account.outfitSets = r.sets; return r; };
+export async function loadOutfitSets() {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeSets(await call('pingpong_outfit_sets_get', { p_token: token() }));
+}
+// 지금 옷(서버의 장착)을 칸에 저장 — 덮어쓰기
+export async function saveOutfitSet(slot, icon) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeSets(await call('pingpong_outfit_set_save', { p_token: token(), p_slot: slot, p_icon: icon }));
+}
+export async function setOutfitIcon(slot, icon) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeSets(await call('pingpong_outfit_set_icon', { p_token: token(), p_slot: slot, p_icon: icon }));
+}
+// 세트 입기. 결과 = 상점 정보 + skipped(지금 없어서 못 입은 아이템 id)
+export async function wearOutfitSet(slot) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeShop(await call('pingpong_outfit_set_wear', { p_token: token(), p_slot: slot }));
+}
+// 🏢 집 사기 (supabase/122_home_buy.sql, 🏠 내 집 7단계). account.home = { house: '1-A' | null, moves } | null(아직 안 불러옴)
+account.home = null;
+export async function loadHome() {
+  if (!account.loggedIn) return { status: 'guest' };
+  const r = await call('pingpong_home_get', { p_token: token() });
+  if (r.status === 'ok') account.home = { house: r.house || null, moves: r.moves || 0, layout: Array.isArray(r.layout) ? r.layout : [], lver: r.lver || 0 };
+  return r;
+}
+// ✏️ 꾸미기 저장 (supabase/124_home_layout.sql, 🏠 내 집 3단계 ③): layout = [{f, x, z, r, t}] (x·z = 0.25m 단위 정수). 서버가 가진 개수·집 안인지 확인
+export async function saveHomeLayout(layout) {
+  if (!account.loggedIn) return { status: 'guest' };
+  const r = await call('pingpong_home_save', { p_token: token(), p_layout: layout });
+  if (r.status === 'ok' && account.home) { account.home.layout = r.layout || []; account.home.lver = r.lver || 0; }
+  return r;
+}
+// 사기·이사: 가격은 서버가 계산. 결과 ok면 코인·내 집을 바로 고쳐 둠
+export async function buyHome(house) {
+  if (!account.loggedIn) return { status: 'guest' };
+  const r = await call('pingpong_home_buy', { p_token: token(), p_house: house });
+  if (r.status === 'ok') {
+    account.home = { house: r.house, moves: (account.home?.moves || 0) + (r.moved_from ? 1 : 0), layout: [], lver: (account.home?.lver || 0) + (r.moved_from ? 1 : 0) }; // 124: 이사하면 놓은 가구는 가진 가구로
+    if (account.player && Number.isFinite(r.coins)) account.player.coins = r.coins;
+  }
+  return r;
+}
+// 🛋️ 가구 사기 (supabase/123_home_furn.sql, 🏠 내 집 3단계 ②). account.furn = { furn: {id: 개수}, starter, off: [판매 중지] } | null(아직 안 불러옴)
+account.furn = null;
+export async function loadFurn() {
+  if (!account.loggedIn) return { status: 'guest' };
+  const r = await call('pingpong_furn_get', { p_token: token() });
+  if (r.status === 'ok') account.furn = { furn: r.furn || {}, starter: !!r.starter, off: r.off || [] };
+  return r;
+}
+// 사기: 가격은 서버가 계산. 결과 ok면 코인·가진 가구를 바로 고쳐 둠
+export async function buyFurn(id) {
+  if (!account.loggedIn) return { status: 'guest' };
+  const r = await call('pingpong_furn_buy', { p_token: token(), p_id: id });
+  if (r.status === 'ok') {
+    account.furn = { furn: r.furn || {}, starter: !!r.starter, off: account.furn?.off || [] };
+    if (account.player && Number.isFinite(r.coins)) account.player.coins = r.coins;
+  } else if (r.status === 'off' && account.furn && !account.furn.off.includes(id)) account.furn.off.push(id);
+  return r;
 }
 // 테스트용 감정표현 모두 받기 (가짜 서버에서만, 5단계에서 뽑기 통에 넣기 전까지 시험용)
 export async function testEmotes() {

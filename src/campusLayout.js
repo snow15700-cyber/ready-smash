@@ -66,6 +66,27 @@ export function toWorld(o, lx, lz) {
 //   앞 판 서쪽 계단 아래 🍣 횟집·📈 시세 칠판, 동쪽 계단 아래 🐾 고양이 쉼터.
 // 선착장 판·서는 곳은 서버(36_fish_pier_u.sql)·rules.js와 맞춰 둔 자리 — 옮기면 SQL도 같이.
 export const SEA_Y = -6;
+// 🏝️ 서쪽 섬 (docs/dev/plaza.md 14장 — 12/15 사용자 확정: 땅 W-3 '작은 섬 + 나무 다리 2개' · 배치 L-3 '부동산이 가운데 + 앞마당')
+// 지금 서쪽 해안(CLIFF.x0)에서 폭 약 6m 바다 건너 모서리 둥근 네모 섬. 높이 0(광장과 같음). 🏠 내 집 건물 3채 자리(home.md 묶음 ③).
+// 걷기: arena-plaza.js PLAZA.minX = 섬 서쪽 끝 + 바다는 blocks(네모) · 둥근 모서리는 돌린 네모로 깎음
+export const ISLAND = { x0: -61, x1: -45, z0: -12, z1: 28, r: 5 };
+// 나무 다리 2개: 섬 동쪽 끝(x1) ~ 서쪽 해안(CLIFF.x0), 폭 w(난간 포함)
+export const ISLAND_BRIDGES = [{ z: -2, w: 3.2 }, { z: 20.5, w: 3.2 }];
+// 건물 3채 (그룹 +z = 앞(문·진열창), yaw π/2 = 앞이 동쪽(광장 쪽)) — 모양은 src/games/home/plazaBuildings.js
+export const ISLAND_BUILDINGS = {
+  garage: { x: -56.6, z: -3.2, yaw: Math.PI / 2 }, // 🚗 차고: 북쪽 다리 옆, 셔터가 다리 길을 봄
+  realestate: { x: -57.2, z: 9.6, yaw: Math.PI / 2 }, // 🏢 부동산: 섬 가운데, 앞마당 너머 광장을 봄(지붕 금 열쇠)
+  furniture: { x: -56.4, z: 20.4, yaw: Math.PI / 2 }, // 🛋️ 가구점: 남쪽 다리 옆
+};
+export const ISLAND_YARD = [-52.6, 9.6, 3.4]; // 부동산 앞 둥근 마당 (x, z, 반지름)
+export function onIsland(x, z, m = 0) {
+  const I = ISLAND, r = I.r;
+  if (x < I.x0 - m || x > I.x1 + m || z < I.z0 - m || z > I.z1 + m) return false;
+  const cx = Math.min(Math.max(x, I.x0 + r), I.x1 - r), cz = Math.min(Math.max(z, I.z0 + r), I.z1 - r);
+  return Math.hypot(x - cx, z - cz) <= r + m;
+}
+export const onIslandBridge = (x, z) => x >= ISLAND.x1 - 1 && x <= CLIFF.x0 + 0.5 && ISLAND_BRIDGES.some((B) => Math.abs(z - B.z) <= B.w / 2);
+
 export const DECK = { x0: 4, x1: 18, z0: 32.3, z1: 39, h: 0.25 }; // 광장 좌표 네모 + 바닥 높이
 export const CLIFF = { x0: -38.7, x1: 34.2, face: 39 }; // 절벽 벽 (광장 땅 끝 z = face, 서쪽 끝~동쪽 끝 전체)
 export const PIER = { x0: -6, x1: 28, z0: 39, z1: 46.5, y: SEA_Y + 1.65 }; // 앞 판 (데크 가운데 x 11 기준 좌우 같게). y = 나무 판 윗면
@@ -109,6 +130,7 @@ export function heightAt(x, z) {
   const S = stairAt(x, z);
   if (S) return stairY(z, S);
   if (z > CLIFF.face - 0.01) return PIER.y; // 절벽 남쪽(선착장·항구·바다) — 바다 위에서 카메라가 광장(0m)으로 오인해 막히는 버그 방지
+  if (x < CLIFF.x0 && (onIsland(x, z) || onIslandBridge(x, z))) return 0; // 🏝️ 서쪽 섬·나무 다리 (광장과 같은 높이)
   if (x < CLIFF.x0 || x > CLIFF.x1) return SEA_Y; // 서·동쪽 해안 바깥 바다
   return 0;
 }

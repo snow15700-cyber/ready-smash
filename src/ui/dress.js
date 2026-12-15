@@ -2,16 +2,17 @@ import { ic } from '../icons.js';
 import { account, buyItem, equipEmotes, equipItem, gacha, loadShop, myEquip, testCoins, testEmotes, xmasGiftStatus } from '../account.js';
 import { initAudio, playHit, playTable, playUI } from '../audio.js';
 import { ACH } from '../achievements.js';
-import { CATS, EMOTE_SLOTS, GACHA_PRICE, GRADES, ITEM, ITEMS, POOLS, SALE_OFF, emoteSlots, equipped, forSale, poolOpen, poolPity, swatch } from '../items.js';
+import { CATS, EMOTE_SLOTS, GACHA_PRICE, GRADES, GRADE_ORDER, ITEM, ITEMS, POOLS, SALE_OFF, emoteSlots, equipped, forSale, inPool, isHigh, poolOpen, poolPity, swatch } from '../items.js';
 import { SEASON_XMAS } from '../xmas/flag.js';
-import { ONLINE } from '../net.js';
+import { IS_TEST, ONLINE } from '../net.js';
 import { hud } from './hud.js';
 import { closeWindow, show } from './screen.js';
-import { $, esc, setPreview, world } from './state.js';
+import { $, esc, preview, setPreview, world } from './state.js';
 import { setOf, setsWith, setBonusText } from '../sets.js';
 import { renderTitles, runAchCheck } from './titles.js';
 import { markStep } from './firstSteps.js';
 import { clearUnseen, peekUnseen, saveUnseen } from '../gachaUnseen.js';
+import { initOutfitSets, lookWith, renderOutfitSets, resetOutfitSets } from './outfitSetsBar.js';
 
 // 뽑기 연출(src/gachaShow.js + gachaShow.css)은 꾸미기를 열 때 미리 불러 두고, 뽑기를 누를 때 사용
 let gachaMod = null, gachaLoad = null;
@@ -23,7 +24,7 @@ const loadGacha = () => (gachaMod ? Promise.resolve(gachaMod) : (gachaLoad ||= i
 let dressTab = 'closet'; // closet | gacha | title
 export const dressTabNow = () => dressTab;
 // 광장이 연결 (ui/plaza.js → ui/plazaGacha.js): gachaIntro(count) = 뽑기 기계에서 캡슐이 굴러 나오는 연출 (Promise, 못 하면 바로 끝남)
-export const dressHooks = { gachaIntro: null, smashDemo: null }; // smashDemo(look) = 랠리에서 내가 스매시 (main.js) // 광장 카메라가 뽑기 탭이면 뽑기 기계를 비춘다 (ui/plaza.js)
+export const dressHooks = { gachaIntro: null, smashDemo: null, smashBusy: null }; // smashDemo(look) = 랠리에서 내가 스매시 (main.js) // 광장 카메라가 뽑기 탭이면 뽑기 기계를 비춘다 (ui/plaza.js)
 let shopTab = 'char'; // 뽑기 통 (char | arena | xmas)
 let closetCat = 'head'; // 옷장에서 보는 카테고리
 let closetGroup = 'char'; // 옷장 큰 탭 (char | pong, shop.md 8장)
@@ -58,7 +59,23 @@ function needLogin() {
 export const setMsg = (html, ok = false) => { $('dress-msg').innerHTML = html; $('dress-msg').classList.toggle('ok', ok); };
 const ARENA_CATS = ['bg', 'table', 'ball', 'paddle', 'smash']; // 🏓 탁구 탭은 모두 랠리 화면 (shop.md 8장 ②)
 // 💥 스매시 연출: 랠리에서 내가 한 번 스매시해서 보여 줌
-const showSmash = (it) => { if (it?.cat === 'smash') dressHooks.smashDemo?.(it.fx || 'basic'); };
+const showSmash = (it, cut = false) => { if (it?.cat === 'smash') dressHooks.smashDemo?.(it.fx || 'basic', cut ? { label: account.player?.nick || '' } : null); };
+// 🔴 뽑기에서 신화 스매시 공을 깬 순간: 뒤를 🏓 랠리 화면으로 바꾸고 그림 준비 → 뽑기 화면을 숨기고(hide) 바로 그 🎬 컷신 → 끝나면 원래대로
+//   (gachaShow.js mythCut이 끝나길 기다렸다가 빛기둥 등장을 이어서 함)
+async function mythCut(it, hide) {
+  if (!it?.fx || !dressHooks.smashDemo) return;
+  const old = preview;
+  setPreview({ look: { ...myEquip(), smash: it.id }, arena: true });
+  world.rewarm?.();
+  const t0 = performance.now();
+  await new Promise((ok) => { const w = () => (world.isWarm !== false || performance.now() - t0 > 1500 ? ok() : requestAnimationFrame(w)); requestAnimationFrame(() => requestAnimationFrame(w)); });
+  hide();
+  dressHooks.smashDemo(it.fx, { label: account.player?.nick || '', now: true });
+  const t1 = performance.now();
+  await new Promise((ok) => { const w = () => (!dressHooks.smashBusy?.() || performance.now() - t1 > 7000 ? ok() : requestAnimationFrame(w)); requestAnimationFrame(() => requestAnimationFrame(w)); });
+  await new Promise((ok) => setTimeout(ok, 350)); // 스매시가 날아가는 끝자락까지 조금
+  setPreview(old);
+}
 // 아이템 고르기 = 캐릭터에 입혀 보기
 function select(id) {
   selId = id;
@@ -82,6 +99,7 @@ export async function openDress(tab, cat = null) { // cat: 옷장 칩 (광장 �
   dressTab = tab;
   if (cat && CATS[cat]) { closetCat = cat; closetGroup = groupOf(cat); pickSlot = -1; }
   sureId = null;
+  resetOutfitSets();
   select(null);
   $('gacha-result').innerHTML = '';
   setMsg('');
@@ -115,6 +133,7 @@ export function renderDress() {
   $('cat-chips').classList.toggle('hidden', g || tt);
   $('item-grid').classList.toggle('hidden', g || tt);
   $('emote-slots').classList.toggle('hidden', g || tt || closetCat !== 'emote');
+  renderOutfitSets(dressTab === 'closet');
   if (tt) { renderTitles(); $('spot').classList.add('hidden'); if (!account.ach) runAchCheck(); return; }
   if (g) renderGacha();
   else { renderChips(); renderGrid(); if (closetCat === 'emote') renderSlots(); }
@@ -171,7 +190,7 @@ function renderEmoteGrid() {
     return `<li class="${cls}" data-id="${it.id}">${corner}${swatch(it)}<span class="nm">${esc(it.name)}</span><i class="bar"></i></li>`;
   });
 }
-const gOrder = { common: 0, rare: 1, legend: 2 };
+const gOrder = { common: 0, rare: 1, legend: 2, myth: 3 };
 function renderSlots() {
   const slots = emoteSlots(myEquip());
   $('emote-slots').innerHTML = `<div class="es-head">${ic('hand')} 내 감정표현 <small>광장·승리 포즈에 쓸 ${EMOTE_SLOTS}개</small></div><div class="es-row">`
@@ -221,6 +240,82 @@ function setInfo(it) {
   }).join('');
 }
 
+// ✨ 전설 탁구채·공·🎄 크리스마스 전설 아이템이 하는 일 (크게 보기 카드에 한 줄)
+//  실제 효과: fx.js(탁구채) · balls.js · tables-legend.js · faces.js · outfits.js · xmas/tables.js · arena-snow.js · hats.js · outfits.js — 효과를 바꾸면 여기도
+const LEGEND_FX = {
+  paddle_pan: '칠 때 기름이 탁! 튀고 김이 모락',
+  paddle_guitar: '칠 때 음표가 둥실',
+  paddle_keyboard: '칠 때 키캡이 톡톡',
+  paddle_mouse: '칠 때 클릭 물결·화살표',
+  paddle_phone: '칠 때 하트·좋아요가 뿅뿅',
+  paddle_duck: '칠 때 물이 첨벙·비눗방울',
+  paddle_hammer: "칠 때 별이 팡 + '뿅!'",
+  paddle_xmas_cane: '칠 때 황금 별·눈가루가 반짝',
+  paddle_xmas_gift: '칠 때 리본·별이 팡!',
+  ball_asteroid: '튈 때 충격파·돌 조각 + 탁구대에 충돌 자국 · 불꼬리',
+  ball_dragon: '튈수록 금이 더 가고 불씨가 튀어요 · 스매시 때 날개를 펼쳐요',
+  ball_sun: '튈 때 불꽃 + 탁구대에 불꽃 자국 · 스매시면 플레어 폭발',
+  ball_xmas_snow: '튈 때 눈가루 · 날아갈 때 눈꽃 꼬리',
+  table_arcade: '공이 튈 때마다 화면에 점수·외계인이 퐁 · 랠리가 길면 COMBO · 스매시 득점 때 K.O.!',
+  table_carpet: '공이 튀면 양탄자가 물결 · 스매시 득점 때 램프에서 지니가 나와요',
+  table_turtle: '거북이가 공을 따라봐요 · 공이 튀면 물방울 · 스매시 득점 때 등껍질에 쏙 들어갔다 빼꼼',
+  table_cake: '공이 튀면 촛불이 일렁 · 스매시 득점 때 촛불이 훅 꺼졌다 하나씩 다시 켜져요',
+  table_cloud: '공이 튀면 폭신 · 랠리가 길수록 반짝반짝 · 득점 때 하트 풍선이 둥실',
+  table_xmas_ginger: '공이 튀면 창문이 반짝·젤리 별',
+  table_xmas_sled: '공이 튀면 금빛 반짝·별',
+  bg_snow: '스매시 득점 시 특별한 연출',
+  face_mood: '퍼펙트·스매시 때 >▽< · 득점하면 의기양양 · 실점하면 X_X',
+  face_laser: '눈이 붉게 빛나요 · 퍼펙트·스매시 때 레이저 발사',
+  face_fire: '랠리가 길수록 눈의 불꽃이 커지고 · 퍼펙트·스매시 때 확 타올라요',
+  head_crown: '보석이 반짝 · 퍼펙트·스매시·득점 때 빛줄기와 별이 솟아요',
+  head_halo: '빛 고리가 빙글 · 날개가 파닥 · 퍼펙트·스매시·득점 때 고리가 번쩍',
+  head_cloud: '가끔 보슬비·무지개 · 퍼펙트·스매시 때 번개가 찌릿',
+  head_flame: '랠리가 길수록 불이 커지고 · 퍼펙트·스매시 때 확 타올라요',
+  head_bear: '퍼펙트·득점 때 하트가 퐁퐁 · 놓치면 찌그러져요',
+  head_xmas_crown: '머리 위로 눈송이가 빙글빙글 · 스매시·득점 때 얼음꽃',
+  body_cape: '움직이면 망토가 휘날려요 · 칠 때 휙 + 금빛 별',
+  body_duck: '물결 위에 둥둥 · 칠 때마다 출렁 + 물방울',
+  body_mirror: '무대 조명이 빙글빙글 · 칠 때 번쩍 + 반짝이 폭발',
+  body_knight: '갑옷에 빛이 쓱 지나가요 · 칠 때 번쩍 + 천이 휙',
+  body_bear: '꼬리 살랑 · 걸으면 몸이 말랑 출렁 · 칠 때 하트 뿅',
+  body_xmas_tree: '꼬마전구가 차례로 반짝여요',
+};
+
+// 🏷️ 효과 태그 (중간 방법, 12/15 사용자 확정): 카드에는 태그만, 마우스를 올리거나 누르면 위 문장(LEGEND_FX)이 말풍선으로
+const TAG = {
+  sound: '🔊 특별한 소리', hit: '✨ 칠 때 효과', bounce: '🏓 튈 때 효과',
+  perfect: '⭐ 퍼펙트·스매시 반응', rally: '🔥 긴 랠리 반응', smash: '💥 스매시 득점 연출', glow: '🌟 늘 반짝여요',
+};
+const FX_TAGS = {
+  paddle_pan: ['hit'], paddle_guitar: ['hit'], paddle_keyboard: ['hit'], paddle_mouse: ['hit'], paddle_phone: ['hit'],
+  paddle_duck: ['hit'], paddle_hammer: ['hit'], paddle_xmas_cane: ['hit'], paddle_xmas_gift: ['hit'],
+  ball_asteroid: ['bounce'], ball_dragon: ['bounce'], ball_sun: ['bounce'], ball_xmas_snow: ['bounce'],
+  table_arcade: ['bounce', 'rally', 'smash'], table_carpet: ['bounce', 'smash'], table_turtle: ['bounce', 'smash'],
+  table_cake: ['bounce', 'smash'], table_cloud: ['bounce', 'rally'], table_xmas_ginger: ['bounce'], table_xmas_sled: ['bounce'],
+  bg_snow: ['smash'],
+  face_mood: ['perfect'], face_laser: ['perfect'], face_fire: ['perfect', 'rally'],
+  head_crown: ['perfect'], head_halo: ['perfect'], head_cloud: ['perfect'], head_flame: ['perfect', 'rally'], head_bear: ['perfect'], head_xmas_crown: ['perfect'],
+  body_cape: ['hit'], body_duck: ['hit'], body_mirror: ['hit'], body_knight: ['hit'], body_bear: ['hit'], body_xmas_tree: ['glow'],
+};
+// 아이템 하나의 태그 목록 + 자세한 문장
+function fxInfo(it) {
+  const keys = [...(FX_TAGS[it.id] || [])];
+  const more = [];
+  if (it.sound) keys.unshift('sound'); // 소리 이름은 보여 주지 않는다 (사용자 결정)
+  if (it.hatch && !keys.includes('smash')) { keys.push('smash'); more.push('스매시로 득점하면 알이 깨져요'); } // 계란·드래곤 알
+  if (it.cat === 'table' && it.grade === 'rare') keys.push('bounce');
+  if (LEGEND_FX[it.id]) more.unshift(LEGEND_FX[it.id]);
+  return { keys, text: more.join(' · ') };
+}
+function fxTagsHtml(it) {
+  const { keys, text } = fxInfo(it);
+  if (!keys.length) return '';
+  const pills = keys.map((k) => `<span class="fx-tag">${TAG[k]}</span>`).join('');
+  return text
+    ? `<span class="fx-tags has-more" tabindex="0">${pills}<span class="fx-i">?</span><span class="fx-more">${esc(text)}</span></span>`
+    : `<span class="fx-tags">${pills}</span>`;
+}
+
 // 왼쪽 아래 '크게 보기' 카드: 고른 아이템(없으면 지금 장착한 것)과 할 수 있는 일(장착·사기·소리 듣기)
 function renderSpot() {
   const it = selId ? ITEM[selId] : dressTab === 'gacha' ? null : equipped(myEquip(), closetCat);
@@ -235,18 +330,15 @@ function renderSpot() {
   $('spot-grade').textContent = gradeName(it.grade);
   $('spot-name').textContent = it.name;
   const status = isOn ? '장착 중' : have ? '가지고 있어요' : '입어 보는 중';
-  const snd = (it.sound ? ` · ${ic('volume')} 특별한 소리` : '') // 소리 이름은 보여 주지 않는다 (사용자 결정)
-    + (it.hatch ? ` · ${ic('sparkle')} 스매시 득점 시 특별한 효과` : '') // 계란·드래곤 알: 깨지고 병아리·아기 용
-    + (it.cat === 'table' && it.grade === 'rare' ? ` · ${ic('sparkle')} 공이 튀면 반응해요` : '')
-    + (it.cat === 'table' && it.grade === 'legend' ? ` · ${ic('sparkle')} 스매시 득점·긴 랠리에 특별한 효과` : '')
-    + (it.cat === 'smash' ? ` · ${ic('sparkle')} 내가 스매시할 때 모두에게 보여요` : '');
-  $('spot-desc').innerHTML = status + snd + setInfo(it);
+  const smashNote = it.cat === 'smash' ? ` · ${ic('sparkle')} 내가 스매시할 때 모두에게 보여요` : '';
+  $('spot-desc').innerHTML = status + smashNote + fxTagsHtml(it) + setInfo(it);
   let acts = '';
   if (isOn) acts += `<span class="pill">${ic('check')} 장착 중</span>`;
   else if (have) acts += `<button class="small primary" data-act="equip" ${shopBusy ? 'disabled' : ''}>장착하기</button>`;
   else acts += buyButtons(it);
   if (it.cat === 'paddle' || it.cat === 'ball') acts += '<button class="small" data-act="sound" title="소리 들어 보기">' + ic('volume') + '</button>';
   if (it.cat === 'smash') acts += '<button class="small" data-act="smash" title="랠리에서 한 번 더 스매시">▶ 스매시 보기</button>';
+  if (it.cat === 'smash' && it.grade === 'myth') acts += '<button class="small" data-act="smashcut" title="매치 포인트·랠리 30회+에 나오는 긴 연출">🎬 컷신 보기</button>';
   $('spot-acts').innerHTML = acts;
 }
 
@@ -298,7 +390,7 @@ function renderGacha() {
   if (!SEASON_XMAS && shopTab === 'xmas') shopTab = 'char';
   for (const t of SHOP_TABS) $(`shop-tab-${t}`)?.classList.toggle('on', shopTab === t);
   const pool = shopTab;
-  const items = ITEMS.filter((i) => i.pool === pool && forSale(i));
+  const items = ITEMS.filter((i) => inPool(i, pool) && forSale(i)); // 🔴 신화는 모든 통에
   const coins = account.player?.coins ?? 0;
   const ready = !!account.shop;
   const headIcon = pool === 'char' ? ic('shirt') : pool === 'arena' ? ic('paddle') : '🎄';
@@ -317,9 +409,12 @@ function renderGacha() {
     $('gacha-desc').innerHTML = `${head}<p class="soon-box">${ic('lock')} 잠시 닫혀 있어요<br><small>일반 아이템이 들어오면 열려요</small></p>`
       + `<div class="pity-row">지금 들어 있는 것 ${items.length}종</div><ul class="pool-peek">${list}</ul>`;
   } else {
-    const hasLegend = items.some((i) => i.grade === 'legend');
+    const hasLegend = items.some((i) => isHigh(i.grade));
     const used = account.shop?.pity[pool] ?? 0;
-    const rates = Object.entries(GRADES).map(([g, v]) => `<span class="gbadge g-${g}">${v.name} ${Math.round(v.rate * 100)}%</span>`).join('');
+    // 🔴 판매 중인 신화가 없으면 그 2%는 일반으로 (서버 126과 같게) → 신화 칸은 안 보임
+    const hasMyth = items.some((i) => i.grade === 'myth');
+    const rate = (g) => GRADES[g].rate + (g === 'common' && !hasMyth ? GRADES.myth.rate : 0);
+    const rates = GRADE_ORDER.filter((g) => g !== 'myth' || hasMyth).map((g) => `<span class="gbadge g-${g}">${GRADES[g].name} ${Math.round(rate(g) * 100)}%</span>`).join('');
     $('gacha-desc').innerHTML = `${head}<div class="rates">${rates}</div>`
       + (hasLegend
         ? `<div class="pity-row">전설 보장까지 <em>${Math.max(0, pityMax - used)}번</em></div><div class="pity"><i style="width:${Math.min(100, (used / pityMax) * 100)}%"></i></div>`
@@ -342,7 +437,7 @@ function renderGacha() {
 let lastPull = null;
 const pullPool = () => shopTab;
 function gachaPity(pool) {
-  const hasLegend = ITEMS.some((i) => i.pool === pool && i.grade === 'legend' && forSale(i));
+  const hasLegend = ITEMS.some((i) => inPool(i, pool) && isHigh(i.grade) && forSale(i));
   return hasLegend ? { used: account.shop?.pity[pool] ?? 0, max: poolPity(pool) } : null;
 }
 async function doGacha(count) {
@@ -370,7 +465,7 @@ async function doGacha(count) {
       renderDress();
       return;
     }
-    gs.openGacha({ coins: () => account.player?.coins ?? 0, free: () => account.shop?.free ?? 0, price: GACHA_PRICE, pity: gachaPity(pool), onAgain: (n) => doGacha(n), onExit: exitGacha });
+    gs.openGacha({ coins: () => account.player?.coins ?? 0, free: () => account.shop?.free ?? 0, price: GACHA_PRICE, pity: gachaPity(pool), onAgain: (n) => doGacha(n), onExit: exitGacha, onMyth: mythCut });
   }
   let gs;
   try { gs = await gachaP; } catch {
@@ -406,7 +501,7 @@ function exitGacha() {
   const res = lastPull || [];
   renderPull(res);
   // 마지막에 뽑은 것 중 가장 좋은 아이템을 캐릭터에 입혀 크게 보여 주기
-  const rank = (g) => ['common', 'rare', 'legend'].indexOf(g);
+  const rank = (g) => GRADE_ORDER.indexOf(g);
   const best = [...res].sort((a, b) => rank(b.grade) - rank(a.grade))[0];
   if (best && ITEM[best.item]) select(best.item);
   renderDress();
@@ -470,6 +565,29 @@ async function doEquip(it) {
   renderDress();
 }
 
+// 👕 옷 세트 3칸 (ui/outfitSetsBar.js, 🏠 내 집 1단계)
+initOutfitSets({
+  msg: setMsg,
+  err: (st) => (st === 'empty' ? '빈 칸이에요. 먼저 지금 옷을 저장해 주세요' : SHOP_MSG[st] || SHOP_MSG.error),
+  // 세트 칸을 누르면 그 세트를 입혀 봄 (null = 지금 옷)
+  preview: (look) => {
+    if (!look) { select(null); return; }
+    selId = null;
+    setPreview({ look: lookWith(myEquip(), look), arena: closetGroup === 'pong' });
+  },
+  worn: (slot, miss) => {
+    markStep('closet');
+    select(null);
+    const st = setOf(myEquip());
+    let html = `👕 ${slot}번 세트를 입었어요!`;
+    if (st) html += ` ${ic('sparkle')} 「${esc(st.set.name)}」${st.full ? ' 완전' : ''} 세트`;
+    if (miss.length) html += `<br><small>지금 없는 아이템은 빼고 입었어요: ${miss.map(esc).join(', ')}</small>`;
+    setMsg(html, true);
+    if (st) runAchCheck(300); // 세트 칭호
+    renderDress();
+  },
+});
+
 async function doBuy(id, pay) {
   const key = `${id}/${pay}`;
   playUI('click');
@@ -504,6 +622,7 @@ for (const t of ['closet', 'gacha', 'title']) {
     playUI('click');
     dressTab = t;
     sureId = null;
+    resetOutfitSets();
     select(null);
     setMsg('');
     renderDress();
@@ -527,6 +646,7 @@ $('cat-chips').addEventListener('click', (e) => {
     if (gb.dataset.group === closetGroup) return;
     playUI('click');
     closetGroup = gb.dataset.group;
+    resetOutfitSets();
     const cats = catsOf(closetGroup);
     if (!cats.includes(closetCat)) closetCat = cats[0] || GROUPS[closetGroup].cats[0];
     pickSlot = -1;
@@ -539,6 +659,7 @@ $('cat-chips').addEventListener('click', (e) => {
   if (!b || b.disabled || b.dataset.cat === closetCat) return;
   playUI('click');
   closetCat = b.dataset.cat;
+  resetOutfitSets();
   select(null);
   if (closetCat === 'smash') showSmash(equipped(myEquip(), 'smash'));
   setMsg('');
@@ -550,6 +671,7 @@ $('item-grid').addEventListener('click', (e) => {
   const it = ITEM[li.dataset.id];
   playUI('click');
   sureId = null;
+  resetOutfitSets();
   if (dressTab === 'closet' && it.cat === 'emote') { emoteCard(it); return; }
   showSmash(it);
   // 옷장: 가진 것을 누르면 바로 장착. 나머지는 입어 보기
@@ -573,6 +695,10 @@ $('gacha-result').addEventListener('click', (e) => {
   select(li.dataset.id);
   renderSpot();
 });
+$('spot-desc').addEventListener('click', (e) => { // 🏷️ 태그 누르면 자세한 설명 열고 닫기 (휴대폰)
+  const t = e.target.closest('.fx-tags.has-more');
+  if (t) t.classList.toggle('open');
+});
 $('spot-acts').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || b.disabled) return;
@@ -583,6 +709,7 @@ $('spot-acts').addEventListener('click', (e) => {
   if (b.dataset.buy) doBuy(b.dataset.buy, b.dataset.pay);
   else if (b.dataset.act === 'equip') { playUI('click'); doEquip(it); }
   else if (b.dataset.act === 'smash') { initAudio(); showSmash(it); }
+  else if (b.dataset.act === 'smashcut') { initAudio(); showSmash(it, true); }
   else if (b.dataset.act === 'sound' && it.cat === 'ball') { initAudio(); playTable(4.5, null, null, it.sound || null); } // 탁구공: 튀는 소리
   else if (b.dataset.act === 'sound') { initAudio(); playHit('perfect', null, null, it.sound || null); world.hitFx(world.team[0][0], null, 'perfect'); }
 });
@@ -611,3 +738,22 @@ $('btn-gacha-10').addEventListener('click', () => doGacha(10));
 // 서버 없이 도는 테스트 모드에서만: 뽑기를 시험해 볼 코인
 $('btn-test-coins').classList.toggle('hidden', ONLINE);
 $('btn-test-coins').addEventListener('click', async () => { playUI('coin'); await testCoins(1000); renderDress(); });
+// 🧪 신화 연출 보기 (테스트 버전·개발만, 12/15 사용자): 서버·코인 없이 가짜 결과로 연출만. 뽑은 것은 저장되지 않음
+//   1회 = 신화 하나 · 10회('한 번 더 10회') = 신화 하나 + 나머지 일반·고급
+for (const id of ['btn-myth-demo', 'btn-myth-demo10']) $(id).classList.toggle('hidden', !(IS_TEST || import.meta.env.DEV));
+async function mythDemo(n = 1) {
+  if (shopBusy && !gachaMod?.gachaState.active) return;
+  initAudio();
+  shopBusy = true;
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  const myth = ITEMS.filter((it) => it.grade === 'myth'), low = ITEMS.filter((it) => it.grade === 'common' || it.grade === 'rare');
+  const at = Math.floor(Math.random() * n);
+  const list = Array.from({ length: n }, (_, i) => { const it = i === at ? pick(myth) : pick(low); return { it, grade: it.grade, dup: false, pieces: 0 }; });
+  let gs;
+  try { gs = await loadGacha(); } catch { shopBusy = false; return; }
+  lastPull = null;
+  if (!gs.gachaState.active) gs.openGacha({ coins: () => Infinity, free: () => 0, price: GACHA_PRICE, pity: null, onAgain: (k) => mythDemo(k), onExit: exitGacha, onMyth: mythCut });
+  gs.playGacha(list, null);
+}
+$('btn-myth-demo').addEventListener('click', () => { playUI('click'); mythDemo(1); });
+$('btn-myth-demo10').addEventListener('click', () => { playUI('click'); mythDemo(10); });

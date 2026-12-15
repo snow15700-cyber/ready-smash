@@ -1,5 +1,5 @@
 import { boostAt } from '../breaks.js';
-import { account, AI_DAY_MAX, AI_DAY_MAX_BOOST, aiAch, aiRally, aiStart, myEquip } from '../account.js';
+import { account, AI_DAY_MAX, AI_DAY_MAX_BOOST, aiAch, aiRally, aiStart, annivEvent, myEquip } from '../account.js';
 import { initAudio, playUI } from '../audio.js';
 import { Game } from '../game.js';
 import { AI_LOOK, AI_NAME, Match } from '../match.js';
@@ -47,6 +47,7 @@ export function startAI() {
       if (hits <= 1 && account.loggedIn) aiAch({ aizero: 1 }).then(gotAch);
       const before = account.player?.best_rally || 0;
       const got = await aiRally(hits);
+      if (hits >= 2) annivEvent('ai20', hits); // 🎂 도장판 '김제빵 랠리 20번' (aiRally가 서버에 랠리 시각을 남긴 뒤)
       if ((account.player?.best_rally || 0) > before) runAchCheck(); // 최고 기록 업적
       if (account.aiCapped && !capTold && game === g) { capTold = true; hud.toast(`오늘 혼자 하기 코인(${boostAt() ? AI_DAY_MAX_BOOST : AI_DAY_MAX})은 다 받았어요! 내일 또 모아요`, 3200); }
       if (!got) return;
