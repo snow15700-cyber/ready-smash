@@ -62,7 +62,7 @@ export function createDeco(o) {
   const solid = [], doors = [];
   for (const w of kit.walls) {
     if (w.beam) continue;
-    const [ax, az] = w.a, [bx, bz] = w.b, L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L;
+    const [ax, az] = w.sa || w.a, [bx, bz] = w.sb || w.b, L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L; // 실제 벽 줄
     const gaps = w.holes.filter((q) => q.k === 'door').map((q) => [q.u - q.w / 2, q.u + q.w / 2]).sort((p, q) => p[0] - q[0]);
     let u = 0;
     const put = (u0, u1) => { if (u1 - u0 > 1e-3) solid.push([ax + ux * u0, az + uz * u0, ax + ux * u1, az + uz * u1]); };
@@ -146,7 +146,7 @@ export function createDeco(o) {
   // 그리기
   function place(obj, it) {
     const d = FURN_BY_ID[it.f];
-    if (d.wall) { obj.position.set(it.x + it.nx * (WALL_T / 2 + 0.004), WALL_Y, it.z + it.nz * (WALL_T / 2 + 0.004)); }
+    if (d.wall) { const o = it.wall.w.off || [0, 0]; obj.position.set(it.x + o[0] + it.nx * (WALL_T / 2 + 0.004), WALL_Y, it.z + o[1] + it.nz * (WALL_T / 2 + 0.004)); }
     else obj.position.set(it.x, Y + (it.t ? DESK_TOP : 0), it.z);
     obj.rotation.y = it.r * Math.PI / 2;
   }
@@ -211,7 +211,8 @@ export function createDeco(o) {
     markMat.color.set(held.ok ? 0x46c46a : 0xe0333c);
     if (d.wall) {
       held.mark.scale.set(d.w + 0.1, d.h + 0.1, 1);
-      held.mark.position.set(held.x + (held.nx || 0) * (WALL_T / 2 + 0.002), WALL_Y, held.z + (held.nz || 0) * (WALL_T / 2 + 0.002));
+      const o = held.wall?.w.off || [0, 0];
+      held.mark.position.set(held.x + o[0] + (held.nx || 0) * (WALL_T / 2 + 0.002), WALL_Y, held.z + o[1] + (held.nz || 0) * (WALL_T / 2 + 0.002));
       held.mark.rotation.set(0, held.r * Math.PI / 2, 0);
     } else {
       const R = rectOf(held.f, held.x, held.z, held.r);

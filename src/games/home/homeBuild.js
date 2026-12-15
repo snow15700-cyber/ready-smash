@@ -160,7 +160,7 @@ export function planks(p, x0, z0, x1, z1, o = {}) {
 }
 // 집 받침 (두꺼운 판 — 인형집처럼 옆면이 보임)
 export function slab(p, x0, z0, x1, z1, color = COL.slab) {
-  rbox(p, x1 - x0 + 0.3, SLAB, z1 - z0 + 0.3, toon(color), (x0 + x1) / 2, -SLAB / 2, (z0 + z1) / 2, 0.06);
+  rbox(p, x1 - x0 + 0.44, SLAB, z1 - z0 + 0.44, toon(color), (x0 + x1) / 2, -SLAB / 2, (z0 + z1) / 2, 0.06); // 밀어낸 바깥벽(방 끝 + 16cm)까지 받침
 }
 // 0.5m 격자 (가구 놓는 칸, home.md Q6) — 보기/숨기기
 export function gridOverlay(p, x0, z0, x1, z1) {
@@ -218,6 +218,22 @@ export function houseKit() {
   // 2단계 집 장면(homeView.js)이 쓰는 것: walls = 걷기 막기·카메라 가림 흐리기 { a, b, h, holes, mesh } · blocks = 못 지나가는 네모 [x0, z0, x1, z1]
   const walls = [];
   const blocks = [];
+  // 벽 a→b의 한쪽에만 방이 있으면 바깥쪽으로 밀 값 { s: 바깥 방향(법선 n = (−dz, dx)/L 기준 ±1, 0 = 안 밂), off }
+  const inRoom = (x, z) => rooms.some((q) => x > q.x0 + 1e-3 && x < q.x1 - 1e-3 && z > q.z0 + 1e-3 && z < q.z1 - 1e-3);
+  function shiftOf(a, b) {
+    const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), nx = -dz / L, nz = dx / L, mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+    const p = inRoom(mx + nx * 0.3, mz + nz * 0.3), m = inRoom(mx - nx * 0.3, mz - nz * 0.3);
+    const s = p && !m ? -1 : m && !p ? 1 : 0;
+    return { s, off: [nx * s * WALL_T / 2, nz * s * WALL_T / 2] };
+  }
+  // 밀어낸 벽 두 끝 바깥 모서리 기둥 (벽 두께 네모 — 벽 묶음 안에 넣어 벽과 같이 흐려짐)
+  function corners(mesh, sa, sb, h, mat) {
+    const L = Math.hypot(sb[0] - sa[0], sb[1] - sa[1]), ux = (sb[0] - sa[0]) / L, uz = (sb[1] - sa[1]) / L, t = WALL_T - 0.004;
+    for (const x of [-WALL_T / 2, L + WALL_T / 2]) {
+      if (inRoom(sa[0] + ux * x, sa[1] + uz * x)) continue; // 안쪽으로 꺾인 모서리(ㄱ자 방)는 방 바닥 위라 안 세움
+      rbox(mesh.userData.trim, t, h - 0.002, t, mat, x, (h - 0.002) / 2, 0, 0.02);
+    }
+  }
   const kit = {
     root, rooms, grids, walls, blocks,
     room(name, x0, z0, x1, z1, o = {}) {
@@ -227,8 +243,27 @@ export function houseKit() {
       rooms.push({ name, x0, z0, x1, z1, area: (x1 - x0) * (z1 - z0) });
       return kit;
     },
-    wall(a, b, o = {}) { walls.push({ a, b, h: o.h ?? WALL_H, holes: o.holes || [], mesh: wall(root, a, b, o) }); if (!o.noBase && (o.h ?? WALL_H) > 1) { baseboard(root, a, b, o.side ?? 1); if (o.both) baseboard(root, a, b, -(o.side ?? 1)); } return kit; },
-    low(a, b, o = {}) { walls.push({ a, b, h: LOW_H, holes: [], mesh: wall(root, a, b, { ...o, h: LOW_H, holes: [] }) }); return kit; }, // 잘라 낸 앞벽
+    // 바깥벽은 벽 두께 반만큼 바깥으로 밀어서 안쪽 면 = 방(격자) 끝 (✏️ 끝 칸에 놓은 가구가 벽에 묻히지 않게, 12/15 사용자)
+    //  · a·b = 계획 선(격자 끝, 벽 가구 저장·구멍 u의 기준) · sa·sb = 실제 벽 가운데 줄(걷기·놓기 막기) · off = 그 차이
+    //  · 두 방 사이 벽(양쪽이 방)은 그대로 가운데 · 모서리는 작은 기둥으로 메움
+    wall(a, b, o = {}) {
+      const h = o.h ?? WALL_H, sh = shiftOf(a, b), sa = [a[0] + sh.off[0], a[1] + sh.off[1]], sb = [b[0] + sh.off[0], b[1] + sh.off[1]];
+      const mesh = wall(root, sa, sb, o);
+      if (sh.s) corners(mesh, sa, sb, h, toon(o.paint ?? COL.cream));
+      walls.push({ a, b, sa, sb, off: sh.off, h, holes: o.holes || [], mesh });
+      if (!o.noBase && h > 1) {
+        if (sh.s) baseboard(root, sa, sb, -sh.s); // 방 쪽에만
+        else { baseboard(root, sa, sb, o.side ?? 1); if (o.both) baseboard(root, sa, sb, -(o.side ?? 1)); }
+      }
+      return kit;
+    },
+    low(a, b, o = {}) { // 잘라 낸 앞벽
+      const sh = shiftOf(a, b), sa = [a[0] + sh.off[0], a[1] + sh.off[1]], sb = [b[0] + sh.off[0], b[1] + sh.off[1]];
+      const mesh = wall(root, sa, sb, { ...o, h: LOW_H, holes: [] });
+      if (sh.s) corners(mesh, sa, sb, LOW_H, toon(o.paint ?? COL.cream));
+      walls.push({ a, b, sa, sb, off: sh.off, h: LOW_H, holes: [], mesh });
+      return kit;
+    },
     beam(a, b, w = 0.16, h = 0.2) { const mesh = beamBetween(root, a, b, w, h, toon(COL.beam)); if (Math.max(a[1], b[1]) > 1.6) walls.push({ a: [a[0], a[2]], b: [b[0], b[2]], h: Math.max(a[1], b[1]), holes: [], mesh, beam: true }); return kit; }, // 높은 보도 카메라를 가리면 흐리게 (걷기는 안 막음)
     // 문틀만 선 입구 (반벽 사이, 참고 그림 0-3의 하얀 문틀) — alongX: 벽이 x 방향으로 놓임
     portal(cx, cz, alongX, w = 1.1, h = 2.15) {

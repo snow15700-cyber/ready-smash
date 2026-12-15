@@ -35,7 +35,7 @@ function walkRules(kit, extra = []) {
   const solid = [];
   for (const w of kit.walls) {
     if (w.beam) continue; // 머리 위 보·처마는 걷기를 안 막음
-    const [ax, az] = w.a, [bx, bz] = w.b, L = Math.hypot(bx - ax, bz - az);
+    const [ax, az] = w.sa || w.a, [bx, bz] = w.sb || w.b, L = Math.hypot(bx - ax, bz - az); // 실제 벽 줄 (바깥벽은 밀려 있음)
     const gaps = w.holes.filter((q) => q.k === 'door').map((q) => [q.u - q.w / 2, q.u + q.w / 2]).sort((p, q) => p[0] - q[0]);
     let u = 0;
     const put = (u0, u1) => { if (u1 - u0 > 1e-3) solid.push([ax + ((bx - ax) * u0) / L, az + ((bz - az) * u0) / L, ax + ((bx - ax) * u1) / L, az + ((bz - az) * u1) / L]); };
