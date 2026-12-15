@@ -225,25 +225,30 @@ function setInfo(it) {
 }
 
 // ✨ 전설 탁구채·공·🎄 크리스마스 전설 아이템이 하는 일 (크게 보기 카드에 한 줄)
-//  실제 효과: fx.js(탁구채, 퍼펙트일수록 크게) · balls.js · xmas/tables.js · arena-snow.js · hats.js · outfits.js — 효과를 바꾸면 여기도
+//  실제 효과: fx.js(탁구채) · balls.js · xmas/tables.js · arena-snow.js · hats.js · outfits.js — 효과를 바꾸면 여기도
 const LEGEND_FX = {
-  paddle_pan: '칠 때 기름이 탁! 튀고 김이 모락 (퍼펙트면 불꽃까지)',
-  paddle_guitar: '칠 때 음표가 둥실 (퍼펙트면 더 많이)',
-  paddle_keyboard: '칠 때 키캡이 톡톡 (퍼펙트면 ㅋㅋㅋ)',
-  paddle_mouse: '칠 때 클릭 물결·화살표 (퍼펙트면 더블클릭)',
-  paddle_phone: '칠 때 하트·좋아요가 뿅뿅 (잘 칠수록 더 많이)',
-  paddle_duck: '칠 때 물이 첨벙·비눗방울 (잘 칠수록 더 많이)',
-  paddle_hammer: "칠 때 별이 팡 + '뿅!' (잘 칠수록 더 크게)",
-  paddle_xmas_cane: '칠 때 황금 별·눈가루가 반짝 (퍼펙트면 더 크게)',
-  paddle_xmas_gift: '칠 때 리본·별이 팡! (퍼펙트면 더 크게)',
-  ball_asteroid: '튈 때 충격파·돌 조각 + 탁구대에 충돌 자국 · 불꼬리 (스매시면 더 크게)',
+  paddle_pan: '칠 때 기름이 탁! 튀고 김이 모락',
+  paddle_guitar: '칠 때 음표가 둥실',
+  paddle_keyboard: '칠 때 키캡이 톡톡',
+  paddle_mouse: '칠 때 클릭 물결·화살표',
+  paddle_phone: '칠 때 하트·좋아요가 뿅뿅',
+  paddle_duck: '칠 때 물이 첨벙·비눗방울',
+  paddle_hammer: "칠 때 별이 팡 + '뿅!'",
+  paddle_xmas_cane: '칠 때 황금 별·눈가루가 반짝',
+  paddle_xmas_gift: '칠 때 리본·별이 팡!',
+  ball_asteroid: '튈 때 충격파·돌 조각 + 탁구대에 충돌 자국 · 불꼬리',
   ball_dragon: '튈수록 금이 더 가고 불씨가 튀어요 · 스매시 때 날개를 펼쳐요',
   ball_sun: '튈 때 불꽃 + 탁구대에 불꽃 자국 · 스매시면 플레어 폭발',
-  ball_xmas_snow: '튈 때 눈가루 · 날아갈 때 눈꽃 꼬리 (스매시면 더 크게)',
-  table_xmas_ginger: '공이 튀면 창문이 반짝·젤리 별 (스매시면 더 크게)',
-  table_xmas_sled: '공이 튀면 금빛 반짝·별 (스매시면 더 크게)',
-  bg_snow: '스매시 득점 시 특별한 연출 (마을 불빛·트리 점등·오로라·산타 썰매)',
-  head_xmas_crown: '눈결정이 반짝반짝 · 스매시·득점 때 눈결정 폭죽',
+  ball_xmas_snow: '튈 때 눈가루 · 날아갈 때 눈꽃 꼬리',
+  table_xmas_ginger: '공이 튀면 창문이 반짝·젤리 별',
+  table_xmas_sled: '공이 튀면 금빛 반짝·별',
+  bg_snow: '스매시 득점 시 특별한 연출',
+  head_crown: '보석이 반짝 · 퍼펙트·스매시·득점 때 빛줄기와 별이 솟아요',
+  head_halo: '빛 고리가 빙글 · 날개가 파닥 · 퍼펙트·스매시·득점 때 고리가 번쩍',
+  head_cloud: '가끔 보슬비·무지개 · 퍼펙트·스매시 때 번개가 찌릿',
+  head_flame: '랠리가 길수록 불이 커지고 · 퍼펙트·스매시 때 확 타올라요',
+  head_bear: '퍼펙트·득점 때 하트가 퐁퐁 · 놓치면 찌그러져요',
+  head_xmas_crown: '머리 위로 눈송이가 빙글빙글 · 스매시·득점 때 얼음꽃',
   body_xmas_tree: '꼬마전구가 차례로 반짝여요',
 };
 
