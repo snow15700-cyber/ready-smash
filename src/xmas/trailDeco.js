@@ -6,7 +6,7 @@
 //   그림자 안 드리움 · liteGuard 단계가 내려가면 랜턴·나무 장식·빛 번짐 개수를 줄임(InstancedMesh.count)
 import * as THREE from 'three';
 import { canvasTex, seeded } from '../arena-kit.js';
-import { CLIFF, TRAIL_BENCHES } from '../campusLayout.js';
+import { CLIFF, ISLAND_BRIDGES, TRAIL_BENCHES } from '../campusLayout.js';
 import { trailPoints } from '../campusTrail.js';
 import { lite } from '../plazaLook.js';
 import { photoClear } from './photoSpots.js';
@@ -29,6 +29,7 @@ function blocked(x, z, m = 0.3, pitch = true) {
   if (x < CLIFF.x0 + 0.5 || x > 33.2 || z < -30.3 || z > 38.2) return true;
   if (NO.some((r) => (pitch || r !== NO[1]) && inR(r, x, z, m))) return true; // 랜턴은 축구장 가장자리에 서도 됨
   if (Math.hypot(x + 2.6, z - 35.4) < 1.4) return true; // 낚시 게시판
+  if (x < CLIFF.x0 + 4.5 && ISLAND_BRIDGES.some((B) => Math.abs(z - B.z) < B.w / 2 + 0.9)) return true; // 🏝️ 섬 다리로 가는 길 입구
   if (TRAIL_BENCHES.some((B) => Math.hypot(x - B.x, z - B.z) < 1.6)) return true;
   return false;
 }

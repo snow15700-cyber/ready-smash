@@ -144,7 +144,7 @@ export const WEST_LANDS = {
 
 export function westLandView(k, id, tag) {
   const L = WEST_LANDS[id];
-  const { root } = buildCampus(); k.root.add(root);
+  const { root } = buildCampus(); k.root.add(root); root.getObjectByName('island')?.removeFromParent(); // 시안은 자기 땅을 그림 (실제 섬은 campusIsland.js)
   if (L.hide) hideOldWest(root, ...L.hide);
   landMass(k.root, L.loop, { open: L.open });
   for (const r of L.roads) road(k.root, r);
@@ -181,7 +181,7 @@ const MAKERS = { garage: buildGarage, furniture: buildFurnitureShop, realestate:
 const NAMES = { garage: '🚗 차고', furniture: '🛋️ 가구점', realestate: '🏢 부동산' };
 export function westLayoutView(k, id, tag) {
   const L = WEST_LANDS[3], P = WEST_LAYOUTS[id];
-  const { root } = buildCampus(); k.root.add(root);
+  const { root } = buildCampus(); k.root.add(root); root.getObjectByName('island')?.removeFromParent(); // 시안은 자기 땅을 그림 (실제 섬은 campusIsland.js)
   landMass(k.root, L.loop, { open: L.open });
   for (const r of P.roads) road(k.root, r);
   for (const b of L.bridges) bridge(k.root, ...b);

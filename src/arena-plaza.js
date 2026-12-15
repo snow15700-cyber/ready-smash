@@ -7,6 +7,8 @@ import * as THREE from 'three';
 import { addBox, std } from './arena-kit.js';
 import { buildCampus } from './campusBuild.js';
 import { fillProps } from './campusModels.js';
+import { ISLAND, ISLAND_BRIDGES, ISLAND_BUILDINGS, onIsland, onIslandBridge } from './campusLayout.js';
+import { ISLAND_LAMPS } from './campusIsland.js';
 import { ARMS, CLIFF, BF_BOAT, BF_DOCK, SEA_Y, onBfDock, BOARD, CAT_NOOK, DECK, FOUNTAIN, heightAt, KIM_SPOT, LIGHTHOUSES, MARKET, onPier, PARKING, PIER, PLANTERS, SHOP_SPOTS, STAIRS, SPAWN, SPOTS, TABLE_SPOTS, toWorld } from './campusLayout.js';
 import { DECK_TELE_Z } from './campusProps.js';
 import { ALLEY_LAMPS, REST_PLANTERS, SIGNPOST, STATUE } from './plazaInner.js';
@@ -46,17 +48,63 @@ const SHOPS = SHOP_SPOTS.map((sp) => {
 });
 const GACHA = SHOPS.find((s) => s.id === 'shop');
 
+// 🏝️ 서쪽 섬 (plaza.md 14장): 바다 = 네모 막기(섬 북·남 · 섬과 해안 사이 물길, 다리 2곳만 열림) + 둥근 모서리 4곳 = 돌린 네모로 깎음
+// + 건물 3채(🚗 차고·🏢 부동산·🛋️ 가구점, 밖 물건까지) + 가로등. 옛 서쪽 끝(CLIFF.x0 + 0.3)은 바다 막기의 동쪽 끝으로 남음
+const SEA_E = CLIFF.x0 + 0.3, ISL_PAD = 0.3;
+const islandBlocks = () => {
+  const I = ISLAND, r = I.r, out = [flat(I.x0 - 3, SEA_E, -30, I.z0 + ISL_PAD), flat(I.x0 - 3, SEA_E, I.z1 - ISL_PAD, 70)];
+  const gaps = ISLAND_BRIDGES.map((B) => [B.z - B.w / 2 + 0.35, B.z + B.w / 2 - 0.35]).sort((a, b) => a[0] - b[0]);
+  let z = I.z0; // 물길 (섬 동쪽 끝 ~ 해안)
+  for (const [g0, g1] of gaps) { out.push(flat(I.x1 - ISL_PAD, SEA_E, z, g0)); z = g1; }
+  out.push(flat(I.x1 - ISL_PAD, SEA_E, z, I.z1));
+  for (const [cx, cz, dx, dz] of [[I.x0 + r, I.z0 + r, -1, -1], [I.x1 - r, I.z0 + r, 1, -1], [I.x0 + r, I.z1 - r, -1, 1], [I.x1 - r, I.z1 - r, 1, 1]]) {
+    out.push({ x: cx, z: cz, yaw: Math.atan2(-dz, dx), x0: r - ISL_PAD, x1: r * 2.5, z0: -r, z1: r }); // 모서리 원 바깥 (대각선 방향 바깥쪽)
+  }
+  return out;
+};
+const HB = ISLAND_BUILDINGS, circ = ([x, z], r) => ({ x, z, r });
+const ISLAND_BLOCKS = [
+  ...islandBlocks(),
+  box(HB.garage, -2.75, 1.95, -2.45, 2.35), // 🚗 차고 (옆 화단까지 — 앞 돌길은 밟음)
+  box(HB.realestate, -2.55, 2.5, -2.1, 2.8), // 🏢 부동산 (진열창 앞 꽃 상자까지 — 옆(+x) 문 앞은 열림)
+  circ(toWorld(HB.realestate, -2.1, 3.85), 1.05), // 부동산 앞 탁구 원탁·의자
+  circ(toWorld(HB.realestate, 2.85, 2.1), 0.35), // 문 옆 나무 의자
+  box(HB.furniture, -3.45, 3.45, -2.4, 2.75), // 🛋️ 가구점 (진열창 앞 화분까지)
+  box(HB.furniture, 3.45, 5.5, 0.4, 2.95), // 가구점 옆 밖 의자 세트
+  ...ISLAND_LAMPS.map(([x, z]) => flat(x - 0.25, x + 0.25, z - 0.25, z + 0.25)),
+];
+// 섬 ↔ 광장은 다리 한가운데를 지나감 (plazaView.js planWalk gates — 모서리 2개로는 물길을 못 돌아감)
+const BRIDGE_X = (ISLAND.x1 + CLIFF.x0) / 2;
+const ISLAND_GATE = { in: (x) => x < BRIDGE_X - 0.01, doors: ISLAND_BRIDGES.map((B) => [BRIDGE_X, B.z]) };
+// 섬 둘레 바다를 누르면 가까운 땅으로 (섬 안쪽 0.9m · 해안 안쪽 · 다리 위는 그대로)
+function snapIsland([x, z]) {
+  if (x >= SEA_E || z > CLIFF.face - 0.5 || onIsland(x, z, -0.9) || onIslandBridge(x, z)) return [x, z];
+  const I = ISLAND, r = I.r - 0.9;
+  let ix = Math.min(Math.max(x, I.x0 + I.r), I.x1 - I.r), iz = Math.min(Math.max(z, I.z0 + I.r), I.z1 - I.r);
+  const dx = x - ix, dz = z - iz, d = Math.hypot(dx, dz) || 1;
+  if (d > r) { ix += (dx / d) * r; iz += (dz / d) * r; } else { ix = x; iz = z; }
+  const land = [SEA_E + 0.5, z];
+  return Math.hypot(ix - x, iz - z) <= Math.hypot(land[0] - x, 0) ? [ix, iz] : land;
+}
+for (const o of ISLAND_BLOCKS) o.west = true; // plazaView.js planWalk: 광장 안 길 찾기에서는 이 모서리들을 안 봄
+const ISLAND_CAM = [ // 카메라 막기 (지붕 꼭대기 — 부동산은 열쇠·굴뚝까지)
+  box(HB.garage, -2.0, 2.0, -2.5, 2.4, { y1: 3.2 }),
+  box(HB.realestate, -2.7, 2.7, -2.4, 2.4, { y1: 5.4 }),
+  box(HB.furniture, -3.6, 3.6, -2.5, 2.5, { y1: 4.9 }),
+];
+
 // 걸을 수 있는 곳 (m)
 export const PLAZA = {
   // 12/1 사용자: 광장 바깥 잔디도 눌러서 걸어감 — 서쪽 축구장·주차 빌딩 둘레 · 북쪽 본관 앞 · 동쪽 풀밭 · 남쪽 절벽 끝 앞까지
-  minX: CLIFF.x0 + 0.3, maxX: 31, minZ: -28.6, // 12/12 🚶 둘레길(xmas.md 8단계): 서쪽 땅 끝(주차 빌딩 뒤)·북쪽 본관 밑(기둥은 blocks)까지
+  minX: ISLAND.x0 + 0.35, maxX: 31, minZ: -28.6, // 12/15 🏝️ 서쪽 섬(plaza.md 14장)까지 — 섬 둘레 바다는 아래 ISLAND_BLOCKS // 12/12 🚶 둘레길(xmas.md 8단계): 서쪽 땅 끝(주차 빌딩 뒤)·북쪽 본관 밑(기둥은 blocks)까지
   maxZ: ARMS[0].z1 - 0.35, // 남·동쪽은 'ㄷ자' 낚시 선착장까지 (14장 1b — 항구·바다·계단 옆·절벽 끝은 아래 blocks로 막음)
   floorMin: PIER.y, // 가장 낮은 바닥 (바닥 클릭 계산용)
   heightAt, // 서 있는 바닥 높이 (데크 위 0.25m · 계단 · 낚시 판 −4.35m)
   onPier, // 낚시 판 위인지 (4단계 ②: '🎣 낚시하기' 버튼)
   // 돌계단 2개 — 데크 서쪽·동쪽 (plazaView.js planWalk: 광장 ↔ 낚시 판은 가까운 계단의 입구 top · 계단 아래 bottom을 지나감)
   stairs: STAIRS.map((S) => ({ ...S, top: [(S.x0 + S.x1) / 2, S.z0 - 0.7], bottom: [(S.x0 + S.x1) / 2, S.z1 + 0.5] })),
-  gates: [{ in: (x, z) => onBfDock(x, z, 0.3) && x < PIER.x0 - 0.3, door: [PIER.x0 - 0.6, 44.2] }], // 🐋 대어잡이 부두 ↔ 선착장 (건너는 판 입구)
+  gates: [{ in: (x, z) => onBfDock(x, z, 0.3) && x < PIER.x0 - 0.3, door: [PIER.x0 - 0.6, 44.2] }, ISLAND_GATE], // 🐋 대어잡이 부두 ↔ 선착장 (건너는 판 입구) · 🏝️ 섬 ↔ 광장 (다리 2개)
+  snapEnd: snapIsland,
   spawn: SPAWN, // 처음 서는 곳 (분수 남쪽, 북쪽 가게를 바라봄). 가게 문까지 약 13m(걸어서 3초)
   shops: SHOPS,
   tables: TABLES,
@@ -100,6 +148,7 @@ export const PLAZA = {
     flat(SPOTS.deck.x - 6.15, SPOTS.deck.x - 4.25, SPOTS.deck.z + 0.05, SPOTS.deck.z + 0.75), flat(SPOTS.deck.x + 4.25, SPOTS.deck.x + 6.15, SPOTS.deck.z + 0.05, SPOTS.deck.z + 0.75),
     flat(SPOTS.deck.x - 0.85, SPOTS.deck.x + 0.85, SPOTS.deck.z - (DECK.z1 - DECK.z0) / 2 + 0.15, SPOTS.deck.z - (DECK.z1 - DECK.z0) / 2 + 0.45),
     ...(SEASON_XMAS ? CAMPFIRE_BLOCKS : []),
+    ...ISLAND_BLOCKS,
   ],
   // 카메라가 못 들어가는 곳 (가게·건물·본관 기둥·유리 막대). 가게는 따로 더함
   camBlocks: [
@@ -110,6 +159,7 @@ export const PLAZA = {
     flat(-7.5, -0.5, -28.5, -19.5), flat(10, 16, -24, -16), flat(-34, -30, -27, -21), // 본관 검은 돌 기둥
     { ...flat(MARKET.x - MARKET.w / 2, MARKET.x + MARKET.w / 2, PIER.z0, MARKET.z + MARKET.d / 2), y0: PIER.y, y1: PIER.y + 4.3 }, // 횟집 (낚시 14장 1b, 지붕 위 초밥까지)
     box(PARKING, -7.6, 8.6, -5.4, 3.3, { y1: 9.5 }), // 🚗 2층 주차 빌딩 (광장 서쪽 밖, commute.md 3장)
+    ...ISLAND_CAM,
     { ...flat(-36.3, 8.3, -30.3, -16.7), y0: 12.6, y1: 26.5 }, { ...flat(-0.3, 40.3, -25.3, -14.2), y0: 8.1, y1: 19.5 }, // 유리 막대 ①·②
   ],
   // 눌러서 뭔가 되는 곳 (광장 20장 ② 기능): 안쪽 좌표 클릭 상자 [x0, x1, z0, z1, 높이] — plazaView.js pick → ui/plaza.js onSpot

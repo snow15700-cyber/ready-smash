@@ -76,6 +76,8 @@ export const BUILDING_VIEWS = [
     build(k) { return measureView(k); } },
   { id: 'M-0', size: 'M', ref: 'map', name: '탁구대 둘레 8m(빨간 원) + 넓힐 땅 후보', note: '빨간 원 안에는 건물을 안 놓음 · A = 동쪽 바다 쪽 새 땅 · B = 서쪽 새 땅',
     build(k) { return clearView(k); } },
+  { id: 'M-3', size: 'M', ref: 'map', name: '실제 광장 + 🏝️ 서쪽 섬 (12/15)', note: '게임에 들어간 섬 · 나무 다리 2개 · 차고·부동산·가구점 (plaza.md 14장)',
+    build(k) { const { root } = buildCampus(); k.root.add(root); return { noChar: true, cam: { target: [-33, 0, 8], dir: [0.02, 2.4, 1], dist: 112 } }; } },
   { id: 'B-1', size: 'B', ref: '0-4', name: '🚗 작은 차고', note: '둥근 지붕 + 민트 갈빗대 · 파란 셔터 · 빨간 로드스터 · 3.4×4.4m',
     build(k) { ground(k, 9, 10); k.root.add(buildGarage()); return { spawn: [2.3, 3.6], cam: { target: [0, 1.1, 0.8], dir: [-0.75, 0.75, 1], dist: 15 } }; } },
   { id: 'B-2', size: 'B', ref: '0-5', name: '🛋️ 가구점', note: '주황 기와 · 줄무늬 차양 · 진열창 안 소파·스탠드 · 밖 의자 세트 · 6.6×4.4m',

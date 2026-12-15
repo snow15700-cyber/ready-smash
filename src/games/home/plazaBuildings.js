@@ -20,6 +20,13 @@ function sign(p, text, cols, w, h, x, y, z, ry = 0, bg = '#fffaf0') {
   m.position.set(x, y, z); m.rotation.y = ry; p.add(m);
   return m;
 }
+// 밤에 켜지는 가게 안 불빛 판 (창 너머 벽·진열장 뒤) — 광장 plazaSky가 userData.glow [낮, 밤]으로 밝기를 바꿈 (진짜 빛 없이 가볍게)
+function nightPanel(p, w, h, x, y, z, ry = 0) {
+  const m = new THREE.MeshStandardMaterial({ color: 0xf6e6c8, emissive: 0xffc878, emissiveIntensity: 0, roughness: 0.9 });
+  m.userData.glow = [0, 0.85];
+  const pl = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); pl.position.set(x, y, z); pl.rotation.y = ry; p.add(pl);
+  return pl;
+}
 // 꽃 화단 (네모 테두리 + 덤불 + 꽃 점)
 function flowerBed(p, x, z, w, d, seed = 1) {
   const r = seeded(seed);
@@ -67,7 +74,7 @@ function tileSlope(p, W, zEave, yEave, zRidge, yRidge, cols, x = 0) {
 }
 
 /* 🚗 작은 차고 (참고 0-4): 둥근(아치) 지붕 + 민트 갈빗대 · 크림 벽 + 민트 아랫단 · 파란 셔터 문(반쯤 열림) · 빨간 로드스터 · 우편함·화분·화단·돌길 */
-export function buildGarage() {
+export function buildGarage({ light = true } = {}) { // light = 안 불빛(PointLight) — 광장(게임)에서는 끔: 진짜 빛은 모든 재질을 무겁게 함
   const g = new THREE.Group();
   const W = 3.4, D = 4.4, H = 2.0, B = 0.16;
   rbox(g, W + 0.3, B, D + 0.3, toon(COL.slab), 0, B / 2, 0, 0.05);
@@ -112,7 +119,8 @@ export function buildGarage() {
   // 안: 빨간 로드스터 + 작업대·공구판
   const car = makeCar('roadster', 0xe0333c); car.scale.setScalar(0.62); car.rotation.y = Math.PI; car.position.set(-0.3, B + 0.02, 0.35); g.add(car);
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff0c8 })); bulb.position.set(0, B + 2.3, -0.3); g.add(bulb);
-  const inl = new THREE.PointLight(0xffe2b0, 2.2, 6, 1.4); inl.position.set(0, B + 2.1, 0); g.add(inl); // 안 불빛 (어두운 굴 안 같지 않게)
+  if (light) { const inl = new THREE.PointLight(0xffe2b0, 2.2, 6, 1.4); inl.position.set(0, B + 2.1, 0); g.add(inl); } // 안 불빛 (어두운 굴 안 같지 않게)
+  nightPanel(g, W - 0.4, 1.7, 0, B + 1.0, -D / 2 + 0.1); // 밤: 안쪽 뒷벽이 따뜻하게
   g.userData.car = car;
   rbox(g, 0.9, 0.06, 0.5, toon(0x4a72b0), 1.1, B + 0.75, -1.55, 0.02);
   for (const sx of [-1, 1]) rbox(g, 0.05, 0.74, 0.05, steel, 1.1 + sx * 0.4, B + 0.37, -1.55, 0.01);
@@ -171,6 +179,7 @@ export function buildFurnitureShop() {
   for (const x of [-2.15, -0.45]) { rbox(gi, 0.16, 0.26, 0.16, toon(0x3b3f48), x, 2.25, D / 2 + 0.17, 0.04); const lt = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe2a8 })); lt.position.set(x, 2.22, D / 2 + 0.26); gi.add(lt); }
   // 진열창 안: 소파·스탠드·러그·화분·의자
   const show = new THREE.Group(); show.position.y = 0.04; gi.add(show);
+  nightPanel(gi, W - 0.5, H - 0.4, 0, (H - 0.4) / 2 + 0.1, -D / 2 + 0.1); // 밤: 진열창·문 너머 가게 안이 따뜻하게
   const rug = makeFurniture('rug'); rug.scale.setScalar(0.9); rug.position.set(1.2, 0, 0.6); show.add(rug);
   sofa(show, 1.15, 0.35);
   const lamp = makeFurniture('lamp'); lamp.position.set(2.45, 0, 0.2); show.add(lamp);
@@ -232,7 +241,7 @@ function scaleSlope(p, W, zEave, yEave, zRidge, yRidge, x = 0) {
   const tw = 0.38, th = 0.42, rows = Math.max(4, Math.round(len / 0.3)), n = Math.ceil(W / tw);
   const sh = new THREE.Shape(), r = 0.17;
   sh.moveTo(-tw / 2 + r, 0); sh.lineTo(tw / 2 - r, 0); sh.quadraticCurveTo(tw / 2, 0, tw / 2, r); sh.lineTo(tw / 2, th); sh.lineTo(-tw / 2, th); sh.lineTo(-tw / 2, r); sh.quadraticCurveTo(-tw / 2, 0, -tw / 2 + r, 0);
-  const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.045, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 1, curveSegments: 4 });
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: false, curveSegments: 3 }); // 가볍게 (기와 약 300장)
   geo.rotateX(-Math.PI / 2); geo.rotateY(dir > 0 ? 0 : Math.PI); // 둥근 아래 끝 = 처마 쪽
   const inst = new THREE.InstancedMesh(geo, toon(0xffffff), rows * (n + 1));
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), c = new THREE.Color(), rr = seeded(rows * 13 + n);
@@ -277,7 +286,7 @@ function miniHouse(kind) {
 // 큰 금 열쇠 (참고 0-7: 지붕 위 비스듬히) — 머리 = 집 모양 오각형 + 집 모양 구멍, 자루 + 이 2개. 납작하게 누운 상태(+x = 자루 끝)
 function bigKey() {
   const g = new THREE.Group(), gold = new THREE.MeshStandardMaterial({ color: RE.gold, metalness: 0.3, roughness: 0.28, emissive: 0x6a4a00, emissiveIntensity: 0.35 });
-  gold.userData.glow = [0.35, 0.8]; // 밤에 조금 더 반짝 (광장 밤 불빛)
+  gold.userData.glow = [0.35, 1.25]; // 밤에 조금 더 반짝 (광장 밤 불빛)
   const house = (w, h, roof) => { const s = new THREE.Shape(); s.moveTo(-w / 2, -h / 2); s.lineTo(w / 2, -h / 2); s.lineTo(w / 2, h / 2 - roof); s.lineTo(0, h / 2); s.lineTo(-w / 2, h / 2 - roof); s.lineTo(-w / 2, -h / 2); return s; };
   const head = house(1.05, 1.2, 0.42); head.holes.push(house(0.56, 0.68, 0.24));
   const hg = new THREE.ExtrudeGeometry(head, { depth: 0.14, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 2 });
@@ -318,6 +327,7 @@ export function buildRealEstate() {
     if (sx > 0) { rbox(gi, 0.12, H - 0.1, 0.14, timber, X, (H - 0.1) / 2, -D / 2 + 1.75, 0.03); rbox(gi, 0.12, 0.14, 1.2, timberDk, X, 1.55, -D / 2 + 0.95, 0.03); }
   }
   // 진열창 안: 나무 받침 3개 + 집 모형 3채
+  nightPanel(gi, 3.4, 1.65, -W / 2 + 2.05, 1.38, D / 2 - 0.95); // 밤: 진열장 뒤 따뜻한 불빛
   ['log', 'cream', 'glass'].forEach((kind, i) => {
     const x = -W / 2 + 0.95 + i * 1.12, z = D / 2 - 0.45;
     rbox(gi, 0.86, 0.06, 0.5, toon(0xc59565), x, 0.68, z, 0.02);
