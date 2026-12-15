@@ -21,7 +21,7 @@ let active = false, pity = null, nextPity = null;
 
 /* ───────── 화면 (처음 열 때 한 번 만든다) ───────── */
 const el = {};
-let g2 = null, W = 0, H = 0, DPR = 1;
+let g2 = null, W = 0, H = 0, DPR = 1, bodyFont = 'system-ui, sans-serif';
 function build() {
   if (el.root) return;
   const root = document.createElement('div');
@@ -36,12 +36,13 @@ function build() {
   const q = (s) => root.querySelector(s);
   Object.assign(el, { root, stage: q('.gs-stage'), three: q('.gs-three'), reveal: q('.gs-reveal'), sum: q('.gs-sum'), exit: q('.gs-exit'), coins: q('.gs-coins'),
     hint: q('.gs-hint'), btns: q('.gs-btns'), pity: q('.gs-pity'), pityTxt: q('.gs-pity span'), pityBar: q('.gs-pity i') });
-  // CPU로 그리는 그림판(willReadFrequently = 크롬·엣지가 그래픽 칩 가속을 끔): 12/15 Intel Iris Xe + 엣지에서
-  // 공 깨기·전설 등장처럼 2D가 가장 바쁜 순간마다 그래픽 칩 전체가 리셋됨(2D 리셋 → 뒤 3D도 꺼짐) → 뽑기 화면은 그래픽 칩을 안 쓰게
-  g2 = el.stage.getContext('2d', { willReadFrequently: true });
+  // 2D 가속 그림판: 매 프레임 그라데이션·shadowBlur·블렌드 전환 폭주를 없애고 스프라이트 캐시로 그려 GPU 부담을 크게 줄임
+  g2 = el.stage.getContext('2d');
+  bodyFont = getComputedStyle(document.body).fontFamily || bodyFont;
+  initSprites();
   // 그래픽 리셋 기록 (원인 찾기용, ui/crash.js의 최근 오류 20개에 같이 남김)
   el.stage.addEventListener('contextlost', () => noteGL('2D 리셋'));
-  el.stage.addEventListener('contextrestored', () => noteGL('2D 돌아옴'));
+  el.stage.addEventListener('contextrestored', () => { noteGL('2D 돌아옴'); if (active) layout(); });
   // 입력
   el.stage.addEventListener('pointerdown', (e) => {
     A.initAudio();
@@ -131,12 +132,25 @@ const SND = {
 
 /* ───────── 무대 배치 ───────── */
 let tableY = 0, tableW = 0, tableD = 0, CX = 0, CY = 0;
+let tableGrad = null, tableShine = null, pillarGrad = null, pillarCore = null;
 function layout() {
   tableW = Math.min(W * 0.94, 820);
   const narrow = W < 620; // 좁은 화면(휴대폰)은 10개를 두 줄로 → 탁구대를 깊게
   tableD = narrow ? Math.min(200, H * 0.27) : Math.min(130, H * 0.16);
   tableY = H * (narrow ? 0.5 : 0.58);
   CX = W / 2; CY = H * 0.42 - 60; // 전설 탁구채 자리 (아래 글자만큼 위로)
+  if (g2) {
+    const top = tableY - tableD * 0.15, bot = tableY + tableD, l = CX - tableW / 2, r = CX + tableW / 2;
+    tableGrad = g2.createLinearGradient(0, top, 0, bot);
+    tableGrad.addColorStop(0, '#2a5db0'); tableGrad.addColorStop(1, '#1c468c');
+    tableShine = g2.createLinearGradient(l, 0, r, 0);
+    tableShine.addColorStop(0, 'rgba(255,255,255,0)'); tableShine.addColorStop(0.5, 'rgba(255,255,255,.08)'); tableShine.addColorStop(1, 'rgba(255,255,255,0)');
+    const pw = Math.min(320, W * 0.5);
+    pillarGrad = g2.createLinearGradient(CX - pw / 2, 0, CX + pw / 2, 0);
+    pillarGrad.addColorStop(0, 'rgba(255,220,140,0)'); pillarGrad.addColorStop(0.5, 'rgba(255,236,190,0.35)'); pillarGrad.addColorStop(1, 'rgba(255,220,140,0)');
+    pillarCore = g2.createLinearGradient(CX - pw / 6, 0, CX + pw / 6, 0);
+    pillarCore.addColorStop(0, 'rgba(255,255,255,0)'); pillarCore.addColorStop(0.5, 'rgba(255,255,240,0.4)'); pillarCore.addColorStop(1, 'rgba(255,255,255,0)');
+  }
   for (const b of balls) { b.tx = slotX(b.idx, b.n); b.ty = slotY(b.idx, b.n); b.r0 = ballR(b.n); }
 }
 const cols = (n) => (n === 1 ? 1 : W < 620 ? 5 : 10);
@@ -220,6 +234,7 @@ function start(list, newPity) {
 }
 
 function upgrade(b, stage, { big = true } = {}) {
+  b.prevStage = STAGE[b.stage];
   b.colFrom = b.col; b.colTo = COL[STAGE[stage]]; b.colK = 0; b.stage = stage;
   b.glowT = stage === 2 ? 1 : 0.75;
   const c = COL[STAGE[stage]].glow;
@@ -289,7 +304,7 @@ function breakBall(b) {
   const g = b.res.grade, c = COL[g];
   const x = b.x, y = b.y - b.lift;
   // 껍데기 두 쪽 + 조각
-  for (const side of [-1, 1]) halves.push({ x, y, r: b.r, col: b.col, side, vx: side * rand(120, 220) * (b.r / 50), vy: -rand(300, 480) * (b.r / 50), rot: 0, vr: side * rand(4, 8), life: 1.1 });
+  for (const side of [-1, 1]) halves.push({ x, y, r: b.r, col: b.col, stage: STAGE[b.stage], side, vx: side * rand(120, 220) * (b.r / 50), vy: -rand(300, 480) * (b.r / 50), rot: 0, vr: side * rand(4, 8), life: 1.1 });
   chips(b, g === 'common' ? 14 : 22);
   ring(x, y, c.glow, b.r * (g === 'common' ? 3 : 5), g === 'common' ? 3 : 5);
   if (count === 10 && g !== 'legend') {
@@ -595,7 +610,7 @@ function update(dt) {
     if (p.k === 'rocket' && (p.vy >= -30 || p.y <= p.ty)) { p.life = 0; explode(p.x, p.y); }
   }
   parts = parts.filter((p) => p.life > 0 && p.y < H + 60);
-  if (parts.length > 900) parts.splice(0, parts.length - 900);
+  if (parts.length > 550) parts.splice(0, parts.length - 550);
   for (const r of rings) r.t += dt;
   rings = rings.filter((r) => r.t < r.dur);
   for (const h of halves) { h.vy += 1400 * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.rot += h.vr * dt; h.life -= dt; }
@@ -631,12 +646,84 @@ function onLanded() {
   });
 }
 
+/* ───────── 미리 그려 둔 스프라이트 (매 프레임 그라데이션·베지어·shadowBlur 폭주 방지) ───────── */
+const SPR = { dust: null, halo: null, rays: null, ballRays: null, glow: {}, sphere: {}, star: {} };
+function makeSpr(w, h, fn) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  return c;
+}
+function initSprites() {
+  if (SPR.dust) return;
+  SPR.dust = makeSpr(64, 64, (g) => {
+    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,214,120,1)'); gr.addColorStop(1, 'rgba(255,214,120,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  });
+  for (const k of STAGE) {
+    const c = COL[k];
+    SPR.glow[k] = makeSpr(128, 128, (g) => {
+      const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+      gr.addColorStop(0, rgb(c.glow, 1)); gr.addColorStop(1, rgb(c.glow, 0));
+      g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    });
+    SPR.sphere[k] = makeSpr(128, 128, (g) => {
+      const r = 62;
+      const gr = g.createRadialGradient(64 - r * 0.35, 64 - r * 0.4, r * 0.05, 64, 64, r);
+      gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.28, rgb(c.base)); gr.addColorStop(1, rgb(c.shade));
+      g.fillStyle = gr; g.beginPath(); g.arc(64, 64, r, 0, Math.PI * 2); g.fill();
+    });
+  }
+  SPR.halo = makeSpr(256, 256, (g) => {
+    const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+    gr.addColorStop(0, rgb(COL.legend.glow, 0.55)); gr.addColorStop(0.45, rgb(COL.legend.glow, 0.18)); gr.addColorStop(1, rgb(COL.legend.glow, 0));
+    g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+  });
+  SPR.rays = makeSpr(512, 512, (g) => {
+    const R = 256, n = 16;
+    const gr = g.createRadialGradient(0, 0, 0, 0, 0, R);
+    gr.addColorStop(0, rgb(COL.legend.glow, 0.32)); gr.addColorStop(0.6, rgb(COL.legend.glow, 0.08)); gr.addColorStop(1, rgb(COL.legend.glow, 0));
+    g.translate(R, R); g.fillStyle = gr;
+    for (let i = 0; i < n; i++) {
+      const w = i % 2 ? 0.07 : 0.12;
+      g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, R, -w, w); g.closePath(); g.fill();
+      g.rotate((Math.PI * 2) / n);
+    }
+  });
+  SPR.ballRays = makeSpr(256, 256, (g) => {
+    const R = 124;
+    const lg = g.createLinearGradient(0, 0, R, 0);
+    lg.addColorStop(0, rgb(COL.legend.glow, 0.5)); lg.addColorStop(1, rgb(COL.legend.glow, 0));
+    g.translate(128, 128); g.fillStyle = lg;
+    for (let i = 0; i < 8; i++) {
+      g.rotate(Math.PI / 4);
+      g.beginPath(); g.moveTo(0, -6); g.lineTo(R, 0); g.lineTo(0, 6); g.closePath(); g.fill();
+    }
+  });
+}
+function starSpr(col) {
+  const key = `${col[0] | 0},${col[1] | 0},${col[2] | 0}`;
+  if (!SPR.star[key]) {
+    SPR.star[key] = makeSpr(64, 64, (g) => {
+      const s = 30;
+      g.translate(32, 32); g.fillStyle = rgb(col, 1); g.beginPath();
+      for (let i = 0; i < 4; i++) {
+        g.rotate(Math.PI / 2);
+        g.moveTo(0, 0); g.quadraticCurveTo(s * 0.12, s * 0.12, s, 0); g.quadraticCurveTo(s * 0.12, -s * 0.12, 0, 0);
+      }
+      g.fill();
+    });
+  }
+  return SPR.star[key];
+}
+
 /* ───────── 그리기 ───────── */
 function draw() {
   // 매 프레임 배율을 다시 정하고 판 전체(실제 픽셀)를 지운다: 그래픽이 잠깐 리셋되면 브라우저가 그림판을 되살리면서
   // 배율이 1배로 돌아가 왼쪽 위에만 작게 그려지고 나머지에 옛 그림이 남던 것 (12/15 LG 그램·엣지 화면 배율 150%)
   g2.setTransform(1, 0, 0, 1, 0, 0);
-  g2.globalAlpha = 1; g2.globalCompositeOperation = 'source-over'; g2.shadowBlur = 0;
+  g2.globalAlpha = 1; g2.globalCompositeOperation = 'source-over';
   g2.clearRect(0, 0, el.stage.width, el.stage.height);
   g2.setTransform(DPR, 0, 0, DPR, 0, 0);
   g2.save();
@@ -652,7 +739,11 @@ function draw() {
   if (!hero) for (const ic of icons) drawIcon(ic);
   for (const b of balls) if (!b.broken && (!hero || b.res.grade === 'legend')) drawBall(b);
   for (const h of halves) drawHalf(h);
-  for (const r of rings) drawRing(r);
+  if (rings.length) {
+    g2.globalCompositeOperation = 'lighter';
+    for (const r of rings) drawRing(r);
+    g2.globalCompositeOperation = 'source-over';
+  }
   drawParts();
   g2.restore();
   if (fx.flash > 0.01) { g2.fillStyle = `rgba(255,252,240,${Math.min(1, fx.flash)})`; g2.fillRect(0, 0, W, H); }
@@ -662,18 +753,14 @@ function drawTable() {
   const top = tableY - tableD * 0.15, bot = tableY + tableD, inset = tableW * 0.06;
   const l = CX - tableW / 2, r = CX + tableW / 2;
   // 윗면 (살짝 원근)
-  const grad = g2.createLinearGradient(0, top, 0, bot);
-  grad.addColorStop(0, '#2a5db0'); grad.addColorStop(1, '#1c468c');
-  g2.fillStyle = grad;
+  g2.fillStyle = tableGrad || '#23529e';
   g2.beginPath(); g2.moveTo(l + inset, top); g2.lineTo(r - inset, top); g2.lineTo(r, bot); g2.lineTo(l, bot); g2.closePath(); g2.fill();
   g2.strokeStyle = 'rgba(255,255,255,.85)'; g2.lineWidth = 3; g2.stroke();
   g2.beginPath(); g2.moveTo(CX, top); g2.lineTo(CX, bot); g2.lineWidth = 2; g2.strokeStyle = 'rgba(255,255,255,.55)'; g2.stroke();
   // 앞 두께
   g2.fillStyle = '#132f63'; g2.fillRect(l, bot, tableW, 12);
   // 윗면 반사광
-  const sh = g2.createLinearGradient(l, 0, r, 0);
-  sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.5, 'rgba(255,255,255,.08)'); sh.addColorStop(1, 'rgba(255,255,255,0)');
-  g2.fillStyle = sh; g2.fillRect(l, top, tableW, bot - top);
+  if (tableShine) { g2.fillStyle = tableShine; g2.fillRect(l, top, tableW, bot - top); }
 }
 function drawShadow(b) {
   if (b.broken || b.state === 'wait') return;
@@ -681,11 +768,6 @@ function drawShadow(b) {
   const k = clamp(1 - h / 400, 0.15, 1);
   g2.fillStyle = `rgba(0,0,0,${0.3 * k})`;
   g2.beginPath(); g2.ellipse(b.flyFrom ? b.flyFrom[0] : b.x, b.ty + b.r0 * 0.85, b.r0 * 0.9 * k, b.r0 * 0.22 * k, 0, 0, Math.PI * 2); g2.fill();
-}
-function ballGrad(r, col) {
-  const gr = g2.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.05, 0, 0, r);
-  gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.28, rgb(col.base)); gr.addColorStop(1, rgb(col.shade));
-  return gr;
 }
 function drawBall(b) {
   const r = b.r;
@@ -695,39 +777,56 @@ function drawBall(b) {
   if (b.stage === 2) { y += Math.sin(nowT * 3) * 3; x += rand(-1, 1) * 1.2; }
   else if (b.state === 'rest' && mode === 'tap') y += Math.sin(nowT * 2.4 + b.idx) * 1.2;
   if (b.state === 'wait') return;
+  const st = STAGE[b.stage];
   const pulse = 0.85 + Math.sin(nowT * 4 + b.idx) * 0.15;
-  // 바깥 빛
+  // 바깥 빛 (미리 그려 둔 스프라이트 사용)
   if (b.glow > 0.02) {
     const R = r * (b.stage === 2 ? 4 : 2.8);
-    const gg = g2.createRadialGradient(x, y, r * 0.6, x, y, R);
-    gg.addColorStop(0, rgb(b.col.glow, 0.55 * b.glow * pulse)); gg.addColorStop(1, rgb(b.col.glow, 0));
     g2.globalCompositeOperation = 'lighter';
-    g2.fillStyle = gg; g2.beginPath(); g2.arc(x, y, R, 0, Math.PI * 2); g2.fill();
+    g2.globalAlpha = 0.55 * b.glow * pulse;
+    g2.drawImage(SPR.glow[st], x - R, y - R, R * 2, R * 2);
     if (b.stage === 2) { // 금빛 공 주위의 작은 빛살
+      const L = r * (2.4 + Math.sin(nowT * 5) * 0.25);
       g2.save(); g2.translate(x, y); g2.rotate(nowT * 0.6);
-      for (let i = 0; i < 8; i++) { g2.rotate(Math.PI / 4); const L = r * (2.2 + Math.sin(nowT * 5 + i) * 0.4); const lg = g2.createLinearGradient(0, 0, L, 0); lg.addColorStop(0, rgb(b.col.glow, 0.5 * b.glow)); lg.addColorStop(1, rgb(b.col.glow, 0)); g2.fillStyle = lg; g2.beginPath(); g2.moveTo(0, -r * 0.12); g2.lineTo(L, 0); g2.lineTo(0, r * 0.12); g2.fill(); }
+      g2.globalAlpha = b.glow;
+      g2.drawImage(SPR.ballRays, -L, -L, L * 2, L * 2);
       g2.restore();
     }
+    g2.globalAlpha = 1;
     g2.globalCompositeOperation = 'source-over';
   }
   g2.save();
   g2.translate(x, y + r);
   g2.scale(1 + b.squash, 1 - b.squash);
   g2.translate(0, -r);
-  g2.fillStyle = ballGrad(r, b.col);
-  g2.beginPath(); g2.arc(0, 0, r, 0, Math.PI * 2); g2.fill();
-  // 이음매 (탁구공 가운데 줄)
+  const d = r * 2.06;
+  if (b.colK < 1 && b.prevStage) {
+    g2.drawImage(SPR.sphere[b.prevStage], -d / 2, -d / 2, d, d);
+    g2.globalAlpha = ease(b.colK);
+    g2.drawImage(SPR.sphere[st], -d / 2, -d / 2, d, d);
+    g2.globalAlpha = 1;
+  } else {
+    g2.drawImage(SPR.sphere[st], -d / 2, -d / 2, d, d);
+  }
+  // 이음매 (탁구공 가운데 줄) + 금 (shadowBlur 대신 겹친 선으로 GPU 가우시안 블러 제거)
   g2.save(); g2.beginPath(); g2.arc(0, 0, r, 0, Math.PI * 2); g2.clip();
   g2.strokeStyle = 'rgba(0,0,0,.08)'; g2.lineWidth = Math.max(1, r * 0.03);
   g2.beginPath(); g2.ellipse(0, r * 0.05, r * 1.0, r * 0.32, -0.25 + b.spin * 0.1, 0, Math.PI); g2.stroke();
-  // 금 (등급 색 빛이 새어 나온다)
   for (const c of b.cracks) {
     const n = Math.max(2, Math.ceil(c.pts.length * c.t));
-    g2.beginPath(); c.pts.slice(0, n).forEach(([px, py], i) => (i ? g2.lineTo(px * r, py * r) : g2.moveTo(px * r, py * r)));
-    g2.shadowColor = rgb(b.stage ? b.col.glow : [120, 130, 150]); g2.shadowBlur = b.stage ? r * 0.35 : 0;
-    g2.strokeStyle = b.stage ? rgb(b.col.glow) : 'rgba(80,88,104,.75)'; g2.lineWidth = Math.max(1.5, r * 0.06); g2.lineJoin = 'round'; g2.stroke();
-    g2.shadowBlur = 0;
-    if (b.stage) { g2.strokeStyle = 'rgba(255,255,255,.95)'; g2.lineWidth = Math.max(0.8, r * 0.022); g2.stroke(); }
+    g2.beginPath();
+    for (let i = 0; i < n; i++) {
+      const [px, py] = c.pts[i];
+      if (i) g2.lineTo(px * r, py * r); else g2.moveTo(px * r, py * r);
+    }
+    g2.lineJoin = 'round'; g2.lineCap = 'round';
+    if (b.stage) {
+      g2.strokeStyle = rgb(b.col.glow, 0.35); g2.lineWidth = Math.max(4, r * 0.22); g2.stroke();
+      g2.strokeStyle = rgb(b.col.glow); g2.lineWidth = Math.max(1.5, r * 0.06); g2.stroke();
+      g2.strokeStyle = 'rgba(255,255,255,.95)'; g2.lineWidth = Math.max(0.8, r * 0.022); g2.stroke();
+    } else {
+      g2.strokeStyle = 'rgba(80,88,104,.75)'; g2.lineWidth = Math.max(1.5, r * 0.06); g2.stroke();
+    }
   }
   g2.restore();
   // 반짝 하이라이트
@@ -739,7 +838,6 @@ function drawHalf(h) {
   g2.save();
   g2.globalAlpha = clamp(h.life / 0.5, 0, 1);
   g2.translate(h.x, h.y); g2.rotate(h.rot);
-  g2.fillStyle = ballGrad(h.r, h.col);
   g2.beginPath();
   // 지그재그로 깨진 반쪽
   const r = h.r, s = h.side;
@@ -747,93 +845,86 @@ function drawHalf(h) {
   for (let i = 1; i < 6; i++) g2.lineTo((i % 2 ? 0.12 : -0.1) * r, -r + (i / 6) * 2 * r);
   g2.lineTo(0, r);
   g2.arc(0, 0, r, Math.PI / 2, -Math.PI / 2, s > 0);
-  g2.closePath(); g2.fill();
+  g2.closePath(); g2.clip();
+  const d = r * 2.06;
+  g2.drawImage(SPR.sphere[h.stage || 'common'], -d / 2, -d / 2, d, d);
   g2.restore();
 }
 function drawRing(r) {
   const k = r.t / r.dur;
-  g2.globalCompositeOperation = 'lighter';
   g2.strokeStyle = rgb(r.col, (1 - k) * 0.8);
   g2.lineWidth = r.w * (1 - k) + 0.5;
   g2.beginPath(); g2.arc(r.x, r.y, r.R * ease(k), 0, Math.PI * 2); g2.stroke();
-  g2.globalCompositeOperation = 'source-over';
-}
-function star4(x, y, s, rot) {
-  g2.save(); g2.translate(x, y); g2.rotate(rot);
-  g2.beginPath();
-  for (let i = 0; i < 4; i++) { g2.rotate(Math.PI / 2); g2.moveTo(0, 0); g2.quadraticCurveTo(s * 0.12, s * 0.12, s, 0); g2.quadraticCurveTo(s * 0.12, -s * 0.12, 0, 0); }
-  g2.fill(); g2.restore();
 }
 function drawParts() {
+  if (!parts.length) return;
+  // 1패스 (source-over): 껍데기 조각·색종이 — 블렌드 모드 전환 없이 한꺼번에
   for (const p of parts) {
+    if (p.k !== 'shard' && p.k !== 'conf') continue;
     const k = clamp(p.life / p.max, 0, 1);
     if (p.k === 'shard') {
       g2.fillStyle = rgb(p.col, Math.min(1, k * 2));
       g2.save(); g2.translate(p.x, p.y); g2.rotate(p.rot); g2.beginPath(); g2.moveTo(-p.size, -p.size * 0.6); g2.lineTo(p.size, -p.size * 0.2); g2.lineTo(0, p.size); g2.closePath(); g2.fill(); g2.restore();
-    } else if (p.k === 'star') {
-      g2.globalCompositeOperation = 'lighter';
-      const e = Math.sin(Math.PI * k);
-      g2.fillStyle = rgb(p.col, e);
-      star4(p.x, p.y, p.size * (0.4 + e * 0.6), p.rot + (1 - k));
-      g2.globalCompositeOperation = 'source-over';
-    } else if (p.k === 'dust') {
-      g2.globalCompositeOperation = 'lighter';
-      const a = Math.sin(Math.PI * k) * (0.5 + 0.5 * Math.sin(nowT * 6 + p.tw)) * fx.dust;
-      const gg = g2.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * 3);
-      gg.addColorStop(0, rgb(p.col, a)); gg.addColorStop(1, rgb(p.col, 0));
-      g2.fillStyle = gg; g2.beginPath(); g2.arc(p.x, p.y, p.size * 3, 0, Math.PI * 2); g2.fill();
-      g2.globalCompositeOperation = 'source-over';
-    } else if (p.k === 'conf') {
+    } else {
       g2.save(); g2.translate(p.x, p.y); g2.rotate(p.rot); g2.scale(Math.cos(p.flip), 1);
       g2.globalAlpha = Math.min(1, k * 3); g2.fillStyle = p.col; g2.fillRect(-p.size / 2, -p.size * 0.3, p.size, p.size * 0.6); g2.restore();
+    }
+  }
+  // 2패스 (lighter): 별·금가루·폭죽을 한 번에 묶어 상태 전환을 프레임당 1회로
+  g2.globalCompositeOperation = 'lighter';
+  for (const p of parts) {
+    if (p.k === 'shard' || p.k === 'conf') continue;
+    const k = clamp(p.life / p.max, 0, 1);
+    if (p.k === 'star') {
+      const e = Math.sin(Math.PI * k);
+      const s = p.size * (0.4 + e * 0.6);
+      g2.save(); g2.translate(p.x, p.y); g2.rotate(p.rot + (1 - k));
+      g2.globalAlpha = e;
+      g2.drawImage(starSpr(p.col), -s, -s, s * 2, s * 2);
+      g2.restore();
+    } else if (p.k === 'dust') {
+      const a = Math.sin(Math.PI * k) * (0.5 + 0.5 * Math.sin(nowT * 6 + p.tw)) * fx.dust;
+      const R = p.size * 3;
+      g2.globalAlpha = a;
+      g2.drawImage(SPR.dust, p.x - R, p.y - R, R * 2, R * 2);
     } else if (p.k === 'rocket') {
-      g2.globalCompositeOperation = 'lighter';
+      g2.globalAlpha = 1;
       g2.strokeStyle = 'rgba(255,230,180,.9)'; g2.lineWidth = 2.5;
       g2.beginPath(); g2.moveTo(p.x, p.y); g2.lineTo(p.x - p.vx * 0.04, p.y - p.vy * 0.04); g2.stroke();
-      g2.globalCompositeOperation = 'source-over';
     } else if (p.k === 'spark') {
-      g2.globalCompositeOperation = 'lighter';
       g2.globalAlpha = k;
       g2.strokeStyle = p.col; g2.lineWidth = p.size;
       g2.beginPath(); g2.moveTo(p.x, p.y); g2.lineTo(p.x - p.vx * 0.06, p.y - p.vy * 0.06); g2.stroke();
-      g2.globalAlpha = 1;
-      g2.globalCompositeOperation = 'source-over';
     }
   }
+  g2.globalAlpha = 1;
+  g2.globalCompositeOperation = 'source-over';
 }
 function drawRays() {
-  const R = Math.hypot(W, H);
+  const R = Math.hypot(W, H) * 0.6;
   g2.save(); g2.translate(CX, CY); g2.rotate(fx.rot);
   g2.globalCompositeOperation = 'lighter';
-  const n = 16;
-  for (let i = 0; i < n; i++) {
-    const w = i % 2 ? 0.07 : 0.12;
-    const lg = g2.createRadialGradient(0, 0, 0, 0, 0, R * 0.6);
-    lg.addColorStop(0, rgb(fx.tint, 0.32 * fx.rays)); lg.addColorStop(0.6, rgb(fx.tint, 0.08 * fx.rays)); lg.addColorStop(1, rgb(fx.tint, 0));
-    g2.fillStyle = lg;
-    g2.beginPath(); g2.moveTo(0, 0); g2.arc(0, 0, R, -w, w); g2.closePath(); g2.fill();
-    g2.rotate((Math.PI * 2) / n);
-  }
+  g2.globalAlpha = fx.rays;
+  g2.drawImage(SPR.rays, -R, -R, R * 2, R * 2);
   g2.restore();
   g2.globalCompositeOperation = 'source-over';
 }
 function drawPillar() {
-  g2.globalCompositeOperation = 'lighter';
+  if (!pillarGrad) return;
   const w = Math.min(320, W * 0.5);
-  const lg = g2.createLinearGradient(CX - w / 2, 0, CX + w / 2, 0);
-  lg.addColorStop(0, 'rgba(255,220,140,0)'); lg.addColorStop(0.5, `rgba(255,236,190,${0.35 * fx.pillar})`); lg.addColorStop(1, 'rgba(255,220,140,0)');
-  g2.fillStyle = lg; g2.fillRect(CX - w / 2, 0, w, CY + 40);
-  const core = g2.createLinearGradient(CX - w / 6, 0, CX + w / 6, 0);
-  core.addColorStop(0, 'rgba(255,255,255,0)'); core.addColorStop(0.5, `rgba(255,255,240,${0.4 * fx.pillar})`); core.addColorStop(1, 'rgba(255,255,255,0)');
-  g2.fillStyle = core; g2.fillRect(CX - w / 6, 0, w / 3, CY);
+  g2.globalCompositeOperation = 'lighter';
+  g2.globalAlpha = fx.pillar;
+  g2.fillStyle = pillarGrad; g2.fillRect(CX - w / 2, 0, w, CY + 40);
+  g2.fillStyle = pillarCore; g2.fillRect(CX - w / 6, 0, w / 3, CY);
+  g2.globalAlpha = 1;
   g2.globalCompositeOperation = 'source-over';
 }
 function drawHalo() {
   g2.globalCompositeOperation = 'lighter';
   const R = Math.min(W, H) * 0.36 * (1 + Math.sin(nowT * 2) * 0.03);
-  const gg = g2.createRadialGradient(CX, CY, 0, CX, CY, R);
-  gg.addColorStop(0, rgb(fx.tint, 0.55 * fx.halo)); gg.addColorStop(0.45, rgb(fx.tint, 0.18 * fx.halo)); gg.addColorStop(1, rgb(fx.tint, 0));
-  g2.fillStyle = gg; g2.beginPath(); g2.arc(CX, CY, R, 0, Math.PI * 2); g2.fill();
+  g2.globalAlpha = fx.halo;
+  g2.drawImage(SPR.halo, CX - R, CY - R, R * 2, R * 2);
+  g2.globalAlpha = 1;
   // 얇은 빛 고리
   g2.strokeStyle = rgb([255, 240, 200], 0.35 * fx.halo); g2.lineWidth = 1.5;
   g2.beginPath(); g2.arc(CX, CY, R * 0.62, 0, Math.PI * 2); g2.stroke();
@@ -847,10 +938,11 @@ function drawIcon(ic) {
   const s = k < 1 ? ease(k) * (1 + Math.sin(k * Math.PI) * 0.4) : 1;
   const size = b.r0 * 2.6 * s;
   if (g !== 'common') {
+    const R = size * 0.8;
     g2.globalCompositeOperation = 'lighter';
-    const gg = g2.createRadialGradient(x, y, 0, x, y, size * 0.8);
-    gg.addColorStop(0, rgb(COL[g].glow, g === 'legend' ? 0.7 : 0.45)); gg.addColorStop(1, rgb(COL[g].glow, 0));
-    g2.fillStyle = gg; g2.beginPath(); g2.arc(x, y, size * 0.8, 0, Math.PI * 2); g2.fill();
+    g2.globalAlpha = g === 'legend' ? 0.7 : 0.45;
+    g2.drawImage(SPR.glow[g], x - R, y - R, R * 2, R * 2);
+    g2.globalAlpha = 1;
     g2.globalCompositeOperation = 'source-over';
   }
   const im = imgOf(it);
@@ -860,7 +952,7 @@ function drawIcon(ic) {
     g2.drawImage(im, x - w / 2, y - h / 2, w, h);
   }
   if (!b.res.dup && k >= 1) {
-    g2.font = `800 ${Math.max(9, b.r0 * 0.42)}px ${getComputedStyle(document.body).fontFamily}`;
+    g2.font = `800 ${Math.max(9, b.r0 * 0.42)}px ${bodyFont}`;
     g2.textAlign = 'center'; g2.fillStyle = '#ff5d7a';
     g2.fillText('NEW', x, y - size * 0.5);
   }
