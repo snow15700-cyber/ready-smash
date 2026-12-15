@@ -19,7 +19,8 @@ import { FOOD_FX, FOOD_LABEL, LUCKY_CAN, PLAZA_USE, foodPct } from './games/prop
 import * as CM from './games/commute/rules.js';
 import { GOAL_WEEKS, goalRunOk } from './teamGoal.js';
 import { BF_HOME_COINS, BF_LOST_COINS, BF_DAY_CAP, bfSizeBonus } from './games/bigfish/coins.js'; // 105 🐋 대어잡이 판마다 코인
-import { isBadNick } from './nickRules.js'; // 86: 닉네임 금칙어 (서버 pingpong__bad_nick과 같게)
+import { isBadNick } from './nickRules.js';
+import { ANNIV_STAMPS, ANNIV_GOAL, ANNIV_TIERS, ANNIV_EVENT_SID, ANNIV_FOODS, ANNIV_START, ANNIV_END, ANNIV_CLAIM_END, annivOn } from './anniv/rules.js'; // 128 🎂 한 달 도장판 // 86: 닉네임 금칙어 (서버 pingpong__bad_nick과 같게)
 
 // 49 🚚 광장 음식 효과: at 시각에 남아 있으면 kind의 %
 const foodAt = (p, kind, at, won = false) => (p?.food && (p.foodUntil || 0) > at ? foodPct(p.food, kind, won) : 0);
@@ -369,7 +370,116 @@ function localRecover(fn, a, p, now) {
   return { status: 'ok', code: recoverShow(p.recover) };
 }
 
+// ── 128 🎂 한 달 기념 도장판 (supabase/128과 같은 규칙) ──
+// 로컬은 지난 기록이 다 남지 않아서 Ⓐ 칸은 그 함수가 성공할 때 바로 표시(annivHook), Ⓑ 시작 사진은 기간 안 처음 볼 때 찍음.
+// p.anniv = { base: { cats: {id: 점수}, snowDown }, st: { 칸: { n, at, upd } }, got: { 단계: 시각 } }
+function annivInit(p) {
+  if (!p.anniv) p.anniv = { base: { cats: Object.fromEntries(Object.entries(p.cats || {}).map(([k, c]) => [k, c.pts || 0])), snowDown: p.achN?.snow_down || 0 }, st: {}, got: {} };
+  return p.anniv;
+}
+function annivMark(p, sid, n, max = false) {
+  const st = annivInit(p).st, s = (st[sid] ||= { n: 0 });
+  if (s.at) return;
+  s.n = max ? Math.max(s.n, n) : n;
+  if (s.n >= ANNIV_GOAL[sid]) s.at = nowMs();
+}
+function annivEval(p) { // Ⓑ 칸 (서버 pingpong__anniv_eval)
+  if (nowMs() < ANNIV_START) return;
+  const an = annivInit(p);
+  if (nowMs() < ANNIV_END) {
+    annivMark(p, 'snow5', Math.min(5, Math.max(0, (p.achN?.snow_down || 0) - (an.base.snowDown || 0))), true);
+    const cats = Object.entries(p.cats || {}), heart = (v) => Math.min(5, Math.floor((v || 0) / 10));
+    if (cats.some(([id, c]) => heart(c.pts) > heart(an.base.cats[id])) || cats.filter(([, c]) => (c.pts || 0) >= 50).length >= 6) annivMark(p, 'cat_heart', 1);
+  }
+}
+const annivDone = (p) => Object.entries(p.anniv?.st || {}).filter(([, s]) => s.at).map(([k]) => k);
+function annivJson(p, before, pj, extra = {}) {
+  const st = p.anniv?.st || {}, done = annivDone(p);
+  return {
+    status: 'ok', start: new Date(ANNIV_START).toISOString(), end: new Date(ANNIV_END).toISOString(), claim_end: new Date(ANNIV_CLAIM_END).toISOString(), now: new Date(nowMs()).toISOString(),
+    stamps: ANNIV_STAMPS.map(({ id, goal }) => ({ id, goal, cur: Math.min(st[id]?.n || 0, goal), done: !!st[id]?.at, at: st[id]?.at ? new Date(st[id].at).toISOString() : null })),
+    count: done.length, got: Object.keys(p.anniv?.got || {}).map(Number).sort(), tiers: ANNIV_TIERS,
+    new: done.filter((k) => !before.includes(k)), player: pj(p), ...extra,
+  };
+}
+function localAnniv(fn, a, p, db, now, pj) {
+  const before = annivDone(p);
+  if (fn === 'pingpong_anniv') { annivEval(p); return annivJson(p, before, pj); }
+  if (fn === 'pingpong_anniv_event') {
+    if (nowMs() < ANNIV_START) return { status: 'not_yet' };
+    if (nowMs() >= ANNIV_END) return { status: 'ended' };
+    const sid = ANNIV_EVENT_SID[a.p_kind];
+    if (!sid) return { status: 'bad_kind' };
+    const val = Math.min(Math.max(a.p_val | 0, 0), 9999), s = annivInit(p).st[sid];
+    if (!s?.at) {
+      if (a.p_kind === 'ai20') {
+        if (!p.aiAt || p.aiAt < now - 120e3) return { status: 'stale' }; // 방금(2분 안) 김제빵 랠리를 기록한 사람만
+        annivMark(p, sid, val, true);
+      } else if (a.p_kind === 'rally30') {
+        if (!Object.values(db.matches || {}).some((m) => (m.players?.[p.id]?.claimAt || 0) > now - 300e3)) return { status: 'stale' }; // 방금(5분 안) 결과를 낸 경기
+        annivMark(p, sid, Math.min(val, 500), true);
+      } else if (a.p_kind === 'cheer') {
+        if ((s?.upd || 0) > now - 1500) return { status: 'busy' }; // 1.5초에 한 번만
+        annivMark(p, sid, (s?.n || 0) + 1);
+      } else annivMark(p, sid, 1);
+      p.anniv.st[sid].upd = now;
+    }
+    annivEval(p);
+    return annivJson(p, before, pj);
+  }
+  if (fn === 'pingpong_anniv_claim') {
+    const t = a.p_tier | 0, tier = ANNIV_TIERS[t - 1];
+    if (!tier || a.p_tier !== t) return { status: 'bad' };
+    if (nowMs() >= ANNIV_CLAIM_END) return { status: 'ended' };
+    annivEval(p);
+    const have = annivDone(p).length;
+    if (have < tier.need) return { status: 'not_enough', have, need: tier.need };
+    if (p.anniv.got[t]) return { status: 'already' };
+    p.anniv.got[t] = now;
+    p.coins = (p.coins || 0) + tier.coins;
+    p.free = (p.free ?? 50) + tier.free;
+    return annivJson(p, before, pj, { claimed: { tier: t, coins: tier.coins, free: tier.free } });
+  }
+  return { status: 'error' };
+}
+// 다른 함수가 성공한 뒤: Ⓐ 칸 표시 (서버는 같은 것을 지난 기록에서 셈)
+function annivHook(fn, a, out, db) {
+  if (!annivOn(nowMs()) || !out || out.status !== 'ok') return false;
+  const p = db.players?.[db.sessions?.[a.p_token]];
+  if (!p) return false;
+  if (fn === 'pingpong_plaza_buy' && ANNIV_FOODS.includes(a.p_item)) annivMark(p, 'food', 1);
+  else if (fn === 'pingpong_fish_sell') annivMark(p, 'fish_sell', 1);
+  else if (fn === 'pingpong_cat_feed' || fn === 'pingpong_cat_pet') annivMark(p, 'cat_care', 1);
+  else if (fn === 'pingpong_xmas_wish_save') annivMark(p, 'wish', 1);
+  else if (fn === 'pingpong_xmas_wish_like' && out.liked) annivMark(p, 'like3', (p.anniv?.st?.like3?.n || 0) + 1);
+  else if (fn === 'pingpong_bf_home') { annivMark(p, 'bf_home', 1); annivMark(p, 'bf_act3', out.pay?.act || 0, true); }
+  else if (fn === 'pingpong_match_result') {
+    const m = db.matches?.[a.p_match];
+    if (m?.mode === '2v2' && m.players?.[p.id]?.claim != null) annivMark(p, 'duo', 1); else return false;
+  } else if (fn === 'pingpong_commute_finish') {
+    const r = db.cmRuns?.[a.p_run];
+    if (!r) return false;
+    if ((r.course === 'evening' || r.course === 'night') && r.secs >= 60) annivMark(p, 'cm_ride', 1);
+    if (r.course === 'gaiden') annivMark(p, 'neon60', Math.min(60, Math.floor(r.secs || 0)), true);
+  } else return false;
+  return true;
+}
+
+// 128: 바깥 입구 — 도장판 시작 사진(고양이·눈덩이가 바뀌기 전)과 Ⓐ 칸 표시를 앞뒤로
 export function localServer(fn, a) {
+  if (annivOn(nowMs()) && (fn === 'pingpong_cat_feed' || fn === 'pingpong_cat_pet' || fn === 'pingpong_xmas_snow')) annivTouch(a, (p) => { annivInit(p); return true; });
+  const out = localServerCore(fn, a);
+  if (out && typeof out.then !== 'function') annivTouch(a, null, fn, out);
+  return out;
+}
+function annivTouch(a, f, fn, out) {
+  try {
+    const db = JSON.parse(store.get(LOCAL_DB)) || {};
+    const ok = f ? (() => { const p = db.players?.[db.sessions?.[a.p_token]]; return p ? f(p) : false; })() : annivHook(fn, a, out, db);
+    if (ok) store.set(LOCAL_DB, JSON.stringify(db));
+  } catch { /* 도장판 기록이 안 돼도 게임은 그대로 */ }
+}
+function localServerCore(fn, a) {
   let db;
   try { db = JSON.parse(store.get(LOCAL_DB)) || {}; } catch { db = {}; }
   db.players ||= {};
@@ -522,6 +632,11 @@ export function localServer(fn, a) {
     if (!p && !fn.startsWith('pingpong_fish_rank') && fn !== 'pingpong_fish_dex') return { status: 'no_session' };
     const r = localFish(fn, a, p, db, now);
     if (r && !Array.isArray(r) && p && (fn === 'pingpong_fish_finish' || fn === 'pingpong_fish_sell') && r.status === 'ok') r.player = pj(p);
+    save();
+    return r;
+  }
+  if (fn.startsWith('pingpong_anniv')) { // 128 🎂 한 달 도장판
+    const p = me(), r = p ? localAnniv(fn, a, p, db, now, pj) : { status: 'no_session' };
     save();
     return r;
   }

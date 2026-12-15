@@ -87,6 +87,7 @@ $('me-stats').addEventListener('keydown', (e) => {
   openMyStatRank(el);
 });
 
+export const meHooks = []; // renderMe 끝에 같이 그릴 것 (🎂 도장판 줄 ui/anniv.js — 서로 불러오지 않게)
 export function renderMe() {
   $('me-name').innerHTML = account.guest
     ? `${esc(account.nick)}<small>손님</small>`
@@ -103,6 +104,7 @@ export function renderMe() {
   $('me-menu').classList.add('hidden');
   renderMissions();
   renderFreeGacha();
+  for (const f of meHooks) f();
 }
 
 // 로비: ⚙️ 내 계정 메뉴 (PIN 바꾸기·박자 맞추기·로그아웃), 📖 튜토리얼 창

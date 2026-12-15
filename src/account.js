@@ -2,6 +2,7 @@
 // 브라우저에는 '로그인 열쇠(토큰)'만 기억한다. 열쇠가 지워져도 닉네임+PIN으로 다시 로그인하면 된다.
 // 서버 설정이 없으면(로컬 테스트) 브라우저 안의 가짜 서버(src/localServer.js)로 똑같이 동작한다.
 import { ONLINE, getClient } from './net.js';
+import { ANNIV_EVENT_SID } from './anniv/rules.js'; // 128 🎂
 import { isBadNick } from './nickRules.js';
 import { koreaDay } from './missions.js';
 import { nowMs } from './breaks.js';
@@ -282,6 +283,33 @@ export async function missionSync() {
 export async function missionEvent(kind) {
   if (!missionOpen(kind)) return { status: 'skip' };
   return takeMissions(await call('pingpong_mission_event', { p_token: token(), p_kind: kind }));
+}
+
+// 128 🎂 한 달 기념 도장판 (docs/dev/anniversary.md). 결과를 account.anniv에 두고, new = 이번에 새로 찍힌 칸 → 'anniv' 이벤트로 알림
+// (도장판 창·광장 한 줄·'쾅!' 알림은 2단계에서 이 이벤트를 듣는다)
+function takeAnniv(r) {
+  if (r?.player) account.player = { ...EMPTY_STATS, ...r.player };
+  if (r?.status === 'ok') {
+    account.anniv = r;
+    if (r.new?.length || r.claimed) globalThis.dispatchEvent?.(new CustomEvent('anniv', { detail: r }));
+  }
+  return r || { status: 'error' };
+}
+export async function annivGet() {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeAnniv(await call('pingpong_anniv', { p_token: token() }));
+}
+// Ⓒ 칸: 'ai20'(김제빵 한 랠리 수) · 'cheer'(응원 1번) · 'netcut'(네컷 만듦) · 'rally30'(방금 경기 가장 긴 랠리)
+export async function annivEvent(kind, val = 0) {
+  if (!account.loggedIn) return { status: 'guest' };
+  const sid = ANNIV_EVENT_SID[kind];
+  const s = account.anniv?.stamps?.find((x) => x.id === sid);
+  if (s?.done) return { status: 'skip' }; // 이미 찍힌 칸은 서버에 안 보냄
+  return takeAnniv(await call('pingpong_anniv_event', { p_token: token(), p_kind: kind, p_val: Math.max(0, Math.floor(+val || 0)) }));
+}
+export async function annivClaim(tier) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeAnniv(await call('pingpong_anniv_claim', { p_token: token(), p_tier: tier }));
 }
 
 // 혼자 하기 코인 (supabase/05_ai_coins.sql): 시작할 때 aiStart, 랠리가 끝날 때마다 aiRally(내가 친 횟수)

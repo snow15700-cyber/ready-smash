@@ -395,6 +395,13 @@ registerAddon({
   frame,
   hidden: () => closePop(),
   fishEvent,
+  // 🎂 도장판 '바로 가기' (ui/anniv.js): 가장 가까운 고양이 창 열기 (밥·쓰다듬기는 창에서 — 누르면 알아서 걸어감)
+  goNear: () => {
+    const p = plazaApi.pos(), c = (cats || []).filter((x) => x.g.visible).sort((a, b) => Math.hypot(a.g.position.x - p[0], a.g.position.z - p[1]) - Math.hypot(b.g.position.x - p[0], b.g.position.z - p[1]))[0];
+    if (!c) return false;
+    plazaApi.walkNear([c.g.position.x, c.g.position.z], () => openPop(c));
+    return true;
+  },
 });
 
 let myFollows = [], sentKey = '', greetFor = null;

@@ -110,6 +110,8 @@ body:not(.fishing-on):not(.cover-on):has(#lobby .howto-pop:not(.hidden), #pz-who
 body.fishing-on #qm { --qm-top: 12px; --qm-left: 16px; }
 body.cover-on #qm { --qm-top: 12px; --qm-left: 12px; z-index: 260; }
 body:has(#rm.hit) #qm { visibility: hidden; }
+#qm .qm-li.anniv-flash { animation: qmAnniv .55s ease-in-out 6 alternate; } /* 🎂 도장판에서 눌러 온 모집 줄 (ui/anniv.js) */
+@keyframes qmAnniv { from { box-shadow: 0 0 0 0 rgba(255,138,31,0); background: rgba(255,138,31,.08); } to { box-shadow: 0 0 0 3px rgba(255,138,31,.95); background: rgba(255,138,31,.38); } }
 #qm .qm-ask { flex-basis: 100%; margin: 2px 0 0 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 10px; border-radius: 12px;
   background: rgba(242,107,29,.2); border: 1px solid rgba(255,154,60,.6); }
 #qm .qm-ask b { font-size: 13px; font-weight: 800; flex-basis: 100%; }
@@ -532,6 +534,38 @@ registerAddon({
     startRecruit(k2);
   },
 });
+
+// 🎂 한 달 도장판 (ui/anniv.js, docs/dev/anniversary.md 6-1) — 빠른 매치 규칙은 그대로, '여는 쪽'만
+// kinds = 이 칸에 맞는 모집 종류(앞쪽 = 새로 만들 종류). 돌려줌: { mine, joined: 내가 참가한 모집, rec: 참가할 수 있는 남의 모집(먼저 생긴 것), full, bfBusy }
+export function qmFor(kinds) {
+  const list = shown();
+  const mine = list.find((r) => r.me && kinds.includes(r.k)) || null;
+  const joined = qm.join && kinds.includes(qm.join.k) ? list.find((r) => r.id === qm.join.h) || null : null;
+  const rec = list.find((r) => !r.me && kinds.includes(r.k) && r !== joined && !cantJoin(r)) || null;
+  const view = (r) => r && { id: r.id, nick: r.nick, k: r.k, t: KINDS[r.k].t, n: r.people.length, max: KINDS[r.k].max };
+  return { on: QM_ON, mine: view(mine), joined: view(joined), rec: view(rec), full: list.length >= MAX_REC, bfBusy: boatBusy() || list.some((r) => r.k === 'bf' && !r.me), kindName: KINDS[kinds[0]].t };
+}
+// 누르면: 이미 모집·참가 중 → 그 줄 깜박 · 남의 모집 → 참가 · 없으면 내가 방장인 모집. 돌려줌 = 안 된 이유('' = 됨)
+export function qmGo(kinds) {
+  const f = qmFor(kinds);
+  let id = f.mine?.id || f.joined?.id || '';
+  if (!id && f.rec) { join(f.rec.id); id = f.rec.id; }
+  if (!id) {
+    const k = kinds[0];
+    if (qm.mine) return '이미 다른 종류를 모집 중이에요 · 왼쪽 위 판에서 취소하고 다시 눌러 주세요';
+    if (f.full) return '지금은 모집이 3개라 꽉 찼어요 · 왼쪽 위 모집에 참가해 보세요';
+    if (k === 'bf' && f.bfBusy) return boatBusy() ? '누군가 배에 타고 있어요' : '이미 대어잡이 선원을 모으는 중이에요';
+    startRecruit(k);
+    if (!qm.mine) return '지금은 모집을 시작할 수 없어요';
+    id = plazaApi.myId?.() || 'me';
+  }
+  render();
+  requestAnimationFrame(() => {
+    const row = el.querySelector(`[data-r="${CSS.escape(id)}"]`);
+    if (row) { row.classList.remove('anniv-flash'); void row.offsetWidth; row.classList.add('anniv-flash'); }
+  });
+  return '';
+}
 
 // 점검용: __smash.qm.fake([{ id, nick, qm: {k|j, at} }]) — 가짜 사람을 광장에 있는 것처럼 (스크린샷·혼자 시험)
 export const qmDebug = {
