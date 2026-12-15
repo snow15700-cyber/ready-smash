@@ -172,7 +172,8 @@ entrySplash.init((r) => {
   entrySplash.setAuthDone(r);
 })();
 /* ───────── 매 프레임 ───────── */
-let shadowT = -9, entryPlazaHooked = false;
+let shadowT = -1e9, shadowSun = null, entryPlazaHooked = false;
+const shadowLast = { tx: 1e9, tz: 1e9, dx: 0, dy: 0, dz: 0 };
 function loop() {
   // 뽑기 연출 화면(src/gachaShow.js)이 화면을 다 덮는 동안에는 뒤의 3D 장면을 쉬게 한다 (느린 PC)
   // 화면을 다 덮는 덮개(🚗 09시 게임 iframe, src/games/commute/plazaCommute.js)가 있는 동안도 같이 쉼 — 광장 채널 메시지는 그대로 오가고, 덮개를 걷으면 그 자리
@@ -198,12 +199,24 @@ function loop() {
   plap('경기 판정', pt);
   // 광장 로비 (src/ui/plaza.js): 광장 채널 붙기/빠지기는 매 프레임 확인, 광장이 보이면 광장을 그린다
   const inPlaza = plazaFrame(now);
-  // 광장만 보일 때는 그림자를 0.5초마다만 다시 그린다: 광장 물건은 거의 안 움직이고(사람은 발밑 동그라미 그림자) 그림자 그리기가 매 프레임 장면을 한 번 더 그리는 일이라서 (느린 PC, 광장 20장)
+  // 광장만 보일 때는 그림자를 카메라(그림자 칸)·해가 실제로 움직였을 때만 다시 그린다 (가만히 있을 때 0.5초마다 '툭' 끊김 제거)
   const sm = world.renderer.shadowMap;
   // 물결이 퍼지는 2초 동안은 그림자를 아예 다시 그리지 않는다: 진하기가 0이라 안 보이는데 두 세상을 한 번 더 그리던 일 (12/13 렉 1단계)
   if (waveMoving()) { sm.autoUpdate = false; shadowT = -1e9; }
-  else if (inPlaza && !game && !bubbleArena() && !world.arena?.root.visible) { sm.autoUpdate = false; if (now - shadowT > 0.5 || now < shadowT) { shadowT = now; sm.needsUpdate = true; pevent('그림자 다시 그림'); } }
-  else sm.autoUpdate = true;
+  else if (inPlaza && !game && !bubbleArena() && !world.arena?.root.visible) {
+    sm.autoUpdate = false;
+    const sun = shadowSun || (shadowSun = world.scene.children.find((o) => o.isDirectionalLight));
+    const st = sun?.target.position, sp = sun?.position;
+    const moved = !st || Math.hypot(st.x - shadowLast.tx, st.z - shadowLast.tz) >= 3.0;
+    const sunMoved = !sp || !st || Math.hypot((sp.x - st.x) - shadowLast.dx, (sp.y - st.y) - shadowLast.dy, (sp.z - st.z) - shadowLast.dz) >= 0.45;
+    const need = shadowT < 0 || !sun?.shadow.map || ((moved || sunMoved) && now - shadowT >= 0.35) || now - shadowT >= 5.0;
+    if (need) {
+      shadowT = now;
+      if (st && sp) { shadowLast.tx = st.x; shadowLast.tz = st.z; shadowLast.dx = sp.x - st.x; shadowLast.dy = sp.y - st.y; shadowLast.dz = sp.z - st.z; }
+      sm.needsUpdate = true; pevent('그림자 다시 그림');
+    }
+  }
+  else { sm.autoUpdate = true; shadowT = -1e9; }
   // 위치가 있는 소리 크기: 경기·대기실(연습 스윙)은 그대로, 로비·꾸미기 배경 랠리는 작게
   if (game) {
     setQuiet(1);

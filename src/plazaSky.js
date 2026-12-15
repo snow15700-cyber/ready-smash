@@ -13,7 +13,7 @@ import { createPlazaDust, DUST_WX } from './plazaDust.js';
 import { CLIFF, SEA_Y } from './campusLayout.js';
 import { SEA2, SEA_U } from './campusFx.js';
 import { WX2, WXU, createRain2, createSnow2 } from './plazaWeather2.js';
-import { createNeonSky } from './plazaNeon.js';
+import { createNeonSky, NEON_SKY } from './plazaNeon.js';
 import { SEASON_XMAS } from './xmas/flag.js';
 import { createXmasSnow } from './xmas/plazaDecor.js';
 
@@ -191,9 +191,28 @@ export const liveWx = () => (WX[Q.get('wx')] ? xmasWx(Q.get('wx')) : weather.ok 
 // ───── 장면 ─────
 function skyMesh() {
   const geo = new THREE.SphereGeometry(90, 24, 16);
-  const n = geo.attributes.position.count;
-  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
-  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
+  let mat;
+  const uSkyTop = { value: new THREE.Color('#4b8fd8') }, uSkyHor = { value: new THREE.Color('#cfe8ff') };
+  if (NEON_SKY) {
+    const n = geo.attributes.position.count;
+    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    mat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false });
+  } else {
+    mat = new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, depthWrite: false });
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uSkyTop = uSkyTop;
+      sh.uniforms.uSkyHor = uSkyHor;
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 uSkyTop, uSkyHor;\nvarying vec3 vSkyCol;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat skyY = max(0.0, position.y / 90.0);\nfloat skyT = skyY > 0.0 ? pow(skyY, 0.55) : 0.0;\nvSkyCol = mix(uSkyHor, uSkyTop, skyT);');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vSkyCol;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = vSkyCol;');
+    };
+    mat.customProgramCacheKey = () => 'plazaSkyGrad';
+  }
+  const m = new THREE.Mesh(geo, mat);
+  m.userData.skyU = { top: uSkyTop, hor: uSkyHor };
   m.renderOrder = -10;
   m.frustumCulled = false;
   return m;
@@ -341,12 +360,8 @@ export function createPlazaSky(world) {
       let top = cover(c1.set(L.top), cov, state.wx), hor = cover(c2.set(L.hor), cov * 0.9, state.wx);
       if (neon) { const n = neon.paint(sky, 1 - L.glow, world.camera); top = c1.copy(n.top); hor = c2.copy(n.hor); } // 🌃 네온 하늘: 하늘·안개 색만 (빛·시간대·날씨 값은 그대로)
       else {
-        const pos = sky.geometry.attributes.position, col = sky.geometry.attributes.color;
-        for (let i = 0; i < pos.count; i++) {
-          const y = Math.max(0, pos.getY(i) / 90), t = Math.pow(y, 0.55);
-          col.setXYZ(i, hor.r + (top.r - hor.r) * t, hor.g + (top.g - hor.g) * t, hor.b + (top.b - hor.b) * t);
-        }
-        col.needsUpdate = true;
+        sky.userData.skyU.top.value.copy(top);
+        sky.userData.skyU.hor.value.copy(hor);
       }
       if (SEA2) { SEA_U.uSkyTop.value.copy(top); SEA_U.uSkyHor.value.copy(hor); } // 바다 2단계: 하늘 비춤
       world.scene.background.copy(hor);

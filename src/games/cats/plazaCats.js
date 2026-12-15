@@ -69,6 +69,7 @@ const css = document.createElement('style');
 css.textContent = `
 #cat-pop { position: fixed; z-index: 30; transform: translate(-50%, -100%); min-width: 220px; padding: 10px 12px 12px; border-radius: 16px;
   background: rgba(255,255,255,.92); backdrop-filter: blur(8px); box-shadow: 0 6px 20px rgba(0,0,0,.18); text-align: center; font-size: 14px; color: #33302c; pointer-events: auto; }
+html.lite-glass #cat-pop { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(255,255,255,.97); }
 #cat-pop::after { content: ''; position: absolute; left: 50%; bottom: -8px; margin-left: -8px; border: 8px solid transparent; border-bottom: 0; border-top-color: rgba(255,255,255,.92); }
 #cat-pop .nm { font-weight: 700; font-size: 16px; }
 #cat-pop .ht { color: #ff5f8f; font-size: 17px; letter-spacing: 1px; margin: 2px 0; }

@@ -386,12 +386,12 @@ body.is-test .lobby.plaza-on .pz-invite { top: 148px; }
 /* 📜 광장 채팅 기록 창 (plaza/basics.md 2-2, ui/plazaLog.js): 왼쪽 아래 반투명, 안내 알약 위 + 아래에 [접기/펴기]. 휴대폰에선 안 보임 */
 .pz-log-wrap { position: absolute; left: var(--pz-edge, 24px); bottom: calc(var(--pz-bot, 22px) + 52px); display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .pz-log { width: min(340px, 32vw); max-height: 150px; overflow-y: auto; overscroll-behavior: contain;
-  display: flex; flex-direction: column; gap: 3px; padding: 8px 11px; border-radius: 14px; background: rgba(14,22,44,.36); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  display: flex; flex-direction: column; gap: 3px; padding: 8px 11px; border-radius: 14px; background: rgba(14,22,44,.52);
   font: 500 13px/1.35 var(--font-ui); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.35); scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.3) transparent; }
 .pz-log b { color: #ffd36b; font-weight: 700; margin-right: 6px; }
 .pz-log .news { color: rgba(196,224,255,.95); font-size: 12.5px; }
-.lobby .pz-log-fold { height: 24px; padding: 0 11px; border-radius: 999px; font: 600 12px var(--font-ui); color: rgba(255,255,255,.85); background: rgba(14,22,44,.36); box-shadow: none; backdrop-filter: blur(4px); }
-.lobby .pz-log-fold:hover { background: rgba(14,22,44,.55); color: #fff; }
+.lobby .pz-log-fold { height: 24px; padding: 0 11px; border-radius: 999px; font: 600 12px var(--font-ui); color: rgba(255,255,255,.85); background: rgba(14,22,44,.52); box-shadow: none; }
+.lobby .pz-log-fold:hover { background: rgba(14,22,44,.68); color: #fff; }
 .pz-log-wrap.folded .pz-log { display: none; }
 .pz-log-wrap.empty, .lobby:not(.plaza-on) .pz-log-wrap { display: none; }
 body.fishing-on #lobby > #pz-log-wrap { visibility: visible !important; opacity: 1 !important; left: 16px; bottom: 16px; } /* 낚시 중: 왼쪽 아래 (위쪽은 장르 자리·잡은 수) */
@@ -433,3 +433,5 @@ body.fishing-on .pz-log { pointer-events: none; }
 @media (max-width: 760px), (max-height: 560px) { /* 휴대폰: 가운데 내 캐릭터를 가리지 않게 아래 버튼 줄 바로 위로 */
   .first-steps { top: auto; bottom: calc(var(--pz-bot, 14px) + 62px); transform: none; }
   .first-steps .fs-foot { display: none; } }
+/* 느린 PC(lite-glass): 광장 사람 목록·처음 할 일 카드 유리 흐림도 끔 */
+html.lite-glass .pz-who, html.lite-glass .first-steps { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(20,28,52,.9); }
