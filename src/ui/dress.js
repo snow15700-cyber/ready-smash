@@ -225,7 +225,7 @@ function setInfo(it) {
 }
 
 // ✨ 전설 탁구채·공·🎄 크리스마스 전설 아이템이 하는 일 (크게 보기 카드에 한 줄)
-//  실제 효과: fx.js(탁구채) · balls.js · xmas/tables.js · arena-snow.js · hats.js · outfits.js — 효과를 바꾸면 여기도
+//  실제 효과: fx.js(탁구채) · balls.js · tables-legend.js · xmas/tables.js · arena-snow.js · hats.js · outfits.js — 효과를 바꾸면 여기도
 const LEGEND_FX = {
   paddle_pan: '칠 때 기름이 탁! 튀고 김이 모락',
   paddle_guitar: '칠 때 음표가 둥실',
@@ -240,6 +240,11 @@ const LEGEND_FX = {
   ball_dragon: '튈수록 금이 더 가고 불씨가 튀어요 · 스매시 때 날개를 펼쳐요',
   ball_sun: '튈 때 불꽃 + 탁구대에 불꽃 자국 · 스매시면 플레어 폭발',
   ball_xmas_snow: '튈 때 눈가루 · 날아갈 때 눈꽃 꼬리',
+  table_arcade: '공이 튈 때마다 화면에 점수·외계인이 퐁 · 랠리가 길면 COMBO · 스매시 득점 때 K.O.!',
+  table_carpet: '공이 튀면 양탄자가 물결 · 스매시 득점 때 램프에서 지니가 나와요',
+  table_turtle: '거북이가 공을 따라봐요 · 공이 튀면 물방울 · 스매시 득점 때 등껍질에 쏙 들어갔다 빼꼼',
+  table_cake: '공이 튀면 촛불이 일렁 · 스매시 득점 때 촛불이 훅 꺼졌다 하나씩 다시 켜져요',
+  table_cloud: '공이 튀면 폭신 · 랠리가 길수록 반짝반짝 · 득점 때 하트 풍선이 둥실',
   table_xmas_ginger: '공이 튀면 창문이 반짝·젤리 별',
   table_xmas_sled: '공이 튀면 금빛 반짝·별',
   bg_snow: '스매시 득점 시 특별한 연출',
