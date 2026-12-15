@@ -495,12 +495,14 @@ html.xmas-theme #cat-pop .sm {
 }
 html.xmas-theme #mycats .box,
 html.xmas-theme #dex .box,
-html.xmas-theme #fshop .box {
+html.xmas-theme #fshop .box,
+html.xmas-theme #realty .box {
   background: var(--x-deep);
   border: 1.5px solid var(--x-cream-line);
 }
 html.xmas-theme #mycats .card,
-html.xmas-theme #fshop .panel {
+html.xmas-theme #fshop .panel,
+html.xmas-theme #realty .panel {
   background: rgba(12, 44, 85, .3);
   border-color: var(--x-cream-line-s);
 }
