@@ -128,6 +128,15 @@ async function sqlCheck() {
   must(json(`public.pingpong_me(${tk})`).status === 'ok', 'me 실패');
   json(`public.pingpong_daily(${tk})`);
   must(json(`public.pingpong_shop(${tk})`).status === 'ok', '상점 목록 실패');
+  // 128 🎂 한 달 도장판: 16칸 · 도장 없이 보상 X · 모르는 종류 X · 김제빵 칸은 방금 랠리한 사람만 (날짜와 상관없이 맞아야 함)
+  {
+    const ta = `'${json(`public.pingpong_signup('점검도장', '1234')`).token}'`;
+    const r = json(`public.pingpong_anniv(${ta})`);
+    must(r.status === 'ok' && r.stamps.length === 16 && +r.count === 0, '128: 도장판이 16칸·0개가 아님 ' + JSON.stringify(r).slice(0, 200));
+    must(json(`public.pingpong_anniv_claim(${ta}, 1)`).status !== 'ok', '128: 도장 없이 보상이 받아짐');
+    must(['bad_kind', 'not_yet', 'ended'].includes(json(`public.pingpong_anniv_event(${ta}, 'hack', 1)`).status), '128: 모르는 종류가 통과됨');
+    must(json(`public.pingpong_anniv_event(${ta}, 'ai20', 30)`).status !== 'ok', '128: 김제빵 랠리 없이 김제빵 칸이 찍힘');
+  }
   // 75 🌃 네온 출근길(gaiden): 다른 코스 2개 클리어해야 시작 · 무한모드만 · 60초 전 판은 TOP 10 · 랭킹 열림
   {
     const tn = `'${json(`public.pingpong_signup('점검네온', '1234')`).token}'`;
