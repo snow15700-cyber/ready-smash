@@ -12,6 +12,7 @@ import { easeOut as ease } from './util.js';
 import './gachaShow.css';
 import { GRADES, makePaddle, swatch, outfitImage, headImage, faceImage, accImage, ballImage, tableImage } from './items.js';
 import * as A from './audio.js';
+import { report } from './ui/crash.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 let cfg = {};
@@ -36,6 +37,9 @@ function build() {
   Object.assign(el, { root, stage: q('.gs-stage'), three: q('.gs-three'), reveal: q('.gs-reveal'), sum: q('.gs-sum'), exit: q('.gs-exit'), coins: q('.gs-coins'),
     hint: q('.gs-hint'), btns: q('.gs-btns'), pity: q('.gs-pity'), pityTxt: q('.gs-pity span'), pityBar: q('.gs-pity i') });
   g2 = el.stage.getContext('2d');
+  // 그래픽 리셋 기록 (원인 찾기용, ui/crash.js의 최근 오류 20개에 같이 남김)
+  el.stage.addEventListener('contextlost', () => report('gacha2d', 'canvas2d contextlost'));
+  el.stage.addEventListener('contextrestored', () => report('gacha2d', 'canvas2d contextrestored'));
   // 입력
   el.stage.addEventListener('pointerdown', (e) => {
     A.initAudio();
@@ -593,7 +597,12 @@ function onLanded() {
 
 /* ───────── 그리기 ───────── */
 function draw() {
-  g2.clearRect(0, 0, W, H);
+  // 매 프레임 배율을 다시 정하고 판 전체(실제 픽셀)를 지운다: 그래픽이 잠깐 리셋되면 브라우저가 그림판을 되살리면서
+  // 배율이 1배로 돌아가 왼쪽 위에만 작게 그려지고 나머지에 옛 그림이 남던 것 (12/15 LG 그램·엣지 화면 배율 150%)
+  g2.setTransform(1, 0, 0, 1, 0, 0);
+  g2.globalAlpha = 1; g2.globalCompositeOperation = 'source-over'; g2.shadowBlur = 0;
+  g2.clearRect(0, 0, el.stage.width, el.stage.height);
+  g2.setTransform(DPR, 0, 0, DPR, 0, 0);
   g2.save();
   if (fx.shake > 0) g2.translate(rand(-1, 1) * fx.shake * 18, rand(-1, 1) * fx.shake * 18);
   drawTable();
