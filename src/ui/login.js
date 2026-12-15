@@ -233,6 +233,7 @@ $('btn-updates').addEventListener('click', async () => {
 });
 // 새 업데이트를 아직 안 봤으면 광장이 보이고 잠깐 뒤 한 번 저절로 (plaza.js 매 프레임) — 다른 창(치는 방법·이사 창)이 닫힌 뒤, 이사 링크를 들고 온 탭은 이사가 먼저
 let updAutoDone = false, updAutoAt = 0;
+export const updAutoIsDone = () => updAutoDone; // 🎂 도장판 첫 안내 창이 업데이트 창 뒤에 뜨게 (ui/anniv.js)
 export function autoUpdates() {
   if (updAutoDone) return;
   if ($('lobby').classList.contains('hidden') || document.querySelector('.howto-pop:not(.hidden)')) { updAutoAt = 0; return; } // 로그인한 뒤 광장(로비)에서만

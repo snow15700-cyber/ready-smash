@@ -5,11 +5,12 @@
 //  · 창 맨 위 주황 띠: 지금 빠른 매치 모집이 내가 아직 못 찍은 칸에 맞으면 '참가하기'
 //  · 서버 = account.js annivGet·annivClaim (SQL 128). 숫자·기간 = src/anniv/rules.js
 import { account, annivClaim, annivGet } from '../account.js';
-import { ANNIV_CLAIM_END, ANNIV_END, ANNIV_START, ANNIV_STAMPS, ANNIV_TIERS } from '../anniv/rules.js';
+import { ANNIV_CLAIM_END, ANNIV_END, ANNIV_START, ANNIV_STAMPS, ANNIV_TIERS, annivOn } from '../anniv/rules.js';
 import { playUI } from '../audio.js';
 import { SEASON_XMAS } from '../xmas/flag.js';
 import { hud } from './hud.js';
-import { meHooks, renderMe } from './login.js';
+import { meHooks, renderMe, updAutoIsDone } from './login.js';
+import { newsOpen } from '../xmas/news.js';
 import { renderFreeGacha } from './freeGacha.js';
 import { mobileBlocked } from './mobileWhy.js';
 import { addon, plazaApi } from './plazaAddons.js';
@@ -144,6 +145,30 @@ html:not(.lite-glass) #anniv .an-win { background: rgba(33,52,72,.86); backdrop-
 #anniv .an-bar > b { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #94B4C1, #FAB95B); }
 #anniv .an-foot { padding: 0 22px 16px; font-size: 12px; color: #94B4C1; text-align: center; }
 #anniv .an-cell.fresh .st { animation: abSlam .45s cubic-bezier(.3,1.6,.5,1) both; }
+/* 4단계 첫 접속 안내 창 */
+#anniv-intro { position: fixed; inset: 0; z-index: 245; display: grid; place-items: center; background: rgba(8,14,28,.5); }
+#anniv-intro.hidden { display: none; }
+#anniv-intro .ai-win { zoom: var(--ui-scale, 1); position: relative; width: 480px; max-width: calc((100vw - 16px) / var(--ui-scale, 1)); max-height: calc((100vh - 16px) / var(--ui-scale, 1)); overflow: auto;
+  border-radius: 22px; background: rgba(33,52,72,.95); border: 1px solid rgba(234,224,207,.35); box-shadow: 0 24px 60px rgba(0,0,0,.45); color: #fff; font-family: var(--font-ui); animation: aiPop .35s cubic-bezier(.3,1.4,.5,1) both; }
+#anniv-intro .ai-top { position: relative; background: #EAE0CF; color: #2b2a33; padding: 22px 22px 16px; text-align: center;
+  background-image: radial-gradient(rgba(0,0,0,.035) 1px, transparent 1px); background-size: 6px 6px; }
+#anniv-intro .ai-cake { font-size: 46px; line-height: 1; }
+#anniv-intro .ai-top h2 { margin: 8px 0 4px; font-size: 23px; font-weight: 800; letter-spacing: -.4px; color: #2b2a33; }
+#anniv-intro .ai-top p { margin: 0; font-size: 13.5px; line-height: 1.55; font-weight: 600; color: #4a4a55; }
+#anniv-intro .ai-st { position: absolute; right: 16px; top: 14px; width: 58px; height: 58px; border-radius: 50%; border: 3px solid rgba(215,38,46,.85); box-sizing: border-box;
+  color: rgba(215,38,46,.9); display: grid; place-items: center; transform: rotate(14deg); font-weight: 800; font-size: 11px; line-height: 1.1; box-shadow: inset 0 0 0 2px rgba(215,38,46,.3); animation: abSlam .45s cubic-bezier(.3,1.6,.5,1) .35s both; }
+#anniv-intro .ai-body { padding: 16px 22px 18px; font-size: 13.5px; line-height: 1.6; }
+#anniv-intro .ai-body b.h { display: block; font-size: 16px; color: #FAB95B; margin-bottom: 4px; }
+#anniv-intro .ai-tiers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 12px 0; }
+#anniv-intro .ai-tiers div { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); border-radius: 12px; padding: 7px 4px; text-align: center; font-size: 11.5px; line-height: 1.4; color: #cdd8e0; }
+#anniv-intro .ai-tiers div b { display: block; font-size: 13px; color: #fff; }
+#anniv-intro .ai-tiers div:last-child { border-color: #FAB95B; background: rgba(250,185,91,.16); }
+#anniv-intro .ai-note { font-size: 12px; color: #94B4C1; }
+#anniv-intro .ai-btns { display: flex; gap: 8px; margin-top: 14px; }
+#anniv-intro .ai-btns button { flex: 1; padding: 10px; border-radius: 999px; font-weight: 800; font-size: 14px; box-shadow: none; }
+#anniv-intro button.ai-go { background: #FF8A1F; color: #fff; flex: 2; }
+#anniv-intro button.ai-later { background: rgba(255,255,255,.1); color: #cfd9e2; }
+@keyframes aiPop { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: scale(1); } }
 /* 3단계 '쾅!' 알림 (화면 위 가운데) */
 #anniv-bang { position: fixed; left: 50%; top: 64px; z-index: 300; pointer-events: none; zoom: var(--ui-scale, 1); transform: translateX(-50%);
   display: flex; align-items: center; gap: 14px; padding: 12px 22px 12px 14px; border-radius: 18px; background: #EAE0CF; color: #2b2a33; font-family: var(--font-ui);
@@ -405,4 +430,51 @@ addEventListener('anniv', (e) => {
   stampBang(nw, +d.count || 0, gotOf(d)); // 숫자는 방금 받은 서버 답에서 (창·줄이 아직 안 그려졌어도 맞게)
 });
 
-export const annivDebug = { openAnniv, closeAnniv, load, stampBang, get sel() { return sel; }, set sel(v) { sel = v; draw(); }, TXT };
+// ── 4단계 첫 접속 안내 창 (오픈 한 달 감사 인사 + 도장판 소개) ──
+//  로그인한 사람에게 도장 기간(12/16~12/25) 안에 이 브라우저에서 한 번 · 광장이 보이고 업데이트 창·❄️ 대단장 창·치는 방법 창이 다 닫힌 뒤
+//  · 서버 준비 전(SQL 128 실행 전)이면 안 띄움 · '봤다'는 창을 닫을 때 적음(열자마자 튕기면 다음에 다시)
+const INTRO_KEY = 'smash-anniv-intro';
+const intro = Object.assign(document.createElement('div'), { id: 'anniv-intro', className: 'hidden' });
+document.body.appendChild(intro);
+const D = (ms) => { const d = new Date(ms + 9 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${'일월화수목금토'[d.getUTCDay()]})`; };
+export function openIntro() {
+  intro.innerHTML = `<div class="ai-win" role="dialog" aria-label="오픈 한 달 기념 도장판 안내"><div class="ai-top"><div class="ai-st">참<br>잘했어요</div><div class="ai-cake">🎂</div>`
+    + `<h2>오픈 한 달, 고마워요!</h2><p>11월 16일 문을 연 '준비하시고, 스매시!'가 벌써 한 달이 됐어요.<br>쉬는 시간마다 함께 놀아 줘서 정말 고마워요 🙇</p></div>`
+    + `<div class="ai-body"><b class="h">그래서 준비했어요 — 한 달 기념 도장판</b>`
+    + `${D(ANNIV_START)} ~ ${D(ANNIV_END - 1)} 열흘 동안 광장 곳곳의 놀거리 <b>16칸</b>을 해 보고 도장을 모아요. 김제빵 랠리, 고양이 밥 주기, 2대2, 대어잡이… 안 해 본 것도 이번 기회에!`
+    + `<div class="ai-tiers">${ANNIV_TIERS.map((t) => `<div><b>${t.need}칸</b>🪙 ${t.coins.toLocaleString()}<br>무료 뽑기 ${t.free}회</div>`).join('')}</div>`
+    + `<div class="ai-note">순서는 상관없고 하루에 몰아서 해도 돼요 · 오늘의 미션과 같은 일을 하면 같이 찍혀요 · 보상은 ${D(ANNIV_CLAIM_END - 1)}까지 받을 수 있어요 · 언제든 오늘의 미션 카드 아래 🎂 줄을 눌러 다시 볼 수 있어요</div>`
+    + `<div class="ai-btns"><button type="button" class="ai-later" data-i="later">나중에 볼게요</button><button type="button" class="ai-go" data-i="go">🎂 도장판 보기</button></div></div></div>`;
+  intro.classList.remove('hidden');
+  playUI('stamp');
+}
+function closeIntro() {
+  if (intro.classList.contains('hidden')) return;
+  intro.classList.add('hidden');
+  try { localStorage.setItem(INTRO_KEY, '1'); } catch { /* 무시 */ }
+}
+intro.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-i]');
+  if (!b && e.target !== intro) return;
+  playUI('click');
+  closeIntro();
+  if (b?.dataset.i === 'go') openAnniv();
+});
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !intro.classList.contains('hidden')) closeIntro(); });
+let introDone = false, introAt = 0;
+const shown = (id) => { const el = $(id); return !!el && !el.classList.contains('hidden'); };
+function introTick() {
+  if (introDone) return;
+  if (!account.loggedIn || !annivOn(nowMs()) || !data()) { introAt = 0; return; }
+  try { if (localStorage.getItem(INTRO_KEY)) { introDone = true; return; } } catch { introDone = true; return; }
+  const busy = !shown('lobby') || !updAutoIsDone() || shown('updates') || newsOpen() || open
+    || document.querySelector('.howto-pop:not(.hidden)') || document.hidden;
+  if (busy) { introAt = 0; return; }
+  if (!introAt) { introAt = performance.now(); return; }
+  if (performance.now() - introAt < 1500) return; // 다른 창이 닫히고 1.5초 조용하면
+  introDone = true;
+  openIntro();
+}
+setInterval(introTick, 500);
+
+export const annivDebug = { openAnniv, closeAnniv, load, stampBang, openIntro, closeIntro, get sel() { return sel; }, set sel(v) { sel = v; draw(); }, TXT };
