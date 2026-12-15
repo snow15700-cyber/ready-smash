@@ -32,14 +32,6 @@ function archPanel(p, w, h, t, bulge, m, x, y, z) {
   const mesh = new THREE.Mesh(g, m); mesh.position.set(x, y, z); mesh.castShadow = true; p.add(mesh);
   return mesh;
 }
-// 작은 탁구채 + 공 (탁구 색 소품)
-function paddle(p, x, y, z, ry = 0) {
-  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; p.add(g);
-  cyl(g, 0.085, 0.085, 0.015, toon(C.red), 0, 0.008, 0, 20);
-  rbox(g, 0.035, 0.022, 0.1, toon(C.wood), 0, 0.011, 0.12, 0.008);
-  ball(g, 0.022, toon(C.ball), 0.16, 0.022, -0.05);
-  return g;
-}
 function picTex() {
   return canvasTex(160, 200, (g) => {
     g.fillStyle = '#cfe8f6'; g.fillRect(0, 0, 160, 200);
@@ -66,19 +58,6 @@ const BUILD = {
     rbox(g, 0.93, 0.075, 0.3, toon(C.red), 0, 0.555, 0.66, 0.035);
     rbox(g, 0.93, 0.075, 0.08, toon(C.cream), 0, 0.556, 0.42, 0.03);
     rbox(g, 0.93, 0.09, 0.22, toon(C.cream), 0, 0.565, -0.3, 0.04); // 접은 이불 끝
-  },
-  // 🏓 책상 A: 탁구대 책상 (참고 그림 0-6 그대로) (1.0 × 0.5)
-  desk(g) {
-    const w = toon(C.wood);
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const l = cyl(g, 0.03, 0.025, 0.62, w, sx * 0.44, 0.31, sz * 0.19, 8); l.rotation.z = sx * 0.03; }
-    rbox(g, 0.84, 0.1, 0.36, toon(C.woodDark), 0, 0.57, 0, 0.02);
-    rbox(g, 0.34, 0.07, 0.02, w, 0, 0.57, 0.185, 0.01); ball(g, 0.018, toon(C.gold), 0, 0.57, 0.2);
-    rbox(g, 1.0, 0.05, 0.5, toon(C.blue), 0, 0.645, 0, 0.015);
-    const wm = toon(C.white);
-    for (const sz of [-1, 1]) rbox(g, 0.98, 0.052, 0.018, wm, 0, 0.646, sz * 0.24, 0.005);
-    for (const sx of [-1, 1]) rbox(g, 0.018, 0.052, 0.48, wm, sx * 0.49, 0.646, 0, 0.005);
-    rbox(g, 0.98, 0.052, 0.008, wm, 0, 0.646, 0, 0.003);
-    paddle(g, 0.12, 0.67, 0.02, -0.5);
   },
   // 📚 책상 B: 서랍장이 달린 나무 책상 (1.0 × 0.5)
   deskB(g) {
@@ -181,8 +160,7 @@ const BUILD = {
 // 목록 (가구점·꾸미기에서 씀). w·d = 바닥 칸 크기(m) · h = 높이(m) · wall = 벽 가구 · on = 책상 위에도 놓임
 export const FURNITURE = [
   { id: 'bed', name: '침대', icon: '🛏️', w: 1.0, d: 2.0, h: 0.95 },
-  { id: 'desk', name: '책상 A · 탁구대 책상', icon: '🏓', w: 1.0, d: 0.5, h: 0.67 },
-  { id: 'deskB', name: '책상 B · 나무 책상', icon: '📚', w: 1.0, d: 0.5, h: 0.87 },
+  { id: 'deskB', name: '책상', icon: '📚', w: 1.0, d: 0.5, h: 0.87 },
   { id: 'chair', name: '의자', icon: '🪑', w: 0.5, d: 0.5, h: 0.92 },
   { id: 'rug', name: '동그란 러그', icon: '⭕', w: 1.5, d: 1.5, h: 0.03, flat: true },
   { id: 'lamp', name: '스탠드', icon: '💡', w: 0.5, d: 0.5, h: 1.4 },

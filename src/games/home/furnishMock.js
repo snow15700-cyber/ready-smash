@@ -22,13 +22,13 @@ const plan = (id) => HOUSE_PLANS.find((p) => p.id === id);
 
 export const FURN_VIEWS = [
   {
-    id: 'F-1', size: 'F', ref: '0-6', name: '가구 모아 보기', note: '책상·액자는 A/B 두 안 — 크기는 0.5m 칸 그대로',
+    id: 'F-1', size: 'F', ref: '0-6', name: '가구 모아 보기', note: '책상 = 나무 책상 · 액자 = 벽걸이·세우는 것 둘 다 (12/15 사용자)',
     build(k) {
       const root = k.root;
       rbox(root, 9.4, 0.24, 5.4, toon(COL.slab), 0, -0.12, 0.2, 0.08);
       rbox(root, 9.2, 0.05, 5.2, toon(0xf8efdf), 0, 0.025, 0.2, 0.02);
       k.rooms.push({ name: '', x0: -4.6, z0: -2.4, x1: 4.6, z1: 2.8, area: 0 });
-      const spots = [['bed', -3.5, -1.0], ['desk', -1.6, -1.2], ['deskB', 0.3, -1.2], ['chair', 1.95, -1.2], ['rug', 3.5, -1.0],
+      const spots = [['bed', -3.3, -1.0], ['deskB', -1.3, -1.2], ['chair', 0.6, -1.2], ['rug', 3.5, -1.0],
         ['lamp', -3.5, 1.6], ['plant', -1.9, 1.6], ['tank', -0.2, 1.6], ['frame', 1.75, 1.2], ['frameB', 3.5, 1.6]];
       for (const [id, x, z] of spots) {
         const it = FURNITURE.find((f) => f.id === id);
@@ -40,12 +40,12 @@ export const FURN_VIEWS = [
     },
   },
   {
-    id: 'F-2', size: 'F', ref: '0-1', name: '원룸 1-A에 놓기', note: '8개 + 책상 A · 액자 A(벽) · 액자 B(책상 위)',
+    id: 'F-2', size: 'F', ref: '0-1', name: '원룸 1-A에 놓기', note: '8개 + 액자 A(벽) · 액자 B(책상 위)',
     build(k) {
       plan('1-A').build(k);
       const r = k.root;
       put(r, 'bed', 1.5, -1.25); put(r, 'lamp', 2.25, -2.0); put(r, 'tank', -1.0, -1.95);
-      put(r, 'desk', -2.17, 0.5, Math.PI / 2); put(r, 'chair', -1.6, 0.5, -Math.PI / 2); put(r, 'frameB', -2.25, 0.78, Math.PI / 2, Y + 0.67);
+      put(r, 'deskB', -2.17, 0.5, Math.PI / 2); put(r, 'chair', -1.6, 0.5, -Math.PI / 2); put(r, 'frameB', -2.25, 0.78, Math.PI / 2, Y + 0.67);
       put(r, 'rug', 0.25, 0.5); put(r, 'plant', -2.1, 1.85); put(r, 'frame', -2.42, -1.0, Math.PI / 2, 1.6);
       return { spawn: [0.7, 1.1] };
     },
