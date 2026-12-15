@@ -208,7 +208,7 @@ export function createMeteorCut({ camera, fx, root, setCam, fitBg, stageShow, st
   const dustGeo = new THREE.BufferGeometry();
   dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
   const dustMat = new THREE.PointsMaterial({
-    map: fxTex('spark'), color: '#d870ff', size: 0.14,
+    map: fxTex('star4'), color: '#d870ff', size: 0.14,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.85,
   });
   const dustPts = new THREE.Points(dustGeo, dustMat);
