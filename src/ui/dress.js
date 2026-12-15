@@ -11,6 +11,7 @@ import { $, esc, setPreview, world } from './state.js';
 import { setOf, setsWith, setBonusText } from '../sets.js';
 import { renderTitles, runAchCheck } from './titles.js';
 import { markStep } from './firstSteps.js';
+import { clearUnseen, peekUnseen, saveUnseen } from '../gachaUnseen.js';
 
 // 뽑기 연출(src/gachaShow.js + gachaShow.css)은 꾸미기를 열 때 미리 불러 두고, 뽑기를 누를 때 사용
 let gachaMod = null, gachaLoad = null;
@@ -84,6 +85,9 @@ export async function openDress(tab, cat = null) { // cat: 옷장 칩 (광장 �
   select(null);
   $('gacha-result').innerHTML = '';
   setMsg('');
+  // 🎁 지난번 뽑기 연출을 끝까지 못 봤으면(오류·새로고침) 그 결과를 뽑기 탭에 다시 보여 준다 (gachaUnseen.js)
+  const unseen = peekUnseen();
+  if (unseen) { dressTab = 'gacha'; if (POOLS[unseen.pool]) shopTab = unseen.pool; }
   show('dress');
   renderDress();
   loadGacha().catch(() => {});
@@ -93,6 +97,7 @@ export async function openDress(tab, cat = null) { // cat: 옷장 칩 (광장 �
     setMsg(r.status === 'ok' ? '' : SHOP_MSG[r.status] || SHOP_MSG.error);
     renderDress();
   }
+  if (unseen && dressTab === 'gacha') showUnseen(unseen);
 }
 
 function renderWallet() {
@@ -389,13 +394,32 @@ async function doGacha(count) {
   }
   renderWallet();
   lastPull = r.results;
+  saveUnseen(pool, r.results); // 연출 중 화면이 꺼져도 다음에 다시 볼 수 있게 (나가기에서 지움)
   gs.playGacha(r.results.map((x) => ({ it: ITEM[x.item] || { id: x.item, name: x.item, grade: x.grade, cat: '' }, grade: x.grade, dup: x.dup, pieces: x.pieces })), gachaPity(pool));
 }
 function exitGacha() {
   gachaMod?.closeGacha();
   document.body.classList.remove('pz-gacha'); // 꾸미기 창 다시 (뽑기 기계 연출 때 숨김)
   shopBusy = false;
+  clearUnseen();
   const res = lastPull || [];
+  renderPull(res);
+  // 마지막에 뽑은 것 중 가장 좋은 아이템을 캐릭터에 입혀 크게 보여 주기
+  const rank = (g) => ['common', 'rare', 'legend'].indexOf(g);
+  const best = [...res].sort((a, b) => rank(b.grade) - rank(a.grade))[0];
+  if (best && ITEM[best.item]) select(best.item);
+  renderDress();
+  runAchCheck(400); // 업적 알림은 연출이 끝난 뒤에
+}
+// 🎁 못 본 뽑기 결과 다시 보기 (새로고침 뒤 꾸미기를 열 때) — 한 번 보여 주면 지운다
+function showUnseen(u) {
+  clearUnseen();
+  renderPull(u.results);
+  const t = new Date(u.at), hm = `${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')}`;
+  setMsg(`🎁 지난번에 끝까지 못 본 뽑기 결과예요 (${hm}, ${u.results.length}회)<br><small>아이템은 옷장에 들어 있어요 · 이미 가진 것은 조각으로 바뀌었어요</small>`, true);
+}
+// 뽑기 결과 카드 목록 (오른쪽 뽑기 탭 아래)
+function renderPull(res) {
   const box = $('gacha-result');
   box.className = `gacha-result${res.length === 1 ? ' one' : ''}`;
   box.innerHTML = res.map((x, i) => {
@@ -404,12 +428,6 @@ function exitGacha() {
       + `${x.dup ? '' : '<span class="new">NEW</span>'}${swatch(it)}<span class="nm">${esc(it.name)}</span>`
       + `<span class="tag">${x.dup ? `중복 ${ic('puzzle')}+${x.pieces}` : gradeName(x.grade)}</span><i class="bar"></i></li>`;
   }).join('');
-  // 마지막에 뽑은 것 중 가장 좋은 아이템을 캐릭터에 입혀 크게 보여 주기
-  const rank = (g) => ['common', 'rare', 'legend'].indexOf(g);
-  const best = [...res].sort((a, b) => rank(b.grade) - rank(a.grade))[0];
-  if (best && ITEM[best.item]) select(best.item);
-  renderDress();
-  runAchCheck(400); // 업적 알림은 연출이 끝난 뒤에
 }
 // 자동 점검용 (scripts/check.cjs)
 window.__gachaTest = {
