@@ -225,7 +225,7 @@ function setInfo(it) {
 }
 
 // ✨ 전설 탁구채·공·🎄 크리스마스 전설 아이템이 하는 일 (크게 보기 카드에 한 줄)
-//  실제 효과: fx.js(탁구채) · balls.js · tables-legend.js · faces.js · xmas/tables.js · arena-snow.js · hats.js · outfits.js — 효과를 바꾸면 여기도
+//  실제 효과: fx.js(탁구채) · balls.js · tables-legend.js · faces.js · outfits.js · xmas/tables.js · arena-snow.js · hats.js · outfits.js — 효과를 바꾸면 여기도
 const LEGEND_FX = {
   paddle_pan: '칠 때 기름이 탁! 튀고 김이 모락',
   paddle_guitar: '칠 때 음표가 둥실',
@@ -257,6 +257,11 @@ const LEGEND_FX = {
   head_flame: '랠리가 길수록 불이 커지고 · 퍼펙트·스매시 때 확 타올라요',
   head_bear: '퍼펙트·득점 때 하트가 퐁퐁 · 놓치면 찌그러져요',
   head_xmas_crown: '머리 위로 눈송이가 빙글빙글 · 스매시·득점 때 얼음꽃',
+  body_cape: '움직이면 망토가 휘날려요 · 칠 때 휙 + 금빛 별',
+  body_duck: '물결 위에 둥둥 · 칠 때마다 출렁 + 물방울',
+  body_mirror: '무대 조명이 빙글빙글 · 칠 때 번쩍 + 반짝이 폭발',
+  body_knight: '갑옷에 빛이 쓱 지나가요 · 칠 때 번쩍 + 천이 휙',
+  body_bear: '꼬리 살랑 · 걸으면 몸이 말랑 출렁 · 칠 때 하트 뿅',
   body_xmas_tree: '꼬마전구가 차례로 반짝여요',
 };
 
