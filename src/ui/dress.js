@@ -265,6 +265,41 @@ const LEGEND_FX = {
   body_xmas_tree: '꼬마전구가 차례로 반짝여요',
 };
 
+// 🏷️ 효과 태그 (중간 방법, 12/15 사용자 확정): 카드에는 태그만, 마우스를 올리거나 누르면 위 문장(LEGEND_FX)이 말풍선으로
+const TAG = {
+  sound: '🔊 특별한 소리', hit: '✨ 칠 때 효과', bounce: '🏓 튈 때 효과',
+  perfect: '⭐ 퍼펙트·스매시 반응', rally: '🔥 긴 랠리 반응', smash: '💥 스매시 득점 연출', glow: '🌟 늘 반짝여요',
+};
+const FX_TAGS = {
+  paddle_pan: ['hit'], paddle_guitar: ['hit'], paddle_keyboard: ['hit'], paddle_mouse: ['hit'], paddle_phone: ['hit'],
+  paddle_duck: ['hit'], paddle_hammer: ['hit'], paddle_xmas_cane: ['hit'], paddle_xmas_gift: ['hit'],
+  ball_asteroid: ['bounce'], ball_dragon: ['bounce'], ball_sun: ['bounce'], ball_xmas_snow: ['bounce'],
+  table_arcade: ['bounce', 'rally', 'smash'], table_carpet: ['bounce', 'smash'], table_turtle: ['bounce', 'smash'],
+  table_cake: ['bounce', 'smash'], table_cloud: ['bounce', 'rally'], table_xmas_ginger: ['bounce'], table_xmas_sled: ['bounce'],
+  bg_snow: ['smash'],
+  face_mood: ['perfect'], face_laser: ['perfect'], face_fire: ['perfect', 'rally'],
+  head_crown: ['perfect'], head_halo: ['perfect'], head_cloud: ['perfect'], head_flame: ['perfect', 'rally'], head_bear: ['perfect'], head_xmas_crown: ['perfect'],
+  body_cape: ['hit'], body_duck: ['hit'], body_mirror: ['hit'], body_knight: ['hit'], body_bear: ['hit'], body_xmas_tree: ['glow'],
+};
+// 아이템 하나의 태그 목록 + 자세한 문장
+function fxInfo(it) {
+  const keys = [...(FX_TAGS[it.id] || [])];
+  const more = [];
+  if (it.sound) keys.unshift('sound'); // 소리 이름은 보여 주지 않는다 (사용자 결정)
+  if (it.hatch && !keys.includes('smash')) { keys.push('smash'); more.push('스매시로 득점하면 알이 깨져요'); } // 계란·드래곤 알
+  if (it.cat === 'table' && it.grade === 'rare') keys.push('bounce');
+  if (LEGEND_FX[it.id]) more.unshift(LEGEND_FX[it.id]);
+  return { keys, text: more.join(' · ') };
+}
+function fxTagsHtml(it) {
+  const { keys, text } = fxInfo(it);
+  if (!keys.length) return '';
+  const pills = keys.map((k) => `<span class="fx-tag">${TAG[k]}</span>`).join('');
+  return text
+    ? `<span class="fx-tags has-more" tabindex="0">${pills}<span class="fx-i">?</span><span class="fx-more">${esc(text)}</span></span>`
+    : `<span class="fx-tags">${pills}</span>`;
+}
+
 // 왼쪽 아래 '크게 보기' 카드: 고른 아이템(없으면 지금 장착한 것)과 할 수 있는 일(장착·사기·소리 듣기)
 function renderSpot() {
   const it = selId ? ITEM[selId] : dressTab === 'gacha' ? null : equipped(myEquip(), closetCat);
@@ -279,13 +314,8 @@ function renderSpot() {
   $('spot-grade').textContent = gradeName(it.grade);
   $('spot-name').textContent = it.name;
   const status = isOn ? '장착 중' : have ? '가지고 있어요' : '입어 보는 중';
-  const snd = (it.sound ? ` · ${ic('volume')} 특별한 소리` : '') // 소리 이름은 보여 주지 않는다 (사용자 결정)
-    + (it.hatch ? ` · ${ic('sparkle')} 스매시 득점 시 특별한 효과` : '') // 계란·드래곤 알: 깨지고 병아리·아기 용
-    + (it.cat === 'table' && it.grade === 'rare' ? ` · ${ic('sparkle')} 공이 튀면 반응해요` : '')
-    + (it.cat === 'table' && it.grade === 'legend' && !LEGEND_FX[it.id] ? ` · ${ic('sparkle')} 스매시 득점·긴 랠리에 특별한 효과` : '')
-    + (it.cat === 'smash' ? ` · ${ic('sparkle')} 내가 스매시할 때 모두에게 보여요` : '')
-    + (LEGEND_FX[it.id] ? ` · ${ic('sparkle')} ${LEGEND_FX[it.id]}` : '');
-  $('spot-desc').innerHTML = status + snd + setInfo(it);
+  const smashNote = it.cat === 'smash' ? ` · ${ic('sparkle')} 내가 스매시할 때 모두에게 보여요` : '';
+  $('spot-desc').innerHTML = status + smashNote + fxTagsHtml(it) + setInfo(it);
   let acts = '';
   if (isOn) acts += `<span class="pill">${ic('check')} 장착 중</span>`;
   else if (have) acts += `<button class="small primary" data-act="equip" ${shopBusy ? 'disabled' : ''}>장착하기</button>`;
@@ -631,6 +661,10 @@ $('gacha-result').addEventListener('click', (e) => {
   playUI('click');
   select(li.dataset.id);
   renderSpot();
+});
+$('spot-desc').addEventListener('click', (e) => { // 🏷️ 태그 누르면 자세한 설명 열고 닫기 (휴대폰)
+  const t = e.target.closest('.fx-tags.has-more');
+  if (t) t.classList.toggle('open');
 });
 $('spot-acts').addEventListener('click', (e) => {
   const b = e.target.closest('button');
