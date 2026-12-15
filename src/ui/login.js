@@ -10,6 +10,7 @@ import { plazaApi } from './plazaAddons.js';
 import { PARKING } from '../campusLayout.js';
 import { iconize } from '../emojiIcons.js';
 import { markStep, renderFirstSteps, startFirstSteps } from './firstSteps.js';
+import { peekUnseen } from '../gachaUnseen.js'; // 🎁 못 본 뽑기 결과
 import { teaserCard } from '../xmas/teaserTime.js'; // 🎄 연말 예고 카드 (docs/dev/xmas.md 7장)
 
 /* ───────── 로그인 (PIN 계정 / 손님) ───────── */
@@ -176,6 +177,8 @@ export const showLobby = () => show('lobby');
 export async function checkDaily(nudge = true) {
   runAchCheck(2600);
   if (nudge) recNudge();
+  // 🎁 지난번 뽑기를 끝까지 못 봤으면(오류·새로고침) 알려 줌 — 꾸미기를 열면 뽑기 탭에 그 결과가 나온다 (ui/dress.js)
+  if (peekUnseen()) setTimeout(() => { if (peekUnseen()) hud.toast('🎁 끝까지 못 본 뽑기 결과가 있어요 · 꾸미기를 열면 보여요', 4200); }, 4500);
   const got = await claimDaily();
   if (!got) return;
   if (!$('lobby').classList.contains('hidden')) renderMe();
