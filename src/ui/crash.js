@@ -74,16 +74,47 @@ export function canWebGL2() {
 //  뽑기 연출 중(body.gacha-on·pz-gacha)에는 창을 띄우지 않는다: 연출은 2D라 끝까지 볼 수 있고, 그동안 뒤의 3D는 쉬는 중.
 //  연출이 끝났을 때도 3D가 안 돌아왔으면 그때 창을 띄운다 (12/15, 뽑기 중 새로고침 → 결과를 못 보던 문제)
 let lostEl = null, glLost = false, held = false;
+// 🔎 원인 찾기 기록 (12/15): 그래픽이 꺼진 순간 무엇을 하던 중인지 — 창 아래 작은 글씨로 보여 줌 → 사용자가 사진만 보내면 됨
+const glEvents = [];
+let gpuName = '';
+const MODE_KO = { idle: '시작 전', drop: '공 떨어지는', tap: '공 깨기', busy: '공 깨지는', legend: '전설 등장', legendWait: '전설 등장 뒤', done: '결과 보기' };
+function phaseNow() {
+  const g = window.__gachaInfo?.();
+  if (g?.active) return `뽑기 ${g.n}회 '${MODE_KO[g.mode] || g.mode}' 중(연 지 ${g.t}초)${g.exiting ? ' · 나가는 중' : ''}`;
+  if (document.body.classList.contains('pz-gacha')) return '뽑기 기계 연출 중';
+  return '뽑기 밖';
+}
+export function noteGL(kind) { // kind: '3D 꺼짐' | '2D 리셋' | '3D 돌아옴' (gachaShow.js도 부름)
+  const e = `${kind} · ${phaseNow()} · ${Math.round(performance.now() / 1000)}초`;
+  glEvents.push(e);
+  report('glNote', e);
+  if (lostEl) fillWhy();
+}
+function browserName() {
+  const ua = navigator.userAgent;
+  const m = ua.match(/Edg\/(\d+)/) || ua.match(/Whale\/(\d+)/) || ua.match(/Chrome\/(\d+)/) || ua.match(/Firefox\/(\d+)/);
+  return m ? `${m[0].split('/')[0].replace('Edg', 'Edge')} ${m[1]}` : '';
+}
+function fillWhy() {
+  const el = lostEl?.querySelector('.why');
+  if (!el) return;
+  el.textContent = ['기록: ' + glEvents.slice(-4).join(' / '), [gpuName, browserName(), `화면 배율 ${devicePixelRatio}`].filter(Boolean).join(' · ')].join('\n');
+}
 const covered = () => document.body.classList.contains('gacha-on') || document.body.classList.contains('pz-gacha'); // 뽑기 기계 연출 ~ 뽑기 화면 나가기까지
 export function watchGL(canvas) {
+  try { // 그래픽 칩 이름 (기록용)
+    const gl = canvas.getContext('webgl2'), x = gl?.getExtension('WEBGL_debug_renderer_info');
+    gpuName = String((x && gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) || '').replace(/^ANGLE \((.*)\)$/, '$1').replace(/Direct3D.*$/, '').replace(/,\s*$/, '').slice(0, 60);
+  } catch { /* 몰라도 그만 */ }
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault(); // 브라우저가 다시 살려 줄 수 있게
+    noteGL('3D 꺼짐');
     glLost = true;
     report('glLost', covered() ? 'webglcontextlost (gacha)' : 'webglcontextlost');
     if (covered()) { held = true; return; }
     showLost();
   });
-  canvas.addEventListener('webglcontextrestored', () => { glLost = false; held = false; lostEl?.remove(); lostEl = null; });
+  canvas.addEventListener('webglcontextrestored', () => { noteGL('3D 돌아옴'); glLost = false; held = false; lostEl?.remove(); lostEl = null; });
   // 뽑기 연출이 닫히면: 아직 3D가 꺼져 있을 때만 안내 (조금 기다려 저절로 돌아올 틈을 줌)
   new MutationObserver(() => {
     if (!held || covered()) return;
@@ -99,9 +130,11 @@ function showLost() {
   lostEl.innerHTML = `<div class="sm-card"><div class="em">⏸️</div><h2>화면이 잠깐 멈췄어요</h2>
 <p>컴퓨터가 잠시 바빴나 봐요.<br>새로고침하면 다시 이어서 놀 수 있어요.<br>(코인·기록은 그대로예요)</p>
 <div class="sm-btns"><button class="sm-b">🔄 새로고침</button></div>
-<small>저절로 돌아오면 이 창은 사라져요</small></div>`;
+<small>저절로 돌아오면 이 창은 사라져요</small>
+<small class="why" style="white-space:pre-line;opacity:.6;font-size:11px;margin-top:10px;user-select:text"></small></div>`;
   lostEl.querySelector('button').onclick = reload;
   document.body.appendChild(lostEl);
+  fillWhy();
 }
 
 // ── ③④ 아래 작은 알림 (6초 뒤 사라짐)
