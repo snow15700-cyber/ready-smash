@@ -1,7 +1,7 @@
 // 옷장 목록 그림 미리 찍기: 탁구채·몸·머리·얼굴·탁구공·탁구대·감정표현·스매시 연출 아이템을 3D로 그려 src/thumbs/<아이템 id>.webp 로 저장한다.
 // 아이템을 추가하거나 모양을 바꾸면 한 번 실행: npm run thumbs
 // (그림 파일이 없는 아이템은 게임이 예전처럼 그 자리에서 찍는다 — 느릴 뿐 고장은 아님)
-// 전설(탁구채·스매시 빼고)은 뽑기 등장용 큰 그림(512px)도 src/thumbs/big/<id>.webp 로 (gachaShow.js — 깨는 순간 3D로 찍으면 화면이 멈칫)
+// 전설(스매시 빼고)은 뽑기 등장용 큰 그림(512px)도 src/thumbs/big/<id>.webp 로 (gachaShow.js — 깨는 순간 3D로 찍으면 화면이 멈칫)
 // npm run thumbs -- --big : 큰 그림만 (목록 그림은 그대로)
 const { chromium } = require('playwright');
 const { spawn } = require('node:child_process');
@@ -37,7 +37,7 @@ const only = process.argv.slice(2).filter((a) => a !== '--big'); // 아이템 id
         img.src = url;
       });
       const out = [];
-      const BIG = ['body', 'head', 'face', 'acc', 'ball', 'table', 'emote'];
+      const BIG = ['body', 'head', 'face', 'acc', 'ball', 'table', 'emote', 'paddle']; // 탁구채는 3D가 꺼졌을 때 대신 보여 줄 그림
       for (const it of I.ITEMS) {
         if (!make[it.cat] || (only.length && !only.includes(it.id))) continue;
         if (!bigOnly) {
