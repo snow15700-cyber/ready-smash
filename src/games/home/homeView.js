@@ -7,6 +7,7 @@ import { makeCharacter } from '../../scene.js';
 import { applyLook } from '../../items.js';
 import { camInvert } from '../../camPrefs.js';
 import { houseKit, setGrid } from './homeBuild.js';
+import { createDeco } from './homeDeco.js';
 
 export const HOME_CAM = { dist: 6.2, minDist: 2.4, maxDist: 11, pitch: 0.6, minPitch: 0.16, maxPitch: 1.3, lookY: 1.0, follow: 1.4, fpEyeY: 1.3, fpMinPitch: -0.6, fpMaxPitch: 0.8, fpFov: 70 };
 export const HOME_SPEED = 3.4; // m/s — 광장(5)보다 느리게: 방이 5m라 광장 빠르기면 한 걸음에 끝까지 감
@@ -30,7 +31,7 @@ function segCross(a, b, c, d) {
 }
 
 // 집 한 채의 걷는 규칙: 벽을 문 구멍 빼고 '단단한 조각'으로 나눔
-function walkRules(kit) {
+function walkRules(kit, extra = []) {
   const solid = [];
   for (const w of kit.walls) {
     if (w.beam) continue; // 머리 위 보·처마는 걷기를 안 막음
@@ -41,7 +42,7 @@ function walkRules(kit) {
     for (const [g0, g1] of gaps) { put(u, g0); u = g1; }
     put(u, L);
   }
-  const rooms = kit.rooms, blocks = kit.blocks;
+  const rooms = kit.rooms, blocks = kit.blocks.concat(extra); // extra = 놓은 가구 (homeDeco.blocks)
   const ok = (x, z) => {
     if (!rooms.some((r) => x >= r.x0 - 1e-3 && x <= r.x1 + 1e-3 && z >= r.z0 - 1e-3 && z <= r.z1 + 1e-3)) return false;
     for (const s of solid) if (segDist(x, z, s[0], s[1], s[2], s[3]) < R) return false;
@@ -108,7 +109,7 @@ function walkRules(kit) {
   return { ok, nearest, route, clear, bounds: [x0, z0, x1, z1] };
 }
 
-/* 집 장면 만들기 — canvas에 그림. o: { plan, look, nick, onExit } → { start(), stop(), dispose(), debug } */
+/* 집 장면 만들기 — canvas에 그림. o: { plan, look, nick, layout, onPov, onDeco(state), onMsg(text) } → { start(), stop(), dispose(), deco, debug } */
 export function createHomeView(canvas, o) {
   const ren = new THREE.WebGLRenderer({ canvas, antialias: true });
   ren.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -129,7 +130,7 @@ export function createHomeView(canvas, o) {
   const info = o.plan.build(kit) || {};
   setGrid(kit, false);
   scene.add(kit.root);
-  const rules = walkRules(kit);
+  let rules = walkRules(kit);
   // 바깥 땅 (창밖 풍경 밖은 잔디 한 판 — 집이 허공에 뜬 것처럼 안 보이게)
   const [bx0, bz0, bx1, bz1] = rules.bounds;
   const ground = new THREE.Mesh(new THREE.CircleGeometry(40, 48), new THREE.MeshToonMaterial({ color: 0x9fcf7c }));
@@ -145,7 +146,7 @@ export function createHomeView(canvas, o) {
       const arr = [].concat(m.material).map((mt) => { const c = mt.clone(); c.userData.op0 = mt.opacity; c.userData.tr0 = mt.transparent; own.push(c); list.push(c); return c; });
       m.material = Array.isArray(m.material) ? arr : arr[0];
     });
-    return { a: w.a, b: w.b, mats: list, k: 1, beam: !!w.beam };
+    return { w, a: w.a, b: w.b, mats: list, k: 1, beam: !!w.beam };
   });
 
   // 나
@@ -158,6 +159,23 @@ export function createHomeView(canvas, o) {
   const blob = new THREE.Mesh(blobG, blobM); blob.rotation.x = -Math.PI / 2; blob.position.y = 0.06; scene.add(blob); // 발밑 그림자 (캐릭터 그룹 밖 — setOpacity가 진하게 바꾸지 않게)
   const spawn = rules.nearest(...(info.spawn || [0, 0])) || [0, 0];
   const st = { x: spawn[0], z: spawn[1], yaw: 0.55 + Math.PI, phase: 0, path: [], moving: false }; // 처음엔 카메라(나) 쪽을 봄
+  // ✏️ 가구 (homeDeco.js) — 놓은 가구는 걷기를 막음: 배치가 바뀌면 걷기 칸을 다시 만듦
+  let blockKey = '';
+  const rewalk = () => {
+    const b = deco.blocks(), key = JSON.stringify(b);
+    if (key === blockKey) return;
+    blockKey = key;
+    rules = walkRules(kit, b);
+    if (!rules.ok(st.x, st.z)) { const n = rules.nearest(st.x, st.z); if (n) { st.x = n[0]; st.z = n[1]; } st.path = []; }
+  };
+  const deco = createDeco({
+    scene, kit, camera, canvas,
+    player: () => [st.x, st.z],
+    onMsg: (t) => o.onMsg?.(t),
+    onChange: (s) => { setGrid(kit, s.editing); rewalk(); o.onDeco?.(s); },
+  });
+  deco.setLayout(o.layout || []);
+  rewalk();
   // 걷기 표시 (누른 곳 동그라미)
   const mark = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.24, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false }));
   mark.rotation.x = -Math.PI / 2; mark.position.y = 0.07; mark.visible = false; scene.add(mark);
@@ -195,8 +213,10 @@ export function createHomeView(canvas, o) {
     try { canvas.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
     if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pd0 = Math.hypot(a.x - b.x, a.y - b.y) || 1; pinch0 = cam.dist; for (const p of ptrs.values()) p.moved = true; }
   };
+  const ndcOf = (e) => { const r = canvas.getBoundingClientRect(); return ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); };
   const onMove = (e) => {
     const p = ptrs.get(e.pointerId);
+    if (on && !p && e.pointerType === 'mouse' && deco.editing) { deco.hover(ndcOf(e)); return; } // ✏️ 마우스: 든 가구가 따라옴
     if (!on || !p) return;
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
     p.x = e.clientX; p.y = e.clientY;
@@ -215,8 +235,8 @@ export function createHomeView(canvas, o) {
     if (!p) return;
     ptrs.delete(e.pointerId);
     if (!on || p.moved || p.btn !== 0 || performance.now() - p.t0 > 900) return;
-    const r = canvas.getBoundingClientRect();
-    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ndcOf(e);
+    if (deco.editing && deco.tap(ndc, e.pointerType !== 'mouse')) return; // ✏️ 가구 집기·놓기 (빈 곳이면 걷기)
     ray.setFromCamera(ndc, camera);
     if (ray.ray.intersectPlane(floor, hit)) walkTo(hit.x, hit.z);
   };
@@ -232,6 +252,11 @@ export function createHomeView(canvas, o) {
   const typing = (e) => { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); };
   const onKey = (e) => {
     const k = KEYS[e.code];
+    if (on && deco.editing && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { // ✏️ R 돌리기 · Esc 내려놓기 취소 · Delete 넣기
+      if (e.code === 'KeyR') { deco.rotate(); return; }
+      if (e.code === 'Escape') { deco.cancel(); return; }
+      if (e.code === 'Delete' || e.code === 'Backspace') { e.preventDefault(); deco.stow(); return; }
+    }
     if (!on || !k || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
     if (e.code.startsWith('Arrow')) e.preventDefault();
     keys.add(k);
@@ -298,6 +323,7 @@ export function createHomeView(canvas, o) {
     me.hands?.sway(now, walkK, st.phase);
     me.tickOutfit(now, dt);
     if (mark.visible) mark.scale.setScalar(1 + Math.sin(now * 6) * 0.12);
+    deco.tick(now);
     // 1인칭에서 가만히 서 있으면 몸이 시선을 따라감
     if (cam.fp && !st.moving) { let d = cam.yaw - st.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); st.yaw += d * (1 - Math.exp(-dt * 10)); }
     cam.fpK += ((cam.fp ? 1 : 0) - cam.fpK) * (1 - Math.exp(-dt * 8));
@@ -331,6 +357,8 @@ export function createHomeView(canvas, o) {
       if (Math.abs(W.k - want) < 0.01) W.k = want;
       for (const m of W.mats) { m.transparent = W.k < 1 || m.userData.tr0; m.opacity = (m.userData.op0 ?? 1) * W.k; m.depthWrite = W.k > 0.5; m.needsUpdate = true; }
     }
+    // 벽 액자는 그 벽이 흐려지면 같이 숨김
+    for (const it of deco.items) if (it.wall && it.obj) { const W = tall.find((q) => q.w === it.wall.w); it.obj.visible = !W || W.k > 0.6; }
     ren.render(scene, camera);
   }
   return {
@@ -338,8 +366,10 @@ export function createHomeView(canvas, o) {
     stop() { on = false; cancelAnimationFrame(raf); keys.clear(); ptrs.clear(); },
     setFP,
     isFP: () => cam.fp,
+    deco,
     dispose() {
       this.stop();
+      deco.dispose();
       canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerup', onUp);
       canvas.removeEventListener('pointercancel', onCancel); canvas.removeEventListener('wheel', onWheel);
       removeEventListener('keydown', onKey); removeEventListener('keyup', onKeyUp); removeEventListener('blur', onBlur);
@@ -354,6 +384,6 @@ export function createHomeView(canvas, o) {
       ren.dispose();
       ren.forceContextLoss?.();
     },
-    debug: { rules, st, cam, walkTo, kit, scene },
+    debug: { get rules() { return rules; }, st, cam, camera, walkTo, kit, scene, deco },
   };
 }

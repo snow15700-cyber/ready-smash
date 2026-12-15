@@ -216,6 +216,34 @@ async function sqlCheck() {
     must(json(`public.pingpong_furn_get('')`).status === 'no_session', '123: 로그인 없이 가구가 보여요');
     psql(DB, `update public.pingpong_players set coins = ${+c0 || 0} where nick = '점검봇';`);
   }
+  // 124 ✏️ 꾸미기 저장: 가진 개수 안 · 집 바닥 안 · 정수만 · 40개까지 · 이사하면 비움 (점검봇은 위 122에서 2-A 집, 123에서 스타터팩 + 의자 40)
+  {
+    const save = (l) => json(`public.pingpong_home_save(${tk}, '${JSON.stringify(l)}'::jsonb)`);
+    const s1 = save([{ f: 'bed', x: 4, z: -4, r: 1 }, { f: 'chair', x: 1, z: 1, r: 0, junk: 'zz' }, { f: 'frame', x: -20, z: 2, r: 1 }]);
+    must(s1.status === 'ok' && s1.layout.length === 3 && s1.layout[1].junk === undefined && s1.layout[0].t === 0 && s1.lver >= 1, '124: 꾸미기 저장이 이상해요: ' + JSON.stringify(s1));
+    const g = json(`public.pingpong_home_get(${tk})`);
+    must(g.layout.length === 3 && g.layout[0].f === 'bed' && g.lver === s1.lver, '124: 저장한 배치가 안 불러와져요: ' + JSON.stringify(g));
+    must(save([{ f: 'bed', x: 0, z: 0 }, { f: 'bed', x: 8, z: 0 }]).status === 'not_owned', '124: 가진 것보다 많이 놓여요');
+    must(save([{ f: 'frameB', x: 0, z: 0 }]).status === 'not_owned', '124: 안 가진 가구가 놓여요');
+    must(save([{ f: 'sofa_zz', x: 0, z: 0 }]).status === 'bad', '124: 모르는 가구가 놓여요');
+    must(save([{ f: 'starter', x: 0, z: 0 }]).status === 'bad', '124: 스타터팩이 가구로 놓여요');
+    must(save([{ f: 'chair', x: 99, z: 0 }]).status === 'bad', '124: 집 밖에 놓여요');
+    must(save([{ f: 'chair', x: 1.5, z: 0 }]).status === 'bad', '124: 정수가 아닌 자리가 놓여요');
+    must(save([{ f: 'chair', x: 0, z: 0, r: 7 }]).status === 'bad', '124: 이상한 돌리기가 놓여요');
+    must(save([{ f: 'chair', x: 1e30, z: 0 }]).status === 'bad', '124: 아주 큰 숫자에서 오류가 나요');
+    must(json(`public.pingpong_home_save(${tk}, '{"a":1}'::jsonb)`).status === 'bad', '124: 목록이 아닌 것이 저장돼요');
+    must(save(Array.from({ length: 41 }, (_, i) => ({ f: 'chair', x: (i % 9) - 4, z: 0 }))).status === 'too_many', '124: 40개 넘게 놓여요');
+    must(save(Array.from({ length: 40 }, (_, i) => ({ f: 'chair', x: (i % 9) - 4, z: 0 }))).status === 'ok', '124: 의자 40개가 안 놓여요');
+    must(json(`public.pingpong_home_save('', '[]'::jsonb)`).status === 'no_session', '124: 로그인 없이 저장돼요');
+    const c0 = psql(DB, `select coins from public.pingpong_players where nick = '점검봇';`).trim();
+    psql(DB, `update public.pingpong_players set coins = 3000 where nick = '점검봇';`);
+    must(json(`public.pingpong_home_buy(${tk}, '1-B')`).status === 'ok', '124: 이사가 안 돼요');
+    const g2 = json(`public.pingpong_home_get(${tk})`);
+    must(g2.house === '1-B' && g2.layout.length === 0, '124: 이사했는데 가구가 그대로 놓여 있어요: ' + JSON.stringify(g2));
+    psql(DB, `update public.pingpong_players set coins = ${+c0 || 0} where nick = '점검봇';`);
+    const n0 = json(`public.pingpong_signup('점검집없음', '1234')`).token;
+    must(json(`public.pingpong_home_save('${n0}', '[]'::jsonb)`).status === 'no_house', '124: 집이 없는데 저장돼요');
+  }
   // 67 감정표현 4칸: 안 가진 것 X (68부터 위 뽑기에서 감정표현이 나올 수 있어 먼저 비움)
   psql(DB, `delete from public.pingpong_inventory v using public.pingpong_players p where v.player_id = p.id and p.nick = '점검봇' and v.item_id like 'emote_%';`);
   must(psql(DB, `select count(*) from public.pingpong_items where cat = 'emote' and on_sale;`).trim() === '25', '68: 감정표현 25개가 뽑기 통에 안 들어갔어요');
