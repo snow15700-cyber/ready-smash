@@ -6,7 +6,7 @@
 :root { --ui-scale: .8; }
 #lobby.plaza-on > :not(#fish-ui), /* 광장 HUD 전부 + 광장 위 창(업데이트·치는 방법)·광장 기록 창 */
 #fish-ui > :not(#fish-hud), /* 낚시 버튼 줄·장르 알약·낚시하기 (#fish-hud 캔버스는 fishing/hud.js에서) */
-#dex, #fshop, #fish-sync-cal, /* 도감·횟집·박자 맞추기 */
+#dex, #fshop, #realty, #fish-sync-cal, /* 도감·횟집·🏢 부동산·박자 맞추기 */
 #cat-pop, #mycats, /* 고양이 창 (cat-pop 자리는 plazaCats.js가 나눔) */
 #bf-panel, #bf-rejoin, /* 대어잡이 선원 창·다시 타기 */
 #login, #pin-change, #rank, #dress, /* 로그인·PIN·랭킹·꾸미기(상점·뽑기 탭·칭호) */
