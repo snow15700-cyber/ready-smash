@@ -46,6 +46,7 @@ export const api = {
   ban: (id, days, reason) => call('pingpong_admin_ban', { p_token: tok(), p_id: id, p_days: days, p_reason: reason }),
   unban: (id, reason) => call('pingpong_admin_unban', { p_token: tok(), p_id: id, p_reason: reason }),
   pinReset: (id, reason) => call('pingpong_admin_pin_reset', { p_token: tok(), p_id: id, p_reason: reason }),
+  rename: (id, nick, reason) => call('pingpong_admin_rename', { p_token: tok(), p_id: id, p_new_nick: nick, p_reason: reason }), // 130 ✏️ ok | bad_nick | taken | same
   deletePlayer: (id, nick, reason) => call('pingpong_admin_delete', { p_token: tok(), p_id: id, p_confirm_nick: nick, p_reason: reason }),
   reports: (openOnly, limit) => call('pingpong_admin_reports', { p_token: tok(), p_open_only: openOnly, p_limit: limit }),
   reportDone: (id, reason) => call('pingpong_admin_report_done', { p_token: tok(), p_id: id, p_reason: reason }),
