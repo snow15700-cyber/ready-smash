@@ -1,0 +1,66 @@
+// 💬 신화 스매시 컷신 대사 자막 (12/15 사용자 대사·Claude 추천 방식 확정, smash-legend.md)
+// 컷신(약 3.2초) 안에서만 화면 위쪽 자막으로 한 글자씩 빠르게. 짧은 버전·마무리 장면에는 없음(받는 사람이 공을 봐야 함).
+// '…'가 있으면 앞부분 = 작게 속삭이듯(0.35~1.55초), 뒷부분 = 크게 외치듯(1.6초~끝 0.3초 전). 없으면 한 줄을 크게.
+// 보기만 다름: 판정·시간은 그대로 (smashCut.js가 frame마다 부름). 목소리는 없음.
+export const CUT_LINES = {
+  winter: '숨결마저 백색의 침묵 속에 잠들어라… 시간마저 얼어붙는 영겁의 동토!',
+  samurai: '네 녀석이 벤 줄도 모른 채 운명은 이미 갈라졌다… 인과를 베어 가르는 칠흑의 발도.',
+  western: '속죄할 시간은 끝났다. 방아쇠가 당겨지는 순간, 너의 죄를 심판하리니… 황혼의 지평선을 꿰뚫는 단죄의 탄환!',
+  bakery: '황금빛 태양핵을 터뜨리는 작열의 철판!',
+  fishing: '토스 앤 스파이크 - !',
+  neon: '마천루의 네온을 찢는 불가역의 지옥철!',
+  meteor: '신들이여, 이 땅의 오만을 내려다보라. 멸망의 궤적이 지금 이곳에 새겨지리니… 천공의 옥좌에서 내려꽂히는 종말의 성흔!',
+  triangle: '빛과 어둠, 그리고 공허가 교차하는 곳… 감히 신의 영역을 넘보지 마라. 만물을 삼각의 심연에 봉인하는 절대 성역!',
+};
+// 대사 색 (띠 색과 맞춤): [글자 빛, 테두리]
+const GLOW = {
+  winter: '#4ee0ff', samurai: '#ff3a4e', western: '#ffb347', bakery: '#ffcf3a',
+  fishing: '#38d2e8', neon: '#ff38b8', meteor: '#b04cff', triangle: '#c07bff',
+};
+// 시간표 (컷신 시작부터 초): 앞부분 [나타남, 다 씀, 사라짐] · 뒷부분 [나타남, 다 씀] · 끝 = D - 0.3
+const T1 = [0.35, 1.15, 1.55], T2 = [1.6, 2.3];
+
+const lin = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a)));
+
+export function createCutLine() {
+  let el = null, cur = null;
+  function make() {
+    if (el || typeof document === 'undefined') return el;
+    el = document.createElement('div');
+    el.id = 'smash-line';
+    // 위 영화 띠(9.5vh) 바로 아래 (필살기 띠는 화면 아래쪽 62~87%라 피함) · 옷장 창·컷신 2D보다 위
+    el.style.cssText = 'position:fixed;left:4vw;right:4vw;top:11.5vh;pointer-events:none;z-index:60;display:none;text-align:center;font-family:"Black Han Sans",Jua,sans-serif;word-break:keep-all;line-height:1.25;padding:1.2vh 2vw;background:radial-gradient(ellipse at 50% 50%,rgba(0,0,0,.5),rgba(0,0,0,.28) 45%,rgba(0,0,0,0) 72%);';
+    el.innerHTML = '<div class="a" style="font-size:min(2.7vh,4.2vw);color:#f2f2f2;letter-spacing:.04em;"></div><div class="b" style="font-size:min(4.4vh,6.4vw);color:#fff;letter-spacing:.03em;margin-top:.5vh;"></div>';
+    el.a = el.querySelector('.a'); el.b = el.querySelector('.b');
+    document.body.appendChild(el);
+    return el;
+  }
+  return {
+    start(kind) {
+      const line = CUT_LINES[kind];
+      if (!line || !make()) { cur = null; return; }
+      const i = line.indexOf('…');
+      const a = i < 0 ? '' : line.slice(0, i + 1).trim(), b = i < 0 ? line : line.slice(i + 1).trim();
+      cur = { a: Array.from(a), b: Array.from(b), na: -1, nb: -1 };
+      const g = GLOW[kind] || '#fff';
+      el.a.style.textShadow = `0 0 .5vh #000, 0 0 1.4vh ${g}aa`;
+      el.b.style.textShadow = `0 0 .25vh #000, 0 0 .25vh #000, 0 0 1.8vh ${g}, 0 0 4vh ${g}88`;
+      el.a.textContent = ''; el.b.textContent = '';
+      el.style.display = 'block';
+    },
+    frame(e, D) {
+      if (!cur || !el) return;
+      const c = cur, end = D - 0.3;
+      // 한 줄짜리는 앞부분 자리에서 크게 시작
+      const b0 = c.a.length ? T2[0] : 0.5, b1 = c.a.length ? T2[1] : 1.3;
+      const na = Math.round(c.a.length * lin(e, T1[0], T1[1])), nb = Math.round(c.b.length * lin(e, b0, b1));
+      if (na !== c.na) { c.na = na; el.a.textContent = c.a.slice(0, na).join(''); }
+      if (nb !== c.nb) { c.nb = nb; el.b.textContent = c.b.slice(0, nb).join(''); }
+      el.a.style.opacity = String(1 - lin(e, T1[2], T1[2] + 0.2));
+      const pop = lin(e, b0, b0 + 0.12); // 뒷부분이 나올 때 살짝 커졌다 돌아옴
+      el.b.style.transform = `scale(${1 + (1 - pop) * 0.12})`;
+      el.style.opacity = String(1 - lin(e, end - 0.15, end));
+    },
+    stop() { cur = null; if (el) el.style.display = 'none'; },
+  };
+}

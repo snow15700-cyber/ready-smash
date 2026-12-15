@@ -16,6 +16,7 @@ import { createFishingCut } from './smashCutFishing.js';
 import { createNeonCut } from './smashCutNeon.js';
 import { createMeteorCut } from './smashCutMeteor.js';
 import { createTriangleCut } from './smashCutTriangle.js';
+import { createCutLine } from './smashLine.js';
 
 export const CUT_INFO = {
   winter: { name: '이터널 블리자드', badge: '氷', band: ['#051d3a', '#1b7ec9', '#c8f4ff'] },
@@ -269,6 +270,7 @@ export function createSmashCut(scene, camera, fx, sfx) {
   const neon = createNeonCut(cutCtx);
   const meteor = createMeteorCut(cutCtx);
   const tri = createTriangleCut(cutCtx);
+  const line = createCutLine(); // 💬 대사 자막 (모든 컷신 공통)
 
   // ── 화면 위 2D: 영화 띠 · 서리 결정 테두리 · 사선 크리스탈 엠블럼 타이틀 띠 · 유리 파열 금 SVG · 번쩍 ──
   let ui = null;
@@ -546,6 +548,7 @@ export function createSmashCut(scene, camera, fx, sfx) {
       cur = { kind, t, t0, D: t0 - t, from, side, char, mate, f: -sideSign(side), sx: from[0] >= 0 ? -1 : 1, p: from, shake: 0, burst: false, imp: 0, stage: null, cam: true };
       root.visible = true;
       for (const m of winterParts) m.visible = false;
+      line.start(kind);
       if (kind === 'samurai') { sam.start(cur, label); sfx?.(kind, from, now - t, t0 - t); return; }
       if (kind === 'western') { west.start(cur, label); sfx?.(kind, from, now - t, t0 - t); return; }
       if (kind === 'bakery') { bak.start(cur, label); sfx?.(kind, from, now - t, t0 - t); return; }
@@ -568,6 +571,7 @@ export function createSmashCut(scene, camera, fx, sfx) {
       const e = now - c.t, D = c.D;
       if (e >= D + 0.05 || e < -0.5) { this.stop(); return; }
       c.cam = cam;
+      line.frame(e, D);
       if (c.kind === 'samurai') { sam.frame(c, e, D, dt, ball); return; }
       if (c.kind === 'western') { west.frame(c, e, D, dt, ball); return; }
       if (c.kind === 'bakery') { bak.frame(c, e, D, dt, ball); return; }
@@ -579,7 +583,7 @@ export function createSmashCut(scene, camera, fx, sfx) {
       if (cam) camWinter(c, e, D);
       drawUI(c, e, D);
     },
-    stop() { const c = cur; cur = null; hideAll(c); },
+    stop() { const c = cur; cur = null; line.stop(); hideAll(c); },
   };
   hideAll();
   return api;
