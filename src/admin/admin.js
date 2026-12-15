@@ -329,7 +329,7 @@ let logRows = [];
 const ACTION_NAME = {
   login: '로그인', login_locked: '로그인 잠김', admin_set: '관리자 만들기·비밀번호', admin_drop: '관리자 지우기',
   xmas_sale: '🛍️ 크리스마스 판매', xmas_config: '⚙️ 설정값', goal_approve: '🤝 주간 목표 허락',
-  player_coins: '🪙 코인', player_ban: '⛔ 정지', player_unban: '✅ 정지 풀기', player_pin_reset: '🔑 임시 PIN',
+  player_coins: '🪙 코인', player_ban: '⛔ 정지', player_unban: '✅ 정지 풀기', player_pin_reset: '🔑 임시 PIN', player_rename: '✏️ 닉네임 바꾸기',
   player_delete: '🗑️ 계정 지우기', report_done: '🚩 신고 처리함', notice: '📢 공지', shop_closed: '🚨 상점 닫기', item_sale: '🏷️ 아이템 판매',
   wish_edit: '🎄 소원 고치기', wish_hide: '🎄 소원 숨기기·되살리기', wish_delete: '🎄 소원 지우기',
 };

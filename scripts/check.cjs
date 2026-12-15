@@ -1425,6 +1425,28 @@ async function sqlCheck() {
     const pr = json(`public.pingpong_admin_pin_reset(${at}, ${bid}, '점검 PIN 분실')`);
     must(pr.status === 'ok' && /^\d{4}$/.test(pr.pin) && json(`public.pingpong_login('신고받는이', '${pr.pin}')`).status === 'ok'
       && (pr.pin === '1234' || json(`public.pingpong_login('신고받는이', '1234')`).status === 'wrong_pin'), '95: 임시 PIN 실패 ' + JSON.stringify(pr));
+    // 130 ✏️ 닉네임 바꾸기: 검사(길이·금칙어·겹침·같음) · 새 이름으로 로그인 · 소원·천적 칭호·신고 기록도 새 이름 · 기기 로그아웃 · 되돌리기
+    {
+      const rn = (nk, why = '점검 이름') => json(`public.pingpong_admin_rename(${at}, ${bid}, '${nk}', '${why}')`);
+      must(json(`public.pingpong_admin_rename('', ${bid}, '새이름', '점검')`).status === 'no_admin', '130: 관리자 아닌데 바뀌어요');
+      must(rn('새이름', 'x').status === 'need_reason', '130: 이유 없이 바뀌어요');
+      must(rn('').status === 'bad_nick' && rn('열한글자넘는아주긴이름').status === 'bad_nick' && rn('운영자다').status === 'bad_nick', '130: 이상한 이름이 통과해요');
+      must(rn('신고받는이').status === 'same', '130: 같은 이름이 same이 아니에요');
+      must(rn(' 신고하는이 ').status === 'taken', '130: 남의 이름으로 바뀌어요');
+      psql(DB, `update public.pingpong_players set ach_n = coalesce(ach_n, '{}'::jsonb) || '{"nemesis":"신고받는이"}' where nick = '신고하는이';
+        insert into public.pingpong_xmas_wishes(player_id, nickname, text) values (${bid}, '신고받는이', '점검 소원');`);
+      const tb2 = `'${json(`public.pingpong_login('신고받는이', '${pr.pin}')`).token}'`;
+      const ok = rn('바뀐이름');
+      must(ok.status === 'ok' && ok.old === '신고받는이' && ok.nick === '바뀐이름', '130: 바꾸기 실패 ' + JSON.stringify(ok));
+      must(json(`public.pingpong_me(${tb2})`).status !== 'ok', '130: 들어와 있던 기기가 로그아웃되지 않아요');
+      must(json(`public.pingpong_login('신고받는이', '${pr.pin}')`).status === 'no_user' && json(`public.pingpong_login('바뀐이름', '${pr.pin}')`).status === 'ok', '130: 새 닉네임으로 로그인이 안 돼요');
+      must(psql(DB, `select ach_n->>'nemesis' from public.pingpong_players where nick = '신고하는이';`).trim() === '바뀐이름', '130: 천적 칭호 이름이 그대로예요');
+      must(psql(DB, `select string_agg(nickname, ',') from public.pingpong_xmas_wishes where player_id = ${bid};`).trim() === '바뀐이름', '130: 소원 닉네임이 그대로예요');
+      must(+psql(DB, `select count(*) from public.pingpong_reports where target_id = ${bid} and (target_nick <> '바뀐이름' or target_key <> public.pingpong__nick_key('바뀐이름'));`) === 0, '130: 신고 기록 이름이 그대로예요');
+      must(json(`public.pingpong_admin_player(${at}, ${bid})`).player.reports.length > 0, '130: 바꾼 뒤 신고가 안 보여요');
+      must(json(`public.pingpong_admin_log(${at}, 5)`).rows.some((r) => r.action === 'player_rename' && r.before?.nick === '신고받는이' && r.after?.nick === '바뀐이름'), '130: 변경 기록이 없어요');
+      must(rn('신고받는이', '점검 되돌리기').status === 'ok' && json(`public.pingpong_login('신고받는이', '${pr.pin}')`).status === 'ok', '130: 되돌리기 실패');
+    }
     // 신고 처리
     const rp = json(`public.pingpong_admin_reports(${at}, true, 50)`);
     const mine = rp.rows.find((r) => r.target_nick === '신고받는이');
