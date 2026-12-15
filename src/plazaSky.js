@@ -418,7 +418,13 @@ export function createPlazaSky(world) {
       plaza.snowLayer.visible = cur.snowCover > 0.01;
       // 뽑기 기계 손잡이: 천천히 돈다
       if (plaza.knob) plaza.knob.rotation.z = now * 0.5;
-      plaza.tick?.(now); // 분수·바다 물결·돌고래·시계 초침·굴뚝 연기 (광장 20장)
+      plaza.tick?.(now, world.camera); // 분수·바다 물결·돌고래·시계 초침·굴뚝 연기·박자 친구들 (광장 20장)
+      // 서쪽 섬 거리·시야 숨김: 동쪽 끝이나 절벽 아래 선착장에선 안 보이므로 그리기 생략 (망원경·사진 줌 중엔 유지)
+      const isl = plaza.island !== undefined ? plaza.island : (plaza.island = plaza.root.getObjectByName('island') || null);
+      if (isl) {
+        const cp = world.camera.position;
+        isl.visible = world.camera.fov < 35 || !(cp.x > 18 || (cp.y < -2 && cp.z > 42));
+      }
       // 분위기 C·D: 마무리 그리기 (scene.js render가 이번 프레임만 씀). 값은 하늘 값에서 자동 계산(postFromSky)
       const pp = look.level >= 2 ? L.pp : 0;
       AO.value = 0.45 * pp;

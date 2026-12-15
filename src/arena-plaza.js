@@ -269,7 +269,7 @@ export function buildPlaza() {
     far: 700,
     light: { hemi: ['#fffaf0', '#9fb08a', 1.55], sun: ['#fff1dc', 1.7, [-7, 14, 9]], shadow: 22 },
     // 움직이는 것(분수·물결·돌고래·시계 초침·굴뚝 연기): plazaSky가 매 프레임, bakeArena는 미리 돌려 보고 움직이는 것을 찾음
-    tick: (t) => { for (const f of c.anim) f(t); },
+    tick: (t, cam) => { for (const f of c.anim) f(t, cam); },
   };
   // 밤에 켜지는 재질·가로등 빛 모으기 (합치기 뒤에도 다시 — 합친 메시는 재질을 복사하므로)
   a.relink = () => {

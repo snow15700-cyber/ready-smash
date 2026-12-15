@@ -350,9 +350,11 @@ function frame(now, p) {
     const ek = t - c.earT; fx.ear = ek >= 0 && ek < 1.4 ? Math.min(1, (1.4 - ek) * 2) : 0;
     const hk = t - c.hopT; fx.hop = hk >= 0 && hk < 0.45 ? Math.sin((hk / 0.45) * Math.PI) * 0.22 : 0;
     fx.tailUp = tailUp;
-    // 멀면 몸짓 계산 안 함 (선착장이 안 보이는 광장 위쪽)
+    // 멀면(50m 밖) 숨기고 몸짓 계산도 생략 (선착장이 안 보이는 광장 위쪽 · 망원경/줌 중엔 보임)
     v3.set(c.cur.x, y, c.cur.z); plazaApi.view.root.localToWorld(v3);
-    if (v3.distanceTo(camP) < 70) c.m.userData.anim(t + c.m.id, pose);
+    const near = world.camera.fov < 35 || v3.distanceTo(camP) < 50;
+    c.g.visible = near;
+    if (near) c.m.userData.anim(t + c.m.id, pose);
   }
   petFrame(t);
   followFrame(t, dt, p, sp);
@@ -439,7 +441,9 @@ function stepFollower(f, own, h, t, dt) {
     else { f.wantYaw = Math.atan2(dx, dz); pose = f.idleT > 6 ? 'loaf' : 'sit'; }
     y = gy(f.cur.x, f.cur.z);
   }
-  f.g.visible = own.vis;
+  v3.set(f.cur.x, y, f.cur.z); plazaApi.view.root.localToWorld(v3);
+  const near = own.vis && (world.camera.fov < 35 || v3.distanceTo(world.camera.position) < 48);
+  f.g.visible = near;
   f.g.position.set(f.cur.x, y, f.cur.z);
   let dy = (f.wantYaw ?? f.yaw) - f.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
   f.yaw += dy * Math.min(1, dt * 8);
@@ -448,7 +452,7 @@ function stepFollower(f, own, h, t, dt) {
   const ek = t - f.earT; fx.ear = ek >= 0 && ek < 1.4 ? Math.min(1, (1.4 - ek) * 2) : 0;
   const hk = t - f.hopT; fx.hop = hk >= 0 && hk < 0.45 ? Math.sin((hk / 0.45) * Math.PI) * 0.22 : 0;
   fx.tailUp = tailUp;
-  if (own.vis) f.m.userData.anim(t + f.m.id, pose);
+  if (near) f.m.userData.anim(t + f.m.id, pose);
 }
 // 말풍선에서 밥 주기·쓰다듬기 하는 동안 데리고 다니는 고양이는 그 자리에 앉아 나를 봄 (배회 고양이의 'pet'·먹기와 같은 몸짓)
 function holdFollower(f, p, t) {
