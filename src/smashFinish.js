@@ -5,8 +5,9 @@
 // 🖥️ 노트북 대비: 소품은 처음에 한 번만 만들고 보였다 숨겼다만 함 (얼음 덩어리 1 + 금 1 + 조각 10 + 바닥 서리 1)
 import * as THREE from 'three';
 import { canvasTex } from './util.js';
+import { makeModel } from './games/fishing/models.js';
 
-export const FINISH = { winter: 1.9, samurai: 1.9, western: 1.9, bakery: 1.9 }; // 연출 id → 길이(초). 다음 서브 전에 끝나게 1.9초 이하
+export const FINISH = { winter: 1.9, samurai: 1.9, western: 1.9, bakery: 1.9, fishing: 1.9 }; // 연출 id → 길이(초). 다음 서브 전에 끝나게 1.9초 이하
 
 const lin = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a)));
 const back = (x) => { if (x <= 0) return 0; if (x >= 1) return 1; const s = 1.7; x -= 1; return 1 + x * x * ((s + 1) * x + s); };
@@ -21,6 +22,8 @@ const SAM = { still: 0.5, slash: [0.5, 0.58, 0.66], hat: 0.8, sit: 1.0 };
 const WST = { hit: 0.05, spin0: 0.25, sit: 0.85, tumble0: 0.6 };
 // 🍳 반숙 후라이 스매시 시간표: 0.05 달걀 낙하 → 0.28 머리 위 '탁! 철썩!' 계란 후라이 얹힘 → 0.92 어이없어 털썩
 const BAK = { drop: 0.05, splat: 0.28, sit: 0.92 };
+// 🎣 냥냥 월척 토스 시간표: 0.06 고등어 돌진 → 0.30 뺨에 '철썩!' + 바닥 파닥파닥 → 0.85 털썩
+const FSH = { fly: 0.06, slap: 0.3, sit: 0.85 };
 const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 
 export function createSmashFinish(scene, camera, fx, sfx) {
@@ -179,6 +182,22 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       </svg>`;
     ui.appendChild(bak);
     ui.bak = bak; ui.bv = bak.querySelector('.bv'); ui.begg = bak.querySelector('.begg');
+    // 🎣 내가 고등어에 뺨을 맞았을 때: 화면에 물방울이 촤악 튀고 귀여운 고등어가 찰싹 붙었다 스르륵 미끄러짐
+    const fish = document.createElement('div');
+    fish.style.cssText = 'position:absolute;inset:0;display:none;';
+    fish.innerHTML = `
+      <div class="fv" style="position:absolute;inset:0;box-shadow:inset 0 0 18vh rgba(42,195,240,.68);opacity:0"></div>
+      <svg class="fmac" viewBox="0 0 260 160" style="position:absolute;left:50%;top:45%;width:52vh;height:32vh;margin:-16vh 0 0 -26vh;opacity:0;filter:drop-shadow(0 12px 22px rgba(6,40,70,.42))">
+        <path d="M52 80 C82 32 162 28 214 68 L246 42 L236 80 L246 118 L214 92 C162 132 82 128 52 80 Z" fill="url(#macG)" stroke="#143252" stroke-width="5" stroke-linejoin="round"/>
+        <path d="M98 46 Q106 64 96 76 M124 42 Q132 62 122 76 M150 44 Q158 64 148 76 M176 50 Q182 66 174 78" stroke="#1d446e" stroke-width="6" stroke-linecap="round" fill="none"/>
+        <circle cx="84" cy="70" r="10" fill="#ffffff" stroke="#143252" stroke-width="3.5"/>
+        <circle cx="82" cy="70" r="5" fill="#143252"/>
+        <circle cx="80" cy="68" r="2" fill="#ffffff"/>
+        <circle cx="42" cy="48" r="7" fill="#8ff4ff" opacity=".9"/><circle cx="222" cy="128" r="9" fill="#8ff4ff" opacity=".85"/><circle cx="136" cy="142" r="6" fill="#d8fbff" opacity=".9"/>
+        <defs><linearGradient id="macG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3c7ab8"/><stop offset="52%" stop-color="#7eb8e6"/><stop offset="56%" stop-color="#eef7fc"/><stop offset="100%" stop-color="#cce6f5"/></linearGradient></defs>
+      </svg>`;
+    ui.appendChild(fish);
+    ui.fish = fish; ui.fv = fish.querySelector('.fv'); ui.fmac = fish.querySelector('.fmac');
     return ui;
   }
 
@@ -227,6 +246,13 @@ export function createSmashFinish(scene, camera, fx, sfx) {
   heYolk.position.y = 0.012;
   headEgg.add(heWhite, heYolk);
   bakRoot.add(headEgg);
+
+  // 🎣 소품: 뺨에 '철썩!' 날아오는 통통한 3D 고등어
+  const fishRoot = new THREE.Group();
+  fishRoot.visible = false;
+  root.add(fishRoot);
+  const slapFish = makeModel('mackerel');
+  fishRoot.add(slapFish);
 
   let cur = null;
   function hide() {
@@ -415,7 +441,7 @@ export function createSmashFinish(scene, camera, fx, sfx) {
     if (c.me) {
       const o = overlay();
       if (o) {
-        o.style.display = 'block'; o.fr.style.opacity = '0'; o.cr.style.opacity = '0'; o.sam.style.display = 'none'; o.west.style.display = 'none'; o.bak.style.display = 'block';
+        o.style.display = 'block'; o.fr.style.opacity = '0'; o.cr.style.opacity = '0'; o.sam.style.display = 'none'; o.west.style.display = 'none'; o.bak.style.display = 'block'; o.fish.style.display = 'none';
         o.bv.style.opacity = (lin(e, BAK.splat, BAK.splat + 0.14) * (1 - lin(e, c.D - 0.45, c.D))).toFixed(2);
         if (e >= BAK.splat) {
           const sp = back(lin(e, BAK.splat, BAK.splat + 0.12));
@@ -429,6 +455,71 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       }
     }
   }
+  // 🎣 냥냥 월척 토스 마무리: 통통한 고등어가 뺨에 '철썩!' → 바닥에서 파닥파닥 → 상대 어안이 벙벙해 털썩!
+  function fishing(c, e, dt, cam) {
+    const ch = c.char, p = ch.group.position;
+    fishRoot.position.set(p.x, 0, p.z);
+    if (cam && !c.me) pullCam(c, e, p);
+    // 0.06~0.30: 고등어가 옆에서 얼굴로 휙— 돌진! → 0.30 이후 바닥으로 떨어져 파닥파닥!
+    slapFish.visible = !c.me && e >= FSH.fly && e < c.D - 0.08;
+    if (slapFish.visible) {
+      const fade = 1 - lin(e, c.D - 0.28, c.D - 0.08);
+      slapFish.scale.setScalar(2.15 * fade);
+      if (e < FSH.slap) {
+        const fk = ease(lin(e, FSH.fly, FSH.slap));
+        slapFish.position.set(1.15 * (1 - fk) + 0.18, 1.38 - 0.2 * fk, 0.25 * (1 - fk));
+        slapFish.rotation.set(0, Math.PI, -0.45 + 0.85 * fk);
+      } else {
+        const ft = e - FSH.slap;
+        const bounceY = Math.max(0.12, 1.18 - 4.8 * ft * ft);
+        const flop = bounceY <= 0.14 ? Math.abs(Math.sin(ft * 26)) * 0.12 : 0;
+        slapFish.position.set(0.18 + Math.min(0.45, ft * 0.65), bounceY + flop, 0.28);
+        slapFish.rotation.set(Math.sin(ft * 22) * 0.45, Math.PI * 0.65, Math.sin(ft * 26) * 0.6);
+      }
+    }
+    // 0.30: 뺨에 '철썩!!' 물보라 + 별 팡!
+    if (e >= FSH.slap && !c.cut) {
+      c.cut = 1;
+      fx.hit((emit) => {
+        emit({ tex: 'ring', n: 1, color: '#8ff4ff', size: 0.085, grow: 5.8, life: 0.36, speed: 0, up: 0, add: true });
+        emit({ tex: 'dot', n: 15, color: ['#ffffff', '#7ef2ff', '#38c8ff'], size: 0.018, life: 0.52, speed: 2.4, up: 1.1, g: 5.5, add: true });
+        emit({ tex: 'star4', n: 7, color: ['#ffffff', '#ffe570'], size: 0.045, grow: 0.4, life: 0.44, speed: 2.0, up: 0.8, add: true, spin: 9 });
+      }, [p.x, 1.18, p.z], 2);
+    }
+    // 캐릭터: 0.30 뺨 맞고 고개 홱! → 0.85 어이없어 털썩!
+    if (e >= FSH.slap && e < FSH.sit) {
+      const k = lin(e, FSH.slap, FSH.sit);
+      ch.body.rotation.y = -0.85 * (1 - k) + Math.sin(e * 42) * 0.08 * (1 - k);
+      ch.body.rotation.x = -0.15 * (1 - k);
+    } else if (e >= FSH.sit) {
+      const sk = lin(e, FSH.sit, FSH.sit + 0.14);
+      const bounce = e > FSH.sit + 0.14 ? 0.028 * Math.sin(lin(e, FSH.sit + 0.14, FSH.sit + 0.42) * Math.PI) : 0;
+      ch.body.position.y += -0.2 * sk * sk + bounce;
+      ch.body.rotation.x = 0.24 * ease(lin(e, FSH.sit, FSH.sit + 0.28)) * (1 - lin(e, c.D - 0.25, c.D));
+      ch.body.rotation.y = 0;
+    }
+    if (e >= FSH.sit && !c.sat) {
+      c.sat = true;
+      fx.hit((emit) => emit({ tex: 'puff', n: 6, color: '#dffaff', size: 0.075, grow: 2.2, life: 0.58, speed: 0.9, up: 0.16, drag: 3, alpha: 0.65 }), [p.x, 0.05, p.z], 2);
+    }
+    // 내 화면: 화면에 물방울이 촤악 + 고등어(🐟)가 '철썩!!' 붙었다 아래로 스르륵!
+    if (c.me) {
+      const o = overlay();
+      if (o) {
+        o.style.display = 'block'; o.fr.style.opacity = '0'; o.cr.style.opacity = '0'; o.sam.style.display = 'none'; o.west.style.display = 'none'; o.bak.style.display = 'none'; o.fish.style.display = 'block';
+        o.fv.style.opacity = (lin(e, FSH.slap, FSH.slap + 0.14) * (1 - lin(e, c.D - 0.45, c.D))).toFixed(2);
+        if (e >= FSH.slap) {
+          const sp = back(lin(e, FSH.slap, FSH.slap + 0.12));
+          const slide = ease(lin(e, FSH.slap + 0.24, c.D));
+          const fade = 1 - lin(e, c.D - 0.35, c.D);
+          o.fmac.style.opacity = fade.toFixed(2);
+          o.fmac.style.transform = `translateY(${(slide * 34).toFixed(1)}vh) rotate(${(-14 + 22 * slide).toFixed(1)}deg) scale(${(0.55 + 0.52 * sp).toFixed(3)})`;
+        } else {
+          o.fmac.style.opacity = '0';
+        }
+      }
+    }
+  }
 
   return {
     get active() { return !!cur; },
@@ -438,9 +529,9 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       if (cur) this.stop();
       cur = { kind, char, me, t: now, D: FINISH[kind], smashed: false, flk: 0, cut: 0, sat: false, hat: null };
       root.visible = true;
-      if (ui) { ui.sam.style.display = 'none'; ui.west.style.display = 'none'; ui.bak.style.display = 'none'; }
+      if (ui) { ui.sam.style.display = 'none'; ui.west.style.display = 'none'; ui.bak.style.display = 'none'; ui.fish.style.display = 'none'; }
       if (kind === 'samurai') {
-        samRoot.visible = true; westRoot.visible = bakRoot.visible = block.visible = floor.visible = false;
+        samRoot.visible = true; westRoot.visible = bakRoot.visible = fishRoot.visible = block.visible = floor.visible = false;
         const h = char.hatAt;
         if (h && h.children.some((o) => o.visible)) cur.hat = { o: h, p: h.position.clone(), r: h.rotation.clone() };
         const p = char.group.position;
@@ -448,18 +539,24 @@ export function createSmashFinish(scene, camera, fx, sfx) {
         return;
       }
       if (kind === 'western') {
-        westRoot.visible = true; samRoot.visible = bakRoot.visible = block.visible = floor.visible = false;
+        westRoot.visible = true; samRoot.visible = bakRoot.visible = fishRoot.visible = block.visible = floor.visible = false;
         const p = char.group.position;
         sfx?.(kind, [p.x, 0.8, p.z]);
         return;
       }
       if (kind === 'bakery') {
-        bakRoot.visible = true; samRoot.visible = westRoot.visible = block.visible = floor.visible = false;
+        bakRoot.visible = true; samRoot.visible = westRoot.visible = fishRoot.visible = block.visible = floor.visible = false;
         const p = char.group.position;
         sfx?.(kind, [p.x, 0.8, p.z]);
         return;
       }
-      samRoot.visible = westRoot.visible = bakRoot.visible = false;
+      if (kind === 'fishing') {
+        fishRoot.visible = true; samRoot.visible = westRoot.visible = bakRoot.visible = block.visible = floor.visible = false;
+        const p = char.group.position;
+        sfx?.(kind, [p.x, 0.8, p.z]);
+        return;
+      }
+      samRoot.visible = westRoot.visible = bakRoot.visible = fishRoot.visible = false;
       block.visible = true; floor.visible = true;
       edges.visible = !me; // 내 캐릭터는 카메라 바로 앞이라 모서리 줄이 화면을 가로지름 → 내 화면은 서리·금(2D)이 맡음
       iceMat.opacity = me ? 0.35 : 0.55;
@@ -476,6 +573,7 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       if (c.kind === 'samurai') { samurai(c, e, dt, cam); return; }
       if (c.kind === 'western') { western(c, e, dt, cam); return; }
       if (c.kind === 'bakery') { bakery(c, e, dt, cam); return; }
+      if (c.kind === 'fishing') { fishing(c, e, dt, cam); return; }
       const p = c.char.group.position;
       // 떨림: 갇혀서 부르르(조금씩 세게) · 깨진 뒤엔 덜덜(크게 → 잦아듦). 캐릭터 자리는 다음 프레임에 게임이 다시 정함
       const shiver = e < FT.smash ? 0.004 + 0.01 * lin(e, FT.shiver, FT.smash) : 0.025 * (1 - lin(e, FT.smash, c.D));

@@ -43,6 +43,11 @@ export const SMASH_LOOKS = {
     glow: [[0, 'rgba(255,254,242,1)'], [0.28, 'rgba(255,186,42,0.95)'], [0.62, 'rgba(255,130,20,0.45)'], [1, 'rgba(220,90,10,0)']],
     trail: { head: '#ffaa1c', tail: '#fffef6', w: 0.076, len: 0.25, alpha: 0.95, add: false, zig: 0 }, // 진한 노른자 오렌지 + 하얀 흰자 꼬리
   },
+  fishing: {
+    name: '🎣 냥냥 월척 토스!', legend: true,
+    glow: [[0, 'rgba(255,255,255,1)'], [0.28, 'rgba(130,240,255,0.95)'], [0.62, 'rgba(38,185,240,0.45)'], [1, 'rgba(20,120,210,0)']],
+    trail: { head: '#3de0ff', tail: '#f2fcff', w: 0.074, len: 0.26, alpha: 0.95, add: true, zig: 0 }, // 시원한 아쿠아 물보라 꼬리
+  },
   comic: {
     name: '💢 만화',
     glow: [[0, 'rgba(255,255,255,1)'], [0.35, 'rgba(255,255,255,0.8)'], [0.7, 'rgba(255,240,120,0.3)'], [1, 'rgba(255,240,120,0)']],
@@ -228,6 +233,25 @@ function flourButterTex() {
     g.restore();
   });
 }
+// 🎣 탁구대에 남는 반짝이는 물웅덩이 + 물결 고리 (냥냥 월척 토스)
+function splashTex() {
+  return canvasTex(256, 256, (g, w) => {
+    const m = w / 2;
+    const gr = g.createRadialGradient(m, m, 6, m, m, m * 0.92);
+    gr.addColorStop(0, 'rgba(180,250,255,0.92)');
+    gr.addColorStop(0.5, 'rgba(56,208,245,0.68)');
+    gr.addColorStop(0.85, 'rgba(30,155,220,0.22)');
+    gr.addColorStop(1, 'rgba(30,155,220,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, w);
+    g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 4;
+    for (const r of [42, 74, 102]) { g.beginPath(); g.arc(m, m, r, 0, Math.PI * 2); g.stroke(); }
+    g.fillStyle = 'rgba(255,255,255,0.85)';
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + rnd(-0.2, 0.2), r = rnd(58, 112);
+      g.beginPath(); g.arc(m + Math.cos(a) * r, m + Math.sin(a) * r, rnd(4, 10), 0, Math.PI * 2); g.fill();
+    }
+  });
+}
 
 export function createSmashLook(scene, camera, fx) {
   const glowTex = {};
@@ -372,7 +396,7 @@ export function createSmashLook(scene, camera, fx) {
   // ── 글자·터짐·그을음 (잠깐 보였다 사라지는 그림 몇 개) ──
   const pops = [];
   const texs = {};
-  const tex = (k) => texs[k] || (texs[k] = k === 'boom' ? boomTex() : k === 'scorch' ? scorchTex() : k === 'frost' ? frostTex() : k === 'slash' ? slashTex() : k === 'xcut' ? xcutTex() : k === 'muzzle' ? muzzlePopTex() : k === 'bullet' ? bulletTex() : k === 'flour' ? flourButterTex() : k === 'kwang' ? wordTex('쾅!', '#ffffff', '#e8243c') : wordTex('퍽', '#ffe14d', '#1b1b1b'));
+  const tex = (k) => texs[k] || (texs[k] = k === 'boom' ? boomTex() : k === 'scorch' ? scorchTex() : k === 'frost' ? frostTex() : k === 'slash' ? slashTex() : k === 'xcut' ? xcutTex() : k === 'muzzle' ? muzzlePopTex() : k === 'bullet' ? bulletTex() : k === 'flour' ? flourButterTex() : k === 'splash' ? splashTex() : k === 'kwang' ? wordTex('쾅!', '#ffffff', '#e8243c') : wordTex('퍽', '#ffe14d', '#1b1b1b'));
   function pop(kind, p, o) {
     let m;
     if (o.flat) {
@@ -492,6 +516,13 @@ export function createSmashLook(scene, camera, fx) {
           emit({ tex: 'star4', n: 1, color: ['#fff6c4', '#ffd858'], size: 0.028 + 0.02 * c, grow: 0.3, life: 0.42, speed: 0.4, up: 0.25, add: true, spread: 0.14, spin: 7 });
         }, ballV.toArray(), 2);
       }
+      if (look === 'fishing' && c > 0.05 && ball.visible && t - embT > 0.07) { // 바다 기포 보글보글 + 물방울 반짝이
+        embT = t;
+        fx.hit((emit) => {
+          emit({ tex: 'dot', n: 3, color: ['#ffffff', '#94f4ff', '#38d2ff'], size: 0.02 + 0.014 * c, life: 0.5, speed: 0.45, up: 0.65, g: -0.4, add: true, spread: 0.16 });
+          emit({ tex: 'star4', n: 1, color: ['#ffffff', '#8ef4ff'], size: 0.03 + 0.02 * c, grow: 0.3, life: 0.42, speed: 0.35, up: 0.3, add: true, spread: 0.14, spin: 8 });
+        }, ballV.toArray(), 2);
+      }
       if (look === 'fire' && c > 0.05 && ball.visible && t - embT > 0.05) { // 불씨가 위로 피어오름
         embT = t;
         fx.hit((emit) => {
@@ -546,6 +577,16 @@ export function createSmashLook(scene, camera, fx) {
           emit({ tex: 'ring', n: 1, color: '#ffe072', size: 0.075, grow: 6.0, life: 0.48, speed: 0, up: 0, add: true, wait: 0.03 });
           emit({ tex: 'star4', n: 12, color: ['#ffffff', '#ffe566', '#ffb43a'], size: 0.055, grow: 0.52, life: 0.42, speed: 3.1, up: 0.4, drag: 2.5, add: true, spin: 9 });
           emit({ tex: 'puff', n: 8, color: '#fffbf0', size: 0.09, grow: 2.3, life: 0.62, speed: 1.5, up: 0.4, drag: 2.8, alpha: 0.78 });
+        }, p, 2, fz);
+        return;
+      }
+      if (look === 'fishing') { // 💦 첨벙! 물보라 고리 + 반짝 물방울
+        flashT = 0.035; flashCol = 'radial-gradient(circle, rgba(238,254,255,0.9) 0%, rgba(76,225,255,0.48) 60%, rgba(20,140,210,0.2) 100%)';
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.1, grow: 8.0, life: 0.34, speed: 0, up: 0, add: true });
+          emit({ tex: 'ring', n: 1, color: '#38e0ff', size: 0.078, grow: 6.4, life: 0.48, speed: 0, up: 0, add: true, wait: 0.03 });
+          emit({ tex: 'dot', n: 16, color: ['#ffffff', '#8ff4ff', '#38c8ff'], size: 0.016, life: 0.52, speed: 3.2, up: 0.8, g: 5, add: true });
+          emit({ tex: 'star4', n: 10, color: ['#ffffff', '#8ff4ff', '#ffe570'], size: 0.052, grow: 0.5, life: 0.42, speed: 2.8, up: 0.4, drag: 2.5, add: true, spin: 9 });
         }, p, 2, fz);
         return;
       }
@@ -626,6 +667,15 @@ export function createSmashLook(scene, camera, fx) {
         }, q, 2);
         return;
       }
+      if (look === 'fishing') { // 탁구대에 반짝이는 물웅덩이 + 물결 고리 + 물방울 톡톡
+        pop('splash', [p[0], TY + 0.004, p[2]], { flat: true, size: 0.56, life: 2.2 });
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#8ff4ff', size: 0.09, grow: 6.8, life: 0.4, speed: 0, up: 0, add: true });
+          emit({ tex: 'dot', n: 16, color: ['#ffffff', '#8ff4ff', '#38c8ff'], size: 0.017, life: 0.6, speed: 2.2, up: 1.9, g: 6, add: true });
+          emit({ tex: 'puff', n: 4, color: '#e6fcff', size: 0.07, grow: 2.2, life: 0.75, speed: 0.5, up: 0.4, g: -0.1, alpha: 0.62 });
+        }, q, 2);
+        return;
+      }
       if (look === 'fire') {
         pop('scorch', [p[0], TY + 0.004, p[2]], { flat: true, size: 0.26, life: 1.3 });
         fx.hit((emit) => {
@@ -693,7 +743,7 @@ export function smashImage(it, px = 128) {
   const c = document.createElement('canvas');
   c.width = c.height = px;
   const g = c.getContext('2d'), m = px / 2, k = px / 128;
-  const bg = { basic: ['#fff7d6', '#e7b84a'], fire: ['#ffe2a8', '#ff5a1c'], bolt: ['#e2f4ff', '#3d7dff'], comic: ['#ffffff', '#ffd23d'], winter: ['#f2fbff', '#3d8fe0'], samurai: ['#ffd89a', '#b3122a'], western: ['#ffe7a8', '#b85616'], bakery: ['#fff9e6', '#d88c3a'] }[id] || ['#ffffff', '#cccccc'];
+  const bg = { basic: ['#fff7d6', '#e7b84a'], fire: ['#ffe2a8', '#ff5a1c'], bolt: ['#e2f4ff', '#3d7dff'], comic: ['#ffffff', '#ffd23d'], winter: ['#f2fbff', '#3d8fe0'], samurai: ['#ffd89a', '#b3122a'], western: ['#ffe7a8', '#b85616'], bakery: ['#fff9e6', '#d88c3a'], fishing: ['#e0fcff', '#1687c9'] }[id] || ['#ffffff', '#cccccc'];
   const gr = g.createRadialGradient(m, m, 4 * k, m, m, 62 * k);
   gr.addColorStop(0, bg[0]); gr.addColorStop(1, bg[1]);
   g.fillStyle = gr; g.beginPath(); g.arc(m, m, 60 * k, 0, Math.PI * 2); g.fill();
@@ -740,6 +790,14 @@ export function smashImage(it, px = 128) {
     g.fillStyle = '#fffef6'; g.beginPath(); g.arc(58 * k, 58 * k, 27 * k, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#ff9d18'; g.beginPath(); g.arc(60 * k, 58 * k, 14 * k, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#ffffff'; g.beginPath(); g.arc(55 * k, 53 * k, 4 * k, 0, Math.PI * 2); g.fill();
+  } else if (id === 'fishing') { // 빨강·하양 낚시 찌 + 파도 물결
+    g.strokeStyle = '#ffffff'; g.lineWidth = 6 * k; g.beginPath(); g.moveTo(m, 16 * k); g.lineTo(m, 34 * k); g.stroke();
+    g.fillStyle = '#ffffff'; g.strokeStyle = '#0e3658'; g.lineWidth = 5 * k;
+    g.beginPath(); g.arc(m, 64 * k, 32 * k, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#ff4a42';
+    g.beginPath(); g.arc(m, 64 * k, 32 * k, Math.PI, 0); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = '#aef6ff'; g.lineWidth = 6 * k;
+    g.beginPath(); g.moveTo(22 * k, 96 * k); g.quadraticCurveTo(44 * k, 84 * k, 64 * k, 96 * k); g.quadraticCurveTo(84 * k, 108 * k, 106 * k, 96 * k); g.stroke();
   } else { // 기본: 반짝이는 공 + 고리
     g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 6 * k; g.beginPath(); g.arc(m, m, 40 * k, 0, Math.PI * 2); g.stroke();
     const st = 10; g.beginPath();

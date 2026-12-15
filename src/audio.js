@@ -715,6 +715,9 @@ export function playSmashCharge(pos, dur, look = 'fire') {
   if (look === 'bakery') { // 프라이팬 위 '치이이익~' 지글지글
     crackle(out, t, 22, Math.min(0.85, dur), 2800, 9000, 0.22, 'highpass');
   }
+  if (look === 'fishing') { // 바다 기포 '보글보글' + 릴 '드르륵'
+    for (let i = 0; i < 6; i++) mode(out, t + dur * (0.1 + i * 0.14), 520 + i * 110, 0.08, 0.09);
+  }
   if (look === 'comic') { // 만화 '뿌우웅' 올라가는 휘파람 (기본 소리는 작게)
     const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(300, t); o.frequency.exponentialRampToValueAtTime(1400, end);
     const lfo = ctx.createOscillator(); lfo.frequency.value = 9; const lg = ctx.createGain(); lg.gain.value = 30; lfo.connect(lg).connect(o.frequency);
@@ -776,6 +779,12 @@ export function playSmashLaunch(pos, when, look = 'fire') {
     tick(out, t, 2800, 4, 0.35, 0.009);
     mode(out, t + 0.01, 587.3, 0.28, 0.55); mode(out, t + 0.01, 1175, 0.14, 0.38); mode(out, t + 0.01, 1760, 0.08, 0.25);
     crackle(out, t + 0.02, 14, 0.22, 3000, 9000, 0.2, 'highpass');
+  }
+  if (look === 'fishing') { // 찌 '퐁당!' + 시원한 물보라 '첨벙!'
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(1180, t + 0.12);
+    const g2 = ctx.createGain(); g2.gain.setValueAtTime(0.0001, t); g2.gain.linearRampToValueAtTime(0.16, t + 0.02); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    o.connect(g2).connect(out); o.start(t); o.stop(t + 0.18);
+    burst(out, t + 0.02, { type: 'bandpass', f: 1400, f2: 3400, q: 0.7, amp: 0.52, a: 0.005, d: 0.18, sweep: 0.14 });
   }
   if (look === 'bolt') { // 지지직 '파직!'
     const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(2600, t); o.frequency.exponentialRampToValueAtTime(120, t + 0.18);
@@ -876,6 +885,21 @@ export function playSmashCut(kind, pos, e0 = 0, D = 3) {
     { const t = at2(2.18); if (t != null) { mode(out, t, 587.3, 0.36, 0.65); mode(out, t, 1175, 0.2, 0.45); mode(out, t, 1760, 0.1, 0.32); mode(out, t, 64, 0.7, 0.22, 0.45); burst(out, t, { type: 'bandpass', f: 1800, q: 0.7, amp: 0.48, a: 0.002, d: 0.12 }); } } // 프라이팬 풀스윙 '캉!!'
     noise(D - 0.68, 3000, 500, 0.2, 0.15); // 탁구대로 돌아옴
   }
+  if (kind === 'fishing') { // 시간표 = smashCutFishing.js WT_F (zoom 0.15 · toss1 0.85 · toss2 1.15 · toss3 1.45 · cat 1.78 · hit 2.18)
+    sweep(0.15, 480, 1120, 0.14, 0.1, 'sine'); // 찌 퐁당 '뿅!'
+    noise(0.48, 400, 1100, 0.9, 0.08); // 잔잔한 파도
+    // 아기 고등어 3마리 리듬 토스 '톡! 톡! 톡!' (C6 → E6 → G6 + 작은 물보라)
+    [[0.85, 1046], [1.15, 1318], [1.45, 1568]].forEach(([e, freq]) => {
+      const t = at2(e); if (t != null) { mode(out, t, freq, 0.18, 0.18); burst(out, t, { type: 'bandpass', f: 2200, q: 1.0, amp: 0.25, a: 0.004, d: 0.09 }); }
+    });
+    // 1.78 치즈 고양이 귀여운 '냥!!' + 반짝 차임
+    sweep(1.78, 780, 1480, 0.13, 0.12, 'triangle');
+    sweep(1.91, 1480, 960, 0.16, 0.1, 'triangle');
+    { const t = at2(1.78); if (t != null) { mode(out, t, 2093, 0.16, 0.38); mode(out, t + 0.05, 2637, 0.12, 0.35); } }
+    // 2.18 시원한 물보라 '첨벙! 팡!!'
+    { const t = at2(2.18); if (t != null) { burst(out, t, { type: 'bandpass', f: 1400, f2: 3600, q: 0.65, amp: 0.62, a: 0.003, d: 0.2, sweep: 0.16 }); mode(out, t, 64, 0.68, 0.22, 0.45); mode(out, t + 0.02, 1568, 0.12, 0.35); } }
+    noise(D - 0.68, 3000, 500, 0.2, 0.15); // 탁구대로 돌아옴
+  }
 }
 
 // ❗ 전설 스매시 예고 '띵!' (smashAlert.js) — 머리 위 '!'
@@ -909,6 +933,13 @@ export function playSmashFinish(kind, pos) {
     burst(out, t + 0.29, { type: 'lowpass', f: 900, q: 0.7, amp: 0.48, a: 0.004, d: 0.12 }); // '철썩!'
     crackle(out, t + 0.32, 18, 0.35, 3000, 9000, 0.18, 'highpass'); // 지글지글
     mode(out, t + 0.92, 68, 0.5, 0.18, 0.4); burst(out, t + 0.92, { type: 'lowpass', f: 620, q: 0.6, amp: 0.3, a: 0.004, d: 0.07 }); // 털썩
+  }
+  if (kind === 'fishing') { // 0.06 고등어 휙 → 0.30 젖은 고등어 뺨 '철썩!!' + 파닥파닥 → 0.85 털썩
+    burst(out, t + 0.06, { type: 'bandpass', f: 1200, f2: 2800, q: 1.0, amp: 0.25, a: 0.02, d: 0.2, sweep: 0.2 });
+    burst(out, t + 0.3, { type: 'bandpass', f: 1100, q: 0.65, amp: 0.65, a: 0.002, d: 0.12 }); // 뺨 '철썩!!'
+    mode(out, t + 0.3, 145, 0.52, 0.1, 0.5);
+    [0.58, 0.72, 0.98, 1.15].forEach((e) => burst(out, t + e, { type: 'lowpass', f: 850, q: 0.7, amp: 0.22, a: 0.003, d: 0.06 })); // 파닥파닥
+    mode(out, t + 0.85, 68, 0.5, 0.18, 0.4); burst(out, t + 0.85, { type: 'lowpass', f: 620, q: 0.6, amp: 0.3, a: 0.004, d: 0.07 }); // 털썩
   }
   if (kind === 'winter') {
     crackle(out, t, 34, 0.28, 2500, 9000, 0.28, 'highpass'); // 쩌저적 얼어붙음
@@ -958,6 +989,10 @@ export function playSmashBounce(pos, when, look = 'fire') {
   if (look === 'bakery') { // 계란 '철썩!' + 지글지글
     burst(out, t, { type: 'lowpass', f: 950, q: 0.7, amp: 0.46, a: 0.004, d: 0.11 });
     crackle(out, t + 0.02, 18, 0.38, 3000, 9500, 0.22, 'highpass');
+  }
+  if (look === 'fishing') { // 물보라 '첨벙!' + 물방울 톡톡
+    burst(out, t, { type: 'bandpass', f: 1300, f2: 3200, q: 0.7, amp: 0.5, a: 0.004, d: 0.16, sweep: 0.12 });
+    mode(out, t + 0.03, 987, 0.1, 0.14); mode(out, t + 0.07, 1318, 0.09, 0.14);
   }
   if (look === 'winter') { mode(out, t, 40, 0.6, 0.3, 0.3); crackle(out, t, 26, 0.3, 3000, 9000, 0.3, 'highpass'); mode(out, t + 0.02, 2794, 0.12, 0.4); } // 탁구대가 얼어붙음 '쩌적'
   if (look === 'bolt') { tick(out, t, 6000, 1, 0.6, 0.01, 'highpass'); crackle(out, t, 20, 0.15, 4000, 10000, 0.35, 'highpass'); }
