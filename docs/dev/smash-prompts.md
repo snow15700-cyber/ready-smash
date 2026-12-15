@@ -45,6 +45,6 @@
 | ⚔️ 무사 일섬 | `public/smash-bg/samurai.webp` | ✅ 적용 완료 (70KB) |
 | ❄️ 영원한 겨울 | `public/smash-bg/winter.webp` | ✅ 적용 완료 (66KB) |
 | 🤠 황야의 한 발 | `public/smash-bg/western.webp` | ✅ 적용 완료 (69KB) |
-| 🍳 반숙 후라이 스매시 | `public/smash-bg/bakery.webp` | ✅ 적용 완료 (104KB) |
-| 🎣 냥냥 월척 토스! | `public/smash-bg/fishing.webp` | ✅ 적용 완료 (72KB) |
-| 🌃 네온 출근 특급! | `public/smash-bg/neon.webp` | ✅ 적용 완료 (80KB) |
+| 🍳 반숙 후라이 스매시 | `public/smash-bg/bakery.webp` | ✅ 적용 완료 (86KB, 사용자 그림) |
+| 🎣 냥냥 월척 토스! | `public/smash-bg/fishing.webp` | ✅ 적용 완료 (75KB, 사용자 그림) |
+| 🌃 네온 출근 특급! | `public/smash-bg/neon.webp` | ✅ 적용 완료 (75KB, 사용자 그림) |
