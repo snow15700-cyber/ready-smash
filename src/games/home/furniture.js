@@ -159,15 +159,15 @@ const BUILD = {
 
 // 목록 (가구점·꾸미기에서 씀). w·d = 바닥 칸 크기(m) · h = 높이(m) · wall = 벽 가구 · on = 책상 위에도 놓임
 export const FURNITURE = [
-  { id: 'bed', name: '침대', icon: '🛏️', w: 1.0, d: 2.0, h: 0.95 },
-  { id: 'deskB', name: '책상', icon: '📚', w: 1.0, d: 0.5, h: 0.87 },
-  { id: 'chair', name: '의자', icon: '🪑', w: 0.5, d: 0.5, h: 0.92 },
-  { id: 'rug', name: '동그란 러그', icon: '⭕', w: 1.5, d: 1.5, h: 0.03, flat: true },
-  { id: 'lamp', name: '스탠드', icon: '💡', w: 0.5, d: 0.5, h: 1.4 },
-  { id: 'plant', name: '화분', icon: '🪴', w: 0.5, d: 0.5, h: 0.85 },
-  { id: 'tank', name: '작은 수조', icon: '🐟', w: 1.0, d: 0.5, h: 0.9 },
-  { id: 'frame', name: '액자 A · 벽걸이', icon: '🖼️', w: 0.5, d: 0, h: 0.62, wall: true },
-  { id: 'frameB', name: '액자 B · 세우는', icon: '🖼️', w: 0.5, d: 0.5, h: 0.34, on: true },
+  { id: 'bed', name: '침대', icon: '🛏️', w: 1.0, d: 2.0, h: 0.95, note: '나무 틀·둥근 머리판 · 민트+빨강 줄무늬 이불' },
+  { id: 'deskB', name: '책상', icon: '📚', w: 1.0, d: 0.5, h: 0.87, note: '서랍장 달린 나무 책상 + 책 3권' },
+  { id: 'chair', name: '의자', icon: '🪑', w: 0.5, d: 0.5, h: 0.92, note: '나무 의자 + 하늘색 방석 · 둥근 등받이' },
+  { id: 'rug', name: '동그란 러그', icon: '⭕', w: 1.5, d: 1.5, h: 0.03, flat: true, note: '땋은 줄 동심원(크림·하늘·복숭아) · 바닥에 까는 러그' },
+  { id: 'lamp', name: '스탠드', icon: '💡', w: 0.5, d: 0.5, h: 1.4, note: '은은히 빛나는 갓 · 당김 줄' },
+  { id: 'plant', name: '화분', icon: '🪴', w: 0.5, d: 0.5, h: 0.85, note: '테라코타 화분 + 넓은 잎' },
+  { id: 'tank', name: '작은 수조', icon: '🐟', w: 1.0, d: 0.5, h: 0.9, note: '나무 받침장 + 유리 수조 · 나중에 잡은 물고기를 넣어요' },
+  { id: 'frame', name: '액자 A · 벽걸이', icon: '🖼️', w: 0.5, d: 0, h: 0.62, wall: true, note: '벽에 거는 액자 · 벽 칸에만 놓여요' },
+  { id: 'frameB', name: '액자 B · 세우는', icon: '🖼️', w: 0.5, d: 0.5, h: 0.34, on: true, note: '책상 위에 세우는 작은 액자 · 바닥이나 책상 위에' },
 ];
 
 export function makeFurniture(id) {
