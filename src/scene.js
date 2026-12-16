@@ -343,7 +343,16 @@ export function createWorld(canvas) {
     });
     return list;
   };
-  function prepObjects(objs) {
+  // 🎬 컷신 '전용 무대' 상태(renderStage와 같게: 장면 바로 아래는 하늘빛·해만 켜고 배경·광장·탁구대는 숨김 → 가로등 빛 0개)로 fn()
+  function stageEnv(fn) {
+    return arenaEnv(() => {
+      const kids = scene.children, vis = kids.map((o) => o.visible);
+      for (const o of kids) o.visible = o === sun || o === sun.target || !!o.isHemisphereLight;
+      try { return fn(); } finally { kids.forEach((o, i) => { o.visible = vis[i]; }); }
+    }, true);
+  }
+  // modes = 어느 상태로 준비할지: 'wave' 물결 때(광장도 보임) · 'game' 경기 중(광장 숨김) · 'stage' 컷신 무대
+  function prepObjects(objs, modes = ['wave', 'game']) {
     if (!plazaOn || !plaza || !arena || !renderer.compileAsync) return Promise.resolve(false);
     const list = meshesOf(objs);
     const tex = upTex(texsOf(objs));
@@ -357,7 +366,8 @@ export function createWorld(canvas) {
       const g = new THREE.Group();
       g.children = part; // 부모는 그대로 두고 훑을 목록만 (compile은 훑기만 하고 옮기지 않음)
       // 물결 때(광장도 보임)와 경기 중(광장 숨김) 두 상태 모두
-      const p = plaza && arena && plazaOn ? Promise.all([false, true].map((inGame) => arenaEnv(() => renderer.compileAsync(g, camera, scene), inGame))) : Promise.resolve();
+      const job = () => renderer.compileAsync(g, camera, scene);
+      const p = plaza && arena && plazaOn ? Promise.all(modes.map((m) => (m === 'stage' ? stageEnv(job) : arenaEnv(job, m === 'game')))) : Promise.resolve();
       return p.catch(() => {}).then(() => { prepJob.left--; return new Promise((r) => requestAnimationFrame(r)); }).then(run);
     };
     return Promise.all([run(), tex]).then(() => true);
@@ -561,10 +571,12 @@ export function createWorld(canvas) {
   // 전설 탁구채 효과 (칠 때 튀는 그림 + 탁구채가 스스로 움직이는 연출)
   const fx = createFx(scene);
   const ballBfx = ballFx(scene, fx); // 탁구공의 튈 때·스매시·알 깨짐 효과
+  const kids0 = new Set(scene.children);
   const smashLook = createSmashLook(scene, camera, fx); // 💥 스매시 연출 꾸미기 (smash.md 2-2 시안)
   const smashCut = createSmashCut(scene, camera, fx, playSmashCut); // 🎬 전설 스매시 컷신 (smash.md 4단계)
   const smashFinish = createSmashFinish(scene, camera, fx, playSmashFinish); // 💫 전설 스매시 마무리 장면 (못 받은 사람)
   const smashAlert = createSmashAlert(scene, camera, playSmashAlert); // ❗ 전설 스매시 예고 (머리 위 '!' + 히트스톱)
+  const smashObjs = scene.children.filter((o) => !kids0.has(o)); // 🎒 스매시 연출 소품 전부 (숨어 있음) — 경기 준비물 가방이 셰이더를 미리
   const stageVis = [];
   smashCut.onTex = (t) => renderer.initTexture(t); // 컷신 배경 그림을 미리 올려 둠 (처음 나올 때 멈칫 없게)
   smashCut.canvas = renderer.domElement; // 임팩트 프레임(색 뒤집기)은 캔버스에 필터만
@@ -866,6 +878,8 @@ export function createWorld(canvas) {
     warmArena,
     prepObjects, // 🎒 경기 준비물 가방 (matchPrep.js)
     get prepLeft() { return prepJob.left; },
+    smashObjs,
+    prepTextures: (texs) => upTex(texs.filter((t) => t?.isTexture)), // 그림을 프레임마다 4ms씩 그래픽 카드에
     loadArenas, // 배경 코드(arenas.js) 미리 받기 — 약속
     get arenaPending() { return pending?.id || null; },
     setPlaza,

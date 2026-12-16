@@ -434,7 +434,7 @@ export function createSamuraiCut({ camera, fx, root, setCam, fitBg, stageShow, s
   }
 
   return {
-    preload() { getBg(); },
+    preload(light) { if (light) tryLoadExtBg(); else return getBg(); }, // light = 그림 파일만 받기 (🎒 matchPrep 카운트다운 중) · 아니면 그림까지 준비해서 돌려줌
     start(c, label) {
       c.charVis = c.char.group.visible;
       c.slashed = 0; c.clicked = false; c.shake = 0; c.shifted = false; c.filtered = false; c.glinted = false;

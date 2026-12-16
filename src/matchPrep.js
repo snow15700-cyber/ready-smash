@@ -7,6 +7,7 @@
 // 경기가 시작되면 game.js가 같은 꾸미기를 다시 입히는데, 같은 아이템이면 건너뜀(items.js applyLook)
 import { applyLook, arenaOf, ballOf, smashFx, tableOf } from './items.js';
 import { pmark } from './perfProbe.js';
+import { FINISH } from './smashFinish.js';
 import { plazaApi } from './ui/plazaAddons.js';
 import { warmWave, waveFxObjs, waveReady } from './ui/plazaBubble.js';
 import { world } from './ui/state.js';
@@ -34,8 +35,11 @@ export function prepStart({ players, looks, hostId, mode }) {
   pmark(`🎒 준비물 가방 시작 (${players.length}명)`);
   // 가벼운 것: 배경 코드(arenas.js) 받기 · 전설 스매시 컷신 그림 받기 (그림 풀기는 브라우저가 따로)
   if ((arenaOf(bag.host) || 'gym') !== 'gym') world.loadArenas?.();
-  for (const p of players) world.smashCut?.preload?.(smashFx(looks.get(p.id)));
+  for (const k of cutKinds(bag)) world.smashCut?.preload?.(k, true); // 그림 파일만 (그림 만들기는 GO 뒤)
 }
+
+// 이 경기 선수들이 장착한 전설·신화 스매시 (컷신·마무리가 있는 것)
+const cutKinds = (b) => [...new Set(b.players.map((p) => smashFx(b.looks.get(p.id))))].filter((k) => FINISH[k]);
 
 // ② GO 뒤 화면이 까만 동안 (randomMatch.js done → 순간이동 직전): 무거운 짓기를 한 번에
 export function prepHeavy() {
@@ -67,6 +71,14 @@ function afterHeavy(b) {
     const objs = [world.table, world.ball, ...waveFxObjs()];
     for (const p of b.players) objs.push(world.team[p.side]?.[p.slot || 0]?.group);
     world.prepObjects(objs).then(() => { if (bag === b) pmark('🎒 선수·탁구대·공 준비 끝'); });
+    // 💥 스매시 연출 소품(2단계): 기본 스매시도 쓰는 것(모으기 장식·꼬리)이 같이 있어 늘 경기 중 상태로 · 전설·신화가 있으면 🎬 컷신 무대 상태도
+    // (❗ 예고·💫 마무리는 경기 중 화면, 🎬 컷신은 전용 무대 — 친 사람·공·컷신 소품만 보이고 가로등 빛 0개)
+    const kinds = cutKinds(b);
+    world.prepTextures(kinds.map((k) => world.smashCut?.preload?.(k)));
+    const chars = b.players.map((p) => world.team[p.side]?.[p.slot || 0]?.group);
+    world.prepObjects(world.smashObjs, kinds.length ? ['game', 'stage'] : ['game'])
+      .then(() => (kinds.length ? world.prepObjects([...chars, world.ball], ['stage']) : null))
+      .then(() => { if (bag === b) pmark(`🎒 스매시 연출 준비 끝 (${kinds.join('·') || '기본'})`); });
     waveLoop(b);
   };
   tick();

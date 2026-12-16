@@ -8,6 +8,24 @@ import { signTex } from '../../campusShops.js';
 import { COL, beamBetween, bush, rbox, toon, wall } from './homeBuild.js';
 import { makeFurniture } from './furniture.js';
 
+// 스탠드의 진짜 빛 대신: 바닥에 둥근 따뜻한 빛 + 갓 둘레 빛무리 (더하기 섞기, 빛 계산 없음)
+let glowTex = null;
+function fakeLampLight(lamp) {
+  lamp.traverse((o) => { if (o.isLight) o.removeFromParent(); });
+  glowTex ||= (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.4, 'rgba(255,255,255,0.4)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  const mat = (op) => new THREE.MeshBasicMaterial({ map: glowTex, color: 0xffd59a, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false });
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.4), mat(0.35));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = 0.03; floor.renderOrder = 1; lamp.add(floor);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffd59a, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }));
+  halo.scale.setScalar(1.1); halo.position.y = 1.18; lamp.add(halo);
+}
+
 const T = { terra: 0xd9785a, terra2: 0xe08a68, terra3: 0xc96c50, mint: 0xa8d5c2, steel: 0x7f93a8, stone: 0xd8d0c2, stone2: 0xcbc1b0, flower: 0xffa8c8, flower2: 0xfff1a0, roofBlue: 0x4f7fc0, roofBlue2: 0x5f8fd0, gold: 0xf2c14e, wood: 0xc08a5a };
 
 function cyl(p, rt, rb, h, m, x, y, z, seg = 14) {
@@ -183,6 +201,7 @@ export function buildFurnitureShop() {
   const rug = makeFurniture('rug'); rug.scale.setScalar(0.9); rug.position.set(1.2, 0, 0.6); show.add(rug);
   sofa(show, 1.15, 0.35);
   const lamp = makeFurniture('lamp'); lamp.position.set(2.45, 0, 0.2); show.add(lamp);
+  fakeLampLight(lamp); // 진짜 빛(PointLight)은 광장 재질 전부를 무겁게 함 → 바닥·갓 둘레 은은한 빛 흉내로 (12/16 optimization.md 13번)
   const plant = makeFurniture('plant'); plant.position.set(-0.05, 0, 0.9); show.add(plant);
   const chair = makeFurniture('chair'); chair.position.set(2.5, 0, 1.25); chair.rotation.y = -0.6; show.add(chair);
   const shelf = makeFurniture('deskB'); shelf.position.set(1.2, 0, -1.7); show.add(shelf);

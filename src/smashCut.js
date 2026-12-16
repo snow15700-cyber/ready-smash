@@ -260,7 +260,12 @@ export function createSmashCut(scene, camera, fx, sfx) {
   const stageLight = { sky: new THREE.Color(), ground: new THREE.Color(), hi: 1, sun: new THREE.Color(), si: 1, sunPos: new THREE.Vector3(), sunAt: new THREE.Vector3() };
   const topOf = (o) => { while (o && o.parent && o.parent !== scene) o = o.parent; return o; };
   const fallbackBg = new THREE.Color('#0c2b56');
-  function preload(kind) { if (kind === 'winter') getBg(); else if (kind === 'samurai') sam.preload(); else if (kind === 'western') west.preload(); else if (kind === 'bakery') bak.preload(); else if (kind === 'fishing') fish.preload(); else if (kind === 'neon') neon.preload(); else if (kind === 'meteor') meteor.preload(); else if (kind === 'triangle') tri.preload(); }
+  // light = 그림 파일만 받기(가벼움, 🎒 matchPrep 카운트다운 중) · 아니면 배경 그림까지 준비해서 돌려줌(그래픽 카드에 미리 올리게)
+  function preload(kind, light = false) {
+    if (kind === 'winter') return light ? tryLoadExtBg() : getBg();
+    const m = { samurai: sam, western: west, bakery: bak, fishing: fish, neon, meteor, triangle: tri }[kind];
+    return m?.preload(light);
+  }
   // ⚔️ 천뢰일섬(天雷一閃) · 🤠 하이눈 매그넘 · 🍳 반숙 후라이 · 🎣 고양이 토스 · 🌃 네온 러시 · ☄️ 별의 심판 · △ 결계 : 삼위일체 장면 (같은 무대·카메라 도우미를 씀)
   const cutCtx = { camera, fx, root, setCam: (...a) => setCam(...a), fitBg: (...a) => fitBg(...a), stageShow, stageLight, topOf, onTex: (t) => api.onTex?.(t), getCanvas: () => api.canvas };
   const sam = createSamuraiCut(cutCtx);
