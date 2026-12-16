@@ -161,7 +161,7 @@ button { cursor: pointer; }
 .c.said .g1 { flex: 1; min-width: 0; position: relative; }
 .c.said .t { word-break: break-all; }
 .c .more { position: absolute; right: -4px; top: -2px; border: 0; background: none; color: #9aa0a6; padding: 0 6px; border-radius: 4px; visibility: hidden; }
-.c.said:hover .more { visibility: visible; }
+.c.said .g1:hover > .more { visibility: visible; }
 .c .more:hover { background: #f1f3f4; }
 .c.res .t { margin-top: 2px; }
 .mine { margin: 4px 0; border: 1px solid #0b57d0; border-radius: 8px; padding: 8px 10px; }
@@ -184,3 +184,17 @@ button { cursor: pointer; }
 .turn-dots i { display: inline-block; width: 4px; height: 4px; margin: 0 1px; border-radius: 50%; background: #9aa0a6; animation: td 1.2s infinite; }
 .turn-dots i:nth-child(2) { animation-delay: .2s; } .turn-dots i:nth-child(3) { animation-delay: .4s; }
 @keyframes td { 0%, 60%, 100% { opacity: .3; } 30% { opacity: 1; } }
+/* 3-1c 💬 답글 + 반응 */
+.c .tag { color: #0b57d0; background: #e8f0fe; border-radius: 8px; padding: 0 6px; font-size: 10.5px; }
+.rxs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 3px; }
+.rx { border: 1px solid #e3e6ea; background: #fff; border-radius: 10px; padding: 0 6px; font-size: 11.5px; line-height: 18px; color: #5f6368; }
+.rx.z { opacity: .45; border-color: transparent; }
+.c:hover .rx.z, .rx.z:hover { opacity: 1; border-color: #e3e6ea; }
+.rx.on { background: #e8f0fe; border-color: #aecbfa; color: #0b57d0; opacity: 1; }
+.rxs .rp { font-size: 11.5px; padding: 0 4px; }
+.res-list { margin-top: 3px; border-left: 2px solid #e8eaed; padding-left: 8px; }
+.res-list .re { position: relative; font-size: 12.5px; line-height: 1.45; padding: 1px 18px 1px 0; word-break: break-all; }
+.res-list .re b { font-size: 12px; }
+.res-list .re:hover .more { visibility: visible; }
+.mine.turn { border-width: 2px; }
+.mine .row .link { padding: 0 3px; }

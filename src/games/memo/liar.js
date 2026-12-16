@@ -6,7 +6,9 @@
 //  - 3-2 💰 서버가 판을 정함(supabase/132): 라이어·제시어는 서버만 알고 각자 자기 역할만 받음(liar_role) · 투표·맞히기·결과·코인도 서버
 //    코인 = 모두 30+10n · 이긴 쪽 +20+5n · 하루 30판 (n = 참가 인원)
 //  - 진행자 = 로그인한 사람 중 먼저 들어온 사람(판 중이면 그 판 참가자 중) — 시계·차례를 정해 모두에게 보냄('lg'), 서버 단계 넘기기(deal·vote_open·tally)
-//    참가자 동작('la')은 설명 글(say)만 진행자에게, 투표·맞히기는 각자 서버에 + 진행자에게 알림
+//    참가자 동작('la')은 설명 글(say)·답글(re)·반응(rx)은 진행자에게, 투표·맞히기는 각자 서버에 + 진행자에게 알림
+//  - 3-1c 💬 답글 + 반응(12/16 사용자 A안): 아무 설명(또는 맨 위 '토론')에 답글 30자 — 언제든(설명 중·투표 중·끝난 뒤),
+//    이번 판 참가자만(끝난 뒤엔 로그인한 사람 모두) · 2초에 1번 · 반응 😂🤔👀은 구경꾼·손님도
 import { share, whoAmI, rpc, token } from './share.js';
 import { CATS, catById } from './words.js';
 import { isHidden, hideNick } from '../../ui/plazaHide.js';
@@ -14,6 +16,7 @@ import { isHidden, hideNick } from '../../ui/plazaHide.js';
 export const MIN_PLAYERS = 3, MAX_TEXT = 30;
 const TALK_MS = 60e3, VOTE_MS = 30e3, GUESS_MS = 30e3, BEAT_MS = 3000, JOIN_MS = 2500;
 const FIRST_MS = 15e3, NEXT_MS = 20e3; // 처음 3명 모였을 때 / 판 끝난 뒤 다음 판까지
+const RX = ['😂', '🤔', '👀'], CHAT_GAP = 2000, MAX_RE = 30; // 반응 · 답글 간격 · 한 댓글에 답글 최대
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -28,11 +31,15 @@ export const isBadText = (t) => { const flat = String(t || '').toLowerCase().rep
 
 // S = 게임 상태(모두 같은 것, 비밀 없음) · null이면 대기
 //  { n(판 번호), gid(서버 판), by(만든 진행자 id), ph: 'join'|'talk'|'prevote'|'vote'|'guess'|'end', cat, order:[id], names:{id:nick}, laps, turn,
-//    said:[{id,tx,skip}], votes:{id:id}(보이기용), top, picks:[], res:{win, why, liar(id), word, guess, votes:[{id,n}]} }
+//    said:[{id,tx,skip}], re:{키:[{id,tx}]}, rx:{키:{😂:[id]}} (키 = 'h' 맨 위 토론 | said 번호), votes:{id:id}(보이기용), top, picks:[], res:{win, why, liar(id), word, guess, votes:[{id,n}]} }
 let S = null;
 let until = 0;              // 이번 단계 끝나는 시각(내 시계)
 let setup = { cat: 'any', laps: 1 }; // 진행자가 고르는 것
-let draft = '', typing = false;
+const draft = { say: '', re: '' };
+let typing = false;
+let replyTo = null;         // 답글 달 곳(키) — null = 가장 최근 설명
+let lastChat = 0;           // 내가 마지막으로 답글 단 시각
+const chatAt = new Map();   // (진행자) 사람별 마지막 답글 시각
 let lastBeat = 0, lastSent = '';
 let nextUntil = 0;          // 다음 판 저절로 시작하는 시각(0 = 아직 아님)
 let away = [];              // 쉬는 중인 사람 id (진행자가 정해서 모두에게)
@@ -73,7 +80,8 @@ async function start() {
   if (r?.status !== 'ok') { nextUntil = Date.now() + NEXT_MS; share.ui.toast('서버에 연결하지 못했어요 — 잠시 뒤 다시 해요'); return changed(); }
   nextUntil = 0;
   S = { n: (S?.n || 0) + 1, gid: r.game, by: meId(), ph: 'join', cat: r.cat, order: [], names: {}, laps: setup.laps === 2 ? 2 : 1,
-    turn: 0, said: [], votes: {}, top: null, picks: [], res: null };
+    turn: 0, said: [], re: {}, rx: {}, votes: {}, top: null, picks: [], res: null };
+  replyTo = null;
   until = Date.now() + JOIN_MS;
   Object.assign(mine, { gid: r.game, joined: true, role: null, pay: null, vote: null });
   changed();
@@ -123,6 +131,7 @@ async function step(fn, apply) {
 }
 function hostAct(from, a, v) {
   if (a === 'back') { if (away.includes(from)) { away = away.filter((x) => x !== from); changed(); } return; }
+  if (a === 're' || a === 'rx') return hostChat(from, a, v);
   if (!S || S.ph === 'end') return;
   if (a === 'say' && S.ph === 'talk' && from === turnId()) {
     const tx = str(v, MAX_TEXT);
@@ -134,6 +143,29 @@ function hostAct(from, a, v) {
   } else if (a === 'guess' && S.ph === 'guess') {
     lastTry = 0; step('tally', tallied); return; // 라이어가 서버에 골랐다고 함 → 결과 받아 오기
   } else return;
+  changed();
+}
+const keyOk = (k) => k === 'h' || (/^\d+$/.test(String(k)) && +k < S.said.length && !S.said[+k].skip);
+const canChat = (id) => { // 답글 쓸 수 있는 사람
+  const p = share.people.find((x) => x.id === id);
+  if (!p?.li || !S || S.ph === 'join') return false;
+  return S.ph === 'end' || S.order.includes(id);
+};
+function hostChat(from, a, v) {
+  if (!S || !v || typeof v !== 'object' || !keyOk(v.k) || !present(from)) return;
+  const k = String(v.k);
+  if (a === 're') {
+    const tx = str(v.tx, MAX_TEXT), now = Date.now();
+    if (!tx || !canChat(from) || now - (chatAt.get(from) || 0) < CHAT_GAP - 300) return;
+    chatAt.set(from, now);
+    (S.re[k] ||= []).push({ id: from, tx });
+    if (S.re[k].length > MAX_RE) S.re[k].shift();
+  } else {
+    if (!RX.includes(v.e)) return;
+    const box = ((S.rx[k] ||= {})[v.e] ||= []);
+    const i = box.indexOf(from);
+    if (i >= 0) box.splice(i, 1); else box.push(from);
+  }
   changed();
 }
 function hostTick() {
@@ -206,6 +238,8 @@ function onMsg(m) {
   if (m.t !== 'lg') return;
   const s = m.s && typeof m.s === 'object' ? m.s : null;
   if (s && !(Array.isArray(s.order) && Array.isArray(s.said) && typeof s.ph === 'string' && catById(s.cat) && typeof s.gid === 'string')) return;
+  if (s) { if (!s.re || typeof s.re !== 'object') s.re = {}; if (!s.rx || typeof s.rx !== 'object') s.rx = {}; }
+  if (s && S && s.gid !== S.gid) replyTo = null;
   // 진행은 진행자 것만 (판이 바뀌는 순간엔 새 판을 연 사람 것도)
   const h = hostP();
   if (m.from !== h?.id && !(s && s.ph === 'join' && s.by === m.from)) return;
@@ -250,17 +284,15 @@ function render() {
       : !role || role.none ? '받는 중…' : role.liar ? '나는 <b>라이어</b> — 제시어를 몰라요. 들키지 않게!' : `제시어 · <b>${esc(role.word)}</b>`;
     h += `<div class="c lg-top">${av(S.order[0] || hostP()?.id)}<div><b>토론</b><small>라이어 게임 ${S.n}판${S.order.length ? ` · ${S.order.length}명` : ''}</small>
       <div class="t">주제: <b>${esc(cat.name)}</b> · 한 줄씩 의견 부탁해요</div>
-      ${S.ph !== 'end' ? `<div class="t lock">🔒 나만 보임 · ${secret}</div>` : ''}</div></div>`;
-    h += S.said.map((x) => x.skip
+      ${S.ph !== 'end' ? `<div class="t lock">🔒 나만 보임 · ${secret}</div>` : ''}${S.ph !== 'join' ? extras('h') : ''}</div></div>`;
+    h += S.said.map((x, i) => x.skip
       ? `<div class="c sys"><div class="t">${esc(nameOf(x.id))} 님 ${x.skip === 2 ? '자리 비움' : '시간 지남'} — 넘어감</div></div>`
-      : `<div class="c said" data-id="${esc(x.id)}">${av(x.id)}<div class="g1"><b>${esc(nameOf(x.id))}</b><button class="more" data-more="${esc(x.id)}" title="더 보기">⋯</button>
-         <div class="t">${showText(x.id, x.tx)}</div></div></div>`).join('');
+      : `<div class="c said" data-id="${esc(x.id)}">${av(x.id)}<div class="g1"><b>${esc(nameOf(x.id))}</b><small class="tag">설명</small><button class="more" data-more="${esc(x.id)}" title="더 보기">⋯</button>
+         <div class="t">${showText(x.id, x.tx)}</div>${extras(i)}</div></div>`).join('');
     if (S.ph === 'talk') {
       const who = turnId();
       const step = `${S.turn + 1}/${S.order.length * S.laps}`;
-      h += who === meId()
-        ? `<div class="mine"><input id="lg-say" maxlength="${MAX_TEXT}" placeholder="댓글 달기 (${MAX_TEXT}자)" autocomplete="off" /><div class="row"><span>내 차례 ${step} · <span class="clk">${mmss(until - Date.now())}</span></span><button id="lg-send">댓글</button></div></div>`
-        : `<div class="c sys"><div class="t">${esc(nameOf(who))} 님이 입력 중 <span class="turn-dots"><i></i><i></i><i></i></span> <span class="muted">${step}</span></div><small class="clk">${mmss(until - Date.now())}</small></div>`;
+      if (who !== meId()) h += `<div class="c sys"><div class="t">${esc(nameOf(who))} 님이 입력 중 <span class="turn-dots"><i></i><i></i><i></i></span> <span class="muted">${step}</span></div><small class="clk">${mmss(until - Date.now())}</small></div>`;
     } else if (S.ph === 'prevote') {
       h += `<div class="c sys"><div class="t">투표 준비 중 <span class="turn-dots"><i></i><i></i><i></i></span></div></div>`;
     } else if (S.ph === 'vote') {
@@ -276,23 +308,30 @@ function render() {
     } else if (S.ph === 'end') {
       h += resultHtml();
     }
+    h += composer();
   }
   if (!S || S.ph === 'end') h += lobbyHtml();
   else if (S.ph === 'join') h += `<div class="c sys"><div class="t">참가하는 사람을 모으는 중 <span class="turn-dots"><i></i><i></i><i></i></span></div></div>`;
   // 쓰던 글·커서 지키기
   const old = $('lg-say');
   const keep = old && document.activeElement === old ? [old.selectionStart, old.selectionEnd] : null;
+  const box = $('side'), atBottom = !box || box.scrollHeight - box.scrollTop - box.clientHeight < 60; // 맨 아래를 보고 있을 때만 따라 내려감
   g.innerHTML = h;
   const say = $('lg-say');
   if (say) {
-    say.value = draft;
+    const mode = say.dataset.mode;
+    say.value = draft[mode];
     if (keep || typing) { say.focus({ preventScroll: true }); if (keep) say.setSelectionRange(...keep); }
-    say.oninput = () => { draft = say.value; };
+    say.oninput = () => { draft[mode] = say.value; };
     say.onfocus = () => { typing = true; };
     say.onblur = () => { typing = false; };
     say.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sendSay(); } };
     $('lg-send').onclick = sendSay;
   }
+  g.querySelectorAll('[data-reply]').forEach((el) => { el.onclick = () => { replyTo = el.dataset.reply; render(); $('lg-say')?.focus({ preventScroll: true }); }; });
+  g.querySelectorAll('[data-rx]').forEach((el) => { el.onclick = () => { const [k, e] = el.dataset.rx.split('|'); act('rx', { k, e }); }; });
+  const rt = $('lg-rt');
+  if (rt) rt.onclick = () => { replyTo = null; render(); };
   g.querySelectorAll('[data-vote]').forEach((el) => { el.onclick = (e) => { e.preventDefault(); vote(el.dataset.vote); }; });
   g.querySelectorAll('[data-guess]').forEach((el) => { el.onclick = () => guess(el.dataset.guess); });
   const back = $('lg-back');
@@ -304,14 +343,43 @@ function render() {
     $('lg-laps').onchange = (e) => { setup.laps = +e.target.value === 2 ? 2 : 1; broadcast(); };
     st.onclick = start;
   }
-  const th = $('thread');
-  if (th && S && S.ph !== 'end' && S.ph !== 'join') th.parentElement.scrollTop = th.parentElement.scrollHeight;
+  if (box && atBottom && S) box.scrollTop = box.scrollHeight;
+}
+// 답글 칸 + 반응 줄 (키 = 'h' | said 번호)
+function extras(k) {
+  const rx = S.rx?.[k] || {}, re = S.re?.[k] || [];
+  const btns = RX.map((e) => { const n = rx[e]?.length || 0, on = rx[e]?.includes(meId()); return `<button class="rx${on ? ' on' : ''}${n ? '' : ' z'}" data-rx="${k}|${e}">${e}${n ? ` ${n}` : ''}</button>`; }).join('');
+  const reply = canChat(meId()) ? `<button class="link rp" data-reply="${k}">답글</button>` : '';
+  return `<div class="rxs">${btns}${reply}</div>` + (re.length ? `<div class="res-list">${re.map((x) =>
+    `<div class="re" data-id="${esc(x.id)}"><b>${esc(nameOf(x.id))}</b> ${showText(x.id, x.tx)}<button class="more" data-more="${esc(x.id)}" title="더 보기">⋯</button></div>`).join('')}</div>` : '');
+}
+function lastKey() { for (let i = S.said.length - 1; i >= 0; i--) if (!S.said[i].skip) return String(i); return 'h'; }
+function composer() {
+  if (S.ph === 'join') return '';
+  const myTurn = S.ph === 'talk' && turnId() === meId();
+  if (myTurn) {
+    const step = `${S.turn + 1}/${S.order.length * S.laps}`;
+    return `<div class="mine turn"><input id="lg-say" data-mode="say" maxlength="${MAX_TEXT}" placeholder="설명 달기 (${MAX_TEXT}자) — 내 차례" autocomplete="off" /><div class="row"><span>내 차례 ${step} · <span class="clk">${mmss(until - Date.now())}</span></span><button id="lg-send">설명</button></div></div>`;
+  }
+  if (!canChat(meId())) return '';
+  const k = replyTo != null && keyOk(replyTo) ? String(replyTo) : lastKey();
+  const to = k === 'h' ? '토론' : `${nameOf(S.said[+k].id)} 님 설명`;
+  return `<div class="mine"><input id="lg-say" data-mode="re" data-k="${k}" maxlength="${MAX_TEXT}" placeholder="답글 달기 (${MAX_TEXT}자)" autocomplete="off" /><div class="row"><span>↳ ${esc(to)}에 ${replyTo != null ? '<button class="link" id="lg-rt" title="가장 최근 설명으로">✕</button>' : ''}</span><button id="lg-send">답글</button></div></div>`;
 }
 function sendSay() {
-  const tx = str($('lg-say')?.value, MAX_TEXT);
+  const el = $('lg-say');
+  const tx = str(el?.value, MAX_TEXT);
   if (!tx) return;
   if (isBadText(tx)) { share.ui.toast('그 말은 쓸 수 없어요'); return; }
-  draft = '';
+  if (el.dataset.mode === 're') {
+    if (Date.now() - lastChat < CHAT_GAP) { share.ui.toast('조금 천천히 써 주세요'); return; }
+    lastChat = Date.now();
+    draft.re = '';
+    replyTo = null;
+    act('re', { k: el.dataset.k, tx });
+    return;
+  }
+  draft.say = '';
   act('say', tx);
 }
 function resultHtml() {
@@ -363,7 +431,7 @@ async function moreMenu(id) {
   if (v === 'hide') { hideNick(nick); share.ui.toast(`${nick} 님을 숨겼어요`); render(); }
   if (v === 'report') {
     if (!(verified ??= await whoAmI())) return share.ui.toast('신고는 게임에 로그인한 사람만 할 수 있어요');
-    const tx = S?.said.filter((x) => x.id === id && x.tx).map((x) => x.tx).join(' / ').slice(0, 100) || '';
+    const tx = [...(S?.said || []), ...Object.values(S?.re || {}).flat()].filter((x) => x.id === id && x.tx).map((x) => x.tx).join(' / ').slice(0, 100) || '';
     const r = await rpc('pingpong_report', { p_token: token(), p_target_nick: nick, p_kind: 'swear', p_text: `[필기 노트] ${tx}`.slice(0, 100) });
     share.ui.toast({ ok: '신고했어요 — 고마워요', already: '오늘 이미 신고한 사람이에요', too_many: '오늘은 신고를 더 할 수 없어요', own: '나는 신고할 수 없어요' }[r?.status] || '신고하지 못했어요 (손님은 신고 대상이 아니에요)');
   }
@@ -372,7 +440,7 @@ async function moreMenu(id) {
 export function initLiar() {
   share.on('msg', onMsg);
   share.on('list', () => { render(); if (isHost()) broadcast(); });
-  share.on('room', (on) => { if (!on) { S = null; draft = ''; lastSent = ''; nextUntil = 0; away = []; setup = { cat: 'any', laps: 1 }; Object.assign(mine, { gid: null, joined: false, role: null, pay: null, vote: null }); share.dot(false); } });
+  share.on('room', (on) => { if (!on) { S = null; draft.say = draft.re = ''; replyTo = null; lastSent = ''; nextUntil = 0; away = []; setup = { cat: 'any', laps: 1 }; Object.assign(mine, { gid: null, joined: false, role: null, pay: null, vote: null }); share.dot(false); } });
   setInterval(() => { hostTick(); syncMine(); updateClock(); }, 250);
   if (import.meta.env.DEV) window.__liar = { get S() { return S; }, get mine() { return mine; }, start, act }; // 시험용(개발 서버만)
 }
