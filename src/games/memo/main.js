@@ -2,8 +2,9 @@
 //  - 이 브라우저(localStorage)에만 저장 · 쓰고 0.7초 뒤 저절로 · 문서 여러 개(파일 메뉴)
 //  - 붙여넣기는 글자만(남의 웹 페이지 서식·그림이 딸려 오지 않게) · 📋 전체 복사 · ⬇️ .txt 내려받기
 //  - 브라우저 탭 = 문서 제목 + 평범한 문서 아이콘 (게임처럼 안 보이게)
-//  - 2단계부터: 공유 문서(방)·오른쪽 댓글 칸(게임)·Esc 숨기기
+//  - 2단계: 공유 문서(방)·오른쪽 댓글 칸·Esc 숨기기 → share.js / 3단계: 라이어 게임
 import './memo.css';
+import { initShare } from './share.js';
 import { loadAll, saveDoc, setCur, createDoc, deleteDoc, byRecent, cleanHtml, loadPrefs, savePrefs, UNTITLED, MAX_DOCS } from './store.js';
 
 const $ = (id) => document.getElementById(id);
@@ -304,7 +305,7 @@ addEventListener('resize', closeMenu);
 addEventListener('keydown', (e) => {
   const mod = e.ctrlKey || e.metaKey;
   if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 's') { e.preventDefault(); timer = timer || 1; flush(); toast('저장됨'); return; }
-  if (e.key === 'Escape') { if (dd) { closeMenu(); return; } }
+  if (e.key === 'Escape') { if (dd) { e.preventDefault(); closeMenu(); return; } } // 메뉴가 열려 있으면 메뉴만 닫음 (댓글 칸 숨기기는 share.js)
   if (e.key === 'Tab' && document.activeElement === ed) {
     e.preventDefault();
     let inList = false; try { inList = document.queryCommandState('insertUnorderedList') || document.queryCommandState('insertOrderedList'); } catch { /* */ }
@@ -313,11 +314,8 @@ addEventListener('keydown', (e) => {
   }
 });
 
-// ── 공유 (2단계에서 열림) ──
-$('share').onclick = () => toast('공유 문서는 다음 업데이트에서 열려요');
-
-// 내 동그라미 = 게임 닉네임 첫 글자 (없으면 '나')
-try { const n = (localStorage.getItem('smash-nick') || '').trim(); if (n) { $('me').textContent = [...n][0]; $('me').title = n; } } catch { /* */ }
+// ── 공유 문서 (2단계, share.js) — 오른쪽 위 동그라미·[공유]·댓글 칸·Esc ──
+initShare({ toast });
 
 // 시작
 applyPrefs();

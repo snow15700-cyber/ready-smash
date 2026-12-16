@@ -381,6 +381,13 @@ export function joinPlaza(onList, onMsg) {
   return ONLINE ? lobbySupabase(PLAZA_CH, onList, onMsg) : lobbyLocal(PLAZA_CH, onList, onMsg);
 }
 
+// 📝 필기 노트 공유 문서 채널 (docs/dev/memo.md 6장): 문서 번호마다 하나. 명단(presence: 이름·들어온 시각, 들어올 때 한 번만) + 메시지(미니게임).
+// 광장·경기 채널과 따로라 탁구 선수 부담 0. onList([{id, nick, at}]), onMsg(payload)
+export const MEMO_PREFIX = IS_TEST ? 'pingpong-test-memo-' : 'pingpong-memo-';
+export function joinMemo(code, onList, onMsg) {
+  return ONLINE ? lobbySupabase(MEMO_PREFIX + code, onList, onMsg) : lobbyLocal(MEMO_PREFIX + code, onList, onMsg);
+}
+
 // Supabase는 명단 정보(presence track)를 너무 자주 고치면 채널을 끊어 버린다
 // (11/24 실제 서버로 잼: 약 12초 안에 6번째 track에서 CLOSED, 12초 간격이면 괜찮음 — 간격과 상관없는 '짧은 시간 안 횟수' 한도).
 // 그래서 track은 최소 4초 간격으로 묶어서 마지막 정보만 보낸다. 자주 바뀌는 것(광장 걷기·자리·준비)은 track 대신 broadcast로.

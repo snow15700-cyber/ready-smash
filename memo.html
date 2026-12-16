@@ -20,7 +20,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='2' width='22' height='28' rx='3' fill='%235b6b7f'/%3E%3Crect x='9' y='9' width='14' height='2' fill='%23fff'/%3E%3Crect x='9' y='14' width='14' height='2' fill='%23fff'/%3E%3Crect x='9' y='19' width='9' height='2' fill='%23fff'/%3E%3C/svg%3E" />
 </head>
 <body>
-  <!-- 📝 필기 노트 (docs/dev/memo.md) — 1단계: 노트만. 게임(공유 문서·댓글 칸)은 2·3단계 -->
+  <!-- 📝 필기 노트 (docs/dev/memo.md) — 1단계 노트 · 2단계 공유 문서(오른쪽 댓글 칸) · 게임은 3단계 -->
   <div class="A">
     <header class="top">
       <div class="logo">✎</div>
@@ -30,7 +30,7 @@
           <button data-m="file">파일</button><button data-m="edit">수정</button><button data-m="view" class="w2">보기</button><button data-m="insert">삽입</button><button data-m="format" class="w">서식</button><button data-m="tools" class="w">도구</button>
         </nav>
       </div>
-      <div class="right"><span class="av" id="me">나</span><button class="share" id="share">공유</button></div>
+      <div class="right"><div class="avs" id="avs"></div><button class="share" id="share">공유</button></div>
     </header>
     <div class="tools" id="tools">
       <button data-c="undo" title="실행 취소 (Ctrl+Z)">↶</button><button data-c="redo" title="다시 실행 (Ctrl+Y)">↷</button><span class="sep"></span>
@@ -45,6 +45,7 @@
         <div class="page" id="page"><div id="ed" contenteditable="true" spellcheck="false"></div></div>
         <div class="local-note">이 문서는 이 브라우저에만 저장돼요. 다른 PC로 옮길 땐 <b>파일 → 전체 복사</b> 또는 <b>내려받기</b>.</div>
       </div>
+      <aside class="side" id="side" hidden></aside>
     </div>
   </div>
   <script type="module" src="/src/games/memo/main.js"></script>
