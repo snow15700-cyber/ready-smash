@@ -19,6 +19,7 @@ let doc = null, timer = 0;
 function open(d) {
   doc = { ...d };
   ed.innerHTML = cleanHtml(doc.h);
+  markBlank();
   titleEl.value = doc.t;
   showTitle();
   setSaved('ok');
@@ -47,7 +48,9 @@ function flush() {
 }
 function dirty() { setSaved('busy'); clearTimeout(timer); timer = setTimeout(() => { timer = 1; flush(); }, 700); }
 
-ed.addEventListener('input', dirty);
+// 회색 안내: 글자가 하나도 없으면(빈 줄만 남아도) 다시 보이게 — 목록·구분선·인용이 있으면 숨김 (12/16 사용자)
+function markBlank() { ed.classList.toggle('blank', !ed.textContent.trim() && !ed.querySelector('li,hr,blockquote')); }
+ed.addEventListener('input', () => { markBlank(); dirty(); });
 titleEl.addEventListener('input', () => { showTitle(); dirty(); });
 titleEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ed.focus({ preventScroll: true }); } });
 addEventListener('beforeunload', flush);
@@ -59,7 +62,7 @@ addEventListener('storage', (e) => {
   const s = loadAll(), mine = s.docs.find((d) => d.id === doc.id);
   if (!mine) { open(s.docs.find((d) => d.id === s.cur)); return; }
   if (mine.u > doc.u && !timer && document.activeElement !== ed && document.activeElement !== titleEl) {
-    doc = { ...mine }; ed.innerHTML = cleanHtml(doc.h); titleEl.value = doc.t; showTitle();
+    doc = { ...mine }; ed.innerHTML = cleanHtml(doc.h); markBlank(); titleEl.value = doc.t; showTitle();
   }
 });
 

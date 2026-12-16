@@ -37,8 +37,10 @@ button { cursor: pointer; }
 
 /* 본문 */
 #ed { min-height: 700px; font-size: 14.5px; line-height: 1.75; outline: none; word-break: break-word; }
-#ed:empty::before { content: '여기에 입력하세요'; color: #b0b4b9; }
-#ed[data-ph]:empty::before { content: attr(data-ph); white-space: pre-wrap; line-height: 1.75; pointer-events: none; }
+/* 회색 안내: 비어 있으면 보임 — 글자를 쳤다가 다 지워도(빈 줄만 남아도 .blank) 다시 보임 (12/16 사용자) */
+#ed { position: relative; }
+#ed:empty::before, #ed.blank::before { content: '여기에 입력하세요'; color: #b0b4b9; position: absolute; left: 0; top: 0; right: 0; pointer-events: none; }
+#ed[data-ph]:empty::before, #ed[data-ph].blank::before { content: attr(data-ph); white-space: pre-wrap; line-height: 1.75; }
 #ed h1 { font-size: 26px; margin: 0 0 6px; line-height: 1.35; }
 #ed h2 { font-size: 18px; margin: 18px 0 6px; line-height: 1.4; }
 #ed h3 { font-size: 15.5px; margin: 14px 0 4px; }
@@ -319,3 +321,32 @@ button { cursor: pointer; }
 .wait.note { display: block; color: #5f6368; }
 .wait { flex-wrap: wrap; justify-content: flex-end; }
 .wait > div { flex: 1 1 150px; }
+
+/* ⏭️ 다음이 내 차례 예고 · 3초 잠금 (12/16 사용자) */
+.lg-next { flex-shrink: 0; background: #fef7e0; border: 1px solid #fbd38d; color: #8a4b00; border-radius: 8px; padding: 6px 9px; font-size: 12.5px; line-height: 1.4; }
+.lg-board .st.next { color: #b06000; font-weight: 700; }
+.mine button.lock { background: #9aa0a6; cursor: default; }
+
+/* 🪟 세로로 긴 창(높이 ≥ 폭, PC 분할 화면): 위 = 필기 종이 · 아래 = 게임 칸, 그 안에서 설명판 | 채팅 나란히 (12/16 사용자)
+   폭 560 아래(휴대폰)는 위의 예전 배치 그대로 */
+@media (orientation: portrait) and (min-width: 561px) {
+  .body:has(.side:not([hidden])) { flex-direction: column; }
+  .body:has(.side:not([hidden]):not(.folded)) .canvas { flex: 0 0 36%; padding: 10px 8px 20px; }
+  .body:has(.side:not([hidden]):not(.folded)) .page { min-height: 100%; padding: 22px 26px; }
+  .side:not(.folded):not([hidden]) { width: auto; flex: 1 1 0; min-height: 0; padding: 0 8px 8px; border-top: 1px solid #dadce0; }
+  .side .thread { padding: 6px 12px 6px; }
+  .side .thread .game.has-board { display: grid; grid-template-columns: 1fr 1.15fr; grid-template-rows: auto auto auto auto 1fr auto auto; gap: 6px 10px; }
+  .game.has-board > * { grid-column: 1 / -1; }
+  .game.has-board > .lg-board { grid-column: 1; grid-row: 5; max-height: none; min-height: 0; }
+  .game.has-board > .lg-chat { grid-column: 2; grid-row: 5; min-height: 0; border: 1px solid #e3e6ea; border-radius: 8px; padding: 4px 8px; }
+  .game.has-board > .lg-act { grid-row: 6; }
+  .game.has-board > .mine, .game.has-board > .lg-ro { grid-row: 7; }
+  .lg-board .row { padding: 3px 4px; }
+  /* 접었을 때 = 아래 한 줄 */
+  .side.folded { width: auto; padding: 6px 8px; }
+  .fold { flex-direction: row; width: 100%; padding: 8px 12px; gap: 8px; font-size: 13px; }
+  .fold .ic { font-size: 16px; }
+  .fold .badge { position: static; }
+  .fold .arr { margin-left: auto; } .fold .arr::after { content: '펼치기 ▴'; color: #0b57d0; font-size: 12px; }
+  .fold.dot { animation-name: lgwig2; }
+}

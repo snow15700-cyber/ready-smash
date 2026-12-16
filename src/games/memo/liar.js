@@ -72,6 +72,16 @@ const players = () => { const seen = new Set(); return share.people.filter((p) =
 const dupMe = () => !!share.me?.li && share.people.findIndex((p) => p.li && lc(p.nick) === lc(share.me.nick)) !== share.people.findIndex((p) => p.id === meId());
 const inGame = () => !!S && S.ph !== 'end' && S.ph !== 'join' && S.order.includes(meId());
 const turnId = () => (S && S.ph === 'talk' ? S.order[S.turn % S.order.length] : null);
+// ⏭️ 다음 차례(이번 바퀴 안에서, 나간 사람은 건너뜀) — 12/16 사용자: 채팅 치다가 내 차례가 와서 채팅 글이 설명으로 올라가지 않게
+const nextId = () => {
+  if (!S || S.ph !== 'talk') return null;
+  for (let k = S.turn + 1; k < S.order.length * S.laps; k++) { const id = S.order[k % S.order.length]; if (present(id)) return id; }
+  return null;
+};
+const SAY_LOCK_MS = 3000;   // 내 차례 처음 3초는 [설명 올리기]·Enter 잠금
+let lockKey = '', lockUntil = 0;
+const sayLocked = () => Date.now() < lockUntil;
+const lockLeft = () => Math.max(1, Math.ceil((lockUntil - Date.now()) / 1000));
 const idOfNick = (n) => share.people.find((p) => p.li && lc(p.nick) === lc(n))?.id || `n:${n}`; // 없는 사람 = 'n:닉네임'(나간 사람)
 // 진행자: 판이 돌고 있으면 그 판 참가자 중 먼저 온 사람(서버에 단계를 넘길 수 있어야 하니까), 아니면 로그인한 사람 중 먼저 온 사람
 // (대기 중 진행자는 명단만으로 정해서 모두 같게 — 관전 중인 진행자는 판을 직접 열지 않고 참가할 사람에게 넘김, kick())
@@ -371,13 +381,14 @@ function headHtml() {
   const steps = STEPS.map((x, i) => `<span class="${i === k ? 'on' : i < k ? 'done' : ''}">${x}</span>`).join('<i>›</i>');
   let h = `<div class="lg-head"><b>🕵️ 라이어 게임${S ? ` <small>${S.n}판</small>` : ''}</b><span class="steps">${steps}</span><button class="link q" id="lg-help" title="게임 방법">❓</button></div>`;
   const watching = S && S.ph !== 'join' && S.ph !== 'end' && !S.order.includes(meId());
-  let now = '', me = false;
+  let now = '', me = false, next = '';
   if (!S || S.ph === 'end') now = '';
   else if (S.ph === 'join') now = `참가하는 사람을 모으는 중 <span class="turn-dots"><i></i><i></i><i></i></span> ${(S.in || []).length}/${Math.max(players().length, (S.in || []).length)}명`;
   else if (S.ph === 'talk') {
     const who = turnId();
     if (who === meId()) { me = true; now = `<b>✍️ 내 차례예요!</b> 제시어를 들키지 않게 한 줄로 설명하세요 · ${clk()}`; }
     else now = `✍️ <b>${esc(nameOf(who))}</b> 님이 설명하는 중 · ${lapNo()}바퀴 ${(S.turn % S.order.length) + 1}/${S.order.length} · ${clk()}`;
+    if (who !== meId() && nextId() === meId()) next = '⏭️ <b>다음이 내 차례예요</b> — 설명을 미리 생각해 두세요';
   } else if (S.ph === 'more') now = `💬 <b>토론</b> — 누가 수상한가요? ${S.fin ? '끝나면 투표' : '아래에서 한 바퀴 더/투표 고르기'} · ${clk()}`;
   else if (S.ph === 'prevote') now = '🗳️ 투표 준비 중 <span class="turn-dots"><i></i><i></i><i></i></span>';
   else if (S.ph === 'vote') now = `🗳️ <b>라이어 같은 사람</b>을 아래에서 눌러요 · ${voters().filter((id) => S.votes[id]).length}/${voters().length}명 · ${clk()}`;
@@ -387,6 +398,7 @@ function headHtml() {
   }
   if (watching) now += ` <span class="muted small">(${iWatch || away.includes(meId()) ? '관전 중' : '구경 중 — 다음 판부터 같이 해요'})</span>`;
   if (now) h += `<div class="lg-now${me ? ' me' : ''}">${now}</div>`;
+  if (next) h += `<div class="lg-next">${next}</div>`;
   h += lockHtml();
   return h;
 }
@@ -406,6 +418,7 @@ function boardHtml() {
       ? `<div class="d skip">${x.skip === 2 ? '자리 비움' : '시간 지남'}</div>`
       : `<div class="d"><span class="tx">${showText(id, x.tx)}</span>${rxHtml(k)}</div>`).join('');
     const tag = id === t ? `<span class="st now">✍️ 입력 중 ${clk()}</span>`
+      : id === nextId() ? '<span class="st next">⏭️ 다음</span>'
       : S.ph === 'end' && S.res?.liar === id ? '<span class="st liar">🕵️ 라이어</span>' : '';
     const vn = S.ph === 'end' && votes[id] ? `<span class="st muted">${votes[id]}표</span>` : '';
     return `<div class="row${id === t ? ' turn' : ''}${id === meId() ? ' me' : ''}" data-id="${esc(id)}"><span class="no">${i + 1}</span>${av(id)}
@@ -463,7 +476,7 @@ function actHtml() {
 function composer() {
   if (!S || S.ph === 'join') return '';
   if (S.ph === 'talk' && turnId() === meId()) {
-    return `<div class="mine turn glow"><input id="lg-say" data-mode="say" maxlength="${MAX_TEXT}" placeholder="✍️ 설명 입력 — 제시어를 한 줄로 (${MAX_TEXT}자)" autocomplete="off" /><div class="row"><span>내 차례 · ${lapNo()}바퀴 · ${clk()}</span><button id="lg-send">설명 올리기</button></div></div>`;
+    return `<div class="mine turn glow"><input id="lg-say" data-mode="say" maxlength="${MAX_TEXT}" placeholder="✍️ 설명 입력 — 제시어를 한 줄로 (${MAX_TEXT}자)" autocomplete="off" /><div class="row"><span>내 차례 · ${lapNo()}바퀴 · ${clk()}</span><button id="lg-send"${sayLocked() ? ` class="lock" disabled title="잘못 보내지 않게 잠깐 잠가 둬요">${lockLeft()}초 뒤 올리기` : '>설명 올리기'}</button></div></div>`;
   }
   if (!canChat(meId())) return `<div class="lg-ro muted small">${share.me?.li ? '구경 중 — 채팅은 이번 판 참가자만 (반응 😂🤔👀은 돼요)' : '손님은 반응 😂🤔👀만 — 로그인하면 같이 해요'}</div>`;
   return `<div class="mine one"><input id="lg-say" data-mode="chat" maxlength="${MAX_TEXT}" placeholder="💬 채팅 — 모두에게 보여요 (${MAX_TEXT}자)" autocomplete="off" /><button id="lg-send">보내기</button></div>`;
@@ -471,6 +484,8 @@ function composer() {
 
 function render() {
   countUnread();
+  const tk = S && turnId() === meId() && meId() ? `${S.gid}:${S.n}:${S.turn}` : '';
+  if (tk && tk !== lockKey) { lockKey = tk; lockUntil = Date.now() + SAY_LOCK_MS; draft.say = ''; } // 내 차례 시작 → 3초 잠금 · 설명 칸은 빈 칸으로(치던 채팅 글은 채팅 칸에)
   share.dot(share.hidden && needMe());
   const g = $('game');
   if (!g || !share.me) return;
@@ -479,7 +494,9 @@ function render() {
   const keep = old ? [old.id, old.selectionStart, old.selectionEnd, old.dataset.mode] : null;
   const ch = $('lg-chat'), atBottom = !ch || ch.scrollHeight - ch.scrollTop - ch.clientHeight < 40;
   const chTop = ch?.scrollTop || 0, bdTop = $('lg-board')?.scrollTop || 0;
-  g.innerHTML = headHtml() + boardHtml() + chatHtml() + actHtml() + composer();
+  const board = boardHtml();
+  g.innerHTML = headHtml() + board + chatHtml() + actHtml() + composer();
+  g.classList.toggle('has-board', !!board); // 세로로 긴 창: 설명판 | 채팅 나란히 (memo.css)
   const say = $('lg-say');
   if (say) {
     const mode = say.dataset.mode;
@@ -533,6 +550,7 @@ function sendSay() {
     act('chat', { tx });
     return;
   }
+  if (sayLocked()) { share.ui.toast(`잘못 보내지 않게 ${lockLeft()}초만 기다려 주세요`); return; }
   draft.say = '';
   act('say', tx);
 }
@@ -575,6 +593,8 @@ function lobbyHtml(after = false) {
   return `${box}<div class="lg-setup"><div class="row"><label>다음 판 주제 <select id="lg-cat">${opts}</select></label><button id="lg-start" ${ok ? '' : 'disabled'}>지금 시작</button></div></div></div>`;
 }
 function updateClock() {
+  const sb = document.querySelector('#game #lg-send.lock');
+  if (sb) { if (sayLocked()) { const t = `${lockLeft()}초 뒤 올리기`; if (sb.textContent !== t) sb.textContent = t; } else { sb.classList.remove('lock'); sb.disabled = false; sb.removeAttribute('title'); sb.textContent = '설명 올리기'; } }
   const left = mmss(until - Date.now());
   document.querySelectorAll('#game .clk').forEach((el) => { if (el.textContent !== left) el.textContent = left; });
   const nx = mmss(nextUntil - Date.now());
