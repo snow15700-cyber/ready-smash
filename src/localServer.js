@@ -1364,7 +1364,8 @@ function localServerCore(fn, a) {
       for (let i = 0; i < a.p_count; i++) {
         const r = Math.random();
         // 126: 신화 2% (일반에서) · 천장은 '전설 이상'(그때도 신화 2%) · 판매 중인 신화가 없으면 천장이면 전설, 아니면 일반
-        const M = GRADES.myth.rate, L = GRADES.legend.rate;
+        // 131: 신화를 이미 가진 사람은 0.5% (줄어든 만큼 일반으로, 10연 도중에 나와도 다음부터)
+        const M = p.owned.some((id) => ITEM[id]?.grade === 'myth') ? 0.005 : GRADES.myth.rate, L = GRADES.legend.rate;
         let g = r < M ? 'myth' : pity + 1 >= pityMax ? 'legend' : r < M + L ? 'legend' : r < M + L + GRADES.rare.rate ? 'rare' : 'common';
         if (g === 'myth' && !onSale(a.p_pool, 'myth').length) g = pity + 1 >= pityMax ? 'legend' : 'common';
         if (!onSale(a.p_pool, g).length) g = ['common', 'rare', 'legend'].find((x) => onSale(a.p_pool, x).length);
