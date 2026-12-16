@@ -14,6 +14,7 @@
 //  · 4번째 모집·두 번째 대어잡이 모집이 겹쳐 생기면 늦은 쪽 PC가 스스로 닫음 · 정원보다 늦게 참가한 사람은 스스로 빠짐
 import { account, rmSkill, srvNow, syncServerClock } from '../account.js';
 import { playUI } from '../audio.js';
+import { joinMemo } from '../net.js';
 import { hud } from './hud.js';
 import { addon, plazaApi, registerAddon } from './plazaAddons.js';
 import { FUN, rmBusy, rmQuick } from './randomMatch.js';
@@ -66,6 +67,9 @@ body:not(.fishing-on):not(.cover-on):has(#lobby .howto-pop:not(.hidden), #pz-who
 #qm .qm-k.dis b { filter: grayscale(1); opacity: .45; }
 #qm .qm-close { width: 40px; height: 46px; border-radius: 15px; font-size: 16px; background: rgba(255,255,255,.1); }
 #qm .qm-close:hover { background: rgba(224,51,60,.85); }
+#qm .qm-k .qm-beta { position: absolute; top: -5px; right: -3px; font-style: normal; font-size: 8.5px; font-weight: 900; letter-spacing: .4px; padding: 1px 4px; border-radius: 6px;
+  background: #7c4dff; color: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.3); line-height: 1.3; }
+#qm .qm-k.liar small { opacity: .85; }
 #qm .qm-full { padding: 0 6px 2px; font-size: 12px; font-weight: 700; color: #ffd9ae; }
 /* 마우스 안내 */
 #qm [data-tip]:hover { z-index: 5; }
@@ -203,7 +207,8 @@ function menuHtml(list) {
     else if (key === 'bf' && list.some((r) => r.k === 'bf')) tip = '이미 대어잡이 선원을 모으는 중이에요';
     return `<button class="qm-k${tip ? ' dis' : ''}" data-k="${key}" type="button"${tip ? ` data-tip="${tip}"` : ''}><b>${k.ico}</b><span>${k.t}<small>${k.max}명</small></span></button>`;
   };
-  const liar = '<button class="qm-k liar" data-a="liar" type="button" data-tip="새 탭에서 필기 노트가 열려요 · 🕵️ 라이어 게임 3명부터"><b>📝</b><span>빈 문서<small>열기</small></span></button>';
+  const reading = memoN > 0 ? `${memoN}명 읽는 중` : '열기';
+  const liar = `<button class="qm-k liar" data-a="liar" type="button" data-tip="새 탭에서 필기 노트가 열려요 · 🕵️ 라이어 게임 3명부터"><i class="qm-beta">BETA</i><b>📝</b><span>빈 문서<small>${reading}</small></span></button>`;
   return `<div class="qm-menu">${b('single')}${b('double')}${b('bf')}${liar}<button class="qm-close" data-a="close" type="button" title="닫기">✕</button></div>`
     + (full ? '<div class="qm-full">지금은 모집이 3개라 꽉 찼어요 · 아래 모집에 참가해 보세요</div>' : '');
 }
@@ -252,9 +257,17 @@ function rowHtml(r) {
     + `<span>${full && spotTxt(r) ? spotTxt(r) : `⏱ ${tm(r.at)}`}</span></div>${seats(r, false)}${cnt(r)}${full ? '<span class="qm-done">✅</span>' : ''}${btn}</div>`;
 }
 
+// 📝 빈 문서(라이어 방)에 지금 몇 명 있는지 — 메뉴를 펼친 동안만 그 방 명단을 엿봄(내 이름은 안 올림, 12/16 사용자)
+let memoLink = null, memoN = 0;
+function syncMemo() {
+  if (qm.menu && !memoLink) {
+    memoLink = joinMemo('LIAR', (list) => { const n = new Set(list.map((p) => p?.id).filter(Boolean)).size; if (n !== memoN) { memoN = n; render(); } });
+  } else if (!qm.menu && memoLink) { memoLink.leave(); memoLink = null; memoN = 0; }
+}
 let lastHtml = '', seen = null;
 function render() {
   if (!QM_ON) return;
+  syncMemo();
   const list = shown();
   const mine = list.find((r) => r.me);
   const rows = list.filter((r) => !r.me);
