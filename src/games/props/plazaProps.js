@@ -4,6 +4,7 @@
 //  · ②-2: 사기는 서버(supabase/49_plaza_food.sql pingpong_plaza_buy)가 코인을 빼고 효과를 적음 → 경기·혼자 하기·횟집 정산에 더해짐 (규칙 ./rules.js)
 //    로그인 안 했으면 못 삼('로그인하면…'). 내 화면 왼쪽 위에 '☕ 대결 +30% · 8:12' 알약
 import { watchIcons } from '../../emojiIcons.js';
+import { uiScale } from '../../util.js';
 import * as THREE from 'three';
 import { account, plazaBuy } from '../../account.js';
 import { playUI } from '../../audio.js';
@@ -247,13 +248,28 @@ function myFood() {
 }
 // 왼쪽 위 알약 '☕ 대결 +30% · 8:12'
 let pillEl = null, pillKey = '';
+// 빠른 매치 판(#qm)이 같은 왼쪽 위에 있으면 그 바로 아래로 (겹침 고침 12/16)
+let pillTop = '';
+function placePill() {
+  const qm = document.getElementById('qm');
+  let top = '';
+  if (qm && !qm.classList.contains('hidden') && qm.offsetParent !== null) {
+    const b = qm.getBoundingClientRect(), z = uiScale();
+    top = `${(b.bottom + 8) / z}px|${b.left / z}px`;
+  }
+  if (top === pillTop) return;
+  pillTop = top;
+  const [t, l] = top.split('|');
+  for (const [k, v] of [['top', t], ['left', l]]) { if (v) pillEl.style[k] = v; else pillEl.style.removeProperty(k); }
+}
 function pillFrame(on) {
   const f = on ? myFood() : null;
+  if (pillEl && f) placePill();
   const key = f ? `${f.id}|${Math.ceil((f.until - Date.now()) / 1000)}` : '';
   if (key === pillKey) return;
   pillKey = key;
-  if (!f) { pillEl?.remove(); pillEl = null; return; }
-  if (!pillEl) { pillEl = document.createElement('div'); pillEl.id = 'food-pill'; document.body.appendChild(pillEl); watchIcons(pillEl); }
+  if (!f) { pillEl?.remove(); pillEl = null; pillTop = ''; return; }
+  if (!pillEl) { pillEl = document.createElement('div'); pillEl.id = 'food-pill'; document.body.appendChild(pillEl); watchIcons(pillEl); placePill(); }
   const left = Math.ceil((f.until - Date.now()) / 1000);
   icons ||= foodIcons();
   pillEl.innerHTML = `<img src="${icons[f.id]}" alt="">${foodSummary(f.id)} · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
