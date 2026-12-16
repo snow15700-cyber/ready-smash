@@ -4,10 +4,12 @@
 //  - 명단 = Supabase presence(net.js joinMemo, 들어올 때 한 번만 track) · 방장 = 가장 먼저 연 사람(at이 제일 작은)
 //  - 🙈 Esc = 댓글 칸 접기/펴기 (접어도 방에는 그대로 있음)
 //  - 새로고침해도 같은 탭이면 그 문서에 다시 들어감(sessionStorage)
-import { ONLINE, getClient, joinMemo, makeCode, normalizeCode } from '../../net.js';
+import { ONLINE, getClient, joinMemo } from '../../net.js';
 import { isBadNick } from '../../nickRules.js';
 
-export const MAX_PEOPLE = 8;
+// 12/16 사용자: 방은 딱 하나(문서 번호 없음) · 인원 제한 없음 · 언제든 들어와 관전하다 다음 판부터 참가
+export const ROOM = 'LIAR';
+const MAX_PEOPLE = 60; // 제한 없음(사용자) — 고장 대비 안전선만
 const SS_ROOM = 'memo-room', SS_ID = 'memo-id', LS_NICK = 'memo-nick';
 const LEAVE_WAIT = 3000; // 명단에서 잠깐 빠졌다 돌아오는 것(새로고침·인터넷 끊김)은 '닫았어요'로 안 셈
 const COLORS = ['#e0333c', '#2f9e6e', '#2f6fe0', '#b0712f', '#8e44ad', '#d35400', '#16a085', '#c2185b'];
@@ -66,7 +68,8 @@ function colorOf(id) { const i = people.findIndex((p) => p.id === id); return CO
 const firstChar = (n) => [...(n || '?')][0];
 
 // ── 들어가기·나가기 ──
-function enter(c, nick, li) {
+function enter(nick, li) {
+  const c = ROOM;
   leave(true);
   code = c;
   const at = +ss.get(SS_ROOM + '-at') && ss.get(SS_ROOM) === c ? +ss.get(SS_ROOM + '-at') : Date.now();
@@ -91,7 +94,7 @@ function leave(silent = false) {
   document.body.classList.remove('shared');
   render();
   listeners.room.forEach((f) => f(false));
-  if (!silent) ui.toast('공유 문서를 닫았어요 — 내 필기는 그대로예요');
+  if (!silent) ui.toast('공유 문서에서 나왔어요 — 내 필기는 그대로예요');
 }
 
 function onList(list) {
@@ -122,7 +125,7 @@ function onList(list) {
   people = [...cur.values()].sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
   // 8명 넘으면 늦게 온 내가 나감
   const idx = people.findIndex((p) => p.id === me.id);
-  if (idx >= MAX_PEOPLE) { leave(true); ui.toast(`이 공유 문서는 ${MAX_PEOPLE}명까지 열 수 있어요`); return; }
+  if (idx >= MAX_PEOPLE) { leave(true); ui.toast('사람이 너무 많아요 — 잠시 뒤에 다시 들어와 주세요'); return; }
   render();
 }
 function onMsg(m) {
@@ -147,7 +150,7 @@ function render() {
     avs.innerHTML = shown.map((p) => `<span class="av${p.id === me.id ? ' mine' : ''}" style="background:${colorOf(p.id)}" title="${esc(p.nick)}${p.id === me.id ? ' (나)' : ''}">${esc(firstChar(p.nick))}</span>`).join('') +
       (people.length > 6 ? `<span class="av more">+${people.length - 6}</span>` : '');
   }
-  $('share').textContent = me ? `공유 · ${code}` : '공유';
+  $('share').textContent = me ? `공유 중 · ${people.length}` : '공유';
   $('share').classList.toggle('on', !!me);
   // 오른쪽 댓글 칸
   const side = $('side');
@@ -156,16 +159,15 @@ function render() {
   if (hidden) { side.innerHTML = '<div class="empty">댓글 없음</div>'; return; }
   const host = people[0];
   side.innerHTML = `<div class="thread" id="thread">
-    <div class="th-hd"><b>공유 문서 ${esc(code)}</b><span class="muted">· ${people.length}명</span><button class="link" id="copy-code" title="문서 번호 복사">번호 복사</button></div>
+    <div class="th-hd"><b>공유 문서</b><span class="muted">· ${people.length}명</span></div>
     ${log.map((l) => {
       if (!l.id) return `<div class="c sys"><div class="t">${esc(l.text)}</div><small>${l.t}</small></div>`;
       return `<div class="c">${avHtml(l.id, l.nick)}<div><b>${esc(l.nick)}</b><small>${l.t}</small><div class="t muted">${esc(l.text)}</div></div></div>`;
     }).join('')}
-    ${people.length < 2 ? `<div class="c sys"><div class="t">문서 번호 <b>${esc(code)}</b>를 같이 할 사람에게 알려 주세요</div></div>` : ''}
+    ${people.length < 2 ? `<div class="c sys"><div class="t">아직 혼자예요 — 다른 사람이 [공유]로 들어오면 같이 해요</div></div>` : ''}
     <div class="game" id="game"></div>
-    <div class="th-ft"><span class="muted">${host ? `${esc(host.nick)}${host.id === me.id ? ' (나)' : ''} 님이 진행` : ''}</span><button class="link" id="leave">문서 닫기</button></div>
+    <div class="th-ft"><span class="muted">${host ? `${esc(host.nick)}${host.id === me.id ? ' (나)' : ''} 님이 진행` : ''}</span><button class="link" id="leave">나가기</button></div>
   </div>`;
-  $('copy-code').onclick = () => copyText(code, `문서 번호 ${code} 복사됨`);
   $('leave').onclick = () => leave();
   listeners.list.forEach((f) => f(people)); // 게임 칸(#game) 다시 그리기
 }
@@ -199,22 +201,21 @@ async function openDialog() {
   const nick = acc || myNick();
   bg.innerHTML = me ? `<div class="modal share-dlg" role="dialog">
       <h3>공유 문서</h3>
-      <p>문서 번호 <b class="code">${esc(code)}</b> · ${people.length}명이 보고 있어요</p>
-      <p class="muted">같은 번호로 연 사람끼리 오른쪽 댓글 칸을 같이 봐요. 내 필기는 공유되지 않아요.</p>
-      <div class="btns"><button data-a="leave">문서 닫기</button><button data-a="copy">번호 복사</button><button data-a="x" class="pri">확인</button></div>
+      <p>${people.length}명이 같이 보고 있어요</p>
+      <p class="muted">오른쪽 댓글 칸만 같이 봐요. 내 필기는 공유되지 않고, 나가도 그대로 남아요.</p>
+      <div class="btns"><button data-a="leave">나가기</button><button data-a="x" class="pri">확인</button></div>
     </div>` : `<div class="modal share-dlg" role="dialog">
       <h3>공유</h3>
       <label class="fld">내 이름 <input id="sh-nick" maxlength="10" value="${esc(nick)}" placeholder="다른 사람에게 보일 이름" ${acc ? 'disabled' : ''} />
         <span class="muted small">${acc ? '로그인한 이름으로 보여요' : '손님은 구경만 할 수 있어요 — 게임에 로그인하면 같이 해요'}</span></label>
-      <div class="opt"><b>새 공유 문서 만들기</b><p class="muted">문서 번호 4자리가 생겨요. 같이 할 사람에게 알려 주세요.</p><button data-a="new" class="pri">만들기</button></div>
-      <div class="opt"><b>문서 번호로 열기</b><div class="row"><input id="sh-code" maxlength="4" placeholder="예: AB12" autocomplete="off" spellcheck="false" /><button data-a="join" class="pri">열기</button></div></div>
+      <div class="opt"><b>공유 문서 들어가기</b><p class="muted">모두 같은 문서 하나예요. 언제든 들어오면 진행 중인 판은 구경하고, 다음 판부터 같이 해요.</p><button data-a="new" class="pri">들어가기</button></div>
       <p class="muted small">내 필기는 공유되지 않아요. 오른쪽 댓글 칸만 같이 봐요.</p>
       <div class="btns"><button data-a="x">닫기</button></div>
     </div>`;
   const close = () => { bg.remove(); removeEventListener('keydown', key, true); };
   const key = (e) => {
     if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close(); }
-    if (e.key === 'Enter' && e.target.id === 'sh-code') { e.preventDefault(); act('join'); }
+    if (e.key === 'Enter' && e.target.id === 'sh-nick') { e.preventDefault(); act('new'); }
   };
   const getNick = () => {
     const n = str($('sh-nick')?.value, 10);
@@ -227,21 +228,12 @@ async function openDialog() {
   const act = (a) => {
     if (a === 'x') return close();
     if (a === 'leave') { close(); return leave(); }
-    if (a === 'copy') return copyText(code, `문서 번호 ${code} 복사됨`);
-    if (a === 'new') { const n = getNick(); if (!n) return; close(); enter(makeCode(), n, !!acc); ui.toast('공유 문서를 만들었어요 — 오른쪽 위 번호를 알려 주세요'); return; }
-    if (a === 'join') {
-      const c = normalizeCode($('sh-code').value || '');
-      if (c.length !== 4) { ui.toast('문서 번호 4자리를 적어 주세요'); $('sh-code').focus(); return; }
-      const n = getNick(); if (!n) return;
-      close(); enter(c, n, !!acc);
-    }
+    if (a === 'new') { const n = getNick(); if (!n) return; close(); enter(n, !!acc); }
   };
   bg.addEventListener('click', (e) => { if (e.target === bg) close(); const b = e.target.closest('button[data-a]'); if (b) act(b.dataset.a); });
   addEventListener('keydown', key, true);
   document.body.append(bg);
-  const codeIn = $('sh-code');
-  if (codeIn) codeIn.addEventListener('input', () => { codeIn.value = normalizeCode(codeIn.value); });
-  ($('sh-nick') && !nick ? $('sh-nick') : codeIn || bg.querySelector('.btns .pri'))?.focus();
+  ($('sh-nick') && !nick ? $('sh-nick') : bg.querySelector('.opt .pri, .btns .pri'))?.focus();
 }
 
 export function initShare(deps) {
@@ -255,5 +247,9 @@ export function initShare(deps) {
   const again = ss.get(SS_ROOM);
   const againNick = str(ss.get(SS_ROOM + '-nick'), 10) || myNick();
   render();
-  if (again && /^[A-Z0-9]{4}$/.test(again) && againNick) whoAmI().then((acc) => { if (!me) enter(again, acc || againNick, !!acc); }); // 새로고침 → 같은 문서로
+  const q = new URLSearchParams(location.search);
+  if (q.has('liar')) { // ⚡ 빠른 매치 [🕵️ 라이어]에서 열림 → 로그인했으면 바로 들어가기, 손님은 창
+    history.replaceState(null, '', location.pathname + (q.get('acct') ? `?acct=${q.get('acct')}` : ''));
+    whoAmI().then((acc) => { if (me) return; if (acc) enter(acc, true); else openDialog(); });
+  } else if (again === ROOM && againNick) whoAmI().then((acc) => { if (!me) enter(acc || againNick, !!acc); }); // 새로고침 → 다시 들어감
 }

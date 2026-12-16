@@ -2,9 +2,9 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <!-- 🚧 진짜 서비스에서는 시안·시험용 주소 꼬리표를 지운다 (docs/public-launch/HANDOVER.md P-05). 필기 노트는 주소 꼬리표를 안 씀. -->
+  <!-- 🚧 진짜 서비스에서는 시안·시험용 주소 꼬리표를 지운다 (docs/public-launch/HANDOVER.md P-05). 필기 노트는 ?liar 하나만 씀. -->
   <script>(function () {
-    var H = ['ready-smash.vercel.app'], K = [];
+    var H = ['ready-smash.vercel.app'], K = ['liar']; // liar = ⚡ 빠른 매치에서 바로 들어가기(share.js가 읽고 지움)
     if (!location.search || ('%VITE_VERCEL_ENV%' !== 'production' && H.indexOf(location.hostname) < 0)) return;
     var q = new URLSearchParams(location.search), d = [];
     q.forEach(function (v, k) { if (K.indexOf(k) < 0 && d.indexOf(k) < 0) d.push(k); });
