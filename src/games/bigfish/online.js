@@ -28,7 +28,7 @@ export function createOnline(on) {
   let st = {}; // 판 도중 사람(id)마다 상태 h · e · b · w
   let lastStart = null; // 출항 소식 (다시 타는 사람에게 그대로 넘겨 줌)
   const seen = new Map(); // id → 마지막으로 소식이 온 때
-  const me = { id: Math.random().toString(36).slice(2, 10), nick: '', at: 0, look: null, title: '' }; // look = 옷장 꾸미기(몸·머리·얼굴 id), title = 칭호 글자 — 대기실·배 위 이름표에
+  const me = { id: Math.random().toString(36).slice(2, 10), nick: '', at: 0, look: null, title: '' }; // look = 옷장 꾸미기(몸·머리·얼굴·악세사리 id), title = 칭호 글자 — 대기실·배 위 이름표에
   const isHost = () => hostId === me.id;
   const send = (m) => { if (!link) return; lastSent = nowS(); link.send({ ...m, src: me.id }); }; // src = 보낸 사람 (from은 '몇 막 몇 박부터'에 씀)
   const off = () => srvNow() / 1000 - nowS(); // 내 시계 → 함께 쓰는 시계(서버 시각, 초)

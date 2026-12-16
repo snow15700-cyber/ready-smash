@@ -158,7 +158,7 @@ function leaveBoat(msg) {
 
 // ── 🎬 캐스팅 카드용 3D 초상화 (선원 실제 꾸밈 / 빈자리 횟집 사장님 — 한 번 찍어 캐시)
 const portraitCache = new Map();
-function lookKey(lk) { return `${lk?.body || ''}|${lk?.head || ''}|${lk?.face || ''}`; }
+function lookKey(lk) { return `${lk?.body || ''}|${lk?.head || ''}|${lk?.face || ''}|${lk?.acc || ''}`; }
 function crewPortrait(look, bossId) {
   const key = bossId ? `boss:${bossId}` : `p:${lookKey(look)}`;
   if (portraitCache.has(key)) return portraitCache.get(key);
@@ -168,7 +168,7 @@ function crewPortrait(look, bossId) {
     if (bossId) {
       dressBoss(ch, bossId);
     } else {
-      applyLook(ch, { body: look?.body, head: look?.head, face: look?.face });
+      applyLook(ch, { body: look?.body, head: look?.head, face: look?.face, acc: look?.acc });
       if (!look?.face || look.face === 'face_none') ch.setFace(makeFace('dots'));
     }
     if (ch.handle) ch.handle.visible = false;
