@@ -41,6 +41,7 @@ import { $, IS_MOBILE, esc, game, myNemesis, myNick, preview, world } from './st
 import { isHidden } from './plazaHide.js'; // 🙈 이 사람 숨기기 (HANDOVER E-14)
 import { mobileBlocked } from './mobileWhy.js'; // 📱 휴대폰 사람 대결 안내 (HANDOVER E-15)
 import { BUBBLE_IN } from '../arena-plaza.js';
+import { prepHeavy, prepStart } from '../matchPrep.js';
 import { aiWaveStart, bub, bubbleArena, bubbleClip, bubbleFrame, bubbleHooks, bubbleLeave, bubbleSeated, matchWaveDebug, matchWaveOut, rememberPlazaEnv, setSeated, stop as bubbleStop, warmWave } from './plazaBubble.js';
 
 export const PLAZA_MAX = 40;
@@ -385,7 +386,10 @@ function onKim() {
   playUI('click');
   const p = posAt(pz.myW, Date.now()), k = PLAZA.kim.spot;
   // 혼자 하기 시작: 내 배경으로 물결 (19장 ⓓ). 끝나면 plazaFrame이 거꾸로 물결
-  warmWave(); // 경기 배경·물결 그림 준비를 미리 (걸어가는 동안 끝나게, 첫 판 멈춤 없게)
+  // 🎒 누른 순간 경기 준비물 가방(matchPrep.js): 나·김제빵 꾸미기 입히기 + 셰이더·물결 준비를 걸어가는 동안 (가방을 껐으면 예전처럼 물결 준비만)
+  const players = [{ id: myId, side: 0, slot: 0, me: true }, { id: KIM_ID, side: 1, slot: 0 }];
+  if (prepStart({ players, looks: new Map([[myId, myEquip()], [KIM_ID, AI_LOOK]]), hostId: myId, mode: 'ai' })) prepHeavy();
+  else warmWave();
   const go = () => { aiWaveStart(); startAI(); pz.aiT = true; };
   if (Math.hypot(p[0] - k[0], p[1] - k[1]) < 1.0) { unseat(); go(); return; }
   walkTo(k, { then: go });
@@ -567,12 +571,24 @@ function renderTables(force = false) {
   if (st && !room && pz.link) {
     // 같은 칸을 늦게 누른 사람(나)은 스스로 내려온다
     if (st.losers.some((p) => p.me)) { unseat(); hud.toast('그 자리는 방금 다른 사람이 섰어요', 2000); return; }
+    if (st.mode && !st.busy && st.host) tablePrep(st);
     if (st.mode && st.ready && !st.busy && st.host?.code) {
       if (!pz.readyAt) pz.readyAt = now;
       else if (now - pz.readyAt >= READY_HOLD) { pz.readyAt = 0; goPlay(st); return; }
     } else pz.readyAt = 0;
   }
   renderPanel(st);
+}
+
+// 🎒 자리가 다 찬 순간(1대1·2대2) 경기 준비물 가방(matchPrep.js) — 선수 명단은 goPlay와 같은 규칙, 방장 = 처음 선 사람
+// 무거운 준비(방장 배경 짓기·꾸미기 입히기)는 내가 자리에 도착해 멈춰 선 뒤 (걷는 중 멈칫하지 않게). 명단이 바뀌면 새로 쌈
+function tablePrep(st) {
+  const players = st.seats.map((p, s) => p && { id: p.id, side: sideOf(s), slot: st.mode === '2v2' ? s % 2 : 0, me: !!p.me }).filter(Boolean);
+  const looks = new Map(st.seats.filter(Boolean).map((p) => [p.id, p.me ? myEquip() : p.kim ? AI_LOOK : pz.people.get(p.id)?.look || {}]));
+  const t = st.t;
+  if (!prepStart({ players, looks, hostId: st.host.id, mode: st.mode, keep: () => pz.seat?.t === t || !!room })) return;
+  const w = pz.myW, p = posAt(w, Date.now());
+  if (Math.hypot(p[0] - w.to[0], p[1] - w.to[1]) < 0.05) prepHeavy(); // 도착함 (이미 했으면 아무것도 안 함)
 }
 
 // 내 자리 판 (탁구대에 서 있을 때만): 누가 어디 섰는지 · 준비 · 한 판 더 · 내려오기

@@ -27,7 +27,7 @@ import './ui/soundBtn.js';
 import { autoLogin, buyItem, equipItem, gacha, myEquip, testBan, testCoins } from './account.js';
 import { initAudio, playUI, setEcho, setListener, setQuiet } from './audio.js';
 import { applyLook, arenaOf, ballOf, tableOf } from './items.js';
-import { prepLook } from './matchPrep.js';
+import { prepBusy, prepLook } from './matchPrep.js';
 import { createLobbyDemo } from './lobbyDemo.js';
 import { IS_TEST, ONLINE } from './net.js';
 import { CHAR_Z } from './scene.js';
@@ -249,7 +249,7 @@ function loop() {
   pt = pnow();
   world.setArena(arenaOf(arenaLook));
   plap('배경 바꾸기·짓기', pt); pt = pnow();
-  if (room) warmWave(); // 대기실: 경기 배경·물결 그림 준비를 미리 (첫 경기 시작 때 멈춤 없게)
+  if (room && !prepBusy()) warmWave(); // 대기실: 경기 배경·물결 그림 준비를 미리 (첫 경기 시작 때 멈춤 없게) — 🎒 가방이 있으면 가방이 함 (matchPrep.js)
   world.setBallSkin(ballOf(arenaLook)); // 탁구공도 배경처럼: 방에서는 방장 것
   world.setTable(tableOf(arenaLook)); // 탁구대도 (방장 것)
   plap('경기 준비·공·탁구대', pt); pt = pnow();
