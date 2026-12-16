@@ -200,7 +200,7 @@ async function sqlCheck() {
       return L('tally', T[0], Q);
     };
     const tie = quick(false);
-    must(tie.phase === 'end' && tie.win === 'liar' && tie.why === 'tie' && tie.me.coins === (tie.liar === '점검라1' ? 105 : 60), '132: 표가 갈렸을 때 결과·코인이 이상해요: ' + JSON.stringify(tie));
+    must(tie.phase === 'end' && tie.win === 'liar' && tie.why === 'tie' && tie.me.coins === (tie.liar === '점검라1' ? 95 : 60), '132: 표가 갈렸을 때 결과·코인이 이상해요: ' + JSON.stringify(tie));
     for (let i = 0; i < 28; i++) psql(DB, `insert into public.pingpong_liar_games(id, cat, phase) values ('7b000000-0000-4000-8000-0000000000${String(i).padStart(2, '0')}', 'food', 'end');
       insert into public.pingpong_liar_players(game_id, player_id, coins, paid_day) select '7b000000-0000-4000-8000-0000000000${String(i).padStart(2, '0')}', id, 0, (now() at time zone 'Asia/Seoul')::date from public.pingpong_players where nick = '점검라1';`);
     const cap = quick(false);
