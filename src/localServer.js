@@ -476,7 +476,7 @@ function localLiar(fn, a, p, now, db, byNick, pj) {
   const dayGames = (id) => Object.values(db.liar).reduce((s, g) => s + (g.pl[id]?.day === day ? 1 : 0), 0);
   const view = (g) => {
     const ids = Object.keys(g.pl).sort((x, y) => (g.pl[x].ord ?? 0) - (g.pl[y].ord ?? 0) || (nickOf(x) < nickOf(y) ? -1 : 1));
-    const r = { status: 'ok', game: g.id, phase: g.phase, cat: g.cat, n: g.n, order: ids.map(nickOf), top: g.top ? nickOf(g.top) : null, picks: g.picks || null, voted: ids.filter((i) => g.pl[i].vote).length };
+    const r = { status: 'ok', game: g.id, phase: g.phase, cat: g.cat, n: g.n, order: ids.map(nickOf), top: g.top ? nickOf(g.top) : null, voted: ids.filter((i) => g.pl[i].vote).length };
     if (g.phase === 'end') {
       const cnt = {};
       for (const i of ids) if (g.pl[i].vote) cnt[g.pl[i].vote] = (cnt[g.pl[i].vote] || 0) + 1;
@@ -518,10 +518,12 @@ function localLiar(fn, a, p, now, db, byNick, pj) {
   }
   if (fn === 'pingpong_liar_guess') {
     if (g.liar !== p.id) return { status: 'not_liar' };
-    if (g.phase !== 'guess' || now > g.guessAt + 40e3) return { status: 'phase' };
-    if (!g.picks.includes(a.p_word)) return { status: 'bad' };
-    g.guess = a.p_word;
-    end(g, a.p_word === g.word ? 'liar' : 'city', a.p_word === g.word ? 'guessed' : 'missed');
+    if (g.phase !== 'guess' || now > g.guessAt + 50e3) return { status: 'phase' };
+    const w = String(a.p_word || '').trim().slice(0, 20), flat = (x) => x.toLowerCase().replace(/[\s_.,!?~\-]/g, ''); // 주관식: 띄어쓰기·대소문자·기호 무시
+    if (!w) return { status: 'bad' };
+    g.guess = w;
+    const ok = flat(w) === flat(g.word);
+    end(g, ok ? 'liar' : 'city', ok ? 'guessed' : 'missed');
     return view(g);
   }
   if (!mine) return { status: 'not_player' };
@@ -561,12 +563,9 @@ function localLiar(fn, a, p, now, db, byNick, pj) {
       const mx = Math.max(0, ...Object.values(cnt)), tops = Object.keys(cnt).filter((k) => cnt[k] === mx);
       if (!mx || tops.length > 1) end(g, 'liar', 'tie');
       else if (tops[0] !== g.liar) { g.top = tops[0]; end(g, 'liar', 'wrong'); }
-      else {
-        const others = shuffle(LIAR_CATS.find((c) => c.id === g.cat).words.filter((w) => w !== g.word)).slice(0, 7);
-        Object.assign(g, { phase: 'guess', top: tops[0], guessAt: now, picks: shuffle([g.word, ...others]) });
-      }
+      else Object.assign(g, { phase: 'guess', top: tops[0], guessAt: now });
     } else if (g.phase === 'guess') {
-      if (now < g.guessAt + 28e3) return { status: 'wait' };
+      if (now < g.guessAt + 38e3) return { status: 'wait' };
       end(g, 'city', 'timeout');
     } else if (g.phase !== 'end') return { status: 'wait' };
     return view(g);

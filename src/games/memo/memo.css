@@ -172,9 +172,6 @@ button { cursor: pointer; }
 .poll label:hover { background: #f1f3f4; }
 .poll label.on { background: #e8f0fe; }
 .poll.off label { cursor: default; opacity: .7; }
-.picks { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 6px; }
-.picks button { border: 1px solid #dadce0; background: #fff; border-radius: 14px; padding: 4px 10px; font-size: 12.5px; }
-.picks button:hover { background: #e8f0fe; border-color: #aecbfa; }
 .lg-setup { border: 1px solid #e8eaed; border-radius: 8px; padding: 8px 10px; margin: 6px 0 2px; font-size: 12.5px; }
 .lg-setup .hd { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; margin-bottom: 6px; }
 .lg-setup .row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; margin-top: 4px; }

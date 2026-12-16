@@ -176,15 +176,17 @@ async function sqlCheck() {
     for (let i = 0; i < 4; i++) { if (i === 1) must(L('tally', T[0], G).status === 'wait', '132: 모두 투표하기 전·25초 전에 결과가 나와요'); L('vote', T[i], G, nick(i === li ? (li + 1) % 4 : li)); }
     const c0 = T.map(coinsOf);
     const tg = L('tally', T[3], G);
-    must(tg.phase === 'guess' && tg.top === `점검라${li + 1}` && tg.picks.length === 8 && tg.picks.includes(word), '132: 라이어가 뽑혔는데 맞히기가 이상해요: ' + JSON.stringify(tg));
+    must(tg.phase === 'guess' && tg.top === `점검라${li + 1}` && !('picks' in tg), '132: 라이어가 뽑혔는데 맞히기가 이상해요: ' + JSON.stringify(tg));
     must(L('guess', T[(li + 1) % 4], G, `'${word}'`).status === 'not_liar', '132: 라이어 아닌 사람이 맞히기를 해요');
-    const wrong = tg.picks.find((w) => w !== word);
+    must(L('guess', T[li], G, "'  '").status === 'bad', '132: 빈 글로 맞히기가 돼요');
+    const wrong = word + '아님';
     const end = L('guess', T[li], G, `'${wrong}'`);
     must(end.phase === 'end' && end.win === 'city' && end.why === 'missed' && end.word === word && end.liar === `점검라${li + 1}`, '132: 틀렸는데 결과가 이상해요: ' + JSON.stringify(end));
     const c1 = T.map(coinsOf);
     must(c1.every((c, i) => c - c0[i] === (i === li ? 70 : 110)), '132: 4명 판 코인이 30+10n·이긴 쪽 +20+5n이 아니에요: ' + JSON.stringify({ c0, c1, li }));
     must(L('tally', T[0], G).me.coins === (li === 0 ? 70 : 110) && L('tally', T[0], G).me.day_games === 1, '132: 결과의 내 코인·오늘 판 수가 이상해요');
     must(L('guess', T[li], G, `'${word}'`).status === 'phase', '132: 끝난 판에서 또 맞혀요');
+    must(end.guess === wrong, '132: 라이어가 쓴 답이 결과에 없어요');
     must(T.map(coinsOf).every((c, i) => c === c1[i]), '132: 끝난 판을 다시 불러서 코인을 또 받아요');
     // 표가 갈림 → 라이어 승 (25초 뒤) · 하루 30판
     const quick = (preset) => {
@@ -203,6 +205,17 @@ async function sqlCheck() {
       insert into public.pingpong_liar_players(game_id, player_id, coins, paid_day) select '7b000000-0000-4000-8000-0000000000${String(i).padStart(2, '0')}', id, 0, (now() at time zone 'Asia/Seoul')::date from public.pingpong_players where nick = '점검라1';`);
     const cap = quick(false);
     must(cap.me.coins === 0 && +cap.me.day_games === 31, '132: 하루 30판이 넘었는데 코인을 받아요: ' + JSON.stringify(cap.me));
+    // 주관식 맞히기: 띄어쓰기를 넣어도 맞음 → 라이어 승
+    {
+      const q3 = L('start', T[1], "'sport'").game, Q = `'${q3}'`;
+      for (const t of [T[2], T[3]]) L('join', t, Q);
+      back(q3, 'created_at', 3); L('deal', T[1], Q); back(q3, 'dealt_at', 13); L('vote_open', T[1], Q);
+      const rs = [1, 2, 3].map((i) => L('role', T[i], Q)), lj = [1, 2, 3][rs.findIndex((r) => r.liar)], w = rs.find((r) => !r.liar).word;
+      for (const i of [1, 2, 3]) L('vote', T[i], Q, nick(i === lj ? (i === 1 ? 2 : 1) : lj));
+      must(L('tally', T[1], Q).phase === 'guess', '132: (주관식) 라이어가 뽑혔는데 맞히기로 안 가요');
+      const ok = L('guess', T[lj], Q, `' ${[...w].join(' ')} '`);
+      must(ok.win === 'liar' && ok.why === 'guessed', '132: 띄어쓰기를 넣은 정답이 틀렸다고 나와요: ' + JSON.stringify({ w, ok }));
+    }
     // 그만두기 = 코인 없음, 투표 시작 뒤엔 못 그만둠
     const ga = L('start', T[1], "'food'").game;
     must(L('abort', T[1], `'${ga}'`).phase === 'end', '132: 그만두기가 안 돼요');

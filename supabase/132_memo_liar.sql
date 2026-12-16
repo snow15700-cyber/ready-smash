@@ -3,10 +3,11 @@
 --  ① 서버가 판을 정함: 라이어·제시어는 서버만 앎(각자 자기 것만 받음 — 개발자 도구로 엿보기 X) · 투표·맞히기도 서버가 셈
 --  ② 코인: n = 그 판 참가 인원(3명 이상) · 모두 30 + 10n · 이긴 쪽(라이어 / 나머지 시민) + (20 + 5n)
 --     · 한 사람 하루(한국 날짜) 30판까지 코인(31판째부터 0) · 손님은 참가 못 함(로그인만)
---  ③ 너무 빠른 판 막기: 투표 열기 = 나눠 주고 n × 4초 뒤부터 · 결과 = 모두 투표했거나 투표 연 뒤 25초 · 맞히기 = 28초 지나면 시민 승
+--  ③ 너무 빠른 판 막기: 투표 열기 = 나눠 주고 n × 4초 뒤부터 · 결과 = 모두 투표했거나 투표 연 뒤 25초 · 맞히기 = 38초 지나면 시민 승
+--  ④ 라이어 맞히기 = 주관식(12/16 사용자: 객관식은 너무 쉬움) — 띄어쓰기·대소문자·기호 무시하고 제시어와 같으면 맞음, 20자까지
 --  설명 글(자유 글자 30자)은 서버에 저장 안 함(Realtime으로만). 제시어 목록 = src/games/memo/words.js와 같게(바꾸면 둘 다)
 --  흐름: start(만든 사람 자동 참가) → join(로그인한 사람 각자) → deal(2초 뒤, 3명 이상) → role(각자) → vote_open → vote → tally(→ guess → guess) → 결과
---  상태 json 공통: { status:'ok', game, phase, cat, n, order:[닉네임], top, picks, (끝나면) win, why, liar, word, guess, votes:[{nick,n}], me:{coins, day_games, day_cap} , coins(내 코인) }
+--  상태 json 공통: { status:'ok', game, phase, cat, n, order:[닉네임], top, (끝나면) win, why, liar, word, guess, votes:[{nick,n}], me:{coins, day_games, day_cap} , coins(내 코인) }
 
 create table if not exists public.pingpong_liar_words (
   cat  text not null,
@@ -24,7 +25,6 @@ create table if not exists public.pingpong_liar_games (
   phase      text not null default 'join' check (phase in ('join', 'talk', 'vote', 'guess', 'end')),
   n          int not null default 0,
   top        uuid,
-  picks      text[],
   guess      text,
   win        text check (win in ('liar', 'city', 'none')),
   why        text,
@@ -144,7 +144,6 @@ begin
   r := jsonb_build_object('status', 'ok', 'game', g.id, 'phase', g.phase, 'cat', g.cat, 'n', g.n,
     'order', coalesce((select jsonb_agg(p.nick order by lp.ord, p.nick) from pingpong_liar_players lp join pingpong_players p on p.id = lp.player_id where lp.game_id = g.id), '[]'::jsonb),
     'top', (select nick from pingpong_players where id = g.top),
-    'picks', to_jsonb(g.picks),
     'voted', (select count(*) from pingpong_liar_players where game_id = g.id and vote is not null));
   if g.phase = 'end' then
     r := r || jsonb_build_object('win', g.win, 'why', g.why, 'word', g.word, 'guess', g.guess,
@@ -310,32 +309,32 @@ begin
       update pingpong_liar_games set top = tops[1] where id = g.id;
       perform pingpong__liar_end(g.id, 'liar', 'wrong');
     else
-      update pingpong_liar_games set phase = 'guess', top = tops[1], guess_at = now(),
-        picks = (select array_agg(w order by random()) from (select g.word w union all
-                  (select word from pingpong_liar_words where cat = g.cat and word <> g.word order by random() limit 7)) x)
-        where id = g.id;
+      update pingpong_liar_games set phase = 'guess', top = tops[1], guess_at = now() where id = g.id;
     end if;
   elsif g.phase = 'guess' then
-    if now() < g.guess_at + interval '28 seconds' then return json_build_object('status', 'wait'); end if;
+    if now() < g.guess_at + interval '38 seconds' then return json_build_object('status', 'wait'); end if;
     perform pingpong__liar_end(g.id, 'city', 'timeout');
   elsif g.phase <> 'end' then return json_build_object('status', 'wait');
   end if;
   return pingpong__liar_json(g.id, pl.id);
 end $$;
 
--- 라이어 제시어 맞히기 (보기 8개 중). status: ok | no_session | no_game | not_liar | phase | bad
+-- 라이어 제시어 맞히기 (주관식 20자, 띄어쓰기·대소문자·기호 무시). status: ok | no_session | no_game | not_liar | phase | bad
 create or replace function public.pingpong_liar_guess(p_token text, p_game uuid, p_word text) returns json
 language plpgsql security definer set search_path = public, extensions as $$
 declare pl pingpong_players := pingpong__session_player(p_token); g pingpong_liar_games;
+  w text := left(trim(coalesce(p_word, '')), 20);
+  ok boolean;
 begin
   if pl.id is null then return json_build_object('status', 'no_session'); end if;
   select * into g from pingpong_liar_games where id = p_game for update;
   if g.id is null then return json_build_object('status', 'no_game'); end if;
   if g.liar is distinct from pl.id then return json_build_object('status', 'not_liar'); end if;
-  if g.phase <> 'guess' or now() > g.guess_at + interval '40 seconds' then return json_build_object('status', 'phase'); end if;
-  if not (p_word = any(g.picks)) then return json_build_object('status', 'bad'); end if;
-  update pingpong_liar_games set guess = p_word where id = g.id;
-  perform pingpong__liar_end(g.id, case when p_word = g.word then 'liar' else 'city' end, case when p_word = g.word then 'guessed' else 'missed' end);
+  if g.phase <> 'guess' or now() > g.guess_at + interval '50 seconds' then return json_build_object('status', 'phase'); end if;
+  if w = '' then return json_build_object('status', 'bad'); end if;
+  ok := regexp_replace(lower(w), '[\s_.,!?~\-]', '', 'g') = regexp_replace(lower(g.word), '[\s_.,!?~\-]', '', 'g');
+  update pingpong_liar_games set guess = w where id = g.id;
+  perform pingpong__liar_end(g.id, case when ok then 'liar' else 'city' end, case when ok then 'guessed' else 'missed' end);
   return pingpong__liar_json(g.id, pl.id);
 end $$;
 
