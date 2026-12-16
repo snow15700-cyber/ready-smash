@@ -12,6 +12,19 @@ export const ROOM = 'LIAR';
 const MAX_PEOPLE = 60; // 제한 없음(사용자) — 고장 대비 안전선만
 const SS_ROOM = 'memo-room', SS_ID = 'memo-id', LS_NICK = 'memo-nick';
 const LEAVE_WAIT = 3000; // 명단에서 잠깐 빠졌다 돌아오는 것(새로고침·인터넷 끊김)은 '닫았어요'로 안 셈
+// ⚡ 빠른 매치로 처음 왔을 때 빈 문서에 보이는 회색 안내 (12/16 사용자) — 아무 글자나 치면 사라짐(진짜 글이 아니라 저장도 안 됨)
+const QM_GUIDE = `📝 이 문서는 나만 볼 수 있어요.
+다른 사람에게 공유되지 않고, 이 컴퓨터(이 브라우저)에만 저절로 저장돼요.
+
+· 수업 필기를 여기에 적어 두세요 — 제목·굵게·목록 같은 서식도 돼요.
+· 파일 메뉴 → 텍스트 파일로 내려받기(.txt) · 전체 복사 · 인쇄
+· 다른 PC로 옮길 땐 '전체 복사'나 '내려받기'로 가져가세요.
+
+🤫 그리고 비밀 하나.
+오른쪽 '공유 문서' 칸에서는 다른 사람들과 🕵️ 라이어 게임을 할 수 있어요.
+(내 필기는 거기에 안 보여요 · Esc = 그 칸 숨기기)
+
+— 아무 글자나 치면 이 안내는 사라져요 —`;
 const COLORS = ['#e0333c', '#2f9e6e', '#2f6fe0', '#b0712f', '#8e44ad', '#d35400', '#16a085', '#c2185b'];
 
 const $ = (id) => document.getElementById(id);
@@ -253,6 +266,8 @@ export function initShare(deps) {
   const againNick = str(ss.get(SS_ROOM + '-nick'), 10) || myNick();
   render();
   const q = new URLSearchParams(location.search);
+  if (q.has('liar')) ss.set('memo-qm', '1');
+  if (ss.get('memo-qm')) { const ed = $('ed'); if (ed) ed.dataset.ph = QM_GUIDE; } // 빠른 매치로 온 탭: 빈 문서에 회색 안내(글자를 치면 사라짐)
   if (q.has('liar')) { // ⚡ 빠른 매치 [🕵️ 라이어]에서 열림 → 로그인했으면 바로 들어가기, 손님은 창
     history.replaceState(null, '', location.pathname + (q.get('acct') ? `?acct=${q.get('acct')}` : ''));
     whoAmI().then((acc) => { if (me) return; if (acc) enter(acc, true); else openDialog(); });
