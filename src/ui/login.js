@@ -87,6 +87,7 @@ $('me-stats').addEventListener('keydown', (e) => {
   openMyStatRank(el);
 });
 
+export const meHooks = []; // renderMe 끝에 같이 그릴 것 (🎂 도장판 줄 ui/anniv.js — 서로 불러오지 않게)
 export function renderMe() {
   $('me-name').innerHTML = account.guest
     ? `${esc(account.nick)}<small>손님</small>`
@@ -103,6 +104,7 @@ export function renderMe() {
   $('me-menu').classList.add('hidden');
   renderMissions();
   renderFreeGacha();
+  for (const f of meHooks) f();
 }
 
 // 로비: ⚙️ 내 계정 메뉴 (PIN 바꾸기·박자 맞추기·로그아웃), 📖 튜토리얼 창
@@ -231,6 +233,7 @@ $('btn-updates').addEventListener('click', async () => {
 });
 // 새 업데이트를 아직 안 봤으면 광장이 보이고 잠깐 뒤 한 번 저절로 (plaza.js 매 프레임) — 다른 창(치는 방법·이사 창)이 닫힌 뒤, 이사 링크를 들고 온 탭은 이사가 먼저
 let updAutoDone = false, updAutoAt = 0;
+export const updAutoIsDone = () => updAutoDone; // 🎂 도장판 첫 안내 창이 업데이트 창 뒤에 뜨게 (ui/anniv.js)
 export function autoUpdates() {
   if (updAutoDone) return;
   if ($('lobby').classList.contains('hidden') || document.querySelector('.howto-pop:not(.hidden)')) { updAutoAt = 0; return; } // 로그인한 뒤 광장(로비)에서만

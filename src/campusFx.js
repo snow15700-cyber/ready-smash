@@ -42,10 +42,39 @@ function rippleTex() {
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
   return t;
 }
+// ③ 기슭 거리 텍스처(256×256): 픽셀마다 네모 9개 거리를 매번 계산하는 대신 초기화 때 한 번 구워 텍스처 1회 읽기로 대체
+const SHORE_X0 = -76, SHORE_Z0 = -44, SHORE_SPAN = 128; // 모든 기슭 네모(-61..34, -31..64) + 15m 여유 포함
+const SHORE_MIN = -2, SHORE_RANGE = 16; // 인코딩 범위: -2m ~ +14m (정밀도 약 6cm, LinearFilter 보간)
+function shoreMapTex(rects) {
+  const N = 256, data = new Uint8Array(N * N * 4);
+  for (let iy = 0; iy < N; iy++) {
+    const pz = SHORE_Z0 + ((iy + 0.5) / N) * SHORE_SPAN;
+    for (let ix = 0; ix < N; ix++) {
+      const px = SHORE_X0 + ((ix + 0.5) / N) * SHORE_SPAN;
+      let d = 1e4;
+      for (let i = 0; i < rects.length; i++) {
+        const r = rects[i];
+        const cx = (r.x + r.z) * 0.5, cz = (r.y + r.w) * 0.5;
+        const hx = (r.z - r.x) * 0.5, hz = (r.w - r.y) * 0.5;
+        const dx = Math.abs(px - cx) - hx, dz = Math.abs(pz - cz) - hz;
+        const sd = Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) + Math.min(Math.max(dx, dz), 0);
+        if (sd < d) d = sd;
+      }
+      const v = Math.max(0, Math.min(255, Math.round(((d - SHORE_MIN) / SHORE_RANGE) * 255)));
+      const k = (iy * N + ix) * 4;
+      data[k] = data[k + 1] = data[k + 2] = v; data[k + 3] = 255;
+    }
+  }
+  const t = new THREE.DataTexture(data, N, N);
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.generateMipmaps = false;
+  t.needsUpdate = true;
+  return t;
+}
 const SEA2_PARS = `
-  uniform vec3 uSkyTop, uSkyHor, uSunDir, uSunCol; uniform float uSunK; uniform sampler2D uRipple; uniform vec4 uShore[9];
-  varying vec3 vSeaW, vSeaN;
-  float sdRect(vec2 p, vec4 r) { vec2 c = (r.xy + r.zw) * 0.5, h = (r.zw - r.xy) * 0.5; vec2 d = abs(p - c) - h; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0); }`;
+  uniform vec3 uSkyTop, uSkyHor, uSunDir, uSunCol; uniform float uSunK; uniform sampler2D uRipple, uShoreMap;
+  varying vec3 vSeaW, vSeaN;`;
 const SEA2_FRAG = `
   {
     vec3 V = normalize(cameraPosition - vSeaW);
@@ -56,9 +85,11 @@ const SEA2_FRAG = `
     float near = 1.0 - smoothstep(25.0, 90.0, dist);
     vec3 N = normalize(vSeaN + vec3((r1.r + r2.r - 1.0), 0.0, (r1.g + r2.g - 1.0)) * 0.28 * near);
     float NdV = clamp(dot(N, V), 0.0, 1.0);
-    // ③ 기슭까지 거리
-    float d = 1e4;
-    for (int i = 0; i < 9; i++) d = min(d, sdRect(vSeaW.xz, uShore[i]));
+    // ③ 기슭까지 거리 (미리 구운 거리 텍스처 1회 조회)
+    vec2 suv = (vSeaW.xz - vec2(${SHORE_X0.toFixed(1)}, ${SHORE_Z0.toFixed(1)})) / ${SHORE_SPAN.toFixed(1)};
+    float d = (suv.x > 0.0 && suv.x < 1.0 && suv.y > 0.0 && suv.y < 1.0)
+      ? texture2D(uShoreMap, suv).r * ${SHORE_RANGE.toFixed(1)} + (${SHORE_MIN.toFixed(1)})
+      : ${(SHORE_MIN + SHORE_RANGE).toFixed(1)};
     // 물 색: 발밑은 맑은 청록(조금 밝게), 기슭 가까이는 옥색
     vec3 body = outgoingLight;
     body = mix(body, body * vec3(0.82, 1.08, 1.04) + vec3(0.0, 0.035, 0.04), NdV * 0.6);
@@ -74,14 +105,16 @@ const SEA2_FRAG = `
     float spark = smoothstep(0.6, 0.85, (r1.b + r2.b) * 0.5) * (0.4 + 0.6 * near);
     col += uSunCol * uSunK * (pow(sd, 90.0) * 0.6 + pow(sd, 18.0) * spark * 1.6);
     // ③ 기슭 거품 줄: 찰랑이며 밀려왔다 빠짐
-    float wob = sin(uTime * 1.4 + d * 2.5) * 0.25 + (r1.b - 0.5) * 0.9;
-    float foam = (1.0 - smoothstep(0.05, 0.55, d + wob)) * step(-0.5, d);
-    foam += (1.0 - smoothstep(0.0, 0.12, abs(d - 1.6 - sin(uTime * 0.9) * 0.4 + (r2.b - 0.5) * 0.8))) * 0.5 * (1.0 - smoothstep(1.0, 3.0, d));
-    col = mix(col, vec3(0.93, 0.97, 1.0) * (0.55 + 0.45 * uSunK), clamp(foam, 0.0, 1.0) * 0.75);
+    if (d < 4.0) {
+      float wob = sin(uTime * 1.4 + d * 2.5) * 0.25 + (r1.b - 0.5) * 0.9;
+      float foam = (1.0 - smoothstep(0.05, 0.55, d + wob)) * step(-0.5, d);
+      foam += (1.0 - smoothstep(0.0, 0.12, abs(d - 1.6 - sin(uTime * 0.9) * 0.4 + (r2.b - 0.5) * 0.8))) * 0.5 * (1.0 - smoothstep(1.0, 3.0, d));
+      col = mix(col, vec3(0.93, 0.97, 1.0) * (0.55 + 0.45 * uSunK), clamp(foam, 0.0, 1.0) * 0.75);
+    }
     outgoingLight = col;
   }`;
 
-// ── 바다: 촘촘한 판을 물결 모양으로 (여러 방향 물결 4개를 더함) + 물마루는 하얗게
+// ── 바다: 촘촘한 판을 물결 모양으로 (여러 방향 물결 3개를 더함) + 물마루는 하얗게
 export function makeSea(y = -12) {
   const uTime = { value: 0 };
   const mat = new THREE.MeshStandardMaterial({ color: 0x2f86c4, roughness: 0.22, metalness: 0.15 });
@@ -108,8 +141,9 @@ export function makeSea(y = -12) {
       .replace('#include <beginnormal_vertex>', `vec3 sh0 = seaH(position.xy);\nvec3 objectNormal = normalize(vec3(-sh0.y, -sh0.z, 1.0));`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed.z += sh0.x;\nvCrest = sh0.x;`); // include를 남겨 둠 (경기장 거품 셰이더가 덧붙일 수 있게)
     if (SEA2) {
-      Object.assign(sh.uniforms, SEA_U);
       SEA_U.uRipple.value ||= rippleTex();
+      SEA_U.uShoreMap ||= { value: shoreMapTex(SEA_U.uShore.value) };
+      Object.assign(sh.uniforms, SEA_U);
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vSeaW, vSeaN;')
         .replace('#include <project_vertex>', `#include <project_vertex>\nvSeaW = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvSeaN = normalize(mat3(modelMatrix) * objectNormal);`);
@@ -121,8 +155,8 @@ export function makeSea(y = -12) {
       .replace('#include <common>', '#include <common>\nvarying float vCrest;')
       .replace('#include <color_fragment>', `#include <color_fragment>\n  diffuseColor.rgb = mix(diffuseColor.rgb * 0.85, vec3(0.8, 0.9, 0.98), smoothstep(0.75, 1.05, vCrest) * 0.35);\n  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.18, smoothstep(-0.6, 0.6, vCrest));`);
   };
-  // 가까운 곳은 촘촘하게(110×110칸, 5.5m), 먼 곳은 판판한 큰 판 하나
-  const near = new THREE.Mesh(new THREE.PlaneGeometry(600, 600, 110, 110), mat);
+  // 가까운 곳은 촘촘하게(88×88칸, 약 6.8m — 파장 11~26m 물결 유지하며 정점 36% 절감), 먼 곳은 판판한 큰 판 하나
+  const near = new THREE.Mesh(new THREE.PlaneGeometry(600, 600, 88, 88), mat);
   near.rotation.x = -Math.PI / 2; near.position.y = y;
   const far = new THREE.Mesh(new THREE.RingGeometry(290, 1200, 64, 1), new THREE.MeshStandardMaterial({ color: 0x2a78b0, roughness: 0.3, metalness: 0.15 }));
   far.rotation.x = -Math.PI / 2; far.position.y = y - 0.05;

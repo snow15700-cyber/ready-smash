@@ -1,7 +1,7 @@
 // 옷장 목록 그림 미리 찍기: 탁구채·몸·머리·얼굴·탁구공·탁구대·감정표현·스매시 연출 아이템을 3D로 그려 src/thumbs/<아이템 id>.webp 로 저장한다.
 // 아이템을 추가하거나 모양을 바꾸면 한 번 실행: npm run thumbs
 // (그림 파일이 없는 아이템은 게임이 예전처럼 그 자리에서 찍는다 — 느릴 뿐 고장은 아님)
-// 전설(스매시 빼고)은 뽑기 등장용 큰 그림(512px)도 src/thumbs/big/<id>.webp 로 (gachaShow.js — 깨는 순간 3D로 찍으면 화면이 멈칫)
+// 전설(스매시 빼고)·신화 스매시(AI 배경 그림)는 뽑기 등장용 큰 그림(512px)도 src/thumbs/big/<id>.webp 로 (gachaShow.js — 깨는 순간 3D로 찍으면 화면이 멈칫)
 // npm run thumbs -- --big : 큰 그림만 (목록 그림은 그대로)
 const { chromium } = require('playwright');
 const { spawn } = require('node:child_process');
@@ -25,13 +25,13 @@ const only = process.argv.slice(2).filter((a) => a !== '--big'); // 아이템 id
       const I = await import('/src/items.js');
       const E = await import('/src/emoteThumb.js'); // 😀 감정표현 포즈 그림
       const make = { paddle: I.paddleImage, body: I.outfitImage, head: I.headImage, face: I.faceImage, acc: I.accImage, ball: I.ballImage, table: I.tableImage, emote: E.emoteImage, smash: I.smashImage };
-      const toWebp = (url) => new Promise((res) => {
+      const toWebp = (url, q = 0.92) => new Promise((res) => {
         const img = new Image();
         img.onload = () => {
           const c = document.createElement('canvas');
           c.width = img.width; c.height = img.height;
           c.getContext('2d').drawImage(img, 0, 0);
-          res(c.toDataURL('image/webp', 0.92));
+          res(c.toDataURL('image/webp', q));
         };
         img.onerror = () => res('');
         img.src = url;
@@ -40,6 +40,11 @@ const only = process.argv.slice(2).filter((a) => a !== '--big'); // 아이템 id
       const BIG = ['body', 'head', 'face', 'acc', 'ball', 'table', 'emote', 'paddle']; // 탁구채는 3D가 꺼졌을 때 대신 보여 줄 그림
       for (const it of I.ITEMS) {
         if (!make[it.cat] || (only.length && !only.includes(it.id))) continue;
+        if (it.cat === 'smash' && it.grade === 'myth') { // 👑 신화 스매시 = 컷신 AI 배경을 잘라서 (목록 = 그림+상징, 큰 그림 = 그림만)
+          if (!bigOnly) out.push([it.id, await toWebp(await I.smashArtImage(it, 128, true), 0.85)]);
+          out.push(['big/' + it.id, await toWebp(await I.smashArtImage(it, 512, false), 0.8)]);
+          continue;
+        }
         if (!bigOnly) {
           const png = await make[it.cat](it, 128); // 감정표현은 Promise
           out.push([it.id, png ? await toWebp(png) : '']);

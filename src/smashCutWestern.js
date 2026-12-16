@@ -1,4 +1,4 @@
-// 🤠 전설 스매시 '황야의 한 발' 컷신 (사격감·빨간 조준선 락온 강화판). smashCut.js가 부름 — 같은 규칙:
+// 🤠 전설 스매시 '하이눈 매그넘' 컷신 (사격감·빨간 조준선 락온 강화판). smashCut.js가 부름 — 같은 규칙:
 // 보기만 다름(멈춤 3.2초 = match.js SMASH_CUT) · 출발 0.3초 전에 카메라 원래 자리 · 전용 무대(탁구대·관중 안 그림) · 조명 수·안개 그대로.
 // 시간표 WT_W (D = 3.2초, 공 출발 = D, audio.js western 타이밍과 일치):
 //   0 ❗ 예고·히트스톱(smashAlert.js) → 0.15 서부 영화식 가로 눈 컷인(좁은 슬릿 + 찡그린 카우보이 눈) → 0.22 스냅 줌
@@ -218,7 +218,7 @@ export function createWesternCut({ camera, fx, root, setCam, fitBg, stageShow, s
       <div class="band" style="position:absolute;left:-14%;right:-14%;top:62%;height:18vh;transform:rotate(-5deg);display:flex;align-items:center;justify-content:center;gap:2.2vh;background:linear-gradient(90deg,transparent 4%,#220e05 16%,#7a3610 42%,#c96a1c 54%,#220e05 84%,transparent 96%);border-top:.55vh solid #ffe9a8;border-bottom:.35vh solid #ff4030;box-shadow:0 12px 44px rgba(30,10,0,.7);opacity:0">
         <div style="width:7.6vh;height:7.6vh;border-radius:50%;border:.45vh solid #ffe38a;background:radial-gradient(circle,#ffd452,#a85210);color:#2b1104;display:flex;align-items:center;justify-content:center;font-size:4.4vh;box-shadow:0 0 22px rgba(255,180,60,.9),inset 0 0 8px rgba(255,255,220,.6);flex-shrink:0">★</div>
         <div style="display:flex;flex-direction:column;align-items:flex-start">
-          <div class="nm" style="font-size:min(7.8vh,10.5vw);color:#fff9e6;letter-spacing:.1em;line-height:1;text-shadow:0 .5vh 0 #381404,0 0 2.4vh rgba(255,175,50,.95);white-space:nowrap">황야의 한 발</div>
+          <div class="nm" style="font-size:min(7.8vh,10.5vw);color:#fff9e6;letter-spacing:.1em;line-height:1;text-shadow:0 .5vh 0 #381404,0 0 2.4vh rgba(255,175,50,.95);white-space:nowrap">하이눈 매그넘</div>
           <div class="who" style="font-family:Jua,sans-serif;font-size:min(2.6vh,3.8vw);color:#ffe4a8;margin-top:.4vh;letter-spacing:.08em;white-space:nowrap;text-shadow:0 2px 6px rgba(0,0,0,.85)"></div>
         </div>
       </div>

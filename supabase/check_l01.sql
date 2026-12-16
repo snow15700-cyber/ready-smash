@@ -15,7 +15,7 @@
 with expected(name) as (
   select unnest(array[
     'pingpong_achievements', 'pingpong_admin_ban', 'pingpong_admin_coin_log', 'pingpong_admin_coins', 'pingpong_admin_delete', 'pingpong_admin_disputes', 'pingpong_admin_goal_approve', 'pingpong_admin_item_sale', 'pingpong_admin_items', 'pingpong_admin_log', 'pingpong_admin_login', 
-    'pingpong_admin_logout', 'pingpong_admin_notice', 'pingpong_admin_pin_reset', 'pingpong_admin_player', 'pingpong_admin_players', 'pingpong_admin_report_done', 'pingpong_admin_reports', 'pingpong_admin_shop', 'pingpong_admin_stats', 'pingpong_admin_state', 'pingpong_admin_xmas_config', 'pingpong_admin_unban', 'pingpong_admin_wish_delete', 'pingpong_admin_wish_photo', 'pingpong_admin_wish_photo_delete', 'pingpong_admin_wish_edit', 'pingpong_admin_wish_hide', 'pingpong_admin_wishes', 'pingpong_admin_xmas_sale', 
+    'pingpong_admin_logout', 'pingpong_admin_notice', 'pingpong_admin_pin_reset', 'pingpong_admin_rename', 'pingpong_admin_player', 'pingpong_admin_players', 'pingpong_admin_report_done', 'pingpong_admin_reports', 'pingpong_admin_shop', 'pingpong_admin_stats', 'pingpong_admin_state', 'pingpong_admin_xmas_config', 'pingpong_admin_unban', 'pingpong_admin_wish_delete', 'pingpong_admin_wish_photo', 'pingpong_admin_wish_photo_delete', 'pingpong_admin_wish_edit', 'pingpong_admin_wish_hide', 'pingpong_admin_wishes', 'pingpong_admin_xmas_sale', 
     'pingpong_ai_ach', 'pingpong_ai_rally', 'pingpong_ai_start', 'pingpong_bf_clear', 'pingpong_bf_fame', 
     'pingpong_bf_fame_all', 'pingpong_bf_home', 'pingpong_bf_join', 'pingpong_bf_lost', 'pingpong_buy', 'pingpong_cat_feed', 
     'pingpong_cat_list', 'pingpong_cat_pet', 'pingpong_cat_wear', 'pingpong_change_pin', 'pingpong_chat_me', 
@@ -32,7 +32,8 @@ with expected(name) as (
     'pingpong_recover', 'pingpong_recover_code', 'pingpong_recover_info', 'pingpong_report', 'pingpong_rm_skill', 
     'pingpong_set_title', 'pingpong_shop', 'pingpong_signup', 'pingpong_xmas_gift_open', 
     'pingpong_xmas_gift_status', 'pingpong_xmas_wish_like', 'pingpong_xmas_wish_report', 
-    'pingpong_xmas_snow', 'pingpong_xmas_wish_save', 'pingpong_xmas_wishes_list', 'pingpong_xmas_wish_photo_add', 'pingpong_xmas_wish_photo'
+    'pingpong_xmas_snow', 'pingpong_xmas_wish_save', 'pingpong_xmas_wishes_list', 'pingpong_xmas_wish_photo_add', 'pingpong_xmas_wish_photo',
+    'pingpong_anniv', 'pingpong_anniv_event', 'pingpong_anniv_claim'  -- 128 🎂 한 달 도장판
   ])
 ),
 fns as (

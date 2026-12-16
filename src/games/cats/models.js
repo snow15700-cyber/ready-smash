@@ -5,6 +5,7 @@
 // g.userData.anim(t, pose): pose = 'sit' | 'pet'(쓰다듬어 줄 때: 눈 감고 고개를 손에 비빔) | 'nod'(리듬에 까딱) | 'stand'(두리번) | 'walk' | 'loaf'(식빵) | 'belly'(배 보이고 zzz)
 import * as THREE from 'three';
 import { KIT } from '../fishing/models.js';
+import { bakeWithMoving } from '../fishing/friendBake.js';
 import { BEAT } from '../fishing/beat.js';
 
 const { toon, basic, finish, sph, mesh, noOl, makeBlush } = KIT;
@@ -62,24 +63,24 @@ export function setCatWear(g, wear = {}) {
 // 동그란 까만 눈 + 반짝이 2개 (ring = 뒤에 색 테)
 function eye(s, ring) {
   const g = new THREE.Group();
-  if (ring) { const r = mesh(sph(0.062 * s, 18, 14), basic(ring)); r.scale.z = 0.4; r.position.z = -0.004; g.add(r); }
-  const b = mesh(sph(0.05 * s, 18, 14), basic(0x231c2c)); b.scale.z = 0.5; g.add(b);
-  g.add(mesh(sph(0.02 * s, 10, 8), basic(0xffffff), 0.017 * s, 0.02 * s, 0.03 * s));
-  g.add(mesh(sph(0.009 * s, 8, 6), basic(0xffffff), -0.016 * s, -0.018 * s, 0.03 * s));
+  if (ring) { const r = mesh(sph(0.062 * s, 10, 8), basic(ring)); r.scale.z = 0.4; r.position.z = -0.004; g.add(r); }
+  const b = mesh(sph(0.05 * s, 10, 8), basic(0x231c2c)); b.scale.z = 0.5; g.add(b);
+  g.add(mesh(sph(0.02 * s, 8, 6), basic(0xffffff), 0.017 * s, 0.02 * s, 0.03 * s));
+  g.add(mesh(sph(0.009 * s, 6, 5), basic(0xffffff), -0.016 * s, -0.018 * s, 0.03 * s));
   return noOl(g);
 }
 function mouthW(mat) { // ω
   const g = new THREE.Group();
-  for (const sx of [1, -1]) { const m = mesh(new THREE.TorusGeometry(0.016, 0.0045, 6, 12, Math.PI), mat, sx * 0.016, 0, 0); m.rotation.z = Math.PI; g.add(m); }
+  for (const sx of [1, -1]) { const m = mesh(new THREE.TorusGeometry(0.016, 0.0045, 5, 10, Math.PI), mat, sx * 0.016, 0, 0); m.rotation.z = Math.PI; g.add(m); }
   return noOl(g);
 }
 function ear(mat, inner) {
   const g = new THREE.Group();
-  g.add(mesh(new THREE.ConeGeometry(0.09, 0.15, 16), mat, 0, 0.075, 0));
-  g.add(noOl(mesh(new THREE.ConeGeometry(0.05, 0.09, 12), inner, 0, 0.06, 0.03)));
+  g.add(mesh(new THREE.ConeGeometry(0.09, 0.15, 10), mat, 0, 0.075, 0));
+  g.add(noOl(mesh(new THREE.ConeGeometry(0.05, 0.09, 8), inner, 0, 0.06, 0.03)));
   return g;
 }
-const dot = (parent, mat, x, y, z, sx, sy, sz, rx = 0) => { const m = noOl(mesh(sph(1, 14, 10), mat, x, y, z)); m.scale.set(sx, sy, sz); m.rotation.x = rx; parent.add(m); return m; };
+const dot = (parent, mat, x, y, z, sx, sy, sz, rx = 0) => { const m = noOl(mesh(sph(1, 10, 8), mat, x, y, z)); m.scale.set(sx, sy, sz); m.rotation.x = rx; parent.add(m); return m; };
 
 export function makeCat(id = 'cheese') {
   const C = COATS[id] || COATS.cheese;
@@ -89,7 +90,7 @@ export function makeCat(id = 'cheese') {
 
   // 몸 (동그란 배)
   const body = new THREE.Group(); root.add(body);
-  const torso = mesh(sph(0.17, 24, 18), fur); torso.scale.set(1, 1.05, 0.95); body.add(torso);
+  const torso = mesh(sph(0.17, 14, 10), fur); torso.scale.set(1, 1.05, 0.95); body.add(torso);
   dot(body, light, 0, -0.01, 0.1, 0.12, 0.13, 0.07);
   if (C.backStripes) for (const y of [0.05, -0.03]) dot(body, mark, 0, y, -0.13, 0.11, 0.022, 0.05);
   if (C.spots) { dot(body, mark, 0.1, 0.06, -0.08, 0.08, 0.08, 0.07); dot(body, toon(C.mark2), -0.11, -0.02, -0.06, 0.07, 0.07, 0.07); }
@@ -97,7 +98,7 @@ export function makeCat(id = 'cheese') {
   const paws = [];
   for (const [x, front] of [[0.08, 1], [-0.08, 1], [0.14, 0], [-0.14, 0]]) {
     const P = new THREE.Group(); root.add(P);
-    const m = mesh(sph(front ? 0.065 : 0.085, 14, 10), front ? pawMat : fur); if (!front) m.scale.set(0.8, 0.7, 1.1); P.add(m);
+    const m = mesh(sph(front ? 0.065 : 0.085, 10, 8), front ? pawMat : fur); if (!front) m.scale.set(0.8, 0.7, 1.1); P.add(m);
     if (!front && (C.points || C.paws)) dot(P, pawMat, 0, -0.03, 0.06, 0.05, 0.035, 0.04);
     P.userData = { x, front: !!front };
     paws.push(P);
@@ -105,11 +106,11 @@ export function makeCat(id = 'cheese') {
   // 꼬리 (밑동에서 흔듦)
   const tail = new THREE.Group(); root.add(tail);
   const tc = new THREE.CatmullRomCurve3([[0, 0, 0], [0.12, 0.02, -0.06], [0.22, 0.12, -0.02], [0.24, 0.24, 0.04]].map((p) => new THREE.Vector3(...p)));
-  tail.add(mesh(new THREE.TubeGeometry(tc, 20, 0.04, 10), fur));
-  tail.add(mesh(sph(0.045, 12, 10), C.points || C.stripes ? mark : fur, 0.24, 0.24, 0.04));
+  tail.add(mesh(new THREE.TubeGeometry(tc, 12, 0.04, 7), fur));
+  tail.add(mesh(sph(0.045, 9, 7), C.points || C.stripes ? mark : fur, 0.24, 0.24, 0.04));
   // 머리
   const head = new THREE.Group(); root.add(head);
-  const skull = mesh(sph(0.27, 30, 22), fur); skull.scale.set(1.12, 0.95, 1); head.add(skull);
+  const skull = mesh(sph(0.27, 16, 12), fur); skull.scale.set(1.12, 0.95, 1); head.add(skull);
   const ears = [];
   for (const sx of [1, -1]) { const e = ear(C.points ? mark : fur, pink); e.position.set(sx * 0.17, 0.18, -0.02); e.rotation.z = -sx * 0.4; e.userData.sx = sx; head.add(e); ears.push(e); }
   if (C.stripes) for (const x of [-0.06, 0, 0.06]) dot(head, mark, x, 0.215 - Math.abs(x) * 0.25, 0.15, 0.02, 0.045, 0.025, -0.55);
@@ -122,8 +123,8 @@ export function makeCat(id = 'cheese') {
     const e = eye(1.25, C.ring); e.position.set(sx * 0.1, 0.03, 0); e.rotation.y = sx * 0.2; face.add(e); eyes.push(e);
     const b = makeBlush(1.2); b.position.set(sx * 0.17, -0.04, -0.04); b.rotation.y = sx * 0.5; face.add(b);
   }
-  if (!C.points && id !== 'tuxedo') { const muz = noOl(mesh(sph(0.055, 14, 10), light)); muz.position.set(0, -0.05, 0); muz.scale.set(1.3, 0.8, 0.6); face.add(muz); }
-  face.add(noOl(mesh(sph(0.016, 10, 8), basic(0xff8fa6), 0, -0.03, 0.03)));
+  if (!C.points && id !== 'tuxedo') { const muz = noOl(mesh(sph(0.055, 10, 8), light)); muz.position.set(0, -0.05, 0); muz.scale.set(1.3, 0.8, 0.6); face.add(muz); }
+  face.add(noOl(mesh(sph(0.016, 8, 6), basic(0xff8fa6), 0, -0.03, 0.03)));
   const mw = mouthW(basic(C.base < 0x606060 && !C.points && id !== 'tuxedo' ? 0xf2e6e8 : 0x3a2a33)); mw.position.set(0, -0.058, 0.03); face.add(mw);
   // zzz
   const zz = makeZzz(); zz.visible = false; g.add(zz);
@@ -134,6 +135,8 @@ export function makeCat(id = 'cheese') {
   // fx(3b, 바꿔서 씀): ear 0~1 귀 접힘 · hop m 폴짝 · tailUp 꼬리 세움
   g.userData = { id, coat: C, parts, fx: parts.fx, faceZ: true, anim: (t, pose = 'sit') => posePlay(parts, t, pose, blink, C) };
   g.userData.anim(0, 'sit');
+  // 움직이는 덩어리(머리·몸·꼬리·발·귀·눈)마다 정적 조각·테두리 합치기 (드로우콜 ~60% 절감)
+  bakeWithMoving(g, new Set([root, body, head, ...paws, tail, ...eyes, ...ears, zz]));
   return g;
 }
 

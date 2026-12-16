@@ -26,7 +26,7 @@
 .chips button:disabled { opacity: .45; }
 
 /* 등급 색 */
-.g-common { --g: #8fa3b8; } .g-rare { --g: #9b5de5; } .g-legend { --g: #f2a20c; } .g-default { --g: #d8ccb6; }
+.g-common { --g: #8fa3b8; } .g-rare { --g: #9b5de5; } .g-legend { --g: #f2a20c; } .g-myth { --g: #d4142e; } .g-default { --g: #d8ccb6; }
 .gbadge { display: inline-block; font-size: 12px; color: #fff; background: var(--g); border-radius: 6px; padding: 2px 7px; vertical-align: middle; }
 
 /* 아이템 카드 */
@@ -38,6 +38,7 @@
 .card .nm { display: block; font-size: 13px; margin: 4px 0 6px; padding: 0 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card .bar { display: block; height: 5px; background: var(--g); }
 .card.g-legend { background: linear-gradient(#fff, #fff4d6); }
+.card.g-myth { background: linear-gradient(#fff, #ffe0e3); box-shadow: inset 0 0 0 1.5px rgba(212,20,46,.55); } /* 🔴 신화 (진홍) */
 .card.g-rare { background: linear-gradient(#fff, #f8f1ff); }
 .card.locked .sw { filter: grayscale(.9) opacity(.45); }
 .card.locked .nm { color: #a89a86; }
@@ -50,6 +51,13 @@
 .sw.paddle { background: var(--c); box-shadow: inset 0 0 0 3px rgba(255,255,255,.35); position: relative; }
 .sw.paddle::after { content: ''; position: absolute; left: 50%; top: 88%; width: 7px; height: 12px; margin-left: -3.5px; border-radius: 2px; background: #c99560; }
 .sw.img { border-radius: 0; background: none; object-fit: contain; }
+/* 👑 신화 스매시 그림: 몇 초마다 빛이 한 번 스쳐 지나감 (12/16 사용자 확정 — 위치만 움직여 그래픽 부담 거의 없음) */
+.myth-shine { position: relative; display: inline-block; vertical-align: middle; line-height: 0; overflow: hidden; border-radius: 16%; }
+.card .myth-shine, .spot-pic .myth-shine { display: block; width: fit-content; margin: 0 auto; }
+.myth-shine::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(110deg, transparent 35%, rgba(255,255,255,.75) 50%, transparent 65%); transform: translateX(-120%); animation: mythShine 2.6s ease-in-out infinite; }
+@keyframes mythShine { 0%, 60% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+.card.locked .myth-shine::after { display: none; }
+@media (prefers-reduced-motion: reduce) { .myth-shine::after { display: none; } }
 /* 배경 아이템: 경기 화면 사진 (가로로 긴 그림을 카드에 꽉 채워 둥글게) */
 .sw.img.bg { object-fit: cover; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
 .card .sw.img.bg { width: 70px; height: 58px; }
@@ -99,6 +107,7 @@ button.big small { display: block; font-size: 14px; opacity: .92; }
 .gacha-result.one .card .nm { font-size: 17px; }
 .gacha-result.one .card .tag { font-size: 13px; }
 .gacha-result .card.g-legend { box-shadow: 0 0 16px #ffc23d, 0 2px 0 #eadfca; }
+.gacha-result .card.g-myth { box-shadow: 0 0 18px #ff2a44, 0 2px 0 #eadfca; }
 .gacha-result .new { position: absolute; top: 3px; left: 4px; font-size: 10px; color: #fff; background: #ff4d6d; border-radius: 6px; padding: 0 4px; }
 @keyframes cardIn { 0% { opacity: 0; transform: rotateY(90deg) scale(.8); } 100% { opacity: 1; transform: none; } }
 #btn-test-coins { align-self: center; }
@@ -108,6 +117,7 @@ button.big small { display: block; font-size: 14px; opacity: .92; }
 .spot { position: fixed; left: max(16px, 5vw); bottom: 24px; width: min(420px, calc(100vw - 32px)); display: flex; gap: 14px; align-items: center; background: rgba(255,250,240,.96); border-radius: 22px; padding: 12px 14px; box-shadow: 0 12px 30px rgba(80,50,20,.22); animation: popIn .2s ease-out; }
 .spot-pic { width: 104px; height: 104px; flex: none; border-radius: 18px; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #fff, #f2e6cf); box-shadow: inset 0 0 0 3px var(--g); }
 .spot.g-legend .spot-pic { background: radial-gradient(circle at 50% 40%, #fffbe8, #ffe39a); }
+.spot.g-myth .spot-pic { background: radial-gradient(circle at 50% 40%, #fff0f1, #ff9aa6); }
 .spot.g-rare .spot-pic { background: radial-gradient(circle at 50% 40%, #fff, #eadcff); }
 .spot-pic .sw.big.img { width: 90px; height: 90px; }
 .spot-pic .sw.big:not(.img) { width: 60px; height: 60px; }

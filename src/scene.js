@@ -267,7 +267,7 @@ export function createWorld(canvas) {
       plaza.relink?.(); // 합친 메시는 재질을 복사하므로 밤에 켜지는 재질 목록을 다시 모음
       // 분위기 시안 C·D(src/plazaLook.js): 흉내 낸 구석 그늘. 합치기 뒤에 붙인다(먼저 붙이면 재질이 달라져 합쳐지지 않음)
       const ao = () => plaza.root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) addGroundAO(m); });
-      ao(); plaza.ready?.then(() => { plazaCasters(plaza.root); ao(); });
+      ao(); plaza.ready?.then(() => { plazaCasters(plaza.root); ao(); renderer.shadowMap.needsUpdate = true; });
       scene.add(plaza.root);
     }
     if (plaza) plaza.root.visible = on;

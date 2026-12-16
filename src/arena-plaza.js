@@ -16,6 +16,7 @@ import { GACHA_OUT, SHOP_D } from './campusShops.js';
 import { SEASON_XMAS } from './xmas/flag.js';
 import { CAMPFIRE_BLOCKS } from './xmas/cozy.js';
 import { TREE_HIT, treeHitRadius } from './xmas/tree.js';
+import { HOME_OPEN } from './games/home/rules.js';
 
 // 탁구대 (② 탁구대에 서서 경기, plaza.md 2장): 긴 쪽이 x. A팀(side 0) = 서쪽(x−) 끝, B팀(side 1) = 동쪽(x+) 끝.
 // 자리 4칸: 0·1 = A팀 1번·2번, 2·3 = B팀 1번·2번 (각 팀이 탁구대를 볼 때 1번이 왼쪽)
@@ -53,7 +54,7 @@ const GACHA = SHOPS.find((s) => s.id === 'shop');
 const SEA_E = CLIFF.x0 + 0.3, ISL_PAD = 0.3;
 const islandBlocks = () => {
   const I = ISLAND, r = I.r, out = [flat(I.x0 - 3, SEA_E, -30, I.z0 + ISL_PAD), flat(I.x0 - 3, SEA_E, I.z1 - ISL_PAD, 70)];
-  const gaps = ISLAND_BRIDGES.map((B) => [B.z - B.w / 2 + 0.35, B.z + B.w / 2 - 0.35]).sort((a, b) => a[0] - b[0]);
+  const gaps = !HOME_OPEN ? [] : ISLAND_BRIDGES.map((B) => [B.z - B.w / 2 + 0.35, B.z + B.w / 2 - 0.35]).sort((a, b) => a[0] - b[0]);
   let z = I.z0; // 물길 (섬 동쪽 끝 ~ 해안)
   for (const [g0, g1] of gaps) { out.push(flat(I.x1 - ISL_PAD, SEA_E, z, g0)); z = g1; }
   out.push(flat(I.x1 - ISL_PAD, SEA_E, z, I.z1));
@@ -96,14 +97,14 @@ const ISLAND_CAM = [ // 카메라 막기 (지붕 꼭대기 — 부동산은 열�
 // 걸을 수 있는 곳 (m)
 export const PLAZA = {
   // 12/1 사용자: 광장 바깥 잔디도 눌러서 걸어감 — 서쪽 축구장·주차 빌딩 둘레 · 북쪽 본관 앞 · 동쪽 풀밭 · 남쪽 절벽 끝 앞까지
-  minX: ISLAND.x0 + 0.35, maxX: 31, minZ: -28.6, // 12/15 🏝️ 서쪽 섬(plaza.md 14장)까지 — 섬 둘레 바다는 아래 ISLAND_BLOCKS // 12/12 🚶 둘레길(xmas.md 8단계): 서쪽 땅 끝(주차 빌딩 뒤)·북쪽 본관 밑(기둥은 blocks)까지
+  minX: HOME_OPEN ? ISLAND.x0 + 0.35 : SEA_E, maxX: 31, minZ: -28.6, // 🚧 내 집 닫힘(games/home/rules.js HOME_OPEN)이면 섬에 못 감(다리 막힘) · 12/15 🏝️ 서쪽 섬(plaza.md 14장)까지 — 섬 둘레 바다는 아래 ISLAND_BLOCKS // 12/12 🚶 둘레길(xmas.md 8단계): 서쪽 땅 끝(주차 빌딩 뒤)·북쪽 본관 밑(기둥은 blocks)까지
   maxZ: ARMS[0].z1 - 0.35, // 남·동쪽은 'ㄷ자' 낚시 선착장까지 (14장 1b — 항구·바다·계단 옆·절벽 끝은 아래 blocks로 막음)
   floorMin: PIER.y, // 가장 낮은 바닥 (바닥 클릭 계산용)
   heightAt, // 서 있는 바닥 높이 (데크 위 0.25m · 계단 · 낚시 판 −4.35m)
   onPier, // 낚시 판 위인지 (4단계 ②: '🎣 낚시하기' 버튼)
   // 돌계단 2개 — 데크 서쪽·동쪽 (plazaView.js planWalk: 광장 ↔ 낚시 판은 가까운 계단의 입구 top · 계단 아래 bottom을 지나감)
   stairs: STAIRS.map((S) => ({ ...S, top: [(S.x0 + S.x1) / 2, S.z0 - 0.7], bottom: [(S.x0 + S.x1) / 2, S.z1 + 0.5] })),
-  gates: [{ in: (x, z) => onBfDock(x, z, 0.3) && x < PIER.x0 - 0.3, door: [PIER.x0 - 0.6, 44.2] }, ISLAND_GATE], // 🐋 대어잡이 부두 ↔ 선착장 (건너는 판 입구) · 🏝️ 섬 ↔ 광장 (다리 2개)
+  gates: [{ in: (x, z) => onBfDock(x, z, 0.3) && x < PIER.x0 - 0.3, door: [PIER.x0 - 0.6, 44.2] }, ...(HOME_OPEN ? [ISLAND_GATE] : [])], // 🐋 대어잡이 부두 ↔ 선착장 (건너는 판 입구) · 🏝️ 섬 ↔ 광장 (다리 2개)
   snapEnd: snapIsland,
   spawn: SPAWN, // 처음 서는 곳 (분수 남쪽, 북쪽 가게를 바라봄). 가게 문까지 약 13m(걸어서 3초)
   shops: SHOPS,
@@ -268,7 +269,7 @@ export function buildPlaza() {
     far: 700,
     light: { hemi: ['#fffaf0', '#9fb08a', 1.55], sun: ['#fff1dc', 1.7, [-7, 14, 9]], shadow: 22 },
     // 움직이는 것(분수·물결·돌고래·시계 초침·굴뚝 연기): plazaSky가 매 프레임, bakeArena는 미리 돌려 보고 움직이는 것을 찾음
-    tick: (t) => { for (const f of c.anim) f(t); },
+    tick: (t, cam) => { for (const f of c.anim) f(t, cam); },
   };
   // 밤에 켜지는 재질·가로등 빛 모으기 (합치기 뒤에도 다시 — 합친 메시는 재질을 복사하므로)
   a.relink = () => {

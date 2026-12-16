@@ -1,10 +1,10 @@
-// 🎬 전설 스매시 컷신 (smash.md 4단계 · smash-legend.md, 사용자 확정 12/12): 전설 스매시는 한 포인트에 한 번, 멈춤 동안(약 3.2초) 짧은 영화 장면.
+// 🎬 전설 스매시 컷신 (smash.md 4단계 · smash-legend.md, 사용자 확정 12/12): 전설 스매시는 매치 포인트(4점+)·랠리 30회+일 때마다(match.js smashCut), 멈춤 동안(약 3.2초) 짧은 영화 장면.
 // 모든 화면(친 사람·받는 사람·관전)이 같은 장면을 보고, 공이 출발하기 0.3초 전에 카메라가 원래 자리로 돌아온다(받는 사람이 대비할 수 있게).
 // 보기만 다름: 판정·궤적은 그대로, 멈춤 시간만 match.js SMASH_CUT.
 // 🖥️ 노트북(Iris Xe) 대비: 컷신 동안 '전용 무대'(탁구대·관중·배경을 안 그리고 친 사람·공·무대 소품만) — scene.js renderStage.
 //   소품은 처음에 한 번 만들어 두고 보였다 숨겼다만 함 · 조명 수·안개는 안 바꿈(바꾸면 재질을 다시 준비해 멈칫) · 배경은 AI 그림(/smash-bg/*.webp) 우선.
-//   samurai ⚔️ 무사 일섬 — smashCutSamurai.js (사선 눈 컷인 → 핏빛 보름달 무대 → 붓터치 3연베기 → 찰칵)
-//   winter ❄️ 영원한 겨울 — 6각 얼음 마법진 + 다각 수정 빙산 길 질주 → 이중 결정 고리 응축 & 사선 컷인 띠 → '쨍!' 유리 파열 임팩트 프레임 → 얼음 혜성
+//   samurai ⚔️ 천뢰일섬(天雷一閃) — smashCutSamurai.js (사선 눈 컷인 → 핏빛 보름달 무대 → 붓터치 3연베기 → 찰칵)
+//   winter ❄️ 이터널 블리자드 — 6각 얼음 마법진 + 다각 수정 빙산 길 질주 → 이중 결정 고리 응축 & 사선 컷인 띠 → '쨍!' 유리 파열 임팩트 프레임 → 얼음 혜성
 import * as THREE from 'three';
 import { sideSign } from './physics.js';
 import { fxTex } from './fx.js';
@@ -14,14 +14,19 @@ import { createWesternCut } from './smashCutWestern.js';
 import { createBakeryCut } from './smashCutBakery.js';
 import { createFishingCut } from './smashCutFishing.js';
 import { createNeonCut } from './smashCutNeon.js';
+import { createMeteorCut } from './smashCutMeteor.js';
+import { createTriangleCut } from './smashCutTriangle.js';
+import { createCutLine } from './smashLine.js';
 
 export const CUT_INFO = {
-  winter: { name: '영원한 겨울', badge: '氷', band: ['#051d3a', '#1b7ec9', '#c8f4ff'] },
-  samurai: { name: '⚔️ 무사 일섬', band: ['#2a0a0a', '#b3122a', '#ffe9e0'] }, // 장면은 smashCutSamurai.js
-  western: { name: '🤠 황야의 한 발', band: ['#220e05', '#c96a1c', '#ffe9a8'] }, // 장면은 smashCutWestern.js
+  winter: { name: '이터널 블리자드', badge: '氷', band: ['#051d3a', '#1b7ec9', '#c8f4ff'] },
+  samurai: { name: '⚔️ 천뢰일섬(天雷一閃)', band: ['#2a0a0a', '#b3122a', '#ffe9e0'] }, // 장면은 smashCutSamurai.js
+  western: { name: '🤠 하이눈 매그넘', band: ['#220e05', '#c96a1c', '#ffe9a8'] }, // 장면은 smashCutWestern.js
   bakery: { name: '🍳 반숙 후라이 스매시', band: ['#3e1d08', '#ffae24', '#fffdf5'] }, // 장면은 smashCutBakery.js
-  fishing: { name: '🎣 냥냥 월척 토스!', band: ['#0a3052', '#38d2e8', '#e6fbff'] }, // 장면은 smashCutFishing.js
-  neon: { name: '🌃 네온 출근 특급!', band: ['#160730', '#ff38b8', '#42f0ff'] }, // 장면은 smashCutNeon.js
+  fishing: { name: '🎣 고양이 토스 !', band: ['#0a3052', '#38d2e8', '#e6fbff'] }, // 장면은 smashCutFishing.js
+  neon: { name: '🌃 네온 러시', band: ['#160730', '#ff38b8', '#42f0ff'] }, // 장면은 smashCutNeon.js
+  meteor: { name: '☄️ 별의 심판', band: ['#160528', '#a428ff', '#ff6a22'] }, // 장면은 smashCutMeteor.js
+  triangle: { name: '△ 결계 : 삼위일체', band: ['#130528', '#9333ea', '#e9b3ff'] }, // 장면은 smashCutTriangle.js
 };
 
 const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
@@ -34,7 +39,7 @@ const spike = (e, at, up, down, amp) => (e < at - up ? 0 : e < at ? amp * (1 - (
 
 // ❄️ 시간표 (D = 3.2초, 공 출발 = D, audio.js 타이밍과 일치):
 //   0.15 '컷!' → 6각 마법진 + 다각 수정 빙산 길(카메라 로우·더치 앵글 질주)
-//   → 1.15 이중 결정 고리·눈보라 소용돌이(사선 컷인 띠 '氷 영원한 겨울') → 2.05 '쨍!'(흑백 반전 + 유리 파열 금)
+//   → 1.15 이중 결정 고리·눈보라 소용돌이(사선 컷인 띠 '氷 이터널 블리자드') → 2.05 '쨍!'(흑백 반전 + 유리 파열 금)
 //   → 2.15 다각 수정 혜성 → D-0.62 탁구대로 → D-0.3 카메라 원래 자리
 const WT = { cut: 0.15, form: 1.15, imp: 2.05, comet: 2.15 };
 const PATH_L = 5.2; // 얼음 길 길이(m, 친 사람 뒤쪽으로)
@@ -255,14 +260,17 @@ export function createSmashCut(scene, camera, fx, sfx) {
   const stageLight = { sky: new THREE.Color(), ground: new THREE.Color(), hi: 1, sun: new THREE.Color(), si: 1, sunPos: new THREE.Vector3(), sunAt: new THREE.Vector3() };
   const topOf = (o) => { while (o && o.parent && o.parent !== scene) o = o.parent; return o; };
   const fallbackBg = new THREE.Color('#0c2b56');
-  function preload(kind) { if (kind === 'winter') getBg(); else if (kind === 'samurai') sam.preload(); else if (kind === 'western') west.preload(); else if (kind === 'bakery') bak.preload(); else if (kind === 'fishing') fish.preload(); else if (kind === 'neon') neon.preload(); }
-  // ⚔️ 무사 일섬 · 🤠 황야의 한 발 · 🍳 반숙 후라이 · 🎣 냥냥 월척 토스 · 🌃 네온 출근 특급 장면 (같은 무대·카메라 도우미를 씀)
+  function preload(kind) { if (kind === 'winter') getBg(); else if (kind === 'samurai') sam.preload(); else if (kind === 'western') west.preload(); else if (kind === 'bakery') bak.preload(); else if (kind === 'fishing') fish.preload(); else if (kind === 'neon') neon.preload(); else if (kind === 'meteor') meteor.preload(); else if (kind === 'triangle') tri.preload(); }
+  // ⚔️ 천뢰일섬(天雷一閃) · 🤠 하이눈 매그넘 · 🍳 반숙 후라이 · 🎣 고양이 토스 · 🌃 네온 러시 · ☄️ 별의 심판 · △ 결계 : 삼위일체 장면 (같은 무대·카메라 도우미를 씀)
   const cutCtx = { camera, fx, root, setCam: (...a) => setCam(...a), fitBg: (...a) => fitBg(...a), stageShow, stageLight, topOf, onTex: (t) => api.onTex?.(t), getCanvas: () => api.canvas };
   const sam = createSamuraiCut(cutCtx);
   const west = createWesternCut(cutCtx);
   const bak = createBakeryCut(cutCtx);
   const fish = createFishingCut(cutCtx);
   const neon = createNeonCut(cutCtx);
+  const meteor = createMeteorCut(cutCtx);
+  const tri = createTriangleCut(cutCtx);
+  const line = createCutLine(); // 💬 대사 자막 (모든 컷신 공통)
 
   // ── 화면 위 2D: 영화 띠 · 서리 결정 테두리 · 사선 크리스탈 엠블럼 타이틀 띠 · 유리 파열 금 SVG · 번쩍 ──
   let ui = null;
@@ -293,7 +301,7 @@ export function createSmashCut(scene, camera, fx, sfx) {
       <div class="band" style="position:absolute;left:-14%;right:-14%;top:62%;height:18vh;transform:rotate(-6.5deg);display:flex;align-items:center;justify-content:center;gap:2.4vh;background:linear-gradient(90deg,transparent 4%,#051b38 16%,#0f5c9e 44%,#2db8f0 54%,#051b38 84%,transparent 96%);border-top:.55vh solid #e6fbff;border-bottom:.35vh solid #4ee0ff;box-shadow:0 12px 44px rgba(0,25,60,.65);opacity:0">
         <div style="width:7.2vh;height:7.2vh;border:.45vh solid #b8f6ff;background:linear-gradient(135deg,#42d4ff,#0b4b8a);color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:3.6vh;transform:rotate(45deg);box-shadow:0 0 22px rgba(90,230,255,.95),inset 0 0 10px rgba(255,255,255,.5);flex-shrink:0"><span style="transform:rotate(-45deg);text-shadow:0 2px 8px rgba(0,40,90,.8)">氷</span></div>
         <div style="display:flex;flex-direction:column;align-items:flex-start">
-          <div class="nm" style="font-size:min(7.8vh,10.5vw);color:#ffffff;letter-spacing:.12em;line-height:1;text-shadow:0 .5vh 0 #05264c,0 0 2.6vh rgba(110,235,255,.98);white-space:nowrap">영원한 겨울</div>
+          <div class="nm" style="font-size:min(7.8vh,10.5vw);color:#ffffff;letter-spacing:.12em;line-height:1;text-shadow:0 .5vh 0 #05264c,0 0 2.6vh rgba(110,235,255,.98);white-space:nowrap">이터널 블리자드</div>
           <div class="who" style="font-family:Jua,sans-serif;font-size:min(2.6vh,3.8vw);color:#d8f6ff;margin-top:.4vh;letter-spacing:.08em;white-space:nowrap;text-shadow:0 2px 6px rgba(0,20,50,.85)"></div>
         </div>
       </div>
@@ -355,7 +363,7 @@ export function createSmashCut(scene, camera, fx, sfx) {
     camera.up.set(0, 1, 0);
   }
 
-  // 겨울 소품만 (무사 일섬 소품은 sam이 따로)
+  // 겨울 소품만 (천뢰일섬(天雷一閃) 소품은 sam이 따로)
   const winterParts = [floor, path, crystal, ring1, ring2, flake, core, shell, snow, ...spikes.map((q) => q.m)];
   function hideAll(c = null) {
     root.visible = false;
@@ -365,6 +373,8 @@ export function createSmashCut(scene, camera, fx, sfx) {
     bak.hide(c);
     fish.hide(c);
     neon.hide(c);
+    meteor.hide(c);
+    tri.hide(c);
   }
 
   // ── 카메라 (원래 카메라 위치에서 섞어 들어갔다 나옴) ──
@@ -531,18 +541,21 @@ export function createSmashCut(scene, camera, fx, sfx) {
     get stage() { return cur?.stage || null; },
     preload, // 경기 시작 때 장착한 전설 연출의 그림을 미리 준비 (game.js)
     // kind: 'winter'|'samurai', t·t0: 친 시각·출발 시각(경기 시계), char: 친 사람 캐릭터, label: '닉네임 · 칭호'
-    start(kind, { t, t0, from, side, char, label, now }) {
+    start(kind, { t, t0, from, side, char, mate = null, label, now }) {
       if (!CUT_INFO[kind]) return;
       preload(kind);
       if (cur) this.stop();
-      cur = { kind, t, t0, D: t0 - t, from, side, char, f: -sideSign(side), sx: from[0] >= 0 ? -1 : 1, p: from, shake: 0, burst: false, imp: 0, stage: null, cam: true };
+      cur = { kind, t, t0, D: t0 - t, from, side, char, mate, f: -sideSign(side), sx: from[0] >= 0 ? -1 : 1, p: from, shake: 0, burst: false, imp: 0, stage: null, cam: true };
       root.visible = true;
       for (const m of winterParts) m.visible = false;
+      line.start(kind);
       if (kind === 'samurai') { sam.start(cur, label); sfx?.(kind, from, now - t, t0 - t); return; }
       if (kind === 'western') { west.start(cur, label); sfx?.(kind, from, now - t, t0 - t); return; }
       if (kind === 'bakery') { bak.start(cur, label); sfx?.(kind, from, now - t, t0 - t); return; }
       if (kind === 'fishing') { fish.start(cur, label); sfx?.(kind, from, now - t, t0 - t); return; }
       if (kind === 'neon') { neon.start(cur, label); sfx?.(kind, from, now - t, t0 - t); return; }
+      if (kind === 'meteor') { meteor.start(cur, label); sfx?.(kind, from, now - t, t0 - t); return; }
+      if (kind === 'triangle') { tri.start(cur, label); sfx?.(kind, from, now - t, t0 - t); return; }
       for (const q of flakes) { q.r = rnd(0.3, 1.35); q.y = rnd(-0.45, 0.65); }
       const o = overlay();
       if (o) {
@@ -558,16 +571,19 @@ export function createSmashCut(scene, camera, fx, sfx) {
       const e = now - c.t, D = c.D;
       if (e >= D + 0.05 || e < -0.5) { this.stop(); return; }
       c.cam = cam;
+      line.frame(e, D);
       if (c.kind === 'samurai') { sam.frame(c, e, D, dt, ball); return; }
       if (c.kind === 'western') { west.frame(c, e, D, dt, ball); return; }
       if (c.kind === 'bakery') { bak.frame(c, e, D, dt, ball); return; }
       if (c.kind === 'fishing') { fish.frame(c, e, D, dt, ball); return; }
       if (c.kind === 'neon') { neon.frame(c, e, D, dt, ball); return; }
+      if (c.kind === 'meteor') { meteor.frame(c, e, D, dt, ball); return; }
+      if (c.kind === 'triangle') { tri.frame(c, e, D, dt, ball); return; }
       winter(c, e, D, dt, ball);
       if (cam) camWinter(c, e, D);
       drawUI(c, e, D);
     },
-    stop() { const c = cur; cur = null; hideAll(c); },
+    stop() { const c = cur; cur = null; line.stop(); hideAll(c); },
   };
   hideAll();
   return api;

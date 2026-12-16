@@ -2,6 +2,7 @@
 import { plazaApi, registerAddon } from '../../ui/plazaAddons.js';
 import { ISLAND_BUILDINGS, toWorld } from '../../campusLayout.js';
 import { hud } from '../../ui/hud.js';
+import { HOME_OPEN, HOME_CLOSED_MSG } from './rules.js';
 
 const FU = ISLAND_BUILDINGS.furniture;
 export const FURN_FRONT = toWorld(FU, -0.6, 3.4); // 유리 문(가게 왼쪽)과 진열창 사이 앞
@@ -12,6 +13,6 @@ async function open(id) {
 }
 registerAddon({
   id: 'furnshop',
-  spots: { furniture: () => plazaApi.walkNear(FURN_FRONT, open) },
+  spots: { furniture: () => (HOME_OPEN ? plazaApi.walkNear(FURN_FRONT, open) : hud.toast(HOME_CLOSED_MSG, 2200)) }, // 🚧 닫힘이면 안내만
 });
 export const furnDebug = { open };

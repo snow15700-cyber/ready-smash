@@ -8,25 +8,30 @@ import { FACE_LIST, makeFace } from './faces.js';
 import { ACCS, makeAcc } from './accs.js';
 import { HAND_R } from './hands.js';
 import { SEASON_XMAS } from './xmas/flag.js';
-import { smashImage } from './smashLook.js';
-export { smashImage };
+import { smashImage, smashArtImage } from './smashLook.js';
+export { smashImage, smashArtImage };
 
 // 상점 아이템 목록 (기획서 4장). 이름·모양은 여기, 뽑기·구매 규칙은 서버(supabase/06_shop.sql)가 정한다.
 // ⚠️ 아이템을 추가·변경하면 06_shop.sql의 pingpong_items 목록(insert)도 똑같이 고쳐야 한다.
 //
 // pool: 'char' 캐릭터 뽑기(머리·얼굴·악세사리·몸·감정표현) | 'arena' 🏓 탁구 뽑기(배경·탁구채·탁구공·탁구대·스매시 연출 — 예전 '탁구 뽑기', 키는 그대로, SQL 101) | 'xmas' 크리스마스 한정
-// grade: 'common' 일반 | 'rare' 고급 | 'legend' 전설.  기본 아이템(default)은 처음부터 가지고 있고 팔지 않는다.
+// grade: 'common' 일반 | 'rare' 고급 | 'legend' 전설 | 'myth' 신화(12/15, 전설 위 — 스매시 연출 8종, 모든 뽑기 통에서 2%, SQL 126).  기본 아이템(default)은 처음부터 가지고 있고 팔지 않는다.
 
 export const POOLS = {
-  char: { name: '캐릭터 뽑기', icon: '🎽', desc: '머리 · 얼굴 · 악세사리 · 몸 · 감정표현', pity: 40 },
+  char: { name: '캐릭터 뽑기', icon: '🎽', desc: '머리 · 얼굴 · 악세사리 · 몸 · 감정표현 · (신화)스매시 연출', pity: 40 }, // (신화) = 🔴 신화 스매시는 모든 통에서 (12/15 사용자)
   arena: { name: '탁구 뽑기', icon: '🏓', desc: '배경 · 탁구채 · 탁구공 · 탁구대 · 스매시 연출', pity: 40 }, // 🗂️ shop.md 8장 ③
-  xmas: { name: '크리스마스 뽑기', icon: '🎄', desc: '캐릭터(머리 · 얼굴 · 악세사리 · 몸 · 감정표현) · 탁구(배경 · 탁구채 · 탁구공 · 탁구대) 한정', pity: 25 },
+  xmas: { name: '크리스마스 뽑기', icon: '🎄', desc: '캐릭터(머리 · 얼굴 · 악세사리 · 몸 · 감정표현) · 탁구(배경 · 탁구채 · 탁구공 · 탁구대) 한정 · (신화)스매시 연출', pity: 25 },
 };
 export const GRADES = {
-  common: { name: '일반', rate: 0.7, buy: 500, pieces: 50, dup: 2 },
+  common: { name: '일반', rate: 0.68, buy: 500, pieces: 50, dup: 2 }, // 12/15 신화 2%를 일반에서 뺌 (70 → 68)
   rare: { name: '고급', rate: 0.25, buy: 1500, pieces: 150, dup: 6 },
   legend: { name: '전설', rate: 0.05, buy: 5000, pieces: 500, dup: 30 },
+  myth: { name: '신화', rate: 0.02, buy: 10000, pieces: 1000, dup: 60 }, // 🔴 12/15 사용자 확정 — 천장은 '전설 이상' 그대로
 };
+export const GRADE_ORDER = ['common', 'rare', 'legend', 'myth'];
+export const isHigh = (g) => g === 'legend' || g === 'myth'; // 전설 이상 (뽑기 금빛·천장·업적)
+// 🔴 신화는 모든 뽑기 통에서 같이 나옴 (서버도 pool을 안 봄, SQL 126) — 통의 목록·확률 표에 넣을 때
+export const inPool = (it, pool) => it.pool === pool || (it.grade === 'myth' && !!POOLS[pool]);
 export const GACHA_PRICE = { 1: 100, 10: 900 };
 export const PITY = 40; // 기본 천장 (통별 천장은 poolPity 사용: xmas = 25)
 export const poolPity = (pool) => POOLS[pool]?.pity || PITY;
@@ -165,6 +170,15 @@ export const ITEMS = [
   { id: 'smash_fire', cat: 'smash', name: '불꽃 스매시', grade: 'rare', fx: 'fire' },
   { id: 'smash_bolt', cat: 'smash', name: '번개 스매시', grade: 'rare', fx: 'bolt' },
   { id: 'smash_comic', cat: 'smash', name: '만화 스매시', grade: 'rare', fx: 'comic' },
+  // 🔴 신화 8종 (smash-legend.md, 12/15 사용자 이름·등급 확정, 모든 뽑기 통에서 2%). 매치 포인트(4점+)·랠리 30회+면 컷신, 평소엔 짧은 버전 (match.js smashCut)
+  { id: 'smash_winter', cat: 'smash', name: '이터널 블리자드', grade: 'myth', fx: 'winter' },
+  { id: 'smash_samurai', cat: 'smash', name: '천뢰일섬(天雷一閃)', grade: 'myth', fx: 'samurai' },
+  { id: 'smash_western', cat: 'smash', name: '하이눈 매그넘', grade: 'myth', fx: 'western' },
+  { id: 'smash_bakery', cat: 'smash', name: '반숙 후라이 스매시', grade: 'myth', fx: 'bakery' },
+  { id: 'smash_fishing', cat: 'smash', name: '고양이 토스 !', grade: 'myth', fx: 'fishing' },
+  { id: 'smash_neon', cat: 'smash', name: '네온 러시', grade: 'myth', fx: 'neon' },
+  { id: 'smash_meteor', cat: 'smash', name: '별의 심판', grade: 'myth', fx: 'meteor' },
+  { id: 'smash_triangle', cat: 'smash', name: '결계 : 삼위일체', grade: 'myth', fx: 'triangle' },
   ...EMOTE_LIST.map((e) => ({ id: 'emote_' + e.key, cat: 'emote', name: e.name, grade: e.grade, emote: e.key, no: e.no, emo: e.emo, ...(e.pool ? { pool: e.pool } : {}), ...(e.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),
 ];
 for (const it of ITEMS) if (!it.pool) it.pool = CATS[it.cat].pool;
@@ -417,7 +431,7 @@ const thumbFile = (id) => THUMB_FILES[`./thumbs/${id}.webp`];
 export function swatch(it) {
   if (it.cat === 'bg') return `<img class="sw img bg" src="${ARENA_IMG}${it.arena}.jpg" alt="" />`;
   const file = thumbFile(it.id);
-  if (file) return `<img class="sw img" src="${file}" alt="" />`;
+  if (file) return it.grade === 'myth' && it.cat === 'smash' ? `<span class="myth-shine"><img class="sw img" src="${file}" alt="" /></span>` : `<img class="sw img" src="${file}" alt="" />`; // 👑 신화 스매시 = 빛이 스쳐 지나감 (dress.css)
   if (it.cat === 'smash') return `<img class="sw img" src="${smashImage(it)}" alt="" />`;
   if (it.cat === 'emote') return `<span class="sw emote">${it.no}</span>`; // 그림이 없으면 번호 (npm run thumbs로 포즈 그림)
   if (it.cat === 'ball') {

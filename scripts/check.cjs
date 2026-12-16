@@ -128,6 +128,16 @@ async function sqlCheck() {
   must(json(`public.pingpong_me(${tk})`).status === 'ok', 'me 실패');
   json(`public.pingpong_daily(${tk})`);
   must(json(`public.pingpong_shop(${tk})`).status === 'ok', '상점 목록 실패');
+  // 128 🎂 한 달 도장판: 16칸 · 도장 없이 보상 X · 모르는 종류 X · 김제빵 칸은 방금 랠리한 사람만 (날짜와 상관없이 맞아야 함)
+  {
+    const ta = `'${json(`public.pingpong_signup('점검도장', '1234')`).token}'`;
+    const r = json(`public.pingpong_anniv(${ta})`);
+    must(r.status === 'ok' && r.stamps.length === 16 && +r.count === 0, '128: 도장판이 16칸·0개가 아님 ' + JSON.stringify(r).slice(0, 200));
+    must(json(`public.pingpong_anniv_claim(${ta}, 1)`).status !== 'ok', '128: 도장 없이 보상이 받아짐');
+    must(['bad_kind', 'not_yet', 'ended'].includes(json(`public.pingpong_anniv_event(${ta}, 'hack', 1)`).status), '128: 모르는 종류가 통과됨');
+    must(json(`public.pingpong_anniv_event(${ta}, 'ai20', 30)`).status !== 'ok', '128: 김제빵 랠리 없이 김제빵 칸이 찍힘');
+    must(r.stamps.find((x) => x.id === 'cm_ride')?.goal === 45, '129: 퇴근길·소풍길 칸 목표가 45초가 아님');
+  }
   // 75 🌃 네온 출근길(gaiden): 다른 코스 2개 클리어해야 시작 · 무한모드만 · 60초 전 판은 TOP 10 · 랭킹 열림
   {
     const tn = `'${json(`public.pingpong_signup('점검네온', '1234')`).token}'`;
@@ -243,6 +253,24 @@ async function sqlCheck() {
     psql(DB, `update public.pingpong_players set coins = ${+c0 || 0} where nick = '점검봇';`);
     const n0 = json(`public.pingpong_signup('점검집없음', '1234')`).token;
     must(json(`public.pingpong_home_save('${n0}', '[]'::jsonb)`).status === 'no_house', '124: 집이 없는데 저장돼요');
+  }
+  // 125 🎨 벽지·바닥 사기: 14개 · 500코인 · 하나만(두 번째 had) · 가구 40개 규칙은 그대로
+  {
+    const c0 = psql(DB, `select coins from public.pingpong_players where nick = '점검봇';`).trim();
+    must(psql(DB, `select count(*) from public.pingpong_furniture where id like 'w\\_%' or id like 'f\\_%';`).trim() === '14', '125: 벽지·바닥이 14개가 아니에요');
+    psql(DB, `update public.pingpong_players set coins = 800 where nick = '점검봇';`);
+    const w1 = json(`public.pingpong_furn_buy(${tk}, 'w_pong')`);
+    must(w1.status === 'ok' && w1.price === 500 && w1.coins === 300 && w1.furn.w_pong === 1, '125: 벽지 사기가 이상해요: ' + JSON.stringify(w1));
+    psql(DB, `update public.pingpong_players set coins = 800 where nick = '점검봇';`);
+    must(json(`public.pingpong_furn_buy(${tk}, 'w_pong')`).status === 'had', '125: 같은 벽지가 두 번 사져요');
+    must(json(`public.pingpong_furn_buy(${tk}, 'f_zz')`).status === 'bad', '125: 없는 바닥이 사져요');
+    psql(DB, `update public.pingpong_players set coins = 100 where nick = '점검봇';`);
+    must(json(`public.pingpong_furn_buy(${tk}, 'f_table')`).status === 'coins', '125: 코인이 모자란데 바닥이 사져요');
+    psql(DB, `update public.pingpong_players set coins = 800 where nick = '점검봇';`);
+    const f1 = json(`public.pingpong_furn_buy(${tk}, 'f_table')`);
+    must(f1.status === 'ok' && f1.furn.f_table === 1 && f1.furn.w_pong === 1, '125: 바닥 사기가 이상해요: ' + JSON.stringify(f1));
+    must(json(`public.pingpong_furn_buy(${tk}, 'chair')`).status === 'max', '125: 가구 40개 규칙이 바뀌었어요');
+    psql(DB, `update public.pingpong_players set coins = ${+c0 || 0} where nick = '점검봇';`);
   }
   // 67 감정표현 4칸: 안 가진 것 X (68부터 위 뽑기에서 감정표현이 나올 수 있어 먼저 비움)
   psql(DB, `delete from public.pingpong_inventory v using public.pingpong_players p where v.player_id = p.id and p.nick = '점검봇' and v.item_id like 'emote_%';`);
@@ -1425,6 +1453,28 @@ async function sqlCheck() {
     const pr = json(`public.pingpong_admin_pin_reset(${at}, ${bid}, '점검 PIN 분실')`);
     must(pr.status === 'ok' && /^\d{4}$/.test(pr.pin) && json(`public.pingpong_login('신고받는이', '${pr.pin}')`).status === 'ok'
       && (pr.pin === '1234' || json(`public.pingpong_login('신고받는이', '1234')`).status === 'wrong_pin'), '95: 임시 PIN 실패 ' + JSON.stringify(pr));
+    // 130 ✏️ 닉네임 바꾸기: 검사(길이·금칙어·겹침·같음) · 새 이름으로 로그인 · 소원·천적 칭호·신고 기록도 새 이름 · 기기 로그아웃 · 되돌리기
+    {
+      const rn = (nk, why = '점검 이름') => json(`public.pingpong_admin_rename(${at}, ${bid}, '${nk}', '${why}')`);
+      must(json(`public.pingpong_admin_rename('', ${bid}, '새이름', '점검')`).status === 'no_admin', '130: 관리자 아닌데 바뀌어요');
+      must(rn('새이름', 'x').status === 'need_reason', '130: 이유 없이 바뀌어요');
+      must(rn('').status === 'bad_nick' && rn('열한글자넘는아주긴이름').status === 'bad_nick' && rn('운영자다').status === 'bad_nick', '130: 이상한 이름이 통과해요');
+      must(rn('신고받는이').status === 'same', '130: 같은 이름이 same이 아니에요');
+      must(rn(' 신고하는이 ').status === 'taken', '130: 남의 이름으로 바뀌어요');
+      psql(DB, `update public.pingpong_players set ach_n = coalesce(ach_n, '{}'::jsonb) || '{"nemesis":"신고받는이"}' where nick = '신고하는이';
+        insert into public.pingpong_xmas_wishes(player_id, nickname, text) values (${bid}, '신고받는이', '점검 소원');`);
+      const tb2 = `'${json(`public.pingpong_login('신고받는이', '${pr.pin}')`).token}'`;
+      const ok = rn('바뀐이름');
+      must(ok.status === 'ok' && ok.old === '신고받는이' && ok.nick === '바뀐이름', '130: 바꾸기 실패 ' + JSON.stringify(ok));
+      must(json(`public.pingpong_me(${tb2})`).status !== 'ok', '130: 들어와 있던 기기가 로그아웃되지 않아요');
+      must(json(`public.pingpong_login('신고받는이', '${pr.pin}')`).status === 'no_user' && json(`public.pingpong_login('바뀐이름', '${pr.pin}')`).status === 'ok', '130: 새 닉네임으로 로그인이 안 돼요');
+      must(psql(DB, `select ach_n->>'nemesis' from public.pingpong_players where nick = '신고하는이';`).trim() === '바뀐이름', '130: 천적 칭호 이름이 그대로예요');
+      must(psql(DB, `select string_agg(nickname, ',') from public.pingpong_xmas_wishes where player_id = ${bid};`).trim() === '바뀐이름', '130: 소원 닉네임이 그대로예요');
+      must(+psql(DB, `select count(*) from public.pingpong_reports where target_id = ${bid} and (target_nick <> '바뀐이름' or target_key <> public.pingpong__nick_key('바뀐이름'));`) === 0, '130: 신고 기록 이름이 그대로예요');
+      must(json(`public.pingpong_admin_player(${at}, ${bid})`).player.reports.length > 0, '130: 바꾼 뒤 신고가 안 보여요');
+      must(json(`public.pingpong_admin_log(${at}, 5)`).rows.some((r) => r.action === 'player_rename' && r.before?.nick === '신고받는이' && r.after?.nick === '바뀐이름'), '130: 변경 기록이 없어요');
+      must(rn('신고받는이', '점검 되돌리기').status === 'ok' && json(`public.pingpong_login('신고받는이', '${pr.pin}')`).status === 'ok', '130: 되돌리기 실패');
+    }
     // 신고 처리
     const rp = json(`public.pingpong_admin_reports(${at}, true, 50)`);
     const mine = rp.rows.find((r) => r.target_nick === '신고받는이');
@@ -1776,7 +1826,8 @@ async function browserChecks() {
       await page.evaluate(() => window.__gachaTest.finishNow());
       await waitFor(page, () => !!document.querySelector('#gacha-exit:not(.gs-hide)'), null, 10000, '뽑기 연출: 나가기 버튼');
       await click('#gacha-exit');
-      must(!(await page.evaluate(() => window.__gachaTest.active)), '나가기를 눌러도 뽑기 연출 화면이 안 닫혀요');
+      // 12/15부터 나가기는 뒤 3D 그림 준비를 기다렸다 닫음(최대 1.5초, dress.js exitGacha) → 바로 보지 않고 잠깐 기다림
+      await waitFor(page, () => !window.__gachaTest.active, null, 5000, '나가기를 눌러도 뽑기 연출 화면이 안 닫혀요');
       must(await page.evaluate(() => !document.body.classList.contains('pz-gacha')), '뽑기를 나가도 꾸미기 창이 숨어 있어요');
       await waitFor(page, () => document.querySelectorAll('#gacha-result > li').length === 10, null, 15000, '뽑기 10장');
       await waitFor(page, () => !document.querySelector('#btn-gacha-1').disabled, null, 15000, '뽑기 끝');
