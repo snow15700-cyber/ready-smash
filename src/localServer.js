@@ -20,6 +20,7 @@ import * as CM from './games/commute/rules.js';
 import { GOAL_WEEKS, goalRunOk } from './teamGoal.js';
 import { BF_HOME_COINS, BF_LOST_COINS, BF_DAY_CAP, bfSizeBonus } from './games/bigfish/coins.js'; // 105 🐋 대어잡이 판마다 코인
 import { isBadNick } from './nickRules.js';
+import { CATS as LIAR_CATS } from './games/memo/words.js'; // 132 🕵️ 라이어 제시어
 import { ANNIV_STAMPS, ANNIV_GOAL, ANNIV_TIERS, ANNIV_EVENT_SID, ANNIV_FOODS, ANNIV_START, ANNIV_END, ANNIV_CLAIM_END, annivOn } from './anniv/rules.js'; // 128 🎂 한 달 도장판 // 86: 닉네임 금칙어 (서버 pingpong__bad_nick과 같게)
 
 // 49 🚚 광장 음식 효과: at 시각에 남아 있으면 kind의 %
@@ -466,6 +467,117 @@ function annivHook(fn, a, out, db) {
 }
 
 // 128: 바깥 입구 — 도장판 시작 사진(고양이·눈덩이가 바뀌기 전)과 Ⓐ 칸 표시를 앞뒤로
+// 132 🕵️ 라이어 게임 (supabase/132_memo_liar.sql과 같게)
+function localLiar(fn, a, p, now, db, byNick, pj) {
+  db.liar ||= {};
+  const day = koreaDay(now);
+  const shuffle = (x) => { x = [...x]; for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } return x; };
+  const nickOf = (id) => Object.values(db.players).find((x) => x.id === id)?.nick || null;
+  const dayGames = (id) => Object.values(db.liar).reduce((s, g) => s + (g.pl[id]?.day === day ? 1 : 0), 0);
+  const view = (g) => {
+    const ids = Object.keys(g.pl).sort((x, y) => (g.pl[x].ord ?? 0) - (g.pl[y].ord ?? 0) || (nickOf(x) < nickOf(y) ? -1 : 1));
+    const r = { status: 'ok', game: g.id, phase: g.phase, cat: g.cat, n: g.n, order: ids.map(nickOf), top: g.top ? nickOf(g.top) : null, picks: g.picks || null, voted: ids.filter((i) => g.pl[i].vote).length };
+    if (g.phase === 'end') {
+      const cnt = {};
+      for (const i of ids) if (g.pl[i].vote) cnt[g.pl[i].vote] = (cnt[g.pl[i].vote] || 0) + 1;
+      Object.assign(r, { win: g.win, why: g.why, word: g.word, guess: g.guess || null, liar: g.liar ? nickOf(g.liar) : null,
+        votes: Object.entries(cnt).map(([id, n]) => ({ nick: nickOf(id), n })).sort((x, y) => y.n - x.n || (x.nick < y.nick ? -1 : 1)) });
+    }
+    if (p && g.pl[p.id]) Object.assign(r, { joined: true, me: { coins: g.pl[p.id].coins ?? null, day_games: dayGames(p.id), day_cap: 30 }, coins: p.coins || 0 });
+    return r;
+  };
+  const end = (g, win, why) => {
+    if (g.phase === 'end') return;
+    Object.assign(g, { phase: 'end', win, why });
+    if (win === 'none') return;
+    for (const id of Object.keys(g.pl).sort()) {
+      const used = dayGames(id);
+      const pay = used >= 30 ? 0 : 30 + 10 * g.n + ((id === g.liar) === (win === 'liar') ? 20 + 5 * g.n : 0);
+      Object.assign(g.pl[id], { coins: pay, day });
+      const pl = Object.values(db.players).find((x) => x.id === id);
+      if (pl && pay) pl.coins = (pl.coins || 0) + pay;
+    }
+  };
+  if (!p) return { status: 'no_session' };
+  if (fn === 'pingpong_liar_start') {
+    const cat = a.p_cat === 'any' ? LIAR_CATS[Math.floor(Math.random() * LIAR_CATS.length)].id : a.p_cat;
+    if (!LIAR_CATS.some((c) => c.id === cat)) return { status: 'bad' };
+    const id = 'lg-' + Math.random().toString(36).slice(2, 10);
+    db.liar[id] = { id, cat, phase: 'join', n: 0, at: now, pl: { [p.id]: {} } };
+    for (const [k, g] of Object.entries(db.liar)) if (now - g.at > 864e5) delete db.liar[k]; // 로컬은 하루 지난 판 정리
+    return view(db.liar[id]);
+  }
+  const g = db.liar[a.p_game];
+  if (!g) return { status: 'no_game' };
+  const mine = g.pl[p.id];
+  if (fn === 'pingpong_liar_join') {
+    if (mine) return view(g);
+    if (g.phase !== 'join' || now > g.at + 60e3) return { status: 'late' };
+    g.pl[p.id] = {};
+    return view(g);
+  }
+  if (fn === 'pingpong_liar_guess') {
+    if (g.liar !== p.id) return { status: 'not_liar' };
+    if (g.phase !== 'guess' || now > g.guessAt + 40e3) return { status: 'phase' };
+    if (!g.picks.includes(a.p_word)) return { status: 'bad' };
+    g.guess = a.p_word;
+    end(g, a.p_word === g.word ? 'liar' : 'city', a.p_word === g.word ? 'guessed' : 'missed');
+    return view(g);
+  }
+  if (!mine) return { status: 'not_player' };
+  const ids = Object.keys(g.pl);
+  if (fn === 'pingpong_liar_deal') {
+    if (g.phase === 'join') {
+      if (now < g.at + 2000) return { status: 'wait' };
+      if (ids.length < 3) end(g, 'none', 'few');
+      else {
+        shuffle(ids).forEach((id, i) => { g.pl[id].ord = i + 1; });
+        const words = LIAR_CATS.find((c) => c.id === g.cat).words;
+        Object.assign(g, { phase: 'talk', n: ids.length, dealt: now, liar: ids[Math.floor(Math.random() * ids.length)], word: words[Math.floor(Math.random() * words.length)] });
+      }
+    }
+    return view(g);
+  }
+  if (fn === 'pingpong_liar_role') {
+    if (g.phase === 'join' || !g.liar) return { status: 'wait' };
+    return { status: 'ok', liar: g.liar === p.id, word: g.liar === p.id ? null : g.word };
+  }
+  if (fn === 'pingpong_liar_vote_open') {
+    if (g.phase === 'talk') { if (now < g.dealt + 4000 * g.n) return { status: 'too_fast' }; Object.assign(g, { phase: 'vote', voteAt: now }); }
+    return view(g);
+  }
+  if (fn === 'pingpong_liar_vote') {
+    if (g.phase !== 'vote') return { status: 'phase' };
+    const t = byNick(a.p_nick);
+    if (!t || !g.pl[t.id] || t.id === p.id) return { status: 'bad' };
+    mine.vote = t.id;
+    return view(g);
+  }
+  if (fn === 'pingpong_liar_tally') {
+    if (g.phase === 'vote') {
+      if (now < g.voteAt + 25e3 && ids.some((i) => !g.pl[i].vote)) return { status: 'wait' };
+      const cnt = {};
+      for (const i of ids) if (g.pl[i].vote) cnt[g.pl[i].vote] = (cnt[g.pl[i].vote] || 0) + 1;
+      const mx = Math.max(0, ...Object.values(cnt)), tops = Object.keys(cnt).filter((k) => cnt[k] === mx);
+      if (!mx || tops.length > 1) end(g, 'liar', 'tie');
+      else if (tops[0] !== g.liar) { g.top = tops[0]; end(g, 'liar', 'wrong'); }
+      else {
+        const others = shuffle(LIAR_CATS.find((c) => c.id === g.cat).words.filter((w) => w !== g.word)).slice(0, 7);
+        Object.assign(g, { phase: 'guess', top: tops[0], guessAt: now, picks: shuffle([g.word, ...others]) });
+      }
+    } else if (g.phase === 'guess') {
+      if (now < g.guessAt + 28e3) return { status: 'wait' };
+      end(g, 'city', 'timeout');
+    } else if (g.phase !== 'end') return { status: 'wait' };
+    return view(g);
+  }
+  if (fn === 'pingpong_liar_abort') {
+    if (g.phase === 'join' || g.phase === 'talk') end(g, 'none', 'left');
+    return view(g);
+  }
+  return { status: 'error' };
+}
+
 export function localServer(fn, a) {
   if (annivOn(nowMs()) && (fn === 'pingpong_cat_feed' || fn === 'pingpong_cat_pet' || fn === 'pingpong_xmas_snow')) annivTouch(a, (p) => { annivInit(p); return true; });
   const out = localServerCore(fn, a);
@@ -749,6 +861,8 @@ function localServerCore(fn, a) {
     all.forEach((x, i) => { x.rank = i + 1; x.at = new Date(x.at).toISOString(); });
     const mine = all.find((x) => x.me);
     out = { status: 'ok', rows: all.slice(0, fn === 'pingpong_bf_fame_all' ? 100 : 10), me: mine ? { rank: mine.rank, cm: mine.cm, act: mine.act } : null };
+  } else if (fn.startsWith('pingpong_liar_')) { // 132 🕵️ 라이어 게임 (supabase/132와 같은 규칙: 서버가 라이어·제시어, 30+10n · 이긴 쪽 +20+5n · 하루 30판)
+    out = localLiar(fn, a, me(), now, db, (n) => Object.values(db.players).find((x) => key(x.nick) === key(n)), pj);
   } else if (fn === 'pingpong_bf_home') { // 74·105 🏠 들고 돌아왔어요 (그 막을 잡았고 그 뒤 막은 안 잡음) → 귀항 코인 + 크기 보너스
     const p = me(), v = db.bfVoy?.[a.p_voyage], got = p && v?.got[p.id], act = a.p_act;
     const done = got && Object.entries(got).find(([, g]) => g.home);

@@ -33,7 +33,9 @@ with expected(name) as (
     'pingpong_set_title', 'pingpong_shop', 'pingpong_signup', 'pingpong_xmas_gift_open', 
     'pingpong_xmas_gift_status', 'pingpong_xmas_wish_like', 'pingpong_xmas_wish_report', 
     'pingpong_xmas_snow', 'pingpong_xmas_wish_save', 'pingpong_xmas_wishes_list', 'pingpong_xmas_wish_photo_add', 'pingpong_xmas_wish_photo',
-    'pingpong_anniv', 'pingpong_anniv_event', 'pingpong_anniv_claim'  -- 128 🎂 한 달 도장판
+    'pingpong_anniv', 'pingpong_anniv_event', 'pingpong_anniv_claim',  -- 128 🎂 한 달 도장판
+    'pingpong_liar_start', 'pingpong_liar_join', 'pingpong_liar_deal', 'pingpong_liar_role', 'pingpong_liar_vote_open',  -- 132 🕵️ 라이어
+    'pingpong_liar_vote', 'pingpong_liar_tally', 'pingpong_liar_guess', 'pingpong_liar_abort'
   ])
 ),
 fns as (

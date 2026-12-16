@@ -138,6 +138,75 @@ async function sqlCheck() {
     must(json(`public.pingpong_anniv_event(${ta}, 'ai20', 30)`).status !== 'ok', '128: 김제빵 랠리 없이 김제빵 칸이 찍힘');
     must(r.stamps.find((x) => x.id === 'cm_ride')?.goal === 45, '129: 퇴근길·소풍길 칸 목표가 45초가 아님');
   }
+  // 132 🕵️ 라이어 게임: 서버가 라이어·제시어 · 3명부터 · 너무 빠른 판 X · 코인 30+10n / 이긴 쪽 +20+5n · 하루 30판
+  {
+    const T = ['점검라1', '점검라2', '점검라3', '점검라4'].map((n) => `'${json(`public.pingpong_signup('${n}', '1234')`).token}'`);
+    const L = (fn, t, ...a) => json(`public.pingpong_liar_${fn}(${[t, ...a].join(', ')})`);
+    const back = (g, col, s) => psql(DB, `update public.pingpong_liar_games set ${col} = ${col} - interval '${s} seconds' where id = '${g}';`);
+    const coinsOf = (t) => json(`public.pingpong_me(${t})`).player.coins;
+    must(L('start', 'null', "'any'").status === 'no_session', '132: 손님이 라이어 판을 만들 수 있어요');
+    must(L('start', T[0], "'hack'").status === 'bad', '132: 없는 분류로 판이 만들어져요');
+    // 2명뿐이면 코인 없이 끝
+    const g0 = L('start', T[0], "'food'").game, G0 = `'${g0}'`;
+    L('join', T[1], G0);
+    must(L('deal', T[0], G0).status === 'wait', '132: 만들자마자 나눠 줘요');
+    back(g0, 'created_at', 3);
+    const d0 = L('deal', T[0], G0);
+    must(d0.phase === 'end' && d0.why === 'few', '132: 2명인데 판이 시작돼요: ' + JSON.stringify(d0));
+    // 4명 판
+    const g = L('start', T[0], "'animal'").game, G = `'${g}'`;
+    for (const t of T.slice(1)) L('join', t, G);
+    must(L('deal', T[1], G).status === 'wait', '132: 2초 전에 나눠 줘요');
+    back(g, 'created_at', 3);
+    const d = L('deal', T[2], G);
+    must(d.phase === 'talk' && d.n === 4 && d.order.length === 4 && !('word' in d) && !('liar' in d), '132: 나눠 주기가 이상하거나 비밀이 보여요: ' + JSON.stringify(d));
+    must(L('join', `'${json(`public.pingpong_signup('점검라5', '1234')`).token}'`, G).status === 'late', '132: 나눠 준 뒤에도 들어와요');
+    const roles = T.map((t) => L('role', t, G));
+    const li = roles.findIndex((r) => r.liar === true);
+    must(roles.filter((r) => r.liar).length === 1 && roles.every((r, i) => (i === li ? r.word === null : typeof r.word === 'string' && r.word)), '132: 라이어가 한 명이 아니거나 제시어가 이상해요: ' + JSON.stringify(roles));
+    const word = roles.find((r) => !r.liar).word;
+    must(+psql(DB, `select count(*) from public.pingpong_liar_words where cat = 'animal' and word = '${word}';`) === 1, '132: 다른 분류 제시어가 나왔어요');
+    must(L('vote_open', T[0], G).status === 'too_fast', '132: 설명 없이 바로 투표가 열려요');
+    must(L('vote', T[0], G, "'점검라2'").status === 'phase', '132: 투표 열기 전에 투표돼요');
+    back(g, 'dealt_at', 17);
+    must(L('vote_open', T[0], G).phase === 'vote', '132: 투표가 안 열려요');
+    const nick = (i) => `'점검라${i + 1}'`;
+    must(L('vote', T[0], G, nick(0)).status === 'bad', '132: 나에게 투표돼요');
+    // 모두 라이어에게(라이어는 다른 사람에게)
+    for (let i = 0; i < 4; i++) { if (i === 1) must(L('tally', T[0], G).status === 'wait', '132: 모두 투표하기 전·25초 전에 결과가 나와요'); L('vote', T[i], G, nick(i === li ? (li + 1) % 4 : li)); }
+    const c0 = T.map(coinsOf);
+    const tg = L('tally', T[3], G);
+    must(tg.phase === 'guess' && tg.top === `점검라${li + 1}` && tg.picks.length === 8 && tg.picks.includes(word), '132: 라이어가 뽑혔는데 맞히기가 이상해요: ' + JSON.stringify(tg));
+    must(L('guess', T[(li + 1) % 4], G, `'${word}'`).status === 'not_liar', '132: 라이어 아닌 사람이 맞히기를 해요');
+    const wrong = tg.picks.find((w) => w !== word);
+    const end = L('guess', T[li], G, `'${wrong}'`);
+    must(end.phase === 'end' && end.win === 'city' && end.why === 'missed' && end.word === word && end.liar === `점검라${li + 1}`, '132: 틀렸는데 결과가 이상해요: ' + JSON.stringify(end));
+    const c1 = T.map(coinsOf);
+    must(c1.every((c, i) => c - c0[i] === (i === li ? 70 : 110)), '132: 4명 판 코인이 30+10n·이긴 쪽 +20+5n이 아니에요: ' + JSON.stringify({ c0, c1, li }));
+    must(L('tally', T[0], G).me.coins === (li === 0 ? 70 : 110) && L('tally', T[0], G).me.day_games === 1, '132: 결과의 내 코인·오늘 판 수가 이상해요');
+    must(L('guess', T[li], G, `'${word}'`).status === 'phase', '132: 끝난 판에서 또 맞혀요');
+    must(T.map(coinsOf).every((c, i) => c === c1[i]), '132: 끝난 판을 다시 불러서 코인을 또 받아요');
+    // 표가 갈림 → 라이어 승 (25초 뒤) · 하루 30판
+    const quick = (preset) => {
+      const q2 = L('start', T[0], "'food'").game, Q = `'${q2}'`;
+      for (const t of T.slice(1, 3)) L('join', t, Q);
+      if (preset) psql(DB, `update public.pingpong_liar_players set paid_day = (now() at time zone 'Asia/Seoul')::date, coins = 0 from public.pingpong_players p where p.id = player_id and p.nick = '점검라1' and game_id <> '${q2}' and paid_day is null;`);
+      back(q2, 'created_at', 3); L('deal', T[0], Q); back(q2, 'dealt_at', 13); L('vote_open', T[0], Q);
+      L('vote', T[0], Q, nick(1)); L('vote', T[1], Q, nick(2));
+      must(L('tally', T[0], Q).status === 'wait', '132: 25초 전에 결과가 나와요');
+      back(q2, 'vote_at', 26);
+      return L('tally', T[0], Q);
+    };
+    const tie = quick(false);
+    must(tie.phase === 'end' && tie.win === 'liar' && tie.why === 'tie' && tie.me.coins === (tie.liar === '점검라1' ? 105 : 60), '132: 표가 갈렸을 때 결과·코인이 이상해요: ' + JSON.stringify(tie));
+    for (let i = 0; i < 28; i++) psql(DB, `insert into public.pingpong_liar_games(id, cat, phase) values ('7b000000-0000-4000-8000-0000000000${String(i).padStart(2, '0')}', 'food', 'end');
+      insert into public.pingpong_liar_players(game_id, player_id, coins, paid_day) select '7b000000-0000-4000-8000-0000000000${String(i).padStart(2, '0')}', id, 0, (now() at time zone 'Asia/Seoul')::date from public.pingpong_players where nick = '점검라1';`);
+    const cap = quick(false);
+    must(cap.me.coins === 0 && +cap.me.day_games === 31, '132: 하루 30판이 넘었는데 코인을 받아요: ' + JSON.stringify(cap.me));
+    // 그만두기 = 코인 없음, 투표 시작 뒤엔 못 그만둠
+    const ga = L('start', T[1], "'food'").game;
+    must(L('abort', T[1], `'${ga}'`).phase === 'end', '132: 그만두기가 안 돼요');
+  }
   // 75 🌃 네온 출근길(gaiden): 다른 코스 2개 클리어해야 시작 · 무한모드만 · 60초 전 판은 TOP 10 · 랭킹 열림
   {
     const tn = `'${json(`public.pingpong_signup('점검네온', '1234')`).token}'`;
