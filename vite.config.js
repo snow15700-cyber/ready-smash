@@ -29,6 +29,7 @@ export default defineConfig({
         fishing: fileURLToPath(new URL('./fishing.html', import.meta.url)), // scripts/check.cjs 낚시·횟집 점검용
         wishmap: fileURLToPath(new URL('./wishmap.html', import.meta.url)), // 🕸️ 소원 마인드맵 시안 (docs/dev/xmas.md)
         homeMock: fileURLToPath(new URL('./home-mock.html', import.meta.url)), // 🏠 내 집 0단계 시안 (docs/dev/home.md)
+        memoMock: fileURLToPath(new URL('./memo-mock.html', import.meta.url)), // 📝 필기 노트 미니게임 0단계 시안 (docs/dev/memo.md)
         admin: fileURLToPath(new URL('./admin.html', import.meta.url)), // 🛠️ 관리자 화면 (src/admin/, HANDOVER A-01·A-07)
       },
       // three.js는 자주 안 바뀌므로 따로 묶어 두면 게임만 고쳐 올렸을 때 브라우저가 three를 다시 안 받는다
