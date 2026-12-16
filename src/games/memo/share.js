@@ -58,6 +58,7 @@ export const share = {
   get isHost() { return !!me && people[0]?.id === me.id; },
   get hidden() { return hidden; },
   get ui() { return ui; },
+  get log() { return log; }, // 들어옴·나감 알림 — 라이어 채팅 칸에 시간 순서로 섞어 보임
   dot(on) { dotOn = !!on; $('share')?.classList.toggle('dot', dotOn); $('fold')?.classList.toggle('dot', dotOn); }, // 댓글 칸을 접어 둔 동안 내 차례·투표면 작은 점
   addUnread(n) { unread = Math.min(99, unread + n); badge(); },
   render: () => render(),
@@ -138,7 +139,7 @@ function onMsg(m) {
 
 function note(id, text, nick = '') {
   const d = new Date();
-  log.push({ id, nick, text, t: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` });
+  log.push({ id, nick, text, at: d.getTime(), t: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` });
   if (log.length > 30) log.shift();
 }
 
@@ -168,21 +169,13 @@ function render() {
   const host = people[0];
   side.innerHTML = `<div class="thread" id="thread">
     <div class="th-hd"><b>공유 문서</b><span class="muted">· ${people.length}명</span><button class="link fold-x" id="fold-x" title="댓글 칸 접기 (Esc)">접기</button></div>
-    ${log.map((l) => {
-      if (!l.id) return `<div class="c sys"><div class="t">${esc(l.text)}</div><small>${l.t}</small></div>`;
-      return `<div class="c">${avHtml(l.id, l.nick)}<div><b>${esc(l.nick)}</b><small>${l.t}</small><div class="t muted">${esc(l.text)}</div></div></div>`;
-    }).join('')}
-    ${people.length < 2 ? `<div class="c sys"><div class="t">아직 혼자예요 — 다른 사람이 [공유]로 들어오면 같이 해요</div></div>` : ''}
+    ${people.length < 2 ? `<div class="alone muted small">아직 혼자예요 — 다른 사람이 [공유]로 들어오면 같이 해요</div>` : ''}
     <div class="game" id="game"></div>
     <div class="th-ft"><span class="muted">${host ? `${esc(host.nick)}${host.id === me.id ? ' (나)' : ''} 님이 진행` : ''}</span><button class="link" id="leave">나가기</button></div>
   </div>`;
   $('leave').onclick = () => leave();
   $('fold-x').onclick = () => toggleHide(true);
   listeners.list.forEach((f) => f(people)); // 게임 칸(#game) 다시 그리기
-}
-function avHtml(id, nick) {
-  const p = people.find((x) => x.id === id);
-  return `<span class="av sm" style="background:${p ? colorOf(id) : '#9aa0a6'}">${esc(firstChar(nick))}</span>`;
 }
 async function copyText(t, msg) {
   try { await navigator.clipboard.writeText(t); ui.toast(msg); } catch { ui.toast(`문서 번호: ${t}`); }
