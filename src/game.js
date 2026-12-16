@@ -30,6 +30,15 @@ const SMASH_FX = { dark: 0.85, back: 0.25, shake: 1.4, slow: 0.15 }; // slow = �
 // 🔍 받는 쪽(상대 편 선수) 화면 줌인 (smash.md 5단계, 사용자 확정 12/13 = 시안 b '확 당기기')
 // fov = 화각을 몇 도 더 좁힐지 · look = 공 쪽으로 얼마나 볼지 · push = 카메라가 공 쪽으로 몇 m 다가갈지 · back = 출발 몇 초 전에 원래 자리(모두 0)
 const SMASH_RECV = { fov: 18, look: 0.7, push: 0.4, back: 0.1 };
+// 치는 순서: 방장이 보낸 order를 그대로 쓴다 (12/16, 서브할 사람이 화면마다 달라 멈추던 문제). 없거나 이상하면 점수로 계산
+function orderOf(ev, mode) {
+  const o = ev.order;
+  const ok = Array.isArray(o) && o.length === (mode === '2v2' ? 4 : 2)
+    && o.every((p) => p && (p.side === 0 || p.side === 1) && (p.slot === 0 || p.slot === 1));
+  if (ok) return o.map((p) => ({ side: p.side, slot: p.slot }));
+  const s = Array.isArray(ev.score) ? ev.score : [0, 0];
+  return hitOrder(mode, (s[0] | 0) + (s[1] | 0));
+}
 const ease = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 // 받는 쪽 줌인 세기 0~1 (now·t·t0 = 방장 시계). 출발 전에 0으로 돌아와 날아오는 동안 카메라가 안 움직임
 function recvZoomK(now, t, t0) {
@@ -416,7 +425,7 @@ export class Game {
         this.net.seed = ev.seed;
         this.net.nextIdx = ev.shotIdx || 0;
         this.score = ev.score;
-        this.order = hitOrder(this.mode, ev.score[0] + ev.score[1]);
+        this.order = orderOf(ev, this.mode);
         if (this.mode !== 'ai') this.hud.score(this.score);
         break;
       case 'serveReady':
@@ -430,7 +439,7 @@ export class Game {
         this.w.smashLook.clear();
         this.wait = null;
         this.server = ev.server;
-        if (ev.score) this.order = hitOrder(this.mode, ev.score[0] + ev.score[1]); // 2v2는 1점마다 받는 짝이 바뀜
+        if (ev.order || ev.score) this.order = orderOf(ev, this.mode); // 방장이 보낸 순서 그대로 (2v2는 1점마다 받는 짝이 바뀜)
         this.turn = ev.turn ?? 0;
         this.segs = null;
         this.expect = null;

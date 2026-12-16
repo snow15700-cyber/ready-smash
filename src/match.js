@@ -172,7 +172,7 @@ export class Match {
   isBot(side, slot = 0) { return this.bots.has(`${side}:${slot}`); }
 
   start(now) {
-    this.emit({ type: 'start', mode: this.mode, seed: this.seed, score: [...this.score], server: this.server, shotIdx: this.shotIdx });
+    this.emit({ type: 'start', mode: this.mode, seed: this.seed, score: [...this.score], server: this.server, shotIdx: this.shotIdx, order: this.order.map((o) => ({ ...o })) });
     this.readyServe(now);
   }
 
@@ -188,7 +188,8 @@ export class Match {
     this.incoming = null;
     this.late = null;
     this.missed = null;
-    this.emit({ type: 'serveReady', server: this.server, turn: this.turn, score: [...this.score] });
+    // order: 치는 순서를 방장이 직접 알려 줌 (12/16 — 화면마다 자기 코드로 계산하면, 업데이트 전 창을 연 사람은 순서가 달라 서브할 사람이 안 나타났다)
+    this.emit({ type: 'serveReady', server: this.server, turn: this.turn, score: [...this.score], order: this.order.map((o) => ({ ...o })) });
   }
 
   // 서버가 클릭: 토스
