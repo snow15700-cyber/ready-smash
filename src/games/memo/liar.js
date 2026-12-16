@@ -17,6 +17,7 @@ import { CATS, catById } from './words.js';
 import { isHidden, hideNick } from '../../ui/plazaHide.js';
 
 export const MIN_PLAYERS = 3, MAX_TEXT = 30;
+const JOIN_MAX = 10e3; // 모두 '참가했어요'를 알릴 때까지 최대 기다림(느린 인터넷)
 const TALK_MS = 60e3, MORE_MS = 15e3, MAX_LAPS = 3, VOTE_MS = 30e3, GUESS_MS = 40e3, BEAT_MS = 3000, JOIN_MS = 2500;
 const FIRST_MS = 15e3, NEXT_MS = 20e3; // 처음 3명 모였을 때 / 판 끝난 뒤 다음 판까지
 const RX = ['😂', '🤔', '👀'], CHAT_GAP = 2000, MAX_RE = 30; // 반응 · 답글 간격 · 한 댓글에 답글 최대
@@ -49,13 +50,15 @@ let lastBeat = 0, lastSent = '';
 let nextUntil = 0;          // 다음 판 저절로 시작하는 시각(0 = 아직 아님)
 let away = [];              // 쉬는 중인 사람 id (진행자가 정해서 모두에게)
 let verified = null;        // 내 로그인 닉네임(서버 확인) | null
-let busy = false, lastTry = 0; // 진행자 서버 부름 겹치지 않게
+let busy = false, lastTry = 0, joinEnd = 0, lastIn = 0; // 진행자 서버 부름 겹치지 않게
 const mine = { gid: null, joined: false, role: null, pay: null, vote: null, asking: false }; // 이번 판 내 것 (서버에서 받음)
 
 const meId = () => share.me?.id;
 const nameOf = (id) => S?.names?.[id] || share.people.find((p) => p.id === id)?.nick || '?';
 const present = (id) => share.people.some((p) => p.id === id);
-const players = () => share.people.filter((p) => p.li && !away.includes(p.id));
+// 참가할 사람: 로그인 + 쉬는 중 아님 · 같은 계정이 창 여러 개면 먼저 들어온 창 하나만(서버는 계정 하나 = 한 명)
+const players = () => { const seen = new Set(); return share.people.filter((p) => p.li && !away.includes(p.id) && !seen.has(lc(p.nick)) && seen.add(lc(p.nick))); };
+const dupMe = () => !!share.me?.li && share.people.findIndex((p) => p.li && lc(p.nick) === lc(share.me.nick)) !== share.people.findIndex((p) => p.id === meId());
 const inGame = () => !!S && S.ph !== 'end' && S.ph !== 'join' && S.order.includes(meId());
 const turnId = () => (S && S.ph === 'talk' ? S.order[S.turn % S.order.length] : null);
 const idOfNick = (n) => share.people.find((p) => p.li && lc(p.nick) === lc(n))?.id || `n:${n}`; // 없는 사람 = 'n:닉네임'(나간 사람)
@@ -84,10 +87,10 @@ async function start() {
   busy = false;
   if (r?.status !== 'ok') { nextUntil = Date.now() + NEXT_MS; share.ui.toast('서버에 연결하지 못했어요 — 잠시 뒤 다시 해요'); return changed(); }
   nextUntil = 0;
-  S = { n: (S?.n || 0) + 1, gid: r.game, by: meId(), ph: 'join', cat: r.cat, order: [], names: {}, laps: 1, more: {},
+  S = { n: (S?.n || 0) + 1, gid: r.game, by: meId(), ph: 'join', cat: r.cat, order: [], names: {}, laps: 1, more: {}, in: [meId()],
     turn: 0, rc: 0, said: [], re: {}, rx: {}, votes: {}, top: null, res: null };
   replyTo = null;
-  until = Date.now() + JOIN_MS;
+  until = Date.now() + JOIN_MS; joinEnd = Date.now() + JOIN_MAX;
   Object.assign(mine, { gid: r.game, joined: true, role: null, pay: null, vote: null });
   changed();
 }
@@ -144,6 +147,7 @@ async function step(fn, apply) {
   else if (r?.status === 'not_player' || r?.status === 'no_game') { S.ph = 'end'; S.res = { win: 'none', why: 'error', votes: [] }; changed(); }
 }
 function hostAct(from, a, v) {
+  if (a === 'in') { if (S?.ph === 'join' && !(S.in ||= []).includes(from)) { S.in.push(from); changed(); } return; }
   if (a === 'back') { if (away.includes(from)) { away = away.filter((x) => x !== from); changed(); } return; }
   if (a === 're' || a === 'rx') return hostChat(from, a, v);
   if (!S || S.ph === 'end') return;
@@ -189,7 +193,11 @@ function hostTick() {
   if (!isHost() || !share.code) return;
   if (S && S.ph !== 'end') {
     const now = Date.now();
-    if (S.ph === 'join') { if (now >= until) step('deal', dealt); return beat(); }
+    if (S.ph === 'join') { // 2.5초 뒤 + 모두 참가 알림이 오면(늦어도 10초) 나눠 주기
+      const ready = players().every((p) => (S.in || []).includes(p.id));
+      if (now >= until && (ready || now >= joinEnd)) step('deal', dealt);
+      return beat();
+    }
     if ((S.ph === 'talk' || S.ph === 'more') && voters().length < 2) { step('abort', setEnd); return beat(); } // 다 나가고 혼자 → 코인 없이 끝
     if (S.ph === 'talk') {
       if (now >= until) { S.said.push({ id: turnId(), tx: '', skip: 1 }); nextTurn(); return changed(); }
@@ -217,7 +225,8 @@ async function syncMine() {
   if (mine.gid !== S.gid) { Object.assign(mine, { gid: S.gid, joined: false, role: null, pay: null, vote: null }); peek = false; }
   const gid = S.gid;
   let fn = null;
-  if (S.ph === 'join' && !mine.joined && !away.includes(meId())) fn = 'join';
+  if (S.ph === 'join' && mine.joined && !(S.in || []).includes(meId()) && Date.now() - lastIn > 1000) { lastIn = Date.now(); act('in'); } // 진행자에게 '참가했어요'(못 받았으면 다시)
+  if (S.ph === 'join' && !mine.joined && !away.includes(meId()) && !dupMe()) fn = 'join';
   else if (S.ph !== 'join' && S.ph !== 'end' && S.order.includes(meId()) && !mine.role) fn = 'role';
   else if (S.ph === 'end' && S.order.includes(meId()) && !mine.pay && S.res?.win !== 'none') fn = 'tally';
   if (!fn) return;
@@ -225,7 +234,7 @@ async function syncMine() {
   const r = await call(fn, { p_game: gid });
   mine.asking = false;
   if (mine.gid !== gid) return;
-  if (fn === 'join') mine.joined = r?.status === 'ok' || r?.status === 'late';
+  if (fn === 'join') { mine.joined = r?.status === 'ok' || r?.status === 'late'; if (r?.status === 'ok') { lastIn = Date.now(); act('in'); } }
   else if (fn === 'role' && r?.status === 'ok') { mine.role = { liar: !!r.liar, word: str(r.word, 20) }; render(); }
   else if (fn === 'tally' && r?.status === 'ok' && r.me) { mine.pay = { ...r.me, total: r.coins }; render(); }
   else if (fn === 'role' && r?.status === 'not_player') mine.role = { none: true };
@@ -261,7 +270,7 @@ function onMsg(m) {
   if (m.t !== 'lg') return;
   const s = m.s && typeof m.s === 'object' ? m.s : null;
   if (s && !(Array.isArray(s.order) && Array.isArray(s.said) && typeof s.ph === 'string' && catById(s.cat) && typeof s.gid === 'string')) return;
-  if (s) { for (const k of ['re', 'rx', 'more']) if (!s[k] || typeof s[k] !== 'object') s[k] = {}; if (!(+s.laps >= 1)) s.laps = 1; }
+  if (s) { if (!Array.isArray(s.in)) s.in = []; for (const k of ['re', 'rx', 'more']) if (!s[k] || typeof s[k] !== 'object') s[k] = {}; if (!(+s.laps >= 1)) s.laps = 1; }
   if (s && S && s.gid !== S.gid) replyTo = null;
   // 진행은 진행자 것만 (판이 바뀌는 순간엔 새 판을 연 사람 것도)
   const h = hostP();
@@ -310,7 +319,7 @@ function render() {
     const cat = catById(S.cat);
     const joined = S.order.includes(meId());
     const role = mine.gid === S.gid ? mine.role : null;
-    const secret = S.ph === 'join' ? (mine.joined ? '참가했어요 — 곧 시작해요' : share.me.li && !away.includes(meId()) ? '참가하는 중…' : '구경 중이에요')
+    const secret = S.ph === 'join' ? (mine.joined ? '참가했어요 — 곧 시작해요' : share.me.li && !away.includes(meId()) && !dupMe() ? '참가하는 중…' : '구경 중이에요')
       : !joined ? (share.me.li ? '구경 중 — 다음 판부터 같이 해요' : '구경 중이에요')
       : !role || role.none ? '받는 중…' : null;
     const lock = secret != null ? `<div class="t lock">🔒 나만 보임 · ${secret}</div>`
@@ -350,7 +359,7 @@ function render() {
     h += composer();
   }
   if (!S || S.ph === 'end') h += lobbyHtml();
-  else if (S.ph === 'join') h += `<div class="c sys"><div class="t">참가하는 사람을 모으는 중 <span class="turn-dots"><i></i><i></i><i></i></span></div></div>`;
+  else if (S.ph === 'join') h += `<div class="c sys"><div class="t">참가하는 사람을 모으는 중 <span class="turn-dots"><i></i><i></i><i></i></span> <span class="muted">${(S.in || []).length}/${Math.max(players().length, (S.in || []).length)}</span></div></div>`;
   // 쓰던 글·커서 지키기
   const old = document.activeElement?.id === 'lg-say' || document.activeElement?.id === 'lg-guess' ? document.activeElement : null;
   const keep = old ? [old.id, old.selectionStart, old.selectionEnd] : null;
@@ -433,7 +442,7 @@ function sendSay() {
 }
 function resultHtml() {
   const r = S.res || {};
-  if (r.win === 'none') return `<div class="c sys"><div class="t">${r.why === 'few' ? '참가한 사람이 3명이 안 돼서 이번 판은 쉬어요' : r.why === 'error' ? '서버와 연결이 끊겨 이번 판은 끝났어요' : '사람들이 나가서 이번 판은 끝났어요'}</div></div>`;
+  if (r.win === 'none') return `<div class="c sys"><div class="t">${r.why === 'few' ? '참가한 사람이 3명이 안 돼서 이번 판은 쉬어요 (같은 계정은 한 명으로 세요)' : r.why === 'error' ? '서버와 연결이 끊겨 이번 판은 끝났어요' : '사람들이 나가서 이번 판은 끝났어요'}</div></div>`;
   const liar = nameOf(r.liar);
   const head = r.win === 'liar' ? `라이어 <b>${esc(liar)}</b> 님 승리!` : '시민 승리!';
   const why = {
@@ -454,6 +463,7 @@ function lobbyHtml() {
   const c = setup.cat === 'any' ? '아무거나' : catById(setup.cat)?.name || '';
   let h = '';
   if (!share.me.li) h += `<div class="c sys"><div class="t">손님은 구경만 할 수 있어요 — 게임에 로그인하고 다시 들어오면 같이 해요</div></div>`;
+  else if (dupMe()) h += `<div class="c sys"><div class="t">이 계정은 다른 창에서 이미 들어와 있어요 — 한 계정은 한 창에서만 참가해요(이 창은 구경)</div></div>`;
   else if (away.includes(meId())) h += `<div class="c sys"><div class="t">지난 판에 자리를 비워서 쉬는 중이에요</div><button class="link" id="lg-back">다음 판 참가</button></div>`;
   const when = !ok ? `${MIN_PLAYERS - ps.length}명 더 있으면 시작해요` : nextUntil ? `다음 판 <span class="clk2">${mmss(nextUntil - Date.now())}</span>` : '곧 시작해요';
   if (!isHost()) return h + `<div class="c sys"><div class="t">${when} · 주제 ${esc(c)} · 참가 ${ps.length}명</div></div>`;
