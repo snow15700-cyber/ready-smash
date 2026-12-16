@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <!-- 🚧 진짜 서비스에서는 시안·시험용 주소 꼬리표를 지운다 (docs/public-launch/HANDOVER.md P-05). 필기 노트는 주소 꼬리표를 안 씀. -->
+  <script>(function () {
+    var H = ['ready-smash.vercel.app'], K = [];
+    if (!location.search || ('%VITE_VERCEL_ENV%' !== 'production' && H.indexOf(location.hostname) < 0)) return;
+    var q = new URLSearchParams(location.search), d = [];
+    q.forEach(function (v, k) { if (K.indexOf(k) < 0 && d.indexOf(k) < 0) d.push(k); });
+    if (!d.length) return;
+    d.forEach(function (k) { q.delete(k); });
+    var s = q.toString();
+    try { history.replaceState(history.state, '', location.pathname + (s ? '?' + s : '') + location.hash); } catch (e) {}
+  })();</script>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>제목 없는 문서</title>
+  <!-- 탭 아이콘도 평범한 문서 모양 (게임 아이콘 X) -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='2' width='22' height='28' rx='3' fill='%235b6b7f'/%3E%3Crect x='9' y='9' width='14' height='2' fill='%23fff'/%3E%3Crect x='9' y='14' width='14' height='2' fill='%23fff'/%3E%3Crect x='9' y='19' width='9' height='2' fill='%23fff'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <!-- 📝 필기 노트 (docs/dev/memo.md) — 1단계: 노트만. 게임(공유 문서·댓글 칸)은 2·3단계 -->
+  <div class="A">
+    <header class="top">
+      <div class="logo">✎</div>
+      <div style="min-width:0">
+        <div class="ttl-row"><input id="title" maxlength="100" spellcheck="false" placeholder="제목 없는 문서" aria-label="문서 제목" /><span id="saved"></span></div>
+        <nav class="menu" id="menu">
+          <button data-m="file">파일</button><button data-m="edit">수정</button><button data-m="view" class="w2">보기</button><button data-m="insert">삽입</button><button data-m="format" class="w">서식</button><button data-m="tools" class="w">도구</button>
+        </nav>
+      </div>
+      <div class="right"><span class="av" id="me">나</span><button class="share" id="share">공유</button></div>
+    </header>
+    <div class="tools" id="tools">
+      <button data-c="undo" title="실행 취소 (Ctrl+Z)">↶</button><button data-c="redo" title="다시 실행 (Ctrl+Y)">↷</button><span class="sep"></span>
+      <select id="zoom" class="w" title="확대/축소"><option value="90">90%</option><option value="100">100%</option><option value="125">125%</option><option value="150">150%</option></select><span class="sep w"></span>
+      <select id="block" title="스타일"><option value="div">본문</option><option value="h1">제목</option><option value="h2">제목 2</option><option value="h3">제목 3</option></select><span class="sep"></span>
+      <select id="font" class="w" title="글꼴"><option value="sans">맑은 고딕</option><option value="serif">바탕</option><option value="gulim">굴림</option><option value="mono">고정폭</option></select><span class="sep w"></span>
+      <button data-c="bold" title="굵게 (Ctrl+B)"><b>B</b></button><button data-c="italic" title="기울임 (Ctrl+I)"><i>I</i></button><button data-c="underline" title="밑줄 (Ctrl+U)"><u>U</u></button><button data-c="strikeThrough" class="w" title="취소선"><s>S</s></button><span class="sep"></span>
+      <button data-c="insertUnorderedList" title="글머리 목록">•☰</button><button data-c="insertOrderedList" title="번호 목록">1☰</button><button data-c="removeFormat" class="w" title="서식 지우기">T̸</button>
+    </div>
+    <div class="body">
+      <div class="canvas" id="canvas">
+        <div class="page" id="page"><div id="ed" contenteditable="true" spellcheck="false"></div></div>
+        <div class="local-note">이 문서는 이 브라우저에만 저장돼요. 다른 PC로 옮길 땐 <b>파일 → 전체 복사</b> 또는 <b>내려받기</b>.</div>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="/src/games/memo/main.js"></script>
+</body>
+</html>
