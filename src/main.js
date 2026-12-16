@@ -27,6 +27,7 @@ import './ui/soundBtn.js';
 import { autoLogin, buyItem, equipItem, gacha, myEquip, testBan, testCoins } from './account.js';
 import { initAudio, playUI, setEcho, setListener, setQuiet } from './audio.js';
 import { applyLook, arenaOf, ballOf, tableOf } from './items.js';
+import { prepLook } from './matchPrep.js';
 import { createLobbyDemo } from './lobbyDemo.js';
 import { IS_TEST, ONLINE } from './net.js';
 import { CHAR_Z } from './scene.js';
@@ -242,8 +243,9 @@ function loop() {
   pt = pnow();
   for (const side of world.team) for (const c of side) if (c.group.visible) c.tickOutfit(now, odt);
   plap('옷 움직임', pt);
+  // 🎒 빠른 매치가 잡혔으면(matchPrep.js) GO 뒤부터 그 경기 방장 것 — 방에 방장 정보가 오기 전에도 (예전엔 그사이 체육관을 지었다가 다시 지음)
   // 배경: 방(대기실·경기)에서는 방장이 장착한 배경을 모두에게, 그 밖(로비·꾸미기·혼자 하기)은 내 것(입어 보는 중이면 그것)
-  const arenaLook = room ? room.hostM?.look : bubbleLook() || (preview && !game ? preview.look : myEquip()); // 경기장 거품 안이면 그 경기 방장 것
+  const arenaLook = room ? room.hostM?.look || prepLook() : prepLook() || bubbleLook() || (preview && !game ? preview.look : myEquip()); // 경기장 거품 안이면 그 경기 방장 것
   pt = pnow();
   world.setArena(arenaOf(arenaLook));
   plap('배경 바꾸기·짓기', pt); pt = pnow();

@@ -80,7 +80,9 @@ function planWave(root, extra) {
       o.traverse((m) => { if (m.isMesh || m.isPoints || m.isLine) { plan.push({ m, opts: { pivAttr: false }, copy: true }); bigMeshes.add(m); } });
     } else {
       const local = extra.includes(o) ? ctr.clone() : ctr.clone().applyMatrix4(inv);
-      units.push({ o, c: local, own: extra.includes(o), d0: jitter(), s0: o.scale.clone(), y0: o.position.y, h: size.y });
+      const lights = [];
+      o.traverse((l) => { if (l.isLight) lights.push(l); });
+      units.push({ o, c: local, own: extra.includes(o), d0: jitter(), s0: o.scale.clone(), y0: o.position.y, h: size.y, lights });
     }
   }
   // 나머지(따로 움직이는 물건) 재질: 투명 구멍만
@@ -164,6 +166,10 @@ export function waveRest(root) {
   return tmp;
 }
 
+function lightOn(l, on) {
+  if (on) { if (l.userData.waveI0 != null) { l.intensity = l.userData.waveI0; delete l.userData.waveI0; } }
+  else if (l.userData.waveI0 == null) { l.userData.waveI0 = l.intensity; l.intensity = 0; }
+}
 // 투명 구멍 켜기/끄기 (cam·me = 세상 좌표)
 export function setCut(wv, on, cam, me) {
   wv.U.uCut.value = on ? 1 : 0;
@@ -189,12 +195,15 @@ export function applyWave(wv, R, mode) {
     else if (!hide && c.hid) { if (!c.m.visible) c.m.visible = true; c.hid = false; }
   }
   for (const u of units) {
-    if (mode === 'off') { u.o.scale.copy(u.s0); u.o.position.y = u.y0; u.o.visible = true; continue; }
+    if (mode === 'off') { u.o.scale.copy(u.s0); u.o.position.y = u.y0; u.o.visible = true; for (const l of u.lights) lightOn(l, true); continue; }
     p.copy(u.c);
     if (!u.own) p.applyMatrix4(root.matrixWorld);
     const k = Math.min(1, Math.max(0, (R - (Math.hypot(p.x, p.z) + u.d0)) / W));
     const s = mode === 'come' ? (k > 0 ? back(k) : 0) : 1 - ease(k);
-    u.o.visible = s > 0.01;
+    // 빛(가로등 불빛 등)이 든 물건은 숨기지 않고 빛 세기만 0 (12/16 optimization.md 13번): 숨기면 빛 개수가 0→1→2로 바뀔 때마다
+    // 빛을 받는 재질의 셰이더를 전부 새로 만들어 경기 소개 첫 프레임이 1초 가까이 멈췄다. 크기가 거의 0이라 겉모습은 그대로
+    if (u.lights.length) { u.o.visible = true; for (const l of u.lights) lightOn(l, s > 0.01); }
+    else u.o.visible = s > 0.01;
     u.o.scale.copy(u.s0).multiplyScalar(Math.max(0.001, s));
     u.o.position.y = u.y0 - (mode === 'come' ? 1 - ease(k) : ease(k)) * u.h * 0.35;
   }

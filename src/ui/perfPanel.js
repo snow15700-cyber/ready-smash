@@ -8,6 +8,7 @@
 import { lap, events, hold, marks } from '../perfProbe.js';
 import { look, lite, pxRatio } from '../plazaLook.js';
 import { SHADOW_MODE } from '../scene.js';
+import { prepBusy, prepLeft } from '../matchPrep.js';
 
 const SPIKE_MS = 50;
 const byName = (...names) => (scene) => { const out = []; scene.traverse((o) => { if (names.includes(o.name)) out.push(o); }); return out; };
@@ -233,6 +234,7 @@ export function createPerfPanel(world) {
       + `계산 ${f1(shown.js)}ms · 그리기 명령 ${f1(shown.rd)}ms · 그래픽카드 ${tq ? f1(shown.gpu) + 'ms' : '(못 잼)'}\n`
       + `그리기 ${world.renderer.info.render.calls}회 · 삼각형 ${(world.renderer.info.render.triangles / 1000).toFixed(0)}k · 선명도 ×${world.renderer.getPixelRatio().toFixed(2)} · 가볍게 ${lite.step}단계 · 그림자 ${shadowLbl}\n`
       + (shown.laps.length ? `무거운 계산: ${shown.laps.map(([k, v]) => `${k} ${v.toFixed(1)}`).join(' · ')}` : '무거운 계산: -')
+      + (prepBusy() ? `\n🎒 경기 준비물 가방: 남은 준비 ${prepLeft()}묶음` : '')
       + (on.size ? `\n⚠️ 꺼 둔 것: ${[...on].map((id) => TOGGLES.find((t) => t.id === id).label).join(', ')}` : '')
       + (auto ? `\n⏱️ 자동으로 재는 중… ${auto.label} (${auto.i + 1}/${auto.steps.length}) — 마우스·키보드를 만지지 마세요` : '');
   }

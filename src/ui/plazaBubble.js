@@ -394,6 +394,9 @@ export function warmWave() {
   }
   warmedRoot = world.arena.root;
 }
+// 🎒 경기 준비물 가방(matchPrep.js): 물결 효과 물건(불꽃 띠·불티·사진) — 셰이더를 미리 / 지금 배경으로 경기 시작 물결 준비가 다 끝났나
+export const waveFxObjs = () => [front, sparks, edge, snap.mesh];
+export const waveReady = () => !!world.arena && warmedRoot === world.arena.root;
 function resetWave() {
   lowPx(false);
   snap.hide(); snapOn = false;

@@ -281,35 +281,86 @@ export function createWorld(canvas) {
   // 잠깐 '경기 화면 상태'(배경·탁구대 보이기, 배경 빛·안개)로 바꿔 그림 준비를 걸어 두고 바로 되돌린다.
   // 준비 자체는 그래픽 카드가 따로 하므로 화면이 멈추지 않는다. 배경마다 한 번만
   const warmed = new WeakSet();
+  // 그림(텍스처)을 그래픽 카드에 미리 — 한 프레임에 4ms까지만 나눠 올림 (12/13 optimization.md 9번). 다 올리면 끝나는 약속
+  const texsOf = (objs, out = new Set()) => {
+    for (const r of objs) r?.traverse?.((o) => { for (const m of [].concat(o.material || [])) for (const k of ['map', 'emissiveMap', 'alphaMap', 'normalMap']) if (m[k]?.isTexture) out.add(m[k]); });
+    return out;
+  };
+  const upTex = (texs) => new Promise((res) => {
+    const tq = [...texs];
+    const up = () => { const t0 = performance.now(); while (tq.length && performance.now() - t0 < 4) renderer.initTexture(tq.shift()); if (tq.length) requestAnimationFrame(up); else res(); };
+    requestAnimationFrame(up);
+  });
+  // 잠깐 '경기 화면 상태'(배경·탁구대·광장 보이기, 배경 빛·안개)로 바꿔 fn()을 부르고 바로 되돌린다 — compileAsync가 그 순간의 빛·안개로 셰이더를 고르므로
+  // 광장도 보이게 둔다(물결 때 상태): 경기 시작 물결 동안 광장·배경이 같이 보이고, 물결용으로 바뀐 광장 재질도 준비해야 함 (plazaBubble.js warmWave)
+  // inGame = 광장은 숨김(경기 중 상태) — 광장에 진짜 빛(가구점 스탠드 등)이 있으면 물결 때와 경기 중의 빛 개수가 달라 셰이더가 따로 필요함 (12/16)
+  function arenaEnv(fn, inGame = false) {
+    const shown = [plaza.root.visible, arena.root.visible, table?.visible];
+    const keep = { bg: scene.background, fog: scene.fog, far: camera.far, hemi: [hemi.color.clone(), hemi.groundColor.clone(), hemi.intensity],
+      sun: [sun.color.clone(), sun.intensity, sun.position.clone(), sun.shadow.radius, { ...sun.shadow.camera }, sun.target.position.clone()] };
+    plaza.root.visible = !inGame; arena.root.visible = true; if (table) table.visible = true;
+    const b0 = bg0;
+    applyEnv(arena);
+    let out;
+    try { out = fn(); } finally {
+      // 되돌리기 (광장 하늘·빛은 plazaSky가 매 프레임 다시 맞춘다)
+      plaza.root.visible = shown[0]; arena.root.visible = shown[1]; if (table) table.visible = shown[2];
+      scene.background = keep.bg; scene.fog = keep.fog; camera.far = keep.far; camera.updateProjectionMatrix();
+      hemi.color.copy(keep.hemi[0]); hemi.groundColor.copy(keep.hemi[1]); hemi.intensity = keep.hemi[2];
+      const [sc, si, sp, sr, cam, tp] = keep.sun;
+      sun.color.copy(sc); sun.intensity = si; sun.position.copy(sp); sun.shadow.radius = sr;
+      for (const k of ['left', 'right', 'top', 'bottom', 'near', 'far']) sun.shadow.camera[k] = cam[k];
+      sun.shadow.camera.updateProjectionMatrix(); sun.target.position.copy(tp); sun.target.updateMatrixWorld();
+      bg0 = b0;
+    }
+    return out;
+  }
   function warmArena() {
     if (warmed.has(arena)) return true;
     if (!plazaOn || !plaza || !arena || pending || !renderer.compileAsync) return false;
     warmed.add(arena);
-    const shown = [plaza.root.visible, arena.root.visible, table?.visible];
-    const keep = { bg: scene.background, fog: scene.fog, far: camera.far, hemi: [hemi.color.clone(), hemi.groundColor.clone(), hemi.intensity],
-      sun: [sun.color.clone(), sun.intensity, sun.position.clone(), sun.shadow.radius, { ...sun.shadow.camera }, sun.target.position.clone()] };
-    // 광장도 보이게 둔다: 경기 시작 물결 동안 광장·배경이 같이 보이고, 물결용으로 바뀐 광장 재질도 준비해야 함 (plazaBubble.js warmWave)
-    plaza.root.visible = true; arena.root.visible = true; if (table) table.visible = true;
-    const b0 = bg0;
-    applyEnv(arena);
     // 배경 그림(텍스처)도 미리 그래픽 카드에 올려 둔다
-    // 12/13: 한 프레임에 다 올리면 멈칫해서 프레임마다 4ms 안에서 나눠 올림 (optimization.md 9번)
-    const texs = new Set();
-    arena.root.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k of ['map', 'emissiveMap', 'alphaMap', 'normalMap']) if (m[k]?.isTexture) texs.add(m[k]); });
-    const tq = [...texs];
-    const up = () => { const t0 = performance.now(); while (tq.length && performance.now() - t0 < 4) renderer.initTexture(tq.shift()); if (tq.length) requestAnimationFrame(up); };
-    requestAnimationFrame(up);
-    renderer.compileAsync(scene, camera).catch(() => {});
-    // 되돌리기 (광장 하늘·빛은 plazaSky가 매 프레임 다시 맞춘다)
-    plaza.root.visible = shown[0]; arena.root.visible = shown[1]; if (table) table.visible = shown[2];
-    scene.background = keep.bg; scene.fog = keep.fog; camera.far = keep.far; camera.updateProjectionMatrix();
-    hemi.color.copy(keep.hemi[0]); hemi.groundColor.copy(keep.hemi[1]); hemi.intensity = keep.hemi[2];
-    const [sc, si, sp, sr, cam, tp] = keep.sun;
-    sun.color.copy(sc); sun.intensity = si; sun.position.copy(sp); sun.shadow.radius = sr;
-    for (const k of ['left', 'right', 'top', 'bottom', 'near', 'far']) sun.shadow.camera[k] = cam[k];
-    sun.shadow.camera.updateProjectionMatrix(); sun.target.position.copy(tp); sun.target.updateMatrixWorld();
-    bg0 = b0;
+    upTex(texsOf([arena.root]));
+    arenaEnv(() => renderer.compileAsync(scene, camera).catch(() => {}));
+    // 경기 중 상태(광장 숨김)로도 배경·탁구대를 12개씩 차례로 (빛 개수가 같으면 이미 만든 셰이더라 거의 공짜)
+    prepObjects([arena.root, table]);
     return true;
+  }
+  // 🎒 경기 준비물 가방 (src/matchPrep.js, optimization.md 13번): 받은 물건(선수·탁구대·공 등)만 '경기 화면 상태'로 셰이더를 뒤에서 만들고
+  // 그림을 나눠 올린다. 셰이더는 12개씩 차례로(한꺼번에 주문하면 그래픽 쪽이 바빠 화면이 늦게 나옴). 이미 있는 셰이더는 그대로 다시 씀
+  // left = 남은 묶음 수 (렉 찾기 판). 광장이 아니거나 준비가 안 됐으면 바로 끝남
+  const prepJob = { left: 0 };
+  // 같은 재질·같은 종류 물건은 셰이더가 같으므로 하나만 (합친 배경은 재질이 거의 다 따로라 많이 줄지는 않음)
+  const meshesOf = (objs) => {
+    const list = [], seen = new Set();
+    for (const r of objs) r?.traverse?.((o) => {
+      if (!(o.isMesh || o.isSprite || o.isPoints || o.isLine) || !o.material) return;
+      const g = o.geometry;
+      const key = [].concat(o.material).map((m) => m.uuid).join() + (o.isInstancedMesh ? 'I' : o.isSkinnedMesh ? 'K' : o.isPoints ? 'P' : o.isLine ? 'L' : o.isSprite ? 'S' : 'M')
+        + (g ? Object.keys(g.attributes).join() + (g.morphAttributes.position ? 'm' : '') : '') + (o.receiveShadow ? 'r' : '');
+      if (seen.has(key)) return;
+      seen.add(key); list.push(o);
+    });
+    return list;
+  };
+  function prepObjects(objs) {
+    if (!plazaOn || !plaza || !arena || !renderer.compileAsync) return Promise.resolve(false);
+    const list = meshesOf(objs);
+    const tex = upTex(texsOf(objs));
+    scene.updateMatrixWorld();
+    const parts = [];
+    while (list.length) parts.push(list.splice(0, 12));
+    prepJob.left += parts.length;
+    const run = () => {
+      const part = parts.shift();
+      if (!part) return Promise.resolve();
+      const g = new THREE.Group();
+      g.children = part; // 부모는 그대로 두고 훑을 목록만 (compile은 훑기만 하고 옮기지 않음)
+      // 물결 때(광장도 보임)와 경기 중(광장 숨김) 두 상태 모두
+      const p = plaza && arena && plazaOn ? Promise.all([false, true].map((inGame) => arenaEnv(() => renderer.compileAsync(g, camera, scene), inGame))) : Promise.resolve();
+      return p.catch(() => {}).then(() => { prepJob.left--; return new Promise((r) => requestAnimationFrame(r)); }).then(run);
+    };
+    return Promise.all([run(), tex]).then(() => true);
   }
   // 탁구대: 꾸미기로 바뀐다 (tables.js). 방에서는 방장 것, 로비·혼자 하기는 내 것 (main.js 루프). 보기만 다름
   let table = null, tableId = null;
@@ -813,6 +864,10 @@ export function createWorld(canvas) {
     },
     setArena,
     warmArena,
+    prepObjects, // 🎒 경기 준비물 가방 (matchPrep.js)
+    get prepLeft() { return prepJob.left; },
+    loadArenas, // 배경 코드(arenas.js) 미리 받기 — 약속
+    get arenaPending() { return pending?.id || null; },
     setPlaza,
     // 덮개(뽑기 화면 등)를 걷기 직전: 다음 프레임에 지금 카메라에 보이는 것 중 아직 그림 준비(셰이더)가 안 된 것만 골라
     // 그래픽 카드가 따로 준비하게 하고(warmView), 끝날 때까지 그리지 않는다.

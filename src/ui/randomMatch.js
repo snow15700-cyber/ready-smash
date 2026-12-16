@@ -9,6 +9,8 @@ import { PLAZA } from '../arena-plaza.js';
 import { hud } from './hud.js';
 import { addon, plazaApi, registerAddon } from './plazaAddons.js';
 import { IS_MOBILE } from './state.js';
+import { myEquip } from '../account.js';
+import { prepHeavy, prepStart, stop as prepStop } from '../matchPrep.js';
 
 // 🐋 대어잡이 배 (games/bigfish/plazaCrew.js 콘센트): rmPlace(r, ids) 배 위로 순간이동
 const crewAd = () => addon('bigfishCrew');
@@ -305,6 +307,7 @@ setInterval(loop, 50); // rAF 말고 타이머: 탭이 뒤에 있어도(느리�
 
 // 매칭이 깨짐(다른 매칭과 같은 자리) → 예약한 소리 끄고, 빠른 매치 모집/참가를 원래 시각 그대로 되살림
 function fail() {
+  prepStop(); // 🎒 준비물 가방 내려놓기
   for (const o of rm.found?.snd || []) try { o?.disconnect(); } catch { /* 이미 끝남 */ } // 미리 예약한 3·2·1·GO 소리 끄기
   rm.st = 'idle'; rm.found = null; rm.rsv = null; rm.placed = null;
   render(); plazaApi.sendInfo?.();
@@ -339,6 +342,7 @@ function done() {
   block(true, !!r.b);
   fadeEl.style.transition = 'opacity .22s ease-in'; fadeEl.style.opacity = '1';
   setTimeout(() => {
+    if (!r.b) prepHeavy(); // 🎒 화면이 까만 동안 무거운 준비(방장 배경 짓기·탁구대·공·선수 꾸미기) — 순간이동 전에 (matchPrep.js)
     rm.st = 'idle'; rm.found = null; rm.rsv = null;
     render();
     if (r.b) { if (!crewAd()?.rmPlace?.(r, ids)) { block(false); hud.toast('🐋 배로 가지 못했어요', 2600); } } // 🐋 배 위 자리로 (오지 않는 선원은 plazaCrew가 기다림)
@@ -370,6 +374,11 @@ function accept(m) {
   const opp = [0, 1, 2, 3].filter((s) => side(s) !== side(i) && m.p[s]);
   const mate = [0, 1, 2, 3].find((s) => s !== i && side(s) === side(i) && m.p[s]);
   rm.rsv = { t: m.t, s: i, at: m.at + i };
+  // 🎒 경기 준비물 가방 (matchPrep.js): 선수 명단은 ui/plaza.js goPlay와 같은 규칙 · 방장 = 자리 시각이 가장 이른 사람(가장 앞 칸)
+  const mode = m.p.filter(Boolean).length === 2 ? '1v1' : '2v2';
+  const players = [0, 1, 2, 3].filter((s) => m.p[s]).map((s) => ({ id: m.p[s], side: side(s), slot: mode === '2v2' ? s % 2 : 0, me: s === i }));
+  const looks = new Map(players.map((p) => [p.id, p.me ? myEquip() : ppl?.get(p.id)?.look || {}]));
+  prepStart({ players, looks, hostId: players[0].id, mode });
   hitStart({ t: m.t + 1, mode: m.p.filter(Boolean).length === 2 ? '1v1' : '2v2', vs: opp.map((s) => nick(m.p[s])).join('·') + (mate != null ? ` (우리 팀 ${nick(m.p[mate])})` : ''), ids: m.p.filter((id) => id && id !== me), mAt: m.at });
 }
 // 이동 직전 확인: 같은 판 사람이 모두 이 탁구대를 예약했나 (짝 정하기가 두 PC에서 겹쳐 한 사람이 다른 매칭으로 갔을 때)
