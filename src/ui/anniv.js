@@ -29,7 +29,7 @@ const TXT = {
   cheer3: { ic: '👏', name: '관전하며 응원 3번', desc: '다른 사람 경기를 관전하면서 응원 버튼을 3번 눌러요.', gotxt: '경기 중인 탁구대로 가기', fn: () => plazaApi.watchAny?.() || say('지금은 경기 중인 탁구대가 없어요') },
   wish: { ic: '🎄', name: '소원 한 번 빌기', desc: '광장 가운데 트리에 소원을 달아요.', gotxt: '트리로 가기', fn: () => goTree() },
   like3: { ic: '💗', name: '소원 공감 3번', desc: '트리에 달린 다른 사람 소원에 💗 공감을 3번 눌러요.', gotxt: '트리로 가기', fn: () => goTree() },
-  cm_ride: { ic: '🚗', name: '퇴근길·소풍길 45초', desc: '주차장(09시까지 출근하세요)에서 퇴근길이나 소풍길을 한 판에 45초 넘게 버텨요.', gotxt: '주차장으로 가기', fn: () => plazaApi.spot?.('parking'), unit: '초' },
+  cm_ride: { ic: '🚗', name: '퇴근길·소풍길 45초', desc: '주차장(09시까지 출근하세요)에서 퇴근길과 소풍길을 한 판에 45초 넘게 버텨요.', gotxt: '주차장으로 가기', fn: () => plazaApi.spot?.('parking'), unit: '초' },
   snow5: { ic: '❄️', name: '꽉 모은 눈덩이 5번', desc: '❄️ 눈싸움에서 꾹 눌러 눈덩이를 끝까지(금빛) 키운 뒤 친구를 맞혀 쓰러뜨려요.', gotxt: '눈싸움 켜기', fn: () => goSnow() },
   netcut: { ic: '📸', name: '사진 4장 → 네컷', desc: '📸 사진을 4장 넘게 찍고, 앨범에서 🖼️ 네컷을 만들어요.', gotxt: '사진 찍으러 가기', fn: () => $('btn-photo')?.click() },
   bf_home: { ic: '🐋', name: '대어잡이 귀항 성공', desc: '친구와 배를 타고 대어를 잡아 항구로 돌아와요.', ...QM_PP(['bf']) },

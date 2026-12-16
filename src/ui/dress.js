@@ -13,6 +13,7 @@ import { renderTitles, runAchCheck } from './titles.js';
 import { markStep } from './firstSteps.js';
 import { clearUnseen, peekUnseen, saveUnseen } from '../gachaUnseen.js';
 import { initOutfitSets, lookWith, renderOutfitSets, resetOutfitSets } from './outfitSetsBar.js';
+import { CUT_RALLY, CUT_SCORE } from '../match.js';
 
 // 뽑기 연출(src/gachaShow.js + gachaShow.css)은 꾸미기를 열 때 미리 불러 두고, 뽑기를 누를 때 사용
 let gachaMod = null, gachaLoad = null;
@@ -285,6 +286,7 @@ const LEGEND_FX = {
 const TAG = {
   sound: '🔊 특별한 소리', hit: '✨ 칠 때 효과', bounce: '🏓 튈 때 효과',
   perfect: '⭐ 퍼펙트·스매시 반응', rally: '🔥 긴 랠리 반응', smash: '💥 스매시 득점 연출', glow: '🌟 늘 반짝여요',
+  special: '✨ 특별한 연출', cut: '🎬 매치 포인트·긴 랠리 땐 컷신',
 };
 const FX_TAGS = {
   paddle_pan: ['hit'], paddle_guitar: ['hit'], paddle_keyboard: ['hit'], paddle_mouse: ['hit'], paddle_phone: ['hit'],
@@ -305,6 +307,9 @@ function fxInfo(it) {
   if (it.hatch && !keys.includes('smash')) { keys.push('smash'); more.push('스매시로 득점하면 알이 깨져요'); } // 계란·드래곤 알
   if (it.cat === 'table' && it.grade === 'rare') keys.push('bounce');
   if (LEGEND_FX[it.id]) more.unshift(LEGEND_FX[it.id]);
+  // 💥 스매시 연출(12/16 사용자 확정): 고급 = 특별한 연출 · 신화 = + 컷신 (조건은 match.js CUT_SCORE·CUT_RALLY)
+  if (it.cat === 'smash' && (it.grade === 'rare' || it.grade === 'myth')) keys.push('special');
+  if (it.cat === 'smash' && it.grade === 'myth') { keys.push('cut'); more.push(`한 팀이라도 ${CUT_SCORE}점 · 랠리 ${CUT_RALLY}회 넘으면 스매시마다 컷신`); }
   return { keys, text: more.join(' · ') };
 }
 function fxTagsHtml(it) {
