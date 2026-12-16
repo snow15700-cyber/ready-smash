@@ -57,6 +57,7 @@ let typing = false;
 let lastChat = 0;           // 내가 마지막으로 채팅한 시각
 const chatAt = new Map();   // (진행자) 사람별 마지막 채팅 시각
 let lastBeat = 0, lastSent = '';
+let heard = Date.now(), lastRelay = 0; // 진행자 소식을 마지막으로 받은 시각 · 내가 대신 전한 시각
 let nextUntil = 0;          // 다음 판 저절로 시작하는 시각(0 = 아직 아님)
 let away = [];              // 쉬는 중인 사람 id (진행자가 정해서 모두에게)
 let verified = null;        // 내 로그인 닉네임(서버 확인) | null
@@ -73,12 +74,17 @@ const inGame = () => !!S && S.ph !== 'end' && S.ph !== 'join' && S.order.include
 const turnId = () => (S && S.ph === 'talk' ? S.order[S.turn % S.order.length] : null);
 const idOfNick = (n) => share.people.find((p) => p.li && lc(p.nick) === lc(n))?.id || `n:${n}`; // 없는 사람 = 'n:닉네임'(나간 사람)
 // 진행자: 판이 돌고 있으면 그 판 참가자 중 먼저 온 사람(서버에 단계를 넘길 수 있어야 하니까), 아니면 로그인한 사람 중 먼저 온 사람
-function hostP() {
-  if (S && S.ph === 'join' && present(S.by)) return share.people.find((p) => p.id === S.by);
-  if (S && S.ph !== 'end' && S.ph !== 'join') { const h = share.people.find((p) => p.li && S.order.includes(p.id)); if (h) return h; }
+// (대기 중 진행자는 명단만으로 정해서 모두 같게 — 관전 중인 진행자는 판을 직접 열지 않고 참가할 사람에게 넘김, kick())
+// s를 받는 건: 판 상태가 없는(새로 연·새로고침한) 탭도 받은 소식 기준으로 진행자를 알아보게(12/16 '시작 단추가 아무에게도 안 뜸' 고침)
+function hostOf(s) {
+  if (s && s.ph === 'join' && present(s.by)) return share.people.find((p) => p.id === s.by);
+  if (s && s.ph !== 'end' && s.ph !== 'join') { const h = share.people.find((p) => p.li && s.order.includes(p.id)); if (h) return h; }
   return share.people.find((p) => p.li) || null;
 }
-const isHost = () => !!meId() && hostP()?.id === meId();
+const hostP = () => hostOf(S);
+// 들어온 지 3초 안엔 진행자 노릇 안 함: 명단이 아직 '나 혼자'로 보여서, 판이 돌고 있는데 '판 없음'을 보내 모두의 판을 지우던 것 막기(12/16)
+let entered = 0;
+const isHost = () => !!meId() && Date.now() - entered > 3000 && hostP()?.id === meId();
 const call = (fn, args = {}) => rpc(`pingpong_liar_${fn}`, { p_token: token(), ...args });
 
 // ── 진행자: 진행 ──
@@ -105,6 +111,15 @@ async function start() {
   until = Date.now() + JOIN_MS; joinEnd = Date.now() + JOIN_MAX;
   Object.assign(mine, { gid: r.game, joined: true, role: null, pay: null, vote: null });
   changed();
+}
+// 판 열기: 나도 참가할 사람이면 내가 열고, 관전·쉬는 중이면 참가할 사람 중 먼저 온 사람에게 부탁
+let lastKick = 0;
+function kick() {
+  if (players().some((p) => p.id === meId())) return start();
+  if (Date.now() - lastKick < 3000) return;
+  lastKick = Date.now();
+  const to = players()[0];
+  if (to) share.send({ t: 'lgo', to: to.id, cat: setup.cat });
 }
 function dealt(r) { // 서버가 나눠 줌 → 순서·이름
   if (r.phase === 'end') return setEnd(r);
@@ -226,12 +241,19 @@ function hostTick() {
     const enough = players().length >= MIN_PLAYERS;
     if (!enough && nextUntil) { nextUntil = 0; return changed(); }
     if (enough && !nextUntil) { nextUntil = Date.now() + (S ? NEXT_MS : FIRST_MS); return changed(); }
-    if (enough && Date.now() >= nextUntil) return start();
+    if (enough && Date.now() >= nextUntil) return kick();
   }
   away = away.filter(present);
   beat();
 }
 function beat() { if (Date.now() - lastBeat > BEAT_MS) broadcast(); } // 늦게 온 사람·새로고침한 사람도 따라오게
+// 진행자가 9초 넘게 조용하면(새로고침해서 판을 잊었을 수 있음) 내가 가진 판 상태를 대신 전함 → 진행자가 받아서 이어 감
+function relay() {
+  const now = Date.now();
+  if (isHost() || !S || S.ph === 'end' || !share.code || now - heard < BEAT_MS * 3 || now - lastRelay < BEAT_MS * 2) return;
+  lastRelay = now;
+  share.send({ t: 'lg', relay: 1, s: S, setup, away, left: Math.max(0, until - now), next: nextUntil ? Math.max(0, nextUntil - now) : 0 });
+}
 
 // ── 모두: 내 것 서버에서 받기 (참가·역할·코인) ──
 async function syncMine() {
@@ -281,6 +303,13 @@ function act(a, v) {
   else share.send({ t: 'la', n: S?.n || 0, a, v });
 }
 function onMsg(m) {
+  if (m.t === 'lgo') { // 관전 중인 진행자가 '네가 판을 열어 줘' (판을 연 사람은 서버에서 저절로 참가자라서)
+    if (m.to === meId() && m.from === hostP()?.id && (!S || S.ph === 'end') && share.me?.li && !iWatch && !away.includes(meId()) && !dupMe()) {
+      if (m.cat === 'any' || catById(m.cat)) setup.cat = m.cat;
+      start();
+    }
+    return;
+  }
   if (m.t === 'la') { if (isHost() && typeof m.a === 'string' && (m.a === 'back' || m.a === 'rest' || (S && m.n === S.n))) hostAct(m.from, m.a, m.v); return; }
   if (m.t !== 'lg') return;
   const s = m.s && typeof m.s === 'object' ? m.s : null;
@@ -291,8 +320,13 @@ function onMsg(m) {
     if (!(+s.laps >= 1)) s.laps = 1;
   }
   // 진행은 진행자 것만 (판이 바뀌는 순간엔 새 판을 연 사람 것도)
-  const h = hostP();
-  if (m.from !== h?.id && !(s && s.ph === 'join' && s.by === m.from)) return;
+  // + 판 상태가 없거나 끝난 탭: 받은 소식 기준으로 진행자면 믿음(새로 연 탭이 관전·쉬는 사람 명단을 아직 몰라도)
+  // + 대신 전한 소식(relay): 새로고침해서 판을 잊은 진행자가, '네가 진행자야'라는 소식을 받아 이어서 진행
+  const ok = m.relay ? !S && s && s.ph !== 'end' && hostOf(s)?.id === meId()
+    : m.from === hostP()?.id || (s && s.ph === 'join' && s.by === m.from) || ((!S || S.ph === 'end') && m.from === hostOf(s)?.id);
+  if (!ok) return;
+  if (!s && S && S.ph !== 'end') return; // 판이 도는 중엔 '판 없음' 소식으로 지우지 않음(새로고침한 진행자 등)
+  heard = Date.now();
   const key = JSON.stringify([s, m.setup, m.away, !!m.next]);
   until = Date.now() + Math.min(Math.max(+m.left || 0, 0), TALK_MS);
   nextUntil = +m.next > 0 ? Date.now() + Math.min(+m.next, NEXT_MS) : 0;
@@ -480,7 +514,7 @@ function render() {
   const rest = $('lg-rest');
   if (rest) rest.onclick = () => { setWatch(true); lastRest = Date.now(); act('rest'); render(); share.ui.toast('관전할게요 — [다음 판 참가]로 언제든 돌아와요'); };
   const st = $('lg-start');
-  if (st) { $('lg-cat').onchange = (e) => { setup.cat = e.target.value; broadcast(); }; st.onclick = start; }
+  if (st) { $('lg-cat').onchange = (e) => { setup.cat = e.target.value; broadcast(); }; st.onclick = kick; }
   // 스크롤: 채팅은 맨 아래를 보고 있었으면 따라 내려감(처음 안내 카드는 위) · 설명판은 지금 차례 줄이 보이게
   const ch2 = $('lg-chat');
   if (ch2) ch2.scrollTop = guideOpen && !lsGet(LS_GUIDE) ? 0 : atBottom ? ch2.scrollHeight : chTop;
@@ -564,7 +598,7 @@ async function moreMenu(id) {
 export function initLiar() {
   share.on('msg', onMsg);
   share.on('list', () => { render(); if (isHost()) broadcast(); });
-  share.on('room', (on) => { if (!on) { S = null; draft.say = draft.chat = draft.guess = ''; lastSent = ''; nextUntil = 0; away = []; setup = { cat: 'any' }; peek = false; seen = { gid: null, total: 0 }; Object.assign(mine, { gid: null, joined: false, role: null, pay: null, vote: null }); share.dot(false); } });
-  setInterval(() => { hostTick(); syncMine(); updateClock(); }, 250);
-  if (import.meta.env.DEV) window.__liar = { get S() { return S; }, get mine() { return mine; }, start, act }; // 시험용(개발 서버만)
+  share.on('room', (on) => { if (on) entered = Date.now(); if (!on) { S = null; draft.say = draft.chat = draft.guess = ''; lastSent = ''; nextUntil = 0; away = []; setup = { cat: 'any' }; peek = false; seen = { gid: null, total: 0 }; Object.assign(mine, { gid: null, joined: false, role: null, pay: null, vote: null }); share.dot(false); } });
+  setInterval(() => { hostTick(); relay(); syncMine(); updateClock(); }, 250);
+  if (import.meta.env.DEV) window.__liar = { get S() { return S; }, get mine() { return mine; }, get host() { return hostP()?.nick; }, start, act }; // 시험용(개발 서버만)
 }
