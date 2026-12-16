@@ -955,7 +955,7 @@ export function makeCharacter(paddleColor) {
   const syncHat = () => {
     for (const m of outfit?.hatHide || []) m.visible = !hat;
     const hideFace = !!(outfit?.hideHead || hat?.hideFace);
-    if (face) face.group.visible = !hideFace && !acc?.hideFace; // 🦸 영웅 가면(악세사리)도 얼굴을 가림
+    if (face) face.group.visible = !hideFace && !acc?.hideFace; // 얼굴을 가리는 악세사리(지금은 없음 — 🦸 영웅 가면은 12/16부터 얼굴 위에 얹기만)
     if (acc) acc.group.visible = !hideFace;
   };
   // 얼굴 꾸미기 (faces.js의 makeFace): 흰 머리 앞면에 그린 그림. null이면 얼굴 없음(기본)

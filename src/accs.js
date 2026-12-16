@@ -105,7 +105,7 @@ export const ACCS = [
   ['xmas_holly', '호랑가시나무', 'common', 'xmas'],
   ['xmas_beard', '산타 흰 수염', 'rare', 'xmas'],
 ].map(([id, name, grade, pool, item]) => ({ id, name, grade, pool, ...(item ? { item } : {}) })); // item = 아이템 id가 acc_<id>가 아닐 때
-const HIDE_FACE = new Set(['mask']); // 얼굴 아이템을 가리는 악세사리
+const HIDE_FACE = new Set([]); // 얼굴 아이템을 가리는 악세사리 (12/16 사용자: 🦸 영웅 가면은 얼굴을 끄지 않고 위에 얹기만 — 눈은 가려도 되고 입·볼이 보이게)
 
 export function makeAcc(id, char) {
   if (!BUILD[id]) return null;
