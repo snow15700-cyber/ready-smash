@@ -2,19 +2,22 @@
 //  - 방 하나·인원 제한 없음(12/16 사용자) · 3명부터 · 로그인한 사람만 참가, 손님은 구경 · 모두 같은 제시어, 라이어 한 명만 모름(분류는 모두 앎)
 //  - 판이 끝나면 20초 뒤 다음 판 저절로(처음엔 3명 모이고 15초) · 중간에 온 사람은 구경하다 다음 판부터 저절로 참가
 //  - 지난 판에 차례도 넘기고(시간 지남) 투표도 안 한 사람 = '쉬는 중' → 다음 판에서 빠짐, [다음 판 참가]를 누르면 돌아옴
-//  - 차례대로 한 줄 설명(30자, 60초) → 투표(30초) → 가장 많이 뽑힌 사람이 라이어면 라이어가 제시어 맞히기(주관식 20자, 40초 — 12/16 사용자: 객관식은 너무 쉬움)
+//  - 차례대로 한 줄 설명(30자, 60초) → 한 바퀴 돌 때마다 '한 바퀴 더 / 바로 투표' 투표(15초, 더 많은 쪽 · 같으면 바로 투표 · 3바퀴까지 — 12/16 사용자)
+//    → 투표(30초) → 가장 많이 뽑힌 사람이 라이어면 라이어가 제시어 맞히기(주관식 20자, 40초 — 12/16 사용자: 객관식은 너무 쉬움)
 //  - 3-2 💰 서버가 판을 정함(supabase/132): 라이어·제시어는 서버만 알고 각자 자기 역할만 받음(liar_role) · 투표·맞히기·결과·코인도 서버
 //    코인 = 모두 30+10n · 이긴 쪽 +20+5n · 하루 30판 (n = 참가 인원)
 //  - 진행자 = 로그인한 사람 중 먼저 들어온 사람(판 중이면 그 판 참가자 중) — 시계·차례를 정해 모두에게 보냄('lg'), 서버 단계 넘기기(deal·vote_open·tally)
 //    참가자 동작('la')은 설명 글(say)·답글(re)·반응(rx)은 진행자에게, 투표·맞히기는 각자 서버에 + 진행자에게 알림
 //  - 3-1c 💬 답글 + 반응(12/16 사용자 A안): 아무 설명(또는 맨 위 '토론')에 답글 30자 — 언제든(설명 중·투표 중·끝난 뒤),
 //    이번 판 참가자만(끝난 뒤엔 로그인한 사람 모두) · 2초에 1번 · 반응 😂🤔👀은 구경꾼·손님도
+//  - 🔒 내 제시어·라이어 여부는 가려 두고 눌러야 보임(다시 누르면 가림 — 옆 사람이 화면을 볼 수 있어서, 12/16 사용자)
+//  - 댓글 칸을 접어 두면 새 설명·답글 수를 빨간 숫자로(share.addUnread)
 import { share, whoAmI, rpc, token } from './share.js';
 import { CATS, catById } from './words.js';
 import { isHidden, hideNick } from '../../ui/plazaHide.js';
 
 export const MIN_PLAYERS = 3, MAX_TEXT = 30;
-const TALK_MS = 60e3, VOTE_MS = 30e3, GUESS_MS = 40e3, BEAT_MS = 3000, JOIN_MS = 2500;
+const TALK_MS = 60e3, MORE_MS = 15e3, MAX_LAPS = 3, VOTE_MS = 30e3, GUESS_MS = 40e3, BEAT_MS = 3000, JOIN_MS = 2500;
 const FIRST_MS = 15e3, NEXT_MS = 20e3; // 처음 3명 모였을 때 / 판 끝난 뒤 다음 판까지
 const RX = ['😂', '🤔', '👀'], CHAT_GAP = 2000, MAX_RE = 30; // 반응 · 답글 간격 · 한 댓글에 답글 최대
 
@@ -30,11 +33,13 @@ const BAD_TEXT = ['시발', '씨발', 'ㅅㅂ', 'ㅆㅂ', '병신', 'ㅂㅅ', '�
 export const isBadText = (t) => { const flat = String(t || '').toLowerCase().replace(/[\s_.,!?~\-0-9]/g, ''); return BAD_TEXT.some((w) => flat.includes(w)); };
 
 // S = 게임 상태(모두 같은 것, 비밀 없음) · null이면 대기
-//  { n(판 번호), gid(서버 판), by(만든 진행자 id), ph: 'join'|'talk'|'prevote'|'vote'|'guess'|'end', cat, order:[id], names:{id:nick}, laps, turn,
-//    said:[{id,tx,skip}], re:{키:[{id,tx}]}, rx:{키:{😂:[id]}} (키 = 'h' 맨 위 토론 | said 번호), votes:{id:id}(보이기용), top, res:{win, why, liar(id), word, guess, votes:[{id,n}]} }
+//  { n(판 번호), gid(서버 판), by(만든 진행자 id), ph: 'join'|'talk'|'more'|'prevote'|'vote'|'guess'|'end', cat, order:[id], names:{id:nick}, laps, turn,
+//    more:{id:1|0}(한 바퀴 더 투표), said:[{id,tx,skip}], rc(답글 수 누적), re:{키:[{id,tx}]}, rx:{키:{😂:[id]}} (키 = 'h' 맨 위 토론 | said 번호), votes:{id:id}(보이기용), top, res:{win, why, liar(id), word, guess, votes:[{id,n}]} }
 let S = null;
 let until = 0;              // 이번 단계 끝나는 시각(내 시계)
-let setup = { cat: 'any', laps: 1 }; // 진행자가 고르는 것
+let setup = { cat: 'any' }; // 진행자가 고르는 것
+let peek = false;           // 🔒 내 제시어 보이기(판마다 가린 채로 시작)
+let seen = { gid: null, total: 0 }; // 접어 둔 동안 새 글 세기
 const draft = { say: '', re: '', guess: '' };
 let typing = false;
 let replyTo = null;         // 답글 달 곳(키) — null = 가장 최근 설명
@@ -79,8 +84,8 @@ async function start() {
   busy = false;
   if (r?.status !== 'ok') { nextUntil = Date.now() + NEXT_MS; share.ui.toast('서버에 연결하지 못했어요 — 잠시 뒤 다시 해요'); return changed(); }
   nextUntil = 0;
-  S = { n: (S?.n || 0) + 1, gid: r.game, by: meId(), ph: 'join', cat: r.cat, order: [], names: {}, laps: setup.laps === 2 ? 2 : 1,
-    turn: 0, said: [], re: {}, rx: {}, votes: {}, top: null, res: null };
+  S = { n: (S?.n || 0) + 1, gid: r.game, by: meId(), ph: 'join', cat: r.cat, order: [], names: {}, laps: 1, more: {},
+    turn: 0, rc: 0, said: [], re: {}, rx: {}, votes: {}, top: null, res: null };
   replyTo = null;
   until = Date.now() + JOIN_MS;
   Object.assign(mine, { gid: r.game, joined: true, role: null, pay: null, vote: null });
@@ -97,7 +102,10 @@ function dealt(r) { // 서버가 나눠 줌 → 순서·이름
 }
 function nextTurn() {
   S.turn++;
-  if (S.turn >= S.order.length * S.laps) { S.ph = 'prevote'; until = 0; return; }
+  if (S.turn >= S.order.length * S.laps) { // 한 바퀴 끝 → 한 바퀴 더? (3바퀴까지)
+    if (S.laps < MAX_LAPS) { S.ph = 'more'; S.more = {}; until = Date.now() + MORE_MS; } else { S.ph = 'prevote'; until = 0; }
+    return;
+  }
   until = Date.now() + TALK_MS;
   skipAway();
 }
@@ -105,6 +113,12 @@ function skipAway() { // 나간 사람 차례는 바로 넘김
   while (S.ph === 'talk' && !present(turnId())) { S.said.push({ id: turnId(), tx: '', skip: 2 }); nextTurn(); }
 }
 function voters() { return S.order.filter(present); }
+function moreDone() { // 한 바퀴 더(1) 표가 바로 투표(0)보다 많으면 한 바퀴 더, 같으면 바로 투표
+  const v = Object.values(S.more || {}), yes = v.filter((x) => x === 1).length, no = v.length - yes;
+  if (yes > no) { S.laps++; S.ph = 'talk'; until = Date.now() + TALK_MS; skipAway(); }
+  else { S.ph = 'prevote'; until = 0; }
+}
+const lapStep = () => `${Math.floor(S.turn / S.order.length) + 1}바퀴 · ${(S.turn % S.order.length) + 1}/${S.order.length}`;
 function tallied(r) {
   if (r.phase === 'guess') { S.ph = 'guess'; S.top = idOfNick(r.top); until = Date.now() + GUESS_MS; }
   else if (r.phase === 'end') setEnd(r);
@@ -138,6 +152,8 @@ function hostAct(from, a, v) {
     if (!tx) return;
     S.said.push({ id: from, tx });
     nextTurn();
+  } else if (a === 'more' && S.ph === 'more' && S.order.includes(from) && (v === 1 || v === 0)) {
+    (S.more ||= {})[from] = v;
   } else if (a === 'vote' && S.ph === 'vote' && S.order.includes(from) && S.order.includes(v) && v !== from) {
     S.votes[from] = v; // 보이기용(진짜 표는 각자 서버에)
   } else if (a === 'guess' && S.ph === 'guess') {
@@ -159,6 +175,7 @@ function hostChat(from, a, v) {
     if (!tx || !canChat(from) || now - (chatAt.get(from) || 0) < CHAT_GAP - 300) return;
     chatAt.set(from, now);
     (S.re[k] ||= []).push({ id: from, tx });
+    S.rc = (+S.rc || 0) + 1;
     if (S.re[k].length > MAX_RE) S.re[k].shift();
   } else {
     if (!RX.includes(v.e)) return;
@@ -173,11 +190,12 @@ function hostTick() {
   if (S && S.ph !== 'end') {
     const now = Date.now();
     if (S.ph === 'join') { if (now >= until) step('deal', dealt); return beat(); }
-    if (S.ph === 'talk' && voters().length < 2) { step('abort', setEnd); return beat(); } // 다 나가고 혼자 → 코인 없이 끝
+    if ((S.ph === 'talk' || S.ph === 'more') && voters().length < 2) { step('abort', setEnd); return beat(); } // 다 나가고 혼자 → 코인 없이 끝
     if (S.ph === 'talk') {
       if (now >= until) { S.said.push({ id: turnId(), tx: '', skip: 1 }); nextTurn(); return changed(); }
       if (!present(turnId())) { skipAway(); return changed(); }
     }
+    if (S.ph === 'more' && (now >= until || voters().every((id) => id in S.more))) { moreDone(); return changed(); }
     if (S.ph === 'prevote') step('vote_open', () => { S.ph = 'vote'; S.votes = {}; until = Date.now() + VOTE_MS; });
     if (S.ph === 'vote' && (now >= until || voters().every((id) => S.votes[id]))) step('tally', tallied);
     if (S.ph === 'guess' && now >= until) step('tally', tallied);
@@ -196,7 +214,7 @@ function beat() { if (Date.now() - lastBeat > BEAT_MS) broadcast(); } // 늦게 
 // ── 모두: 내 것 서버에서 받기 (참가·역할·코인) ──
 async function syncMine() {
   if (!S?.gid || mine.asking || !share.me?.li) return;
-  if (mine.gid !== S.gid) Object.assign(mine, { gid: S.gid, joined: false, role: null, pay: null, vote: null });
+  if (mine.gid !== S.gid) { Object.assign(mine, { gid: S.gid, joined: false, role: null, pay: null, vote: null }); peek = false; }
   const gid = S.gid;
   let fn = null;
   if (S.ph === 'join' && !mine.joined && !away.includes(meId())) fn = 'join';
@@ -243,7 +261,7 @@ function onMsg(m) {
   if (m.t !== 'lg') return;
   const s = m.s && typeof m.s === 'object' ? m.s : null;
   if (s && !(Array.isArray(s.order) && Array.isArray(s.said) && typeof s.ph === 'string' && catById(s.cat) && typeof s.gid === 'string')) return;
-  if (s) { if (!s.re || typeof s.re !== 'object') s.re = {}; if (!s.rx || typeof s.rx !== 'object') s.rx = {}; }
+  if (s) { for (const k of ['re', 'rx', 'more']) if (!s[k] || typeof s[k] !== 'object') s[k] = {}; if (!(+s.laps >= 1)) s.laps = 1; }
   if (s && S && s.gid !== S.gid) replyTo = null;
   // 진행은 진행자 것만 (판이 바뀌는 순간엔 새 판을 연 사람 것도)
   const h = hostP();
@@ -255,7 +273,7 @@ function onMsg(m) {
   if (key === lastSent) return updateClock(); // 같은 내용(심장 박동)이면 시계만
   lastSent = key;
   S = s;
-  if (m.setup && typeof m.setup === 'object') setup = { cat: m.setup.cat === 'any' || catById(m.setup.cat) ? m.setup.cat : 'any', laps: m.setup.laps === 2 ? 2 : 1 };
+  if (m.setup && typeof m.setup === 'object') setup = { cat: m.setup.cat === 'any' || catById(m.setup.cat) ? m.setup.cat : 'any' };
   render();
 }
 
@@ -272,10 +290,18 @@ function needMe() {
   if (!inGame()) return false;
   if (S.ph === 'talk') return turnId() === meId();
   if (S.ph === 'vote') return !mine.vote;
+  if (S.ph === 'more') return !(meId() in (S.more || {}));
   if (S.ph === 'guess') return !!mine.role?.liar;
   return false;
 }
+function countUnread() { // 접어 둔 동안 새로 달린 설명·답글 수
+  if (!S) return;
+  const total = S.said.filter((x) => !x.skip).length + (+S.rc || 0);
+  if (share.hidden) { const add = S.gid === seen.gid ? Math.max(0, total - seen.total) : total; if (add > 0) share.addUnread(add); }
+  seen = { gid: S.gid, total };
+}
 function render() {
+  countUnread();
   share.dot(share.hidden && needMe());
   const g = $('game');
   if (!g || !share.me) return;
@@ -286,18 +312,26 @@ function render() {
     const role = mine.gid === S.gid ? mine.role : null;
     const secret = S.ph === 'join' ? (mine.joined ? '참가했어요 — 곧 시작해요' : share.me.li && !away.includes(meId()) ? '참가하는 중…' : '구경 중이에요')
       : !joined ? (share.me.li ? '구경 중 — 다음 판부터 같이 해요' : '구경 중이에요')
-      : !role || role.none ? '받는 중…' : role.liar ? '나는 <b>라이어</b> — 제시어를 몰라요. 들키지 않게!' : `제시어 · <b>${esc(role.word)}</b>`;
+      : !role || role.none ? '받는 중…' : null;
+    const lock = secret != null ? `<div class="t lock">🔒 나만 보임 · ${secret}</div>`
+      : `<button class="peek${peek ? ' on' : ''}" id="lg-peek" title="${peek ? '눌러서 가리기' : '눌러서 보기'}">🔒 ${peek ? (role.liar ? '나는 <b>라이어</b> — 제시어를 몰라요. 들키지 않게!' : `제시어 · <b>${esc(role.word)}</b>`)
+        : '내 제시어 — <u>눌러서 보기</u>'}${peek ? ' <span class="muted small">· 가리기</span>' : ''}</button>`;
     h += `<div class="c lg-top">${av(S.order[0] || hostP()?.id)}<div><b>토론</b><small>라이어 게임 ${S.n}판${S.order.length ? ` · ${S.order.length}명` : ''}</small>
       <div class="t">주제: <b>${esc(cat.name)}</b> · 한 줄씩 의견 부탁해요</div>
-      ${S.ph !== 'end' ? `<div class="t lock">🔒 나만 보임 · ${secret}</div>` : ''}${S.ph !== 'join' ? extras('h') : ''}</div></div>`;
+      ${S.ph !== 'end' ? lock : ''}${S.ph !== 'join' ? extras('h') : ''}</div></div>`;
     h += S.said.map((x, i) => x.skip
       ? `<div class="c sys"><div class="t">${esc(nameOf(x.id))} 님 ${x.skip === 2 ? '자리 비움' : '시간 지남'} — 넘어감</div></div>`
       : `<div class="c said" data-id="${esc(x.id)}">${av(x.id)}<div class="g1"><b>${esc(nameOf(x.id))}</b><small class="tag">설명</small><button class="more" data-more="${esc(x.id)}" title="더 보기">⋯</button>
          <div class="t">${showText(x.id, x.tx)}</div>${extras(i)}</div></div>`).join('');
     if (S.ph === 'talk') {
       const who = turnId();
-      const step = `${S.turn + 1}/${S.order.length * S.laps}`;
+      const step = lapStep();
       if (who !== meId()) h += `<div class="c sys"><div class="t">${esc(nameOf(who))} 님이 입력 중 <span class="turn-dots"><i></i><i></i><i></i></span> <span class="muted">${step}</span></div><small class="clk">${mmss(until - Date.now())}</small></div>`;
+    } else if (S.ph === 'more') {
+      const v = Object.values(S.more || {}), yes = v.filter((x) => x === 1).length, my = S.more?.[meId()];
+      h += `<div class="c sys"><div class="t">${S.laps}바퀴 끝 — 한 바퀴 더 할까요? · ${v.length}/${voters().length}명</div><small class="clk">${mmss(until - Date.now())}</small></div>`;
+      h += `<div class="poll${joined ? '' : ' off'}">${[[1, '🔁 한 바퀴 더', yes], [0, '🗳️ 바로 투표', v.length - yes]].map(([x, l, n]) =>
+        `<label class="${my === x ? 'on' : ''}" data-more-v="${x}"><input type="radio" name="lg-m" ${my === x ? 'checked' : ''} ${joined ? '' : 'disabled'} /> ${l}<span class="muted small" style="margin-left:auto">${n}</span></label>`).join('')}</div>`;
     } else if (S.ph === 'prevote') {
       h += `<div class="c sys"><div class="t">투표 준비 중 <span class="turn-dots"><i></i><i></i><i></i></span></div></div>`;
     } else if (S.ph === 'vote') {
@@ -337,6 +371,9 @@ function render() {
   g.querySelectorAll('[data-rx]').forEach((el) => { el.onclick = () => { const [k, e] = el.dataset.rx.split('|'); act('rx', { k, e }); }; });
   const rt = $('lg-rt');
   if (rt) rt.onclick = () => { replyTo = null; render(); };
+  g.querySelectorAll('[data-more-v]').forEach((el) => { el.onclick = (e) => { e.preventDefault(); if (inGame() && S.ph === 'more') act('more', +el.dataset.moreV); }; });
+  const pk = $('lg-peek');
+  if (pk) pk.onclick = () => { peek = !peek; render(); };
   g.querySelectorAll('[data-vote]').forEach((el) => { el.onclick = (e) => { e.preventDefault(); vote(el.dataset.vote); }; });
   const gIn = $('lg-guess');
   if (gIn) {
@@ -353,7 +390,6 @@ function render() {
   const st = $('lg-start');
   if (st) {
     $('lg-cat').onchange = (e) => { setup.cat = e.target.value; broadcast(); };
-    $('lg-laps').onchange = (e) => { setup.laps = +e.target.value === 2 ? 2 : 1; broadcast(); };
     st.onclick = start;
   }
   if (box && atBottom && S) box.scrollTop = box.scrollHeight;
@@ -371,7 +407,7 @@ function composer() {
   if (S.ph === 'join') return '';
   const myTurn = S.ph === 'talk' && turnId() === meId();
   if (myTurn) {
-    const step = `${S.turn + 1}/${S.order.length * S.laps}`;
+    const step = lapStep();
     return `<div class="mine turn"><input id="lg-say" data-mode="say" maxlength="${MAX_TEXT}" placeholder="설명 달기 (${MAX_TEXT}자) — 내 차례" autocomplete="off" /><div class="row"><span>내 차례 ${step} · <span class="clk">${mmss(until - Date.now())}</span></span><button id="lg-send">설명</button></div></div>`;
   }
   if (!canChat(meId())) return '';
@@ -424,8 +460,7 @@ function lobbyHtml() {
   const opts = `<option value="any">아무거나</option>` + CATS.map((x) => `<option value="${x.id}" ${setup.cat === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
   return h + `<div class="lg-setup">
     <div class="hd"><b>${S ? '다음 판' : '라이어 게임'}</b><span class="muted small">참가 ${ps.length}명 · 3명부터</span></div>
-    <div class="row"><label>주제 <select id="lg-cat">${opts}</select></label>
-      <label>설명 <select id="lg-laps"><option value="1">한 바퀴</option><option value="2" ${setup.laps === 2 ? 'selected' : ''}>두 바퀴</option></select></label></div>
+    <div class="row"><label>주제 <select id="lg-cat">${opts}</select></label><span class="muted small">설명은 한 바퀴씩 — 더 할지는 투표로</span></div>
     <div class="row"><span class="muted small">${when}</span><button id="lg-start" ${ok ? '' : 'disabled'}>지금 시작</button></div>
   </div>`;
 }
@@ -453,7 +488,7 @@ async function moreMenu(id) {
 export function initLiar() {
   share.on('msg', onMsg);
   share.on('list', () => { render(); if (isHost()) broadcast(); });
-  share.on('room', (on) => { if (!on) { S = null; draft.say = draft.re = draft.guess = ''; replyTo = null; lastSent = ''; nextUntil = 0; away = []; setup = { cat: 'any', laps: 1 }; Object.assign(mine, { gid: null, joined: false, role: null, pay: null, vote: null }); share.dot(false); } });
+  share.on('room', (on) => { if (!on) { S = null; draft.say = draft.re = draft.guess = ''; replyTo = null; lastSent = ''; nextUntil = 0; away = []; setup = { cat: 'any' }; peek = false; seen = { gid: null, total: 0 }; Object.assign(mine, { gid: null, joined: false, role: null, pay: null, vote: null }); share.dot(false); } });
   setInterval(() => { hostTick(); syncMine(); updateClock(); }, 250);
   if (import.meta.env.DEV) window.__liar = { get S() { return S; }, get mine() { return mine; }, start, act }; // 시험용(개발 서버만)
 }

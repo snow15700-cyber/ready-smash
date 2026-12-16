@@ -195,3 +195,26 @@ button { cursor: pointer; }
 .res-list .re:hover .more { visibility: visible; }
 .mine.turn { border-width: 2px; }
 .mine .row .link { padding: 0 3px; }
+
+/* 💬 댓글 칸 접기 (12/16) — 넓으면 오른쪽 좁은 띠, 세로 화면이면 아래 한 줄 */
+.side.folded { width: 56px; padding-left: 0; }
+.fold { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 44px; padding: 10px 0 8px; border: 1px solid #dadce0; border-radius: 10px; background: #fff; color: #3c4043; font-size: 11px; box-shadow: 0 1px 2px rgba(60,64,67,.15); }
+.fold:hover { background: #f1f3f4; }
+.fold .ic { font-size: 18px; line-height: 1; }
+.fold .badge { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #d93025; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.fold .badge[hidden] { display: none; }
+.fold.dot::after { content: ''; position: absolute; bottom: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: #0b57d0; }
+.th-hd .fold-x { margin-left: auto; }
+@media (max-width: 820px) { .side.folded { width: 50px; } }
+@media (max-width: 560px) {
+  .side.folded { width: auto; padding: 6px 8px; }
+  .fold { flex-direction: row; width: 100%; padding: 8px 12px; gap: 8px; font-size: 13px; }
+  .fold .ic { font-size: 16px; }
+  .fold .badge { position: static; }
+  .fold .arr { margin-left: auto; } .fold .arr::after { content: '펼치기 ▴'; color: #0b57d0; font-size: 12px; }
+}
+/* 🔒 내 제시어 — 눌러야 보임 */
+.peek { display: block; width: 100%; margin-top: 4px; padding: 6px 8px; border: 1px dashed #c4c9d0; border-radius: 6px; background: #f8f9fa; color: #5f6368; font-size: 12.5px; text-align: left; cursor: pointer; }
+.peek:hover { background: #f1f3f4; }
+.peek.on { border-style: solid; border-color: #aecbfa; background: #e8f0fe; color: #3c4043; }
+.peek u { color: #0b57d0; text-decoration: none; }

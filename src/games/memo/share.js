@@ -2,7 +2,7 @@
 //  - [공유] → 새 공유 문서 만들기(문서 번호 4자리) / 문서 번호로 열기. 같은 번호를 연 사람끼리 한 방.
 //  - 내 필기는 공유 안 함 — 오른쪽 '댓글' 칸만 같이 봄(3단계부터 라이어 게임이 여기서)
 //  - 명단 = Supabase presence(net.js joinMemo, 들어올 때 한 번만 track) · 방장 = 가장 먼저 연 사람(at이 제일 작은)
-//  - 🙈 Esc = 댓글 칸 접기/펴기 (접어도 방에는 그대로 있음)
+//  - 🙈 Esc 또는 [접기]·💬 = 댓글 칸 접기/펴기 (접어도 방에는 그대로 있음) · 접은 동안 새 글 수를 빨간 숫자로(12/16 사용자)
 //  - 새로고침해도 같은 탭이면 그 문서에 다시 들어감(sessionStorage)
 import { ONLINE, getClient, joinMemo } from '../../net.js';
 import { isBadNick } from '../../nickRules.js';
@@ -47,6 +47,7 @@ let people = [];          // [{ id, nick, at, li }] 들어온 순서
 const gone = new Map();   // id → 나간 것으로 칠 타이머
 const log = [];           // 댓글 칸에 보이는 알림 [{ t, who, text }]
 let hidden = false;
+let unread = 0, dotOn = false; // 접은 동안 새 글 수 · 내 차례 점
 const listeners = { list: [], msg: [], room: [] };
 
 export const share = {
@@ -57,7 +58,8 @@ export const share = {
   get isHost() { return !!me && people[0]?.id === me.id; },
   get hidden() { return hidden; },
   get ui() { return ui; },
-  dot(on) { $('share')?.classList.toggle('dot', !!on); }, // 댓글 칸을 접어 둔 동안 내 차례·투표면 [공유] 단추에 작은 점
+  dot(on) { dotOn = !!on; $('share')?.classList.toggle('dot', dotOn); $('fold')?.classList.toggle('dot', dotOn); }, // 댓글 칸을 접어 둔 동안 내 차례·투표면 작은 점
+  addUnread(n) { unread = Math.min(99, unread + n); badge(); },
   render: () => render(),
   on(ev, fn) { listeners[ev].push(fn); },
   send(payload) { if (link) link.send({ ...payload, from: myId }); },
@@ -156,10 +158,16 @@ function render() {
   const side = $('side');
   side.hidden = !me;
   if (!me) { side.innerHTML = ''; return; }
-  if (hidden) { side.innerHTML = '<div class="empty">댓글 없음</div>'; return; }
+  side.classList.toggle('folded', hidden);
+  if (hidden) {
+    side.innerHTML = `<button class="fold${dotOn ? ' dot' : ''}" id="fold" title="댓글 펼치기 (Esc)"><span class="ic">💬</span><span class="lbl">댓글</span><span class="badge" id="unread" hidden></span><span class="arr"></span></button>`;
+    $('fold').onclick = () => toggleHide(false);
+    badge();
+    return;
+  }
   const host = people[0];
   side.innerHTML = `<div class="thread" id="thread">
-    <div class="th-hd"><b>공유 문서</b><span class="muted">· ${people.length}명</span></div>
+    <div class="th-hd"><b>공유 문서</b><span class="muted">· ${people.length}명</span><button class="link fold-x" id="fold-x" title="댓글 칸 접기 (Esc)">접기</button></div>
     ${log.map((l) => {
       if (!l.id) return `<div class="c sys"><div class="t">${esc(l.text)}</div><small>${l.t}</small></div>`;
       return `<div class="c">${avHtml(l.id, l.nick)}<div><b>${esc(l.nick)}</b><small>${l.t}</small><div class="t muted">${esc(l.text)}</div></div></div>`;
@@ -169,6 +177,7 @@ function render() {
     <div class="th-ft"><span class="muted">${host ? `${esc(host.nick)}${host.id === me.id ? ' (나)' : ''} 님이 진행` : ''}</span><button class="link" id="leave">나가기</button></div>
   </div>`;
   $('leave').onclick = () => leave();
+  $('fold-x').onclick = () => toggleHide(true);
   listeners.list.forEach((f) => f(people)); // 게임 칸(#game) 다시 그리기
 }
 function avHtml(id, nick) {
@@ -179,10 +188,13 @@ async function copyText(t, msg) {
   try { await navigator.clipboard.writeText(t); ui.toast(msg); } catch { ui.toast(`문서 번호: ${t}`); }
 }
 
+function badge() { const b = $('unread'); if (!b) return; b.hidden = !unread; b.textContent = unread > 99 ? '99+' : String(unread); }
+
 // ── 🙈 숨기기 ──
 export function toggleHide(force) {
   if (!me) return false;
   hidden = typeof force === 'boolean' ? force : !hidden;
+  if (!hidden) unread = 0;
   document.body.classList.toggle('game-hidden', hidden);
   render();
   return true;
