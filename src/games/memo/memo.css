@@ -150,3 +150,37 @@ button { cursor: pointer; }
   .body { flex-direction: column; }
   .side { width: auto; max-height: 46%; padding: 0 8px 8px; border-top: 1px solid #dadce0; }
 }
+
+/* ── 3단계 🕵️ 라이어 게임 (댓글처럼) ── */
+.share.dot { position: relative; }
+.share.dot::after { content: ''; position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: #0b57d0; }
+.game:empty { display: none; }
+.game { border-top: 1px solid #f1f3f4; margin-top: 4px; padding-top: 2px; }
+.c .lock { color: #80868b; font-size: 12px; }
+.c .lock b { color: #3c4043; }
+.c.said .g1 { flex: 1; min-width: 0; position: relative; }
+.c.said .t { word-break: break-all; }
+.c .more { position: absolute; right: -4px; top: -2px; border: 0; background: none; color: #9aa0a6; padding: 0 6px; border-radius: 4px; visibility: hidden; }
+.c.said:hover .more { visibility: visible; }
+.c .more:hover { background: #f1f3f4; }
+.c.res .t { margin-top: 2px; }
+.mine { margin: 4px 0; border: 1px solid #0b57d0; border-radius: 8px; padding: 8px 10px; }
+.mine input { border: 0; width: 100%; outline: none; font-size: 13.5px; background: none; }
+.mine .row { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 11.5px; color: #80868b; }
+.mine button { flex: none; background: #0b57d0; color: #fff; border: 0; border-radius: 16px; padding: 5px 14px; font-size: 12.5px; }
+.poll label { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.poll label:hover { background: #f1f3f4; }
+.poll label.on { background: #e8f0fe; }
+.poll.off label { cursor: default; opacity: .7; }
+.picks { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 6px; }
+.picks button { border: 1px solid #dadce0; background: #fff; border-radius: 14px; padding: 4px 10px; font-size: 12.5px; }
+.picks button:hover { background: #e8f0fe; border-color: #aecbfa; }
+.lg-setup { border: 1px solid #e8eaed; border-radius: 8px; padding: 8px 10px; margin: 6px 0 2px; font-size: 12.5px; }
+.lg-setup .hd { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; margin-bottom: 6px; }
+.lg-setup .row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; margin-top: 4px; }
+.lg-setup select { border: 1px solid #dadce0; border-radius: 4px; padding: 2px 4px; font-size: 12.5px; background: #fff; }
+.lg-setup button { flex: none; border: 0; border-radius: 16px; padding: 5px 16px; background: #0b57d0; color: #fff; font-size: 12.5px; }
+.lg-setup button:disabled { background: #c4c9d0; }
+.turn-dots i { display: inline-block; width: 4px; height: 4px; margin: 0 1px; border-radius: 50%; background: #9aa0a6; animation: td 1.2s infinite; }
+.turn-dots i:nth-child(2) { animation-delay: .2s; } .turn-dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes td { 0%, 60%, 100% { opacity: .3; } 30% { opacity: 1; } }

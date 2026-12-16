@@ -5,6 +5,7 @@
 //  - 2단계: 공유 문서(방)·오른쪽 댓글 칸·Esc 숨기기 → share.js / 3단계: 라이어 게임
 import './memo.css';
 import { initShare } from './share.js';
+import { initLiar } from './liar.js';
 import { loadAll, saveDoc, setCur, createDoc, deleteDoc, byRecent, cleanHtml, loadPrefs, savePrefs, UNTITLED, MAX_DOCS } from './store.js';
 
 const $ = (id) => document.getElementById(id);
@@ -315,7 +316,8 @@ addEventListener('keydown', (e) => {
 });
 
 // ── 공유 문서 (2단계, share.js) — 오른쪽 위 동그라미·[공유]·댓글 칸·Esc ──
-initShare({ toast });
+initShare({ toast, modal });
+initLiar();
 
 // 시작
 applyPrefs();

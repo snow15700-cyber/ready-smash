@@ -4,7 +4,8 @@
 //  - 명단 = Supabase presence(net.js joinMemo, 들어올 때 한 번만 track) · 방장 = 가장 먼저 연 사람(at이 제일 작은)
 //  - 🙈 Esc = 댓글 칸 접기/펴기 (접어도 방에는 그대로 있음)
 //  - 새로고침해도 같은 탭이면 그 문서에 다시 들어감(sessionStorage)
-import { joinMemo, makeCode, normalizeCode } from '../../net.js';
+import { ONLINE, getClient, joinMemo, makeCode, normalizeCode } from '../../net.js';
+import { isBadNick } from '../../nickRules.js';
 
 export const MAX_PEOPLE = 8;
 const SS_ROOM = 'memo-room', SS_ID = 'memo-id', LS_NICK = 'memo-nick';
@@ -17,7 +18,24 @@ const str = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
 const ss = { get(k) { try { return sessionStorage.getItem(k); } catch { return null; } }, set(k, v) { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch { /* */ } } };
 const ls = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* */ } } };
 
-export const loggedIn = () => !!ls.get('smash-token'); // 게임에 로그인한 적 있는 브라우저 (자유 글자는 로그인한 사람만 — 3단계에서 서버로 한 번 더 확인)
+// 로그인: 게임과 같은 열쇠(smash-token, ?acct=2면 smash-token-2 — account.js와 같게)를 서버에 한 번 물어 진짜 닉네임을 받음.
+//  로그인한 사람 = 그 닉네임으로만 보임(신고 때문에 이름 못 바꿈) · 자유 글자(라이어 설명)는 로그인한 사람만 (memo.md 5장)
+const ACCT = new URLSearchParams(location.search).get('acct');
+const TOKEN_KEY = 'smash-token' + (ACCT ? `-${ACCT}` : '');
+export const token = () => ls.get(TOKEN_KEY);
+export async function rpc(fn, args) {
+  try {
+    if (!ONLINE) return (await import('../../localServer.js')).localServer(fn, args);
+    const { data, error } = await getClient().rpc(fn, args);
+    if (error) throw error;
+    return data || { status: 'error' };
+  } catch (e) { console.warn('[memo]', fn, e); return { status: 'error' }; }
+}
+let whoP = null;
+export function whoAmI() { // → 닉네임 | null(손님)
+  if (!token()) return Promise.resolve(null);
+  return (whoP ||= rpc('pingpong_me', { p_token: token() }).then((r) => (r?.status === 'ok' && r.player?.nick ? str(r.player.nick, 10) : null)).then((n) => { if (!n) whoP = null; return n; }));
+}
 const myId = ss.get(SS_ID) || (() => { const v = Math.random().toString(36).slice(2, 12); ss.set(SS_ID, v); return v; })();
 const myNick = () => str(ls.get(LS_NICK), 10) || str(ls.get('smash-nick'), 10) || '';
 
@@ -36,6 +54,9 @@ export const share = {
   get host() { return people[0] || null; },
   get isHost() { return !!me && people[0]?.id === me.id; },
   get hidden() { return hidden; },
+  get ui() { return ui; },
+  dot(on) { $('share')?.classList.toggle('dot', !!on); }, // 댓글 칸을 접어 둔 동안 내 차례·투표면 [공유] 단추에 작은 점
+  render: () => render(),
   on(ev, fn) { listeners[ev].push(fn); },
   send(payload) { if (link) link.send({ ...payload, from: myId }); },
   colorOf,
@@ -45,11 +66,11 @@ function colorOf(id) { const i = people.findIndex((p) => p.id === id); return CO
 const firstChar = (n) => [...(n || '?')][0];
 
 // ── 들어가기·나가기 ──
-function enter(c, nick) {
+function enter(c, nick, li) {
   leave(true);
   code = c;
   const at = +ss.get(SS_ROOM + '-at') && ss.get(SS_ROOM) === c ? +ss.get(SS_ROOM + '-at') : Date.now();
-  me = { id: myId, nick, at, li: loggedIn() ? 1 : 0 };
+  me = { id: myId, nick, at, li: li ? 1 : 0 };
   ss.set(SS_ROOM, c); ss.set(SS_ROOM + '-at', String(at)); ss.set(SS_ROOM + '-nick', nick); // 새로고침 땐 이 탭이 쓰던 이름 그대로
   people = [me];
   log.length = 0;
@@ -166,11 +187,16 @@ export function toggleHide(force) {
 }
 
 // ── [공유] 창 ──
-function openDialog() {
+let opening = false;
+async function openDialog() {
+  if (document.querySelector('.modal-bg') || opening) return;
+  opening = true;
+  const acc = me ? null : await whoAmI();
+  opening = false;
   if (document.querySelector('.modal-bg')) return;
   const bg = document.createElement('div');
   bg.className = 'modal-bg';
-  const nick = myNick();
+  const nick = acc || myNick();
   bg.innerHTML = me ? `<div class="modal share-dlg" role="dialog">
       <h3>공유 문서</h3>
       <p>문서 번호 <b class="code">${esc(code)}</b> · ${people.length}명이 보고 있어요</p>
@@ -178,7 +204,8 @@ function openDialog() {
       <div class="btns"><button data-a="leave">문서 닫기</button><button data-a="copy">번호 복사</button><button data-a="x" class="pri">확인</button></div>
     </div>` : `<div class="modal share-dlg" role="dialog">
       <h3>공유</h3>
-      <label class="fld">내 이름 <input id="sh-nick" maxlength="10" value="${esc(nick)}" placeholder="다른 사람에게 보일 이름" /></label>
+      <label class="fld">내 이름 <input id="sh-nick" maxlength="10" value="${esc(nick)}" placeholder="다른 사람에게 보일 이름" ${acc ? 'disabled' : ''} />
+        <span class="muted small">${acc ? '로그인한 이름으로 보여요' : '손님은 구경만 할 수 있어요 — 게임에 로그인하면 같이 해요'}</span></label>
       <div class="opt"><b>새 공유 문서 만들기</b><p class="muted">문서 번호 4자리가 생겨요. 같이 할 사람에게 알려 주세요.</p><button data-a="new" class="pri">만들기</button></div>
       <div class="opt"><b>문서 번호로 열기</b><div class="row"><input id="sh-code" maxlength="4" placeholder="예: AB12" autocomplete="off" spellcheck="false" /><button data-a="join" class="pri">열기</button></div></div>
       <p class="muted small">내 필기는 공유되지 않아요. 오른쪽 댓글 칸만 같이 봐요.</p>
@@ -192,6 +219,8 @@ function openDialog() {
   const getNick = () => {
     const n = str($('sh-nick')?.value, 10);
     if (!n) { ui.toast('내 이름을 적어 주세요'); $('sh-nick').focus(); return null; }
+    if (acc) return acc;
+    if (isBadNick(n)) { ui.toast('그 이름은 쓸 수 없어요'); $('sh-nick').focus(); return null; }
     ls.set(LS_NICK, n);
     return n;
   };
@@ -199,12 +228,12 @@ function openDialog() {
     if (a === 'x') return close();
     if (a === 'leave') { close(); return leave(); }
     if (a === 'copy') return copyText(code, `문서 번호 ${code} 복사됨`);
-    if (a === 'new') { const n = getNick(); if (!n) return; close(); enter(makeCode(), n); ui.toast('공유 문서를 만들었어요 — 오른쪽 위 번호를 알려 주세요'); return; }
+    if (a === 'new') { const n = getNick(); if (!n) return; close(); enter(makeCode(), n, !!acc); ui.toast('공유 문서를 만들었어요 — 오른쪽 위 번호를 알려 주세요'); return; }
     if (a === 'join') {
       const c = normalizeCode($('sh-code').value || '');
       if (c.length !== 4) { ui.toast('문서 번호 4자리를 적어 주세요'); $('sh-code').focus(); return; }
       const n = getNick(); if (!n) return;
-      close(); enter(c, n);
+      close(); enter(c, n, !!acc);
     }
   };
   bg.addEventListener('click', (e) => { if (e.target === bg) close(); const b = e.target.closest('button[data-a]'); if (b) act(b.dataset.a); });
@@ -225,6 +254,6 @@ export function initShare(deps) {
   addEventListener('beforeunload', () => { if (link) { link.untrack(); link.leave(); } });
   const again = ss.get(SS_ROOM);
   const againNick = str(ss.get(SS_ROOM + '-nick'), 10) || myNick();
-  if (again && /^[A-Z0-9]{4}$/.test(again) && againNick) enter(again, againNick); // 새로고침 → 같은 문서로
-  else render();
+  render();
+  if (again && /^[A-Z0-9]{4}$/.test(again) && againNick) whoAmI().then((acc) => { if (!me) enter(again, acc || againNick, !!acc); }); // 새로고침 → 같은 문서로
 }
