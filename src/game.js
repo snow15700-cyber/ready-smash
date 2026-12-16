@@ -416,6 +416,7 @@ export class Game {
         this.net.seed = ev.seed;
         this.net.nextIdx = ev.shotIdx || 0;
         this.score = ev.score;
+        this.order = hitOrder(this.mode, ev.score[0] + ev.score[1]);
         if (this.mode !== 'ai') this.hud.score(this.score);
         break;
       case 'serveReady':
@@ -429,6 +430,7 @@ export class Game {
         this.w.smashLook.clear();
         this.wait = null;
         this.server = ev.server;
+        if (ev.score) this.order = hitOrder(this.mode, ev.score[0] + ev.score[1]); // 2v2는 1점마다 받는 짝이 바뀜
         this.turn = ev.turn ?? 0;
         this.segs = null;
         this.expect = null;

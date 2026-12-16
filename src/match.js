@@ -130,11 +130,14 @@ function aiPlan(incoming) {
   return { grade, dt, dir };
 }
 
-// 치는 순서 (선수 = {side, slot}). 2v2는 A1 → B1 → A2 → B2, 1v1·AI는 두 명이 번갈아
-export function hitOrder(mode) {
-  return mode === '2v2'
-    ? [{ side: 0, slot: 0 }, { side: 1, slot: 0 }, { side: 0, slot: 1 }, { side: 1, slot: 1 }]
-    : [{ side: 0, slot: 0 }, { side: 1, slot: 0 }];
+// 치는 순서 (선수 = {side, slot}). 1v1·AI는 두 명이 번갈아.
+// 2v2는 1점마다 받는 짝이 바뀜(12/16 사용자 요청): 짝수 점 A1 → B1 → A2 → B2 / 홀수 점 A1 → B2 → A2 → B1.
+// 서브는 turn = (점수 합) % 4 → A1 · B2 · A2 · B1 순으로 네 명 모두 한 번씩 (받는 사람도 B1 · A2 · B2 · A1 모두 한 번씩)
+// points = 지금까지 난 점수의 합 (방장과 모든 화면이 같은 점수로 같은 순서를 만든다)
+export function hitOrder(mode, points = 0) {
+  if (mode !== '2v2') return [{ side: 0, slot: 0 }, { side: 1, slot: 0 }];
+  const b = points % 2 ? [1, 0] : [0, 1];
+  return [{ side: 0, slot: 0 }, { side: 1, slot: b[0] }, { side: 0, slot: 1 }, { side: 1, slot: b[1] }];
 }
 
 export class Match {
@@ -269,7 +272,8 @@ export class Match {
           this.pending = { t: now + 1.2, fn: () => this.emit({ type: 'gameOver', winner: a > b ? 0 : 1, score: [...this.score] }) };
           return;
         }
-        // 1점마다 서브 교대 (2v2는 A1 → B1 → A2 → B2 순서)
+        // 1점마다 서브 교대 (2v2는 받는 짝도 바뀜, hitOrder)
+        this.order = hitOrder(this.mode, a + b);
         this.turn = (a + b) % this.order.length;
         this.server = this.order[this.turn].side;
         this.pending = { t: now + 1.4, fn: (n) => this.readyServe(n) };
@@ -295,6 +299,7 @@ export class Match {
     this.phase = 'point';
     this.expect = null;
     const [a, b] = this.score;
+    this.order = hitOrder(this.mode, a + b);
     this.turn = (a + b) % this.order.length;
     this.server = this.order[this.turn].side;
     this.emit({ type: 'let', side, slot, left: LET_MAX - this.lets[key] });
