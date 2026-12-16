@@ -281,6 +281,6 @@ export function endIntro(start = true) {
     c.group.visible = slot === 0 || mode === '2v2';
     c.setOpacity(isMe ? 0.38 : 1, isMe ? 0.9 : 1);
   }
-  hud.toast(mode === '2v2' ? '2v2 시작! A1 → B1 → A2 → B2 순서로 쳐요' : '경기 시작! 5점 먼저 내면 승리', 2000);
+  hud.toast(mode === '2v2' ? '2v2 시작! 팀원과 번갈아 치고, 받는 짝은 1점마다 바뀌어요' : '경기 시작! 5점 먼저 내면 승리', 2000);
   if (match && room && room.host) match.start(performance.now() / 1000);
 }
