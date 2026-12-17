@@ -517,7 +517,19 @@ function composer() {
   return `<div class="mine one"><input id="lg-say" data-mode="chat" maxlength="${MAX_TEXT}" placeholder="💬 채팅 — 모두에게 보여요 (${MAX_TEXT}자)" autocomplete="off" /><button id="lg-send">보내기</button>${rb}</div>`;
 }
 
+// ⌨️ 한글 조합 지키기(10장 ①): 입력 칸을 다시 만들면 치던 글자('ㅎ'+'ㅏ')가 끊겨 오타가 남
+// → 조합 중엔 다시 그리기를 잠깐 미루고(최대 0.8초), 입력 칸 모양이 같으면 그 칸은 그대로 둠
+let composing = false, composeAt = 0, renderLater = false;
+const compKey = (html) => html.replace(/<span class="clk">[^<]*<\/span>/g, '').replace(/<button id="lg-send"[^>]*>[^<]*<\/button>/, '[send]');
+const isEnter = (e) => e.key === 'Enter' && !e.isComposing && e.keyCode !== 229; // 229 = 조합 중(맥 사파리 등)
+function trackIme(el) {
+  el.addEventListener('compositionstart', () => { composing = true; composeAt = Date.now(); });
+  el.addEventListener('compositionend', () => { composing = false; if (renderLater) { renderLater = false; setTimeout(render, 0); } });
+  el.addEventListener('blur', () => { composing = false; if (renderLater) { renderLater = false; setTimeout(render, 0); } });
+}
 function render() {
+  if (composing && Date.now() - composeAt < 800) { renderLater = true; return; }
+  composing = false; renderLater = false;
   countUnread();
   const tk = S && turnId() === meId() && meId() ? `${S.gid}:${S.n}:${S.turn}` : '';
   if (tk && tk !== lockKey) { lockKey = tk; lockUntil = Date.now() + SAY_LOCK_MS; draft.say = ''; } // 내 차례 시작 → 3초 잠금 · 설명 칸은 빈 칸으로(치던 채팅 글은 채팅 칸에)
@@ -530,17 +542,28 @@ function render() {
   const ch = $('lg-chat'), atBottom = !ch || ch.scrollHeight - ch.scrollTop - ch.clientHeight < 40;
   const chTop = ch?.scrollTop || 0, bdTop = $('lg-board')?.scrollTop || 0;
   const board = boardHtml();
-  g.innerHTML = headHtml() + board + chatHtml() + actHtml() + composer();
+  const comp = composer(), ck = compKey(comp);
+  const oldComp = g.querySelector(':scope > [data-comp]');
+  const reuse = oldComp && oldComp.dataset.comp === ck ? oldComp : null; // 입력 칸 그대로 두기(포커스·조합 안 끊김)
+  if (reuse) {
+    [...g.children].forEach((el) => { if (el !== reuse) el.remove(); });
+    reuse.insertAdjacentHTML('beforebegin', headHtml() + board + chatHtml() + actHtml());
+  } else {
+    g.innerHTML = headHtml() + board + chatHtml() + actHtml() + comp;
+    const nc = g.lastElementChild;
+    if (comp && nc) nc.dataset.comp = ck;
+  }
   g.classList.toggle('has-board', !!board); // 세로로 긴 창: 설명판 | 채팅 나란히 (memo.css)
   const say = $('lg-say');
-  if (say) {
+  if (say && !reuse) {
     const mode = say.dataset.mode;
     say.value = draft[mode];
     if ((keep && keep[0] === 'lg-say') || typing || mode === 'say') { say.focus({ preventScroll: true }); if (keep && keep[3] === mode) say.setSelectionRange(keep[1], keep[2]); }
     say.oninput = () => { draft[mode] = say.value; };
     say.onfocus = () => { typing = true; };
     say.onblur = () => { typing = false; };
-    say.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sendSay(); } };
+    say.onkeydown = (e) => { if (isEnter(e)) { e.preventDefault(); sendSay(); } };
+    trackIme(say);
     $('lg-send').onclick = sendSay;
   }
   g.querySelectorAll('[data-rx]').forEach((el) => { el.onclick = () => { const [k, e] = el.dataset.rx.split('|'); act('rx', { k, e }); }; });
@@ -558,7 +581,8 @@ function render() {
     if (!keep || keep[0] === 'lg-guess') { gIn.focus({ preventScroll: true }); if (keep) gIn.setSelectionRange(keep[1], keep[2]); }
     gIn.oninput = () => { draft.guess = gIn.value; };
     const go = () => { const w = str(gIn.value, 20); if (w) guess(w); };
-    gIn.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); go(); } };
+    gIn.onkeydown = (e) => { if (isEnter(e)) { e.preventDefault(); go(); } };
+    trackIme(gIn);
     $('lg-gsend').onclick = go;
   }
   const back = $('lg-back');
@@ -583,12 +607,12 @@ function sendSay() {
   if (el.dataset.mode === 'chat') {
     if (Date.now() - lastChat < CHAT_GAP) { share.ui.toast('조금 천천히 써 주세요'); return; }
     lastChat = Date.now();
-    draft.chat = '';
+    draft.chat = ''; el.value = '';
     act('chat', { tx });
     return;
   }
   if (sayLocked()) { share.ui.toast(`잘못 보내지 않게 ${lockLeft()}초만 기다려 주세요`); return; }
-  draft.say = '';
+  draft.say = ''; el.value = '';
   act('say', tx);
 }
 function resultHtml() {
