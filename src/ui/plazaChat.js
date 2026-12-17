@@ -39,7 +39,7 @@ def(110, '😋 배고프다…');
 def(111, '😋 맛점하세요!', 'bye');
 def(112, '🙇 잘 부탁드려요!', 'hi');
 def(113, '😎 오늘 손 좀 풀리네요');
-def(119, '📸 여기서 사진 찍어요!', 'invite', { a: 405 });
+def(119, '📸 여기서 사진 찍어요!', 'invite', { a: 405, pin: 'me' }); // 📍 내 자리
 def(120, '🖼️ 다 같이 네컷 찍어요!', 'invite', { a: 405 });
 def(121, '🌟 소원 달고 왔어요', 'brag');
 def(122, '✨ 트리 진짜 예쁘다');
@@ -50,6 +50,7 @@ def(126, '😭 또 꽝이야…');
 def(127, '🍀 행운을 빌어 주세요!', 'bye');
 def(128, '✨ 그거 전설이에요?');
 def(129, '🚶 둘레길 산책 갈래요?', 'invite', { a: 402 });
+def(150, '🐱 여기 고양이 있어요!', 'brag', { pin: 'cat' }); // 📍 가장 가까운 고양이 (8m 안)
 // 🏓 경기 중 점수 사이 전용 (0-3, 130번대)
 def(131, '🔥 한 번 더!', 'fight'); def(132, '💪 한 점만 더!', 'fight'); def(133, '🔥 듀스다!', 'brag'); def(134, '🔥 가 봅시다!', 'fight');
 def(135, '💥 받아 보시죠~', 'brag'); def(136, '💥 그걸 치네…', 'praise'); def(137, '😎 봤죠?', 'brag'); def(138, '😰 한 점만…');
@@ -68,7 +69,7 @@ def(308, ([w, l]) => `📊 오늘 ${w}승 ${l}패!`, 'brag', { n: [[0, 999], [0,
   v: () => { const c = account.chat; return c && c.w + c.l > 0 ? [c.w, c.l] : null; } });
 // ── 4 🎣 낚시
 def(311, '🎣 같이 낚시해요~', 'invite', { a: 403 });
-def(312, '🫧 여기 기포!', 'brag');
+def(312, '🫧 여기 기포!', 'brag', { pin: 'bubble' }); // 📍 가장 가까운 기포
 def(314, '😮 뭔가 무거운 게 걸렸다!!');
 def(315, ([i, x]) => `🐟 ${SPECIES[i].name} ${d1(x)}cm 낚았다!`, 'brag', { n: [[0, SPECIES.length - 1], [1, 9999]], ph: '🐟 ○○ Ocm 낚았다!',
   v: () => (last && Date.now() - last.t < LAST_FRESH ? [last.i, Math.round(last.cm * 10)] : null) });
@@ -155,6 +156,7 @@ const SCENES = {
   boat: ['🐋 부두 배', [[321], [322], [324], [326]]],
   xmas: ['🎄 트리 앞', [[119, 120], [121], [122], [123]]],
   gacha: ['🛒 뽑기 뒤', [[124], [125], [126], [127]]],
+  cat: ['🐱 고양이 옆', [null, [150], null, null]], // 2칸 📣 알려 주기만 바꿈
 };
 // 장면 한 칸 → 번호 (말할 수 있는 첫 것, 없으면 첫 것 = 흐리게)
 const pickSlot = (ids) => ids.find((c) => myPhrase(c)) ?? ids[0];
@@ -230,6 +232,8 @@ export function myPhrase(c) {
   const v = p.v?.();
   return v ? { v, text: p.t(v) } : null;
 }
+// 📍 가리키는 문구: 'me' 내 자리 · 'bubble' 가장 가까운 기포 · 'cat' 가장 가까운 고양이 | null
+export const pinOf = (c) => P[c]?.pin || null;
 export const phraseHint = (c) => P[c]?.ph || (typeof P[c]?.t === 'string' ? P[c].t : '');
 
 // 🎣 낚시로 잡았을 때 (ui/fishing.js): '방금 ○○ Ocm' + 오늘 잡은 수·최고 기록을 서버에 다시 묻지 않고 더함

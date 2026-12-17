@@ -15,6 +15,7 @@ import { SPECIES } from '../fishing/rules.js';
 import { COATS, makeCat, setCatWear } from './models.js';
 import { playMeow } from '../../audio.js';
 import { followList, setHome } from './follow.js';
+import { pinFind } from '../../ui/chatPin.js';
 // '야옹' (고양이마다 음높이 COATS.meow) — 한 마리가 1초 안에 또 울지 않게
 const meowT = {};
 function meow(id, kind = 'hi', delay = 0) {
@@ -371,6 +372,12 @@ function frame(now, p) {
   }
 }
 // 점검·디버그: window.__smash.cats
+// 💬 📍 '🐱 여기 고양이 있어요!' — 8m 안 가장 가까운 보이는 고양이 자리
+pinFind.cat = (x, z) => {
+  let best = null, bd = 8;
+  for (const c of cats || []) { if (!c.g.visible) continue; const d = Math.hypot(c.cur.x - x, c.cur.z - z); if (d < bd) { bd = d; best = [c.cur.x, c.cur.z]; } }
+  return best;
+};
 export const catsDebug = { get cats() { return cats; }, get follow() { return myFollows[0] || null; }, get follows() { return myFollows; }, get others() { return others; }, call: () => callCats(fishSpot() ? [fishSpot().x, fishSpot().z] : plazaApi.pos(), true), pet: (id) => { openPop(cats.find((c) => c.id === id)); pet(cats.find((c) => c.id === id)); }, get petting() { return petting; }, PET, openPop: (id) => openPop(cats.find((c) => c.id === id)), feed: (id) => feed(cats.find((c) => c.id === id)), catAt };
 
 // ── 4단계: 데리고 다니는 고양이 (♥3 따라옴 · ♥4 로그인하면 마중 · ♥5는 탁구할 때 matchCat.js) ──

@@ -11,6 +11,7 @@ import { activeBubbles, ALL_LEGEND_PADDLES, CATCH, dryCorner, GENRE_LABEL, stand
 import { makeBobber, makeBubbleFx, makeLine, makeRod, makeSplashes, seaHeight } from '../games/fishing/world.js';
 import { PIER, STAIRS, stairAt } from '../campusLayout.js';
 import { addon, plazaApi, registerAddon } from './plazaAddons.js';
+import { pinFind } from './chatPin.js';
 import { noteCatch, setDexCounter } from './plazaChat.js';
 import { logNews } from './plazaLog.js';
 import { easeInOut, orbitBlend } from '../plazaView.js';
@@ -352,6 +353,12 @@ const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 const inPierZone = (p) => p[1] > STAIRS[0].z0 - 0.3 && p[0] > PIER.x0 - 0.5 && p[0] < PIER.x1 + 0.5;
 let pb = null, pbSync = false;
 const pbSeen = new Set();
+// 💬 📍 '🫧 여기 기포!' — 지금 올라와 있는 기포 중 40m 안 가장 가까운 자리
+pinFind.bubble = (x, z) => {
+  let best = null, bd = 40;
+  for (const b of activeBubbles(srvNow() / 1000)) { const d = Math.hypot(b.x - x, b.z - z); if (d < bd) { bd = d; best = [b.x, b.z]; } }
+  return best;
+};
 function pierBubbles(now, p) {
   const zone = !!p && !on && curScreen === 'lobby' && inPierZone(p);
   if (!pb) { if (!zone) return; const fx = makeSplashes(world.scene); pb = { fx, bfx: makeBubbleFx(world.scene, fx), last: now, was: false }; }

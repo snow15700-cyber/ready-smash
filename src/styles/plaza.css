@@ -479,3 +479,10 @@ html.lite-glass .pz-who, html.lite-glass .first-steps { backdrop-filter: none; -
 .qc-match .pz-qbar { display: flex; gap: 3px; padding: 3px; border-radius: 12px; background: rgba(20,28,48,.72); border: 1px solid rgba(255,255,255,.18); }
 :is(.lobby, .qc-match) .pz-qbar button.qk.off { opacity: .3; pointer-events: none; }
 .lobby .pz-qbar button.qmute { display: none; }
+
+/* 💬 📍 가리키기 — 화면 밖 핀은 가장자리 화살표 (ui/chatPin.js) */
+.pz-pinarrow { position: fixed; z-index: 4; transform: translate(-50%, -50%); pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  font: 700 12px var(--font-ui); color: #2b2a33; }
+.pz-pinarrow.hidden { display: none; }
+.pz-pinarrow i { font-style: normal; font-size: 22px; line-height: 1; color: #ffd23f; text-shadow: 0 0 4px rgba(0,0,0,.55); }
+.pz-pinarrow span { padding: 2px 8px; border-radius: 999px; background: rgba(255,210,63,.92); box-shadow: 0 2px 6px rgba(0,0,0,.25); white-space: nowrap; }

@@ -30,7 +30,8 @@ import { cleanWalk, createPlazaView, planWalk, posAt } from '../plazaView.js';
 import { addons, plazaApi } from './plazaAddons.js';
 import { initKeys } from './plazaKeys.js'; // ⌨️ WASD 걷기
 import { doEmote } from './plazaEmote.js';
-import { PHRASES, lastMatchInfo, myPhrase, phraseText } from './plazaChat.js';
+import { PHRASES, lastMatchInfo, myPhrase, phraseText, pinOf } from './plazaChat.js';
+import { createChatPins, pinFind } from './chatPin.js';
 import { initQuickChat } from './quickChat.js';
 import { chatMuted, matchChat, matchChatHooks, matchSay, setChatMuted } from './matchChat.js';
 import { BF_BOAT, FOUNTAIN, PIER } from '../campusLayout.js';
@@ -297,6 +298,10 @@ function onMsg(link, m) {
   pz.lastSay.set(m.id, now);
   view.say(m.id, text);
   logSay(pz.people.get(m.id).nick, text, pz.people.get(m.id).guest); // 📜 기록 창
+  if (pinOf(String(m.c)) && Array.isArray(m.at) && m.at.length === 2) { // 📍 말한 사람 40m 안 자리만 (엉뚱한 자리 막기)
+    const q = pz.people.get(m.id), a = q.w && posAt(q.w, Date.now()), x = m.at[0] / 10, z = m.at[1] / 10;
+    if (a && Number.isFinite(x) && Number.isFinite(z) && Math.hypot(x - a[0], z - a[1]) < 40) showPin(m.id, q.nick, x, z, false);
+  }
   { const q = pz.people.get(m.id), a = q.w && posAt(q.w, Date.now()), me = posAt(pz.myW, Date.now()); // 💬 15m 안이면 2번 대답 대상
     if (a) qc.heard(q, String(m.c), m.v, Math.hypot(a[0] - me[0], a[1] - me[1])); }
   for (const a of addons()) a.onSay?.(pz.people.get(m.id), text);
@@ -675,11 +680,25 @@ function say(c) {
   const now = performance.now() / 1000;
   if (now - pz.sayT < SAY_GAP) { hud.toast('잠깐만요, 조금 뒤에 말할 수 있어요', 1200); return false; }
   pz.sayT = now;
-  pz.link?.send(p.v ? { k: 'say', id: myId, c: +c, v: p.v } : { k: 'say', id: myId, c: +c });
+  const at = pinAt(String(c)); // 📍 가리키는 문구면 그 자리 (10cm 단위 정수)
+  const m = { k: 'say', id: myId, c: +c };
+  if (p.v) m.v = p.v;
+  if (at) m.at = [Math.round(at[0] * 10), Math.round(at[1] * 10)];
+  pz.link?.send(m);
   view.say(myId, p.text);
+  if (at) showPin(myId, myNick(), at[0], at[1], true);
   logSay(myNick(), p.text, !account.loggedIn);
   return true;
 }
+// 📍 가리키기 (4단계): '🫧 여기 기포!' = 가장 가까운 기포 · '🐱 여기 고양이 있어요!' = 가장 가까운 고양이 · '📸 여기서 사진' = 내 자리
+function pinAt(c) {
+  const k = pinOf(c);
+  if (!k) return null;
+  const [x, z] = posAt(pz.myW, Date.now());
+  return k === 'me' ? [x, z] : pinFind[k]?.(x, z) || null;
+}
+const pins = createChatPins(view.root, world.camera, world.renderer.domElement);
+function showPin(id, nick, x, z, mine) { pins.add(id, nick, x, z, mine, PLAZA.heightAt?.(x, z) ?? 0); }
 // 1번 상황 추천의 장면: 방금 일(경기 끝·뽑기) → 있는 곳(탁구대·선착장·부두 배·트리) → 시간(쉬는 시간 끝 5분 전·점심) → 기본
 function chatCtx() {
   const now = Date.now(), lm = lastMatchInfo(), lg = account.lastGacha;
@@ -692,6 +711,7 @@ function chatCtx() {
   if (x > PIER.x0 - 1 && x < PIER.x1 + 1 && z > PIER.z0 - 2 && z < PIER.z1 + 1) return { scene: 'pier', dress };
   if (near(BF_BOAT.x, BF_BOAT.z, 10)) return { scene: 'boat', dress };
   if (SEASON_XMAS && near(FOUNTAIN[0], FOUNTAIN[1], 9)) return { scene: 'xmas', dress };
+  if (pinFind.cat?.(x, z)) return { scene: 'cat', dress }; // 🐱 8m 안에 고양이
   const b = breakAt();
   if (b) { const left = b.end - breakNow(); return { scene: left <= 5 * 60e3 ? 'break' : left > 12 * 60e3 ? 'lunch' : null, dress }; }
   return { scene: null, dress };
@@ -871,6 +891,7 @@ export function plazaFrame(now) {
   const walking = pz.route.length > 0 || Math.hypot(p[0] - pz.myW.to[0], p[1] - pz.myW.to[1]) > 0.05;
   for (const a of addons()) { if (!a.frame) continue; pt = pnow(); a.frame(now, p, walking); plap('콘텐츠 ' + a.id, pt); }
   qc.frame(); // 💬 🙋 콜 단추 자리 (있을 때만)
+  pins.frame(pz.shown && curScreen === 'lobby'); // 💬 📍 가리키기 (있을 때만)
   pt = pnow();
   autoUpdates();
   plap('업데이트 알림', pt);
@@ -952,6 +973,6 @@ function rmJump([x, z], msg = '') {
 }
 
 export const plazaDebug = {
-  pz, myId, keys, spot: onSpot, view, get sky() { return sky; }, walkTo, say, PHRASES, phraseText, log: logDebug, fakeList: (list) => onList(pz.link, list), fakeState: (m) => onState(m), fakeMsg: (m) => onMsg(pz.link, m), get kimN() { return pz.kimN; },
+  pz, myId, keys, spot: onSpot, view, get sky() { return sky; }, walkTo, say, get pins() { return pins; }, chatCtx, PHRASES, phraseText, log: logDebug, fakeList: (list) => onList(pz.link, list), fakeState: (m) => onState(m), fakeMsg: (m) => onMsg(pz.link, m), get kimN() { return pz.kimN; },
   bubble: bub, get mwave() { return matchWaveDebug(); }, seat: setSeated, call: sendCall, callKim, person: onPerson, invite: sendInvite, sit: onSeat, table: onTable, kim: onKim, ready: toggleReady, unseat, state: tableState, afk: () => { pz.lastAct -= AFK_MS + 1000; },
 };
