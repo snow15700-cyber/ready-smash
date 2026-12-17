@@ -65,6 +65,10 @@ export const RECV_LAG_MAX = 0.2;
 // 실점 대신 점수 없이 다시 서브. 선수마다 한 경기에 LET_MAX번까지 (그다음부터는 원래대로 실점)
 export const LET_LATE = 0.3;
 export const LET_MAX = 3;
+// ⏱️ 자동 서브 (사용자 확정 12/17): 1대1·2대2에서 서브할 사람이 SERVE_AUTO초 동안 토스하지 않으면 방장이 대신 서브.
+// 마지막 SERVE_CD초는 모든 화면에 3·2·1 카운트다운. 서브 헛스윙으로 다시 서브할 땐 시간을 새로 주지 않음(카운트다운은 다 보이게)
+export const SERVE_AUTO = 10;
+export const SERVE_CD = 3;
 
 // 한 번의 타격 결과 계산. 방장과 상대 PC가 같은 입력이면 똑같은 결과가 나온다 (상대 PC의 예측용)
 // incoming: 지금 받는 공의 종류 ('chance' | 'smash' | null), dt: 이상적인 타격 시각과의 차이
@@ -167,6 +171,7 @@ export class Match {
     this.rally = 0;
     this.incoming = null; // 지금 날아가는 공의 종류 ('chance' | 'smash' | null)
     this.pending = null; // 예약된 다음 동작 {t, fn}
+    this.autoAt = null; // ⏱️ 자동 서브 시각 (사람이 서브할 차례일 때만)
   }
 
   isBot(side, slot = 0) { return this.bots.has(`${side}:${slot}`); }
@@ -176,12 +181,16 @@ export class Match {
     this.readyServe(now);
   }
 
-  readyServe(now) {
+  // again = 서브 헛스윙 뒤 다시 서브 (⏱️ 자동 서브 시간을 새로 주지 않음)
+  readyServe(now, again = false) {
     if (this.mode === 'ai') this.turn = 0; // AI 모드는 항상 내가 서브
     this.phase = 'serve';
     // 김제빵 차례면 잠깐 뒤 스스로 토스
     const who = this.order[this.turn];
-    if (this.isBot(who.side, who.slot)) this.pending = { t: now + 1.3, fn: (n) => this.toss(who.side, n, (Math.random() - 0.5) * 0.4, who.slot) };
+    const bot = this.isBot(who.side, who.slot);
+    if (bot) this.pending = { t: now + 1.3, fn: (n) => this.toss(who.side, n, (Math.random() - 0.5) * 0.4, who.slot) };
+    // ⏱️ 사람이 서브할 차례면 SERVE_AUTO초 뒤 자동 서브 (혼자 하기는 기다리는 사람이 없어서 안 함)
+    this.autoAt = this.mode === 'ai' || bot ? null : again && this.autoAt ? Math.max(this.autoAt, now + SERVE_CD) : now + SERVE_AUTO;
     this.segs = null;
     this.expect = null;
     this.rally = 0;
@@ -189,11 +198,12 @@ export class Match {
     this.late = null;
     this.missed = null;
     // order: 치는 순서를 방장이 직접 알려 줌 (12/16 — 화면마다 자기 코드로 계산하면, 업데이트 전 창을 연 사람은 순서가 달라 서브할 사람이 안 나타났다)
-    this.emit({ type: 'serveReady', server: this.server, turn: this.turn, score: [...this.score], order: this.order.map((o) => ({ ...o })) });
+    // auto = ⏱️ 자동 서브까지 남은 초 (받은 화면이 자기 시계로 카운트다운)
+    this.emit({ type: 'serveReady', server: this.server, turn: this.turn, score: [...this.score], order: this.order.map((o) => ({ ...o })), ...(this.autoAt ? { auto: +(this.autoAt - now).toFixed(2) } : null) });
   }
 
-  // 서버가 클릭: 토스
-  toss(side, t, x = 0, slot = 0) {
+  // 서버가 클릭: 토스 (auto = ⏱️ 시간이 지나 방장이 대신 하는 서브)
+  toss(side, t, x = 0, slot = 0, auto = false) {
     const who = this.order[this.turn];
     if (this.phase !== 'serve' || side !== who.side || slot !== who.slot) return;
     const { segs, ideal } = tossSegs(side, t, x);
@@ -201,14 +211,16 @@ export class Match {
     this.segs = segs;
     this.expect = { ...ideal, slot, whiffed: false };
     if (this.isBot(side, slot)) { const pl = aiPlan(null); this.expect.ai = { ...pl, grade: pl.grade === 'perfect' ? 'perfect' : 'good' }; } // 김제빵 서브는 늘 들어감
-    this.emit({ type: 'toss', side, slot, t, x });
+    // ⏱️ 자동 서브: 가운데로 GOOD, 늘 들어감. 사람이 이 공을 치는 건 받지 않음 (화면마다 결과가 달라지지 않게)
+    if (auto) this.expect.ai = { grade: 'good', dt: 0, dir: 0, auto: true };
+    this.emit({ type: 'toss', side, slot, t, x, ...(auto ? { auto: true } : null) });
   }
 
   // 스윙 입력 (t = 클릭 시각, dir = 화면 좌우 -1~1, isSwing = 위로 올리며 클릭)
   // now = 네트워크로 받은 입력이 방장에게 도착한 시각 (주면 늦게 온 만큼 공 출발을 늦춘다, LATE_OK 참고)
   swing(side, t, dir, isSwing, slot = 0, now = null) {
     const ex = this.expect;
-    if (!ex || ex.side !== side || ex.slot !== slot || ex.whiffed) return;
+    if (!ex || ex.side !== side || ex.slot !== slot || ex.whiffed || ex.ai?.auto) return;
     if (this.phase !== 'toss' && this.phase !== 'rally') return;
     const grade = judge(t - ex.t, isSwing, rallyTier(this.mode, this.rally));
     if (grade === 'early') return;
@@ -224,7 +236,7 @@ export class Match {
   }
 
   // hold: 사람이 친 공은 방향을 읽는 동안 잠깐 라켓에 머문 뒤 출발
-  hit(side, t, grade, dir, hold = 0, slot = 0, dt = 0) {
+  hit(side, t, grade, dir, hold = 0, slot = 0, dt = 0, auto = false) {
     // 받는 사람이 네트워크 너머면 소식이 도착할 시간만큼 출발을 늦춘다 (RECV_LAG_MAX 참고)
     const recv = this.order[(this.turn + 1) % this.order.length];
     hold += Math.min(RECV_LAG_MAX, Math.max(0, this.lagOf(recv.side, recv.slot) || 0));
@@ -244,7 +256,7 @@ export class Match {
     this.expect = shot.next ? { ...shot.next, slot: nextSlot, whiffed: false } : null;
     // AI 차례면 이번 공을 어떻게 칠지 미리 정해 둔다
     if (this.expect && ((this.mode === 'ai' && this.expect.side === 1) || this.isBot(this.expect.side, this.expect.slot))) this.expect.ai = aiPlan(this.incoming);
-    this.emit({ type: 'shot', side, slot, turn: this.turn, t, t0: shot.t0, p: shot.from, v: shot.v, sv: shot.sv, sg: shot.sg, fx: shot.kind === 'smash' ? shot.fx : undefined, cut: shot.cut || undefined, grade, rally: this.rally, speedLv: shot.speedLv, idx: shot.shotIdx, kind: shot.kind });
+    this.emit({ type: 'shot', side, slot, turn: this.turn, t, t0: shot.t0, p: shot.from, v: shot.v, sv: shot.sv, sg: shot.sg, fx: shot.kind === 'smash' ? shot.fx : undefined, cut: shot.cut || undefined, grade, rally: this.rally, speedLv: shot.speedLv, idx: shot.shotIdx, kind: shot.kind, ...(auto ? { auto: true } : null) });
     if (!shot.next) {
       // 스매시 실패가 하늘로 솟으면 떨어질 때까지 기다렸다 점수 (처음 닿는 때 + 0.15초)
       const land = shot.kind === 'out' ? shot.segs.find((g, i) => i > 0 && g.ev !== 'net') : null;
@@ -313,11 +325,16 @@ export class Match {
       this.pending = null;
       p.fn(now);
     }
+    // ⏱️ 서브할 사람이 SERVE_AUTO초 동안 토스하지 않음 → 대신 서브
+    if (this.phase === 'serve' && this.autoAt && now >= this.autoAt) {
+      const who = this.order[this.turn];
+      this.toss(who.side, now, 0, who.slot, true);
+    }
     const ex = this.expect;
     if (!ex) return;
     // AI가 받아침 (항상 받아냄)
     if (ex.ai && now >= ex.t + ex.ai.dt) {
-      this.hit(ex.side, ex.t + ex.ai.dt, ex.ai.grade, ex.ai.dir, 0, ex.slot || 0, ex.ai.dt);
+      this.hit(ex.side, ex.t + ex.ai.dt, ex.ai.grade, ex.ai.dir, 0, ex.slot || 0, ex.ai.dt, !!ex.ai.auto);
       return;
     }
     const margin = this.isRemote(ex.side, ex.slot) ? 0.45 : 0.12; // 네트워크 지연 여유
@@ -327,7 +344,7 @@ export class Match {
         this.phase = 'point';
         this.expect = null;
         this.emit({ type: 'serveMiss', side: ex.side, slot: ex.slot });
-        this.pending = { t: now + 1.1, fn: (n) => this.readyServe(n) };
+        this.pending = { t: now + 1.1, fn: (n) => this.readyServe(n, true) };
       } else {
         const idx = this.shotIdx - 1, L = this.late;
         if (L && L.idx === idx && L.side === ex.side && L.slot === ex.slot) { this.netLet(ex.side, ex.slot, now); return; }
