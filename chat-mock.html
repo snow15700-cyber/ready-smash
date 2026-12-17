@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>💬 채팅 시안 (빠른 말 A·B·C)</title>
+<!--
+  💬 채팅 새로 짜기 — 0단계 시안 (docs/dev/chat.md 1·2장)
+  배경 = 실제 광장 스크린샷(public/mock/chat-bg.jpg). 진짜 게임과 연결 안 됨, 모양 고르기용.
+  주소: ?v=A|B|C · &scene=break|table|end|pier|boat|snow|xmas · &open=1(창 열어 둠) · &reply=1(대답 단추 보기) · &pin=1(가리키기) · &all=1(전체 보기) · &phone=1(휴대폰 모양) · &bar=0(위 조절 줄 숨김)
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet" />
+<script type="module">import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';</script>
+<style>
+  :root { --tt-red: #D7262E; --tt-red-hi: #E5343B; --tt-red-lo: #C81F27; --tt-blue: #1F4E9C; --tt-ball: #FF8A1F;
+    --panel: rgba(18, 26, 46, .78); --line: rgba(255,255,255,.22); --ui: 'Pretendard Variable', Pretendard, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0f18; font-family: var(--ui); color: #fff; }
+  button { font-family: inherit; color: inherit; cursor: pointer; border: 0; }
+
+  /* ── 무대: 배경 그림 좌표(1280×720)를 그대로 쓰도록 크기만 맞춤 ── */
+  #stage { position: absolute; left: 50%; top: 50%; overflow: hidden; background: #000; }
+  #bg { position: absolute; background: url('/mock/chat-bg.jpg') 0 0 / 100% 100% no-repeat; }
+  .world { position: absolute; transform: translate(-50%, -100%); pointer-events: none; }
+
+  /* 가짜 친구 캐릭터 (기본 흰 캡슐 몸과 같은 모양) */
+  .buddy { width: 30px; height: 92px; }
+  .buddy i { position: absolute; left: 50%; transform: translateX(-50%); background: linear-gradient(90deg, #d9d9d9, #fff 45%, #e6e6e6); box-shadow: 0 2px 4px rgba(0,0,0,.25); }
+  .buddy .hd { top: 0; width: 26px; height: 26px; border-radius: 50%; }
+  .buddy .bd { top: 24px; width: 28px; height: 66px; border-radius: 14px; }
+  .buddy .sh { top: 84px; width: 40px; height: 10px; border-radius: 50%; background: rgba(0,0,0,.25); box-shadow: none; }
+  .tag { position: absolute; left: 50%; top: -24px; transform: translateX(-50%); white-space: nowrap; font: 700 13px var(--ui); color: #4a3a00;
+    background: #ffd54a; border-radius: 9px; padding: 1px 8px; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+
+  /* 머리 위 말풍선 (게임 crowd.js bubble 모양: 흰 알약 + Jua) */
+  .bub { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; font: 21px Jua, var(--ui); color: #2b2a33;
+    background: rgba(255,255,255,.96); border-radius: 999px; padding: 7px 18px 6px; box-shadow: 0 3px 10px rgba(0,0,0,.25);
+    animation: pop .22s cubic-bezier(.3,1.6,.5,1); pointer-events: none; }
+  .bub::after { content: ''; position: absolute; left: 50%; bottom: -7px; margin-left: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: rgba(255,255,255,.96); }
+  .bub.re { font-size: 18px; background: #fff7d6; }
+  .bub.re::after { border-top-color: #fff7d6; }
+  @keyframes pop { from { transform: translate(-50%, -100%) scale(.6); opacity: 0; } }
+
+  /* 🙋 대답 단추 (말풍선 바로 아래, 8초 줄어드는 막대) */
+  .ans { position: absolute; transform: translate(-50%, 0); display: flex; gap: 6px; pointer-events: auto; animation: pop2 .25s ease-out; }
+  @keyframes pop2 { from { opacity: 0; transform: translate(-50%, -6px); } }
+  .ans button { font: 700 15px var(--ui); padding: 7px 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(8px); box-shadow: 0 3px 10px rgba(0,0,0,.3); }
+  .ans button.go { background: linear-gradient(180deg, var(--tt-red-hi), var(--tt-red-lo)); border-color: transparent; }
+  .ans button:active { transform: scale(.95); }
+  .ans .tm { position: absolute; left: 6px; right: 6px; bottom: -7px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.25); overflow: hidden; }
+  .ans .tm b { display: block; height: 100%; background: #ffd54a; transform-origin: left; animation: shrink 8s linear forwards; }
+  @keyframes shrink { to { transform: scaleX(0); } }
+
+  /* 📍 가리키기 표시 */
+  .pin { position: absolute; transform: translate(-50%, -50%); pointer-events: none; }
+  .pin .ring { width: 120px; height: 40px; border-radius: 50%; border: 3px solid #ffd54a; box-shadow: 0 0 14px #ffd54a; animation: ring 1.2s ease-out infinite; }
+  .pin .ico { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); font-size: 30px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); animation: bob 1s ease-in-out infinite alternate; }
+  .pin .who { position: absolute; left: 50%; bottom: 66px; transform: translateX(-50%); white-space: nowrap; font: 700 13px var(--ui); background: rgba(0,0,0,.55); padding: 2px 8px; border-radius: 8px; }
+  @keyframes ring { from { transform: scale(.6); opacity: 1; } to { transform: scale(1.15); opacity: .35; } }
+  @keyframes bob { to { transform: translate(-50%, -6px); } }
+
+  /* 아래 가운데 💬 단추 (배경의 원래 단추 자리를 덮음) */
+  #talk { position: absolute; z-index: 20; font: 700 17px var(--ui); padding: 10px 22px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(10px); box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+  #talk.on { background: linear-gradient(180deg, var(--tt-blue), #173c7a); }
+
+  .ui { position: absolute; z-index: 19; }
+  .glass { background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(12px); border-radius: 18px; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+  .scene { display: inline-flex; align-items: center; gap: 4px; font: 700 12px var(--ui); color: #ffd54a; background: rgba(255,213,74,.14); border-radius: 8px; padding: 2px 8px; }
+  .ph { display: flex; align-items: center; gap: 8px; text-align: left; font: 600 16px var(--ui); padding: 11px 13px; border-radius: 13px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.14); }
+  .ph:hover { background: rgba(255,255,255,.18); }
+  .ph:active { transform: scale(.97); }
+  .ph .e { font-size: 20px; flex: none; }
+  .ph .t { flex: 1; }
+  .ph .t b { color: #ffd54a; font-weight: 800; }
+  .ph .k { flex: none; font-size: 13px; opacity: .85; }
+  .rx { display: flex; gap: 6px; justify-content: center; }
+  .rx button { width: 44px; height: 44px; border-radius: 50%; font-size: 22px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.16); }
+  .rx button:hover { background: rgba(255,255,255,.2); }
+  .more { font: 700 14px var(--ui); padding: 8px; border-radius: 10px; background: transparent; color: #cfe0ff; }
+
+  /* A 아래 판 */
+  #A { width: 540px; padding: 10px 12px 12px; }
+  #A .hd { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font: 800 14px var(--ui); }
+  #A .hd .more { margin-left: auto; padding: 2px 4px; }
+  #A .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  #A .ph { padding: 8px 11px; font-size: 15px; }
+  #A .rx { margin-top: 10px; }
+  #A .rx button { width: 38px; height: 38px; font-size: 19px; }
+
+  /* B 둥근 메뉴 (단추 위로 부채꼴) */
+  #B { width: 0; height: 0; }
+  #B .ph { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; border-radius: 999px; background: var(--panel); backdrop-filter: blur(10px); border-color: var(--line); box-shadow: 0 6px 18px rgba(0,0,0,.4); animation: fan .25s cubic-bezier(.3,1.5,.5,1) both; }
+  #B .rxb { position: absolute; transform: translate(-50%, -50%); width: 46px; height: 46px; border-radius: 50%; font-size: 22px; background: rgba(18,26,46,.82); border: 1px solid var(--line); animation: fan .25s cubic-bezier(.3,1.5,.5,1) both; }
+  #B .mid { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; display: flex; gap: 6px; align-items: center; }
+  @keyframes fan { from { left: 0; top: 0; opacity: 0; } }
+
+  /* C 빠른 줄 (늘 보임, 단추 위 한 줄) */
+  #C { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  #C .row { display: flex; gap: 6px; }
+  #C .ph { border-radius: 999px; padding: 8px 14px; font-size: 15px; background: rgba(18,26,46,.72); backdrop-filter: blur(8px); border-color: var(--line); white-space: nowrap; }
+  #C .rx button { width: 36px; height: 36px; font-size: 18px; background: rgba(18,26,46,.6); }
+  #C .lbl { font: 700 12px var(--ui); color: #ffd54a; text-shadow: 0 1px 2px #000; }
+
+  /* 전체 보기 (A·B·C 공통) */
+  #all { width: 620px; max-height: 470px; padding: 14px; display: flex; flex-direction: column; }
+  #all .tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 10px; }
+  #all .tabs button { font: 700 13px var(--ui); padding: 6px 10px; border-radius: 10px; background: rgba(255,255,255,.08); }
+  #all .tabs button.on { background: var(--tt-blue); }
+  #all .list { overflow: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  #all .list .ph { font-size: 14px; padding: 9px 11px; }
+  #all .x { align-self: flex-end; margin-top: 8px; }
+
+  /* 안내 띠 */
+  #toast { position: absolute; z-index: 30; left: 50%; top: 86px; transform: translateX(-50%); font: 700 14px var(--ui); background: rgba(0,0,0,.65); padding: 7px 14px; border-radius: 10px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  #toast.on { opacity: 1; }
+
+  /* 휴대폰 */
+  .phone #A { width: calc(100% - 20px); }
+  .phone #A .grid { grid-template-columns: 1fr; }
+  .phone #all { width: calc(100% - 20px); max-height: 560px; }
+  .phone #all .list { grid-template-columns: 1fr; }
+  .phone #C .row { flex-wrap: wrap; justify-content: center; max-width: 370px; }
+
+  /* 위 조절 줄 (시안 전용) */
+  #bar { position: fixed; z-index: 99; left: 8px; top: 8px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font: 600 13px var(--ui);
+    background: rgba(0,0,0,.72); padding: 6px 8px; border-radius: 10px; max-width: calc(100vw - 32px); }
+  #bar button, #bar select { font: 700 13px var(--ui); padding: 5px 9px; border-radius: 7px; background: #2a3550; color: #fff; border: 0; }
+  #bar button.on { background: var(--tt-red); }
+</style>
+</head>
+<body>
+<div id="bar">
+  <span>안</span>
+  <button data-v="A">A 아래 판</button><button data-v="B">B 둥근 메뉴</button><button data-v="C">C 늘 보이는 줄</button>
+  <span>장면</span>
+  <select id="sel"></select>
+  <button id="btn-re">🙋 친구가 말 걸기</button>
+  <button id="btn-pin">📍 가리키기</button>
+  <button id="btn-ph">📱 휴대폰</button>
+</div>
+<div id="stage"><div id="bg"></div><div id="layer"></div><div id="toast"></div></div>
+
+<script>
+// ── 문구 (docs/dev/chat.md 1장, 사용자 확정 12/17). k: 🙋 대답 · 📍 가리키기 · 🔢 숫자(시안은 예시 숫자) · a: 대답 단추
+const RX = ['👍 좋아요!', '😂 ㅋㅋㅋ', '😮 대박!', '🙏 고마워요', '😅 앗, 미안해요', '✋ 잠깐만요!'];
+const P = {
+  '☕ 쉬는 시간': [['🌞 좋은 오후예요!', '🙋', ['👋 반가워요!']], ['🎉 쉬는 시간이다~!'], ['⏰ <b>3분</b> 남았어요!', '🔢'], ['🏃 딱 한 판만 더 해요!', '🙋', ['🔥 콜!', '📚 전 갈게요']], ['📚 이제 들어가요~', '🙋', ['👋 수고해요!']], ['👋 다음 쉬는 시간에 봐요!', '🙋', ['🤙 약속!']], ['🍚 점심 뭐 먹어요?', '🙋', ['🍜 같이 가요', '🤔 아직 몰라요']], ['🍚 밥 먹고 올게요!', '🙋', ['😋 맛점해요!']]],
+  '🏓 탁구': [['🏓 한 판 할래요?', '🙋', ['🏓 콜!']], ['🏓 한 명만 오면 2대2!', '🙋', ['🙋 저요!']], ['✅ 준비 눌러 주세요~'], ['🏃 금방 가요! 자리 맡아 주세요'], ['🐣 초보예요, 살살 해 주세요', '🙋', ['😇 살살 할게요']], ['🤝 GG! <b>민지님</b> 잘 치시네요', '🙋', ['🤝 GG!']], ['🔁 한 판 더?', '🙋', ['🔥 콜!']], ['😎 오늘 손 좀 풀리네요'], ['😤 다음엔 안 진다!'], ['💥 방금 스매시 봤어요?!', '🙋', ['😮 대박!']], ['🔥 랠리 <b>23회</b> 미친', '🔢'], ['📊 오늘 <b>2승 1패</b>!', '🔢'], ['🍞 김제빵 너무 세요…', '🙋', ['🍞 인정…']], ['🍞 김제빵이랑 랠리 <b>41회</b>!', '🔢']],
+  '👀 관전': [['🍿 와, 랠리 길다!'], ['🔥 이거 역전 가나요?!'], ['📣 <b>민지님</b> 화이팅!'], ['😮 방금 그거 봤어요?'], ['🏓 다음 판 저랑 해요!', '🙋', ['🏓 콜!']]],
+  '🎣 낚시': [['🎣 같이 낚시해요~', '🙋', ['🎣 갈게요']], ['🫧 여기 기포!', '📍'], ['📈 지금 <b>록</b> 자리가 시세 최고!', '🔢'], ['😮 뭔가 무거운 게 걸렸다!!'], ['🐟 <b>고등어 42cm</b> 낚았다!', '🙋', ['👏 축하해요!']], ['😭 놓쳤다… 아까워라', '🙋', ['💪 힘내요!']], ['🎒 횟집 가서 팔고 올게요', '🙋', ['🍣 같이 가요']], ['📖 도감 <b>14/27</b> 채웠어요', '🔢']],
+  '🐋 대어잡이': [['🐋 대어잡이 한 명 구해요!', '🙋', ['🚤 탈게요!']], ['🚤 곧 출항합니다~'], ['🎉 귀항! <b>132cm</b> 잡았어요', '🙋', ['👏 축하해요!']], ['💸 묻고 더블로 갈걸…'], ['😵 더블은 무리였어…'], ['📣 응원 고마워요!']],
+  '❄️ 눈싸움': [['🏳️ 휴전! 휴전!', '🙋', ['🤝 휴전', '❄️ 안 돼!']], ['😈 덤벼라!'], ['😡 <b>민지님</b>, 복수한다…'], ['☃️ 큰 거 간다~!'], ['😇 실수예요, 진짜로!'], ['🛡️ 경기하는 데엔 던지지 마요~']],
+  '🚗 09시': [['🚗 같이 출근해요!', '🙋', ['🚗 콜!']], ['⏱️ 출근길 무한 <b>58초</b>, 깨 보세요!', '🔢'], ['😱 지각이다…'], ['🎉 정시 출근 성공!'], ['🚙 새 차 뽑았어요!']],
+  '🎄 연말': [['📸 여기서 사진 찍어요!', '📍', ['📸 갈게요']], ['🖼️ 다 같이 네컷 찍어요!', '🙋', ['🙋 저도요!']], ['🌟 소원 달고 왔어요'], ['🚶 둘레길 산책 갈래요?', '🙋', ['🚶 좋아요']], ['🎄 메리 크리스마스!', '🙋', ['🎅 메리 크리스마스!']]],
+  '🛒 뽑기': [['🌈 <b>전설</b> 떴다!!', '🔢'], ['😭 또 꽝이야…'], ['👗 이 옷 어때요?', '🙋', ['😍 예뻐요', '🤔 음…']], ['🪙 코인이 텅…']],
+  '🐱 고양이·물건': [['🐱 여기 고양이 있어요!', '📍'], ['🪑 같이 앉아요~', '🙋', ['🪑 좋아요']], ['🥐 빵 사러 갈 사람?', '🙋', ['🙋 저요!']], ['🔔 땡~ 종 쳤다!']],
+  '🎂 도장판': [['🎂 도장 <b>9칸</b> 모았어요!', '🔢'], ['🎂 <b>탁구 칸</b> 같이 해요!', '🙋', ['🙋 저요!']]],
+};
+const find = (t) => { for (const g in P) for (const p of P[g]) if (p[0].replace(/<\/?b>/g, '').startsWith(t)) return p; return [t]; };
+// 장면별 추천 4개 (실제로는 '방금 일어난 일 → 있는 곳 → 시간' 순서로 고름)
+const SCENES = {
+  break: ['☕ 쉬는 시간 끝 5분 전', ['⏰', '🏃 딱', '👋 다음', '🌞']],
+  table: ['🏓 탁구대 앞', ['🏓 한 판 할래요', '🐣', '📊', '🍞 김제빵 너무']],
+  end:   ['🏆 경기 끝 (이김)', ['🤝', '🔁', '😎', '🔥 랠리']],
+  pier:  ['🎣 선착장', ['🫧', '🎣 같이', '📈', '🐟']],
+  boat:  ['🐋 부두 배에 탐', ['🐋', '🚤', '🎉 귀항', '💸']],
+  snow:  ['❄️ 눈싸움 중', ['🏳️', '😡', '☃️', '😈']],
+  xmas:  ['🎄 트리 앞', ['📸', '🖼️', '🌟', '🎄 메리']],
+};
+
+const Q = new URLSearchParams(location.search);
+let V = Q.get('v') || 'A', SC = Q.get('scene') || 'table', open = Q.get('open') === '1', all = Q.get('all') === '1', phone = Q.get('phone') === '1';
+if (Q.get('bar') === '0') document.getElementById('bar').style.display = 'none';
+
+// ── 무대 크기와 배경 좌표 → 화면 좌표 ──
+const stage = document.getElementById('stage'), bg = document.getElementById('bg'), layer = document.getElementById('layer');
+let W, H, s, ox, oy;
+function layout() {
+  W = phone ? 390 : 1280; H = phone ? 844 : 720;
+  const k = Math.min(innerWidth / W, innerHeight / H);
+  stage.style.width = W + 'px'; stage.style.height = H + 'px';
+  stage.style.transform = `translate(-50%, -50%) scale(${k})`;
+  stage.classList.toggle('phone', phone);
+  BUDDY = phone ? [600, 520] : [470, 500];
+  s = Math.max(W / 1280, H / 720); ox = (1280 * s - W) / 2; oy = (720 * s - H) / 2;
+  Object.assign(bg.style, { width: 1280 * s + 'px', height: 720 * s + 'px', left: -ox + 'px', top: -oy + 'px' });
+}
+const at = (x, y) => [x * s - ox, y * s - oy];
+const ME = [640, 340]; let BUDDY = [470, 500], TREE = [640, 300];
+
+let talk, toastT;
+function toast(t) { const el = document.getElementById('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2200); }
+function mk(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+function place(e, [x, y]) { const [a, b] = at(x, y); e.style.left = a + 'px'; e.style.top = b + 'px'; return e; }
+
+const bubs = new Map();
+function say(who, text, re) {
+  const old = bubs.get(who); if (old) old.remove();
+  const pos = who === 'me' ? ME : [BUDDY[0], BUDDY[1] - 142 / s];
+  const b = place(mk('div', 'bub' + (re ? ' re' : ''), text.replace(/<\/?b>/g, '')), pos);
+  layer.appendChild(b); bubs.set(who, b);
+  setTimeout(() => { if (bubs.get(who) === b) { b.remove(); bubs.delete(who); } }, 3000);
+}
+
+function phBtn(p) {
+  const b = mk('button', 'ph', `<span class="t">${p[0]}</span>${p[1] ? `<span class="k">${p[1]}</span>` : ''}`);
+  b.onclick = () => send(p);
+  return b;
+}
+function send(p) {
+  say('me', p[0]);
+  if (p[1] === '📍') pin('나');
+  else if (p[1] === '🙋') toast('근처 사람에게 대답 단추 ' + (p[2] || []).join(' ') + ' 가 떠요');
+  open = false; all = false; render();
+}
+function pin(who) {
+  const old = layer.querySelector('.pin'); if (old) old.remove();
+  const e = place(mk('div', 'pin', `<div class="ring"></div><div class="ico">📍</div><div class="who">${who}</div>`), TREE);
+  layer.appendChild(e); setTimeout(() => e.remove(), 5000);
+}
+function buddyAsk(p) {
+  layer.querySelectorAll('.ans').forEach((e) => e.remove());
+  say('buddy', p[0]);
+  const box = place(mk('div', 'ans'), [BUDDY[0], BUDDY[1] + 6 / s]);
+  (p[2] || ['👍 좋아요']).forEach((t, i) => {
+    const b = mk('button', i ? '' : 'go', t);
+    b.onclick = () => { box.remove(); say('me', t, true); if (!i) toast('→ 민지님 탁구대 빈자리로 걸어가요'); };
+    box.appendChild(b);
+  });
+  box.appendChild(mk('div', 'tm', '<b></b>'));
+  layer.appendChild(box); setTimeout(() => box.remove(), 8000);
+}
+
+function rxRow() { const r = mk('div', 'rx'); RX.forEach((t) => { const b = mk('button', '', t.split(' ')[0]); b.title = t; b.onclick = () => send([t]); r.appendChild(b); }); return r; }
+function recs() { return SCENES[SC][1].map(find); }
+
+function render() {
+  layer.querySelectorAll('.ui, #talk').forEach((e) => e.remove());
+  layout();
+  // 친구 캐릭터
+  if (!layer.querySelector('.buddy')) layer.appendChild(mk('div', 'world buddy', '<i class="sh"></i><i class="bd"></i><i class="hd"></i><span class="tag">민지</span>'));
+  place(layer.querySelector('.buddy'), BUDDY).style.transform = `translate(-50%, -100%) scale(${s * 1.05})`;
+
+  const [tx, ty] = at(640, 682);
+  talk = mk('button', open || all ? 'on' : '', V === 'B' && (open || all) ? '✕ 닫기' : '💬 채팅');
+  talk.id = 'talk'; layer.appendChild(talk);
+  talk.style.left = tx + 'px'; talk.style.top = (phone ? H - 30 : ty) + 'px'; talk.style.transform = 'translate(-50%, -50%)';
+  talk.onclick = () => { if (all) { all = false; open = false; } else open = !open; render(); };
+  const bottom = (phone ? H - 30 : ty) - 34;
+
+  if (all) return renderAll(bottom);
+  if (V === 'A' && open) {
+    const p = mk('div', 'ui glass'); p.id = 'A';
+    const hd = mk('div', 'hd', `<span>지금 추천</span><span class="scene">${SCENES[SC][0]}</span>`);
+    const m = mk('button', 'more', '전체 보기 ▸'); m.onclick = () => { all = true; render(); }; hd.appendChild(m);
+    p.appendChild(hd);
+    const g = mk('div', 'grid'); recs().forEach((x) => g.appendChild(phBtn(x))); p.appendChild(g);
+    p.appendChild(rxRow());
+    layer.appendChild(p); p.style.left = (W - p.offsetWidth) / 2 + 'px'; p.style.top = bottom - p.offsetHeight + 'px';
+  }
+  if (V === 'B' && open) {
+    const p = mk('div', 'ui'); p.id = 'B'; layer.appendChild(p);
+    p.style.left = tx + 'px'; p.style.top = (bottom + 34) + 'px';
+    const RX_ = phone ? 128 : 262, RY = phone ? 190 : 140, ang = phone ? [-150, -112, -68, -30] : [-168, -122, -58, -12];
+    // 휴대폰: 좁아서 부채꼴 대신 양옆 두 줄(왼쪽 2 · 오른쪽 2)
+    const PH = [[-96, -205], [-96, -150], [96, -205], [96, -150]];
+    recs().forEach((x, i) => { const b = phBtn(x); const a = ang[i] * Math.PI / 180;
+      b.style.left = (phone ? PH[i][0] : Math.cos(a) * RX_) + 'px'; b.style.top = (phone ? PH[i][1] : Math.sin(a) * RY) + 'px';
+      if (phone) { b.style.fontSize = '13px'; b.style.padding = '7px 10px'; b.style.gap = '5px'; }
+      b.style.animationDelay = i * 30 + 'ms'; p.appendChild(b); });
+    RX.forEach((t, i) => { const b = mk('button', 'rxb', t.split(' ')[0]); b.title = t; b.onclick = () => send([t]); const a = (-165 + i * 30) * Math.PI / 180; b.style.left = Math.cos(a) * 84 + 'px'; b.style.top = Math.sin(a) * 84 + 'px'; b.style.animationDelay = 60 + i * 20 + 'ms'; p.appendChild(b); });
+    const m = mk('div', 'mid', `<span class="scene">${SCENES[SC][0]}</span>`); m.style.left = '0px'; m.style.top = (phone ? -250 : -(RY + 52)) + 'px';
+    const mm = mk('button', 'more', '전체 보기 ▸'); mm.onclick = () => { all = true; render(); }; m.appendChild(mm); p.appendChild(m);
+  }
+  if (V === 'C') {
+    const p = mk('div', 'ui'); p.id = 'C';
+    p.appendChild(mk('div', 'lbl', SCENES[SC][0] + ' · 한 번 누르면 바로 말해요'));
+    const r = mk('div', 'row'); recs().forEach((x) => r.appendChild(phBtn(x))); p.appendChild(r);
+    p.appendChild(rxRow());
+    layer.appendChild(p); p.style.left = (W - p.offsetWidth) / 2 + 'px'; p.style.top = bottom - p.offsetHeight + 'px';
+    talk.textContent = '💬 전체'; talk.onclick = () => { all = !all; render(); };
+  }
+  document.querySelectorAll('#bar [data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === V));
+  document.getElementById('btn-ph').classList.toggle('on', phone);
+}
+
+let tab = Object.keys(P)[1];
+function renderAll(bottom) {
+  const p = mk('div', 'ui glass'); p.id = 'all';
+  const tabs = mk('div', 'tabs');
+  Object.keys(P).forEach((k) => { const b = mk('button', k === tab ? 'on' : '', k); b.onclick = () => { tab = k; render(); }; tabs.appendChild(b); });
+  p.appendChild(tabs);
+  const l = mk('div', 'list'); P[tab].forEach((x) => l.appendChild(phBtn(x))); p.appendChild(l);
+  const rx = rxRow(); rx.style.marginTop = '10px'; p.appendChild(rx);
+  layer.appendChild(p); p.style.left = (W - p.offsetWidth) / 2 + 'px'; p.style.top = Math.max(8, bottom - p.offsetHeight) + 'px';
+}
+
+// 조절 줄
+const sel = document.getElementById('sel');
+for (const k in SCENES) sel.add(new Option(SCENES[k][0], k));
+sel.value = SC; sel.onchange = () => { SC = sel.value; open = true; render(); };
+document.querySelectorAll('#bar [data-v]').forEach((b) => (b.onclick = () => { V = b.dataset.v; open = V !== 'C'; all = false; render(); }));
+document.getElementById('btn-re').onclick = () => buddyAsk(find('🏓 한 판 할래요'));
+document.getElementById('btn-pin').onclick = () => { say('buddy', '📸 여기서 사진 찍어요!'); pin('민지'); };
+document.getElementById('btn-ph').onclick = () => { phone = !phone; layer.innerHTML = ''; render(); };
+addEventListener('resize', render);
+document.fonts.ready.then(() => {
+  render();
+  if (Q.get('reply') === '1') buddyAsk(find('🏓 한 판 할래요'));
+  if (Q.get('pin') === '1') { say('buddy', '📸 여기서 사진 찍어요!'); pin('민지'); }
+});
+render();
+</script>
+</body>
+</html>
