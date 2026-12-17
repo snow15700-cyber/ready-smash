@@ -46,6 +46,7 @@ def(124, '👗 이 옷 어때요?', 'outfitAsk');
 def(125, '🌈 전설 떴다!!', 'brag');
 def(126, '😭 또 꽝이야…');
 def(127, '🍀 행운을 빌어 주세요!', 'bye');
+def(128, '✨ 그거 전설이에요?');
 def(129, '🚶 둘레길 산책 갈래요?', 'invite', { a: 402 });
 
 // ── 3 🏓 탁구
@@ -157,9 +158,19 @@ export function sceneList(ctx) {
   const slots = (sc?.[1] || BASE).map((s, i) => pickSlot(s || BASE[i]));
   if (ctx.scene === 'end') slots[2] = ctx.won ? 113 : 346; // 이김 = 손 좀 풀리네요 · 짐 = 다음엔 안 진다
   if (ctx.scene === 'gacha' && !ctx.legend) slots[1] = pickSlot(BASE[1]); // '전설 떴다'는 전설·신화가 나왔을 때만
-  return { label: sc?.[0] || '🏠 광장', list: slots };
+  // 👗 근처 사람이 5분 안에 옷을 바꿈 → 3칸 '오늘 옷 예뻐요' (+ 전설 이상을 꼈으면 2칸 '그거 전설이에요?') — 뽑기 뒤·경기 끝엔 안 덮음
+  if (ctx.dress && ctx.scene !== 'gacha' && ctx.scene !== 'end') { slots[2] = 336; if (ctx.dress.legend) slots[1] = 128; }
+  return { label: (sc?.[0] || '🏠 광장') + (ctx.dress && ctx.scene !== 'gacha' && ctx.scene !== 'end' ? ' · 👗' : ''), list: slots };
 }
 
+// 받은 말의 뜻·'콜' 단추 (🙋 2단계): invite = 수락 단추 하나(누르면 그 자리로) · outfitAsk = [예뻐요][음…]
+export const meaningOf = (c) => P[c]?.m || 'talk';
+export function callButtons(c) {
+  const p = P[c];
+  if (p?.m === 'invite') return [p.a || 361];
+  if (p?.m === 'outfitAsk') return [423, 424];
+  return null;
+}
 // ── 2번: 받은 말의 뜻 → 4칸 (0-1-1 아래 표)
 const ANS = {
   invite: (h) => [P[h.c]?.a || 361, 368, P[h.c]?.r3 || 411, 412],

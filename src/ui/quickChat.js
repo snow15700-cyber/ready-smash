@@ -2,16 +2,18 @@
 // - 💬 채팅 단추 = 작은 키캡 줄 [1 💬][2 ↩][3 🏓]…[0 😀] 보이기/숨기기
 // - 숫자(또는 키캡 누르기) = 그 분류 목록 → 목록이 열린 채 숫자 = 그 문구를 바로 보냄 (확인 없음)
 // - PC는 줄이 닫혀 있어도 숫자 키로 바로 열림 · Esc = 닫기 · 가만히 6초면 목록 닫힘
-// - 2번 = 15m 안에서 8초 안에 나한테 온 말에 대답 (그동안 2 키캡이 노랗게 빛남). 콜 단추·걸어가기는 2단계
+// - 2번 = 15m 안에서 8초 안에 나한테 온 말에 대답 (그동안 2 키캡이 노랗게 빛남)
+// - 🙋 콜 단추 (2단계): '같이 하자' 말이 오면 말한 사람 발밑에 [🏓 콜!] + 8초 막대 → 누르면(= `2`→`1`) 대답 + 그 자리로 걸어감 · `2`→`2` 거절이면 단추 닫힘
 import { account, myEquip } from '../account.js';
 import { ITEM, emoteSlots, swatch } from '../items.js';
 import { ic } from '../icons.js';
-import { CATS, SLOT_A, SLOT_Q, answerListFor, myPhrase, phraseHint, phraseText, sceneList } from './plazaChat.js';
+import { CATS, SLOT_A, SLOT_Q, answerListFor, callButtons, meaningOf, myPhrase, phraseHint, phraseText, sceneList } from './plazaChat.js';
 import { $, IS_MOBILE, esc } from './state.js';
 
 const HEAR_M = 15, HEAR_MS = 8000, IDLE_MS = 6000;
 
-// deps = { say(c) → true면 보냄, canKey() → 지금 숫자 키를 받아도 되나, ctx() → 장면, emote(key) → true면 함, openCloset(), click() }
+// deps = { say(c) → true면 보냄, canKey() → 지금 숫자 키를 받아도 되나, ctx() → 장면, emote(key) → true면 함, openCloset(), click(),
+//          screenOf(id) → [x, y] 화면 자리(발밑) | null, accept(id, c) → 초대 수락 행동(걸어가기·탁구대 서기) }
 export function initQuickChat(deps) {
   const list = $('pz-phrases');
   const bar = document.createElement('div');
@@ -28,6 +30,52 @@ export function initQuickChat(deps) {
   let heard = null; // { id, nick, c, t, mine }
   let myLast = null; // 내가 마지막으로 한 말 번호 (대답이 내 초대에 온 건지 보려고)
   let idle = 0, heardTimer = 0, byBtn = false;
+  let pop = null; // 🙋 콜 단추 { el, id, c, t }
+
+  function dropPop() { pop?.el.remove(); pop = null; }
+  function showPop(h) {
+    dropPop();
+    const btns = callButtons(h.c);
+    if (!btns) return;
+    const el = document.createElement('div');
+    el.className = 'pz-callpop';
+    el.setAttribute('data-emoji', '');
+    el.innerHTML = btns.map((c, i) => `<button type="button" data-cb="${c}"${i === 0 ? ' class="go"' : ''}>${esc(phraseText(String(c)) || '')}</button>`).join('') + '<i></i>';
+    el.addEventListener('pointerdown', (e) => e.stopPropagation());
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-cb]');
+      if (!b) return;
+      e.stopPropagation();
+      deps.click();
+      reply(+b.dataset.cb);
+    });
+    document.body.appendChild(el);
+    pop = { el, id: h.id, c: h.c, t: h.t };
+    place();
+  }
+  // 대답 보내기 (2번 목록·콜 단추 같이): 수락이면 행동까지 · 무엇이든 대답하면 콜 단추 닫힘
+  function reply(c) {
+    const h = fresh();
+    if (!deps.say(c)) return false;
+    myLast = c;
+    if (h) {
+      if (meaningOf(h.c) === 'invite' && meaningOf(String(c)) === 'accept') deps.accept(h.id, h.c);
+      heard = null;
+    }
+    dropPop();
+    paintKeys();
+    return true;
+  }
+  function place() {
+    if (!pop) return;
+    if (Date.now() - pop.t > HEAR_MS) { dropPop(); return; }
+    const xy = deps.screenOf(pop.id);
+    if (!xy) { pop.el.style.display = 'none'; return; }
+    const zk = pop.el.currentCSSZoom || 1; // 🔍 화면 80%(uiScale.css)면 자리 숫자도 나눔
+    pop.el.style.display = '';
+    pop.el.style.left = `${xy[0] / zk}px`;
+    pop.el.style.top = `${xy[1] / zk}px`;
+  }
 
   const barShown = () => !bar.classList.contains('hidden');
   const fresh = () => (heard && Date.now() - heard.t < HEAR_MS ? heard : null);
@@ -92,11 +140,8 @@ export function initQuickChat(deps) {
     if (!it) return false;
     if (it.emo) { if (deps.emote(it.emo)) done(); return true; }
     if (!it.c || !myPhrase(it.c)) return false;
-    if (deps.say(it.c)) {
-      if (open === 2 && fresh()) heard = null; // 대답했으면 끝
-      myLast = it.c;
-      done();
-    }
+    if (open === 2) { if (reply(it.c)) done(); return true; }
+    if (deps.say(it.c)) { myLast = it.c; done(); }
     return true;
   }
   function done() { closeList(); if (!byBtn) showBar(false); }
@@ -145,7 +190,10 @@ export function initQuickChat(deps) {
       k2.classList.remove('hear'); void k2.offsetWidth; // 막대 다시 처음부터
       paintKeys();
       if (open === 2) render(2);
+      if (callButtons(c)) showPop(heard); else if (pop && pop.id === p.id) dropPop();
     },
+    frame() { if (pop) place(); }, // 광장 매 프레임 (단추가 있을 때만 일함)
     close() { byBtn = false; showBar(false); },
+    hide() { byBtn = false; showBar(false); dropPop(); }, // 광장을 떠날 때
   };
 }

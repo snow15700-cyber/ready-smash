@@ -8,6 +8,8 @@
 // - 경기 중인 탁구대는 방장이 로비 채널에 올린 정보(lobbyList.js)로 안다 → 점수 표지판, 누르면 관전.
 // - 정해진 채팅: 문구 번호(+ 숫자 몇 개)만 보낸다({k:'say', id, c, v} — 문구는 ui/plazaChat.js), 한 사람 2초에 한 번, 머리 위 말풍선 약 3초.
 // - 최대 40명 (41번째부터는 '광장이 꽉 찼어요' → 혼자 광장, 30초 뒤 다시 시도).
+import * as THREE from 'three';
+import { ITEM } from '../items.js';
 import { account, myEquip, myTitle } from '../account.js';
 import { pnow, plap } from '../perfProbe.js'; // 🔎 렉 찾기 판(?fps=1) 시간 재기
 import { autoUpdates, openTutorial } from './login.js';
@@ -264,6 +266,7 @@ function rebuild() {
   pz.kimPpl = inPlaza.filter((p) => p.kim); // 김제빵에게 도전 중 (광장에는 안 보임)
   pz.kimN = pz.kimPpl.length;
   pz.people = new Map(inPlaza.filter((p) => !p.kim && p.w).map((p) => [p.id, p]));
+  noteLooks(now); // 💬 👗 옷 바꾼 사람 (채팅 1번 '오늘 옷 예뻐요')
   view.sync([myFig(), ...[...pz.people.values()].filter((p) => !p.hid && !addons().some((a) => a.away?.(p))).map(figOf)]); // 🙈 숨긴 사람은 캐릭터를 안 그림 (탁구대 자리는 pz.people에 남아 '사람 있음') · 🏠 집에 간 사람도(away)
   renderCount();
   pz.tableT = 0; // 탁구대 다시 계산
@@ -679,17 +682,63 @@ function say(c) {
 // 1번 상황 추천의 장면: 방금 일(경기 끝·뽑기) → 있는 곳(탁구대·선착장·부두 배·트리) → 시간(쉬는 시간 끝 5분 전·점심) → 기본
 function chatCtx() {
   const now = Date.now(), lm = lastMatchInfo(), lg = account.lastGacha;
+  const [x, z] = posAt(pz.myW, now);
+  const dress = dressNear(x, z, now);
   if (lm && now - lm.t < 90e3) return { scene: 'end', won: lm.win };
   if (lg && now - lg.t < 90e3) return { scene: 'gacha', legend: lg.top > 0 };
-  const [x, z] = posAt(pz.myW, now);
   const near = (a, b, r) => Math.hypot(x - a, z - b) < r;
-  if (pz.seat || PLAZA.tables.some((T) => near(T.x, T.z, 4.5))) return { scene: 'table' };
-  if (x > PIER.x0 - 1 && x < PIER.x1 + 1 && z > PIER.z0 - 2 && z < PIER.z1 + 1) return { scene: 'pier' };
-  if (near(BF_BOAT.x, BF_BOAT.z, 10)) return { scene: 'boat' };
-  if (SEASON_XMAS && near(FOUNTAIN[0], FOUNTAIN[1], 9)) return { scene: 'xmas' };
+  if (pz.seat || PLAZA.tables.some((T) => near(T.x, T.z, 4.5))) return { scene: 'table', dress };
+  if (x > PIER.x0 - 1 && x < PIER.x1 + 1 && z > PIER.z0 - 2 && z < PIER.z1 + 1) return { scene: 'pier', dress };
+  if (near(BF_BOAT.x, BF_BOAT.z, 10)) return { scene: 'boat', dress };
+  if (SEASON_XMAS && near(FOUNTAIN[0], FOUNTAIN[1], 9)) return { scene: 'xmas', dress };
   const b = breakAt();
-  if (b) { const left = b.end - breakNow(); return { scene: left <= 5 * 60e3 ? 'break' : left > 12 * 60e3 ? 'lunch' : null }; }
-  return { scene: null };
+  if (b) { const left = b.end - breakNow(); return { scene: left <= 5 * 60e3 ? 'break' : left > 12 * 60e3 ? 'lunch' : null, dress }; }
+  return { scene: null, dress };
+}
+// 👗 옷 바꾼 사람 기억 (명단이 바뀔 때만 — 매 프레임 아님): id → { k: 모습 글자, at: 바꾼 시각 }
+const looks = new Map();
+function noteLooks(now) {
+  for (const p of pz.people.values()) {
+    const k = JSON.stringify(p.look || {}), o = looks.get(p.id);
+    if (!o) looks.set(p.id, { k, at: 0 }); // 처음 본 모습은 '바꿈'이 아님
+    else if (o.k !== k) looks.set(p.id, { k, at: now });
+  }
+  for (const id of looks.keys()) if (!pz.people.has(id)) looks.delete(id);
+}
+// 15m 안에서 5분 안에 옷을 바꾼 사람 → { legend: 전설 이상을 꼈나 } | null
+function dressNear(x, z, now) {
+  let best = null;
+  for (const [id, o] of looks) {
+    if (!o.at || now - o.at > 5 * 60e3) continue;
+    const q = pz.people.get(id), a = q?.w && posAt(q.w, now);
+    if (!a || Math.hypot(a[0] - x, a[1] - z) > 15) continue;
+    const legend = Object.values(q.look || {}).some((v) => typeof v === 'string' && ['legend', 'myth'].includes(ITEM[v]?.grade));
+    if (!best || legend) best = { legend };
+  }
+  return best;
+}
+// 🙋 콜 단추 자리: 그 사람 발밑의 화면 좌표 (안 보이면 null)
+const _v = new THREE.Vector3();
+function screenOf(id) {
+  const g = view.charOf(id)?.group;
+  if (!g || !g.visible) return null;
+  _v.copy(g.position);
+  view.root.localToWorld(_v);
+  _v.project(world.camera);
+  if (_v.z > 1 || Math.abs(_v.x) > 1.05 || Math.abs(_v.y) > 1.05) return null;
+  const r = world.renderer.domElement.getBoundingClientRect();
+  return [r.left + ((_v.x + 1) / 2) * r.width, r.top + ((1 - _v.y) / 2) * r.height];
+}
+// 초대에 '콜!' → 그 사람이 탁구대에 서 있으면 그 탁구대 빈자리로, 아니면 그 사람 옆으로 걸어감
+function acceptInvite(id) {
+  const q = pz.people.get(id);
+  if (!q || !pz.shown || room || game || addonBusy()) return;
+  if (q.seat && !tableState(q.seat.t).busy) { if (pz.seat?.t !== q.seat.t) onTable(q.seat.t); return; }
+  const a = q.w && posAt(q.w, Date.now()), me = posAt(pz.myW, Date.now());
+  if (!a) return;
+  const dx = me[0] - a[0], dz = me[1] - a[1], d = Math.hypot(dx, dz) || 1;
+  if (d < 2) return;
+  walkTo([a[0] + (dx / d) * 1.3, a[1] + (dz / d) * 1.3]);
 }
 const qc = initQuickChat({
   say,
@@ -698,6 +747,8 @@ const qc = initQuickChat({
   emote: (k) => { initAudio(); playUI('click'); return doEmote(k); },
   openCloset: () => openDress('closet', 'emote'),
   click: () => playUI('click'),
+  screenOf,
+  accept: (id) => acceptInvite(id),
 });
 const closePhrases = () => qc.close();
 
@@ -783,7 +834,7 @@ export function plazaFrame(now) {
       renderCount();
       renderTables(true);
     } else {
-      closePhrases(); // 로비 캐릭터는 로비·경기 화면이 다시 켠다
+      qc.hide(); // 로비 캐릭터는 로비·경기 화면이 다시 켠다 (💬 콜 단추도 닫음)
     }
   }
   if (!shown) { for (const a of addons()) a.hidden?.(); bubbleStop(); if (!arenaPreview()) view.setInput(true); plap('광장 준비(접속·명단·화면 전환)', pt); return false; }
@@ -816,6 +867,7 @@ export function plazaFrame(now) {
   plap('사람들 움직임', pt);
   const walking = pz.route.length > 0 || Math.hypot(p[0] - pz.myW.to[0], p[1] - pz.myW.to[1]) > 0.05;
   for (const a of addons()) { if (!a.frame) continue; pt = pnow(); a.frame(now, p, walking); plap('콘텐츠 ' + a.id, pt); }
+  qc.frame(); // 💬 🙋 콜 단추 자리 (있을 때만)
   pt = pnow();
   autoUpdates();
   plap('업데이트 알림', pt);
@@ -866,7 +918,7 @@ function rmPrep() {
   for (const a of addons()) a.yieldTo?.(); // 🏠 내 집 등 화면을 맡은 콘텐츠가 스스로 나옴
   if (curScreen === 'dress' || curScreen === 'rank') closeWindow();
   if (bubbleSeated()) setSeated(false);
-  $('pz-pop').classList.add('hidden'); $('pz-invite').classList.add('hidden'); closePhrases();
+  $('pz-pop').classList.add('hidden'); $('pz-invite').classList.add('hidden'); qc.hide();
   return true;
 }
 function rmPlace(seat) {
