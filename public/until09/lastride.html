@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex, nofollow"> <!-- 시안 페이지: 검색에 안 나오게 (HANDOVER L-16) -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>마지막 퇴근길 — 2단계 시안 (시점·눈폭풍)</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #10141f; overflow: hidden; font-family: Pretendard, "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  #game-container { position: fixed; inset: 0; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .bar { position: fixed; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; z-index: 5;
+         padding: 8px 10px; border-radius: 16px; background: rgba(16,22,40,0.62); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.16); }
+  .side { left: auto; right: 10px; top: 10px; transform: none; flex-direction: column; padding: 8px; gap: 5px; }
+  html.noui .bar, html.noui #perf, html.noui #hint { display: none; }
+  .bar button { border: 0; border-radius: 10px; padding: 6px 10px; font: 700 12px inherit; font-family: inherit; color: #fff; background: rgba(255,255,255,0.12); cursor: pointer; }
+  .bar button.sel { background: #3b82f6; box-shadow: 0 0 10px rgba(59,130,246,0.8); }
+  .bar b { color: #cfd8ea; font-size: 13px; align-self: center; padding: 0 4px; }
+  /* 밤 시계 (60초 대신 18:00 → 24:00) */
+  #clock { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 4; color: #fff; text-align: center;
+           padding: 6px 18px 7px; border-radius: 999px; background: rgba(16,22,40,0.55); border: 1px solid rgba(255,255,255,0.14); }
+  #clock .t { font: 800 26px/1 Pretendard, sans-serif; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
+  #clock .p { font-size: 11px; opacity: 0.7; margin-top: 2px; }
+  /* B 시점: 폰 알림 (기존 김부장 말풍선 자리) */
+  #toast { position: fixed; top: 74px; left: 16px; z-index: 4; width: 260px; padding: 10px 12px; border-radius: 16px; color: #fff;
+           background: rgba(22,26,36,0.78); border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 6px 18px rgba(0,0,0,0.35);
+           transition: opacity .4s, transform .4s; }
+  #toast .h { font-size: 11px; opacity: 0.65; display: flex; justify-content: space-between; }
+  #toast .m { font-size: 15px; font-weight: 600; margin-top: 3px; }
+  #toast.hide { opacity: 0; transform: translateY(-8px); }
+  /* A 시점: 앞유리 가장자리 성에 */
+  #frost { position: fixed; inset: 0; pointer-events: none; z-index: 2; opacity: 0;
+           background: radial-gradient(ellipse 75% 70% at 50% 42%, rgba(255,255,255,0) 55%, rgba(225,234,246,0.38) 85%, rgba(235,242,250,0.6) 100%); }
+  #perf { position: fixed; left: 10px; bottom: 10px; z-index: 6; color: #b9c4d8; font: 11px/1.4 monospace; background: rgba(0,0,0,0.35); padding: 4px 8px; border-radius: 8px; }
+  #hint { position: fixed; right: 12px; bottom: 12px; z-index: 6; color: #b9c4d8; font-size: 12px; background: rgba(0,0,0,0.35); padding: 4px 8px; border-radius: 8px; }
+</style>
+</head>
+<body>
+<div id="game-container"><canvas id="gameCanvas"></canvas></div>
+<div id="frost"></div>
+<div id="clock"><div class="t">18:10</div><div class="p">자정까지</div></div>
+<div id="toast"><div class="h"><span>♥</span><span>지금</span></div><div class="m"></div></div>
+<div class="bar side">
+  <b>장면</b>
+  <button data-stage="1">① 시내</button><button data-stage="2">② 외곽</button><button data-stage="3">③ 다리</button><button data-stage="4">④ 마지막 길</button>
+  <b>시점</b>
+  <button data-view="a">A 운전석</button><button data-view="b">B 차 뒤</button>
+  <button data-lo="1">저사양</button>
+</div>
+<div id="perf"></div>
+<div id="hint">◀ ▶ 차선 옮기기</div>
+
+<script src="js/lib/three.min.js"></script>
+<script>
+/* 차 모델이 쓰는 빛 번짐 도우미 (js/11-effects.js 맨 위와 같음 — 시안 페이지는 11번 파일 전체를 안 불러서) */
+const GLOW_TEX = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.65)');
+    gr.addColorStop(0.6, 'rgba(255,255,255,0.15)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+})();
+const GLOW_MATS = [];
+const glowMatCache = {};
+function glowMat(color, opts = {}) {
+    const key = color + '_' + (opts.fog === false ? 'nf' : 'f') + '_' + (opts.opacity || 1);
+    if (glowMatCache[key]) return glowMatCache[key];
+    const m = new THREE.SpriteMaterial({ map: GLOW_TEX, color, transparent: true, opacity: opts.opacity || 1, blending: THREE.AdditiveBlending, depthWrite: false, fog: opts.fog !== false });
+    GLOW_MATS.push(m); glowMatCache[key] = m;
+    return m;
+}
+function glowSprite(color, size, opts) {
+    const s = new THREE.Sprite(glowMat(color, opts)); s.scale.set(size, size, 1); s.userData.isGlow = true; return s;
+}
+</script>
+<script src="js/07-car-models.js"></script>
+<script src="js/27-lastride-world.js"></script>
+<script>
+/* 2단계 시안 — 주소 ?view=a|b &stage=1|2|3|4 &lo=1 (&freeze=초: 그 시간에 멈춤, 스크린샷용) (docs/dev/commute/lastride.md) */
+const q = new URLSearchParams(location.search);
+if (q.get('ui') === '0') document.documentElement.classList.add('noui');
+const VIEW = q.get('view') || 'a', LO = q.get('lo') === '1', FREEZE = q.get('freeze');
+let STAGE = +(q.get('stage') || 1);
+const canvas = document.getElementById('gameCanvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LO });
+renderer.setPixelRatio(Math.min(devicePixelRatio, LO ? 1.25 : 1.75));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(VIEW === 'a' ? 64 : 70, 1, 0.05, 1200);
+scene.add(camera);   // 운전석(계기판)을 카메라에 붙이려고
+function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+const world = buildLastRide(scene, { lo: LO });
+
+/* ---------- 내 차 ---------- */
+let lane = 1, px = LR_LANES[1];
+const me = lrCar('pony', 0x7a1f2b);
+scene.add(me.mesh); me.mesh.visible = VIEW === 'b';
+// 헤드라이트가 비추는 바닥 (빛 판 하나)
+const beamTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 256; const g = c.getContext('2d');
+    const gr = g.createLinearGradient(0, 256, 0, 0); gr.addColorStop(0, 'rgba(255,244,214,0.55)'); gr.addColorStop(0.5, 'rgba(255,244,214,0.22)'); gr.addColorStop(1, 'rgba(255,244,214,0)');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(24, 256); g.lineTo(40, 256); g.lineTo(64, 0); g.lineTo(0, 0); g.closePath(); g.fill();
+    return new THREE.CanvasTexture(c); })();
+const beam = new THREE.Mesh(new THREE.PlaneGeometry(9, 34).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: beamTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+scene.add(beam);
+
+/* ---------- A 시점: 운전석 (카메라에 붙임 — 카메라 기준 자리, 운전석은 왼쪽) ---------- */
+const cab = new THREE.Group(); camera.add(cab); cab.visible = VIEW === 'a';
+const cabMat = new THREE.MeshLambertMaterial({ color: 0x15171c });
+const cabMat2 = new THREE.MeshLambertMaterial({ color: 0x22252c });
+function box(w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); cab.add(m); return m; }
+// 보닛 (눈 쌓임) — 앞유리 너머로 보이는 차 앞
+const hoodMat = new THREE.MeshStandardMaterial({ color: 0x7a1f2b, roughness: 0.4, metalness: 0.3 }); lrSnowify(hoodMat);
+box(2.4, 0.14, 2.4, hoodMat, 0.42, -0.9, -2.8, 0.05);            // 보닛 (눈 쌓임)
+box(3.2, 0.42, 0.6, cabMat, 0.3, -0.7, -1.05);                    // 계기판 몸통
+box(3.2, 0.05, 0.75, cabMat2, 0.3, -0.49, -1.2, 0.08);            // 계기판 윗면
+box(0.07, 1.7, 0.07, cabMat, -1.06, 0.12, -1.02, 0.0, 0, -0.3);   // 왼쪽 앞기둥
+box(0.07, 1.9, 0.07, cabMat, 1.62, 0.12, -1.32, 0.0, 0, 0.3);     // 오른쪽 앞기둥
+box(3.4, 0.12, 0.4, cabMat, 0.3, 0.66, -1.05);                    // 지붕 테
+box(0.15, 0.04, 0.02, cabMat2, 0.32, 0.52, -1.0);                 // 룸미러
+const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.024, 8, 32), cabMat2);
+wheel.position.set(0, -0.56, -0.62); wheel.rotation.x = -0.32; cab.add(wheel);
+box(0.2, 0.035, 0.03, cabMat2, 0, -0.56, -0.62, -0.32);          // 핸들 가로대
+// 계기판 (핸들 너머, 푸른 빛 한 줄)
+box(0.42, 0.1, 0.06, cabMat2, 0, -0.47, -0.98, -0.3);
+const glowLine = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.006), new THREE.MeshBasicMaterial({ color: 0x5cc8ff }));
+glowLine.position.set(0, -0.445, -0.95); glowLine.rotation.x = -0.3; cab.add(glowLine);
+// 와이퍼 2개 (앞유리 아래를 축으로 왔다 갔다)
+const wipers = [-0.35, 0.75].map(x => { const piv = new THREE.Group(); piv.position.set(x, -0.47, -1.5); cab.add(piv);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.018, 0.02), cabMat); arm.position.x = 0.45; piv.add(arm); return piv; });
+// 거치대의 폰 — 문자가 이 화면에 뜸
+const phoneCv = document.createElement('canvas'); phoneCv.width = 256; phoneCv.height = 480;
+const phoneTex = new THREE.CanvasTexture(phoneCv);
+const phone = new THREE.Group(); phone.position.set(0.4, -0.3, -0.72); phone.rotation.set(-0.08, -0.3, 0); cab.add(phone);
+phone.add(new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.24, 0.012), cabMat));
+const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.226), new THREE.MeshBasicMaterial({ map: phoneTex, fog: false }));
+scr.position.z = 0.0065; phone.add(scr);
+const holder = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.12, 0.03), cabMat2); holder.position.set(0.4, -0.44, -0.76); cab.add(holder);
+
+/* ---------- 문자 (장면마다 예시 — 대본 lastride-script.md) ---------- */
+const MSG = {
+    1: [['♥', '나 집이야'], ['♥', '뉴스 봤지'], ['♥', '길 막히면 천천히 와. 나 어디 안 가']],
+    2: [['♥', '라면 물 올려놓을까'], ['♥', '물 다 졸겠다 ㅎㅎ'], ['📞 엄마', '부재중 전화 2통']],
+    3: [['♥', '입력 중…'], ['♥', '아니야 조심히 와'], ['♥', '근데 우리 내일 뭐 할까']],
+    4: [['♥', '보여? 창밖에 눈'], ['♥', '엄청 예쁘다'], ['♥', '불 켜 놓을게. 멀리서도 보이게']]
+};
+function drawPhone(time, list) {
+    const g = phoneCv.getContext('2d');
+    g.fillStyle = '#0d1018'; g.fillRect(0, 0, 256, 480);
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '700 58px Pretendard, sans-serif'; g.fillText(time, 128, 92);
+    g.font = '20px Pretendard, sans-serif'; g.fillStyle = 'rgba(255,255,255,0.6)'; g.fillText('12월 17일 목요일', 128, 122);
+    g.textAlign = 'left';
+    list.slice(-2).forEach((m, i) => { const y = 150 + i * 160;
+        g.fillStyle = 'rgba(255,255,255,0.16)'; g.beginPath(); g.roundRect ? g.roundRect(10, y, 236, 148, 18) : g.rect(10, y, 236, 148); g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.7)'; g.font = '700 22px Pretendard, sans-serif'; g.fillText(m[0], 24, y + 34);
+        g.fillStyle = '#fff'; g.font = '700 30px Pretendard, sans-serif';
+        const words = m[1].split(' '); let line = '', ly = y + 76;
+        words.forEach(w => { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > 210) { g.fillText(line, 24, ly); ly += 36; line = w; } else line = t; });
+        g.fillText(line, 24, ly); });
+    phoneTex.needsUpdate = true;
+}
+const toast = document.getElementById('toast');
+let msgI = 0, msgT = 0;
+function showMsg() {
+    const list = MSG[STAGE], m = list[msgI % list.length];
+    if (VIEW === 'a') drawPhone(clockText(), list.slice(0, (msgI % list.length) + 1).slice(-3));
+    else { toast.querySelector('.h span').textContent = m[0]; toast.querySelector('.m').textContent = m[1]; toast.classList.remove('hide'); }
+}
+toast.style.display = VIEW === 'b' ? '' : 'none';
+document.getElementById('frost').style.opacity = VIEW === 'a' ? (STAGE === 4 ? 1 : 0.35 + STAGE * 0.12) : 0;
+
+/* ---------- 밤 시계 ---------- */
+let mins = 0;
+function clockText() { const [h, m] = LR_STAGES[STAGE].time.split(':').map(Number); const t = h * 60 + m + Math.floor(mins); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; }
+
+/* ---------- 버튼·키 ---------- */
+function go(k, v) { q.set(k, v); location.search = q; }
+document.querySelectorAll('[data-stage]').forEach(b => { b.classList.toggle('sel', +b.dataset.stage === STAGE); b.onclick = () => go('stage', b.dataset.stage); });
+document.querySelectorAll('[data-view]').forEach(b => { b.classList.toggle('sel', b.dataset.view === VIEW); b.onclick = () => go('view', b.dataset.view); });
+const loB = document.querySelector('[data-lo]'); loB.classList.toggle('sel', LO); loB.onclick = () => go('lo', LO ? '0' : '1');
+addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft' || e.key === 'a') lane = Math.max(0, lane - 1);
+    if (e.key === 'ArrowRight' || e.key === 'd') lane = Math.min(3, lane + 1);
+});
+
+world.setStage(STAGE);
+showMsg();
+
+let last = performance.now(), fpsN = 0, fpsT = 0, fps = 0, simT = 0;
+function step(dt) {
+    simT += dt;
+    const speed = LR_STAGES[STAGE].speed * (STAGE === 3 ? 1 : 1);
+    // 3구간은 길이 얼어 옆으로 옮기기가 느림 (미끄러움)
+    const slide = STAGE === 3 ? 2.2 : STAGE === 4 ? 2.6 : 7;
+    px += (LR_LANES[lane] - px) * Math.min(1, dt * slide);
+    me.mesh.position.set(px, 0, 0); me.mesh.rotation.y = (px - LR_LANES[lane]) * 0.04;
+    beam.position.set(px, 0.03, -19);
+    world.update(dt, speed, px, camera);
+    mins += dt * 0.5;
+    if ((msgT += dt) > 3.2) { msgT = 0; msgI++; showMsg(); if (VIEW === 'b') setTimeout(() => toast.classList.add('hide'), 2600); }
+    // 와이퍼: 2.4초마다 한 번 쓸기
+    const wp = (simT % 2.4) / 0.9, a = wp < 1 ? Math.sin(wp * Math.PI) * 1.75 : 0;
+    wipers[0].rotation.z = a; wipers[1].rotation.z = a;
+    if (VIEW === 'a') {
+        const sway = Math.sin(simT * 1.3) * 0.004;
+        camera.position.set(px - 0.38, 1.22 + sway, 0.1);
+        camera.lookAt(px - 0.38 + (LR_LANES[lane] - px) * 0.25, 1.05, -30);
+        camera.rotateZ((LR_LANES[lane] - px) * -0.006);
+    } else {
+        camera.position.set(px * 0.8, 8, 12); camera.lookAt(px * 0.8, 0, -20);
+    }
+}
+function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (FREEZE == null) step(dt);
+    document.querySelector('#clock .t').textContent = clockText();
+    renderer.render(scene, camera);
+    fpsN++; fpsT += dt; if (fpsT > 0.5) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0;
+        const i = renderer.info.render; document.getElementById('perf').textContent = `${fps.toFixed(0)} fps · 그리기 ${i.calls}번 · 삼각형 ${(i.triangles / 1000).toFixed(1)}k`; }
+    requestAnimationFrame(frame);
+}
+if (FREEZE != null) { const n = Math.round(+FREEZE * 30); for (let i = 0; i < n; i++) step(1 / 30); }
+requestAnimationFrame(frame);
+window.__lr = { world, scene, camera, renderer, step };
+</script>
+</body>
+</html>
