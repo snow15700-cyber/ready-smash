@@ -350,3 +350,16 @@ button { cursor: pointer; }
   .fold .arr { margin-left: auto; } .fold .arr::after { content: '펼치기 ▴'; color: #0b57d0; font-size: 12px; }
   .fold.dot { animation-name: lgwig2; }
 }
+
+/* ↔/↕ 댓글 칸 크기 조절 손잡이 (12/17 사용자: 펼쳤을 때 길이 조절 — 특히 좁은 창에서 아래에 있을 때) · share.js initGrip */
+.grip { flex: none; width: 8px; cursor: col-resize; position: relative; touch-action: none; }
+.grip[hidden] { display: none; }
+.grip::after { content: ''; position: absolute; left: 3px; top: 50%; width: 2px; height: 36px; margin-top: -18px; border-radius: 1px; background: #c4c9d0; }
+.grip:hover::after, .grip.drag::after { background: #4a7fd4; }
+.side.sized:not(.folded) { width: var(--side-w) !important; }
+@media (orientation: portrait), (max-width: 560px) {
+  .grip { width: auto; height: 10px; cursor: row-resize; }
+  .grip::after { left: 50%; top: 4px; width: 36px; height: 2px; margin: 0 0 0 -18px; }
+  .body:has(.side.sized:not(.folded):not([hidden])) .canvas { flex: 1 1 0 !important; min-height: 60px; }
+  .side.sized:not(.folded):not([hidden]) { width: auto !important; flex: 0 0 var(--side-h) !important; height: var(--side-h) !important; max-height: none !important; }
+}

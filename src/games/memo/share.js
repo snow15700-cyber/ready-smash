@@ -171,6 +171,7 @@ function render() {
   // 오른쪽 댓글 칸
   const side = $('side');
   side.hidden = !me;
+  $('grip').hidden = !me || hidden;
   if (!me) { side.innerHTML = ''; return; }
   side.classList.toggle('folded', hidden);
   if (hidden) {
@@ -254,8 +255,35 @@ async function openDialog() {
   ($('sh-nick') && !nick ? $('sh-nick') : bg.querySelector('.opt .pri, .btns .pri'))?.focus();
 }
 
+// ↔/↕ 댓글 칸 크기 조절 (12/17 사용자) — 넓은 창 = 폭, 세로로 긴 창·휴대폰(칸이 아래) = 높이 · 이 브라우저에 기억
+const VERT = matchMedia('(orientation: portrait), (max-width: 560px)');
+function applySize() {
+  const side = $('side'), v = +ls.get(VERT.matches ? 'memo-side-h' : 'memo-side-w');
+  side.classList.toggle('sized', v > 0);
+  side.style.setProperty(VERT.matches ? '--side-h' : '--side-w', v + 'px');
+}
+function initGrip() {
+  const g = $('grip');
+  g.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    const side = $('side'), box = side.parentElement.getBoundingClientRect();
+    g.classList.add('drag'); g.setPointerCapture(e.pointerId);
+    const move = (ev) => {
+      if (VERT.matches) ls.set('memo-side-h', String(Math.round(Math.min(box.height - 80, Math.max(140, box.bottom - ev.clientY)))));
+      else ls.set('memo-side-w', String(Math.round(Math.min(box.width - 220, Math.max(220, box.right - ev.clientX)))));
+      applySize();
+    };
+    const up = () => { g.classList.remove('drag'); g.removeEventListener('pointermove', move); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up); };
+    g.addEventListener('pointermove', move); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+  });
+  g.addEventListener('dblclick', () => { ls.set(VERT.matches ? 'memo-side-h' : 'memo-side-w', '0'); applySize(); }); // 두 번 누르면 원래 크기
+  VERT.addEventListener('change', applySize);
+  applySize();
+}
+
 export function initShare(deps) {
   ui = deps;
+  initGrip();
   $('share').onclick = openDialog;
   addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('.modal-bg')) return;
