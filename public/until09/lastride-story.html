@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>마지막 퇴근길 — 1단계 대본·통화 시안</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #05070c; overflow: hidden; color: #fff;
+    font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  #bg { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  /* 원래 09시 시계(하얀 테두리 + 까만 화면 + 7세그먼트) */
+  #clock { position: fixed; left: 16px; top: 14px; z-index: 20; display: flex; flex-direction: column; gap: 5px; transition: opacity .6s; }
+  .seg-device { width: 8.6rem; height: 4.3rem; box-sizing: border-box; padding: 3px; border-radius: 13px; background: rgba(14,18,24,.5);
+    box-shadow: 0 4px 12px rgba(0,0,0,.25), inset 0 0 0 1px rgba(255,255,255,.22); }
+  .seg-screen { position: relative; width: 100%; height: 100%; box-sizing: border-box; border-radius: 10px; overflow: hidden; background: rgba(0,0,0,.55);
+    display: flex; align-items: center; justify-content: center; color: #e4ecff; }
+  .seg-digits { display: block; line-height: 0; filter: drop-shadow(0 0 1.5px rgba(190,210,255,.7)) drop-shadow(0 0 6px rgba(130,160,255,.22)); }
+  .seg-digits svg { height: 26px; width: auto; display: block; overflow: visible; }
+  .seg-digits .s { fill: currentColor; opacity: .035; } .seg-digits .s.on { opacity: 1; }
+  .seg-digits.cold { color: #f1f6ff; filter: drop-shadow(0 0 2px rgba(255,255,255,.95)) drop-shadow(0 0 9px rgba(200,220,255,.5)); }
+  .seg-unit { position: absolute; font-weight: 700; font-size: 8px; letter-spacing: .06em; color: rgba(220,230,255,.55); line-height: 1; top: 6px; left: 7px; }
+  .dash-sub { align-self: flex-start; padding: 3px 9px; border-radius: 8px; background: rgba(14,18,24,.5); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18);
+    font-size: 10.5px; font-weight: 700; color: rgba(255,255,255,.7); }
+  /* 시안 조작 */
+  #dock { position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 40; display: flex; flex-direction: column; align-items: center; gap: 5px; width: min(980px, 98vw); }
+  .bar { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; justify-content: center; padding: 6px 9px; border-radius: 13px;
+    background: rgba(10,12,18,.8); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
+  .bar button { border: 0; border-radius: 9px; padding: 5px 9px; font: inherit; font-size: 12.5px; font-weight: 700; color: #fff; background: rgba(255,255,255,.12); cursor: pointer; }
+  .bar button.sel { background: #ff9a62; color: #20100a; }
+  .bar b { font-size: 12px; color: #ffd9c2; padding: 0 2px; }
+  .bar input[type=range] { width: min(420px, 60vw); accent-color: #ff9a62; }
+  #info { font: 700 12px/1.2 ui-monospace, Consolas, monospace; color: #ffe8d6; min-width: 210px; text-align: center; }
+  #script { position: fixed; right: 10px; top: 10px; bottom: 120px; width: min(380px, 46vw); z-index: 45; overflow: auto; display: none; padding: 12px 14px;
+    border-radius: 14px; background: rgba(8,10,16,.94); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); font-size: 13px; line-height: 1.55; }
+  #script.on { display: block; }
+  #script .r { display: flex; gap: 8px; padding: 2px 4px; border-radius: 6px; cursor: pointer; }
+  #script .r:hover { background: rgba(255,255,255,.07); }
+  #script .r.now { background: rgba(255,154,98,.18); }
+  #script .r.future { opacity: .38; }
+  #script .tm { flex: none; width: 62px; color: rgba(255,255,255,.45); font: 600 11px/1.9 ui-monospace, Consolas, monospace; }
+  #script .w { flex: none; width: 44px; font-weight: 800; font-size: 11.5px; padding-top: 1px; }
+  #script .w.mom { color: #ffb79c; } #script .w.dad { color: #a9c9ff; } #script .w.him { color: #ffd58a; } #script .w.dj { color: #b8e0c8; } #script .w.me { color: #e6ebf5; } #script .w.sys { color: #8fd3ff; }
+  #script .x.dir { color: rgba(210,220,236,.6); font-style: italic; }
+  #script h4 { margin: 10px 0 4px; font-size: 12px; color: #ff9a62; }
+  #ending { position: fixed; right: 14px; top: 14px; z-index: 20; padding: 6px 11px; border-radius: 10px; background: rgba(10,12,18,.7); font-size: 12px; font-weight: 700;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); color: #ffd9c2; display: none; }
+  body.clean #dock, body.clean #script, body.clean #ending { display: none !important; }
+  body.mini #dock .bar.more { display: none; }
+  body:not(.clean) .lrt-sub { bottom: max(19%, 132px); }
+  body.mini:not(.clean) .lrt-sub { bottom: max(19%, 62px); }
+  @media (max-width: 700px) { .bar button { padding: 4px 7px; font-size: 11.5px; } #info { min-width: 0; } }
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div id="clock">
+  <div class="seg-device"><div class="seg-screen"><span class="seg-unit">PM</span><span id="clockDisplay" class="seg-digits"></span></div></div>
+  <div class="dash-sub">퇴근 09:00</div>
+</div>
+<div id="ending"></div>
+<div id="script"></div>
+<audio id="music" src="audio/lastride.mp3" preload="auto"></audio>
+
+<div id="dock">
+  <div class="bar">
+    <button id="bPlay">⏸</button><button id="bRe">↺ 처음부터</button>
+    <input id="slider" type="range" min="-22" max="372" step="0.1" value="-22">
+    <span id="info"></span><button id="bMini" title="H">▾ 접기</button>
+  </div>
+  <div class="bar more" id="chapters">
+    <b>장</b>
+    <button data-t="-22">프롤로그</button><button data-t="0">1장 엄마</button><button data-t="102">막간</button><button data-t="139">2장 그 사람</button>
+    <button data-t="219">갈림길 앞</button><button data-t="240">3장</button><button data-t="end">엔딩</button><button data-t="358">아빠 문자</button>
+    <button id="bEpi">🏡 에필로그</button>
+  </div>
+  <div class="bar more">
+    <b>길</b><button data-route="big">↑ 큰길 ①</button><button data-route="river">← 강변 ②</button><button data-route="short">→ 지름길 ③</button>
+    <b>사랑해</b><button data-love="ask">직접 누르기</button><button data-love="1">누름</button><button data-love="0">안 누름</button>
+    <b>빠르기</b><button data-spd="1">1×</button><button data-spd="2">2×</button><button data-spd="4">4×</button>
+    <button id="bSound">🔇 소리 켜기</button><button id="bScript">📜 대본</button>
+  </div>
+</div>
+
+<script src="js/34-lastride-story.js"></script>
+<script src="js/35-lastride-talk.js"></script>
+<script src="js/28-lastride-radio.js"></script>
+<script>
+/* 1단계 시안: 주행 없이 시계대로 이야기만 흘려 봄. 주소:
+   ?t=초(-22~372) · &route=big|river|short · &love=1|0 · &spd=1|2|4 · &epi=1(에필로그) · &pause=1 · &clean=1(조작 숨김, 스크린샷용) */
+const Q = new URLSearchParams(location.search);
+const S = window.LR_STORY;
+if (Q.get('clean') === '1') document.body.classList.add('clean');
+
+// ── 7세그먼트 시계(원래 09시 09-game-state.js 와 같은 모양) ──
+const SEG_W = 10.4, SEG_H = 18, SEG_T = 2.4, SEG_G = 0.42, SEG_GAP = 3, SEG_COLON = 4.4;
+const SEG_MAP = { '0': 'abcdef', '1': 'bc', '2': 'abged', '3': 'abgcd', '4': 'fgbc', '5': 'afgcd', '6': 'afgedc', '7': 'abc', '8': 'abcdefg', '9': 'abcdfg', ' ': '' };
+function segPaths(ox) {
+  const t = SEG_T, h2 = t / 2, g = SEG_G, w = SEG_W, h = SEG_H;
+  const hz = yc => { const x1 = ox + g + h2, x2 = ox + w - g - h2; return `${x1},${yc} ${x1 + h2},${yc - h2} ${x2 - h2},${yc - h2} ${x2},${yc} ${x2 - h2},${yc + h2} ${x1 + h2},${yc + h2}`; };
+  const vt = (xc, y1, y2) => `${xc},${y1} ${xc + h2},${y1 + h2} ${xc + h2},${y2 - h2} ${xc},${y2} ${xc - h2},${y2 - h2} ${xc - h2},${y1 + h2}`;
+  const L = ox + h2, R = ox + w - h2, M = h / 2;
+  return { a: hz(h2), g: hz(M), d: hz(h - h2), f: vt(L, h2 + g, M - g), b: vt(R, h2 + g, M - g), e: vt(L, M + g, h - h2 - g), c: vt(R, M + g, h - h2 - g) };
+}
+function segInit(el, pattern) {
+  let x = 0, svg = ''; const cells = [];
+  for (const ch of pattern) {
+    if (ch === ':') { const cx = x + SEG_COLON / 2 - SEG_GAP / 2;
+      svg += `<circle class="s on" cx="${cx}" cy="${SEG_H * 0.32}" r="${SEG_T * 0.62}"/><circle class="s on" cx="${cx}" cy="${SEG_H * 0.68}" r="${SEG_T * 0.62}"/>`; cells.push(null); x += SEG_COLON; }
+    else { const ps = segPaths(x); svg += Object.entries(ps).map(([k, p]) => `<polygon class="s" data-k="${k}" data-i="${cells.length}" points="${p}"/>`).join(''); cells.push(true); x += SEG_W + SEG_GAP; }
+  }
+  el.innerHTML = `<svg viewBox="-1 -1 ${x - SEG_GAP + 2} ${SEG_H + 2}">${svg}</svg>`;
+  el._seg = cells.map((c, i) => c ? [...el.querySelectorAll(`polygon[data-i="${i}"]`)].reduce((o, p) => (o[p.dataset.k] = p, o), {}) : null);
+}
+let segLast = '';
+function segSet(el, txt) {
+  if (txt === segLast) return; segLast = txt;
+  el._seg.forEach((cell, i) => { if (!cell) return; const on = SEG_MAP[txt[i]] || ''; for (const k in cell) cell[k].classList.toggle('on', on.includes(k)); });
+}
+const clockEl = document.getElementById('clockDisplay'); segInit(clockEl, '88:88:88');
+
+// ── 상태 ──
+let t = Q.has('t') ? +Q.get('t') : -22;
+let playing = Q.get('pause') !== '1';
+let spd = +(Q.get('spd') || 1);
+let loveMode = Q.has('love') ? (Q.get('love') === '1' ? '1' : '0') : 'ask';   // ask = 직접 누르기
+let love = loveMode === 'ask' ? null : loveMode === '1', pressAt = null;
+let routeFixed = ['big', 'river', 'short'].includes(Q.get('route')) ? Q.get('route') : null;   // 버튼·주소로 고르면 고정
+let route = routeFixed || 'big', routeChosen = !!routeFixed;
+let epi = Q.get('epi') === '1';
+let tl;
+const talk = makeLastrideTalk(document.body, {
+  forkButtons: true,
+  onLove(at) { if (love == null) { love = true; pressAt = at; rebuild(); } },
+  onFork(r) { route = r; routeChosen = true; rebuild(); syncButtons(); },
+});
+function rebuild() {
+  tl = epi ? buildLastrideEpilogue(love !== false) : buildLastrideTimeline(route, !!love, pressAt);
+  talk.setTimeline(tl); renderScript(true);
+}
+function endT() { return epi ? S.EPI_END : S.LOCK_T; }
+
+// ── 소리 ──
+let ac = null, sfx = null, radio = null, duck = null;
+const music = document.getElementById('music');
+function soundOn() {
+  if (ac) { ac.resume(); return; }
+  ac = new (window.AudioContext || window.webkitAudioContext)();
+  const src = ac.createMediaElementSource(music);
+  duck = ac.createGain(); duck.gain.value = 0.54; duck.connect(ac.destination);
+  radio = makeRadioChain(ac, src, duck); radio.setOn(true); radio.setStatic(0.12);
+  sfx = makeLastrideSfx(ac);
+}
+function soundOff() { if (ac) ac.suspend(); music.pause(); }
+let soundIsOn = false;
+document.getElementById('bSound').onclick = e => {
+  soundIsOn = !soundIsOn;
+  if (soundIsOn) soundOn(); else soundOff();
+  e.target.textContent = soundIsOn ? '🔊 소리 끄기' : '🔇 소리 켜기';
+};
+// 지금 t에 노래가 어디쯤이어야 하나 (시안: 임시 곡을 되풀이, 293초 '마지막 곡'에서 처음부터)
+function musicPos(t) {
+  if (epi || t < 0 || t > S.END_T + 2) return null;
+  if (route === 'short' && t >= 301) return null;
+  const len = music.duration || 168;
+  if (t >= 293) return t - 293;
+  return t % len;
+}
+function callOn(t) {   // 통화 중이면 라디오 소리를 줄임(차 블루투스처럼)
+  let c = null; for (const e of tl) { if (e.t > t) break; if (e.type === 'call') c = e; }
+  return c && (c.phase === 'on' || c.phase === 'ring');
+}
+function updateAudio() {
+  if (!soundIsOn || !ac) return;
+  const pos = musicPos(t);
+  if (pos == null || !playing || spd !== 1) { if (!music.paused) music.pause(); }
+  else {
+    if (music.paused) { music.currentTime = pos; music.play().catch(() => {}); }
+    else if (Math.abs(music.currentTime - pos) > 0.8) music.currentTime = pos;
+  }
+  const endFade = t > S.END_T - 3 ? Math.max(0, (S.END_T + 2 - t) / 5) : 1;
+  duck.gain.setTargetAtTime((callOn(t) ? 0.16 : 0.54) * endFade, ac.currentTime, 0.25);
+  radio.setStatic(t >= 285 ? (route === 'short' ? 0.85 : route === 'river' ? 0.35 : 0.15) : 0.12);
+}
+// 지나간 소리 이벤트를 울림(되감기·건너뛰기 땐 안 울림)
+function fireSfx(t0, t1) {
+  if (!sfx || t1 - t0 > 1) return;
+  for (const e of tl) { if (e.t > t1) break; if (e.t > t0 && e.type === 'sfx') sfx.play(e.name);
+    if (e.t > t0 && e.type === 'call' && e.phase === 'on') sfx.play('pickup');
+    if (e.t > t0 && e.type === 'call' && e.phase === 'ring') sfx.play('ring');
+    if (e.t > t0 && e.type === 'sms' && e.from !== 'me') sfx.play('chime'); }
+}
+
+// ── 배경(2D, 분위기만 — 진짜 3D 주행은 2단계) ──
+const cv = document.getElementById('bg'), cx = cv.getContext('2d');
+let W = 0, H = 0;
+function resize() { const r = Math.min(1.5, devicePixelRatio || 1); W = cv.width = innerWidth * r; H = cv.height = innerHeight * r; }
+addEventListener('resize', resize); resize();
+const rnd = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const flakes = Array.from({ length: 240 }, (_, i) => ({ x: rnd(i), y: rnd(i + 99), z: 0.3 + rnd(i + 7) * 0.7 }));
+let travel = 0, speedNow = 1, lastScene = '';
+const DRIVE = { office: 1, city: 1, bridge: 1, approach: 1, big: 1, river: 1, short: 1 };
+function sceneAt(name) { return name || 'office_in'; }
+function drawBg(dt, scene) {
+  const c = cx, w = W, h = H;
+  if (scene === 'white') { c.fillStyle = '#f4f7fb'; c.fillRect(0, 0, w, h); return; }
+  if (scene === 'office_in' || scene === 'parking') return drawInside(scene);
+  if (scene === 'home') return drawHome();
+  const driving = !!DRIVE[scene];
+  speedNow += ((driving ? 1 : 0) - speedNow) * Math.min(1, dt * (driving ? 1.5 : 0.9));
+  travel += dt * speedNow * 26;
+  const hy = h * 0.47, p = Math.max(0, Math.min(1, t / S.END_T));
+  // 하늘 + 북쪽 하얀 벽(갈수록 커짐)
+  const sky = c.createLinearGradient(0, 0, 0, hy);
+  sky.addColorStop(0, '#04060d'); sky.addColorStop(1, scene === 'short' || scene === 'stall' ? '#0d1220' : '#141c30');
+  c.fillStyle = sky; c.fillRect(0, 0, w, hy + 1);
+  if (t < 200) { c.fillStyle = 'rgba(255,255,255,0.55)'; for (let i = 0; i < 70; i++) { const sx = rnd(i + 500) * w, sy = rnd(i + 600) * hy * 0.8; c.globalAlpha = 0.25 + 0.5 * rnd(i + 700); c.fillRect(sx, sy, 1.4, 1.4); } c.globalAlpha = 1; }
+  const wallH = hy * (0.06 + 0.62 * Math.pow(p, 1.35));
+  const wg = c.createLinearGradient(0, hy - wallH, 0, hy);
+  wg.addColorStop(0, 'rgba(225,232,245,0)'); wg.addColorStop(0.35, 'rgba(225,232,245,0.35)'); wg.addColorStop(1, 'rgba(240,244,252,0.92)');
+  c.fillStyle = wg; c.beginPath(); c.moveTo(0, hy);
+  for (let x = 0; x <= w; x += w / 24) c.lineTo(x, hy - wallH * (0.82 + 0.18 * Math.sin(x / w * 9 + t * 0.05)));
+  c.lineTo(w, hy); c.closePath(); c.fill();
+  // 건물 실루엣(도시 장면)
+  const city = scene === 'office' || scene === 'city' || scene === 'big' || scene === 'approach';
+  if (city) {
+    const litFrac = Math.max(0.03, 0.35 - p * 0.33);
+    for (let i = 0; i < 26; i++) {
+      const side = i % 2 ? 1 : -1, bw = w * (0.05 + rnd(i) * 0.05), bh = hy * (0.25 + rnd(i + 3) * (scene === 'office' ? 0.6 : 0.4));
+      const bx = side < 0 ? w * 0.42 - (i >> 1) * w * 0.033 - bw : w * 0.58 + (i >> 1) * w * 0.033;
+      c.fillStyle = '#070a12'; c.fillRect(bx, hy - bh, bw, bh);
+      for (let k = 0; k < 14; k++) if (rnd(i * 31 + k) < litFrac) { c.fillStyle = 'rgba(255,196,120,0.75)'; c.fillRect(bx + rnd(i * 7 + k) * (bw - 4), hy - bh + rnd(i * 13 + k) * (bh - 6), 3, 4); }
+    }
+  }
+  // 땅
+  c.fillStyle = scene === 'river' || scene === 'bridge' ? '#070b14' : '#0a0e17'; c.fillRect(0, hy, w, h - hy);
+  if (scene === 'bridge' || scene === 'river') {   // 얼어 가는 강
+    const g = c.createLinearGradient(0, hy, 0, h); g.addColorStop(0, 'rgba(120,150,200,0.22)'); g.addColorStop(1, 'rgba(160,190,230,0.05)');
+    c.fillStyle = g; if (scene === 'bridge') { c.fillRect(0, hy, w * 0.3, h); c.fillRect(w * 0.7, hy, w * 0.3, h); } else c.fillRect(0, hy, w * 0.32, h);
+  }
+  // 도로(4차선)
+  const cxm = w / 2, topW = w * 0.035, botW = w * 1.25;
+  const X = (u, y) => cxm + u * (topW + (botW - topW) * (y - hy) / (h - hy)) / 2;   // u: -1~1
+  c.fillStyle = scene === 'short' && t > 270 ? '#1a1510' : '#141822';
+  c.beginPath(); c.moveTo(X(-1, hy), hy); c.lineTo(X(1, hy), hy); c.lineTo(X(1, h), h); c.lineTo(X(-1, h), h); c.closePath(); c.fill();
+  c.fillStyle = 'rgba(235,240,250,0.55)';   // 가장자리 눈 둔덕
+  c.beginPath(); c.moveTo(X(-1, hy), hy); c.lineTo(X(-1.05, hy), hy); c.lineTo(X(-1.12, h), h); c.lineTo(X(-1, h), h); c.fill();
+  c.beginPath(); c.moveTo(X(1, hy), hy); c.lineTo(X(1.05, hy), hy); c.lineTo(X(1.12, h), h); c.lineTo(X(1, h), h); c.fill();
+  // 차선 점선(앞으로 흐름)
+  if (!(scene === 'short' && t > 270)) {
+    c.fillStyle = 'rgba(230,235,245,0.5)';
+    for (const u of [-0.5, 0, 0.5]) for (let k = 0; k < 14; k++) {
+      const z = ((k * 8 - travel) % 112 + 112) % 112 + 4, z2 = z + 3.2;
+      const y1 = hy + (h - hy) * 6 / z, y2 = hy + (h - hy) * 6 / z2;
+      if (y1 > h) continue;
+      c.beginPath(); c.moveTo(X(u - 0.008, y2), y2); c.lineTo(X(u + 0.008, y2), y2); c.lineTo(X(u + 0.012, y1), y1); c.lineTo(X(u - 0.012, y1), y1); c.fill();
+    }
+  }
+  // 가로등(장면마다 다르게) · 버려진 차(큰길)
+  const lamps = { office: 2, city: 2, bridge: 1, approach: 1, big: 1, river: 1, short: 0, house: 0, house_empty: 0, stall: 0 }[scene] || 0;
+  for (let k = 0; k < 10 && lamps; k++) for (const side of (scene === 'river' ? [1] : [-1, 1])) {
+    const z = ((k * 11 - travel * 0.98 + (side > 0 ? 5 : 0)) % 110 + 110) % 110 + 3;
+    const y = hy + (h - hy) * 6 / z; if (y > h * 1.02) continue;
+    const x = X(side * 1.18, y), dy = y - hy;   // 원근: 높이·크기 = 지평선에서 떨어진 만큼
+    if (scene === 'bridge' && k % 3) continue;   // 다리는 셋 중 하나만 켜짐
+    c.strokeStyle = 'rgba(30,36,50,0.9)'; c.lineWidth = Math.max(1, dy * 0.02); c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - dy * 1.6); c.stroke();
+    const ly = y - dy * 1.6, r = Math.max(3, dy * 0.32);
+    const frost = p > 0.6 ? (p - 0.6) * 1.6 : 0;
+    const gl = c.createRadialGradient(x, ly, 0, x, ly, r); gl.addColorStop(0, `rgba(255,${200 + 40 * frost | 0},${140 + 100 * frost | 0},0.85)`); gl.addColorStop(1, 'rgba(255,180,110,0)');
+    c.fillStyle = gl; c.fillRect(x - r, ly - r, r * 2, r * 2);
+  }
+  if (scene === 'big') for (let k = 0; k < 4; k++) {
+    const z = ((k * 27 + 9 - travel * 1.0) % 108 + 108) % 108 + 4, y = hy + (h - hy) * 6 / z; if (y > h) continue;
+    const s = 6 / z, u = [-0.75, 0.25, -0.25, 0.75][k], x = X(u, y), cw = w * 0.11 * s * 4, chh = cw * 0.55;
+    c.fillStyle = '#1b2030'; c.fillRect(x - cw / 2, y - chh, cw, chh);
+    c.fillStyle = 'rgba(240,244,252,0.6)'; c.fillRect(x - cw / 2, y - chh, cw, chh * 0.18);
+    if (Math.floor(t * 1.6 + k) % 2) { c.fillStyle = 'rgba(255,170,60,0.95)'; c.fillRect(x - cw / 2, y - chh * 0.5, cw * 0.14, chh * 0.14); c.fillRect(x + cw / 2 - cw * 0.14, y - chh * 0.5, cw * 0.14, chh * 0.14); }
+  }
+  // 그의 집(도착)
+  if (scene === 'house' || scene === 'house_empty') drawHouse(hy, scene);
+  // 헤드라이트 + 내 차(뒷모습)
+  const hl = c.createRadialGradient(cxm, h * 0.78, 0, cxm, h * 0.7, h * 0.42);
+  hl.addColorStop(0, `rgba(255,236,200,${scene === 'stall' ? 0.05 : 0.16})`); hl.addColorStop(1, 'rgba(255,236,200,0)');
+  c.fillStyle = hl; c.fillRect(0, hy, w, h - hy);
+  drawCar(cxm, h * 0.93, w * 0.12, scene);
+  // 눈
+  c.fillStyle = 'rgba(255,255,255,0.85)';
+  for (const f of flakes) {
+    f.y += dt * (0.05 + f.z * 0.09) * (1 + speedNow * 0.6); f.x += dt * (f.x - 0.5) * speedNow * 0.25 * f.z + dt * 0.01;
+    if (f.y > 1 || f.x < 0 || f.x > 1) { f.y = 0; f.x = Math.random(); }
+    c.globalAlpha = 0.35 + f.z * 0.5; c.fillRect(f.x * w, f.y * h, 1.6 * f.z * (w / 900), 1.6 * f.z * (w / 900));
+  }
+  c.globalAlpha = 1;
+  // 성에(마지막 1분, 멈춘 차는 더 빨리)
+  const fr = scene === 'stall' ? Math.min(0.75, (t - S.ARRIVE.short) / 60) : Math.max(0, (t - 300) / 60) * 0.5;
+  if (fr > 0) { const g = c.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.25, w / 2, h / 2, Math.max(w, h) * 0.72);
+    g.addColorStop(0, 'rgba(230,238,250,0)'); g.addColorStop(1, `rgba(230,238,250,${fr.toFixed(3)})`); c.fillStyle = g; c.fillRect(0, 0, w, h); }
+}
+function drawCar(x, y, cw, scene) {
+  const c = cx, ch = cw * 0.62;
+  c.fillStyle = 'rgba(0,0,0,0.5)'; c.beginPath(); c.ellipse(x, y + ch * 0.05, cw * 0.62, ch * 0.12, 0, 0, 7); c.fill();
+  c.fillStyle = '#a3222a'; c.beginPath(); c.roundRect(x - cw / 2, y - ch, cw, ch, cw * 0.12); c.fill();
+  c.fillStyle = '#1a1f2b'; c.beginPath(); c.roundRect(x - cw * 0.38, y - ch * 0.94, cw * 0.76, ch * 0.4, cw * 0.06); c.fill();
+  const on = scene !== 'stall' || t < S.ARRIVE.short + 4;
+  for (const s of [-1, 1]) {
+    const lx = x + s * cw * 0.4, ly = y - ch * 0.42;
+    if (on) { const g = cx.createRadialGradient(lx, ly, 0, lx, ly, cw * 0.32); g.addColorStop(0, 'rgba(255,60,50,0.8)'); g.addColorStop(1, 'rgba(255,40,40,0)'); c.fillStyle = g; c.fillRect(lx - cw * 0.32, ly - cw * 0.32, cw * 0.64, cw * 0.64); }
+    c.fillStyle = on ? '#ff5a4a' : '#5a1c1c'; c.fillRect(lx - cw * 0.07, ly - ch * 0.07, cw * 0.14, ch * 0.14);
+  }
+}
+function drawHouse(hy, scene) {
+  const c = cx, w = W, h = H, k = Math.min(1, (t - (scene === 'house' ? S.ARRIVE.big : S.ARRIVE.river)) / 3);
+  const hx = w / 2, hw = w * (0.1 + 0.08 * k), hh = hw * 0.8, base = hy + (h - hy) * (0.05 + 0.1 * k);
+  c.fillStyle = '#0a0d15'; c.fillRect(hx - hw / 2, base - hh, hw, hh);
+  c.beginPath(); c.moveTo(hx - hw * 0.6, base - hh); c.lineTo(hx, base - hh * 1.45); c.lineTo(hx + hw * 0.6, base - hh); c.fill();
+  c.fillStyle = 'rgba(255,200,120,0.95)'; c.fillRect(hx + hw * 0.12, base - hh * 0.72, hw * 0.22, hh * 0.24);
+  c.fillStyle = 'rgba(255,214,150,1)'; c.fillRect(hx - hw * 0.26, base - hh * 0.55, hw * 0.16, hh * 0.55);   // 열린 현관
+  const spill = c.createLinearGradient(0, base, 0, h); spill.addColorStop(0, 'rgba(255,205,140,0.4)'); spill.addColorStop(1, 'rgba(255,205,140,0)');
+  c.fillStyle = spill; c.beginPath(); c.moveTo(hx - hw * 0.26, base); c.lineTo(hx - hw * 0.1, base); c.lineTo(hx + w * 0.12, h); c.lineTo(hx - w * 0.22, h); c.fill();
+  if (scene === 'house' && t > 333) {   // 헤드라이트 앞 그림자 둘이 춤
+    const a = Math.sin((t - 333) * 1.2) * 0.12, bob = Math.sin((t - 333) * 2.4) * 3, step = t > 339.3 && t < 340.4 ? 4 : 0;
+    const sx = w / 2, sy = h * 0.66, sh = h * 0.24 * (1 + Math.max(0, t - 345) * 0.03);
+    c.save(); c.translate(sx, sy + bob); c.rotate(a); c.fillStyle = 'rgba(4,6,10,0.72)';
+    c.beginPath(); c.ellipse(-w * 0.012, -sh * 0.5 + step, w * 0.014, sh * 0.5, -0.05, 0, 7); c.fill();
+    c.beginPath(); c.ellipse(w * 0.012, -sh * 0.52, w * 0.015, sh * 0.52, 0.05, 0, 7); c.fill(); c.restore();
+  }
+}
+function drawInside(scene) {
+  const c = cx, w = W, h = H;
+  c.fillStyle = '#05070b'; c.fillRect(0, 0, w, h);
+  if (scene === 'parking') {
+    const g = c.createRadialGradient(w * 0.5, h * 0.18, 0, w * 0.5, h * 0.4, h * 0.6); g.addColorStop(0, 'rgba(210,220,235,0.22)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g; c.fillRect(0, 0, w, h); drawCar(w / 2, h * 0.8, w * 0.2, 'parking'); return;
+  }
+  const off = Math.max(0, Math.min(6, Math.floor((t + 22) / 1.6)));   // 줄마다 꺼짐
+  for (let r = 0; r < 6; r++) for (let k = 0; k < 7; k++) {
+    if (r < off) continue;
+    const y = h * (0.08 + r * 0.06), x = w * (0.12 + k * 0.125), sw = w * 0.08 * (1 - r * 0.08);
+    c.fillStyle = 'rgba(220,232,250,0.55)'; c.fillRect(x - sw / 2, y, sw, 4);
+  }
+  for (let k = 0; k < 6; k++) { c.fillStyle = '#0d1018'; c.fillRect(w * (0.08 + k * 0.15), h * 0.62, w * 0.12, h * 0.05); }
+  const ml = c.createRadialGradient(w * 0.72, h * 0.6, 0, w * 0.72, h * 0.6, w * 0.08); ml.addColorStop(0, 'rgba(255,210,150,0.5)'); ml.addColorStop(1, 'rgba(0,0,0,0)');
+  if (t < -12) { c.fillStyle = ml; c.fillRect(w * 0.6, h * 0.48, w * 0.24, h * 0.24); }
+}
+function drawHome() {
+  const c = cx, w = W, h = H;
+  c.fillStyle = '#0b0705'; c.fillRect(0, 0, w, h);
+  const dx = w * 0.3, dy = h * 0.14, dw = w * 0.4, dh = h * 0.6;   // 창호지 문
+  const g = c.createRadialGradient(w / 2, h * 0.55, 0, w / 2, h * 0.5, dw * 0.8); g.addColorStop(0, 'rgba(255,190,110,0.85)'); g.addColorStop(1, 'rgba(200,120,60,0.55)');
+  c.fillStyle = g; c.fillRect(dx, dy, dw, dh);
+  c.strokeStyle = 'rgba(60,35,20,0.8)'; c.lineWidth = 3;
+  for (let i = 1; i < 4; i++) { c.beginPath(); c.moveTo(dx + dw * i / 4, dy); c.lineTo(dx + dw * i / 4, dy + dh); c.stroke(); }
+  for (let i = 1; i < 6; i++) { c.beginPath(); c.moveTo(dx, dy + dh * i / 6); c.lineTo(dx + dw, dy + dh * i / 6); c.stroke(); }
+  const shake = t > 12 && t < 21 ? Math.sin(t * 22) * 2.2 : 0, lean = Math.max(0, Math.min(1, (t - 51) / 3));
+  c.fillStyle = 'rgba(40,22,12,0.75)';
+  const fig = (x, y, s, rot) => { c.save(); c.translate(x, y); c.rotate(rot); c.beginPath(); c.arc(0, -s * 1.25, s * 0.38, 0, 7); c.fill();
+    c.beginPath(); c.ellipse(0, 0, s * 0.62, s * 0.8, 0, Math.PI, 0); c.fill(); c.fillRect(-s * 0.62, 0, s * 1.24, s * 0.6); c.restore(); };
+  fig(w * 0.43 + shake + lean * w * 0.025, h * 0.62, h * 0.1, lean * 0.18);   // 엄마
+  fig(w * 0.57, h * 0.6, h * 0.115, 0);                                        // 아빠
+  c.fillStyle = 'rgba(255,240,220,0.9)'; if (t > 33 && t < 50) { c.beginPath(); c.arc(w * 0.555, h * 0.56, 3, 0, 7); c.fill(); }   // 휴대폰 불빛
+}
+
+// ── 대본 창 ──
+const scriptEl = document.getElementById('script');
+const NAMES = { me: '나', mom: '엄마', dad: '아빠', him: '그 사람', dj: '📻 DJ', dir: '', mem: '(아빠)' };
+let scriptRows = [];
+function fmt(tt) { return epi ? tt.toFixed(0) + '초' : (tt < 0 ? '프롤로그' : lastrideClock(tt)); }
+function renderScript(force) {
+  if (!scriptEl.classList.contains('on')) return;
+  if (force) {
+    const rows = [];
+    for (const e of tl) {
+      let w = '', cls = '', x = '', xc = '';
+      if (e.type === 'line') { w = NAMES[e.who] || ''; cls = e.who; x = e.text; xc = e.who === 'dir' ? 'dir' : ''; }
+      else if (e.type === 'call') { w = '📞'; cls = 'sys'; x = ({ ring: '전화 옴', on: '통화 시작', end: '통화 종료', drop: '연결 끊김', fail: '연결 실패' })[e.phase] + ' · ' + ({ mom: '엄마', him: '그 사람', daughter: '딸' })[e.who]; }
+      else if (e.type === 'sms') { w = '💬'; cls = 'sys'; x = (e.from === 'me' ? '나 → ' : (e.from === 'mom' ? '엄마' : '그 사람') + ' → ') + e.text + (e.failAt ? ' ⚠ 전송 실패' : e.sending ? ' ◌ 전송 중' : e.readAt ? ' (읽음)' : ''); }
+      else if (e.type === 'notice' || e.type === 'nav' || e.type === 'sign' || e.type === 'note' || e.type === 'card') { w = { notice: '⚠', nav: '🧭', sign: '🪧', note: '📝', card: '🎬' }[e.type]; cls = 'sys'; x = e.text; }
+      else if (e.type === 'choice') { w = '💬'; cls = 'sys'; x = '[사랑해] 버튼 5초'; }
+      else if (e.type === 'lock') { w = '🔒'; cls = 'sys'; x = `잠금 화면: 아빠 ${e.time} — ${e.text}`; }
+      else if (e.type === 'type') { w = '⌨'; cls = 'sys'; x = `아빠가 쓰는 중: ${e.text}`; }
+      else if (e.type === 'scene' && (e.name === 'house' || e.name === 'house_empty' || e.name === 'stall')) { rows.push(`<h4>— ${S.ENDING_NAME[route]} —</h4>`); continue; }
+      else if (e.type === 'scene' && e.t === S.FORK_T) { rows.push(`<h4>— 갈림길: ${S.ROUTE_NAME[route]} —</h4>`); continue; }
+      else continue;
+      rows.push(`<div class="r" data-t="${e.t}"><span class="tm">${fmt(e.t)}</span><span class="w ${cls}">${w}</span><span class="x ${xc}">${x.replace(/</g, '&lt;')}</span></div>`);
+    }
+    scriptEl.innerHTML = (epi ? '<h4>🏡 에필로그</h4>' : '<h4>📜 대본 (누르면 그때로)</h4>') + rows.join('');
+    scriptRows = [...scriptEl.querySelectorAll('.r')];
+    scriptRows.forEach(r => r.onclick = () => seek(+r.dataset.t - 0.3));
+  }
+  let now = null;
+  for (const r of scriptRows) { const rt = +r.dataset.t; r.classList.toggle('future', rt > t); if (rt <= t) now = r; }
+  scriptRows.forEach(r => r.classList.toggle('now', r === now));
+}
+const toggleMini = () => { document.body.classList.toggle('mini'); document.getElementById('bMini').textContent = document.body.classList.contains('mini') ? '▴ 펴기' : '▾ 접기'; };
+document.getElementById('bMini').onclick = toggleMini;
+document.getElementById('bScript').onclick = () => { scriptEl.classList.toggle('on'); renderScript(true); };
+
+// ── 조작 ──
+const slider = document.getElementById('slider'), info = document.getElementById('info'), endingEl = document.getElementById('ending');
+function seek(nt) {
+  t = nt;
+  if (!epi && loveMode === 'ask' && t < S.CHOICE_FROM && love != null) { love = null; pressAt = null; rebuild(); }
+  if (!epi && !routeFixed && t < 235 && routeChosen) { routeChosen = false; }
+}
+slider.oninput = () => seek(+slider.value);
+document.getElementById('bPlay').onclick = () => { playing = !playing; };
+document.getElementById('bRe').onclick = () => { seek(epi ? 0 : -22); playing = true; };
+document.querySelectorAll('#chapters button[data-t]').forEach(b => b.onclick = () => {
+  if (epi) { epi = false; slider.min = -22; slider.max = S.LOCK_T; rebuild(); }
+  const v = b.dataset.t; seek(v === 'end' ? S.ARRIVE[route] - 2 : +v); playing = true;
+});
+document.getElementById('bEpi').onclick = () => { epi = true; slider.min = 0; slider.max = S.EPI_END; rebuild(); seek(0); playing = true; };
+document.querySelectorAll('[data-route]').forEach(b => b.onclick = () => { route = routeFixed = b.dataset.route; routeChosen = true; rebuild(); syncButtons(); });
+document.querySelectorAll('[data-love]').forEach(b => b.onclick = () => {
+  const v = loveMode = b.dataset.love; love = v === 'ask' ? (t >= S.CHOICE_TO ? false : null) : v === '1'; pressAt = null; rebuild(); syncButtons();
+  document.querySelectorAll('[data-love]').forEach(x => x.classList.toggle('sel', x === b));
+});
+document.querySelectorAll('[data-spd]').forEach(b => b.onclick = () => { spd = +b.dataset.spd; syncButtons(); });
+function syncButtons() {
+  document.querySelectorAll('[data-route]').forEach(b => b.classList.toggle('sel', b.dataset.route === route && routeChosen));
+  document.querySelectorAll('[data-spd]').forEach(b => b.classList.toggle('sel', +b.dataset.spd === spd));
+}
+addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !epi && love == null && t >= S.CHOICE_FROM && t < S.CHOICE_TO) { love = true; pressAt = t; rebuild(); e.preventDefault(); }
+  if (e.key === ' ') { playing = !playing; e.preventDefault(); }
+  if (e.key === 'h' || e.key === 'H') toggleMini();
+});
+document.querySelector(`[data-love="${loveMode}"]`).classList.add('sel');
+if (epi) { slider.min = 0; slider.max = S.EPI_END; }
+rebuild(); syncButtons();
+
+// ── 매 프레임 ──
+let prev = performance.now();
+function frame(now) {
+  const rdt = Math.min(0.1, (now - prev) / 1000); prev = now;
+  const t0 = t;
+  if (playing) t = Math.min(endT(), t + rdt * spd);
+  if (playing && t >= endT()) playing = false;
+  // 갈림길·[사랑해]를 그냥 지나가면: 길은 큰길(가운데), 사랑해는 '안 누름'
+  if (!epi && !routeChosen && t >= S.FORK_T) { routeChosen = true; rebuild(); syncButtons(); }
+  if (!epi && love == null && t >= S.CHOICE_TO) { love = false; rebuild(); }
+  fireSfx(t0, t);
+  const signal = epi ? 4 : t < 200 ? 4 : t < 217 ? 3 : t < S.FORK_T ? 2 : route === 'short' ? (t < 262 ? 1 : 0) : route === 'river' ? 1 : 2;
+  const r = talk.render(t, { route: routeChosen ? route : null, love, signal });
+  drawBg(rdt * (playing ? spd : 0), sceneAt(r.scene));
+  // 시계: 프롤로그·에필로그엔 숨김, 하얘지면 숨김
+  const showClock = !epi && t >= 0 && t < S.END_T;
+  document.getElementById('clock').style.opacity = showClock ? 1 : 0;
+  if (showClock) { segSet(clockEl, lastrideClock(t)); clockEl.classList.toggle('cold', t > S.END_T - 30); }
+  // 엔딩 이름(시안 표시)
+  const arr = S.ARRIVE[route];
+  endingEl.style.display = !epi && routeChosen && t >= arr ? 'block' : 'none';
+  if (!epi && routeChosen && t >= arr) endingEl.textContent = '엔딩 ' + S.ENDING_NAME[route] + ' (컷신은 4단계)';
+  slider.value = t;
+  info.textContent = (epi ? '🏡 에필로그 ' + t.toFixed(1) + 's' : (t < 0 ? '프롤로그 ' : 'PM ' + lastrideClock(t) + ' ')) + (playing ? '' : ' ⏸') + (spd !== 1 ? ' ' + spd + '×' : '');
+  document.getElementById('bPlay').textContent = playing ? '⏸' : '▶';
+  updateAudio();
+  renderScript(false);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__story = { get t() { return t; }, seek, get route() { return route; }, get love() { return love; } };
+</script>
+</body>
+</html>
