@@ -150,9 +150,10 @@
 - **작업**: [`27-lastride-scenes.js`](../../../public/until09/js/27-lastride-scenes.js) **꽁꽁 언 포스트 아포칼립스 겨울 도로/도심(`InstancedMesh`) + 짙은 겨울 밤하늘을 찢는 거대 붉은 운석 + 눈송이·불티 혼합 입자** + [`29-lastride-fx.js`](../../../public/until09/js/29-lastride-fx.js) **충돌 카운트다운 HUD(`T-02:50`)**.
 - **시안 페이지**: `/until09/lastride.html` (시간 점프·슬라이더·굽은 길·저사양 토글·라디오·실시간 FPS/드로우콜 측정기).
 
-### 2단계 · 차량 블루투스 통화 UI + 대본 완성 (`30-lastride-phone.js`) — ✅ 구현 완료 (12/17, 사용자 확인 전)
-- **작업**: [`30-lastride-phone.js`](../../../public/until09/js/30-lastride-phone.js) 우측 상단 차량 블루투스 통화 카드(`엄마` → `그 사람` → 약신호/연결 끊김) + 하단 영화 자막 바(`--lr-sub-bottom` 동적 배치) + 1~3막 전체 대본 + 재도전 미세 변주 + [`28-lastride-radio.js`](../../../public/until09/js/28-lastride-radio.js) 지지직 자동 연동.
-- **시안 페이지**: [`lastride.html`](../../../public/until09/lastride.html)에서 `1막 엄마 2초` · `복선 37초` · `2막 그 사람 51초` · `갈림길 전 91초` · `3막 122초` 점프 및 갈림길 3개 분기 테스트 가능.
+### 2단계 · 화면 한쪽 휴대폰 카톡(문자) UI + 다중 대본 세트 (`30-lastride-phone.js`) — ✅ 리뉴얼 완료 (12/17)
+- **작업**: [`30-lastride-phone.js`](../../../public/until09/js/30-lastride-phone.js) 전화 대신 **화면 우측 한쪽 휴대폰 카톡(문자) UI** (`🏠 엄마` 채팅방 → `💬 그 사람` 채팅방 자동 전환 · 읽지 않음 `1` / `⚠ 전송 실패` / `◌ 전송 중…` · 입력 중 `…` · 4칸 신호 · [`28-lastride-radio.js`](../../../public/until09/js/28-lastride-radio.js) 지지직 자동 연동).
+- **다중 대본 (6가지 조합)**: 전체 맥락과 핵심 복선은 유지하되 상세 표현이 다른 **공통 3세트(엄마+그 사람) × 길별 2세트** 구현.
+- **시안 페이지**: [`lastride.html`](../../../public/until09/lastride.html)에서 `대사 1/3` 버튼으로 버전 전환, 갈림길 3개 분기 테스트 가능.
 
 ### 3단계 · 배경 5종 + 갈림길 3개 + 코스 연결 (`27`, `31-lastride.js`)
 - **작업**: 회사 거리 → 정전 도심 → 얼어붙은 강 대교(PC 와이드) → 갈림길 3분기 → 그의 집 골목 연결 + 난이도 곡선 적용 + `/until09/?lastride=go` 완주 테스트.

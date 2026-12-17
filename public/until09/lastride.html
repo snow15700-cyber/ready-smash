@@ -52,8 +52,9 @@
     <span id="timeLabel" style="font:700 12px monospace;min-width:68px">0.0 / 170s</span>
   </div>
   <div class="bar">
-    <b>📞 통화</b>
-    <button id="callBtn">자막 켬</button>
+    <b>💬 카톡</b>
+    <button id="callBtn">문자 켬</button>
+    <button id="talkBtn">대사 1/3</button>
     <b>|</b><b>갈림길(96초)</b>
     <button data-route="auto">차선 따라</button>
     <button data-route="back">← 우회로(엔딩2)</button>
@@ -191,9 +192,16 @@ document.querySelectorAll('[data-curve]').forEach(b => {
 document.getElementById('liteBtn').onclick = () => { LITE = !LITE; applyLite(); resize(); };
 
 const callBtn = document.getElementById('callBtn');
-function syncCallBtn() { callBtn.classList.toggle('sel', CALL_ON); callBtn.textContent = CALL_ON ? '자막 켬' : '자막 끔'; }
+function syncCallBtn() { callBtn.classList.toggle('sel', CALL_ON); callBtn.textContent = CALL_ON ? '문자 켬' : '문자 끔'; }
 syncCallBtn();
 callBtn.onclick = () => { CALL_ON = !CALL_ON; phone.show(CALL_ON); syncCallBtn(); };
+
+const talkBtn = document.getElementById('talkBtn');
+let talkNum = +(q.get('talk') ?? 0);
+phone.setTalk(talkNum);
+function syncTalkBtn() { talkBtn.textContent = `대사 ${(talkNum % 3) + 1}/3`; }
+syncTalkBtn();
+talkBtn.onclick = () => { talkNum = (talkNum + 1) % 6; phone.setTalk(talkNum); syncTalkBtn(); };
 
 const routeBtns = [...document.querySelectorAll('[data-route]')];
 function syncRouteBtns() { routeBtns.forEach(b => b.classList.toggle('sel', b.dataset.route === ROUTE_MODE)); }
