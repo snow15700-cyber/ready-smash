@@ -173,7 +173,7 @@ async function sqlCheck() {
     const nick = (i) => `'점검라${i + 1}'`;
     must(L('vote', T[0], G, nick(0)).status === 'bad', '132: 나에게 투표돼요');
     // 모두 라이어에게(라이어는 다른 사람에게)
-    for (let i = 0; i < 4; i++) { if (i === 1) must(L('tally', T[0], G).status === 'wait', '132: 모두 투표하기 전·25초 전에 결과가 나와요'); L('vote', T[i], G, nick(i === li ? (li + 1) % 4 : li)); }
+    for (let i = 0; i < 4; i++) { if (i === 1) must(L('tally', T[0], G).status === 'wait', '132: 모두 투표하기 전·18초 전에 결과가 나와요'); L('vote', T[i], G, nick(i === li ? (li + 1) % 4 : li)); }
     const c0 = T.map(coinsOf);
     const tg = L('tally', T[3], G);
     must(tg.phase === 'guess' && tg.top === `점검라${li + 1}` && !('picks' in tg), '132: 라이어가 뽑혔는데 맞히기가 이상해요: ' + JSON.stringify(tg));
@@ -195,8 +195,10 @@ async function sqlCheck() {
       if (preset) psql(DB, `update public.pingpong_liar_players set paid_day = (now() at time zone 'Asia/Seoul')::date, coins = 0 from public.pingpong_players p where p.id = player_id and p.nick = '점검라1' and game_id <> '${q2}' and paid_day is null;`);
       back(q2, 'created_at', 3); L('deal', T[0], Q); back(q2, 'dealt_at', 13); L('vote_open', T[0], Q);
       L('vote', T[0], Q, nick(1)); L('vote', T[1], Q, nick(2));
-      must(L('tally', T[0], Q).status === 'wait', '132: 25초 전에 결과가 나와요');
-      back(q2, 'vote_at', 26);
+      must(L('tally', T[0], Q).status === 'wait', '132: 18초 전에 결과가 나와요');
+      back(q2, 'vote_at', 16);
+      must(L('tally', T[0], Q).status === 'wait', '134: 투표 열고 16초인데 결과가 나와요(18초부터)');
+      back(q2, 'vote_at', 3);
       return L('tally', T[0], Q);
     };
     const tie = quick(false);
