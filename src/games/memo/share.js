@@ -202,11 +202,18 @@ function render() {
   }
   if (!me) return renderList();
   const rm = roomOf(code);
-  side.innerHTML = `<div class="thread" id="thread">
-    <div class="th-hd"><span class="path">💬 채팅 · <a class="crumb" id="to-list" title="방에서 나와 목록으로">목록</a> › <b>${esc(rm?.name || '')}</b> <span class="muted">· ${people.length}명</span></span><button class="link fold-x" id="fold-x" title="채팅 칸 접기 (Esc)">접기</button></div>
-    ${people.length < 2 ? `<div class="alone muted small">아직 혼자예요 — 다른 사람이 이 방을 열면 같이 해요</div>` : ''}
+  const th = $('thread');
+  if (th && th.dataset.room === code && $('game')) {
+    // 같은 방이면 틀은 그대로 두고 글자만 바꿈 — 게임 칸·입력 칸을 다시 만들면 치던 한글이 끊김(memo.md 10장 ①)
+    $('th-n').textContent = `· ${people.length}명`;
+    $('th-alone').hidden = people.length >= 2;
+  } else {
+    side.innerHTML = `<div class="thread" id="thread" data-room="${esc(code)}">
+    <div class="th-hd"><span class="path">💬 채팅 · <a class="crumb" id="to-list" title="방에서 나와 목록으로">목록</a> › <b>${esc(rm?.name || '')}</b> <span class="muted" id="th-n">· ${people.length}명</span></span><button class="link fold-x" id="fold-x" title="채팅 칸 접기 (Esc)">접기</button></div>
+    <div class="alone muted small" id="th-alone"${people.length < 2 ? '' : ' hidden'}>아직 혼자예요 — 다른 사람이 이 방을 열면 같이 해요</div>
     <div class="game" id="game"></div>
   </div>`;
+  }
   $('to-list').onclick = () => leave();
   $('fold-x').onclick = () => toggleHide(true);
   listeners.list.forEach((f) => f(people)); // 게임 칸(#game) 다시 그리기
