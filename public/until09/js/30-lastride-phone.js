@@ -1,294 +1,330 @@
-/* 30-lastride-phone.js — '마지막 퇴근길' 💬 남자친구 문자 + 휴대폰 말풍선 (3단계 시안, 12/13)
-   · 잔소리 대신 휴대폰 문자. 애써 밝은 말 → 조용히 받아들이는 말. 미래 이야기는 그가 피함(에필로그에서 이유가 드러남).
-   · 갈림길(약 96초) 전에 길 힌트 문자 3개(큰길·호수·돌아가는 길) — lastride.md 2장 '길 힌트' 2번.
-   · 갈림길 뒤엔 고른 길마다 다른 문자(back = ← 돌아가는 길 · main = ↑ 큰길 · lake = → 얼음 호수).
-   · 📶 신호: 시간이 갈수록·눈보라 때·호수 위에서 약해짐 → 글자가 끊기고(cut), 📻 라디오 지지직(setStatic)도 커짐.
-   · 그녀(플레이어)의 짧은 답장도 오른쪽에 — 상태: 1(안 읽음) · 전송 중 · 전송 실패.
-   쓰는 법: const phone = makePhone(document.body); phone.update(t, { route, blizzard }) → { signal } (t = 곡 위치 초)
-   모양(opts.mode · setMode): full = 말풍선 3개(시안) · side = PC 넓은 화면에서 게임 칸 옆에 크게(5개) · mini = 휴대폰: 새 문자 1개만 잠깐 → 접혀 이름·신호만
-   시간은 초로 적고, 곡 박자(BPM·첫 박)에 맞춰 가장 가까운 박으로 붙임 → 곡이 바뀌면 lastridePhoneBeat(bpm, beat0)만.
-   docs/dev/commute/lastride.md 4-5장 */
+/* 30-lastride-phone.js — '마지막 퇴근길' v2 차량 블루투스 통화 UI + 전체 대본 (2단계, 12/17)
+   · 1막 (0~48초): 📞 엄마 — 폭설·결빙으로 못 가는 미안함, 끝까지 자식 걱정, 정전·촛불·춤 복선
+   · 2막 (51~95초): 📞 그 사람 — 다정하지만 속으론 두려움, 갈림길 힌트 3개, "사실 나 조금 무서워"
+   · 3막 (96~145초): 갈림길 차선별 분기 대사
+       - main (↑ 정면 도심)     → 엔딩 ① 마지막 춤
+       - back (← 눈 덮인 우회로) → 엔딩 ② 엇갈린 마중
+       - lake (→ 얼음 강변 지름길) → 엔딩 ③ 마지막 거짓말
+   · UI: 운전 시야와 정면 운석을 가리지 않는 '우측 상단 차량 블루투스 카드 + 하단 영화 자막 바'
+   · 📶 신호 세기(0~1)를 반환해 28-lastride-radio.js 지지직(setStatic)과 자동 연동.
+   docs/dev/commute/lastride.md 3장 · 6장 2단계 */
 (function () {
-const FORK = 96;                    // 갈림길(초) — 27-lastride-scenes 와 4단계에서 같이 맞춤
-let BPM = 89.1, BEAT0 = 0.43;       // 지금 임시 곡 분석값(4-3장)
+const FORK = 96;
+let BPM = 89.1, BEAT0 = 0.43;
 const snap = t => { const b = 60 / BPM; return BEAT0 + Math.round((t - BEAT0) / b) * b; };
 
-// 💬 대본 — who: 'him' 그 · 'me' 그녀 / cut: 신호가 약할 때 보이는 끊긴 글 / st: 그녀 문자 상태(unread·fail·sending)
-// typing: 그가 쓰다가 마는 것(… 만 보이고 사라짐)
+// who: 'mom' 엄마 · 'him' 그 사람 · 'me' 나 · 'sys' 통화 상태 전환
+// dur: 자막 표시 시간(초) · cut: 신호 약할 때 깨져 들리는 대사
 const COMMON = [
-    { t: 3,  who: 'him', text: '춥지? 히터 세게 틀어. 난 여기 있을게.' },                 // = 에필로그 마지막 컷의 첫 문자
-    { t: 9,  who: 'me',  text: '응. 방금 회사 나왔어' },
-    { t: 14, who: 'him', text: '불 다 끄고 맨 마지막에 나왔지? 너답다 ㅎㅎ' },
-    { t: 22, who: 'me',  text: '길에 차가 하나도 없어' },
-    { t: 27, who: 'him', text: '다들 일찍 들어갔나 봐. 천천히 와, 미끄러워' },
-    { t: 36, who: 'him', text: '난로에 장작 넣었어. 머그컵도 두 개 꺼내 놨고' },
-    { t: 44, who: 'me',  text: '뉴스 봤어? 내일은 더 춥대' },
-    { t: 49, who: 'him', text: '뉴스 끄고 라디오 틀어. 이 노래 좋다' },               // 내일 이야기를 피함
-    { t: 54, who: 'him', text: '처음 만난 날도 이렇게 눈 왔던 거 기억나?' },
-    { t: 61, who: 'him', text: '앞이 안 보이면 앞차 불빛만 보고 와', cut: '앞이 안 보…면 앞차 불빛만 …고 와' },   // 눈보라 한가운데(58~67초)
-    { t: 70, who: 'me',  text: '길이 세 갈래로 갈라진대' },
-    { t: 74, who: 'him', text: '큰길로 와. 눈보라만 버티면 제일 빨라' },              // 🪧 길 힌트 ↑
-    { t: 79, who: 'him', text: '호수는 건너지 마. 얼음 얇대' },                         // 🪧 길 힌트 →
-    { t: 84, who: 'him', text: '돌아오는 길은 안전한데… 너무 멀다' },                  // 🪧 길 힌트 ←
-    { t: 89, who: 'me',  text: '금방 갈게. 기다려' },
-    { t: 92, who: 'him', text: '응. 기다릴게. 얼마든지', cut: '응. 기다릴…. 얼마든지' },
+    // --- 1막: 엄마와의 통화 (0~48초) ---
+    { t: 2,  dur: 4.8, call: 'mom', who: 'mom', text: '여보세요? 딸, 지금 퇴근했어? 뉴스 보고 놀라서 전화했어.' },
+    { t: 7.5,dur: 5.5, call: 'mom', who: 'me',  text: '응 엄마, 방금 회사 나왔어. 폭설에 길 다 막혀서… 내려가질 못하네. 미안해.' },
+    { t: 13.8,dur: 5.4,call: 'mom', who: 'mom', text: '무슨 소리야, 우리 걱정은 하나도 하지 마. 아빠랑 거실 난로 앞에 딱 붙어 있어.' },
+    { t: 19.8,dur: 5.2,call: 'mom', who: 'mom', text: '손 시려울 텐데 장갑은 꼈니? 길 많이 미끄러울 거야, 천천히 가.' },
+    { t: 25.8,dur: 4.5,call: 'mom', who: 'me',  text: '…엄마, 아빠는 괜찮아? 무섭지 않아?' },
+    { t: 31, dur: 5.5, call: 'mom', who: 'mom', text: '아빠는 괜히 씩씩한 척하네. 우리 딸, 혼자 있지 말고 얼른 그 사람한테 가.' },
+    { t: 37, dur: 5.6, call: 'mom', who: 'mom', text: '너 어릴 때 폭설 와서 정전된 날, 무섭다고 촛불 켜고 거실에서 막 춤췄잖아.' },
+    { t: 43, dur: 5.0, call: 'mom', who: 'mom', text: '오늘도 그러고 있어. 둘이 꼭 손잡고. 엄마 아빠 걱정 말고… 사랑해, 우리 딸.' },
+    { t: 48.5,dur: 2.0,call: 'none',who: 'sys', text: '통화가 종료되었습니다 — 엄마' },
+
+    // --- 2막: 그 사람과의 통화 (51~95초) ---
+    { t: 51, dur: 5.4, call: 'him', who: 'him', text: '여보세요? 방금 회사 나왔어? 히터 최대로 틀어, 밖이 꽁꽁 얼었더라.' },
+    { t: 57, dur: 4.4, call: 'him', who: 'me',  text: '응, 가는 중이야. 엄마랑 통화하고 왔어.' },
+    { t: 62, dur: 5.4, call: 'him', who: 'him', text: '어머님 괜찮으시대? …다행이다. 난 집에 난로 피워 놨어, 따뜻한 차도 끓여 놨고.' },
+    { t: 68, dur: 5.0, call: 'him', who: 'him', text: '네가 좋아하는 노래 라디오에서 나오더라. 도착하면 같이 듣자.' },
+    { t: 73.5,dur: 3.4,call: 'him', who: 'me',  text: '앞에 갈림길이 세 개래. 어디로 갈까?' },
+    { t: 77.2,dur: 4.6,call: 'him', who: 'him', text: '정면 도심이 제일 빨라. 눈보라랑 차들만 잘 버티면 제시간에 올 수 있어.' },
+    { t: 82.2,dur: 5.2,call: 'him', who: 'him', text: '왼쪽 우회로는 안전한데 너무 멀어. 강변 지름길은 얼음 갈라졌대, 절대 가지 마.' },
+    { t: 87.8,dur: 3.2,call: 'him', who: 'him', text: '…창밖으로 보니까, 내리는 눈이 다 빨갛게 보여.', cut: '…창밖으로 보니까, 내리는 눈이 … 빨갛게 보여.' },
+    { t: 91.2,dur: 3.0,call: 'him', who: 'him', text: '…사실 나 조금 무서워. 혼자 있기 싫어.', cut: '…사실 나 조금 무서워. 혼자 있기 …' },
+    { t: 94.3,dur: 3.0,call: 'him', who: 'me',  text: '괜찮아, 나 금방 갈게. 문 열어 두고 있어.' },
 ];
+
 const ROUTES = {
-    back: [   // ← 돌아가는 길 → 엔딩 ① 꺼진 불빛(늦었다 · '읽지 않음')
-        { t: 100, who: 'him', text: '위치 보니까 돌아오는 길이네. 잘했어' },
-        { t: 108, who: 'him', text: '천천히 와. 난 괜찮아' },
-        { t: 116, who: 'me',  text: '아직 한참 남았어… 미안해' },
-        { t: 122, who: 'him', text: '미안할 거 없어. 창에 불 켜 둘게', cut: '미안할 거 없어. 창에 … 켜 둘게' },
-        { t: 130, who: 'him', text: '장작이 얼마 안 남았네 ㅎㅎ', cut: '장작이 얼마 …남았네 ㅎㅎ' },
-        { t: 137, who: 'him', text: '도착하면 손부터 녹여 줄게', cut: '도착하면 손…터 녹여 줄게' },   // = 엔딩 ① 마지막 컷
-        { t: 143, who: 'me',  text: '거의 다 왔어', st: 'unread' },                       // '1'이 끝내 안 사라짐
+    main: [ // ↑ 정면 도심 → 엔딩 ① 마지막 춤
+        { t: 99,  dur: 5.2, call: 'him', who: 'him', text: '정면 도심이구나. 무리하지 말고, 앞차 불빛만 보고 와.' },
+        { t: 106, dur: 4.6, call: 'him', who: 'me',  text: '눈이랑 불티가 같이 내려. 그래도 길은 보여.' },
+        { t: 113, dur: 5.4, call: 'him', who: 'him', text: '조금만 더 버텨. 현관 불 켜 두고 문 앞에서 기다릴게.', cut: '조금만 더 버텨. 현관 불 켜 … 문 앞에서 기다릴게.' },
+        { t: 122, dur: 5.6, call: 'him', who: 'him', text: '하늘이 엄청 밝아졌다… 우리 그래도, 울지 말고 웃으면서 만나자.', cut: '하늘이 엄청 밝아졌… 우리 그래도, 웃으면서 만나자.' },
+        { t: 130, dur: 4.8, call: 'him', who: 'me',  text: '응. 금방 가. 도착하면 라디오 크게 틀자.' },
+        { t: 137, dur: 5.0, call: 'him', who: 'him', text: '보인다… 네 차 헤드라이트!', cut: '보인다… 네 차 헤드…!' },
     ],
-    main: [   // ↑ 큰길 → 엔딩 ② 함께 얼어붙기(제때 닿음 · '전송 실패')
-        { t: 100, who: 'him', text: '큰길이구나. 버텨. 제일 빨리 올 수 있어' },
-        { t: 107, who: 'him', text: '문 열어 둘게. 불빛 보이면 그게 나야' },
-        { t: 114, who: 'me',  text: '눈 때문에 아무것도 안 보여' },
-        { t: 123, who: 'him', text: '괜찮아. 앞차 불빛만 따라와', cut: '괜찮…. 앞… 불빛만 따라…' },   // 두 번째 눈보라(120~131초)
-        { t: 133, who: 'him', text: '보인다. 네 불빛', cut: '보인다. 네 불…' },
-        { t: 140, who: 'me',  text: '다 왔어', st: 'fail' },
+    back: [ // ← 눈 덮인 우회로 → 엔딩 ② 엇갈린 마중
+        { t: 99,  dur: 5.2, call: 'him', who: 'him', text: '우회로로 돌았구나… 잘했어. 다치는 것보다 나아.' },
+        { t: 107, dur: 5.0, call: 'him', who: 'me',  text: '눈이 너무 쌓여서 속도가 안 나… 아직 한참 남았어. 미안해.' },
+        { t: 114, dur: 5.2, call: 'him', who: 'him', text: '미안할 거 없어. 천천히 와. 난 괜찮으니까…', cut: '미안할 거 없어. 천천히 와. 난 괜찮…' },
+        { t: 123, dur: 5.6, call: 'him', who: 'him', text: '여보세요? …들려? 네 위치가 안 움직이는데… 사고 난 거 아니지?', cut: '여보세요? …들려? … 위치가 안 움직이… 사고 난 거 아니…' },
+        { t: 131, dur: 4.8, call: 'him', who: 'him', text: '안 되겠다, 내가 그쪽으로 마중 나갈게…', cut: '안 되겠다, 내가 …쪽으로 마중 나…' },
+        { t: 137, dur: 2.2, call: 'lost',who: 'sys', text: '신호 없음 — 통화가 끊어졌습니다' },
+        { t: 139.5,dur: 4.5,call: 'lost',who: 'me',  text: '여보세요? 가지 마, 거기 있어…!' },
     ],
-    endless: [],   // ♾️ 무한모드 '끝나지 않는 설원': 갈림길 없이 더 문자가 안 옴(신호가 꺼져 감)
-    lake: [   // → 얼음 호수 지름길 → 엔딩 ③ 닿지 않는 길
-        { t: 99,  who: 'him', text: '거기 호수 쪽 아니야?', cut: '거기 호수 … 아니야?' },
-        { t: 104, who: 'him', text: '돌아가. 제발', cut: '돌아…. 제…' },
-        { t: 111, who: 'me',  text: '불빛 보여. 바로 앞이야' },
-        { t: 117, who: 'him', typing: 4.5 },                                               // 쓰다가 끊김
-        { t: 128, who: 'me',  text: '금방 건널게', st: 'sending' },                        // 끝내 안 보내짐
+    lake: [ // → 통제된 얼음 강변 지름길 → 엔딩 ③ 마지막 거짓말
+        { t: 99,  dur: 4.8, call: 'him', who: 'him', text: '잠깐, 거기 강변 지름길 아니야? 거기 통제됐대!', cut: '잠깐, 거기 강변 지름길 … 거기 통제됐…!' },
+        { t: 105, dur: 4.6, call: 'him', who: 'me',  text: '여기가 제일 빨라. 강 건너편에 네 집 불빛 보여.' },
+        { t: 111, dur: 5.0, call: 'him', who: 'him', text: '안 돼, 돌아가! 방금 충격파로 얼음이 갈라졌대…!', cut: '안 돼, 돌아…! 방금 충격파로 얼음…!' },
+        { t: 119, dur: 4.8, call: 'him', who: 'me',  text: '…괜찮아. 나 거의 다 왔어.' },
+        { t: 126, dur: 5.8, call: 'him', who: 'me',  text: '문 앞에 다 왔으니까… 춥지 않게 들어가 있어. 무서워하지 마.' },
+        { t: 134, dur: 4.2, call: 'him', who: 'him', text: '응… 다행이다. 지금 문 열어 둘게…', cut: '응… 다행이… 지금 문 열…' },
+        { t: 139, dur: 3.5, call: 'lost',who: 'sys', text: '신호 없음 — 통화가 끊어졌습니다' },
     ],
+    endless: [],
 };
 
-// 💬 대화 바꾸기(12/13 사용자: 계속 하니 같은 말이 되풀이됨) — 같은 때·같은 사람·같은 상태로 말만 다른 판.
-//   판마다 차례로 바뀜(공통 3가지 × 길마다 2가지 → 6판마다 한 바퀴). 꼭 같아야 하는 말은 그대로: 3초 첫 문자(에필로그 마지막 컷) · 돌아가는 길 137초(엔딩 ① 마지막 컷).
-//   글 = '말' 또는 ['말', '끊긴 말'(신호 약할 때)] · null = 원래(첫 판) 그대로
+// 재도전 시 미세 대사 변주(핵심 복선·감정선은 그대로 유지)
 const alt = (base, texts) => base.map((m, i) => {
     const x = texts[i];
-    if (x == null || m.typing) return m;
+    if (x == null) return m;
     const [text, cut] = Array.isArray(x) ? x : [x, null];
     return Object.assign({}, m, { text }, m.cut ? { cut: cut || text } : {});
 });
-const COMMON_SETS = [COMMON,
-    alt(COMMON, [null, '이제 출발해. 오늘 너무 길었어', '고생했어. 오늘도 제일 늦게까지 있었구나', '신호등이 다 꺼져 있어', '그럼 더 천천히. 서두를 거 하나도 없어',
-        '수프 데워 놨어. 네가 좋아하는 거', '라디오에서 도로를 다 막는대', '그런 얘긴 됐어. 노래나 크게 틀어', '그 겨울에 너 장갑 한 짝 잃어버렸던 거 기억나?',
-        ['눈 세지면 비상등 켜고 천천히 와', '눈 세지면 …상등 켜고 천…히 와'], '앞에 길이 세 갈래야',
-        '큰길이 제일 빨라. 눈보라만 견디면 돼', '호수 쪽은 안 돼. 얼음이 얇아', '돌아오는 길은 안전해… 근데 많이 멀어',
-        '조금만 기다려. 곧 가', ['괜찮아. 기다리는 거 잘해', '괜찮아. 기다리는 거 …해']]),
-    alt(COMMON, [null, '퇴근! 드디어', '오늘 어땠어? 말 안 해도 알 것 같지만 ㅎㅎ', '가로등이 깜빡깜빡해', '무서우면 계속 문자해. 바로 답할게',
-        '네 자리 비워 놨어. 담요도 펴 놓고', '내일은 출근 못 할 수도 있대', '내일 얘기는 내일 하자. 오늘은 오늘만', '첫눈 오던 날 편의점 앞에서 컵라면 먹었던 거 생각나',
-        ['하얗게만 보이면 차선 하나만 보고 와', '하얗게만 보이…면 차선 하나만 …고 와'], '표지판에 갈림길이래',
-        '큰길 타. 눈보라 구간만 지나면 금방이야', '호수 지름길은 절대 안 돼. 얼음 얇아', '돌아서 오면 안전하긴 한데… 한참 걸려',
-        '꼭 갈게', ['응. 불 켜 놓고 있을게', '응. 불 켜 …고 있을게']]),
+const COMMON_SETS = [
+    COMMON,
+    alt(COMMON, [
+        '여보세요? 딸, 이제 퇴근했니? 하늘 보고 놀라서 전화했어.',
+        '응 엄마, 방금 나왔어. 폭설 때문에 기차도 고속도로도 다 끊겼대… 미안해.',
+        '미안하긴 뭐가 미안해. 아빠랑 난로 앞에서 따뜻한 차 마시고 있어, 걱정 마.',
+        '겉옷 단단히 여미고 운전해. 길이 빙판이라니까 절대 서두르지 말고.',
+        null, null, null, null, null,
+        '여보세요? 방금 회사 나왔지? 히터 세게 틀고 와, 밖이 너무 춥다.',
+        '응, 지금 가고 있어. 방금 엄마랑 통화 끝냈어.',
+        '어머님 괜찮으시구나… 다행이다. 난로에 불 지펴 놨어, 머그컵도 두 개 꺼내 놓고.',
+        '라디오 틀었어? 네가 좋아하던 노래 나오더라. 와서 같이 듣자.',
+        null, null, null, null, null, null,
+    ]),
 ];
-const ROUTE_SETS = {
-    back: [ROUTES.back, alt(ROUTES.back, ['돌아오는 길 골랐구나. 잘했어, 진짜로', '시간 걱정하지 마. 난 어디 안 가', '생각보다 훨씬 멀어',
-        ['괜찮아. 창가에 앉아서 기다릴게', '괜찮아. 창가에 …아서 기다릴게'], ['집이 조금 추워졌어 ㅎㅎ 괜찮아', '집이 조금 추…졌어 ㅎㅎ 괜찮아'], null, '골목 들어왔어'])],
-    main: [ROUTES.main, alt(ROUTES.main, ['큰길이네. 너답다. 끝까지 와', '현관 불 켜 둘게. 그 불빛 보고 와', '와이퍼가 얼어서 안 움직여',
-        ['거의 다 왔어. 조금만 더', '거의 다…어. 조금…'], ['저기 온다. 너지?', '저기 온…. 너…'], '도착했어'])],
-    lake: [ROUTES.lake, alt(ROUTES.lake, [['지금 호수 쪽으로 가는 거야?', '지금 호수 쪽…로 가는 거…?'], ['멈춰. 거기서 돌아', '멈…. 거기서 …아'], '집 불빛이 보여. 금방이야', null, '거의 다 건넜어'])],
-    endless: [ROUTES.endless],
-};
-let TALK = 0;   // 몇 번째 대화(판마다 +1)
-const pick = (sets, n) => sets[((n % sets.length) + sets.length) % sets.length];
+const ROUTE_SETS = { main: [ROUTES.main], back: [ROUTES.back], lake: [ROUTES.lake], endless: [ROUTES.endless] };
 
-// 📶 신호 세기 0~1 (시간 · 고른 길 · 눈보라 세기)
-function signalAt(t, route, blizz = 0) {
-    let s;
-    if (t < FORK || !route) s = 1 - 0.3 * Math.min(1, t / FORK);                         // 1 → 0.7
-    else {
-        const k = Math.min(1, (t - FORK) / 46);
-        s = route === 'endless' ? Math.max(0, 0.6 - 0.6 * Math.min(1, (t - FORK) / 30))
-          : route === 'back' ? 0.68 - 0.43 * k                                             // 천천히 멀어짐
-          : route === 'main' ? 0.62 - 0.27 * k                                             // 눈보라로 더 흔들림
-          : Math.max(0, 0.45 - 0.45 * Math.min(1, (t - FORK) / 20));                       // 호수 = 금방 끊김
-    }
-    return Math.max(0, Math.min(1, s - 0.45 * blizz));
-}
-
+let talkIdx = 0;
+function lastrideTalk(n) { talkIdx = n | 0; }
 function lastridePhoneBeat(bpm, beat0) { BPM = bpm; BEAT0 = beat0; }
-function lastrideTalk(n) { TALK = n | 0; }
-function scriptFor(route) {
-    return pick(COMMON_SETS, TALK).concat(route && ROUTE_SETS[route] ? pick(ROUTE_SETS[route], TALK) : []).map(m => Object.assign({}, m, { at: snap(m.t) }));
+
+// 📶 신호 세기 (0 ~ 1): 시간이 갈수록 약해지고, 우회로·강변 지름길에서 급감
+function signalAt(t, route, blizzard = 0) {
+    let s = 1;
+    if (t > 50) s -= Math.min(0.28, (t - 50) / 170);
+    if (t >= FORK) {
+        const dt = t - FORK;
+        if (route === 'main') s -= Math.min(0.45, dt / 95);
+        else if (route === 'back') s -= Math.min(0.95, dt / 43);
+        else if (route === 'lake') s -= Math.min(1.0, dt / 38);
+        else s -= Math.min(0.9, dt / 60);
+    }
+    if (blizzard > 0) s -= blizzard * 0.28;
+    return Math.max(0, Math.min(1, s));
 }
 
 function makePhone(parent, opts = {}) {
+    const onNew = opts.onNew || null;
     const st = document.createElement('style');
     st.textContent = `
-    .lr-phone{position:fixed;right:14px;top:104px;z-index:3;width:min(270px,62vw);pointer-events:none;font-family:"Noto Sans KR","Apple SD Gothic Neo",sans-serif;
-      border-radius:22px;padding:9px 10px 11px;background:rgba(8,12,24,.78);border:1.5px solid rgba(200,220,255,.22);box-shadow:0 6px 24px rgba(0,0,0,.55),inset 0 0 0 4px rgba(0,0,0,.35);
-      transition:opacity .6s,transform .6s}
-    .lr-phone.hide{opacity:0;transform:translateX(16px)}
-    .lr-phone .hd{display:flex;align-items:center;gap:7px;padding:0 4px 7px;border-bottom:1px solid rgba(200,220,255,.12);margin-bottom:7px;color:#dfe8ff;font:700 13px/1 "Noto Sans KR",sans-serif}
-    .lr-phone .hd .av{width:22px;height:22px;border-radius:50%;background:#2a1a14;display:flex;align-items:center;justify-content:center;font-size:12px;box-shadow:0 0 8px rgba(255,170,90,.45)}
-    .lr-phone .hd .nm{flex:1}
-    .lr-phone .sig{display:flex;align-items:flex-end;gap:2px;height:12px}
-    .lr-phone .sig i{width:3px;background:#dfe8ff;border-radius:1px;opacity:.9}
-    .lr-phone .sig i.off{opacity:.18}
-    .lr-phone .weak{font:700 11px/1 "Noto Sans KR",sans-serif;color:#ffb45a;margin-left:4px}
-    .lr-phone .weak.none{color:#ff7a6a}
-    .lr-phone .list{display:flex;flex-direction:column;gap:6px;min-height:40px}
-    .lr-phone .m{max-width:86%;padding:7px 10px;border-radius:14px;font:500 13.5px/1.4 "Noto Sans KR",sans-serif;word-break:keep-all}
-    .lr-phone .m.new{animation:lrIn .35s ease-out}
-    .lr-phone .m.him{align-self:flex-start;background:rgba(222,232,255,.14);color:#eef3ff;border-top-left-radius:4px}
-    .lr-phone .m.me{align-self:flex-end;background:#ffb45a;color:#2a1606;border-top-right-radius:4px;position:relative}
-    .lr-phone .m.cut{color:#b9c6e6}
-    .lr-phone .m.old{opacity:.55}
-    .lr-phone .tag{display:block;font:700 11px/1.2 "Noto Sans KR",sans-serif;margin-top:3px;opacity:.85}
-    .lr-phone .m.him .tag{color:#ffb45a}
-    .lr-phone .row-me{display:flex;align-items:flex-end;justify-content:flex-end;gap:5px}
-    .lr-phone .st{font:800 11px/1 "Noto Sans KR",sans-serif;color:#ffcf7a;white-space:nowrap}
-    .lr-phone .st.fail{color:#ff6a5a}
-    .lr-phone .st.sending{color:#b9c6e6}
-    .lr-phone .typ{align-self:flex-start;padding:8px 12px;border-radius:14px;background:rgba(222,232,255,.1);display:flex;gap:4px}
-    .lr-phone .typ i{width:6px;height:6px;border-radius:50%;background:#dfe8ff;opacity:.4;animation:lrDot 1s infinite}
-    .lr-phone .typ i:nth-child(2){animation-delay:.2s}.lr-phone .typ i:nth-child(3){animation-delay:.4s}
-    @keyframes lrIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-    @keyframes lrDot{0%,100%{opacity:.25}50%{opacity:.95}}
-    @keyframes lrSpin{to{transform:rotate(360deg)}}
-    .lr-phone .spin{display:inline-block;animation:lrSpin 1s linear infinite}
-    /* 📱 mini = 휴대폰(좁은 화면): 새 문자 1개만 잠깐 → 접혀서 이름·신호만 남는 작은 알림 (앞이 잘 보이게) */
-    .lr-phone.mini{width:min(214px,56vw);padding:6px 8px 7px;border-radius:16px;background:rgba(8,12,24,.66);transition:opacity .6s,transform .6s,width .35s}
-    .lr-phone.mini .hd{font-size:12px;padding:0 2px 5px;margin-bottom:5px;gap:5px}
-    .lr-phone.mini .hd .av{width:18px;height:18px;font-size:10px}
-    .lr-phone.mini .m{max-width:100%;padding:6px 9px;font-size:12.5px;border-radius:12px}
-    .lr-phone.mini.fold{width:auto;min-width:118px}
-    .lr-phone.mini.fold .hd{padding-bottom:0;margin-bottom:0;border-bottom:none}
-    .lr-phone.mini.fold .list{display:none}
-    .lr-phone .unr{display:none;min-width:16px;height:16px;border-radius:8px;background:#ff8a3d;color:#1a0d04;font:800 10px/16px "Noto Sans KR",sans-serif;text-align:center;padding:0 4px}
-    /* 🖥️ side = PC 넓은 화면: 게임 칸 옆 빈 곳에 크게 (길을 하나도 안 가림) */
-    .lr-phone.side{width:300px;padding:11px 12px 13px;border-radius:26px}
-    .lr-phone.side .m{font-size:14.5px}
-    .lr-phone.side .hd{font-size:14px}
-    /* 📝 갈림길 메모: 휴대폰 바로 아래 붙은 쪽지 — 길 정보가 생길 때마다 한 줄씩 채워짐 · 갈림길 5초 전부터 지금 내 차선 줄이 빛남 */
-    .lr-memo{position:absolute;right:0;top:calc(100% + 8px);width:100%;min-width:206px;box-sizing:border-box;padding:8px 10px 9px;border-radius:12px;
-      background:rgba(250,240,205,.93);color:#3a2a12;box-shadow:0 4px 14px rgba(0,0,0,.45);transform:rotate(-.6deg);transition:opacity .5s}
-    .lr-memo.off{opacity:0}
-    .lr-memo .mt{font:800 12px/1 "Noto Sans KR",sans-serif;margin-bottom:6px;display:flex;justify-content:space-between;color:#6a4a1a}
-    .lr-memo .r{display:flex;gap:6px;align-items:flex-start;padding:4px 5px;border-radius:7px;font:600 12px/1.35 "Noto Sans KR",sans-serif;transition:background .25s}
-    .lr-memo .r b{flex:none;width:58px;font-weight:900}
-    .lr-memo .r span{flex:1;word-break:keep-all}
-    .lr-memo .r .q{color:#a08a66}
-    .lr-memo .r.up{animation:lrMemo 1.2s ease-out}
-    .lr-memo .r.cur{background:#ffb45a;color:#2a1606;box-shadow:0 0 0 2px #ff8a3d}
-    @keyframes lrMemo{0%{background:#fff3b0}100%{background:transparent}}
-    .lr-phone.mini .lr-memo{min-width:196px;padding:6px 8px 7px}
-    .lr-phone.mini .lr-memo .r{font-size:11px;padding:3px 4px}
-    .lr-phone.mini .lr-memo .r b{width:14px}
-    .lr-phone.mini .lr-memo .mt span + span{display:none}
-    .lr-phone.side .lr-memo .r{font-size:13px}`;
-    document.head.appendChild(st);
-    const el = document.createElement('div'); el.className = 'lr-phone';
-    if (opts.top) el.style.top = opts.top;
-    if (opts.absolute) { el.style.position = 'absolute'; el.style.right = '12px'; }   // 게임 틀(가운데 칸) 안에
-    el.innerHTML = `<div class="hd"><span class="av">☕</span><span class="nm">${opts.contact || '그 사람'}</span><span class="sig"><i style="height:4px"></i><i style="height:6px"></i><i style="height:9px"></i><i style="height:12px"></i></span><span class="weak"></span><span class="unr"></span></div><div class="list"></div>`;
-    parent.appendChild(el);
-    const list = el.querySelector('.list'), bars = [...el.querySelectorAll('.sig i')], weakEl = el.querySelector('.weak');
-    let mode = null;
-    const SHOWN = { full: opts.show || 3, side: 5, mini: 1 };   // 화면에 남기는 말풍선 수
-    let SHOW = SHOWN.full, folded = false;
-    const unrEl = el.querySelector('.unr');
-    function setMode(m) {
-        if (!SHOWN[m] || m === mode) return; mode = m; SHOW = SHOWN[m]; key = '';
-        el.classList.toggle('mini', m === 'mini'); el.classList.toggle('side', m === 'side');
-        if (m !== 'mini') { el.classList.remove('fold'); folded = false; unrEl.style.display = 'none'; }
-    }
-    let key = '', shownTs = [], route = null, script = scriptFor(null), lastNew = -1, onNew = opts.onNew || null, sigShown = -1;
+    .lr-bt-wrap{position:fixed;inset:0;pointer-events:none;z-index:4;font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+    .lr-bt-wrap.hide{display:none}
 
-    function render(t) {
-        const past = script.filter(m => m.at <= t && !m.typing);
-        const shown = past.slice(-SHOW);
-        const typing = script.find(m => m.who === 'him' && (m.typing ? t >= m.at && t < m.at + m.typing : t >= m.at - 1.3 && t < m.at));
-        // 그녀 문자 상태: 기본 = 그의 다음 문자가 올 때까지 '1'
-        const k = shown.map(m => m.t).join(',') + '|' + (typing ? typing.t : '');
-        if (k === key) return; key = k;
-        const prevTs = shownTs; shownTs = shown.map(m => m.t);
-        list.innerHTML = '';
-        shown.forEach((m, i) => {
-            const weak = !!m.cut;   // 끊긴 글은 대본에서 직접 정함(신호가 약한 때에만 붙여 둠)
-            const txt = weak ? m.cut : m.text;
-            const b = document.createElement('div'); b.className = 'm ' + m.who + (weak ? ' cut' : '') + (i < shown.length - 2 ? ' old' : '') + (prevTs.includes(m.t) ? '' : ' new');
-            b.textContent = txt;
-            if (weak) { const tg = document.createElement('span'); tg.className = 'tag'; tg.textContent = '📶 신호 약함'; b.appendChild(tg); }
-            if (m.who === 'me') {
-                const row = document.createElement('div'); row.className = 'row-me';
-                const read = script.some(n => n.who === 'him' && !n.typing && n.at > m.at && n.at <= t);
-                const s = document.createElement('span'); s.className = 'st';
-                if (m.st === 'fail') { s.className += ' fail'; s.textContent = '⚠ 전송 실패'; }
-                else if (m.st === 'sending') { s.className += ' sending'; s.innerHTML = '<span class="spin">◌</span> 전송 중'; }
-                else if (!read) s.textContent = '1';
-                row.appendChild(s); row.appendChild(b); list.appendChild(row);
-            } else list.appendChild(b);
-        });
-        if (typing) { const d = document.createElement('div'); d.className = 'typ'; d.innerHTML = '<i></i><i></i><i></i>'; list.appendChild(d); }
+    /* 우측 상단 차량 블루투스 통화 카드 */
+    .lr-bt-card{position:fixed;right:16px;top:92px;width:236px;padding:10px 13px;border-radius:14px;
+      background:rgba(10,15,28,0.82);backdrop-filter:blur(8px);border:1px solid rgba(190,220,255,0.2);
+      box-shadow:0 6px 20px rgba(0,0,0,0.45);color:#eef5ff;transition:opacity .35s,transform .35s,border-color .35s}
+    body.ui-lite .lr-bt-card{backdrop-filter:none;background:rgba(10,15,28,0.95)}
+    .lr-bt-card.off{opacity:0;transform:translateY(-6px)}
+    .lr-bt-card.mom{border-color:rgba(255,204,128,0.45)}
+    .lr-bt-card.him{border-color:rgba(130,200,255,0.45)}
+    .lr-bt-card.lost{border-color:rgba(255,90,74,0.55)}
+
+    .lr-bt-top{display:flex;align-items:center;justify-content:space-between;font-size:10px;letter-spacing:.06em;color:rgba(200,220,245,0.68);margin-bottom:5px}
+    .lr-bt-sig{display:flex;align-items:flex-end;gap:2px;height:10px}
+    .lr-bt-sig i{display:block;width:3px;border-radius:1px;background:rgba(255,255,255,0.2)}
+    .lr-bt-sig i.on{background:#8ad8ff}
+    .lr-bt-sig.weak i.on{background:#ffb05a}
+    .lr-bt-sig.none i{background:rgba(255,80,70,0.3)}
+
+    .lr-bt-main{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .lr-bt-who{display:flex;align-items:center;gap:8px}
+    .lr-bt-av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:15px;background:rgba(255,255,255,0.1)}
+    .lr-bt-card.mom .lr-bt-av{background:rgba(255,190,100,0.22)}
+    .lr-bt-card.him .lr-bt-av{background:rgba(110,185,255,0.22)}
+    .lr-bt-card.lost .lr-bt-av{background:rgba(255,80,70,0.25)}
+    .lr-bt-name{font-weight:800;font-size:15px;line-height:1.15;color:#fff}
+    .lr-bt-sub{font-size:11px;color:rgba(210,226,248,0.72);font-family:"Consolas","Menlo",monospace}
+    .lr-bt-card.lost .lr-bt-sub{color:#ff8478}
+
+    /* 음성 파형 4칸 */
+    .lr-bt-wave{display:flex;align-items:center;gap:2.5px;height:18px}
+    .lr-bt-wave span{width:2.5px;height:4px;border-radius:2px;background:rgba(200,225,255,0.35);transition:height .15s}
+    .lr-bt-wave.talk span{background:#8ad8ff;animation:lrWave .65s infinite ease-in-out alternate}
+    .lr-bt-card.mom .lr-bt-wave.talk span{background:#ffc46b}
+    .lr-bt-wave.talk span:nth-child(2){animation-delay:.14s}
+    .lr-bt-wave.talk span:nth-child(3){animation-delay:.28s}
+    .lr-bt-wave.talk span:nth-child(4){animation-delay:.08s}
+    @keyframes lrWave{from{height:4px}to{height:16px}}
+
+    /* 영화 스타일 자막 바 (실제 게임에선 하단 34px · 시안 페이지에선 --lr-sub-bottom 으로 도크 위에 자동 배치) */
+    .lr-sub-box{position:fixed;left:50%;bottom:var(--lr-sub-bottom, 34px);transform:translateX(-50%);max-width:min(680px,90vw);
+      padding:10px 18px;border-radius:14px;background:rgba(6,10,20,0.78);backdrop-filter:blur(6px);
+      border:1px solid rgba(210,230,255,0.16);box-shadow:0 8px 24px rgba(0,0,0,0.5);
+      text-align:center;opacity:0;transform:translate(-50%, 6px);transition:opacity .26s,transform .26s}
+    body.ui-lite .lr-sub-box{backdrop-filter:none;background:rgba(6,10,20,0.92)}
+    .lr-sub-box.show{opacity:1;transform:translate(-50%, 0)}
+    .lr-sub-tag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.04em;padding:2px 8px;border-radius:999px;margin-bottom:5px}
+    .lr-sub-tag.mom{background:rgba(255,196,107,0.22);color:#ffd285}
+    .lr-sub-tag.him{background:rgba(120,196,255,0.22);color:#9fd8ff}
+    .lr-sub-tag.me{background:rgba(255,255,255,0.16);color:#f2f6ff}
+    .lr-sub-tag.sys{background:rgba(255,95,80,0.2);color:#ff9488}
+    .lr-sub-txt{font-size:16px;font-weight:700;line-height:1.45;color:#f5f9ff;text-shadow:0 1px 4px rgba(0,0,0,0.8);word-break:keep-all}
+    .lr-sub-box.weak .lr-sub-txt{color:rgba(225,235,250,0.82);letter-spacing:.01em}
+    .lr-sub-box.sys .lr-sub-txt{font-size:13px;color:rgba(255,180,170,0.92)}
+    @media (max-width:720px){
+      .lr-bt-card{width:186px;top:64px;right:10px;padding:8px 10px}
+      .lr-sub-box{bottom:var(--lr-sub-bottom, 22px);padding:8px 13px}
+      .lr-sub-txt{font-size:14px}
+    }`;
+    document.head.appendChild(st);
+
+    const wrap = document.createElement('div');
+    wrap.className = 'lr-bt-wrap';
+    wrap.innerHTML = `
+      <div class="lr-bt-card off">
+        <div class="lr-bt-top">
+          <span class="lr-bt-label">BLUETOOTH · 통화 중</span>
+          <span class="lr-bt-sig"><i style="height:3px"></i><i style="height:5px"></i><i style="height:8px"></i><i style="height:10px"></i></span>
+        </div>
+        <div class="lr-bt-main">
+          <div class="lr-bt-who">
+            <div class="lr-bt-av">📞</div>
+            <div><div class="lr-bt-name">엄마</div><div class="lr-bt-sub">00:00</div></div>
+          </div>
+          <div class="lr-bt-wave"><span></span><span></span><span></span><span></span></div>
+        </div>
+      </div>
+      <div class="lr-sub-box">
+        <div class="lr-sub-tag"></div>
+        <div class="lr-sub-txt"></div>
+      </div>`;
+    parent.appendChild(wrap);
+
+    const card = wrap.querySelector('.lr-bt-card');
+    const lbl = wrap.querySelector('.lr-bt-label');
+    const sigEl = wrap.querySelector('.lr-bt-sig');
+    const sigBars = [...sigEl.querySelectorAll('i')];
+    const av = wrap.querySelector('.lr-bt-av');
+    const nameEl = wrap.querySelector('.lr-bt-name');
+    const subEl = wrap.querySelector('.lr-bt-sub');
+    const wave = wrap.querySelector('.lr-bt-wave');
+    const subBox = wrap.querySelector('.lr-sub-box');
+    const subTag = wrap.querySelector('.lr-sub-tag');
+    const subTxt = wrap.querySelector('.lr-sub-txt');
+
+    let route = null, script = [], lastIdx = -1, lastKey = '', lastBars = -1, lastCall = '';
+
+    function buildScript(r) {
+        const cSet = COMMON_SETS[talkIdx % COMMON_SETS.length];
+        const rArr = (r && ROUTE_SETS[r]) ? ROUTE_SETS[r][0] : [];
+        return cSet.concat(rArr).map(m => Object.assign({}, m, { at: m.t }));
     }
+    script = buildScript(null);
+
+    function fmtTimer(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    }
+
     function setSignal(s) {
-        const n = s <= 0.02 ? 0 : Math.min(4, Math.ceil(s * 4 - 1e-6));
-        if (n === sigShown * 4) return;
-        bars.forEach((b, i) => b.classList.toggle('off', i >= n));
-        weakEl.textContent = n === 0 ? '신호 없음' : n === 1 ? '신호 약함' : '';
-        weakEl.classList.toggle('none', n === 0);
-        sigShown = n / 4;
+        const bars = s <= 0.08 ? 0 : s < 0.35 ? 1 : s < 0.62 ? 2 : s < 0.85 ? 3 : 4;
+        if (bars === lastBars) return;
+        lastBars = bars;
+        sigBars.forEach((b, i) => b.classList.toggle('on', i < bars));
+        sigEl.classList.toggle('weak', bars === 1 || bars === 2);
+        sigEl.classList.toggle('none', bars === 0);
     }
-    setMode(opts.mode || 'full');
-    // mini: 새 문자(또는 '…' 쓰는 중)가 오면 펼쳐서 5초 → 접힘. 접혀 있을 땐 그의 마지막 문자 뒤로 몇 개 왔는지 대신 '💬'
-    function fold(t) {
-        if (mode !== 'mini') return;
-        const last = script.filter(m => m.at <= t && !m.typing).pop();
-        const typing = script.some(m => m.who === 'him' && (m.typing ? t >= m.at && t < m.at + m.typing : t >= m.at - 1.3 && t < m.at));
-        const f = !typing && (!last || t - last.at > (last.who === 'me' ? 3 : 5.5));
-        if (f !== folded) { folded = f; el.classList.toggle('fold', f); }
-        unrEl.style.display = f && last && last.who === 'him' && t - last.at < 12 ? 'inline-block' : 'none';
-        if (f) unrEl.textContent = '💬';
+
+    function updateCard(t, activeMsg, s) {
+        let state = 'none';
+        if (t >= 1.5 && t < 48.5) state = 'mom';
+        else if (t >= 50.5) state = (s <= 0.08 || (activeMsg && activeMsg.call === 'lost')) ? 'lost' : 'him';
+
+        if (state !== lastCall) {
+            card.classList.remove('off', 'mom', 'him', 'lost');
+            if (state === 'none') card.classList.add('off');
+            else card.classList.add(state);
+            if (state === 'mom') { av.textContent = '☎️'; nameEl.textContent = '엄마'; lbl.textContent = 'BLUETOOTH · 통화 중'; }
+            else if (state === 'him') { av.textContent = '📞'; nameEl.textContent = '그 사람'; lbl.textContent = 'BLUETOOTH · 통화 중'; }
+            else if (state === 'lost') { av.textContent = '📵'; nameEl.textContent = '그 사람'; lbl.textContent = 'BLUETOOTH · 신호 없음'; }
+            lastCall = state;
+        }
+        if (state === 'mom') subEl.textContent = fmtTimer(t - 1.5);
+        else if (state === 'him') subEl.textContent = s < 0.38 ? `${fmtTimer(t - 50.5)} · 신호 약함` : fmtTimer(t - 50.5);
+        else if (state === 'lost') subEl.textContent = '연결 끊김';
+
+        const talking = !!(activeMsg && (activeMsg.who === 'mom' || activeMsg.who === 'him'));
+        wave.classList.toggle('talk', talking && state !== 'lost');
     }
-    // 📝 메모: setMemo(줄 3개 [{k:'back'|'main'|'lake', lane:'← 왼쪽', name, info}], 켬?, 지금 차선 줄 k)
-    const memo = document.createElement('div'); memo.className = 'lr-memo off'; el.appendChild(memo);
-    let memoKey = '', memoInfo = {};
-    function setMemo(rows, on, cur) {
-        memo.classList.toggle('off', !on);
-        if (!on) return;
-        const k = rows.map(r => r.info).join('|') + '#' + (cur || '');
-        if (k === memoKey) return; memoKey = k;
-        memo.innerHTML = '<div class="mt"><span>📝 갈림길 메모</span><span>차선 = 길</span></div>' + rows.map(r =>
-            `<div class="r${cur === r.k ? ' cur' : ''}${memoInfo[r.k] !== undefined && memoInfo[r.k] !== r.info ? ' up' : ''}" data-k="${r.k}"><b>${r.lane}</b><span>${r.name}${r.info ? ' · ' + r.info : ' <i class="q">· ?</i>'}</span></div>`).join('');
-        rows.forEach(r => { memoInfo[r.k] = r.info; });
-    }
+
+    const WHO_LABEL = { mom: '엄마', him: '그 사람', me: '나', sys: '통화 안내' };
+
     return {
-        el,
-        setMemo,
-        setTalk(n) { lastrideTalk(n); script = scriptFor(route); key = ''; lastNew = -1; },
-        resetMemo() { memoInfo = {}; memoKey = ''; memo.classList.add('off'); },
-        setMode,
-        get mode() { return mode; },
-        setRoute(r) { if (r === route) return; route = r; script = scriptFor(r); key = ''; },
+        el: wrap,
+        setTalk(n) { lastrideTalk(n); script = buildScript(route); lastIdx = -1; lastKey = ''; },
+        setRoute(r) { if (r === route) return; route = r; script = buildScript(r); lastKey = ''; },
         get route() { return route; },
-        // t = 곡 위치(초). 돌려주는 signal 로 📻 지지직을 맞춤
+        setMode() {},
+        get mode() { return 'bt'; },
+        setMemo() {},
+        resetMemo() {},
         update(t, o = {}) {
             if (o.route !== undefined) this.setRoute(o.route);
             const s = signalAt(t, route, o.blizzard || 0);
             setSignal(s);
-            render(t);
-            fold(t);
-            // 새 문자 소리(그의 문자만) — 뒤로 감기·처음으로 돌아가면 다시 셈
-            const newest = script.filter(m => m.at <= t && m.who === 'him' && !m.typing).pop();
-            const idx = newest ? script.indexOf(newest) : -1;
-            if (idx > lastNew && onNew && newest && t - newest.at < 0.5) onNew(newest);
-            lastNew = idx;
-            return { signal: s };
+
+            // 현재 표시할 대사 찾기
+            let cur = null, idx = -1;
+            for (let i = script.length - 1; i >= 0; i--) {
+                const m = script[i];
+                if (t >= m.at && t <= m.at + (m.dur || 4.8)) { cur = m; idx = i; break; }
+            }
+            updateCard(t, cur, s);
+
+            const weak = s < 0.45 && cur && cur.cut;
+            const txt = cur ? (weak ? cur.cut : cur.text) : '';
+            const key = cur ? `${idx}:${weak ? 1 : 0}` : 'none';
+            if (key !== lastKey) {
+                lastKey = key;
+                if (!cur) {
+                    subBox.classList.remove('show');
+                } else {
+                    subTag.className = 'lr-sub-tag ' + cur.who;
+                    subTag.textContent = WHO_LABEL[cur.who] || '';
+                    subTxt.textContent = txt;
+                    subBox.classList.toggle('weak', !!weak);
+                    subBox.classList.toggle('sys', cur.who === 'sys');
+                    subBox.classList.add('show');
+                }
+            }
+            if (idx > lastIdx && cur && onNew && t - cur.at < 0.6) {
+                onNew(Object.assign({}, cur, { weak: !!weak }));
+            }
+            if (t < 1.5) lastIdx = -1;
+            else if (idx > lastIdx) lastIdx = idx;
+
+            return { signal: s, active: cur };
         },
-        show(on) { el.classList.toggle('hide', !on); },
+        show(on) { wrap.classList.toggle('hide', !on); },
     };
 }
 
-// 띵 — 문자 알림(아주 작게, 라디오 소리를 덮지 않게)
-function lastrideChime(ac, weak) {
+// 통화 연결/종료/약신호 아주 작은 효과음 (라디오 음악을 방해하지 않는 크기)
+function lastrideChime(ac, weak, isSys) {
     if (!ac) return;
-    const t = ac.currentTime, out = ac.createGain(); out.gain.value = weak ? 0.035 : 0.06; out.connect(ac.destination);
-    [[1318.5, 0], [1760, 0.11]].forEach(([f, d]) => {
-        const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f;
-        g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(1, t + d + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + d + 0.5);
-        o.connect(g); g.connect(out); o.start(t + d); o.stop(t + d + 0.55);
+    const t = ac.currentTime, out = ac.createGain();
+    out.gain.value = isSys ? 0.045 : (weak ? 0.025 : 0.038);
+    out.connect(ac.destination);
+    const notes = isSys ? [[520, 0], [390, 0.14]] : [[880, 0]];
+    notes.forEach(([f, d]) => {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0, t + d);
+        g.gain.linearRampToValueAtTime(1, t + d + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.001, t + d + 0.24);
+        o.connect(g); g.connect(out);
+        o.start(t + d); o.stop(t + d + 0.28);
     });
 }
 

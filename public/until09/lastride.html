@@ -2,64 +2,84 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="robots" content="noindex, nofollow"> <!-- 시안 페이지: 검색에 안 나오게 (HANDOVER L-16) -->
+<meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>마지막 퇴근길 — 장면 시안</title>
+<title>마지막 퇴근길 v2 — 1단계 시안 (운석 하늘 · 카운트다운 · 60fps)</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #0b1120; overflow: hidden; font-family: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  html, body { margin: 0; height: 100%; background: #0c0a14; overflow: hidden; font-family: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: #fff; }
   #game-container { position: fixed; inset: 0; }
   canvas { display: block; width: 100%; height: 100%; }
-  .bar { position: fixed; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; max-width: 96vw;
-         padding: 8px 10px; border-radius: 16px; background: rgba(10,16,32,0.6); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.14); }
+  .bar { position: fixed; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; align-items: center; max-width: 96vw;
+         padding: 7px 10px; border-radius: 14px; background: rgba(14,10,20,0.72); backdrop-filter: blur(8px); border: 1px solid rgba(255,220,200,0.16); z-index: 5; }
+  body.ui-lite .bar { backdrop-filter: none; background: rgba(14,10,20,0.92); }
   .top { top: 10px; }
   #dock { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 96vw; }
   #dock .bar { position: static; transform: none; padding: 6px 10px; }
-  .bar, #now { z-index: 5; } #dark { z-index: 4; }
-  .lr-thermo { top: 64px !important; }
-  #banner { position: fixed; left: 50%; top: 30%; transform: translate(-50%, -50%); z-index: 5; pointer-events: none; padding: 12px 22px; border-radius: 16px;
-            font: 900 20px inherit; font-family: inherit; color: #fff; background: rgba(10,16,32,0.72); border: 1px solid rgba(255,255,255,0.2); opacity: 0; transition: opacity .25s; text-align: center; white-space: nowrap; }
-  #banner.show { opacity: 1; } #banner.red { background: rgba(140,20,20,0.8); border-color: #ff6a5a; } #banner.blink { animation: lrBlink .5s infinite alternate; }
-  @keyframes lrBlink { from { opacity: 1; } to { opacity: .45; } }
-  #hit { position: fixed; inset: 0; z-index: 4; pointer-events: none; background: radial-gradient(ellipse at center, rgba(255,60,40,0) 40%, rgba(255,60,40,.55) 100%); opacity: 0; }
-  .bar label.file { border-radius: 12px; padding: 8px 12px; font-weight: 700; font-size: 14px; color: #1a1206; background: #ffb45a; cursor: pointer; }
-  .bar button { border: 0; border-radius: 12px; padding: 8px 12px; font: 700 14px inherit; font-family: inherit; color: #fff; background: rgba(255,255,255,0.12); cursor: pointer; }
-  .bar button.sel { background: #ffb45a; color: #1a1206; box-shadow: 0 0 12px #ffb45a; }
-  .bar b { color: #fff; font-size: 14px; align-self: center; padding: 0 4px; }
-  body.clean .bar, body.clean #now { display: none; }
-  @media (max-width: 900px) { .bar button { padding: 6px 9px; font-size: 12px; } }
-  #now { position: fixed; right: 14px; top: 64px; color: #fff; font: 700 13px inherit; font-family: inherit; background: rgba(10,16,32,0.6); padding: 6px 10px; border-radius: 10px; }
-  #dark { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+  .bar button, .bar label.file { border: 0; border-radius: 10px; padding: 6px 11px; font: 700 13px inherit; font-family: inherit; color: #fff; background: rgba(255,255,255,0.12); cursor: pointer; }
+  .bar button.sel { background: #ff8c52; color: #1b0b08; box-shadow: 0 0 12px rgba(255,140,82,0.7); }
+  .bar label.file { background: #ff8c52; color: #1b0b08; }
+  .bar b { color: #ffd9c2; font-size: 13px; padding: 0 4px; }
+  .bar input[type=range] { width: 170px; accent-color: #ff8c52; }
+  #perf { position: fixed; right: 14px; top: 14px; z-index: 5; padding: 8px 12px; border-radius: 12px; background: rgba(10,8,16,0.82); border: 1px solid rgba(255,220,200,0.18);
+          font: 700 12px/1.45 "Consolas","Menlo",monospace; color: #ffe8d6; text-align: right; min-width: 150px; }
+  #perf .ok { color: #7dff9b; } #perf .mid { color: #ffd166; } #perf .bad { color: #ff6b6b; }
+  #banner { position: fixed; left: 50%; top: 28%; transform: translate(-50%, -50%); z-index: 5; pointer-events: none; padding: 11px 20px; border-radius: 14px;
+            font: 900 18px inherit; font-family: inherit; color: #fff; background: rgba(18,10,16,0.82); border: 1px solid rgba(255,180,140,0.35); opacity: 0; transition: opacity .2s; white-space: nowrap; }
+  #banner.show { opacity: 1; } #banner.red { background: rgba(145,24,20,0.86); border-color: #ff6a5a; }
+  #dark { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 4; }
+  body.clean .bar, body.clean #perf { display: none; }
+  .lr-cd { top: 14px !important; }
+  @media (max-width: 900px) { .bar button { padding: 5px 8px; font-size: 12px; } }
 </style>
 </head>
 <body>
 <div id="game-container"><canvas id="gameCanvas"></canvas></div>
-<div id="dark"></div><div id="hit"></div><div id="banner"></div>
-<div class="bar top" id="sceneBar"><b>❄️ 마지막 퇴근길</b><button data-tour="home">▶ 이어 달리기(집)</button><button data-tour="lake">▶ 이어 달리기(얼음 호수)</button><b>|</b></div>
-<div id="now"></div>
+<div id="dark"></div>
+<div id="banner"></div>
+
+<div id="perf">측정 중...</div>
+
 <div id="dock">
-<div class="bar mid3">
-  <b>3단계</b><button id="textsBtn">💬 문자</button>
-  <b>|</b><b>갈림길(96초)에서 고른 길</b><button data-route="auto">차선 따라</button><button data-route="back">← 돌아가는 길</button><button data-route="main">↑ 큰길</button><button data-route="lake">→ 얼음 호수</button>
+  <div class="bar">
+    <b>☄️❄️ v2 · 1~2단계</b>
+    <button data-jump="2">1막 엄마 2초</button>
+    <button data-jump="37">복선 37초</button>
+    <button data-jump="51">2막 그 사람 51초</button>
+    <button data-jump="91">갈림길 전 91초</button>
+    <button data-jump="122">3막 122초</button>
+    <button data-jump="160">직전 160초</button>
+    <input type="range" id="timeSlider" min="0" max="169" step="1" value="0">
+    <span id="timeLabel" style="font:700 12px monospace;min-width:68px">0.0 / 170s</span>
+  </div>
+  <div class="bar">
+    <b>📞 통화</b>
+    <button id="callBtn">자막 켬</button>
+    <b>|</b><b>갈림길(96초)</b>
+    <button data-route="auto">차선 따라</button>
+    <button data-route="back">← 우회로(엔딩2)</button>
+    <button data-route="main">↑ 도심(엔딩1)</button>
+    <button data-route="lake">→ 지름길(엔딩3)</button>
+    <b>|</b>
+    <button id="leftBtn">◀</button><button id="jumpBtn">점프</button><button id="rightBtn">▶</button>
+    <button data-cam="game">🚗 게임</button>
+    <button data-cam="ref">🎬 시네마틱</button>
+    <button id="pauseBtn">⏸</button>
+    <b>굽이</b>
+    <button data-curve="0">0</button><button data-curve="1">A</button><button data-curve="2">B</button><button data-curve="3">C</button>
+    <button id="liteBtn">⚡ 저사양</button>
+  </div>
+  <div class="bar">
+    <b>📻 라디오</b>
+    <button id="playBtn">▶ 노래 + 처음부터</button>
+    <label class="file">🎵 내 노래 고르기<input type="file" id="songFile" accept="audio/*" hidden></label>
+    <button id="radioBtn">📻 라디오 켬</button>
+    <button data-static="auto">📶 신호 따라</button><button data-static="0">지지직 0</button><button data-static="0.25">조금</button><button data-static="0.65">많이</button>
+    <audio id="song" loop></audio>
+  </div>
 </div>
-<div class="bar mid2">
-  <b>2단계</b><button data-fx="train">🚂 열차 차선</button><button data-fx="blizz">🌨️ 눈보라</button><button data-fx="temp">🌡️ 온도계</button>
-  <b>|</b><button id="blizzNow">🌨️ 지금 눈보라</button>
-  <b>|</b><button id="leftBtn">◀</button><button id="jumpBtn">점프</button><button id="rightBtn">▶</button><b style="font-weight:400;font-size:12px;opacity:.7">← → 차선 · 스페이스 점프</b>
-</div>
-<div class="bar bottom">
-  <button data-cam="game">🚗 게임 시점</button><button data-cam="ref">🎬 참고 그림 시점</button>
-  <button id="pauseBtn">⏸ 멈춤</button>
-  <b>|</b><b>굽은 길</b><button data-curve="0">없음</button><button data-curve="1">A 살짝</button><button data-curve="2">B 중간</button><button data-curve="3">C 크게</button>
-</div>
-<div class="bar mid">
-  <b>📻 라디오</b><button id="playBtn">▶ 노래 + 처음부터</button><label class="file">🎵 내 컴퓨터 노래 고르기<input type="file" id="songFile" accept="audio/*" hidden></label>
-  <button id="radioBtn">📻 라디오 켬</button><button data-static="0">지지직 없음</button><button data-static="0.15">조금</button><button data-static="0.5">중간</button><button data-static="1">많이(신호 약함)</button><button data-static="auto">📶 신호 따라</button>
-  <audio id="song" loop></audio>
-</div>
-</div>
+
 <script src="js/lib/three.min.js"></script>
 <script>
-/* 차 모델이 쓰는 빛 번짐 도우미 (js/11-effects.js 맨 위와 같음 — 시안 페이지는 11번 파일 전체를 안 불러서) */
 const GLOW_TEX = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 64;
     const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -68,14 +88,12 @@ const GLOW_TEX = (() => {
     g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
     return new THREE.CanvasTexture(c);
 })();
-const GLOW_MATS = [];
-const glowMatCache = {};
+const GLOW_MATS = [], glowMatCache = {};
 function glowMat(color, opts = {}) {
     const key = color + '_' + (opts.fog === false ? 'nf' : 'f') + '_' + (opts.opacity || 1);
     if (glowMatCache[key]) return glowMatCache[key];
     const m = new THREE.SpriteMaterial({ map: GLOW_TEX, color, transparent: true, opacity: opts.opacity || 1, blending: THREE.AdditiveBlending, depthWrite: false, fog: opts.fog !== false });
-    GLOW_MATS.push(m); glowMatCache[key] = m;
-    return m;
+    GLOW_MATS.push(m); glowMatCache[key] = m; return m;
 }
 function glowSprite(color, size, opts) {
     const s = new THREE.Sprite(glowMat(color, opts)); s.scale.set(size, size, 1); s.userData.isGlow = true; return s;
@@ -88,181 +106,240 @@ function glowSprite(color, size, opts) {
 <script src="js/29-lastride-fx.js"></script>
 <script src="js/30-lastride-phone.js"></script>
 <script>
-/* 시안 페이지 — &curve=0|1|2|3(굽은 길 없음·A·B·C, 기본 B) · 📻 노래는 사용자 컴퓨터 파일을 고르면 이 브라우저에서만 재생(올리지 않음)
-   주소 ?scene=office|steam|bridge|train|house|blizzard|lake | home|lake 이어 달리기(장면 이음새)
-   &cam=game|ref &clean=1(버튼 숨김, 스크린샷용) &t=초(이어 달리기 그 시간부터, 2초 달린 뒤 멈춤 — 스크린샷용)
-   2단계 새 요소(기본 모두 켬): &train=0 &blizz=0 &temp=0 으로 끔 · &lane=0~3 (❄️ 성에는 12/13 사용자 결정으로 뺌)
-   3단계 💬 문자: &texts=0 으로 끔 · &route=back|main|lake (없으면 96초 갈림길에서 내 차선으로: 맨 왼쪽 = 돌아가는 길 · 가운데 둘 = 큰길 · 맨 오른쪽 = 얼음 호수)
-   docs/dev/commute/lastride.md 4장 1단계 · 4-4장 2단계 · 4-5장 3단계 */
 const q = new URLSearchParams(location.search);
-const SCENE = q.get('tour') || q.get('scene') || 'home', CAM = q.get('cam') || 'game';
+const TOTAL = 170;
+const CAM = q.get('cam') || 'game';
+const CURVE = +(q.get('curve') ?? 2);
 const HOLD = q.get('t') != null ? +q.get('t') : null;
-const CURVE = +(q.get('curve') ?? 3);   // 12/13 사용자 확정: C 크게
-const BPM = 89.1, BEAT0 = 0.43;   // 곡 분석값(lastride.md 4-3장) — 굽이는 32박(약 21.5초)마다 왼쪽 ↔ 오른쪽
-window.CURVE_SPRITES_ON = true;   // 빛 번짐도 길을 따라 굽게
+let LITE = q.get('lite') === '1';
+let CALL_ON = q.get('texts') !== '0';
+let ROUTE_MODE = q.get('route') || 'auto'; // auto | back | main | lake
+const BPM = 89.1, BEAT0 = 0.43;
+window.CURVE_SPRITES_ON = true;
 if (q.get('clean')) document.body.classList.add('clean');
-const canvas = document.getElementById('gameCanvas');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(CAM === 'game' ? 70 : 58, 1, 0.1, 600);   // 게임과 같은 거리(600m)
-function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
-addEventListener('resize', resize); resize();
 
-const FX = { train: q.get('train') !== '0', blizz: q.get('blizz') !== '0', temp: q.get('temp') !== '0' };
-const world = buildLastride(scene, SCENE, { trainLane: FX.train, blizzard: FX.blizz });
-if (HOLD != null) world.time = HOLD - 2;
+const canvas = document.getElementById('gameCanvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LITE, powerPreference: 'high-performance' });
+function applyLite() {
+    document.body.classList.toggle('ui-lite', LITE);
+    renderer.setPixelRatio(LITE ? 1 : Math.min(devicePixelRatio, 1.5));
+    document.getElementById('liteBtn').classList.toggle('sel', LITE);
+}
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(CAM === 'game' ? 70 : 56, 1, 0.1, 600);
+const dockEl = document.getElementById('dock');
+function resize() {
+    renderer.setSize(innerWidth, innerHeight, false);
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    const h = document.body.classList.contains('clean') ? 28 : (dockEl.offsetHeight + 22);
+    document.documentElement.style.setProperty('--lr-sub-bottom', h + 'px');
+}
+addEventListener('resize', resize); applyLite(); resize();
+
+const world = buildLastride(scene, 'home', { totalSec: TOTAL });
+if (HOLD != null) world.time = Math.max(0, HOLD - 0.5);
+
 const LANES = [-9, -3, 3, 9];
 let myLane = q.get('lane') != null ? +q.get('lane') : 1;
-const me = createCarMesh('pony', 0xa3232b); me.mesh.position.set(LANES[myLane], 0, 0); scene.add(me.mesh);
-// 🌡️ 온도계 (29-lastride-fx.js)
-const thermo = makeThermo(document.body); thermo.show(FX.temp);
+const me = createCarMesh('pony', 0xb3262e);
+me.mesh.position.set(LANES[myLane], 0, 0);
+scene.add(me.mesh);
 world.carLight(me.mesh);
-// 💬 남자친구 문자 (30-lastride-phone.js) — 시계 = 곡 위치
-const TEXTS = q.get('texts') !== '0';
-const ROUTE_Q = q.get('route');   // 없으면 갈림길에서 차선으로
-lastridePhoneBeat(BPM, BEAT0);
-const phone = makePhone(document.body, { onNew: m => { if (radio && !song.paused) lastrideChime(radio.ac, !!m.cut); } });
-phone.show(TEXTS);
-let route = ROUTE_Q || null, prevT = null, autoStatic = true, lastStatic = -1;
-const ROUTE_NAMES = { back: '← 돌아가는 길', main: '↑ 큰길', lake: '→ 얼음 호수' };
 
+const countdown = makeCountdown(document.body, { totalSec: TOTAL });
+const shock = makeShockFx(document.body);
+const phone = makePhone(document.body, {
+    onNew: m => { if (radio && !song.paused) lastrideChime(radio.ac, m.weak, m.who === 'sys'); }
+});
+phone.show(CALL_ON);
+let lockedRoute = ROUTE_MODE === 'auto' ? null : ROUTE_MODE;
+let prevT = null, autoStatic = true, lastStatic = -1;
+const ROUTE_NAMES = { back: '← 눈 덮인 우회로 (엔딩 ②)', main: '↑ 정면 도심 (엔딩 ①)', lake: '→ 얼음 강변 지름길 (엔딩 ③)' };
+
+// 테스트용 다른 차 (초반 적은 밀도 → 후반 밀도 증가)
 const cars = [];
-const MODELS = ['santafe', 'pony', 'sonata'];   // 그랜저는 하늘색 네온이라 이 코스 분위기와 안 맞아 뺌(시안)
-const COLORS = [0x3a4252, 0x5a2a2a, 0x2a3a4a, 0x4a4a52];
+const MODELS = ['santafe', 'pony', 'sonata'];
+const COLORS = [0x3b3848, 0x5c2e2e, 0x2c3645, 0x48444f];
 let spawnT = 0;
-function spawn(z = -200) {
-    if (!world.trafficAhead()) return;
-    const blocked = world.trainLaneAhead();
-    let lane = Math.floor(Math.random() * 4); if (lane === myLane && Math.random() < 0.5) lane = (lane + 2) % 4;
-    if (blocked != null && LANES[lane] === blocked) lane = 1 + Math.floor(Math.random() * 3);
+function spawn(z = -240) {
+    let lane = Math.floor(Math.random() * 4);
+    if (lane === myLane && Math.random() < 0.5) lane = (lane + 2) % 4;
     const c = createCarMesh(MODELS[Math.floor(Math.random() * MODELS.length)], COLORS[Math.floor(Math.random() * COLORS.length)]);
-    c.mesh.position.set(LANES[lane], 0, z); world.trafficLight(c.mesh); scene.add(c.mesh); cars.push(c.mesh);
+    c.mesh.position.set(LANES[lane], 0, z);
+    world.trafficLight(c.mesh);
+    scene.add(c.mesh);
+    cars.push(c.mesh);
 }
-for (let i = 0; i < 4; i++) spawn(-40 - i * 45);
+for (let i = 0; i < 3; i++) spawn(-70 - i * 60);
 
-const bar = document.getElementById('sceneBar');
-LASTRIDE_SCENES.forEach(([k, name]) => { const b = document.createElement('button'); b.textContent = name; b.classList.toggle('sel', k === SCENE); b.onclick = () => { q.delete('tour'); q.delete('t'); q.set('scene', k); location.search = q; }; bar.appendChild(b); });
-document.querySelectorAll('[data-tour]').forEach(b => { b.classList.toggle('sel', b.dataset.tour === SCENE); b.onclick = () => { q.delete('t'); q.set('scene', b.dataset.tour); location.search = q; }; });
-const NAMES = Object.fromEntries(LASTRIDE_SCENES);
-document.querySelectorAll('[data-cam]').forEach(b => { b.classList.toggle('sel', b.dataset.cam === CAM); b.onclick = () => { q.set('cam', b.dataset.cam); location.search = q; }; });
-document.querySelectorAll('[data-curve]').forEach(b => { b.classList.toggle('sel', +b.dataset.curve === CURVE); b.onclick = () => { q.set('curve', b.dataset.curve); location.search = q; }; });
-// 📻 노래: 사용자가 고른 파일을 이 브라우저 안에서만 재생 (서버·저장소에 안 올림)
+// UI 연결
+const slider = document.getElementById('timeSlider');
+const timeLabel = document.getElementById('timeLabel');
+document.querySelectorAll('[data-jump]').forEach(b => {
+    b.onclick = () => { world.time = +b.dataset.jump; slider.value = world.time; prevT = null; };
+});
+slider.oninput = () => { world.time = +slider.value; prevT = null; };
+document.querySelectorAll('[data-cam]').forEach(b => {
+    b.classList.toggle('sel', b.dataset.cam === CAM);
+    b.onclick = () => { q.set('cam', b.dataset.cam); location.search = q; };
+});
+document.querySelectorAll('[data-curve]').forEach(b => {
+    b.classList.toggle('sel', +b.dataset.curve === CURVE);
+    b.onclick = () => { q.set('curve', b.dataset.curve); location.search = q; };
+});
+document.getElementById('liteBtn').onclick = () => { LITE = !LITE; applyLite(); resize(); };
+
+const callBtn = document.getElementById('callBtn');
+function syncCallBtn() { callBtn.classList.toggle('sel', CALL_ON); callBtn.textContent = CALL_ON ? '자막 켬' : '자막 끔'; }
+syncCallBtn();
+callBtn.onclick = () => { CALL_ON = !CALL_ON; phone.show(CALL_ON); syncCallBtn(); };
+
+const routeBtns = [...document.querySelectorAll('[data-route]')];
+function syncRouteBtns() { routeBtns.forEach(b => b.classList.toggle('sel', b.dataset.route === ROUTE_MODE)); }
+syncRouteBtns();
+routeBtns.forEach(b => {
+    b.onclick = () => {
+        ROUTE_MODE = b.dataset.route;
+        lockedRoute = ROUTE_MODE === 'auto' ? null : ROUTE_MODE;
+        syncRouteBtns();
+    };
+});
+
+// 라디오
 const song = document.getElementById('song');
 let radio = null;
 const radioBtn = document.getElementById('radioBtn');
 const staticBtns = [...document.querySelectorAll('[data-static]')];
-// ▶ 노래 + 처음부터: audio/lastride.mp3 를 라디오 소리로 틀고, 이어 달리기 시간을 곡 위치에 맞춤
+function syncStaticBtns(val) { staticBtns.forEach(b => b.classList.toggle('sel', autoStatic ? b.dataset.static === 'auto' : b.dataset.static === String(val))); }
+syncStaticBtns('auto');
 document.getElementById('playBtn').onclick = async () => {
-    song.src = 'audio/lastride.mp3'; world.time = 0; lastSong = 0;
-    if (!radio) { radio = makeRadio(song); markStatic(radio.staticLevel); }
+    song.src = 'audio/lastride.mp3'; world.time = 0; prevT = null;
+    if (!radio) radio = makeRadio(song);
     await radio.resume(); song.currentTime = 0;
-    song.play().catch(() => alert('노래 파일(audio/lastride.mp3)이 아직 없어요'));
+    song.play().catch(() => alert('노래 파일(audio/lastride.mp3)이 아직 없어요. 내 노래 고르기로 테스트해 보세요!'));
     radioBtn.classList.add('sel');
 };
 document.getElementById('songFile').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
     song.src = URL.createObjectURL(f);
-    if (!radio) { radio = makeRadio(song); markStatic(radio.staticLevel); }
-    await radio.resume(); song.play();
-    radioBtn.classList.add('sel');
+    if (!radio) radio = makeRadio(song);
+    await radio.resume(); song.play(); radioBtn.classList.add('sel');
 };
 radioBtn.onclick = () => { if (!radio) return; radio.setOn(!radio.on); radioBtn.textContent = radio.on ? '📻 라디오 켬' : '🔈 원래 소리'; radioBtn.classList.toggle('sel', radio.on); };
-function markStatic(v) { staticBtns.forEach(b => b.classList.toggle('sel', autoStatic ? b.dataset.static === 'auto' : +b.dataset.static === v)); }
-staticBtns.forEach(b => b.onclick = () => {
-    if (!radio) return;
-    autoStatic = b.dataset.static === 'auto'; lastStatic = -1;   // 📶 신호 따라 = 문자 신호가 약해질수록 지지직 커짐
-    if (!autoStatic) radio.setStatic(+b.dataset.static);
-    markStatic(+b.dataset.static);
+staticBtns.forEach(b => {
+    b.onclick = () => {
+        autoStatic = b.dataset.static === 'auto'; lastStatic = -1;
+        if (!autoStatic && radio) radio.setStatic(+b.dataset.static);
+        syncStaticBtns(b.dataset.static);
+    };
 });
-const textsBtn = document.getElementById('textsBtn'); textsBtn.classList.toggle('sel', TEXTS);
-textsBtn.onclick = () => { if (TEXTS) q.set('texts', '0'); else q.delete('texts'); location.search = q; };
-document.querySelectorAll('[data-route]').forEach(b => {
-    b.classList.toggle('sel', (ROUTE_Q || 'auto') === b.dataset.route);
-    b.onclick = () => { if (b.dataset.route === 'auto') q.delete('route'); else q.set('route', b.dataset.route); location.search = q; };
-});
-let paused = false, lastSong = 0;
-// 2단계 켜고 끄기(다시 불러옴) · 바로 눈보라
-document.querySelectorAll('[data-fx]').forEach(b => { b.classList.toggle('sel', FX[b.dataset.fx]); b.onclick = () => { if (FX[b.dataset.fx]) q.set(b.dataset.fx, '0'); else q.delete(b.dataset.fx); location.search = q; }; });
-document.getElementById('blizzNow').onclick = () => world.forceBlizzard(10);
-// 차선 바꾸기 · 점프 (원래 09시처럼 ← → · 스페이스) — 🚂 열차가 옆을 막고 있으면 못 들어감(점프 중에도)
-let hop = 0, shake = 0, msgT = 0;
-const banner = document.getElementById('banner'), hitEl = document.getElementById('hit');
-function say(text, red, sec = 1.6, blink = false) { banner.textContent = text; banner.classList.add('show'); banner.classList.toggle('red', !!red); banner.classList.toggle('blink', blink); msgT = sec; }
-function trainHere(tb) { return tb && tb.z0 < 4 && tb.z1 > -4; }
-function move(d) {
-    const to = myLane + d; if (to < 0 || to > 3) return;
-    const tb = world.trainBlock();
-    if (tb && LANES[to] === tb.x && trainHere(tb)) { shake = 0.35; say(hop > 0 ? '🚂 열차는 점프로도 못 넘어요' : '🚂 열차가 막고 있어요', true); return; }
-    myLane = to;
-}
+
+// 조작
+let hop = 0, msgT = 0, paused = false;
+const banner = document.getElementById('banner');
+function say(text, red = false, sec = 1.4) { banner.textContent = text; banner.classList.add('show'); banner.classList.toggle('red', red); msgT = sec; }
+function move(d) { const to = myLane + d; if (to >= 0 && to <= 3) myLane = to; }
 addEventListener('keydown', e => {
-    if (e.key === 'ArrowLeft') move(-1); if (e.key === 'ArrowRight') move(1);
+    if (e.key === 'ArrowLeft') move(-1);
+    if (e.key === 'ArrowRight') move(1);
     if (e.key === ' ') { e.preventDefault(); if (hop <= 0) hop = 0.6; }
 });
-document.getElementById('leftBtn').onclick = () => move(-1); document.getElementById('rightBtn').onclick = () => move(1);
+document.getElementById('leftBtn').onclick = () => move(-1);
+document.getElementById('rightBtn').onclick = () => move(1);
 document.getElementById('jumpBtn').onclick = () => { if (hop <= 0) hop = 0.6; };
-let hitFlash = 0;
-document.getElementById('pauseBtn').onclick = (e) => { paused = !paused; e.target.textContent = paused ? '▶ 다시' : '⏸ 멈춤'; };
+document.getElementById('pauseBtn').onclick = (e) => { paused = !paused; e.target.textContent = paused ? '▶' : '⏸'; };
 
-const SPEED = 100;   // 길 흐르는 빠르기(m/s, 원래 코스 시작 속도쯤)
+// 성능 모니터
+const perfEl = document.getElementById('perf');
+let pFrames = 0, pAccum = 0, pMaxMs = 0, pLast = performance.now();
+
+const SPEED = 100;
 let last = performance.now(), curveCheck = 0;
 function frame(now) {
-    let dt = paused ? 0 : Math.min(0.05, (now - last) / 1000); last = now;
+    const rawMs = now - last; last = now;
+    let dt = paused ? 0 : Math.min(0.05, rawMs / 1000);
     if (HOLD != null && world.time >= HOLD) dt = 0;
-    if (world.tour && !song.paused && song.currentTime > 0) {   // 시계 = 곡 위치 (곡이 처음으로 돌아가면 이어서 셈)
-        let d = song.currentTime - lastSong; if (d < -1) d += song.duration; lastSong = song.currentTime;
-        dt = Math.max(0, Math.min(0.1, d));
-    }
+
     world.update(dt, SPEED);
-    spawnT -= dt; if (spawnT <= 0) { spawn(); spawnT = 1.1; }
-    for (let i = cars.length - 1; i >= 0; i--) { cars[i].position.z += 60 * dt; if (cars[i].position.z > 25) { removeCar(cars[i]); cars.splice(i, 1); } }
-    // 내 차: 차선으로 미끄러지듯 · 점프 · 흔들림
-    me.mesh.position.x += (LANES[myLane] - me.mesh.position.x) * Math.min(1, dt * 12);
-    hop = Math.max(0, hop - dt); me.mesh.position.y = hop > 0 ? Math.sin((1 - hop / 0.6) * Math.PI) * 2.2 : 0;
-    shake = Math.max(0, shake - dt); me.mesh.position.x += shake > 0 ? Math.sin(now * 0.09) * 0.25 : 0;
-    // 다른 차와 부딪힘(시안: 끝나지 않고 '쿵' 표시만)
-    cars.forEach(c => { if (!c.userData.hitDone && hop <= 0 && Math.abs(c.position.x - me.mesh.position.x) < 2.2 && Math.abs(c.position.z) < 4) { c.userData.hitDone = true; hitFlash = 1; say('💥 쿵! (게임에선 끝)', true, 1.2); } });
-    // 🚂 열차: 뒤에서 다가오면 알림 · 그 차선에 있다 따라잡히면 부딪힘
-    const tb = world.trainBlock();
-    if (tb) for (let i = cars.length - 1; i >= 0; i--) if (Math.abs(cars[i].position.x - tb.x) < 1 && cars[i].position.z > tb.z0 - 6 && cars[i].position.z < tb.z1) { removeCar(cars[i]); cars.splice(i, 1); }
-    if (tb && LANES[myLane] === tb.x) {
-        if (trainHere(tb)) { hitFlash = 1; say('💥 열차에 부딪혔어요 (게임에선 끝)', true, 1.6); myLane = 1; }
-        else if (tb.z0 > 4 && tb.z0 < 260) say('🚂 뒤에서 열차! 왼쪽 차선 비우기', true, 0.3, true);
-    } else if (world.trainLaneAhead() != null && !tb && LANES[myLane] === -9) say('🚂 왼쪽 차선에 선로 — 곧 열차가 와요', false, 0.3);
-    // 🌨️ 눈보라 미리 알림
-    const bz = world.blizzard();
-    if (bz.warn >= 0) say(`🌨️ 눈보라가 와요 — 앞차 미등을 보세요 (${Math.ceil(bz.warn)})`, false, 0.3);
-    // 🌡️ 온도
-    const tNow = world.tour ? world.timeline.wrap(world.time) : world.time % 168.6;
-    if (FX.temp) thermo.update(lastrideTemp(tNow));
-    // 💬 문자: 갈림길(96초)을 지나는 순간의 차선으로 길이 정해짐(시안 — 4단계에서 진짜 갈림길로) · 처음으로 돌아가면 다시
-    if (!ROUTE_Q) {
-        if (tNow < LASTRIDE_FORK) route = null;
-        else if (route == null && prevT != null && prevT < LASTRIDE_FORK) { route = myLane === 0 ? 'back' : myLane === 3 ? 'lake' : 'main'; say('갈림길 — ' + ROUTE_NAMES[route], false, 2.2); }
-        else if (route == null && prevT == null) route = myLane === 0 ? 'back' : myLane === 3 ? 'lake' : 'main';   // &t= 로 갈림길 뒤에서 시작
+    const tNow = world.time % TOTAL;
+    const p = world.progress();
+    countdown.update(tNow, TOTAL);
+
+    // 갈림길(96초) 분기 결정
+    if (ROUTE_MODE === 'auto') {
+        if (tNow < LASTRIDE_FORK) lockedRoute = null;
+        else if (lockedRoute == null) {
+            lockedRoute = myLane === 0 ? 'back' : myLane === 3 ? 'lake' : 'main';
+            if (prevT != null && prevT < LASTRIDE_FORK) say('갈림길 — ' + ROUTE_NAMES[lockedRoute], false, 2.2);
+        }
+    } else {
+        lockedRoute = ROUTE_MODE;
     }
     prevT = tNow;
-    if (TEXTS) {
-        const sig = phone.update(tNow, { route: tNow < LASTRIDE_FORK ? null : route, blizzard: bz.b }).signal;
-        if (radio && autoStatic) { const v = 0.08 + (1 - sig) * 0.92; if (Math.abs(v - lastStatic) > 0.03) { radio.setStatic(v); lastStatic = v; } }
+
+    // 📞 블루투스 통화 자막 + 📶 라디오 지지직 연동
+    if (CALL_ON) {
+        const res = phone.update(tNow, { route: tNow < LASTRIDE_FORK ? null : lockedRoute });
+        if (radio && autoStatic) {
+            const v = 0.06 + (1 - res.signal) * 0.9;
+            if (Math.abs(v - lastStatic) > 0.03) { radio.setStatic(v); lastStatic = v; }
+        }
     }
+
+    // 충돌 임박 시 화면 가장자리 붉은 눈부심
+    if (p > 0.88) shock.setGlare(((p - 0.88) / 0.12) * 0.5);
+    shock.update(dt, p <= 0.88);
+
+    // 난이도 곡선 테스트: 초반(1막 엄마 통화)엔 차 아주 적게, 중후반엔 점차 증가
+    const spawnGap = tNow < 50 ? 2.1 : tNow < 96 ? 1.25 : 0.85;
+    spawnT -= dt;
+    if (spawnT <= 0) { spawn(); spawnT = spawnGap; }
+    for (let i = cars.length - 1; i >= 0; i--) {
+        cars[i].position.z += 58 * dt;
+        if (cars[i].position.z > 24) { removeCar(cars[i]); cars.splice(i, 1); }
+    }
+
+    me.mesh.position.x += (LANES[myLane] - me.mesh.position.x) * Math.min(1, dt * 12);
+    hop = Math.max(0, hop - dt);
+    me.mesh.position.y = hop > 0 ? Math.sin((1 - hop / 0.6) * Math.PI) * 2.2 : 0;
+
+    cars.forEach(c => {
+        if (!c.userData.hitDone && hop <= 0 && Math.abs(c.position.x - me.mesh.position.x) < 2.2 && Math.abs(c.position.z) < 4) {
+            c.userData.hitDone = true;
+            shock.pulse(0.9);
+            say('💥 충돌! (본 게임에선 게임오버)', true, 1.3);
+        }
+    });
+
     msgT -= dt; if (msgT <= 0) banner.classList.remove('show');
-    hitFlash = Math.max(0, hitFlash - dt * 1.5); hitEl.style.opacity = hitFlash;
     const x = me.mesh.position.x;
-    if (CAM === 'game') { camera.position.set(x * 0.8, 8, 12); camera.lookAt(x * 0.8, 0, -20); }   // 원래 09시 카메라
-    else { camera.position.set(x * 0.4, 15, 21); camera.lookAt(0, 0, -48); }                     // 참고 그림처럼 조금 더 위에서
+    if (CAM === 'game') { camera.position.set(x * 0.8, 8, 12); camera.lookAt(x * 0.8, 0, -24); }
+    else { camera.position.set(x * 0.35, 13.5, 20); camera.lookAt(0, 6, -60); }
+
     document.getElementById('dark').style.opacity = world.loopDark();
-    const info = [bz.b > 0.05 ? '🌨️ 눈보라 ' + Math.round(bz.b * 100) + '%' : '', route && tNow >= LASTRIDE_FORK ? ROUTE_NAMES[route] : ''].filter(Boolean).join(' · ');
-    if (world.tour) { const m = world.timeline.wrap(world.time); document.getElementById('now').textContent = `${NAMES[world.sceneNow()]} · ${m.toFixed(1)}초 / ${world.timeline.total}초${info ? ' · ' + info : ''}`; }
-    else document.getElementById('now').textContent = info || NAMES[SCENE] || '';
-    if ((curveCheck -= dt || 0.016) <= 0) { curveScene(scene); curveCheck = 0.3; }   // 새로 생긴 차에도 굽힘
+    if (!slider.matches(':active')) slider.value = Math.floor(tNow);
+    timeLabel.textContent = `${tNow.toFixed(1)} / ${TOTAL}s`;
+
+    if ((curveCheck -= dt || 0.016) <= 0) { curveScene(scene); curveCheck = 0.3; }
     curveTick((world.time - BEAT0) * BPM / 60, SPEED, BPM, CURVE, false);
+
     renderer.render(scene, camera);
+
+    // 0.5초마다 FPS · 드로우콜 · 삼각형 표시
+    pFrames++; pAccum += rawMs; if (rawMs > pMaxMs) pMaxMs = rawMs;
+    if (now - pLast >= 500) {
+        const fps = Math.round((pFrames * 1000) / (now - pLast));
+        const info = renderer.info.render;
+        const cls = fps >= 50 ? 'ok' : fps >= 35 ? 'mid' : 'bad';
+        perfEl.innerHTML = `<span class="${cls}">${fps} FPS</span> (max ${pMaxMs.toFixed(0)}ms)<br>draw ${info.calls} · tri ${(info.triangles / 1000).toFixed(1)}k<br>dpr ${renderer.getPixelRatio().toFixed(2)} ${LITE ? '· LITE' : ''}`;
+        pFrames = 0; pAccum = 0; pMaxMs = 0; pLast = now;
+    }
+
     requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__lastride = { world, scene, camera, move, phone, get lane() { return myLane; } };
+window.__lastride = { world, scene, camera, renderer, move, phone, get lane() { return myLane; } };
 </script>
 </body>
 </html>
