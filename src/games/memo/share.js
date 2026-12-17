@@ -21,8 +21,8 @@ const QM_GUIDE = `📝 이 문서는 나만 볼 수 있어요.
 · 다른 PC로 옮길 땐 '전체 복사'나 '내려받기'로 가져가세요.
 
 🤫 그리고 비밀 하나.
-오른쪽 '공유 문서' 칸에서는 다른 사람들과 🕵️ 라이어 게임을 할 수 있어요.
-(내 필기는 거기에 안 보여요 · Esc = 그 칸 숨기기)
+오른쪽(또는 아래) 💬 채팅 칸에서는 다른 사람들과 🕵️ 라이어 게임을 할 수 있어요.
+(내 필기는 거기에 안 보여요 · Esc = 채팅 칸 열기/숨기기)
 
 — 아무 글자나 치면 이 안내는 사라져요 —`;
 const COLORS = ['#e0333c', '#2f9e6e', '#2f6fe0', '#b0712f', '#8e44ad', '#d35400', '#16a085', '#c2185b'];
@@ -51,8 +51,8 @@ export function whoAmI() { // → 닉네임 | null(손님)
   if (!token()) return Promise.resolve(null);
   return (whoP ||= rpc('pingpong_me', { p_token: token() }).then((r) => (r?.status === 'ok' && r.player?.nick ? str(r.player.nick, 10) : null)).then((n) => { if (!n) whoP = null; return n; }));
 }
-const myId = ss.get(SS_ID) || (() => { const v = Math.random().toString(36).slice(2, 12); ss.set(SS_ID, v); return v; })();
-const myNick = () => str(ls.get(LS_NICK), 10) || str(ls.get('smash-nick'), 10) || '';
+export const myId = ss.get(SS_ID) || (() => { const v = Math.random().toString(36).slice(2, 12); ss.set(SS_ID, v); return v; })();
+export const myNick = () => str(ls.get(LS_NICK), 10) || str(ls.get('smash-nick'), 10) || '';
 
 let ui = null;            // { toast }
 let link = null, code = '', me = null;
@@ -72,7 +72,7 @@ export const share = {
   get hidden() { return hidden; },
   get ui() { return ui; },
   get log() { return log; }, // 들어옴·나감 알림 — 라이어 채팅 칸에 시간 순서로 섞어 보임
-  dot(on) { dotOn = !!on; $('share')?.classList.toggle('dot', dotOn); $('fold')?.classList.toggle('dot', dotOn); }, // 댓글 칸을 접어 둔 동안 내 차례·투표면 작은 점
+  dot(on) { dotOn = !!on; $('fold')?.classList.toggle('dot', dotOn); }, // 댓글 칸을 접어 둔 동안 내 차례·투표면 작은 점
   addUnread(n) { unread = Math.min(99, unread + n); badge(); },
   render: () => render(),
   on(ev, fn) { listeners[ev].push(fn); },
@@ -81,7 +81,6 @@ export const share = {
 };
 
 function colorOf(id) { const i = people.findIndex((p) => p.id === id); return COLORS[(i < 0 ? 0 : i) % COLORS.length]; }
-const firstChar = (n) => [...(n || '?')][0];
 
 // ── 들어가기·나가기 ──
 function enter(nick, li) {
@@ -92,8 +91,10 @@ function enter(nick, li) {
   me = { id: myId, nick, at, li: li ? 1 : 0 };
   ss.set(SS_ROOM, c); ss.set(SS_ROOM + '-at', String(at)); ss.set(SS_ROOM + '-nick', nick); // 새로고침 땐 이 탭이 쓰던 이름 그대로
   people = [me];
+  hidden = false; unread = 0;
+  document.body.classList.remove('game-hidden');
   log.length = 0;
-  note('', '공유 문서를 열었어요');
+  note('', '채팅에 들어왔어요');
   link = joinMemo(c, onList, onMsg);
   link.track(me);
   document.body.classList.add('shared');
@@ -110,7 +111,7 @@ function leave(silent = false) {
   document.body.classList.remove('shared');
   render();
   listeners.room.forEach((f) => f(false));
-  if (!silent) ui.toast('공유 문서에서 나왔어요 — 내 필기는 그대로예요');
+  if (!silent) ui.toast('채팅에서 나왔어요 — 내 필기는 그대로예요');
 }
 
 function onList(list) {
@@ -125,7 +126,7 @@ function onList(list) {
   // 새로 온 사람
   for (const [id, p] of cur) {
     if (gone.has(id)) { clearTimeout(gone.get(id)); gone.delete(id); continue; }
-    if (!before.has(id) && id !== me.id) note(id, '님이 문서를 열었어요', p.nick);
+    if (!before.has(id) && id !== me.id) note(id, '님이 들어왔어요', p.nick);
   }
   // 빠진 사람: 잠깐 기다렸다가 그래도 없으면 '닫았어요'
   for (const [id, p] of before) {
@@ -134,7 +135,7 @@ function onList(list) {
     gone.set(id, setTimeout(() => {
       gone.delete(id);
       people = people.filter((x) => x.id !== id);
-      note(id, '님이 문서를 닫았어요', p.nick);
+      note(id, '님이 나갔어요', p.nick);
       render();
     }, LEAVE_WAIT));
   }
@@ -158,32 +159,22 @@ function note(id, text, nick = '') {
 
 // ── 그리기 ──
 function render() {
-  // 위쪽 동그라미: 같이 보는 사람 (6명까지 + 나머지 숫자)
-  const avs = $('avs');
-  if (!me) { avs.innerHTML = `<span class="av" id="me" title="${esc(myNick() || '나')}">${esc(firstChar(myNick() || '나'))}</span>`; }
-  else {
-    const shown = people.slice(0, 6);
-    avs.innerHTML = shown.map((p) => `<span class="av${p.id === me.id ? ' mine' : ''}" style="background:${colorOf(p.id)}" title="${esc(p.nick)}${p.id === me.id ? ' (나)' : ''}">${esc(firstChar(p.nick))}</span>`).join('') +
-      (people.length > 6 ? `<span class="av more">+${people.length - 6}</span>` : '');
-  }
-  $('share').textContent = me ? `공유 중 · ${people.length}` : '공유';
-  $('share').classList.toggle('on', !!me);
   // 오른쪽 댓글 칸
   const side = $('side');
-  side.hidden = !me;
+  // 대개편 1단계(12/17): [공유] 단추·창 없음 — 방에 안 들어가 있어도 접힌 💬 채팅 탭이 늘 있고, 누르면 들어감
+  side.hidden = false;
   $('grip').hidden = !me || hidden;
-  if (!me) { side.innerHTML = ''; return; }
-  side.classList.toggle('folded', hidden);
-  if (hidden) {
-    side.innerHTML = `<button class="fold${dotOn ? ' dot' : ''}" id="fold" title="댓글 펼치기 (Esc)"><span class="ic">💬</span><span class="lbl">댓글</span><span class="badge" id="unread" hidden></span><span class="arr"></span></button>`;
-    $('fold').onclick = () => toggleHide(false);
+  side.classList.toggle('folded', !me || hidden);
+  if (!me || hidden) {
+    side.innerHTML = `<button class="fold${dotOn ? ' dot' : ''}" id="fold" title="채팅 펼치기 (Esc)"><span class="ic">💬</span><span class="lbl">채팅</span><span class="badge" id="unread" hidden></span><span class="arr"></span></button>`;
+    $('fold').onclick = () => (me ? toggleHide(false) : join());
     badge();
     return;
   }
   const host = people[0];
   side.innerHTML = `<div class="thread" id="thread">
-    <div class="th-hd"><b>공유 문서</b><span class="muted">· ${people.length}명</span><button class="link fold-x" id="fold-x" title="댓글 칸 접기 (Esc)">접기</button></div>
-    ${people.length < 2 ? `<div class="alone muted small">아직 혼자예요 — 다른 사람이 [공유]로 들어오면 같이 해요</div>` : ''}
+    <div class="th-hd"><b>💬 채팅</b><span class="muted">· 라이어게임 ${people.length}명</span><button class="link fold-x" id="fold-x" title="채팅 칸 접기 (Esc)">접기</button></div>
+    ${people.length < 2 ? `<div class="alone muted small">아직 혼자예요 — 다른 사람이 💬 채팅을 열면 같이 해요</div>` : ''}
     <div class="game" id="game"></div>
     <div class="th-ft"><span class="muted">${host ? `${esc(host.nick)}${host.id === me.id ? ' (나)' : ''} 님이 진행` : ''}</span><button class="link" id="leave">나가기</button></div>
   </div>`;
@@ -191,15 +182,11 @@ function render() {
   $('fold-x').onclick = () => toggleHide(true);
   listeners.list.forEach((f) => f(people)); // 게임 칸(#game) 다시 그리기
 }
-async function copyText(t, msg) {
-  try { await navigator.clipboard.writeText(t); ui.toast(msg); } catch { ui.toast(`문서 번호: ${t}`); }
-}
-
 function badge() { const b = $('unread'); if (!b) return; b.hidden = !unread; b.textContent = unread > 99 ? '99+' : String(unread); }
 
 // ── 🙈 숨기기 ──
 export function toggleHide(force) {
-  if (!me) return false;
+  if (!me) { if (force !== true) join(); return true; }
   hidden = typeof force === 'boolean' ? force : !hidden;
   if (!hidden) unread = 0;
   document.body.classList.toggle('game-hidden', hidden);
@@ -207,52 +194,18 @@ export function toggleHide(force) {
   return true;
 }
 
-// ── [공유] 창 ──
-let opening = false;
-async function openDialog() {
-  if (document.querySelector('.modal-bg') || opening) return;
-  opening = true;
-  const acc = me ? null : await whoAmI();
-  opening = false;
-  if (document.querySelector('.modal-bg')) return;
-  const bg = document.createElement('div');
-  bg.className = 'modal-bg';
-  const nick = acc || myNick();
-  bg.innerHTML = me ? `<div class="modal share-dlg" role="dialog">
-      <h3>공유 문서</h3>
-      <p>${people.length}명이 같이 보고 있어요</p>
-      <p class="muted">오른쪽 댓글 칸만 같이 봐요. 내 필기는 공유되지 않고, 나가도 그대로 남아요.</p>
-      <div class="btns"><button data-a="leave">나가기</button><button data-a="x" class="pri">확인</button></div>
-    </div>` : `<div class="modal share-dlg" role="dialog">
-      <h3>공유</h3>
-      <label class="fld">내 이름 <input id="sh-nick" maxlength="10" value="${esc(nick)}" placeholder="다른 사람에게 보일 이름" ${acc ? 'disabled' : ''} />
-        <span class="muted small">${acc ? '로그인한 이름으로 보여요' : '손님은 구경만 할 수 있어요 — 게임에 로그인하면 같이 해요'}</span></label>
-      <div class="opt"><b>공유 문서 들어가기</b><p class="muted">모두 같은 문서 하나예요. 언제든 들어오면 진행 중인 판은 구경하고, 다음 판부터 같이 해요.</p><button data-a="new" class="pri">들어가기</button></div>
-      <p class="muted small">내 필기는 공유되지 않아요. 오른쪽 댓글 칸만 같이 봐요.</p>
-      <div class="btns"><button data-a="x">닫기</button></div>
-    </div>`;
-  const close = () => { bg.remove(); removeEventListener('keydown', key, true); };
-  const key = (e) => {
-    if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close(); }
-    if (e.key === 'Enter' && e.target.id === 'sh-nick') { e.preventDefault(); act('new'); }
-  };
-  const getNick = () => {
-    const n = str($('sh-nick')?.value, 10);
-    if (!n) { ui.toast('내 이름을 적어 주세요'); $('sh-nick').focus(); return null; }
-    if (acc) return acc;
-    if (isBadNick(n)) { ui.toast('그 이름은 쓸 수 없어요'); $('sh-nick').focus(); return null; }
-    ls.set(LS_NICK, n);
-    return n;
-  };
-  const act = (a) => {
-    if (a === 'x') return close();
-    if (a === 'leave') { close(); return leave(); }
-    if (a === 'new') { const n = getNick(); if (!n) return; close(); enter(n, !!acc); }
-  };
-  bg.addEventListener('click', (e) => { if (e.target === bg) close(); const b = e.target.closest('button[data-a]'); if (b) act(b.dataset.a); });
-  addEventListener('keydown', key, true);
-  document.body.append(bg);
-  ($('sh-nick') && !nick ? $('sh-nick') : bg.querySelector('.opt .pri, .btns .pri'))?.focus();
+// ── 💬 채팅 열기 = 방 들어가기 (대개편 1단계, 12/17 — 예전 [공유] 창 없앰) ──
+//  로그인 = 게임 닉네임 · 손님 = 게임에서 쓰던 이름(없으면 '손님'), 구경만
+let joining = false;
+async function join() {
+  if (me || joining) return;
+  joining = true;
+  const acc = await whoAmI();
+  joining = false;
+  if (me) return;
+  const g = myNick();
+  enter(acc || (g && !isBadNick(g) ? g : '손님'), !!acc);
+  if (!acc) ui.toast('손님은 구경만 할 수 있어요 — 게임에 로그인하면 같이 해요');
 }
 
 // ↔/↕ 댓글 칸 크기 조절 (12/17 사용자) — 넓은 창 = 폭, 세로로 긴 창·휴대폰(칸이 아래) = 높이 · 이 브라우저에 기억
@@ -284,9 +237,8 @@ function initGrip() {
 export function initShare(deps) {
   ui = deps;
   initGrip();
-  $('share').onclick = openDialog;
   addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('.modal-bg')) return;
+    if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('.modal-bg, .dd')) return;
     if (toggleHide()) e.preventDefault();
   });
   addEventListener('beforeunload', () => { if (link) { link.untrack(); link.leave(); } });
@@ -298,6 +250,6 @@ export function initShare(deps) {
   if (ss.get('memo-qm')) { const ed = $('ed'); if (ed) ed.dataset.ph = QM_GUIDE; } // 빠른 매치로 온 탭: 빈 문서에 회색 안내(글자를 치면 사라짐)
   if (q.has('liar')) { // ⚡ 빠른 매치 [🕵️ 라이어]에서 열림 → 로그인했으면 바로 들어가기, 손님은 창
     history.replaceState(null, '', location.pathname + (q.get('acct') ? `?acct=${q.get('acct')}` : ''));
-    whoAmI().then((acc) => { if (me) return; if (acc) enter(acc, true); else openDialog(); });
+    join();
   } else if (again === ROOM && againNick) whoAmI().then((acc) => { if (!me) enter(acc || againNick, !!acc); }); // 새로고침 → 다시 들어감
 }

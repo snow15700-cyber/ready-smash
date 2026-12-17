@@ -6,6 +6,7 @@
 import './memo.css';
 import { initShare } from './share.js';
 import { initLiar } from './liar.js';
+import { initOnline } from './online.js';
 import { loadAll, saveDoc, setCur, createDoc, deleteDoc, byRecent, cleanHtml, loadPrefs, savePrefs, UNTITLED, MAX_DOCS } from './store.js';
 
 const $ = (id) => document.getElementById(id);
@@ -318,9 +319,10 @@ addEventListener('keydown', (e) => {
   }
 });
 
-// ── 공유 문서 (2단계, share.js) — 오른쪽 위 동그라미·[공유]·댓글 칸·Esc ──
+// ── 오른쪽 위 'N명 온라인'(online.js) · 💬 채팅 칸·Esc(share.js) · 라이어 게임(liar.js) — 대개편 1단계(12/17) ──
 initShare({ toast, modal });
 initLiar();
+initOnline();
 
 // 시작
 applyPrefs();

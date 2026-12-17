@@ -363,3 +363,20 @@ button { cursor: pointer; }
   .body:has(.side.sized:not(.folded):not([hidden])) .canvas { flex: 1 1 0 !important; min-height: 60px; }
   .side.sized:not(.folded):not([hidden]) { width: auto !important; flex: 0 0 var(--side-h) !important; height: var(--side-h) !important; max-height: none !important; }
 }
+
+/* 🟢 오른쪽 위 'N명 온라인 · 자리 비움 M' (대개편 1단계, 12/17 — [공유] 단추·동그라미 없앰, 단추 모양 없이 회색 글씨) · online.js */
+.right { position: relative; }
+.online { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; border-radius: 4px; padding: 4px 6px; font-size: 12.5px; color: #5f6368; white-space: nowrap; }
+.online:hover { background: #f1f3f4; }
+.online .dot { width: 7px; height: 7px; border-radius: 50%; background: #1e8e3e; flex: none; }
+.pop { position: absolute; right: 0; top: 32px; width: 250px; max-height: 60vh; overflow: auto; background: #fff; border: 1px solid #dadce0; box-shadow: 0 2px 8px rgba(60,64,67,.2); font-size: 12.5px; z-index: 25; }
+.pop[hidden] { display: none; }
+.pop .pop-ft { padding: 6px 8px; font-size: 11.5px; color: #5f6368; line-height: 1.5; }
+table.t { width: 100%; border-collapse: collapse; font-size: 12.5px; table-layout: fixed; }
+.t th, .t td { border: 1px solid #dadce0; padding: 4px 6px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pop .t tr > :first-child { border-left: 0; } .pop .t tr > :last-child { border-right: 0; } .pop .t tr:first-child > * { border-top: 0; }
+.t th { background: #f1f3f4; font-weight: 600; color: #3c4043; }
+.t .tc { text-align: center; } .t td.n { text-align: right; font-variant-numeric: tabular-nums; }
+.t tr[data-me] td { background: #f3f7fd; }
+.t tr.off td { color: #9aa0a6; }
+@media (max-width: 560px) { .online { font-size: 12px; padding: 3px 4px; } }
