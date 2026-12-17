@@ -486,3 +486,6 @@ html.lite-glass .pz-who, html.lite-glass .first-steps { backdrop-filter: none; -
 .pz-pinarrow.hidden { display: none; }
 .pz-pinarrow i { font-style: normal; font-size: 22px; line-height: 1; color: #ffd23f; text-shadow: 0 0 4px rgba(0,0,0,.55); }
 .pz-pinarrow span { padding: 2px 8px; border-radius: 999px; background: rgba(255,210,63,.92); box-shadow: 0 2px 6px rgba(0,0,0,.25); white-space: nowrap; }
+
+/* 💬 채팅 줄·목록이 열려 있으면 🎣 낚시하기 단추(#fish-ui, z 6)보다 위에 (12/17 사용자) */
+.lobby .pz-chat:has(.pz-qbar:not(.hidden), .pz-qlist:not(.hidden)) { z-index: 7; }
