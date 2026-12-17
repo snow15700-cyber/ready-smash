@@ -14,7 +14,7 @@
 //    · 처음 온 사람에게 '게임 방법' 카드(❓로 다시) · 칸을 접어 두면 새 글 수를 빨간 숫자로, 내 차례면 💬 흔들림
 //  - 판이 끝나면 채팅 칸 아래 '⏳ 다음 판까지 0:18 — 저절로 참가' + [그만하고 관전할래요] · 구경꾼은 '다음 판 자동 참가 대기 중' +
 //    [계속 관전할래요] (12/16 사용자) → 관전 = away 목록(쉬는 중과 같은 자리, [다음 판 참가]로 돌아옴) · 내가 고른 관전은 새로고침해도 유지
-import { share, whoAmI, rpc, token } from './share.js';
+import { share, whoAmI, rpc, token, MAX_SEATS } from './share.js';
 import { CATS, catById } from './words.js';
 import { isHidden, hideNick } from '../../ui/plazaHide.js';
 
@@ -44,6 +44,9 @@ export const isBadText = (t) => { const flat = String(t || '').toLowerCase().rep
 //    chat:[{id,tx,at}|{sys,tx,at}](일반 채팅 — 다음 판에도 몇 개 남김), cc(이번 판 채팅 수), rx:{said 번호:{😂:[id]}},
 //    votes:{id:id}(보이기용), top, res:{win, why, liar(id), word, guess, votes:[{id,n}]} }
 let S = null;
+// 💬 게임이 없을 때(판 시작 전)의 자유 채팅 — 진행자가 모아서 'lg' 소식에 실어 보냄(ic), 판이 열리면 S.chat으로 이어짐 (12/17 대개편 2단계)
+const idle = { chat: [], cc: 0 };
+const chatBox = () => S || idle;
 let until = 0;              // 이번 단계 끝나는 시각(내 시계)
 let setup = { cat: 'any' }; // 진행자가 고르는 것
 let peek = false;           // 🔒 내 제시어 보이기(판마다 가린 채로 시작)
@@ -68,7 +71,9 @@ const meId = () => share.me?.id;
 const nameOf = (id) => S?.names?.[id] || share.people.find((p) => p.id === id)?.nick || '?';
 const present = (id) => share.people.some((p) => p.id === id);
 // 참가할 사람: 로그인 + 쉬는 중 아님 · 같은 계정이 창 여러 개면 먼저 들어온 창 하나만(서버는 계정 하나 = 한 명)
-const players = () => { const seen = new Set(); return share.people.filter((p) => p.li && !away.includes(p.id) && !seen.has(lc(p.nick)) && seen.add(lc(p.nick))); };
+// 방마다 참가는 먼저 온 8명까지(12/17 사용자 — 그 위는 구경)
+const players = () => { const seen = new Set(); return share.people.filter((p) => p.li && !away.includes(p.id) && !seen.has(lc(p.nick)) && seen.add(lc(p.nick))).slice(0, MAX_SEATS); };
+const seatFull = () => !!share.me?.li && !dupMe() && !away.includes(meId()) && !iWatch && !players().some((p) => p.id === meId());
 const dupMe = () => !!share.me?.li && share.people.findIndex((p) => p.li && lc(p.nick) === lc(share.me.nick)) !== share.people.findIndex((p) => p.id === meId());
 const inGame = () => !!S && S.ph !== 'end' && S.ph !== 'join' && S.order.includes(meId());
 const turnId = () => (S && S.ph === 'talk' ? S.order[S.turn % S.order.length] : null);
@@ -100,7 +105,7 @@ const call = (fn, args = {}) => rpc(`pingpong_liar_${fn}`, { p_token: token(), .
 // ── 진행자: 진행 ──
 function broadcast() {
   if (!isHost()) return;
-  share.send({ t: 'lg', s: S, setup, away, left: Math.max(0, until - Date.now()), next: nextUntil ? Math.max(0, nextUntil - Date.now()) : 0 });
+  share.send({ t: 'lg', s: S, setup, away, left: Math.max(0, until - Date.now()), next: nextUntil ? Math.max(0, nextUntil - Date.now()) : 0, ...(S ? {} : { ic: idle.chat }) });
   lastBeat = Date.now();
 }
 function changed() { broadcast(); render(); }
@@ -114,7 +119,7 @@ async function start() {
   busy = false;
   if (r?.status !== 'ok') { nextUntil = Date.now() + NEXT_MS; share.ui.toast('서버에 연결하지 못했어요 — 잠시 뒤 다시 해요'); return changed(); }
   nextUntil = 0;
-  const keep = (S?.chat || []).slice(-KEEP_CHAT);
+  const keep = chatBox().chat.slice(-KEEP_CHAT);
   S = { n: (S?.n || 0) + 1, gid: r.game, by: meId(), ph: 'join', cat: r.cat, order: [], names: {}, laps: 1, more: {}, fin: 0, in: [meId()],
     turn: 0, said: [], chat: keep, cc: 0, rx: {}, votes: {}, top: null, res: null };
   sys(`── ${S.n}판 시작 · 주제 ${catById(r.cat)?.name || ''} ──`);
@@ -208,19 +213,22 @@ function hostAct(from, a, v) {
 const keyOk = (k) => /^\d+$/.test(String(k)) && +k < S.said.length && !S.said[+k].skip;
 const canChat = (id) => { // 채팅 쓸 수 있는 사람
   const p = share.people.find((x) => x.id === id);
-  if (!p?.li || !S || S.ph === 'join') return false;
+  if (!p?.li) return false;
+  if (!S) return true; // 게임이 없을 땐 로그인한 사람 모두 자유 채팅
+  if (S.ph === 'join') return false;
   return S.ph === 'end' || S.order.includes(id);
 };
 function hostChat(from, a, v) {
-  if (!S || !v || typeof v !== 'object' || !present(from)) return;
+  if (!v || typeof v !== 'object' || !present(from)) return;
   if (a === 'chat') {
-    const tx = str(v.tx, MAX_TEXT), now = Date.now();
+    const tx = str(v.tx, MAX_TEXT), now = Date.now(), box = chatBox();
     if (!tx || !canChat(from) || now - (chatAt.get(from) || 0) < CHAT_GAP - 300) return;
     chatAt.set(from, now);
-    S.chat.push({ id: from, tx, at: now });
-    if (S.chat.length > MAX_CHAT) S.chat.shift();
-    S.cc = (+S.cc || 0) + 1;
+    box.chat.push({ id: from, tx, at: now });
+    if (box.chat.length > MAX_CHAT) box.chat.shift();
+    box.cc = (+box.cc || 0) + 1;
   } else {
+    if (!S) return;
     if (!keyOk(v.k) || !RX.includes(v.e)) return;
     const box = ((S.rx[String(v.k)] ||= {})[v.e] ||= []);
     const i = box.indexOf(from);
@@ -308,7 +316,7 @@ async function guess(w) {
 
 // ── 모두: 받기·보내기 ──
 function act(a, v) {
-  if (!S && a !== 'back' && a !== 'rest') return;
+  if (!S && a !== 'back' && a !== 'rest' && a !== 'chat') return;
   if (isHost()) hostAct(meId(), a, v);
   else share.send({ t: 'la', n: S?.n || 0, a, v });
 }
@@ -320,7 +328,7 @@ function onMsg(m) {
     }
     return;
   }
-  if (m.t === 'la') { if (isHost() && typeof m.a === 'string' && (m.a === 'back' || m.a === 'rest' || (S && m.n === S.n))) hostAct(m.from, m.a, m.v); return; }
+  if (m.t === 'la') { if (isHost() && typeof m.a === 'string' && (m.a === 'back' || m.a === 'rest' || (S && m.n === S.n) || (!S && m.a === 'chat'))) hostAct(m.from, m.a, m.v); return; }
   if (m.t !== 'lg') return;
   const s = m.s && typeof m.s === 'object' ? m.s : null;
   if (s && !(Array.isArray(s.order) && Array.isArray(s.said) && typeof s.ph === 'string' && catById(s.cat) && typeof s.gid === 'string')) return;
@@ -337,7 +345,12 @@ function onMsg(m) {
   if (!ok) return;
   if (!s && S && S.ph !== 'end') return; // 판이 도는 중엔 '판 없음' 소식으로 지우지 않음(새로고침한 진행자 등)
   heard = Date.now();
-  const key = JSON.stringify([s, m.setup, m.away, !!m.next]);
+  if (!s) { // 게임 없음: 자유 채팅 받기
+    const ic = Array.isArray(m.ic) ? m.ic.filter((x) => x && typeof x === 'object' && typeof x.tx === 'string').slice(-MAX_CHAT) : [];
+    if (ic.length > idle.chat.length) idle.cc += ic.length - idle.chat.length;
+    idle.chat = ic;
+  }
+  const key = JSON.stringify([s, m.setup, m.away, !!m.next, s ? 0 : idle.chat.length, s ? 0 : idle.chat.at(-1)?.at]);
   until = Date.now() + Math.min(Math.max(+m.left || 0, 0), TALK_MS);
   nextUntil = +m.next > 0 ? Date.now() + Math.min(+m.next, NEXT_MS) : 0;
   away = Array.isArray(m.away) ? m.away.filter((x) => typeof x === 'string').slice(0, 100) : [];
@@ -366,10 +379,10 @@ function needMe() {
   return false;
 }
 function countUnread() { // 접어 둔 동안 새로 달린 설명·채팅 수
-  if (!S) return;
-  const total = S.said.filter((x) => !x.skip).length + (+S.cc || 0);
-  if (share.hidden) { const add = S.gid === seen.gid ? Math.max(0, total - seen.total) : total; if (add > 0) share.addUnread(add); }
-  seen = { gid: S.gid, total };
+  const gid = S?.gid || 'idle';
+  const total = (S ? S.said.filter((x) => !x.skip).length : 0) + (+chatBox().cc || 0);
+  if (share.hidden) { const add = gid === seen.gid ? Math.max(0, total - seen.total) : total; if (add > 0) share.addUnread(add); }
+  seen = { gid, total };
 }
 const STEPS = ['설명', '토론', '투표', '결과'];
 const stepOf = (ph) => ({ talk: 0, more: 1, prevote: 2, vote: 2, guess: 2, end: 3 }[ph] ?? -1);
@@ -432,7 +445,7 @@ function rxHtml(k) {
 }
 // 💬 채팅: 채팅 + 들어옴/나감 알림을 시간 순서로
 function chatHtml() {
-  const items = [...(S?.chat || []), ...share.log.map((l) => ({ note: 1, tx: l.id ? `${l.nick} ${l.text}` : l.text, at: l.at }))]
+  const items = [...chatBox().chat, ...share.log.map((l) => ({ note: 1, tx: l.id ? `${l.nick} ${l.text}` : l.text, at: l.at }))]
     .filter((x) => x && typeof x.tx === 'string').sort((a, b) => (+a.at || 0) - (+b.at || 0)).slice(-80);
   let h = guideOpen ? guideHtml() : '';
   h += items.map((x) => {
@@ -442,6 +455,7 @@ function chatHtml() {
     return `<div class="m${x.id === meId() ? ' mine-m' : ''}" data-id="${esc(x.id)}"><b style="color:${p ? share.colorOf(x.id) : '#80868b'}">${esc(nameOf(x.id))}</b> ${showText(x.id, x.tx)}<button class="more" data-more="${esc(x.id)}" title="더 보기">⋯</button></div>`;
   }).join('');
   if (!items.length && !guideOpen) h += '<div class="m note">아직 채팅이 없어요</div>';
+  if (!S) h = '<div class="m sys">— 게임이 없을 땐 자유롭게 이야기해요 —</div>' + h;
   return `<div class="lg-chat" id="lg-chat">${h}</div>`;
 }
 function guideHtml() {
@@ -474,11 +488,11 @@ function actHtml() {
   return '';
 }
 function composer() {
-  if (!S || S.ph === 'join') return '';
-  if (S.ph === 'talk' && turnId() === meId()) {
+  if (S && S.ph === 'join') return '';
+  if (S && S.ph === 'talk' && turnId() === meId()) {
     return `<div class="mine turn glow"><input id="lg-say" data-mode="say" maxlength="${MAX_TEXT}" placeholder="✍️ 설명 입력 — 제시어를 한 줄로 (${MAX_TEXT}자)" autocomplete="off" /><div class="row"><span>내 차례 · ${lapNo()}바퀴 · ${clk()}</span><button id="lg-send"${sayLocked() ? ` class="lock" disabled title="잘못 보내지 않게 잠깐 잠가 둬요">${lockLeft()}초 뒤 올리기` : '>설명 올리기'}</button></div></div>`;
   }
-  if (!canChat(meId())) return `<div class="lg-ro muted small">${share.me?.li ? '구경 중 — 채팅은 이번 판 참가자만 (반응 😂🤔👀은 돼요)' : '손님은 반응 😂🤔👀만 — 로그인하면 같이 해요'}</div>`;
+  if (!canChat(meId())) return `<div class="lg-ro muted small">${share.me?.li ? '구경 중 — 채팅은 이번 판 참가자만 (반응 😂🤔👀은 돼요)' : '손님은 구경만 — 로그인하면 채팅·게임을 같이 해요'}</div>`;
   return `<div class="mine one"><input id="lg-say" data-mode="chat" maxlength="${MAX_TEXT}" placeholder="💬 채팅 — 모두에게 보여요 (${MAX_TEXT}자)" autocomplete="off" /><button id="lg-send">보내기</button></div>`;
 }
 
@@ -572,6 +586,7 @@ function resultHtml() {
 function waitHtml() {
   if (!share.me.li) return `<div class="wait note">손님은 구경만 할 수 있어요 — 게임에 로그인하고 다시 들어오면 같이 해요</div>`;
   if (dupMe()) return `<div class="wait note">이 계정은 다른 창에서 이미 들어와 있어요 — 한 계정은 한 창에서만 참가해요(이 창은 구경)</div>`;
+  if (seatFull()) return `<div class="wait note">방이 꽉 찼어요(${MAX_SEATS}명) — 구경하다 자리가 나면 다음 판부터 같이 해요</div>`;
   const ps = players(), ok = ps.length >= MIN_PLAYERS;
   const playing = S && S.ph !== 'end' && S.ph !== 'join';
   const when = playing ? '이번 판이 끝나면' : !ok ? `${MIN_PLAYERS}명 모이면(지금 ${ps.length}명)` : nextUntil ? `<span class="clk2">${mmss(nextUntil - Date.now())}</span> 뒤` : '곧';
@@ -609,7 +624,7 @@ async function moreMenu(id) {
   if (v === 'hide') { hideNick(nick); share.ui.toast(`${nick} 님을 숨겼어요`); render(); }
   if (v === 'report') {
     if (!(verified ??= await whoAmI())) return share.ui.toast('신고는 게임에 로그인한 사람만 할 수 있어요');
-    const tx = [...(S?.said || []), ...(S?.chat || [])].filter((x) => x.id === id && x.tx).map((x) => x.tx).join(' / ').slice(0, 100) || '';
+    const tx = [...(S?.said || []), ...chatBox().chat].filter((x) => x.id === id && x.tx).map((x) => x.tx).join(' / ').slice(0, 100) || '';
     const r = await rpc('pingpong_report', { p_token: token(), p_target_nick: nick, p_kind: 'swear', p_text: `[필기 노트] ${tx}`.slice(0, 100) });
     share.ui.toast({ ok: '신고했어요 — 고마워요', already: '오늘 이미 신고한 사람이에요', too_many: '오늘은 신고를 더 할 수 없어요', own: '나는 신고할 수 없어요' }[r?.status] || '신고하지 못했어요 (손님은 신고 대상이 아니에요)');
   }
@@ -618,7 +633,7 @@ async function moreMenu(id) {
 export function initLiar() {
   share.on('msg', onMsg);
   share.on('list', () => { render(); if (isHost()) broadcast(); });
-  share.on('room', (on) => { if (on) entered = Date.now(); if (!on) { S = null; draft.say = draft.chat = draft.guess = ''; lastSent = ''; nextUntil = 0; away = []; setup = { cat: 'any' }; peek = false; seen = { gid: null, total: 0 }; Object.assign(mine, { gid: null, joined: false, role: null, pay: null, vote: null }); share.dot(false); } });
+  share.on('room', (on) => { if (on) entered = Date.now(); if (!on) { S = null; idle.chat = []; idle.cc = 0; draft.say = draft.chat = draft.guess = ''; lastSent = ''; nextUntil = 0; away = []; setup = { cat: 'any' }; peek = false; seen = { gid: null, total: 0 }; Object.assign(mine, { gid: null, joined: false, role: null, pay: null, vote: null }); share.dot(false); } });
   setInterval(() => { hostTick(); relay(); syncMine(); updateClock(); }, 250);
   if (import.meta.env.DEV) window.__liar = { get S() { return S; }, get mine() { return mine; }, get host() { return hostP()?.nick; }, start, act }; // 시험용(개발 서버만)
 }

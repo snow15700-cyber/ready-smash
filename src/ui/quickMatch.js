@@ -6,7 +6,7 @@
 // 4단계: 옛 '🔀 랜덤 매칭' 줄서기를 없애고 모두에게 (휴대폰 빼고) · 경기 끝 자리 판에 '⚡ 다시 빠른 매치'(같은 종류로 내가 방장인 모집).
 //  · 모양 = 시안 B(로비 판 한 장) + C의 자리 동그라미 (사용자 12/8). 왼쪽 위 상태 알약(.pz-top) 바로 아래, 폭을 똑같이 맞춤.
 //  · 맨 윗줄: '⚡ 빠른 매치' → 누르면 그 자리에 [탁구 단식] [탁구 복식] [🐋 대어잡이] [📝 빈 문서 열기] [✕]
-//    📝 빈 문서 열기(12/16 사용자: 이름 바꿈) = 🕵️ 라이어 게임 — 모집 없이 새 탭으로 📝 필기 노트 라이어 게임 방(`/memo.html?liar=1`, 방은 하나 — docs/dev/memo.md 3-3)
+//    📝 빈 문서 열기(12/16 사용자: 이름 바꿈) = 🕵️ 라이어 게임 — 모집 없이 새 탭으로 📝 필기 노트 라이어 게임 방(`/memo.html?liar=1` → 채팅 목록을 펼치고 모이는 중인 라이어 방에 저절로 — docs/dev/memo.md 3-3·9장)
 //  · 내 모집: 시간 · 자리 동그라미 · N/정원 · 모집 취소 · 재밌는 문구
 //  · 다른 사람 모집(최대 3개): 'OO · 탁구 복식' · 시간 · 자리 동그라미 · N/정원 · [참가] ↔ [참가 철회하기]
 // 상태 칸 qm (⚠️ 이름 바꾸지 않기): 방장 { k: 'single'|'double'|'bf', at: 모집 시작(서버 시계) } · 참가자 { j: 방장 id, at: 참가한 때(서버 시계) }
@@ -261,7 +261,8 @@ function rowHtml(r) {
 let memoLink = null, memoN = 0;
 function syncMemo() {
   if (qm.menu && !memoLink) {
-    memoLink = joinMemo('LIAR', (list) => { const n = new Set(list.map((p) => p?.id).filter(Boolean)).size; if (n !== memoN) { memoN = n; render(); } });
+    // 12/17: 필기 노트를 연 사람 모두(온라인 채널)
+    memoLink = joinMemo('ONLINE', (list) => { const n = new Set(list.map((p) => p?.id).filter(Boolean)).size; if (n !== memoN) { memoN = n; render(); } });
   } else if (!qm.menu && memoLink) { memoLink.leave(); memoLink = null; memoN = 0; }
 }
 let lastHtml = '', seen = null;

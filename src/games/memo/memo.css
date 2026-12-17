@@ -380,3 +380,25 @@ table.t { width: 100%; border-collapse: collapse; font-size: 12.5px; table-layou
 .t tr[data-me] td { background: #f3f7fd; }
 .t tr.off td { color: #9aa0a6; }
 @media (max-width: 560px) { .online { font-size: 12px; padding: 3px 4px; } }
+
+/* 📋 채팅 목록 — '표 1. 채팅방 현황' + '그림 1. 접속 현황' (대개편 2단계, 12/17 사용자: 멀리서 보면 문서처럼 — 표·그래프만, 꾸밈 없음) · share.js renderList */
+.th-hd .path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #3c4043; }
+.th-hd .path b { font-weight: 700; }
+.crumb { color: #1a5fb4; cursor: pointer; text-decoration: none; }
+.crumb:hover { text-decoration: underline; }
+.thread.sheet { display: flex; flex-direction: column; min-height: 0; }
+.sheet .sh-bd { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 6px 0 2px; font-size: 12.5px; }
+.cap { font-size: 11.5px; color: #5f6368; margin: 0 0 3px; }
+.cap b { color: #3c4043; }
+.lnk { border: 0; background: none; padding: 0; color: #1a5fb4; text-decoration: underline; font-size: 12.5px; }
+.lnk:hover { color: #0b57d0; }
+.chart { border: 1px solid #dadce0; padding: 6px 8px 4px; }
+.bar { display: grid; grid-template-columns: 68px 1fr 36px; align-items: center; gap: 6px; font-size: 11.5px; color: #3c4043; margin: 3px 0; }
+.bar > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar .tr { height: 10px; background: #f1f3f4; border-left: 1px solid #9aa0a6; }
+.bar .tr i { display: block; height: 100%; background: #4a7fd4; }
+.bar .tr i.g { background: #7cb07c; }
+.bar > span:last-child { text-align: right; font-variant-numeric: tabular-nums; color: #5f6368; }
+.axis { display: grid; grid-template-columns: 68px 1fr 36px; gap: 6px; font-size: 10px; color: #9aa0a6; }
+.axis > div { display: flex; justify-content: space-between; }
+.sheet .note { font-size: 11.5px; color: #5f6368; line-height: 1.5; }
