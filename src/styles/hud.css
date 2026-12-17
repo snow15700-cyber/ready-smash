@@ -153,6 +153,8 @@ body.intro #hud { visibility: hidden; }
 .vi-skip button:hover:not(:disabled) { background: rgba(30,40,70,.9); }
 .vi-skip button:active:not(:disabled) { transform: scale(.96); }
 .vi-skip button:disabled { cursor: default; color: rgba(255,255,255,.7); }
+.vi-wait { font: 600 13px var(--font-ui, system-ui), sans-serif; color: rgba(255,255,255,.75); padding: 4px 12px; border-radius: 999px; background: rgba(16,22,40,.55); } /* 🎒 모두 준비 끝 기다리기 (intro.js gate) */
+.vi-wait.hidden { display: none; }
 .vi-skip .ar { font-size: .75em; letter-spacing: -2px; margin-left: 4px; }
 .vi-skip .dots { display: flex; gap: 7px; padding: 6px 10px; border-radius: 999px; background: rgba(16,22,40,.55); }
 .vi-skip .dots i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255,255,255,.7); transition: background .2s, border-color .2s, box-shadow .2s; }

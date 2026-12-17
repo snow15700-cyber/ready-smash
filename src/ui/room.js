@@ -7,7 +7,7 @@ import { joinRoom } from '../net.js';
 import { checkMatchMissions, missionItems } from './missions.js';
 import { crowdJoin } from './cheer.js';
 import { hud } from './hud.js';
-import { addSkip, startIntro } from './intro.js';
+import { addSkip, gotCd, gotPrep, startIntro } from './intro.js';
 import { announceRoom } from './lobbyList.js';
 import { show, stopGame } from './screen.js';
 import { $, IS_MOBILE, game, match, myNemesis, myNick, setGame, setMatch, tpill, world } from './state.js';
@@ -137,6 +137,12 @@ function onRoomMsg(m) {
       startGuestGame(m.mode === '2v2' ? '2v2' : '1v1', m.players, p, m.mid);
       break;
     }
+    case 'prep': // 🎒 참가자 준비물 가방이 비었음 → 방장이 3·2·1을 기다림 (intro.js gate)
+      if (room.host && m.from) gotPrep(m.from);
+      break;
+    case 'cd': // 🎒 방장: 3·2·1 시작
+      if (!room.host && (!room.hostM || m.from === room.hostM.id)) gotCd();
+      break;
     case 'skip': // 경기 전 연출 건너뛰기 (선수 모두가 누르면 넘어감)
       addSkip(m.from);
       break;

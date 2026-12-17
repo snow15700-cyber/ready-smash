@@ -12,13 +12,18 @@ import { TEAM_NAME, looks, myId, playerNames, room, roomTpill, streakOf } from '
 import { holdPose } from './stage.js';
 import { $, esc, game, lerp3, match, world } from './state.js';
 import { smoothstep as ease } from '../util.js';
+import { prepBusy } from '../matchPrep.js';
 
 /* ───────── 경기 시작 전 연출 (약 10초, 1v1·2v2) ─────────
    ① 경기장(방장 배경)이 어둠 속에서 심장 소리 (1초) → ② VS 소개 5초: 상대 팀 → 우리 팀을 차례로 비추며
    각자 탁구채를 한 번 휘두르고 (그 탁구채 소리), 마지막에 옆에서 크게 보며 VS →
    ③ 3·2·1 카운트다운 (심장 소리가 빨라짐) → 정적 '준비하시고…' → '스매시!' + 함성.
    모든 PC가 'go'를 받은 순간부터 같은 시간표. 선수 모두가 오른쪽 아래 '건너뛰기'를 누르면
-   정적(hush)으로 바로 넘어간다 (누른 사람 수는 초록 불). 방장은 연출이 끝나야 경기를 시작한다(match.start) */
+   정적(hush)으로 바로 넘어간다 (누른 사람 수는 초록 불). 방장은 연출이 끝나야 경기를 시작한다(match.start)
+   🎒 모두 준비 끝 기다리기 (optimization.md 13번 4단계, 12/16 사용자 확정 최대 3초): 3·2·1 바로 앞에서 각자 준비물 가방(matchPrep.js)이
+   비면 {k:'prep'} → 방장은 선수 모두가 끝내거나 3초가 지나면 {k:'cd'}를 보내고 3·2·1 · 참가자는 'cd'를 받으면 (못 받으면 4초 뒤 그냥).
+   기다리는 동안 화면은 VS 그대로, 심장 소리 계속, 오른쪽 아래 '상대 준비 중…' */
+const GATE_MAX = 3, GATE_GUEST_MAX = 4; // 기다리는 최대 시간 (초) — 참가자는 방장 신호가 늦게 올 수 있어 조금 더
 export const INTRO = {
   vs: 1.0, p2: 2.7, p3: 4.4, cd: 6.0, hush: 9.0, smash: 9.6, len: 10.2, // 시간표 (초)
   beat: 0.85, beatFast: 0.5, // 심장 소리 간격 (카운트다운 중엔 빠르게)
@@ -39,7 +44,10 @@ export function startIntro(players, mySide, mode, spec = null) {
   const tpOf = spec ? spec.tpill : roomTpill, stOf = spec ? spec.streak : streakOf;
   const seats = players.map((p) => ({ side: p.side, slot: p.slot || 0, id: p.id, name: nm[p.side][p.slot || 0], look: lk[p.side][p.slot || 0] }))
     .sort((a, b) => a.side - b.side || a.slot - b.slot);
-  intro = { spec: !!spec, t0: performance.now() / 1000, mySide, mode, seats, seg: '', num: 0, beatAt: 0, skips: new Set(), swung: new Set(), fov: world.camera.fov };
+  intro = { spec: !!spec, t0: performance.now() / 1000, mySide, mode, seats, seg: '', num: 0, beatAt: 0, skips: new Set(), swung: new Set(), fov: world.camera.fov,
+    open: !!spec || !room, ready: new Set(), cdGot: performance.now() - gateEarly < 5000, holdAt: 0, holdBeat: 0, sentAt: -9, skipped: false }; // 관중은 안 기다림
+  gateEarly = 0;
+  $('vi-wait').classList.add('hidden');
   if (game) game.paused = true;
   intro.wave = !spec && room?.pt != null && !!introHooks.waveStart?.(room.pt);
   document.body.classList.add('intro');
@@ -115,6 +123,36 @@ $('vi-skip-btn').addEventListener('click', (e) => {
 });
 $('vi-skip').addEventListener('pointerdown', (e) => e.stopPropagation());
 
+// ───── 🎒 모두 준비 끝 기다리기 ─────
+let gateEarly = 0; // 연출을 시작하기 전에 방장 'cd'가 먼저 옴 (소식 순서가 바뀜) — 그 시각
+// 방장: 선수 한 명이 준비 끝 · 참가자: 방장이 3·2·1 시작 (room.js onRoomMsg)
+export function gotPrep(id) { if (intro && !intro.spec) intro.ready.add(id); }
+export function gotCd() { if (intro) intro.cdGot = true; else gateEarly = performance.now(); }
+const GATE_T = INTRO.cd - 0.01; // 3·2·1 숫자가 나오기 바로 앞
+// 매 프레임 (introFrame 처음): 내 준비가 끝났으면 알리고, 3·2·1 앞에서 모두 끝날 때까지(최대 3초) 시간표를 멈춤
+function gate(now) {
+  if (intro.open) return;
+  const host = room.host;
+  if (!prepBusy()) {
+    if (host) intro.ready.add(myId);
+    else if (now - intro.sentAt > 1) { intro.sentAt = now; room.link.send({ k: 'prep', from: myId, to: room.hostM?.id }); } // 1초마다 다시 (방장이 못 받았을 때)
+  }
+  if (now - intro.t0 < GATE_T) return;
+  if (!intro.holdAt) intro.holdAt = now;
+  const held = now - intro.holdAt;
+  const all = intro.seats.every((s) => s.id === KIM_ID || intro.ready.has(s.id));
+  if (host ? all || held >= GATE_MAX : intro.cdGot || held >= GATE_GUEST_MAX) {
+    intro.open = true;
+    if (host) room.link.send({ k: 'cd', from: myId });
+    intro.t0 = now - (intro.skipped ? INTRO.hush : GATE_T); // 멈춘 동안만큼 미룸 (모두 건너뛰기를 눌렀으면 정적으로)
+    $('vi-wait').classList.add('hidden');
+    return;
+  }
+  intro.t0 = now - GATE_T; // 그대로 멈춤
+  $('vi-wait').classList.toggle('hidden', held < 0.3); // 잠깐이면 안 보임
+  if (now >= intro.holdBeat) { playUI('heart'); intro.holdBeat = now + INTRO.beat; } // 심장 소리는 계속
+}
+
 // 지금 시각의 구간 이름 (vs-intro에 붙는 class)
 function segOf(t) {
   const I = INTRO;
@@ -132,8 +170,10 @@ export function introFrame(now) {
   const I = INTRO;
   if (intro.skipNow) {
     intro.skipNow = false;
-    if (now - intro.t0 < I.hush) intro.t0 = now - I.hush;
+    if (!intro.open) { intro.skipped = true; if (now - intro.t0 < GATE_T) intro.t0 = now - GATE_T; } // 🎒 준비 기다리기를 거친 뒤 정적으로
+    else if (now - intro.t0 < I.hush) intro.t0 = now - I.hush;
   }
+  gate(now);
   const t = now - intro.t0;
   if (t >= I.len) { endIntro(); return false; }
   const el = $('vs-intro');

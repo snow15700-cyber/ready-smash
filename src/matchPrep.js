@@ -85,7 +85,7 @@ function afterHeavy(b) {
     const wait = (world.arenaId !== want || world.arenaPending) && performance.now() - t0 < 10000; // (주소 ?bg=로 배경을 고정했으면 안 바뀜 → 10초 뒤 그냥)
     if (wait && !world.arenaPending && want !== 'gym') world.setArena(want); // 배경 코드가 늦게 왔으면 지금 짓기
     if (wait) { requestAnimationFrame(tick); return; }
-    // 선수·탁구대·공 (물결 때·경기 중) → 전설·신화가 있으면 선수·공 🎬 컷신 무대 상태 + 내 캐릭터 진한 것(내 컷신 동안만 진하게, game.js cutOpaque)
+    // 선수·탁구대·공 (물결 때·경기 중) → 전설·신화가 있으면 선수·공 🎬 컷신 무대 상태 + 내 캐릭터 진한 것(VS 소개·내 컷신 동안 진하게)
     // 차례대로: 셰이더는 준비하는 그 순간의 재질 상태(반투명인지)로 만들어짐. 자주 쓰는 것(평소 반투명한 나)부터
     // 💥 스매시 연출 소품(2단계): 기본 스매시도 쓰는 것(모으기 장식·꼬리)이 같이 있어 늘 경기 중 상태로 · 전설·신화가 있으면 🎬 컷신 무대 상태도
     // (❗ 예고·💫 마무리는 경기 중 화면, 🎬 컷신은 전용 무대 — 친 사람·공·컷신 소품만 보이고 가로등 빛 0개)
@@ -93,13 +93,13 @@ function afterHeavy(b) {
     world.prepTextures(kinds.map((k) => world.smashCut?.preload?.(k)));
     const chars = b.players.map((p) => world.team[p.side]?.[p.slot || 0]?.group);
     const meP = b.players.find((p) => p.me), me = meP && world.team[meP.side]?.[meP.slot || 0];
-    const myCut0 = !!me && kinds.includes(smashFx(b.looks.get(meP.id)));
+    const myCut0 = !!me; // 내 캐릭터 진한 것: 경기 소개(VS) 동안 · 내 컷신 동안 (intro.js·game.js cutOpaque)
     world.prepObjects([world.table, world.ball, ...waveFxObjs(), ...chars])
       .then(() => {
-        if (!kinds.length || bag !== b) return null;
+        if (bag !== b) return null;
         const myCut = myCut0 && !inGameFn(); // 경기 화면이 벌써 보이면 내 캐릭터를 진하게 바꾸지 않음 (깜빡 보임)
         if (myCut) me.setOpacity(1, 1);
-        return Promise.all([world.prepObjects([...chars, world.ball], ['stage']), myCut ? world.prepObjects([me.group], ['game']) : null])
+        return Promise.all([kinds.length ? world.prepObjects([...chars, world.ball], ['stage']) : null, myCut ? world.prepObjects([me.group], ['wave', 'game']) : null])
           .finally(() => { if (myCut && !game?.cutOpaque) me.setOpacity(0.38, 0.9); }); // 되돌리기 (내 컷신 중이면 game.js가 되돌림)
       })
       .then(() => { if (bag === b) pmark('🎒 선수·탁구대·공 준비 끝'); });
