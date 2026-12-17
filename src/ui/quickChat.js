@@ -197,6 +197,8 @@ export function initQuickChat(deps) {
     closeList();
     home.prepend(bar); home.prepend(list);
     box.classList.add('hidden');
+    box.classList.remove('rally');
+    for (const b of bar.querySelectorAll('[data-qk].off')) b.classList.remove('off'); // 경기 때 흐린 4·5·8·0 되살리기 (12/17 버그)
     heard = null;
     showBar(false);
   }
