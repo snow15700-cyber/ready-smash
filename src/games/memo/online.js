@@ -75,6 +75,7 @@ function render() {
 
 export const online = {
   get people() { return people(); },
+  get mine() { return me; }, // 내 상태 { st: 'on'|'away', since } — 방 명단에도 실어 보냄(share.js, 자리 비움 1분 = 관전)
   on(fn) { listeners.push(fn); },
 };
 

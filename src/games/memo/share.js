@@ -93,6 +93,18 @@ export const share = {
 
 function colorOf(id) { const i = people.findIndex((p) => p.id === id); return COLORS[(i < 0 ? 0 : i) % COLORS.length]; }
 
+// 🌙 내 온라인/자리 비움을 방 명단에도 (online.js가 정함) — 진행자가 자리 비움 1분 넘은 사람을 관전으로 (12/17 사용자)
+function stNow() { const m = online.mine; return m?.st === 'away' ? { st: 'away', aw: m.since } : { st: 'on', aw: 0 }; }
+function syncSt() {
+  if (!me || !link) return;
+  const n = stNow();
+  if (n.st === me.st) return;
+  me = { ...me, ...n };
+  people = people.map((p) => (p.id === me.id ? me : p));
+  link.track(me);
+  listeners.list.forEach((f) => f(people));
+}
+
 // ── 들어가기·나가기 ──
 function enter(nick, li, c) {
   if (!roomOf(c)) return;
@@ -100,7 +112,7 @@ function enter(nick, li, c) {
   stopPeek();
   code = c;
   const at = +ss.get(SS_ROOM + '-at') && ss.get(SS_ROOM) === c ? +ss.get(SS_ROOM + '-at') : Date.now();
-  me = { id: myId, nick, at, li: li ? 1 : 0 };
+  me = { id: myId, nick, at, li: li ? 1 : 0, ...stNow() };
   ss.set(SS_ROOM, c); ss.set(SS_ROOM + '-at', String(at)); ss.set(SS_ROOM + '-nick', nick); // 새로고침 땐 이 탭이 쓰던 이름 그대로
   people = [me];
   enteredAt = Date.now();
@@ -133,7 +145,7 @@ function onList(list) {
   const cur = new Map();
   for (const m of list) {
     if (!m || typeof m.id !== 'string' || !m.id || m.id.length > 16) continue;
-    cur.set(m.id, { id: m.id, nick: str(m.nick, 10) || '손님', at: Number.isFinite(+m.at) ? +m.at : Date.now(), li: m.li ? 1 : 0 });
+    cur.set(m.id, { id: m.id, nick: str(m.nick, 10) || '손님', at: Number.isFinite(+m.at) ? +m.at : Date.now(), li: m.li ? 1 : 0, st: m.st === 'away' ? 'away' : 'on', aw: Number.isFinite(+m.aw) ? Math.min(+m.aw, Date.now()) : 0 });
   }
   cur.set(me.id, me);
   const before = new Map(people.map((p) => [p.id, p]));
@@ -325,7 +337,7 @@ export function initShare(deps) {
     listOpen = true; render();
     setTimeout(() => { if (!me && listOpen) join(bestRoom()); }, 2000);
   } else if (roomOf(again) && againNick) whoAmI().then((acc) => { if (!me) enter(acc || againNick, !!acc, again); }); // 새로고침 → 그 방에 다시 들어감
-  online.on(renderList); // 접속 현황 그래프 고치기
+  online.on(() => { renderList(); syncSt(); }); // 접속 현황 그래프 고치기 · 내 자리 비움을 방에도
 }
 // 빠른 매치: 게임 중이 아니고 자리가 남은 방 중 사람이 가장 많은 방(없으면 자리가 남은 첫 방)
 function bestRoom() {
