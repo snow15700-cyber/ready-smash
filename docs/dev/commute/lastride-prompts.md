@@ -21,6 +21,7 @@
 ## B. 컷신 (꼬리말 B)
 - B0 시작 — `An empty office at night, rows of desks, one desk lamp still on, a phone on the desk glowing with a notification, the overhead lights switched off row by row`
 - B1 ① 첫 춤 — `Two long human shadows dancing together on fresh snow, cast by the headlights of a small old red hatchback car with its door open, a small brick house with one warm window behind, two mugs of steaming citron tea on the snowy steps, the sky turning pale white, tender and brave`
-- B2 ② 엇갈린 마중 — `The open front door of a small brick house, a lit stove inside, two mugs of citron tea on the table gone cold, an empty parking spot in the snow beside the house with fresh tire tracks leading away into the night, lonely`
-- B3 ③ 같은 노래 — `A small old red hatchback car stopped in the middle of an empty snowy field with no lights anywhere, frost creeping over its windshield from the edges, a phone glowing on the dashboard, the white wall of fog close behind, quiet and bittersweet`
+- B2 ② 엇갈린 마중 — `The open front door of a small brick house, a lit stove inside, two mugs of citron tea on the table, one empty and one still steaming, a small paper note stuck on the door, an empty parking spot in the snow beside the house with fresh tire tracks leading away into the night, lonely`
+- B3 ③ 엄마의 자장가 — `A small old red hatchback car stopped in the middle of an empty snowy field with no lights anywhere, frost creeping over its windshield from the edges, a phone on the dashboard glowing with an incoming call, the white wall of fog close behind, quiet and bittersweet`
 - B4 🏡 에필로그 — `Inside a small countryside house by the southern sea at night, a wood stove glowing, a sliding paper door with two soft human shadows on it, a phone glowing on the warm floor, tangerines on a low table`
+- B5 모든 엔딩 끝 — `A smartphone lock screen glowing softly in pure white light, a single unread notification, frost crystals at the edges, minimal and quiet`
