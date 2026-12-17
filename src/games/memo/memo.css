@@ -457,3 +457,36 @@ table.t { width: 100%; border-collapse: collapse; font-size: 12.5px; table-layou
 }
 .lg-board .d.wait { display: inline; border: 0; background: none; padding: 0; margin: 0; flex: none; } /* '—'는 글자만(대기 상자 .wait 모양 안 받게) */
 .lg-board .row.me.turn .st.now { display: none; } /* 내 차례 줄: '입력 중'은 위 파란 줄에 있으니 빼고 입력 칸을 이름 옆에 */
+
+/* 11장 손보기 2 (12/17 사용자): 머리 한 줄(단계 칩·시계·🔒 칩) + 진행·결과는 채팅 칸 안내 글로 · 🪪 증명사진 · 🔔 창 색 알림 · 👑 [관전으로] · 판 끝 표 접기 */
+.lg-head { flex-wrap: wrap; min-width: 0; row-gap: 3px; }
+.lg-head > b { flex: none; white-space: nowrap; }
+.lg-head .ph { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: #f1f3f4; color: #3c4043; border-radius: 10px; padding: 1px 8px; font-size: 12px; }
+.lg-head .ph.me { background: #0b57d0; color: #fff; font-weight: 700; box-shadow: 0 1px 6px rgba(11,87,208,.4); animation: lgpulse 1.6s ease-in-out infinite; }
+.lg-head .clk { flex: none; font-variant-numeric: tabular-nums; color: #5f6368; font-size: 12px; }
+.lg-head .pk { flex: none; margin-left: auto; border: 1px dashed #c4c9d0; border-radius: 10px; background: #f8f9fa; color: #5f6368; font-size: 11.5px; padding: 1px 8px; cursor: pointer; white-space: nowrap; max-width: 46%; overflow: hidden; text-overflow: ellipsis; }
+.lg-head .pk.on { border-style: solid; border-color: #aecbfa; background: #e8f0fe; color: #202124; }
+.lg-head .pk.off { cursor: default; }
+.lg-head .q { margin-left: auto; flex: none; }
+.lg-head .pk ~ .q { margin-left: 0; }
+.lg-board { position: relative; } /* 지금 차례 줄 찾기(offsetTop)가 설명판 기준이 되게 — 예전엔 페이지 기준이라 엉뚱하게 튐 */
+.lg-chat .m.sys.line { color: #3c4043; font-weight: 600; }
+.lg-chat .m.sys.mn { color: #0b57d0; background: #f3f7fe; border-radius: 4px; }
+img.av.pf { object-fit: cover; background: #e8eef7; padding: 0; }
+.lg-board img.av.sm.pf { width: 22px; height: 22px; }
+.lg-act .poll img.av.pf { width: 24px; height: 24px; vertical-align: middle; }
+.t img.pf-s { width: 18px; height: 18px; border-radius: 50%; vertical-align: -4px; margin-right: 4px; background: #e8eef7; }
+.t .lnk.kick { margin-left: 6px; font-size: 11.5px; color: #b3261e; }
+.lg-room .fold-cap { cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lg-room .fold-cap .arr { color: #1a5fb4; font-size: 11.5px; }
+.lg-room .fold-cap .muted { font-size: 11.5px; }
+.side.fl-me .thread, .side.fl-me .fold { animation: lgflme .9s ease-in-out 3; }
+.side.fl-ph .thread, .side.fl-ph .fold { animation: lgflph .9s ease-in-out 3; }
+@keyframes lgflme { 50% { background: #d2e3fc; box-shadow: 0 0 0 3px #0b57d0, 0 4px 14px rgba(11,87,208,.35); } }
+@keyframes lgflph { 50% { background: #fef7e0; box-shadow: 0 0 0 3px #f9ab00, 0 4px 14px rgba(249,171,0,.3); } }
+@media (orientation: portrait) and (min-width: 561px) { /* '지금 할 일' 줄이 머리 줄로 들어가서 한 칸 줄임 */
+  .side .thread .game.has-board { grid-template-rows: auto 1fr auto auto; }
+  .game.has-board > .lg-board, .game.has-board > .lg-chat { grid-row: 2; }
+  .game.has-board > .lg-act { grid-row: 3; }
+  .game.has-board > .mine, .game.has-board > .lg-ro { grid-row: 4; }
+}
