@@ -417,9 +417,9 @@ function headHtml() {
   else if (S.ph === 'join') now = `참가하는 사람을 모으는 중 <span class="turn-dots"><i></i><i></i><i></i></span> ${(S.in || []).length}/${Math.max(players().length, (S.in || []).length)}명`;
   else if (S.ph === 'talk') {
     const who = turnId();
-    if (who === meId()) { me = true; now = `<b>✍️ 내 차례예요!</b> 제시어를 들키지 않게 한 줄로 설명하세요 · ${clk()}`; }
-    else now = `✍️ <b>${esc(nameOf(who))}</b> 님이 설명하는 중 · ${lapNo()}바퀴 ${(S.turn % S.order.length) + 1}/${S.order.length} · ${clk()}`;
-    if (who !== meId() && nextId() === meId()) next = '⏭️ <b>다음이 내 차례예요</b> — 설명을 미리 생각해 두세요';
+    if (who === meId()) { me = true; now = `<b>✍️ 내 차례!</b> 설명판 내 줄 노란 칸에 한 줄로 · ${clk()}`; }
+    else now = `✍️ <b>${esc(nameOf(who))}</b> 님 설명 중 · ${lapNo()}바퀴 ${(S.turn % S.order.length) + 1}/${S.order.length} · ${clk()}`;
+    if (who !== meId() && nextId() === meId()) next = ' · <b class="nx">⏭️ 다음 = 나</b>';
   } else if (S.ph === 'more') now = `💬 <b>토론</b> — 누가 수상한가요? ${S.fin ? '끝나면 투표' : '아래에서 한 바퀴 더/투표 고르기'} · ${clk()}`;
   else if (S.ph === 'prevote') now = '🗳️ 투표 준비 중 <span class="turn-dots"><i></i><i></i><i></i></span>';
   else if (S.ph === 'vote') now = `🗳️ <b>라이어 같은 사람</b>을 아래에서 눌러요 · ${voters().filter((id) => S.votes[id]).length}/${voters().length}명 · ${clk()}`;
@@ -428,17 +428,17 @@ function headHtml() {
     else now = `🎯 <b>${esc(nameOf(S.top))}</b> 님이 라이어였어요! 제시어를 맞히는 중 · ${clk()}`;
   }
   if (watching) now += ` <span class="muted small">(${iWatch || away.includes(meId()) ? '관전 중' : '구경 중 — 다음 판부터 같이 해요'})</span>`;
-  if (now) h += `<div class="lg-now${me ? ' me' : ''}">${now}</div>`;
-  if (next) h += `<div class="lg-next">${next}</div>`;
-  h += lockHtml();
+  // 한 줄: 지금 할 일 · 다음 차례 · 🔒 내 제시어 (세로 창에서 자리 아끼기, memo.md 10장 ②)
+  const lk = lockHtml();
+  if (now || lk) h += `<div class="lg-now${me ? ' me' : ''}"><span class="tx">${now}${next}</span>${lk}</div>`;
   return h;
 }
 function lockHtml() { // 🔒 내 제시어 (눌러서 보기/가리기)
   if (!S || S.ph === 'end' || S.ph === 'join' || !S.order.includes(meId())) return '';
   const role = mine.gid === S.gid ? mine.role : null;
-  if (!role || role.none) return '<div class="peek off">🔒 내 제시어 받는 중…</div>';
-  const shown = role.liar ? '나는 <b>라이어</b>! 들키지 마세요' : `제시어 · <b>${esc(role.word)}</b>`;
-  return `<button class="peek${peek ? ' on' : ''}" id="lg-peek" title="${peek ? '눌러서 가리기' : '눌러서 보기'}">🔒 ${peek ? `${shown} <span class="muted small">· 가리기</span>` : '내 제시어 — <u>눌러서 보기</u>'}</button>`;
+  if (!role || role.none) return '<span class="peek off">🔒 받는 중…</span>';
+  const shown = role.liar ? '나는 <b>라이어</b>!' : `제시어 <b>${esc(role.word)}</b>`;
+  return `<button class="peek${peek ? ' on' : ''}" id="lg-peek" title="${peek ? '눌러서 가리기' : '눌러서 보기 — 옆 사람이 못 보게'}">🔒 ${peek ? `${shown} <u>가리기</u>` : '<u>제시어 보기</u>'}</button>`;
 }
 // 📋 설명판: 발언 순서대로 사람별 한 줄
 function boardHtml() {
@@ -452,10 +452,15 @@ function boardHtml() {
       : id === nextId() ? '<span class="st next">⏭️ 다음</span>'
       : S.ph === 'end' && S.res?.liar === id ? '<span class="st liar">🕵️ 라이어</span>' : '';
     const vn = S.ph === 'end' && votes[id] ? `<span class="st muted">${votes[id]}표</span>` : '';
+    const inp = id === t && id === meId() && S.ph === 'talk' ? sayRowHtml() : '';
     return `<div class="row${id === t ? ' turn' : ''}${id === meId() ? ' me' : ''}" data-id="${esc(id)}"><span class="no">${i + 1}</span>${av(id)}
-      <div class="who"><div class="nm"><b>${esc(nameOf(id))}</b>${id === meId() ? '<small class="tag">나</small>' : ''}${tag}${vn}<button class="more" data-more="${esc(id)}" title="더 보기">⋯</button></div>${ds || (id === t ? '' : '<div class="d wait">—</div>')}</div></div>`;
+      <div class="who"><div class="nm"><b>${esc(nameOf(id))}</b>${id === meId() ? '<small class="tag">나</small>' : ''}${tag}${vn}<button class="more" data-more="${esc(id)}" title="더 보기">⋯</button></div>${ds || (id === t ? '' : '<div class="d wait">—</div>')}${inp}</div></div>`;
   }).join('');
   return `<div class="lg-board" id="lg-board"><div class="bd-hd">📋 설명판 · <b>${esc(catById(S.cat)?.name || '')}</b><span class="muted small hint">번호 = 발언 순서</span></div>${rows}</div>`;
+}
+// ✍️ 내 차례 입력 칸 = 설명판 내 줄 안(채팅 줄과 다른 자리·노란색 — 채팅으로 잘못 보내지 않게, memo.md 10장 ②)
+function sayRowHtml() {
+  return `<div class="say-in"><input id="lg-say" data-mode="say" maxlength="${MAX_TEXT}" placeholder="✍️ 설명 (${MAX_TEXT}자)" autocomplete="off" /><button id="lg-send"${sayLocked() ? ` class="lock" disabled title="잘못 보내지 않게 잠깐 잠가 둬요">${lockLeft()}초` : '>올리기'}</button></div>`;
 }
 function rxHtml(k) {
   const rx = S.rx?.[k] || {};
@@ -508,9 +513,8 @@ function actHtml() {
 }
 function composer() {
   if (S && S.ph === 'join') return '';
-  if (S && S.ph === 'talk' && turnId() === meId()) {
-    return `<div class="mine turn glow"><input id="lg-say" data-mode="say" maxlength="${MAX_TEXT}" placeholder="✍️ 설명 입력 — 제시어를 한 줄로 (${MAX_TEXT}자)" autocomplete="off" /><div class="row"><span>내 차례 · ${lapNo()}바퀴 · ${clk()}</span><button id="lg-send"${sayLocked() ? ` class="lock" disabled title="잘못 보내지 않게 잠깐 잠가 둬요">${lockLeft()}초 뒤 올리기` : '>설명 올리기'}</button></div></div>`;
-  }
+  if (S && S.ph === 'talk' && turnId() === meId()) return ''; // 설명은 설명판 내 줄에서 (sayRowHtml)
+  if (S && S.ph === 'guess' && mine.role?.liar && mine.gid === S.gid) return ''; // 맞히는 라이어는 맞히기 칸만
   if (!canChat(meId())) return `<div class="lg-ro muted small">${share.me?.li ? '구경 중 — 채팅은 이번 판 참가자만 (반응 😂🤔👀은 돼요)' : '손님은 구경만 — 로그인하면 채팅·게임을 같이 해요'}</div>`;
   const canReady = (!S || S.ph === 'end') && players().some((p) => p.id === meId());
   const rb = canReady ? `<button class="ready${isReady(meId()) ? ' on' : ''}" id="lg-ready" title="${isReady(meId()) ? '누르면 레디 취소' : '준비됐으면 눌러요 — 모두 레디하면 5초 뒤 시작'}"><span class="box">${isReady(meId()) ? '✓' : ''}</span>레디</button>` : '';
@@ -518,21 +522,36 @@ function composer() {
 }
 
 // ⌨️ 한글 조합 지키기(10장 ①): 입력 칸을 다시 만들면 치던 글자('ㅎ'+'ㅏ')가 끊겨 오타가 남
-// → 조합 중엔 다시 그리기를 잠깐 미루고(최대 0.8초), 입력 칸 모양이 같으면 그 칸은 그대로 둠
+// → 화면은 통째로 바꾸지 않고 바뀐 곳만 고침(morph — 입력 칸은 그대로) + 조합 중엔 다시 그리기를 잠깐 미룸(최대 0.8초)
 let composing = false, composeAt = 0, renderLater = false;
-const compKey = (html) => html.replace(/<span class="clk">[^<]*<\/span>/g, '').replace(/<button id="lg-send"[^>]*>[^<]*<\/button>/, '[send]');
 const isEnter = (e) => e.key === 'Enter' && !e.isComposing && e.keyCode !== 229; // 229 = 조합 중(맥 사파리 등)
 function trackIme(el) {
   el.addEventListener('compositionstart', () => { composing = true; composeAt = Date.now(); });
   el.addEventListener('compositionend', () => { composing = false; if (renderLater) { renderLater = false; setTimeout(render, 0); } });
   el.addEventListener('blur', () => { composing = false; if (renderLater) { renderLater = false; setTimeout(render, 0); } });
 }
+// 같은 자리·같은 종류(태그·id·data-* 이름)면 그 요소를 두고 속성·글자만 맞춤, 아니면 새것으로 바꿈
+const sig = (el) => el.nodeName + '#' + el.id + '|' + [...el.attributes].map((a) => a.name).filter((n) => n.startsWith('data-')).sort().join(',');
+function morph(a, b) {
+  for (const at of [...a.attributes]) if (!b.hasAttribute(at.name)) a.removeAttribute(at.name);
+  for (const at of [...b.attributes]) if (a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value);
+  if (a.nodeName === 'INPUT' || a.nodeName === 'TEXTAREA') return; // 쓰던 글·커서·조합 그대로
+  const ac = [...a.childNodes], bc = [...b.childNodes];
+  bc.forEach((n, i) => {
+    const o = ac[i];
+    if (!o) a.appendChild(n);
+    else if (o.nodeType === 3 && n.nodeType === 3) { if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue; }
+    else if (o.nodeType === 1 && n.nodeType === 1 && sig(o) === sig(n)) morph(o, n);
+    else a.replaceChild(n, o);
+  });
+  for (let i = bc.length; i < ac.length; i++) ac[i].remove();
+}
 function render() {
   if (composing && Date.now() - composeAt < 800) { renderLater = true; return; }
   composing = false; renderLater = false;
   countUnread();
   const tk = S && turnId() === meId() && meId() ? `${S.gid}:${S.n}:${S.turn}` : '';
-  if (tk && tk !== lockKey) { lockKey = tk; lockUntil = Date.now() + SAY_LOCK_MS; draft.say = ''; } // 내 차례 시작 → 3초 잠금 · 설명 칸은 빈 칸으로(치던 채팅 글은 채팅 칸에)
+  if (tk && tk !== lockKey) { lockKey = tk; lockUntil = Date.now() + SAY_LOCK_MS; draft.say = draft.chat; draft.chat = ''; const c = $('lg-say'); if (c && c.dataset.mode === 'chat') c.value = ''; } // 미리 쓰던 채팅 글은 설명 칸으로 옮겨 줌(10장 ②) // 내 차례 시작 → 3초 잠금 · 설명 칸은 빈 칸으로(치던 채팅 글은 채팅 칸에)
   share.dot(share.hidden && needMe());
   const g = $('game');
   if (!g || !share.me) return;
@@ -542,20 +561,14 @@ function render() {
   const ch = $('lg-chat'), atBottom = !ch || ch.scrollHeight - ch.scrollTop - ch.clientHeight < 40;
   const chTop = ch?.scrollTop || 0, bdTop = $('lg-board')?.scrollTop || 0;
   const board = boardHtml();
-  const comp = composer(), ck = compKey(comp);
-  const oldComp = g.querySelector(':scope > [data-comp]');
-  const reuse = oldComp && oldComp.dataset.comp === ck ? oldComp : null; // 입력 칸 그대로 두기(포커스·조합 안 끊김)
-  if (reuse) {
-    [...g.children].forEach((el) => { if (el !== reuse) el.remove(); });
-    reuse.insertAdjacentHTML('beforebegin', headHtml() + board + chatHtml() + actHtml());
-  } else {
-    g.innerHTML = headHtml() + board + chatHtml() + actHtml() + comp;
-    const nc = g.lastElementChild;
-    if (comp && nc) nc.dataset.comp = ck;
-  }
+  const tpl = document.createElement('div');
+  tpl.innerHTML = headHtml() + board + chatHtml() + actHtml() + composer();
+  morph(g, Object.assign(tpl, { className: g.className, id: g.id })); // 바뀐 곳만 (입력 칸·스크롤 그대로)
   g.classList.toggle('has-board', !!board); // 세로로 긴 창: 설명판 | 채팅 나란히 (memo.css)
   const say = $('lg-say');
-  if (say && !reuse) {
+  const fresh = say && !say.__bound;
+  if (say) say.__bound = 1;
+  if (fresh) {
     const mode = say.dataset.mode;
     say.value = draft[mode];
     if ((keep && keep[0] === 'lg-say') || typing || mode === 'say') { say.focus({ preventScroll: true }); if (keep && keep[3] === mode) say.setSelectionRange(keep[1], keep[2]); }
@@ -564,8 +577,8 @@ function render() {
     say.onblur = () => { typing = false; };
     say.onkeydown = (e) => { if (isEnter(e)) { e.preventDefault(); sendSay(); } };
     trackIme(say);
-    $('lg-send').onclick = sendSay;
   }
+  if ($('lg-send')) $('lg-send').onclick = sendSay;
   g.querySelectorAll('[data-rx]').forEach((el) => { el.onclick = () => { const [k, e] = el.dataset.rx.split('|'); act('rx', { k, e }); }; });
   g.querySelectorAll('[data-more-v]').forEach((el) => { el.onclick = () => { if (inGame() && S.ph === 'more') act('more', +el.dataset.moreV); }; });
   g.querySelectorAll('[data-vote]').forEach((el) => { el.onclick = (e) => { e.preventDefault(); vote(el.dataset.vote); }; });
@@ -576,7 +589,8 @@ function render() {
   const gok = $('lg-guide-ok');
   if (gok) gok.onclick = () => { guideOpen = false; lsSet(LS_GUIDE, '1'); render(); };
   const gIn = $('lg-guess');
-  if (gIn) {
+  if (gIn && !gIn.__bound) {
+    gIn.__bound = 1;
     gIn.value = draft.guess;
     if (!keep || keep[0] === 'lg-guess') { gIn.focus({ preventScroll: true }); if (keep) gIn.setSelectionRange(keep[1], keep[2]); }
     gIn.oninput = () => { draft.guess = gIn.value; };
@@ -599,11 +613,19 @@ function render() {
   const bd = $('lg-board');
   if (bd) { bd.scrollTop = bdTop; const tr = bd.querySelector('.row.turn'); if (tr && (tr.offsetTop < bd.scrollTop || tr.offsetTop + tr.offsetHeight > bd.scrollTop + bd.clientHeight)) bd.scrollTop = tr.offsetTop - 30; }
 }
+// 내 제시어가 글에 들어 있나(띄어쓰기·기호 빼고) — 시민이 실수로 정답을 말하지 않게(10장 ②). 라이어는 제시어를 모르니 해당 없음
+const squash = (t) => String(t || '').toLowerCase().replace(/[\s_.,!?~\-]/g, '');
+function hasMyWord(tx) {
+  const r = S && S.ph !== 'end' && mine.gid === S.gid ? mine.role : null;
+  const w = r && !r.liar && !r.none ? squash(r.word) : '';
+  return !!w && squash(tx).includes(w);
+}
 function sendSay() {
   const el = $('lg-say');
   const tx = str(el?.value, MAX_TEXT);
   if (!tx) return;
   if (isBadText(tx)) { share.ui.toast('그 말은 쓸 수 없어요'); return; }
+  if (hasMyWord(tx)) { share.ui.toast('🔒 제시어가 들어 있어요! 다른 말로 써 주세요'); return; }
   if (el.dataset.mode === 'chat') {
     if (Date.now() - lastChat < CHAT_GAP) { share.ui.toast('조금 천천히 써 주세요'); return; }
     lastChat = Date.now();
@@ -674,7 +696,7 @@ function lobbyHtml(after = false) {
 }
 function updateClock() {
   const sb = document.querySelector('#game #lg-send.lock');
-  if (sb) { if (sayLocked()) { const t = `${lockLeft()}초 뒤 올리기`; if (sb.textContent !== t) sb.textContent = t; } else { sb.classList.remove('lock'); sb.disabled = false; sb.removeAttribute('title'); sb.textContent = '설명 올리기'; } }
+  if (sb) { if (sayLocked()) { const t = `${lockLeft()}초`; if (sb.textContent !== t) sb.textContent = t; } else { sb.classList.remove('lock'); sb.disabled = false; sb.removeAttribute('title'); sb.textContent = '올리기'; } }
   const left = mmss(until - Date.now());
   document.querySelectorAll('#game .clk').forEach((el) => { if (el.textContent !== left) el.textContent = left; });
   const nx = mmss(nextUntil - Date.now());
