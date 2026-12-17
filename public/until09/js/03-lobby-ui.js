@@ -47,7 +47,7 @@ function renderLobbyPanel() {
     if (lobbyTab === 'course') {
         html = '<div class="lb-grid three">' + COURSE_KEYS.map(k => {   // gaiden = 네온 출근길(21-gaiden.js, 2개 클리어하면 열림)
             const ci = COURSE_INFO[k], best = userData.best[k] || 0, eb = userData.endlessBest[k] || 0;
-            const nc = (ci.neon ? ' neon' : '') + (ci.cls ? ' ' + ci.cls : '');   // 네온 출근길: 네온 상자 (출근길 아래 칸) · 마지막 퇴근길: + frost (31-lastride.js)
+            const nc = (ci.neon ? ' neon' : '') + (ci.cls ? ' ' + ci.cls : '');   // 네온 출근길: 네온 상자 (출근길 아래 칸) · cls = 코스가 정한 덧붙일 모양
             if (courseLocked(k)) return `<button type="button" class="lb-card locked${nc}" onclick="selectTheme('${k}')"><i class="sw" style="background:${ci.swatch}"></i><b><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg> ${COURSE_NAMES[k]}</b><span>${ci.lockText(true)}</span></button>`;
             const rec = ci.recText ? ci.recText() : ci.endlessOnly ? (eb >= 60 ? `<svg class="ic" aria-hidden="true"><use href="#i-infinity"/></svg> ${eb.toFixed(1)}s` : best > 0 ? `최고 ${best.toFixed(1)}s` : '기록 없음') : best >= 60 ? (eb >= 60 ? `<svg class="ic" aria-hidden="true"><use href="#i-infinity"/></svg> ${eb.toFixed(1)}s` : '클리어 ✓') : best > 0 ? `최고 ${best.toFixed(1)}s` : '기록 없음';
             return `<button type="button" class="lb-card${nc} ${k === selectedTheme ? 'sel' : ''}" onclick="selectTheme('${k}')"><i class="sw" style="background:${ci.swatch}"></i><b>${COURSE_NAMES[k]}</b><span>${ci.level} · ${rec}</span></button>`;
@@ -95,7 +95,7 @@ const courseLocked = k => !!(COURSE_INFO[k] && COURSE_INFO[k].unlock && !COURSE_
 
 // ---- 무한모드 (코스를 클리어한 사람만) ----
 let endlessMode = false;
-const endlessUnlocked = k => COURSE_INFO[k] && COURSE_INFO[k].endlessOpen ? COURSE_INFO[k].endlessOpen() : !!(COURSE_INFO[k] && COURSE_INFO[k].endlessOnly) || (userData.best[k] || 0) >= 60;   // endlessOpen = 코스가 직접 정함(마지막 퇴근길: 한 번 도착하면)   // endlessOnly = 무한모드만 있는 코스(네온 출근길)
+const endlessUnlocked = k => COURSE_INFO[k] && COURSE_INFO[k].endlessOpen ? COURSE_INFO[k].endlessOpen() : !!(COURSE_INFO[k] && COURSE_INFO[k].endlessOnly) || (userData.best[k] || 0) >= 60;   // endlessOpen = 코스가 직접 정함   // endlessOnly = 무한모드만 있는 코스(네온 출근길)
 // 클리어한 코스는 무한모드가 기본값
 //  force: 접속할 때 · 코스를 바꿀 때 → 클리어했으면 무한모드로
 //  아니면(결과 화면 → 로비): 이 코스를 방금 처음 클리어했을 때만 무한모드로 바꾸고, 직접 고른 모드는 유지

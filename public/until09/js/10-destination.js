@@ -550,7 +550,7 @@ function onGameOver(isWin = false) {
     }
 
     // 무한모드: 60초를 넘긴 시간 그대로 (일반 모드 기록·TOP 10에는 반영 안 함)
-    const GOAL_S = (tConfig && tConfig.goalSecs) || 60;   // 일반 모드 기록 상한(마지막 퇴근길 = 도착 142초)
+    const GOAL_S = (tConfig && tConfig.goalSecs) || 60;   // 일반 모드 기록 상한(코스가 goalSecs로 바꿀 수 있음)
     const secs = runEndless ? Math.floor(gameTime * 10) / 10 : isWin ? GOAL_S : Math.floor(Math.min(gameTime, GOAL_S - 0.1) * 10) / 10;
     if (runEndless) {
         titleEl.textContent = COURSE_INFO[selectedTheme].endlessOnly ? "네온 질주 끝! 🌃" : secs >= 60 ? "지각 버티기 끝! ⏰" : "게임 오버 💥";

@@ -70,7 +70,7 @@ try {
         masterGain = actx.createGain(); masterGain.gain.value = isMuted ? 0 : 1; masterGain.connect(actx.destination);
         musicGain = actx.createGain(); musicGain.gain.value = 0; musicGain.connect(masterGain);
         sfxGain = actx.createGain(); sfxGain.gain.value = 0.8; sfxGain.connect(masterGain);
-        musicSrc = actx.createMediaElementSource(musicEl); musicSrc.connect(musicGain);   // musicSrc: 마지막 퇴근길 📻 라디오가 이 사이에 끼움(31-lastride.js)
+        musicSrc = actx.createMediaElementSource(musicEl); musicSrc.connect(musicGain);   // musicSrc: 다른 코스가 소리 처리를 이 사이에 끼울 수 있게 남겨 둠
         actx.createMediaElementSource(sfxEl).connect(sfxGain);
     }
 } catch (e) { actx = null; }

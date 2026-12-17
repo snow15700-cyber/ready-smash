@@ -8,7 +8,6 @@
    - 판이 끝나면(달리기·충돌 연출이 아니면) 다시 좁아짐.
    - PC만: 마우스(가리키는 장치가 정밀 + 마우스 올리기 가능) + 창이 게임 칸보다 넉넉히 넓을 때. 주소 ?wide=0 끔 · ?wide=1 늘 켬(시험).
    21-gaiden.js 의 scrollEnvironment 감싼 곳에서 매 프레임 gaidenWide.tick(달리는 중, 박, 지금 장면) 을 부름.
-   마지막 퇴근길(31-lastride.js)은 gaidenWide.plain(달리는 중, 펼칠 때) — 다리에 들어설 때(48초) 하얀 눈빛과 함께.
    docs/dev/commute/gaiden.md 3-11장 */
 (function () {
 const Q = new URLSearchParams(location.search).get('wide');
@@ -112,16 +111,5 @@ function tick(playing, beat, sceneKind) {
     // 시험(?wide=1)으로 곡 중간부터 시작한 경우: 터널 밖이면 바로 넓게
     if (state === 'narrow' && glareT < 0 && sceneKind !== 'tunnel' && beat >= EXIT_BEAT + 8) { glareT = performance.now() - 5000; open(); }
 }
-/* 다른 코스용 간단 펼치기(31-lastride.js 마지막 퇴근길): 매 프레임 plain(달리는 중?, 지금 펼칠 때?) — 눈부심은 그 코스가 직접 */
-function plain(playing, want) {
-    const active = playing || gameState === 'CRASH';
-    if (!active || !isPC()) { if (state === 'wide') close(false); return state; }
-    if (state === 'wide') {
-        const c = renderer.domElement, a = c.clientWidth / Math.max(1, c.clientHeight);
-        if (Math.abs(camera.aspect - a) > 0.001) { camera.aspect = a; camera.updateProjectionMatrix(); }
-    } else if (want && state === 'narrow') open();
-    else if (!want && state === 'wide') close(false);
-    return state;
-}
-window.gaidenWide = { tick, plain, get state() { return state; }, isPC };
+window.gaidenWide = { tick, get state() { return state; }, isPC };
 })();
