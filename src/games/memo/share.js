@@ -219,7 +219,7 @@ function render() {
   listeners.list.forEach((f) => f(people)); // 게임 칸(#game) 다시 그리기
 }
 // ── 📋 목록: '표 1. 채팅방 현황' + '그림 1. 접속 현황' (문서 표·막대그래프 모양, 12/17 사용자) ──
-//  목록을 보는 동안만 방 채널을 엿봄: 명단(presence) = 인원 · 진행자 소식('lg') = 대기/진행 중
+//  목록을 보는 동안만(자리 비움이면 멈춤) 방 채널을 엿봄: 명단(presence) = 인원 · 진행자 소식('lg'·'lb') = 대기/진행 중
 const peeks = new Map(); // 방 id → { link, ids:[], li:Set(닉네임), play, heard }
 function startPeek() {
   for (const r of ROOMS) {
@@ -231,8 +231,8 @@ function startPeek() {
       if (!pk.ids.length) pk.play = false;
       renderList();
     }, (m) => {
-      if (!m || m.t !== 'lg') return;
-      const play = !!(m.s && typeof m.s === 'object' && typeof m.s.ph === 'string' && m.s.ph !== 'end');
+      if (!m || (m.t !== 'lg' && m.t !== 'lb')) return; // lb = 진행자 심장 박동(p = 판 진행 중)
+      const play = m.t === 'lb' ? !!m.p : !!(m.s && typeof m.s === 'object' && typeof m.s.ph === 'string' && m.s.ph !== 'end');
       pk.heard = Date.now();
       if (play !== pk.play) { pk.play = play; renderList(); }
     });
@@ -244,6 +244,8 @@ const peekOf = (id) => peeks.get(id) || { ids: [], li: new Set(), play: false };
 function renderList() {
   const side = $('side');
   if (me || !listOpen || !side) return;
+  // 🌙 다른 창을 쓰는 동안(자리 비움)엔 엿보기를 멈춤 — 방 소식을 받을 필요가 없음(12/17 네트워크 아끼기). 돌아오면 다시
+  if (online.mine?.st === 'away') { stopPeek(); return; }
   startPeek();
   const rows = ROOMS.map((r) => {
     if (r.soon) return `<tr class="off"><td>${esc(r.name)}</td><td>준비 중</td><td class="n">–</td><td class="tc">–</td></tr>`;
