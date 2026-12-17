@@ -476,11 +476,11 @@ function localLiar(fn, a, p, now, db, byNick, pj) {
   const dayGames = (id) => Object.values(db.liar).reduce((s, g) => s + (g.pl[id]?.day === day ? 1 : 0), 0);
   const view = (g) => {
     const ids = Object.keys(g.pl).sort((x, y) => (g.pl[x].ord ?? 0) - (g.pl[y].ord ?? 0) || (nickOf(x) < nickOf(y) ? -1 : 1));
-    const r = { status: 'ok', game: g.id, phase: g.phase, cat: g.cat, n: g.n, order: ids.map(nickOf), top: g.top ? nickOf(g.top) : null, voted: ids.filter((i) => g.pl[i].vote).length };
+    const r = { status: 'ok', game: g.id, phase: g.phase, cat: g.cat, n: g.n, mode: g.mode || 'normal', order: ids.map(nickOf), top: g.top ? nickOf(g.top) : null, voted: ids.filter((i) => g.pl[i].vote).length };
     if (g.phase === 'end') {
       const cnt = {};
       for (const i of ids) if (g.pl[i].vote) cnt[g.pl[i].vote] = (cnt[g.pl[i].vote] || 0) + 1;
-      Object.assign(r, { win: g.win, why: g.why, word: g.word, guess: g.guess || null, liar: g.liar ? nickOf(g.liar) : null,
+      Object.assign(r, { win: g.win, why: g.why, word: g.word, guess: g.guess || null, fool: !!g.fool, fake: g.fool ? g.fake : null, liar: g.liar ? nickOf(g.liar) : null,
         votes: Object.entries(cnt).map(([id, n]) => ({ nick: nickOf(id), n })).sort((x, y) => y.n - x.n || (x.nick < y.nick ? -1 : 1)) });
     }
     if (p && g.pl[p.id]) Object.assign(r, { joined: true, me: { coins: g.pl[p.id].coins ?? null, day_games: dayGames(p.id), day_cap: 30 }, coins: p.coins || 0 });
@@ -502,8 +502,10 @@ function localLiar(fn, a, p, now, db, byNick, pj) {
   if (fn === 'pingpong_liar_start') {
     const cat = a.p_cat === 'any' ? LIAR_CATS[Math.floor(Math.random() * LIAR_CATS.length)].id : a.p_cat;
     if (!LIAR_CATS.some((c) => c.id === cat)) return { status: 'bad' };
+    const mode = a.p_mode ?? 'normal'; // 133 🤪 바보 라이어
+    if (!['normal', 'fool', 'mix'].includes(mode)) return { status: 'bad' };
     const id = 'lg-' + Math.random().toString(36).slice(2, 10);
-    db.liar[id] = { id, cat, phase: 'join', n: 0, at: now, pl: { [p.id]: {} } };
+    db.liar[id] = { id, cat, mode, phase: 'join', n: 0, at: now, pl: { [p.id]: {} } };
     for (const [k, g] of Object.entries(db.liar)) if (now - g.at > 864e5) delete db.liar[k]; // 로컬은 하루 지난 판 정리
     return view(db.liar[id]);
   }
@@ -535,13 +537,17 @@ function localLiar(fn, a, p, now, db, byNick, pj) {
       else {
         shuffle(ids).forEach((id, i) => { g.pl[id].ord = i + 1; });
         const words = LIAR_CATS.find((c) => c.id === g.cat).words;
-        Object.assign(g, { phase: 'talk', n: ids.length, dealt: now, liar: ids[Math.floor(Math.random() * ids.length)], word: words[Math.floor(Math.random() * words.length)] });
+        const word = words[Math.floor(Math.random() * words.length)];
+        const fool = g.mode === 'fool' || (g.mode === 'mix' && Math.random() < 0.5); // 133: 바보 판 = 라이어도 같은 분류의 다른 낱말
+        const others = words.filter((w) => w !== word);
+        Object.assign(g, { phase: 'talk', n: ids.length, dealt: now, liar: ids[Math.floor(Math.random() * ids.length)], word, fool, fake: fool ? others[Math.floor(Math.random() * others.length)] : null });
       }
     }
     return view(g);
   }
   if (fn === 'pingpong_liar_role') {
     if (g.phase === 'join' || !g.liar) return { status: 'wait' };
+    if (g.liar === p.id && g.fool) return { status: 'ok', liar: false, word: g.fake }; // 바보 라이어 = 시민과 같은 모양
     return { status: 'ok', liar: g.liar === p.id, word: g.liar === p.id ? null : g.word };
   }
   if (fn === 'pingpong_liar_vote_open') {

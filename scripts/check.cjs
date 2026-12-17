@@ -219,6 +219,30 @@ async function sqlCheck() {
     // 그만두기 = 코인 없음, 투표 시작 뒤엔 못 그만둠
     const ga = L('start', T[1], "'food'").game;
     must(L('abort', T[1], `'${ga}'`).phase === 'end', '132: 그만두기가 안 돼요');
+    // 133 🤪 바보 라이어: 라이어도 같은 분류의 다른 낱말(역할 모양은 시민과 같음) · 뽑히면 진짜 제시어 맞히기 · 결과에 fool·fake · 이상한 모드 X
+    {
+      must(L('start', T[0], "'food'", "'hack'").status === 'bad', '133: 없는 모드로 판이 만들어져요');
+      must(L('start', T[0], "'food'").mode === 'normal', '133: 예전 시작(모드 없음)이 일반이 아니에요');
+      const q4 = L('start', T[1], "'animal'", "'fool'").game, Q = `'${q4}'`;
+      for (const t of [T[2], T[3]]) L('join', t, Q);
+      back(q4, 'created_at', 3); const dd = L('deal', T[1], Q);
+      must(dd.mode === 'fool' && !('fool' in dd) && !('fake' in dd), '133: 판 도중에 바보 여부가 보여요: ' + JSON.stringify(dd));
+      const rs = [1, 2, 3].map((i) => L('role', T[i], Q));
+      must(rs.every((r) => r.liar === false && typeof r.word === 'string' && r.word), '133: 바보 라이어 역할이 시민과 모양이 달라요: ' + JSON.stringify(rs));
+      const ws = rs.map((r) => r.word), oi = ws.findIndex((w) => ws.filter((x) => x === w).length === 1);
+      must(oi >= 0 && new Set(ws).size === 2, '133: 라이어만 다른 낱말이 아니에요: ' + JSON.stringify(ws));
+      must(+psql(DB, `select count(*) from public.pingpong_liar_words where cat = 'animal' and word in ('${ws[0]}', '${ws[1]}', '${ws[2]}');`) === 2, '133: 다른 분류 낱말이 나왔어요');
+      const lj = [1, 2, 3][oi], real = ws.find((w, i) => i !== oi);
+      back(q4, 'dealt_at', 13); L('vote_open', T[1], Q);
+      for (const i of [1, 2, 3]) L('vote', T[i], Q, nick(i === lj ? (i === 1 ? 2 : 1) : lj));
+      must(L('tally', T[1], Q).phase === 'guess', '133: 바보 라이어가 뽑혔는데 맞히기로 안 가요');
+      const fe = L('guess', T[lj], Q, `'${real}'`);
+      must(fe.win === 'liar' && fe.why === 'guessed' && fe.fool === true && fe.fake === ws[oi] && fe.word === real, '133: 바보 라이어 결과가 이상해요: ' + JSON.stringify(fe));
+      const q5 = L('start', T[1], "'animal'", "'normal'").game;
+      for (const t of [T[2], T[3]]) L('join', t, `'${q5}'`);
+      back(q5, 'created_at', 3); L('deal', T[1], `'${q5}'`);
+      must([1, 2, 3].map((i) => L('role', T[i], `'${q5}'`)).filter((r) => r.liar).length === 1, '133: 일반 모드인데 라이어가 없어요');
+    }
   }
   // 75 🌃 네온 출근길(gaiden): 다른 코스 2개 클리어해야 시작 · 무한모드만 · 60초 전 판은 TOP 10 · 랭킹 열림
   {
