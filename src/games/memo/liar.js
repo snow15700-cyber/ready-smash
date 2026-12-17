@@ -48,7 +48,10 @@ let S = null;
 const idle = { chat: [], cc: 0 };
 const chatBox = () => S || idle;
 let until = 0;              // 이번 단계 끝나는 시각(내 시계)
-let setup = { cat: 'any' }; // 진행자가 고르는 것
+let setup = { cat: 'any', mode: 'normal' }; // 진행자가 고르는 것 (mode: normal 일반 · fool 🤪 바보 · mix 🎲 섞기 — memo.md 10장 ③)
+const MODES = [['normal', '일반'], ['fool', '🤪 바보 라이어'], ['mix', '🎲 섞기(가끔 바보)']];
+const okMode = (m) => (MODES.some(([k]) => k === m) ? m : 'normal');
+const amGuesser = () => !!S && S.ph === 'guess' && S.top === meId() && mine.gid === S.gid; // 뽑힌 라이어(바보 라이어도 — 서버가 라이어일 때만 맞히기로 넘김)
 let peek = false;           // 🔒 내 제시어 보이기(판마다 가린 채로 시작)
 let seen = { gid: null, total: 0 }; // 접어 둔 동안 새 글 세기
 let guideOpen = !lsGet(LS_GUIDE); // 처음 온 사람 = 게임 방법 카드
@@ -116,15 +119,16 @@ async function start() {
   if (busy) return;
   if (players().length < MIN_PLAYERS) return share.ui.toast(`로그인한 사람이 ${MIN_PLAYERS}명 있어야 시작할 수 있어요`);
   busy = true;
-  const r = await call('start', { p_cat: setup.cat === 'any' || catById(setup.cat) ? setup.cat : 'any' });
+  const mode = okMode(setup.mode);
+  const r = await call('start', { p_cat: setup.cat === 'any' || catById(setup.cat) ? setup.cat : 'any', ...(mode !== 'normal' ? { p_mode: mode } : {}) }); // 일반은 예전 함수(SQL 133 전에도 됨)
   busy = false;
   if (r?.status !== 'ok') { nextUntil = Date.now() + NEXT_MS; share.ui.toast('서버에 연결하지 못했어요 — 잠시 뒤 다시 해요'); return changed(); }
   nextUntil = 0;
   rdy = []; // 판이 시작되면 레디는 모두 풀림 → 끝나고 다시 레디
   const keep = chatBox().chat.slice(-KEEP_CHAT);
-  S = { n: (S?.n || 0) + 1, gid: r.game, by: meId(), ph: 'join', cat: r.cat, order: [], names: {}, laps: 1, more: {}, fin: 0, in: [meId()],
+  S = { n: (S?.n || 0) + 1, gid: r.game, by: meId(), ph: 'join', cat: r.cat, mode: okMode(r.mode), order: [], names: {}, laps: 1, more: {}, fin: 0, in: [meId()],
     turn: 0, said: [], chat: keep, cc: 0, rx: {}, votes: {}, top: null, res: null };
-  sys(`── ${S.n}판 시작 · 주제 ${catById(r.cat)?.name || ''} ──`);
+  sys(`── ${S.n}판 시작 · 주제 ${catById(r.cat)?.name || ''}${S.mode !== 'normal' ? ` · ${MODES.find(([k]) => k === S.mode)[1]}` : ''} ──`);
   until = Date.now() + JOIN_MS; joinEnd = Date.now() + JOIN_MAX;
   Object.assign(mine, { gid: r.game, joined: true, role: null, pay: null, vote: null });
   changed();
@@ -136,7 +140,7 @@ function kick() {
   if (Date.now() - lastKick < 3000) return;
   lastKick = Date.now();
   const to = players()[0];
-  if (to) share.send({ t: 'lgo', to: to.id, cat: setup.cat });
+  if (to) share.send({ t: 'lgo', to: to.id, cat: setup.cat, mode: setup.mode });
 }
 function dealt(r) { // 서버가 나눠 줌 → 순서·이름
   if (r.phase === 'end') return setEnd(r);
@@ -175,7 +179,7 @@ function setEnd(r) {
   // 차례도 시간 지남 + 투표도 안 한 사람 → 쉬는 중 (다음 판에서 빠짐)
   if (r.win !== 'none') for (const id of S.order) if (S.said.some((x) => x.id === id && x.skip === 1) && !S.votes[id] && !away.includes(id) && present(id)) away.push(id);
   S.ph = 'end';
-  S.res = { win: r.win, why: r.why, top: r.top ? idOfNick(r.top) : null, liar: r.liar ? idOfNick(r.liar) : null, word: r.word || '', guess: r.guess || '',
+  S.res = { win: r.win, why: r.why, top: r.top ? idOfNick(r.top) : null, liar: r.liar ? idOfNick(r.liar) : null, word: r.word || '', guess: r.guess || '', fool: !!r.fool, fake: r.fool ? str(r.fake, 20) : '',
     votes: (r.votes || []).map((v) => ({ id: idOfNick(v.nick), n: v.n })) };
   for (const id of [S.res.top, S.res.liar, ...S.res.votes.map((v) => v.id)]) if (id?.startsWith('n:')) S.names[id] = id.slice(2);
   if (r.win !== 'none') sys(`── ${S.n}판 끝 · ${r.win === 'liar' ? '라이어' : '시민'} 승리 ──`);
@@ -321,7 +325,7 @@ async function vote(id) {
 }
 let guessing = false;
 async function guess(w) {
-  if (S?.ph !== 'guess' || !mine.role?.liar || guessing) return;
+  if (!amGuesser() || guessing) return;
   if (isBadText(w)) return share.ui.toast('그 말은 쓸 수 없어요');
   guessing = true;
   const r = await call('guess', { p_game: S.gid, p_word: w });
@@ -341,6 +345,7 @@ function onMsg(m) {
   if (m.t === 'lgo') { // 관전 중인 진행자가 '네가 판을 열어 줘' (판을 연 사람은 서버에서 저절로 참가자라서)
     if (m.to === meId() && m.from === hostP()?.id && (!S || S.ph === 'end') && share.me?.li && !iWatch && !away.includes(meId()) && !dupMe()) {
       if (m.cat === 'any' || catById(m.cat)) setup.cat = m.cat;
+      setup.mode = okMode(m.mode);
       start();
     }
     return;
@@ -375,7 +380,7 @@ function onMsg(m) {
   if (key === lastSent) return updateClock(); // 같은 내용(심장 박동)이면 시계만
   lastSent = key;
   S = s;
-  if (m.setup && typeof m.setup === 'object') setup = { cat: m.setup.cat === 'any' || catById(m.setup.cat) ? m.setup.cat : 'any' };
+  if (m.setup && typeof m.setup === 'object') setup = { cat: m.setup.cat === 'any' || catById(m.setup.cat) ? m.setup.cat : 'any', mode: okMode(m.setup.mode) };
   render();
 }
 
@@ -393,7 +398,7 @@ function needMe() {
   if (S.ph === 'talk') return turnId() === meId();
   if (S.ph === 'vote') return !mine.vote;
   if (S.ph === 'more') return !S.fin && !(meId() in (S.more || {}));
-  if (S.ph === 'guess') return !!mine.role?.liar;
+  if (S.ph === 'guess') return amGuesser();
   return false;
 }
 function countUnread() { // 접어 둔 동안 새로 달린 설명·채팅 수
@@ -410,7 +415,8 @@ const clk = () => `<span class="clk">${mmss(until - Date.now())}</span>`;
 function headHtml() {
   const k = S && S.ph !== 'join' && S.order.length ? stepOf(S.ph) : -1;
   const steps = STEPS.map((x, i) => `<span class="${i === k ? 'on' : i < k ? 'done' : ''}">${x}</span>`).join('<i>›</i>');
-  let h = `<div class="lg-head"><b>🕵️ 라이어 게임${S ? ` <small>${S.n}판</small>` : ''}</b><span class="steps">${steps}</span><button class="link q" id="lg-help" title="게임 방법">❓</button></div>`;
+  const md = S && S.ph !== 'end' && S.mode && S.mode !== 'normal' ? ` <small class="md" title="${S.mode === 'fool' ? '라이어도 다른 낱말을 받아요 — 자기가 라이어인 줄 몰라요' : '판마다 몰래 바보 라이어가 나올 수 있어요'}">${S.mode === 'fool' ? '🤪 바보' : '🎲 섞기'}</small>` : '';
+  let h = `<div class="lg-head"><b>🕵️ 라이어 게임${S ? ` <small>${S.n}판</small>` : ''}${md}</b><span class="steps">${steps}</span><button class="link q" id="lg-help" title="게임 방법">❓</button></div>`;
   const watching = S && S.ph !== 'join' && S.ph !== 'end' && !S.order.includes(meId());
   let now = '', me = false, next = '';
   if (!S || S.ph === 'end') now = '';
@@ -424,7 +430,8 @@ function headHtml() {
   else if (S.ph === 'prevote') now = '🗳️ 투표 준비 중 <span class="turn-dots"><i></i><i></i><i></i></span>';
   else if (S.ph === 'vote') now = `🗳️ <b>라이어 같은 사람</b>을 아래에서 눌러요 · ${voters().filter((id) => S.votes[id]).length}/${voters().length}명 · ${clk()}`;
   else if (S.ph === 'guess') {
-    if (mine.role?.liar && mine.gid === S.gid) { me = true; now = `<b>🎯 들켰어요!</b> 제시어를 맞히면 역전승 · ${clk()}`; }
+    if (amGuesser() && !mine.role?.liar) { me = true; now = `<b>🤪 사실 당신이 라이어였어요!</b> 내 낱말은 가짜 — 진짜 제시어를 맞히면 역전승 · ${clk()}`; }
+    else if (amGuesser()) { me = true; now = `<b>🎯 들켰어요!</b> 제시어를 맞히면 역전승 · ${clk()}`; }
     else now = `🎯 <b>${esc(nameOf(S.top))}</b> 님이 라이어였어요! 제시어를 맞히는 중 · ${clk()}`;
   }
   if (watching) now += ` <span class="muted small">(${iWatch || away.includes(meId()) ? '관전 중' : '구경 중 — 다음 판부터 같이 해요'})</span>`;
@@ -504,7 +511,7 @@ function actHtml() {
     return `<div class="lg-act"><div class="poll${joined ? '' : ' off'}">${S.order.filter((id) => id !== meId()).map((id) =>
       `<label class="${mine.vote === id ? 'on' : ''}" data-vote="${esc(id)}"><input type="radio" name="lg-v" ${mine.vote === id ? 'checked' : ''} ${joined ? '' : 'disabled'} /> ${av(id)} ${esc(nameOf(id))}</label>`).join('')}</div></div>`;
   }
-  if (S.ph === 'guess' && mine.role?.liar && mine.gid === S.gid) {
+  if (amGuesser()) {
     return `<div class="lg-act"><div class="mine turn"><input id="lg-guess" maxlength="20" placeholder="제시어가 뭘까요? (주관식)" autocomplete="off" /><div class="row"><span>마지막 기회 · 한 번만</span><button id="lg-gsend">맞히기</button></div></div></div>`;
   }
   if (S.ph === 'end') return `<div class="lg-act">${resultHtml()}${lobbyHtml(true)}</div>`;
@@ -514,7 +521,7 @@ function actHtml() {
 function composer() {
   if (S && S.ph === 'join') return '';
   if (S && S.ph === 'talk' && turnId() === meId()) return ''; // 설명은 설명판 내 줄에서 (sayRowHtml)
-  if (S && S.ph === 'guess' && mine.role?.liar && mine.gid === S.gid) return ''; // 맞히는 라이어는 맞히기 칸만
+  if (amGuesser()) return ''; // 맞히는 라이어는 맞히기 칸만
   if (!canChat(meId())) return `<div class="lg-ro muted small">${share.me?.li ? '구경 중 — 채팅은 이번 판 참가자만 (반응 😂🤔👀은 돼요)' : '손님은 구경만 — 로그인하면 채팅·게임을 같이 해요'}</div>`;
   const canReady = (!S || S.ph === 'end') && players().some((p) => p.id === meId());
   const rb = canReady ? `<button class="ready${isReady(meId()) ? ' on' : ''}" id="lg-ready" title="${isReady(meId()) ? '누르면 레디 취소' : '준비됐으면 눌러요 — 모두 레디하면 5초 뒤 시작'}"><span class="box">${isReady(meId()) ? '✓' : ''}</span>레디</button>` : '';
@@ -551,7 +558,7 @@ function render() {
   composing = false; renderLater = false;
   countUnread();
   const tk = S && turnId() === meId() && meId() ? `${S.gid}:${S.n}:${S.turn}` : '';
-  if (tk && tk !== lockKey) { lockKey = tk; lockUntil = Date.now() + SAY_LOCK_MS; draft.say = draft.chat; draft.chat = ''; const c = $('lg-say'); if (c && c.dataset.mode === 'chat') c.value = ''; } // 미리 쓰던 채팅 글은 설명 칸으로 옮겨 줌(10장 ②) // 내 차례 시작 → 3초 잠금 · 설명 칸은 빈 칸으로(치던 채팅 글은 채팅 칸에)
+  if (tk && tk !== lockKey) { lockKey = tk; lockUntil = Date.now() + SAY_LOCK_MS; draft.say = ''; } // 설명 칸은 빈 칸으로 시작(12/17 사용자: 쓰던 채팅 글을 옮기지 않음 — 채팅 글은 차례 뒤 채팅 줄에 그대로) // 내 차례 시작 → 3초 잠금 · 설명 칸은 빈 칸으로(치던 채팅 글은 채팅 칸에)
   share.dot(share.hidden && needMe());
   const g = $('game');
   if (!g || !share.me) return;
@@ -605,6 +612,8 @@ function render() {
   if (rest) rest.onclick = () => { setWatch(true); lastRest = Date.now(); act('rest'); render(); share.ui.toast('관전할게요 — [다음 판 참가]로 언제든 돌아와요'); };
   const cs = $('lg-cat');
   if (cs) cs.onchange = (e) => { setup.cat = e.target.value; broadcast(); };
+  const ms = $('lg-mode');
+  if (ms) ms.onchange = (e) => { setup.mode = okMode(e.target.value); broadcast(); };
   const rb = $('lg-ready');
   if (rb) rb.onclick = () => { act('ready', !isReady(meId())); };
   // 스크롤: 채팅은 맨 아래를 보고 있었으면 따라 내려감(처음 안내 카드는 위) · 설명판은 지금 차례 줄이 보이게
@@ -649,7 +658,7 @@ function resultHtml() {
   const iWon = S.order.includes(meId()) && ((r.win === 'liar') === (r.liar === meId()));
   const pay = mine.gid === S.gid && mine.pay ? `<div class="t muted small">🪙 ${mine.pay.coins > 0 ? `+${mine.pay.coins}` : '오늘 코인 판 수를 다 썼어요'} · 오늘 ${Math.min(mine.pay.day_games, mine.pay.day_cap)}/${mine.pay.day_cap}판</div>` : '';
   return `<div class="res"><div class="t big">${head}${iWon ? ' <small class="tag">내가 이겼어요</small>' : ''}</div>${why ? `<div class="t muted">${why}</div>` : ''}
-    <div class="t">라이어 <b>${esc(liar)}</b> · 제시어 <b>${esc(r.word)}</b></div>${pay}</div>`;
+    <div class="t">${r.fool ? '🤪 바보 ' : ''}라이어 <b>${esc(liar)}</b> · 제시어 <b>${esc(r.word)}</b>${r.fool ? ` · 라이어가 받은 낱말 <b>${esc(r.fake)}</b>` : ''}</div>${pay}</div>`;
 }
 // ⏳ 판 도중에 온(또는 참가 안 한) 사람 — 판이 끝나면 레디로 같이 (12/17: 저절로 참가 없앰)
 function waitHtml() {
@@ -683,6 +692,10 @@ function lobbyHtml(after = false) {
   const cat = isHost()
     ? `<select id="lg-cat"><option value="any">아무거나</option>${CATS.map((x) => `<option value="${x.id}" ${setup.cat === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`
     : esc(c);
+  const mdName = MODES.find(([k]) => k === okMode(setup.mode))[1];
+  const mode = isHost()
+    ? `<select id="lg-mode" title="🤪 바보 = 라이어도 다른 낱말을 받아 자기가 라이어인 줄 몰라요">${MODES.map(([k, n]) => `<option value="${k}" ${okMode(setup.mode) === k ? 'selected' : ''}>${n}</option>`).join('')}</select>`
+    : esc(mdName);
   let mine2 = '';
   if (share.me.li && !dupMe() && (away.includes(meId()) || iWatch)) mine2 = `<div class="wait watch"><div>👀 <b>관전 중</b>이에요${away.includes(meId()) && !iWatch ? ' — 자리를 1분 넘게 비웠어요' : ''}</div><button class="go" id="lg-back">다음 판 참가</button></div>`;
   else if (seatFull()) mine2 = `<div class="wait note">방이 꽉 찼어요(${MAX_SEATS}명) — 구경하다 자리가 나면 같이 해요</div>`;
@@ -691,7 +704,7 @@ function lobbyHtml(after = false) {
   return `<div class="${after ? '' : 'lg-act '}lobby lg-room">
     <div class="cap"><b>표 1.</b> 참가자 (${ps.length}/${MAX_SEATS})</div>
     <div class="tbl"><table class="t"><tr><th style="width:26px" class="tc">#</th><th>이름</th><th style="width:96px">준비</th><th style="width:64px">비고</th></tr>${rows}</table></div>
-    <div class="kv"><span><b>레디</b> ${nR}/${ps.length}</span><span><b>시작</b> ${when}</span><span><b>주제</b> ${cat}</span>${ps.some((p) => p.id === meId()) ? '<button class="lnk" id="lg-rest" title="레디 안 하고 이번 판은 구경해요">관전하기</button>' : ''}</div>
+    <div class="kv"><span><b>레디</b> ${nR}/${ps.length}</span><span><b>시작</b> ${when}</span><span><b>주제</b> ${cat}</span><span><b>모드</b> ${mode}</span>${ps.some((p) => p.id === meId()) ? '<button class="lnk" id="lg-rest" title="레디 안 하고 이번 판은 구경해요">관전하기</button>' : ''}</div>
     ${mine2}</div>`;
 }
 function updateClock() {
@@ -720,7 +733,7 @@ async function moreMenu(id) {
 export function initLiar() {
   share.on('msg', onMsg);
   share.on('list', () => { render(); if (isHost()) broadcast(); });
-  share.on('room', (on) => { if (on) entered = Date.now(); if (!on) { S = null; idle.chat = []; idle.cc = 0; draft.say = draft.chat = draft.guess = ''; lastSent = ''; nextUntil = 0; away = []; setup = { cat: 'any' }; peek = false; seen = { gid: null, total: 0 }; Object.assign(mine, { gid: null, joined: false, role: null, pay: null, vote: null }); share.dot(false); } });
+  share.on('room', (on) => { if (on) entered = Date.now(); if (!on) { S = null; idle.chat = []; idle.cc = 0; draft.say = draft.chat = draft.guess = ''; lastSent = ''; nextUntil = 0; away = []; setup = { cat: 'any', mode: 'normal' }; peek = false; seen = { gid: null, total: 0 }; Object.assign(mine, { gid: null, joined: false, role: null, pay: null, vote: null }); share.dot(false); } });
   setInterval(() => { hostTick(); relay(); syncMine(); updateClock(); }, 250);
   if (import.meta.env.DEV) window.__liar = { get S() { return S; }, get mine() { return mine; }, get host() { return hostP()?.nick; }, start, act }; // 시험용(개발 서버만)
 }
