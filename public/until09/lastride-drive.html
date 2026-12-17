@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>마지막 퇴근길 — 2단계 주행 시안</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #04060b; overflow: hidden; color: #fff;
+    font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  /* 원래 09시 게임 칸 = 가로 최대 600px. 다리에서 PC 화면 가득 열림(25-gaiden-wide 와 같은 생각) */
+  #stage { position: fixed; top: 0; bottom: 0; left: 50%; transform: translateX(-50%); width: min(600px, 100vw); overflow: hidden; background: #000;
+    box-shadow: 0 0 30px rgba(0,0,0,.8); transition: width .9s cubic-bezier(.2,.7,.2,1); }
+  #stage.wide { width: 100vw; }
+  #stage canvas { position: absolute; top: 0; left: 50%; transform: translateX(-50%); display: block; }
+  #glare { position: fixed; inset: 0; pointer-events: none; z-index: 8; opacity: 0;
+    background: radial-gradient(ellipse 70% 60% at 50% 40%, rgba(245,250,255,1) 0%, rgba(220,235,255,.8) 45%, rgba(190,210,240,.3) 100%); }
+  #dark { position: fixed; inset: 0; background: #000; pointer-events: none; z-index: 7; opacity: 0; }
+  #frost { position: fixed; inset: 0; pointer-events: none; z-index: 6; opacity: 0; background-size: 100% 100%; }
+  /* 원래 09시 시계 */
+  #clock { position: fixed; left: 16px; top: 14px; z-index: 20; display: flex; flex-direction: column; gap: 5px; transition: opacity .6s; }
+  .seg-device { width: 8.6rem; height: 4.3rem; box-sizing: border-box; padding: 3px; border-radius: 13px; background: rgba(14,18,24,.5);
+    box-shadow: 0 4px 12px rgba(0,0,0,.25), inset 0 0 0 1px rgba(255,255,255,.22); }
+  .seg-screen { position: relative; width: 100%; height: 100%; box-sizing: border-box; border-radius: 10px; overflow: hidden; background: rgba(0,0,0,.55);
+    display: flex; align-items: center; justify-content: center; color: #e4ecff; }
+  .seg-digits { display: block; line-height: 0; filter: drop-shadow(0 0 1.5px rgba(190,210,255,.7)) drop-shadow(0 0 6px rgba(130,160,255,.22)); }
+  .seg-digits svg { height: 26px; width: auto; display: block; overflow: visible; }
+  .seg-digits .s { fill: currentColor; opacity: .035; } .seg-digits .s.on { opacity: 1; }
+  .seg-digits.cold { color: #f1f6ff; filter: drop-shadow(0 0 2px rgba(255,255,255,.95)) drop-shadow(0 0 9px rgba(200,220,255,.5)); }
+  .seg-unit { position: absolute; font-weight: 700; font-size: 8px; letter-spacing: .06em; color: rgba(220,230,255,.55); line-height: 1; top: 6px; left: 7px; }
+  .dash-sub { align-self: flex-start; padding: 3px 9px; border-radius: 8px; background: rgba(14,18,24,.5); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18);
+    font-size: 10.5px; font-weight: 700; color: rgba(255,255,255,.7); }
+  /* 갈림길 앞: 지금 차선이 어느 길인지 */
+  #laneHint { position: fixed; left: 50%; top: 11%; transform: translateX(-50%); z-index: 22; padding: 8px 16px; border-radius: 12px; font-size: 16px; font-weight: 800;
+    background: rgba(12,40,26,.82); box-shadow: inset 0 0 0 2px rgba(230,245,236,.7); color: #f2f7f3; opacity: 0; transition: opacity .3s; pointer-events: none; white-space: nowrap; }
+  #laneHint small { display: block; font-size: 11.5px; font-weight: 600; opacity: .75; text-align: center; margin-top: 2px; }
+  /* 성능 */
+  #perf { position: fixed; right: 12px; top: 12px; z-index: 30; padding: 8px 11px; border-radius: 12px; background: rgba(8,10,16,.82); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16);
+    font: 700 12px/1.5 ui-monospace, Consolas, monospace; color: #ffe8d6; text-align: right; min-width: 160px; }
+  #perf .ok { color: #7dff9b; } #perf .mid { color: #ffd166; } #perf .bad { color: #ff6b6b; }
+  #perf button { margin-top: 5px; border: 0; border-radius: 8px; padding: 5px 9px; font: inherit; font-family: inherit; font-weight: 800; background: #ff9a62; color: #20100a; cursor: pointer; }
+  #measure { position: fixed; right: 12px; top: 128px; z-index: 31; width: min(330px, 80vw); padding: 12px 14px; border-radius: 14px; background: rgba(8,10,16,.95);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); font-size: 13px; line-height: 1.55; display: none; }
+  #measure pre { margin: 6px 0; padding: 8px; border-radius: 8px; background: rgba(255,255,255,.07); font: 600 11.5px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; user-select: all; }
+  #measure button { border: 0; border-radius: 8px; padding: 6px 10px; font: inherit; font-weight: 800; background: #ff9a62; color: #20100a; cursor: pointer; margin-right: 6px; }
+  #measure .big { font-size: 22px; font-weight: 900; }
+  /* 시안 조작 */
+  #dock { position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 40; display: flex; flex-direction: column; align-items: center; gap: 5px; width: min(1000px, 98vw); }
+  .bar { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; justify-content: center; padding: 6px 9px; border-radius: 13px;
+    background: rgba(10,12,18,.82); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
+  .bar button { border: 0; border-radius: 9px; padding: 5px 9px; font: inherit; font-size: 12.5px; font-weight: 700; color: #fff; background: rgba(255,255,255,.12); cursor: pointer; }
+  .bar button.sel { background: #ff9a62; color: #20100a; }
+  .bar b { font-size: 12px; color: #ffd9c2; padding: 0 2px; }
+  .bar input[type=range] { width: min(380px, 50vw); accent-color: #ff9a62; }
+  #info { font: 700 12px/1.2 ui-monospace, Consolas, monospace; color: #ffe8d6; min-width: 230px; text-align: center; }
+  body.clean #dock, body.clean #perf, body.clean #measure { display: none !important; }
+  body.mini #dock .bar.more { display: none; }
+  body:not(.clean) .lrt-sub { bottom: max(19%, 132px); }
+  body.mini:not(.clean) .lrt-sub { bottom: max(19%, 62px); }
+  /* 3D 표지판이 있으니 화면 위 표지판 그림은 숨김 */
+  #lrt .lrt-sign { display: none !important; }
+  @media (max-width: 700px) { .bar button { padding: 4px 7px; font-size: 11.5px; } #info { min-width: 0; } }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="gameCanvas"></canvas></div>
+<div id="frost"></div>
+<div id="dark"></div>
+<div id="glare"></div>
+<div id="clock">
+  <div class="seg-device"><div class="seg-screen"><span class="seg-unit">PM</span><span id="clockDisplay" class="seg-digits"></span></div></div>
+  <div class="dash-sub">퇴근 09:00</div>
+</div>
+<div id="laneHint"></div>
+<div id="perf">재는 중…</div>
+<div id="measure"></div>
+<audio id="music" src="audio/lastride.mp3" preload="auto"></audio>
+<div id="dock">
+  <div class="bar">
+    <button id="bPlay">⏸</button><button id="bRe">↺ 처음부터</button>
+    <input id="slider" type="range" min="-22" max="372" step="0.1" value="-22">
+    <span id="info"></span><button id="bMini" title="H">▾ 접기</button>
+  </div>
+  <div class="bar more" id="chapters">
+    <b>장</b>
+    <button data-t="-22">프롤로그</button><button data-t="0">1장 엄마</button><button data-t="58">시내</button><button data-t="102">막간</button>
+    <button data-t="137">2장 · 다리</button><button data-t="212">갈림길 앞</button><button data-t="244">3장</button><button data-t="end">도착</button><button data-t="356">9시</button>
+  </div>
+  <div class="bar more">
+    <b>길</b><button data-route="lane">차선으로 고르기</button><button data-route="big">↑ 큰길 ①</button><button data-route="river">← 강변 ②</button><button data-route="short">→ 지름길 ③</button>
+    <b>버튼 3개</b><button data-love="ask">직접</button><button data-love="1">누름</button><button data-love="0">안 누름</button>
+  </div>
+  <div class="bar more">
+    <b>빠르기</b><button data-spd="1">1×</button><button data-spd="2">2×</button><button data-spd="4">4×</button>
+    <b>굽이</b><button data-curve="0">0</button><button data-curve="1">A</button><button data-curve="2">B</button>
+    <b>카메라</b><button data-cam="game">🚗 게임</button><button data-cam="wide">🎬 넓게</button>
+    <button id="bLite">⚡ 가볍게</button><button id="bSound">🔇 소리 켜기</button>
+  </div>
+</div>
+
+<script src="js/lib/three.min.js"></script>
+<script>
+// 07-car-models.js 가 쓰는 빛 번짐(원래 게임 06-scene 쪽에 있던 것)
+const GLOW_TEX = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.65)'); gr.addColorStop(0.6, 'rgba(255,255,255,0.15)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
+})();
+const glowMatCache = {};
+function glowSprite(color, size) {
+  const m = glowMatCache[color] || (glowMatCache[color] = new THREE.SpriteMaterial({ map: GLOW_TEX, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const s = new THREE.Sprite(m); s.scale.set(size, size, 1); return s;
+}
+</script>
+<script src="js/07-car-models.js"></script>
+<script src="js/19-curve-road.js"></script>
+<script src="js/34-lastride-story.js"></script>
+<script src="js/35-lastride-talk.js"></script>
+<script src="js/36-lastride-world.js"></script>
+<script src="js/28-lastride-radio.js"></script>
+<script>
+/* 2단계 시안: 대본(34·35) 그대로 + 3D 주행(36). 조작·부딪힘·갈림길 판정은 3단계.
+   ?t=초 · &route=big|river|short(고정) · &love=1|0 · &spd=2 · &curve=0|1|2 · &cam=wide · &lite=1 · &auto=0(저절로 가볍게 끔) · &wide=0|1 · &pause=1 · &clean=1 */
+const Q = new URLSearchParams(location.search);
+const S = window.LR_STORY;
+if (Q.get('clean') === '1') document.body.classList.add('clean');
+
+// ── 7세그먼트 시계(원래 09시와 같은 모양) ──
+const SEG_W = 10.4, SEG_H = 18, SEG_T = 2.4, SEG_G = 0.42, SEG_GAP = 3, SEG_COLON = 4.4;
+const SEG_MAP = { '0': 'abcdef', '1': 'bc', '2': 'abged', '3': 'abgcd', '4': 'fgbc', '5': 'afgcd', '6': 'afgedc', '7': 'abc', '8': 'abcdefg', '9': 'abcdfg', ' ': '' };
+function segPaths(ox) {
+  const t = SEG_T, h2 = t / 2, g = SEG_G, w = SEG_W, h = SEG_H;
+  const hz = yc => { const x1 = ox + g + h2, x2 = ox + w - g - h2; return `${x1},${yc} ${x1 + h2},${yc - h2} ${x2 - h2},${yc - h2} ${x2},${yc} ${x2 - h2},${yc + h2} ${x1 + h2},${yc + h2}`; };
+  const vt = (xc, y1, y2) => `${xc},${y1} ${xc + h2},${y1 + h2} ${xc + h2},${y2 - h2} ${xc},${y2} ${xc - h2},${y2 - h2} ${xc - h2},${y1 + h2}`;
+  const L = ox + h2, R = ox + w - h2, M = h / 2;
+  return { a: hz(h2), g: hz(M), d: hz(h - h2), f: vt(L, h2 + g, M - g), b: vt(R, h2 + g, M - g), e: vt(L, M + g, h - h2 - g), c: vt(R, M + g, h - h2 - g) };
+}
+function segInit(el, pattern) {
+  let x = 0, svg = ''; const cells = [];
+  for (const ch of pattern) {
+    if (ch === ':') { const cx = x + SEG_COLON / 2 - SEG_GAP / 2;
+      svg += `<circle class="s on" cx="${cx}" cy="${SEG_H * 0.32}" r="${SEG_T * 0.62}"/><circle class="s on" cx="${cx}" cy="${SEG_H * 0.68}" r="${SEG_T * 0.62}"/>`; cells.push(null); x += SEG_COLON; }
+    else { const ps = segPaths(x); svg += Object.entries(ps).map(([k, p]) => `<polygon class="s" data-k="${k}" data-i="${cells.length}" points="${p}"/>`).join(''); cells.push(true); x += SEG_W + SEG_GAP; }
+  }
+  el.innerHTML = `<svg viewBox="-1 -1 ${x - SEG_GAP + 2} ${SEG_H + 2}">${svg}</svg>`;
+  el._seg = cells.map((c, i) => c ? [...el.querySelectorAll(`polygon[data-i="${i}"]`)].reduce((o, p) => (o[p.dataset.k] = p, o), {}) : null);
+}
+let segLast = '';
+function segSet(el, txt) {
+  if (txt === segLast) return; segLast = txt;
+  [...txt.replace(/:/g, '')].forEach((ch, i) => { const cell = el._seg.filter(Boolean)[i]; const on = SEG_MAP[ch] || ''; for (const k in cell) cell[k].classList.toggle('on', on.includes(k)); });
+}
+const clockEl = document.getElementById('clockDisplay'); segInit(clockEl, '88:88:88');
+
+// ── 상태 ──
+let t = Q.has('t') ? +Q.get('t') : -22;
+let playing = Q.get('pause') !== '1';
+let spd = +(Q.get('spd') || 1);
+let CURVE = +(Q.get('curve') ?? 1);
+let CAM = Q.get('cam') || 'game';
+let LITE = Q.get('lite') === '1';
+const AUTO_Q = Q.get('auto') !== '0';
+let loveMode = Q.has('love') ? (Q.get('love') === '1' ? '1' : '0') : 'ask';
+const KEYS = Object.keys(S.CHOICES);
+const picks = {}, pickAt = {};
+function setAllPicks(v) { for (const k of KEYS) { picks[k] = v; pickAt[k] = null; } }
+setAllPicks(loveMode === 'ask' ? null : loveMode === '1');
+let routeFixed = ['big', 'river', 'short'].includes(Q.get('route')) ? Q.get('route') : null;
+let route = routeFixed || 'big', routeChosen = !!routeFixed && t >= S.FORK_T;
+const LANES = LR_WORLD.LANES;
+let myLane = 1;
+const laneRoute = l => (l === 0 ? 'river' : l === 3 ? 'short' : 'big');
+const routeLane = r => (r === 'river' ? 0 : r === 'short' ? 3 : 1);
+if (routeFixed) myLane = routeLane(routeFixed);
+
+let tl;
+const talk = makeLastrideTalk(document.body, { forkButtons: false, onChoice(key, at) { press(key, at); } });
+function rebuild() {
+  tl = buildLastrideTimeline(route, { mom: !!picks.mom, momAt: pickAt.mom, fear: !!picks.fear, fearAt: pickAt.fear, send: !!picks.send, sendAt: pickAt.send });
+  talk.setTimeline(tl);
+}
+function press(key, at) { if (picks[key] == null) { picks[key] = true; pickAt[key] = at; rebuild(); } }
+function activeKey() {
+  for (const k of KEYS) { const c = S.CHOICES[k];
+    if (picks[k] == null && t >= c.from && t < c.to && (!c.route || (routeChosen && route === c.route))) return k; }
+  return null;
+}
+
+// ── 3D ──
+window.CURVE_SPRITES_ON = true;
+const stage = document.getElementById('stage');
+const canvas = document.getElementById('gameCanvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LITE, powerPreference: 'high-performance' });
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 620);
+let dprCap = LITE ? 1 : 1.5, wideOn = false, sizeKey = '';
+const canWide = () => Q.get('wide') === '1' || (Q.get('wide') !== '0' && matchMedia('(hover: hover) and (pointer: fine)').matches && innerWidth >= 760);
+function layout() {
+  const w = wideOn ? innerWidth : Math.min(600, innerWidth), h = innerHeight;
+  const dpr = Math.min(devicePixelRatio || 1, dprCap) * (wideOn && !LITE ? 0.85 : 1);
+  const key = w + 'x' + h + '@' + dpr.toFixed(2);
+  if (key === sizeKey) return; sizeKey = key;
+  renderer.setPixelRatio(dpr); renderer.setSize(w, h);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+function setWide(on) {
+  if (on === wideOn) return;
+  wideOn = on; stage.classList.toggle('wide', on); layout();
+}
+addEventListener('resize', layout); layout();
+
+const world = buildLastrideWorld(scene, { lite: LITE });
+const me = createCarMesh('pony', 0xc0262e);
+me.mesh.position.set(LANES[myLane], 0, 0);
+scene.add(me.mesh);
+world.carLights(me.mesh);
+curveScene(scene);
+camera.position.set(0, 8, 12); camera.lookAt(0, 0, -20);
+world.prepare(renderer, camera);   // 셰이더 미리 준비
+
+// 다른 차(1·2장에 몇 대 — 다 집으로 가는 중) · 3단계에선 장애물이 됨
+const TRAFFIC_MODELS = ['santafe', 'sonata', 'grandeur', 'pony'], TRAFFIC_COL = [0x3b3848, 0x5c2e2e, 0x2c3645, 0x48444f, 0x6b6f78];
+const traffic = [];
+for (let i = 0; i < 4; i++) {
+  const c = createCarMesh(TRAFFIC_MODELS[i], TRAFFIC_COL[i]); c.mesh.visible = false; scene.add(c.mesh);
+  traffic.push({ mesh: c.mesh, on: false, lane: 0, x: 0, z: 0 });
+}
+curveScene(scene);
+let spawnCd = 1.5;
+function clearTraffic() { traffic.forEach(c => { c.on = false; c.mesh.visible = false; }); }
+function updateTraffic(dt, speed, kind) {
+  const busy = t < 60 ? 2.6 : t < 140 ? 4.2 : t < 205 ? 9 : 0;   // 시간이 갈수록 길이 빔
+  spawnCd -= dt;
+  if (busy && spawnCd <= 0 && speed > 30 && (kind === 'office' || kind === 'city' || kind === 'bridge')) {
+    const c = traffic.find(c => !c.on);
+    if (c) { let lane = Math.floor(Math.random() * 4); if (lane === myLane) lane = (lane + 2) % 4;
+      c.on = true; c.lane = lane; c.x = LANES[lane]; c.z = -330; c.mesh.visible = true; }
+    spawnCd = busy * (0.7 + Math.random() * 0.6);
+  }
+  for (const c of traffic) {
+    if (!c.on) continue;
+    c.z += speed * 0.42 * dt;   // 앞차가 더 느림 → 내가 따라잡음
+    if (c.lane === myLane && c.z > -40 && c.z < 6) { c.lane = c.lane === 0 ? 1 : c.lane === 3 ? 2 : (c.lane + (Math.random() < 0.5 ? -1 : 1)); }   // 3단계 전까지는 비켜 줌
+    c.x += (LANES[c.lane] - c.x) * Math.min(1, dt * 3);
+    c.mesh.position.set(c.x, 0, c.z);
+    if (c.z > 30) { c.on = false; c.mesh.visible = false; }
+  }
+}
+
+// ── 성에(화면 위 그림 한 장) ──
+(function makeFrost() {
+  const c = document.createElement('canvas'); c.width = 640; c.height = 360; const g = c.getContext('2d');
+  const r = (i) => { const x = Math.sin(i * 91.7 + 3.1) * 43758.5; return x - Math.floor(x); };
+  const edge = g.createRadialGradient(320, 180, 120, 320, 180, 380);
+  edge.addColorStop(0, 'rgba(220,235,255,0)'); edge.addColorStop(0.65, 'rgba(220,235,255,0.12)'); edge.addColorStop(1, 'rgba(235,245,255,0.75)');
+  g.fillStyle = edge; g.fillRect(0, 0, 640, 360);
+  g.strokeStyle = 'rgba(240,248,255,0.55)'; g.lineCap = 'round';
+  for (let i = 0; i < 70; i++) {   // 가장자리에서 안으로 자라는 얼음 가지
+    const side = i % 4; let x = side === 0 ? 0 : side === 1 ? 640 : r(i) * 640, y = side === 2 ? 0 : side === 3 ? 360 : r(i + 9) * 360;
+    let a = side === 0 ? 0 : side === 1 ? Math.PI : side === 2 ? Math.PI / 2 : -Math.PI / 2;
+    g.lineWidth = 1.4;
+    for (let s = 0; s < 6; s++) {
+      a += (r(i * 7 + s) - 0.5) * 0.9; const len = 10 + r(i * 3 + s) * 18;
+      const nx = x + Math.cos(a) * len, ny = y + Math.sin(a) * len;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke();
+      const b = a + (r(i + s) < 0.5 ? 0.9 : -0.9); g.beginPath(); g.moveTo(nx, ny); g.lineTo(nx + Math.cos(b) * len * 0.5, ny + Math.sin(b) * len * 0.5); g.stroke();
+      x = nx; y = ny;
+    }
+  }
+  document.getElementById('frost').style.backgroundImage = `url(${c.toDataURL()})`;
+})();
+
+// ── 소리 (1단계 시안과 같음) ──
+let ac = null, sfx = null, radio = null, duck = null;
+const music = document.getElementById('music');
+function soundOn() {
+  if (ac) { ac.resume(); return; }
+  ac = new (window.AudioContext || window.webkitAudioContext)();
+  const src = ac.createMediaElementSource(music);
+  duck = ac.createGain(); duck.gain.value = 0.54; duck.connect(ac.destination);
+  radio = makeRadioChain(ac, src, duck); radio.setOn(true); radio.setStatic(0.12);
+  sfx = makeLastrideSfx(ac);
+}
+let soundIsOn = false;
+document.getElementById('bSound').onclick = e => {
+  soundIsOn = !soundIsOn;
+  if (soundIsOn) soundOn(); else { if (ac) ac.suspend(); music.pause(); }
+  e.target.textContent = soundIsOn ? '🔊 소리 끄기' : '🔇 소리 켜기';
+};
+function musicPos(t) {
+  if (t < 0 || t > S.END_T + 2) return null;
+  if (route === 'short' && t >= 301) return null;
+  const len = music.duration || 168;
+  return t >= 293 ? t - 293 : t % len;
+}
+function callOn(t) { let c = null; for (const e of tl) { if (e.t > t) break; if (e.type === 'call') c = e; } return c && (c.phase === 'on' || c.phase === 'ring'); }
+function updateAudio() {
+  if (!soundIsOn || !ac) return;
+  const pos = musicPos(t);
+  if (pos == null || !playing || spd !== 1) { if (!music.paused) music.pause(); }
+  else { if (music.paused) { music.currentTime = pos; music.play().catch(() => {}); } else if (Math.abs(music.currentTime - pos) > 0.8) music.currentTime = pos; }
+  const endFade = t > S.END_T - 3 ? Math.max(0, (S.END_T + 2 - t) / 5) : 1;
+  duck.gain.setTargetAtTime((callOn(t) ? 0.16 : 0.54) * endFade, ac.currentTime, 0.25);
+  radio.setStatic(t >= 285 ? (route === 'short' ? 0.85 : route === 'river' ? 0.35 : 0.15) : 0.12);
+}
+function fireSfx(t0, t1) {
+  if (!sfx || t1 - t0 > 1) return;
+  for (const e of tl) { if (e.t > t1) break; if (e.t <= t0) continue;
+    if (e.type === 'sfx') sfx.play(e.name);
+    if (e.type === 'call' && e.phase === 'on') sfx.play('pickup');
+    if (e.type === 'call' && e.phase === 'ring') sfx.play('ring');
+    if (e.type === 'sms' && e.from !== 'me') sfx.play('chime'); }
+}
+
+// ── 조작 ──
+const slider = document.getElementById('slider'), info = document.getElementById('info'), laneHint = document.getElementById('laneHint');
+function seek(nt) {
+  t = nt; clearTraffic();
+  if (loveMode === 'ask') { let ch = false; for (const k of KEYS) if (t < S.CHOICES[k].from && picks[k] != null) { picks[k] = null; pickAt[k] = null; ch = true; } if (ch) rebuild(); }
+  if (!routeFixed && t < S.FORK_T && routeChosen) { routeChosen = false; route = 'big'; rebuild(); }
+  if (routeFixed && t >= S.FORK_T - 6) { myLane = routeLane(routeFixed); }
+  if (routeFixed) { routeChosen = t >= S.FORK_T; }
+  if (t < 140 || !canWide()) setWide(false);
+}
+slider.oninput = () => seek(+slider.value);
+document.getElementById('bPlay').onclick = () => { playing = !playing; };
+document.getElementById('bRe').onclick = () => { seek(-22); playing = true; };
+document.querySelectorAll('#chapters button[data-t]').forEach(b => b.onclick = () => {
+  const v = b.dataset.t; seek(v === 'end' ? S.ARRIVE[route] - 9 : +v); playing = true;
+});
+document.querySelectorAll('[data-route]').forEach(b => b.onclick = () => {
+  const v = b.dataset.route;
+  routeFixed = v === 'lane' ? null : v;
+  if (routeFixed) { route = routeFixed; myLane = routeLane(route); routeChosen = t >= S.FORK_T; }
+  else if (t >= S.FORK_T) { route = laneRoute(myLane); routeChosen = true; }
+  rebuild(); syncButtons();
+});
+document.querySelectorAll('[data-love]').forEach(b => b.onclick = () => {
+  const v = loveMode = b.dataset.love;
+  for (const k of KEYS) { picks[k] = v === 'ask' ? (t >= S.CHOICES[k].to ? false : null) : v === '1'; pickAt[k] = null; }
+  rebuild(); syncButtons();
+});
+document.querySelectorAll('[data-spd]').forEach(b => b.onclick = () => { spd = +b.dataset.spd; syncButtons(); });
+document.querySelectorAll('[data-curve]').forEach(b => b.onclick = () => { CURVE = +b.dataset.curve; syncButtons(); });
+document.querySelectorAll('[data-cam]').forEach(b => b.onclick = () => { CAM = b.dataset.cam; syncButtons(); });
+document.getElementById('bLite').onclick = () => { LITE = !LITE; dprCap = LITE ? 1 : 1.5; world.setQuality(LITE ? 1 : 0); sizeKey = ''; layout(); syncButtons(); };
+function syncButtons() {
+  document.querySelectorAll('[data-route]').forEach(b => b.classList.toggle('sel', b.dataset.route === (routeFixed || 'lane')));
+  document.querySelectorAll('[data-love]').forEach(b => b.classList.toggle('sel', b.dataset.love === loveMode));
+  document.querySelectorAll('[data-spd]').forEach(b => b.classList.toggle('sel', +b.dataset.spd === spd));
+  document.querySelectorAll('[data-curve]').forEach(b => b.classList.toggle('sel', +b.dataset.curve === CURVE));
+  document.querySelectorAll('[data-cam]').forEach(b => b.classList.toggle('sel', b.dataset.cam === CAM));
+  document.getElementById('bLite').classList.toggle('sel', LITE);
+}
+const toggleMini = () => { document.body.classList.toggle('mini'); document.getElementById('bMini').textContent = document.body.classList.contains('mini') ? '▴ 펴기' : '▾ 접기'; };
+document.getElementById('bMini').onclick = toggleMini;
+function move(d) {
+  if (routeFixed && t >= S.FORK_T - 6) return;   // 길을 고정했으면 갈림길 앞에선 그 차선에 둠
+  if (t >= S.FORK_T && routeChosen && t > (S.ARRIVE[route] - 3)) return;   // 서는 중
+  myLane = Math.max(0, Math.min(3, myLane + d));
+}
+addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') move(-1);
+  if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') move(1);
+  const ak = e.key === 'Enter' && activeKey(); if (ak) { press(ak, t); e.preventDefault(); }
+  if (e.key === ' ') { playing = !playing; e.preventDefault(); }
+  if (e.key === 'h' || e.key === 'H') toggleMini();
+});
+// 휴대폰: 화면 왼쪽·오른쪽 반을 누르면 차선 바꾸기
+stage.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') move(e.clientX < innerWidth / 2 ? -1 : 1); });
+
+// ── 성능 재기 ──
+const perfEl = document.getElementById('perf'), measEl = document.getElementById('measure');
+let pFrames = 0, pMax = 0, pLast = performance.now(), slowWin = 0, fpsNow = 60;
+let meas = null;   // 30초 재기
+function gpuName() {
+  try { const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (e) { return '?'; }
+}
+function startMeasure() {
+  meas = { start: performance.now(), frames: [], draw: 0, tri: 0, sec: [], secN: 0, secStart: performance.now(), t0: t };
+  measEl.style.display = 'block'; measEl.innerHTML = '⏱ <b>30초 재는 중…</b> 그대로 두세요(창을 바꾸지 마세요).';
+}
+function measureFrame(ms, now) {
+  if (!meas) return;
+  meas.frames.push(ms);
+  const ri = renderer.info.render; meas.draw = Math.max(meas.draw, ri.calls); meas.tri = Math.max(meas.tri, ri.triangles);
+  meas.secN++; if (now - meas.secStart >= 1000) { meas.sec.push(meas.secN * 1000 / (now - meas.secStart)); meas.secN = 0; meas.secStart = now; }
+  const el = (now - meas.start) / 1000;
+  if (el < 30) { if (meas.frames.length % 30 === 0) measEl.innerHTML = `⏱ <b>재는 중… ${Math.ceil(30 - el)}초</b> 그대로 두세요.`; return; }
+  const f = meas.frames.slice(5), avg = f.length * 1000 / f.reduce((a, b) => a + b, 0);
+  const worst = Math.min(...meas.sec), mx = Math.max(...f);
+  const n50 = f.filter(x => x > 50).length, n100 = f.filter(x => x > 100).length;
+  const ok = avg >= 55 && worst >= 50 && n100 === 0;
+  const txt = `마지막 퇴근길 2단계 · ${new Date().toLocaleString('ko-KR')}\n` +
+    `평균 ${avg.toFixed(1)} fps · 가장 느린 1초 ${worst.toFixed(0)} fps\n` +
+    `가장 긴 프레임 ${mx.toFixed(0)}ms · 50ms 넘음 ${n50}번 · 100ms 넘음 ${n100}번\n` +
+    `그리기 ${meas.draw} · 삼각형 ${(meas.tri / 1000).toFixed(1)}k · 해상도 ${renderer.getPixelRatio().toFixed(2)} · ${wideOn ? '넓은 화면' : '600px 칸'} · 가볍게 ${world.quality}${LITE ? '+LITE' : ''}\n` +
+    `구간 ${S.ARRIVE ? lastrideClock(meas.t0) : ''}~${lastrideClock(t)} · 화면 ${innerWidth}×${innerHeight} · 배율 ${devicePixelRatio}\n${gpuName()}\n${navigator.userAgent}`;
+  measEl.innerHTML = `<div class="big">${ok ? '✅ 통과' : '⚠️ 느림'}</div><div>평균 <b>${avg.toFixed(0)} fps</b> · 가장 긴 프레임 <b>${mx.toFixed(0)}ms</b></div>` +
+    `<pre>${txt.replace(/</g, '&lt;')}</pre><button id="mCopy">📋 복사</button><button id="mClose">닫기</button>`;
+  document.getElementById('mCopy').onclick = () => navigator.clipboard && navigator.clipboard.writeText(txt).then(() => { document.getElementById('mCopy').textContent = '✅ 복사됨'; });
+  document.getElementById('mClose').onclick = () => { measEl.style.display = 'none'; };
+  meas = null;
+}
+
+// ── 매 프레임 ──
+const darkEl = document.getElementById('dark'), glareEl = document.getElementById('glare'), frostEl = document.getElementById('frost');
+let prev = performance.now(), camX = 0, glareT = -1, lastFrost = -1, lastDark = -1;
+const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmpV = new THREE.Vector3();
+rebuild(); syncButtons();
+function frame(now) {
+  const rawMs = now - prev; prev = now;
+  const rdt = Math.min(0.1, rawMs / 1000);
+  const t0 = t;
+  if (playing) t = Math.min(S.LOCK_T, t + rdt * spd);
+  if (playing && t >= S.LOCK_T) playing = false;
+  // 갈림길: 240초 그 순간의 차선 = 길
+  if (!routeChosen && t >= S.FORK_T) { route = routeFixed || laneRoute(myLane); routeChosen = true; rebuild(); }
+  { let ch = false; for (const k of KEYS) if (picks[k] == null && t >= S.CHOICES[k].to) { picks[k] = false; ch = true; } if (ch) rebuild(); }
+  fireSfx(t0, t);
+  // 다리에서 PC 화면 가득(눈빛 번쩍)
+  if (t >= 140 && t0 < 140 && canWide()) { glareT = 0; }
+  if (glareT >= 0) { glareT += rdt; if (glareT > 0.35 && !wideOn) setWide(true); const o = glareT < 0.35 ? glareT / 0.35 : Math.max(0, 1 - (glareT - 0.35) / 1.1); glareEl.style.opacity = (o * 0.9).toFixed(3); if (glareT > 1.5) { glareT = -1; glareEl.style.opacity = 0; } }
+  else if (t >= 140 && !wideOn && canWide() && rdt * spd < 1) setWide(true);
+
+  const dt = playing ? rdt * spd : 0;
+  const w = world.update(t, dt, { route, chosen: routeChosen, lane: myLane });
+  updateTraffic(dt, w.speed, w.kind);
+  me.mesh.position.x += (LANES[myLane] - me.mesh.position.x) * Math.min(1, rdt * 10);
+  me.mesh.rotation.z = (me.mesh.position.x - LANES[myLane]) * 0.02;
+  curveTick(w.dist * (113.2 / 60) / 100, 100, 113.2, CURVE, false);
+
+  // 카메라: 달릴 땐 게임 그대로 · 도착해서 서면 천천히 넓게
+  const x = me.mesh.position.x;
+  const arrive = routeChosen ? Math.max(0, Math.min(1, (t - S.ARRIVE[route] + 1.5) / 6)) : 0;
+  const k = CAM === 'wide' ? 1 : arrive * arrive * (3 - 2 * arrive);
+  camPos.set(x * 0.8, 8, 12).lerp(tmpV.set(x * 0.3, route === 'short' && routeChosen ? 4.2 : 5.4, 15), k);
+  camLook.set(x * 0.8, 0, -20).lerp(tmpV.set(0, 3.2, -34), k);
+  camera.position.copy(camPos); camera.lookAt(camLook);
+  if (t < 0) camera.position.y += Math.sin(now / 900) * 0.04;
+
+  // 프롤로그는 어둡게(컷신은 4단계) · 성에 · 시계
+  const dark = t < -4 ? 0.88 : t < 0 ? 0.88 * (-t / 4) : 0;
+  if (Math.abs(dark - lastDark) > 0.004) { darkEl.style.opacity = dark.toFixed(3); lastDark = dark; }
+  const frost = Math.max(0, Math.min(1, (t - 270) / 90)) * 0.5 + w.stall * 0.5;
+  if (Math.abs(frost - lastFrost) > 0.004) { frostEl.style.opacity = frost.toFixed(3); lastFrost = frost; }
+  const showClock = t >= 0 && t < S.END_T;
+  document.getElementById('clock').style.opacity = showClock ? 1 : 0;
+  if (showClock) { segSet(clockEl, lastrideClock(t)); clockEl.classList.toggle('cold', t > S.END_T - 30); }
+  // 갈림길 앞: 지금 차선이 어느 길인지
+  const hintOn = !routeChosen && t >= 226 && t < S.FORK_T;
+  if (hintOn) { const r = laneRoute(myLane); laneHint.innerHTML = `${S.ROUTE_NAME[r]}<small>←/→ 로 차선을 바꿔 길을 골라요 · ${Math.ceil(S.FORK_T - t)}</small>`; }
+  laneHint.style.opacity = hintOn ? 1 : 0;
+
+  const signal = t < 200 ? 4 : t < 217 ? 3 : t < S.FORK_T ? 2 : route === 'short' ? (t < 262 ? 1 : 0) : route === 'river' ? 1 : 2;
+  talk.render(t, { route: routeChosen ? route : null, picks, signal });
+  renderer.render(scene, camera);
+
+  slider.value = t;
+  info.textContent = (t < 0 ? '프롤로그 ' : 'PM ' + lastrideClock(t) + ' ') + `· ${w.kind} · ${Math.round(w.speed * 1.2)}km/h` + (playing ? '' : ' ⏸') + (spd !== 1 ? ' ' + spd + '×' : '');
+  document.getElementById('bPlay').textContent = playing ? '⏸' : '▶';
+  updateAudio();
+
+  // 성능: 0.5초마다 표시 · 느리면 저절로 가볍게(눈 → 먼 도시 → 해상도)
+  pFrames++; if (rawMs > pMax) pMax = rawMs;
+  measureFrame(rawMs, now);
+  if (now - pLast >= 500) {
+    fpsNow = Math.round(pFrames * 1000 / (now - pLast));
+    const ri = renderer.info.render, cls = fpsNow >= 50 ? 'ok' : fpsNow >= 35 ? 'mid' : 'bad';
+    perfEl.innerHTML = `<span class="${cls}">${fpsNow} FPS</span> (가장 긴 ${pMax.toFixed(0)}ms)<br>그리기 ${ri.calls} · 삼각형 ${(ri.triangles / 1000).toFixed(1)}k<br>해상도 ${renderer.getPixelRatio().toFixed(2)} · 가볍게 ${world.quality}<br><button id="bMeasure">⏱ 30초 재기</button>`;
+    document.getElementById('bMeasure').onclick = startMeasure;
+    if (AUTO_Q && playing && !document.hidden) {
+      slowWin = fpsNow < 48 ? slowWin + 1 : 0;
+      if (slowWin >= 4) {   // 2초 동안 느리면 한 단계 가볍게
+        slowWin = 0;
+        if (world.quality < 2) world.setQuality(world.quality + 1);
+        else if (dprCap > 1) { dprCap = 1; sizeKey = ''; layout(); }
+      }
+    }
+    pFrames = 0; pMax = 0; pLast = now;
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__drive = { get t() { return t; }, seek, get route() { return route; }, get lane() { return myLane; }, set lane(v) { myLane = v; }, picks, renderer, world, startMeasure };
+</script>
+</body>
+</html>
