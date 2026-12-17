@@ -30,6 +30,7 @@ export default defineConfig({
         wishmap: fileURLToPath(new URL('./wishmap.html', import.meta.url)), // 🕸️ 소원 마인드맵 시안 (docs/dev/xmas.md)
         homeMock: fileURLToPath(new URL('./home-mock.html', import.meta.url)), // 🏠 내 집 0단계 시안 (docs/dev/home.md)
         memoMock: fileURLToPath(new URL('./memo-mock.html', import.meta.url)), // 📝 필기 노트 미니게임 0단계 시안 (docs/dev/memo.md)
+        memoWorld: fileURLToPath(new URL('./memo-world-mock.html', import.meta.url)), // 📝 필기 노트 대개편 0단계 시안 (docs/dev/memo.md 9장)
         memo: fileURLToPath(new URL('./memo.html', import.meta.url)), // 📝 필기 노트(수업 중 미니게임) — docs/dev/memo.md
         admin: fileURLToPath(new URL('./admin.html', import.meta.url)), // 🛠️ 관리자 화면 (src/admin/, HANDOVER A-01·A-07)
       },
