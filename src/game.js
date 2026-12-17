@@ -4,7 +4,7 @@ import { Vector3 } from 'three';
 import { PADDLE_OFFSET, CHAR_Z } from './scene.js';
 import { HAND_R } from './hands.js';
 import { applyLook, smashFx } from './items.js';
-import { computeShot, hitOrder, LET_LATE, WIN_SCORE } from './match.js';
+import { computeShot, hitOrder, LET_LATE, SERVE_AUTO, SERVE_CD, WIN_SCORE } from './match.js';
 import * as A from './audio.js';
 import { smashLookId, SMASH_LOOKS } from './smashLook.js';
 import { CUT_INFO } from './smashCut.js';
@@ -156,6 +156,7 @@ export class Game {
   }
 
   destroy() {
+    this.serveCdStop();
     if (!this.spectator) matchCatStop();
     window.removeEventListener('pointermove', this.onMove);
     window.removeEventListener('pointerdown', this.onDown);
@@ -349,6 +350,30 @@ export class Game {
     char.swingBlock = block;
   }
 
+  // ⏱️ 자동 서브 카운트다운: 마지막 SERVE_CD초에 3·2·1 (모든 화면, match.js SERVE_AUTO)
+  serveCdFrame() {
+    const cd = this.serveCd;
+    if (!cd) return;
+    if (this.phase !== 'serve') { this.serveCdStop(); return; }
+    const left = cd.at - performance.now() / 1000;
+    const n = left > SERVE_CD ? 0 : Math.max(1, Math.ceil(left));
+    if (n === cd.n || (n === 0 && !cd.n)) return;
+    cd.n = n;
+    const el = document.getElementById('serve-cd');
+    if (!el) return;
+    const who = this.order[this.turn], mine = this.isMe(who.side, who.slot);
+    el.innerHTML = `<b>${n}</b><small>${mine ? '자동 서브까지' : '자동 서브'}</small>`;
+    el.className = '';
+    void el.offsetWidth; // 숫자마다 애니메이션 다시
+    el.className = 'show' + (mine ? ' mine' : '');
+    A.playCountdown('beep');
+  }
+  serveCdStop() {
+    this.serveCd = null;
+    const el = document.getElementById('serve-cd');
+    if (el) { el.className = ''; el.innerHTML = ''; }
+  }
+
   tossPos(side) {
     return [this.tossX, TY + 0.1, sideSign(side) * HIT_Z];
   }
@@ -356,7 +381,8 @@ export class Game {
   // 업적용 기록 (이벤트를 받을 때마다, 화면 처리 전에. this.net.incoming은 아직 이전 공)
   trackAch(ev) {
     const a = this.ach;
-    const mine = ev.slot !== undefined || ev.side !== undefined ? this.isMe(ev.side, ev.slot ?? 0) : false;
+    // ⏱️ 자동 서브는 내가 친 공으로 세지 않음 (서브·에이스 업적 등)
+    const mine = (ev.slot !== undefined || ev.side !== undefined ? this.isMe(ev.side, ev.slot ?? 0) : false) && !ev.auto;
     if (ev.type === 'shot') {
       if (this.mode !== 'ai') a.rallyMax = Math.max(a.rallyMax, ev.rally);
       if (mine) {
@@ -452,6 +478,8 @@ export class Game {
         this.focusRally = 0;
         this.predicted = null;
         this.hud.stats(this.stats);
+        // ⏱️ 자동 서브까지 남은 시간 (이 PC 시계로 셈, serveCdFrame)
+        this.serveCd = ev.auto ? { at: performance.now() / 1000 + ev.auto, n: 0 } : null;
         {
           const who = this.order[this.turn];
           const mine = this.isMe(who.side, who.slot);
@@ -467,7 +495,12 @@ export class Game {
         this.segs = segs;
         this.played = new Set([0]);
         this.expect = { ...ideal, slot, whiffed: false };
-        if (this.isMe(ev.side, slot)) this.hud.hint('공이 떨어질 때 마우스를 누른 채로 위로 쓱! (↖ ↑ ↗)');
+        this.serveCdStop();
+        if (ev.auto) { // ⏱️ 자동 서브: 방장이 대신 치므로 내 화면에선 칠 공이 아님
+          const mineAuto = this.isMe(ev.side, slot);
+          if (mineAuto) { this.expect = null; this.hud.hint(''); }
+          if (!this.spectator) this.hud.toast(mineAuto ? `⏱️ ${SERVE_AUTO}초가 지나서 자동으로 서브했어요` : '⏱️ 자동 서브!', 2200);
+        } else if (this.isMe(ev.side, slot)) this.hud.hint('공이 떨어질 때 마우스를 누른 채로 위로 쓱! (↖ ↑ ↗)');
         break;
       }
       case 'shot': {
@@ -491,7 +524,7 @@ export class Game {
           if (!(wasPredicted && this.smash && Math.abs(this.smash.t0 - ev.t0) < 1e-6)) this.startSmash(ev.t, ev.t0, ev.side, ev.slot ?? 0, ev.p, ev.fx || this.fxOf(ev.side, ev.slot ?? 0), !!ev.cut);
           if (this.smash) this.smash.segs = this.segs;
           else if (!mine) this.charOf(ev.side, ev.slot ?? 0).swingT = performance.now() / 1000; // 너무 늦게 온 소식: 연출 없이
-        } else if (!mine) this.charOf(ev.side, ev.slot ?? 0).swingT = performance.now() / 1000;
+        } else if (!mine || ev.auto) this.charOf(ev.side, ev.slot ?? 0).swingT = performance.now() / 1000; // ⏱️ 자동 서브는 내 것도 여기서 휘두름
         this.turn = ev.turn ?? (this.turn + 1) % this.order.length;
         // 전설 머리·얼굴 반응 (보기만): 친 사람은 스매시·퍼펙트, 모두 랠리 횟수(불꽃이 커짐)
         const hitter = this.charOf(ev.side, ev.slot ?? 0);
@@ -617,6 +650,7 @@ export class Game {
 
     this.decideHit(now);
     this.waitFrame(now);
+    this.serveCdFrame();
     this.smashFrame(now);
     if (this.smashFly) { // 💥 스매시 꼬리: 받아치거나 점수가 나면 그 자리에서 사라짐
       if (this.smashFly.segs !== this.segs) { w.smashLook.flyEnd(); this.smashFly = null; }

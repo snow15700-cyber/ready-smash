@@ -343,3 +343,15 @@ html.lite-glass .break-banner { backdrop-filter: none; -webkit-backdrop-filter: 
 #vpick button span { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
 #vpick button kbd { font: 700 11px system-ui; opacity: .6; }
 @media (pointer: coarse) { #vpick kbd { display: none; } }
+/* ⏱️ 자동 서브 카운트다운 3·2·1 (game.js serveCdFrame) — 서브할 사람 화면은 노랗게, 다른 사람은 하얗게 */
+#serve-cd { position: absolute; top: 42%; left: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; pointer-events: none; opacity: 0; font-family: 'Jua', system-ui, sans-serif; }
+#serve-cd b { font-size: 64px; line-height: 1; color: #fff; -webkit-text-stroke: 8px rgba(43,42,51,.55); paint-order: stroke fill; }
+#serve-cd small { margin-top: 4px; font-size: 16px; color: #fff; background: rgba(43,42,51,.6); padding: 3px 12px; border-radius: 999px; }
+#serve-cd.mine b { color: #ffc21a; -webkit-text-stroke-color: #fff; filter: drop-shadow(0 0 12px rgba(255,190,40,.6)); }
+#serve-cd.show { animation: serveCd 1s ease-out forwards; }
+@keyframes serveCd {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(1.5); }
+  18% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: .25; transform: translate(-50%, -50%) scale(.92); }
+}
