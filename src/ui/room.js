@@ -1,3 +1,4 @@
+import { noteMatch } from './plazaChat.js';
 import { account, annivEvent, getH2H, matchAch, matchFinish, matchJoin, matchKim, matchPeople, myEquip, myTitle, newMatchId } from '../account.js';
 import { titleText } from '../achievements.js';
 import { initAudio, playUI } from '../audio.js';
@@ -120,6 +121,7 @@ function quitSettle(goneP) {
   r.result = `🏃 ${win ? '승리' : '패배'} ${sc[me]} : ${sc[1 - me]} (${win ? '상대가' : '우리 팀이'} 나감)`;
   if (sc[0] + sc[1] < 5) { r.noCoins = true; return account.loggedIn ? ' (너무 일찍 끝나서 기록·코인은 없어요)' : ''; }
   saveResult(r.mode, win, g.stats, g.achSummary(sc), { pts: sc[0] + sc[1] });
+  noteMatch(win, g.ach?.rallyMax); // 💬 채팅 '경기 끝' 장면
   return account.loggedIn ? ' · 그때 점수로 정산해요' : '';
 }
 

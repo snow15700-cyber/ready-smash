@@ -69,6 +69,7 @@ export function applyServerCatch(id, best) {
 }
 const save = () => { if (online) return; try { localStorage.setItem(KEY, JSON.stringify(dex)); localStorage.setItem(PKEY, JSON.stringify(paddles)); } catch { /* 저장 안 됨 */ } };
 
+export const dexHave = () => SPECIES.filter((s) => dex[s.id]?.n > 0).length; // 💬 채팅 '도감 O/O' (ui/plazaChat.js)
 export const fishCount = () => SPECIES.reduce((n, s) => n + (dex[s.id]?.n || 0), 0);
 export const ownedPaddles = () => paddles;
 // 잡은 것 기록 → { first: 도감에 처음, rec: 그 종 최고 기록 } (물고기·잡동사니)

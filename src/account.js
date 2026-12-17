@@ -357,7 +357,12 @@ export async function loadShop() {
 // 뽑기. 결과 { status: ok | no_coins | empty | error, results: [{ item, grade, dup, pieces }] }
 export async function gacha(pool, count) {
   if (!account.loggedIn) return { status: 'guest' };
-  return takeShop(await call('pingpong_gacha', { p_token: token(), p_pool: pool, p_count: count }));
+  const r = takeShop(await call('pingpong_gacha', { p_token: token(), p_pool: pool, p_count: count }));
+  if (r.status === 'ok') { // 💬 채팅 '🛒 뽑기 뒤' 장면 (ui/plazaChat.js) — 가장 좋은 등급만 기억
+    const rank = { legend: 1, myth: 2 };
+    account.lastGacha = { t: Date.now(), top: Math.max(0, ...(r.results || []).map((x) => rank[x.grade] || 0)) };
+  }
+  return r;
 }
 // 직접 구매(pay 'coins') 또는 조각 교환(pay 'pieces'). status ok | owned | no_coins | no_pieces
 export async function buyItem(item, pay) {

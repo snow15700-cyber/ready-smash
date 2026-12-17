@@ -16,7 +16,7 @@ import { initAudio, playUI } from '../audio.js';
 import { PLAZA } from '../arena-plaza.js';
 import { AI_NAME, KIM_ID } from '../match.js';
 import { BREADS, KIM_READY_MS } from '../plazaKim.js';
-import { breakLines } from '../breaks.js';
+import { breakAt, breakLines, nowMs as breakNow } from '../breaks.js';
 import { boardsFrame } from './plazaBoards.js';
 import { gachaFocus, gachaFrame, gachaIntro } from './plazaGacha.js';
 import { windowFrame, winFresh } from './plazaWinCam.js';
@@ -27,8 +27,11 @@ import { joinPlaza, makeCode } from '../net.js';
 import { cleanWalk, createPlazaView, planWalk, posAt } from '../plazaView.js';
 import { addons, plazaApi } from './plazaAddons.js';
 import { initKeys } from './plazaKeys.js'; // ⌨️ WASD 걷기
-import { doEmote, emotePanelHtml } from './plazaEmote.js';
-import { CHAT_CATS, PHRASES, myPhrase, phraseHint, phraseText } from './plazaChat.js';
+import { doEmote } from './plazaEmote.js';
+import { PHRASES, lastMatchInfo, myPhrase, phraseText } from './plazaChat.js';
+import { initQuickChat } from './quickChat.js';
+import { BF_BOAT, FOUNTAIN, PIER } from '../campusLayout.js';
+import { SEASON_XMAS } from '../xmas/flag.js';
 import { logDebug, logNews, logSay } from './plazaLog.js';
 import { createPlazaSky } from '../plazaSky.js';
 import { AI_LOOK, startAI } from './ai.js';
@@ -290,6 +293,8 @@ function onMsg(link, m) {
   pz.lastSay.set(m.id, now);
   view.say(m.id, text);
   logSay(pz.people.get(m.id).nick, text, pz.people.get(m.id).guest); // 📜 기록 창
+  { const q = pz.people.get(m.id), a = q.w && posAt(q.w, Date.now()), me = posAt(pz.myW, Date.now()); // 💬 15m 안이면 2번 대답 대상
+    if (a) qc.heard(q, String(m.c), m.v, Math.hypot(a[0] - me[0], a[1] - me[1])); }
   for (const a of addons()) a.onSay?.(pz.people.get(m.id), text);
 }
 
@@ -658,48 +663,43 @@ $('pz-table').addEventListener('click', (e) => {
 // 자리 비움: 탁구대에 서 있는 동안 누르기·키 입력이 있으면 '아직 있어요'
 for (const ev of ['pointerdown', 'keydown', 'wheel']) addEventListener(ev, () => { if (pz.seat) pz.lastAct = Date.now(); }, { passive: true });
 
-// ───── 정해진 채팅 ─────
-// 채팅 창 위 분류 5칸: 👋 인사 · 🏓 탁구 · 🎣 낚시 · 🚗 09시 · 😀 감정표현 (plaza/basics.md 2-2, 감정표현은 ui/plazaEmote.js)
-// 처음엔 인사, 그 뒤로는 마지막에 본 분류. 숫자가 없는 문구(오늘 안 쳤음 등)는 흐리게
-let sayTab = 'hi';
-function renderPhrases() {
-  const tabs = `<div class="pz-say-tabs">${CHAT_CATS.map(([k, t]) => `<button type="button" class="${sayTab === k ? 'on' : ''}" data-say-tab="${k}">${t}</button>`).join('')}</div>`;
-  const cat = CHAT_CATS.find(([k]) => k === sayTab) || CHAT_CATS[0];
-  $('pz-phrases').innerHTML = tabs + (!cat[2] ? emotePanelHtml()
-    : cat[2].map((c) => { const p = myPhrase(c); return p ? `<button type="button" class="pz-line" data-say="${c}">${esc(p.text)}</button>` : `<button type="button" class="pz-line off" disabled>${esc(phraseHint(c))}</button>`; }).join(''));
-}
-const closePhrases = () => $('pz-phrases').classList.add('hidden');
+// ───── 💬 빠른 채팅 (로켓 리그식, docs/dev/chat.md 0장 — 화면은 ui/quickChat.js, 문구는 ui/plazaChat.js) ─────
+// 💬 채팅 단추 = 키캡 줄 1~0 · 숫자 두 번 = 바로 보냄 · PC는 숫자 키로 바로
 function say(c) {
   const p = myPhrase(String(c));
-  if (!p) return;
+  if (!p) return false;
   const now = performance.now() / 1000;
-  if (now - pz.sayT < SAY_GAP) return;
+  if (now - pz.sayT < SAY_GAP) { hud.toast('잠깐만요, 조금 뒤에 말할 수 있어요', 1200); return false; }
   pz.sayT = now;
   pz.link?.send(p.v ? { k: 'say', id: myId, c: +c, v: p.v } : { k: 'say', id: myId, c: +c });
   view.say(myId, p.text);
   logSay(myNick(), p.text, !account.loggedIn);
-  closePhrases();
-  const b = $('btn-say');
-  b.disabled = true;
-  setTimeout(() => { b.disabled = false; }, SAY_GAP * 1000 + 30);
+  return true;
 }
-renderPhrases();
-$('btn-say').addEventListener('click', (e) => {
-  e.stopPropagation();
-  playUI('click');
-  if ($('pz-phrases').classList.contains('hidden')) renderPhrases(); // 감정표현 칸은 옷장에서 바꿨을 수 있어서 열 때마다 새로
-  $('pz-phrases').classList.toggle('hidden');
+// 1번 상황 추천의 장면: 방금 일(경기 끝·뽑기) → 있는 곳(탁구대·선착장·부두 배·트리) → 시간(쉬는 시간 끝 5분 전·점심) → 기본
+function chatCtx() {
+  const now = Date.now(), lm = lastMatchInfo(), lg = account.lastGacha;
+  if (lm && now - lm.t < 90e3) return { scene: 'end', won: lm.win };
+  if (lg && now - lg.t < 90e3) return { scene: 'gacha', legend: lg.top > 0 };
+  const [x, z] = posAt(pz.myW, now);
+  const near = (a, b, r) => Math.hypot(x - a, z - b) < r;
+  if (pz.seat || PLAZA.tables.some((T) => near(T.x, T.z, 4.5))) return { scene: 'table' };
+  if (x > PIER.x0 - 1 && x < PIER.x1 + 1 && z > PIER.z0 - 2 && z < PIER.z1 + 1) return { scene: 'pier' };
+  if (near(BF_BOAT.x, BF_BOAT.z, 10)) return { scene: 'boat' };
+  if (SEASON_XMAS && near(FOUNTAIN[0], FOUNTAIN[1], 9)) return { scene: 'xmas' };
+  const b = breakAt();
+  if (b) { const left = b.end - breakNow(); return { scene: left <= 5 * 60e3 ? 'break' : left > 12 * 60e3 ? 'lunch' : null }; }
+  return { scene: null };
+}
+const qc = initQuickChat({
+  say,
+  ctx: chatCtx,
+  canKey: () => pz.shown && curScreen === 'lobby' && view.canInput() && !addonBusy() && !room && !game,
+  emote: (k) => { initAudio(); playUI('click'); return doEmote(k); },
+  openCloset: () => openDress('closet', 'emote'),
+  click: () => playUI('click'),
 });
-$('pz-phrases').addEventListener('click', (e) => {
-  const t = e.target.closest('[data-say-tab]');
-  if (t) { if (sayTab !== t.dataset.sayTab) { playUI('click'); sayTab = t.dataset.sayTab; renderPhrases(); } return; }
-  const em = e.target.closest('[data-emo]');
-  if (em) { initAudio(); playUI('click'); if (doEmote(em.dataset.emo)) closePhrases(); return; }
-  if (e.target.closest('[data-emo-dress]')) { playUI('click'); closePhrases(); openDress('closet', 'emote'); return; }
-  const b = e.target.closest('[data-say]');
-  if (b) { playUI('click'); say(b.dataset.say); }
-});
-document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('.pz-chat')) closePhrases(); });
+const closePhrases = () => qc.close();
 
 $('pz-help').textContent = IS_MOBILE ? '탭: 걷기 · 끌기: 돌려 보기 · 두 손가락: 가까이/멀리' : '바닥 클릭: 걷기 · 탁구대 자리 클릭: 서기 · 끌기: 돌려 보기 · 휠: 가까이/멀리';
 

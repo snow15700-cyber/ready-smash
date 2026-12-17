@@ -1,5 +1,6 @@
 import { ic } from '../icons.js';
 import { account, myEquip } from '../account.js';
+import { noteMatch } from './plazaChat.js';
 import { setOf, setAmount } from '../sets.js';
 import { tierOf } from '../physics.js';
 import { BOOST, boostAt, breakBonusAt } from '../breaks.js';
@@ -119,6 +120,7 @@ export const hud = {
     resultTick = setInterval(showCoins, 250); // 정산이 늦게 오면 '정산 중…' → 코인으로 바뀜
     if (room) {
       saveResult(room.mode, win, game.stats, game.achSummary(score));
+      noteMatch(win, game.ach?.rallyMax); // 💬 채팅 '경기 끝' 장면·'랠리 O회' (ui/plazaChat.js)
       room.final = { win, me, score: [score[0], score[1]], names: playerNames() }; // 📜 광장 기록 창 '○○님이 ○○님을 이겼어요' (ui/plaza.js onEnd)
       room.result = win ? `🏆 승리! ${score[me]} : ${score[1 - me]}` : `😢 패배 ${score[me]} : ${score[1 - me]}`;
     }

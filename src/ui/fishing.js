@@ -11,7 +11,7 @@ import { activeBubbles, ALL_LEGEND_PADDLES, CATCH, dryCorner, GENRE_LABEL, stand
 import { makeBobber, makeBubbleFx, makeLine, makeRod, makeSplashes, seaHeight } from '../games/fishing/world.js';
 import { PIER, STAIRS, stairAt } from '../campusLayout.js';
 import { addon, plazaApi, registerAddon } from './plazaAddons.js';
-import { noteCatch } from './plazaChat.js';
+import { noteCatch, setDexCounter } from './plazaChat.js';
 import { logNews } from './plazaLog.js';
 import { easeInOut, orbitBlend } from '../plazaView.js';
 import { hud as toastHud } from './hud.js';
@@ -150,6 +150,7 @@ async function start() {
   try {
     mod ||= await import('../games/fishing/session.js');
     dexMod ||= await import('../games/fishing/dex.js');
+    setDexCounter(dexMod.dexHave); // 💬 채팅 '📖 도감 O/O'
   } catch (e) { loading = false; toastHud.toast('낚시를 불러오지 못했어요. 다시 눌러 주세요', 2400); return; }
   loading = false;
   if (!F) {
