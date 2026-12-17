@@ -1,8 +1,10 @@
 /* 34-lastride-story.js — '마지막 퇴근길' 대본 (12/17 새 이야기, 1단계)
    시간 t = 초. t=0 이 시계 PM 08:54:00, t=360 이 09:00:00(하얀 벽이 닿음). 프롤로그는 t<0.
-   주행이 없어도(시안) 게임에서도 같은 데이터를 씀 → buildLastrideTimeline(route, love, pressAt).
+   주행이 없어도(시안) 게임에서도 같은 데이터를 씀 → buildLastrideTimeline(route, picks).
+   버튼 3개(CHOICES, '담담하던 그녀가 한 번 무너지는 순간'): mom [사랑해] · fear [나는 무서워] · send [사랑해](③ 엔딩만)
+   picks = { mom, momAt, fear, fearAt, send, sendAt } — true(누름) / false(안 누름) · …At = 누른 시각
    종류: line(자막) · call(전화 칩) · notice(재난 문자) · sms(문자) · sign(표지판) · nav(내비) · note(쪽지)
-         choice([사랑해] 버튼) · forkAsk(갈림길 고르기) · scene(배경) · sfx(소리) · music · white · lock
+         choice(버튼, key) · forkAsk(갈림길 고르기) · scene(배경) · sfx(소리) · music · white · lock
    말하는 사람: me 나 · mom 엄마 · dad 아빠 · him 그 사람 · dj 라디오 · dir 지문(회색) · mem 떠오르는 목소리
    docs/dev/commute/lastride.md 4장 */
 (function () {
@@ -11,6 +13,13 @@ const END_T = 360;                         // 21:00:00
 const LOCK_T = 372;                        // 아빠 문자 잠금 화면 끝
 const FORK_T = 240;
 const CHOICE_FROM = 95, CHOICE_TO = 100;
+// 버튼은 모두 5초. send 는 ③ 지름길에서만 나옴
+const CHOICES = {
+    mom:  { from: CHOICE_FROM, to: CHOICE_TO, text: '사랑해' },
+    fear: { from: 192, to: 197, text: '나는 무서워' },
+    send: { from: 349, to: 354, text: '사랑해', route: 'short' },
+};
+const C = (key) => E(CHOICES[key].from, 'choice', { key, until: CHOICES[key].to, text: CHOICES[key].text });
 const ARRIVE = { big: 315, river: 335, short: 295 };
 const ROUTE_NAME = { big: '↑ 시내 큰길', river: '← 강변 우회로', short: '→ 내비 지름길' };
 const ENDING_NAME = { big: '① 첫 춤', river: '② 엇갈린 마중', short: '③ 엄마의 자장가' };
@@ -56,7 +65,7 @@ const COMMON = [
     L(85, 'me', '응.'),
     L(87, 'mom', '잘했어. 가서 손 꼭 잡아 줘. 우리 걱정은 하지 말고.'),
     L(93, 'mom', '끊을게, 운전하는데.'),
-    E(CHOICE_FROM, 'choice', { until: CHOICE_TO, text: '사랑해' }),
+    C('mom'),
     // (사랑해 갈래 · 통화 끝은 buildLastrideTimeline 에서)
 
     L(108, 'dj', '사연 하나 읽을게요. 대전에서 보내 주신 문자입니다.'),
@@ -78,8 +87,8 @@ const COMMON = [
     L(183, 'him', '창문이 안쪽부터 얼어.'),
     L(188, 'me', '무서워?'),
     L(191, 'him', '아니.'),
-    L(197, 'him', '…조금.'),
-    L(202, 'me', '금방 갈게.'),
+    C('fear'),
+    // (…조금 / 나는 무서워 갈래 · '금방 갈게'는 buildLastrideTimeline 에서)
     L(205, 'him', '큰길로 와. 버려진 차는 많아도 제일 빨라.'),
     L(210, 'him', '강변은 너무 멀고, 내비 지름길은 공사 중이래.'),
     L(215, 'him', '끊기면 문자 할게. 다들 전화하나—', { dur: 2.2 }),
@@ -171,7 +180,7 @@ const ROUTES = {
         L(336, 'mom', '…그래. 그럼 엄마랑 있자. 끊지 마.'),
         // 342 = 사랑해 갈래(아래)
         L(348, 'mom', '♪ 자장 자장 우리 아기…', { dur: 4.5 }),
-        E(351, 'sms', { from: 'me', text: '사랑해', sending: true }),
+        C('send'),   // 누르면 그 사람에게 '사랑해' — 끝내 '전송 중'
         L(354, 'mom', '♪ 잘도 잔다 우리 아기…', { dur: 5.5 }),
     ],
 };
@@ -205,13 +214,16 @@ const EPILOGUE = (love) => [
 ];
 const EPI_END = 66;
 
-// 길·[사랑해] 여부에 맞춰 시간표를 만듦. love: true(누름) / false(안 누름) · pressAt: 누른 시각
-function buildLastrideTimeline(route, love, pressAt) {
+// 길·버튼 누름 여부에 맞춰 시간표를 만듦 (옛 모양 buildLastrideTimeline(route, love, pressAt)도 받음)
+const pressT = (key, at) => Math.max(CHOICES[key].from, Math.min(CHOICES[key].to, at == null ? CHOICES[key].from + 1.2 : at));
+function buildLastrideTimeline(route, picks, pressAt) {
     route = ROUTES[route] ? route : 'big';
+    if (!picks || typeof picks !== 'object') picks = { mom: !!picks, momAt: pressAt };
+    const love = !!picks.mom, fear = !!picks.fear;
     const ev = COMMON.slice();
     let callEnd;
     if (love) {
-        const p = Math.max(CHOICE_FROM, Math.min(CHOICE_TO, pressAt == null ? CHOICE_FROM + 1.2 : pressAt));
+        const p = pressT('mom', picks.momAt);
         ev.push(L(p + 0.3, 'me', '엄마. …사랑해.', { dur: 3.2 }), L(p + 5.6, 'mom', '…응. 엄마도.', { dur: 3 }));
         callEnd = p + 9.4;
     } else {
@@ -219,7 +231,19 @@ function buildLastrideTimeline(route, love, pressAt) {
         callEnd = CHOICE_TO + 4;
     }
     ev.push(E(callEnd, 'call', { who: 'mom', phase: 'end', secs: Math.round(callEnd - 18) }), E(callEnd, 'sfx', { name: 'hangup' }));
-    ev.push(...ROUTES[route]);
+    // [나는 무서워] — 그가 '아니.'라고 한 뒤. 누르면 그도 솔직해짐
+    if (fear) {
+        const p = pressT('fear', picks.fearAt);
+        ev.push(L(p + 0.3, 'me', '…나는 무서워.', { dur: 2.5 }), L(p + 3, 'him', '…나도. 많이.', { dur: 2.6 }),
+            L(Math.max(202, p + 5.4), 'me', '금방 갈게.'));
+    } else {
+        ev.push(L(197.3, 'him', '…조금.'), L(202, 'me', '금방 갈게.'));
+    }
+    ev.push(...ROUTES[route].map(e => fear && e.type === 'note'
+        ? Object.assign({}, e, { text: e.text + '\n\n나도 무서워. 그래서 가.', dur: 5 }) : e));
+    if (route === 'big' && fear) ev.push(L(344.5, 'him', '아까 무섭다고 해 줘서 고마워. 나만 그런 줄 알았어.', { dur: 5 }));
+    // ③ [사랑해] 문자 — 누르면 보내지만 끝내 '전송 중'
+    if (route === 'short' && picks.send) ev.push(E(pressT('send', picks.sendAt) + 0.4, 'sms', { from: 'me', text: '사랑해', sending: true }));
     if (route === 'short') ev.push(love
         ? L(342, 'mom', '아까 사랑한다고 했잖아. 그거 또 들으려고 전화했어.', { dur: 5.2 })
         : L(342, 'mom', '아까 못 한 말, 엄마가 먼저 할게. …사랑해.', { dur: 5.2 }));
@@ -250,7 +274,7 @@ function lastrideClock(t) {
     return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
 }
 
-window.LR_STORY = { START_SEC, END_T, LOCK_T, FORK_T, CHOICE_FROM, CHOICE_TO, ARRIVE, ROUTE_NAME, ENDING_NAME, EPI_END, DAD_TEXT, DAD_TIME };
+window.LR_STORY = { START_SEC, END_T, LOCK_T, FORK_T, CHOICE_FROM, CHOICE_TO, CHOICES, ARRIVE, ROUTE_NAME, ENDING_NAME, EPI_END, DAD_TEXT, DAD_TIME };
 window.buildLastrideTimeline = buildLastrideTimeline;
 window.buildLastrideEpilogue = buildLastrideEpilogue;
 window.lastrideClock = lastrideClock;

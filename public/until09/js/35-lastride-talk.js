@@ -2,8 +2,9 @@
    34번 시간표를 받아 t초 모습을 그림: 영화 자막 · 📞 통화 칩 · 재난 문자 · 표지판 · 내비 · 문자(휴대폰) · 쪽지
    · [💬 사랑해] 버튼 · 갈림길 고르기 · 하얀 화면 · 아빠 문자 잠금 화면 · 마지막 카드.
    가볍게: DOM은 처음 한 번 만들고, 글이 바뀔 때만 고침(매 프레임 새로 만들지 않음).
-   쓰는 법: const talk = makeLastrideTalk(document.body, { onLove(t), onFork(route) });
-            talk.setTimeline(buildLastrideTimeline(...)); talk.render(t, { route, love, signal }) → { scene }
+   쓰는 법: const talk = makeLastrideTalk(document.body, { onChoice(key, t), onFork(route) });
+            talk.setTimeline(buildLastrideTimeline(...)); talk.render(t, { route, picks, signal }) → { scene }
+            picks = { mom, fear, send } (null = 아직 안 고름 → 버튼 보임)
    효과음: const sfx = makeLastrideSfx(audioContext); sfx.play('ring')
    docs/dev/commute/lastride.md 4장 */
 (function () {
@@ -89,7 +90,7 @@ function makeLastrideTalk(parent, opts) {
       <div class="lrt-phone fade off"><div class="hd"></div><div class="ms"></div><div class="compose" hidden></div></div>
       <div class="lrt-fork fade off"><div class="q">갈림길 — 차선을 고르세요</div><div class="bs">
         <button data-r="river">← 강변 우회로</button><button data-r="big">↑ 시내 큰길</button><button data-r="short">→ 내비 지름길</button></div></div>
-      <button class="lrt-choice fade off" type="button"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" stroke="rgba(255,255,255,.18)"/><circle class="rg" cx="16" cy="16" r="13" stroke="#ffc3a6" stroke-dasharray="81.7" stroke-dashoffset="0" stroke-linecap="round"/></svg><span>💬 사랑해</span><span class="k">Enter</span></button>
+      <button class="lrt-choice fade off" type="button"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" stroke="rgba(255,255,255,.18)"/><circle class="rg" cx="16" cy="16" r="13" stroke="#ffc3a6" stroke-dasharray="81.7" stroke-dashoffset="0" stroke-linecap="round"/></svg><span class="tx">💬 사랑해</span><span class="k">Enter</span></button>
       <div class="lrt-sub fade off"></div>
       <div class="lrt-lock" style="opacity:0;display:none"></div>
       <div class="lrt-card" style="opacity:0;display:none"></div>`;
@@ -97,9 +98,13 @@ function makeLastrideTalk(parent, opts) {
     const $ = s => root.querySelector(s);
     const el = { sub: $('.lrt-sub'), chip: $('.lrt-chip'), notice: $('.lrt-notice'), sign: $('.lrt-sign'), nav: $('.lrt-nav'), note: $('.lrt-note'),
         phone: $('.lrt-phone'), hd: $('.lrt-phone .hd'), ms: $('.lrt-phone .ms'), compose: $('.lrt-phone .compose'),
-        fork: $('.lrt-fork'), choice: $('.lrt-choice'), ring: $('.lrt-choice .rg'), white: $('.lrt-white'), lock: $('.lrt-lock'), card: $('.lrt-card') };
-    let lastT = 0;
-    el.choice.addEventListener('click', () => opts.onLove && opts.onLove(lastT));
+        fork: $('.lrt-fork'), choice: $('.lrt-choice'), ring: $('.lrt-choice .rg'), choiceTx: $('.lrt-choice .tx'), white: $('.lrt-white'), lock: $('.lrt-lock'), card: $('.lrt-card') };
+    let lastT = 0, choiceKey = null;
+    el.choice.addEventListener('click', () => {
+        if (!choiceKey) return;
+        if (opts.onChoice) opts.onChoice(choiceKey, lastT);
+        else if (choiceKey === 'mom' && opts.onLove) opts.onLove(lastT);
+    });
     el.fork.querySelectorAll('button').forEach(b => b.addEventListener('click', () => opts.onFork && opts.onFork(b.dataset.r)));
 
     const cache = {};
@@ -165,8 +170,12 @@ function makeLastrideTalk(parent, opts) {
         show('nav', el.nav, !!nav);
         if (note) put('note', el.note, esc(note.text));
         show('note', el.note, !!note);
-        // [사랑해]
-        const ch = choice && st.love == null;
+        // 버튼([사랑해] · [나는 무서워] · ③ [사랑해])
+        const key = choice && (choice.key || 'mom');
+        const picked = !choice ? true : st.picks ? st.picks[key] != null : key === 'mom' ? st.love != null : false;
+        const ch = !!choice && !picked;
+        choiceKey = ch ? key : null;
+        if (ch) put('choiceTx', el.choiceTx, '💬 ' + esc(choice.text));
         if (ch) el.ring.setAttribute('stroke-dashoffset', (81.7 * Math.min(1, (t - choice.t) / (choice.until - choice.t))).toFixed(1));
         show('choice', el.choice, ch);
         // 갈림길 고르기(시안에서만 — 게임에선 차선으로)

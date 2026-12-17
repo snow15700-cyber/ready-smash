@@ -77,7 +77,7 @@
   </div>
   <div class="bar more">
     <b>길</b><button data-route="big">↑ 큰길 ①</button><button data-route="river">← 강변 ②</button><button data-route="short">→ 지름길 ③</button>
-    <b>사랑해</b><button data-love="ask">직접 누르기</button><button data-love="1">누름</button><button data-love="0">안 누름</button>
+    <b>버튼 3개</b><button data-love="ask">직접 누르기</button><button data-love="1">누름</button><button data-love="0">안 누름</button>
     <b>빠르기</b><button data-spd="1">1×</button><button data-spd="2">2×</button><button data-spd="4">4×</button>
     <button id="bSound">🔇 소리 켜기</button><button id="bScript">📜 대본</button>
   </div>
@@ -125,18 +125,30 @@ let t = Q.has('t') ? +Q.get('t') : -22;
 let playing = Q.get('pause') !== '1';
 let spd = +(Q.get('spd') || 1);
 let loveMode = Q.has('love') ? (Q.get('love') === '1' ? '1' : '0') : 'ask';   // ask = 직접 누르기
-let love = loveMode === 'ask' ? null : loveMode === '1', pressAt = null;
+// 버튼 3개: mom [사랑해] · fear [나는 무서워] · send ③ [사랑해] — null = 아직, true/false
+const KEYS = Object.keys(S.CHOICES);
+const picks = {}, pickAt = {};
+function setAllPicks(v) { for (const k of KEYS) { picks[k] = v; pickAt[k] = null; } }
+setAllPicks(loveMode === 'ask' ? null : loveMode === '1');
+function press(key, at) { if (picks[key] == null) { picks[key] = true; pickAt[key] = at; rebuild(); } }
+// 지금 떠 있는 버튼(시안: ③ 버튼은 지름길에서만)
+function activeKey() {
+  for (const k of KEYS) { const c = S.CHOICES[k];
+    if (picks[k] == null && t >= c.from && t < c.to && (!c.route || (routeChosen && route === c.route))) return k; }
+  return null;
+}
 let routeFixed = ['big', 'river', 'short'].includes(Q.get('route')) ? Q.get('route') : null;   // 버튼·주소로 고르면 고정
 let route = routeFixed || 'big', routeChosen = !!routeFixed;
 let epi = Q.get('epi') === '1';
 let tl;
 const talk = makeLastrideTalk(document.body, {
   forkButtons: true,
-  onLove(at) { if (love == null) { love = true; pressAt = at; rebuild(); } },
+  onChoice(key, at) { press(key, at); },
   onFork(r) { route = r; routeChosen = true; rebuild(); syncButtons(); },
 });
 function rebuild() {
-  tl = epi ? buildLastrideEpilogue(love !== false) : buildLastrideTimeline(route, !!love, pressAt);
+  tl = epi ? buildLastrideEpilogue(picks.mom !== false)
+    : buildLastrideTimeline(route, { mom: !!picks.mom, momAt: pickAt.mom, fear: !!picks.fear, fearAt: pickAt.fear, send: !!picks.send, sendAt: pickAt.send });
   talk.setTimeline(tl); renderScript(true);
 }
 function endT() { return epi ? S.EPI_END : S.LOCK_T; }
@@ -376,7 +388,7 @@ function renderScript(force) {
       else if (e.type === 'call') { w = '📞'; cls = 'sys'; x = ({ ring: '전화 옴', on: '통화 시작', end: '통화 종료', drop: '연결 끊김', fail: '연결 실패' })[e.phase] + ' · ' + ({ mom: '엄마', him: '그 사람', daughter: '딸' })[e.who]; }
       else if (e.type === 'sms') { w = '💬'; cls = 'sys'; x = (e.from === 'me' ? '나 → ' : (e.from === 'mom' ? '엄마' : '그 사람') + ' → ') + e.text + (e.failAt ? ' ⚠ 전송 실패' : e.sending ? ' ◌ 전송 중' : e.readAt ? ' (읽음)' : ''); }
       else if (e.type === 'notice' || e.type === 'nav' || e.type === 'sign' || e.type === 'note' || e.type === 'card') { w = { notice: '⚠', nav: '🧭', sign: '🪧', note: '📝', card: '🎬' }[e.type]; cls = 'sys'; x = e.text; }
-      else if (e.type === 'choice') { w = '💬'; cls = 'sys'; x = '[사랑해] 버튼 5초'; }
+      else if (e.type === 'choice') { w = '💬'; cls = 'sys'; x = `[${e.text}] 버튼 5초`; }
       else if (e.type === 'lock') { w = '🔒'; cls = 'sys'; x = `잠금 화면: 아빠 ${e.time} — ${e.text}`; }
       else if (e.type === 'type') { w = '⌨'; cls = 'sys'; x = `아빠가 쓰는 중: ${e.text}`; }
       else if (e.type === 'scene' && (e.name === 'house' || e.name === 'house_empty' || e.name === 'stall')) { rows.push(`<h4>— ${S.ENDING_NAME[route]} —</h4>`); continue; }
@@ -400,7 +412,11 @@ document.getElementById('bScript').onclick = () => { scriptEl.classList.toggle('
 const slider = document.getElementById('slider'), info = document.getElementById('info'), endingEl = document.getElementById('ending');
 function seek(nt) {
   t = nt;
-  if (!epi && loveMode === 'ask' && t < S.CHOICE_FROM && love != null) { love = null; pressAt = null; rebuild(); }
+  if (!epi && loveMode === 'ask') {
+    let ch = false;
+    for (const k of KEYS) if (t < S.CHOICES[k].from && picks[k] != null) { picks[k] = null; pickAt[k] = null; ch = true; }
+    if (ch) rebuild();
+  }
   if (!epi && !routeFixed && t < 235 && routeChosen) { routeChosen = false; }
 }
 slider.oninput = () => seek(+slider.value);
@@ -413,7 +429,9 @@ document.querySelectorAll('#chapters button[data-t]').forEach(b => b.onclick = (
 document.getElementById('bEpi').onclick = () => { epi = true; slider.min = 0; slider.max = S.EPI_END; rebuild(); seek(0); playing = true; };
 document.querySelectorAll('[data-route]').forEach(b => b.onclick = () => { route = routeFixed = b.dataset.route; routeChosen = true; rebuild(); syncButtons(); });
 document.querySelectorAll('[data-love]').forEach(b => b.onclick = () => {
-  const v = loveMode = b.dataset.love; love = v === 'ask' ? (t >= S.CHOICE_TO ? false : null) : v === '1'; pressAt = null; rebuild(); syncButtons();
+  const v = loveMode = b.dataset.love;
+  for (const k of KEYS) { picks[k] = v === 'ask' ? (t >= S.CHOICES[k].to ? false : null) : v === '1'; pickAt[k] = null; }
+  rebuild(); syncButtons();
   document.querySelectorAll('[data-love]').forEach(x => x.classList.toggle('sel', x === b));
 });
 document.querySelectorAll('[data-spd]').forEach(b => b.onclick = () => { spd = +b.dataset.spd; syncButtons(); });
@@ -422,7 +440,8 @@ function syncButtons() {
   document.querySelectorAll('[data-spd]').forEach(b => b.classList.toggle('sel', +b.dataset.spd === spd));
 }
 addEventListener('keydown', e => {
-  if (e.key === 'Enter' && !epi && love == null && t >= S.CHOICE_FROM && t < S.CHOICE_TO) { love = true; pressAt = t; rebuild(); e.preventDefault(); }
+  const ak = !epi && e.key === 'Enter' && activeKey();
+  if (ak) { press(ak, t); e.preventDefault(); }
   if (e.key === ' ') { playing = !playing; e.preventDefault(); }
   if (e.key === 'h' || e.key === 'H') toggleMini();
 });
@@ -437,12 +456,12 @@ function frame(now) {
   const t0 = t;
   if (playing) t = Math.min(endT(), t + rdt * spd);
   if (playing && t >= endT()) playing = false;
-  // 갈림길·[사랑해]를 그냥 지나가면: 길은 큰길(가운데), 사랑해는 '안 누름'
+  // 갈림길·버튼을 그냥 지나가면: 길은 큰길(가운데), 버튼은 '안 누름'
   if (!epi && !routeChosen && t >= S.FORK_T) { routeChosen = true; rebuild(); syncButtons(); }
-  if (!epi && love == null && t >= S.CHOICE_TO) { love = false; rebuild(); }
+  if (!epi) { let ch = false; for (const k of KEYS) if (picks[k] == null && t >= S.CHOICES[k].to) { picks[k] = false; ch = true; } if (ch) rebuild(); }
   fireSfx(t0, t);
   const signal = epi ? 4 : t < 200 ? 4 : t < 217 ? 3 : t < S.FORK_T ? 2 : route === 'short' ? (t < 262 ? 1 : 0) : route === 'river' ? 1 : 2;
-  const r = talk.render(t, { route: routeChosen ? route : null, love, signal });
+  const r = talk.render(t, { route: routeChosen ? route : null, picks, signal });
   drawBg(rdt * (playing ? spd : 0), sceneAt(r.scene));
   // 시계: 프롤로그·에필로그엔 숨김, 하얘지면 숨김
   const showClock = !epi && t >= 0 && t < S.END_T;
@@ -460,7 +479,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__story = { get t() { return t; }, seek, get route() { return route; }, get love() { return love; } };
+window.__story = { get t() { return t; }, seek, get route() { return route; }, get love() { return picks.mom; }, picks, press };
 </script>
 </body>
 </html>
