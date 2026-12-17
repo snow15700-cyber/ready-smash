@@ -418,3 +418,42 @@ table.t { width: 100%; border-collapse: collapse; font-size: 12.5px; table-layou
 .mine .ready.on, .ready.on { border-color: #1a5fb4; color: #1a5fb4; font-weight: 600; background: #fff; }
 .ready.on .box { border-color: #1a5fb4; background: #1a5fb4; color: #fff; }
 .kv .lnk { margin-left: auto; font-size: 12px; color: #5f6368; }
+
+/* 📏 라이어 A안(12/17 사용자 확정, memo.md 10장 ②): 세로 창에서 자리 아끼기
+   ① 지금 할 일 · 다음 차례 · 🔒 내 제시어 = 한 줄  ② 설명판 = 한 사람 한 줄  ③ 내 차례 설명 = 내 줄 안 노란 칸(채팅 줄은 숨김) */
+.lg-now { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; }
+.lg-now .tx { flex: 1 1 auto; min-width: 0; }
+.lg-now .nx { color: #b06000; }
+.lg-now.me .nx { color: #fff; }
+.lg-now .peek { display: inline-block; width: auto; margin: 0 0 0 auto; padding: 1px 7px; border: 0; background: none; color: inherit; font-size: 12px; white-space: nowrap; }
+.lg-now .peek u { color: #0b57d0; text-decoration: underline; }
+.lg-now.me .peek u { color: #fff; }
+.lg-now .peek.on { background: #fff; color: #3c4043; border-radius: 4px; box-shadow: 0 0 0 1px #aecbfa; }
+.lg-now .peek.on u { color: #0b57d0; }
+.lg-now.me { padding: 6px 9px; font-size: 13px; }
+.lg-board .row { align-items: center; padding: 3px 4px; }
+.lg-board .no { margin-top: 0; }
+.lg-board .av.sm { width: 18px; height: 18px; font-size: 9px; }
+.lg-board .who { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.lg-board .nm { flex: none; padding-right: 0; }
+.lg-board .nm .more { position: static; }
+.lg-board .d { flex: 0 1 auto; }
+.lg-board .d + .d::before { content: '/'; color: #c4c9d0; margin-right: 2px; }
+.lg-board .d.wait { font-size: 12px; }
+.lg-board .rxs { display: none; }
+.lg-board .row:hover .rxs, .lg-board .rxs:has(.rx:not(.z)) { display: flex; }
+.say-in { flex: 1 1 90px; display: flex; gap: 5px; align-items: center; min-width: 0; }
+.say-in input { flex: 1; min-width: 0; border: 2px solid #f9ab00; background: #fff8e1; border-radius: 5px; padding: 3px 7px; font: inherit; font-size: 13px; outline: none; animation: lgpulse-y 1.6s ease-in-out infinite; }
+@keyframes lgpulse-y { 50% { box-shadow: 0 0 0 3px rgba(249,171,0,.35); } }
+.say-in input:focus { border-color: #e37400; }
+.say-in button { flex: none; background: #0b57d0; color: #fff; border: 0; border-radius: 12px; padding: 3px 11px; font-size: 12px; }
+.say-in button.lock { background: #9aa0a6; cursor: default; }
+@media (orientation: portrait) and (min-width: 561px) {
+  .body:has(.side:not([hidden]):not(.folded)) .canvas { flex-basis: 50%; }
+  .side .thread .game.has-board { grid-template-rows: auto auto 1fr auto auto; }
+  .game.has-board > .lg-board, .game.has-board > .lg-chat { grid-row: 3; }
+  .game.has-board > .lg-act { grid-row: 4; }
+  .game.has-board > .mine, .game.has-board > .lg-ro { grid-row: 5; }
+}
+.lg-board .d.wait { display: inline; border: 0; background: none; padding: 0; margin: 0; flex: none; } /* '—'는 글자만(대기 상자 .wait 모양 안 받게) */
+.lg-board .row.me.turn .st.now { display: none; } /* 내 차례 줄: '입력 중'은 위 파란 줄에 있으니 빼고 입력 칸을 이름 옆에 */
