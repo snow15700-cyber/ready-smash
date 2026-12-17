@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>내 차례 테두리 시안 (노랑 · 빨강 경고)</title>
+<!--
+  🟨 내 차례 / 🟥 찬스볼 경고 테두리 — 0단계 시안 (docs/dev/modes.md 1장)
+  그래픽 부담 0을 위한 규칙:
+  - 화면 전체 판 없음: 가장자리 띠 4개(또는 모서리 4개)만. 가운데(3D 화면)는 아무것도 안 덮음
+  - 띠는 처음 한 번만 그려 두고(노랑 한 벌·빨강 한 벌), 켜고 끄기·깜빡임은 투명도(opacity)만 → 다시 그리기 없음
+  - 띠마다 will-change: opacity로 따로 겹치기 판 → 깜빡임은 그래픽 칩이 겹치기만 함
+  - 빨강 깜빡임은 1초에 2번(스매시는 2.5번) — 1초 3번 이하(빛에 예민한 사람 기준)
+-->
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+  #bg { position: fixed; inset: 0; background: url('/mock/turn-bg.jpg') center / cover no-repeat; }
+
+  /* ── 테두리 ── */
+  .tb { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+  .tb i { position: absolute; display: block; opacity: 0; will-change: opacity; transition: opacity .18s linear; }
+  /* 띠 4개 자리 (두께 = --w) */
+  .tb i.t { top: 0; left: 0; right: 0; height: var(--w); }
+  .tb i.b { bottom: 0; left: 0; right: 0; height: var(--w); }
+  .tb i.l { top: var(--w); bottom: var(--w); left: 0; width: var(--w); }
+  .tb i.r { top: var(--w); bottom: var(--w); right: 0; width: var(--w); }
+
+  /* A 얇은 선 6px */
+  .sA { --w: 6px; }
+  .sA i { background: var(--c); }
+
+  /* B 선 4px + 안쪽으로 번지는 빛 (빛도 그림으로 미리 그려 둠 — 흐림 효과 안 씀) */
+  .sB { --w: 46px; }
+  .sB i.t { background: linear-gradient(to bottom, var(--c) 0 4px, var(--g) 4px, transparent); }
+  .sB i.b { background: linear-gradient(to top, var(--c) 0 4px, var(--g) 4px, transparent); }
+  .sB i.l { background: linear-gradient(to right, var(--c) 0 4px, var(--g) 4px, transparent); }
+  .sB i.r { background: linear-gradient(to left, var(--c) 0 4px, var(--g) 4px, transparent); }
+  /* B는 띠가 두꺼워서 모서리에서 겹치지 않게 위아래 띠가 모서리를 맡음 */
+  .sB i.l, .sB i.r { top: var(--w); bottom: var(--w); }
+  .sB i.l::before, .sB i.l::after, .sB i.r::before, .sB i.r::after { content: ''; position: absolute; width: 4px; height: var(--w); background: var(--c); }
+  .sB i.l::before, .sB i.l::after { left: 0; }
+  .sB i.r::before, .sB i.r::after { right: 0; }
+  .sB i.l::before, .sB i.r::before { top: calc(-1 * var(--w)); }
+  .sB i.l::after, .sB i.r::after { bottom: calc(-1 * var(--w)); }
+
+  /* C 네 모서리만 굵게 (ㄱ자 4개, 길이 110px · 두께 8px) */
+  .sC { --w: 110px; }
+  .sC i.t, .sC i.b, .sC i.l, .sC i.r { width: 110px; height: 110px; }
+  .sC i.t { top: 0; left: 0; right: auto; bottom: auto; background: linear-gradient(var(--c), var(--c)) top left / 100% 8px no-repeat, linear-gradient(var(--c), var(--c)) top left / 8px 100% no-repeat; }
+  .sC i.r { top: 0; right: 0; left: auto; bottom: auto; background: linear-gradient(var(--c), var(--c)) top right / 100% 8px no-repeat, linear-gradient(var(--c), var(--c)) top right / 8px 100% no-repeat; }
+  .sC i.b { bottom: 0; right: 0; left: auto; top: auto; background: linear-gradient(var(--c), var(--c)) bottom right / 100% 8px no-repeat, linear-gradient(var(--c), var(--c)) bottom right / 8px 100% no-repeat; }
+  .sC i.l { bottom: 0; left: 0; top: auto; right: auto; background: linear-gradient(var(--c), var(--c)) bottom left / 100% 8px no-repeat, linear-gradient(var(--c), var(--c)) bottom left / 8px 100% no-repeat; }
+
+  /* 색 두 벌 (각각 미리 그려 둠) */
+  .tb.y { --c: #ffc21a; --g: rgba(255, 194, 26, .45); }
+  .tb.rd { --c: #ff3b3b; --g: rgba(255, 59, 59, .5); }
+
+  /* 상태 = 투명도만 */
+  body[data-st="ready"] .tb.y i { opacity: .45; }  /* 🟨 준비: 우리 편이 침 (흐리게) */
+  body[data-st="now"] .tb.y i { opacity: 1; }       /* 🟨 지금: 공이 나에게 옴 */
+  body[data-st="chance"] .tb.rd i { animation: blink .5s ease-in-out infinite alternate; }   /* 🟥 찬스볼: 1초 2번 */
+  body[data-st="smash"] .tb.rd i { animation: blink .4s ease-in-out infinite alternate; }    /* 🟥 스매시 날아옴: 1초 2.5번 */
+  @keyframes blink { from { opacity: .25; } to { opacity: 1; } }
+
+  /* ── 시안 조작판 (실제 게임엔 없음) ── */
+  #panel { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 10; display: flex; flex-direction: column; gap: 8px; align-items: center;
+    background: rgba(30, 30, 40, .82); color: #fff; padding: 12px 16px; border-radius: 16px; font-size: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.3); }
+  #panel .row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; align-items: center; }
+  #panel b { margin-right: 4px; color: #ccc; font-weight: 600; }
+  #panel button { font: inherit; border: 0; border-radius: 999px; padding: 6px 12px; background: rgba(255,255,255,.14); color: #fff; cursor: pointer; }
+  #panel button.on { background: #ffc21a; color: #222; font-weight: 700; }
+  #cap { position: fixed; top: 60px; left: 50%; transform: translateX(-50%); z-index: 10; background: rgba(30,30,40,.75); color: #fff; padding: 8px 16px; border-radius: 999px; font-size: 15px; white-space: nowrap; }
+  body.shot #panel, body.shot #cap { display: none; }
+</style>
+</head>
+<body data-st="now">
+  <div id="bg"></div>
+  <div class="tb y sA"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i></div>
+  <div class="tb rd sA"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i></div>
+  <div id="cap"></div>
+  <div id="panel">
+    <div class="row" id="styles"><b>모양</b>
+      <button data-s="sA">A 얇은 선</button><button data-s="sB">B 선 + 안쪽 빛</button><button data-s="sC">C 네 모서리</button>
+    </div>
+    <div class="row" id="states"><b>상황</b>
+      <button data-st="off">꺼짐</button><button data-st="ready">🟨 준비</button><button data-st="now">🟨 지금</button><button data-st="chance">🟥 찬스볼 경고</button><button data-st="smash">🟥 스매시 날아옴</button>
+      <button id="play">▶ 랠리 흐름 보기</button>
+    </div>
+  </div>
+<script>
+  const CAP = {
+    off: '꺼짐 — 내 차례가 아님 (내가 친 직후 · 점수가 난 뒤)',
+    ready: '🟨 준비 — 우리 편이 쳐서 공이 상대에게 감 (복식) / 상대가 서브 준비, 받을 사람이 나',
+    now: '🟨 지금 — 상대가 쳐서 공이 나에게 오는 중 (복식)',
+    chance: '🟥 찬스볼 경고 — 우리 편(1대1은 내가)이 찬스볼을 줌, 스매시 대비!',
+    smash: '🟥 스매시 날아옴 — 상대가 스매시를 침, 받을 준비!',
+  };
+  const q = new URLSearchParams(location.search);
+  const $$ = (s) => [...document.querySelectorAll(s)];
+  function setStyle(s) {
+    for (const el of $$('.tb')) { el.classList.remove('sA', 'sB', 'sC'); el.classList.add(s); }
+    for (const b of $$('#styles button')) b.classList.toggle('on', b.dataset.s === s);
+  }
+  function setState(st) {
+    document.body.dataset.st = st;
+    document.getElementById('cap').textContent = CAP[st];
+    for (const b of $$('#states button[data-st]')) b.classList.toggle('on', b.dataset.st === st);
+  }
+  for (const b of $$('#styles button')) b.onclick = () => setStyle(b.dataset.s);
+  for (const b of $$('#states button[data-st]')) b.onclick = () => { stopPlay(); setState(b.dataset.st); };
+  // ▶ 랠리 흐름: 상대 서브 준비(준비) → 상대 서브가 나에게(지금) → 내가 침(꺼짐) → 팀원 찬스볼(빨강) → 스매시(빨강 빠르게) → 내가 받음(꺼짐)
+  const FLOW = [['ready', 1800], ['now', 1200], ['off', 1500], ['ready', 1400], ['now', 1000], ['off', 1500], ['chance', 1600], ['smash', 1200], ['off', 1800]];
+  let timer = 0;
+  function stopPlay() { clearTimeout(timer); timer = 0; document.getElementById('play').classList.remove('on'); }
+  document.getElementById('play').onclick = () => {
+    stopPlay();
+    document.getElementById('play').classList.add('on');
+    let i = 0;
+    const step = () => { const [st, ms] = FLOW[i % FLOW.length]; setState(st); for (const b of $$('#states button[data-st]')) b.classList.remove('on'); i++; timer = setTimeout(step, ms); };
+    step();
+  };
+  setStyle(q.get('s') || 'sA');
+  setState(q.get('st') || 'now');
+  if (q.has('shot')) document.body.classList.add('shot');
+</script>
+</body>
+</html>
