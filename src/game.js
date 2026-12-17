@@ -157,6 +157,8 @@ export class Game {
 
   destroy() {
     this.serveCdStop();
+    this.borderSt = '';
+    { const el = document.getElementById('turn-border'); if (el) el.dataset.st = ''; }
     if (!this.spectator) matchCatStop();
     window.removeEventListener('pointermove', this.onMove);
     window.removeEventListener('pointerdown', this.onDown);
@@ -290,7 +292,8 @@ export class Game {
       segs: this.segs, serve: this.phase === 'toss', side: this.mySide, t, grade, dir, hold: HOLD,
       incoming: this.net.incoming, dt, fx: this.fxOf(this.mySide, this.mySlot), score: this.score, // 🎬 컷신 조건(점수)도 방장과 같게
     });
-    this.predicted = { t, prevSegs: this.segs, prevExpect: this.expect, prevTurn: this.turn };
+    this.predicted = { t, prevSegs: this.segs, prevExpect: this.expect, prevTurn: this.turn, prevKind: this.ballKind };
+    this.ballKind = shot.kind; // 🟥 테두리용: 지금 날아가는 공의 종류
     this.segs = shot.segs;
     this.markChance(shot.kind, shot.next);
     if (shot.kind === 'smash') this.startSmash(t, shot.t0, this.mySide, this.mySlot, shot.from, shot.fx, shot.cut);
@@ -368,6 +371,32 @@ export class Game {
     el.className = 'show' + (mine ? ' mine' : '');
     A.playCountdown('beep');
   }
+  // 🟨 내 차례 테두리(2대2) · 🟥 찬스볼 경고(1대1·2대2) — docs/dev/modes.md 1장
+  // 상태: '' 꺼짐 · ready 준비(다음이 상대, 그다음이 나) · now 공이 나에게 · chance 우리 쪽 찬스볼(스매시 받을 사람) · smash 스매시가 나에게
+  // 가장자리 띠만, 투명도만 바꿈(그래픽 부담 0). 상태가 바뀔 때만 글자 하나를 바꿈
+  turnBorderState() {
+    if (this.spectator || this.mode === 'ai' || this.paused) return '';
+    const n = this.order.length, cur = this.order[this.turn % n], nxt = this.order[(this.turn + 1) % n];
+    if (!cur) return '';
+    const duo = this.mode === '2v2';
+    if (this.phase === 'serve' || this.phase === 'toss') {
+      // 상대가 서브 준비 · 받을 사람이 나 (내 서브 차례엔 안 켬)
+      return duo && cur.side !== this.mySide && this.isMe(nxt.side, nxt.slot) ? 'ready' : '';
+    }
+    if (this.phase !== 'rally' || !this.expect) return '';
+    const kind = this.ballKind;
+    if (this.isMe(cur.side, cur.slot)) return kind === 'smash' ? 'smash' : duo ? 'now' : '';
+    if (cur.side !== this.mySide && this.isMe(nxt.side, nxt.slot)) return kind === 'chance' ? 'chance' : duo ? 'ready' : '';
+    return '';
+  }
+  turnBorderFrame() {
+    const st = this.turnBorderState();
+    if (st === this.borderSt) return;
+    this.borderSt = st;
+    const el = document.getElementById('turn-border');
+    if (el) el.dataset.st = st;
+  }
+
   serveCdStop() {
     this.serveCd = null;
     const el = document.getElementById('serve-cd');
@@ -456,6 +485,7 @@ export class Game {
         break;
       case 'serveReady':
         this.phase = 'serve';
+        this.ballKind = null;
         this.lastSmashFx = null;
         this.smashWatch = null;
         this.hatched = null;
@@ -510,6 +540,7 @@ export class Game {
         this.focusRally = ev.rally;
         this.w.tableRally = ev.rally;
         this.net.incoming = ev.kind === 'chance' || ev.kind === 'smash' ? ev.kind : null;
+        this.ballKind = ev.kind;
         this.lastSmashFx = ev.kind === 'smash' ? ev.fx || this.fxOf(ev.side, ev.slot ?? 0) : null; // 💫 못 받으면 마무리 장면
         const mine = this.isMe(ev.side, ev.slot ?? 0);
         const wasPredicted = this.predicted && mine && Math.abs(this.predicted.t - ev.t) < 1e-6;
@@ -570,6 +601,7 @@ export class Game {
           // 내 타격이 방장에게 너무 늦게 도착: 예측을 취소하고 원래 공 궤적으로
           this.segs = this.predicted.prevSegs;
           this.turn = this.predicted.prevTurn;
+          this.ballKind = this.predicted.prevKind;
           this.predicted = null;
         }
         this.holdPos = null;
@@ -651,6 +683,7 @@ export class Game {
     this.decideHit(now);
     this.waitFrame(now);
     this.serveCdFrame();
+    this.turnBorderFrame();
     this.smashFrame(now);
     if (this.smashFly) { // 💥 스매시 꼬리: 받아치거나 점수가 나면 그 자리에서 사라짐
       if (this.smashFly.segs !== this.segs) { w.smashLook.flyEnd(); this.smashFly = null; }
