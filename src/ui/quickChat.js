@@ -7,13 +7,15 @@
 import { account, myEquip } from '../account.js';
 import { ITEM, emoteSlots, swatch } from '../items.js';
 import { ic } from '../icons.js';
-import { CATS, SLOT_A, SLOT_Q, answerListFor, callButtons, meaningOf, myPhrase, phraseHint, phraseText, sceneList } from './plazaChat.js';
+import { CATS, MATCH_OFF, SLOT_A, SLOT_Q, answerListFor, callButtons, matchList, meaningOf, myPhrase, phraseHint, phraseText, sceneList } from './plazaChat.js';
 import { $, IS_MOBILE, esc } from './state.js';
 
 const HEAR_M = 15, HEAR_MS = 8000, IDLE_MS = 6000;
 
 // deps = { say(c) → true면 보냄, canKey() → 지금 숫자 키를 받아도 되나, ctx() → 장면, emote(key) → true면 함, openCloset(), click(),
-//          screenOf(id) → [x, y] 화면 자리(발밑) | null, accept(id, c) → 초대 수락 행동(걸어가기·탁구대 서기) }
+//          screenOf(id) → [x, y] 화면 자리(발밑) | null, accept(id, c) → 초대 수락 행동(걸어가기·탁구대 서기),
+//          match() → 경기 채팅 상태 | null (ui/matchChat.js), matchSay(c), muted(), setMuted(on) }
+// 🏓 경기 중 (3단계, chat.md 0-3): 줄이 경기 화면 아래 가운데로 옮겨 가 늘 보임 · 랠리 중엔 흐리고 키 안 먹음 · 4·5·8·0 흐림 · 🔇 말 끄기
 export function initQuickChat(deps) {
   const list = $('pz-phrases');
   const bar = document.createElement('div');
@@ -23,6 +25,19 @@ export function initQuickChat(deps) {
   const wide = (k) => k === 1 || k === 2; // 1·2만 글자까지 (나머지는 그림만 — 작게)
   bar.innerHTML = CATS.map((c) => `<button type="button" class="qk${wide(c.k) ? ' wide' : ''}" data-qk="${c.k}" title="${c.name}"><b>${c.k}</b><span>${c.ic}</span>${wide(c.k) ? `<em>${c.name}</em>` : ''}</button>`).join('');
   list.after(bar); // 목록 바로 아래 (❄️ 눈싸움 단추가 💬 단추를 줄로 감싸도 괜찮게)
+  const home = list.parentElement; // 광장 .pz-chat
+  const mute = document.createElement('button');
+  mute.type = 'button';
+  mute.className = 'qk qmute';
+  bar.appendChild(mute);
+  const box = document.createElement('div'); // 경기 화면용 자리
+  box.id = 'qc-match';
+  box.className = 'qc-match pz-chat-m hidden';
+  document.body.appendChild(box);
+  let mode = 'plaza', mst = null; // mst = 경기 채팅 상태 (0.2초마다)
+  const inMatch = () => mode === 'match';
+  const sayNow = (c) => (inMatch() ? deps.matchSay(c) : deps.say(c));
+  const paintMute = () => { mute.innerHTML = deps.muted() ? '<span>🔇</span>' : '<span>🔊</span>'; mute.title = deps.muted() ? '상대 말 꺼짐 (누르면 켜기)' : '상대 말 끄기'; };
   list.classList.add('pz-qlist');
 
   let open = null; // 열린 분류 번호 | null
@@ -56,7 +71,7 @@ export function initQuickChat(deps) {
   // 대답 보내기 (2번 목록·콜 단추 같이): 수락이면 행동까지 · 무엇이든 대답하면 콜 단추 닫힘
   function reply(c) {
     const h = fresh();
-    if (!deps.say(c)) return false;
+    if (!sayNow(c)) return false;
     myLast = c;
     if (h) {
       if (meaningOf(h.c) === 'invite' && meaningOf(String(c)) === 'accept') deps.accept(h.id, h.c);
@@ -79,7 +94,7 @@ export function initQuickChat(deps) {
 
   const barShown = () => !bar.classList.contains('hidden');
   const fresh = () => (heard && Date.now() - heard.t < HEAR_MS ? heard : null);
-  function showBar(on) { bar.classList.toggle('hidden', !on); if (!on) closeList(); }
+  function showBar(on) { if (inMatch()) on = true; bar.classList.toggle('hidden', !on); if (!on) closeList(); } // 경기 중엔 줄이 늘 보임
   function closeList() { open = null; list.classList.add('hidden'); clearTimeout(idle); paintKeys(); }
   function poke() { clearTimeout(idle); idle = setTimeout(() => { if (!list.matches(':hover')) { closeList(); if (!byBtn) showBar(false); } else poke(); }, IDLE_MS); }
   function paintKeys() {
@@ -97,13 +112,13 @@ export function initQuickChat(deps) {
     let head = cat.title || `${cat.ic} ${cat.name}`, sub = '', body = '';
     items = [];
     if (k === 1) {
-      const s = sceneList(deps.ctx());
+      const s = inMatch() ? matchList(mst?.pt, mst?.team) : sceneList(deps.ctx());
       sub = `<span class="qs">${esc(s.label)}</span>`;
       items = s.list.map((c) => ({ c }));
       body = s.list.map((c, i) => row(i + 1, c, SLOT_Q[i])).join('');
     } else if (k === 2) {
       const h = fresh();
-      const l = answerListFor(h);
+      const l = answerListFor(h, inMatch());
       if (h) sub = `<div class="qto">↩ ${esc(h.nick)}님에게 — "${esc(phraseText(String(h.c), h.v) || '')}"</div>`;
       items = l.map((c) => ({ c }));
       body = l.map((c, i) => row(i + 1, c, SLOT_A[i])).join('');
@@ -127,6 +142,7 @@ export function initQuickChat(deps) {
     list.innerHTML = `<div class="qh"><b>${k}</b>${esc(head)}${k === 1 ? sub : ''}</div>${k === 2 ? sub : ''}${body}${keyTip}`;
   }
   function openCat(k) {
+    if (inMatch() && (MATCH_OFF.has(k) || !mst?.gap || mst.left <= 0)) return; // 경기 중: 랠리 중·다 말함·탁구와 먼 분류는 안 열림
     if (open === k) { closeList(); return; }
     open = k;
     render(k);
@@ -141,12 +157,13 @@ export function initQuickChat(deps) {
     if (it.emo) { if (deps.emote(it.emo)) done(); return true; }
     if (!it.c || !myPhrase(it.c)) return false;
     if (open === 2) { if (reply(it.c)) done(); return true; }
-    if (deps.say(it.c)) { myLast = it.c; done(); }
+    if (sayNow(it.c)) { myLast = it.c; done(); }
     return true;
   }
   function done() { closeList(); if (!byBtn) showBar(false); }
 
   bar.addEventListener('click', (e) => {
+    if (e.target.closest('.qmute')) { e.stopPropagation(); deps.click(); deps.setMuted(!deps.muted()); paintMute(); return; }
     const b = e.target.closest('[data-qk]');
     if (!b) return;
     e.stopPropagation();
@@ -164,15 +181,43 @@ export function initQuickChat(deps) {
     deps.click();
     if (barShown()) { byBtn = false; showBar(false); } else { byBtn = true; showBar(true); }
   });
-  document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('.pz-chat')) { byBtn = false; showBar(false); } });
+  document.addEventListener('pointerdown', (e) => { if (!inMatch() && !e.target.closest?.('.pz-chat')) { byBtn = false; showBar(false); } });
+
+  // 🏓 경기 ↔ 광장 바꾸기 (0.2초마다 상태만 봄 — 가벼움)
+  function toMatch() {
+    mode = 'match';
+    dropPop(); closeList();
+    box.append(list, bar);
+    box.classList.remove('hidden');
+    paintMute();
+    showBar(true);
+  }
+  function toPlaza() {
+    mode = 'plaza';
+    closeList();
+    home.prepend(bar); home.prepend(list);
+    box.classList.add('hidden');
+    heard = null;
+    showBar(false);
+  }
+  setInterval(() => {
+    mst = deps.match();
+    if (mst && !inMatch()) toMatch();
+    else if (!mst && inMatch()) toPlaza();
+    if (!inMatch()) return;
+    const on = mst.gap && mst.left > 0;
+    box.classList.toggle('rally', !on);
+    for (const b of bar.querySelectorAll('[data-qk]')) b.classList.toggle('off', MATCH_OFF.has(+b.dataset.qk));
+    if (!on && open !== null) closeList(); // 서브 토스 = 목록 닫힘
+  }, 200);
 
   addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     const t = e.target;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-    if (e.code === 'Escape' && (open !== null || barShown())) { byBtn = false; showBar(false); return; }
+    if (e.code === 'Escape' && (open !== null || (barShown() && !inMatch()))) { byBtn = false; showBar(false); return; }
     const m = /^(?:Digit|Numpad)([0-9])$/.exec(e.code);
-    if (!m || !deps.canKey()) return;
+    if (!m || !(inMatch() ? mst?.gap && mst.left > 0 && !MATCH_OFF.has(+m[1]) || (open !== null && +m[1] >= 1 && +m[1] <= items.length) : deps.canKey())) return;
     const n = +m[1];
     e.preventDefault();
     if (open !== null && n >= 1 && n <= items.length) { choose(n); return; } // 목록이 열린 채 숫자 = 바로 보냄
@@ -190,10 +235,10 @@ export function initQuickChat(deps) {
       k2.classList.remove('hear'); void k2.offsetWidth; // 막대 다시 처음부터
       paintKeys();
       if (open === 2) render(2);
-      if (callButtons(c)) showPop(heard); else if (pop && pop.id === p.id) dropPop();
+      if (!inMatch() && callButtons(c)) showPop(heard); else if (pop && pop.id === p.id) dropPop();
     },
     frame() { if (pop) place(); }, // 광장 매 프레임 (단추가 있을 때만 일함)
-    close() { byBtn = false; showBar(false); },
-    hide() { byBtn = false; showBar(false); dropPop(); }, // 광장을 떠날 때
+    close() { if (inMatch()) return; byBtn = false; showBar(false); },
+    hide() { dropPop(); if (inMatch()) return; byBtn = false; showBar(false); }, // 광장을 떠날 때
   };
 }

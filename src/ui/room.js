@@ -1,4 +1,5 @@
 import { noteMatch } from './plazaChat.js';
+import { onMatchSay } from './matchChat.js';
 import { account, annivEvent, getH2H, matchAch, matchFinish, matchJoin, matchKim, matchPeople, myEquip, myTitle, newMatchId } from '../account.js';
 import { titleText } from '../achievements.js';
 import { initAudio, playUI } from '../audio.js';
@@ -169,6 +170,9 @@ function onRoomMsg(m) {
       // from은 위조가 가능하므로 완전한 방어는 아니고 완화책이다 (denial-of-reward 완화).
       if (room.hostM && m.from && m.from !== room.hostM.id) break;
       game.onEvent(m.ev);
+      break;
+    case 'say': // 💬 경기 중 빠른 채팅 (점수 사이, ui/matchChat.js) — 판정과 따로
+      onMatchSay(m);
       break;
     case 'vpose': { // 🙋 이긴 사람이 고른 승리 포즈 (보낸 사람의 자리로 — 그 사람 4칸에 있는 것만, victory.js)
       const p = game && room.players?.find((x) => x.id === m.from);

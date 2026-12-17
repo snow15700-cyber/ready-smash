@@ -12,10 +12,12 @@ const d1 = (x) => String(x / 10); // 873 → '87.3', 870 → '87'
 const LAST_FRESH = 5 * 60e3; // '방금 낚았다'는 잡고 5분 동안만
 let last = null; // 이번 접속에서 마지막으로 잡은 물고기 { i(종류 번호), cm, t }
 let lastMatch = null; // 마지막 경기 { win, rally, t } (ui/room.js → noteMatch)
+let liveRally = 0; // 경기 중 방금 점수의 랠리 (ui/matchChat.js)
+export const setLiveRally = (n) => { liveRally = n | 0; };
 let dexHave = () => 0; // 도감 채운 종류 수 (games/fishing/dex.js가 넣어 줌 — 서로 부르는 고리를 피하려고)
 export const setDexCounter = (f) => { dexHave = f; };
 
-// 뜻 (받은 사람의 2번 대답 줄을 정함): invite 같이 하자 · brag 알려 주기 · talk 가벼운 말 · hi 인사 · bye 마무리
+// 뜻 (받은 사람의 2번 대답 줄을 정함): fight 승부욕(경기) · invite 같이 하자 · brag 알려 주기 · talk 가벼운 말 · hi 인사 · bye 마무리
 //  · praise 칭찬 · outfitAsk 이 옷 어때요 · outfitPraise 옷 칭찬 · accept 수락 · decline 거절
 // a = invite일 때 받은 사람의 `2`→`1` 대답 번호
 const P = {};
@@ -48,6 +50,10 @@ def(126, '😭 또 꽝이야…');
 def(127, '🍀 행운을 빌어 주세요!', 'bye');
 def(128, '✨ 그거 전설이에요?');
 def(129, '🚶 둘레길 산책 갈래요?', 'invite', { a: 402 });
+// 🏓 경기 중 점수 사이 전용 (0-3, 130번대)
+def(131, '🔥 한 번 더!', 'fight'); def(132, '💪 한 점만 더!', 'fight'); def(133, '🔥 듀스다!', 'brag'); def(134, '🔥 가 봅시다!', 'fight');
+def(135, '💥 받아 보시죠~', 'brag'); def(136, '💥 그걸 치네…', 'praise'); def(137, '😎 봤죠?', 'brag'); def(138, '😰 한 점만…');
+def(139, '🥲 아이고…'); def(140, '🙏 운이었어요'); def(141, '👍 괜찮아요'); def(142, '🙏 봐주세요~'); def(143, '💪 좋았어!', 'brag'); def(144, '😎 저도 안 봐줘요');
 
 // ── 3 🏓 탁구
 def(301, '🏓 한 판 할래요?', 'invite', { a: 401 });
@@ -57,7 +63,7 @@ def(304, '🏃 금방 가요! 자리 맡아 주세요');
 def(305, '🐣 초보예요, 살살 해 주세요', 'talk', { r3: 411 });
 def(306, '🔁 한 판 더?', 'invite', { a: 401 });
 def(307, ([n]) => `🔥 랠리 ${n}회 미친`, 'brag', { n: [[1, 9999]], ph: '🔥 랠리 O회 미친',
-  v: () => (lastMatch?.rally > 0 ? [lastMatch.rally] : null) });
+  v: () => (liveRally > 0 ? [liveRally] : lastMatch?.rally > 0 ? [lastMatch.rally] : null) }); // 경기 중엔 방금 점수의 랠리
 def(308, ([w, l]) => `📊 오늘 ${w}승 ${l}패!`, 'brag', { n: [[0, 999], [0, 999]], ph: '📊 오늘 O승 O패!',
   v: () => { const c = account.chat; return c && c.w + c.l > 0 ? [c.w, c.l] : null; } });
 // ── 4 🎣 낚시
@@ -81,7 +87,7 @@ def(331, '👏 나이스!', 'praise'); def(332, '😮 그걸 넣네', 'praise');
 def(334, '💥 방금 스매시 미쳤다', 'praise'); def(335, '🫶 믿어요', 'praise'); def(336, '😍 오늘 옷 예뻐요', 'outfitPraise');
 def(337, '🎣 낚시 고수시네요', 'praise'); def(338, '🙇 덕분에 재밌었어요', 'praise');
 // ── 7 😈 도발 (약하게만 — 사용자 12/17)
-def(341, '😎 오늘은 안 봐줘요'); def(342, '🙄 그게 최선이에요?'); def(343, '😂 ㅋㅋㅋㅋ');
+def(341, '😎 오늘은 안 봐줘요', 'fight'); def(342, '🙄 그게 최선이에요?'); def(343, '😂 ㅋㅋㅋㅋ');
 def(344, '😏 아직 몸 푸는 중이에요'); def(345, '🤭 방금 그거 실화?'); def(346, '😤 다음엔 안 진다!');
 // ── 8 💘 작업 멘트 (다 같이 웃는 농담 — 누구에게인지 안 정함)
 def(351, '☕ 따뜻한 핫초코 한 잔 드실래요?'); def(352, '🌙 끝나고 뭐 해요?'); def(353, '🎣 저한테 낚이실래요?');
@@ -171,25 +177,39 @@ export function callButtons(c) {
   if (p?.m === 'outfitAsk') return [423, 424];
   return null;
 }
+// ── 🏓 경기 중 1번 (0-1-1 '경기 중 점수 사이' 줄 + 0-3 표) — pt = game.chatPt | null(경기 전), team = 2대2
+export function matchList(pt, team) {
+  if (!pt) return { label: '🏓 경기 시작 전', list: [134, 305, 341, 112] };
+  const s1 = team ? 132 : 131;
+  const s2 = pt.deuce ? 133 : pt.smash ? (pt.mine ? 135 : 136) : pt.rally >= 10 ? 307 : pt.mine ? 143 : 331; // 📣 듀스·스매시·긴 랠리·좋았어/나이스
+  const s3 = pt.mp ? 138 : pt.mine ? 137 : 332;
+  const s4 = pt.mine ? 140 : 139;
+  const label = pt.deuce ? '🔥 듀스' : pt.mp ? '😰 매치 포인트' : pt.mine ? '😎 우리 득점' : '😮 상대 득점';
+  return { label, list: [s1, s2, s3, s4] };
+}
+// 경기 중 쓸 수 있는 분류 (0-3: 탁구 관련만)
+export const MATCH_OFF = new Set([4, 5, 8, 0]);
+
 // ── 2번: 받은 말의 뜻 → 4칸 (0-1-1 아래 표)
 const ANS = {
   invite: (h) => [P[h.c]?.a || 361, 368, P[h.c]?.r3 || 411, 412],
   accept: () => [432, 433, 427, 434],
   brag: () => [366, 413, 414, 415],
-  talk: (h) => [416, 417, P[h.c]?.r3 || 418, 365],
+  talk: (h, m) => [m ? 141 : 416, m ? 142 : 417, P[h.c]?.r3 || 418, 365], // 경기 중: 👍 괜찮아요 · 🙏 봐주세요~
   decline: () => [416, 417, 418, 365],
   hi: () => [435, 367, 436, 365],
   bye: () => [419, 420, 421, 422],
   praise: () => [427, 428, 431, 365],
   outfitAsk: () => [423, 424, 425, 426],
+  fight: () => [362, 142, 144, 365], // 🔥 가 봅시다·안 봐줘요 → 🔥 콜! · 🙏 봐주세요~ · 😎 저도 안 봐줘요 · 😂 ㅋㅋㅋ
   outfitPraise: () => [427, 428, 429, 430],
 };
-const NONE = [361, 368, 331, 365];
-// heard = { c, nick } | null
-export const answerList = (heard) => (heard && P[heard.c] ? (ANS[P[heard.c].m] || ANS.talk)(heard) : NONE);
+const NONE = [361, 368, 331, 365], NONE_M = [141, 142, 331, 365];
+// heard = { c, nick } | null · match = 경기 중
+export const answerList = (heard, match = false) => (heard && P[heard.c] ? (ANS[P[heard.c].m] || ANS.talk)(heard, match) : match ? NONE_M : NONE);
 // 받은 '탁구 하자'에 콜 받았을 때만 '준비 눌러 주세요~'가 앞에 (탁구 초대였을 때)
-export function answerListFor(heard) {
-  const l = answerList(heard);
+export function answerListFor(heard, match = false) {
+  const l = answerList(heard, match);
   if (heard && P[heard.c]?.m === 'accept' && heard.mine && [301, 302, 306, 103, 21, 22, 25].includes(heard.mine)) l[0] = 303;
   return l;
 }

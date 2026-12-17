@@ -438,33 +438,33 @@ html.lite-glass .pz-who, html.lite-glass .first-steps { backdrop-filter: none; -
 
 /* 💬 빠른 채팅 — 로켓 리그식 (docs/dev/chat.md 0-2, 12/17 사용자: 💬 단추로 1~0 줄 · 화면을 작게 가리게) */
 .pz-qbar { display: flex; gap: 3px; padding: 3px; border-radius: 12px; background: rgba(20,28,48,.72); border: 1px solid rgba(255,255,255,.18); box-shadow: 0 6px 16px rgba(0,0,0,.25); }
-.lobby .pz-qbar button.qk { position: relative; display: flex; align-items: center; justify-content: center; gap: 3px; height: 30px; min-width: 30px; padding: 0 4px 0 14px; border-radius: 8px; font: 600 15px var(--font-ui); color: #fff; background: rgba(255,255,255,.12); box-shadow: inset 0 -2px 0 rgba(0,0,0,.25); }
-.lobby .pz-qbar button.qk b { position: absolute; left: 3px; top: 2px; font-size: 9.5px; font-weight: 800; color: rgba(255,255,255,.7); line-height: 1; }
-.lobby .pz-qbar button.qk.wide { padding-right: 7px; }
-.lobby .pz-qbar button.qk em { font: 700 11.5px var(--font-ui); font-style: normal; white-space: nowrap; }
-.lobby .pz-qbar button.qk:hover:not(:disabled) { background: rgba(255,255,255,.24); }
-.lobby .pz-qbar button.qk.on { background: #fffaf0; color: #2b2a33; }
-.lobby .pz-qbar button.qk.on b { color: #2b2a33; }
-.lobby .pz-qbar button.qk.hear { box-shadow: inset 0 0 0 2px var(--tt-ball, #ff8a1f), 0 0 10px rgba(255,170,60,.55); overflow: hidden; }
-.lobby .pz-qbar button.qk.hear::after { content: ''; position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--tt-ball, #ff8a1f); transform-origin: left; animation: qk-hear 8s linear forwards; }
+:is(.lobby, .qc-match) .pz-qbar button.qk { border: 0; cursor: pointer; position: relative; display: flex; align-items: center; justify-content: center; gap: 3px; height: 30px; min-width: 30px; padding: 0 4px 0 14px; border-radius: 8px; font: 600 15px var(--font-ui); color: #fff; background: rgba(255,255,255,.12); box-shadow: inset 0 -2px 0 rgba(0,0,0,.25); }
+:is(.lobby, .qc-match) .pz-qbar button.qk b { position: absolute; left: 3px; top: 2px; font-size: 9.5px; font-weight: 800; color: rgba(255,255,255,.7); line-height: 1; }
+:is(.lobby, .qc-match) .pz-qbar button.qk.wide { padding-right: 7px; }
+:is(.lobby, .qc-match) .pz-qbar button.qk em { font: 700 11.5px var(--font-ui); font-style: normal; white-space: nowrap; }
+:is(.lobby, .qc-match) .pz-qbar button.qk:hover:not(:disabled) { background: rgba(255,255,255,.24); }
+:is(.lobby, .qc-match) .pz-qbar button.qk.on { background: #fffaf0; color: #2b2a33; }
+:is(.lobby, .qc-match) .pz-qbar button.qk.on b { color: #2b2a33; }
+:is(.lobby, .qc-match) .pz-qbar button.qk.hear { box-shadow: inset 0 0 0 2px var(--tt-ball, #ff8a1f), 0 0 10px rgba(255,170,60,.55); overflow: hidden; }
+:is(.lobby, .qc-match) .pz-qbar button.qk.hear::after { content: ''; position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--tt-ball, #ff8a1f); transform-origin: left; animation: qk-hear 8s linear forwards; }
 @keyframes qk-hear { to { transform: scaleX(0); } }
 .pz-phrases.pz-qlist { display: flex; flex-direction: column; gap: 2px; padding: 6px; width: min(270px, calc(100vw - 24px)); border-radius: 12px; background: rgba(20,28,48,.88); }
 .pz-qlist .qh { display: flex; align-items: center; gap: 6px; padding: 2px 4px 4px; font: 800 12.5px var(--font-ui); color: #fff; }
-.pz-qlist .qh > b, .lobby .pz-qlist button.ql > b { display: inline-grid; place-items: center; min-width: 17px; height: 17px; border-radius: 4px; font-size: 10.5px; font-weight: 800; color: #2b2a33; background: #fffaf0; flex: 0 0 auto; }
+.pz-qlist .qh > b, .pz-qlist button.ql > b { display: inline-grid; place-items: center; min-width: 17px; height: 17px; border-radius: 4px; font-size: 10.5px; font-weight: 800; color: #2b2a33; background: #fffaf0; flex: 0 0 auto; }
 .pz-qlist .qs { margin-left: auto; font-size: 10.5px; font-weight: 700; color: rgba(255,255,255,.6); }
 .pz-qlist .qto { padding: 0 4px 4px; font: 700 11px var(--font-ui); color: var(--tt-ball, #ff8a1f); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lobby .pz-phrases.pz-qlist button.ql { display: flex; align-items: center; gap: 7px; padding: 4px 6px; min-height: 0; border-radius: 7px; font: 600 13px var(--font-ui); color: #fff; background: transparent; text-align: left; white-space: nowrap; }
-.lobby .pz-phrases.pz-qlist button.ql span { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
-.lobby .pz-phrases.pz-qlist button.ql i { font: 600 10px var(--font-ui); font-style: normal; color: rgba(255,255,255,.45); flex: 0 0 auto; }
-.lobby .pz-phrases.pz-qlist button.ql:hover:not(:disabled) { background: rgba(255,255,255,.14); transform: none; }
-.lobby .pz-phrases.pz-qlist button.ql.off { color: rgba(255,255,255,.38); cursor: default; }
-.lobby .pz-phrases.pz-qlist button.ql.emo .sw { width: 22px; height: 22px; flex: 0 0 auto; }
-.lobby .pz-phrases.pz-qlist button.ql.go { justify-content: center; font-size: 11.5px; color: rgba(255,255,255,.75); margin-top: 2px; background: rgba(255,255,255,.08); }
+:is(.lobby, .qc-match) .pz-phrases.pz-qlist button.ql { border: 0; box-shadow: none; width: 100%; display: flex; align-items: center; gap: 7px; padding: 4px 6px; min-height: 0; border-radius: 7px; font: 600 13px var(--font-ui); color: #fff; background: transparent; text-align: left; white-space: nowrap; }
+:is(.lobby, .qc-match) .pz-phrases.pz-qlist button.ql span { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
+:is(.lobby, .qc-match) .pz-phrases.pz-qlist button.ql i { font: 600 10px var(--font-ui); font-style: normal; color: rgba(255,255,255,.45); flex: 0 0 auto; }
+:is(.lobby, .qc-match) .pz-phrases.pz-qlist button.ql:hover:not(:disabled) { background: rgba(255,255,255,.14); transform: none; }
+:is(.lobby, .qc-match) .pz-phrases.pz-qlist button.ql.off { color: rgba(255,255,255,.38); cursor: default; }
+:is(.lobby, .qc-match) .pz-phrases.pz-qlist button.ql.emo .sw { width: 22px; height: 22px; flex: 0 0 auto; }
+:is(.lobby, .qc-match) .pz-phrases.pz-qlist button.ql.go { justify-content: center; font-size: 11.5px; color: rgba(255,255,255,.75); margin-top: 2px; background: rgba(255,255,255,.08); }
 .pz-qlist .qmsg { margin: 4px; font-size: 12px; color: rgba(255,255,255,.7); }
 .pz-qlist .qtip { margin: 3px 4px 0; font-size: 10px; color: rgba(255,255,255,.42); }
 @media (max-width: 720px) {
-  .lobby .pz-qbar button.qk { height: 32px; min-width: 28px; padding-left: 12px; font-size: 14px; }
-  .lobby .pz-qbar button.qk em { display: none; }
+  :is(.lobby, .qc-match) .pz-qbar button.qk { height: 32px; min-width: 28px; padding-left: 12px; font-size: 14px; }
+  :is(.lobby, .qc-match) .pz-qbar button.qk em { display: none; }
 }
 /* 🙋 콜 단추 (chat.md 0-5 ④, 2단계): 말한 사람 발밑 · 8초 막대 */
 .pz-callpop { position: fixed; z-index: 5; transform: translate(-50%, 6px); display: flex; gap: 4px; padding: 3px; border-radius: 999px; background: rgba(20,28,48,.8); box-shadow: 0 6px 16px rgba(0,0,0,.3); overflow: hidden; animation: cp-in .18s ease-out; }
@@ -473,3 +473,9 @@ html.lite-glass .pz-who, html.lite-glass .first-steps { backdrop-filter: none; -
 .pz-callpop button:hover { filter: brightness(1.06); }
 .pz-callpop i { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: #ffd23f; transform-origin: left; animation: qk-hear 8s linear forwards; pointer-events: none; }
 @keyframes cp-in { from { opacity: 0; transform: translate(-50%, 14px); } }
+/* 🏓 경기 중 빠른 채팅 (chat.md 0-3, 3단계): 경기 화면 아래 가운데 · 랠리 중엔 흐리게 */
+.qc-match { position: fixed; left: 50%; bottom: calc(10px + var(--sa-b, 0px)); transform: translateX(-50%); z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 6px; transition: opacity .2s; }
+.qc-match.rally { opacity: .28; pointer-events: none; }
+.qc-match .pz-qbar { display: flex; gap: 3px; padding: 3px; border-radius: 12px; background: rgba(20,28,48,.72); border: 1px solid rgba(255,255,255,.18); }
+:is(.lobby, .qc-match) .pz-qbar button.qk.off { opacity: .3; pointer-events: none; }
+.lobby .pz-qbar button.qmute { display: none; }

@@ -1,4 +1,5 @@
 import { crowdLeave } from './cheer.js';
+import { clearMatchChat } from './matchChat.js';
 import { resetScore } from './hud.js';
 import { endIntro } from './intro.js';
 import { syncLobby } from './lobbyList.js';
@@ -49,6 +50,7 @@ export function show(screen) {
 // keepCrowd: 관전하던 방에서 다음 경기로 이어 볼 때 — 관중석 채널은 그대로 (나갔다 바로 다시 들어가면 선수 화면에서 내가 빠질 수 있음)
 export function stopGame(keepCrowd = false) {
   endIntro(false);
+  clearMatchChat(); // 💬 경기 중 말풍선 정리
   if (!keepCrowd) crowdLeave();
   if (game) game.destroy();
   world.crowd.setFirstPerson(false); // 관전 1인칭에서 숨긴 내 캐릭터 되돌리기

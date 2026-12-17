@@ -111,6 +111,9 @@ export class Game {
     };
     this.lastLocal = null; // 내가 방금 친 공의 방향·타이밍 { t, dir, dt }
     this.lastShot = null; // 마지막으로 친 사람 { mine, grade, kind }
+    // 💬 경기 중 채팅 (docs/dev/chat.md 0-3): 점수 사이(경기 전 VS·점수 난 뒤 ~ 다음 토스 전)에만 켜짐. 보기만 — 판정과 따로
+    this.chatGap = true;
+    this.chatPt = null; // 방금 난 점수 { mine(우리 편 득점), rally, smash, deuce, mp(매치 포인트), n(지금까지 점수 수) }
     this.missMine = false;
     // 혼자 하기 최고 기록: 처음 값과 새 기록 저장은 main.js가 정한다(로그인 = 서버, 손님 = 브라우저)
     if (mode === 'ai') this.stats.best = best;
@@ -518,6 +521,7 @@ export class Game {
         }
         break;
       case 'toss': {
+        this.chatGap = false;
         const slot = ev.slot ?? 0;
         if (this.isMe(ev.side, slot) && !ev.local && this.phase === 'toss') break; // 이미 예측해서 보여주는 중
         const { segs, ideal } = tossSegs(ev.side, ev.t, ev.x);
@@ -535,6 +539,7 @@ export class Game {
       }
       case 'shot': {
         this.phase = 'rally';
+        this.chatGap = false;
         this.net.nextIdx = (ev.idx ?? this.net.nextIdx) + 1;
         this.net.rally = ev.rally;
         this.focusRally = ev.rally;
@@ -641,8 +646,11 @@ export class Game {
         this.hud.stats(this.stats);
         break;
       }
-      case 'point':
+      case 'point': {
         this.focusRally = 0;
+        { const [a, b] = ev.score, mp = Math.max(a, b) >= WIN_SCORE - 1 && Math.abs(a - b) >= 1;
+          this.chatGap = true;
+          this.chatPt = { mine: ev.winner === me, rally: this.net.rally | 0, smash: this.lastShot?.kind === 'smash', deuce: !!ev.deuce, mp, n: a + b }; }
         // 전설 탁구대 득점 연출 (보기만): 공이 빠져나간 쪽 끝 = 진 쪽
         this.w.tableScore?.({ x: this.w.ball.position.x, z: sideSign(1 - ev.winner) * HALF_L, smash: this.lastShot?.kind === 'smash' });
         this.w.tableRally = 0;
@@ -653,7 +661,9 @@ export class Game {
         this.hud.score(this.score, ev.deuce);
         A.playUI(this.spectator || ev.winner === me ? 'point' : 'lose');
         break;
+      }
       case 'gameOver':
+        this.chatGap = false;
         this.focusRally = 0;
         this.phase = 'over';
         this.vic = startVictory(this, ev.winner, ev.score); // 🏆 이긴 사람 승리 포즈 (emotes.md 4단계)

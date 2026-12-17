@@ -32,6 +32,7 @@ import { initKeys } from './plazaKeys.js'; // ⌨️ WASD 걷기
 import { doEmote } from './plazaEmote.js';
 import { PHRASES, lastMatchInfo, myPhrase, phraseText } from './plazaChat.js';
 import { initQuickChat } from './quickChat.js';
+import { chatMuted, matchChat, matchChatHooks, matchSay, setChatMuted } from './matchChat.js';
 import { BF_BOAT, FOUNTAIN, PIER } from '../campusLayout.js';
 import { SEASON_XMAS } from '../xmas/flag.js';
 import { logDebug, logNews, logSay } from './plazaLog.js';
@@ -749,7 +750,9 @@ const qc = initQuickChat({
   click: () => playUI('click'),
   screenOf,
   accept: (id) => acceptInvite(id),
+  match: matchChat, matchSay, muted: chatMuted, setMuted: setChatMuted, // 🏓 경기 중 (ui/matchChat.js)
 });
+matchChatHooks.heard = (p, c, v) => qc.heard(p, c, v, 0);
 const closePhrases = () => qc.close();
 
 $('pz-help').textContent = IS_MOBILE ? '탭: 걷기 · 끌기: 돌려 보기 · 두 손가락: 가까이/멀리' : '바닥 클릭: 걷기 · 탁구대 자리 클릭: 서기 · 끌기: 돌려 보기 · 휠: 가까이/멀리';

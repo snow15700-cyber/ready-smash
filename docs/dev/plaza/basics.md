@@ -24,7 +24,7 @@
 - 파일: `src/arena-plaza.js`(광장 배경·자리 `PLAZA`: tables·kim·blocks·spots·stairs·heightAt) · `src/plazaView.js`(3D 뷰: 캐릭터·걷기·카메라·클릭 `pick`·`addPicker`) · `src/ui/plaza.js`(광장 채널·채팅·가게·자리·화면 흐름, `plazaFrame`) · `src/campusLayout.js`(모든 자리 한곳) · `src/campusBuild.js buildCampus`(실제 광장 3D 빌드).
 
 ## 2. 정해진 채팅 (사용자 확정, 12/4 강화)
-> ⚠️ 12/17부터 **로켓 리그식 빠른 채팅**으로 바뀜(`docs/dev/chat.md` 0장·4장, test). 아래 분류 5칸 창은 main에만 남은 옛 모습 — 받는 쪽은 옛 번호도 읽음.
+> ⚠️ 12/17부터 **로켓 리그식 빠른 채팅**으로 바뀜(`docs/dev/chat.md` 0장·4장, test). 아래 분류 5칸 창은 main에만 남은 옛 모습 — 받는 쪽은 옛 번호도 읽음. **'경기 중 선수 화면엔 안 보임'도 바뀜(사용자 확정 12/17): 사람끼리 경기는 점수 사이에만 탁구 관련 말(chat.md 0-3).**
 - 자유 입력 없음. **💬 채팅** 단추 → 분류 5칸 **👋 인사 · 🏓 탁구 · 🎣 낚시 · 🚗 09시 · 😀 감정표현**(순서 사용자 확정) → 문구를 누르면 머리 위 말풍선 3초. 한 사람 2초에 한 번. 경기 중 선수 화면엔 안 보임.
   - 처음 열면 인사, 그 뒤로는 마지막에 본 분류. 감정표현 칸 = 옷장에서 고른 4개(`emotes.md`).
 - 문구(`ui/plazaChat.js PHRASES`, 번호 = 분류별 11~·21~·31~·41~, O = 그때 숫자):
