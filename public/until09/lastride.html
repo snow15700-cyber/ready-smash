@@ -262,6 +262,22 @@ document.getElementById('pauseBtn').onclick = (e) => { paused = !paused; e.targe
 const perfEl = document.getElementById('perf');
 let pFrames = 0, pAccum = 0, pMaxMs = 0, pLast = performance.now();
 
+const SCENE_NAMES = Object.fromEntries(LASTRIDE_SCENES);
+const TOURS_V2 = {
+    main: [['office', 24], ['city', 24], ['bridge', 28], ['city', 26], ['city', 28], ['house', 38.6]],
+    back: [['office', 24], ['city', 24], ['bridge', 28], ['city', 26], ['snowfield', 28], ['house', 38.6]],
+    lake: [['office', 24], ['city', 24], ['bridge', 28], ['city', 26], ['lake', 66.6]],
+};
+const BLIZZ_V2 = { main: [[104, 23]], back: [], lake: [] };
+let activeTourKey = 'main';
+function syncTour(r) {
+    const k = (r && TOURS_V2[r]) ? r : 'main';
+    if (k === activeTourKey) return;
+    activeTourKey = k;
+    world.setTour(TOURS_V2[k], 0, BLIZZ_V2[k]);
+}
+world.setTour(TOURS_V2.main, 0, BLIZZ_V2.main);
+
 const SPEED = 100;
 let last = performance.now(), curveCheck = 0;
 function frame(now) {
@@ -284,25 +300,28 @@ function frame(now) {
     } else {
         lockedRoute = ROUTE_MODE;
     }
+    syncTour(tNow < LASTRIDE_FORK ? 'main' : lockedRoute);
     prevT = tNow;
 
-    // 📞 블루투스 통화 자막 + 📶 라디오 지지직 연동
+    // 💬 카톡 휴대폰 + 📶 라디오 지지직 연동
+    const bz = world.blizzard();
+    if (bz.warn >= 0) say(`🌨️ 눈보라가 와요 (${Math.ceil(bz.warn)})`, false, 0.3);
     if (CALL_ON) {
-        const res = phone.update(tNow, { route: tNow < LASTRIDE_FORK ? null : lockedRoute });
+        const res = phone.update(tNow, { route: tNow < LASTRIDE_FORK ? null : lockedRoute, blizzard: bz.b });
         if (radio && autoStatic) {
             const v = 0.06 + (1 - res.signal) * 0.9;
             if (Math.abs(v - lastStatic) > 0.03) { radio.setStatic(v); lastStatic = v; }
         }
     }
 
-    // 충돌 임박 시 화면 가장자리 붉은 눈부심
-    if (p > 0.88) shock.setGlare(((p - 0.88) / 0.12) * 0.5);
-    shock.update(dt, p <= 0.88);
+    // 자정 직전 부드러운 잔광
+    if (p > 0.9) shock.setGlare(((p - 0.9) / 0.1) * 0.32);
+    shock.update(dt, p <= 0.9);
 
-    // 난이도 곡선 테스트: 초반(1막 엄마 통화)엔 차 아주 적게, 중후반엔 점차 증가
-    const spawnGap = tNow < 50 ? 2.1 : tNow < 96 ? 1.25 : 0.85;
+    // 난이도 곡선 테스트: 초반(1막 엄마)엔 차 아주 적게, 중후반엔 점차 증가
+    const spawnGap = tNow < 50 ? 2.1 : tNow < 96 ? 1.25 : (lockedRoute === 'main' ? 0.72 : 1.6);
     spawnT -= dt;
-    if (spawnT <= 0) { spawn(); spawnT = spawnGap; }
+    if (spawnT <= 0 && world.trafficAhead()) { spawn(); spawnT = spawnGap; }
     for (let i = cars.length - 1; i >= 0; i--) {
         cars[i].position.z += 58 * dt;
         if (cars[i].position.z > 24) { removeCar(cars[i]); cars.splice(i, 1); }
@@ -327,7 +346,7 @@ function frame(now) {
 
     document.getElementById('dark').style.opacity = world.loopDark();
     if (!slider.matches(':active')) slider.value = Math.floor(tNow);
-    timeLabel.textContent = `${tNow.toFixed(1)} / ${TOTAL}s`;
+    timeLabel.textContent = `${SCENE_NAMES[world.sceneNow()] || ''} · ${tNow.toFixed(0)}s`;
 
     if ((curveCheck -= dt || 0.016) <= 0) { curveScene(scene); curveCheck = 0.3; }
     curveTick((world.time - BEAT0) * BPM / 60, SPEED, BPM, CURVE, false);

@@ -155,8 +155,9 @@
 - **다중 대본 (6가지 조합)**: 전체 맥락과 핵심 복선은 유지하되 상세 표현이 다른 **공통 3세트(엄마+그 사람) × 길별 2세트** 구현.
 - **시안 페이지**: [`lastride.html`](../../../public/until09/lastride.html)에서 `대사 1/3` 버튼으로 버전 전환, 갈림길 3개 분기 테스트 가능.
 
-### 3단계 · 배경 5종 + 갈림길 3개 + 코스 연결 (`27`, `31-lastride.js`)
-- **작업**: 회사 거리 → 정전 도심 → 얼어붙은 강 대교(PC 와이드) → 갈림길 3분기 → 그의 집 골목 연결 + 난이도 곡선 적용 + `/until09/?lastride=go` 완주 테스트.
+### 3단계 · 배경 5종 + 갈림길 3개 + 코스 연결 (`27`, `31-lastride.js`) — ✅ 구현 및 검증 완료 (12/17, 사용자 테스트 전)
+- **작업**: [`27-lastride-scenes.js`](../../../public/until09/js/27-lastride-scenes.js) 5종 겨울 장면(`office` 얼어붙은 퇴근길 · `city` 정전 도심 · `bridge` 얼어붙은 강 대교 · `snowfield` 눈 덮인 우회로 · `lake` 얼음 강변 지름길 · `house` 그의 집) `InstancedMesh` 통합 + 경량 눈보라 · [`31-lastride.js`](../../../public/until09/js/31-lastride.js) 본 게임 코스 연결(자정 시계 · 카톡 휴대폰 · 48초 대교 PC 와이드 확장 · 96초 갈림길 표지판/5초 선택 · 1막 쉬움→정면 도심 최고 난이도 곡선 · v2 엔딩 3종 결과 화면).
+- **검증**: `lastride.html` (대교 `tri 9.1k`, 그의 집 `tri 8.2k`, JS 오류 0) 및 본 게임 `/until09/?lastride=go` (5번째 코스 카드 선택·로비 배경 정상, JS 오류 0).
 
 ### 4단계 · 유화 컷신 엔딩 3종 + 에필로그 (`33-lastride-ending.js`, `lastride-ending.html`)
 - **작업**: 기존 `32-lastride-paint.js` B 필터 그대로 활용해 엔딩 ① → ② → ③ → 에필로그 순서로 제작.
