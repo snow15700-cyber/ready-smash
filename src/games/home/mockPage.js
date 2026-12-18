@@ -22,8 +22,9 @@ const REFS = {
   'N-1': ['새 가구 — 생활 가구 8', new URL('../../../docs/dev/ref/home/N-1-living.jpg', import.meta.url).href],
   'N-2': ['새 가구 — 🏓 탁구장 세트', new URL('../../../docs/dev/ref/home/N-2-pingpong.jpg', import.meta.url).href],
   'N-3': ['새 가구 — ❄️ 겨울 오두막 세트', new URL('../../../docs/dev/ref/home/N-3-winter.jpg', import.meta.url).href],
+  'E-1': ['전시 — 🏓 탁구 전시 3개', new URL('../../../docs/dev/ref/home/E-1-pong-show.jpg', import.meta.url).href],
 };
-const SIZE = { 1: '원룸', 2: '투룸', 3: '쓰리룸', F: '가구', B: '건물', M: '광장 자리', W: '서쪽 새 땅', L: '섬 배치', S: '벽지·바닥', N: '새 가구' };
+const SIZE = { 1: '원룸', 2: '투룸', 3: '쓰리룸', F: '가구', B: '건물', M: '광장 자리', W: '서쪽 새 땅', L: '섬 배치', S: '벽지·바닥', N: '새 가구', E: '전시' };
 const ALL = [...HOUSE_PLANS, ...FURN_VIEWS, ...BUILDING_VIEWS, ...SURF_VIEWS, ...NEW_FURN_VIEWS];
 const q = new URLSearchParams(location.search);
 if (q.get('shot') === '1') document.body.classList.add('shot');
@@ -115,7 +116,7 @@ function setView() {
 
 // ── 위 버튼 (묶음 1 = 집 모양 · 2 = 가구 · 3 = 차고·가구점은 다음 묶음에서)
 const nav = document.getElementById('nav');
-for (const s of [1, 2, 3, 'F', 'N', 'B', 'M', 'W', 'L', 'S']) {
+for (const s of [1, 2, 3, 'F', 'N', 'E', 'B', 'M', 'W', 'L', 'S']) {
   const g = document.createElement('div'); g.className = 'grp';
   g.innerHTML = `<b>${SIZE[s]}</b>` + ALL.filter((p) => p.size === s).map((p) => `<button data-v="${p.id}">${p.id} ${p.name}</button>`).join('');
   nav.appendChild(g);

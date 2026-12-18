@@ -3,12 +3,14 @@ import * as THREE from 'three';
 import { HOUSE_PLANS } from './plans.js';
 import { NEW_FURNITURE, makeNewFurniture } from './furnitureNew.js';
 import { makeFurniture } from './furniture.js';
+import { SHOW_FURNITURE, makeShowFurniture } from './furnitureShow.js';
 import { COL, rbox, toon, wall } from './homeBuild.js';
 
 const Y = 0.05, WALL_Y = 1.55;
-const byId = Object.fromEntries(NEW_FURNITURE.map((f) => [f.id, f]));
-function put(root, id, x, z, ry = 0, y) {
-  const f = byId[id] ? makeNewFurniture(id) : makeFurniture(id);
+const byId = Object.fromEntries([...NEW_FURNITURE, ...SHOW_FURNITURE].map((f) => [f.id, f]));
+const SHOW = new Set(SHOW_FURNITURE.map((f) => f.id));
+function put(root, id, x, z, ry = 0, y, data) {
+  const f = SHOW.has(id) ? makeShowFurniture(id, data) : byId[id] ? makeNewFurniture(id) : makeFurniture(id);
   f.position.set(x, y ?? (byId[id]?.wall ? WALL_Y : Y), z); f.rotation.y = ry; root.add(f);
   return f;
 }
@@ -24,15 +26,15 @@ function label(text) {
 const plan = (id) => HOUSE_PLANS.find((p) => p.id === id);
 
 // 그림처럼 가구를 줄지어 놓은 판 (spots = [id, x, z])
-function sheet(k, spots, w, d, cam) {
+function sheet(k, spots, w, d, cam, data) {
   const root = k.root;
   rbox(root, w + 0.4, 0.24, d + 0.4, toon(COL.slab), 0, -0.12, 0, 0.08);
   rbox(root, w, 0.05, d, toon(0xf8efdf), 0, 0.025, 0, 0.02);
   k.rooms.push({ name: '', x0: -w / 2, z0: -d / 2, x1: w / 2, z1: d / 2, area: 0 });
   for (const [id, x, z] of spots) {
     const it = byId[id];
-    if (it.wall) { wall(root, [x - it.w / 2 - 0.15, z], [x + it.w / 2 + 0.15, z], { h: 1.7, paint: COL.cream }); put(root, id, x, z + 0.08, 0, 1.05); }
-    else put(root, id, x, z);
+    if (it.wall) { wall(root, [x - it.w / 2 - 0.15, z], [x + it.w / 2 + 0.15, z], { h: 1.7, paint: COL.cream }); put(root, id, x, z + 0.08, 0, 1.05, data); }
+    else put(root, id, x, z, 0, undefined, data);
     const s = label(`${it.icon} ${it.name}`); s.position.set(x, 0.1, z + Math.max(it.d, 0.5) / 2 + 0.45); root.add(s);
   }
   return { spawn: [0, 0], noChar: true, cam };
@@ -68,5 +70,25 @@ export const NEW_FURN_VIEWS = [
       put(r, 'paddleChair', -1.8, -1.6, 0.4); put(r, 'netDivider', 1.9, -0.6, Math.PI / 2);
       put(r, 'scoreClock', -0.9, -2.17); put(r, 'plant', -2.1, 1.8); put(r, 'rug', 1.2, 1.3);
       return { spawn: [1.0, 1.2] };
+    } },
+  // 🏆 6단계 전시 (E-1 그림과 나란히)
+  { id: 'E-1', size: 'E', ref: 'E-1', name: '🏓 탁구 전시 3', note: '탁구채 벽걸이(가진 탁구채 3개·고급 이상 빛남) · 트로피 장(★★★ 금·★★ 은·★ 동) · 기록 액자(글자는 보기 값)',
+    build: (k) => sheet(k, [['paddleRack', -2.4, -1.1], ['trophyCase', 0, -0.8], ['recordFrame', 2.4, -1.1]], 7.4, 3.4,
+      { target: [0, 0.8, -0.9], dir: [0.3, 0.42, 1], dist: 10.5 }) },
+  { id: 'E-2', size: 'E', ref: 'E-1', name: '전설 탁구채·꽉 찬 장', note: '전설 탁구채(프라이팬·통기타·고무 오리)가 걸린 모습 · 트로피 12자리 꽉 참',
+    build: (k) => sheet(k, [['paddleRack', -2.4, -1.1], ['trophyCase', 0, -0.8], ['recordFrame', 2.4, -1.1]], 7.4, 3.4,
+      { target: [0, 0.8, -0.9], dir: [0.3, 0.42, 1], dist: 10.5 },
+      { paddles: ['paddle_pan', 'paddle_guitar', 'paddle_duck'], cups: { g: 6, s: 5, b: 9 }, rec: [['총 승리', '317승'], ['랭킹', '1위'], ['김제빵 랠리', '2048']] }) },
+  { id: 'E-3', size: 'E', ref: 'E-1', name: '막 산 모습(기록 없음)', note: '기본 탁구채 1개만 · 업적 없음 = 흐린 컵 하나 · 기록 0',
+    build: (k) => sheet(k, [['paddleRack', -2.4, -1.1], ['trophyCase', 0, -0.8], ['recordFrame', 2.4, -1.1]], 7.4, 3.4,
+      { target: [0, 0.8, -0.9], dir: [0.3, 0.42, 1], dist: 10.5 },
+      { paddles: [null, 'paddle_red', null], cups: {}, rec: [['총 승리', '0승'], ['랭킹', '-'], ['김제빵 랠리', '0']] }) },
+  { id: 'E-4', size: 'E', ref: 'E-1', name: '원룸에 놓기', note: '방 장면 느낌 — 벽걸이·액자는 벽에, 트로피 장은 벽 앞에',
+    build(k) {
+      plan('1-A').build(k);
+      const r = k.root;
+      put(r, 'trophyCase', -2.2, -0.4, Math.PI / 2); put(r, 'paddleRack', -1.5, -2.17); put(r, 'recordFrame', -0.2, -2.17);
+      put(r, 'paddleChair', 1.2, -0.6, -0.5); put(r, 'rug', -0.6, 0.6); put(r, 'plant', -2.1, 1.8);
+      return { spawn: [-0.4, 0.4] };
     } },
 ];
