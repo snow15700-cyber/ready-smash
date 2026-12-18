@@ -1599,7 +1599,9 @@ function localServerCore(fn, a) {
       }
     }
   } else if (fn === 'pingpong_home_tank') { // 138 🐟 수조: 놓인 수조(종류·번호)에만 · 작은 3·큰 8 · 가방에서 −1 · 놓아주기 = 지움(코인 없음)
-    const p = me(), list = () => (p.homeFish || []).map((h) => ({ ...h }));
+    const p = me(), wk0 = fishWeekStart(nowMs()); // 명패: top = 내 최고 기록 · wk = 이번 주에 잡았으면 이번 주 월척 순위
+    const list = () => (p.homeFish || []).map((h) => ({ ...h, top: h.cm != null && h.cm >= (p.fishDex?.[h.f]?.best || 0),
+      wk: h.cm != null && Date.parse(h.c) >= wk0 ? 1 + (db.fishLog || []).filter((l) => l.at >= wk0 && l.cm > h.cm).length : null }));
     if (!p) out = { status: 'no_session' };
     else if (a.p_op === 'list') out = { status: 'ok', fish: list() };
     else if (a.p_op === 'put') {

@@ -4,9 +4,9 @@
 //    다른 사람 화면: 광장에서 내 캐릭터가 안 보이고, 👥 사람 목록에 '🏠 집에 있음'(탁구 초대 버튼 없음, Q17). 놀러 가기는 5단계
 //  · 경기·낚시·대어잡이·09시 중에는 못 들어감(하던 것 먼저)
 import { account, checkAch, fishBagLoad, fishDex, fishDexImport, loadFurn, loadHome, loadShop, loadTankFish, myEquip, saveHomeDeco, saveHomeLayout, tankFree, tankPut } from '../../account.js';
-import { SPECIES } from '../fishing/rules.js';
+import { SPECIES, scoreOfCm, sizeTier } from '../fishing/rules.js';
 import { stars } from '../fishing/market.js';
-import { TANK_SAMPLE } from './furnitureTank.js';
+import { TANK_SAMPLE, cmText } from './furnitureTank.js';
 import { gotAch } from '../../ui/titles.js';
 import { ACH } from '../../achievements.js';
 import { ITEM, swatch } from '../../items.js';
@@ -42,7 +42,7 @@ setShowSource((id, it) => {
   if (id === 'bookshelf') return dexMod ? { dex: dexMod.dexProgress() } : { dex: { got: 0, total: 1 } };
   if (TANK_CAP[id]) { // 🐟 6-3: 그 수조(종류·번호)에 넣은 물고기 · 가구점 미리보기(놓인 줄 없음)는 보기 물고기
     if (!it || !('x' in it)) return { fish: TANK_SAMPLE[id] };
-    return { fish: mode === 'own' && it.n ? tankOf(id, it.n).map((h) => h.f) : [] };
+    return { fish: mode === 'own' && it.n ? tankOf(id, it.n).map((h) => ({ f: h.f, cm: h.cm, c: h.c, top: h.top, wk: h.wk })) : [] };
   }
   return null;
 });
@@ -96,7 +96,7 @@ function build() {
     <div class="hm-pick"><div class="hmp-box"><b>🏓 벽걸이에 걸 탁구채 <small>누른 순서대로 왼쪽부터 · 3개까지</small></b>
       <div class="hmp-sel"></div><div class="hmp-list"></div>
       <div class="hmp-btns"><button type="button" class="hmd-btn hmp-auto">✨ 등급 높은 순</button><span class="hmd-sp"></span><button type="button" class="hmd-btn hmp-ok">✔ 걸기</button></div></div></div>
-    <div class="hm-tank"><div class="hmp-box hmt-box"><div class="hmt-top"><b class="hmt-title"></b><button type="button" class="hmd-btn hmt-x">✕</button></div>
+    <div class="hm-tank"><div class="hmp-box hmt-box"><div class="hmt-look"></div><div class="hmt-top"><b class="hmt-title"></b><button type="button" class="hmd-btn hmt-x">✕</button></div>
       <div class="hmt-sec">🐠 수조 속</div><div class="hmt-in"></div>
       <div class="hmt-sec">🎒 가방에서 넣기</div><div class="hmt-bag"></div>
       <p class="hmt-note">넣은 물고기는 팔 수 없고 가방으로 돌아오지 않아요 · 🌊 놓아주면 바다로 돌아가요(코인 없음)</p></div></div>
@@ -121,6 +121,9 @@ function build() {
   });
   cover.querySelector('.hm-tank').addEventListener('click', (e) => {
     if (e.target === e.currentTarget || e.target.closest('.hmt-x')) { playUI('click'); closeTank(); return; }
+    if (e.target.closest('.hml-back')) { playUI('click'); cover.querySelector('.hm-tank').classList.remove('looking'); return; }
+    const look = e.target.closest('[data-look]');
+    if (look) { playUI('click'); openLook(+look.dataset.look); return; }
     const put = e.target.closest('[data-put]'), free = e.target.closest('[data-free]');
     if (put) tankDo('put', put.dataset.put);
     else if (free) tankDo('free', free.dataset.free, free);
@@ -172,20 +175,64 @@ async function openTank(it) {
   await Promise.allSettled([account.tankFish ? null : loadTankFish(), fishBagLoad()]);
   if (tankAt) renderTank();
 }
-function closeTank() { tankAt = null; cover?.classList.remove('tanking'); }
+function closeTank() { tankAt = null; cover?.classList.remove('tanking'); cover?.querySelector('.hm-tank')?.classList.remove('looking'); }
 const fishPic = (id) => { try { return dexMod ? `<img src="${dexMod.modelImage(id, false, 120).src}" alt="">` : ''; } catch { return ''; } };
+const fname = (id) => FISH[id]?.name || id;
+const tierTag = (id, cm) => { const t = cm != null ? sizeTier(scoreOfCm(id, +cm)) : null; return t ? `<i class="hmt-tg">${t.icon} ${t.label}</i>` : ''; };
+const caughtDay = (c) => { const d = c ? new Date(c) : null; return d && Number.isFinite(d.getTime()) ? `${d.getMonth() + 1}/${d.getDate()} 잡음` : ''; };
+// 수조 속 물고기의 자랑거리 (명패와 같은 것): 👑 내 최고 · 🏆 이번 주 N위 · 월척/대물/괴물
+const brag = (h) => [h.top ? '<i class="hmt-tg">👑 내 최고</i>' : '', h.wk ? `<i class="hmt-tg">🏆 이번 주 ${h.wk}위</i>` : '', h.top ? '' : tierTag(h.f, h.cm)].join('');
+// 가방 물고기 한 마리씩: 크기 아는 것(크기 점수 큰 것부터) + 칸마다 크기 모름 묶음
+function bagFish() {
+  const known = [], unk = [];
+  for (const b of account.fishBag || []) {
+    if (!(b.n > 0) || !FISH[b.id]) continue;
+    const one = Array.isArray(b.one) ? b.one : [];
+    for (const o of one) known.push({ f: b.id, q: b.q, i: o.i, cm: +o.cm, at: o.at, s: scoreOfCm(b.id, +o.cm) });
+    if (b.n > one.length) unk.push({ f: b.id, q: b.q, n: b.n - one.length });
+  }
+  return { known: known.sort((a, b) => b.s - a.s || b.cm - a.cm), unk };
+}
 function renderTank() {
   if (!tankAt || !cover) return;
   const { k, n } = tankAt, max = TANK_CAP[k], inT = tankOf(k, n), full = inT.length >= max;
-  const name = (id) => FISH[id]?.name || id;
   cover.querySelector('.hmt-title').textContent = `${k === 'tankBig' ? '🐠 큰 수조' : '🐟 작은 수조'} · ${inT.length}/${max}마리`;
   cover.querySelector('.hmt-in').innerHTML = inT.length
-    ? inT.map((h) => `<div class="hmt-row g-${FISH[h.f]?.grade || 'common'}">${fishPic(h.f)}<span>${name(h.f)} <small>${stars(h.q)}</small></span><button type="button" class="hmd-btn hmt-free" data-free="${h.id}">🌊 놓아주기</button></div>`).join('')
+    ? inT.map((h) => `<div class="hmt-row g-${FISH[h.f]?.grade || 'common'}">${fishPic(h.f)}<span><b>${fname(h.f)}</b> <small>${stars(h.q)}</small><br><b class="hmt-cm">${h.cm != null ? `📏 ${cmText(h.cm)}` : '❔ 크기 모름'}</b>${brag(h)}</span>${h.cm != null ? `<button type="button" class="hmd-btn hmt-look-b" data-look="${h.id}">🔍 자세히</button>` : ''}<button type="button" class="hmd-btn hmt-free" data-free="${h.id}">🌊 놓아주기</button></div>`).join('')
     : '<p class="hmt-empty">아직 비어 있어요 · 아래 가방에서 넣어 보세요</p>';
-  const bag = (account.fishBag || []).filter((b) => b.n > 0 && FISH[b.id]);
+  const { known, unk } = bagFish(), off = full ? ' off' : '';
   cover.querySelector('.hmt-bag').innerHTML = account.fishBag == null ? '<p class="hmt-empty">가방을 불러오는 중…</p>'
-    : bag.length ? bag.map((b) => `<div class="hmt-row g-${FISH[b.id].grade}">${fishPic(b.id)}<span>${name(b.id)} <small>${stars(b.q)}</small> <em>×${b.n}</em></span><button type="button" class="hmd-btn hmt-put${full ? ' off' : ''}" data-put="${b.id}|${b.q}">넣기</button></div>`).join('')
+    : known.length || unk.length
+    ? known.map((o) => `<div class="hmt-row g-${FISH[o.f].grade}">${fishPic(o.f)}<span><b>${fname(o.f)}</b> <small>${stars(o.q)}</small><br><b class="hmt-cm">📏 ${cmText(o.cm)}</b>${tierTag(o.f, o.cm)}<em>${caughtDay(o.at)}</em></span><button type="button" class="hmd-btn hmt-put${off}" data-put="o:${o.i}">넣기</button></div>`).join('')
+      + unk.map((u) => `<div class="hmt-row g-${FISH[u.f].grade} unk">${fishPic(u.f)}<span><b>${fname(u.f)}</b> <small>${stars(u.q)}</small> <em>×${u.n}</em><br><b class="hmt-cm">❔ 크기 모름</b><em>예전에 잡은 물고기</em></span><button type="button" class="hmd-btn hmt-put${off}" data-put="u:${u.f}|${u.q}">넣기</button></div>`).join('')
     : '<p class="hmt-empty">🎒 가방에 물고기가 없어요 · 선착장에서 낚시해 보세요</p>';
+}
+// 🔍 자세히 보기: 크게 + 내 캐릭터 키(1.35m)와 나란히 · 자
+const ME_CM = 135;
+const PERSON = '<svg viewBox="0 0 45 135" preserveAspectRatio="none"><circle cx="22.5" cy="13" r="12"/><path d="M8 32 Q22.5 24 37 32 L40 78 Q38 82 34 80 L33 60 L33 130 Q33 135 28 135 L25 135 L23.5 92 L21.5 92 L20 135 L17 135 Q12 135 12 130 L12 60 L11 80 Q7 82 5 78 Z"/></svg>';
+async function openLook(id) {
+  const h = (account.tankFish || []).find((x) => x.id === id);
+  if (!h || h.cm == null) return;
+  dexMod ||= await import('../fishing/dex.js').catch(() => null);
+  const box = cover.querySelector('.hm-tank');
+  box.classList.add('looking');
+  const el = cover.querySelector('.hmt-look'), cm = +h.cm;
+  let side = null; try { side = dexMod?.sideImage(h.f); } catch { /* 그림 없이 */ }
+  const fr = side?.frac || 0.9, hr = side?.hr || 0.4, fh = cm * hr;
+  const W = Math.max(260, el.parentElement.clientWidth - 30), H = 230, gap = 22;
+  const ppc = Math.min((W - 24) / (45 + gap + cm), (H - 46) / (Math.max(ME_CM, fh + 20) + 8));
+  const floor = H - 22, pW = 45 * ppc, fx = 12 + pW + gap * ppc, fL = cm * ppc;
+  const iw = fL / fr, cy = floor - Math.max(fh / 2 + 14, 62) * ppc;
+  const tick = cm > 400 ? 100 : cm > 120 ? 50 : 10, r = cm / ME_CM;
+  const rTxt = r >= 1 ? `내 키의 <b>${r >= 10 ? Math.round(r) : r.toFixed(1)}배!</b>` : `내 키(1.35m)의 ${r.toFixed(1)}배`;
+  const tags = [h.top ? '👑 내 최고 기록' : '', h.wk ? `🏆 이번 주 월척 ${h.wk}위` : '', (sizeTier(scoreOfCm(h.f, cm)) || {}).label ? `${sizeTier(scoreOfCm(h.f, cm)).icon} ${sizeTier(scoreOfCm(h.f, cm)).label}` : '', caughtDay(h.c)].filter(Boolean).join(' · ');
+  el.innerHTML = `<div class="hmt-top"><b>${fname(h.f)} <small>${stars(h.q)}</small></b><button type="button" class="hmd-btn hml-back">← 수조로</button></div>
+    <div class="hml-stage" style="height:${H}px"><div class="hml-floor" style="top:${floor}px"></div>
+      <div class="hml-me" style="left:12px;bottom:${H - floor}px;width:${pW}px;height:${ME_CM * ppc}px">${PERSON}<span>나 1.35m</span></div>
+      ${side ? `<img class="hml-fish" src="${side.src}" alt="" style="left:${fx - (iw - fL) / 2}px;top:${cy - iw / 4}px;width:${iw}px;height:${iw / 2}px">` : `<div class="hml-fish" style="left:${fx}px;top:${cy - 10}px">${FISH[h.f]?.emoji || '🐟'}</div>`}
+      <div class="hml-rule" style="left:${fx}px;top:${cy + (fh / 2) * ppc + 8}px;width:${fL}px;background-size:${tick * ppc}px 100%"><span>${cmText(cm)}</span></div>
+    </div>
+    <p class="hml-big">📏 ${cmText(cm)} · ${rTxt}</p><p class="hml-tags">${tags}</p>`;
 }
 async function tankDo(op, arg, btn) {
   if (!tankAt || tankBusy) return;
@@ -193,8 +240,12 @@ async function tankDo(op, arg, btn) {
   if (op === 'put' && tankOf(k, n).length >= TANK_CAP[k]) { hud.toast(`🐟 이 수조는 ${TANK_CAP[k]}마리까지예요 · 먼저 놓아주세요`, 2000); return; }
   if (op === 'free' && !btn.classList.contains('sure')) { playUI('click'); btn.classList.add('sure'); btn.textContent = '정말 놓아줄까요?'; return; }
   tankBusy = true; playUI('click');
-  const [id, q] = arg.split('|');
-  const r = await (op === 'put' ? tankPut(k, n, id, +q) : tankFree(+id)).catch(() => ({ status: 'err' }));
+  // put: 'o:번호' = 가방 속 그 물고기(cm 함께) · 'u:종류|별' = 그 칸의 크기 모름 1마리
+  let id = null, call;
+  if (op === 'free') call = tankFree(+arg);
+  else if (arg.startsWith('o:')) { const i = +arg.slice(2); id = bagFish().known.find((o) => o.i === i)?.f; call = tankPut(k, n, null, null, i); }
+  else { const [f, q] = arg.slice(2).split('|'); id = f; call = tankPut(k, n, f, +q); }
+  const r = await call.catch(() => ({ status: 'err' }));
   tankBusy = false;
   if (r.status === 'ok') { view?.deco.redraw(k); hud.toast(op === 'put' ? `🐟 ${FISH[id]?.name || ''}을(를) 수조에 넣었어요` : '🌊 바다로 놓아주었어요', 1600); }
   else hud.toast({ full: `🐟 이 수조는 ${r.max}마리까지예요`, no_fish: '🎒 가방에 그 물고기가 없어요', no_tank: '✏️ 꾸미기를 저장한 뒤 다시 눌러 주세요', guest: '🔒 로그인이 필요해요' }[r.status] || '잠깐 연결이 안 돼요 · 다시 눌러 주세요', 2200);

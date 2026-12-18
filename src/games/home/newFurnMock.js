@@ -93,13 +93,14 @@ export const NEW_FURN_VIEWS = [
       put(k.root, 'bookshelf', 2.2, -0.8, 0, undefined, { dex: { got: 30, total: 30 } });
       return r;
     } },
-  { id: 'E-6', size: 'E', ref: 'E-2', name: '🐟 수조', note: '작은 수조(3마리) · 빈 작은 수조 · 큰 수조 1.5m(8마리) — 물고기는 보기 값 · 진짜 낚시 물고기가 헤엄침',
+  { id: 'E-6', size: 'E', ref: 'E-2', name: '🐟 수조', note: '물고기 크기 = cm 비례(가장 큰 것이 수조에 꽉 차게) · 문 위 명패 = 가장 대단한 한 마리 — 물고기는 보기 값',
     build(k) {
-      const r = sheet(k, [], 7.4, 3.4, { target: [-0.45, 0.6, -0.8], dir: [0.3, 0.6, 1], dist: 7.4 });
+      const r = sheet(k, [], 7.4, 3.4, { target: [-0.2, 0.5, -0.8], dir: [0.25, 0.45, 1], dist: 6.2 });
       const lab = (t, x) => { const s = label(t); s.scale.multiplyScalar(0.8); s.position.set(x, 0.1, -0.1); k.root.add(s); };
-      put(k.root, 'tank', -1.5, -0.8, 0, undefined, { fish: TANK_SAMPLE.tank }); lab('작은 수조 (3마리)', -1.5);
+      const now = Date.now();
+      put(k.root, 'tank', -1.5, -0.8, 0, undefined, { fish: [{ f: 'mackerel', cm: 48.2, c: now, top: true, wk: 4 }, { f: 'puffer', cm: 21 }, { f: 'goldball', cm: 30 }] }); lab('작은 수조 (cm 비례 · 명패)', -1.5);
       put(k.root, 'tank', -0.1, -0.8, 0, undefined, { fish: [] }); lab('빈 작은 수조', -0.1);
-      put(k.root, 'tankBig', 1.05, -0.8, 0, undefined, { fish: TANK_SAMPLE.tankBig }); lab('큰 수조 (8마리)', 1.05);
+      put(k.root, 'tankBig', 1.05, -0.8, 0, undefined, { fish: [{ f: 'dragon', cm: 262.4, c: now, top: true, wk: 1 }, { f: 'mackerel', cm: 40 }, { f: 'seabream', cm: 55 }, { f: 'octopus', cm: 70 }, { f: 'puffer' }, 'rockfish'] }); lab('큰 수조 (262cm 용왕 + 작은 친구들)', 1.05);
       return r;
     } },
   { id: 'E-7', size: 'E', ref: 'E-2', name: '빈 수조 · 원룸에 놓기', note: '물고기를 아직 안 넣은 모습(물방울·수초만) · 원룸 벽 앞 큰 수조',

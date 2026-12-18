@@ -1,12 +1,14 @@
 // 🏠 내 집 6-3 🐟 수조 (docs/dev/home.md 6단계 · 참고 그림 docs/dev/ref/home/E-2-big-tank.jpg)
 // 작은 수조(tank, 3마리) · 큰 수조(tankBig, 1.5×0.5 · 8마리) — 가방에서 넣은 '진짜 낚시 물고기'가 헤엄침.
-// 규칙은 furniture.js와 같음(원점 = 바닥 칸 가운데 · 앞 = +z). 모양 함수는 (g, data): data.fish = [물고기 id …]
+// 규칙은 furniture.js와 같음(원점 = 바닥 칸 가운데 · 앞 = +z). 모양 함수는 (g, data): data.fish = [물고기 id 또는 { f, cm, c, top, wk } …]
+// 12/18 다시 기획(사용자 확정): 크기 = cm 비례(가장 큰 것이 수조에 꽉 차게 맞춤) · 앞에 명패(가장 대단한 한 마리: 이름·cm·👑 내 최고·🏆 이번 주 순위·잡은 날)
 import * as THREE from 'three';
 import { rbox, toon, glassMat } from './homeBuild.js';
 import { C, cyl, ball } from './furnKit.js';
 import { makeModel } from '../fishing/models.js';
 import { solidBox } from './furnitureShow.js';
 import { seeded } from '../../arena-kit.js';
+import { CATCH, scoreOfCm, sizeTier } from '../fishing/rules.js';
 
 import { TANK_CAP } from './rules.js';
 export const TANK_MAX = TANK_CAP;
@@ -15,30 +17,41 @@ export const TANK_SAMPLE = {
   tankBig: ['seabream', 'mackerel', 'octopus', 'rockfish', 'yellowtail', 'puffer', 'dragon', 'lattegoby'],
 };
 
-// 진짜 물고기 한 마리 — 길이 len(m)로 줄이고 가운데 맞춤 (머리 = +x)
-function tankFish(id, len) {
+// 진짜 물고기 한 마리 — 길이 1로 맞추고 가운데 맞춤 (머리 = +x) · hr = 높이/길이 · dr = 두께/길이 (outer.scale로 키움)
+function tankFish(id) {
   const m = makeModel(id), turn = new THREE.Group(), outer = new THREE.Group();
   turn.add(m);
   if (m.userData.faceZ) m.rotation.y = Math.PI / 2; // 문어·오징어 = 앞이 +z → +x로
-  const sz = solidBox(turn).getSize(new THREE.Vector3());
-  m.scale.multiplyScalar(len / Math.max(sz.x, sz.z, 1e-3));
+  const sz = solidBox(turn).getSize(new THREE.Vector3()), L = Math.max(sz.x, sz.z, 1e-3);
+  m.scale.multiplyScalar(1 / L);
   const c = solidBox(turn).getCenter(new THREE.Vector3());
   m.position.sub(c);
   m.traverse((o) => { o.castShadow = false; });
   outer.add(turn);
-  return { outer, turn, m };
+  return { outer, turn, m, hr: sz.y / L, dr: Math.min(sz.x, sz.z) / L };
+}
+// 물고기 칸 → { f, cm } (cm 모르면 그 물고기 보통 크기)
+export const tankEntry = (e) => { const o = typeof e === 'string' ? { f: e } : e || {}; return { ...o, cm: +o.cm > 0 ? +o.cm : CATCH[o.f]?.base || 30, known: +o.cm > 0 }; };
+// 길이(m) = cm × k — k는 보통(40cm = len)이되, 가장 큰 물고기가 수조 가로·높이에 꽉 차게 줄임 (모두 같은 비율 = cm 비례)
+export function tankScale(list, box, len) {
+  let k = len / 40;
+  for (const f of list) k = Math.min(k, (box.hx * 2 * 0.82) / f.cm, ((box.y1 - box.y0) * 0.92) / (f.cm * Math.max(f.hr, 0.2)));
+  return k;
 }
 
 // 물속 물고기들: 상자(가로 반폭 hx · 바닥 y0 ~ 위 y1 · 깊이 반폭 hz) 안에서 좌우로 왔다 갔다
-function swimFish(g, ids, box, len, seed) {
-  const R = seeded(seed), list = [];
-  ids.forEach((id, i) => {
-    let f; try { f = tankFish(id, len * (0.85 + R() * 0.3)); } catch { return; }
-    const n = Math.max(ids.length, 1), lane = (i + 0.5) / n;
-    const y = box.y0 + len * 0.35 + (box.y1 - box.y0 - len * 0.7) * ((lane * 0.6 + R() * 0.4) % 1);
-    const z = (R() * 2 - 1) * (box.hz - len * 0.25);
-    const r = (box.hx - len * 0.55) * (0.55 + R() * 0.45), cx = (R() * 2 - 1) * (box.hx - len * 0.55 - r);
-    const w = 0.35 + R() * 0.3, ph = R() * 6.28;
+function swimFish(g, items, box, len, seed) {
+  const R = seeded(seed), list = [], made = [];
+  for (const e of items) { try { made.push({ ...tankEntry(e), ...tankFish(tankEntry(e).f) }); } catch { /* 모르는 물고기 */ } }
+  const k = tankScale(made, box, len);
+  made.forEach((f, i) => {
+    const L = Math.max(0.04, f.cm * k), hl = L / 2, hh = (L * f.hr) / 2, hz = (L * f.dr) / 2;
+    f.outer.scale.setScalar(L);
+    const n = Math.max(made.length, 1), lane = (i + 0.5) / n, span = Math.max(0, box.y1 - box.y0 - hh * 2);
+    const y = box.y0 + hh + span * ((lane * 0.6 + R() * 0.4) % 1);
+    const z = (R() * 2 - 1) * Math.max(0, box.hz - hz);
+    const room = Math.max(0, box.hx - hl), r = Math.max(0.01, room * (0.55 + R() * 0.45)), cx = (R() * 2 - 1) * Math.max(0, room - r);
+    const w = (0.35 + R() * 0.3) * Math.min(1, 0.25 / Math.max(L, 0.05) + 0.4), ph = R() * 6.28; // 큰 물고기는 느긋하게
     f.outer.position.set(cx, y, z); g.add(f.outer);
     list.push({ ...f, y, cx, r, w, ph });
   });
@@ -135,7 +148,39 @@ function aquarium(g, data, o) {
   // 진짜 물고기
   const fish = (Array.isArray(data?.fish) ? data.fish : []).slice(0, o.max);
   const swim = swimFish(g, fish, { hx: GW / 2 - 0.03, hz: GD / 2 - 0.05, y0: sy + 0.02, y1: gb + WH - 0.03 }, o.len, o.seed + fish.length);
+  plaque(g, fish, 0, CH - 0.075, D / 2 + 0.006);
   g.userData.tick = (t) => { swim(t); for (const s of sway) s(t); };
+}
+
+// 🏷️ 명패: 가장 대단한(크기 점수가 큰) 한 마리 — 받침장 문 앞에 금빛 판
+export function plaqueFish(fish) {
+  let best = null;
+  for (const e of fish) { const f = tankEntry(e); if (!f.known) continue; const s = scoreOfCm(f.f, f.cm); if (!best || s > best.s) best = { ...f, s }; }
+  return best;
+}
+export const cmText = (cm) => `${(+cm).toFixed(1).replace(/\.0$/, '')}cm`;
+export function plaqueLines(fish) {
+  const b = plaqueFish(fish);
+  if (!b) return fish.length ? ['우리 집 수조', `🐟 ${fish.length}마리가 살아요`] : ['우리 집 수조', '물고기를 넣어 주세요'];
+  const t = sizeTier(b.s), d = b.c ? new Date(b.c) : null;
+  const tags = [b.top ? '👑 내 최고 기록' : t ? `${t.icon} ${t.label}` : '', b.wk ? `🏆 이번 주 ${b.wk}위` : '', d && Number.isFinite(d.getTime()) ? `${d.getMonth() + 1}/${d.getDate()} 잡음` : ''].filter(Boolean);
+  return [`${CATCH[b.f]?.name || b.f} ${cmText(b.cm)}`, tags.join(' · ')];
+}
+function plaque(g, fish, x, y, z) {
+  const [a, b] = plaqueLines(fish);
+  const c = document.createElement('canvas'); c.width = 512; c.height = 150;
+  const t = c.getContext('2d');
+  const gr = t.createLinearGradient(0, 0, 0, 150); gr.addColorStop(0, '#f6dc8a'); gr.addColorStop(0.5, '#e2b24a'); gr.addColorStop(1, '#c08a2a');
+  t.fillStyle = gr; t.beginPath(); t.roundRect(4, 4, 504, 142, 22); t.fill();
+  t.strokeStyle = '#8a5a1a'; t.lineWidth = 5; t.beginPath(); t.roundRect(14, 14, 484, 122, 16); t.stroke();
+  t.fillStyle = '#4a2c08'; t.textAlign = 'center'; t.textBaseline = 'middle';
+  t.font = `bold ${a.length > 12 ? 40 : 48}px Jua, Pretendard, sans-serif`; t.fillText(a, 256, 58, 460);
+  t.font = 'bold 26px Pretendard, sans-serif'; t.fillText(b, 256, 106, 470);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const W = 0.36, H = W * 150 / 512;
+  rbox(g, W + 0.02, H + 0.02, 0.012, toon(0x6b4420), x, y, z, 0.006);
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+  p.position.set(x, y, z + 0.0075); g.add(p);
 }
 
 export const TANK_BUILD = {

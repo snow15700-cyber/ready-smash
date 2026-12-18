@@ -131,3 +131,21 @@ html.lite-glass .hm-deco { backdrop-filter: none; -webkit-backdrop-filter: none;
 .hmt-free.sure { background: #e0333c; }
 .hmt-empty { margin: 4px 2px; font-size: 13px; opacity: .75; }
 .hmt-note { margin: 2px; font-size: 12px; opacity: .7; line-height: 1.45; }
+/* 🐟 6-3 다시 기획(12/18): cm · 자랑거리 · 🔍 자세히 보기(내 키 1.35m와 나란히) */
+.hmt-row span b { font-weight: 800; } .hmt-row .hmt-cm { font: 400 16px Jua, sans-serif; color: #bfe9ff; margin-right: 4px; }
+.hmt-tg { font-style: normal; font-size: 11.5px; color: #ffd25a; background: rgba(0,0,0,.25); border-radius: 99px; padding: 1px 7px; margin-right: 3px; white-space: nowrap; }
+.hmt-row.unk .hmt-cm { color: rgba(255,255,255,.6); }
+.hmt-look-b { background: rgba(255,255,255,.16); }
+.hmt-look { display: none; }
+.hm-tank.looking .hmt-look { display: block; }
+.hm-tank.looking .hmt-box > :not(.hmt-look) { display: none; }
+.hml-stage { position: relative; margin: 8px 0 4px; border-radius: 14px; overflow: hidden; background: linear-gradient(180deg, #9fd8f5 0%, #5fb4e6 70%, #3d8fc4 100%); }
+.hml-me { position: absolute; display: flex; justify-content: center; }
+.hml-me svg { width: 100%; height: 100%; fill: rgba(30,45,70,.78); }
+.hml-me span { position: absolute; bottom: 100%; margin-bottom: 3px; white-space: nowrap; font: 700 11px 'Pretendard Variable', sans-serif; color: #1d2a3e; background: rgba(255,255,255,.75); border-radius: 99px; padding: 1px 6px; }
+.hml-fish { position: absolute; object-fit: contain; filter: drop-shadow(0 3px 4px rgba(0,0,0,.25)); font-size: 30px; }
+.hml-rule { position: absolute; height: 9px; border: 2px solid #fff; border-top: 0; background-image: linear-gradient(90deg, rgba(255,255,255,.95) 1.5px, transparent 1.5px); background-repeat: repeat-x; box-sizing: border-box; }
+.hml-rule span { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); font: 400 15px Jua, sans-serif; color: #1d2a3e; text-shadow: 0 0 3px #fff, 0 0 3px #fff; white-space: nowrap; }
+.hml-floor { position: absolute; left: 0; right: 0; bottom: 0; background: #e9d6a8; border-top: 2px solid #cdb482; }
+.hml-big { margin: 4px 2px 0; font: 400 20px Jua, sans-serif; text-align: center; } .hml-big b { color: #ffd25a; font-weight: 400; }
+.hml-tags { margin: 0 2px 4px; font-size: 13px; text-align: center; opacity: .85; }

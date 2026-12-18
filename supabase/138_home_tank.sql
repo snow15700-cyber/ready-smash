@@ -21,7 +21,7 @@
 --  · pingpong_home_save: 137과 같음 + 수조 줄의 n (없거나 겹치면 빈 번호를 줌)
 --
 --  pingpong_home_tank(p_token, p_op, p_kind, p_n, p_fish, p_q, p_id)
---    p_op = 'list'                         → ok(fish: [{id, k, n, f, q, cm, c}])
+--    p_op = 'list'                         → ok(fish: [{id, k, n, f, q, cm, c(잡은 때), top(👑 내 최고), wk(🏆 이번 주 순위)}])
 --    p_op = 'put'  (p_kind, p_n, p_id | p_fish·p_q) → ok(fish, bag) | no_tank | full(max) | no_fish | bad | no_session
 --    p_op = 'free' (p_id)                  → ok(fish) | no_fish | no_session
 --    put: p_id = 가방 속 그 물고기(cm 함께 옮김) · 없으면 p_fish·p_q 칸의 '크기 모름' 1마리
@@ -382,10 +382,15 @@ revoke all on function public.pingpong_home_save(text, jsonb) from public;
 grant execute on function public.pingpong_home_save(text, jsonb) to anon, authenticated;
 
 
+-- 수조 물고기 목록 · 명패용: top = 그 물고기 종류의 내 최고 기록(도감)과 같음 · wk = 이번 주에 잡았으면 이번 주 월척 순위(월척 랭킹처럼 cm로)
 create or replace function public.pingpong__home_fish_json(p_player uuid) returns json
 language sql stable set search_path = public as $$
-  select coalesce(json_agg(json_build_object('id', id, 'k', kind, 'n', n, 'f', fish_id, 'q', q, 'cm', cm, 'c', caught) order by id), '[]'::json)
-    from pingpong_home_fish where player_id = p_player
+  select coalesce(json_agg(json_build_object('id', h.id, 'k', h.kind, 'n', h.n, 'f', h.fish_id, 'q', h.q, 'cm', h.cm, 'c', h.caught,
+           'top', h.cm is not null and h.cm >= coalesce((select d.best from pingpong_fish_dex d where d.player_id = h.player_id and d.fish_id = h.fish_id), 0),
+           'wk', case when h.cm is not null and h.caught >= pingpong__fish_week_start()
+                      then 1 + (select count(*) from pingpong_fish_log l where l.at >= pingpong__fish_week_start() and l.cm > h.cm)::int end)
+         order by h.id), '[]'::json)
+    from pingpong_home_fish h where h.player_id = p_player
 $$;
 revoke all on function public.pingpong__home_fish_json(uuid) from public, anon, authenticated;
 
