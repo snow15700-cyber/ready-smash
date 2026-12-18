@@ -9,6 +9,7 @@ import { rbox, toon, glassMat } from './homeBuild.js';
 import { C, cyl, ball, lathe, archPanel } from './furnKit.js';
 import { NEW_FURNITURE, NEW_BUILD } from './furnitureNew.js';
 import { SHOW_FURNITURE, SHOW_BUILD, showData } from './furnitureShow.js';
+import { TANK_FURNITURE, TANK_BUILD, swimFish } from './furnitureTank.js';
 export { C, cyl, ball, lathe, archPanel };
 
 function picTex() {
@@ -93,7 +94,7 @@ const BUILD = {
     }
   },
   // 🐟 작은 수조 (1.0 × 0.5) — 나무 받침장 위 유리 수조 · 모래 · 돌 · 수초 · 물고기 2마리 (6단계에서 진짜 물고기)
-  tank(g) {
+  tank(g, data) {
     const w = toon(C.wood), wd = toon(C.woodDark);
     rbox(g, 0.98, 0.44, 0.48, w, 0, 0.22, 0, 0.03);
     for (const sx of [-1, 1]) { rbox(g, 0.44, 0.32, 0.02, wd, sx * 0.235, 0.22, 0.245, 0.02); ball(g, 0.016, toon(C.gold), sx * 0.04, 0.22, 0.26); }
@@ -110,6 +111,7 @@ const BUILD = {
     for (const [x, z, s] of [[-0.25, 0.05, 0.06], [0.22, -0.06, 0.05], [0.28, 0.08, 0.035]]) ball(g, s, rk, x, y0 + 0.1, z, 6);
     const sw = toon(0x4fa35a);
     for (const [x, z, h] of [[-0.3, -0.08, 0.26], [-0.25, -0.1, 0.2], [0.3, -0.1, 0.22]]) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.025, h, 5), sw); c.position.set(x, y0 + 0.1 + h / 2, z); c.rotation.z = (x > 0 ? -1 : 1) * 0.15; g.add(c); }
+    if (Array.isArray(data?.fish)) { const swim = swimFish(g, data.fish.slice(0, 3), { hx: 0.35, hz: 0.13, y0: y0 + 0.12, y1: y0 + H * 0.82 }, 0.14, 7); g.userData.tick = swim; return; } // 🐟 6-3 진짜 물고기
     const fishes = [];
     for (const [x, y, z, col] of [[-0.05, 0.27, 0.03, C.ball], [0.12, 0.18, -0.04, 0xffb04a]]) {
       const f = new THREE.Group(); f.position.set(x, y0 + y, z); g.add(f);
@@ -152,9 +154,10 @@ export const FURNITURE = [
 ];
 
 // it = 놓인 가구 줄(전시 가구는 그 줄 + 내 기록으로 그림, 없으면 내 기록만)
+export const buildSmallTank = (g, data) => BUILD.tank(g, data); // 시안용 (진짜 물고기 보기 값)
 export function makeFurniture(id, it) {
   const g = new THREE.Group(); g.userData.furn = id;
-  (SHOW_BUILD[id] || BUILD[id] || NEW_BUILD[id])(g, showData(id, it));
+  (SHOW_BUILD[id] || TANK_BUILD[id] || BUILD[id] || NEW_BUILD[id])(g, showData(id, it));
   g.traverse((o) => { if (o.isMesh && !o.material.transparent && !o.userData.ns) o.castShadow = true; });
   return g;
 }
