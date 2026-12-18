@@ -488,6 +488,21 @@ async function sqlCheck() {
       delete from public.pingpong_fish_bag b using public.pingpong_players p where b.player_id = p.id and p.nick = '점검봇';`);
     psql(DB, `update public.pingpong_players set coins = ${+c0 || 0} where nick = '점검봇';`);
   }
+  // 139 🚗 집 앞 차고: 09시 차 6대 중 · 가진 차만(로드스터는 누구나) · 집 있어야 · 처음 = 로드스터 · 이사해도 그대로
+  {
+    const ck = (c) => json(`public.pingpong_home_car(${tk}, '${c}')`);
+    const cars0 = psql(DB, `select coalesce(array_to_string(cars, ','), 'roadster') from public.pingpong_commute_save s join public.pingpong_players p on p.id = s.player_id where p.nick = '점검봇';`).trim() || 'roadster';
+    psql(DB, `insert into public.pingpong_commute_save(player_id, cars) select id, array['roadster'] from public.pingpong_players where nick = '점검봇' on conflict (player_id) do update set cars = excluded.cars;`);
+    must(json(`public.pingpong_home_get(${tk})`).car === 'roadster', '139: 처음 차가 로드스터가 아니에요');
+    must(ck('suv').status === 'not_owned', '139: 안 가진 차가 세워져요');
+    must(ck('tank').status === 'bad', '139: 없는 차가 세워져요');
+    must(ck('roadster').status === 'ok', '139: 로드스터를 못 세워요');
+    psql(DB, `insert into public.pingpong_commute_save(player_id, cars) select id, array['roadster','suv'] from public.pingpong_players where nick = '점검봇' on conflict (player_id) do update set cars = excluded.cars;`);
+    const k1 = ck('suv');
+    must(k1.status === 'ok' && k1.car === 'suv' && json(`public.pingpong_home_get(${tk})`).car === 'suv', '139: SUV 세우기가 이상해요: ' + JSON.stringify(k1));
+    must(json(`public.pingpong_home_car('', 'suv')`).status === 'no_session', '139: 로그인 없이 세워져요');
+    psql(DB, `insert into public.pingpong_commute_save(player_id, cars) select id, string_to_array('${cars0}', ',') from public.pingpong_players where nick = '점검봇' on conflict (player_id) do update set cars = excluded.cars;`);
+  }
   // 67 감정표현 4칸: 안 가진 것 X (68부터 위 뽑기에서 감정표현이 나올 수 있어 먼저 비움)
   psql(DB, `delete from public.pingpong_inventory v using public.pingpong_players p where v.player_id = p.id and p.nick = '점검봇' and v.item_id like 'emote_%';`);
   must(psql(DB, `select count(*) from public.pingpong_items where cat = 'emote' and on_sale;`).trim() === '25', '68: 감정표현 25개가 뽑기 통에 안 들어갔어요');

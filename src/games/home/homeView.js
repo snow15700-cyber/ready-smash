@@ -8,7 +8,7 @@ import { applyLook } from '../../items.js';
 import { camInvert } from '../../camPrefs.js';
 import { houseKit, setGrid } from './homeBuild.js';
 import { createDeco } from './homeDeco.js';
-import { addHomeGarage } from './homeGarage.js';
+import { addHomeGarage, garageSpot, setGarageCar } from './homeGarage.js';
 
 export const HOME_CAM = { dist: 6.2, minDist: 2.4, maxDist: 11, pitch: 0.6, minPitch: 0.16, maxPitch: 1.3, lookY: 1.0, follow: 1.4, fpEyeY: 1.3, fpMinPitch: -0.6, fpMaxPitch: 0.8, fpFov: 70 };
 export const HOME_SPEED = 3.4; // m/s — 광장(5)보다 느리게: 방이 5m라 광장 빠르기면 한 걸음에 끝까지 감
@@ -129,7 +129,9 @@ export function createHomeView(canvas, o) {
   // 집
   const kit = houseKit({ deco: o.deco || [] });
   const info = o.plan.build(kit) || {};
-  addHomeGarage(kit, o.car || 'roadster'); // 🚗 6-4 집 앞 차고 (집에 딸림, 보기만 · 차 고르기는 다음 단계)
+  const garage = addHomeGarage(kit, o.car || 'roadster'); // 🚗 6-4 집 앞 차고 (집에 딸림, 보기만 · 차는 꾸미기 🚗 탭에서 고름)
+  const [garX, garZ] = garageSpot(kit);
+  let focus = null; // 🚗 차고 탭: 카메라가 차고 앞을 봄 { x, z, yaw, pitch, dist }
   setGrid(kit, false);
   scene.add(kit.root);
   let rules = walkRules(kit);
@@ -347,23 +349,25 @@ export function createHomeView(canvas, o) {
     const op = cam.fpK > 0.02 ? Math.max(0.05, 1 - (cam.fpK - 0.02) / 0.7) : 1;
     if (Math.abs(op - (st.op ?? 1)) > 0.01 || (op === 1 && st.op !== 1)) { st.op = op; me.setOpacity(op, 1); }
     // 카메라
-    const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
-    const pitch = cam.fpK > 0.5 ? cam.pitch : Math.max(HOME_CAM.minPitch, cam.pitch);
-    const hd = Math.cos(pitch) * cam.dist;
-    let px = st.x - fx * hd, pz = st.z - fz * hd, py = HOME_CAM.lookY + Math.sin(pitch) * cam.dist;
-    let lx = st.x + fx * 0.6, ly = HOME_CAM.lookY, lz = st.z + fz * 0.6;
+    const F = focus && cam.fpK < 0.05 ? focus : null; // 🚗 차고 보기 (1인칭 아닐 때만)
+    const ox = F ? F.x : st.x, oz = F ? F.z : st.z, dist = F ? F.dist : cam.dist;
+    const fx = -Math.sin(F ? F.yaw : cam.yaw), fz = -Math.cos(F ? F.yaw : cam.yaw);
+    const pitch = F ? F.pitch : cam.fpK > 0.5 ? cam.pitch : Math.max(HOME_CAM.minPitch, cam.pitch);
+    const hd = Math.cos(pitch) * dist;
+    let px = ox - fx * hd, pz = oz - fz * hd, py = HOME_CAM.lookY + Math.sin(pitch) * dist;
+    let lx = ox + fx * 0.6, ly = HOME_CAM.lookY, lz = oz + fz * 0.6;
     const eyeY = HOME_CAM.fpEyeY + (st.moving ? Math.abs(Math.sin(st.phase)) * 0.03 : 0);
     const fpP = clampN(cam.pitch, HOME_CAM.fpMinPitch, HOME_CAM.fpMaxPitch);
     px += (st.x - px) * fpE; py += (eyeY - py) * fpE; pz += (st.z - pz) * fpE;
     lx += (st.x + fx * Math.cos(fpP) * 8 - lx) * fpE; ly += (eyeY - Math.sin(fpP) * 8 - ly) * fpE; lz += (st.z + fz * Math.cos(fpP) * 8 - lz) * fpE;
-    const k = cam.init ? 1 - Math.exp(-dt * (cam.fpK > 0.8 ? 24 : 10)) : 1;
+    const k = cam.init ? 1 - Math.exp(-dt * (F ? 4 : cam.fpK > 0.8 ? 24 : 10)) : 1; // 차고 보기는 천천히 날아감
     cam.pos.lerp(tv.set(px, py, pz), k); cam.look.lerp(tv.set(lx, ly, lz), k); cam.init = true;
     camera.position.copy(cam.pos); camera.lookAt(cam.look);
     const baseFov = Math.min(80, Math.max(55, (2 * Math.atan(Math.tan(0.4) / camera.aspect) * 180) / Math.PI));
     const fov = baseFov + (Math.max(baseFov, HOME_CAM.fpFov) - baseFov) * fpE;
     if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
     // 가리는 벽 흐리게 (1인칭이면 다 보이게 — 벽이 바로 앞에 있으니)
-    const cp = [cam.pos.x, cam.pos.z], mp = [st.x, st.z];
+    const cp = [cam.pos.x, cam.pos.z], mp = [ox, oz];
     for (const W of tall) {
       const near = W.beam && segDist(cp[0], cp[1], W.a[0], W.a[1], W.b[0], W.b[1]) < 1.8; // 머리 위 보·처마는 카메라 바로 옆이어도
       const want = cam.fpK < 0.5 && (near || segCross(cp, mp, W.a, W.b)) ? 0.14 : 1;
@@ -401,6 +405,8 @@ export function createHomeView(canvas, o) {
       ren.forceContextLoss?.();
     },
     setDeco,
+    setCar: (id) => setGarageCar(garage, id), // 🚗 차고에 세운 차 바꾸기 (미리보기 · 저장은 plazaHome)
+    lookGarage: (on) => { focus = on ? { x: garX - 0.6, z: garZ + 1.2, yaw: 0.42, pitch: 0.42, dist: 8.5 } : null; },
     zones: () => kit.zones.map((z) => z.name), // 방 이름 (deco 차례)
     zoneHere: () => { const r = kit.rooms.find((q) => st.x >= q.x0 && st.x <= q.x1 && st.z >= q.z0 && st.z <= q.z1); return r ? r.zone : 0; }, // 지금 서 있는 방
     debug: { get rules() { return rules; }, st, cam, camera, walkTo, kit, scene, deco },

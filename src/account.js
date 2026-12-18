@@ -405,7 +405,7 @@ account.home = null;
 export async function loadHome() {
   if (!account.loggedIn) return { status: 'guest' };
   const r = await call('pingpong_home_get', { p_token: token() });
-  if (r.status === 'ok') account.home = { house: r.house || null, moves: r.moves || 0, layout: Array.isArray(r.layout) ? r.layout : [], lver: r.lver || 0, deco: Array.isArray(r.deco) ? r.deco : [] };
+  if (r.status === 'ok') account.home = { house: r.house || null, moves: r.moves || 0, layout: Array.isArray(r.layout) ? r.layout : [], lver: r.lver || 0, deco: Array.isArray(r.deco) ? r.deco : [], car: r.car || 'roadster' }; // 139: car = 🚗 집 앞 차고에 세운 09시 차
   return r;
 }
 // ✏️ 꾸미기 저장 (supabase/124_home_layout.sql, 🏠 내 집 3단계 ③): layout = [{f, x, z, r, t}] (x·z = 0.25m 단위 정수). 서버가 가진 개수·집 안인지 확인
@@ -441,12 +441,19 @@ export async function saveHomeDeco(deco) {
   if (r.status === 'ok' && account.home) { account.home.deco = r.deco || []; account.home.lver = r.lver || 0; }
   return r;
 }
+// 🚗 집 앞 차고 차 고르기 (supabase/139_home_car.sql, 🏠 내 집 6-4 ②): 09시에서 가진 차만(로드스터는 누구나), 서버가 확인
+export async function saveHomeCar(car) {
+  if (!account.loggedIn) return { status: 'guest' };
+  const r = await call('pingpong_home_car', { p_token: token(), p_car: car });
+  if (r.status === 'ok' && account.home) account.home.car = r.car;
+  return r;
+}
 // 사기·이사: 가격은 서버가 계산. 결과 ok면 코인·내 집을 바로 고쳐 둠
 export async function buyHome(house) {
   if (!account.loggedIn) return { status: 'guest' };
   const r = await call('pingpong_home_buy', { p_token: token(), p_house: house });
   if (r.status === 'ok') {
-    account.home = { house: r.house, moves: (account.home?.moves || 0) + (r.moved_from ? 1 : 0), layout: [], deco: [], lver: (account.home?.lver || 0) + (r.moved_from ? 1 : 0) }; // 124: 이사하면 놓은 가구는 가진 가구로 · 135: 벽지·바닥도 처음 모습
+    account.home = { house: r.house, moves: (account.home?.moves || 0) + (r.moved_from ? 1 : 0), layout: [], deco: [], car: account.home?.car || 'roadster', lver: (account.home?.lver || 0) + (r.moved_from ? 1 : 0) }; // 124: 이사하면 놓은 가구는 가진 가구로 · 135: 벽지·바닥도 처음 모습
     if (account.player && Number.isFinite(r.coins)) account.player.coins = r.coins;
   }
   return r;

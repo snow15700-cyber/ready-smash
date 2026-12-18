@@ -3,7 +3,7 @@
 //  · 집에 있는 동안 광장 3D는 쉼(main.js body.home-on) · 광장 채널은 그대로 → 내 상태 칸 'hm'(1 = 집에 있음, ⚠️ 바꾸지 않기)
 //    다른 사람 화면: 광장에서 내 캐릭터가 안 보이고, 👥 사람 목록에 '🏠 집에 있음'(탁구 초대 버튼 없음, Q17). 놀러 가기는 5단계
 //  · 경기·낚시·대어잡이·09시 중에는 못 들어감(하던 것 먼저)
-import { account, checkAch, fishBagLoad, fishDex, fishDexImport, loadFurn, loadHome, loadShop, loadTankFish, myEquip, saveHomeDeco, saveHomeLayout, tankFree, tankPut } from '../../account.js';
+import { account, checkAch, fishBagLoad, fishDex, fishDexImport, loadFurn, loadHome, loadShop, loadTankFish, myEquip, commuteMe, saveHomeCar, saveHomeDeco, saveHomeLayout, tankFree, tankPut } from '../../account.js';
 import { SPECIES, scoreOfCm, sizeTier } from '../fishing/rules.js';
 import { stars } from '../fishing/market.js';
 import { TANK_SAMPLE, cmText } from './furnitureTank.js';
@@ -24,6 +24,7 @@ import { SURF_PRICE } from './rules.js';
 import { furnThumbs } from './homeDeco.js';
 import { WALLPAPERS, FLOORS, surfSwatch } from './surfaces.js';
 import { REALTY_FRONT } from './plazaRealty.js';
+import { HOME_CARS } from './homeCars.js';
 
 // 🏆 6단계 전시 가구가 그릴 '내 기록' (furnitureShow.js) — 지금은 내 집만(5단계 놀러 오기 때 주인 기록으로)
 const ownedPaddles = () => [...(account.shop?.owned || [])].filter(isPaddle);
@@ -85,7 +86,8 @@ function build() {
     <div class="hm-deco">
       <div class="hmd-bar"><b class="hmd-title">✏️ 꾸미기</b><span class="hmd-n"></span><span class="hmd-sp"></span>
         <button type="button" class="hmd-btn hmd-cancel">↩️ 취소</button><button type="button" class="hmd-btn hmd-done">✅ 완료</button></div>
-      <div class="hmd-tabs"><button type="button" class="hmd-tab on" data-tab="furn">🛋️ 가구</button><button type="button" class="hmd-tab" data-tab="surf">🎨 벽지·바닥</button></div>
+      <div class="hmd-tabs"><button type="button" class="hmd-tab on" data-tab="furn">🛋️ 가구</button><button type="button" class="hmd-tab" data-tab="surf">🎨 벽지·바닥</button><button type="button" class="hmd-tab" data-tab="car">🚗 차고</button></div>
+      <div class="hmd-car"><div class="hmd-row"><b>내 차</b><div class="hmd-sws hmd-cars"></div></div><p class="hmd-cnote">09시에서 가진 차만 세울 수 있어요 · 🔒 차는 09시 차고 뽑기에서</p></div>
       <div class="hmd-surf"><div class="hmd-rooms"></div>
         <div class="hmd-row"><b>벽지</b><div class="hmd-sws" data-k="w"></div></div>
         <div class="hmd-row"><b>바닥</b><div class="hmd-sws" data-k="f"></div></div></div>
@@ -137,6 +139,7 @@ function build() {
     const b = e.target.closest('[data-s]');
     if (b) pickSurf(b.closest('.hmd-sws').dataset.k, b.dataset.s);
   });
+  cover.querySelector('.hmd-car').addEventListener('click', (e) => { const b = e.target.closest('[data-car]'); if (b) pickCar(b.dataset.car); });
   cover.querySelector('.hmd-list').addEventListener('click', (e) => {
     const b = e.target.closest('[data-f]');
     if (!b || !view) return;
@@ -150,6 +153,8 @@ function setHelp(editing = false) {
   const t = TOUCH();
   cover.querySelector('.hm-help').textContent = editing && tab === 'surf'
     ? '방을 고르고 벽지·바닥을 누르면 바로 바뀌어요 · ✅ 완료로 저장 (🔒 = 섬 가구점에서 사기)'
+    : editing && tab === 'car'
+    ? '🚗 차를 누르면 집 앞 차고에 바로 세워져요 · ✅ 완료로 저장'
     : editing
     ? (t ? '가구 고르기 → 놓을 곳 누르기 → ✔ 놓기 · 놓인 가구를 누르면 다시 들기' : '가구를 골라 놓을 곳을 클릭 · R 돌리기 · 놓인 가구를 클릭하면 다시 들기 · Esc 내려놓기 취소')
     : (t ? '끌어서 돌리기 · 두 손가락으로 가까이/멀리 · 누른 곳으로 걷기' : '끌어서 돌리기 · 휠 가까이/멀리 · 클릭하거나 WASD로 걷기');
@@ -280,6 +285,7 @@ async function startEdit() {
   if (!view) return;
   closeTank();
   decoSaved = normDeco(account.home?.deco); decoCur = normDeco(decoSaved); room = view.zoneHere(); tab = 'furn';
+  carSaved = carCur = account.home?.car || 'roadster';
   view.deco.start();
   setTab('furn');
   if (!Object.entries(account.furn?.furn || {}).some(([k, n]) => n > 0 && !/^[wf]_/.test(k))) hud.toast('🛋️ 아직 가진 가구가 없어요 · 섬 가구점에서 살 수 있어요', 2800);
@@ -291,11 +297,28 @@ const decoDirty = () => JSON.stringify(decoCur) !== JSON.stringify(decoSaved);
 function setTab(t) {
   tab = t;
   if (t === 'surf' && view?.deco.state().held) view.deco.cancel(); // 들고 있던 가구는 내려놓기 취소
+  if (t === 'car' && view?.deco.state().held) view.deco.cancel();
   cover.querySelector('.hm-deco').classList.toggle('surf', t === 'surf');
+  cover.querySelector('.hm-deco').classList.toggle('car', t === 'car');
+  view?.lookGarage(t === 'car'); // 🚗 카메라가 차고 앞으로
   for (const b of cover.querySelectorAll('.hmd-tab')) b.classList.toggle('on', b.dataset.tab === t);
   setHelp(!!view?.deco.editing);
   if (t === 'surf') renderSurf();
+  if (t === 'car') { renderCars(); if (!account.cmSave) commuteMe().then(() => { if (tab === 'car') renderCars(); }).catch(() => {}); }
   if (view) renderDeco(view.deco.state());
+}
+// ── 🚗 집 앞 차고 탭 (6-4 ②): 09시에서 가진 차를 누르면 바로 바뀜 → [✅ 완료] 때 저장(SQL 139)
+let carSaved = 'roadster', carCur = 'roadster';
+const ownedCars = () => new Set(['roadster', ...(account.cmSave?.cars || [])]);
+function renderCars() {
+  const own = ownedCars();
+  cover.querySelector('.hmd-cars').innerHTML = HOME_CARS.map((c) => `<button type="button" class="hmd-sw hmd-carsw${carCur === c.id ? ' on' : ''}${own.has(c.id) ? '' : ' lock'}" data-car="${c.id}"><i style="background:#${c.color.toString(16).padStart(6, '0')}">${c.id === 'sleigh' ? '🛷' : '🚗'}</i><span>${c.name}</span></button>`).join('');
+}
+function pickCar(id) {
+  if (!view || saving || id === carCur) return;
+  if (!ownedCars().has(id)) { hud.toast(account.cmSave ? '🔒 09시 차고 뽑기에서 얻을 수 있어요' : '잠깐만요 · 가진 차를 불러오는 중이에요', 2000); return; }
+  playUI('click');
+  carCur = id; view.setCar(id); renderCars(); renderDeco(view.deco.state());
 }
 function renderSurf() {
   if (!view) return;
@@ -328,8 +351,8 @@ function renderDeco(s) {
   if (s.held !== 'paddleRack') closePick();
   const own = account.furn?.furn || {}, placed = s.count, total = Object.values(placed).reduce((a, b) => a + b, 0);
   cover.querySelector('.hmd-n').textContent = `놓은 가구 ${total}/${FURN_MAX}`;
-  cover.querySelector('.hmd-done').textContent = saving ? '💾 저장 중…' : s.dirty || decoDirty() ? '✅ 완료(저장)' : '✅ 완료';
-  if (s.held && tab === 'surf') { setTab('furn'); return; } // 놓인 가구를 눌러 들면 가구 탭으로
+  cover.querySelector('.hmd-done').textContent = saving ? '💾 저장 중…' : s.dirty || decoDirty() || carCur !== carSaved ? '✅ 완료(저장)' : '✅ 완료';
+  if (s.held && tab !== 'furn') { setTab('furn'); return; } // 놓인 가구를 눌러 들면 가구 탭으로
   const heldRow = cover.querySelector('.hmd-held');
   heldRow.classList.toggle('on', !!s.held);
   if (s.held) {
@@ -355,8 +378,8 @@ async function finishEdit() {
   if (!view?.deco.editing || saving) return;
   const deco = view.deco;
   if (deco.state().held) deco.cancel();
-  const lDirty = deco.state().dirty, dDirty = decoDirty();
-  if (!lDirty && !dDirty) { deco.stop(false); hud.toast('✏️ 꾸미기를 마쳤어요', 1400); return; }
+  const lDirty = deco.state().dirty, dDirty = decoDirty(), cDirty = carCur !== carSaved;
+  if (!lDirty && !dDirty && !cDirty) { endEdit(false); hud.toast('✏️ 꾸미기를 마쳤어요', 1400); return; }
   saving = true; renderDeco(deco.state());
   let r = lDirty ? await saveHomeLayout(deco.layout()).catch(() => ({ status: 'err' })) : { status: 'ok' };
   if (r.status === 'ok' && dDirty) {
@@ -364,20 +387,27 @@ async function finishEdit() {
     r = await saveHomeDeco(want).catch(() => ({ status: 'err' }));
     if (r.status === 'ok') decoSaved = normDeco(r.deco);
   }
+  if (r.status === 'ok' && cDirty) {
+    r = await saveHomeCar(carCur).catch(() => ({ status: 'err' }));
+    if (r.status === 'ok') carSaved = r.car;
+    else if (r.status === 'not_owned') r = { status: 'car_not_owned' };
+  }
   saving = false;
   if (!view || view.deco !== deco) return;
-  if (r.status === 'ok') { deco.stop(false); hud.toast('💾 꾸민 집을 저장했어요', 1800); return; }
+  if (r.status === 'ok') { endEdit(false); hud.toast('💾 꾸민 집을 저장했어요', 1800); return; }
   renderDeco(deco.state());
-  const why = r.status === 'not_owned' && /^paddle_/.test(r.f || '') ? '🏓 안 가진 탁구채가 벽걸이에 걸려 있어요 · 다시 골라 주세요' : r.status === 'not_owned' && r.id ? '🔒 아직 안 가진 벽지·바닥이에요 · 섬 가구점에서 살 수 있어요' : { not_owned: '가진 가구보다 많이 놓였어요 · 가구점 창을 다시 열어 확인해 주세요', too_many: `한 집에 ${FURN_MAX}개까지 놓을 수 있어요`, no_house: '집이 없어요 · 부동산에서 살 수 있어요', guest: '🔒 로그인이 필요해요' }[r.status];
+  const why = r.status === 'not_owned' && /^paddle_/.test(r.f || '') ? '🏓 안 가진 탁구채가 벽걸이에 걸려 있어요 · 다시 골라 주세요' : r.status === 'not_owned' && r.id ? '🔒 아직 안 가진 벽지·바닥이에요 · 섬 가구점에서 살 수 있어요' : { not_owned: '가진 가구보다 많이 놓였어요 · 가구점 창을 다시 열어 확인해 주세요', too_many: `한 집에 ${FURN_MAX}개까지 놓을 수 있어요`, no_house: '집이 없어요 · 부동산에서 살 수 있어요', guest: '🔒 로그인이 필요해요', car_not_owned: '🚗 09시에서 아직 안 가진 차예요 · 다른 차를 골라 주세요' }[r.status];
   hud.toast(why || '저장하지 못했어요 · 잠깐 뒤 다시 눌러 주세요', 2600);
 }
 function cancelEdit() {
   if (!view?.deco.editing || saving) return;
-  const dirty = view.deco.state().dirty || decoDirty();
-  view.deco.stop(true);
+  const dirty = view.deco.state().dirty || decoDirty() || carCur !== carSaved;
+  endEdit(true);
+  if (carCur !== carSaved) { carCur = carSaved; view.setCar(carSaved); } // 🚗 들어올 때 차로
   if (decoDirty()) { decoCur = normDeco(decoSaved); view.setDeco(decoSaved); } // 🎨 들어올 때 모습으로
   if (dirty) hud.toast('↩️ 바꾼 것을 되돌렸어요', 1600);
 }
+function endEdit(revert) { view.lookGarage(false); cover.querySelector('.hm-deco').classList.remove('car'); view.deco.stop(revert); }
 const setPov = (fp) => { const b = cover?.querySelector('.hm-pov'); if (b) b.textContent = fp ? '👁️ 1인칭' : '👁️ 3인칭'; };
 
 async function enter() {
@@ -431,7 +461,7 @@ async function go(plan, m) {
     const cv = document.createElement('canvas'); cv.className = 'hm-cv';
     cover.querySelector('.hm-cv').replaceWith(cv);
     cover.classList.remove('editing');
-    view = createHomeView(cv, { plan, look: myEquip(), nick: myNick(), onPov: setPov, layout: m === 'own' ? account.home?.layout || [] : [], deco: m === 'own' ? account.home?.deco || [] : [], onDeco: renderDeco, onMsg: (t) => hud.toast(t, 1800), onUse: useFurn });
+    view = createHomeView(cv, { plan, look: myEquip(), nick: myNick(), onPov: setPov, layout: m === 'own' ? account.home?.layout || [] : [], deco: m === 'own' ? account.home?.deco || [] : [], car: m === 'own' ? account.home?.car || 'roadster' : 'roadster', onDeco: renderDeco, onMsg: (t) => hud.toast(t, 1800), onUse: useFurn });
     setPov(false);
     view.start();
   } catch (e) {

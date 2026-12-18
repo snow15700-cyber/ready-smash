@@ -1557,7 +1557,7 @@ function localServerCore(fn, a) {
     const p = me(), H = ['1-A', '1-B', '1-C', '2-A', '2-B', '2-C', '3-A', '3-B'], PRICE = { 1: 2000, 2: 6000, 3: 15000 };
     const price = H.includes(a.p_house) ? PRICE[a.p_house[0]] : null;
     if (!p) out = { status: 'no_session' };
-    else if (fn === 'pingpong_home_get') out = { status: 'ok', house: p.house || null, moves: p.houseMoves || 0, layout: p.homeLayout || [], lver: p.homeLver || 0, deco: p.homeDeco || [] };
+    else if (fn === 'pingpong_home_get') out = { status: 'ok', house: p.house || null, moves: p.houseMoves || 0, layout: p.homeLayout || [], lver: p.homeLver || 0, deco: p.homeDeco || [], car: p.homeCar || 'roadster' };
     else if (!price) out = { status: 'bad' };
     else if (db.shopClosed && !(db.shopTesters || []).includes(p.id)) out = { status: 'shop_closed' };
     else if (p.house === a.p_house) out = { status: 'same', house: p.house };
@@ -1624,6 +1624,13 @@ function localServerCore(fn, a) {
       if (i < 0) out = { status: 'no_fish', fish: list() };
       else { p.homeFish.splice(i, 1); out = { status: 'ok', fish: list() }; }
     } else out = { status: 'bad' };
+  } else if (fn === 'pingpong_home_car') { // 139 🚗 집 앞 차고: 09시 차 6대 중 · 가진 차만(로드스터는 누구나) · 집 있어야
+    const p = me(), CARS = ['roadster', 'suv', 'light', 'drift', 'time', 'sleigh'];
+    if (!p) out = { status: 'no_session' };
+    else if (!CARS.includes(a.p_car)) out = { status: 'bad' };
+    else if (!p.house) out = { status: 'no_house' };
+    else if (a.p_car !== 'roadster' && !(p.cm?.cars || ['roadster']).includes(a.p_car)) out = { status: 'not_owned' };
+    else { p.homeCar = a.p_car; out = { status: 'ok', car: a.p_car }; }
   } else if (fn === 'pingpong_home_deco') { // 135 🎨 방마다 벽지·바닥: 집 있어야 · 방 수 안 · w = w_*, f = f_* · 가진 것만 · 모르는 칸 버림
     const p = me(), D = a.p_deco, ROOMS = { '1-A': 1, '1-B': 1, '1-C': 2, '2-A': 2, '2-B': 2, '2-C': 2, '3-A': 3, '3-B': 3 };
     const SURF = ['w_cream', 'w_mint', 'w_sky', 'w_blush', 'w_stripe', 'w_dot', 'w_plank', 'w_pong', 'f_oak', 'f_pale', 'f_walnut', 'f_check', 'f_carpet', 'f_table'];

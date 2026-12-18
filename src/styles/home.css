@@ -82,6 +82,14 @@ html.lite-glass .hm-deco { backdrop-filter: none; -webkit-backdrop-filter: none;
 .hmd-surf { display: none; flex-direction: column; gap: 6px; }
 .hm-deco.surf .hmd-surf { display: flex; }
 .hm-deco.surf .hmd-list, .hm-deco.surf .hmd-held { display: none; }
+/* 🚗 차고 탭 (6-4 ②) */
+.hmd-car { display: none; flex-direction: column; gap: 4px; }
+.hm-deco.car .hmd-car { display: flex; }
+.hm-deco.car .hmd-list, .hm-deco.car .hmd-held { display: none; }
+.hmd-sw.hmd-carsw { width: 88px; } .hmd-sw.hmd-carsw span { max-width: 88px; }
+@media (max-width: 760px) { .hmd-sw.hmd-carsw { width: 70px; } .hmd-sw.hmd-carsw span { max-width: 70px; } }
+.hmd-sw.hmd-carsw i { display: grid; place-items: center; font-size: 22px; font-style: normal; }
+.hmd-cnote { margin: 0; font: 500 11.5px var(--font-ui); opacity: .75; }
 .hmd-rooms { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font: 600 13px var(--font-ui); }
 .hmd-room { height: 30px; padding: 0 12px; border: 0; border-radius: 999px; cursor: pointer; font: 600 13px var(--font-ui); color: #fff; background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); }
 .hmd-room.on { background: #3f6fb5; box-shadow: 0 0 0 2px #fff; }

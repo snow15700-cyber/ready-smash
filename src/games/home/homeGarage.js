@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { buildGarage } from './plazaBuildings.js';
 import { COL, rbox, toon } from './homeBuild.js';
+import { makeHomeCar } from './homeCars.js';
 
 export const GARAGE_GAP = 1.05; // 집 오른쪽 벽 ~ 차고 화단 사이
 
@@ -27,7 +28,20 @@ export function addHomeGarage(kit, car = 'roadster') {
   const g = buildGarage({ light: false, car, open: true });
   g.position.set(gx, 0, gz);
   root.add(g);
-  root.userData.car = g.userData.car;
+  root.userData.car = g.userData.car; g.userData.car.userData.carId = car;
   kit.root.add(root);
   return root;
+}
+
+// 세운 차만 바꿔 끼우기 (꾸미기 🚗 탭 미리보기) — 자리·크기는 buildGarage와 같게 (0.62배 · 앞이 문턱 D/2 − 0.08)
+export function setGarageCar(root, car) {
+  const old = root?.userData.car;
+  if (!old?.parent || old.userData.carId === car) return;
+  const cm = makeHomeCar(car, { parked: true });
+  cm.scale.setScalar(0.62); cm.rotation.y = Math.PI;
+  const bb = new THREE.Box3().setFromObject(cm);
+  cm.position.set(old.position.x, old.position.y, 4.4 / 2 - 0.08 - bb.max.z);
+  cm.userData.carId = car;
+  old.parent.add(cm); old.removeFromParent();
+  root.userData.car = cm;
 }
