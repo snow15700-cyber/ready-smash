@@ -423,9 +423,11 @@ export async function loadTankFish() {
   return takeTank(await call('pingpong_home_tank', { p_token: token(), p_op: 'list' }));
 }
 // 가방에서 넣기 (가방 −1, 다시 못 뺌) · 결과 ok | no_tank(저장된 집에 그 수조 없음) | full(max) | no_fish
-export async function tankPut(kind, n, fish, q) {
+// 138: one = 가방 속 그 물고기 번호(bag[].one[].i, cm 함께 옮김) · null이면 그 칸(fish·q)의 '크기 모름' 1마리
+export async function tankPut(kind, n, fish, q, one = null) {
   if (!account.loggedIn) return { status: 'guest' };
-  return takeTank(await call('pingpong_home_tank', { p_token: token(), p_op: 'put', p_kind: kind, p_n: n, p_fish: fish, p_q: q }));
+  const a = one != null ? { p_id: one } : { p_fish: fish, p_q: q };
+  return takeTank(await call('pingpong_home_tank', { p_token: token(), p_op: 'put', p_kind: kind, p_n: n, ...a }));
 }
 // 놓아주기 (코인 없음, 돌아오지 않음)
 export async function tankFree(id) {
@@ -667,6 +669,16 @@ function setFishDay(r) { if (Number.isFinite(r?.day_coins)) account.fishDay = { 
 export async function fishSell(id = null, q = null) {
   if (!account.loggedIn) return { status: 'guest' };
   const r = await call('pingpong_fish_sell', q == null ? { p_token: token(), p_fish: id } : { p_token: token(), p_fish: id, p_q: q });
+  if (r.player) account.player = { ...EMPTY_STATS, ...r.player };
+  if (Array.isArray(r.bag)) account.fishBag = r.bag;
+  setFishDay(r);
+  return r;
+}
+// 🍣 한 마리만 골라 팔기 (138_home_tank.sql): one = 가방 속 그 물고기 번호 · null이면 그 칸(id·q)의 '크기 모름' 1마리
+// 결과 { status: ok | capped | no_fish, coins, sold: [{ id, q, n: 1, price, cm }], bag }
+export async function fishSellOne(one, id = null, q = null) {
+  if (!account.loggedIn) return { status: 'guest' };
+  const r = await call('pingpong_fish_sell_one', one != null ? { p_token: token(), p_id: one } : { p_token: token(), p_fish: id, p_q: q });
   if (r.player) account.player = { ...EMPTY_STATS, ...r.player };
   if (Array.isArray(r.bag)) account.fishBag = r.bag;
   setFishDay(r);
