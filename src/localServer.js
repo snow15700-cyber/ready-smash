@@ -650,6 +650,12 @@ function localServerCore(fn, a) {
   const onSale = (pool, grade) => ITEMS.filter((i) => inPool(i, pool) && localSale(i) && (!grade || i.grade === grade)); // 🔴 신화는 모든 통 (SQL 126)
   const localPoolOpen = (pool) => ITEMS.some((i) => i.pool === pool && i.grade === 'common' && localSale(i));
   // 105·106 🐋 대어잡이 판마다 코인 + 업적: 한 배에 한 번 · 하루(한국 날짜) 합 1500까지 (supabase/105 pingpong__bf_pay와 같게)
+  // 140 📸 그 배에 탄 사람 모두의 지금 모습을 (아직 없으면) 적어 둠 — 손님은 '손님'
+  const bfPlayer = (id) => Object.values(db.players).find((x) => x.id === id);
+  function bfLookSnap(v) {
+    v.look ||= {};
+    for (const k of v.crew) { const pl = bfPlayer(k); v.look[k] ||= { nick: pl?.nick ?? '손님', equip: { ...(pl?.equip || {}) }, pose: null }; }
+  }
   function bfPay(p, v, kind, act, base, bonus) {
     const day = koreaDay(nowMs()), used = () => (p.bfDay === day ? p.bfDayCoins || 0 : 0);
     v.pay ||= {};
@@ -909,6 +915,29 @@ function localServerCore(fn, a) {
     else if (done) out = bfPay(p, v, 'home', +done[0], BF_HOME_COINS[done[0] - 1], bfSizeBonus(done[0] - 1, done[1].cm));
     else if (!got?.[act] || Object.keys(got).some((k) => +k > act)) out = { status: 'no_catch' };
     else { got[act].home = now; out = bfPay(p, v, 'home', act, BF_HOME_COINS[act - 1], bfSizeBonus(act - 1, got[act].cm)); }
+    if (out.status === 'ok') bfLookSnap(v); // 140 📸 탄 사람 모두 그때 모습
+  } else if (fn === 'pingpong_bf_pose') { // 140 📸 기념사진 포즈 (귀항한 배에서만)
+    const p = me(), v = db.bfVoy?.[a.p_voyage];
+    if (!p) out = { status: 'no_session' };
+    else if (!/^[A-Za-z0-9_]{1,32}$/.test(a.p_pose || '')) out = { status: 'bad' };
+    else if (!v || !Object.values(v.got[p.id] || {}).some((g) => g.home)) out = { status: 'no_voyage' };
+    else { bfLookSnap(v); v.look[p.id].pose = a.p_pose; out = { status: 'ok' }; }
+  } else if (fn === 'pingpong_bf_photos') { // 140 🖼️ 내 귀항 기념사진 목록 (최근 60) — 140 전 기록은 지금 모습
+    const p = me();
+    if (!p) out = { status: 'no_session' };
+    else {
+      const rows = [];
+      for (const [id, v] of Object.entries(db.bfVoy || {})) {
+        const h = Object.entries(v.got[p.id] || {}).find(([, g]) => g.home);
+        if (!h) continue;
+        rows.push({ v: id, act: +h[0], cm: h[1].cm, at: h[1].home, crew: v.crew.map((k) => {
+          const lk = v.look?.[k], pl = bfPlayer(k);
+          return { nick: lk?.nick ?? pl?.nick ?? '손님', equip: lk?.equip ?? pl?.equip ?? {}, pose: lk?.pose ?? null, me: k === p.id, g: k.startsWith('g:') };
+        }) });
+      }
+      rows.sort((x, y) => y.at - x.at);
+      out = { status: 'ok', rows: rows.slice(0, 60).map((r) => ({ ...r, at: new Date(r.at).toISOString() })) };
+    }
   } else if (fn === 'pingpong_bf_lost') { // 105 💥 줄이 끊김 → 출항 참여 50 (앞 막은 다 잡았고 그 막부터는 안 잡음)
     const p = me(), v = db.bfVoy?.[a.p_voyage], act = a.p_act, got = (v && p && v.got[p.id]) || {}, GAP = [0, 20, 35];
     if (!p) out = { status: 'no_session' };

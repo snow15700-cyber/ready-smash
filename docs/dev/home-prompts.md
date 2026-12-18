@@ -107,11 +107,19 @@
 2. (시트, 다른 느낌) `A game item of one long cute chunky aquarium furniture piece for a cozy room, rounded glass corners, warm wood cabinet with small drawers, sea blue water, white sand, coral-like plants, a tiny lighthouse ornament, eight colorful cartoon fish of different sizes, plain light background, three-quarter top-down view`
 3. (방 장면) `A cozy room seen from a three-quarter view from above with the front walls cut away like a dollhouse, a long wooden aquarium cabinet against the wall glowing soft blue with many colorful fish swimming, a small fish tank on a side table, a chubby round-headed toy figure character pressing its hands to the glass watching the fish`
 
+### E-3. 🐋 대어잡이 폴라로이드 (6-5) — 귀항 기념사진을 집 벽에
+> 사진 **속 장면**(선착장·친구들·세로로 건 대어)은 게임이 기록으로 다시 그려 넣음 → 그림에서는 **액자·보드 모양**과 '벽에 걸린 느낌'만 보면 됨. 사진 칸 안은 아무 그림이어도 괜찮음(글자·날짜는 코드로).
+1. (시트) `A neat game item sheet of 3 wall photo display pieces for a cozy room, plain light cream background, evenly spaced in one row, same front three-quarter angle and same scale: a single large polaroid photo in a simple light wood frame hanging from a little nail with a twine string; a cork board with five polaroid photos pinned at slightly tilted angles with colorful pushpins and a small paper fish cutout; a nautical round porthole style frame with a rope border and a tiny ship wheel ornament holding one square photo, each photo shows three chubby round-headed toy figure characters on a wooden pier posing next to a huge fish hanging upside down, blank white strip under each photo (no text)`
+2. (시트, 다른 느낌) `A game item sheet of 2 cute chunky fishing trophy photo frames, warm wood and sea blue with rope and gold accents, plain light background, same three-quarter angle: a wide wooden plank board shaped like a dock sign with three polaroid photos clipped on a string with tiny wooden clothespins, and a big single polaroid in a thick driftwood frame with a small brass plaque below (blank plaque, no text), photos show cheerful toy figure friends on a pier holding up a giant fish`
+3. (방 장면) `A cozy room seen from a three-quarter view from above with the front walls cut away like a dollhouse, a cork board full of tilted polaroid photos of friends with giant fish on a wooden pier hanging on the wall above a small cabinet, a long aquarium glowing blue nearby, a chubby round-headed toy figure character pointing proudly at the biggest photo`
+4. (사진 속 장면만 — 사진 느낌 참고용, 꼬리말의 `16:9` → `1:1`) `A square instant photo of three chubby round-headed toy figure characters in different outfits standing on a sunny wooden pier, behind them a giant blue-green fish hanging upside down from a wooden rack on a small fishing boat, the characters doing fun poses (one cheering with both arms up, one making a peace sign, one hugging the fish), sea and seagulls in the background, slightly warm faded instant film colors`
+
 ### 고른 그림 (6단계)
 | 컷 | 파일 | 고른 까닭 |
 |---|---|---|
 | E-1 🏓 탁구 전시 3개 | `ref/home/E-1-pong-show.jpg` | 사용자가 뽑은 1장(12/18) |
 | E-2 🐟 큰 수조 | `ref/home/E-2-big-tank.jpg` | ❓ |
+| E-3 🐋 대어잡이 폴라로이드 | `ref/home/E-3-polaroid.jpg` | ❓ (사용자가 뽑기 전) |
 
 ---
 

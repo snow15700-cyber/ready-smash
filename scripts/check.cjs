@@ -611,6 +611,21 @@ async function sqlCheck() {
     json(`public.pingpong_bf_clear(${tk}, ${Q}, 3, 1560)`);
     const hq = home(Q, 3);
     must(ids(hq) === 'bf_full3,bf_home3,bf_monster' && hq.pay.bonus === 100, '106: 3막 괴물 귀항 업적이 이상해요: ' + JSON.stringify({ new: hq.new, pay: hq.pay }));
+    // 140 📸 집 폴라로이드: 귀항 때 탄 사람 모두 그때 모습 · 포즈 · 목록 (140 전 기록은 지금 모습)
+    psql(DB, `update public.pingpong_players set equip = '{"head":"head_then"}'::jsonb where nick = '점검봇';`); // 귀항 뒤에 옷을 바꿈 → 사진은 그때 옷이어야 함
+    must(json(`public.pingpong_bf_pose(${tk}, ${Q}, 'paddleUp')`).status === 'ok', '140: 포즈를 못 적어요');
+    must(json(`public.pingpong_bf_pose(${tk}, ${Q}, 'bad pose!')`).status === 'bad', '140: 이상한 포즈가 적혀요');
+    must(json(`public.pingpong_bf_pose(${tk}, '7a000000-0000-4000-8000-0000000000ff', 'v')`).status === 'no_voyage', '140: 귀항 안 한 배에 포즈가 적혀요');
+    must(json(`public.pingpong_bf_pose('', ${Q}, 'v')`).status === 'no_session', '140: 로그인 없이 포즈가 적혀요');
+    const ph = json(`public.pingpong_bf_photos(${tk})`), pq = ph.rows?.find((x) => x.v === Q.slice(1, -1));
+    must(ph.status === 'ok' && pq && pq.act === 3 && pq.cm === 1560 && pq.crew.length === 3, '140: 귀항 사진 목록이 이상해요: ' + JSON.stringify(pq));
+    const meQ = pq.crew.find((c) => c.me), gQ = pq.crew.find((c) => c.g);
+    must(meQ?.nick === '점검봇' && meQ.pose === 'paddleUp' && meQ.equip?.head !== 'head_then', '140: 사진 속 나(그때 옷·포즈)가 이상해요: ' + JSON.stringify(meQ));
+    must(gQ?.nick === '손님' && pq.crew.filter((c) => c.me).length === 1, '140: 사진 속 손님이 이상해요: ' + JSON.stringify(pq.crew));
+    psql(DB, `delete from public.pingpong_bf_look where voyage_id = ${Q};`); // 140 전 귀항처럼
+    const meOld = json(`public.pingpong_bf_photos(${tk})`).rows.find((x) => x.v === Q.slice(1, -1)).crew.find((c) => c.me);
+    must(meOld.equip?.head === 'head_then' && meOld.pose === null, '140: 기록 없는 지난 귀항이 지금 모습이 아니에요: ' + JSON.stringify(meOld));
+    must(json(`public.pingpong_bf_photos('')`).status === 'no_session', '140: 로그인 없이 사진 목록이 보여요');
     // 2막에서 끊김 → 묻고 더블로
     const R = "'7a000000-0000-4000-8000-000000000007'";
     ship(R, [tk], 'guestr1');

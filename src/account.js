@@ -552,6 +552,18 @@ export async function bfHome(voyage, act) {
   if (!account.loggedIn) return { status: 'guest' };
   return takeAch(await call('pingpong_bf_home', { p_token: token(), p_voyage: voyage, p_act: act }));
 }
+// 📸 기념사진에서 고른 포즈(감정표현 id) 적기 (140, 귀항한 배만) — 집 폴라로이드가 이 포즈로 다시 그림. 실패해도 조용히
+export async function bfPose(voyage, pose) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return call('pingpong_bf_pose', { p_token: token(), p_voyage: voyage, p_pose: pose });
+}
+// 🖼️ 내 귀항 기념사진 목록 (140, 최근 60): { status, rows: [{ v, act, cm, at, crew: [{ nick, equip, pose, me, g }] }] }
+//  crew = 탄 사람(그때 옷·이름, 140 전 귀항은 지금 모습) · 손님 g = true · 빈자리는 횟집 사장님(화면이 채움)
+export async function bfPhotos() {
+  if (!account.loggedIn) return { status: 'guest', rows: [] };
+  const r = await call('pingpong_bf_photos', { p_token: token() });
+  return r.status === 'ok' ? r : { ...r, rows: [] };
+}
 // 💥 줄이 끊겼어요(act = 끊긴 막 1~3) → 출항 참여 코인 (105). 결과는 bfHome과 같은 모양
 export async function bfLost(voyage, act) {
   if (!account.loggedIn) return { status: 'guest' };
