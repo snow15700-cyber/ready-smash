@@ -309,21 +309,21 @@ async function sqlCheck() {
     must(psql(DB, `select count(*) from public.pingpong_coin_log l join public.pingpong_players p on p.id = l.player_id where p.nick = '점검봇' and l.src = 'home_buy';`).trim() === '2', '122: 코인 기록(home_buy)이 2줄이 아니에요');
     psql(DB, `update public.pingpong_players set coins = ${+c0 || 0} where nick = '점검봇';`);
   }
-  // 123 🛋️ 가구 사기: 가격은 서버 · 🎁 스타터팩(1,500, 8개) 한 번만 · 같은 가구 여러 개(40까지) · 판매 중지 off · 모르는 것 bad · 모자라면 coins
+  // 123 🛋️ 가구 사기(값은 136에서 2배): 가격은 서버 · 🎁 스타터팩(3,000, 8개) 한 번만 · 같은 가구 여러 개(40까지) · 판매 중지 off · 모르는 것 bad · 모자라면 coins
   {
     const c0 = psql(DB, `select coins from public.pingpong_players where nick = '점검봇';`).trim();
-    psql(DB, `update public.pingpong_players set coins = 2000 where nick = '점검봇';`);
+    psql(DB, `update public.pingpong_players set coins = 4000 where nick = '점검봇';`);
     const g0 = json(`public.pingpong_furn_get(${tk})`);
     must(g0.status === 'ok' && JSON.stringify(g0.furn) === '{}' && g0.starter === false, '123: 처음인데 가구가 있어요: ' + JSON.stringify(g0));
     must(json(`public.pingpong_furn_buy(${tk}, 'sofa_zz')`).status === 'bad', '123: 없는 가구가 사져요');
     const s1 = json(`public.pingpong_furn_buy(${tk}, 'starter')`);
-    must(s1.status === 'ok' && s1.coins === 500 && s1.price === 1500 && s1.starter === true && s1.furn.bed === 1 && s1.furn.frame === 1 && !s1.furn.frameB && Object.keys(s1.furn).length === 8,
+    must(s1.status === 'ok' && s1.coins === 1000 && s1.price === 3000 && s1.starter === true && s1.furn.bed === 1 && s1.furn.frame === 1 && !s1.furn.frameB && Object.keys(s1.furn).length === 8,
       '123: 스타터팩이 이상해요: ' + JSON.stringify(s1));
     must(json(`public.pingpong_furn_buy(${tk}, 'starter')`).status === 'had', '123: 스타터팩을 또 사져요');
     const b1 = json(`public.pingpong_furn_buy(${tk}, 'chair')`);
-    must(b1.status === 'ok' && b1.coins === 350 && b1.furn.chair === 2, '123: 의자 하나 더 사기가 이상해요: ' + JSON.stringify(b1));
+    must(b1.status === 'ok' && b1.coins === 700 && b1.furn.chair === 2, '123: 의자 하나 더 사기가 이상해요: ' + JSON.stringify(b1));
     const b2 = json(`public.pingpong_furn_buy(${tk}, 'bed')`);
-    must(b2.status === 'coins' && b2.price === 500 && b2.coins === 350, '123: 코인이 모자란데 침대가 사져요: ' + JSON.stringify(b2));
+    must(b2.status === 'coins' && b2.price === 1000 && b2.coins === 700, '123: 코인이 모자란데 침대가 사져요: ' + JSON.stringify(b2));
     psql(DB, `update public.pingpong_furniture set on_sale = false where id = 'plant';`);
     must(json(`public.pingpong_furn_buy(${tk}, 'plant')`).status === 'off', '123: 판매 중지 가구가 사져요');
     must(JSON.stringify(json(`public.pingpong_furn_get(${tk})`).off) === '["plant"]', '123: 판매 중지 목록이 이상해요');
@@ -400,19 +400,19 @@ async function sqlCheck() {
     must(JSON.stringify(json(`public.pingpong_home_get(${tk})`).deco) === '[]', '135: 이사했는데 벽지가 그대로예요');
     psql(DB, `update public.pingpong_players set coins = ${+c0 || 0} where nick = '점검봇';`);
   }
-  // 136 🛋️ 새 가구 18 + 세트 묶음(set_pong 2,200 · set_winter 2,700, 한 번만) · 묶음은 furn에 안 보이고 sets로 · 묶음 id는 가구로 못 놓음 (점검봇 = 1-A, 135에서 이사)
+  // 136 🛋️ 새 가구 18 + 세트 묶음(set_pong 4,400 · set_winter 5,400, 한 번만) · 가구 값 2배 · 묶음은 furn에 안 보이고 sets로 · 묶음 id는 가구로 못 놓음 (점검봇 = 1-A, 135에서 이사)
   {
     must(psql(DB, `select count(*) from public.pingpong_furniture where id in ('sofa','coffeeTable','bookshelf','coatRack','tvStand','drawers','dining','wallClock','set_pong','ppTable','netDivider','ballLamp','paddleChair','scoreClock','set_winter','fireplace','rockingChair','furRug','firewood','wallShelf');`).trim() === '20', '136: 새 가구가 20줄이 아니에요');
     const c0 = psql(DB, `select coins from public.pingpong_players where nick = '점검봇';`).trim();
     psql(DB, `update public.pingpong_players set coins = 10000 where nick = '점검봇';`);
     const p1 = json(`public.pingpong_furn_buy(${tk}, 'set_pong')`);
-    must(p1.status === 'ok' && p1.price === 2200 && p1.coins === 7800 && JSON.stringify(p1.sets) === '["set_pong"]' && p1.furn.ppTable === 1 && p1.furn.scoreClock === 1 && !('set_pong' in p1.furn) && p1.starter === true,
+    must(p1.status === 'ok' && p1.price === 4400 && p1.coins === 5600 && JSON.stringify(p1.sets) === '["set_pong"]' && p1.furn.ppTable === 1 && p1.furn.scoreClock === 1 && !('set_pong' in p1.furn) && p1.starter === true,
       '136: 탁구장 세트 사기가 이상해요: ' + JSON.stringify(p1));
     must(json(`public.pingpong_furn_buy(${tk}, 'set_pong')`).status === 'had', '136: 세트를 또 사져요');
     const p2 = json(`public.pingpong_furn_buy(${tk}, 'ppTable')`);
-    must(p2.status === 'ok' && p2.price === 900 && p2.furn.ppTable === 2, '136: 탁구대 탁자 하나 더 사기가 이상해요: ' + JSON.stringify(p2));
+    must(p2.status === 'ok' && p2.price === 1800 && p2.furn.ppTable === 2, '136: 탁구대 탁자 하나 더 사기가 이상해요: ' + JSON.stringify(p2));
     const p3 = json(`public.pingpong_furn_buy(${tk}, 'fireplace')`);
-    must(p3.status === 'ok' && p3.price === 1250 && p3.coins === 5650, '136: 벽난로 값이 이상해요: ' + JSON.stringify(p3));
+    must(p3.status === 'ok' && p3.price === 2500 && p3.coins === 1300, '136: 벽난로 값이 이상해요: ' + JSON.stringify(p3));
     const g1 = json(`public.pingpong_furn_get(${tk})`);
     must(JSON.stringify(g1.sets) === '["set_pong"]' && g1.furn.fireplace === 1 && !('starter' in g1.furn), '136: 가진 가구 목록이 이상해요: ' + JSON.stringify(g1));
     must(json(`public.pingpong_home_save(${tk}, '[{"f":"set_pong","x":0,"z":0}]'::jsonb)`).status === 'bad', '136: 세트 묶음이 가구로 놓여요');

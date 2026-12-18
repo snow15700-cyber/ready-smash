@@ -1,11 +1,13 @@
--- 준비하시고, 스매시! — 136: 🛋️ 새 가구 18개 + 🏓·❄️ 테마 세트 묶음 (🏠 내 집 3-5단계, docs/dev/home.md · 사용자 확정 12/18)
+-- 준비하시고, 스매시! — 136: 🛋️ 새 가구 18개 + 🏓·❄️ 테마 세트 묶음 + 가구 값 모두 2배 (🏠 내 집 3-5단계, docs/dev/home.md · 사용자 확정 12/18)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 125·135 다음에.
 --
---  · 가구 표(pingpong_furniture)에 20줄 추가 — 값은 src/games/home/rules.js FURN_PRICE·SETS와 같게
---      생활 8: 소파 450 · 낮은 탁자 200 · 책장 350 · 옷걸이 150 · TV장 400 · 서랍장 250 · 식탁 세트 500 · 벽시계 150
---      🏓 탁구장(생활의 2배): 탁구대 탁자 900 · 네트 칸막이 600 · 탁구공 등 500 · 탁구채 의자 700 · 점수판 시계 400
---      ❄️ 겨울 오두막(2.5배): 벽난로 1,250 · 흔들의자 875 · 털 러그 625 · 장작 500 · 벽 선반 625
---      세트 묶음: set_pong 2,200(따로 3,100) · set_winter 2,700(따로 3,875) — 스타터팩처럼 한 사람 한 번만
+--  · 가구 값 모두 2배(12/18 사용자) — 값은 src/games/home/rules.js FURN_PRICE·STARTER·SETS와 같게 (벽지·바닥 500은 그대로)
+--      기본 9 + 스타터팩(123 값의 2배): 침대 1,000 · 수조 800 · 책상 700 · 러그 500 · 스탠드 500 · 의자 300 · 화분 300 · 액자 A 300 · 액자 B 300 · 스타터팩 3,000(따로 4,400)
+--      ⚠️ 이 파일 뒤에 123을 다시 실행하면 기본 가구 값이 옛 값으로 돌아감 → 그때는 이 파일도 다시 실행
+--  · 가구 표(pingpong_furniture)에 새 20줄 — 생활 8: 소파 900 · 낮은 탁자 400 · 책장 700 · 옷걸이 300 · TV장 800 · 서랍장 500 · 식탁 세트 1,000 · 벽시계 300
+--      🏓 탁구장(생활의 2배): 탁구대 탁자 1,800 · 네트 칸막이 1,200 · 탁구공 등 1,000 · 탁구채 의자 1,400 · 점수판 시계 800
+--      ❄️ 겨울 오두막(2.5배): 벽난로 2,500 · 흔들의자 1,750 · 털 러그 1,250 · 장작 1,000 · 벽 선반 1,250
+--      세트 묶음: set_pong 4,400(따로 6,200) · set_winter 5,400(따로 7,750) — 스타터팩처럼 한 사람 한 번만
 --  · 묶음(스타터팩·세트)을 한 함수(pingpong__furn_pack)로 — 산 기록은 묶음 id 한 줄(n = 1)
 --  · pingpong_furn_get·pingpong_furn_buy → 'sets'(산 세트 id 목록)도 돌려줌 · 나머지 규칙은 125와 같음
 --  · pingpong_home_save → 묶음 id는 가구로 못 놓음 (나머지는 135와 같음)
@@ -15,10 +17,13 @@
 --                                     | max(가구 40개) | off | bad | shop_closed | no_session
 
 insert into public.pingpong_furniture(id, price, sort) values
-  ('sofa', 450, 40), ('coffeeTable', 200, 41), ('bookshelf', 350, 42), ('coatRack', 150, 43),
-  ('tvStand', 400, 44), ('drawers', 250, 45), ('dining', 500, 46), ('wallClock', 150, 47),
-  ('set_pong', 2200, 50), ('ppTable', 900, 51), ('netDivider', 600, 52), ('ballLamp', 500, 53), ('paddleChair', 700, 54), ('scoreClock', 400, 55),
-  ('set_winter', 2700, 60), ('fireplace', 1250, 61), ('rockingChair', 875, 62), ('furRug', 625, 63), ('firewood', 500, 64), ('wallShelf', 625, 65)
+  ('starter', 3000, 0),
+  ('bed', 1000, 1), ('deskB', 700, 2), ('chair', 300, 3), ('rug', 500, 4), ('lamp', 500, 5),
+  ('plant', 300, 6), ('tank', 800, 7), ('frame', 300, 8), ('frameB', 300, 9),
+  ('sofa', 900, 40), ('coffeeTable', 400, 41), ('bookshelf', 700, 42), ('coatRack', 300, 43),
+  ('tvStand', 800, 44), ('drawers', 500, 45), ('dining', 1000, 46), ('wallClock', 300, 47),
+  ('set_pong', 4400, 50), ('ppTable', 1800, 51), ('netDivider', 1200, 52), ('ballLamp', 1000, 53), ('paddleChair', 1400, 54), ('scoreClock', 800, 55),
+  ('set_winter', 5400, 60), ('fireplace', 2500, 61), ('rockingChair', 1750, 62), ('furRug', 1250, 63), ('firewood', 1000, 64), ('wallShelf', 1250, 65)
 on conflict (id) do update set price = excluded.price, sort = excluded.sort;
 
 -- 묶음 id → 들어 있는 가구 (묶음이 아니면 null)
@@ -154,6 +159,7 @@ end $$;
 revoke all on function public.pingpong_home_save(text, jsonb) from public;
 grant execute on function public.pingpong_home_save(text, jsonb) to anon, authenticated;
 
--- 확인: 아래 줄 → 20
+-- 확인: 아래 줄 → 20 (그리고 침대 값 1000 — 다음 줄)
+select price from public.pingpong_furniture where id = 'bed';
 select count(*) from public.pingpong_furniture where id in ('sofa', 'coffeeTable', 'bookshelf', 'coatRack', 'tvStand', 'drawers', 'dining', 'wallClock',
   'set_pong', 'ppTable', 'netDivider', 'ballLamp', 'paddleChair', 'scoreClock', 'set_winter', 'fireplace', 'rockingChair', 'furRug', 'firewood', 'wallShelf');

@@ -3,18 +3,18 @@ export const HOUSE_PRICE = { 1: 2000, 2: 6000, 3: 15000 }; // ✅ 12/15 사용�
 export const SIZE_NAME = { 1: '원룸', 2: '투룸', 3: '쓰리룸' };
 // ✅ 12/15 사용자: 집은 한 채만(새로 사면 이사 — 옛 집은 없어지고 코인은 돌려받지 않음) · 크기 순서 없이 아무거나 바로 (R15)
 export const FURN_MAX = 40; // 한 집 가구 상한 (Q7)
-// 🛋️ 가구 가격 (✅ 12/15 사용자 'B 보통') — 서버 SQL과 같은 값 (서버가 다시 계산, 여기 값은 화면 표시용)
-export const FURN_PRICE = { bed: 500, deskB: 350, chair: 150, rug: 250, lamp: 250, plant: 150, tank: 400, frame: 150, frameB: 150,
+// 🛋️ 가구 가격 (✅ 12/15 사용자 'B 보통' → ✅ 12/18 사용자 '가구 모두 2배') — 서버 SQL 136과 같은 값 (서버가 다시 계산, 여기 값은 화면 표시용)
+export const FURN_PRICE = { bed: 1000, deskB: 700, chair: 300, rug: 500, lamp: 500, plant: 300, tank: 800, frame: 300, frameB: 300,
   // 3-5단계 새 가구 (✅ 12/18 사용자: 🏓 = 같은 급 생활 가구의 2배 · ❄️ = 2.5배) — 서버 SQL 136과 같게
-  sofa: 450, coffeeTable: 200, bookshelf: 350, coatRack: 150, tvStand: 400, drawers: 250, dining: 500, wallClock: 150,
-  ppTable: 900, netDivider: 600, ballLamp: 500, paddleChair: 700, scoreClock: 400,
-  fireplace: 1250, rockingChair: 875, furRug: 625, firewood: 500, wallShelf: 625 };
-// 🎁 스타터팩 = 기본 8개 묶음 (따로 사면 2,200 → 1,500) · 세우는 액자(frameB)는 따로만
-export const STARTER = { price: 1500, items: ['bed', 'deskB', 'chair', 'rug', 'lamp', 'plant', 'tank', 'frame'] };
+  sofa: 900, coffeeTable: 400, bookshelf: 700, coatRack: 300, tvStand: 800, drawers: 500, dining: 1000, wallClock: 300,
+  ppTable: 1800, netDivider: 1200, ballLamp: 1000, paddleChair: 1400, scoreClock: 800,
+  fireplace: 2500, rockingChair: 1750, furRug: 1250, firewood: 1000, wallShelf: 1250 };
+// 🎁 스타터팩 = 기본 8개 묶음 (따로 사면 4,400 → 3,000, 12/18 2배) · 세우는 액자(frameB)는 따로만
+export const STARTER = { price: 3000, items: ['bed', 'deskB', 'chair', 'rug', 'lamp', 'plant', 'tank', 'frame'] };
 // 🎁 테마 세트 묶음 (✅ 12/18 사용자: 약 30% 할인 · 한 사람 한 번만, 스타터팩처럼) — 서버 SQL 136과 같게
 export const SETS = {
-  set_pong: { name: '🏓 탁구장 세트', price: 2200, items: ['ppTable', 'netDivider', 'ballLamp', 'paddleChair', 'scoreClock'] }, // 따로 3,100
-  set_winter: { name: '❄️ 겨울 오두막 세트', price: 2700, items: ['fireplace', 'rockingChair', 'furRug', 'firewood', 'wallShelf'] }, // 따로 3,875
+  set_pong: { name: '🏓 탁구장 세트', price: 4400, items: ['ppTable', 'netDivider', 'ballLamp', 'paddleChair', 'scoreClock'] }, // 따로 6,200
+  set_winter: { name: '❄️ 겨울 오두막 세트', price: 5400, items: ['fireplace', 'rockingChair', 'furRug', 'firewood', 'wallShelf'] }, // 따로 7,750
 };
 // 🎨 벽지·바닥 (3단계 ④, ✅ 12/15 사용자: 모두 판매 · 일반 등급 값) — 하나 500, 한 번 사면 모든 방에 (서버 SQL 125와 같게)
 export const SURF_PRICE = 500;

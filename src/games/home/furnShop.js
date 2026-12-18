@@ -86,7 +86,7 @@ const NEW_IDS = new Set(NEW_FURNITURE.map((f) => f.id));
 const surfById = Object.fromEntries([...WALLPAPERS.map((w) => [w.id, { ...w, kind: 'w' }]), ...FLOORS.map((f) => [f.id, { ...f, kind: 'f' }])]);
 const isSurf = (id) => !!surfById[id];
 const priceOf = (id) => (isPack(id) ? PACKS[id].price : isSurf(id) ? SURF_PRICE : FURN_PRICE[id]);
-const packSum = (id) => PACKS[id].items.reduce((a, f) => a + (FURN_PRICE[f] || 0), 0); // 따로 사면 (스타터 2,200 · 🏓 3,100 · ❄️ 3,875)
+const packSum = (id) => PACKS[id].items.reduce((a, f) => a + (FURN_PRICE[f] || 0), 0); // 따로 사면 (스타터 4,400 · 🏓 6,200 · ❄️ 7,750)
 const packHad = (id, F) => (id === PACK ? !!F?.starter : !!F?.sets?.includes(id));
 let el = null, cur = PACK, sure = false, busy = false, again = null; // again = 방금 산 가구 (다음은 한 번에)
 let fSt = 'idle'; // 가진 가구: 'load' 불러오는 중 · 'ok' · 'err' 서버 안 됨(123 실행 전 등)
