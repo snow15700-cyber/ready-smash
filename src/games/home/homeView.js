@@ -9,6 +9,8 @@ import { camInvert } from '../../camPrefs.js';
 import { houseKit, setGrid } from './homeBuild.js';
 import { createDeco } from './homeDeco.js';
 import { addHomeGarage, garageSpot, setGarageCar } from './homeGarage.js';
+import { emoteCurve, emoteSfx, playEmote } from '../../emotes.js';
+import { playEmoteSfx } from '../../audio.js';
 
 export const HOME_CAM = { dist: 6.2, minDist: 2.4, maxDist: 11, pitch: 0.6, minPitch: 0.16, maxPitch: 1.3, lookY: 1.0, follow: 1.4, fpEyeY: 1.3, fpMinPitch: -0.6, fpMaxPitch: 0.8, fpFov: 70 };
 export const HOME_SPEED = 3.4; // m/s — 광장(5)보다 느리게: 방이 5m라 광장 빠르기면 한 걸음에 끝까지 감
@@ -173,8 +175,29 @@ export function createHomeView(canvas, o) {
   scene.add(me.group);
   const blobG = new THREE.CircleGeometry(0.36, 24), blobM = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.18, depthWrite: false });
   const blob = new THREE.Mesh(blobG, blobM); blob.rotation.x = -Math.PI / 2; blob.position.y = 0.06; scene.add(blob); // 발밑 그림자 (캐릭터 그룹 밖 — setOpacity가 진하게 바꾸지 않게)
+  // 🚪 5단계 친구 놀러 오기: 같은 집에 있는 다른 사람 (homeVisit.js가 명단·걷기를 넘겨줌) — 받은 자리로 부드럽게 걸어감 (벽 검사 없음: 그 사람 화면이 이미 막음)
+  const others = new Map(); // id → { c, blob, x, z, yaw, tx, tz, ty, phase, moving, emo, key }
+  const EMOTE_HOLD = 1.6;
+  const stopEmote = (f) => { if (f.emo?.play) f.emo.play.clear(); f.emo = null; };
+  function tickEmote(f, now) {
+    const e = f.emo;
+    if (!e.play) { e.play = playEmote(f.c, e.id); e.a = 0; }
+    const c = emoteCurve(e.id, now - e.t0, EMOTE_HOLD);
+    e.play.tick(now, c.k, c.dip, c.a);
+    if (e.sound) for (const k of emoteSfx(e.id, e.a, c.a)) playEmoteSfx(k);
+    e.a = c.a;
+    if (c.done) { e.play.clear(); f.emo = null; }
+  }
+  function dropOther(id) {
+    const f = others.get(id);
+    if (!f) return;
+    stopEmote(f);
+    scene.remove(f.c.group); scene.remove(f.blob);
+    others.delete(id);
+  }
   const spawn = rules.nearest(...(info.spawn || [0, 0])) || [0, 0];
-  const st = { x: spawn[0], z: spawn[1], yaw: 0.55 + Math.PI, phase: 0, path: [], moving: false }; // 처음엔 카메라(나) 쪽을 봄
+  const st = { x: spawn[0], z: spawn[1], yaw: 0.55 + Math.PI, phase: 0, path: [], moving: false, emo: null }; // 처음엔 카메라(나) 쪽을 봄
+  const meF = { get c() { return me; }, get emo() { return st.emo; }, set emo(v) { st.emo = v; } };
   // ✏️ 가구 (homeDeco.js) — 놓은 가구는 걷기를 막음: 배치가 바뀌면 걷기 칸을 다시 만듦
   let blockKey = '';
   const rewalk = () => {
@@ -339,6 +362,27 @@ export function createHomeView(canvas, o) {
     me.body.rotation.z = walkK * Math.sin(st.phase) * 0.05;
     me.hands?.sway(now, walkK, st.phase);
     me.tickOutfit(now, dt);
+    if (st.emo) { if (st.moving) stopEmote(meF); else tickEmote(meF, now); }
+    // 다른 사람 (받은 자리로 걸어감 · 3m 넘게 떨어지면 바로 옮김)
+    for (const f of others.values()) {
+      const dx = f.tx - f.x, dz = f.tz - f.z, d = Math.hypot(dx, dz);
+      f.moving = d > 0.04;
+      if (d > 3) { f.x = f.tx; f.z = f.tz; f.moving = false; }
+      else if (f.moving) {
+        const s = Math.min(d, HOME_SPEED * 1.15 * dt);
+        f.x += (dx / d) * s; f.z += (dz / d) * s; f.phase += dt * 11;
+        let a = Math.atan2(-dx, -dz) - f.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); f.yaw += a * (1 - Math.exp(-dt * 12));
+      } else { let a = f.ty - f.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); f.yaw += a * (1 - Math.exp(-dt * 8)); }
+      const G = f.c.group, k = f.moving ? 1 : 0;
+      G.position.set(f.x, 0.05, f.z); G.rotation.y = f.yaw;
+      f.blob.position.x = f.x; f.blob.position.z = f.z;
+      f.c.body.position.y = k * Math.abs(Math.sin(f.phase)) * 0.07 + Math.sin(now * 2.2 + f.x) * 0.006;
+      f.c.body.rotation.x += ((f.moving ? -0.13 : 0) - f.c.body.rotation.x) * (1 - Math.exp(-dt * 10));
+      f.c.body.rotation.z = k * Math.sin(f.phase) * 0.05;
+      f.c.hands?.sway(now, k, f.phase);
+      f.c.tickOutfit(now, dt);
+      if (f.emo) { if (f.moving) stopEmote(f); else tickEmote(f, now); }
+    }
     if (mark.visible) mark.scale.setScalar(1 + Math.sin(now * 6) * 0.12);
     deco.tick(now);
     // 1인칭에서 가만히 서 있으면 몸이 시선을 따라감
@@ -389,6 +433,7 @@ export function createHomeView(canvas, o) {
     dispose() {
       this.stop();
       deco.dispose();
+      for (const id of [...others.keys()]) dropOther(id);
       canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerup', onUp);
       canvas.removeEventListener('pointercancel', onCancel); canvas.removeEventListener('wheel', onWheel);
       removeEventListener('keydown', onKey); removeEventListener('keyup', onKeyUp); removeEventListener('blur', onBlur);
@@ -405,6 +450,38 @@ export function createHomeView(canvas, o) {
       ren.forceContextLoss?.();
     },
     setDeco,
+    // 🚪 5단계: 주인이 꾸미기를 바꿨을 때(손님 화면) — 가구·벽지·바닥·차 한 번에
+    applyHome(h) { deco.setLayout(h.layout || []); rewalk(); setDeco(h.deco || []); setGarageCar(garage, h.car || 'roadster'); },
+    // 같은 집 사람들 [{ id, nick, look, title, guest }] — 없어진 사람은 치우고, 새 사람은 문 앞에서 시작
+    setPeople(list) {
+      const keep = new Set();
+      for (const p of list) {
+        keep.add(p.id);
+        const key = JSON.stringify([p.nick, p.look, p.title, p.guest]);
+        let f = others.get(p.id);
+        if (!f) {
+          const c = makeCharacter('#e0333c');
+          c.setHold(true);
+          const b = new THREE.Mesh(blobG, blobM); b.rotation.x = -Math.PI / 2; b.position.y = 0.06;
+          scene.add(c.group); scene.add(b);
+          f = { c, blob: b, x: spawn[0], z: spawn[1], yaw: 0, tx: spawn[0], tz: spawn[1], ty: 0, phase: 0, moving: false, emo: null, key: '' };
+          others.set(p.id, f);
+        }
+        if (f.key !== key) { f.key = key; applyLook(f.c, p.look || {}); f.c.setTag(p.nick || '', false, p.title || '', !!p.guest); }
+      }
+      for (const id of [...others.keys()]) if (!keep.has(id)) dropOther(id);
+    },
+    moveOther(id, x, z, yaw) { const f = others.get(id); if (!f) return; f.tx = x; f.tz = z; if (Number.isFinite(yaw)) f.ty = yaw; },
+    // 😀 감정표현 (id = 'me' 이면 나) · 걷는 중이면 멈춤
+    emote(id, key, sound = false) {
+      const f = id === 'me' ? meF : others.get(id);
+      if (!f) return false;
+      if (id === 'me' && st.moving) return false;
+      stopEmote(f);
+      f.emo = { id: key, sound, play: null, t0: performance.now() / 1000 };
+      return true;
+    },
+    myPos: () => ({ x: st.x, z: st.z, yaw: st.yaw, moving: st.moving }),
     // 📸 다른 장면(sc, cm)을 px×px 사진 한 장으로 (6-5 폴라로이드 — 이 렌더러를 빌려 씀, 새 WebGL 안 만듦)
     //  화면 왼쪽 아래 칸에 그리고 바로 그림판에 옮긴 뒤 원래 집 화면을 다시 그림 → 한 장면 사이라 깜빡임 없음
     snap(sc, cm, px) {
@@ -422,6 +499,6 @@ export function createHomeView(canvas, o) {
     lookGarage: (on) => { focus = on ? { x: garX - 0.6, z: garZ + 1.2, yaw: 0.42, pitch: 0.42, dist: 8.5 } : null; },
     zones: () => kit.zones.map((z) => z.name), // 방 이름 (deco 차례)
     zoneHere: () => { const r = kit.rooms.find((q) => st.x >= q.x0 && st.x <= q.x1 && st.z >= q.z0 && st.z <= q.z1); return r ? r.zone : 0; }, // 지금 서 있는 방
-    debug: { get rules() { return rules; }, st, cam, camera, walkTo, kit, scene, deco },
+    debug: { get rules() { return rules; }, st, cam, camera, walkTo, kit, scene, deco, others },
   };
 }

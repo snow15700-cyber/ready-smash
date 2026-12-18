@@ -388,6 +388,13 @@ export function joinMemo(code, onList, onMsg) {
   return ONLINE ? lobbySupabase(MEMO_PREFIX + code, onList, onMsg) : lobbyLocal(MEMO_PREFIX + code, onList, onMsg);
 }
 
+// 🏠 친구 놀러 오기 채널 (docs/dev/home.md 5단계): 주인이 집에 들어갈 때 만든 무작위 집 코드마다 하나 (계정 id를 채널 이름에 안 드러냄).
+// 명단(presence) = 집에 있는 사람(이름·꾸미기, 들어올 때 한 번) · 메시지 = 집 배치('hd', 주인)·걷기('p')·감정표현('emo')·주인 나감('bye')
+export const HOME_PREFIX = IS_TEST ? 'pingpong-test-home-' : 'pingpong-home-';
+export function joinHome(code, onList, onMsg) {
+  return ONLINE ? lobbySupabase(HOME_PREFIX + code, onList, onMsg) : lobbyLocal(HOME_PREFIX + code, onList, onMsg);
+}
+
 // Supabase는 명단 정보(presence track)를 너무 자주 고치면 채널을 끊어 버린다
 // (11/24 실제 서버로 잼: 약 12초 안에 6번째 track에서 CLOSED, 12초 간격이면 괜찮음 — 간격과 상관없는 '짧은 시간 안 횟수' 한도).
 // 그래서 track은 최소 4초 간격으로 묶어서 마지막 정보만 보낸다. 자주 바뀌는 것(광장 걷기·자리·준비)은 track 대신 broadcast로.
