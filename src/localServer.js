@@ -1525,14 +1525,14 @@ function localServerCore(fn, a) {
     const p = me(), H = ['1-A', '1-B', '1-C', '2-A', '2-B', '2-C', '3-A', '3-B'], PRICE = { 1: 2000, 2: 6000, 3: 15000 };
     const price = H.includes(a.p_house) ? PRICE[a.p_house[0]] : null;
     if (!p) out = { status: 'no_session' };
-    else if (fn === 'pingpong_home_get') out = { status: 'ok', house: p.house || null, moves: p.houseMoves || 0, layout: p.homeLayout || [], lver: p.homeLver || 0 };
+    else if (fn === 'pingpong_home_get') out = { status: 'ok', house: p.house || null, moves: p.houseMoves || 0, layout: p.homeLayout || [], lver: p.homeLver || 0, deco: p.homeDeco || [] };
     else if (!price) out = { status: 'bad' };
     else if (db.shopClosed && !(db.shopTesters || []).includes(p.id)) out = { status: 'shop_closed' };
     else if (p.house === a.p_house) out = { status: 'same', house: p.house };
     else if ((p.coins || 0) < price) out = { status: 'coins', price, coins: p.coins || 0 };
     else {
       const old = p.house || null;
-      p.coins -= price; p.house = a.p_house; if (old) { p.houseMoves = (p.houseMoves || 0) + 1; p.homeLayout = []; p.homeLver = (p.homeLver || 0) + 1; } // 124: 이사하면 놓은 가구 비움
+      p.coins -= price; p.house = a.p_house; if (old) { p.houseMoves = (p.houseMoves || 0) + 1; p.homeLayout = []; p.homeDeco = []; p.homeLver = (p.homeLver || 0) + 1; } // 124: 이사하면 놓은 가구 비움 · 135: 벽지·바닥도
       out = { status: 'ok', house: p.house, coins: p.coins, price, moved_from: old };
     }
   } else if (fn === 'pingpong_home_save') { // 124 ✏️ 꾸미기 저장: 집 있어야 · 40개까지 · 가진 개수 안 · 집 바닥 네모 안(0.25m 단위 정수) · 모르는 칸 버림
@@ -1556,6 +1556,30 @@ function localServerCore(fn, a) {
         if (lack) out = { status: 'not_owned', f: lack };
         else { p.homeLayout = clean; p.homeLver = (p.homeLver || 0) + 1; out = { status: 'ok', layout: clean, lver: p.homeLver }; }
       }
+    }
+  } else if (fn === 'pingpong_home_deco') { // 135 🎨 방마다 벽지·바닥: 집 있어야 · 방 수 안 · w = w_*, f = f_* · 가진 것만 · 모르는 칸 버림
+    const p = me(), D = a.p_deco, ROOMS = { '1-A': 1, '1-B': 1, '1-C': 2, '2-A': 2, '2-B': 2, '2-C': 2, '3-A': 3, '3-B': 3 };
+    const SURF = ['w_cream', 'w_mint', 'w_sky', 'w_blush', 'w_stripe', 'w_dot', 'w_plank', 'w_pong', 'f_oak', 'f_pale', 'f_walnut', 'f_check', 'f_carpet', 'f_table'];
+    if (!p) out = { status: 'no_session' };
+    else if (!Array.isArray(D) || JSON.stringify(D).length > 1000) out = { status: 'bad' };
+    else if (!p.house) out = { status: 'no_house' };
+    else if (D.length > ROOMS[p.house]) out = { status: 'bad' };
+    else {
+      const clean = [];
+      for (const e of D) {
+        if (e != null && typeof e !== 'object') { out = { status: 'bad' }; break; }
+        const one = {};
+        for (const k of ['w', 'f']) {
+          const v = e?.[k];
+          if (v == null) continue;
+          if (typeof v !== 'string' || !v.startsWith(k + '_') || !SURF.includes(v)) { out = { status: 'bad' }; break; }
+          if (!(p.furn?.[v] > 0)) { out = { status: 'not_owned', id: v }; break; }
+          one[k] = v;
+        }
+        if (out) break;
+        clean.push(one);
+      }
+      if (!out) { p.homeDeco = clean; p.homeLver = (p.homeLver || 0) + 1; out = { status: 'ok', deco: clean, lver: p.homeLver }; }
     }
   } else if (fn === 'pingpong_furn_get' || fn === 'pingpong_furn_buy') { // 123 🛋️ 가구 사기: 가격은 서버 · 스타터팩 한 번만 · 가구마다 40까지 · 상점 닫기·판매 중지면 못 삼
     const p = me(), PRICE = { starter: 1500, bed: 500, deskB: 350, chair: 150, rug: 250, lamp: 250, plant: 150, tank: 400, frame: 150, frameB: 150 };

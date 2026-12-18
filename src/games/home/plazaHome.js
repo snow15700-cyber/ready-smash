@@ -3,7 +3,7 @@
 //  · 집에 있는 동안 광장 3D는 쉼(main.js body.home-on) · 광장 채널은 그대로 → 내 상태 칸 'hm'(1 = 집에 있음, ⚠️ 바꾸지 않기)
 //    다른 사람 화면: 광장에서 내 캐릭터가 안 보이고, 👥 사람 목록에 '🏠 집에 있음'(탁구 초대 버튼 없음, Q17). 놀러 가기는 5단계
 //  · 경기·낚시·대어잡이·09시 중에는 못 들어감(하던 것 먼저)
-import { account, loadFurn, loadHome, myEquip, saveHomeLayout } from '../../account.js';
+import { account, loadFurn, loadHome, myEquip, saveHomeDeco, saveHomeLayout } from '../../account.js';
 import { hud } from '../../ui/hud.js';
 import { myNick } from '../../ui/state.js';
 import { playUI } from '../../audio.js';
@@ -14,6 +14,7 @@ import { HOUSE_PLANS } from './plans.js';
 import { FURN_MAX, SIZE_NAME, HOME_OPEN } from './rules.js';
 import { FURNITURE } from './furniture.js';
 import { furnThumbs } from './homeDeco.js';
+import { WALLPAPERS, FLOORS, surfSwatch } from './surfaces.js';
 import { REALTY_FRONT } from './plazaRealty.js';
 
 export const GARAGE_FRONT = toWorld(ISLAND_BUILDINGS.garage, 0, 3.4); // 섬 차고 셔터 앞 돌길 (나올 때 서는 곳)
@@ -42,6 +43,10 @@ function build() {
     <div class="hm-deco">
       <div class="hmd-bar"><b class="hmd-title">✏️ 꾸미기</b><span class="hmd-n"></span><span class="hmd-sp"></span>
         <button type="button" class="hmd-btn hmd-cancel">↩️ 취소</button><button type="button" class="hmd-btn hmd-done">✅ 완료</button></div>
+      <div class="hmd-tabs"><button type="button" class="hmd-tab on" data-tab="furn">🛋️ 가구</button><button type="button" class="hmd-tab" data-tab="surf">🎨 벽지·바닥</button></div>
+      <div class="hmd-surf"><div class="hmd-rooms"></div>
+        <div class="hmd-row"><b>벽지</b><div class="hmd-sws" data-k="w"></div></div>
+        <div class="hmd-row"><b>바닥</b><div class="hmd-sws" data-k="f"></div></div></div>
       <div class="hmd-held"><span class="hmd-hname"></span>
         <button type="button" class="hmd-btn hmd-rot">🔄 돌리기</button><button type="button" class="hmd-btn hmd-stow">📥 넣기</button><button type="button" class="hmd-btn hmd-put">✔ 놓기</button></div>
       <div class="hmd-list"></div>
@@ -59,6 +64,13 @@ function build() {
   cover.querySelector('.hmd-rot').addEventListener('click', () => { playUI('click'); view?.deco.rotate(); });
   cover.querySelector('.hmd-stow').addEventListener('click', () => { playUI('click'); view?.deco.stow(); });
   cover.querySelector('.hmd-put').addEventListener('click', () => { if (view?.deco.place()) playUI('click'); });
+  cover.querySelector('.hmd-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { playUI('click'); setTab(b.dataset.tab); } });
+  cover.querySelector('.hmd-surf').addEventListener('click', (e) => {
+    const r = e.target.closest('[data-room]');
+    if (r) { playUI('click'); room = +r.dataset.room; renderSurf(); return; }
+    const b = e.target.closest('[data-s]');
+    if (b) pickSurf(b.closest('.hmd-sws').dataset.k, b.dataset.s);
+  });
   cover.querySelector('.hmd-list').addEventListener('click', (e) => {
     const b = e.target.closest('[data-f]');
     if (!b || !view) return;
@@ -70,7 +82,9 @@ function build() {
 const TOUCH = () => matchMedia('(pointer: coarse)').matches;
 function setHelp(editing = false) {
   const t = TOUCH();
-  cover.querySelector('.hm-help').textContent = editing
+  cover.querySelector('.hm-help').textContent = editing && tab === 'surf'
+    ? '방을 고르고 벽지·바닥을 누르면 바로 바뀌어요 · ✅ 완료로 저장 (🔒 = 섬 가구점에서 사기)'
+    : editing
     ? (t ? '가구 고르기 → 놓을 곳 누르기 → ✔ 놓기 · 놓인 가구를 누르면 다시 들기' : '가구를 골라 놓을 곳을 클릭 · R 돌리기 · 놓인 가구를 클릭하면 다시 들기 · Esc 내려놓기 취소')
     : (t ? '끌어서 돌리기 · 두 손가락으로 가까이/멀리 · 누른 곳으로 걷기' : '끌어서 돌리기 · 휠 가까이/멀리 · 클릭하거나 WASD로 걷기');
 }
@@ -84,8 +98,45 @@ async function startEdit() {
     if (r.status !== 'ok') { hud.toast('잠깐 연결이 안 돼요. 다시 눌러 주세요', 2200); return; }
     if (!view) return;
   }
+  decoSaved = normDeco(account.home?.deco); decoCur = normDeco(decoSaved); room = view.zoneHere(); tab = 'furn';
   view.deco.start();
+  setTab('furn');
   if (!Object.entries(account.furn?.furn || {}).some(([k, n]) => n > 0 && !/^[wf]_/.test(k))) hud.toast('🛋️ 아직 가진 가구가 없어요 · 섬 가구점에서 살 수 있어요', 2800);
+}
+// ── 🎨 벽지·바닥 탭 (3단계 ④-3): 방 고르기 → 가진 벽지·바닥 누르면 바로 바뀜 → [✅ 완료] 때 배치와 같이 저장(SQL 135)
+let tab = 'furn', room = 0, decoSaved = [], decoCur = [];
+const normDeco = (d) => (view?.zones() || []).map((_, i) => { const e = d?.[i] || {}; const o = {}; if (e.w) o.w = e.w; if (e.f) o.f = e.f; return o; });
+const decoDirty = () => JSON.stringify(decoCur) !== JSON.stringify(decoSaved);
+function setTab(t) {
+  tab = t;
+  if (t === 'surf' && view?.deco.state().held) view.deco.cancel(); // 들고 있던 가구는 내려놓기 취소
+  cover.querySelector('.hm-deco').classList.toggle('surf', t === 'surf');
+  for (const b of cover.querySelectorAll('.hmd-tab')) b.classList.toggle('on', b.dataset.tab === t);
+  setHelp(!!view?.deco.editing);
+  if (t === 'surf') renderSurf();
+  if (view) renderDeco(view.deco.state());
+}
+function renderSurf() {
+  if (!view) return;
+  const names = view.zones(), own = account.furn?.furn || {};
+  room = Math.min(room, names.length - 1);
+  cover.querySelector('.hmd-rooms').innerHTML = names.length > 1 ? names.map((n, i) => `<button type="button" class="hmd-room${i === room ? ' on' : ''}" data-room="${i}">${n}</button>`).join('') : `<span>🏠 ${names[0] || '방'} 전체</span>`;
+  const cur = decoCur[room] || {};
+  for (const [k, list] of [['w', WALLPAPERS], ['f', FLOORS]]) {
+    cover.querySelector(`.hmd-sws[data-k="${k}"]`).innerHTML = `<button type="button" class="hmd-sw${!cur[k] ? ' on' : ''}" data-s=""><i class="base"></i><span>처음 모습</span></button>`
+      + list.map((d) => `<button type="button" class="hmd-sw${cur[k] === d.id ? ' on' : ''}${own[d.id] > 0 ? '' : ' lock'}" data-s="${d.id}"><i style="background:${surfSwatch(d.id)}"></i><span>${d.name}</span></button>`).join('');
+  }
+}
+function pickSurf(k, id) {
+  if (!view || saving) return;
+  if (id && !(account.furn?.furn?.[id] > 0)) { hud.toast('🔒 섬 가구점에서 살 수 있어요 (🪙 500)', 2000); return; }
+  playUI('click');
+  const e = { ...(decoCur[room] || {}) };
+  if (id) e[k] = id; else delete e[k];
+  decoCur[room] = e;
+  view.setDeco(decoCur);
+  renderSurf();
+  renderDeco(view.deco.state());
 }
 let listKey = '';
 function renderDeco(s) {
@@ -95,7 +146,8 @@ function renderDeco(s) {
   if (!s.editing) { listKey = ''; return; }
   const own = account.furn?.furn || {}, placed = s.count, total = Object.values(placed).reduce((a, b) => a + b, 0);
   cover.querySelector('.hmd-n').textContent = `놓은 가구 ${total}/${FURN_MAX}`;
-  cover.querySelector('.hmd-done').textContent = saving ? '💾 저장 중…' : s.dirty ? '✅ 완료(저장)' : '✅ 완료';
+  cover.querySelector('.hmd-done').textContent = saving ? '💾 저장 중…' : s.dirty || decoDirty() ? '✅ 완료(저장)' : '✅ 완료';
+  if (s.held && tab === 'surf') { setTab('furn'); return; } // 놓인 가구를 눌러 들면 가구 탭으로
   const heldRow = cover.querySelector('.hmd-held');
   heldRow.classList.toggle('on', !!s.held);
   if (s.held) {
@@ -120,20 +172,27 @@ async function finishEdit() {
   if (!view?.deco.editing || saving) return;
   const deco = view.deco;
   if (deco.state().held) deco.cancel();
-  if (!deco.state().dirty) { deco.stop(false); hud.toast('✏️ 꾸미기를 마쳤어요', 1400); return; }
+  const lDirty = deco.state().dirty, dDirty = decoDirty();
+  if (!lDirty && !dDirty) { deco.stop(false); hud.toast('✏️ 꾸미기를 마쳤어요', 1400); return; }
   saving = true; renderDeco(deco.state());
-  const r = await saveHomeLayout(deco.layout()).catch(() => ({ status: 'err' }));
+  let r = lDirty ? await saveHomeLayout(deco.layout()).catch(() => ({ status: 'err' })) : { status: 'ok' };
+  if (r.status === 'ok' && dDirty) {
+    const want = decoCur.map((e) => ({ ...e }));
+    r = await saveHomeDeco(want).catch(() => ({ status: 'err' }));
+    if (r.status === 'ok') decoSaved = normDeco(r.deco);
+  }
   saving = false;
   if (!view || view.deco !== deco) return;
   if (r.status === 'ok') { deco.stop(false); hud.toast('💾 꾸민 집을 저장했어요', 1800); return; }
   renderDeco(deco.state());
-  const why = { not_owned: '가진 가구보다 많이 놓였어요 · 가구점 창을 다시 열어 확인해 주세요', too_many: `한 집에 ${FURN_MAX}개까지 놓을 수 있어요`, no_house: '집이 없어요 · 부동산에서 살 수 있어요', guest: '🔒 로그인이 필요해요' }[r.status];
+  const why = r.status === 'not_owned' && r.id ? '🔒 아직 안 가진 벽지·바닥이에요 · 섬 가구점에서 살 수 있어요' : { not_owned: '가진 가구보다 많이 놓였어요 · 가구점 창을 다시 열어 확인해 주세요', too_many: `한 집에 ${FURN_MAX}개까지 놓을 수 있어요`, no_house: '집이 없어요 · 부동산에서 살 수 있어요', guest: '🔒 로그인이 필요해요' }[r.status];
   hud.toast(why || '저장하지 못했어요 · 잠깐 뒤 다시 눌러 주세요', 2600);
 }
 function cancelEdit() {
   if (!view?.deco.editing || saving) return;
-  const dirty = view.deco.state().dirty;
+  const dirty = view.deco.state().dirty || decoDirty();
   view.deco.stop(true);
+  if (decoDirty()) { decoCur = normDeco(decoSaved); view.setDeco(decoSaved); } // 🎨 들어올 때 모습으로
   if (dirty) hud.toast('↩️ 바꾼 것을 되돌렸어요', 1600);
 }
 const setPov = (fp) => { const b = cover?.querySelector('.hm-pov'); if (b) b.textContent = fp ? '👁️ 1인칭' : '👁️ 3인칭'; };
@@ -187,7 +246,7 @@ async function go(plan, m) {
     const cv = document.createElement('canvas'); cv.className = 'hm-cv';
     cover.querySelector('.hm-cv').replaceWith(cv);
     cover.classList.remove('editing');
-    view = createHomeView(cv, { plan, look: myEquip(), nick: myNick(), onPov: setPov, layout: m === 'own' ? account.home?.layout || [] : [], onDeco: renderDeco, onMsg: (t) => hud.toast(t, 1800) });
+    view = createHomeView(cv, { plan, look: myEquip(), nick: myNick(), onPov: setPov, layout: m === 'own' ? account.home?.layout || [] : [], deco: m === 'own' ? account.home?.deco || [] : [], onDeco: renderDeco, onMsg: (t) => hud.toast(t, 1800) });
     setPov(false);
     view.start();
   } catch (e) {

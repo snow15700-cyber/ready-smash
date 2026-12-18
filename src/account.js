@@ -405,7 +405,7 @@ account.home = null;
 export async function loadHome() {
   if (!account.loggedIn) return { status: 'guest' };
   const r = await call('pingpong_home_get', { p_token: token() });
-  if (r.status === 'ok') account.home = { house: r.house || null, moves: r.moves || 0, layout: Array.isArray(r.layout) ? r.layout : [], lver: r.lver || 0 };
+  if (r.status === 'ok') account.home = { house: r.house || null, moves: r.moves || 0, layout: Array.isArray(r.layout) ? r.layout : [], lver: r.lver || 0, deco: Array.isArray(r.deco) ? r.deco : [] };
   return r;
 }
 // ✏️ 꾸미기 저장 (supabase/124_home_layout.sql, 🏠 내 집 3단계 ③): layout = [{f, x, z, r, t}] (x·z = 0.25m 단위 정수). 서버가 가진 개수·집 안인지 확인
@@ -415,12 +415,19 @@ export async function saveHomeLayout(layout) {
   if (r.status === 'ok' && account.home) { account.home.layout = r.layout || []; account.home.lver = r.lver || 0; }
   return r;
 }
+// 🎨 방마다 벽지·바닥 저장 (supabase/135_home_deco.sql, 🏠 내 집 3단계 ④-3): deco = [{w, f}, …] (방 차례 = kit.zones). 서버가 가진 것만·방 수 안인지 확인
+export async function saveHomeDeco(deco) {
+  if (!account.loggedIn) return { status: 'guest' };
+  const r = await call('pingpong_home_deco', { p_token: token(), p_deco: deco });
+  if (r.status === 'ok' && account.home) { account.home.deco = r.deco || []; account.home.lver = r.lver || 0; }
+  return r;
+}
 // 사기·이사: 가격은 서버가 계산. 결과 ok면 코인·내 집을 바로 고쳐 둠
 export async function buyHome(house) {
   if (!account.loggedIn) return { status: 'guest' };
   const r = await call('pingpong_home_buy', { p_token: token(), p_house: house });
   if (r.status === 'ok') {
-    account.home = { house: r.house, moves: (account.home?.moves || 0) + (r.moved_from ? 1 : 0), layout: [], lver: (account.home?.lver || 0) + (r.moved_from ? 1 : 0) }; // 124: 이사하면 놓은 가구는 가진 가구로
+    account.home = { house: r.house, moves: (account.home?.moves || 0) + (r.moved_from ? 1 : 0), layout: [], deco: [], lver: (account.home?.lver || 0) + (r.moved_from ? 1 : 0) }; // 124: 이사하면 놓은 가구는 가진 가구로 · 135: 벽지·바닥도 처음 모습
     if (account.player && Number.isFinite(r.coins)) account.player.coins = r.coins;
   }
   return r;

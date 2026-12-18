@@ -109,7 +109,7 @@ function walkRules(kit, extra = []) {
   return { ok, nearest, route, clear, bounds: [x0, z0, x1, z1] };
 }
 
-/* 집 장면 만들기 — canvas에 그림. o: { plan, look, nick, layout, onPov, onDeco(state), onMsg(text) } → { start(), stop(), dispose(), deco, debug } */
+/* 집 장면 만들기 — canvas에 그림. o: { plan, look, nick, layout, deco(🎨 방마다 벽지·바닥), onPov, onDeco(state), onMsg(text) } → { start(), stop(), dispose(), deco, debug } */
 export function createHomeView(canvas, o) {
   const ren = new THREE.WebGLRenderer({ canvas, antialias: true });
   ren.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -126,7 +126,7 @@ export function createHomeView(canvas, o) {
   const camera = new THREE.PerspectiveCamera(55, 1, 0.08, 200);
 
   // 집
-  const kit = houseKit();
+  const kit = houseKit({ deco: o.deco || [] });
   const info = o.plan.build(kit) || {};
   setGrid(kit, false);
   scene.add(kit.root);
@@ -138,16 +138,28 @@ export function createHomeView(canvas, o) {
   scene.add(ground);
   sun.target.position.set((bx0 + bx1) / 2, 0, (bz0 + bz1) / 2); scene.add(sun.target);
   // 높은 벽: 카메라를 가리면 흐리게 — 재질을 벽마다 따로 (만화 재질은 광장 건물과 같이 쓰는 것이라 복사해서)
-  const own = [];
-  const tall = kit.walls.filter((w) => w.h > 1).map((w) => {
-    const objs = [w.mesh, w.mesh.userData.trim].filter(Boolean), list = [];
-    for (const ob of objs) ob.traverse((m) => {
-      if (!m.isMesh) return;
-      const arr = [].concat(m.material).map((mt) => { const c = mt.clone(); c.userData.op0 = mt.opacity; c.userData.tr0 = mt.transparent; own.push(c); list.push(c); return c; });
-      m.material = Array.isArray(m.material) ? arr : arr[0];
-    });
-    return { w, a: w.a, b: w.b, mats: list, k: 1, beam: !!w.beam };
-  });
+  //  🎨 벽지·바닥을 바꾸면(kit.restyle) 벽 면 재질이 같이 쓰는 것으로 바뀜 → cloneWalls()로 다시 복사(이미 복사한 것은 그대로, 안 쓰게 된 것은 지움)
+  const own = new Set();
+  const tall = kit.walls.filter((w) => w.h > 1).map((w) => ({ w, a: w.a, b: w.b, mats: [], k: 1, beam: !!w.beam }));
+  function cloneWalls() {
+    const used = new Set();
+    for (const W of tall) {
+      const list = [];
+      for (const ob of [W.w.mesh, W.w.mesh.userData.trim].filter(Boolean)) ob.traverse((m) => {
+        if (!m.isMesh) return;
+        const arr = [].concat(m.material).map((mt) => {
+          if (own.has(mt)) { used.add(mt); list.push(mt); return mt; }
+          const c = mt.clone(); c.userData.op0 = mt.opacity; c.userData.tr0 = mt.transparent; own.add(c); used.add(c); list.push(c); return c;
+        });
+        m.material = Array.isArray(m.material) ? arr : arr[0];
+      });
+      W.mats = list;
+    }
+    for (const mt of [...own]) if (!used.has(mt)) { mt.dispose(); own.delete(mt); }
+  }
+  cloneWalls();
+  // 🎨 방마다 벽지·바닥 바꾸기 (꾸미기 미리보기 · 저장은 plazaHome) — 다시 짓지 않고 벽 면·바닥만
+  function setDeco(d) { kit.restyle(d || []); cloneWalls(); }
 
   // 나
   const me = makeCharacter('#e0333c');
@@ -380,10 +392,14 @@ export function createHomeView(canvas, o) {
         for (const mt of [].concat(m.material || [])) if (!mt.isMeshToonMaterial) { mt.map?.dispose(); mt.dispose?.(); }
       });
       for (const mt of own) mt.dispose();
+      own.clear();
       for (const m of [ground, mark, blob]) { m.geometry.dispose(); m.material.dispose(); }
       ren.dispose();
       ren.forceContextLoss?.();
     },
+    setDeco,
+    zones: () => kit.zones.map((z) => z.name), // 방 이름 (deco 차례)
+    zoneHere: () => { const r = kit.rooms.find((q) => st.x >= q.x0 && st.x <= q.x1 && st.z >= q.z0 && st.z <= q.z1); return r ? r.zone : 0; }, // 지금 서 있는 방
     debug: { get rules() { return rules; }, st, cam, camera, walkTo, kit, scene, deco },
   };
 }
