@@ -3,10 +3,11 @@
 //  · 집에 있는 동안 광장 3D는 쉼(main.js body.home-on) · 광장 채널은 그대로 → 내 상태 칸 'hm'(1 = 집에 있음, ⚠️ 바꾸지 않기)
 //    다른 사람 화면: 광장에서 내 캐릭터가 안 보이고, 👥 사람 목록에 '🏠 집에 있음'(탁구 초대 버튼 없음, Q17). 놀러 가기는 5단계
 //  · 경기·낚시·대어잡이·09시 중에는 못 들어감(하던 것 먼저)
-import { account, checkAch, fishBagLoad, fishDex, fishDexImport, loadFurn, loadHome, loadShop, loadTankFish, myEquip, commuteMe, saveHomeCar, saveHomeDeco, saveHomeLayout, tankFree, tankPut } from '../../account.js';
+import { account, bfPhotos, checkAch, fishBagLoad, fishDex, fishDexImport, loadFurn, loadHome, loadShop, loadTankFish, myEquip, commuteMe, saveHomeCar, saveHomeDeco, saveHomeLayout, tankFree, tankPut } from '../../account.js';
 import { SPECIES, scoreOfCm, sizeTier } from '../fishing/rules.js';
 import { stars } from '../fishing/market.js';
 import { TANK_SAMPLE, cmText } from './furnitureTank.js';
+import { PHOTO_SAMPLE } from './furniturePhoto.js';
 import { gotAch } from '../../ui/titles.js';
 import { ACH } from '../../achievements.js';
 import { ITEM, swatch } from '../../items.js';
@@ -18,7 +19,7 @@ import { addon, addons, plazaApi, registerAddon } from '../../ui/plazaAddons.js'
 import { ISLAND_BUILDINGS, toWorld } from '../../campusLayout.js';
 import { watchIcons } from '../../emojiIcons.js';
 import { HOUSE_PLANS } from './plans.js';
-import { FURN_MAX, SIZE_NAME, HOME_OPEN, TANK_CAP } from './rules.js';
+import { FURN_MAX, SIZE_NAME, HOME_OPEN, TANK_CAP, PHOTO_CAP } from './rules.js';
 import { FURNITURE } from './furniture.js';
 import { SURF_PRICE } from './rules.js';
 import { furnThumbs } from './homeDeco.js';
@@ -45,8 +46,43 @@ setShowSource((id, it) => {
     if (!it || !('x' in it)) return { fish: TANK_SAMPLE[id] };
     return { fish: mode === 'own' && it.n ? tankOf(id, it.n).map((h) => ({ f: h.f, cm: h.cm, c: h.c, top: h.top, wk: h.wk })) : [] };
   }
+  if (PHOTO_CAP[id]) { // 🐋 6-5: 걸 귀항 사진 (it.p = 고른 배 번호 · 없으면 큰 대어 순) · 가구점 미리보기 = 보기 사진
+    if (!it || !('x' in it)) return PHOTO_SAMPLE();
+    if (mode !== 'own') return { photos: [] };
+    const rows = account.bfPhotos || [], byV = new Map(rows.map((r) => [r.v, r]));
+    const list = it.p ? it.p.map((v) => (v && byV.get(v)) || null) : photoMod ? photoMod.sortPhotos(rows).slice(0, PHOTO_CAP[id]) : [];
+    if (!photoMod && rows.length && !it.p) loadPhotoMod().then(() => view?.deco.redraw(id));
+    wantPhotos(list.filter(Boolean));
+    return { photos: list.map((r) => r && { img: photoImg.get(r.v) || null, wait: !photoImg.has(r.v), ...(photoMod ? photoMod.photoCaption(r) : {}) }) };
+  }
   return null;
 });
+// 🐋 6-5 폴라로이드 사진: 귀항 기록 → 장면을 다시 그려 한 장씩 (photoScene.js, 처음 필요할 때 불러옴) · 그린 사진은 이번 접속 동안 모아 둠
+let photoMod = null;
+const photoImg = new Map(), photoQ = [];
+let photoBusy = false;
+const loadPhotoMod = async () => (photoMod ||= await import('./photoScene.js'));
+function wantPhotos(list) {
+  for (const r of list) if (!photoImg.has(r.v) && !photoQ.includes(r)) photoQ.push(r);
+  if (photoQ.length && !photoBusy) drawPhotos();
+}
+async function drawPhotos() {
+  photoBusy = true;
+  try {
+    await loadPhotoMod();
+    while (photoQ.length && view) {
+      const r = photoQ.shift();
+      if (photoImg.has(r.v)) continue;
+      await new Promise((ok) => requestAnimationFrame(ok)); // 한 프레임에 한 장씩 (멈칫 줄이기)
+      if (!view) break;
+      let c = null;
+      try { c = await photoMod.drawPhoto(r, (sc, cm, px) => view.snap(sc, cm, px)); } catch (e) { console.warn('[내 집] 폴라로이드 사진', e); }
+      photoImg.set(r.v, c);
+      for (const f of Object.keys(PHOTO_CAP)) view?.deco.redraw(f);
+      if (cover?.classList.contains('picking') && isPhotoPick()) renderPick();
+    }
+  } finally { photoBusy = false; }
+}
 const tankOf = (k, n) => (account.tankFish || []).filter((h) => h.k === k && h.n === n);
 let dexMod = null; // 🎣 낚시 도감 (games/fishing/dex.js — 📚 도감 책장 · 누르면 도감 창)
 // 전시 가구에 쓸 기록을 아직 안 불러왔으면 불러옴 (최대 2.5초 기다림)
@@ -56,6 +92,8 @@ export async function showReady(ids) {
   if (need.has('paddleRack') && !account.shop) jobs.push(loadShop());
   if (need.has('trophyCase') && !account.ach) jobs.push(checkAch().then((r) => { gotAch(r); return r; }));
   if ((need.has('tank') || need.has('tankBig')) && !account.tankFish) jobs.push(loadTankFish());
+  if ((need.has('photoFrame') || need.has('photoBoard')) && !(Date.now() - (account.bfPhotosAt || 0) < 60e3)) // 🐋 6-5 귀항 사진 목록 (1분 지나면 다시 — 새 귀항)
+    jobs.push(bfPhotos().then((r) => { if (r.status === 'ok') { account.bfPhotos = r.rows; account.bfPhotosAt = Date.now(); } }), loadPhotoMod());
   if (need.has('bookshelf')) jobs.push((async () => { const fresh = !dexMod; dexMod ||= await import('../fishing/dex.js'); if (fresh || !dexMod.dexProgress().ok) await dexMod.useServerDex(fishDex, fishDexImport); })());
   if (jobs.length) await Promise.race([Promise.allSettled(jobs), wait(2500)]);
 }
@@ -95,7 +133,7 @@ function build() {
         <button type="button" class="hmd-btn hmd-pick">🏓 탁구채 고르기</button><button type="button" class="hmd-btn hmd-rot">🔄 돌리기</button><button type="button" class="hmd-btn hmd-stow">📥 넣기</button><button type="button" class="hmd-btn hmd-put">✔ 놓기</button></div>
       <div class="hmd-list"></div>
     </div>
-    <div class="hm-pick"><div class="hmp-box"><b>🏓 벽걸이에 걸 탁구채 <small>누른 순서대로 왼쪽부터 · 3개까지</small></b>
+    <div class="hm-pick"><div class="hmp-box"><b class="hmp-head">🏓 벽걸이에 걸 탁구채 <small>누른 순서대로 왼쪽부터 · 3개까지</small></b>
       <div class="hmp-sel"></div><div class="hmp-list"></div>
       <div class="hmp-btns"><button type="button" class="hmd-btn hmp-auto">✨ 등급 높은 순</button><span class="hmd-sp"></span><button type="button" class="hmd-btn hmp-ok">✔ 걸기</button></div></div></div>
     <div class="hm-tank"><div class="hmp-box hmt-box"><div class="hmt-look"></div><div class="hmt-top"><b class="hmt-title"></b><button type="button" class="hmd-btn hmt-x">✕</button></div>
@@ -117,9 +155,14 @@ function build() {
   cover.querySelector('.hm-pick').addEventListener('click', (e) => {
     if (e.target === e.currentTarget) { closePick(); return; }
     const b = e.target.closest('[data-p]');
-    if (b) { playUI('click'); const id = b.dataset.p, i = pick.indexOf(id); if (i >= 0) pick.splice(i, 1); else if (pick.length < 3) pick.push(id); else hud.toast('3개까지 걸 수 있어요 · 걸린 것을 눌러 빼 주세요', 1600); renderPick(); return; }
-    if (e.target.closest('.hmp-auto')) { playUI('click'); view?.deco.setHeldPaddles(null); closePick(); return; }
-    if (e.target.closest('.hmp-ok')) { playUI('click'); view?.deco.setHeldPaddles(pick.length ? [...pick] : [null, null, null]); closePick(); }
+    if (b) {
+      playUI('click');
+      const id = b.dataset.p, i = pick.indexOf(id), cap = pickCap();
+      if (i >= 0) pick.splice(i, 1); else if (pick.length < cap) pick.push(id); else if (cap === 1) pick = [id]; else hud.toast(`${cap}개까지 걸 수 있어요 · 걸린 것을 눌러 빼 주세요`, 1600);
+      renderPick(); return;
+    }
+    if (e.target.closest('.hmp-auto')) { playUI('click'); view?.deco.setHeldPick(null); closePick(); return; }
+    if (e.target.closest('.hmp-ok')) { playUI('click'); view?.deco.setHeldPick(pick.length ? [...pick] : Array(pickCap()).fill(null)); closePick(); }
   });
   cover.querySelector('.hm-tank').addEventListener('click', (e) => {
     if (e.target === e.currentTarget || e.target.closest('.hmt-x')) { playUI('click'); closeTank(); return; }
@@ -257,16 +300,41 @@ async function tankDo(op, arg, btn) {
   renderTank();
 }
 
-// ── 🏓 탁구채 벽걸이 고르기 (6-1, 12/18 사용자 '내가 고르기'): 벽걸이를 들고 있을 때 [🏓 탁구채 고르기]
+// ── 🏓 탁구채 벽걸이 고르기 (6-1, 12/18 사용자 '내가 고르기') · 🐋 폴라로이드 사진 고르기 (6-5, 같은 창)
+//  들고 있을 때 [🏓 탁구채 고르기] / [🐋 사진 고르기] → 누른 순서대로 · [✨ 저절로] = 고르지 않음(등급 높은 순 · 큰 대어 순)
 let pick = [];
-function openPick() {
+const PICKS = new Set(['paddleRack', ...Object.keys(PHOTO_CAP)]);
+const pickCap = () => PHOTO_CAP[view?.deco.state().held] || 3;
+const isPhotoPick = () => !!PHOTO_CAP[view?.deco.state().held];
+async function openPick() {
   const s = view?.deco.state();
-  if (!s || s.held !== 'paddleRack') return;
-  pick = (s.heldP || autoPaddles(ownedPaddles())).filter(Boolean);
+  if (!s || !PICKS.has(s.held)) return;
+  if (isPhotoPick()) {
+    await showReady([s.held]);
+    const mod = await loadPhotoMod();
+    pick = (s.heldP || mod.sortPhotos(account.bfPhotos || []).slice(0, pickCap()).map((r) => r.v)).filter(Boolean);
+  } else pick = (s.heldP || autoPaddles(ownedPaddles())).filter(Boolean);
   cover.classList.add('picking'); renderPick();
 }
 function closePick() { cover?.classList.remove('picking'); }
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function renderPick() {
+  const photo = isPhotoPick(), cap = pickCap();
+  cover.querySelector('.hmp-head').innerHTML = photo
+    ? `🐋 ${cap === 1 ? '액자에 걸 귀항 사진' : '보드에 꽂을 귀항 사진'} <small>${cap === 1 ? '한 장 고르기' : `누른 순서대로 · ${cap}장까지`}</small>`
+    : '🏓 벽걸이에 걸 탁구채 <small>누른 순서대로 왼쪽부터 · 3개까지</small>';
+  cover.querySelector('.hmp-auto').textContent = photo ? '✨ 큰 대어 순' : '✨ 등급 높은 순';
+  cover.querySelector('.hm-pick').classList.toggle('photo', photo);
+  if (photo) {
+    const rows = photoMod ? photoMod.sortPhotos(account.bfPhotos || []) : [], byV = new Map(rows.map((r) => [r.v, r]));
+    const card = (r, i) => { const c = photoMod.photoCaption(r), img = photoImg.get(r.v); return `${img ? `<img src="${img.toDataURL('image/jpeg', 0.8)}" alt="">` : '<span class="hmp-ph">📸</span>'}<em>${esc(c.cap)}</em><small>${esc(c.sub)}</small>${i >= 0 ? `<i>${i + 1}</i>` : ''}`; };
+    cover.querySelector('.hmp-sel').innerHTML = Array.from({ length: cap }, (_, i) => { const r = byV.get(pick[i]); return `<span class="hmp-slot">${r ? card(r, -1) : '<em>빈 칸</em>'}</span>`; }).join('');
+    cover.querySelector('.hmp-list').innerHTML = rows.length
+      ? rows.map((r) => { const i = pick.indexOf(r.v); return `<button type="button" class="hmp-it hmp-photo${i >= 0 ? ' on' : ''}" data-p="${r.v}">${card(r, i)}</button>`; }).join('')
+      : '<p class="hmd-empty">🐋 아직 귀항 사진이 없어요 · 선착장에서 친구와 대어잡이를 하고 들고 돌아오면 생겨요</p>';
+    wantPhotos(rows.filter((r) => !photoImg.has(r.v)).slice(0, 12)); // 목록 그림 (앞 12장만 먼저)
+    return;
+  }
   const all = [...new Set(['paddle_red', ...ownedPaddles()])].map((id) => ITEM[id]).filter(Boolean);
   cover.querySelector('.hmp-sel').innerHTML = [0, 1, 2].map((i) => { const it = ITEM[pick[i]]; return `<span class="hmp-slot">${it ? `${swatch(it)}<em>${it.name}</em>` : '<em>빈 칸</em>'}</span>`; }).join('');
   cover.querySelector('.hmp-list').innerHTML = all.map((it) => { const i = pick.indexOf(it.id); return `<button type="button" class="hmp-it g-${it.grade}${i >= 0 ? ' on' : ''}" data-p="${it.id}" title="${it.name}">${swatch(it)}${i >= 0 ? `<i>${i + 1}</i>` : ''}</button>`; }).join('');
@@ -281,7 +349,7 @@ async function startEdit() {
     if (r.status !== 'ok') { hud.toast('잠깐 연결이 안 돼요. 다시 눌러 주세요', 2200); return; }
     if (!view) return;
   }
-  await showReady(['paddleRack', 'trophyCase', 'bookshelf', 'tank', 'tankBig']);
+  await showReady(['paddleRack', 'trophyCase', 'bookshelf', 'tank', 'tankBig', 'photoFrame', 'photoBoard']);
   if (!view) return;
   closeTank();
   decoSaved = normDeco(account.home?.deco); decoCur = normDeco(decoSaved); room = view.zoneHere(); tab = 'furn';
@@ -348,7 +416,7 @@ function renderDeco(s) {
   cover.classList.toggle('editing', s.editing);
   setHelp(s.editing);
   if (!s.editing) { listKey = ''; closePick(); return; }
-  if (s.held !== 'paddleRack') closePick();
+  if (!PICKS.has(s.held)) closePick();
   const own = account.furn?.furn || {}, placed = s.count, total = Object.values(placed).reduce((a, b) => a + b, 0);
   cover.querySelector('.hmd-n').textContent = `놓은 가구 ${total}/${FURN_MAX}`;
   cover.querySelector('.hmd-done').textContent = saving ? '💾 저장 중…' : s.dirty || decoDirty() || carCur !== carSaved ? '✅ 완료(저장)' : '✅ 완료';
@@ -360,7 +428,8 @@ function renderDeco(s) {
     cover.querySelector('.hmd-hname').textContent = `${d.icon} ${d.name} ${s.ok ? '' : '· 🚫 여기엔 못 놓아요'}`;
     heldRow.classList.toggle('bad', !s.ok);
     cover.querySelector('.hmd-rot').disabled = !!d.wall;
-    cover.querySelector('.hmd-pick').style.display = s.held === 'paddleRack' ? '' : 'none';
+    cover.querySelector('.hmd-pick').style.display = PICKS.has(s.held) ? '' : 'none';
+    cover.querySelector('.hmd-pick').textContent = PHOTO_CAP[s.held] ? '🐋 사진 고르기' : '🏓 탁구채 고르기';
   }
   const key = JSON.stringify([s.held, placed, own]);
   if (key === listKey) return; // 마우스를 움직일 때마다 다시 그리지 않게

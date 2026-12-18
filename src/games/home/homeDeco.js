@@ -196,7 +196,7 @@ export function createDeco(o) {
       if (!d) continue;
       const x = e.x / 4, z = e.z / 4, r = (e.r | 0) & 3;
       const it = { f: e.f, x, z, r, t: e.t ? 1 : 0 };
-      if (Array.isArray(e.p)) it.p = e.p.slice(0, 3).map((q) => (typeof q === 'string' ? q : null));
+      if (Array.isArray(e.p)) it.p = e.p.slice(0, 5).map((q) => (typeof q === 'string' ? q : null));
       if (Number.isInteger(e.n)) it.n = e.n; // 🐟 6-3 수조 번호 (물고기가 사는 곳)
       if (d.wall) { // 그 점을 지나는 벽 찾기 (앞 방향과 수직)
         const [nx, nz] = DIRS[r];
@@ -368,10 +368,11 @@ export function createDeco(o) {
       return true;
     },
     hover(ndc) { if (editing && held) moveTo(aim(ndc)); },
-    // 🏓 들고 있는 탁구채 벽걸이에 걸 탁구채 (null = 등급 높은 순 저절로)
-    setHeldPaddles(p) {
-      if (!held || held.f !== 'paddleRack') return;
-      held.p = p ? p.slice(0, 3) : undefined;
+    // 🏓 들고 있는 탁구채 벽걸이에 걸 탁구채 · 🐋 폴라로이드에 걸 귀항 사진(배 번호) (null = 저절로: 등급 높은 순 · 큰 대어 순)
+    setHeldPick(p) {
+      const cap = { paddleRack: 3, photoFrame: 1, photoBoard: 5 }[held?.f];
+      if (!cap) return;
+      held.p = p ? p.slice(0, cap) : undefined;
       dropObj(held.obj); for (const m of held.own) m.dispose();
       held.obj = makeFurniture(held.f, held); held.own = ghostify(held.obj); root.add(held.obj);
       evalHeld();

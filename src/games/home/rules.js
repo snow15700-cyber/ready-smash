@@ -10,7 +10,10 @@ export const FURN_PRICE = { bed: 1000, deskB: 700, chair: 300, rug: 500, lamp: 5
   ppTable: 1800, netDivider: 1200, ballLamp: 1000, paddleChair: 1400, scoreClock: 800,
   fireplace: 2500, rockingChair: 1750, furRug: 1250, firewood: 1000, wallShelf: 1250,
   paddleRack: 1200, trophyCase: 1600, recordFrame: 800, // 🏆 6-1 탁구 전시 (12/18 사용자 '보통')
-  tankBig: 2000 }; // 🐠 6-3 큰 수조 (12/18 사용자)
+  tankBig: 2000, // 🐠 6-3 큰 수조 (12/18 사용자)
+  photoFrame: 800, photoBoard: 1500 }; // 🐋 6-5 대어 폴라로이드 액자·사진 보드 (12/18 사용자) — 서버 SQL 141과 같게
+// 🐋 6-5 폴라로이드에 거는 사진 수 (서버 SQL 141과 같게)
+export const PHOTO_CAP = { photoFrame: 1, photoBoard: 5 };
 // 🐟 6-3 수조 한 개에 넣는 물고기 수 (✅ 12/18 사용자 R8) — 서버 SQL 138과 같게
 export const TANK_CAP = { tank: 1, tankBig: 3 }; // 12/18 사용자: 작은 1 · 큰 3 (전: 3 · 8)
 // 🎁 스타터팩 = 기본 8개 묶음 (따로 사면 4,400 → 3,000, 12/18 2배) · 세우는 액자(frameB)는 따로만

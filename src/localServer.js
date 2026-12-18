@@ -17,7 +17,7 @@ import * as MK from './games/fishing/market.js';
 import * as CR from './games/cats/rules.js';
 import { FOOD_FX, FOOD_LABEL, LUCKY_CAN, PLAZA_USE, foodPct } from './games/props/rules.js';
 import * as CM from './games/commute/rules.js';
-import { FURN_PRICE as HOME_FURN_PRICE, STARTER as HOME_STARTER, SETS as HOME_SETS, SURF_PRICE as HOME_SURF_PRICE, TANK_CAP as HOME_TANK_CAP } from './games/home/rules.js'; // 123·136 🛋️ 가구 값·묶음
+import { FURN_PRICE as HOME_FURN_PRICE, STARTER as HOME_STARTER, SETS as HOME_SETS, SURF_PRICE as HOME_SURF_PRICE, TANK_CAP as HOME_TANK_CAP, PHOTO_CAP as HOME_PHOTO_CAP } from './games/home/rules.js'; // 123·136 🛋️ 가구 값·묶음
 import { GOAL_WEEKS, goalRunOk } from './teamGoal.js';
 import { BF_HOME_COINS, BF_LOST_COINS, BF_DAY_CAP, bfSizeBonus } from './games/bigfish/coins.js'; // 105 🐋 대어잡이 판마다 코인
 import { isBadNick } from './nickRules.js';
@@ -1615,6 +1615,12 @@ function localServerCore(fn, a) {
           if (!Array.isArray(e.p) || e.p.length > 3 || e.p.some((q) => q !== null && (typeof q !== 'string' || !q.startsWith('paddle_') || q.length > 40))) { out = { status: 'bad' }; break; }
           const lackP = e.p.find((q) => q && q !== 'paddle_red' && !(p.owned || []).includes(q));
           if (lackP) { out = { status: 'not_owned', f: lackP }; break; }
+          row.p = e.p.slice();
+        }
+        if (HOME_PHOTO_CAP[e.f] && e.p != null) { // 141 🐋 폴라로이드: 걸 귀항 사진(배 번호) · 액자 1 · 보드 5 · 내가 들고 돌아온 배만
+          const UU = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+          if (!Array.isArray(e.p) || e.p.length > HOME_PHOTO_CAP[e.f] || e.p.some((q) => q !== null && (typeof q !== 'string' || !UU.test(q)))) { out = { status: 'bad' }; break; }
+          if (e.p.some((q) => q && !Object.values(db.bfVoy?.[q]?.got?.[p.id] || {}).some((g) => g.home))) { out = { status: 'not_owned', f: 'photo' }; break; }
           row.p = e.p.slice();
         }
         if (HOME_TANK_CAP[e.f] && int(e.n) && e.n >= 1 && e.n <= 40 && !clean.some((c) => c.f === e.f && c.n === e.n)) row.n = e.n; // 138 🐟 수조 번호

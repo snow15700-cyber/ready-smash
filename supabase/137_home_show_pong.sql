@@ -1,5 +1,5 @@
 -- 준비하시고, 스매시! — 137: 🏆 전시 가구 6-1 🏓 탁구 전시 3개 (🏠 내 집 6단계, docs/dev/home.md · 사용자 확정 12/18)
--- ⚠️ 현행 아님(P-06, 이 파일 함수는 모두 뒤 파일이 다시 만듦 — 표·데이터만 여기서): pingpong_home_save → 138번 (고칠 땐 그 번호 파일을)
+-- ⚠️ 현행 아님(P-06, 이 파일 함수는 모두 뒤 파일이 다시 만듦 — 표·데이터만 여기서): pingpong_home_save → 141번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 136 다음에.
 --
 --  · 가구 표(pingpong_furniture)에 3줄 — 값은 src/games/home/rules.js FURN_PRICE와 같게 (12/18 사용자 '보통')

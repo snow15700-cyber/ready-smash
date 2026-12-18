@@ -76,6 +76,7 @@ function polaroidTex(p) {
   g.fillStyle = '#fbf8f1'; g.fillRect(0, 0, W, H);
   const m = 16, s = W - m * 2;
   if (p?.img) g.drawImage(p.img, m, m, s, s);
+  else if (p?.wait) { g.fillStyle = '#dfe9ef'; g.fillRect(m, m, s, s); g.fillStyle = '#8aa0ae'; g.font = 'bold 22px Pretendard, sans-serif'; g.textAlign = 'center'; g.fillText('📸 사진 뽑는 중…', W / 2, m + s / 2); }
   else { g.fillStyle = '#e9e4da'; g.fillRect(m, m, s, s); g.fillStyle = '#b9b0a2'; g.font = 'bold 22px Pretendard, sans-serif'; g.textAlign = 'center'; g.fillText('🐋 사진 없음', W / 2, m + s / 2 - 6); g.font = '16px Pretendard, sans-serif'; g.fillText('대어잡이 귀항하면 생겨요', W / 2, m + s / 2 + 22); }
   g.strokeStyle = 'rgba(0,0,0,0.08)'; g.lineWidth = 2; g.strokeRect(m, m, s, s);
   if (p?.cap) {

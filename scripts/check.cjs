@@ -626,6 +626,24 @@ async function sqlCheck() {
     const meOld = json(`public.pingpong_bf_photos(${tk})`).rows.find((x) => x.v === Q.slice(1, -1)).crew.find((c) => c.me);
     must(meOld.equip?.head === 'head_then' && meOld.pose === null, '140: 기록 없는 지난 귀항이 지금 모습이 아니에요: ' + JSON.stringify(meOld));
     must(json(`public.pingpong_bf_photos('')`).status === 'no_session', '140: 로그인 없이 사진 목록이 보여요');
+    // 141 🐋 폴라로이드 가구: 값 800 · 1,500 · p = 내가 들고 돌아온 배만 · 액자 1칸 · 보드 5칸 · 배 번호 모양만
+    {
+      must(psql(DB, `select string_agg(id || '=' || price, ',' order by sort) from public.pingpong_furniture where id in ('photoFrame','photoBoard');`).trim() === 'photoFrame=800,photoBoard=1500', '141: 폴라로이드 가구 값이 이상해요');
+      const c0 = psql(DB, `select coins from public.pingpong_players where nick = '점검봇';`).trim();
+      psql(DB, `update public.pingpong_players set coins = 5000 where nick = '점검봇';`);
+      const fb = json(`public.pingpong_furn_buy(${tk}, 'photoBoard')`);
+      must(fb.status === 'ok' && fb.price === 1500 && fb.coins === 3500, '141: 사진 보드 사기가 이상해요: ' + JSON.stringify(fb));
+      must(json(`public.pingpong_furn_buy(${tk}, 'photoFrame')`).price === 800, '141: 폴라로이드 액자 값이 이상해요');
+      const qv = Q.slice(1, -1), rv = '7a000000-0000-4000-8000-0000000000ff';
+      const ps = json(`public.pingpong_home_save(${tk}, '[{"f":"photoBoard","x":0,"z":-8,"p":["${qv}",null]},{"f":"photoFrame","x":4,"z":-8,"p":["${qv}"]},{"f":"ppTable","x":0,"z":0,"p":["${qv}"]}]'::jsonb)`);
+      must(ps.status === 'ok' && JSON.stringify(ps.layout[0].p) === JSON.stringify([qv, null]) && ps.layout[1].p?.[0] === qv && !('p' in ps.layout[2]), '141: 걸 사진 저장이 이상해요: ' + JSON.stringify(ps));
+      must(json(`public.pingpong_home_save(${tk}, '[{"f":"photoFrame","x":4,"z":-8,"p":["${qv}","${qv}"]}]'::jsonb)`).status === 'bad', '141: 액자에 사진 2장이 걸려요');
+      must(json(`public.pingpong_home_save(${tk}, '[{"f":"photoBoard","x":0,"z":-8,"p":[null,null,null,null,null,null]}]'::jsonb)`).status === 'bad', '141: 보드에 6칸이 돼요');
+      must(json(`public.pingpong_home_save(${tk}, '[{"f":"photoBoard","x":0,"z":-8,"p":["abc"]}]'::jsonb)`).status === 'bad', '141: 배 번호가 아닌 것이 걸려요');
+      const nn = json(`public.pingpong_home_save(${tk}, '[{"f":"photoBoard","x":0,"z":-8,"p":["${rv}"]}]'::jsonb)`);
+      must(nn.status === 'not_owned' && nn.f === 'photo', '141: 귀항 안 한 배 사진이 걸려요: ' + JSON.stringify(nn));
+      psql(DB, `update public.pingpong_players set coins = ${+c0 || 0} where nick = '점검봇';`);
+    }
     // 2막에서 끊김 → 묻고 더블로
     const R = "'7a000000-0000-4000-8000-000000000007'";
     ship(R, [tk], 'guestr1');

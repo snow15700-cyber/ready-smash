@@ -143,6 +143,32 @@ export const NEW_FURN_VIEWS = [
       put(r, 'rug', -0.6, 0.4); put(r, 'plant', -2.1, 1.8);
       return { spawn: [0.2, 0.2] };
     } },
+  { id: 'E-12', size: 'E', ref: 'E-3', name: '🐋 기록으로 다시 그린 사진', note: '귀항 기록(옷·포즈·막·cm)으로 장면을 다시 그린 진짜 사진 — 보기 기록 5장 (3명 · 2명+사장님 · 손님) · 보드 + 액자',
+    build(k) {
+      const r = sheet(k, [], 5.6, 3.0, { target: [0.08, 1.05, -1.0], dir: [0.06, 0.12, 1], dist: 6.4 });
+      const now = Date.now(), day = 864e5;
+      const P = (nick, equip, pose, me, g) => ({ nick, equip, pose, me: !!me, g: !!g });
+      const recs = [
+        { v: 'a', act: 3, cm: 812, at: now, crew: [P('가나', { body: 'body_uniform', head: 'head_cap', face: 'face_happy' }, 'paddleUp', 1), P('다라', { body: 'body_pe', head: 'head_cat' }, 'heart'), P('마바', { head: 'head_party' }, 'clap')] },
+        { v: 'b', act: 2, cm: 455, at: now - day, crew: [P('가나', { body: 'body_uniform', head: 'head_cap', face: 'face_happy' }, 'v', 1), P('사아', { body: 'body_vest', head: 'head_beanie' }, 'thumb')] },
+        { v: 'c', act: 1, cm: 402, at: now - 2 * day, crew: [P('가나', { body: 'body_pe' }, 'flex', 1), P('손님', {}, null, 0, 1), P('자차', { head: 'head_sprout' }, 'hello')] },
+        { v: 'd', act: 3, cm: 640, at: now - 3 * day, crew: [P('가나', { body: 'body_monpe', head: 'head_band' }, 'muscle', 1), P('카타', { body: 'body_undershirt' }, 'bow')] },
+        { v: 'e', act: 1, cm: 365, at: now - 4 * day, crew: [P('가나', {}, 'v', 1), P('파하', { head: 'head_cap' }, 'v')] },
+      ];
+      (async () => {
+        const { drawPhoto, photoCaption } = await import('./photoScene.js');
+        const ren = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); ren.setPixelRatio(1); ren.setSize(320, 320, false); ren.outputColorSpace = THREE.SRGBColorSpace;
+        const snap = (sc, cm, px) => { ren.setSize(px, px, false); ren.render(sc, cm); const c = document.createElement('canvas'); c.width = c.height = px; c.getContext('2d').drawImage(ren.domElement, 0, 0); return c; };
+        const photos = [];
+        for (const rec of recs) photos.push({ img: await drawPhoto(rec, snap), ...photoCaption(rec) });
+        ren.dispose(); ren.forceContextLoss?.();
+        window.__photos = photos.map((p) => p.img);
+        for (const [id, x, data] of [['photoFrame', -1.3, { photos: photos.slice(0, 1) }], ['photoBoard', 0.55, { photos }]]) {
+          const it = byId[id]; wall(k.root, [x - it.w / 2 - 0.15, -1.1], [x + it.w / 2 + 0.15, -1.1], { h: 1.7, paint: COL.cream }); put(k.root, id, x, -1.02, 0, 1.05, data);
+        }
+      })();
+      return r;
+    } },
   // 🚗 6-4 집 앞 차고 (참고 0-4 = 광장 섬 차고와 같은 모양) — &plan=2-A &car=suv 로 바꿔 보기
   { id: 'E-8', size: 'E', ref: '0-4', name: '🚗 집 옆 차고', note: '집 오른쪽 바깥에 섬 차고와 같은 차고 · 내가 고른 09시 차 한 대 (&plan=·&car=로 바꿔 보기)',
     build(k) {

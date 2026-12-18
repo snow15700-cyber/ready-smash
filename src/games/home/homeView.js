@@ -405,6 +405,19 @@ export function createHomeView(canvas, o) {
       ren.forceContextLoss?.();
     },
     setDeco,
+    // 📸 다른 장면(sc, cm)을 px×px 사진 한 장으로 (6-5 폴라로이드 — 이 렌더러를 빌려 씀, 새 WebGL 안 만듦)
+    //  화면 왼쪽 아래 칸에 그리고 바로 그림판에 옮긴 뒤 원래 집 화면을 다시 그림 → 한 장면 사이라 깜빡임 없음
+    snap(sc, cm, px) {
+      const W = canvas.width, H = canvas.height, pr = ren.getPixelRatio();
+      if (W < px || H < px) return null;
+      const out = document.createElement('canvas'); out.width = out.height = px;
+      ren.setViewport(0, 0, px / pr, px / pr);
+      ren.render(sc, cm);
+      out.getContext('2d').drawImage(canvas, 0, H - px, px, px, 0, 0, px, px);
+      ren.setViewport(0, 0, W / pr, H / pr);
+      ren.render(scene, camera);
+      return out;
+    },
     setCar: (id) => setGarageCar(garage, id), // 🚗 차고에 세운 차 바꾸기 (미리보기 · 저장은 plazaHome)
     lookGarage: (on) => { focus = on ? { x: garX - 0.6, z: garZ + 1.2, yaw: 0.42, pitch: 0.42, dist: 8.5 } : null; },
     zones: () => kit.zones.map((z) => z.name), // 방 이름 (deco 차례)
