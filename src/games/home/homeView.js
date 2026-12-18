@@ -8,6 +8,7 @@ import { applyLook } from '../../items.js';
 import { camInvert } from '../../camPrefs.js';
 import { houseKit, setGrid } from './homeBuild.js';
 import { createDeco } from './homeDeco.js';
+import { addHomeGarage } from './homeGarage.js';
 
 export const HOME_CAM = { dist: 6.2, minDist: 2.4, maxDist: 11, pitch: 0.6, minPitch: 0.16, maxPitch: 1.3, lookY: 1.0, follow: 1.4, fpEyeY: 1.3, fpMinPitch: -0.6, fpMaxPitch: 0.8, fpFov: 70 };
 export const HOME_SPEED = 3.4; // m/s — 광장(5)보다 느리게: 방이 5m라 광장 빠르기면 한 걸음에 끝까지 감
@@ -121,13 +122,14 @@ export function createHomeView(canvas, o) {
   scene.add(new THREE.HemisphereLight('#fff8ec', '#c9a57c', 1.5));
   const sun = new THREE.DirectionalLight('#fff0d8', 1.9);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
-  Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 50 });
+  Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 50 }); // 14 = 쓰리룸 + 🚗 옆 차고까지
   sun.position.set(-6, 14, 9); scene.add(sun);
   const camera = new THREE.PerspectiveCamera(55, 1, 0.08, 200);
 
   // 집
   const kit = houseKit({ deco: o.deco || [] });
   const info = o.plan.build(kit) || {};
+  addHomeGarage(kit, o.car || 'roadster'); // 🚗 6-4 집 앞 차고 (집에 딸림, 보기만 · 차 고르기는 다음 단계)
   setGrid(kit, false);
   scene.add(kit.root);
   let rules = walkRules(kit);

@@ -5,6 +5,9 @@ import { NEW_FURNITURE, makeNewFurniture } from './furnitureNew.js';
 import { makeFurniture } from './furniture.js';
 import { SHOW_FURNITURE, makeShowFurniture } from './furnitureShow.js';
 import { COL, rbox, toon, wall } from './homeBuild.js';
+import { addHomeGarage, garageSpot } from './homeGarage.js';
+import { buildGarage } from './plazaBuildings.js';
+import { HOME_CARS } from './homeCars.js';
 
 const Y = 0.05, WALL_Y = 1.55;
 const byId = Object.fromEntries([...NEW_FURNITURE, ...SHOW_FURNITURE].map((f) => [f.id, f]));
@@ -98,5 +101,24 @@ export const NEW_FURN_VIEWS = [
       put(r, 'trophyCase', -2.2, -0.4, Math.PI / 2); put(r, 'paddleRack', -1.5, -2.17); put(r, 'recordFrame', -0.2, -2.17);
       put(r, 'paddleChair', 1.2, -0.6, -0.5); put(r, 'rug', -0.6, 0.6); put(r, 'plant', -2.1, 1.8);
       return { spawn: [-0.4, 0.4] };
+    } },
+  // 🚗 6-4 집 앞 차고 (참고 0-4 = 광장 섬 차고와 같은 모양) — &plan=2-A &car=suv 로 바꿔 보기
+  { id: 'E-6', size: 'E', ref: '0-4', name: '🚗 집 옆 차고', note: '집 오른쪽 바깥에 섬 차고와 같은 차고 · 내가 고른 09시 차 한 대 (&plan=·&car=로 바꿔 보기)',
+    build(k) {
+      const q = new URLSearchParams(location.search);
+      const info = (plan(q.get('plan')) || plan('1-B')).build(k) || {};
+      addHomeGarage(k, q.get('car') || 'roadster');
+      let x0 = 1e9, z1 = -1e9; for (const r of k.rooms) { x0 = Math.min(x0, r.x0); z1 = Math.max(z1, r.z1); }
+      const [gx] = garageSpot(k), cx = (x0 + gx + 2.6) / 2;
+      return { ...info, cam: { target: [cx, 0.8, z1 - 2.2], dir: [0.42, 0.75, 1], dist: (gx + 2.6 - x0) * 1.55 + 4 } };
+    } },
+  { id: 'E-7', size: 'E', ref: '0-4', name: '🚗 차 6대', note: '09시 차 6대를 차고에 넣은 모습 (로드스터 · SUV · 해치백 · 드리프트 · 타임 · 눈썰매)',
+    build(k) {
+      HOME_CARS.forEach((c, i) => {
+        const g = buildGarage({ light: false, car: c.id, open: true }); g.position.set((i - 2.5) * 5.4, 0, 0); k.root.add(g);
+        const s = label(c.name); s.scale.multiplyScalar(2.2); s.position.set((i - 2.5) * 5.4, 4.1, 2.2); k.root.add(s);
+      });
+      rbox(k.root, 34, 0.2, 10, toon(COL.grass), 0, -0.12, 1.5, 0.06);
+      return { noChar: true, cam: { target: [0, 0.9, 1], dir: [0.1, 0.38, 1], dist: 46 } };
     } },
 ];
