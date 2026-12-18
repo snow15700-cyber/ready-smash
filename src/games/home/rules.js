@@ -16,8 +16,8 @@ export const SETS = {
   set_pong: { name: '🏓 탁구장 세트', price: 4400, items: ['ppTable', 'netDivider', 'ballLamp', 'paddleChair', 'scoreClock'] }, // 따로 6,200
   set_winter: { name: '❄️ 겨울 오두막 세트', price: 5400, items: ['fireplace', 'rockingChair', 'furRug', 'firewood', 'wallShelf'] }, // 따로 7,750
 };
-// 🎨 벽지·바닥 (3단계 ④, ✅ 12/15 사용자: 모두 판매 · 일반 등급 값) — 하나 500, 한 번 사면 모든 방에 (서버 SQL 125와 같게)
-export const SURF_PRICE = 500;
+// 🎨 벽지·바닥 (3단계 ④, ✅ 12/15 사용자: 모두 판매 · 일반 등급 값 → ✅ 12/18 사용자 2배) — 하나 1,000, 한 번 사면 모든 방에 (서버 SQL 136과 같게)
+export const SURF_PRICE = 1000;
 
 // 🚧 내 집 열기 스위치 (12/15 사용자: 본 서비스(main)에 넘길 때 막아 둠 → 12/18 사용자: 테스트 버전에서는 풀고 계속 만들기)
 // 테스트 버전(Vercel 미리보기)·개발 = 늘 열림 · 본 서비스(production) = HOME_SWITCH가 true일 때만 (섬 다리 차단봉 · 부동산·가구점 '준비 중' · [🏠 내 집] 숨김)

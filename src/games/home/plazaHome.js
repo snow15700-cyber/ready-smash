@@ -13,6 +13,7 @@ import { watchIcons } from '../../emojiIcons.js';
 import { HOUSE_PLANS } from './plans.js';
 import { FURN_MAX, SIZE_NAME, HOME_OPEN } from './rules.js';
 import { FURNITURE } from './furniture.js';
+import { SURF_PRICE } from './rules.js';
 import { furnThumbs } from './homeDeco.js';
 import { WALLPAPERS, FLOORS, surfSwatch } from './surfaces.js';
 import { REALTY_FRONT } from './plazaRealty.js';
@@ -129,7 +130,7 @@ function renderSurf() {
 }
 function pickSurf(k, id) {
   if (!view || saving) return;
-  if (id && !(account.furn?.furn?.[id] > 0)) { hud.toast('🔒 섬 가구점에서 살 수 있어요 (🪙 500)', 2000); return; }
+  if (id && !(account.furn?.furn?.[id] > 0)) { hud.toast(`🔒 섬 가구점에서 살 수 있어요 (🪙 ${SURF_PRICE.toLocaleString('ko-KR')})`, 2000); return; }
   playUI('click');
   const e = { ...(decoCur[room] || {}) };
   if (id) e[k] = id; else delete e[k];

@@ -1,9 +1,10 @@
 -- 준비하시고, 스매시! — 136: 🛋️ 새 가구 18개 + 🏓·❄️ 테마 세트 묶음 + 가구 값 모두 2배 (🏠 내 집 3-5단계, docs/dev/home.md · 사용자 확정 12/18)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 125·135 다음에.
 --
---  · 가구 값 모두 2배(12/18 사용자) — 값은 src/games/home/rules.js FURN_PRICE·STARTER·SETS와 같게 (벽지·바닥 500은 그대로)
+--  · 가구 값 모두 2배(12/18 사용자) — 값은 src/games/home/rules.js FURN_PRICE·STARTER·SETS·SURF_PRICE와 같게
+--      🎨 벽지 8 · 바닥 6도 2배: 500 → 1,000
 --      기본 9 + 스타터팩(123 값의 2배): 침대 1,000 · 수조 800 · 책상 700 · 러그 500 · 스탠드 500 · 의자 300 · 화분 300 · 액자 A 300 · 액자 B 300 · 스타터팩 3,000(따로 4,400)
---      ⚠️ 이 파일 뒤에 123을 다시 실행하면 기본 가구 값이 옛 값으로 돌아감 → 그때는 이 파일도 다시 실행
+--      ⚠️ 이 파일 뒤에 123·125를 다시 실행하면 기본 가구·벽지·바닥 값이 옛 값으로 돌아감 → 그때는 이 파일도 다시 실행
 --  · 가구 표(pingpong_furniture)에 새 20줄 — 생활 8: 소파 900 · 낮은 탁자 400 · 책장 700 · 옷걸이 300 · TV장 800 · 서랍장 500 · 식탁 세트 1,000 · 벽시계 300
 --      🏓 탁구장(생활의 2배): 탁구대 탁자 1,800 · 네트 칸막이 1,200 · 탁구공 등 1,000 · 탁구채 의자 1,400 · 점수판 시계 800
 --      ❄️ 겨울 오두막(2.5배): 벽난로 2,500 · 흔들의자 1,750 · 털 러그 1,250 · 장작 1,000 · 벽 선반 1,250
@@ -25,6 +26,9 @@ insert into public.pingpong_furniture(id, price, sort) values
   ('set_pong', 4400, 50), ('ppTable', 1800, 51), ('netDivider', 1200, 52), ('ballLamp', 1000, 53), ('paddleChair', 1400, 54), ('scoreClock', 800, 55),
   ('set_winter', 5400, 60), ('fireplace', 2500, 61), ('rockingChair', 1750, 62), ('furRug', 1250, 63), ('firewood', 1000, 64), ('wallShelf', 1250, 65)
 on conflict (id) do update set price = excluded.price, sort = excluded.sort;
+
+-- 🎨 벽지·바닥 500 → 1,000 (125에서 넣은 14줄)
+update public.pingpong_furniture set price = 1000 where pingpong__is_surface(id);
 
 -- 묶음 id → 들어 있는 가구 (묶음이 아니면 null)
 create or replace function public.pingpong__furn_pack(p_id text) returns text[]
@@ -159,7 +163,8 @@ end $$;
 revoke all on function public.pingpong_home_save(text, jsonb) from public;
 grant execute on function public.pingpong_home_save(text, jsonb) to anon, authenticated;
 
--- 확인: 아래 줄 → 20 (그리고 침대 값 1000 — 다음 줄)
+-- 확인: 아래 줄 → 1000 (침대 값) · 1000 (벽지 값) · 20
 select price from public.pingpong_furniture where id = 'bed';
+select price from public.pingpong_furniture where id = 'w_pong';
 select count(*) from public.pingpong_furniture where id in ('sofa', 'coffeeTable', 'bookshelf', 'coatRack', 'tvStand', 'drawers', 'dining', 'wallClock',
   'set_pong', 'ppTable', 'netDivider', 'ballLamp', 'paddleChair', 'scoreClock', 'set_winter', 'fireplace', 'rockingChair', 'furRug', 'firewood', 'wallShelf');

@@ -17,7 +17,7 @@ import * as MK from './games/fishing/market.js';
 import * as CR from './games/cats/rules.js';
 import { FOOD_FX, FOOD_LABEL, LUCKY_CAN, PLAZA_USE, foodPct } from './games/props/rules.js';
 import * as CM from './games/commute/rules.js';
-import { FURN_PRICE as HOME_FURN_PRICE, STARTER as HOME_STARTER, SETS as HOME_SETS } from './games/home/rules.js'; // 123·136 🛋️ 가구 값·묶음
+import { FURN_PRICE as HOME_FURN_PRICE, STARTER as HOME_STARTER, SETS as HOME_SETS, SURF_PRICE as HOME_SURF_PRICE } from './games/home/rules.js'; // 123·136 🛋️ 가구 값·묶음
 import { GOAL_WEEKS, goalRunOk } from './teamGoal.js';
 import { BF_HOME_COINS, BF_LOST_COINS, BF_DAY_CAP, bfSizeBonus } from './games/bigfish/coins.js'; // 105 🐋 대어잡이 판마다 코인
 import { isBadNick } from './nickRules.js';
@@ -1585,7 +1585,7 @@ function localServerCore(fn, a) {
   } else if (fn === 'pingpong_furn_get' || fn === 'pingpong_furn_buy') { // 123 🛋️ 가구 사기: 가격은 서버 · 스타터팩 한 번만 · 가구마다 40까지 · 상점 닫기·판매 중지면 못 삼
     const p = me(), PRICE = { ...HOME_FURN_PRICE, starter: HOME_STARTER.price }; // 136: 새 가구 18 + 세트 묶음
     for (const [k, v] of Object.entries(HOME_SETS)) PRICE[k] = v.price;
-    for (const id of ['w_cream', 'w_mint', 'w_sky', 'w_blush', 'w_stripe', 'w_dot', 'w_plank', 'w_pong', 'f_oak', 'f_pale', 'f_walnut', 'f_check', 'f_carpet', 'f_table']) PRICE[id] = 500; // 125 🎨 벽지·바닥 (하나만)
+    for (const id of ['w_cream', 'w_mint', 'w_sky', 'w_blush', 'w_stripe', 'w_dot', 'w_plank', 'w_pong', 'f_oak', 'f_pale', 'f_walnut', 'f_check', 'f_carpet', 'f_table']) PRICE[id] = HOME_SURF_PRICE; // 125 🎨 벽지·바닥 (하나만, 136 = 1,000)
     const surf = /^[wf]_/.test(a.p_id || '');
     const PACKS = { starter: HOME_STARTER.items, ...Object.fromEntries(Object.entries(HOME_SETS).map(([k, v]) => [k, v.items])) }, MAX = 40, off = db.furnOff || [];
     const pack = Object.hasOwn(PACKS, a.p_id || '') ? PACKS[a.p_id] : null;
