@@ -5,17 +5,18 @@ import { NEW_FURNITURE, makeNewFurniture } from './furnitureNew.js';
 import { makeFurniture } from './furniture.js';
 import { SHOW_FURNITURE, makeShowFurniture } from './furnitureShow.js';
 import { TANK_BUILD, TANK_SAMPLE } from './furnitureTank.js';
+import { PHOTO_FURNITURE, PHOTO_SAMPLE, makePhotoFurniture } from './furniturePhoto.js';
 import { COL, rbox, toon, wall } from './homeBuild.js';
 import { addHomeGarage, garageSpot } from './homeGarage.js';
 import { buildGarage } from './plazaBuildings.js';
 import { HOME_CARS } from './homeCars.js';
 
 const Y = 0.05, WALL_Y = 1.55;
-const byId = Object.fromEntries([...NEW_FURNITURE, ...SHOW_FURNITURE].map((f) => [f.id, f]));
-const SHOW = new Set(SHOW_FURNITURE.map((f) => f.id));
+const byId = Object.fromEntries([...NEW_FURNITURE, ...SHOW_FURNITURE, ...PHOTO_FURNITURE].map((f) => [f.id, f]));
+const SHOW = new Set(SHOW_FURNITURE.map((f) => f.id)), PHOTO = new Set(PHOTO_FURNITURE.map((f) => f.id));
 function put(root, id, x, z, ry = 0, y, data) {
   if (TANK_BUILD[id]) { const f = new THREE.Group(); TANK_BUILD[id](f, data); f.position.set(x, y ?? Y, z); f.rotation.y = ry; f.traverse((o) => { if (o.isMesh && !o.userData.ns) { o.castShadow = true; o.receiveShadow = true; } }); root.add(f); return f; }
-  const f = SHOW.has(id) ? makeShowFurniture(id, data) : byId[id] ? makeNewFurniture(id, data) : makeFurniture(id);
+  const f = PHOTO.has(id) ? makePhotoFurniture(id, data) : SHOW.has(id) ? makeShowFurniture(id, data) : byId[id] ? makeNewFurniture(id, data) : makeFurniture(id);
   f.position.set(x, y ?? (byId[id]?.wall ? WALL_Y : Y), z); f.rotation.y = ry; root.add(f);
   return f;
 }
@@ -121,6 +122,26 @@ export const NEW_FURN_VIEWS = [
       put(r, 'trophyCase', -2.2, -0.4, Math.PI / 2); put(r, 'paddleRack', -1.5, -2.17); put(r, 'recordFrame', -0.2, -2.17);
       put(r, 'paddleChair', 1.2, -0.6, -0.5); put(r, 'rug', -0.6, 0.6); put(r, 'plant', -2.1, 1.8);
       return { spawn: [-0.4, 0.4] };
+    } },
+  // 🐋 6-5 대어잡이 폴라로이드 (참고 E-3) — 사진 속 장면은 지금 시안용 그림 · ③단계에서 귀항 기록으로 다시 그림
+  { id: 'E-10', size: 'E', ref: 'E-3', name: '🐋 폴라로이드 액자·보드', note: '🖼️ 한 장 액자(폭 0.5) · 📌 코르크 보드(폭 1.0, 5장) · 오른쪽 둘 = 아직 사진이 없을 때 · 사진 속은 시안용 그림',
+    build(k) {
+      const r = sheet(k, [['photoFrame', -1.8, -1.1], ['photoBoard', -0.55, -1.1]], 5.6, 3.0, { target: [0.08, 1.05, -1.0], dir: [0.06, 0.12, 1], dist: 7.2 });
+      const empty = { photos: [] };
+      for (const [id, x] of [['photoFrame', 0.75], ['photoBoard', 1.95]]) {
+        const it = byId[id]; wall(k.root, [x - it.w / 2 - 0.15, -1.1], [x + it.w / 2 + 0.15, -1.1], { h: 1.7, paint: COL.cream }); put(k.root, id, x, -1.02, 0, 1.05, empty);
+      }
+      const s = label('사진 없을 때'); s.position.set(1.35, 0.1, -0.2); k.root.add(s);
+      return r;
+    } },
+  { id: 'E-11', size: 'E', ref: 'E-3', name: '🐋 원룸에 걸기', note: '방 장면 느낌 — 수조 위 벽에 보드 · 옆에 한 장 액자 (크기 비교용 캐릭터 키 1.35m)',
+    build(k) {
+      plan('1-A').build(k);
+      const r = k.root;
+      put(r, 'tankBig', -0.6, -2.05, 0, undefined, { fish: TANK_SAMPLE.tankBig }); put(r, 'photoBoard', -0.6, -2.17, 0, 1.75, PHOTO_SAMPLE());
+      put(r, 'photoFrame', -1.75, -2.17, 0, 1.6, { photos: PHOTO_SAMPLE().photos.slice(1) });
+      put(r, 'rug', -0.6, 0.4); put(r, 'plant', -2.1, 1.8);
+      return { spawn: [0.2, 0.2] };
     } },
   // 🚗 6-4 집 앞 차고 (참고 0-4 = 광장 섬 차고와 같은 모양) — &plan=2-A &car=suv 로 바꿔 보기
   { id: 'E-8', size: 'E', ref: '0-4', name: '🚗 집 옆 차고', note: '집 오른쪽 바깥에 섬 차고와 같은 차고 · 내가 고른 09시 차 한 대 (&plan=·&car=로 바꿔 보기)',
