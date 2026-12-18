@@ -420,6 +420,26 @@ async function sqlCheck() {
     must(sv.status === 'ok', '136: 새 가구 저장이 안 돼요: ' + JSON.stringify(sv));
     psql(DB, `update public.pingpong_players set coins = ${+c0 || 0} where nick = '점검봇';`);
   }
+  // 137 🏆 전시 6-1: 가구 3줄(1,200 · 1,600 · 800) · 🏓 벽걸이 p = 가진 탁구채만(빨강은 누구나, 빈 칸 null) · 다른 가구의 p는 버림 · 4칸 이상·숫자 bad
+  {
+    must(psql(DB, `select string_agg(id || '=' || price, ',' order by sort) from public.pingpong_furniture where id in ('paddleRack','trophyCase','recordFrame');`).trim() === 'paddleRack=1200,trophyCase=1600,recordFrame=800', '137: 전시 가구 값이 이상해요');
+    const c0 = psql(DB, `select coins from public.pingpong_players where nick = '점검봇';`).trim();
+    psql(DB, `update public.pingpong_players set coins = 5000 where nick = '점검봇';`);
+    const b1 = json(`public.pingpong_furn_buy(${tk}, 'paddleRack')`);
+    must(b1.status === 'ok' && b1.price === 1200 && b1.coins === 3800, '137: 탁구채 벽걸이 사기가 이상해요: ' + JSON.stringify(b1));
+    psql(DB, `insert into public.pingpong_inventory(player_id, item_id) select id, 'paddle_gold' from public.pingpong_players where nick = '점검봇' on conflict do nothing;
+      delete from public.pingpong_inventory v using public.pingpong_players p where v.player_id = p.id and p.nick = '점검봇' and v.item_id = 'paddle_pan';`);
+    const s1 = json(`public.pingpong_home_save(${tk}, '[{"f":"paddleRack","x":0,"z":-8,"r":0,"p":["paddle_gold",null,"paddle_red"]},{"f":"ppTable","x":0,"z":0,"p":["paddle_gold"]}]'::jsonb)`);
+    must(s1.status === 'ok' && JSON.stringify(s1.layout[0].p) === '["paddle_gold",null,"paddle_red"]',
+      '137: 벽걸이 탁구채 저장이 이상해요: ' + JSON.stringify(s1));
+    must(!('p' in (s1.layout?.[1] || {})), '137: 다른 가구에 p가 저장돼요: ' + JSON.stringify(s1));
+    const s2 = json(`public.pingpong_home_save(${tk}, '[{"f":"paddleRack","x":0,"z":-8,"p":["paddle_pan"]}]'::jsonb)`);
+    must(s2.status === 'not_owned' && s2.f === 'paddle_pan', '137: 안 가진 탁구채가 걸려요: ' + JSON.stringify(s2));
+    must(json(`public.pingpong_home_save(${tk}, '[{"f":"paddleRack","x":0,"z":-8,"p":["paddle_red","paddle_red","paddle_red","paddle_red"]}]'::jsonb)`).status === 'bad', '137: 탁구채 4칸이 돼요');
+    must(json(`public.pingpong_home_save(${tk}, '[{"f":"paddleRack","x":0,"z":-8,"p":[1]}]'::jsonb)`).status === 'bad', '137: 탁구채 칸에 숫자가 돼요');
+    must(json(`public.pingpong_home_save(${tk}, '[{"f":"paddleRack","x":0,"z":-8,"p":["ball_red"]}]'::jsonb)`).status === 'bad', '137: 탁구채가 아닌 것이 걸려요');
+    psql(DB, `update public.pingpong_players set coins = ${+c0 || 0} where nick = '점검봇';`);
+  }
   // 67 감정표현 4칸: 안 가진 것 X (68부터 위 뽑기에서 감정표현이 나올 수 있어 먼저 비움)
   psql(DB, `delete from public.pingpong_inventory v using public.pingpong_players p where v.player_id = p.id and p.nick = '점검봇' and v.item_id like 'emote_%';`);
   must(psql(DB, `select count(*) from public.pingpong_items where cat = 'emote' and on_sale;`).trim() === '25', '68: 감정표현 25개가 뽑기 통에 안 들어갔어요');

@@ -97,3 +97,19 @@ html.lite-glass .hm-deco { backdrop-filter: none; -webkit-backdrop-filter: none;
 .hmd-sw.lock i::after { content: '🔒'; position: absolute; right: 3px; bottom: 1px; font-size: 13px; }
 .hmd-sw.lock span { opacity: .6; }
 @media (max-width: 760px) { .hmd-sw { width: 52px; } .hmd-sw i { width: 46px; height: 32px; } .hmd-row > b { width: 36px; font-size: 12px; } }
+/* 🏓 탁구채 벽걸이 고르기 (6-1) */
+.hm-pick { position: absolute; inset: 0; z-index: 6; display: none; align-items: center; justify-content: center; background: rgba(20,24,36,.35); }
+.home-cover.picking .hm-pick { display: flex; }
+.hmp-box { width: min(560px, 94vw); max-height: 80vh; display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 18px; background: rgba(36,44,64,.86); backdrop-filter: blur(10px); box-shadow: 0 10px 30px rgba(0,0,0,.3), inset 0 0 0 1px rgba(255,255,255,.18); }
+.hmp-box > b { font-size: 16px; } .hmp-box > b small { font-weight: 500; font-size: 12px; opacity: .75; margin-left: 6px; }
+.hmp-sel { display: flex; gap: 8px; }
+.hmp-slot { flex: 1; height: 74px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 12px; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); font-size: 12px; }
+.hmp-slot .sw { width: 44px; height: 44px; object-fit: contain; } .hmp-slot em { font-style: normal; opacity: .85; max-width: 140px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hmp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; overflow-y: auto; min-height: 70px; padding: 2px; }
+.hmp-it { position: relative; height: 62px; border: 0; border-radius: 12px; cursor: pointer; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
+.hmp-it .sw { width: 46px; height: 46px; object-fit: contain; }
+.hmp-it.g-rare { background: rgba(80,150,255,.18); } .hmp-it.g-legend { background: rgba(255,200,70,.22); } .hmp-it.g-myth { background: rgba(230,40,70,.24); }
+.hmp-it.on { box-shadow: inset 0 0 0 2px #fff; }
+.hmp-it i { position: absolute; top: 3px; right: 5px; font-style: normal; font: 700 12px var(--font-ui); width: 18px; height: 18px; line-height: 18px; border-radius: 50%; background: #e0333c; }
+.hmp-btns { display: flex; align-items: center; gap: 8px; } .hmp-btns .hmd-sp { flex: 1; }
+.hmp-ok { background: #46c46a; }

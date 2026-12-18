@@ -1550,7 +1550,14 @@ function localServerCore(fn, a) {
         const r = e?.r ?? 0;
         if (!e || !FURN.includes(e.f) || !int(e.x) || !int(e.z) || !int(r) || r < 0 || r > 3 || e.x < b[0] || e.x > b[2] || e.z < b[1] || e.z > b[3]) { out = { status: 'bad' }; break; }
         need[e.f] = (need[e.f] || 0) + 1;
-        clean.push({ f: e.f, x: e.x, z: e.z, r, t: e.t === 1 ? 1 : 0 });
+        const row = { f: e.f, x: e.x, z: e.z, r, t: e.t === 1 ? 1 : 0 };
+        if (e.f === 'paddleRack' && e.p != null) { // 137 🏓 벽걸이: 탁구채 3칸 · 가진 것만(빨강은 누구나)
+          if (!Array.isArray(e.p) || e.p.length > 3 || e.p.some((q) => q !== null && (typeof q !== 'string' || !q.startsWith('paddle_') || q.length > 40))) { out = { status: 'bad' }; break; }
+          const lackP = e.p.find((q) => q && q !== 'paddle_red' && !(p.owned || []).includes(q));
+          if (lackP) { out = { status: 'not_owned', f: lackP }; break; }
+          row.p = e.p.slice();
+        }
+        clean.push(row);
       }
       if (!out) {
         const lack = Object.keys(need).find((f) => need[f] > (p.furn?.[f] || 0));

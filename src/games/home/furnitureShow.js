@@ -104,7 +104,7 @@ export const SHOW_BUILD = {
         const col = it.grade === 'myth' ? 0xff5a6a : it.grade === 'legend' ? 0xffd25a : 0xfff0b0;
         const h = halo(col); h.scale.setScalar(it.grade === 'rare' ? 0.3 : 0.38); h.position.set(x, 0.06, 0.05); h.material.opacity = 0.5; g.add(h);
         const sp = [];
-        for (let k = 0; k < (it.grade === 'rare' ? 2 : 4); k++) { const s = spark(); s.position.set(x + (k % 2 ? 0.13 : -0.12), 0.17 - k * 0.07, 0.17); g.add(s); sp.push([s, k * 1.7]); }
+        for (let k = 0; k < (it.grade === 'rare' ? 2 : 4); k++) { const s = spark(); s.scale.setScalar(0.06); s.position.set(x + (k % 2 ? 0.13 : -0.12), 0.17 - k * 0.07, 0.17); g.add(s); sp.push([s, k * 1.7]); }
         ticks.push((t) => { for (const [s, o] of sp) { const v = Math.max(0, Math.sin(t * 2.2 + o)); s.scale.setScalar(0.03 + v * 0.06); s.material.opacity = v; } h.material.opacity = 0.45 + Math.sin(t * 1.6) * 0.12; });
       }
     });
@@ -177,6 +177,18 @@ export const SHOW_FURNITURE = [
   { id: 'trophyCase', name: '트로피 장', icon: '🏆', w: 1.0, d: 0.5, h: 1.46, show: 'pong', note: '업적 ★★★ 금 · ★★ 은 · ★ 동 트로피가 놓여요' },
   { id: 'recordFrame', name: '기록 액자', icon: '📋', w: 1.0, d: 0, h: 0.6, wall: true, show: 'pong', note: '내 탁구 기록 3가지 · 벽 칸에만 놓여요' },
 ];
+
+// 집 안에서 쓸 '내 기록' (plazaHome이 account로 채움). it = 놓인 가구 줄({ f, x, z, r, p }) — 벽걸이는 it.p = 고른 탁구채
+let source = () => SHOW_SAMPLE;
+export const setShowSource = (fn) => { source = fn || (() => SHOW_SAMPLE); };
+export const showData = (id, it) => source(id, it) || SHOW_SAMPLE;
+// 가진 탁구채 중 등급 높은 순 3개 (벽걸이를 처음 놓을 때 · 고르지 않았을 때)
+const RANK = { myth: 4, legend: 3, rare: 2, common: 1, default: 0 };
+export function autoPaddles(owned) {
+  return [...new Set(['paddle_red', ...owned])].map((id) => ITEM[id]).filter((it) => it?.cat === 'paddle')
+    .sort((a, b) => (RANK[b.grade] ?? 0) - (RANK[a.grade] ?? 0)).slice(0, 3).map((it) => it.id);
+}
+export const isPaddle = (id) => ITEM[id]?.cat === 'paddle';
 
 export function makeShowFurniture(id, data) {
   const g = new THREE.Group(); g.userData.furn = id;

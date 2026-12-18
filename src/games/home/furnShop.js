@@ -5,7 +5,7 @@
 // 🛋️ 새 가구(3-5단계, SQL 136): 생활 8 · 🏓 탁구장 5 · ❄️ 겨울 오두막 5 + 세트 묶음(set_pong·set_winter, 스타터팩처럼 한 번만).
 import * as THREE from 'three';
 import { watchIcons } from '../../emojiIcons.js';
-import { account, buyFurn, loadFurn } from '../../account.js';
+import { account, buyFurn, loadFurn, loadShop } from '../../account.js';
 import { renderMe } from '../../ui/login.js';
 import { hud } from '../../ui/hud.js';
 import { playUI } from '../../audio.js';
@@ -215,10 +215,11 @@ function build() {
       <div class="buy"><span class="pr"></span><button type="button" class="go"></button></div><div class="warn"></div></div>
     <div class="panel list">
       ${pcard(PACK)}
-      <h5>🏠 기본 가구</h5>${grp(FURNITURE.filter((f) => !NEW_IDS.has(f.id)))}
+      <h5>🏠 기본 가구</h5>${grp(FURNITURE.filter((f) => !NEW_IDS.has(f.id) && !f.show))}
       <h5 class="sh">🛋️ 생활 가구</h5>${grp(FURNITURE.filter((f) => NEW_IDS.has(f.id) && !f.set))}
       <h5 class="sh">🏓 탁구장 세트 <small>세트로 사면 싸요</small></h5>${pcard('set_pong')}${grp(FURNITURE.filter((f) => f.set === 'pong'))}
       <h5 class="sh">❄️ 겨울 오두막 세트 <small>세트로 사면 싸요</small></h5>${pcard('set_winter')}${grp(FURNITURE.filter((f) => f.set === 'winter'))}
+      <h5 class="sh">🏆 전시 가구 <small>놓으면 내 기록이 저절로 채워져요</small></h5>${grp(FURNITURE.filter((f) => f.show === 'pong'))}
       <h5 class="sh">🎨 벽지 <small>방마다 붙여요</small></h5><div class="grp">${WALLPAPERS.map(scard).join('')}</div>
       <h5 class="sh">🪵 바닥 <small>방마다 깔아요</small></h5><div class="grp">${FLOORS.map(scard).join('')}</div>
       <div class="foot">🛋️ 산 가구는 집에서 <b>✏️ 꾸미기</b>로 놓아요 · 집이 없어도 미리 사 둘 수 있어요<br>🎨 벽지·바닥은 <b>한 번 사면 모든 방에</b> 몇 번이든 써요<br>🎁 묶음(스타터팩·세트)은 한 사람 한 번만 · 더 필요한 가구는 하나씩 사요<br>🚚 다른 집으로 이사하면 놓아 둔 가구는 <b>가진 가구</b>로 돌아와요 — 잃어버리는 것 없어요.</div></div></div></div>`;
@@ -299,6 +300,7 @@ async function fetchFurn() {
   if (!account.loggedIn) return;
   fSt = account.furn ? 'ok' : 'load'; // 이미 아는 값으로 먼저 보여 주고 새로 받음
   render();
+  if (!account.shop) loadShop().then(() => { if (ren && byId[cur]?.show && el?.classList.contains('open')) show(cur); }).catch(() => {}); // 🏓 벽걸이 미리보기 = 내 탁구채
   const r = await loadFurn();
   fSt = r.status === 'ok' || account.furn ? 'ok' : 'err';
   if (el?.classList.contains('open')) render();

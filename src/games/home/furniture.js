@@ -8,6 +8,7 @@ import { rbox, toon, glassMat } from './homeBuild.js';
 
 import { C, cyl, ball, lathe, archPanel } from './furnKit.js';
 import { NEW_FURNITURE, NEW_BUILD } from './furnitureNew.js';
+import { SHOW_FURNITURE, SHOW_BUILD, showData } from './furnitureShow.js';
 export { C, cyl, ball, lathe, archPanel };
 
 function picTex() {
@@ -147,11 +148,14 @@ export const FURNITURE = [
   { id: 'frame', name: '액자 A · 벽걸이', icon: '🖼️', w: 0.5, d: 0, h: 0.62, wall: true, note: '벽에 거는 액자 · 벽 칸에만 놓여요' },
   { id: 'frameB', name: '액자 B · 세우는', icon: '🖼️', w: 0.5, d: 0.5, h: 0.34, on: true, note: '책상 위에 세우는 작은 액자 · 바닥이나 책상 위에' },
   ...NEW_FURNITURE, // 3-5단계 새 가구 (생활 8 · 🏓 탁구장 5 · ❄️ 겨울 오두막 5, furnitureNew.js)
+  ...SHOW_FURNITURE, // 6단계 🏆 전시 (6-1 🏓 탁구채 벽걸이·트로피 장·기록 액자, furnitureShow.js — 내 기록이 저절로 채워짐)
 ];
 
-export function makeFurniture(id) {
+// it = 놓인 가구 줄(전시 가구는 그 줄 + 내 기록으로 그림, 없으면 내 기록만)
+export function makeFurniture(id, it) {
   const g = new THREE.Group(); g.userData.furn = id;
-  (BUILD[id] || NEW_BUILD[id])(g);
+  if (SHOW_BUILD[id]) SHOW_BUILD[id](g, showData(id, it));
+  else (BUILD[id] || NEW_BUILD[id])(g);
   g.traverse((o) => { if (o.isMesh && !o.material.transparent && !o.userData.ns) o.castShadow = true; });
   return g;
 }

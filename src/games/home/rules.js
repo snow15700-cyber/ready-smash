@@ -8,7 +8,8 @@ export const FURN_PRICE = { bed: 1000, deskB: 700, chair: 300, rug: 500, lamp: 5
   // 3-5단계 새 가구 (✅ 12/18 사용자: 🏓 = 같은 급 생활 가구의 2배 · ❄️ = 2.5배) — 서버 SQL 136과 같게
   sofa: 900, coffeeTable: 400, bookshelf: 700, coatRack: 300, tvStand: 800, drawers: 500, dining: 1000, wallClock: 300,
   ppTable: 1800, netDivider: 1200, ballLamp: 1000, paddleChair: 1400, scoreClock: 800,
-  fireplace: 2500, rockingChair: 1750, furRug: 1250, firewood: 1000, wallShelf: 1250 };
+  fireplace: 2500, rockingChair: 1750, furRug: 1250, firewood: 1000, wallShelf: 1250,
+  paddleRack: 1200, trophyCase: 1600, recordFrame: 800 }; // 🏆 6-1 탁구 전시 (12/18 사용자 '보통')
 // 🎁 스타터팩 = 기본 8개 묶음 (따로 사면 4,400 → 3,000, 12/18 2배) · 세우는 액자(frameB)는 따로만
 export const STARTER = { price: 3000, items: ['bed', 'deskB', 'chair', 'rug', 'lamp', 'plant', 'tank', 'frame'] };
 // 🎁 테마 세트 묶음 (✅ 12/18 사용자: 약 30% 할인 · 한 사람 한 번만, 스타터팩처럼) — 서버 SQL 136과 같게

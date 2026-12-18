@@ -3,7 +3,11 @@
 //  · 집에 있는 동안 광장 3D는 쉼(main.js body.home-on) · 광장 채널은 그대로 → 내 상태 칸 'hm'(1 = 집에 있음, ⚠️ 바꾸지 않기)
 //    다른 사람 화면: 광장에서 내 캐릭터가 안 보이고, 👥 사람 목록에 '🏠 집에 있음'(탁구 초대 버튼 없음, Q17). 놀러 가기는 5단계
 //  · 경기·낚시·대어잡이·09시 중에는 못 들어감(하던 것 먼저)
-import { account, loadFurn, loadHome, myEquip, saveHomeDeco, saveHomeLayout } from '../../account.js';
+import { account, checkAch, loadFurn, loadHome, loadShop, myEquip, saveHomeDeco, saveHomeLayout } from '../../account.js';
+import { gotAch } from '../../ui/titles.js';
+import { ACH } from '../../achievements.js';
+import { ITEM, swatch } from '../../items.js';
+import { setShowSource, autoPaddles, isPaddle } from './furnitureShow.js';
 import { hud } from '../../ui/hud.js';
 import { myNick } from '../../ui/state.js';
 import { playUI } from '../../audio.js';
@@ -17,6 +21,31 @@ import { SURF_PRICE } from './rules.js';
 import { furnThumbs } from './homeDeco.js';
 import { WALLPAPERS, FLOORS, surfSwatch } from './surfaces.js';
 import { REALTY_FRONT } from './plazaRealty.js';
+
+// 🏆 6단계 전시 가구가 그릴 '내 기록' (furnitureShow.js) — 지금은 내 집만(5단계 놀러 오기 때 주인 기록으로)
+const ownedPaddles = () => [...(account.shop?.owned || [])].filter(isPaddle);
+setShowSource((id, it) => {
+  const P = account.player || {};
+  if (id === 'paddleRack') return { paddles: it?.p ? it.p.map((q) => (q && (q === 'paddle_red' || account.shop?.owned?.has(q)) ? q : null)) : autoPaddles(ownedPaddles()) };
+  if (id === 'trophyCase') {
+    const c = { g: 0, s: 0, b: 0 };
+    for (const k of account.ach?.got?.keys() || []) { const gr = ACH[k]?.grade; if (gr === 3) c.g++; else if (gr === 2) c.s++; else if (gr === 1) c.b++; }
+    return { cups: c };
+  }
+  if (id === 'recordFrame') {
+    const w = (P.wins_1v1 | 0) + (P.wins_2v2 | 0), l = (P.losses_1v1 | 0) + (P.losses_2v2 | 0);
+    return { rec: [['총 승리', `${w.toLocaleString('ko-KR')}승`], ['승률', w + l ? `${Math.round(w * 100 / (w + l))}%` : '-'], ['김제빵 랠리', (P.best_rally | 0).toLocaleString('ko-KR')]] };
+  }
+  return null;
+});
+// 전시 가구에 쓸 기록을 아직 안 불러왔으면 불러옴 (최대 2.5초 기다림)
+export async function showReady(ids) {
+  if (!account.loggedIn) return;
+  const need = new Set(ids), jobs = [];
+  if (need.has('paddleRack') && !account.shop) jobs.push(loadShop());
+  if (need.has('trophyCase') && !account.ach) jobs.push(checkAch().then((r) => { gotAch(r); return r; }));
+  if (jobs.length) await Promise.race([Promise.allSettled(jobs), wait(2500)]);
+}
 
 export const GARAGE_FRONT = toWorld(ISLAND_BUILDINGS.garage, 0, 3.4); // 섬 차고 셔터 앞 돌길 (나올 때 서는 곳)
 const OPEN_MS = 900, CLOSE_MS = 380;
@@ -49,9 +78,12 @@ function build() {
         <div class="hmd-row"><b>벽지</b><div class="hmd-sws" data-k="w"></div></div>
         <div class="hmd-row"><b>바닥</b><div class="hmd-sws" data-k="f"></div></div></div>
       <div class="hmd-held"><span class="hmd-hname"></span>
-        <button type="button" class="hmd-btn hmd-rot">🔄 돌리기</button><button type="button" class="hmd-btn hmd-stow">📥 넣기</button><button type="button" class="hmd-btn hmd-put">✔ 놓기</button></div>
+        <button type="button" class="hmd-btn hmd-pick">🏓 탁구채 고르기</button><button type="button" class="hmd-btn hmd-rot">🔄 돌리기</button><button type="button" class="hmd-btn hmd-stow">📥 넣기</button><button type="button" class="hmd-btn hmd-put">✔ 놓기</button></div>
       <div class="hmd-list"></div>
     </div>
+    <div class="hm-pick"><div class="hmp-box"><b>🏓 벽걸이에 걸 탁구채 <small>누른 순서대로 왼쪽부터 · 3개까지</small></b>
+      <div class="hmp-sel"></div><div class="hmp-list"></div>
+      <div class="hmp-btns"><button type="button" class="hmd-btn hmp-auto">✨ 등급 높은 순</button><span class="hmd-sp"></span><button type="button" class="hmd-btn hmp-ok">✔ 걸기</button></div></div></div>
     <p class="hm-help"></p>
     <button type="button" class="hm-exit">🚪 광장으로</button>
     <div class="hm-door"><div class="hm-frame"><i class="hm-panel"><b></b></i></div></div>`;
@@ -63,6 +95,14 @@ function build() {
   cover.querySelector('.hmd-done').addEventListener('click', () => { playUI('click'); finishEdit(); });
   cover.querySelector('.hmd-cancel').addEventListener('click', () => { playUI('click'); cancelEdit(); });
   cover.querySelector('.hmd-rot').addEventListener('click', () => { playUI('click'); view?.deco.rotate(); });
+  cover.querySelector('.hmd-pick').addEventListener('click', () => { playUI('click'); openPick(); });
+  cover.querySelector('.hm-pick').addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) { closePick(); return; }
+    const b = e.target.closest('[data-p]');
+    if (b) { playUI('click'); const id = b.dataset.p, i = pick.indexOf(id); if (i >= 0) pick.splice(i, 1); else if (pick.length < 3) pick.push(id); else hud.toast('3개까지 걸 수 있어요 · 걸린 것을 눌러 빼 주세요', 1600); renderPick(); return; }
+    if (e.target.closest('.hmp-auto')) { playUI('click'); view?.deco.setHeldPaddles(null); closePick(); return; }
+    if (e.target.closest('.hmp-ok')) { playUI('click'); view?.deco.setHeldPaddles(pick.length ? [...pick] : [null, null, null]); closePick(); }
+  });
   cover.querySelector('.hmd-stow').addEventListener('click', () => { playUI('click'); view?.deco.stow(); });
   cover.querySelector('.hmd-put').addEventListener('click', () => { if (view?.deco.place()) playUI('click'); });
   cover.querySelector('.hmd-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { playUI('click'); setTab(b.dataset.tab); } });
@@ -90,6 +130,21 @@ function setHelp(editing = false) {
     : (t ? '끌어서 돌리기 · 두 손가락으로 가까이/멀리 · 누른 곳으로 걷기' : '끌어서 돌리기 · 휠 가까이/멀리 · 클릭하거나 WASD로 걷기');
 }
 
+// ── 🏓 탁구채 벽걸이 고르기 (6-1, 12/18 사용자 '내가 고르기'): 벽걸이를 들고 있을 때 [🏓 탁구채 고르기]
+let pick = [];
+function openPick() {
+  const s = view?.deco.state();
+  if (!s || s.held !== 'paddleRack') return;
+  pick = (s.heldP || autoPaddles(ownedPaddles())).filter(Boolean);
+  cover.classList.add('picking'); renderPick();
+}
+function closePick() { cover?.classList.remove('picking'); }
+function renderPick() {
+  const all = [...new Set(['paddle_red', ...ownedPaddles()])].map((id) => ITEM[id]).filter(Boolean);
+  cover.querySelector('.hmp-sel').innerHTML = [0, 1, 2].map((i) => { const it = ITEM[pick[i]]; return `<span class="hmp-slot">${it ? `${swatch(it)}<em>${it.name}</em>` : '<em>빈 칸</em>'}</span>`; }).join('');
+  cover.querySelector('.hmp-list').innerHTML = all.map((it) => { const i = pick.indexOf(it.id); return `<button type="button" class="hmp-it g-${it.grade}${i >= 0 ? ' on' : ''}" data-p="${it.id}" title="${it.name}">${swatch(it)}${i >= 0 ? `<i>${i + 1}</i>` : ''}</button>`; }).join('');
+}
+
 // ── ✏️ 꾸미기 (3단계 ③): 가진 가구 목록 → 들기 → 격자에 놓기/돌리기/넣기 → [✅ 완료] = 서버에 한 번 저장
 let saving = false;
 async function startEdit() {
@@ -99,6 +154,8 @@ async function startEdit() {
     if (r.status !== 'ok') { hud.toast('잠깐 연결이 안 돼요. 다시 눌러 주세요', 2200); return; }
     if (!view) return;
   }
+  await showReady(['paddleRack', 'trophyCase']);
+  if (!view) return;
   decoSaved = normDeco(account.home?.deco); decoCur = normDeco(decoSaved); room = view.zoneHere(); tab = 'furn';
   view.deco.start();
   setTab('furn');
@@ -144,7 +201,8 @@ function renderDeco(s) {
   if (!cover) return;
   cover.classList.toggle('editing', s.editing);
   setHelp(s.editing);
-  if (!s.editing) { listKey = ''; return; }
+  if (!s.editing) { listKey = ''; closePick(); return; }
+  if (s.held !== 'paddleRack') closePick();
   const own = account.furn?.furn || {}, placed = s.count, total = Object.values(placed).reduce((a, b) => a + b, 0);
   cover.querySelector('.hmd-n').textContent = `놓은 가구 ${total}/${FURN_MAX}`;
   cover.querySelector('.hmd-done').textContent = saving ? '💾 저장 중…' : s.dirty || decoDirty() ? '✅ 완료(저장)' : '✅ 완료';
@@ -156,6 +214,7 @@ function renderDeco(s) {
     cover.querySelector('.hmd-hname').textContent = `${d.icon} ${d.name} ${s.ok ? '' : '· 🚫 여기엔 못 놓아요'}`;
     heldRow.classList.toggle('bad', !s.ok);
     cover.querySelector('.hmd-rot').disabled = !!d.wall;
+    cover.querySelector('.hmd-pick').style.display = s.held === 'paddleRack' ? '' : 'none';
   }
   const key = JSON.stringify([s.held, placed, own]);
   if (key === listKey) return; // 마우스를 움직일 때마다 다시 그리지 않게
@@ -186,7 +245,7 @@ async function finishEdit() {
   if (!view || view.deco !== deco) return;
   if (r.status === 'ok') { deco.stop(false); hud.toast('💾 꾸민 집을 저장했어요', 1800); return; }
   renderDeco(deco.state());
-  const why = r.status === 'not_owned' && r.id ? '🔒 아직 안 가진 벽지·바닥이에요 · 섬 가구점에서 살 수 있어요' : { not_owned: '가진 가구보다 많이 놓였어요 · 가구점 창을 다시 열어 확인해 주세요', too_many: `한 집에 ${FURN_MAX}개까지 놓을 수 있어요`, no_house: '집이 없어요 · 부동산에서 살 수 있어요', guest: '🔒 로그인이 필요해요' }[r.status];
+  const why = r.status === 'not_owned' && /^paddle_/.test(r.f || '') ? '🏓 안 가진 탁구채가 벽걸이에 걸려 있어요 · 다시 골라 주세요' : r.status === 'not_owned' && r.id ? '🔒 아직 안 가진 벽지·바닥이에요 · 섬 가구점에서 살 수 있어요' : { not_owned: '가진 가구보다 많이 놓였어요 · 가구점 창을 다시 열어 확인해 주세요', too_many: `한 집에 ${FURN_MAX}개까지 놓을 수 있어요`, no_house: '집이 없어요 · 부동산에서 살 수 있어요', guest: '🔒 로그인이 필요해요' }[r.status];
   hud.toast(why || '저장하지 못했어요 · 잠깐 뒤 다시 눌러 주세요', 2600);
 }
 function cancelEdit() {
@@ -242,6 +301,7 @@ async function go(plan, m) {
   plazaApi.sendInfo?.(); // 다른 사람에게 '🏠 집에 있음'
   try {
     view?.dispose();
+    if (m === 'own') await showReady((account.home?.layout || []).map((e) => e.f));
     const { createHomeView } = await import('./homeView.js');
     // 들어갈 때마다 새 그림판 (나올 때 그래픽 연결을 완전히 놓아서, 같은 그림판은 다시 못 씀)
     const cv = document.createElement('canvas'); cv.className = 'hm-cv';

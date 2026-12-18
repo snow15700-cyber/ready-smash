@@ -3,7 +3,7 @@
 //   · 러그(flat)는 다른 러그와만 겹침 검사(러그 위에 가구 OK) · 액자 B(on)는 책상 위에 올리면 책상 위로(t = 1)
 //   · 문 앞(폭 × 앞뒤 0.7m)은 비워 둠(못 나가게 막히지 않게) · 벽을 뚫고 놓을 수 없음
 //   · 천장 등(hang, 3-5 🏓 탁구공 등 — 12/18 사용자)은 방 안 아무 칸 위에 매달기: 걷기·다른 가구를 막지 않고 등끼리만 겹침 검사
-// 저장 형식(서버 124): { f, x, z, r, t } — x·z = 0.25m 단위 정수(벽 가구는 벽 가운데 줄 위 점), r = 90도 돌린 횟수(0 = 앞이 +z)
+// 저장 형식(서버 124): { f, x, z, r, t } (+ 🏓 탁구채 벽걸이만 p = 고른 탁구채 id 3칸, 서버 137) — x·z = 0.25m 단위 정수(벽 가구는 벽 가운데 줄 위 점), r = 90도 돌린 횟수(0 = 앞이 +z)
 import * as THREE from 'three';
 import { FURNITURE, makeFurniture } from './furniture.js';
 import { WALL_T } from './homeBuild.js';
@@ -91,7 +91,7 @@ export function createDeco(o) {
   let held = null; // { f, r, x, z, t, wall, ok, from(원래 자리 — 놓인 것을 집었을 때), obj, own, mark }
   let editing = false, snap0 = '[]';
   const change = () => o.onChange?.(state());
-  const state = () => ({ editing, held: held?.f || null, ok: !!held?.ok, dirty: editing && JSON.stringify(layout()) !== snap0, count: counts() });
+  const state = () => ({ editing, held: held?.f || null, heldP: held?.p || null, ok: !!held?.ok, dirty: editing && JSON.stringify(layout()) !== snap0, count: counts() });
   function counts() { const c = {}; for (const it of items) c[it.f] = (c[it.f] || 0) + 1; if (held) c[held.f] = (c[held.f] || 0) + 1; return c; }
 
   // 바닥 가구 네모
@@ -179,7 +179,7 @@ export function createDeco(o) {
   }
   function draw(it) {
     dropObj(it.obj);
-    it.obj = makeFurniture(it.f);
+    it.obj = makeFurniture(it.f, it);
     it.obj.userData.deco = it;
     place(it.obj, it);
     root.add(it.obj);
@@ -195,6 +195,7 @@ export function createDeco(o) {
       if (!d) continue;
       const x = e.x / 4, z = e.z / 4, r = (e.r | 0) & 3;
       const it = { f: e.f, x, z, r, t: e.t ? 1 : 0 };
+      if (Array.isArray(e.p)) it.p = e.p.slice(0, 3).map((q) => (typeof q === 'string' ? q : null));
       if (d.wall) { // 그 점을 지나는 벽 찾기 (앞 방향과 수직)
         const [nx, nz] = DIRS[r];
         const H = hang.find((h) => Math.abs(h.ux * nx + h.uz * nz) < 0.01 && Math.abs((x - h.w.a[0]) * h.uz - (z - h.w.a[1]) * h.ux) < 0.02);
@@ -206,7 +207,7 @@ export function createDeco(o) {
     }
     lights();
   }
-  const layout = () => items.map((it) => ({ f: it.f, x: Math.round(it.x * 4), z: Math.round(it.z * 4), r: it.r, t: it.t ? 1 : 0 }));
+  const layout = () => items.map((it) => { const e = { f: it.f, x: Math.round(it.x * 4), z: Math.round(it.z * 4), r: it.r, t: it.t ? 1 : 0 }; if (it.p) e.p = it.p; return e; });
   // 걷기를 막는 네모 (러그·벽 가구·책상 위 빼고, 조금 작게)
   const blocks = () => items.filter((it) => !it.wall && !it.t && !FURN_BY_ID[it.f].flat && !FURN_BY_ID[it.f].hang).map((it) => { const R = rectOf(it.f, it.x, it.z, it.r); return [R[0] + 0.06, R[1] + 0.06, R[2] - 0.06, R[3] - 0.06]; });
 
@@ -215,11 +216,11 @@ export function createDeco(o) {
   function holdNew(f, from = null) {
     dropHeld();
     const d = FURN_BY_ID[f];
-    const obj = makeFurniture(f), own = ghostify(obj);
+    const obj = makeFurniture(f, from || { f }), own = ghostify(obj);
     const mark = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), markMat); mark.renderOrder = 3;
     if (!d.wall) mark.rotation.x = -Math.PI / 2;
     root.add(obj); root.add(mark);
-    held = { f, r: from?.r ?? 0, x: 0, z: 0, t: 0, wall: null, u: 0, ok: false, from, obj, own, mark };
+    held = { f, r: from?.r ?? 0, x: 0, z: 0, t: 0, wall: null, u: 0, ok: false, from, obj, own, mark, p: from?.p };
     if (from) { Object.assign(held, { x: from.x, z: from.z, r: from.r, t: from.t, wall: from.wall || null, u: from.u, nx: from.nx, nz: from.nz }); evalHeld(); }
     else autoSpot();
     change();
@@ -363,10 +364,19 @@ export function createDeco(o) {
       return true;
     },
     hover(ndc) { if (editing && held) moveTo(aim(ndc)); },
+    // 🏓 들고 있는 탁구채 벽걸이에 걸 탁구채 (null = 등급 높은 순 저절로)
+    setHeldPaddles(p) {
+      if (!held || held.f !== 'paddleRack') return;
+      held.p = p ? p.slice(0, 3) : undefined;
+      dropObj(held.obj); for (const m of held.own) m.dispose();
+      held.obj = makeFurniture(held.f, held); held.own = ghostify(held.obj); root.add(held.obj);
+      evalHeld();
+    },
     place() {
       if (!held) return false;
       if (!held.ok) { o.onMsg?.('🚫 여기엔 놓을 수 없어요'); return false; }
       const it = { f: held.f, x: held.x, z: held.z, r: held.r, t: held.t };
+      if (held.p) it.p = held.p;
       if (held.wall) Object.assign(it, { wall: held.wall, u: held.u, nx: held.nx, nz: held.nz });
       dropHeld();
       items.push(it); draw(it); lights();
@@ -390,7 +400,7 @@ export function createDeco(o) {
       if (from) { items.push(from); draw(from); lights(); }
       change();
     },
-    tick(t) { for (const it of items) it.obj?.userData.tick?.(t); },
+    tick(t) { for (const it of items) it.obj?.userData.tick?.(t); held?.obj?.userData.tick?.(t); },
     dispose() { dropHeld(); for (const it of items) dropObj(it.obj); scene.remove(root); markMat.dispose(); },
   };
   return api;
