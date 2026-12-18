@@ -188,6 +188,11 @@ function bigCard(b) {
 // 👨‍💻 개발자 물고기는 연말이 끝나도 낚임(SQL 117) → 기본 줄에, 🎄 표시 없이
 const xmasOnly = (s) => s.cond === 'xmas' && s.id !== 'xm_dev';
 const sep = (g, text, cls = '') => g.insertAdjacentHTML('beforeend', `<div class="sep ${cls}">${text}</div>`);
+// 📚 도감 책장(🏠 내 집 6-2): 물고기 탭 '잡은 것 / 전체' — 도감 창 위 숫자와 같게. srv = 서버 도감을 받았나
+export function dexProgress() {
+  const list = SPECIES.filter((s) => !xmasOnly(s) || SEASON_XMAS || dex[s.id]?.n || seen.has(s.id));
+  return { got: list.filter((s) => dex[s.id]?.n || seen.has(s.id)).length + BIG.filter((b) => bigDex[b.act]?.n).length, total: list.length + BIG.length, ok: srv === 'ok' || !online };
+}
 function render() {
   const raw = tab === 'fish' ? SPECIES : JUNK;
   const list = raw.filter((s) => !xmasOnly(s) || SEASON_XMAS || dex[s.id]?.n || seen.has(s.id));

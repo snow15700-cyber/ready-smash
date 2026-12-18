@@ -95,26 +95,48 @@ export const NEW_BUILD = {
     const h = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.008, 6, 12, Math.PI), toon(C.cream)); h.position.set(0.21, 0.5, 0.08); h.rotation.z = -Math.PI / 2; g.add(h);
   },
   // 📚 책장 (1.0 × 0.5, 높이 1.6) — 3칸 · 알록달록 책(세운 것·눕힌 것)
-  bookshelf(g) {
+  // 📚 도감 책장 (6-2, 12/18 사용자: 책장을 도감 책장으로) — 3칸 나무 책장 · 낚시 도감을 채운 만큼 책이 아래 칸부터 꽂힘(물고기 띠)
+  //   data.dex = { got, total } · 다 채우면 맨 위에 금빛 책 + 반짝 · 하나도 없으면 빈 칸에 작은 물고기 인형 하나 · 위에 작은 어항
+  bookshelf(g, data) {
     const w = toon(C.wood), wd = toon(C.woodDark), W = 0.9, H = 1.6, D = 0.4;
     for (const sx of [-1, 1]) rbox(g, 0.05, H, D, w, sx * (W / 2 - 0.025), H / 2, 0, 0.02);
     rbox(g, W, 0.05, D, w, 0, H - 0.025, 0, 0.02); rbox(g, W, 0.08, D, w, 0, 0.04, 0, 0.02);
     rbox(g, W - 0.04, H - 0.06, 0.02, wd, 0, H / 2, -D / 2 + 0.01, 0.005);
     const shelves = [0.08, 0.58, 1.08];
     for (const y of shelves.slice(1)) rbox(g, W - 0.08, 0.04, D - 0.04, w, 0, y, 0, 0.01);
-    const cols = [C.red, C.blue, 0xe8a23c, C.mint, 0x8fb8de, 0xf2b294, 0x5c8fd0];
-    const r = seeded(21);
-    shelves.forEach((y0, s) => {
+    const cols = [C.red, C.blue, 0xe8a23c, C.mint, 0x8fb8de, 0xf2b294, 0x5c8fd0, 0x3f9a8f];
+    const dx = data?.dex || { got: 0, total: 1 }, full = dx.total > 0 && dx.got >= dx.total;
+    const PER = 9, n = Math.round(Math.min(1, dx.got / Math.max(1, dx.total)) * PER * 3);
+    const r = seeded(21), band = toon(0xfbf3e2), fishM = toon(0x2f3d5c);
+    let left = n;
+    shelves.forEach((y0) => {
       let x = -W / 2 + 0.07;
-      if (s === 1) { for (let i = 0; i < 3; i++) rbox(g, 0.3, 0.05, 0.24, toon(cols[(i + 2) % 7]), -0.22 + (i % 2) * 0.02, y0 + 0.045 + i * 0.052, 0.02, 0.01); x = 0.0; } // 눕힌 책 더미
-      const n = s === 1 ? 3 : 5;
-      for (let i = 0; i < n; i++) {
-        const bw = 0.05 + r() * 0.03, bh = 0.26 + r() * 0.12, lean = i === n - 1 ? -0.25 : 0;
-        const b = rbox(g, bw, bh, 0.26, toon(cols[Math.floor(r() * 7)]), x + bw / 2, y0 + 0.02 + bh / 2, 0.02, 0.01);
-        if (lean) { b.rotation.z = lean; b.position.x += 0.04; b.position.y -= 0.01; }
-        x += bw + 0.008;
+      const k = Math.min(PER, left); left -= k;
+      for (let i = 0; i < k; i++) {
+        const bw = 0.06 + r() * 0.025, bh = 0.27 + r() * 0.12, gold = full && y0 === shelves[2] && i === k - 1;
+        const col = gold ? C.gold : cols[Math.floor(r() * cols.length)];
+        rbox(g, bw, bh, 0.26, toon(col), x + bw / 2, y0 + 0.02 + bh / 2, 0.02, 0.01);
+        rbox(g, bw + 0.002, 0.035, 0.262, band, x + bw / 2, y0 + 0.02 + bh * 0.62, 0.02, 0.004); // 등의 흰 띠
+        const f = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.03, 3), gold ? toon(0xb5781f) : fishM); f.rotation.z = Math.PI / 2; f.position.set(x + bw / 2, y0 + 0.02 + bh * 0.62, 0.152); f.userData.ns = true; g.add(f); // 띠 위 작은 물고기
+        x += bw + 0.006;
       }
     });
+    if (!n) { // 빈 책장: 물고기 인형 하나
+      const fx = 0, fy = shelves[0] + 0.02;
+      ball(g, 0.06, toon(0xff9a5a), fx, fy + 0.07, 0.02, 12).scale.set(1.4, 0.9, 0.6);
+      const t = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.07, 4), toon(0xff9a5a)); t.rotation.z = -Math.PI / 2; t.position.set(fx - 0.11, fy + 0.07, 0.02); g.add(t);
+    }
+    // 위: 작은 어항
+    const bx = 0.22, by = H;
+    const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.1, 18, 12, 0, Math.PI * 2, 0.5, Math.PI - 0.5), glassMat()); bowl.position.set(bx, by + 0.09, 0.02); g.add(bowl);
+    const water = new THREE.Mesh(new THREE.SphereGeometry(0.088, 16, 10, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55 - 0.5), new THREE.MeshBasicMaterial({ color: 0x8fd3f0, transparent: true, opacity: 0.55 })); water.position.copy(bowl.position); g.add(water);
+    const gf = ball(g, 0.025, toon(0xff8a3d), bx, by + 0.07, 0.02, 8); gf.scale.set(1.4, 0.9, 0.7); gf.userData.ns = true;
+    const ticks = [(t) => { gf.position.x = bx + Math.sin(t * 0.9) * 0.04; gf.rotation.y = Math.cos(t * 0.9) > 0 ? 0 : Math.PI; }];
+    if (full) { // 다 채움: 금빛 반짝
+      const sp = new THREE.PointLight(0xffd25a, 0.25, 1.2, 2); sp.position.set(0.3, shelves[2] + 0.3, 0.3); g.add(sp);
+      ticks.push((t) => { sp.intensity = 0.2 + Math.sin(t * 2) * 0.08; });
+    }
+    g.userData.tick = (t) => { for (const f of ticks) f(t); };
   },
   // 🧥 옷걸이 (0.5 × 0.5, 높이 1.7) — 둥근 받침 · 가지 4개 · 줄무늬 목도리 · 모자
   coatRack(g) {
@@ -380,7 +402,7 @@ export const NEW_BUILD = {
 export const NEW_FURNITURE = [
   { id: 'sofa', name: '2인 소파', icon: '🛋️', w: 1.5, d: 1.0, h: 0.82, note: '산호색 2인 소파 · 둥근 팔걸이 · 크림 쿠션 2개' },
   { id: 'coffeeTable', name: '낮은 둥근 탁자', icon: '☕', w: 1.0, d: 1.0, h: 0.53, note: '다리 넷 둥근 탁자 · 머그잔과 받침' },
-  { id: 'bookshelf', name: '책장', icon: '📚', w: 1.0, d: 0.5, h: 1.6, note: '3칸 나무 책장 · 알록달록 책' },
+  { id: 'bookshelf', name: '도감 책장', icon: '📚', w: 1.0, d: 0.5, h: 1.6, show: 'fish', note: '🎣 낚시 도감을 채운 만큼 책이 꽂혀요 · 집에서 누르면 내 도감이 열려요' },
   { id: 'coatRack', name: '옷걸이', icon: '🧥', w: 0.5, d: 0.5, h: 1.72, note: '둥근 받침 옷걸이 · 줄무늬 목도리와 모자' },
   { id: 'tvStand', name: 'TV장', icon: '📺', w: 1.0, d: 0.5, h: 1.15, note: '나무 TV장 + 안테나 달린 옛날 TV' },
   { id: 'drawers', name: '서랍장', icon: '🗄️', w: 0.5, d: 0.5, h: 0.9, note: '서랍 3칸 · 빨강·파랑·주황 손잡이' },
@@ -398,9 +420,9 @@ export const NEW_FURNITURE = [
   { id: 'wallShelf', name: '벽 선반', icon: '🧸', w: 1.0, d: 0, h: 0.4, wall: true, set: 'winter', note: '스노볼(눈이 내려요)·머그잔·솔방울 · 벽 칸에만 놓여요' },
 ];
 
-export function makeNewFurniture(id) {
+export function makeNewFurniture(id, data) {
   const g = new THREE.Group(); g.userData.furn = id;
-  NEW_BUILD[id](g);
+  NEW_BUILD[id](g, data);
   g.traverse((o) => { if (o.isMesh && !o.material.transparent && !o.userData.ns) o.castShadow = true; });
   return g;
 }

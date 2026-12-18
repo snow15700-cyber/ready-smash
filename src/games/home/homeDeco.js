@@ -337,6 +337,7 @@ export function createDeco(o) {
 
   const api = {
     root, items, layout, setLayout, blocks, state,
+    pick: (ndc) => pickAt(ndc), // 꾸미기 아닐 때 누른 가구 (📚 도감 책장 → 도감)
     get editing() { return editing; },
     start() { editing = true; snap0 = JSON.stringify(layout()); change(); },
     // 완료(저장 뒤) · 취소(원래대로)

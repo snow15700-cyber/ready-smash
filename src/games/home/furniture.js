@@ -154,8 +154,7 @@ export const FURNITURE = [
 // it = 놓인 가구 줄(전시 가구는 그 줄 + 내 기록으로 그림, 없으면 내 기록만)
 export function makeFurniture(id, it) {
   const g = new THREE.Group(); g.userData.furn = id;
-  if (SHOW_BUILD[id]) SHOW_BUILD[id](g, showData(id, it));
-  else (BUILD[id] || NEW_BUILD[id])(g);
+  (SHOW_BUILD[id] || BUILD[id] || NEW_BUILD[id])(g, showData(id, it));
   g.traverse((o) => { if (o.isMesh && !o.material.transparent && !o.userData.ns) o.castShadow = true; });
   return g;
 }

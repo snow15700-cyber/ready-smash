@@ -10,7 +10,7 @@ const Y = 0.05, WALL_Y = 1.55;
 const byId = Object.fromEntries([...NEW_FURNITURE, ...SHOW_FURNITURE].map((f) => [f.id, f]));
 const SHOW = new Set(SHOW_FURNITURE.map((f) => f.id));
 function put(root, id, x, z, ry = 0, y, data) {
-  const f = SHOW.has(id) ? makeShowFurniture(id, data) : byId[id] ? makeNewFurniture(id) : makeFurniture(id);
+  const f = SHOW.has(id) ? makeShowFurniture(id, data) : byId[id] ? makeNewFurniture(id, data) : makeFurniture(id);
   f.position.set(x, y ?? (byId[id]?.wall ? WALL_Y : Y), z); f.rotation.y = ry; root.add(f);
   return f;
 }
@@ -83,6 +83,14 @@ export const NEW_FURN_VIEWS = [
     build: (k) => sheet(k, [['paddleRack', -2.4, -1.1], ['trophyCase', 0, -0.8], ['recordFrame', 2.4, -1.1]], 7.4, 3.4,
       { target: [0, 0.8, -0.9], dir: [0.3, 0.42, 1], dist: 10.5 },
       { paddles: [null, 'paddle_red', null], cups: {}, rec: [['총 승리', '0승'], ['랭킹', '-'], ['김제빵 랠리', '0']] }) },
+  { id: 'E-5', size: 'E', ref: 'E-1', name: '📚 도감 책장', note: '도감 0% · 60%(보기 값) · 100%(금빛 책) — 기존 책장이 도감 책장으로',
+    build(k) {
+      const r = sheet(k, [], 7.4, 3.4, { target: [0, 0.9, -0.8], dir: [0.25, 0.3, 1], dist: 9.5 });
+      put(k.root, 'bookshelf', -2.2, -0.8, 0, undefined, { dex: { got: 0, total: 30 } });
+      put(k.root, 'bookshelf', 0, -0.8, 0, undefined, { dex: { got: 18, total: 30 } });
+      put(k.root, 'bookshelf', 2.2, -0.8, 0, undefined, { dex: { got: 30, total: 30 } });
+      return r;
+    } },
   { id: 'E-4', size: 'E', ref: 'E-1', name: '원룸에 놓기', note: '방 장면 느낌 — 벽걸이·액자는 벽에, 트로피 장은 벽 앞에',
     build(k) {
       plan('1-A').build(k);

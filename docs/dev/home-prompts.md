@@ -101,17 +101,17 @@
 2. (시트, 다른 느낌) `A game item sheet of 3 cute chunky table tennis trophy furniture pieces, warm wood and cream with red, blue and gold accents, plain light background, same three-quarter angle and scale: a wall pegboard with three hanging paddles and a small ball basket, a short round-topped display cabinet with glowing glass shelves full of tiny trophies, a wall plaque board with three blank medal slots (no text)`
 3. (방 장면) `A cozy table tennis fan room seen from a three-quarter view from above with the front walls cut away like a dollhouse, three paddles displayed on a wooden wall rack with one golden paddle glowing, a glass trophy cabinet full of small gold, silver and bronze cups against the wall, a framed record board with blank panels next to it, a chubby round-headed toy figure character proudly looking at the trophies`
 
-### E-2. 🎣 낚시 전시 2개 (6-2) — 도감 책장 · 어탁 액자
-> 도감 책장 = 도감을 채운 만큼 책이 꽂힘(누르면 도감 창) · 어탁 액자 = 내 최고 월척을 먹물로 찍은 그림 + 이름·길이·날짜(글자는 코드로).
-1. (시트) `A neat game item sheet of 2 fishing trophy furniture pieces for a cozy home, plain light cream background, evenly spaced in one row, each shown alone from the same three-quarter top-down angle at the same scale: a short wooden bookshelf for a fish encyclopedia, its shelves filled with colorful book spines decorated with tiny fish icons, a small fishing rod leaning on its side and a little glass fishbowl on top; a wide wooden wall frame holding a traditional Japanese gyotaku fish ink print, a big fish stamped in dark ink on rice paper with a small red seal stamp and a blank label strip at the bottom (no text)`
-2. (시트, 다른 느낌) `A game item sheet of 2 cute chunky fishing themed furniture pieces, warm wood, sea blue and cream with small orange accents, plain light background, same three-quarter angle and scale: a rounded bookcase whose top is shaped like a wave with books about fish in many colors and a tiny anchor ornament, a wall-mounted fish print frame with a navy ink fish on white paper and a rope border (no text)`
-3. (방 장면) `A cozy angler's room seen from a three-quarter view from above with the front walls cut away like a dollhouse, a wooden fish encyclopedia bookshelf full of colorful books against the wall, a framed gyotaku ink fish print hanging above it, a small fish tank nearby, a chubby round-headed toy figure character holding a fishing rod and smiling at the print`
+### E-2. 🐟 큰 수조 (6-3) — 1.5×0.5m, 물고기 8마리
+> 12/18 사용자: 어탁 액자는 안 만듦 · 도감 책장은 원래 책장을 바꿈(그림 없이) · 큰 수조는 새로 만듦(작은 수조는 이미 있음, 둘이 어울리게). 물고기는 낚시 물고기 모델을 코드로 넣으니 그림 속 물고기는 참고만.
+1. (시트) `A neat game item sheet of 2 home aquarium furniture pieces side by side, plain light cream background, same three-quarter top-down angle and same scale: a small glass fish tank on a short wooden cabinet, and a long wide glass aquarium on a low wooden cabinet about one and a half times longer, with sand, smooth pebbles, green water plants, a little treasure chest and bubbles, a few colorful cartoon fish swimming inside, soft blue water glow, matching warm wood style`
+2. (시트, 다른 느낌) `A game item of one long cute chunky aquarium furniture piece for a cozy room, rounded glass corners, warm wood cabinet with small drawers, sea blue water, white sand, coral-like plants, a tiny lighthouse ornament, eight colorful cartoon fish of different sizes, plain light background, three-quarter top-down view`
+3. (방 장면) `A cozy room seen from a three-quarter view from above with the front walls cut away like a dollhouse, a long wooden aquarium cabinet against the wall glowing soft blue with many colorful fish swimming, a small fish tank on a side table, a chubby round-headed toy figure character pressing its hands to the glass watching the fish`
 
 ### 고른 그림 (6단계)
 | 컷 | 파일 | 고른 까닭 |
 |---|---|---|
 | E-1 🏓 탁구 전시 3개 | `ref/home/E-1-pong-show.jpg` | 사용자가 뽑은 1장(12/18) |
-| E-2 🎣 낚시 전시 2개 | `ref/home/E-2-fish-show.jpg` | ❓ |
+| E-2 🐟 큰 수조 | `ref/home/E-2-big-tank.jpg` | ❓ |
 
 ---
 

@@ -3,7 +3,7 @@
 //  · 집에 있는 동안 광장 3D는 쉼(main.js body.home-on) · 광장 채널은 그대로 → 내 상태 칸 'hm'(1 = 집에 있음, ⚠️ 바꾸지 않기)
 //    다른 사람 화면: 광장에서 내 캐릭터가 안 보이고, 👥 사람 목록에 '🏠 집에 있음'(탁구 초대 버튼 없음, Q17). 놀러 가기는 5단계
 //  · 경기·낚시·대어잡이·09시 중에는 못 들어감(하던 것 먼저)
-import { account, checkAch, loadFurn, loadHome, loadShop, myEquip, saveHomeDeco, saveHomeLayout } from '../../account.js';
+import { account, checkAch, fishDex, fishDexImport, loadFurn, loadHome, loadShop, myEquip, saveHomeDeco, saveHomeLayout } from '../../account.js';
 import { gotAch } from '../../ui/titles.js';
 import { ACH } from '../../achievements.js';
 import { ITEM, swatch } from '../../items.js';
@@ -36,14 +36,17 @@ setShowSource((id, it) => {
     const w = (P.wins_1v1 | 0) + (P.wins_2v2 | 0), l = (P.losses_1v1 | 0) + (P.losses_2v2 | 0);
     return { rec: [['총 승리', `${w.toLocaleString('ko-KR')}승`], ['승률', w + l ? `${Math.round(w * 100 / (w + l))}%` : '-'], ['김제빵 랠리', (P.best_rally | 0).toLocaleString('ko-KR')]] };
   }
+  if (id === 'bookshelf') return dexMod ? { dex: dexMod.dexProgress() } : { dex: { got: 0, total: 1 } };
   return null;
 });
+let dexMod = null; // 🎣 낚시 도감 (games/fishing/dex.js — 📚 도감 책장 · 누르면 도감 창)
 // 전시 가구에 쓸 기록을 아직 안 불러왔으면 불러옴 (최대 2.5초 기다림)
 export async function showReady(ids) {
   if (!account.loggedIn) return;
   const need = new Set(ids), jobs = [];
   if (need.has('paddleRack') && !account.shop) jobs.push(loadShop());
   if (need.has('trophyCase') && !account.ach) jobs.push(checkAch().then((r) => { gotAch(r); return r; }));
+  if (need.has('bookshelf')) jobs.push((async () => { const fresh = !dexMod; dexMod ||= await import('../fishing/dex.js'); if (fresh || !dexMod.dexProgress().ok) await dexMod.useServerDex(fishDex, fishDexImport); })());
   if (jobs.length) await Promise.race([Promise.allSettled(jobs), wait(2500)]);
 }
 
@@ -130,6 +133,14 @@ function setHelp(editing = false) {
     : (t ? '끌어서 돌리기 · 두 손가락으로 가까이/멀리 · 누른 곳으로 걷기' : '끌어서 돌리기 · 휠 가까이/멀리 · 클릭하거나 WASD로 걷기');
 }
 
+// 집에서 놓인 가구를 누름 (꾸미기 아닐 때) → true면 걷지 않음
+function useFurn(it) {
+  if (it.f !== 'bookshelf') return false;
+  playUI('click');
+  (async () => { dexMod ||= await import('../fishing/dex.js'); if (account.loggedIn) dexMod.useServerDex(fishDex, fishDexImport); dexMod.openDex(); })().catch(() => hud.toast('도감을 열지 못했어요', 1600));
+  return true;
+}
+
 // ── 🏓 탁구채 벽걸이 고르기 (6-1, 12/18 사용자 '내가 고르기'): 벽걸이를 들고 있을 때 [🏓 탁구채 고르기]
 let pick = [];
 function openPick() {
@@ -154,7 +165,7 @@ async function startEdit() {
     if (r.status !== 'ok') { hud.toast('잠깐 연결이 안 돼요. 다시 눌러 주세요', 2200); return; }
     if (!view) return;
   }
-  await showReady(['paddleRack', 'trophyCase']);
+  await showReady(['paddleRack', 'trophyCase', 'bookshelf']);
   if (!view) return;
   decoSaved = normDeco(account.home?.deco); decoCur = normDeco(decoSaved); room = view.zoneHere(); tab = 'furn';
   view.deco.start();
@@ -307,7 +318,7 @@ async function go(plan, m) {
     const cv = document.createElement('canvas'); cv.className = 'hm-cv';
     cover.querySelector('.hm-cv').replaceWith(cv);
     cover.classList.remove('editing');
-    view = createHomeView(cv, { plan, look: myEquip(), nick: myNick(), onPov: setPov, layout: m === 'own' ? account.home?.layout || [] : [], deco: m === 'own' ? account.home?.deco || [] : [], onDeco: renderDeco, onMsg: (t) => hud.toast(t, 1800) });
+    view = createHomeView(cv, { plan, look: myEquip(), nick: myNick(), onPov: setPov, layout: m === 'own' ? account.home?.layout || [] : [], deco: m === 'own' ? account.home?.deco || [] : [], onDeco: renderDeco, onMsg: (t) => hud.toast(t, 1800), onUse: useFurn });
     setPov(false);
     view.start();
   } catch (e) {

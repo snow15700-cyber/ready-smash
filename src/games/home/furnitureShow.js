@@ -13,7 +13,8 @@ import { ITEM, makePaddle } from '../../items.js';
 export const SHOW_SAMPLE = {
   paddles: ['paddle_red', 'paddle_gold', 'paddle_blue'],
   cups: { g: 3, s: 4, b: 5 },
-  rec: [['총 승리', '42승'], ['랭킹', '3위'], ['김제빵 랠리', '128']],
+  rec: [['총 승리', '42승'], ['승률', '64%'], ['김제빵 랠리', '128']],
+  dex: { got: 18, total: 30 },
 };
 const GOLD = 0xf2c14e, SILVER = 0xc9d0d8, BRONZE = 0xcf8a55;
 const GLOW = new Set(['rare', 'legend', 'myth']);

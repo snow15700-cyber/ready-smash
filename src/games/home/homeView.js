@@ -109,7 +109,7 @@ function walkRules(kit, extra = []) {
   return { ok, nearest, route, clear, bounds: [x0, z0, x1, z1] };
 }
 
-/* 집 장면 만들기 — canvas에 그림. o: { plan, look, nick, layout, deco(🎨 방마다 벽지·바닥), onPov, onDeco(state), onMsg(text) } → { start(), stop(), dispose(), deco, debug } */
+/* 집 장면 만들기 — canvas에 그림. o: { plan, look, nick, layout, deco(🎨 방마다 벽지·바닥), onPov, onDeco(state), onMsg(text), onUse(놓인 가구) → true면 걷지 않음 } → { start(), stop(), dispose(), deco, debug } */
 export function createHomeView(canvas, o) {
   const ren = new THREE.WebGLRenderer({ canvas, antialias: true });
   ren.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -249,6 +249,7 @@ export function createHomeView(canvas, o) {
     if (!on || p.moved || p.btn !== 0 || performance.now() - p.t0 > 900) return;
     ndcOf(e);
     if (deco.editing && deco.tap(ndc, e.pointerType !== 'mouse')) return; // ✏️ 가구 집기·놓기 (빈 곳이면 걷기)
+    if (!deco.editing && o.onUse) { const it = deco.pick(ndc); if (it && o.onUse(it)) return; } // 누르면 무언가 하는 가구 (📚 도감 책장)
     ray.setFromCamera(ndc, camera);
     if (ray.ray.intersectPlane(floor, hit)) walkTo(hit.x, hit.z);
   };
