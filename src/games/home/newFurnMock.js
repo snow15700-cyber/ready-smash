@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { HOUSE_PLANS } from './plans.js';
 import { NEW_FURNITURE, makeNewFurniture } from './furnitureNew.js';
-import { makeFurniture, buildSmallTank } from './furniture.js';
+import { makeFurniture } from './furniture.js';
 import { SHOW_FURNITURE, makeShowFurniture } from './furnitureShow.js';
 import { TANK_BUILD, TANK_SAMPLE } from './furnitureTank.js';
 import { COL, rbox, toon, wall } from './homeBuild.js';
@@ -11,7 +11,7 @@ const Y = 0.05, WALL_Y = 1.55;
 const byId = Object.fromEntries([...NEW_FURNITURE, ...SHOW_FURNITURE].map((f) => [f.id, f]));
 const SHOW = new Set(SHOW_FURNITURE.map((f) => f.id));
 function put(root, id, x, z, ry = 0, y, data) {
-  if (TANK_BUILD[id] || id === 'tank') { const f = new THREE.Group(); (TANK_BUILD[id] || buildSmallTank)(f, data); f.position.set(x, y ?? Y, z); f.rotation.y = ry; f.traverse((o) => { if (o.isMesh && !o.userData.ns) { o.castShadow = true; o.receiveShadow = true; } }); root.add(f); return f; }
+  if (TANK_BUILD[id]) { const f = new THREE.Group(); TANK_BUILD[id](f, data); f.position.set(x, y ?? Y, z); f.rotation.y = ry; f.traverse((o) => { if (o.isMesh && !o.userData.ns) { o.castShadow = true; o.receiveShadow = true; } }); root.add(f); return f; }
   const f = SHOW.has(id) ? makeShowFurniture(id, data) : byId[id] ? makeNewFurniture(id, data) : makeFurniture(id);
   f.position.set(x, y ?? (byId[id]?.wall ? WALL_Y : Y), z); f.rotation.y = ry; root.add(f);
   return f;
@@ -93,20 +93,20 @@ export const NEW_FURN_VIEWS = [
       put(k.root, 'bookshelf', 2.2, -0.8, 0, undefined, { dex: { got: 30, total: 30 } });
       return r;
     } },
-  { id: 'E-6', size: 'E', ref: 'E-2', name: '🐟 수조 3가지', note: 'A 지금 작은 수조(진짜 물고기 3) · B 그림처럼 새 작은 수조(3) · C 큰 수조 1.5m(8) — 물고기는 보기 값',
+  { id: 'E-6', size: 'E', ref: 'E-2', name: '🐟 수조', note: '작은 수조(3마리) · 빈 작은 수조 · 큰 수조 1.5m(8마리) — 물고기는 보기 값 · 진짜 낚시 물고기가 헤엄침',
     build(k) {
       const r = sheet(k, [], 7.4, 3.4, { target: [-0.45, 0.6, -0.8], dir: [0.3, 0.6, 1], dist: 7.4 });
       const lab = (t, x) => { const s = label(t); s.scale.multiplyScalar(0.8); s.position.set(x, 0.1, -0.1); k.root.add(s); };
-      put(k.root, 'tank', -2.1, -0.8, 0, undefined, { fish: TANK_SAMPLE.tank }); lab('A 지금 작은 수조', -2.1);
-      put(k.root, 'tankPic', -0.7, -0.8, 0, undefined, { fish: TANK_SAMPLE.tank }); lab('B 새 작은 수조', -0.7);
-      put(k.root, 'tankBig', 1.05, -0.8, 0, undefined, { fish: TANK_SAMPLE.tankBig }); lab('C 큰 수조', 1.05);
+      put(k.root, 'tank', -1.5, -0.8, 0, undefined, { fish: TANK_SAMPLE.tank }); lab('작은 수조 (3마리)', -1.5);
+      put(k.root, 'tank', -0.1, -0.8, 0, undefined, { fish: [] }); lab('빈 작은 수조', -0.1);
+      put(k.root, 'tankBig', 1.05, -0.8, 0, undefined, { fish: TANK_SAMPLE.tankBig }); lab('큰 수조 (8마리)', 1.05);
       return r;
     } },
   { id: 'E-7', size: 'E', ref: 'E-2', name: '빈 수조 · 원룸에 놓기', note: '물고기를 아직 안 넣은 모습(물방울·수초만) · 원룸 벽 앞 큰 수조',
     build(k) {
       plan('1-A').build(k);
       const r = k.root;
-      put(r, 'tankBig', -0.6, -2.05, 0, undefined, { fish: TANK_SAMPLE.tankBig }); put(r, 'tankPic', -2.05, -0.6, Math.PI / 2, undefined, { fish: [] });
+      put(r, 'tankBig', -0.6, -2.05, 0, undefined, { fish: TANK_SAMPLE.tankBig }); put(r, 'tank', -2.05, -0.6, Math.PI / 2, undefined, { fish: [] });
       put(r, 'rug', -0.6, 0.4); put(r, 'plant', -2.1, 1.8);
       return { spawn: [0.4, 0.2] };
     } },

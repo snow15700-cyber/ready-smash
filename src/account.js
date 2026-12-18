@@ -415,6 +415,23 @@ export async function saveHomeLayout(layout) {
   if (r.status === 'ok' && account.home) { account.home.layout = r.layout || []; account.home.lver = r.lver || 0; }
   return r;
 }
+// 🐟 수조 (supabase/138_home_tank.sql, 🏠 내 집 6-3). account.tankFish = [{ id, k(tank|tankBig), n(수조 번호), f(물고기), q(별) }] | null(아직 안 불러옴)
+account.tankFish = null;
+const takeTank = (r) => { if (Array.isArray(r.fish)) account.tankFish = r.fish; if (Array.isArray(r.bag)) account.fishBag = r.bag; return r; };
+export async function loadTankFish() {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeTank(await call('pingpong_home_tank', { p_token: token(), p_op: 'list' }));
+}
+// 가방에서 넣기 (가방 −1, 다시 못 뺌) · 결과 ok | no_tank(저장된 집에 그 수조 없음) | full(max) | no_fish
+export async function tankPut(kind, n, fish, q) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeTank(await call('pingpong_home_tank', { p_token: token(), p_op: 'put', p_kind: kind, p_n: n, p_fish: fish, p_q: q }));
+}
+// 놓아주기 (코인 없음, 돌아오지 않음)
+export async function tankFree(id) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeTank(await call('pingpong_home_tank', { p_token: token(), p_op: 'free', p_id: id }));
+}
 // 🎨 방마다 벽지·바닥 저장 (supabase/135_home_deco.sql, 🏠 내 집 3단계 ④-3): deco = [{w, f}, …] (방 차례 = kit.zones). 서버가 가진 것만·방 수 안인지 확인
 export async function saveHomeDeco(deco) {
   if (!account.loggedIn) return { status: 'guest' };

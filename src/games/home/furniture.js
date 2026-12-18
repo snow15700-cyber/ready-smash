@@ -9,7 +9,7 @@ import { rbox, toon, glassMat } from './homeBuild.js';
 import { C, cyl, ball, lathe, archPanel } from './furnKit.js';
 import { NEW_FURNITURE, NEW_BUILD } from './furnitureNew.js';
 import { SHOW_FURNITURE, SHOW_BUILD, showData } from './furnitureShow.js';
-import { TANK_FURNITURE, TANK_BUILD, swimFish } from './furnitureTank.js';
+import { TANK_FURNITURE, TANK_BUILD } from './furnitureTank.js';
 export { C, cyl, ball, lathe, archPanel };
 
 function picTex() {
@@ -93,35 +93,6 @@ const BUILD = {
       leaf.scale.set(0.085, 0.17, 0.018); leaf.position.set(0, len + 0.14, 0.02); leaf.rotation.x = 0.35; leaf.castShadow = true; piv.add(leaf);
     }
   },
-  // 🐟 작은 수조 (1.0 × 0.5) — 나무 받침장 위 유리 수조 · 모래 · 돌 · 수초 · 물고기 2마리 (6단계에서 진짜 물고기)
-  tank(g, data) {
-    const w = toon(C.wood), wd = toon(C.woodDark);
-    rbox(g, 0.98, 0.44, 0.48, w, 0, 0.22, 0, 0.03);
-    for (const sx of [-1, 1]) { rbox(g, 0.44, 0.32, 0.02, wd, sx * 0.235, 0.22, 0.245, 0.02); ball(g, 0.016, toon(C.gold), sx * 0.04, 0.22, 0.26); }
-    const y0 = 0.44, H = 0.44;
-    rbox(g, 0.8, 0.05, 0.38, toon(C.navy), 0, y0 + 0.025, 0, 0.015);
-    for (const sz of [-1, 1]) rbox(g, 0.8, 0.03, 0.03, toon(C.navy), 0, y0 + H, sz * 0.175, 0.01); // 위 테두리만 (물이 보이게)
-    for (const sx of [-1, 1]) rbox(g, 0.03, 0.03, 0.38, toon(C.navy), sx * 0.385, y0 + H, 0, 0.01);
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) rbox(g, 0.025, H - 0.04, 0.025, toon(C.navy), sx * 0.385, y0 + 0.03 + (H - 0.04) / 2, sz * 0.175, 0.008);
-    const water = new THREE.Mesh(new THREE.BoxGeometry(0.76, H * 0.82, 0.34), new THREE.MeshStandardMaterial({ color: 0x7cc7ef, transparent: true, opacity: 0.35, roughness: 0.1, depthWrite: false }));
-    water.position.set(0, y0 + 0.05 + H * 0.41, 0); g.add(water);
-    const gl = new THREE.Mesh(new THREE.BoxGeometry(0.78, H - 0.04, 0.36), glassMat()); gl.position.set(0, y0 + 0.03 + (H - 0.04) / 2, 0); g.add(gl);
-    rbox(g, 0.75, 0.05, 0.33, toon(C.cream - 0x080c10), 0, y0 + 0.075, 0, 0.02);
-    const rk = toon(0x9aa3ad, { flatShading: true });
-    for (const [x, z, s] of [[-0.25, 0.05, 0.06], [0.22, -0.06, 0.05], [0.28, 0.08, 0.035]]) ball(g, s, rk, x, y0 + 0.1, z, 6);
-    const sw = toon(0x4fa35a);
-    for (const [x, z, h] of [[-0.3, -0.08, 0.26], [-0.25, -0.1, 0.2], [0.3, -0.1, 0.22]]) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.025, h, 5), sw); c.position.set(x, y0 + 0.1 + h / 2, z); c.rotation.z = (x > 0 ? -1 : 1) * 0.15; g.add(c); }
-    if (Array.isArray(data?.fish)) { const swim = swimFish(g, data.fish.slice(0, 3), { hx: 0.35, hz: 0.13, y0: y0 + 0.12, y1: y0 + H * 0.82 }, 0.14, 7); g.userData.tick = swim; return; } // 🐟 6-3 진짜 물고기
-    const fishes = [];
-    for (const [x, y, z, col] of [[-0.05, 0.27, 0.03, C.ball], [0.12, 0.18, -0.04, 0xffb04a]]) {
-      const f = new THREE.Group(); f.position.set(x, y0 + y, z); g.add(f);
-      const body = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), toon(col)); body.scale.set(0.055, 0.035, 0.022); f.add(body);
-      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.05, 4), toon(col)); tail.rotation.z = Math.PI / 2; tail.position.x = -0.07; f.add(tail);
-      ball(f, 0.007, toon(0x222222), 0.035, 0.01, 0.018, 6);
-      fishes.push(f);
-    }
-    g.userData.tick = (t) => fishes.forEach((f, i) => { const a = t * 0.6 + i * 2; f.position.x = Math.sin(a) * 0.22; f.rotation.y = Math.cos(a) > 0 ? 0 : Math.PI; });
-  },
   // 🖼️ 액자 A: 벽에 거는 액자 (벽 가구, 폭 0.5)
   frame(g) {
     rbox(g, 0.5, 0.62, 0.05, toon(0x6fa0cf), 0, 0, 0.025, 0.02);
@@ -146,15 +117,15 @@ export const FURNITURE = [
   { id: 'rug', name: '동그란 러그', icon: '⭕', w: 1.5, d: 1.5, h: 0.03, flat: true, note: '땋은 줄 동심원(크림·하늘·복숭아) · 바닥에 까는 러그' },
   { id: 'lamp', name: '스탠드', icon: '💡', w: 0.5, d: 0.5, h: 1.4, note: '은은히 빛나는 갓 · 당김 줄' },
   { id: 'plant', name: '화분', icon: '🪴', w: 0.5, d: 0.5, h: 0.85, note: '테라코타 화분 + 넓은 잎' },
-  { id: 'tank', name: '작은 수조', icon: '🐟', w: 1.0, d: 0.5, h: 0.9, note: '나무 받침장 + 유리 수조 · 나중에 잡은 물고기를 넣어요' },
+  { id: 'tank', name: '작은 수조', icon: '🐟', w: 1.0, d: 0.5, h: 0.9, note: '🎣 잡은 물고기를 3마리까지 넣어 키워요 · 집에서 수조를 눌러요' },
   { id: 'frame', name: '액자 A · 벽걸이', icon: '🖼️', w: 0.5, d: 0, h: 0.62, wall: true, note: '벽에 거는 액자 · 벽 칸에만 놓여요' },
   { id: 'frameB', name: '액자 B · 세우는', icon: '🖼️', w: 0.5, d: 0.5, h: 0.34, on: true, note: '책상 위에 세우는 작은 액자 · 바닥이나 책상 위에' },
   ...NEW_FURNITURE, // 3-5단계 새 가구 (생활 8 · 🏓 탁구장 5 · ❄️ 겨울 오두막 5, furnitureNew.js)
+  ...TANK_FURNITURE, // 6-3 🐠 큰 수조 (furnitureTank.js)
   ...SHOW_FURNITURE, // 6단계 🏆 전시 (6-1 🏓 탁구채 벽걸이·트로피 장·기록 액자, furnitureShow.js — 내 기록이 저절로 채워짐)
 ];
 
 // it = 놓인 가구 줄(전시 가구는 그 줄 + 내 기록으로 그림, 없으면 내 기록만)
-export const buildSmallTank = (g, data) => BUILD.tank(g, data); // 시안용 (진짜 물고기 보기 값)
 export function makeFurniture(id, it) {
   const g = new THREE.Group(); g.userData.furn = id;
   (SHOW_BUILD[id] || TANK_BUILD[id] || BUILD[id] || NEW_BUILD[id])(g, showData(id, it));

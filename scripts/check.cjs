@@ -440,6 +440,42 @@ async function sqlCheck() {
     must(json(`public.pingpong_home_save(${tk}, '[{"f":"paddleRack","x":0,"z":-8,"p":["ball_red"]}]'::jsonb)`).status === 'bad', '137: 탁구채가 아닌 것이 걸려요');
     psql(DB, `update public.pingpong_players set coins = ${+c0 || 0} where nick = '점검봇';`);
   }
+  // 138 🐟 수조: 큰 수조 2,000 · 수조 번호 n(없으면·겹치면 빈 번호) · 가방에서 넣으면 가방 −1 · 작은 3·큰 8 · 놓인 수조만 · 놓아주기 = 지움(코인 없음)
+  {
+    must(psql(DB, `select price from public.pingpong_furniture where id = 'tankBig';`).trim() === '2000', '138: 큰 수조 값이 이상해요');
+    const c0 = psql(DB, `select coins from public.pingpong_players where nick = '점검봇';`).trim();
+    psql(DB, `update public.pingpong_players set coins = 5000 where nick = '점검봇';`);
+    const b1 = json(`public.pingpong_furn_buy(${tk}, 'tankBig')`);
+    must(b1.status === 'ok' && b1.price === 2000 && b1.coins === 3000, '138: 큰 수조 사기가 이상해요: ' + JSON.stringify(b1));
+    psql(DB, `insert into public.pingpong_home_furn(player_id, furn_id, n) select id, 'tank', 2 from public.pingpong_players where nick = '점검봇' on conflict (player_id, furn_id) do update set n = greatest(pingpong_home_furn.n, 2);`);
+    const s1 = json(`public.pingpong_home_save(${tk}, '[{"f":"tank","x":-4,"z":0},{"f":"tank","x":4,"z":0,"n":1},{"f":"tankBig","x":0,"z":-4,"n":7},{"f":"rug","x":0,"z":4,"n":3}]'::jsonb)`);
+    must(s1.status === 'ok' && s1.layout[0].n === 2 && s1.layout[1].n === 1 && s1.layout[2].n === 7 && !('n' in s1.layout[3]), '138: 수조 번호가 이상해요: ' + JSON.stringify(s1));
+    psql(DB, `delete from public.pingpong_home_fish h using public.pingpong_players p where h.player_id = p.id and p.nick = '점검봇';
+      insert into public.pingpong_fish_bag(player_id, fish_id, q, n) select id, 'mackerel', 2, 4 from public.pingpong_players where nick = '점검봇'
+        on conflict (player_id, fish_id, q) do update set n = 4;`);
+    const put = (k, n, f = 'mackerel', q = 2) => json(`public.pingpong_home_tank(${tk}, 'put', '${k}', ${n}, '${f}', ${q})`);
+    const p1 = put('tank', 1);
+    must(p1.status === 'ok' && p1.fish.length === 1 && p1.fish[0].k === 'tank' && p1.fish[0].n === 1 && p1.bag.find((b) => b.id === 'mackerel' && b.q === 2)?.n === 3, '138: 수조에 넣기가 이상해요: ' + JSON.stringify(p1));
+    put('tank', 1); put('tank', 1);
+    const p4 = put('tank', 1);
+    must(p4.status === 'full' && p4.max === 3, '138: 작은 수조에 4마리가 들어가요: ' + JSON.stringify(p4));
+    must(put('tank', 3).status === 'no_tank', '138: 안 놓인 수조에 넣어져요');
+    must(put('tankBig', 1).status === 'no_tank', '138: 번호가 다른 수조에 넣어져요');
+    must(put('tankBig', 7, 'mackerel', 1).status === 'no_fish', '138: 가방에 없는 별로 넣어져요');
+    must(put('tankBig', 7).status === 'ok', '138: 큰 수조에 못 넣어요');
+    must(put('tankBig', 7).status === 'no_fish', '138: 가방에 없는데 넣어져요');
+    must(json(`public.pingpong_home_tank(${tk}, 'put', 'bed', 1, 'mackerel', 2)`).status === 'bad', '138: 수조가 아닌 가구에 넣어져요');
+    const l = json(`public.pingpong_home_tank(${tk}, 'list')`);
+    must(l.status === 'ok' && l.fish.length === 4, '138: 수조 목록이 이상해요: ' + JSON.stringify(l));
+    const f1 = json(`public.pingpong_home_tank(${tk}, 'free', p_id => ${l.fish[0].id})`);
+    must(f1.status === 'ok' && f1.fish.length === 3, '138: 놓아주기가 이상해요: ' + JSON.stringify(f1));
+    must(json(`public.pingpong_home_tank(${tk}, 'free', p_id => ${l.fish[0].id})`).status === 'no_fish', '138: 같은 물고기를 두 번 놓아줘요');
+    must(psql(DB, `select coalesce(sum(n), 0) from public.pingpong_fish_bag b join public.pingpong_players p on p.id = b.player_id where p.nick = '점검봇' and b.fish_id = 'mackerel' and b.q = 2;`).trim() === '0', '138: 놓아준 물고기가 가방으로 돌아와요');
+    // 수조를 치워도 물고기는 남음 → 같은 번호를 다시 놓으면 그대로
+    must(json(`public.pingpong_home_save(${tk}, '[]'::jsonb)`).status === 'ok', '138: 빈 집 저장 실패');
+    must(json(`public.pingpong_home_tank(${tk}, 'list')`).fish.length === 3, '138: 수조를 치우니 물고기가 사라져요');
+    psql(DB, `update public.pingpong_players set coins = ${+c0 || 0} where nick = '점검봇';`);
+  }
   // 67 감정표현 4칸: 안 가진 것 X (68부터 위 뽑기에서 감정표현이 나올 수 있어 먼저 비움)
   psql(DB, `delete from public.pingpong_inventory v using public.pingpong_players p where v.player_id = p.id and p.nick = '점검봇' and v.item_id like 'emote_%';`);
   must(psql(DB, `select count(*) from public.pingpong_items where cat = 'emote' and on_sale;`).trim() === '25', '68: 감정표현 25개가 뽑기 통에 안 들어갔어요');

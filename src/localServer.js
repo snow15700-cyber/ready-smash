@@ -17,7 +17,7 @@ import * as MK from './games/fishing/market.js';
 import * as CR from './games/cats/rules.js';
 import { FOOD_FX, FOOD_LABEL, LUCKY_CAN, PLAZA_USE, foodPct } from './games/props/rules.js';
 import * as CM from './games/commute/rules.js';
-import { FURN_PRICE as HOME_FURN_PRICE, STARTER as HOME_STARTER, SETS as HOME_SETS, SURF_PRICE as HOME_SURF_PRICE } from './games/home/rules.js'; // 123·136 🛋️ 가구 값·묶음
+import { FURN_PRICE as HOME_FURN_PRICE, STARTER as HOME_STARTER, SETS as HOME_SETS, SURF_PRICE as HOME_SURF_PRICE, TANK_CAP as HOME_TANK_CAP } from './games/home/rules.js'; // 123·136 🛋️ 가구 값·묶음
 import { GOAL_WEEKS, goalRunOk } from './teamGoal.js';
 import { BF_HOME_COINS, BF_LOST_COINS, BF_DAY_CAP, bfSizeBonus } from './games/bigfish/coins.js'; // 105 🐋 대어잡이 판마다 코인
 import { isBadNick } from './nickRules.js';
@@ -1557,14 +1557,38 @@ function localServerCore(fn, a) {
           if (lackP) { out = { status: 'not_owned', f: lackP }; break; }
           row.p = e.p.slice();
         }
+        if (HOME_TANK_CAP[e.f] && int(e.n) && e.n >= 1 && e.n <= 40 && !clean.some((c) => c.f === e.f && c.n === e.n)) row.n = e.n; // 138 🐟 수조 번호
         clean.push(row);
       }
+      if (!out) for (const c of clean) if (HOME_TANK_CAP[c.f] && !c.n) { let i = 1; while (clean.some((d) => d.f === c.f && d.n === i)) i++; c.n = i; } // 번호 없으면 빈 번호
       if (!out) {
         const lack = Object.keys(need).find((f) => need[f] > (p.furn?.[f] || 0));
         if (lack) out = { status: 'not_owned', f: lack };
         else { p.homeLayout = clean; p.homeLver = (p.homeLver || 0) + 1; out = { status: 'ok', layout: clean, lver: p.homeLver }; }
       }
     }
+  } else if (fn === 'pingpong_home_tank') { // 138 🐟 수조: 놓인 수조(종류·번호)에만 · 작은 3·큰 8 · 가방에서 −1 · 놓아주기 = 지움(코인 없음)
+    const p = me(), list = () => (p.homeFish || []).map((h) => ({ ...h }));
+    if (!p) out = { status: 'no_session' };
+    else if (a.p_op === 'list') out = { status: 'ok', fish: list() };
+    else if (a.p_op === 'put') {
+      const max = HOME_TANK_CAP[a.p_kind], q = a.p_q;
+      p.fishBag ||= {};
+      if (!max || !Number.isInteger(a.p_n) || !a.p_fish || !Number.isInteger(q) || q < 0 || q > 3) out = { status: 'bad' };
+      else if (!p.house || !(p.homeLayout || []).some((e) => e.f === a.p_kind && e.n === a.p_n)) out = { status: 'no_tank' };
+      else if ((p.homeFish || []).filter((h) => h.k === a.p_kind && h.n === a.p_n).length >= max) out = { status: 'full', max };
+      else if (!(bagList(p).find((b) => b.id === a.p_fish && b.q === q)?.n > 0)) out = { status: 'no_fish', bag: bagList(p) };
+      else {
+        bagTake(p, a.p_fish, q, 1);
+        p.homeFishId = (p.homeFishId || 0) + 1;
+        (p.homeFish ||= []).push({ id: p.homeFishId, k: a.p_kind, n: a.p_n, f: a.p_fish, q });
+        out = { status: 'ok', fish: list(), bag: bagList(p) };
+      }
+    } else if (a.p_op === 'free') {
+      const i = (p.homeFish || []).findIndex((h) => h.id === a.p_id);
+      if (i < 0) out = { status: 'no_fish', fish: list() };
+      else { p.homeFish.splice(i, 1); out = { status: 'ok', fish: list() }; }
+    } else out = { status: 'bad' };
   } else if (fn === 'pingpong_home_deco') { // 135 🎨 방마다 벽지·바닥: 집 있어야 · 방 수 안 · w = w_*, f = f_* · 가진 것만 · 모르는 칸 버림
     const p = me(), D = a.p_deco, ROOMS = { '1-A': 1, '1-B': 1, '1-C': 2, '2-A': 2, '2-B': 2, '2-C': 2, '3-A': 3, '3-B': 3 };
     const SURF = ['w_cream', 'w_mint', 'w_sky', 'w_blush', 'w_stripe', 'w_dot', 'w_plank', 'w_pong', 'f_oak', 'f_pale', 'f_walnut', 'f_check', 'f_carpet', 'f_table'];

@@ -14,6 +14,7 @@ const DESK_TOP = 0.67; // 책상 윗면 (furniture.js deskB)
 const WALL_Y = 1.55; // 벽 액자 가운데 높이
 const LAMP_LIGHTS = 3; // 스탠드 불빛은 3개까지만 (불빛이 많으면 그리기가 무거워짐)
 const EPS = 1e-3;
+const TANKS = new Set(['tank', 'tankBig']); // 🐟 6-3 물고기를 넣는 수조 (번호 n)
 const DIRS = [[0, 1], [1, 0], [0, -1], [-1, 0]]; // r → 앞 방향 (rotation.y = r·90°)
 
 const ov = (a, b, m = 0) => a[0] < b[2] - m && a[2] > b[0] + m && a[1] < b[3] - m && a[3] > b[1] + m; // 두 네모 겹침
@@ -196,6 +197,7 @@ export function createDeco(o) {
       const x = e.x / 4, z = e.z / 4, r = (e.r | 0) & 3;
       const it = { f: e.f, x, z, r, t: e.t ? 1 : 0 };
       if (Array.isArray(e.p)) it.p = e.p.slice(0, 3).map((q) => (typeof q === 'string' ? q : null));
+      if (Number.isInteger(e.n)) it.n = e.n; // 🐟 6-3 수조 번호 (물고기가 사는 곳)
       if (d.wall) { // 그 점을 지나는 벽 찾기 (앞 방향과 수직)
         const [nx, nz] = DIRS[r];
         const H = hang.find((h) => Math.abs(h.ux * nx + h.uz * nz) < 0.01 && Math.abs((x - h.w.a[0]) * h.uz - (z - h.w.a[1]) * h.ux) < 0.02);
@@ -207,7 +209,7 @@ export function createDeco(o) {
     }
     lights();
   }
-  const layout = () => items.map((it) => { const e = { f: it.f, x: Math.round(it.x * 4), z: Math.round(it.z * 4), r: it.r, t: it.t ? 1 : 0 }; if (it.p) e.p = it.p; return e; });
+  const layout = () => items.map((it) => { const e = { f: it.f, x: Math.round(it.x * 4), z: Math.round(it.z * 4), r: it.r, t: it.t ? 1 : 0 }; if (it.p) e.p = it.p; if (it.n) e.n = it.n; return e; });
   // 걷기를 막는 네모 (러그·벽 가구·책상 위 빼고, 조금 작게)
   const blocks = () => items.filter((it) => !it.wall && !it.t && !FURN_BY_ID[it.f].flat && !FURN_BY_ID[it.f].hang).map((it) => { const R = rectOf(it.f, it.x, it.z, it.r); return [R[0] + 0.06, R[1] + 0.06, R[2] - 0.06, R[3] - 0.06]; });
 
@@ -220,7 +222,7 @@ export function createDeco(o) {
     const mark = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), markMat); mark.renderOrder = 3;
     if (!d.wall) mark.rotation.x = -Math.PI / 2;
     root.add(obj); root.add(mark);
-    held = { f, r: from?.r ?? 0, x: 0, z: 0, t: 0, wall: null, u: 0, ok: false, from, obj, own, mark, p: from?.p };
+    held = { f, r: from?.r ?? 0, x: 0, z: 0, t: 0, wall: null, u: 0, ok: false, from, obj, own, mark, p: from?.p, n: from?.n };
     if (from) { Object.assign(held, { x: from.x, z: from.z, r: from.r, t: from.t, wall: from.wall || null, u: from.u, nx: from.nx, nz: from.nz }); evalHeld(); }
     else autoSpot();
     change();
@@ -337,7 +339,8 @@ export function createDeco(o) {
 
   const api = {
     root, items, layout, setLayout, blocks, state,
-    pick: (ndc) => pickAt(ndc), // 꾸미기 아닐 때 누른 가구 (📚 도감 책장 → 도감)
+    pick: (ndc) => pickAt(ndc),
+    redraw(f) { for (const it of items) if (it.f === f) draw(it); }, // 🐟 수조 물고기가 바뀌면 다시 그림 // 꾸미기 아닐 때 누른 가구 (📚 도감 책장 → 도감)
     get editing() { return editing; },
     start() { editing = true; snap0 = JSON.stringify(layout()); change(); },
     // 완료(저장 뒤) · 취소(원래대로)
@@ -378,6 +381,7 @@ export function createDeco(o) {
       if (!held.ok) { o.onMsg?.('🚫 여기엔 놓을 수 없어요'); return false; }
       const it = { f: held.f, x: held.x, z: held.z, r: held.r, t: held.t };
       if (held.p) it.p = held.p;
+      if (TANKS.has(held.f)) { let n = held.n; if (!n || items.some((e) => e.f === held.f && e.n === n)) { n = 1; while (items.some((e) => e.f === held.f && e.n === n)) n++; } it.n = n; } // 🐟 새 수조 = 빈 번호
       if (held.wall) Object.assign(it, { wall: held.wall, u: held.u, nx: held.nx, nz: held.nz });
       dropHeld();
       items.push(it); draw(it); lights();

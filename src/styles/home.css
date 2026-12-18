@@ -113,3 +113,21 @@ html.lite-glass .hm-deco { backdrop-filter: none; -webkit-backdrop-filter: none;
 .hmp-it i { position: absolute; top: 3px; right: 5px; font-style: normal; font: 700 12px var(--font-ui); width: 18px; height: 18px; line-height: 18px; border-radius: 50%; background: #e0333c; }
 .hmp-btns { display: flex; align-items: center; gap: 8px; } .hmp-btns .hmd-sp { flex: 1; }
 .hmp-ok { background: #46c46a; }
+
+/* 🐟 6-3 수조 창 (집에서 수조를 누름) */
+.hm-tank { position: absolute; inset: 0; z-index: 6; display: none; align-items: center; justify-content: center; background: rgba(20,24,36,.35); }
+.home-cover.tanking .hm-tank { display: flex; }
+.hmt-box { width: min(520px, 94vw); overflow-y: auto; }
+.hmt-top { display: flex; align-items: center; gap: 8px; } .hmt-top b { flex: 1; font-size: 17px; }
+.hmt-x { padding: 6px 12px; }
+.hmt-sec { font-size: 13px; opacity: .8; margin-top: 2px; }
+.hmt-in, .hmt-bag { display: flex; flex-direction: column; gap: 6px; }
+.hmt-bag { max-height: 34vh; overflow-y: auto; }
+.hmt-row { display: flex; align-items: center; gap: 10px; padding: 4px 8px; border-radius: 12px; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); }
+.hmt-row.g-rare { background: rgba(80,150,255,.18); } .hmt-row.g-legend { background: rgba(255,200,70,.22); }
+.hmt-row img { width: 46px; height: 46px; object-fit: contain; }
+.hmt-row span { flex: 1; font-size: 14px; } .hmt-row small { color: #ffd25a; margin-left: 2px; } .hmt-row em { font-style: normal; opacity: .75; margin-left: 4px; }
+.hmt-put { background: #3f8fd8; } .hmt-put.off { opacity: .45; }
+.hmt-free.sure { background: #e0333c; }
+.hmt-empty { margin: 4px 2px; font-size: 13px; opacity: .75; }
+.hmt-note { margin: 2px; font-size: 12px; opacity: .7; line-height: 1.45; }

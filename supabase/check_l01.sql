@@ -25,7 +25,7 @@ with expected(name) as (
     'pingpong_daily', 'pingpong_equip', 'pingpong_equip_emotes', 'pingpong_fish_bag', 'pingpong_fish_cast', 
     'pingpong_fish_dex', 'pingpong_fish_dex_import', 'pingpong_fish_finish', 'pingpong_fish_news', 
     'pingpong_fish_rank', 'pingpong_fish_rank_all', 'pingpong_fish_sell', 'pingpong_fish_swap', 'pingpong_furn_buy', 'pingpong_furn_get', 'pingpong_gacha', 
-    'pingpong_goal_claim', 'pingpong_goal_status', 'pingpong_guest_nick', 'pingpong_h2h', 'pingpong_home_buy', 'pingpong_home_deco', 'pingpong_home_get', 'pingpong_home_save', 'pingpong_login', 
+    'pingpong_goal_claim', 'pingpong_goal_status', 'pingpong_guest_nick', 'pingpong_h2h', 'pingpong_home_buy', 'pingpong_home_deco', 'pingpong_home_get', 'pingpong_home_save', 'pingpong_home_tank', 'pingpong_login', 
     'pingpong_logout', 'pingpong_logout_all', 'pingpong_match_ach', 'pingpong_match_join', 'pingpong_match_kim', 
     'pingpong_match_people', 'pingpong_match_result', 'pingpong_me', 'pingpong_mission_cheer', 'pingpong_mission_event',
     'pingpong_mission_match', 'pingpong_mission_sync', 'pingpong_missions', 'pingpong_my_ranks', 'pingpong_notice', 'pingpong_now', 'pingpong_outfit_set_icon', 'pingpong_outfit_set_save', 'pingpong_outfit_set_wear', 'pingpong_outfit_sets_get', 'pingpong_plaza_buy', 'pingpong_ranking', 

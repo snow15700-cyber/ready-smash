@@ -8,7 +8,8 @@ import { makeModel } from '../fishing/models.js';
 import { solidBox } from './furnitureShow.js';
 import { seeded } from '../../arena-kit.js';
 
-export const TANK_MAX = { tank: 3, tankBig: 8 };
+import { TANK_CAP } from './rules.js';
+export const TANK_MAX = TANK_CAP;
 export const TANK_SAMPLE = {
   tank: ['mackerel', 'puffer', 'goldball'],
   tankBig: ['seabream', 'mackerel', 'octopus', 'rockfish', 'yellowtail', 'puffer', 'dragon', 'lattegoby'],
@@ -132,7 +133,7 @@ function aquarium(g, data, o) {
   for (const [x, z, ry] of o.chests) chest(g, x * GW / 2, sy - 0.005, z, o.chestS, ry);
   bubbles(g, o.bub.map(([x, z]) => [x * GW / 2, z]), sy, gb + WH, sway);
   // 진짜 물고기
-  const fish = (data?.fish || []).slice(0, o.max);
+  const fish = (Array.isArray(data?.fish) ? data.fish : []).slice(0, o.max);
   const swim = swimFish(g, fish, { hx: GW / 2 - 0.03, hz: GD / 2 - 0.05, y0: sy + 0.02, y1: gb + WH - 0.03 }, o.len, o.seed + fish.length);
   g.userData.tick = (t) => { swim(t); for (const s of sway) s(t); };
 }
@@ -148,8 +149,8 @@ export const TANK_BUILD = {
       bub: [[-0.65, 0.05], [0.68, -0.02]],
     });
   },
-  // 🐟 작은 수조 — 그림처럼 새 모양 (시안 비교용, 사용자가 고르면 tank로)
-  tankPic(g, data = { fish: TANK_SAMPLE.tank }) {
+  // 🐟 작은 수조 (1.0 × 0.5) — 그림처럼 테두리 없는 유리 · 보물 상자 · 3마리 (12/18 사용자 'B 새 작은 수조')
+  tank(g, data = { fish: TANK_SAMPLE.tank }) {
     aquarium(g, data, {
       W: 0.98, doors: 2, H: 0.44, rim: false, max: TANK_MAX.tank, len: 0.15, seed: 7, dunes: 3, pebbles: 6,
       rocks: [[-0.5, -0.08, 0.06], [0.55, 0.0, 0.045]],
@@ -162,4 +163,3 @@ export const TANK_BUILD = {
 export const TANK_FURNITURE = [
   { id: 'tankBig', name: '큰 수조', icon: '🐠', w: 1.5, d: 0.5, h: 0.9, show: 'fish', note: '🎣 잡은 물고기를 8마리까지 넣어 키워요 · 넣은 물고기는 팔 수 없어요' },
 ];
-export { swimFish };
