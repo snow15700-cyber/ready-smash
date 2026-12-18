@@ -10,14 +10,14 @@ export const STARTER = { price: 1500, items: ['bed', 'deskB', 'chair', 'rug', 'l
 // 🎨 벽지·바닥 (3단계 ④, ✅ 12/15 사용자: 모두 판매 · 일반 등급 값) — 하나 500, 한 번 사면 모든 방에 (서버 SQL 125와 같게)
 export const SURF_PRICE = 500;
 
-// 🚧 내 집 열기 스위치 (12/15 사용자: '다시 말하기 전까지' 막아 둠 — 섬 다리 막기 · 부동산·가구점 누르면 '준비 중' · [🏠 내 집] 버튼 숨김)
-// 다시 열 때는 false → true 한 줄. 테스트 버전·개발에서는 주소 끝 ?home=1 이면 열림(시험용)
+// 🚧 내 집 열기 스위치 (12/15 사용자: 본 서비스(main)에 넘길 때 막아 둠 → 12/18 사용자: 테스트 버전에서는 풀고 계속 만들기)
+// 테스트 버전(Vercel 미리보기)·개발 = 늘 열림 · 본 서비스(production) = HOME_SWITCH가 true일 때만 (섬 다리 차단봉 · 부동산·가구점 '준비 중' · [🏠 내 집] 숨김)
+// 본 서비스에서도 열 때는 false → true 한 줄 (사용자가 정할 때)
 const HOME_SWITCH = false;
 export const HOME_OPEN = HOME_SWITCH || (() => {
   try {
     const env = import.meta.env || {};
-    if (!(env.DEV || (env.VITE_VERCEL_ENV && env.VITE_VERCEL_ENV !== 'production'))) return false;
-    return new URLSearchParams(location.search).get('home') === '1';
+    return !!(env.DEV || (env.VITE_VERCEL_ENV && env.VITE_VERCEL_ENV !== 'production'));
   } catch { return false; }
 })();
 export const HOME_CLOSED_MSG = '🚧 내 집·부동산은 준비 중이에요. 조금만 기다려 주세요!';
