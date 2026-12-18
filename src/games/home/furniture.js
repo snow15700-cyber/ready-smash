@@ -117,7 +117,7 @@ export const FURNITURE = [
   { id: 'rug', name: '동그란 러그', icon: '⭕', w: 1.5, d: 1.5, h: 0.03, flat: true, note: '땋은 줄 동심원(크림·하늘·복숭아) · 바닥에 까는 러그' },
   { id: 'lamp', name: '스탠드', icon: '💡', w: 0.5, d: 0.5, h: 1.4, note: '은은히 빛나는 갓 · 당김 줄' },
   { id: 'plant', name: '화분', icon: '🪴', w: 0.5, d: 0.5, h: 0.85, note: '테라코타 화분 + 넓은 잎' },
-  { id: 'tank', name: '작은 수조', icon: '🐟', w: 1.0, d: 0.5, h: 0.9, note: '🎣 잡은 물고기를 3마리까지 넣어 키워요 · 집에서 수조를 눌러요' },
+  { id: 'tank', name: '작은 수조', icon: '🐟', w: 1.0, d: 0.5, h: 0.9, note: '🎣 잡은 물고기 1마리를 넣어 자랑해요 · 집에서 수조를 눌러요' },
   { id: 'frame', name: '액자 A · 벽걸이', icon: '🖼️', w: 0.5, d: 0, h: 0.62, wall: true, note: '벽에 거는 액자 · 벽 칸에만 놓여요' },
   { id: 'frameB', name: '액자 B · 세우는', icon: '🖼️', w: 0.5, d: 0.5, h: 0.34, on: true, note: '책상 위에 세우는 작은 액자 · 바닥이나 책상 위에' },
   ...NEW_FURNITURE, // 3-5단계 새 가구 (생활 8 · 🏓 탁구장 5 · ❄️ 겨울 오두막 5, furnitureNew.js)

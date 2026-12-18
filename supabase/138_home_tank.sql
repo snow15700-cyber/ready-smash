@@ -14,7 +14,7 @@
 --
 -- 🐟 수조
 --  · 가구 표에 🐠 큰 수조(tankBig) 2,000 (src/games/home/rules.js FURN_PRICE와 같게)
---  · 수조 한 개에 작은 수조 3마리 · 큰 수조 8마리 (rules.js TANK_CAP, 사용자 R8)
+--  · 수조 한 개에 작은 수조 1마리 · 큰 수조 3마리 (rules.js TANK_CAP, 12/18 사용자 — 전: 3·8)
 --  · 가방에서 넣으면 가방에서 빠짐(= 팔 수 없음) · 다시 가방으로는 못 뺌 · 빼면 '놓아주기'만(코인 없음, 사용자 R7)
 --  · 수조마다 번호 n(같은 종류끼리 1부터)을 layout에 저장 — 물고기는 (종류, 번호)에 삶
 --      → 이사(가구 비움)·수조를 잠깐 넣어 두어도 물고기는 그대로, 같은 번호 수조를 다시 놓으면 돌아옴
@@ -407,7 +407,7 @@ begin
   if p_op = 'list' then
     return json_build_object('status', 'ok', 'fish', pingpong__home_fish_json(pl.id));
   elsif p_op = 'put' then
-    v_max := case p_kind when 'tank' then 3 when 'tankBig' then 8 end;
+    v_max := case p_kind when 'tank' then 1 when 'tankBig' then 3 end;
     if v_max is null or p_n is null then return json_build_object('status', 'bad'); end if;
     if p_id is null and (p_fish is null or p_q is null or p_q < 0 or p_q > 3) then return json_build_object('status', 'bad'); end if;
     select * into h from pingpong_home where player_id = pl.id for update;

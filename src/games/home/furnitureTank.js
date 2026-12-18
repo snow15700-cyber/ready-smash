@@ -1,5 +1,5 @@
 // 🏠 내 집 6-3 🐟 수조 (docs/dev/home.md 6단계 · 참고 그림 docs/dev/ref/home/E-2-big-tank.jpg)
-// 작은 수조(tank, 3마리) · 큰 수조(tankBig, 1.5×0.5 · 8마리) — 가방에서 넣은 '진짜 낚시 물고기'가 헤엄침.
+// 작은 수조(tank, 1마리) · 큰 수조(tankBig, 1.5×0.5 · 3마리) — 가방에서 넣은 '진짜 낚시 물고기'가 헤엄침.
 // 규칙은 furniture.js와 같음(원점 = 바닥 칸 가운데 · 앞 = +z). 모양 함수는 (g, data): data.fish = [물고기 id 또는 { f, cm, c, top, wk } …]
 // 12/18 다시 기획(사용자 확정): 크기 = cm 비례(가장 큰 것이 수조에 꽉 차게 맞춤) · 앞에 명패(가장 대단한 한 마리: 이름·cm·👑 내 최고·🏆 이번 주 순위·잡은 날)
 import * as THREE from 'three';
@@ -184,7 +184,7 @@ function plaque(g, fish, x, y, z) {
 }
 
 export const TANK_BUILD = {
-  // 🐟 큰 수조 (1.5 × 0.5) — 문 네 짝 받침장 · 위 나무 테두리 · 보물 상자 둘 · 8마리
+  // 🐟 큰 수조 (1.5 × 0.5) — 문 네 짝 받침장 · 위 나무 테두리 · 보물 상자 둘 · 3마리
   tankBig(g, data = { fish: TANK_SAMPLE.tankBig }) {
     aquarium(g, data, {
       W: 1.48, doors: 4, H: 0.42, rim: true, max: TANK_MAX.tankBig, len: 0.15, seed: 21, dunes: 4, pebbles: 10,
@@ -194,7 +194,7 @@ export const TANK_BUILD = {
       bub: [[-0.65, 0.05], [0.68, -0.02]],
     });
   },
-  // 🐟 작은 수조 (1.0 × 0.5) — 그림처럼 테두리 없는 유리 · 보물 상자 · 3마리 (12/18 사용자 'B 새 작은 수조')
+  // 🐟 작은 수조 (1.0 × 0.5) — 그림처럼 테두리 없는 유리 · 보물 상자 · 1마리 (12/18 사용자 'B 새 작은 수조')
   tank(g, data = { fish: TANK_SAMPLE.tank }) {
     aquarium(g, data, {
       W: 0.98, doors: 2, H: 0.44, rim: false, max: TANK_MAX.tank, len: 0.15, seed: 7, dunes: 3, pebbles: 6,
@@ -206,5 +206,5 @@ export const TANK_BUILD = {
   },
 };
 export const TANK_FURNITURE = [
-  { id: 'tankBig', name: '큰 수조', icon: '🐠', w: 1.5, d: 0.5, h: 0.9, show: 'fish', note: '🎣 잡은 물고기를 8마리까지 넣어 키워요 · 넣은 물고기는 팔 수 없어요' },
+  { id: 'tankBig', name: '큰 수조', icon: '🐠', w: 1.5, d: 0.5, h: 0.9, show: 'fish', note: '🎣 잡은 물고기를 3마리까지 넣어 자랑해요 · 넣은 물고기는 팔 수 없어요' },
 ];

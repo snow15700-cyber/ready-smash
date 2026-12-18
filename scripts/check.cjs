@@ -456,21 +456,20 @@ async function sqlCheck() {
     const put = (k, n, f = 'mackerel', q = 2) => json(`public.pingpong_home_tank(${tk}, 'put', '${k}', ${n}, '${f}', ${q})`);
     const p1 = put('tank', 1);
     must(p1.status === 'ok' && p1.fish.length === 1 && p1.fish[0].k === 'tank' && p1.fish[0].n === 1 && p1.bag.find((b) => b.id === 'mackerel' && b.q === 2)?.n === 3, '138: 수조에 넣기가 이상해요: ' + JSON.stringify(p1));
-    put('tank', 1); put('tank', 1);
     const p4 = put('tank', 1);
-    must(p4.status === 'full' && p4.max === 3, '138: 작은 수조에 4마리가 들어가요: ' + JSON.stringify(p4));
+    must(p4.status === 'full' && p4.max === 1, '138: 작은 수조에 2마리가 들어가요: ' + JSON.stringify(p4));
     must(put('tank', 3).status === 'no_tank', '138: 안 놓인 수조에 넣어져요');
     must(put('tankBig', 1).status === 'no_tank', '138: 번호가 다른 수조에 넣어져요');
     must(put('tankBig', 7, 'mackerel', 1).status === 'no_fish', '138: 가방에 없는 별로 넣어져요');
-    must(put('tankBig', 7).status === 'ok', '138: 큰 수조에 못 넣어요');
-    must(put('tankBig', 7).status === 'no_fish', '138: 가방에 없는데 넣어져요');
+    must(put('tankBig', 7).status === 'ok' && put('tankBig', 7).status === 'ok', '138: 큰 수조에 못 넣어요');
     must(json(`public.pingpong_home_tank(${tk}, 'put', 'bed', 1, 'mackerel', 2)`).status === 'bad', '138: 수조가 아닌 가구에 넣어져요');
     const l = json(`public.pingpong_home_tank(${tk}, 'list')`);
-    must(l.status === 'ok' && l.fish.length === 4, '138: 수조 목록이 이상해요: ' + JSON.stringify(l));
+    must(l.status === 'ok' && l.fish.length === 3, '138: 수조 목록이 이상해요: ' + JSON.stringify(l));
     const f1 = json(`public.pingpong_home_tank(${tk}, 'free', p_id => ${l.fish[0].id})`);
-    must(f1.status === 'ok' && f1.fish.length === 3, '138: 놓아주기가 이상해요: ' + JSON.stringify(f1));
+    must(f1.status === 'ok' && f1.fish.length === 2, '138: 놓아주기가 이상해요: ' + JSON.stringify(f1));
     must(json(`public.pingpong_home_tank(${tk}, 'free', p_id => ${l.fish[0].id})`).status === 'no_fish', '138: 같은 물고기를 두 번 놓아줘요');
-    must(psql(DB, `select coalesce(sum(n), 0) from public.pingpong_fish_bag b join public.pingpong_players p on p.id = b.player_id where p.nick = '점검봇' and b.fish_id = 'mackerel' and b.q = 2;`).trim() === '0', '138: 놓아준 물고기가 가방으로 돌아와요');
+    must(psql(DB, `select coalesce(sum(n), 0) from public.pingpong_fish_bag b join public.pingpong_players p on p.id = b.player_id where p.nick = '점검봇' and b.fish_id = 'mackerel' and b.q = 2;`).trim() === '1', '138: 놓아준 물고기가 가방으로 돌아와요');
+    must(json(`public.pingpong_home_tank(${tk}, 'free', p_id => ${l.fish[1].id})`).status === 'ok', '138: 큰 수조 놓아주기 실패'); // 큰 수조 1마리 남김
     // 🎒 한 마리씩: 가방 속 그 물고기(p_id)를 넣으면 cm·잡은 때가 수조로 옮겨 감
     const oid = psql(DB, `insert into public.pingpong_fish_bag(player_id, fish_id, q, n) select id, 'mackerel', 1, 2 from public.pingpong_players where nick = '점검봇'
         on conflict (player_id, fish_id, q) do update set n = 2;
@@ -480,11 +479,13 @@ async function sqlCheck() {
     must(pi.status === 'ok' && pi.fish.some((h) => +h.cm === 77.7 && h.c && h.f === 'mackerel' && h.q === 1) && mk1?.n === 1 && mk1.one.length === 0, '138: 한 마리 골라 수조에 넣기가 이상해요: ' + JSON.stringify(pi).slice(0, 400));
     must(json(`public.pingpong_home_tank(${tk}, 'put', 'tankBig', 7, p_id => ${+oid})`).status === 'no_fish', '138: 같은 물고기를 두 번 넣어요');
     must(put('tankBig', 7, 'mackerel', 1).status === 'ok', '138: 크기 모름 물고기를 못 넣어요');
-    must(put('tankBig', 7, 'mackerel', 1).status === 'no_fish', '138: 가방에 없는 크기 모름 물고기가 넣어져요');
+    must(put('tankBig', 7, 'mackerel', 2).status === 'full', '138: 큰 수조에 4마리가 들어가요');
+    must(put('tank', 1, 'mackerel', 1).status === 'no_fish', '138: 가방에 없는 크기 모름 물고기가 넣어져요');
     // 수조를 치워도 물고기는 남음 → 같은 번호를 다시 놓으면 그대로
     must(json(`public.pingpong_home_save(${tk}, '[]'::jsonb)`).status === 'ok', '138: 빈 집 저장 실패');
-    must(json(`public.pingpong_home_tank(${tk}, 'list')`).fish.length === 5, '138: 수조를 치우니 물고기가 사라져요');
-    psql(DB, `delete from public.pingpong_home_fish h using public.pingpong_players p where h.player_id = p.id and p.nick = '점검봇';`);
+    must(json(`public.pingpong_home_tank(${tk}, 'list')`).fish.length === 3, '138: 수조를 치우니 물고기가 사라져요');
+    psql(DB, `delete from public.pingpong_home_fish h using public.pingpong_players p where h.player_id = p.id and p.nick = '점검봇';
+      delete from public.pingpong_fish_bag b using public.pingpong_players p where b.player_id = p.id and p.nick = '점검봇';`);
     psql(DB, `update public.pingpong_players set coins = ${+c0 || 0} where nick = '점검봇';`);
   }
   // 67 감정표현 4칸: 안 가진 것 X (68부터 위 뽑기에서 감정표현이 나올 수 있어 먼저 비움)
