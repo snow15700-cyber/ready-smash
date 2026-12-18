@@ -2,6 +2,7 @@
 // 규칙(Q6 ✅): 바닥 격자 0.5m(방 모서리부터) · 90도 돌리기 · 벽 가구(액자 A)는 높은 벽 안쪽 면에만 · 겹치면 빨간색(못 놓음)
 //   · 러그(flat)는 다른 러그와만 겹침 검사(러그 위에 가구 OK) · 액자 B(on)는 책상 위에 올리면 책상 위로(t = 1)
 //   · 문 앞(폭 × 앞뒤 0.7m)은 비워 둠(못 나가게 막히지 않게) · 벽을 뚫고 놓을 수 없음
+//   · 천장 등(hang, 3-5 🏓 탁구공 등 — 12/18 사용자)은 방 안 아무 칸 위에 매달기: 걷기·다른 가구를 막지 않고 등끼리만 겹침 검사
 // 저장 형식(서버 124): { f, x, z, r, t } — x·z = 0.25m 단위 정수(벽 가구는 벽 가운데 줄 위 점), r = 90도 돌린 횟수(0 = 앞이 +z)
 import * as THREE from 'three';
 import { FURNITURE, makeFurniture } from './furniture.js';
@@ -132,12 +133,16 @@ export function createDeco(o) {
     }
     // 방 안 (0.25m 칸 가운데마다)
     for (let x = R[0] + 0.125; x < R[2]; x += 0.25) for (let z = R[1] + 0.125; z < R[3]; z += 0.25) if (!roomAt(x, z)) return { ok: false };
+    if (d.hang) { // 천장 등: 다른 등과만 겹침 검사
+      for (const it of items) if (it !== skip && FURN_BY_ID[it.f].hang && ov(R, rectOf(it.f, it.x, it.z, it.r), 0.01)) return { ok: false };
+      return { ok: true, t: 0 };
+    }
     const Rin = [R[0] + 0.1, R[1] + 0.1, R[2] - 0.1, R[3] - 0.1]; // 벽 두께 반쯤은 벽에 붙어도 됨
     for (const s of solid) if (segHitsRect(s[0], s[1], s[2], s[3], Rin)) return { ok: false };
     for (const b of kit.blocks) if (ov(R, b, 0.01)) return { ok: false };
     if (!d.flat) for (const D of doors) if (ov(R, D, 0.02)) return { ok: false };
     for (const it of items) {
-      if (it === skip || it.wall || it.t) continue;
+      if (it === skip || it.wall || it.t || FURN_BY_ID[it.f].hang) continue;
       if (!!FURN_BY_ID[it.f].flat !== !!d.flat) continue; // 러그 위에 가구 OK
       if (ov(R, rectOf(it.f, it.x, it.z, it.r), 0.01)) return { ok: false };
     }
@@ -203,7 +208,7 @@ export function createDeco(o) {
   }
   const layout = () => items.map((it) => ({ f: it.f, x: Math.round(it.x * 4), z: Math.round(it.z * 4), r: it.r, t: it.t ? 1 : 0 }));
   // 걷기를 막는 네모 (러그·벽 가구·책상 위 빼고, 조금 작게)
-  const blocks = () => items.filter((it) => !it.wall && !it.t && !FURN_BY_ID[it.f].flat).map((it) => { const R = rectOf(it.f, it.x, it.z, it.r); return [R[0] + 0.06, R[1] + 0.06, R[2] - 0.06, R[3] - 0.06]; });
+  const blocks = () => items.filter((it) => !it.wall && !it.t && !FURN_BY_ID[it.f].flat && !FURN_BY_ID[it.f].hang).map((it) => { const R = rectOf(it.f, it.x, it.z, it.r); return [R[0] + 0.06, R[1] + 0.06, R[2] - 0.06, R[3] - 0.06]; });
 
   // ── 들고 있는 가구 (반투명 + 발밑/뒤 색 판: 초록 = 놓을 수 있음 · 빨강 = 못 놓음)
   const markMat = new THREE.MeshBasicMaterial({ color: 0x46c46a, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide });
@@ -408,8 +413,8 @@ export function furnThumbs() {
       const d = FURN_BY_ID[id], obj = makeFurniture(id);
       obj.rotation.y = d.wall ? -0.35 : -0.6;
       scene.add(obj);
-      const span = Math.max(d.w, d.d || 0.2, d.h), cy = d.wall ? 0 : d.h * 0.45;
-      const dir = new THREE.Vector3(0, d.wall ? 0.25 : d.flat ? 1.4 : 0.6, 1).normalize();
+      const span = d.hang ? 0.7 : Math.max(d.w, d.d || 0.2, d.h), cy = d.hang ? 1.95 : d.wall ? 0 : d.h * 0.45;
+      const dir = new THREE.Vector3(0, d.wall || d.hang ? 0.25 : d.flat ? 1.4 : 0.6, 1).normalize();
       cam.position.copy(dir.multiplyScalar(span * 2.3 + 0.3)).add(new THREE.Vector3(0, cy, 0)); cam.lookAt(0, cy, 0);
       ren.render(scene, cam);
       thumbs[id] = ren.domElement.toDataURL('image/png');

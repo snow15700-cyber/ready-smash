@@ -6,32 +6,10 @@ import { smoothPts } from '../../outfits.js';
 import { canvasTex, seeded } from '../../arena-kit.js';
 import { rbox, toon, glassMat } from './homeBuild.js';
 
-export const C = { wood: 0xd5a06a, woodDark: 0xb98450, cream: 0xfbf3e2, mint: 0xa9d8c9, red: 0xe0333c, blue: 0x3f6fb5, sky: 0x9cc8e6, peach: 0xf2b294, ball: 0xff8a3d, navy: 0x2f3d5c, terracotta: 0xd9825b, leaf: 0x5fa64f, white: 0xffffff, gold: 0xf2c14e };
+import { C, cyl, ball, lathe, archPanel } from './furnKit.js';
+import { NEW_FURNITURE, NEW_BUILD } from './furnitureNew.js';
+export { C, cyl, ball, lathe, archPanel };
 
-export function cyl(p, rt, rb, h, m, x, y, z, seg = 16) {
-  const c = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m);
-  c.position.set(x, y, z); c.castShadow = true; c.receiveShadow = true; p.add(c);
-  return c;
-}
-export function ball(p, r, m, x, y, z, seg = 12) {
-  const s = new THREE.Mesh(new THREE.SphereGeometry(r, seg, Math.round(seg * 0.75)), m);
-  s.position.set(x, y, z); s.castShadow = true; p.add(s);
-  return s;
-}
-export function lathe(p, pts, m, x, y, z, seg = 24) {
-  const l = new THREE.Mesh(new THREE.LatheGeometry(smoothPts(pts, 24).map(([r, yy]) => new THREE.Vector2(r, yy)), seg), m);
-  l.position.set(x, y, z); l.castShadow = true; l.receiveShadow = true; p.add(l);
-  return l;
-}
-// 윗변이 둥글게 솟은 판 (침대 머리판·의자 등받이)
-export function archPanel(p, w, h, t, bulge, m, x, y, z) {
-  const s = new THREE.Shape();
-  s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, h); s.quadraticCurveTo(0, h + bulge * 2, -w / 2, h); s.lineTo(-w / 2, 0);
-  const g = new THREE.ExtrudeGeometry(s, { depth: t - 0.02, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.01, bevelSegments: 2, curveSegments: 16 });
-  g.translate(0, 0, -(t - 0.02) / 2);
-  const mesh = new THREE.Mesh(g, m); mesh.position.set(x, y, z); mesh.castShadow = true; p.add(mesh);
-  return mesh;
-}
 function picTex() {
   return canvasTex(160, 200, (g) => {
     g.fillStyle = '#cfe8f6'; g.fillRect(0, 0, 160, 200);
@@ -168,11 +146,12 @@ export const FURNITURE = [
   { id: 'tank', name: '작은 수조', icon: '🐟', w: 1.0, d: 0.5, h: 0.9, note: '나무 받침장 + 유리 수조 · 나중에 잡은 물고기를 넣어요' },
   { id: 'frame', name: '액자 A · 벽걸이', icon: '🖼️', w: 0.5, d: 0, h: 0.62, wall: true, note: '벽에 거는 액자 · 벽 칸에만 놓여요' },
   { id: 'frameB', name: '액자 B · 세우는', icon: '🖼️', w: 0.5, d: 0.5, h: 0.34, on: true, note: '책상 위에 세우는 작은 액자 · 바닥이나 책상 위에' },
+  ...NEW_FURNITURE, // 3-5단계 새 가구 (생활 8 · 🏓 탁구장 5 · ❄️ 겨울 오두막 5, furnitureNew.js)
 ];
 
 export function makeFurniture(id) {
   const g = new THREE.Group(); g.userData.furn = id;
-  BUILD[id](g);
-  g.traverse((o) => { if (o.isMesh && !o.material.transparent) o.castShadow = true; });
+  (BUILD[id] || NEW_BUILD[id])(g);
+  g.traverse((o) => { if (o.isMesh && !o.material.transparent && !o.userData.ns) o.castShadow = true; });
   return g;
 }

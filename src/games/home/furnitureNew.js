@@ -2,11 +2,11 @@
 // 생활 가구 8 + 🏓 탁구장 세트 5 + ❄️ 겨울 오두막 세트 5. 규칙은 furniture.js와 같음:
 //   크기 = 0.5m 칸(w·d·h, m) · 원점 = 바닥 칸 가운데 · 앞 = +z · wall = 벽 가구(원점 = 벽면 위 가운데, 높이 1.55m)
 //   hang = 천장에 매다는 가구(원점은 바닥, 바닥 칸은 차지하지 않음 — 놓는 규칙은 아직 안 정함)
-// 아직 가구점·꾸미기에 연결 안 함(시안만). 정해지면 furniture.js FURNITURE로 옮김.
+// furniture.js FURNITURE 목록 끝에 붙음(가구점·꾸미기). set = 'pong' 🏓 탁구장 · 'winter' ❄️ 겨울 오두막 (세트 묶음은 rules.js SETS).
 import * as THREE from 'three';
 import { canvasTex, seeded } from '../../arena-kit.js';
 import { rbox, toon, glassMat } from './homeBuild.js';
-import { C, cyl, ball, lathe, archPanel } from './furniture.js';
+import { C, cyl, ball, lathe, archPanel } from './furnKit.js';
 
 const K = { coral: 0xe9806e, coralDark: 0xcf6656, pillow: 0xf3e4c4, teal: 0x8ec9cf, tvBlue: 0x6fa6b8, stone: 0xb9b4ad, stone2: 0xa29d97, stone3: 0xcac5bd, knit: 0xd9645a, fur: 0xf7f3ea, log: 0x9a6a42, logEnd: 0xe8c99a, netTeal: 0x3f9a8f, board: 0x4f7fbf };
 
@@ -71,7 +71,7 @@ function fire(p, x, y, z, s = 1) {
   return (t) => { for (const [f, k, h] of flames) { const v = 1 + Math.sin(t * (7 + k) + k * 1.7) * 0.12 + Math.sin(t * 13 + k) * 0.06; f.scale.set(1, v, 1); f.position.y = h * v / 2; } light.intensity = 0.55 + Math.sin(t * 9) * 0.08; };
 }
 
-const BUILD = {
+export const NEW_BUILD = {
   // ── 생활 가구 8 ──────────────────────────────
   // 🛋️ 2인 소파 (1.5 × 1.0) — 산호색 · 둥근 팔걸이 · 크림 쿠션 2개
   sofa(g) {
@@ -378,29 +378,29 @@ const BUILD = {
 
 // 목록 (시안). set = 세트 이름(🏓 = 탁구장 · ❄️ = 겨울 오두막), 없으면 생활 가구. 가격은 아직 안 정함.
 export const NEW_FURNITURE = [
-  { id: 'sofa', name: '2인 소파', icon: '🛋️', w: 1.5, d: 1.0, h: 0.82 },
-  { id: 'coffeeTable', name: '낮은 둥근 탁자', icon: '☕', w: 1.0, d: 1.0, h: 0.53 },
-  { id: 'bookshelf', name: '책장', icon: '📚', w: 1.0, d: 0.5, h: 1.6 },
-  { id: 'coatRack', name: '옷걸이', icon: '🧥', w: 0.5, d: 0.5, h: 1.72 },
-  { id: 'tvStand', name: 'TV장', icon: '📺', w: 1.0, d: 0.5, h: 1.15 },
-  { id: 'drawers', name: '서랍장', icon: '🗄️', w: 0.5, d: 0.5, h: 0.9 },
-  { id: 'dining', name: '식탁 세트', icon: '🍽️', w: 1.5, d: 1.5, h: 0.92 },
-  { id: 'wallClock', name: '벽시계', icon: '🕰️', w: 0.5, d: 0, h: 0.46, wall: true },
-  { id: 'ppTable', name: '탁구대 탁자', icon: '🏓', w: 1.5, d: 1.0, h: 0.54, set: '🏓' },
-  { id: 'netDivider', name: '네트 칸막이', icon: '🥅', w: 1.0, d: 0.5, h: 1.4, set: '🏓' },
-  { id: 'ballLamp', name: '탁구공 등', icon: '🟠', w: 0.5, d: 0.5, h: 2.6, hang: true, set: '🏓' },
-  { id: 'paddleChair', name: '탁구채 의자', icon: '🪑', w: 1.0, d: 1.0, h: 1.4, set: '🏓' },
-  { id: 'scoreClock', name: '점수판 시계', icon: '🔢', w: 1.0, d: 0, h: 0.85, wall: true, set: '🏓' },
-  { id: 'fireplace', name: '돌 벽난로', icon: '🔥', w: 1.0, d: 0.5, h: 1.6, set: '❄️' },
-  { id: 'rockingChair', name: '흔들의자', icon: '🪑', w: 0.5, d: 1.0, h: 1.15, set: '❄️' },
-  { id: 'furRug', name: '구름 털 러그', icon: '☁️', w: 1.5, d: 1.0, h: 0.06, flat: true, set: '❄️' },
-  { id: 'firewood', name: '장작 더미', icon: '🪵', w: 1.0, d: 0.5, h: 0.75, set: '❄️' },
-  { id: 'wallShelf', name: '벽 선반', icon: '🧸', w: 1.0, d: 0, h: 0.4, wall: true, set: '❄️' },
+  { id: 'sofa', name: '2인 소파', icon: '🛋️', w: 1.5, d: 1.0, h: 0.82, note: '산호색 2인 소파 · 둥근 팔걸이 · 크림 쿠션 2개' },
+  { id: 'coffeeTable', name: '낮은 둥근 탁자', icon: '☕', w: 1.0, d: 1.0, h: 0.53, note: '다리 넷 둥근 탁자 · 머그잔과 받침' },
+  { id: 'bookshelf', name: '책장', icon: '📚', w: 1.0, d: 0.5, h: 1.6, note: '3칸 나무 책장 · 알록달록 책' },
+  { id: 'coatRack', name: '옷걸이', icon: '🧥', w: 0.5, d: 0.5, h: 1.72, note: '둥근 받침 옷걸이 · 줄무늬 목도리와 모자' },
+  { id: 'tvStand', name: 'TV장', icon: '📺', w: 1.0, d: 0.5, h: 1.15, note: '나무 TV장 + 안테나 달린 옛날 TV' },
+  { id: 'drawers', name: '서랍장', icon: '🗄️', w: 0.5, d: 0.5, h: 0.9, note: '서랍 3칸 · 빨강·파랑·주황 손잡이' },
+  { id: 'dining', name: '식탁 세트', icon: '🍽️', w: 1.5, d: 1.5, h: 0.92, note: '둥근 식탁 + 하늘색 방석 의자 3개' },
+  { id: 'wallClock', name: '벽시계', icon: '🕰️', w: 0.5, d: 0, h: 0.46, wall: true, note: '지금 시각을 가리키는 벽시계 · 벽 칸에만 놓여요' },
+  { id: 'ppTable', name: '탁구대 탁자', icon: '🏓', w: 1.5, d: 1.0, h: 0.54, set: 'pong', note: '파란 탁구대 모양 낮은 탁자 · 작은 네트' },
+  { id: 'netDivider', name: '네트 칸막이', icon: '🥅', w: 1.0, d: 0.5, h: 1.4, set: 'pong', note: '커다란 탁구 네트 모양 칸막이' },
+  { id: 'ballLamp', name: '탁구공 등', icon: '🟠', w: 0.5, d: 0.5, h: 2.6, hang: true, set: 'pong', note: '천장에 매다는 주황 탁구공 등 · 길을 막지 않고 밑에 탁자를 놓을 수 있어요' },
+  { id: 'paddleChair', name: '탁구채 의자', icon: '🪑', w: 1.0, d: 1.0, h: 1.4, set: 'pong', note: '등받이가 큰 빨간 탁구채인 팔걸이 의자' },
+  { id: 'scoreClock', name: '점수판 시계', icon: '🔢', w: 1.0, d: 0, h: 0.85, wall: true, set: 'pong', note: '넘기는 점수판 + 지금 시각 시계 · 벽 칸에만 놓여요' },
+  { id: 'fireplace', name: '돌 벽난로', icon: '🔥', w: 1.0, d: 0.5, h: 1.6, set: 'winter', note: '둥근 돌 벽난로 · 불이 일렁여요' },
+  { id: 'rockingChair', name: '흔들의자', icon: '🪑', w: 0.5, d: 1.0, h: 1.15, set: 'winter', note: '빨간 뜨개 담요 · 천천히 흔들려요' },
+  { id: 'furRug', name: '구름 털 러그', icon: '☁️', w: 1.5, d: 1.0, h: 0.06, flat: true, set: 'winter', note: '구름 모양 하얀 털 러그 · 위에 가구를 놓을 수 있어요' },
+  { id: 'firewood', name: '장작 더미', icon: '🪵', w: 1.0, d: 0.5, h: 0.75, set: 'winter', note: '나무 틀에 쌓은 장작' },
+  { id: 'wallShelf', name: '벽 선반', icon: '🧸', w: 1.0, d: 0, h: 0.4, wall: true, set: 'winter', note: '스노볼(눈이 내려요)·머그잔·솔방울 · 벽 칸에만 놓여요' },
 ];
 
 export function makeNewFurniture(id) {
   const g = new THREE.Group(); g.userData.furn = id;
-  BUILD[id](g);
+  NEW_BUILD[id](g);
   g.traverse((o) => { if (o.isMesh && !o.material.transparent && !o.userData.ns) o.castShadow = true; });
   return g;
 }

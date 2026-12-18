@@ -17,6 +17,7 @@ import * as MK from './games/fishing/market.js';
 import * as CR from './games/cats/rules.js';
 import { FOOD_FX, FOOD_LABEL, LUCKY_CAN, PLAZA_USE, foodPct } from './games/props/rules.js';
 import * as CM from './games/commute/rules.js';
+import { FURN_PRICE as HOME_FURN_PRICE, STARTER as HOME_STARTER, SETS as HOME_SETS } from './games/home/rules.js'; // 123·136 🛋️ 가구 값·묶음
 import { GOAL_WEEKS, goalRunOk } from './teamGoal.js';
 import { BF_HOME_COINS, BF_LOST_COINS, BF_DAY_CAP, bfSizeBonus } from './games/bigfish/coins.js'; // 105 🐋 대어잡이 판마다 코인
 import { isBadNick } from './nickRules.js';
@@ -1536,7 +1537,7 @@ function localServerCore(fn, a) {
       out = { status: 'ok', house: p.house, coins: p.coins, price, moved_from: old };
     }
   } else if (fn === 'pingpong_home_save') { // 124 ✏️ 꾸미기 저장: 집 있어야 · 40개까지 · 가진 개수 안 · 집 바닥 네모 안(0.25m 단위 정수) · 모르는 칸 버림
-    const p = me(), L = a.p_layout, MAX = 40, FURN = ['bed', 'deskB', 'chair', 'rug', 'lamp', 'plant', 'tank', 'frame', 'frameB'];
+    const p = me(), L = a.p_layout, MAX = 40, FURN = Object.keys(HOME_FURN_PRICE); // 136: 새 가구도 · 묶음(starter·set_*)은 못 놓음
     const BOX = { '1-A': [-10, -9, 10, 9], '1-B': [-10, -10, 10, 10], '1-C': [-10, -9, 14, 9], '2-A': [-20, -10, 20, 10], '2-B': [-16, -16, 12, 14], '2-C': [-20, -10, 20, 10], '3-A': [-20, -14, 20, 14], '3-B': [-26, -14, 26, 14] };
     const int = (v) => typeof v === 'number' && Number.isInteger(v);
     if (!p) out = { status: 'no_session' };
@@ -1582,26 +1583,30 @@ function localServerCore(fn, a) {
       if (!out) { p.homeDeco = clean; p.homeLver = (p.homeLver || 0) + 1; out = { status: 'ok', deco: clean, lver: p.homeLver }; }
     }
   } else if (fn === 'pingpong_furn_get' || fn === 'pingpong_furn_buy') { // 123 🛋️ 가구 사기: 가격은 서버 · 스타터팩 한 번만 · 가구마다 40까지 · 상점 닫기·판매 중지면 못 삼
-    const p = me(), PRICE = { starter: 1500, bed: 500, deskB: 350, chair: 150, rug: 250, lamp: 250, plant: 150, tank: 400, frame: 150, frameB: 150 };
+    const p = me(), PRICE = { ...HOME_FURN_PRICE, starter: HOME_STARTER.price }; // 136: 새 가구 18 + 세트 묶음
+    for (const [k, v] of Object.entries(HOME_SETS)) PRICE[k] = v.price;
     for (const id of ['w_cream', 'w_mint', 'w_sky', 'w_blush', 'w_stripe', 'w_dot', 'w_plank', 'w_pong', 'f_oak', 'f_pale', 'f_walnut', 'f_check', 'f_carpet', 'f_table']) PRICE[id] = 500; // 125 🎨 벽지·바닥 (하나만)
     const surf = /^[wf]_/.test(a.p_id || '');
-    const PACK = ['bed', 'deskB', 'chair', 'rug', 'lamp', 'plant', 'tank', 'frame'], MAX = 40, off = db.furnOff || [];
-    const res = () => ({ furn: { ...(p.furn || {}) }, starter: !!p.furnStarter });
-    const price = PRICE[a.p_id];
+    const PACKS = { starter: HOME_STARTER.items, ...Object.fromEntries(Object.entries(HOME_SETS).map(([k, v]) => [k, v.items])) }, MAX = 40, off = db.furnOff || [];
+    const pack = Object.hasOwn(PACKS, a.p_id || '') ? PACKS[a.p_id] : null;
+    p && (p.furnSets ||= []);
+    const res = () => ({ furn: { ...(p.furn || {}) }, starter: !!p.furnStarter, sets: [...p.furnSets].sort() });
+    const price = Object.hasOwn(PRICE, a.p_id || '') ? PRICE[a.p_id] : 0;
+    const hadPack = () => (a.p_id === 'starter' ? p.furnStarter : p.furnSets.includes(a.p_id));
     if (!p) out = { status: 'no_session' };
     else if (fn === 'pingpong_furn_get') out = { status: 'ok', ...res(), off: [...off] };
     else if (!price) out = { status: 'bad' };
     else if (db.shopClosed && !(db.shopTesters || []).includes(p.id)) out = { status: 'shop_closed' };
     else if (off.includes(a.p_id)) out = { status: 'off' };
-    else if (a.p_id === 'starter' && p.furnStarter) out = { status: 'had' };
+    else if (pack && hadPack()) out = { status: 'had' };
     else if (surf && (p.furn?.[a.p_id] || 0) >= 1) out = { status: 'had' };
-    else if (a.p_id !== 'starter' && (p.furn?.[a.p_id] || 0) >= MAX) out = { status: 'max', max: MAX };
+    else if (!pack && (p.furn?.[a.p_id] || 0) >= MAX) out = { status: 'max', max: MAX };
     else if ((p.coins || 0) < price) out = { status: 'coins', price, coins: p.coins || 0 };
     else {
-      const got = a.p_id === 'starter' ? PACK : [a.p_id];
+      const got = pack || [a.p_id];
       p.coins -= price; p.furn ||= {};
       for (const id of got) p.furn[id] = Math.min((p.furn[id] || 0) + 1, surf ? 1 : MAX);
-      if (a.p_id === 'starter') p.furnStarter = true;
+      if (a.p_id === 'starter') p.furnStarter = true; else if (pack) p.furnSets.push(a.p_id);
       out = { status: 'ok', ...res(), coins: p.coins, price, got };
     }
   } else if (fn.startsWith('pingpong_outfit_set')) { // 119 👕 옷 세트 3칸: 저장 = 서버의 지금 장착 복사 · 입기 = 가진 것만, 없는 것은 그 칸 그대로 + skipped
