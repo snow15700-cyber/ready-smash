@@ -92,9 +92,25 @@
 
 ---
 
+## 6단계 🏆 전시 (12/18 사용자: 가구점에서 사기 · 🏓 탁구 전시부터 · AI 그림 먼저)
+> 지금 가구와 **같은 그림체** → 같은 AI 대화창에서 이어 뽑거나, `ref/home/N-2-pingpong.jpg`를 같이 붙이고 앞에 `in the same art style as the attached image, ` 를 덧붙이기. 꼬리말은 **공통 꼬리말** 그대로.
+> 전시 가구는 **내 기록이 저절로 채워지는** 가구라, 그림에선 '꽉 찬 모습'을 뽑고 비어 있을 때 모습은 코드로 만듦. 글자·숫자는 코드로 얹으니 그림에는 **빈 칸**으로.
+
+### E-1. 🏓 탁구 전시 3개 (6-1) — 탁구채 벽걸이 · 트로피 장 · 기록 액자
+1. (시트) `A neat game item sheet of 3 trophy display furniture pieces for a table tennis fan's room, plain light cream background, evenly spaced in one row, each shown alone from the same three-quarter top-down angle at the same scale: a wooden wall-mounted paddle display rack holding three table tennis paddles side by side in different colors, the middle paddle shining gold with a soft glow; a glass-front wooden trophy cabinet with three shelves holding small gold, silver and bronze trophy cups and little star plaques; a wall record frame, a framed board with three blank small panels and a tiny ribbon medal hanging at the corner (blank panels, no text)`
+2. (시트, 다른 느낌) `A game item sheet of 3 cute chunky table tennis trophy furniture pieces, warm wood and cream with red, blue and gold accents, plain light background, same three-quarter angle and scale: a wall pegboard with three hanging paddles and a small ball basket, a short round-topped display cabinet with glowing glass shelves full of tiny trophies, a wall plaque board with three blank medal slots (no text)`
+3. (방 장면) `A cozy table tennis fan room seen from a three-quarter view from above with the front walls cut away like a dollhouse, three paddles displayed on a wooden wall rack with one golden paddle glowing, a glass trophy cabinet full of small gold, silver and bronze cups against the wall, a framed record board with blank panels next to it, a chubby round-headed toy figure character proudly looking at the trophies`
+
+### 고른 그림 (6단계)
+| 컷 | 파일 | 고른 까닭 |
+|---|---|---|
+| E-1 🏓 탁구 전시 3개 | `ref/home/E-1-pong-show.jpg` | ❓ |
+
+---
+
 ## 나중 단계 (그 단계 시작할 때 프롬프트를 여기에 채움)
 - **1단계 👕 옷 세트**: 기존 '탁구 색 + 유리' 화면 안의 칸 3개라 그림은 **필요 없음**(원하면 화면 시안 스크린샷으로 고르기).
 - **2-2단계 🚗 차고 → 집 컷신**: 콘티 그림 5~6장(차고 문 열림 · 광장을 빠져나감 · 짧은 길 · 집 앞 도착 · 다 같이 내림).
-- **6단계 🏆 전시**: 수조(물고기가 헤엄치는) · 도감 책장 · 어탁 액자 · 대어잡이 폴라로이드 액자 · 탁구채 벽걸이 · 트로피 장 · 기록 액자 · 연습 탁구대 · 집 앞 차고 · 고양이와 반려동물이 집에서 노는 모습.
+- **6단계 🏆 전시**(남은 것, 그 차례에 위에 채움): 도감 책장·어탁 액자(6-2) · 수조(6-3) · 집 앞 차고(6-4) · 대어잡이 폴라로이드(6-5) · 고양이와 반려동물(6-6) · 연습 탁구대(6-7).
 - **7단계 🏗️ 넓히기**: 증축 전후 비교 그림.
 - **8단계 🪟 통창**: 배경별(출근길·소풍길·해변·눈 오는 밤·우주·깊은 바닷속·사이버펑크) 통창 너머 풍경 — 실제 게임 배경 스크린샷을 같이 붙여 "이 장면이 창밖으로 보이게"로 뽑음.
