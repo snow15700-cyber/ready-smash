@@ -1,0 +1,72 @@
+// 🏠 3-5단계 🛋️ 새 가구 시안 (home-mock.html ?v=N-…) — AI 참고 그림(N-1·N-2·N-3)과 나란히 + 집에 놓은 모습
+import * as THREE from 'three';
+import { HOUSE_PLANS } from './plans.js';
+import { NEW_FURNITURE, makeNewFurniture } from './furnitureNew.js';
+import { makeFurniture } from './furniture.js';
+import { COL, rbox, toon, wall } from './homeBuild.js';
+
+const Y = 0.05, WALL_Y = 1.55;
+const byId = Object.fromEntries(NEW_FURNITURE.map((f) => [f.id, f]));
+function put(root, id, x, z, ry = 0, y) {
+  const f = byId[id] ? makeNewFurniture(id) : makeFurniture(id);
+  f.position.set(x, y ?? (byId[id]?.wall ? WALL_Y : Y), z); f.rotation.y = ry; root.add(f);
+  return f;
+}
+function label(text) {
+  const c = document.createElement('canvas'); c.width = 320; c.height = 72;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(43,42,51,0.82)'; g.beginPath(); g.roundRect(4, 6, 312, 60, 30); g.fill();
+  g.fillStyle = '#fff'; g.font = 'bold 30px Pretendard, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 160, 37);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false })); s.scale.set(1.25, 0.28, 1); s.renderOrder = 6;
+  return s;
+}
+const plan = (id) => HOUSE_PLANS.find((p) => p.id === id);
+
+// 그림처럼 가구를 줄지어 놓은 판 (spots = [id, x, z])
+function sheet(k, spots, w, d, cam) {
+  const root = k.root;
+  rbox(root, w + 0.4, 0.24, d + 0.4, toon(COL.slab), 0, -0.12, 0, 0.08);
+  rbox(root, w, 0.05, d, toon(0xf8efdf), 0, 0.025, 0, 0.02);
+  k.rooms.push({ name: '', x0: -w / 2, z0: -d / 2, x1: w / 2, z1: d / 2, area: 0 });
+  for (const [id, x, z] of spots) {
+    const it = byId[id];
+    if (it.wall) { wall(root, [x - it.w / 2 - 0.15, z], [x + it.w / 2 + 0.15, z], { h: 1.7, paint: COL.cream }); put(root, id, x, z + 0.08, 0, 1.05); }
+    else put(root, id, x, z);
+    const s = label(`${it.icon} ${it.name}`); s.position.set(x, 0.1, z + Math.max(it.d, 0.5) / 2 + 0.45); root.add(s);
+  }
+  return { spawn: [0, 0], noChar: true, cam };
+}
+
+export const NEW_FURN_VIEWS = [
+  { id: 'N-1', size: 'N', ref: 'N-1', name: '생활 가구 8', note: '소파·낮은 탁자·책장·옷걸이 / TV장·서랍장·식탁 세트·벽시계(지금 시각)',
+    build: (k) => sheet(k, [['sofa', -4.2, -1.3], ['coffeeTable', -1.4, -1.3], ['bookshelf', 1.4, -1.5], ['coatRack', 4.1, -1.4],
+      ['tvStand', -4.2, 1.9], ['drawers', -1.4, 1.9], ['dining', 1.4, 1.8], ['wallClock', 4.1, 1.4]], 10.6, 6.6,
+    { target: [0, 0.5, 0.3], dir: [0.3, 0.85, 1], dist: 17 }) },
+  { id: 'N-2', size: 'N', ref: 'N-2', name: '🏓 탁구장 세트 5', note: '탁구대 탁자 · 네트 칸막이 · 탁구공 등(천장) · 탁구채 의자 · 점수판 시계(위 시계 = 지금 시각)',
+    build: (k) => sheet(k, [['ppTable', -2.5, -0.9], ['netDivider', 0, -1.0], ['scoreClock', 2.4, -1.5], ['paddleChair', -1.3, 1.6], ['ballLamp', 1.5, 1.6]], 7.4, 6.0,
+    { target: [0, 0.9, 0.3], dir: [0.3, 0.75, 1], dist: 13 }) },
+  { id: 'N-3', size: 'N', ref: 'N-3', name: '❄️ 겨울 오두막 세트 5', note: '돌 벽난로(불이 일렁임) · 흔들의자(천천히 흔들림) · 구름 털 러그 · 장작 더미 · 벽 선반(스노볼에 눈)',
+    build: (k) => sheet(k, [['fireplace', -2.5, -1.1], ['rockingChair', 0, -0.9], ['wallShelf', 2.4, -1.5], ['firewood', -1.3, 1.6], ['furRug', 1.5, 1.6]], 7.4, 6.0,
+    { target: [0, 0.6, 0.3], dir: [0.3, 0.75, 1], dist: 12.5 }) },
+  { id: 'N-4', size: 'N', ref: 'N-1', name: '투룸에 놓기', note: '거실 = 생활 가구 · 침실 = ❄️ 겨울 오두막 (크기 비교용 — 캐릭터 키 1.35m)',
+    build(k) {
+      plan('2-A').build(k);
+      const r = k.root;
+      put(r, 'sofa', -2.5, -1.95); put(r, 'coffeeTable', -2.5, -0.5); put(r, 'tvStand', -2.5, 2.1, Math.PI);
+      put(r, 'bookshelf', 0.05, -2.2); put(r, 'drawers', -0.75, -2.2); put(r, 'coatRack', 0.6, 1.9);
+      put(r, 'dining', -4.0, 1.4); put(r, 'wallClock', -4.0, -2.42);
+      put(r, 'fireplace', 3.0, -2.2); put(r, 'furRug', 3.0, -0.9); put(r, 'rockingChair', 4.4, -0.8, -Math.PI / 2 - 0.4);
+      put(r, 'firewood', 1.65, -2.2); put(r, 'wallShelf', 1.08, 0.2, Math.PI / 2); put(r, 'bed', 3.5, 1.4, Math.PI / 2);
+      return { spawn: [-1.0, 0.7] };
+    } },
+  { id: 'N-5', size: 'N', ref: 'N-2', name: '원룸에 🏓 세트', note: '탁구대 탁자 위에 탁구공 등 · 탁구채 의자 · 네트 칸막이 · 점수판 시계',
+    build(k) {
+      plan('1-A').build(k);
+      const r = k.root;
+      put(r, 'ppTable', -0.3, 0.2); put(r, 'ballLamp', -0.3, 0.2);
+      put(r, 'paddleChair', -1.8, -1.6, 0.4); put(r, 'netDivider', 1.9, -0.6, Math.PI / 2);
+      put(r, 'scoreClock', -0.9, -2.17); put(r, 'plant', -2.1, 1.8); put(r, 'rug', 1.2, 1.3);
+      return { spawn: [1.0, 1.2] };
+    } },
+];
