@@ -1,5 +1,5 @@
 -- 준비하시고, 스매시! — 136: 🛋️ 새 가구 18개 + 🏓·❄️ 테마 세트 묶음 + 가구 값 모두 2배 (🏠 내 집 3-5단계, docs/dev/home.md · 사용자 확정 12/18)
--- ⚠️ 현행 아님(P-06): pingpong_home_save → 137번 (고칠 땐 그 번호 파일을)
+-- ⚠️ 현행 아님(P-06): pingpong_home_save → 138번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 125·135 다음에.
 --
 --  · 가구 값 모두 2배(12/18 사용자) — 값은 src/games/home/rules.js FURN_PRICE·STARTER·SETS·SURF_PRICE와 같게

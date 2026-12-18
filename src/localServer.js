@@ -17,7 +17,7 @@ import * as MK from './games/fishing/market.js';
 import * as CR from './games/cats/rules.js';
 import { FOOD_FX, FOOD_LABEL, LUCKY_CAN, PLAZA_USE, foodPct } from './games/props/rules.js';
 import * as CM from './games/commute/rules.js';
-import { FURN_PRICE as HOME_FURN_PRICE, STARTER as HOME_STARTER, SETS as HOME_SETS, SURF_PRICE as HOME_SURF_PRICE } from './games/home/rules.js'; // 123·136 🛋️ 가구 값·묶음
+import { FURN_PRICE as HOME_FURN_PRICE, STARTER as HOME_STARTER, SETS as HOME_SETS, SURF_PRICE as HOME_SURF_PRICE, TANK_CAP as HOME_TANK_CAP } from './games/home/rules.js'; // 123·136 🛋️ 가구 값·묶음
 import { GOAL_WEEKS, goalRunOk } from './teamGoal.js';
 import { BF_HOME_COINS, BF_LOST_COINS, BF_DAY_CAP, bfSizeBonus } from './games/bigfish/coins.js'; // 105 🐋 대어잡이 판마다 코인
 import { isBadNick } from './nickRules.js';
@@ -43,13 +43,27 @@ function fishWeekTop(db, now) {
 // 41: 가방 칸 = 종류 × 별 — 열쇠 'id|별'(41 전 열쇠 'id'는 ★ 1개). 순서 = 서버(id → 별 많은 것)
 const bagKey = (id, q) => `${id}|${q}`;
 const bagSplit = (k) => { const [id, q] = k.split('|'); return { id, q: q == null ? MK.QUAL_DEF : +q }; };
+// 138 🎒 한 마리씩 크기: p.fishOne = [{i, id, q, cm, at}] · 크기 모름 = 칸의 n − 줄 수
+const oneOf = (p, id, q) => (p.fishOne || []).filter((o) => o.id === id && o.q === q);
 const bagList = (p) => Object.entries(p.fishBag || {}).filter(([, n]) => n > 0).map(([k, n]) => ({ ...bagSplit(k), n }))
-  .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : b.q - a.q));
+  .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : b.q - a.q))
+  .map((b) => ({ ...b, one: oneOf(p, b.id, b.q).sort((x, y) => y.cm - x.cm || x.i - y.i).map((o) => ({ i: o.i, cm: o.cm, at: new Date(o.at).toISOString() })) }));
+const bagHas = (p, id, q) => (p.fishBag?.[bagKey(id, q)] || 0) + (q === MK.QUAL_DEF ? p.fishBag?.[id] || 0 : 0);
+// 칸의 n이 줄면 남는 줄 정리 (138 트리거와 같게): 크기 모름 먼저, 그다음 가운데 크기부터 (같으면 나중 것)
+const oneTrim = (p, id, q) => {
+  const rows = oneOf(p, id, q), n = bagHas(p, id, q);
+  if (rows.length <= n) return;
+  const cms = rows.map((o) => o.cm).sort((a, b) => a - b), L = cms.length, mid = L % 2 ? cms[(L - 1) / 2] : (cms[L / 2 - 1] + cms[L / 2]) / 2;
+  const drop = new Set([...rows].sort((a, b) => Math.abs(a.cm - mid) - Math.abs(b.cm - mid) || b.i - a.i).slice(0, rows.length - n));
+  p.fishOne = p.fishOne.filter((o) => !drop.has(o));
+};
+const oneAdd = (p, id, q, cm) => { p.fishOneId = (p.fishOneId || 0) + 1; (p.fishOne ||= []).push({ i: p.fishOneId, id, q, cm, at: nowMs() }); };
 const bagTake = (p, id, q, k) => { // 옛 열쇠('id')도 ★로 같이 셈
   for (const key of [bagKey(id, q), ...(q === MK.QUAL_DEF ? [id] : [])]) {
     const t = Math.min(k, p.fishBag[key] || 0); p.fishBag[key] -= t; k -= t;
     if (p.fishBag[key] <= 0) delete p.fishBag[key];
   }
+  oneTrim(p, id, q);
 };
 const bagN = (p) => MK.bagCount(bagList(p));
 // 40: 오늘(한국 날짜) 물고기를 팔아 받은 코인 — 하루 MK.DAY_CAP까지
@@ -107,13 +121,13 @@ function localFish(fn, a, p, db, now) {
     const q = Math.min(3, Math.max(0, Math.round(a.p_q ?? MK.QUAL_DEF) || 0)); // 41: 별은 범위만 자름
     p.fishBag ||= {};
     if (c.kind === 'fish') {
-      if (bagN(p) < MK.BAG_MAX) { const k = bagKey(c.item, q); p.fishBag[k] = (p.fishBag[k] || 0) + 1; bagged = true; }
+      if (bagN(p) < MK.BAG_MAX) { const k = bagKey(c.item, q); p.fishBag[k] = (p.fishBag[k] || 0) + 1; oneAdd(p, c.item, q, c.cm); bagged = true; }
       else { // 꽉 참 → 바로 지금 시세(× 별 배율)로 (쉬는 시간 보너스 없음), 오늘 한도(40)를 넘으면 못 팔고 놓아줌
         base = Math.floor(MK.priceOf(c.item, nowMs(), q) / 10);
         if (fishUsed(p) + base > MK.DAY_CAP) { // 61: 가방에서 가장 싼 칸보다 비싸면 놓아주기 전에 물어봄
           base = 0; capped = true;
           const ms = nowMs(), pin = MK.priceOf(c.item, ms, q), ch = MK.cheapestIn(bagList(p), ms);
-          if (ch && MK.priceOf(ch.id, ms, ch.q) < pin) { p.fishSwap = { item: c.item, q, at: now }; swap = { id: ch.id, q: ch.q, p: MK.priceOf(ch.id, ms, ch.q), p_in: pin }; }
+          if (ch && MK.priceOf(ch.id, ms, ch.q) < pin) { p.fishSwap = { item: c.item, q, cm: c.cm, at: now }; swap = { id: ch.id, q: ch.q, p: MK.priceOf(ch.id, ms, ch.q), p_in: pin }; }
         } else { sold = true; addFishDay(p, base); addSold(db, p, c.item, 1); }
       }
     }
@@ -165,6 +179,7 @@ function localFish(fn, a, p, db, now) {
       bagTake(p, ch.id, ch.q, 1); out = { id: ch.id, q: ch.q };
     }
     const k = bagKey(s.item, s.q); p.fishBag[k] = (p.fishBag[k] || 0) + 1;
+    if (typeof s.cm === 'number') oneAdd(p, s.item, s.q, s.cm); // 138
     return { status: 'ok', kept: true, out, bag: bagList(p) };
   }
   if (fn === 'pingpong_fish_sell') {
@@ -179,6 +194,22 @@ function localFish(fn, a, p, db, now) {
     p.coins = (p.coins || 0) + r.coins + fb;
     addFishDay(p, r.coins + fb);
     return { status: 'ok', coins: r.coins + fb, bonus: 0, bonus_pct: 0, food: fb > 0 ? p.food : null, food_coins: fb, food_pct: fp, sold: r.sold.map(([id, n, price, q]) => ({ id, q, n, price })), kept: r.kept, bag: bagList(p), day_coins: fishUsed(p), day_cap: MK.DAY_CAP };
+  }
+  if (fn === 'pingpong_fish_sell_one') { // 138 🍣 한 마리만 골라 팔기 (p_id = 그 물고기 · 없으면 그 칸의 크기 모름 1마리)
+    const day = { day_coins: fishUsed(p), day_cap: MK.DAY_CAP };
+    let id = a.p_fish, q = a.p_q, o = null;
+    if (a.p_id != null) { o = (p.fishOne || []).find((x) => x.i === a.p_id); if (!o) return { status: 'no_fish', bag: bagList(p) }; id = o.id; q = o.q; }
+    else if (!id || !Number.isInteger(q) || q < 0 || q > 3) return { status: 'bad' };
+    const n = bagHas(p, id, q);
+    if (n <= 0 || (!o && n <= oneOf(p, id, q).length)) return { status: 'no_fish', bag: bagList(p) };
+    const price = MK.priceOf(id, nowMs(), q), coins = Math.floor(price / 10);
+    if (price <= 0 || fishUsed(p) + coins > MK.DAY_CAP) return { status: 'capped', bag: bagList(p), ...day };
+    if (o) p.fishOne = p.fishOne.filter((x) => x !== o);
+    bagTake(p, id, q, 1); addSold(db, p, id, 1);
+    const fp = foodAt(p, 'fish', now), fb = fp ? Math.min(Math.ceil((coins * fp) / 100), Math.max(0, MK.DAY_CAP - fishUsed(p) - coins)) : 0;
+    p.coins = (p.coins || 0) + coins + fb;
+    addFishDay(p, coins + fb);
+    return { status: 'ok', coins: coins + fb, food: fb > 0 ? p.food : null, food_coins: fb, food_pct: fp, sold: [{ id, q, n: 1, price, cm: o?.cm ?? null }], kept: 0, bag: bagList(p), day_coins: fishUsed(p), day_cap: MK.DAY_CAP };
   }
   if (fn === 'pingpong_fish_bag') return { status: 'ok', bag: bagList(p), day_coins: fishUsed(p), day_cap: MK.DAY_CAP };
   if (fn === 'pingpong_fish_dex') {
@@ -450,7 +481,7 @@ function annivHook(fn, a, out, db) {
   const p = db.players?.[db.sessions?.[a.p_token]];
   if (!p) return false;
   if (fn === 'pingpong_plaza_buy' && ANNIV_FOODS.includes(a.p_item)) annivMark(p, 'food', 1);
-  else if (fn === 'pingpong_fish_sell') annivMark(p, 'fish_sell', 1);
+  else if (fn === 'pingpong_fish_sell' || fn === 'pingpong_fish_sell_one') annivMark(p, 'fish_sell', 1);
   else if (fn === 'pingpong_cat_feed' || fn === 'pingpong_cat_pet') annivMark(p, 'cat_care', 1);
   else if (fn === 'pingpong_xmas_wish_save') annivMark(p, 'wish', 1);
   else if (fn === 'pingpong_xmas_wish_like' && out.liked) annivMark(p, 'like3', (p.anniv?.st?.like3?.n || 0) + 1);
@@ -749,7 +780,7 @@ function localServerCore(fn, a) {
     const p = me();
     if (!p && !fn.startsWith('pingpong_fish_rank') && fn !== 'pingpong_fish_dex') return { status: 'no_session' };
     const r = localFish(fn, a, p, db, now);
-    if (r && !Array.isArray(r) && p && (fn === 'pingpong_fish_finish' || fn === 'pingpong_fish_sell') && r.status === 'ok') r.player = pj(p);
+    if (r && !Array.isArray(r) && p && (fn === 'pingpong_fish_finish' || fn === 'pingpong_fish_sell' || fn === 'pingpong_fish_sell_one') && r.status === 'ok') r.player = pj(p);
     save();
     return r;
   }
@@ -1557,14 +1588,42 @@ function localServerCore(fn, a) {
           if (lackP) { out = { status: 'not_owned', f: lackP }; break; }
           row.p = e.p.slice();
         }
+        if (HOME_TANK_CAP[e.f] && int(e.n) && e.n >= 1 && e.n <= 40 && !clean.some((c) => c.f === e.f && c.n === e.n)) row.n = e.n; // 138 🐟 수조 번호
         clean.push(row);
       }
+      if (!out) for (const c of clean) if (HOME_TANK_CAP[c.f] && !c.n) { let i = 1; while (clean.some((d) => d.f === c.f && d.n === i)) i++; c.n = i; } // 번호 없으면 빈 번호
       if (!out) {
         const lack = Object.keys(need).find((f) => need[f] > (p.furn?.[f] || 0));
         if (lack) out = { status: 'not_owned', f: lack };
         else { p.homeLayout = clean; p.homeLver = (p.homeLver || 0) + 1; out = { status: 'ok', layout: clean, lver: p.homeLver }; }
       }
     }
+  } else if (fn === 'pingpong_home_tank') { // 138 🐟 수조: 놓인 수조(종류·번호)에만 · 작은 3·큰 8 · 가방에서 −1 · 놓아주기 = 지움(코인 없음)
+    const p = me(), wk0 = fishWeekStart(nowMs()); // 명패: top = 내 최고 기록 · wk = 이번 주에 잡았으면 이번 주 월척 순위
+    const list = () => (p.homeFish || []).map((h) => ({ ...h, top: h.cm != null && h.cm >= (p.fishDex?.[h.f]?.best || 0),
+      wk: h.cm != null && Date.parse(h.c) >= wk0 ? 1 + (db.fishLog || []).filter((l) => l.at >= wk0 && l.cm > h.cm).length : null }));
+    if (!p) out = { status: 'no_session' };
+    else if (a.p_op === 'list') out = { status: 'ok', fish: list() };
+    else if (a.p_op === 'put') {
+      const max = HOME_TANK_CAP[a.p_kind], o = a.p_id != null ? (p.fishOne || []).find((x) => x.i === a.p_id) : null;
+      const f = o ? o.id : a.p_fish, q = o ? o.q : a.p_q; // 138: p_id = 가방 속 그 물고기 · 없으면 그 칸의 크기 모름 1마리
+      p.fishBag ||= {};
+      if (!max || !Number.isInteger(a.p_n) || (a.p_id == null && (!f || !Number.isInteger(q) || q < 0 || q > 3))) out = { status: 'bad' };
+      else if (!p.house || !(p.homeLayout || []).some((e) => e.f === a.p_kind && e.n === a.p_n)) out = { status: 'no_tank' };
+      else if ((p.homeFish || []).filter((h) => h.k === a.p_kind && h.n === a.p_n).length >= max) out = { status: 'full', max };
+      else if ((a.p_id != null && !o) || bagHas(p, f, q) <= (o ? 0 : oneOf(p, f, q).length)) out = { status: 'no_fish', bag: bagList(p) };
+      else {
+        if (o) p.fishOne = p.fishOne.filter((x) => x !== o);
+        bagTake(p, f, q, 1);
+        p.homeFishId = (p.homeFishId || 0) + 1;
+        (p.homeFish ||= []).push({ id: p.homeFishId, k: a.p_kind, n: a.p_n, f, q, cm: o?.cm ?? null, c: o ? new Date(o.at).toISOString() : null });
+        out = { status: 'ok', fish: list(), bag: bagList(p) };
+      }
+    } else if (a.p_op === 'free') {
+      const i = (p.homeFish || []).findIndex((h) => h.id === a.p_id);
+      if (i < 0) out = { status: 'no_fish', fish: list() };
+      else { p.homeFish.splice(i, 1); out = { status: 'ok', fish: list() }; }
+    } else out = { status: 'bad' };
   } else if (fn === 'pingpong_home_deco') { // 135 🎨 방마다 벽지·바닥: 집 있어야 · 방 수 안 · w = w_*, f = f_* · 가진 것만 · 모르는 칸 버림
     const p = me(), D = a.p_deco, ROOMS = { '1-A': 1, '1-B': 1, '1-C': 2, '2-A': 2, '2-B': 2, '2-C': 2, '3-A': 3, '3-B': 3 };
     const SURF = ['w_cream', 'w_mint', 'w_sky', 'w_blush', 'w_stripe', 'w_dot', 'w_plank', 'w_pong', 'f_oak', 'f_pale', 'f_walnut', 'f_check', 'f_carpet', 'f_table'];

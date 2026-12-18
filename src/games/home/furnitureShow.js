@@ -51,7 +51,7 @@ function halo(col) {
   return m;
 }
 // 3D 물체를 (w × h) 상자에 맞춰 줄이고, 가운데 x = 0 · 아래 끝 y = 0 · 뒤 끝 z = 0에 (반짝이·빛 같은 투명한 것은 크기 셈에서 뺌)
-function solidBox(obj) {
+export function solidBox(obj) {
   obj.updateMatrixWorld(true);
   const b = new THREE.Box3(), t = new THREE.Box3();
   obj.traverse((o) => { if (o.isMesh && !o.isSprite && !o.material?.transparent && o.geometry) { o.geometry.computeBoundingBox(); t.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); b.union(t); } });

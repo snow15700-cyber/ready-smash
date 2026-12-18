@@ -114,6 +114,30 @@ export function modelImage(id, sil = false, px = 180) {
   return img;
 }
 
+// 🐟 옆모습 그림 (🏠 수조 '자세히 보기' — 키 비교·자): 머리 → 오른쪽 · 결과 { src, frac(그림 가로 중 몸길이 비율), hr(높이/길이) }
+const sideCache = {};
+export function sideImage(id, px = 480) {
+  const key = `${id}/${px}`;
+  if (sideCache[key]) return sideCache[key];
+  modelImage(id, false, 8); // 그림판 준비
+  const { renderer, scene } = snapR;
+  const m = BIG_IDS.has(id) ? makeBigFish(id) : makeModel(id), holder = new THREE.Group(), turn = new THREE.Group();
+  turn.add(m); holder.add(turn);
+  if (m.userData.faceZ) turn.rotation.y = Math.PI / 2;
+  m.userData.anim?.(0.7);
+  m.traverse((o) => { if (o.isSprite) o.visible = false; });
+  const box = new THREE.Box3().setFromObject(holder), sz = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  const L = Math.max(sz.x, 1e-3), hr = sz.y / L;
+  // 가로 2 : 세로 1 그림 · 몸길이 = 가로 90% (너무 높으면 줄임)
+  const s = Math.min(0.9 / L, 0.45 / Math.max(sz.y, 1e-3));
+  turn.position.sub(c); holder.scale.setScalar(s);
+  const cam = new THREE.OrthographicCamera(-0.5, 0.5, 0.25, -0.25, -10, 10); cam.position.set(0, 0, 5); cam.lookAt(0, 0, 0);
+  renderer.setSize(px, px / 2, false);
+  scene.add(holder); renderer.setClearColor(0, 0); renderer.render(scene, cam); scene.remove(holder);
+  const out = { src: renderer.domElement.toDataURL(), frac: L * s, hr };
+  return (sideCache[key] = out);
+}
+
 // ── 도감 화면
 const css = `
 #dex { position: fixed; inset: 0; z-index: 80; display: none; align-items: center; justify-content: center; background: rgba(8,16,34,.45); backdrop-filter: blur(4px); font-family: Jua, 'Pretendard Variable', sans-serif; }

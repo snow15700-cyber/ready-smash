@@ -23,6 +23,7 @@ const REFS = {
   'N-2': ['새 가구 — 🏓 탁구장 세트', new URL('../../../docs/dev/ref/home/N-2-pingpong.jpg', import.meta.url).href],
   'N-3': ['새 가구 — ❄️ 겨울 오두막 세트', new URL('../../../docs/dev/ref/home/N-3-winter.jpg', import.meta.url).href],
   'E-1': ['전시 — 🏓 탁구 전시 3개', new URL('../../../docs/dev/ref/home/E-1-pong-show.jpg', import.meta.url).href],
+  'E-2': ['전시 — 🐟 수조 (작은·큰)', new URL('../../../docs/dev/ref/home/E-2-big-tank.jpg', import.meta.url).href],
 };
 const SIZE = { 1: '원룸', 2: '투룸', 3: '쓰리룸', F: '가구', B: '건물', M: '광장 자리', W: '서쪽 새 땅', L: '섬 배치', S: '벽지·바닥', N: '새 가구', E: '전시' };
 const ALL = [...HOUSE_PLANS, ...FURN_VIEWS, ...BUILDING_VIEWS, ...SURF_VIEWS, ...NEW_FURN_VIEWS];

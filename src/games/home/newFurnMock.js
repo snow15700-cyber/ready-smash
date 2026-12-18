@@ -4,6 +4,7 @@ import { HOUSE_PLANS } from './plans.js';
 import { NEW_FURNITURE, makeNewFurniture } from './furnitureNew.js';
 import { makeFurniture } from './furniture.js';
 import { SHOW_FURNITURE, makeShowFurniture } from './furnitureShow.js';
+import { TANK_BUILD, TANK_SAMPLE } from './furnitureTank.js';
 import { COL, rbox, toon, wall } from './homeBuild.js';
 import { addHomeGarage, garageSpot } from './homeGarage.js';
 import { buildGarage } from './plazaBuildings.js';
@@ -13,6 +14,7 @@ const Y = 0.05, WALL_Y = 1.55;
 const byId = Object.fromEntries([...NEW_FURNITURE, ...SHOW_FURNITURE].map((f) => [f.id, f]));
 const SHOW = new Set(SHOW_FURNITURE.map((f) => f.id));
 function put(root, id, x, z, ry = 0, y, data) {
+  if (TANK_BUILD[id]) { const f = new THREE.Group(); TANK_BUILD[id](f, data); f.position.set(x, y ?? Y, z); f.rotation.y = ry; f.traverse((o) => { if (o.isMesh && !o.userData.ns) { o.castShadow = true; o.receiveShadow = true; } }); root.add(f); return f; }
   const f = SHOW.has(id) ? makeShowFurniture(id, data) : byId[id] ? makeNewFurniture(id, data) : makeFurniture(id);
   f.position.set(x, y ?? (byId[id]?.wall ? WALL_Y : Y), z); f.rotation.y = ry; root.add(f);
   return f;
@@ -94,6 +96,24 @@ export const NEW_FURN_VIEWS = [
       put(k.root, 'bookshelf', 2.2, -0.8, 0, undefined, { dex: { got: 30, total: 30 } });
       return r;
     } },
+  { id: 'E-6', size: 'E', ref: 'E-2', name: '🐟 수조', note: '물고기 크기 = cm 비례(가장 큰 것이 수조에 꽉 차게) · 문 위 명패 = 가장 대단한 한 마리 — 물고기는 보기 값',
+    build(k) {
+      const r = sheet(k, [], 7.4, 3.4, { target: [-0.2, 0.5, -0.8], dir: [0.25, 0.45, 1], dist: 6.2 });
+      const lab = (t, x) => { const s = label(t); s.scale.multiplyScalar(0.8); s.position.set(x, 0.1, -0.1); k.root.add(s); };
+      const now = Date.now();
+      put(k.root, 'tank', -1.5, -0.8, 0, undefined, { fish: [{ f: 'mackerel', cm: 48.2, c: now, top: true, wk: 4 }] }); lab('작은 수조 (1마리 · 명패)', -1.5);
+      put(k.root, 'tank', -0.1, -0.8, 0, undefined, { fish: [] }); lab('빈 작은 수조', -0.1);
+      put(k.root, 'tankBig', 1.05, -0.8, 0, undefined, { fish: [{ f: 'dragon', cm: 262.4, c: now, top: true, wk: 1 }, { f: 'mackerel', cm: 40 }, { f: 'octopus', cm: 70 }] }); lab('큰 수조 (3마리 · 262cm 용왕)', 1.05);
+      return r;
+    } },
+  { id: 'E-7', size: 'E', ref: 'E-2', name: '빈 수조 · 원룸에 놓기', note: '물고기를 아직 안 넣은 모습(물방울·수초만) · 원룸 벽 앞 큰 수조',
+    build(k) {
+      plan('1-A').build(k);
+      const r = k.root;
+      put(r, 'tankBig', -0.6, -2.05, 0, undefined, { fish: TANK_SAMPLE.tankBig }); put(r, 'tank', -2.05, -0.6, Math.PI / 2, undefined, { fish: [] });
+      put(r, 'rug', -0.6, 0.4); put(r, 'plant', -2.1, 1.8);
+      return { spawn: [0.4, 0.2] };
+    } },
   { id: 'E-4', size: 'E', ref: 'E-1', name: '원룸에 놓기', note: '방 장면 느낌 — 벽걸이·액자는 벽에, 트로피 장은 벽 앞에',
     build(k) {
       plan('1-A').build(k);
@@ -103,7 +123,7 @@ export const NEW_FURN_VIEWS = [
       return { spawn: [-0.4, 0.4] };
     } },
   // 🚗 6-4 집 앞 차고 (참고 0-4 = 광장 섬 차고와 같은 모양) — &plan=2-A &car=suv 로 바꿔 보기
-  { id: 'E-6', size: 'E', ref: '0-4', name: '🚗 집 옆 차고', note: '집 오른쪽 바깥에 섬 차고와 같은 차고 · 내가 고른 09시 차 한 대 (&plan=·&car=로 바꿔 보기)',
+  { id: 'E-8', size: 'E', ref: '0-4', name: '🚗 집 옆 차고', note: '집 오른쪽 바깥에 섬 차고와 같은 차고 · 내가 고른 09시 차 한 대 (&plan=·&car=로 바꿔 보기)',
     build(k) {
       const q = new URLSearchParams(location.search);
       const info = (plan(q.get('plan')) || plan('1-B')).build(k) || {};
@@ -112,7 +132,7 @@ export const NEW_FURN_VIEWS = [
       const [gx] = garageSpot(k), cx = (x0 + gx + 2.6) / 2;
       return { ...info, cam: { target: [cx, 0.8, z1 - 2.2], dir: [0.42, 0.75, 1], dist: (gx + 2.6 - x0) * 1.55 + 4 } };
     } },
-  { id: 'E-7', size: 'E', ref: '0-4', name: '🚗 차 6대', note: '09시 차 6대를 차고에 넣은 모습 (로드스터 · SUV · 해치백 · 드리프트 · 타임 · 눈썰매)',
+  { id: 'E-9', size: 'E', ref: '0-4', name: '🚗 차 6대', note: '09시 차 6대를 차고에 넣은 모습 (로드스터 · SUV · 해치백 · 드리프트 · 타임 · 눈썰매)',
     build(k) {
       HOME_CARS.forEach((c, i) => {
         const g = buildGarage({ light: false, car: c.id, open: true }); g.position.set((i - 2.5) * 5.4, 0, 0); k.root.add(g);
