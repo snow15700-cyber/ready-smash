@@ -12,7 +12,7 @@ import { addHomeGarage, garageSpot, setGarageCar } from './homeGarage.js';
 import { emoteCurve, emoteSfx, playEmote } from '../../emotes.js';
 import { playEmoteSfx } from '../../audio.js';
 import { bubble } from '../../crowd.js';
-import { createHomeCat } from './homeCat.js';
+import { createHomeCats } from './homeCat.js';
 
 export const HOME_CAM = { dist: 6.2, minDist: 2.4, maxDist: 11, pitch: 0.6, minPitch: 0.16, maxPitch: 1.3, lookY: 1.0, follow: 1.4, fpEyeY: 1.3, fpMinPitch: -0.6, fpMaxPitch: 0.8, fpFov: 70 };
 export const HOME_SPEED = 3.4; // m/s — 광장(5)보다 느리게: 방이 5m라 광장 빠르기면 한 걸음에 끝까지 감
@@ -203,14 +203,10 @@ export function createHomeView(canvas, o) {
   const spawn = rules.nearest(...(info.spawn || [0, 0])) || [0, 0];
   const st = { x: spawn[0], z: spawn[1], yaw: 0.55 + Math.PI, phase: 0, path: [], moving: false, emo: null }; // 처음엔 카메라(나) 쪽을 봄
   const meF = { get c() { return me; }, get emo() { return st.emo; }, set emo(v) { st.emo = v; } };
-  // 🐱 우리 집 고양이 (6-6, homeCat.js) — o.cat = { id, wear } · o.catAuth = 주인 화면(할 일을 정함) · o.onCatGoal(goal) · o.onCatClick() · o.onPet()
-  let cat = null, petGo = false;
-  function setCat(info) {
-    cat?.dispose(); cat = null;
-    if (!info?.id) return;
-    const s0 = rules.nearest(spawn[0] + 0.8, spawn[1] - 0.6) || spawn;
-    cat = createHomeCat({ scene, id: info.id, wear: info.wear, rules: () => rules, items: () => deco.items, auth: !!o.catAuth, onGoal: o.onCatGoal, start: s0 });
-  }
+  // 🐱 우리 집 고양이들 (6-6, homeCat.js) — setCats([{ id, wear }]) · o.catAuth = 주인 화면(할 일을 정함) · o.onCatGoal(id, goal) · o.onCatClick(id) · o.onPet(id)
+  let petGo = null; // 쓰다듬으러 가는 고양이 id
+  const s0 = rules.nearest(spawn[0] + 0.8, spawn[1] - 0.6) || spawn;
+  const cats = createHomeCats({ scene, rules: () => rules, items: () => deco.items, auth: !!o.catAuth, onGoal: (id, g) => o.onCatGoal?.(id, g), start: s0 });
   // ✏️ 가구 (homeDeco.js) — 놓은 가구는 걷기를 막음: 배치가 바뀌면 걷기 칸을 다시 만듦
   let blockKey = '';
   const rewalk = () => {
@@ -250,7 +246,7 @@ export function createHomeView(canvas, o) {
   // ── 입력
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.05), hit = new THREE.Vector3();
   function walkTo(x, z, keepPet = false) {
-    if (!keepPet) petGo = false;
+    if (!keepPet) petGo = null;
     const to = rules.nearest(x, z);
     if (!to) return;
     const path = rules.route([st.x, st.z], to);
@@ -291,7 +287,7 @@ export function createHomeView(canvas, o) {
     ndcOf(e);
     if (deco.editing && deco.tap(ndc, e.pointerType !== 'mouse')) return; // ✏️ 가구 집기·놓기 (빈 곳이면 걷기)
     ray.setFromCamera(ndc, camera);
-    if (!deco.editing && cat?.hit(ray)) { o.onCatClick?.(); return; } // 🐱 고양이 누르기 = 쓰다듬기
+    if (!deco.editing) { const cid = cats.hit(ray); if (cid) { o.onCatClick?.(cid); return; } } // 🐱 고양이 누르기 = 쓰다듬기
     if (!deco.editing && o.onUse) { const it = deco.pick(ndc); if (it && o.onUse(it)) return; } // 누르면 무언가 하는 가구 (📚 도감 책장)
     if (ray.ray.intersectPlane(floor, hit)) walkTo(hit.x, hit.z);
   };
@@ -359,9 +355,9 @@ export function createHomeView(canvas, o) {
       }
     }
     if (petGo && !st.path.length) { // 🐱 고양이 옆에 닿음 → 쓰다듬기
-      petGo = false;
-      const q = cat?.pos();
-      if (q && Math.hypot(q.x - st.x, q.z - st.z) < 1.3) { st.yaw = Math.atan2(-(q.x - st.x), -(q.z - st.z)); cat.pet(performance.now() / 1000, st.x, st.z); o.onPet?.(); }
+      const id = petGo; petGo = null;
+      const q = cats.pos(id);
+      if (q && Math.hypot(q.x - st.x, q.z - st.z) < 1.3) { st.yaw = Math.atan2(-(q.x - st.x), -(q.z - st.z)); cats.pet(id, performance.now() / 1000, st.x, st.z); o.onPet?.(id); }
     }
     if (!st.path.length && mark.visible) { mark.material.opacity -= dt * 3; if (mark.material.opacity <= 0) mark.visible = false; }
   }
@@ -405,7 +401,7 @@ export function createHomeView(canvas, o) {
       if (f.bub.visible && now - f.bubT > 3) f.bub.visible = false;
     }
     if (meBub.bub.visible && now - meBub.bubT > 3) meBub.bub.visible = false;
-    cat?.tick(now, dt, st);
+    cats.tick(now, dt, st);
     if (mark.visible) mark.scale.setScalar(1 + Math.sin(now * 6) * 0.12);
     deco.tick(now);
     // 1인칭에서 가만히 서 있으면 몸이 시선을 따라감
@@ -457,7 +453,7 @@ export function createHomeView(canvas, o) {
       this.stop();
       deco.dispose();
       for (const id of [...others.keys()]) dropOther(id);
-      cat?.dispose(); cat = null;
+      cats.dispose();
       canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerup', onUp);
       canvas.removeEventListener('pointercancel', onCancel); canvas.removeEventListener('wheel', onWheel);
       removeEventListener('keydown', onKey); removeEventListener('keyup', onKeyUp); removeEventListener('blur', onBlur);
@@ -506,17 +502,18 @@ export function createHomeView(canvas, o) {
       return true;
     },
     // 🐱 우리 집 고양이
-    setCat,
-    catGoal: (g, snap) => cat?.setGoal(g, snap),
-    catNow: () => cat?.goal || null,
-    catPetFx: (x, z) => cat?.pet(performance.now() / 1000, x, z), // 다른 사람이 쓰다듬음 (연출만)
-    petCat() { // 내가 쓰다듬기: 고양이 앞 0.6m까지 걸어감 → 닿으면 onPet
-      const q = cat?.pos();
+    setCats: (list) => cats.set(list),
+    catIds: () => cats.ids(),
+    catGoal: (id, g, snap) => cats.setGoal(id, g, snap),
+    catGoals: () => cats.goals(),
+    catPetFx: (id, x, z) => cats.pet(id, performance.now() / 1000, x, z), // 다른 사람이 쓰다듬음 (연출만)
+    petCat(id) { // 내가 쓰다듬기: 고양이 앞 0.6m까지 걸어감 → 닿으면 onPet
+      const q = cats.pos(id);
       if (!q) return;
-      if (q.y > 0.1 || Math.hypot(q.x - st.x, q.z - st.z) < 0.9) { if (Math.hypot(q.x - st.x, q.z - st.z) < 1.5) { cat.pet(performance.now() / 1000, st.x, st.z); o.onPet?.(); return; } }
+      if (q.y > 0.1 || Math.hypot(q.x - st.x, q.z - st.z) < 0.9) { if (Math.hypot(q.x - st.x, q.z - st.z) < 1.5) { cats.pet(id, performance.now() / 1000, st.x, st.z); o.onPet?.(id); return; } }
       const d = Math.hypot(st.x - q.x, st.z - q.z) || 1;
       walkTo(q.x + ((st.x - q.x) / d) * 0.6, q.z + ((st.z - q.z) / d) * 0.6, true);
-      petGo = true;
+      petGo = id;
     },
     // 💬 말풍선 (id = 'me' 이면 나)
     say(id, text) {
@@ -542,6 +539,6 @@ export function createHomeView(canvas, o) {
     lookGarage: (on) => { focus = on ? { x: garX - 0.6, z: garZ + 1.2, yaw: 0.42, pitch: 0.42, dist: 8.5 } : null; },
     zones: () => kit.zones.map((z) => z.name), // 방 이름 (deco 차례)
     zoneHere: () => { const r = kit.rooms.find((q) => st.x >= q.x0 && st.x <= q.x1 && st.z >= q.z0 && st.z <= q.z1); return r ? r.zone : 0; }, // 지금 서 있는 방
-    debug: { get rules() { return rules; }, get cat() { return cat && { ...cat.pos(), goal: cat.goal }; }, catGo: (g) => cat?.setGoal(g), st, cam, camera, walkTo, kit, scene, deco, others },
+    debug: { get rules() { return rules; }, get cats() { return cats.debug(); }, catGo: (id, g) => cats.setGoal(id, g), st, cam, camera, walkTo, kit, scene, deco, others },
   };
 }

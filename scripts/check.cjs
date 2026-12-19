@@ -503,18 +503,20 @@ async function sqlCheck() {
     must(json(`public.pingpong_home_car('', 'suv')`).status === 'no_session', '139: 로그인 없이 세워져요');
     psql(DB, `insert into public.pingpong_commute_save(player_id, cars) select id, string_to_array('${cars0}', ',') from public.pingpong_players where nick = '점검봇' on conflict (player_id) do update set cars = excluded.cars;`);
   }
-  // 143 🐱 우리 집 고양이: ♥6(60점)만 · 없는 고양이 X · null = 빼기 · 로그인 없이 X
+  // 143·144 🐱 우리 집 고양이들: ♥6(60점)만 · 여러 마리 · 없는 고양이 X · 빼기 · 로그인 없이 X
   {
-    const cc = (c) => json(`public.pingpong_home_cat(${tk}, ${c == null ? 'null' : `'${c}'`})`);
-    psql(DB, `insert into public.pingpong_cat(player_id, cat_id, pts) select id, 'cheese', 59 from public.pingpong_players where nick = '점검봇' on conflict (player_id, cat_id) do update set pts = 59;`);
-    must(cc('cheese').status === 'locked', '143: ♥6 전에 집 고양이가 돼요');
-    must(cc('tiger').status === 'bad', '143: 없는 고양이가 집 고양이가 돼요');
-    psql(DB, `update public.pingpong_cat c set pts = 60 from public.pingpong_players p where c.player_id = p.id and p.nick = '점검봇' and c.cat_id = 'cheese';`);
-    const r1 = cc('cheese');
-    must(r1.status === 'ok' && json(`public.pingpong_home_get(${tk})`).cat === 'cheese', '143: ♥6 고양이를 집에 못 데려가요: ' + JSON.stringify(r1));
-    must(cc(null).status === 'ok' && json(`public.pingpong_home_get(${tk})`).cat == null, '143: 집 고양이를 못 빼요');
-    must(json(`public.pingpong_home_cat('', 'cheese')`).status === 'no_session', '143: 로그인 없이 돼요');
-    psql(DB, `delete from public.pingpong_cat c using public.pingpong_players p where c.player_id = p.id and p.nick = '점검봇' and c.cat_id = 'cheese';`);
+    const cc = (c, on) => json(`public.pingpong_home_cats(${tk}, '${c}', ${on})`);
+    const got = () => json(`public.pingpong_home_get(${tk})`).cats;
+    psql(DB, `insert into public.pingpong_cat(player_id, cat_id, pts) select id, c, 59 from public.pingpong_players, unnest(array['cheese','black']) c where nick = '점검봇' on conflict (player_id, cat_id) do update set pts = 59;`);
+    must(cc('cheese', true).status === 'locked', '144: ♥6 전에 집 고양이가 돼요');
+    must(cc('tiger', true).status === 'bad', '144: 없는 고양이가 집 고양이가 돼요');
+    psql(DB, `update public.pingpong_cat c set pts = 60 from public.pingpong_players p where c.player_id = p.id and p.nick = '점검봇' and c.cat_id in ('cheese','black');`);
+    const r1 = cc('cheese', true), r2 = cc('black', true), r3 = cc('black', true);
+    must(r1.status === 'ok' && r2.status === 'ok' && JSON.stringify(r3.cats) === '["cheese","black"]' && JSON.stringify(got()) === '["cheese","black"]', '144: ♥6 고양이 여러 마리를 집에 못 데려가요: ' + JSON.stringify([r1, r2, r3]));
+    must(cc('cheese', false).status === 'ok' && JSON.stringify(got()) === '["black"]', '144: 집 고양이를 못 빼요');
+    cc('black', false);
+    must(json(`public.pingpong_home_cats('', 'cheese', true)`).status === 'no_session', '144: 로그인 없이 돼요');
+    psql(DB, `delete from public.pingpong_cat c using public.pingpong_players p where c.player_id = p.id and p.nick = '점검봇' and c.cat_id in ('cheese','black');`);
   }
   // 67 감정표현 4칸: 안 가진 것 X (68부터 위 뽑기에서 감정표현이 나올 수 있어 먼저 비움)
   psql(DB, `delete from public.pingpong_inventory v using public.pingpong_players p where v.player_id = p.id and p.nick = '점검봇' and v.item_id like 'emote_%';`);

@@ -89,24 +89,22 @@ function ownSnapshot() {
     if (!(e.f in EMPTY_SHOW)) continue;
     sh[showKey(e.f, e.x, e.z)] = PHOTO_CAP[e.f] ? { rows: ownPhotoRows(e.f, e) } : ownShow(e.f, e);
   }
-  const c = ownCat();
-  return { k: 'hd', plan: H.house, layout: H.layout || [], deco: H.deco || [], car: H.car || 'roadster', nick: myNick(), sh, cat: c ? { id: c.id, o: c.wear } : null };
+  return { k: 'hd', plan: H.house, layout: H.layout || [], deco: H.deco || [], car: H.car || 'roadster', nick: myNick(), sh, cats: ownCats().map((c) => ({ id: c.id, o: c.wear })) };
 }
-// 🐱 6-6 우리 집 고양이 (♥6 · 서버가 정할 때 확인, 여기선 보이기만) → { id, wear } | null
-function ownCat() {
-  const id = account.home?.cat, me = id && account.cats?.[id];
-  return me && heartOf(me.pts) >= HOME_CAT_HEART ? { id, wear: { ...(me.outfit || {}) } } : null;
+// 🐱 6-6 우리 집 고양이들 (♥6 · 여러 마리 · 서버가 정할 때 확인, 여기선 보이기만) → [{ id, wear }]
+function ownCats() {
+  return (account.home?.cats || []).filter((id) => heartOf(account.cats?.[id]?.pts || 0) >= HOME_CAT_HEART).map((id) => ({ id, wear: { ...(account.cats[id].outfit || {}) } }));
 }
-const homeCatId = () => (mode === 'own' ? ownCat()?.id : mode === 'visit' ? vis?.home?.cat?.id : null);
+const homeCats = () => (mode === 'own' ? ownCats() : mode === 'visit' ? vis?.home?.cats || [] : []);
+const isHomeCat = (id) => homeCats().some((c) => c.id === id);
 const meowCat = (id) => playMeow('happy', COATS[id]?.meow || 1);
 // 내가 쓰다듬음 (homeView가 고양이 앞에 닿았을 때) — 주인 = 친밀도 ½점(광장과 같은 1시간 규칙) · 손님 = 연출만 · 같은 집 사람들에게 'cpet'
 let petLast = -9e9;
-async function onCatPet() {
-  const id = homeCatId();
-  if (!id) return;
+async function onCatPet(id) {
+  if (!isHomeCat(id)) return;
   meowCat(id);
   const q = view?.myPos();
-  if (q) link?.send({ k: 'cpet', x: Math.round(q.x * 100), z: Math.round(q.z * 100) });
+  if (q) link?.send({ k: 'cpet', c: id, x: Math.round(q.x * 100), z: Math.round(q.z * 100) });
   const nm = CAT_NAME[id];
   if (mode !== 'own' || !account.loggedIn) { hud.toast(`💕 ${nm}가 좋아해요`, 1800); return; }
   const before = account.cats?.[id]?.pts || 0;
@@ -115,10 +113,10 @@ async function onCatPet() {
   else if (r?.status === 'wait') hud.toast(`💕 ${nm}가 좋아해요 · 친밀도는 ${Math.max(1, Math.ceil(r.wait / 60))}분 뒤에 또 올라요`, 2400);
   else hud.toast(`💕 ${nm}가 좋아해요`, 1800);
 }
-function onCatClick() {
+function onCatClick(id) {
   if (performance.now() - petLast < 3000) return; // 쓰다듬는 중
   petLast = performance.now();
-  view?.petCat();
+  view?.petCat(id);
 }
 // 🐋 6-5 폴라로이드 사진: 귀항 기록 → 장면을 다시 그려 한 장씩 (photoScene.js, 처음 필요할 때 불러옴) · 그린 사진은 이번 접속 동안 모아 둠
 let photoMod = null;
@@ -593,7 +591,7 @@ function closeLink(bye = false) {
   people = [];
 }
 let hdT = 0;
-const sendHome = () => { clearTimeout(hdT); hdT = setTimeout(() => { if (link && mode === 'own' && inHome) { link.send(ownSnapshot()); sendIn(); const g = view?.catNow(); if (g) link.send({ k: 'cat', ...packCatGoal(g) }); } }, 250); }; // 🐱 고양이 지금 할 일도 // 여럿이 한꺼번에 물어도 한 번
+const sendHome = () => { clearTimeout(hdT); hdT = setTimeout(() => { if (link && mode === 'own' && inHome) { link.send(ownSnapshot()); sendIn(); for (const [id, g] of view?.catGoals() || []) link.send({ k: 'cat', ...packCatGoal(id, g) }); } }, 250); }; // 🐱 고양이 지금 할 일도 // 여럿이 한꺼번에 물어도 한 번
 const sendIn = () => { if (link && mode === 'own' && inHome) link.send({ k: 'in', ids: [...admit] }); }; // 들여보낸 손님 명단 (손님 화면은 이 사람들만 그림)
 const reply = (to, why) => link?.send({ k: 'no', to, why }); // 못 들어옴: lock · full · ban · busy(다음에)
 // 화면에 그릴 사람: 주인 = 들여보낸 손님 · 손님 = 주인 + 들어온 손님 (문 앞에서 기다리는 사람은 안 그림)
@@ -756,10 +754,10 @@ function onHomeMsg(m) {
       if (!h) return;
       vis.home = h;
       checkIn();
-      if (inHome && mode === 'visit' && view) { view.applyHome(h); renderBtnName(); if ((h.cat?.id || null) !== (view.catId || null)) { view.setCat(h.cat); view.catId = h.cat?.id || null; } }
+      if (inHome && mode === 'visit' && view) { view.applyHome(h); renderBtnName(); view.setCats(h.cats); }
       return;
     }
-    if (m.k === 'cat') { const g = cleanCatGoal(m); if (!g) return; vis.catGoal = g; if (inHome && mode === 'visit') view?.catGoal(g); return; } // 들어가기 전에 온 것도 기억 // 🐱 주인 화면이 정한 고양이 할 일
+    if (m.k === 'cat') { const r = cleanCatGoal(m, (vis.home?.cats || []).map((c) => c.id)); if (!r) return; vis.catGoals.set(r[0], r[1]); if (inHome && mode === 'visit') view?.catGoal(r[0], r[1]); return; } // 들어가기 전에 온 것도 기억 // 🐱 주인 화면이 정한 고양이 할 일
     if (m.k === 'in') { const ids = cleanIds(m.ids); if (!ids) return; vis.ins = new Set(ids); checkIn(); refreshPeople(); return; }
     if (m.k === 'no' || m.k === 'wait' || m.k === 'out') { if (m.to !== me) return; } // 다른 손님에게 간 답
     if (m.k === 'no') { vis.res?.({ no: String(m.why || '') }); return; }
@@ -774,11 +772,11 @@ function onHomeMsg(m) {
   if (!p && m.k !== 'bye') return;
   if (m.k === 'p') { const a = cleanPos(m); if (a) view?.moveOther(p.id, a[0], a[1], a[2]); return; }
   if (m.k === 'cpet') { // 🐱 누가 우리 집 고양이를 쓰다듬음 (연출만 · 주인에게 알림)
-    const now = performance.now(), id = homeCatId();
-    if (!id || now - (petGot.get(p.id) ?? -9e9) < 2500) return;
+    const now = performance.now(), id = m.c;
+    if (!isHomeCat(id) || now - (petGot.get(p.id) ?? -9e9) < 2500) return;
     petGot.set(p.id, now);
     const x = Number.isInteger(m.x) ? m.x / 100 : null, z = Number.isInteger(m.z) ? m.z / 100 : null;
-    view?.catPetFx(x, z);
+    view?.catPetFx(id, x, z);
     if (mode === 'own') { meowCat(id); hud.toast(`💕 ${p.nick}님이 ${CAT_NAME[id]}를 쓰다듬었어요`, 2000); }
     return;
   }
@@ -822,7 +820,7 @@ async function visitFriend(p) {
   if (p.hdr === 3 && !inv) { hud.toast(`🔒 ${p.nick}님 집은 문이 잠겨 있어요 · 초대받으면 들어갈 수 있어요`, 2400); return; }
   knocking = true;
   hud.toast(p.hdr === 2 && !inv ? `🔔 ${p.nick}님 집 문을 두드려요…` : `🚪 ${p.nick}님 집으로 가는 중…`, 1800);
-  vis = { code, host: p.id, home: null, ins: new Set(), gone: false, waiting: false, res: null, onWait: null };
+  vis = { code, host: p.id, home: null, ins: new Set(), catGoals: new Map(), gone: false, waiting: false, res: null, onWait: null };
   const got = new Promise((res) => { vis.res = res; });
   let tmo = 0;
   const late = new Promise((res) => {
@@ -939,7 +937,7 @@ async function go(plan, m) {
   try {
     view?.dispose();
     if (m === 'own') await showReady((account.home?.layout || []).map((e) => e.f));
-    if (m === 'own' && account.home?.cat && !account.cats) await catList().catch(() => {}); // 🐱 우리 집 고양이 하트·옷
+    if (m === 'own' && account.home?.cats?.length && !account.cats) await catList().catch(() => {}); // 🐱 우리 집 고양이 하트·옷
     if (m === 'own' && (account.home?.layout || []).some((e) => TANK_CAP[e.f] && !e.n)) await saveHomeLayout(account.home.layout).catch(() => {}); // 🐟 6-3 전에 놓은 수조 = 번호 받기
     const { createHomeView } = await import('./homeView.js');
     // 들어갈 때마다 새 그림판 (나올 때 그래픽 연결을 완전히 놓아서, 같은 그림판은 다시 못 씀)
@@ -948,10 +946,9 @@ async function go(plan, m) {
     cover.classList.remove('editing');
     const H = m === 'own' ? account.home || {} : m === 'visit' ? vis.home : {};
     view = createHomeView(cv, { plan, look: myEquip(), nick: myNick(), onPov: setPov, layout: H.layout || [], deco: H.deco || [], car: H.car || 'roadster', onDeco: renderDeco, onMsg: (t) => hud.toast(t, 1800), onUse: useFurn,
-      catAuth: m === 'own', onCatGoal: (g) => link?.send({ k: 'cat', ...packCatGoal(g) }), onCatClick, onPet: onCatPet }); // 🐱 6-6
-    const C = m === 'own' ? ownCat() : m === 'visit' ? vis.home.cat : null;
-    view.setCat(C); view.catId = C?.id || null;
-    if (m === 'visit' && vis.catGoal) view.catGoal(vis.catGoal, true); // 문 앞에서 받은 고양이 자리
+      catAuth: m === 'own', onCatGoal: (id, g) => link?.send({ k: 'cat', ...packCatGoal(id, g) }), onCatClick, onPet: onCatPet }); // 🐱 6-6
+    view.setCats(m === 'own' ? ownCats() : m === 'visit' ? vis.home.cats : []);
+    if (m === 'visit') for (const [id, g] of vis.catGoals) view.catGoal(id, g, true); // 문 앞에서 받은 고양이 자리
     setPov(false);
     view.start();
     if (m === 'own') openLink(hostCode, true); // 🚪 친구가 올 수 있게 집 채널을 엶
@@ -1053,4 +1050,4 @@ function homeRow(p) {
   return { where: inv && d !== 1 ? '🏠 집에 있음 · 📩 초대받음' : '🏠 집에 있음', btn: '🚪 놀러 가기', go: () => visitFriend(p) };
 }
 
-export const homeDebug = { petCat: () => onCatClick(), enter, visit, visitFriend, leave, get people() { return people; }, get hostCode() { return hostCode; }, get admit() { return [...admit]; }, get knocks() { return [...knocks.keys()]; }, setDoor, letIn, kick, sendInv, get door() { return door; }, get mode() { return mode; }, get view() { return view?.debug; }, get inHome() { return inHome; } };
+export const homeDebug = { petCat: (id) => onCatClick(id || view?.catIds()[0]), enter, visit, visitFriend, leave, get people() { return people; }, get hostCode() { return hostCode; }, get admit() { return [...admit]; }, get knocks() { return [...knocks.keys()]; }, setDoor, letIn, kick, sendInv, get door() { return door; }, get mode() { return mode; }, get view() { return view?.debug; }, get inHome() { return inHome; } };

@@ -127,7 +127,7 @@ function render() {
     }).join('');
     const fol = isFollowing(id), h = heartOf(pts);
     // 🏠 우리 집 고양이 (♥6, 🏠 내 집 6-6 · 집이 있을 때만) — 한 마리 · 다시 누르면 빼기
-    const isHome = account.home?.cat === id;
+    const isHome = !!account.home?.cats?.includes(id);
     const home = !HOME_OPEN || !account.home?.house ? '' : h >= HOME_CAT_HEART ? `<button class="go${isHome ? ' on' : ''}" data-home="${id}">${isHome ? '🏠 우리 집 고양이 ✓' : '🏠 우리 집 고양이로'}</button>` : `<button disabled title="♥${HOME_CAT_HEART}에 열려요">🔒 ♥${HOME_CAT_HEART} 🏠 우리 집 고양이</button>`;
     const go = heartOf(pts) >= 3 ? `<button class="go${fol ? ' on' : ''}" data-go="${id}">${fol ? '🐾 같이 다니는 중 · ⚓ 선착장에 두기' : '🐾 데리고 다니기'}</button>` : `<button disabled title="♥3에 열려요">🔒 ♥3 🐾 데리고 다니기</button>`;
     return `<div class="card${me ? '' : ' new'}"><div class="pic"><img alt="" src="${catPic(id, out)}"></div>
@@ -150,8 +150,8 @@ function render() {
 async function setHomeCat(id) {
   if (busy) return;
   busy = true;
-  const off = account.home?.cat === id;
-  const r = await saveHomeCat(off ? null : id).catch(() => ({ status: 'err' }));
+  const off = !!account.home?.cats?.includes(id);
+  const r = await saveHomeCat(id, !off).catch(() => ({ status: 'err' }));
   busy = false;
   if (r.status === 'ok') hud.toast(off ? `🐱 ${CAT_NAME[id]}는 이제 우리 집에 없어요` : `🏠 ${CAT_NAME[id]}가 우리 집 고양이가 됐어요! · 내 집에 들어가면 만날 수 있어요`, 2600);
   else hud.toast({ locked: `♥${HOME_CAT_HEART}이 되면 데려갈 수 있어요`, no_house: '🏢 집이 있어야 해요 · 섬의 부동산에서 살 수 있어요' }[r.status] || '잠깐 연결이 안 돼요. 다시 눌러 주세요', 2200);

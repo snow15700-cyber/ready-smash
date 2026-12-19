@@ -417,7 +417,7 @@ account.home = null;
 export async function loadHome() {
   if (!account.loggedIn) return { status: 'guest' };
   const r = await call('pingpong_home_get', { p_token: token() });
-  if (r.status === 'ok') account.home = { house: r.house || null, moves: r.moves || 0, layout: Array.isArray(r.layout) ? r.layout : [], lver: r.lver || 0, deco: Array.isArray(r.deco) ? r.deco : [], car: r.car || 'roadster', cat: r.cat || null }; // 143: cat = 🐱 우리 집 고양이 · 139: car = 🚗 집 앞 차고에 세운 09시 차
+  if (r.status === 'ok') account.home = { house: r.house || null, moves: r.moves || 0, layout: Array.isArray(r.layout) ? r.layout : [], lver: r.lver || 0, deco: Array.isArray(r.deco) ? r.deco : [], car: r.car || 'roadster', cats: Array.isArray(r.cats) ? r.cats : [] }; // 144: cats = 🐱 우리 집 고양이들 · 139: car = 🚗 집 앞 차고에 세운 09시 차
   return r;
 }
 // ✏️ 꾸미기 저장 (supabase/124_home_layout.sql, 🏠 내 집 3단계 ③): layout = [{f, x, z, r, t}] (x·z = 0.25m 단위 정수). 서버가 가진 개수·집 안인지 확인
@@ -460,11 +460,11 @@ export async function saveHomeCar(car) {
   if (r.status === 'ok' && account.home) account.home.car = r.car;
   return r;
 }
-// 🐱 우리 집 고양이 (supabase/143, 🏠 내 집 6-6): ♥6 고양이 한 마리 · null = 없음 → ok | locked | no_house
-export async function saveHomeCat(cat) {
+// 🐱 우리 집 고양이들 (supabase/144, 🏠 내 집 6-6): ♥6 고양이 여러 마리 · on = 들이기/빼기 → ok | locked | no_house
+export async function saveHomeCat(cat, on) {
   if (!account.loggedIn) return { status: 'guest' };
-  const r = await call('pingpong_home_cat', { p_token: token(), p_cat: cat });
-  if (r.status === 'ok' && account.home) account.home.cat = r.cat || null;
+  const r = await call('pingpong_home_cats', { p_token: token(), p_cat: cat, p_on: !!on });
+  if (r.status === 'ok' && account.home) account.home.cats = Array.isArray(r.cats) ? r.cats : [];
   return r;
 }
 // 사기·이사: 가격은 서버가 계산. 결과 ok면 코인·내 집을 바로 고쳐 둠

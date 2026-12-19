@@ -1,5 +1,5 @@
 -- 139 🚗 내 집 6-4 집 앞 차고: 차고에 세울 09시 차 한 대 고르기 (docs/dev/home.md 6-4 ②)
--- ⚠️ 현행 아님(P-06): pingpong_home_get → 143번 (고칠 땐 그 번호 파일을)
+-- ⚠️ 현행 아님(P-06): pingpong_home_get → 144번 (고칠 땐 그 번호 파일을)
 --  · 차고는 집에 딸려 공짜(가구 아님) · 차 = 09시에서 가진 차만(pingpong_commute_save.cars, 로드스터는 누구나)
 --  · pingpong_home.car (null = 기본 로드스터) · 이사해도 그대로 (차는 집이 아니라 사람에게)
 --      pingpong_home_get → car도 돌려줌 (나머지는 135와 같음)

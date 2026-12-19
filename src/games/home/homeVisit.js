@@ -65,8 +65,13 @@ export function cleanHome(m) {
   const sh = {};
   if (m.sh && typeof m.sh === 'object') for (const e of layout) { const k = showKey(e.f, e.x, e.z), d = cleanShow(e.f, m.sh[k]); if (d) sh[k] = d; }
   // 🐱 6-6 우리 집 고양이 { id, o(옷: bell·ribbon…) } | null
-  const cat = m.cat && CAT_IDS.includes(m.cat.id) ? { id: m.cat.id, wear: Object.fromEntries(OUTFITS.filter((x) => m.cat.o?.[x.slot] === true).map((x) => [x.slot, true])) } : null;
-  return { plan, layout, deco, car: typeof m.car === 'string' && /^[a-z0-9_]{1,24}$/.test(m.car) ? m.car : 'roadster', sh, nick: str(m.nick, 10) || '친구', cat };
+  // 🐱 우리 집 고양이들 (6-6 · 여러 마리, 겹친 id·모르는 고양이는 버림)
+  const cats = [];
+  for (const c of Array.isArray(m.cats) ? m.cats.slice(0, CAT_IDS.length) : []) {
+    if (!c || !CAT_IDS.includes(c.id) || cats.some((q) => q.id === c.id)) continue;
+    cats.push({ id: c.id, wear: Object.fromEntries(OUTFITS.filter((x) => c.o?.[x.slot] === true).map((x) => [x.slot, true])) });
+  }
+  return { plan, layout, deco, car: typeof m.car === 'string' && /^[a-z0-9_]{1,24}$/.test(m.car) ? m.car : 'roadster', sh, nick: str(m.nick, 10) || '친구', cats };
 }
 
 // ── 집 채널 하나 (주인·손님 같이). me = { id, nick, look, title, g, own }

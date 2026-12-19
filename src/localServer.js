@@ -1586,7 +1586,7 @@ function localServerCore(fn, a) {
     const p = me(), H = ['1-A', '1-B', '1-C', '2-A', '2-B', '2-C', '3-A', '3-B'], PRICE = { 1: 2000, 2: 6000, 3: 15000 };
     const price = H.includes(a.p_house) ? PRICE[a.p_house[0]] : null;
     if (!p) out = { status: 'no_session' };
-    else if (fn === 'pingpong_home_get') out = { status: 'ok', house: p.house || null, moves: p.houseMoves || 0, layout: p.homeLayout || [], lver: p.homeLver || 0, deco: p.homeDeco || [], car: p.homeCar || 'roadster', cat: p.homeCat || null };
+    else if (fn === 'pingpong_home_get') out = { status: 'ok', house: p.house || null, moves: p.houseMoves || 0, layout: p.homeLayout || [], lver: p.homeLver || 0, deco: p.homeDeco || [], car: p.homeCar || 'roadster', cats: p.homeCats || (p.homeCat ? [p.homeCat] : []) };
     else if (!price) out = { status: 'bad' };
     else if (db.shopClosed && !(db.shopTesters || []).includes(p.id)) out = { status: 'shop_closed' };
     else if (p.house === a.p_house) out = { status: 'same', house: p.house };
@@ -1666,13 +1666,17 @@ function localServerCore(fn, a) {
     else if (!p.house) out = { status: 'no_house' };
     else if (a.p_car !== 'roadster' && !(p.cm?.cars || ['roadster']).includes(a.p_car)) out = { status: 'not_owned' };
     else { p.homeCar = a.p_car; out = { status: 'ok', car: a.p_car }; }
-  } else if (fn === 'pingpong_home_cat') { // 143 🐱 우리 집 고양이: ♥6(60점) 고양이 한 마리 · 집 있어야 · null = 없음
-    const p = me(), c = a.p_cat ?? null;
+  } else if (fn === 'pingpong_home_cats') { // 144 🐱 우리 집 고양이들: ♥6(60점) 고양이 여러 마리 · 집 있어야 · p_on false = 빼기
+    const p = me(), c = a.p_cat, on = a.p_on;
     if (!p) out = { status: 'no_session' };
-    else if (c !== null && !CR.CAT_IDS.includes(c)) out = { status: 'bad' };
+    else if (!CR.CAT_IDS.includes(c) || typeof on !== 'boolean') out = { status: 'bad' };
     else if (!p.house) out = { status: 'no_house' };
-    else if (c !== null && (p.cats?.[c]?.pts || 0) < CR.PER_HEART * CR.HOME_CAT_HEART) out = { status: 'locked', need: CR.HOME_CAT_HEART };
-    else { p.homeCat = c; out = { status: 'ok', cat: c }; }
+    else if (on && (p.cats?.[c]?.pts || 0) < CR.PER_HEART * CR.HOME_CAT_HEART) out = { status: 'locked', need: CR.HOME_CAT_HEART };
+    else {
+      const L = (p.homeCats || (p.homeCat ? [p.homeCat] : [])).filter((x) => x !== c);
+      if (on) L.push(c);
+      p.homeCats = L; p.homeCat = null; out = { status: 'ok', cats: L };
+    }
   } else if (fn === 'pingpong_home_deco') { // 135 🎨 방마다 벽지·바닥: 집 있어야 · 방 수 안 · w = w_*, f = f_* · 가진 것만 · 모르는 칸 버림
     const p = me(), D = a.p_deco, ROOMS = { '1-A': 1, '1-B': 1, '1-C': 2, '2-A': 2, '2-B': 2, '2-C': 2, '3-A': 3, '3-B': 3 };
     const SURF = ['w_cream', 'w_mint', 'w_sky', 'w_blush', 'w_stripe', 'w_dot', 'w_plank', 'w_pong', 'f_oak', 'f_pale', 'f_walnut', 'f_check', 'f_carpet', 'f_table'];
