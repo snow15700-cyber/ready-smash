@@ -32,6 +32,7 @@ export default defineConfig({
         homeWalls: fileURLToPath(new URL('./home-walls-mock.html', import.meta.url)), // 🧱 내 집 벽 다 메우기 + 카메라 쪽 벽 3안 시안 (docs/dev/home.md 9장)
         memoMock: fileURLToPath(new URL('./memo-mock.html', import.meta.url)), // 📝 필기 노트 미니게임 0단계 시안 (docs/dev/memo.md)
         memoWorld: fileURLToPath(new URL('./memo-world-mock.html', import.meta.url)), // 📝 필기 노트 대개편 0단계 시안 (docs/dev/memo.md 9장)
+        teleMock: fileURLToPath(new URL('./tele-mock.html', import.meta.url)), // 🎨 빈 문서 텔레스트레이션 0단계 시안 (docs/dev/tele.md)
         chatMock: fileURLToPath(new URL('./chat-mock.html', import.meta.url)), // 💬 채팅 새로 짜기 0단계 시안 (docs/dev/chat.md)
         turnMock: fileURLToPath(new URL('./turn-mock.html', import.meta.url)), // 🟨 내 차례 · 🟥 찬스볼 경고 테두리 0단계 시안 (docs/dev/modes.md 1장)
         memo: fileURLToPath(new URL('./memo.html', import.meta.url)), // 📝 필기 노트(수업 중 미니게임) — docs/dev/memo.md
