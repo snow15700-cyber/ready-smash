@@ -2,10 +2,11 @@
 // 여는 곳: 낚시 화면 오른쪽 위 '🐱' 버튼(ui/fishing.js) · 고양이 말풍선의 '🐱 내 고양이'(plazaCats.js)
 import { watchIcons } from '../../emojiIcons.js';
 import * as THREE from 'three';
-import { account, catList, catWear } from '../../account.js';
+import { account, catList, catWear, loadHome, saveHomeCat } from '../../account.js';
 import { hud } from '../../ui/hud.js';
 import { esc } from '../../ui/state.js';
-import { CAT_NAME, CAT_IDS, OUTFITS, canWear, heartOf, heartProgress, heartsText } from './rules.js';
+import { CAT_NAME, CAT_IDS, HOME_CAT_HEART, OUTFITS, canWear, heartOf, heartProgress, heartsText } from './rules.js';
+import { HOME_OPEN } from '../home/rules.js';
 import { COATS, makeCat, setCatWear } from './models.js';
 import { followChoice, setFollowing } from './plazaCats.js';
 import { isFollowing } from './follow.js';
@@ -107,7 +108,7 @@ export async function openMyCats() {
   const fol = CAT_IDS.indexOf(followChoice()); // 데리고 다니는 고양이부터
   if (fol >= 0) page = fol;
   render();
-  await catList(); render();
+  await Promise.all([catList(), HOME_OPEN && !account.home ? loadHome().catch(() => null) : null]); render();
   clearInterval(timer); timer = setInterval(render, 30000); // 'n분 뒤' 고치기
 }
 function render() {
@@ -124,23 +125,37 @@ function render() {
       if (!ok) return `<button disabled title="♥${o.heart}에 열려요">🔒 ♥${o.heart} ${o.icon}</button>`;
       return `<button class="${on ? 'on' : ''}" data-cat="${id}" data-slot="${o.slot}">${o.icon} ${esc(o.name)}${on ? ' ✓' : ''}</button>`;
     }).join('');
-    const fol = isFollowing(id);
-    const go = heartOf(pts) >= 3 ? `<button class="go${fol ? ' on' : ''}" data-go="${id}">${fol ? '🐾 같이 다니는 중 · 🏠 집에 두기' : '🐾 데리고 다니기'}</button>` : `<button disabled title="♥3에 열려요">🔒 ♥3 🐾 데리고 다니기</button>`;
+    const fol = isFollowing(id), h = heartOf(pts);
+    // 🏠 우리 집 고양이 (♥6, 🏠 내 집 6-6 · 집이 있을 때만) — 한 마리 · 다시 누르면 빼기
+    const isHome = account.home?.cat === id;
+    const home = !HOME_OPEN || !account.home?.house ? '' : h >= HOME_CAT_HEART ? `<button class="go${isHome ? ' on' : ''}" data-home="${id}">${isHome ? '🏠 우리 집 고양이 ✓' : '🏠 우리 집 고양이로'}</button>` : `<button disabled title="♥${HOME_CAT_HEART}에 열려요">🔒 ♥${HOME_CAT_HEART} 🏠 우리 집 고양이</button>`;
+    const go = heartOf(pts) >= 3 ? `<button class="go${fol ? ' on' : ''}" data-go="${id}">${fol ? '🐾 같이 다니는 중 · ⚓ 선착장에 두기' : '🐾 데리고 다니기'}</button>` : `<button disabled title="♥3에 열려요">🔒 ♥3 🐾 데리고 다니기</button>`;
     return `<div class="card${me ? '' : ' new'}"><div class="pic"><img alt="" src="${catPic(id, out)}"></div>
       <div class="nm">${esc(CAT_NAME[id])}</div><div class="note">${esc(COATS[id].note)}</div>
       <div class="ht">${heartsText(pts)}</div><div class="bar"><i style="width:${(a / b) * 100}%"></i></div>
-      <div class="meal">${heartOf(pts) >= 5 ? '💞 단짝!' : `다음 ♥까지 ${b - a}마리`}<br>${meal0}</div>
-      <div class="wear">${go}${wear}</div></div>`;
+      <div class="meal">${h >= HOME_CAT_HEART ? '🏠 우리 집에 올 수 있는 사이!' : h >= 5 ? `💞 단짝! · 🏠 ♥${HOME_CAT_HEART}까지 ${b - a}마리` : `다음 ♥까지 ${b - a}마리`}<br>${meal0}</div>
+      <div class="wear">${go}${home}${wear}</div></div>`;
   }).join('');
   el.querySelectorAll('.dots button').forEach((d, i) => d.classList.toggle('on', i === page));
   el.querySelector('.pg').textContent = `${page + 1} / ${CAT_IDS.length}`;
   for (const bt of el.querySelectorAll('.wear button[data-slot]')) bt.onclick = () => toggle(bt.dataset.cat, bt.dataset.slot);
+  for (const bt of el.querySelectorAll('.wear button[data-home]')) bt.onclick = () => setHomeCat(bt.dataset.home);
   for (const bt of el.querySelectorAll('.wear button[data-go]')) bt.onclick = () => { // ♥3 이상은 모두 따라옴(12/4) · 누르면 집(선착장)에 두기 ↔ 다시 데리고 다니기
     const id = bt.dataset.go, fol = isFollowing(id);
     setFollowing(id, !fol);
     hud.toast(fol ? `🏠 ${CAT_NAME[id]}는 선착장으로 돌아갔어요` : `🐾 ${CAT_NAME[id]}가 따라다녀요${heartOf(account.cats[id].pts) >= 5 ? ' · 탁구할 때 탁구대 옆에서 응원해요!' : ''}`, 2200);
     render();
   };
+}
+async function setHomeCat(id) {
+  if (busy) return;
+  busy = true;
+  const off = account.home?.cat === id;
+  const r = await saveHomeCat(off ? null : id).catch(() => ({ status: 'err' }));
+  busy = false;
+  if (r.status === 'ok') hud.toast(off ? `🐱 ${CAT_NAME[id]}는 이제 우리 집에 없어요` : `🏠 ${CAT_NAME[id]}가 우리 집 고양이가 됐어요! · 내 집에 들어가면 만날 수 있어요`, 2600);
+  else hud.toast({ locked: `♥${HOME_CAT_HEART}이 되면 데려갈 수 있어요`, no_house: '🏢 집이 있어야 해요 · 섬의 부동산에서 살 수 있어요' }[r.status] || '잠깐 연결이 안 돼요. 다시 눌러 주세요', 2200);
+  render();
 }
 async function toggle(cat, slot) {
   if (busy) return;

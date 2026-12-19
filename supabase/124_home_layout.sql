@@ -1,5 +1,5 @@
 -- 준비하시고, 스매시! — 124: ✏️ 내 집 꾸미기 저장 (🏠 내 집 3단계 ③, docs/dev/home.md · 사용자 확정 12/15)
--- ⚠️ 현행 아님(P-06): pingpong_home_buy → 135번 / pingpong_home_get → 139번 / pingpong_home_save → 141번 (고칠 땐 그 번호 파일을)
+-- ⚠️ 현행 아님(P-06): pingpong_home_buy → 135번 / pingpong_home_save → 141번 / pingpong_home_get → 143번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 122·123 다음에.
 --
 --  · 표 pingpong_home에 칸 2개 추가(layout = 놓은 가구 목록, lver = 저장 번호) + 함수 1개 새로 + 122 함수 2개 바꿈

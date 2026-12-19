@@ -6,7 +6,8 @@ import { BOARD, CAT_NOOK, MARKET, SPOTS, STAIRS, heightAt, onWood } from '../../
 export const CAT_IDS = ['cheese', 'mackerel', 'calico', 'tuxedo', 'black', 'siamese']; // models.js COATS와 같은 순서
 export const CAT_NAME = { cheese: '치즈', mackerel: '고등어', calico: '삼색이', tuxedo: '턱시도', black: '까망이', siamese: '샴' };
 export const FEED_GAP_MS = 3600e3;
-export const PER_HEART = 10, MAX_HEART = 5;
+export const PER_HEART = 10, MAX_HEART = 6; // ♥6 = 60점 (12/19, 🏠 우리 집 고양이 — supabase/143)
+export const HOME_CAT_HEART = 6;
 export const heartOf = (pts) => Math.min(MAX_HEART, Math.floor((pts || 0) / PER_HEART));
 // 다음 ♥까지 [지금 칸 안 점수, 칸 크기] (♥5면 [10, 10])
 export const heartProgress = (pts) => (heartOf(pts) >= MAX_HEART ? [PER_HEART, PER_HEART] : [(pts || 0) % PER_HEART, PER_HEART]);

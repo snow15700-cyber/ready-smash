@@ -4,6 +4,7 @@
 //  · 메시지: 'q'(손님: 집 보여 주세요) → 'hd'(주인: 집 모습 + 전시 기록) · 'p'(걷기, 0.35초에 한 번까지) · 'emo'(감정표현) · 'bye'(주인 나감)
 //  · 받은 것은 믿지 않고 모양·길이를 확인 (보기만 다름 — 서버 기록은 안 바뀜). 집 모습은 주인 화면이 보낸 것 (서버를 안 거침: 주인이 있을 때만이라)
 import { joinHome } from '../../net.js';
+import { CAT_IDS, OUTFITS } from '../cats/rules.js';
 import { HOUSE_PLANS } from './plans.js';
 import { FURN_BY_ID } from './homeDeco.js';
 import { ITEM } from '../../items.js';
@@ -63,7 +64,9 @@ export function cleanHome(m) {
   const deco = (Array.isArray(m.deco) ? m.deco : []).slice(0, 8).map((e) => { const o = {}; if (typeof e?.w === 'string' && /^w_[a-z0-9_]{1,20}$/.test(e.w)) o.w = e.w; if (typeof e?.f === 'string' && /^f_[a-z0-9_]{1,20}$/.test(e.f)) o.f = e.f; return o; });
   const sh = {};
   if (m.sh && typeof m.sh === 'object') for (const e of layout) { const k = showKey(e.f, e.x, e.z), d = cleanShow(e.f, m.sh[k]); if (d) sh[k] = d; }
-  return { plan, layout, deco, car: typeof m.car === 'string' && /^[a-z0-9_]{1,24}$/.test(m.car) ? m.car : 'roadster', sh, nick: str(m.nick, 10) || '친구' };
+  // 🐱 6-6 우리 집 고양이 { id, o(옷: bell·ribbon…) } | null
+  const cat = m.cat && CAT_IDS.includes(m.cat.id) ? { id: m.cat.id, wear: Object.fromEntries(OUTFITS.filter((x) => m.cat.o?.[x.slot] === true).map((x) => [x.slot, true])) } : null;
+  return { plan, layout, deco, car: typeof m.car === 'string' && /^[a-z0-9_]{1,24}$/.test(m.car) ? m.car : 'roadster', sh, nick: str(m.nick, 10) || '친구', cat };
 }
 
 // ── 집 채널 하나 (주인·손님 같이). me = { id, nick, look, title, g, own }

@@ -22,7 +22,7 @@ function meow(id, kind = 'hi', delay = 0) {
   const go = () => { const n = performance.now(); if (n - (meowT[id] || -1e9) < 1000) return; meowT[id] = n; playMeow(kind, COATS[id]?.meow || 1); };
   if (delay) setTimeout(go, delay); else go();
 }
-import { CAT_IDS, CAT_NAME, MAX_HEART, OUTFITS, catAt, catCanStand, catPath, heartOf, heartProgress, heartsText } from './rules.js';
+import { CAT_IDS, CAT_NAME, HOME_CAT_HEART, MAX_HEART, OUTFITS, catAt, catCanStand, catPath, heartOf, heartProgress, heartsText } from './rules.js';
 
 const SCALE = 0.75;
 const fishName = (id) => SPECIES.find((s) => s.id === id)?.name || '생선';
@@ -141,7 +141,9 @@ async function feed(c) {
     const k = (d - 1.2) / d;
     await new Promise((res) => plazaApi.walkTo([p[0] + (q.x - p[0]) * k, p[1] + (q.z - p[1]) * k], { then: res }));
   }
+  const before = account.cats?.[c.id]?.pts || 0;
   const r = await catFeed(c.id);
+  if (r.status === 'ok') r.up = upTo(r, before);
   if (pop) pop.busy = false;
   if (r.status === 'ok') {
     c.eatT = performance.now() / 1000; c.eatAt = c.g.position.clone(); if (!c.ov) c.ov = { mode: 'hold' };
@@ -183,7 +185,14 @@ async function pet(c) {
   Object.assign(petting, { t0: performance.now() / 1000, hand, from: hand.position.clone(), hearts: 0 });
   meow(c.id, 'hi');
   // 친밀도 ½점 (58_cat_pet.sql, 사용자 12/1 — 고양이마다 1시간에 한 번). 결과는 다 쓰다듬은 뒤 알림
-  petting.res = account.loggedIn ? catPet(c.id).catch(() => null) : null;
+  const before = account.cats?.[c.id]?.pts || 0;
+  petting.res = account.loggedIn ? catPet(c.id).then((r) => { if (r?.status === 'ok') r.up = upTo(r, before); return r; }).catch(() => null) : null;
+}
+// ♥이 올랐나 — 서버(37·58)는 ♥5까지만 알려 줘서 ♥6(143)은 화면이 셈 · ♥6이 되면 '🏠 집에 데려갈 수 있어요' 덧붙임
+function upTo(r, before) {
+  const up = !!r.up || heartOf(r.pts) > heartOf(before);
+  if (up && heartOf(r.pts) >= HOME_CAT_HEART) setTimeout(() => hud.toast('🏠 이제 내 고양이 창에서 우리 집 고양이로 정할 수 있어요!', 3200), 2800);
+  return up;
 }
 async function petToast(c, res) {
   const nm = CAT_NAME[c.id];
@@ -389,7 +398,7 @@ export function setFollowing(id, on) { setHome(id, !on); plazaApi.sendInfo(); }
 const wearOf = (o) => Object.fromEntries(OUTFITS.filter((x) => o?.[x.slot]).map((x) => [x.slot, true]));
 function myCatState() {
   const id = account.loggedIn && account.cats ? followChoice() : null;
-  return id ? { c: id, h: heartOf(account.cats[id].pts), o: wearOf(account.cats[id].outfit) } : null;
+  return id ? { c: id, h: Math.min(5, heartOf(account.cats[id].pts)), o: wearOf(account.cats[id].outfit) } : null; // ♥6(143)은 광장에선 ♥5와 같음 — 옛 화면(clean ≤ 5)도 받게
 }
 
 // ── 광장에 꽂기 (ui/plazaAddons.js, cleanup.md 12번). order -1 = 낚시보다 먼저 (낚시가 이번 프레임에 멈춰도 고양이는 앉은 자리 그대로 한 번 더)
