@@ -123,6 +123,34 @@
 
 ---
 
+## 9단계 🧱 2단계 🏠 지붕 (12/19 — 벽 다 메우기 1단계 사용자 테스트 완료 뒤)
+> 지붕이 보이는 곳 = **부동산 3D 미리보기·집 카드 그림(밖에서 본 모습)** · **1인칭 천장(안에서 올려다본 모습)**. 집 안 3인칭에선 숨김(결정됨).
+> 우리 집은 **땅 위 낮은 받침 + 벽 높이 2.6m(캐릭터 키 1.35m)**, 카메라는 **앞오른쪽 위**. 집 옆(오른쪽)에 작은 차고가 붙지만 지붕 그림엔 안 넣어도 됨.
+> 모양만 정하면 됨: 지붕 종류(박공·둥근·평지붕+난간·모임지붕 등) · 색 · 처마·굴뚝·천창 같은 작은 장식.
+
+### R-1. 원룸 3채 바깥 모습 (한 장에 나란히)
+`Three small cozy one-room houses side by side seen from a high front-right three-quarter view, each on a low stone base on green grass: (1) a seaside cabin with mint vertical wooden plank walls, a round porthole window and a steep gabled roof, (2) a simple square cream-walled cottage with a blue front door and a two-pane window, (3) an L-shaped blush-pink cottage with a little bay window nook sticking out on one side; each house has a different charming roof style, small eaves, a tiny chimney or skylight`
+
+### R-2. 투룸 3채 바깥 모습 (한 장에 나란히)
+`Three cozy two-room houses side by side seen from a high front-right three-quarter view, each on a low base on green grass: (1) a wide house with a living room and a bedroom next to each other, a huge floor-to-ceiling glass window wall on the left side with dark slate frames, (2) a house with the bedroom at the back and living room at the front, a big glass window wall on the back, sky-blue and cream walls, (3) a house with a living room whose two walls meeting at a corner are entirely glass, mint walls with a round porthole window on the bedroom; each house has a different charming roof, warm wooden roof beams visible under the eaves`
+
+### R-3. 쓰리룸 2채 바깥 모습 (한 장에 나란히)
+`Two spacious cozy three-room houses side by side seen from a high front-right three-quarter view, on green grass: (1) a house with a big L-shaped living room with a tall glass window wall on the left, a bedroom at the back and a hobby room on the right, (2) a long house with the living room in the middle (glass wall at the back), a bedroom on the left and a hobby room on the right; roofs made of several connected sections that show where each room is, chimney, skylights, cream and pastel walls`
+
+### R-4. 1인칭 천장 (안에서 올려다보기)
+`First-person view from inside a cozy small house looking slightly upward at the ceiling, sloped wooden ceiling with exposed warm wooden beams and rafters, a small skylight letting in daylight, a simple pendant lamp, cream walls, a window, a glimpse of furniture at the bottom of the frame`
+- 💡 평평한 천장이 좋으면 첫 줄을 `flat white ceiling with a wooden beam across it`로 바꿔 한 번 더.
+
+### 고른 그림 (9단계 2단계)
+| 컷 | 파일 | 고른 까닭 |
+|---|---|---|
+| R-1 원룸 지붕 | `ref/home/R-1-roofs-one.jpg` | ❓ |
+| R-2 투룸 지붕 | `ref/home/R-2-roofs-two.jpg` | ❓ |
+| R-3 쓰리룸 지붕 | `ref/home/R-3-roofs-three.jpg` | ❓ |
+| R-4 1인칭 천장 | `ref/home/R-4-ceiling.jpg` | ❓ |
+
+---
+
 ## 나중 단계 (그 단계 시작할 때 프롬프트를 여기에 채움)
 - **1단계 👕 옷 세트**: 기존 '탁구 색 + 유리' 화면 안의 칸 3개라 그림은 **필요 없음**(원하면 화면 시안 스크린샷으로 고르기).
 - **2-2단계 🚗 차고 → 집 컷신**: 콘티 그림 5~6장(차고 문 열림 · 광장을 빠져나감 · 짧은 길 · 집 앞 도착 · 다 같이 내림).
