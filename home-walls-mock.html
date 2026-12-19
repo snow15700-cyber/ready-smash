@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="robots" content="noindex, nofollow" /> <!-- 시안 페이지: 검색에 안 나오게 (HANDOVER L-16) -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🧱 내 집 벽 메우기 시안</title>
+  <style>
+    :root { --tt-red: #e0333c; --tt-blue: #2f6fe0; --ink: #2b2a33; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Pretendard, system-ui, sans-serif; color: var(--ink); background: linear-gradient(160deg, #f6ecda, #e9dcc4); height: 100vh; display: flex; flex-direction: column; }
+    nav { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; }
+    nav .grp { display: flex; gap: 6px; align-items: center; padding: 5px 8px; border-radius: 14px; background: rgba(255,255,255,.55); border: 1px solid rgba(255,255,255,.8); }
+    nav .grp b { font-size: 13px; opacity: .7; margin-right: 2px; }
+    nav button { font: inherit; font-size: 14px; padding: 6px 12px; border-radius: 999px; border: 0; background: #fff; cursor: pointer; box-shadow: 0 2px 0 rgba(0,0,0,.08); }
+    nav button.on { background: var(--tt-blue); color: #fff; }
+    main { position: relative; flex: 1; margin: 0 14px 14px; border-radius: 20px; overflow: hidden; background: rgba(255,255,255,.5); box-shadow: 0 6px 24px rgba(80,60,30,.12); }
+    body.shot nav { display: none; }
+    body.shot main { margin: 0; border-radius: 0; }
+    canvas { width: 100%; height: 100%; display: block; cursor: grab; }
+    .labels { position: absolute; inset: 0; display: flex; pointer-events: none; }
+    .labels div { flex: 1; position: relative; border-right: 3px solid rgba(255,255,255,.9); }
+    .labels div:last-child { border-right: 0; }
+    .labels span { position: absolute; left: 12px; top: 12px; padding: 6px 14px; border-radius: 14px; background: rgba(255,255,255,.92); font-size: 17px; font-weight: 700; box-shadow: 0 3px 0 rgba(0,0,0,.06); }
+    .labels span b { display: inline-block; color: #fff; background: var(--tt-red); border-radius: 9px; padding: 0 9px; margin-right: 6px; }
+    .labels small { display: block; font-weight: 400; font-size: 12.5px; opacity: .75; margin-top: 2px; }
+    .hint { position: absolute; right: 12px; bottom: 12px; padding: 6px 12px; border-radius: 12px; background: rgba(43,42,51,.72); color: #fff; font-size: 13px; pointer-events: none; }
+    body.shot .hint { display: none; }
+  </style>
+</head>
+<body>
+  <nav id="nav"></nav>
+  <main>
+    <canvas id="cv"></canvas>
+    <div class="labels" id="labels"></div>
+    <div class="hint" id="hint">끌어서 돌리기 · 휠로 멀리/가까이 — 카메라 쪽 벽만 바뀌어요</div>
+  </main>
+  <script type="module" src="/src/games/home/wallsMock.js"></script>
+</body>
+</html>

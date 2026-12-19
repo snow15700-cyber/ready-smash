@@ -356,6 +356,8 @@ export function houseKit(opt = {}) {
       for (let c = 0; c < cuts.length - 1; c++) {
         const P = (u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
         const pa = P(cuts[c]), pb = P(cuts[c + 1]);
+        // 🧱 벽 다 메우기 시안(opt.closed, home-walls-mock): 잘라 낸 앞벽도 높이 그대로 (wasLow = 원래 낮던 벽)
+        if (opt.closed) { kit.wall(pa, pb, { ...o, holes: [] }); walls[walls.length - 1].wasLow = true; continue; }
         const sa = [pa[0] + sh.off[0], pa[1] + sh.off[1]], sb = [pb[0] + sh.off[0], pb[1] + sh.off[1]];
         const [zP, zM] = sides(pa, pb);
         const mesh = wall(root, sa, sb, { ...o, h: LOW_H, holes: [], split: zP >= 0 || zM >= 0 });
