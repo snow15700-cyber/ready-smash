@@ -15,6 +15,7 @@ const getLocalServer = () => (localSrvLoad ||= import('./localServer.js').then((
 // ?acct=2 처럼 주소에 붙이면 열쇠를 따로 보관한다 (한 브라우저에서 탭마다 다른 계정으로 테스트할 때)
 const ACCT = new URLSearchParams(location.search).get('acct');
 const TOKEN_KEY = 'smash-token' + (ACCT ? `-${ACCT}` : '');
+let myTok = '';
 const NICK_KEY = 'smash-nick'; // 마지막에 쓴 닉네임 (입력칸 미리 채우기용)
 
 export const store = {
@@ -58,7 +59,7 @@ function setUser(player, token) {
   account.nick = player.nick;
   account.guest = false;
   account.loggedIn = true;
-  if (token) store.set(TOKEN_KEY, token);
+  if (token) { store.set(TOKEN_KEY, token); myTok = token; }
   store.set(NICK_KEY, player.nick);
   account.chat = null;
   chatMe(); // 💬 채팅 숫자 문구 — 로그인할 때 한 번
@@ -69,7 +70,7 @@ export async function autoLogin() {
   const token = store.get(TOKEN_KEY);
   if (!token) return 'none';
   const r = await call('pingpong_me', { p_token: token });
-  if (r.status === 'ok') { setUser(r.player); return 'ok'; }
+  if (r.status === 'ok') { myTok = token; setUser(r.player); return 'ok'; }
   if (r.status === 'no_session') { store.set(TOKEN_KEY, null); sessionLost = true; return 'none'; } // E-09: 열쇠가 있었는데 서버가 모른다 = 로그인이 풀림
   return 'error';
 }
@@ -126,7 +127,7 @@ export function playAsGuest(nick) {
 }
 
 function clearLogin() {
-  store.set(TOKEN_KEY, null);
+  store.set(TOKEN_KEY, null); myTok = '';
   account.guest = true;
   account.loggedIn = false; account.chat = null;
   account.player = null;
@@ -137,7 +138,7 @@ function clearLogin() {
 }
 
 export async function logout() {
-  const token = store.get(TOKEN_KEY);
+  const token = myTok;
   clearLogin();
   if (token) await call('pingpong_logout', { p_token: token });
 }
@@ -153,8 +154,8 @@ export async function logoutAll() {
 // PIN 바꾸기. 결과 status: ok | bad_pin | wrong_pin | need_old_pin | no_session | error
 // 86: 서버가 기존 PIN 검증을 필수로 하므로 3인자 RPC를 부른다.
 export async function changePin(newPin, oldPin) {
-  const r = await call('pingpong_change_pin', { p_token: store.get(TOKEN_KEY) || '', p_old_pin: oldPin || '', p_new_pin: newPin });
-  if (r.status === 'no_session') { store.set(TOKEN_KEY, null); account.guest = true; account.loggedIn = false; }
+  const r = await call('pingpong_change_pin', { p_token: myTok, p_old_pin: oldPin || '', p_new_pin: newPin });
+  if (r.status === 'no_session') { store.set(TOKEN_KEY, null); myTok = ''; account.guest = true; account.loggedIn = false; }
   return r;
 }
 
@@ -178,7 +179,18 @@ export async function recover(nick, code, newPin) {
 }
 
 /* ───────── 전적 ───────── */
-const token = () => store.get(TOKEN_KEY) || '';
+// 이 탭이 로그인한 열쇠 — 열쇠 칸(localStorage)은 같은 브라우저 탭끼리 함께 쓰므로, 다른 탭이 다른 계정으로 로그인해도
+// 이 탭은 처음 로그인한 계정 그대로 (12/19: 한 브라우저 두 탭으로 놀러 오기 시험 → 주인 탭이 친구 계정으로 서버를 불러 '집이 없어요'·수조 no_tank)
+const token = () => myTok;
+// 같은 브라우저 다른 탭에서 로그인·로그아웃이 바뀌면 알려 줌 (이 탭은 그대로지만, 다른 탭의 로그아웃은 이 탭 로그인도 서버에서 끊음)
+try {
+  addEventListener('storage', (e) => {
+    if (e.key !== TOKEN_KEY || !account.loggedIn || (e.newValue || '') === myTok) return;
+    import('./ui/hud.js').then(({ hud }) => hud.toast(e.newValue
+      ? `👥 다른 탭에서 다른 계정으로 로그인했어요 · 이 탭은 그대로 ${account.nick}님이에요`
+      : '👥 다른 탭에서 로그아웃했어요 · 이 탭도 로그인이 풀렸을 수 있어요 (새로고침)', 4200)).catch(() => {});
+  });
+} catch {}
 
 // 경기 번호 만들기 (방장이 'go'에 실어 보낸다)
 export function newMatchId() {
