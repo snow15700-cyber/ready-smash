@@ -133,6 +133,29 @@ a smartphone lying face up on a dinner table beside a rice bowl, a few messages 
 a small house seen from outside in heavy snow at night, one warm yellow kitchen window glowing, quiet and safe, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no people, no hands, no human figures, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
 ```
 
+
+## 🖍️ 그림체 시안 2: 거친 크레파스 + 꿈틀거리는 선 (12/19 사용자 제안 — 0장 '붓결 유화' 확정을 바꿀지 시험 중)
+> 사용자가 본 인스타 릴스 느낌: 크레파스·파스텔로 거칠게 칠한 털실(러그) 같은 질감, 굵고 삐죽한 검은 테두리, 색 4~5개만 쓴 강한 대비, 선과 질감이 1초에 8~12번 다시 그려진 듯 **꿈틀거림(라인 보일)**, 종이 조각에 손글씨 자막.
+- **먼저 3장만 시험**(아래 칸 통째로 복사) → 유화 그림과 나란히 보고 바꿀지 정하기. 받은 그림은 `docs/dev/ref/lastride/crayon-1-1.png`처럼.
+- 바꾸기로 하면: 위 '바로 붙여넣기' 칸마다 유화 부분(`soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue,`)을 아래 크레파스 부분으로 바꾼 것을 Claude가 모두 다시 써 줌. 엔딩 ③에서 받은 유화 3장(3-1·3-4·3-5)도 다시 뽑아야 함.
+- 크레파스 부분: `gritty hand-drawn animation frame, rough oil pastel and crayon strokes with a fuzzy tufted-rug texture, heavy grain and speckled noise over every surface, thick jagged black outlines, posterized flat color blocks using only four or five colors, deep navy and pale blue shadows with warm amber lights, high contrast, rotoscoped indie music video look,`
+- **꿈틀거림·종이 자막은 게임 코드로**(그림 AI는 멈춘 그림만 만듦): 그림을 0.1초마다 살짝 일렁이게(그림 한 장으로 가능, 무겁지 않음) + 자막을 찢은 종이 조각 위 손글씨로. 그림 안에는 글자 없음 그대로.
+
+**crayon-1-1.png**
+```
+a snowy apartment hallway at night, a single line of fresh footprints in the snow ending at a closed front door, a thin line of warm yellow light glowing under the door, empty and quiet, gritty hand-drawn animation frame, rough oil pastel and crayon strokes with a fuzzy tufted-rug texture, heavy grain and speckled noise over every surface, thick jagged black outlines, posterized flat color blocks using only four or five colors, deep navy and pale blue shadows with warm amber lights, high contrast, rotoscoped indie music video look, cinematic composition, 16:9, no people, no hands, no human figures, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
+```
+
+**crayon-2-3.png**
+```
+an empty sofa at night seen from the side, one knitted blanket draped across both seats, two indentations in the cushions close together with a small gap between them, cold blue snow light from a window, gritty hand-drawn animation frame, rough oil pastel and crayon strokes with a fuzzy tufted-rug texture, heavy grain and speckled noise over every surface, thick jagged black outlines, posterized flat color blocks using only four or five colors, deep navy and pale blue shadows with warm amber lights, high contrast, rotoscoped indie music video look, cinematic composition, 16:9, no people, no hands, no human figures, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
+```
+
+**crayon-3-1.png**
+```
+a small car half buried in snow on an empty dark road at night, only a faint interior light glowing inside, heavy blizzard, lonely and tragic, gritty hand-drawn animation frame, rough oil pastel and crayon strokes with a fuzzy tufted-rug texture, heavy grain and speckled noise over every surface, thick jagged black outlines, posterized flat color blocks using only four or five colors, deep navy and pale blue shadows with warm amber lights, high contrast, rotoscoped indie music video look, cinematic composition, 16:9, no people, no hands, no human figures, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
+```
+
 ## 장면 글만 모아 보기
 
 ## 1. 엔딩 ① 같은 담요 (5컷)
