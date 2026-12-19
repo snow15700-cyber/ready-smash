@@ -164,5 +164,10 @@ a small house seen from outside in heavy snow at night, one warm yellow kitchen 
 4. `under a dinner table, a smartphone on a woman's lap showing a few messages, warm light from above, blurred text`
 5. `a small house seen from outside in heavy snow at night, one warm yellow kitchen window glowing, quiet and safe`
 
+## 받은 그림 (`docs/dev/ref/lastride/`)
+- ✅ **엔딩 ③ 5장 `3-1`~`3-5.webp`**(12/19, 2000×1125). 게임에 넣을 때 할 일: 오른쪽 아래 ✦ 표시 가리기(살짝 확대·잘라 내기) · 폰 화면 속 흐린 글자 자리 위에 진짜 글자를 코드로 얹기(3-2·3-5 지도 = '2.4km'·'1.2km', 3-4 통화 = 시간 숫자가 올라감) · 웹용으로 줄이기(한 장 150KB 이하).
+  - 3-1 차 안 불빛이 촛불 — 대본의 '실내등'을 '촛불 하나'로 바꿔도 좋음(사용자 확인).
+  - 3-4 폰이 '전화 오는 화면'(초록 받기 단추)처럼 그려짐 → 초록 단추를 가리거나 '통화 중' 화면으로 다시 뽑을지 사용자 확인.
+
 ## 남은 일
-- 사용자가 0번 그림체 3장 뽑기 → 고르기 → 나머지 컷 뽑기.
+- 엔딩 ①·②·④ 뽑기(사용자).
