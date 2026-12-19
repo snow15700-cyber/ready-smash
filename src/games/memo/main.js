@@ -6,6 +6,7 @@
 import './memo.css';
 import { initShare } from './share.js';
 import { initLiar } from './liar.js';
+import { initTele } from './tele.js';
 import { initOnline } from './online.js';
 import { loadAll, saveDoc, setCur, createDoc, deleteDoc, byRecent, cleanHtml, loadPrefs, savePrefs, UNTITLED, MAX_DOCS } from './store.js';
 
@@ -322,6 +323,7 @@ addEventListener('keydown', (e) => {
 // ── 오른쪽 위 'N명 온라인'(online.js) · 💬 채팅 칸·Esc(share.js) · 라이어 게임(liar.js) — 대개편 1단계(12/17) ──
 initShare({ toast, modal });
 initLiar();
+initTele();
 initOnline();
 
 // 시작

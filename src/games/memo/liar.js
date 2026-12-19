@@ -413,7 +413,9 @@ function act(a, v) {
   if (isHost()) hostAct(meId(), a, v);
   else share.send({ t: 'la', n: S?.n || 0, a, v });
 }
+const active = () => share.room?.kind === 'liar';
 function onMsg(m) {
+  if (!active()) return;
   if (m.t === 'lgo') { // 관전 중인 진행자가 '네가 판을 열어 줘' (판을 연 사람은 서버에서 저절로 참가자라서)
     if (m.to === meId() && m.from === hostP()?.id && (!S || S.ph === 'end') && share.me?.li && !iWatch && !away.includes(meId()) && !dupMe()) {
       if (m.cat === 'any' || catById(m.cat)) setup.cat = m.cat;
@@ -847,13 +849,22 @@ export function initLiar() {
   share.on('msg', onMsg);
   let listSig = '';
   share.on('list', (ps) => { // 명단이 정말 바뀌었을 때만(들어옴·나감·자리 비움) 통째로 — 같은 명단이 다시 와도 안 보냄
+    if (!active()) return;
     render();
     const sig = (ps || share.people).map((p) => `${p.id}:${p.li ? 1 : 0}:${p.st}`).join(',');
     if (sig === listSig) return;
     listSig = sig;
     if (isHost()) broadcast();
   });
-  share.on('room', (on) => { if (on) entered = Date.now(); if (!on) { S = null; idle.chat = []; idle.cc = 0; draft.say = draft.chat = draft.guess = ''; lastSent = ''; gotQ = null; nextUntil = 0; away = []; setup = { cat: 'any', mode: 'normal' }; peek = false; seen = { gid: null, total: 0 }; Object.assign(mine, { gid: null, joined: false, role: null, pay: null, vote: null, sent: null, fail: 0, retryAt: 0, stop: false }); notes.length = 0; notedKeys.clear(); alertPh = undefined; tblOpen = null; share.dot(false); } });
-  setInterval(() => { hostTick(); relay(); syncMine(); updateClock(); }, 250);
+  share.on('room', (on) => {
+    if (on && active()) entered = Date.now();
+    if (!on || !active()) {
+      S = null; idle.chat = []; idle.cc = 0; draft.say = draft.chat = draft.guess = ''; lastSent = ''; gotQ = null; nextUntil = 0; away = []; setup = { cat: 'any', mode: 'normal' }; peek = false; seen = { gid: null, total: 0 };
+      Object.assign(mine, { gid: null, joined: false, role: null, pay: null, vote: null, sent: null, fail: 0, retryAt: 0, stop: false });
+      notes.length = 0; notedKeys.clear(); alertPh = undefined; tblOpen = null; share.dot(false);
+      $('game')?.classList.remove('has-board');
+    }
+  });
+  setInterval(() => { if (!active()) return; hostTick(); relay(); syncMine(); updateClock(); }, 250);
   if (import.meta.env.DEV) window.__liar = { get S() { return S; }, get mine() { return mine; }, get host() { return hostP()?.nick; }, start, act }; // 시험용(개발 서버만)
 }

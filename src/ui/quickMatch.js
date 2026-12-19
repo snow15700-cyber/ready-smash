@@ -208,7 +208,7 @@ function menuHtml(list) {
     return `<button class="qm-k${tip ? ' dis' : ''}" data-k="${key}" type="button"${tip ? ` data-tip="${tip}"` : ''}><b>${k.ico}</b><span>${k.t}<small>${k.max}명</small></span></button>`;
   };
   const reading = memoN > 0 ? `${memoN}명 읽는 중` : '열기';
-  const liar = `<button class="qm-k liar" data-a="liar" type="button" data-tip="새 탭에서 필기 노트가 열려요 · 💬 채팅방 목록에서 방을 골라 모두 ☐ 레디하면 🕵️ 라이어 게임 (3~8명)"><i class="qm-beta">BETA</i><b>📝</b><span>빈 문서<small>${reading}</small></span></button>`;
+  const liar = `<button class="qm-k liar" data-a="liar" type="button" data-tip="새 탭에서 필기 노트가 열려요 · 💬 채팅방 목록에서 방을 골라 모두 ☐ 레디하면 🕵️ 라이어 게임 · 🎨 텔레스트레이션 (3~8명)"><i class="qm-beta">BETA</i><b>📝</b><span>빈 문서<small>${reading}</small></span></button>`;
   return `<div class="qm-menu">${b('single')}${b('double')}${b('bf')}${liar}<button class="qm-close" data-a="close" type="button" title="닫기">✕</button></div>`
     + (full ? '<div class="qm-full">지금은 모집이 3개라 꽉 찼어요 · 아래 모집에 참가해 보세요</div>' : '');
 }

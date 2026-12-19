@@ -11,9 +11,10 @@ import { online } from './online.js';
 
 // 12/17 사용자: 채팅방 여러 개(라이어게임 (1)·(2), 캐치마인드는 추가 예정) · 방마다 참가 8명(그 위는 구경) — liar.js MAX_SEATS
 export const ROOMS = [
-  { id: 'LIAR1', name: '라이어게임 (1)', short: '라이어 (1)' },
-  { id: 'LIAR2', name: '라이어게임 (2)', short: '라이어 (2)' },
-  { id: 'CATCH1', name: '캐치마인드 (1)', short: '캐치마인드', soon: 1 },
+  { id: 'LIAR1', name: '라이어게임 (1)', short: '라이어 (1)', kind: 'liar' },
+  { id: 'LIAR2', name: '라이어게임 (2)', short: '라이어 (2)', kind: 'liar' },
+  { id: 'TELE1', name: '텔레스트레이션 (1)', short: '텔레 (1)', kind: 'tele' },
+  { id: 'TELE2', name: '텔레스트레이션 (2)', short: '텔레 (2)', kind: 'tele' },
 ];
 export const MAX_SEATS = 8;
 const roomOf = (id) => ROOMS.find((r) => r.id === id && !r.soon);
@@ -32,7 +33,7 @@ const QM_GUIDE = `📝 이 문서는 나만 볼 수 있어요.
 · 다른 PC로 옮길 땐 '전체 복사'나 '내려받기'로 가져가세요.
 
 🤫 그리고 비밀 하나.
-오른쪽(또는 아래) 💬 채팅 칸에서는 다른 사람들과 🕵️ 라이어 게임을 할 수 있어요.
+오른쪽(또는 아래) 💬 채팅 칸에서는 다른 사람들과 🕵️ 라이어 게임 · 🎨 텔레스트레이션을 할 수 있어요.
 채팅방 목록에서 방을 골라 [열기] → 모두 ☐ 레디하면 시작해요 (3~8명).
 (내 필기는 거기에 안 보여요 · Esc = 채팅 칸 열기/숨기기)
 
@@ -240,8 +241,8 @@ function startPeek() {
       if (!pk.ids.length) pk.play = false;
       renderList();
     }, (m) => {
-      if (!m || (m.t !== 'lg' && m.t !== 'lb')) return; // lb = 진행자 심장 박동(p = 판 진행 중)
-      const play = m.t === 'lb' ? !!m.p : !!(m.s && typeof m.s === 'object' && typeof m.s.ph === 'string' && m.s.ph !== 'end');
+      if (!m || !['lg', 'lb', 'tg', 'tb'].includes(m.t)) return; // lb/tb = 진행자 심장 박동(p = 판 진행 중)
+      const play = m.t === 'lb' || m.t === 'tb' ? !!m.p : !!(m.s && typeof m.s === 'object' && typeof m.s.ph === 'string' && m.s.ph !== 'end');
       pk.heard = Date.now();
       if (play !== pk.play) { pk.play = play; renderList(); }
     });
