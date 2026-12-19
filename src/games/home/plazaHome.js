@@ -16,7 +16,7 @@ import { hud } from '../../ui/hud.js';
 import { myNick, myNemesis } from '../../ui/state.js';
 import { myTitle } from '../../account.js';
 import { titleText } from '../../achievements.js';
-import { openHomeLink, makeHomeCode, cleanCode, cleanHome, cleanPos, showKey, HOME_MAX, OWNER_WAIT } from './homeVisit.js';
+import { openHomeLink, makeHomeCode, cleanCode, cleanHome, cleanPos, showKey, HOME_MAX, OWNER_WAIT, DOOR, cleanDoor, KNOCK_WAIT, cleanIds, cleanNick } from './homeVisit.js';
 import { playUI } from '../../audio.js';
 import { addon, addons, plazaApi, registerAddon } from '../../ui/plazaAddons.js';
 import { ISLAND_BUILDINGS, toWorld } from '../../campusLayout.js';
@@ -134,6 +134,14 @@ const $ = (id) => document.getElementById(id);
 let cover = null, view = null, inHome = false, mode = 'own', modelId = '', moving = false, homeLoad = { busy: false, at: -1e9 };
 // 🚪 5단계: 집 채널 (주인 = 내 집에 있는 동안 늘 · 손님 = 친구 집에 있는 동안) · vis = 손님일 때 { code, host(주인 광장 id), home(cleanHome), people }
 let hostCode = null, link = null, vis = null, people = [], posTimer = 0, goneT = 0, knocking = false;
+// 🚪 5-2 문 규칙 (주인): door = 1 누구나 · 2 두드리기 · 3 잠금 (이 브라우저에 기억) · admit = 들여보낸 손님 id · invited = 내가 초대한 id
+//  banned = 👋 내보낸 사람 (이번 접속 동안 — 새로고침 전까지) · knocks = 문 두드리는 중 {nick, t}
+const DOOR_KEY = 'smash-home-door';
+let door = cleanDoor(+(() => { try { return localStorage.getItem(DOOR_KEY); } catch { return 1; } })()) || 1;
+const admit = new Set(), invited = new Set(), banned = new Set(), bannedNick = new Set(), knocks = new Map(), invSent = new Map();
+// 손님 쪽: 받은 초대 (주인 id → 시각) — 5분 동안은 잠긴 문·두드리기 없이 들어감
+const gotInv = new Map(), INV_KEEP = 5 * 60000;
+const invOk = (id) => Date.now() - (gotInv.get(id) || 0) < INV_KEEP;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // 지금 들어가면 안 되는 이유 (없으면 '')
@@ -151,8 +159,10 @@ function build() {
   cover.id = 'home-cover';
   cover.className = 'home-cover';
   cover.innerHTML = `<canvas class="hm-cv"></canvas>
-    <div class="hm-top"><span class="hm-pill hm-name"></span><button type="button" class="hm-pill hm-pov" title="시점 전환 (휠 확대/축소로도 가능)">👁️ 3인칭</button><button type="button" class="hm-pill hm-edit">✏️ 꾸미기</button><button type="button" class="hm-pill hm-emo" title="감정표현">😊 감정표현</button></div>
+    <div class="hm-top"><span class="hm-pill hm-name"></span><button type="button" class="hm-pill hm-pov" title="시점 전환 (휠 확대/축소로도 가능)">👁️ 3인칭</button><button type="button" class="hm-pill hm-edit">✏️ 꾸미기</button><button type="button" class="hm-pill hm-emo" title="감정표현">😊 감정표현</button><button type="button" class="hm-pill hm-guests" title="문 규칙 · 손님 · 초대"></button></div>
     <div class="hm-emos"></div>
+    <div class="hm-ppl"></div>
+    <div class="hm-knocks"></div>
     <div class="hm-deco">
       <div class="hmd-bar"><b class="hmd-title">✏️ 꾸미기</b><span class="hmd-n"></span><span class="hmd-sp"></span>
         <button type="button" class="hmd-btn hmd-cancel">↩️ 취소</button><button type="button" class="hmd-btn hmd-done">✅ 완료</button></div>
@@ -180,7 +190,15 @@ function build() {
   cover.querySelector('.hm-exit').addEventListener('click', () => { playUI('click'); leave(); });
   cover.querySelector('.hm-pov').addEventListener('click', () => { playUI('click'); view?.setFP(!view.isFP()); });
   cover.querySelector('.hm-edit').addEventListener('click', () => { playUI('click'); startEdit(); });
-  cover.querySelector('.hm-emo').addEventListener('click', () => { playUI('click'); if (cover.classList.toggle('emo-on')) renderEmos(); });
+  cover.querySelector('.hm-emo').addEventListener('click', () => { playUI('click'); cover.classList.remove('ppl-on'); if (cover.classList.toggle('emo-on')) renderEmos(); });
+  cover.querySelector('.hm-guests').addEventListener('click', () => { playUI('click'); cover.classList.remove('emo-on'); if (cover.classList.toggle('ppl-on')) renderPpl(); });
+  cover.querySelector('.hm-ppl').addEventListener('click', onPplClick);
+  cover.querySelector('.hm-knocks').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-yes],[data-no]'), id = b?.closest('[data-k]')?.dataset.k;
+    if (!id) return;
+    playUI('click');
+    if (b.dataset.yes != null) letIn(id); else { reply(id, 'busy'); dropKnock(id); }
+  });
   cover.querySelector('.hm-emos').addEventListener('click', (e) => { const b = e.target.closest('[data-emo]'); if (b) { cover.classList.remove('emo-on'); doHomeEmote(b.dataset.emo); } });
   cover.querySelector('.hmd-done').addEventListener('click', () => { playUI('click'); finishEdit(); });
   cover.querySelector('.hmd-cancel').addEventListener('click', () => { playUI('click'); cancelEdit(); });
@@ -539,34 +557,178 @@ function closeLink(bye = false) {
   people = [];
 }
 let hdT = 0;
-const sendHome = () => { clearTimeout(hdT); hdT = setTimeout(() => { if (link && mode === 'own' && inHome) link.send(ownSnapshot()); }, 250); }; // 여럿이 한꺼번에 물어도 한 번
+const sendHome = () => { clearTimeout(hdT); hdT = setTimeout(() => { if (link && mode === 'own' && inHome) { link.send(ownSnapshot()); sendIn(); } }, 250); }; // 여럿이 한꺼번에 물어도 한 번
+const sendIn = () => { if (link && mode === 'own' && inHome) link.send({ k: 'in', ids: [...admit] }); }; // 들여보낸 손님 명단 (손님 화면은 이 사람들만 그림)
+const reply = (to, why) => link?.send({ k: 'no', to, why }); // 못 들어옴: lock · full · ban · busy(다음에)
+// 화면에 그릴 사람: 주인 = 들여보낸 손님 · 손님 = 주인 + 들어온 손님 (문 앞에서 기다리는 사람은 안 그림)
+const shown = (id) => (mode === 'own' ? admit.has(id) : !!vis && (id === vis.host || vis.ins.has(id)));
+function refreshPeople() {
+  view?.setPeople(people.filter((p) => shown(p.id)).slice(0, HOME_MAX + 2).map((p) => ({ id: p.id, nick: p.nick, look: p.look, title: p.title, guest: p.guest })));
+  renderGuestsPill();
+  if (cover?.classList.contains('ppl-on')) renderPpl();
+}
 function onPeople(list) {
   const known = new Set(people.map((p) => p.id));
   people = list;
   if (list.some((p) => !known.has(p.id))) { const q = view?.myPos(); if (q) link?.pos(q.x, q.z, q.yaw, true); } // 새 사람에게 내 자리
   if (vis) {
-    const all = link?.all() || [], me = all.findIndex((p) => p.id === plazaApi.myId?.());
-    if (me >= HOME_MAX && inHome && !vis.full) { vis.full = true; hud.toast(`🏠 집이 꽉 찼어요 (${HOME_MAX}명까지)`, 2400); leave(true); return; }
     // 주인이 명단에서 빠지면 조금 기다렸다가 (새로고침·잠깐 끊김)
     if (list.some((p) => p.id === vis.host)) { clearTimeout(goneT); goneT = 0; }
     else if (!goneT && inHome) goneT = setTimeout(ownerGone, OWNER_WAIT);
   }
-  view?.setPeople(list.slice(0, HOME_MAX + 2).map((p) => ({ id: p.id, nick: p.nick, look: p.look, title: p.title, guest: p.guest })));
+  if (mode === 'own' && inHome) { // 나간 손님·두드리다 간 사람 정리
+    const here = new Set(list.map((p) => p.id));
+    let gone = false;
+    for (const id of admit) if (!here.has(id)) { admit.delete(id); gone = true; }
+    for (const id of knocks.keys()) if (!here.has(id)) dropKnock(id);
+    if (gone) sendIn();
+  }
+  refreshPeople();
+}
+// 🔔 누가 문 앞에 왔을 때 (주인): 문 규칙대로 들여보내거나 · 두드림 카드 · 거절
+function onKnock(id, nick, guest) {
+  if (banned.has(id) || (!guest && nick && bannedNick.has(nick))) { reply(id, 'ban'); return; }
+  if (admit.has(id)) { sendHome(); return; } // 다시 물음 (늦게 붙음)
+  if (admit.size >= HOME_MAX - 1) { reply(id, 'full'); return; }
+  if (door === 1 || invited.has(id)) { letIn(id); return; }
+  if (door === 3) { reply(id, 'lock'); return; }
+  link?.send({ k: 'wait', to: id });
+  if (knocks.has(id)) return;
+  const t = setTimeout(() => { reply(id, 'busy'); dropKnock(id); }, KNOCK_WAIT); // 10초 안 답 없으면 '다음에'
+  knocks.set(id, { nick: nick || '누군가', t });
+  playUI('turn');
+  renderKnocks();
+}
+function letIn(id) {
+  dropKnock(id);
+  if (admit.size >= HOME_MAX - 1) { reply(id, 'full'); hud.toast(`🏠 집이 꽉 찼어요 (${HOME_MAX}명까지)`, 2000); return; }
+  admit.add(id);
+  sendHome(); // 집 모습 + 들어온 사람 명단
+  refreshPeople();
+}
+function dropKnock(id) {
+  const k = knocks.get(id);
+  if (!k) return;
+  clearTimeout(k.t); knocks.delete(id);
+  renderKnocks();
+}
+function renderKnocks() {
+  const el = cover?.querySelector('.hm-knocks');
+  if (!el) return;
+  el.innerHTML = [...knocks].map(([id, k]) => `<div class="hmk" data-k="${esc(id)}"><p>🔔 <b>${esc(k.nick)}</b>님이 문을 두드려요</p><div><button type="button" class="hmk-yes" data-yes>🚪 들어오세요</button><button type="button" class="hmk-no" data-no>🙏 다음에</button></div></div>`).join('');
+}
+// 👋 내보내기 (이번 접속 동안 다시 못 들어옴)
+function kick(id) {
+  const p = people.find((q) => q.id === id);
+  admit.delete(id); banned.add(id);
+  if (p && !p.guest) bannedNick.add(p.nick);
+  link?.send({ k: 'out', to: id });
+  sendIn();
+  refreshPeople();
+  hud.toast(`👋 ${p?.nick || '손님'}님을 내보냈어요 · 이번 접속 동안 다시 못 들어와요`, 2400);
+}
+function setDoor(d) {
+  if (!cleanDoor(d) || d === door) return;
+  door = d;
+  try { localStorage.setItem(DOOR_KEY, String(d)); } catch {}
+  plazaApi.sendInfo?.(); // 광장 사람 목록 버튼이 바뀜 (🚪 놀러 가기 · 🔔 두드리기 · 🔒)
+  if (d === 1) for (const id of [...knocks.keys()]) letIn(id); // 누구나로 바꾸면 기다리던 사람 들어옴
+  if (d === 3) for (const id of [...knocks.keys()]) { reply(id, 'lock'); dropKnock(id); }
+  hud.toast(`${DOOR[d].ic} 문: ${DOOR[d].name}`, 1400);
+  renderGuestsPill(); renderPpl();
+}
+// 🏠 초대 (R9): 광장 채널로 그 사람에게만 → 상대 화면 '○○님이 집에 초대했어요 [갈래요][다음에]'
+function sendInv(id) {
+  const p = plazaApi.people?.().get(id);
+  if (!p || !hostCode) return;
+  if (Date.now() - (invSent.get(id) || 0) < 15000) { hud.toast('같은 사람은 15초 뒤에 다시 초대할 수 있어요', 1600); return; }
+  invSent.set(id, Date.now()); invited.add(id);
+  plazaApi.send?.({ k: 'hinv', to: id, c: hostCode });
+  hud.toast(`📩 ${p.nick}님을 초대했어요`, 1600);
+  renderPpl();
+}
+const renderGuestsPill = () => { const b = cover?.querySelector('.hm-guests'); if (b) b.textContent = `${DOOR[door].ic} 손님 ${admit.size}`; };
+const DOOR_NOTE = { 1: '광장 사람 누구나 바로 들어와요', 2: '문을 두드리면 내가 [들어오세요]를 눌러야 들어와요', 3: '내가 초대한 사람만 들어와요' };
+function renderPpl() {
+  const el = cover?.querySelector('.hm-ppl');
+  if (!el || mode !== 'own') return;
+  const here = people.filter((p) => admit.has(p.id));
+  const plaza = [...(plazaApi.people?.().values() || [])].filter((p) => !admit.has(p.id) && !p.hid).sort((a, b) => a.nick.localeCompare(b.nick, 'ko')).slice(0, 40);
+  const where = (p) => (p.hm === 1 ? '자기 집' : p.hm === 2 ? '모델 하우스' : p.hm === 3 ? '친구 집' : '');
+  el.innerHTML = `<div class="hpp-door"><b>🚪 문</b>${[1, 2, 3].map((d) => `<button type="button" data-door="${d}" class="${d === door ? 'on' : ''}">${DOOR[d].ic} ${DOOR[d].name}</button>`).join('')}</div>
+    <p class="hpp-note">${DOOR_NOTE[door]}</p>
+    <div class="hpp-sec">🏠 우리 집 손님 (${here.length + 1}/${HOME_MAX}명)</div>
+    ${here.map((p) => `<div class="hpp-row"><span>${esc(p.nick)}${p.guest ? ' <small>손님</small>' : ''}</span><button type="button" data-kick="${esc(p.id)}">👋 내보내기</button></div>`).join('') || '<p class="hpp-empty">아직 아무도 없어요</p>'}
+    <div class="hpp-sec">🏓 광장 사람 · 초대하기</div>
+    ${plaza.map((p) => { const w = where(p), sent = Date.now() - (invSent.get(p.id) || 0) < 15000;
+      return `<div class="hpp-row"><span>${esc(p.nick)}${w ? ` <small>${w}</small>` : ''}</span>${w ? '' : `<button type="button" data-inv="${esc(p.id)}" ${sent ? 'disabled' : ''}>${sent ? '✓ 초대함' : '🏠 초대'}</button>`}</div>`; }).join('') || '<p class="hpp-empty">광장에 다른 사람이 없어요</p>'}`;
+}
+function onPplClick(e) {
+  const b = e.target.closest('button');
+  if (!b) return;
+  playUI('click');
+  if (b.dataset.door) setDoor(+b.dataset.door);
+  else if (b.dataset.kick) kick(b.dataset.kick);
+  else if (b.dataset.inv) sendInv(b.dataset.inv);
+}
+// 📩 받은 초대 (광장 채널 'hinv') → 위쪽에 [🚪 갈래요][🙏 다음에] 12초
+let invEl = null, invT = 0;
+function onInvite(m, from) {
+  if (m.to !== plazaApi.myId?.() || !from) return;
+  const code = cleanCode(m.c);
+  if (!code || inHome || moving || knocking) return;
+  if (Date.now() - (gotInv.get(from.id) || 0) < 13000) return; // 같은 사람 15초에 한 번
+  gotInv.set(from.id, Date.now());
+  if (!invEl) {
+    invEl = document.createElement('div');
+    invEl.className = 'pz-pop pz-invite hm-invite hidden';
+    const anchor = document.getElementById('pz-invite');
+    if (anchor) anchor.after(invEl); else document.body.appendChild(invEl);
+    invEl.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-go],[data-no]');
+      if (!b) return;
+      playUI('click');
+      invEl.classList.add('hidden');
+      if (b.dataset.go != null) { const p = plazaApi.people?.().get(invEl.dataset.from); visitFriend(p ? { ...p, hc: invEl.dataset.code } : null); }
+    });
+  }
+  invEl.dataset.from = from.id; invEl.dataset.code = code;
+  invEl.innerHTML = `<p>🏠 <b>${esc(from.nick)}</b>님이 집에 초대했어요!</p><div><button type="button" class="big" data-go>🚪 갈래요</button><button type="button" class="small" data-no>🙏 다음에</button></div>`;
+  invEl.classList.remove('hidden');
+  playUI('turn');
+  clearTimeout(invT);
+  invT = setTimeout(() => invEl.classList.add('hidden'), 12000);
 }
 const emoGot = new Map();
 function onHomeMsg(m) {
-  const p = people.find((q) => q.id === m.id);
-  if (m.k === 'q') { if (mode === 'own' && inHome) sendHome(); return; }
-  if (m.k === 'hd') {
-    if (!vis || m.id !== vis.host) return;
-    const h = cleanHome(m);
-    if (!h) return;
-    vis.home = h;
-    vis.got?.(h);
-    if (inHome && mode === 'visit' && view) { view.applyHome(h); renderBtnName(); }
+  if (m.k === 'q') { // 문 앞에 옴 (주인만 답함)
+    if (mode !== 'own' || !inHome) return;
+    const q = people.find((x) => x.id === m.id);
+    onKnock(m.id, q?.nick || cleanNick(m.n), q ? q.guest : true);
     return;
   }
-  if (!p) return;
+  if (vis && m.id === vis.host) { // 주인이 보낸 것
+    const me = plazaApi.myId?.();
+    if (m.k === 'hd') {
+      const h = cleanHome(m);
+      if (!h) return;
+      vis.home = h;
+      checkIn();
+      if (inHome && mode === 'visit' && view) { view.applyHome(h); renderBtnName(); }
+      return;
+    }
+    if (m.k === 'in') { const ids = cleanIds(m.ids); if (!ids) return; vis.ins = new Set(ids); checkIn(); refreshPeople(); return; }
+    if (m.k === 'no' || m.k === 'wait' || m.k === 'out') { if (m.to !== me) return; } // 다른 손님에게 간 답
+    if (m.k === 'no') { vis.res?.({ no: String(m.why || '') }); return; }
+    if (m.k === 'wait') { vis.onWait?.(); return; }
+    if (m.k === 'out') {
+      if (inHome && mode === 'visit') { hud.toast(`👋 ${vis.home?.nick || '주인'}님이 집에서 내보냈어요`, 2400); vis.gone = true; leave(true); }
+      else vis.res?.({ no: 'ban' });
+      return;
+    }
+  }
+  const p = people.find((q) => q.id === m.id && shown(q.id));
+  if (!p && m.k !== 'bye') return;
   if (m.k === 'p') { const a = cleanPos(m); if (a) view?.moveOther(p.id, a[0], a[1], a[2]); return; }
   if (m.k === 'emo') {
     if (typeof m.e !== 'string' || m.e.length > 20 || !emoteSlots(p.look).includes('emote_' + m.e)) return;
@@ -586,25 +748,39 @@ function ownerGone() {
 }
 const renderBtnName = () => { if (cover && mode === 'visit') cover.querySelector('.hm-name').textContent = `🏠 ${vis?.home?.nick || '친구'}님의 집`; };
 // 👥 광장 사람 목록 [🚪 놀러 가기] — 그 사람 집 채널에 들어가 '집 보여 주세요' → 주인 화면이 집 모습을 보냄 (6초 안 오면 못 들어감)
+const checkIn = () => { if (vis?.home && vis.ins.has(plazaApi.myId?.())) vis.res?.({ h: vis.home }); }; // 집 모습 + 들어와도 된다는 명단
+const NO_WHY = { lock: '🔒 문이 잠겨 있어요 · 초대받으면 들어갈 수 있어요', full: `🏠 집이 꽉 찼어요 (${HOME_MAX}명까지)`, ban: '🚫 지금은 이 집에 들어갈 수 없어요', busy: '🙏 지금은 어렵대요 · 다음에 놀러 가요' };
 async function visitFriend(p) {
   if (inHome || moving || knocking) return;
   const code = cleanCode(p?.hc);
   if (!code) { hud.toast('🏠 지금은 들어갈 수 없는 집이에요', 2000); return; }
   const why = busyWhy();
   if (why) { hud.toast(why, 2200); return; }
+  const inv = invOk(p.id);
+  if (p.hdr === 3 && !inv) { hud.toast(`🔒 ${p.nick}님 집은 문이 잠겨 있어요 · 초대받으면 들어갈 수 있어요`, 2400); return; }
   knocking = true;
-  hud.toast(`🚪 ${p.nick}님 집으로 가는 중…`, 1800);
-  vis = { code, host: p.id, home: null, gone: false, full: false, got: null };
-  const got = new Promise((res) => { vis.got = res; });
+  hud.toast(p.hdr === 2 && !inv ? `🔔 ${p.nick}님 집 문을 두드려요…` : `🚪 ${p.nick}님 집으로 가는 중…`, 1800);
+  vis = { code, host: p.id, home: null, ins: new Set(), gone: false, waiting: false, res: null, onWait: null };
+  const got = new Promise((res) => { vis.res = res; });
+  let tmo = 0;
+  const late = new Promise((res) => {
+    tmo = setTimeout(() => res(null), 6000); // 6초 안에 답 없으면 못 들어감
+    vis.onWait = () => { // 🔔 두드리는 중 → 주인이 답할 때까지 (10초 + 여유)
+      clearTimeout(tmo); tmo = setTimeout(() => res({ no: 'busy' }), KNOCK_WAIT + 4000);
+      if (!vis.waiting) hud.toast(`🔔 문을 두드렸어요 · ${p.nick}님이 열어 주길 기다려요`, 3200);
+      vis.waiting = true;
+    };
+  });
   openLink(code, false);
-  link.send({ k: 'q' });
-  const again = setTimeout(() => link?.send({ k: 'q' }), 2000); // 채널이 늦게 붙으면 한 번 더
-  const h = await Promise.race([got, wait(6000)]);
-  clearTimeout(again);
+  const ask = () => link?.send({ k: 'q', n: myNick() });
+  ask();
+  const again = setInterval(() => { if (vis && !vis.waiting) ask(); }, 2000); // 채널이 늦게 붙으면 한 번 더
+  const r = await Promise.race([got, late]);
+  clearInterval(again); clearTimeout(tmo);
   knocking = false;
-  if (!h || !vis) { closeLink(); vis = null; hud.toast(`🏠 ${p.nick}님 집에 들어가지 못했어요 · 잠시 뒤 다시 해 주세요`, 2400); return; }
-  vis.got = null;
-  await go(h.plan, 'visit');
+  if (!r?.h || !vis) { closeLink(); vis = null; hud.toast(NO_WHY[r?.no] || `🏠 ${p.nick}님 집에 들어가지 못했어요 · 잠시 뒤 다시 해 주세요`, 2400); return; }
+  vis.res = vis.onWait = null;
+  await go(r.h.plan, 'visit');
 }
 // 😀 집에서 감정표현 (옷장에서 고른 4칸)
 let emoLast = -9e9;
@@ -655,14 +831,16 @@ async function go(plan, m) {
   mode = m; modelId = plan.id;
   moving = true;
   if (!cover) build();
-  if (m === 'own') hostCode = makeHomeCode(); // 🚪 이번에 들어간 집 코드 (광장 상태 칸 'hc' → 친구 [🚪 놀러 가기])
+  if (m === 'own') { hostCode = makeHomeCode(); admit.clear(); invited.clear(); invSent.clear(); for (const id of [...knocks.keys()]) dropKnock(id); } // 🚪 이번에 들어간 집 코드 (광장 상태 칸 'hc' → 친구 [🚪 놀러 가기])
   if (plazaApi.seat?.()) plazaApi.unseat?.(); // 탁구대 자리에서 내려옴
   cover.querySelector('.hm-name').textContent = `${m === 'model' ? '🏡 모델 하우스' : '🏠'} ${plan.name} · ${SIZE_NAME[plan.size]}`;
   renderBtnName();
   cover.querySelector('.hm-exit').textContent = m === 'model' ? '🏢 부동산으로' : '🚪 광장으로';
   cover.classList.toggle('model', m === 'model');
   cover.classList.toggle('visit', m === 'visit');
-  cover.classList.remove('emo-on');
+  cover.classList.toggle('hosting', m === 'own');
+  cover.classList.remove('emo-on', 'ppl-on');
+  renderGuestsPill();
   if (m === 'own' && !account.furn) loadFurn().catch(() => {}); // ✏️ 꾸미기 목록 미리
   cover.classList.remove('door-open');
   cover.classList.add('on', 'door-shut'); // 문이 닫힌 막이 먼저 덮음
@@ -711,6 +889,9 @@ async function leave(quiet = false, stay = false) {
   if (view?.deco.editing) view.deco.stop(true); // 저장 안 한 꾸미기는 버림
   closeLink(mode === 'own'); // 주인이 나가면 손님에게 '나갔어요'
   hostCode = null; vis = null;
+  for (const id of [...knocks.keys()]) dropKnock(id);
+  admit.clear(); invited.clear();
+  cover.classList.remove('ppl-on');
   view?.dispose(); view = null;
   cover.classList.remove('editing');
   inHome = false;
@@ -756,7 +937,7 @@ registerAddon({
   state: () => (inHome ? (mode === 'model' ? 2 : mode === 'visit' ? 3 : 1) : null), // 1 = 내 집 · 2 = 🏡 모델 하우스 구경 · 3 = 🚪 친구 집에 놀러 감
   clean: (v) => (v === 1 || v === 2 || v === 3 ? v : null),
   away: (p) => !!p.hm, // 광장에서 그 사람 캐릭터를 안 그림
-  whoRow: (p) => (p.hm === 1 ? (p.hc && HOME_OPEN ? { where: '🏠 집에 있음', btn: '🚪 놀러 가기', go: () => visitFriend(p) } : { where: '🏠 집에 있음' })
+  whoRow: (p) => (p.hm === 1 ? homeRow(p)
     : p.hm === 2 ? { where: '🏡 모델 하우스 구경 중' } : p.hm === 3 ? { where: '🚪 친구 집에 놀러 감' } : null),
   visit,
   yieldTo: () => { if (inHome) leave(true, true); }, // ⚡ 빠른 매치 GO 등 다른 일이 화면을 가져갈 때
@@ -765,6 +946,17 @@ registerAddon({
 });
 
 // 🚪 집 코드 (5단계): 내 집에 있는 동안만 · 친구 화면의 [🚪 놀러 가기]가 이 코드로 집 채널에 들어옴 (⚠️ 칸 이름 'hc' 바꾸지 않기)
-registerAddon({ id: 'homeDoor', key: 'hc', state: () => (inHome && mode === 'own' ? hostCode : null), clean: cleanCode });
+//  + 📩 초대 메시지 'hinv' (5-2, R9: 광장 채널로 그 사람에게만)
+registerAddon({ id: 'homeDoor', key: 'hc', state: () => (inHome && mode === 'own' ? hostCode : null), clean: cleanCode, msgKind: 'hinv', onMsg: onInvite });
+// 🚪 5-2 문 규칙 (⚠️ 칸 이름 'hdr'·숫자 바꾸지 않기): 1 누구나 · 2 두드리기 · 3 잠금
+registerAddon({ id: 'homeDoorRule', key: 'hdr', state: () => (inHome && mode === 'own' ? door : null), clean: cleanDoor });
+// 👥 광장 사람 목록에서 '🏠 집에 있음' 줄 — 문 규칙대로 버튼 (초대받았으면 5분 동안 잠금·두드리기 없이)
+function homeRow(p) {
+  if (!p.hc || !HOME_OPEN) return { where: '🏠 집에 있음' };
+  const d = p.hdr || 1, inv = invOk(p.id);
+  if (d === 3 && !inv) return { where: '🏠 집에 있음 · 🔒 잠김' };
+  if (d === 2 && !inv) return { where: '🏠 집에 있음', btn: '🔔 문 두드리기', go: () => visitFriend(p) };
+  return { where: inv && d !== 1 ? '🏠 집에 있음 · 📩 초대받음' : '🏠 집에 있음', btn: '🚪 놀러 가기', go: () => visitFriend(p) };
+}
 
-export const homeDebug = { enter, visit, visitFriend, leave, get people() { return people; }, get hostCode() { return hostCode; }, get mode() { return mode; }, get view() { return view?.debug; }, get inHome() { return inHome; } };
+export const homeDebug = { enter, visit, visitFriend, leave, get people() { return people; }, get hostCode() { return hostCode; }, get admit() { return [...admit]; }, get knocks() { return [...knocks.keys()]; }, setDoor, letIn, kick, sendInv, get door() { return door; }, get mode() { return mode; }, get view() { return view?.debug; }, get inHome() { return inHome; } };

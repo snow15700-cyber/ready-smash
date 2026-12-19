@@ -179,3 +179,31 @@ html.lite-glass .hm-deco { backdrop-filter: none; -webkit-backdrop-filter: none;
 .hm-emos button:hover { background: rgba(255,255,255,.18); }
 .hm-emos button .sw, .hm-emos button img, .hm-emos button canvas { width: 44px; height: 44px; }
 .hm-emos p { margin: 0; color: #fff; font: 500 13px var(--font-ui); }
+/* 🚪 5-2 문 규칙: 주인 [🔓 손님 N] → 문·손님·초대 판 · 🔔 두드림 카드 */
+.hm-guests { display: none !important; }
+.home-cover.hosting .hm-guests { display: inline-flex !important; }
+.home-cover.editing .hm-guests, .home-cover.editing .hm-ppl { display: none !important; }
+.hm-ppl { position: absolute; top: calc(max(12px, env(safe-area-inset-top)) + 50px); left: max(14px, env(safe-area-inset-left)); display: none; flex-direction: column; gap: 6px; width: min(92vw, 340px); max-height: calc(100vh - 170px); overflow-y: auto;
+  padding: 12px; border-radius: 16px; background: rgba(28,38,66,.84); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); z-index: 3; font: 500 13px var(--font-ui); }
+.home-cover.ppl-on .hm-ppl { display: flex; }
+.hpp-door { display: flex; align-items: center; gap: 6px; }
+.hpp-door b { margin-right: 2px; white-space: nowrap; }
+.hpp-door button { flex: 1; height: 34px; border-radius: 10px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.08); color: #fff; font: 600 12.5px var(--font-ui); cursor: pointer; white-space: nowrap; }
+.hpp-door button.on { background: #f08a3c; border-color: #ffb77d; }
+.hpp-note { margin: 0 0 4px; font-size: 12px; opacity: .75; }
+.hpp-sec { margin-top: 6px; font-weight: 700; font-size: 13px; opacity: .92; }
+.hpp-row { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 10px; background: rgba(255,255,255,.06); }
+.hpp-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hpp-row small { font-size: 11px; opacity: .6; }
+.hpp-row button { height: 28px; padding: 0 10px; border-radius: 999px; border: 0; background: rgba(255,255,255,.16); color: #fff; font: 600 12px var(--font-ui); cursor: pointer; white-space: nowrap; }
+.hpp-row button:hover:not(:disabled) { background: rgba(255,255,255,.28); }
+.hpp-row button:disabled { opacity: .55; cursor: default; }
+.hpp-empty { margin: 0; padding: 4px 8px; font-size: 12px; opacity: .6; }
+.hm-knocks { position: absolute; top: calc(max(12px, env(safe-area-inset-top)) + 58px); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; z-index: 4; width: min(92vw, 320px); }
+.hmk { padding: 12px; border-radius: 16px; background: rgba(28,38,66,.9); box-shadow: 0 8px 24px rgba(0,0,0,.25); animation: hmkIn .3s ease-out; }
+.hmk p { margin: 0 0 8px; text-align: center; font: 500 15px var(--font-ui); }
+.hmk > div { display: flex; gap: 8px; }
+.hmk button { height: 40px; border-radius: 12px; border: 0; color: #fff; font: 700 14px var(--font-ui); cursor: pointer; }
+.hmk .hmk-yes { flex: 1; background: linear-gradient(135deg, #ff9a52, #f06a1f); }
+.hmk .hmk-no { padding: 0 14px; background: rgba(255,255,255,.14); }
+@keyframes hmkIn { from { opacity: 0; transform: translateY(-10px); } }

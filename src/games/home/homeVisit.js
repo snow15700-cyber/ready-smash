@@ -98,6 +98,17 @@ export function openHomeLink(code, me, { onPeople, onMsg }) {
     leave() { clearTimeout(posT); link.leave(); },
   };
 }
+// 🚪 5-2 문 규칙: 1 = 🔓 누구나 · 2 = 🔔 두드리기(주인이 들여보냄) · 3 = 🔒 잠금(초대한 사람만) — 광장 상태 칸 'hdr' (⚠️ 숫자 바꾸지 않기)
+export const DOOR = { 1: { ic: '🔓', name: '누구나' }, 2: { ic: '🔔', name: '두드리기' }, 3: { ic: '🔒', name: '잠금' } };
+export const cleanDoor = (v) => (v === 1 || v === 2 || v === 3 ? v : null);
+export const KNOCK_WAIT = 10000; // 주인이 10초 안에 답 없으면 '다음에'
+// 주인이 보낸 '들어온 손님' 명단 → id 배열 | null
+export function cleanIds(a) {
+  if (!Array.isArray(a) || a.length > HOME_MAX) return null;
+  return a.filter(okId);
+}
+// 받은 이름 (두드린 사람이 'q'에 실어 보낸 닉네임 — 명단이 늦게 올 때만 씀)
+export const cleanNick = (v) => (typeof v === 'string' ? v.replace(/[<>&"'`]/g, '').slice(0, 12) : '');
 // 받은 걷기 'p' → [x, z, yaw] (m 단위) | null
 export function cleanPos(m) {
   if (int(m.x, -3000, 3000) == null || int(m.z, -3000, 3000) == null) return null;
