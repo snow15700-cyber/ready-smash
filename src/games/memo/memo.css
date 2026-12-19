@@ -379,6 +379,8 @@ table.t { width: 100%; border-collapse: collapse; font-size: 12.5px; table-layou
 .t .tc { text-align: center; } .t td.n { text-align: right; font-variant-numeric: tabular-nums; }
 .t tr[data-me] td { background: #f3f7fd; }
 .t tr.off td { color: #9aa0a6; }
+.t tr.hot td { background: #fffbe6; }
+.t .wt { display: inline-block; font-size: 11.5px; color: #8a5a00; font-weight: 600; white-space: nowrap; }
 @media (max-width: 560px) { .online { font-size: 12px; padding: 3px 4px; } }
 
 /* 📋 채팅 목록 — '표 1. 채팅방 현황' + '그림 1. 접속 현황' (대개편 2단계, 12/17 사용자: 멀리서 보면 문서처럼 — 표·그래프만, 꾸밈 없음) · share.js renderList */
@@ -472,6 +474,12 @@ table.t { width: 100%; border-collapse: collapse; font-size: 12.5px; table-layou
 .lg-board { position: relative; } /* 지금 차례 줄 찾기(offsetTop)가 설명판 기준이 되게 — 예전엔 페이지 기준이라 엉뚱하게 튐 */
 .lg-chat .m.sys.line { color: #3c4043; font-weight: 600; }
 .lg-chat .m.sys.mn { color: #0b57d0; background: #f3f7fe; border-radius: 4px; }
+/* 📢 진행자 공지 줄(12/19 사용자: 처음 하는 사람은 채팅 칸만 봄 — 라이어 발표·남은 시간도 여기서 보이게) · liar.js chatHtml */
+.lg-chat .m.sys:not(.line):not(.mn) { text-align: left; color: #3c4043; font-size: 12.5px; font-weight: 500; background: #fff8e1; border-left: 3px solid #f2c94c; border-radius: 3px; padding: 3px 8px; margin: 3px 0; }
+.lg-chat .m.sys.live { background: #fff1c2; border-left-color: #e8a500; font-weight: 600; }
+.lg-chat .m.sys.live.me { background: #e8f0fe; border-left-color: #0b57d0; color: #0b57d0; }
+.lg-chat .m.sys .tm { white-space: nowrap; font-variant-numeric: tabular-nums; color: #b3261e; }
+.lg-chat .m.sys.live.me .tm { color: #0b57d0; }
 img.av.pf { object-fit: cover; background: #e8eef7; padding: 0; }
 .lg-board img.av.sm.pf { width: 22px; height: 22px; }
 .lg-act .poll img.av.pf { width: 24px; height: 24px; vertical-align: middle; }

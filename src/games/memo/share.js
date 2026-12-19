@@ -33,7 +33,7 @@ const QM_GUIDE = `📝 이 문서는 나만 볼 수 있어요.
 
 🤫 그리고 비밀 하나.
 오른쪽(또는 아래) 💬 채팅 칸에서는 다른 사람들과 🕵️ 라이어 게임을 할 수 있어요.
-방에 들어가 모두 ☐ 레디하면 시작해요 (3~8명).
+채팅방 목록에서 방을 골라 [열기] → 모두 ☐ 레디하면 시작해요 (3~8명).
 (내 필기는 거기에 안 보여요 · Esc = 채팅 칸 열기/숨기기)
 
 — 아무 글자나 치면 이 안내는 사라져요 —`;
@@ -260,7 +260,9 @@ function renderList() {
     if (r.soon) return `<tr class="off"><td>${esc(r.name)}</td><td>준비 중</td><td class="n">–</td><td class="tc">–</td></tr>`;
     const pk = peekOf(r.id), n = pk.ids.length, full = pk.li.size >= MAX_SEATS;
     const st = !n ? '빈 방' : pk.play ? '진행 중' : '대기';
-    return `<tr><td>${esc(r.name)}</td><td>${st}</td><td class="n">${Math.min(pk.li.size, MAX_SEATS)}/${MAX_SEATS}${n > pk.li.size ? ` <span class="muted">+${n - pk.li.size}</span>` : ''}</td>
+    // 👈 사람이 모여 기다리는 방(12/19 사용자) — 처음 온 사람이 어디로 갈지 바로 알게
+    const wait = !pk.play && pk.li.size && !full ? ` <span class="wt">👈 ${pk.li.size}명 기다리는 중</span>` : '';
+    return `<tr${wait ? ' class="hot"' : ''}><td>${esc(r.name)}${wait}</td><td>${st}</td><td class="n">${Math.min(pk.li.size, MAX_SEATS)}/${MAX_SEATS}${n > pk.li.size ? ` <span class="muted">+${n - pk.li.size}</span>` : ''}</td>
       <td class="tc"><button class="lnk" data-room="${r.id}" title="${full || pk.play ? '들어가서 구경해요' : '들어가요'}">${full || pk.play ? '보기' : '열기'}</button></td></tr>`;
   }).join('');
   // 접속 현황: 방마다 사람 수 + 문서만 보는 사람 + 자리 비움 (온라인 명단 기준)
@@ -279,7 +281,7 @@ function renderList() {
       <table class="t"><tr><th>채팅방</th><th style="width:64px">상태</th><th style="width:58px" class="tc">인원</th><th style="width:44px"></th></tr>${rows}</table></div>
       <div><div class="cap"><b>그림 1.</b> 접속 현황 (${ps.length}명)</div>
       <div class="chart">${chart}<div class="axis"><span></span><div>${ax.map((x) => `<span>${x}</span>`).join('')}</div><span></span></div></div></div>
-      <div class="note">채팅방을 열면 게임이 없을 땐 자유롭게 이야기해요. 방마다 ${MAX_SEATS}명까지 같이 하고, 그 위는 구경해요.</div>
+      <div class="note">방을 골라 <b>[열기]</b>를 눌러 들어가요. 채팅방을 열면 게임이 없을 땐 자유롭게 이야기해요. 방마다 ${MAX_SEATS}명까지 같이 하고, 그 위는 구경해요.</div>
     </div></div>`;
   $('fold-x').onclick = () => toggleHide(true);
   side.querySelectorAll('[data-room]').forEach((b) => { b.onclick = () => join(b.dataset.room); });
@@ -351,16 +353,9 @@ export function initShare(deps) {
   const q = new URLSearchParams(location.search);
   if (q.has('liar')) ss.set('memo-qm', '1');
   if (ss.get('memo-qm')) { const ed = $('ed'); if (ed) ed.dataset.ph = QM_GUIDE; } // 빠른 매치로 온 탭: 빈 문서에 회색 안내(글자를 치면 사라짐)
-  if (q.has('liar')) { // ⚡ 빠른 매치 [📝 빈 문서]에서 열림 → 목록을 펼치고 2초 뒤 '모이는 중인 방'에 저절로 들어감
+  if (q.has('liar')) { // ⚡ 빠른 매치 [📝 빈 문서]에서 열림 → 목록(로비)을 펼친 채로 — 방은 [열기]로 직접 고름(12/19 사용자: 저절로 들어가기 없앰)
     history.replaceState(null, '', location.pathname + (q.get('acct') ? `?acct=${q.get('acct')}` : ''));
     listOpen = true; render();
-    setTimeout(() => { if (!me && listOpen) join(bestRoom()); }, 2000);
   } else if (roomOf(again) && againNick) whoAmI().then((acc) => { if (!me) enter(acc || againNick, !!acc, again); }); // 새로고침 → 그 방에 다시 들어감
   online.on(() => { renderList(); syncSt(); }); // 접속 현황 그래프 고치기 · 내 자리 비움을 방에도
-}
-// 빠른 매치: 게임 중이 아니고 자리가 남은 방 중 사람이 가장 많은 방(없으면 자리가 남은 첫 방)
-function bestRoom() {
-  const rs = ROOMS.filter((r) => !r.soon).map((r) => ({ r, pk: peekOf(r.id) })).filter((x) => x.pk.li.size < MAX_SEATS);
-  const wait = rs.filter((x) => !x.pk.play).sort((a, b) => b.pk.li.size - a.pk.li.size);
-  return (wait[0] || rs[0] || { r: ROOMS[0] }).r.id;
 }

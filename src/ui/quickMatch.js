@@ -6,7 +6,7 @@
 // 4단계: 옛 '🔀 랜덤 매칭' 줄서기를 없애고 모두에게 (휴대폰 빼고) · 경기 끝 자리 판에 '⚡ 다시 빠른 매치'(같은 종류로 내가 방장인 모집).
 //  · 모양 = 시안 B(로비 판 한 장) + C의 자리 동그라미 (사용자 12/8). 왼쪽 위 상태 알약(.pz-top) 바로 아래, 폭을 똑같이 맞춤.
 //  · 맨 윗줄: '⚡ 빠른 매치' → 누르면 그 자리에 [탁구 단식] [탁구 복식] [🐋 대어잡이] [📝 빈 문서 열기] [✕]
-//    📝 빈 문서 열기(12/16 사용자: 이름 바꿈) = 🕵️ 라이어 게임 — 모집 없이 새 탭으로 📝 필기 노트 라이어 게임 방(`/memo.html?liar=1` → 채팅 목록을 펼치고 모이는 중인 라이어 방에 저절로 — docs/dev/memo.md 3-3·9장)
+//    📝 빈 문서 열기(12/16 사용자: 이름 바꿈) = 🕵️ 라이어 게임 — 모집 없이 새 탭으로 📝 필기 노트 라이어 게임 방(`/memo.html?liar=1` → 채팅 목록(로비)을 펼친 채로, 방은 [열기]로 직접 — docs/dev/memo.md 3-3·9·12장)
 //  · 내 모집: 시간 · 자리 동그라미 · N/정원 · 모집 취소 · 재밌는 문구
 //  · 다른 사람 모집(최대 3개): 'OO · 탁구 복식' · 시간 · 자리 동그라미 · N/정원 · [참가] ↔ [참가 철회하기]
 // 상태 칸 qm (⚠️ 이름 바꾸지 않기): 방장 { k: 'single'|'double'|'bf', at: 모집 시작(서버 시계) } · 참가자 { j: 방장 id, at: 참가한 때(서버 시계) }
@@ -208,7 +208,7 @@ function menuHtml(list) {
     return `<button class="qm-k${tip ? ' dis' : ''}" data-k="${key}" type="button"${tip ? ` data-tip="${tip}"` : ''}><b>${k.ico}</b><span>${k.t}<small>${k.max}명</small></span></button>`;
   };
   const reading = memoN > 0 ? `${memoN}명 읽는 중` : '열기';
-  const liar = `<button class="qm-k liar" data-a="liar" type="button" data-tip="새 탭에서 필기 노트가 열려요 · 💬 채팅 칸 방에서 모두 ☐ 레디하면 🕵️ 라이어 게임 (3~8명)"><i class="qm-beta">BETA</i><b>📝</b><span>빈 문서<small>${reading}</small></span></button>`;
+  const liar = `<button class="qm-k liar" data-a="liar" type="button" data-tip="새 탭에서 필기 노트가 열려요 · 💬 채팅방 목록에서 방을 골라 모두 ☐ 레디하면 🕵️ 라이어 게임 (3~8명)"><i class="qm-beta">BETA</i><b>📝</b><span>빈 문서<small>${reading}</small></span></button>`;
   return `<div class="qm-menu">${b('single')}${b('double')}${b('bf')}${liar}<button class="qm-close" data-a="close" type="button" title="닫기">✕</button></div>`
     + (full ? '<div class="qm-full">지금은 모집이 3개라 꽉 찼어요 · 아래 모집에 참가해 보세요</div>' : '');
 }

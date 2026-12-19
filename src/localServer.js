@@ -595,7 +595,7 @@ function localLiar(fn, a, p, now, db, byNick, pj) {
   }
   if (fn === 'pingpong_liar_tally') {
     if (g.phase === 'vote') {
-      if (now < g.voteAt + 18e3 && ids.some((i) => !g.pl[i].vote)) return { status: 'wait' };
+      if (now < g.voteAt + 8e3 && ids.some((i) => !g.pl[i].vote)) return { status: 'wait' };
       const cnt = {};
       for (const i of ids) if (g.pl[i].vote) cnt[g.pl[i].vote] = (cnt[g.pl[i].vote] || 0) + 1;
       const mx = Math.max(0, ...Object.values(cnt)), tops = Object.keys(cnt).filter((k) => cnt[k] === mx);

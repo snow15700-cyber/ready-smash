@@ -3,7 +3,7 @@
 //  - 대기실 '표 1. 참가자' + ☐ 레디 → 모두 레디 + 3명 이상이면 5초 뒤 시작(12/17, 저절로 시작 없앰) · 대기실에서 자리 비움 1분 = 관전 · 판이 끝나면 레디 풀림
 //  - 지난 판에 차례도 넘기고(시간 지남) 투표도 안 한 사람 = '쉬는 중' → 다음 판에서 빠짐, [다음 판 참가]를 누르면 돌아옴
 //  - 차례대로 한 줄 설명(30자, 60초) → 한 바퀴 끝날 때마다 💬 토론 20초(그동안 '한 바퀴 더 / 투표하기' 고르기, 끝나면 많은 쪽 ·
-//    같으면 투표 · 3바퀴째 뒤엔 고르기 없이 토론만 — 12/16 사용자) → 투표(20초, 12/17 사용자: 토론·투표 20초로) →
+//    같으면 투표 · 3바퀴째 뒤엔 고르기 없이 토론만 — 12/16 사용자) → 투표(10초, 12/19 사용자: 토론 20초 그대로·투표 10초) →
 //    모두 투표해도 마지막으로 바꾼 뒤 3초는 기다림(바꾸다가 끝나 버리지 않게) → 가장 많이 뽑힌 사람이 라이어면
 //    라이어가 제시어 맞히기(주관식 20자, 40초 — 12/16 사용자: 객관식은 너무 쉬움)
 //  - 3-2 💰 서버가 판을 정함(supabase/132): 라이어·제시어는 서버만 알고 각자 자기 역할만 받음(liar_role) · 투표·맞히기·결과·코인도 서버
@@ -22,7 +22,7 @@ import { isHidden, hideNick } from '../../ui/plazaHide.js';
 
 export const MIN_PLAYERS = 3, MAX_TEXT = 30;
 const JOIN_MAX = 10e3; // 모두 '참가했어요'를 알릴 때까지 최대 기다림(느린 인터넷)
-const TALK_MS = 60e3, DISC_MS = 20e3, MAX_LAPS = 3, VOTE_MS = 20e3, VOTE_SETTLE = 3000, GUESS_MS = 40e3, JOIN_MS = 2500;
+const TALK_MS = 60e3, DISC_MS = 20e3, MAX_LAPS = 3, VOTE_MS = 10e3, VOTE_SETTLE = 3000, GUESS_MS = 40e3, JOIN_MS = 2500;
 // 📡 네트워크 아끼기(12/17 검토): 통째 상태('lg')는 바뀔 때·물어볼 때만 · 평소엔 시계만 담은 작은 심장 박동('lb')
 //  판 중 5초 · 대기·결과 15초 · 방에 혼자면 안 보냄 (예전엔 3초마다 통째 7~10KB → 수업 내내 켜 두면 Supabase 월 한도를 다 씀)
 const BEAT_GAME = 5000, BEAT_IDLE = 15000, ASK_GAP = 3000;
@@ -127,7 +127,8 @@ function broadcast() {
   lastBeat = lastFull = Date.now();
 }
 function changed() { broadcast(); render(); }
-function sys(tx) { if (!S) return; S.chat.push({ sys: 1, tx, at: Date.now() }); if (S.chat.length > MAX_CHAT) S.chat.shift(); } // 채팅에 안내 한 줄
+// ph = 이 안내가 알리는 단계 — 지금 단계의 마지막 안내 줄 끝에 남은 시간이 같이 줄어듦(12/19 사용자: 처음 하는 사람은 채팅 칸만 봄)
+function sys(tx, ph) { if (!S) return; S.chat.push({ sys: 1, tx, at: Date.now(), ...(ph ? { ph } : {}) }); if (S.chat.length > MAX_CHAT) S.chat.shift(); } // 채팅에 안내 한 줄
 
 async function start() {
   if (busy) return;
@@ -171,7 +172,7 @@ function dealt(r) { // 서버가 나눠 줌 → 순서·이름
   S.names = Object.fromEntries(r.order.map((n) => [idOfNick(n), n]));
   S.cat = r.cat;
   S.ph = 'talk';
-  sys(`✍️ 설명 순서: ${S.order.map((id) => nameOf(id)).join(' → ')}`);
+  sys(`✍️ 설명 순서: ${S.order.map((id) => nameOf(id)).join(' → ')} — 차례가 오면 설명판 노란 칸에 한 줄 설명`, 'talk');
   until = Date.now() + TALK_MS;
   skipAway();
 }
@@ -179,7 +180,7 @@ function nextTurn() {
   S.turn++;
   if (S.turn >= S.order.length * S.laps) { // 한 바퀴 끝 → 💬 토론 20초 (그동안 한 바퀴 더? 고르기, 3바퀴째 뒤엔 토론만)
     S.ph = 'more'; S.more = {}; S.fin = S.laps >= MAX_LAPS ? 1 : 0; until = Date.now() + DISC_MS;
-    sys(`${S.laps}바퀴 끝 — 💬 ${DISC_MS / 1000}초 토론${S.fin ? ' (끝나면 투표)' : ' · 한 바퀴 더/투표 고르기'}`);
+    sys(`${S.laps}바퀴 끝 — 💬 ${DISC_MS / 1000}초 토론${S.fin ? ' (끝나면 투표)' : ' · 아래에서 🔁 한 바퀴 더 / 🗳️ 투표하기 골라요'}`, 'more');
     return;
   }
   until = Date.now() + TALK_MS;
@@ -191,12 +192,12 @@ function skipAway() { // 나간 사람 차례는 바로 넘김
 function voters() { return S.order.filter(present); }
 function moreDone() { // 한 바퀴 더(1)가 투표하기(0)보다 많으면 한 바퀴 더, 같으면 투표
   const v = Object.values(S.more || {}), yes = v.filter((x) => x === 1).length, no = v.length - yes;
-  if (!S.fin && yes > no) { S.laps++; S.ph = 'talk'; until = Date.now() + TALK_MS; sys(`🔁 한 바퀴 더! (${yes}:${no})`); skipAway(); }
+  if (!S.fin && yes > no) { S.laps++; S.ph = 'talk'; until = Date.now() + TALK_MS; sys(`🔁 한 바퀴 더! (${yes}:${no}) — ${lapNo()}바퀴째 설명`, 'talk'); skipAway(); }
   else { S.ph = 'prevote'; until = 0; sys(S.fin ? '🗳️ 이제 투표해요' : `🗳️ 투표로 가요 (${yes}:${no})`); }
 }
 const lapNo = () => Math.floor(S.turn / S.order.length) + 1;
 function tallied(r) {
-  if (r.phase === 'guess') { S.ph = 'guess'; S.top = idOfNick(r.top); until = Date.now() + GUESS_MS; sys(`🎯 ${nameOf(S.top)} 님이 라이어였어요! 제시어를 맞히면 역전승 (${GUESS_MS / 1000}초)`); }
+  if (r.phase === 'guess') { S.ph = 'guess'; S.top = idOfNick(r.top); until = Date.now() + GUESS_MS; sys(`🎯 ${nameOf(S.top)} 님이 라이어였어요! 라이어가 제시어를 맞히면 역전승`, 'guess'); }
   else if (r.phase === 'end') setEnd(r);
 }
 function setEnd(r) {
@@ -300,7 +301,7 @@ function hostTick() {
       if (!present(turnId())) { skipAway(); return changed(); }
     }
     if (S.ph === 'more' && now >= until) { moreDone(); return changed(); } // 토론은 20초 다 함(일찍 안 끝남)
-    if (S.ph === 'prevote') step('vote_open', () => { S.ph = 'vote'; S.votes = {}; S.vat = 0; until = Date.now() + VOTE_MS; sys(`🗳️ 투표 ${VOTE_MS / 1000}초 — 라이어 같은 사람을 골라요 (바꿔도 돼요)`); });
+    if (S.ph === 'prevote') step('vote_open', () => { S.ph = 'vote'; S.votes = {}; S.vat = 0; until = Date.now() + VOTE_MS; sys(`🗳️ 투표 ${VOTE_MS / 1000}초 — 아래에서 라이어 같은 사람을 골라요 (바꿔도 돼요)`, 'vote'); });
     if (S.ph === 'vote' && (now >= until || (voters().every((id) => S.votes[id]) && now - (+S.vat || 0) > VOTE_SETTLE))) step('tally', tallied);
     if (S.ph === 'guess' && now >= until) step('tally', tallied);
   } else {
@@ -556,7 +557,9 @@ function chatHtml() {
   const items = [...chatBox().chat, ...notes, ...share.log.map((l) => ({ note: 1, tx: l.id ? `${l.nick} ${l.text}` : l.text, at: l.at }))]
     .filter((x) => x && typeof x.tx === 'string').sort((a, b) => (+a.at || 0) - (+b.at || 0)).slice(-80);
   let h = guideOpen ? guideHtml() : '';
+  const live = liveNotice();
   h += items.map((x) => {
+    if (x === live) return liveHtml(x);
     if (x.sys) return `<div class="m sys${/^── /.test(x.tx) ? ' line' : ''}">${esc(x.tx)}</div>`;
     if (x.mn) return `<div class="m sys mn">${esc(x.tx)}</div>`;
     if (x.note) return `<div class="m note">${esc(x.tx)}</div>`;
@@ -564,15 +567,27 @@ function chatHtml() {
     return `<div class="m${x.id === meId() ? ' mine-m' : ''}" data-id="${esc(x.id)}"><b style="color:${p ? share.colorOf(x.id) : '#80868b'}">${esc(nameOf(x.id))}</b> ${showText(x.id, x.tx)}<button class="more" data-more="${esc(x.id)}" title="더 보기">⋯</button></div>`;
   }).join('');
   if (!items.length && !guideOpen) h += '<div class="m note">아직 채팅이 없어요</div>';
-  if (!S) h = '<div class="m sys">— 게임이 없을 땐 자유롭게 이야기해요 —</div>' + h;
+  if (!S) h = '<div class="m note" style="text-align:center">— 게임이 없을 땐 자유롭게 이야기해요 —</div>' + h;
   return `<div class="lg-chat" id="lg-chat">${h}</div>`;
+}
+// 📢 지금 단계의 마지막 안내 줄(남은 시간이 같이 줄어듦 · 내가 할 일이면 파랑) — 12/19 사용자: 위 머리 줄만 보고 헷갈리지 않게
+function liveNotice() {
+  if (!S || !['talk', 'more', 'vote', 'guess'].includes(S.ph) || !until) return null;
+  for (let i = S.chat.length - 1; i >= 0; i--) { const c = S.chat[i]; if (c?.sys && c.ph === S.ph) return c; }
+  return null;
+}
+function liveHtml(x) {
+  let now = '', me = needMe();
+  if (S.ph === 'talk') { const t = turnId(); me = t === meId(); now = me ? ' · <b>✍️ 내 차례!</b>' : ` · 지금 ✍️ <b>${esc(nameOf(t))}</b>`; }
+  else if (S.ph === 'guess') now = amGuesser() ? ' · <b>아래 칸에 제시어를 써요!</b>' : '';
+  return `<div class="m sys live${me ? ' me' : ''}">${esc(x.tx)}${now} <span class="tm">⏱️ <span class="clk">${mmss(until - Date.now())}</span></span></div>`;
 }
 function guideHtml() {
   return `<div class="guide"><b>🕵️ 라이어 게임 방법</b>
-    <ol><li>방 표에서 모두 <b>☐ 레디</b>를 누르면 5초 뒤 시작해요(3~8명). 다른 창을 1분 넘게 쓰면 관전으로 빠져요.</li>
+    <ol><li>채팅방 목록에서 방을 골라 [열기] → 모두 <b>☐ 레디</b>를 누르면 5초 뒤 시작해요(3~8명). 다른 창을 1분 넘게 쓰면 관전으로 빠져요.</li>
     <li>모두 같은 <b>제시어</b>를 받아요. 단 한 명, <b>라이어</b>만 몰라요. (🔒를 눌러 확인 — 옆 사람이 못 보게!)</li>
     <li>차례가 오면 제시어를 <b>한 줄로 설명</b>해요. 너무 쉬우면 라이어가 눈치채요.</li>
-    <li>한 바퀴 돌면 <b>20초 토론</b> → 라이어 같은 사람에게 <b>투표</b>(20초). 라이어가 뽑혀도 제시어를 맞히면 라이어 역전승!</li></ol>
+    <li>한 바퀴 돌면 <b>${DISC_MS / 1000}초 토론</b>(한 바퀴 더/투표 고르기) → 라이어 같은 사람에게 <b>투표</b>(${VOTE_MS / 1000}초). 라이어가 뽑혀도 제시어를 맞히면 라이어 역전승!</li></ol>
     <div class="muted small">🪙 한 판마다 코인 · 이기면 더 · 판이 끝나면 다시 레디 · Esc = 채팅 칸 숨기기</div>
     <button class="ok" id="lg-guide-ok">알겠어요</button></div>`;
 }
