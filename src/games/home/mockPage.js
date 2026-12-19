@@ -8,6 +8,7 @@ import { houseKit, setGrid } from './homeBuild.js';
 import { FURN_VIEWS } from './furnishMock.js';
 import { BUILDING_VIEWS } from './buildingsMock.js';
 import { SURF_VIEWS } from './surfacesMock.js';
+import { NEW_FURN_VIEWS } from './newFurnMock.js';
 
 const REFS = {
   '0-1': ['원룸 — 바닷가 오두막', new URL('../../../docs/dev/ref/home/0-1-seaside-cabin.jpg', import.meta.url).href],
@@ -18,9 +19,15 @@ const REFS = {
   '0-7': ['부동산 — 지붕 위 큰 열쇠', new URL('../../../docs/dev/ref/home/0-7-key-roof-office.jpg', import.meta.url).href],
   map: ['광장 지도 — 위가 북쪽 · 왼쪽 아래 회색 건물 = 09시 주차 빌딩', ''],
   '0-6': ['기본 가구 8개', new URL('../../../docs/dev/ref/home/0-6-starter-8.jpg', import.meta.url).href],
+  'N-1': ['새 가구 — 생활 가구 8', new URL('../../../docs/dev/ref/home/N-1-living.jpg', import.meta.url).href],
+  'N-2': ['새 가구 — 🏓 탁구장 세트', new URL('../../../docs/dev/ref/home/N-2-pingpong.jpg', import.meta.url).href],
+  'N-3': ['새 가구 — ❄️ 겨울 오두막 세트', new URL('../../../docs/dev/ref/home/N-3-winter.jpg', import.meta.url).href],
+  'E-1': ['전시 — 🏓 탁구 전시 3개', new URL('../../../docs/dev/ref/home/E-1-pong-show.jpg', import.meta.url).href],
+  'E-2': ['전시 — 🐟 수조 (작은·큰)', new URL('../../../docs/dev/ref/home/E-2-big-tank.jpg', import.meta.url).href],
+  'E-3': ['전시 — 🐋 대어잡이 폴라로이드', new URL('../../../docs/dev/ref/home/E-3-polaroid.jpg', import.meta.url).href],
 };
-const SIZE = { 1: '원룸', 2: '투룸', 3: '쓰리룸', F: '가구', B: '건물', M: '광장 자리', W: '서쪽 새 땅', L: '섬 배치', S: '벽지·바닥' };
-const ALL = [...HOUSE_PLANS, ...FURN_VIEWS, ...BUILDING_VIEWS, ...SURF_VIEWS];
+const SIZE = { 1: '원룸', 2: '투룸', 3: '쓰리룸', F: '가구', B: '건물', M: '광장 자리', W: '서쪽 새 땅', L: '섬 배치', S: '벽지·바닥', N: '새 가구', E: '전시' };
+const ALL = [...HOUSE_PLANS, ...FURN_VIEWS, ...BUILDING_VIEWS, ...SURF_VIEWS, ...NEW_FURN_VIEWS];
 const q = new URLSearchParams(location.search);
 if (q.get('shot') === '1') document.body.classList.add('shot');
 
@@ -111,7 +118,7 @@ function setView() {
 
 // ── 위 버튼 (묶음 1 = 집 모양 · 2 = 가구 · 3 = 차고·가구점은 다음 묶음에서)
 const nav = document.getElementById('nav');
-for (const s of [1, 2, 3, 'F', 'B', 'M', 'W', 'L', 'S']) {
+for (const s of [1, 2, 3, 'F', 'N', 'E', 'B', 'M', 'W', 'L', 'S']) {
   const g = document.createElement('div'); g.className = 'grp';
   g.innerHTML = `<b>${SIZE[s]}</b>` + ALL.filter((p) => p.size === s).map((p) => `<button data-v="${p.id}">${p.id} ${p.name}</button>`).join('');
   nav.appendChild(g);
@@ -130,7 +137,7 @@ show(q.get('v') || HOUSE_PLANS[0].id);
 let frames = 0;
 ren.setAnimationLoop(() => {
   resize(); orbit.update();
-  const t = performance.now() / 1000; house?.traverse((o) => o.userData.tick?.(t)); // 수조 물고기
+  const t = performance.now() / 1000; house?.traverse((o) => o.userData.tick?.(t)); // 수조 물고기·시계·불·흔들의자
   ren.render(scene, cam);
   if (++frames === 3) window.__ready = true; // 스크린샷 신호
 });

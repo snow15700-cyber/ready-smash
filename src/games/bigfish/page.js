@@ -14,7 +14,7 @@ import { initAudio } from '../../audio.js';
 import { EMOTES } from '../../emotes.js';
 import { createOnline } from './online.js';
 import { ONLINE } from '../../net.js';
-import { account, autoLogin, bfClear, bfFame, bfHome, bfJoin, bfLost, myEquip, myTitle } from '../../account.js';
+import { account, autoLogin, bfClear, bfFame, bfHome, bfJoin, bfLost, bfPose, myEquip, myTitle } from '../../account.js';
 import { ACH, titleText } from '../../achievements.js';
 import { emoteSlots } from '../../items.js';
 import { BIG_FISH, bfTierOfCm, fameDate, fameNames } from './fish.js';
@@ -348,12 +348,20 @@ const gotPay = (what) => (r) => {
   if (G.mode === 'result') showCoins();
   return r;
 };
+let homeP = null; // 귀항 기록 약속 (140 포즈는 이 뒤에)
 // 🏠 들고 돌아옴(🎣 돌아가기 · 3막까지 다 잡음) → 📏 크기 명예의 전당 (supabase/74) + 💰 귀항 코인 (105). 막 클리어 알림이 끝난 뒤에
 G.onHome = (a) => {
-  payRes = null;
+  payRes = null; homeP = null;
   if (!G.net || !G.vid || !account.loggedIn) return;
   const vid = G.vid; payRes = 'wait';
-  clearP.then(() => bfHome(vid, a + 1)).then(gotPay('들고 돌아옴')).then((r) => { if (r.status === 'ok') loadFame(); });
+  homeP = clearP.then(() => bfHome(vid, a + 1)).then(gotPay('들고 돌아옴'));
+  homeP.then((r) => { if (r.status === 'ok') loadFame(); });
+};
+// 📸 기념사진 포즈 → 서버에 (140, 집 🐋 폴라로이드가 이 포즈로 다시 그림) — 귀항 기록(homeP)이 끝난 뒤에
+G.onPose = (id) => {
+  if (!G.net || !G.vid || !account.loggedIn || !homeP) return;
+  const vid = G.vid;
+  homeP.then((r) => r.status === 'ok' && bfPose(vid, id));
 };
 // 💥 줄이 끊김 → 💰 출항 참여 코인 (105)
 G.onLost = (a) => {

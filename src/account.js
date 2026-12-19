@@ -405,7 +405,7 @@ account.home = null;
 export async function loadHome() {
   if (!account.loggedIn) return { status: 'guest' };
   const r = await call('pingpong_home_get', { p_token: token() });
-  if (r.status === 'ok') account.home = { house: r.house || null, moves: r.moves || 0, layout: Array.isArray(r.layout) ? r.layout : [], lver: r.lver || 0 };
+  if (r.status === 'ok') account.home = { house: r.house || null, moves: r.moves || 0, layout: Array.isArray(r.layout) ? r.layout : [], lver: r.lver || 0, deco: Array.isArray(r.deco) ? r.deco : [], car: r.car || 'roadster' }; // 139: car = 🚗 집 앞 차고에 세운 09시 차
   return r;
 }
 // ✏️ 꾸미기 저장 (supabase/124_home_layout.sql, 🏠 내 집 3단계 ③): layout = [{f, x, z, r, t}] (x·z = 0.25m 단위 정수). 서버가 가진 개수·집 안인지 확인
@@ -415,22 +415,55 @@ export async function saveHomeLayout(layout) {
   if (r.status === 'ok' && account.home) { account.home.layout = r.layout || []; account.home.lver = r.lver || 0; }
   return r;
 }
+// 🐟 수조 (supabase/138_home_tank.sql, 🏠 내 집 6-3). account.tankFish = [{ id, k(tank|tankBig), n(수조 번호), f(물고기), q(별) }] | null(아직 안 불러옴)
+account.tankFish = null;
+const takeTank = (r) => { if (Array.isArray(r.fish)) account.tankFish = r.fish; if (Array.isArray(r.bag)) account.fishBag = r.bag; return r; };
+export async function loadTankFish() {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeTank(await call('pingpong_home_tank', { p_token: token(), p_op: 'list' }));
+}
+// 가방에서 넣기 (가방 −1, 다시 못 뺌) · 결과 ok | no_tank(저장된 집에 그 수조 없음) | full(max) | no_fish
+// 138: one = 가방 속 그 물고기 번호(bag[].one[].i, cm 함께 옮김) · null이면 그 칸(fish·q)의 '크기 모름' 1마리
+export async function tankPut(kind, n, fish, q, one = null) {
+  if (!account.loggedIn) return { status: 'guest' };
+  const a = one != null ? { p_id: one } : { p_fish: fish, p_q: q };
+  return takeTank(await call('pingpong_home_tank', { p_token: token(), p_op: 'put', p_kind: kind, p_n: n, ...a }));
+}
+// 놓아주기 (코인 없음, 돌아오지 않음)
+export async function tankFree(id) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return takeTank(await call('pingpong_home_tank', { p_token: token(), p_op: 'free', p_id: id }));
+}
+// 🎨 방마다 벽지·바닥 저장 (supabase/135_home_deco.sql, 🏠 내 집 3단계 ④-3): deco = [{w, f}, …] (방 차례 = kit.zones). 서버가 가진 것만·방 수 안인지 확인
+export async function saveHomeDeco(deco) {
+  if (!account.loggedIn) return { status: 'guest' };
+  const r = await call('pingpong_home_deco', { p_token: token(), p_deco: deco });
+  if (r.status === 'ok' && account.home) { account.home.deco = r.deco || []; account.home.lver = r.lver || 0; }
+  return r;
+}
+// 🚗 집 앞 차고 차 고르기 (supabase/139_home_car.sql, 🏠 내 집 6-4 ②): 09시에서 가진 차만(로드스터는 누구나), 서버가 확인
+export async function saveHomeCar(car) {
+  if (!account.loggedIn) return { status: 'guest' };
+  const r = await call('pingpong_home_car', { p_token: token(), p_car: car });
+  if (r.status === 'ok' && account.home) account.home.car = r.car;
+  return r;
+}
 // 사기·이사: 가격은 서버가 계산. 결과 ok면 코인·내 집을 바로 고쳐 둠
 export async function buyHome(house) {
   if (!account.loggedIn) return { status: 'guest' };
   const r = await call('pingpong_home_buy', { p_token: token(), p_house: house });
   if (r.status === 'ok') {
-    account.home = { house: r.house, moves: (account.home?.moves || 0) + (r.moved_from ? 1 : 0), layout: [], lver: (account.home?.lver || 0) + (r.moved_from ? 1 : 0) }; // 124: 이사하면 놓은 가구는 가진 가구로
+    account.home = { house: r.house, moves: (account.home?.moves || 0) + (r.moved_from ? 1 : 0), layout: [], deco: [], car: account.home?.car || 'roadster', lver: (account.home?.lver || 0) + (r.moved_from ? 1 : 0) }; // 124: 이사하면 놓은 가구는 가진 가구로 · 135: 벽지·바닥도 처음 모습
     if (account.player && Number.isFinite(r.coins)) account.player.coins = r.coins;
   }
   return r;
 }
-// 🛋️ 가구 사기 (supabase/123_home_furn.sql, 🏠 내 집 3단계 ②). account.furn = { furn: {id: 개수}, starter, off: [판매 중지] } | null(아직 안 불러옴)
+// 🛋️ 가구 사기 (supabase/123_home_furn.sql, 🏠 내 집 3단계 ②). account.furn = { furn: {id: 개수}, starter, sets: [산 세트 묶음 — 136], off: [판매 중지] } | null(아직 안 불러옴)
 account.furn = null;
 export async function loadFurn() {
   if (!account.loggedIn) return { status: 'guest' };
   const r = await call('pingpong_furn_get', { p_token: token() });
-  if (r.status === 'ok') account.furn = { furn: r.furn || {}, starter: !!r.starter, off: r.off || [] };
+  if (r.status === 'ok') account.furn = { furn: r.furn || {}, starter: !!r.starter, sets: r.sets || [], off: r.off || [] };
   return r;
 }
 // 사기: 가격은 서버가 계산. 결과 ok면 코인·가진 가구를 바로 고쳐 둠
@@ -438,7 +471,7 @@ export async function buyFurn(id) {
   if (!account.loggedIn) return { status: 'guest' };
   const r = await call('pingpong_furn_buy', { p_token: token(), p_id: id });
   if (r.status === 'ok') {
-    account.furn = { furn: r.furn || {}, starter: !!r.starter, off: account.furn?.off || [] };
+    account.furn = { furn: r.furn || {}, starter: !!r.starter, sets: r.sets || [], off: account.furn?.off || [] };
     if (account.player && Number.isFinite(r.coins)) account.player.coins = r.coins;
   } else if (r.status === 'off' && account.furn && !account.furn.off.includes(id)) account.furn.off.push(id);
   return r;
@@ -518,6 +551,18 @@ export async function bfClear(voyage, act, cm) {
 export async function bfHome(voyage, act) {
   if (!account.loggedIn) return { status: 'guest' };
   return takeAch(await call('pingpong_bf_home', { p_token: token(), p_voyage: voyage, p_act: act }));
+}
+// 📸 기념사진에서 고른 포즈(감정표현 id) 적기 (140, 귀항한 배만) — 집 폴라로이드가 이 포즈로 다시 그림. 실패해도 조용히
+export async function bfPose(voyage, pose) {
+  if (!account.loggedIn) return { status: 'guest' };
+  return call('pingpong_bf_pose', { p_token: token(), p_voyage: voyage, p_pose: pose });
+}
+// 🖼️ 내 귀항 기념사진 목록 (140, 최근 60): { status, rows: [{ v, act, cm, at, crew: [{ nick, equip, pose, me, g }] }] }
+//  crew = 탄 사람(그때 옷·이름, 140 전 귀항은 지금 모습) · 손님 g = true · 빈자리는 횟집 사장님(화면이 채움)
+export async function bfPhotos() {
+  if (!account.loggedIn) return { status: 'guest', rows: [] };
+  const r = await call('pingpong_bf_photos', { p_token: token() });
+  return r.status === 'ok' ? r : { ...r, rows: [] };
 }
 // 💥 줄이 끊겼어요(act = 끊긴 막 1~3) → 출항 참여 코인 (105). 결과는 bfHome과 같은 모양
 export async function bfLost(voyage, act) {
@@ -643,6 +688,16 @@ function setFishDay(r) { if (Number.isFinite(r?.day_coins)) account.fishDay = { 
 export async function fishSell(id = null, q = null) {
   if (!account.loggedIn) return { status: 'guest' };
   const r = await call('pingpong_fish_sell', q == null ? { p_token: token(), p_fish: id } : { p_token: token(), p_fish: id, p_q: q });
+  if (r.player) account.player = { ...EMPTY_STATS, ...r.player };
+  if (Array.isArray(r.bag)) account.fishBag = r.bag;
+  setFishDay(r);
+  return r;
+}
+// 🍣 한 마리만 골라 팔기 (138_home_tank.sql): one = 가방 속 그 물고기 번호 · null이면 그 칸(id·q)의 '크기 모름' 1마리
+// 결과 { status: ok | capped | no_fish, coins, sold: [{ id, q, n: 1, price, cm }], bag }
+export async function fishSellOne(one, id = null, q = null) {
+  if (!account.loggedIn) return { status: 'guest' };
+  const r = await call('pingpong_fish_sell_one', one != null ? { p_token: token(), p_id: one } : { p_token: token(), p_fish: id, p_q: q });
   if (r.player) account.player = { ...EMPTY_STATS, ...r.player };
   if (Array.isArray(r.bag)) account.fishBag = r.bag;
   setFishDay(r);

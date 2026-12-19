@@ -2,7 +2,8 @@
 // 규칙(Q6 ✅): 바닥 격자 0.5m(방 모서리부터) · 90도 돌리기 · 벽 가구(액자 A)는 높은 벽 안쪽 면에만 · 겹치면 빨간색(못 놓음)
 //   · 러그(flat)는 다른 러그와만 겹침 검사(러그 위에 가구 OK) · 액자 B(on)는 책상 위에 올리면 책상 위로(t = 1)
 //   · 문 앞(폭 × 앞뒤 0.7m)은 비워 둠(못 나가게 막히지 않게) · 벽을 뚫고 놓을 수 없음
-// 저장 형식(서버 124): { f, x, z, r, t } — x·z = 0.25m 단위 정수(벽 가구는 벽 가운데 줄 위 점), r = 90도 돌린 횟수(0 = 앞이 +z)
+//   · 천장 등(hang, 3-5 🏓 탁구공 등 — 12/18 사용자)은 방 안 아무 칸 위에 매달기: 걷기·다른 가구를 막지 않고 등끼리만 겹침 검사
+// 저장 형식(서버 124): { f, x, z, r, t } (+ 🏓 탁구채 벽걸이만 p = 고른 탁구채 id 3칸, 서버 137) — x·z = 0.25m 단위 정수(벽 가구는 벽 가운데 줄 위 점), r = 90도 돌린 횟수(0 = 앞이 +z)
 import * as THREE from 'three';
 import { FURNITURE, makeFurniture } from './furniture.js';
 import { WALL_T } from './homeBuild.js';
@@ -13,6 +14,7 @@ const DESK_TOP = 0.67; // 책상 윗면 (furniture.js deskB)
 const WALL_Y = 1.55; // 벽 액자 가운데 높이
 const LAMP_LIGHTS = 3; // 스탠드 불빛은 3개까지만 (불빛이 많으면 그리기가 무거워짐)
 const EPS = 1e-3;
+const TANKS = new Set(['tank', 'tankBig']); // 🐟 6-3 물고기를 넣는 수조 (번호 n)
 const DIRS = [[0, 1], [1, 0], [0, -1], [-1, 0]]; // r → 앞 방향 (rotation.y = r·90°)
 
 const ov = (a, b, m = 0) => a[0] < b[2] - m && a[2] > b[0] + m && a[1] < b[3] - m && a[3] > b[1] + m; // 두 네모 겹침
@@ -90,7 +92,7 @@ export function createDeco(o) {
   let held = null; // { f, r, x, z, t, wall, ok, from(원래 자리 — 놓인 것을 집었을 때), obj, own, mark }
   let editing = false, snap0 = '[]';
   const change = () => o.onChange?.(state());
-  const state = () => ({ editing, held: held?.f || null, ok: !!held?.ok, dirty: editing && JSON.stringify(layout()) !== snap0, count: counts() });
+  const state = () => ({ editing, held: held?.f || null, heldP: held?.p || null, ok: !!held?.ok, dirty: editing && JSON.stringify(layout()) !== snap0, count: counts() });
   function counts() { const c = {}; for (const it of items) c[it.f] = (c[it.f] || 0) + 1; if (held) c[held.f] = (c[held.f] || 0) + 1; return c; }
 
   // 바닥 가구 네모
@@ -132,12 +134,16 @@ export function createDeco(o) {
     }
     // 방 안 (0.25m 칸 가운데마다)
     for (let x = R[0] + 0.125; x < R[2]; x += 0.25) for (let z = R[1] + 0.125; z < R[3]; z += 0.25) if (!roomAt(x, z)) return { ok: false };
+    if (d.hang) { // 천장 등: 다른 등과만 겹침 검사
+      for (const it of items) if (it !== skip && FURN_BY_ID[it.f].hang && ov(R, rectOf(it.f, it.x, it.z, it.r), 0.01)) return { ok: false };
+      return { ok: true, t: 0 };
+    }
     const Rin = [R[0] + 0.1, R[1] + 0.1, R[2] - 0.1, R[3] - 0.1]; // 벽 두께 반쯤은 벽에 붙어도 됨
     for (const s of solid) if (segHitsRect(s[0], s[1], s[2], s[3], Rin)) return { ok: false };
     for (const b of kit.blocks) if (ov(R, b, 0.01)) return { ok: false };
     if (!d.flat) for (const D of doors) if (ov(R, D, 0.02)) return { ok: false };
     for (const it of items) {
-      if (it === skip || it.wall || it.t) continue;
+      if (it === skip || it.wall || it.t || FURN_BY_ID[it.f].hang) continue;
       if (!!FURN_BY_ID[it.f].flat !== !!d.flat) continue; // 러그 위에 가구 OK
       if (ov(R, rectOf(it.f, it.x, it.z, it.r), 0.01)) return { ok: false };
     }
@@ -174,7 +180,7 @@ export function createDeco(o) {
   }
   function draw(it) {
     dropObj(it.obj);
-    it.obj = makeFurniture(it.f);
+    it.obj = makeFurniture(it.f, it);
     it.obj.userData.deco = it;
     place(it.obj, it);
     root.add(it.obj);
@@ -190,6 +196,8 @@ export function createDeco(o) {
       if (!d) continue;
       const x = e.x / 4, z = e.z / 4, r = (e.r | 0) & 3;
       const it = { f: e.f, x, z, r, t: e.t ? 1 : 0 };
+      if (Array.isArray(e.p)) it.p = e.p.slice(0, 5).map((q) => (typeof q === 'string' ? q : null));
+      if (Number.isInteger(e.n)) it.n = e.n; // 🐟 6-3 수조 번호 (물고기가 사는 곳)
       if (d.wall) { // 그 점을 지나는 벽 찾기 (앞 방향과 수직)
         const [nx, nz] = DIRS[r];
         const H = hang.find((h) => Math.abs(h.ux * nx + h.uz * nz) < 0.01 && Math.abs((x - h.w.a[0]) * h.uz - (z - h.w.a[1]) * h.ux) < 0.02);
@@ -201,20 +209,20 @@ export function createDeco(o) {
     }
     lights();
   }
-  const layout = () => items.map((it) => ({ f: it.f, x: Math.round(it.x * 4), z: Math.round(it.z * 4), r: it.r, t: it.t ? 1 : 0 }));
+  const layout = () => items.map((it) => { const e = { f: it.f, x: Math.round(it.x * 4), z: Math.round(it.z * 4), r: it.r, t: it.t ? 1 : 0 }; if (it.p) e.p = it.p; if (it.n) e.n = it.n; return e; });
   // 걷기를 막는 네모 (러그·벽 가구·책상 위 빼고, 조금 작게)
-  const blocks = () => items.filter((it) => !it.wall && !it.t && !FURN_BY_ID[it.f].flat).map((it) => { const R = rectOf(it.f, it.x, it.z, it.r); return [R[0] + 0.06, R[1] + 0.06, R[2] - 0.06, R[3] - 0.06]; });
+  const blocks = () => items.filter((it) => !it.wall && !it.t && !FURN_BY_ID[it.f].flat && !FURN_BY_ID[it.f].hang).map((it) => { const R = rectOf(it.f, it.x, it.z, it.r); return [R[0] + 0.06, R[1] + 0.06, R[2] - 0.06, R[3] - 0.06]; });
 
   // ── 들고 있는 가구 (반투명 + 발밑/뒤 색 판: 초록 = 놓을 수 있음 · 빨강 = 못 놓음)
   const markMat = new THREE.MeshBasicMaterial({ color: 0x46c46a, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide });
   function holdNew(f, from = null) {
     dropHeld();
     const d = FURN_BY_ID[f];
-    const obj = makeFurniture(f), own = ghostify(obj);
+    const obj = makeFurniture(f, from || { f }), own = ghostify(obj);
     const mark = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), markMat); mark.renderOrder = 3;
     if (!d.wall) mark.rotation.x = -Math.PI / 2;
     root.add(obj); root.add(mark);
-    held = { f, r: from?.r ?? 0, x: 0, z: 0, t: 0, wall: null, u: 0, ok: false, from, obj, own, mark };
+    held = { f, r: from?.r ?? 0, x: 0, z: 0, t: 0, wall: null, u: 0, ok: false, from, obj, own, mark, p: from?.p, n: from?.n };
     if (from) { Object.assign(held, { x: from.x, z: from.z, r: from.r, t: from.t, wall: from.wall || null, u: from.u, nx: from.nx, nz: from.nz }); evalHeld(); }
     else autoSpot();
     change();
@@ -331,6 +339,8 @@ export function createDeco(o) {
 
   const api = {
     root, items, layout, setLayout, blocks, state,
+    pick: (ndc) => pickAt(ndc),
+    redraw(f) { for (const it of items) if (it.f === f) draw(it); }, // 🐟 수조 물고기가 바뀌면 다시 그림 // 꾸미기 아닐 때 누른 가구 (📚 도감 책장 → 도감)
     get editing() { return editing; },
     start() { editing = true; snap0 = JSON.stringify(layout()); change(); },
     // 완료(저장 뒤) · 취소(원래대로)
@@ -358,10 +368,21 @@ export function createDeco(o) {
       return true;
     },
     hover(ndc) { if (editing && held) moveTo(aim(ndc)); },
+    // 🏓 들고 있는 탁구채 벽걸이에 걸 탁구채 · 🐋 폴라로이드에 걸 귀항 사진(배 번호) (null = 저절로: 등급 높은 순 · 큰 대어 순)
+    setHeldPick(p) {
+      const cap = { paddleRack: 3, photoFrame: 1, photoBoard: 5 }[held?.f];
+      if (!cap) return;
+      held.p = p ? p.slice(0, cap) : undefined;
+      dropObj(held.obj); for (const m of held.own) m.dispose();
+      held.obj = makeFurniture(held.f, held); held.own = ghostify(held.obj); root.add(held.obj);
+      evalHeld();
+    },
     place() {
       if (!held) return false;
       if (!held.ok) { o.onMsg?.('🚫 여기엔 놓을 수 없어요'); return false; }
       const it = { f: held.f, x: held.x, z: held.z, r: held.r, t: held.t };
+      if (held.p) it.p = held.p;
+      if (TANKS.has(held.f)) { let n = held.n; if (!n || items.some((e) => e.f === held.f && e.n === n)) { n = 1; while (items.some((e) => e.f === held.f && e.n === n)) n++; } it.n = n; } // 🐟 새 수조 = 빈 번호
       if (held.wall) Object.assign(it, { wall: held.wall, u: held.u, nx: held.nx, nz: held.nz });
       dropHeld();
       items.push(it); draw(it); lights();
@@ -385,7 +406,7 @@ export function createDeco(o) {
       if (from) { items.push(from); draw(from); lights(); }
       change();
     },
-    tick(t) { for (const it of items) it.obj?.userData.tick?.(t); },
+    tick(t) { for (const it of items) it.obj?.userData.tick?.(t); held?.obj?.userData.tick?.(t); },
     dispose() { dropHeld(); for (const it of items) dropObj(it.obj); scene.remove(root); markMat.dispose(); },
   };
   return api;
@@ -408,8 +429,8 @@ export function furnThumbs() {
       const d = FURN_BY_ID[id], obj = makeFurniture(id);
       obj.rotation.y = d.wall ? -0.35 : -0.6;
       scene.add(obj);
-      const span = Math.max(d.w, d.d || 0.2, d.h), cy = d.wall ? 0 : d.h * 0.45;
-      const dir = new THREE.Vector3(0, d.wall ? 0.25 : d.flat ? 1.4 : 0.6, 1).normalize();
+      const span = d.hang ? 0.7 : Math.max(d.w, d.d || 0.2, d.h), cy = d.hang ? 1.95 : d.wall ? 0 : d.h * 0.45;
+      const dir = new THREE.Vector3(0, d.wall || d.hang ? 0.25 : d.flat ? 1.4 : 0.6, 1).normalize();
       cam.position.copy(dir.multiplyScalar(span * 2.3 + 0.3)).add(new THREE.Vector3(0, cy, 0)); cam.lookAt(0, cy, 0);
       ren.render(scene, cam);
       thumbs[id] = ren.domElement.toDataURL('image/png');

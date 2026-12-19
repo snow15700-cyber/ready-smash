@@ -1,11 +1,12 @@
-// 🍣 횟집 창: 📈 시세표(일반 7종 + 희귀 8 · 전설 2(13-1 ②) · ▲빨강/▼파랑 · 지난 8회 꺾은선 · 🔥 오늘의 대박) + 🎒 가방(종류 × ⭐ 별마다 팔기 · 모두 팔기)
+// 🍣 횟집 창: 📈 시세표(일반 7종 + 희귀 8 · 전설 2(13-1 ②) · ▲빨강/▼파랑 · 지난 8회 꺾은선 · 🔥 오늘의 대박) + 🎒 가방(종류 × ⭐ 별 칸 · 모두 팔기)
+// 138(12/18 사용자 확정): 칸을 누르면 한 마리씩(cm) 펼쳐져 골라 팔기 · 138 전에 잡은 것은 '크기 모름' · 펼친 곳에 '이 칸 모두 팔기'
 // docs/dev/fishing.md 14-6. 규칙은 market.js, 코인은 서버(account.js fishSell)가 그 순간 시세로.
 // 낚시 화면 오른쪽 위 '🍣 횟집' 버튼(1a) · 선착장 횟집 건물·📈 칠판을 눌러도(1b, ui/fishing.js openMarket) 엶
 import { watchIcons } from '../../emojiIcons.js';
 import { FOOD_LABEL } from '../props/rules.js';
-import { account, fishBagLoad, fishNews, fishSell, marketNow } from '../../account.js';
+import { account, fishBagLoad, fishNews, fishSell, fishSellOne, marketNow } from '../../account.js';
 import { liveWx } from '../../plazaSky.js';
-import { CATCH, GENRE_LABEL, SPECIES } from './rules.js';
+import { CATCH, GENRE_LABEL, SPECIES, scoreOfCm, sizeTier } from './rules.js';
 import { BAG_MAX, BIG_FISH, MARKET_FISH, QUAL_X, bagCount, history, nextLabel, periodLabel, priceOf, sellPlan, stars } from './market.js';
 import { modelImage } from './dex.js';
 import { playUI } from '../../audio.js';
@@ -57,11 +58,26 @@ const css = `
 #fshop .boss { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 13px; min-height: 34px; }
 #fshop .boss span:first-child { font-size: 26px; }
 #fshop .boss .say { background: rgba(255,255,255,.12); border-radius: 12px; padding: 6px 10px; }
+#fshop .fc .sz { font: 700 11.5px 'Pretendard Variable', sans-serif; color: rgba(255,255,255,.75); }
+#fshop .fc.on { box-shadow: 0 0 0 2px #ffd23a; }
+#fshop .fc { cursor: pointer; }
+#fshop .pick { grid-column: 1 / -1; border-radius: 14px; padding: 8px 10px; background: rgba(0,0,0,.25); border: 1px solid rgba(255,210,60,.45); }
+#fshop .pick .ph { display: flex; align-items: center; justify-content: space-between; font: 400 15px Jua, sans-serif; margin-bottom: 4px; }
+#fshop .pick .ph button { padding: 3px 9px; background: rgba(255,255,255,.12); font-size: 12px; }
+#fshop .pick .one { display: flex; align-items: center; gap: 8px; padding: 5px 2px; border-bottom: 1px dashed rgba(255,255,255,.14); font-size: 14px; }
+#fshop .pick .one:last-of-type { border-bottom: 0; }
+#fshop .pick .one b { font: 400 17px Jua, sans-serif; min-width: 70px; }
+#fshop .pick .one .tg { font-size: 12px; color: #ffd23a; }
+#fshop .pick .one small { color: rgba(255,255,255,.55); font-size: 12px; flex: 1; }
+#fshop .pick .one button { padding: 5px 11px; background: rgba(255,255,255,.16); font-size: 12px; }
+#fshop .pick .one.unk b { color: rgba(255,255,255,.6); }
+#fshop .pick .cellall { width: 100%; margin-top: 6px; padding: 7px; background: rgba(255,138,31,.35); font-size: 13px; }
+#fshop .pick button:disabled { opacity: .45; cursor: default; }
 @media (max-width: 640px) { #fshop .body { grid-template-columns: 1fr; } }
 /* 좁은 칠판(휴대폰 세로·가로 2단): 숫자 칸을 줄여 이름이 들어가게 */
 @media (max-width: 420px), (max-width: 900px) and (min-width: 641px) { #fshop .row { grid-template-columns: 20px 1fr 36px 44px 44px; gap: 4px; font-size: 14px; } #fshop .row .p { font-size: 15px; } #fshop .row svg { width: 44px; } }
 `;
-let el = null, busy = false, bossLine = '어서 와요! 오늘 시세 한번 보고 가요.';
+let el = null, busy = false, pickKey = null, bossLine = '어서 와요! 오늘 시세 한번 보고 가요.';
 const name = (id) => CATCH[id]?.name || id;
 const emoji = (id) => CATCH[id]?.emoji || '🐟';
 const gIcon = (id) => (CATCH[id]?.genre ? `<span class="gn" title="${GENRE_LABEL[CATCH[id].genre]} 자리에서 잘 나와요">${GENRE_LABEL[CATCH[id].genre].split(' ')[0]}</span>` : ''); // 13-3 ⑤ 장르
@@ -78,8 +94,15 @@ function build() {
   for (const ev of ['pointerdown', 'pointerup', 'keydown']) el.addEventListener(ev, (e) => e.stopPropagation());
   el.addEventListener('click', (e) => {
     if (e.target === el || e.target.closest('.x')) return closeShop();
+    const one = e.target.closest('[data-one]');
+    if (one) { if (!one.disabled) sellOne(+one.dataset.one); return; }
+    const unk = e.target.closest('[data-unk]');
+    if (unk) { if (!unk.disabled) sellOne(null, unk.dataset.unk, +unk.dataset.q); return; }
     const b = e.target.closest('[data-sell]');
-    if (b && !b.disabled) sell(b.dataset.sell || null, b.dataset.q ? +b.dataset.q : null);
+    if (b) { if (!b.disabled) sell(b.dataset.sell || null, b.dataset.q ? +b.dataset.q : null); return; }
+    if (e.target.closest('.pick .px')) { pickKey = null; return render(); }
+    const fc = e.target.closest('.fc[data-k]'); // 칸을 누르면 한 마리씩 펼침 (다시 누르면 접힘)
+    if (fc) { pickKey = pickKey === fc.dataset.k ? null : fc.dataset.k; playUI('click'); render(); }
   });
 }
 // 꺾은선 (지난 8회)
@@ -116,12 +139,14 @@ function render() {
   else if (!n) box.innerHTML = '<div class="empty">가방이 비었어요 · 물고기를 낚아 오세요 🎣</div>';
   // 같은 종류라도 별마다 따로 칸 (41 — 별을 모르는 옛 서버면 q 없음 → 별 안 그림)
   const sorted = [...bag].sort((a, b) => SPECIES.findIndex((s) => s.id === a.id) - SPECIES.findIndex((s) => s.id === b.id) || (b.q ?? 1) - (a.q ?? 1));
+  if (pickKey && !sorted.some((b) => cellKey(b) === pickKey)) pickKey = null;
   for (const b of sorted) {
-    const d = document.createElement('div'); d.className = `fc ${CATCH[b.id]?.grade || ''}`;
+    const k = cellKey(b), d = document.createElement('div'); d.className = `fc ${CATCH[b.id]?.grade || ''}${k === pickKey ? ' on' : ''}`; d.dataset.k = k;
     d.appendChild(modelImage(b.id).cloneNode());
     const st = b.q == null ? '' : `<span class="st${b.q ? '' : ' no'}" title="품질 값 ×${QUAL_X[b.q] / 10}">${stars(b.q)}</span>`;
-    d.insertAdjacentHTML('beforeend', `${st}<span class="cnt">×${b.n}</span><div class="nm">${name(b.id)}</div><button type="button" data-sell="${b.id}" ${b.q == null ? '' : `data-q="${b.q}"`} ${busy ? 'disabled' : ''}>팔기 · ${coin(priceOf(b.id, ms, b.q) * b.n)}</button>`);
+    d.insertAdjacentHTML('beforeend', `${st}<span class="cnt">×${b.n}</span><div class="nm">${name(b.id)}</div><div class="sz">${sizeRange(b)}</div><button type="button">${k === pickKey ? '접기 ▴' : '🔍 골라 팔기'}</button>`);
     box.appendChild(d);
+    if (k === pickKey) box.insertAdjacentHTML('beforeend', pickHtml(b, ms));
   }
   const all = el.querySelector('.all');
   // 하루 한도(40, market.js DAY_CAP): 오늘 판 코인 · 남은 한도 안에서만 팔림
@@ -131,6 +156,43 @@ function render() {
   all.textContent = !n ? '🍣 모두 팔기' : left <= 0 ? '🍣 오늘은 다 팔았어요' : `🍣 모두 팔기 · 🪙 약 ${plan.coins}${plan.kept ? ` (${plan.kept}마리는 내일)` : ''}`;
   el.querySelector('.day').innerHTML = fd ? `오늘 판 코인 <b>${fd.coins}</b> / ${fd.cap}` : '';
   el.querySelector('.say').textContent = bossLine;
+}
+const cellKey = (b) => `${b.id}|${b.q ?? ''}`;
+const ones = (b) => (Array.isArray(b.one) ? b.one : []);
+const cmTxt = (cm) => `${(+cm).toFixed(1).replace(/\.0$/, '')}cm`;
+const tierOf = (id, cm) => sizeTier(scoreOfCm(id, +cm));
+const dayTxt = (at) => { const d = new Date(at); return Number.isFinite(d.getTime()) ? `${d.getMonth() + 1}/${d.getDate()} 잡음` : ''; };
+// 칸 아래 작은 글씨: 크기 범위 (모르는 것만 있으면 '크기 모름')
+function sizeRange(b) {
+  const o = ones(b), unk = b.n - o.length;
+  if (!o.length) return '❔ 크기 모름';
+  const hi = +o[0].cm, lo = +o.at(-1).cm, t = tierOf(b.id, hi);
+  return `${t ? t.icon + ' ' : ''}${o.length > 1 ? `${cmTxt(lo).replace('cm', '')}~${cmTxt(hi)}` : cmTxt(hi)}${unk > 0 ? ` +❔${unk}` : ''}`;
+}
+// 펼친 칸: 한 마리씩 (큰 것부터) + 크기 모름 + 이 칸 모두 팔기
+function pickHtml(b, ms) {
+  const p = priceOf(b.id, ms, b.q), dis = busy ? 'disabled' : '', o = ones(b), unk = b.n - o.length;
+  const rows = o.map((f) => {
+    const t = tierOf(b.id, f.cm);
+    return `<div class="one"><b>📏 ${cmTxt(f.cm)}</b>${t ? `<span class="tg">${t.icon} ${t.label}</span>` : ''}<small>${dayTxt(f.at)}</small><button type="button" data-one="${f.i}" ${dis}>팔기 · ${coin(p)}</button></div>`;
+  }).join('') + (unk > 0 ? `<div class="one unk"><b>❔ 크기 모름</b><small>×${unk} · 예전에 잡은 물고기</small><button type="button" data-unk="${b.id}" data-q="${b.q ?? 1}" ${dis}>1마리 팔기 · ${coin(p)}</button></div>` : '');
+  return `<div class="pick"><div class="ph"><span>${emoji(b.id)} ${name(b.id)} ${b.q == null ? '' : stars(b.q)} · 한 마리씩 골라 팔기</span><button type="button" class="px">✕</button></div>${rows}
+    ${b.n > 1 ? `<button type="button" class="cellall" data-sell="${b.id}" ${b.q == null ? '' : `data-q="${b.q}"`} ${dis}>이 칸 ${b.n}마리 모두 팔기 · ${coin(p * b.n)}</button>` : ''}</div>`;
+}
+// 🍣 한 마리만 (138): one = 그 물고기 번호 · 없으면 그 칸의 크기 모름 1마리
+async function sellOne(one, id = null, q = null) {
+  busy = true; render();
+  const r = await fishSellOne(one, id, q);
+  busy = false;
+  if (r.status === 'ok') {
+    playUI('coin');
+    const s = r.sold?.[0], t = s?.cm != null ? tierOf(s.id, s.cm) : null;
+    bossLine = `🪙 +${r.coins}코인! ${r.food_coins ? `(${FOOD_LABEL[r.food] || '간식'} +${r.food_coins}) ` : ''}`
+      + (t ? `${cmTxt(s.cm)}짜리 ${name(s.id)}라니… ${t.label}이네요! 😮` : s?.cm != null ? `${cmTxt(s.cm)} ${name(s.id)}, 잘 손질해 둘게요!` : '고마워요, 또 와요~');
+    onSold?.(r);
+    import('../../ui/missions.js').then((m) => m.syncMissions()).catch(() => {});
+  } else bossLine = r.status === 'capped' ? '오늘은 더 못 사요 😅 내일 다시 와 주세요! (하루 1000코인까지)' : r.status === 'no_fish' ? '그 물고기는 가방에 없네요? 😅' : '앗, 계산이 안 됐어요. 다시 눌러 주세요';
+  render();
 }
 async function sell(id, q = null) {
   busy = true; render();

@@ -19,6 +19,9 @@ export const MAX_SEATS = 8;
 const roomOf = (id) => ROOMS.find((r) => r.id === id && !r.soon);
 const MAX_PEOPLE = 60; // 구경꾼 포함 고장 대비 안전선
 const SS_ROOM = 'memo-room', SS_ID = 'memo-id', LS_NICK = 'memo-nick';
+// 🪪 증명사진(12/17 사용자): 광장에서 꾸민 얼굴·어깨 — 게임(src/ui/myPortrait.js)이 이 브라우저에 찍어 둔 작은 그림을 명단 정보로 같이 보냄
+const PF_RE = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/;
+const okPf = (u) => (typeof u === 'string' && u.length < 12000 && PF_RE.test(u) ? u : '');
 const LEAVE_WAIT = 3000; // 명단에서 잠깐 빠졌다 돌아오는 것(새로고침·인터넷 끊김)은 '닫았어요'로 안 셈
 // ⚡ 빠른 매치로 처음 왔을 때 빈 문서에 보이는 회색 안내 (12/16 사용자) — 아무 글자나 치면 사라짐(진짜 글이 아니라 저장도 안 됨)
 const QM_GUIDE = `📝 이 문서는 나만 볼 수 있어요.
@@ -61,6 +64,9 @@ export function whoAmI() { // → 닉네임 | null(손님)
   return (whoP ||= rpc('pingpong_me', { p_token: token() }).then((r) => (r?.status === 'ok' && r.player?.nick ? str(r.player.nick, 10) : null)).then((n) => { if (!n) whoP = null; return n; }));
 }
 export const myId = ss.get(SS_ID) || (() => { const v = Math.random().toString(36).slice(2, 12); ss.set(SS_ID, v); return v; })();
+function myPf(nick) { // 로그인한 그 닉네임으로 찍은 것만
+  try { const v = JSON.parse(ls.get('smash-portrait' + (ACCT ? `-${ACCT}` : '')) || 'null'); return v && String(v.nick || '').toLowerCase() === String(nick).toLowerCase() ? okPf(v.url) : ''; } catch { return ''; }
+}
 export const myNick = () => str(ls.get(LS_NICK), 10) || str(ls.get('smash-nick'), 10) || '';
 
 let ui = null;            // { toast }
@@ -90,6 +96,7 @@ export const share = {
   on(ev, fn) { listeners[ev].push(fn); },
   send(payload) { if (link) link.send({ ...payload, from: myId }); },
   colorOf,
+  pfOf: (id) => people.find((p) => p.id === id)?.pf || '', // 🪪 증명사진(없으면 '')
 };
 
 function colorOf(id) { const i = people.findIndex((p) => p.id === id); return COLORS[(i < 0 ? 0 : i) % COLORS.length]; }
@@ -114,6 +121,8 @@ function enter(nick, li, c) {
   code = c;
   const at = +ss.get(SS_ROOM + '-at') && ss.get(SS_ROOM) === c ? +ss.get(SS_ROOM + '-at') : Date.now();
   me = { id: myId, nick, at, li: li ? 1 : 0, ...stNow() };
+  const pf = li ? myPf(nick) : '';
+  if (pf) me.pf = pf;
   ss.set(SS_ROOM, c); ss.set(SS_ROOM + '-at', String(at)); ss.set(SS_ROOM + '-nick', nick); // 새로고침 땐 이 탭이 쓰던 이름 그대로
   people = [me];
   enteredAt = Date.now();
@@ -146,7 +155,7 @@ function onList(list) {
   const cur = new Map();
   for (const m of list) {
     if (!m || typeof m.id !== 'string' || !m.id || m.id.length > 16) continue;
-    cur.set(m.id, { id: m.id, nick: str(m.nick, 10) || '손님', at: Number.isFinite(+m.at) ? +m.at : Date.now(), li: m.li ? 1 : 0, st: m.st === 'away' ? 'away' : 'on', aw: Number.isFinite(+m.aw) ? Math.min(+m.aw, Date.now()) : 0 });
+    cur.set(m.id, { id: m.id, nick: str(m.nick, 10) || '손님', at: Number.isFinite(+m.at) ? +m.at : Date.now(), li: m.li ? 1 : 0, st: m.st === 'away' ? 'away' : 'on', aw: Number.isFinite(+m.aw) ? Math.min(+m.aw, Date.now()) : 0, pf: m.li ? okPf(m.pf) : '' });
   }
   cur.set(me.id, me);
   const before = new Map(people.map((p) => [p.id, p]));
@@ -219,7 +228,7 @@ function render() {
   listeners.list.forEach((f) => f(people)); // 게임 칸(#game) 다시 그리기
 }
 // ── 📋 목록: '표 1. 채팅방 현황' + '그림 1. 접속 현황' (문서 표·막대그래프 모양, 12/17 사용자) ──
-//  목록을 보는 동안만 방 채널을 엿봄: 명단(presence) = 인원 · 진행자 소식('lg') = 대기/진행 중
+//  목록을 보는 동안만(자리 비움이면 멈춤) 방 채널을 엿봄: 명단(presence) = 인원 · 진행자 소식('lg'·'lb') = 대기/진행 중
 const peeks = new Map(); // 방 id → { link, ids:[], li:Set(닉네임), play, heard }
 function startPeek() {
   for (const r of ROOMS) {
@@ -231,8 +240,8 @@ function startPeek() {
       if (!pk.ids.length) pk.play = false;
       renderList();
     }, (m) => {
-      if (!m || m.t !== 'lg') return;
-      const play = !!(m.s && typeof m.s === 'object' && typeof m.s.ph === 'string' && m.s.ph !== 'end');
+      if (!m || (m.t !== 'lg' && m.t !== 'lb')) return; // lb = 진행자 심장 박동(p = 판 진행 중)
+      const play = m.t === 'lb' ? !!m.p : !!(m.s && typeof m.s === 'object' && typeof m.s.ph === 'string' && m.s.ph !== 'end');
       pk.heard = Date.now();
       if (play !== pk.play) { pk.play = play; renderList(); }
     });
@@ -244,6 +253,8 @@ const peekOf = (id) => peeks.get(id) || { ids: [], li: new Set(), play: false };
 function renderList() {
   const side = $('side');
   if (me || !listOpen || !side) return;
+  // 🌙 다른 창을 쓰는 동안(자리 비움)엔 엿보기를 멈춤 — 방 소식을 받을 필요가 없음(12/17 네트워크 아끼기). 돌아오면 다시
+  if (online.mine?.st === 'away') { stopPeek(); return; }
   startPeek();
   const rows = ROOMS.map((r) => {
     if (r.soon) return `<tr class="off"><td>${esc(r.name)}</td><td>준비 중</td><td class="n">–</td><td class="tc">–</td></tr>`;

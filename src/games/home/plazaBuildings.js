@@ -7,6 +7,7 @@ import { seeded } from '../../arena-kit.js';
 import { signTex } from '../../campusShops.js';
 import { COL, beamBetween, bush, rbox, toon, wall } from './homeBuild.js';
 import { makeFurniture } from './furniture.js';
+import { makeHomeCar } from './homeCars.js';
 
 // 스탠드의 진짜 빛 대신: 바닥에 둥근 따뜻한 빛 + 갓 둘레 빛무리 (더하기 섞기, 빛 계산 없음)
 let glowTex = null;
@@ -92,7 +93,7 @@ function tileSlope(p, W, zEave, yEave, zRidge, yRidge, cols, x = 0) {
 }
 
 /* 🚗 작은 차고 (참고 0-4): 둥근(아치) 지붕 + 민트 갈빗대 · 크림 벽 + 민트 아랫단 · 파란 셔터 문(반쯤 열림) · 빨간 로드스터 · 우편함·화분·화단·돌길 */
-export function buildGarage({ light = true } = {}) { // light = 안 불빛(PointLight) — 광장(게임)에서는 끔: 진짜 빛은 모든 재질을 무겁게 함
+export function buildGarage({ light = true, car = null, open = false } = {}) { // light = 안 불빛(PointLight) — 광장(게임)에서는 끔: 진짜 빛은 모든 재질을 무겁게 함 · car = 🚗 집 앞 차고(6-4)의 09시 차 id (없으면 광장 섬 차고의 빨간 로드스터) · open = 셔터를 끝까지 올림(차가 잘 보이게)
   const g = new THREE.Group();
   const W = 3.4, D = 4.4, H = 2.0, B = 0.16;
   rbox(g, W + 0.3, B, D + 0.3, toon(COL.slab), 0, B / 2, 0, 0.05);
@@ -132,14 +133,16 @@ export function buildGarage({ light = true } = {}) { // light = 안 불빛(Point
   for (const sx of [-1, 1]) rbox(g, 0.18, 2.05, 0.3, blue, sx * 1.33, B + 1.02, D / 2 + 0.1, 0.03);
   rbox(g, 2.9, 0.22, 0.32, blue, 0, B + 2.06, D / 2 + 0.1, 0.04);
   rbox(g, 2.66, 0.28, 0.34, blue, 0, B + 2.3, D / 2 + 0.06, 0.08);
-  for (let i = 0; i < 5; i++) rbox(g, 2.48, 0.12, 0.04, toon(0xc3cad3), 0, B + 1.86 - i * 0.13, D / 2 + 0.02, 0.02);
-  rbox(g, 0.5, 0.05, 0.06, toon(0x8a93a0), 0, B + 1.25, D / 2 + 0.06, 0.02);
+  const slats = open ? 1 : 5; // 열림 = 말린 통 아래 한 줄만
+  for (let i = 0; i < slats; i++) rbox(g, 2.48, 0.12, 0.04, toon(0xc3cad3), 0, B + 1.86 - i * 0.13, D / 2 + 0.02, 0.02);
+  if (!open) rbox(g, 0.5, 0.05, 0.06, toon(0x8a93a0), 0, B + 1.25, D / 2 + 0.06, 0.02);
   // 안: 빨간 로드스터 + 작업대·공구판
-  const car = makeCar('roadster', 0xe0333c); car.scale.setScalar(0.62); car.rotation.y = Math.PI; car.position.set(-0.3, B + 0.02, 0.35); g.add(car);
+  const cm = car ? makeHomeCar(car, { parked: true }) : makeCar('roadster', 0xe0333c); cm.scale.setScalar(0.62); cm.rotation.y = Math.PI; cm.position.set(-0.3, B + 0.02, 0.35); g.add(cm);
+  if (car) { const bb = new THREE.Box3().setFromObject(cm); cm.position.z += D / 2 - 0.08 - bb.max.z; } // 🚗 집 앞 차고: 차 앞을 문턱까지 (어두운 안쪽에 묻히지 않게)
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff0c8 })); bulb.position.set(0, B + 2.3, -0.3); g.add(bulb);
   if (light) { const inl = new THREE.PointLight(0xffe2b0, 2.2, 6, 1.4); inl.position.set(0, B + 2.1, 0); g.add(inl); } // 안 불빛 (어두운 굴 안 같지 않게)
   nightPanel(g, W - 0.4, 1.7, 0, B + 1.0, -D / 2 + 0.1); // 밤: 안쪽 뒷벽이 따뜻하게
-  g.userData.car = car;
+  g.userData.car = cm;
   rbox(g, 0.9, 0.06, 0.5, toon(0x4a72b0), 1.1, B + 0.75, -1.55, 0.02);
   for (const sx of [-1, 1]) rbox(g, 0.05, 0.74, 0.05, steel, 1.1 + sx * 0.4, B + 0.37, -1.55, 0.01);
   rbox(g, 1.0, 0.7, 0.04, toon(0xe5c99a), 1.05, B + 1.4, -D / 2 + 0.12, 0.02);

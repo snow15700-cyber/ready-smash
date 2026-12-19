@@ -95,3 +95,19 @@ export const FLOORS = [
 export const SURFACE_IDS = [...WALLPAPERS, ...FLOORS].map((s) => s.id);
 export const wallpaperOf = (id) => WALLPAPERS.find((w) => w.id === id) || null;
 export const floorOf = (id) => FLOORS.find((f) => f.id === id) || null;
+
+// 꾸미기 🎨 탭 작은 견본(CSS background) — 무늬는 그림 그대로, 단색·마루는 색으로
+const hex = (c) => '#' + c.toString(16).padStart(6, '0');
+const swatchCache = new Map();
+export function surfSwatch(id) {
+  if (swatchCache.has(id)) return swatchCache.get(id);
+  const d = wallpaperOf(id) || floorOf(id);
+  let css = '';
+  if (!d) css = '';
+  else if (d.map) css = `url(${d.map().image.toDataURL()}) center / 64px 64px`;
+  else if (d.planks) css = `repeating-linear-gradient(0deg, ${hex(d.planks)} 0 11px, rgba(60,35,15,.35) 11px 12px)`;
+  else if (d.table) css = `linear-gradient(0deg, transparent 47%, #fff 47% 53%, transparent 53%), ${hex(d.color)}`;
+  else css = hex(d.color);
+  swatchCache.set(id, css);
+  return css;
+}

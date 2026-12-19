@@ -17,6 +17,7 @@ import * as MK from './games/fishing/market.js';
 import * as CR from './games/cats/rules.js';
 import { FOOD_FX, FOOD_LABEL, LUCKY_CAN, PLAZA_USE, foodPct } from './games/props/rules.js';
 import * as CM from './games/commute/rules.js';
+import { FURN_PRICE as HOME_FURN_PRICE, STARTER as HOME_STARTER, SETS as HOME_SETS, SURF_PRICE as HOME_SURF_PRICE, TANK_CAP as HOME_TANK_CAP, PHOTO_CAP as HOME_PHOTO_CAP } from './games/home/rules.js'; // 123·136 🛋️ 가구 값·묶음
 import { GOAL_WEEKS, goalRunOk } from './teamGoal.js';
 import { BF_HOME_COINS, BF_LOST_COINS, BF_DAY_CAP, bfSizeBonus } from './games/bigfish/coins.js'; // 105 🐋 대어잡이 판마다 코인
 import { isBadNick } from './nickRules.js';
@@ -42,13 +43,27 @@ function fishWeekTop(db, now) {
 // 41: 가방 칸 = 종류 × 별 — 열쇠 'id|별'(41 전 열쇠 'id'는 ★ 1개). 순서 = 서버(id → 별 많은 것)
 const bagKey = (id, q) => `${id}|${q}`;
 const bagSplit = (k) => { const [id, q] = k.split('|'); return { id, q: q == null ? MK.QUAL_DEF : +q }; };
+// 138 🎒 한 마리씩 크기: p.fishOne = [{i, id, q, cm, at}] · 크기 모름 = 칸의 n − 줄 수
+const oneOf = (p, id, q) => (p.fishOne || []).filter((o) => o.id === id && o.q === q);
 const bagList = (p) => Object.entries(p.fishBag || {}).filter(([, n]) => n > 0).map(([k, n]) => ({ ...bagSplit(k), n }))
-  .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : b.q - a.q));
+  .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : b.q - a.q))
+  .map((b) => ({ ...b, one: oneOf(p, b.id, b.q).sort((x, y) => y.cm - x.cm || x.i - y.i).map((o) => ({ i: o.i, cm: o.cm, at: new Date(o.at).toISOString() })) }));
+const bagHas = (p, id, q) => (p.fishBag?.[bagKey(id, q)] || 0) + (q === MK.QUAL_DEF ? p.fishBag?.[id] || 0 : 0);
+// 칸의 n이 줄면 남는 줄 정리 (138 트리거와 같게): 크기 모름 먼저, 그다음 가운데 크기부터 (같으면 나중 것)
+const oneTrim = (p, id, q) => {
+  const rows = oneOf(p, id, q), n = bagHas(p, id, q);
+  if (rows.length <= n) return;
+  const cms = rows.map((o) => o.cm).sort((a, b) => a - b), L = cms.length, mid = L % 2 ? cms[(L - 1) / 2] : (cms[L / 2 - 1] + cms[L / 2]) / 2;
+  const drop = new Set([...rows].sort((a, b) => Math.abs(a.cm - mid) - Math.abs(b.cm - mid) || b.i - a.i).slice(0, rows.length - n));
+  p.fishOne = p.fishOne.filter((o) => !drop.has(o));
+};
+const oneAdd = (p, id, q, cm) => { p.fishOneId = (p.fishOneId || 0) + 1; (p.fishOne ||= []).push({ i: p.fishOneId, id, q, cm, at: nowMs() }); };
 const bagTake = (p, id, q, k) => { // 옛 열쇠('id')도 ★로 같이 셈
   for (const key of [bagKey(id, q), ...(q === MK.QUAL_DEF ? [id] : [])]) {
     const t = Math.min(k, p.fishBag[key] || 0); p.fishBag[key] -= t; k -= t;
     if (p.fishBag[key] <= 0) delete p.fishBag[key];
   }
+  oneTrim(p, id, q);
 };
 const bagN = (p) => MK.bagCount(bagList(p));
 // 40: 오늘(한국 날짜) 물고기를 팔아 받은 코인 — 하루 MK.DAY_CAP까지
@@ -106,13 +121,13 @@ function localFish(fn, a, p, db, now) {
     const q = Math.min(3, Math.max(0, Math.round(a.p_q ?? MK.QUAL_DEF) || 0)); // 41: 별은 범위만 자름
     p.fishBag ||= {};
     if (c.kind === 'fish') {
-      if (bagN(p) < MK.BAG_MAX) { const k = bagKey(c.item, q); p.fishBag[k] = (p.fishBag[k] || 0) + 1; bagged = true; }
+      if (bagN(p) < MK.BAG_MAX) { const k = bagKey(c.item, q); p.fishBag[k] = (p.fishBag[k] || 0) + 1; oneAdd(p, c.item, q, c.cm); bagged = true; }
       else { // 꽉 참 → 바로 지금 시세(× 별 배율)로 (쉬는 시간 보너스 없음), 오늘 한도(40)를 넘으면 못 팔고 놓아줌
         base = Math.floor(MK.priceOf(c.item, nowMs(), q) / 10);
         if (fishUsed(p) + base > MK.DAY_CAP) { // 61: 가방에서 가장 싼 칸보다 비싸면 놓아주기 전에 물어봄
           base = 0; capped = true;
           const ms = nowMs(), pin = MK.priceOf(c.item, ms, q), ch = MK.cheapestIn(bagList(p), ms);
-          if (ch && MK.priceOf(ch.id, ms, ch.q) < pin) { p.fishSwap = { item: c.item, q, at: now }; swap = { id: ch.id, q: ch.q, p: MK.priceOf(ch.id, ms, ch.q), p_in: pin }; }
+          if (ch && MK.priceOf(ch.id, ms, ch.q) < pin) { p.fishSwap = { item: c.item, q, cm: c.cm, at: now }; swap = { id: ch.id, q: ch.q, p: MK.priceOf(ch.id, ms, ch.q), p_in: pin }; }
         } else { sold = true; addFishDay(p, base); addSold(db, p, c.item, 1); }
       }
     }
@@ -164,6 +179,7 @@ function localFish(fn, a, p, db, now) {
       bagTake(p, ch.id, ch.q, 1); out = { id: ch.id, q: ch.q };
     }
     const k = bagKey(s.item, s.q); p.fishBag[k] = (p.fishBag[k] || 0) + 1;
+    if (typeof s.cm === 'number') oneAdd(p, s.item, s.q, s.cm); // 138
     return { status: 'ok', kept: true, out, bag: bagList(p) };
   }
   if (fn === 'pingpong_fish_sell') {
@@ -178,6 +194,22 @@ function localFish(fn, a, p, db, now) {
     p.coins = (p.coins || 0) + r.coins + fb;
     addFishDay(p, r.coins + fb);
     return { status: 'ok', coins: r.coins + fb, bonus: 0, bonus_pct: 0, food: fb > 0 ? p.food : null, food_coins: fb, food_pct: fp, sold: r.sold.map(([id, n, price, q]) => ({ id, q, n, price })), kept: r.kept, bag: bagList(p), day_coins: fishUsed(p), day_cap: MK.DAY_CAP };
+  }
+  if (fn === 'pingpong_fish_sell_one') { // 138 🍣 한 마리만 골라 팔기 (p_id = 그 물고기 · 없으면 그 칸의 크기 모름 1마리)
+    const day = { day_coins: fishUsed(p), day_cap: MK.DAY_CAP };
+    let id = a.p_fish, q = a.p_q, o = null;
+    if (a.p_id != null) { o = (p.fishOne || []).find((x) => x.i === a.p_id); if (!o) return { status: 'no_fish', bag: bagList(p) }; id = o.id; q = o.q; }
+    else if (!id || !Number.isInteger(q) || q < 0 || q > 3) return { status: 'bad' };
+    const n = bagHas(p, id, q);
+    if (n <= 0 || (!o && n <= oneOf(p, id, q).length)) return { status: 'no_fish', bag: bagList(p) };
+    const price = MK.priceOf(id, nowMs(), q), coins = Math.floor(price / 10);
+    if (price <= 0 || fishUsed(p) + coins > MK.DAY_CAP) return { status: 'capped', bag: bagList(p), ...day };
+    if (o) p.fishOne = p.fishOne.filter((x) => x !== o);
+    bagTake(p, id, q, 1); addSold(db, p, id, 1);
+    const fp = foodAt(p, 'fish', now), fb = fp ? Math.min(Math.ceil((coins * fp) / 100), Math.max(0, MK.DAY_CAP - fishUsed(p) - coins)) : 0;
+    p.coins = (p.coins || 0) + coins + fb;
+    addFishDay(p, coins + fb);
+    return { status: 'ok', coins: coins + fb, food: fb > 0 ? p.food : null, food_coins: fb, food_pct: fp, sold: [{ id, q, n: 1, price, cm: o?.cm ?? null }], kept: 0, bag: bagList(p), day_coins: fishUsed(p), day_cap: MK.DAY_CAP };
   }
   if (fn === 'pingpong_fish_bag') return { status: 'ok', bag: bagList(p), day_coins: fishUsed(p), day_cap: MK.DAY_CAP };
   if (fn === 'pingpong_fish_dex') {
@@ -449,7 +481,7 @@ function annivHook(fn, a, out, db) {
   const p = db.players?.[db.sessions?.[a.p_token]];
   if (!p) return false;
   if (fn === 'pingpong_plaza_buy' && ANNIV_FOODS.includes(a.p_item)) annivMark(p, 'food', 1);
-  else if (fn === 'pingpong_fish_sell') annivMark(p, 'fish_sell', 1);
+  else if (fn === 'pingpong_fish_sell' || fn === 'pingpong_fish_sell_one') annivMark(p, 'fish_sell', 1);
   else if (fn === 'pingpong_cat_feed' || fn === 'pingpong_cat_pet') annivMark(p, 'cat_care', 1);
   else if (fn === 'pingpong_xmas_wish_save') annivMark(p, 'wish', 1);
   else if (fn === 'pingpong_xmas_wish_like' && out.liked) annivMark(p, 'like3', (p.anniv?.st?.like3?.n || 0) + 1);
@@ -563,7 +595,7 @@ function localLiar(fn, a, p, now, db, byNick, pj) {
   }
   if (fn === 'pingpong_liar_tally') {
     if (g.phase === 'vote') {
-      if (now < g.voteAt + 25e3 && ids.some((i) => !g.pl[i].vote)) return { status: 'wait' };
+      if (now < g.voteAt + 18e3 && ids.some((i) => !g.pl[i].vote)) return { status: 'wait' };
       const cnt = {};
       for (const i of ids) if (g.pl[i].vote) cnt[g.pl[i].vote] = (cnt[g.pl[i].vote] || 0) + 1;
       const mx = Math.max(0, ...Object.values(cnt)), tops = Object.keys(cnt).filter((k) => cnt[k] === mx);
@@ -618,6 +650,12 @@ function localServerCore(fn, a) {
   const onSale = (pool, grade) => ITEMS.filter((i) => inPool(i, pool) && localSale(i) && (!grade || i.grade === grade)); // 🔴 신화는 모든 통 (SQL 126)
   const localPoolOpen = (pool) => ITEMS.some((i) => i.pool === pool && i.grade === 'common' && localSale(i));
   // 105·106 🐋 대어잡이 판마다 코인 + 업적: 한 배에 한 번 · 하루(한국 날짜) 합 1500까지 (supabase/105 pingpong__bf_pay와 같게)
+  // 140 📸 그 배에 탄 사람 모두의 지금 모습을 (아직 없으면) 적어 둠 — 손님은 '손님'
+  const bfPlayer = (id) => Object.values(db.players).find((x) => x.id === id);
+  function bfLookSnap(v) {
+    v.look ||= {};
+    for (const k of v.crew) { const pl = bfPlayer(k); v.look[k] ||= { nick: pl?.nick ?? '손님', equip: { ...(pl?.equip || {}) }, pose: null }; }
+  }
   function bfPay(p, v, kind, act, base, bonus) {
     const day = koreaDay(nowMs()), used = () => (p.bfDay === day ? p.bfDayCoins || 0 : 0);
     v.pay ||= {};
@@ -748,7 +786,7 @@ function localServerCore(fn, a) {
     const p = me();
     if (!p && !fn.startsWith('pingpong_fish_rank') && fn !== 'pingpong_fish_dex') return { status: 'no_session' };
     const r = localFish(fn, a, p, db, now);
-    if (r && !Array.isArray(r) && p && (fn === 'pingpong_fish_finish' || fn === 'pingpong_fish_sell') && r.status === 'ok') r.player = pj(p);
+    if (r && !Array.isArray(r) && p && (fn === 'pingpong_fish_finish' || fn === 'pingpong_fish_sell' || fn === 'pingpong_fish_sell_one') && r.status === 'ok') r.player = pj(p);
     save();
     return r;
   }
@@ -877,6 +915,29 @@ function localServerCore(fn, a) {
     else if (done) out = bfPay(p, v, 'home', +done[0], BF_HOME_COINS[done[0] - 1], bfSizeBonus(done[0] - 1, done[1].cm));
     else if (!got?.[act] || Object.keys(got).some((k) => +k > act)) out = { status: 'no_catch' };
     else { got[act].home = now; out = bfPay(p, v, 'home', act, BF_HOME_COINS[act - 1], bfSizeBonus(act - 1, got[act].cm)); }
+    if (out.status === 'ok') bfLookSnap(v); // 140 📸 탄 사람 모두 그때 모습
+  } else if (fn === 'pingpong_bf_pose') { // 140 📸 기념사진 포즈 (귀항한 배에서만)
+    const p = me(), v = db.bfVoy?.[a.p_voyage];
+    if (!p) out = { status: 'no_session' };
+    else if (!/^[A-Za-z0-9_]{1,32}$/.test(a.p_pose || '')) out = { status: 'bad' };
+    else if (!v || !Object.values(v.got[p.id] || {}).some((g) => g.home)) out = { status: 'no_voyage' };
+    else { bfLookSnap(v); v.look[p.id].pose = a.p_pose; out = { status: 'ok' }; }
+  } else if (fn === 'pingpong_bf_photos') { // 140 🖼️ 내 귀항 기념사진 목록 (최근 60) — 140 전 기록은 지금 모습
+    const p = me();
+    if (!p) out = { status: 'no_session' };
+    else {
+      const rows = [];
+      for (const [id, v] of Object.entries(db.bfVoy || {})) {
+        const h = Object.entries(v.got[p.id] || {}).find(([, g]) => g.home);
+        if (!h) continue;
+        rows.push({ v: id, act: +h[0], cm: h[1].cm, at: h[1].home, crew: v.crew.map((k) => {
+          const lk = v.look?.[k], pl = bfPlayer(k);
+          return { nick: lk?.nick ?? pl?.nick ?? '손님', equip: lk?.equip ?? pl?.equip ?? {}, pose: lk?.pose ?? null, me: k === p.id, g: k.startsWith('g:') };
+        }) });
+      }
+      rows.sort((x, y) => y.at - x.at);
+      out = { status: 'ok', rows: rows.slice(0, 60).map((r) => ({ ...r, at: new Date(r.at).toISOString() })) };
+    }
   } else if (fn === 'pingpong_bf_lost') { // 105 💥 줄이 끊김 → 출항 참여 50 (앞 막은 다 잡았고 그 막부터는 안 잡음)
     const p = me(), v = db.bfVoy?.[a.p_voyage], act = a.p_act, got = (v && p && v.got[p.id]) || {}, GAP = [0, 20, 35];
     if (!p) out = { status: 'no_session' };
@@ -1525,18 +1586,18 @@ function localServerCore(fn, a) {
     const p = me(), H = ['1-A', '1-B', '1-C', '2-A', '2-B', '2-C', '3-A', '3-B'], PRICE = { 1: 2000, 2: 6000, 3: 15000 };
     const price = H.includes(a.p_house) ? PRICE[a.p_house[0]] : null;
     if (!p) out = { status: 'no_session' };
-    else if (fn === 'pingpong_home_get') out = { status: 'ok', house: p.house || null, moves: p.houseMoves || 0, layout: p.homeLayout || [], lver: p.homeLver || 0 };
+    else if (fn === 'pingpong_home_get') out = { status: 'ok', house: p.house || null, moves: p.houseMoves || 0, layout: p.homeLayout || [], lver: p.homeLver || 0, deco: p.homeDeco || [], car: p.homeCar || 'roadster' };
     else if (!price) out = { status: 'bad' };
     else if (db.shopClosed && !(db.shopTesters || []).includes(p.id)) out = { status: 'shop_closed' };
     else if (p.house === a.p_house) out = { status: 'same', house: p.house };
     else if ((p.coins || 0) < price) out = { status: 'coins', price, coins: p.coins || 0 };
     else {
       const old = p.house || null;
-      p.coins -= price; p.house = a.p_house; if (old) { p.houseMoves = (p.houseMoves || 0) + 1; p.homeLayout = []; p.homeLver = (p.homeLver || 0) + 1; } // 124: 이사하면 놓은 가구 비움
+      p.coins -= price; p.house = a.p_house; if (old) { p.houseMoves = (p.houseMoves || 0) + 1; p.homeLayout = []; p.homeDeco = []; p.homeLver = (p.homeLver || 0) + 1; } // 124: 이사하면 놓은 가구 비움 · 135: 벽지·바닥도
       out = { status: 'ok', house: p.house, coins: p.coins, price, moved_from: old };
     }
   } else if (fn === 'pingpong_home_save') { // 124 ✏️ 꾸미기 저장: 집 있어야 · 40개까지 · 가진 개수 안 · 집 바닥 네모 안(0.25m 단위 정수) · 모르는 칸 버림
-    const p = me(), L = a.p_layout, MAX = 40, FURN = ['bed', 'deskB', 'chair', 'rug', 'lamp', 'plant', 'tank', 'frame', 'frameB'];
+    const p = me(), L = a.p_layout, MAX = 40, FURN = Object.keys(HOME_FURN_PRICE); // 136: 새 가구도 · 묶음(starter·set_*)은 못 놓음
     const BOX = { '1-A': [-10, -9, 10, 9], '1-B': [-10, -10, 10, 10], '1-C': [-10, -9, 14, 9], '2-A': [-20, -10, 20, 10], '2-B': [-16, -16, 12, 14], '2-C': [-20, -10, 20, 10], '3-A': [-20, -14, 20, 14], '3-B': [-26, -14, 26, 14] };
     const int = (v) => typeof v === 'number' && Number.isInteger(v);
     if (!p) out = { status: 'no_session' };
@@ -1549,35 +1610,111 @@ function localServerCore(fn, a) {
         const r = e?.r ?? 0;
         if (!e || !FURN.includes(e.f) || !int(e.x) || !int(e.z) || !int(r) || r < 0 || r > 3 || e.x < b[0] || e.x > b[2] || e.z < b[1] || e.z > b[3]) { out = { status: 'bad' }; break; }
         need[e.f] = (need[e.f] || 0) + 1;
-        clean.push({ f: e.f, x: e.x, z: e.z, r, t: e.t === 1 ? 1 : 0 });
+        const row = { f: e.f, x: e.x, z: e.z, r, t: e.t === 1 ? 1 : 0 };
+        if (e.f === 'paddleRack' && e.p != null) { // 137 🏓 벽걸이: 탁구채 3칸 · 가진 것만(빨강은 누구나)
+          if (!Array.isArray(e.p) || e.p.length > 3 || e.p.some((q) => q !== null && (typeof q !== 'string' || !q.startsWith('paddle_') || q.length > 40))) { out = { status: 'bad' }; break; }
+          const lackP = e.p.find((q) => q && q !== 'paddle_red' && !(p.owned || []).includes(q));
+          if (lackP) { out = { status: 'not_owned', f: lackP }; break; }
+          row.p = e.p.slice();
+        }
+        if (HOME_PHOTO_CAP[e.f] && e.p != null) { // 141 🐋 폴라로이드: 걸 귀항 사진(배 번호) · 액자 1 · 보드 5 · 내가 들고 돌아온 배만
+          const UU = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+          if (!Array.isArray(e.p) || e.p.length > HOME_PHOTO_CAP[e.f] || e.p.some((q) => q !== null && (typeof q !== 'string' || !UU.test(q)))) { out = { status: 'bad' }; break; }
+          if (e.p.some((q) => q && !Object.values(db.bfVoy?.[q]?.got?.[p.id] || {}).some((g) => g.home))) { out = { status: 'not_owned', f: 'photo' }; break; }
+          row.p = e.p.slice();
+        }
+        if (HOME_TANK_CAP[e.f] && int(e.n) && e.n >= 1 && e.n <= 40 && !clean.some((c) => c.f === e.f && c.n === e.n)) row.n = e.n; // 138 🐟 수조 번호
+        clean.push(row);
       }
+      if (!out) for (const c of clean) if (HOME_TANK_CAP[c.f] && !c.n) { let i = 1; while (clean.some((d) => d.f === c.f && d.n === i)) i++; c.n = i; } // 번호 없으면 빈 번호
       if (!out) {
         const lack = Object.keys(need).find((f) => need[f] > (p.furn?.[f] || 0));
         if (lack) out = { status: 'not_owned', f: lack };
         else { p.homeLayout = clean; p.homeLver = (p.homeLver || 0) + 1; out = { status: 'ok', layout: clean, lver: p.homeLver }; }
       }
     }
+  } else if (fn === 'pingpong_home_tank') { // 138 🐟 수조: 놓인 수조(종류·번호)에만 · 작은 3·큰 8 · 가방에서 −1 · 놓아주기 = 지움(코인 없음)
+    const p = me(), wk0 = fishWeekStart(nowMs()); // 명패: top = 내 최고 기록 · wk = 이번 주에 잡았으면 이번 주 월척 순위
+    const list = () => (p.homeFish || []).map((h) => ({ ...h, top: h.cm != null && h.cm >= (p.fishDex?.[h.f]?.best || 0),
+      wk: h.cm != null && Date.parse(h.c) >= wk0 ? 1 + (db.fishLog || []).filter((l) => l.at >= wk0 && l.cm > h.cm).length : null }));
+    if (!p) out = { status: 'no_session' };
+    else if (a.p_op === 'list') out = { status: 'ok', fish: list() };
+    else if (a.p_op === 'put') {
+      const max = HOME_TANK_CAP[a.p_kind], o = a.p_id != null ? (p.fishOne || []).find((x) => x.i === a.p_id) : null;
+      const f = o ? o.id : a.p_fish, q = o ? o.q : a.p_q; // 138: p_id = 가방 속 그 물고기 · 없으면 그 칸의 크기 모름 1마리
+      p.fishBag ||= {};
+      if (!max || !Number.isInteger(a.p_n) || (a.p_id == null && (!f || !Number.isInteger(q) || q < 0 || q > 3))) out = { status: 'bad' };
+      else if (!p.house || !(p.homeLayout || []).some((e) => e.f === a.p_kind && e.n === a.p_n)) out = { status: 'no_tank' };
+      else if ((p.homeFish || []).filter((h) => h.k === a.p_kind && h.n === a.p_n).length >= max) out = { status: 'full', max };
+      else if ((a.p_id != null && !o) || bagHas(p, f, q) <= (o ? 0 : oneOf(p, f, q).length)) out = { status: 'no_fish', bag: bagList(p) };
+      else {
+        if (o) p.fishOne = p.fishOne.filter((x) => x !== o);
+        bagTake(p, f, q, 1);
+        p.homeFishId = (p.homeFishId || 0) + 1;
+        (p.homeFish ||= []).push({ id: p.homeFishId, k: a.p_kind, n: a.p_n, f, q, cm: o?.cm ?? null, c: o ? new Date(o.at).toISOString() : null });
+        out = { status: 'ok', fish: list(), bag: bagList(p) };
+      }
+    } else if (a.p_op === 'free') {
+      const i = (p.homeFish || []).findIndex((h) => h.id === a.p_id);
+      if (i < 0) out = { status: 'no_fish', fish: list() };
+      else { p.homeFish.splice(i, 1); out = { status: 'ok', fish: list() }; }
+    } else out = { status: 'bad' };
+  } else if (fn === 'pingpong_home_car') { // 139 🚗 집 앞 차고: 09시 차 6대 중 · 가진 차만(로드스터는 누구나) · 집 있어야
+    const p = me(), CARS = ['roadster', 'suv', 'light', 'drift', 'time', 'sleigh'];
+    if (!p) out = { status: 'no_session' };
+    else if (!CARS.includes(a.p_car)) out = { status: 'bad' };
+    else if (!p.house) out = { status: 'no_house' };
+    else if (a.p_car !== 'roadster' && !(p.cm?.cars || ['roadster']).includes(a.p_car)) out = { status: 'not_owned' };
+    else { p.homeCar = a.p_car; out = { status: 'ok', car: a.p_car }; }
+  } else if (fn === 'pingpong_home_deco') { // 135 🎨 방마다 벽지·바닥: 집 있어야 · 방 수 안 · w = w_*, f = f_* · 가진 것만 · 모르는 칸 버림
+    const p = me(), D = a.p_deco, ROOMS = { '1-A': 1, '1-B': 1, '1-C': 2, '2-A': 2, '2-B': 2, '2-C': 2, '3-A': 3, '3-B': 3 };
+    const SURF = ['w_cream', 'w_mint', 'w_sky', 'w_blush', 'w_stripe', 'w_dot', 'w_plank', 'w_pong', 'f_oak', 'f_pale', 'f_walnut', 'f_check', 'f_carpet', 'f_table'];
+    if (!p) out = { status: 'no_session' };
+    else if (!Array.isArray(D) || JSON.stringify(D).length > 1000) out = { status: 'bad' };
+    else if (!p.house) out = { status: 'no_house' };
+    else if (D.length > ROOMS[p.house]) out = { status: 'bad' };
+    else {
+      const clean = [];
+      for (const e of D) {
+        if (e != null && typeof e !== 'object') { out = { status: 'bad' }; break; }
+        const one = {};
+        for (const k of ['w', 'f']) {
+          const v = e?.[k];
+          if (v == null) continue;
+          if (typeof v !== 'string' || !v.startsWith(k + '_') || !SURF.includes(v)) { out = { status: 'bad' }; break; }
+          if (!(p.furn?.[v] > 0)) { out = { status: 'not_owned', id: v }; break; }
+          one[k] = v;
+        }
+        if (out) break;
+        clean.push(one);
+      }
+      if (!out) { p.homeDeco = clean; p.homeLver = (p.homeLver || 0) + 1; out = { status: 'ok', deco: clean, lver: p.homeLver }; }
+    }
   } else if (fn === 'pingpong_furn_get' || fn === 'pingpong_furn_buy') { // 123 🛋️ 가구 사기: 가격은 서버 · 스타터팩 한 번만 · 가구마다 40까지 · 상점 닫기·판매 중지면 못 삼
-    const p = me(), PRICE = { starter: 1500, bed: 500, deskB: 350, chair: 150, rug: 250, lamp: 250, plant: 150, tank: 400, frame: 150, frameB: 150 };
-    for (const id of ['w_cream', 'w_mint', 'w_sky', 'w_blush', 'w_stripe', 'w_dot', 'w_plank', 'w_pong', 'f_oak', 'f_pale', 'f_walnut', 'f_check', 'f_carpet', 'f_table']) PRICE[id] = 500; // 125 🎨 벽지·바닥 (하나만)
+    const p = me(), PRICE = { ...HOME_FURN_PRICE, starter: HOME_STARTER.price }; // 136: 새 가구 18 + 세트 묶음
+    for (const [k, v] of Object.entries(HOME_SETS)) PRICE[k] = v.price;
+    for (const id of ['w_cream', 'w_mint', 'w_sky', 'w_blush', 'w_stripe', 'w_dot', 'w_plank', 'w_pong', 'f_oak', 'f_pale', 'f_walnut', 'f_check', 'f_carpet', 'f_table']) PRICE[id] = HOME_SURF_PRICE; // 125 🎨 벽지·바닥 (하나만, 136 = 1,000)
     const surf = /^[wf]_/.test(a.p_id || '');
-    const PACK = ['bed', 'deskB', 'chair', 'rug', 'lamp', 'plant', 'tank', 'frame'], MAX = 40, off = db.furnOff || [];
-    const res = () => ({ furn: { ...(p.furn || {}) }, starter: !!p.furnStarter });
-    const price = PRICE[a.p_id];
+    const PACKS = { starter: HOME_STARTER.items, ...Object.fromEntries(Object.entries(HOME_SETS).map(([k, v]) => [k, v.items])) }, MAX = 40, off = db.furnOff || [];
+    const pack = Object.hasOwn(PACKS, a.p_id || '') ? PACKS[a.p_id] : null;
+    p && (p.furnSets ||= []);
+    const res = () => ({ furn: { ...(p.furn || {}) }, starter: !!p.furnStarter, sets: [...p.furnSets].sort() });
+    const price = Object.hasOwn(PRICE, a.p_id || '') ? PRICE[a.p_id] : 0;
+    const hadPack = () => (a.p_id === 'starter' ? p.furnStarter : p.furnSets.includes(a.p_id));
     if (!p) out = { status: 'no_session' };
     else if (fn === 'pingpong_furn_get') out = { status: 'ok', ...res(), off: [...off] };
     else if (!price) out = { status: 'bad' };
     else if (db.shopClosed && !(db.shopTesters || []).includes(p.id)) out = { status: 'shop_closed' };
     else if (off.includes(a.p_id)) out = { status: 'off' };
-    else if (a.p_id === 'starter' && p.furnStarter) out = { status: 'had' };
+    else if (pack && hadPack()) out = { status: 'had' };
     else if (surf && (p.furn?.[a.p_id] || 0) >= 1) out = { status: 'had' };
-    else if (a.p_id !== 'starter' && (p.furn?.[a.p_id] || 0) >= MAX) out = { status: 'max', max: MAX };
+    else if (!pack && (p.furn?.[a.p_id] || 0) >= MAX) out = { status: 'max', max: MAX };
     else if ((p.coins || 0) < price) out = { status: 'coins', price, coins: p.coins || 0 };
     else {
-      const got = a.p_id === 'starter' ? PACK : [a.p_id];
+      const got = pack || [a.p_id];
       p.coins -= price; p.furn ||= {};
       for (const id of got) p.furn[id] = Math.min((p.furn[id] || 0) + 1, surf ? 1 : MAX);
-      if (a.p_id === 'starter') p.furnStarter = true;
+      if (a.p_id === 'starter') p.furnStarter = true; else if (pack) p.furnSets.push(a.p_id);
       out = { status: 'ok', ...res(), coins: p.coins, price, got };
     }
   } else if (fn.startsWith('pingpong_outfit_set')) { // 119 👕 옷 세트 3칸: 저장 = 서버의 지금 장착 복사 · 입기 = 가진 것만, 없는 것은 그 칸 그대로 + skipped

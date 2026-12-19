@@ -8,6 +8,9 @@ import { applyLook } from '../../items.js';
 import { camInvert } from '../../camPrefs.js';
 import { houseKit, setGrid } from './homeBuild.js';
 import { createDeco } from './homeDeco.js';
+import { addHomeGarage, garageSpot, setGarageCar } from './homeGarage.js';
+import { emoteCurve, emoteSfx, playEmote } from '../../emotes.js';
+import { playEmoteSfx } from '../../audio.js';
 
 export const HOME_CAM = { dist: 6.2, minDist: 2.4, maxDist: 11, pitch: 0.6, minPitch: 0.16, maxPitch: 1.3, lookY: 1.0, follow: 1.4, fpEyeY: 1.3, fpMinPitch: -0.6, fpMaxPitch: 0.8, fpFov: 70 };
 export const HOME_SPEED = 3.4; // m/s — 광장(5)보다 느리게: 방이 5m라 광장 빠르기면 한 걸음에 끝까지 감
@@ -109,7 +112,7 @@ function walkRules(kit, extra = []) {
   return { ok, nearest, route, clear, bounds: [x0, z0, x1, z1] };
 }
 
-/* 집 장면 만들기 — canvas에 그림. o: { plan, look, nick, layout, onPov, onDeco(state), onMsg(text) } → { start(), stop(), dispose(), deco, debug } */
+/* 집 장면 만들기 — canvas에 그림. o: { plan, look, nick, layout, deco(🎨 방마다 벽지·바닥), onPov, onDeco(state), onMsg(text), onUse(놓인 가구) → true면 걷지 않음 } → { start(), stop(), dispose(), deco, debug } */
 export function createHomeView(canvas, o) {
   const ren = new THREE.WebGLRenderer({ canvas, antialias: true });
   ren.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -121,13 +124,16 @@ export function createHomeView(canvas, o) {
   scene.add(new THREE.HemisphereLight('#fff8ec', '#c9a57c', 1.5));
   const sun = new THREE.DirectionalLight('#fff0d8', 1.9);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
-  Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 50 });
+  Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 50 }); // 14 = 쓰리룸 + 🚗 옆 차고까지
   sun.position.set(-6, 14, 9); scene.add(sun);
   const camera = new THREE.PerspectiveCamera(55, 1, 0.08, 200);
 
   // 집
-  const kit = houseKit();
+  const kit = houseKit({ deco: o.deco || [] });
   const info = o.plan.build(kit) || {};
+  const garage = addHomeGarage(kit, o.car || 'roadster'); // 🚗 6-4 집 앞 차고 (집에 딸림, 보기만 · 차는 꾸미기 🚗 탭에서 고름)
+  const [garX, garZ] = garageSpot(kit);
+  let focus = null; // 🚗 차고 탭: 카메라가 차고 앞을 봄 { x, z, yaw, pitch, dist }
   setGrid(kit, false);
   scene.add(kit.root);
   let rules = walkRules(kit);
@@ -138,16 +144,28 @@ export function createHomeView(canvas, o) {
   scene.add(ground);
   sun.target.position.set((bx0 + bx1) / 2, 0, (bz0 + bz1) / 2); scene.add(sun.target);
   // 높은 벽: 카메라를 가리면 흐리게 — 재질을 벽마다 따로 (만화 재질은 광장 건물과 같이 쓰는 것이라 복사해서)
-  const own = [];
-  const tall = kit.walls.filter((w) => w.h > 1).map((w) => {
-    const objs = [w.mesh, w.mesh.userData.trim].filter(Boolean), list = [];
-    for (const ob of objs) ob.traverse((m) => {
-      if (!m.isMesh) return;
-      const arr = [].concat(m.material).map((mt) => { const c = mt.clone(); c.userData.op0 = mt.opacity; c.userData.tr0 = mt.transparent; own.push(c); list.push(c); return c; });
-      m.material = Array.isArray(m.material) ? arr : arr[0];
-    });
-    return { w, a: w.a, b: w.b, mats: list, k: 1, beam: !!w.beam };
-  });
+  //  🎨 벽지·바닥을 바꾸면(kit.restyle) 벽 면 재질이 같이 쓰는 것으로 바뀜 → cloneWalls()로 다시 복사(이미 복사한 것은 그대로, 안 쓰게 된 것은 지움)
+  const own = new Set();
+  const tall = kit.walls.filter((w) => w.h > 1).map((w) => ({ w, a: w.a, b: w.b, mats: [], k: 1, beam: !!w.beam }));
+  function cloneWalls() {
+    const used = new Set();
+    for (const W of tall) {
+      const list = [];
+      for (const ob of [W.w.mesh, W.w.mesh.userData.trim].filter(Boolean)) ob.traverse((m) => {
+        if (!m.isMesh) return;
+        const arr = [].concat(m.material).map((mt) => {
+          if (own.has(mt)) { used.add(mt); list.push(mt); return mt; }
+          const c = mt.clone(); c.userData.op0 = mt.opacity; c.userData.tr0 = mt.transparent; own.add(c); used.add(c); list.push(c); return c;
+        });
+        m.material = Array.isArray(m.material) ? arr : arr[0];
+      });
+      W.mats = list;
+    }
+    for (const mt of [...own]) if (!used.has(mt)) { mt.dispose(); own.delete(mt); }
+  }
+  cloneWalls();
+  // 🎨 방마다 벽지·바닥 바꾸기 (꾸미기 미리보기 · 저장은 plazaHome) — 다시 짓지 않고 벽 면·바닥만
+  function setDeco(d) { kit.restyle(d || []); cloneWalls(); }
 
   // 나
   const me = makeCharacter('#e0333c');
@@ -157,8 +175,29 @@ export function createHomeView(canvas, o) {
   scene.add(me.group);
   const blobG = new THREE.CircleGeometry(0.36, 24), blobM = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.18, depthWrite: false });
   const blob = new THREE.Mesh(blobG, blobM); blob.rotation.x = -Math.PI / 2; blob.position.y = 0.06; scene.add(blob); // 발밑 그림자 (캐릭터 그룹 밖 — setOpacity가 진하게 바꾸지 않게)
+  // 🚪 5단계 친구 놀러 오기: 같은 집에 있는 다른 사람 (homeVisit.js가 명단·걷기를 넘겨줌) — 받은 자리로 부드럽게 걸어감 (벽 검사 없음: 그 사람 화면이 이미 막음)
+  const others = new Map(); // id → { c, blob, x, z, yaw, tx, tz, ty, phase, moving, emo, key }
+  const EMOTE_HOLD = 1.6;
+  const stopEmote = (f) => { if (f.emo?.play) f.emo.play.clear(); f.emo = null; };
+  function tickEmote(f, now) {
+    const e = f.emo;
+    if (!e.play) { e.play = playEmote(f.c, e.id); e.a = 0; }
+    const c = emoteCurve(e.id, now - e.t0, EMOTE_HOLD);
+    e.play.tick(now, c.k, c.dip, c.a);
+    if (e.sound) for (const k of emoteSfx(e.id, e.a, c.a)) playEmoteSfx(k);
+    e.a = c.a;
+    if (c.done) { e.play.clear(); f.emo = null; }
+  }
+  function dropOther(id) {
+    const f = others.get(id);
+    if (!f) return;
+    stopEmote(f);
+    scene.remove(f.c.group); scene.remove(f.blob);
+    others.delete(id);
+  }
   const spawn = rules.nearest(...(info.spawn || [0, 0])) || [0, 0];
-  const st = { x: spawn[0], z: spawn[1], yaw: 0.55 + Math.PI, phase: 0, path: [], moving: false }; // 처음엔 카메라(나) 쪽을 봄
+  const st = { x: spawn[0], z: spawn[1], yaw: 0.55 + Math.PI, phase: 0, path: [], moving: false, emo: null }; // 처음엔 카메라(나) 쪽을 봄
+  const meF = { get c() { return me; }, get emo() { return st.emo; }, set emo(v) { st.emo = v; } };
   // ✏️ 가구 (homeDeco.js) — 놓은 가구는 걷기를 막음: 배치가 바뀌면 걷기 칸을 다시 만듦
   let blockKey = '';
   const rewalk = () => {
@@ -237,6 +276,7 @@ export function createHomeView(canvas, o) {
     if (!on || p.moved || p.btn !== 0 || performance.now() - p.t0 > 900) return;
     ndcOf(e);
     if (deco.editing && deco.tap(ndc, e.pointerType !== 'mouse')) return; // ✏️ 가구 집기·놓기 (빈 곳이면 걷기)
+    if (!deco.editing && o.onUse) { const it = deco.pick(ndc); if (it && o.onUse(it)) return; } // 누르면 무언가 하는 가구 (📚 도감 책장)
     ray.setFromCamera(ndc, camera);
     if (ray.ray.intersectPlane(floor, hit)) walkTo(hit.x, hit.z);
   };
@@ -322,6 +362,27 @@ export function createHomeView(canvas, o) {
     me.body.rotation.z = walkK * Math.sin(st.phase) * 0.05;
     me.hands?.sway(now, walkK, st.phase);
     me.tickOutfit(now, dt);
+    if (st.emo) { if (st.moving) stopEmote(meF); else tickEmote(meF, now); }
+    // 다른 사람 (받은 자리로 걸어감 · 3m 넘게 떨어지면 바로 옮김)
+    for (const f of others.values()) {
+      const dx = f.tx - f.x, dz = f.tz - f.z, d = Math.hypot(dx, dz);
+      f.moving = d > 0.04;
+      if (d > 3) { f.x = f.tx; f.z = f.tz; f.moving = false; }
+      else if (f.moving) {
+        const s = Math.min(d, HOME_SPEED * 1.15 * dt);
+        f.x += (dx / d) * s; f.z += (dz / d) * s; f.phase += dt * 11;
+        let a = Math.atan2(-dx, -dz) - f.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); f.yaw += a * (1 - Math.exp(-dt * 12));
+      } else { let a = f.ty - f.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); f.yaw += a * (1 - Math.exp(-dt * 8)); }
+      const G = f.c.group, k = f.moving ? 1 : 0;
+      G.position.set(f.x, 0.05, f.z); G.rotation.y = f.yaw;
+      f.blob.position.x = f.x; f.blob.position.z = f.z;
+      f.c.body.position.y = k * Math.abs(Math.sin(f.phase)) * 0.07 + Math.sin(now * 2.2 + f.x) * 0.006;
+      f.c.body.rotation.x += ((f.moving ? -0.13 : 0) - f.c.body.rotation.x) * (1 - Math.exp(-dt * 10));
+      f.c.body.rotation.z = k * Math.sin(f.phase) * 0.05;
+      f.c.hands?.sway(now, k, f.phase);
+      f.c.tickOutfit(now, dt);
+      if (f.emo) { if (f.moving) stopEmote(f); else tickEmote(f, now); }
+    }
     if (mark.visible) mark.scale.setScalar(1 + Math.sin(now * 6) * 0.12);
     deco.tick(now);
     // 1인칭에서 가만히 서 있으면 몸이 시선을 따라감
@@ -332,23 +393,25 @@ export function createHomeView(canvas, o) {
     const op = cam.fpK > 0.02 ? Math.max(0.05, 1 - (cam.fpK - 0.02) / 0.7) : 1;
     if (Math.abs(op - (st.op ?? 1)) > 0.01 || (op === 1 && st.op !== 1)) { st.op = op; me.setOpacity(op, 1); }
     // 카메라
-    const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
-    const pitch = cam.fpK > 0.5 ? cam.pitch : Math.max(HOME_CAM.minPitch, cam.pitch);
-    const hd = Math.cos(pitch) * cam.dist;
-    let px = st.x - fx * hd, pz = st.z - fz * hd, py = HOME_CAM.lookY + Math.sin(pitch) * cam.dist;
-    let lx = st.x + fx * 0.6, ly = HOME_CAM.lookY, lz = st.z + fz * 0.6;
+    const F = focus && cam.fpK < 0.05 ? focus : null; // 🚗 차고 보기 (1인칭 아닐 때만)
+    const ox = F ? F.x : st.x, oz = F ? F.z : st.z, dist = F ? F.dist : cam.dist;
+    const fx = -Math.sin(F ? F.yaw : cam.yaw), fz = -Math.cos(F ? F.yaw : cam.yaw);
+    const pitch = F ? F.pitch : cam.fpK > 0.5 ? cam.pitch : Math.max(HOME_CAM.minPitch, cam.pitch);
+    const hd = Math.cos(pitch) * dist;
+    let px = ox - fx * hd, pz = oz - fz * hd, py = HOME_CAM.lookY + Math.sin(pitch) * dist;
+    let lx = ox + fx * 0.6, ly = HOME_CAM.lookY, lz = oz + fz * 0.6;
     const eyeY = HOME_CAM.fpEyeY + (st.moving ? Math.abs(Math.sin(st.phase)) * 0.03 : 0);
     const fpP = clampN(cam.pitch, HOME_CAM.fpMinPitch, HOME_CAM.fpMaxPitch);
     px += (st.x - px) * fpE; py += (eyeY - py) * fpE; pz += (st.z - pz) * fpE;
     lx += (st.x + fx * Math.cos(fpP) * 8 - lx) * fpE; ly += (eyeY - Math.sin(fpP) * 8 - ly) * fpE; lz += (st.z + fz * Math.cos(fpP) * 8 - lz) * fpE;
-    const k = cam.init ? 1 - Math.exp(-dt * (cam.fpK > 0.8 ? 24 : 10)) : 1;
+    const k = cam.init ? 1 - Math.exp(-dt * (F ? 4 : cam.fpK > 0.8 ? 24 : 10)) : 1; // 차고 보기는 천천히 날아감
     cam.pos.lerp(tv.set(px, py, pz), k); cam.look.lerp(tv.set(lx, ly, lz), k); cam.init = true;
     camera.position.copy(cam.pos); camera.lookAt(cam.look);
     const baseFov = Math.min(80, Math.max(55, (2 * Math.atan(Math.tan(0.4) / camera.aspect) * 180) / Math.PI));
     const fov = baseFov + (Math.max(baseFov, HOME_CAM.fpFov) - baseFov) * fpE;
     if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
     // 가리는 벽 흐리게 (1인칭이면 다 보이게 — 벽이 바로 앞에 있으니)
-    const cp = [cam.pos.x, cam.pos.z], mp = [st.x, st.z];
+    const cp = [cam.pos.x, cam.pos.z], mp = [ox, oz];
     for (const W of tall) {
       const near = W.beam && segDist(cp[0], cp[1], W.a[0], W.a[1], W.b[0], W.b[1]) < 1.8; // 머리 위 보·처마는 카메라 바로 옆이어도
       const want = cam.fpK < 0.5 && (near || segCross(cp, mp, W.a, W.b)) ? 0.14 : 1;
@@ -370,6 +433,7 @@ export function createHomeView(canvas, o) {
     dispose() {
       this.stop();
       deco.dispose();
+      for (const id of [...others.keys()]) dropOther(id);
       canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerup', onUp);
       canvas.removeEventListener('pointercancel', onCancel); canvas.removeEventListener('wheel', onWheel);
       removeEventListener('keydown', onKey); removeEventListener('keyup', onKeyUp); removeEventListener('blur', onBlur);
@@ -380,10 +444,61 @@ export function createHomeView(canvas, o) {
         for (const mt of [].concat(m.material || [])) if (!mt.isMeshToonMaterial) { mt.map?.dispose(); mt.dispose?.(); }
       });
       for (const mt of own) mt.dispose();
+      own.clear();
       for (const m of [ground, mark, blob]) { m.geometry.dispose(); m.material.dispose(); }
       ren.dispose();
       ren.forceContextLoss?.();
     },
-    debug: { get rules() { return rules; }, st, cam, camera, walkTo, kit, scene, deco },
+    setDeco,
+    // 🚪 5단계: 주인이 꾸미기를 바꿨을 때(손님 화면) — 가구·벽지·바닥·차 한 번에
+    applyHome(h) { deco.setLayout(h.layout || []); rewalk(); setDeco(h.deco || []); setGarageCar(garage, h.car || 'roadster'); },
+    // 같은 집 사람들 [{ id, nick, look, title, guest }] — 없어진 사람은 치우고, 새 사람은 문 앞에서 시작
+    setPeople(list) {
+      const keep = new Set();
+      for (const p of list) {
+        keep.add(p.id);
+        const key = JSON.stringify([p.nick, p.look, p.title, p.guest]);
+        let f = others.get(p.id);
+        if (!f) {
+          const c = makeCharacter('#e0333c');
+          c.setHold(true);
+          const b = new THREE.Mesh(blobG, blobM); b.rotation.x = -Math.PI / 2; b.position.y = 0.06;
+          scene.add(c.group); scene.add(b);
+          f = { c, blob: b, x: spawn[0], z: spawn[1], yaw: 0, tx: spawn[0], tz: spawn[1], ty: 0, phase: 0, moving: false, emo: null, key: '' };
+          others.set(p.id, f);
+        }
+        if (f.key !== key) { f.key = key; applyLook(f.c, p.look || {}); f.c.setTag(p.nick || '', false, p.title || '', !!p.guest); }
+      }
+      for (const id of [...others.keys()]) if (!keep.has(id)) dropOther(id);
+    },
+    moveOther(id, x, z, yaw) { const f = others.get(id); if (!f) return; f.tx = x; f.tz = z; if (Number.isFinite(yaw)) f.ty = yaw; },
+    // 😀 감정표현 (id = 'me' 이면 나) · 걷는 중이면 멈춤
+    emote(id, key, sound = false) {
+      const f = id === 'me' ? meF : others.get(id);
+      if (!f) return false;
+      if (id === 'me' && st.moving) return false;
+      stopEmote(f);
+      f.emo = { id: key, sound, play: null, t0: performance.now() / 1000 };
+      return true;
+    },
+    myPos: () => ({ x: st.x, z: st.z, yaw: st.yaw, moving: st.moving }),
+    // 📸 다른 장면(sc, cm)을 px×px 사진 한 장으로 (6-5 폴라로이드 — 이 렌더러를 빌려 씀, 새 WebGL 안 만듦)
+    //  화면 왼쪽 아래 칸에 그리고 바로 그림판에 옮긴 뒤 원래 집 화면을 다시 그림 → 한 장면 사이라 깜빡임 없음
+    snap(sc, cm, px) {
+      const W = canvas.width, H = canvas.height, pr = ren.getPixelRatio();
+      if (W < px || H < px) return null;
+      const out = document.createElement('canvas'); out.width = out.height = px;
+      ren.setViewport(0, 0, px / pr, px / pr);
+      ren.render(sc, cm);
+      out.getContext('2d').drawImage(canvas, 0, H - px, px, px, 0, 0, px, px);
+      ren.setViewport(0, 0, W / pr, H / pr);
+      ren.render(scene, camera);
+      return out;
+    },
+    setCar: (id) => setGarageCar(garage, id), // 🚗 차고에 세운 차 바꾸기 (미리보기 · 저장은 plazaHome)
+    lookGarage: (on) => { focus = on ? { x: garX - 0.6, z: garZ + 1.2, yaw: 0.42, pitch: 0.42, dist: 8.5 } : null; },
+    zones: () => kit.zones.map((z) => z.name), // 방 이름 (deco 차례)
+    zoneHere: () => { const r = kit.rooms.find((q) => st.x >= q.x0 && st.x <= q.x1 && st.z >= q.z0 && st.z <= q.z1); return r ? r.zone : 0; }, // 지금 서 있는 방
+    debug: { get rules() { return rules; }, st, cam, camera, walkTo, kit, scene, deco, others },
   };
 }

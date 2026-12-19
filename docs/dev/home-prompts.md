@@ -63,10 +63,69 @@
 
 ---
 
+## 3-5단계 🛋️ 새 가구 (12/18 사용자: 생활 가구 + 테마 세트 🏓 탁구장 · ❄️ 겨울 오두막)
+> 지금 가구 9개(침대·책상·의자·러그·스탠드·화분·작은 수조·액자 A·B)와 **같은 그림체**여야 함 → 같은 AI 대화창에서 이어 뽑거나, `ref/home/0-6-starter-8.jpg`를 같이 붙이고 `in the same art style as the attached image`를 앞에 덧붙이기.
+> 가구 시트는 **한 장에 모아서**(같은 각도·같은 크기 느낌) → 고르기 쉬움. 방 장면은 '놓았을 때 느낌' 확인용.
+> 꼬리말은 위 **공통 꼬리말** 그대로. 겨울 오두막 방 장면만 `bright cheerful daylight` → `warm cozy firelight with soft snowy daylight from the window`.
+
+### N-1. 생활 가구 8개 (누구나 쓰는 기본)
+1. (시트) `A neat game item sheet of 8 cozy home furniture pieces on a plain light cream background, evenly spaced in two rows, each shown alone from the same three-quarter top-down angle at the same scale: a plump two-seat sofa with round cushions, a low round coffee table, a tall wooden bookshelf with a few colorful books, a standing coat rack with a scarf and a cap hanging, a low TV stand with a small rounded retro TV, a chest of drawers with round knobs, a small dining table with two chairs, a round wall clock`
+2. (시트, 색 다르게) `A game item sheet of 8 cute chunky furniture pieces, pastel mint, cream and warm wood colors with small red and blue accents, plain light background, same three-quarter angle and scale for all: two-seat sofa, round coffee table, bookshelf, coat rack, TV stand with a tiny TV, drawer chest, dining table set for two, wall clock`
+3. (방 장면) `Interior of a cozy one-room studio seen from a three-quarter view from above with the front walls cut away like a dollhouse, a plump sofa facing a low TV stand, a round coffee table on a rug, a tall bookshelf against the back wall, a coat rack by the door, a chest of drawers, a small dining table for two by the window, a round clock on the wall, a chubby round-headed toy figure character standing in the middle, plenty of walking space`
+
+### N-2. 🏓 탁구장 세트 (5개, 묶음 할인)
+1. (시트) `A neat game item sheet of a table-tennis themed furniture set, 5 pieces on a plain light background, same three-quarter angle and scale: a low coffee table shaped like a mini blue ping-pong table with a white center line and a tiny net, a room divider screen that looks like a big table tennis net on two posts, a pendant lamp shaped like a giant glowing orange ping-pong ball, a lounge chair whose backrest is a giant red table tennis paddle, a wall clock shaped like a flip scoreboard with two number panels (blank panels, no digits)`
+2. (시트, 다른 느낌) `Playful sporty furniture set inspired by table tennis, 5 pieces: a ping-pong-table coffee table, a paddle-shaped armchair in red and black, a floor lamp topped with a big glowing ball, a ball-basket side table full of orange balls, a scoreboard wall decoration, chunky rounded toy-like shapes, plain light background, same angle and scale`
+3. (방 장면) `A cozy hobby room decorated with a table tennis themed furniture set, a mini ping-pong-table coffee table in the center, a red paddle-shaped lounge chair, a glowing orange ball pendant lamp, a net-shaped room divider, a scoreboard clock on the wall, blue and red accents on cream walls, three-quarter dollhouse view from above, a chubby round-headed toy figure character holding a paddle`
+
+### N-3. ❄️ 겨울 오두막 세트 (5개, 묶음 할인)
+1. (시트) `A neat game item sheet of a winter cabin furniture set, 5 pieces on a plain light background, same three-quarter angle and scale: a rounded stone fireplace with a cozy fire and a small mantel, a wooden rocking chair with a knitted red blanket, a big fluffy white fur rug shaped like a soft cloud, a neat stack of firewood logs in a little holder, a wooden wall shelf with a tiny snow globe and a mug`
+2. (시트, 다른 느낌) `Cozy winter lodge furniture set, 5 pieces: a brick fireplace with flickering flames, a plaid armchair with a knitted throw, a round fluffy rug, a firewood basket, a frosty window frame decoration with tiny snowflakes, warm wood and cream colors with red plaid accents, plain light background, same angle and scale`
+3. (방 장면) `A cozy winter cabin living room, a rounded stone fireplace with a warm fire, a rocking chair with a knitted blanket beside it, a fluffy white rug, a stack of firewood, a wall shelf with a snow globe, snow falling outside the window, three-quarter dollhouse view from above with front walls cut away, a chubby round-headed toy figure character warming hands by the fire` (꼬리말 빛 줄 → `warm cozy firelight with soft snowy daylight from the window`)
+
+### 고른 그림 (3-5단계)
+| 컷 | 파일 | 고른 까닭 |
+|---|---|---|
+| N-1 생활 가구 8개 | `ref/home/N-1-living.jpg` | ❓ |
+| N-2 🏓 탁구장 세트 | `ref/home/N-2-pingpong.jpg` | ❓ |
+| N-3 ❄️ 겨울 오두막 세트 | `ref/home/N-3-winter.jpg` | ❓ |
+
+---
+
+## 6단계 🏆 전시 (12/18 사용자: 가구점에서 사기 · 🏓 탁구 전시부터 · AI 그림 먼저)
+> 지금 가구와 **같은 그림체** → 같은 AI 대화창에서 이어 뽑거나, `ref/home/N-2-pingpong.jpg`를 같이 붙이고 앞에 `in the same art style as the attached image, ` 를 덧붙이기. 꼬리말은 **공통 꼬리말** 그대로.
+> 전시 가구는 **내 기록이 저절로 채워지는** 가구라, 그림에선 '꽉 찬 모습'을 뽑고 비어 있을 때 모습은 코드로 만듦. 글자·숫자는 코드로 얹으니 그림에는 **빈 칸**으로.
+
+### E-1. 🏓 탁구 전시 3개 (6-1) — 탁구채 벽걸이 · 트로피 장 · 기록 액자
+1. (시트) `A neat game item sheet of 3 trophy display furniture pieces for a table tennis fan's room, plain light cream background, evenly spaced in one row, each shown alone from the same three-quarter top-down angle at the same scale: a wooden wall-mounted paddle display rack holding three table tennis paddles side by side in different colors, the middle paddle shining gold with a soft glow; a glass-front wooden trophy cabinet with three shelves holding small gold, silver and bronze trophy cups and little star plaques; a wall record frame, a framed board with three blank small panels and a tiny ribbon medal hanging at the corner (blank panels, no text)`
+2. (시트, 다른 느낌) `A game item sheet of 3 cute chunky table tennis trophy furniture pieces, warm wood and cream with red, blue and gold accents, plain light background, same three-quarter angle and scale: a wall pegboard with three hanging paddles and a small ball basket, a short round-topped display cabinet with glowing glass shelves full of tiny trophies, a wall plaque board with three blank medal slots (no text)`
+3. (방 장면) `A cozy table tennis fan room seen from a three-quarter view from above with the front walls cut away like a dollhouse, three paddles displayed on a wooden wall rack with one golden paddle glowing, a glass trophy cabinet full of small gold, silver and bronze cups against the wall, a framed record board with blank panels next to it, a chubby round-headed toy figure character proudly looking at the trophies`
+
+### E-2. 🐟 큰 수조 (6-3) — 1.5×0.5m, 물고기 8마리
+> 12/18 사용자: 어탁 액자는 안 만듦 · 도감 책장은 원래 책장을 바꿈(그림 없이) · 큰 수조는 새로 만듦(작은 수조는 이미 있음, 둘이 어울리게). 물고기는 낚시 물고기 모델을 코드로 넣으니 그림 속 물고기는 참고만.
+1. (시트) `A neat game item sheet of 2 home aquarium furniture pieces side by side, plain light cream background, same three-quarter top-down angle and same scale: a small glass fish tank on a short wooden cabinet, and a long wide glass aquarium on a low wooden cabinet about one and a half times longer, with sand, smooth pebbles, green water plants, a little treasure chest and bubbles, a few colorful cartoon fish swimming inside, soft blue water glow, matching warm wood style`
+2. (시트, 다른 느낌) `A game item of one long cute chunky aquarium furniture piece for a cozy room, rounded glass corners, warm wood cabinet with small drawers, sea blue water, white sand, coral-like plants, a tiny lighthouse ornament, eight colorful cartoon fish of different sizes, plain light background, three-quarter top-down view`
+3. (방 장면) `A cozy room seen from a three-quarter view from above with the front walls cut away like a dollhouse, a long wooden aquarium cabinet against the wall glowing soft blue with many colorful fish swimming, a small fish tank on a side table, a chubby round-headed toy figure character pressing its hands to the glass watching the fish`
+
+### E-3. 🐋 대어잡이 폴라로이드 (6-5) — 귀항 기념사진을 집 벽에
+> 사진 **속 장면**(선착장·친구들·세로로 건 대어)은 게임이 기록으로 다시 그려 넣음 → 그림에서는 **액자·보드 모양**과 '벽에 걸린 느낌'만 보면 됨. 사진 칸 안은 아무 그림이어도 괜찮음(글자·날짜는 코드로).
+1. (시트) `A neat game item sheet of 3 wall photo display pieces for a cozy room, plain light cream background, evenly spaced in one row, same front three-quarter angle and same scale: a single large polaroid photo in a simple light wood frame hanging from a little nail with a twine string; a cork board with five polaroid photos pinned at slightly tilted angles with colorful pushpins and a small paper fish cutout; a nautical round porthole style frame with a rope border and a tiny ship wheel ornament holding one square photo, each photo shows three chubby round-headed toy figure characters on a wooden pier posing next to a huge fish hanging upside down, blank white strip under each photo (no text)`
+2. (시트, 다른 느낌) `A game item sheet of 2 cute chunky fishing trophy photo frames, warm wood and sea blue with rope and gold accents, plain light background, same three-quarter angle: a wide wooden plank board shaped like a dock sign with three polaroid photos clipped on a string with tiny wooden clothespins, and a big single polaroid in a thick driftwood frame with a small brass plaque below (blank plaque, no text), photos show cheerful toy figure friends on a pier holding up a giant fish`
+3. (방 장면) `A cozy room seen from a three-quarter view from above with the front walls cut away like a dollhouse, a cork board full of tilted polaroid photos of friends with giant fish on a wooden pier hanging on the wall above a small cabinet, a long aquarium glowing blue nearby, a chubby round-headed toy figure character pointing proudly at the biggest photo`
+4. (사진 속 장면만 — 사진 느낌 참고용, 꼬리말의 `16:9` → `1:1`) `A square instant photo of three chubby round-headed toy figure characters in different outfits standing on a sunny wooden pier, behind them a giant blue-green fish hanging upside down from a wooden rack on a small fishing boat, the characters doing fun poses (one cheering with both arms up, one making a peace sign, one hugging the fish), sea and seagulls in the background, slightly warm faded instant film colors`
+
+### 고른 그림 (6단계)
+| 컷 | 파일 | 고른 까닭 |
+|---|---|---|
+| E-1 🏓 탁구 전시 3개 | `ref/home/E-1-pong-show.jpg` | 사용자가 뽑은 1장(12/18) |
+| E-2 🐟 큰 수조 | `ref/home/E-2-big-tank.jpg` | ❓ |
+| E-3 🐋 대어잡이 폴라로이드 | `ref/home/E-3-polaroid.jpg` | 사용자가 뽑은 1장(12/18) — 한 장 액자·코르크 보드만 씀(둥근 배 창 액자는 안 만듦) |
+
+---
+
 ## 나중 단계 (그 단계 시작할 때 프롬프트를 여기에 채움)
 - **1단계 👕 옷 세트**: 기존 '탁구 색 + 유리' 화면 안의 칸 3개라 그림은 **필요 없음**(원하면 화면 시안 스크린샷으로 고르기).
 - **2-2단계 🚗 차고 → 집 컷신**: 콘티 그림 5~6장(차고 문 열림 · 광장을 빠져나감 · 짧은 길 · 집 앞 도착 · 다 같이 내림).
-- **3단계 🛋️ 가구점 창·꾸미기**: 가구점 안 모습, 가구 더 그리기(카테고리별 시트).
-- **6단계 🏆 전시**: 수조(물고기가 헤엄치는) · 도감 책장 · 어탁 액자 · 대어잡이 폴라로이드 액자 · 탁구채 벽걸이 · 트로피 장 · 기록 액자 · 연습 탁구대 · 집 앞 차고 · 고양이와 반려동물이 집에서 노는 모습.
+- **6단계 🏆 전시**(남은 것, 그 차례에 위에 채움): 수조(6-3) · 집 앞 차고(6-4) · 대어잡이 폴라로이드(6-5) · 고양이와 반려동물(6-6) · 연습 탁구대(6-7).
 - **7단계 🏗️ 넓히기**: 증축 전후 비교 그림.
 - **8단계 🪟 통창**: 배경별(출근길·소풍길·해변·눈 오는 밤·우주·깊은 바닷속·사이버펑크) 통창 너머 풍경 — 실제 게임 배경 스크린샷을 같이 붙여 "이 장면이 창밖으로 보이게"로 뽑음.

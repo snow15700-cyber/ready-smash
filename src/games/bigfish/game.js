@@ -99,7 +99,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     const C = G.cine; if (!C || C.kind !== 'photo' || C.ph.mine || C.ph.tp != null) return;
     const t = Math.max(PH.hop, nowS() - C.t0), slots = G.mySlots.filter(Boolean);
     id ||= slots[Math.floor(Math.random() * slots.length)] || 'v';
-    C.ph.mine = id; snd.tok();
+    C.ph.mine = id; snd.tok(); G.onPose?.(id); // 140 집 폴라로이드용 포즈 기록
     posed(me, id, t, true);
     if (G.net) { send({ k: 'pose', g: G.toG(me), id }); if (host()) photoReady(); return; } // 🌐 다른 사람도 다 고르면 선장이 '찰칵' 시각을 알림
     C.ph.tp = t;
