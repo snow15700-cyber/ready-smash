@@ -141,7 +141,7 @@ function apply(e, m, k) {
     mt.transparent = tr; mt.opacity = (mt.userData.op0 ?? 1) * op; mt.depthWrite = op > 0.5;
   }
   e.mesh.castShadow = op > 0.5; // 흐린 벽은 그림자도 안 만듦 (방이 어두워지지 않게)
-  for (const f of frames) if (f.w === e) f.obj.visible = m === 'B' ? k < 0.15 : op > 0.5;
+  for (const f of frames) if (f.w === e) f.obj.visible = m === 'B' ? k < 0.15 : k < 0.03; // 흐려지기 시작하면 아예 숨김 (12/19 사용자)
 }
 
 function show(id) {

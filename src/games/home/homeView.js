@@ -1,6 +1,7 @@
 // 🏠 내 집 장면 (docs/dev/home.md 2단계) — 광장 3D는 쉬고(main.js body.home-on), 이 장면만 따로 그린다.
 // 시점·걷기는 광장과 같게(Q5): 끌어서 돌리기 · 휠(두 손가락) 가까이/멀리 · 가장 가까이에서 한 번 더 = 1인칭 · 클릭(탭) 걷기 · ⌨️ WASD(화면 기준).
-// 집은 plans.js 안 그대로(인형집처럼 앞·오른쪽 벽이 낮음). 카메라와 나 사이를 가리는 높은 벽은 흐리게.
+// 집은 plans.js 안 그대로, 단 🧱 잘라 낸 앞·오른쪽 벽도 높이 그대로 메움(9단계, houseKit closed).
+// 3인칭: 바깥면이 카메라 쪽을 보는 벽 + 카메라와 나 사이 벽·보는 20%로 흐리게(A안, 12/19 사용자) · 그 벽의 액자는 아예 숨김.
 // 걷기 막기: 방 바닥 안 + 벽(문 구멍 빼고)·붙박이에서 0.28m 떨어진 곳만. 클릭 걷기는 0.1m 칸 길 찾기(문을 돌아서 감).
 import * as THREE from 'three';
 import { makeCharacter } from '../../scene.js';
@@ -30,6 +31,7 @@ function segDist(px, pz, ax, az, bx, bz) {
   return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
 }
 // 두 선분이 겹치는지 (xz) — 카메라 가림
+const WALL_FADE = 0.2; // 흐린 벽 진하기 (A안 20%)
 function segCross(a, b, c, d) {
   const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
   return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0;
@@ -131,7 +133,7 @@ export function createHomeView(canvas, o) {
   const camera = new THREE.PerspectiveCamera(55, 1, 0.08, 200);
 
   // 집
-  const kit = houseKit({ deco: o.deco || [] });
+  const kit = houseKit({ deco: o.deco || [], closed: true });
   const info = o.plan.build(kit) || {};
   const garage = addHomeGarage(kit, o.car || 'roadster'); // 🚗 6-4 집 앞 차고 (집에 딸림, 보기만 · 차는 꾸미기 🚗 탭에서 고름)
   const [garX, garZ] = garageSpot(kit);
@@ -148,7 +150,11 @@ export function createHomeView(canvas, o) {
   // 높은 벽: 카메라를 가리면 흐리게 — 재질을 벽마다 따로 (만화 재질은 광장 건물과 같이 쓰는 것이라 복사해서)
   //  🎨 벽지·바닥을 바꾸면(kit.restyle) 벽 면 재질이 같이 쓰는 것으로 바뀜 → cloneWalls()로 다시 복사(이미 복사한 것은 그대로, 안 쓰게 된 것은 지움)
   const own = new Set();
-  const tall = kit.walls.filter((w) => w.h > 1).map((w) => ({ w, a: w.a, b: w.b, mats: [], k: 1, beam: !!w.beam }));
+  const tall = kit.walls.filter((w) => w.h > 1).map((w) => {
+    const ol = Math.hypot(w.off?.[0] || 0, w.off?.[1] || 0), sa = w.sa || w.a, sb = w.sb || w.b;
+    return { w, a: w.a, b: w.b, mats: [], k: 1, beam: !!w.beam, on: false,
+      mid: [(sa[0] + sb[0]) / 2, (sa[1] + sb[1]) / 2], out: !w.beam && ol > 1e-6 ? [w.off[0] / ol, w.off[1] / ol] : null }; // out = 바깥벽의 바깥 방향
+  });
   function cloneWalls() {
     const used = new Set();
     for (const W of tall) {
@@ -433,14 +439,21 @@ export function createHomeView(canvas, o) {
     const cp = [cam.pos.x, cam.pos.z], mp = [ox, oz];
     for (const W of tall) {
       const near = W.beam && segDist(cp[0], cp[1], W.a[0], W.a[1], W.b[0], W.b[1]) < 1.8; // 머리 위 보·처마는 카메라 바로 옆이어도
-      const want = cam.fpK < 0.5 && (near || segCross(cp, mp, W.a, W.b)) ? 0.14 : 1;
+      let face = false;
+      if (W.out) { // 바깥면이 카메라 쪽을 봄 (정면 1면 · 대각선 2면) — 45도 근처에서 깜빡이지 않게 켜고 끄는 문턱을 다르게
+        const dx = cp[0] - W.mid[0], dz = cp[1] - W.mid[1], f = (dx * W.out[0] + dz * W.out[1]) / (Math.hypot(dx, dz) || 1);
+        W.on = W.on ? f > 0.04 : f > 0.12; face = W.on;
+      }
+      const want = cam.fpK < 0.5 && (face || near || segCross(cp, mp, W.a, W.b)) ? WALL_FADE : 1;
       if (Math.abs(W.k - want) < 0.005) continue;
       W.k += (want - W.k) * (1 - Math.exp(-dt * 10));
       if (Math.abs(W.k - want) < 0.01) W.k = want;
       for (const m of W.mats) { m.transparent = W.k < 1 || m.userData.tr0; m.opacity = (m.userData.op0 ?? 1) * W.k; m.depthWrite = W.k > 0.5; m.needsUpdate = true; }
+      const sh = W.k > 0.5; // 흐린 벽(창틀·문틀까지)은 그림자도 안 만듦 (방이 어두워지지 않게)
+      if (W.sh !== sh) { W.sh = sh; W.w.mesh.castShadow = sh; W.w.mesh.userData.trim?.traverse((m) => { if (m.isMesh) m.castShadow = sh; }); }
     }
-    // 벽 액자는 그 벽이 흐려지면 같이 숨김
-    for (const it of deco.items) if (it.wall && it.obj) { const W = tall.find((q) => q.w === it.wall.w); it.obj.visible = !W || W.k > 0.6; }
+    // 벽 액자는 그 벽이 흐려지기 시작하면 아예 숨김 (12/19 사용자: 반투명 벽에 액자만 떠 보이지 않게)
+    for (const it of deco.items) if (it.wall && it.obj) { const W = tall.find((q) => q.w === it.wall.w); it.obj.visible = !W || W.k > 0.97; }
     ren.render(scene, camera);
   }
   return {
