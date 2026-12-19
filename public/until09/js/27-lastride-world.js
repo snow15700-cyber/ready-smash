@@ -74,7 +74,7 @@ function lrCar(type, color) {
 
 function buildLastRide(scene, opts = {}) {
     const LO = !!opts.lo;
-    const S = { stage: 1, t: 0, dist: 0, litT: 0 };
+    const S = { stage: 1, t: 0, dist: 0, litT: 0, stopSpawn: false, route: 'home', storyMode: !!opts.storyMode };
     const fogU = new THREE.Fog(0x6c6a82, 40, 300);
     scene.fog = fogU;
 
@@ -292,16 +292,28 @@ function buildLastRide(scene, opts = {}) {
     snow.frustumCulled = false; scene.add(snow);
 
     /* ---------- 차들 (기존 09시 차 모델) ---------- */
-    const cars = [];   // { mesh, lane, rel(다가오는 빠르기 비율), haz }
+    const cars = [];   // { mesh, lane, rel(다가오는 빠르기 비율), haz, width, length, hit }
     const CAR_MODELS = ['santafe', 'pony', 'sonata', 'grandeur', 'roadster'];
     const CAR_COLORS = [0x9aa0aa, 0xe8e8ea, 0x2a3346, 0x6b1e24, 0x3d4a3a, 0x1b1d22, 0xb8b2a6];
     let spawnT = 0;
     function spawnCar(z) {
         const st = LR_STAGES[S.stage], kind = st.traffic;
+        if (kind === 'none') return;
+        const maxLanes = kind === 'busy' ? 2 : kind === 'stalled' ? 2 : 1;
+        const blocked = new Set();
+        const occupiedBand = new Set();
+        for (let i = 0; i < cars.length; i++) {
+            const dz = Math.abs(cars[i].mesh.position.z - z);
+            if (dz < 34) blocked.add(cars[i].lane);
+            if (dz < 48) occupiedBand.add(cars[i].lane);
+        }
+        if (occupiedBand.size >= maxLanes) return;
+        const free = [0, 1, 2, 3].filter(l => !blocked.has(l));
+        if (!free.length) return;
+        const lane = free[Math.floor(Math.random() * free.length)];
         const c = lrCar(CAR_MODELS[Math.floor(Math.random() * 5)], CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)]);
-        const lane = Math.floor(Math.random() * 4);
         c.mesh.position.set(LR_LANES[lane], 0, z);
-        const car = { mesh: c.mesh, lane, rel: kind === 'busy' ? 0.4 + Math.random() * 0.15 : 1, haz: null };
+        const car = { mesh: c.mesh, lane, rel: kind === 'busy' ? 0.4 + Math.random() * 0.15 : 1, haz: null, width: c.width, length: c.length, hit: false };
         if (kind === 'stalled' || kind === 'few') {   // 멈춘 차: 비상등 깜빡
             car.haz = [glowSprite(0xff9a1f, 2.2), glowSprite(0xff9a1f, 2.2)];
             car.haz[0].position.set(-0.85, 0.85, c.length / 2 + 0.05); car.haz[1].position.set(0.85, 0.85, c.length / 2 + 0.05);
@@ -311,6 +323,11 @@ function buildLastRide(scene, opts = {}) {
         scene.add(c.mesh); cars.push(car);
     }
     function clearCars() { cars.forEach(c => removeCar(c.mesh)); cars.length = 0; }
+    function removeCarAt(idx) {
+        if (idx < 0 || idx >= cars.length) return;
+        removeCar(cars[idx].mesh);
+        cars.splice(idx, 1);
+    }
 
     /* ---------- 4구간: 눈보라 속 노란 창 하나 ---------- */
     const home = new THREE.Group();
@@ -319,6 +336,63 @@ function buildLastRide(scene, opts = {}) {
     const hGlow2 = glowSprite(0xffd9a0, 9, { fog: false });
     hWin.position.y = 5; hGlow.position.y = 5; hGlow2.position.y = 5;
     home.add(hGlow, hWin, hGlow2); scene.add(home);
+
+    /* ---------- 정차 신호/안내 소품 (빨간불 · 편의점 · 갈림길 표지판) ---------- */
+    const cueRed = new THREE.Group();
+    const redBar = new THREE.Mesh(new THREE.BoxGeometry(16, 0.35, 0.35), new THREE.MeshLambertMaterial({ color: 0x1b1f29 }));
+    redBar.position.set(0, 6.4, -24);
+    const redBox = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.65, 0.5), new THREE.MeshLambertMaterial({ color: 0x12151c }));
+    redBox.position.set(0, 6.1, -23.7);
+    const redGlow = glowSprite(0xff3b3b, 6.5, { fog: false });
+    redGlow.position.set(0, 6.1, -23.3);
+    cueRed.add(redBar, redBox, redGlow);
+    cueRed.visible = false; scene.add(cueRed);
+
+    const cueStore = new THREE.Group();
+    const storeBody = new THREE.Mesh(new THREE.BoxGeometry(6, 4.2, 8), new THREE.MeshBasicMaterial({ color: 0x3b3124, fog: false }));
+    storeBody.position.set(17.5, 2.1, -26);
+    const storeSign = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 1.1).rotateY(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffdca2, fog: false }));
+    storeSign.position.set(14.45, 3.6, -26);
+    const storeGlow = glowSprite(0xffcf88, 16, { fog: false });
+    storeGlow.position.set(14.2, 2.4, -26);
+    cueStore.add(storeBody, storeSign, storeGlow);
+    cueStore.visible = false; scene.add(cueStore);
+
+    const signCv = document.createElement('canvas'); signCv.width = 512; signCv.height = 160;
+    const signTex = new THREE.CanvasTexture(signCv);
+    function drawSign(hasParents) {
+        const g = signCv.getContext('2d');
+        g.fillStyle = '#0d5132'; g.fillRect(0, 0, 512, 160);
+        g.strokeStyle = '#e5f5ec'; g.lineWidth = 8; g.strokeRect(8, 8, 496, 144);
+        g.font = '700 32px Pretendard, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillStyle = '#ffffff'; g.fillText('⬅ 대피소', 96, 80);
+        g.fillStyle = '#ffffff'; g.fillText('⬆ 그의 집', 256, 80);
+        g.fillStyle = hasParents ? '#ffffff' : 'rgba(255,255,255,0.28)'; g.fillText('➡ 본가', 416, 80);
+        signTex.needsUpdate = true;
+    }
+    drawSign(false);
+    const cueSign = new THREE.Group();
+    const signBar = new THREE.Mesh(new THREE.BoxGeometry(20, 0.35, 0.35), new THREE.MeshLambertMaterial({ color: 0x3b4252 }));
+    signBar.position.set(0, 6.8, -28);
+    const signPlate = new THREE.Mesh(new THREE.PlaneGeometry(11.5, 3.6), new THREE.MeshBasicMaterial({ map: signTex, fog: false }));
+    signPlate.position.set(0, 6.6, -27.7);
+    cueSign.add(signBar, signPlate);
+    cueSign.visible = false; scene.add(cueSign);
+
+    function setStopCue(kind, cueOpts) {
+        cueRed.visible = kind === 'redlight';
+        cueStore.visible = kind === 'store';
+        cueSign.visible = kind === 'sign';
+        if (kind === 'sign') drawSign(!!(cueOpts && cueOpts.hasParents));
+    }
+    function setStopSpawn(v) { S.stopSpawn = !!v; }
+    function setRoute(r) {
+        S.route = r || 'home';
+        if (S.stage === 4) {
+            home.visible = S.route !== 'shelter';
+            home.position.set(S.route === 'parents' ? 6 : -4, 0, -150);
+        }
+    }
 
     /* ---------- 구간 바꾸기 ---------- */
     function setStage(n) {
@@ -339,9 +413,14 @@ function buildLastRide(scene, opts = {}) {
         snGeo.setDrawRange(0, Math.round(SN * st.snow));
         snU.uOp.value = n === 4 ? 0.95 : 0.8; snU.uFar.value = n === 4 ? 60 : 120; snU.uSize.value = n === 4 ? 1.25 : 1; snU.uWind.value = 1 + st.snow * 3;
         lampPts.visible = lampPole.visible = pool.visible = n !== 4;
-        home.visible = n === 4; home.position.set(-4, 0, -130);
+        home.visible = n === 4 && S.route !== 'shelter';
+        home.position.set(S.route === 'parents' ? 6 : -4, 0, -150);
         clearCars();
-        if (st.traffic !== 'none') for (let z = -40; z > -260; z -= st.traffic === 'busy' ? 34 : st.traffic === 'stalled' ? 70 : 120) spawnCar(z);
+        spawnT = st.traffic === 'busy' ? 1.15 : st.traffic === 'stalled' ? 1.8 : 3.4;
+        if (st.traffic !== 'none') {
+            const stepZ = st.traffic === 'busy' ? 52 : st.traffic === 'stalled' ? 70 : 120;
+            for (let z = -60; z > -260; z -= stepZ) spawnCar(z);
+        }
         // 난간·가로등 자리 처음 배치
         for (let i = 0; i < POSTS; i++) postZ[i] = 40 - (i >> 1) * 4;
         for (let i = 0; i < LAMPS; i++) lampZ[i] = 40 - (i >> 1) * 36 - (i & 1) * 18;
@@ -358,8 +437,11 @@ function buildLastRide(scene, opts = {}) {
         // 건물
         for (let i = 0; i < bInfo.length; i++) { const b = bInfo[i]; b.z += speed * dt * b.k; if (b.z > 60) b.z -= LR_LOOP; }
         if (bInfo.length) writeBuildings();
-        // 3구간: 강 건너 불이 하나씩 꺼짐 (45초에 0.8 → 0.04, 다시 처음부터)
-        if (st.city === 'bridge') { S.litT = (S.litT + dt) % 45; bU.uLit.value = Math.max(0.04, 0.8 - S.litT / 45 * 0.8); }
+        // 3구간: 강 건너 불이 하나씩 꺼짐 (시안은 45초 반복, 이야기 모드는 꺼진 채 유지)
+        if (st.city === 'bridge') {
+            S.litT = S.storyMode ? Math.min(48, S.litT + dt) : (S.litT + dt) % 45;
+            bU.uLit.value = Math.max(0.04, 0.8 - S.litT / 45 * 0.8);
+        }
         // 난간·가로등
         if (postMesh.visible) {
             for (let i = 0; i < POSTS; i++) { postZ[i] += speed * dt; if (postZ[i] > 40) postZ[i] -= LR_LOOP;
@@ -381,14 +463,14 @@ function buildLastRide(scene, opts = {}) {
             if (c.haz) c.haz.forEach(h => { h.visible = blink; });
             if (c.mesh.position.z > 30) { removeCar(c.mesh); cars.splice(i, 1); }
         }
-        if (st.traffic !== 'none') {
+        if (st.traffic !== 'none' && speed > 5 && !S.stopSpawn) {
             spawnT -= dt;
-            if (spawnT <= 0) { spawnCar(-280); spawnT = st.traffic === 'busy' ? 0.8 : st.traffic === 'stalled' ? 1.6 : 3.2; }
+            if (spawnT <= 0) { spawnCar(-280); spawnT = st.traffic === 'busy' ? 1.15 : st.traffic === 'stalled' ? 1.8 : 3.4; }
         }
-        // 4구간: 노란 창이 아주 천천히 다가옴
-        if (home.visible) { home.position.z = Math.min(-40, home.position.z + dt * 2.2); }
+        // 4구간: 노란 창이 아주 천천히 다가옴 (주행 중일 때만)
+        if (home.visible && speed > 0) { home.position.z = Math.min(-32, home.position.z + dt * 2.9); }
     }
 
     setStage(1);
-    return { setStage, update, S, get stage() { return S.stage; }, cars };
+    return { setStage, update, S, get stage() { return S.stage; }, cars, clearCars, removeCarAt, setStopSpawn, setRoute, setStopCue };
 }
