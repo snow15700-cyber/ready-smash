@@ -144,10 +144,10 @@
 ### 고른 그림 (9단계 2단계)
 | 컷 | 파일 | 고른 까닭 |
 |---|---|---|
-| R-1 원룸 지붕 | `ref/home/R-1-roofs-one.jpg` | ❓ |
-| R-2 투룸 지붕 | `ref/home/R-2-roofs-two.jpg` | ❓ |
-| R-3 쓰리룸 지붕 | `ref/home/R-3-roofs-three.jpg` | ❓ |
-| R-4 1인칭 천장 | `ref/home/R-4-ceiling.jpg` | ❓ |
+| R-1 원룸 지붕 | `ref/home/R-1-roofs-one.jpg` | 사용자가 뽑은 1장(12/19) |
+| R-2 투룸 지붕 | `ref/home/R-2-roofs-two.jpg` | 사용자가 뽑은 1장(12/19) |
+| R-3 쓰리룸 지붕 | `ref/home/R-3-roofs-three.jpg` | 사용자가 뽑은 1장(12/19) |
+| R-4 1인칭 천장 | `ref/home/R-4-ceiling.jpg` | 사용자가 뽑은 1장(12/19, 기울어진 나무 천장 + 서까래) |
 
 ---
 

@@ -10,6 +10,7 @@ import { HOUSE_PLANS } from './plans.js';
 import { FURN_VIEWS } from './furnishMock.js';
 import { makeFurniture } from './furniture.js';
 import { houseKit, wall, rbox, toon, LOW_H, WALL_H, WALL_T } from './homeBuild.js';
+import { buildRoof } from './roofs.js';
 
 const q = new URLSearchParams(location.search);
 if (q.get('shot') === '1') document.body.classList.add('shot');
@@ -160,7 +161,7 @@ function show(id) {
     f.position.set((fw.a[0] + fw.b[0]) / 2 - 0.6, 1.6, z - 0.08); f.rotation.y = Math.PI; house.add(f);
     frames.push({ obj: f, w: fw });
   }
-  roof = makeRoof(); scene.add(roof);
+  roof = q.get('roof') === 'tmp' ? makeRoof() : buildRoof(plan.id); scene.add(roof); // 참고 그림 R-1~R-3대로 (&roof=tmp = 예전 임시 박공)
   const [sx, sz] = info.spawn || [0, 0];
   char.group.position.set(sx, 0.05, sz); char.group.rotation.y = Math.PI * 0.85; house.add(char.group);
   for (const b of document.querySelectorAll('nav button[data-v]')) b.classList.toggle('on', b.dataset.v === plan.id);
@@ -173,7 +174,7 @@ function setView(reset) {
   const yaw = THREE.MathUtils.degToRad(+(q.get('yaw') ?? 32)), pitch = THREE.MathUtils.degToRad(+(q.get('pitch') ?? 38));
   if (view === 'eye') {
     char.group.visible = false;
-    orbit.target.set(p.x - Math.sin(yaw) * 3, 1.15, p.z - Math.cos(yaw) * 3);
+    orbit.target.set(p.x - Math.sin(yaw) * 3, 1.15 + Math.max(0, +(q.get('up') ?? 0.9)), p.z - Math.cos(yaw) * 3); // 조금 올려다봄 (천장)
     cam.position.set(p.x, 1.2, p.z);
     orbit.minDistance = 0.5;
   } else {
@@ -184,7 +185,7 @@ function setView(reset) {
     const t = view === 'out' ? new THREE.Vector3((x0 + x1) / 2, 1.2, (z0 + z1) / 2) : new THREE.Vector3(p.x * 0.5 + (x0 + x1) / 4, 0.9, p.z * 0.5 + (z0 + z1) / 4);
     if (reset || view === 'out') {
       orbit.target.copy(t);
-      cam.position.copy(t).add(new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(view === 'out' ? dist * 1.4 : dist));
+      cam.position.copy(t).add(new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(view === 'out' ? Math.max(x1 - x0, z1 - z0) * 1.6 + 6 : dist));
     }
   }
   orbit.update();
@@ -219,6 +220,8 @@ ren.setAnimationLoop(() => {
   if (canvas.width !== Math.round(w * ren.getPixelRatio()) || canvas.height !== Math.round(h * ren.getPixelRatio())) ren.setSize(w, h, false);
   orbit.update();
   roof.visible = view !== 'tp';
+  house.traverse((o) => { if (o.userData.eave) o.visible = !roof.visible; });
+  roof.traverse((o) => { if (o.userData.outside) o.visible = view !== 'eye'; });
   const cp = [cam.position.x, cam.position.z], mp = [char.group.position.x, char.group.position.z];
   for (const e of W) { const want = wantOf(e, cp, mp); e.k += (want - e.k) * (1 - Math.exp(-dt * 10)); if (Math.abs(e.k - want) < 0.01) e.k = want; }
   const ms = mode === 'all' ? ['A', 'B', 'C'] : [mode], vw = w / ms.length;

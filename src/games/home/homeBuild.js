@@ -382,6 +382,7 @@ export function houseKit(opt = {}) {
       const ang = Math.atan2(rise, run);
       const m = rbox(root, len, 0.09, z1 - z0 + 0.3, toon(COL.walnut), xe + 0.4 * Math.sign(xe) - Math.sign(xe) * Math.cos(ang) * len / 2, 2.4 + Math.sin(ang) * len / 2 + 0.08, (z0 + z1) / 2, 0.03);
       m.rotation.z = -Math.sign(xe) * ang;
+      m.userData.eave = true; // 🏠 진짜 지붕(roofs.js)을 얹으면 숨김 (지붕 위로 삐져나오지 않게)
       walls.push({ a: [xe, z0], b: [xe, z1], h: 2.6, holes: [], mesh: m, beam: true });
       return kit;
     },
