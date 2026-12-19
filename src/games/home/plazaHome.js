@@ -623,6 +623,12 @@ function kick(id) {
   admit.delete(id); banned.add(id);
   if (p && !p.guest) bannedNick.add(p.nick);
   link?.send({ k: 'out', to: id });
+  // 메시지가 한 번 사라져도 되게: 그 사람이 집 채널에 남아 있으면 1.5초마다 다시 (최대 6번)
+  let n = 0;
+  const again = setInterval(() => {
+    if (++n > 6 || !link || mode !== 'own' || !people.some((q) => q.id === id)) { clearInterval(again); return; }
+    link.send({ k: 'out', to: id });
+  }, 1500);
   sendIn();
   refreshPeople();
   hud.toast(`👋 ${p?.nick || '손님'}님을 내보냈어요 · 이번 접속 동안 다시 못 들어와요`, 2400);
