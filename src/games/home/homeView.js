@@ -11,6 +11,7 @@ import { createDeco } from './homeDeco.js';
 import { addHomeGarage, garageSpot, setGarageCar } from './homeGarage.js';
 import { emoteCurve, emoteSfx, playEmote } from '../../emotes.js';
 import { playEmoteSfx } from '../../audio.js';
+import { bubble } from '../../crowd.js';
 
 export const HOME_CAM = { dist: 6.2, minDist: 2.4, maxDist: 11, pitch: 0.6, minPitch: 0.16, maxPitch: 1.3, lookY: 1.0, follow: 1.4, fpEyeY: 1.3, fpMinPitch: -0.6, fpMaxPitch: 0.8, fpFov: 70 };
 export const HOME_SPEED = 3.4; // m/s — 광장(5)보다 느리게: 방이 5m라 광장 빠르기면 한 걸음에 끝까지 감
@@ -173,6 +174,9 @@ export function createHomeView(canvas, o) {
   applyLook(me, o.look || {});
   me.setTag(o.nick || '', true);
   scene.add(me.group);
+  // 💬 빠른 채팅 말풍선 (광장과 같은 모양 · 3초) — 나와 다른 사람 모두
+  const newBub = (g) => { const b = bubble(); b.scale.multiplyScalar(1.4); g.add(b); return b; };
+  const meBub = { bub: newBub(me.group), bubT: -9 };
   const blobG = new THREE.CircleGeometry(0.36, 24), blobM = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.18, depthWrite: false });
   const blob = new THREE.Mesh(blobG, blobM); blob.rotation.x = -Math.PI / 2; blob.position.y = 0.06; scene.add(blob); // 발밑 그림자 (캐릭터 그룹 밖 — setOpacity가 진하게 바꾸지 않게)
   // 🚪 5단계 친구 놀러 오기: 같은 집에 있는 다른 사람 (homeVisit.js가 명단·걷기를 넘겨줌) — 받은 자리로 부드럽게 걸어감 (벽 검사 없음: 그 사람 화면이 이미 막음)
@@ -382,7 +386,9 @@ export function createHomeView(canvas, o) {
       f.c.hands?.sway(now, k, f.phase);
       f.c.tickOutfit(now, dt);
       if (f.emo) { if (f.moving) stopEmote(f); else tickEmote(f, now); }
+      if (f.bub.visible && now - f.bubT > 3) f.bub.visible = false;
     }
+    if (meBub.bub.visible && now - meBub.bubT > 3) meBub.bub.visible = false;
     if (mark.visible) mark.scale.setScalar(1 + Math.sin(now * 6) * 0.12);
     deco.tick(now);
     // 1인칭에서 가만히 서 있으면 몸이 시선을 따라감
@@ -464,7 +470,7 @@ export function createHomeView(canvas, o) {
           c.setHold(true);
           const b = new THREE.Mesh(blobG, blobM); b.rotation.x = -Math.PI / 2; b.position.y = 0.06;
           scene.add(c.group); scene.add(b);
-          f = { c, blob: b, x: spawn[0], z: spawn[1], yaw: 0, tx: spawn[0], tz: spawn[1], ty: 0, phase: 0, moving: false, emo: null, key: '' };
+          f = { c, blob: b, x: spawn[0], z: spawn[1], yaw: 0, tx: spawn[0], tz: spawn[1], ty: 0, phase: 0, moving: false, emo: null, key: '', bub: newBub(c.group), bubT: -9 };
           others.set(p.id, f);
         }
         if (f.key !== key) { f.key = key; applyLook(f.c, p.look || {}); f.c.setTag(p.nick || '', false, p.title || '', !!p.guest); }
@@ -480,6 +486,12 @@ export function createHomeView(canvas, o) {
       stopEmote(f);
       f.emo = { id: key, sound, play: null, t0: performance.now() / 1000 };
       return true;
+    },
+    // 💬 말풍선 (id = 'me' 이면 나)
+    say(id, text) {
+      const f = id === 'me' ? meBub : others.get(id);
+      if (!f) return;
+      f.bub.draw(text); f.bub.visible = true; f.bubT = performance.now() / 1000;
     },
     myPos: () => ({ x: st.x, z: st.z, yaw: st.yaw, moving: st.moving }),
     // 📸 다른 장면(sc, cm)을 px×px 사진 한 장으로 (6-5 폴라로이드 — 이 렌더러를 빌려 씀, 새 WebGL 안 만듦)

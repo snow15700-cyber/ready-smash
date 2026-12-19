@@ -918,7 +918,7 @@ dressHooks.gachaIntro = (count) => (plazaShown() ? gachaIntro(count) : null);
 // 점검·디버그용
 // 광장에 붙는 콘텐츠가 쓰는 광장 정보 (ui/plazaAddons.js)
 Object.assign(plazaApi, {
-  view, people: () => pz.people, seat: () => pz.seat, myId: () => myId,
+  view, people: () => pz.people, seat: () => pz.seat, myId: () => myId, chat: qc, // 💬 빠른 채팅 (🏠 내 집이 setHost로 빌려 씀)
   send: (m) => pz.link?.send({ ...m, id: myId }), sendInfo,
   raining: () => !!sky && /비|소나기/.test(sky.label?.() || ''),
   walkTo, pos: () => posAt(pz.myW, Date.now()), walkNear, boardNote, boardX: BOARD_X,

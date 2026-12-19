@@ -35,8 +35,10 @@ export function initQuickChat(deps) {
   box.className = 'qc-match pz-chat-m hidden';
   document.body.appendChild(box);
   let mode = 'plaza', mst = null; // mst = 경기 채팅 상태 (0.2초마다)
+  // 🏠 다른 화면이 잠깐 빌려 씀 (내 집 5단계 — setHost): { el(줄을 옮겨 붙일 곳 · .pz-chat), say(c), emote(key), ctx(), canKey() } | null
+  let host = null;
   const inMatch = () => mode === 'match';
-  const sayNow = (c) => (inMatch() ? deps.matchSay(c) : deps.say(c));
+  const sayNow = (c) => (inMatch() ? deps.matchSay(c) : host ? host.say(c) : deps.say(c));
   const paintMute = () => { mute.innerHTML = deps.muted() ? '<span>🔇</span>' : '<span>🔊</span>'; mute.title = deps.muted() ? '상대 말 꺼짐 (누르면 켜기)' : '상대 말 끄기'; };
   list.classList.add('pz-qlist');
 
@@ -74,7 +76,7 @@ export function initQuickChat(deps) {
     if (!sayNow(c)) return false;
     myLast = c;
     if (h) {
-      if (meaningOf(h.c) === 'invite' && meaningOf(String(c)) === 'accept') deps.accept(h.id, h.c);
+      if (!host && meaningOf(h.c) === 'invite' && meaningOf(String(c)) === 'accept') deps.accept(h.id, h.c); // 🏠 집에선 대답만 (걸어가기·탁구대 없음)
       heard = null;
     }
     dropPop();
@@ -112,7 +114,7 @@ export function initQuickChat(deps) {
     let head = cat.title || `${cat.ic} ${cat.name}`, sub = '', body = '';
     items = [];
     if (k === 1) {
-      const s = inMatch() ? matchList(mst?.pt, mst?.team) : sceneList(deps.ctx());
+      const s = inMatch() ? matchList(mst?.pt, mst?.team) : sceneList((host || deps).ctx());
       sub = `<span class="qs">${esc(s.label)}</span>`;
       items = s.list.map((c) => ({ c }));
       body = s.list.map((c, i) => row(i + 1, c, SLOT_Q[i])).join('');
@@ -132,7 +134,7 @@ export function initQuickChat(deps) {
           body += it ? `<button type="button" class="ql emo g-${it.grade}" data-qn="${i + 1}"><b>${i + 1}</b>${swatch(it)}<span>${esc(it.name)}</span></button>`
             : `<button type="button" class="ql off" disabled><b>${i + 1}</b><span>빈칸</span></button>`;
         });
-        body += `<button type="button" class="ql go" data-qdress>${ic('hand')} 옷장에서 바꾸기</button>`;
+        if (!host) body += `<button type="button" class="ql go" data-qdress>${ic('hand')} 옷장에서 바꾸기</button>`; // 🏠 집에선 옷장이 없음
       }
     } else {
       items = cat.list.map((c) => ({ c }));
@@ -154,7 +156,7 @@ export function initQuickChat(deps) {
   function choose(n) {
     const it = items[n - 1];
     if (!it) return false;
-    if (it.emo) { if (deps.emote(it.emo)) done(); return true; }
+    if (it.emo) { if ((host || deps).emote(it.emo)) done(); return true; }
     if (!it.c || !myPhrase(it.c)) return false;
     if (open === 2) { if (reply(it.c)) done(); return true; }
     if (sayNow(it.c)) { myLast = it.c; done(); }
@@ -176,10 +178,11 @@ export function initQuickChat(deps) {
     if (b) { e.stopPropagation(); choose(+b.dataset.qn); }
   });
   list.addEventListener('pointermove', poke, { passive: true });
+  function toggle() { if (barShown()) { byBtn = false; showBar(false); } else { byBtn = true; showBar(true); } }
   $('btn-say').addEventListener('click', (e) => {
     e.stopPropagation();
     deps.click();
-    if (barShown()) { byBtn = false; showBar(false); } else { byBtn = true; showBar(true); }
+    toggle();
   });
   document.addEventListener('pointerdown', (e) => { if (!inMatch() && !e.target.closest?.('.pz-chat')) { byBtn = false; showBar(false); } });
 
@@ -219,7 +222,7 @@ export function initQuickChat(deps) {
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     if (e.code === 'Escape' && (open !== null || (barShown() && !inMatch()))) { byBtn = false; showBar(false); return; }
     const m = /^(?:Digit|Numpad)([0-9])$/.exec(e.code);
-    if (!m || !(inMatch() ? mst?.gap && mst.left > 0 && !MATCH_OFF.has(+m[1]) || (open !== null && +m[1] >= 1 && +m[1] <= items.length) : deps.canKey())) return;
+    if (!m || !(inMatch() ? mst?.gap && mst.left > 0 && !MATCH_OFF.has(+m[1]) || (open !== null && +m[1] >= 1 && +m[1] <= items.length) : (host || deps).canKey())) return;
     const n = +m[1];
     e.preventDefault();
     if (open !== null && n >= 1 && n <= items.length) { choose(n); return; } // 목록이 열린 채 숫자 = 바로 보냄
@@ -237,8 +240,18 @@ export function initQuickChat(deps) {
       k2.classList.remove('hear'); void k2.offsetWidth; // 막대 다시 처음부터
       paintKeys();
       if (open === 2) render(2);
-      if (!inMatch() && callButtons(c)) showPop(heard); else if (pop && pop.id === p.id) dropPop();
+      if (!inMatch() && !host && callButtons(c)) showPop(heard); else if (pop && pop.id === p.id) dropPop();
     },
+    // 🏠 내 집(5단계): 키캡 줄·목록을 그 화면으로 옮겨 붙임 · null = 광장으로 되돌림
+    setHost(h) {
+      if (inMatch() || h === host) return;
+      dropPop(); closeList(); heard = null; byBtn = false;
+      host = h || null;
+      const to = host ? host.el : home;
+      to.prepend(bar); to.prepend(list);
+      showBar(false);
+    },
+    toggle,
     frame() { if (pop) place(); }, // 광장 매 프레임 (단추가 있을 때만 일함)
     close() { if (inMatch()) return; byBtn = false; showBar(false); },
     hide() { dropPop(); if (inMatch()) return; byBtn = false; showBar(false); }, // 광장을 떠날 때

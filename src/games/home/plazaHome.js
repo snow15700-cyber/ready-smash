@@ -18,6 +18,8 @@ import { myTitle } from '../../account.js';
 import { titleText } from '../../achievements.js';
 import { openHomeLink, makeHomeCode, cleanCode, cleanHome, cleanPos, showKey, HOME_MAX, OWNER_WAIT, DOOR, cleanDoor, KNOCK_WAIT, cleanIds, cleanNick } from './homeVisit.js';
 import { playUI } from '../../audio.js';
+import { myPhrase, phraseText } from '../../ui/plazaChat.js';
+import { logSay } from '../../ui/plazaLog.js';
 import { addon, addons, plazaApi, registerAddon } from '../../ui/plazaAddons.js';
 import { ISLAND_BUILDINGS, toWorld } from '../../campusLayout.js';
 import { watchIcons } from '../../emojiIcons.js';
@@ -182,6 +184,7 @@ function build() {
       <div class="hmt-sec">🐠 수조 속</div><div class="hmt-in"></div>
       <div class="hmt-sec">🎒 가방에서 넣기</div><div class="hmt-bag"></div>
       <p class="hmt-note">넣은 물고기는 팔 수 없고 가방으로 돌아오지 않아요 · 🌊 놓아주면 바다로 돌아가요(코인 없음)</p></div></div>
+    <div class="hm-chat qc-match pz-chat"><button type="button" class="hm-say">💬 채팅</button></div>
     <p class="hm-help"></p>
     <button type="button" class="hm-exit">🚪 광장으로</button>
     <div class="hm-door"><div class="hm-frame"><i class="hm-panel"><b></b></i></div></div>`;
@@ -193,6 +196,7 @@ function build() {
   cover.querySelector('.hm-emo').addEventListener('click', () => { playUI('click'); cover.classList.remove('ppl-on'); if (cover.classList.toggle('emo-on')) renderEmos(); });
   cover.querySelector('.hm-guests').addEventListener('click', () => { playUI('click'); cover.classList.remove('emo-on'); if (cover.classList.toggle('ppl-on')) renderPpl(); });
   cover.querySelector('.hm-ppl').addEventListener('click', onPplClick);
+  cover.querySelector('.hm-say').addEventListener('click', (e) => { e.stopPropagation(); playUI('click'); cover.classList.remove('emo-on', 'ppl-on'); plazaApi.chat?.toggle(); });
   cover.querySelector('.hm-knocks').addEventListener('click', (e) => {
     const b = e.target.closest('[data-yes],[data-no]'), id = b?.closest('[data-k]')?.dataset.k;
     if (!id) return;
@@ -736,6 +740,16 @@ function onHomeMsg(m) {
   const p = people.find((q) => q.id === m.id && shown(q.id));
   if (!p && m.k !== 'bye') return;
   if (m.k === 'p') { const a = cleanPos(m); if (a) view?.moveOther(p.id, a[0], a[1], a[2]); return; }
+  if (m.k === 'say') { // 💬 빠른 채팅 (번호 + 숫자만 → 글은 내가 만듦)
+    const text = phraseText(String(m.c), m.v);
+    const now = performance.now();
+    if (!text || now - (sayGot.get(p.id) ?? -9e9) < SAY_GAP * 0.9) return;
+    sayGot.set(p.id, now);
+    view?.say(p.id, text);
+    logSay(p.nick, text, p.guest);
+    plazaApi.chat?.heard(p, String(m.c), m.v, 0); // 2번 대답 대상
+    return;
+  }
   if (m.k === 'emo') {
     if (typeof m.e !== 'string' || m.e.length > 20 || !emoteSlots(p.look).includes('emote_' + m.e)) return;
     const now = performance.now();
@@ -799,13 +813,38 @@ function renderEmos() {
     : '<p>광장 옷장에서 감정표현을 골라 두면 여기서도 쓸 수 있어요</p>';
 }
 function doHomeEmote(key) {
-  if (!emoteSlots(myEquip()).includes('emote_' + key)) return;
+  if (!emoteSlots(myEquip()).includes('emote_' + key)) return false;
   const now = performance.now();
-  if (now - emoLast < 1500) return;
-  if (!view?.emote('me', key, true)) { hud.toast('멈춰 서서 해 주세요', 1400); return; }
+  if (now - emoLast < 1500) return false;
+  if (!view?.emote('me', key, true)) { hud.toast('멈춰 서서 해 주세요', 1400); return false; }
   emoLast = now;
   link?.send({ k: 'emo', e: key });
+  return true;
 }
+// 💬 집 안 빠른 채팅 (5단계) — 광장의 키캡 줄(ui/quickChat.js)을 집 화면으로 빌려 옴 · 보내는 건 광장과 같은 {k:'say', c, v} → 집 채널로
+const SAY_GAP = 2000;
+let sayT = -9e9;
+function homeSay(c) {
+  const p = myPhrase(String(c));
+  if (!p) return false;
+  const now = performance.now();
+  if (now - sayT < SAY_GAP) { hud.toast('잠깐만요, 조금 뒤에 말할 수 있어요', 1200); return false; }
+  sayT = now;
+  const m = { k: 'say', c: +c };
+  if (p.v) m.v = p.v;
+  link?.send(m);
+  view?.say('me', p.text);
+  logSay(myNick(), p.text, !account.loggedIn);
+  return true;
+}
+const chatHost = () => ({
+  el: cover.querySelector('.hm-chat'),
+  say: homeSay,
+  emote: (k) => doHomeEmote(k),
+  ctx: () => ({ scene: 'home' }),
+  canKey: () => inHome && !moving && !view?.deco.editing && !cover.classList.contains('tanking') && !cover.classList.contains('picking'),
+});
+const sayGot = new Map();
 
 async function enter() {
   if (inHome || moving) return;
@@ -869,6 +908,7 @@ async function go(plan, m) {
     setPov(false);
     view.start();
     if (m === 'own') openLink(hostCode, true); // 🚪 친구가 올 수 있게 집 채널을 엶
+    if (m !== 'model') plazaApi.chat?.setHost(chatHost()); // 💬 빠른 채팅 줄을 집 화면으로
     if (m === 'visit') onPeople(people); // 손님: 문 앞에서 이미 받은 명단 (주인이 없으면 기다리기 시작)
   } catch (e) {
     console.error(e);
@@ -893,6 +933,7 @@ async function leave(quiet = false, stay = false) {
   await wait(CLOSE_MS);
   closeTank();
   if (view?.deco.editing) view.deco.stop(true); // 저장 안 한 꾸미기는 버림
+  plazaApi.chat?.setHost(null); // 💬 채팅 줄을 광장으로 되돌림
   closeLink(mode === 'own'); // 주인이 나가면 손님에게 '나갔어요'
   hostCode = null; vis = null;
   for (const id of [...knocks.keys()]) dropKnock(id);

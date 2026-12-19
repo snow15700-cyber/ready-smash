@@ -207,3 +207,9 @@ html.lite-glass .hm-deco { backdrop-filter: none; -webkit-backdrop-filter: none;
 .hmk .hmk-yes { flex: 1; background: linear-gradient(135deg, #ff9a52, #f06a1f); }
 .hmk .hmk-no { padding: 0 14px; background: rgba(255,255,255,.14); }
 @keyframes hmkIn { from { opacity: 0; transform: translateY(-10px); } }
+/* 💬 집 안 빠른 채팅 (5단계): 광장 키캡 줄을 왼쪽 아래로 빌려 옴 (ui/quickChat.js setHost) — 모델 하우스·꾸미기 중엔 없음 */
+.home-cover .hm-chat { position: absolute; left: max(16px, env(safe-area-inset-left)); right: auto; bottom: max(18px, env(safe-area-inset-bottom)); transform: none; z-index: 3; align-items: flex-start; }
+.home-cover.model .hm-chat, .home-cover.editing .hm-chat { display: none; }
+.hm-say { height: 52px; padding: 0 24px; border-radius: 999px; border: 0; cursor: pointer; font: 700 17px var(--font-ui); color: #fff; background: var(--tt-blue-hi, #2f6bff); box-shadow: 0 6px 18px rgba(30,60,160,.3); }
+.hm-say:hover { filter: brightness(1.06); }
+.home-cover .pz-qbar button.qmute { display: none; }
