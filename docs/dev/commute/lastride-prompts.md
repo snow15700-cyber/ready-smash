@@ -1,173 +1,174 @@
-# ❄️ '마지막 퇴근길' 엔딩 컷 — AI 그림 프롬프트 (2단계, 12/17)
+# ❄️ '마지막 퇴근길' 엔딩 컷 — AI 그림 프롬프트 (2단계, 12/17 · 12/19 간접 원칙으로 고침)
 
-> `lastride.md` 10장(컷씬 A = 그림 한 장씩 + 천천히 확대 + 자막)용. 사용자가 뽑은 그림은 `docs/dev/ref/lastride/`에 넣어 주면, 그걸 목표로 맞춤.
-> **규칙: 얼굴은 절대 안 나옴**(손·뒷모습·실루엣·물건만). 대본 = `lastride-script.md`.
+> `lastride.md` 10장(컷씬 A = 그림 한 장씩 + 천천히 확대 + 자막)용. 사용자가 뽑은 그림은 `docs/dev/ref/lastride/`에 넣어 주면, 그걸 목표로 맞춤. 대본 = `lastride-script.md`.
 
-## 0. 그림체 — ✅ **1 붓결 유화로 확정(12/17 사용자)**. 1~4번 모든 컷은 장면 글 뒤에 그림체 1 꼬리 + 공통 꼬리말을 붙여서 뽑기.
-장면: ② 내일 봐 🎬 4 — 소파 위, 그의 떨리는 손 위에 살짝 얹힌 내 손.
+## 🕯️ 원칙: 사람 대신 흔적 (12/19 사용자 확정)
+- 그림에 **사람·손·몸·얼굴은 하나도 안 나온다.** 사람이 *있었던* 흔적만: 물건(신발·컵·폰), 자국(발자국·손자국·눌린 쿠션), 빛(문틈 불빛·창), 빈자리.
+- 행동과 감정은 **자막이 말하고**, 그림은 공간과 흔적만 보여 준다(겹치면 설명이 됨). 빈자리에 플레이어 자신이 들어가게.
+- 그래서 공통 꼬리말에 `no people, no hands, no human figures`를 넣었다. 그래도 손이 나오면 다시 뽑기.
 
-**공통 장면 글**
-```
-close-up of two hands on a sofa cushion at night, a woman's hand gently resting on top of a man's slightly trembling hand, warm lamp light from the left, cold blue snow light from a window on the right, a knitted blanket edge, quiet and intimate, no faces visible, no people's faces, cropped at the wrists
-```
-- **그림체 1 — 붓결 유화(따뜻한 그림책)**: 장면 글 뒤에 `, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9`
-- **그림체 2 — 잔잔한 애니메이션 배경**: 장면 글 뒤에 `, anime film background art style, soft cel shading, gentle film grain, melancholic winter night, delicate light, 16:9`
-- **그림체 3 — 게임과 같은 낮은 폴리곤**: 장면 글 뒤에 `, low-poly 3D render, rounded soft shapes, simple flat materials, gentle volumetric light, cozy miniature diorama look, 16:9`
+## 0. 그림체 — ✅ **1 붓결 유화로 확정(12/17 사용자)**
+- 장면 글 뒤에 붙는 꼬리: `, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9`
+- (고르기 때 버린 것: 2 잔잔한 애니메이션 배경, 3 낮은 폴리곤)
 
 **공통 꼬리말 (모든 프롬프트 끝에 붙이기)**
 ```
-, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
+, no people, no hands, no human figures, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
 ```
 
 ## ✂️ 바로 붙여넣기 (그림 1장 = 아래 한 칸 통째로 복사)
 > 아래 칸 하나가 그림 한 장이에요. 칸 안의 글을 **통째로 복사해서 그대로** 붙여넣으면 돼요(장면 + 붓결 유화 + 공통 꼬리말이 이미 다 합쳐져 있음). 뽑은 그림 이름은 칸 제목처럼 `1-1.png`, `2-4.png` … 로 저장해 주세요.
+> 🔁 = 간접 원칙으로 바뀐 장면(12/19). 엔딩 ③은 **3-2·3-3만 다시 뽑기**(3-1·3-4·3-5는 받은 그림 그대로).
 
 ### ① 같은 담요
 
-**1-1.png**
+**1-1.png** 🔁
 ```
-an apartment front door opening from inside onto a snowy dark hallway, warm yellow light spilling out, only a man's slippers and lower legs visible in the doorway, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
-```
-
-**1-2.png**
-```
-close-up of a man's two hands wrapping around a woman's cold red hands, snowflakes melting on her coat sleeve, warm indoor light, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
+a snowy apartment hallway at night, a single line of fresh footprints in the snow ending at a closed front door, a thin line of warm yellow light glowing under the door, empty and quiet, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no people, no hands, no human figures, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
 ```
 
-**1-3.png**
+**1-2.png** 🔁
 ```
-two people seen from behind sharing one blanket by a large window, silhouettes only, a snowy city at night outside with many warm lit windows, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
-```
-
-**1-4.png**
-```
-close-up of two hands with interlocked fingers outside a blanket, through the window behind them city lights are going out one by one, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
+an apartment entryway floor, a pair of wet snow-covered women's boots placed right next to a pair of men's indoor slippers, a small puddle of melting snow, warm indoor light, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no people, no hands, no human figures, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
 ```
 
-**1-5.png**
+**1-3.png** 🔁
 ```
-macro shot of a window pane with frost spreading across it, two handprints on the glass, soft white light behind, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
+a windowsill at night with two mugs side by side, two thin threads of steam rising and merging into one, the edge of a knitted blanket, a snowy city with many warm lit windows outside, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no people, no hands, no human figures, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
+```
+
+**1-4.png** 🔁
+```
+a large window at night, outside the snowy city lights are going out one by one into darkness, in the glass only the reflection of one small warm lamp inside the room remains, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no people, no hands, no human figures, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
+```
+
+**1-5.png** 🔁
+```
+macro shot of a window pane with frost slowly spreading across it, two faint handprints on the glass fading under the frost, soft white light behind, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no people, no hands, no human figures, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
 ```
 
 ### ② 내일 봐
 
-**2-1.png**
+**2-1.png** 🔁
 ```
-an apartment door half open, warm light inside, a woman's snowy boots stepping in, seen from behind at knee height, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
+an apartment door half open with warm light inside, a pair of snowy women's boots just taken off at the threshold, melting snow on the doormat, empty hallway, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no people, no hands, no human figures, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
 ```
 
 **2-2.png**
 ```
-two bowls of overcooked instant ramen on a small table, steam gone, two pairs of chopsticks, warm lamp light, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
+two bowls of overcooked instant ramen on a small table, steam gone, two pairs of chopsticks, warm lamp light, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no people, no hands, no human figures, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
 ```
 
-**2-3.png**
+**2-3.png** 🔁
 ```
-two people sitting side by side on a sofa seen from the knees down, their hands near each other on the cushion, snow window light, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
-```
-
-**2-4.png**
-```
-close-up of two hands on a sofa cushion at night, a woman's hand gently resting on top of a man's slightly trembling hand, warm lamp light from the left, cold blue snow light from a window on the right, a knitted blanket edge, quiet and intimate, no faces visible, no people's faces, cropped at the wrists, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
+an empty sofa at night seen from the side, one knitted blanket draped across both seats, two indentations in the cushions close together with a small gap between them, cold blue snow light from a window, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no people, no hands, no human figures, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
 ```
 
-**2-5.png**
+**2-4.png** 🔁
 ```
-a smartphone lying on a coffee table, screen glowing in a dark room, a messaging app with an unsent typed message, a man's hand resting nearby as if asleep, blurred text, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
+two glasses of water on a low table at night, the surface of one glass trembling with tiny ripples while the other is perfectly still, warm lamp light from the left, cold blue snow light from a window on the right, a knitted blanket edge, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no people, no hands, no human figures, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
 ```
 
-**2-6.png**
+**2-5.png** 🔁
 ```
-a woman's hand holding a smartphone in a dark room, screen glow on her fingers, a short typed message not yet sent, a small alarm icon at the top of the screen, blurred text, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
+a smartphone lying face up on a coffee table in a dark room, the screen glowing, a messaging app with a long typed message left unsent in the input box, blurred text, a blanket falling off the sofa edge, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no people, no hands, no human figures, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
+```
+
+**2-6.png** 🔁
+```
+a second smartphone lying on the other end of a dark sofa, its screen glowing faintly, a very short typed message left unsent in the input box, blurred text, the two screens' glows facing away from each other, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no people, no hands, no human figures, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
 ```
 
 ### ③ 닿지 않는 길
 
-**3-1.png**
+**3-1.png** ✅ 받음
 ```
-a small car half buried in snow on an empty dark road at night, only a faint interior light glowing inside, heavy blizzard, lonely and tragic, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
-```
-
-**3-2.png**
-```
-a smartphone map screen in a dark car, two dots on a white snowy map with a dotted line between them, distance label, a woman's thumb near the screen, blurred text, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
+a small car half buried in snow on an empty dark road at night, only a faint interior light glowing inside, heavy blizzard, lonely and tragic, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no people, no hands, no human figures, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
 ```
 
-**3-3.png**
+**3-2.png** 🔁
 ```
-a woman's hand pressed against a frosted car windshield from inside, wiping a small clear patch, outside only a white wall of snow, desperate and quiet, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
-```
-
-**3-4.png**
-```
-a smartphone lying on a car seat during an active phone call that has lasted a long time, the in-call screen shows only a large call duration timer at the top and a single red end-call button at the bottom, no green answer button, no incoming call screen, the screen is the only light in a dark freezing car, frost creeping on the screen edges, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
+a smartphone in a dashboard holder inside a dark car, the map screen shows two dots on a white snowy map with a dotted line between them, distance label, a frosted windshield behind, blurred text, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no people, no hands, no human figures, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
 ```
 
-**3-5.png**
+**3-3.png** 🔁
 ```
-a smartphone map screen, two dots far apart on a white map, one dot no longer moving, cold blue light, deeply sad, blurred text, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
+the inside of a frosted car windshield, a small clear patch wiped earlier with faint finger streaks, frost slowly creeping back over it, outside only a white wall of snow, desperate and quiet, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no people, no hands, no human figures, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
+```
+
+**3-4.png** ✅ 받음
+```
+a smartphone lying on a car seat during an active phone call that has lasted a long time, the in-call screen shows only a large call duration timer at the top and a single red end-call button at the bottom, no green answer button, no incoming call screen, the screen is the only light in a dark freezing car, frost creeping on the screen edges, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no people, no hands, no human figures, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
+```
+
+**3-5.png** ✅ 받음
+```
+a smartphone map screen, two dots far apart on a white map, one dot no longer moving, cold blue light, deeply sad, blurred text, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no people, no hands, no human figures, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
 ```
 
 ### ④ 식탁의 불빛
 
-**4-1.png**
+**4-1.png** 🔁
 ```
-a family home entryway, a father's leather shoes, a mother's slippers and a young woman's snowy boots placed together, the edge of an apron visible, warm light, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
+a family home entryway, a father's leather shoes, a mother's slippers and a young woman's snowy boots placed together side by side, warm light, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no people, no hands, no human figures, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
 ```
 
 **4-2.png**
 ```
-a Korean family dinner table with a pot of kimchi stew, three spoons, a TV remote put down beside a dark TV, warm kitchen light, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
+a Korean family dinner table with a pot of kimchi stew, three spoons, a TV remote put down beside a dark TV, warm kitchen light, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no people, no hands, no human figures, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
 ```
 
-**4-3.png**
+**4-3.png** 🔁
 ```
-close-up of a mother's hand placing a piece of rolled omelette into a daughter's rice bowl, only hands visible, warm and tender, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
+close-up of a rice bowl at a family dinner table with one extra piece of rolled omelette placed on top of the rice, a pair of chopsticks resting on the bowl edge, warm and tender, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no people, no hands, no human figures, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
 ```
 
-**4-4.png**
+**4-4.png** 🔁
 ```
-under a dinner table, a smartphone on a woman's lap showing a few messages, warm light from above, blurred text, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
+a smartphone lying face up on a dinner table beside a rice bowl, a few messages glowing on the screen, warm light from above, blurred text, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no people, no hands, no human figures, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
 ```
 
 **4-5.png**
 ```
-a small house seen from outside in heavy snow at night, one warm yellow kitchen window glowing, quiet and safe, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
+a small house seen from outside in heavy snow at night, one warm yellow kitchen window glowing, quiet and safe, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no people, no hands, no human figures, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
 ```
 
+## 장면 글만 모아 보기
+
 ## 1. 엔딩 ① 같은 담요 (5컷)
-1. `an apartment front door opening from inside onto a snowy dark hallway, warm yellow light spilling out, only a man's slippers and lower legs visible in the doorway`
-2. `close-up of a man's two hands wrapping around a woman's cold red hands, snowflakes melting on her coat sleeve, warm indoor light`
-3. `two people seen from behind sharing one blanket by a large window, silhouettes only, a snowy city at night outside with many warm lit windows`
-4. `close-up of two hands with interlocked fingers outside a blanket, through the window behind them city lights are going out one by one`
-5. `macro shot of a window pane with frost spreading across it, two handprints on the glass, soft white light behind`
+1. `a snowy apartment hallway at night, a single line of fresh footprints in the snow ending at a closed front door, a thin line of warm yellow light glowing under the door, empty and quiet`
+2. `an apartment entryway floor, a pair of wet snow-covered women's boots placed right next to a pair of men's indoor slippers, a small puddle of melting snow, warm indoor light`
+3. `a windowsill at night with two mugs side by side, two thin threads of steam rising and merging into one, the edge of a knitted blanket, a snowy city with many warm lit windows outside`
+4. `a large window at night, outside the snowy city lights are going out one by one into darkness, in the glass only the reflection of one small warm lamp inside the room remains`
+5. `macro shot of a window pane with frost slowly spreading across it, two faint handprints on the glass fading under the frost, soft white light behind`
 
 ## 2. 엔딩 ② 내일 봐 (6컷)
-1. `an apartment door half open, warm light inside, a woman's snowy boots stepping in, seen from behind at knee height`
+1. `an apartment door half open with warm light inside, a pair of snowy women's boots just taken off at the threshold, melting snow on the doormat, empty hallway`
 2. `two bowls of overcooked instant ramen on a small table, steam gone, two pairs of chopsticks, warm lamp light`
-3. `two people sitting side by side on a sofa seen from the knees down, their hands near each other on the cushion, snow window light`
-4. (0번 그림체 고르기 장면과 같음)
-5. `a smartphone lying on a coffee table, screen glowing in a dark room, a messaging app with an unsent typed message, a man's hand resting nearby as if asleep, blurred text`
-6. `a woman's hand holding a smartphone in a dark room, screen glow on her fingers, a short typed message not yet sent, a small alarm icon at the top of the screen, blurred text`
+3. `an empty sofa at night seen from the side, one knitted blanket draped across both seats, two indentations in the cushions close together with a small gap between them, cold blue snow light from a window`
+4. `two glasses of water on a low table at night, the surface of one glass trembling with tiny ripples while the other is perfectly still, warm lamp light from the left, cold blue snow light from a window on the right, a knitted blanket edge`
+5. `a smartphone lying face up on a coffee table in a dark room, the screen glowing, a messaging app with a long typed message left unsent in the input box, blurred text, a blanket falling off the sofa edge`
+6. `a second smartphone lying on the other end of a dark sofa, its screen glowing faintly, a very short typed message left unsent in the input box, blurred text, the two screens' glows facing away from each other`
 
-## 3. 엔딩 ③ 닿지 않는 길 (5컷 — 가장 슬프게)
+## 3. 엔딩 ③ 닿지 않는 길 (5컷)
 1. `a small car half buried in snow on an empty dark road at night, only a faint interior light glowing inside, heavy blizzard, lonely and tragic`
-2. `a smartphone map screen in a dark car, two dots on a white snowy map with a dotted line between them, distance label, a woman's thumb near the screen, blurred text`
-3. `a woman's hand pressed against a frosted car windshield from inside, wiping a small clear patch, outside only a white wall of snow, desperate and quiet`
-4. `a smartphone on a car seat showing an ongoing call timer, the screen is the only light in a dark freezing car, frost creeping on the screen edges`
+2. `a smartphone in a dashboard holder inside a dark car, the map screen shows two dots on a white snowy map with a dotted line between them, distance label, a frosted windshield behind, blurred text`
+3. `the inside of a frosted car windshield, a small clear patch wiped earlier with faint finger streaks, frost slowly creeping back over it, outside only a white wall of snow, desperate and quiet`
+4. `a smartphone lying on a car seat during an active phone call that has lasted a long time, the in-call screen shows only a large call duration timer at the top and a single red end-call button at the bottom, no green answer button, no incoming call screen, the screen is the only light in a dark freezing car, frost creeping on the screen edges`
 5. `a smartphone map screen, two dots far apart on a white map, one dot no longer moving, cold blue light, deeply sad, blurred text`
 
 ## 4. 엔딩 ④ 식탁의 불빛 (5컷)
-1. `a family home entryway, a father's leather shoes, a mother's slippers and a young woman's snowy boots placed together, the edge of an apron visible, warm light`
+1. `a family home entryway, a father's leather shoes, a mother's slippers and a young woman's snowy boots placed together side by side, warm light`
 2. `a Korean family dinner table with a pot of kimchi stew, three spoons, a TV remote put down beside a dark TV, warm kitchen light`
-3. `close-up of a mother's hand placing a piece of rolled omelette into a daughter's rice bowl, only hands visible, warm and tender`
-4. `under a dinner table, a smartphone on a woman's lap showing a few messages, warm light from above, blurred text`
+3. `close-up of a rice bowl at a family dinner table with one extra piece of rolled omelette placed on top of the rice, a pair of chopsticks resting on the bowl edge, warm and tender`
+4. `a smartphone lying face up on a dinner table beside a rice bowl, a few messages glowing on the screen, warm light from above, blurred text`
 5. `a small house seen from outside in heavy snow at night, one warm yellow kitchen window glowing, quiet and safe`
 
 ## 받은 그림 (`docs/dev/ref/lastride/`)
 - ✅ **엔딩 ③ 5장 `3-1`~`3-5.webp`**(12/19, 2000×1125). 게임에 넣을 때 할 일: 오른쪽 아래 ✦ 표시 가리기(살짝 확대·잘라 내기) · 폰 화면 속 흐린 글자 자리 위에 진짜 글자를 코드로 얹기(3-2·3-5 지도 = '2.4km'·'1.2km', 3-4 통화 = 시간 숫자가 올라감) · 웹용으로 줄이기(한 장 150KB 이하).
+  - 3-2(엄지손가락)·3-3(손)은 사람이 나와서 **다시 뽑기**(12/19 간접 원칙).
   - 3-1 차 안 불빛이 촛불 — 대본의 '실내등'을 '촛불 하나'로 바꿔도 좋음(사용자 확인).
   - 3-4 ✅ 다시 뽑음(12/19): 통화 중 화면(빨간 끊기 단추 하나 + `00:48:12`). ✦ 표시가 오른쪽 아래에 **2개**(하나는 조금 위) — 둘 다 가리기. 통화 시간은 그림 숫자 자리에 코드로 **48:12부터 1초씩 올라가게**(🎬 5에서도 계속, 사용자와 정함 12/19).
 
 ## 남은 일
-- 엔딩 ①·②·④ 뽑기(사용자).
+- 엔딩 ①·②·④ 뽑기 + ③ 3-2·3-3 다시 뽑기(사용자, 간접 원칙 프롬프트로).
