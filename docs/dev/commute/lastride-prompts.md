@@ -100,7 +100,7 @@ a woman's hand pressed against a frosted car windshield from inside, wiping a sm
 
 **3-4.png**
 ```
-a smartphone on a car seat showing an ongoing call timer, the screen is the only light in a dark freezing car, frost creeping on the screen edges, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
+a smartphone lying on a car seat during an active phone call that has lasted a long time, the in-call screen shows only a large call duration timer at the top and a single red end-call button at the bottom, no green answer button, no incoming call screen, the screen is the only light in a dark freezing car, frost creeping on the screen edges, soft oil painting with visible brush strokes, warm and melancholic, muted palette with amber and pale blue, cinematic composition, 16:9, no text, no letters, no watermark, no visible faces, 16:9 aspect ratio, high detail
 ```
 
 **3-5.png**
@@ -167,7 +167,7 @@ a small house seen from outside in heavy snow at night, one warm yellow kitchen 
 ## 받은 그림 (`docs/dev/ref/lastride/`)
 - ✅ **엔딩 ③ 5장 `3-1`~`3-5.webp`**(12/19, 2000×1125). 게임에 넣을 때 할 일: 오른쪽 아래 ✦ 표시 가리기(살짝 확대·잘라 내기) · 폰 화면 속 흐린 글자 자리 위에 진짜 글자를 코드로 얹기(3-2·3-5 지도 = '2.4km'·'1.2km', 3-4 통화 = 시간 숫자가 올라감) · 웹용으로 줄이기(한 장 150KB 이하).
   - 3-1 차 안 불빛이 촛불 — 대본의 '실내등'을 '촛불 하나'로 바꿔도 좋음(사용자 확인).
-  - 3-4 폰이 '전화 오는 화면'(초록 받기 단추)처럼 그려짐 → 초록 단추를 가리거나 '통화 중' 화면으로 다시 뽑을지 사용자 확인.
+  - 3-4 폰이 '전화 오는 화면'(초록 받기 단추)처럼 그려짐 → **다시 뽑기(12/19 사용자)**, 프롬프트 고침(빨간 끊기 단추 하나 + 통화 시간만).
 
 ## 남은 일
 - 엔딩 ①·②·④ 뽑기(사용자).
