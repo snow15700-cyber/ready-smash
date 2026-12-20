@@ -49,7 +49,7 @@ const setWatch = (on) => { iWatch = on; try { on ? sessionStorage.setItem(SS_WAT
 // 내 작업 상태 (라운드 바뀔 때 초기화, Esc 접기·펴기 때는 그대로 유지)
 let roundKey = '', autoSubKey = '';
 let draftPrompt = '', draftGuess = '', draftChat = '';
-let myStrokes = [], curColor = 0, curWidth = 1, erasing = false, wordHidden = false;
+let myStrokes = [], curColor = 0, curWidth = 1, curTool = 'pen', erasing = false, wordHidden = false;
 let isDrawing = false, typing = false, lastChat = 0, lastRest = 0, lastLimitToast = 0;
 const chatAt = new Map();
 
@@ -488,7 +488,7 @@ function hostTick() {
     if (S.ph === 'awards' && S.sv && S.svVote && !S.res) {
       const allVoted = S.order.every((id) => !present(id) || S.voted.includes(id));
       if (allVoted && !earlyAt) earlyAt = now + 400;
-      if (((earlyAt && now >= earlyAt) || (awStartAt && now - awStartAt > 18500)) && now - lastTallyTry > 1500) {
+      if (((earlyAt && now >= earlyAt) || (awStartAt && now - awStartAt > 2200)) && now - lastTallyTry > 1000) {
         lastTallyTry = now;
         tallyAwards();
       }
@@ -593,7 +593,7 @@ function syncRoundState() {
   const rk = `${S.gid}:${S.r}`;
   if (rk !== roundKey) {
     roundKey = rk;
-    draftPrompt = ''; draftGuess = ''; myStrokes = []; wordHidden = false; erasing = false;
+    draftPrompt = ''; draftGuess = ''; myStrokes = []; wordHidden = false; erasing = false; curTool = 'pen';
   }
 }
 
@@ -963,7 +963,9 @@ function workHtml() {
   if (S.ph === 'draw') {
     const word = prev ? (prev.by && isHidden(nameOf(prev.by)) ? '숨긴 사람의 제시어' : isBadText(prev.tx) ? '●●●' : prev.tx) : '';
     const swHtml = PALETTE.map((c, i) => `<button class="tl-sw${!erasing && curColor === i ? ' on' : ''}" data-tl-c="${i}" style="background:${c}" title="색 ${i + 1}"${done ? ' disabled' : ''}></button>`).join('');
-    const wdHtml = WIDTHS.map((w, i) => `<button class="tl-wd${!erasing && curWidth === i ? ' on' : ''}" data-tl-w="${i}" title="굵기 ${w}"${done ? ' disabled' : ''}><i style="width:${w + 3}px;height:${w + 3}px"></i></button>`).join('');
+    const wdHtml = WIDTHS.map((w, i) => `<button class="tl-wd${!erasing && curTool !== 'fill' && curWidth === i ? ' on' : ''}" data-tl-w="${i}" title="굵기 ${w}"${done ? ' disabled' : ''}><i style="width:${w + 3}px;height:${w + 3}px"></i></button>`).join('');
+    const tools = [['pen', '펜'], ['line', '선'], ['rect', '네모'], ['circle', '원'], ['fill', '채우기']];
+    const toolHtml = tools.map(([id, lb]) => `<button class="tl-btn sm${!erasing && curTool === id ? ' on' : ''}" data-tl-t="${id}"${done ? ' disabled' : ''}>${lb}</button>`).join('');
     return `<div class="tl-main">
       <div class="tl-word"><span>${wordHidden ? '🔒 제시어 가려짐' : prev ? `제시어: <b>“${esc(word)}”</b>` : '제시어 불러오는 중…'}</span><button id="tl-hide-w">${wordHidden ? '보기' : '가리기'}</button></div>
       <div class="tl-fig">
@@ -972,7 +974,7 @@ function workHtml() {
       </div>
       <div class="tl-dtools">
         <div class="tl-drow">${swHtml}<span class="tl-sep"></span>${wdHtml}<span class="tl-sep"></span><button class="tl-btn sm${erasing ? ' on' : ''}" id="tl-erase"${done ? ' disabled' : ''}>지우개</button></div>
-        <div class="tl-drow"><button class="tl-btn sm" id="tl-undo" title="되돌리기 (Ctrl+Z)"${done ? ' disabled' : ''}>↶ 되돌리기</button><button class="tl-btn sm" id="tl-clear"${done ? ' disabled' : ''}>지우기</button><button class="tl-btn sm pri${done ? ' done' : ''}" id="tl-sub-btn" style="margin-left:auto">${done ? '☑ 제출됨 (수정)' : '제출하기'}</button></div>
+        <div class="tl-drow">${toolHtml}<span class="tl-sep"></span><button class="tl-btn sm" id="tl-undo" title="되돌리기 (Ctrl+Z)"${done ? ' disabled' : ''}>↶</button><button class="tl-btn sm" id="tl-clear"${done ? ' disabled' : ''}>지우기</button><button class="tl-btn sm pri${done ? ' done' : ''}" id="tl-sub-btn" style="margin-left:auto">${done ? '☑ 제출됨 (수정)' : '제출하기'}</button></div>
       </div>
     </div>`;
   }
@@ -1159,6 +1161,7 @@ function drawCanvases(g) {
         strokes: myStrokes,
         color: curColor,
         width: curWidth,
+        tool: curTool,
         erasing,
         disabled: !inGame() || S.done.includes(myBookOf(S)),
       }), {
@@ -1258,7 +1261,8 @@ function bindEvents(g, keepId, keepPos) {
   };
   if ($('tl-hide-w')) $('tl-hide-w').onclick = () => { wordHidden = !wordHidden; render(); };
   g.querySelectorAll('[data-tl-c]').forEach((el) => { el.onclick = () => { curColor = +el.dataset.tlC; erasing = false; render(); }; });
-  g.querySelectorAll('[data-tl-w]').forEach((el) => { el.onclick = () => { curWidth = +el.dataset.tlW; render(); }; });
+  g.querySelectorAll('[data-tl-w]').forEach((el) => { el.onclick = () => { curWidth = +el.dataset.tlW; erasing = false; render(); }; });
+  g.querySelectorAll('[data-tl-t]').forEach((el) => { el.onclick = () => { curTool = el.dataset.tlT; erasing = false; render(); }; });
   if ($('tl-erase')) $('tl-erase').onclick = () => { erasing = !erasing; render(); };
   if ($('tl-undo')) $('tl-undo').onclick = undoStroke;
   if ($('tl-clear')) $('tl-clear').onclick = () => {
@@ -1345,7 +1349,7 @@ async function moreMenu(id) {
 function resetState() {
   S = null; idle.chat = []; idle.cc = 0; cache.clear(); shownHidden.clear();
   roundKey = ''; autoSubKey = ''; draftPrompt = draftGuess = draftChat = '';
-  myStrokes = []; curColor = 0; curWidth = 1; erasing = false; wordHidden = false; isDrawing = false;
+  myStrokes = []; curColor = 0; curWidth = 1; curTool = 'pen'; erasing = false; wordHidden = false; isDrawing = false;
   svJoinedGid = ''; svDealtGid = ''; svVotedGid = ''; svTallyGid = ''; svStartAt = 0; awStartAt = 0; lastDealTry = 0; lastTallyTry = 0;
   openingVote = false; voteBusy = false; tallying = false; myPickDraw = ''; myPickGuess = ''; myCoinRes = null;
   until = 0; earlyAt = 0; nextUntil = 0; away = []; rdy = []; tblOpen = null;
