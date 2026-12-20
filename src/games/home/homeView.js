@@ -15,6 +15,7 @@ import { playEmoteSfx } from '../../audio.js';
 import { bubble } from '../../crowd.js';
 import { createHomeCats } from './homeCat.js';
 import { buildRoof } from './roofs.js';
+import { makeArrive } from './homeArrive.js';
 
 export const HOME_CAM = { dist: 6.2, minDist: 2.4, maxDist: 11, pitch: 0.6, minPitch: 0.16, maxPitch: 1.3, lookY: 1.0, follow: 1.4, fpEyeY: 1.3, fpMinPitch: -0.6, fpMaxPitch: 0.8, fpFov: 70 };
 export const HOME_SPEED = 3.4; // m/s — 광장(5)보다 느리게: 방이 5m라 광장 빠르기면 한 걸음에 끝까지 감
@@ -191,6 +192,14 @@ export function createHomeView(canvas, o) {
     const [hs, hg, hi] = a.light.hemi; hemi.color.set(hs); hemi.groundColor.set(hg); hemi.intensity = hi;
     sun.color.set(a.light.sun[0]); sun.intensity = a.light.sun[1];
   }).catch((e) => console.warn('[집 바깥 배경 시안 실패]', e));
+  let drive = null, skipBtn = null; // 🚗 ⑤ 도착 장면 (homeArrive.js) · 건너뛰기 단추
+  function showSkip() {
+    skipBtn = document.createElement('button');
+    skipBtn.textContent = '건너뛰기 ⏭';
+    skipBtn.style.cssText = 'position:absolute;right:16px;top:16px;z-index:5;padding:7px 14px;border:0;border-radius:999px;background:rgba(20,30,45,.55);color:#fff;font:600 13px/1 inherit;cursor:pointer;backdrop-filter:blur(6px)';
+    skipBtn.onclick = (e) => { e.stopPropagation(); drive?.skip(); };
+    canvas.parentElement?.appendChild(skipBtn);
+  }
   let village = null, timeKind = null; // 🌙 밤·노을 창밖이면 마을도 밤 (이웃 창 불·가로등 빛)
   // 🏘️ 마을 시안 (home.md 8단계, 12/20): 주소 ?village=1 → 이웃 집·찻길·울타리 (초록 땅 대신)
   //  12/20 언덕 마을(AI 그림 V-1~V-7): ?village=1 = 언덕 마을(homeHill.js) · ?village=flat = 예전 평지 마을(비교)
@@ -201,6 +210,8 @@ export function createHomeView(canvas, o) {
     scene.add(v.root); ground.visible = false;
     village = v; v.setTime(timeKind); if (/[?&]debug=1/.test(location.search)) window.__homeVillage = v; // 시험용 (canalSpot 등)
     if (v.bake) console.info('[마을 합치기]', v.bake);
+    // 🚗 ⑤ 도착 장면 (언덕 마을만 · ?arrive=0 = 끔)
+    if (!/[?&]arrive=0/.test(location.search)) { drive = makeArrive(v, garage.userData.car, o.car || 'roadster', scene); if (drive) { showSkip(); if (/[?&]debug=1/.test(location.search)) window.__homeDrive = drive; } }
     scene.fog.far = Math.max(scene.fog.far, v.fogFar ?? 95); camera.far = Math.max(camera.far, v.camFar ?? 260); camera.updateProjectionMatrix();
   }).catch((e) => console.warn('[마을 시안 실패]', e));
   // 🪟 마법 창 시안 (home.md 8단계, 12/20): 주소 ?homewin=beach|snow|commute|evening|picnic|cyber → 집 '안쪽'에서 보이는 유리에만 경기장이 보임 (바깥은 그대로)
@@ -396,6 +407,7 @@ export function createHomeView(canvas, o) {
   let pinch0 = 0, pd0 = 0, on = false;
   const onDown = (e) => {
     if (!on) return;
+    if (drive) { drive.skip(); return; } // 🚗 도착 장면 중 = 누르면 건너뛰기
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now(), btn: e.button, moved: false });
     try { canvas.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
     if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pd0 = Math.hypot(a.x - b.x, a.y - b.y) || 1; pinch0 = cam.dist; for (const p of ptrs.values()) p.moved = true; }
@@ -447,6 +459,7 @@ export function createHomeView(canvas, o) {
       if (e.code === 'Delete' || e.code === 'Backspace') { e.preventDefault(); deco.stow(); return; }
     }
     if (!on || !k || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
+    if (drive) { drive.skip(); return; }
     if (e.code.startsWith('Arrow')) e.preventDefault();
     keys.add(k);
   };
@@ -565,10 +578,13 @@ export function createHomeView(canvas, o) {
     const k = cam.init ? 1 - Math.exp(-dt * (F ? 4 : cam.fpK > 0.8 ? 24 : 10)) : 1; // 차고 보기는 천천히 날아감
     cam.pos.lerp(tv.set(px, py, pz), k); cam.look.lerp(tv.set(lx, ly, lz), k); cam.init = true;
     camera.position.copy(cam.pos); camera.lookAt(cam.look);
+    const dv = drive?.tick(dt, cam.pos, cam.look); // 🚗 도착 장면: 차 따라가는 카메라 → 끝에 평소 카메라로
+    if (dv) { camera.position.copy(dv.pos); camera.lookAt(dv.look); g.visible = false; blob.visible = false; }
+    else if (drive) { drive = null; skipBtn?.remove(); skipBtn = null; }
     const baseFov = Math.min(80, Math.max(55, (2 * Math.atan(Math.tan(0.4) / camera.aspect) * 180) / Math.PI));
     const fov = baseFov + (Math.max(baseFov, HOME_CAM.fpFov) - baseFov) * fpE;
     if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
-    tickRoof(fpE);
+    tickRoof(dv ? Math.max(fpE, 1 - dv.b) : fpE); // 도착 장면 동안은 지붕 보임 (밖에서 보는 집)
     // 가리는 벽 흐리게 (1인칭이면 다 보이게 — 벽이 바로 앞에 있으니)
     const cp = [cam.pos.x, cam.pos.z], mp = [ox, oz];
     for (const W of tall) {
@@ -578,7 +594,7 @@ export function createHomeView(canvas, o) {
         const dx = cp[0] - W.mid[0], dz = cp[1] - W.mid[1], f = (dx * W.out[0] + dz * W.out[1]) / (Math.hypot(dx, dz) || 1);
         W.on = W.on ? f > 0.04 : f > 0.12; face = W.on;
       }
-      const want = cam.fpK < 0.5 && (face || near || segCross(cp, mp, W.a, W.b)) ? WALL_FADE : 1;
+      const want = cam.fpK < 0.5 && !(dv && dv.b < 0.5) && (face || near || segCross(cp, mp, W.a, W.b)) ? WALL_FADE : 1;
       if (Math.abs(W.k - want) < 0.005) continue;
       W.k += (want - W.k) * (1 - Math.exp(-dt * 10));
       if (Math.abs(W.k - want) < 0.01) W.k = want;
@@ -604,7 +620,7 @@ export function createHomeView(canvas, o) {
     dispose() {
       this.stop();
       disposed = true;
-      win.bar?.remove();
+      win.bar?.remove(); skipBtn?.remove(); drive?.dispose();
       deco.dispose();
       for (const id of [...others.keys()]) dropOther(id);
       cats.dispose();
