@@ -66,7 +66,9 @@ function cobbles(p, x0, z0, x1, z1, seed = 3) {
   const inst = new THREE.InstancedMesh(geo, toon(0xffffff), pts.length);
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), c = new THREE.Color();
   pts.forEach(([x, z, s, a], i) => {
-    Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), a * 6); M.compose(new THREE.Vector3(x, 0.03, z), Q, new THREE.Vector3(s, 0.05, s * 0.9)); inst.setMatrixAt(i, M);
+    // 이웃 돌끼리 살짝 겹침 → 윗면 높이를 돌마다 몇 mm씩 다르게 (같은 높이면 겹친 곳이 깜빡임 — 12/20 사용자 '차고 앞 바닥 깜빡임')
+    const hy = 0.05 + ((a * 977) % 1) * 0.025;
+    Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), a * 6); M.compose(new THREE.Vector3(x, hy / 2 + 0.005, z), Q, new THREE.Vector3(s, hy, s * 0.9)); inst.setMatrixAt(i, M);
     c.set(a < 0.5 ? T.stone : T.stone2); inst.setColorAt(i, c);
   });
   inst.receiveShadow = true; p.add(inst);

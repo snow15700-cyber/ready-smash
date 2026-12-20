@@ -293,7 +293,8 @@ export function buildHillVillage(kit, myPlan) {
       let hb; // 집 상자 (층 좌표)
       if (h) {
         const hx = (h.box.min.x + h.box.max.x) / 2;
-        h.g.position.set(x - hx, 0, zF - GAP - h.box.max.z); g.add(h.g);
+        const shift = t.k === 0 ? (i % 2 ? 1 : -1) * Math.min(1.8, (lw - (h.box.max.x - h.box.min.x)) / 2 - 0.6) : 0; // 아래 층: 집을 한쪽으로 → 반대쪽 마당 넓게 (꾸미기 자리)
+        h.g.position.set(x - hx + shift, 0, zF - GAP - h.box.max.z); g.add(h.g);
         hb = h.box.clone().translate(h.g.position);
       } else { driveway(g, kit, zF); hb = mine.clone(); }
       const rr = seeded(t.k * 50 + i * 7 + 3);
@@ -334,6 +335,32 @@ export function buildHillVillage(kit, myPlan) {
         if (h) mailbox(g, x - 3.6, zF - 0.35, [0xe7c35a, 0x7fb5a8, 0xd98c7a, 0x8fb0de][i % 4]);
       } else {
         // 아래 원룸 층 (12/20 사용자: 이웃 = 원룸): 이웃 땅 양옆 낮은 회반죽 담 + 우편함 · 내 땅은 울타리 없음 · 문 앞 화분
+        // 🌱 땅 꾸미기 (12/20 사용자: 원룸 이웃 땅이 휑함): 뒤뜰·옆 마당 잔디 + 땅마다 하나씩(텃밭 / 벤치·파라솔 / 빨래 건조대 / 작은 나무)
+        {
+          const lawnM = toon(i % 2 ? 0x9fcf7c : 0x93c56f), fl = hb.min.x - xl, fr = xr - hb.max.x, side = fr > fl ? 1 : -1, free = Math.max(fl, fr);
+          const lawn = (x0, x1, z0, z1) => { if (x1 - x0 > 0.6 && z1 - z0 > 0.6) { const m = rbox(g, x1 - x0, 0.06, z1 - z0, lawnM, (x0 + x1) / 2, 0.0, (z0 + z1) / 2, 0.02); m.castShadow = false; } }; // 윗면 0.03 (차 길 0.015·보도 0.05와 안 겹침)
+          lawn(xl + 0.2, xr - 0.2, zB + 0.2, hb.min.z - 0.3);
+          const sx0 = side > 0 ? hb.max.x + 0.3 : xl + 0.35, sx1 = side > 0 ? xr - 0.35 : hb.min.x - 0.3;
+          lawn(sx0, sx1, hb.min.z - 0.3, zF - 1.3);
+          if (h && free > 2.2) {
+            const bx = (sx0 + sx1) / 2, bz = (hb.min.z + zF) / 2 - 0.6, kind = (i + ti) % 4, wd = toon(0x8a5a36);
+            if (kind === 0) for (let j = 0; j < 2; j++) { // 텃밭 상자
+              const zz = bz - 0.9 + j * 1.6; rbox(g, Math.min(2.2, free - 0.8), 0.25, 1.0, wd, bx, 0.12, zz, 0.03);
+              for (let q = -1; q <= 1; q++) bush(g, bx + q * 0.55, zz, 0.5, j ? COL.leaf : 0x7cb85a);
+            } else if (kind === 1) { // 벤치 + 파라솔 + 화분
+              rbox(g, 1.5, 0.1, 0.5, wd, bx, 0.45, bz, 0.03); rbox(g, 1.5, 0.45, 0.08, wd, bx, 0.75, bz - 0.24, 0.03);
+              for (const dx of [-0.6, 0.6]) rbox(g, 0.08, 0.42, 0.42, toon(0x3d4652), bx + dx, 0.21, bz, 0.01);
+              const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.2, 6), wd); pole.position.set(bx + 1.1, 1.1, bz + 0.6); g.add(pole);
+              const umb = new THREE.Mesh(new THREE.ConeGeometry(1.1, 0.45, 10), toon([0xe0614f, 0x4f8fc0, 0xf2c94c][i % 3])); umb.position.set(bx + 1.1, 2.25, bz + 0.6); g.add(umb);
+            } else if (kind === 2) { // 빨래 건조대
+              const iron2 = toon(0x9aa0a6), cols = [0xffffff, 0x7fa8de, 0xf2c7c0, 0xf3e2b0, 0x9fd3b0];
+              for (const dx of [-0.9, 0.9]) rbox(g, 0.05, 1.5, 0.05, iron2, bx + dx, 0.75, bz, 0.01);
+              rbox(g, 1.8, 0.03, 0.03, iron2, bx, 1.5, bz, 0);
+              for (let c = -0.7; c < 0.75; c += 0.35) rbox(g, 0.3, 0.4 + rr() * 0.25, 0.02, toon(cols[(rr() * cols.length) | 0], { side: THREE.DoubleSide }), bx + c, 1.25, bz, 0);
+            } else { lowTree(g, bx, bz - 0.4, 1.1 + rr() * 0.3, 600 + i); bush(g, bx + 0.9, bz + 1.0, 0.6, 0xd96a7a); }
+          }
+          if (h && hb.min.z - zB > 2.2) lowTree(g, side > 0 ? xl + 1.2 : xr - 1.2, (zB + hb.min.z) / 2, 1.0 + rr() * 0.3, 620 + i); // 뒤뜰 나무 (내 땅엔 안 심음 — 3인칭 카메라)
+        }
         if (h) {
           const wallM = toon([0xeadcc0, 0xe3c07a, 0xd99a8a, 0xb9c4a0][i % 4]);
           for (const xx of [xl, xr]) rbox(g, 0.3, 0.7, zF - 0.3 - (hb.min.z - 0.5), wallM, xx, 0.35, (zF - 0.3 + hb.min.z - 0.5) / 2, 0.04);
