@@ -190,6 +190,13 @@ export function createHomeView(canvas, o) {
     const [hs, hg, hi] = a.light.hemi; hemi.color.set(hs); hemi.groundColor.set(hg); hemi.intensity = hi;
     sun.color.set(a.light.sun[0]); sun.intensity = a.light.sun[1];
   }).catch((e) => console.warn('[집 바깥 배경 시안 실패]', e));
+  // 🏘️ 마을 시안 (home.md 8단계, 12/20): 주소 ?village=1 → 이웃 집·찻길·울타리 (초록 땅 대신)
+  if (new URLSearchParams(location.search).get('village') === '1') import('./homeVillage.js').then(({ buildVillage }) => {
+    if (disposed) return;
+    const v = buildVillage(kit, o.plan.id);
+    scene.add(v.root); ground.visible = false;
+    scene.fog.far = Math.max(scene.fog.far, 95); camera.far = Math.max(camera.far, 260); camera.updateProjectionMatrix();
+  }).catch((e) => console.warn('[마을 시안 실패]', e));
   // 🪟 마법 창 시안 (home.md 8단계, 12/20): 주소 ?homewin=beach|snow|commute|evening|picnic|cyber → 집 '안쪽'에서 보이는 유리에만 경기장이 보임 (바깥은 그대로)
   //  ① 집을 평소대로 그림 ② 안쪽을 향한 유리 자리에 표시(스텐실 1 — 가구·창틀·캐릭터가 앞에 있으면 표시 안 됨) ③ 깊이만 지우고 그 자리에만 경기장 ④ 옅은 유리 빛
   const win = { scene: null, arena: null, marks: [], yaw: ((+new URLSearchParams(location.search).get('winyaw') || 0) * Math.PI) / 180 };
