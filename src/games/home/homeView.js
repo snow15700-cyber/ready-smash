@@ -210,8 +210,8 @@ export function createHomeView(canvas, o) {
     scene.add(v.root); ground.visible = false;
     village = v; v.setTime(timeKind); if (/[?&]debug=1/.test(location.search)) window.__homeVillage = v; // 시험용 (canalSpot 등)
     if (v.bake) console.info('[마을 합치기]', v.bake);
-    // 🚗 ⑤ 도착 장면 (언덕 마을만 · ?arrive=0 = 끔)
-    if (!/[?&]arrive=0/.test(location.search)) { drive = makeArrive(v, garage.userData.car, o.car || 'roadster', scene); if (drive) { showSkip(); if (/[?&]debug=1/.test(location.search)) window.__homeDrive = drive; } }
+    // 🚗 ⑤ 도착 장면 (언덕 마을만) — 12/20 사용자: 보류 → ?arrive=1 일 때만
+    if (/[?&]arrive=1/.test(location.search)) { drive = makeArrive(v, garage.userData.car, o.car || 'roadster', scene); if (drive) { showSkip(); if (/[?&]debug=1/.test(location.search)) window.__homeDrive = drive; } }
     scene.fog.far = Math.max(scene.fog.far, v.fogFar ?? 95); camera.far = Math.max(camera.far, v.camFar ?? 260); camera.updateProjectionMatrix();
   }).catch((e) => console.warn('[마을 시안 실패]', e));
   // 🪟 마법 창 시안 (home.md 8단계, 12/20): 주소 ?homewin=beach|snow|commute|evening|picnic|cyber → 집 '안쪽'에서 보이는 유리에만 경기장이 보임 (바깥은 그대로)
