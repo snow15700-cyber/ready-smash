@@ -615,6 +615,111 @@ function localLiar(fn, a, p, now, db, byNick, pj) {
   return { status: 'error' };
 }
 
+function localTele(fn, a, p, now, db, byNick, pj) { // 145 🎨 텔레스트레이션 (20+3n · 하루 30판 · 투표 보너스 최고의 그림/오답 각 +15)
+  db.tele ||= {};
+  const day = new Date(now + 9 * 36e5).toISOString().slice(0, 10);
+  const nickOf = (id) => Object.values(db.players).find((x) => x.id === id)?.nick || '?';
+  const dayGames = (id) => Object.values(db.tele).reduce((s, g) => s + (g.pl[id]?.day === day ? 1 : 0), 0);
+  const tallyMap = (g, field) => {
+    const cnt = {};
+    for (const id of Object.keys(g.pl)) if (g.pl[id][field]) cnt[g.pl[id][field]] = (cnt[g.pl[id][field]] || 0) + 1;
+    const mx = Math.max(0, ...Object.values(cnt));
+    const wins = mx > 0 ? Object.keys(cnt).filter((k) => cnt[k] === mx) : [];
+    const votes = Object.entries(cnt).map(([id, n]) => ({ nick: nickOf(id), n })).sort((x, y) => y.n - x.n || (x.nick < y.nick ? -1 : 1));
+    return { wins, nicks: wins.map(nickOf).sort(), votes };
+  };
+  const view = (g) => {
+    const ids = Object.keys(g.pl);
+    const r = {
+      status: 'ok', game: g.id, phase: g.phase, n: g.n,
+      players: ids.map(nickOf).sort(),
+      voted_draw: ids.filter((id) => g.pl[id].vd).length,
+      voted_guess: ids.filter((id) => g.pl[id].vg).length,
+    };
+    if (g.phase === 'end') {
+      const dm = tallyMap(g, 'vd'), gm = tallyMap(g, 'vg');
+      Object.assign(r, { why: g.why, best_draw: g.bestDraw || dm.nicks, best_guess: g.bestGuess || gm.nicks, draw_votes: dm.votes, guess_votes: gm.votes });
+    }
+    if (p && g.pl[p.id]) Object.assign(r, { joined: true, me: { coins: g.pl[p.id].coins ?? null, bonus: g.pl[p.id].bonus ?? null, day_games: dayGames(p.id), day_cap: 30 }, coins: p.coins || 0 });
+    return r;
+  };
+  const end = (g, why) => {
+    if (g.phase === 'end') return;
+    Object.assign(g, { phase: 'end', why });
+    if (why === 'few' || why === 'left') return;
+    const dm = tallyMap(g, 'vd'), gm = tallyMap(g, 'vg');
+    g.bestDraw = dm.nicks; g.bestGuess = gm.nicks;
+    for (const id of Object.keys(g.pl).sort()) {
+      const used = dayGames(id);
+      const b = used >= 30 ? 0 : (dm.wins.includes(id) ? 15 : 0) + (gm.wins.includes(id) ? 15 : 0);
+      const pay = used >= 30 ? 0 : 20 + 3 * g.n + b;
+      Object.assign(g.pl[id], { coins: pay, bonus: b, day });
+      const pl = Object.values(db.players).find((x) => x.id === id);
+      if (pl && pay) pl.coins = (pl.coins || 0) + pay;
+    }
+  };
+  if (!p) return { status: 'no_session' };
+  if (fn === 'pingpong_tele_start') {
+    const id = 'tg-' + Math.random().toString(36).slice(2, 10);
+    db.tele[id] = { id, phase: 'join', n: 0, at: now, pl: { [p.id]: {} } };
+    for (const [k, g] of Object.entries(db.tele)) if (now - g.at > 864e5) delete db.tele[k];
+    return view(db.tele[id]);
+  }
+  const g = db.tele[a.p_game];
+  if (!g) return { status: 'no_game' };
+  const mine = g.pl[p.id];
+  if (fn === 'pingpong_tele_join') {
+    if (mine) return view(g);
+    if (g.phase !== 'join' || now > g.at + 60e3) return { status: 'late' };
+    g.pl[p.id] = {};
+    return view(g);
+  }
+  if (!mine) return { status: 'not_player' };
+  const ids = Object.keys(g.pl);
+  if (fn === 'pingpong_tele_deal') {
+    if (g.phase === 'join') {
+      if (now < g.at + 2000) return { status: 'wait' };
+      if (ids.length < 3) end(g, 'few');
+      else Object.assign(g, { phase: 'play', n: ids.length, dealt: now });
+    }
+    return view(g);
+  }
+  if (fn === 'pingpong_tele_vote_open') {
+    if (g.phase === 'play') {
+      if (now < g.dealt + 4000 * g.n) return { status: 'too_fast' };
+      Object.assign(g, { phase: 'vote', voteAt: now });
+    }
+    return view(g);
+  }
+  if (fn === 'pingpong_tele_vote') {
+    if (g.phase !== 'vote') return { status: 'phase' };
+    const dn = String(a.p_best_draw || '').trim(), gn = String(a.p_best_guess || '').trim();
+    if (dn) {
+      const td = byNick(dn);
+      if (!td || td.id === p.id || !g.pl[td.id]) return { status: 'bad' };
+      mine.vd = td.id;
+    }
+    if (gn) {
+      const tg = byNick(gn);
+      if (!tg || tg.id === p.id || !g.pl[tg.id]) return { status: 'bad' };
+      mine.vg = tg.id;
+    }
+    return view(g);
+  }
+  if (fn === 'pingpong_tele_tally') {
+    if (g.phase === 'vote') {
+      if (now < g.voteAt + 18e3 && ids.some((i) => !g.pl[i].vd || !g.pl[i].vg)) return { status: 'wait' };
+      end(g, 'ok');
+    } else if (g.phase !== 'end') return { status: 'wait' };
+    return view(g);
+  }
+  if (fn === 'pingpong_tele_abort') {
+    if (g.phase === 'join' || g.phase === 'play') end(g, 'left');
+    return view(g);
+  }
+  return { status: 'error' };
+}
+
 export function localServer(fn, a) {
   if (annivOn(nowMs()) && (fn === 'pingpong_cat_feed' || fn === 'pingpong_cat_pet' || fn === 'pingpong_xmas_snow')) annivTouch(a, (p) => { annivInit(p); return true; });
   const out = localServerCore(fn, a);
@@ -906,6 +1011,8 @@ function localServerCore(fn, a) {
     out = { status: 'ok', rows: all.slice(0, fn === 'pingpong_bf_fame_all' ? 100 : 10), me: mine ? { rank: mine.rank, cm: mine.cm, act: mine.act } : null };
   } else if (fn.startsWith('pingpong_liar_')) { // 132 🕵️ 라이어 게임 (supabase/132와 같은 규칙: 서버가 라이어·제시어, 30+10n · 이긴 쪽 +20+5n · 하루 30판)
     out = localLiar(fn, a, me(), now, db, (n) => Object.values(db.players).find((x) => key(x.nick) === key(n)), pj);
+  } else if (fn.startsWith('pingpong_tele_')) { // 145 🎨 텔레스트레이션 (20+3n · 하루 30판 · 투표 보너스 각 +15)
+    out = localTele(fn, a, me(), now, db, (n) => Object.values(db.players).find((x) => key(x.nick) === key(n)), pj);
   } else if (fn === 'pingpong_bf_home') { // 74·105 🏠 들고 돌아왔어요 (그 막을 잡았고 그 뒤 막은 안 잡음) → 귀항 코인 + 크기 보너스
     const p = me(), v = db.bfVoy?.[a.p_voyage], got = p && v?.got[p.id], act = a.p_act;
     const done = got && Object.entries(got).find(([, g]) => g.home);
