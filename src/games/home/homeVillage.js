@@ -14,8 +14,9 @@ import { bakeArena } from '../../arena-bake.js';
    진짜 유리·빈 방 대신 불투명 판 하나 → 안이 안 보이고 한 덩어리로 합칠 수 있음 (노트북 가볍게) */
 const CURTAIN = ['#f2c7c0', '#cfe3d4', '#f3e2b0', '#c9d6ef'];
 function windowAtlas(night) {
-  const W = 128, H = 128, cv = document.createElement('canvas'); cv.width = W * 4; cv.height = H;
+  const W = 128, H = 128, cv = document.createElement('canvas'); cv.width = W * WIN_COLS; cv.height = H;
   const g = cv.getContext('2d');
+  for (let i = 4; i < 8; i++) modernPane(g, i * W, W, H, night, i === 7); // 4~7칸 = 언덕 위 저택 통유리
   for (let i = 0; i < 4; i++) {
     const x = i * W, dark = night && i === 3;
     const bg = g.createLinearGradient(0, 0, 0, H);
@@ -35,6 +36,23 @@ function windowAtlas(night) {
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 const WIN_TEX = { day: null, night: null };
+export const WIN_COLS = 8; // 창 그림 칸 수: 0~3 커튼 창 · 4~7 현대 통유리 (7 = 밤에 꺼진 창)
+// 현대 저택 통유리: 낮 = 하늘 비친 짙은 유리 + 얇은 속커튼 · 밤 = 따뜻한 실내(소파·스탠드 그림자)
+function modernPane(g, x, W, H, night, dark) {
+  const bg = g.createLinearGradient(x, 0, x + W, H);
+  if (!night) { bg.addColorStop(0, '#9cc3d8'); bg.addColorStop(0.55, '#5f8aa3'); bg.addColorStop(1, '#3e6680'); }
+  else if (dark) { bg.addColorStop(0, '#26304d'); bg.addColorStop(1, '#161d33'); }
+  else { bg.addColorStop(0, '#ffe4a6'); bg.addColorStop(1, '#f2a65a'); }
+  g.fillStyle = bg; g.fillRect(x, 0, W, H);
+  if (!night) {
+    g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.moveTo(x + 70, 0); g.lineTo(x + 100, 0); g.lineTo(x + 60, H); g.lineTo(x + 30, H); g.fill();
+    g.fillStyle = 'rgba(240,236,226,.55)'; g.fillRect(x + W - 22, 0, 22, H); // 걷힌 속커튼
+  } else if (!dark) {
+    g.fillStyle = 'rgba(120,70,40,.55)'; g.fillRect(x + 14, H - 40, 62, 22); g.fillRect(x + 14, H - 52, 12, 34); // 소파
+    g.fillStyle = 'rgba(255,250,220,.9)'; g.beginPath(); g.arc(x + 98, H - 62, 9, 0, Math.PI * 2); g.fill(); // 스탠드
+    g.fillStyle = 'rgba(120,70,40,.5)'; g.fillRect(x + 96, H - 54, 3, 40);
+  }
+}
 
 
 export const ROAD_W = 6, WALK_W = 1.6, GAP = 3; // 찻길 폭 · 보도 폭 · 땅 사이 앞마당(집 앞 ~ 보도)
@@ -181,7 +199,7 @@ export function finishVillage(root, wins, pools) {
   const geos = wins.map(({ geo, m, col, house }) => {
     const g = geo.clone().toNonIndexed();
     g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(toVil, house.matrixWorld).multiply(m));
-    const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, (col + 0.04 + uv.getX(i) * 0.92) / 4);
+    const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, (col + 0.04 + uv.getX(i) * 0.92) / WIN_COLS);
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
     return g;
   });

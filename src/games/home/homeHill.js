@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { toon, rbox, lowTree, bush, COL } from './homeBuild.js';
 import { HOUSE_PLANS } from './plans.js';
 import { HOME_CARS, makeHomeCar } from './homeCars.js';
+import { modernMansion, rowHouse, ROW_D } from './homeHouses.js';
 import { neighborHouse, driveway, fence, mailbox, lamp, seeded, finishVillage, ROAD_W, WALK_W, GAP } from './homeVillage.js';
 
 const H = 7; // 층 높이 (옹벽)
@@ -167,13 +168,15 @@ export function buildHillVillage(kit, myPlan) {
     for (let i = 0; i < n; i++) {
       const slot = i - (n - 1) / 2;
       if (t.k === ti && slot === 0) { list.push(null); continue; } // 내 땅
+      if (t.k === 0) { list.push(null); continue; } // 맨 아래 = 골목집 줄 (아래 3-b에서 이어 지음)
+      if (t.k === 2) { hk++; list.push(modernMansion(wins, hk * 17 + 5)); continue; } // 맨 위 = 유리 현대 저택
       const plans = TIER_PLANS[t.k].filter((id) => id !== myPlan);
       const plan = HOUSE_PLANS.find((p) => p.id === plans[hk % plans.length]);
       const car = HOME_CARS[(hk * 3 + 1) % HOME_CARS.length].id;
       hk++;
       list.push(neighborHouse(plan, car, wins, hk * 31 + 3));
     }
-    let maxW = t.k === ti ? mine.max.x - mine.min.x : 0;
+    let maxW = t.k === ti ? mine.max.x - mine.min.x : t.k === 0 ? 11 : 0;
     for (const h of list) if (h) maxW = Math.max(maxW, h.box.max.x - h.box.min.x);
     return { list, lw: maxW + PAD[t.k] };
   });
@@ -183,6 +186,7 @@ export function buildHillVillage(kit, myPlan) {
   // 2) 층 땅 (돌 상자 — 윗면 잔디) + 옹벽 위 난간 · 찻길 · 보도
   const tiers = T.map((t) => { const g = new THREE.Group(); g.position.y = t.y; root.add(g); return g; });
   const stairX = []; // 층마다 계단 자리 (난간 틈)
+  const stairFoot = [[], [], []]; // 층마다 계단 아래 끝 x (골목집 줄은 그 자리를 골목으로 비움)
   for (const t of T) {
     const z0 = t.edge - BD, z1 = t.edge, top = t.y - 0.06;
     sbox(root, span, top - yBase, BD, [S, S, t.k === 0 ? paveM : grassM, S, S, S], cx, (top + yBase) / 2, (z0 + z1) / 2);
@@ -200,7 +204,7 @@ export function buildHillVillage(kit, myPlan) {
     for (const [fx, dir] of [[-0.3, 1], [0.3, -1]]) {
       const x0 = cx + span * fx + (t.k === 2 ? 8 : -6) * dir;
       const RUN = stairs(root, x0, lower.y - 0.06, t.y, t.edge + 0.85, dir);
-      xs.push(x0 + dir * RUN);
+      xs.push(x0 + dir * RUN); stairFoot[t.k - 1].push(x0);
     }
     stairX[t.k] = xs;
   }
@@ -260,22 +264,40 @@ export function buildHillVillage(kit, myPlan) {
         }
         for (let j = 0; j < 3; j++) lowTree(g, xl + 1.6 + j * ((lw - 3.2) / 2) + (rr() - 0.5), zB + 1.5 + rr() * 0.8, 1.1 + rr() * 0.4, t.k * 9 + i * 3 + j);
         if (h) mailbox(g, x - 3.6, zF - 0.35, [0xe7c35a, 0x7fb5a8, 0xd98c7a, 0x8fb0de][i % 4]);
-      } else {
-        // 아래 골목: 울타리 없음 · 문 앞 화분 · 빨랫줄(이웃 집과 사이)
+      } else if (!h) {
+        // 아래 골목의 내 땅: 울타리 없음 · 문 앞 화분
         for (let j = 0; j < 3; j++) {
           const px = hb.min.x + 0.5 + rr() * (hb.max.x - hb.min.x - 1), pz = zF - 0.7 - rr() * 1.2;
           const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.36, 10), toon(0xc66b3d)); pot.position.set(px, 0.18, pz); g.add(pot);
           bush(g, px, pz, 0.45, rr() < 0.5 ? COL.leaf : 0xd96a7a);
         }
-        if (prevRight.length) {
-          const xa = prevRight[0], xb = hb.min.x, zc = (hb.min.z + hb.max.z) / 2 + 1, ly = 2.7;
-          if (xb - xa > 1) {
-            rbox(g, xb - xa, 0.02, 0.02, toon(0x666666), (xa + xb) / 2, ly, zc, 0);
-            const cols = [0xffffff, 0x7fa8de, 0xf2c7c0, 0xf3e2b0, 0x9fd3b0];
-            for (let q = 0.4; q < xb - xa - 0.3; q += 0.55) rbox(g, 0.4, 0.5 + rr() * 0.25, 0.02, toon(cols[(rr() * cols.length) | 0], { side: THREE.DoubleSide }), xa + q, ly - 0.3, zc, 0);
-          }
-        }
-        prevRight[0] = hb.max.x;
+      }
+    }
+    // 3-b) 맨 아래 골목집 줄: 좁은 집을 다닥다닥 이어 지음 (내 땅·계단 아래 골목은 비움) + 빨랫줄 · 화분
+    if (t.k === 0) {
+      const skip = (stairFoot[0] || []).map((x) => [x - 1.4, x + 1.4]);
+      if (ti === 0) skip.push([cx - lw / 2, cx + lw / 2]);
+      const rr = seeded(91), zF = t.front, row = [];
+      let x = W + 2, q = 0;
+      while (x < E - 2.5) {
+        const w = 4.2 + rr() * 1.9, x1 = x + w;
+        const hit = skip.find(([a, b]) => x1 > a && x < b);
+        if (hit) { x = hit[1] + 0.1; continue; }
+        if (x1 > E - 2) break;
+        const rh = rowHouse(wins, ++q, w), back = rr() * 0.35;
+        rh.g.position.set(x + w / 2, 0, zF - 1.3 - ROW_D / 2 - back); g.add(rh.g);
+        row.push({ x: x + w / 2, w, H: rh.H, z: zF - 1.3 - back });
+        if (rr() < 0.7) { const px = x + 0.5 + rr() * (w - 1), pz = zF - 0.8; const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.36, 10), toon(0xc66b3d)); pot.position.set(px, 0.18, pz); g.add(pot); bush(g, px, pz, 0.45, rr() < 0.5 ? COL.leaf : 0xd96a7a); }
+        x = x1 + (rr() < 0.12 ? 1.2 : 0); // 가끔 좁은 틈
+      }
+      // 빨랫줄: 이웃 두 집 2층 앞을 가로지름
+      const cols = [0xffffff, 0x7fa8de, 0xf2c7c0, 0xf3e2b0, 0x9fd3b0, 0xe6e1d6];
+      for (let i = 0; i < row.length - 1; i++) {
+        if (rr() > 0.45) continue;
+        const A = row[i], B = row[i + 1], ly = 4.9 + rr() * 0.4, lz = Math.max(A.z, B.z) + 0.5;
+        if (B.x - A.x > 9) continue;
+        rbox(g, B.x - A.x, 0.02, 0.02, toon(0x555555), (A.x + B.x) / 2, ly, lz, 0);
+        for (let c = A.x + 0.4; c < B.x - 0.3; c += 0.5 + rr() * 0.2) rbox(g, 0.36, 0.45 + rr() * 0.3, 0.02, toon(cols[(rr() * cols.length) | 0], { side: THREE.DoubleSide }), c, ly - 0.3, lz, 0);
       }
     }
     // 층 끝 남는 땅: 나무·덤불
