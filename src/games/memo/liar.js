@@ -7,7 +7,7 @@
 //    모두 투표해도 마지막으로 바꾼 뒤 3초는 기다림(바꾸다가 끝나 버리지 않게) → 가장 많이 뽑힌 사람이 라이어면
 //    라이어가 제시어 맞히기(주관식 20자, 40초 — 12/16 사용자: 객관식은 너무 쉬움)
 //  - 3-2 💰 서버가 판을 정함(supabase/132): 라이어·제시어는 서버만 알고 각자 자기 역할만 받음(liar_role) · 투표·맞히기·결과·코인도 서버
-//    코인 = 모두 30+10n · 이긴 쪽 +20+5n · 하루 30판 (n = 참가 인원)
+//    코인 = 모두 30+10n · 이긴 쪽 +20+5n · 하루 4000코인까지(147, 처음 30판) (n = 참가 인원)
 //  - 진행자 = 로그인한 사람 중 먼저 들어온 사람(판 중이면 그 판 참가자 중) — 시계·차례를 정해 모두에게 보냄('lg'), 서버 단계 넘기기(deal·vote_open·tally)
 //    참가자 동작('la')은 설명(say)·채팅(chat)·반응(rx)은 진행자에게, 투표·맞히기는 각자 서버에 + 진행자에게 알림
 //  - 3-6 친절한 채팅 칸(12/16 사용자): 위 = 단계 줄 + 지금 할 일(내 차례면 큰 파란 띠) + 🔒 제시어(눌러서 보기) + 📋 설명판(발언 순서대로
@@ -21,6 +21,9 @@ import { CATS, catById } from './words.js';
 import { isHidden, hideNick } from '../../ui/plazaHide.js';
 
 export const MIN_PLAYERS = 3, MAX_TEXT = 30;
+// 147: 하루 한도 글자 — 서버가 day_coins를 주면 '코인', 147 실행 전 서버면 예전처럼 '판' (텔레스트레이션도 씀)
+export const dayTxt = (m) => (m.day_coins != null ? `오늘 ${m.day_coins}/${m.day_cap}코인` : `오늘 ${Math.min(m.day_games, m.day_cap || 30)}/${m.day_cap || 30}판`);
+export const capTxt = (m) => (m.day_coins != null ? `${m.day_cap}코인` : `${m.day_cap || 30}판`);
 const JOIN_MAX = 10e3; // 모두 '참가했어요'를 알릴 때까지 최대 기다림(느린 인터넷)
 const TALK_MS = 60e3, DISC_MS = 20e3, MAX_LAPS = 3, VOTE_MS = 10e3, VOTE_SETTLE = 3000, GUESS_MS = 40e3, JOIN_MS = 2500;
 // 📡 네트워크 아끼기(12/17 검토): 통째 상태('lg')는 바뀔 때·물어볼 때만 · 평소엔 시계만 담은 작은 심장 박동('lb')
@@ -374,7 +377,7 @@ async function syncMine() {
   else if (fn === 'tally' && r?.status === 'ok' && r.me) {
     mine.pay = { ...r.me, total: r.coins };
     const res = S?.res || {}, won = S?.order.includes(meId()) && res.win !== 'none' && (res.win === 'liar') === (res.liar === meId());
-    myNote(`pay:${gid}`, `${won ? '🏆 내가 이겼어요! ' : ''}🪙 ${mine.pay.coins > 0 ? `+${mine.pay.coins}` : '오늘 코인 판 수를 다 썼어요'} · 오늘 ${Math.min(mine.pay.day_games, mine.pay.day_cap)}/${mine.pay.day_cap}판`);
+    myNote(`pay:${gid}`, `${won ? '🏆 내가 이겼어요! ' : ''}🪙 ${mine.pay.coins > 0 ? `+${mine.pay.coins}` : '오늘 받을 코인을 다 받았어요'} · ${dayTxt(mine.pay)}`);
     render();
   }
   else if (fn === 'role' && r?.status === 'not_player') mine.role = { none: true };

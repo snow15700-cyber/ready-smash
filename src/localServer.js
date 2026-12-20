@@ -506,6 +506,7 @@ function localLiar(fn, a, p, now, db, byNick, pj) {
   const shuffle = (x) => { x = [...x]; for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } return x; };
   const nickOf = (id) => Object.values(db.players).find((x) => x.id === id)?.nick || null;
   const dayGames = (id) => Object.values(db.liar).reduce((s, g) => s + (g.pl[id]?.day === day ? 1 : 0), 0);
+  const dayCoins = (id) => Object.values(db.liar).reduce((s, g) => s + (g.pl[id]?.day === day ? g.pl[id].coins || 0 : 0), 0); // 147: 하루 4000코인
   const view = (g) => {
     const ids = Object.keys(g.pl).sort((x, y) => (g.pl[x].ord ?? 0) - (g.pl[y].ord ?? 0) || (nickOf(x) < nickOf(y) ? -1 : 1));
     const r = { status: 'ok', game: g.id, phase: g.phase, cat: g.cat, n: g.n, mode: g.mode || 'normal', order: ids.map(nickOf), top: g.top ? nickOf(g.top) : null, voted: ids.filter((i) => g.pl[i].vote).length };
@@ -515,7 +516,7 @@ function localLiar(fn, a, p, now, db, byNick, pj) {
       Object.assign(r, { win: g.win, why: g.why, word: g.word, guess: g.guess || null, fool: !!g.fool, fake: g.fool ? g.fake : null, liar: g.liar ? nickOf(g.liar) : null,
         votes: Object.entries(cnt).map(([id, n]) => ({ nick: nickOf(id), n })).sort((x, y) => y.n - x.n || (x.nick < y.nick ? -1 : 1)) });
     }
-    if (p && g.pl[p.id]) Object.assign(r, { joined: true, me: { coins: g.pl[p.id].coins ?? null, day_games: dayGames(p.id), day_cap: 30 }, coins: p.coins || 0 });
+    if (p && g.pl[p.id]) Object.assign(r, { joined: true, me: { coins: g.pl[p.id].coins ?? null, day_games: dayGames(p.id), day_coins: dayCoins(p.id), day_cap: 4000 }, coins: p.coins || 0 });
     return r;
   };
   const end = (g, win, why) => {
@@ -523,8 +524,8 @@ function localLiar(fn, a, p, now, db, byNick, pj) {
     Object.assign(g, { phase: 'end', win, why });
     if (win === 'none') return;
     for (const id of Object.keys(g.pl).sort()) {
-      const used = dayGames(id);
-      const pay = used >= 30 ? 0 : 30 + 10 * g.n + ((id === g.liar) === (win === 'liar') ? 20 + 5 * g.n : 0);
+      const used = dayCoins(id); // 147: 하루 30판 → 하루 4000코인
+      const pay = Math.min(30 + 10 * g.n + ((id === g.liar) === (win === 'liar') ? 20 + 5 * g.n : 0), Math.max(4000 - used, 0));
       Object.assign(g.pl[id], { coins: pay, day });
       const pl = Object.values(db.players).find((x) => x.id === id);
       if (pl && pay) pl.coins = (pl.coins || 0) + pay;
@@ -615,11 +616,12 @@ function localLiar(fn, a, p, now, db, byNick, pj) {
   return { status: 'error' };
 }
 
-function localTele(fn, a, p, now, db, byNick, pj) { // 145 🎨 텔레스트레이션 (20+3n · 하루 30판 · 투표 보너스 최고의 그림/오답 각 +15)
+function localTele(fn, a, p, now, db, byNick, pj) { // 145 🎨 텔레스트레이션 (30+5n · 147: 하루 4000코인 · 투표 보너스 최고의 그림/오답 각 +15)
   db.tele ||= {};
   const day = new Date(now + 9 * 36e5).toISOString().slice(0, 10);
   const nickOf = (id) => Object.values(db.players).find((x) => x.id === id)?.nick || '?';
   const dayGames = (id) => Object.values(db.tele).reduce((s, g) => s + (g.pl[id]?.day === day ? 1 : 0), 0);
+  const dayCoins = (id) => Object.values(db.tele).reduce((s, g) => s + (g.pl[id]?.day === day ? g.pl[id].coins || 0 : 0), 0); // 147: 하루 4000코인
   const tallyMap = (g, field) => {
     const cnt = {};
     for (const id of Object.keys(g.pl)) if (g.pl[id][field]) cnt[g.pl[id][field]] = (cnt[g.pl[id][field]] || 0) + 1;
@@ -640,7 +642,7 @@ function localTele(fn, a, p, now, db, byNick, pj) { // 145 🎨 텔레스트레�
       const dm = tallyMap(g, 'vd'), gm = tallyMap(g, 'vg');
       Object.assign(r, { why: g.why, best_draw: g.bestDraw || dm.nicks, best_guess: g.bestGuess || gm.nicks, draw_votes: dm.votes, guess_votes: gm.votes });
     }
-    if (p && g.pl[p.id]) Object.assign(r, { joined: true, me: { coins: g.pl[p.id].coins ?? null, bonus: g.pl[p.id].bonus ?? null, day_games: dayGames(p.id), day_cap: 30 }, coins: p.coins || 0 });
+    if (p && g.pl[p.id]) Object.assign(r, { joined: true, me: { coins: g.pl[p.id].coins ?? null, bonus: g.pl[p.id].bonus ?? null, day_games: dayGames(p.id), day_coins: dayCoins(p.id), day_cap: 4000 }, coins: p.coins || 0 });
     return r;
   };
   const end = (g, why) => {
@@ -650,9 +652,9 @@ function localTele(fn, a, p, now, db, byNick, pj) { // 145 🎨 텔레스트레�
     const dm = tallyMap(g, 'vd'), gm = tallyMap(g, 'vg');
     g.bestDraw = dm.nicks; g.bestGuess = gm.nicks;
     for (const id of Object.keys(g.pl).sort()) {
-      const used = dayGames(id);
-      const b = used >= 30 ? 0 : (dm.wins.includes(id) ? 15 : 0) + (gm.wins.includes(id) ? 15 : 0);
-      const pay = used >= 30 ? 0 : 30 + 5 * g.n + b;
+      const used = dayCoins(id); // 147: 하루 30판 → 하루 4000코인
+      const pay = Math.min(30 + 5 * g.n + (dm.wins.includes(id) ? 15 : 0) + (gm.wins.includes(id) ? 15 : 0), Math.max(4000 - used, 0));
+      const b = pay > 0 ? (dm.wins.includes(id) ? 15 : 0) + (gm.wins.includes(id) ? 15 : 0) : 0;
       Object.assign(g.pl[id], { coins: pay, bonus: b, day });
       const pl = Object.values(db.players).find((x) => x.id === id);
       if (pl && pay) pl.coins = (pl.coins || 0) + pay;
@@ -754,7 +756,7 @@ function localServerCore(fn, a) {
   const localSale = (i) => i.grade !== 'default' && i.sale !== false && !db.saleOff.includes(i.id);
   const onSale = (pool, grade) => ITEMS.filter((i) => inPool(i, pool) && localSale(i) && (!grade || i.grade === grade)); // 🔴 신화는 모든 통 (SQL 126)
   const localPoolOpen = (pool) => ITEMS.some((i) => i.pool === pool && i.grade === 'common' && localSale(i));
-  // 105·106 🐋 대어잡이 판마다 코인 + 업적: 한 배에 한 번 · 하루(한국 날짜) 합 1500까지 (supabase/105 pingpong__bf_pay와 같게)
+  // 105·106 🐋 대어잡이 판마다 코인 + 업적: 한 배에 한 번 · 하루(한국 날짜) 합 4000까지 (supabase/147 pingpong__bf_pay와 같게)
   // 140 📸 그 배에 탄 사람 모두의 지금 모습을 (아직 없으면) 적어 둠 — 손님은 '손님'
   const bfPlayer = (id) => Object.values(db.players).find((x) => x.id === id);
   function bfLookSnap(v) {
@@ -1009,9 +1011,9 @@ function localServerCore(fn, a) {
     all.forEach((x, i) => { x.rank = i + 1; x.at = new Date(x.at).toISOString(); });
     const mine = all.find((x) => x.me);
     out = { status: 'ok', rows: all.slice(0, fn === 'pingpong_bf_fame_all' ? 100 : 10), me: mine ? { rank: mine.rank, cm: mine.cm, act: mine.act } : null };
-  } else if (fn.startsWith('pingpong_liar_')) { // 132 🕵️ 라이어 게임 (supabase/132와 같은 규칙: 서버가 라이어·제시어, 30+10n · 이긴 쪽 +20+5n · 하루 30판)
+  } else if (fn.startsWith('pingpong_liar_')) { // 132 🕵️ 라이어 게임 (supabase/132와 같은 규칙: 서버가 라이어·제시어, 30+10n · 이긴 쪽 +20+5n · 147: 하루 4000코인)
     out = localLiar(fn, a, me(), now, db, (n) => Object.values(db.players).find((x) => key(x.nick) === key(n)), pj);
-  } else if (fn.startsWith('pingpong_tele_')) { // 145 🎨 텔레스트레이션 (20+3n · 하루 30판 · 투표 보너스 각 +15)
+  } else if (fn.startsWith('pingpong_tele_')) { // 145 🎨 텔레스트레이션 (30+5n · 147: 하루 4000코인 · 투표 보너스 각 +15)
     out = localTele(fn, a, me(), now, db, (n) => Object.values(db.players).find((x) => key(x.nick) === key(n)), pj);
   } else if (fn === 'pingpong_bf_home') { // 74·105 🏠 들고 돌아왔어요 (그 막을 잡았고 그 뒤 막은 안 잡음) → 귀항 코인 + 크기 보너스
     const p = me(), v = db.bfVoy?.[a.p_voyage], got = p && v?.got[p.id], act = a.p_act;
@@ -1172,7 +1174,7 @@ function localServerCore(fn, a) {
       else if (base > 0 && !coinsOnly && (breakBonusAt(m.at + clk) || breakBonusAt(now + clk))) items.push({ label: `☕ 쉬는 시간 +${brkPct}%`, coins: Math.ceil((base * brkPct) / 100) });
       let total = items.reduce((s, i) => s + i.coins, 0);
       // 86: 계정당 하루 경기 코인 총상한 (한국 날짜, 서버와 같게) · 107: 500 → 1500
-      const DAY_MAX = 1500;
+      const DAY_MAX = 4000; // 147 (107~146: 1500)
       const mDay = koreaDay(now), mUsed = p.matchDay === mDay ? p.matchDayCoins || 0 : 0;
       const capped = total > Math.max(DAY_MAX - mUsed, 0);
       if (capped) total = Math.max(DAY_MAX - mUsed, 0);

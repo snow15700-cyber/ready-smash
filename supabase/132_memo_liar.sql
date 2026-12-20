@@ -1,5 +1,5 @@
 -- 📝 필기 노트 🕵️ 라이어 게임 — 💰 판마다 코인 (docs/dev/memo.md 3·7장, 사용자 확정 12/16)
--- ⚠️ 현행 아님(P-06): pingpong__liar_json·pingpong_liar_start·pingpong_liar_deal·pingpong_liar_role → 133번 / pingpong_liar_tally → 142번 (고칠 땐 그 번호 파일을)
+-- ⚠️ 현행 아님(P-06): pingpong_liar_start·pingpong_liar_deal·pingpong_liar_role → 133번 / pingpong_liar_tally → 142번 / pingpong__liar_json·pingpong__liar_end → 147번 (고칠 땐 그 번호 파일을)
 -- 여러 번 실행해도 됨. 01(계정)·95(정지) 다음 아무 때나.
 --  ① 서버가 판을 정함: 라이어·제시어는 서버만 앎(각자 자기 것만 받음 — 개발자 도구로 엿보기 X) · 투표·맞히기도 서버가 셈
 --  ② 코인: n = 그 판 참가 인원(3명 이상) · 모두 30 + 10n · 이긴 쪽(라이어 / 나머지 시민) + (20 + 5n)

@@ -5,7 +5,7 @@
 //  - 네트워크 아끼기: 그림은 제출 시 `ts`로 딱 1번 방송(정수 좌표 배열, ~1~4KB) · 진행자 상태 `tg`엔 그림 미포함 · 심장 박동 `tb`
 //  - 마지막 결과 감상: 방장이 [◀ 이전] [다음 장 ▶] [다음 스케치북 ▶]으로 한 장씩 공개 · 반응 😂🤔👀(손님도) · 자유 채팅
 import { share, whoAmI, rpc, token, MAX_SEATS } from './share.js';
-import { isBadText } from './liar.js';
+import { isBadText, dayTxt, capTxt } from './liar.js';
 import { isHidden, hideNick } from '../../ui/plazaHide.js';
 import { pickRandomPrompt } from './telePrompts.js';
 import { CW, CH, PALETTE, WIDTHS, cleanStrokes, strokesBytes, renderStrokes, bindDrawCanvas, exportBookPng } from './teleCanvas.js';
@@ -53,7 +53,7 @@ let myStrokes = [], curColor = 0, curWidth = 1, curTool = 'pen', erasing = false
 let isDrawing = false, typing = false, lastChat = 0, lastRest = 0, lastLimitToast = 0;
 const chatAt = new Map();
 
-// 서버 코인·투표 상태 (145_memo_tele.sql — 30+5n · 하루 30판)
+// 서버 코인·투표 상태 (145_memo_tele.sql — 30+5n · 147: 하루 4000코인)
 let svJoinedGid = '', svDealtGid = '', svVotedGid = '', svTallyGid = '', svStartAt = 0, awStartAt = 0, lastDealTry = 0, lastTallyTry = 0;
 let openingVote = false, voteBusy = false, tallying = false;
 let myPickDraw = '', myPickGuess = '', myCoinRes = null;
@@ -356,9 +356,9 @@ async function tallyAwards() {
 
 function notifyCoins(me) {
   if (!me || me.coins == null) return;
-  if (me.coins <= 0) share.ui.toast(`오늘 코인 상한(${me.day_cap || 30}판)에 닿았어요`);
+  if (me.coins <= 0) share.ui.toast(`오늘 코인 상한(${capTxt(me)})에 닿았어요`);
   else if (me.bonus > 0) share.ui.toast(`🪙 +${me.coins}코인! (보너스 +${me.bonus} 포함)`);
-  else share.ui.toast(`🪙 +${me.coins}코인 받았어요! (오늘 ${me.day_games}/${me.day_cap || 30}판)`);
+  else share.ui.toast(`🪙 +${me.coins}코인 받았어요! (${dayTxt(me)})`);
 }
 
 function hostMoveReveal(dir) {
@@ -841,7 +841,7 @@ function guideHtml() {
   return `<div class="guide"><b>🎨 텔레스트레이션 방법</b>
     <ol><li>방에서 모두 <b>☐ 레디</b>하면 5초 뒤 시작해요(3~8명). 다른 창을 1분 넘게 쓰면 관전으로 빠져요.</li>
     <li>제시어 → <b>그림 → 맞히기 → 그림 → 맞히기</b>(최소 2세트). <b>진행 중엔 집중하도록 채팅이 꺼져요!</b></li>
-    <li>감상 때 그림마다 <b>👍(최고)·👎(최악)</b>를 횟수 제한 없이 눌러요. 끝에 <b>수상 그림</b>과 코인(<b>30+5×인원수</b>, 보너스 +15씩, 하루 30판)이 나와요.</li></ol>
+    <li>감상 때 그림마다 <b>👍(최고)·👎(최악)</b>를 횟수 제한 없이 눌러요. 끝에 <b>수상 그림</b>과 코인(<b>30+5×인원수</b>, 보너스 +15씩, 하루 4000코인까지)이 나와요.</li></ol>
     <div class="muted small">그림은 제출할 때 한 번만 보내서 가벼워요 · [🖼️ 저장] · Esc = 채팅 칸 숨기기</div>
     <button class="ok" id="tl-guide-ok">알겠어요</button></div>`;
 }
@@ -1071,7 +1071,7 @@ function awardSectionHtml(title, emoji, cls, list, countKey) {
 function awardsHtml() {
   const aw = S.awards || { best: [], worst: [] };
   const myCoin = myCoinRes && myCoinRes.gid === S.gid
-    ? `<div class="tl-res-coin">${myCoinRes.coins > 0 ? `🪙 <b>+${myCoinRes.coins}코인</b>${myCoinRes.bonus > 0 ? ` (보너스 +${myCoinRes.bonus} 포함)` : ''} · 오늘 ${myCoinRes.day_games}/${myCoinRes.day_cap || 30}판` : `오늘 코인 상한(${myCoinRes.day_cap || 30}판)에 닿았어요`}</div>`
+    ? `<div class="tl-res-coin">${myCoinRes.coins > 0 ? `🪙 <b>+${myCoinRes.coins}코인</b>${myCoinRes.bonus > 0 ? ` (보너스 +${myCoinRes.bonus} 포함)` : ''} · ${dayTxt(myCoinRes)}` : `오늘 코인 상한(${capTxt(myCoinRes)})에 닿았어요`}</div>`
     : (S.sv && inGame() ? `<div class="muted small">코인 계산 중…</div>` : '');
   const ctrl = isHost()
     ? `<div class="tl-rev-ctrl"><span>${myCoin || `🏆 ${S.n}판 결과`}</span><div class="btns"><button class="tl-btn sm pri" id="tl-aw-done">대기실로 ✓</button></div></div>`
@@ -1089,7 +1089,7 @@ function resultBannerHtml() {
   const bd = bNames.length ? bNames.map(esc).join(', ') : '없음';
   const bg = wNames.length ? wNames.map(esc).join(', ') : '없음';
   const myCoin = myCoinRes && myCoinRes.gid === S.gid
-    ? `<div class="tl-res-coin">${myCoinRes.coins > 0 ? `🪙 <b>+${myCoinRes.coins}코인</b>${myCoinRes.bonus > 0 ? ` (보너스 +${myCoinRes.bonus} 포함)` : ''} · 오늘 ${myCoinRes.day_games}/${myCoinRes.day_cap || 30}판` : `오늘 코인 상한(${myCoinRes.day_cap || 30}판)에 닿았어요`}</div>`
+    ? `<div class="tl-res-coin">${myCoinRes.coins > 0 ? `🪙 <b>+${myCoinRes.coins}코인</b>${myCoinRes.bonus > 0 ? ` (보너스 +${myCoinRes.bonus} 포함)` : ''} · ${dayTxt(myCoinRes)}` : `오늘 코인 상한(${capTxt(myCoinRes)})에 닿았어요`}</div>`
     : '';
   return `<div class="tl-res"><b>🏆 ${S.n}판 결과</b><div>👍 최고의 그림: <b>${bd}</b> · 👎 최악의 그림: <b>${bg}</b></div>${myCoin}</div>`;
 }

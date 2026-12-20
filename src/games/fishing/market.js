@@ -15,12 +15,12 @@
 //  · 🛒 사람들이 판 만큼(13-1 ③, 11/27 사용자 확정 '중간' · 실시간 표시 안 함): 지난 회차에 횟집에서 팔린 마리 수(팔기 + 꽉 찬 가방, 고양이 밥은 빼고)로
 //    이번 회차 값이 움직임. 전체 DEMAND_MIN(10)마리 이상 팔렸을 때만: 2명 이상이 판 물고기 중 가장 많이 팔린 1등 ×0.8 · 2등 ×0.9 · 일반 물고기 중 하나도 안 팔린 것 ×1.1
 //    (같은 수면 id 순서). 서버 44_fish_demand.sql이 회차별 팔린 수를 알려 줌(pingpong_fish_news의 sold — 지난 회차만, 지금 회차는 안 보여 줌) → setSold
-//  · 하루 한도 DAY_CAP(한국 날짜, 11/27 사용자 확정): 팔아서 받는 코인은 하루 1000까지. 비싼 것부터 한도 안에서만 팔리고 나머지는 가방에 (sellPlan)
+//  · 하루 한도 DAY_CAP(한국 날짜, 11/27 사용자 확정): 팔아서 받는 코인은 하루 4000까지(147, 처음 1000). 비싼 것부터 한도 안에서만 팔리고 나머지는 가방에 (sellPlan)
 import { SPECIES, FISH_COINS, seeded } from './rules.js';
 import { BREAKS } from '../../breaks.js';
 
 export const BAG_MAX = 30;
-export const DAY_CAP = 1000;
+export const DAY_CAP = 4000; // 147 (11/27~12/19: 1000)
 export const MARKET_FISH = SPECIES.filter((s) => s.grade === 'common' && s.cond !== 'xmas').map((s) => s.id); // 7종 (rules.js 순서 = 서버 순서) — 🎄 한정 물고기는 시세 없이 고정 가격(XMAS_PRICE)
 export const JACKPOT_X = 2, LOW_X = 0.6, SPAN_X = 0.25;
 export const BIG_FISH = SPECIES.filter((s) => s.grade !== 'common' && s.cond !== 'xmas').map((s) => s.id); // 희귀 8 + 전설 2 (rules.js 순서 = 서버 42 순서)

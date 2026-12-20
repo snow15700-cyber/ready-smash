@@ -191,7 +191,7 @@ async function sellOne(one, id = null, q = null) {
       + (t ? `${cmTxt(s.cm)}짜리 ${name(s.id)}라니… ${t.label}이네요! 😮` : s?.cm != null ? `${cmTxt(s.cm)} ${name(s.id)}, 잘 손질해 둘게요!` : '고마워요, 또 와요~');
     onSold?.(r);
     import('../../ui/missions.js').then((m) => m.syncMissions()).catch(() => {});
-  } else bossLine = r.status === 'capped' ? '오늘은 더 못 사요 😅 내일 다시 와 주세요! (하루 1000코인까지)' : r.status === 'no_fish' ? '그 물고기는 가방에 없네요? 😅' : '앗, 계산이 안 됐어요. 다시 눌러 주세요';
+  } else bossLine = r.status === 'capped' ? '오늘은 더 못 사요 😅 내일 다시 와 주세요! (하루 4000코인까지)' : r.status === 'no_fish' ? '그 물고기는 가방에 없네요? 😅' : '앗, 계산이 안 됐어요. 다시 눌러 주세요';
   render();
 }
 async function sell(id, q = null) {
@@ -206,7 +206,7 @@ async function sell(id, q = null) {
     bossLine = `🪙 +${r.coins}코인! ${r.food_coins ? `(${FOOD_LABEL[r.food] || '간식'} +${r.food_coins}) ` : ''}` + (r.kept ? `오늘은 여기까지 살게요. ${r.kept}마리는 내일 다시 가져와요 🙏` : top && !big ? '★★★! 손질이 필요 없을 만큼 싱싱하네요 ✨' : big ? `${name(big.id)}! 오늘 장사 잘 되겠네요 😆` : hot ? `${name(hot.id)} 오늘 금값인데, 타이밍 좋아요!` : '고마워요, 또 와요~'); // 49 🐟 붕어빵·🥫 캔 효과
     onSold?.(r);
     import('../../ui/missions.js').then((m) => m.syncMissions()).catch(() => {});
-  } else bossLine = r.status === 'capped' ? '오늘은 더 못 사요 😅 내일 다시 와 주세요! (하루 1000코인까지)' : r.status === 'empty' ? '가방이 비었는데요? 😅' : '앗, 계산이 안 됐어요. 다시 눌러 주세요';
+  } else bossLine = r.status === 'capped' ? '오늘은 더 못 사요 😅 내일 다시 와 주세요! (하루 4000코인까지)' : r.status === 'empty' ? '가방이 비었는데요? 😅' : '앗, 계산이 안 됐어요. 다시 눌러 주세요';
   render();
 }
 let onSold = null;
