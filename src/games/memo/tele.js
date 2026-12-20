@@ -141,7 +141,8 @@ function start() {
   const drawSec = DRAW_OPTS.includes(+setup.drawSec) ? +setup.drawSec : 60;
   const len = setup.len === 'short' ? 'short' : 'all';
   const offset = mode === 'rand' ? 1 : 0;
-  const lastR = mode === 'rand' ? (len === 'short' ? Math.min(N, 4) : N) : (len === 'short' ? Math.min(N, 5) : N) - 1;
+  const pairs = len === 'short' ? 2 : Math.max(2, Math.floor(N / 2)); // 3~5명 2세트, 6~7명 3세트, 8명 4세트
+  const lastR = pairs * 2; // 짝수 → 마지막 단계는 항상 '맞히기'
   const startR = mode === 'rand' ? 1 : 0;
   const startPh = roundKind(startR);
   const gid = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -155,9 +156,9 @@ function start() {
       const tx = pickRandomPrompt(used);
       storeAndSendStep(gid, b, 0, { k: 'prompt', by: '', tx, auto: 1 });
     }
-    sys(`── ${S.n}판 시작 · 🎲 랜덤 제시어 · 그리기 ${drawSec}초 ──`);
+    sys(`── ${S.n}판 시작 · 🎲 랜덤 제시어 · 그림 ${pairs}번·맞히기 ${pairs}번 (${drawSec}초) ──`);
   } else {
-    sys(`── ${S.n}판 시작 · ✍️ 자유 제시어 · 제시어 30초 → 그리기 ${drawSec}초 ──`);
+    sys(`── ${S.n}판 시작 · ✍️ 자유 제시어 · 그림 ${pairs}번·맞히기 ${pairs}번 (${drawSec}초) ──`);
   }
   until = Date.now() + phaseMs(startPh, S);
   roundKey = ''; autoSubKey = ''; draftPrompt = ''; draftGuess = ''; myStrokes = []; wordHidden = false;
@@ -719,10 +720,11 @@ function lobbyHtml() {
   const all = ps.length >= MIN_PLAYERS && nR === ps.length;
   const when = all && nextUntil ? `<b><span class="tl-clk2">${mmss(nextUntil - Date.now())}</span> 뒤 시작</b>` : ps.length < MIN_PLAYERS ? `${MIN_PLAYERS}명부터 (지금 ${ps.length}명)` : '모두 레디하면';
   const modeLabel = setup.mode === 'rand' ? '🎲 랜덤 제시어' : '✍️ 자유 제시어';
-  const lenLabel = setup.len === 'short' ? '짧게(최대 5단계)' : '전원';
+  const allP = Math.max(2, Math.floor(Math.max(ps.length, MIN_PLAYERS) / 2));
+  const lenLabel = setup.len === 'short' ? '짧게 (2세트)' : `전원 (${allP}세트)`;
   const modeHtml = iHost ? `<select id="tl-mode"><option value="free"${setup.mode === 'free' ? ' selected' : ''}>✍️ 자유 제시어</option><option value="rand"${setup.mode === 'rand' ? ' selected' : ''}>🎲 랜덤 제시어</option></select>` : modeLabel;
   const secHtml = iHost ? `<select id="tl-sec">${DRAW_OPTS.map((d) => `<option value="${d}"${+setup.drawSec === d ? ' selected' : ''}>${d}초</option>`).join('')}</select>` : `${setup.drawSec}초`;
-  const lenHtml = iHost ? `<select id="tl-len"><option value="all"${setup.len === 'all' ? ' selected' : ''}>전원</option><option value="short"${setup.len === 'short' ? ' selected' : ''}>짧게</option></select>` : lenLabel;
+  const lenHtml = iHost ? `<select id="tl-len"><option value="all"${setup.len === 'all' ? ' selected' : ''}>전원 (${allP}세트)</option><option value="short"${setup.len === 'short' ? ' selected' : ''}>짧게 (2세트)</option></select>` : lenLabel;
   let mine2 = '';
   if (share.me.li && !dupMe() && (away.includes(meId()) || iWatch)) mine2 = `<div class="wait watch"><div>👀 <b>관전 중</b>이에요</div><button class="go" id="tl-back">다음 판 참가</button></div>`;
   else if (seatFull()) mine2 = `<div class="wait note">방이 꽉 찼어요(${MAX_SEATS}명) — 구경하다 자리가 나면 같이 해요</div>`;
