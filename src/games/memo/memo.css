@@ -520,6 +520,11 @@ img.av.pf { object-fit: cover; background: #e8eef7; padding: 0; }
 .tl-side { flex: 1; min-width: 0; min-height: 88px; display: flex; flex-direction: column; gap: 5px; }
 .tl-side .tl-chat { flex: 1 1 0; min-height: 44px; overflow: auto; border: 1px solid #dadce0; padding: 4px 7px; font-size: 12px; line-height: 1.5; background: #fff; }
 .tl-side .tl-chat .m.sys { text-align: left; font-size: 11.5px; background: #fff8e1; border-left: 3px solid #f2c94c; padding: 1px 6px; margin: 2px 0; }
+.tl-side .tl-chat .m.sys.live { background: #fff1c2; border-left-color: #e8a500; font-weight: 600; color: #3c4043; }
+.tl-side .tl-chat .m.sys.live.me { background: #e8f0fe; border-left-color: #0b57d0; color: #0b57d0; }
+.tl-side .tl-chat .m.sys .tm { white-space: nowrap; font-variant-numeric: tabular-nums; color: #b3261e; }
+.tl-side .tl-chat .m.sys.live.me .tm { color: #0b57d0; }
+.tl-clk.warn { color: #d93025 !important; font-weight: 700; }
 .tl-side .mine.one { margin: 0; }
 .tl-lobby .kv { gap: 3px 10px; font-size: 11.5px; }
 .tl-lobby .kv select { font-size: 11.5px; }
@@ -578,8 +583,10 @@ img.av.pf { object-fit: cover; background: #e8eef7; padding: 0; }
 .tl-rev-tx { font-size: 13.5px; font-weight: 600; color: #202124; padding: 2px 2px; word-break: break-word; }
 .tl-rev-card canvas { display: block; width: auto; max-width: 100%; max-height: 180px; height: auto; aspect-ratio: 400 / 280; border: 1px solid #eef0f2; margin: 2px auto 0; background: #fff; }
 .tl-rev-card .rxs { margin-top: 4px; }
-.tl-rev-ctrl { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 6px; border: 1px solid #dadce0; background: #f8f9fa; padding: 4px 6px; font-size: 11.5px; }
-.tl-rev-ctrl .btns { display: flex; gap: 4px; align-items: center; }
+.tl-rev-ctrl { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 4px 6px; flex-wrap: wrap; border: 1px solid #dadce0; background: #f8f9fa; padding: 4px 6px; font-size: 11.5px; }
+.tl-rev-ctrl > span { white-space: nowrap; }
+.tl-rev-ctrl .btns { display: flex; gap: 4px; align-items: center; flex-wrap: nowrap; margin-left: auto; }
+.tl-rev-ctrl .tl-btn.sm { padding: 1px 5px; }
 
 /* 가로 창에서 텔레스트레이션 방은 폭을 조금 더 넓게 (손잡이 조절 시 사용자 폭 우선) */
 .side:has(#game.tl-active):not(.sized):not(.folded) { width: 390px; }

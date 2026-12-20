@@ -8,7 +8,7 @@ import { share, whoAmI, rpc, token, MAX_SEATS } from './share.js';
 import { isBadText } from './liar.js';
 import { isHidden, hideNick } from '../../ui/plazaHide.js';
 import { pickRandomPrompt } from './telePrompts.js';
-import { CW, CH, PALETTE, WIDTHS, cleanStrokes, strokesBytes, renderStrokes, bindDrawCanvas } from './teleCanvas.js';
+import { CW, CH, PALETTE, WIDTHS, cleanStrokes, strokesBytes, renderStrokes, bindDrawCanvas, exportBookPng } from './teleCanvas.js';
 
 export const MIN_PLAYERS = 3;
 const MAX_PROMPT = 25, MAX_TEXT = 30;
@@ -55,7 +55,7 @@ const chatAt = new Map();
 let seq = 0, gotQ = null, lastBeat = 0, lastFull = 0, lastSent = '', lastAsk = 0, lastNeed = 0, lastMiss = 0, lastKick = 0;
 let heard = Date.now(), lastRelay = 0, entered = 0, verified = null;
 let seen = { gid: null, total: 0 };
-let alertPh, alertNeed = false, flashT = 0;
+let alertPh, alertNeed = false, flashT = 0, lastRevKey = '';
 let composing = false, composeAt = 0, renderLater = false;
 const isEnter = (e) => e.key === 'Enter' && !e.isComposing && e.keyCode !== 229;
 
@@ -115,7 +115,7 @@ function cleanStep(raw) {
 }
 
 // ── 진행자: 방송·진행 ──
-function sys(tx) { if (!S) return; S.chat.push({ sys: 1, tx, at: Date.now() }); if (S.chat.length > MAX_CHAT) S.chat.shift(); }
+function sys(tx, ph) { if (!S) return; S.chat.push({ sys: 1, tx, at: Date.now(), ...(ph ? { ph } : {}) }); if (S.chat.length > MAX_CHAT) S.chat.shift(); }
 function broadcast() {
   if (!isHost()) return;
   seq = (seq + 1) % 1e6;
@@ -157,8 +157,10 @@ function start() {
       storeAndSendStep(gid, b, 0, { k: 'prompt', by: '', tx, auto: 1 });
     }
     sys(`── ${S.n}판 시작 · 🎲 랜덤 제시어 · 그림 ${pairs}번·맞히기 ${pairs}번 (${drawSec}초) ──`);
+    sys(`1/${stepTotal(S)} 그림 그리기 (${drawSec}초)`, `r:${S.r}`);
   } else {
     sys(`── ${S.n}판 시작 · ✍️ 자유 제시어 · 그림 ${pairs}번·맞히기 ${pairs}번 (${drawSec}초) ──`);
+    sys(`1/${stepTotal(S)} 제시어 쓰기 (30초)`, `r:${S.r}`);
   }
   until = Date.now() + phaseMs(startPh, S);
   roundKey = ''; autoSubKey = ''; draftPrompt = ''; draftGuess = ''; myStrokes = []; wordHidden = false;
@@ -213,7 +215,7 @@ function advanceRound() {
   S.done = [];
   until = Date.now() + phaseMs(S.ph, S);
   const label = S.ph === 'draw' ? `그림 그리기 (${S.drawSec}초)` : '그림 맞히기 (30초)';
-  sys(`${stepNo(S)}/${stepTotal(S)} ${label}`);
+  sys(`${stepNo(S)}/${stepTotal(S)} ${label}`, `r:${S.r}`);
   changed();
 }
 
@@ -580,9 +582,9 @@ function needMe() {
   return b >= 0 && !S.done.includes(b);
 }
 function alertCheck() {
-  const ph = S && S.order.includes(meId()) ? `${S.gid}|${S.ph}|${S.r}` : null;
+  const ph = S ? `${S.gid}|${S.ph}|${S.r}` : null;
   const need = needMe(), first = alertPh === undefined;
-  if (!first && need && !alertNeed) flash('me');
+  if (!first && need && (!alertNeed || ph !== alertPh)) flash('me');
   else if (!first && ph && ph !== alertPh) flash('ph');
   alertPh = ph; alertNeed = need;
 }
@@ -651,17 +653,31 @@ function headHtml() {
 function guideHtml() {
   return `<div class="guide"><b>🎨 텔레스트레이션 방법</b>
     <ol><li>방에서 모두 <b>☐ 레디</b>하면 5초 뒤 시작해요(3~8명). 다른 창을 1분 넘게 쓰면 관전으로 빠져요.</li>
-    <li>제시어 쓰기 → 그림 그리기 → 그림 맞히기를 동시에 돌아가며 해요. 모두 제출하면 바로 다음 단계!</li>
-    <li>마지막엔 <b>방장</b>이 스케치북을 한 장씩 넘겨 주며 다 같이 웃어요. 반응 😂🤔👀은 손님도 돼요.</li></ol>
+    <li>제시어 쓰기 → <b>그림 → 맞히기 → 그림 → 맞히기</b>(최소 2세트)를 동시에 돌아가며 해요. 모두 제출하면 바로 다음 단계!</li>
+    <li>마지막엔 <b>방장</b>이 스케치북을 한 장씩 넘겨 주며 다 같이 봐요. 반응 😂🤔👀은 손님도 되고, <b>[🖼️ 저장]</b>으로 그림 파일로 남길 수 있어요.</li></ol>
     <div class="muted small">그림은 제출할 때 한 번만 보내서 가벼워요 · Esc = 채팅 칸 숨기기</div>
     <button class="ok" id="tl-guide-ok">알겠어요</button></div>`;
+}
+
+function liveNotice() {
+  if (!S || !['prompt', 'draw', 'guess'].includes(S.ph) || !until) return null;
+  const tag = `r:${S.r}`;
+  for (let i = S.chat.length - 1; i >= 0; i--) { const c = S.chat[i]; if (c?.sys && c.ph === tag) return c; }
+  return null;
+}
+function liveHtml(x) {
+  const me = needMe();
+  const tail = me ? ' · <b>내가 할 일!</b>' : inGame() ? ' · 제출 완료 ✓' : '';
+  return `<div class="m sys live${me ? ' me' : ''}">${esc(x.tx)}${tail} <span class="tm">⏱️ <span class="tl-clk">${mmss(until - Date.now())}</span></span></div>`;
 }
 
 function chatHtml() {
   const items = [...chatBox().chat, ...share.log.map((l) => ({ note: 1, tx: l.id ? `${l.nick} ${l.text}` : l.text, at: l.at }))]
     .filter((x) => x && typeof x.tx === 'string').sort((a, b) => (+a.at || 0) - (+b.at || 0)).slice(-80);
   let h = guideOpen ? guideHtml() : '';
+  const live = liveNotice();
   h += items.map((x) => {
+    if (x === live) return liveHtml(x);
     if (x.sys) return `<div class="m sys${/^── /.test(x.tx) ? ' line' : ''}">${esc(x.tx)}</div>`;
     if (x.note) return `<div class="m note">${esc(x.tx)}</div>`;
     const p = share.people.find((q) => q.id === x.id);
@@ -783,7 +799,7 @@ function workHtml() {
     : `<canvas id="tl-guess-cv" width="${CW}" height="${CH}"></canvas>`;
   return `<div class="tl-main">
     <div class="tl-fig">
-      <div class="cap" style="width:100%"><b>그림 1.</b> ${prev?.by ? `${esc(nameOf(prev.by))} 님의 스케치` : '스케치'}<span class="meta">${CW}×${CH}</span></div>
+      <div class="cap" style="width:100%"><b>그림 1.</b> ${prev?.by ? `${esc(nameOf(prev.by))} 님의 스케치` : '스케치'}<span class="meta" id="tl-gu-cnt">${draftGuess.length}/${MAX_PROMPT}</span></div>
       ${figBody}
     </div>
     <div class="row">
@@ -825,9 +841,10 @@ function revealHtml() {
   const iHost = isHost();
   const isLastStep = step >= maxR, isLastAll = b >= S.order.length - 1 && isLastStep;
   const nextLabel = !isLastStep ? '다음 장 ▶' : !isLastAll ? '다음 스케치북 ▶' : '대기실로 ✓';
+  const saveBtn = `<button class="tl-btn sm" id="tl-rv-save" title="지금까지 공개된 장을 그림(.png)으로 저장해요">🖼️ 저장</button>`;
   const ctrl = iHost
-    ? `<div class="tl-rev-ctrl"><span>👑 방장 · <b>${step}/${maxR}장</b></span><div class="btns"><button class="tl-btn sm" id="tl-rv-prev"${b === 0 && step <= 1 ? ' disabled' : ''}>◀ 이전</button><button class="tl-btn sm pri" id="tl-rv-next">${nextLabel}</button><button class="tl-btn sm" id="tl-rv-end">끝내기</button></div></div>`
-    : `<div class="tl-rev-ctrl"><span>👑 방장(${esc(nameOf(hostP()?.id))})이 한 장씩 넘기는 중 · <b>${step}/${maxR}장</b></span></div>`;
+    ? `<div class="tl-rev-ctrl"><span>👑 <b>${step}/${maxR}</b></span><div class="btns">${saveBtn}<button class="tl-btn sm" id="tl-rv-prev"${b === 0 && step <= 1 ? ' disabled' : ''}>◀ 이전</button><button class="tl-btn sm pri" id="tl-rv-next">${nextLabel}</button><button class="tl-btn sm" id="tl-rv-end">끝내기</button></div></div>`
+    : `<div class="tl-rev-ctrl"><span>👑 ${esc(nameOf(hostP()?.id))} 진행 · <b>${step}/${maxR}</b></span><div class="btns">${saveBtn}</div></div>`;
   return `<div class="tl-main fill"><div class="tl-rev-list" id="tl-rev-list">${cards.join('')}</div>${ctrl}</div>`;
 }
 
@@ -873,7 +890,14 @@ function render() {
   const ch2 = $('tl-chat');
   if (ch2) { ch2.scrollTop = guideTop ? 0 : atBottom ? ch2.scrollHeight : chTop; guideTop = false; }
   const rl2 = $('tl-rev-list');
-  if (rl2) rl2.scrollTop = revAtBottom ? rl2.scrollHeight : revTop;
+  if (rl2) {
+    const rk = S?.ph === 'reveal' ? `${S.gid}:${S.rev?.b ?? 0}:${S.rev?.step ?? 1}` : '';
+    const force = rk && rk !== lastRevKey;
+    lastRevKey = rk;
+    rl2.scrollTop = force || revAtBottom ? rl2.scrollHeight : revTop;
+  } else {
+    lastRevKey = '';
+  }
 }
 
 function drawCanvases(g) {
@@ -938,7 +962,11 @@ function bindEvents(g, keepId, keepPos) {
     if (!el.__tlBound) {
       el.__tlBound = 1;
       el.value = getVal();
-      el.oninput = () => { setVal(el.value); if (id === 'tl-pr-in') { const c = $('tl-pr-cnt'); if (c) c.textContent = `${el.value.length}/${MAX_PROMPT}`; } };
+      el.oninput = () => {
+        setVal(el.value);
+        if (id === 'tl-pr-in') { const c = $('tl-pr-cnt'); if (c) c.textContent = `${el.value.length}/${MAX_PROMPT}`; }
+        if (id === 'tl-gu-in') { const c = $('tl-gu-cnt'); if (c) c.textContent = `${el.value.length}/${MAX_PROMPT}`; }
+      };
       el.onfocus = () => { typing = true; };
       el.onblur = () => { typing = false; };
       el.onkeydown = (e) => { if (isEnter(e)) { e.preventDefault(); onEnter(); } };
@@ -986,9 +1014,42 @@ function bindEvents(g, keepId, keepPos) {
   g.querySelectorAll('[data-tl-rx]').forEach((el) => { el.onclick = () => { const [k, e] = el.dataset.tlRx.split('|'); act('rx', { k, e }); }; });
   g.querySelectorAll('[data-tl-more]').forEach((el) => { el.onclick = () => moreMenu(el.dataset.tlMore); });
   g.querySelectorAll('[data-tl-bk]').forEach((el) => { el.onclick = () => hostMoveReveal(+el.dataset.tlBk); });
+  if ($('tl-rv-save')) $('tl-rv-save').onclick = saveCurrentBook;
   if ($('tl-rv-prev')) $('tl-rv-prev').onclick = () => hostMoveReveal('prev');
   if ($('tl-rv-next')) $('tl-rv-next').onclick = () => hostMoveReveal('next');
   if ($('tl-rv-end')) $('tl-rv-end').onclick = () => endGame(`── ${S.n}판 끝! 다시 ☐ 레디하면 새 판을 해요 ──`);
+}
+
+function saveCurrentBook() {
+  if (!S || S.ph !== 'reveal') return;
+  const b = S.rev?.b ?? 0, maxR = totalSteps(S), step = Math.min(S.rev?.step || 1, maxR);
+  const items = [];
+  for (let r = 0; r < step; r++) {
+    const key = cacheKey(S.gid, b, r);
+    const st = cache.get(key);
+    const kind = roundKind(r);
+    const ownerId = st?.by || (r === 0 && S.mode === 'rand' ? '' : S.order[playerFor(b, r, S.order.length, S.offset)]);
+    const author = !ownerId ? '랜덤 제시어' : nameOf(ownerId);
+    const label = `${r + 1}. ${kind === 'prompt' ? '제시어' : kind === 'draw' ? '그림' : '맞히기'}`;
+    if (!st) items.push({ label, author, kind: 'text', text: '(불러오지 못함)' });
+    else if (kind === 'draw') {
+      const hidden = ownerId && isHidden(nameOf(ownerId)) && !shownHidden.has(key);
+      if (hidden) items.push({ label, author, kind: 'draw', strokes: [], note: '숨긴 사람의 그림' });
+      else if (st.skip && !(st.st || []).length) items.push({ label, author, kind: 'draw', strokes: [], note: '시간 초과 (빈 그림)' });
+      else items.push({ label, author, kind: 'draw', strokes: st.st || [] });
+    } else {
+      const text = ownerId && isHidden(nameOf(ownerId)) ? '숨긴 사람의 글' : isBadText(st.tx || '') ? '●●●' : (st.tx || '');
+      const note = st.auto ? '(랜덤)' : st.skip ? '(시간 지남)' : '';
+      items.push({ label, author, kind: 'text', text, note });
+    }
+  }
+  const bookOwner = nameOf(S.order[b]);
+  const ok = exportBookPng({
+    title: `텔레스트레이션 ${S.n}판 · ${bookOwner}`,
+    subtitle: `${b + 1}/${S.order.length}권 · ${step}/${maxR}장`,
+    filename: `tele-${S.n}p-book${b + 1}-${bookOwner}.png`,
+  }, items);
+  if (ok) share.ui.toast('스케치북 그림을 저장했어요');
 }
 
 function undoStroke() {
@@ -1000,8 +1061,13 @@ function undoStroke() {
 
 function updateClock() {
   if (!active()) return;
-  const left = mmss(until - Date.now());
-  document.querySelectorAll('#game .tl-clk').forEach((el) => { if (el.textContent !== left) el.textContent = left; });
+  const rem = until - Date.now();
+  const left = mmss(rem);
+  const warn = !!S && ['prompt', 'draw', 'guess'].includes(S.ph) && rem > 0 && rem <= 10000;
+  document.querySelectorAll('#game .tl-clk').forEach((el) => {
+    if (el.textContent !== left) el.textContent = left;
+    el.classList.toggle('warn', warn);
+  });
   const nx = mmss(nextUntil - Date.now());
   document.querySelectorAll('#game .tl-clk2').forEach((el) => { if (el.textContent !== nx) el.textContent = nx; });
 }
@@ -1025,7 +1091,7 @@ function resetState() {
   myStrokes = []; curColor = 0; curWidth = 1; erasing = false; wordHidden = false; isDrawing = false;
   until = 0; earlyAt = 0; nextUntil = 0; away = []; rdy = []; tblOpen = null;
   setup = { mode: 'free', drawSec: 60, len: 'all' };
-  lastSent = ''; gotQ = null; seen = { gid: null, total: 0 }; alertPh = undefined; alertNeed = false;
+  lastSent = ''; gotQ = null; seen = { gid: null, total: 0 }; alertPh = undefined; alertNeed = false; lastRevKey = '';
   $('game')?.classList.remove('tl-active');
   share.dot(false);
 }
