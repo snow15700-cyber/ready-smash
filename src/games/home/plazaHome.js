@@ -163,9 +163,12 @@ export const GARAGE_FRONT = toWorld(ISLAND_BUILDINGS.garage, 0, 3.4); // 섬 차
 // 🔑 들어가기 화면 (12/20 사용자: 문 막 → '금 열쇠' · 시안 /home-enter-mock.html ①): 열쇠가 구멍에 들어가 흔들리는 동안 막 뒤에서 모두 불러옴
 //  핀 5개 = 가구 그림 · 고양이 · 집 짓기 · 마을 짓기 · 그림 준비 → 다 되면 '찰칵' 돌고 열쇠 구멍 모양으로 집이 열림. 움직임은 CSS만(무거운 계산 중에도 부드럽게)
 const KEY_STEPS = ['가구 그림 준비', '고양이 데려오기', '집 짓기', '마을 짓기', '그림 준비'];
+const KEY_BACK = ['집 정리', '문 잠그기', '광장 깨우기', '자리 옮기기', '그림 준비']; // 광장으로 갈 때 (12/20 사용자: '광장으로 갈 때도 똑같이')
 const KEY_MIN = 800, KEY_TURN = 520, KEY_OPEN = 720, KEY_CLOSE = 480;
 const keyHole = () => cover.querySelector('.hk-hole');
-function keyShut(title) {
+let keySteps = KEY_STEPS;
+function keyShut(title, steps = KEY_STEPS) {
+  keySteps = steps;
   cover.querySelector('.hk-title').textContent = title;
   keyStep(-1);
   const h = keyHole(); h.style.transition = 'none'; h.style.transform = 'scale(0)';
@@ -174,7 +177,7 @@ function keyShut(title) {
 }
 function keyStep(i) {
   cover.querySelectorAll('.hk-pins i').forEach((p, k) => p.classList.toggle('on', k < i));
-  cover.querySelector('.hk-step').textContent = i < 0 ? '' : i < KEY_STEPS.length ? KEY_STEPS[i] + '…' : '다 됐어요';
+  cover.querySelector('.hk-step').textContent = i < 0 ? '' : i < keySteps.length ? keySteps[i] + '…' : '다 됐어요';
 }
 async function keyOpen() {
   cover.classList.add('key-done'); playUI('click'); // 찰칵
@@ -187,12 +190,23 @@ async function keyOpen() {
 }
 async function keyClose() {
   const h = keyHole(); h.style.transition = 'none'; h.style.transform = 'scale(60)';
-  cover.querySelector('.hk-title').textContent = '문을 잠그는 중…'; cover.querySelector('.hk-step').textContent = '';
-  cover.querySelectorAll('.hk-pins i').forEach((p) => p.classList.add('on'));
-  cover.classList.add('key-shut', 'key-closing', 'key-done');
+  keySteps = KEY_BACK; keyStep(0);
+  cover.querySelector('.hk-title').textContent = '광장으로 가는 중…';
+  cover.classList.remove('key-done', 'key-open');
+  cover.classList.add('key-shut', 'key-closing');
   requestAnimationFrame(() => requestAnimationFrame(() => { h.style.transition = `transform ${KEY_CLOSE}ms cubic-bezier(.5,0,.6,1)`; h.style.transform = 'scale(0)'; }));
   await wait(KEY_CLOSE + 60);
   cover.classList.remove('key-closing');
+}
+// 광장이 다시 그려지기 시작한 뒤, 한 장 그리는 데 걸리는 시간이 두 번 연속 짧아질 때까지(최대 1.5초) — 멈칫은 막 뒤에서
+async function plazaSettled(maxMs = 1500) {
+  const t0 = performance.now(); let prev = t0, ok = 0, n = 0;
+  while (performance.now() - t0 < maxMs) {
+    const t = await new Promise((r) => requestAnimationFrame(r));
+    const dt = t - prev; prev = t; n++;
+    ok = n > 2 && dt < 40 ? ok + 1 : 0;
+    if (ok >= 2) return;
+  }
 }
 const $ = (id) => document.getElementById(id);
 
@@ -1027,7 +1041,8 @@ async function go(plan, m) {
 async function leave(quiet = false, stay = false) {
   if (!inHome || (moving && !quiet)) return;
   moving = true;
-  await keyClose(); // 열쇠 구멍 모양으로 닫힘
+  const t0 = performance.now();
+  await keyClose(); // 열쇠 구멍 모양으로 닫힘 → 그대로 '광장으로 가는 중' 열쇠 화면
   closeTank();
   if (view?.deco.editing) view.deco.stop(true); // 저장 안 한 꾸미기는 버림
   plazaApi.chat?.setHost(null); // 💬 채팅 줄을 광장으로 되돌림
@@ -1036,18 +1051,25 @@ async function leave(quiet = false, stay = false) {
   for (const id of [...knocks.keys()]) dropKnock(id);
   admit.clear(); invited.clear();
   cover.classList.remove('ppl-on');
+  keyStep(1);
   view?.dispose(); view = null;
   cover.classList.remove('editing');
   inHome = false;
+  cover.classList.add('to-plaza'); // 덮개 바탕을 비워 열쇠 구멍 너머로 광장이 보이게
+  keyStep(2);
   document.body.classList.remove('home-on');
   const model = mode === 'model';
   mode = 'own';
   if (!stay) plazaApi.jump?.(model ? REALTY_FRONT : GARAGE_FRONT); // 내 집 = 섬 차고 앞 · 모델 하우스 = 부동산 진열창 앞 (카메라도 거기로)
+  keyStep(3);
   plazaApi.sendInfo?.();
-  await wait(60);
-  cover.classList.add('fade-out');
-  await wait(320);
-  cover.classList.remove('on', 'key-shut', 'key-done', 'fade-out');
+  if (stay) { cover.classList.remove('on', 'key-shut', 'key-done', 'fade-out', 'to-plaza'); moving = false; return; } // ⚡ 다른 화면이 바로 가져감 — 기다리지 않음
+  await plazaSettled(); // 광장 3D가 다시 부드럽게 돌 때까지 막 뒤에서 기다림
+  keyStep(4); for (let i = 0; i < 2; i++) await new Promise((r) => requestAnimationFrame(r));
+  keyStep(5);
+  await wait(Math.max(80, KEY_MIN - (performance.now() - t0)));
+  await keyOpen(); // '찰칵' → 열쇠 구멍 모양으로 광장이 열림
+  cover.classList.remove('on', 'key-shut', 'key-done', 'fade-out', 'to-plaza');
   moving = false;
   if (model && !stay) { if (!quiet) addon('realty')?.reopen?.(modelId); } // 부동산 창을 그 집으로 다시 열기
   else if (!quiet) hud.toast('🏓 광장으로 나왔어요 · 섬 차고 앞', 1800);

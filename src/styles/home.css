@@ -22,6 +22,9 @@ html.lite-glass .hm-pill { backdrop-filter: none; -webkit-backdrop-filter: none;
 .hm-key { position: absolute; inset: 0; z-index: 30; opacity: 0; pointer-events: none; transition: opacity .25s ease; }
 .home-cover.key-shut .hm-key { opacity: 1; pointer-events: auto; }
 .home-cover.key-closing .hm-key { transition: none; }
+/* 광장으로 갈 때: 집 그림은 치우고 바탕을 비움 → 열쇠 구멍 너머 = 광장. 광장 화면 단추들보다 위에 */
+.home-cover.to-plaza { background: transparent; z-index: 60; }
+.home-cover.to-plaza > :not(.hm-key) { display: none !important; }
 .hk-lid { position: absolute; inset: 0; width: 100%; height: 100%; }
 .hk-hole { transform-box: fill-box; transform-origin: 50% 18.3%; transform: scale(0); } /* 원 가운데(금 판의 열쇠 구멍 자리)에서 커짐 */
 .hk-in { position: absolute; inset: 0; transition: opacity .25s; }
