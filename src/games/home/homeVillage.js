@@ -37,12 +37,12 @@ function windowAtlas(night) {
 const WIN_TEX = { day: null, night: null };
 
 
-const ROAD_W = 6, WALK_W = 1.6, GAP = 3; // 찻길 폭 · 보도 폭 · 땅 사이 앞마당(집 앞 ~ 보도)
+export const ROAD_W = 6, WALK_W = 1.6, GAP = 3; // 찻길 폭 · 보도 폭 · 땅 사이 앞마당(집 앞 ~ 보도)
 
-function seeded(s) { return () => ((s = (s * 16807) % 2147483647) / 2147483647); }
+export function seeded(s) { return () => ((s = (s * 16807) % 2147483647) / 2147483647); }
 
 // 이웃 집 한 채 (겉모습만): 그룹 + 상자(집+차고) — 그룹 원점 = 집 계획 원점
-function neighborHouse(plan, car, wins, seed) {
+export function neighborHouse(plan, car, wins, seed) {
   const kit = houseKit({ closed: true, frontWins: true });
   plan.build(kit);
   // 유리 → 커튼 창 판 (모양만 모아 두고 나중에 한 덩어리로 · 유리는 뺌)
@@ -61,26 +61,26 @@ function neighborHouse(plan, car, wins, seed) {
 
 // 차고 앞 ~ 보도까지 차 길 (돌 색 판) — 집 계획 좌표
 const DRIVE = toon(0xcfc8ba);
-function driveway(p, kit, zTo) {
+export function driveway(p, kit, zTo) {
   const [gx] = garageSpot(kit);
   let z1 = -1e9; for (const r of kit.rooms) z1 = Math.max(z1, r.z1);
   rbox(p, 3.2, 0.05, zTo - z1, DRIVE, gx, -0.01, (z1 + zTo) / 2, 0.02);
 }
 // 하얀 나무 울타리 (a→b, 높이 0.75m)
-function fence(p, a, b, m) {
+export function fence(p, a, b, m) {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 0.5));
   const g = new THREE.Group(); g.position.set(a[0], 0, a[1]); g.rotation.y = Math.atan2(-(b[1] - a[1]), b[0] - a[0]); p.add(g);
   for (let i = 0; i <= n; i++) rbox(g, 0.08, 0.75, 0.06, m, (L * i) / n, 0.375, 0, 0.015);
   for (const y of [0.25, 0.58]) rbox(g, L, 0.07, 0.04, m, L / 2, y, 0.03, 0.01);
 }
 // 우편함 (이름표 판 = 나중에 진짜 이웃 이름)
-function mailbox(p, x, z, color) {
+export function mailbox(p, x, z, color) {
   rbox(p, 0.07, 1.0, 0.07, toon(0x8a5a36), x, 0.5, z, 0.01);
   rbox(p, 0.42, 0.28, 0.26, toon(color), x, 1.12, z, 0.06);
   rbox(p, 0.04, 0.16, 0.03, toon(0xe0333c), x + 0.2, 1.24, z - 0.08, 0.01);
 }
-function lamp(p, x, z, pools) {
-  pools?.push([x, z]);
+export function lamp(p, x, z, pools, y = 0) {
+  pools?.push([x, z, y]);
   const pole = toon(0x3d4652);
   const c = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 3.4, 8), pole); c.position.set(x, 1.7, z); c.castShadow = true; p.add(c);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), new THREE.MeshBasicMaterial({ color: 0xfff1c8 })); head.position.set(x, 3.45, z); head.userData.lampHead = true; p.add(head);
@@ -168,6 +168,11 @@ export function buildVillage(kit, myPlan) {
     const a = (i / 46) * Math.PI * 2, rad = lotW * 2.9 + r() * 10;
     lowTree(root, cx + Math.cos(a) * rad, front + Math.sin(a) * rad * 0.8, 1.6 + r() * 0.8, i + 50);
   }
+  return finishVillage(root, wins, pools);
+}
+
+/* 마무리 (평지·언덕 마을 같이 씀): 이웃 창 한 덩어리 · 가로등 빛 · 합치기 · 낮/밤. pools = [x, z, y?] (마을 좌표) */
+export function finishVillage(root, wins, pools) {
   root.traverse((m) => { if (m.isMesh && !m.castShadow) m.receiveShadow = true; });
 
   // ① 이웃 창 한 덩어리: 창마다 그림 칸(col)으로 UV를 옮겨 붙임 → 그리기 1번 · 낮/밤 = 그림만 바꿔 끼움
@@ -191,10 +196,10 @@ export function buildVillage(kit, myPlan) {
   const poolCv = document.createElement('canvas'); poolCv.width = poolCv.height = 128;
   { const g = poolCv.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,214,140,.75)'); gr.addColorStop(0.5, 'rgba(255,200,120,.28)'); gr.addColorStop(1, 'rgba(255,190,110,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); }
   const poolTex = new THREE.CanvasTexture(poolCv);
-  const poolGeo = mergeGeometries(pools.map(([x, z]) => new THREE.PlaneGeometry(7, 7).rotateX(-Math.PI / 2).translate(x, 0.06, z)), false);
+  const poolGeo = mergeGeometries(pools.map(([x, z, y = 0]) => new THREE.PlaneGeometry(7, 7).rotateX(-Math.PI / 2).translate(x, y + 0.06, z)), false);
   const poolMesh = new THREE.Mesh(poolGeo, new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
   poolMesh.visible = false; poolMesh.renderOrder = 2; poolMesh.userData.noBake = true; root.add(poolMesh);
-  const haloGeo = mergeGeometries(pools.map(([x, z]) => new THREE.PlaneGeometry(1.6, 1.6).translate(x, 3.45, z)), false);
+  const haloGeo = mergeGeometries(pools.map(([x, z, y = 0]) => new THREE.PlaneGeometry(1.6, 1.6).translate(x, y + 3.45, z)), false);
   const halo = new THREE.Mesh(haloGeo, new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
   halo.visible = false; halo.userData.noBake = true; root.add(halo);
   const heads = []; root.traverse((m) => { if (m.userData.lampHead) heads.push(m); });
