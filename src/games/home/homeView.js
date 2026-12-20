@@ -14,6 +14,7 @@ import { emoteCurve, emoteSfx, playEmote } from '../../emotes.js';
 import { playEmoteSfx } from '../../audio.js';
 import { bubble } from '../../crowd.js';
 import { createHomeCats } from './homeCat.js';
+import { buildRoof } from './roofs.js';
 
 export const HOME_CAM = { dist: 6.2, minDist: 2.4, maxDist: 11, pitch: 0.6, minPitch: 0.16, maxPitch: 1.3, lookY: 1.0, follow: 1.4, fpEyeY: 1.3, fpMinPitch: -0.6, fpMaxPitch: 0.8, fpFov: 70 };
 export const HOME_SPEED = 3.4; // m/s — 광장(5)보다 느리게: 방이 5m라 광장 빠르기면 한 걸음에 끝까지 감
@@ -140,6 +141,32 @@ export function createHomeView(canvas, o) {
   let focus = null; // 🚗 차고 탭: 카메라가 차고 앞을 봄 { x, z, yaw, pitch, dist }
   setGrid(kit, false);
   scene.add(kit.root);
+  // 🏠 지붕 (9단계 2-②): 1인칭 = 보임(나무 천장·천창) · 3인칭 = 숨김(사르르) — `?roof3p=glass` = 3인칭에도 지붕 전체 20% 반투명(비교용)
+  //  재질은 지붕 것만 복사해서 흐리게 (만화 재질은 벽·광장 건물과 같이 씀)
+  const roof = buildRoof(o.plan.id);
+  const roofMats = [], copied = new Map();
+  roof.traverse((m) => {
+    if (!m.isMesh) return;
+    m.material = [].concat(m.material).map((mt) => {
+      if (!copied.has(mt)) { const c = mt.clone(); c.userData.op0 = mt.transparent ? mt.opacity : 1; c.userData.tr0 = mt.transparent; copied.set(mt, c); roofMats.push(c); }
+      return copied.get(mt);
+    });
+    if (m.material.length === 1) m.material = m.material[0];
+  });
+  kit.root.add(roof);
+  const ROOF_3P = new URLSearchParams(location.search).get('roof3p') === 'glass' ? WALL_FADE : 0;
+  const oldEave = []; kit.root.traverse((m) => { if (m.userData.eave) oldEave.push(m); }); // 지붕 없던 때의 처마 판·지붕 뼈대 (1-A)
+  const roofOut = []; roof.traverse((m) => { if (m.userData.outside) roofOut.push(m); }); // 굴뚝 = 안에서는 숨김
+  let roofK = -1;
+  function tickRoof(fpE) {
+    const want = ROOF_3P + (1 - ROOF_3P) * fpE;
+    if (Math.abs(want - roofK) < 0.004) return;
+    roofK = want;
+    roof.visible = roofK > 0.01;
+    for (const m of roofMats) { const tr = roofK < 1 || m.userData.tr0; if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; } m.opacity = m.userData.op0 * roofK; m.depthWrite = roofK > 0.5 && !m.userData.tr0; }
+    for (const m of oldEave) m.visible = roofK < 0.5 && !ROOF_3P;
+    for (const m of roofOut) m.visible = fpE < 0.5;
+  }
   let rules = walkRules(kit);
   // 바깥 땅 (창밖 풍경 밖은 잔디 한 판 — 집이 허공에 뜬 것처럼 안 보이게)
   const [bx0, bz0, bx1, bz1] = rules.bounds;
@@ -435,6 +462,7 @@ export function createHomeView(canvas, o) {
     const baseFov = Math.min(80, Math.max(55, (2 * Math.atan(Math.tan(0.4) / camera.aspect) * 180) / Math.PI));
     const fov = baseFov + (Math.max(baseFov, HOME_CAM.fpFov) - baseFov) * fpE;
     if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    tickRoof(fpE);
     // 가리는 벽 흐리게 (1인칭이면 다 보이게 — 벽이 바로 앞에 있으니)
     const cp = [cam.pos.x, cam.pos.z], mp = [ox, oz];
     for (const W of tall) {

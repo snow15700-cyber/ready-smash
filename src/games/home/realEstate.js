@@ -9,6 +9,7 @@ import { hud } from '../../ui/hud.js';
 import { playUI } from '../../audio.js';
 import { addon } from '../../ui/plazaAddons.js';
 import { houseKit } from './homeBuild.js';
+import { buildRoof } from './roofs.js';
 import { HOUSE_PLANS } from './plans.js';
 import { HOUSE_PRICE, SIZE_NAME } from './rules.js';
 
@@ -30,6 +31,7 @@ const css = `
 #realty .view .mine.on { display: block; }
 #realty .view .peek { position: absolute; right: 8px; bottom: 8px; padding: 8px 14px; background: linear-gradient(135deg, #ff9a52, #f06a1f); box-shadow: 0 4px 12px rgba(200,90,20,.35); font-size: 14px; }
 #realty .view .peek:hover { filter: brightness(1.06); }
+#realty .view .roofbtn { position: absolute; right: 8px; top: 8px; padding: 5px 11px; font-size: 12.5px; background: rgba(20,30,52,.62); box-shadow: inset 0 0 0 1px rgba(255,255,255,.3); }
 #realty .info h4 { margin: 10px 0 2px; font: 400 20px Jua, sans-serif; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 #realty .info h4 small { font: 600 13px 'Pretendard Variable', sans-serif; color: rgba(255,255,255,.65); }
 #realty .info .nt { font-size: 13.5px; color: rgba(255,255,255,.8); line-height: 1.45; }
@@ -61,7 +63,7 @@ const fmt = (n) => n.toLocaleString('ko-KR');
 const myHouse = () => account.home?.house || null; // 서버 값(122 pingpong_home_get) — 창을 열 때 불러옴
 let homeSt = 'idle', busy = false; // homeSt: 'load' 불러오는 중 · 'ok' · 'err' 서버 안 됨(122 실행 전 등)
 
-let el = null, cur = PLANS[0], sure = false;
+let el = null, cur = PLANS[0], sure = false, roofOn = true; // roofOn = 미리보기에 지붕 (끄면 방 배치가 보임)
 const thumbs = {}; // id → 그림 주소 (한 번 찍으면 계속 씀)
 
 /* ── 3D 미리보기: 창이 열려 있는 동안만 작은 렌더러 하나 (닫으면 정리) */
@@ -76,19 +78,21 @@ function disposeTree(o) {
   o.traverse((m) => {
     m.geometry?.dispose?.();
     // 만화 재질(toon)은 homeBuild가 모아 두고 광장 건물도 같이 씀 → 지우지 않음 (지우면 광장 화면이 다시 준비하느라 끊김)
-    for (const mt of [].concat(m.material || [])) if (!mt.isMeshToonMaterial) { mt.map?.dispose(); mt.dispose?.(); }
+    for (const mt of [].concat(m.material || [])) if (!mt.isMeshToonMaterial) { mt.map?.dispose(); mt.dispose?.(); } else if (mt.map) mt.dispose(); // 무늬 있는 만화 재질(지붕 등)은 모아 두지 않으니 재질만 지움(무늬 그림은 같이 씀)
   });
 }
-// 집 한 채 짓기 → { root(가운데가 0인 그룹), span }
+// 집 한 채 짓기 → { root(가운데가 0인 그룹), span } — 🏠 9단계: 벽 다 메움 + 지붕 얹은 바깥 모습 (roof = 지붕 그룹, [🏠 지붕 벗기기]로 숨김)
 function buildHouse(plan) {
-  const kit = houseKit();
+  const kit = houseKit({ closed: true });
   plan.build(kit);
+  const roof = buildRoof(plan.id); kit.root.add(roof);
+  kit.root.traverse((m) => { if (m.userData.eave) m.visible = false; }); // 지붕 없던 때의 처마 판·지붕 뼈대
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
   for (const r of kit.rooms) { x0 = Math.min(x0, r.x0); x1 = Math.max(x1, r.x1); z0 = Math.min(z0, r.z0); z1 = Math.max(z1, r.z1); }
   const g = new THREE.Group();
   kit.root.position.set(-(x0 + x1) / 2, 0, -(z0 + z1) / 2);
   g.add(kit.root);
-  return { root: g, span: Math.max(x1 - x0, z1 - z0), rooms: kit.rooms };
+  return { root: g, span: Math.max(x1 - x0, z1 - z0), rooms: kit.rooms, roof, kit };
 }
 function aim(span) {
   const d = span * 2.4 + 4.5;
@@ -121,6 +125,7 @@ function showHouse(plan) {
   if (house) { scene.remove(house.root); disposeTree(house.root); }
   house = buildHouse(plan);
   scene.add(house.root); aim(house.span); fit = house.span;
+  house.roof.visible = roofOn;
   yaw = -0.35; idleAt = 0;
 }
 function loop(t) {
@@ -159,7 +164,7 @@ function build() {
   const grp = (size) => `<h5>${SIZE_NAME[size]} <small>🪙 ${fmt(HOUSE_PRICE[size])}</small></h5><div class="grp">${PLANS.filter((p) => p.size === size)
     .map((p) => `<button class="card" type="button" data-id="${p.id}"><img alt=""><span>${p.name}</span></button>`).join('')}</div>`;
   el.innerHTML = `<div class="box"><div class="top"><h3>🏢 부동산<small class="now"></small></h3><button class="x" type="button">✕</button></div>
-    <div class="body"><div class="panel"><div class="view"><span class="mine">🏠 지금 사는 집</span><span class="hint">끌어서 돌려 보기</span><button type="button" class="peek">👀 들어가 보기</button></div>
+    <div class="body"><div class="panel"><div class="view"><span class="mine">🏠 지금 사는 집</span><span class="hint">끌어서 돌려 보기</span><button type="button" class="roofbtn">🏠 지붕 벗기기</button><button type="button" class="peek">👀 들어가 보기</button></div>
       <div class="info"><h4><span class="nm"></span><small class="sz"></small></h4><div class="nt"></div><div class="rooms"></div></div>
       <div class="buy"><span class="pr"></span><button type="button" class="go"></button></div><div class="warn"></div></div>
     <div class="panel list">${grp(1)}${grp(2)}${grp(3)}
@@ -171,6 +176,11 @@ function build() {
     const c = e.target.closest('.card');
     if (c) { pick(c.dataset.id); return; }
     if (e.target.closest('.go')) onBuy();
+    if (e.target.closest('.roofbtn')) { // 🏠 지붕 벗겨 방 배치 보기 ↔ 🏠 지붕 덮기
+      playUI('click'); roofOn = !roofOn; if (house) house.roof.visible = roofOn;
+      e.target.closest('.roofbtn').textContent = roofOn ? '🏠 지붕 벗기기' : '🏠 지붕 덮기';
+      return;
+    }
     if (e.target.closest('.peek')) { playUI('click'); const id = cur.id; closeRealty(); addon('home')?.visit?.(id); } // 🏡 모델 하우스 구경 (plazaHome.js)
   });
   // 끌어서 돌리기
