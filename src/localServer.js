@@ -652,7 +652,7 @@ function localTele(fn, a, p, now, db, byNick, pj) { // 145 🎨 텔레스트레�
     for (const id of Object.keys(g.pl).sort()) {
       const used = dayGames(id);
       const b = used >= 30 ? 0 : (dm.wins.includes(id) ? 15 : 0) + (gm.wins.includes(id) ? 15 : 0);
-      const pay = used >= 30 ? 0 : 20 + 3 * g.n + b;
+      const pay = used >= 30 ? 0 : 30 + 5 * g.n + b;
       Object.assign(g.pl[id], { coins: pay, bonus: b, day });
       const pl = Object.values(db.players).find((x) => x.id === id);
       if (pl && pay) pl.coins = (pl.coins || 0) + pay;

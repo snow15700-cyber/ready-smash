@@ -15,7 +15,7 @@ const MAX_PROMPT = 25, MAX_TEXT = 30;
 const PROMPT_MS = 30e3, GUESS_MS = 30e3, VOTE_MS = 20e3, DRAW_OPTS = [45, 60, 90], EARLY_MS = 1000, GRACE_MS = 1800;
 const READY_MS = 5e3, NEXT_MS = 20e3, AWAY_KICK_MS = 60e3;
 const BEAT_GAME = 5000, BEAT_IDLE = 15000, ASK_GAP = 3000, NEED_GAP = 1500;
-const RX = ['😂', '🤔', '👀'], CHAT_GAP = 2000, MAX_CHAT = 60, KEEP_CHAT = 20;
+const RX = ['😂', '🤔', '👀'], VT = ['👍', '👎'], CHAT_GAP = 2000, MAX_CHAT = 60, KEEP_CHAT = 20;
 const LS_GUIDE = 'memo-tele-guide', SS_WATCH = 'memo-tele-watch';
 const call = (fn, args = {}) => rpc(`pingpong_tele_${fn}`, { p_token: token(), ...args });
 
@@ -30,8 +30,8 @@ const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } };
 const active = () => share.room?.kind === 'tele';
 
 // S = 진행자 상태(그림 데이터 없음):
-//  { n, gid, sv, ph:'prompt'|'draw'|'guess'|'reveal'|'vote'|'end', mode:'free'|'rand', drawSec, len:'all'|'short',
-//    order:[id], names:{id:nick}, r, lastR, offset, done:[bookIdx], rev:{b, step}, voted:[id], res:{...}, rx:{'b:r':{😂:[id]}}, chat:[...], cc }
+//  { n, gid, sv, svVote, ph:'prompt'|'draw'|'guess'|'reveal'|'awards'|'end', mode:'free'|'rand', drawSec, len:'all'|'short',
+//    order:[id], names:{id:nick}, r, lastR, offset, done:[bookIdx], rev:{b, step}, awards:{best,worst,maxUp,maxDown}, res:{...}, rx:{'b:r':{👍:[id],👎:[id],😂:[id]}}, chat:[...], cc }
 let S = null;
 const idle = { chat: [], cc: 0 };
 const chatBox = () => S || idle;
@@ -53,8 +53,8 @@ let myStrokes = [], curColor = 0, curWidth = 1, erasing = false, wordHidden = fa
 let isDrawing = false, typing = false, lastChat = 0, lastRest = 0, lastLimitToast = 0;
 const chatAt = new Map();
 
-// 서버 코인·투표 상태 (145_memo_tele.sql)
-let svJoinedGid = '', svDealtGid = '', svTallyGid = '', svStartAt = 0, lastDealTry = 0, lastTallyTry = 0;
+// 서버 코인·투표 상태 (145_memo_tele.sql — 30+5n · 하루 30판)
+let svJoinedGid = '', svDealtGid = '', svVotedGid = '', svTallyGid = '', svStartAt = 0, awStartAt = 0, lastDealTry = 0, lastTallyTry = 0;
 let openingVote = false, voteBusy = false, tallying = false;
 let myPickDraw = '', myPickGuess = '', myCoinRes = null;
 
@@ -103,8 +103,8 @@ const phaseMs = (ph, s = S) => (ph === 'prompt' ? PROMPT_MS : ph === 'guess' ? G
 const canChat = (id) => {
   const p = share.people.find((x) => x.id === id);
   if (!p?.li) return false;
-  if (!S || S.ph === 'end' || S.ph === 'reveal' || S.ph === 'vote') return true;
-  return S.order.includes(id);
+  if (!S || S.ph === 'end' || S.ph === 'reveal' || S.ph === 'awards') return true;
+  return false;
 };
 
 // ── 단계 데이터 정리·검증 ──
@@ -156,8 +156,8 @@ function start() {
   nextUntil = 0; earlyAt = 0; rdy = [];
   shownHidden.clear();
   myPickDraw = ''; myPickGuess = ''; myCoinRes = null;
-  svJoinedGid = ''; svDealtGid = ''; svTallyGid = ''; svStartAt = 0; lastDealTry = 0; lastTallyTry = 0; openingVote = false; voteBusy = false; tallying = false;
-  S = { n: (S?.n || 0) + 1, gid, sv: null, ph: startPh, mode, drawSec, len, order, names, r: startR, lastR, offset, done: [], rev: { b: 0, step: 1 }, voted: [], res: null, rx: {}, chat: keep, cc: 0 };
+  svJoinedGid = ''; svDealtGid = ''; svVotedGid = ''; svTallyGid = ''; svStartAt = 0; awStartAt = 0; lastDealTry = 0; lastTallyTry = 0; openingVote = false; voteBusy = false; tallying = false;
+  S = { n: (S?.n || 0) + 1, gid, sv: null, svVote: 0, ph: startPh, mode, drawSec, len, order, names, r: startR, lastR, offset, done: [], rev: { b: 0, step: 1 }, voted: [], awards: null, res: null, rx: {}, chat: keep, cc: 0 };
   if (mode === 'rand') {
     const used = new Set();
     for (let b = 0; b < N; b++) {
@@ -173,7 +173,7 @@ function start() {
   until = Date.now() + phaseMs(startPh, S);
   roundKey = ''; autoSubKey = ''; draftPrompt = ''; draftGuess = ''; myStrokes = []; wordHidden = false;
   changed();
-  // 서버 판 생성(코인·투표용, 145_memo_tele.sql) — 실패해도 게임은 그대로 진행
+  // 서버 판 생성(코인용, 145_memo_tele.sql) — 실패해도 게임은 그대로 진행
   const myGid = gid;
   call('start').then((r) => {
     if (r?.status !== 'ok' || !r.game) return;
@@ -222,7 +222,7 @@ function advanceRound() {
   earlyAt = 0;
   if (S.r >= S.lastR) {
     S.ph = 'reveal'; S.rev = { b: 0, step: 1 }; S.done = []; until = 0;
-    sys(`📖 결과 감상 시작 — 방장(${nameOf(hostP()?.id)})이 한 장씩 넘겨 줘요`);
+    sys(`📖 결과 감상 시작 — 방장(${nameOf(hostP()?.id)})이 한 장씩 넘겨 줘요 · 그림마다 👍/👎를 눌러 주세요!`);
     changed();
     return;
   }
@@ -237,7 +237,7 @@ function advanceRound() {
 
 function endGame(msg, abortSv = true) {
   if (!S) return;
-  if (abortSv && S.sv && S.ph !== 'end' && isHost()) {
+  if (abortSv && S.sv && S.ph !== 'end' && S.ph !== 'awards' && isHost()) {
     const sv = S.sv;
     call('abort', { p_game: sv }).catch(() => {});
   }
@@ -246,68 +246,109 @@ function endGame(msg, abortSv = true) {
   changed();
 }
 
-async function openVote() {
+function computeAwards(s) {
+  const N = s.order.length, maxR = totalSteps(s);
+  const list = [];
+  let maxUp = 0, maxDown = 0;
+  for (let b = 0; b < N; b++) {
+    for (let r = 0; r < maxR; r++) {
+      if (roundKind(r) !== 'draw') continue;
+      const rx = s.rx?.[`${b}:${r}`] || {};
+      const up = (rx['👍'] || []).filter((id) => s.order.includes(id)).length;
+      const down = (rx['👎'] || []).filter((id) => s.order.includes(id)).length;
+      const by = cache.get(cacheKey(s.gid, b, r))?.by || s.order[playerFor(b, r, N, s.offset)];
+      list.push({ b, r, by, up, down });
+      if (up > maxUp) maxUp = up;
+      if (down > maxDown) maxDown = down;
+    }
+  }
+  return {
+    best: maxUp > 0 ? list.filter((x) => x.up === maxUp) : [],
+    worst: maxDown > 0 ? list.filter((x) => x.down === maxDown) : [],
+    maxUp,
+    maxDown,
+  };
+}
+
+async function openAwards() {
   if (!isHost() || !S || S.ph !== 'reveal' || openingVote) return;
   openingVote = true;
+  const gid = S.gid;
   try {
+    S.awards = computeAwards(S);
+    S.ph = 'awards'; S.voted = []; earlyAt = 0; until = 0; awStartAt = Date.now();
+    // 수상 그림이 다른 사람 캐시에도 보이도록 바로 방송
+    for (const c of [...S.awards.best, ...S.awards.worst]) {
+      const st = cache.get(cacheKey(gid, c.b, c.r));
+      if (st) share.send({ t: 'ts', gid, b: c.b, r: c.r, st });
+    }
+    const bNames = [...new Set(S.awards.best.map((x) => nameOf(x.by)))];
+    const wNames = [...new Set(S.awards.worst.map((x) => nameOf(x.by)))];
+    sys(`🏆 투표 결과 · 👍 최고의 그림: ${bNames.length ? bNames.join(', ') : '없음'} · 👎 최악의 그림: ${wNames.length ? wNames.join(', ') : '없음'}`);
+    changed();
+    // 기존 145_memo_tele.sql 함수를 그대로 써서 코인 지급 (새 SQL 없음)
     if (S.sv) {
       if (svDealtGid !== S.sv) {
         const d = await call('deal', { p_game: S.sv });
         if (d?.status === 'ok' && d.phase === 'play') svDealtGid = S.sv;
-        else if (d?.status === 'ok' && d.phase === 'end') {
-          share.ui.toast('인원이 부족해 코인 없이 마무리했어요');
-          S.sv = null;
-        }
+        else if (d?.status === 'ok' && d.phase === 'end') { S.sv = null; return; }
       }
-      if (S.sv) {
+      if (S.sv && S.gid === gid) {
         const r = await call('vote_open', { p_game: S.sv });
-        if (r?.status === 'too_fast') {
-          share.ui.toast('조금만 더 감상한 뒤 투표를 열 수 있어요');
-          return;
+        if (r?.status === 'ok' && S?.gid === gid) {
+          S.svVote = 1;
+          changed();
+          sendMyAwardVote();
         }
       }
     }
-    if (!S || S.ph !== 'reveal') return;
-    S.ph = 'vote'; S.voted = []; earlyAt = 0; until = Date.now() + VOTE_MS;
-    myPickDraw = ''; myPickGuess = '';
-    sys('🗳️ 투표 시작 — 최고의 그림 · 최고의 오답을 골라 주세요 (20초)');
-    changed();
   } catch (e) {
-    console.warn('[tele] vote_open', e);
-    share.ui.toast('투표를 열지 못했어요');
+    console.warn('[tele] openAwards', e);
   } finally {
     openingVote = false;
   }
 }
 
-async function tallyVotes() {
-  if (!isHost() || !S || S.ph !== 'vote' || tallying) return;
+async function sendMyAwardVote() {
+  if (!S || S.ph !== 'awards' || !S.sv || !S.svVote || !inGame() || svVotedGid === S.gid) return;
+  const gid = S.gid;
+  svVotedGid = gid;
+  const pickOther = (arr) => {
+    const id = arr?.find((x) => x.by && x.by !== meId())?.by;
+    return id ? nameOf(id) : '';
+  };
+  const dNick = pickOther(S.awards?.best);
+  const wNick = pickOther(S.awards?.worst);
+  try {
+    if (dNick || wNick) {
+      await call('vote', { p_game: S.sv, p_best_draw: dNick, p_best_guess: wNick });
+    }
+    act('voted');
+  } catch (e) {
+    console.warn('[tele] auto vote', e);
+  }
+}
+
+async function tallyAwards() {
+  if (!isHost() || !S || S.ph !== 'awards' || !S.sv || !S.svVote || tallying || S.res) return;
   tallying = true;
   const gid = S.gid, sv = S.sv;
   try {
-    if (sv) {
-      const r = await call('tally', { p_game: sv });
-      if (r?.status === 'wait') return;
-      if (r?.status === 'ok' && r.phase === 'end' && S && S.gid === gid) {
-        svTallyGid = gid;
-        S.res = {
-          best_draw: r.best_draw || [],
-          best_guess: r.best_guess || [],
-          draw_votes: r.draw_votes || [],
-          guess_votes: r.guess_votes || [],
-        };
-        if (r.me) { myCoinRes = { ...r.me, gid }; notifyCoins(myCoinRes); }
-        const bd = S.res.best_draw.length ? `🎨 최고의 그림: ${S.res.best_draw.join(', ')}` : '🎨 최고의 그림: 없음';
-        const bg = S.res.best_guess.length ? `😂 최고의 오답: ${S.res.best_guess.join(', ')}` : '😂 최고의 오답: 없음';
-        sys(`── ${S.n}판 결과 · ${bd} · ${bg} ──`);
-        endGame('', false);
-        return;
-      }
+    const r = await call('tally', { p_game: sv });
+    if (r?.status === 'wait') return;
+    if (r?.status === 'ok' && r.phase === 'end' && S && S.gid === gid) {
+      svTallyGid = gid;
+      S.res = {
+        best_draw: r.best_draw || [],
+        best_guess: r.best_guess || [],
+        draw_votes: r.draw_votes || [],
+        guess_votes: r.guess_votes || [],
+      };
+      if (r.me) { myCoinRes = { ...r.me, gid }; notifyCoins(myCoinRes); }
+      changed();
     }
-    if (S && S.gid === gid) endGame(`── ${S.n}판 끝! 다시 ☐ 레디하면 새 판을 해요 ──`, false);
   } catch (e) {
-    console.warn('[tele] tally', e);
-    if (S && S.gid === gid) endGame(`── ${S.n}판 끝! 다시 ☐ 레디하면 새 판을 해요 ──`, false);
+    console.warn('[tele] tallyAwards', e);
   } finally {
     tallying = false;
   }
@@ -316,7 +357,7 @@ async function tallyVotes() {
 function notifyCoins(me) {
   if (!me || me.coins == null) return;
   if (me.coins <= 0) share.ui.toast(`오늘 코인 상한(${me.day_cap || 30}판)에 닿았어요`);
-  else if (me.bonus > 0) share.ui.toast(`🪙 +${me.coins}코인! (투표 보너스 +${me.bonus} 포함)`);
+  else if (me.bonus > 0) share.ui.toast(`🪙 +${me.coins}코인! (보너스 +${me.bonus} 포함)`);
   else share.ui.toast(`🪙 +${me.coins}코인 받았어요! (오늘 ${me.day_games}/${me.day_cap || 30}판)`);
 }
 
@@ -327,7 +368,7 @@ function hostMoveReveal(dir) {
   if (dir === 'next') {
     if (step < maxStep) { step++; sys(`${nameOf(S.order[b])} 님의 ${step}장 공개`); }
     else if (b < N - 1) { b++; step = 1; sys(`다음 스케치북: ${nameOf(S.order[b])}`); }
-    else return openVote();
+    else return openAwards();
   } else if (dir === 'prev') {
     if (step > 1) step--;
     else if (b > 0) { b--; step = maxStep; }
@@ -359,10 +400,10 @@ function hostAct(from, a, v) {
   }
   if (a === 'chat') return hostChat(from, v);
   if (a === 'rx') return hostRx(from, v);
-  if (a === 'voted' && S && S.ph === 'vote' && S.order.includes(from)) {
+  if (a === 'voted' && S && S.ph === 'awards' && S.order.includes(from)) {
     if (!S.voted.includes(from)) {
       S.voted.push(from);
-      if (S.order.every((id) => !present(id) || S.voted.includes(id))) earlyAt = Date.now() + EARLY_MS;
+      if (S.order.every((id) => !present(id) || S.voted.includes(id))) earlyAt = Date.now() + 400;
       changed();
     }
     return;
@@ -386,7 +427,10 @@ function hostChat(from, v) {
 
 function hostRx(from, v) {
   if (!S || S.ph !== 'reveal' || !present(from) || !v || typeof v !== 'object') return;
-  if (!/^\d+:\d+$/.test(String(v.k)) || !RX.includes(v.e)) return;
+  if (!/^\d+:\d+$/.test(String(v.k))) return;
+  const isVt = VT.includes(v.e);
+  if (!isVt && !RX.includes(v.e)) return;
+  if (isVt && !S.order.includes(from)) return; // 👍/👎 투표는 참가자만
   const box = ((S.rx[String(v.k)] ||= {})[v.e] ||= []);
   const i = box.indexOf(from);
   if (i >= 0) box.splice(i, 1); else box.push(from);
@@ -441,12 +485,12 @@ function hostTick() {
       // 방장 본인이 현재 공개된 장을 잃었으면 참가자들에게 재전송 요청
       askMissingForHost();
     }
-    if (S.ph === 'vote') {
+    if (S.ph === 'awards' && S.sv && S.svVote && !S.res) {
       const allVoted = S.order.every((id) => !present(id) || S.voted.includes(id));
-      if (allVoted && !earlyAt) earlyAt = now + EARLY_MS;
-      if (((earlyAt && now >= earlyAt) || now >= until + GRACE_MS) && now - lastTallyTry > 1500) {
+      if (allVoted && !earlyAt) earlyAt = now + 400;
+      if (((earlyAt && now >= earlyAt) || (awStartAt && now - awStartAt > 18500)) && now - lastTallyTry > 1500) {
         lastTallyTry = now;
-        tallyVotes();
+        tallyAwards();
       }
     }
     return beat();
@@ -489,6 +533,10 @@ function neededSteps() {
     const b = S.rev?.b ?? 0, max = Math.min(S.rev?.step || 1, totalSteps(S));
     for (let r = 0; r < max; r++) {
       if (!cache.has(cacheKey(S.gid, b, r))) need.push([b, r]);
+    }
+  } else if (S.ph === 'awards' && S.awards) {
+    for (const c of [...(S.awards.best || []), ...(S.awards.worst || [])]) {
+      if (!cache.has(cacheKey(S.gid, c.b, c.r))) need.push([c.b, c.r]);
     }
   }
   return need.slice(0, 10);
@@ -597,7 +645,10 @@ function syncTick() {
     svJoinedGid = sv;
     call('join', { p_game: sv }).catch((e) => console.warn('[tele] join', e));
   }
-  if (S?.sv && S.ph === 'end' && S.res && S.order.includes(meId()) && svTallyGid !== S.gid) {
+  if (S?.sv && S.ph === 'awards' && S.svVote && inGame() && svVotedGid !== S.gid) {
+    sendMyAwardVote();
+  }
+  if (S?.sv && (S.ph === 'awards' || S.ph === 'end') && S.res && S.order.includes(meId()) && svTallyGid !== S.gid) {
     const gid = S.gid, sv = S.sv;
     svTallyGid = gid;
     call('tally', { p_game: sv }).then((r) => {
@@ -710,9 +761,7 @@ function onMsg(m) {
 
 // ── 알림·한글 조합·DOM 부분 갱신 ──
 function needMe() {
-  if (!inGame()) return false;
-  if (S.ph === 'vote') return !S.voted.includes(meId());
-  if (!['prompt', 'draw', 'guess'].includes(S.ph)) return false;
+  if (!inGame() || !['prompt', 'draw', 'guess'].includes(S.ph)) return false;
   const b = myBookOf(S);
   return b >= 0 && !S.done.includes(b);
 }
@@ -779,9 +828,8 @@ function headHtml() {
     const tabs = S.order.map((id, i) => `<button type="button" class="${i === S.rev.b ? 'on' : ''}" data-tl-bk="${i}" ${isHost() ? '' : 'disabled'}>${i + 1}. ${esc(nameOf(id).slice(0, 5))}</button>`).join('');
     return `<div class="tl-head"><b>🎨 텔레 ${S.n}판</b><span class="chip">📖 감상</span><span class="clk">${S.rev.b + 1}/${S.order.length}권</span><div class="tl-tabs">${tabs}</div><button class="link q" id="tl-help" title="게임 방법">❓</button></div>`;
   }
-  if (S.ph === 'vote') {
-    const me = needMe();
-    return `<div class="tl-head"><b>🎨 텔레 ${S.n}판</b><span class="chip${me ? ' me' : ''}">🗳️ 투표</span><span class="clk tl-clk">${mmss(until - Date.now())}</span><span class="sub">${S.voted.length}/${S.order.length}명</span><button class="link q" id="tl-help" title="게임 방법">❓</button></div>`;
+  if (S.ph === 'awards') {
+    return `<div class="tl-head"><b>🎨 텔레 ${S.n}판</b><span class="chip">🏆 결과</span><span class="sub">최고 · 최악의 그림</span><button class="link q" id="tl-help" title="게임 방법">❓</button></div>`;
   }
   const labels = { prompt: '제시어 쓰기', draw: '그림 그리기', guess: '그림 맞히기' };
   const label = `${stepNo(S)}/${stepTotal(S)} ${labels[S.ph] || ''}`;
@@ -792,8 +840,8 @@ function headHtml() {
 function guideHtml() {
   return `<div class="guide"><b>🎨 텔레스트레이션 방법</b>
     <ol><li>방에서 모두 <b>☐ 레디</b>하면 5초 뒤 시작해요(3~8명). 다른 창을 1분 넘게 쓰면 관전으로 빠져요.</li>
-    <li>제시어 쓰기 → <b>그림 → 맞히기 → 그림 → 맞히기</b>(최소 2세트)를 동시에 돌아가며 해요. 모두 제출하면 바로 다음 단계!</li>
-    <li>감상 뒤 <b>🎨 최고의 그림 · 😂 최고의 오답</b> 투표로 보너스 코인(+15씩)! 완주 코인은 <b>20 + 3×인원수</b>(하루 30판).</li></ol>
+    <li>제시어 → <b>그림 → 맞히기 → 그림 → 맞히기</b>(최소 2세트). <b>진행 중엔 집중하도록 채팅이 꺼져요!</b></li>
+    <li>감상 때 그림마다 <b>👍(최고)·👎(최악)</b>를 횟수 제한 없이 눌러요. 끝에 <b>수상 그림</b>과 코인(<b>30+5×인원수</b>, 보너스 +15씩, 하루 30판)이 나와요.</li></ol>
     <div class="muted small">그림은 제출할 때 한 번만 보내서 가벼워요 · [🖼️ 저장] · Esc = 채팅 칸 숨기기</div>
     <button class="ok" id="tl-guide-ok">알겠어요</button></div>`;
 }
@@ -969,17 +1017,25 @@ function revealHtml() {
     }
     const rxKey = `${b}:${r}`;
     const rx = S.rx?.[rxKey] || {};
+    const vtBtns = kind === 'draw'
+      ? `<span class="tl-vt">${VT.map((e) => {
+          const n = (rx[e] || []).filter((id) => S.order.includes(id)).length;
+          const on = (rx[e] || []).includes(meId());
+          const ttl = e === '👍' ? '최고의 그림 추천 (횟수 제한 없음)' : '최악의 그림 체크 (횟수 제한 없음)';
+          return `<button class="rx vt${e === '👍' ? ' up' : ' dn'}${on ? ' on' : ''}${n ? '' : ' z'}" data-tl-rx="${rxKey}|${e}" title="${ttl}"${inGame() ? '' : ' disabled'}>${e}${n ? ` ${n}` : ''}</button>`;
+        }).join('')}</span>`
+      : '';
     const rxBtns = RX.map((e) => { const n = rx[e]?.length || 0, on = rx[e]?.includes(meId()); return `<button class="rx${on ? ' on' : ''}${n ? '' : ' z'}" data-tl-rx="${rxKey}|${e}">${e}${n ? ` ${n}` : ''}</button>`; }).join('');
     const more = ownerId ? `<button class="more" data-tl-more="${esc(ownerId)}" title="더 보기">⋯</button>` : '';
     cards.push(`<div class="tl-rev-card${kind === 'draw' ? '' : ' text'}">
-      <div class="tl-rev-hd"><span class="st-tag">${label}</span><b>${esc(ownerLabel)}</b>${more}</div>
+      <div class="tl-rev-hd"><span class="st-tag">${label}</span><b>${esc(ownerLabel)}</b>${vtBtns}${more}</div>
       ${body}
       <div class="rxs">${rxBtns}</div>
     </div>`);
   }
   const iHost = isHost();
   const isLastStep = step >= maxR, isLastAll = b >= S.order.length - 1 && isLastStep;
-  const nextLabel = !isLastStep ? '다음 장 ▶' : !isLastAll ? '다음 스케치북 ▶' : '투표하기 ▶';
+  const nextLabel = !isLastStep ? '다음 장 ▶' : !isLastAll ? '다음 스케치북 ▶' : '결과 보기 ▶';
   const saveBtn = `<button class="tl-btn sm" id="tl-rv-save" title="지금까지 공개된 장을 그림(.png)으로 저장해요">🖼️ 저장</button>`;
   const ctrl = iHost
     ? `<div class="tl-rev-ctrl"><span>👑 <b>${step}/${maxR}</b></span><div class="btns">${saveBtn}<button class="tl-btn sm" id="tl-rv-prev"${b === 0 && step <= 1 ? ' disabled' : ''}>◀ 이전</button><button class="tl-btn sm pri" id="tl-rv-next">${nextLabel}</button><button class="tl-btn sm" id="tl-rv-end">끝내기</button></div></div>`
@@ -987,35 +1043,53 @@ function revealHtml() {
   return `<div class="tl-main fill"><div class="tl-rev-list" id="tl-rev-list">${cards.join('')}</div>${ctrl}</div>`;
 }
 
-function voteHtml() {
-  if (!inGame()) {
-    return `<div class="tl-main"><div class="wait note">🗳️ 투표 진행 중이에요 (${S.voted.length}/${S.order.length}명 완료) — 끝나면 결과가 나와요!</div></div>`;
+function awardSectionHtml(title, emoji, cls, list, countKey) {
+  if (!list || !list.length) {
+    return `<div class="tl-aw-sec ${cls}"><div class="tl-aw-hd">${title}</div><div class="muted small">받은 표가 없어요</div></div>`;
   }
-  const done = S.voted.includes(meId());
-  const others = S.order.filter((id) => id !== meId());
-  const btnList = (attr, picked) => others.map((id) => `<button type="button" class="tl-btn sm${picked === id ? ' on' : ''}" ${attr}="${esc(id)}"${done ? ' disabled' : ''}>${esc(nameOf(id))}</button>`).join('');
-  return `<div class="tl-main">
-    <div class="tl-card">
-      <div class="cap" style="margin:0"><b>표 1.</b> 오늘의 투표 (20초)<span class="meta">${S.voted.length}/${S.order.length}명 완료</span></div>
-      <div class="note">본인을 빼고 1명씩 골라 주세요! 뽑힌 분은 보너스 <b>+15코인</b> (동점 공동 수상).</div>
-      <div class="tl-vg"><div class="tl-vl">🎨 최고의 그림</div><div class="tl-vbtns">${btnList('data-tl-vd', myPickDraw)}</div></div>
-      <div class="tl-vg"><div class="tl-vl">😂 최고의 오답</div><div class="tl-vbtns">${btnList('data-tl-vg', myPickGuess)}</div></div>
-      <div class="row" style="margin-top:4px">
-        <span class="muted small">완주 보상: <b>${20 + 3 * S.order.length}코인</b></span>
-        <button class="tl-btn pri${done ? ' done' : ''}" id="tl-vote-btn" style="margin-left:auto"${done ? ' disabled' : ''}>${done ? '☑ 투표 완료' : '투표 제출'}</button>
-      </div>
-    </div>
-  </div>`;
+  const cards = list.map((c) => {
+    const key = cacheKey(S.gid, c.b, c.r);
+    const st = cache.get(key);
+    const prev = c.r > 0 ? cache.get(cacheKey(S.gid, c.b, c.r - 1)) : null;
+    const ownerId = st?.by || c.by;
+    const promptTxt = prev?.tx ? `제시어: “${showText(prev.by, prev.tx)}”` : '';
+    const fig = !st ? '<div class="tl-wait-fig sm">불러오는 중…</div>'
+      : ownerId && isHidden(nameOf(ownerId)) && !shownHidden.has(key) ? `<div class="tl-wait-fig sm">숨긴 사람의 그림 <button class="lnk" data-tl-show="${esc(key)}">보기</button></div>`
+      : st.skip && !(st.st || []).length ? '<div class="tl-wait-fig sm">시간 초과 (빈 그림)</div>'
+      : `<canvas data-tl-aw="${c.b}:${c.r}" width="${CW}" height="${CH}"></canvas>`;
+    return `<div class="tl-rev-card tl-aw-card">
+      <div class="tl-rev-hd"><span class="st-tag">${emoji} ${c[countKey]}표</span><b>${esc(nameOf(ownerId))}</b><span class="muted small" style="margin-left:auto">${c.b + 1}권 · ${c.r + 1}장</span></div>
+      ${promptTxt ? `<div class="tl-aw-pr">${promptTxt}</div>` : ''}
+      ${fig}
+    </div>`;
+  }).join('');
+  return `<div class="tl-aw-sec ${cls}"><div class="tl-aw-hd">${title}</div>${cards}</div>`;
+}
+
+function awardsHtml() {
+  const aw = S.awards || { best: [], worst: [] };
+  const myCoin = myCoinRes && myCoinRes.gid === S.gid
+    ? `<div class="tl-res-coin">${myCoinRes.coins > 0 ? `🪙 <b>+${myCoinRes.coins}코인</b>${myCoinRes.bonus > 0 ? ` (보너스 +${myCoinRes.bonus} 포함)` : ''} · 오늘 ${myCoinRes.day_games}/${myCoinRes.day_cap || 30}판` : `오늘 코인 상한(${myCoinRes.day_cap || 30}판)에 닿았어요`}</div>`
+    : (S.sv && inGame() ? `<div class="muted small">코인 계산 중…</div>` : '');
+  const ctrl = isHost()
+    ? `<div class="tl-rev-ctrl"><span>${myCoin || `🏆 ${S.n}판 결과`}</span><div class="btns"><button class="tl-btn sm pri" id="tl-aw-done">대기실로 ✓</button></div></div>`
+    : `<div class="tl-rev-ctrl"><span>${myCoin || `👑 ${esc(nameOf(hostP()?.id))} 진행`}</span></div>`;
+  return `<div class="tl-main fill"><div class="tl-rev-list" id="tl-aw-list">
+    ${awardSectionHtml('👍 최고의 그림', '👍', 'best', aw.best, 'up')}
+    ${awardSectionHtml('👎 최악의 그림', '👎', 'worst', aw.worst, 'down')}
+  </div>${ctrl}</div>`;
 }
 
 function resultBannerHtml() {
-  if (!S || S.ph !== 'end' || !S.res) return '';
-  const bd = S.res.best_draw?.length ? S.res.best_draw.map(esc).join(', ') : '없음';
-  const bg = S.res.best_guess?.length ? S.res.best_guess.map(esc).join(', ') : '없음';
+  if (!S || S.ph !== 'end' || (!S.res && !S.awards)) return '';
+  const bNames = S.awards ? [...new Set((S.awards.best || []).map((x) => nameOf(x.by)))] : (S.res?.best_draw || []);
+  const wNames = S.awards ? [...new Set((S.awards.worst || []).map((x) => nameOf(x.by)))] : (S.res?.best_guess || []);
+  const bd = bNames.length ? bNames.map(esc).join(', ') : '없음';
+  const bg = wNames.length ? wNames.map(esc).join(', ') : '없음';
   const myCoin = myCoinRes && myCoinRes.gid === S.gid
     ? `<div class="tl-res-coin">${myCoinRes.coins > 0 ? `🪙 <b>+${myCoinRes.coins}코인</b>${myCoinRes.bonus > 0 ? ` (보너스 +${myCoinRes.bonus} 포함)` : ''} · 오늘 ${myCoinRes.day_games}/${myCoinRes.day_cap || 30}판` : `오늘 코인 상한(${myCoinRes.day_cap || 30}판)에 닿았어요`}</div>`
     : '';
-  return `<div class="tl-res"><b>🏆 ${S.n}판 결과</b><div>🎨 최고의 그림: <b>${bd}</b> · 😂 최고의 오답: <b>${bg}</b></div>${myCoin}</div>`;
+  return `<div class="tl-res"><b>🏆 ${S.n}판 결과</b><div>👍 최고의 그림: <b>${bd}</b> · 👎 최악의 그림: <b>${bg}</b></div>${myCoin}</div>`;
 }
 
 // ── 화면 그리기 ──
@@ -1039,11 +1113,16 @@ function render() {
   const revAtBottom = !rlPrev || rlPrev.scrollHeight - rlPrev.scrollTop - rlPrev.clientHeight < 40;
   const revTop = rlPrev?.scrollTop || 0;
 
-  const inPlay = !!S && ['prompt', 'draw', 'guess', 'reveal', 'vote'].includes(S.ph);
+  const inWork = !!S && ['prompt', 'draw', 'guess'].includes(S.ph);
+  const inEndView = !!S && ['reveal', 'awards'].includes(S.ph);
+  const inPlay = inWork || inEndView;
   let inner = headHtml();
-  if (inPlay) {
-    const main = S.ph === 'reveal' ? revealHtml() : S.ph === 'vote' ? voteHtml() : workHtml();
-    inner += `<div class="tl-split">${main}<div class="tl-side">${S.ph === 'reveal' || S.ph === 'vote' ? '' : subBoxHtml()}${chatHtml()}${composerHtml()}</div></div>`;
+  if (inWork) {
+    // 게임 진행 중엔 그림·맞히기에 집중할 수 있도록 채팅을 완전히 숨김
+    inner += `<div class="tl-focus">${subBoxHtml()}${workHtml()}</div>`;
+  } else if (inEndView) {
+    const main = S.ph === 'awards' ? awardsHtml() : revealHtml();
+    inner += `<div class="tl-split">${main}<div class="tl-side">${chatHtml()}${composerHtml()}</div></div>`;
   } else {
     inner += chatHtml() + resultBannerHtml() + lobbyHtml() + composerHtml();
   }
@@ -1052,7 +1131,8 @@ function render() {
   tpl.innerHTML = inner;
   morph(g, Object.assign(tpl, { className: g.className, id: g.id }));
   g.classList.remove('has-board');
-  g.classList.toggle('tl-active', inPlay);
+  g.classList.toggle('tl-active', inEndView);
+  g.classList.toggle('tl-focus-on', inWork);
 
   bindEvents(g, keepId, keepPos);
   drawCanvases(g);
@@ -1105,6 +1185,12 @@ function drawCanvases(g) {
     const b = S.rev?.b ?? 0;
     g.querySelectorAll('canvas[data-tl-rv]').forEach((cv) => {
       const st = cache.get(cacheKey(S.gid, b, +cv.dataset.tlRv));
+      if (st?.k === 'draw') renderStrokes(cv, st.st || []);
+    });
+  } else if (S?.ph === 'awards') {
+    g.querySelectorAll('canvas[data-tl-aw]').forEach((cv) => {
+      const [b, r] = cv.dataset.tlAw.split(':').map(Number);
+      const st = cache.get(cacheKey(S.gid, b, r));
       if (st?.k === 'draw') renderStrokes(cv, st.st || []);
     });
   }
@@ -1188,32 +1274,7 @@ function bindEvents(g, keepId, keepPos) {
   if ($('tl-rv-prev')) $('tl-rv-prev').onclick = () => hostMoveReveal('prev');
   if ($('tl-rv-next')) $('tl-rv-next').onclick = () => hostMoveReveal('next');
   if ($('tl-rv-end')) $('tl-rv-end').onclick = () => endGame(`── ${S.n}판 끝! 다시 ☐ 레디하면 새 판을 해요 ──`);
-  g.querySelectorAll('[data-tl-vd]').forEach((el) => { el.onclick = () => { myPickDraw = el.dataset.tlVd; render(); }; });
-  g.querySelectorAll('[data-tl-vg]').forEach((el) => { el.onclick = () => { myPickGuess = el.dataset.tlVg; render(); }; });
-  if ($('tl-vote-btn')) $('tl-vote-btn').onclick = submitVote;
-}
-
-async function submitVote() {
-  if (!active() || !S || S.ph !== 'vote' || !inGame() || voteBusy || S.voted.includes(meId())) return;
-  if (!myPickDraw || !myPickGuess) return share.ui.toast('최고의 그림과 최고의 오답을 모두 골라 주세요');
-  voteBusy = true;
-  try {
-    if (S.sv) {
-      const r = await call('vote', { p_game: S.sv, p_best_draw: nameOf(myPickDraw), p_best_guess: nameOf(myPickGuess) });
-      if (r?.status && r.status !== 'ok') {
-        share.ui.toast('투표를 저장하지 못했어요 — 다시 눌러 주세요');
-        return;
-      }
-    }
-    if (!S.voted.includes(meId())) S.voted.push(meId());
-    act('voted');
-    render();
-  } catch (e) {
-    console.warn('[tele] vote', e);
-    share.ui.toast('투표를 보내지 못했어요');
-  } finally {
-    voteBusy = false;
-  }
+  if ($('tl-aw-done')) $('tl-aw-done').onclick = () => endGame(`── ${S.n}판 끝! 다시 ☐ 레디하면 새 판을 해요 ──`, false);
 }
 
 function saveCurrentBook() {
@@ -1259,7 +1320,7 @@ function updateClock() {
   if (!active()) return;
   const rem = until - Date.now();
   const left = mmss(rem);
-  const warn = !!S && ['prompt', 'draw', 'guess', 'vote'].includes(S.ph) && rem > 0 && rem <= 10000;
+  const warn = !!S && ['prompt', 'draw', 'guess'].includes(S.ph) && rem > 0 && rem <= 10000;
   document.querySelectorAll('#game .tl-clk').forEach((el) => {
     if (el.textContent !== left) el.textContent = left;
     el.classList.toggle('warn', warn);
@@ -1285,12 +1346,12 @@ function resetState() {
   S = null; idle.chat = []; idle.cc = 0; cache.clear(); shownHidden.clear();
   roundKey = ''; autoSubKey = ''; draftPrompt = draftGuess = draftChat = '';
   myStrokes = []; curColor = 0; curWidth = 1; erasing = false; wordHidden = false; isDrawing = false;
-  svJoinedGid = ''; svDealtGid = ''; svTallyGid = ''; svStartAt = 0; lastDealTry = 0; lastTallyTry = 0;
+  svJoinedGid = ''; svDealtGid = ''; svVotedGid = ''; svTallyGid = ''; svStartAt = 0; awStartAt = 0; lastDealTry = 0; lastTallyTry = 0;
   openingVote = false; voteBusy = false; tallying = false; myPickDraw = ''; myPickGuess = ''; myCoinRes = null;
   until = 0; earlyAt = 0; nextUntil = 0; away = []; rdy = []; tblOpen = null;
   setup = { mode: 'free', drawSec: 60, len: 'all' };
   lastSent = ''; gotQ = null; seen = { gid: null, total: 0 }; alertPh = undefined; alertNeed = false; lastRevKey = '';
-  $('game')?.classList.remove('tl-active');
+  $('game')?.classList.remove('tl-active', 'tl-focus-on');
   share.dot(false);
 }
 
@@ -1319,5 +1380,5 @@ export function initTele() {
     }
   });
   setInterval(() => { if (!active()) return; hostTick(); relay(); syncTick(); updateClock(); }, 250);
-  if (import.meta.env.DEV) window.__tele = { get S() { return S; }, get cache() { return cache; }, get host() { return hostP()?.nick; }, get strokes() { return myStrokes; }, get myCoinRes() { return myCoinRes; }, start, act, submitMine, openVote };
+  if (import.meta.env.DEV) window.__tele = { get S() { return S; }, get cache() { return cache; }, get host() { return hostP()?.nick; }, get strokes() { return myStrokes; }, get myCoinRes() { return myCoinRes; }, start, act, submitMine, openAwards };
 }

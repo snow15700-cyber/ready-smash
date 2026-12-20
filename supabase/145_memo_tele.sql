@@ -1,6 +1,6 @@
 -- 📝 빈 문서 속 🎨 텔레스트레이션 — 💰 서버 코인 + 투표 보너스 (docs/dev/tele.md 5장, 사용자 확정 12/19)
 -- 여러 번 실행해도 됨. 01(계정)·95(정지) 다음 아무 때나.
---  ① 코인: n = 그 판 참가 인원(3명 이상) · 모두 20 + 3n
+--  ① 코인: n = 그 판 참가 인원(3명 이상) · 모두 30 + 5n
 --     · 투표 보너스: 🎨 최고의 그림 +15 / 😂 최고의 오답 +15 (동점 공동 수상, 본인 투표 불가)
 --     · 한 사람 하루(한국 날짜) 30판까지 코인(31판째부터 완주·보너스 모두 0) · 손님은 참가 못 함(로그인만)
 --  ② 너무 빠른 판 막기: 투표 열기 = 나눠 주고 n × 4초 뒤부터 · 집계 = 모두 투표했거나 투표 연 뒤 18초
@@ -123,7 +123,7 @@ begin
     else
       b := (case when win_d is not null and tp.player_id = any(win_d) then 15 else 0 end)
          + (case when win_g is not null and tp.player_id = any(win_g) then 15 else 0 end);
-      pay := 20 + 3 * g.n + b;
+      pay := 30 + 5 * g.n + b;
     end if;
     update pingpong_tele_players set coins = pay, bonus = b, paid_day = today where game_id = g.id and player_id = tp.player_id;
     if pay > 0 then update pingpong_players set coins = coins + pay where id = tp.player_id; end if;
