@@ -7,13 +7,13 @@ import * as THREE from 'three';
 import { toon, rbox, lowTree, bush, COL } from './homeBuild.js';
 import { HOUSE_PLANS } from './plans.js';
 import { HOME_CARS, makeHomeCar } from './homeCars.js';
-import { modernMansion, rowHouse, ROW_D } from './homeHouses.js';
+import { modernMansion, rowHouse, ROW_D } from './homeHouses.js'; // rowHouse = 운하 골목집
 import { neighborHouse, driveway, fence, mailbox, lamp, seeded, finishVillage, ROAD_W, WALK_W, GAP } from './homeVillage.js';
 
 const H = 7; // 층 높이 (옹벽)
 const BD = 27; // 층 하나 앞뒤 길이 (땅 + 길)
 const EDGE = 1.4; // 찻길 앞 보도(옹벽 위)
-const PAD = [2.5, 6, 11]; // 층별 땅 여유 (아래는 다닥다닥 · 위는 넓게)
+const PAD = [4.5, 6, 11]; // 층별 땅 여유 (아래는 다닥다닥 · 위는 넓게)
 const COUNT = [7, 5, 3]; // 층별 집 수 (가운데 = 내 땅이 될 수 있는 자리)
 const TIER_PLANS = [['1-B', '1-C', '1-A'], ['2-A', '2-C', '2-B'], ['3-A', '3-B']];
 
@@ -211,7 +211,6 @@ export function buildHillVillage(kit, myPlan) {
     for (let i = 0; i < n; i++) {
       const slot = i - (n - 1) / 2;
       if (t.k === ti && slot === 0) { list.push(null); continue; } // 내 땅
-      if (t.k === 0) { list.push(null); continue; } // 맨 아래 = 골목집 줄 (아래 3-b에서 이어 지음)
       if (t.k === 2) { hk++; list.push(modernMansion(wins, hk * 17 + 5)); continue; } // 맨 위 = 유리 현대 저택
       const plans = TIER_PLANS[t.k].filter((id) => id !== myPlan);
       const plan = HOUSE_PLANS.find((p) => p.id === plans[hk % plans.length]);
@@ -333,8 +332,13 @@ export function buildHillVillage(kit, myPlan) {
         }
         if (h && backGap > 1.6) for (let j = 0; j < 3; j++) lowTree(g, xl + 1.6 + j * ((lw - 3.2) / 2) + (rr() - 0.5), treeZ(), 1.0 + rr() * 0.35, t.k * 9 + i * 3 + j);
         if (h) mailbox(g, x - 3.6, zF - 0.35, [0xe7c35a, 0x7fb5a8, 0xd98c7a, 0x8fb0de][i % 4]);
-      } else if (!h) {
-        // 아래 골목의 내 땅: 울타리 없음 · 문 앞 화분
+      } else {
+        // 아래 원룸 층 (12/20 사용자: 이웃 = 원룸): 이웃 땅 양옆 낮은 회반죽 담 + 우편함 · 내 땅은 울타리 없음 · 문 앞 화분
+        if (h) {
+          const wallM = toon([0xeadcc0, 0xe3c07a, 0xd99a8a, 0xb9c4a0][i % 4]);
+          for (const xx of [xl, xr]) rbox(g, 0.3, 0.7, zF - 0.3 - (hb.min.z - 0.5), wallM, xx, 0.35, (zF - 0.3 + hb.min.z - 0.5) / 2, 0.04);
+          mailbox(g, x + (hb.max.x - hb.min.x) * 0.25, zF - 0.35, [0xe7c35a, 0x7fb5a8, 0xd98c7a, 0x8fb0de][i % 4]);
+        }
         for (let j = 0; j < 3; j++) {
           const px = hb.min.x + 0.5 + rr() * (hb.max.x - hb.min.x - 1), pz = zF - 0.7 - rr() * 1.2;
           const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.36, 10), toon(0xc66b3d)); pot.position.set(px, 0.18, pz); g.add(pot);
@@ -342,54 +346,16 @@ export function buildHillVillage(kit, myPlan) {
         }
       }
     }
-    const row = []; // 골목집 자리 (아래 줄전구도 씀)
-    // 3-b) 맨 아래 골목집 줄: 좁은 집을 다닥다닥 이어 지음 (내 땅·계단 아래 골목은 비움) + 빨랫줄 · 화분
+    // 3-b) 💡 맨 아래 길 줄전구 (그림 V-2): 바닷가 쪽 기둥 ↔ 집 쪽 보도 기둥을 찻길 위로 지그재그 (12/20 사용자: 길가 줄 = 원룸 이웃이라 기둥끼리)
     if (t.k === 0) {
-      const skip = (stairFoot[0] || []).map((x) => [x - 1.4, x + 1.4]);
-      if (ti === 0) skip.push([cx - lw / 2, cx + lw / 2]);
-      const rr = seeded(91), zF = t.front;
-      let x = W + 2, q = 0;
-      while (x < E - 2.5) {
-        const w = 4.2 + rr() * 1.9, x1 = x + w;
-        const hit = skip.find(([a, b]) => x1 > a && x < b);
-        if (hit) { x = hit[1] + 0.1; continue; }
-        if (x1 > E - 2) break;
-        const rh = rowHouse(wins, ++q, w), back = rr() * 0.35;
-        rh.g.position.set(x + w / 2, 0, zF - 1.3 - ROW_D / 2 - back); g.add(rh.g);
-        row.push({ x: x + w / 2, w, H: rh.H, z: zF - 1.3 - back });
-        if (rh.lantern) pools.push([rh.g.position.x + rh.lantern[0], rh.g.position.z + rh.lantern[1] + 1.2, t.y]); // 🏮 벽등 밤 빛
-        if (rr() < 0.7) { const px = x + 0.5 + rr() * (w - 1), pz = zF - 0.8; const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.36, 10), toon(0xc66b3d)); pot.position.set(px, 0.18, pz); g.add(pot); bush(g, px, pz, 0.45, rr() < 0.5 ? COL.leaf : 0xd96a7a); }
-        x = x1 + (rr() < 0.12 ? 1.2 : 0); // 가끔 좁은 틈
-      }
-      // 빨랫줄: 이웃 두 집 2층 앞을 가로지름
-      const cols = [0xffffff, 0x7fa8de, 0xf2c7c0, 0xf3e2b0, 0x9fd3b0, 0xe6e1d6];
-      for (let i = 0; i < row.length - 1; i++) {
-        if (rr() > 0.45) continue;
-        const A = row[i], B = row[i + 1], ly = 4.9 + rr() * 0.4, lz = Math.max(A.z, B.z) + 0.5;
-        if (B.x - A.x > 9) continue;
-        rbox(g, B.x - A.x, 0.02, 0.02, toon(0x555555), (A.x + B.x) / 2, ly, lz, 0);
-        A.cloth = B.cloth = true;
-        for (let c = A.x + 0.4; c < B.x - 0.3; c += 0.5 + rr() * 0.2) rbox(g, 0.36, 0.45 + rr() * 0.3, 0.02, toon(cols[(rr() * cols.length) | 0], { side: THREE.DoubleSide }), c, ly - 0.3, lz, 0);
-      }
-    }
-    // 3-b2) 💡 골목 줄전구 (그림 V-2): 바닷가 쪽 나무 기둥 ↔ 골목집 2층 앞을 지그재그로 + 빨랫줄 없는 집 사이 처마 밑
-    if (t.k === 0) {
-      const rowAt = (x) => row.find((h) => Math.abs(x - h.x) < h.w / 2 - 0.3);
-      const zP = t.edge - 0.35, wood = toon(0x6b4a30), myGap = ti === 0 ? lw / 2 + 5 : -1;
-      for (let x = W + 6; x < E - 6; x += 9) {
-        if (Math.abs(x - cx) < myGap) continue; // 내 땅 앞 (3인칭 카메라 가림)
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 4.8, 6), wood); pole.position.set(x, 2.4, zP); pole.castShadow = true; g.add(pole);
-        for (const dx of [-4.5, 4.5]) {
-          const h = rowAt(x + dx); if (!h) continue;
-          const hy = Math.min(h.H - 0.5, 5.3);
-          strings.push([x, t.y + 4.7, zP, x + dx, t.y + hy, h.z + 0.25, 1.1]);
-        }
-      }
-      for (let i = 0; i < row.length - 1; i++) {
-        const A = row[i], B = row[i + 1];
-        if (A.cloth && B.cloth || B.x - A.x > 9) continue;
-        const y = Math.min(A.H, B.H) - 0.45;
-        strings.push([A.x, t.y + y, A.z + 0.3, B.x, t.y + y, B.z + 0.3, 0.45]);
+      const zP = t.edge - 0.35, zH = t.front + 0.35, wood = toon(0x6b4a30), myGap = ti === 0 ? lw / 2 + 5 : -1;
+      const post = (x, z) => { const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 4.8, 6), wood); pole.position.set(x, 2.4, z); pole.castShadow = true; g.add(pole); };
+      let prev = null;
+      for (let x = W + 6, k = 0; x < E - 6; x += 7, k++) {
+        if (Math.abs(x - cx) < myGap) { prev = null; continue; } // 내 땅 앞 (3인칭 카메라 가림)
+        const z = k % 2 ? zH : zP; post(x, z);
+        if (prev) strings.push([prev[0], t.y + 4.7, prev[1], x, t.y + 4.7, z, 1.0]);
+        prev = [x, z];
       }
     }
     // 층 끝 남는 땅: 나무·덤불
