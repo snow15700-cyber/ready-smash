@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>🏠 내 집 들어가기 화면 시안 (열쇠 · 약도 · 동그라미)</title>
+<!--
+  🏠 내 집 들어가기 화면 — 시안 (docs/dev/home.md 2단계 '들어가기 화면' · 12/20 사용자: 문 막을 다른 디자인·시스템으로)
+  흐름: [🏠 내 집] → 들어가기 화면(이 시안 3안) → 막 뒤에서 '모두' 불러오기(가구 그림·고양이·집·마을·그림 준비) → 다 되면 열림 → 집.
+  배경 = 실제 광장·집 스크린샷. 진짜 게임과 연결 안 됨 — 불러오기는 흉내(단계마다 시간).
+  '멈칫 흉내' = 불러오는 동안 진짜 게임처럼 계산이 화면을 붙잡음 → CSS로 만든 움직임은 그래도 부드럽게 도는지 보기.
+  주소: ?v=key|map|iris · &load=1|2.5|5(초) · &block=0
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gaegu:wght@700&display=swap" rel="stylesheet" />
+<script type="module">import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';</script>
+<style>
+  :root { --ui: 'Pretendard Variable', Pretendard, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; --gold: #ffd54a; --gold2: #e8a91c; --ink: #2b2216; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0c111c; color: #fff; font-family: var(--ui); }
+  body { display: flex; flex-direction: column; align-items: center; }
+  /* 위 조절 줄 */
+  .bar { width: 100%; display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; padding: 10px 12px; background: #131b2c; border-bottom: 1px solid #ffffff1f; font-size: 14px; }
+  .bar .tabs { display: flex; gap: 6px; }
+  .bar button, .bar select { font: 600 14px var(--ui); border: 1px solid #ffffff33; background: #1d2840; color: #fff; padding: 7px 13px; border-radius: 999px; cursor: pointer; }
+  .bar button.on { background: var(--gold); color: #3a2a00; border-color: var(--gold); }
+  .bar label { display: flex; gap: 5px; align-items: center; opacity: .9; }
+  .bar .note { opacity: .65; font-size: 12.5px; }
+  /* 무대 (16:9) */
+  .stage { position: relative; width: min(100vw, calc((100vh - 60px) * 16 / 9)); aspect-ratio: 16 / 9; overflow: hidden; background: #000 center / cover no-repeat; margin-top: 6px; user-select: none; }
+  .stage.plaza { background-image: url(/mock/enter-plaza.jpg); }
+  .stage.home { background-image: url(/mock/enter-home.jpg); }
+  .homebtn { position: absolute; left: 22.6%; bottom: 3.1%; font: 700 clamp(10px, 1.15vw, 15px) var(--ui); color: #fff; padding: .55em 1em; border-radius: 999px; border: 2px solid #ffd27a; background: rgba(30, 44, 70, .82); box-shadow: 0 0 0 3px #ffd27a44, 0 0 18px #ffd27a88; cursor: pointer; animation: hbPulse 1.6s ease-in-out infinite; }
+  @keyframes hbPulse { 50% { box-shadow: 0 0 0 6px #ffd27a22, 0 0 26px #ffd27acc; } }
+  .stage.home .homebtn { display: none; }
+  .backbtn { position: absolute; right: 1.6%; bottom: 3%; font: 700 clamp(10px, 1.15vw, 15px) var(--ui); color: #fff; padding: .6em 1.1em; border-radius: 999px; border: 0; background: #ff8a3d; cursor: pointer; display: none; }
+  .stage.home .backbtn { display: block; }
+  .hint { position: absolute; left: 50%; top: 3%; transform: translateX(-50%); background: rgba(0,0,0,.55); padding: .4em .9em; border-radius: 999px; font-size: clamp(10px, 1.1vw, 14px); }
+  .stage.home .hint, .stage.busy .hint { display: none; }
+
+  .ov { position: absolute; inset: 0; display: none; }
+  .ov.on { display: block; }
+  .lbl { font-family: var(--ui); }
+  .mask-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+  /* ───────── ① 🔑 금 열쇠 ───────── */
+    .key-ov .wrap { position: absolute; left: 50%; top: 46%; width: 30%; aspect-ratio: 1; transform: translate(-50%, -50%); }
+  .key-ov .plate { position: absolute; left: 34%; top: 14%; width: 32%; height: 72%; border-radius: 22% / 14%; background: linear-gradient(135deg, #ffe38a, #e5a51f 55%, #b9780a); box-shadow: inset 0 0 0 .5vw #fff3, inset 0 -.6vw 1vw #7a4a0055, 0 1.2vw 2.4vw #0008; }
+  .key-ov .plate::before, .key-ov .plate::after { content: ''; position: absolute; left: 50%; width: 9%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff6c8, #a4700c); transform: translateX(-50%); }
+  .key-ov .plate::before { top: 6%; } .key-ov .plate::after { bottom: 6%; }
+  .key-ov .hole { position: absolute; left: 50%; top: 50%; width: 26%; height: 34%; transform: translate(-50%, -58%); }
+  .key-ov .key { position: absolute; left: 50%; top: 50%; width: 92%; transform-origin: 0% 50%; transform: translate(0, -50%) translateX(140%) rotate(-28deg); opacity: 0; }
+  .key-ov.on .key { animation: keyIn .7s cubic-bezier(.2,.9,.3,1.15) .15s forwards, keyJig 1.3s ease-in-out .95s infinite; }
+  @keyframes keyIn { 0% { opacity: 0; transform: translate(0, -50%) translateX(140%) rotate(-28deg); } 100% { opacity: 1; transform: translate(0, -50%) translateX(0) rotate(0); } }
+  @keyframes keyJig { 0%, 100% { transform: translate(0, -50%) rotate(0); } 30% { transform: translate(0, -50%) rotate(-5deg); } 60% { transform: translate(0, -50%) rotate(4deg); } }
+  .key-ov.done .key { animation: keyTurn .42s cubic-bezier(.5,0,.3,1) forwards; }
+  @keyframes keyTurn { 0% { transform: translate(0, -50%) scaleY(1); } 60% { transform: translate(0, -50%) scaleY(.18); } 100% { transform: translate(0, -50%) scaleY(.26); } }
+  .key-ov .hole-top { position: absolute; inset: 0; pointer-events: none; }
+  .key-ov .pins { position: absolute; left: 50%; top: 2%; transform: translateX(-50%); display: flex; gap: .7vw; }
+  .key-ov .pins i { width: 1.1vw; height: 2.2vw; border-radius: .3vw; background: #ffffff22; transform: translateY(.6vw); transition: transform .3s cubic-bezier(.3,1.6,.5,1), background .3s; }
+  .key-ov .pins i.on { background: linear-gradient(#fff0a8, #e5a51f); transform: translateY(0); box-shadow: 0 0 .8vw #ffd54a99; }
+  .key-ov .cap { position: absolute; left: 0; right: 0; top: 74%; text-align: center; }
+  .key-ov .cap b { display: block; font: 400 clamp(16px, 2.3vw, 32px) 'Jua', var(--ui); color: #fff4cf; text-shadow: 0 .2vw .6vw #0007; }
+  .key-ov .cap span { display: inline-block; margin-top: .6vw; font-size: clamp(10px, 1.1vw, 14px); color: #ffffffb0; }
+  .key-ov .click { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%) scale(.6); font: 400 clamp(14px, 2vw, 28px) 'Jua', var(--ui); color: var(--gold); opacity: 0; text-shadow: 0 0 1vw #ffd54a; }
+  .key-ov.done .click { animation: clickPop .5s ease-out .25s forwards; }
+  @keyframes clickPop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.6); } 40% { opacity: 1; transform: translate(-50%, -90%) scale(1.15); } 100% { opacity: 0; transform: translate(-50%, -120%) scale(1); } }
+  .key-ov { opacity: 0; transition: opacity .25s; }
+  .key-ov.show { opacity: 1; }
+  .key-ov .content { transition: opacity .25s; }
+  .key-ov.reveal .content { opacity: 0; }
+
+  /* ───────── ② 🗺️ 동네 약도 ───────── */
+  .map-ov { background: #e9dcbf; opacity: 0; transition: opacity .35s; }
+  .map-ov.on.show { opacity: 1; }
+  .map-ov .paper { position: absolute; left: 50%; top: 50%; width: 1000px; height: 562px; transform-origin: 0 0; }
+  .map-ov .paper-in { position: absolute; inset: 0; border-radius: 14px; background:
+      radial-gradient(circle at 20% 15%, #fff8e6 0, transparent 40%), radial-gradient(circle at 80% 85%, #e2cfa6 0, transparent 45%),
+      repeating-linear-gradient(0deg, #8a6a3a10 0 1px, transparent 1px 40px), repeating-linear-gradient(90deg, #8a6a3a10 0 1px, transparent 1px 40px), #f4e8cc;
+    box-shadow: 0 8px 30px #0006, inset 0 0 60px #b08a5044; transform-origin: 780px 150px; transition: transform .9s cubic-bezier(.6,0,.3,1); }
+  .map-ov.zoom .paper-in { transform: scale(7); }
+  .map-ov svg { position: absolute; inset: 0; width: 1000px; height: 562px; overflow: visible; }
+  .map-ov .route-bg { fill: none; stroke: #9b7b4d55; stroke-width: 5; stroke-dasharray: 2 9; stroke-linecap: round; }
+  .map-ov .route { fill: none; stroke: #d7262e; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 100 100; stroke-dashoffset: calc(100 - var(--p, 0)); transition: stroke-dashoffset .8s ease-in-out; }
+  .map-ov .car { position: absolute; left: 0; top: 0; width: 34px; height: 20px; offset-path: path('M150 430 C 260 440, 330 420, 400 400 S 520 395, 560 380 L 700 380 C 760 380, 770 330, 720 322 L 600 318 C 540 316, 540 262, 600 258 L 760 252 C 820 250, 830 200, 790 188 L 760 170'); offset-distance: calc(var(--p, 0) * 1%); offset-rotate: auto; transition: offset-distance .8s ease-in-out; }
+  .map-ov .car i { position: absolute; inset: 0; border-radius: 7px 9px 9px 7px; background: #ff8a1f; box-shadow: 0 2px 0 #a8520a, 0 3px 6px #0005; animation: carBob .35s ease-in-out infinite alternate; }
+  .map-ov .car i::before { content: ''; position: absolute; right: 6px; top: 3px; width: 8px; height: 14px; border-radius: 3px; background: #3c4a66; }
+  .map-ov .car i::after { content: ''; position: absolute; left: 5px; top: 4px; width: 8px; height: 12px; border-radius: 2px; background: #ffffff88; }
+  @keyframes carBob { to { transform: translateY(-2px) rotate(-1deg); } }
+  .map-ov .lab { font: 700 15px 'Gaegu', var(--ui); fill: #5a4126; }
+  .map-ov .title { position: absolute; left: 34px; top: 22px; font: 400 30px 'Jua', var(--ui); color: #5a3a1a; }
+  .map-ov .title small { display: block; font: 600 14px var(--ui); color: #8a6a3a; margin-top: 4px; }
+  .map-ov .stepline { position: absolute; left: 34px; bottom: 22px; font: 700 18px 'Gaegu', var(--ui); color: #7a5a30; }
+  .map-ov .pin { transform-box: fill-box; transform-origin: 50% 100%; animation: pinBob 1s ease-in-out infinite alternate; }
+  @keyframes pinBob { to { transform: translateY(-6px); } }
+  .map-ov.zoom .ink, .map-ov.zoom .car { transition: opacity .35s; opacity: 0; }
+
+  /* ───────── ③ ⭕ 동그라미 ───────── */
+  .iris-ov .lid circle { transform-box: fill-box; transform-origin: center; }
+  .iris-ov .mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2vw; opacity: 0; transition: opacity .3s; }
+  .iris-ov.dark .mid { opacity: 1; }
+  .iris-ov .mid .ic { font-size: clamp(30px, 5vw, 70px); animation: houseHop .7s ease-in-out infinite alternate; }
+  @keyframes houseHop { to { transform: translateY(-.6vw) rotate(-4deg); } }
+  .iris-ov .mid b { font: 400 clamp(16px, 2.2vw, 30px) 'Jua', var(--ui); color: #fff; }
+  .iris-ov .dots { display: flex; gap: .8vw; }
+  .iris-ov .dots i { width: .9vw; height: .9vw; min-width: 8px; min-height: 8px; border-radius: 50%; background: #ffffff2a; transition: background .3s, transform .3s; }
+  .iris-ov .dots i.on { background: var(--gold); transform: scale(1.25); }
+  .iris-ov .tip { font-size: clamp(10px, 1.15vw, 15px); color: #ffffffa8; max-width: 60%; text-align: center; }
+
+  /* 시스템 설명 상자 */
+  .log { width: min(100vw, calc((100vh - 60px) * 16 / 9)); font-size: 12.5px; color: #ffffffa0; padding: 6px 4px 14px; display: flex; gap: 14px; flex-wrap: wrap; }
+  .log b { color: #fff; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="tabs">
+    <button data-v="key">① 🔑 금 열쇠</button>
+    <button data-v="map">② 🗺️ 동네 약도</button>
+    <button data-v="iris">③ ⭕ 동그라미</button>
+  </div>
+  <label>불러오기 <select id="load"><option value="1">빠름 1초</option><option value="2.5" selected>보통 2.5초</option><option value="5">느림 5초</option></select></label>
+  <label><input type="checkbox" id="block" checked /> 멈칫 흉내</label>
+  <button id="go">▶ 다시 보기</button>
+  <span class="note">광장 왼쪽 아래 빛나는 [🏠 내 집]을 눌러도 돼요</span>
+</div>
+
+<div class="stage plaza" id="stage">
+  <div class="hint">▼ [🏠 내 집]을 눌러 보세요</div>
+  <button class="homebtn" id="homebtn">🏠 내 집</button>
+  <button class="backbtn" id="backbtn">🚪 광장으로</button>
+
+  <!-- ① 🔑 -->
+  <div class="ov key-ov" id="ov-key">
+    <svg class="mask-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"><defs>
+      <mask id="m-key"><rect width="1600" height="900" fill="#fff" /><g id="kh-g" style="transform-box: fill-box; transform-origin: 50% 40%; transform: scale(0)"><path d="M800 352 a 34 34 0 1 1 0.1 0 Z M786 404 L 772 470 L 828 470 L 814 404 Z" fill="#000" /></g></mask>
+      <radialGradient id="kbg" cx="50%" cy="46%" r="75%"><stop offset="0" stop-color="#2d5aa8" /><stop offset=".45" stop-color="#183566" /><stop offset="1" stop-color="#0d1d3d" /></radialGradient>
+    </defs><rect width="1600" height="900" fill="url(#kbg)" mask="url(#m-key)" /></svg>
+    <div class="content">
+      <div class="wrap">
+        <div class="pins"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="plate"></div>
+        <div class="key"><svg viewBox="0 0 300 100" width="100%"><defs><linearGradient id="kg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1a6" /><stop offset=".5" stop-color="#f2bd2c" /><stop offset="1" stop-color="#b47708" /></linearGradient></defs>
+          <!-- 끝(왼쪽) = 열쇠 구멍 안 · 머리(오른쪽) = 부동산 지붕 열쇠처럼 집 모양 -->
+          <path d="M0 44 L 175 44 L 175 56 L 60 56 L 60 70 L 50 70 L 50 56 L 38 56 L 38 66 L 28 66 L 28 56 L 0 56 Z" fill="url(#kg)" stroke="#8a5a06" stroke-width="2" />
+          <path d="M170 50 L 236 4 L 300 50 L 300 96 L 170 96 Z" transform="translate(0,-23) scale(1,1)" fill="url(#kg)" stroke="#8a5a06" stroke-width="3" />
+          <path d="M222 42 L 236 31 L 250 42 L 250 58 L 222 58 Z" fill="#183566" />
+        </svg></div>
+        <svg class="hole-top" viewBox="0 0 100 100"><path d="M50 40.5 a 4.2 4.2 0 1 1 0.01 0 Z M48.3 46.5 L 46.8 55 L 53.2 55 L 51.7 46.5 Z" fill="#1a1206" /></svg>
+        <div class="click">찰칵!</div>
+      </div>
+      <div class="cap"><b class="lbl">우리 집 문을 여는 중…</b><span class="step">가구 그림 준비</span></div>
+    </div>
+  </div>
+
+  <!-- ② 🗺️ -->
+  <div class="ov map-ov" id="ov-map">
+    <div class="paper" id="paper"><div class="paper-in">
+      <div class="title ink">🗺️ 집으로 가는 길<small>테스트님의 집 · 나란히 투룸</small></div>
+      <svg viewBox="0 0 1000 562" class="ink">
+        <!-- 바다 -->
+        <path d="M0 300 C 80 290, 120 340, 110 380 C 100 420, 180 470, 300 480 C 420 490, 600 470, 1000 500 L 1000 562 L 0 562 Z" fill="#9cc7d8" opacity=".75" />
+        <path d="M40 520 q 15 -8 30 0 t 30 0 M 420 528 q 15 -8 30 0 t 30 0 M 760 535 q 15 -8 30 0 t 30 0" stroke="#5f97ad" stroke-width="2.5" fill="none" />
+        <!-- 언덕 등고선 -->
+        <path d="M540 470 C 560 360, 640 300, 760 270 C 860 245, 930 170, 980 100" fill="none" stroke="#a88a5a" stroke-width="2" opacity=".5" />
+        <path d="M600 440 C 620 360, 690 320, 800 300 C 890 285, 950 230, 990 180" fill="none" stroke="#a88a5a" stroke-width="2" opacity=".35" />
+        <path d="M560 120 C 640 90, 760 80, 860 60" fill="none" stroke="#a88a5a" stroke-width="2" opacity=".35" />
+        <!-- 광장 -->
+        <circle cx="140" cy="420" r="54" fill="#d9cba8" stroke="#8a6a3a" stroke-width="2.5" />
+        <circle cx="140" cy="420" r="14" fill="#9cc7d8" stroke="#5f97ad" stroke-width="2" />
+        <text x="140" y="374" text-anchor="middle" class="lab">광장 ⛲</text>
+        <!-- 다리 -->
+        <rect x="372" y="390" width="56" height="18" rx="4" fill="#c9b48a" stroke="#8a6a3a" stroke-width="2" />
+        <text x="400" y="382" text-anchor="middle" class="lab" style="font-size:13px">돌다리</text>
+        <!-- 집들 (층마다) -->
+        <g fill="#f6efe0" stroke="#8a6a3a" stroke-width="2">
+          <rect x="590" y="395" width="22" height="16" /><rect x="630" y="398" width="22" height="16" /><rect x="740" y="398" width="22" height="16" />
+          <rect x="640" y="333" width="28" height="18" /><rect x="700" y="336" width="28" height="18" />
+          <rect x="640" y="270" width="36" height="20" /><rect x="700" y="272" width="36" height="20" />
+          <rect x="820" y="205" width="44" height="22" /><rect x="880" y="200" width="44" height="22" />
+        </g>
+        <text x="610" y="438" class="lab" style="font-size:13px">원룸 골목</text>
+        <text x="880" y="250" class="lab" style="font-size:13px">언덕 위 저택</text>
+        <!-- 길 -->
+        <path class="route-bg" d="M150 430 C 260 440, 330 420, 400 400 S 520 395, 560 380 L 700 380 C 760 380, 770 330, 720 322 L 600 318 C 540 316, 540 262, 600 258 L 760 252 C 820 250, 830 200, 790 188 L 760 170" />
+        <path class="route" id="route" pathLength="100" d="M150 430 C 260 440, 330 420, 400 400 S 520 395, 560 380 L 700 380 C 760 380, 770 330, 720 322 L 600 318 C 540 316, 540 262, 600 258 L 760 252 C 820 250, 830 200, 790 188 L 760 170" />
+        <!-- 내 집 핀 -->
+        <g class="pin"><path d="M760 168 c -16 -18, -22 -28, -22 -40 a 22 22 0 0 1 44 0 c 0 12, -6 22, -22 40 Z" fill="#d7262e" stroke="#7a1015" stroke-width="2" /><text x="760" y="136" text-anchor="middle" font-size="20">🏠</text></g>
+        <text x="760" y="96" text-anchor="middle" class="lab" style="font-size:17px;fill:#a01c22">테스트님의 집</text>
+      </svg>
+      <div class="car" id="car"><i></i></div>
+      <div class="stepline ink" id="mapstep">가구 그림 준비…</div>
+    </div></div>
+  </div>
+
+  <!-- ③ ⭕ -->
+  <div class="ov iris-ov" id="ov-iris">
+    <svg class="mask-svg lid" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"><defs>
+      <mask id="m-iris"><rect width="1600" height="900" fill="#fff" /><circle id="iris-c" cx="800" cy="525" r="1000" fill="#000" /></mask>
+    </defs><rect width="1600" height="900" fill="#0d1424" mask="url(#m-iris)" /></svg>
+    <div class="mid">
+      <div class="ic">🏠</div>
+      <b>집으로 가는 중</b>
+      <div class="dots"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="tip" id="tip">💡 가구점에서 산 가구는 ✏️ 꾸미기로 놓을 수 있어요</div>
+    </div>
+  </div>
+</div>
+<div class="log" id="log"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const stage = $('#stage');
+const q = new URLSearchParams(location.search);
+let V = q.get('v') || 'key';
+if (q.get('load')) $('#load').value = q.get('load');
+if (q.get('block') === '0') $('#block').checked = false;
+// 진짜 들어가기에서 하는 일 (plazaHome.js go → homeView.js) — 비율 = 시간 몫
+const STEPS = [['가구 그림 준비', .15], ['고양이 데려오기', .1], ['집 짓기', .25], ['마을 짓기', .35], ['그림 준비', .15]];
+const TIPS = ['💡 가구점에서 산 가구는 ✏️ 꾸미기로 놓을 수 있어요', '💡 🚪 문 규칙을 [누구나]로 두면 친구가 바로 놀러 와요', '💡 ♥6 고양이는 우리 집에 데려올 수 있어요', '💡 1인칭(휠 가까이)으로 보면 지붕 아래 천장이 보여요'];
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let run = 0;
+const log = (h) => { $('#log').innerHTML = h; };
+function setTab(v) { V = v; document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === v)); reset(); history.replaceState(null, '', '?v=' + v); }
+function reset() {
+  run++;
+  stage.className = 'stage plaza';
+  for (const o of document.querySelectorAll('.ov')) o.className = o.className.split(' ').filter((c) => c === 'ov' || c.endsWith('-ov')).join(' ');
+  document.querySelectorAll('.pins i, .dots i').forEach((i) => i.classList.remove('on'));
+  $('#kh-g').style.transition = 'none'; $('#kh-g').style.transform = 'scale(0)';
+  $('#ov-map').style.setProperty('--p', 0);
+  const c = $('#iris-c'); c.style.transition = 'none'; c.style.transform = 'scale(1)';
+  log('<b>흐름</b> [🏠 내 집] → 들어가기 화면 → 막 뒤에서 모두 불러오기 → 다 되면 열림 → 집');
+}
+// 불러오기 흉내: 단계마다 시간. '멈칫 흉내'면 진짜처럼 계산이 화면을 붙잡음 (그 동안 JS로 움직이는 건 멈추고, CSS 움직임만 돎)
+async function load(id, onStep) {
+  const total = +$('#load').value * 1000, block = $('#block').checked;
+  for (let i = 0; i < STEPS.length; i++) {
+    if (id !== run) return false;
+    onStep(i, STEPS[i][0]);
+    const ms = total * STEPS[i][1];
+    if (block) { await wait(30); const end = performance.now() + ms; while (performance.now() < end) { /* 화면 붙잡기 */ } } else await wait(ms);
+  }
+  onStep(STEPS.length, '다 됐어요');
+  return id === run;
+}
+const minShow = (t0) => wait(Math.max(0, 800 - (performance.now() - t0))); // 너무 빨리 끝나도 0.8초는 보여 줌 (깜빡임 방지)
+
+async function enter() {
+  if (!stage.classList.contains('plaza') || stage.classList.contains('busy')) return;
+  const id = ++run; stage.classList.add('busy');
+  const t0 = performance.now();
+  if (V === 'key') await key(id, t0); else if (V === 'map') await map(id, t0); else await iris(id, t0);
+  if (id !== run) return;
+  stage.classList.remove('busy');
+  log(`<b>도착</b> 누른 뒤 ${((performance.now() - t0) / 1000).toFixed(1)}초 · 불러오기 ${$('#load').value}초 ${$('#block').checked ? '(멈칫 흉내 켬)' : ''}`);
+}
+
+// ① 🔑 열쇠가 들어가 흔들리며(불러오는 동안) 핀이 하나씩 올라옴 → 다 되면 '찰칵' 돌고 → 열쇠 구멍 모양으로 집이 열림
+async function key(id, t0) {
+  const ov = $('#ov-key'); ov.classList.add('on'); requestAnimationFrame(() => ov.classList.add('show'));
+  const pins = ov.querySelectorAll('.pins i');
+  const ok = await load(id, (i, name) => { ov.querySelector('.step').textContent = name + (i < STEPS.length ? '…' : ''); pins.forEach((p, k) => p.classList.toggle('on', k < i)); });
+  if (!ok) return; await minShow(t0); await wait(150);
+  ov.classList.add('done'); await wait(560);
+  stage.classList.replace('plaza', 'home');
+  ov.classList.add('reveal');
+  const g = $('#kh-g'); g.style.transition = 'transform .75s cubic-bezier(.6,0,.4,1)'; requestAnimationFrame(() => { g.style.transform = 'scale(60)'; });
+  await wait(780); ov.classList.remove('on');
+}
+// ② 🗺️ 종이 약도: 빨간 길이 그려지고 작은 차가 따라감(차 위치 = 진행) → 집 핀으로 확대되며 집
+async function map(id, t0) {
+  const ov = $('#ov-map'); ov.classList.add('on');
+  fitPaper(); requestAnimationFrame(() => ov.classList.add('show'));
+  const ok = await load(id, (i, name) => { ov.style.setProperty('--p', Math.round((i / STEPS.length) * 100)); $('#mapstep').textContent = i < STEPS.length ? name + '…' : '도착!'; });
+  if (!ok) return; await minShow(t0); await wait(800);
+  stage.classList.replace('plaza', 'home');
+  ov.classList.add('zoom'); await wait(650);
+  ov.classList.remove('show'); await wait(380); ov.classList.remove('on', 'zoom');
+}
+function fitPaper() { const r = stage.getBoundingClientRect(), s = Math.min(r.width / 1080, r.height / 620); $('#paper').style.transform = `scale(${s}) translate(-500px, -281px)`; }
+addEventListener('resize', fitPaper);
+// ③ ⭕ 내 캐릭터를 가운데로 동그랗게 닫힘 → 어두운 화면(집 아이콘·점 5개·팁) → 집의 내 캐릭터 자리에서 동그랗게 열림
+async function iris(id, t0) {
+  const ov = $('#ov-iris'); ov.classList.add('on');
+  const c = $('#iris-c'), dots = ov.querySelectorAll('.dots i');
+  $('#tip').textContent = TIPS[(Math.random() * TIPS.length) | 0];
+  c.setAttribute('cy', 525); // 광장 내 캐릭터 자리
+  requestAnimationFrame(() => { c.style.transition = 'transform .55s cubic-bezier(.6,0,.4,1)'; c.style.transform = 'scale(0)'; });
+  await wait(560); ov.classList.add('dark');
+  const ok = await load(id, (i) => dots.forEach((d, k) => d.classList.toggle('on', k < i)));
+  if (!ok) return; await minShow(t0); await wait(200);
+  ov.classList.remove('dark'); await wait(250);
+  stage.classList.replace('plaza', 'home');
+  c.setAttribute('cy', 525); // 집의 내 캐릭터 자리
+  c.style.transition = 'transform .7s cubic-bezier(.3,0,.2,1)'; c.style.transform = 'scale(1)';
+  await wait(720); ov.classList.remove('on');
+}
+
+document.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => setTab(b.dataset.v));
+$('#homebtn').onclick = enter;
+$('#go').onclick = () => { reset(); setTimeout(enter, 250); };
+$('#backbtn').onclick = reset;
+setTab(V);
+</script>
+</body>
+</html>
