@@ -185,7 +185,8 @@ function build() {
   });
   // 끌어서 돌리기
   const v = el.querySelector('.view');
-  v.addEventListener('pointerdown', (e) => { if (e.target.closest('.peek')) return; drag = { x: e.clientX, y0: yaw }; v.setPointerCapture(e.pointerId); v.style.cursor = 'grabbing'; });
+  // 단추 위에선 끌기 시작 안 함 (포인터를 잡으면 단추 클릭이 안 들어감)
+  v.addEventListener('pointerdown', (e) => { if (e.target.closest('.peek, .roofbtn')) return; drag = { x: e.clientX, y0: yaw }; v.setPointerCapture(e.pointerId); v.style.cursor = 'grabbing'; });
   v.addEventListener('pointermove', (e) => { if (drag) yaw = drag.y0 + (e.clientX - drag.x) * 0.012; });
   const up = () => { if (!drag) return; drag = null; idleAt = performance.now() + 2000; v.style.cursor = ''; };
   v.addEventListener('pointerup', up); v.addEventListener('pointercancel', up);
