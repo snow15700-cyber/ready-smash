@@ -198,7 +198,7 @@ export function createHomeView(canvas, o) {
     if (disposed) return;
     const v = (m.buildHillVillage || m.buildVillage)(kit, o.plan.id);
     scene.add(v.root); ground.visible = false;
-    village = v; v.setTime(timeKind);
+    village = v; v.setTime(timeKind); if (/[?&]debug=1/.test(location.search)) window.__homeVillage = v; // 시험용 (canalSpot 등)
     if (v.bake) console.info('[마을 합치기]', v.bake);
     scene.fog.far = Math.max(scene.fog.far, v.fogFar ?? 95); camera.far = Math.max(camera.far, v.camFar ?? 260); camera.updateProjectionMatrix();
   }).catch((e) => console.warn('[마을 시안 실패]', e));

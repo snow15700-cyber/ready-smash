@@ -189,6 +189,7 @@ function distantPlaza(p, x, y, z) {
 /* kit = 내 집(차고 포함) · myPlan = 내 집 계획 id */
 export function buildHillVillage(kit, myPlan) {
   const root = new THREE.Group(); root.name = 'village-hill';
+  let canalSpot = null;
   const wins = [], pools = [], strings = [], glows = []; // 💡 줄전구 · 밤 바닥 빛 (④ 밤 골목)
   const r = seeded(17);
   const S = stoneM(), grassM = toon(0x9fcf7c), walk = toon(0xd8d2c6), road = toon(0x5d636b), line = toon(0xf4f1e6), white = toon(0xfbf7ee), curb = toon(0xc9c2b4), hedge = toon(0x4f8f45), paveM = toon(0xcdbfa5);
@@ -455,6 +456,78 @@ export function buildHillVillage(kit, myPlan) {
   for (let i = 0; i <= 30; i++) { const tt = i / 30; tail.push(new THREE.Vector3(px0 + tt * 52, y0, T[0].zr + Math.sin(tt * Math.PI * 0.5) * 22)); }
   ribbon(root, tail, { base: yBase, rail: false });
   distantPlaza(root, px0 + 74, y0, T[0].zr + 30);
+
+  // 🛶 운하 + 건너편 골목집 줄 (home.md 8단계 언덕 마을 ③, 12/20 사용자: A '돌다리 옆에서 안쪽으로', 그림 V-2 오른쪽·V-6)
+  //  돌다리 밑 물길(x = bank ~ px0)을 마을 안쪽(−z)으로 이음 · 양쪽 돌 부두 + 물을 마주 보는 골목집 · 배 · 계단 · 운하 위 줄전구
+  {
+    const UPV = new THREE.Vector3(0, 1, 0), QUAY = 2.6, iron = toon(0x3d4652), rc = seeded(303);
+    const zMouth = T[0].zr - bw / 2 - 0.4; // 다리 북쪽 끝
+    const zEnd = T[1].zr - 8; // 운하 막힌 끝
+    canalSpot = [bank + RIVER / 2, (zMouth + zEnd) / 2]; // 시험용 (카메라 옮기기)
+    // 서쪽 땅 (굽은 길 밑 땅과 바닷가 길 사이 빈 물을 메움) + 운하 끝 땅
+    sbox(root, bank - E, y0 - 0.06 - yBase, T[0].zr - ROAD_W / 2 - 0.05 - (zEnd - 12), [S, S, paveM, S, S, S], (E + bank) / 2, (y0 - 0.06 + yBase) / 2, (T[0].zr - ROAD_W / 2 - 0.05 + zEnd - 12) / 2);
+    // 운하 끝: 돌판 부두 4m + 그 뒤 풀밭 (물이 탁 트여 보이지 않게, 굽은 길 밑 땅 ~ 광장 땅 뒤까지)
+    sbox(root, RIVER + 0.2, y0 - 0.06 - yBase, 4, [S, S, paveM, S, S, S], bank + RIVER / 2, (y0 - 0.06 + yBase) / 2, zEnd - 2);
+    sbox(root, RIVER + 40, y0 - 0.1 - yBase, 40, [S, S, grassM, S, S, S], bank + (RIVER + 40) / 2, (y0 - 0.1 + yBase) / 2, zEnd - 4 - 20);
+    for (let i = 0; i < 14; i++) { const x = bank + 2 + rc() * (RIVER + 34), z = zEnd - 7 - rc() * 30; (i % 3 ? lowTree : umbrellaPine)(root, x, z, i % 3 ? 1.4 + rc() * 0.6 : 1.2, 1300 + i).position.y = y0 - 0.1; }
+    // 부두 길 (돌판) · 쇠 난간 · 기둥 (물가)
+    for (const [qx, sgn] of [[bank, -1], [px0, 1]]) {
+      rbox(root, QUAY + 0.4, 0.08, zMouth - zEnd, paveM, qx + sgn * (QUAY / 2 + 0.2), y0, (zMouth + zEnd) / 2, 0.01);
+      fence(root, [qx + sgn * 0.25, zMouth - 0.3], [qx + sgn * 0.25, zEnd + 0.3], iron);
+      for (let z = zEnd + 3; z < zMouth - 2; z += 6) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.5, 8), iron); b.position.set(qx + sgn * 0.7, y0 + 0.25, z); root.add(b); }
+    }
+    fence(root, [bank + 0.25, zEnd + 0.25], [px0 - 0.25, zEnd + 0.25], iron);
+    // 물로 내려가는 돌계단 (부두 벽에 붙여) — 양쪽 한 곳씩
+    for (const [qx, sgn, z0] of [[bank, -1, zEnd + 6], [px0, 1, zMouth - 10]]) {
+      for (let i = 0; i < 7; i++) { const hh = 1.5 - i * 0.2; if (hh <= 0) break; sbox(root, 1.2, hh, 0.36, S, qx - sgn * 0.6, sea - 0.3 + hh / 2, z0 + i * 0.36); }
+    }
+    // 골목집: 물을 마주 봄 (서쪽 = +x 쪽, 동쪽 = −x 쪽)
+    const canalRow = [[], []];
+    const rowAlong = (side, zA, zB) => {
+      const rot = side ? -Math.PI / 2 : Math.PI / 2, fx = side ? px0 + QUAY : bank - QUAY;
+      let z = zA, q = side * 40 + 600;
+      while (z - 4.2 > zB) {
+        const w = Math.min(4.2 + rc() * 1.8, z - zB), zc = z - w / 2;
+        const rh = rowHouse(wins, ++q, w), cxh = fx + (side ? 1 : -1) * (ROW_D / 2 + rc() * 0.3);
+        rh.g.position.set(cxh, y0, zc); rh.g.rotation.y = rot; root.add(rh.g);
+        const face = fx + (side ? 1 : -1) * 0.05;
+        canalRow[side].push({ z: zc, w, H: rh.H, x: face });
+        if (rh.lantern) { const v = new THREE.Vector3(rh.lantern[0], 0, rh.lantern[1] + 1.0).applyAxisAngle(UPV, rot); pools.push([cxh + v.x, zc + v.z, y0]); }
+        if (rc() < 0.6) { const px = fx + (side ? 1 : -1) * 0.5, pz = zc + (rc() - 0.5) * (w - 1); const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.36, 10), toon(0xc66b3d)); pot.position.set(px, y0 + 0.18, pz); root.add(pot); const bg = new THREE.Group(); bg.position.y = y0; root.add(bg); bush(bg, px, pz, 0.45, rc() < 0.5 ? COL.leaf : 0xd96a7a); }
+        z -= w + (rc() < 0.15 ? 0.8 : 0);
+      }
+    };
+    rowAlong(0, zMouth - 2.5, Math.max(zEnd, T[1].zr + 3.5)); // 서쪽: 위 굽은 길 밑(벽)까지만
+    rowAlong(1, zMouth - 2.5, zEnd - 1);
+    // 운하 가로지르는 줄전구 (마주 보는 집 2층 앞 지그재그) + 집 사이 빨랫줄 하나씩
+    {
+      const [Wr, Er] = canalRow, near = (arr, z) => arr.reduce((b, h) => (Math.abs(h.z - z) < Math.abs(b.z - z) ? h : b), arr[0]);
+      if (Wr.length && Er.length) {
+        let flip = 0;
+        for (let z = zMouth - 4; z > zEnd + 2; z -= 5.5) {
+          const a = near(Wr, z), b = near(Er, z - 2.75);
+          if (Math.abs(a.z - z) > a.w || Math.abs(b.z - (z - 2.75)) > b.w) continue;
+          const ya = y0 + Math.min(a.H - 0.6, 5.2), yb = y0 + Math.min(b.H - 0.6, 5.2);
+          strings.push(flip ? [b.x, yb, b.z, a.x, ya, a.z, 1.3] : [a.x, ya, a.z, b.x, yb, b.z, 1.3]); flip ^= 1;
+        }
+      }
+      const cols = [0xffffff, 0x7fa8de, 0xf2c7c0, 0xf3e2b0, 0x9fd3b0];
+      for (const arr of canalRow) for (let i = 0; i < arr.length - 1; i += 2) {
+        const A = arr[i], B = arr[i + 1], ly = y0 + 4.9, lx = A.x + (arr === Wr ? 0.5 : -0.5); // 집 앞 0.5m (물 쪽)
+        if (Math.abs(A.z - B.z) > 9) continue;
+        rbox(root, 0.02, 0.02, Math.abs(A.z - B.z), toon(0x555555), lx, ly, (A.z + B.z) / 2, 0);
+        for (let c = Math.min(A.z, B.z) + 0.4; c < Math.max(A.z, B.z) - 0.3; c += 0.55 + rc() * 0.2) rbox(root, 0.02, 0.45 + rc() * 0.3, 0.36, toon(cols[(rc() * cols.length) | 0], { side: THREE.DoubleSide }), lx, ly - 0.3, c, 0);
+      }
+    }
+    // 가로등 (부두) · 묶어 둔 작은 배
+    for (let z = zMouth - 6; z > zEnd + 3; z -= 12) { lamp(root, bank - 1.2, z, pools, y0); lamp(root, px0 + 1.2, z - 6, pools, y0); }
+    for (let i = 0; i < 5; i++) {
+      const sx = i % 2 ? 1 : -1, bx = bank + RIVER / 2 + sx * (RIVER / 2 - 1.6), bz = zMouth - 4 - i * 5.5 - rc() * 2;
+      if (bz < zEnd + 2) break;
+      const boat = rbox(root, 1.2, 0.45, 3.4, toon([0xf6f3ea, 0x8a5a36, 0x6fa3c8, 0xd9644a][i % 4]), bx, sea + 0.2, bz, 0.15); boat.rotation.y = (rc() - 0.5) * 0.25;
+      rbox(root, 0.9, 0.06, 0.5, toon(0x8a5a36), bx, sea + 0.45, bz + 0.6, 0.01);
+    }
+  }
   // 지나가는 차 한 대 (멈춘 모습, 동쪽 굽은 길 위) — 차로 올라온 느낌
   {
     const i = Math.floor(hp1.pts.length * 0.62), P = hp1.pts[i], Q = hp1.pts[i + 1];
@@ -505,5 +578,5 @@ export function buildHillVillage(kit, myPlan) {
 
   root.traverse((m) => { if (m.isMesh && !m.castShadow) m.receiveShadow = true; });
   const v = finishVillage(root, wins, pools, { strings, glows });
-  return { ...v, fogFar: 300, camFar: 700, tier: ti };
+  return { ...v, canalSpot, fogFar: 300, camFar: 700, tier: ti };
 }
