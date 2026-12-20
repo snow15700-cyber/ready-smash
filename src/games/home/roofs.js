@@ -84,7 +84,8 @@ function gable(p, x0, z0, x1, z1, o) {
   const top = WALL_H + rise;
   // 처마 내밈: 옆방 쪽(cut = 판 s 목록)·옆 지붕에 붙는 끝(inner = ends 번호)은 안 내밂 (옆방 천장 안으로 삐져나오지 않게)
   const ends = o.ends || ['wall', 'wall'], cut = o.cut || [], inner = o.inner || [];
-  const ovE = [0, 1].map((i) => (ends[i] && !inner.includes(i) ? OV : 0)), W = len + ovE[0] + ovE[1], cx0 = (ovE[0] - ovE[1]) / 2;
+  // 박공벽 없는 끝(null = 원래 솟은 벽)도 처마는 내밂 — 벽 윗면이 지붕 끝에 드러나지 않게
+  const ovE = [0, 1].map((i) => (!inner.includes(i) ? OV : 0)), W = len + ovE[0] + ovE[1], cx0 = (ovE[0] - ovE[1]) / 2;
   const style = o.style || 'tile', col = o.color ?? 0xd4683c;
   g.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
   if (!alongX) g.rotation.y = Math.PI / 2; // 안에서는 늘 용마루 = 로컬 x
@@ -182,9 +183,9 @@ function gableChimney(r, u, d, kind) {
 
 /* 집마다 지붕 (plans.js 방 네모 그대로 · 참고 그림 R-1 원룸 · R-2 투룸 · R-3 쓰리룸) */
 const ROOFS = {
-  // R-1 왼쪽: 민트 판자 오두막 — 가파른 검은 함석 박공(용마루 앞뒤), 앞 박공 = 벽, 뒤는 원래 솟은 벽 · 쇠 연통
+  // R-1 왼쪽: 민트 판자 오두막 — 가파른 검은 함석 박공(용마루 앞뒤), 앞 박공 = 벽, 뒤는 원래 솟은 벽(꼭대기 3.7m — 지붕 높이 1.22는 이 벽 윗면이 지붕을 뚫지 않는 최소) · 쇠 연통
   '1-A'(p) {
-    const r = gable(p, -2.5, -2.25, 2.5, 2.25, { along: 'z', rise: 1.15, style: 'metal', color: 0x3d4049, ends: [null, 'wall'], wall: COL.mint });
+    const r = gable(p, -2.5, -2.25, 2.5, 2.25, { along: 'z', rise: 1.22, style: 'metal', color: 0x3d4049, ends: [null, 'wall'], wall: COL.mint });
     gableChimney(r, -0.22, -1.2, 'pipe');
   },
   // R-1 가운데: 크림 네모 집 — 주황 기와 모임지붕 · 천창 · 벽돌 굴뚝
@@ -200,8 +201,8 @@ const ROOFS = {
   },
   // R-2 왼쪽: 나란히 투룸 — 거실·침실 모두 나무판 지붕(12/20 사용자: 뼈대만 있던 거실 위도 채움) · 박공 반목조
   '2-A'(p) {
-    gable(p, -5, -2.5, 1, 2.5, { along: 'x', rise: 1.6, style: 'wood', color: 0xc98f5c, ends: [null, 'timber'], wall: COL.cream });
-    gable(p, 1, -2.5, 5, 2.5, { along: 'x', rise: 1.6, style: 'wood', color: 0xc98f5c, ends: ['timber', null], wall: COL.cream });
+    gable(p, -5, -2.5, 1, 2.5, { along: 'x', rise: 1.6, style: 'wood', color: 0xc98f5c, ends: [null, 'timber'], inner: [0], wall: COL.cream });
+    gable(p, 1, -2.5, 5, 2.5, { along: 'x', rise: 1.6, style: 'wood', color: 0xc98f5c, ends: ['timber', null], inner: [1], wall: COL.cream });
   },
   // R-2 가운데: 앞뒤 투룸 — 빨간 기와 십자 박공(거실 가로 · 침실 세로) · 크림 박공 · 굴뚝
   '2-B'(p) {

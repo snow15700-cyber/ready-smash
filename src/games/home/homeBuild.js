@@ -244,11 +244,11 @@ export function bush(p, x, z, s = 1, color = COL.leaf2) {
   }
 }
 // 창밖 땅 한 판 (x0~x1, z0~z1) / 바다
-//  12/20 사용자: 집 바깥 잔디·풀·나무는 모두 없앰(나중에 🏓 탁구 아이템 배경으로 채움) → 'grass'는 아무것도 안 놓음. 예전 모양은 GRASS_YARD = true
-const GRASS_YARD = false;
+//  12/20 사용자: 집 바깥 잔디·풀·나무·바다는 모두 없앰(나중에 🏓 탁구 아이템 배경으로 채움) → 아무것도 안 놓음. 예전 모양은 OUTSIDE_YARD = true
+const OUTSIDE_YARD = false;
 export function outside(p, x0, z0, x1, z1, kind = 'grass', seed = 3) {
+  if (!OUTSIDE_YARD) return;
   const r = seeded(seed);
-  if (kind !== 'sea' && !GRASS_YARD) return;
   if (kind === 'sea') {
     rbox(p, x1 - x0, 0.12, z1 - z0, toon(COL.sea), (x0 + x1) / 2, -0.3, (z0 + z1) / 2, 0.04);
     rbox(p, x1 - x0, 0.14, Math.min(1.2, z1 - z0) , toon(COL.sand), (x0 + x1) / 2, -0.26, z1 - 0.6, 0.04);
@@ -370,7 +370,8 @@ export function houseKit(opt = {}) {
       }
       return kit;
     },
-    beam(a, b, w = 0.16, h = 0.2) { const mesh = beamBetween(root, a, b, w, h, toon(COL.beam)); if (Math.max(a[1], b[1]) > 1.6) walls.push({ a: [a[0], a[2]], b: [b[0], b[2]], h: Math.max(a[1], b[1]), holes: [], mesh, beam: true }); return kit; }, // 높은 보도 카메라를 가리면 흐리게 (걷기는 안 막음)
+    beam(a, b, w = 0.16, h = 0.2, o = {}) { const mesh = beamBetween(root, a, b, w, h, toon(COL.beam)); if (o.roof) mesh.userData.eave = true; // roof = 지붕 없던 때의 지붕 뼈대 → 진짜 지붕을 얹으면 숨김 (eave와 같이)
+      if (Math.max(a[1], b[1]) > 1.6) walls.push({ a: [a[0], a[2]], b: [b[0], b[2]], h: Math.max(a[1], b[1]), holes: [], mesh, beam: true }); return kit; }, // 높은 보도 카메라를 가리면 흐리게 (걷기는 안 막음)
     // 문틀만 선 입구 (반벽 사이, 참고 그림 0-3의 하얀 문틀) — alongX: 벽이 x 방향으로 놓임
     portal(cx, cz, alongX, w = 1.1, h = 2.15) {
       const g = new THREE.Group(); g.position.set(cx, 0, cz); if (!alongX) g.rotation.y = Math.PI / 2; root.add(g);
