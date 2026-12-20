@@ -177,8 +177,9 @@ export function createHomeView(canvas, o) {
   sun.target.position.set((bx0 + bx1) / 2, 0, (bz0 + bz1) / 2); scene.add(sun.target);
   // 🌅 집 바깥 배경 시안 (home.md 8단계, 12/20): 주소 ?homebg=beach|snow|commute|evening|picnic|cyber → 경기장 배경의 탁구대 자리에 집을 놓음 (시험용, 저장 안 함)
   let outArena = null, disposed = false;
+  const pending = []; // 🔑 들어가기 화면이 열리기 전에 끝나야 하는 것 (바깥 배경·마을·마법 창) — plazaHome.js가 view.loaded()로 기다림
   const homeBg = new URLSearchParams(location.search).get('homebg');
-  if (homeBg) import('../../arenas.js').then(({ buildArena }) => {
+  if (homeBg) pending.push(import('../../arenas.js').then(({ buildArena }) => {
     const cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2, hb = new THREE.Box3().setFromObject(kit.root), m = 0.8; // 집·차고 둘레 0.8m까지 비움
     const a = buildArena(homeBg, { keepOut: [hb.min.x - cx - m, hb.min.z - cz - m, hb.max.x - cx + m, hb.max.z - cz + m] });
     if (!a || disposed) return;
@@ -191,7 +192,7 @@ export function createHomeView(canvas, o) {
     camera.far = a.far || 200; camera.updateProjectionMatrix();
     const [hs, hg, hi] = a.light.hemi; hemi.color.set(hs); hemi.groundColor.set(hg); hemi.intensity = hi;
     sun.color.set(a.light.sun[0]); sun.intensity = a.light.sun[1];
-  }).catch((e) => console.warn('[집 바깥 배경 시안 실패]', e));
+  }).catch((e) => console.warn('[집 바깥 배경 시안 실패]', e)));
   let drive = null, skipBtn = null; // 🚗 ⑤ 도착 장면 (homeArrive.js) · 건너뛰기 단추
   function showSkip() {
     skipBtn = document.createElement('button');
@@ -204,7 +205,7 @@ export function createHomeView(canvas, o) {
   // 🏘️ 마을 시안 (home.md 8단계, 12/20): 주소 ?village=1 → 이웃 집·찻길·울타리 (초록 땅 대신)
   //  12/20 언덕 마을(AI 그림 V-1~V-7): ?village=1 = 언덕 마을(homeHill.js) · ?village=flat = 예전 평지 마을(비교)
   const vq = new URLSearchParams(location.search).get('village');
-  if (vq === '1' || vq === 'flat') (vq === 'flat' ? import('./homeVillage.js') : import('./homeHill.js')).then((m) => {
+  if (vq === '1' || vq === 'flat') pending.push((vq === 'flat' ? import('./homeVillage.js') : import('./homeHill.js')).then((m) => {
     if (disposed) return;
     const v = (m.buildHillVillage || m.buildVillage)(kit, o.plan.id);
     scene.add(v.root); ground.visible = false;
@@ -213,7 +214,7 @@ export function createHomeView(canvas, o) {
     // 🚗 ⑤ 도착 장면 (언덕 마을만) — 12/20 사용자: 보류 → ?arrive=1 일 때만
     if (/[?&]arrive=1/.test(location.search)) { drive = makeArrive(v, garage.userData.car, o.car || 'roadster', scene); if (drive) { showSkip(); if (/[?&]debug=1/.test(location.search)) window.__homeDrive = drive; } }
     scene.fog.far = Math.max(scene.fog.far, v.fogFar ?? 95); camera.far = Math.max(camera.far, v.camFar ?? 260); camera.updateProjectionMatrix();
-  }).catch((e) => console.warn('[마을 시안 실패]', e));
+  }).catch((e) => console.warn('[마을 시안 실패]', e)));
   // 🪟 마법 창 시안 (home.md 8단계, 12/20): 주소 ?homewin=beach|snow|commute|evening|picnic|cyber → 집 '안쪽'에서 보이는 유리에만 경기장이 보임 (바깥은 그대로)
   //  ① 집을 평소대로 그림 ② 안쪽을 향한 유리 자리에 표시(스텐실 1 — 가구·창틀·캐릭터가 앞에 있으면 표시 안 됨) ③ 깊이만 지우고 그 자리에만 경기장 ④ 옅은 유리 빛
   const win = { scene: null, arena: null, marks: [], yaw: ((+new URLSearchParams(location.search).get('winyaw') || 0) * Math.PI) / 180 };
@@ -233,7 +234,7 @@ export function createHomeView(canvas, o) {
     deco.setLampBoost?.(night ? 3 : 2); // 놓은 스탠드는 더 밝게
     timeKind = kind; village?.setTime(kind);
   }
-  if (homeWin) import('../../arenas.js').then(({ buildArena }) => {
+  if (homeWin) pending.push(import('../../arenas.js').then(({ buildArena }) => {
     // 구도(창밖 돌리기)를 바꿔도 다시 짓지 않게, 치우는 땅은 집 둘레 원을 감싼 네모(돌려도 같음)
     const cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2, hb = new THREE.Box3().setFromObject(kit.root);
     const rr = Math.hypot(Math.max(hb.max.x - cx, cx - hb.min.x), Math.max(hb.max.z - cz, cz - hb.min.z)) + 0.8;
@@ -273,7 +274,7 @@ export function createHomeView(canvas, o) {
     bar.querySelectorAll('button').forEach((b) => { b.style.cssText = 'border:0;border-radius:999px;width:30px;height:26px;cursor:pointer;font-size:14px'; b.onclick = () => turnWin(+b.dataset.d * 15); });
     canvas.parentElement?.appendChild(bar); win.bar = bar; turnWin(0);
     camera.far = Math.max(camera.far, a.far || 200); camera.updateProjectionMatrix();
-  }).catch((e) => console.warn('[마법 창 시안 실패]', e));
+  }).catch((e) => console.warn('[마법 창 시안 실패]', e)));
   function turnWin(deg) {
     win.yaw += (deg * Math.PI) / 180;
     if (win.arena) win.arena.root.rotation.y = win.yaw;
@@ -613,6 +614,12 @@ export function createHomeView(canvas, o) {
   }
   return {
     start() { if (on) return; on = true; last = 0; raf = requestAnimationFrame(frame); },
+    // 🔑 들어가기 화면(plazaHome.js): 마을·바깥 배경을 다 지었나 → 그림 준비(셰이더)·첫 화면 몇 장까지 (막 뒤에서)
+    loaded: () => Promise.race([Promise.allSettled(pending), new Promise((r) => setTimeout(r, 9000))]),
+    async warm() {
+      try { ren.compile(scene, camera); } catch (e) { console.warn('[내 집] 그림 준비', e); }
+      for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r));
+    },
     stop() { on = false; cancelAnimationFrame(raf); keys.clear(); ptrs.clear(); },
     setFP,
     isFP: () => cam.fp,

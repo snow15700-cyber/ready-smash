@@ -17,15 +17,37 @@ button.hm-pill:hover { background: rgba(28,38,66,.72); }
   font: 500 13px var(--font-ui); color: #fff; background: rgba(28,38,66,.45); }
 html.lite-glass .hm-pill { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(28,38,66,.72); }
 @media (max-width: 760px) { .hm-help { bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 50px); font-size: 12px; } .hm-pill { height: 36px; padding: 0 12px; font-size: 13px; } }
-/* 문 열림: 크림색 막 가운데 파란 문이 안쪽으로 열리며 막이 걷힘 */
-.hm-door { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 45%, #fbf3e2, #f0dfbf); opacity: 0; pointer-events: none; transition: opacity .3s ease; }
-.home-cover.door-shut .hm-door { opacity: 1; pointer-events: auto; }
-.home-cover.door-open .hm-door { opacity: 0; transition: opacity .5s ease .38s; }
-.hm-frame { width: 132px; height: 216px; padding: 10px 10px 0; border-radius: 14px 14px 4px 4px; background: #fbf6ec; box-shadow: 0 10px 30px rgba(120,80,30,.25), inset 0 0 0 3px #e6d8c0; perspective: 600px; }
-.hm-panel { display: block; width: 100%; height: 100%; border-radius: 8px 8px 2px 2px; background: linear-gradient(180deg, #4a7cc2, #3f6fb5); transform-origin: left center; transition: transform .3s ease;
-  box-shadow: inset 0 0 0 8px rgba(255,255,255,.08), inset 0 -60px 0 -52px rgba(255,255,255,.1); position: relative; }
-.hm-panel b { position: absolute; right: 14px; top: 52%; width: 13px; height: 13px; border-radius: 50%; background: #f2c14e; box-shadow: 0 2px 4px rgba(0,0,0,.25); }
-.home-cover.door-open .hm-panel { transform: rotateY(-105deg); transition: transform .62s cubic-bezier(.4,.1,.3,1); }
+/* 🔑 들어가기 화면 (12/20 사용자 '금 열쇠', 시안 /home-enter-mock.html ①): 파란 막 + 금 판·열쇠 구멍 + 열쇠가 흔들림(불러오는 중) → 찰칵 → 열쇠 구멍 모양으로 열림
+   움직임은 transform·opacity CSS만 — 집·마을을 짓느라 화면이 바빠도 부드럽게 돎 */
+.hm-key { position: absolute; inset: 0; z-index: 30; opacity: 0; pointer-events: none; transition: opacity .25s ease; }
+.home-cover.key-shut .hm-key { opacity: 1; pointer-events: auto; }
+.home-cover.key-closing .hm-key { transition: none; }
+.hk-lid { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hk-hole { transform-box: fill-box; transform-origin: 50% 18.3%; transform: scale(0); } /* 원 가운데(금 판의 열쇠 구멍 자리)에서 커짐 */
+.hk-in { position: absolute; inset: 0; transition: opacity .25s; }
+.home-cover.key-open .hk-in { opacity: 0; }
+.home-cover.key-closing .hk-in { opacity: 0; }
+.hk-wrap { position: absolute; left: 50%; top: 46%; width: min(44vmin, 360px); aspect-ratio: 1; transform: translate(-50%, -50%); }
+.hk-plate { position: absolute; left: 34%; top: 14%; width: 32%; height: 72%; border-radius: 22% / 14%; background: linear-gradient(135deg, #ffe38a, #e5a51f 55%, #b9780a);
+  box-shadow: inset 0 0 0 4px rgba(255,255,255,.2), inset 0 -6px 12px rgba(122,74,0,.33), 0 12px 26px rgba(0,0,0,.5); }
+.hk-plate::before, .hk-plate::after { content: ''; position: absolute; left: 50%; width: 9%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff6c8, #a4700c); transform: translateX(-50%); }
+.hk-plate::before { top: 6%; } .hk-plate::after { bottom: 6%; }
+.hk-holetop { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.hk-key { position: absolute; left: 50%; top: 50%; width: 92%; transform-origin: 0% 50%; transform: translate(0, -50%) translateX(140%) rotate(-28deg); opacity: 0; will-change: transform; }
+.home-cover.key-shut .hk-key { animation: hkIn .7s cubic-bezier(.2,.9,.3,1.15) .12s forwards, hkJig 1.3s ease-in-out .92s infinite; }
+.home-cover.key-done .hk-key { animation: hkTurn .42s cubic-bezier(.5,0,.3,1) forwards; opacity: 1; }
+@keyframes hkIn { 0% { opacity: 0; transform: translate(0, -50%) translateX(140%) rotate(-28deg); } 100% { opacity: 1; transform: translate(0, -50%) translateX(0) rotate(0); } }
+@keyframes hkJig { 0%, 100% { opacity: 1; transform: translate(0, -50%) rotate(0); } 30% { opacity: 1; transform: translate(0, -50%) rotate(-5deg); } 60% { opacity: 1; transform: translate(0, -50%) rotate(4deg); } }
+@keyframes hkTurn { 0% { transform: translate(0, -50%) scaleY(1); } 60% { transform: translate(0, -50%) scaleY(.18); } 100% { transform: translate(0, -50%) scaleY(.26); } }
+.hk-pins { position: absolute; left: 50%; top: 2%; transform: translateX(-50%); display: flex; gap: 7px; }
+.hk-pins i { width: 11px; height: 22px; border-radius: 3px; background: rgba(255,255,255,.14); transform: translateY(6px); transition: transform .3s cubic-bezier(.3,1.6,.5,1), background .3s; }
+.hk-pins i.on { background: linear-gradient(#fff0a8, #e5a51f); transform: translateY(0); box-shadow: 0 0 8px rgba(255,213,74,.6); }
+.hk-click { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%) scale(.6); font: 400 clamp(18px, 3.2vmin, 28px) 'Jua', var(--font-ui); color: #ffd54a; opacity: 0; text-shadow: 0 0 10px #ffd54a; }
+.home-cover.key-done:not(.key-closing) .hk-click { animation: hkPop .5s ease-out .22s forwards; }
+@keyframes hkPop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.6); } 40% { opacity: 1; transform: translate(-50%, -90%) scale(1.15); } 100% { opacity: 0; transform: translate(-50%, -120%) scale(1); } }
+.hk-cap { position: absolute; left: 0; right: 0; top: calc(46% + min(22vmin, 180px) + 4px); text-align: center; }
+.hk-cap b { display: block; font: 400 clamp(18px, 3.6vmin, 30px) 'Jua', var(--font-ui); color: #fff4cf; text-shadow: 0 2px 6px rgba(0,0,0,.45); }
+.hk-cap span { display: inline-block; margin-top: 6px; min-height: 1.2em; font: 500 13px var(--font-ui); color: rgba(255,255,255,.7); }
 /* 광장 왼쪽 아래 [🏠 내 집] */
 .lb-home { white-space: nowrap; }
 /* 휴대폰: 아이콘만 있는 아래 줄이 가운데 [💬 채팅]과 겹치지 않게 🏠는 도움말 위로 한 칸 */

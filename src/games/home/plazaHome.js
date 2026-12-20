@@ -160,7 +160,40 @@ export async function showReady(ids) {
 }
 
 export const GARAGE_FRONT = toWorld(ISLAND_BUILDINGS.garage, 0, 3.4); // 섬 차고 셔터 앞 돌길 (나올 때 서는 곳)
-const OPEN_MS = 900, CLOSE_MS = 380;
+// 🔑 들어가기 화면 (12/20 사용자: 문 막 → '금 열쇠' · 시안 /home-enter-mock.html ①): 열쇠가 구멍에 들어가 흔들리는 동안 막 뒤에서 모두 불러옴
+//  핀 5개 = 가구 그림 · 고양이 · 집 짓기 · 마을 짓기 · 그림 준비 → 다 되면 '찰칵' 돌고 열쇠 구멍 모양으로 집이 열림. 움직임은 CSS만(무거운 계산 중에도 부드럽게)
+const KEY_STEPS = ['가구 그림 준비', '고양이 데려오기', '집 짓기', '마을 짓기', '그림 준비'];
+const KEY_MIN = 800, KEY_TURN = 520, KEY_OPEN = 720, KEY_CLOSE = 480;
+const keyHole = () => cover.querySelector('.hk-hole');
+function keyShut(title) {
+  cover.querySelector('.hk-title').textContent = title;
+  keyStep(-1);
+  const h = keyHole(); h.style.transition = 'none'; h.style.transform = 'scale(0)';
+  cover.classList.remove('key-done', 'key-open', 'fade-out');
+  cover.classList.add('on', 'key-shut');
+}
+function keyStep(i) {
+  cover.querySelectorAll('.hk-pins i').forEach((p, k) => p.classList.toggle('on', k < i));
+  cover.querySelector('.hk-step').textContent = i < 0 ? '' : i < KEY_STEPS.length ? KEY_STEPS[i] + '…' : '다 됐어요';
+}
+async function keyOpen() {
+  cover.classList.add('key-done'); playUI('click'); // 찰칵
+  await wait(KEY_TURN);
+  cover.classList.add('key-open');
+  const h = keyHole(); h.style.transition = `transform ${KEY_OPEN}ms cubic-bezier(.6,0,.4,1)`;
+  requestAnimationFrame(() => { h.style.transform = 'scale(60)'; });
+  await wait(KEY_OPEN);
+  cover.classList.remove('key-shut', 'key-done', 'key-open');
+}
+async function keyClose() {
+  const h = keyHole(); h.style.transition = 'none'; h.style.transform = 'scale(60)';
+  cover.querySelector('.hk-title').textContent = '문을 잠그는 중…'; cover.querySelector('.hk-step').textContent = '';
+  cover.querySelectorAll('.hk-pins i').forEach((p) => p.classList.add('on'));
+  cover.classList.add('key-shut', 'key-closing', 'key-done');
+  requestAnimationFrame(() => requestAnimationFrame(() => { h.style.transition = `transform ${KEY_CLOSE}ms cubic-bezier(.5,0,.6,1)`; h.style.transform = 'scale(0)'; }));
+  await wait(KEY_CLOSE + 60);
+  cover.classList.remove('key-closing');
+}
 const $ = (id) => document.getElementById(id);
 
 let cover = null, view = null, inHome = false, mode = 'own', modelId = '', moving = false, homeLoad = { busy: false, at: -1e9 };
@@ -217,7 +250,25 @@ function build() {
     <div class="hm-chat qc-match pz-chat"><button type="button" class="hm-say">💬 채팅</button></div>
     <p class="hm-help"></p>
     <button type="button" class="hm-exit">🚪 광장으로</button>
-    <div class="hm-door"><div class="hm-frame"><i class="hm-panel"><b></b></i></div></div>`;
+    <div class="hm-key">
+      <svg class="hk-lid" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"><defs>
+        <radialGradient id="hk-bg" cx="50%" cy="46%" r="75%"><stop offset="0" stop-color="#2d5aa8" /><stop offset=".45" stop-color="#183566" /><stop offset="1" stop-color="#0d1d3d" /></radialGradient>
+        <mask id="hk-mask"><rect width="1600" height="900" fill="#fff" /><g class="hk-hole"><path d="M800 396 a 34 34 0 1 1 0.1 0 Z M786 448 L 772 514 L 828 514 L 814 448 Z" fill="#000" /></g></mask>
+      </defs><rect width="1600" height="900" fill="url(#hk-bg)" mask="url(#hk-mask)" /></svg>
+      <div class="hk-in">
+        <div class="hk-wrap">
+          <div class="hk-pins"><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="hk-plate"></div>
+          <div class="hk-key"><svg viewBox="0 0 300 100" width="100%"><defs><linearGradient id="hk-kg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1a6" /><stop offset=".5" stop-color="#f2bd2c" /><stop offset="1" stop-color="#b47708" /></linearGradient></defs>
+            <path d="M0 44 L 175 44 L 175 56 L 60 56 L 60 70 L 50 70 L 50 56 L 38 56 L 38 66 L 28 66 L 28 56 L 0 56 Z" fill="url(#hk-kg)" stroke="#8a5a06" stroke-width="2" />
+            <path d="M170 27 L 236 -19 L 300 27 L 300 73 L 170 73 Z" fill="url(#hk-kg)" stroke="#8a5a06" stroke-width="3" />
+            <path d="M222 42 L 236 31 L 250 42 L 250 58 L 222 58 Z" fill="#183566" /></svg></div>
+          <svg class="hk-holetop" viewBox="0 0 100 100"><path d="M50 40.5 a 4.2 4.2 0 1 1 0.01 0 Z M48.3 46.5 L 46.8 55 L 53.2 55 L 51.7 46.5 Z" fill="#1a1206" /></svg>
+          <div class="hk-click">찰칵!</div>
+        </div>
+        <div class="hk-cap"><b class="hk-title">우리 집 문을 여는 중…</b><span class="hk-step"></span></div>
+      </div>
+    </div>`;
   document.body.appendChild(cover);
   watchIcons(cover);
   cover.querySelector('.hm-exit').addEventListener('click', () => { playUI('click'); leave(); });
@@ -927,8 +978,8 @@ async function go(plan, m) {
   cover.classList.remove('emo-on', 'ppl-on');
   renderGuestsPill();
   if (m === 'own' && !account.furn) loadFurn().catch(() => {}); // ✏️ 꾸미기 목록 미리
-  cover.classList.remove('door-open');
-  cover.classList.add('on', 'door-shut'); // 문이 닫힌 막이 먼저 덮음
+  const t0 = performance.now();
+  keyShut(m === 'model' ? '모델 하우스 문을 여는 중…' : m === 'visit' ? '친구 집 문을 여는 중…' : '우리 집 문을 여는 중…'); // 🔑 열쇠 화면이 먼저 덮음
   playUI('click');
   await wait(260);
   document.body.classList.add('home-on'); // main.js: 광장 3D 쉬기
@@ -936,9 +987,12 @@ async function go(plan, m) {
   plazaApi.sendInfo?.(); // 다른 사람에게 '🏠 집에 있음'
   try {
     view?.dispose();
+    keyStep(0);
     if (m === 'own') await showReady((account.home?.layout || []).map((e) => e.f));
+    keyStep(1);
     if (m === 'own' && account.home?.cats?.length && !account.cats) await catList().catch(() => {}); // 🐱 우리 집 고양이 하트·옷
     if (m === 'own' && (account.home?.layout || []).some((e) => TANK_CAP[e.f] && !e.n)) await saveHomeLayout(account.home.layout).catch(() => {}); // 🐟 6-3 전에 놓은 수조 = 번호 받기
+    keyStep(2);
     const { createHomeView } = await import('./homeView.js');
     // 들어갈 때마다 새 그림판 (나올 때 그래픽 연결을 완전히 놓아서, 같은 그림판은 다시 못 씀)
     const cv = document.createElement('canvas'); cv.className = 'hm-cv';
@@ -954,6 +1008,9 @@ async function go(plan, m) {
     if (m === 'own') openLink(hostCode, true); // 🚪 친구가 올 수 있게 집 채널을 엶
     if (m !== 'model') plazaApi.chat?.setHost(chatHost()); // 💬 빠른 채팅 줄을 집 화면으로
     if (m === 'visit') onPeople(people); // 손님: 문 앞에서 이미 받은 명단 (주인이 없으면 기다리기 시작)
+    keyStep(3); await view.loaded(); // 🏘️ 마을·바깥 배경까지 다 지음
+    keyStep(4); await view.warm(); // 그림 준비(셰이더) + 첫 화면 몇 장
+    keyStep(5);
   } catch (e) {
     console.error(e);
     hud.toast('집을 불러오지 못했어요. 다시 눌러 주세요', 2400);
@@ -961,11 +1018,8 @@ async function go(plan, m) {
     await leave(true);
     return;
   }
-  await wait(80);
-  cover.classList.remove('door-shut');
-  cover.classList.add('door-open'); // 문이 열리며 막이 걷힘
-  await wait(OPEN_MS);
-  cover.classList.remove('door-open');
+  await wait(Math.max(80, KEY_MIN - (performance.now() - t0))); // 너무 빨리 끝나도 잠깐은 보여 줌 (깜빡임 방지)
+  await keyOpen(); // '찰칵' 돌고 → 열쇠 구멍 모양으로 집이 열림
   moving = false;
 }
 
@@ -973,8 +1027,7 @@ async function go(plan, m) {
 async function leave(quiet = false, stay = false) {
   if (!inHome || (moving && !quiet)) return;
   moving = true;
-  cover.classList.add('door-shut');
-  await wait(CLOSE_MS);
+  await keyClose(); // 열쇠 구멍 모양으로 닫힘
   closeTank();
   if (view?.deco.editing) view.deco.stop(true); // 저장 안 한 꾸미기는 버림
   plazaApi.chat?.setHost(null); // 💬 채팅 줄을 광장으로 되돌림
@@ -994,7 +1047,7 @@ async function leave(quiet = false, stay = false) {
   await wait(60);
   cover.classList.add('fade-out');
   await wait(320);
-  cover.classList.remove('on', 'door-shut', 'fade-out');
+  cover.classList.remove('on', 'key-shut', 'key-done', 'fade-out');
   moving = false;
   if (model && !stay) { if (!quiet) addon('realty')?.reopen?.(modelId); } // 부동산 창을 그 집으로 다시 열기
   else if (!quiet) hud.toast('🏓 광장으로 나왔어요 · 섬 차고 앞', 1800);
@@ -1012,6 +1065,14 @@ function renderBtn() {
   b.textContent = key === 'buy' ? '🏠 내 집 사기' : '🏠 내 집';
 }
 $('btn-home')?.addEventListener('click', () => { playUI('click'); enter(); });
+// 🔑 [🏠 내 집]에 마우스를 올리거나 누르는 순간 집 화면 코드를 미리 받아 둠 (열쇠 화면 시간 줄이기)
+let preHome = null;
+const prefetchHome = () => {
+  if (preHome) return;
+  const vq = new URLSearchParams(location.search).get('village');
+  preHome = Promise.all([import('./homeView.js'), vq === '1' ? import('./homeHill.js') : vq === 'flat' ? import('./homeVillage.js') : null]).catch(() => { preHome = null; });
+};
+for (const ev of ['pointerenter', 'pointerdown', 'focus']) $('btn-home')?.addEventListener(ev, prefetchHome);
 
 function frame() {
   // 로그인한 사람은 집이 있는지 한 번 알아 둠 (버튼 글자 — 안 되면 30초 뒤 다시)
