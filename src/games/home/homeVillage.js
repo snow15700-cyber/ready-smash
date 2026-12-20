@@ -68,7 +68,7 @@ export function neighborHouse(plan, car, wins, seed) {
   kit.root.updateMatrixWorld(true);
   const glass = []; kit.root.traverse((m) => { if (m.userData.glass) glass.push(m); });
   // m = 집 기준 자리 (나중에 마을 좌표로 옮김)
-  for (const gl of glass) { wins.push({ geo: gl.geometry, m: new THREE.Matrix4().copy(kit.root.matrixWorld).invert().multiply(gl.matrixWorld), col: Math.floor(r() * 4), house: kit.root }); gl.parent.remove(gl); }
+  for (const gl of glass) { wins.push({ geo: gl.geometry, m: new THREE.Matrix4().copy(kit.root.matrixWorld).invert().multiply(gl.matrixWorld), col: r() < 0.12 ? 3 : Math.floor(r() * 3), house: kit.root }); gl.parent.remove(gl); }
   addHomeGarage(kit, car);
   kit.root.add(buildRoof(plan.id));
   kit.root.traverse((m) => { if (m.userData.eave) m.visible = false; }); // 지붕 없던 때의 처마·뼈대
@@ -103,6 +103,40 @@ export function lamp(p, x, z, pools, y = 0) {
   const c = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 3.4, 8), pole); c.position.set(x, 1.7, z); c.castShadow = true; p.add(c);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), new THREE.MeshBasicMaterial({ color: 0xfff1c8 })); head.position.set(x, 3.45, z); head.userData.lampHead = true; p.add(head);
   rbox(p, 0.5, 0.06, 0.5, pole, x, 3.62, z, 0.02);
+}
+
+/* 💡 줄전구 (home.md 8단계 언덕 마을 ④): 전선 = 선 한 덩어리 · 전구 = 점 한 덩어리 (낮 = 작은 우윳빛 알 / 밤 = 크게 번지는 따뜻한 빛)
+   그리기 2번 · 진짜 불빛 0개. strings = [ax, ay, az, bx, by, bz, 처짐(m)] */
+const BULB_GAP = 0.55;
+function stringLights(root, strings, glowTex) {
+  if (!strings.length) return null;
+  const line = [], bulbs = [], tint = [], c = new THREE.Color();
+  const warm = [0xffd27a, 0xffc865, 0xffe3a0, 0xffb96a];
+  for (const [ax, ay, az, bx, by, bz, sag = 0.6] of strings) {
+    const len = Math.hypot(bx - ax, by - ay, bz - az), n = Math.max(2, Math.ceil(len / BULB_GAP));
+    let px, py, pz;
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, x = ax + (bx - ax) * t, y = ay + (by - ay) * t - sag * 4 * t * (1 - t), z = az + (bz - az) * t;
+      if (i) line.push(px, py, pz, x, y, z);
+      if (i && i < n) { bulbs.push(x, y - 0.06, z); c.set(warm[(i * 7 + (ax * 3 | 0)) & 3]); tint.push(c.r, c.g, c.b); }
+      px = x; py = y; pz = z;
+    }
+  }
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(line, 3));
+  const wire = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x2b2b2e }));
+  const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(bulbs, 3)); bg.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3));
+  const dotCv = document.createElement('canvas'); dotCv.width = dotCv.height = 32;
+  { const g = dotCv.getContext('2d'); g.fillStyle = '#fff'; g.beginPath(); g.arc(16, 16, 13, 0, Math.PI * 2); g.fill(); }
+  const day = new THREE.PointsMaterial({ size: 0.16, map: new THREE.CanvasTexture(dotCv), color: 0xfff6e2, alphaTest: 0.5 });
+  const night = new THREE.PointsMaterial({ size: 1.1, map: glowTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const core = new THREE.PointsMaterial({ size: 0.2, map: day.map, color: 0xfff4d0, alphaTest: 0.5, fog: false });
+  const pts = new THREE.Points(bg, day), glow = new THREE.Points(bg, night);
+  glow.visible = false; glow.renderOrder = 3;
+  for (const o of [wire, pts, glow]) { o.userData.noBake = true; o.frustumCulled = false; root.add(o); }
+  return {
+    count: bulbs.length / 3,
+    setNight(on, dusk) { pts.material = on ? core : day; glow.visible = on; night.opacity = dusk ? 0.6 : 1; },
+  };
 }
 
 /* kit = 내 집(차고 포함, 이미 지음) · myPlan = 내 집 계획 id → { root, groundY, dispose } */
@@ -189,8 +223,9 @@ export function buildVillage(kit, myPlan) {
   return finishVillage(root, wins, pools);
 }
 
-/* 마무리 (평지·언덕 마을 같이 씀): 이웃 창 한 덩어리 · 가로등 빛 · 합치기 · 낮/밤. pools = [x, z, y?] (마을 좌표) */
-export function finishVillage(root, wins, pools) {
+/* 마무리 (평지·언덕 마을 같이 씀): 이웃 창 한 덩어리 · 가로등 빛 · 합치기 · 낮/밤. pools = [x, z, y?] (마을 좌표)
+   extra.strings = 💡 줄전구 [ax, ay, az, bx, by, bz, 처짐] · extra.glows = 바닥 빛 판 [x, y, z, 폭, 깊이, 색] (밤에만) — 모두 마을 좌표, 진짜 불빛 0개 */
+export function finishVillage(root, wins, pools, extra = {}) {
   root.traverse((m) => { if (m.isMesh && !m.castShadow) m.receiveShadow = true; });
 
   // ① 이웃 창 한 덩어리: 창마다 그림 칸(col)으로 UV를 옮겨 붙임 → 그리기 1번 · 낮/밤 = 그림만 바꿔 끼움
@@ -221,6 +256,17 @@ export function finishVillage(root, wins, pools) {
   const halo = new THREE.Mesh(haloGeo, new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
   halo.visible = false; halo.userData.noBake = true; root.add(halo);
   const heads = []; root.traverse((m) => { if (m.userData.lampHead) heads.push(m); });
+  const lights = stringLights(root, extra.strings || [], poolTex);
+  let glow = null;
+  if (extra.glows?.length) {
+    const gg = extra.glows.map(([x, y, z, w, d, c]) => {
+      const p = new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate(x, y, z), col = new THREE.Color(c), a = [];
+      for (let i = 0; i < p.attributes.position.count; i++) a.push(col.r, col.g, col.b);
+      p.setAttribute('color', new THREE.Float32BufferAttribute(a, 3)); return p;
+    });
+    glow = new THREE.Mesh(mergeGeometries(gg, false), new THREE.MeshBasicMaterial({ map: poolTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    gg.forEach((g) => g.dispose()); glow.visible = false; glow.renderOrder = 2; glow.userData.noBake = true; root.add(glow);
+  }
 
   // ③ 마을 전체 합치기 (같은 재질끼리 한 덩어리 — 그리기 횟수 크게 줄임). 만화 재질은 내 집·광장과 같이 쓰므로 지우지 않음(keep)
   let bake = null;
@@ -235,6 +281,8 @@ export function finishVillage(root, wins, pools) {
       poolMesh.visible = halo.visible = nite;
       poolMesh.material.opacity = kind === 'dusk' ? 0.55 : 1;
       for (const h of heads) h.material.color.set(nite ? 0xffe7a8 : 0xfff1c8);
+      lights?.setNight(nite, kind === 'dusk');
+      if (glow) { glow.visible = nite; glow.material.opacity = kind === 'dusk' ? 0.6 : 1; }
     },
   };
 }

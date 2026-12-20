@@ -28,7 +28,7 @@ export function modernMansion(wins, seed) {
   const pane = () => 4 + ((r() * 4) | 0) % 3; // 통유리 칸 4·5·6 (7 = 꺼진 창은 밤에만 가끔)
   const glassRow = (x0, x1, y0, hh, z, n) => {
     const pw = (x1 - x0) / n;
-    for (let i = 0; i < n; i++) winQuad(wins, g, pw - 0.08, hh, x0 + pw * (i + 0.5), y0 + hh / 2, z, 0, r() < 0.15 ? 7 : pane());
+    for (let i = 0; i < n; i++) winQuad(wins, g, pw - 0.08, hh, x0 + pw * (i + 0.5), y0 + hh / 2, z, 0, r() < 0.07 ? 7 : pane());
     for (let i = 0; i <= n; i++) rbox(g, 0.09, hh, 0.12, frame, x0 + pw * i, y0 + hh / 2, z + 0.02, 0.005);
     rbox(g, x1 - x0, 0.1, 0.14, frame, (x0 + x1) / 2, y0 + hh, z + 0.02, 0.005);
   };
@@ -98,7 +98,7 @@ export function rowHouse(wins, seed, w) {
   rbox(g, 1.0, 2.15, 0.1, toon([0x7a4a2a, 0x4f6f8f, 0x6a8a5a][(r() * 3) | 0]), doorX, 1.08, fz + 0.06, 0.01);
   rbox(g, 1.6, 0.25, 0.9, toon(0xc9c0b0), doorX, 0.12, fz + 0.45, 0.02); // 문 앞 돌계단
   const winAt = (x, y, ww = 0.9, hh = 1.3) => {
-    winQuad(wins, g, ww, hh, x, y, fz + 0.02, 0, (r() * 4) | 0);
+    winQuad(wins, g, ww, hh, x, y, fz + 0.02, 0, r() < 0.12 ? 3 : (r() * 3) | 0); // 3 = 밤에 꺼진 창 (12%만 — 밤 골목 창 불 많이)
     rbox(g, ww + 0.22, 0.1, 0.22, trim, x, y - hh / 2 - 0.05, fz + 0.08, 0.01);
     if (r() < 0.75) for (const s of [-1, 1]) {
       rbox(g, ww * 0.52, hh, 0.06, shut, x + s * (ww * 0.5 + ww * 0.28), y, fz + 0.05, 0.01);
@@ -125,6 +125,16 @@ export function rowHouse(wins, seed, w) {
     }
   }
   if (r() < 0.35) rbox(g, 0.8, 0.55, 0.4, toon(0xd8d8d4), w / 2 - 0.6, fh + 0.4, fz + 0.2, 0.02); // 실외기
-  g.traverse((m) => { if (m.isMesh) m.castShadow = true; });
-  return { g, H, w, D };
+  // 🏮 문 옆 벽등 (그림 V-4, 반쯤): 쇠 팔 + 등 — 밤 빛은 finishVillage 가로등 빛과 같이 (lantern = 집 기준 자리)
+  let lantern = null;
+  if (r() < 0.55) {
+    const lx = doorX + (doorX > 0 ? -1 : 1) * 0.95, iron = toon(0x2f3338);
+    rbox(g, 0.06, 0.06, 0.5, iron, lx, 3.62, fz + 0.25, 0);
+    rbox(g, 0.3, 0.06, 0.3, iron, lx, 3.62, fz + 0.5, 0.01);
+    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.09, 0.3, 6), new THREE.MeshBasicMaterial({ color: 0xfff1c8 }));
+    head.position.set(lx, 3.45, fz + 0.5); head.userData.lampHead = true; g.add(head);
+    lantern = [lx, fz + 0.5];
+  }
+  g.traverse((m) => { if (m.isMesh && !m.userData.lampHead) m.castShadow = true; });
+  return { g, H, w, D, lantern };
 }
