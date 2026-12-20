@@ -35,7 +35,9 @@ with expected(name) as (
     'pingpong_xmas_snow', 'pingpong_xmas_wish_save', 'pingpong_xmas_wishes_list', 'pingpong_xmas_wish_photo_add', 'pingpong_xmas_wish_photo',
     'pingpong_anniv', 'pingpong_anniv_event', 'pingpong_anniv_claim',  -- 128 🎂 한 달 도장판
     'pingpong_liar_start', 'pingpong_liar_join', 'pingpong_liar_deal', 'pingpong_liar_role', 'pingpong_liar_vote_open',  -- 132 🕵️ 라이어
-    'pingpong_liar_vote', 'pingpong_liar_tally', 'pingpong_liar_guess', 'pingpong_liar_abort'
+    'pingpong_liar_vote', 'pingpong_liar_tally', 'pingpong_liar_guess', 'pingpong_liar_abort',
+    'pingpong_tele_start', 'pingpong_tele_join', 'pingpong_tele_deal', 'pingpong_tele_vote_open',  -- 145 🎨 텔레스트레이션
+    'pingpong_tele_vote', 'pingpong_tele_tally', 'pingpong_tele_abort'
   ])
 ),
 fns as (
