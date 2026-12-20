@@ -111,6 +111,42 @@ function stairs(p, x0, yLow, yHigh, z, dir) {
   return RUN;
 }
 
+/* 🌴 나무 종류 (그림 V-1·V-5·V-7): 야자수 · 우산 소나무 · 사이프러스 · 옹벽 덩굴 덩이 */
+const smooth01 = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+function palm(p, x, z, s = 1, seed = 1) {
+  const r = seeded(seed), g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s); g.rotation.y = r() * 6.28; p.add(g);
+  const lean = 0.12 + r() * 0.12, Ht = 4.2;
+  const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, Ht, 7), toon(0x9a7b55, { flatShading: true })); tr.rotation.z = lean; tr.position.set(-Math.sin(lean) * Ht / 2, Math.cos(lean) * Ht / 2, 0); g.add(tr);
+  const top = new THREE.Vector3(-Math.sin(lean) * Ht, Math.cos(lean) * Ht, 0), lm = toon(0x4f9a48, { flatShading: true });
+  for (let i = 0; i < 8; i++) {
+    const lg = new THREE.Group(); lg.position.copy(top); lg.rotation.y = (i / 8) * Math.PI * 2 + r() * 0.3; g.add(lg);
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.05, 0.5), lm); leaf.position.set(1.0, -0.25, 0); leaf.rotation.z = -0.45 - r() * 0.2; lg.add(leaf);
+  }
+  return g;
+}
+function umbrellaPine(p, x, z, s = 1, seed = 1) {
+  const r = seeded(seed), g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s); p.add(g);
+  const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, 3.4, 7), toon(COL.trunk)); tr.position.y = 1.7; tr.rotation.z = (r() - 0.5) * 0.2; g.add(tr);
+  const lm = toon(0x4e7f3f, { flatShading: true });
+  for (const [bx, by, sx] of [[0, 3.6, 1.9], [0.9, 3.35, 1.1], [-0.9, 3.4, 1.2]]) { const b = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), lm); b.scale.set(sx, 0.5, sx * 0.85); b.position.set(bx, by, (r() - 0.5) * 0.6); g.add(b); }
+  return g;
+}
+function cypress(p, x, z, s = 1) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s); p.add(g);
+  const c = new THREE.Mesh(new THREE.ConeGeometry(0.55, 3.6, 7), toon(0x3f6e3a, { flatShading: true })); c.position.y = 2.2; g.add(c);
+  const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.56, 0), toon(0x3f6e3a, { flatShading: true })); b.position.y = 0.75; b.scale.y = 1.4; g.add(b);
+  return g;
+}
+const VINE = [0x5f9a4a, 0x6fb35a, 0x4f8a42, 0x7cb85a];
+function vineClump(p, x, y, z, r, drop) {
+  const n = 3 + ((r() * 3) | 0);
+  for (let i = 0; i < n; i++) {
+    const b = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), toon(VINE[(r() * 4) | 0], { flatShading: true }));
+    const sz = 0.35 + r() * 0.55; b.scale.set(sz * 1.3, sz, sz * 0.35);
+    b.position.set(x + (r() - 0.5) * 1.6, y - r() * drop, z); b.rotation.z = r() * 3; p.add(b);
+  }
+}
+
 /* 멀리 보이는 우리 광장 (겉모습만): 유리 본관 · 벽돌 건물 + 시계탑 · 둥근 분수 · 탁구대 · 나무 다리 */
 function distantPlaza(p, x, y, z) {
   const g = new THREE.Group(); g.position.set(x, y, z); p.add(g);
@@ -183,13 +219,35 @@ export function buildHillVillage(kit, myPlan) {
   const span = Math.max(...built.map((b, k) => b.lw * COUNT[k])) + 6;
   const W = cx - span / 2, E = cx + span / 2;
 
-  // 2) 층 땅 (돌 상자 — 윗면 잔디) + 옹벽 위 난간 · 찻길 · 보도
+  // 2-0) 계단 자리 먼저 (구불한 옹벽은 계단 둘레에선 곧게) · 옹벽 구불(bulge): 층 1·2 앞 옹벽이 아래층 쪽으로 0~BMAX m 불룩
+  const RISE = 0.2, RUNW = 0.32, BMAX = 2.6;
+  const stairPlan = [];
+  for (const k of [1, 2]) for (const [fx, dir] of [[-0.3, 1], [0.3, -1]]) {
+    const x0 = cx + span * fx + (k === 2 ? 8 : -6) * dir, RUN = Math.round(H / RISE) * RUNW;
+    stairPlan.push({ k, x0, dir, a: Math.min(x0, x0 + dir * RUN), b: Math.max(x0, x0 + dir * RUN) });
+  }
+  const bulge = (k, x) => {
+    if (k === 0) return 0;
+    let v = (0.55 + 0.27 * Math.sin(x * 0.13 + k * 2.1) + 0.2 * Math.sin(x * 0.051 + k * 0.7)) * BMAX;
+    for (const st of stairPlan) if (st.k === k) v *= smooth01((Math.max(st.a - 1.5 - x, x - st.b - 1.5, 0)) / 5);
+    return v * smooth01((x - W) / 6) * smooth01((E - x) / 6);
+  };
+
+  // 2) 층 땅 (구불한 판을 위로 밀어 올린 돌 덩어리 — 윗면 잔디) + 옹벽 위 난간 · 찻길 · 보도
   const tiers = T.map((t) => { const g = new THREE.Group(); g.position.y = t.y; root.add(g); return g; });
   const stairX = []; // 층마다 계단 자리 (난간 틈)
   const stairFoot = [[], [], []]; // 층마다 계단 아래 끝 x (골목집 줄은 그 자리를 골목으로 비움)
   for (const t of T) {
     const z0 = t.edge - BD, z1 = t.edge, top = t.y - 0.06;
-    sbox(root, span, top - yBase, BD, [S, S, t.k === 0 ? paveM : grassM, S, S, S], cx, (top + yBase) / 2, (z0 + z1) / 2);
+    {
+      const sh = new THREE.Shape(); sh.moveTo(W, -z0); sh.lineTo(E, -z0);
+      for (let x = E; x >= W - 0.01; x -= 1) sh.lineTo(x, -(z1 + bulge(t.k, x)));
+      sh.lineTo(W, -z0);
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: top - yBase, bevelEnabled: false });
+      const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 3, uv.getY(i) / 3);
+      geo.rotateX(-Math.PI / 2); geo.translate(0, yBase, 0);
+      const blk = new THREE.Mesh(geo, [t.k === 0 ? paveM : grassM, S]); blk.receiveShadow = true; root.add(blk);
+    }
     const g = tiers[t.k];
     rbox(g, span, 0.06, ROAD_W, road, cx, -0.03, t.zr, 0.01);
     for (let x = W + 1.5; x < E - 1; x += 3) rbox(g, 1.4, 0.02, 0.14, line, x, 0.01, t.zr, 0.005);
@@ -197,16 +255,11 @@ export function buildHillVillage(kit, myPlan) {
     rbox(g, span, 0.1, EDGE, walk, cx, 0, t.edge - EDGE / 2, 0.01);
     for (const z of [t.front + WALK_W, t.edge - EDGE]) rbox(g, span, 0.14, 0.14, curb, cx, 0.02, z, 0.01);
   }
-  // 계단: 층 k(1·2)의 옹벽 앞 (아래층 땅 뒤쪽 띠) — 두 군데
-  for (const t of T) {
-    if (t.k === 0) continue;
-    const lower = T[t.k - 1], xs = [];
-    for (const [fx, dir] of [[-0.3, 1], [0.3, -1]]) {
-      const x0 = cx + span * fx + (t.k === 2 ? 8 : -6) * dir;
-      const RUN = stairs(root, x0, lower.y - 0.06, t.y, t.edge + 0.85, dir);
-      xs.push(x0 + dir * RUN); stairFoot[t.k - 1].push(x0);
-    }
-    stairX[t.k] = xs;
+  // 계단: 층 k(1·2)의 옹벽 앞 (아래층 땅 뒤쪽 띠) — 두 군데 (2-0에서 정한 자리)
+  for (const st of stairPlan) {
+    const t = T[st.k], lower = T[st.k - 1];
+    const RUN = stairs(root, st.x0, lower.y - 0.06, t.y, t.edge + 0.85, st.dir);
+    (stairX[st.k] ||= []).push(st.x0 + st.dir * RUN); stairFoot[st.k - 1].push(st.x0);
   }
   // 옹벽 위 낮은 돌 난간 (계단 꼭대기 자리는 비움) · 맨 아래는 바닷가 쇠 울타리
   for (const t of T) {
@@ -215,7 +268,10 @@ export function buildHillVillage(kit, myPlan) {
     for (const [a, b] of [...gaps, [E, E]]) {
       if (a - x > 0.3) {
         if (t.k === 0) { fence(g, [x, t.edge - 0.15], [a, t.edge - 0.15], toon(0x3d4652)); }
-        else sbox(g, a - x, 0.6, 0.4, S, (x + a) / 2, 0.3, t.edge - 0.2);
+        else for (let u = x; u < a - 0.05; u += 1.2) { // 구불한 옹벽 따라 조각조각
+          const u1 = Math.min(a, u + 1.2), za = t.edge + bulge(t.k, u) - 0.2, zb = t.edge + bulge(t.k, u1) - 0.2;
+          const m = sbox(g, Math.hypot(u1 - u, zb - za) + 0.06, 0.6, 0.4, S, (u + u1) / 2, 0.3, (za + zb) / 2); m.rotation.y = -Math.atan2(zb - za, u1 - u);
+        }
       }
       x = b;
     }
@@ -226,7 +282,7 @@ export function buildHillVillage(kit, myPlan) {
     const g = tiers[t.k], { list, lw } = built[t.k], n = COUNT[t.k];
     const prevRight = [];
     for (let i = 0; i < n; i++) {
-      const slot = i - (n - 1) / 2, x = cx + slot * lw, xl = x - lw / 2 + 0.2, xr = x + lw / 2 - 0.2, zB = t.edge - BD + 0.3, zF = t.front;
+      let slot = i - (n - 1) / 2, x = cx + slot * lw, xl = x - lw / 2 + 0.2, xr = x + lw / 2 - 0.2, zB = t.edge - BD + 0.3, zF = t.front;
       const h = list[i];
       let hb; // 집 상자 (층 좌표)
       if (h) {
@@ -235,6 +291,8 @@ export function buildHillVillage(kit, myPlan) {
         hb = h.box.clone().translate(h.g.position);
       } else { driveway(g, kit, zF); hb = mine.clone(); }
       const rr = seeded(t.k * 50 + i * 7 + 3);
+      if (t.k === 1) { let mb = 0; for (let u = xl; u <= xr; u += 1) mb = Math.max(mb, bulge(2, u)); zB = Math.min(zB + mb + 0.3, hb.min.z - 0.8); } // 위 옹벽 불룩한 만큼 뒤 울타리 앞으로
+      const backGap = hb.min.z - zB, treeZ = () => zB + backGap * (0.35 + rr() * 0.3); // 나무 = 뒤 울타리와 집 사이 (내 땅엔 안 심음 — 3인칭 카메라 가림)
       if (t.k === 2) {
         for (const xx of [xl, xr]) rbox(g, 0.7, 0.95, zF - zB - 0.6, hedge, xx, 0.47, (zF + zB) / 2 - 0.3, 0.12);
         rbox(g, lw - 0.4, 0.95, 0.7, hedge, x, 0.47, zB + 0.4, 0.12);
@@ -249,7 +307,10 @@ export function buildHillVillage(kit, myPlan) {
           const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.2, 6), toon(0x8a5a36)); pole.position.set(px + side * (pw / 2 + 0.5), 1.1, pz + pd / 2 - 0.6); g.add(pole);
           const umb = new THREE.Mesh(new THREE.ConeGeometry(1.2, 0.5, 10), toon(0xf6efe0)); umb.position.set(pole.position.x, 2.3, pole.position.z); g.add(umb);
         }
-        for (let j = 0; j < 3; j++) lowTree(g, xl + 2 + j * ((lw - 4) / 2) + (rr() - 0.5), zB + 1.8 + rr() * 0.6, 1.3 + rr() * 0.4, t.k * 9 + i * 3 + j);
+        if (h && backGap > 1.8) for (let j = 0; j < 3; j++) lowTree(g, xl + 2 + j * ((lw - 4) / 2) + (rr() - 0.5), treeZ(), 1.3 + rr() * 0.4, t.k * 9 + i * 3 + j);
+        // 저택 앞 모서리 사이프러스 · 뒤 모서리 야자수 (그림 V-5)
+        for (const xx of [xl + 0.9, xr - 0.9]) cypress(g, xx, zF - 0.9, 0.9 + rr() * 0.3);
+        if (h) palm(g, rr() < 0.5 ? xl + 1.6 : xr - 1.6, Math.min(hb.min.z - 1, zB + 2), 0.9 + rr() * 0.3, t.k * 31 + i);
       } else if (t.k === 1) {
         fence(g, [xl, zF - 0.3], [xl, zB], white); fence(g, [xr, zF - 0.3], [xr, zB], white); fence(g, [xl, zB], [xr, zB], white);
         // 텃밭: 넓은 쪽 옆
@@ -262,7 +323,7 @@ export function buildHillVillage(kit, myPlan) {
             for (let q = -1; q <= 1; q++) bush(g, bx + q * 0.6, bz, 0.55, j % 2 ? COL.leaf : 0x7cb85a);
           }
         }
-        for (let j = 0; j < 3; j++) lowTree(g, xl + 1.6 + j * ((lw - 3.2) / 2) + (rr() - 0.5), zB + 1.5 + rr() * 0.8, 1.1 + rr() * 0.4, t.k * 9 + i * 3 + j);
+        if (h && backGap > 1.6) for (let j = 0; j < 3; j++) lowTree(g, xl + 1.6 + j * ((lw - 3.2) / 2) + (rr() - 0.5), treeZ(), 1.0 + rr() * 0.35, t.k * 9 + i * 3 + j);
         if (h) mailbox(g, x - 3.6, zF - 0.35, [0xe7c35a, 0x7fb5a8, 0xd98c7a, 0x8fb0de][i % 4]);
       } else if (!h) {
         // 아래 골목의 내 땅: 울타리 없음 · 문 앞 화분
@@ -307,6 +368,26 @@ export function buildHillVillage(kit, myPlan) {
     for (let x = W + 8; x < E - 4; x += 16) lamp(g, x, t.edge - EDGE / 2, pools, t.y);
   }
 
+  // 3-c) 🌿 옹벽 덩굴 · 벽 밑 덤불 · 옹벽 위 풀섶 (그림 V-1·V-3) — 작은 덩이들을 많이, 마지막에 통째 합침
+  {
+    const rv = seeded(123);
+    const nearStair = (k, x) => stairPlan.some((st) => st.k === k && x > st.a - 1.2 && x < st.b + 1.2);
+    for (const k of [1, 2]) {
+      const t = T[k], lowG = tiers[k - 1];
+      const myHalf = built[ti].lw / 2 + 1;
+      for (let x = W + 1.5; x < E - 1.5; x += 1.3 + rv() * 0.8) {
+        const zf = t.edge + bulge(k, x);
+        if (k === ti + 1 && Math.abs(x - cx) < myHalf) { rv(); rv(); rv(); continue; } // 내 땅 바로 뒤 옹벽은 비움 (3인칭 카메라 가림)
+        if (!nearStair(k, x) && rv() < 0.62) vineClump(root, x, t.y - 0.05, zf + 0.12, rv, 1.5 + rv() * 3.5); // 위에서 늘어진 덩굴
+        if (rv() < 0.25) vineClump(tiers[k], x, 0.75, zf - 0.15, rv, 0.3); // 난간 위로 넘친 풀섶
+        if (!nearStair(k, x) && rv() < 0.5) bush(lowG, x, zf + 0.6, 0.8 + rv() * 0.5, rv() < 0.5 ? COL.leaf : COL.leaf2); // 벽 밑 덤불
+        if (bulge(k, x) > 1.4 && rv() < 0.18) cypress(tiers[k], x, zf - 0.9, 0.8 + rv() * 0.3); // 불룩한 자리(옹벽 위 풀밭)에 나무
+      }
+    }
+    // 바닷가 옹벽에도 드문드문
+    for (let x = W + 3; x < E - 3; x += 4 + rv() * 5) vineClump(root, x, T[0].y - 0.2, T[0].edge + 0.1, rv, 1.0);
+  }
+
   // 4) 지그재그 길: 맨 위 → 동쪽 굽은 길 → 가운데 → 서쪽 굽은 길 → 맨 아래
   const hp1 = hairpin(E, T[2].y, T[2].zr, T[1].y, T[1].zr, 1);
   const hp0 = hairpin(W, T[1].y, T[1].zr, T[0].y, T[0].zr, -1);
@@ -318,7 +399,7 @@ export function buildHillVillage(kit, myPlan) {
     cyl.position.set(x + dir * 4, (hTop + yBase) / 2, hp.zc); cyl.receiveShadow = true; root.add(cyl);
     const cap = new THREE.Mesh(new THREE.CircleGeometry(rIn, 28, dir > 0 ? -Math.PI / 2 : Math.PI / 2, Math.PI), grassM); cap.rotation.x = -Math.PI / 2; cap.position.set(x + dir * 4, hTop, hp.zc); root.add(cap);
     sbox(root, 4.2, hTop - yBase, rIn * 2, [S, S, grassM, S, S, S], x + dir * 2, (hTop + yBase) / 2, hp.zc);
-    for (let j = 0; j < 6; j++) { const a = (j / 6) * Math.PI, rr2 = rIn * 0.55; lowTree(root, x + dir * (4 + Math.sin(a) * rr2), hp.zc - Math.cos(a) * rr2, 1.6, 700 + j).position.y = hTop; }
+    for (let j = 0; j < 6; j++) { const a = (j / 6) * Math.PI, rr2 = rIn * 0.55; (j % 2 ? umbrellaPine : lowTree)(root, x + dir * (4 + Math.sin(a) * rr2), hp.zc - Math.cos(a) * rr2, j % 2 ? 1.2 : 1.6, 700 + j).position.y = hTop; }
     sbox(root, hp.R + 12, T[0].y - 0.06 - yBase, hp.R * 2 + 14, [S, S, grassM, S, S, S], x + dir * (hp.R + 12) / 2, (T[0].y - 0.06 + yBase) / 2, hp.zc + 2);
   }
   // 막다른 맨 위 길 서쪽 끝 · 맨 아래 길 동쪽 → 바닷가 길 → 돌다리 → 광장
@@ -356,14 +437,37 @@ export function buildHillVillage(kit, myPlan) {
     const bx = W + 10 + i * (span / 6) + r() * 4, bz = T[0].edge + 3 + r() * 5;
     rbox(root, 1.2, 0.45, 3.2, toon([0xf6f3ea, 0x8a5a36, 0x6fa3c8][i % 3]), bx, sea + 0.2, bz, 0.15).rotation.y = (r() - 0.5) * 0.6;
   }
-  const hill = toon(0x7fae5e, { flatShading: true }), rock = toon(0xa49a88, { flatShading: true }), far = toon(0x8fb5a0, { flatShading: true });
-  const zBack = T[2].edge - BD;
-  for (let i = 0; i < 9; i++) {
-    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), i % 3 === 1 ? rock : hill);
-    m.scale.set(24 + r() * 14, 16 + r() * 12, 16 + r() * 8);
-    m.position.set(W - 50 + i * ((span + 100) / 8), T[2].y - 4, zBack - 14 - r() * 10); root.add(m);
+  // ⛰️ 뒷산: 낮은 다각형 언덕 한 장 (맨 위 층 뒤에서 위로 솟음) + 바위 + 나무 (그림 V-1·V-5)
+  const far = toon(0x8fb5a0, { flatShading: true });
+  const zBack = T[2].edge - BD, HW = span + 280, HD = 120;
+  const hillY = (x, z) => {
+    const dz = Math.max(0, zBack - z - 6), f = Math.min(1, dz / 55); // 맨 위 층 뒤 6m는 평평 (3인칭 카메라 자리)
+    return T[2].y - 1.6 + Math.pow(f, 1.3) * 40 + (Math.sin(x * 0.045) * 6 + Math.sin(x * 0.11 + z * 0.07) * 2.5) * f;
+  };
+  {
+    const geo = new THREE.PlaneGeometry(HW, HD, 70, 24); geo.rotateX(-Math.PI / 2); geo.translate(cx, 0, zBack - HD / 2 + 0.5);
+    const pos = geo.attributes.position, col = [], c = new THREE.Color(), rh = seeded(77);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i), y = hillY(x, z); pos.setY(i, y);
+      const steep = Math.sin(x * 0.09 + z * 0.13) > 0.55 && zBack - z > 12;
+      c.set(steep ? 0xa49a88 : rh() < 0.5 ? 0x86b862 : 0x76a957); col.push(c.r, c.g, c.b);
+    }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
+    const hm = new THREE.Mesh(geo, toon(0xffffff, { vertexColors: true, flatShading: true })); hm.receiveShadow = true; hm.userData.noBake = true; root.add(hm);
   }
-  for (let i = 0; i < 26; i++) lowTree(root, W - 10 + r() * (span + 20), zBack - 3 - r() * 7, 2 + r() * 0.8, 800 + i).position.y = T[2].y + r() * 2;
+  for (let i = 0; i < 90; i++) {
+    const x = cx - HW / 2 + 20 + r() * (HW - 40), z = zBack - 14 - Math.pow(r(), 1.4) * 62, kind = r(); // 집 뒤 14m 안엔 큰 나무 없음 (카메라 가림)
+    const tr = kind < 0.3 ? umbrellaPine(root, x, z, 1.4 + r() * 0.6, 900 + i) : kind < 0.5 ? cypress(root, x, z, 1.2 + r() * 0.5) : lowTree(root, x, z, 2 + r() * 1.0, 900 + i);
+    tr.position.y = hillY(x, z) - 0.2;
+  }
+  for (let i = 0; i < 10; i++) { // 바위 벼랑
+    const x = cx - HW / 2 + 30 + r() * (HW - 60), z = zBack - 8 - r() * 40;
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), toon(0xa49a88, { flatShading: true })); m.scale.set(4 + r() * 5, 3 + r() * 4, 3 + r() * 3); m.position.set(x, hillY(x, z), z); m.rotation.y = r() * 3; root.add(m);
+  }
+  // 🌴 야자수: 바닷가 길 끝·광장 곶·굽은 길 아래
+  for (let i = 0; i < 6; i++) palm(root, E + 4 + i * 4.5, T[0].zr + ROAD_W / 2 + 1.6, 1.0 + r() * 0.3, 950 + i);
+  for (let i = 0; i < 10; i++) palm(root, px0 + 6 + r() * 60, T[0].zr + 4 + r() * 40, 1.1 + r() * 0.4, 970 + i).position.y = y0;
+  for (let i = 0; i < 5; i++) palm(root, W - 6 - r() * 16, T[0].zr + ROAD_W / 2 + 2 + r() * 2, 1.0 + r() * 0.3, 990 + i).position.y = y0;
   for (let i = 0; i < 7; i++) {
     const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), far);
     m.scale.set(60 + r() * 30, 14 + r() * 10, 30); m.position.set(cx - 260 + i * 90, sea - 4, T[0].edge + 230 + r() * 40); m.userData.noBake = true; root.add(m);
