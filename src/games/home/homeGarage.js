@@ -3,7 +3,7 @@
 // 집 안에서 걸어 나가지는 않음 — 보기만 (2-2단계 '내 차 타고 집에 가기'에서 내린 차가 서는 곳).
 import * as THREE from 'three';
 import { buildGarage } from './plazaBuildings.js';
-import { COL, rbox, toon } from './homeBuild.js';
+import { rbox, toon } from './homeBuild.js';
 import { makeHomeCar } from './homeCars.js';
 
 export const GARAGE_GAP = 1.05; // 집 오른쪽 벽 ~ 차고 화단 사이
@@ -19,13 +19,11 @@ export function garageSpot(kit) {
 export function addHomeGarage(kit, car = 'roadster') {
   const [gx, gz] = garageSpot(kit);
   const root = new THREE.Group(); root.name = 'homeGarage';
-  // 잔디 판 (창밖 땅과 같은 높이 · 집 오른쪽 벽부터 차고 너머까지)
-  const x0 = gx - 2.7 - GARAGE_GAP + 0.1, x1 = gx + 2.6, z0 = gz - 2.8, z1 = gz + 2.35 + 3.0;
-  rbox(root, x1 - x0, 0.2, z1 - z0, toon(COL.grass), (x0 + x1) / 2, -0.12, (z0 + z1) / 2, 0.06);
+  // (12/20 잔디 판 없앰 — 집 바깥 잔디·풀·나무는 나중에 🏓 탁구 아이템 배경으로)
   // 집 앞 ~ 차고 앞 돌길과 이어지는 납작한 디딤돌 3개
   const stone = toon(0xd9d2c4);
   for (let i = 0; i < 3; i++) rbox(root, 0.42, 0.05, 0.34, stone, gx - 2.0 - i * 0.62, 0.0, gz + 2.35 + 1.1 + (i % 2) * 0.18, 0.06);
-  const g = buildGarage({ light: false, car, open: true });
+  const g = buildGarage({ light: false, car, open: true, plants: false });
   g.position.set(gx, 0, gz);
   root.add(g);
   root.userData.car = g.userData.car; g.userData.car.userData.carId = car;

@@ -93,7 +93,7 @@ function tileSlope(p, W, zEave, yEave, zRidge, yRidge, cols, x = 0) {
 }
 
 /* 🚗 작은 차고 (참고 0-4): 둥근(아치) 지붕 + 민트 갈빗대 · 크림 벽 + 민트 아랫단 · 파란 셔터 문(반쯤 열림) · 빨간 로드스터 · 우편함·화분·화단·돌길 */
-export function buildGarage({ light = true, car = null, open = false } = {}) { // light = 안 불빛(PointLight) — 광장(게임)에서는 끔: 진짜 빛은 모든 재질을 무겁게 함 · car = 🚗 집 앞 차고(6-4)의 09시 차 id (없으면 광장 섬 차고의 빨간 로드스터) · open = 셔터를 끝까지 올림(차가 잘 보이게)
+export function buildGarage({ light = true, car = null, open = false, plants = true } = {}) { // plants = 화단·화분 (내 집 차고는 false, 12/20) // light = 안 불빛(PointLight) — 광장(게임)에서는 끔: 진짜 빛은 모든 재질을 무겁게 함 · car = 🚗 집 앞 차고(6-4)의 09시 차 id (없으면 광장 섬 차고의 빨간 로드스터) · open = 셔터를 끝까지 올림(차가 잘 보이게)
   const g = new THREE.Group();
   const W = 3.4, D = 4.4, H = 2.0, B = 0.16;
   rbox(g, W + 0.3, B, D + 0.3, toon(COL.slab), 0, B / 2, 0, 0.05);
@@ -149,8 +149,10 @@ export function buildGarage({ light = true, car = null, open = false } = {}) { /
   for (const [x, h, c] of [[0.8, 0.36, 0x8a93a0], [1.0, 0.3, 0xe0333c], [1.2, 0.4, 0x8a93a0], [1.38, 0.25, 0x3f6fb5]]) rbox(g, 0.05, h, 0.03, toon(c), x, B + 1.45, -D / 2 + 0.16, 0.01);
   // 바깥: 돌길 · 화단 · 화분 · 우편함
   cobbles(g, -1.35, D / 2 + 0.17, 1.35, D / 2 + 2.6, 4);
-  flowerBed(g, -W / 2 - 0.6, 0.4, 0.75, 3.0, 5);
-  const pl = makeFurniture('plant'); pl.scale.setScalar(1.2); pl.position.set(-W / 2 - 0.45, 0, D / 2 + 0.7); g.add(pl);
+  if (plants) {
+    flowerBed(g, -W / 2 - 0.6, 0.4, 0.75, 3.0, 5);
+    const pl = makeFurniture('plant'); pl.scale.setScalar(1.2); pl.position.set(-W / 2 - 0.45, 0, D / 2 + 0.7); g.add(pl);
+  }
   const mb = new THREE.Group(); mb.position.set(W / 2 + 0.5, 0, D / 2 + 0.75); g.add(mb);
   rbox(mb, 0.08, 1.0, 0.08, toon(T.wood), 0, 0.5, 0, 0.02);
   rbox(mb, 0.28, 0.24, 0.42, toon(0xc98f5c), 0, 1.08, 0, 0.1);

@@ -243,9 +243,12 @@ export function bush(p, x, z, s = 1, color = COL.leaf2) {
     const b = new THREE.Mesh(new THREE.IcosahedronGeometry(br * s, 1), lm); b.position.set(x + bx * s, br * s * 0.7, z + bz * s); b.castShadow = true; p.add(b);
   }
 }
-// 창밖 땅 한 판 (x0~x1, z0~z1) + 나무·덤불 / 바다
+// 창밖 땅 한 판 (x0~x1, z0~z1) / 바다
+//  12/20 사용자: 집 바깥 잔디·풀·나무는 모두 없앰(나중에 🏓 탁구 아이템 배경으로 채움) → 'grass'는 아무것도 안 놓음. 예전 모양은 GRASS_YARD = true
+const GRASS_YARD = false;
 export function outside(p, x0, z0, x1, z1, kind = 'grass', seed = 3) {
   const r = seeded(seed);
+  if (kind !== 'sea' && !GRASS_YARD) return;
   if (kind === 'sea') {
     rbox(p, x1 - x0, 0.12, z1 - z0, toon(COL.sea), (x0 + x1) / 2, -0.3, (z0 + z1) / 2, 0.04);
     rbox(p, x1 - x0, 0.14, Math.min(1.2, z1 - z0) , toon(COL.sand), (x0 + x1) / 2, -0.26, z1 - 0.6, 0.04);
