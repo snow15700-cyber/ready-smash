@@ -142,7 +142,8 @@ function prepGeo(src, mat, m4, col, keepUV, piv = null) {
   return g;
 }
 
-export function bakeArena(a, id) {
+// opt.keep = 합친 뒤 옛 모양·재질을 지우지 않음 (🏘️ 내 집 마을: 만화 재질을 내 집·광장 건물과 같이 씀)
+export function bakeArena(a, id, opt = {}) {
   const root = a.root;
   root.updateMatrixWorld(true);
   const tS = performance.now();
@@ -246,7 +247,7 @@ export function bakeArena(a, id) {
   // 이제 아무도 안 쓰는 옛 모양·재질은 정리 (그림(map)은 남은 재질이 같이 쓸 수 있어 그대로)
   const usedGeo = new Set(), usedMat = new Set();
   root.traverse((o) => { if (o.geometry) usedGeo.add(o.geometry); for (const m of [].concat(o.material || [])) usedMat.add(m); });
-  for (const o of dropped) {
+  if (!opt.keep) for (const o of dropped) {
     if (!usedGeo.has(o.geometry)) o.geometry.dispose();
     for (const m of [].concat(o.material)) if (!usedMat.has(m)) m.dispose();
   }

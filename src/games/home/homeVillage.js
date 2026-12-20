@@ -7,15 +7,50 @@ import { HOUSE_PLANS } from './plans.js';
 import { buildRoof } from './roofs.js';
 import { addHomeGarage, garageSpot } from './homeGarage.js';
 import { HOME_CARS } from './homeCars.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { bakeArena } from '../../arena-bake.js';
+
+/* 이웃 창 그림 (가로 4칸 = 4가지): 낮 = 하늘이 비친 유리 + 양옆 커튼 · 밤 = 불 켠 창 + 커튼 그림자 (4번째 칸 = 불 꺼진 창)
+   진짜 유리·빈 방 대신 불투명 판 하나 → 안이 안 보이고 한 덩어리로 합칠 수 있음 (노트북 가볍게) */
+const CURTAIN = ['#f2c7c0', '#cfe3d4', '#f3e2b0', '#c9d6ef'];
+function windowAtlas(night) {
+  const W = 128, H = 128, cv = document.createElement('canvas'); cv.width = W * 4; cv.height = H;
+  const g = cv.getContext('2d');
+  for (let i = 0; i < 4; i++) {
+    const x = i * W, dark = night && i === 3;
+    const bg = g.createLinearGradient(0, 0, 0, H);
+    if (!night) { bg.addColorStop(0, '#d9ecf7'); bg.addColorStop(1, '#a9c8dd'); }
+    else if (dark) { bg.addColorStop(0, '#2a3557'); bg.addColorStop(1, '#1c2442'); }
+    else { bg.addColorStop(0, '#ffe7a8'); bg.addColorStop(1, '#ffb867'); }
+    g.fillStyle = bg; g.fillRect(x, 0, W, H);
+    if (!night) { g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.moveTo(x + 40, 0); g.lineTo(x + 64, 0); g.lineTo(x + 30, H); g.lineTo(x + 6, H); g.fill(); } // 비친 빛 한 줄
+    const cc = night ? (dark ? '#334066' : '#d98a4a') : CURTAIN[i];
+    g.fillStyle = cc; // 양옆 커튼 (주름 줄)
+    for (const [cx, w] of [[x, 30], [x + W - 30, 30]]) {
+      g.fillRect(cx, 0, w, H);
+      g.fillStyle = 'rgba(0,0,0,.10)'; for (let k = 6; k < w; k += 8) g.fillRect(cx + k, 0, 2, H); g.fillStyle = cc;
+    }
+    g.fillRect(x, 0, W, 12); // 위 커튼 주름 단
+  }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const WIN_TEX = { day: null, night: null };
+
 
 const ROAD_W = 6, WALK_W = 1.6, GAP = 3; // 찻길 폭 · 보도 폭 · 땅 사이 앞마당(집 앞 ~ 보도)
 
 function seeded(s) { return () => ((s = (s * 16807) % 2147483647) / 2147483647); }
 
 // 이웃 집 한 채 (겉모습만): 그룹 + 상자(집+차고) — 그룹 원점 = 집 계획 원점
-function neighborHouse(plan, car) {
-  const kit = houseKit({ closed: true });
+function neighborHouse(plan, car, wins, seed) {
+  const kit = houseKit({ closed: true, frontWins: true });
   plan.build(kit);
+  // 유리 → 커튼 창 판 (모양만 모아 두고 나중에 한 덩어리로 · 유리는 뺌)
+  const r = seeded(seed);
+  kit.root.updateMatrixWorld(true);
+  const glass = []; kit.root.traverse((m) => { if (m.userData.glass) glass.push(m); });
+  // m = 집 기준 자리 (나중에 마을 좌표로 옮김)
+  for (const gl of glass) { wins.push({ geo: gl.geometry, m: new THREE.Matrix4().copy(kit.root.matrixWorld).invert().multiply(gl.matrixWorld), col: Math.floor(r() * 4), house: kit.root }); gl.parent.remove(gl); }
   addHomeGarage(kit, car);
   kit.root.add(buildRoof(plan.id));
   kit.root.traverse((m) => { if (m.userData.eave) m.visible = false; }); // 지붕 없던 때의 처마·뼈대
@@ -44,7 +79,8 @@ function mailbox(p, x, z, color) {
   rbox(p, 0.42, 0.28, 0.26, toon(color), x, 1.12, z, 0.06);
   rbox(p, 0.04, 0.16, 0.03, toon(0xe0333c), x + 0.2, 1.24, z - 0.08, 0.01);
 }
-function lamp(p, x, z) {
+function lamp(p, x, z, pools) {
+  pools?.push([x, z]);
   const pole = toon(0x3d4652);
   const c = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 3.4, 8), pole); c.position.set(x, 1.7, z); c.castShadow = true; p.add(c);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), new THREE.MeshBasicMaterial({ color: 0xfff1c8 })); head.position.set(x, 3.45, z); head.userData.lampHead = true; p.add(head);
@@ -54,6 +90,8 @@ function lamp(p, x, z) {
 /* kit = 내 집(차고 포함, 이미 지음) · myPlan = 내 집 계획 id → { root, groundY, dispose } */
 export function buildVillage(kit, myPlan) {
   const root = new THREE.Group(); root.name = 'village';
+  const wins = []; // 이웃 창 { geo, m(집 안 좌표), col(그림 칸), house }
+  const pools = []; // 가로등 빛 웅덩이 자리
   const r = seeded(7);
   const mine = new THREE.Box3().setFromObject(kit.root);
   const cx = (mine.min.x + mine.max.x) / 2;
@@ -96,7 +134,7 @@ export function buildVillage(kit, myPlan) {
     const plan = others[k % others.length];
     const car = HOME_CARS[(k * 3 + 1) % HOME_CARS.length].id;
     k++;
-    const h = neighborHouse(plan, car);
+    const h = neighborHouse(plan, car, wins, k * 31 + 3);
     const hx = (h.box.min.x + h.box.max.x) / 2;
     if (!flip) h.g.position.set(x - hx, 0, zFront - GAP - h.box.max.z);
     else { h.g.rotation.y = Math.PI; h.g.position.set(x + hx, 0, zFront + GAP + h.box.max.z); }
@@ -124,12 +162,56 @@ export function buildVillage(kit, myPlan) {
   const backFront = lotBack - 3 - lotD;
   for (const i of [-1, 0, 1]) { lot(cx + i * lotW, backFront, true, i + 20); place(cx + i * lotW, true, backFront); }
   // 가로등: 보도 따라
-  for (let i = -2; i <= 2; i++) { lamp(root, cx + i * lotW + lotW / 2, front + 0.4); lamp(root, cx + i * lotW, acrossFront - 0.4); }
+  for (let i = -2; i <= 2; i++) { lamp(root, cx + i * lotW + lotW / 2, front + 0.4, pools); lamp(root, cx + i * lotW, acrossFront - 0.4, pools); }
   // 멀리 둘레 나무 (마을 끝이 휑하지 않게)
   for (let i = 0; i < 46; i++) {
     const a = (i / 46) * Math.PI * 2, rad = lotW * 2.9 + r() * 10;
     lowTree(root, cx + Math.cos(a) * rad, front + Math.sin(a) * rad * 0.8, 1.6 + r() * 0.8, i + 50);
   }
   root.traverse((m) => { if (m.isMesh && !m.castShadow) m.receiveShadow = true; });
-  return { root, lampHeads: (() => { const a = []; root.traverse((m) => { if (m.userData.lampHead) a.push(m); }); return a; })() };
+
+  // ① 이웃 창 한 덩어리: 창마다 그림 칸(col)으로 UV를 옮겨 붙임 → 그리기 1번 · 낮/밤 = 그림만 바꿔 끼움
+  root.updateMatrixWorld(true);
+  const toVil = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const geos = wins.map(({ geo, m, col, house }) => {
+    const g = geo.clone().toNonIndexed();
+    g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(toVil, house.matrixWorld).multiply(m));
+    const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, (col + 0.04 + uv.getX(i) * 0.92) / 4);
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+    return g;
+  });
+  WIN_TEX.day ||= windowAtlas(false); WIN_TEX.night ||= windowAtlas(true);
+  const winMat = new THREE.MeshToonMaterial({ map: WIN_TEX.day, side: THREE.DoubleSide });
+  const winNight = new THREE.MeshBasicMaterial({ map: WIN_TEX.night, side: THREE.DoubleSide }); // 밤 = 빛 안 받고 스스로 밝음
+  const winMesh = geos.length ? new THREE.Mesh(mergeGeometries(geos, false), winMat) : null;
+  geos.forEach((g) => g.dispose());
+  if (winMesh) { winMesh.userData.noBake = true; root.add(winMesh); }
+
+  // ② 가로등 빛: 진짜 불빛(무거움) 대신 바닥에 둥근 빛 그림 한 덩어리 + 가로등 머리 둘레 빛 (밤에만)
+  const poolCv = document.createElement('canvas'); poolCv.width = poolCv.height = 128;
+  { const g = poolCv.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,214,140,.75)'); gr.addColorStop(0.5, 'rgba(255,200,120,.28)'); gr.addColorStop(1, 'rgba(255,190,110,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); }
+  const poolTex = new THREE.CanvasTexture(poolCv);
+  const poolGeo = mergeGeometries(pools.map(([x, z]) => new THREE.PlaneGeometry(7, 7).rotateX(-Math.PI / 2).translate(x, 0.06, z)), false);
+  const poolMesh = new THREE.Mesh(poolGeo, new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  poolMesh.visible = false; poolMesh.renderOrder = 2; poolMesh.userData.noBake = true; root.add(poolMesh);
+  const haloGeo = mergeGeometries(pools.map(([x, z]) => new THREE.PlaneGeometry(1.6, 1.6).translate(x, 3.45, z)), false);
+  const halo = new THREE.Mesh(haloGeo, new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+  halo.visible = false; halo.userData.noBake = true; root.add(halo);
+  const heads = []; root.traverse((m) => { if (m.userData.lampHead) heads.push(m); });
+
+  // ③ 마을 전체 합치기 (같은 재질끼리 한 덩어리 — 그리기 횟수 크게 줄임). 만화 재질은 내 집·광장과 같이 쓰므로 지우지 않음(keep)
+  let bake = null;
+  try { const t0 = performance.now(); bake = { wins: wins.length, ...bakeArena({ root }, null, { keep: true }), ms: Math.round(performance.now() - t0) }; } catch (e) { console.warn('[마을 합치기 실패, 그대로 씀]', e); }
+
+  return {
+    root, bake,
+    // 'night' | 'dusk' | null(낮): 창 그림·가로등 빛 바꾸기
+    setTime(kind) {
+      const nite = kind === 'night' || kind === 'dusk';
+      if (winMesh) winMesh.material = nite ? winNight : winMat;
+      poolMesh.visible = halo.visible = nite;
+      poolMesh.material.opacity = kind === 'dusk' ? 0.55 : 1;
+      for (const h of heads) h.material.color.set(nite ? 0xffe7a8 : 0xfff1c8);
+    },
+  };
 }

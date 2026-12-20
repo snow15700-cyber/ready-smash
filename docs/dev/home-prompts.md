@@ -151,6 +151,40 @@
 
 ---
 
+## 8단계 🏘️ 언덕 마을 (12/20 사용자: 비싼 집은 위, 저렴한 집은 아래 — 높이로 보이는 '계급 구도'인데 아름답게)
+- 생각: 가파른 **언덕 계단식 마을**. **맨 위 = 쓰리룸(15,000)** 넓은 마당·큰 유리창 저택 · **가운데 = 투룸(6,000)** 아담한 가족 집 · **맨 아래 = 원룸(2,000)** 좁은 골목의 작은 집들. 긴 계단·구불구불한 길이 층을 잇고, 위에서는 아래 지붕들이 내려다보이고 아래에서는 위 저택이 올려다보임. 무겁거나 슬프지 않게, **따뜻하고 예쁜 동네**(영화 이름은 프롬프트에 안 씀 — 그림 도구가 엉뚱하게 따라 하지 않게).
+- 우리 게임과 이음: 내 집 땅 = 내가 산 집 크기의 층 · 가운데 쉼터에 🏓 야외 탁구대 하나 · 빈 땅에는 글자 없는 나무 팻말.
+- 🚗 **광장과 이어진 느낌**(12/20 사용자): 언덕 아래 멀리 만(바다) 건너에 **우리 광장**(유리 정면 본관·시계탑·둥근 분수·야외 탁구대·선착장)이 작게 보이고, 광장에서 출발한 **해안 도로가 다리를 건너 언덕 마을 아래로 들어와 층마다 구불구불 올라감** → '차를 타고 여기까지 왔다'. 그 길 위에 작은 차 한 대.
+- 같은 대화창에서 V-1부터 차례로 뽑기 → 마음에 드는 그림을 `docs/dev/ref/home/V-1-hillside.jpg`처럼 올려 주세요.
+
+### V-1. 마을 전체 (낮, 가장 중요)
+`Wide establishing view of a beautiful steep hillside terraced village, the social hierarchy shown by height: at the very top a few spacious luxury modern villas with big glass windows, wide green lawns, hedges and a small swimming pool, in the middle tier cozy family houses with small gardens and picket fences, at the bottom along a narrow canal a dense cluster of tiny modest row houses with small windows, potted plants and laundry lines, long stone staircases and one winding road connect the tiers, a small park with an outdoor ping pong table halfway up, the top villas look down over the rooftops below, far in the background across a calm bay a small lively campus plaza with a glass-fronted main building, a clock tower, a round fountain, outdoor ping pong tables and a little pier, a coastal road with a small car leads from that plaza over a bridge into the bottom of the village and zigzags up the hill, three-quarter aerial view`
+
+### V-2. 같은 마을 밤 (불 켠 창·가로등)
+`The same hillside terraced village at night, the top luxury villas glowing with big warm-lit glass walls and garden spotlights, the middle family houses with cozy lit windows and curtains, the bottom tiny row houses with small warm windows, string lights and old street lamps along the narrow alleys and stairs, puddles reflecting the lights, the far campus plaza across the bay glowing softly, car headlights climbing the zigzag road, calm and beautiful, three-quarter aerial view` (꼬리말 빛 줄 → `warm cozy night light, deep blue sky`)
+
+### V-3. 가운데 층 빈 땅에서 올려다보기·내려다보기
+`View from an empty grassy lot in the middle tier of a hillside terraced village, a small wooden sign post with no text on the lot, above it the luxury villas on the hilltop seen from below against the sky, below it a sea of small colorful rooftops of tiny houses stepping down to a canal, a stone staircase passing beside the lot, eye-level three-quarter view`
+
+### V-4. 맨 아래 골목 (원룸 층)
+`Narrow cozy alley at the bottom of a hillside village, tiny modest one-room houses packed side by side, small windows with curtains, potted plants on the steps, a steep stone staircase climbing up toward bigger houses far above, laundry lines, a cat sleeping on a step, a street lamp, charming not gloomy, three-quarter view`
+
+### V-5. 맨 위 저택 (쓰리룸 층)
+`Hilltop luxury modern villa with a large floor-to-ceiling glass wall, a wide manicured lawn, trimmed hedges, a small infinity pool at the edge, a garage with a sports car, the whole terraced village and canal spread out far below, three-quarter view`
+
+### V-6. 위에서 본 배치도 (만들기용)
+`Top-down isometric map of a small terraced hillside village with three clear height tiers: top tier 2 large villa lots, middle tier 3 medium house lots and 1 empty lot, bottom tier 4 tiny house lots along a canal, stone staircases and one winding road connecting the tiers, a small park with a ping pong table in the middle tier, at one edge of the map a coastal road and bridge leading off toward a small campus plaza across the water, clean readable layout like a game level map`
+
+### V-7. 🚗 도착 장면 (차를 타고 광장에서 올라옴)
+`View from behind a small cute car driving up a winding road into a beautiful hillside terraced village, the road just crossed a little bridge over the water, behind and below in the distance across the bay a small campus plaza with a glass main building, a clock tower and a round fountain, ahead the village climbs the hill: tiny houses at the bottom, family houses in the middle, luxury villas at the top, street lamps along the road, warm late-afternoon light, three-quarter view from behind the car` (꼬리말 빛 줄 → `warm golden late-afternoon light`)
+
+### 고른 그림 (8단계 마을)
+| 컷 | 파일 | 고른 까닭 |
+|---|---|---|
+| V-1 마을 전체 | (아직) | |
+
+---
+
 ## 나중 단계 (그 단계 시작할 때 프롬프트를 여기에 채움)
 - **1단계 👕 옷 세트**: 기존 '탁구 색 + 유리' 화면 안의 칸 3개라 그림은 **필요 없음**(원하면 화면 시안 스크린샷으로 고르기).
 - **2-2단계 🚗 차고 → 집 컷신**: 콘티 그림 5~6장(차고 문 열림 · 광장을 빠져나감 · 짧은 길 · 집 앞 도착 · 다 같이 내림).

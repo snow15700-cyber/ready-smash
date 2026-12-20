@@ -190,11 +190,14 @@ export function createHomeView(canvas, o) {
     const [hs, hg, hi] = a.light.hemi; hemi.color.set(hs); hemi.groundColor.set(hg); hemi.intensity = hi;
     sun.color.set(a.light.sun[0]); sun.intensity = a.light.sun[1];
   }).catch((e) => console.warn('[집 바깥 배경 시안 실패]', e));
+  let village = null, timeKind = null; // 🌙 밤·노을 창밖이면 마을도 밤 (이웃 창 불·가로등 빛)
   // 🏘️ 마을 시안 (home.md 8단계, 12/20): 주소 ?village=1 → 이웃 집·찻길·울타리 (초록 땅 대신)
   if (new URLSearchParams(location.search).get('village') === '1') import('./homeVillage.js').then(({ buildVillage }) => {
     if (disposed) return;
     const v = buildVillage(kit, o.plan.id);
     scene.add(v.root); ground.visible = false;
+    village = v; v.setTime(timeKind);
+    if (v.bake) console.info('[마을 합치기]', v.bake);
     scene.fog.far = Math.max(scene.fog.far, 95); camera.far = Math.max(camera.far, 260); camera.updateProjectionMatrix();
   }).catch((e) => console.warn('[마을 시안 실패]', e));
   // 🪟 마법 창 시안 (home.md 8단계, 12/20): 주소 ?homewin=beach|snow|commute|evening|picnic|cyber → 집 '안쪽'에서 보이는 유리에만 경기장이 보임 (바깥은 그대로)
@@ -214,6 +217,7 @@ export function createHomeView(canvas, o) {
       pl.position.set((r.x0 + r.x1) / 2, 2.3, (r.z0 + r.z1) / 2); scene.add(pl);
     }
     deco.setLampBoost?.(night ? 3 : 2); // 놓은 스탠드는 더 밝게
+    timeKind = kind; village?.setTime(kind);
   }
   if (homeWin) import('../../arenas.js').then(({ buildArena }) => {
     // 구도(창밖 돌리기)를 바꿔도 다시 짓지 않게, 치우는 땅은 집 둘레 원을 감싼 네모(돌려도 같음)

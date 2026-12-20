@@ -364,6 +364,11 @@ export function houseKit(opt = {}) {
         if (opt.closed) {
           const u0 = cuts[c] * L, u1 = cuts[c + 1] * L, d = o.door;
           const holes = d && d.u - d.w / 2 > u0 && d.u + d.w / 2 < u1 ? [{ k: 'door', u: d.u - u0, w: d.w, h: 2.1, panel: d.panel ?? COL.blue }] : [];
+          // 🏘️ 마을 이웃 집(opt.frontWins): 메운 앞벽에 창도 (문 자리 피해서 3m마다)
+          if (opt.frontWins) {
+            const Ls = u1 - u0, dz = holes[0];
+            for (let u = 1.4; u <= Ls - 1.4; u += 3) if (!dz || Math.abs(u - dz.u) > dz.w / 2 + 1.1) holes.push({ k: 'win', u, w: 1.5, y0: 1.0, y1: 2.15, cols: 2, rows: 1 });
+          }
           kit.wall(pa, pb, { ...o, holes, cornerEnds: [c === 0, c === cuts.length - 2] }); walls[walls.length - 1].wasLow = true; continue;
         }
         const sa = [pa[0] + sh.off[0], pa[1] + sh.off[1]], sb = [pb[0] + sh.off[0], pb[1] + sh.off[1]];
