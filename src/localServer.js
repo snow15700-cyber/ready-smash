@@ -708,7 +708,7 @@ function localTele(fn, a, p, now, db, byNick, pj) { // 145 🎨 텔레스트레�
   }
   if (fn === 'pingpong_tele_tally') {
     if (g.phase === 'vote') {
-      if (now < g.voteAt + 18e3 && ids.some((i) => !g.pl[i].vd || !g.pl[i].vg)) return { status: 'wait' };
+      if (now < g.voteAt + 2e3 && ids.some((i) => !g.pl[i].vd || !g.pl[i].vg)) return { status: 'wait' };
       end(g, 'ok');
     } else if (g.phase !== 'end') return { status: 'wait' };
     return view(g);
