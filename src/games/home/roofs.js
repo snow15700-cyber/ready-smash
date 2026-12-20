@@ -198,9 +198,9 @@ const ROOFS = {
     gable(p, 1.5, -2.25, 3.5, 0, { along: 'x', rise: 0.95, color: 0xc8743e, wall: COL.blush, ends: ['wall', 'wall'], inner: [1] });
     gableChimney(r, 0.2, -1.1);
   },
-  // R-2 왼쪽: 나란히 투룸 — 거실 위는 나무 뼈대만(빛이 들어옴) · 침실 위는 나무판 · 박공 반목조
+  // R-2 왼쪽: 나란히 투룸 — 거실·침실 모두 나무판 지붕(12/20 사용자: 뼈대만 있던 거실 위도 채움) · 박공 반목조
   '2-A'(p) {
-    gable(p, -5, -2.5, 1, 2.5, { along: 'x', rise: 1.6, style: 'rafters', ends: [null, 'timber'], wall: COL.cream });
+    gable(p, -5, -2.5, 1, 2.5, { along: 'x', rise: 1.6, style: 'wood', color: 0xc98f5c, ends: [null, 'timber'], wall: COL.cream });
     gable(p, 1, -2.5, 5, 2.5, { along: 'x', rise: 1.6, style: 'wood', color: 0xc98f5c, ends: ['timber', null], wall: COL.cream });
   },
   // R-2 가운데: 앞뒤 투룸 — 빨간 기와 십자 박공(거실 가로 · 침실 세로) · 크림 박공 · 굴뚝
