@@ -109,12 +109,12 @@ export function wall(p, a, b, o = {}) {
       for (let i = 1; i < cols; i++) rbox(g, mw, hh, mw, fm, q.u - w / 2 + (w * i) / cols, cy, 0, 0.01);
       for (let i = 1; i < rows; i++) rbox(g, w, mw, mw, fm, q.u, q.y0 + (hh * i) / rows, 0, 0.01);
       if (q.y0 > 0.2) rbox(g, w + 0.28, 0.06, t + 0.22, tm, q.u, q.y0 - fw - 0.03, 0.03); // 창턱
-      const gl = new THREE.Mesh(new THREE.PlaneGeometry(w, hh), glassMat()); gl.position.set(q.u, cy, 0); g.add(gl);
+      const gl = new THREE.Mesh(new THREE.PlaneGeometry(w, hh), glassMat()); gl.position.set(q.u, cy, 0); g.add(gl); gl.userData.glass = true;
     } else if (q.k === 'round') {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(q.r + 0.05, 0.09, 10, 40), fm); ring.position.set(q.u, q.y, 0); ring.scale.z = 1.6; ring.castShadow = true; g.add(ring);
       rbox(g, q.r * 2, 0.05, 0.05, fm, q.u, q.y, 0, 0.01); rbox(g, 0.05, q.r * 2, 0.05, fm, q.u, q.y, 0, 0.01);
       for (let i = 0; i < 10; i++) { const an = (i / 10) * Math.PI * 2; const bolt = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), toon(0xe8efe9)); bolt.position.set(q.u + Math.cos(an) * (q.r + 0.05), q.y + Math.sin(an) * (q.r + 0.05), t / 2 + 0.06); g.add(bolt); }
-      const gl = new THREE.Mesh(new THREE.CircleGeometry(q.r, 32), glassMat()); gl.position.set(q.u, q.y, 0); g.add(gl);
+      const gl = new THREE.Mesh(new THREE.CircleGeometry(q.r, 32), glassMat()); gl.position.set(q.u, q.y, 0); g.add(gl); gl.userData.glass = true;
     } else if (q.k === 'door') {
       const tw = 0.12, fd = t + 0.08; // 하얀 문틀 (참고 그림 0-3)
       rbox(g, tw, q.h, fd, tm, q.u - q.w / 2 - tw / 2 + 0.02, q.h / 2, 0); rbox(g, tw, q.h, fd, tm, q.u + q.w / 2 + tw / 2 - 0.02, q.h / 2, 0);

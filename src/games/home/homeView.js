@@ -119,7 +119,7 @@ function walkRules(kit, extra = []) {
 
 /* 집 장면 만들기 — canvas에 그림. o: { plan, look, nick, layout, deco(🎨 방마다 벽지·바닥), onPov, onDeco(state), onMsg(text), onUse(놓인 가구) → true면 걷지 않음 } → { start(), stop(), dispose(), deco, debug } */
 export function createHomeView(canvas, o) {
-  const ren = new THREE.WebGLRenderer({ canvas, antialias: true });
+  const ren = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true }); // stencil = 🪟 마법 창
   ren.setPixelRatio(Math.min(devicePixelRatio, 2));
   ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFSoftShadowMap;
   ren.outputColorSpace = THREE.SRGBColorSpace;
@@ -190,6 +190,51 @@ export function createHomeView(canvas, o) {
     const [hs, hg, hi] = a.light.hemi; hemi.color.set(hs); hemi.groundColor.set(hg); hemi.intensity = hi;
     sun.color.set(a.light.sun[0]); sun.intensity = a.light.sun[1];
   }).catch((e) => console.warn('[집 바깥 배경 시안 실패]', e));
+  // 🪟 마법 창 시안 (home.md 8단계, 12/20): 주소 ?homewin=beach|snow|commute|evening|picnic|cyber → 집 '안쪽'에서 보이는 유리에만 경기장이 보임 (바깥은 그대로)
+  //  ① 집을 평소대로 그림 ② 안쪽을 향한 유리 자리에 표시(스텐실 1 — 가구·창틀·캐릭터가 앞에 있으면 표시 안 됨) ③ 깊이만 지우고 그 자리에만 경기장 ④ 옅은 유리 빛
+  const win = { scene: null, arena: null, marks: [] };
+  const homeWin = new URLSearchParams(location.search).get('homewin');
+  if (homeWin) import('../../arenas.js').then(({ buildArena }) => {
+    const cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2, hb = new THREE.Box3().setFromObject(kit.root), m = 0.8;
+    const a = buildArena(homeWin, { keepOut: [hb.min.x - cx - m, hb.min.z - cz - m, hb.max.x - cx + m, hb.max.z - cz + m] });
+    if (!a || disposed) return;
+    const ws = new THREE.Scene();
+    a.root.position.set(cx, -0.02, cz);
+    ws.add(a.root);
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(Math.max(150, (a.far || 200) * 0.9), 24, 12), new THREE.MeshBasicMaterial({ color: a.sky, side: THREE.BackSide, fog: false }));
+    sky.position.set(cx, 0, cz); sky.renderOrder = -1; ws.add(sky);
+    ws.fog = new THREE.Fog(a.sky, a.fog[0], a.fog[1]);
+    ws.add(new THREE.HemisphereLight(...a.light.hemi));
+    const ls = new THREE.DirectionalLight(a.light.sun[0], a.light.sun[1]); ls.position.set(...a.light.sun[2]); ws.add(ls);
+    const eq = (mt) => { mt.stencilWrite = true; mt.stencilRef = 1; mt.stencilFunc = THREE.EqualStencilFunc; mt.stencilZPass = mt.stencilFail = mt.stencilZFail = THREE.KeepStencilOp; };
+    ws.traverse((o) => { if (o.material) [].concat(o.material).forEach(eq); });
+    // 유리마다: 표시용(색 안 칠함) + 경기장 위 옅은 유리 빛 · 안쪽 방향(inN)
+    const tint = new THREE.MeshBasicMaterial({ color: 0xdff1ff, transparent: true, opacity: 0.12, depthTest: false, depthWrite: false, side: THREE.DoubleSide, fog: false }); eq(tint);
+    const markMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, transparent: true, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
+    const inRoom = (x, z) => kit.rooms.some((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1);
+    kit.root.updateMatrixWorld(true);
+    const glass = []; kit.root.traverse((o) => { if (o.userData.glass) glass.push(o); });
+    for (const gl of glass) {
+      const c = new THREE.Vector3(), n = new THREE.Vector3(0, 0, 1);
+      gl.getWorldPosition(c); n.transformDirection(gl.matrixWorld);
+      const inN = inRoom(c.x + n.x * 0.4, c.z + n.z * 0.4) ? n.clone() : n.clone().negate();
+      const mk = new THREE.Mesh(gl.geometry, markMat); mk.renderOrder = 50; gl.add(mk);
+      const tn = new THREE.Mesh(gl.geometry, tint); tn.matrixAutoUpdate = false; tn.matrix.copy(gl.matrixWorld); tn.renderOrder = 10; ws.add(tn);
+      win.marks.push({ gl, mk, tn, c, inN });
+    }
+    win.scene = ws; win.arena = a;
+    camera.far = Math.max(camera.far, a.far || 200); camera.updateProjectionMatrix();
+  }).catch((e) => console.warn('[마법 창 시안 실패]', e));
+  function drawWin() {
+    if (!win.scene) return;
+    const cp = camera.position;
+    let any = false;
+    for (const w of win.marks) { // 카메라가 유리 안쪽에 있을 때만 (바깥에서 보면 그냥 유리)
+      const on = (cp.x - w.c.x) * w.inN.x + (cp.y - w.c.y) * w.inN.y + (cp.z - w.c.z) * w.inN.z > 0 && w.gl.parent.visible !== false;
+      w.mk.visible = w.tn.visible = on; any ||= on;
+    }
+    return any;
+  }
   // 높은 벽: 카메라를 가리면 흐리게 — 재질을 벽마다 따로 (만화 재질은 광장 건물과 같이 쓰는 것이라 복사해서)
   //  🎨 벽지·바닥을 바꾸면(kit.restyle) 벽 면 재질이 같이 쓰는 것으로 바뀜 → cloneWalls()로 다시 복사(이미 복사한 것은 그대로, 안 쓰게 된 것은 지움)
   const own = new Set();
@@ -499,7 +544,12 @@ export function createHomeView(canvas, o) {
     }
     // 벽 액자는 그 벽이 흐려지기 시작하면 아예 숨김 (12/19 사용자: 반투명 벽에 액자만 떠 보이지 않게)
     for (const it of deco.items) if (it.wall && it.obj) { const W = tall.find((q) => q.w === it.wall.w); it.obj.visible = !W || W.k > 0.97; }
+    const winOn = drawWin();
     ren.render(scene, camera);
+    if (winOn) { // 🪟 마법 창: 표시한 유리 자리에만 경기장 (깊이만 지우고)
+      win.arena.tick?.(now, dt, null, null);
+      ren.autoClear = false; ren.clearDepth(); ren.render(win.scene, camera); ren.autoClear = true;
+    }
   }
   return {
     start() { if (on) return; on = true; last = 0; raf = requestAnimationFrame(frame); },
