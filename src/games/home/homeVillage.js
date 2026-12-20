@@ -82,7 +82,7 @@ const DRIVE = toon(0xcfc8ba);
 export function driveway(p, kit, zTo) {
   const [gx] = garageSpot(kit);
   let z1 = -1e9; for (const r of kit.rooms) z1 = Math.max(z1, r.z1);
-  rbox(p, 3.2, 0.05, zTo - z1, DRIVE, gx, -0.01, (z1 + zTo) / 2, 0.02);
+  rbox(p, 3.2, 0.05, zTo - z1, DRIVE, gx, -0.02, (z1 + zTo) / 2, 0.02); // 윗면 0.005 — 차고 앞 돌길 받침 판(윗면 0.015)과 같은 높이면 깜빡임 (12/20 사용자)
 }
 // 하얀 나무 울타리 (a→b, 높이 0.75m)
 export function fence(p, a, b, m) {
