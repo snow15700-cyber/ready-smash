@@ -39,6 +39,39 @@ function surf(kind, color, w, d, cell = kind === 'tile' ? 1.1 : 1.0) {
   return toon(color, { map: t });
 }
 
+// 지붕판 한 장 (구멍 뚫린 판): 2D 모양(x, y, 단위 m) → 위 = 기와 등 · 아래 = 나무 천장, 천창 자리는 진짜 구멍 + 유리 (안에서도 하늘이 보임)
+//  holes: [[x, y], …] 천창 가운데 (크기 SKY_W × SKY_H) · 돌려주는 그룹은 로컬 xy 평면, +z = 바깥(위)
+const SKY_W = 0.5, SKY_H = 0.66;
+function slab(pts, holes, topM, botM, edgeM) {
+  const g = new THREE.Group();
+  const sh = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+  for (const [hx, hy] of holes) {
+    const hp = new THREE.Path(); hp.moveTo(hx - SKY_W / 2, hy - SKY_H / 2); hp.lineTo(hx - SKY_W / 2, hy + SKY_H / 2); hp.lineTo(hx + SKY_W / 2, hy + SKY_H / 2); hp.lineTo(hx + SKY_W / 2, hy - SKY_H / 2); hp.lineTo(hx - SKY_W / 2, hy - SKY_H / 2);
+    sh.holes.push(hp);
+  }
+  const geo = new THREE.ShapeGeometry(sh); // uv = m 좌표 (무늬는 repeat = 1/칸)
+  const up = new THREE.Mesh(geo, topM); up.position.z = TH / 2; up.receiveShadow = true; g.add(up);
+  const dn = new THREE.Mesh(geo, botM); dn.position.z = -TH / 2; g.add(dn);
+  // 판 두께 테두리
+  for (let i = 0; i < pts.length; i++) {
+    const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length], l = Math.hypot(bx - ax, by - ay);
+    const e = new THREE.Mesh(new THREE.BoxGeometry(l, 0.02, TH), edgeM); e.position.set((ax + bx) / 2, (ay + by) / 2, 0); e.rotation.z = Math.atan2(by - ay, bx - ax); g.add(e);
+  }
+  // 천창: 판을 뚫는 틀(안팎으로 보임) + 유리 한 장
+  const fm = toon(0x5d6470), fw = 0.07, fd = TH + 0.12;
+  for (const [hx, hy] of holes) {
+    for (const [w, h, x, y] of [[SKY_W + fw * 2, fw, hx, hy - SKY_H / 2 - fw / 2], [SKY_W + fw * 2, fw, hx, hy + SKY_H / 2 + fw / 2], [fw, SKY_H, hx - SKY_W / 2 - fw / 2, hy], [fw, SKY_H, hx + SKY_W / 2 + fw / 2, hy]]) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, fd), fm); b.position.set(x, y, 0.03); g.add(b);
+    }
+    const gl = new THREE.Mesh(new THREE.PlaneGeometry(SKY_W, SKY_H), glassMat()); gl.position.set(hx, hy, 0.02); g.add(gl);
+  }
+  return g;
+}
+// m 좌표 uv용 재질 (무늬 1칸 = cell m)
+function surfM(kind, color, cell = kind === 'tile' ? 1.1 : kind === 'ceil' ? 0.9 : 1.0) {
+  const m = surf(kind, color, 1 / cell, 1 / cell, 1); m.side = THREE.DoubleSide; return m;
+}
+
 /* 박공지붕 한 덩이: 방 네모(x0..x1, z0..z1, 벽 안쪽 기준) 위, 용마루 = along('x' | 'z') 방향
    o: { rise, style: 'tile'|'metal'|'wood'|'rafters', color, ends: [앞/뒤 박공벽 모양 'wall'|'timber'|'glass'|null, …], wall: 박공벽 색, skylight: [[u, v], …] (지붕판 위 자리, u = 용마루 따라 −0.5~0.5 · v = 0 용마루 ~ 1 처마 · 판 s=±1) } */
 function gable(p, x0, z0, x1, z1, o) {
@@ -58,22 +91,18 @@ function gable(p, x0, z0, x1, z1, o) {
   p.add(g);
   const beamM = toon(COL.beam);
   for (const s of [1, -1]) {
-    const run = half + (cut.includes(s) ? 0 : OV), L = run / Math.cos(ang), ceil = surf('ceil', 0xe2b98a, W, L, 0.9);
+    const run = half + (cut.includes(s) ? 0 : OV), L = run / Math.cos(ang);
     const cx = s > 0 ? cx0 : -cx0; // s = −1 판은 y로 반 바퀴 돌아 있어 x가 뒤집힘
     const side = new THREE.Group(); side.position.set(0, top, 0); side.rotation.y = s > 0 ? 0 : Math.PI; g.add(side);
     const pan = new THREE.Group(); pan.position.set(0, -Math.sin(ang) * L / 2, Math.cos(ang) * L / 2); pan.rotation.x = ang; side.add(pan);
     if (style !== 'rafters') {
-      // 위 = 기와·함석·나무 · 아래 = 나무 천장 (Box 면 순서 +x −x +y −y +z −z)
-      const sideM = toon(style === 'metal' ? 0x2c2f36 : 0x8a5a3a), topM = surf(style, col, W, L);
-      const m = new THREE.Mesh(new THREE.BoxGeometry(W, TH, L), [sideM, sideM, topM, ceil, sideM, sideM]);
-      m.position.x = cx; m.receiveShadow = true; pan.add(m);
+      // 판 로컬: x = 용마루 따라 · z = 용마루(−L/2) → 처마(+L/2) · y = 바깥. slab(2D x, y)를 눕힘: 2D y = −z
+      const edgeM = toon(style === 'metal' ? 0x2c2f36 : 0x8a5a3a);
+      const holes = (o.skylight || []).filter((q) => (q[2] ?? 1) === s).map(([u, v]) => [cx + u * W, -((v - 0.5) * L)]);
+      const sl = slab([[cx - W / 2, L / 2], [cx + W / 2, L / 2], [cx + W / 2, -L / 2], [cx - W / 2, -L / 2]], holes, surfM(style, col), surfM('ceil', 0xe2b98a), edgeM);
+      sl.rotation.x = -Math.PI / 2; pan.add(sl);
       // 처마 끝 물받이 같은 테두리
-      rbox(pan, W + 0.02, TH * 1.6, 0.1, toon(style === 'metal' ? 0x2c2f36 : 0xb85d38), cx, 0, L / 2 - 0.05, 0.03);
-      for (const [u, v] of (o.skylight || []).filter((q) => (q[2] ?? 1) === s)) {
-        const sk = new THREE.Group(); sk.position.set(cx + u * W, TH / 2, (v - 0.5) * L); pan.add(sk);
-        rbox(sk, 0.62, 0.08, 0.78, toon(0x5d6470), 0, 0.03, 0, 0.02);
-        const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.64), toon(0x9fd3f2)); gl.rotation.x = -Math.PI / 2; gl.position.y = 0.075; sk.add(gl);
-      }
+      if (!cut.includes(s)) rbox(pan, W + 0.02, TH * 1.6, 0.1, toon(style === 'metal' ? 0x2c2f36 : 0xb85d38), cx, 0, L / 2 - 0.05, 0.03);
     }
     // 서까래 (안에서 올려다보면 보이는 나무 보 · rafters 모양은 이것만 = 빛이 들어오는 뼈대 지붕)
     const n = Math.max(3, Math.round(len / 0.9));
@@ -86,7 +115,10 @@ function gable(p, x0, z0, x1, z1, o) {
   ends.forEach((kind, i) => { // ends[0] = 로컬 +x 끝 (along 'x' → 오른쪽 · 'z' → 뒤) · ends[1] = 반대
     if (!kind) return;
     const sx = (i === 0 ? 1 : -1) * (len / 2 - WALL_T / 2);
-    const tri = new THREE.Shape(); tri.moveTo(-half, 0); tri.lineTo(half, 0); tri.lineTo(0, rise - 0.04); tri.lineTo(-half, 0);
+    // 세모 2D: −x = 판 s=1 쪽 · +x = s=−1 쪽. 옆방 쪽(cut)은 벽 두께만큼 줄임 — 나란한 박공의 세모끼리 같은 면에서 겹치면 깜빡임
+    const hl = cut.includes(1) ? half - WALL_T - 0.005 : half, hr = cut.includes(-1) ? half - WALL_T - 0.005 : half;
+    const yAt = (d) => rise * (1 - d / half) - 0.04;
+    const tri = new THREE.Shape(); tri.moveTo(-hl, 0); tri.lineTo(hr, 0); tri.lineTo(hr, Math.max(0, yAt(hr))); tri.lineTo(0, rise - 0.04); tri.lineTo(-hl, Math.max(0, yAt(hl))); tri.lineTo(-hl, 0);
     const geo = new THREE.ExtrudeGeometry(tri, { depth: WALL_T, bevelEnabled: false }); geo.translate(0, 0, -WALL_T / 2);
     const wallM = kind === 'glass' ? glassMat() : toon(o.wall ?? COL.cream);
     const m = new THREE.Mesh(geo, wallM); m.position.set(sx, WALL_H, 0); m.rotation.y = Math.PI / 2; g.add(m);
@@ -94,8 +126,8 @@ function gable(p, x0, z0, x1, z1, o) {
     const tm = toon(kind === 'glass' ? 0x4a5363 : 0x8a5a3a), d = WALL_T + 0.04;
     const edge = (ax, ay, bx, by, w = 0.11) => { const l = Math.hypot(bx - ax, by - ay); const b = rbox(fr, l, w, d, tm, (ax + bx) / 2, (ay + by) / 2, 0, 0.02); b.rotation.z = Math.atan2(by - ay, bx - ax); };
     if (kind === 'timber' || kind === 'glass') { // 반목조 / 유리 박공: 테두리 + 가운데 기둥 + 빗살
-      edge(-half, 0.05, half, 0.05); edge(0, 0, 0, rise - 0.06);
-      if (kind === 'timber') { edge(-half * 0.55, 0.05, 0, rise * 0.55); edge(half * 0.55, 0.05, 0, rise * 0.55); }
+      edge(-hl, 0.05, hr, 0.05); edge(0, 0, 0, rise - 0.06);
+      if (kind === 'timber') { edge(-Math.min(hl, half * 0.55), 0.05, 0, rise * 0.55); edge(Math.min(hr, half * 0.55), 0.05, 0, rise * 0.55); }
       else { edge(-half * 0.6, rise * 0.4, half * 0.6, rise * 0.4, 0.07); } // 가로살 (그 높이 세모 폭만큼)
     }
   });
@@ -109,26 +141,21 @@ function hip(p, x0, z0, x1, z1, o) {
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, y0 = WALL_H - drop + 0.1, apex = WALL_H + rise + 0.1; // +0.1 = 벽 윗면과 겹쳐 하얀 줄이 비치지 않게
   const g = new THREE.Group(); p.add(g);
   const corners = [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]];
-  const topM = surf('tile', o.color ?? 0xe0713f, 1, 1), ceilM = surf('ceil', 0xe2b98a, 1, 1);
+  const topM = surfM('tile', o.color ?? 0xe0713f), ceilM = surfM('ceil', 0xe2b98a), edgeM = toon(0x8a5a3a);
+  const A = new THREE.Vector3(cx, apex, cz);
   for (let i = 0; i < 4; i++) {
     const [ax, az] = corners[i], [bx, bz] = corners[(i + 1) % 4];
-    const pos = [cx + ax, y0, cz + az, cx + bx, y0, cz + bz, cx, apex, cz];
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    const sl = Math.hypot(bx - ax, bz - az);
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, sl / 1.1, 0, sl / 2.2, Math.hypot(hx, rise) / 1.1], 2));
-    geo.computeVertexNormals();
-    const up = new THREE.Mesh(geo, topM); g.add(up);
-    const dg = geo.clone(); dg.translate(-cx, -apex, -cz); dg.scale(0.97, 1, 0.97); dg.translate(cx, apex - TH * 1.6, cz);
-    const dn = new THREE.Mesh(dg, ceilM); g.add(dn);
+    const P = new THREE.Vector3(cx + ax, y0, cz + az), Q = new THREE.Vector3(cx + bx, y0, cz + bz);
+    const O = P.clone().add(Q).multiplyScalar(0.5), ex = Q.clone().sub(P).normalize(), ey = A.clone().sub(O).normalize();
+    const ez = new THREE.Vector3().crossVectors(ey, ex).normalize(); // 바깥(위) 쪽
+    const a = P.distanceTo(Q) / 2, h = A.distanceTo(O);
+    // 천창 (u = 가로 −0.5~0.5 · v = 0 꼭대기 ~ 1 처마) — 앞면(+z, i = 2)에만
+    const holes = i === 2 ? (o.skylight || []).map(([u, v]) => { const W = new THREE.Vector3(cx + u * hx, apex - (apex - y0) * v, cz + hz * v).sub(O); return [W.dot(ex), W.dot(ey)]; }) : [];
+    const face = slab([[-a, 0], [a, 0], [0, h]], holes, topM, ceilM, edgeM);
+    face.matrixAutoUpdate = false; face.matrix.makeBasis(ex, ey, ez).setPosition(O.clone().addScaledVector(ez, -TH / 2 + 0.01)); g.add(face);
     // 모서리 마루
     const e = rbox(g, 0.14, 0.14, Math.hypot(hx, hz, rise), toon(0xa94f30), 0, 0, 0, 0.03);
     e.position.set(cx + ax / 2, (y0 + apex) / 2 + 0.05, cz + az / 2); e.lookAt(cx, apex + 0.05, cz);
-  }
-  topM.side = THREE.DoubleSide; ceilM.side = THREE.DoubleSide; topM.map.repeat.set(1, 1); ceilM.map.repeat.set(1, 1);
-  for (const [u, v] of o.skylight || []) { // 앞면 지붕에 천창 하나 (u = 가로 −0.5~0.5, v = 0 꼭대기 ~ 1 처마)
-    const sk = new THREE.Group(); sk.position.set(cx + u * hx, apex - (apex - y0) * v + 0.06, cz + hz * v); sk.rotation.x = Math.atan2(apex - y0, hz); g.add(sk);
-    rbox(sk, 0.62, 0.08, 0.78, toon(0x5d6470), 0, 0, 0, 0.02);
-    const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.64), toon(0x9fd3f2)); gl.rotation.x = -Math.PI / 2; gl.position.y = 0.045; sk.add(gl);
   }
   return { g, top: apex, y0, rise, hx, hz, cx, cz };
 }

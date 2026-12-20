@@ -176,16 +176,16 @@ function setView(reset) {
     char.group.visible = false;
     orbit.target.set(p.x - Math.sin(yaw) * 3, 1.15 + Math.max(0, +(q.get('up') ?? 0.9)), p.z - Math.cos(yaw) * 3); // 조금 올려다봄 (천장)
     cam.position.set(p.x, 1.2, p.z);
-    orbit.minDistance = 0.5;
+    orbit.minDistance = 0.5; orbit.maxPolarAngle = Math.PI * 0.95; // 1인칭은 올려다볼 수 있게 (천창)
   } else {
-    char.group.visible = true;
+    char.group.visible = true; orbit.maxPolarAngle = Math.PI * 0.48;
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
     for (const r of kit.rooms) { x0 = Math.min(x0, r.x0); x1 = Math.max(x1, r.x1); z0 = Math.min(z0, r.z0); z1 = Math.max(z1, r.z1); }
     const dist = +(q.get('dist') ?? Math.max(7, Math.max(x1 - x0, z1 - z0) * 0.8 + 1));
     const t = view === 'out' ? new THREE.Vector3((x0 + x1) / 2, 1.2, (z0 + z1) / 2) : new THREE.Vector3(p.x * 0.5 + (x0 + x1) / 4, 0.9, p.z * 0.5 + (z0 + z1) / 4);
     if (reset || view === 'out') {
       orbit.target.copy(t);
-      cam.position.copy(t).add(new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(view === 'out' ? Math.max(x1 - x0, z1 - z0) * 1.6 + 6 : dist));
+      cam.position.copy(t).add(new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(view === 'out' ? +(q.get('dist') ?? Math.max(x1 - x0, z1 - z0) * 1.6 + 6) : dist));
     }
   }
   orbit.update();
