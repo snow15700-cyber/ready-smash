@@ -8,17 +8,29 @@ import { makeHomeCar } from './homeCars.js';
 
 export const GARAGE_GAP = 1.05; // 집 오른쪽 벽 ~ 차고 화단 사이
 
-// 집 바닥(kit.rooms) 오른쪽 끝·앞 끝에 맞춘 차고 자리 [x, z] (차고 그룹 가운데)
-export function garageSpot(kit) {
-  let x1 = -1e9, z1 = -1e9;
-  for (const r of kit.rooms) { x1 = Math.max(x1, r.x1); z1 = Math.max(z1, r.z1); }
-  return [x1 + GARAGE_GAP + 0.98 + 1.7, z1 - 2.35]; // 화단(0.98) + 차고 반 폭(1.7) · 셔터 = 집 앞벽 줄
+// 🛣️ 길 쪽 틀 (12/20 사용자: 집을 돌리기): kit.roadYaw = 길 쪽 틀(길 = +z) → 집 틀로 돌리는 각. 차고·차 길은 길 쪽 틀에서 정함
+//  rot(x, z, a) = three rotation.y = a 와 같은 돌림
+export const rot = (x, z, a) => [x * Math.cos(a) + z * Math.sin(a), -x * Math.sin(a) + z * Math.cos(a)];
+// 집 바닥(kit.rooms)을 길 쪽 틀로 본 네모 [x0, z0, x1, z1]
+export function roadRooms(kit) {
+  const a = -(kit.roadYaw || 0); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+  for (const r of kit.rooms) for (const [x, z] of [[r.x0, r.z0], [r.x1, r.z0], [r.x0, r.z1], [r.x1, r.z1]]) {
+    const [u, v] = rot(x, z, a); x0 = Math.min(x0, u); x1 = Math.max(x1, u); z0 = Math.min(z0, v); z1 = Math.max(z1, v);
+  }
+  return [x0, z0, x1, z1];
 }
+// 차고 자리: 길 쪽 틀 [x, z] (집 오른쪽 바깥, 셔터 = 길 쪽 벽 줄)
+export function garageSpotRoad(kit) {
+  const [, , x1, z1] = roadRooms(kit);
+  return [x1 + GARAGE_GAP + 0.98 + 1.7, z1 - 2.35]; // 화단(0.98) + 차고 반 폭(1.7) · 셔터 = 집 길 쪽 벽 줄
+}
+// 차고 자리: 집 틀 [x, z] (차고 그룹 가운데)
+export function garageSpot(kit) { const [x, z] = garageSpotRoad(kit); return rot(x, z, kit.roadYaw || 0); }
 
-// kit.root에 차고 + 잔디 판 + 집까지 돌 판을 붙임 → 그룹 (car = 09시 차 id)
+// kit.root에 차고 + 집까지 디딤돌을 붙임 → 그룹 (car = 09시 차 id) · 그룹은 길 쪽 틀(돌림 = kit.roadYaw)
 export function addHomeGarage(kit, car = 'roadster') {
-  const [gx, gz] = garageSpot(kit);
-  const root = new THREE.Group(); root.name = 'homeGarage';
+  const [gx, gz] = garageSpotRoad(kit);
+  const root = new THREE.Group(); root.name = 'homeGarage'; root.rotation.y = kit.roadYaw || 0;
   // (12/20 잔디 판 없앰 — 집 바깥 잔디·풀·나무는 나중에 🏓 탁구 아이템 배경으로)
   // 집 앞 ~ 차고 앞 돌길과 이어지는 납작한 디딤돌 3개
   const stone = toon(0xd9d2c4);

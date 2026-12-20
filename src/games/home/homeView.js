@@ -138,6 +138,7 @@ export function createHomeView(canvas, o) {
   const info = o.plan.build(kit) || {};
   const garage = addHomeGarage(kit, o.car || 'roadster'); // 🚗 6-4 집 앞 차고 (집에 딸림, 보기만 · 차는 꾸미기 🚗 탭에서 고름)
   const [garX, garZ] = garageSpot(kit);
+  const RY = kit.roadYaw || 0; // 🛣️ 길 쪽 방향(plans.js road) — 처음 카메라·차고 보기도 이만큼 돌림
   let focus = null; // 🚗 차고 탭: 카메라가 차고 앞을 봄 { x, z, yaw, pitch, dist }
   setGrid(kit, false);
   scene.add(kit.root);
@@ -338,7 +339,7 @@ export function createHomeView(canvas, o) {
     others.delete(id);
   }
   const spawn = rules.nearest(...(info.spawn || [0, 0])) || [0, 0];
-  const st = { x: spawn[0], z: spawn[1], yaw: 0.55 + Math.PI, phase: 0, path: [], moving: false, emo: null }; // 처음엔 카메라(나) 쪽을 봄
+  const st = { x: spawn[0], z: spawn[1], yaw: 0.55 + RY + Math.PI, phase: 0, path: [], moving: false, emo: null }; // 처음엔 카메라(나) 쪽을 봄
   const meF = { get c() { return me; }, get emo() { return st.emo; }, set emo(v) { st.emo = v; } };
   // 🐱 우리 집 고양이들 (6-6, homeCat.js) — setCats([{ id, wear }]) · o.catAuth = 주인 화면(할 일을 정함) · o.onCatGoal(id, goal) · o.onCatClick(id) · o.onPet(id)
   let petGo = null; // 쓰다듬으러 가는 고양이 id
@@ -366,7 +367,7 @@ export function createHomeView(canvas, o) {
   mark.rotation.x = -Math.PI / 2; mark.position.y = 0.07; mark.visible = false; scene.add(mark);
 
   // 카메라 (광장 plazaView.js와 같은 숫자 흐름: yaw·pitch·dist, fp = 1인칭)
-  const cam = { yaw: 0.55, pitch: HOME_CAM.pitch, dist: HOME_CAM.dist, fp: false, fpK: 0, saved: HOME_CAM.dist, init: false, pos: new THREE.Vector3(), look: new THREE.Vector3() };
+  const cam = { yaw: 0.55 + RY, pitch: HOME_CAM.pitch, dist: HOME_CAM.dist, fp: false, fpK: 0, saved: HOME_CAM.dist, init: false, pos: new THREE.Vector3(), look: new THREE.Vector3() };
   const setFP = (on) => {
     if (on === cam.fp) return;
     cam.fp = on;
@@ -689,7 +690,7 @@ export function createHomeView(canvas, o) {
       return out;
     },
     setCar: (id) => setGarageCar(garage, id), // 🚗 차고에 세운 차 바꾸기 (미리보기 · 저장은 plazaHome)
-    lookGarage: (on) => { focus = on ? { x: garX - 0.6, z: garZ + 1.2, yaw: 0.42, pitch: 0.42, dist: 8.5 } : null; },
+    lookGarage: (on) => { focus = on ? { x: garX - 0.6 * Math.cos(RY) + 1.2 * Math.sin(RY), z: garZ + 0.6 * Math.sin(RY) + 1.2 * Math.cos(RY), yaw: 0.42 + RY, pitch: 0.42, dist: 8.5 } : null; },
     zones: () => kit.zones.map((z) => z.name), // 방 이름 (deco 차례)
     zoneHere: () => { const r = kit.rooms.find((q) => st.x >= q.x0 && st.x <= q.x1 && st.z >= q.z0 && st.z <= q.z1); return r ? r.zone : 0; }, // 지금 서 있는 방
     debug: { get rules() { return rules; }, get cats() { return cats.debug(); }, catGo: (id, g) => cats.setGoal(id, g), st, cam, camera, walkTo, kit, scene, deco, others },

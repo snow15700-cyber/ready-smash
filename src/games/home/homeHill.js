@@ -8,7 +8,7 @@ import { toon, rbox, lowTree, bush, COL } from './homeBuild.js';
 import { HOUSE_PLANS } from './plans.js';
 import { HOME_CARS, makeHomeCar } from './homeCars.js';
 import { modernMansion, rowHouse, ROW_D } from './homeHouses.js'; // rowHouse = 운하 골목집
-import { neighborHouse, driveway, fence, mailbox, lamp, seeded, finishVillage, ROAD_W, WALK_W, GAP } from './homeVillage.js';
+import { neighborHouse, driveway, roadBox, fence, mailbox, lamp, seeded, finishVillage, ROAD_W, WALK_W, GAP } from './homeVillage.js';
 
 const H = 7; // 층 높이 (옹벽)
 const BD = 27; // 층 하나 앞뒤 길이 (땅 + 길)
@@ -195,7 +195,7 @@ export function buildHillVillage(kit, myPlan) {
   const S = stoneM(), grassM = toon(0x9fcf7c), walk = toon(0xd8d2c6), road = toon(0x5d636b), line = toon(0xf4f1e6), white = toon(0xfbf7ee), curb = toon(0xc9c2b4), hedge = toon(0x4f8f45), paveM = toon(0xcdbfa5);
   const my = HOUSE_PLANS.find((p) => p.id === myPlan) || HOUSE_PLANS[0];
   const ti = Math.max(0, Math.min(2, (my.size || 1) - 1)); // 내 층
-  const mine = new THREE.Box3().setFromObject(kit.root);
+  const mine = roadBox(kit); // 마을은 길 쪽 틀(길 = +z)로 짓고 끝에 돌림
   const cx = (mine.min.x + mine.max.x) / 2;
   const front = mine.max.z + GAP;
   const T = [0, 1, 2].map((k) => {
@@ -571,5 +571,7 @@ export function buildHillVillage(kit, myPlan) {
 
   root.traverse((m) => { if (m.isMesh && !m.castShadow) m.receiveShadow = true; });
   const v = finishVillage(root, wins, pools, { strings, glows });
+  const ry = kit.roadYaw || 0; root.rotation.y = ry; // 🛣️ 길 쪽이 내 집 큰 창·문 쪽에 오게
+  if (canalSpot) canalSpot = [canalSpot[0] * Math.cos(ry) + canalSpot[1] * Math.sin(ry), -canalSpot[0] * Math.sin(ry) + canalSpot[1] * Math.cos(ry)];
   return { ...v, canalSpot, fogFar: 300, camFar: 700, tier: ti };
 }

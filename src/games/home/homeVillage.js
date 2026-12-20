@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { houseKit, toon, rbox, lowTree, bush, COL } from './homeBuild.js';
 import { HOUSE_PLANS } from './plans.js';
 import { buildRoof } from './roofs.js';
-import { addHomeGarage, garageSpot } from './homeGarage.js';
+import { addHomeGarage, garageSpotRoad, roadRooms } from './homeGarage.js';
 import { HOME_CARS } from './homeCars.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bakeArena } from '../../arena-bake.js';
@@ -72,16 +72,18 @@ export function neighborHouse(plan, car, wins, seed) {
   addHomeGarage(kit, car);
   kit.root.add(buildRoof(plan.id));
   kit.root.traverse((m) => { if (m.userData.eave) m.visible = false; }); // 지붕 없던 때의 처마·뼈대
-  const box = new THREE.Box3().setFromObject(kit.root);
-  driveway(kit.root, kit, box.max.z + GAP); // 차고 앞 ~ 보도
-  return { g: kit.root, box };
+  // 🛣️ 길 쪽(큰 창·문·차고)이 마을 길(+z)을 보게 돌림 (12/20 사용자: 집을 돌리기)
+  const outer = new THREE.Group(); outer.add(kit.root); kit.root.rotation.y = -(kit.roadYaw || 0);
+  const box = new THREE.Box3().setFromObject(outer);
+  driveway(outer, kit, box.max.z + GAP); // 차고 앞 ~ 보도
+  return { g: outer, box };
 }
 
-// 차고 앞 ~ 보도까지 차 길 (돌 색 판) — 집 계획 좌표
+// 차고 앞 ~ 보도까지 차 길 (돌 색 판) — 길 쪽 틀 좌표 (p도 길 쪽 틀: 길 = +z)
 const DRIVE = toon(0xcfc8ba);
 export function driveway(p, kit, zTo) {
-  const [gx] = garageSpot(kit);
-  let z1 = -1e9; for (const r of kit.rooms) z1 = Math.max(z1, r.z1);
+  const [gx] = garageSpotRoad(kit);
+  const z1 = roadRooms(kit)[3];
   rbox(p, 3.2, 0.05, zTo - z1, DRIVE, gx, -0.02, (z1 + zTo) / 2, 0.02); // 윗면 0.005 — 차고 앞 돌길 받침 판(윗면 0.015)과 같은 높이면 깜빡임 (12/20 사용자)
 }
 // 하얀 나무 울타리 (a→b, 높이 0.75m)
@@ -139,13 +141,21 @@ function stringLights(root, strings, glowTex) {
   };
 }
 
+/* 내 집 상자를 길 쪽 틀로 (마을은 길 쪽 틀로 짓고 마지막에 root를 kit.roadYaw만큼 돌림) */
+export function roadBox(kit) {
+  const r0 = kit.root.rotation.y; kit.root.rotation.y = -(kit.roadYaw || 0); kit.root.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(kit.root);
+  kit.root.rotation.y = r0; kit.root.updateMatrixWorld(true);
+  return b;
+}
+
 /* kit = 내 집(차고 포함, 이미 지음) · myPlan = 내 집 계획 id → { root, groundY, dispose } */
 export function buildVillage(kit, myPlan) {
   const root = new THREE.Group(); root.name = 'village';
   const wins = []; // 이웃 창 { geo, m(집 안 좌표), col(그림 칸), house }
   const pools = []; // 가로등 빛 웅덩이 자리
   const r = seeded(7);
-  const mine = new THREE.Box3().setFromObject(kit.root);
+  const mine = roadBox(kit); // 마을은 길 쪽 틀(길 = +z)로 짓고 끝에 돌림
   const cx = (mine.min.x + mine.max.x) / 2;
   const lotW = Math.max(23, mine.max.x - mine.min.x + 5), lotD = 17; // 땅 한 칸 (가장 큰 집 + 차고 + 여유)
   const front = mine.max.z + GAP; // 보도 시작 줄
@@ -220,7 +230,9 @@ export function buildVillage(kit, myPlan) {
     const a = (i / 46) * Math.PI * 2, rad = lotW * 2.9 + r() * 10;
     lowTree(root, cx + Math.cos(a) * rad, front + Math.sin(a) * rad * 0.8, 1.6 + r() * 0.8, i + 50);
   }
-  return finishVillage(root, wins, pools);
+  const v = finishVillage(root, wins, pools);
+  root.rotation.y = kit.roadYaw || 0; // 🛣️ 길 쪽이 내 집 큰 창·문 쪽에 오게
+  return v;
 }
 
 /* 마무리 (평지·언덕 마을 같이 씀): 이웃 창 한 덩어리 · 가로등 빛 · 합치기 · 낮/밤. pools = [x, z, y?] (마을 좌표)
