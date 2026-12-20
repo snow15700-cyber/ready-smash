@@ -7,7 +7,7 @@ export const cmTopRun = (course, mode, s) => (mode === 'normal' || course === 'g
 export const CM_MODES = ['normal', 'endless'];
 export const CM_BASE_CARS = ['roadster', 'suv', 'light', 'drift', 'time'];   // 원래 5대 (뽑기·'차고 완성' 기준)
 export const CM_CARS = [...CM_BASE_CARS, 'sleigh'];                          // + 🎄 83: 루돌프 눈썰매
-export const CM_DAY_MAX = 1500, CM_DAY_MAX_BOOST = 3750;   // 하루(한국 날짜) 09시 코인 상한 · 107: 1500 (🎉 이벤트 동안 3750)
+export const CM_DAY_MAX = 4000, CM_DAY_MAX_BOOST = 4000;   // 147: 하루 4000 (이벤트 때도)   // 하루(한국 날짜) 09시 코인 상한 · 107: 1500 (🎉 이벤트 동안 3750)
 export const CM_SLACK = 2;        // 버틴 초는 '실제로 흐른 시간 + 2초'까지만
 // 107: 1.5초에 1코인 · 일반 모드는 60초까지(최대 40) · 무한모드는 60초 넘어도 계속(76, 하루 상한만) · 기본 로드스터·루돌프 눈썰매 +20%(내림)
 // 77: boost = 이벤트 % (🎉 이번 주 150, 아니면 0) → 판 코인 + 올림(판 코인 × %)

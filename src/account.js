@@ -333,7 +333,7 @@ export async function aiStart() {
   if (account.loggedIn) await call('pingpong_ai_start', { p_token: token() });
 }
 // 32: 혼자 하기 코인은 하루 AI_DAY_MAX까지 (서버가 셈). 상한에 닿으면 account.aiCapped = true
-export const AI_DAY_MAX = 1000, AI_DAY_MAX_BOOST = 2500; // 107: 하루 1000 · 🎉 이벤트 동안 2500 (breaks.js boostAt)
+export const AI_DAY_MAX = 4000, AI_DAY_MAX_BOOST = 4000; // 147: 하루 4000 (이벤트 때도) · 107~146: 1000 · 🎉 이벤트 동안 2500 (breaks.js boostAt)
 account.aiCapped = false;
 export async function aiRally(hits) {
   if (!account.loggedIn || hits < 1) return 0;
@@ -701,8 +701,8 @@ export async function fishBagLoad() {
   setFishDay(r);
   return account.fishBag;
 }
-// 오늘 물고기를 팔아 받은 코인 { coins, cap } (40_fish_price_cap.sql — 하루 1000까지). null = 모름(40 전 서버 → 한도 글자 숨김)
-function setFishDay(r) { if (Number.isFinite(r?.day_coins)) account.fishDay = { coins: r.day_coins, cap: r.day_cap || 1000 }; }
+// 오늘 물고기를 팔아 받은 코인 { coins, cap } (40_fish_price_cap.sql — 147부터 하루 4000까지). null = 모름(40 전 서버 → 한도 글자 숨김)
+function setFishDay(r) { if (Number.isFinite(r?.day_coins)) account.fishDay = { coins: r.day_coins, cap: r.day_cap || 4000 }; }
 // id = 물고기 종류 또는 null(전부) · q = 그 별만(41) 또는 null(별 상관없이). 결과 { status: ok | capped | empty, coins, sold: [{ id, q, n, price }], kept(한도 때문에 남긴 수), bag }
 export async function fishSell(id = null, q = null) {
   if (!account.loggedIn) return { status: 'guest' };

@@ -62,7 +62,7 @@
 - **1단계**: 방 목록(`TELE1`·`TELE2`) 연결 + 핵심 플레이(Realtime, 코인 없음) ✅ 만듦(12/19, test, 사용자 테스트 전) — `src/games/memo/tele.js`·`teleCanvas.js`·`telePrompts.js`, `share.js ROOMS`, `liar.js active()` 격리, `memo.css .tl-*`, `quickMatch.js` 안내 갱신
   - 검증: `npm run build` 통과 + Playwright 683×730(로그인 3명 + 늦게 온 손님 관전자) 자유 제시어 완주·랜덤 제시어 모드·라이어 회귀 점검·1280×720 가로 창·오류 0
 - **2단계**: 다듬기 ✅ 만듦(12/19, test, 사용자 테스트 전) — 스케치북 PNG 세로 스트립 저장(`exportBookPng`, 방장·비방장 모두 `[🖼️ 저장]`) · 채팅 공지 줄+실시간 시계(`.m.sys.live` / `.me` 파랑) · 마지막 10초 빨강 경고(`.tl-clk.warn`) · 맞히기 글자 수(`#tl-gu-cnt`) · 결과 감상 새 장 공개 시 자동 스크롤(`lastRevKey`) · 창 색 알림 보정(다음 라운드 파란 번쩍임·관전자 `reveal` 노란 번쩍임) · 튜토리얼 `📝 빈 문서` 탭 갱신(`src/ui/tutorial.js`)
-- **3단계**: 💰 서버 코인(`supabase/145_memo_tele.sql` + `localServer.js` + `check_l01.sql`) ✅ 만듦(12/19, test) — 완주 보상 **`30 + 5×인원수`**, 하루 상한 **30판**, 보너스 **`+15코인`**(동점 공동 수상)
+- **3단계**: 💰 서버 코인(`supabase/145_memo_tele.sql` + `localServer.js` + `check_l01.sql`) ✅ 만듦(12/19, test) — 완주 보상 **`30 + 5×인원수`**, 하루 상한 **4000코인**(12/20 SQL 147, 처음 30판), 보너스 **`+15코인`**(동점 공동 수상)
 - **3-1단계 UX 개선(12/19 사용자 확정)**: 진행 중(`prompt/draw/guess`) **채팅 숨김**(그림·맞히기 집중, 감상·결과·대기실만 채팅 표시) · 감상 화면 그림마다 **`👍 최고의 그림` / `👎 최악의 그림`** 체크(횟수 제한 없음) · 감상 끝 **`awards` 결과 화면**에서 **수상 그림만 모아 보기** + 코인 지급
 - **3-2단계 도구·즉시 정산(12/19)**: 그림판 **`선` · `네모` · `원` · `채우기(페인트통)`** 추가(`teleCanvas.js`) · `supabase/146_tele_instant_tally.sql`(결과 화면 18초 대기 → **2초 즉시 정산**)
 
