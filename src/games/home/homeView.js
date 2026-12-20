@@ -141,7 +141,7 @@ export function createHomeView(canvas, o) {
   let focus = null; // 🚗 차고 탭: 카메라가 차고 앞을 봄 { x, z, yaw, pitch, dist }
   setGrid(kit, false);
   scene.add(kit.root);
-  // 🏠 지붕 (9단계 2-②): 1인칭 = 보임(나무 천장·천창) · 3인칭 = 숨김(사르르) — `?roof3p=glass` = 3인칭에도 지붕 전체 20% 반투명(비교용)
+  // 🏠 지붕 (9단계 2-②): 1인칭 = 보임(나무 천장·천창) · 3인칭 = 숨김(사르르, 12/20 사용자 확정 — 반투명은 방 전체가 지붕 색으로 물들어 안 함)
   //  재질은 지붕 것만 복사해서 흐리게 (만화 재질은 벽·광장 건물과 같이 씀)
   const roof = buildRoof(o.plan.id);
   const roofMats = [], copied = new Map();
@@ -154,17 +154,16 @@ export function createHomeView(canvas, o) {
     if (m.material.length === 1) m.material = m.material[0];
   });
   kit.root.add(roof);
-  const ROOF_3P = new URLSearchParams(location.search).get('roof3p') === 'glass' ? WALL_FADE : 0;
   const oldEave = []; kit.root.traverse((m) => { if (m.userData.eave) oldEave.push(m); }); // 지붕 없던 때의 처마 판·지붕 뼈대 (1-A)
   const roofOut = []; roof.traverse((m) => { if (m.userData.outside) roofOut.push(m); }); // 굴뚝 = 안에서는 숨김
   let roofK = -1;
   function tickRoof(fpE) {
-    const want = ROOF_3P + (1 - ROOF_3P) * fpE;
+    const want = fpE;
     if (Math.abs(want - roofK) < 0.004) return;
     roofK = want;
     roof.visible = roofK > 0.01;
     for (const m of roofMats) { const tr = roofK < 1 || m.userData.tr0; if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; } m.opacity = m.userData.op0 * roofK; m.depthWrite = roofK > 0.5 && !m.userData.tr0; }
-    for (const m of oldEave) m.visible = roofK < 0.5 && !ROOF_3P;
+    for (const m of oldEave) m.visible = roofK < 0.5;
     for (const m of roofOut) m.visible = fpE < 0.5;
   }
   let rules = walkRules(kit);
