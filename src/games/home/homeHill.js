@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { toon, rbox, lowTree, bush, COL } from './homeBuild.js';
 import { HOUSE_PLANS } from './plans.js';
 import { HOME_CARS, makeHomeCar } from './homeCars.js';
+import { garageSpotRoad } from './homeGarage.js';
 import { modernMansion, rowHouse, ROW_D } from './homeHouses.js'; // rowHouse = 운하 골목집
 import { neighborHouse, driveway, roadBox, fence, mailbox, lamp, seeded, finishVillage, ROAD_W, WALK_W, GAP } from './homeVillage.js';
 
@@ -62,7 +63,10 @@ function ribbon(p, pts, { w = ROAD_W, base = -3, rail = true, dash = true } = {}
   const top = [], skirt = [], skirtUV = [], rl = [];
   const quad = (arr, A, B, C, D) => arr.push(A.x, A.y, A.z, B.x, B.y, B.z, C.x, C.y, C.z, A.x, A.y, A.z, C.x, C.y, C.z, D.x, D.y, D.z);
   for (let i = 0; i < n - 1; i++) {
-    quad(top, L[i], R[i], R[i + 1], L[i + 1]);
+    { // 윗면은 늘 위를 보게 (길 방향에 따라 감기는 순서가 뒤집혀 광장 길 아스팔트가 안 보였음)
+      const A = L[i], B = R[i], C = R[i + 1], up = (B.z - A.z) * (C.x - A.x) - (B.x - A.x) * (C.z - A.z);
+      if (up >= 0) quad(top, A, B, C, L[i + 1]); else quad(top, L[i + 1], C, B, A);
+    }
     for (const [E, flip] of [[L, false], [R, true]]) {
       const A = E[i], B = E[i + 1], A0 = new THREE.Vector3(A.x, base, A.z), B0 = new THREE.Vector3(B.x, base, B.z);
       if (flip) quad(skirt, A, A0, B0, B); else quad(skirt, A, B, B0, A0);
@@ -435,7 +439,7 @@ export function buildHillVillage(kit, myPlan) {
   // 돌다리 (아치 구멍) — 강 폭 16m
   const RIVER = 16, bw = ROAD_W + 1.4;
   {
-    const arch = new THREE.Shape(); arch.moveTo(0, -3.2); arch.lineTo(2, -3.2); arch.absarc(RIVER / 2, -3.2, RIVER / 2 - 2, Math.PI, 0, true); arch.lineTo(RIVER, -3.2); arch.lineTo(RIVER, 0.05); arch.lineTo(0, 0.05); arch.lineTo(0, -3.2);
+    const arch = new THREE.Shape(); arch.moveTo(0, -3.2); arch.lineTo(2, -3.2); arch.absellipse(RIVER / 2, -3.2, RIVER / 2 - 2, 2.4, Math.PI, 0, true); // 아치 구멍 = 다리 아래 (예전엔 길 위로 돌 언덕이 솟았음) arch.lineTo(RIVER, -3.2); arch.lineTo(RIVER, 0.05); arch.lineTo(0, 0.05); arch.lineTo(0, -3.2);
     const geo = new THREE.ExtrudeGeometry(arch, { depth: bw, bevelEnabled: false, curveSegments: 16 });
     const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 3, uv.getY(i) / 3);
     const br = new THREE.Mesh(geo, S); br.position.set(bank, y0 - 0.05, T[0].zr - bw / 2); br.receiveShadow = true; root.add(br);
@@ -446,7 +450,7 @@ export function buildHillVillage(kit, myPlan) {
   const px0 = bank + RIVER, plazaW = 120;
   sbox(root, plazaW, y0 - 0.06 - yBase, 90, [S, S, grassM, S, S, S], px0 + plazaW / 2, (y0 - 0.06 + yBase) / 2, T[0].zr + 10);
   const tail = [];
-  for (let i = 0; i <= 30; i++) { const tt = i / 30; tail.push(new THREE.Vector3(px0 + tt * 52, y0, T[0].zr + Math.sin(tt * Math.PI * 0.5) * 22)); }
+  for (let i = 0; i <= 30; i++) { const tt = i / 30; tail.push(new THREE.Vector3(px0 + tt * 52, y0, T[0].zr + (1 - Math.cos(tt * Math.PI * 0.5)) * 22)); } // 다리 쪽 끝은 곧게 (⑤ 차가 꺾이지 않게)
   ribbon(root, tail, { base: yBase, rail: false });
   distantPlaza(root, px0 + 74, y0, T[0].zr + 30);
 
@@ -524,8 +528,36 @@ export function buildHillVillage(kit, myPlan) {
   // 지나가는 차 한 대 (멈춘 모습, 동쪽 굽은 길 위) — 차로 올라온 느낌
   {
     const i = Math.floor(hp1.pts.length * 0.62), P = hp1.pts[i], Q = hp1.pts[i + 1];
-    const car = makeHomeCar('roadster', { parked: true }); car.position.set(P.x, P.y + 0.02, P.z); car.rotation.y = -Math.atan2(Q.z - P.z, Q.x - P.x) + Math.PI / 2; car.scale.setScalar(1); root.add(car);
+    const sx = -(Q.z - P.z), sz = Q.x - P.x, sl = Math.hypot(sx, sz) || 1; // 내려가는 쪽 오른 차선 (⑤ 올라오는 차와 안 부딪게)
+    const car = makeHomeCar('roadster', { parked: true }); car.position.set(P.x - (sx / sl) * 1.5, P.y + 0.02, P.z - (sz / sl) * 1.5); car.rotation.y = -Math.atan2(Q.z - P.z, Q.x - P.x) + Math.PI / 2; car.scale.setScalar(1); root.add(car);
   }
+
+  // 🚗 ⑤ 도착 장면 길 (그림 V-7, 길 쪽 틀 = 이 root 안 좌표): 광장 길 끝 → 돌다리 → 바닷가 길 → (지그재그) → 내 층 길 → 내 땅 8m 앞
+  //  차선 = 가는 쪽 오른쪽(1.5m) · 차 길로 꺾어 차고에 넣는 끝 부분은 homeView가 (차고 속 차 자리를 알아서)
+  const arrive = (() => {
+    const C = [], add = (x, y, z) => C.push(new THREE.Vector3(x, y, z));
+    const run = (x0, x1, y, z) => { const n = Math.max(1, Math.ceil(Math.abs(x1 - x0) / 4)); for (let i = 1; i <= n; i++) add(x0 + ((x1 - x0) * i) / n, y, z); };
+    for (let i = 18; i >= 0; i--) add(tail[i].x, tail[i].y, tail[i].z);
+    run(px0, E, y0, T[0].zr);
+    const gx = garageSpotRoad(kit)[0];
+    let dir = -1;
+    if (ti === 0) run(E, gx + 8, y0, T[0].zr);
+    else {
+      run(E, W, y0, T[0].zr);
+      for (let i = hp0.pts.length - 2; i >= 0; i--) C.push(hp0.pts[i].clone());
+      if (ti === 1) { dir = 1; run(W, gx - 8, T[1].y, T[1].zr); }
+      else {
+        run(W, E, T[1].y, T[1].zr);
+        for (let i = hp1.pts.length - 2; i >= 0; i--) C.push(hp1.pts[i].clone());
+        run(E, gx + 8, T[2].y, T[2].zr);
+      }
+    }
+    const pts = C.map((P, i) => { // 오른 차선으로 밀기
+      const a = C[Math.max(0, i - 1)], b = C[Math.min(C.length - 1, i + 1)], tx = b.x - a.x, tz = b.z - a.z, l = Math.hypot(tx, tz) || 1;
+      return new THREE.Vector3(P.x - (tz / l) * 1.5, P.y + 0.02, P.z + (tx / l) * 1.5);
+    });
+    return { pts, dir, y: T[ti].y + 0.02, laneZ: T[ti].zr + dir * 1.5, front: T[ti].front };
+  })();
 
   // 5) 바다 · 배 · 뒷산 · 건너편 먼 해안
   const seaM = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), toon(COL.sea)); seaM.rotation.x = -Math.PI / 2; seaM.position.set(cx, sea, T[0].edge + 200); seaM.userData.noBake = true; root.add(seaM);
@@ -562,7 +594,11 @@ export function buildHillVillage(kit, myPlan) {
   }
   // 🌴 야자수: 바닷가 길 끝·광장 곶·굽은 길 아래
   for (let i = 0; i < 6; i++) palm(root, E + 4 + i * 4.5, T[0].zr + ROAD_W / 2 + 1.6, 1.0 + r() * 0.3, 950 + i);
-  for (let i = 0; i < 10; i++) palm(root, px0 + 6 + r() * 60, T[0].zr + 4 + r() * 40, 1.1 + r() * 0.4, 970 + i).position.y = y0;
+  for (let i = 0; i < 10; i++) { // 광장 곶 야자수 — 광장 길(⑤ 도착 장면 카메라 길)에서 5m 안은 비킴
+    const x = px0 + 6 + r() * 60, z = T[0].zr + 4 + r() * 40, sc = 1.1 + r() * 0.4;
+    if (tail.some((q) => Math.hypot(q.x - x, q.z - z) < 5)) continue;
+    palm(root, x, z, sc, 970 + i).position.y = y0;
+  }
   for (let i = 0; i < 5; i++) palm(root, W - 6 - r() * 16, T[0].zr + ROAD_W / 2 + 2 + r() * 2, 1.0 + r() * 0.3, 990 + i).position.y = y0;
   for (let i = 0; i < 7; i++) {
     const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), far);
@@ -573,5 +609,5 @@ export function buildHillVillage(kit, myPlan) {
   const v = finishVillage(root, wins, pools, { strings, glows });
   const ry = kit.roadYaw || 0; root.rotation.y = ry; // 🛣️ 길 쪽이 내 집 큰 창·문 쪽에 오게
   if (canalSpot) canalSpot = [canalSpot[0] * Math.cos(ry) + canalSpot[1] * Math.sin(ry), -canalSpot[0] * Math.sin(ry) + canalSpot[1] * Math.cos(ry)];
-  return { ...v, canalSpot, fogFar: 300, camFar: 700, tier: ti };
+  return { ...v, arrive, canalSpot, fogFar: 300, camFar: 700, tier: ti };
 }
