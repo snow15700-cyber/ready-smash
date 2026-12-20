@@ -360,7 +360,12 @@ export function houseKit(opt = {}) {
         const P = (u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
         const pa = P(cuts[c]), pb = P(cuts[c + 1]);
         // 🧱 벽 다 메우기 시안(opt.closed, home-walls-mock): 잘라 낸 앞벽도 높이 그대로 (wasLow = 원래 낮던 벽)
-        if (opt.closed) { kit.wall(pa, pb, { ...o, holes: [], cornerEnds: [c === 0, c === cuts.length - 2] }); walls[walls.length - 1].wasLow = true; continue; }
+        //  o.door = { u(a에서 m), w, panel } → 벽을 다 메우면 그 자리에 닫힌 현관문 (12/20 사용자: 집마다 문)
+        if (opt.closed) {
+          const u0 = cuts[c] * L, u1 = cuts[c + 1] * L, d = o.door;
+          const holes = d && d.u - d.w / 2 > u0 && d.u + d.w / 2 < u1 ? [{ k: 'door', u: d.u - u0, w: d.w, h: 2.1, panel: d.panel ?? COL.blue }] : [];
+          kit.wall(pa, pb, { ...o, holes, cornerEnds: [c === 0, c === cuts.length - 2] }); walls[walls.length - 1].wasLow = true; continue;
+        }
         const sa = [pa[0] + sh.off[0], pa[1] + sh.off[1]], sb = [pb[0] + sh.off[0], pb[1] + sh.off[1]];
         const [zP, zM] = sides(pa, pb);
         const mesh = wall(root, sa, sb, { ...o, h: LOW_H, holes: [], split: zP >= 0 || zM >= 0 });

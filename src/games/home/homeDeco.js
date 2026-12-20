@@ -185,7 +185,8 @@ export function createDeco(o) {
     place(it.obj, it);
     root.add(it.obj);
   }
-  function lights() { let n = 0; for (const it of items) it.obj?.traverse((m) => { if (m.isLight) m.visible = n++ < LAMP_LIGHTS; }); }
+  let lampBoost = 1; // 🌙 밤 창밖(마법 창)이면 스탠드를 더 밝게
+  function lights() { let n = 0; for (const it of items) it.obj?.traverse((m) => { if (m.isLight) { m.visible = n++ < LAMP_LIGHTS; m.userData.i0 ??= m.intensity; m.intensity = m.userData.i0 * lampBoost; } }); }
 
   // 서버 목록 ↔ 화면
   function setLayout(list) {
@@ -339,6 +340,7 @@ export function createDeco(o) {
 
   const api = {
     root, items, layout, setLayout, blocks, state,
+    setLampBoost(k) { lampBoost = k; lights(); },
     pick: (ndc) => pickAt(ndc),
     redraw(f) { for (const it of items) if (it.f === f) draw(it); }, // 🐟 수조 물고기가 바뀌면 다시 그림 // 꾸미기 아닐 때 누른 가구 (📚 도감 책장 → 도감)
     get editing() { return editing; },

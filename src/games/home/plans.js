@@ -14,7 +14,7 @@ export const HOUSE_PLANS = [
       k.room('원룸', -2.5, -2.25, 2.5, 2.25, { color: COL.pale, seed: 3 });
       k.wall([-2.5, -2.25], [2.5, -2.25], { paint: COL.mint, planks: true, peak: 3.7, holes: [{ k: 'round', u: 3.3, y: 1.65, r: 0.55 }], frame: 0x9cc1b8 });
       k.wall([-2.5, 2.25], [-2.5, -2.25], { paint: COL.sage, planks: true });
-      k.low([-2.5, 2.25], [2.5, 2.25], { paint: COL.sage }).low([2.5, -2.25], [2.5, 2.25], { paint: COL.sage });
+      k.low([-2.5, 2.25], [2.5, 2.25], { paint: COL.sage, door: { u: 3.9, w: 1.0, panel: 0x7fb5a8 } }).low([2.5, -2.25], [2.5, 2.25], { paint: COL.sage });
       // 지붕 뼈대: 용마루 + 서까래 (지붕판은 왼쪽 처마만 — 위에서 방이 보이게)
       k.beam([0, 3.62, -2.35], [0, 3.62, 2.5], 0.14, 0.18, { roof: true });
       for (const z of [-2.1, 0.1, 2.3]) k.beam([-2.9, 2.4, z], [0, 3.66, z], 0.1, 0.13, { roof: true });
@@ -42,7 +42,7 @@ export const HOUSE_PLANS = [
       k.wall([-2.5, -2.25], [1.5, -2.25], { paint: COL.blush });
       k.wall([1.5, -2.25], [3.5, -2.25], { paint: COL.cream, holes: [{ k: 'win', u: 1.0, w: 1.5, y0: 0.75, y1: 2.2, cols: 2, rows: 2 }] });
       k.wall([-2.5, 2.25], [-2.5, -2.25], { paint: COL.blush, holes: [{ k: 'win', u: 2.2, w: 0.8, y0: 1.0, y1: 2.0, cols: 1, rows: 2 }] });
-      k.low([-2.5, 2.25], [1.5, 2.25], { paint: COL.blush }).low([1.5, 0], [1.5, 2.25], { paint: COL.blush }).low([1.5, 0], [3.5, 0]).low([3.5, -2.25], [3.5, 0]);
+      k.low([-2.5, 2.25], [1.5, 2.25], { paint: COL.blush, door: { u: 3.0, w: 1.0, panel: 0xd98c7a } }).low([1.5, 0], [1.5, 2.25], { paint: COL.blush }).low([1.5, 0], [3.5, 0]).low([3.5, -2.25], [3.5, 0]);
       k.windowSeat(2.5, -1.93, 1.9); // 밀어낸 뒷벽(안쪽 면 = −2.25)에 붙게
       k.outside(-0.5, -6.5, 5, -2.65, 'grass', 6);
       k.outside(-7, -2.25, -2.9, 2.25, 'grass', 7);
@@ -58,7 +58,7 @@ export const HOUSE_PLANS = [
       k.wall([1, -2.5], [5, -2.5], { paint: COL.sage, holes: [{ k: 'win', u: 2.4, w: 1.3, y0: 1.0, y1: 2.15, cols: 2, rows: 2 }] });
       k.wall([-5, 2.5], [-5, -2.5], { paint: COL.cream, holes: [{ ...GLASS, u: 2.5, w: 4.3, cols: 3 }], frame: slate });
       k.wall([1, 2.5], [1, -2.5], { paint: COL.cream, both: true, holes: [{ k: 'door', u: 3.1, w: 1.1, h: 2.1 }] });
-      k.low([-5, 2.5], [5, 2.5]).low([5, -2.5], [5, 2.5], { paint: COL.sage });
+      k.low([-5, 2.5], [5, 2.5], { door: { u: 4.4, w: 1.05 } }).low([5, -2.5], [5, 2.5], { paint: COL.sage });
       k.beam([1, 2.72, 2.6], [1, 2.72, -2.5], 0.2, 0.2).beam([1, 1.95, 2.45], [1, 2.62, 1.75]).beam([-4.9, 1.9, -2.44], [-4.2, 2.62, -2.44]);
       k.outside(-10, -3.2, -5.4, 3.2, 'grass', 9);
       k.outside(1, -6.5, 5, -2.9, 'grass', 10);
@@ -73,7 +73,7 @@ export const HOUSE_PLANS = [
       k.wall([0, -0.5], [3, -0.5], { paint: COL.cream, holes: [{ ...GLASS, u: 1.5, w: 2.6, cols: 2 }], frame: slate });
       k.wall([-4, -0.5], [0, -0.5], { paint: COL.cream, both: true, holes: [{ k: 'door', u: 2.8, w: 1.1, h: 2.1 }] });
       k.wall([-4, 3.5], [-4, -0.5], { paint: COL.cream }).wall([-4, -0.5], [-4, -4], { paint: COL.sky });
-      k.low([-4, 3.5], [3, 3.5]).low([3, -0.5], [3, 3.5]).low([0, -4], [0, -0.5], { paint: COL.sky });
+      k.low([-4, 3.5], [3, 3.5], { door: { u: 5.6, w: 1.05 } }).low([3, -0.5], [3, 3.5]).low([0, -4], [0, -0.5], { paint: COL.sky });
       k.outside(0.2, -5, 4.5, -0.9, 'grass', 14);
       k.outside(-4, -8.5, 0, -4.4, 'grass', 15);
       return { spawn: [-0.8, 1.6] };
@@ -87,7 +87,7 @@ export const HOUSE_PLANS = [
       k.wall([-5, 2.5], [-5, -2.5], { paint: COL.cream, holes: [{ ...GLASS, u: 2.35, w: 4.2, cols: 3 }], frame: slate });
       k.wall([1, -2.5], [5, -2.5], { paint: COL.mint, holes: [{ k: 'round', u: 2.0, y: 1.6, r: 0.5 }] });
       k.wall([1, 2.5], [1, -2.5], { paint: COL.cream, both: true, holes: [{ k: 'door', u: 1.4, w: 1.1, h: 2.1 }] });
-      k.low([-5, 2.5], [5, 2.5]).low([5, -2.5], [5, 2.5], { paint: COL.mint });
+      k.low([-5, 2.5], [5, 2.5], { door: { u: 4.6, w: 1.05 } }).low([5, -2.5], [5, 2.5], { paint: COL.mint });
       k.outside(-10, -7.5, 1, -2.9, 'grass', 18);
       k.outside(-10, -2.9, -5.4, 3.2, 'grass', 19);
       return { spawn: [-1.6, 0.8] };
@@ -108,7 +108,7 @@ export const HOUSE_PLANS = [
       // 반벽 + 하얀 문틀 (거실↔침실, 거실↔취미방)
       k.wall([-1.5, 0], [-0.4, 0], { h: 1.15, both: true }).wall([0.9, 0], [2, 0], { h: 1.15, both: true }).portal(0.25, 0, true, 1.3);
       k.wall([2, 3.5], [2, 2.4], { h: 1.15, both: true }).wall([2, 1.1], [2, 0], { h: 1.15, both: true }).portal(2, 1.75, false, 1.3);
-      k.low([-5, 3.5], [5, 3.5]).low([5, -3.5], [5, 3.5]);
+      k.low([-5, 3.5], [5, 3.5], { door: { u: 5.9, w: 1.1 } }).low([5, -3.5], [5, 3.5]);
       k.outside(-10, -4, -5.4, 4, 'grass', 24);
       k.outside(-1.5, -8, 2, -3.9, 'grass', 25);
       return { spawn: [-3, 1.4] };
@@ -124,7 +124,7 @@ export const HOUSE_PLANS = [
       k.wall([-6.5, 3.5], [-6.5, -3.5], { paint: COL.sky, holes: [{ k: 'win', u: 3.5, w: 1.5, y0: 1.0, y1: 2.15, cols: 2, rows: 2 }] });
       k.wall([-2.5, 3.5], [-2.5, -3.5], { paint: COL.cream, both: true, holes: [{ k: 'door', u: 2.0, w: 1.1, h: 2.1 }] });
       k.wall([2.5, 3.5], [2.5, -3.5], { paint: COL.cream, both: true, holes: [{ k: 'door', u: 2.0, w: 1.1, h: 2.1 }] });
-      k.low([-6.5, 3.5], [6.5, 3.5]).low([6.5, -3.5], [6.5, 3.5], { paint: COL.mint });
+      k.low([-6.5, 3.5], [6.5, 3.5], { door: { u: 6.5, w: 1.1 } }).low([6.5, -3.5], [6.5, 3.5], { paint: COL.mint });
       k.outside(-7, -8.5, 7, -3.9, 'grass', 33);
       k.outside(-11, -3.5, -6.9, 3.5, 'grass', 34);
       return { spawn: [0, 1.2] };

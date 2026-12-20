@@ -192,14 +192,31 @@ export function createHomeView(canvas, o) {
   }).catch((e) => console.warn('[집 바깥 배경 시안 실패]', e));
   // 🪟 마법 창 시안 (home.md 8단계, 12/20): 주소 ?homewin=beach|snow|commute|evening|picnic|cyber → 집 '안쪽'에서 보이는 유리에만 경기장이 보임 (바깥은 그대로)
   //  ① 집을 평소대로 그림 ② 안쪽을 향한 유리 자리에 표시(스텐실 1 — 가구·창틀·캐릭터가 앞에 있으면 표시 안 됨) ③ 깊이만 지우고 그 자리에만 경기장 ④ 옅은 유리 빛
-  const win = { scene: null, arena: null, marks: [] };
+  const win = { scene: null, arena: null, marks: [], yaw: ((+new URLSearchParams(location.search).get('winyaw') || 0) * Math.PI) / 180 };
   const homeWin = new URLSearchParams(location.search).get('homewin');
+  // 🌙 밤·노을 창밖이면 방도 저녁 빛 + 스탠드 (12/20 사용자: 어둡지 않게) — 경기장 id → 'night' | 'dusk'
+  const WIN_TIME = { snow: 'night', cyber: 'night', evening: 'dusk' };
+  function eveningRoom(kind) {
+    const night = kind === 'night';
+    hemi.color.set(night ? '#ffe6c4' : '#ffe2c2'); hemi.groundColor.set(night ? '#7a6252' : '#a07a5c'); hemi.intensity = night ? 1.25 : 1.35;
+    sun.color.set(night ? '#9fb0e0' : '#ffad66'); sun.intensity = night ? 0.55 : 1.2; sun.position.set(-9, night ? 10 : 5, 6);
+    scene.background = new THREE.Color(night ? '#2b3158' : '#e9a066'); scene.fog = new THREE.Fog(scene.background, 26, 70);
+    ground.material.color.set(night ? 0x5f7f63 : 0x9fb878);
+    for (const r of kit.rooms) { // 방마다 따뜻한 천장 불빛 하나 (그림자 없음)
+      const pl = new THREE.PointLight(0xffc98a, night ? 1.6 : 1.0, Math.max(r.x1 - r.x0, r.z1 - r.z0) * 1.6 + 2, 1.4);
+      pl.position.set((r.x0 + r.x1) / 2, 2.3, (r.z0 + r.z1) / 2); scene.add(pl);
+    }
+    deco.setLampBoost?.(night ? 3 : 2); // 놓은 스탠드는 더 밝게
+  }
   if (homeWin) import('../../arenas.js').then(({ buildArena }) => {
-    const cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2, hb = new THREE.Box3().setFromObject(kit.root), m = 0.8;
-    const a = buildArena(homeWin, { keepOut: [hb.min.x - cx - m, hb.min.z - cz - m, hb.max.x - cx + m, hb.max.z - cz + m] });
+    // 구도(창밖 돌리기)를 바꿔도 다시 짓지 않게, 치우는 땅은 집 둘레 원을 감싼 네모(돌려도 같음)
+    const cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2, hb = new THREE.Box3().setFromObject(kit.root);
+    const rr = Math.hypot(Math.max(hb.max.x - cx, cx - hb.min.x), Math.max(hb.max.z - cz, cz - hb.min.z)) + 0.8;
+    const a = buildArena(homeWin, { keepOut: [-rr, -rr, rr, rr] });
     if (!a || disposed) return;
     const ws = new THREE.Scene();
     a.root.position.set(cx, -0.02, cz);
+    a.root.rotation.y = win.yaw;
     ws.add(a.root);
     const sky = new THREE.Mesh(new THREE.SphereGeometry(Math.max(150, (a.far || 200) * 0.9), 24, 12), new THREE.MeshBasicMaterial({ color: a.sky, side: THREE.BackSide, fog: false }));
     sky.position.set(cx, 0, cz); sky.renderOrder = -1; ws.add(sky);
@@ -223,8 +240,21 @@ export function createHomeView(canvas, o) {
       win.marks.push({ gl, mk, tn, c, inN });
     }
     win.scene = ws; win.arena = a;
+    if (WIN_TIME[homeWin]) eveningRoom(WIN_TIME[homeWin]);
+    // 시안용: 화면 위 [◀ 창밖 돌리기 ▶] (꾸미기 '🌅 창밖' 탭이 생기면 거기로 옮김)
+    const bar = document.createElement('div');
+    bar.style.cssText = 'position:absolute;left:50%;top:12px;transform:translateX(-50%);display:flex;gap:6px;align-items:center;z-index:5;background:rgba(20,30,50,.75);color:#fff;padding:6px 10px;border-radius:999px;font:600 13px sans-serif';
+    bar.innerHTML = '<button data-d="-1">◀</button><span>🪟 창밖 구도 <b>0°</b></span><button data-d="1">▶</button>';
+    bar.querySelectorAll('button').forEach((b) => { b.style.cssText = 'border:0;border-radius:999px;width:30px;height:26px;cursor:pointer;font-size:14px'; b.onclick = () => turnWin(+b.dataset.d * 15); });
+    canvas.parentElement?.appendChild(bar); win.bar = bar; turnWin(0);
     camera.far = Math.max(camera.far, a.far || 200); camera.updateProjectionMatrix();
   }).catch((e) => console.warn('[마법 창 시안 실패]', e));
+  function turnWin(deg) {
+    win.yaw += (deg * Math.PI) / 180;
+    if (win.arena) win.arena.root.rotation.y = win.yaw;
+    const d = ((Math.round((win.yaw * 180) / Math.PI) % 360) + 360) % 360;
+    if (win.bar) win.bar.querySelector('b').textContent = `${d}°`;
+  }
   function drawWin() {
     if (!win.scene) return;
     const cp = camera.position;
@@ -560,6 +590,7 @@ export function createHomeView(canvas, o) {
     dispose() {
       this.stop();
       disposed = true;
+      win.bar?.remove();
       deco.dispose();
       for (const id of [...others.keys()]) dropOther(id);
       cats.dispose();
