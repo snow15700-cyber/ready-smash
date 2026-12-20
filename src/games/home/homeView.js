@@ -126,7 +126,7 @@ export function createHomeView(canvas, o) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#cfe6f2');
   scene.fog = new THREE.Fog('#cfe6f2', 26, 60);
-  scene.add(new THREE.HemisphereLight('#fff8ec', '#c9a57c', 1.5));
+  const hemi = new THREE.HemisphereLight('#fff8ec', '#c9a57c', 1.5); scene.add(hemi);
   const sun = new THREE.DirectionalLight('#fff0d8', 1.9);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
   Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 50 }); // 14 = 쓰리룸 + 🚗 옆 차고까지
@@ -173,6 +173,23 @@ export function createHomeView(canvas, o) {
   ground.rotation.x = -Math.PI / 2; ground.position.set((bx0 + bx1) / 2, -0.4, (bz0 + bz1) / 2); ground.receiveShadow = true;
   scene.add(ground);
   sun.target.position.set((bx0 + bx1) / 2, 0, (bz0 + bz1) / 2); scene.add(sun.target);
+  // 🌅 집 바깥 배경 시안 (home.md 8단계, 12/20): 주소 ?homebg=beach|snow|commute|evening|picnic|cyber → 경기장 배경의 탁구대 자리에 집을 놓음 (시험용, 저장 안 함)
+  let outArena = null, disposed = false;
+  const homeBg = new URLSearchParams(location.search).get('homebg');
+  if (homeBg) import('../../arenas.js').then(({ buildArena }) => {
+    const cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2, hb = new THREE.Box3().setFromObject(kit.root), m = 0.8; // 집·차고 둘레 0.8m까지 비움
+    const a = buildArena(homeBg, { keepOut: [hb.min.x - cx - m, hb.min.z - cz - m, hb.max.x - cx + m, hb.max.z - cz + m] });
+    if (!a || disposed) return;
+    outArena = a;
+    a.root.position.set(cx, -0.02, cz);
+    scene.add(a.root);
+    ground.visible = false;
+    scene.background = new THREE.Color(a.sky);
+    scene.fog = new THREE.Fog(a.sky, Math.max(26, a.fog[0]), a.fog[1]);
+    camera.far = a.far || 200; camera.updateProjectionMatrix();
+    const [hs, hg, hi] = a.light.hemi; hemi.color.set(hs); hemi.groundColor.set(hg); hemi.intensity = hi;
+    sun.color.set(a.light.sun[0]); sun.intensity = a.light.sun[1];
+  }).catch((e) => console.warn('[집 바깥 배경 시안 실패]', e));
   // 높은 벽: 카메라를 가리면 흐리게 — 재질을 벽마다 따로 (만화 재질은 광장 건물과 같이 쓰는 것이라 복사해서)
   //  🎨 벽지·바닥을 바꾸면(kit.restyle) 벽 면 재질이 같이 쓰는 것으로 바뀜 → cloneWalls()로 다시 복사(이미 복사한 것은 그대로, 안 쓰게 된 것은 지움)
   const own = new Set();
@@ -400,6 +417,7 @@ export function createHomeView(canvas, o) {
     const w = canvas.clientWidth | 0, h = canvas.clientHeight | 0;
     if (w && h && (canvas.width !== Math.round(w * ren.getPixelRatio()) || canvas.height !== Math.round(h * ren.getPixelRatio()))) { ren.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
     step(dt);
+    outArena?.tick?.(now, dt, null, null);
     // 캐릭터
     const g = me.group;
     g.position.set(st.x, 0.05, st.z); g.rotation.y = st.yaw;
@@ -491,6 +509,7 @@ export function createHomeView(canvas, o) {
     deco,
     dispose() {
       this.stop();
+      disposed = true;
       deco.dispose();
       for (const id of [...others.keys()]) dropOther(id);
       cats.dispose();

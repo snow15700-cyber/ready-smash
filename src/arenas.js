@@ -325,12 +325,14 @@ import { buildCyber } from './arena-cyber.js';
 const ARENAS = { commute: buildCommute, evening: buildEvening, picnic: buildPicnic, beach: buildBeach, snow: buildSnow, bakery: buildBakery,
   classroom: buildClassroom, training: buildTraining, parking: buildParking, cyber: buildCyber };
 
-export function buildArena(id) {
+// opt.keepOut = [x0, z0, x1, z1] (배경 좌표): 이 땅 위의 작은 물건은 치움 — 🏠 내 집 바깥 배경(집이 탁구대 자리에 들어감, home.md 8단계)
+export function buildArena(id, opt = {}) {
   const f = ARENAS[id];
   if (!f) return null;
   const tb = performance.now();
   const a = f();
   const buildMs = Math.round(performance.now() - tb);
+  if (opt.keepOut) clearArea(a.root, opt.keepOut);
   a.root.traverse((o) => { if (o.isMesh && !o.castShadow) o.receiveShadow = true; });
   a.walls = measureWalls(a.root); // 경기장 거품 안 걸을 수 있는 범위 (합치기 전에)
   // 움직이지 않는 것을 재질별로 합쳐 가볍게 (주소에 ?nobake=1이면 비교용으로 끔)
@@ -340,4 +342,20 @@ export function buildArena(id) {
     try { a.bake = { ...bakeArena(a, id), ms: Math.round(performance.now() - t0), buildMs }; } catch (e) { console.warn('[배경 합치기 실패, 그대로 씀]', id, e); }
   }
   return a;
+}
+
+// keepOut 땅과 겹치는 작은 물건(가장 긴 쪽 8m 아래)을 뺌 — 바닥·도로·바다 같은 큰 판은 그대로
+function clearArea(root, [x0, z0, x1, z1]) {
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3(), size = new THREE.Vector3(), out = [];
+  root.traverse((o) => {
+    if (!o.isMesh && !o.isPoints && !o.isSprite) return;
+    box.setFromObject(o);
+    if (box.isEmpty()) return;
+    box.getSize(size);
+    if (Math.max(size.x, size.z) > 8) return;
+    if (box.max.x < x0 || box.min.x > x1 || box.max.z < z0 || box.min.z > z1) return;
+    out.push(o);
+  });
+  for (const o of out) o.parent?.remove(o);
 }
