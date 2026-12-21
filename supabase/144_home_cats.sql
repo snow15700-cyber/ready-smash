@@ -1,5 +1,5 @@
 -- 144 🐱 내 집 6-6 우리 집 고양이 여러 마리 (docs/dev/home.md 6-6, 12/19 사용자: "여러 마리로 하자 전부 다")
--- ⚠️ 현행 아님(P-06): pingpong_home_get → 148번 (고칠 땐 그 번호 파일을)
+-- ⚠️ 현행 아님(P-06): pingpong_home_get → 149번 (고칠 땐 그 번호 파일을)
 --  · ♥6(60점)인 고양이는 몇 마리든 '우리 집 고양이'로 → 내 집 안에 같이 삶
 --  · pingpong_home.cats text[] (143의 cat 한 마리는 cats로 옮김 · cat 칸은 남겨 두지만 이제 안 씀)
 --      pingpong_home_get → cats도 돌려줌 (나머지는 143과 같음)

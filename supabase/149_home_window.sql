@@ -1,10 +1,10 @@
--- 148 🌅 내 집 꾸미기 '창밖' 탭 (docs/dev/home.md 8단계 마법 창 · 12/21 사용자 '창밖 탭 ㄱㄱ')
+-- 149 🌅 내 집 꾸미기 '창밖' 탭 (docs/dev/home.md 8단계 마법 창 · 12/21 사용자 '창밖 탭 ㄱㄱ')
 --  · 집 안에서 창을 보면 고른 경기장 풍경이 보임(마법 창) · 밖은 그대로 마을
 --  · 고를 수 있는 것 = 내가 가진 바깥 경기장(pingpong_inventory의 bg_*): 출근길·퇴근길·소풍길·해변·눈 오는 밤 · 없음(null) = 창밖도 마을
 --  · pingpong_home.win (null = 없음) · wyaw = 창밖 구도(경기장을 돌린 각도, 0~345 · 15°씩) · 이사해도 그대로 (사람에게 딸림)
---      pingpong_home_get → win·wyaw도 돌려줌 (나머지는 144와 같음)
+--      pingpong_home_get → win·wyaw도 돌려줌 (나머지는 144와 같음 · 148은 가격 함수만이라 상관없음)
 --      pingpong_home_win(p_token, p_win, p_yaw) → ok(win, wyaw) | no_house | not_owned | bad | no_session
---  여러 번 실행해도 됨. 144 다음에.
+--  여러 번 실행해도 됨. 144·148 다음에.
 
 alter table public.pingpong_home add column if not exists win text;
 alter table public.pingpong_home add column if not exists wyaw int not null default 0;

@@ -460,7 +460,7 @@ export async function saveHomeCar(car) {
   if (r.status === 'ok' && account.home) account.home.car = r.car;
   return r;
 }
-// 🌅 창밖 고르기 (supabase/148_home_window.sql, 🏠 내 집 8단계 마법 창): 가진 바깥 경기장만 · win = 'beach' 등 | null(마을) · yaw = 0~345(15°씩), 서버가 확인
+// 🌅 창밖 고르기 (supabase/149_home_window.sql, 🏠 내 집 8단계 마법 창): 가진 바깥 경기장만 · win = 'beach' 등 | null(마을) · yaw = 0~345(15°씩), 서버가 확인
 export async function saveHomeWin(win, yaw) {
   if (!account.loggedIn) return { status: 'guest' };
   const r = await call('pingpong_home_win', { p_token: token(), p_win: win || null, p_yaw: yaw });

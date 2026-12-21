@@ -551,7 +551,7 @@ function pickCar(id) {
   playUI('click');
   carCur = id; view.setCar(id); renderCars(); renderDeco(view.deco.state());
 }
-// ── 🌅 창밖 탭 (8단계 마법 창, SQL 148): 가진 바깥 경기장을 누르면 바로 바뀜 · 구도 15°씩 → [✅ 완료] 때 저장
+// ── 🌅 창밖 탭 (8단계 마법 창, SQL 149): 가진 바깥 경기장을 누르면 바로 바뀜 · 구도 15°씩 → [✅ 완료] 때 저장
 const WINS = [['commute', '출근길'], ['evening', '퇴근길'], ['picnic', '소풍길'], ['beach', '해변'], ['snow', '눈 오는 밤']];
 const ARENA_IMG = (import.meta.env?.BASE_URL || '/') + 'arenas/';
 let winSaved = { id: null, deg: 0 }, winCur = { id: null, deg: 0 };

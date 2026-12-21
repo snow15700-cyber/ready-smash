@@ -217,7 +217,7 @@ export function createHomeView(canvas, o) {
   }).catch((e) => console.warn('[마을 시안 실패]', e)));
   // 🪟 마법 창 (home.md 8단계): 집 '안쪽'에서 보이는 유리에만 고른 경기장이 보임 (바깥은 그대로 마을)
   //  ① 집을 평소대로 그림 ② 안쪽을 향한 유리 자리에 표시(스텐실 1 — 가구·창틀·캐릭터가 앞에 있으면 표시 안 됨) ③ 깊이만 지우고 그 자리에만 경기장 ④ 옅은 유리 빛
-  //  12/21: 꾸미기 '🌅 창밖' 탭에서 고르고 저장(o.win·o.wyaw, SQL 148) · 시험용 주소 ?homewin=beach&winyaw=180 도 그대로
+  //  12/21: 꾸미기 '🌅 창밖' 탭에서 고르고 저장(o.win·o.wyaw, SQL 149) · 시험용 주소 ?homewin=beach&winyaw=180 도 그대로
   const qs = new URLSearchParams(location.search);
   const win = { scene: null, arena: null, marks: [], yaw: 0, id: null, job: 0, lights: [] };
   // 🌙 밤·노을 창밖이면 방도 저녁 빛 + 스탠드 (12/20 사용자: 어둡지 않게) — 경기장 id → 'night' | 'dusk'
