@@ -163,6 +163,16 @@ function frame() {
     await api.logout();
     kick('로그아웃했어요.');
   };
+  const warn = document.getElementById('adm-warn');
+  if (warn) {
+    const syncWarnH = () => document.documentElement.style.setProperty('--adm-warn-h', `${warn.offsetHeight}px`);
+    syncWarnH();
+    if (!frame._warnBound) {
+      frame._warnBound = true;
+      let wt = 0;
+      addEventListener('resize', () => { clearTimeout(wt); wt = setTimeout(syncWarnH, 120); });
+    }
+  }
   return document.getElementById('adm-tab');
 }
 

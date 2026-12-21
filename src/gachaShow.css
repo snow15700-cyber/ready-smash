@@ -85,8 +85,29 @@
 .gshow .gs-sum li .t { display: block; font-size: 11px; color: rgba(255,255,255,.6); }
 .gshow .gs-sum li .new { position: absolute; top: 4px; left: 5px; font-size: 10px; font-weight: 800; background: #ff4d6d; border-radius: 6px; padding: 0 4px; }
 .gshow .gs-sum li.g-rare { background: linear-gradient(180deg, rgba(176,124,255,.35), rgba(176,124,255,.1)); box-shadow: inset 0 0 0 1px rgba(196,160,255,.6); }
-.gshow .gs-sum li.g-myth { background: linear-gradient(180deg, rgba(255,40,70,.5), rgba(160,10,30,.14)); box-shadow: inset 0 0 0 2px #ff3b55; }
-.gshow .gs-sum li.g-legend { background: linear-gradient(180deg, rgba(255,201,60,.45), rgba(255,160,40,.12)); box-shadow: inset 0 0 0 2px #ffc93c, 0 0 18px rgba(255,190,60,.55); }
+.gshow .gs-sum li.g-myth { border: 2px solid transparent; background: linear-gradient(180deg, rgba(120,16,32,.88), rgba(62,12,26,.92)) padding-box, linear-gradient(135deg, #ff7a8a, #ff2e4d, #ffc2ca, #d81030) border-box; box-shadow: 0 0 16px rgba(255,50,78,.4); }
+.gshow .gs-sum li.g-legend { border: 2px solid transparent; background: linear-gradient(180deg, rgba(120,86,20,.86), rgba(58,38,14,.9)) padding-box, linear-gradient(135deg, #fff4bd, #ffc93c, #ff9d1c, #ffe88a) border-box; box-shadow: 0 0 18px rgba(255,190,60,.52); }
+/* 전설·신화 등장 무블러 스포트라이트 (filter: blur 미사용 — GPU 합성 전용) */
+.gshow .gs-reveal.leg::before { content: ''; position: absolute; left: 50%; top: 44%; width: min(560px, 95vw); height: min(560px, 95vw); transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; z-index: -1;
+  background: radial-gradient(circle, rgba(255,214,102,.32) 0%, rgba(255,170,48,.14) 34%, transparent 66%); animation: gsSpotIn .55s ease-out both; }
+.gshow .gs-reveal.leg.myth::before { background: radial-gradient(circle, rgba(255,90,112,.34) 0%, rgba(220,24,52,.16) 34%, transparent 66%); }
+@keyframes gsSpotIn { from { opacity: 0; transform: translate(-50%, -50%) scale(.72); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+/* 미세 3D 틸트(전설·신화 결과 카드) · 마그네틱 CTA (PC 마우스 전용, gachaShow.js가 CSS 변수만 갱신) */
+@media (hover: hover) and (pointer: fine) {
+  .gshow .gs-sum li.is-tilt { transform: perspective(520px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translate3d(0, -2px, 0); transition: transform .12s ease-out; }
+  .gshow .gs-btns button.big.is-mag { transform: translate3d(var(--mx, 0px), var(--my, 0px), 0); transition: transform .12s ease-out; }
+}
+/* 느린 PC(Iris Xe 등 lite-glass): 블러·스포트라이트·과한 발광 자동 해제 */
+html.lite-glass .gshow .gs-sum { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(18,28,58,.92); }
+html.lite-glass .gshow .gs-reveal.leg::before { display: none; }
+html.lite-glass .gshow .gs-sum li.g-myth { background: rgba(105,18,32,.92); border-color: #ff3b55; box-shadow: none; }
+html.lite-glass .gshow .gs-sum li.g-legend { background: rgba(96,68,18,.92); border-color: #ffc93c; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) {
+  .gshow, .gshow .gs-hint.pulse, .gshow .gs-reveal.pop, .gshow .gs-reveal.leg .big, .gshow .gs-reveal.leg .nm,
+  .gshow .gs-reveal.leg .sub, .gshow .gs-reveal .pic img.float, .gshow .gs-reveal.leg::before,
+  .gshow .gs-sum, .gshow .gs-sum li { animation: none !important; filter: none !important; opacity: 1 !important; transform: none !important; }
+  .gshow .gs-reveal.leg::before { transform: translate(-50%, -50%) !important; }
+}
 @media (max-width: 560px) {
   .gshow .gs-sum ul { gap: 5px; } .gshow .gs-sum li img { width: 40px; height: 40px; }
   .gshow .gs-reveal.leg .pic { width: 280px; height: 260px; }

@@ -60,6 +60,46 @@ function build() {
     else if (b.dataset.act === 'all') breakAll();
   });
   window.addEventListener('resize', () => { if (active) resize(); });
+  // 미세 3D 틸트(전설·신화 결과 카드 ±6°) & 마그네틱 버튼(±3px) — PC 마우스·일반 유리·모션 허용 시에만
+  const canFx = () => active
+    && !document.documentElement.classList.contains('lite-glass')
+    && matchMedia('(hover: hover) and (pointer: fine)').matches
+    && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let lastTilt = null, lastMag = null, fxRaf = 0, fxEv = null;
+  const clearTilt = () => { if (lastTilt) { lastTilt.classList.remove('is-tilt'); lastTilt.style.removeProperty('--rx'); lastTilt.style.removeProperty('--ry'); lastTilt = null; } };
+  const clearMag = () => { if (lastMag) { lastMag.classList.remove('is-mag'); lastMag.style.removeProperty('--mx'); lastMag.style.removeProperty('--my'); lastMag = null; } };
+  root.addEventListener('pointermove', (e) => {
+    fxEv = e;
+    if (fxRaf) return;
+    fxRaf = requestAnimationFrame(() => {
+      fxRaf = 0;
+      const ev = fxEv;
+      if (!ev || !canFx()) { clearTilt(); clearMag(); return; }
+      const card = ev.target.closest?.('.gs-sum li.g-legend, .gs-sum li.g-myth');
+      if (card) {
+        if (lastTilt && lastTilt !== card) clearTilt();
+        const r = card.getBoundingClientRect();
+        const px = Math.max(-1, Math.min(1, ((ev.clientX - r.left) / Math.max(1, r.width)) * 2 - 1));
+        const py = Math.max(-1, Math.min(1, ((ev.clientY - r.top) / Math.max(1, r.height)) * 2 - 1));
+        card.style.setProperty('--rx', `${(-py * 6).toFixed(2)}deg`);
+        card.style.setProperty('--ry', `${(px * 6).toFixed(2)}deg`);
+        card.classList.add('is-tilt');
+        lastTilt = card;
+      } else clearTilt();
+      const btn = ev.target.closest?.('.gs-btns button.big:not(:disabled)');
+      if (btn) {
+        if (lastMag && lastMag !== btn) clearMag();
+        const r = btn.getBoundingClientRect();
+        const dx = Math.max(-3, Math.min(3, (ev.clientX - (r.left + r.width / 2)) * 0.08));
+        const dy = Math.max(-3, Math.min(3, (ev.clientY - (r.top + r.height / 2)) * 0.12));
+        btn.style.setProperty('--mx', `${dx.toFixed(2)}px`);
+        btn.style.setProperty('--my', `${dy.toFixed(2)}px`);
+        btn.classList.add('is-mag');
+        lastMag = btn;
+      } else clearMag();
+    });
+  });
+  root.addEventListener('pointerleave', () => { clearTilt(); clearMag(); });
 }
 function resize() {
   // 1배로 고정: 빛·그러데이션 위주라 선명도 차이는 작고, 화면 배율 150%면 그릴 점이 2.25배 줄어 그래픽 카드 부담이 덜함 (12/15 그래픽 리셋 대비)

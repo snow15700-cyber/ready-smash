@@ -122,7 +122,12 @@ h1 { margin: 0; font-size: 24px; font-weight: 800; }
 .adm-why { white-space: normal; min-width: 10em; max-width: 22em; word-break: break-all; }
 
 /* ── 탭 (운영 · 사람 · 신고) ── */
-.adm-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.adm-tabs {
+  position: sticky; top: var(--adm-warn-h, 41px); z-index: 9;
+  display: flex; gap: 6px; flex-wrap: wrap;
+  padding: 8px 10px; margin: 0 -10px; border-radius: 16px;
+  background: rgba(14,26,58,.92); box-shadow: 0 6px 18px rgba(0,0,0,.22);
+}
 .adm-tabs a {
   color: #fff; text-decoration: none; font-weight: 700; padding: 8px 16px; border-radius: 999px;
   background: rgba(255,255,255,.08); border: 1px solid var(--glass-line);

@@ -218,6 +218,7 @@ function toggleUpdDay(sec) {
   const open = !sec.classList.contains('open');
   for (const d of $('upd-list').querySelectorAll('.upd-day.open')) { d.classList.remove('open'); d.querySelector('.upd-head').setAttribute('aria-expanded', 'false'); }
   if (open) { sec.classList.add('open'); sec.querySelector('.upd-head').setAttribute('aria-expanded', 'true'); sec.scrollIntoView({ block: 'nearest' }); }
+  syncUpdProg();
 }
 $('upd-list').addEventListener('click', (e) => {
   if (e.target.closest('[data-news]')) { playUI('click'); closeUpdates(); openNews(); return; } // ❄️ 대단장 다시 보기
@@ -230,15 +231,39 @@ $('upd-list').addEventListener('click', (e) => {
   closeUpdates();
   if (plazaApi.walkNear) plazaApi.walkNear(PARKING.gate, () => hud.toast('🚗 주차 빌딩에 도착! 건물을 누르면 출근길로 출발해요', 3200));
 });
+let updProgBar = null, updProgRaf = 0;
+function syncUpdProg() {
+  if (!updProgBar) return;
+  const box = $('upd-list');
+  const max = Math.max(0, box.scrollHeight - box.clientHeight);
+  updProgBar.style.transform = `scaleX(${max > 1 ? Math.min(1, Math.max(0, box.scrollTop / max)).toFixed(3) : 0})`;
+}
+function ensureUpdProg() {
+  if (updProgBar) return;
+  const box = $('upd-list');
+  const wrap = document.createElement('div');
+  wrap.className = 'upd-prog';
+  wrap.setAttribute('aria-hidden', 'true');
+  wrap.innerHTML = '<i></i>';
+  box.before(wrap);
+  updProgBar = wrap.firstElementChild;
+  box.addEventListener('scroll', () => {
+    if (updProgRaf) return;
+    updProgRaf = requestAnimationFrame(() => { updProgRaf = 0; syncUpdProg(); });
+  }, { passive: true });
+}
 $('btn-updates').addEventListener('click', async () => {
   playUI('click');
+  ensureUpdProg();
   $('upd-list').scrollTop = 0;
+  syncUpdProg();
   $('updates').classList.remove('hidden');
   $('upd-dot').classList.add('hidden');
   if (!updMod && !updRendered) $('upd-list').innerHTML = '<p class="note">불러오는 중…</p>';
   try {
     const m = await loadUpdates();
     renderUpdates(m);
+    syncUpdProg();
     try { localStorage.setItem(UPD_KEY, m.LATEST_UPDATE); } catch { /* 무시 */ }
   } catch {
     if (!updRendered) $('upd-list').innerHTML = '<p class="note">업데이트 내역을 불러오지 못했어요. 다시 열어 주세요</p>';

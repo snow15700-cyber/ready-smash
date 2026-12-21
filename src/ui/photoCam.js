@@ -21,6 +21,7 @@ import { plazaApi } from './plazaAddons.js';
 import { doEmote } from './plazaEmote.js';
 import { curScreen } from './screen.js';
 import { $, esc, game, world } from './state.js';
+import { enableWheelX } from '../util.js';
 
 // mode: 'back' 후면(1인칭) | 'self' 셀카 (이 탭에서 마지막으로 쓴 것) · timer: 3초 타이머 켬 · noTags: 이름표 숨김
 // zoom: 후면 망원 배율 · wasFp: 사진 찍기를 열기 전에 1인칭이었는지(닫으면 그대로) · shot: 방금 찍은 화면(캔버스)
@@ -254,6 +255,7 @@ posesEl.addEventListener('click', (e) => {
   const b = e.target.closest('[data-emo]');
   if (b) doEmote(b.dataset.emo);
 });
+enableWheelX(posesEl);
 addEventListener('keydown', (e) => {
   if (!ph.on || e.code !== 'Escape') return;
   e.stopPropagation();
