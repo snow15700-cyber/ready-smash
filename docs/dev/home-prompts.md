@@ -187,6 +187,38 @@
 
 ---
 
+## ❄️ 겨울 마을 (12/21 사용자: 마을 재디자인 — `village.md`)
+
+- 언덕 마을(위 V-1~V-7)을 대신함. **W-1과 W-2가 가장 중요**, 나머지는 배치를 고른 뒤에.
+- 배치 '가 호수 마을' 기준으로 씀. '나'나 '다'를 고르면 W-1·W-2의 배치 문장을 바꿔 다시 적음.
+- 공통 꼬리말의 `bright cheerful daylight` → `soft golden late-afternoon winter light, warm glowing windows, sky still bright`
+- 파일: `docs/dev/ref/home/W-1-winter-village.jpg`처럼 올리기.
+
+### W-1. 마을 전체 (가장 중요)
+`Wide three-quarter aerial view of a cozy snowy winter village on a very gentle slope, three low terraces only slightly higher than each other, houses arranged in half circles around a round frozen lake used as a skating rink, the inner ring has small one-room cottages, the middle ring family houses, the outer ring wide modern villas with big windows, thick soft snow on every roof, a clean plowed two-lane asphalt road with sidewalks loops smoothly around the lake and up through the terraces, low knee-high stone walls and snowy slopes instead of tall walls, snow-covered pine trees behind, on the open side of the circle a road crosses a small stone bridge over a frozen bay toward a distant campus plaza with a glass main building, a brick clock tower and a round fountain`
+
+### W-2. 위에서 본 배치도 (만들기용)
+`Top-down isometric game map of a snowy village: a round frozen lake in the center, a ring road around it, 8 small house lots in the first half circle, 8 medium lots in the second, 6 large lots in the third, two curved roads connecting the rings on both sides so there are no dead ends, one straight stone staircase through the middle, a sledding slope on one side, a small park with an outdoor ping pong table and a campfire, a lookout point at the top, a village gate and a road over a bridge leading to a small campus plaza at the corner, clean readable layout`
+
+### W-3. 사람 눈높이 찻길 (꾸밈·길 품질)
+`Eye-level view walking along a neatly plowed two-lane village road in winter, crisp curbs, sidewalks, a crosswalk, small snow banks along the edges, simple street lamps, low stone walls with snow caps, cozy snow-roofed houses with warm windows on one side, a frozen lake with a chubby round-headed toy figure character skating on the other side, the clock tower of a campus plaza far away`
+
+### W-4. 층별 집 3채 (나란히, 겨울 모습)
+`Three separate houses in a row on snow, a tiny one-room cottage, a medium family house with a porch, a wide modern villa with floor-to-ceiling windows and a small steaming outdoor hot tub, each with a small garage, thick snow on the roofs, icicles, chimney smoke, warm lit curtained windows, simple shapes that read well from far away`
+
+### W-5. 모이는 곳 모음
+`Four small winter village spots shown side by side as separate dioramas: a skating rink with a rail and benches, a gentle sledding hill with wooden sleds, a park corner with an outdoor ping pong table under a snowy pavilion next to a campfire with log seats, a lookout deck with a telescope`
+
+### W-6. 마을 문과 광장 가는 길
+`View from a wooden village gate with a small snack cart beside it, a plowed road curves down over a stone bridge across a frozen bay, at the end of the road a distant campus plaza with a glass main building, a brick clock tower, a round fountain and outdoor ping pong tables glows softly in the winter light`
+
+### 고른 그림 (겨울 마을)
+| 컷 | 파일 | 고른 까닭 |
+|---|---|---|
+| W-1 마을 전체 | (아직) | |
+
+---
+
 ## 나중 단계 (그 단계 시작할 때 프롬프트를 여기에 채움)
 - **1단계 👕 옷 세트**: 기존 '탁구 색 + 유리' 화면 안의 칸 3개라 그림은 **필요 없음**(원하면 화면 시안 스크린샷으로 고르기).
 - **2-2단계 🚗 차고 → 집 컷신**: 콘티 그림 5~6장(차고 문 열림 · 광장을 빠져나감 · 짧은 길 · 집 앞 도착 · 다 같이 내림).
