@@ -81,8 +81,9 @@ export function drawHud(g, W, H, { S, TUNE, camera, zoomCam, zoom, caught }) {
       if (p0.ok && p1.ok) {
         const lg = g.createLinearGradient(p0.x, p0.y, p1.x, p1.y); lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(1, 'rgba(255,255,255,.75)');
         g.lineWidth = 1.5; g.strokeStyle = lg; g.beginPath(); g.moveTo(p0.x, p0.y); g.lineTo(p1.x, p1.y); g.stroke();
-        g.font = UI(700, 13 * u); g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillStyle = 'rgba(255,255,255,.95)';
-        g.shadowColor = 'rgba(10,25,45,.6)'; g.shadowBlur = 4; g.fillText(`${Math.round(castDist(S.power))}m`, p1.x, p1.y - 12 * u); g.shadowBlur = 0;
+        g.font = UI(700, 13 * u); g.textAlign = 'center'; g.textBaseline = 'bottom';
+        g.lineJoin = 'round'; g.lineWidth = 3.5; g.strokeStyle = 'rgba(10,20,38,.78)'; g.strokeText(`${Math.round(castDist(S.power))}m`, p1.x, p1.y - 12 * u);
+        g.fillStyle = 'rgba(255,255,255,.95)'; g.fillText(`${Math.round(castDist(S.power))}m`, p1.x, p1.y - 12 * u);
       }
       g.restore();
     }
@@ -133,7 +134,7 @@ export function drawHud(g, W, H, { S, TUNE, camera, zoomCam, zoom, caught }) {
     g.beginPath(); g.rect(z.x - 1, z.y - 1, z.s + 2, z.s + 2); g.arc(cx, cy, r, 0, Math.PI * 2, true); g.fill('evenodd');
     g.lineWidth = 5; g.strokeStyle = S.alertT >= 0 ? '#FF8A1F' : 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(cx + jx, cy + jy, r, 0, 7); g.stroke();
     g.lineWidth = 1.5; g.strokeStyle = 'rgba(10,25,45,.4)'; g.beginPath(); g.arc(cx + jx, cy + jy, r + 3, 0, 7); g.stroke();
-    g.font = UI(700, 11); g.fillStyle = 'rgba(255,255,255,.85)'; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText('찌 확대', cx, z.y + 3);
+    g.font = UI(700, 11); g.textAlign = 'center'; g.textBaseline = 'top'; g.lineWidth = 3; g.lineJoin = 'round'; g.strokeStyle = 'rgba(10,16,30,.68)'; g.strokeText('찌 확대', cx, z.y + 3); g.fillStyle = 'rgba(255,255,255,.92)'; g.fillText('찌 확대', cx, z.y + 3);
     if (S.alertT >= 0) { const s = 1 + Math.sin(S.alertT * 40) * 0.08; g.save(); g.translate(cx, z.y + z.s * 0.28); g.scale(s, s); out('!', 0, 0, z.s * 0.32, '#FF8A1F', 8); g.restore(); }
   }
 
@@ -288,8 +289,9 @@ export function drawHud(g, W, H, { S, TUNE, camera, zoomCam, zoom, caught }) {
   if (S.mode === 'result' && S.result) drawResult(g, W, H, S, u);
 
   zoomAt(g, K, 0, 0);
-  g.font = UI(600, 12); g.fillStyle = 'rgba(255,255,255,.9)'; g.textAlign = 'left'; g.textBaseline = 'top';
-  g.fillText(`잡은 물고기 ${caught}마리`, 18, 52 + (+document.body.dataset.qmFish || 0)); // ⚡ 빠른 매치 판이 왼쪽 위에 있으면 그 아래로 (ui/quickMatch.js fishOffset)
+  g.font = UI(600, 12); g.textAlign = 'left'; g.textBaseline = 'top';
+  g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = 'rgba(10,20,38,.72)'; g.strokeText(`잡은 물고기 ${caught}마리`, 18, 52 + (+document.body.dataset.qmFish || 0));
+  g.fillStyle = 'rgba(255,255,255,.95)'; g.fillText(`잡은 물고기 ${caught}마리`, 18, 52 + (+document.body.dataset.qmFish || 0)); // ⚡ 빠른 매치 판이 왼쪽 위에 있으면 그 아래로 (ui/quickMatch.js fishOffset)
   g.restore();
 
   if (S.flash > 0) { g.fillStyle = `rgba(255,255,255,${S.flash * 0.5})`; g.fillRect(0, 0, W, H); }

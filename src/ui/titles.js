@@ -105,11 +105,17 @@ $('pane-title').addEventListener('click', async (e) => {
   const b = e.target.closest('button[data-title]');
   if (!b || b.disabled || titleBusy) return;
   playUI('click');
+  const nextTitle = b.dataset.title || null;
+  const prevTitle = myTitle();
   titleBusy = true;
+  if (account.player) account.player.title = nextTitle;
   renderTitles();
-  const r = await setTitle(b.dataset.title || null);
+  const r = await setTitle(nextTitle);
   titleBusy = false;
-  if (r.status === 'ok') setMsg(b.dataset.title ? `🏅 칭호 「${esc(titleText(b.dataset.title, myNemesis()))}」을(를) 달았어요` : '칭호를 뗐어요', true);
-  else setMsg(SHOP_MSG[r.status] || SHOP_MSG.error);
+  if (r.status === 'ok') setMsg(nextTitle ? `🏅 칭호 「${esc(titleText(nextTitle, myNemesis()))}」을(를) 달았어요` : '칭호를 뗐어요', true);
+  else {
+    if (account.player) account.player.title = prevTitle;
+    setMsg(SHOP_MSG[r.status] || SHOP_MSG.error);
+  }
   renderTitles();
 });

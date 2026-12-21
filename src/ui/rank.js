@@ -6,6 +6,7 @@ import { BIG_FISH, bfTierOfCm, fameDate, fameNames } from '../games/bigfish/fish
 import { playUI } from '../audio.js';
 import { closeWindow, show } from './screen.js';
 import { $, esc, tpill } from './state.js';
+import { flipList } from '../util.js';
 
 /* ───────── 랭킹 ───────── */
 const RANK = {
@@ -52,6 +53,7 @@ async function bfRows() {
 let fishKind = 'week';
 let rankKind = 'wins';
 let rankReq = 0;
+let lastListKind = '';
 async function showRank(kind = rankKind) {
   rankKind = kind;
   for (const k of ['wins', 'rally', 'fish', 'bf', 'cm']) $(`rank-tab-${k}`).classList.toggle('on', k === kind);
@@ -66,16 +68,19 @@ async function showRank(kind = rankKind) {
       + `<small class="cm-hint">${cmKind === 'fame' ? '60초를 버티면 이름을 남겨요 · ♾️ 무한모드 기록 순' : '60초 직전까지 버틴 기록 (일반 모드)'}</small>`;
   }
   const list = $('rank-list'), podium = $('rank-podium'), meBar = $('rank-me');
-  podium.innerHTML = '';
-  meBar.innerHTML = '';
-  list.innerHTML = Array.from({ length: 4 }, (_, i) => `<li class="msg-row" aria-hidden="true" style="padding:10px 12px;gap:10px"><span class="skel" style="width:28px;height:20px"></span><span class="skel" style="width:32px;height:32px;border-radius:50%"></span><span class="skel" style="flex:1;height:16px;opacity:${(1 - i * 0.16).toFixed(2)}"></span><span class="skel" style="width:52px;height:18px"></span></li>`).join('');
+  const sameKind = kind === lastListKind && !!list.querySelector('li[data-rk]');
+  if (!sameKind) {
+    podium.innerHTML = '';
+    meBar.innerHTML = '';
+    list.innerHTML = Array.from({ length: 4 }, (_, i) => `<li class="msg-row" aria-hidden="true" style="padding:10px 12px;gap:10px"><span class="skel" style="width:28px;height:20px"></span><span class="skel" style="width:32px;height:32px;border-radius:50%"></span><span class="skel" style="flex:1;height:16px;opacity:${(1 - i * 0.16).toFixed(2)}"></span><span class="skel" style="width:52px;height:18px"></span></li>`).join('');
+  }
   show('rank');
   const req = ++rankReq;
   const srvMe = kind === 'cm' || kind === 'bf' || kind === 'fish'; // 서버가 내 줄·내 순위를 알려 주는 것(09시·대어·월척)
   const cm = kind === 'cm' ? await cmRows() : kind === 'bf' ? await bfRows() : kind === 'fish' ? await fishRows() : null;
   const rows = srvMe ? cm?.rows : await getRanking(kind);
   if (req !== rankReq) return; // 그 사이 탭을 바꿨으면 버림
-  if (!rows) { list.innerHTML = '<li class="msg-row">랭킹을 불러오지 못했어요 (인터넷 연결 확인)</li>'; return; }
+  if (!rows) { lastListKind = ''; list.innerHTML = '<li class="msg-row">랭킹을 불러오지 못했어요 (인터넷 연결 확인)</li>'; return; }
   const myNick = account.loggedIn ? account.nick : null;
   const isMe = (r) => (srvMe ? !!r.me : r.nick === myNick); // 09시·대어·월척은 서버가 알려 줌 (옛 줄은 닉네임이 같아도 내 것이 아님)
   const who = (r) => r.who ?? esc(r.nick);
@@ -95,16 +100,25 @@ async function showRank(kind = rankKind) {
   }).join('');
   podium.classList.toggle('hidden', !rows.length);
 
-  // 4등부터: 목록
+  // 4등부터: 목록 (같은 탭 갱신이면 FLIP으로 순위 이동)
   const rest = rows.slice(3);
-  if (!rows.length) list.innerHTML = `<li class="msg-row">${RANK[kind].empty}</li>`;
-  else list.innerHTML = rest.map((r) => `<li class="${isMe(r) ? 'me' : ''}"><span class="no">${MEDAL[r.rank] || r.rank}</span>${av(r.nick)}`
-    + `<span class="who">${tpill(r.title, r.title_x)}${who(r)}${sub(r)}</span><span class="val">${r.value}<small>${unit}</small></span></li>`).join('');
+  const seen = new Map();
+  const keyFor = (r) => { const base = r.nick || '?'; const c = (seen.get(base) || 0) + 1; seen.set(base, c); return `${base}#${c}`; };
+  const writeList = () => {
+    if (!rows.length) list.innerHTML = `<li class="msg-row">${RANK[kind].empty}</li>`;
+    else list.innerHTML = rest.map((r) => `<li class="${isMe(r) ? 'me' : ''}" data-rk="${esc(keyFor(r))}"><span class="no">${MEDAL[r.rank] || r.rank}</span>${av(r.nick)}`
+      + `<span class="who">${tpill(r.title, r.title_x)}${who(r)}${sub(r)}</span><span class="val">${r.value}<small>${unit}</small></span></li>`).join('');
+  };
+  if (sameKind) flipList(list, 'li[data-rk]', (el) => el.dataset.rk, writeList);
+  else writeList();
+  lastListKind = rows.length ? kind : '';
 
   // 내 줄이 목록 아래쪽에 있으면 보이게 스크롤 (여러 칸이면 가장 높은 것)
-  list.scrollTop = 0;
-  const myRow = list.querySelector('li.me');
-  if (myRow) list.scrollTop = Math.max(0, myRow.offsetTop - list.clientHeight / 2 + myRow.offsetHeight / 2);
+  if (!sameKind) {
+    list.scrollTop = 0;
+    const myRow = list.querySelector('li.me');
+    if (myRow) list.scrollTop = Math.max(0, myRow.offsetTop - list.clientHeight / 2 + myRow.offsetHeight / 2);
+  }
 
   // 맨 아래: 내 순위
   const mine = srvMe ? account.loggedIn && cm.mine : myNick && rows.find((r) => r.nick === myNick);

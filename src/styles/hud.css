@@ -60,7 +60,14 @@
 #judge { position: absolute; top: 30%; left: 50%; transform: translate(-50%, -50%); font-size: 58px; font-weight: 700; letter-spacing: .02em; opacity: 0; white-space: nowrap;
   --g: 255,255,255; color: rgb(var(--g)); background: linear-gradient(180deg, #fff 15%, rgb(var(--g)) 85%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
   filter: drop-shadow(0 0 14px rgba(var(--g),.75)) drop-shadow(0 4px 10px rgba(0,0,0,.3)); }
-#judge.show { animation: pop .7s ease-out forwards; }
+#judge.show { animation: judgePop .72s var(--ease-out) forwards; }
+@keyframes judgePop {
+  0% { opacity: 0; transform: translate3d(-50%, -44%, 0) scale(.56); letter-spacing: .12em; }
+  18% { opacity: 1; transform: translate3d(-50%, -50%, 0) scale(1.16); letter-spacing: -.02em; }
+  34% { transform: translate3d(-50%, -50%, 0) scale(1); letter-spacing: .02em; }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(-50%, -62%, 0) scale(1); letter-spacing: .02em; }
+}
 #judge.perfect { --g: 62,224,122; font-size: 64px; }
 #judge.good { --g: 255,200,40; }
 #judge.bad { --g: 255,138,31; }
@@ -78,9 +85,10 @@
 #result { position: absolute; left: 0; right: 0; top: 38%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 18px 0 20px; color: #fff; animation: resultIn .45s var(--ease-spring); pointer-events: none; }
 #result.win { background: linear-gradient(90deg, transparent, rgba(255,150,40,.92) 20%, rgba(255,120,30,.95) 50%, rgba(255,150,40,.92) 80%, transparent); }
 #result.lose { background: linear-gradient(90deg, transparent, rgba(60,70,95,.88) 20%, rgba(50,58,82,.92) 50%, rgba(60,70,95,.88) 80%, transparent); }
-#result b { font-weight: normal; font-size: 56px; line-height: 1; text-shadow: 0 4px 0 rgba(0,0,0,.18); }
+#result b { font-weight: normal; font-size: 56px; line-height: 1; text-shadow: 0 4px 0 rgba(0,0,0,.18); animation: resultTitleIn .52s var(--ease-out) both; }
 #result span { font-size: 30px; opacity: .95; }
 @keyframes resultIn { 0% { opacity: 0; transform: translateY(-50%) scaleY(.3); } 100% { opacity: 1; transform: translateY(-50%); } }
+@keyframes resultTitleIn { 0% { opacity: 0; transform: scale(1.2); letter-spacing: .1em; } 60% { opacity: 1; transform: scale(.98); letter-spacing: -.01em; } 100% { opacity: 1; transform: none; letter-spacing: 0; } }
 @media (max-width: 600px) { #scoreboard { top: 64px; } .st-rally { min-width: 64px; padding: 4px 10px 6px; } .st-rally b { font-size: 30px; } .sbA { gap: 6px; padding: 12px 10px 5px; } #scoreboard .fc { width: 42px; height: 50px; font-size: 38px; line-height: 50px; } #scoreboard .fc.two { font-size: 26px; } #scoreboard .fc .fh span { height: 50px; } #scoreboard .fc .dn span { margin-top: -25px; } .sb-colon { font-size: 24px; line-height: 50px; } .sb-name { font-size: 11px; max-width: 70px; } #judge { font-size: 42px; } #judge.perfect { font-size: 47px; } #hint { font-size: 16px; } }
 
 /* 휴대폰: PC 안내, 온라인 버튼 잠금, 화면에서 밀어도 스크롤·확대 안 되게 */
@@ -230,7 +238,7 @@ body.intro #hud { visibility: hidden; }
 .t-now .ghost { padding: 4px 8px; font-size: 14px; }
 .t-now .t-count { margin-left: auto; white-space: nowrap; color: var(--muted); font-size: 13px; }
 .t-list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 2px 6px; }
-.t-list h4 { margin: 10px 2px 4px; font-weight: normal; font-size: 15px; color: var(--muted); }
+.t-list h4 { position: sticky; top: 0; z-index: 2; margin: 10px 0 4px; padding: 5px 8px 4px; font-weight: normal; font-size: 15px; color: rgba(255,255,255,.8); background: rgba(18,24,44,.92); border-radius: 8px; }
 .t-list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .t-list .ach { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 14px; background: #fff; box-shadow: 0 2px 0 #e6d7bb; }
 .t-list .ach:not(.got) { background: #f8f2e6; box-shadow: none; }
@@ -348,12 +356,13 @@ html.lite-glass .break-banner { backdrop-filter: none; -webkit-backdrop-filter: 
 #serve-cd b { font-size: 64px; line-height: 1; color: #fff; -webkit-text-stroke: 8px rgba(43,42,51,.55); paint-order: stroke fill; }
 #serve-cd small { margin-top: 4px; font-size: 16px; color: #fff; background: rgba(43,42,51,.6); padding: 3px 12px; border-radius: 999px; }
 #serve-cd.mine b { color: #ffc21a; -webkit-text-stroke-color: #fff; filter: drop-shadow(0 0 12px rgba(255,190,40,.6)); }
-#serve-cd.show { animation: serveCd 1s ease-out forwards; }
+#serve-cd.show { animation: serveCd 1s var(--ease-out) forwards; }
 @keyframes serveCd {
-  0% { opacity: 0; transform: translate(-50%, -50%) scale(1.5); }
-  18% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  0% { opacity: 0; transform: translate3d(-50%, -50%, 0) scale(1.62); }
+  16% { opacity: 1; transform: translate3d(-50%, -50%, 0) scale(.94); }
+  28% { transform: translate3d(-50%, -50%, 0) scale(1); }
   80% { opacity: 1; }
-  100% { opacity: .25; transform: translate(-50%, -50%) scale(.92); }
+  100% { opacity: .25; transform: translate3d(-50%, -50%, 0) scale(.92); }
 }
 /* 🟨 내 차례 테두리(2대2) · 🟥 찬스볼 경고(1대1·2대2) — B안 '선 + 안쪽 빛' (사용자 확정 12/17, game.js turnBorderFrame, modes.md 1장)
    그래픽 부담 0: 화면 전체 판 없이 가장자리 띠 4개 · 노랑·빨강 한 벌씩 처음에 그려 두고 투명도만 바꿈(다시 그리기 없음) · 흐림·큰 그림자 안 씀 */
@@ -378,3 +387,8 @@ html.lite-glass .break-banner { backdrop-filter: none; -webkit-backdrop-filter: 
 #turn-border[data-st="smash"] .rd i { animation: tbBlink .4s ease-in-out infinite alternate; } /* 1초 2.5번 (3번 넘지 않기) */
 @keyframes tbBlink { from { opacity: .25; } to { opacity: 1; } }
 @media (max-width: 600px) { #turn-border .tb { --w: 30px; } }
+@media (prefers-reduced-motion: reduce) {
+  #judge.show, #serve-cd.show, #result b { animation-name: hudReducedFade !important; letter-spacing: inherit !important; }
+  #result b { animation: none !important; opacity: 1 !important; transform: none !important; }
+}
+@keyframes hudReducedFade { 0% { opacity: 0; } 15%, 80% { opacity: 1; } 100% { opacity: 0; } }

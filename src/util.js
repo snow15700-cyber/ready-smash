@@ -106,3 +106,43 @@ export function countUp(el, from, to, { ms = 420, fmt = (v) => Math.round(v).toL
   write(prefix + fmt(a) + suffix);
   countRafs.set(el, requestAnimationFrame(step));
 }
+
+// ↔️ PC 마우스 휠 → 가로 스크롤 변환 (트랙패드 가로 스와이프는 그대로 둠)
+export function enableWheelX(el) {
+  if (!el || el._wheelX) return;
+  el._wheelX = true;
+  el.addEventListener('wheel', (e) => {
+    if (el.scrollWidth <= el.clientWidth + 1) return;
+    if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+    const prev = el.scrollLeft;
+    el.scrollLeft += e.deltaY;
+    if (el.scrollLeft !== prev) e.preventDefault();
+  }, { passive: false });
+}
+
+// 🔀 FLIP 자리 이동 애니메이션 (필터·정렬·순위 변동 시, prefers-reduced-motion이면 즉시 교체)
+export function flipList(container, selector, keyOf, mutate, { ms = 260, max = 40 } = {}) {
+  const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!container || reduced) { mutate(); return; }
+  const first = new Map();
+  let n = 0;
+  for (const el of container.querySelectorAll(selector)) {
+    const k = keyOf(el);
+    if (!k) continue;
+    first.set(k, el.getBoundingClientRect());
+    if (++n >= max) break;
+  }
+  mutate();
+  if (!first.size) return;
+  n = 0;
+  for (const el of container.querySelectorAll(selector)) {
+    const k = keyOf(el);
+    const a = k && first.get(k);
+    if (!a) continue;
+    const b = el.getBoundingClientRect();
+    const dx = a.left - b.left, dy = a.top - b.top;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+    el.animate?.([{ transform: `translate3d(${dx}px, ${dy}px, 0)` }, { transform: 'none' }], { duration: ms, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+    if (++n >= max) break;
+  }
+}

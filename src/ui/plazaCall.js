@@ -164,11 +164,37 @@ function whereText(p) {
 const repBtn = (nick) => (account.loggedIn ? `<button type="button" class="rep" data-rep="${esc(nick)}" title="신고하기" aria-label="${esc(nick)}님 신고하기">🚩</button>` : '');
 // 👤 손님 딱지 (N-01): 회원과 같은 이름이어도 구별되게
 const gTag = (p) => (p.guest ? '<em class="g-chip">손님</em>' : '');
+let whoQ = '';
+function ensureWhoShell(el) {
+  let inp = el.querySelector('#pz-who-q');
+  if (inp) return { h: el.querySelector('.pz-who-h'), inp, body: el.querySelector('.pz-who-body') };
+  el.innerHTML = '<h4 class="pz-who-h"></h4><input type="search" id="pz-who-q" class="pz-who-q hidden" placeholder="닉네임으로 찾기…" autocomplete="off" spellcheck="false"><div class="pz-who-body"></div>';
+  inp = el.querySelector('#pz-who-q');
+  inp.addEventListener('input', () => { whoQ = inp.value; pz.whoHtml = ''; renderWho(); });
+  inp.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      if (inp.value) { inp.value = ''; whoQ = ''; pz.whoHtml = ''; renderWho(); }
+      else toggleWho(false);
+      return;
+    }
+    e.stopPropagation();
+  });
+  return { h: el.querySelector('.pz-who-h'), inp, body: el.querySelector('.pz-who-body') };
+}
 export function renderWho() {
   const el = $('pz-who');
   if (el.classList.contains('hidden')) return;
+  const { h, inp, body } = ensureWhoShell(el);
   const st = pz.seat && tableState(pz.seat.t);
   const ppl = [...pz.people.values()].sort((a, b) => a.nick.localeCompare(b.nick, 'ko'));
+  const total = ppl.length + pz.kimPpl.length + pz.playing.length + 1;
+  h.textContent = `👥 지금 광장에 ${total}명`;
+  const showFilter = total >= 2;
+  inp.classList.toggle('hidden', !showFilter);
+  if (!showFilter && whoQ) { whoQ = ''; inp.value = ''; }
+  const q = whoQ.trim().toLowerCase();
+  const matchNick = (nick) => !q || String(nick || '').toLowerCase().includes(q);
   const row = (p) => {
     if (p.kim) return `<li><span class="who"><b>${esc(p.nick)}${gTag(p)}</b><small>${whereText(p)}</small></span></li>`;
     const ad = adRow(p);
@@ -181,25 +207,31 @@ export function renderWho() {
   };
   // 🙈 숨긴 사람 (E-14): 아래 칸에 따로 + [다시 보이기]
   const hidRow = (p) => `<li class="who-hid"><span class="who"><b>${esc(p.nick)}${gTag(p)}</b><small>내 화면에서 안 보여요</small></span><button type="button" data-unhide="${esc(p.id)}">다시 보이기</button>${repBtn(p.nick)}</li>`;
-  const shown = ppl.filter((p) => !p.hid), hid = ppl.filter((p) => p.hid);
-  const me = `<li><span class="who"><b>${esc(myNick())} (나)${account.loggedIn ? '' : '<em class="g-chip">손님</em>'}</b><small>${pz.seat ? `🏓 ${pz.seat.t + 1}번 탁구대` : '광장'}</small></span></li>`;
+  const shown = ppl.filter((p) => !p.hid && matchNick(p.nick));
+  const hid = ppl.filter((p) => p.hid && matchNick(p.nick));
+  const playing = pz.playing.filter((p) => matchNick(p.nick));
+  const kimPpl = pz.kimPpl.filter((p) => matchNick(p.nick));
+  const meShow = matchNick(myNick());
+  const me = meShow ? `<li><span class="who"><b>${esc(myNick())} (나)${account.loggedIn ? '' : '<em class="g-chip">손님</em>'}</b><small>${pz.seat ? `🏓 ${pz.seat.t + 1}번 탁구대` : '광장'}</small></span></li>` : '';
   // 🏓 경기 중인 선수 (광장 채널 밖, plaza.js playingPpl): 'vs ○○와 탁구 중' + [👀 관전하기] = 그 탁구대 누르기
   const playRow = (p) => {
     const vs = p.vs.length ? `vs ${p.vs.join('·')}${waGwa(p.vs.at(-1))} 탁구 중` : '탁구 중';
     return `<li><span class="who"><b>${esc(p.nick)}</b><small>🏓 ${p.t != null ? `${p.t + 1}번 탁구대 · ` : ''}${esc(vs)}</small></span>`
       + (p.t != null ? `<button type="button" data-watch="${p.t}">👀 관전하기</button>` : '') + repBtn(p.nick) + '</li>';
   };
-  const html = `<h4>👥 지금 광장에 ${ppl.length + pz.kimPpl.length + pz.playing.length + 1}명</h4><ul>${me}${shown.map(row).join('')}${pz.playing.map(playRow).join('')}${pz.kimPpl.map(row).join('')}</ul>`
+  const mainRows = `${me}${shown.map(row).join('')}${playing.map(playRow).join('')}${kimPpl.map(row).join('')}`;
+  const html = (mainRows ? `<ul>${mainRows}</ul>` : (q && !hid.length ? `<p>'${esc(whoQ.trim())}'에 맞는 사람이 없어요</p>` : ''))
     + (hid.length ? `<h4 class="who-hid-h">🙈 숨긴 사람 ${hid.length}명</h4><ul>${hid.map(hidRow).join('')}</ul>` : '')
     + (st ? '' : '<p>탁구대에 서 있으면 [🏓 초대] 버튼이 생겨요</p>')
     + '<p>숨기면 내 화면에서만 캐릭터·이름표·말풍선·채팅이 안 보여요</p>'
     + (account.loggedIn ? '<p>🚩 = 운영자에게 신고 (욕설·도배·사칭 등)</p>' : '');
-  if (html !== pz.whoHtml) el.innerHTML = html;
+  if (html !== pz.whoHtml) body.innerHTML = html;
   pz.whoHtml = html;
 }
 function toggleWho(show = $('pz-who').classList.contains('hidden')) {
   const el = $('pz-who'), top = document.querySelector('.pz-top');
   el.classList.toggle('hidden', !show);
+  if (!show) { whoQ = ''; const inp = el.querySelector('#pz-who-q'); if (inp) inp.value = ''; }
   if (show && top && el.offsetParent) el.style.top = `${(top.getBoundingClientRect().bottom - el.offsetParent.getBoundingClientRect().top) / (el.currentCSSZoom || 1) + 8}px`; // 알약 바로 아래 (휴대폰은 두 줄일 수 있음)
   pz.whoHtml = '';
   renderWho();

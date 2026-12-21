@@ -14,7 +14,7 @@ import { markStep } from './firstSteps.js';
 import { clearUnseen, peekUnseen, saveUnseen } from '../gachaUnseen.js';
 import { initOutfitSets, lookWith, renderOutfitSets, resetOutfitSets } from './outfitSetsBar.js';
 import { CUT_RALLY, CUT_SCORE } from '../match.js';
-import { countUp } from '../util.js';
+import { countUp, enableWheelX, flipList } from '../util.js';
 
 // 뽑기 연출(src/gachaShow.js + gachaShow.css)은 꾸미기를 열 때 미리 불러 두고, 뽑기를 누를 때 사용
 let gachaMod = null, gachaLoad = null;
@@ -173,6 +173,7 @@ function renderChips() {
     + '<div class="chip-row">' + GROUPS[closetGroup].cats.filter((cat) => cat === closetCat || cats.includes(cat)).map((cat) =>
       `<button class="${cat === closetCat ? 'on' : ''}" data-cat="${cat}">${CAT_ICON[cat] || ''} ${CATS[cat].name}</button>`,
     ).join('') + '</div>';
+  enableWheelX($('cat-chips').querySelector('.chip-row'));
 }
 // 각 칸에서 크리스마스 한정을 맨 위에 따로 모으고 줄을 그어 구별 (사용자 확정 12/12)
 function withXmasTop(list, card) {
@@ -202,13 +203,18 @@ function renderGrid() {
   const on = equipped(myEquip(), closetCat)?.id;
   const list = ITEMS.filter((i) => inGroup(i, closetCat)).sort((a, b) => (owns(b.id) - owns(a.id)) || (a.grade === 'default' ? -1 : b.grade === 'default' ? 1 : 0));
   let idx = 0;
-  $('item-grid').innerHTML = list.length ? withXmasTop(list, (it) => {
-    const have = owns(it.id), isOn = it.id === on;
-    const cls = ['card', `g-${it.grade}`, isOn ? 'on' : '', it.id === selId ? 'sel' : '', have ? '' : 'locked', anim ? 'stagger-in' : ''].filter(Boolean).join(' ');
-    const st = anim ? ` style="--i:${Math.min(idx++, 11)}"` : '';
-    const corner = isOn ? `<span class="corner on">${ic('check')}</span>` : have ? '' : `<span class="corner">${ic('lock')}</span>`;
-    return `<li class="${cls}" data-id="${it.id}"${st}>${cardRevHtml(it, have, isOn)}${corner}${swatch(it)}<span class="nm">${esc(it.name)}</span><i class="bar"></i></li>`;
-  }) : '<li class="empty-msg">곧 열려요!</li>';
+  const grid = $('item-grid');
+  const write = () => {
+    grid.innerHTML = list.length ? withXmasTop(list, (it) => {
+      const have = owns(it.id), isOn = it.id === on;
+      const cls = ['card', `g-${it.grade}`, isOn ? 'on' : '', it.id === selId ? 'sel' : '', have ? '' : 'locked', anim ? 'stagger-in' : ''].filter(Boolean).join(' ');
+      const st = anim ? ` style="--i:${Math.min(idx++, 11)}"` : '';
+      const corner = isOn ? `<span class="corner on">${ic('check')}</span>` : have ? '' : `<span class="corner">${ic('lock')}</span>`;
+      return `<li class="${cls}" data-id="${it.id}"${st}>${cardRevHtml(it, have, isOn)}${corner}${swatch(it)}<span class="nm">${esc(it.name)}</span><i class="bar"></i></li>`;
+    }) : '<li class="empty-msg">곧 열려요!</li>';
+  };
+  if (anim) write();
+  else flipList(grid, 'li[data-id]', (el) => el.dataset.id, write);
 }
 
 // 😀 감정표현 (emotes.md 2단계): 위에 고른 4칸, 아래에 감정표현 카드(칸에 든 것은 칸 번호). 일반 → 고급 → 전설 순
@@ -219,13 +225,18 @@ function renderEmoteGrid() {
   const slots = emoteSlots(myEquip());
   const list = ITEMS.filter((i) => inGroup(i, 'emote')).sort((a, b) => (owns(b.id) - owns(a.id)) || (gOrder[a.grade] - gOrder[b.grade]) || (a.no - b.no));
   let idx = 0;
-  $('item-grid').innerHTML = withXmasTop(list, (it) => {
-    const have = owns(it.id), n = slots.indexOf(it.id), isOn = n >= 0;
-    const cls = ['card', `g-${it.grade}`, isOn ? 'on' : '', it.id === selId ? 'sel' : '', have ? '' : 'locked', anim ? 'stagger-in' : ''].filter(Boolean).join(' ');
-    const st = anim ? ` style="--i:${Math.min(idx++, 11)}"` : '';
-    const corner = isOn ? `<span class="corner on num">${n + 1}</span>` : have ? '' : `<span class="corner">${ic('lock')}</span>`;
-    return `<li class="${cls}" data-id="${it.id}"${st}>${cardRevHtml(it, have, isOn)}${corner}${swatch(it)}<span class="nm">${esc(it.name)}</span><i class="bar"></i></li>`;
-  });
+  const grid = $('item-grid');
+  const write = () => {
+    grid.innerHTML = withXmasTop(list, (it) => {
+      const have = owns(it.id), n = slots.indexOf(it.id), isOn = n >= 0;
+      const cls = ['card', `g-${it.grade}`, isOn ? 'on' : '', it.id === selId ? 'sel' : '', have ? '' : 'locked', anim ? 'stagger-in' : ''].filter(Boolean).join(' ');
+      const st = anim ? ` style="--i:${Math.min(idx++, 11)}"` : '';
+      const corner = isOn ? `<span class="corner on num">${n + 1}</span>` : have ? '' : `<span class="corner">${ic('lock')}</span>`;
+      return `<li class="${cls}" data-id="${it.id}"${st}>${cardRevHtml(it, have, isOn)}${corner}${swatch(it)}<span class="nm">${esc(it.name)}</span><i class="bar"></i></li>`;
+    });
+  };
+  if (anim) write();
+  else flipList(grid, 'li[data-id]', (el) => el.dataset.id, write);
 }
 const gOrder = { common: 0, rare: 1, legend: 2, myth: 3 };
 function renderSlots() {
@@ -586,11 +597,20 @@ window.__gachaTest = {
 };
 
 async function doEquip(it) {
+  const prevEquip = account.player?.equip ? { ...account.player.equip } : null;
+  const nextVal = it.grade === 'default' ? null : it.id;
   shopBusy = true;
   setMsg('');
+  if (account.player) {
+    const nextEquip = { ...(account.player.equip || {}) };
+    if (nextVal == null) delete nextEquip[it.cat];
+    else nextEquip[it.cat] = nextVal;
+    account.player.equip = nextEquip;
+  }
+  select(null);
   renderDress();
   // 기본 아이템은 '장착 해제'로 저장한다
-  const r = await equipItem(it.cat, it.grade === 'default' ? null : it.id);
+  const r = await equipItem(it.cat, nextVal);
   shopBusy = false;
   if (r.status === 'ok') {
     markStep('closet'); // 🧭 처음 할 일
@@ -600,8 +620,10 @@ async function doEquip(it) {
       setMsg(`${ic('sparkle')} 세트 「${esc(st.set.name)}」${st.full ? ' 완전' : ''} 완성! ${setBonusText(st.set, st.full)}`, true);
       runAchCheck(300); // 세트 칭호
     } else setMsg(`✔ ${esc(it.name)} 장착!`, true);
+  } else {
+    if (account.player && prevEquip) account.player.equip = prevEquip;
+    setMsg(SHOP_MSG[r.status] || SHOP_MSG.error);
   }
-  else setMsg(SHOP_MSG[r.status] || SHOP_MSG.error);
   select(null);
   renderDress();
 }

@@ -8,7 +8,13 @@
 .tu-pic:empty { display: none; }
 #howto .tu-list { margin: 2px 0 4px; padding-left: 20px; line-height: 1.6; font-size: 15px; color: #fff; }
 .tu-list li { margin: 3px 0; }
-.gx .tu-list b { color: #ffd36b; }
+.gx .tu-list b, .gx .tu-more b { color: #ffd36b; }
+.tu-extra:empty { display: none; }
+.tu-more { margin: 2px 0 4px; padding: 8px 12px; border-radius: 12px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.16); }
+.tu-more summary { cursor: pointer; font: 600 13.5px var(--font-ui, system-ui); color: rgba(255,255,255,.86); list-style-position: inside; user-select: none; }
+.tu-more summary:hover, .tu-more[open] summary { color: #ffd36b; }
+.tu-more ul { margin: 6px 0 2px; padding-left: 20px; line-height: 1.58; font-size: 14px; color: rgba(255,255,255,.92); }
+.tu-more li { margin: 3px 0; }
 #howto .tu > .big { flex: none; }
 .tu-tabs button { padding: 0 10px; }
 /* 🏓 탁구 탭 그림: 마우스가 아래→위로 가는 도중에 딸깍(왼쪽 버튼 주황) → 누른 자리부터 위로 글자 고르듯 파란 띠. 2.2초 반복, CSS만 */

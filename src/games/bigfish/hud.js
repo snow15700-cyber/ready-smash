@@ -340,6 +340,8 @@ export function drawHud(g, W, H, G, world) {
     g.font = UI(800, port ? 11.5 : 13); g.fillStyle = 'rgba(255,255,255,.88)'; g.textAlign = 'center'; g.textBaseline = 'middle';
     const bet = G.run?.caught.length ? ` · 걸어 둔 ${G.run.caught.map((a) => REWARDS[a]).join(' ')}` : '';
     const titleTxt = R.tut ? `📖 ${R.a + 1}막 연습 · ${S.bpm} BPM${bet}` : `🐋 ${R.a + 1}막 ${REWARDS[R.a]} · ${S.bpm} BPM${bet}`;
+    g.lineJoin = 'round'; g.strokeStyle = 'rgba(8,18,38,.72)'; g.lineWidth = 3;
+    g.strokeText(titleTxt, W / 2, y + (port ? 13 : 15), w + padX * 1.6);
     g.fillText(titleTxt, W / 2, y + (port ? 13 : 15), w + padX * 1.6);
     const n = R.need + 1, y2 = y + (port ? 34 : 42);
     g.fillStyle = 'rgba(255,255,255,.25)'; rr(g, x, y2 - 3, w, 6, 3); g.fill();
@@ -349,6 +351,7 @@ export function drawHud(g, W, H, G, world) {
       const px = x + (w * i) / (n - 1), done = i <= R.depth;
       g.fillStyle = done ? '#7fe3a0' : 'rgba(255,255,255,.55)'; g.beginPath(); g.arc(px, y2, port ? 5 : 6, 0, 7); g.fill();
       g.font = UI(700, port ? 10 : 11); g.fillStyle = done ? '#fff' : 'rgba(255,255,255,.72)';
+      g.lineWidth = 2.5; g.strokeText(depthLabel(i, R.need), px, y2 + (port ? 12 : 14));
       g.fillText(depthLabel(i, R.need), px, y2 + (port ? 12 : 14));
     }
     g.font = UI(400, (port ? 15 : 17) + hv * 1.2 + beatK * hv * 0.8); g.fillText(hv > 2 ? '🔥' : '🐟', x + w * fill, y2 - (port ? 10 : 12) - beatK * Math.min(2, hv)); // 가까워질수록 크게 · 박마다 통통
@@ -417,9 +420,11 @@ function drawCine(g, W, H, G) {
     g.globalAlpha = 1;
   }
   if (bar > 12) {
-    g.font = UI(600, Math.max(11, 14 * u)); g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(255,255,255,.72)';
+    g.font = UI(600, Math.max(11, 14 * u)); g.textAlign = 'right'; g.textBaseline = 'middle';
     const skipNote = G.net && G.humans.length > 1 && C.skips?.size ? ` (${C.skips.size}/${G.humans.length})` : '';
-    g.fillText(`클릭 / 스페이스로 건너뛰기 ▶▶${skipNote}`, W - 20 * u, H - bar / 2);
+    const txt = `클릭 / 스페이스로 건너뛰기 ▶▶${skipNote}`;
+    g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = 'rgba(8,14,28,.72)'; g.strokeText(txt, W - 20 * u, H - bar / 2);
+    g.fillStyle = 'rgba(255,255,255,.88)'; g.fillText(txt, W - 20 * u, H - bar / 2);
   }
   let fade = C.kind === 'encounter'
     ? Math.max(0, 1 - t / 0.28) // 조우 컷 끝은 분할로 자연스럽게 이어짐 (하얀 번쩍 없음)

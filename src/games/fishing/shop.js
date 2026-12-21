@@ -12,7 +12,7 @@ import { CATCH, SPECIES, scoreOfCm, sizeTier } from './rules.js';
 import { BAG_MAX, BIG_FISH, MARKET_FISH, bagCount, history, nextLabel, periodLabel, priceOf, sellPlan, stars } from './market.js';
 import { modelImage } from './dex.js';
 import { playUI } from '../../audio.js';
-import { countUp } from '../../util.js';
+import { countUp, enableWheelX } from '../../util.js';
 
 const css = `
 #fshop { position: fixed; inset: 0; z-index: 80; display: none; align-items: center; justify-content: center; background: rgba(8,16,34,.55); font-family: 'Pretendard Variable', system-ui, sans-serif; color: #fff; }
@@ -78,9 +78,9 @@ const css = `
 /* 휴대폰: 그래프 → 종류는 옆으로 밀어 보는 줄 → 한 마리씩 */
 @media (max-width: 640px) {
   #fshop .bwrap { grid-template-columns: minmax(0, 1fr); }
-  #fshop .ticks { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+  #fshop .ticks { display: flex; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; padding-bottom: 2px; }
   #fshop .ticks .hd { display: none; }
-  #fshop .tk { flex: none; grid-template-columns: 26px auto auto; margin: 0; }
+  #fshop .tk { flex: none; grid-template-columns: 26px auto auto; margin: 0; scroll-snap-align: start; }
   #fshop .tk .sig, #fshop .chart .ttl .msg, #fshop .ones .hd span:last-child { display: none; }
   #fshop .foot { flex-wrap: wrap; } #fshop .all { flex: 1; }
 }
@@ -113,6 +113,7 @@ function build() {
     <div class="body"><div class="chart"></div><div class="bwrap"><div class="ticks"></div><div class="ones"></div></div></div>
     <div class="foot"><div class="boss"><span>🧑‍🍳</span><span class="say"></span></div><button class="all" type="button"></button></div></div>`;
   document.body.appendChild(el); watchIcons(el);
+  enableWheelX(el.querySelector('.ticks'));
   for (const ev of ['pointerdown', 'pointerup', 'keydown']) el.addEventListener(ev, (e) => e.stopPropagation());
   el.addEventListener('click', (e) => {
     if (e.target === el || e.target.closest('.x')) return closeShop();

@@ -23,7 +23,8 @@ export async function renderPeople(box, ctx) {
     <section class="adm-card">
       <h2>👥 사람 찾기</h2>
       <form class="adm-search" id="adm-q-form">
-        <input class="adm-input" id="adm-q" value="${esc(query)}" placeholder="닉네임 일부 (비우면 최근 접속 30명)" autocomplete="off" spellcheck="false">
+        <input class="adm-input" id="adm-q" list="adm-q-list" value="${esc(query)}" placeholder="닉네임 일부 (비우면 최근 접속 30명)" autocomplete="off" spellcheck="false">
+        <datalist id="adm-q-list"></datalist>
         <button class="adm-btn blue" type="submit">찾기</button>
       </form>
       <div id="adm-q-body"><p class="adm-dim">불러오는 중…</p></div>
@@ -47,6 +48,11 @@ async function search(box, ctx) {
 function drawRows(box) {
   const body = box.querySelector('#adm-q-body');
   if (!body) return;
+  const dl = box.querySelector('#adm-q-list');
+  if (dl && rows.length) {
+    const nicks = [...new Set(rows.map((p) => p.nick).filter(Boolean))];
+    dl.innerHTML = nicks.map((n) => `<option value="${esc(n)}"></option>`).join('');
+  }
   if (!rows.length) { body.innerHTML = `<p class="adm-dim">${query ? `'${esc(query)}'이(가) 들어간 닉네임이 없어요.` : '아직 회원이 없어요.'}</p>`; return; }
   body.innerHTML = `
     <p class="adm-dim">${query ? `'${esc(query)}' 찾은 결과` : '최근 접속한 순서'} · ${rows.length}명${rows.length >= 30 ? ' (최대 30명까지 보여요)' : ''} · 손님은 회원이 아니라 안 나와요</p>

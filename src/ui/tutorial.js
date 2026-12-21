@@ -149,6 +149,7 @@ inner.querySelector('.tu-body').innerHTML = `
   <b class="howto-title tu-title"></b>
   <div class="tu-pic"></div>
   <ul class="tu-list"></ul>
+  <div class="tu-extra"></div>
   <p class="note tu-ear">🎧 이어폰을 끼고 즐겨 보세요</p>`;
 
 export function showTutorialTab(i = 0) {
@@ -157,7 +158,13 @@ export function showTutorialTab(i = 0) {
   box.querySelectorAll('.tu-tabs button').forEach((b, j) => b.classList.toggle('on', j === i));
   box.querySelector('.tu-title').textContent = t.title;
   box.querySelector('.tu-pic').innerHTML = t.pic === 'swing' ? SWING : '';
-  box.querySelector('.tu-list').innerHTML = t.items.map((s) => `<li>${s}</li>`).join('');
+  const fold = t.items.length > 4;
+  const main = fold ? t.items.slice(0, 3) : t.items;
+  const rest = fold ? t.items.slice(3) : [];
+  box.querySelector('.tu-list').innerHTML = main.map((s) => `<li>${s}</li>`).join('');
+  box.querySelector('.tu-extra').innerHTML = rest.length
+    ? `<details class="tu-more"><summary>자세히·심화 팁 더 보기 (${rest.length}개)</summary><ul>${rest.map((s) => `<li>${s}</li>`).join('')}</ul></details>`
+    : '';
   box.querySelector('.tu-ear').classList.toggle('hidden', t.pic !== 'swing');
   box.querySelector('.tu-body').scrollTop = 0;
 }

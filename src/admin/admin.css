@@ -62,9 +62,9 @@ h1 { margin: 0; font-size: 24px; font-weight: 800; }
 .adm-kv { width: 100%; border-collapse: collapse; }
 .adm-kv th, .adm-kv td { text-align: left; padding: 8px 6px; border-top: 1px solid rgba(255,255,255,.12); vertical-align: middle; }
 .adm-kv th { width: 42%; font-weight: 600; opacity: .9; }
-.adm-scroll { overflow-x: auto; }
+.adm-scroll { overflow: auto; max-height: 62vh; }
 .adm-tbl { width: 100%; border-collapse: collapse; font-size: 14px; white-space: nowrap; }
-.adm-tbl th { text-align: left; font-weight: 600; opacity: .8; padding: 6px 8px; border-bottom: 1px solid var(--glass-line); }
+.adm-tbl th { position: sticky; top: 0; z-index: 2; background: rgba(20,38,82,.95); text-align: left; font-weight: 600; opacity: .95; padding: 8px; border-bottom: 1px solid var(--glass-line); }
 .adm-tbl td { padding: 8px; border-bottom: 1px solid rgba(255,255,255,.1); vertical-align: middle; }
 .adm-tbl tr.live td { background: rgba(255,255,255,.06); }
 

@@ -6,6 +6,7 @@ import { playUI } from '../audio.js';
 import { ic } from '../icons.js';
 import { closeFourCut, fourCutOpen, openFourCut } from './fourcutMaker.js';
 import { hud } from './hud.js';
+import { openLightbox } from './lightbox.js';
 
 export const ALBUM_MAX = 30;
 const DB = 'smash-photos', STORE = 'shots';
@@ -213,6 +214,11 @@ q('.pa-4cut').addEventListener('click', () => { playUI('click'); startPick(); })
 q('.pa-pcancel').addEventListener('click', () => { playUI('click'); al.pick = null; syncPick(); });
 q('.pa-pgo').addEventListener('click', () => { playUI('click'); goFourCut(); });
 q('.pa-back').addEventListener('click', () => { playUI('click'); renderGrid(); });
+imgEl.addEventListener('click', () => {
+  if (!al.cur) return;
+  playUI('click');
+  openLightbox({ src: urlOf(al.cur), type: 'image', alt: '앨범 사진', caption: 'Esc 또는 바깥 클릭으로 닫기' });
+});
 q('.pa-save').addEventListener('click', () => { if (!al.cur) return; playUI('click'); saveBlob(al.cur.blob, fileName(new Date(al.cur.id), 'jpg')); });
 q('.pa-copy').addEventListener('click', () => { if (!al.cur) return; playUI('click'); copyBlob(al.cur.blob); });
 q('.pa-del').addEventListener('click', async () => {

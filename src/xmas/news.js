@@ -4,6 +4,7 @@
 import { watchIcons } from '../emojiIcons.js';
 import { playUI } from '../audio.js';
 import { SEASON_XMAS } from './flag.js';
+import { openLightbox } from '../ui/lightbox.js';
 import { plazaApi } from '../ui/plazaAddons.js';
 import { hud } from '../ui/hud.js';
 import { BF_DOCK, PARKING, PIER } from '../campusLayout.js';
@@ -85,15 +86,27 @@ function build() {
   for (const img of el.querySelectorAll('img')) img.addEventListener('load', () => img.classList.add('on'));
   for (const v of el.querySelectorAll('video')) v.addEventListener('playing', () => v.classList.add('on'));
   // 밀어 넘기기 (폰·터치패드 끌기)
-  let sx = null;
+  let sx = null, moved = false;
   const view = $q('.xn-view');
-  view.addEventListener('pointerdown', (e) => { sx = e.clientX; });
+  view.addEventListener('pointerdown', (e) => { sx = e.clientX; moved = false; });
+  view.addEventListener('pointermove', (e) => { if (sx != null && Math.abs(e.clientX - sx) > 10) moved = true; });
   view.addEventListener('pointerup', (e) => {
     if (sx == null) return;
     const dx = e.clientX - sx; sx = null;
     if (Math.abs(dx) > 40) go(page + (dx < 0 ? 1 : -1));
   });
   view.addEventListener('pointercancel', () => { sx = null; });
+  view.addEventListener('click', (e) => {
+    if (moved) return;
+    const pic = e.target.closest('.xn-pic');
+    if (!pic) return;
+    const v = pic.querySelector('video'), img = pic.querySelector('img');
+    const src = v ? (v.currentSrc || v.src || v.dataset.src) : (img?.currentSrc || img?.src || img?.dataset.src);
+    if (!src) return;
+    playUI('click');
+    const title = pic.closest('.xn-card')?.querySelector('b')?.textContent?.trim() || '';
+    openLightbox({ src, type: v ? 'video' : 'image', alt: title, caption: title });
+  });
   window.addEventListener('keydown', (e) => {
     if (el.classList.contains('hidden')) return;
     if (e.key === 'ArrowRight') go(page + 1);

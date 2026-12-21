@@ -24,6 +24,7 @@ import './ui/firstSteps.js'; // 🧭 처음 할 일 카드 (새로 가입한 회
 import { goalDebug } from './ui/teamGoal.js'; // 🤝 다 같이 목표 (accounts.md 8-2)
 import './ui/plaza.js';
 import './ui/soundBtn.js';
+import './ui/cmdPalette.js'; // ⌘ Ctrl+K 빠른 이동 커맨드 팔레트
 import { autoLogin, buyItem, equipItem, gacha, myEquip, testBan, testCoins } from './account.js';
 import { initAudio, playUI, setEcho, setListener, setQuiet } from './audio.js';
 import { applyLook, arenaOf, ballOf, tableOf } from './items.js';

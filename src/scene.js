@@ -77,6 +77,7 @@ function drawTag(tag, text, on, title, gold, t, guest = false) {
   g.roundRect((c.width - w) / 2, 110, w, 100, 50);
   g.fill();
   g.fillStyle = on ? '#2b2a33' : '#ffffff';
+  if (!on) { g.strokeStyle = 'rgba(14,18,30,.58)'; g.lineWidth = 4; g.lineJoin = 'round'; g.strokeText(text, c.width / 2, 164, 470); }
   g.fillText(text, c.width / 2, 164, 470);
   tag.material.map.needsUpdate = true;
 }
@@ -88,8 +89,13 @@ function drawGuestName(g, c, text, on) {
   g.fillStyle = on ? 'rgba(255,214,61,0.95)' : 'rgba(43,42,51,0.55)';
   g.beginPath(); g.roundRect(x0, 110, w, 100, 50); g.fill();
   g.textAlign = 'left';
-  g.font = 'bold 64px Jua, sans-serif'; g.fillStyle = on ? '#2b2a33' : '#ffffff'; g.fillText(text, x0 + 28, 164, nw * k);
-  g.font = 'bold 40px Jua, sans-serif'; g.fillStyle = on ? '#6b5a1a' : '#c9cdd8'; g.fillText('손님', x0 + 28 + (nw + gap) * k, 168, sw * k);
+  if (!on) { g.strokeStyle = 'rgba(14,18,30,.58)'; g.lineJoin = 'round'; }
+  g.font = 'bold 64px Jua, sans-serif'; g.fillStyle = on ? '#2b2a33' : '#ffffff';
+  if (!on) { g.lineWidth = 4; g.strokeText(text, x0 + 28, 164, nw * k); }
+  g.fillText(text, x0 + 28, 164, nw * k);
+  g.font = 'bold 40px Jua, sans-serif'; g.fillStyle = on ? '#6b5a1a' : '#c9cdd8';
+  if (!on) { g.lineWidth = 3; g.strokeText('손님', x0 + 28 + (nw + gap) * k, 168, sw * k); }
+  g.fillText('손님', x0 + 28 + (nw + gap) * k, 168, sw * k);
   g.textAlign = 'center';
 }
 
