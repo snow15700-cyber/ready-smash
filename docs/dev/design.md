@@ -16,6 +16,13 @@
 - **성능**: 유리(흐림)는 메뉴 창에만, 경기 HUD엔 안 씀. 지킴이 `glassGuard`: 2초씩 재서 두 번 연달아 40fps 아래면 `html.lite-glass`(흐림 끔, 진한 남색, `smash-lite-glass` 기억). `?glass=0|1`. 흐림이 안 되는 브라우저는 진한 남색(`@supports not`).
 - 화면별: 랭킹 = 밝은 유리 패널, 1~3등 금·은·동 동그라미 `.mdl`, 내 줄 빨간 빛 · 꾸미기 = **3D는 어둡게·흐리게 안 함**(아이템 진짜 색), 카드 반투명 + 등급 띠·테두리 빛(희귀 보라·전설 금), 장착 = 흰 테두리 + 빨간 체크, 뽑기 1회 빨강 / 10회 보라.
 
+## 1-1. 새 UI 작업 체크리스트 (AI 작업 시 기본 준수, 12/21)
+- UI 아이콘은 이모지 대신 `src/icons.js`(`ic()`) 또는 `watchIcons(el)`로 선 아이콘만 쓴다(`data-emoji` 예외 구역 제외).
+- 색은 확정 팔레트(`--tt-red`, `--tt-blue`, `--tt-ball` 또는 `xmas.css` 6색)만 쓰고, 임의의 네온 보라/청록 그라데이션을 추가하지 않는다(희귀 등급·10연 뽑기·랠리 `lv3` 등 기존 규칙 제외).
+- 새 팝업·버튼은 기존 테마(`.gx` / `lite-glass` 대응)와 모션 토큰(`--ease-out`, `--ease-spring`, `--press-scale`)을 재사용하고, 경기 중 HUD에는 `backdrop-filter`나 전역 노이즈 필터를 쓰지 않는다(`/memo.html` 같은 위장 화면은 예외).
+- 점수·코인 변화는 `countUp` 또는 짧은 scale bounce를 쓰고, 새 창을 만들면 `uiScale.css` 등록과 `watchIcons` 연결을 빠뜨리지 않는다.
+- 실험/효과음: 주요 버튼 마우스 호버 '틱' 소리(`playUI('hover')`, 70ms 쿨타임, `ui/hoverSfx.js` — 카드 그리드 제외) · 주요 CTA 입체 눌림감 비교 스위치(`?cta=tactile`, `styles/ctaTactile.css` — 기본은 기존 평면 유리).
+
 ## 2. 경기 화면 (`ui/hud.js`)
 - 흐림 없이 진한 반투명 `--hud-bg`. 점수판 A 빨강 · B 파랑(바뀐 쪽 숫자 통통 `bump`), 듀스 공 주황 알약. 오른쪽 위 랠리 카드(평소 남색 → 6회부터 공 주황→빨강→분홍→보라, 혼자 하기는 최고·Perfect·코인 알약).
 - **판정·VS·3·2·1 = '빛 글자'**: Pretendard, VS·숫자는 가는(300) 큰 흰 글자 + 은은한 빛, 판정(PERFECT·GOOD·BAD·BLOCK·SMASH·헛스윙)은 굵은(700) 흰색 → 아래 등급 색(`--g`) + 빛.

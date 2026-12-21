@@ -33,7 +33,8 @@ function setFlip(el, val) {
   el.classList.add('go');
   el._t = setTimeout(() => { dn.textContent = v; el.classList.remove('go'); el.classList.toggle('two', v.length > 1); }, 460);
 }
-export const resetScore = () => { lastScore = null; };
+let lastRally = -1, lastRallyHot = false, lastRallyLv = 0;
+export const resetScore = () => { lastScore = null; lastRally = -1; lastRallyHot = false; lastRallyLv = 0; };
 let resultTimer = 0, resultTick = 0, resultUp = 0, resultBack = 0, resultAt = 0;
 
 // 방금 받은 코인 (경기 결과 아래 — 경기 끝 결과 화면과 광장 탁구대 자리 판이 같이 씀)
@@ -69,15 +70,58 @@ export const hud = {
   },
   stats(st) {
     if (!game) return;
-    const hot = st.rally >= 6 ? ' hot' : ''; // 랠리 6회부터 몰입 연출과 함께 🔥
+    const isHot = st.rally >= 6; // 랠리 6회부터 몰입 연출과 함께 🔥
+    const hot = isHot ? ' hot' : '';
     const lv = game.mode === 'ai' ? 0 : tierOf(st.rally); // 랠리 단계 10·20·30회 (판정이 빡빡해짐, 혼자 하기는 없음)
-    const fire = hot ? ic('flame').repeat(Math.max(1, lv)) + ' ' : '';
-    let html = `<div class="st-rally${hot}${lv ? ` lv${lv}` : ''}"><span>${fire}랠리</span><b>${st.rally}</b></div>`;
+    const fire = isHot ? ic('flame').repeat(Math.max(1, lv)) + ' ' : '';
+    const box = $('stats');
+    let card = box.querySelector('.st-rally');
+    if (!card) {
+      box.innerHTML = '<div class="st-rally"><span></span><b></b></div>';
+      card = box.querySelector('.st-rally');
+      card.dataset.label = '';
+      card.dataset.rally = '';
+    }
+    const baseCls = `st-rally${hot}${lv ? ` lv${lv}` : ''}`;
+    const labelHtml = `${fire}랠리`;
+    if (card.dataset.label !== labelHtml) {
+      card.querySelector('span').innerHTML = labelHtml;
+      card.dataset.label = labelHtml;
+    }
+    const numEl = card.querySelector('b');
+    const rVal = String(st.rally);
+    if (card.dataset.rally !== rVal) {
+      numEl.textContent = rVal;
+      card.dataset.rally = rVal;
+    }
+    const inc = lastRally >= 0 && st.rally > lastRally;
+    const tierUp = lastRally >= 0 && ((isHot && !lastRallyHot) || lv > lastRallyLv);
+    if (inc) {
+      numEl.classList.remove('bump');
+      void numEl.offsetWidth;
+      numEl.classList.add('bump');
+    } else if (st.rally === 0) {
+      numEl.classList.remove('bump');
+    }
+    if (tierUp) {
+      card.className = baseCls;
+      void card.offsetWidth;
+      card.className = `${baseCls} tier-pop`;
+    } else if (card.className !== `${baseCls} tier-pop` || st.rally === 0) {
+      card.className = baseCls;
+    }
+    lastRally = st.rally;
+    lastRallyHot = isHot;
+    lastRallyLv = lv;
+    let sub = box.querySelector('.st-sub');
     if (game.mode === 'ai') {
       const aiSet = setOf(myEquip()); // 24: 세트 보너스 (꿀잠 = 혼자 하기 +15%, 휴가 중 = 탁구 코인 +25% — 12/14)
-      html += `<div class="st-sub"><span>${ic('trophy')} 최고 ${st.best}</span><span>${ic('sparkle')} Perfect ${st.perfects}</span>${account.loggedIn ? `<span class="coin"><i class="coin-dot"></i> +${aiCoins}</span>` : ''}${account.loggedIn && boostAt() ? `<span class="brk">${ic('gift')} 이번 주 +${BOOST.pct}%</span>` : ''}${account.loggedIn && !boostAt() && breakBonusAt() ? `<span class="brk">${ic('coffee')} 쉬는 시간 +${aiSet?.set.kind === 'break' ? 50 + setAmount(aiSet.set, aiSet.full) : 50}%</span>` : ''}${account.loggedIn && (aiSet?.set.kind === 'ai' || aiSet?.set.kind === 'coin') ? `<span class="brk">${ic('sparkle')} ${esc(aiSet.set.name)} +${setAmount(aiSet.set, aiSet.full)}%</span>` : ''}</div>`;
+      const subHtml = `<span>${ic('trophy')} 최고 ${st.best}</span><span>${ic('sparkle')} Perfect ${st.perfects}</span>${account.loggedIn ? `<span class="coin"><i class="coin-dot"></i> +${aiCoins}</span>` : ''}${account.loggedIn && boostAt() ? `<span class="brk">${ic('gift')} 이번 주 +${BOOST.pct}%</span>` : ''}${account.loggedIn && !boostAt() && breakBonusAt() ? `<span class="brk">${ic('coffee')} 쉬는 시간 +${aiSet?.set.kind === 'break' ? 50 + setAmount(aiSet.set, aiSet.full) : 50}%</span>` : ''}${account.loggedIn && (aiSet?.set.kind === 'ai' || aiSet?.set.kind === 'coin') ? `<span class="brk">${ic('sparkle')} ${esc(aiSet.set.name)} +${setAmount(aiSet.set, aiSet.full)}%</span>` : ''}`;
+      if (!sub) { sub = document.createElement('div'); sub.className = 'st-sub'; box.appendChild(sub); }
+      if (sub.dataset.h !== subHtml) { sub.innerHTML = subHtml; sub.dataset.h = subHtml; }
+    } else if (sub) {
+      sub.remove();
     }
-    $('stats').innerHTML = html;
   },
   hint(text) { $('hint').textContent = text; },
   turn(text) {

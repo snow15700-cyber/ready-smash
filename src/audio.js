@@ -1181,12 +1181,21 @@ export function playCue(when, high = false) {
 }
 
 // UI: 작고 부드럽게
+let lastHoverAt = 0;
 export function playUI(kind = 'click') {
   if (!ctx) return;
+  if (kind === 'hover') {
+    const now = performance.now();
+    if (now - lastHoverAt < 70) return;
+    lastHoverAt = now;
+  }
   const t = at();
   const out = chain(t, null, 0.2);
-  out.gain.value = 0.5;
-  if (kind === 'click') {
+  out.gain.value = kind === 'hover' ? 0.16 : 0.5;
+  if (kind === 'hover') {
+    tick(out, t, 1950, 2.4, 0.24, 0.011, 'bandpass');
+    mode(out, t, 1180, 0.025, 0.016);
+  } else if (kind === 'click') {
     mode(out, t, 880, 0.08, 0.02);
   } else if (kind === 'point') {
     mode(out, t, 660, 0.06, 0.12);

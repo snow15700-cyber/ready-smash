@@ -10,7 +10,7 @@ import { PERF_ON, pevent, pnow, plap, hold as perfHold } from './perfProbe.js';
 import { createPerfPanel } from './ui/perfPanel.js';
 import { SEASON_XMAS } from './xmas/flag.js';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
-{ const u = parseFloat(new URLSearchParams(location.search).get('ui')); if (u > 0.3 && u <= 1.5) document.documentElement.style.setProperty('--ui-scale', u); } // 🔍 ?ui=1 예전 크기 비교 (styles/uiScale.css)
+{ const q = new URLSearchParams(location.search); const u = parseFloat(q.get('ui')); if (u > 0.3 && u <= 1.5) document.documentElement.style.setProperty('--ui-scale', u); if (q.get('cta') === 'tactile') document.documentElement.classList.add('cta-tactile'); } // 🔍 ?ui=1 예전 크기 · ?cta=tactile 입체 눌림감 비교
 if (SEASON_XMAS) document.documentElement.classList.add('xmas-theme'); // 🎄 연말 겨울 유리 테마 (docs/dev/xmas.md)
 import './ui/login.js';
 import { dressHooks } from './ui/dress.js';
@@ -24,6 +24,7 @@ import './ui/firstSteps.js'; // 🧭 처음 할 일 카드 (새로 가입한 회
 import { goalDebug } from './ui/teamGoal.js'; // 🤝 다 같이 목표 (accounts.md 8-2)
 import './ui/plaza.js';
 import './ui/soundBtn.js';
+import './ui/hoverSfx.js'; // 🖱️ 주요 버튼 마우스 호버 '틱' 소리 (design.md 1-1장)
 import './ui/cmdPalette.js'; // ⌘ Ctrl+K 빠른 이동 커맨드 팔레트
 import { autoLogin, buyItem, equipItem, gacha, myEquip, testBan, testCoins } from './account.js';
 import { initAudio, playUI, setEcho, setListener, setQuiet } from './audio.js';

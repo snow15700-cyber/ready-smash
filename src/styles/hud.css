@@ -387,8 +387,21 @@ html.lite-glass .break-banner { backdrop-filter: none; -webkit-backdrop-filter: 
 #turn-border[data-st="smash"] .rd i { animation: tbBlink .4s ease-in-out infinite alternate; } /* 1초 2.5번 (3번 넘지 않기) */
 @keyframes tbBlink { from { opacity: .25; } to { opacity: 1; } }
 @media (max-width: 600px) { #turn-border .tb { --w: 30px; } }
+.st-rally b { display: inline-block; transform-origin: 50% 60%; }
+.st-rally b.bump { animation: rallyBump .28s var(--ease-spring); }
+.st-rally.tier-pop:not(.lv3) { animation: rallyTierPop .36s var(--ease-spring); }
+@keyframes rallyBump {
+  0% { transform: scale(1); }
+  38% { transform: translate3d(0, -2px, 0) scale(1.36); }
+  100% { transform: scale(1); }
+}
+@keyframes rallyTierPop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
 @media (prefers-reduced-motion: reduce) {
   #judge.show, #serve-cd.show, #result b { animation-name: hudReducedFade !important; }
-  #result b { animation: none !important; opacity: 1 !important; transform: none !important; }
+  #result b, .st-rally b.bump, .st-rally.tier-pop { animation: none !important; opacity: 1 !important; transform: none !important; }
 }
 @keyframes hudReducedFade { 0% { opacity: 0; } 15%, 80% { opacity: 1; } 100% { opacity: 0; } }
