@@ -1,0 +1,66 @@
+// ❄️ 겨울 마을 1단계 시안 (village-mock.html, docs/dev/village.md 7장) — 게임과 연결 없음
+// 주소: ?v=all|lake|plaza|up|top (구도) · &shot=1 (단추 숨김) · &snow=0
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { makeCharacter } from '../../scene.js';
+import { makeHomeCar } from '../home/homeCars.js';
+import { buildWinterVillage, duskSky, snowfall } from './build.js';
+import { walkY, driveRoute, STEP_H, BRIDGE, shoreZ, nearRoad } from './map.js';
+
+const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
+if (q.get('shot') === '1') document.body.classList.add('shot');
+const canvas = $('cv'), ren = new THREE.WebGLRenderer({ canvas, antialias: true });
+const PR = Math.min(devicePixelRatio, 2); ren.setPixelRatio(PR); ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFSoftShadowMap; ren.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, 0.3, 900), { sun } = duskSky(scene), snow = snowfall(); scene.add(snow); snow.visible = q.get('snow') !== '0';
+const orbit = new OrbitControls(cam, canvas); orbit.enableDamping = true; orbit.maxPolarAngle = Math.PI * 0.485; orbit.minDistance = 4; orbit.maxDistance = 260;
+const VIEWS = { // [이름, 카메라, 보는 곳]
+  all: ['전체', [62, 58, 104], [0, 2, -36]], lake: ['호숫가', [9, 2.3, 27.5], [-16, 3.6, -40]], plaza: ['광장 쪽', [-7, 12.5, -62], [18, 0, 90]], up: ['맨 위에서', [2, 8.8, -114], [6, -1, 30]], top: ['위에서 보기', [0, 235, 22], [0, 0, 20]],
+};
+let mode = 'orbit', view = 'all', world = null; const keys = new Set(); let hold = false;
+const me = makeCharacter('#e0333c'), body = me.root || me.group || me; const st = { x: 4, z: 44, yaw: Math.PI, cy: 0, cp: 0.24, dist: 6.5 }; body.visible = false; scene.add(body);
+const car = makeHomeCar('roadster', { parked: true }); car.visible = false; scene.add(car); const route = driveRoute(); let dist = 0, lap = false;
+const cum = (p, closed) => { const c = [0], n = p.length; for (let i = 1; i < n + (closed ? 1 : 0); i++) c.push(c[i - 1] + Math.hypot(p[i % n][0] - p[i - 1][0], p[i % n][1] - p[i - 1][1])); return c; };
+const LEN = { intro: cum(route.intro, false), loop: cum(route.loop, true) };
+const along = (s) => { const L0 = LEN.intro.at(-1); let p = route.intro, c = LEN.intro, closed = false; if (s >= L0) { p = route.loop; c = LEN.loop; closed = true; s = (s - L0) % c.at(-1); } s = Math.max(0, s); let a = 0, b = c.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (c[m] <= s) a = m; else b = m; } const A = p[a], B = p[closed ? (a + 1) % p.length : a + 1], f = (s - c[a]) / (c[a + 1] - c[a] || 1); return new THREE.Vector3(A[0] + (B[0] - A[0]) * f, A[2] + (B[2] - A[2]) * f, A[1] + (B[1] - A[1]) * f); };
+
+function setView(v) { mode = 'orbit'; view = v; const [, c, t] = VIEWS[v]; cam.fov = 50; cam.position.set(...c); orbit.target.set(...t); orbit.enabled = true; ui(); }
+function setMode(m) { mode = m; orbit.enabled = false; cam.fov = m === 'drive' ? 58 : 55; if (m === 'walk') Object.assign(st, { x: 4, z: 44, yaw: Math.PI, cy: 0 }); else dist = 0; ui(); }
+function ui() {
+  body.visible = mode === 'walk'; car.visible = mode === 'drive'; cam.updateProjectionMatrix(); $('fwd').hidden = mode !== 'walk';
+  for (const b of document.querySelectorAll('nav button[data-k]')) b.classList.toggle('on', b.dataset.k === (mode === 'orbit' ? view : mode)); $('snow').classList.toggle('on', snow.visible);
+  $('hint').textContent = mode === 'walk' ? 'WASD·화살표로 걷기 · 끌어서 둘러보기 · 휠로 멀리/가까이' : mode === 'drive' ? '차가 저절로 길을 한 바퀴 돌아요' : '끌어서 돌리기 · 휠(두 손가락)로 멀리/가까이';
+}
+const nav = $('nav'), btn = (t, k, f) => { const b = document.createElement('button'); b.textContent = t; if (k) b.dataset.k = k; b.onclick = f; nav.append(b); return b; };
+for (const [k, v] of Object.entries(VIEWS)) btn(v[0], k, () => setView(k)); btn('🚶 걸어 보기', 'walk', () => setMode('walk')); btn('🚗 차로 한 바퀴', 'drive', () => setMode('drive')); btn('🌨️ 눈', '', () => { snow.visible = !snow.visible; ui(); }).id = 'snow';
+addEventListener('keydown', (e) => { keys.add(e.code); if (e.code.startsWith('Arrow')) e.preventDefault(); }); addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
+let drag = null; canvas.addEventListener('pointerdown', (e) => { if (mode === 'walk') { drag = [e.pointerId, e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); } });
+canvas.addEventListener('pointermove', (e) => { if (!drag || drag[0] !== e.pointerId) return; st.cy -= (e.clientX - drag[1]) * 0.005; st.cp = Math.max(-0.12, Math.min(1.2, st.cp + (e.clientY - drag[2]) * 0.004)); drag = [e.pointerId, e.clientX, e.clientY]; });
+for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, () => { drag = null; }); canvas.addEventListener('wheel', (e) => { if (mode === 'walk') { e.preventDefault(); st.dist = Math.max(3, Math.min(16, st.dist * Math.exp(e.deltaY * 0.001))); } }, { passive: false });
+const fwd = $('fwd'); fwd.onpointerdown = (e) => { hold = true; fwd.setPointerCapture(e.pointerId); }; fwd.onpointerup = fwd.onpointercancel = () => { hold = false; }; fwd.oncontextmenu = (e) => e.preventDefault();
+
+function blocked(x, z) {
+  const n = nearRoad(x, z); if (z > shoreZ(x) - 4 && !(n && n.d < 4.6)) return true; if (Math.hypot(x, z) > 128 && !(n && n.d < 4.6)) return true;
+  for (const b of world.boxes) { const dx = x - b.x, dz = z - b.z, c = Math.cos(b.rot), s = Math.sin(b.rot), lx = dx * c - dz * s, lz = dx * s + dz * c; if (lx > b.x0 - 0.35 && lx < b.x1 + 0.35 && lz > b.z0 - 0.35 && lz < b.z1 + 0.35) return true; } return false;
+}
+const stairY = (x, z, y) => { if (Math.abs(x) > 1.9) return y; for (const [r0, r1, b] of [[50.2, 54.9, 0], [83, 88, STEP_H]]) if (-z > r0 && -z < r1) return b + (STEP_H * (-z - r0)) / (r1 - r0) + 0.1; if (-z > 116.5 && -z < 123.3) return STEP_H * 2 + 1.24; return y; };
+const T = new THREE.Vector3(), W = new THREE.Vector3();
+function step(dt) {
+  if (mode === 'orbit') { orbit.update(); const y = walkY(cam.position.x, cam.position.z) + 1; if (cam.position.y < y) cam.position.y = y; }
+  if (mode === 'walk') {
+    const on = (...k) => k.some((c) => keys.has(c)) ? 1 : 0, f = Math.max(on('KeyW', 'ArrowUp'), hold ? 1 : 0) - on('KeyS', 'ArrowDown'), r = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft');
+    if (f || r) { const l = Math.hypot(f, r), sx = Math.sin(st.cy), cx = Math.cos(st.cy), v = (5 * dt) / l, dx = (-sx * f + cx * r) * v, dz = (-cx * f - sx * r) * v; if (!blocked(st.x + dx, st.z)) st.x += dx; if (!blocked(st.x, st.z + dz)) st.z += dz; const a = Math.atan2(dx, dz); st.yaw += Math.atan2(Math.sin(a - st.yaw), Math.cos(a - st.yaw)) * Math.min(1, dt * 12); st.bob = (st.bob || 0) + dt * 11; } else st.bob = 0;
+    const y = stairY(st.x, st.z, walkY(st.x, st.z)); st.y = st.y === undefined ? y : st.y + (y - st.y) * Math.min(1, dt * 14); body.position.set(st.x, st.y + Math.abs(Math.sin(st.bob)) * 0.06, st.z); body.rotation.y = st.yaw;
+    T.set(st.x, st.y + 1.25, st.z); W.set(Math.sin(st.cy) * Math.cos(st.cp), Math.sin(st.cp), Math.cos(st.cy) * Math.cos(st.cp)).multiplyScalar(st.dist).add(T); W.y = Math.max(W.y, walkY(W.x, W.z) + 0.5); cam.position.copy(W); cam.lookAt(T);
+  }
+  if (mode === 'drive') { dist += dt * 11; const p = along(dist), a = along(dist + 2.4), b = along(dist - 7.5), l = along(dist + 9); car.position.copy(p); car.rotation.set(Math.atan2(a.y - p.y, 2.4), Math.atan2(a.x - p.x, a.z - p.z) + Math.PI, 0, 'YXZ'); W.copy(b); W.y += 3.3; cam.position.lerp(W, dist < 0.5 ? 1 : Math.min(1, dt * 6)); cam.lookAt(l.x, l.y + 1.4, l.z); }
+}
+let last = 0, acc = 0, fr = 0; const stat = $('stat');
+function loop(ms) {
+  requestAnimationFrame(loop); const dt = Math.min(0.05, (ms - last) / 1000 || 0.016); acc += (ms - last) || 0; last = ms; const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
+  if (canvas.width !== Math.floor(w * PR) || canvas.height !== Math.floor(h * PR)) { ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+  if (world) step(dt); snow.tick(ms / 1000, cam, PR * (h / 700)); ren.render(scene, cam);
+  if (++fr && acc > 1000) { stat.textContent = `${Math.round((fr * 1000) / acc)}fps · 그리기 ${ren.info.render.calls}번 · 삼각형 ${(ren.info.render.triangles / 10000).toFixed(1)}만`; fr = 0; acc = 0; }
+}
+// 나눠 짓기: 한 화면에 한 조각씩
+{ const job = buildWinterVillage(scene), log = []; const next = () => { const t = performance.now(), r = job.next(); log.push([r.done ? '끝' : r.value, +(performance.now() - t).toFixed(1)]); if (!r.done) return requestAnimationFrame(next); world = r.value; sun.shadow.needsUpdate = true; $('load').hidden = true; let tri = 0, n = 0; world.root.traverse((o) => { if (o.isMesh) { const g = o.geometry; tri += ((g.index ? g.index.count : g.attributes.position.count) / 3) * (o.count ?? 1); n++; } }); window.__village = { log, tri: Math.round(tri), meshes: n, cam, orbit, st, ren, scene, setMode, setView, world, step, keys, get mode() { return mode; }, drive: (d) => { dist = d; } }; }; next(); }
+setView(VIEWS[q.get('v')] ? q.get('v') : 'all'); requestAnimationFrame(loop);
