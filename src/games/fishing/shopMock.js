@@ -76,22 +76,23 @@ function B() {
   const kinds = [...new Set(bag.map((f) => f.id))].sort((a, b) => pct(b) - pct(a));
   if (!kinds.includes(selId)) selId = kinds[0] || null;
   const left = kinds.map((id) => { const n = bag.filter((f) => f.id === id).length, d = cur.list[id] - prev.list[id];
-    return `<div class="tick${id === selId ? ' on' : ''}" data-sel-id="${id}">${img(id, 44)}<span class="n">${name(id)}<small>🎒 ${n}마리</small></span>
-      <span class="r"><span class="coin">${coin(cur.list[id])}</span>${sigHtml(id, true)}</span></div>`; }).join('');
-  let right = '<div class="hd">가방이 비었어요 🎣</div>';
+    return `<div class="tick${id === selId ? ' on' : ''}" data-sel-id="${id}">${img(id, 30)}<span class="n">${name(id)}<small>×${n}</small></span>
+      <span class="coin">${coin(cur.list[id])}</span>${sigHtml(id, true)}</div>`; }).join('');
+  let chart = '', right = '<div class="hd">가방이 비었어요 🎣</div>';
   if (selId) {
     const id = selId, s = sigOf(id), fish = bag.filter((f) => f.id === id).sort((a, b) => val(b) - val(a) || b.cm - a.cm);
     const msg = s === 'hi' ? '<span class="up">🔺 지금 평소보다 비싸요 — 팔기 좋은 때!</span>' : s === 'lo' ? '<span class="dn">🔻 지금은 싸요 — 다음 쉬는 시간을 기다려 봐도 좋아요</span>' : '<span class="eq">• 평소 값이에요</span>';
-    right = `<div class="chart"><div class="ttl">${img(id, 56)}<span class="n">${name(id)}</span><span class="coin">🪙 ${coin(cur.list[id])}</span></div><div class="msg">${msg}</div>${graph(id)}</div>
-      <div class="ones"><div class="hd"><span>🎒 내 ${name(id)} ${fish.length}마리 · 길이마다 따로</span><span>⭐ 별이 많을수록 비싸요</span></div>
+    chart = `<div class="chart"><div class="ttl">${img(id, 40)}<span class="n">${name(id)}</span><span class="msg">${msg}</span><span class="coin">🪙 ${coin(cur.list[id])}</span></div>${graph(id)}</div>`;
+    right = `<div class="ones"><div class="hd"><span>🎒 내 ${name(id)} ${fish.length}마리 · 길이마다 따로</span><span>⭐ 별이 많을수록 비싸요</span></div>
       ${fish.map((f) => `<div class="one"><span><span class="cm">📏 ${cmTxt(f.cm)}</span> ${tierHtml(f.id, f.cm)} ${stHtml(f.q)}</span><span class="coin">🪙 ${coin(val(f))}</span><button class="sell${s === 'hi' ? ' hot' : ''}" data-one="${f.i}">팔기</button></div>`).join('')}
       ${fish.length > 1 ? `<button class="big sec" style="width:100%" data-kind="${id}">${name(id)} ${fish.length}마리 모두 팔기 · 🪙 ${Math.floor(fish.reduce((a, f) => a + val(f), 0) / 10)}</button>` : ''}</div>`;
   }
-  return frame(`<div class="body"><div class="bwrap"><div>${left}</div><div>${right}</div></div></div>`, allBtn());
+  // 📈 그래프 = 맨 위 가로 전체(12/21 사용자: 주식창을 위로) → 아래 왼쪽 종류 · 오른쪽 한 마리씩
+  return frame(`<div class="body">${chart}<div class="bwrap"><div class="ticks">${left}</div><div>${right}</div></div></div>`, allBtn());
 }
 // 큰 꺾은선: 지난 8번 쉬는 시간, 점선 = 평소 값, 마지막 점 = 지금
 function graph(id) {
-  const vals = last8.map((h) => h.list[id]), a = avg(id), W = 520, H = 150, L = 30, R = 14, T = 14, Bm = 24;
+  const vals = last8.map((h) => h.list[id]), a = avg(id), W = 820, H = 120, L = 30, R = 14, T = 14, Bm = 24;
   const lo = Math.min(...vals, a) * 0.92, hi = Math.max(...vals, a) * 1.05;
   const x = (i) => L + (i / (vals.length - 1)) * (W - L - R), y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - Bm);
   const pts = vals.map((v, i) => `${x(i)},${y(v)}`).join(' '), up = vals.at(-1) >= a;

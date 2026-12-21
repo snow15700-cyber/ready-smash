@@ -79,23 +79,29 @@
   .bars .legend { display: flex; justify-content: space-between; font-size: 12px; color: rgba(255,255,255,.6); padding: 0 6px 0 160px; margin-bottom: 4px; }
 
   /* ── B: 주식 앱(종목 → 큰 그래프 + 한 마리씩) ── */
-  .bwrap { display: grid; grid-template-columns: 280px 1fr; gap: 12px; height: 100%; }
-  .tick { display: grid; grid-template-columns: 44px 1fr auto; gap: 8px; align-items: center; padding: 7px 10px; border-radius: 14px; margin-bottom: 6px; background: rgba(255,255,255,.05); cursor: pointer; }
+  .bwrap { display: grid; grid-template-columns: 270px 1fr; gap: 10px; margin-top: 10px; align-items: start; }
+  .tick { display: grid; grid-template-columns: 30px 1fr auto 58px; gap: 8px; align-items: center; padding: 2px 10px; border-radius: 10px; margin-bottom: 4px; background: rgba(255,255,255,.05); cursor: pointer; }
   .tick.on { background: rgba(255,138,31,.18); box-shadow: inset 0 0 0 2px #ff8a1f; }
-  .tick .n { font: 400 16px Jua, sans-serif; }
-  .tick .n small { display: block; font: 700 12px 'Pretendard Variable'; color: rgba(255,255,255,.6); }
-  .tick .r { text-align: right; }
-  .tick .r .coin { font-size: 18px; display: block; }
-  .chart { border-radius: 16px; background: rgba(255,255,255,.05); padding: 12px 14px 6px; }
-  .chart .ttl { display: flex; align-items: center; gap: 10px; }
-  .chart .ttl .n { font: 400 22px Jua, sans-serif; flex: 1; }
-  .chart .ttl .coin { font-size: 28px; }
-  .chart .msg { margin: 6px 0 2px; font-size: 14px; font-weight: 700; }
-  .chart svg.g { width: 100%; height: 150px; display: block; }
-  .ones { margin-top: 10px; }
-  .ones .one { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 7px 12px; border-radius: 12px; background: rgba(255,255,255,.05); margin-bottom: 6px; }
-  .ones .one .cm { font: 400 18px Jua, sans-serif; }
-
+  .tick .n { font: 400 15px Jua, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tick .n small { font: 700 11px 'Pretendard Variable'; color: rgba(255,255,255,.55); margin-left: 4px; }
+  .tick .coin { font-size: 16px; }
+  .tick .sig { justify-content: center; padding: 1px 4px; font-size: 11px; }
+  .chart { border-radius: 14px; background: rgba(255,255,255,.05); padding: 6px 12px 2px; }
+  .chart .ttl { display: flex; align-items: center; gap: 8px; }
+  .chart .ttl .n { font: 400 19px Jua, sans-serif; }
+  .chart .ttl .msg { flex: 1; font-size: 13px; font-weight: 700; }
+  .chart .ttl .coin { font-size: 24px; }
+  .chart svg.g { width: 100%; height: 120px; display: block; }
+  .ones .hd { margin-top: 0; }
+  .ones .one { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 3px 6px 3px 12px; border-radius: 10px; background: rgba(255,255,255,.05); margin-bottom: 4px; }
+  .ones .one .cm { font: 400 16px Jua, sans-serif; }
+  .ones .one .coin { font-size: 17px; }
+  .ones .sell { padding: 5px 12px; }
+  .ones .big.sec { height: 36px; font-size: 14px; }
+  .phone .ticks { display: flex; gap: 6px; overflow-x: auto; }
+  .phone .tick { flex: none; grid-template-columns: 26px auto auto; margin: 0; }
+  .phone .tick .sig { display: none; }
+  .phone .chart .ttl .msg, .phone .ones .hd span:last-child { display: none; }
   /* ── C: 한 마리 카드(비싼 순) + 왼쪽 신호 막대 ── */
   .cwrap { display: grid; grid-template-columns: 300px 1fr; gap: 12px; }
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
@@ -110,7 +116,7 @@
   .card .cm { font: 800 15px 'Pretendard Variable'; color: #cfe8ff; }
   .card .tier { position: absolute; left: 6px; top: 70px; }
   .card .sell { margin-top: 5px; width: 100%; padding: 6px 4px; }
-  .phone .bwrap, .phone .cwrap { grid-template-columns: 1fr; }
+  .phone .bwrap, .phone .cwrap { grid-template-columns: minmax(0, 1fr); }
   .phone .lst .one { grid-template-columns: 22px 44px 1fr auto; }
   .phone .lst .one .sigc { display: none; }
   .phone .lst .one .sell { grid-column: 3 / -1; justify-self: end; }
