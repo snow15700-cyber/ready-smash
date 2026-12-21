@@ -152,7 +152,15 @@ const css = `
 #dex .tabs button.on { background: #FF8A1F; border-color: #FF8A1F; }
 #dex .x { padding: 6px 12px; }
 #dex .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); grid-auto-rows: max-content; align-content: start; gap: 10px; padding: 4px 16px 16px; overflow-y: auto; }
-#dex .card { position: relative; border-radius: 16px; padding: 6px 6px 8px; text-align: center; background: linear-gradient(180deg, rgba(191,230,251,.25), rgba(143,208,242,.12)); border: 2px solid rgba(255,255,255,.12); }
+#dex .card { position: relative; border-radius: 16px; padding: 6px 6px 8px; text-align: center; background: linear-gradient(180deg, rgba(191,230,251,.25), rgba(143,208,242,.12)); border: 2px solid rgba(255,255,255,.12); transition: transform .16s var(--ease-out), border-color .16s var(--ease-out); }
+@media (hover: hover) and (pointer: fine) {
+  #dex .card:hover { transform: translate3d(0, -3px, 0); border-color: rgba(255,255,255,.32); }
+  #dex .card:hover .rev { opacity: 1; transform: none; }
+}
+#dex .card .rev { position: absolute; left: 6px; right: 6px; top: calc(100% - 62px); padding: 2px 6px; border-radius: 8px; font-family: 'Pretendard Variable', sans-serif; font-size: 10px; font-weight: 700; color: #fff; background: rgba(11,22,51,.84); opacity: 0; transform: translate3d(0, 4px, 0); transition: opacity .15s var(--ease-out), transform .15s var(--ease-out); pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#dex .card.skel-card { pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 8px; }
+#dex .card.skel-card .sk-img { width: 100%; aspect-ratio: 1; border-radius: 12px; }
+#dex .card.skel-card .sk-ln { width: 72%; height: 11px; border-radius: 6px; }
 #dex .card.rare { background: linear-gradient(180deg, rgba(110,160,255,.35), rgba(90,140,240,.15)); }
 #dex .card.legend { background: linear-gradient(180deg, rgba(255,214,90,.45), rgba(255,170,60,.18)); border-color: rgba(255,210,90,.5); }
 #dex .card.bf { background: linear-gradient(180deg, rgba(70,200,230,.35), rgba(40,110,200,.18)); border-color: rgba(120,220,255,.4); }
@@ -167,7 +175,7 @@ const css = `
 #dex .card.no { opacity: .85; }
 #dex .card img { width: 100%; aspect-ratio: 1; display: block; }
 #dex .n { font-size: 15px; margin-top: 2px; }
-#dex .s { font-family: 'Pretendard Variable', sans-serif; font-size: 11px; color: rgba(255,255,255,.75); margin-top: 2px; min-height: 14px; }
+#dex .s { font-family: 'Pretendard Variable', sans-serif; font-size: 11px; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.75); margin-top: 2px; min-height: 14px; }
 #dex .cond { position: absolute; right: 8px; top: 6px; font-size: 18px; }
 #dex .gr { position: absolute; left: 8px; top: 8px; font-family: 'Pretendard Variable', sans-serif; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 99px; color: #0b1633; }
 #dex .big { color: #ffd23a; }
@@ -187,26 +195,30 @@ function build() {
   });
 }
 const PEEK = new URLSearchParams(location.search).get('dex') === '1'; // 시험용: ?dex=1이면 못 잡은 종도 모양·이름 미리 보기
-function card(s) {
+let lastDexKey = '';
+function card(s, anim, idx) {
   const e = dex[s.id], old = !e?.n && seen.has(s.id), got = !!e?.n || old, show = got || PEEK, junk = s.kind === 'junk'; // old = 예전에 잡아 봤음(72, 수·cm 없음)
-  const d = document.createElement('div'); d.className = `card ${junk ? 'junk' : s.grade}${show ? '' : ' no'}`;
+  const d = document.createElement('div'); d.className = `card ${junk ? 'junk' : s.grade}${show ? '' : ' no'}${anim ? ' stagger-in' : ''}`;
+  if (anim) d.style.setProperty('--i', Math.min(idx, 11));
   d.appendChild(modelImage(s.id, !show).cloneNode());
   const gr = junk ? '' : `<span class="gr" style="background:${GRADE[s.grade].color}">${GRADE[s.grade].label}</span>`;
   const cond = s.cond && s.id !== 'xm_dev' ? `<span class="cond" title="${COND[s.cond].label}">${COND[s.cond].icon}</span>` : '';
   const tier = !junk && got && !old ? sizeTier(scoreOfCm(s.id, e.best)) : null; // 등급은 그 물고기 보통 크기 대비 (fishing.md 13장)
   const sub = !got ? (s.cond && s.id !== 'xm_dev' ? COND[s.cond].label : '아직 못 잡았어요') : old ? '예전에 잡았어요' : junk ? `${e.n}개` : `${e.n}마리 · 최고 <span class="${tier ? 'big' : ''}">${e.best}cm${tier ? ' ' + tier.icon : ''}</span>`;
   const rec = records[s.id] ? `<div class="s">👑 ${records[s.id].nick.replace(/[<>&]/g, '')} ${+records[s.id].cm}cm</div>` : ''; // 어종별 기록 1명 (서버)
-  d.insertAdjacentHTML('beforeend', `${gr}${cond}<div class="n">${show ? s.name : '???'}</div><div class="s">${sub}</div>${rec}`);
+  const revTxt = !got ? (s.cond && s.id !== 'xm_dev' ? COND[s.cond].label : '미발견') : junk ? `수집 ${e.n}개` : `${GRADE[s.grade].label} · ${s.cond && s.id !== 'xm_dev' ? COND[s.cond].label : '상시'}`;
+  d.insertAdjacentHTML('beforeend', `${gr}${cond}<div class="rev">${revTxt}</div><div class="n">${show ? s.name : '???'}</div><div class="s">${sub}</div>${rec}`);
   return d;
 }
 // 🐋 대어잡이 칸: 잡은 수 · 최고 cm(등급 아이콘) · 못 잡았으면 그림자 + '대어잡이에서'
-function bigCard(b) {
+function bigCard(b, anim, idx) {
   const e = bigDex[b.act], got = !!e?.n, show = got || PEEK;
-  const d = document.createElement('div'); d.className = `card bf${show ? '' : ' no'}`;
+  const d = document.createElement('div'); d.className = `card bf${show ? '' : ' no'}${anim ? ' stagger-in' : ''}`;
+  if (anim) d.style.setProperty('--i', Math.min(idx, 11));
   d.appendChild(modelImage(b.id, !show).cloneNode());
   const tier = got ? bfTierOfCm(b.act - 1, e.best) : null;
   const sub = !got ? `대어잡이 ${b.act}막에서` : `${e.n}마리 · 최고 <span class="${tier ? 'big' : ''}">${e.best}cm${tier ? ' ' + tier.icon : ''}</span>`;
-  d.insertAdjacentHTML('beforeend', `<span class="gr" style="background:#5ad1ff">${b.grade}</span><span class="cond" title="대어잡이">🐋</span><div class="n">${show ? b.name : '???'}</div><div class="s">${sub}</div>`);
+  d.insertAdjacentHTML('beforeend', `<span class="gr" style="background:#5ad1ff">${b.grade}</span><span class="cond" title="대어잡이">🐋</span><div class="rev">${got ? `${b.grade} · 대어잡이 ${b.act}막` : `협동 ${b.act}막`}</div><div class="n">${show ? b.name : '???'}</div><div class="s">${sub}</div>`);
   return d;
 }
 // 👨‍💻 개발자 물고기는 연말이 끝나도 낚임(SQL 117) → 기본 줄에, 🎄 표시 없이
@@ -227,18 +239,27 @@ function render() {
   el.querySelector('small').textContent = `${got} / ${list.length + big.length}${note}`;
   el.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
   const g = el.querySelector('.grid'); g.innerHTML = '';
+  if (online && srv === 'loading') {
+    lastDexKey = '';
+    g.innerHTML = Array.from({ length: 8 }, () => '<div class="card skel-card" aria-hidden="true"><span class="skel sk-img"></span><span class="skel sk-ln"></span></div>').join('');
+    return;
+  }
+  const dexKey = `${tab}:${srv}`;
+  const anim = dexKey !== lastDexKey;
+  lastDexKey = dexKey;
+  let idx = 0;
   // 줄 나누기 (옷장처럼): 🎄 크리스마스 한정 맨 위 → 기본 → 🐋 대어잡이
   if (xmas.length) {
     sep(g, '🎄 크리스마스 한정', 'xmas first');
-    for (const s of xmas) g.appendChild(card(s));
+    for (const s of xmas) g.appendChild(card(s, anim, idx++));
   }
   if (xmas.length || big.length) sep(g, tab === 'fish' ? '🐟 기본 물고기' : '🥾 기본 잡동사니', xmas.length ? '' : 'first');
-  for (const s of base) g.appendChild(card(s));
+  for (const s of base) g.appendChild(card(s, anim, idx++));
   if (big.length) {
     sep(g, '🐋 대어잡이', 'bf');
-    for (const b of big) g.appendChild(bigCard(b));
+    for (const b of big) g.appendChild(bigCard(b, anim, idx++));
   }
 }
-export function openDex() { if (!el) build(); render(); el.classList.add('open'); if (srv === 'fail') refreshDex(); }
+export function openDex() { if (!el) build(); lastDexKey = ''; render(); el.classList.add('open'); if (srv === 'fail') refreshDex(); }
 export function closeDex() { el?.classList.remove('open'); }
 export const dexOpen = () => !!el?.classList.contains('open');

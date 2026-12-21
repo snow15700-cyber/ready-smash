@@ -14,6 +14,7 @@ import { markStep } from './firstSteps.js';
 import { clearUnseen, peekUnseen, saveUnseen } from '../gachaUnseen.js';
 import { initOutfitSets, lookWith, renderOutfitSets, resetOutfitSets } from './outfitSetsBar.js';
 import { CUT_RALLY, CUT_SCORE } from '../match.js';
+import { countUp } from '../util.js';
 
 // 뽑기 연출(src/gachaShow.js + gachaShow.css)은 꾸미기를 열 때 미리 불러 두고, 뽑기를 누를 때 사용
 let gachaMod = null, gachaLoad = null;
@@ -119,10 +120,24 @@ export async function openDress(tab, cat = null) { // cat: 옷장 칩 (광장 �
   if (unseen && dressTab === 'gacha') showUnseen(unseen);
 }
 
+let lastWallet = null;
+function setWalletNum(el, iconHtml, val, prev) {
+  let numEl = el.querySelector('.val-num');
+  if (!numEl) {
+    el.innerHTML = `${iconHtml} <span class="val-num"></span>`;
+    numEl = el.querySelector('.val-num');
+  }
+  if (prev != null && prev !== val) countUp(numEl, prev, val);
+  else numEl.textContent = val.toLocaleString();
+}
 function renderWallet() {
   const p = account.player || {};
-  $('shop-coins').innerHTML = `<i class="coin-dot"></i> ${(p.coins ?? 0).toLocaleString()}`;
-  $('shop-pieces').innerHTML = `${ic('puzzle')} ${(p.pieces ?? 0).toLocaleString()}`;
+  const id = account.loggedIn ? (account.nick || '') : null;
+  const coins = p.coins ?? 0, pieces = p.pieces ?? 0;
+  const same = lastWallet && lastWallet.id === id;
+  setWalletNum($('shop-coins'), '<i class="coin-dot"></i>', coins, same ? lastWallet.coins : null);
+  setWalletNum($('shop-pieces'), ic('puzzle'), pieces, same ? lastWallet.pieces : null);
+  lastWallet = id != null ? { id, coins, pieces } : null;
 }
 
 export function renderDress() {
@@ -168,27 +183,48 @@ function withXmasTop(list, card) {
 }
 
 // 아이템 카드: 가진 것 먼저(없는 건 🔒 흐리게). 없는 건 '크게 보기' 카드에서 사기
+let lastGridKey = '';
+const cardRevHtml = (it, have, isOn) => {
+  const txt = isOn ? '장착 중' : have ? gradeName(it.grade) : it.ach ? '업적' : GRADES[it.grade] ? `${GRADES[it.grade].buy.toLocaleString()}` : gradeName(it.grade);
+  return `<span class="card-rev">${esc(txt)}</span>`;
+};
+const skelCardsHtml = (n = 8) => Array.from({ length: n }, () => '<li class="card skel-card" aria-hidden="true"><span class="skel sk-img"></span><span class="skel sk-ln"></span></li>').join('');
 function renderGrid() {
+  if (!account.shop) {
+    lastGridKey = '';
+    $('item-grid').innerHTML = skelCardsHtml(8);
+    return;
+  }
   if (closetCat === 'emote') { renderEmoteGrid(); return; }
+  const gridKey = `${closetGroup}:${closetCat}:shop`;
+  const anim = gridKey !== lastGridKey;
+  lastGridKey = gridKey;
   const on = equipped(myEquip(), closetCat)?.id;
   const list = ITEMS.filter((i) => inGroup(i, closetCat)).sort((a, b) => (owns(b.id) - owns(a.id)) || (a.grade === 'default' ? -1 : b.grade === 'default' ? 1 : 0));
+  let idx = 0;
   $('item-grid').innerHTML = list.length ? withXmasTop(list, (it) => {
-    const have = owns(it.id);
-    const cls = ['card', `g-${it.grade}`, it.id === on ? 'on' : '', it.id === selId ? 'sel' : '', have ? '' : 'locked'].join(' ');
-    const corner = it.id === on ? `<span class="corner on">${ic('check')}</span>` : have ? '' : `<span class="corner">${ic('lock')}</span>`;
-    return `<li class="${cls}" data-id="${it.id}">${corner}${swatch(it)}<span class="nm">${esc(it.name)}</span><i class="bar"></i></li>`;
+    const have = owns(it.id), isOn = it.id === on;
+    const cls = ['card', `g-${it.grade}`, isOn ? 'on' : '', it.id === selId ? 'sel' : '', have ? '' : 'locked', anim ? 'stagger-in' : ''].filter(Boolean).join(' ');
+    const st = anim ? ` style="--i:${Math.min(idx++, 11)}"` : '';
+    const corner = isOn ? `<span class="corner on">${ic('check')}</span>` : have ? '' : `<span class="corner">${ic('lock')}</span>`;
+    return `<li class="${cls}" data-id="${it.id}"${st}>${cardRevHtml(it, have, isOn)}${corner}${swatch(it)}<span class="nm">${esc(it.name)}</span><i class="bar"></i></li>`;
   }) : '<li class="empty-msg">곧 열려요!</li>';
 }
 
 // 😀 감정표현 (emotes.md 2단계): 위에 고른 4칸, 아래에 감정표현 카드(칸에 든 것은 칸 번호). 일반 → 고급 → 전설 순
 function renderEmoteGrid() {
+  const gridKey = `${closetGroup}:emote:shop`;
+  const anim = gridKey !== lastGridKey;
+  lastGridKey = gridKey;
   const slots = emoteSlots(myEquip());
   const list = ITEMS.filter((i) => inGroup(i, 'emote')).sort((a, b) => (owns(b.id) - owns(a.id)) || (gOrder[a.grade] - gOrder[b.grade]) || (a.no - b.no));
+  let idx = 0;
   $('item-grid').innerHTML = withXmasTop(list, (it) => {
-    const have = owns(it.id), n = slots.indexOf(it.id);
-    const cls = ['card', `g-${it.grade}`, n >= 0 ? 'on' : '', it.id === selId ? 'sel' : '', have ? '' : 'locked'].join(' ');
-    const corner = n >= 0 ? `<span class="corner on num">${n + 1}</span>` : have ? '' : `<span class="corner">${ic('lock')}</span>`;
-    return `<li class="${cls}" data-id="${it.id}">${corner}${swatch(it)}<span class="nm">${esc(it.name)}</span><i class="bar"></i></li>`;
+    const have = owns(it.id), n = slots.indexOf(it.id), isOn = n >= 0;
+    const cls = ['card', `g-${it.grade}`, isOn ? 'on' : '', it.id === selId ? 'sel' : '', have ? '' : 'locked', anim ? 'stagger-in' : ''].filter(Boolean).join(' ');
+    const st = anim ? ` style="--i:${Math.min(idx++, 11)}"` : '';
+    const corner = isOn ? `<span class="corner on num">${n + 1}</span>` : have ? '' : `<span class="corner">${ic('lock')}</span>`;
+    return `<li class="${cls}" data-id="${it.id}"${st}>${cardRevHtml(it, have, isOn)}${corner}${swatch(it)}<span class="nm">${esc(it.name)}</span><i class="bar"></i></li>`;
   });
 }
 const gOrder = { common: 0, rare: 1, legend: 2, myth: 3 };
@@ -537,7 +573,7 @@ function renderPull(res) {
   box.className = `gacha-result${res.length === 1 ? ' one' : ''}`;
   box.innerHTML = res.map((x, i) => {
     const it = ITEM[x.item] || { name: x.item, grade: x.grade };
-    return `<li class="card g-${x.grade}" data-id="${ITEM[x.item] ? x.item : ''}" style="animation-delay:${(i * 0.03).toFixed(2)}s">`
+    return `<li class="card g-${x.grade}" data-id="${ITEM[x.item] ? x.item : ''}" style="animation-delay:${(Math.min(i, 11) * 0.035).toFixed(3)}s">`
       + `${x.dup ? '' : '<span class="new">NEW</span>'}${swatch(it)}<span class="nm">${esc(it.name)}</span>`
       + `<span class="tag">${x.dup ? `중복 ${ic('puzzle')}+${x.pieces}` : gradeName(x.grade)}</span><i class="bar"></i></li>`;
   }).join('');

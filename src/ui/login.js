@@ -15,6 +15,7 @@ import { markStep, renderFirstSteps, startFirstSteps } from './firstSteps.js';
 import { peekUnseen } from '../gachaUnseen.js'; // 🎁 못 본 뽑기 결과
 import { teaserCard } from '../xmas/teaserTime.js'; // 🎄 연말 예고 카드 (docs/dev/xmas.md 7장)
 import { newsCard, newsDue, openNews } from '../xmas/news.js'; // ❄️ 겨울 맞이 대단장 창 (docs/dev/xmas.md 9장)
+import { countUp } from '../util.js';
 
 /* ───────── 로그인 (PIN 계정 / 손님) ───────── */
 const LOGIN_MSG = {
@@ -88,6 +89,7 @@ $('me-stats').addEventListener('keydown', (e) => {
 });
 
 export const meHooks = []; // renderMe 끝에 같이 그릴 것 (🎂 도장판 줄 ui/anniv.js — 서로 불러오지 않게)
+let lastMeCoins = null, lastMeNick = '';
 export function renderMe() {
   $('me-name').innerHTML = account.guest
     ? `${esc(account.nick)}<small>손님</small>`
@@ -95,8 +97,19 @@ export function renderMe() {
   $('btn-pin').classList.toggle('hidden', account.guest);
   $('btn-rec').classList.toggle('hidden', account.guest);
   renderFirstSteps(); // 🧭 처음 할 일 카드 (새로 가입한 회원만)
-  $('me-coins').classList.toggle('hidden', account.guest);
-  $('me-coins').innerHTML = `<i class="coin-dot"></i>${account.player?.coins ?? 0}`;
+  const meCoins = $('me-coins');
+  meCoins.classList.toggle('hidden', account.guest);
+  if (!account.guest) {
+    const coins = account.player?.coins ?? 0, nick = account.nick || '';
+    let numEl = meCoins.querySelector('.coin-num');
+    if (!numEl) {
+      meCoins.innerHTML = '<i class="coin-dot"></i><span class="coin-num"></span>';
+      numEl = meCoins.querySelector('.coin-num');
+    }
+    if (lastMeNick === nick && lastMeCoins != null && lastMeCoins !== coins) countUp(numEl, lastMeCoins, coins);
+    else numEl.textContent = coins.toLocaleString();
+    lastMeCoins = coins; lastMeNick = nick;
+  } else { lastMeCoins = null; lastMeNick = ''; }
   $('btn-logout').textContent = account.guest ? '로그인' : '로그아웃';
   $('btn-logout-all').classList.toggle('hidden', account.guest);
   renderMyStats();

@@ -19,3 +19,8 @@ export function toast(text) {
   document.body.appendChild(t);
   setTimeout(() => t.remove(), 2600);
 }
+
+export function debounce(fn, ms = 150) {
+  let t = 0;
+  return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
+}

@@ -12,17 +12,40 @@
   --glass: rgba(255,255,255,.12); --glass-line: rgba(255,255,255,.32);
   --night-62: rgba(14,26,58,.62); --night-30: rgba(14,26,58,.30); --night-08: rgba(14,26,58,.08);
   --font-ui: 'Pretendard Variable', Pretendard, -apple-system, system-ui, sans-serif;
+  /* UI 모션·그림자 공통 토큰 ('탁구 색 + 유리') */
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --ease-in: cubic-bezier(.4, 0, 1, 1);
+  --ease-spring: cubic-bezier(.22, 1.35, .36, 1);
+  --press-scale: .96;
+  --shadow-card: 0 8px 22px rgba(0,0,0,.20), inset 0 1px 0 rgba(255,255,255,.16);
+  --shadow-pop: 0 16px 40px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.22);
+  --shadow-inset: inset 0 2px 5px rgba(0,0,0,.28), inset 0 0 0 1px rgba(255,255,255,.12);
 }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #efe3cc; font-family: 'Jua', system-ui, sans-serif; color: #2b2a33; user-select: none; }
 #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; } /* 100vh 대신: 휴대폰 주소창 때문에 3D 화면 아래가 잘리지 않게 */
 svg.ic { width: 1em; height: 1em; flex: none; vertical-align: -0.14em; } /* 선 아이콘 기본 크기 = 글자 크기 (src/icons.js · src/emojiIcons.js) */
 .hidden { display: none !important; }
-button { font-family: inherit; font-size: 18px; border: 0; border-radius: 14px; padding: 12px 16px; cursor: pointer; background: #fff; color: #2b2a33; box-shadow: 0 4px 0 #d6c6a8; transition: transform .08s; }
+button { font-family: inherit; font-size: 18px; border: 0; border-radius: 14px; padding: 12px 16px; cursor: pointer; background: #fff; color: #2b2a33; box-shadow: 0 4px 0 #d6c6a8; transition: transform .12s var(--ease-out), background .15s var(--ease-out), box-shadow .15s var(--ease-out); }
 button:hover:not(:disabled) { transform: translateY(-1px); }
 button:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #d6c6a8; }
 button:disabled { opacity: .45; cursor: default; }
 button.big { width: 100%; font-size: 22px; padding: 16px; background: #ff8a3d; color: #fff; box-shadow: 0 5px 0 #c9621f; }
 button.small { font-size: 15px; padding: 8px 12px; }
+
+/* 공통 모션·스켈레톤 유틸 (GPU 친화 opacity/transform 전용) */
+.fade-in { animation: uiFadeIn .2s var(--ease-out) both; }
+.pop-overshoot { animation: popOvershoot .36s var(--ease-out) both; }
+.stagger-in { animation: cardRise .28s var(--ease-out) both; animation-delay: calc(min(var(--i, 0), 11) * 35ms); }
+.skel { position: relative; overflow: hidden; border-radius: 10px;
+  background: linear-gradient(90deg, rgba(255,255,255,.06) 25%, rgba(255,255,255,.16) 50%, rgba(255,255,255,.06) 75%);
+  background-size: 200% 100%; animation: skelPulse 1.25s ease-in-out infinite; }
+@keyframes uiFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cardRise { from { opacity: 0; transform: translate3d(0, 10px, 0); } to { opacity: 1; transform: none; } }
+@keyframes popOvershoot { 0% { opacity: 0; transform: scale(.86); } 65% { opacity: 1; transform: scale(1.08); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes skelPulse { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .fade-in, .pop-overshoot, .stagger-in, .skel { animation: none !important; opacity: 1 !important; transform: none !important; }
+}
 
 .screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(239,227,204,.55); backdrop-filter: blur(3px); z-index: 10; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
 .panel { width: min(430px, 100%); background: #fffaf0; border-radius: 24px; padding: 26px 26px 18px; box-shadow: 0 12px 40px rgba(80,50,20,.18); display: flex; flex-direction: column; gap: 12px; max-height: 100%; overflow: auto; }

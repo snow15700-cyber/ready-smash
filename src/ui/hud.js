@@ -8,6 +8,7 @@ import { aiCoins } from './ai.js';
 import { crowdRoar } from './cheer.js';
 import { backToRoom, playerNames, room, saveResult } from './room.js';
 import { $, esc, game } from './state.js';
+import { countUp } from '../util.js';
 
 const GRADE_TEXT = { perfect: 'PERFECT!', good: 'GOOD', bad: 'BAD', block: 'BLOCK', miss: 'MISS' };
 let toastTimer = 0;
@@ -43,7 +44,7 @@ export function coinsHTML(r) {
   if (!c) return r.checking ? '<small>상대 결과 확인 중…</small>' : '<small>코인 정산 중…</small>';
   const line = (list) => list.map((i) => `${esc(i.label).replace(/^☕\s*/, ic('coffee') + ' ')}${i.coins ? ` +${i.coins}` : ''}`).join(' · ');
   const mis = c.items.filter((i) => i.mission);
-  return `<b><i class="coin-dot"></i> +${c.total} 코인</b><small>${line(c.items.filter((i) => !i.mission))}</small>`
+  return `<b><i class="coin-dot"></i> <span class="c-num">+${c.total}</span> 코인</b><small>${line(c.items.filter((i) => !i.mission))}</small>`
     + (mis.length ? `<span class="rc-mission">${ic('target')} 미션 달성! ${line(mis)}</span>` : '');
 }
 
@@ -114,7 +115,15 @@ export const hud = {
     $('result-score').textContent = `${score[me]} : ${score[1 - me]}`;
     const r0 = room;
     const coins = $('result-coins');
-    const showCoins = () => { const h = r0 ? coinsHTML(r0) : ''; if (coins.innerHTML !== h) coins.innerHTML = h; };
+    let lastCoinsHtml = null;
+    const showCoins = () => {
+      const h = r0 ? coinsHTML(r0) : '';
+      if (h === lastCoinsHtml) return;
+      lastCoinsHtml = h;
+      coins.innerHTML = h;
+      const tot = r0?.coins?.total, numEl = coins.querySelector('.c-num');
+      if (numEl && tot > 0) countUp(numEl, 0, tot, { ms: 520, prefix: '+' });
+    };
     showCoins();
     clearInterval(resultTick);
     resultTick = setInterval(showCoins, 250); // 정산이 늦게 오면 '정산 중…' → 코인으로 바뀜

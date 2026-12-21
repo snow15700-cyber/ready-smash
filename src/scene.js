@@ -562,7 +562,9 @@ export function createWorld(canvas) {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
-  window.addEventListener('resize', resize);
+  // 창 크기를 드래그하는 동안 WebGL 버퍼를 매 픽셀마다 다시 잡지 않도록 120ms 디바운스
+  let resizeTimer = 0;
+  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(resize, 120); });
   resize();
 
   const camPos = new THREE.Vector3();

@@ -31,8 +31,16 @@
 
 /* 아이템 카드 */
 .item-grid { list-style: none; margin: 0; padding: 4px 4px 6px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; overflow-y: auto; flex: 1; min-height: 0; align-content: start; grid-auto-rows: max-content; }
-.card { position: relative; background: #fff; border-radius: 16px; text-align: center; padding: 10px 3px 0; overflow: hidden; cursor: pointer; box-shadow: 0 2px 0 #eadfca; transition: transform .1s; list-style: none; }
-.card:hover { transform: translateY(-2px); }
+.card { position: relative; background: #fff; border-radius: 16px; text-align: center; padding: 10px 3px 0; overflow: hidden; cursor: pointer; box-shadow: 0 2px 0 #eadfca; transition: transform .16s var(--ease-out), background .15s var(--ease-out), box-shadow .15s var(--ease-out); list-style: none; }
+@media (hover: hover) and (pointer: fine) {
+  .card:hover { transform: translate3d(0, -3px, 0); }
+  .card:hover .card-rev, .card:focus-visible .card-rev { opacity: 1; transform: none; }
+}
+.card .card-rev { position: absolute; left: 4px; top: 4px; max-width: calc(100% - 28px); padding: 2px 6px; border-radius: 999px; font-size: 10px; font-weight: 700; line-height: 1.2;
+  color: #fff; background: rgba(14,22,42,.82); opacity: 0; transform: translate3d(0, 4px, 0); transition: opacity .15s var(--ease-out), transform .15s var(--ease-out); pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card.skel-card { pointer-events: none; padding: 10px 8px 10px; cursor: default; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.card.skel-card .sk-img { width: 56px; height: 56px; border-radius: 12px; }
+.card.skel-card .sk-ln { width: 72%; height: 11px; border-radius: 6px; }
 .card .sw.img { width: 58px; height: 58px; display: block; margin: 0 auto; }
 .card .sw:not(.img) { margin: 6px auto; }
 .card .nm { display: block; font-size: 13px; margin: 4px 0 6px; padding: 0 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -74,13 +82,13 @@
 .rates { display: flex; gap: 6px; justify-content: center; }
 .rates .gbadge { font-size: 13px; border-radius: 999px; padding: 2px 10px; }
 .pity-row { font-size: 15px; }
-.pity { width: 92%; height: 10px; border-radius: 99px; background: #eadfca; overflow: hidden; }
-.pity i { display: block; height: 100%; background: linear-gradient(90deg, #ffcf4d, #f2a20c); border-radius: 99px; transition: width .4s; }
+.pity { width: 92%; height: 10px; border-radius: 99px; background: #eadfca; box-shadow: var(--shadow-inset); overflow: hidden; }
+.pity i { display: block; height: 100%; background: linear-gradient(90deg, #ffcf4d, #f2a20c); border-radius: 99px; transition: width .4s var(--ease-out); }
 .soon-box { margin: 4px 0; }
 /* 닫힌 뽑기: 지금 들어 있는 아이템 미리 보기 */
 .pool-peek { list-style: none; margin: 2px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%; }
-.pool-peek li { display: flex; flex-direction: column; align-items: center; gap: 3px; background: #fff; border-radius: 10px; padding: 6px 4px 7px; font-size: 12px; color: var(--ink); cursor: pointer; border-bottom: 4px solid var(--g, #ccc); }
-.pool-peek li:hover { transform: translateY(-1px); }
+.pool-peek li { display: flex; flex-direction: column; align-items: center; gap: 3px; background: #fff; border-radius: 10px; padding: 6px 4px 7px; font-size: 12px; color: var(--ink); cursor: pointer; border-bottom: 4px solid var(--g, #ccc); transition: transform .16s var(--ease-out); }
+@media (hover: hover) and (pointer: fine) { .pool-peek li:hover { transform: translate3d(0, -3px, 0); } }
 .pool-peek .sw.img { width: 54px; height: 42px; }
 .pool-peek .sw.img.bg { width: 64px; height: 38px; }
 .gbtns { display: flex; gap: 10px; }
@@ -98,23 +106,24 @@ button.big small { display: block; font-size: 14px; opacity: .92; }
 .gacha-result { list-style: none; margin: 0; padding: 2px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .gacha-result:empty { display: none; }
 .gacha-result.one { grid-template-columns: 1fr; justify-items: center; }
-.gacha-result .card { padding-top: 8px; opacity: 0; animation: cardIn .35s ease-out forwards; }
+.gacha-result .card { padding-top: 8px; opacity: 0; animation: cardIn .36s var(--ease-out) forwards; }
 .gacha-result .card .sw.img { width: 42px; height: 42px; }
 .gacha-result .card .nm { font-size: 11px; margin: 3px 0 0; }
 .gacha-result .card .tag { display: block; font-size: 10px; color: var(--muted); margin-bottom: 4px; }
-.gacha-result.one .card { width: 160px; padding-top: 14px; }
+.gacha-result.one .card { width: 160px; padding-top: 14px; animation: cardInOne .42s var(--ease-out) forwards; }
 .gacha-result.one .card .sw.img { width: 80px; height: 80px; }
 .gacha-result.one .card .nm { font-size: 17px; }
 .gacha-result.one .card .tag { font-size: 13px; }
 .gacha-result .card.g-legend { box-shadow: 0 0 16px #ffc23d, 0 2px 0 #eadfca; }
 .gacha-result .card.g-myth { box-shadow: 0 0 18px #ff2a44, 0 2px 0 #eadfca; }
 .gacha-result .new { position: absolute; top: 3px; left: 4px; font-size: 10px; color: #fff; background: #ff4d6d; border-radius: 6px; padding: 0 4px; }
-@keyframes cardIn { 0% { opacity: 0; transform: rotateY(90deg) scale(.8); } 100% { opacity: 1; transform: none; } }
+@keyframes cardIn { 0% { opacity: 0; transform: rotateY(90deg) scale(.82); } 68% { opacity: 1; transform: rotateY(0) scale(1.06); } 100% { opacity: 1; transform: none; } }
+@keyframes cardInOne { 0% { opacity: 0; transform: scale(.82); } 65% { opacity: 1; transform: scale(1.08); } 100% { opacity: 1; transform: scale(1); } }
 #btn-test-coins { align-self: center; }
 .dress-panel .msg { min-height: 18px; }
 
 /* 왼쪽 아래: 고른 아이템 크게 보기 */
-.spot { position: fixed; left: max(16px, 5vw); bottom: 24px; width: min(420px, calc(100vw - 32px)); display: flex; gap: 14px; align-items: center; background: rgba(255,250,240,.96); border-radius: 22px; padding: 12px 14px; box-shadow: 0 12px 30px rgba(80,50,20,.22); animation: popIn .2s ease-out; }
+.spot { position: fixed; left: max(16px, 5vw); bottom: 24px; width: min(420px, calc(100vw - 32px)); display: flex; gap: 14px; align-items: center; background: rgba(255,250,240,.96); border-radius: 22px; padding: 12px 14px; box-shadow: var(--shadow-pop); animation: popIn .22s var(--ease-spring); }
 .spot-pic { width: 104px; height: 104px; flex: none; border-radius: 18px; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #fff, #f2e6cf); box-shadow: inset 0 0 0 3px var(--g); }
 .spot.g-legend .spot-pic { background: radial-gradient(circle at 50% 40%, #fffbe8, #ffe39a); }
 .spot.g-myth .spot-pic { background: radial-gradient(circle at 50% 40%, #fff0f1, #ff9aa6); }
@@ -129,9 +138,9 @@ button.big small { display: block; font-size: 14px; opacity: .92; }
 .spot-desc .fx-tags.has-more { cursor: pointer; }
 .spot-desc .fx-tag { font-size: 12px; color: #6b4a1f; background: rgba(255,214,120,.35); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
 .spot-desc .fx-i { font-size: 11px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.08); color: var(--muted); font-weight: 700; }
-.spot-desc .fx-more { display: none; position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); z-index: 5; font-size: 13px; line-height: 1.4; color: #fff; background: rgba(40,30,20,.92); border-radius: 12px; padding: 8px 11px; box-shadow: 0 6px 16px rgba(0,0,0,.25); }
+.spot-desc .fx-more { opacity: 0; visibility: hidden; pointer-events: none; position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); z-index: 5; font-size: 13px; line-height: 1.4; color: #fff; background: rgba(40,30,20,.92); border-radius: 12px; padding: 8px 11px; box-shadow: var(--shadow-pop); transition: opacity .16s var(--ease-out), visibility .16s; }
 .spot-desc .fx-more::after { content: ''; position: absolute; left: 18px; top: 100%; border: 6px solid transparent; border-top-color: rgba(40,30,20,.92); }
-.spot-desc .fx-tags.has-more:hover .fx-more, .spot-desc .fx-tags.has-more:focus .fx-more, .spot-desc .fx-tags.open .fx-more { display: block; }
+.spot-desc .fx-tags.has-more:hover .fx-more, .spot-desc .fx-tags.has-more:focus .fx-more, .spot-desc .fx-tags.open .fx-more { opacity: 1; visibility: visible; pointer-events: auto; }
 .gx .spot-desc .fx-tag { color: #ffe7b0; background: rgba(255,200,90,.18); }
 .gx .spot-desc .fx-i { background: rgba(255,255,255,.15); color: rgba(255,255,255,.8); }
 .spot-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
@@ -150,7 +159,7 @@ button.big small { display: block; font-size: 14px; opacity: .92; }
 
 
 /* 👕 옷 세트 3칸 (ui/outfitSetsBar.js, 🏠 내 집 1단계) — 꾸미기 패널(어두운 유리 .gx)에 맞춤 */
-.gx .outfit-sets { flex: none; display: flex; flex-direction: column; gap: 6px; background: rgba(0,0,0,.18); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); border-radius: 14px; padding: 6px 8px; }
+.gx .outfit-sets { flex: none; display: flex; flex-direction: column; gap: 6px; background: rgba(0,0,0,.18); box-shadow: var(--shadow-inset); border-radius: 14px; padding: 6px 8px; }
 .gx .os-row { display: flex; align-items: center; gap: 6px; }
 .gx .os-label { flex: 1; font-size: 14px; font-weight: 600; color: rgba(255,255,255,.75); white-space: nowrap; }
 .gx .os-card { flex: none; position: relative; width: 54px; height: 40px; padding: 0; border-radius: 12px; color: #fff; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); display: flex; align-items: center; justify-content: center; }

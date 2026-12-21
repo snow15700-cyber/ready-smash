@@ -68,7 +68,7 @@ async function showRank(kind = rankKind) {
   const list = $('rank-list'), podium = $('rank-podium'), meBar = $('rank-me');
   podium.innerHTML = '';
   meBar.innerHTML = '';
-  list.innerHTML = '<li class="msg-row">불러오는 중…</li>';
+  list.innerHTML = Array.from({ length: 4 }, (_, i) => `<li class="msg-row" aria-hidden="true" style="padding:10px 12px;gap:10px"><span class="skel" style="width:28px;height:20px"></span><span class="skel" style="width:32px;height:32px;border-radius:50%"></span><span class="skel" style="flex:1;height:16px;opacity:${(1 - i * 0.16).toFixed(2)}"></span><span class="skel" style="width:52px;height:18px"></span></li>`).join('');
   show('rank');
   const req = ++rankReq;
   const srvMe = kind === 'cm' || kind === 'bf' || kind === 'fish'; // 서버가 내 줄·내 순위를 알려 주는 것(09시·대어·월척)

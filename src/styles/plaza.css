@@ -132,16 +132,16 @@ body.pz-seated .lobby.plaza-on .lb-free, body.pz-bubble .lobby.plaza-on .lb-free
 /* ───────── 광장 위에 뜨는 창 (랭킹·꾸미기) 여닫기 — plaza.md 19장 ─────────
    카메라가 먼저 날아가기 시작하고(0.9초) 창은 조금 늦게 오른쪽에서 쑥. 닫을 땐 오른쪽으로 쏙 (screen.js WIN_OUT_MS) */
 @keyframes win-bg-in { from { opacity: 0; } }
-@keyframes win-panel-in { from { opacity: 0; transform: translateX(56px) scale(.96); } }
+@keyframes win-panel-in { from { opacity: 0; transform: translate3d(56px, 0, 0) scale(.96); } }
 @keyframes win-bg-out { to { opacity: 0; } }
-@keyframes win-panel-out { to { opacity: 0; transform: translateX(56px) scale(.96); } }
-.screen.win-in { animation: win-bg-in .4s ease-out; }
-.screen.win-in > .panel { animation: win-panel-in .45s cubic-bezier(.2,.85,.25,1) .15s both; }
-.screen.win-out { animation: win-bg-out .2s ease-in forwards; pointer-events: none; }
-.screen.win-out > .panel { animation: win-panel-out .2s ease-in forwards; }
+@keyframes win-panel-out { to { opacity: 0; transform: translate3d(56px, 0, 0) scale(.96); } }
+.screen.win-in { animation: win-bg-in .35s var(--ease-out); }
+.screen.win-in > .panel { animation: win-panel-in .42s var(--ease-out) .12s both; }
+.screen.win-out { animation: win-bg-out .2s var(--ease-in) forwards; pointer-events: none; }
+.screen.win-out > .panel { animation: win-panel-out .2s var(--ease-in) forwards; }
 @media (max-width: 760px) {
-  @keyframes win-panel-in { from { opacity: 0; transform: translateY(48px) scale(.97); } }
-  @keyframes win-panel-out { to { opacity: 0; transform: translateY(48px) scale(.97); } }
+  @keyframes win-panel-in { from { opacity: 0; transform: translate3d(0, 48px, 0) scale(.97); } }
+  @keyframes win-panel-out { to { opacity: 0; transform: translate3d(0, 48px, 0) scale(.97); } }
 }
 @media (prefers-reduced-motion: reduce) { .screen.win-in, .screen.win-in > .panel, .screen.win-out, .screen.win-out > .panel { animation-duration: .01s; } }
 
@@ -161,7 +161,7 @@ body.pz-gacha #dress { opacity: 0; pointer-events: none; transition: opacity .25
 .lobby.plaza-on { --pz-edge: clamp(16px, 2.2vw, 28px); --pz-bot: 22px; }
 /* 왼쪽 위: 알약 하나 (안에 구분선) */
 .lobby.plaza-on .pz-top { top: var(--pz-edge); left: var(--pz-edge); gap: 0; flex-wrap: nowrap; align-items: center; height: 40px; padding: 0 4px; border-radius: 999px;
-  background: rgba(28,38,66,.62); border: 1px solid var(--glass-line); box-shadow: 0 8px 22px rgba(0,0,0,.2); }
+  background: rgba(28,38,66,.62); border: 1px solid var(--glass-line); box-shadow: var(--shadow-card); }
 .lobby.plaza-on .pz-top .pz-pill { background: none; border: 0; box-shadow: none; height: 38px; padding: 0 12px; font-size: 14px; }
 .lobby.plaza-on .pz-top .pz-pill:not(:first-child):not(.hidden)::before { content: ''; width: 1px; height: 16px; margin: 0 12px 0 -12px; background: rgba(255,255,255,.25); }
 .lobby.plaza-on .pz-top .pz-pill.hidden { display: none; }
@@ -169,7 +169,7 @@ body.pz-gacha #dress { opacity: 0; pointer-events: none; transition: opacity .25
 
 /* 오른쪽 위: 내 카드 (이름·코인·⚙ / 전적 3칸 / 오늘의 미션) — 따로 떠 있던 4장을 유리 카드 한 장으로 */
 .lobby.plaza-on .lb-me { top: var(--pz-edge); right: var(--pz-edge); width: 280px; gap: 0; align-items: stretch; padding: 6px; border-radius: 22px;
-  background: rgba(28,38,66,.66); border: 1px solid var(--glass-line); box-shadow: 0 16px 40px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.18); }
+  background: rgba(28,38,66,.66); border: 1px solid var(--glass-line); box-shadow: var(--shadow-card); }
 .lobby.plaza-on .me-chip { background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 2px 2px 2px 12px; max-width: none; }
 .lobby.plaza-on .me-name { flex: 1; font-size: 17px; }
 .lobby.plaza-on .me-coins { font-size: 15px; padding: 3px 10px 3px 8px; }
@@ -352,7 +352,7 @@ body.is-test .lobby.plaza-on .pz-invite { top: 148px; }
 .es-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .es-slot { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 6px; min-height: 92px; border-radius: 14px; cursor: pointer;
   color: #fff; background: rgba(255,255,255,.09); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.22); font: inherit; }
-.es-slot.empty { background: rgba(0,0,0,.14); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.22); border: 0; }
+.es-slot.empty { background: rgba(0,0,0,.14); box-shadow: var(--shadow-inset); border: 0; }
 .es-slot.empty .nm { color: rgba(255,255,255,.4); margin-top: 22px; }
 .es-slot.g-rare { box-shadow: inset 0 0 0 1.5px rgba(185,140,240,.7); }
 .es-slot.g-legend { box-shadow: inset 0 0 0 1.5px rgba(255,208,77,.8), 0 0 12px rgba(255,190,40,.25); }

@@ -76,3 +76,33 @@ export function uiScale() {
 }
 // 캔버스에서 (ax, ay)를 기준으로 k배로 그리기 시작 — 다 그리면 g.restore()
 export function zoomAt(g, k, ax, ay) { g.save(); g.translate(ax, ay); g.scale(k, k); g.translate(-ax, -ay); }
+
+// ⏱️ 연속 호출 묶기 (창 리사이즈·검색 입력 등)
+export function debounce(fn, ms = 120) {
+  let t = 0;
+  return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
+}
+
+// 🔢 숫자 카운트업 (코인·조각·보상 정산 등 — prefers-reduced-motion이면 즉시 최종값)
+const countRafs = new WeakMap();
+export function countUp(el, from, to, { ms = 420, fmt = (v) => Math.round(v).toLocaleString(), prefix = '', suffix = '', set } = {}) {
+  if (!el) return;
+  const write = set || ((txt) => { el.textContent = txt; });
+  const prev = countRafs.get(el);
+  if (prev) cancelAnimationFrame(prev);
+  const a = Number(from), b = Number(to);
+  if (!Number.isFinite(a) || !Number.isFinite(b) || a === b || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+    write(prefix + fmt(to) + suffix);
+    return;
+  }
+  const t0 = performance.now();
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / ms);
+    const v = a + (b - a) * easeOut(k);
+    write(prefix + fmt(k >= 1 ? b : v) + suffix);
+    if (k < 1) countRafs.set(el, requestAnimationFrame(step));
+    else countRafs.delete(el);
+  };
+  write(prefix + fmt(a) + suffix);
+  countRafs.set(el, requestAnimationFrame(step));
+}

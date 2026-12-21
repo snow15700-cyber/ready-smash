@@ -5,7 +5,7 @@
 //  · 이름·그림은 게임의 src/items.js에서 — 3D 라이브러리가 같이 오므로 이 탭을 처음 열 때만 불러옴(다른 탭은 가볍게)
 import { api } from './api.js';
 import { openChange } from './change.js';
-import { esc, num } from './ui.js';
+import { debounce, esc, num } from './ui.js';
 
 let G = null; // 게임 아이템 목록 모듈 (이름·그림·종류·등급 이름)
 const loadGame = () => (G ? Promise.resolve(G) : import('../items.js').then((m) => (G = m)).catch(() => null));
@@ -51,7 +51,8 @@ export async function renderItems(box, ctx) {
         </div>
         <div id="adm-it-body"><p class="adm-dim">불러오는 중…</p></div>
       </section>`;
-    box.querySelector('#adm-it-q').oninput = (e) => { q = e.target.value.trim().toLowerCase(); draw(box, ctx); };
+    const applyQ = debounce(() => draw(box, ctx), 150);
+    box.querySelector('#adm-it-q').oninput = (e) => { q = e.target.value.trim().toLowerCase(); applyQ(); };
     box.querySelector('#adm-it-off').onchange = (e) => { onlyOff = e.target.checked; draw(box, ctx); };
   }
   const [r] = await Promise.all([loadItems(), loadGame()]);

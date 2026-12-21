@@ -12,16 +12,18 @@ import { CATCH, SPECIES, scoreOfCm, sizeTier } from './rules.js';
 import { BAG_MAX, BIG_FISH, MARKET_FISH, bagCount, history, nextLabel, periodLabel, priceOf, sellPlan, stars } from './market.js';
 import { modelImage } from './dex.js';
 import { playUI } from '../../audio.js';
+import { countUp } from '../../util.js';
 
 const css = `
 #fshop { position: fixed; inset: 0; z-index: 80; display: none; align-items: center; justify-content: center; background: rgba(8,16,34,.55); font-family: 'Pretendard Variable', system-ui, sans-serif; color: #fff; }
-#fshop.open { display: flex; }
-#fshop .box { width: min(860px, calc(100vw - 24px)); height: min(680px, calc(100vh - 48px)); height: min(680px, calc(100dvh - 56px - env(safe-area-inset-top) - env(safe-area-inset-bottom))); display: flex; flex-direction: column; border-radius: 22px; background: rgb(17,28,54); border: 1px solid rgba(255,255,255,.18); overflow: hidden; }
-#fshop button { font: 700 14px 'Pretendard Variable', sans-serif; border: 0; border-radius: 99px; cursor: pointer; color: #fff; }
+#fshop.open { display: flex; animation: uiFadeIn .18s var(--ease-out) both; }
+#fshop .box { width: min(860px, calc(100vw - 24px)); height: min(680px, calc(100vh - 48px)); height: min(680px, calc(100dvh - 56px - env(safe-area-inset-top) - env(safe-area-inset-bottom))); display: flex; flex-direction: column; border-radius: 22px; background: rgb(17,28,54); border: 1px solid rgba(255,255,255,.18); box-shadow: var(--shadow-pop); overflow: hidden; }
+#fshop button { font: 700 14px 'Pretendard Variable', sans-serif; border: 0; border-radius: 99px; cursor: pointer; color: #fff; transition: transform .14s var(--ease-out), opacity .14s var(--ease-out); }
+#fshop button:active:not(:disabled) { transform: scale(var(--press-scale)); }
 #fshop button:disabled { opacity: .45; cursor: default; }
 #fshop .top { display: flex; align-items: center; gap: 10px; padding: 12px 16px 6px; }
 #fshop h3 { margin: 0; font: 400 22px Jua, sans-serif; flex: 1; }
-#fshop h3 small { font: 600 14px 'Pretendard Variable', sans-serif; color: rgba(255,255,255,.75); margin-left: 8px; }
+#fshop h3 small { font: 600 14px 'Pretendard Variable', sans-serif; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.75); margin-left: 8px; }
 #fshop .x { background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); padding: 7px 12px; }
 #fshop .sub { display: flex; gap: 6px 10px; align-items: center; padding: 0 16px 8px; font-size: 13px; color: rgba(255,255,255,.75); flex-wrap: wrap; }
 #fshop .sub b { color: #ffd36b; }
@@ -34,8 +36,8 @@ const css = `
 #fshop .boss .say { background: rgba(255,255,255,.12); border-radius: 12px; padding: 6px 10px; }
 #fshop .all { height: 44px; padding: 0 18px; font-size: 15px; font-weight: 800; background: linear-gradient(180deg, #ff8a1f, #e8590c); box-shadow: 0 6px 16px rgba(232,89,12,.35); white-space: nowrap; }
 #fshop .up { color: #ff6b6b; } #fshop .dn { color: #6bb7ff; } #fshop .eq { color: rgba(255,255,255,.55); }
-#fshop .coin { font: 400 17px Jua, sans-serif; color: #ffe08a; white-space: nowrap; }
-#fshop .sig { display: inline-flex; align-items: center; justify-content: center; padding: 1px 4px; border-radius: 99px; font: 800 11px 'Pretendard Variable', sans-serif; white-space: nowrap; }
+#fshop .coin { font: 400 17px Jua, sans-serif; font-variant-numeric: tabular-nums; color: #ffe08a; white-space: nowrap; }
+#fshop .sig { display: inline-flex; align-items: center; justify-content: center; padding: 1px 4px; border-radius: 99px; font: 800 11px 'Pretendard Variable', sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #fshop .sig.hi { background: rgba(255,90,90,.22); color: #ff8b8b; box-shadow: inset 0 0 0 1px rgba(255,107,107,.5); }
 #fshop .sig.mid { background: rgba(255,255,255,.1); color: rgba(255,255,255,.75); }
 #fshop .sig.lo { background: rgba(80,160,255,.2); color: #8cc6ff; box-shadow: inset 0 0 0 1px rgba(107,183,255,.45); }
@@ -54,15 +56,19 @@ const css = `
 #fshop .bwrap { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 10px; margin-top: 10px; align-items: start; }
 #fshop .hd { font: 400 14px Jua, sans-serif; color: rgba(255,255,255,.7); margin: 2px 2px 6px; display: flex; justify-content: space-between; gap: 8px; }
 #fshop .hd.oth { margin-top: 10px; }
-#fshop .tk { display: grid; grid-template-columns: 30px 1fr auto 58px; gap: 8px; align-items: center; padding: 2px 10px; border-radius: 10px; margin-bottom: 4px; background: rgba(255,255,255,.05); cursor: pointer; }
+#fshop .tk { display: grid; grid-template-columns: 30px 1fr auto 58px; gap: 8px; align-items: center; padding: 2px 10px; border-radius: 10px; margin-bottom: 4px; background: rgba(255,255,255,.05); cursor: pointer; transition: transform .15s var(--ease-out), background .15s var(--ease-out); }
+@media (hover: hover) and (pointer: fine) {
+  #fshop .tk:hover { transform: translate3d(0, -2px, 0); background: rgba(255,255,255,.1); }
+  #fshop .one:hover { transform: translate3d(0, -2px, 0); background: rgba(255,255,255,.09); }
+}
 #fshop .tk:not(.mine) { opacity: .78; }
 #fshop .tk.hot { background: linear-gradient(90deg, rgba(255,120,40,.3), rgba(255,255,255,.04)); }
 #fshop .tk.on { opacity: 1; background: rgba(255,138,31,.18); box-shadow: inset 0 0 0 2px #ff8a1f; }
 #fshop .tk .n { font: 400 15px Jua, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #fshop .tk .n small { font: 700 11px 'Pretendard Variable', sans-serif; color: rgba(255,255,255,.55); margin-left: 4px; }
-#fshop .one { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 3px 6px 3px 12px; border-radius: 10px; background: rgba(255,255,255,.05); margin-bottom: 4px; }
+#fshop .one { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 3px 6px 3px 12px; border-radius: 10px; background: rgba(255,255,255,.05); margin-bottom: 4px; transition: transform .15s var(--ease-out), background .15s var(--ease-out); }
 #fshop .one > span:first-child { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-#fshop .one .cm { font: 400 16px Jua, sans-serif; }
+#fshop .one .cm { font: 400 16px Jua, sans-serif; font-variant-numeric: tabular-nums; }
 #fshop .one .cm.unk { color: rgba(255,255,255,.6); }
 #fshop .one small { font-size: 11.5px; color: rgba(255,255,255,.5); }
 #fshop .one .sell { padding: 5px 12px; font-size: 13px; font-weight: 800; background: rgba(255,255,255,.16); white-space: nowrap; }
@@ -145,10 +151,25 @@ function bagFish(bag) {
   }
   return { fish, unk };
 }
+let lastSelId = null, lastShopCoins = null, lastShopNick = '';
 function render() {
   const ms = marketNow(), mv = marketView(ms), cur = mv.cur, bag = account.loggedIn ? account.fishBag || [] : [], n = bagCount(bag);
   const fd = account.fishDay, left = fd ? Math.max(0, fd.cap - fd.coins) : Infinity, dis = busy ? 'disabled' : '';
-  el.querySelector('h3 small').textContent = account.loggedIn ? `🪙 ${account.player?.coins ?? 0} · 🎒 ${n}/${BAG_MAX}` : '';
+  const headSmall = el.querySelector('h3 small');
+  if (account.loggedIn) {
+    const curCoins = account.player?.coins ?? 0, curNick = account.nick || '';
+    let numEl = headSmall.querySelector('.coin-num');
+    const bagTxt = ` · 🎒 ${n}/${BAG_MAX}`;
+    if (!numEl || headSmall.dataset.bag !== bagTxt) {
+      headSmall.dataset.bag = bagTxt;
+      headSmall.innerHTML = `🪙 <span class="coin-num"></span>${bagTxt}`;
+      numEl = headSmall.querySelector('.coin-num');
+    }
+    if (lastShopNick === curNick && lastShopCoins != null && lastShopCoins !== curCoins) {
+      countUp(numEl, lastShopCoins, curCoins);
+    } else numEl.textContent = curCoins.toLocaleString();
+    lastShopCoins = curCoins; lastShopNick = curNick;
+  } else { headSmall.textContent = ''; headSmall.dataset.bag = ''; lastShopCoins = null; lastShopNick = ''; }
   el.querySelector('.when').innerHTML = `📈 ${periodLabel(cur.p)} 쉬는 시간 시세 · 다음 <b>${nextLabel(ms)}</b>`;
   el.querySelector('.news').innerHTML = cur.news ? `📰 ${cur.news.text}` : ''; // 13-1 ④ 소식
   el.querySelector('.day').innerHTML = fd ? `오늘 판 코인 <b>${fd.coins}</b> / ${fd.cap}` : '';
@@ -170,6 +191,9 @@ function render() {
 
   // 오른쪽: 그 물고기 한 마리씩 (값 비싼 것 → 긴 것) + 크기 모름 + 모두 팔기
   const ones = el.querySelector('.ones');
+  const animOne = id !== lastSelId;
+  lastSelId = id;
+  let oIdx = 0;
   if (!account.loggedIn) ones.innerHTML = '<div class="empty">로그인하면 잡은 물고기가 가방에 들어가요</div>';
   else if (!mine.has(id)) ones.innerHTML = `<div class="empty">${n ? `가방에 ${name(id)}는 없어요 · 왼쪽 🎒 물고기를 눌러 보세요` : '가방이 비었어요 · 물고기를 낚아 오세요 🎣'}</div>`;
   else {
@@ -177,10 +201,12 @@ function render() {
     fish.sort((a, b) => priceOf(b.id, ms, b.q) - priceOf(a.id, ms, a.q) || b.cm - a.cm);
     const hot = s === 'hi' ? ' hot' : '', total = cnt(id);
     const plan = sellPlan(bag.filter((b) => b.id === id).map((b) => [b.id, b.n, b.q]), ms, left);
+    const stAttr = () => (animOne ? ` style="--i:${Math.min(oIdx++, 11)}"` : '');
+    const stCls = animOne ? ' stagger-in' : '';
     ones.innerHTML = `<div class="hd"><span>🎒 내 ${name(id)} ${total}마리 · 길이마다 따로</span><span>⭐ 별이 많을수록 비싸요</span></div>`
       + fish.map((f) => { const t = tierOf(f.id, f.cm);
-        return `<div class="one"><span><span class="cm">📏 ${cmTxt(f.cm)}</span>${t ? `<span class="tier" style="color:${t.color}">${t.icon} ${t.label}</span>` : ''}<span class="st${f.q ? '' : ' no'}">${stars(f.q)}</span><small>${dayTxt(f.at)}</small></span><span class="coin">🪙 ${coin(priceOf(f.id, ms, f.q))}</span><button class="sell${hot}" type="button" data-one="${f.i}" ${dis}>팔기</button></div>`; }).join('')
-      + unk.map((u) => `<div class="one"><span><span class="cm unk">❔ 크기 모름</span><span class="st${u.q ? '' : ' no'}">${stars(u.q)}</span><small>×${u.n} · 예전에 잡은 것</small></span><span class="coin">🪙 ${coin(priceOf(u.id, ms, u.q))}</span><button class="sell${hot}" type="button" data-unk="${u.id}" data-q="${u.q ?? 1}" ${dis}>1마리 팔기</button></div>`).join('')
+        return `<div class="one${stCls}"${stAttr()}><span><span class="cm">📏 ${cmTxt(f.cm)}</span>${t ? `<span class="tier" style="color:${t.color}">${t.icon} ${t.label}</span>` : ''}<span class="st${f.q ? '' : ' no'}">${stars(f.q)}</span><small>${dayTxt(f.at)}</small></span><span class="coin">🪙 ${coin(priceOf(f.id, ms, f.q))}</span><button class="sell${hot}" type="button" data-one="${f.i}" ${dis}>팔기</button></div>`; }).join('')
+      + unk.map((u) => `<div class="one${stCls}"${stAttr()}><span><span class="cm unk">❔ 크기 모름</span><span class="st${u.q ? '' : ' no'}">${stars(u.q)}</span><small>×${u.n} · 예전에 잡은 것</small></span><span class="coin">🪙 ${coin(priceOf(u.id, ms, u.q))}</span><button class="sell${hot}" type="button" data-unk="${u.id}" data-q="${u.q ?? 1}" ${dis}>1마리 팔기</button></div>`).join('')
       + (total > 1 ? `<button class="kind" type="button" data-sell="${id}" ${dis || (left <= 0 ? 'disabled' : '')}>${name(id)} ${total}마리 모두 팔기 · 🪙 약 ${plan.coins}${plan.kept ? ` (${plan.kept}마리는 내일)` : ''}</button>` : '');
   }
 
