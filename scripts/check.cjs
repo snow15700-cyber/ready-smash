@@ -2645,7 +2645,7 @@ async function browserChecks() {
             await A.fishBagLoad();
             const c0 = A.account.player.coins;
             Sh.openShop();
-            const cards = document.querySelectorAll('#fshop .fc').length, rows = document.querySelectorAll('#fshop .board .row').length;
+            const cards = document.querySelectorAll('#fshop .tk.mine').length, rows = document.querySelectorAll('#fshop .tk').length; // 12/21 B 주식 앱: 내 물고기 종류 줄 · 전체 종류 줄(내 것 + 다른 시세)
             const want = MK.sellPlan([['mackerel', 2], ['seabream', 1]], B.nowMs()).coins;
             document.querySelector('#fshop .all').click();
             for (let i = 0; i < 50 && !/🪙/.test(document.querySelector('#fshop .say').textContent); i++) await new Promise((r) => setTimeout(r, 100));

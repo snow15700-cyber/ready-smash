@@ -35,6 +35,7 @@ export default defineConfig({
         teleMock: fileURLToPath(new URL('./tele-mock.html', import.meta.url)), // 🎨 빈 문서 텔레스트레이션 0단계 시안 (docs/dev/tele.md)
         chatMock: fileURLToPath(new URL('./chat-mock.html', import.meta.url)), // 💬 채팅 새로 짜기 0단계 시안 (docs/dev/chat.md)
         homeEnter: fileURLToPath(new URL('./home-enter-mock.html', import.meta.url)), // 🏠 내 집 들어가기 화면 3안 시안 (docs/dev/home.md 2단계)
+        fishShopMock: fileURLToPath(new URL('./fish-shop-mock.html', import.meta.url)), // 🍣 횟집 판매창 재디자인 0단계 시안 (docs/dev/fishing/market.md 7-1)
         turnMock: fileURLToPath(new URL('./turn-mock.html', import.meta.url)), // 🟨 내 차례 · 🟥 찬스볼 경고 테두리 0단계 시안 (docs/dev/modes.md 1장)
         memo: fileURLToPath(new URL('./memo.html', import.meta.url)), // 📝 필기 노트(수업 중 미니게임) — docs/dev/memo.md
         admin: fileURLToPath(new URL('./admin.html', import.meta.url)), // 🛠️ 관리자 화면 (src/admin/, HANDOVER A-01·A-07)
