@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>🍣 횟집 창 시안 (재디자인)</title>
+<!--
+  🍣 횟집 판매창 재디자인 — 0단계 시안 (docs/dev/fishing/market.md 7장 '🍣 횟집 창 재디자인')
+  사용자 요청(12/21): ① 주식 그래프를 보기 쉽게 ② 비싼 물고기를 팔기 편하게 ③ 같은 물고기라도 길이마다 따로 칸
+  시세는 진짜 규칙(market.js)으로 계산, 가방은 가짜(팔면 이 화면에서만 빠짐). 서버와 연결 안 됨.
+  주소: ?v=A|B|C · &phone=1(휴대폰 폭 390) · &tab=market(A안 시세 탭)
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet" />
+<script type="module">import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';</script>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: 'Pretendard Variable', system-ui, sans-serif; color: #fff;
+    background: linear-gradient(180deg, #5b7894 0%, #2d5f86 45%, #3f3428 46%, #4a3b2c 100%); }
+  svg.ic { width: 1em; height: 1em; vertical-align: -0.14em; }
+  button { font-family: inherit; color: #fff; border: 0; cursor: pointer; }
+  #pick { position: fixed; left: 12px; top: 10px; z-index: 99; display: flex; gap: 6px; }
+  #pick a { padding: 6px 12px; border-radius: 99px; background: rgba(0,0,0,.45); color: #fff; text-decoration: none; font: 700 13px sans-serif; }
+  #pick a.on { background: #ff8a1f; }
+  .shade { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(8,16,34,.55); }
+  .box { width: min(860px, calc(100vw - 24px)); height: min(680px, calc(100vh - 60px)); margin-top: 24px; display: flex; flex-direction: column; border-radius: 22px; background: rgb(17,28,54); border: 1px solid rgba(255,255,255,.18); overflow: hidden; }
+  .top { display: flex; align-items: center; gap: 10px; padding: 12px 16px 8px; }
+  .top h3 { margin: 0; font: 400 22px Jua, sans-serif; flex: 1; }
+  .top h3 small { font: 600 14px 'Pretendard Variable', sans-serif; color: rgba(255,255,255,.75); margin-left: 8px; }
+  .x { background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); padding: 7px 12px; border-radius: 99px; font-weight: 700; }
+  .sub { display: flex; gap: 10px; align-items: center; padding: 0 16px 8px; font-size: 13px; color: rgba(255,255,255,.75); flex-wrap: wrap; }
+  .sub b { color: #ffd36b; }
+  .sub .news { padding: 4px 10px; border-radius: 99px; background: rgba(255,230,120,.14); border: 1px solid rgba(255,220,110,.35); color: #fff; }
+  .body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px 12px; }
+  .foot { padding: 10px 16px 12px; border-top: 1px solid rgba(255,255,255,.1); display: flex; gap: 8px; align-items: center; }
+  .boss { flex: 1; display: flex; gap: 6px; align-items: center; font-size: 13px; min-width: 0; }
+  .boss span:first-child { font-size: 24px; }
+  .boss .say { background: rgba(255,255,255,.12); border-radius: 12px; padding: 6px 10px; }
+  .big { height: 44px; padding: 0 18px; border-radius: 99px; font: 800 15px 'Pretendard Variable', sans-serif; background: linear-gradient(180deg, #ff8a1f, #e8590c); box-shadow: 0 6px 16px rgba(232,89,12,.35); white-space: nowrap; }
+  .big.sec { background: rgba(255,255,255,.14); box-shadow: none; }
+  .big:disabled { opacity: .4; cursor: default; }
+  .up { color: #ff6b6b; } .dn { color: #6bb7ff; } .eq { color: rgba(255,255,255,.55); }
+  /* 신호 칩: 평소 값보다 비싼지 */
+  .sig { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 99px; font: 800 12px 'Pretendard Variable', sans-serif; white-space: nowrap; }
+  .sig.hi { background: rgba(255,90,90,.22); color: #ff8b8b; box-shadow: inset 0 0 0 1px rgba(255,107,107,.5); }
+  .sig.mid { background: rgba(255,255,255,.1); color: rgba(255,255,255,.75); }
+  .sig.lo { background: rgba(80,160,255,.2); color: #8cc6ff; box-shadow: inset 0 0 0 1px rgba(107,183,255,.45); }
+  .st { color: #ffd23a; letter-spacing: -1px; font: 400 14px Jua, sans-serif; }
+  .st.no { color: rgba(255,255,255,.5); }
+  .tier { font-size: 11.5px; font-weight: 800; padding: 1px 6px; border-radius: 99px; background: rgba(255,194,26,.2); color: #ffd23a; white-space: nowrap; }
+  .coin { font: 400 20px Jua, sans-serif; color: #ffe08a; white-space: nowrap; }
+  .sell { padding: 7px 14px; border-radius: 99px; background: rgba(255,255,255,.16); font-weight: 800; font-size: 13px; white-space: nowrap; }
+  .sell.hot { background: linear-gradient(180deg, #ff8a1f, #e8590c); }
+  img.f { display: block; }
+
+  /* ── A: 한 줄 목록(비싼 순) + 시세 탭 ── */
+  .tabs { display: flex; gap: 6px; padding: 0 16px 10px; }
+  .tabs button { flex: 1; height: 38px; border-radius: 12px; background: rgba(255,255,255,.07); font: 400 16px Jua, sans-serif; color: rgba(255,255,255,.7); }
+  .tabs button.on { background: rgba(255,138,31,.22); color: #fff; box-shadow: inset 0 0 0 1.5px #ff8a1f; }
+  .lst .one { display: grid; grid-template-columns: 26px 56px 1fr auto auto auto; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 14px; margin-bottom: 6px; background: rgba(255,255,255,.05); }
+  .lst .one.rare { background: linear-gradient(90deg, rgba(110,160,255,.2), rgba(255,255,255,.04)); }
+  .lst .one.legend { background: linear-gradient(90deg, rgba(255,214,90,.25), rgba(255,255,255,.04)); }
+  .lst .one.chk { box-shadow: inset 0 0 0 2px #ff8a1f; }
+  .lst .ck { width: 22px; height: 22px; border-radius: 7px; background: rgba(255,255,255,.12); display: grid; place-items: center; font-weight: 900; font-size: 14px; }
+  .lst .one.chk .ck { background: #ff8a1f; }
+  .lst .nm { font: 400 17px Jua, sans-serif; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .lst .cm { font: 800 14px 'Pretendard Variable', sans-serif; color: #cfe8ff; }
+  .lst .meta { font-size: 12px; color: rgba(255,255,255,.55); margin-top: 2px; display: flex; gap: 6px; align-items: center; }
+  .hd { font: 400 14px Jua, sans-serif; color: rgba(255,255,255,.7); margin: 8px 2px 6px; display: flex; justify-content: space-between; }
+  .bars .bar { display: grid; grid-template-columns: 40px 104px 1fr 54px; gap: 8px; align-items: center; padding: 5px 6px; border-radius: 10px; }
+  .bars .bar.mine { background: rgba(255,255,255,.06); }
+  .bars .bar .n { font: 400 15px Jua, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bars .bar .n small { display: block; font: 700 11px 'Pretendard Variable'; color: #ffd36b; }
+  .bars .track { position: relative; height: 18px; border-radius: 6px; background: rgba(255,255,255,.05); }
+  .bars .track::before { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; background: rgba(255,255,255,.35); }
+  .bars .fill { position: absolute; top: 2px; bottom: 2px; border-radius: 4px; }
+  .bars .fill.hi { background: linear-gradient(90deg, rgba(255,107,107,.5), #ff6b6b); }
+  .bars .fill.lo { background: linear-gradient(270deg, rgba(107,183,255,.5), #6bb7ff); }
+  .bars .pct { font: 800 13px 'Pretendard Variable'; text-align: right; }
+  .bars .legend { display: flex; justify-content: space-between; font-size: 12px; color: rgba(255,255,255,.6); padding: 0 6px 0 160px; margin-bottom: 4px; }
+
+  /* ── B: 주식 앱(종목 → 큰 그래프 + 한 마리씩) ── */
+  .bwrap { display: grid; grid-template-columns: 280px 1fr; gap: 12px; height: 100%; }
+  .tick { display: grid; grid-template-columns: 44px 1fr auto; gap: 8px; align-items: center; padding: 7px 10px; border-radius: 14px; margin-bottom: 6px; background: rgba(255,255,255,.05); cursor: pointer; }
+  .tick.on { background: rgba(255,138,31,.18); box-shadow: inset 0 0 0 2px #ff8a1f; }
+  .tick .n { font: 400 16px Jua, sans-serif; }
+  .tick .n small { display: block; font: 700 12px 'Pretendard Variable'; color: rgba(255,255,255,.6); }
+  .tick .r { text-align: right; }
+  .tick .r .coin { font-size: 18px; display: block; }
+  .chart { border-radius: 16px; background: rgba(255,255,255,.05); padding: 12px 14px 6px; }
+  .chart .ttl { display: flex; align-items: center; gap: 10px; }
+  .chart .ttl .n { font: 400 22px Jua, sans-serif; flex: 1; }
+  .chart .ttl .coin { font-size: 28px; }
+  .chart .msg { margin: 6px 0 2px; font-size: 14px; font-weight: 700; }
+  .chart svg.g { width: 100%; height: 150px; display: block; }
+  .ones { margin-top: 10px; }
+  .ones .one { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 7px 12px; border-radius: 12px; background: rgba(255,255,255,.05); margin-bottom: 6px; }
+  .ones .one .cm { font: 400 18px Jua, sans-serif; }
+
+  /* ── C: 한 마리 카드(비싼 순) + 왼쪽 신호 막대 ── */
+  .cwrap { display: grid; grid-template-columns: 300px 1fr; gap: 12px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+  .card { position: relative; border-radius: 14px; padding: 4px 6px 8px; text-align: center; background: linear-gradient(180deg, rgba(191,230,251,.2), rgba(143,208,242,.08)); }
+  .card.rare { background: linear-gradient(180deg, rgba(110,160,255,.35), rgba(90,140,240,.12)); }
+  .card.legend { background: linear-gradient(180deg, rgba(255,214,90,.45), rgba(255,170,60,.16)); }
+  .card.hi { box-shadow: 0 0 0 2px #ff6b6b, 0 0 14px rgba(255,107,107,.35); }
+  .card img { width: 74%; margin: 0 auto; aspect-ratio: 1; }
+  .card .st { position: absolute; left: 8px; top: 5px; }
+  .card .sig { position: absolute; right: 5px; top: 5px; padding: 1px 6px; font-size: 11px; }
+  .card .nm { font: 400 14px Jua, sans-serif; }
+  .card .cm { font: 800 15px 'Pretendard Variable'; color: #cfe8ff; }
+  .card .tier { position: absolute; left: 6px; top: 70px; }
+  .card .sell { margin-top: 5px; width: 100%; padding: 6px 4px; }
+  .phone .bwrap, .phone .cwrap { grid-template-columns: 1fr; }
+  .phone .lst .one { grid-template-columns: 22px 44px 1fr auto; }
+  .phone .lst .one .sigc { display: none; }
+  .phone .lst .one .sell { grid-column: 3 / -1; justify-self: end; }
+</style>
+</head>
+<body>
+<div id="pick"></div>
+<div class="shade"><div class="box" id="box"></div></div>
+<script type="module" src="/src/games/fishing/shopMock.js"></script>
+</body>
+</html>
