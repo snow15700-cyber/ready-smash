@@ -1692,7 +1692,7 @@ function localServerCore(fn, a) {
     else if (!(p.owned || []).includes(a.p_item) || ITEM[a.p_item]?.cat !== a.p_cat) out = { status: 'not_owned' };
     else { p.equip = { ...p.equip, [a.p_cat]: a.p_item }; out = shopOut(p); }
   } else if (fn === 'pingpong_home_get' || fn === 'pingpong_home_buy') { // 122 🏢 집 사기: 가격은 크기로(서버와 같게) · 한 채만(이사) · 상점 닫기면 못 삼
-    const p = me(), H = ['1-A', '1-B', '1-C', '2-A', '2-B', '2-C', '3-A', '3-B'], PRICE = { 1: 2000, 2: 6000, 3: 15000 };
+    const p = me(), H = ['1-A', '1-B', '1-C', '2-A', '2-B', '2-C', '3-A', '3-B'], PRICE = { 1: 2980, 2: 6980, 3: 14980 };
     const price = H.includes(a.p_house) ? PRICE[a.p_house[0]] : null;
     if (!p) out = { status: 'no_session' };
     else if (fn === 'pingpong_home_get') out = { status: 'ok', house: p.house || null, moves: p.houseMoves || 0, layout: p.homeLayout || [], lver: p.homeLver || 0, deco: p.homeDeco || [], car: p.homeCar || 'roadster', cats: p.homeCats || (p.homeCat ? [p.homeCat] : []) };
