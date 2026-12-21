@@ -1695,7 +1695,7 @@ function localServerCore(fn, a) {
     const p = me(), H = ['1-A', '1-B', '1-C', '2-A', '2-B', '2-C', '3-A', '3-B'], PRICE = { 1: 2000, 2: 6000, 3: 15000 };
     const price = H.includes(a.p_house) ? PRICE[a.p_house[0]] : null;
     if (!p) out = { status: 'no_session' };
-    else if (fn === 'pingpong_home_get') out = { status: 'ok', house: p.house || null, moves: p.houseMoves || 0, layout: p.homeLayout || [], lver: p.homeLver || 0, deco: p.homeDeco || [], car: p.homeCar || 'roadster', cats: p.homeCats || (p.homeCat ? [p.homeCat] : []) };
+    else if (fn === 'pingpong_home_get') out = { status: 'ok', house: p.house || null, moves: p.houseMoves || 0, layout: p.homeLayout || [], lver: p.homeLver || 0, deco: p.homeDeco || [], car: p.homeCar || 'roadster', cats: p.homeCats || (p.homeCat ? [p.homeCat] : []), win: p.homeWin || null, wyaw: p.homeWyaw || 0 };
     else if (!price) out = { status: 'bad' };
     else if (db.shopClosed && !(db.shopTesters || []).includes(p.id)) out = { status: 'shop_closed' };
     else if (p.house === a.p_house) out = { status: 'same', house: p.house };
@@ -1775,6 +1775,13 @@ function localServerCore(fn, a) {
     else if (!p.house) out = { status: 'no_house' };
     else if (a.p_car !== 'roadster' && !(p.cm?.cars || ['roadster']).includes(a.p_car)) out = { status: 'not_owned' };
     else { p.homeCar = a.p_car; out = { status: 'ok', car: a.p_car }; }
+  } else if (fn === 'pingpong_home_win') { // 148 🌅 창밖: 가진 바깥 경기장(bg_*)만 · 없음(null) = 마을 · 구도 0~345 · 15°씩 · 집 있어야
+    const p = me(), WINS = ['commute', 'evening', 'picnic', 'beach', 'snow'], w = a.p_win || null, y = a.p_yaw;
+    if (!p) out = { status: 'no_session' };
+    else if (!Number.isInteger(y) || y < 0 || y > 345 || y % 15 || (w && !WINS.includes(w))) out = { status: 'bad' };
+    else if (!p.house) out = { status: 'no_house' };
+    else if (w && !(p.owned || []).includes('bg_' + w)) out = { status: 'not_owned' };
+    else { p.homeWin = w; p.homeWyaw = y; out = { status: 'ok', win: w, wyaw: y }; }
   } else if (fn === 'pingpong_home_cats') { // 144 🐱 우리 집 고양이들: ♥6(60점) 고양이 여러 마리 · 집 있어야 · p_on false = 빼기
     const p = me(), c = a.p_cat, on = a.p_on;
     if (!p) out = { status: 'no_session' };

@@ -1,5 +1,5 @@
 -- 준비하시고, 스매시! — 135: 🎨 내 집 방마다 벽지·바닥 붙이기 저장 (🏠 내 집 3단계 ④-3, docs/dev/home.md · 사용자 확정 12/15)
--- ⚠️ 현행 아님(P-06): pingpong_home_save → 141번 / pingpong_home_get → 144번 (고칠 땐 그 번호 파일을)
+-- ⚠️ 현행 아님(P-06): pingpong_home_save → 141번 / pingpong_home_get → 148번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 124·125 다음에.
 --
 --  · 표 pingpong_home에 칸 1개 추가(deco = 방마다 고른 벽지·바닥) + 새 함수 1개 + 124 함수 3개 바꿈

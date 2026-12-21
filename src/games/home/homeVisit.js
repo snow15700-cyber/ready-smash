@@ -71,7 +71,8 @@ export function cleanHome(m) {
     if (!c || !CAT_IDS.includes(c.id) || cats.some((q) => q.id === c.id)) continue;
     cats.push({ id: c.id, wear: Object.fromEntries(OUTFITS.filter((x) => c.o?.[x.slot] === true).map((x) => [x.slot, true])) });
   }
-  return { plan, layout, deco, car: typeof m.car === 'string' && /^[a-z0-9_]{1,24}$/.test(m.car) ? m.car : 'roadster', sh, nick: str(m.nick, 10) || '친구', cats };
+  const win = ['commute', 'evening', 'picnic', 'beach', 'snow'].includes(m.win) ? m.win : null, wyaw = win ? (int(m.wyaw, 0, 345) ?? 0) - ((int(m.wyaw, 0, 345) ?? 0) % 15) : 0; // 🌅 창밖 (SQL 148)
+  return { plan, layout, deco, car: typeof m.car === 'string' && /^[a-z0-9_]{1,24}$/.test(m.car) ? m.car : 'roadster', win, wyaw, sh, nick: str(m.nick, 10) || '친구', cats };
 }
 
 // ── 집 채널 하나 (주인·손님 같이). me = { id, nick, look, title, g, own }

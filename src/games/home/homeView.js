@@ -215,72 +215,87 @@ export function createHomeView(canvas, o) {
     if (/[?&]arrive=1/.test(location.search)) { drive = makeArrive(v, garage.userData.car, o.car || 'roadster', scene); if (drive) { showSkip(); if (/[?&]debug=1/.test(location.search)) window.__homeDrive = drive; } }
     scene.fog.far = Math.max(scene.fog.far, v.fogFar ?? 95); camera.far = Math.max(camera.far, v.camFar ?? 260); camera.updateProjectionMatrix();
   }).catch((e) => console.warn('[마을 시안 실패]', e)));
-  // 🪟 마법 창 시안 (home.md 8단계, 12/20): 주소 ?homewin=beach|snow|commute|evening|picnic|cyber → 집 '안쪽'에서 보이는 유리에만 경기장이 보임 (바깥은 그대로)
+  // 🪟 마법 창 (home.md 8단계): 집 '안쪽'에서 보이는 유리에만 고른 경기장이 보임 (바깥은 그대로 마을)
   //  ① 집을 평소대로 그림 ② 안쪽을 향한 유리 자리에 표시(스텐실 1 — 가구·창틀·캐릭터가 앞에 있으면 표시 안 됨) ③ 깊이만 지우고 그 자리에만 경기장 ④ 옅은 유리 빛
-  const win = { scene: null, arena: null, marks: [], yaw: ((+new URLSearchParams(location.search).get('winyaw') || 0) * Math.PI) / 180 };
-  const homeWin = new URLSearchParams(location.search).get('homewin');
+  //  12/21: 꾸미기 '🌅 창밖' 탭에서 고르고 저장(o.win·o.wyaw, SQL 148) · 시험용 주소 ?homewin=beach&winyaw=180 도 그대로
+  const qs = new URLSearchParams(location.search);
+  const win = { scene: null, arena: null, marks: [], yaw: 0, id: null, job: 0, lights: [] };
   // 🌙 밤·노을 창밖이면 방도 저녁 빛 + 스탠드 (12/20 사용자: 어둡지 않게) — 경기장 id → 'night' | 'dusk'
   const WIN_TIME = { snow: 'night', cyber: 'night', evening: 'dusk' };
-  function eveningRoom(kind) {
-    const night = kind === 'night';
-    hemi.color.set(night ? '#ffe6c4' : '#ffe2c2'); hemi.groundColor.set(night ? '#7a6252' : '#a07a5c'); hemi.intensity = night ? 1.25 : 1.35;
-    sun.color.set(night ? '#9fb0e0' : '#ffad66'); sun.intensity = night ? 0.55 : 1.2; sun.position.set(-9, night ? 10 : 5, 6);
-    scene.background = new THREE.Color(night ? '#2b3158' : '#e9a066'); scene.fog = new THREE.Fog(scene.background, 26, 70);
-    ground.material.color.set(night ? 0x5f7f63 : 0x9fb878);
-    for (const r of kit.rooms) { // 방마다 따뜻한 천장 불빛 하나 (그림자 없음)
-      const pl = new THREE.PointLight(0xffc98a, night ? 1.6 : 1.0, Math.max(r.x1 - r.x0, r.z1 - r.z0) * 1.6 + 2, 1.4);
-      pl.position.set((r.x0 + r.x1) / 2, 2.3, (r.z0 + r.z1) / 2); scene.add(pl);
+  const DAY = { hc: hemi.color.clone(), hg: hemi.groundColor.clone(), hi: hemi.intensity, sc: sun.color.clone(), si: sun.intensity, sp: sun.position.clone(), bg: scene.background.clone() };
+  function roomTime(kind) { // null = 낮(처음 모습)
+    for (const pl of win.lights) { scene.remove(pl); pl.dispose?.(); }
+    win.lights = [];
+    if (!kind) {
+      hemi.color.copy(DAY.hc); hemi.groundColor.copy(DAY.hg); hemi.intensity = DAY.hi;
+      sun.color.copy(DAY.sc); sun.intensity = DAY.si; sun.position.copy(DAY.sp);
+      scene.background.copy(DAY.bg); scene.fog.color.copy(DAY.bg); ground.material.color.set(0x9fcf7c);
+      deco.setLampBoost?.(1);
+    } else {
+      const night = kind === 'night';
+      hemi.color.set(night ? '#ffe6c4' : '#ffe2c2'); hemi.groundColor.set(night ? '#7a6252' : '#a07a5c'); hemi.intensity = night ? 1.25 : 1.35;
+      sun.color.set(night ? '#9fb0e0' : '#ffad66'); sun.intensity = night ? 0.55 : 1.2; sun.position.set(-9, night ? 10 : 5, 6);
+      scene.background.set(night ? '#2b3158' : '#e9a066'); scene.fog.color.copy(scene.background);
+      ground.material.color.set(night ? 0x5f7f63 : 0x9fb878);
+      for (const r of kit.rooms) { // 방마다 따뜻한 천장 불빛 하나 (그림자 없음)
+        const pl = new THREE.PointLight(0xffc98a, night ? 1.6 : 1.0, Math.max(r.x1 - r.x0, r.z1 - r.z0) * 1.6 + 2, 1.4);
+        pl.position.set((r.x0 + r.x1) / 2, 2.3, (r.z0 + r.z1) / 2); scene.add(pl); win.lights.push(pl);
+      }
+      deco.setLampBoost?.(night ? 3 : 2); // 놓은 스탠드는 더 밝게
     }
-    deco.setLampBoost?.(night ? 3 : 2); // 놓은 스탠드는 더 밝게
     timeKind = kind; village?.setTime(kind);
   }
-  if (homeWin) pending.push(import('../../arenas.js').then(({ buildArena }) => {
-    // 구도(창밖 돌리기)를 바꿔도 다시 짓지 않게, 치우는 땅은 집 둘레 원을 감싼 네모(돌려도 같음)
-    const cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2, hb = new THREE.Box3().setFromObject(kit.root);
-    const rr = Math.hypot(Math.max(hb.max.x - cx, cx - hb.min.x), Math.max(hb.max.z - cz, cz - hb.min.z)) + 0.8;
-    const a = buildArena(homeWin, { keepOut: [-rr, -rr, rr, rr] });
-    if (!a || disposed) return;
-    const ws = new THREE.Scene();
-    a.root.position.set(cx, -0.02, cz);
-    a.root.rotation.y = win.yaw;
-    ws.add(a.root);
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(Math.max(150, (a.far || 200) * 0.9), 24, 12), new THREE.MeshBasicMaterial({ color: a.sky, side: THREE.BackSide, fog: false }));
-    sky.position.set(cx, 0, cz); sky.renderOrder = -1; ws.add(sky);
-    ws.fog = new THREE.Fog(a.sky, a.fog[0], a.fog[1]);
-    ws.add(new THREE.HemisphereLight(...a.light.hemi));
-    const ls = new THREE.DirectionalLight(a.light.sun[0], a.light.sun[1]); ls.position.set(...a.light.sun[2]); ws.add(ls);
-    const eq = (mt) => { mt.stencilWrite = true; mt.stencilRef = 1; mt.stencilFunc = THREE.EqualStencilFunc; mt.stencilZPass = mt.stencilFail = mt.stencilZFail = THREE.KeepStencilOp; };
-    ws.traverse((o) => { if (o.material) [].concat(o.material).forEach(eq); });
-    // 유리마다: 표시용(색 안 칠함) + 경기장 위 옅은 유리 빛 · 안쪽 방향(inN)
-    const tint = new THREE.MeshBasicMaterial({ color: 0xdff1ff, transparent: true, opacity: 0.12, depthTest: false, depthWrite: false, side: THREE.DoubleSide, fog: false }); eq(tint);
-    const markMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, transparent: true, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
-    const inRoom = (x, z) => kit.rooms.some((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1);
-    kit.root.updateMatrixWorld(true);
-    const glass = []; kit.root.traverse((o) => { if (o.userData.glass) glass.push(o); });
-    for (const gl of glass) {
-      const c = new THREE.Vector3(), n = new THREE.Vector3(0, 0, 1);
-      gl.getWorldPosition(c); n.transformDirection(gl.matrixWorld);
-      const inN = inRoom(c.x + n.x * 0.4, c.z + n.z * 0.4) ? n.clone() : n.clone().negate();
-      const mk = new THREE.Mesh(gl.geometry, markMat); mk.renderOrder = 50; gl.add(mk);
-      const tn = new THREE.Mesh(gl.geometry, tint); tn.matrixAutoUpdate = false; tn.matrix.copy(gl.matrixWorld); tn.renderOrder = 10; ws.add(tn);
-      win.marks.push({ gl, mk, tn, c, inN });
-    }
-    win.scene = ws; win.arena = a;
-    if (WIN_TIME[homeWin]) eveningRoom(WIN_TIME[homeWin]);
-    // 시안용: 화면 위 [◀ 창밖 돌리기 ▶] (꾸미기 '🌅 창밖' 탭이 생기면 거기로 옮김)
-    const bar = document.createElement('div');
-    bar.style.cssText = 'position:absolute;left:50%;top:12px;transform:translateX(-50%);display:flex;gap:6px;align-items:center;z-index:5;background:rgba(20,30,50,.75);color:#fff;padding:6px 10px;border-radius:999px;font:600 13px sans-serif';
-    bar.innerHTML = '<button data-d="-1">◀</button><span>🪟 창밖 구도 <b>0°</b></span><button data-d="1">▶</button>';
-    bar.querySelectorAll('button').forEach((b) => { b.style.cssText = 'border:0;border-radius:999px;width:30px;height:26px;cursor:pointer;font-size:14px'; b.onclick = () => turnWin(+b.dataset.d * 15); });
-    canvas.parentElement?.appendChild(bar); win.bar = bar; turnWin(0);
-    camera.far = Math.max(camera.far, a.far || 200); camera.updateProjectionMatrix();
-  }).catch((e) => console.warn('[마법 창 시안 실패]', e)));
-  function turnWin(deg) {
-    win.yaw += (deg * Math.PI) / 180;
-    if (win.arena) win.arena.root.rotation.y = win.yaw;
-    const d = ((Math.round((win.yaw * 180) / Math.PI) % 360) + 360) % 360;
-    if (win.bar) win.bar.querySelector('b').textContent = `${d}°`;
+  function clearWin() {
+    for (const w of win.marks) w.gl.remove(w.mk);
+    win.scene?.traverse((m) => { m.geometry?.dispose?.(); for (const mt of [].concat(m.material || [])) mt.dispose?.(); });
+    win.scene = win.arena = null; win.marks = [];
   }
+  // 창밖 바꾸기 (id = null → 창밖 없음 = 그냥 마을) · deg = 구도(경기장을 집 가운데 기준으로 돌림, 15°씩)
+  function setWin(id, deg = 0) {
+    id = id || null; win.yaw = ((deg || 0) * Math.PI) / 180;
+    if (win.arena) win.arena.root.rotation.y = win.yaw;
+    if (id === win.id) return Promise.resolve();
+    win.id = id; const job = ++win.job;
+    clearWin();
+    if (!id) { roomTime(null); return Promise.resolve(); }
+    return import('../../arenas.js').then(({ buildArena }) => {
+      if (disposed || job !== win.job) return;
+      // 구도를 바꿔도 다시 짓지 않게, 치우는 땅은 집 둘레 원을 감싼 네모(돌려도 같음)
+      const cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2, hb = new THREE.Box3().setFromObject(kit.root);
+      const rr = Math.hypot(Math.max(hb.max.x - cx, cx - hb.min.x), Math.max(hb.max.z - cz, cz - hb.min.z)) + 0.8;
+      const a = buildArena(id, { keepOut: [-rr, -rr, rr, rr] });
+      if (!a || disposed) return;
+      const ws = new THREE.Scene();
+      a.root.position.set(cx, -0.02, cz);
+      a.root.rotation.y = win.yaw;
+      ws.add(a.root);
+      const sky = new THREE.Mesh(new THREE.SphereGeometry(Math.max(150, (a.far || 200) * 0.9), 24, 12), new THREE.MeshBasicMaterial({ color: a.sky, side: THREE.BackSide, fog: false }));
+      sky.position.set(cx, 0, cz); sky.renderOrder = -1; ws.add(sky);
+      ws.fog = new THREE.Fog(a.sky, a.fog[0], a.fog[1]);
+      ws.add(new THREE.HemisphereLight(...a.light.hemi));
+      const ls = new THREE.DirectionalLight(a.light.sun[0], a.light.sun[1]); ls.position.set(...a.light.sun[2]); ws.add(ls);
+      const eq = (mt) => { mt.stencilWrite = true; mt.stencilRef = 1; mt.stencilFunc = THREE.EqualStencilFunc; mt.stencilZPass = mt.stencilFail = mt.stencilZFail = THREE.KeepStencilOp; };
+      ws.traverse((m) => { if (m.material) [].concat(m.material).forEach(eq); });
+      // 유리마다: 표시용(색 안 칠함) + 경기장 위 옅은 유리 빛 · 안쪽 방향(inN)
+      const tint = new THREE.MeshBasicMaterial({ color: 0xdff1ff, transparent: true, opacity: 0.12, depthTest: false, depthWrite: false, side: THREE.DoubleSide, fog: false }); eq(tint);
+      const markMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, transparent: true, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
+      const inRoom = (x, z) => kit.rooms.some((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1);
+      kit.root.updateMatrixWorld(true);
+      const glass = []; kit.root.traverse((m) => { if (m.userData.glass) glass.push(m); });
+      for (const gl of glass) {
+        const c = new THREE.Vector3(), n = new THREE.Vector3(0, 0, 1);
+        gl.getWorldPosition(c); n.transformDirection(gl.matrixWorld);
+        const inN = inRoom(c.x + n.x * 0.4, c.z + n.z * 0.4) ? n.clone() : n.clone().negate();
+        const mk = new THREE.Mesh(gl.geometry, markMat); mk.renderOrder = 50; gl.add(mk);
+        const tn = new THREE.Mesh(gl.geometry, tint); tn.matrixAutoUpdate = false; tn.matrix.copy(gl.matrixWorld); tn.renderOrder = 10; ws.add(tn);
+        win.marks.push({ gl, mk, tn, c, inN });
+      }
+      win.scene = ws; win.arena = a;
+      roomTime(WIN_TIME[id] || null);
+      camera.far = Math.max(camera.far, a.far || 200); camera.updateProjectionMatrix();
+    }).catch((e) => console.warn('[마법 창 실패]', e));
+  }
+  { const w0 = o.win ?? qs.get('homewin'), y0 = o.wyaw ?? +(qs.get('winyaw') || 0); if (w0) pending.push(setWin(w0, y0)); else win.yaw = (y0 * Math.PI) / 180; }
   function drawWin() {
     if (!win.scene) return;
     const cp = camera.position;
@@ -627,7 +642,7 @@ export function createHomeView(canvas, o) {
     dispose() {
       this.stop();
       disposed = true;
-      win.bar?.remove(); skipBtn?.remove(); drive?.dispose();
+      skipBtn?.remove(); drive?.dispose(); win.job++; clearWin();
       deco.dispose();
       for (const id of [...others.keys()]) dropOther(id);
       cats.dispose();
@@ -648,7 +663,7 @@ export function createHomeView(canvas, o) {
     },
     setDeco,
     // 🚪 5단계: 주인이 꾸미기를 바꿨을 때(손님 화면) — 가구·벽지·바닥·차 한 번에
-    applyHome(h) { deco.setLayout(h.layout || []); rewalk(); setDeco(h.deco || []); setGarageCar(garage, h.car || 'roadster'); },
+    applyHome(h) { deco.setLayout(h.layout || []); rewalk(); setDeco(h.deco || []); setGarageCar(garage, h.car || 'roadster'); setWin(h.win || null, h.wyaw || 0); },
     // 같은 집 사람들 [{ id, nick, look, title, guest }] — 없어진 사람은 치우고, 새 사람은 문 앞에서 시작
     setPeople(list) {
       const keep = new Set();
@@ -712,6 +727,8 @@ export function createHomeView(canvas, o) {
       ren.render(scene, camera);
       return out;
     },
+    setWin, // 🌅 창밖 바꾸기 (꾸미기 미리보기 · 저장은 plazaHome) → Promise
+    winOf: () => ({ id: win.id, deg: Math.round((win.yaw * 180) / Math.PI) }),
     setCar: (id) => setGarageCar(garage, id), // 🚗 차고에 세운 차 바꾸기 (미리보기 · 저장은 plazaHome)
     lookGarage: (on) => { focus = on ? { x: garX - 0.6 * Math.cos(RY) + 1.2 * Math.sin(RY), z: garZ + 0.6 * Math.sin(RY) + 1.2 * Math.cos(RY), yaw: 0.42 + RY, pitch: 0.42, dist: 8.5 } : null; },
     zones: () => kit.zones.map((z) => z.name), // 방 이름 (deco 차례)

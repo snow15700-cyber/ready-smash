@@ -460,6 +460,13 @@ export async function saveHomeCar(car) {
   if (r.status === 'ok' && account.home) account.home.car = r.car;
   return r;
 }
+// 🌅 창밖 고르기 (supabase/148_home_window.sql, 🏠 내 집 8단계 마법 창): 가진 바깥 경기장만 · win = 'beach' 등 | null(마을) · yaw = 0~345(15°씩), 서버가 확인
+export async function saveHomeWin(win, yaw) {
+  if (!account.loggedIn) return { status: 'guest' };
+  const r = await call('pingpong_home_win', { p_token: token(), p_win: win || null, p_yaw: yaw });
+  if (r.status === 'ok' && account.home) { account.home.win = r.win; account.home.wyaw = r.wyaw; }
+  return r;
+}
 // 🐱 우리 집 고양이들 (supabase/144, 🏠 내 집 6-6): ♥6 고양이 여러 마리 · on = 들이기/빼기 → ok | locked | no_house
 export async function saveHomeCat(cat, on) {
   if (!account.loggedIn) return { status: 'guest' };
