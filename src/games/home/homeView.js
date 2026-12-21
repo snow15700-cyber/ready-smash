@@ -202,10 +202,10 @@ export function createHomeView(canvas, o) {
     canvas.parentElement?.appendChild(skipBtn);
   }
   let village = null, timeKind = null; // 🌙 밤·노을 창밖이면 마을도 밤 (이웃 창 불·가로등 빛)
-  // 🏘️ 마을 시안 (home.md 8단계, 12/20): 주소 ?village=1 → 이웃 집·찻길·울타리 (초록 땅 대신)
-  //  12/20 언덕 마을(AI 그림 V-1~V-7): ?village=1 = 언덕 마을(homeHill.js) · ?village=flat = 예전 평지 마을(비교)
-  const vq = new URLSearchParams(location.search).get('village');
-  if (vq === '1' || vq === 'flat') pending.push((vq === 'flat' ? import('./homeVillage.js') : import('./homeHill.js')).then((m) => {
+  // 🏘️ 집 바깥 = ⛰️ 언덕 마을(homeHill.js, AI 그림 V-1~V-7) — 12/21 사용자: 기본으로 켬
+  //  비교용: ?village=flat = 예전 평지 마을(homeVillage.js) · ?village=0 = 마을 없이 초록 땅만
+  const vq = new URLSearchParams(location.search).get('village') ?? '1';
+  if (vq !== '0') pending.push((vq === 'flat' ? import('./homeVillage.js') : import('./homeHill.js')).then((m) => {
     if (disposed) return;
     const v = (m.buildHillVillage || m.buildVillage)(kit, o.plan.id);
     scene.add(v.root); ground.visible = false;
