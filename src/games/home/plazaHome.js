@@ -272,6 +272,7 @@ function build() {
     <p class="hm-help"></p>
     <button type="button" class="hm-out">🏘️ 마을로 나가기</button>
     <button type="button" class="hm-near"></button>
+    <div class="hm-goal"><b></b><p></p></div>
     <div class="hm-ride"><b></b><p></p><div><button type="button" class="hmr-go">지금 출발</button><button type="button" class="hmr-off">내리기</button></div></div>
     <div class="hm-snow"></div>
     <button type="button" class="hm-exit">🚪 광장으로</button>
@@ -409,6 +410,16 @@ const sledLink = {
     b.classList.toggle('wait', !!u.wait); b.classList.toggle('push', !!u.push);
   },
 };
+// 🏒 얼음 호수 퍽 (village.md 23장, village/puckPlay.js) — 골이면 큰 글자 2.4초
+let goalT = 0;
+const puckLink = {
+  send: (m) => vill?.send(m), lead: () => vill?.lead() ?? true,
+  goal(name, kmh) {
+    const b = cover?.querySelector('.hm-goal'); if (!b) return;
+    b.querySelector('b').textContent = `🎉 ${name} 골!`; b.querySelector('p').textContent = `🏒 시속 ${kmh}km`;
+    b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); clearTimeout(goalT); goalT = setTimeout(() => b.classList.remove('on'), 2400);
+  },
+};
 // ⛄ 눈사람 만들기 (village.md 22장, village/snowPlay.js)
 const snowInfo = (k) => { const s = view?.snow(); return s && { roll: { text: '⛄ 눈덩이 굴리기', go: s.roll }, put: { text: '⬆️ 눈덩이 올리기', go: s.put }, small: { text: '조금 더 굴려서 키워 오세요' }, look: { text: '⛄ 받침 앞으로 가서 같이 꾸며요' } }[k]; };
 const snowLink = {
@@ -490,7 +501,7 @@ function setHelp(editing = false) {
     ? '🚗 차를 누르면 집 앞 차고에 바로 세워져요 · ✅ 완료로 저장'
     : editing
     ? (t ? '가구 고르기 → 놓을 곳 누르기 → ✔ 놓기 · 놓인 가구를 누르면 다시 들기' : '가구를 골라 놓을 곳을 클릭 · R 돌리기 · 놓인 가구를 클릭하면 다시 들기 · Esc 내려놓기 취소')
-    : view?.isOut() && placeNow?.startsWith('⛸️') ? (t ? '⛸️ 누른 곳으로 미끄러져 가요 · 끌어서 돌리기' : '⛸️ WASD로 밀기 · Space 힘주기 · 손을 떼면 미끄러지다 멈춰요')
+    : view?.isOut() && placeNow?.startsWith('⛸️') ? (t ? '⛸️ 누른 곳으로 미끄러져 가요 · 🏒 퍽을 누르면 달려가 부딪쳐요' : '⛸️ WASD로 밀기 · Space 힘주기 · 🏒 몸으로 부딪쳐 퍽을 골대에!')
     : view?.isOut() ? (t ? '끌어서 돌리기 · 누른 곳으로 걷기 · 내 집 문을 누르면 들어가요' : '클릭하거나 WASD로 걷기 · 집 문을 클릭하면 들어가요')
     : (t ? '끌어서 돌리기 · 두 손가락으로 가까이/멀리 · 누른 곳으로 걷기' : '끌어서 돌리기 · 휠 가까이/멀리 · 클릭하거나 WASD로 걷기 · 현관문을 클릭하면 마을로');
 }
@@ -1238,7 +1249,7 @@ async function go(plan, m) {
     cover.querySelector('.hm-cv').replaceWith(cv);
     cover.classList.remove('editing');
     const H = m === 'own' ? account.home || {} : m === 'visit' ? vis.home : {};
-    view = createHomeView(cv, { plan, land, look: myEquip(), nick: myNick(), onPov: setPov, layout: H.layout || [], deco: H.deco || [], car: H.car || 'roadster', win: H.win || null, wyaw: H.wyaw || 0, onNear: setNear, onPlace: setPlace, onDoor: useNear, myId: () => plazaApi.myId?.() || '', onSnow: snowLink, onSled: sledLink, onDeco: renderDeco, onMsg: (t) => hud.toast(t, 1800), onUse: useFurn,
+    view = createHomeView(cv, { plan, land, look: myEquip(), nick: myNick(), onPov: setPov, layout: H.layout || [], deco: H.deco || [], car: H.car || 'roadster', win: H.win || null, wyaw: H.wyaw || 0, onNear: setNear, onPlace: setPlace, onDoor: useNear, myId: () => plazaApi.myId?.() || '', onSnow: snowLink, onPuck: puckLink, onSled: sledLink, onDeco: renderDeco, onMsg: (t) => hud.toast(t, 1800), onUse: useFurn,
       catAuth: m === 'own', onCatGoal: (id, g) => link?.send({ k: 'cat', ...packCatGoal(id, g) }), onCatClick, onPet: onCatPet }); // 🐱 6-6
     view.setCats(m === 'own' ? ownCats() : m === 'visit' ? vis.home.cats : []);
     if (m === 'visit') for (const [id, g] of vis.catGoals) view.catGoal(id, g, true); // 문 앞에서 받은 고양이 자리

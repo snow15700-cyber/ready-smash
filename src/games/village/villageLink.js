@@ -15,6 +15,7 @@ export function openVillage(o) {
   let link = null, people = [], known = new Set(), act = performance.now(), hideT = 0, askT = 0, asked = 0, openT = 0, dead = false;
   const got = new Map(); // 사람 id → 마지막 말·감정표현 때
   const clocks = new Map(), LAG = Math.min(2000, +new URLSearchParams(location.search).get('lag') || 0); // 사람마다 소식 늦음 재기 · ?lag=200 = 느린 인터넷 흉내(+ 들쭉날쭉 절반)
+  const clockOf = (id) => { let c = clocks.get(id); if (!c) clocks.set(id, c = createClock()); return c; };
   let lagAt = 0;
   const put = (m) => { if (!LAG) { link?.send(m); return; } const L = link, now = performance.now(); lagAt = Math.max(lagAt + 1, now + LAG * (1 + Math.random() * 0.5)); setTimeout(() => { if (link === L) L?.send(m); }, lagAt - now); };
   const me = o.me(), walker = createWalkSender(put, VILLAGE_SPEED), skater = createSkateSender(put);
@@ -31,13 +32,15 @@ export function openVillage(o) {
     if (o.view()?.sled()?.on) setTimeout(() => o.view()?.sled()?.again(), 600);
     // 내가 막 왔으면 내 자리를 보냄 · 원래 있던 사람들 중에선 한 명(id가 가장 작은 사람)만 모두의 자리를 알려 줌 (PC 시계는 서로 달라서 온 시각으로 안 고름)
     if (!was.size && performance.now() - openT < 3000) { again(); return; }
-    if (![...was].some((id) => id < me.id && known.has(id))) setTimeout(() => { const l = link && o.view()?.whereAll(me.id); if (l) link.send({ k: 'vs', l }); if (link) o.view()?.snow()?.welcome(); }, 400);
+    if (![...was].some((id) => id < me.id && known.has(id))) setTimeout(() => { const l = link && o.view()?.whereAll(me.id); if (l) link.send({ k: 'vs', l }); if (link) { o.view()?.snow()?.welcome(); o.view()?.puck()?.welcome(); } }, 400);
   }
   function onMsg(m) {
     const v = o.view(), p = people.find((q) => q.id === m.id);
-    if (!v || !p || o.hidden(p.id)) return;
+    if (!v || !p) return;
+    if (m.k === 'pk') { const age = clockOf(p.id)(m.t, performance.now(), 'pk'); if (age != null) v.puck()?.onMsg(p.id, m, age); return; } // 🏒 숨긴 사람이 친 퍽도 모두 같게
+    if (o.hidden(p.id)) return;
     if (m.k === 'w') { const a = cleanWalkMsg(m, FAR); if (a) v.walkOther('v:' + p.id, a.s, a.p); return; }
-    if (m.k === 'sk') { let c = clocks.get(p.id); if (!c) clocks.set(p.id, c = createClock()); const b = cleanSkate(m), age = b && c(m.t, performance.now()); if (b && age != null) v.skateOther('v:' + p.id, b, age); return; } // ⛸️
+    if (m.k === 'sk') { const c = clockOf(p.id), b = cleanSkate(m), age = b && c(m.t, performance.now()); if (b && age != null) v.skateOther('v:' + p.id, b, age); return; } // ⛸️
     if (m.k === 'p') { const a = cleanPos(m, FAR); if (a) v.moveOther('v:' + p.id, ...a); return; }
     if (m.k === 'vs' && Array.isArray(m.l)) {
       for (const e of m.l.slice(0, 40)) {
@@ -56,7 +59,7 @@ export function openVillage(o) {
     if (m.k === 'say') { got.set(key, now); o.onSay?.(p, m); return; }
     if (m.k === 'emo' && typeof m.e === 'string' && m.e.length <= 20 && emoteSlots(p.look).includes('emote_' + m.e)) { got.set(key, now); v.emote('v:' + p.id, m.e, true); }
   }
-  const open = () => { if (link || dead) return; known = new Set(); openT = performance.now(); clocks.clear(); again(); o.view()?.snow()?.joined(); link = openHomeLink(null, o.me(), { onPeople, onMsg }, (a, b) => joinVillage(o.n, a, b)); };
+  const open = () => { if (link || dead) return; known = new Set(); openT = performance.now(); clocks.clear(); again(); o.view()?.snow()?.joined(); o.view()?.puck()?.joined(); link = openHomeLink(null, o.me(), { onPeople, onMsg }, (a, b) => joinVillage(o.n, a, b)); };
   const shut = () => { if (!link) return; const L = link; link = null; L.leave(); setPeople([]); known = new Set(); };
   const onAct = () => { act = performance.now(); if (!link) open(); };
   const EV = ['pointerdown', 'keydown', 'wheel'];
@@ -76,7 +79,7 @@ export function openVillage(o) {
   }, 80);
   open();
   return {
-    send: (m) => { if (people.length) link?.send(m); },
+    send: (m) => { if (people.length) put(m); },
     get count() { return people.length; }, lead: () => !people.some((p) => p.id < me.id), // 여럿 중 한 명만 답할 때
     get on() { return !!link; },
     close() { dead = true; clearInterval(timer); for (const e of EV) removeEventListener(e, onAct, { capture: true }); shut(); },
