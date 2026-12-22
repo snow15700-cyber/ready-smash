@@ -36,7 +36,9 @@ function updateLobbyUI() {
     document.getElementById('lobbyPetTime').textContent = !userData.pet ? ''
         : pt >= 1 ? `${PET_EMOJI[userData.pet]} ${josaWa(petDisplayName(userData.pet))} 함께한 시간 ${fmtPetTime(pt)}`
         : `${PET_EMOJI[userData.pet]} ${josaWa(petDisplayName(userData.pet))} 첫 주행을 기다리는 중`;
+    storyFilm.show();
     if (storySel) {
+        document.getElementById('lobbyPetTime').textContent = '';   // 이 코스엔 반려동물이 안 탐
         document.getElementById('lobbyTitle').textContent = '마지막 퇴근길';
         document.getElementById('lobbyWho').textContent = '내일이 오지 않는 저녁, 너에게 가는 길';
         document.getElementById('lobbyGoSub').textContent = '마지막 퇴근길 · 약 9분';
@@ -101,8 +103,34 @@ function storyCard() {
     const n = window.Smash ? Smash.ends.length : 0;
     return `<button type="button" class="lb-card story ${storySel ? 'sel' : ''}" onclick="selectStory()"><i class="sn far" aria-hidden="true"></i><i class="sn" aria-hidden="true"></i><i class="cap" aria-hidden="true"></i><b>마지막 퇴근길</b><span class="mode">- 스토리 모드 -</span><span>엔딩 ${n}/4 <i class="dots" aria-hidden="true">${'●'.repeat(n)}${'○'.repeat(4 - n)}</i></span></button>`;
 }
+/* 고르면 로비 뒤에 깔리는 배경 = 실제 게임 화면을 찍은 21초 반복 영상(시내 → 외곽 → 다리, 12/22 사용자). 영상이 보이는 동안 로비 3D는 쉼.
+   차량·반려동물 탭에선 고른 차가 보이게 3D(눈길)로 돌아감. 장면을 바꾸면 scripts/lastride-preview.cjs로 다시 찍기 */
+const storyFilm = {
+    el: null, on: false, next: 0, h: 0,
+    load() {
+        if (this.el) return;
+        const v = this.el = document.createElement('video'); v.className = 'lb-film'; v.muted = v.loop = v.playsInline = true; v.preload = 'auto'; v.poster = 'img/lastride-loop.jpg'; v.src = 'img/lastride-loop.mp4';
+        v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true'); v.disablePictureInPicture = true;
+        document.getElementById('lobbyScreen').prepend(v);
+    },
+    show() {
+        const on = storySel && lobbyTab === 'course'; if (on) this.load();
+        if (!this.el || on === this.on) return;
+        this.on = on; this.h = 0; this.el.classList.toggle('on', on); if (on) { this.next = 0; hidePetBubble(); } else this.el.pause();
+    },
+    tick(dt) {   // 로비 매 프레임: 아래 패널에 안 가린 자리만큼만 채움. true면 3D를 안 그려도 됨
+        if (!this.on || gameState !== 'LOBBY') return false;
+        const want = Math.round(container.clientHeight - document.getElementById('lobbySheet').offsetHeight + 40);
+        const h = this.h ? this.h + (want - this.h) * Math.min(1, dt * 8) : want;
+        if (Math.abs(h - this.h) > 0.3) { this.h = h; this.el.style.height = h + 'px'; }
+        if (this.el.paused && performance.now() > this.next) { this.next = performance.now() + 1000; this.el.play().catch(() => {}); }   // 절전 모드로 못 틀면 첫 장면 사진만 보임
+        return true;
+    }
+};
+setTimeout(() => { new Image().src = 'img/lastride-loop.jpg'; }, 4000);   // 눌렀을 때 바로 보이게 첫 장면만 미리
 function selectStory() {
     if (storySel || pendingTheme) return;
+    storyFilm.load();
     pendingTheme = 'story';   // 화면이 바뀌는 0.28초 동안엔 다른 코스·출발을 받지 않음
     lobbyFade(() => { pendingTheme = null; if (gameState !== 'LOBBY') return; storySel = true; applyTheme(); updateLobbyUI(); });
 }

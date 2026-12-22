@@ -93,6 +93,8 @@
     .lb-card .ptime { color: #fcd34d; font-weight: 700; }
     .lb-fade { position: absolute; inset: 0; z-index: 1; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.28s ease; }
     .lb-fade.on { opacity: 1; }
+    .lb-film { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 36%; background: #0b1020; opacity: 0; transition: opacity 0.35s ease; pointer-events: none; }   /* 마지막 퇴근길 배경 영상 */
+    .lb-film.on { opacity: 1; }
     .lb-sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; pointer-events: auto; display: grid; gap: 9px;
         padding: 4px 12px calc(12px + env(safe-area-inset-bottom, 0px)); background: rgba(17,24,39,0.94); border-top: 1px solid #374151; border-radius: 20px 20px 0 0; }
     .lb-handle { justify-self: stretch; width: 100%; height: 24px; border: 0; background: none; cursor: grab; display: grid; place-items: center; }   /* 가로 전체를 잡을 수 있게 (막대 모양은 그대로) */
