@@ -188,8 +188,8 @@ const road = new T.Mesh(new T.PlaneGeometry(21, 640, 1, 1).rotateX(-Math.PI / 2)
  float track=smoothstep(.55,.12,abs(l-.85)+(m-.5)*.28);
  float cover=clamp(uCov-track*(.75-.35*smoothstep(1.,1.5,uCov))+(n-.5)*.9+smoothstep(7.4,8.6,abs(q.x))*.8,0.,1.);
  vec3 asp=vec3(.050,.062,.092)*(.8+.5*m),snow=vec3(.43,.50,.64)*(.80+.34*m);
- float line=smoothstep(.10,.05,abs(mod(q.x+8.,4.)-0.)-.0)*step(abs(q.x),7.)*step(fract(q.y/9.),.5);
- line=max(line,smoothstep(.10,.05,abs(abs(mod(q.x+6.,4.)-2.)-2.))*step(abs(q.x),6.5)*step(fract(q.y/9.),.5));
+ float w=max(fwidth(q.x),.02),ln=abs(mod(q.x+2.,4.)-2.),ed=abs(abs(q.x)-8.);                                   // 차로 사이(-4·0·4) 점선 3개 + 길 양쪽 끝 실선
+ float line=max(smoothstep(.08+w,.08,ln)*step(abs(q.x),6.)*step(fract(q.y/9.),.5),smoothstep(.08+w,.08,ed));
  vec3 a=mix(asp,snow,cover);a=mix(a,vec3(.80,.80,.78),line*.35*(1.-cover*.7));
  vec3 L=vec3(.26,.32,.46)+lightAt(vW);vec3 c=a*L;
  float wet=(1.-cover);                                              // 언 길에 비친 빛
@@ -850,14 +850,14 @@ function frame(st) {
     gate.position.z = -st.stopZ - 23; home.position.set(-1, 0, -st.stopZ - 15); shut.position.set(-1.2, 0, -st.stopZ - 18.5);
     gi = 0; if (SCENES[cur].lamp && cur !== 'office') for (let i = 0; i < 9; i++) for (const s of [-1, 1]) spot(s * 8.1, 7.6, -(i * 40) + (st.d % 40), 1, 0.60, 0.25, 5.2);
     for (const k in pool) for (const m of pool[k]) m.visible = false; const n = { mv: 0, st: 0 };
-    for (const c of st.cars) { const z = st.d - c.d, k = c.haz ? 'st' : 'mv'; if (z > 7 || z < -420) continue; const m = pool[k][(c.id || 0) % pool[k].length]; if (m.visible) continue; m.visible = true; m.position.set(c.x, 0, z); m.rotation.y = c.r || 0; const cs = Math.cos(c.r || 0), sn = Math.sin(c.r || 0), b = U.uBlink.value, br = c.brake ? 1.7 : 1;
-        for (const s of [-0.6, 0.6]) spot(c.x + s * cs + 2.3 * sn, 0.8, z + 2.35 * cs - s * sn, 1, c.haz ? 0.5 * b : 0.12, c.haz ? 0.08 : 0.06, c.haz ? 1.5 * b : 1.1 * br); }
+    for (const c of st.cars) { const z = st.d - c.d, k = c.haz ? 'st' : 'mv'; if (z > 7 || z < -420) continue; const m = pool[k][(c.id || 0) % pool[k].length]; if (m.visible) continue; m.visible = true; m.position.set(c.x, 0, z); m.rotation.y = c.r || 0; const cs = Math.cos(c.r || 0), sn = Math.sin(c.r || 0), b = U.uBlink.value, br = c.brake ? 1.7 : 1, hz = c.haz || c.hz;
+        for (const s of [-0.6, 0.6]) spot(c.x + s * cs + 2.3 * sn, 0.8, z + 2.35 * cs - s * sn, 1, hz ? 0.5 * b : 0.12, hz ? 0.08 : 0.06, hz ? Math.max(1.5 * b, c.brake ? 1.3 : 0) : 1.1 * br); }
     if (signal.visible) spot(-0.78, 6.5, sz + 0.4, 1, 0.14, 0.07, 4.2 * st.red);
     if (home.visible) { const z = home.position.z + 0.4; spot(-2.6, 3.4, z, 1, 0.66, 0.26, 7 + st.stopZ * 0.05); U.uPt.value.set(-2.6, 2.4, z + 3, 1.5); U.uPc.value.set(1, 0.62, 0.26); }
     if (cur === 'store') { U.uPt.value.set(10.5, 2.2, -8.4, 1.5); U.uPc.value.set(1, 0.88, 0.66); }
     for (let i = gi; i < GL; i++) gCol[i * 4 + 3] = 0; glow.geometry.attributes.position.needsUpdate = glow.geometry.attributes.aC.needsUpdate = true;
-    const e0 = st.e, br = st.v / 13, sh = st.shake || 0, bob = Math.sin(st.t * 9) * 0.006 * br + Math.sin(st.t * 1.3) * 0.008 + Math.sin(st.t * 43) * 0.05 * sh;
-    cam.position.set(st.x - 0.35, 1.72 + bob, 0); cam.rotation.set(-0.028 + (st.pitch || 0), -st.vx * 0.006 - (st.yaw || 0), st.vx * 0.004 + Math.sin(st.t * 37) * 0.02 * sh, 'YXZ'); // 눈높이 1.72m (차선 폭 4m 기준)
+    const e0 = st.e, br = st.v / 13, sh = st.shake || 0, bob = Math.sin(st.t * 9) * 0.006 * br + Math.sin(st.t * 1.3) * 0.008 + Math.sin(st.t * 31) * 0.014 * sh, jo = st.j || 0, ro = st.k || 0; // jo 앞으로 쏠림 · ro 옆으로 쏠림(부딪혔을 때)
+    cam.position.set(st.x - 0.35 + ro * .10, 1.72 + bob - Math.abs(jo) * .03, -jo * .22); cam.rotation.set(-0.028 + (st.pitch || 0) - jo * .055, -st.vx * 0.006 - (st.yaw || 0), st.vx * 0.004 - ro * .035 + Math.sin(st.t * 23) * 0.004 * sh, 'YXZ'); // 눈높이 1.72m (차선 폭 4m 기준)
     if (cur === 'office') { // 천천히 다가가는 카메라. 세로 화면이면 TV를 먼저 보다가 책상으로 돌아옴
         const k = Math.min(1, st.t / 34), look = st.look || 0, tall = cam.aspect < 1; cam.position.set(0, FL + 1.36, .55 - .38 * k * (2 - k)); cam.rotation.set(-.075 - look * .03 + Math.sin(st.t * .6) * .0015, (tall ? .36 : .075) * (1 - look), 0, 'YXZ');
         U.uTv.value = .9 + .1 * Math.sin(st.t * 3.1) * Math.sin(st.t * 7.7); U.uMon.value += ((st.mon === 0 ? 0 : 1) - U.uMon.value) * .35; U.uDesk.value += ((st.lampOff ? 0 : 1) - U.uDesk.value) * .3;
@@ -871,12 +871,12 @@ function frame(st) {
     cam.fov = cam.aspect < 1 ? (cur === 'cross' || cur === 'store' || cur === 'shut' ? 80 : 66) : 50; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     const cyc = (st.t % 3.4) / 1.5, a = cyc < 1 && !st.dead ? Math.sin(cyc * Math.PI) : 0; wipers[0].rotation.z = -0.03 - a * 1.75; wipers[1].rotation.z = -0.02 - a * 1.75;
     needles[0].rotation.z = 2.45 + 4.52 * (st.dead ? 0 : 0.1 + br * 0.2 + Math.sin(st.t * 7) * 0.002); needles[1].rotation.z = 2.45 + 4.52 * br * 0.29;
-    cabin.position.y = H / 2 + bob * 160; charm.rotation.z = Math.sin(st.t * 2.1) * 0.05 * (0.3 + br) + st.vx * 0.05 + Math.sin(st.t * 17) * 0.4 * sh;
+    cabin.position.y = H / 2 + bob * 160; charm.rotation.z = Math.sin(st.t * 2.1) * 0.05 * (0.3 + br) + st.vx * 0.05 + Math.sin(st.t * 9) * 0.30 * sh + ro * .25;
     { // 가로등과의 거리로 빛 띠 자리(uLp 0 앞 → 1 내 뒤). 정차 중엔 그 자리에 머무름
         const S0 = SCENES[cur], lp = ((st.d % 40) + 14) % 40 / 40; U.uLp.value = Math.min(1, lp / .55); U.uLs.value = (S0.lamp || 0) * (1 - st.off) * Math.max(0, Math.sin(Math.PI * Math.min(1, lp / .55))) * .8; U.uAm.value.set(...S0.fog).multiplyScalar(e0 ? 0 : .55);
         const cold = { city: .25, out: .55, cross: .6, bridge: .7, shut: .85, store: .8, last: 1 }[cur] || 0, cy = (st.t % 4.6) / 4.6, up = cy < .22 ? cy / .22 : Math.pow(1 - (cy - .22) / .78, 1.6); U.uBreath.value = e0 ? 0 : cold * up * .30; U.uDrop.value = e0 ? .35 : .55 + .35 * cold; }
     PU.uF.value = Math.floor(st.t * 24) % 97;
-    renderer.info.reset(); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam); const eye = turnHead(turn, st.pull || 0, bob * 160); renderer.render(ui, eye || uiCam); renderer.setRenderTarget(null); renderer.render(post, uiCam);
+    renderer.info.reset(); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam); const eye = turnHead(turn, st.pull || 0, bob * 160); const zz = 1 + .055 * Math.max(0, jo) + .02 * Math.min(1, Math.abs(ro)); if (!eye && (zz > 1.0002 || uiCam.zoom !== 1)) { uiCam.zoom = zz; uiCam.updateProjectionMatrix(); } renderer.render(ui, eye || uiCam); renderer.setRenderTarget(null); renderer.render(post, uiCam);
 }
 /* 엔딩 ③ 차 안: e = { fr 성에, pi 쌓인 눈, nt 어두워짐, calm 바람이 잠깐 멎음, cab 차 안 밝기 } */
 const mix = (a, b, k) => a + (b - a) * k, tint = new Map();
