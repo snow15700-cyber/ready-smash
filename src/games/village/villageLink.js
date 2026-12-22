@@ -32,13 +32,15 @@ export function openVillage(o) {
     if (o.view()?.sled()?.on) setTimeout(() => o.view()?.sled()?.again(), 600);
     // 내가 막 왔으면 내 자리를 보냄 · 원래 있던 사람들 중에선 한 명(id가 가장 작은 사람)만 모두의 자리를 알려 줌 (PC 시계는 서로 달라서 온 시각으로 안 고름)
     if (!was.size && performance.now() - openT < 3000) { again(); return; }
-    if (![...was].some((id) => id < me.id && known.has(id))) setTimeout(() => { const l = link && o.view()?.whereAll(me.id); if (l) link.send({ k: 'vs', l }); if (link) { o.view()?.snow()?.welcome(); o.view()?.puck()?.welcome(); } }, 400);
+    if (![...was].some((id) => id < me.id && known.has(id))) setTimeout(() => { const l = link && o.view()?.whereAll(me.id); if (l) link.send({ k: 'vs', l }); if (link) { o.view()?.snow()?.welcome(); o.view()?.puck()?.welcome(); o.view()?.train()?.welcome(); } }, 400);
   }
   function onMsg(m) {
     const v = o.view(), p = people.find((q) => q.id === m.id);
     if (!v || !p) return;
     if (m.k === 'pk') { const age = clockOf(p.id)(m.t, performance.now(), 'pk'); if (age != null) v.puck()?.onMsg(p.id, m, age); return; } // 🏒 숨긴 사람이 친 퍽도 모두 같게
     if (o.hidden(p.id)) return;
+    if (m.k === 'tr') { v.train()?.onMsg(p.id, m); return; } // 🚂 기차놀이
+    if (m.k === 'w' || m.k === 'sk' || m.k === 'p') v.train()?.moved(p.id);
     if (m.k === 'w') { const a = cleanWalkMsg(m, FAR); if (a) v.walkOther('v:' + p.id, a.s, a.p); return; }
     if (m.k === 'sk') { const c = clockOf(p.id), b = cleanSkate(m), age = b && c(m.t, performance.now()); if (b && age != null) v.skateOther('v:' + p.id, b, age); return; } // ⛸️
     if (m.k === 'p') { const a = cleanPos(m, FAR); if (a) v.moveOther('v:' + p.id, ...a); return; }
@@ -53,13 +55,13 @@ export function openVillage(o) {
     }
     if (m.k === 'sl') { v.sled()?.onMsg('v:' + p.id, m); return; }
     if (m.k === 'sm') { v.snow()?.onMsg('v:' + p.id, m); return; }
-    if (m.k === 'pq') { if (Array.isArray(m.ids) && m.ids.includes(me.id)) again(); return; }
+    if (m.k === 'pq') { if (Array.isArray(m.ids) && m.ids.includes(me.id)) { again(); v.train()?.again(); } return; }
     const now = performance.now(), key = m.k + p.id;
     if (now - (got.get(key) ?? -9e9) < 1300) return;
     if (m.k === 'say') { got.set(key, now); o.onSay?.(p, m); return; }
     if (m.k === 'emo' && typeof m.e === 'string' && m.e.length <= 20 && emoteSlots(p.look).includes('emote_' + m.e)) { got.set(key, now); v.emote('v:' + p.id, m.e, true); }
   }
-  const open = () => { if (link || dead) return; known = new Set(); openT = performance.now(); clocks.clear(); again(); o.view()?.snow()?.joined(); o.view()?.puck()?.joined(); link = openHomeLink(null, o.me(), { onPeople, onMsg }, (a, b) => joinVillage(o.n, a, b)); };
+  const open = () => { if (link || dead) return; known = new Set(); openT = performance.now(); clocks.clear(); again(); o.view()?.snow()?.joined(); o.view()?.puck()?.joined(); o.view()?.train()?.joined(); link = openHomeLink(null, o.me(), { onPeople, onMsg }, (a, b) => joinVillage(o.n, a, b)); };
   const shut = () => { if (!link) return; const L = link; link = null; L.leave(); setPeople([]); known = new Set(); };
   const onAct = () => { act = performance.now(); if (!link) open(); };
   const EV = ['pointerdown', 'keydown', 'wheel'];
@@ -70,7 +72,7 @@ export function openVillage(o) {
     if (hideT) { if (now - hideT > HIDDEN) act = now; hideT = 0; if (!link) open(); }
     if (now - act > IDLE && !v?.walkInfo().moving && !v?.walkInfo().ride) { shut(); return; }
     if (!v || !link || !people.length) { again(); return; } // 혼자면 안 보냄
-    const w = v.walkInfo(); if (!w.skate) skater.reset(); if (w.skate) { walker.reset(); skater.tick(w.skate, people.length, v.iceOk); } else if (w.ride) walker.reset(); else walker.tick(w, v.walkAhead, now); // 🛷 썰매 타는 동안은 안 보냄 (sledRide.js가 똑같이 계산)
+    const w = v.walkInfo(); if (!w.skate) skater.reset(); if (w.skate) { walker.reset(); skater.tick(w.skate, people.length, v.iceOk); } else if (w.ride || w.train) walker.reset(); else walker.tick(w, v.walkAhead, now); // 🛷 썰매 타는 동안은 안 보냄 (sledRide.js가 똑같이 계산) · 🚂 기차 뒷사람도
     if (askT && now > askT) { // 아직 자리를 모르는 사람에게만 (두 번까지)
       const ids = people.filter((p) => v.isFresh('v:' + p.id)).map((p) => p.id).slice(0, 40);
       if (ids.length) link.send({ k: 'pq', ids });
