@@ -381,6 +381,12 @@ export function joinPlaza(onList, onMsg) {
   return ONLINE ? lobbySupabase(PLAZA_CH, onList, onMsg) : lobbyLocal(PLAZA_CH, onList, onMsg);
 }
 
+// 🪑 중복 접속 알림 채널 (ui/seat.js): 같은 계정 화면끼리만. onReady = 채널에 붙었을 때(다시 붙을 때도), 명단은 안 씀
+export function joinSeat(pid, onReady, onMsg) {
+  const name = (IS_TEST ? 'pingpong-test-seat-' : 'pingpong-seat-') + pid;
+  return ONLINE ? lobbySupabase(name, onReady, onMsg) : lobbyLocal(name, onReady, onMsg);
+}
+
 // 📝 필기 노트 공유 문서 채널 (docs/dev/memo.md 6장): 문서 번호마다 하나. 명단(presence: 이름·들어온 시각, 들어올 때 한 번만) + 메시지(미니게임).
 // 광장·경기 채널과 따로라 탁구 선수 부담 0. onList([{id, nick, at}]), onMsg(payload)
 export const MEMO_PREFIX = IS_TEST ? 'pingpong-test-memo-' : 'pingpong-memo-';

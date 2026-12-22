@@ -505,6 +505,19 @@ async function sqlCheck() {
     must(json(`public.pingpong_home_car('', 'suv')`).status === 'no_session', '139: 로그인 없이 세워져요');
     psql(DB, `insert into public.pingpong_commute_save(player_id, cars) select id, string_to_array('${cars0}', ',') from public.pingpong_players where nick = '점검봇' on conflict (player_id) do update set cars = excluded.cars;`);
   }
+  // 150 🪑 중복 접속: 나중에 켠 화면만 · 본 서비스/테스트 따로 · 물어보기만 하면 last_seen 그대로 · 로그인 없이 X
+  {
+    const st = (s, take, env = 'test') => json(`public.pingpong_seat(${tk}, '${env}', '${s}', ${take})`).status;
+    must(st('aaaaaaaa', false) === 'ok', '150: 아무도 없는데 막혀요');
+    must(st('aaaaaaaa', true) === 'ok' && st('bbbbbbbb', true) === 'ok', '150: 자리를 못 가져가요');
+    must(st('aaaaaaaa', false) === 'taken' && st('bbbbbbbb', false) === 'ok', '150: 먼저 켠 화면이 안 멈추거나 새 화면이 멈춰요');
+    must(st('aaaaaaaa', false, 'main') === 'ok', '150: 테스트 버전 접속이 본 서비스를 멈춰요');
+    must(st('aaaaaaaa', true) === 'ok' && st('bbbbbbbb', false) === 'taken', '150: 여기서 이어하기가 안 돼요');
+    const seen = () => psql(DB, `select last_seen from public.pingpong_players where nick = '점검봇';`);
+    const s0 = seen(); st('aaaaaaaa', false); must(seen() === s0, '150: 물어보기만 했는데 접속 기록이 바뀌어요');
+    must(st('X', true) === 'bad' && st('aaaaaaaa', true, 'x') === 'bad', '150: 이상한 값이 들어가요');
+    must(json(`public.pingpong_seat('', 'test', 'aaaaaaaa', true)`).status === 'no_session', '150: 로그인 없이 돼요');
+  }
   // 143·144 🐱 우리 집 고양이들: ♥6(60점)만 · 여러 마리 · 없는 고양이 X · 빼기 · 로그인 없이 X
   {
     const cc = (c, on) => json(`public.pingpong_home_cats(${tk}, '${c}', ${on})`);

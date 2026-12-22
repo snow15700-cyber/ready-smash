@@ -867,4 +867,5 @@ registerAddon({
   hidden: () => { if (me.s != null && !me.o) leaveBoat(); drawPanel([]); if (rejoinPop) rejoinPop.style.display = 'none'; },
 });
 
+export const bfAtSea = () => me.o === 1 || me.o === 2; // 🪑 출항 준비·바다 위 (중복 접속이면 돌아온 뒤에 멈춤, ui/seat.js)
 export const bfCrewDebug = { me, crew, board, depart, launch, launchRejoin, closeCover, onTrip, sim: onFrame, camS, voyage: plazaVoyage, get scene() { return scene; }, riders, teams, get sign() { return sign?.sp; } };

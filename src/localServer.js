@@ -2169,6 +2169,13 @@ function localServerCore(fn, a) {
   } else if (fn === 'pingpong_logout') {
     delete db.sessions[a.p_token];
     out = { status: 'ok' };
+  } else if (fn === 'pingpong_seat') { // 150 🪑 중복 접속: 나중에 켠 화면만
+    const p = me(), k = p && `${p.id}|${a.p_env}`;
+    db.seats ||= {};
+    if (!['main', 'test'].includes(a.p_env) || !/^[a-z0-9]{8,40}$/.test(a.p_seat || '')) out = { status: 'bad' };
+    else if (!p) out = { status: 'no_session' };
+    else if (a.p_take) { db.seats[k] = a.p_seat; out = { status: 'ok' }; }
+    else out = { status: !db.seats[k] || db.seats[k] === a.p_seat ? 'ok' : 'taken' };
   } else if (fn === 'pingpong_logout_all') { // 86: 이 사람의 모든 기기 로그인 지우기
     const mine = db.sessions[a.p_token];
     if (!mine || !db.players[mine]) out = { status: 'no_session' };

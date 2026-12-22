@@ -29,7 +29,7 @@ with expected(name) as (
     'pingpong_logout', 'pingpong_logout_all', 'pingpong_match_ach', 'pingpong_match_join', 'pingpong_match_kim', 
     'pingpong_match_people', 'pingpong_match_result', 'pingpong_me', 'pingpong_mission_cheer', 'pingpong_mission_event',
     'pingpong_mission_match', 'pingpong_mission_sync', 'pingpong_missions', 'pingpong_my_ranks', 'pingpong_notice', 'pingpong_now', 'pingpong_outfit_set_icon', 'pingpong_outfit_set_save', 'pingpong_outfit_set_wear', 'pingpong_outfit_sets_get', 'pingpong_plaza_buy', 'pingpong_ranking', 
-    'pingpong_recover', 'pingpong_recover_code', 'pingpong_recover_info', 'pingpong_report', 'pingpong_rm_skill', 
+    'pingpong_recover', 'pingpong_recover_code', 'pingpong_recover_info', 'pingpong_report', 'pingpong_rm_skill', 'pingpong_seat', 
     'pingpong_set_title', 'pingpong_shop', 'pingpong_signup', 'pingpong_xmas_gift_open', 
     'pingpong_xmas_gift_status', 'pingpong_xmas_wish_like', 'pingpong_xmas_wish_report', 
     'pingpong_xmas_snow', 'pingpong_xmas_wish_save', 'pingpong_xmas_wishes_list', 'pingpong_xmas_wish_photo_add', 'pingpong_xmas_wish_photo',

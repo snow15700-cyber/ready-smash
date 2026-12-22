@@ -23,6 +23,7 @@ import './ui/freeGacha.js';
 import './ui/firstSteps.js'; // 🧭 처음 할 일 카드 (새로 가입한 회원, E-07)
 import { goalDebug } from './ui/teamGoal.js'; // 🤝 다 같이 목표 (accounts.md 8-2)
 import './ui/plaza.js';
+import './ui/seat.js'; // 🪑 중복 접속: 같은 아이디는 나중에 켠 화면만 (accounts.md 1-2)
 import './ui/soundBtn.js';
 import './ui/hoverSfx.js'; // 🖱️ 주요 버튼 마우스 호버 '틱' 소리 (design.md 1-1장)
 import './ui/cmdPalette.js'; // ⌘ Ctrl+K 빠른 이동 커맨드 팔레트
