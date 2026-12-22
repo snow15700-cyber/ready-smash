@@ -43,6 +43,9 @@ html, body { height: 100%; background: #07090f; overflow: hidden; font-family: '
 #spots button[data-k='0'] span, #spots button[data-k='1'] span, #spots button[data-k='2'] span { margin-top: 0; }
 @media (max-aspect-ratio: 13/10) { .spot #phone { transform: translateY(70%); } }
 #fade { position: fixed; inset: 0; background: #05060a; opacity: 0; transition: opacity 1s; pointer-events: none; } #fade.white { background: #eef2f7; } #fade.on { opacity: 1; }
+#card { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 20px; background: rgba(5, 6, 10, .72); word-break: keep-all; } #card.on { display: flex; }
+#card h1 { font-size: clamp(34px, 6vw, 62px); font-weight: 700; letter-spacing: .02em; } #c-sub { font-size: clamp(16px, 2vw, 21px); color: #d5dced; } #c-ear { margin-top: 18px; font-size: 16px; color: #ffd9a3; }
+#card button { margin-top: 10px; font: inherit; font-size: 18px; font-weight: 700; padding: 13px 38px; border: 0; border-radius: 99px; background: #e2a25c; color: #1c1208; cursor: pointer; } #card button:hover { background: #f0b472; }
 #end { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px; color: #2b3344; font-size: 20px; } #end.on { display: flex; }
 #end button { font: inherit; font-size: 16px; padding: 10px 20px; border-radius: 99px; border: 0; background: #2b3344; color: #fff; cursor: pointer; }
 #hint { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); font-size: 13px; padding: 6px 12px; border-radius: 99px; background: rgba(8, 10, 16, .66); transition: opacity 1s; pointer-events: none; white-space: nowrap; }

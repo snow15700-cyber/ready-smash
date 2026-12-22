@@ -3,7 +3,7 @@
    /until09/lastride-look.html?scene=city|out|cross|bridge|store|last  &t=초(그 시각에서 멈춤) &pick=1~3(저절로 고르기) &ui=0 &len=1(기획 길이 50초) &q=0.7 */
 (() => {
 'use strict';
-const Q = new URLSearchParams(location.search), $ = i => document.getElementById(i), L = window.LR_SCRIPT, V = window.LRLook;
+const Q = new URLSearchParams(location.search), $ = i => document.getElementById(i), L = window.LR_SCRIPT, V = window.LRLook, A = window.LRSound;
 const FREEZE = Q.has('t') ? +Q.get('t') : null, AUTO = Q.has('pick') ? +Q.get('pick') - 1 : -1;
 if (Q.get('ui') === '0') document.body.classList.add('noui');
 const ORDER = ['city', 'out', 'cross', 'bridge', 'store', 'last'], LANES = [-6, -2, 2, 6];
@@ -22,7 +22,7 @@ const wait = sec => { const t = S.t + sec; return until(() => S.t >= t); };
 let who = '♥';
 function thread(w) { who = w; $('who').textContent = w; $('phone').classList.toggle('mom', w === '엄마'); $('chat').innerHTML = ''; G.chat[w].slice(-7).forEach(m => bubble(...m)); }
 function bubble(t, side) { const p = document.createElement('p'); p.className = side; p.textContent = t; $('chat').append(p); while ($('chat').children.length > 8) $('chat').firstChild.remove(); return p; }
-function say(t, side = 'he', w = who) { G.chat[w].push([t, side]); if (w === who) { dots(0); bubble(t, side); } else noti(w, t); buzz(); }
+function say(t, side = 'he', w = who) { G.chat[w].push([t, side]); if (w === who) { dots(0); bubble(t, side); } else noti(w, t); buzz(); side === 'me' ? A.send() : A.msg(); }
 function dots(on, fade) { const o = $('chat').querySelector('.dots:not(.gone)'); if (on) { if (!o) { const p = bubble('', 'he dots'); p.innerHTML = '<i></i><i></i><i></i>'; } } else if (o) { if (fade && FREEZE == null) { o.classList.add('gone'); setTimeout(() => o.remove(), 500); } else o.remove(); } }
 function noti(w, t) { $('noti').textContent = ''; const b = document.createElement('b'); b.textContent = w; $('noti').append(b, ' ' + t); $('noti').classList.add('on'); }
 function buzz() { $('phone').classList.remove('buzz'); void $('phone').offsetWidth; $('phone').classList.add('buzz'); }
@@ -48,7 +48,7 @@ function pickReply(opts) {
         S.pick = done; if (AUTO >= 0) done(Math.min(AUTO, opts.length - 1)); });
 }
 async function type(t, hesitate) { // 글자가 하나씩 써짐. 솔직한 말은 다 쓰고 망설이다 지웠다 다시 씀
-    const d = $('draft'), put = async (a, b, s) => { for (let k = a; a < b ? k <= b : k >= b; k += a < b ? 1 : -1) { d.textContent = t.slice(0, k); await wait(s); } };
+    const d = $('draft'), put = async (a, b, s) => { for (let k = a; a < b ? k <= b : k >= b; k += a < b ? 1 : -1) { d.textContent = t.slice(0, k); A.key(); await wait(s); } };
     await put(1, t.length, 0.07); if (hesitate) { await wait(hesitate / 1000); await put(t.length, 0, 0.045); await wait(0.8); await put(1, t.length, 0.1); }
     await wait(0.5); d.textContent = ''; $('reply').classList.remove('on');
 }
@@ -78,7 +78,7 @@ async function start(name) {
     V.setScene(name, { parents: name === 'cross' ? G.mom === 'call' : G.route === 'parents', item: G.item, noHome: G.route === 'shelter' });
     $('spots').innerHTML = ''; document.body.classList.remove('spot'); $('opts').innerHTML = ''; $('draft').textContent = ''; $('reply').classList.remove('on'); $('noti').classList.remove('on'); $('call').classList.remove('on'); phoneUp(false); sub(''); thread('♥'); $('hint').classList.toggle('off', !S.signal || !!G.told);
     document.querySelectorAll('[data-scene]').forEach(b => b.classList.toggle('sel', b.dataset.scene === name));
-    fade(false); wait(7).then(() => { if (S.signal) { G.told = 1; $('hint').classList.add('off'); } });
+    A.scene(name); fade(false); wait(7).then(() => { if (S.signal) { G.told = 1; $('hint').classList.add('off'); } });
     await SCENE[name]();
     if (name === 'last') { $('end').classList.add('on'); return; }
     await fade(true); start(ORDER[ORDER.indexOf(name) + 1]);
@@ -86,8 +86,8 @@ async function start(name) {
 async function events(list, span = 0.92) {
     for (const e of [...list].sort((a, b) => a.at - b.at)) {
         await until(() => S.d / S.stop >= e.at * span);
-        if (e.kind === 'radio') sub(e.text, 'radio', 5); else if (e.kind === 'msg') say(e.text, 'he', e.who);
-        else if (e.kind === 'missed') noti('엄마', '부재중 전화' + ((G.miss = (G.miss || 0) + 1) % 2 ? '' : ' 2통'));
+        if (e.kind === 'radio') { sub(e.text, 'radio', 5); A.radio(5); if (e.staticFx) { A.cut(); wait(3.6).then(A.cut); } else A.alert(); } else if (e.kind === 'msg') say(e.text, 'he', e.who);
+        else if (e.kind === 'missed') noti('엄마', '부재중 전화' + ((G.miss = (G.miss || 0) + 1) % 2 ? '' : ' 2통')), buzz(), A.msg();
         else if (e.kind === 'typingGhost') { dots(1); await wait(e.dur / 1000); dots(0, 1); }
     }
 }
@@ -104,17 +104,17 @@ const SCENE = {
         const c = L.stages[2].choice, o = await pickReply(c.options); G.mom = o.mom; $('reply').classList.remove('on');
         if (o.mom === 'text') { await send(o.sendText); await replies(o.replies, '엄마'); }
         else if (o.mom === 'call') {
-            $('call').classList.add('on'); S.callT = 0; await wait(2.2); S.callT = S.t; phoneUp(false);
+            $('call').classList.add('on'); S.callT = 0; A.ring(); await wait(3.4); S.callT = S.t; A.pickup(); phoneUp(false);
             const talk = async list => { for (const l of list) { if (l.who === '침묵') { sub(''); await wait(2); continue; } sub(l.who === '생각' ? l.text : `${l.who}  ${l.text}`, l.who === '생각' ? 'think' : 'say'); await wait(1.5 + l.text.length * 0.075); } sub(''); };
             await talk(c.momCall.lines); phoneUp(true); const w = await pickReply(c.momCall.lastWords); $('reply').classList.remove('on'); phoneUp(false); G.love = w.momLove;
-            await talk([{ who: '나', text: w.label }, ...w.replies]); $('call').classList.remove('on');
+            await talk([{ who: '나', text: w.label }, ...w.replies]); A.hang(); $('call').classList.remove('on');
         }
         await leave();
     },
     async cross() {
-        sub(L.crossroad.radio, 'radio', 6); await until(() => S.v < 0.05 && S.stop - S.d < 1); await wait(0.8);
+        sub(L.crossroad.radio, 'radio', 6); A.radio(6); A.alert(); await until(() => S.v < 0.05 && S.stop - S.d < 1); await wait(0.8);
         const can = L.crossroad.options.filter(o => !o.requireMomCall || G.mom === 'call'), id = { shelter: 0, home: 1, parents: 2 };
-        const s = await pickSpot(can.map(o => ({ key: id[o.id], label: o.label, o })), k => V.drawSign(G.mom === 'call', k)); V.drawSign(G.mom === 'call', s.key); G.route = s.o.id;
+        const s = await pickSpot(can.map(o => ({ key: id[o.id], label: o.label, o })), k => V.drawSign(G.mom === 'call', k)); V.drawSign(G.mom === 'call', s.key); G.route = s.o.id; A.sign();
         await wait(0.8); phoneUp(true); await wait(1); await send(s.o.sendText); await replies(s.o.replies); await leave();
     },
     async bridge() {
@@ -124,19 +124,19 @@ const SCENE = {
         await wait(0.6); await answer(b.choice); await leave();
     },
     async store() {
-        phoneUp(false); await wait(1.6); const list = G.route === 'parents' ? L.store.itemsParents : L.store.itemsDefault;
-        const s = await pickSpot(list.map(o => ({ key: o.id, label: o.label }))); G.item = s.key === 'none' ? '' : s.key; if (G.item) V.takeItem(G.item);
+        phoneUp(false); await wait(0.7); A.door(); await wait(0.9); const list = G.route === 'parents' ? L.store.itemsParents : L.store.itemsDefault;
+        const s = await pickSpot(list.map(o => ({ key: o.id, label: o.label }))); G.item = s.key === 'none' ? '' : s.key; if (G.item) { V.takeItem(G.item); A.take(); }
         await wait(0.9); if (G.item) sub(L.store.thought, 'think'); await wait(3.4); sub('');
     },
     async last() {
         const b = L.stages[4], sh = G.route === 'shelter'; events(b.routeEvents[G.route]);
-        if (!sh) { await until(() => S.stop - S.d < 9); await fade(true, true); return; }
-        await until(() => S.d > S.stop * 0.4); S.top = 5; sub(b.shelterBreakdown.thought1, 'think'); await wait(5); S.top = 0; S.dead = 1; await until(() => S.v < 0.1); sub(b.shelterBreakdown.thought2, 'think'); await wait(3); sub(''); noti('♥', '전화가 왔어요'); buzz(); await wait(3); await fade(true, true);
+        if (!sh) { await until(() => S.stop - S.d < 9); A.hush(); await fade(true, true); return; }
+        await until(() => S.d > S.stop * 0.4); S.top = 5; sub(b.shelterBreakdown.thought1, 'think'); await wait(5); S.top = 0; S.dead = 1; A.stall(); await until(() => S.v < 0.1); sub(b.shelterBreakdown.thought2, 'think'); await wait(3); sub(''); noti('♥', '전화가 왔어요'); buzz(); A.msg(); await wait(1.4); buzz(); A.msg(); await wait(1.6); A.hush(); await fade(true, true);
     }
 };
 
 /* ───────── 운전 ───────── */
-const move = k => { if (S.v > 2 && S.signal) S.lane = Math.max(0, Math.min(3, S.lane + k)); };
+const move = k => { if (S.v > 2 && S.signal) { const l = S.lane; S.lane = Math.max(0, Math.min(3, l + k)); if (l !== S.lane) A.skid(S.slide ? 1 : .5); } };
 function step(dt) {
     S.t += dt; for (let i = 0; i < S.wait.length; i++) if (S.wait[i][0]()) { S.wait.splice(i, 1)[0][1](); i--; }
     const left = S.stop - S.d, halt = !S.go && S.name !== 'last', want = halt ? Math.min(S.top, Math.sqrt(Math.max(0, left) * 5.2)) : S.top;
@@ -149,21 +149,27 @@ function step(dt) {
     for (const c2 of S.cars) { if (c2.v0) { let v = c2.v0; const wall = c2.d < S.d ? (Math.abs(c2.x - S.x) < 2 ? S.d - 9 : S.stop) : line; if (S.signal && !S.go && c2.d < line + 1) v = Math.min(v, Math.sqrt(Math.max(0, wall - c2.d) * 5)); c2.brake = v < c2.v0 - 1; c2.v += (v - c2.v) * Math.min(1, dt * 4); } c2.d += c2.v * dt;
         if (S.t > S.safe && S.v > 4 && Math.abs(c2.x - S.x) < 1.75 && Math.abs(c2.d - S.d - 1.2) < 4) hit(c2); }
 }
-function hit(c) { S.safe = S.t + 1.8; S.shake = 1; S.v *= 0.25; S.hold = S.t + 1.5; G.pen = Math.min(35, G.pen + 5); c.d += 7; c.x += c.x > S.x ? 1.6 : -1.6; c.r = (c.r || 0) + (c.x > S.x ? -0.3 : 0.3); if (c.v0) { c.v0 = c.v = 0; c.haz = 1; } sub(L.crashThoughts[G.crash++ % 5], 'think', 2.4); $('pen').classList.remove('on'); void $('pen').offsetWidth; $('pen').classList.add('on'); }
+function hit(c) { A.hit(); S.safe = S.t + 1.8; S.shake = 1; S.v *= 0.25; S.hold = S.t + 1.5; G.pen = Math.min(35, G.pen + 5); c.d += 7; c.x += c.x > S.x ? 1.6 : -1.6; c.r = (c.r || 0) + (c.x > S.x ? -0.3 : 0.3); if (c.v0) { c.v0 = c.v = 0; c.haz = 1; } sub(L.crashThoughts[G.crash++ % 5], 'think', 2.4); $('pen').classList.remove('on'); void $('pen').offsetWidth; $('pen').classList.add('on'); }
 
 addEventListener('keydown', e => { if (e.repeat) return; if (e.code === 'ArrowLeft' || e.code === 'KeyA') move(-1); if (e.code === 'ArrowRight' || e.code === 'KeyD') move(1); const n = '123'.indexOf(e.key), o = $('opts').children.length || $('spots').children.length; if (n >= 0 && e.key && n < o) S.pick(n); });
 $('cv').addEventListener('pointerdown', e => move(e.clientX < innerWidth / 2 ? -1 : 1));
-document.querySelectorAll('[data-scene]').forEach(b => b.onclick = () => { b.blur(); $('end').classList.remove('on'); $('fade').classList.remove('on'); start(b.dataset.scene); });
+document.querySelectorAll('[data-scene]').forEach(b => b.onclick = () => { b.blur(); paused = false; $('card').classList.remove('on'); $('end').classList.remove('on'); $('fade').classList.remove('on'); start(b.dataset.scene); });
 $('again').onclick = () => { newGame(); $('end').classList.remove('on'); $('fade').classList.remove('on'); start('city'); };
 
+const mute = () => { $('mute').textContent = A.muted ? '🔇' : '🔊'; }; mute(); $('mute').onclick = () => { A.mute(!A.muted); mute(); $('mute').blur(); };
+/* 시작 카드: 눌러야 소리가 나므로 꼭 한 번 누르게. 장면을 정해 열면 건너뜀 */
+let paused = false;
+const c0 = L.startCard; $('c-title').textContent = c0.title; $('c-sub').textContent = c0.subtitle; $('c-ear').textContent = c0.earphone; $('go').textContent = c0.startBtn;
+if (FREEZE == null && !Q.has('scene')) { paused = true; $('card').classList.add('on'); }
+$('go').onclick = () => { A.start(); paused = false; $('card').classList.remove('on'); newGame(); start('city'); };
 let last = 0, fn = 0, ft = 0, mm = '';
 function show() {
-    V.frame(S); if ($('spots').children.length) placeSpots();
+    V.frame(S); A.update(S); if ($('spots').children.length) placeSpots();
     const m = BASE[S.name] + G.pen + Math.floor(S.t / 12), tx = `${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; if (tx !== mm) $('ph-time').textContent = mm = tx;
     if ($('call').classList.contains('on')) { const c = S.callT ? S.t - S.callT | 0 : -1; $('call-t').textContent = c < 0 ? '전화 거는 중…' : `00:${String(c).padStart(2, '0')}`; }
 }
 function loop(now) {
-    const raw = (now - last) / 1000; last = now; step(Math.min(0.05, raw)); show();
+    const raw = (now - last) / 1000; last = now; if (!paused) step(Math.min(0.05, raw)); show();
     fn++; ft += raw; if (ft > 1) { const i = V.renderer.info.render; $('perf').textContent = `${Math.round(fn / ft)}fps · 그리기 ${i.calls}번 · 삼각형 ${(i.triangles / 1000).toFixed(1)}천`; fn = ft = 0; }
     requestAnimationFrame(loop);
 }
