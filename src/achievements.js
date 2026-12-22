@@ -182,7 +182,7 @@ export const GAG_PADDLES = ['toast', 'baguette', 'donut', 'pizza', 'melon', 'waf
 // 천적 칭호는 「(상대 닉네임) 공포증」 — x = 그 닉네임 (서버의 ach_n.nemesis)
 // 금빛 반짝 칭호 (보통 칭호 = 남색 알약과 다르게, 사용자 확정 12/2 — style.css .tpill.gold · scene.js 이름표)
 export const GOLD_TITLES = new Set(['dreamteam']);
-// ❄️ '퇴근 완료했습니다'(마지막 퇴근길 엔딩 4개 모두, 사용자 12/22): 눈 내리는 밤길 + 전조등 불빛이 지나가면 켜지는 집 창문 — plaza.css .tpill.last · scene.js drawLastPill
+// ❄️ '퇴근 완료했습니다'(마지막 퇴근길 엔딩 4개 모두, 사용자 12/22): 눈 내리는 밤길 + 지나가는 전조등 불빛 — plaza.css .tpill.last · scene.js drawLastPill
 export const TITLE_FX = { ...Object.fromEntries([...GOLD_TITLES].map((id) => [id, 'gold'])), cm_last_all: 'last' };
 export const TITLE_FX_TEXT = new Map(Object.entries(TITLE_FX).map(([id, fx]) => [ACH[id]?.title, fx])); // 이름표는 칭호 글자만 받음
 export const titleText = (id, x) => (id === 'nemesis' ? `${x || '○○'} 공포증` : ACH[id]?.title || '');

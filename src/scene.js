@@ -28,9 +28,9 @@ const goldStar = (g, x, y, r, a) => {
   for (let i = 0; i < 8; i++) { const rr = i % 2 ? r * 0.28 : r, an = i * Math.PI / 4 - Math.PI / 2; g.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); }
   g.closePath(); g.fill(); g.restore();
 };
-// ❄️ '퇴근 완료했습니다' 이름표: 눈 내리는 밤길, 전조등 불빛이 지나가면 집 창문이 환해짐 (plaza.css .tpill.last와 같은 모양·4.8초)
+// ❄️ '퇴근 완료했습니다' 이름표: 눈 내리는 밤길 위로 전조등 불빛이 지나감 (plaza.css .tpill.last와 같은 모양·4.8초)
 function drawLastPill(g, c, title, t) {
-  const win = 46, tw = Math.min(500, g.measureText(title).width + 48 + win), x0 = (c.width - tw) / 2, y0 = 20, h = 68, k = (t % 4.8) / 4.8;
+  const tw = Math.min(500, g.measureText(title).width + 56), x0 = (c.width - tw) / 2, y0 = 20, h = 68, k = (t % 4.8) / 4.8;
   const sky = g.createLinearGradient(x0, y0, x0 + tw, y0 + h * 0.6);
   sky.addColorStop(0, '#141d38'); sky.addColorStop(0.5, '#2f3d66'); sky.addColorStop(0.8, '#7d5558'); sky.addColorStop(1, '#d98f4e');
   g.save();
@@ -50,21 +50,15 @@ function drawLastPill(g, c, title, t) {
   }
   g.restore();
   g.strokeStyle = 'rgba(214,228,255,.6)'; g.lineWidth = 2; g.beginPath(); g.roundRect(x0 + 1, y0 + 1, tw - 2, h - 2, h / 2); g.stroke();
-  const lit = k < 0.38 ? 0 : k < 0.56 ? (k - 0.38) / 0.18 : k < 0.84 ? 1 : (1 - k) / 0.16, wx = x0 + tw - 60, wy = y0 + 18; // 집 창문
-  g.save();
-  g.shadowColor = `rgba(255,214,130,${0.4 + lit * 0.6})`; g.shadowBlur = 6 + lit * 20;
-  g.fillStyle = `rgb(${201 + 54 * lit},${138 + 93 * lit},${76 + 90 * lit})`; g.fillRect(wx, wy, 32, 36); if (lit > 0.5) g.fillRect(wx, wy, 32, 36);
-  g.restore();
-  g.strokeStyle = '#5a3320'; g.lineWidth = 3; g.strokeRect(wx, wy, 32, 36); g.beginPath(); g.moveTo(wx + 16, wy); g.lineTo(wx + 16, wy + 36); g.moveTo(wx, wy + 18); g.lineTo(wx + 32, wy + 18); g.stroke();
   const cx0 = x0 + 28, cw = tw - 56; // 위에 쌓인 눈
   g.save(); g.shadowColor = 'rgba(10,16,36,.45)'; g.shadowBlur = 4; g.shadowOffsetY = 2; g.fillStyle = '#f4f8ff'; g.beginPath(); g.moveTo(cx0, y0 + 3);
   const edge = (i) => Math.sin(Math.PI / 2 * Math.min(1, Math.min(i, 40 - i) / 5)); // 양 끝은 뾰족하게
   for (let i = 0; i <= 40; i++) g.lineTo(cx0 + cw * i / 40, y0 + 3 - edge(i) * (8 + Math.sin(i * 0.7) * 1.8));
   for (let i = 40; i >= 0; i--) g.lineTo(cx0 + cw * i / 40, y0 + 3 + edge(i) * (3 + Math.max(0, Math.sin(i * 0.95)) * 5));
   g.closePath(); g.fill(); g.restore();
-  const mid = x0 + 24 + (tw - 48 - win) / 2;
-  g.lineJoin = 'round'; g.lineWidth = 7; g.strokeStyle = 'rgba(12,18,40,.6)'; g.strokeText(title, mid, y0 + h / 2 + 6, tw - 48 - win);
-  g.fillStyle = '#fff'; g.fillText(title, mid, y0 + h / 2 + 6, tw - 48 - win);
+  const mid = c.width / 2;
+  g.lineJoin = 'round'; g.lineWidth = 7; g.strokeStyle = 'rgba(12,18,40,.6)'; g.strokeText(title, mid, y0 + h / 2 + 6, tw - 48);
+  g.fillStyle = '#fff'; g.fillText(title, mid, y0 + h / 2 + 6, tw - 48);
 }
 function drawTag(tag, text, on, title, fx, t, guest = false) {
   const c = tag.material.map.image;
