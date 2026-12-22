@@ -21,7 +21,8 @@ import { villageRules, groundHit, placeName, GATE } from '../village/walk.js';
 import { walkY } from '../village/map.js';
 import { createSledRide, DOWN_YAW } from '../village/sledRide.js';
 import { createSnowPlay } from '../village/snowPlay.js';
-import { LIFT, onIce, skateStep, skateBoost, addBlades, createTrails } from '../village/skate.js';
+import { rollBody, packSkate, lostPush } from '../village/skateLink.js';
+import { LIFT, onIce, skateStep, skateSteer, skateBoost, addBlades, createTrails } from '../village/skate.js';
 
 export const HOME_CAM = { dist: 6.2, minDist: 2.4, maxDist: 11, pitch: 0.6, minPitch: 0.16, maxPitch: 1.3, lookY: 1.0, follow: 1.4, fpEyeY: 1.3, fpMinPitch: -0.6, fpMaxPitch: 0.8, fpFov: 70 };
 export { HOME_SPEED }; // 3.4 m/s — 광장(5)보다 느리게: 방이 5m라 광장 빠르기면 한 걸음에 끝까지 감
@@ -364,7 +365,7 @@ export function createHomeView(canvas, o) {
   // 🚪 5단계 친구 놀러 오기: 같은 집에 있는 다른 사람 (homeVisit.js가 명단·걷기를 넘겨줌) — 받은 자리로 부드럽게 걸어감 (벽 검사 없음: 그 사람 화면이 이미 막음)
   const others = new Map(); // id → { c, blob, x, z(보이는 자리), yaw, tx, tz, ty(진짜 자리·방향), ox, oz(어긋남), walk, fresh(자리 소식 전), phase, moving, emo, key }
   // 진짜 자리를 (x, z)로: 보이는 자리는 그대로 두고 차이를 어긋남으로 (3m 넘거나 처음이면 바로)
-  const shift = (f, x, z) => { f.ox = f.x - x; f.oz = f.z - z; if (f.fresh || Math.hypot(f.ox, f.oz) > 3) f.ox = f.oz = 0; f.tx = x; f.tz = z; };
+  const shift = (f, x, z, far = 3) => { f.ox = f.x - x; f.oz = f.z - z; if (f.fresh || Math.hypot(f.ox, f.oz) > far) f.ox = f.oz = 0; f.tx = x; f.tz = z; };
   const EMOTE_HOLD = 1.6;
   const stopEmote = (f) => { if (f.emo?.play) f.emo.play.clear(); f.emo = null; };
   function tickEmote(f, now) {
@@ -610,13 +611,14 @@ export function createHomeView(canvas, o) {
       if (!rules.clear(at, st.path[0])) { st.path = rules.route(at, st.path.at(-1)) || []; st.pathId++; }
     }
     if (fwd || side) { st.path = []; mark.visible = false; const yaw = cam.yaw + Math.atan2(-side, fwd); dir = [-Math.sin(yaw), -Math.cos(yaw)]; }
-    else while (st.path.length) { // 클릭한 길: 꺾이는 점 근처면 다음 점으로 · 끝점 앞에서는 멈출 만큼만
-      const [tx, tz] = st.path[0], dx = tx - st.x, dz = tz - st.z, d = Math.hypot(dx, dz), last = st.path.length === 1;
-      if (d < (last ? 0.35 : 0.9)) { st.path.shift(); continue; }
-      dir = [dx / d, dz / d]; if (last) want = Math.sqrt(2 * 4.5 * Math.max(0, d - 0.25)); break;
+    else ({ dir, want } = skateSteer(st.path, st.x, st.z));
+    sk.keys = !!(fwd || side); skDir = dir;
+    let r = { x: st.x, z: st.z, out: false };
+    for (let left = Math.max(dt, sk.dt || 0); left > 1e-4 && !r.out; left -= 1 / 60) { // 느린 PC(1초 20장 아래)도 같은 빠르기로 → 남의 화면과 안 어긋남
+      if (st.path.length) ({ dir, want } = skateSteer(st.path, r.x, r.z));
+      r = skateStep(sk, r.x, r.z, dir, want, Math.min(left, 1 / 60), rules.ok);
     }
-    skDir = dir;
-    const r = skateStep(sk, st.x, st.z, dir, want, dt, rules.ok), sp = Math.hypot(...sk.v);
+    const sp = Math.hypot(...sk.v);
     st.x = r.x; st.z = r.z;
     st.moving = sp > 0.15;
     if (sp > 0.15) st.head = Math.atan2(-sk.v[0], -sk.v[1]);
@@ -628,7 +630,7 @@ export function createHomeView(canvas, o) {
   }
   function skatePush() { // Space = 짧게 힘주기 (미는 쪽 → 없으면 보는 쪽)
     const a = skDir ? Math.atan2(-skDir[0], -skDir[1]) : st.yaw;
-    if (skateBoost(sk, -Math.sin(a), -Math.cos(a), performance.now() / 1000)) { st.phase += Math.PI / 2; st.path = []; }
+    if (skateBoost(sk, -Math.sin(a), -Math.cos(a), performance.now() / 1000)) { sk.kick = (sk.kick || 0) + 1; st.phase += Math.PI / 2; st.path = []; }
   }
   function step(dt) {
     // ⌨️ WASD: 화면 기준 (광장 plazaKeys.js와 같음) — 막히면 벽 따라 미끄러짐
@@ -678,7 +680,7 @@ export function createHomeView(canvas, o) {
   function frame(t) {
     raf = requestAnimationFrame(frame);
     const now = t / 1000, dt = Math.min(0.05, last ? now - last : 0.016);
-    last = now;
+    sk.dt = last ? Math.min(0.3, now - last) : 0; last = now; sk.at = t;
     const w = canvas.clientWidth | 0, h = canvas.clientHeight | 0;
     if (w && h && (canvas.width !== Math.round(w * ren.getPixelRatio()) || canvas.height !== Math.round(h * ren.getPixelRatio()))) { ren.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
     if (!sled?.on) step(dt); else { st.moving = false; st.path = []; mark.visible = false; }
@@ -706,26 +708,34 @@ export function createHomeView(canvas, o) {
     for (const [id, f] of others) { // f.out = 🏘️ 마을 바깥에 있는 사람 (마을 장면) · 지금 안 보이는 쪽은 쉼
       if (f.out !== !!out) continue;
       if (f.fresh) f.wait += dt; // 첫 자리 소식이 올 때까지 숨김 (1.5초 안 오면 문 앞에 보임, 그래도 첫 소식이 오면 바로 그 자리로)
+      const rides = f.out && sled?.riding(id);
+      if (f.sk && rides) f.sk = null;
+      if (f.sk) { // ⛸️ 받은 속도·미는 쪽으로 똑같이 굴림 (skateLink.js) — 얼음 밖으로 나가면 다음 소식까지 걷기
+        const b = f.sk, t1 = performance.now(); lostPush(b, t1);
+        const gone = rollBody(b, (t1 - b.at) / 1000, rules.ok); b.at = t1;
+        f.tx = b.x; f.tz = b.z; f.ty = b.yaw;
+        if (gone) { f.sk = null; const rest = b.path.length ? b.path : b.dir ? [[b.x + b.dir[0] * 3, b.z + b.dir[1] * 3]] : []; if (rest.length) f.walk = { pts: [[b.x, b.z], ...rest], t: t1 }; }
+      }
       const q = f.walk ? alongPath(f.walk.pts, (f.out ? OUT_SPEED : HOME_SPEED) * (performance.now() - f.walk.t) / 1000) : null;
       if (q) { f.tx = q.x; f.tz = q.z; if (q.done) f.walk = null; }
-      f.moving = !!f.walk;
+      const sv = f.sk ? Math.hypot(...f.sk.v) : 0;
+      f.moving = !!f.walk || sv > 0.15;
       const o = Math.exp(-dt * 5); f.ox *= o; f.oz *= o;
       f.x = f.tx + f.ox; f.z = f.tz + f.oz;
-      if (f.moving) f.phase += dt * 11;
-      let a = (f.moving ? q.yaw : f.ty) - f.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); f.yaw += a * (1 - Math.exp(-dt * (f.moving ? 12 : 8)));
+      if (f.sk) { if (f.sk.push) f.phase += dt * (2.2 + sv * 0.35); } else if (f.moving) f.phase += dt * 11;
+      let a = (q ? q.yaw : f.ty) - f.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); f.yaw += a * (1 - Math.exp(-dt * (f.sk ? 7 : f.moving ? 12 : 8)));
       f.c.group.visible = f.blob.visible = f.out ? !f.fresh && Math.hypot(f.x - st.x, f.z - st.z) < 90 : !f.away && (!f.fresh || f.wait > 1.5);
-      const rides = f.out && sled?.riding(id);
       if (f.out && !rides) { const y = walkY(f.x, f.z); f.y = f.y == null ? y : f.y + (y - f.y) * (1 - Math.exp(-dt * 14)); f.blob.position.y = f.y + 0.03; } else if (rides) f.blob.visible = false;
-      const fIce = f.out && !rides && onIce(f.x, f.z), G = f.c.group, k = f.moving && !fIce ? 1 : 0; // ⛸️ 얼음 위 친구도 날·기울기·날 자국 (소식 0건)
+      const fIce = f.out && !rides && onIce(f.x, f.z), G = f.c.group, k = f.moving && !fIce ? 1 : 0, ph = f.sk ? f.phase : f.phase * 0.3, push = f.sk ? f.sk.push : f.moving; // ⛸️ 얼음 위 친구도 날·기울기·날 자국 (소식 0건)
       (f.blades ||= addBlades(G)).visible = fIce;
       G.position.set(f.x, f.out ? f.y : 0.05, f.z); G.rotation.y = f.yaw;
       f.blob.position.x = f.x; f.blob.position.z = f.z;
       f.c.body.position.y = k * Math.abs(Math.sin(f.phase)) * 0.07 + Math.sin(now * 2.2 + f.x) * 0.006 + (fIce ? LIFT : 0);
       f.c.body.rotation.x += ((rides ? f.lean || 0 : fIce ? (f.moving ? -0.24 : -0.08) : f.moving ? (f.out && snow?.rolls(id) ? -0.3 : -0.13) : 0) - f.c.body.rotation.x) * (1 - Math.exp(-dt * 10));
-      if (fIce) f.c.body.rotation.z += ((f.moving ? Math.sin(f.phase * 0.3) * 0.12 : 0) - f.c.body.rotation.z) * (1 - Math.exp(-dt * 10));
+      if (fIce) f.c.body.rotation.z += ((f.moving ? Math.sin(ph) * (push ? 0.14 : 0.05) : 0) - f.c.body.rotation.z) * (1 - Math.exp(-dt * 10));
       else f.c.body.rotation.z = k * Math.sin(f.phase) * 0.05;
-      f.c.hands?.sway(now, fIce ? (f.moving ? 0.5 : 0) : k, fIce ? f.phase * 0.3 : f.phase);
-      if (fIce && f.moving) trails?.put(id, f.x, f.z, f.yaw, f.phase * 0.3, now); else if (f.out) trails?.lift(id);
+      f.c.hands?.sway(now, fIce ? (push ? 0.6 : 0.15) : k, fIce ? ph : f.phase);
+      if (fIce && f.moving) trails?.put(id, f.x, f.z, sv ? Math.atan2(-f.sk.v[0], -f.sk.v[1]) : f.yaw, ph, now); else if (f.out) trails?.lift(id);
       f.c.tickOutfit(now, dt);
       if (f.emo) { if (f.moving) stopEmote(f); else tickEmote(f, now); }
       if (f.bub.visible && now - f.bubT > 3) f.bub.visible = false;
@@ -867,16 +877,26 @@ export function createHomeView(canvas, o) {
     whereAll(myId) {
       if (!out) return null;
       const cm = (v) => Math.round(v * 100), pt = ([x, z]) => [cm(x), cm(z)], row = (i, x, z, yaw, rest) => (rest?.length ? { i, s: [cm(x), cm(z)], p: rest.slice(0, 40).map(pt) } : { i, x: cm(x), z: cm(z), y: Math.round(yaw * 100) / 100 });
-      const l = [row(myId, st.x, st.z, st.yaw, st.path)];
-      for (const [id, f] of others) if (f.out && !f.fresh) l.push(row(id.slice(2), f.tx, f.tz, f.ty, f.walk ? restPath(f.walk.pts, OUT_SPEED * (performance.now() - f.walk.t) / 1000) : null));
+      const l = [sk.on ? { i: myId, g: packSkate(this.walkInfo().skate) } : row(myId, st.x, st.z, st.yaw, st.path)];
+      for (const [id, f] of others) if (f.out && !f.fresh) l.push(f.sk ? { i: id.slice(2), g: packSkate(f.sk) } : row(id.slice(2), f.tx, f.tz, f.ty, f.walk ? restPath(f.walk.pts, OUT_SPEED * (performance.now() - f.walk.t) / 1000) : null));
       return l;
     },
-    moveOther(id, x, z, yaw) { const f = others.get(id); if (!f) return; f.away = false; f.walk = null; shift(f, x, z); if (Number.isFinite(yaw)) { f.ty = yaw; if (f.fresh) f.yaw = yaw; } f.fresh = false; },
+    moveOther(id, x, z, yaw) { const f = others.get(id); if (!f) return; f.away = false; f.walk = f.sk = null; shift(f, x, z); if (Number.isFinite(yaw)) { f.ty = yaw; if (f.fresh) f.yaw = yaw; } f.fresh = false; },
+    // ⛸️ 얼음 위 다른 사람: 받은 몸을 늦은 만큼(age ms) 앞으로 감고, 화면과의 차이는 shift가 살살 없앰
+    skateOther(id, b, age) {
+      const f = others.get(id);
+      if (!f || !out) return;
+      f.away = false; f.walk = null;
+      rollBody(b, age / 1000, rules.ok); b.at = b.heard = performance.now(); f.sk = b;
+      shift(f, b.x, b.z, 7); f.ty = b.yaw; if (f.fresh) f.yaw = b.yaw;
+      f.fresh = false;
+    },
+    iceOk: (x, z) => rules.ok(x, z),
     // 🚶 다른 사람이 걸어갈 길을 받음 (homeWalk.js): 받은 때부터 s → pts를 같은 빠르기로 (소식이 늦은 만큼 계속 조금 뒤에서 → 멈출 때 지나치지 않음)
     walkOther(id, s, pts) {
       const f = others.get(id);
       if (!f) return;
-      f.away = false;
+      f.away = false; f.sk = null;
       f.walk = { pts: [s, ...pts], t: performance.now() };
       shift(f, s[0], s[1]);
       const e = alongPath(f.walk.pts, Infinity);
@@ -885,7 +905,7 @@ export function createHomeView(canvas, o) {
     },
     awayOther(id) { const f = others.get(id); if (f) f.away = f.fresh = true; }, // 🚶 마을에 나감 → 숨김 (돌아오면 자리 소식이 와서 다시 보임)
     // 내 걷기를 알릴 때 쓰는 것 (homeWalk.js createWalkSender)
-    walkInfo: () => ({ x: st.x, z: st.z, yaw: st.yaw, moving: st.moving, path: st.path, pathId: st.pathId, head: st.head, ride: !!sled?.on }),
+    walkInfo: () => ({ x: st.x, z: st.z, yaw: st.yaw, moving: st.moving, path: st.path, pathId: st.pathId, head: st.head, ride: !!sled?.on, skate: out && sk.on && !sled?.on ? { at: sk.at, x: st.x, z: st.z, v: sk.v, dir: sk.keys ? skDir : null, path: st.path, pathId: st.pathId, yaw: st.yaw, kick: sk.kick || 0 } : null }),
     walkAhead(a, L) { const dx = -Math.sin(a), dz = -Math.cos(a); let d = 0; while (d < L && rules.ok(st.x + dx * (d + 0.1), st.z + dz * (d + 0.1))) d += 0.1; return [st.x + dx * d, st.z + dz * d]; },
     // 😀 감정표현 (id = 'me' 이면 나) · 걷는 중이면 멈춤
     emote(id, key, sound = false) {
