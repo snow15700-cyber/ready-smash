@@ -93,6 +93,7 @@
             : `🏓 <b>${esc(m.nick)}</b>${m.day ? ` · 오늘 받은 코인 ${m.day.coins}/${m.day.cap}` : ''}`;
     }
     S.refresh = async function () {
+        S.loadEnds();
         if (!api) { pill(); return; }
         let m = null;
         try { m = await api.me(); } catch (e) { m = S.me; }
@@ -133,6 +134,26 @@
         // 🎄 시승 스위치로만 열린 미보유 루돌프는 서버에 보내지 않음 (보내면 not_owned로 선택이 풀림)
         if (window.SLEIGH_PREVIEW && id && (!S.serverPets || !S.serverPets.includes(id))) return Promise.resolve(null);
         return call('pet', what, id, name == null ? null : name);
+    };
+
+    // ❄️ 마지막 퇴근길 (152, 이야기 코스): 본 엔딩 번호들 → 로비 카드 ●●○○. 계정이면 서버 것, 손님·연결 안 됨이면 이 브라우저 것 (lastride-link.js가 적음)
+    S.ends = [];
+    if (api && api.storyOn) api.storyOn(false);
+    S.loadEnds = async function () {
+        let l = [];
+        try { l = JSON.parse(localStorage.getItem('lastride_ends_v1' + (S.acct ? '@' + S.acct : '')) || '[]'); } catch (e) {}
+        if (api && S.acct && api.storyMe) try { const r = await api.storyMe(); if (r && r.status === 'ok') l = r.ends; } catch (e) {}
+        l = [1, 2, 3, 4].filter(n => Array.isArray(l) && l.includes(n));
+        if (String(l) === String(S.ends)) return;
+        S.ends = l;
+        if (typeof gameState === 'string' && gameState === 'LOBBY' && lobbyTab === 'course') renderLobbyPanel();
+    };
+    // 이야기 화면은 따로 된 쪽(lastride-look.html) — 이 창에서 바꿔 열고, 끝나면 돌아옴(09시 3D와 겹쳐 돌지 않게)
+    S.openStory = function () {
+        if (typeof gameState === 'string' && gameState !== 'LOBBY') return;
+        if (typeof stopAllMusic === 'function') stopAllMusic(0.25);
+        document.getElementById('lobbyFade').classList.add('on');
+        setTimeout(() => location.replace('lastride-look.html?play=1&back=' + encodeURIComponent(location.search)), 280);
     };
 
     // 판 시작 (10-destination.js beginRun 옆)

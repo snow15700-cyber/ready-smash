@@ -1482,6 +1482,24 @@ function localServerCore(fn, a) {
         out = { status: 'ok', secs: s, coins: give, raw, day_coins: used + give, day_max: cap, capped: give < raw || used + give >= cap,
           course: r.course, mode: r.mode, first_clear: firstClear, rec, prev, top_new: topNew, fame_up: fameUp, new: fresh, player: pj(p), save: save() };
       }
+    } else if (fn === 'pingpong_commute_story_me') out = { status: 'ok', ends: [...(p.storyEnds || [])] }; // 152 ❄️ 마지막 퇴근길
+    else if (fn === 'pingpong_commute_story_start') {
+      p.storyRun = { id: Math.random().toString(36).slice(2) + now.toString(36), at: now };
+      out = { status: 'ok', run: p.storyRun.id };
+    } else if (fn === 'pingpong_commute_story_finish') {
+      const r = p.storyRun, n = a.p_ending;
+      if (![1, 2, 3, 4].includes(n) || !(a.p_hits >= 0)) out = { status: 'bad' };
+      else if (!r || r.id !== a.p_run) out = { status: 'none' };
+      else if (r.fin) out = { status: 'done', ending: r.fin, coins: r.coins, ends: [...p.storyEnds], new: [], player: pj(p) };
+      else if (now - r.at < CM.CM_STORY_MIN * 1000) out = { status: 'short' };
+      else {
+        p.storyEnds ||= [];
+        const first = !p.storyEnds.includes(n);
+        if (first) { p.storyEnds.push(n); p.storyEnds.sort(); p.coins = (p.coins || 0) + CM.CM_STORY_COIN; }
+        Object.assign(r, { fin: n, coins: first ? CM.CM_STORY_COIN : 0 });
+        const fresh = cmGrant(CM.cmStoryAch(n, a.p_hits, p.storyEnds));
+        out = { status: 'ok', ending: n, first, coins: r.coins, ends: [...p.storyEnds], new: fresh, player: pj(p) };
+      }
     } else if (fn === 'pingpong_commute_fame_join') { // 54 명예의 전당 이름 남기기
       const nm = CM.cmFameName(a.p_name);
       if (!CM.CM_COURSES.includes(a.p_course)) out = { status: 'bad' };

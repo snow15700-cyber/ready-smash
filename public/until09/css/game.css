@@ -117,6 +117,13 @@
     .lb-card.locked { cursor: default; background: #151b26; color: #6b7280; }
     .lb-card.locked b { color: #9ca3af; }
     .lb-card.locked .sw { opacity: 0.35; }
+    /* 마지막 퇴근길 카드(이야기 코스): 눈 오는 해 질 녘, 네온 옆 두 칸 */
+    html .lb-card.story.story.story { grid-column: span 2; align-content: center; padding-right: 40px; border: 1.5px solid rgba(255,214,170,.42);
+        background: radial-gradient(circle at 18% 28%, #fff 0 1px, transparent 1.6px), radial-gradient(circle at 52% 20%, #fff 0 1.2px, transparent 1.8px), radial-gradient(circle at 74% 30%, #fff 0 1px, transparent 1.6px), radial-gradient(circle at 84% 80%, #fff 0 1.2px, transparent 1.8px), linear-gradient(100deg, #1b2740 0%, #3b4766 58%, #b9764a 100%); }
+    html .lb-card.story.story.story b { color: #fff; }
+    html .lb-card.story.story.story span { color: #e8edf7; }
+    .lb-card.story .dots { font-style: normal; letter-spacing: 2px; color: #ffd9a0; }
+    html .lb-card.story.story.story .go { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 15px; color: #fff; }
     /* 네온 출근길 카드: 보라 밤하늘 + 분홍·하늘 네온 테두리 */
     .lb-card.neon { background: linear-gradient(135deg, #2a1050 0%, #3b1466 55%, #1b2a5e 100%); border-color: rgba(255,79,216,0.55);
         box-shadow: 0 0 8px rgba(255,79,216,0.35), inset 0 0 10px rgba(67,226,255,0.18); }

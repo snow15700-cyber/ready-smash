@@ -57,6 +57,10 @@ export function cmSaveAch(sv) {
   return ok;
 }
 
+// 152 ❄️ 마지막 퇴근길 (이야기 코스, 12/22 사용자 확정) — 서버 supabase/152_lastride.sql과 같게: 엔딩마다 처음 한 번 200 · 4분은 지나야 인정
+export const CM_STORY_COIN = 200, CM_STORY_MIN = 240;
+export const cmStoryAch = (ending, hits, ends) => ['cm_last_first', 'cm_last_' + ending, ...(ends.length >= 4 ? ['cm_last_all'] : []), ...(hits === 0 ? ['cm_last_clean'] : [])];
+
 // 54 랭킹·명예의 전당 (2-4) — 서버 supabase/54_commute_rank.sql과 같게
 // 명예의 전당 이름: 2~10자, 한글·영문·숫자·공백·_.- 만, 기본 금칙어 (09시 원래 규칙) → 통과하면 다듬은 이름, 아니면 null
 const CM_BAD = ['시발', '씨발', 'ㅅㅂ', '병신', 'ㅂㅅ', '좆', '존나', '개새', '새끼', '미친놈', '미친년', '지랄', '닥쳐', '꺼져', '섹스', '보지', '자지', 'fuck', 'shit', 'bitch', 'sex', 'admin', '운영자', '관리자'];

@@ -505,6 +505,25 @@ async function sqlCheck() {
     must(json(`public.pingpong_home_car('', 'suv')`).status === 'no_session', '139: 로그인 없이 세워져요');
     psql(DB, `insert into public.pingpong_commute_save(player_id, cars) select id, string_to_array('${cars0}', ',') from public.pingpong_players where nick = '점검봇' on conflict (player_id) do update set cars = excluded.cars;`);
   }
+  // 152 ❄️ 마지막 퇴근길: 엔딩마다 처음 한 번 200 · 업적 · 너무 빠르면 X · 두 번 보내도 한 번 · 남의 판·이상한 번호·로그인 없이 X
+  {
+    const me = () => json(`public.pingpong_commute_story_me(${tk})`);
+    const begin = (sec = 500) => { const r = json(`public.pingpong_commute_story_start(${tk})`).run; psql(DB, `update public.pingpong_story_runs set started_at = now() - interval '${sec} seconds' where id = '${r}';`); return r; };
+    const fin = (r, n, h) => json(`public.pingpong_commute_story_finish(${tk}, '${r}', ${n}, ${h})`);
+    const coins = () => +psql(DB, `select coins from public.pingpong_players where nick = '점검봇';`);
+    must(JSON.stringify(me().ends) === '[]', '152: 처음인데 본 엔딩이 있어요');
+    const q = begin(60); must(fin(q, 3, 0).status === 'short' && me().ends.length === 0, '152: 너무 빨리 끝난 판이 인정돼요');
+    const c0 = coins(), a = begin(), old = q, f = fin(a, 3, 2), ids = f.new.map((x) => x.id).sort().join();
+    must(f.status === 'ok' && f.first && f.coins === 200 && ids === 'cm_last_3,cm_last_first' && coins() === c0 + 240, '152: 첫 엔딩 보상이 달라요: ' + JSON.stringify(f));
+    must(fin(a, 4, 0).status === 'done' && coins() === c0 + 240 && JSON.stringify(me().ends) === '[3]', '152: 같은 판을 두 번 보내면 또 줘요');
+    must(fin(old, 1, 0).status === 'none', '152: 버린 판이 인정돼요');
+    const f2 = fin(begin(), 3, 0); must(f2.coins === 0 && !f2.first && f2.new.map((x) => x.id).join() === 'cm_last_clean' && coins() === c0 + 390, '152: 같은 엔딩을 다시 보면 또 줘요: ' + JSON.stringify(f2));
+    fin(begin(), 1, 1); fin(begin(), 2, 1); const f3 = fin(begin(), 4, 1);
+    must(f3.new.map((x) => x.id).sort().join() === 'cm_last_4,cm_last_all' && JSON.stringify(f3.ends) === '[1,2,3,4]' && coins() === c0 + 390 + 600 + 60 + 150, '152: 엔딩 4개 보상이 달라요: ' + JSON.stringify([f3, coins() - c0]));
+    const z = begin(); must(fin(z, 5, 0).status === 'bad' && fin(z, 1, -1).status === 'bad' && fin(z, 'null', 0).status === 'bad', '152: 이상한 값이 들어가요');
+    must(json(`public.pingpong_commute_story_start('')`).status === 'no_session' && json(`public.pingpong_commute_story_finish('', '${z}', 1, 0)`).status === 'no_session', '152: 로그인 없이 돼요');
+    psql(DB, `update public.pingpong_players set coins = ${c0} where nick = '점검봇';`);
+  }
   // 151 🪑 중복 접속: 나중에 켠 화면만 · 본 서비스/테스트 따로 · 물어보기만 하면 last_seen 그대로 · 로그인 없이 X
   {
     const st = (s, take, env = 'test') => json(`public.pingpong_seat(${tk}, '${env}', '${s}', ${take})`).status;
