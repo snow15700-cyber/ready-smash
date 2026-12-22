@@ -6,6 +6,7 @@ window.LRSound = (() => {
 /* wind 바람 · howl 바람 우는 소리 · road 바퀴 · heat 히터 · hiss 라디오 잡음 · hum 편의점 냉장고 */
 const MIX = {
     office: { wind: .16, howl: .10, road: 0,   heat: 0,   hiss: 0,   hum: .55 },
+    room:   { wind: .20, howl: .16, road: 0,   heat: 0,   hiss: 0,   hum: .30 },
     shut:   { wind: .62, howl: .45, road: .5,  heat: .6,  hiss: 0,   hum: 0 },
     city:   { wind: .10, howl: 0,   road: .8,  heat: .7,  hiss: .10, hum: 0 },
     out:    { wind: .32, howl: .12, road: .7,  heat: .7,  hiss: .14, hum: 0 },
@@ -56,7 +57,7 @@ function update(st) {
     const gust = .55 + .3 * Math.sin(t * .37) + .25 * Math.sin(t * .83 + 1.3) * Math.sin(t * .21); // 바람이 불었다 잦아듦
     glide(L.eng.gain, st.dead ? 0 : (cur === 'store' ? .05 : .085 + .05 * v), st.dead ? .5 : .25); const rpm = 36 + 30 * v + Math.sin(t * 7) * .5; glide(L.o1.frequency, rpm, .15); glide(L.o2.frequency, rpm * 2.015, .15); glide(L.engF.frequency, 130 + 150 * v, .2);
     glide(L.road.gain, m.road * v * .30); glide(L.roadF.frequency, 260 + 260 * v); glide(L.crunch.gain, m.road * v * (cur === 'city' ? .004 : .014) * (.7 + .3 * Math.sin(t * 11)), .05);
-    const cal = 1 - .85 * (st.e ? st.e.calm : 0), far = 1 - .35 * (st.e ? st.e.pi : 0); glide(L.line.gain, st.line ? .016 + .03 * Math.max(0, Math.sin(t * .9) * Math.sin(t * .37 + 1)) : 0, .25);
+    const cal = (st.r ? 1 + 5 * st.r.white : 1) * (1 - .85 * (st.e ? st.e.calm : 0)), far = 1 - .35 * (st.e ? st.e.pi : 0); glide(L.line.gain, st.line ? .016 + .03 * Math.max(0, Math.sin(t * .9) * Math.sin(t * .37 + 1)) : 0, .25);
     glide(L.wind.gain, m.wind * gust * .55 * cal * far, .8); glide(L.windF.frequency, (260 + 260 * gust) * far, .5); glide(L.howl.gain, m.howl * Math.max(0, gust - .35) * .55 * cal * far, .5); glide(L.h1.frequency, 360 + 190 * gust, .6); glide(L.h2.frequency, 560 + 260 * gust, .7);
     glide(L.heat.gain, st.dead ? 0 : m.heat * .10, .8); glide(L.hiss.gain, (m.hiss * .05) + (now < radioUntil ? .035 : 0), .12); glide(L.hum.gain, m.hum * .035, .5);
     if (song) glide(song.g.gain, (SONG.vol[cur] || 0) * (now < radioUntil ? .2 : 1), .3);
@@ -96,6 +97,7 @@ const api = {
     keys: on(() => { for (let i = 0; i < 7; i++) tone('sine', 3100 + Math.random() * 2400, 0, .012, .002, .10, i * .07 + Math.random() * .04); }),
     carDoor: on(() => { thump(.10, 72); burst('lowpass', 1400, .8, .10, .002, .10, .01, 260, 1); }),
     ignite: on(() => { for (let i = 0; i < 9; i++) { burst('bandpass', 240 + i * 8, 2, .10, .02, .05, i * .085, 0, 1); tone('sawtooth', 92 + i * 2, 0, .010, .02, .05, i * .085, filt('lowpass', 500, .7, fx)); } tone('sawtooth', 70, 38, .045, .08, 1.5, .78, filt('lowpass', 230, .8, fx)); }), // 시동
+    enter: on(() => { for (let i = 0; i < 4; i++) thump(.045 + i * .008, 84, i * .42); burst('bandpass', 1900, 2, .09, .001, .03, 1.9); burst('lowpass', 900, 1, .07, .05, .30, 2.0, 500, 1); thump(.10, 66, 2.9); burst('bandpass', 1500, 1.6, .07, .001, .04, 2.93); }),                // 발소리 → 문 열리고 닫힘
     jam: on(() => { burst('bandpass', 1700, 2, .13, .001, .03); burst('bandpass', 1100, 2, .10, .001, .04, .07); thump(.12, 58, .16); burst('lowpass', 380, 1, .16, .02, .22, .17, 160, 1); }),                                         // 문이 눈에 막혀 '덜컥, 퍽'
     die: on(() => tone('sine', 440, 220, .03, .01, .35)),
     stall: on(() => { for (let i = 0; i < 6; i++) thump(.07 - i * .009, 48 - i * 3, i * (.17 + i * .03)); }),                                                                                                             // 시동이 꺼지며 털털
