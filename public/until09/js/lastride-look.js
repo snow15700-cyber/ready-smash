@@ -674,14 +674,6 @@ const inCv = document.createElement('canvas'); inCv.width = W; inCv.height = H;
     vent(1076, 962, 150, 80); vent(296, 842, 104, 78); vent(1660, 872, 170, 80);
     g.fillStyle = '#120c08'; g.beginPath(); g.roundRect(1000, 860, 226, 70, 12); g.fill(); g.strokeStyle = 'rgba(255,180,110,.3)'; g.stroke();
     g.fillStyle = '#ffa04a'; g.shadowColor = '#ff7a1a'; g.shadowBlur = 16; g.font = '700 34px Pretendard, sans-serif'; g.fillText('FM 91.9', 1113, 897); g.shadowBlur = 0;
-    // 핸들: 닳은 가죽, 위쪽에 푸른 빛·아래쪽에 계기판 빛
-    g.save(); g.translate(653, 1168); g.lineCap = 'round';
-    g.lineWidth = 58; g.strokeStyle = '#080707'; g.beginPath(); g.arc(0, 6, 372, 0, 7); g.stroke();
-    g.lineWidth = 48; g.strokeStyle = lin(0, -400, 0, -200, [0, '#423a38'], [0.5, '#2a2321'], [1, '#191412']); g.beginPath(); g.arc(0, 0, 372, 0, 7); g.stroke();
-    g.lineWidth = 5; g.strokeStyle = 'rgba(164,188,228,.45)'; g.beginPath(); g.arc(0, 0, 389, -2.35, -0.95); g.stroke();
-    g.lineWidth = 5; g.strokeStyle = 'rgba(255,160,80,.38)'; g.beginPath(); g.arc(0, 0, 350, -2.2, -0.9); g.stroke();
-    for (let i = 0; i < 70; i++) { const a = -2.7 + i * 0.034; g.lineWidth = 1.5; g.strokeStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.moveTo(Math.cos(a) * 356, Math.sin(a) * 356); g.lineTo(Math.cos(a + 0.012) * 366, Math.sin(a + 0.012) * 366); g.stroke(); }
-    g.fillStyle = lin(0, -170, 0, 0, [0, '#332a27'], [1, '#141010']); g.beginPath(); g.roundRect(-150, -178, 300, 220, 70); g.fill(); g.fillRect(-340, -120, 680, 58); g.restore();
     // 조수석: 접어 둔 빨간 목도리 (엄마가 묻는 그 목도리)
     g.save(); g.lineCap = 'round'; for (let i = 0; i < 5; i++) { const y = 1082 - i * 17; g.lineWidth = 34; g.strokeStyle = ['#2c100f', '#3d1614', '#4b1b18', '#5a221c', '#6b2b22'][i]; g.beginPath(); g.moveTo(1590 + i * 9, y); g.bezierCurveTo(1690, y - 26, 1780, y + 8, 1900 - i * 6, y - 14); g.stroke(); }
     g.lineWidth = 2; g.strokeStyle = 'rgba(255,190,150,.2)'; for (let i = 0; i < 34; i++) { const x = 1622 + i * 8; g.beginPath(); g.moveTo(x, 996 + Math.sin(i / 6) * 6); g.lineTo(x + 4, 1024 + Math.sin(i / 6) * 6); g.stroke(); } g.restore();
@@ -695,13 +687,6 @@ const inCv = document.createElement('canvas'); inCv.width = W; inCv.height = H;
         for (const x of [540, 766]) { g.lineWidth = 5; g.strokeStyle = lin(0, 800, 0, 1000, [0, '#8f8a88'], [.35, '#2a2523'], [.7, '#14100f'], [1, '#6b5a4c']); g.beginPath(); g.arc(x, 900, 101, 0, 7); g.stroke(); g.save(); g.beginPath(); g.arc(x, 900, 96, 0, 7); g.clip(); g.fillStyle = lin(x - 90, 806, x + 20, 930, [0, 'rgba(190,212,255,.20)'], [.5, 'rgba(190,212,255,.05)'], [.52, 'rgba(190,212,255,0)']); g.fillRect(x - 98, 800, 196, 130); g.restore(); }
         g.lineWidth = 5; g.strokeStyle = lin(420, 0, 890, 0, [0, '#1a1513'], [.3, '#5c5250'], [.55, '#7c7476'], [1, '#1a1513']); g.stroke(P('M430 900 C440 790 480 768 652 764 C826 768 868 790 878 900'));                             // 계기판 덮개 테
         const ic = (x, y, c, d) => { g.save(); g.translate(x, y); g.strokeStyle = c; g.lineWidth = 2; g.shadowColor = c; g.shadowBlur = 7; g.stroke(P(d)); g.restore(); }; ic(631, 880, '#6fb6ff', 'M0 -9V9M-8 -4.5L8 4.5M-8 4.5L8 -4.5'); ic(670, 880, '#ffb347', 'M-9 7L0 -9L9 7ZM0 -3V2M0 4.5V5');                      // 얼음 주의 · 경고등
-        g.save(); g.translate(653, 1168); g.lineCap = 'round'; const RR = 372; g.lineWidth = 58; g.strokeStyle = '#080707'; g.beginPath(); g.arc(0, 6, RR, 0, 7); g.stroke();
-        g.lineWidth = 48; const wl = g.createRadialGradient(0, 0, RR - 25, 0, 0, RR + 25); [[0, '#0e0b0a'], [.2, '#2a2220'], [.55, '#4b423f'], [.72, '#5d5552'], [.88, '#2e2826'], [1, '#0f0c0c']].forEach(([o, c]) => wl.addColorStop(o, c)); g.strokeStyle = wl; g.beginPath(); g.arc(0, 0, RR, 0, 7); g.stroke();
-        for (let b = 0; b < 12; b++) { g.lineWidth = .8; g.strokeStyle = b < 7 ? `rgba(0,0,0,${.14 + b * .034})` : `rgba(255,226,205,${.03 + (b - 7) * .016})`; g.beginPath(); for (let i = 0; i < 750; i++) { const a = -2.75 + rnd() * 2.36, q = RR - 23 + rnd() * 46, x = Math.cos(a) * q, y = Math.sin(a) * q, l = 1.5 + rnd() * 3.5, t = rnd() * 6.3; g.moveTo(x, y); g.lineTo(x + Math.cos(t) * l, y + Math.sin(t) * l); } g.stroke(); } // 가죽 주름
-        for (const [a0, a1] of [[-2.02, -1.80], [-1.34, -1.12]]) { g.lineWidth = 46; g.strokeStyle = 'rgba(214,190,170,.055)'; g.lineCap = 'butt'; g.beginPath(); g.arc(0, 0, RR, a0, a1); g.stroke(); } g.lineCap = 'round';                                                                      // 손이 닿아 반들해진 자리
-        g.lineWidth = 2.4; g.strokeStyle = 'rgba(0,0,0,.6)'; g.beginPath(); g.arc(0, 0, RR - 15, -2.9, -.24); g.stroke(); for (let i = 0; i < 118; i++) { const a = -2.75 + i * .0201; for (const k of [-1, 1]) { g.lineWidth = 2; g.strokeStyle = k < 0 ? 'rgba(202,168,132,.62)' : 'rgba(150,116,88,.55)'; g.beginPath(); g.moveTo(Math.cos(a) * (RR - 15), Math.sin(a) * (RR - 15)); g.lineTo(Math.cos(a + .009) * (RR - 15 + k * 5), Math.sin(a + .009) * (RR - 15 + k * 5)); g.stroke(); } }
-        g.lineWidth = 4; g.strokeStyle = 'rgba(164,188,228,.34)'; g.beginPath(); g.arc(0, 0, RR + 17, -2.35, -.95); g.stroke(); g.lineWidth = 6; g.strokeStyle = 'rgba(255,150,70,.20)'; g.beginPath(); g.arc(0, 0, RR - 22, -2.2, -.9); g.stroke();
-        g.fillStyle = lin(0, -178, 0, 0, [0, '#4a3f3b'], [.12, '#2c2421'], [1, '#141010']); g.beginPath(); g.roundRect(-150, -178, 300, 220, 70); g.fill(); g.fillRect(-340, -120, 680, 58); g.lineWidth = 2; g.strokeStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.roundRect(-132, -160, 264, 200, 58); g.stroke(); g.restore();
         // 목도리: 굵게 뜬 코 + 술
         g.save(); g.beginPath(); g.rect(1560, 960, 360, 120); g.clip(); for (let r0 = 0; r0 < 5; r0++) { const y0 = 1074 - r0 * 19, lum = .30 + r0 * .085; for (let i = 0; i < 40; i++) { const x = 1592 + r0 * 9 + i * 9.2, y = y0 - Math.sin(i / 9 + r0 * .4) * 9 - i * .25; for (const k of [-1, 1]) { g.save(); g.translate(x + k * 2.1, y); g.rotate(k * .55); g.fillStyle = `rgb(${150 * lum | 0},${46 * lum | 0},${38 * lum | 0})`; g.beginPath(); g.ellipse(0, 0, 3.1, 10.5, 0, 0, 7); g.fill(); g.fillStyle = `rgba(255,180,150,${.07 + r0 * .035})`; g.beginPath(); g.ellipse(-.8, -3, 1, 5, 0, 0, 7); g.fill(); g.restore(); } } g.fillStyle = 'rgba(0,0,0,.30)'; g.fillRect(1590, y0 + 7, 330, 3); }
         g.lineCap = 'round'; for (let i = 0; i < 15; i++) { g.lineWidth = 4; g.strokeStyle = i % 2 ? '#5d201b' : '#74302a'; const y = 1004 + i * 5; g.beginPath(); g.moveTo(1606 - i * .6, y); g.quadraticCurveTo(1586, y + 3, 1572 + rnd() * 8, y + 12 + rnd() * 6); g.stroke(); } g.restore(); }
@@ -716,15 +701,16 @@ const bar = (w, h, col) => { const g = new T.PlaneGeometry(w, h).translate(w / 2
 const wipers = [[620, 742, 560], [1290, 726, 540]].map(([x, y, l]) => { const m = bar(l, 11, 0x07080b); m.position.set(x, y, 0); m.renderOrder = 1; ui.add(m); return m; });
 const cabin = flat(inTex, W, H); Object.assign(U, { uLs: { value: 0 }, uLp: { value: 0 }, uAm: v3(), uDrop: { value: 0 }, uBreath: { value: 0 } });
 /* 바깥 빛이 차 안으로: 가로등을 지날 때마다 주황빛이 앞유리로 들어와 대시보드를 훑고, 앞기둥·룸미러 그림자가 같이 지나감. 빨간불이면 붉게 */
-cabin.material.onBeforeCompile = sh => { for (const k of ['uLs', 'uLp', 'uAm', 'uRed', 'uN']) sh.uniforms[k] = U[k]; sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec2 vQ;void main() {vQ=position.xy+vec2(960.,540.);');
+function lightIn(m, at, tint = '') { m.onBeforeCompile = sh => { for (const k of ['uLs', 'uLp', 'uAm', 'uRed', 'uN']) sh.uniforms[k] = U[k]; sh.vertexShader = sh.vertexShader.replace('void main() {', `varying vec2 vQ;void main() {vQ=${at};`);
     sh.fragmentShader = sh.fragmentShader.replace('void main() {', `varying vec2 vQ;uniform float uLs,uLp,uRed;uniform vec3 uAm;uniform sampler2D uN;void main() {`).replace('#include <map_fragment>', `#include <map_fragment>
- vec2 p=vQ;float up=smoothstep(1080.,735.,p.y)*step(690.,p.y),rf=smoothstep(120.,0.,p.y);                        // 위를 보는 면(대시보드·핸들 위쪽), 천장
+ vec2 p=vQ;${tint}float up=smoothstep(1080.,735.,p.y)*step(690.,p.y),rf=smoothstep(120.,0.,p.y);                        // 위를 보는 면(대시보드·핸들 위쪽), 천장
  float y0=mix(700.,1230.,uLp),bd=exp(-pow((p.y-y0)/150.,2.)),x0=mix(1240.,2050.,uLp),sl=p.x-(p.y-740.)*mix(-.55,.9,uLp);     // 빛 띠가 앞 → 내 쪽으로
  vec2 gq=(p-vec2(653.,905.))/vec2(235.,120.);float gg=smoothstep(.75,1.25,dot(gq,gq));                               // 계기판은 덮개 안이라 바깥 빛이 안 닿음
  float pil=1.-.8*smoothstep(34.,12.,abs(sl-mix(1060.,1190.,uLp)))*step(700.,p.y),fr=smoothstep(330.,440.,sl)*smoothstep(1900.,1790.,sl);
  vec3 L=vec3(1.,.60,.26)*uLs*(up*bd*pil*fr*1.9*gg+up*.18+rf*.4*(1.-uLp)+.06);
  L+=vec3(1.,.10,.06)*uRed*(up*.75*gg*smoothstep(1010.,740.,p.y)+rf*.3+.03)+uAm*(up*1.5+.25);
- float lm=dot(diffuseColor.rgb,vec3(.33));diffuseColor.rgb+=(diffuseColor.rgb*.8+lm*.25)*L*smoothstep(.62,.25,lm);`); }; cabin.position.set(W / 2, H / 2, 0); cabin.scale.set(1.012, 1.02, 1); cabin.renderOrder = 2; ui.add(cabin);
+ float lm=dot(diffuseColor.rgb,vec3(.33));diffuseColor.rgb+=(diffuseColor.rgb*.8+lm*.25)*L*smoothstep(.62,.25,lm);`); }; m.customProgramCacheKey = () => at; }
+lightIn(cabin.material, 'position.xy+vec2(960.,540.)'); cabin.position.set(W / 2, H / 2, 0); cabin.scale.set(1.012, 1.02, 1); cabin.renderOrder = 2; ui.add(cabin);
 /* 유리 안쪽: 히터에 녹은 성에가 물방울로 맺히고 흘러내림 + 내 입김이 서렸다 사라짐 */
 const wet = (() => { const c = document.createElement('canvas'); c.width = 1920; c.height = 760; const g = c.getContext('2d', CPU), drop = (x, y, a, b) => { // R 어두운 위쪽 · G 밝은 아래쪽 · A 모양
         g.save(); g.translate(x, y); g.scale(a, b); const l = g.createLinearGradient(0, -1, 0, 1); l.addColorStop(0, 'rgba(120,10,0,.75)'); l.addColorStop(.5, 'rgba(30,90,0,.28)'); l.addColorStop(1, 'rgba(0,255,0,.85)'); g.fillStyle = l; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.fillStyle = 'rgba(0,255,255,.95)'; g.beginPath(); g.arc(-.34, -.42, .18, 0, 7); g.fill(); g.restore(); };
@@ -793,6 +779,21 @@ function turnHead(k, pull, bob) {
     uiEye.matrix.makeRotationFromEuler(new T.Euler(.09 * k, TURN() * k, 0, 'YXZ')).setPosition(W / 2, H / 2, DF); uiEye.matrixWorld.copy(uiEye.matrix); uiEye.matrixWorldInverse.copy(uiEye.matrix).invert(); return uiEye;
 }
 const TURN = () => cam.aspect < 1.3 ? 1.16 : .98, uiAt = v => { v.project(uiEye); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; };
+/* 핸들: 따로 떼어 그려서 차선을 옮길 때 실제로 돌아감(st.wh). 가죽·바느질·살은 같이 돌고, 테에 앉은 빛(rim)은 제자리에 머묾 */
+const wheelTint = `diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.55,.235),.20*max(0.,1.-max(0.,length(p-vec2(700.,1000.))-60.)/560.));`;
+const wheel = (() => {
+    const N = 860, RR = 372, page = () => { const c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d', CPU); g.translate(N / 2, N / 2); g.lineCap = 'round'; return [c, g]; }, ring = (g, r, w, col, a = 0, b = 7) => { g.lineWidth = w; g.strokeStyle = col; g.beginPath(); g.arc(0, 0, r, a, b); g.stroke(); };
+    const [c, g] = page(), lin = (y0, y1, ...st) => { const l = g.createLinearGradient(0, y0, 0, y1); st.forEach(([o, k]) => l.addColorStop(o, k)); return l; };
+    ring(g, RR, 58, '#080707'); const wl = g.createRadialGradient(0, 0, RR - 25, 0, 0, RR + 25); [[0, '#0e0b0a'], [.2, '#2a2220'], [.55, '#4b423f'], [.72, '#5d5552'], [.88, '#2e2826'], [1, '#0f0c0c']].forEach(([o, k]) => wl.addColorStop(o, k)); ring(g, RR, 48, wl);
+    for (let b = 0; b < 12; b++) { g.lineWidth = .8; g.strokeStyle = b < 7 ? `rgba(0,0,0,${.14 + b * .034})` : `rgba(255,226,205,${.03 + (b - 7) * .016})`; g.beginPath(); for (let i = 0; i < 1500; i++) { const a = -1.57 + (rnd() - .5) * 4.8, q = RR - 23 + rnd() * 46, x = Math.cos(a) * q, y = Math.sin(a) * q, l = 1.5 + rnd() * 3.5, t = rnd() * 6.3; g.moveTo(x, y); g.lineTo(x + Math.cos(t) * l, y + Math.sin(t) * l); } g.stroke(); } // 가죽 주름
+    g.lineCap = 'butt'; for (const [a0, a1] of [[-2.02, -1.80], [-1.34, -1.12]]) ring(g, RR, 46, 'rgba(214,190,170,.055)', a0, a1); // 손이 닿아 반들해진 자리
+    for (const a of [-2.42, -.72]) { ring(g, RR, 47, 'rgba(0,0,0,.55)', a - .006, a + .006); ring(g, RR, 47, 'rgba(255,226,205,.10)', a + .006, a + .011); } g.lineCap = 'round'; // 가죽 이음매: 돌아가는 게 보임
+    ring(g, RR - 15, 2.4, 'rgba(0,0,0,.6)'); for (let i = 0; i < 312; i++) { const a = i * .02014; for (const k of [-1, 1]) { g.lineWidth = 2; g.strokeStyle = k < 0 ? 'rgba(202,168,132,.62)' : 'rgba(150,116,88,.55)'; g.beginPath(); g.moveTo(Math.cos(a) * (RR - 15), Math.sin(a) * (RR - 15)); g.lineTo(Math.cos(a + .009) * (RR - 15 + k * 5), Math.sin(a + .009) * (RR - 15 + k * 5)); g.stroke(); } }
+    g.globalCompositeOperation = 'destination-over'; g.fillStyle = lin(-120, -62, [0, '#3a302c'], [.2, '#231c1a'], [1, '#120e0e']); g.fillRect(-352, -120, 704, 58); g.fillRect(-36, 0, 72, 350); g.globalCompositeOperation = 'source-over';
+    g.fillStyle = lin(-178, 0, [0, '#4a3f3b'], [.12, '#2c2421'], [1, '#141010']); g.beginPath(); g.roundRect(-150, -178, 300, 250, 70); g.fill(); g.lineWidth = 2; g.strokeStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.roundRect(-132, -160, 264, 214, 58); g.stroke();
+    const [c2, g2] = page(); ring(g2, RR + 17, 4, 'rgba(164,188,228,.34)', -2.35, -.95); ring(g2, RR - 22, 6, 'rgba(255,150,70,.20)', -2.2, -.9);
+    const put = (cv, o) => { const m = flat(new T.CanvasTexture(cv), N, N); m.position.set(649, 1180, 0); m.scale.set(1.012, 1.02, 1); m.renderOrder = o; ui.add(m); return m; }, m = put(c, 3.2); m.rim = put(c2, 3.3); lightIn(m.material, '(modelMatrix*vec4(position,1.)).xy', wheelTint); return m;
+})();
 const needles = [[540, 900], [766, 900]].map(([x, y]) => { const m = bar(78, 4.5, 0xff7a3a); m.position.set(x, y, 0); m.renderOrder = 3; ui.add(m); return m; });
 // 룸미러에 걸린 벙어리장갑 한 켤레 (둘의 흔적)
 const charm = (() => {
@@ -888,7 +889,7 @@ function frame(st) {
     cam.fov = cam.aspect < 1 ? (cur === 'cross' || cur === 'store' || cur === 'shut' ? 80 : 66) : 50; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     const cyc = (st.t % 3.4) / 1.5, a = cyc < 1 && !st.dead ? Math.sin(cyc * Math.PI) : 0; wipers[0].rotation.z = -0.03 - a * 1.75; wipers[1].rotation.z = -0.02 - a * 1.75;
     needles[0].rotation.z = 2.45 + 4.52 * (st.dead ? 0 : 0.1 + br * 0.2 + Math.sin(st.t * 7) * 0.002); needles[1].rotation.z = 2.45 + 4.52 * br * 0.29;
-    cabin.position.y = H / 2 + bob * 160; charm.rotation.z = Math.sin(st.t * 2.1) * 0.05 * (0.3 + br) + st.vx * 0.05 + Math.sin(st.t * 9) * 0.30 * sh + ro * .25;
+    cabin.position.y = H / 2 + bob * 160; wheel.rotation.z = st.wh || 0; wheel.position.y = wheel.rim.position.y = 1180 + bob * 160; charm.rotation.z = Math.sin(st.t * 2.1) * 0.05 * (0.3 + br) + st.vx * 0.05 + Math.sin(st.t * 9) * 0.30 * sh + ro * .25;
     { // 가로등과의 거리로 빛 띠 자리(uLp 0 앞 → 1 내 뒤). 정차 중엔 그 자리에 머무름
         const S0 = SCENES[cur], lp = ((st.d % 40) + 14) % 40 / 40; U.uLp.value = Math.min(1, lp / .55); U.uLs.value = (S0.lamp || 0) * (st.lm ? st.lm[Math.floor((st.d + 14) / 40) - Math.floor(st.d / 40)] : 1 - st.off) * Math.max(0, Math.sin(Math.PI * Math.min(1, lp / .55))) * .8; U.uAm.value.set(...S0.fog).multiplyScalar(e0 ? 0 : .55);
         const cold = { city: .25, out: .55, cross: .6, bridge: .7, shut: .85, store: .8, last: 1 }[cur] || 0, cy = (st.t % 4.6) / 4.6, up = cy < .22 ? cy / .22 : Math.pow(1 - (cy - .22) / .78, 1.6); U.uBreath.value = e0 ? 0 : cold * up * .30; U.uDrop.value = e0 ? .35 : .55 + .35 * cold; }
