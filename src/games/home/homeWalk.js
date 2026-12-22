@@ -56,9 +56,14 @@ export function alongPath(P, L) {
   const e = P[P.length - 1];
   return { x: e[0], z: e[1], yaw, done: true };
 }
-// 받은 'w' → { s:[x, z], p:[[x, z]…] } (m) | null
-export function cleanWalkMsg(m) {
-  const pt = (v) => (Array.isArray(v) && v.length === 2 && v.every((n) => Number.isInteger(n) && Math.abs(n) <= 3000) ? [v[0] / 100, v[1] / 100] : null);
+// 받은 'w' → { s:[x, z], p:[[x, z]…] } (m) | null · max = 자리 끝(cm)
+export function cleanWalkMsg(m, max = 3000) {
+  const pt = (v) => (Array.isArray(v) && v.length === 2 && v.every((n) => Number.isInteger(n) && Math.abs(n) <= max) ? [v[0] / 100, v[1] / 100] : null);
   const s = pt(m.s), p = Array.isArray(m.p) && m.p.length >= 1 && m.p.length <= MAX_PTS ? m.p.map(pt) : null;
   return s && p && p.every(Boolean) ? { s, p } : null;
+}
+// 길을 L m 걸은 뒤 남은 꺾이는 점들
+export function restPath(P, L) {
+  for (let i = 1; i < P.length; i++) { const d = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (L < d) return P.slice(i); L -= d; }
+  return [];
 }

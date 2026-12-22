@@ -16,7 +16,7 @@ import { bubble } from '../../crowd.js';
 import { createHomeCats } from './homeCat.js';
 import { buildRoof } from './roofs.js';
 import { makeArrive } from './homeArrive.js';
-import { HOME_SPEED, alongPath } from './homeWalk.js';
+import { HOME_SPEED, alongPath, restPath } from './homeWalk.js';
 import { villageRules, groundHit, placeName, GATE } from '../village/walk.js';
 import { walkY } from '../village/map.js';
 
@@ -376,7 +376,7 @@ export function createHomeView(canvas, o) {
     const f = others.get(id);
     if (!f) return;
     stopEmote(f);
-    scene.remove(f.c.group); scene.remove(f.blob);
+    f.c.group.removeFromParent(); f.blob.removeFromParent();
     others.delete(id);
   }
   const spawn = rules.nearest(...(info.spawn || [0, 0])) || [0, 0];
@@ -472,6 +472,7 @@ export function createHomeView(canvas, o) {
   }
   function goIn() {
     if (!out) return;
+    for (const [id, f] of [...others]) if (f.out) dropOther(id);
     turnTo(-out.turn); const d = out.dist; out = null;
     moveMe(scene); village.shell.visible = false; rules = homeRules;
     const p = rules.nearest(door.x - door.nx * 0.9, door.z - door.nz * 0.9) || spawn;
@@ -640,18 +641,20 @@ export function createHomeView(canvas, o) {
     me.tickOutfit(now, dt);
     if (st.emo) { if (st.moving) stopEmote(meF); else tickEmote(meF, now); }
     // 다른 사람: 받은 길을 시각으로 따라 걷고, 어긋난 만큼(ox, oz)은 몸을 안 돌리고 천천히 없앰
-    for (const f of others.values()) {
+    for (const f of others.values()) { // f.out = 🏘️ 마을 바깥에 있는 사람 (마을 장면) · 지금 안 보이는 쪽은 쉼
+      if (f.out !== !!out) continue;
       if (f.fresh) f.wait += dt; // 첫 자리 소식이 올 때까지 숨김 (1.5초 안 오면 문 앞에 보임, 그래도 첫 소식이 오면 바로 그 자리로)
-      const q = f.walk ? alongPath(f.walk.pts, HOME_SPEED * (performance.now() - f.walk.t) / 1000) : null;
+      const q = f.walk ? alongPath(f.walk.pts, (f.out ? OUT_SPEED : HOME_SPEED) * (performance.now() - f.walk.t) / 1000) : null;
       if (q) { f.tx = q.x; f.tz = q.z; if (q.done) f.walk = null; }
       f.moving = !!f.walk;
       const o = Math.exp(-dt * 5); f.ox *= o; f.oz *= o;
       f.x = f.tx + f.ox; f.z = f.tz + f.oz;
       if (f.moving) f.phase += dt * 11;
       let a = (f.moving ? q.yaw : f.ty) - f.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); f.yaw += a * (1 - Math.exp(-dt * (f.moving ? 12 : 8)));
-      f.c.group.visible = f.blob.visible = !f.away && (!f.fresh || f.wait > 1.5);
+      f.c.group.visible = f.blob.visible = f.out ? !f.fresh && Math.hypot(f.x - st.x, f.z - st.z) < 90 : !f.away && (!f.fresh || f.wait > 1.5);
+      if (f.out) { const y = walkY(f.x, f.z); f.y = f.y == null ? y : f.y + (y - f.y) * (1 - Math.exp(-dt * 14)); f.blob.position.y = f.y + 0.03; }
       const G = f.c.group, k = f.moving ? 1 : 0;
-      G.position.set(f.x, 0.05, f.z); G.rotation.y = f.yaw;
+      G.position.set(f.x, f.out ? f.y : 0.05, f.z); G.rotation.y = f.yaw;
       f.blob.position.x = f.x; f.blob.position.z = f.z;
       f.c.body.position.y = k * Math.abs(Math.sin(f.phase)) * 0.07 + Math.sin(now * 2.2 + f.x) * 0.006;
       f.c.body.rotation.x += ((f.moving ? -0.13 : 0) - f.c.body.rotation.x) * (1 - Math.exp(-dt * 10));
@@ -767,9 +770,12 @@ export function createHomeView(canvas, o) {
     // 🚪 5단계: 주인이 꾸미기를 바꿨을 때(손님 화면) — 가구·벽지·바닥·차 한 번에
     applyHome(h) { deco.setLayout(h.layout || []); rewalk(); setDeco(h.deco || []); setGarageCar(garage, h.car || 'roadster'); setWin(h.win || null, h.wyaw || 0); },
     // 같은 집 사람들 [{ id, nick, look, title, guest }] — 없어진 사람은 치우고, 새 사람은 문 앞에서 시작
-    setPeople(list) {
-      const keep = new Set();
-      for (const p of list) {
+    //  vill = 🏘️ 마을 바깥 사람들 (others에는 'v:' + id로)
+    setPeople(list, vill = false) {
+      if (vill && !out) return;
+      const keep = new Set(), home = vill ? village.scene : scene;
+      for (const p0 of list) {
+        const p = vill ? { ...p0, id: 'v:' + p0.id } : p0;
         keep.add(p.id);
         const key = JSON.stringify([p.nick, p.look, p.title, p.guest]);
         let f = others.get(p.id);
@@ -777,13 +783,22 @@ export function createHomeView(canvas, o) {
           const c = makeCharacter('#e0333c');
           c.setHold(true);
           const b = new THREE.Mesh(blobG, blobM); b.rotation.x = -Math.PI / 2; b.position.y = 0.06;
-          scene.add(c.group); scene.add(b); c.group.visible = b.visible = false;
-          f = { c, blob: b, x: spawn[0], z: spawn[1], yaw: 0, tx: spawn[0], tz: spawn[1], ty: 0, ox: 0, oz: 0, walk: null, fresh: true, wait: 0, phase: 0, moving: false, emo: null, key: '', bub: newBub(c.group), bubT: -9 };
+          home.add(c.group); home.add(b); c.group.visible = b.visible = false;
+          f = { out: vill, c, blob: b, x: spawn[0], z: spawn[1], yaw: 0, tx: spawn[0], tz: spawn[1], ty: 0, ox: 0, oz: 0, walk: null, fresh: true, wait: 0, phase: 0, moving: false, emo: null, key: '', bub: newBub(c.group), bubT: -9 };
           others.set(p.id, f);
         }
         if (f.key !== key) { f.key = key; applyLook(f.c, p.look || {}); f.c.setTag(p.nick || '', false, p.title || '', !!p.guest); }
       }
-      for (const id of [...others.keys()]) if (!keep.has(id)) dropOther(id);
+      for (const id of [...others.keys()]) if (!keep.has(id) && others.get(id).out === vill) dropOther(id);
+    },
+    isFresh: (id) => !!others.get(id)?.fresh, // 아직 자리를 모르는 사람
+    // 마을 사람 모두(나 포함)의 지금 자리·갈 길 (새로 온 사람에게 한 번에, villageLink.js)
+    whereAll(myId) {
+      if (!out) return null;
+      const cm = (v) => Math.round(v * 100), pt = ([x, z]) => [cm(x), cm(z)], row = (i, x, z, yaw, rest) => (rest?.length ? { i, s: [cm(x), cm(z)], p: rest.slice(0, 40).map(pt) } : { i, x: cm(x), z: cm(z), y: Math.round(yaw * 100) / 100 });
+      const l = [row(myId, st.x, st.z, st.yaw, st.path)];
+      for (const [id, f] of others) if (f.out && !f.fresh) l.push(row(id.slice(2), f.tx, f.tz, f.ty, f.walk ? restPath(f.walk.pts, OUT_SPEED * (performance.now() - f.walk.t) / 1000) : null));
+      return l;
     },
     moveOther(id, x, z, yaw) { const f = others.get(id); if (!f) return; f.away = false; f.walk = null; shift(f, x, z); if (Number.isFinite(yaw)) { f.ty = yaw; if (f.fresh) f.yaw = yaw; } f.fresh = false; },
     // 🚶 다른 사람이 걸어갈 길을 받음 (homeWalk.js): 받은 때부터 s → pts를 같은 빠르기로 (소식이 늦은 만큼 계속 조금 뒤에서 → 멈출 때 지나치지 않음)

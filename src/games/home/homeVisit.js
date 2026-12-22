@@ -79,9 +79,10 @@ const cleanLand = (m) => (int(m.dong, 1, 9999) && typeof m.lot === 'string' && /
 
 // ── 집 채널 하나 (주인·손님 같이). me = { id, nick, look, title, g, own }
 //  onPeople([사람…]) = 나 빼고 · onMsg(m) = 다듬지 않은 메시지 (보낸 사람 id는 m.id)
-export function openHomeLink(code, me, { onPeople, onMsg }) {
+//  join = 다른 채널에 붙을 때 (🏘️ 마을, villageLink.js)
+export function openHomeLink(code, me, { onPeople, onMsg }, join = (a, b) => joinHome(code, a, b)) {
   let list = [];
-  const link = joinHome(code, (raw) => {
+  const link = join((raw) => {
     list = raw.map(cleanPerson).filter(Boolean);
     onPeople(list.filter((p) => p.id !== me.id));
   }, (m) => { if (m && typeof m === 'object' && okId(m.id) && m.id !== me.id) onMsg(m); });
@@ -107,7 +108,7 @@ export function cleanIds(a) {
 // 받은 이름 (두드린 사람이 'q'에 실어 보낸 닉네임 — 명단이 늦게 올 때만 씀)
 export const cleanNick = (v) => (typeof v === 'string' ? v.replace(/[<>&"'`]/g, '').slice(0, 12) : '');
 // 받은 걷기 'p' → [x, z, yaw] (m 단위) | null
-export function cleanPos(m) {
-  if (int(m.x, -3000, 3000) == null || int(m.z, -3000, 3000) == null) return null;
+export function cleanPos(m, max = 3000) {
+  if (int(m.x, -max, max) == null || int(m.z, -max, max) == null) return null;
   return [m.x / 100, m.z / 100, fin(m.y) ? m.y : null];
 }
