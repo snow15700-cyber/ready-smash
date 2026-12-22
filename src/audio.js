@@ -1309,6 +1309,13 @@ export function playHorn(vol = 1) {
   }
 }
 
+// 🚂 얼음 위 기차놀이에 붙을 때 짧은 기적 '뿌뿌~' (village.md 23장) — 합성음
+export function playTrain(vol = 1) {
+  if (!ctx) return;
+  const t = at(), out = ctx.createGain(); out.gain.value = 0.5 * vol; out.connect(master);
+  for (const [dt, hold] of [[0, 0.12], [0.24, 0.38]]) for (const [f, a] of [[466, 0.06], [587, 0.05], [698, 0.045]]) synthNote(out, t + dt, f, { type: 'triangle', amp: a, hold, rel: 0.2, lp: 2200 });
+}
+
 // 🔀 랜덤 매칭 카운트다운 (modes.md 6장, 12/2 사용자 요청 — 레이싱 게임 시작 신호 느낌, 녹음 없이 합성)
 // 사용자가 준 참고 소리를 재 본 숫자: '삐' 3번은 1초 간격, 미(E5 ≈ 660Hz) + 아래 옥타브·배음 + 낮은 '둥', 0.25초 그대로 → 0.6초에 걸쳐 사라짐.
 // 마지막 'GO'는 한 옥타브 위 바닥음 + 시(B5 ≈ 990Hz)가 더해져 밝고, 0.4초 그대로 → 1초에 걸쳐 사라짐.

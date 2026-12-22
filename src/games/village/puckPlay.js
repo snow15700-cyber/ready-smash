@@ -9,7 +9,7 @@ const PARTY = 2600, GAP = 130, STUCK = 3000, SAVE = 450; // 축포 뒤 다시 �
 const COLORS = [0xffc400, 0xff3b30, 0x1e88ff, 0x1fbf5b, 0xff3fa4, 0x8a4dff];
 
 // 🎆 폭죽·색종이·얼음 가루: 움직임은 그래픽카드가 계산 · 그리기 1번 · 없을 땐 안 그림
-function createSparks(scene) {
+export function createSparks(scene) {
   const N = 640, g = new THREE.BufferGeometry(), A = { position: 3, vel: 3, tint: 3, info: 4 }, a = {}; // info = 태어난 때 · 사는 초 · 크기 · 떨어지는 세기
   for (const [k, n] of Object.entries(A)) g.setAttribute(k, a[k] = new THREE.BufferAttribute(new Float32Array(N * n), n).setUsage(THREE.DynamicDrawUsage));
   a.info.array.fill(-99);

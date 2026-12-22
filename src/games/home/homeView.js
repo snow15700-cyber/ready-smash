@@ -21,6 +21,7 @@ import { villageRules, groundHit, placeName, GATE } from '../village/walk.js';
 import { walkY } from '../village/map.js';
 import { createSledRide, DOWN_YAW } from '../village/sledRide.js';
 import { createPuckPlay } from '../village/puckPlay.js';
+import { createTrain } from '../village/trainPlay.js';
 import { createSnowPlay } from '../village/snowPlay.js';
 import { rollBody, packSkate, lostPush } from '../village/skateLink.js';
 import { LIFT, onIce, skateStep, skateSteer, skateBoost, addBlades, createTrails } from '../village/skate.js';
@@ -396,7 +397,7 @@ export function createHomeView(canvas, o) {
   let blockKey = '';
   let snow = null; // ⛄ 눈사람 만들기 (처음 나갈 때 만듦)
   let sled = null; // 🛷 마을 눈썰매 (처음 나갈 때 만듦)
-  let puck = null; // 🏒 얼음 호수 퍽
+  let puck = null, train = null; // 🏒 얼음 호수 퍽 · 🚂 기차놀이
   let trails = null; const sk = { on: false, push: false, v: [0, 0], boostT: -9 }; // ⛸️ 날 자국 · 내 스케이트 (village.md 23장)
   let out = null, doorGo = null, near = null, doorLots = [], place = ''; // 🚶 마을에 나가 있음 { y, rules, front } · 문으로 가는 중(다 가면 할 것) · 가까운 것('out' 문 안쪽 | 'in' 문 앞 | 'plaza' 길 끝 | 'd:2-4' 그 땅 이웃 집 문 앞) · 사람이 사는 이웃 땅들
   const rewalk = () => {
@@ -485,13 +486,14 @@ export function createHomeView(canvas, o) {
     });
     trails ||= createTrails(village.scene);
     puck ||= createPuckPlay({ scene: village.scene, trails: () => trails, myId: () => o.myId?.() || 'me', name: (id) => id === (o.myId?.() || 'me') ? o.nick || '나' : others.get('v:' + id)?.nick || '친구', send: (m) => o.onPuck?.send(m), lead: () => o.onPuck?.lead() ?? true, guard: (x, z) => [...others.values()].some((f) => f.out && !f.fresh && Math.hypot(f.x - x, f.z - z) < 4), me: () => ({ on: sk.on && !sled?.on, x: st.x, z: st.z, v: sk.v }), height: () => canvas.height, onGoal: (n, s) => o.onPuck?.goal(n, s) });
+    train ||= createTrain({ scene: village.scene, me: { st, sk }, others, myId: () => o.myId?.() || 'me', name: (id) => id === (o.myId?.() || 'me') ? o.nick || '나' : others.get('v:' + id)?.nick || '친구', send: (m) => o.onTrain?.send(m), ok: (x, z) => rules.ok(x, z), height: () => canvas.height, onChange: () => { if (near?.startsWith('tr:')) near = ''; }, say: (t) => o.onTrain?.say(t) });
     snow ||= createSnowPlay({ scene: village.scene, st, others, myId: () => o.myId?.() || 'me', nick: () => o.nick || '', send: (m) => o.onSnow?.send(m), lead: () => o.onSnow?.lead() ?? true, store: `smash-snow-${o.onSnow?.village?.() || 1}`, plate: (t) => village.plate(t), onUI: (u) => o.onSnow?.ui(u), onSay: (t) => o.onSnow?.say(t) });
     { const fx = -Math.sin(st.yaw), fz = -Math.cos(st.yaw); for (const L of [4.5, 3.5, 2.5]) { const q = [p[0] + fx * L, p[1] + fz * L]; if (R2.clear(p, q)) { st.path = [q]; st.pathId++; break; } } } // 마당 앞까지 몇 걸음 저절로 (카메라가 벽에 안 막히게)
     return true;
   }
   function goIn() {
     if (!out) return;
-    sled?.leave(); snow?.leave(); sk.on = false; trails?.lift('me');
+    sled?.leave(); snow?.leave(); train?.free(); sk.on = false; trails?.lift('me');
     for (const [id, f] of [...others]) if (f.out) dropOther(id);
     turnTo(-out.turn); const d = out.dist; out = null;
     moveMe(scene); village.shell.visible = false; rules = homeRules;
@@ -504,7 +506,8 @@ export function createHomeView(canvas, o) {
   function lookNear() {
     const d = (x, z) => Math.hypot(st.x - x, st.z - z);
     const sl = out && sled && !sled.on ? sled.near(st.x, st.z) : -1;
-    const n = sled?.on ? null : sl >= 0 ? 'sl:' + sl : out && sled?.atBottom(st.x, st.z) ? 'sl:up' : out ? (d(...out.front) < 2.2 ? 'in' : d(GATE[0], GATE[1]) < 9 ? 'plaza' : nearLot(d) || (snow?.near() ? 'sm:' + snow.near() : null)) : canOut() && d(door.x, door.z) < 1.5 ? 'out' : null;
+    const tr = out && sk.on && !sled?.on ? train?.near() : null;
+    const n = sled?.on ? null : tr ? 'tr:' + tr : sl >= 0 ? 'sl:' + sl : out && sled?.atBottom(st.x, st.z) ? 'sl:up' : out ? (d(...out.front) < 2.2 ? 'in' : d(GATE[0], GATE[1]) < 9 ? 'plaza' : nearLot(d) || (snow?.near() ? 'sm:' + snow.near() : null)) : canOut() && d(door.x, door.z) < 1.5 ? 'out' : null;
     if (n !== near) { near = n; o.onNear?.(n); }
     const pl = out ? placeName(st.x, st.z) : '';
     if (pl !== place) { place = pl; o.onPlace?.(pl); }
@@ -547,6 +550,7 @@ export function createHomeView(canvas, o) {
     ndcOf(e);
     if (deco.editing && deco.tap(ndc, e.pointerType !== 'mouse')) return; // ✏️ 가구 집기·놓기 (빈 곳이면 걷기)
     ray.setFromCamera(ndc, camera);
+    if (out && train?.on) { train.hint(); return; } // 🚂 붙어 있음 = 맨 앞이 운전
     if (sled?.on) { sled.act(); return; } // 🛷 앉아 있음 = 누르면 밀기
     if (out) { // 🚶 마을: 땅의 높낮이까지 보고 누른 곳으로 · 내 집 문 쪽을 누르면 들어가기
       const h = groundHit(ray.ray.origin, ray.ray.direction, rules);
@@ -607,6 +611,7 @@ export function createHomeView(canvas, o) {
   let last = 0, raf = 0, sledK = 0, sat = false;
   // ⛸️ 얼음 위 = 미끄러지기 (village.md 23장): WASD·클릭은 '미는 쪽'만 정하고, 움직임은 속도로
   let skDir = null;
+  const holdFront = (h) => { if (h && !h.holding && !h.busy) h.off.position.set(-0.16, 0.92, -0.5); }; // 🚂 한 손을 앞사람 등에
   function skateTick(dt, fwd, side) {
     if (!sk.on) { sk.on = true; const s0 = st.moving ? OUT_SPEED : 0; sk.v = [-Math.sin(st.head) * s0, -Math.cos(st.head) * s0]; } // 걷던 기세 그대로 얼음으로
     let dir = null, want = null;
@@ -633,12 +638,14 @@ export function createHomeView(canvas, o) {
     if (r.out) { sk.on = false; sk.push = false; trails?.lift('me'); } // 얼음 밖 = 다음 프레임부터 걷기
   }
   function skatePush() { // Space = 짧게 힘주기 (미는 쪽 → 없으면 보는 쪽)
+    if (train?.on) { train.hint(); return; }
     const a = skDir ? Math.atan2(-skDir[0], -skDir[1]) : st.yaw;
     if (skateBoost(sk, -Math.sin(a), -Math.cos(a), performance.now() / 1000)) { sk.kick = (sk.kick || 0) + 1; st.phase += Math.PI / 2; st.path = []; }
   }
   function step(dt) {
     // ⌨️ WASD: 화면 기준 (광장 plazaKeys.js와 같음) — 막히면 벽 따라 미끄러짐
     const fwd = (keys.has('f') ? 1 : 0) - (keys.has('b') ? 1 : 0), side = (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0);
+    if (out && train?.on) { if (fwd || side) train.hint(); return; } // 🚂 앞사람을 따라감 (trainPlay.js)
     if (out && onIce(st.x, st.z)) { skateTick(dt, fwd, side); return; }
     if (sk.on) { sk.on = false; sk.push = false; trails?.lift('me'); }
     let mx = 0, mz = 0;
@@ -688,7 +695,7 @@ export function createHomeView(canvas, o) {
     const w = canvas.clientWidth | 0, h = canvas.clientHeight | 0;
     if (w && h && (canvas.width !== Math.round(w * ren.getPixelRatio()) || canvas.height !== Math.round(h * ren.getPixelRatio()))) { ren.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
     if (!sled?.on) step(dt); else { st.moving = false; st.path = []; mark.visible = false; }
-    if (out) { sled?.tick(dt); if (sled?.on && snow?.rolling) snow.letGo(); snow?.tick(dt); puck?.tick(dt); }
+    if (out) { sled?.tick(dt); if (sled?.on && snow?.rolling) snow.letGo(); snow?.tick(dt); train?.tick(dt, now); puck?.tick(dt); }
     if (!!sled?.on !== sat) { sat = !sat; if (sat) { cam.yaw = DOWN_YAW + 0.22; cam.pitch = cam.fp ? 0 : 0.3; if (!cam.fp) cam.dist = Math.min(cam.dist, 6.5); } } // 🛷 앉으면 내려가는 쪽을 봄 (끌어서 돌리기는 그대로)
     lookNear();
     if (sled?.on) out.y = sled.me.y; else if (out) out.y += (walkY(st.x, st.z) - out.y) * (1 - Math.exp(-dt * 14));
@@ -705,6 +712,7 @@ export function createHomeView(canvas, o) {
     if (skating) me.body.rotation.z += (Math.sin(st.phase) * (sk.push ? 0.14 : 0.05) - me.body.rotation.z) * (1 - Math.exp(-dt * 10)); // ⛸️ 좌우로 밀며 기울기
     else me.body.rotation.z = walkK * Math.sin(st.phase) * 0.05;
     me.hands?.sway(now, skating ? (sk.push ? 0.6 : 0.15) : walkK, st.phase);
+    if (skating && train?.on) holdFront(me.hands);
     if (skating && st.moving && Math.hypot(...sk.v) > 0.6) trails?.put('me', st.x, st.z, st.head, st.phase, now); else trails?.lift('me');
     me.tickOutfit(now, dt);
     if (st.emo) { if (st.moving) stopEmote(meF); else tickEmote(meF, now); }
@@ -712,7 +720,7 @@ export function createHomeView(canvas, o) {
     for (const [id, f] of others) { // f.out = 🏘️ 마을 바깥에 있는 사람 (마을 장면) · 지금 안 보이는 쪽은 쉼
       if (f.out !== !!out) continue;
       if (f.fresh) f.wait += dt; // 첫 자리 소식이 올 때까지 숨김 (1.5초 안 오면 문 앞에 보임, 그래도 첫 소식이 오면 바로 그 자리로)
-      const rides = f.out && sled?.riding(id);
+      const rides = f.out && sled?.riding(id), tr = f.out && !rides ? train?.of(id) : null; // 🚂 tr = 앞사람을 따라가는 중
       if (f.sk && rides) f.sk = null;
       if (f.sk) { // ⛸️ 받은 속도·미는 쪽으로 똑같이 굴림 (skateLink.js) — 얼음 밖으로 나가면 다음 소식까지 걷기
         const b = f.sk, t1 = performance.now(); lostPush(b, t1);
@@ -722,15 +730,15 @@ export function createHomeView(canvas, o) {
       }
       const q = f.walk ? alongPath(f.walk.pts, (f.out ? OUT_SPEED : HOME_SPEED) * (performance.now() - f.walk.t) / 1000) : null;
       if (q) { f.tx = q.x; f.tz = q.z; if (q.done) f.walk = null; }
-      const sv = f.sk ? Math.hypot(...f.sk.v) : 0;
+      const sv = tr ? tr.v : f.sk ? Math.hypot(...f.sk.v) : 0;
       f.moving = !!f.walk || sv > 0.15;
       const o = Math.exp(-dt * 5); f.ox *= o; f.oz *= o;
       f.x = f.tx + f.ox; f.z = f.tz + f.oz;
-      if (f.sk) { if (f.sk.push) f.phase += dt * (2.2 + sv * 0.35); } else if (f.moving) f.phase += dt * 11;
-      let a = (q ? q.yaw : f.ty) - f.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); f.yaw += a * (1 - Math.exp(-dt * (f.sk ? 7 : f.moving ? 12 : 8)));
+      if (tr) f.phase = tr.phase; else if (f.sk) { if (f.sk.push) f.phase += dt * (2.2 + sv * 0.35); } else if (f.moving) f.phase += dt * 11;
+      let a = (q ? q.yaw : f.ty) - f.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); f.yaw += a * (1 - Math.exp(-dt * (tr ? 9 : f.sk ? 7 : f.moving ? 12 : 8)));
       f.c.group.visible = f.blob.visible = f.out ? !f.fresh && Math.hypot(f.x - st.x, f.z - st.z) < 90 : !f.away && (!f.fresh || f.wait > 1.5);
       if (f.out && !rides) { const y = walkY(f.x, f.z); f.y = f.y == null ? y : f.y + (y - f.y) * (1 - Math.exp(-dt * 14)); f.blob.position.y = f.y + 0.03; } else if (rides) f.blob.visible = false;
-      const fIce = f.out && !rides && onIce(f.x, f.z), G = f.c.group, k = f.moving && !fIce ? 1 : 0, ph = f.sk ? f.phase : f.phase * 0.3, push = f.sk ? f.sk.push : f.moving; // ⛸️ 얼음 위 친구도 날·기울기·날 자국 (소식 0건)
+      const fIce = f.out && !rides && onIce(f.x, f.z), G = f.c.group, k = f.moving && !fIce ? 1 : 0, ph = f.sk || tr ? f.phase : f.phase * 0.3, push = tr ? tr.push : f.sk ? f.sk.push : f.moving; // ⛸️ 얼음 위 친구도 날·기울기·날 자국 (소식 0건)
       (f.blades ||= addBlades(G)).visible = fIce;
       G.position.set(f.x, f.out ? f.y : 0.05, f.z); G.rotation.y = f.yaw;
       f.blob.position.x = f.x; f.blob.position.z = f.z;
@@ -738,8 +746,8 @@ export function createHomeView(canvas, o) {
       f.c.body.rotation.x += ((rides ? f.lean || 0 : fIce ? (f.moving ? -0.24 : -0.08) : f.moving ? (f.out && snow?.rolls(id) ? -0.3 : -0.13) : 0) - f.c.body.rotation.x) * (1 - Math.exp(-dt * 10));
       if (fIce) f.c.body.rotation.z += ((f.moving ? Math.sin(ph) * (push ? 0.14 : 0.05) : 0) - f.c.body.rotation.z) * (1 - Math.exp(-dt * 10));
       else f.c.body.rotation.z = k * Math.sin(f.phase) * 0.05;
-      f.c.hands?.sway(now, fIce ? (push ? 0.6 : 0.15) : k, fIce ? ph : f.phase);
-      if (fIce && f.moving) trails?.put(id, f.x, f.z, sv ? Math.atan2(-f.sk.v[0], -f.sk.v[1]) : f.yaw, ph, now); else if (f.out) trails?.lift(id);
+      f.c.hands?.sway(now, fIce ? (push ? 0.6 : 0.15) : k, fIce ? ph : f.phase); if (tr) holdFront(f.c.hands);
+      if (fIce && f.moving) trails?.put(id, f.x, f.z, tr ? tr.head : sv ? Math.atan2(-f.sk.v[0], -f.sk.v[1]) : f.yaw, ph, now); else if (f.out) trails?.lift(id);
       f.c.tickOutfit(now, dt);
       if (f.emo) { if (f.moving) stopEmote(f); else tickEmote(f, now); }
       if (f.bub.visible && now - f.bubT > 3) f.bub.visible = false;
@@ -830,7 +838,7 @@ export function createHomeView(canvas, o) {
       sled?.leave(); goIn(); // 나(옷·모자 재질은 광장과 같이 씀)를 마을 장면에서 빼 놓고 치움
       disposed = true;
       skipBtn?.remove(); drive?.dispose(); win.job++; clearWin();
-      trails?.dispose(); trails = null; puck?.dispose(); puck = null;
+      trails?.dispose(); trails = null; puck?.dispose(); puck = null; train?.dispose(); train = null;
       if (winter) village?.dispose();
       deco.dispose();
       for (const id of [...others.keys()]) dropOther(id);
@@ -881,7 +889,7 @@ export function createHomeView(canvas, o) {
     whereAll(myId) {
       if (!out) return null;
       const cm = (v) => Math.round(v * 100), pt = ([x, z]) => [cm(x), cm(z)], row = (i, x, z, yaw, rest) => (rest?.length ? { i, s: [cm(x), cm(z)], p: rest.slice(0, 40).map(pt) } : { i, x: cm(x), z: cm(z), y: Math.round(yaw * 100) / 100 });
-      const l = [sk.on ? { i: myId, g: packSkate(this.walkInfo().skate) } : row(myId, st.x, st.z, st.yaw, st.path)];
+      const l = [sk.on && !train?.on ? { i: myId, g: packSkate(this.walkInfo().skate) } : row(myId, st.x, st.z, st.yaw, st.path)];
       for (const [id, f] of others) if (f.out && !f.fresh) l.push(f.sk ? { i: id.slice(2), g: packSkate(f.sk) } : row(id.slice(2), f.tx, f.tz, f.ty, f.walk ? restPath(f.walk.pts, OUT_SPEED * (performance.now() - f.walk.t) / 1000) : null));
       return l;
     },
@@ -895,7 +903,7 @@ export function createHomeView(canvas, o) {
       shift(f, b.x, b.z, 7); f.ty = b.yaw; if (f.fresh) f.yaw = b.yaw;
       f.fresh = false;
     },
-    iceOk: (x, z) => rules.ok(x, z),
+    iceOk: (x, z) => rules.ok(x, z), nickOf: (id) => others.get(id)?.nick || '친구',
     // 🚶 다른 사람이 걸어갈 길을 받음 (homeWalk.js): 받은 때부터 s → pts를 같은 빠르기로 (소식이 늦은 만큼 계속 조금 뒤에서 → 멈출 때 지나치지 않음)
     walkOther(id, s, pts) {
       const f = others.get(id);
@@ -909,7 +917,7 @@ export function createHomeView(canvas, o) {
     },
     awayOther(id) { const f = others.get(id); if (f) f.away = f.fresh = true; }, // 🚶 마을에 나감 → 숨김 (돌아오면 자리 소식이 와서 다시 보임)
     // 내 걷기를 알릴 때 쓰는 것 (homeWalk.js createWalkSender)
-    walkInfo: () => ({ x: st.x, z: st.z, yaw: st.yaw, moving: st.moving, path: st.path, pathId: st.pathId, head: st.head, ride: !!sled?.on, skate: out && sk.on && !sled?.on ? { at: sk.at, x: st.x, z: st.z, v: sk.v, dir: sk.keys ? skDir : null, path: st.path, pathId: st.pathId, yaw: st.yaw, kick: sk.kick || 0 } : null }),
+    walkInfo: () => ({ x: st.x, z: st.z, yaw: st.yaw, moving: st.moving, path: st.path, pathId: st.pathId, head: st.head, ride: !!sled?.on, train: !!train?.on, skate: out && sk.on && !sled?.on && !train?.on ? { at: sk.at, x: st.x, z: st.z, v: sk.v, dir: sk.keys ? skDir : null, path: st.path, pathId: st.pathId, yaw: st.yaw, kick: sk.kick || 0 } : null }),
     walkAhead(a, L) { const dx = -Math.sin(a), dz = -Math.cos(a); let d = 0; while (d < L && rules.ok(st.x + dx * (d + 0.1), st.z + dz * (d + 0.1))) d += 0.1; return [st.x + dx * d, st.z + dz * d]; },
     // 😀 감정표현 (id = 'me' 이면 나) · 걷는 중이면 멈춤
     emote(id, key, sound = false) {
@@ -942,7 +950,7 @@ export function createHomeView(canvas, o) {
     },
     // 🚶 문 열고 나가기 (village.md 15장)
     setHomes: (h) => { if (!village?.setHomes) return; village.setHomes(h); doorLots = h.map((q) => q.lot).filter((l) => l !== village.world.myLot && village.world.fronts[l]); }, // 🏘️ 마을 문패·불빛·문 앞 단추
-    toDoor, toSled, sled: () => sled, snow: () => snow, puck: () => puck, goOut, goIn, isOut: () => !!out, canOut,
+    toDoor, toSled, sled: () => sled, snow: () => snow, puck: () => puck, train: () => train, goOut, goIn, isOut: () => !!out, canOut,
     myPos: () => ({ x: st.x, z: st.z, yaw: st.yaw, moving: st.moving }),
     // 📸 다른 장면(sc, cm)을 px×px 사진 한 장으로 (6-5 폴라로이드 — 이 렌더러를 빌려 씀, 새 WebGL 안 만듦)
     //  화면 왼쪽 아래 칸에 그리고 바로 그림판에 옮긴 뒤 원래 집 화면을 다시 그림 → 한 장면 사이라 깜빡임 없음
@@ -963,6 +971,6 @@ export function createHomeView(canvas, o) {
     lookGarage: (on) => { focus = on ? { x: garX - 0.6 * Math.cos(RY) + 1.2 * Math.sin(RY), z: garZ + 0.6 * Math.sin(RY) + 1.2 * Math.cos(RY), yaw: 0.42 + RY, pitch: 0.42, dist: 8.5 } : null; },
     zones: () => kit.zones.map((z) => z.name), // 방 이름 (deco 차례)
     zoneHere: () => { const r = kit.rooms.find((q) => st.x >= q.x0 && st.x <= q.x1 && st.z >= q.z0 && st.z <= q.z1); return r ? r.zone : 0; }, // 지금 서 있는 방
-    debug: { sk, get puck() { return puck; }, get trails() { return trails; }, goOut, setWin, get rules() { return rules; }, get cats() { return cats.debug(); }, catGo: (id, g) => cats.setGoal(id, g), st, cam, camera, walkTo, door, get out() { return out; }, get village() { return village; }, kit, scene, deco, others, get sled() { return sled; }, get snow() { return snow; } },
+    debug: { sk, get train() { return train; }, get puck() { return puck; }, get trails() { return trails; }, goOut, setWin, get rules() { return rules; }, get cats() { return cats.debug(); }, catGo: (id, g) => cats.setGoal(id, g), st, cam, camera, walkTo, door, get out() { return out; }, get village() { return village; }, kit, scene, deco, others, get sled() { return sled; }, get snow() { return snow; } },
   };
 }
