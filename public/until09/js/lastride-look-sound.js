@@ -87,6 +87,8 @@ const api = {
     send: on(() => tone('sine', 520, 900, .035, .01, .13)),
     key: on(() => burst('bandpass', 2600 + Math.random() * 700, 2, .10, .001, .03)),
     radio: on(sec => { radioUntil = ac.currentTime + sec; burst('bandpass', 1900, .6, .05, .01, .22); }),                                                                                                          // 방송 시작 '치직'
+    ea: on(() => { for (let r = 0; r < 3; r++) { for (const [f, k] of [[620, 0], [930, .24]]) { tone('triangle', f, f * 1.06, .075, .015, .2, r * .8 + k); tone('sine', f * 1.5, 0, .03, .015, .2, r * .8 + k); } burst('lowpass', 420, 2, .07, .01, .42, r * .8, 0, 1); } }), // 긴급재난문자(지어낸 소리 — 진짜 재난 경보음과 다르게)
+    blackout: on(() => { tone('sine', 120, 38, .11, .02, 1.5); burst('lowpass', 500, .8, .16, .01, .7, 0, 90, 1); }), // 도시 전기가 '우웅' 내려감
     alert: on(() => { for (let i = 0; i < 3; i++) tone('triangle', 853, 0, .05, .01, .16, i * .3, filt('bandpass', 1100, .7, fx)); }),                                                                                // 긴급 방송 삑삑삑
     cut: on(() => { if (cur === 'bridge') stopSong(.25); for (let i = 0; i < 9; i++) burst('bandpass', 900 + Math.random() * 2600, 1.2, .11, .003, .03 + Math.random() * .09, i * .11 + Math.random() * .08); }),                                             // 지지직 끊김
     ring: on(() => { for (const k of [0, 2.0]) for (const f of [440, 480]) tone('sine', f, 0, .022, .03, .95, k); }),
