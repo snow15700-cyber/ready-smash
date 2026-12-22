@@ -379,7 +379,7 @@ function villageHomes() {
   if (mode === 'visit' && vis?.home) c.set(vis.home.nick, spot);
   return layVillage(spot.n, homesAll, c, on);
 }
-const NEAR_TXT = { out: '🚪 문 열고 나가기', in: '🏠 집에 들어가기', plaza: '🏓 광장으로 가기' };
+const NEAR_TXT = { out: '🚪 문 열고 나가기', in: '🏠 집에 들어가기', plaza: '🏓 광장으로 가기', get gar() { return mode === 'model' ? '🏢 부동산으로 가기' : '🚗 광장으로 가기'; } };
 function setNear(k) {
   nearK = k;
   const b = cover?.querySelector('.hm-near'); if (!b) return;
@@ -388,7 +388,7 @@ function setNear(k) {
   b.classList.toggle('on', on); b.classList.toggle('note', !!(D && !D.go));
 }
 function useNear(k = nearK) {
-  if (k === 'plaza') leave();
+  if (k === 'plaza' || k === 'gar') leave(); // 길 끝 · 🚗 집 옆 차고 (→ 섬 차고 앞)
   else if (k?.startsWith('d:')) doorInfo(k.slice(2))?.go?.();
   else if (k?.startsWith('sl:')) sledInfo(k.slice(3))?.go?.();
   else if (k?.startsWith('sm:')) snowInfo(k.slice(3))?.go?.();
@@ -506,7 +506,7 @@ function setHelp(editing = false) {
     : editing
     ? (t ? '가구 고르기 → 놓을 곳 누르기 → ✔ 놓기 · 놓인 가구를 누르면 다시 들기' : '가구를 골라 놓을 곳을 클릭 · R 돌리기 · 놓인 가구를 클릭하면 다시 들기 · Esc 내려놓기 취소')
     : view?.isOut() && placeNow?.startsWith('⛸️') ? (t ? '⛸️ 누른 곳으로 미끄러져 가요 · 🏒 퍽을 누르면 달려가 부딪쳐요' : '⛸️ WASD로 밀기 · Space 힘주기 · 🏒 몸으로 부딪쳐 퍽을 골대에! · 🚂 친구 옆에서 E')
-    : view?.isOut() ? (t ? '끌어서 돌리기 · 누른 곳으로 걷기 · 내 집 문을 누르면 들어가요' : '클릭하거나 WASD로 걷기 · 집 문을 클릭하면 들어가요')
+    : view?.isOut() ? (t ? '끌어서 돌리기 · 누른 곳으로 걷기 · 내 집 문 = 들어가기 · 차고 = 나가기' : '클릭하거나 WASD로 걷기 · 집 문 클릭 = 들어가기 · 차고 클릭 = 나가기')
     : (t ? '끌어서 돌리기 · 두 손가락으로 가까이/멀리 · 누른 곳으로 걷기' : '끌어서 돌리기 · 휠 가까이/멀리 · 클릭하거나 WASD로 걷기 · 현관문을 클릭하면 마을로');
 }
 

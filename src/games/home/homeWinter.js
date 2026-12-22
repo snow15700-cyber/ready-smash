@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildWinterVillage, snowfall, brighten, Pile } from '../village/build.js';
-import { liteHouse } from '../village/liteHouse.js';
+import { liteHouse, readPlan, GARAGE_DX } from '../village/liteHouse.js';
+import { makeHomeCar } from './homeCars.js';
 import { makeSky } from '../village/sky.js';
 import { LOTS } from '../village/map.js';
 import { TOON } from '../../outfits.js';
@@ -19,6 +20,22 @@ function plateSprite(text, me) {
   g.fillStyle = me ? '#ffd23f' : '#fffaf0'; g.beginPath(); g.roundRect(2, 2, w - 4, 64, 18); g.fill(); g.strokeStyle = '#7a4a2c'; g.lineWidth = 4; g.stroke(); g.fillStyle = '#3a2a1e'; g.fillText(text, w / 2, 36);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false })); s.scale.set((w / 68) * 0.42, 0.42, 1); return s;
+}
+// 🚗 밖에서 보는 내 차: 09시 차를 색 칠한 한 덩어리로 (그리기 1번). 크기·자리는 homeGarage.js와 같음(0.62배, 앞이 문턱)
+function flatCar(id) {
+  const car = makeHomeCar(id, { parked: true }), list = [], c = new THREE.Color(); car.scale.setScalar(0.62); car.rotation.y = Math.PI; car.updateMatrixWorld(true);
+  car.traverse((o) => {
+    if (!o.isMesh) return;
+    const mats = [].concat(o.material), g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(), n = g.attributes.position.count, col = new Float32Array(n * 3), src = g.attributes.color, q = new THREE.BufferGeometry();
+    for (const r of Array.isArray(o.material) && g.groups.length ? g.groups : [{ start: 0, count: n, materialIndex: 0 }]) {
+      const m = mats[r.materialIndex] || mats[0]; c.copy(m.color || c.set(0xffffff));
+      for (let i = r.start; i < Math.min(n, r.start + r.count); i++) { const k = m.vertexColors && src; col[i * 3] = c.r * (k ? src.getX(i) : 1); col[i * 3 + 1] = c.g * (k ? src.getY(i) : 1); col[i * 3 + 2] = c.b * (k ? src.getZ(i) : 1); }
+    }
+    if (!g.attributes.normal) g.computeVertexNormals();
+    q.setAttribute('position', g.attributes.position); q.setAttribute('normal', g.attributes.normal); q.setAttribute('color', new THREE.BufferAttribute(col, 3)); q.applyMatrix4(o.matrixWorld); list.push(q);
+  });
+  const g = mergeGeometries(list); list.forEach((q) => q.dispose()); g.computeBoundingBox(); g.translate(-0.3, 0.18, 4.4 / 2 - 0.08 - g.boundingBox.max.z); g.computeBoundingSphere();
+  return g;
 }
 const BUDGET = 14; // 한 장면에 마을 짓기에 쓰는 시간(ms)
 
@@ -44,8 +61,17 @@ export async function buildHomeWinter(planId, start, alive = () => true, land = 
     const o = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); o.castShadow = true; o.matrixAutoUpdate = false; scene.add(o); }
   // 🚶 밖에 나갔을 때 보는 내 집: 이웃 집과 같은 가벼운 겉모습 (안에 있을 땐 진짜 집을 그리므로 숨김)
   const shell = new THREE.Group(); shell.visible = false; scene.add(shell);
-  { const P = new Pile(); liteHouse(P, 'm', plan.id, world.home, { seed: 1, withGarage: true });
+  { const P = new Pile(); liteHouse(P, 'm', plan.id, world.home, { seed: 1, withGarage: true, openGarage: true });
     for (const [k, gs] of P.k) { const o = new THREE.Mesh(mergeGeometries(gs), k === 'glow' ? world.glow : new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON })); gs.forEach((q) => q.dispose()); if (k === 'glow' && land.nick) brighten(o.geometry.attributes.color.array); o.receiveShadow = k !== 'glow'; o.matrixAutoUpdate = false; shell.add(o); } }
+  // 🚗 열린 차고에 세운 내 차 (처음 나갈 때 만들고, 차를 바꿨으면 다시)
+  let carM = null;
+  const setCar = (id) => {
+    if (carM?.userData.carId === id) return;
+    if (carM) { shell.remove(carM); carM.geometry.dispose(); carM.material.dispose(); }
+    const { box } = readPlan(plan.id);
+    carM = new THREE.Mesh(flatCar(id), new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON })); carM.userData.carId = id;
+    carM.matrixAutoUpdate = false; carM.matrix.copy(world.home).multiply(new THREE.Matrix4().makeTranslation(box[2] + GARAGE_DX, 0, box[3] - 2.35)); shell.add(carM);
+  };
   // 🪧 문패: 사람이 사는 집 우편함 위에 이름 (가까이 가면 보임)
   const plates = new Map(); // 땅 → 문패
   const plate = (lot, nick, me) => {
@@ -68,7 +94,7 @@ export async function buildHomeWinter(planId, start, alive = () => true, land = 
   const cam = new THREE.PerspectiveCamera(); cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = false;
   const size = new THREE.Vector2();
   return {
-    scene, world, sky, shell, setHomes, plates, toVillage, cam, camFar: 900,
+    scene, world, sky, shell, setCar, setHomes, plates, toVillage, cam, camFar: 900,
     setTime: (kind, now) => { if ((kind || 'day') !== sky.kind) sky.setTime(kind, now); },
     tick(now, dt) { sky.tick(dt, now); },
     draw(ren, camera, now) {

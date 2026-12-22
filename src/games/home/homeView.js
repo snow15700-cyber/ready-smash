@@ -7,9 +7,9 @@ import * as THREE from 'three';
 import { makeCharacter } from '../../scene.js';
 import { applyLook } from '../../items.js';
 import { camInvert } from '../../camPrefs.js';
-import { houseKit, setGrid } from './homeBuild.js';
+import { houseKit, setGrid, WALL_H } from './homeBuild.js';
 import { createDeco } from './homeDeco.js';
-import { addHomeGarage, garageSpot, setGarageCar } from './homeGarage.js';
+import { addHomeGarage, garageSpot, setGarageCar, garageSpotRoad, roadRooms, rot } from './homeGarage.js';
 import { emoteCurve, emoteSfx, playEmote } from '../../emotes.js';
 import { playEmoteSfx } from '../../audio.js';
 import { bubble } from '../../crowd.js';
@@ -399,7 +399,7 @@ export function createHomeView(canvas, o) {
   let sled = null; // 🛷 마을 눈썰매 (처음 나갈 때 만듦)
   let puck = null, train = null; // 🏒 얼음 호수 퍽 · 🚂 기차놀이
   let trails = null; const sk = { on: false, push: false, v: [0, 0], boostT: -9 }; // ⛸️ 날 자국 · 내 스케이트 (village.md 23장)
-  let out = null, doorGo = null, near = null, doorLots = [], place = ''; // 🚶 마을에 나가 있음 { y, rules, front } · 문으로 가는 중(다 가면 할 것) · 가까운 것('out' 문 안쪽 | 'in' 문 앞 | 'plaza' 길 끝 | 'd:2-4' 그 땅 이웃 집 문 앞) · 사람이 사는 이웃 땅들
+  let out = null, doorGo = null, near = null, doorLots = [], place = ''; // 🚶 마을에 나가 있음 { y, rules, front } · 문으로 가는 중(다 가면 할 것) · 가까운 것('gar' 🚗 차고 | 'out' 문 안쪽 | 'in' 문 앞 | 'plaza' 길 끝 | 'd:2-4' 그 땅 이웃 집 문 앞) · 사람이 사는 이웃 땅들
   const rewalk = () => {
     const b = deco.blocks(), key = JSON.stringify(b);
     if (key === blockKey) return;
@@ -440,7 +440,7 @@ export function createHomeView(canvas, o) {
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.05), hit = new THREE.Vector3();
   function walkTo(x, z, keepPet = false) {
     if (!keepPet) petGo = null;
-    doorGo = null;
+    doorGo = null; garT = 0;
     const to = rules.nearest(x, z);
     if (!to) return;
     const path = rules.route([st.x, st.z], to);
@@ -468,6 +468,18 @@ export function createHomeView(canvas, o) {
     if (!st.path.length) return false;
     doorGo = lot ? 'd:' + lot : out ? 'in' : 'out'; return true;
   }
+  // 🚗 집 옆 차고 누르기 = 광장으로 (village.md 24장). 길 쪽 틀(길 = +z)에서 봄
+  const [grX, grZ] = garageSpotRoad(kit); let garT = 0; // 집 안에서 차고를 눌러 단추가 떠 있는 때까지(초)
+  const isGarage = (x, z) => new THREE.Vector3(x, 0, z).applyMatrix4(village.world.home.clone().invert()).x > grX - 1.95; // 내 땅 건물 중 차고 쪽인가 (마을 좌표)
+  function toGarage() { walkTo(...out.gar); if (st.path.length) doorGo = 'gar'; }
+  const garBox = new THREE.Box3(new THREE.Vector3(grX - 1.95, 0, grZ - 2.45), new THREE.Vector3(grX + 1.95, 3.1, grZ + 2.5));
+  const houseBox = (() => { const [x0, z0, x1, z1] = roadRooms(kit); return new THREE.Box3(new THREE.Vector3(x0, 0, z0), new THREE.Vector3(x1, WALL_H, z1)); })();
+  function hitsGarage(r) { // 집 안(집 좌표)에서 차고를 눌렀나 — 집에 먼저 닿으면 아님
+    const at = (v) => { const [x, z] = rot(v.x, v.z, -RY); return new THREE.Vector3(x, v.y, z); }, q = new THREE.Ray(at(r.origin), at(r.direction)), g = q.intersectBox(garBox, new THREE.Vector3());
+    if (!g) return false;
+    const h = q.intersectBox(houseBox, new THREE.Vector3());
+    return !h || h.distanceTo(q.origin) > g.distanceTo(q.origin);
+  }
   const turnTo = (a) => { cam.yaw += a; st.yaw += a; };
   const moveMe = (to) => { for (const m of [me.group, blob, mark]) to.add(m); st.path = []; keys.clear(); mark.visible = false; petGo = null; doorGo = null; cam.init = false; };
   function goOut() {
@@ -475,7 +487,9 @@ export function createHomeView(canvas, o) {
     const f = new THREE.Vector3(door.x + door.nx * 1.15, 0, door.z + door.nz * 1.15).applyMatrix4(village.toVillage); // 문 앞
     const e = new THREE.Euler().setFromRotationMatrix(village.toVillage, 'YXZ').y, R2 = (village.rules ||= villageRules(village.world.boxes)), p = R2.nearest(f.x, f.z);
     if (!p) return false;
-    out = { front: p, turn: e, y: walkY(...p), dist: cam.dist };
+    const gp = new THREE.Vector3(grX, 0, grZ + 3.6).applyMatrix4(village.world.home); // 차고 앞 차 길
+    village.setCar?.(garage.userData.car.userData.carId);
+    out = { front: p, gar: R2.nearest(gp.x, gp.z) || p, turn: e, y: walkY(...p), dist: cam.dist };
     moveMe(village.scene);
     st.x = p[0]; st.z = p[1]; turnTo(e);
     st.yaw = Math.atan2(-door.nx, -door.nz) + e; cam.yaw = st.yaw; cam.pitch = cam.fp ? 0 : 0.3; if (!cam.fp) cam.dist = OUT_DIST; else cam.saved = OUT_DIST;
@@ -507,7 +521,7 @@ export function createHomeView(canvas, o) {
     const d = (x, z) => Math.hypot(st.x - x, st.z - z);
     const sl = out && sled && !sled.on ? sled.near(st.x, st.z) : -1;
     const tr = out && sk.on && !sled?.on ? train?.near() : null;
-    const n = sled?.on ? null : tr ? 'tr:' + tr : sl >= 0 ? 'sl:' + sl : out && sled?.atBottom(st.x, st.z) ? 'sl:up' : out ? (d(...out.front) < 2.2 ? 'in' : d(GATE[0], GATE[1]) < 9 ? 'plaza' : nearLot(d) || (snow?.near() ? 'sm:' + snow.near() : null)) : canOut() && d(door.x, door.z) < 1.5 ? 'out' : null;
+    const n = sled?.on ? null : tr ? 'tr:' + tr : sl >= 0 ? 'sl:' + sl : out && sled?.atBottom(st.x, st.z) ? 'sl:up' : out ? (d(...out.gar) < 2.2 && d(...out.gar) < d(...out.front) ? 'gar' : d(...out.front) < 2.2 ? 'in' : d(GATE[0], GATE[1]) < 9 ? 'plaza' : nearLot(d) || (snow?.near() ? 'sm:' + snow.near() : null)) : garT > performance.now() / 1000 && !st.moving && !deco.editing ? 'gar' : canOut() && d(door.x, door.z) < 1.5 ? 'out' : null;
     if (n !== near) { near = n; o.onNear?.(n); }
     const pl = out ? placeName(st.x, st.z) : '';
     if (pl !== place) { place = pl; o.onPlace?.(pl); }
@@ -555,7 +569,8 @@ export function createHomeView(canvas, o) {
     if (out) { // 🚶 마을: 땅의 높낮이까지 보고 누른 곳으로 · 내 집 문 쪽을 누르면 들어가기
       const h = groundHit(ray.ray.origin, ray.ray.direction, rules);
       if (!h) return;
-      if (h[2]?.lot === village.world.myLot && Math.hypot(h[0] - out.front[0], h[1] - out.front[1]) < 2.6) toDoor();
+      if (h[2]?.lot === village.world.myLot && isGarage(h[0], h[1])) toGarage(); // 🚗 내 차고 = 광장으로
+      else if (h[2]?.lot === village.world.myLot && Math.hypot(h[0] - out.front[0], h[1] - out.front[1]) < 2.6) toDoor();
       else if (h[2] && doorLots.includes(h[2].lot) && Math.hypot(h[0] - village.world.fronts[h[2].lot][0], h[1] - village.world.fronts[h[2].lot][1]) < 2.6) toDoor(h[2].lot); // 🔔 이웃 집 문
       else if (sk.on && puck) walkTo(...puck.aim(h[0], h[1], st.x, st.z)); // 🏒 퍽을 누르면 달려가 부딪침
       else walkTo(h[0], h[1]);
@@ -567,6 +582,7 @@ export function createHomeView(canvas, o) {
     }
     if (!deco.editing) { const cid = cats.hit(ray); if (cid) { o.onCatClick?.(cid); return; } } // 🐱 고양이 누르기 = 쓰다듬기
     if (!deco.editing && o.onUse) { const it = deco.pick(ndc); if (it && o.onUse(it)) return; } // 누르면 무언가 하는 가구 (📚 도감 책장)
+    if (!deco.editing && hitsGarage(ray.ray)) { garT = performance.now() / 1000 + 8; return; } // 🚗 집 안에서 차고 = [광장으로 가기] 단추 (바로 나가지 않게)
     if (ray.ray.intersectPlane(floor, hit)) walkTo(hit.x, hit.z);
   };
   const onCancel = (e) => ptrs.delete(e.pointerId);

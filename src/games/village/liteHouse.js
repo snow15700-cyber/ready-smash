@@ -191,22 +191,27 @@ const ROOF = { // 숫자 = roofs.js
   '3-B': (G, H, C) => { const c = 0xb4573a; G(-6.5, -3.5, -2.5, 3.5, { along: 'z', rise: 1.45, color: c, ends: ['wall', 'timber'], cut: [1], skylight: [[0.1, 0.45, 1]] }); const r = G(-2.5, -3.5, 2.5, 3.5, { along: 'z', rise: 1.95, color: c, ends: ['glass', 'timber'], cut: [1, -1] }); G(2.5, -3.5, 6.5, 3.5, { along: 'z', rise: 1.45, color: c, ends: ['wall', 'timber'], cut: [-1] }); return C(r, 0.25, -1.0); },
 };
 
-/* 차고 (셔터 닫힘 — 저녁이라). 틀: 가운데 = 0,0, 셔터 = +z */
+/* 차고 (셔터 닫힘 — 저녁이라 · open = 내 집: 셔터를 올리고 안을 비움, 차는 homeWinter.js가 세움). 틀: 가운데 = 0,0, 셔터 = +z */
 function arch(rx, ry, th, a0, a1, d, n) { const s = []; for (let i = 0; i <= n; i++) { const a = a0 + ((a1 - a0) * i) / n; s.push([Math.cos(a) * rx, Math.sin(a) * ry]); } for (let i = n; i >= 0; i--) { const a = a0 + ((a1 - a0) * i) / n; s.push([Math.cos(a) * (rx - th), Math.sin(a) * (ry - th)]); } return tri2(s, d); }
-function garage(P, k, at, snow) {
+function garage(P, k, at, snow, open = false) {
   P.at.copy(at); const W = 3.4, D = 4.4, H = 2, B = 0.16, y = B + H - 0.05, rx = W / 2 + 0.32, cream = 0xf7ecd4, blue = 0x4a72b0, L = D + 0.5;
-  P.box(k, W + 0.3, B, D + 0.3, COL.slab, 0, B / 2, 0); P.box(k, W + 0.16, H, D + 0.16, cream, 0, B + H / 2, 0); P.box(k, W + 0.22, 0.75, D + 0.2, MINT, 0, B + 0.375, 0);
+  P.box(k, W + 0.3, B, D + 0.3, COL.slab, 0, B / 2, 0); if (open) {
+    const zf = D / 2, zb = -D / 2; // 벽 3장 + 셔터 양옆 기둥 + 위 띠 · 안쪽 바닥·뒷벽 불빛
+    for (const s of [-1, 1]) { P.box(k, 0.16, H, D + 0.16, cream, s * W / 2, B + H / 2, 0); P.box(k, 0.03, 0.75, D + 0.2, MINT, s * (W / 2 + 0.095), B + 0.375, 0); P.box(k, 0.45, H, 0.16, cream, s * (W / 2 - 0.225), B + H / 2, zf); P.box(k, 0.45, 0.75, 0.03, MINT, s * (W / 2 - 0.2), B + 0.375, zf + 0.09); }
+    P.box(k, W + 0.16, H, 0.16, cream, 0, B + H / 2, zb); P.box(k, W + 0.22, 0.75, 0.03, MINT, 0, B + 0.375, zb - 0.095); P.box(k, W - 0.2, 0.02, D - 0.2, 0xc9c6c0, 0, B + 0.01, 0);
+    P.box('glow', W - 0.4, 1.7, 0.03, 0xe8b878, 0, B + 1, zb + 0.11);
+  } else { P.box(k, W + 0.16, H, D + 0.16, cream, 0, B + H / 2, 0); P.box(k, W + 0.22, 0.75, D + 0.2, MINT, 0, B + 0.375, 0); }
   P.put(k, tri2(Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * Math.PI; return [(Math.cos(a) * W) / 2, Math.sin(a) * 0.76]; }), D + 0.1), cream, 0, B + H - 0.02, 0);
   for (let i = 0; i < 5; i++) P.put(k, arch(rx, 0.88, 0.13, 0, Math.PI, L / 5, 10), TERRA[i % 3], 0, y, -L / 2 + ((i + 0.5) * L) / 5);
   for (let i = 1; i < 5; i++) P.put(k, arch(rx + 0.05, 0.93, 0.12, 0, Math.PI, 0.08, 10), MINT, 0, y, -L / 2 + (i * L) / 5);
   if (snow) P.put(k, arch(rx + 0.06, 1.06, 0.2, 0.62, Math.PI - 0.62, L - 0.12, 8), SNOW, 0, y, 0);
-  const z = D / 2 + 0.08; P.box(k, 2.5, 1.95, 0.06, 0xc3cad3, 0, B + 0.98, z + 0.06); P.put(k, quads(Array.from({ length: 7 }, (_, i) => [0, B + 0.27 * (i + 1), 2.5, 0.035, 0x98a2b0, 0x98a2b0, z + 0.095])), null);
+  const z = D / 2 + 0.08; if (open) P.box(k, 2.5, 0.14, 0.06, 0xc3cad3, 0, B + 1.88, z); else P.box(k, 2.5, 1.95, 0.06, 0xc3cad3, 0, B + 0.98, z + 0.06); if (!open) P.put(k, quads(Array.from({ length: 7 }, (_, i) => [0, B + 0.27 * (i + 1), 2.5, 0.035, 0x98a2b0, 0x98a2b0, z + 0.095])), null);
   for (const s of [-1, 1]) P.box(k, 0.18, 2.05, 0.3, blue, s * 1.33, B + 1.02, z + 0.02); P.box(k, 2.9, 0.22, 0.32, blue, 0, B + 2.06, z + 0.02); P.box(k, 2.66, 0.26, 0.3, blue, 0, B + 2.3, z); if (snow) P.box(k, 2.7, 0.1, 0.3, SNOW, 0, B + 2.47, z + 0.02);
   P.box('glow', 0.2, 0.16, 0.1, 0xffe2a0, 0, B + 2.62, z + 0.02);
 }
 
 /* 집 한 채를 P(모양 모음)에 쌓음. at = 길 쪽 틀을 놓는 자리(원점 = 집 설계도 원점, 길 = +z) → { smoke: 굴뚝 끝 | null } */
-export function liteHouse(P, k, id, at, { snow = true, seed = 1, withGarage = true } = {}) {
+export function liteHouse(P, k, id, at, { snow = true, seed = 1, withGarage = true, openGarage = false } = {}) {
   let sd = seed * 7919 + 104729; const r = () => { sd = (sd * 16807 + 11) % 2147483647; return (sd & 0xfffffff) / 0x10000000; };
   P.cloth = CLOTH[(seed * 5 + (seed >> 2)) % CLOTH.length];
   const plan = readPlan(id), up = mul(at, M4(0, BASE, 0)), h = mul(up, M4(0, 0, 0, -plan.yaw));
@@ -226,6 +231,6 @@ export function liteHouse(P, k, id, at, { snow = true, seed = 1, withGarage = tr
   }
   let smoke = null; const G = (...a) => gable(P, k, h, r, snow, ...a), H = (...a) => { const q = hip(P, k, h, r, snow, ...a); smoke = chimney(P, k, h, 1.2, -1.0, q.top - (q.rise * 1.2) / (q.hz - 0.35) - TH * 0.4, q.top - 0.35, false, snow); return smoke; };
   smoke = ROOF[id](G, H, (g, u, d, pipe) => onGable(P, k, g, u, d, pipe, snow)) || smoke;
-  if (withGarage) garage(P, k, mul(at, M4(plan.box[2] + GARAGE_DX, 0, plan.box[3] - 2.35)), snow);
+  if (withGarage) garage(P, k, mul(at, M4(plan.box[2] + GARAGE_DX, 0, plan.box[3] - 2.35)), snow, openGarage);
   return { smoke };
 }
