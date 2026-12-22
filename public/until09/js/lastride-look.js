@@ -39,6 +39,7 @@ const NOISE = noiseTex(256);
 /* 장면별 숫자표: fog 안개색 · glow 지평선 온기 · lo/hi 하늘 아래/위 · sky [시작,끝 높이] · st 폭풍 벽 높이 · stc 벽 밝기 · mtn 산 · wh 하얗게 덮임 · fk 안개 짙기 · lamp 가로등 · shop 가게 불빛 · cov 길에 쌓인 눈 · snow 눈 양 */
 const SCENES = {
     office: { fog: [.40, .41, .47], glow: [.16, .09, .03], lo: [.70, .66, .66], hi: [.34, .37, .47], sky: [-.02, .5], st: -.02, stc: 1.1, mtn: 0, wh: 0, fk: .9, lamp: .5, shop: 1, cov: .8, snow: .45 },
+    room:   { fog: [.13, .17, .27], glow: [.05, .03, .01], lo: [.09, .13, .24], hi: [.016, .028, .075], sky: [.05, .5], st: .02, stc: .8, mtn: 0, wh: 0, fk: .75, lamp: 0, shop: 0, cov: .8, snow: .6 },
     city:   { fog: [.235, .19, .27], glow: [.46, .20, .05], lo: [.66, .33, .20], hi: [.045, .06, .16], sky: [-.02, .40], st: -.06, stc: .5, mtn: 0, wh: 0, fk: .8, lamp: 1, shop: 1, cov: .40, snow: .3 },
     out:    { fog: [.23, .28, .39], glow: [.10, .06, .015], lo: [.10, .14, .25], hi: [.016, .028, .075], sky: [.12, .5], st: .035, stc: .95, mtn: 1, wh: 0, fk: 1, lamp: .8, shop: 0, cov: 1.0, snow: .7 },
     cross:  { fog: [.225, .275, .385], glow: [.07, .045, .01], lo: [.075, .11, .20], hi: [.016, .028, .075], sky: [.12, .5], st: .055, stc: .95, mtn: 1, wh: 0, fk: 1.1, lamp: .8, shop: 0, cov: 1.05, snow: .8 },
@@ -298,6 +299,8 @@ const home = new T.Group(); scene.add(home);
     g.fillStyle = '#5a3a24'; g.fillRect(0, 432, 768, 28); g.fillRect(0, 0, 768, 14); g.fillRect(0, 0, 14, 460); g.fillRect(754, 0, 14, 460); g.fillRect(378, 0, 12, 460);
     const m = photo(c, 4.9, 2.94, 1.15); m.position.set(-1.6, 3.4, 0.04); home.add(m);
 }
+const pane = (w, h, d, r) => { const s = new T.Shape(); s.moveTo(-w / 2 + r, 0); s.lineTo(w / 2 - r, 0); s.quadraticCurveTo(w / 2, 0, w / 2, r); s.lineTo(w / 2, h - r); s.quadraticCurveTo(w / 2, h, w / 2 - r, h); s.lineTo(-w / 2 + r, h); s.quadraticCurveTo(-w / 2, h, -w / 2, h - r); s.lineTo(-w / 2, r); s.quadraticCurveTo(-w / 2, 0, -w / 2 + r, 0); return new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 5 }); };
+const at = (x, y, z, ry = 0, rx = 0) => new T.Matrix4().makeRotationFromEuler(new T.Euler(rx, ry, 0, 'YXZ')).setPosition(x, y, z);
 /* ───────── 프롤로그: 불 꺼진 사무실 (창밖은 게임 속 시내 그대로) ───────── */
 const FL = 11.6, office = new T.Group(); office.position.y = FL; scene.add(office);
 Object.assign(U, { uMon: { value: 1 }, uDesk: { value: 1 }, uTv: { value: 1 } });
@@ -324,8 +327,6 @@ void main(){vec3 n=normalize(vN),e=normalize(vE);if(dot(n,e)<0.)n=-n;
     for (let z = 0; z < 4; z++) for (const x of [-3.6, 0, 3.6]) { b.box(1.3, .04, .32, x, 3.08, -1.4 - z * 2, 0xdfe3ea); }
     for (let i = 0; i < 5; i++) b.box(.22, .28, .22, -7 + i * 3.4 + (i % 2) * .4, .98, -8.85, [0x7a5a44, 0x54606e][i % 2]);
     const rod = (x0, y0, z0, x1, y1, z1, r, c) => b.rod(V(x0, y0, z0), V(x1, y1, z1), r, c);
-    const pane = (w, h, d, r) => { const s = new T.Shape(); s.moveTo(-w / 2 + r, 0); s.lineTo(w / 2 - r, 0); s.quadraticCurveTo(w / 2, 0, w / 2, r); s.lineTo(w / 2, h - r); s.quadraticCurveTo(w / 2, h, w / 2 - r, h); s.lineTo(-w / 2 + r, h); s.quadraticCurveTo(-w / 2, h, -w / 2, h - r); s.lineTo(-w / 2, r); s.quadraticCurveTo(-w / 2, 0, -w / 2 + r, 0); return new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 5 }); };
-    const at = (x, y, z, ry = 0, rx = 0) => new T.Matrix4().makeRotationFromEuler(new T.Euler(rx, ry, 0, 'YXZ')).setPosition(x, y, z);
     const chair = (x, z, a, coat) => { const m = at(x, 0, z, a), add = (g, k, c) => b.add(g, m.clone().multiply(k), c);
         add(new T.BoxGeometry(.48, .09, .46), at(0, .46, 0), 0x3d4452); add(pane(.46, .56, .06, .1), at(0, .60, .22, 0, .12), 0x3d4452); add(new T.CylinderGeometry(.03, .03, .4, 6), at(0, .25, 0), M); add(new T.BoxGeometry(.05, .3, .04), at(0, .52, .26), M);
         for (let i = 0; i < 5; i++) add(new T.BoxGeometry(.3, .04, .05).translate(.15, 0, 0), at(0, .06, 0, i * 1.257), M);
@@ -356,6 +357,69 @@ void main(){vec3 n=normalize(vN),e=normalize(vE);if(dot(n,e)<0.)n=-n;
         const [c, g] = C(512, 312); g.fillStyle = '#e8edf4'; g.fillRect(0, 0, 512, 312); g.fillStyle = '#2f6b52'; g.fillRect(0, 0, 512, 30); for (let y = 0; y < 13; y++) for (let x = 0; x < 6; x++) { g.strokeStyle = '#c3ccd8'; g.strokeRect(x * 86, 40 + y * 21, 86, 21); if (y < 7 && rnd() < .8) { g.fillStyle = y ? '#6b7686' : '#39414e'; g.fillRect(x * 86 + 8, 47 + y * 21, 20 + rnd() * 48, 7); } } g.strokeStyle = '#2f6b52'; g.lineWidth = 3; g.strokeRect(86, 187, 86, 21);
         screen(c, .62, .36, -.62 + .034 * Math.sin(.16), 1.12, -1.12 + .034, .16, 'uMon', '.40');
     }
+}
+/* ───────── 엔딩 ①·②: 그의 방 창가 (창밖은 강 건너 아파트 3D 그대로, 불이 하나씩 꺼짐) ───────── */
+const room = new T.Group(), room1 = new T.Group(), room2 = new T.Group(), RP = [-40, 8, 0], RY = -0.86; room.position.set(...RP); room.rotation.y = RY; room.add(room1, room2); scene.add(room); const roomItem = {}, phones = []; // phones: 세로 화면에선 상 가운데로 모음
+Object.assign(U, { uRL: { value: 1 }, uHt: { value: 1 }, uRW: v3(), uPx: { value: .5 }, uPhA: { value: 0 }, uPhB: { value: 0 }, uRf: { value: 0 }, uTr: { value: 0 }, uTwo: { value: 0 }, uStm: { value: 1 } });
+{
+    const vsR = 'varying vec3 vP,vE;varying vec2 vU;varying vec3 vN;void main(){vU=uv;vN=normal;vP=position;vec4 w=modelMatrix*vec4(position,1.);vE=(cameraPosition-w.xyz)*mat3(modelMatrix);gl_Position=projectionMatrix*viewMatrix*w;}';
+    const inside = mat(`attribute vec4 aC;varying vec4 vC;varying vec3 vP,vN,vE;void main(){vC=aC;vP=position;vN=normal;vec4 w=modelMatrix*vec4(position,1.);vE=(cameraPosition-w.xyz)*mat3(modelMatrix);gl_Position=projectionMatrix*viewMatrix*w;}`,
+`varying vec4 vC;varying vec3 vP,vN,vE;uniform float uRL,uHt,uPhA,uPhB,uPx;uniform vec3 uRW;vec3 e,n;float gl;
+vec3 pt(vec3 l,vec3 c,float r){vec3 d=l-vP;float q=dot(d,d);d/=sqrt(q);return c*(max(dot(n,d),0.)*.85+.15+gl*pow(max(dot(n,normalize(d+e)),0.),60.)*2.5)/(1.+q*r);}
+void main(){n=normalize(vN);e=normalize(vE);if(dot(n,e)<0.)n=-n;gl=vC.a<1.5?vC.a:0.;
+ float g=texture2D(uN,vP.xz*1.1).r*.5+texture2D(uN,vP.xy*1.3).g*.5;
+ vec3 L=vec3(.012,.016,.027)+vec3(.085,.062,.044)*uRL+uRW*.16+pt(vec3(.3,2.,.3),vec3(1.,.76,.52),.30)*uRL*.75;
+ L+=pt(vec3(1.5,1.34,-2.0),vec3(1.,.70,.42),1.1)*uRL*1.35+pt(vec3(-1.26,.52,-1.95),vec3(1.,.42,.17),4.2)*uHt*.8+pt(vec3(.2,1.45,-2.95),uRW,.35)
+  +pt(vec3(-uPx,.62,-1.2),vec3(.50,.68,1.),7.)*uPhA*.6+pt(vec3(uPx,.62,-1.2),vec3(.50,.68,1.),7.)*uPhB*.6;
+ vec3 c=vC.rgb*(.78+.44*g)*L;
+ if(vC.a>2.5)c=mix(vC.rgb*.05,vC.rgb*1.05,uHt);else if(vC.a>1.5)c=mix(c,vec3(1.,.60,.34)*mix(.95,.5,smoothstep(1.28,1.52,vP.y)),uRL);
+ gl_FragColor=vec4(c,1.);}`);
+    const b = new Bag(), W1 = 0xb9ab98, WD = 0x8a6242, bx = (...a) => b.box(...a);
+    bx(5.4, .05, 5, 0, -.025, -1, 0x7d5a3e, .15); bx(5.4, .05, 5, 0, 2.62, -1, W1); bx(.05, 2.7, 5, -2.6, 1.3, -1, W1); bx(.05, 2.7, 5, 2.7, 1.3, -1, W1);
+    bx(1.4, 2.7, .12, -1.95, 1.3, -2.96, W1); bx(1.1, 2.7, .12, 2.2, 1.3, -2.96, W1); bx(3, .62, .12, .2, .30, -2.96, W1); bx(3, .5, .12, .2, 2.42, -2.96, W1);
+    bx(3.04, .035, .30, .2, .617, -2.80, 0xd8cbb6, .3); for (const [x, w] of [[-1.24, .07], [.42, .045], [1.64, .07]]) bx(w, 1.6, .07, x, 1.4, -2.92, 0xcfc4b2); bx(2.95, .06, .07, .2, 2.17, -2.92, 0xcfc4b2);
+    for (const [x, w] of [[-1.36, .52], [1.78, .50]]) { const g = new T.PlaneGeometry(w, 2.25, 40, 1), a = g.attributes.position; for (let i = 0; i < a.count; i++) a.setZ(i, Math.sin((a.getX(i) + w) * 62) * .035 + Math.sin(a.getX(i) * 21) * .02); b.add(g, at(x, 1.33, -2.70), 0xb58a68); }
+    b.rod(V(-1.75, 2.46, -2.7), V(2.15, 2.46, -2.7), .014, 0x5a4334);
+    const cyl = (r1, r2, h, x, y, z, c, a, n = 24, open) => b.add(new T.CylinderGeometry(r1, r2, h, n, 1, !!open), at(x, y, z), c, a);
+    const mug = (x, c, s) => { cyl(.044, .040, .105, x, .69, -2.76, c, .8); cyl(.038, .038, .004, x, .744, -2.76, 0x2a1a12, 1); b.add(new T.TorusGeometry(.030, .008, 8, 16), at(x + s * .05, .69, -2.76), c, .6); }; mug(-.13, 0xa8402e, -1); mug(.07, 0x3c628e, 1); // 컵 두 개(빨강·파랑, 마지막 길의 그 창)
+    bx(1.5, .045, .74, 0, .45, -1.36, WD, .5); for (const s of [-1, 1]) for (const z of [-1.66, -1.06]) bx(.05, .43, .05, s * .68, .215, z, 0x6d4c33); // 낮은 상
+    cyl(.10, .13, .03, -1.32, .015, -2.2, 0xcfd2d6, .4); b.rod(V(-1.32, .03, -2.2), V(-1.32, .36, -2.2), .014, 0xcfd2d6);          // 난로
+    { const m = at(-1.32, .50, -2.18, .52), add = (g, z, c, a) => b.add(g, m.clone().multiply(at(0, 0, z)), c, a); add(new T.CircleGeometry(.185, 32), -.03, 0x8d5a3c, .8); add(new T.TorusGeometry(.19, .012, 8, 36), .03, 0xd6d8dc, .6); add(new T.TorusGeometry(.075, .015, 8, 30), .0, 0xff7a2a, 3); add(new T.TorusGeometry(.115, .009, 8, 30), -.01, 0xff5a1c, 3); for (let i = 0; i < 6; i++) add(new T.BoxGeometry(.37, .004, .004).applyMatrix4(new T.Matrix4().makeRotationZ(i * Math.PI / 6)), .035, 0xb9bcc2); }
+    cyl(.13, .14, .025, 1.55, .012, -2.1, 0x4a3a30); b.rod(V(1.55, .02, -2.1), V(1.55, 1.3, -2.1), .011, 0x4a3a30); cyl(.13, .20, .27, 1.55, 1.40, -2.1, 0xe58a44, 2, 30, true); // 스탠드
+    bx(.5, .52, 1.1, 1.36, .26, -.95, 0x5a5f68); b.add(pane(.54, .05, 1.0, .024), at(1.36, .515, -1.42), 0xc9a468); for (let i = 0; i < 9; i++) bx(.545, .004, .035, 1.36, .567, -1.36 + i * .105, 0x9b5a38); bx(.03, .30, .96, 1.085, .40, -.94, 0xc9a468); // 소파 팔걸이의 뜨개 담요
+    cyl(.05, .04, .09, 1.12, .68, -2.78, 0xb9714e); for (let i = 0; i < 9; i++) { const a = i * .7, l = .10 + (i % 3) * .04; b.rod(V(1.12, .72, -2.78), V(1.12 + Math.cos(a) * l * .7, .74 + l, -2.78 + Math.sin(a) * .05), .006, 0x4f7a4a); }
+    room.add(b.mesh(inside));
+    const tex = (w, h, W2, H2, x, y, z, rz, fn) => { const c = document.createElement('canvas'); c.width = W2; c.height = H2; fn(c.getContext('2d')); const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.ShaderMaterial({ uniforms: Object.assign({}, U, { uM: { value: new T.CanvasTexture(c) } }), vertexShader: vsR, fragmentShader: 'uniform sampler2D uM;uniform float uRL,uHt;uniform vec3 uRW;varying vec2 vU;void main(){gl_FragColor=vec4(texture2D(uM,vU).rgb*(vec3(.03,.035,.05)+vec3(.34,.24,.15)*uRL+vec3(.22,.08,.03)*uHt+uRW*.2),1.);}' })); m.position.set(x, y, z); m.rotation.z = rz; room.add(m); };
+    tex(.34, .24, 340, 240, -1.93, 1.52, -2.89, -.05, g => { g.fillStyle = '#f3ede0'; g.fillRect(0, 0, 340, 240); const l = g.createLinearGradient(0, 14, 0, 226); l.addColorStop(0, '#8fc7e6'); l.addColorStop(.45, '#d7eef2'); l.addColorStop(.46, '#2f86b0'); l.addColorStop(.75, '#58b3c4'); l.addColorStop(.77, '#f2e2b8'); l.addColorStop(1, '#e6cf98'); g.fillStyle = l; g.fillRect(14, 14, 312, 212); g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 3; for (let i = 0; i < 3; i++) { g.beginPath(); for (let x = 14; x <= 326; x += 8) g.lineTo(x, 130 + i * 18 + Math.sin(x * .06 + i * 2) * 3); g.stroke(); } }); // 바다 엽서
+    for (const [x, r] of [[-1.98, .06], [-1.85, -.03]]) tex(.11, .21, 110, 210, x, 1.25, -2.885, r, g => { g.fillStyle = '#e9e0cc'; g.fillRect(0, 0, 110, 210); g.fillStyle = '#b5543a'; g.fillRect(0, 0, 110, 58); g.fillStyle = '#8b8172'; for (let i = 0; i < 4; i++) g.fillRect(14, 82 + i * 22, 82 - i * 14, 6); g.setLineDash([5, 5]); g.strokeStyle = '#8b8172'; g.beginPath(); g.moveTo(0, 170); g.lineTo(110, 170); g.stroke(); }); // 전시 표 두 장
+    // ① 난로 쪽에 말리는 장갑 한 켤레씩
+    { const q = new Bag(), mit = (x, z, r, c, f) => { const s = new T.Shape(); s.moveTo(-.040, 0); s.lineTo(.040, 0); s.quadraticCurveTo(.052, .05, .048, .10); s.bezierCurveTo(.046, .155, -.046, .155, -.048, .10); s.quadraticCurveTo(-.052, .05, -.040, 0); const th = new T.Shape(); th.absellipse(0, 0, .018, .044, 0, 7, false, 0); const m = at(x, .474, z, r).multiply(new T.Matrix4().makeScale(1, 1, 1.3)), o = { depth: .022, bevelSize: .008, bevelThickness: .008, bevelSegments: 3, curveSegments: 14 }, L2 = new T.Matrix4().makeRotationX(-Math.PI / 2);
+            q.add(new T.ExtrudeGeometry(s, o), m.clone().multiply(at(0, .008, 0)).multiply(L2), c); q.add(new T.ExtrudeGeometry(th, o), m.clone().multiply(at(f * .058, .006, -.056)).multiply(L2).multiply(new T.Matrix4().makeRotationZ(-f * .55)), c); q.add(pane(.098, .040, .045, .014), m.clone().multiply(at(0, 0, 0)), 0xe9dcc6); for (let i = 0; i < 3; i++) q.box(.012, .003, .012, x + (i - 1) * .026 * Math.cos(r) - .075 * Math.sin(r), .521, z - .075 * Math.cos(r) - (i - 1) * .026 * Math.sin(r), 0xf0d9b8); };
+        mit(-.43, -1.24, .22, 0xb8402f, -1); mit(-.27, -1.21, .06, 0xb8402f, 1); mit(-.09, -1.22, -.05, 0x37639a, -1); mit(.07, -1.24, -.2, 0x37639a, 1); room1.add(q.mesh(inside)); }
+    // ② 다 불은 라면 두 그릇, 물잔 두 개, 폰 두 대
+    { const q = new Bag(), prof = [[.045, 0], [.05, .012], [.085, .035], [.106, .078], [.101, .078], [.08, .038], [.0, .02]].map(p => new T.Vector2(...p));
+        for (const s of [-1, 1]) { const x = s * .215, z = -1.44; q.add(new T.LatheGeometry(prof, 36), at(x, .473, z), s < 0 ? 0xc9c2b4 : 0xb9b4aa, .7); q.add(new T.CircleGeometry(.095, 30), at(x, .533, z, 0, -Math.PI / 2), 0xa04a1c, .9);
+            for (let i = 0; i < 34; i++) { const a = rnd() * 6.3, r = rnd() * .055, t = new T.TorusGeometry(.018 + rnd() * .026, .0042, 5, 14, 2.2 + rnd() * 3.4); q.add(t, at(x + Math.cos(a) * r, .537 + rnd() * .010, z + Math.sin(a) * r, 0, -Math.PI / 2 + (rnd() - .5) * .5).multiply(new T.Matrix4().makeRotationZ(rnd() * 6)), [0xe7c98a, 0xdcb873, 0xf0d9a4][i % 3], .5); }
+            for (let i = 0; i < 6; i++) q.box(.012, .004, .008, x + (rnd() - .5) * .11, .551, z + (rnd() - .5) * .11, 0x4f8a3a); for (const k of [0, .016]) q.rod(V(x - .10 + k, .478, z + .135), V(x + .11 + k, .478, z + .150), .0032, 0x7a4a2c); }
+        for (const s of [-1, 1]) { const p = new Bag(); p.add(pane(.076, .152, .008, .012), at(0, .474, -1.16, s * -.18, -Math.PI / 2), 0x15171c, 1); const m = p.mesh(inside); phones.push([m, s, 0]); room2.add(m); } room2.add(q.mesh(inside));
+        for (const [s, u] of [[-1, 'uPhA'], [1, 'uPhB']]) { const m = new T.Mesh(new T.PlaneGeometry(.068, .143), new T.ShaderMaterial({ uniforms: U, vertexShader: vsR, fragmentShader: `uniform float ${u};varying vec2 vU;void main(){float l=step(.12,vU.y)*step(vU.y,.17)*step(.1,vU.x)*step(vU.x,.8);float b=step(.3,vU.y)*step(fract(vU.y*7.),.6)*step(vU.x,.45+.4*fract(floor(vU.y*7.)*.37));vec3 c=vec3(.16,.21,.33)+vec3(.30,.36,.46)*b*.6+vec3(.75,.80,.9)*l*.7;gl_FragColor=vec4(mix(vec3(.006,.007,.010),c*1.35,${u}),1.);}` })); m.rotation.set(-Math.PI / 2, s * -.18, 0, 'YXZ'); m.position.set(0, .4835, -1.16 - Math.cos(.18) * .076); phones.push([m, s, -Math.sin(s * -.18) * .076]); room2.add(m); }
+        const gls = (x, z, tr) => { const o = { uniforms: Object.assign({}, U, { uK: { value: tr } }), transparent: true, depthWrite: false, side: T.DoubleSide, vertexShader: vsR };
+            const side = new T.Mesh(new T.CylinderGeometry(.036, .031, .105, 32, 1, true), new T.ShaderMaterial(Object.assign({ fragmentShader: 'uniform float uRL,uPhA,uPhB;uniform vec3 uRW;varying vec3 vN,vE;varying vec2 vU;void main(){float f=pow(1.-abs(dot(normalize(vN),normalize(vE))),2.2);float w=step(vU.y,.72);vec3 c=(vec3(1.,.72,.45)*uRL+uRW*1.4+vec3(.4,.55,.9)*(uPhA+uPhB)*.3)*.75+.02;float hl=smoothstep(.03,.0,abs(vU.x-.12))+.5*smoothstep(.02,.0,abs(vU.x-.58));gl_FragColor=vec4(c,f*.75+.05+w*.05+hl*.5+step(.975,vU.y)*.4);}' }, o))); side.position.set(x, .526, z); side.renderOrder = 3;
+            const wat = new T.Mesh(new T.CircleGeometry(.034, 40), new T.ShaderMaterial(Object.assign({ fragmentShader: 'uniform float uT,uTr,uK,uRL;uniform vec3 uRW;varying vec2 vU;varying vec3 vE;void main(){vec2 q=(vU-.5)*2.;float r=length(q),k=uTr*uK*(.6+.4*sin(uT*2.3));float s=cos(r*24.-uT*19.)*k;vec2 g=(q/max(r,.05))*s*.42;float l=pow(max(0.,1.-length(q+g*1.4-vec2(.35,.42))*.9),3.);float ring=smoothstep(.25,1.,s)*(1.-r*.4);vec3 c=vec3(1.,.72,.44)*uRL*(.16+l*1.1+ring*.55)+uRW*(.25+l*.7+ring*.5);gl_FragColor=vec4(c,.55+.3*ring);}' }, o))); wat.position.set(x, .550, z); wat.rotation.x = -Math.PI / 2; wat.renderOrder = 2; room2.add(side, wat); };
+        gls(.0, -1.235, 1); gls(.365, -1.27, 0); }
+    for (const k of ['hotpack', 'choco']) { const m = photo(item(k), .15, .15, .42); m.position.set(.27, .478, -1.62); m.rotation.set(-Math.PI / 2, 0, -.2); room.add(m); roomItem[k] = m; }
+    // 유리: 서리 + 방 안 스탠드가 비침 + 입김 자리 두 개
+    const pl = (w, h, x, y, z, fs, ord) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: T.DoubleSide, vertexShader: vsR, fragmentShader: 'uniform sampler2D uN;uniform float uT,uRL,uRf,uTwo,uHt,uStm;uniform vec3 uRW;varying vec2 vU;varying vec3 vP,vE;' + fs })); m.position.set(x, y, z); m.renderOrder = ord; room.add(m); return m; };
+    pl(2.86, 1.56, .2, 1.40, -2.93, `void main(){vec2 p=vec2(vP.x+.2,vP.y+1.4);float ed=min(min(vP.x+1.43,1.43-vP.x),min(vP.y+.78,.78-vP.y))/.78;
+ vec2 wp=p*900.+(vec2(texture2D(uN,p*.9).g,texture2D(uN,p*.9+.37).b)-.5)*420.;float nee=max(1.-abs(texture2D(uN,wp*.0052).r-.5)*11.,(1.-abs(texture2D(uN,wp.yx*.0098+.2).g-.5)*10.)*.8);nee=max(nee,0.);
+ float big=texture2D(uN,p*.55).r,mid=texture2D(uN,p*2.6).g;float two=exp(-pow(length(p-vec2(-.17,1.16))/.115,4.))+exp(-pow(length(p-vec2(.10,1.18))/.115,4.));
+ float v=ed+(big-.5)*.5+(mid-.5)*.3-nee*.12+two*uTwo*(.75+.12*sin(uT*1.3)),g=uRf*1.7-.1,a=smoothstep(g,g-.32,v)*smoothstep(0.,.08,uRf);
+ vec3 c=mix(vec3(.12,.16,.24),vec3(.27,.33,.44),clamp(nee*.45+mid*.55+texture2D(uN,p*9.).b*.25,0.,1.))+vec3(.07,.045,.025)*uRL*(.5+nee)+uRW*.8;
+ vec2 l=(p-vec2(1.02,1.36))/vec2(.17,.16);float sh=smoothstep(1.15,.55,abs(l.x)/(1.-.28*(l.y*.5+.5)))*smoothstep(1.1,.6,abs(l.y));vec3 rf=vec3(1.,.66,.36)*(sh*.13+.05*exp(-dot(l,l)*.35))*uRL+vec3(1.,.28,.06)*.10*exp(-dot((p-vec2(-.80,.72))/.16,(p-vec2(-.80,.72))/.16))*uHt;
+ gl_FragColor=vec4(c*a+rf*(1.-a*.7),a*.9+max(rf.r,0.)*.25);}`, 1).material.blending = T.CustomBlending;
+    const gm = room.children[room.children.length - 1].material; gm.blendSrc = T.OneFactor; gm.blendDst = T.OneMinusSrcAlphaFactor;
+    pl(.62, .78, -.03, 1.12, -2.755, `void main(){vec2 q=vec2((vU.x-.5)*.62,vU.y);float t=uT*.10,w=texture2D(uN,vec2(vU.x*.5,vU.y*.55-t)).r-.5,k=smoothstep(.0,.62,q.y);float a=0.;for(int i=0;i<2;i++){float s=i==0?-1.:1.;float x=q.x-s*.10*(1.-k)-w*.22*q.y-.018*sin(q.y*9.-uT*.9+s*(1.-k)*2.);a+=exp(-pow(x/(.012+.045*q.y),2.));}
+ a*=smoothstep(.0,.06,q.y)*pow(1.-q.y,1.4)*(.55+.9*texture2D(uN,vec2(vU.x*1.3,vU.y*.9-t*1.8)).g);gl_FragColor=vec4(vec3(.95,.80,.66)*(.35+.65*uRL)+uRW*.4,a*.34*uStm);}`, 2);
 }
 /* ───────── 시청 지하 대피소: 내려진 셔터 ───────── */
 const shut = new T.Group(); scene.add(shut);
@@ -409,10 +473,10 @@ U.uV = { value: 12 }; let snowGeo;
     const n = 4200, g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     const s = new Float32Array(n * 4); for (let i = 0; i < s.length; i++) s[i] = rnd(); g.setAttribute('aS', new T.InstancedBufferAttribute(s, 4)); snowGeo = g;
     const o = new T.Mesh(g, mat(`uniform float uV,uAsp,uIn;attribute vec4 aS;varying vec2 vU;varying vec4 vC;void main(){vU=position.xy;
- vec3 b=vec3(46.,20.,78.);float sp=.7+aS.w;vec3 p=aS.xyz*b;p.y-=uT*2.1*sp;p.z+=uD*1.+uT*3.;p.x+=uT*1.3*sp+sin(uT*.7+aS.w*40.)*.5;p=mod(p,b)-vec3(23.,2.,78.);p.x+=cameraPosition.x;
+ vec3 b=vec3(46.,20.,78.);float sp=.7+aS.w;vec3 p=aS.xyz*b;p.y-=uT*2.1*sp;p.z+=uD*1.+uT*3.;p.x+=uT*1.3*sp+sin(uT*.7+aS.w*40.)*.5;p=mod(p,b)-vec3(23.,2.,78.);p.x+=cameraPosition.x;if(uIn>0.){p.z+=20.;p.y+=cameraPosition.y-9.;}
  vec3 d=vec3(-1.3,2.1*sp,-(uV+3.))*.022;vec4 A=projectionMatrix*viewMatrix*vec4(p,1.),B=projectionMatrix*viewMatrix*vec4(p+d,1.);
  vec2 a=A.xy/A.w,e=B.xy/B.w,dir=(e-a)*vec2(uAsp,1.);float L=length(dir);dir=L>1e-5?dir/L:vec2(0.,1.);float r=(.028+.03*aS.w)/A.w*2.;vec2 nn=vec2(-dir.y,dir.x);
- vec2 q=a*vec2(uAsp,1.)+dir*(position.y*(L+2.*r)-r)+nn*position.x*r;gl_Position=p.z>-uIn||A.w<1.6||B.w<1.?vec4(2.,2.,2.,1.):vec4(q/vec2(uAsp,1.),A.z/A.w,1.);
+ vec2 q=a*vec2(uAsp,1.)+dir*(position.y*(L+2.*r)-r)+nn*position.x*r;gl_Position=(viewMatrix*vec4(p,1.)).z>-uIn||A.w<1.6||B.w<1.?vec4(2.,2.,2.,1.):vec4(q/vec2(uAsp,1.),A.z/A.w,1.);
  vec3 li=vec3(.40,.47,.60)+lightAt(p)*1.1;vC=vec4(li,min(1.,r*620.)*smoothstep(78.,40.,-p.z)*.8*mix(1.,.6,step(.06,L)));}`,
         `varying vec2 vU;varying vec4 vC;void main(){float a=smoothstep(1.,.2,abs(vU.x))*smoothstep(0.,.3,vU.y)*smoothstep(1.,.7,vU.y);gl_FragColor=vec4(vC.rgb,a*vC.a);}`, { transparent: true, depthWrite: false }));
     o.frustumCulled = false; o.renderOrder = 6; scene.add(o);
@@ -557,13 +621,13 @@ function resize() {
 addEventListener('resize', resize); resize();
 
 /* ───────── 장면 바꾸기 · 매 프레임 ───────── */
-const SHOW = { office: [...city, signM, office], shut: [ground, shut], city: [...city, cityM, signM, lampM], out: [ground, outM, lampM], cross: [ground, outM, lampM, gate], bridge: [river, ...apts, bridge, lampM], store: [ground, shop], last: [ground, home] };
-let cur = 'bridge', base = null;
+const SHOW = { room: [river, ...apts, room], office: [...city, signM, office], shut: [ground, shut], city: [...city, cityM, signM, lampM], out: [ground, outM, lampM], cross: [ground, outM, lampM, gate], bridge: [river, ...apts, bridge, lampM], store: [ground, shop], last: [ground, home] };
+const tmp = new T.Vector3(), tmpY = new T.Vector3(0, 1, 0); let cur = 'bridge', base = null;
 function setScene(n, o = {}) {
     cur = n; const c = SCENES[n]; base = c; for (const k in SHOW) for (const m of SHOW[k]) m.visible = false; for (const m of SHOW[n]) m.visible = true;
     U.uFog.value.set(...c.fog); U.uGlow.value.set(...c.glow); U.uLo.value.set(...c.lo); U.uHi.value.set(...c.hi); U.uSky.value.set(...c.sky);
     for (const [k, v] of [['uSt', c.st], ['uStc', c.stc], ['uMtn', c.mtn], ['uWh', c.wh], ['uFk', c.fk], ['uLamp', c.lamp], ['uShop', c.shop], ['uCov', c.cov]]) U[k].value = v;
-    snowGeo.instanceCount = Math.round(4200 * c.snow); radioOff.visible = mirrorDim.visible = ['last', 'store', 'shut'].includes(n); U.uIn.value = n === 'office' ? 9 : 0; ui.visible = n !== 'office'; U.uPt.value.w = 0;
+    snowGeo.instanceCount = Math.round(4200 * c.snow); radioOff.visible = mirrorDim.visible = ['last', 'store', 'shut'].includes(n); U.uIn.value = n === 'office' ? 9 : n === 'room' ? 3.2 : 0; ui.visible = n !== 'office' && n !== 'room'; road.visible = n !== 'room'; apts[1].material.depthTest = n === 'room'; if (n === 'room') { room1.visible = o.end === 1; room2.visible = o.end !== 1; for (const k in roomItem) roomItem[k].visible = o.item === k; U.uStm.value = o.end === 1 ? 1 : 0; } U.uPt.value.w = 0;
     home.visible = n === 'last' && !o.noHome; if (n === 'cross') drawSign(o.parents, -1);
     if (n === 'store') { items.choco.visible = !o.parents; items.tangerine.visible = !!o.parents; items.hotpack.visible = true; }
     for (const k in dashItems) dashItems[k].visible = o.item === k;
@@ -587,6 +651,11 @@ function frame(st) {
         const k = Math.min(1, st.t / 34), look = st.look || 0, tall = cam.aspect < 1; cam.position.set(0, FL + 1.36, .55 - .38 * k * (2 - k)); cam.rotation.set(-.075 - look * .03 + Math.sin(st.t * .6) * .0015, (tall ? .36 : .075) * (1 - look), 0, 'YXZ');
         U.uTv.value = .9 + .1 * Math.sin(st.t * 3.1) * Math.sin(st.t * 7.7); U.uMon.value += ((st.mon === 0 ? 0 : 1) - U.uMon.value) * .35; U.uDesk.value += ((st.lampOff ? 0 : 1) - U.uDesk.value) * .3;
     }
+    if (cur === 'room' && st.r) { // 앉은 눈높이. r: 보는 곳(yaw·pitch·fwd)과 불·서리·하얘짐
+        const r = st.r, a = RY + r.yaw, f = r.fwd; tmp.set(Math.sin(st.t * .5) * .004, 1.0 + Math.sin(st.t * 1.25) * .003, -f).applyAxisAngle(tmpY, RY); cam.position.set(RP[0] + tmp.x, RP[1] + tmp.y, RP[2] + tmp.z); cam.rotation.set(r.pitch, a, 0, 'YXZ');
+        const w = r.white; U.uRL.value = r.lamp; U.uHt.value = r.heat * (.93 + .07 * Math.sin(st.t * 5.1) * Math.sin(st.t * 2.3)); U.uRf.value = r.fr; U.uTwo.value = r.two; U.uTr.value = r.tr; U.uPx.value = cam.aspect < 1 ? .2 : .5; for (const [m, s, o] of phones) m.position.x = s * U.uPx.value + o; U.uPhA.value = r.phA; U.uPhB.value = r.phB; U.uOff.value = r.off;
+        U.uRW.value.set(.035 + 1.0 * w, .055 + 1.05 * w, .11 + 1.1 * w); U.uWh.value = w; U.uFk.value = .75 + w * 9; U.uSt.value = .02 + w * .5; U.uFog.value.set(.13 + .75 * w, .17 + .74 * w, .27 + .68 * w);
+    }
     cam.fov = cam.aspect < 1 ? (cur === 'cross' || cur === 'store' || cur === 'shut' ? 80 : 66) : 50; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     const cyc = (st.t % 3.4) / 1.5, a = cyc < 1 && !st.dead ? Math.sin(cyc * Math.PI) : 0; wipers[0].rotation.z = -0.03 - a * 1.75; wipers[1].rotation.z = -0.02 - a * 1.75;
     needles[0].rotation.z = 2.45 + 4.52 * (st.dead ? 0 : 0.1 + br * 0.2 + Math.sin(st.t * 7) * 0.002); needles[1].rotation.z = 2.45 + 4.52 * br * 0.29;
@@ -604,7 +673,6 @@ function wreck(e) {
     U.uLo.value.set(...base.lo.map((v, i) => mix(v, [.10, .15, .28][i], e.calm))); U.uHi.value.set(...base.hi.map((v, i) => mix(v, [.012, .022, .07][i], e.calm)));
 }
 /* 3D 속 물건의 화면 자리(누르는 곳을 얹기 위해): 표지판 칸 0~2, 편의점 물건 */
-const tmp = new T.Vector3();
 function spotOf(k) {
     const at = (o, x, y, z) => { tmp.set(x, y, z); o.localToWorld(tmp); tmp.project(cam); return [(tmp.x + 1) / 2 * innerWidth, (1 - tmp.y) / 2 * innerHeight]; };
     if (k === 'door') { const s = cover.s, x = cover.x + 42 * s; return x < 0 ? { x: innerWidth * .5 - 80, y: innerHeight * .62, w: 160, h: 58 } : { x, y: cover.y + 913 * s, w: 200 * s, h: 94 * s }; }
