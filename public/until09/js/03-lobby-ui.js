@@ -103,7 +103,8 @@ function storyCard() {
 }
 function selectStory() {
     if (storySel || pendingTheme) return;
-    storySel = true; updateLobbyUI();
+    pendingTheme = 'story';   // 화면이 바뀌는 0.28초 동안엔 다른 코스·출발을 받지 않음
+    lobbyFade(() => { pendingTheme = null; if (gameState !== 'LOBBY') return; storySel = true; applyTheme(); updateLobbyUI(); });
 }
 
 // ---- 잠긴 코스 (네온 출근길: 다른 코스 2개 클리어하면 열림, COURSE_INFO[k].unlock) ----

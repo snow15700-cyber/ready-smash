@@ -48,7 +48,7 @@ function ensureCity() {
     buildScenes();
     return city;
 }
-const isG = () => selectedTheme === K;
+const isG = () => selectedTheme === K && !storySel;   // storySel = 로비에서 '마지막 퇴근길'을 골라 둠
 
 const _applyTheme = applyTheme;
 applyTheme = function () {
