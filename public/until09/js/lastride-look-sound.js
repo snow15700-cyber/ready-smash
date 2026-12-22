@@ -37,6 +37,7 @@ function start() { // 처음 누른 순간에 부름
     { const g = L.howl = gain(0); L.h1 = filt('bandpass', 420, 16, g); L.h2 = filt('bandpass', 640, 20, gain(.6, g)); noise(L.h1, 1); noise(L.h2, 1.1); }                                                 // 문틈에서 우는 바람
     { const g = L.heat = gain(0); noise(filt('lowpass', 650, .4, g), 1, 1); }
     { const g = L.hiss = gain(0), bp = filt('bandpass', 2400, .6, g); noise(bp, 1); }
+    { const g = L.line = gain(0); noise(filt('bandpass', 1350, 1.1, g), .9); noise(filt('bandpass', 520, 2, gain(.7, g)), .8, 1); }                                                                                    // 전화 너머의 바람
     { const g = L.hum = gain(0); osc('sine', 100, g); osc('sine', 200.6, gain(.4, g)); osc('triangle', 50, gain(.5, g)); }
     ac.onstatechange = null; scene(cur);
 }
@@ -55,7 +56,8 @@ function update(st) {
     const gust = .55 + .3 * Math.sin(t * .37) + .25 * Math.sin(t * .83 + 1.3) * Math.sin(t * .21); // 바람이 불었다 잦아듦
     glide(L.eng.gain, st.dead ? 0 : (cur === 'store' ? .05 : .085 + .05 * v), st.dead ? .5 : .25); const rpm = 36 + 30 * v + Math.sin(t * 7) * .5; glide(L.o1.frequency, rpm, .15); glide(L.o2.frequency, rpm * 2.015, .15); glide(L.engF.frequency, 130 + 150 * v, .2);
     glide(L.road.gain, m.road * v * .30); glide(L.roadF.frequency, 260 + 260 * v); glide(L.crunch.gain, m.road * v * (cur === 'city' ? .004 : .014) * (.7 + .3 * Math.sin(t * 11)), .05);
-    glide(L.wind.gain, m.wind * gust * .55, .4); glide(L.windF.frequency, 260 + 260 * gust, .5); glide(L.howl.gain, m.howl * Math.max(0, gust - .35) * .55, .5); glide(L.h1.frequency, 360 + 190 * gust, .6); glide(L.h2.frequency, 560 + 260 * gust, .7);
+    const cal = 1 - .85 * (st.e ? st.e.calm : 0), far = 1 - .35 * (st.e ? st.e.pi : 0); glide(L.line.gain, st.line ? .016 + .03 * Math.max(0, Math.sin(t * .9) * Math.sin(t * .37 + 1)) : 0, .25);
+    glide(L.wind.gain, m.wind * gust * .55 * cal * far, .8); glide(L.windF.frequency, (260 + 260 * gust) * far, .5); glide(L.howl.gain, m.howl * Math.max(0, gust - .35) * .55 * cal * far, .5); glide(L.h1.frequency, 360 + 190 * gust, .6); glide(L.h2.frequency, 560 + 260 * gust, .7);
     glide(L.heat.gain, st.dead ? 0 : m.heat * .10, .8); glide(L.hiss.gain, (m.hiss * .05) + (now < radioUntil ? .035 : 0), .12); glide(L.hum.gain, m.hum * .035, .5);
     if (song) glide(song.g.gain, (SONG.vol[cur] || 0) * (now < radioUntil ? .2 : 1), .3);
     if (!st.dead) { // 와이퍼: 화면의 와이퍼(3.4초마다 1.5초 왕복)와 같은 때에
@@ -94,8 +96,10 @@ const api = {
     keys: on(() => { for (let i = 0; i < 7; i++) tone('sine', 3100 + Math.random() * 2400, 0, .012, .002, .10, i * .07 + Math.random() * .04); }),
     carDoor: on(() => { thump(.10, 72); burst('lowpass', 1400, .8, .10, .002, .10, .01, 260, 1); }),
     ignite: on(() => { for (let i = 0; i < 9; i++) { burst('bandpass', 240 + i * 8, 2, .10, .02, .05, i * .085, 0, 1); tone('sawtooth', 92 + i * 2, 0, .010, .02, .05, i * .085, filt('lowpass', 500, .7, fx)); } tone('sawtooth', 70, 38, .045, .08, 1.5, .78, filt('lowpass', 230, .8, fx)); }), // 시동
+    jam: on(() => { burst('bandpass', 1700, 2, .13, .001, .03); burst('bandpass', 1100, 2, .10, .001, .04, .07); thump(.12, 58, .16); burst('lowpass', 380, 1, .16, .02, .22, .17, 160, 1); }),                                         // 문이 눈에 막혀 '덜컥, 퍽'
+    die: on(() => tone('sine', 440, 220, .03, .01, .35)),
     stall: on(() => { for (let i = 0; i < 6; i++) thump(.07 - i * .009, 48 - i * 3, i * (.17 + i * .03)); }),                                                                                                             // 시동이 꺼지며 털털
-    hush: () => { if (!L) return; hushed = true; glide(out.gain, 0, .9); },
+    hush: () => { if (!L) return; hushed = true; glide(out.gain, 0, 1.2); },
     scene, update, start,
     get muted() { return muted; }, mute(m) { muted = m; try { localStorage.setItem('lastride_muted_v1', m ? '1' : '0'); } catch (e) {} if (out && !hushed) glide(out.gain, m ? 0 : .9, .05); },
     level() { if (!meter) return null; const d = new Float32Array(2048); meter.getFloatTimeDomainData(d); let s = 0, p = 0; for (const x of d) { s += x * x; p = Math.max(p, Math.abs(x)); } return [Math.sqrt(s / 2048), p]; },

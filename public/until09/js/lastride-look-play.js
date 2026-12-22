@@ -76,7 +76,7 @@ async function fade(on, white) { $('fade').classList.toggle('white', !!white); $
 async function start(name) {
     run++; const drive = name === 'cross' ? 75 : name === 'store' || name === 'office' ? 0 : name === 'shut' ? 34 : name === 'last' ? LONG * 0.75 : LONG, still = name === 'store' || name === 'office';
     S = { name, t: 0, d: 0, v: still ? 0 : name === 'shut' ? 8 : 13, top: name === 'last' ? 9 : 13, x: name === 'store' ? 6 : -2, lane: name === 'store' ? 3 : 1, vx: 0, off: 0.02, red: 0, shake: 0, safe: 0, yaw: name === 'store' ? 0.74 : 0, pitch: name === 'store' ? 0.02 : name === 'cross' ? 0.05 : 0, stop: drive, stopZ: drive, signal: ['city', 'out', 'bridge'].includes(name), slide: name === 'bridge' ? 1 : 0, wait: [], cars: DRIVE[name].map(c => ({ ...c })) };
-    document.body.classList.toggle('office', name === 'office'); $('title').classList.remove('on');
+    document.body.classList.toggle('office', name === 'office'); $('title').classList.remove('on'); $('quote').innerHTML = ''; $('line').classList.remove('on'); $('phone').classList.remove('dead'); $('bat').textContent = '31%'; $('bat').className = ''; $('end').className = ''; $('end').querySelector('p').textContent = '여기서 엔딩으로 이어져요';
     V.setScene(name, { parents: name === 'cross' ? G.mom === 'call' : G.route === 'parents', item: G.item, noHome: G.route === 'shelter' });
     $('spots').innerHTML = ''; document.body.classList.remove('spot'); $('opts').innerHTML = ''; $('draft').textContent = ''; $('reply').classList.remove('on'); $('noti').classList.remove('on'); $('call').classList.remove('on'); phoneUp(false); sub(''); thread('♥'); $('hint').classList.toggle('off', !S.signal || !!G.told);
     document.querySelectorAll('[data-scene]').forEach(b => b.classList.toggle('sel', b.dataset.scene === name));
@@ -147,11 +147,42 @@ const SCENE = {
         await wait(0.9); if (G.item) sub(L.store.thought, 'think'); await wait(3.4); sub('');
     },
     async last() {
-        const b = L.stages[4], sh = G.route === 'shelter'; events(b.routeEvents[G.route]);
+        const b = L.stages[4], sh = G.route === 'shelter';
+        if (G.jump) { G.jump = 0; S.v = S.top = 0; S.d = S.stop * 0.6; S.dead = 1; await wait(1); await ending3(); return; }
+        events(b.routeEvents[G.route]);
         if (!sh) { await until(() => S.stop - S.d < 9); A.hush(); await fade(true, true); return; }
-        await until(() => S.d > S.stop * 0.4); S.top = 5; sub(b.shelterBreakdown.thought1, 'think'); await wait(5); S.top = 0; S.dead = 1; A.stall(); await until(() => S.v < 0.1); sub(b.shelterBreakdown.thought2, 'think'); await wait(3); sub(''); noti('♥', '전화가 왔어요'); buzz(); A.msg(); await wait(1.4); buzz(); A.msg(); await wait(1.6); A.hush(); await fade(true, true);
+        await until(() => S.d > S.stop * 0.4); S.top = 5; sub(b.shelterBreakdown.thought1, 'think'); await wait(5); S.top = 0; S.dead = 1; A.stall(); await until(() => S.v < 0.1); sub(b.shelterBreakdown.thought2, 'think'); await wait(3); sub(''); await ending3();
     }
 };
+
+/* ───────── 엔딩 ③ 닿지 않는 길: 멈춘 차 안에서 그대로 ───────── */
+const ease = to => { Object.assign(S.eTo, to); };                              // 천천히 변하기
+const jump = to => { Object.assign(S.eTo, to); Object.assign(S.e, to); };      // 어두워진 사이 시간이 흐름
+const ok3 = l => (!l.ifItem || l.ifItem === G.item) && (l.ifHonestMin == null || G.honest >= l.ifHonestMin) && (l.ifHonestMax == null || G.honest <= l.ifHonestMax);
+async function lines3(list) {
+    for (const l of list.filter(ok3)) {
+        if (l.calm != null) l.calm ? ease({ calm: 1 }) : ease({ calm: 0 });
+        if (l.door) await tryDoor(); if (l.hold) { S.line = 0; sub(''); ease({ fr: .92, pi: .62, nt: .85, cab: .34 }); await wait(l.hold); continue; } // 대답이 없다: 바람만
+        const k = l.who === '생각' ? 'think' : 'say'; sub(k === 'think' ? l.text : `${l.who}  ${l.text}`, k); await wait(1.7 + l.text.length * 0.085 + (l.calm ? 2.2 : 0)); sub(''); await wait(l.calm === 0 ? 2.6 : 0.55);
+    }
+}
+function tryDoor() { // 직접 눌러 보는 차 문. 세 번 눌러도(또는 12초 지나도) 안 열림
+    return new Promise(ok => { const id = run, box = $('spots'), t0 = S.t; let n = 0, fin = 0; const done = () => { if (fin || id !== run) return; fin = 1; box.innerHTML = ''; document.body.classList.remove('spot'); wait(0.9).then(ok); };
+        const b = document.createElement('button'), e = document.createElement('span'); e.textContent = L.doorLabel; b.append(e); b.dataset.k = 'door'; b.onclick = () => { if (S.t < (S.jamT || 0)) return; S.jamT = S.t + 0.5; S.shake = 0.35; A.jam(); if (++n >= 3) done(); }; S.pick = () => b.onclick();
+        box.innerHTML = ''; box.append(b); document.body.classList.add('spot'); placeSpots(); until(() => S.t - t0 > 12).then(done); });
+}
+async function ending3() {
+    const E = L.endings[3], [a, b, c] = E.cuts; S.e = { fr: .10, pi: .02, nt: .05, calm: 0, cab: .92 }; S.eTo = { ...S.e }; $('hint').classList.add('off');
+    noti('♥', '전화가 왔어요'); for (let i = 0; i < 2; i++) { buzz(); A.msg(); await wait(1.5); } $('noti').classList.remove('on');
+    S.km = S.kmTo = 2.4; S.callT = S.t; S.callB = 0; S.line = 1; A.pickup(); $('line').classList.add('on'); await wait(1); ease({ fr: .24, pi: .08, nt: .2, cab: .8 });
+    await lines3(a.lines); S.kmTo = 2.1; await wait(2.5); await fade(true);
+    jump({ fr: .42, pi: .2, nt: .45, cab: .62 }); S.callT = S.t; S.callB = 26 * 60 + 40; S.skip = 22; S.km = 2.0; S.kmTo = 1.7; $('bat').textContent = '9%'; $('bat').classList.add('low'); await wait(1.2); await fade(false); await wait(1.4);
+    await lines3(b.lines); await wait(2); await fade(true);
+    jump({ fr: .56, pi: .3, nt: .62, cab: .5 }); S.callT = S.t; S.callB = 48 * 60 + 12; S.skip = 38; S.km = 1.25; S.kmTo = 1.2; $('bat').textContent = '2%'; await wait(1.2); await fade(false); await wait(1.6);
+    await lines3(c.lines); await wait(2.6); $('phone').classList.add('dead'); A.die(); ease({ fr: 1.1, pi: .85, nt: 1, cab: .08 }); await wait(5); await fade(true); await wait(0.8); A.hush(); await wait(2);
+    $('quote').innerHTML = ''; for (const q of E.quote) { const p = document.createElement('p'); p.textContent = q; $('quote').append(p); void p.offsetWidth; p.classList.add('on'); await wait(3.4); }
+    $('end').classList.add('dark'); $('end').querySelector('p').textContent = `엔딩 ${E.num} ${E.name}`; await wait(1);
+}
 
 /* ───────── 운전 ───────── */
 const move = k => { if (S.v > 2 && S.signal) { const l = S.lane; S.lane = Math.max(0, Math.min(3, l + k)); if (l !== S.lane) A.skid(S.slide ? 1 : .5); } };
@@ -159,6 +190,7 @@ function step(dt) {
     S.t += dt; for (let i = 0; i < S.wait.length; i++) if (S.wait[i][0]()) { S.wait.splice(i, 1)[0][1](); i--; }
     const left = S.stop - S.d, halt = !S.go && S.name !== 'last', want = halt ? Math.min(S.top, Math.sqrt(Math.max(0, left) * 5.2)) : S.top;
     if (S.name === 'store' || S.name === 'office') S.v = 0; else { S.v += (want - S.v) * Math.min(1, dt * (S.go || S.name === 'last' ? 0.7 : S.hold > S.t ? 1 : 5)); if (halt && left < 0.25) S.v = 0; }
+    if (S.e) { const k = 1 - Math.exp(-dt * 0.32), q = 1 - Math.exp(-dt * 1.1); for (const n in S.e) S.e[n] += (S.eTo[n] - S.e[n]) * (n === 'calm' ? q : k); S.km += (S.kmTo - S.km) * (1 - Math.exp(-dt * 0.12)); }
     S.look = (S.look || 0) + ((S.lookTo || 0) - (S.look || 0)) * Math.min(1, dt * 1.6); S.d += S.v * dt; S.stopZ = S.stop - S.d;
     S.red += ((S.signal && !S.go && left < 125 ? 1 : 0) - S.red) * Math.min(1, dt * 6);
     const [k, c] = S.slide ? [4.2, 2.5] : [9, 5.4]; S.vx += ((LANES[S.lane] - S.x) * k - S.vx * c) * dt; S.x += S.vx * dt; // 다리는 얼어서 밀림
@@ -171,7 +203,8 @@ function hit(c) { A.hit(); S.safe = S.t + 1.8; S.shake = 1; S.v *= 0.25; S.hold 
 
 addEventListener('keydown', e => { if (e.repeat) return; if (e.code === 'ArrowLeft' || e.code === 'KeyA') move(-1); if (e.code === 'ArrowRight' || e.code === 'KeyD') move(1); const n = '123'.indexOf(e.key), o = $('opts').children.length || $('spots').children.length; if (n >= 0 && e.key && n < o) S.pick(n); });
 $('cv').addEventListener('pointerdown', e => move(e.clientX < innerWidth / 2 ? -1 : 1));
-document.querySelectorAll('[data-scene]').forEach(b => b.onclick = () => { b.blur(); paused = false; $('card').classList.remove('on'); $('end').classList.remove('on'); $('fade').classList.remove('on'); start(b.dataset.scene); });
+document.querySelectorAll('[data-scene]').forEach(b => b.onclick = () => { b.blur(); paused = false; $('card').classList.remove('on'); $('end').classList.remove('on'); $('fade').classList.remove('on'); go(b.dataset.scene); });
+function go(n) { if (n === 'end3') { G.route = 'shelter'; G.jump = 1; n = 'last'; } start(n); }
 $('again').onclick = () => { newGame(); $('end').classList.remove('on'); $('fade').classList.remove('on'); start('office'); };
 $('skip').textContent = '건너뛰기'; $('skip').onclick = () => { $('skip').blur(); start('city'); };
 
@@ -183,8 +216,9 @@ if (FREEZE == null && !Q.has('scene')) { paused = true; $('card').classList.add(
 $('go').onclick = () => { A.start(); paused = false; $('card').classList.remove('on'); newGame(); start('office'); };
 let last = 0, fn = 0, ft = 0, mm = '';
 function show() {
-    V.frame(S); A.update(S); if ($('spots').children.length) placeSpots();
-    const m = BASE[S.name] + G.pen + Math.floor(S.t / 12), tx = `${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; if (tx !== mm) $('ph-time').textContent = mm = tx;
+    V.wreck(S.e); V.frame(S); A.update(S); if ($('spots').children.length) placeSpots();
+    const m = Math.min(1439, BASE[S.name] + G.pen + Math.floor(S.t / 12) + (S.skip || 0)), tx = `${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; if (tx !== mm) $('ph-time').textContent = mm = tx;
+    if (S.e && S.callT) { const c = S.callB + (S.t - S.callT | 0), p = n => String(n).padStart(2, '0'), k = S.km / 2.4; $('line-t').textContent = `${p(c / 3600 | 0)}:${p((c / 60 | 0) % 60)}:${p(c % 60)}`; $('km').textContent = `${S.km.toFixed(1)}km`; const q = $('path').getPointAtLength($('path').getTotalLength() * k); $('him').setAttribute('transform', `translate(${q.x} ${q.y})`); }
     if ($('call').classList.contains('on')) { const c = S.callT ? S.t - S.callT | 0 : -1; $('call-t').textContent = c < 0 ? '전화 거는 중…' : `00:${String(c).padStart(2, '0')}`; }
 }
 function loop(now) {
@@ -195,7 +229,8 @@ function loop(now) {
 newGame(); window.__look = { get S() { return S; }, get G() { return G; }, renderer: V.renderer, step, show, start };
 (async () => {
     await document.fonts.ready; if (Q.has('route')) G.route = Q.get('route'); if (Q.has('mom')) G.mom = Q.get('mom');
-    start(ORDER.includes(Q.get('scene')) ? Q.get('scene') : Q.get('scene') === 'shut' ? 'shut' : 'office');
+    if (Q.has('honest')) G.honest = +Q.get('honest'); if (Q.has('item')) G.item = Q.get('item');
+    go([...ORDER, 'shut', 'end3'].includes(Q.get('scene')) ? Q.get('scene') : 'office');
     if (FREEZE != null) { const n0 = run; for (let i = 0; i < FREEZE * 30 && run === n0; i++) { step(1 / 30); for (let k = 0; k < 8; k++) await 0; } show(); setTimeout(show, 1200); document.body.dataset.ready = '1'; return; }
     requestAnimationFrame(t => { last = t; loop(t); document.body.dataset.ready = '1'; });
 })();
