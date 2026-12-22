@@ -147,6 +147,7 @@
         if (String(l) === String(S.ends)) return;
         S.ends = l;
         if (typeof gameState === 'string' && gameState === 'LOBBY' && lobbyTab === 'course') renderLobbyPanel();
+        if (typeof storyWho === 'function') storyWho();
     };
     // 이야기 화면은 따로 된 쪽(lastride-look.html) — 이 창에서 바꿔 열고, 끝나면 돌아옴(09시 3D와 겹쳐 돌지 않게)
     S.openStory = function () {
