@@ -5,7 +5,7 @@ import { LAKE_Y } from './map.js';
 import { PUCK, GOAL, STEP, stepPuck, hitPuck, packPuck, cleanPuck, newer } from './puckSim.js';
 import { playCrowd, playFloor, playTable, playWhoosh } from '../../audio.js';
 
-const PARTY = 2600, GAP = 130, STUCK = 3000; // 축포 뒤 다시 가운데로 ms · 내가 다시 칠 수 있을 때까지 ms · 골 소식이 안 올 때 ms
+const PARTY = 2600, GAP = 130, STUCK = 3000, SAVE = 450; // 축포 뒤 다시 가운데로 ms · 내가 다시 칠 수 있을 때까지 ms · 골 소식이 안 올 때 ms · 🧤 골대 앞에 누가 있으면 막았다는 소식을 기다리는 ms
 const COLORS = [0xffc400, 0xff3b30, 0x1e88ff, 0x1fbf5b, 0xff3fa4, 0x8a4dff];
 
 // 🎆 폭죽·색종이·얼음 가루: 움직임은 그래픽카드가 계산 · 그리기 1번 · 없을 땐 안 그림
@@ -30,10 +30,10 @@ function createSparks(scene) {
   };
 }
 
-// o = { scene, trails(), myId(), name(id), send(m), lead(), count(), me() → { on(얼음 위), x, z, v }, height() → 화면 높이 px, onGoal(이름, km/h) }
+// o = { scene, trails(), myId(), name(id), send(m), lead(), guard(x, z) → 그 둘레에 다른 사람이 있나, me() → { on(얼음 위), x, z, v }, height() → 화면 높이 px, onGoal(이름, km/h) }
 export function createPuckPlay(o) {
   const p = { x: PUCK.start[0], z: PUCK.start[1], vx: 0, vz: 0 }, S = { n: 0, by: null, goal: 0 };
-  let at = performance.now(), hitT = -1e9, back = 0, netT = 0, ox = 0, oz = 0, was = null, bang = 0, roll = 0; const later = [];
+  let at = performance.now(), hitT = -1e9, back = 0, netT = 0, pend = null, ox = 0, oz = 0, was = null, bang = 0, roll = 0; const later = [];
   const near = () => { const m = o.me(); return Math.hypot(m.x - p.x, m.z - p.z) < 32; };
   // 모양: 까만 퍽 + 노란 띠 (멀리서도 보이게) + 그림자
   const g = new THREE.Group(), mats = [new THREE.MeshLambertMaterial({ color: 0x2b303b }), new THREE.MeshLambertMaterial({ color: 0xffc93c, emissive: 0x5a3c00 }), new THREE.MeshBasicMaterial({ color: 0x1f3350, transparent: true, opacity: 0.25, depthWrite: false })];
@@ -58,7 +58,8 @@ export function createPuckPlay(o) {
     if (!near()) return;
     party(side, now / 1000); playCrowd('roar', 1, null, 4); o.onGoal(o.name(by), Math.round(speed * 3.6));
   }
-  const center = () => { [p.x, p.z] = PUCK.start; p.vx = p.vz = 0; S.goal = 0; back = netT = 0; ox = oz = 0; };
+  const center = () => { [p.x, p.z] = PUCK.start; p.vx = p.vz = 0; S.goal = 0; back = netT = 0; pend = null; ox = oz = 0; };
+  const declare = (side, speed, t) => { pend = null; S.n++; say({ g: side, s: Math.round(speed * 100), t: Math.round(t) }); score(side, S.by, speed, t); };
   const say = (extra) => o.send({ k: 'pk', n: S.n, ...packPuck(p), ...extra });
 
   // 때(ms) t까지 굴림. me = 내 몸(있으면 부딪힘까지)
@@ -68,7 +69,7 @@ export function createPuckPlay(o) {
     for (let i = 1; i <= steps; i++) {
       const left = (steps - i) * STEP * 1000;
       if (back) { if (t - left >= back) center(); continue; } // 축포 중
-      if (netT) continue;
+      if (netT || pend) continue;
       if (me && t - left - hitT > GAP) {
         const k = i / steps, pow = hitPuck(p, was.x + (me.x - was.x) * k, was.z + (me.z - was.z) * k, me.v);
         if (pow) {
@@ -81,16 +82,17 @@ export function createPuckPlay(o) {
       if (q.wall > 1.2 && all < 0.5 && t - bang > 90 && near()) { bang = t; playFloor(Math.min(6, q.wall * 0.6)); }
       if (q.goal && S.by) {
         if (S.by !== o.myId()) { netT = t; p.vx = p.vz = 0; continue; } // 넣은 사람이 알려 줄 때까지 그물 안에
-        const speed = Math.hypot(p.vx, p.vz) || q.wall; S.n++;
-        say({ g: q.goal, s: Math.round(speed * 100), t: Math.round(t - left) }); score(q.goal, S.by, speed, t);
+        const speed = Math.hypot(p.vx, p.vz) || q.wall;
+        if (o.guard?.(q.goal * GOAL.x, GOAL.z)) { pend = { at: t - left + SAVE, side: q.goal, speed }; p.vx = p.vz = 0; } else declare(q.goal, speed, t - left); // 🧤 막은 사람은 자기 화면에서 막으므로 잠깐 기다렸다 정함
       }
     }
+    if (pend && t >= pend.at) declare(pend.side, pend.speed, t);
     if (netT && t - netT > STUCK && o.lead()) { S.n++; S.by = o.myId(); center(); say({ t: Math.round(t) }); } // 넣은 사람이 나가 버림
   }
   return {
     S, p,
     tick(dt) {
-      const t = performance.now(), me = o.me(), ok = me.on && was && t - at < 500 && Math.hypot(me.x - was.x, me.z - was.z) < 4;
+      const t = performance.now(), me = o.me(), ok = me.on && was && t - at < 1500 && Math.hypot(me.x - was.x, me.z - was.z) < 4;
       run(t, ok ? me : null); was = me.on ? { x: me.x, z: me.z } : null;
       const e = Math.exp(-dt * 9); ox *= e; oz *= e;
       const sp = Math.hypot(p.vx, p.vz); roll += sp * dt * 0.5;
@@ -103,16 +105,18 @@ export function createPuckPlay(o) {
     onMsg(id, m, age) {
       const q = cleanPuck(m); if (!q) return;
       const c = { ...q, by: q.by || id }; if (!newer(c, S)) return;
-      const t = performance.now(); run(t, null);
+      const t = performance.now();
       const X = p.x + ox, Z = p.z + oz, party0 = !!back;
-      S.n = c.n; S.by = c.by; S.goal = 0; back = netT = 0; run.rest = 0;
+      S.n = c.n; S.by = c.by; S.goal = 0; back = netT = 0; pend = null; run.rest = 0;
       p.x = q.x; p.z = q.z; p.vx = q.vx; p.vz = q.vz;
       if (q.goal) score(q.goal, c.by, q.speed, t);
-      else { at = t - age; run(t, null); const pow = Math.hypot(q.vx, q.vz); if (near() && !party0 && pow > 1) { ice(q.x, q.z, pow * 0.6, t / 1000); playTable(1.5 + pow * 0.35); } }
+      else {
+        const m0 = o.me(); at = t - age; hitT = Math.min(hitT, at - GAP); if (m0.on) was ||= { x: m0.x, z: m0.z }; run(t, m0.on ? m0 : null); // 🧤 앞으로 감는 동안에도 내 몸에 막힘
+        const pow = Math.hypot(q.vx, q.vz); if (near() && !party0 && pow > 1) { ice(q.x, q.z, pow * 0.6, t / 1000); playTable(1.5 + pow * 0.35); } }
       ox = X - p.x; oz = Z - p.z; if (party0 || Math.hypot(ox, oz) > 9) ox = oz = 0;
     },
     joined() { S.n = 0; S.by = null; }, // 마을에 새로 붙음 → 먼저 있던 사람 것을 따름
-    welcome() { if (!S.n) return; const q = back || netT ? { x: PUCK.start[0], z: PUCK.start[1], vx: 0, vz: 0 } : p; o.send({ k: 'pk', n: S.n, ...packPuck(q), by: S.by || o.myId(), t: Math.round(performance.now()) }); },
+    welcome() { if (!S.n) return; const q = back || netT || pend ? { x: PUCK.start[0], z: PUCK.start[1], vx: 0, vz: 0 } : p; o.send({ k: 'pk', n: S.n, ...packPuck(q), by: S.by || o.myId(), t: Math.round(performance.now()) }); },
     // 퍽을 누르면 그 너머까지 달려가서 치게 (누른 자리가 퍽 둘레면) → [x, z]
     aim(x, z, sx, sz) { if (back || Math.hypot(x - p.x, z - p.z) > 1.3) return [x, z]; const dx = p.x - sx, dz = p.z - sz, d = Math.hypot(dx, dz) || 1; let L = 5; while (L > 0 && Math.hypot(p.x + (dx / d) * L, p.z + (dz / d) * L) > PUCK.edge) L -= 0.5; return [p.x + (dx / d) * L, p.z + (dz / d) * L]; },
     dispose() { g.removeFromParent(); for (const q of [...geos, ...mats]) q.dispose(); sparks.dispose(); },
