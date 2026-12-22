@@ -117,7 +117,7 @@ const DRIVE = {
     city: () => traffic(),
     out: () => stalled(),
     cross: [], store: [], last: [],
-    bridge: [[-2, 120, .16, 1], [-6, 205, -.3, 1], [2, 262, .2, 1], [6, 70, 0, 0]].map(([x, d, r, haz], id) => ({ x, d, r, haz, v: haz ? 0 : 11.5, v0: haz ? 0 : 11.5, id }))
+    bridge: () => stalled(13, 42, 3)
 };
 /* 1 시내 = 퇴근길 정체. 차들이 줄(row)을 지어 천천히 가고, 줄마다 빈 차로가 하나 이상.
    앞줄의 어느 빈 차로에 있었든 옆으로 한 칸이면 다음 빈 차로에 닿게 짜서, 억울하게 막히는 일이 없음 */
@@ -138,11 +138,16 @@ function traffic() {
     return cars;
 }
 /* 2 외곽 = 눈보라 속에 버려진 차들. 비상등이 먼저 보이고, 뒤로 갈수록 미등만 희미한 차(dim)가 섞임 */
-function stalled() {
+function stalled(n = 16, gap = 33, dimAt = 4) {
     const cars = []; let id = Math.random() * 16 | 0;
     const turn = () => { const k = Math.random(), s = Math.random() < .5 ? -1 : 1; return k < .5 ? s * Math.random() * .3 : k < .87 ? s * (.35 + Math.random() * .55) : Math.PI + s * Math.random() * .5; }; // 반듯이 · 비스듬히 · 돌아 버려 앞을 보이는 차
-    rows(16, r => Math.min(.6, .12 + r * .06), (row, l) => cars.push({ x: LANES[l] + (Math.random() - .5) * .9, lane: l, row, d: 62 + row * 33 + (Math.random() - .5) * 11, r: turn(), v: 0, haz: 1, dim: row > 3 && Math.random() < .35 ? 1 : 0, id: id++ }));
+    rows(n, r => Math.min(.6, .12 + r * .06), (row, l) => cars.push({ x: LANES[l] + (Math.random() - .5) * .9, lane: l, row, d: 62 + row * gap + (Math.random() - .5) * 11, r: turn(), v: 0, haz: 1, dim: row >= dimAt && Math.random() < .35 ? 1 : 0, id: id++ }));
     return cars;
+}
+/* 3 다리 = 얼음 + 꺼지는 가로등. 40m마다 선 가로등이 내가 다가가면 파직거리다 하나씩 꺼지고, 끝으로 갈수록 저 앞까지 다 꺼져 있음 */
+function lampsOut() {
+    if (!S.lead) { S.lead = []; S.lamT = []; for (let k = 0; k < 40; k++) S.lead.push(k < 3 ? -99 : k < 9 ? (Math.random() < .2 ? -99 : 30 + Math.random() * 60 + (k - 3) * 9) : 110 + (k - 9) * 45); S.lm = new Array(12).fill(1); }
+    const k0 = Math.floor(S.d / 40); for (let i = 0; i < 12; i++) { const k = k0 + i; if (S.lamT[k] == null && S.d > k * 40 - S.lead[k]) { S.lamT[k] = S.t; if (k * 40 - S.d < 130) A.lamp(1 - (k * 40 - S.d) / 170); } const q = S.lamT[k] == null ? -1 : S.t - S.lamT[k]; S.lm[i] = q < 0 ? 1 : q > .75 ? 0 : Math.sin(q * 41) * Math.sin(q * 17 + 1) > .05 ? 1 - q * .6 : .06; }
 }
 /* 눈보라 세기 0~1: 5초쯤 뒤부터 몰아쳤다 잦아들었다. 신호 앞에선 잦아들어 신호등이 보임 */
 const gustAt = () => { const t = S.t - 4, w = t < 0 ? 0 : Math.pow(.5 - .5 * Math.cos(t / 10.5 * 6.283), .8), k = Math.min(1, Math.max(0, (S.stop - S.d - 25) / 60)); return (.30 + .70 * w * Math.min(1, t / 6 + .3)) * (.45 + .55 * k); };
@@ -161,7 +166,7 @@ function jam(dt) {
 async function fade(on, white) { $('fade').classList.toggle('white', !!white); $('fade').classList.toggle('on', on); await wait(on ? 1.1 : 0.4); }
 
 async function start(name) {
-    run++; const drive = name === 'cross' ? 75 : ['store', 'office', 'room', 'table'].includes(name) ? 0 : name === 'shut' ? 34 : name === 'last' ? LONG * 0.75 : name === 'city' || name === 'out' ? 620 : LONG, still = ['store', 'office', 'room', 'table'].includes(name);
+    run++; const drive = name === 'cross' ? 75 : ['store', 'office', 'room', 'table'].includes(name) ? 0 : name === 'shut' ? 34 : name === 'last' ? LONG * 0.75 : ['city', 'out', 'bridge'].includes(name) ? 620 : LONG, still = ['store', 'office', 'room', 'table'].includes(name);
     S = { name, t: 0, d: 0, v: still ? 0 : name === 'shut' ? 8 : 13, top: name === 'last' ? 9 : 13, x: name === 'store' ? 6 : -2, lane: name === 'store' ? 3 : 1, vx: 0, off: 0.02, red: 0, shake: 0, safe: 0, brk: 0, j: 0, jv: 0, k: 0, kv: 0, yaw: name === 'store' ? 0.74 : 0, pitch: name === 'store' ? 0.02 : name === 'cross' ? 0.05 : 0, stop: drive, stopZ: drive, signal: ['city', 'out', 'bridge'].includes(name), slide: name === 'bridge' ? 1 : 0, wait: [], evT: 6, cars: (typeof DRIVE[name] === 'function' ? DRIVE[name]() : DRIVE[name]).map(c => ({ ...c, ph: Math.random() * 6.3, bs: 4.5 + Math.random() * 1.5 })) };
     document.body.classList.toggle('office', name === 'office'); document.body.classList.toggle('room', name === 'room' || name === 'table'); $('phone').style.translate = ''; $('quote').className = ''; $('title').classList.remove('on'); $('quote').innerHTML = ''; $('line').classList.remove('on'); $('phone').classList.remove('dead'); bat(SIG[name][1]); $('sig').dataset.n = SIG[name][0]; $('lock').classList.remove('on'); kb(false); callUi(''); $('end').className = ''; $('end').querySelector('p').textContent = '여기서 엔딩으로 이어져요';
     V.setScene(name, { parents: name === 'cross' ? G.mom === 'call' : G.route === 'parents', item: G.item, end: G.honest >= 2 ? 1 : 2, noHome: G.route === 'shelter', clock: G.arr });
@@ -326,19 +331,19 @@ async function closing(E, extra) { // 마지막 문장 → 엔딩 이름
 }
 
 /* ───────── 운전 ───────── */
-const move = k => { if (S.v > 2 && S.signal && !S.dodge) { const l = S.lane; S.lane = Math.max(0, Math.min(3, l + k)); if (l !== S.lane) A.skid(S.slide ? 1 : .5); } };
+const move = k => { if (!hold && S.v > 2 && S.signal && !S.dodge) { const l = S.lane; S.lane = Math.max(0, Math.min(3, l + k)); if (l !== S.lane) A.skid(S.slide ? 1 : .5); } };
 function step(dt) {
     S.t += dt; for (let i = 0; i < S.wait.length; i++) if (S.wait[i][0]()) { S.wait.splice(i, 1)[0][1](); i--; }
     const left = S.stop - S.d, halt = !S.go && S.name !== 'last', want = halt ? Math.min(S.top, Math.sqrt(Math.max(0, left) * 5.2)) : S.top;
-    const bk = S.cars.find(blocks); if (S.name === 'city') jam(dt); if (S.name === 'out') S.gust = (S.gust ?? .2) + (gustAt() - (S.gust ?? .2)) * Math.min(1, dt * 1.5), S.top = 13 - 3 * S.gust; /* 안 보이면 저절로 살살 */ S.stuck = bk && S.v < 1 ? (S.stuck || 0) + dt : 0; let go2 = S.t < S.brk ? 0 : bk ? Math.min(want, Math.sqrt(Math.max(0, bk.d - S.d - 6) * 4)) : want; if (halt && left < 60) for (const c of S.cars) if (!c.hit && c.v0 && c.d > S.d && Math.abs(c.x - S.x) < 1.9) go2 = Math.min(go2, c.v + Math.sqrt(Math.max(0, c.d - S.d - 6.5) * 3)); /* 신호 앞에선 앞차에 맞춰 줄임 */ if (S.rec && S.v > want - 1) S.rec = 0; // 부딪힌 차가 비킬 때까지 뒤에서 기다림
+    const bk = S.cars.find(blocks); if (S.name === 'city') jam(dt); if (S.name === 'bridge') lampsOut(); if (S.name === 'out') S.gust = (S.gust ?? .2) + (gustAt() - (S.gust ?? .2)) * Math.min(1, dt * 1.5), S.top = 13 - 3 * S.gust; /* 안 보이면 저절로 살살 */ S.stuck = bk && S.v < 1 ? (S.stuck || 0) + dt : 0; let go2 = S.t < S.brk ? 0 : bk ? Math.min(want, Math.sqrt(Math.max(0, bk.d - S.d - 6) * 4)) : want; if (halt && left < 60) for (const c of S.cars) if (!c.hit && c.v0 && c.d > S.d && Math.abs(c.x - S.x) < 1.9) go2 = Math.min(go2, c.v + Math.sqrt(Math.max(0, c.d - S.d - 6.5) * 3)); /* 신호 앞에선 앞차에 맞춰 줄임 */ if (S.rec && S.v > want - 1) S.rec = 0; // 부딪힌 차가 비킬 때까지 뒤에서 기다림
     if (['store', 'office', 'room', 'table'].includes(S.name)) S.v = 0; else { S.v += (go2 - S.v) * Math.min(1, dt * (go2 < S.v && S.rec ? 2.6 : S.go || S.name === 'last' ? 0.7 : S.rec ? .8 : 5)); if (halt && left < 0.25) S.v = 0; }
     if (S.tw) for (const k in S.tw) { const w = S.tw[k], u = Math.min(1, (S.t - w.t) / w.s); S.r[k] = w.a + (w.b - w.a) * u * u * (3 - 2 * u); }
     if (S.e) { const k = 1 - Math.exp(-dt * 0.32), q = 1 - Math.exp(-dt * 1.1); for (const n in S.e) S.e[n] += (S.eTo[n] - S.e[n]) * (n === 'calm' ? q : k); S.km += (S.kmTo - S.km) * (1 - Math.exp(-dt * 0.12)); }
     S.look = (S.look || 0) + ((S.lookTo || 0) - (S.look || 0)) * Math.min(1, dt * 1.6); S.d += S.v * dt; S.stopZ = S.stop - S.d;
     S.red += ((S.signal && !S.go && left < 125 ? 1 : 0) - S.red) * Math.min(1, dt * 6);
-    const [k, c] = S.slide ? [4.2, 2.5] : [9, 5.4]; if (bk && bk.dead && bk.v < .1 && S.stuck > .6) S.dodge = [bk, Math.sign(S.x - bk.x) || -bk.to]; if (S.dodge && S.dodge[0].d < S.d - 4.5) S.dodge = 0; // 멈춘 차가 걸치면 살짝 비켜 감
+    const [k, c] = S.slide ? [3.5, 1.95] : [9, 5.4]; if (bk && bk.dead && bk.v < .1 && S.stuck > .6) S.dodge = [bk, Math.sign(S.x - bk.x) || -bk.to]; if (S.dodge && S.dodge[0].d < S.d - 4.5) S.dodge = 0; // 멈춘 차가 걸치면 살짝 비켜 감
     const tx = S.dodge ? Math.max(-8.4, Math.min(8.4, S.dodge[0].x + S.dodge[1] * 2.7)) : LANES[S.lane]; S.vx += ((tx - S.x) * k - S.vx * c) * dt; S.x += S.vx * dt; // 다리는 얼어서 밀림
-    S.off = Math.min(0.72, 0.02 + (S.name === 'bridge' ? S.t * 0.011 : 0)); S.shake = Math.max(0, S.shake - dt * 1.4); S.jv += (-S.j * 90 - S.jv * 11) * dt; S.j += S.jv * dt; S.kv += (-S.k * 60 - S.kv * 9) * dt; S.k += S.kv * dt;
+    S.off = Math.min(0.72, 0.02 + (S.name === 'bridge' ? .7 * Math.min(1, S.d / S.stop * 1.15) : 0)); S.shake = Math.max(0, S.shake - dt * 1.4); S.jv += (-S.j * 90 - S.jv * 11) * dt; S.j += S.jv * dt; S.kv += (-S.k * 60 - S.kv * 9) * dt; S.k += S.kv * dt;
     const line = S.stop + 11;
     for (const c2 of S.cars) { if (c2.hit) { roll(c2, dt); continue; } if (c2.v0) { let v = c2.slam ? 2.5 : c2.v0; if (c2.row != null && S.v < FLOW + 1) { const g = c2.d - S.d; if (g > 26) v = Math.min(v, S.v + 1); else if (g < -5) v = Math.min(v, S.v); } /* 내가 멈추면 앞뒤 줄도 밀림 */ for (const o of S.cars) if (o !== c2 && o.d > c2.d && Math.abs(o.x - c2.x) < 1.9) v = Math.min(v, Math.sqrt(Math.max(0, o.d - c2.d - 7) * 5)); // 앞차가 있으면 줄임
         const lead = c2.d < S.d || !S.cars.some(o => o !== c2 && !o.hit && Math.abs(o.x - c2.x) < 1.9 && o.d > S.d && o.d < c2.d), wall = c2.d < S.d ? (Math.abs(c2.x - S.x) < 2 ? S.d - 9 : S.stop) : line; if (lead && S.signal && !S.go && c2.d < line + 1) v = Math.min(v, Math.sqrt(Math.max(0, wall - c2.d) * 5)); c2.brake = v < c2.v0 - 1; c2.v += (v - c2.v) * Math.min(1, dt * 4); } c2.d += c2.v * dt;
@@ -372,7 +377,7 @@ function roll(c, dt) {
 
 addEventListener('keydown', e => { if (e.repeat) return; if (e.code === 'ArrowLeft' || e.code === 'KeyA') move(-1); if (e.code === 'ArrowRight' || e.code === 'KeyD') move(1); const n = '123'.indexOf(e.key), o = $('opts').children.length || $('spots').children.length; if (n >= 0 && e.key && n < o) S.pick(n); });
 $('cv').addEventListener('pointerdown', e => move(e.clientX < innerWidth / 2 ? -1 : 1));
-document.querySelectorAll('[data-scene]').forEach(b => b.onclick = () => { b.blur(); paused = false; $('card').classList.remove('on'); $('end').classList.remove('on'); $('fade').classList.remove('on'); go(b.dataset.scene); });
+document.querySelectorAll('[data-scene]').forEach(b => b.onclick = () => { b.blur(); toWide(); paused = false; $('card').classList.remove('on'); checkTurn(); $('end').classList.remove('on'); $('fade').classList.remove('on'); go(b.dataset.scene); });
 function go(n) { if (n === 'end3') { G.route = 'shelter'; G.jump = 1; n = 'last'; } if (n === 'end1' || n === 'end2') { G.route = 'home'; G.honest = n === 'end1' ? 2 : 0; G.arr = G.arr || 1392; n = 'room'; } if (n === 'end4') { G.route = 'parents'; G.mom = 'call'; G.love = Q.get('love') !== '0'; G.item = Q.get('item') || 'tangerine'; G.arr = G.arr || 1407; n = 'table'; } start(n); }
 $('again').onclick = () => { newGame(); $('end').classList.remove('on'); $('fade').classList.remove('on'); start('office'); };
 $('skip').textContent = '건너뛰기'; $('skip').onclick = () => { $('skip').blur(); start('city'); };
@@ -382,18 +387,26 @@ const mute = () => { $('mute').textContent = A.muted ? '🔇' : '🔊'; }; mute(
 let paused = false;
 const c0 = L.startCard; $('c-title').textContent = $('title').textContent = c0.title; $('c-sub').textContent = c0.subtitle; $('c-ear').textContent = c0.earphone; $('go').textContent = c0.startBtn;
 if (FREEZE == null && !Q.has('scene')) { paused = true; $('card').classList.add('on'); }
-$('go').onclick = () => { A.start(); paused = false; $('card').classList.remove('on'); newGame(); start('office'); };
+/* 휴대폰은 가로로: 세로면 안내를 띄우고 게임을 멈춤. 안드로이드는 전체 화면 + 저절로 가로, 아이폰은 직접 돌려야 함 */
+let hold = false, tallOk = false;
+const TOUCH = matchMedia('(pointer: coarse)').matches, canLock = !!(document.documentElement.requestFullscreen && screen.orientation && screen.orientation.lock);
+async function toWide() { if (!TOUCH || tallOk || !canLock) return; try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('landscape'); setTimeout(() => { if (hold) $('turn').classList.add('byhand'); }, 1500); } catch (e) { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); $('turn').classList.add('byhand'); } }
+function checkTurn() { const h = TOUCH && !tallOk && innerHeight > innerWidth && !$('card').classList.contains('on'); if (h === hold) return; hold = h; $('turn').classList.toggle('on', h); A.hold(h); }
+$('turn').classList.toggle('byhand', !canLock); $('t-wide').onclick = toWide; $('t-tall').onclick = () => { tallOk = true; checkTurn(); }; addEventListener('resize', checkTurn);
+$('go').onclick = () => { toWide(); A.start(); paused = false; $('card').classList.remove('on'); newGame(); start('office'); checkTurn(); };
+const has = (i, c) => $(i).classList.contains(c);
 let last = 0, fn = 0, ft = 0, mm = '';
 function show() {
     if (S.pullT) { const q = S.t - S.pullT; S.pull = q < .09 ? q / .09 : q < .24 ? 1 : Math.max(0, 1 - (q - .24) / .14); }
+    $('phone').classList.toggle('far', has('lock', 'on') || has('noti', 'on') || (has('phone', 'calling') && !has('reply', 'on'))); // 위쪽도 봐야 할 땐(잠금·알림·통화) 덜 당김
     V.wreck(S.e); V.frame(S); if (S.r && S.name === 'last') { const dx = S.r.turn > .0005 ? V.phoneDx(S.r.turn) : 0; $('phone').style.translate = dx ? (dx > 0 ? dx : 3 * innerWidth) + 'px 0' : ''; if ($('spots').children.length) placeSpots(); } A.update(S); if ($('spots').children.length) placeSpots();
     const m = Math.min(1439, BASE[S.name] + G.pen + Math.floor(S.t / 12) + (S.skip || 0)), tx = `${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; if (tx !== mm) $('ph-time').textContent = mm = clock = tx;
-    const lit = S.v > .5 && ['city', 'out', 'cross', 'bridge'].includes(S.name); if (lit !== S.lit) $('glint').style.opacity = (S.lit = lit) ? 1 : 0; if (lit) $('glint').style.transform = `translateY(${((S.d % 40) / 40 * 5.2 - 1.6) * 100}%)`; // 유리에 가로등이 스쳐 감
+    const lit = S.v > .5 && (!S.lm || S.lm[1] > .3) && ['city', 'out', 'cross', 'bridge'].includes(S.name); if (lit !== S.lit) $('glint').style.opacity = (S.lit = lit) ? 1 : 0; if (lit) $('glint').style.transform = `translateY(${((S.d % 40) / 40 * 5.2 - 1.6) * 100}%)`; // 유리에 가로등이 스쳐 감
     if (S.e && S.callT) { const c = S.callB + (S.t - S.callT | 0), p = n => String(n).padStart(2, '0'), k = S.km / 2.4; $('line-t').textContent = `${p(c / 3600 | 0)}:${p((c / 60 | 0) % 60)}:${p(c % 60)}`; $('km').textContent = `${S.km.toFixed(1)}km`; const q = $('path').getPointAtLength($('path').getTotalLength() * k); $('him').setAttribute('transform', `translate(${q.x} ${q.y})`); }
     if ($('call').classList.contains('on')) { const c = S.callT ? S.t - S.callT | 0 : -1; $('call-t').textContent = $('call').classList.contains('in') ? '전화가 왔어요' : c < 0 ? '전화 거는 중…' : `00:${String(c).padStart(2, '0')}`; }
 }
 function loop(now) {
-    const raw = (now - last) / 1000; last = now; if (!paused) step(Math.min(0.05, raw)); show();
+    const raw = (now - last) / 1000; last = now; if (!paused && !hold) step(Math.min(0.05, raw)); show();
     fn++; ft += raw; if (ft > 1) { const i = V.renderer.info.render; $('perf').textContent = `${Math.round(fn / ft)}fps · 그리기 ${i.calls}번 · 삼각형 ${(i.triangles / 1000).toFixed(1)}천`; fn = ft = 0; }
     requestAnimationFrame(loop);
 }
@@ -403,6 +416,6 @@ newGame(); window.__look = { get S() { return S; }, get G() { return G; }, rende
     if (Q.has('honest')) G.honest = +Q.get('honest'); if (Q.has('item')) G.item = Q.get('item');
     go([...ORDER, 'shut', 'end1', 'end2', 'end3', 'end4'].includes(Q.get('scene')) ? Q.get('scene') : 'office');
     if (FREEZE != null) { const n0 = run; for (let i = 0; i < FREEZE * 30 && run === n0; i++) { step(1 / 30); for (let k = 0; k < 8; k++) await 0; } show(); setTimeout(show, 1200); document.body.dataset.ready = '1'; return; }
-    requestAnimationFrame(t => { last = t; loop(t); document.body.dataset.ready = '1'; });
+    checkTurn(); requestAnimationFrame(t => { last = t; loop(t); document.body.dataset.ready = '1'; });
 })();
 })();
