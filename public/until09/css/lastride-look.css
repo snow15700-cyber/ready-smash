@@ -114,3 +114,11 @@ body.noui #looks, body.noui #hint { display: none; }
 #turn button { font: inherit; cursor: pointer; } #t-wide { margin-top: 8px; font-size: 17px; font-weight: 700; padding: 13px 34px; border: 0; border-radius: 99px; background: #e2a25c; color: #1c1208; }
 #t-tall { margin-top: 10px; padding: 12px 16px; font-size: 14px; color: #aab4c8; background: none; border: 0; text-decoration: underline; text-underline-offset: 4px; }
 @media (prefers-reduced-motion: reduce) { #turn .ph { animation: none; transform: rotate(-90deg); } }
+
+/* 09시 로비에서 들어온 판(?play=1): 장면 단추 대신 [나가기]와 소리만 · 끝 화면에 받은 것 */
+#home, #c-home, #out { display: none; } .play #home, .play #c-home, .play #out { display: inline-block; }
+.play #looks [data-scene], .play #perf { display: none; } .play #looks { right: auto; } .play #looks button { opacity: .72; } .play #looks button:hover { opacity: 1; }
+#got { display: grid; gap: 4px; font-size: 14.5px; text-align: center; } #got p { margin: 0; } #got:empty { display: none; }
+#end .btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; } .play #end.low { padding-bottom: 6vh; gap: 14px; } .play #quote { transition: padding 1.2s; } .play.ended #quote { padding-bottom: 46vh; } /* 받은 것 목록과 안 겹치게 문장을 위로 */
+#end .sub, #card .sub { background: transparent; color: inherit; border: 1px solid currentColor; opacity: .75; }
+@media (max-height: 420px) { .play.ended #quote { padding-bottom: 57vh; font-size: 19px; } }

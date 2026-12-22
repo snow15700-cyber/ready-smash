@@ -176,7 +176,7 @@ async function start(name) {
     await SCENE[name]();
     if (name === 'last' && G.route === 'home') { start('room'); return; }
     if (name === 'last' && G.route === 'parents') { start('table'); return; }
-    if (['last', 'room', 'table'].includes(name)) { $('end').classList.add('on'); return; }
+    if (['last', 'room', 'table'].includes(name)) { LINK.finish(name === 'table' ? 4 : name === 'last' ? 3 : G.honest >= 2 ? 1 : 2, G.crash); $('end').classList.add('on'); return; }
     await fade(true); start(name === 'bridge' && G.route === 'shelter' ? 'shut' : name === 'shut' ? 'store' : ORDER[ORDER.indexOf(name) + 1]);
 }
 async function events(list, span = 0.92) {
@@ -379,7 +379,7 @@ addEventListener('keydown', e => { if (e.repeat) return; if (e.code === 'ArrowLe
 $('cv').addEventListener('pointerdown', e => move(e.clientX < innerWidth / 2 ? -1 : 1));
 document.querySelectorAll('[data-scene]').forEach(b => b.onclick = () => { b.blur(); toWide(); paused = false; $('card').classList.remove('on'); checkTurn(); $('end').classList.remove('on'); $('fade').classList.remove('on'); go(b.dataset.scene); });
 function go(n) { if (n === 'end3') { G.route = 'shelter'; G.jump = 1; n = 'last'; } if (n === 'end1' || n === 'end2') { G.route = 'home'; G.honest = n === 'end1' ? 2 : 0; G.arr = G.arr || 1392; n = 'room'; } if (n === 'end4') { G.route = 'parents'; G.mom = 'call'; G.love = Q.get('love') !== '0'; G.item = Q.get('item') || 'tangerine'; G.arr = G.arr || 1407; n = 'table'; } start(n); }
-$('again').onclick = () => { newGame(); $('end').classList.remove('on'); $('fade').classList.remove('on'); start('office'); };
+$('again').onclick = () => { LINK.start(); newGame(); $('end').classList.remove('on'); $('fade').classList.remove('on'); start('office'); };
 $('skip').textContent = '건너뛰기'; $('skip').onclick = () => { $('skip').blur(); start('city'); };
 
 const mute = () => { $('mute').textContent = A.muted ? '🔇' : '🔊'; }; mute(); $('mute').onclick = () => { A.mute(!A.muted); mute(); $('mute').blur(); };
@@ -393,7 +393,7 @@ const TOUCH = matchMedia('(pointer: coarse)').matches, canLock = !!(document.doc
 async function toWide() { if (!TOUCH || tallOk || !canLock) return; try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('landscape'); setTimeout(() => { if (hold) $('turn').classList.add('byhand'); }, 1500); } catch (e) { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); $('turn').classList.add('byhand'); } }
 function checkTurn() { const h = TOUCH && !tallOk && innerHeight > innerWidth && !$('card').classList.contains('on'); if (h === hold) return; hold = h; $('turn').classList.toggle('on', h); A.hold(h); }
 $('turn').classList.toggle('byhand', !canLock); $('t-wide').onclick = toWide; $('t-tall').onclick = () => { tallOk = true; checkTurn(); }; addEventListener('resize', checkTurn);
-$('go').onclick = () => { toWide(); A.start(); paused = false; $('card').classList.remove('on'); newGame(); start('office'); checkTurn(); };
+$('go').onclick = () => { LINK.start(); toWide(); A.start(); paused = false; $('card').classList.remove('on'); newGame(); start('office'); checkTurn(); };
 const has = (i, c) => $(i).classList.contains(c);
 let last = 0, fn = 0, ft = 0, mm = '';
 function show() {

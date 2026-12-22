@@ -22,6 +22,7 @@ with expected(name) as (
     'pingpong_commute_adopt', 'pingpong_commute_board', 'pingpong_commute_fame_join', 
     'pingpong_commute_fame_rename', 'pingpong_commute_finish', 'pingpong_commute_gacha', 'pingpong_commute_me', 
     'pingpong_commute_move', 'pingpong_commute_pet', 'pingpong_commute_start', 'pingpong_commute_today', 
+    'pingpong_commute_story_me', 'pingpong_commute_story_start', 'pingpong_commute_story_finish',  -- 152 ❄️ 마지막 퇴근길
     'pingpong_daily', 'pingpong_equip', 'pingpong_equip_emotes', 'pingpong_fish_bag', 'pingpong_fish_cast', 
     'pingpong_fish_dex', 'pingpong_fish_dex_import', 'pingpong_fish_finish', 'pingpong_fish_news', 
     'pingpong_fish_rank', 'pingpong_fish_rank_all', 'pingpong_fish_sell', 'pingpong_fish_sell_one', 'pingpong_fish_swap', 'pingpong_furn_buy', 'pingpong_furn_get', 'pingpong_gacha', 

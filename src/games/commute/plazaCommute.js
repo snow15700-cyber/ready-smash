@@ -6,7 +6,7 @@
 //  · 2-1(commute.md 6장): 덮개 안의 09시 게임이 window.parent.smashCommute로 탁구 계정·코인 서버를 부름 (같은 주소라 바로 닿음)
 import { watchIcons } from '../../emojiIcons.js';
 import * as THREE from 'three';
-import { account, commuteMe, commuteStart, commuteFinish, commuteGacha, commuteAdopt, commutePet, commuteBoard, commuteFameJoin, commuteFameRename, commuteMove } from '../../account.js';
+import { account, commuteMe, commuteStart, commuteFinish, commuteGacha, commuteAdopt, commutePet, commuteBoard, commuteFameJoin, commuteFameRename, commuteMove, storyMe, storyStart, storyFinish } from '../../account.js';
 import { renderMe } from '../../ui/login.js';
 import { gotAch } from '../../ui/titles.js';
 import { ACH } from '../../achievements.js';
@@ -60,7 +60,7 @@ function close(msg = '🏓 광장으로 돌아왔어요') {
   const c = cover;
   cover = null;
   unguard?.(); unguard = null;
-  document.body.classList.remove('cover-on');
+  document.body.classList.remove('cover-on', 'story-on');
   c.style.opacity = '0';
   setTimeout(() => c.remove(), 350);
   plazaApi.sendInfo?.();
@@ -337,6 +337,11 @@ window.smashCommute = {
     if (r?.status === 'ok') import('../../ui/missions.js').then((m) => m.syncMissions()).catch(() => {});
     return { ...coinsChanged(r), new: withAch(r.new) };
   },
+  // 152 ❄️ 마지막 퇴근길 (public/until09/lastride-look.html이 부름)
+  storyOn(on) { document.body.classList.toggle('story-on', !!on && !!cover); }, // 이야기 중엔 빠른 매치 판을 숨김 (ui/quickMatch.js)
+  async storyMe() { return plain(await storyMe()); },
+  async storyStart() { return plain(await storyStart()); },
+  async storyFinish(run, ending, hits) { const r = await storyFinish(run, ending, hits); return { ...coinsChanged(r), new: withAch(r.new) }; },
   async gacha() { const r = await commuteGacha(); return { ...coinsChanged(r), ach: withAch(r.ach) }; },
   async adopt(pet) { const r = await commuteAdopt(pet); return { ...coinsChanged(r), ach: withAch(r.ach) }; },
   async pet(what, pet, name) { return plain(await commutePet(what, pet, name)); },

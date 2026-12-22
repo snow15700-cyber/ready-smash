@@ -824,6 +824,19 @@ export async function commuteFinish(run, secs, stat = {}) {
   if (!account.loggedIn || !run) return { status: 'guest' };
   return takeCm(await call('pingpong_commute_finish', { p_token: token(), p_run: run, p_secs: Math.floor(secs * 10) / 10, p_stat: stat }));
 }
+// 152 ❄️ 마지막 퇴근길: 본 엔딩 { ends: [1..4] } · 시작 { run } · 끝 { first, coins, ends, new }
+export async function storyMe() {
+  if (!account.loggedIn) return { status: 'guest' };
+  return call('pingpong_commute_story_me', { p_token: token() });
+}
+export async function storyStart() {
+  if (!account.loggedIn) return { status: 'guest' };
+  return call('pingpong_commute_story_start', { p_token: token() });
+}
+export async function storyFinish(run, ending, hits) {
+  if (!account.loggedIn || !run) return { status: 'guest' };
+  return takeCm(await call('pingpong_commute_story_finish', { p_token: token(), p_run: run, p_ending: ending, p_hits: hits }));
+}
 // 52: 차 뽑기 { status: ok | coins | all, car, new, refund } · 입양 { status: ok | coins | owned, price } · 태우기·이름
 export async function commuteGacha() {
   if (!account.loggedIn) return { status: 'guest' };
