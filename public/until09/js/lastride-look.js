@@ -589,8 +589,10 @@ function car(col, haz, van) {
 }
 const pool = { mv: [0x7a2c2e, 0x8b93a2, 0x2f4a72, 0x3c3f49, 0xa9a08e, 0x274a44].map((c, i) => car(c, 0, i === 3 || i === 4)), st: [0x7f8794, 0x35507a, 0x5b3a34, 0x6f7a6a].map((c, i) => car(c, 1, i === 3)) };
 
+for (let k = 0; k < 3; k++) for (let i = 0; i < 6; i++) { const m = pool.mv[i].clone(); pool.mv.push(m); pool.mv[i].parent.add(m); } // 막히는 시내: 같은 모양을 나눠 써서 24대까지
+
 // 번짐 빛 (가로등·미등·신호) — 점 묶음 한 번
-const GL = 48, gPos = new Float32Array(GL * 3), gCol = new Float32Array(GL * 4), glow = (() => {
+const GL = 110, gPos = new Float32Array(GL * 3), gCol = new Float32Array(GL * 4), glow = (() => {
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(gPos, 3)); g.setAttribute('aC', new T.BufferAttribute(gCol, 4));
     const p = new T.Points(g, mat(`attribute vec4 aC;varying vec3 vC;void main(){vC=aC.rgb;vec4 v=viewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;gl_PointSize=min(260.,aC.a*620./max(1.,-v.z));vC*=exp(v.z*.003);}`,
         `varying vec3 vC;void main(){float r=length(gl_PointCoord-.5)*2.;float a=max(0.,1.-r);gl_FragColor=vec4(vC*(a*a*a*.7+smoothstep(.16,.05,r)*.8),1.);}`, { transparent: true, blending: T.AdditiveBlending, depthWrite: false }));
@@ -851,7 +853,8 @@ function frame(st) {
     gi = 0; if (SCENES[cur].lamp && cur !== 'office') for (let i = 0; i < 9; i++) for (const s of [-1, 1]) spot(s * 8.1, 7.6, -(i * 40) + (st.d % 40), 1, 0.60, 0.25, 5.2);
     for (const k in pool) for (const m of pool[k]) m.visible = false; const n = { mv: 0, st: 0 };
     for (const c of st.cars) { const z = st.d - c.d, k = c.haz ? 'st' : 'mv'; if (z > 7 || z < -420) continue; const m = pool[k][(c.id || 0) % pool[k].length]; if (m.visible) continue; m.visible = true; m.position.set(c.x, 0, z); m.rotation.y = c.r || 0; const cs = Math.cos(c.r || 0), sn = Math.sin(c.r || 0), b = U.uBlink.value, br = c.brake ? 1.7 : 1, hz = c.haz || c.hz;
-        for (const s of [-0.6, 0.6]) spot(c.x + s * cs + 2.3 * sn, 0.8, z + 2.35 * cs - s * sn, 1, hz ? 0.5 * b : 0.12, hz ? 0.08 : 0.06, hz ? Math.max(1.5 * b, c.brake ? 1.3 : 0) : 1.1 * br); }
+        for (const s of [-0.6, 0.6]) spot(c.x + s * cs + 2.3 * sn, 0.8, z + 2.35 * cs - s * sn, 1, hz ? 0.5 * b : 0.12, hz ? 0.08 : 0.06, hz ? Math.max(1.5 * b, c.brake ? 1.3 : 0) : 1.1 * br);
+        if (c.sig && Math.sin(st.t * 10.5) > -.15) spot(c.x + c.sig * .86 * cs + 2.3 * sn, 0.86, z + 2.3 * cs - c.sig * .86 * sn, 1, .52, .08, 2.3); } // 깜빡이
     if (signal.visible) spot(-0.78, 6.5, sz + 0.4, 1, 0.14, 0.07, 4.2 * st.red);
     if (home.visible) { const z = home.position.z + 0.4; spot(-2.6, 3.4, z, 1, 0.66, 0.26, 7 + st.stopZ * 0.05); U.uPt.value.set(-2.6, 2.4, z + 3, 1.5); U.uPc.value.set(1, 0.62, 0.26); }
     if (cur === 'store') { U.uPt.value.set(10.5, 2.2, -8.4, 1.5); U.uPc.value.set(1, 0.88, 0.66); }
