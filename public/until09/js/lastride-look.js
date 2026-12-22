@@ -52,9 +52,9 @@ const SCENES = {
 };
 const v3 = () => ({ value: new T.Vector3() });
 const U = { uT: { value: 0 }, uD: { value: 0 }, uX: { value: 0 }, uOff: { value: 0 }, uRed: { value: 0 }, uRedZ: { value: -400 }, uBlink: { value: 0 }, uN: { value: NOISE }, uAsp: { value: 16 / 9 }, uSg: { value: null }, uLm: { value: new Array(12).fill(1) }, uNt: { value: 1 },
-    uFog: v3(), uGlow: v3(), uLo: v3(), uHi: v3(), uSky: { value: new T.Vector2() }, uSt: { value: 0 }, uStc: { value: 1 }, uMtn: { value: 0 }, uWh: { value: 0 }, uFk: { value: 1 }, uLamp: { value: 1 }, uShop: { value: 0 }, uCov: { value: .8 }, uIn: { value: 0 }, uSn: { value: new T.Vector2() }, uSkyW: { value: 0 }, uCa: { value: 0 }, uPt: { value: new T.Vector4() }, uPc: v3(), uBm: { value: 1 }, uClip: { value: new T.Vector3(-1e6, 1e6, 1) }, uYw: { value: 0 } };
+    uFog: v3(), uGlow: v3(), uLo: v3(), uHi: v3(), uSky: { value: new T.Vector2() }, uSt: { value: 0 }, uStc: { value: 1 }, uMtn: { value: 0 }, uWh: { value: 0 }, uFk: { value: 1 }, uLamp: { value: 1 }, uShop: { value: 0 }, uCov: { value: .8 }, uIn: { value: 0 }, uSn: { value: new T.Vector2() }, uSkyW: { value: 0 }, uCa: { value: 0 }, uPt: { value: new T.Vector4() }, uPc: v3(), uBm: { value: 1 }, uClip: { value: new T.Vector3(-1e6, 1e6, 1) }, uYw: { value: 0 }, uVil: { value: 1 } };
 const LIB = `
-uniform float uT,uD,uX,uOff,uRed,uRedZ,uBlink,uFk,uLamp,uShop,uCov; uniform sampler2D uN; uniform vec3 uFog,uGlow,uPc; uniform vec4 uPt; uniform float uBm,uYw; uniform vec3 uClip;
+uniform float uT,uD,uX,uOff,uRed,uRedZ,uBlink,uFk,uLamp,uShop,uCov; uniform sampler2D uN; uniform vec3 uFog,uGlow,uPc; uniform vec4 uPt; uniform float uBm,uYw,uVil; uniform vec3 uClip;
 bool cut(float z){float s=uClip.z*(uD-z);return s<uClip.x||s>uClip.y;} // 이 풍경이 있는 길 구간(m) 밖인가 (z: 앞 화면 1, 룸미러 -1)
 const vec3 AMB=vec3(1.,.66,.32);
 uniform float uLm[12],uNt;float lmp(float z){return uLm[int(clamp(floor((mod(uD,40.)-z)/40.+.5),0.,11.))];} // 가로등 하나하나의 밝기(다리에서 하나씩 꺼짐)
@@ -101,7 +101,7 @@ void main(){vC=aC;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=mat3(modelMat
  vec3 a=mix(vC.rgb,vec3(.74,.80,.90),sn*step(vC.a,.5)*clamp(uCov+.05,0.,1.));
  vec3 c=a*(vec3(.24,.30,.44)*uNt*(.65+.45*n.y)+lightAt(vW)*(.55+.45*max(0.,max(n.y,n.z))));
  c=min(c,.45+(c-.45)*.42*step(.45,c));
- float g=vC.a;if(g>3.5)c=vC.rgb*mix(.10,1.35,lmp(vW.z));else if(g>2.5)c=mix(vC.rgb*.12,vec3(1.35,.22,.12),uRed);else if(g>1.5)c=mix(vC.rgb*.25,vec3(1.4,.62,.12),uBlink);else if(g>.5)c=vC.rgb*1.35;
+ float g=vC.a;if(g>3.5)c=vC.rgb*mix(.10,1.35,lmp(vW.z));else if(g>2.5)c=mix(vC.rgb*.12,vec3(1.35,.22,.12),uRed);else if(g>1.5)c=mix(vC.rgb*.25,vec3(1.4,.62,.12),uBlink);else if(g>1.1)c=vC.rgb*mix(.05,1.35,uVil);else if(g>.5)c=vC.rgb*1.35; // 1.2 = 동네 창문(정전되면 꺼짐)
  gl_FragColor=vec4(fogIt(c,vW,g>.5?.0021:.0042),1.);}`);
 
 // 하늘 + 산 + 다가오는 하얀 벽
@@ -247,11 +247,10 @@ const outM = rep(320, 3, (b, o, k) => {
         for (let i = 0; i < 7; i++) { // 박공지붕 집
             const w = 7 + rnd() * 4, h = 2.8 + rnd() * 2.6, d = 7 + rnd() * 5, x = s * (22 + rnd() * 46), z = o - 20 - i * 44 - rnd() * 20; b.box(w, h, d, x, h / 2, z, [0x3b3a44, 0x46424a, 0x353d4e][i % 3]);
             const r = new T.Shape(); r.moveTo(-w / 2 - 0.5, 0); r.lineTo(w / 2 + 0.5, 0); r.lineTo(0, 2.2); r.closePath(); b.add(new T.ExtrudeGeometry(r, { depth: d + 1, bevelEnabled: false }), new T.Matrix4().makeTranslation(x, h, z - d / 2 - 0.5), 0xaab4c8);
-            if (rnd() < 0.6) for (const e of [-1, 1]) if (rnd() < 0.75) b.box(1.7, 1.2, 0.06, x + e * w * 0.24, 1.7, z + d / 2 + 0.04, 0xffb45e, 1);
+            if (rnd() < 0.6) for (const e of [-1, 1]) if (rnd() < 0.75) b.box(1.7, 1.2, 0.06, x + e * w * 0.24, 1.7, z + d / 2 + 0.04, 0xffb45e, 1.2);
         }
         if (k < 2) for (let i = 0; i < 9; i++) tree(b, s * (12.5 + rnd() * 16), o - 15 - i * 34 - rnd() * 16, 5 + rnd() * 5);
     }
-    for (let z = 0; z < 320; z += 40) { b.box(0.24, 9.6, 0.24, 13.2, 4.8, o - z, 0x33343e); b.box(2.4, 0.14, 0.14, 13.2, 8.9, o - z, 0x33343e); if (k < 2) for (const x of [12.1, 13.2, 14.3]) for (let i = 0; i < 5; i++) { const y = t => 8.95 - 4.4 * t * (1 - t), a = i / 5, e = (i + 1) / 5; b.rod(V(x, y(a), o - z - a * 40), V(x, y(e), o - z - e * 40), 0.018, 0x1b1d26); } }
 });
 const photo = (cv, w, h, k) => { const t = new T.CanvasTexture(cv); t.anisotropy = 4; const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.ShaderMaterial({ uniforms: Object.assign({}, U, { uM: { value: t }, uK: { value: k } }), side: T.DoubleSide, vertexShader: LIB + `varying vec2 vU;varying vec3 vW;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`, fragmentShader: LIB + `uniform sampler2D uM;uniform float uK;varying vec2 vU;varying vec3 vW;void main(){vec4 c=texture2D(uM,vU);if(c.a<.5)discard;gl_FragColor=vec4(fogIt(c.rgb*uK,vW,.0021),1.);}` })); m.frustumCulled = false; return m; };
 // 갈림길: 길 위 큰 초록 표지판 (칸을 직접 고름). 엄마와 통화 안 했으면 셋째 칸은 눈에 덮여 안 보임
@@ -801,7 +800,7 @@ function rearView(st) {
     for (let i = 0; i < 12; i++) U.uLm.value[i] = st.lb ? st.lb[i] : 1;
     signal.visible = gate.visible = shop.visible = shut.visible = home.visible = false; snowGeo.instanceCount = Math.min(sn, 700); for (const [m, p] of reps) m.position.z = (p - st.d % p) % p;
     gi = 0; const z0 = (40 - st.d % 40) % 40; if (lampM.visible) for (let i = 0; i < 9; i++) for (const s of [-1, 1]) { const l = U.uLm.value[i]; if (l > .02 && z0 - i * 40 < -4 && inSpan(lampM, st.d + z0 - i * 40)) spot(s * 8.1, 7.6, z0 - i * 40, l, .60 * l, .25 * l, 5.2); }
-    for (const k in pool) for (const m of pool[k]) m.visible = false;
+    FALL.draw(st, -1); for (const k in pool) for (const m of pool[k]) m.visible = false;
     for (const c of st.cars) { const z = c.d - st.d; if (z > -3 || z < -140) continue; const k = c.haz && !c.dim ? 'st' : 'mv', m = pool[k][(c.id || 0) % pool[k].length]; if (m.visible) continue;
         m.visible = true; m.position.set(c.x, 0, z); m.rotation.y = Math.PI - (c.r || 0); if (c.dim) continue; const cs = Math.cos(c.r || 0), sn2 = Math.sin(c.r || 0), e = cs > 0 ? 1 : -1, b = Math.sin(st.t * (c.bs || 5.2) + (c.ph || 0)) > -.1 ? 1 : .05, hz = c.haz || c.hz; if (k === 'st') m.material.uniforms.uBlink.value = b;
         for (const s of [-.62, .62]) hz ? spot(c.x + s * cs - e * 2.35 * sn2, .75, z + e * 2.35 * cs + s * sn2, 1, .5 * b, .08, 3.4 * b) : spot(c.x + s * cs - 2.35 * sn2, .68, z + 2.35 * cs + s * sn2, 1, .86, .62, 5.5); } // 따라오는 차 = 전조등, 버려진 차 = 비상등
@@ -856,7 +855,8 @@ addEventListener('resize', resize); resize();
 
 /* ───────── 장면 바꾸기 · 매 프레임 ───────── */
 shut.rotation.y = 1.25; // 길 왼쪽에 비스듬히
-const SHOW = { table: [ground, dining], room: [river, ...apts, room], office: [...city, signM, office], shut: [ground, shut], city: [...city, cityM, signM, lampM], out: [ground, outM, lampM], cross: [ground, outM, lampM, gate], bridge: [river, ...apts, bridge, lampM], store: [ground, shop], last: [ground, home] };
+const FALL = window.LRFall({ T, U, LIB, mat, solid, Bag, reps, cityL, spot, scene }); // 무너지는 연출: lastride-fall.js
+const SHOW = { table: [ground, dining], room: [river, ...apts, room], office: [...city, signM, office], shut: [ground, shut], city: [...city, cityM, signM, lampM], out: [ground, outM, FALL.poles, lampM], cross: [ground, outM, FALL.poles, lampM, gate], bridge: [river, ...apts, bridge, lampM], store: [ground, shop], last: [ground, home] };
 const tmp = new T.Vector3(), tmpY = new T.Vector3(0, 1, 0); let cur = 'bridge', base = null;
 function setScene(n, o = {}) {
     cur = n; const c = SCENES[n]; base = c; for (const k in SHOW) for (const m of SHOW[k]) m.visible = false; for (const m of SHOW[n]) m.visible = true;
@@ -869,7 +869,7 @@ function setScene(n, o = {}) {
 }
 /* ── 이어지는 길: 시내 → 외곽 → … → 마지막 길을 한 번도 끊지 않고 달림 ──
    st.segs = [{ name, from, to }] 길 위의 풍경 구간(m) · st.mk = { gate, shut, shop, home } 하나뿐인 것이 선 자리(m) · st.bl = { from, to, a, b } 하늘·안개·눈이 a~b m 사이에서 서서히 바뀜 */
-const LAND = { city: [...city, cityM, signM, lampM], out: [ground, outM, lampM], cross: [ground, outM, lampM], bridge: [river, ...apts, bridge, lampM], shut: [ground], store: [ground], last: [ground] }, lands = [...new Set(Object.values(LAND).flat())], ALL = [-1e6, 1e6];
+const LAND = { city: [...city, cityM, signM, lampM], out: [ground, outM, FALL.poles, lampM], cross: [ground, outM, FALL.poles, lampM], bridge: [river, ...apts, bridge, lampM], shut: [ground], store: [ground], last: [ground] }, lands = [...new Set(Object.values(LAND).flat())], ALL = [-1e6, 1e6];
 for (const m of lands) { m.span = ALL; m.onBeforeRender = () => { U.uClip.value.x = m.span[0]; U.uClip.value.y = m.span[1]; m.material.uniformsNeedUpdate = true; }; m.onAfterRender = () => { U.uClip.value.x = -1e6; U.uClip.value.y = 1e6; m.material.uniformsNeedUpdate = true; }; }
 const inSpan = (m, d) => d >= m.span[0] && d <= m.span[1];
 function span(st, dir) { // 지금 보이는 구간의 풍경만 켬. dir 1 앞 · -1 룸미러
@@ -900,7 +900,7 @@ function frame(st) {
     const sz = -st.stopZ - 17; U.uRedZ.value = sz; signal.position.z = sz; signal.visible = !!st.signal && sz < 5; for (const [m, p] of reps) m.position.z = st.d % p;
     if (st.road) { const on = (o, x, at, ok = 1) => { const z = st.d - at; o.visible = ok && at != null && z < 14 && z > -460; o.position.set(x, 0, z); }, M = st.mk; on(gate, 0, M.gate); on(shut, -17.5, M.shut); on(shop, 12.6, M.shop); on(home, -1, M.home, cur === 'last' && !st.noHome && U.uFk.value > 3.4); }
     gi = 0; if (st.road && lampM.visible) for (let i = 0; i < 9; i++) for (const s of [-1, 1]) { const l = st.lm ? st.lm[i] : 1; if (l > .02 && inSpan(lampM, st.d - st.d % 40 + i * 40)) spot(s * 8.1, 7.6, -(i * 40) + (st.d % 40), l, 0.60 * l, 0.25 * l, 5.2); }
-    for (const k in pool) for (const m of pool[k]) m.visible = false; const fk = U.uFk.value, far = fk > 3 ? -150 : fk > 2 ? -260 : -420, ow = st.road ? LK.ow : 0;
+    FALL.draw(st, 1); for (const k in pool) for (const m of pool[k]) m.visible = false; const fk = U.uFk.value, far = fk > 3 ? -150 : fk > 2 ? -260 : -420, ow = st.road ? LK.ow : 0;
     for (const c of st.cars) { const z = st.d - c.d, k = c.haz && !c.dim ? 'st' : 'mv'; if (z > 7 || z < far) continue; const m = pool[k][(c.id || 0) % pool[k].length]; if (m.visible) continue; m.visible = true; m.position.set(c.x, 0, z); m.rotation.y = c.r || 0; const cs = Math.cos(c.r || 0), sn = Math.sin(c.r || 0), b = Math.sin(st.t * (c.bs || 5.2) + (c.ph || 0)) > -.1 ? 1 : .05, le = cs < 0 ? -2.35 : 2.35,  br = c.brake ? 1.7 : 1, hz = (c.haz && !c.dim) || c.hz, big = mix(1, .75 + Math.min(1, Math.max(0, (-z - 8) / 28)) * (.75 + 1.1 * (st.gust || 0)), ow); // 눈보라에선 비상등이 번져 보임
         if (k === 'st') m.material.uniforms.uBlink.value = b;
         if (c.dim) { for (const s of [-0.6, 0.6]) spot(c.x + s * cs + le * sn, 0.8, z + le * cs - s * sn, .5, .05, .03, .8); continue; }
@@ -971,5 +971,5 @@ function closeUp(k) {
 }
 /* 고개를 돌리면 폰도 오른쪽으로 비켜남(px) */
 const phoneDx = k => k > 0 ? uiAt(new T.Vector3(1378, 796, 0))[0] - (cover.x + 1378 * cover.s) : 0;
-window.LRLook = { warm, phoneDx, setScene, enter, prep, frame, wreck, spotOf, drawSign, takeItem: k => { if (items[k]) { items[k].visible = false; dashItems[k].visible = true; } }, SCENES, renderer, resize };
+window.LRLook = { warm, phoneDx, setScene, enter, prep, fall: FALL, frame, wreck, spotOf, drawSign, takeItem: k => { if (items[k]) { items[k].visible = false; dashItems[k].visible = true; } }, SCENES, renderer, resize };
 })();
