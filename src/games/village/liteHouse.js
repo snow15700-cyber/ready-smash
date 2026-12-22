@@ -122,7 +122,7 @@ function snowSheet(x0, x1, L, r, flat) {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
 }
-function skylightAt(P, k, x, z) { P.box(k, 0.66, 0.16, 0.82, 0x5d6470, x, 0.12, z); const g = quads([[x, -z, 0.5, 0.66, 0xffe3a0, 0xffb765, 0.21]]).rotateX(-Math.PI / 2); P.put('glow', g, null); }
+function skylightAt(P, k, x, z) { P.box(k, 0.66, 0.16, 0.82, 0x5d6470, x, 0.12, z); const g = quads([[x, -z, 0.5, 0.66, 0xffe3a0, 0xffb765, 0.24]]).rotateX(-Math.PI / 2); P.put('glow', g, null); }
 
 function gable(P, k, at, r, snow, x0, z0, x1, z1, o) {
   const alongX = o.along === 'x', len = (alongX ? x1 - x0 : z1 - z0) + T * 2, half = (alongX ? z1 - z0 : x1 - x0) / 2 + T, rise = o.rise, ang = Math.atan2(rise, half), top = WALL_H + rise;
@@ -147,10 +147,10 @@ function gable(P, k, at, r, snow, x0, z0, x1, z1, o) {
     if (!kind) return;
     const dir = i ? -1 : 1, hl = cut.includes(1) ? half - T - 0.005 : half, hr = cut.includes(-1) ? half - T - 0.005 : half, yAt = (d) => Math.max(0, rise * (1 - d / half) - 0.04);
     P.at.copy(mul(g, M4(dir * (len / 2 - T / 2), WALL_H, 0, Math.PI / 2))); // 세모: −x = 판 1 쪽
-    P.put(k, tri2([[-hl, -0.02], [hr, -0.02], [hr, yAt(hr)], [0, rise - 0.04], [-hl, yAt(hl)]], T), o.wall ?? COL.cream);
-    if (kind === 'wall' || inner.includes(i)) return; const z = dir * (T / 2 + 0.01), c = kind === 'glass' ? 0x4a5363 : TIM;
-    if (kind === 'glass') { const xl = -hl + 0.25, xr = hr - 0.25, m = curtain(P, xl, xr, (x) => 0.1 + (rise - 0.3) * Math.max(0, x < 0 ? 1 - x / xl : 1 - x / xr), () => 0.1, r, { gap: 0 }); if (dir < 0) m.rotateY(Math.PI); P.put('glow', m, null, 0, 0, z - dir * 0.014); }
-    const bar = (ax, ay, bx, by, w = 0.11) => P.box(k, Math.hypot(bx - ax, by - ay), w, 0.05, c, (ax + bx) / 2, (ay + by) / 2, z + dir * 0.02, 0, 0, Math.atan2(by - ay, bx - ax));
+    P.put(k, tri2([[-hl, -0.02], [hr, -0.02], [hr, yAt(hr)], [0, rise - 0.04], [-hl, yAt(hl)]], T + 0.04), o.wall ?? COL.cream);
+    if (kind === 'wall' || inner.includes(i)) return; const z = dir * (T / 2 + 0.03), c = kind === 'glass' ? 0x4a5363 : TIM;
+    if (kind === 'glass') { const xl = -hl + 0.25, xr = hr - 0.25, m = curtain(P, xl, xr, (x) => 0.1 + (rise - 0.3) * Math.max(0, x < 0 ? 1 - x / xl : 1 - x / xr), () => 0.1, r, { gap: 0 }); if (dir < 0) m.rotateY(Math.PI); P.put('glow', m, null, 0, 0, z + dir * 0.016); }
+    const bar = (ax, ay, bx, by, w = 0.11) => P.box(k, Math.hypot(bx - ax, by - ay), w, 0.05, c, (ax + bx) / 2, (ay + by) / 2, z + dir * 0.045, 0, 0, Math.atan2(by - ay, bx - ax));
     bar(-hl, 0.05, hr, 0.05); bar(0, 0, 0, rise - 0.06); if (kind === 'timber') { bar(-Math.min(hl, half * 0.55), 0.05, 0, rise * 0.55); bar(Math.min(hr, half * 0.55), 0.05, 0, rise * 0.55); } else bar(-half * 0.6, rise * 0.4, half * 0.6, rise * 0.4, 0.07);
   });
   return { g, len, top, rise, half };

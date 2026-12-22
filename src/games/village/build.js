@@ -39,7 +39,8 @@ function sweep(P, key, id, pts, cuts) {
   const pos = [], col = [], c = new THREE.Color(), n = pts.length;
   const nor = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return [-dz / l, dx / l]; });
   if (id === 'ring') nor[0] = nor[n - 1] = [0, 1].map((k) => nor[1][k]);
-  const at = (i, o, y) => [pts[i][0] + nor[i][0] * o, pts[i][2] + y, pts[i][1] + nor[i][1] * o];
+  const low = ['ring', 't1', 't2'].includes(id) ? 0 : 0.03; // 갈라지는 길은 둥근 길보다 살짝 낮게 (만나는 곳에서 같은 높이로 겹치면 깜빡임)
+  const at = (i, o, y) => [pts[i][0] + nor[i][0] * o, pts[i][2] + y - (y === 0.03 ? low : 0), pts[i][1] + nor[i][1] * o];
   const onBridge = (z) => id === 'plaza' && z > BRIDGE[0] - 1 && z < BRIDGE[1] + 1;
   let i = 0;
   while (i < n - 1) {
@@ -62,10 +63,10 @@ function sweep(P, key, id, pts, cuts) {
   P.frame(0, 0, 0); P.put(key, g, null);
   for (let d = 2; d < n - 3; d += 4) { // 가운데 점선
     const o = nearRoad(pts[d][0], pts[d][1], id); if (o && o.d < 6) continue;
-    const a = pts[d], b = pts[d + 1]; P.box(key, 0.14, 0.02, 1.6, C.line, (a[0] + b[0]) / 2, (a[2] + b[2]) / 2 + 0.035, (a[1] + b[1]) / 2, Math.atan2(b[0] - a[0], b[1] - a[1]), -Math.atan2(b[2] - a[2], 1.5));
+    const a = pts[d], b = pts[d + 1]; P.box(key, 0.14, 0.02, 1.6, C.line, (a[0] + b[0]) / 2, (a[2] + b[2]) / 2 + 0.065, (a[1] + b[1]) / 2, Math.atan2(b[0] - a[0], b[1] - a[1]), -Math.atan2(b[2] - a[2], 1.5));
   }
 }
-function crosswalk(P, key, x, y, z, ry) { P.frame(x, y, z, ry); for (let i = -2; i <= 2; i++) P.box(key, 0.5, 0.02, 2.8, C.line, i * 0.95, 0.045, 0, 0); } // 줄은 차 가는 쪽으로
+function crosswalk(P, key, x, y, z, ry) { P.frame(x, y, z, ry); for (let i = -2; i <= 2; i++) P.box(key, 0.5, 0.02, 2.8, C.line, i * 0.95, 0.07, 0, 0); } // 줄은 차 가는 쪽으로 · 길보다 4~5cm 위 (더 붙이면 멀리서 깜빡임)
 
 /* 땅: 호수 가운데에서 퍼지는 그물 (둥근 길과 결이 맞음) — 층 경계·길 둘레만 촘촘하게 */
 function* terrain() {
@@ -94,7 +95,7 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
   let home = null, homeYaw = 0;
   const root = new THREE.Group(); root.name = 'winter-village'; scene.add(root);
   const P = new Pile(), rnd = seeded(5);
-  const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON }), glowMat = new THREE.MeshBasicMaterial({ vertexColors: true }), fireMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+  const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON }), glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -2 }), fireMat = new THREE.MeshBasicMaterial({ vertexColors: true });
   const landMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const mesh = (g, m, cast = true, recv = true) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = recv; o.matrixAutoUpdate = false; root.add(o); return o; };
   const boxes = []; // 걷기 막는 곳 { x, z, rot, x0, x1, z0, z1 }

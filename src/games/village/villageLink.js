@@ -22,6 +22,7 @@ export function openVillage(o) {
     known = new Set(list.map((p) => p.id));
     if (!fresh.length) return;
     askT = performance.now() + ASK; asked = 0;
+    if (o.view()?.sled()?.on) setTimeout(() => o.view()?.sled()?.again(), 600);
     // 내가 막 왔으면 내 자리를 보냄 · 원래 있던 사람들 중에선 한 명(id가 가장 작은 사람)만 모두의 자리를 알려 줌 (PC 시계는 서로 달라서 온 시각으로 안 고름)
     if (!was.size && performance.now() - openT < 3000) { walker.reset(); return; }
     if (![...was].some((id) => id < me.id && known.has(id))) setTimeout(() => { const l = link && o.view()?.whereAll(me.id); if (l) link.send({ k: 'vs', l }); }, 400);
@@ -39,6 +40,7 @@ export function openVillage(o) {
       }
       return;
     }
+    if (m.k === 'sl') { v.sled()?.onMsg('v:' + p.id, m); return; }
     if (m.k === 'pq') { if (Array.isArray(m.ids) && m.ids.includes(me.id)) walker.reset(); return; }
     const now = performance.now(), key = m.k + p.id;
     if (now - (got.get(key) ?? -9e9) < 1300) return;
@@ -54,9 +56,9 @@ export function openVillage(o) {
     const now = performance.now(), v = o.view();
     if (document.hidden) { hideT ||= now; if (now - hideT > HIDDEN) shut(); return; }
     if (hideT) { if (now - hideT > HIDDEN) act = now; hideT = 0; if (!link) open(); }
-    if (now - act > IDLE && !v?.walkInfo().moving) { shut(); return; }
+    if (now - act > IDLE && !v?.walkInfo().moving && !v?.walkInfo().ride) { shut(); return; }
     if (!v || !link || !people.length) { walker.reset(); return; } // 혼자면 안 보냄
-    walker.tick(v.walkInfo(), v.walkAhead, now);
+    const w = v.walkInfo(); if (w.ride) walker.reset(); else walker.tick(w, v.walkAhead, now); // 🛷 썰매 타는 동안은 안 보냄 (sledRide.js가 똑같이 계산)
     if (askT && now > askT) { // 아직 자리를 모르는 사람에게만 (두 번까지)
       const ids = people.filter((p) => v.isFresh('v:' + p.id)).map((p) => p.id).slice(0, 40);
       if (ids.length) link.send({ k: 'pq', ids });

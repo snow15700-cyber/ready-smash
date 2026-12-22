@@ -60,7 +60,7 @@ export function* buildSpots(P, boxes, puffs) {
     for (const [x, z, r] of [[-7, -9.5, 0.4], [-4.4, -11.6, -0.3], [6.4, -10.6, 0.1], [9.2, -8.2, -0.9]]) penguin(P, k, x, z, r, LAKE_Y - LAKE_Y);
   } yield '스케이트장';
 
-  // 🛷 눈썰매 언덕: 얼음 미끄럼길 2줄 + 출발대 + 오르는 계단 + 멈춤 눈벽
+  // 🛷 눈썰매 언덕 (타는 썰매 2대는 sledRide.js): 얼음 미끄럼길 2줄 + 출발대 + 오르는 계단 + 멈춤 눈벽
   { const k = 'sled', s = SPOTS.sled, ry = s.run * D, cs = Math.cos(ry), sn = Math.sin(ry), W = (x, z) => [s.x + x * cs + z * sn, s.z - x * sn + z * cs], G = (x, z) => groundY(...W(x, z)), pos = [], col = [], c = new THREE.Color();
     P.frame(0, 0, 0); const row = [[-1.75, -0.35], [-1.45, 0.42], [-1.15, 0.42], [-0.95, 0.13], [0.95, 0.13], [1.15, 0.42], [1.45, 0.42], [1.75, -0.35]];
     const V = (lx, i, z) => { const [x, z2] = W(lx + row[i][0], z); return [x, G(lx, z) + row[i][1], z2]; };
@@ -70,8 +70,8 @@ export function* buildSpots(P, boxes, puffs) {
     F(0, -0.6); P.box(k, 7.6, 0.6, 3.2, C.wood2, 0, -0.12, 0); P.box(k, 7.7, 0.06, 0.3, C.wood, 0, 0.2, 1.4); for (const x of [-4, 0, 4]) post(P, k, x, 1.3, 3.1); // 출발대
     P.box(k, 8.6, 0.5, 0.14, C.blue, 0, 2.95, 1.3); P.box(k, 8.7, 0.16, 0.34, C.snow, 0, 3.27, 1.3); for (let i = 0; i < 15; i++) P.put(k, new THREE.ConeGeometry(0.22, 0.42, 3).rotateX(Math.PI).scale(1, 1, 0.12), [C.red, C.yellow, C.snow, C.green][i % 4], -3.8 + i * 0.54, 2.5, 1.3);
     for (const x of [-2, 2]) { P.put('glow', new THREE.CircleGeometry(0.17, 12), C.warm, x, 2.95, 1.38); P.put('glow', new THREE.CircleGeometry(0.17, 12), C.warm, x, 2.95, 1.22, Math.PI); } block(-4.2, -3.8, 1.1, 1.5); block(3.8, 4.2, 1.1, 1.5); block(-0.2, 0.2, 1.1, 1.5);
-    for (const [x, z, c2] of [[-3.1, -0.7, C.red], [-1.9, -0.8, C.yellow], [1.6, -0.6, C.blue]]) sled(P, k, x, 0.18, z, 0.15, 0, c2); snowman(P, k, 3.2, -0.6, -0.3, 0.9, 1, 0.18);
-    const tilt = (z) => Math.atan2(G(0, z - 0.6) - G(0, z + 0.6), 1.2); for (const [x, z, c2] of [[2, 9.5, C.orange], [-2, 22, C.green]]) { F(x, z); sled(P, k, 0, 0.13, 0, 0, tilt(z), c2); }
+    for (const [x, z, c2] of [[-3.3, -1.0, C.yellow]]) sled(P, k, x, 0.18, z, 0.15, 0, c2); snowman(P, k, 3.2, -0.6, -0.3, 0.9, 1, 0.18);
+    const tilt = (z) => Math.atan2(G(0, z - 0.6) - G(0, z + 0.6), 1.2); for (const [x, z, c2] of [[5.4, 11, C.orange], [-5.4, 19, C.green]]) { F(x, z); sled(P, k, 0, 0.13, 0, 0, tilt(z), c2); }
     for (let z = 4; z < 26; z += 4.4) for (const x of [-4.2, 4.2]) { F(x, z); P.cyl(k, 0.03, 0.03, 1.5, C.iron, 0, 0.7, 0, 5); P.put(k, new THREE.ConeGeometry(0.24, 0.5, 3).rotateZ(-Math.PI / 2).scale(1, 1, 0.12), x < 0 ? C.red : C.blue, 0.26, 1.3, 0); }
     for (let i = 0; i < 9; i++) { const a = (i - 4) * 0.2, x = Math.sin(a) * 7, z = 22.8 + Math.cos(a) * 7; F(x, z, a); P.put(k, new THREE.TorusGeometry(0.42, 0.2, 5, 10), [C.red, C.yellow, C.blue][i % 3], 0, 0.5, 0); P.put(k, ball(0.75, 7, 4).scale(1.2, 0.7, 0.8), C.snow, 0, 0.1, 0.6); block(-0.7, 0.7, -0.3, 1); } // 멈춤 눈벽 + 튜브
     F(-6, 23); snowman(P, k, 0, 0, 0.9, 1.05, 0); block(-0.4, 0.4, -0.4, 0.4);
