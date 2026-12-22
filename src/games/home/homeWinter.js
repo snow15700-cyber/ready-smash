@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { buildWinterVillage, snowfall, Pile } from '../village/build.js';
 import { liteHouse } from '../village/liteHouse.js';
 import { makeSky } from '../village/sky.js';
+import { TOON } from '../../outfits.js';
 import { HOUSE_PLANS } from './plans.js';
 
 const FLOOR = 0.2; // 집 바닥이 땅보다 높은 만큼 (이웃 집 받침과 같음)
@@ -30,13 +31,17 @@ export async function buildHomeWinter(planId, start, alive = () => true) {
   { const P = new Pile(); liteHouse(P, 'm', plan.id, world.home, { seed: 1, withGarage: true });
     const g = mergeGeometries(P.k.get('m')); for (const l of P.k.values()) l.forEach((q) => q.dispose());
     const o = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); o.castShadow = true; o.matrixAutoUpdate = false; scene.add(o); }
+  // 🚶 밖에 나갔을 때 보는 내 집: 이웃 집과 같은 가벼운 겉모습 (안에 있을 땐 진짜 집을 그리므로 숨김)
+  const shell = new THREE.Group(); shell.visible = false; scene.add(shell);
+  { const P = new Pile(); liteHouse(P, 'm', plan.id, world.home, { seed: 1, withGarage: true });
+    for (const [k, gs] of P.k) { const o = new THREE.Mesh(mergeGeometries(gs), k === 'glow' ? world.glow : new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON })); gs.forEach((q) => q.dispose()); o.receiveShadow = k !== 'glow'; o.matrixAutoUpdate = false; shell.add(o); } }
   sky.bind(world);
   // 집 좌표 → 마을 좌표
   const toVillage = world.home.clone().multiply(new THREE.Matrix4().makeTranslation(0, FLOOR, 0)).multiply(new THREE.Matrix4().makeRotationY(-world.homeYaw));
   const cam = new THREE.PerspectiveCamera(); cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = false;
   const size = new THREE.Vector2();
   return {
-    scene, world, sky, toVillage, cam, camFar: 900,
+    scene, world, sky, shell, toVillage, cam, camFar: 900,
     setTime: (kind, now) => { if ((kind || 'day') !== sky.kind) sky.setTime(kind, now); },
     tick(now, dt) { sky.tick(dt, now); },
     draw(ren, camera, now) {
@@ -47,6 +52,8 @@ export async function buildHomeWinter(planId, start, alive = () => true) {
       const px = ren.getDrawingBufferSize(size).y / 700; snow.tick(now, cam, px); world.smoke.tick(now, px);
       ren.render(scene, cam);
     },
+    // 밖에 있을 때: 카메라가 이미 마을 좌표
+    drawOut(ren, camera, now) { const px = ren.getDrawingBufferSize(size).y / 700; snow.tick(now, camera, px); world.smoke.tick(now, px); ren.render(scene, camera); },
     dispose() {
       sky.sun.shadow.map?.dispose();
       scene.traverse((o) => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); } }); // 만화 단계 그림(gradientMap)은 같이 쓰는 것이라 그대로

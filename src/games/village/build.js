@@ -192,7 +192,7 @@ export function* buildWinterVillage(scene, mine = null) {
   const halo = halos([...lamps.map(([x, y, z]) => new THREE.Vector3(x, y + 3.94, z)), ...P.halo]); root.add(halo);
   yield '가로등';
   const smoke = chimneySmoke(smokes); root.add(smoke);
-  return { root, boxes, smoke, glow: glowMat, pool: P.poolMesh, halo, home, homeYaw };
+  return { root, boxes, smoke, glow: glowMat, pool: P.poolMesh, halo, home, homeYaw, myLot: mine?.lot ?? null };
 }
 
 /* 🌨️ 내리는 눈: 점 한 덩어리, 카메라 둘레 상자 안에서 돌고 돎 (움직임은 그래픽 카드가 계산) */
