@@ -92,6 +92,7 @@ const api = {
     hang: on(() => { for (const k of [0, .28]) tone('sine', 425, 0, .025, .01, .16, k); }),
     hit: on(() => { thump(.2, 70); burst('lowpass', 900, .7, .22, .003, .28, 0, 200, 1); burst('bandpass', 3000, 2, .06, .002, .16, .03); }),
     skid: on(k => burst('bandpass', 900, 1, .10 * k, .08, .35, 0, 600)),
+    lamp: on(k => { burst('bandpass', 3400, 3, .035 * k, .002, .05); burst('bandpass', 2600, 4, .03 * k, .002, .04, .22); burst('bandpass', 3000, 3, .03 * k, .002, .05, .5); burst('lowpass', 420, 1, .09 * k, .003, .14, .72, 0, 1); }), // 가로등 파직 파직… 툭
     door: on(() => { tone('sine', 988, 0, .045, .008, .8); tone('sine', 784, 0, .045, .008, 1.1, .42); }),                                                                                                              // 편의점 문 딩동
     take: on(() => { for (let i = 0; i < 5; i++) burst('highpass', 2800, .7, .022, .004, .04, i * .055 + Math.random() * .02); burst('lowpass', 500, 1, .10, .004, .07, .75, 0, 1); }),                                   // 비닐 부스럭 → 내려놓음
     sign: on(() => tone('triangle', 330, 392, .045, .02, .5)),

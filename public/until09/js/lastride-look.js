@@ -51,14 +51,15 @@ const SCENES = {
     last:   { fog: [.40, .435, .505], glow: [0, 0, 0], lo: [.3, .36, .47], hi: [.2, .25, .35], sky: [0, .6], st: 1, stc: 1, mtn: 0, wh: 1, fk: 4.2, lamp: 0, shop: 0, cov: 1.5, snow: 1 }
 };
 const v3 = () => ({ value: new T.Vector3() });
-const U = { uT: { value: 0 }, uD: { value: 0 }, uX: { value: 0 }, uOff: { value: 0 }, uRed: { value: 0 }, uRedZ: { value: -400 }, uBlink: { value: 0 }, uN: { value: NOISE }, uAsp: { value: 16 / 9 }, uSg: { value: null },
+const U = { uT: { value: 0 }, uD: { value: 0 }, uX: { value: 0 }, uOff: { value: 0 }, uRed: { value: 0 }, uRedZ: { value: -400 }, uBlink: { value: 0 }, uN: { value: NOISE }, uAsp: { value: 16 / 9 }, uSg: { value: null }, uLm: { value: new Array(12).fill(1) }, uNt: { value: 1 },
     uFog: v3(), uGlow: v3(), uLo: v3(), uHi: v3(), uSky: { value: new T.Vector2() }, uSt: { value: 0 }, uStc: { value: 1 }, uMtn: { value: 0 }, uWh: { value: 0 }, uFk: { value: 1 }, uLamp: { value: 1 }, uShop: { value: 0 }, uCov: { value: .8 }, uIn: { value: 0 }, uSn: { value: new T.Vector2() }, uSkyW: { value: 0 }, uCa: { value: 0 }, uPt: { value: new T.Vector4() }, uPc: v3() };
 const LIB = `
 uniform float uT,uD,uX,uOff,uRed,uRedZ,uBlink,uFk,uLamp,uShop,uCov; uniform sampler2D uN; uniform vec3 uFog,uGlow,uPc; uniform vec4 uPt;
 const vec3 AMB=vec3(1.,.66,.32);
+uniform float uLm[12],uNt;float lmp(float z){return uLm[int(clamp(floor((mod(uD,40.)-z)/40.+.5),0.,11.))];} // 가로등 하나하나의 밝기(다리에서 하나씩 꺼짐)
 float h1(vec2 p){p=fract(p*vec2(.1031,.1130));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 vec3 fogIt(vec3 c,vec3 w,float k){float d=length(w-cameraPosition);return mix(c,uFog+uGlow*exp(-abs(w.x)*.02),1.-exp(-pow(d*k*uFk,1.35)));}
-float lamps(vec3 w){float z=mod(w.z-uD+20.,40.)-20.;vec2 a=vec2(abs(w.x)-8.2,w.y-7.6);return uLamp/(1.+(dot(a,a)+z*z)*.055);}
+float lamps(vec3 w){float z=mod(w.z-uD+20.,40.)-20.;vec2 a=vec2(abs(w.x)-8.2,w.y-7.6);return uLamp*lmp(w.z)/(1.+(dot(a,a)+z*z)*.055);}
 float beam(vec3 w){float d=-w.z;float l=(w.x-uX)/(1.6+max(d,0.)*.17);return smoothstep(2.,9.,d)*exp(-d*.038)*exp(-l*l*1.5);}
 vec3 lightAt(vec3 w){vec3 q=w-uPt.xyz;
  return AMB*lamps(w)*1.7+vec3(1.,.86,.62)*beam(w)*1.25+vec3(1.,.13,.05)*uRed*.75/(1.+pow(distance(w,vec3(0.,6.,uRedZ)),2.)*.012)
@@ -97,9 +98,9 @@ void main(){vC=aC;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=mat3(modelMat
  vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;
  float sn=smoothstep(.45,.75,n.y+(texture2D(uN,vec2(vW.x,vW.z-uD)*.13).r-.5)*.4);
  vec3 a=mix(vC.rgb,vec3(.74,.80,.90),sn*step(vC.a,.5)*clamp(uCov+.05,0.,1.));
- vec3 c=a*(vec3(.24,.30,.44)*(.65+.45*n.y)+lightAt(vW)*(.55+.45*max(0.,max(n.y,n.z))));
+ vec3 c=a*(vec3(.24,.30,.44)*uNt*(.65+.45*n.y)+lightAt(vW)*(.55+.45*max(0.,max(n.y,n.z))));
  c=min(c,.45+(c-.45)*.42*step(.45,c));
- float g=vC.a;if(g>2.5)c=mix(vC.rgb*.12,vec3(1.35,.22,.12),uRed);else if(g>1.5)c=mix(vC.rgb*.25,vec3(1.4,.62,.12),uBlink);else if(g>.5)c=vC.rgb*1.35;
+ float g=vC.a;if(g>3.5)c=vC.rgb*mix(.10,1.35,lmp(vW.z));else if(g>2.5)c=mix(vC.rgb*.12,vec3(1.35,.22,.12),uRed);else if(g>1.5)c=mix(vC.rgb*.25,vec3(1.4,.62,.12),uBlink);else if(g>.5)c=vC.rgb*1.35;
  gl_FragColor=vec4(fogIt(c,vW,g>.5?.0021:.0042),1.);}`);
 
 // 하늘 + 산 + 다가오는 하얀 벽
@@ -191,10 +192,10 @@ const road = new T.Mesh(new T.PlaneGeometry(21, 640, 1, 1).rotateX(-Math.PI / 2)
  float w=max(fwidth(q.x),.02),ln=abs(mod(q.x+2.,4.)-2.),ed=abs(abs(q.x)-8.);                                   // 차로 사이(-4·0·4) 점선 3개 + 길 양쪽 끝 실선
  float line=max(smoothstep(.08+w,.08,ln)*step(abs(q.x),6.)*step(fract(q.y/9.),.5),smoothstep(.08+w,.08,ed));
  vec3 a=mix(asp,snow,cover);a=mix(a,vec3(.80,.80,.78),line*.35*(1.-cover*.7));
- vec3 L=vec3(.26,.32,.46)+lightAt(vW);vec3 c=a*L;
+ vec3 L=vec3(.26,.32,.46)*uNt+lightAt(vW);vec3 c=a*L;
  float wet=(1.-cover);                                              // 언 길에 비친 빛
  float lx=exp(-pow(abs(abs(vW.x)-6.6)*.55,2.));float lz=.55+.45*cos((vW.z-uD)*.157);
- c+=AMB*uLamp*lx*lz*.30*(wet*.9+.12)*smoothstep(-4.,-40.,vW.z);
+ c+=AMB*uLamp*lmp(vW.z)*lx*lz*.30*(wet*.9+.12)*smoothstep(-4.,-40.,vW.z);
  c+=vec3(1.,.14,.07)*uRed*exp(-pow(vW.x*.24,2.))*smoothstep(uRedZ-30.,uRedZ+4.,vW.z)*exp((uRedZ-vW.z)*.022)*(.10+.6*wet);
  gl_FragColor=vec4(fogIt(c,vW,.0042),1.);}`)); road.frustumCulled = false; scene.add(road);
 
@@ -219,7 +220,7 @@ const reps = []; // [mesh, period]
 const rep = (period, n, fn) => { const b = new Bag(); for (let k = 0; k < n; k++) fn(b, 20 - k * period, k); const m = b.mesh(solid); reps.push([m, period]); return m; };
 reps.push([bridge, 160]);
 const S1 = 0x2b3448, S2 = 0x394560, V = (x, y, z) => new T.Vector3(x, y, z);
-const lampM = rep(40, 14, (b, o) => { for (const s of [-1, 1]) { b.box(0.17, 8, 0.17, s * 9.5, 4, o - 20, S1); b.box(1.7, 0.12, 0.2, s * 8.7, 7.9, o - 20, S1, 0, -s * 0.14); b.box(0.8, 0.09, 0.3, s * 8.1, 7.75, o - 20, 0xffc27a, 1); } });
+const lampM = rep(40, 14, (b, o) => { for (const s of [-1, 1]) { b.box(0.17, 8, 0.17, s * 9.5, 4, o - 20, S1); b.box(1.7, 0.12, 0.2, s * 8.7, 7.9, o - 20, S1, 0, -s * 0.14); b.box(0.8, 0.09, 0.3, s * 8.1, 7.75, o - 20, 0xffc27a, 4); } });
 // 겨울나무: 가지가 갈라지는 나무 하나
 function tree(b, x, z, h) {
     const go = (a, dir, len, r, dep) => { const e = a.clone().addScaledVector(dir, len); b.rod(a, e, r, 0x2a2930); if (dep) for (let i = 0; i < (dep > 2 ? 3 : 2); i++) go(e, dir.clone().add(V((rnd() - 0.5) * 1.5, rnd() * 0.35, (rnd() - 0.5) * 1.2)).normalize(), len * (0.6 + rnd() * 0.2), r * 0.6, dep - 1); };
@@ -852,7 +853,7 @@ function frame(st) {
     U.uT.value = st.t; U.uD.value = st.d; U.uX.value = st.x; U.uOff.value = st.off; U.uRed.value = st.red; U.uV.value = st.v; U.uBlink.value = Math.sin(st.t * 5.2) > -0.1 ? 1 : 0.05;
     const sz = -st.stopZ - 17; U.uRedZ.value = sz; signal.position.z = sz; signal.visible = !!st.signal && sz < 5; for (const [m, p] of reps) m.position.z = st.d % p;
     gate.position.z = -st.stopZ - 23; home.position.set(-1, 0, -st.stopZ - 15); shut.position.set(-1.2, 0, -st.stopZ - 18.5);
-    gi = 0; if (SCENES[cur].lamp && cur !== 'office') for (let i = 0; i < 9; i++) for (const s of [-1, 1]) spot(s * 8.1, 7.6, -(i * 40) + (st.d % 40), 1, 0.60, 0.25, 5.2);
+    gi = 0; if (SCENES[cur].lamp && cur !== 'office') for (let i = 0; i < 9; i++) for (const s of [-1, 1]) { const l = st.lm ? st.lm[i] : 1; if (l > .02) spot(s * 8.1, 7.6, -(i * 40) + (st.d % 40), l, 0.60 * l, 0.25 * l, 5.2); }
     for (const k in pool) for (const m of pool[k]) m.visible = false; const n = { mv: 0, st: 0 };
     for (const c of st.cars) { const z = st.d - c.d, k = c.haz && !c.dim ? 'st' : 'mv'; if (z > 7 || z < (cur === 'out' ? -150 : -420)) continue; const m = pool[k][(c.id || 0) % pool[k].length]; if (m.visible) continue; m.visible = true; m.position.set(c.x, 0, z); m.rotation.y = c.r || 0; const cs = Math.cos(c.r || 0), sn = Math.sin(c.r || 0), b = Math.sin(st.t * (c.bs || 5.2) + (c.ph || 0)) > -.1 ? 1 : .05, le = cs < 0 ? -2.35 : 2.35,  br = c.brake ? 1.7 : 1, hz = (c.haz && !c.dim) || c.hz, big = cur === 'out' ? .75 + Math.min(1, Math.max(0, (-z - 8) / 28)) * (.75 + 1.1 * (st.gust || 0)) : 1; // 눈보라에선 비상등이 번져 보임
         if (k === 'st') m.material.uniforms.uBlink.value = b;
@@ -865,7 +866,11 @@ function frame(st) {
     for (let i = gi; i < GL; i++) gCol[i * 4 + 3] = 0; glow.geometry.attributes.position.needsUpdate = glow.geometry.attributes.aC.needsUpdate = true;
     if (cur === 'out') { // 눈보라: 몰아칠 때(gust 1)는 차가 코앞에서야 보이고 불빛만 먼저 번져 보임
         const w = st.gust || 0, F = SCENES.out.fog; U.uFk.value = 1.4 + 10 * w; U.uWh.value = .85 * w; U.uGf.value = .006 + .008 * w; U.uFog.value.set(mix(F[0], .30, w), mix(F[1], .345, w), mix(F[2], .435, w)); U.uSt.value = mix(SCENES.out.st, .5, w);
-    } else U.uGf.value = .003;
+    } else U.uGf.value = cur === 'bridge' ? .007 : .003;
+    U.uNt.value = 1; for (let i = 0; i < 12; i++) U.uLm.value[i] = st.lm ? st.lm[i] : 1;
+    if (cur === 'bridge') { // 가로등이 꺼져 갈수록 하늘도 안개도 어두워져 내 전조등만 남음
+        const k = Math.min(1, st.off / .72), S1 = SCENES.bridge, q = (u, a, m) => u.value.set(a[0] * mix(1, m, k), a[1] * mix(1, m, k), a[2] * mix(1, m * 1.12, k)); q(U.uFog, S1.fog, .2); q(U.uGlow, S1.glow, .1); q(U.uLo, S1.lo, .45); q(U.uHi, S1.hi, .5); U.uNt.value = 1 - .62 * k; U.uStc.value = S1.stc * (1 - .62 * k);
+    }
     const e0 = st.e, br = st.v / 13, sh = st.shake || 0, bob = Math.sin(st.t * 9) * 0.006 * br + Math.sin(st.t * 1.3) * 0.008 + Math.sin(st.t * 31) * 0.014 * sh, jo = st.j || 0, ro = st.k || 0; // jo 앞으로 쏠림 · ro 옆으로 쏠림(부딪혔을 때)
     cam.position.set(st.x - 0.35 + ro * .10, 1.72 + bob - Math.abs(jo) * .03, -jo * .22); cam.rotation.set(-0.028 + (st.pitch || 0) - jo * .055, -st.vx * 0.006 - (st.yaw || 0), st.vx * 0.004 - ro * .035 + Math.sin(st.t * 23) * 0.004 * sh, 'YXZ'); // 눈높이 1.72m (차선 폭 4m 기준)
     if (cur === 'office') { // 천천히 다가가는 카메라. 세로 화면이면 TV를 먼저 보다가 책상으로 돌아옴
@@ -883,7 +888,7 @@ function frame(st) {
     needles[0].rotation.z = 2.45 + 4.52 * (st.dead ? 0 : 0.1 + br * 0.2 + Math.sin(st.t * 7) * 0.002); needles[1].rotation.z = 2.45 + 4.52 * br * 0.29;
     cabin.position.y = H / 2 + bob * 160; charm.rotation.z = Math.sin(st.t * 2.1) * 0.05 * (0.3 + br) + st.vx * 0.05 + Math.sin(st.t * 9) * 0.30 * sh + ro * .25;
     { // 가로등과의 거리로 빛 띠 자리(uLp 0 앞 → 1 내 뒤). 정차 중엔 그 자리에 머무름
-        const S0 = SCENES[cur], lp = ((st.d % 40) + 14) % 40 / 40; U.uLp.value = Math.min(1, lp / .55); U.uLs.value = (S0.lamp || 0) * (1 - st.off) * Math.max(0, Math.sin(Math.PI * Math.min(1, lp / .55))) * .8; U.uAm.value.set(...S0.fog).multiplyScalar(e0 ? 0 : .55);
+        const S0 = SCENES[cur], lp = ((st.d % 40) + 14) % 40 / 40; U.uLp.value = Math.min(1, lp / .55); U.uLs.value = (S0.lamp || 0) * (st.lm ? st.lm[Math.floor((st.d + 14) / 40) - Math.floor(st.d / 40)] : 1 - st.off) * Math.max(0, Math.sin(Math.PI * Math.min(1, lp / .55))) * .8; U.uAm.value.set(...S0.fog).multiplyScalar(e0 ? 0 : .55);
         const cold = { city: .25, out: .55, cross: .6, bridge: .7, shut: .85, store: .8, last: 1 }[cur] || 0, cy = (st.t % 4.6) / 4.6, up = cy < .22 ? cy / .22 : Math.pow(1 - (cy - .22) / .78, 1.6); U.uBreath.value = e0 ? 0 : cold * up * .30; U.uDrop.value = e0 ? .35 : .55 + .35 * cold; }
     PU.uF.value = Math.floor(st.t * 24) % 97;
     renderer.info.reset(); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam); const eye = turnHead(turn, st.pull || 0, bob * 160); const zz = 1 + .055 * Math.max(0, jo) + .02 * Math.min(1, Math.abs(ro)); if (!eye && (zz > 1.0002 || uiCam.zoom !== 1)) { uiCam.zoom = zz; uiCam.updateProjectionMatrix(); } renderer.render(ui, eye || uiCam); renderer.setRenderTarget(null); renderer.render(post, uiCam);
