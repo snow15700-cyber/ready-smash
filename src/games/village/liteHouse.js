@@ -61,21 +61,45 @@ function drift(L, h, d) {
   g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...c, ...f, ...a, ...f, ...b, ...A, ...c, ...a, ...b, ...f, ...B], 3)); g.computeVertexNormals(); return g;
 }
 
-/* 창: 틀 + 불 켜진 안(커튼, 통창은 소파·스탠드 그림자) + 살 + 창턱 눈. 틀: +z = 바깥, 벽 바깥면 = z 0 */
+/* 🪟 커튼 친 창 (12/22 사용자: 빈 방 그림 대신): 주름 천 뒤로 등불이 비침 · 방 안은 안 보임. 천 색은 집마다 하나(P.cloth), 가끔 불 꺼진 창·창턱 고양이·화분 그림자 */
+const CLOTH = [0xffdca6, 0xf09a72, 0xf5c06a, 0xe3c79a, 0xeaa593, 0xd8b7a6];
+// x0~x1 안을 주름 결로 채움. top(x)·bot(x) = 위아래 줄(둥근 창·세모 창도 같은 천), gap = 가운데 벌어진 틈(아래쪽 폭)
+function curtain(P, x0, x1, top, bot, r, { lit = true, gap = 0.1 } = {}) {
+  const n = Math.max(6, Math.round((x1 - x0) / 0.13)), mid = (x0 + x1) / 2, W = x1 - x0, pos = [], col = [], cloth = new THREE.Color(P.cloth), warm = new THREE.Color(0xfff2c4), c = new THREE.Color();
+  const lx = x0 + W * (0.3 + r() * 0.4), H = Math.max(0.3, top(mid) - bot(mid)), ly = bot(mid) + H * 0.58, ph = r() * 6; // 방 안 등 자리
+  const at = (i, v) => { const x = x0 + (W * i) / n; return [x, bot(x) + (top(x) - bot(x)) * v, 0.014]; };
+  const shade = (i, [x, y]) => {
+    const fold = i % 2 ? 0.72 : 1, sway = 0.94 + 0.06 * Math.sin(ph + i * 1.9), d = Math.hypot((x - lx) / 1.15, (y - ly) / 0.95), g = Math.max(0, 1 - d) ** 1.4;
+    c.copy(cloth).multiplyScalar(fold * sway * (lit ? 0.9 : 1)); if (lit) c.lerp(warm, g * 0.74 * (i % 2 ? 0.6 : 1)); else { const l = (c.r * 0.4 + c.g * 0.5 + c.b * 0.1) * 0.42; c.setRGB(l * 0.86, l * 0.88, l * 0.92); } // 불 꺼진 방 = 푸른 회색 천
+    return [c.r, c.g, c.b];
+  };
+  const R = [0, 0.5, 1];
+  for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) for (const [q, v] of [[i, R[j]], [i + 1, R[j]], [i + 1, R[j + 1]], [i, R[j]], [i + 1, R[j + 1]], [i, R[j + 1]]]) { const p = at(q, v); pos.push(...p); col.push(...shade(q, p)); }
+  if (gap) { // 두 장이 만나는 틈: 아래로 갈수록 벌어진 밝은 줄
+    const t = top(mid), b = bot(mid), A = lit ? [1, 0.9, 0.62] : [0.1, 0.14, 0.26]; for (const [x, y] of [[-gap / 2, b], [gap / 2, b], [0.012, t], [-gap / 2, b], [0.012, t], [-0.012, t]]) { pos.push(mid + x, y, 0.018); col.push(...A); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
+}
+const SHADE = 0x6b3f33; // 창턱 그림자 색
+function sillCat(P, u, y, s) { // 앉은 고양이 뒷모습
+  const p = (g, x, h) => P.put('glow', g, SHADE, u + x * s, y + h, 0.024);
+  p(new THREE.CircleGeometry(0.15, 10).scale(1, 1.35, 1), 0, 0.19); p(new THREE.CircleGeometry(0.105, 10), 0.01, 0.46); for (const e of [-1, 1]) p(new THREE.CircleGeometry(0.055, 3, Math.PI / 2), 0.01 + e * 0.066, 0.555); p(new THREE.TorusGeometry(0.1, 0.022, 3, 8, Math.PI * 1.1), 0.2, 0.09);
+}
+function sillPlant(P, u, y) { P.put('glow', quads([[u, y + 0.09, 0.2, 0.18, SHADE, SHADE, 0.024]]), null); for (const [a, l] of [[-0.6, 0.26], [-0.15, 0.36], [0.35, 0.3], [0.8, 0.22]]) P.put('glow', new THREE.CircleGeometry(0.5, 6).scale(0.13, l, 1).translate(0, l / 2, 0), SHADE, u, y + 0.16, 0.024, 0, 0, -a); }
+
+/* 창: 틀 + 커튼 + 살 + 창턱 눈. 틀: +z = 바깥, 벽 바깥면 = z 0 */
 function windowAt(P, k, q, frame, r, snow) {
-  const w = q.w, h = q.y1 - q.y0, cy = (q.y0 + q.y1) / 2, fw = q.fw ?? 0.09, big = h > 1.8, dark = r() < 0.16 && !big;
-  const [A, B, cu, cd] = dark ? [0x5a6a94, 0x41507a, 0x6d7ba3, 0x4d5b86] : [[0xffe3a0, 0xffb765, 0xf0a562, 0xd98048], [0xffd890, 0xffa95a, 0xf3b27a, 0xdc8b57], [0xffeab8, 0xffc47c, 0xe8a07c, 0xcf7a5c]][Math.floor(r() * 3)];
-  const cw = Math.min(0.42, w * 0.2), L = [[q.u, cy, w, h, A, B, 0.012], [q.u - w / 2 + cw / 2, cy, cw, h, cu, cd, 0.018], [q.u + w / 2 - cw / 2, cy, cw, h, cu, cd, 0.018]];
-  if (big && w > 2.5) L.push([q.u - w * 0.12, q.y0 + 0.36, 1.3, 0.36, 0xc4743f, 0xa95f36, 0.02], [q.u - w * 0.12 - 0.58, q.y0 + 0.5, 0.18, 0.64, 0xc4743f, 0xa95f36, 0.021], [q.u + w * 0.2, q.y0 + 0.6, 0.05, 1.2, 0xb96c3c, 0xa95f36, 0.02], [q.u + w * 0.2, q.y0 + 1.3, 0.42, 0.32, 0xfffbe6, 0xffeebb, 0.021]);
-  P.put('glow', quads(L), null);
+  const w = q.w, h = q.y1 - q.y0, cy = (q.y0 + q.y1) / 2, fw = q.fw ?? 0.09, big = h > 1.8, lit = r() > 0.16 || big;
+  P.put('glow', curtain(P, q.u - w / 2, q.u + w / 2, () => q.y1, () => q.y0, r, { lit, gap: 0.05 + r() * 0.09 }), null);
+  P.put('glow', quads([[q.u, q.y1 - 0.05, w, 0.1, ...(lit ? [0.62, 0.5].map((m) => new THREE.Color(P.cloth).multiplyScalar(m).getHex()) : [0x74777c, 0x696c72]), 0.022]]), null); // 커튼 윗단
+  if (lit && !big && w > 0.9) { const t = r(), u = q.u + (t < 0.5 ? -1 : 1) * w * 0.27; if (t < 0.14 || t > 0.9) sillCat(P, u, q.y0, t < 0.5 ? 1 : -1); else if (t < 0.32) sillPlant(P, u, q.y0); }
   for (const s of [-1, 1]) { P.box(k, w + fw * 2, fw, 0.13, frame, q.u, cy + s * (h / 2 + fw / 2), 0.03); P.box(k, fw, h, 0.13, frame, q.u + s * (w / 2 + fw / 2), cy, 0.03); }
   const cols = q.cols ?? 2, rows = q.rows ?? 2, mull = []; for (let i = 1; i < cols; i++) mull.push([q.u - w / 2 + (w * i) / cols, cy, fw * 0.6, h, frame, frame, 0.05]); for (let i = 1; i < rows; i++) mull.push([q.u, q.y0 + (h * i) / rows, w, fw * 0.6, frame, frame, 0.05]);
   if (mull.length) P.put(k, quads(mull), null);
   if (q.y0 > 0.2) { P.box(k, w + 0.28, 0.06, 0.2, COL.trim, q.u, q.y0 - fw - 0.03, 0.08); if (snow) P.box(k, w + 0.2, 0.08, 0.16, SNOW, q.u, q.y0 - fw + 0.04, 0.12); }
 }
-function roundAt(P, k, q, frame) {
-  const g = new THREE.CircleGeometry(q.r, 16), n = g.attributes.position, c = [], A = new THREE.Color(0xffe3a0), B = new THREE.Color(0xffb060), t = new THREE.Color();
-  for (let i = 0; i < n.count; i++) { t.copy(B).lerp(A, (n.getY(i) / q.r + 1) / 2); c.push(t.r, t.g, t.b); } g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); P.put('glow', g, null, q.u, q.y, 0.012);
+function roundAt(P, k, q, frame, r) {
+  const f = (x) => Math.sqrt(Math.max(0, q.r ** 2 - (x - q.u) ** 2)); P.put('glow', curtain(P, q.u - q.r, q.u + q.r, (x) => q.y + f(x), (x) => q.y - f(x), r, { gap: 0.07 }), null);
   P.put(k, new THREE.TorusGeometry(q.r + 0.05, 0.09, 4, 16), frame, q.u, q.y, 0.04); P.put(k, quads([[q.u, q.y, q.r * 2, 0.05, frame, frame, 0.05], [q.u, q.y, 0.05, q.r * 2, frame, frame, 0.05]]), null);
 }
 function doorAt(P, k, q, r) {
@@ -125,7 +149,7 @@ function gable(P, k, at, r, snow, x0, z0, x1, z1, o) {
     P.at.copy(mul(g, M4(dir * (len / 2 - T / 2), WALL_H, 0, Math.PI / 2))); // 세모: −x = 판 1 쪽
     P.put(k, tri2([[-hl, -0.02], [hr, -0.02], [hr, yAt(hr)], [0, rise - 0.04], [-hl, yAt(hl)]], T), o.wall ?? COL.cream);
     if (kind === 'wall' || inner.includes(i)) return; const z = dir * (T / 2 + 0.01), c = kind === 'glass' ? 0x4a5363 : TIM;
-    if (kind === 'glass') { const m = new THREE.ShapeGeometry(new THREE.Shape([[-hl + 0.25, 0.1], [hr - 0.25, 0.1], [0, rise - 0.2]].map((v) => new THREE.Vector2(...v)))); if (dir < 0) m.rotateY(Math.PI); P.put('glow', m, 0xffc978, 0, 0, z); }
+    if (kind === 'glass') { const xl = -hl + 0.25, xr = hr - 0.25, m = curtain(P, xl, xr, (x) => 0.1 + (rise - 0.3) * Math.max(0, x < 0 ? 1 - x / xl : 1 - x / xr), () => 0.1, r, { gap: 0 }); if (dir < 0) m.rotateY(Math.PI); P.put('glow', m, null, 0, 0, z - dir * 0.014); }
     const bar = (ax, ay, bx, by, w = 0.11) => P.box(k, Math.hypot(bx - ax, by - ay), w, 0.05, c, (ax + bx) / 2, (ay + by) / 2, z + dir * 0.02, 0, 0, Math.atan2(by - ay, bx - ax));
     bar(-hl, 0.05, hr, 0.05); bar(0, 0, 0, rise - 0.06); if (kind === 'timber') { bar(-Math.min(hl, half * 0.55), 0.05, 0, rise * 0.55); bar(Math.min(hr, half * 0.55), 0.05, 0, rise * 0.55); } else bar(-half * 0.6, rise * 0.4, half * 0.6, rise * 0.4, 0.07);
   });
@@ -184,13 +208,14 @@ function garage(P, k, at, snow) {
 /* 집 한 채를 P(모양 모음)에 쌓음. at = 길 쪽 틀을 놓는 자리(원점 = 집 설계도 원점, 길 = +z) → { smoke: 굴뚝 끝 | null } */
 export function liteHouse(P, k, id, at, { snow = true, seed = 1, withGarage = true } = {}) {
   let sd = seed * 7919 + 104729; const r = () => { sd = (sd * 16807 + 11) % 2147483647; return (sd & 0xfffffff) / 0x10000000; };
+  P.cloth = CLOTH[(seed * 5 + (seed >> 2)) % CLOTH.length];
   const plan = readPlan(id), up = mul(at, M4(0, BASE, 0)), h = mul(up, M4(0, 0, 0, -plan.yaw));
   P.at.copy(h); for (const q of plan.rooms) P.box(k, q.x1 - q.x0 + 0.44, 0.6, q.z1 - q.z0 + 0.44, COL.slab, (q.x0 + q.x1) / 2, -0.302, (q.z0 + q.z1) / 2);
   for (const w of plan.walls) {
     const e0 = w.ends[0] ? T / 2 : 0, e1 = w.ends[1] ? T / 2 : 0, L = w.L + e0 + e1; P.at.copy(mul(h, M4(w.x, 0, w.z, w.ry)));
     P.box(k, L, w.h, T, w.paint, (e1 - e0) / 2, w.h / 2, 0); if (w.peak) P.put(k, tri2([[-w.L / 2 - T, -0.01], [w.L / 2 + T, -0.01], [0, w.peak - w.h]], T), w.paint, 0, w.h, 0);
     P.at.multiply(M4(0, 0, T / 2)); const holes = w.holes.map((q) => ({ ...q, u: (q.u - w.L / 2) * (w.s < 0 ? -1 : 1) }));
-    for (const q of holes) if (q.k === 'win') windowAt(P, k, q, w.frame, r, snow); else if (q.k === 'round') roundAt(P, k, q, w.frame); else doorAt(P, k, q, r);
+    for (const q of holes) if (q.k === 'win') windowAt(P, k, q, w.frame, r, snow); else if (q.k === 'round') roundAt(P, k, q, w.frame, r); else doorAt(P, k, q, r);
     if (id === '1-A') { const ln = []; for (let x = -w.L / 2 + 0.25; x < w.L / 2; x += 0.25) if (!holes.some((q) => Math.abs(x - q.u) < (q.r || q.w / 2) + 0.18)) ln.push([x, w.h / 2, 0.02, w.h, 0xa9bdb0, 0xa9bdb0, 0.004]); P.put(k, quads(ln), null); } // 세로 판자
     if (snow) { // 벽 밑에 쌓인 눈 (문 앞은 비움)
       // 바깥 모서리에선 0.5m 더 뻗어 옆 벽 눈과 겹침 · 양 끝은 낮아지며 끝남
