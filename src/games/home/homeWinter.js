@@ -80,6 +80,7 @@ export async function buildHomeWinter(planId, start, alive = () => true, land = 
       ren.render(scene, cam);
     },
     // 밖에 있을 때: 카메라가 이미 마을 좌표
+    plate: (t) => plateSprite(t, false),
     drawOut(ren, camera, now) { for (const s of plates.values()) { const d = s.position.distanceTo(camera.position); s.visible = d < 26 && d > 2.5; s.material.opacity = Math.min(1, (26 - d) / 5, (d - 2.5) / 2.5); } const px = ren.getDrawingBufferSize(size).y / 700; snow.tick(now, camera, px); world.smoke.tick(now, px); ren.render(scene, camera); },
     dispose() {
       sky.sun.shadow.map?.dispose();

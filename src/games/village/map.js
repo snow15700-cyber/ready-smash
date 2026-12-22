@@ -72,6 +72,7 @@ export const SPOTS = {
   park: { x: pol(43, 103)[0], z: pol(43, 103)[1], rot: -103 * D, name: '탁구 쉼터' },
   snack: { x: 9, z: 52, name: '마을 문·간식 수레' },
   view: { x: 0, z: -120, name: '전망대' },
+  snow: { x: 24, z: 46, rot: Math.atan2(-24, -46), name: '눈사람 마당' }, // 앞(+z) = 호수 쪽
 };
 export const shoreZ = (x) => 68 + 4 * Math.sin(x * 0.045) + 2 * Math.sin(x * 0.11 + 1);
 
