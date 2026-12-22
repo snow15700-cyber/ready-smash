@@ -7,6 +7,7 @@ import { TOON } from '../../outfits.js';
 import { ROADS, ROAD, LOTS, SPOTS, STEP_H, LAKE_R, LAKE_Y, BAY_Y, BRIDGE, PLAZA_AT, pol, S, groundY, nearRoad, shoreZ } from './map.js';
 import { liteHouse, readPlan, GARAGE_DX } from './liteHouse.js';
 import { buildSpots, sledPath, snowman } from './spots.js';
+import { halos } from './sky.js';
 
 const C = {
   snow: 0xf4f7fc, snow2: 0xe6edf7, bank: 0xffffff, asphalt: 0x626b78, slush: 0xa9b3c1, walk: 0xcfd3da, curb: 0xe9ebee, line: 0xf7f3e4,
@@ -18,7 +19,7 @@ const seeded = (s) => () => { s = (s * 16807 + 11) % 2147483647; return (s & 0xf
 
 /* 모양 모으기: 구역(key)마다 한 덩어리. at = 놓는 틀(Matrix4) */
 export class Pile {
-  constructor() { this.k = new Map(); this.m = new THREE.Matrix4(); this.at = new THREE.Matrix4(); }
+  constructor() { this.halo = []; this.pool = []; this.k = new Map(); this.m = new THREE.Matrix4(); this.at = new THREE.Matrix4(); }
   put(key, g, color, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0) {
     if (g.index) { const n = g.toNonIndexed(); g.dispose(); g = n; }
     this.m.makeRotationFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')).setPosition(x, y, z).premultiply(this.at); g.applyMatrix4(this.m);
@@ -27,6 +28,8 @@ export class Pile {
   }
   box(key, w, h, d, c, x, y, z, ry = 0, rx = 0, rz = 0) { this.put(key, new THREE.BoxGeometry(w, h, d), c, x, y, z, ry, rx, rz); }
   cyl(key, r0, r1, h, c, x, y, z, n = 8) { this.put(key, new THREE.CylinderGeometry(r0, r1, h, n), c, x, y, z); }
+  light(x, y, z) { this.halo.push(new THREE.Vector3(x, y, z).applyMatrix4(this.at)); } // 밤에 번지는 등불
+  spill(x, y, z, size = 6, k = 0.5) { const v = new THREE.Vector3(x, y, z).applyMatrix4(this.at); this.pool.push([v.x, v.y, v.z, size, k]); } // 바닥에 비친 빛
   frame(x, y, z, ry = 0) { this.at.makeRotationY(ry).setPosition(x, y, z); }
 }
 /* 🛣️ 길: 옆 모습(가로 위치·높이·색)을 길 따라 밀어 만듦. 다른 길 찻길과 겹치는 보도·둔덕은 뺌 */
@@ -88,7 +91,7 @@ function pineGeo() { // 눈 얹힌 전나무 한 그루 (약 80개)
 export function* buildWinterVillage(scene) {
   const root = new THREE.Group(); root.name = 'winter-village'; scene.add(root);
   const P = new Pile(), rnd = seeded(5);
-  const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON }), glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+  const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON }), glowMat = new THREE.MeshBasicMaterial({ vertexColors: true }), fireMat = new THREE.MeshBasicMaterial({ vertexColors: true });
   const landMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const mesh = (g, m, cast = true, recv = true) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = recv; o.matrixAutoUpdate = false; root.add(o); return o; };
   const boxes = []; // 걷기 막는 곳 { x, z, rot, x0, x1, z0, z1 }
@@ -110,7 +113,8 @@ export function* buildWinterVillage(scene) {
     const l = LOTS[i], k = 'h' + l.tier + (l.a < 0 ? 'w' : 'e'), cs = Math.cos(l.rot), sn = Math.sin(l.rot), W = l.w / 2 - 0.25, list = KIND[l.tier], id = list[i % list.length];
     const { box, rects, door } = readPlan(id), ox = -(box[0] - 0.4 + box[2] + 5.75) / 2, oz = -[4, 4.6, 5][l.tier] - box[3]; // 집+차고를 땅 가운데에
     P.frame(l.x, l.y, l.z, l.rot); const lot = P.at.clone(), { smoke } = liteHouse(P, k, id, lot.clone().multiply(new THREE.Matrix4().makeTranslation(ox, 0, oz)), { seed: i + 1 }); if (smoke) smokes.push({ v: smoke, s: 1 });
-    P.at.copy(lot); const gx = box[2] + GARAGE_DX + ox, gz = box[3] + oz + 0.1, dx = door[0] + ox, dz = door[1] + oz + 0.7;
+    P.at.copy(lot); { P.spill((box[0] + box[2]) / 2 + ox, 0, box[3] + oz + 1.3, 9, 0.75); P.light(door[0] + ox, 2.55, door[1] + oz + 0.2); }
+    const gx = box[2] + GARAGE_DX + ox, gz = box[3] + oz + 0.1, dx = door[0] + ox, dz = door[1] + oz + 0.7;
     for (const [x0, z0, x1, z1] of [...rects.map((q) => [q[0] - 0.2, q[1] - 0.2, q[2] + 0.2, q[3] + 0.2]), [gx - ox - 1.9, box[3] - 4.7, gx - ox + 1.9, box[3] + 0.1]]) boxes.push({ x: l.x, z: l.z, rot: l.rot, lot: l.id, x0: x0 + ox, x1: x1 + ox, z0: z0 + oz, z1: z1 + oz });
     P.box(k, 3.2, 0.05, -gz + 1, C.slush, gx, 0.03, gz / 2 + 0.4); P.box(k, 1.3, 0.05, -dz + 1, C.walk, dx, 0.03, dz / 2 + 0.4); // 차 길 · 문 길
     const wall = (a, b) => { if (b - a > 0.4) { P.box(k, b - a, 0.5, 0.3, C.stone, (a + b) / 2, 0.22, -0.1); P.box(k, b - a + 0.08, 0.14, 0.42, C.bank, (a + b) / 2, 0.53, -0.1); } }; // 앞 낮은 돌담
@@ -163,7 +167,7 @@ export function* buildWinterVillage(scene) {
   P.frame(0, 0, 0); for (let i = 0; i < 15; i++) { const a = 95 + i * 12.2, r = 390 + rnd() * 50, [x, z] = pol(r, a), h = 34 + rnd() * 38; P.put('far', new THREE.ConeGeometry(60 + rnd() * 34, h, 6), 0xcdd6ea, x, h / 2 - 5, z, rnd() * 3); }
   yield '광장';
 
-  for (const [k, gs] of P.k) { const g = mergeGeometries(gs); gs.forEach((q) => q.dispose()); g.computeBoundingSphere(); mesh(g, k === 'glow' ? glowMat : mat, k !== 'glow' && k !== 'road', k !== 'glow'); yield '합치기'; }
+  for (const [k, gs] of P.k) { const g = mergeGeometries(gs); gs.forEach((q) => q.dispose()); g.computeBoundingSphere(); mesh(g, k === 'glow' ? glowMat : k === 'flame' ? fireMat : mat, k !== 'glow' && k !== 'flame' && k !== 'road', k !== 'glow' && k !== 'flame'); yield '합치기'; }
 
   // 🌲 나무: 뒷산 숲 + 길가 빈 땅 (땅·길·계단·모이는 곳은 비움)
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), groups = [[], [], [], []];
@@ -178,24 +182,14 @@ export function* buildWinterVillage(scene) {
   const lamps = []; for (const [id, pts] of Object.entries(ROADS)) { let side = 1; for (let i = 5; i < pts.length - 4; i += id === 'plaza' ? 10 : 11) { const a = pts[i - 1], b = pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, x = pts[i][0] - ((b[1] - a[1]) / l) * 4.5 * side, z = pts[i][1] + ((b[0] - a[0]) / l) * 4.5 * side; side = -side; const n = nearRoad(x, z, id); if ((n && n.d < 5) || cuts.some((k) => Math.hypot(k[0] - x, k[1] - z) < k[2] + 0.8)) continue; lamps.push([x, pts[i][2] + ROAD.curb, z]); } }
   { const L = new Pile(); L.cyl('p', 0.06, 0.1, 3.7, C.iron, 0, 1.85, 0, 6); L.cyl('p', 0.42, 0.2, 0.12, C.iron, 0, 4.22, 0, 6); L.put('p', new THREE.ConeGeometry(0.42, 0.3, 6), C.bank, 0, 4.4, 0); L.cyl('g', 0.22, 0.16, 0.45, 0xffe2a6, 0, 3.94, 0, 6);
     for (const [k, m] of [['p', mat], ['g', glowMat]]) { const o = new THREE.InstancedMesh(mergeGeometries(L.k.get(k)), m, lamps.length); lamps.forEach((p, i) => o.setMatrixAt(i, M.makeTranslation(...p))); o.castShadow = k === 'p'; o.computeBoundingSphere(); root.add(o); }
-    const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'), gr = c.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,160,70,.42)'); gr.addColorStop(0.45, 'rgba(255,145,60,.17)'); gr.addColorStop(1, 'rgba(255,160,80,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 64);
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'), gr = c.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [q, a] of [[0, 0.62], [0.25, 0.42], [0.55, 0.15], [0.8, 0.04], [1, 0]]) gr.addColorStop(q, `rgba(255,255,255,${a})`); c.fillStyle = gr; c.fillRect(0, 0, 64, 64);
     const fire = [SPOTS.park.x + 3.4 * Math.cos(SPOTS.park.rot), 0, SPOTS.park.z - 3.4 * Math.sin(SPOTS.park.rot)];
-    const quads = [...lamps, fire].map(([x, y, z]) => { const g = new THREE.PlaneGeometry(8, 8, 2, 2).rotateX(-Math.PI / 2).translate(x, 0, z), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.max(y + 0.05, groundY(p.getX(i), p.getZ(i)) + 0.1)); return g; });
-    const pool = new THREE.Mesh(mergeGeometries(quads), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, polygonOffset: true, polygonOffsetFactor: -2 })); pool.renderOrder = 2; root.add(pool); }
+    const quads = [...lamps, [...fire, 9, 1.1], ...P.pool].map(([x, y, z, size = 8, k = 1]) => { const g = new THREE.PlaneGeometry(size, size, 2, 2).rotateX(-Math.PI / 2).translate(x, 0, z), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.max(y + 0.05, groundY(p.getX(i), p.getZ(i)) + 0.1)); g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: p.count }, () => [1, 1, 1, k]).flat(), 4)); return g; }); // 세기 = 꼭짓점 투명도 (호박색을 섞음: 더하기로 하면 파란 눈 위에서 보라색이 됨)
+    P.poolMesh = new THREE.Mesh(mergeGeometries(quads), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), color: 0xffcb88, vertexColors: true, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2 })); P.poolMesh.renderOrder = 2; root.add(P.poolMesh); }
+  const halo = halos([...lamps.map(([x, y, z]) => new THREE.Vector3(x, y + 3.94, z)), ...P.halo]); root.add(halo);
   yield '가로등';
   const smoke = chimneySmoke(smokes); root.add(smoke);
-  return { root, boxes, smoke };
-}
-
-/* 🌅 해 질 무렵 하늘·빛 (하늘은 밝게) + 한 번만 그리는 그림자 */
-export function duskSky(scene) {
-  const fog = 0xe9c9c4; scene.fog = new THREE.Fog(fog, 110, 470); scene.background = new THREE.Color(fog);
-  const g = new THREE.SphereGeometry(620, 24, 16), p = g.attributes.position, a = [], c = new THREE.Color(), st = [[-0.1, 0xe9c9c4], [0.03, 0xf6cdb4], [0.16, 0xe8b9c4], [0.38, 0xa9b0dc], [1, 0x7e97d0]].map(([h, v]) => [h, new THREE.Color(v)]);
-  for (let i = 0; i < p.count; i++) { const h = p.getY(i) / 620; let k = 0; while (k < st.length - 2 && h > st[k + 1][0]) k++; c.copy(st[k][1]).lerp(st[k + 1][1], Math.max(0, Math.min(1, (h - st[k][0]) / (st[k + 1][0] - st[k][0])))); a.push(c.r, c.g, c.b); }
-  g.setAttribute('color', new THREE.Float32BufferAttribute(a, 3)); const sky = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })); sky.renderOrder = -1; scene.add(sky);
-  const hemi = new THREE.HemisphereLight(0xcfdcfb, 0xdcd2de, 1.95), sun = new THREE.DirectionalLight(0xffc596, 1.75); sun.position.set(-150, 78, 105); sun.target.position.set(0, 0, -20); scene.add(hemi, sun, sun.target);
-  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -135, right: 135, top: 95, bottom: -95, near: 10, far: 420 }); sun.shadow.normalBias = 0.32; sun.shadow.bias = -0.0008; sun.shadow.autoUpdate = false;
-  return { hemi, sun, sky };
+  return { root, boxes, smoke, glow: glowMat, pool: P.poolMesh, halo };
 }
 
 /* 🌨️ 내리는 눈: 점 한 덩어리, 카메라 둘레 상자 안에서 돌고 돎 (움직임은 그래픽 카드가 계산) */
@@ -214,9 +208,9 @@ export function snowfall(n = 600) {
 function chimneySmoke(list, per = 9) {
   const pos = [], ph = [], sz = []; list.forEach(({ v, s }, i) => { for (let j = 0; j < per; j++) { pos.push(v.x, v.y, v.z); sz.push(s); ph.push((j + (i * 0.37) % 1) / per); } });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('ph', new THREE.Float32BufferAttribute(ph, 1)); g.setAttribute('sz', new THREE.Float32BufferAttribute(sz, 1));
-  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, px: { value: 1 } },
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, px: { value: 1 }, c: { value: new THREE.Color(1, 0.955, 0.95) } },
     vertexShader: 'attribute float ph,sz;uniform float t,px;varying float k;void main(){float l=fract(t*.07+ph);vec3 q=position+vec3(l*l*2.2+sin(t*.6+ph*20.)*.18*l,l*4.2,l*.7)*sz;vec4 v=viewMatrix*modelMatrix*vec4(q,1.);k=smoothstep(0.,.12,l)*(1.-l)*smoothstep(1.,4.,-v.z);gl_PointSize=min(90.*px,px*sz*(.45+l*1.5)*800./max(1.,-v.z));gl_Position=projectionMatrix*v;}',
-    fragmentShader: 'varying float k;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(1.,.955,.95,smoothstep(.5,.1,d)*.42*k);}' });
-  const o = new THREE.Points(g, m); o.frustumCulled = false; o.renderOrder = 4; o.tick = (t, px) => { m.uniforms.t.value = t; m.uniforms.px.value = px; };
+    fragmentShader: 'uniform vec3 c;varying float k;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(c,smoothstep(.5,.1,d)*.42*k);}' });
+  const o = new THREE.Points(g, m); o.frustumCulled = false; o.renderOrder = 4; o.tint = (c) => m.uniforms.c.value.copy(c); o.tick = (t, px) => { m.uniforms.t.value = t; m.uniforms.px.value = px; };
   return o;
 }
