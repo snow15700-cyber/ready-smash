@@ -4,10 +4,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TOON } from '../../outfits.js';
-import { ROADS, ROAD, LOTS, SPOTS, STEP_H, LAKE_R, LAKE_Y, BAY_Y, BRIDGE, PLAZA_AT, pol, S, groundY, nearRoad, shoreZ } from './map.js';
+import { ROADS, ROAD, LOTS, SPOTS, STEP_H, LAKE_R, LAKE_Y, BAY_Y, BRIDGE, pol, groundY, nearRoad, shoreZ } from './map.js';
 import { liteHouse, readPlan, GARAGE_DX } from './liteHouse.js';
 import { buildSpots, sledPath, snowman } from './spots.js';
 import { halos } from './sky.js';
+import { farBridge, farPlaza } from './farPlaza.js';
 
 const C = {
   snow: 0xf4f7fc, snow2: 0xe6edf7, bank: 0xffffff, asphalt: 0x626b78, slush: 0xa9b3c1, walk: 0xcfd3da, curb: 0xe9ebee, line: 0xf7f3e4,
@@ -149,26 +150,8 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
   yield* buildSpots(P, boxes, smokes); // 📍 꾸밀 곳 6군데 (spots.js)
   yield '꾸밈';
 
-  // 🌉 다리 (아치 옆벽 + 난간)
-  { const [z0, z1] = BRIDGE, L = z1 - z0; 
-    const sh = new THREE.Shape(); sh.moveTo(-L / 2 - 1, -2.4); sh.lineTo(-L / 2 + 2.4, -2.4); for (let i = 0; i <= 14; i++) { const t = Math.PI * (1 - i / 14); sh.lineTo(Math.cos(t) * (L / 2 - 2.4), -2.4 + Math.sin(t) * 2.1); } sh.lineTo(L / 2 + 1, -2.4); sh.lineTo(L / 2 + 1, 0); for (let i = 1; i < 12; i++) { const t = 1 - i / 12; sh.lineTo((t - 0.5) * L, 0.5 * Math.sin(Math.PI * t) ** 2); } sh.lineTo(-L / 2 - 1, 0); sh.closePath();
-    P.frame(0, 0, (z0 + z1) / 2, Math.PI / 2); P.put('far', new THREE.ExtrudeGeometry(sh, { depth: 10.4, bevelEnabled: false }), C.stone, 0, -0.02, -5.2);
-    for (const q of [-1, 1]) for (let i = 0; i < 8; i++) { const t = (i + 0.5) / 8, y = 0.5 * Math.sin(Math.PI * t) ** 2; P.box('far', L / 8 + 0.1, 0.85, 0.4, C.stone, (t - 0.5) * L, y + 0.4, q * 5); P.box('far', L / 8 + 0.12, 0.16, 0.54, C.bank, (t - 0.5) * L, y + 0.88, q * 5); } }
-  // 다리 건너 길 밑 둑
-  { const p = ROADS.plaza.filter((q) => q[1] > BRIDGE[1] - 1), top = [], n = p.length; P.frame(0, 0, 0);
-    for (let i = 0; i < n - 1; i += 1) { const a = p[i], b = p[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l; for (const s of [-1, 1]) { const A = [a[0] + s * nx * 5, -0.05, a[1] + s * nz * 5], B = [b[0] + s * nx * 5, -0.05, b[1] + s * nz * 5], D = [a[0] + s * nx * 11, -1.5, a[1] + s * nz * 11], E = [b[0] + s * nx * 11, -1.5, b[1] + s * nz * 11]; for (const v of s > 0 ? [A, D, B, B, D, E] : [A, B, D, B, E, D]) top.push(...v); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(top, 3)); g.computeVertexNormals(); P.put('far', g, C.snow); }
-  // 🏛️ 멀리 광장 (겉모습만): 본관은 뒤(남쪽), 앞은 마을 쪽
-  { const [x, z] = PLAZA_AT; P.frame(x, 0, z, Math.PI - 0.27); // 앞(+z) = 마을 쪽
-    P.cyl('far', 40, 46, 2.4, C.snow, 0, -1.3, 0, 40); P.cyl('far', 17, 17, 0.12, 0xe6dccb, 0, 0, 4, 36);
-    P.cyl('far', 3.4, 3.6, 0.7, C.bank, 0, 0.35, 4, 20); P.cyl('far', 3, 3, 0.1, C.ice2, 0, 0.7, 4, 20); P.cyl('far', 0.3, 0.6, 2.4, C.bank, 0, 1.6, 4, 8);
-    for (const [tx, tz] of [[-8, 10], [8, 10], [-10, 2]]) { P.box('far', 2.7, 0.8, 1.5, 0x2f6fb5, tx, 0.45, tz); P.box('far', 0.06, 0.2, 1.6, C.bank, tx, 0.95, tz); }
-    P.box('far', 34, 12, 11, C.glass, 4, 6, -20); P.box('far', 35.4, 0.9, 12.4, C.bank, 4, 12.3, -20); for (let i = 0; i <= 10; i++) P.box('far', 0.5, 12, 0.5, C.bank, -13 + i * 3.4, 6, -14.3); P.box('far', 34, 0.4, 0.5, C.bank, 4, 6, -14.3);
-    for (let i = 0; i < 10; i++) for (const y of [3, 9]) if ((i * 7 + y) % 4) P.box('glow', 2.5, 4.4, 0.1, i % 3 ? C.glow : C.glow2, -11.3 + i * 3.4, y, -14.4);
-    P.box('far', 18, 8, 10, C.brick, -24, 4, -12); P.box('far', 19, 0.8, 11, C.bank, -24, 8.3, -12); for (let i = 0; i < 5; i++) for (const y of [2.4, 5.8]) P.box('glow', 1.5, 1.7, 0.1, C.glow, -30.6 + i * 3.3, y, -6.95);
-    P.box('far', 5, 23, 5, C.brick, -13, 11.5, -10); P.box('far', 6, 0.7, 6, C.bank, -13, 23, -10); P.put('far', new THREE.ConeGeometry(4.3, 6, 4), C.dark, -13, 26.3, -10, Math.PI / 4); P.put('far', new THREE.ConeGeometry(3, 4.2, 4), C.bank, -13, 27.5, -10, Math.PI / 4); P.put('glow', new THREE.CircleGeometry(1.7, 20), 0xfff3cf, -13, 18.6, -7.45);
-    for (const [r, h, y] of [[4, 5, 4], [3, 4.4, 7], [2, 3.6, 9.8]]) P.put('far', new THREE.ConeGeometry(r, h, 9), C.pine, 13, y, 4); for (let i = 0; i < 26; i++) { const t = i / 26, a = i * 2.4; P.box('glow', 0.32, 0.32, 0.32, i % 3 ? C.glow : 0xff8a6b, 13 + Math.cos(a) * 3.7 * (1 - t), 2.2 + t * 8.6, 4 + Math.sin(a) * 3.7 * (1 - t)); } P.put('glow', new THREE.OctahedronGeometry(0.9), 0xffe9a0, 13, 12.2, 4);
-  }
+  // 🌉 마을 문 앞 돌다리 → 🏛️ 멀리 광장 (farPlaza.js)
+  const farLamps = [], farNight = { value: 0 }; farBridge(P, C, farLamps); root.add(farPlaza(farNight));
   // 먼 산 (안개 속)
   P.frame(0, 0, 0); for (let i = 0; i < 15; i++) { const a = 95 + i * 12.2, r = 390 + rnd() * 50, [x, z] = pol(r, a), h = 34 + rnd() * 38; P.put('far', new THREE.ConeGeometry(60 + rnd() * 34, h, 6), 0xcdd6ea, x, h / 2 - 5, z, rnd() * 3); }
   yield '광장';
@@ -186,7 +169,7 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
   yield '나무';
 
   // 🏮 가로등: 기둥·불 = 각각 한 번에 · 바닥 빛 = 더하기 그림 한 덩어리
-  const lamps = []; for (const [id, pts] of Object.entries(ROADS)) { let side = 1; for (let i = 5; i < pts.length - 4; i += id === 'plaza' ? 10 : 11) { const a = pts[i - 1], b = pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, x = pts[i][0] - ((b[1] - a[1]) / l) * 4.5 * side, z = pts[i][1] + ((b[0] - a[0]) / l) * 4.5 * side; side = -side; const n = nearRoad(x, z, id); if ((n && n.d < 5) || cuts.some((k) => Math.hypot(k[0] - x, k[1] - z) < k[2] + 0.8)) continue; lamps.push([x, pts[i][2] + ROAD.curb, z]); } }
+  const lamps = [...farLamps]; for (const [id, pts] of Object.entries(ROADS)) { let side = 1; for (let i = 5; i < pts.length - 4; i += id === 'plaza' ? 10 : 11) { const a = pts[i - 1], b = pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, x = pts[i][0] - ((b[1] - a[1]) / l) * 4.5 * side, z = pts[i][1] + ((b[0] - a[0]) / l) * 4.5 * side; side = -side; const n = nearRoad(x, z, id); if ((n && n.d < 5) || cuts.some((k) => Math.hypot(k[0] - x, k[1] - z) < k[2] + 0.8)) continue; lamps.push([x, pts[i][2] + ROAD.curb, z]); } }
   { const L = new Pile(); L.cyl('p', 0.06, 0.1, 3.7, C.iron, 0, 1.85, 0, 6); L.cyl('p', 0.42, 0.2, 0.12, C.iron, 0, 4.22, 0, 6); L.put('p', new THREE.ConeGeometry(0.42, 0.3, 6), C.bank, 0, 4.4, 0); L.cyl('g', 0.22, 0.16, 0.45, 0xffe2a6, 0, 3.94, 0, 6);
     for (const [k, m] of [['p', mat], ['g', glowMat]]) { const o = new THREE.InstancedMesh(mergeGeometries(L.k.get(k)), m, lamps.length); lamps.forEach((p, i) => o.setMatrixAt(i, M.makeTranslation(...p))); o.castShadow = k === 'p'; o.computeBoundingSphere(); root.add(o); }
     const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'), gr = c.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [q, a] of [[0, 0.62], [0.25, 0.42], [0.55, 0.15], [0.8, 0.04], [1, 0]]) gr.addColorStop(q, `rgba(255,255,255,${a})`); c.fillStyle = gr; c.fillRect(0, 0, 64, 64);
@@ -203,7 +186,7 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
     for (const id of list) if (lit[id]) brighten(col.array, at[lit[id][0]] * 3, at[lit[id][1]] * 3);
     col.needsUpdate = true;
   };
-  return { root, boxes, setLit, smoke, glow: glowMat, pool: P.poolMesh, halo, home, homeYaw, posts, fronts, myLot: mine?.lot ?? null };
+  return { root, farNight, boxes, setLit, smoke, glow: glowMat, pool: P.poolMesh, halo, home, homeYaw, posts, fronts, myLot: mine?.lot ?? null };
 }
 
 export function brighten(a, from = 0, to = a.length) { for (let i = from; i < to; i += 3) { a[i] = a[i] * 1.4 + 0.07; a[i + 1] = a[i + 1] * 1.36 + 0.045; a[i + 2] = a[i + 2] * 1.2; } } // 따뜻한 쪽으로 조금 밝게

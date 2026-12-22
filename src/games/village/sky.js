@@ -53,7 +53,7 @@ export function makeSky(scene, start = 'dusk') {
     scene.fog.color.fromArray(v, 15); scene.background.fromArray(v, 15); hemi.color.fromArray(v, 18); hemi.groundColor.fromArray(v, 21); sun.color.fromArray(v, 24);
     const [near, far, hI, sI, pool, halo, star, aur] = v.slice(33); scene.fog.near = near; scene.fog.far = far; hemi.intensity = hI; sun.intensity = sI * (k < 1 ? Math.abs(2 * k - 1) : 1); // 해 자리가 바뀌는 순간엔 빛을 잠깐 줄임 → 그림자가 튀지 않음
     st.visible = moon.visible = star > 0.01; st.material.opacity = star; moon.children[0].material.opacity = star * 0.75; moon.children[1].material.opacity = star; au.visible = aur > 0.01; au.material.uniforms.k.value = aur;
-    if (village) { village.glow.color.fromArray(v, 27); village.smoke.tint(c1.fromArray(v, 30)); village.pool.visible = pool > 0.01; village.pool.material.opacity = pool; village.halo.visible = halo > 0.01; village.halo.material.opacity = halo; }
+    if (village) { village.glow.color.fromArray(v, 27); village.smoke.tint(c1.fromArray(v, 30)); village.pool.visible = pool > 0.01; village.pool.material.opacity = pool; village.halo.visible = halo > 0.01; village.halo.material.opacity = halo; village.farNight.value = halo; }
   }
   place(start); apply();
   return {

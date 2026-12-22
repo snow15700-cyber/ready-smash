@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { dotTex } from '../../arena-kit.js';
 import { SEA_Y, ISLAND } from '../../campusLayout.js';
+import { farPicture } from './farPic.js';
 import { HOME_OPEN } from '../home/rules.js';
 
 const FAR = { x: -300, z: -8, w: 420 }; // 그림 자리·폭(m)
@@ -15,26 +16,8 @@ const HAZE = 'clamp(0.34 + 0.4 * (200.0 - fogFar) / 100.0, 0.34, 0.74)';
 const SHORE = 0.2; // 그림에서 물가 높이(아래에서) → 광장 바다 끝에 맞춤
 
 export function buildFarVillage() {
-  const K = FAR, h = K.w / 5, L = new THREE.TextureLoader(), night = { value: 0 };
-  const tex = (n) => { const t = L.load(`/plaza-village/${n}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
-  const nightMap = { value: tex('night') };
-  const mt = new THREE.MeshBasicMaterial({ map: tex('day'), transparent: true, depthWrite: false });
-  mt.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { fvNight: night, fvMap: nightMap });
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float fvNight;\nuniform sampler2D fvMap;')
-      .replace('#include <map_fragment>', `vec4 fvD = texture2D(map, vMapUv), fvN = texture2D(fvMap, vMapUv);
-        diffuseColor = mix(fvD, fvN, fvNight);
-        diffuseColor.a *= smoothstep(0.0, 0.22, min(vMapUv.x, 1.0 - vMapUv.x) - 0.16 * vMapUv.y) * smoothstep(${(SHORE - 0.02).toFixed(2)}, ${(SHORE + 0.13).toFixed(2)}, vMapUv.y); // 양옆·물가는 물안개로 스며듦
-        diffuseColor.rgb *= 1.0 - 0.4 * fvNight * (1.0 - smoothstep(0.15, 0.4, diffuseColor.r));
-        diffuseColor.rgb *= mix(vec3(1.0), vec3(1.35, 0.98, 0.58), fvNight * smoothstep(0.2, 0.45, diffuseColor.r)); // 불빛은 따뜻하게`)
-      // 안개색에 옅게 물들임(비·눈처럼 안개가 가까우면 더). 밝은 창·등은 덜 먹음
-      .replace('#include <fog_fragment>', `#ifdef USE_FOG
-        float fvLit = fvNight * smoothstep(0.15, 0.4, diffuseColor.r);
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, ${HAZE} * (1.0 - 0.7 * fvLit));
-      #endif`);
-  };
-  mt.customProgramCacheKey = () => 'farVillage';
-  const o = new THREE.Mesh(new THREE.PlaneGeometry(K.w, h), mt); o.name = 'farVillage'; o.rotation.y = Math.PI / 2; o.position.set(K.x, SEA_Y + h * (0.5 - SHORE), K.z);
+  const h = FAR.w / 5, night = { value: 0 }, o = farPicture('day', 'night', { w: FAR.w, h, night, haze: HAZE, shore: SHORE, ends: 0.22 });
+  o.name = 'farVillage'; o.rotation.y = Math.PI / 2; o.position.set(FAR.x, SEA_Y + h * (0.5 - SHORE), FAR.z);
   o.renderOrder = -7; o.userData.noBake = true; o.userData.nightFx = (k) => { night.value = k; };
   return o;
 }
