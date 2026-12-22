@@ -12,8 +12,8 @@ export function farPlaza(night) { // 그림: 섬 다리 입구(광장 z 2.4)가 
   o.name = 'farPlaza'; o.rotation.y = Math.PI; o.position.set(-(14 - 2.4) * K, TOP + 8.5 * K, END); return o;
 }
 
-// 돌다리: 난간·옆면·교각 전부 + 걷는 길(ROADS.plaza) 뒤로 이어지는 길바닥. lamps에 가로등 자리를 더함
-export function farBridge(P, C, lamps) {
+// 돌다리: 난간·옆면·교각 전부 + 걷는 길(ROADS.plaza) 뒤로 이어지는 길바닥. lamps에 가로등, boxes에 걷기 막는 곳을 더함
+export function farBridge(P, C, lamps, boxes) {
   const pos = [], col = [], c = new THREE.Color(), w = ROAD.half + ROAD.walk, zs = [];
   for (let z = BRIDGE[0] - 1; z < BRIDGE[1] - 2; z += 3) zs.push(z); for (let z = BRIDGE[1] - 1; z < END - 2; z += 5) zs.push(z); zs.push(END); // 걷는 길바닥(ROADS.plaza)은 BRIDGE 끝 1m 앞까지
   const quad = (a, b, d, e, hex) => { c.set(hex); for (const p of [a, b, d, a, d, e]) { pos.push(...p); col.push(c.r, c.g, c.b); } };
@@ -32,10 +32,13 @@ export function farBridge(P, C, lamps) {
     const y = bridgeY(z), h = y + 2.6, k = half(z); P.box('far', (w + 1.1) * 2 * k, h, 2, C.stone2, 0, y - 0.9 - h / 2, z); P.box('far', (w + 1.4) * 2 * k, 0.45, 2.6, C.stone, 0, y - 1.15, z);
     if (z > BRIDGE[1] + 6) lamps.push([(i % 2 ? 1 : -1) * 4.4 * k, y + 0.1, z]);
   }
-  // 🚧 걷는 곳 끝: 돌기둥 + 올려진 차단기 (여기서 [광장으로])
+  // 🚧 걷는 곳 끝: 돌기둥 + 내려진 차단기 + 🚫 그림판 (섬 쪽 입구 farVillage.js와 짝, 앞에서 [광장으로])
   const z = BRIDGE[1] + 2.6, y = bridgeY(z); for (const s of [-1, 1]) {
     P.box('far', 1, 2, 1, C.stone, s * 4.5, y + 1, z); P.box('far', 1.24, 0.22, 1.24, C.bank, s * 4.5, y + 2.1, z);
-    for (let i = 0; i < 8; i++) P.box('far', 0.15, 0.5, 0.15, i % 2 ? 0xf7f4ee : 0xd8342c, s * (3.8 - 0.03 - i * 0.13), y + 1.4 + i * 0.47, z - 0.3, 0, 0, s * 0.27);
     P.box('glow', 0.3, 0.42, 0.3, C.glow, s * 4.5, y + 2.42, z); P.light(s * 4.5, y + 2.45, z);
   }
+  const n = 13, L = 8, f = z - 0.1; for (let i = 0; i < n; i++) P.box('far', L / n, 0.24, 0.14, i % 2 ? 0xf7f4ee : 0xd8342c, -L / 2 + (L / n) * (i + 0.5), y + 1.15, f);
+  P.box('far', L, 0.06, 0.18, C.bank, 0, y + 1.3, f); P.box('far', L, 0.1, 0.1, C.wood, 0, y + 0.6, f);
+  const disc = (r, hex, d) => P.put('far', new THREE.CircleGeometry(r, 24), hex, 0, y + 1.15, f - 0.09 - d, Math.PI); disc(0.55, 0xffffff, 0); disc(0.48, 0xd8342c, 0.015); P.box('far', 0.62, 0.17, 0.02, 0xffffff, 0, y + 1.15, f - 0.12);
+  boxes.push({ x: 0, z, rot: 0, x0: -7, x1: 7, z0: -0.5, z1: 3 }); // 걸어서는 못 지나감
 }

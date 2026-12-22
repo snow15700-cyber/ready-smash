@@ -151,7 +151,7 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
   yield '꾸밈';
 
   // 🌉 마을 문 앞 돌다리 → 🏛️ 멀리 광장 (farPlaza.js)
-  const farLamps = [], farNight = { value: 0 }; farBridge(P, C, farLamps); root.add(farPlaza(farNight));
+  const farLamps = [], farNight = { value: 0 }; farBridge(P, C, farLamps, boxes); root.add(farPlaza(farNight));
   // 먼 산 (안개 속)
   P.frame(0, 0, 0); for (let i = 0; i < 15; i++) { const a = 95 + i * 12.2, r = 390 + rnd() * 50, [x, z] = pol(r, a), h = 34 + rnd() * 38; P.put('far', new THREE.ConeGeometry(60 + rnd() * 34, h, 6), 0xcdd6ea, x, h / 2 - 5, z, rnd() * 3); }
   yield '광장';
