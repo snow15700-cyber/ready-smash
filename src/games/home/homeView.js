@@ -388,7 +388,7 @@ export function createHomeView(canvas, o) {
   const cats = createHomeCats({ scene, rules: () => homeRules, items: () => deco.items, auth: !!o.catAuth, onGoal: (id, g) => o.onCatGoal?.(id, g), start: s0 });
   // ✏️ 가구 (homeDeco.js) — 놓은 가구는 걷기를 막음: 배치가 바뀌면 걷기 칸을 다시 만듦
   let blockKey = '';
-  let out = null, doorGo = false, near = null, place = ''; // 🚶 마을에 나가 있음 { y, rules, front } · 문으로 가는 중 · 가까운 것('out' 문 안쪽 | 'in' 문 앞 | 'plaza' 길 끝)
+  let out = null, doorGo = null, near = null, doorLots = [], place = ''; // 🚶 마을에 나가 있음 { y, rules, front } · 문으로 가는 중(다 가면 할 것) · 가까운 것('out' 문 안쪽 | 'in' 문 앞 | 'plaza' 길 끝 | 'd:2-4' 그 땅 이웃 집 문 앞) · 사람이 사는 이웃 땅들
   const rewalk = () => {
     const b = deco.blocks(), key = JSON.stringify(b);
     if (key === blockKey) return;
@@ -429,7 +429,7 @@ export function createHomeView(canvas, o) {
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.05), hit = new THREE.Vector3();
   function walkTo(x, z, keepPet = false) {
     if (!keepPet) petGo = null;
-    doorGo = false;
+    doorGo = null;
     const to = rules.nearest(x, z);
     if (!to) return;
     const path = rules.route([st.x, st.z], to);
@@ -448,15 +448,17 @@ export function createHomeView(canvas, o) {
   })();
   const canOut = () => !!(door && winter && village && !deco.editing && !drive);
   // 문까지 걸어가서 → o.onDoor('out' | 'in') (화면을 잠깐 덮고 goOut/goIn 부르는 것은 plazaHome.js)
-  function toDoor() {
+  //  lot = 🔔 이웃 집 문 앞으로
+  const frontOf = (lot) => village.rules.nearest(...village.world.fronts[lot]);
+  function toDoor(lot = null) {
     if (!out && !canOut()) return false;
-    const p = out ? out.front : [door.x - door.nx * 0.55, door.z - door.nz * 0.55];
+    const p = lot ? frontOf(lot) : out ? out.front : [door.x - door.nx * 0.55, door.z - door.nz * 0.55];
     walkTo(...p);
     if (!st.path.length) return false;
-    doorGo = true; return true;
+    doorGo = lot ? 'd:' + lot : out ? 'in' : 'out'; return true;
   }
   const turnTo = (a) => { cam.yaw += a; st.yaw += a; };
-  const moveMe = (to) => { for (const m of [me.group, blob, mark]) to.add(m); st.path = []; keys.clear(); mark.visible = false; petGo = null; doorGo = false; cam.init = false; };
+  const moveMe = (to) => { for (const m of [me.group, blob, mark]) to.add(m); st.path = []; keys.clear(); mark.visible = false; petGo = null; doorGo = null; cam.init = false; };
   function goOut() {
     if (out || !canOut()) return false;
     const f = new THREE.Vector3(door.x + door.nx * 1.15, 0, door.z + door.nz * 1.15).applyMatrix4(village.toVillage); // 문 앞
@@ -480,13 +482,14 @@ export function createHomeView(canvas, o) {
     if (cam.fp) { cam.saved = d; cam.pitch = 0; } else { cam.dist = Math.min(HOME_CAM.maxDist, d); cam.pitch = HOME_CAM.pitch; }
   }
   // 가까이에 무엇이 있나 → 화면 아래 단추 (바뀔 때만 알림) · 지금 있는 곳 이름
+  const nearLot = (d) => { const l = doorLots.find((q) => d(...village.world.fronts[q]) < 2.2); return l ? 'd:' + l : null; };
   function lookNear() {
     const d = (x, z) => Math.hypot(st.x - x, st.z - z);
-    const n = out ? (d(...out.front) < 2.2 ? 'in' : d(GATE[0], GATE[1]) < 9 ? 'plaza' : null) : canOut() && d(door.x, door.z) < 1.5 ? 'out' : null;
+    const n = out ? (d(...out.front) < 2.2 ? 'in' : d(GATE[0], GATE[1]) < 9 ? 'plaza' : nearLot(d)) : canOut() && d(door.x, door.z) < 1.5 ? 'out' : null;
     if (n !== near) { near = n; o.onNear?.(n); }
     const pl = out ? placeName(st.x, st.z) : '';
     if (pl !== place) { place = pl; o.onPlace?.(pl); }
-    if (doorGo && !st.path.length) { doorGo = false; if (n === (out ? 'in' : 'out')) o.onDoor?.(n); }
+    if (doorGo && !st.path.length) { const g = doorGo; doorGo = null; if (n === g) o.onDoor?.(n); }
   }
   const maxDist = () => (out ? OUT_MAX : HOME_CAM.maxDist);
   const ptrs = new Map();
@@ -526,7 +529,9 @@ export function createHomeView(canvas, o) {
     if (out) { // 🚶 마을: 땅의 높낮이까지 보고 누른 곳으로 · 내 집 문 쪽을 누르면 들어가기
       const h = groundHit(ray.ray.origin, ray.ray.direction, rules);
       if (!h) return;
-      if (h[2]?.lot === village.world.myLot && Math.hypot(h[0] - out.front[0], h[1] - out.front[1]) < 2.6) toDoor(); else walkTo(h[0], h[1]);
+      if (h[2]?.lot === village.world.myLot && Math.hypot(h[0] - out.front[0], h[1] - out.front[1]) < 2.6) toDoor();
+      else if (h[2] && doorLots.includes(h[2].lot) && Math.hypot(h[0] - village.world.fronts[h[2].lot][0], h[1] - village.world.fronts[h[2].lot][1]) < 2.6) toDoor(h[2].lot); // 🔔 이웃 집 문
+      else walkTo(h[0], h[1]);
       return;
     }
     if (canOut()) { // 🚪 현관문 누르기 = 문 열고 나가기 (문짝 자리의 세운 네모와 만나는지)
@@ -557,7 +562,7 @@ export function createHomeView(canvas, o) {
     if (!on || !k || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
     if (drive) { drive.skip(); return; }
     if (e.code.startsWith('Arrow')) e.preventDefault();
-    doorGo = false;
+    doorGo = null;
     keys.add(k);
   };
   const onKeyUp = (e) => { const k = KEYS[e.code]; if (k) keys.delete(k); };
@@ -846,7 +851,7 @@ export function createHomeView(canvas, o) {
       f.bub.draw(text); f.bub.visible = true; f.bubT = performance.now() / 1000;
     },
     // 🚶 문 열고 나가기 (village.md 15장)
-    setHomes: (h) => village?.setHomes?.(h), // 🏘️ 마을 문패·불빛
+    setHomes: (h) => { if (!village?.setHomes) return; village.setHomes(h); doorLots = h.map((q) => q.lot).filter((l) => l !== village.world.myLot && village.world.fronts[l]); }, // 🏘️ 마을 문패·불빛·문 앞 단추
     toDoor, goOut, goIn, isOut: () => !!out, canOut,
     myPos: () => ({ x: st.x, z: st.z, yaw: st.yaw, moving: st.moving }),
     // 📸 다른 장면(sc, cm)을 px×px 사진 한 장으로 (6-5 폴라로이드 — 이 렌더러를 빌려 씀, 새 WebGL 안 만듦)
