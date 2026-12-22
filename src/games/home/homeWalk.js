@@ -43,6 +43,19 @@ export function createWalkSender(send, speed) {
     },
   };
 }
+// 길 [[x, z]…]를 처음부터 L m 걸은 자리 → { x, z, yaw(걷는 쪽), done }
+export function alongPath(P, L) {
+  let yaw = 0;
+  for (let i = 1; i < P.length; i++) {
+    const dx = P[i][0] - P[i - 1][0], dz = P[i][1] - P[i - 1][1], d = Math.hypot(dx, dz);
+    if (d < 1e-6) continue;
+    yaw = Math.atan2(-dx, -dz);
+    if (L < d) return { x: P[i - 1][0] + dx * L / d, z: P[i - 1][1] + dz * L / d, yaw, done: false };
+    L -= d;
+  }
+  const e = P[P.length - 1];
+  return { x: e[0], z: e[1], yaw, done: true };
+}
 // 받은 'w' → { s:[x, z], p:[[x, z]…] } (m) | null
 export function cleanWalkMsg(m) {
   const pt = (v) => (Array.isArray(v) && v.length === 2 && v.every((n) => Number.isInteger(n) && Math.abs(n) <= 3000) ? [v[0] / 100, v[1] / 100] : null);

@@ -413,6 +413,7 @@ export function createPlazaView(world, handlers) {
       f.nick = p.nick; f.title = p.title || ''; f.guest = !!p.guest;
     }
     if (p.w && (!f.w || f.w.t !== p.w.t || f.w.to[0] !== p.w.to[0] || f.w.to[1] !== p.w.to[1])) {
+      if (f.disp && !f.me) { const q = posAt(p.w, Date.now()); f.off = [f.disp[0] - q[0], f.disp[1] - q[1]]; if (Math.hypot(f.off[0], f.off[1]) > 3) f.off = null; } // 다른 사람: 어긋난 만큼은 걸으면서 천천히 없앰
       f.w = p.w;
       if (!f.disp) { const q = posAt(p.w, Date.now()); f.disp = [q[0], q[1]]; }
     }
@@ -790,7 +791,8 @@ export function createPlazaView(world, handlers) {
         if (!f.disp) f.disp = [tx, tz];
         // 받은 걷기가 바뀌면 화면 위치가 조금 어긋날 수 있다 → 순간 이동 대신 부드럽게 따라붙기 (너무 멀면 바로)
         const ex = tx - f.disp[0], ez = tz - f.disp[1], e = Math.hypot(ex, ez);
-        if (e > 3) { f.disp[0] = tx; f.disp[1] = tz; } else { const k = 1 - Math.exp(-dt * 10); f.disp[0] += ex * k; f.disp[1] += ez * k; }
+        if (!f.me) { const o = f.off; if (o) { const k = Math.exp(-dt * 5); o[0] *= k; o[1] *= k; if (Math.hypot(o[0], o[1]) < 0.01) f.off = null; } f.disp[0] = tx + (o ? o[0] : 0); f.disp[1] = tz + (o ? o[1] : 0); }
+        else if (e > 3) { f.disp[0] = tx; f.disp[1] = tz; } else { const k = 1 - Math.exp(-dt * 10); f.disp[0] += ex * k; f.disp[1] += ez * k; }
         const g = f.c.group;
         g.position.set(f.disp[0], PLAZA.heightAt?.(f.disp[0], f.disp[1]) || 0, f.disp[1]); // 전망대 데크 위면 조금 높이
         g.visible = f.me ? !meHidden : !filter || filter(f, f.disp);

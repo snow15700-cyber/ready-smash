@@ -16,7 +16,7 @@ import { bubble } from '../../crowd.js';
 import { createHomeCats } from './homeCat.js';
 import { buildRoof } from './roofs.js';
 import { makeArrive } from './homeArrive.js';
-import { HOME_SPEED } from './homeWalk.js';
+import { HOME_SPEED, alongPath } from './homeWalk.js';
 
 export const HOME_CAM = { dist: 6.2, minDist: 2.4, maxDist: 11, pitch: 0.6, minPitch: 0.16, maxPitch: 1.3, lookY: 1.0, follow: 1.4, fpEyeY: 1.3, fpMinPitch: -0.6, fpMaxPitch: 0.8, fpFov: 70 };
 export { HOME_SPEED }; // 3.4 m/s — 광장(5)보다 느리게: 방이 5m라 광장 빠르기면 한 걸음에 끝까지 감
@@ -355,7 +355,9 @@ export function createHomeView(canvas, o) {
   const blobG = new THREE.CircleGeometry(0.36, 24), blobM = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.18, depthWrite: false });
   const blob = new THREE.Mesh(blobG, blobM); blob.rotation.x = -Math.PI / 2; blob.position.y = 0.06; scene.add(blob); // 발밑 그림자 (캐릭터 그룹 밖 — setOpacity가 진하게 바꾸지 않게)
   // 🚪 5단계 친구 놀러 오기: 같은 집에 있는 다른 사람 (homeVisit.js가 명단·걷기를 넘겨줌) — 받은 자리로 부드럽게 걸어감 (벽 검사 없음: 그 사람 화면이 이미 막음)
-  const others = new Map(); // id → { c, blob, x, z, yaw, tx, tz, ty, phase, moving, emo, key }
+  const others = new Map(); // id → { c, blob, x, z(보이는 자리), yaw, tx, tz, ty(진짜 자리·방향), ox, oz(어긋남), walk, fresh(자리 소식 전), phase, moving, emo, key }
+  // 진짜 자리를 (x, z)로: 보이는 자리는 그대로 두고 차이를 어긋남으로 (3m 넘거나 처음이면 바로)
+  const shift = (f, x, z) => { f.ox = f.x - x; f.oz = f.z - z; if (f.fresh || Math.hypot(f.ox, f.oz) > 3) f.ox = f.oz = 0; f.tx = x; f.tz = z; };
   const EMOTE_HOLD = 1.6;
   const stopEmote = (f) => { if (f.emo?.play) f.emo.play.clear(); f.emo = null; };
   function tickEmote(f, now) {
@@ -564,18 +566,17 @@ export function createHomeView(canvas, o) {
     me.hands?.sway(now, walkK, st.phase);
     me.tickOutfit(now, dt);
     if (st.emo) { if (st.moving) stopEmote(meF); else tickEmote(meF, now); }
-    // 다른 사람 (받은 자리로 걸어감 · 3m 넘게 떨어지면 바로 옮김)
+    // 다른 사람: 받은 길을 시각으로 따라 걷고, 어긋난 만큼(ox, oz)은 몸을 안 돌리고 천천히 없앰
     for (const f of others.values()) {
-      while (f.path.length && Math.hypot(f.path[0][0] - f.x, f.path[0][1] - f.z) < 0.05) f.path.shift(); // 받은 길을 차례로
-      if (f.path.length) [f.tx, f.tz] = f.path[0]; else f.sp = 1.15;
-      const dx = f.tx - f.x, dz = f.tz - f.z, d = Math.hypot(dx, dz);
-      f.moving = d > 0.04;
-      if (d > 3) { f.x = f.tx; f.z = f.tz; f.moving = false; }
-      else if (f.moving) {
-        const s = Math.min(d, HOME_SPEED * f.sp * dt);
-        f.x += (dx / d) * s; f.z += (dz / d) * s; f.phase += dt * 11;
-        let a = Math.atan2(-dx, -dz) - f.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); f.yaw += a * (1 - Math.exp(-dt * 12));
-      } else { let a = f.ty - f.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); f.yaw += a * (1 - Math.exp(-dt * 8)); }
+      if (f.fresh) f.wait += dt; // 첫 자리 소식이 올 때까지 숨김 (1.5초 안 오면 문 앞에 보임, 그래도 첫 소식이 오면 바로 그 자리로)
+      const q = f.walk ? alongPath(f.walk.pts, HOME_SPEED * (performance.now() - f.walk.t) / 1000) : null;
+      if (q) { f.tx = q.x; f.tz = q.z; if (q.done) f.walk = null; }
+      f.moving = !!f.walk;
+      const o = Math.exp(-dt * 5); f.ox *= o; f.oz *= o;
+      f.x = f.tx + f.ox; f.z = f.tz + f.oz;
+      if (f.moving) f.phase += dt * 11;
+      let a = (f.moving ? q.yaw : f.ty) - f.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); f.yaw += a * (1 - Math.exp(-dt * (f.moving ? 12 : 8)));
+      f.c.group.visible = f.blob.visible = !f.fresh || f.wait > 1.5;
       const G = f.c.group, k = f.moving ? 1 : 0;
       G.position.set(f.x, 0.05, f.z); G.rotation.y = f.yaw;
       f.blob.position.x = f.x; f.blob.position.z = f.z;
@@ -696,25 +697,24 @@ export function createHomeView(canvas, o) {
           const c = makeCharacter('#e0333c');
           c.setHold(true);
           const b = new THREE.Mesh(blobG, blobM); b.rotation.x = -Math.PI / 2; b.position.y = 0.06;
-          scene.add(c.group); scene.add(b);
-          f = { c, blob: b, x: spawn[0], z: spawn[1], yaw: 0, tx: spawn[0], tz: spawn[1], ty: 0, path: [], sp: 1.15, phase: 0, moving: false, emo: null, key: '', bub: newBub(c.group), bubT: -9 };
+          scene.add(c.group); scene.add(b); c.group.visible = b.visible = false;
+          f = { c, blob: b, x: spawn[0], z: spawn[1], yaw: 0, tx: spawn[0], tz: spawn[1], ty: 0, ox: 0, oz: 0, walk: null, fresh: true, wait: 0, phase: 0, moving: false, emo: null, key: '', bub: newBub(c.group), bubT: -9 };
           others.set(p.id, f);
         }
         if (f.key !== key) { f.key = key; applyLook(f.c, p.look || {}); f.c.setTag(p.nick || '', false, p.title || '', !!p.guest); }
       }
       for (const id of [...others.keys()]) if (!keep.has(id)) dropOther(id);
     },
-    moveOther(id, x, z, yaw) { const f = others.get(id); if (!f) return; f.path = []; f.tx = x; f.tz = z; if (Number.isFinite(yaw)) f.ty = yaw; },
-    // 🚶 다른 사람이 걸어갈 길을 받음 (homeWalk.js): s에서 떠나 pts를 차례로. 소식이 온 만큼 늦었으면 조금 빨리 걸어 따라잡음
+    moveOther(id, x, z, yaw) { const f = others.get(id); if (!f) return; f.walk = null; shift(f, x, z); if (Number.isFinite(yaw)) { f.ty = yaw; if (f.fresh) f.yaw = yaw; } f.fresh = false; },
+    // 🚶 다른 사람이 걸어갈 길을 받음 (homeWalk.js): 받은 때부터 s → pts를 같은 빠르기로 (소식이 늦은 만큼 계속 조금 뒤에서 → 멈출 때 지나치지 않음)
     walkOther(id, s, pts) {
       const f = others.get(id);
       if (!f) return;
-      if (Math.hypot(s[0] - f.x, s[1] - f.z) > 3) { f.x = s[0]; f.z = s[1]; }
-      const len = (a) => pts.reduce((L, p) => { const d = Math.hypot(p[0] - a[0], p[1] - a[1]); a = p; return L + d; }, 0);
-      f.sp = clampN(len([f.x, f.z]) / Math.max(0.3, len(s)), 1, 1.6);
-      f.path = pts.map((p) => [p[0], p[1]]);
-      const b = pts[pts.length - 1], a = pts.length > 1 ? pts[pts.length - 2] : s;
-      f.ty = Math.atan2(-(b[0] - a[0]), -(b[1] - a[1]));
+      f.walk = { pts: [s, ...pts], t: performance.now() };
+      shift(f, s[0], s[1]);
+      const e = alongPath(f.walk.pts, Infinity);
+      f.ty = e.yaw; if (f.fresh) f.yaw = alongPath(f.walk.pts, 0).yaw;
+      f.fresh = false;
     },
     // 내 걷기를 알릴 때 쓰는 것 (homeWalk.js createWalkSender)
     walkInfo: () => ({ x: st.x, z: st.z, yaw: st.yaw, moving: st.moving, path: st.path, pathId: st.pathId, head: st.head }),
