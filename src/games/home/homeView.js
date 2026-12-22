@@ -210,7 +210,7 @@ export function createHomeView(canvas, o) {
   //  비교용: ?village=hill = 예전 언덕 마을(homeHill.js) · ?village=flat = 예전 평지 마을(homeVillage.js) · ?village=0 = 마을 없이 초록 땅만
   const vq = new URLSearchParams(location.search).get('village') ?? '1', winter = !['0', 'flat', 'hill'].includes(vq);
   const setVillTime = () => village?.setTime(winter && !win.id ? 'dusk' : timeKind); // 겨울 마을은 창밖을 안 골랐으면 해 질 무렵
-  if (winter && !homeBg) pending.push(import('./homeWinter.js').then((m) => m.buildHomeWinter(o.plan.id, 'dusk', () => !disposed)).then((v) => {
+  if (winter && !homeBg) pending.push(import('./homeWinter.js').then((m) => m.buildHomeWinter(o.plan.id, 'dusk', () => !disposed, o.land)).then((v) => {
     if (!v) return;
     if (disposed) { v.dispose(); return; }
     village = v; ground.visible = false; scene.background = null; scene.fog.near = 800; scene.fog.far = 900; // 하늘·안개는 마을 쪽이 그림

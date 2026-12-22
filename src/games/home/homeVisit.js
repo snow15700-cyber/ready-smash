@@ -71,8 +71,11 @@ export function cleanHome(m) {
     cats.push({ id: c.id, wear: Object.fromEntries(OUTFITS.filter((x) => c.o?.[x.slot] === true).map((x) => [x.slot, true])) });
   }
   const win = ['commute', 'evening', 'picnic', 'beach', 'snow'].includes(m.win) ? m.win : null, wyaw = win ? (int(m.wyaw, 0, 345) ?? 0) - ((int(m.wyaw, 0, 345) ?? 0) % 15) : 0; // 🌅 창밖 (SQL 148)
-  return { plan, layout, deco, car: typeof m.car === 'string' && /^[a-z0-9_]{1,24}$/.test(m.car) ? m.car : 'roadster', win, wyaw, sh, nick: str(m.nick, 10) || '친구', cats };
+  return { plan, layout, deco, car: typeof m.car === 'string' && /^[a-z0-9_]{1,24}$/.test(m.car) ? m.car : 'roadster', win, wyaw, sh, nick: str(m.nick, 10) || '친구', cats, ...cleanLand(m) };
 }
+
+// 🏘️ 주인 집이 있는 동·땅 (150) — 모르면 null (대표 자리에 지음)
+const cleanLand = (m) => (int(m.dong, 1, 9999) && typeof m.lot === 'string' && /^[1-3]-[1-8]$/.test(m.lot) ? { dong: m.dong, lot: m.lot } : { dong: null, lot: null });
 
 // ── 집 채널 하나 (주인·손님 같이). me = { id, nick, look, title, g, own }
 //  onPeople([사람…]) = 나 빼고 · onMsg(m) = 다듬지 않은 메시지 (보낸 사람 id는 m.id)

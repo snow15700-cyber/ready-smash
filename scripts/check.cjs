@@ -520,6 +520,23 @@ async function sqlCheck() {
     must(json(`public.pingpong_home_cats('', 'cheese', true)`).status === 'no_session', '144: 로그인 없이 돼요');
     psql(DB, `delete from public.pingpong_cat c using public.pingpong_players p where c.player_id = p.id and p.nick = '점검봇' and c.cat_id in ('cheese','black');`);
   }
+  // 150 🏘️ 땅·동: 사람마다 다른 땅 · 차면 2동 · 이사하면 옛 땅이 비고 다시 채워짐 · 같은 크기면 그대로
+  {
+    const ins = (n, house) => psql(DB, `with p as (insert into public.pingpong_players(nick, nick_key, pin_hash) values ('${n}', '${n}', 'x') returning id) insert into public.pingpong_home(player_id, house) select id, '${house}' from p;`);
+    const at = (n) => psql(DB, `select dong || '/' || lot from public.pingpong_home h join public.pingpong_players p on p.id = h.player_id where p.nick = '${n}';`).trim();
+    const move = (n, house) => psql(DB, `update public.pingpong_home h set house = '${house}' from public.pingpong_players p where p.id = h.player_id and p.nick = '${n}';`);
+    for (let i = 1; i <= 8; i++) ins('땅점검' + i, i % 2 ? '3-A' : '3-B');
+    const all = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => at('땅점검' + i));
+    must(new Set(all).size === 8 && all.slice(0, 6).every((a) => /^1\/3-[1-6]$/.test(a)) && all.slice(6).every((a) => /^2\/3-[1-6]$/.test(a)), '150: 땅 나누기가 이상해요: ' + all);
+    move('땅점검1', '3-B'); must(at('땅점검1') === all[0], '150: 같은 크기 집인데 땅이 바뀌어요');
+    move('땅점검1', '1-A'); must(/^1\/1-[1-8]$/.test(at('땅점검1')), '150: 이사한 땅이 이상해요: ' + at('땅점검1'));
+    ins('땅점검9', '3-A'); must(at('땅점검9') === all[0], '150: 빈 땅을 다시 안 줘요: ' + at('땅점검9'));
+    const v = json(`public.pingpong_home_village(2)`);
+    must(v.status === 'ok' && v.dongs === 2 && v.homes.length === 2 && v.homes.every((h) => h.nick && h.house && h.lot), '150: 2동 명단이 이상해요: ' + JSON.stringify(v));
+    must(json(`public.pingpong_home_village(0)`).status === 'bad', '150: 0동이 열려요');
+    const g = json(`public.pingpong_home_get(${tk})`); must(g.dong === 1 && g.lot?.[0] === g.house[0], '150: 내 땅이 안 와요: ' + JSON.stringify([g.house, g.dong, g.lot]));
+    psql(DB, `delete from public.pingpong_players where nick like '땅점검%';`);
+  }
   // 67 감정표현 4칸: 안 가진 것 X (68부터 위 뽑기에서 감정표현이 나올 수 있어 먼저 비움)
   psql(DB, `delete from public.pingpong_inventory v using public.pingpong_players p where v.player_id = p.id and p.nick = '점검봇' and v.item_id like 'emote_%';`);
   must(psql(DB, `select count(*) from public.pingpong_items where cat = 'emote' and on_sale;`).trim() === '25', '68: 감정표현 25개가 뽑기 통에 안 들어갔어요');

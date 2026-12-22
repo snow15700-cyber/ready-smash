@@ -89,7 +89,8 @@ function pineGeo() { // 눈 얹힌 전나무 한 그루 (약 80개)
 }
 
 // mine = { lot, id } → 그 땅은 이웃 집 대신 비워 둠(내 진짜 집 자리, 마당·차 길은 그대로) · 결과의 home = 집(길 쪽 틀)을 놓는 자리, homeYaw = 집이 길 쪽으로 돌아간 각
-export function* buildWinterVillage(scene, mine = null) {
+// owners = Map(땅 번호 → { house, nick }) 진짜 사람이 사는 집 (150) · 나머지 땅은 장식 집 · 결과의 posts = 우편함 자리(이름표)
+export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
   let home = null, homeYaw = 0;
   const root = new THREE.Group(); root.name = 'winter-village'; scene.add(root);
   const P = new Pile(), rnd = seeded(5);
@@ -110,9 +111,9 @@ export function* buildWinterVillage(scene, mine = null) {
   yield '얼음';
 
   // 집 (땅 틀: 앞줄 가운데 = 0,0)
-  const cuts = [], smokes = [], KIND = [['1-B', '1-A', '1-C'], ['2-B', '2-C', '2-A'], ['3-B', '3-A']];
+  const cuts = [], smokes = [], posts = {}, KIND = [['1-B', '1-A', '1-C'], ['2-B', '2-C', '2-A'], ['3-B', '3-A']];
   for (let i = 0; i < LOTS.length; i++) {
-    const l = LOTS[i], k = 'h' + l.tier + (l.a < 0 ? 'w' : 'e'), cs = Math.cos(l.rot), sn = Math.sin(l.rot), W = l.w / 2 - 0.25, list = KIND[l.tier], own = mine?.lot === l.id, id = own ? mine.id : list[i % list.length];
+    const l = LOTS[i], k = 'h' + l.tier + (l.a < 0 ? 'w' : 'e'), cs = Math.cos(l.rot), sn = Math.sin(l.rot), W = l.w / 2 - 0.25, list = KIND[l.tier], own = mine?.lot === l.id, id = own ? mine.id : owners.get(l.id)?.house || list[i % list.length];
     const { box, rects, door, yaw } = readPlan(id), ox = -(box[0] - 0.4 + box[2] + 5.75) / 2, oz = -[4, 4.6, 5][l.tier] - box[3]; // 집+차고를 땅 가운데에
     P.frame(l.x, l.y, l.z, l.rot); const lot = P.at.clone(), at = lot.clone().multiply(new THREE.Matrix4().makeTranslation(ox, 0, oz)); if (own) { home = at; homeYaw = yaw; }
     const { smoke } = own ? {} : liteHouse(P, k, id, at, { seed: i + 1 }); if (smoke) smokes.push({ v: smoke, s: 1 });
@@ -123,7 +124,7 @@ export function* buildWinterVillage(scene, mine = null) {
     const wall = (a, b) => { if (b - a > 0.4) { P.box(k, b - a, 0.5, 0.3, C.stone, (a + b) / 2, 0.22, -0.1); P.box(k, b - a + 0.08, 0.14, 0.42, C.bank, (a + b) / 2, 0.53, -0.1); } }; // 앞 낮은 돌담
     const g = [[dx - 0.8, dx + 0.8], [gx - 1.8, gx + 1.8]]; wall(-W, g[0][0]); wall(g[0][1], g[1][0]); wall(g[1][1], W);
     for (const s of [-1, 1]) { P.box(k, 0.3, 0.5, l.depth * 0.7, C.stone, s * W * (l.tier ? 1 : 0.99), 0.22, -l.depth * 0.35 - 0.1); P.box(k, 0.42, 0.14, l.depth * 0.7, C.bank, s * W * (l.tier ? 1 : 0.99), 0.53, -l.depth * 0.35 - 0.1); }
-    { const mx = gx - 2.15, c = [0xd8483f, 0x2f6fb5, 0xf2c14e, 0x4c8a68][i % 4]; P.box(k, 0.1, 1, 0.1, C.wood, mx, 0.5, -0.55); P.box(k, 0.32, 0.28, 0.5, c, mx, 1.08, -0.5); P.box(k, 0.36, 0.09, 0.54, C.bank, mx, 1.26, -0.5); } // 우편함
+    { const mx = gx - 2.15; posts[l.id] = new THREE.Vector3(mx, 1.95, -0.5).applyMatrix4(P.at); const c = [0xd8483f, 0x2f6fb5, 0xf2c14e, 0x4c8a68][i % 4]; P.box(k, 0.1, 1, 0.1, C.wood, mx, 0.5, -0.55); P.box(k, 0.32, 0.28, 0.5, c, mx, 1.08, -0.5); P.box(k, 0.36, 0.09, 0.54, C.bank, mx, 1.26, -0.5); } // 우편함
     if (i % 3 === 1 && gx - dx > 4.6) snowman(P, k, (gx + dx) / 2 - 0.4, -2.2, 0.2 - (i % 2) * 0.5, 0.85, i); // 마당 눈사람
     for (const [lx, rad] of [[gx, 2.1], [dx, 1.1]]) for (const zz of [0.2, 0.9]) cuts.push([l.x + lx * cs + zz * sn, l.z - lx * sn + zz * cs, rad]);
     yield '집';
@@ -192,7 +193,7 @@ export function* buildWinterVillage(scene, mine = null) {
   const halo = halos([...lamps.map(([x, y, z]) => new THREE.Vector3(x, y + 3.94, z)), ...P.halo]); root.add(halo);
   yield '가로등';
   const smoke = chimneySmoke(smokes); root.add(smoke);
-  return { root, boxes, smoke, glow: glowMat, pool: P.poolMesh, halo, home, homeYaw, myLot: mine?.lot ?? null };
+  return { root, boxes, smoke, glow: glowMat, pool: P.poolMesh, halo, home, homeYaw, posts, myLot: mine?.lot ?? null };
 }
 
 /* 🌨️ 내리는 눈: 점 한 덩어리, 카메라 둘레 상자 안에서 돌고 돎 (움직임은 그래픽 카드가 계산) */

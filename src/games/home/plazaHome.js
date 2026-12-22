@@ -3,7 +3,7 @@
 //  · 집에 있는 동안 광장 3D는 쉼(main.js body.home-on) · 광장 채널은 그대로 → 내 상태 칸 'hm'(1 = 집에 있음, ⚠️ 바꾸지 않기)
 //    다른 사람 화면: 광장에서 내 캐릭터가 안 보이고, 👥 사람 목록에 '🏠 집에 있음'(탁구 초대 버튼 없음, Q17). 놀러 가기는 5단계
 //  · 경기·낚시·대어잡이·09시 중에는 못 들어감(하던 것 먼저)
-import { account, catList, catPet, bfPhotos, checkAch, fishBagLoad, fishDex, fishDexImport, loadFurn, loadHome, loadShop, loadTankFish, myEquip, commuteMe, saveHomeCar, saveHomeDeco, saveHomeWin, saveHomeLayout, tankFree, tankPut } from '../../account.js';
+import { account, catList, catPet, bfPhotos, checkAch, fishBagLoad, fishDex, fishDexImport, loadFurn, loadHome, loadShop, loadTankFish, loadVillage, myEquip, commuteMe, saveHomeCar, saveHomeDeco, saveHomeWin, saveHomeLayout, tankFree, tankPut } from '../../account.js';
 import { SPECIES, scoreOfCm, sizeTier } from '../fishing/rules.js';
 import { stars } from '../fishing/market.js';
 import { TANK_SAMPLE, cmText } from './furnitureTank.js';
@@ -90,7 +90,7 @@ function ownSnapshot() {
     if (!(e.f in EMPTY_SHOW)) continue;
     sh[showKey(e.f, e.x, e.z)] = PHOTO_CAP[e.f] ? { rows: ownPhotoRows(e.f, e) } : ownShow(e.f, e);
   }
-  return { k: 'hd', plan: H.house, layout: H.layout || [], deco: H.deco || [], car: H.car || 'roadster', win: H.win || null, wyaw: H.wyaw || 0, nick: myNick(), sh, cats: ownCats().map((c) => ({ id: c.id, o: c.wear })) };
+  return { k: 'hd', plan: H.house, layout: H.layout || [], deco: H.deco || [], car: H.car || 'roadster', win: H.win || null, wyaw: H.wyaw || 0, dong: H.dong || null, lot: H.lot || null, nick: myNick(), sh, cats: ownCats().map((c) => ({ id: c.id, o: c.wear })) };
 }
 // 🐱 6-6 우리 집 고양이들 (♥6 · 여러 마리 · 서버가 정할 때 확인, 여기선 보이기만) → [{ id, wear }]
 function ownCats() {
@@ -356,12 +356,12 @@ function build() {
   setHelp();
 }
 // ── 🚶 문 열고 나가 마을 걷기 (docs/dev/village.md 15장) — 1단계: 나 혼자 (집에 있는 친구 화면에서는 안 보이게)
-let nearK = null, swapping = false;
+let nearK = null, swapping = false, dongNow = null; // dongNow = 지금 있는 마을의 동 (모델 하우스·모름 = null)
 const NEAR_TXT = { out: '🚪 문 열고 나가기', in: '🏠 집에 들어가기', plaza: '🏓 광장으로 가기' };
 function setNear(k) { nearK = k; const b = cover?.querySelector('.hm-near'); if (!b) return; if (k) b.innerHTML = `${NEAR_TXT[k]}${TOUCH() ? '' : ' <kbd>E</kbd>'}`; b.classList.toggle('on', !!k); }
 function useNear() { if (nearK === 'plaza') leave(); else if (nearK) swapDoor(nearK); }
 const nameText = () => { const plan = HOUSE_PLANS.find((p) => p.id === modelId); return mode === 'visit' ? `🏠 ${vis?.home?.nick || '친구'}님의 집` : plan ? `${mode === 'model' ? '🏡 모델 하우스' : '🏠'} ${plan.name} · ${SIZE_NAME[plan.size]}` : ''; };
-const setPlace = (pl) => { if (cover) cover.querySelector('.hm-name').textContent = pl ? `🏘️ 겨울 마을 · ${pl}` : nameText(); };
+const setPlace = (pl) => { if (cover) cover.querySelector('.hm-name').textContent = pl ? `🏘️ ${dongNow ? `${dongNow}동` : '겨울 마을'} · ${pl}` : nameText(); };
 function outUI() {
   const on = !!view?.isOut();
   cover.classList.toggle('outside', on);
@@ -1091,13 +1091,17 @@ async function go(plan, m) {
     if (m === 'own' && account.home?.cats?.length && !account.cats) await catList().catch(() => {}); // 🐱 우리 집 고양이 하트·옷
     if (m === 'own' && (account.home?.layout || []).some((e) => TANK_CAP[e.f] && !e.n)) await saveHomeLayout(account.home.layout).catch(() => {}); // 🐟 6-3 전에 놓은 수조 = 번호 받기
     keyStep(2);
-    const { createHomeView } = await import('./homeView.js');
+    // 🏘️ 내 땅(친구 집이면 주인 땅) + 같은 동 사람들 (150) — 늦거나 안 되면 장식 집만으로 지음
+    const L = m === 'own' ? account.home || {} : m === 'visit' ? vis.home : {};
+    dongNow = L.dong || null;
+    const [{ createHomeView }, homes] = await Promise.all([import('./homeView.js'), dongNow ? Promise.race([loadVillage(dongNow).catch(() => null), wait(2500)]) : null]);
+    const land = { lot: L.lot, nick: m === 'own' ? myNick() : m === 'visit' ? vis.home.nick : '', homes: homes || [] };
     // 들어갈 때마다 새 그림판 (나올 때 그래픽 연결을 완전히 놓아서, 같은 그림판은 다시 못 씀)
     const cv = document.createElement('canvas'); cv.className = 'hm-cv';
     cover.querySelector('.hm-cv').replaceWith(cv);
     cover.classList.remove('editing');
     const H = m === 'own' ? account.home || {} : m === 'visit' ? vis.home : {};
-    view = createHomeView(cv, { plan, look: myEquip(), nick: myNick(), onPov: setPov, layout: H.layout || [], deco: H.deco || [], car: H.car || 'roadster', win: H.win || null, wyaw: H.wyaw || 0, onNear: setNear, onPlace: setPlace, onDoor: swapDoor, onDeco: renderDeco, onMsg: (t) => hud.toast(t, 1800), onUse: useFurn,
+    view = createHomeView(cv, { plan, land, look: myEquip(), nick: myNick(), onPov: setPov, layout: H.layout || [], deco: H.deco || [], car: H.car || 'roadster', win: H.win || null, wyaw: H.wyaw || 0, onNear: setNear, onPlace: setPlace, onDoor: swapDoor, onDeco: renderDeco, onMsg: (t) => hud.toast(t, 1800), onUse: useFurn,
       catAuth: m === 'own', onCatGoal: (id, g) => link?.send({ k: 'cat', ...packCatGoal(id, g) }), onCatClick, onPet: onCatPet }); // 🐱 6-6
     view.setCats(m === 'own' ? ownCats() : m === 'visit' ? vis.home.cats : []);
     if (m === 'visit') for (const [id, g] of vis.catGoals) view.catGoal(id, g, true); // 문 앞에서 받은 고양이 자리
