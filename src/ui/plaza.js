@@ -139,7 +139,7 @@ function sendInfo() {
   pz.beatT = pz.sentAt = performance.now();
   const s = myState();
   pz.sentKey = JSON.stringify(s);
-  pz.link.send(s);
+  pz.link.send({ ...s, wa: Math.max(0, Date.now() - pz.myW.t) }); // wa = 걷기 시작한 지 몇 ms (PC 시계가 서로 달라도 되게, onState)
 }
 // 15초마다: 바뀐 것이 있거나 · 같이 하는 일 중이거나 · 2분이 지났을 때만
 function beat() {
@@ -263,7 +263,11 @@ function onRes(m) {
 function onState(m) {
   if (typeof m.id !== 'string' || !m.id || m.id.length > 16 || m.id === myId) return;
   if (pz.states.size > 120 && !pz.states.has(m.id)) return;
-  pz.states.set(m.id, { ...m, _t: Date.now() });
+  // ⏱️ 걷기 시각은 보낸 PC 시계라 그대로 쓰면 튐(느리면 건너뜀·빠르면 되돌아감, 12/22) → '받은 때 − wa'로 내 시계에 맞춤. 같은 걷기가 다시 오면 처음 맞춘 시각 그대로
+  const now = Date.now(), old = pz.states.get(m.id), wk = JSON.stringify(m.w ?? null);
+  let w = m.w;
+  if (w && typeof w === 'object' && fin(w.t)) w = { ...w, t: old?._wk === wk ? old.w.t : fin(m.wa) && m.wa >= 0 ? now - m.wa : old ? now : Math.min(w.t, now) }; // wa 없음 = 예전 버전
+  pz.states.set(m.id, { ...m, w, _wk: wk, _t: now });
   rebuild();
 }
 // 명단 + 상태 → 광장 사람들
