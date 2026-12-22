@@ -151,6 +151,8 @@ function gameLoop() {
     if (dt > 0.1) dt = 0.1;
     statFrame(dt);   // 평균 FPS (관리자 통계)
 
+    if (storyFilm.tick(dt)) { tickMusicLoop(); animationId = requestAnimationFrame(gameLoop); return; }   // ❄️ 마지막 퇴근길 영상이 덮고 있으면 3D는 쉼
+
     update(dt);
     petTime += dt;
     PetKit.tick(petTime, player.isJumping ? Math.sin(Math.max(0, 1 - player.jumpTimer) * Math.PI) : 0, dt);
