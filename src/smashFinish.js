@@ -9,7 +9,7 @@ import { makeModel } from './games/fishing/models.js';
 import { makeNeonBike } from './smashCutNeon.js';
 import { triSealTex } from './smashCutTriangle.js';
 
-export const FINISH = { winter: 1.9, samurai: 1.9, western: 1.9, bakery: 1.9, fishing: 1.9, neon: 1.9, meteor: 1.9, triangle: 1.9 }; // 연출 id → 길이(초). 다음 서브 전에 끝나게 1.9초 이하
+export const FINISH = { winter: 1.9, samurai: 1.9, western: 1.9, bakery: 1.9, fishing: 1.9, neon: 1.9, meteor: 1.9, triangle: 1.9, blackout: 1.9 }; // 연출 id → 길이(초). 다음 서브 전에 끝나게 1.9초 이하
 
 const lin = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a)));
 const back = (x) => { if (x <= 0) return 0; if (x >= 1) return 1; const s = 1.7; x -= 1; return 1 + x * x * ((s + 1) * x + s); };
@@ -32,6 +32,8 @@ const NEO = { pass0: 0.08, spin0: 0.22, sit: 0.88 };
 const MET = { drop: 0.06, impact: 0.44 };
 // △ 결계 : 삼위일체 시간표(안 A): 0.06 삼각 결계 빛 기둥 봉인 → 0.48 찌릿 충격 → 0.92 결계 파열 + 머리 위 별 빙빙(기절) + 털썩
 const TRI = { seal: 0.06, shock: 0.48, burst: 0.92 };
+// 🤫 블랙아웃 시간표: 0.06·0.18·0.30 스포트라이트 '탁! 탁! 탁!' 꺼짐 → 어둠 속 눈 깜빡임 + 땀방울 → 1.18 점등(이미 털썩!)
+const BO = { off: [0.06, 0.18, 0.3], blink: [0.56, 0.86], on: 1.18, sit: 1.16 };
 const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 
 export function createSmashFinish(scene, camera, fx, sfx) {
@@ -247,6 +249,21 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       <div class="tfl" style="position:absolute;inset:0;background:#f4d8ff;opacity:0"></div>`;
     ui.appendChild(tri);
     ui.tri = tri; ui.tv = tri.querySelector('.tv'); ui.tframe = tri.querySelector('.tframe'); ui.tfl = tri.querySelector('.tfl');
+    // 🤫 내가 블랙아웃을 당했을 때: 잠시 어두워지며 빛나는 동글이 안경 실루엣 + '쉿'
+    const bo = document.createElement('div');
+    bo.style.cssText = 'position:absolute;inset:0;display:none;font-family:"Black Han Sans",Jua,sans-serif;';
+    bo.innerHTML = `
+      <div class="bov" style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,rgba(2,4,10,.32) 0%,rgba(2,4,10,.84) 72%,rgba(2,3,7,.96) 100%);opacity:0"></div>
+      <svg class="bogl" viewBox="0 0 220 92" style="position:absolute;left:50%;top:36%;width:min(38vh,56vw);height:auto;transform:translate(-50%,-50%);opacity:0;filter:drop-shadow(0 0 18px rgba(170,225,255,.95))">
+        <circle cx="62" cy="46" r="30" fill="rgba(220,242,255,.22)" stroke="#ffffff" stroke-width="4.5"/>
+        <circle cx="158" cy="46" r="30" fill="rgba(220,242,255,.22)" stroke="#ffffff" stroke-width="4.5"/>
+        <path d="M92 44 Q110 34 128 44" fill="none" stroke="#ffffff" stroke-width="4.5"/>
+        <line x1="48" y1="28" x2="72" y2="62" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".82"/>
+        <path d="M44 26 L48 12 L52 26 L66 30 L52 34 L48 48 L44 34 L30 30 Z" fill="#ffffff"/>
+      </svg>
+      <div class="bosh" style="position:absolute;left:50%;top:62%;transform:translate(-50%,-50%);font-size:min(6.4vh,9vw);color:#ffffff;letter-spacing:.2em;text-shadow:0 0 20px rgba(170,225,255,.95);opacity:0;white-space:nowrap">쉿</div>`;
+    ui.appendChild(bo);
+    ui.bo = bo; ui.bov = bo.querySelector('.bov'); ui.bogl = bo.querySelector('.bogl'); ui.bosh = bo.querySelector('.bosh');
     return ui;
   }
 
@@ -406,6 +423,47 @@ export function createSmashFinish(scene, camera, fx, sfx) {
     triRoot.add(m);
     return m;
   });
+
+  // 🤫 소품: 상대 위만 '탁! 탁! 탁!' 꺼지는 어두운 원통 막 + 깜빡이는 흰 눈 2개 + 땀방울
+  const boRoot = new THREE.Group();
+  boRoot.visible = false;
+  root.add(boRoot);
+  const boShadeMat = new THREE.MeshBasicMaterial({
+    color: '#02040a', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide,
+  });
+  const boShade = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.85, 2.25, 24, 1, true).translate(0, 1.125, 0), boShadeMat);
+  boShade.renderOrder = 10;
+  boRoot.add(boShade);
+  const boFloorMat = new THREE.MeshBasicMaterial({ color: '#02040a', transparent: true, opacity: 0, depthWrite: false });
+  const boFloor = new THREE.Mesh(new THREE.CircleGeometry(1.15, 28), boFloorMat);
+  boFloor.rotation.x = -Math.PI / 2;
+  boFloor.position.y = 0.01;
+  boRoot.add(boFloor);
+  const boEyesTex = canvasTex(128, 64, (g) => {
+    g.clearRect(0, 0, 128, 64);
+    g.fillStyle = '#ffffff';
+    g.beginPath(); g.ellipse(42, 32, 13, 18, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(86, 32, 13, 18, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#182436';
+    g.beginPath(); g.arc(42, 33, 5.5, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(86, 33, 5.5, 0, Math.PI * 2); g.fill();
+  });
+  const boEyes = new THREE.Sprite(new THREE.SpriteMaterial({ map: boEyesTex, transparent: true, depthWrite: false, depthTest: false }));
+  boEyes.renderOrder = 14;
+  boRoot.add(boEyes);
+  const boSweatTex = canvasTex(64, 96, (g) => {
+    g.fillStyle = '#8ad8ff';
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = 4;
+    g.beginPath();
+    g.moveTo(32, 10);
+    g.bezierCurveTo(56, 48, 56, 82, 32, 82);
+    g.bezierCurveTo(8, 82, 8, 48, 32, 10);
+    g.fill(); g.stroke();
+  });
+  const boSweat = new THREE.Sprite(new THREE.SpriteMaterial({ map: boSweatTex, transparent: true, depthWrite: false, depthTest: false }));
+  boSweat.renderOrder = 15;
+  boRoot.add(boSweat);
 
   let cur = null;
   function hide() {
@@ -889,6 +947,62 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       }
     }
   }
+  // 🤫 블랙아웃 마무리: 상대 위 스포트라이트 '탁! 탁! 탁!' 꺼짐 → 어둠 속 눈 2개 깜빡 + 땀방울 → 점등(이미 털썩!)
+  function blackout(c, e, dt, cam) {
+    const ch = c.char, p = ch.group.position;
+    boRoot.position.set(p.x, 0, p.z);
+    if (cam && !c.me) pullCam(c, e, p);
+
+    const step = e < BO.off[0] ? 0 : e < BO.off[1] ? 0.34 : e < BO.off[2] ? 0.68 : e < BO.on ? 0.94 : 0;
+    const onFade = e >= BO.on ? Math.max(0, 1 - lin(e, BO.on, BO.on + 0.18)) : 1;
+    const shadeOp = e < BO.on ? step : 0.94 * onFade;
+    boShade.visible = boFloor.visible = !c.me && shadeOp > 0.01;
+    boShadeMat.opacity = shadeOp * 0.9;
+    boFloorMat.opacity = shadeOp * 0.72;
+
+    // 어둠 속 흰 눈 2개 깜빡임 + 파란 땀방울
+    const inDark = e >= BO.off[2] && e < BO.on;
+    boEyes.visible = !c.me && inDark;
+    boSweat.visible = !c.me && inDark && e >= 0.44;
+    if (boEyes.visible) {
+      const blink = (e >= BO.blink[0] && e < BO.blink[0] + 0.08) || (e >= BO.blink[1] && e < BO.blink[1] + 0.08);
+      boEyes.position.set(0, 1.08, 0);
+      boEyes.scale.set(0.28, blink ? 0.025 : 0.14, 1);
+    }
+    if (boSweat.visible) {
+      const drop = lin(e, 0.44, BO.on);
+      boSweat.position.set(0.22, 1.24 - drop * 0.09, 0);
+      boSweat.scale.set(0.085, 0.125, 1);
+    }
+    // 불 켜지면 이미 털썩 주저앉아 있음!
+    const recover = 1 - lin(e, c.D - 0.25, c.D);
+    if (e >= BO.sit) {
+      const sk = lin(e, BO.sit, BO.sit + 0.08);
+      ch.body.position.y += -0.24 * sk * sk * recover;
+      ch.body.rotation.x = -0.24 * ease(sk) * recover;
+    }
+    if (e >= BO.on && !c.sat) {
+      c.sat = true;
+      fx.hit((emit) => {
+        emit({ tex: 'ring', n: 1, color: '#e6f6ff', size: 0.1, grow: 6.5, life: 0.35, speed: 0, up: 0, add: true });
+        emit({ tex: 'puff', n: 6, color: '#dce6f2', size: 0.075, grow: 2.2, life: 0.55, speed: 0.85, up: 0.2, drag: 3, alpha: 0.6 });
+      }, [p.x, 0.08, p.z], 2);
+    }
+    // 내 화면: 잠시 어두워지며 빛나는 동글이 안경 실루엣 + '쉿'
+    if (c.me) {
+      const o = overlay();
+      if (o) {
+        o.style.display = 'block'; o.fr.style.opacity = '0'; o.cr.style.opacity = '0';
+        o.sam.style.display = 'none'; o.west.style.display = 'none'; o.bak.style.display = 'none'; o.fish.style.display = 'none'; o.neon.style.display = 'none'; o.met.style.display = 'none'; o.tri.style.display = 'none';
+        o.bo.style.display = 'block';
+        const vOp = e < BO.on ? Math.min(1, step) : 1 - lin(e, BO.on, BO.on + 0.36);
+        o.bov.style.opacity = vOp.toFixed(2);
+        const gOp = e >= BO.off[1] && e < BO.on + 0.2 ? Math.min(lin(e, BO.off[1], BO.off[2] + 0.1), 1 - lin(e, BO.on, BO.on + 0.2)) : 0;
+        o.bogl.style.opacity = gOp.toFixed(2);
+        o.bosh.style.opacity = (e >= 0.42 && e < BO.on + 0.2 ? Math.min(lin(e, 0.42, 0.56), 1 - lin(e, BO.on, BO.on + 0.2)) : 0).toFixed(2);
+      }
+    }
+  }
 
   return {
     get active() { return !!cur; },
@@ -898,9 +1012,9 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       if (cur) this.stop();
       cur = { kind, char, me, t: now, D: FINISH[kind], smashed: false, flk: 0, cut: 0, sat: false, hat: null };
       root.visible = true;
-      if (ui) { ui.sam.style.display = 'none'; ui.west.style.display = 'none'; ui.bak.style.display = 'none'; ui.fish.style.display = 'none'; ui.neon.style.display = 'none'; ui.met.style.display = 'none'; ui.tri.style.display = 'none'; }
+      if (ui) { ui.sam.style.display = 'none'; ui.west.style.display = 'none'; ui.bak.style.display = 'none'; ui.fish.style.display = 'none'; ui.neon.style.display = 'none'; ui.met.style.display = 'none'; ui.tri.style.display = 'none'; ui.bo.style.display = 'none'; }
       if (kind === 'samurai') {
-        samRoot.visible = true; westRoot.visible = bakRoot.visible = fishRoot.visible = neonRoot.visible = metRoot.visible = triRoot.visible = block.visible = floor.visible = false;
+        samRoot.visible = true; westRoot.visible = bakRoot.visible = fishRoot.visible = neonRoot.visible = metRoot.visible = triRoot.visible = boRoot.visible = block.visible = floor.visible = false;
         const h = char.hatAt;
         if (h && h.children.some((o) => o.visible)) cur.hat = { o: h, p: h.position.clone(), r: h.rotation.clone() };
         const p = char.group.position;
@@ -908,42 +1022,48 @@ export function createSmashFinish(scene, camera, fx, sfx) {
         return;
       }
       if (kind === 'western') {
-        westRoot.visible = true; samRoot.visible = bakRoot.visible = fishRoot.visible = neonRoot.visible = metRoot.visible = triRoot.visible = block.visible = floor.visible = false;
+        westRoot.visible = true; samRoot.visible = bakRoot.visible = fishRoot.visible = neonRoot.visible = metRoot.visible = triRoot.visible = boRoot.visible = block.visible = floor.visible = false;
         const p = char.group.position;
         sfx?.(kind, [p.x, 0.8, p.z]);
         return;
       }
       if (kind === 'bakery') {
-        bakRoot.visible = true; samRoot.visible = westRoot.visible = fishRoot.visible = neonRoot.visible = metRoot.visible = triRoot.visible = block.visible = floor.visible = false;
+        bakRoot.visible = true; samRoot.visible = westRoot.visible = fishRoot.visible = neonRoot.visible = metRoot.visible = triRoot.visible = boRoot.visible = block.visible = floor.visible = false;
         const p = char.group.position;
         sfx?.(kind, [p.x, 0.8, p.z]);
         return;
       }
       if (kind === 'fishing') {
-        fishRoot.visible = true; samRoot.visible = westRoot.visible = bakRoot.visible = neonRoot.visible = metRoot.visible = triRoot.visible = block.visible = floor.visible = false;
+        fishRoot.visible = true; samRoot.visible = westRoot.visible = bakRoot.visible = neonRoot.visible = metRoot.visible = triRoot.visible = boRoot.visible = block.visible = floor.visible = false;
         const p = char.group.position;
         sfx?.(kind, [p.x, 0.8, p.z]);
         return;
       }
       if (kind === 'neon') {
-        neonRoot.visible = true; samRoot.visible = westRoot.visible = bakRoot.visible = fishRoot.visible = metRoot.visible = triRoot.visible = block.visible = floor.visible = false;
+        neonRoot.visible = true; samRoot.visible = westRoot.visible = bakRoot.visible = fishRoot.visible = metRoot.visible = triRoot.visible = boRoot.visible = block.visible = floor.visible = false;
         const p = char.group.position;
         sfx?.(kind, [p.x, 0.8, p.z]);
         return;
       }
       if (kind === 'meteor') {
-        metRoot.visible = true; samRoot.visible = westRoot.visible = bakRoot.visible = fishRoot.visible = neonRoot.visible = triRoot.visible = block.visible = floor.visible = false;
+        metRoot.visible = true; samRoot.visible = westRoot.visible = bakRoot.visible = fishRoot.visible = neonRoot.visible = triRoot.visible = boRoot.visible = block.visible = floor.visible = false;
         const p = char.group.position;
         sfx?.(kind, [p.x, 0.8, p.z]);
         return;
       }
       if (kind === 'triangle') {
-        triRoot.visible = true; samRoot.visible = westRoot.visible = bakRoot.visible = fishRoot.visible = neonRoot.visible = metRoot.visible = block.visible = floor.visible = false;
+        triRoot.visible = true; samRoot.visible = westRoot.visible = bakRoot.visible = fishRoot.visible = neonRoot.visible = metRoot.visible = boRoot.visible = block.visible = floor.visible = false;
         const p = char.group.position;
         sfx?.(kind, [p.x, 0.8, p.z]);
         return;
       }
-      samRoot.visible = westRoot.visible = bakRoot.visible = fishRoot.visible = neonRoot.visible = metRoot.visible = triRoot.visible = false;
+      if (kind === 'blackout') {
+        boRoot.visible = true; samRoot.visible = westRoot.visible = bakRoot.visible = fishRoot.visible = neonRoot.visible = metRoot.visible = triRoot.visible = block.visible = floor.visible = false;
+        const p = char.group.position;
+        sfx?.(kind, [p.x, 0.8, p.z]);
+        return;
+      }
+      samRoot.visible = westRoot.visible = bakRoot.visible = fishRoot.visible = neonRoot.visible = metRoot.visible = triRoot.visible = boRoot.visible = false;
       block.visible = true; floor.visible = true;
       edges.visible = !me; // 내 캐릭터는 카메라 바로 앞이라 모서리 줄이 화면을 가로지름 → 내 화면은 서리·금(2D)이 맡음
       iceMat.opacity = me ? 0.35 : 0.55;
@@ -964,6 +1084,7 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       if (c.kind === 'neon') { neon(c, e, dt, cam); return; }
       if (c.kind === 'meteor') { meteor(c, e, dt, cam); return; }
       if (c.kind === 'triangle') { triangle(c, e, dt, cam); return; }
+      if (c.kind === 'blackout') { blackout(c, e, dt, cam); return; }
       const p = c.char.group.position;
       // 떨림: 갇혀서 부르르(조금씩 세게) · 깨진 뒤엔 덜덜(크게 → 잦아듦). 캐릭터 자리는 다음 프레임에 게임이 다시 정함
       const shiver = e < FT.smash ? 0.004 + 0.01 * lin(e, FT.shiver, FT.smash) : 0.025 * (1 - lin(e, FT.smash, c.D));

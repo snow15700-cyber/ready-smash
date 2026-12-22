@@ -11,16 +11,20 @@ export const CUT_LINES = {
   neon: '마천루의 네온을 찢는 불가역의 지옥철!',
   meteor: '신들이여, 이 땅의 오만을 내려다보라. 멸망의 궤적이 지금 이곳에 새겨지리니… 천공의 옥좌에서 내려꽂히는 종말의 성흔!',
   triangle: '빛과 어둠, 그리고 공허가 교차하는 곳… 감히 신의 영역을 넘보지 마라. 만물을 삼각의 심연에 봉인하는 절대 성역!',
+  blackout: '불 좀 꺼줄래, 내 공 좀 보게.',
 };
 // 대사 색 (띠 색과 맞춤): [글자 빛, 테두리]
 const GLOW = {
   winter: '#4ee0ff', samurai: '#ff3a4e', western: '#ffb347', bakery: '#ffcf3a',
   fishing: '#38d2e8', neon: '#ff38b8', meteor: '#b04cff', triangle: '#c07bff',
+  blackout: '#cfeaff',
 };
 // 시간표 (컷신 시작부터 초): 앞부분 [나타남, 다 씀, 사라짐] · 뒷부분 [나타남, 다 씀] · 끝 = D - 0.3
 const T1 = [0.35, 1.15, 1.55], T2 = [1.6, 2.3];
 // 위로 더 올리는 컷신 (12/15 사용자: 별의 심판·결계 장면을 가림) → 위 검은 띠(8.5vh) 안에, 큰 줄은 작은 줄 자리로 올라감
 const UP = { meteor: true, triangle: true };
+// 정중앙 단독 표시(소등 직전 서늘하게): [나타남, 다 씀, 사라짐 시작, 완전 사라짐]
+const MID = { blackout: [0.62, 1.06, 1.38, 1.56] };
 
 const lin = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a)));
 
@@ -43,21 +47,35 @@ export function createCutLine() {
       if (!line || !make()) { cur = null; return; }
       const i = line.indexOf('…');
       const a = i < 0 ? '' : line.slice(0, i + 1).trim(), b = i < 0 ? line : line.slice(i + 1).trim();
-      cur = { a: Array.from(a), b: Array.from(b), na: -1, nb: -1, up: !!UP[kind] };
-      el.style.top = cur.up ? '.6vh' : '11.5vh';
+      const mid = MID[kind] || null;
+      cur = { a: Array.from(a), b: Array.from(b), na: -1, nb: -1, up: !!UP[kind], mid };
+      el.style.top = mid ? '22vh' : cur.up ? '.6vh' : '11.5vh';
       el.style.padding = cur.up ? '.4vh 2vw' : '1.2vh 2vw';
-      el.a.style.display = '';
-      el.b.style.fontSize = cur.up ? 'min(4.4vh,2.6vw)' : 'min(4.4vh,6.4vw)'; // 띠 안 한 줄에 (긴 대사도)
+      el.style.transform = mid ? 'translateY(-50%)' : '';
+      el.style.background = mid ? 'radial-gradient(ellipse at 50% 50%,rgba(0,0,0,.62),rgba(0,0,0,.32) 45%,rgba(0,0,0,0) 74%)' : 'radial-gradient(ellipse at 50% 50%,rgba(0,0,0,.5),rgba(0,0,0,.28) 45%,rgba(0,0,0,0) 72%)';
+      el.a.style.display = mid ? 'none' : '';
+      el.b.style.fontSize = mid ? 'min(4.8vh,6.8vw)' : cur.up ? 'min(4.4vh,2.6vw)' : 'min(4.4vh,6.4vw)'; // 띠 안 한 줄에 (긴 대사도)
+      el.b.style.letterSpacing = mid ? '.06em' : '.03em';
       el.b.style.whiteSpace = cur.up ? 'nowrap' : '';
       const g = GLOW[kind] || '#fff';
       el.a.style.textShadow = `0 0 .5vh #000, 0 0 1.4vh ${g}aa`;
-      el.b.style.textShadow = `0 0 .25vh #000, 0 0 .25vh #000, 0 0 1.8vh ${g}, 0 0 4vh ${g}88`;
+      el.b.style.textShadow = mid
+        ? `0 0 .35vh #000, 0 0 1.8vh rgba(205,235,255,.92), 0 0 4.2vh rgba(110,185,255,.65)`
+        : `0 0 .25vh #000, 0 0 .25vh #000, 0 0 1.8vh ${g}, 0 0 4vh ${g}88`;
       el.a.textContent = ''; el.b.textContent = '';
       el.style.display = 'block';
     },
     frame(e, D) {
       if (!cur || !el) return;
       const c = cur, end = D - 0.3;
+      if (c.mid) {
+        const [m0, m1, m2, m3] = c.mid;
+        const nb = Math.round(c.b.length * lin(e, m0, m1));
+        if (nb !== c.nb) { c.nb = nb; el.b.textContent = c.b.slice(0, nb).join(''); }
+        el.b.style.transform = `scale(${(0.98 + 0.02 * lin(e, m0, m0 + 0.25)).toFixed(3)})`;
+        el.style.opacity = e < m0 ? '0' : String(Math.min(lin(e, m0, m0 + 0.1), 1 - lin(e, m2, m3)));
+        return;
+      }
       // 한 줄짜리는 앞부분 자리에서 크게 시작
       const b0 = c.a.length ? T2[0] : 0.5, b1 = c.a.length ? T2[1] : 1.3;
       const na = Math.round(c.a.length * lin(e, T1[0], T1[1])), nb = Math.round(c.b.length * lin(e, b0, b1));

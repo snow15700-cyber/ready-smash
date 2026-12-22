@@ -18,10 +18,10 @@ export const SMASH_PAUSE_LIMIT = [0.7, 1.1];
 // 🎬 전설 컷신(12/15 사용자 확정): 평소엔 짧은 버전(SMASH_PAUSE)만. **어느 팀이든 CUT_SCORE점 이상**(매치 포인트·듀스)
 // 이거나 **보이는 랠리 CUT_RALLY회 이상**이면 전설 스매시마다 항상 컷신(한 포인트에 한 번 제한 없음) — 최대 4초.
 // 연출 id → 컷신 길이(초). 컷신이 아닌 전설 스매시는 SMASH_PAUSE 구간 그대로
-export const SMASH_CUT = { winter: 3.2, samurai: 3.2, western: 3.2, bakery: 3.2, fishing: 3.2, neon: 3.2, meteor: 3.2, triangle: 3.2 };
+export const SMASH_CUT = { winter: 3.2, samurai: 3.2, western: 3.2, bakery: 3.2, fishing: 3.2, neon: 3.2, meteor: 3.2, triangle: 3.2, blackout: 3.2 };
 export const SMASH_CUT_MAX = 4;
 // 연출 id(items.js smash_*의 fx) → [최소, 최대] (사용자 확정 12/12: 번개는 번쩍 빠르게, 만화는 뜸 들이기)
-export const SMASH_PAUSE = { basic: [0.8, 1.0], fire: [0.85, 1.05], bolt: [0.7, 0.9], comic: [0.9, 1.1], winter: [1.0, 1.1], samurai: [1.0, 1.1], western: [1.0, 1.1], bakery: [1.0, 1.1], fishing: [1.0, 1.1], neon: [1.0, 1.1], meteor: [1.0, 1.1], triangle: [1.0, 1.1] };
+export const SMASH_PAUSE = { basic: [0.8, 1.0], fire: [0.85, 1.05], bolt: [0.7, 0.9], comic: [0.9, 1.1], winter: [1.0, 1.1], samurai: [1.0, 1.1], western: [1.0, 1.1], bakery: [1.0, 1.1], fishing: [1.0, 1.1], neon: [1.0, 1.1], meteor: [1.0, 1.1], triangle: [1.0, 1.1], blackout: [1.0, 1.1] };
 // 💥 날아가는 시간(초): 공 출발 → 받는 사람이 칠 이상적인 순간. 연출과 상관없이 모두 같음(사용자 확정 12/12)
 export const SMASH_FLY = [0.35, 0.5];
 // 테스트 버전·개발 중에만: 주소 끝 ?smashpause=0.8,1.0&smashfly=0.35,0.5&smashcut=1 로 바꿔 보기 (두 창 모두 같은 주소로)

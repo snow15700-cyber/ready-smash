@@ -729,6 +729,11 @@ export function playSmashCharge(pos, dur, look = 'fire') {
     [440, 554.4, 659.3].forEach((f, i) => mode(out, t + dur * (0.1 + i * 0.24), f, 0.14, 0.2));
     crackle(out, t + 0.05, 14, Math.min(0.8, dur), 2400, 7200, 0.2, 'highpass');
   }
+  if (look === 'blackout') { // 짧은 버전: 정적 속 안경 번쩍 '칭!'
+    mode(out, t + dur * 0.28, 2960, 0.14, 0.36);
+    mode(out, t + dur * 0.28 + 0.02, 4435, 0.08, 0.32);
+    return; // 요란한 기본 충전음 대신 고요하게
+  }
   if (look === 'comic') { // 만화 '뿌우웅' 올라가는 휘파람 (기본 소리는 작게)
     const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(300, t); o.frequency.exponentialRampToValueAtTime(1400, end);
     const lfo = ctx.createOscillator(); lfo.frequency.value = 9; const lg = ctx.createGain(); lg.gain.value = 30; lfo.connect(lg).connect(o.frequency);
@@ -811,6 +816,11 @@ export function playSmashLaunch(pos, when, look = 'fire') {
     mode(out, t, 50, 0.78, 0.26, 0.45);
     mode(out, t, 587.3, 0.16, 0.4); mode(out, t, 880, 0.14, 0.42); mode(out, t, 1174.7, 0.12, 0.45);
     crackle(out, t + 0.01, 16, 0.18, 2800, 8800, 0.26, 'highpass');
+  }
+  if (look === 'blackout') { // 🤫 스포트라이트 '탁!' + 서늘한 유리 잔향 + 저음 쿵
+    tick(out, t, 3400, 3, 0.5, 0.008);
+    mode(out, t, 46, 0.82, 0.28, 0.42);
+    mode(out, t + 0.01, 2637, 0.12, 0.42); mode(out, t + 0.02, 3951, 0.07, 0.36);
   }
   if (look === 'bolt') { // 지지직 '파직!'
     const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(2600, t); o.frequency.exponentialRampToValueAtTime(120, t + 0.18);
@@ -999,6 +1009,35 @@ export function playSmashCut(kind, pos, e0 = 0, D = 3) {
     }
     noise(D - 0.68, 3000, 500, 0.2, 0.15); // 탁구대로 돌아옴
   }
+  if (kind === 'blackout') { // 시간표 = smashCutBlackout.js WT_K (zoom 0.15 · snap 0.22 · glint 0.42 · stage 0.76 · off [1.24,1.34,1.44] · beat 1.74 · hit 2.12)
+    // 0.15~0.22 스냅 줌: 소리가 뚝 끊기는 적막한 저음
+    { const t = at2(0.15); if (t != null) mode(out, t, 82, 0.28, 0.16, 0.35); }
+    // 0.42 동글이 안경 번쩍 '칭!' (맑은 유리 배음)
+    { const t = at2(0.42); if (t != null) { mode(out, t, 2960, 0.18, 0.55); mode(out, t + 0.015, 4435, 0.11, 0.46); mode(out, t + 0.03, 5920, 0.06, 0.38); } }
+    // 1.24 · 1.34 · 1.44 천장 조명 차단기 스위치 '탁! · 탁! · 탁!' (점점 낮고 무겁게)
+    [[1.24, 2400, 125], [1.34, 1950, 96], [1.44, 1500, 62]].forEach(([e, hf, lf], i) => {
+      const t = at2(e);
+      if (t != null) {
+        tick(out, t, hf, 3.2, 0.46 + i * 0.06, 0.009);
+        mode(out, t + 0.005, lf, 0.42 + i * 0.1, 0.12 + i * 0.06, 0.42);
+      }
+    });
+    // 1.74 칠흑 속 심장박동 '쿵… 쿵'
+    { const t = at2(1.74); if (t != null) { mode(out, t, 52, 0.62, 0.2, 0.38); mode(out, t + 0.16, 46, 0.36, 0.18, 0.4); } }
+    // 2.12 '탁!' 수직 스포트라이트 점등 + 맑은 공명 + 깊은 서브 임팩트
+    {
+      const t = at2(2.12);
+      if (t != null) {
+        tick(out, t, 3600, 3, 0.6, 0.01);
+        mode(out, t, 42, 0.94, 0.36, 0.38);
+        mode(out, t + 0.01, 1760, 0.16, 0.48);
+        mode(out, t + 0.02, 2637, 0.12, 0.44);
+        burst(out, t, { type: 'highpass', f: 3200, q: 0.8, amp: 0.36, a: 0.002, d: 0.12 });
+      }
+    }
+    // 탁구대 조명 복귀 '탁!'
+    { const t = at2(D - 0.62); if (t != null) { tick(out, t, 2800, 3, 0.34, 0.01); mode(out, t, 660, 0.1, 0.2); } }
+  }
 }
 
 // ❗ 전설 스매시 예고 '띵!' (smashAlert.js) — 머리 위 '!'
@@ -1066,6 +1105,16 @@ export function playSmashFinish(kind, pos) {
     burst(out, s, { type: 'highpass', f: 2400, q: 0.8, amp: 0.45, a: 0.002, d: 0.14 });
     [1318, 1568, 1976, 1568].forEach((f, i) => mode(out, s + 0.14 + i * 0.14, f, 0.08, 0.18)); // 기절 별 띠링링
     mode(out, s + 0.1, 68, 0.5, 0.18, 0.4); // 털썩
+  }
+  if (kind === 'blackout') { // 스포트라이트 '탁! 탁! 탁!' 꺼짐 → 눈 깜빡임 → 점등(이미 털썩!)
+    [[0.06, 2300, 120], [0.18, 1850, 92], [0.3, 1450, 64]].forEach(([e, hf, lf], i) => {
+      tick(out, t + e, hf, 3, 0.36 + i * 0.05, 0.008);
+      mode(out, t + e + 0.005, lf, 0.3 + i * 0.08, 0.12, 0.4);
+    });
+    mode(out, t + 0.58, 1480, 0.08, 0.12); // 깜빡
+    mode(out, t + 0.88, 1568, 0.08, 0.12);
+    tick(out, t + 1.18, 3000, 3, 0.42, 0.009); // 점등 '탁!'
+    mode(out, t + 1.2, 68, 0.5, 0.18, 0.4); // 털썩
   }
   if (kind === 'winter') {
     crackle(out, t, 34, 0.28, 2500, 9000, 0.28, 'highpass'); // 쩌저적 얼어붙음
