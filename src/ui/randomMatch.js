@@ -430,6 +430,7 @@ function blinkTitle() {
 
 registerAddon({
   id: 'randomMatch',
+  beat: true,
   key: 'rq', // 광장 상태 메시지의 칸 이름 (바꾸지 않기) — 예약만 실음
   state: () => ((rm.st === 'hit' || rm.st === 'go') && rm.rsv ? { r: rm.rsv } : null),
   clean: cleanRq,

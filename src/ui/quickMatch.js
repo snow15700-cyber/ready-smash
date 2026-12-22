@@ -539,6 +539,7 @@ function cleanQm(v) {
 }
 registerAddon({
   id: 'quickMatch',
+  beat: true,
   key: 'qm', // 광장 상태 메시지의 칸 이름 (바꾸지 않기)
   state: () => (!QM_ON ? null : qm.mine ? { k: qm.mine.k, at: qm.mine.at } : qm.join ? { j: qm.join.h, at: qm.join.at } : null),
   clean: cleanQm,

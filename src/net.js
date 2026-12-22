@@ -377,8 +377,9 @@ export function joinWatch(code, onList, onMsg) {
 // 걷기 {from,to,t}·탁구대 자리·준비 'st'와 정해진 채팅 'say'). 걷기는 클릭할 때만 보낸다(매 프레임 위치 전송 없음).
 // 경기 채널과 따로라 경기 중인 선수는 이 채널에 없다. onList([{id, nick, title, titleX, look, at, mob}]), onMsg(payload)
 export const PLAZA_CH = IS_TEST ? 'pingpong-test-plaza' : 'pingpong-plaza';
-export function joinPlaza(onList, onMsg) {
-  return ONLINE ? lobbySupabase(PLAZA_CH, onList, onMsg) : lobbyLocal(PLAZA_CH, onList, onMsg);
+// onBack() = 끊겼다가 다시 붙음 (그사이 소식을 놓쳤을 수 있음)
+export function joinPlaza(onList, onMsg, onBack) {
+  return ONLINE ? lobbySupabase(PLAZA_CH, onList, onMsg, onBack) : lobbyLocal(PLAZA_CH, onList, onMsg);
 }
 
 // 📝 필기 노트 공유 문서 채널 (docs/dev/memo.md 6장): 문서 번호마다 하나. 명단(presence: 이름·들어온 시각, 들어올 때 한 번만) + 메시지(미니게임).
@@ -399,7 +400,7 @@ export function joinHome(code, onList, onMsg) {
 // (11/24 실제 서버로 잼: 약 12초 안에 6번째 track에서 CLOSED, 12초 간격이면 괜찮음 — 간격과 상관없는 '짧은 시간 안 횟수' 한도).
 // 그래서 track은 최소 4초 간격으로 묶어서 마지막 정보만 보낸다. 자주 바뀌는 것(광장 걷기·자리·준비)은 track 대신 broadcast로.
 const TRACK_MIN = 4000;
-function lobbySupabase(chName, onList, onMsg = null) {
+function lobbySupabase(chName, onList, onMsg = null, onBack = null) {
   const key = Math.random().toString(36).slice(2, 10);
   const ch = getClient().channel(chName, { config: { broadcast: { self: false }, presence: { key } } });
   let ready = false, want = null, sent = null, closed = false, healT = 0, trackT = 0, lastT = 0;
@@ -433,6 +434,7 @@ function lobbySupabase(chName, onList, onMsg = null) {
   if (onMsg) ch.on('broadcast', { event: 'm' }, ({ payload }) => onMsg(payload));
   ch.subscribe((status) => {
     if (status !== 'SUBSCRIBED' || closed) return;
+    if (ready) onBack?.();
     ready = true;
     sent = null; // 다시 붙었으면(서버가 끊었다 다시 이음) 내 정보를 다시 올린다
     if (want) { schedule(); heal(); }
