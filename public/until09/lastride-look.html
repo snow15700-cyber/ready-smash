@@ -31,15 +31,18 @@
 <div id="title"></div>
 <div id="quote"></div>
 <div id="end"><p>여기서 엔딩으로 이어져요</p><button id="again">처음부터 다시</button></div>
-<div id="card"><h1 id="c-title"></h1><p id="c-sub"></p><p id="c-ear"></p><button id="go"></button></div>
+<div id="card"><h1 id="c-title">마지막 퇴근길</h1><p id="c-sub">내일이 오지 않는 저녁, 너에게 가는 길.</p><p id="c-ear"></p><button id="go" disabled>준비하는 중…</button></div>
 <button id="skip"></button>
 <div id="looks">
   <button data-scene="office">사무실</button><button data-scene="city">1 시내</button><button data-scene="out">2 외곽</button><button data-scene="cross">갈림길</button><button data-scene="bridge">3 다리</button><button data-scene="shut">셔터</button><button data-scene="store">편의점</button><button data-scene="last">4 마지막 길</button><button data-scene="end1">엔딩 1</button><button data-scene="end2">엔딩 2</button><button data-scene="end3">엔딩 3</button><button data-scene="end4">엔딩 4</button><button id="mute" aria-label="소리 켜기/끄기"></button><span id="perf"></span>
 </div>
-<script src="js/lib/three.min.js"></script>
-<script src="js/28-lastride-script.js"></script>
-<script src="js/lastride-look.js"></script>
-<script src="js/lastride-look-sound.js"></script>
-<script src="js/lastride-look-play.js"></script>
+<script>
+/* 시작 화면을 먼저 보여 준 뒤에 무거운 파일을 읽음 */
+document.body.classList.add('loading');
+if (!/[?&](scene|t)=/.test(location.search)) document.getElementById('card').classList.add('on');
+requestAnimationFrame(function () { setTimeout(function () {
+  ['lib/three.min.js', '28-lastride-script.js', 'lastride-look.js', 'lastride-look-sound.js', 'lastride-look-play.js'].forEach(function (f) { var s = document.createElement('script'); s.src = 'js/' + f; s.async = false; document.body.appendChild(s); });
+}); });
+</script>
 </body>
 </html>

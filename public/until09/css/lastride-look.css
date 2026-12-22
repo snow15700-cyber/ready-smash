@@ -95,3 +95,5 @@ body.noui #looks, body.noui #hint { display: none; }
 @keyframes drop { from { opacity: 0; transform: translateY(-1.6em) } }
 @keyframes ringb { 50% { box-shadow: 0 0 0 .7em rgba(63, 174, 102, .25) } }
 @keyframes blink { 50% { opacity: 0 } }
+
+.loading #phone, .loading #looks, .loading #hint, .loading #skip { visibility: hidden; } #go:disabled { opacity: .55; cursor: default; }

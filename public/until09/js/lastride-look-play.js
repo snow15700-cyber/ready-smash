@@ -330,7 +330,7 @@ function loop(now) {
 }
 newGame(); window.__look = { get S() { return S; }, get G() { return G; }, renderer: V.renderer, step, show, start };
 (async () => {
-    await document.fonts.ready; if (Q.has('route')) G.route = Q.get('route'); if (Q.has('mom')) G.mom = Q.get('mom');
+    const gob = $('go'); gob.disabled = true; gob.textContent = '준비하는 중…'; await Promise.all([document.fonts.ready, V.warm()]); gob.disabled = false; gob.textContent = c0.startBtn; document.body.classList.remove('loading'); if (Q.has('route')) G.route = Q.get('route'); if (Q.has('mom')) G.mom = Q.get('mom');
     if (Q.has('honest')) G.honest = +Q.get('honest'); if (Q.has('item')) G.item = Q.get('item');
     go([...ORDER, 'shut', 'end1', 'end2', 'end3', 'end4'].includes(Q.get('scene')) ? Q.get('scene') : 'office');
     if (FREEZE != null) { const n0 = run; for (let i = 0; i < FREEZE * 30 && run === n0; i++) { step(1 / 30); for (let k = 0; k < 8; k++) await 0; } show(); setTimeout(show, 1200); document.body.dataset.ready = '1'; return; }
