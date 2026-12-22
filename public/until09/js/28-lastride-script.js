@@ -24,10 +24,7 @@
                 { type: 'typing', who: '김부장', dur: 4000 },
                 { type: 'msg', who: '김부장', text: '다들 일찍 들어가요.', delay: 900 },
                 { type: 'msg', who: '김부장', text: '그동안 고마웠어요.', delay: 1200 },
-                { type: 'msg', who: '박대리', text: '부장님도요.', delay: 1000 },
-                { type: 'msg', who: '이주임', text: '🙇', delay: 700 },
-                { type: 'msg', who: '최사원', text: '내일 뵙…', delay: 900 },
-                { type: 'msg', who: '최사원', text: '조심히 들어가세요 다들', delay: 1100 }
+                { type: 'msg', who: '박대리', text: '부장님도요.', delay: 1000 }
             ],
             bfMsg: { who: '♥', text: '퇴근했어?' },
             meAuto: '이제 나가',
