@@ -52,15 +52,15 @@ const SCENES = {
 };
 const v3 = () => ({ value: new T.Vector3() });
 const U = { uT: { value: 0 }, uD: { value: 0 }, uX: { value: 0 }, uOff: { value: 0 }, uRed: { value: 0 }, uRedZ: { value: -400 }, uBlink: { value: 0 }, uN: { value: NOISE }, uAsp: { value: 16 / 9 }, uSg: { value: null }, uLm: { value: new Array(12).fill(1) }, uNt: { value: 1 },
-    uFog: v3(), uGlow: v3(), uLo: v3(), uHi: v3(), uSky: { value: new T.Vector2() }, uSt: { value: 0 }, uStc: { value: 1 }, uMtn: { value: 0 }, uWh: { value: 0 }, uFk: { value: 1 }, uLamp: { value: 1 }, uShop: { value: 0 }, uCov: { value: .8 }, uIn: { value: 0 }, uSn: { value: new T.Vector2() }, uSkyW: { value: 0 }, uCa: { value: 0 }, uPt: { value: new T.Vector4() }, uPc: v3() };
+    uFog: v3(), uGlow: v3(), uLo: v3(), uHi: v3(), uSky: { value: new T.Vector2() }, uSt: { value: 0 }, uStc: { value: 1 }, uMtn: { value: 0 }, uWh: { value: 0 }, uFk: { value: 1 }, uLamp: { value: 1 }, uShop: { value: 0 }, uCov: { value: .8 }, uIn: { value: 0 }, uSn: { value: new T.Vector2() }, uSkyW: { value: 0 }, uCa: { value: 0 }, uPt: { value: new T.Vector4() }, uPc: v3(), uBm: { value: 1 } };
 const LIB = `
-uniform float uT,uD,uX,uOff,uRed,uRedZ,uBlink,uFk,uLamp,uShop,uCov; uniform sampler2D uN; uniform vec3 uFog,uGlow,uPc; uniform vec4 uPt;
+uniform float uT,uD,uX,uOff,uRed,uRedZ,uBlink,uFk,uLamp,uShop,uCov; uniform sampler2D uN; uniform vec3 uFog,uGlow,uPc; uniform vec4 uPt; uniform float uBm;
 const vec3 AMB=vec3(1.,.66,.32);
 uniform float uLm[12],uNt;float lmp(float z){return uLm[int(clamp(floor((mod(uD,40.)-z)/40.+.5),0.,11.))];} // 가로등 하나하나의 밝기(다리에서 하나씩 꺼짐)
 float h1(vec2 p){p=fract(p*vec2(.1031,.1130));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 vec3 fogIt(vec3 c,vec3 w,float k){float d=length(w-cameraPosition);return mix(c,uFog+uGlow*exp(-abs(w.x)*.02),1.-exp(-pow(d*k*uFk,1.35)));}
 float lamps(vec3 w){float z=mod(w.z-uD+20.,40.)-20.;vec2 a=vec2(abs(w.x)-8.2,w.y-7.6);return uLamp*lmp(w.z)/(1.+(dot(a,a)+z*z)*.055);}
-float beam(vec3 w){float d=-w.z;float l=(w.x-uX)/(1.6+max(d,0.)*.17);return smoothstep(2.,9.,d)*exp(-d*.038)*exp(-l*l*1.5);}
+float beam(vec3 w){float d=-w.z;float l=(w.x-uX)/(1.6+max(d,0.)*.17);return uBm*smoothstep(2.,9.,d)*exp(-d*.038)*exp(-l*l*1.5);}
 vec3 lightAt(vec3 w){vec3 q=w-uPt.xyz;
  return AMB*lamps(w)*1.7+vec3(1.,.86,.62)*beam(w)*1.25+vec3(1.,.13,.05)*uRed*.75/(1.+pow(distance(w,vec3(0.,6.,uRedZ)),2.)*.012)
  +uPc*uPt.w/(1.+dot(q,q)*.035)+vec3(1.,.70,.40)*uShop*.55*smoothstep(7.,14.,abs(w.x))*exp(-max(w.y,0.)*.25);}
@@ -595,9 +595,9 @@ for (let k = 0; k < 4; k++) for (let i = 0; i < 4; i++) { const m = pool.st[i].c
 for (const m of pool.st) { const o = m.material; m.material = new T.ShaderMaterial({ uniforms: Object.assign({}, o.uniforms, { uBlink: { value: 1 } }), vertexShader: o.vertexShader, fragmentShader: o.fragmentShader, side: o.side, transparent: o.transparent, depthWrite: o.depthWrite }); } // 비상등은 차마다 따로 깜빡임 // 막히는 시내: 같은 모양을 나눠 써서 24대까지
 
 // 번짐 빛 (가로등·미등·신호) — 점 묶음 한 번
-U.uGf = { value: .003 }; const GL = 110, gPos = new Float32Array(GL * 3), gCol = new Float32Array(GL * 4), glow = (() => {
+U.uGf = { value: .003 }; U.uPs = { value: 620 }; const GL = 110, gPos = new Float32Array(GL * 3), gCol = new Float32Array(GL * 4), glow = (() => {
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(gPos, 3)); g.setAttribute('aC', new T.BufferAttribute(gCol, 4));
-    const p = new T.Points(g, mat(`attribute vec4 aC;uniform float uGf;varying vec3 vC;void main(){vC=aC.rgb;vec4 v=viewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;gl_PointSize=min(260.,aC.a*620./max(1.,-v.z));vC*=exp(v.z*uGf);}`,
+    const p = new T.Points(g, mat(`attribute vec4 aC;uniform float uGf,uPs;varying vec3 vC;void main(){vC=aC.rgb;vec4 v=viewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;gl_PointSize=min(260.,aC.a*uPs/max(1.,-v.z));vC*=exp(v.z*uGf);}`,
         `varying vec3 vC;void main(){float r=length(gl_PointCoord-.5)*2.;float a=max(0.,1.-r);gl_FragColor=vec4(vC*(a*a*a*.7+smoothstep(.16,.05,r)*.8),1.);}`, { transparent: true, blending: T.AdditiveBlending, depthWrite: false }));
     p.frustumCulled = false; p.renderOrder = 5; scene.add(p); return p;
 })();
@@ -649,10 +649,6 @@ const inCv = document.createElement('canvas'); inCv.width = W; inCv.height = H;
     // 왼쪽 거울
     g.save(); g.fillStyle = '#121318'; g.beginPath(); g.roundRect(-40, 560, 232, 142, 46); g.fill(); g.fillStyle = lin(0, 575, 0, 690, [0, '#1c2740'], [0.55, '#5c6d8c'], [0.6, '#8795ad'], [1, '#4d5a74']); g.beginPath(); g.roundRect(-30, 574, 208, 114, 36); g.fill();
     g.fillStyle = rad(70, 634, 0, 40, [0, 'rgba(255,190,110,.8)'], [1, 'rgba(255,190,110,0)']); g.fillRect(20, 594, 100, 80); g.restore();
-    // 룸미러
-    g.fillStyle = '#0e0d0e'; g.fillRect(1118, 0, 22, 70); g.beginPath(); g.roundRect(985, 44, 290, 92, 34); g.fill();
-    g.fillStyle = lin(0, 54, 0, 126, [0, '#141a2a'], [0.5, '#3b4560'], [0.56, '#8a6a4c'], [1, '#2a2d3a']); g.beginPath(); g.roundRect(996, 54, 268, 72, 26); g.fill();
-    for (let i = 0; i < 9; i++) { const x = 1020 + rnd() * 220; g.fillStyle = rad(x, 92, 0, 7, [0, 'rgba(255,205,140,.85)'], [1, 'rgba(255,205,140,0)']); g.fillRect(x - 8, 84, 16, 16); }
     // 대시보드
     const dash = P('M0 800 L262 750 C330 742 390 760 440 752 C500 700 800 690 866 748 C1150 722 1600 724 1920 756 L1920 1080 L0 1080Z');
     g.fillStyle = lin(0, 720, 0, 1080, [0, '#3a3130'], [0.1, '#29211e'], [0.45, '#1d1715'], [1, '#0e0b0b']); g.fill(dash);
@@ -795,17 +791,51 @@ const wheel = (() => {
     const put = (cv, o) => { const m = flat(new T.CanvasTexture(cv), N, N); m.position.set(649, 1180, 0); m.scale.set(1.012, 1.02, 1); m.renderOrder = o; ui.add(m); return m; }, m = put(c, 3.2); m.rim = put(c2, 3.3); lightIn(m.material, '(modelMatrix*vec4(position,1.)).xy', wheelTint); return m;
 })();
 const needles = [[540, 900], [766, 900]].map(([x, y]) => { const m = bar(78, 4.5, 0xff7a3a); m.position.set(x, y, 0); m.renderOrder = 3; ui.add(m); return m; });
+/* 룸미러: 진짜로 뒤를 비춤. 바깥 풍경은 앞쪽에만 있으므로, 거울 카메라는 앞을 보되 길을 거꾸로 흘려(uD = -d) '멀어지는 뒷길'을 만들고, 지나온 차를 앞뒤로 뒤집어 놓음(거울이라 좌우는 그대로).
+   작은 그림(480×128)에 두 번에 한 번만 그림. 비교 ?mirror=0 = 안 그림 */
+const mirror = new T.Group(), mrt = new T.WebGLRenderTarget(480, 128, { minFilter: T.LinearFilter, magFilter: T.LinearFilter }), mcam = new T.PerspectiveCamera(13, 480 / 128, .3, 1600); ui.add(mirror); mirror.renderOrder = 3;
+const REAR = Q.get('mirror') === '0' ? [] : ['city', 'out', 'cross', 'bridge']; let mTurn = 0;
+const mirrorGlass = (() => {
+    const c = document.createElement('canvas'); c.width = 320; c.height = 320; const g = c.getContext('2d', CPU), l = g.createLinearGradient(0, 214, 0, 306); l.addColorStop(0, '#2c2826'); l.addColorStop(.12, '#141213'); l.addColorStop(1, '#0a090a');
+    g.fillStyle = '#0e0d0e'; g.fillRect(149, 0, 22, 230); g.fillStyle = l; g.beginPath(); g.roundRect(15, 214, 290, 92, 34); g.fill(); g.lineWidth = 1.5; g.strokeStyle = 'rgba(158,182,222,.22)'; g.stroke();
+    const f = flat(new T.CanvasTexture(c), 320, 320); f.geometry.translate(0, -100, 0); f.renderOrder = 3.4; mirror.add(f);
+    const m = new T.Mesh(new T.PlaneGeometry(268, 72), new T.ShaderMaterial({ uniforms: { uM: { value: mrt.texture }, uOn: { value: 0 }, uFog: U.uFog, uLs: U.uLs, uN: U.uN }, transparent: true, depthTest: false, depthWrite: false, side: T.DoubleSide, vertexShader: 'varying vec2 vP;void main(){vP=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+        fragmentShader: `varying vec2 vP;uniform sampler2D uM,uN;uniform float uOn,uLs;uniform vec3 uFog;float bx(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
+void main(){float o=smoothstep(.7,-.7,bx(vP,vec2(134.,36.),26.));if(o<.01)discard;
+ vec3 c=texture2D(uM,vec2(vP.x/268.+.5,.5-vP.y/72.)).rgb;                       // 뒤에 비친 길
+ float w=bx(vP-vec2(0.,-1.),vec2(127.-vP.y*.10,33.),20.),h=min(bx(vP-vec2(-70.,38.),vec2(18.,11.),7.),bx(vP-vec2(74.,38.),vec2(18.,11.),7.)); // 뒷유리 테 · 뒷자리 머리받침
+ c=1.-exp(-(c*2.1+vec3(.010,.014,.024)));c*=smoothstep(2.,-10.,w)*.25+.75;c=mix(vec3(.022,.019,.020)+vec3(1.,.6,.26)*uLs*.05,c,smoothstep(1.,-1.,w)*smoothstep(-1.,1.,h));
+ vec3 ice=mix(vec3(.30,.36,.45),vec3(.42,.49,.59),texture2D(uN,vP*.006).r);c=mix(ice*(.6+uFog*.8),c,uOn);c+=vec3(.10,.13,.19)*smoothstep(-20.,-36.,vP.y)*.5;
+ gl_FragColor=vec4(c,o);}` })); m.renderOrder = 3.5; mirror.add(m); return m;
+})();
+const keep = { lo: new T.Vector3(), glow: new T.Vector3() };
+function rearView(st) {
+    const on = REAR.includes(cur); mirrorGlass.material.uniforms.uOn.value = on ? 1 : 0; if (!on || mTurn++ % 2) return;
+    const gt = gate.visible, sn = snowGeo.instanceCount, as = U.uAsp.value; keep.lo.copy(U.uLo.value); keep.glow.copy(U.uGlow.value);
+    U.uT.value = st.t; U.uD.value = -st.d; U.uV.value = -st.v; U.uX.value = st.x; U.uOff.value = st.off; U.uRed.value = 0; U.uBm.value = 0; U.uAsp.value = mcam.aspect; U.uPs.value = 420; if (cur === 'city') { U.uLo.value.multiplyScalar(.5); U.uGlow.value.multiplyScalar(.45); } // 노을은 앞쪽 하늘에만
+    U.uPt.value.set(st.x, .7, -5, st.t < (st.brk || 0) ? .5 : .16); U.uPc.value.set(1, .10, .04); // 내 미등
+    for (let i = 0; i < 12; i++) U.uLm.value[i] = st.lb ? st.lb[i] : 1;
+    signal.visible = gate.visible = false; snowGeo.instanceCount = Math.min(sn, 700); for (const [m, p] of reps) m.position.z = (p - st.d % p) % p;
+    gi = 0; const z0 = (40 - st.d % 40) % 40; if (SCENES[cur].lamp) for (let i = 0; i < 9; i++) for (const s of [-1, 1]) { const l = U.uLm.value[i]; if (l > .02 && z0 - i * 40 < -4) spot(s * 8.1, 7.6, z0 - i * 40, l, .60 * l, .25 * l, 5.2); }
+    for (const k in pool) for (const m of pool[k]) m.visible = false;
+    for (const c of st.cars) { const z = c.d - st.d; if (z > -3 || z < -140) continue; const k = c.haz && !c.dim ? 'st' : 'mv', m = pool[k][(c.id || 0) % pool[k].length]; if (m.visible) continue;
+        m.visible = true; m.position.set(c.x, 0, z); m.rotation.y = Math.PI - (c.r || 0); if (c.dim) continue; const cs = Math.cos(c.r || 0), sn2 = Math.sin(c.r || 0), e = cs > 0 ? 1 : -1, b = Math.sin(st.t * (c.bs || 5.2) + (c.ph || 0)) > -.1 ? 1 : .05, hz = c.haz || c.hz; if (k === 'st') m.material.uniforms.uBlink.value = b;
+        for (const s of [-.62, .62]) hz ? spot(c.x + s * cs - e * 2.35 * sn2, .75, z + e * 2.35 * cs + s * sn2, 1, .5 * b, .08, 3.4 * b) : spot(c.x + s * cs - 2.35 * sn2, .68, z + 2.35 * cs + s * sn2, 1, .86, .62, 5.5); } // 따라오는 차 = 전조등, 버려진 차 = 비상등
+    for (let i = gi; i < GL; i++) gCol[i * 4 + 3] = 0; glow.geometry.attributes.position.needsUpdate = glow.geometry.attributes.aC.needsUpdate = true;
+    mcam.position.set(st.x, 1.6, 0); mcam.rotation.set(-.018 + Math.sin(st.t * 9) * .0008 * st.v / 13, st.vx * .010, 0); mcam.updateMatrixWorld();
+    renderer.setRenderTarget(mrt); renderer.clear(); renderer.render(scene, mcam); renderer.setRenderTarget(null);
+    gate.visible = gt; snowGeo.instanceCount = sn; U.uAsp.value = as; U.uBm.value = 1; U.uPs.value = 620; U.uPt.value.w = 0; U.uLo.value.copy(keep.lo); U.uGlow.value.copy(keep.glow);
+}
 // 룸미러에 걸린 벙어리장갑 한 켤레 (둘의 흔적)
 const charm = (() => {
     const c = document.createElement('canvas'); c.width = 128; c.height = 256; const g = c.getContext('2d', CPU); g.strokeStyle = '#d9c9ae'; g.lineWidth = 3; g.beginPath(); g.moveTo(64, 0); g.lineTo(46, 128); g.moveTo(64, 0); g.lineTo(84, 146); g.stroke();
     const mit = (x, y, a, col, hi) => { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = col; g.beginPath(); g.roundRect(-19, 14, 38, 50, 19); g.fill(); g.beginPath(); g.ellipse(21, 34, 9, 15, 0.5, 0, 7); g.fill(); g.fillStyle = '#efe3cf'; g.beginPath(); g.roundRect(-20, 0, 40, 18, 7); g.fill(); g.fillStyle = hi; for (let i = 0; i < 3; i++) g.fillRect(-13 + i * 10, 33, 5, 5); g.restore(); };
     mit(44, 124, 0.12, '#b8402f', '#f0d9b8'); mit(86, 142, -0.1, '#37567e', '#f0d9b8');
-    const t = new T.CanvasTexture(c), m = flat(t, 96, 192); m.geometry.translate(0, 96, 0); m.position.set(1130, 128, 0); m.renderOrder = 4; ui.add(m); return m;
+    const t = new T.CanvasTexture(c), m = flat(t, 96, 192); m.geometry.translate(0, 96, 0); m.position.set(0, 30, 0); m.scale.set(.84, .84, 1); m.renderOrder = 4; mirror.add(m); return m;
 })();
 
 const dashItems = {}; for (const k of ['hotpack', 'choco', 'tangerine']) { const m = flat(new T.CanvasTexture(item(k)), 128, 128); m.position.set(1690, 704, 0); m.renderOrder = 5; m.visible = false; ui.add(m); dashItems[k] = m; }
 const radioOff = (() => { const c = document.createElement('canvas'); c.width = 210; c.height = 56; const g = c.getContext('2d', CPU); g.fillStyle = '#120c08'; g.fillRect(0, 0, 210, 56); g.fillStyle = '#6b3c18'; g.font = '700 34px Pretendard, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('– – . –', 105, 30); const m = flat(new T.CanvasTexture(c), 210, 56); m.position.set(1113, 895, 0); m.renderOrder = 3; ui.add(m); return m; })();
-const mirrorDim = bar(262, 66, 0x5d6b82); mirrorDim.position.set(999, 90, 0); mirrorDim.material.opacity = 0.9; mirrorDim.renderOrder = 3; ui.add(mirrorDim);
 
 /* ───────── 영화 색감 (화면 한 번) ───────── */
 let rt, rw, rh, cover = { s: 1, x: 0, y: 0 };
@@ -828,6 +858,8 @@ function resize() {
     const s = Math.max(w / W, h / H), cx = w / h < 1.3 ? 1000 : W / 2, x = Math.min(0, Math.max(w - W * s, w / 2 - cx * s)), y = h - H * s; cover = { s, x, y };
     uiCam.left = -x / s; uiCam.right = (w - x) / s; uiCam.top = -y / s; uiCam.bottom = (h - y) / s; uiCam.updateProjectionMatrix();
     cam.aspect = w / h; cam.updateProjectionMatrix(); U.uAsp.value = w / h;
+    const vt = Math.max(0, -y / s), mk = 1.2 * Math.min(1.25, Math.max(1, .6 / s)); mirror.at = Math.max(92, vt + 46 * mk + 12); mirror.position.set(1132, mirror.at, 0); mirror.scale.set(mk, mk, 1); // 휴대폰 가로는 위가 잘리므로 거울을 내리고 조금 키움
+    document.documentElement.style.setProperty('--mb', y + (mirror.at + 46 * mk) * s + 'px');
     const st = document.documentElement.style, ps = Math.max(s, 158 / 276), pw2 = 276 * ps, ph2 = 540 * ps;
     let px = x + 1378 * s - pw2 / 2, py = y + 1046 * s - ph2; px = Math.min(px, w - pw2 - 8);
     const short = w > h && h < 520; if (short) { px = w - pw2 - 8 - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sar')) || 0); py = h - ph2 + 10; } // 휴대폰 가로: 옆 차로를 안 가리게 오른쪽 끝에
@@ -846,13 +878,14 @@ function setScene(n, o = {}) {
     U.uFog.value.set(...c.fog); U.uGlow.value.set(...c.glow); U.uLo.value.set(...c.lo); U.uHi.value.set(...c.hi); U.uSky.value.set(...c.sky);
     for (const [k, v] of [['uSt', c.st], ['uStc', c.stc], ['uMtn', c.mtn], ['uWh', c.wh], ['uFk', c.fk], ['uLamp', c.lamp], ['uShop', c.shop], ['uCov', c.cov]]) U[k].value = v;
     U.uSkyW.value = ['room', 'table', 'last'].includes(n) ? 1 : 0; if (n === 'office') U.uSn.value.set(0, FL - 7.6); if (n === 'room') U.uSn.value.set(RP[0], RP[1] - 8); if (n === 'table') U.uSn.value.set(TP[0], TP[1] - 7.7); // 실내에서 본 눈도 제자리
-    snowGeo.instanceCount = Math.round(4200 * c.snow); radioOff.visible = mirrorDim.visible = ['last', 'store', 'shut'].includes(n); U.uIn.value = n === 'office' ? 9 : n === 'room' || n === 'table' ? 3.2 : 0; ui.visible = !['office', 'room', 'table'].includes(n); road.visible = n !== 'room' && n !== 'table'; if (n === 'table') { bagOf.visible = o.item === 'tangerine'; clockHands(o.clock || 1412); } apts[1].material.depthTest = n === 'room'; if (n === 'room') { room1.visible = o.end === 1; room2.visible = o.end !== 1; for (const k in roomItem) roomItem[k].visible = o.item === k; U.uStm.value = o.end === 1 ? 1 : 0; } U.uPt.value.w = 0;
+    snowGeo.instanceCount = Math.round(4200 * c.snow); radioOff.visible = ['last', 'store', 'shut'].includes(n); U.uIn.value = n === 'office' ? 9 : n === 'room' || n === 'table' ? 3.2 : 0; ui.visible = !['office', 'room', 'table'].includes(n); road.visible = n !== 'room' && n !== 'table'; if (n === 'table') { bagOf.visible = o.item === 'tangerine'; clockHands(o.clock || 1412); } apts[1].material.depthTest = n === 'room'; if (n === 'room') { room1.visible = o.end === 1; room2.visible = o.end !== 1; for (const k in roomItem) roomItem[k].visible = o.item === k; U.uStm.value = o.end === 1 ? 1 : 0; } U.uPt.value.w = 0;
     home.visible = n === 'last' && !o.noHome; if (n === 'cross') drawSign(o.parents, -1);
     if (n === 'store') { items.choco.visible = !o.parents; items.tangerine.visible = !!o.parents; items.hotpack.visible = true; }
     for (const k in dashItems) dashItems[k].visible = o.item === k;
 }
 /* st: { t 시간, d 달린 거리, x 가로, vx, v 빠르기, off 꺼진 불 0~1, red 빨간불 0~1, stopZ 멈출 곳까지 남은 거리, cars, yaw, shake } */
 function frame(st) {
+    renderer.info.reset(); rearView(st);
     U.uT.value = st.t; U.uD.value = st.d; U.uX.value = st.x; U.uOff.value = st.off; U.uRed.value = st.red; U.uV.value = st.v; U.uBlink.value = Math.sin(st.t * 5.2) > -0.1 ? 1 : 0.05;
     const sz = -st.stopZ - 17; U.uRedZ.value = sz; signal.position.z = sz; signal.visible = !!st.signal && sz < 5; for (const [m, p] of reps) m.position.z = st.d % p;
     gate.position.z = -st.stopZ - 23; home.position.set(-1, 0, -st.stopZ - 15); shut.position.set(-1.2, 0, -st.stopZ - 18.5);
@@ -889,18 +922,18 @@ function frame(st) {
     cam.fov = cam.aspect < 1 ? (cur === 'cross' || cur === 'store' || cur === 'shut' ? 80 : 66) : 50; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     const cyc = (st.t % 3.4) / 1.5, a = cyc < 1 && !st.dead ? Math.sin(cyc * Math.PI) : 0; wipers[0].rotation.z = -0.03 - a * 1.75; wipers[1].rotation.z = -0.02 - a * 1.75;
     needles[0].rotation.z = 2.45 + 4.52 * (st.dead ? 0 : 0.1 + br * 0.2 + Math.sin(st.t * 7) * 0.002); needles[1].rotation.z = 2.45 + 4.52 * br * 0.29;
-    cabin.position.y = H / 2 + bob * 160; wheel.rotation.z = st.wh || 0; wheel.position.y = wheel.rim.position.y = 1180 + bob * 160; charm.rotation.z = Math.sin(st.t * 2.1) * 0.05 * (0.3 + br) + st.vx * 0.05 + Math.sin(st.t * 9) * 0.30 * sh + ro * .25;
+    cabin.position.y = H / 2 + bob * 160; mirror.position.y = mirror.at + bob * 90; wheel.rotation.z = st.wh || 0; wheel.position.y = wheel.rim.position.y = 1180 + bob * 160; charm.rotation.z = Math.sin(st.t * 2.1) * 0.05 * (0.3 + br) + st.vx * 0.05 + Math.sin(st.t * 9) * 0.30 * sh + ro * .25;
     { // 가로등과의 거리로 빛 띠 자리(uLp 0 앞 → 1 내 뒤). 정차 중엔 그 자리에 머무름
         const S0 = SCENES[cur], lp = ((st.d % 40) + 14) % 40 / 40; U.uLp.value = Math.min(1, lp / .55); U.uLs.value = (S0.lamp || 0) * (st.lm ? st.lm[Math.floor((st.d + 14) / 40) - Math.floor(st.d / 40)] : 1 - st.off) * Math.max(0, Math.sin(Math.PI * Math.min(1, lp / .55))) * .8; U.uAm.value.set(...S0.fog).multiplyScalar(e0 ? 0 : .55);
         const cold = { city: .25, out: .55, cross: .6, bridge: .7, shut: .85, store: .8, last: 1 }[cur] || 0, cy = (st.t % 4.6) / 4.6, up = cy < .22 ? cy / .22 : Math.pow(1 - (cy - .22) / .78, 1.6); U.uBreath.value = e0 ? 0 : cold * up * .30; U.uDrop.value = e0 ? .35 : .55 + .35 * cold; }
     PU.uF.value = Math.floor(st.t * 24) % 97;
-    renderer.info.reset(); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam); const eye = turnHead(turn, st.pull || 0, bob * 160); const zz = 1 + .055 * Math.max(0, jo) + .02 * Math.min(1, Math.abs(ro)); if (!eye && (zz > 1.0002 || uiCam.zoom !== 1)) { uiCam.zoom = zz; uiCam.updateProjectionMatrix(); } renderer.render(ui, eye || uiCam); renderer.setRenderTarget(null); renderer.render(post, uiCam);
+    renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam); const eye = turnHead(turn, st.pull || 0, bob * 160); const zz = 1 + .055 * Math.max(0, jo) + .02 * Math.min(1, Math.abs(ro)); if (!eye && (zz > 1.0002 || uiCam.zoom !== 1)) { uiCam.zoom = zz; uiCam.updateProjectionMatrix(); } renderer.render(ui, eye || uiCam); renderer.setRenderTarget(null); renderer.render(post, uiCam);
 }
 /* 엔딩 ③ 차 안: e = { fr 성에, pi 쌓인 눈, nt 어두워짐, calm 바람이 잠깐 멎음, cab 차 안 밝기 } */
 const mix = (a, b, k) => a + (b - a) * k, tint = new Map();
 function wreck(e) {
     ice.visible = !!e; U.uCa.value = 0; const cab = e ? e.cab : 1; U.uFr.value = e ? e.fr : 0; U.uPi.value = e ? e.pi : 0; U.uNt.value = e ? e.nt : 0;
-    for (const m of ui.children) if (m.material.color && !wipers.includes(m)) { if (!tint.has(m)) tint.set(m, m.material.color.clone()); const b = tint.get(m); m.material.color.setRGB(b.r * cab, b.g * mix(cab, 1, .04), b.b * mix(cab, 1, .10)); }
+    for (const m of [...ui.children, ...mirror.children]) if (m.material && m.material.color && !wipers.includes(m)) { if (!tint.has(m)) tint.set(m, m.material.color.clone()); const b = tint.get(m); m.material.color.setRGB(b.r * cab, b.g * mix(cab, 1, .04), b.b * mix(cab, 1, .10)); }
     if (!e) return; const D = [.085, .11, .175], C = [.05, .075, .15];
     U.uFog.value.set(...base.fog.map((v, i) => mix(mix(v, D[i], e.nt), C[i], e.calm))); U.uWh.value = mix(1, .0, e.calm); U.uFk.value = mix(4.2, 1.5, e.calm); U.uSt.value = mix(base.st, -.17, e.calm); U.uCa.value = e.calm;
     U.uLo.value.set(...base.lo.map((v, i) => mix(v, [.10, .15, .28][i], e.calm))); U.uHi.value.set(...base.hi.map((v, i) => mix(v, [.012, .022, .07][i], e.calm)));
