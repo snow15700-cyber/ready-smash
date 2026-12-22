@@ -97,3 +97,7 @@ body.noui #looks, body.noui #hint { display: none; }
 @keyframes blink { 50% { opacity: 0 } }
 
 .loading #phone, .loading #looks, .loading #hint, .loading #skip { visibility: hidden; } #go:disabled { opacity: .55; cursor: default; }
+#eta { display: none; justify-content: space-between; align-items: center; margin: calc(6 * var(--u)) calc(8 * var(--u)) 0; padding: calc(7 * var(--u)) calc(12 * var(--u)); border-radius: calc(13 * var(--u)); background: rgba(74, 98, 150, .34); color: #dfe7f6; flex: none; }
+.nav #eta { display: flex; } #eta small { display: block; font-size: calc(10.5 * var(--u)); opacity: .72; line-height: 1.3; } #eta b { font-size: calc(18 * var(--u)); font-weight: 700; line-height: 1.2; } #eta .t { text-align: right; position: relative; } #eta .t b { color: #ffc17a; }
+#eta em { position: absolute; right: calc(100% + 8 * var(--u)); bottom: 0; white-space: nowrap; font: 700 calc(17 * var(--u)) Pretendard, sans-serif; color: #ffd2c4; opacity: 0; } #eta.bump { animation: etaB 2.6s; } #eta.bump .t b { animation: etaT 2.6s; } #eta.bump em { animation: etaE 2.6s; }
+@keyframes etaB { 0%, 45% { background: rgba(190, 74, 48, .62); } } @keyframes etaT { 0%, 35% { color: #fff; } } @keyframes etaE { 0% { opacity: 0; transform: translateX(30%); } 12%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
