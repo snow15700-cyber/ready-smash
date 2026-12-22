@@ -40,7 +40,7 @@ function updateLobbyUI() {
     if (storySel) {
         document.getElementById('lobbyPetTime').textContent = '';   // 이 코스엔 반려동물이 안 탐
         document.getElementById('lobbyTitle').textContent = '마지막 퇴근길';
-        document.getElementById('lobbyWho').textContent = '내일이 오지 않는 저녁, 너에게 가는 길';
+        storyWho();
         document.getElementById('lobbyGoSub').textContent = '마지막 퇴근길 · 약 9분';
         document.getElementById('lsub-course').textContent = '마지막 퇴근길';
     }
@@ -128,6 +128,14 @@ const storyFilm = {
     }
 };
 setTimeout(() => { new Image().src = 'img/lastride-loop.jpg'; }, 4000);   // 눌렀을 때 바로 보이게 첫 장면만 미리
+// 제목 아래 한 줄: 처음이면 소개, 엔딩을 하나라도 봤으면 못 본 엔딩 힌트를 5초마다 돌아가며 (글 = lastride-hints.js)
+let storyHintN = 0;
+function storyWho() {
+    if (!storySel) return;
+    const l = lastrideHints(window.Smash ? Smash.ends : []);
+    document.getElementById('lobbyWho').textContent = l.length ? `못 본 엔딩 힌트 · “${l[storyHintN % l.length]}”` : '내일이 오지 않는 저녁, 너에게 가는 길';
+}
+setInterval(() => { if (storySel && gameState === 'LOBBY') { storyHintN++; storyWho(); } }, 5000);
 function selectStory() {
     if (storySel || pendingTheme) return;
     storyFilm.load();

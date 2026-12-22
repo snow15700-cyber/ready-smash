@@ -20,6 +20,11 @@ const LINK = (() => {
         return l;
     }
     const lines = list => $('got').replaceChildren(...list.map(t => { const p = document.createElement('p'); p.textContent = t; return p; }));
+    const hints = seen => { // 못 본 엔딩 힌트를 받은 것 아래에 (글 = lastride-hints.js)
+        const l = lastrideHints(seen); if (!l.length) return;
+        const d = document.createElement('div'); d.className = 'hints';
+        d.append(...['못 본 엔딩 힌트', ...l.map(t => `“${t}”`)].map((t, i) => { const e = document.createElement(i ? 'span' : 'b'); e.textContent = t; return e; })); $('got').append(d);
+    };
     const back = () => { const b = q.get('back') || ''; location.replace('./' + (b[0] === '?' ? b : '')); };
     if (play) {
         let armed = 0;
@@ -34,12 +39,12 @@ const LINK = (() => {
         async finish(n, hits) {
             if (!play) return;
             document.body.classList.add('ended'); const id = seq, seen = keep(n), left = l => `본 엔딩 ${l.length}/4`;
-            if (!me()) { lines([left(seen), '로그인하면 처음 보는 엔딩마다 코인과 칭호를 받아요']); return; }
+            if (!me()) { lines([left(seen), '로그인하면 처음 보는 엔딩마다 코인과 칭호를 받아요']); hints(seen); return; }
             lines([left(seen)]);
             const r0 = await run, r = r0 && r0.run ? await ask(() => api.storyFinish(r0.run, n, hits)) : null;
             if (id !== seq) return;
-            if (!r || !['ok', 'done'].includes(r.status)) { lines([left(seen), '기록을 보내지 못했어요 (연결 확인)']); return; }
-            lines([(r.coins ? `처음 본 엔딩 · 코인 +${r.coins} · ` : '') + left(r.ends), ...(r.new || []).map(a => `업적 「${a.name}」 · 칭호 '${a.title}' · 코인 +${a.coins}`)]);
+            if (!r || !['ok', 'done'].includes(r.status)) { lines([left(seen), '기록을 보내지 못했어요 (연결 확인)']); hints(seen); return; }
+            lines([(r.coins ? `처음 본 엔딩 · 코인 +${r.coins} · ` : '') + left(r.ends), ...(r.new || []).map(a => `업적 「${a.name}」 · 칭호 '${a.title}' · 코인 +${a.coins}`)]); hints(r.ends);
         }
     };
 })();
