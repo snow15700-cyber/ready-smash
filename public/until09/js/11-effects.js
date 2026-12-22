@@ -49,7 +49,7 @@ function applyHiMode() {
     }
     applyQuality();
     GLOW_MATS.forEach(m => m.visible = hiMode);
-    streetGlowMat.visible = hiMode && selectedTheme === 'evening';
+    streetGlowMat.visible = hiMode && (storySel || selectedTheme === 'evening');
     weatherGroup.visible = hiMode;
     const btn = document.getElementById('hiModeBtn');
     if (btn) {
@@ -243,6 +243,15 @@ function buildWeather(theme) {
         weather.spray.frustumCulled = false;   // 처음 위치(-999) 기준으로 화면 밖 판정돼 물보라가 안 보이던 문제
         weather.sprayVel = new Float32Array(M * 3); weather.sprayLife = new Float32Array(M); weather.sprayNext = 0;
         weatherGroup.add(weather.spray);
+    } else if (theme === 'story') {
+        // 눈: 작은 눈(멀리까지) + 큰 눈(가까이). 비와 달리 천천히 흔들리며 떨어짐
+        weather.snow = [[1100, 0.5, 0.95, 5], [260, 0.95, 0.8, 7]].map(([n, size, op, fall]) => {
+            const pos = new Float32Array(n * 3), geo = new THREE.BufferGeometry();
+            for (let i = 0; i < n; i++) pos.set([(Math.random() - 0.5) * 60, Math.random() * 24, -110 + Math.random() * 125], i * 3);
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            const pts = new THREE.Points(geo, pointsMat(0xffffff, size, op)); pts.frustumCulled = false; weatherGroup.add(pts); return { pts, fall };
+        });
+        weather.trailDust = makeDust(200, 0xe6eeff, 0.8, 0.35); weatherGroup.add(weather.trailDust.pts);   // 바퀴 뒤 눈가루
     } else if (theme === 'evening') {
         // 노을 빛내림: 해 쪽에서 내려오는 반투명 빛기둥
         const c = document.createElement('canvas'); c.width = 32; c.height = 256;
@@ -361,6 +370,14 @@ function tickSleighTrail(dt, worldSpeed) {
 function updateWeather(dt, worldSpeed) {
     if (!weather || !hiMode) return;
     const t = performance.now() / 1000;
+    if (weather.snow) for (const { pts, fall } of weather.snow) {
+        const a = pts.geometry.attributes.position, p = a.array, dz = worldSpeed * dt;
+        for (let i = 0, k = 0; i < p.length; i += 3, k++) {
+            p[i] += Math.sin(t * 1.1 + k) * 0.9 * dt; p[i + 1] -= fall * (0.7 + (k % 7) * 0.1) * dt; p[i + 2] += dz;
+            if (p[i + 1] < 0) p[i + 1] += 24; if (p[i + 2] > 15) p[i + 2] -= 125;
+        }
+        a.needsUpdate = true;
+    }
     if (weather.rain) {
         const a = weather.rain.geometry.attributes.position, p = a.array, fall = 55 * dt, dz = worldSpeed * 0.35 * dt;
         for (let i = 0; i < p.length; i += 6) {

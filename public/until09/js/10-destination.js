@@ -220,6 +220,21 @@ function createDestination(theme) {
     return group;
 }
 
+/* ❄️ '마지막 퇴근길'을 골라 뒀을 때 로비 뒤로 달리는 배경: 해 진 뒤 눈 쌓인 도시 (12/22 사용자). 도시·가로등은 그대로 쓰고 색만 바꿨다가, 다른 코스를 고르면 되돌림 */
+const STORY_SNOW = [[sidewalkMat, 0xc9d4e8], [curbMat, 0xdfe7f5], [roofMat, 0xd5deef], [road.material, 0x6a6f7a]].map(([m, c]) => [m, m.color.getHex(), c]);
+cityGroup.children.forEach(o => { if (o.geometry && o.geometry.type === 'PlaneGeometry' && o.material.color) STORY_SNOW.push([o.material, o.material.color.getHex(), 0xaebbd6]); });
+function storyLook(on) {
+    STORY_SNOW.forEach(([m, was, snow]) => m.color.setHex(on ? snow : was));
+    ambientLight.color.setHex(on ? 0xb4c2e6 : 0xffffff);
+    if (!on) return;
+    cityGroup.visible = true; natureGroup.visible = false; ginkgoGroup.visible = false; sunMesh.visible = false;
+    buildingMats.forEach(m => m.emissiveIntensity = 0.8); lampHeadMat.emissiveIntensity = 1.6;
+    ambientLight.intensity = 0.5; dirLight.position.set(-50, 40, 10);
+    buildWeather('story');
+    scene.background = new THREE.Color(0x2c3a5c); scene.fog = new THREE.Fog(0x2c3a5c, 22, 170);
+    dirLight.color = new THREE.Color(0xa3b4dc);
+}
+
 function applyTheme() {
     tConfig = THEME_DB[selectedTheme];
     // 소풍길은 도시 대신 자연 배경
@@ -234,11 +249,12 @@ function applyTheme() {
     sunMesh.visible = !!tConfig.sun;
     dirLight.position.set(tConfig.sun ? -60 : -50, tConfig.sun ? 22 : 40, tConfig.sun ? -50 : 10);
     dirLight.target.position.set(0, 0, -14);
-    buildWeather(selectedTheme);
+    if (!storySel) buildWeather(selectedTheme);
     applyHiMode();
     scene.background = new THREE.Color(tConfig.sky);
     scene.fog = new THREE.Fog(tConfig.sky, tConfig.fogNear, tConfig.fogFar);
     dirLight.color = new THREE.Color(tConfig.light);
+    storyLook(storySel);
 }
 
 function initGame(opts = {}) {
