@@ -34,11 +34,12 @@ export function cleanSkate(m) {
 }
 // 소식이 얼마나 늦게 왔나(ms): PC 시계가 서로 달라 '가장 빨리 온 소식'과 견줌 · 나보다 먼저 보낸 것이 나중에 오면 null (🏒 퍽도 같이 씀)
 export function createClock() {
-  let min = Infinity, at = 0, lastT = -Infinity;
-  return (t, now) => {
+  let min = Infinity, at = 0; const last = {}; // 순서는 종류(kind)마다 따로
+  return (t, now, kind = '') => {
+    const lastT = last[kind] ?? -Infinity;
     if (!Number.isFinite(t)) return WAY;
     if (t < lastT && lastT - t < 5000) return null;
-    lastT = t; min = Math.min(min + Math.max(0, now - at) * 0.001, now - t); at = now;
+    last[kind] = t; min = Math.min(min + Math.max(0, now - at) * 0.001, now - t); at = now;
     return Math.min(MAX_AGE, now - t - min + WAY);
   };
 }

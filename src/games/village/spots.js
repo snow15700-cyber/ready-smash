@@ -1,6 +1,7 @@
 // 📍 꾸밀 곳 6군데 (docs/dev/village.md 10장): 스케이트장 · 눈썰매 언덕 · 탁구 쉼터 · 전망대 · 가운데 돌계단 · 마을 문과 간식 수레
 // 모두 Pile(build.js)에 쌓아 구역별 한 덩어리. 불빛은 'glow' 색칠뿐(진짜 불빛 0). 크리스마스 장식은 안 씀(1월 말까지 어울리게)
 import * as THREE from 'three';
+import { GOAL } from './puckSim.js';
 import { SPOTS, STEP_H, LAKE_Y, pol, groundY, nearRoad } from './map.js';
 
 const C = { snow: 0xffffff, snow2: 0xeaf0fa, wood: 0x8a5a3c, wood2: 0xa97650, wood3: 0xc08a5a, iron: 0x3a4350, stone: 0xa39c98, stone2: 0x8d8787, walk: 0xcfd3da, ice: 0xb7dff0, ice2: 0xe2f5fb, ice3: 0x8fc8e6, warm: 0xffd48a, warm2: 0xffbf6b, red: 0xd8483f, blue: 0x2f6fb5, yellow: 0xf2c14e, green: 0x4c8a68, black: 0x2b303b, orange: 0xf08a3c };
@@ -55,8 +56,14 @@ export function* buildSpots(P, boxes, puffs) {
     blade(1.6, 0.2, 0xf4fbfe, 0); for (const s of [-1, 1]) blade(1.55, 0.1, s > 0 ? 0x6fb6e0 : 0xe58a94, s * 0.14, 1.0); P.put(k, new THREE.CircleGeometry(0.62, 3, 1.9, 1.0), 0xb9e2f4, -0.35, 3.0, 0.2); P.at.copy(o);
     P.put(k, ball(0.42, 12, 8), 0xf4fbfe, 1.7, 1.15, 0.75); for (const a of [40, 160, 280]) { const [x, z] = pol(2.05, a); P.put('glow', ball(0.12, 6, 4), 0xfff0c8, x, 0.62, z); P.light(x, 0.62, z); } P.spill(0, 0.02, 0, 10, 0.5);
     const pole = (a) => pol(23.4, a); for (let i = 0; i < 12; i++) { const a = pole(15 + i * 30), b = pole(45 + i * 30); post(P, k, a[0], a[1], 3.3, 0.15); rope(P, k, [a[0], 3.4, a[1]], [b[0], 3.4, b[1]], 0.75, 1.0); }
-    for (const s of [-1, 1]) { P.frame(s * 11, LAKE_Y, 11, -s * Math.PI / 2); for (const x of [-0.95, 0.95]) { P.box(k, 0.09, 1.15, 0.09, C.red, x, 0.58, 0); P.box(k, 0.06, 0.06, 0.8, C.red, x, 0.05, -0.4); P.box(k, 0.05, 1.35, 0.05, C.snow, x, 0.56, -0.38, 0, 0.6); } P.box(k, 2, 0.09, 0.09, C.red, 0, 1.15, 0); P.box(k, 1.95, 0.06, 0.06, C.red, 0, 0.05, -0.78); for (let i = -3; i <= 3; i++) P.box(k, 0.025, 1.35, 0.025, C.snow, i * 0.24, 0.56, -0.38, 0, 0.6); for (let i = 1; i < 4; i++) P.box(k, 1.9, 0.025, 0.025, C.snow, 0, i * 0.28, -0.8 + i * 0.19); block(-1.1, 1.1, -0.9, 0.1); }
-    P.frame(0, LAKE_Y, 0); P.cyl(k, 0.1, 0.1, 0.05, C.black, 1.4, 0.04, 11.4, 10); for (const [x, z, r] of [[0.4, 11.8, 0.6], [2.6, 10.8, 2.6]]) { P.box(k, 0.05, 0.04, 1.3, C.wood3, x, 0.05, z, r); P.box(k, 0.05, 0.05, 0.35, C.black, x + Math.sin(r + 1.1) * 0.12 + Math.sin(r) * 0.68, 0.05, z + Math.cos(r) * 0.68, r + 1.1); }
+    for (const s of [-1, 1]) { // 🏒 골대 (크기 = puckSim.js GOAL, 몸으로 치는 놀이라 넓게)
+      const { half: H, deep: D, h } = GOAL, tilt = Math.atan2(D * 0.45, h), bar = 0.1; P.frame(s * GOAL.x, LAKE_Y, GOAL.z, -s * Math.PI / 2);
+      for (const x of [-H, H]) { P.box(k, bar, h, bar, C.red, x, h / 2, 0); P.box(k, 0.07, 0.07, D, C.red, x, 0.05, -D / 2); P.box(k, 0.06, h / Math.cos(tilt), 0.06, C.snow, x, h / 2, -D * 0.775, 0, tilt); P.box(k, 0.07, 0.07, D * 0.55, C.red, x, h, -D * 0.275); }
+      P.box(k, H * 2 + bar, bar, bar, C.red, 0, h, 0); P.box(k, H * 2, 0.07, 0.07, C.red, 0, 0.05, -D);
+      for (let i = -5; i <= 5; i++) P.box(k, 0.025, h / Math.cos(tilt), 0.025, C.snow, i * H / 6, h / 2, -D * 0.775, 0, tilt); for (let i = 1; i < 5; i++) P.box(k, H * 2, 0.025, 0.025, C.snow, 0, (i * h) / 5, -D + (i * D * 0.45) / 5);
+      P.put(k, new THREE.PlaneGeometry(H * 2, 0.09).rotateX(-Math.PI / 2), C.red, 0, 0.026, 0.05); block(-H - 0.1, H + 0.1, -D - 0.1, 0.05);
+    }
+    P.frame(0, LAKE_Y, GOAL.z); P.put(k, new THREE.RingGeometry(1.5, 1.58, 32).rotateX(-Math.PI / 2), C.red, 0, 0.026, 0); P.put(k, new THREE.CircleGeometry(0.12, 12).rotateX(-Math.PI / 2), C.red, 0, 0.026, 0); P.frame(0, LAKE_Y, 0); // 가운데 자리 표시
     for (const [x, z, r] of [[-7, -9.5, 0.4], [-4.4, -11.6, -0.3], [6.4, -10.6, 0.1], [9.2, -8.2, -0.9]]) penguin(P, k, x, z, r, LAKE_Y - LAKE_Y);
   } yield '스케이트장';
 

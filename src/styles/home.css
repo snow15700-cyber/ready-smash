@@ -294,3 +294,11 @@ html.lite-glass .hm-deco { backdrop-filter: none; -webkit-backdrop-filter: none;
 .hm-snow .hms-fin { height: 42px; font-size: 15px; background: #ff8a3c; }
 .hm-snow .hms-fin:disabled { background: rgba(255,255,255,.12); cursor: default; opacity: .75; }
 @media (max-width: 760px) { .hm-snow:not(.deco) { top: calc(max(12px, env(safe-area-inset-top)) + 92px); } }
+
+/* 🏒 골! (village.md 23장) */
+.hm-goal { position: absolute; left: 50%; top: 17%; transform: translateX(-50%); display: none; width: min(92vw, 620px); text-align: center; color: #fff; text-shadow: 0 3px 16px rgba(20,30,60,.65); pointer-events: none; }
+.hm-goal.on { display: block; animation: hmGoal 2.4s ease-out both; }
+.hm-goal b { display: block; font: 800 50px/1.15 var(--font-ui); }
+.hm-goal p { margin: 4px 0 0; font-size: 18px; font-weight: 700; }
+@keyframes hmGoal { 0% { opacity: 0; scale: .5; } 10% { opacity: 1; scale: 1.12; } 18% { scale: 1; } 82% { opacity: 1; } 100% { opacity: 0; } }
+@media (max-width: 760px) { .hm-goal b { font-size: 34px; } }
