@@ -270,24 +270,8 @@ function drawSign(parents, hot) {
     }); signTex.needsUpdate = true;
 }
 // 편의점: 길가에 딱 하나 불 켜진 곳
-const shop = new T.Group(); scene.add(shop); shop.position.set(12.6, 0, -11); shop.rotation.y = -0.7;
-const shopTex = (() => {
-    const c = document.createElement('canvas'); c.width = 2048; c.height = 768; const g = c.getContext('2d', CPU), R = (col, x, y, w, h, r) => { g.fillStyle = col; g.beginPath(); g.roundRect(x, y, w, h, r || 0); g.fill(); }, F = '"Noto Sans KR", sans-serif';
-    R('#565d6b', 0, 0, 2048, 768); R('#f3f1ea', 0, 40, 2048, 150); R('#1f8f78', 0, 40, 2048, 28); R('#f0a23a', 0, 168, 2048, 22); g.fillStyle = '#17705f'; g.font = `900 108px Pretendard, ${F}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('24시  달빛편의점', 1000, 120);
-    let l = g.createLinearGradient(0, 200, 0, 700); l.addColorStop(0, '#fff6df'); l.addColorStop(1, '#d9c39a'); g.fillStyle = l; g.fillRect(40, 205, 1968, 520);
-    for (let i = 0; i < 9; i++) R('#ffffff', 90 + i * 220, 222, 150, 12, 6);
-    const pal = ['#c9503f', '#e0a03c', '#4d8f6b', '#3f6fa5', '#efe7d6', '#8d5a8c', '#d97b52', '#6fa3b5'];
-    for (const [x0, w] of [[60, 560], [1500, 490]]) for (let r = 0; r < 4; r++) { const y = 290 + r * 98; for (let x = x0; x < x0 + w - 24;) { const ww = 16 + rnd() * 26, hh = 34 + rnd() * 36; R(pal[rnd() * 8 | 0], x, y + 72 - hh, ww, hh, 4); x += ww + 5; } R('#8a7d68', x0 - 6, y + 72, w, 9); }
-    R('#8c6a48', 690, 520, 560, 205, 8); R('#c59a68', 675, 500, 590, 28, 6); R('#3a3d46', 735, 395, 130, 90, 8); R('#7fb7c9', 745, 404, 110, 62, 4); R('#3a3d46', 780, 485, 40, 18);          // 계산대·계산기
-    const l2 = g.createLinearGradient(0, 725, 0, 640); l2.addColorStop(0, 'rgba(120,90,50,.35)'); l2.addColorStop(1, 'rgba(120,90,50,0)'); g.fillStyle = l2; g.fillRect(40, 600, 1968, 125);
-    R('#1d2430', 1290, 205, 190, 540); R('#fff0cf', 1306, 220, 158, 520); R('#caa978', 1306, 690, 158, 50);                                                                            // 열린 문
-    for (const x of [30, 650, 1280, 1484, 2004]) R('#e4e7ea', x, 200, 14, 535); R('#e4e7ea', 30, 725, 1988, 16);
-    g.save(); g.translate(1052, 330); g.rotate(-0.035); g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 14; R('#fffdf3', -178, -82, 356, 158, 4); g.shadowBlur = 0; R('rgba(240,200,120,.8)', -40, -96, 80, 28); g.fillStyle = '#2b2a28'; g.font = `700 42px "Nanum Pen Script", Pretendard, ${F}`; g.fillText('필요한 거 가져가세요.', 0, -22); g.fillText('다들 따뜻하게.', 0, 36); g.restore();
-    const m = photo(c, 13, 4.87, 0.74); m.position.set(0, 2.45, 0); shop.add(m);
-    const b = new Bag(); b.box(13.2, 4.9, 6, 0, 2.45, -3.06, 0x4a505e); b.box(13.8, 0.4, 7.4, 0, 5.05, -2.6, 0xaab6ca); b.box(1.4, 0.7, 0.9, -5.4, 0.3, 0.8, 0xaab6ca); shop.add(b.mesh(solid));
-    return m;
-})();
-const item = (kind) => { // 핫팩·초콜릿·귤 (계산대 위 → 고르면 내 차 대시보드로)
+const SHOP = window.LRShop({ T, U, mat, CPU }), shop = SHOP.group, items = SHOP.items; scene.add(shop); shop.position.set(12.6, 0, -11); shop.rotation.y = -0.7; // 모양은 lastride-shop.js
+const item = (kind) => { // 핫팩·초콜릿·귤 그림(그의 방 상 위)
     const c = document.createElement('canvas'); c.width = c.height = 192; const g = c.getContext('2d', CPU), R = (col, x, y, w, h, r) => { g.fillStyle = col; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
     g.textAlign = 'center'; g.textBaseline = 'middle';
     if (kind === 'hotpack') { R('#c8402c', 38, 40, 116, 140, 14); R('#f3b04a', 50, 62, 92, 60, 10); g.fillStyle = '#7a1f14'; g.font = '900 40px Pretendard, "Noto Sans KR", sans-serif'; g.fillText('핫팩', 96, 94); R('#e8705a', 38, 40, 116, 10, 5); R('#ffd9a0', 60, 138, 72, 8, 4); R('#ffd9a0', 60, 154, 50, 8, 4); }
@@ -295,7 +279,6 @@ const item = (kind) => { // 핫팩·초콜릿·귤 (계산대 위 → 고르면 
     else for (const [x, y] of [[62, 146], [126, 148], [95, 100]]) { const q = g.createRadialGradient(x - 10, y - 12, 4, x, y, 36); q.addColorStop(0, '#ffc566'); q.addColorStop(1, '#e27a18'); g.fillStyle = q; g.beginPath(); g.arc(x, y, 34, 0, 7); g.fill(); R('#4f7a34', x - 4, y - 38, 9, 8, 3); }
     return c;
 };
-const items = {}; for (const [k, x] of [['hotpack', -0.45], ['choco', 0.85], ['tangerine', 0.85]]) { const m = photo(item(k), 0.98, 0.98, .85); m.position.set(x, 2.02, 0.08); shop.add(m); items[k] = m; }
 // 마지막 길 끝: 불 켜 둔 집
 const home = new T.Group(); scene.add(home);
 {
@@ -835,7 +818,7 @@ const charm = (() => {
     const t = new T.CanvasTexture(c), m = flat(t, 96, 192); m.geometry.translate(0, 96, 0); m.position.set(0, 30, 0); m.scale.set(.84, .84, 1); m.renderOrder = 4; mirror.add(m); return m;
 })();
 
-const dashItems = {}; for (const k of ['hotpack', 'choco', 'tangerine']) { const m = flat(new T.CanvasTexture(item(k)), 128, 128); m.position.set(1690, 704, 0); m.renderOrder = 5; m.visible = false; ui.add(m); dashItems[k] = m; }
+const dashItems = {}; for (const k of ['hotpack', 'choco', 'tangerine']) { const m = flat(SHOP.shoot(renderer, k), 150, 150); m.position.set(1690, 690, 0); m.renderOrder = 5; m.visible = false; ui.add(m); dashItems[k] = m; }
 const radioOff = (() => { const c = document.createElement('canvas'); c.width = 210; c.height = 56; const g = c.getContext('2d', CPU); g.fillStyle = '#120c08'; g.fillRect(0, 0, 210, 56); g.fillStyle = '#6b3c18'; g.font = '700 34px Pretendard, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('– – . –', 105, 30); const m = flat(new T.CanvasTexture(c), 210, 56); m.position.set(1113, 895, 0); m.renderOrder = 3; ui.add(m); return m; })();
 
 /* ───────── 영화 색감 (화면 한 번) ───────── */
@@ -909,7 +892,7 @@ function weather(st) {
 }
 /* 달리는 중에 다음 장면으로 넘어감(화면은 그대로, 이름만 바뀜) · 앞에 나올 것 미리 준비 */
 function enter(n) { cur = n; base = SCENES[n]; radioOff.visible = ['last', 'store', 'shut'].includes(n); }
-function prep(o) { if (o.sign) drawSign(o.parents, -1); if (o.shop) { items.choco.visible = !o.parents; items.tangerine.visible = !!o.parents; items.hotpack.visible = true; } }
+function prep(o) { if (o.sign) drawSign(o.parents, -1); if (o.shop) { items.choco.visible = SHOP.sets.choco.visible = !o.parents; items.tangerine.visible = SHOP.sets.tangerine.visible = !!o.parents; items.hotpack.visible = true; } }
 /* st: { t 시간, d 달린 거리, x 가로, vx, v 빠르기, off 꺼진 불 0~1, red 빨간불 0~1, stopZ 멈출 곳까지 남은 거리, cars, yaw, shake } */
 function frame(st) {
     renderer.info.reset(); rearView(st); span(st, 1); if (st.road && !st.e) weather(st); U.uYw.value = st.road ? st.yaw || 0 : 0;
@@ -940,8 +923,9 @@ function frame(st) {
         U.uRW.value.set(.035 + 1.0 * w, .055 + 1.05 * w, .11 + 1.1 * w); U.uWh.value = w; U.uFk.value = .75 + w * 9; U.uSt.value = .02 + w * .5; U.uFog.value.set(.13 + .75 * w, .17 + .74 * w, .27 + .68 * w);
     }
     const turn = cur === 'last' && st.r ? st.r.turn : 0; if (turn) { cam.rotation.y += TURN() * turn; cam.rotation.x -= .09 * turn; }
-    cam.fov = cam.aspect < 1 ? (st.road ? LK.fov : 66) : 50; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-    const cyc = (st.t % 3.4) / 1.5, a = cyc < 1 && !st.dead ? Math.sin(cyc * Math.PI) : 0; wipers[0].rotation.z = -0.03 - a * 1.75; wipers[1].rotation.z = -0.02 - a * 1.75;
+    const zk = st.zoom || 0; if (zk) { tmp.set(3.1 * zk * Math.sin(st.yaw), 0, -3.1 * zk * Math.cos(st.yaw)); cam.position.add(tmp); } if (shop.visible) SHOP.tick(st.t);
+    cam.fov = cam.aspect < 1 ? (st.road ? LK.fov : 66) : 50; cam.clearViewOffset(); uiCam.clearViewOffset(); cam.updateMatrixWorld(); const near = zk ? closeUp(zk) : 1;
+    const cyc = (st.t % 3.4) / 1.5, a = cyc < 1 && !st.dead ? Math.sin(cyc * Math.PI) * (1 - (st.zoom || 0)) : 0; wipers[0].rotation.z = -0.03 - a * 1.75; wipers[1].rotation.z = -0.02 - a * 1.75;
     needles[0].rotation.z = 2.45 + 4.52 * (st.dead ? 0 : 0.1 + br * 0.2 + Math.sin(st.t * 7) * 0.002); needles[1].rotation.z = 2.45 + 4.52 * br * 0.29;
     cabin.position.y = H / 2 + bob * 160; mirror.position.y = mirror.at + bob * 90; wheel.rotation.z = st.wh || 0; wheel.position.y = wheel.rim.position.y = 1180 + bob * 160; charm.rotation.z = Math.sin(st.t * 2.1) * 0.05 * (0.3 + br) + st.vx * 0.05 + Math.sin(st.t * 9) * 0.30 * sh + ro * .25;
     { // 가로등과의 거리로 빛 띠 자리(uLp 0 앞 → 1 내 뒤). 정차 중엔 그 자리에 머무름
@@ -965,7 +949,7 @@ function spotOf(k) {
     if (k === 'door') { const a = uiAt(onDoor(-755, 870)), b = uiAt(onDoor(-385, 1002)); return { x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: Math.abs(b[0] - a[0]), h: Math.abs(b[1] - a[1]) }; }
     scene.updateMatrixWorld();
     if (typeof k === 'number') { const a = at(gate, -7.5 + k * 5, 8.5, 0.1), b = at(gate, -2.5 + k * 5, 5.1, 0.1); return { x: a[0], y: a[1], w: b[0] - a[0], h: b[1] - a[1] }; }
-    const c = { hotpack: -0.45, choco: 0.85, tangerine: 0.85, none: 2.42 }[k], a = at(shop, c - 0.55, 2.6, 0.1), b = at(shop, c + 0.55, 1.4, 0.1); return { x: a[0], y: a[1], w: b[0] - a[0], h: b[1] - a[1] };
+    const c = SHOP.SPOT[k], a = at(shop, c[0] - c[3] / 2, c[1] + c[4] / 2, c[2]), b = at(shop, c[0] + c[3] / 2, c[1] - c[4] / 2, c[2]); return { x: a[0], y: a[1], w: b[0] - a[0], h: b[1] - a[1] };
 }
 /* 그래픽 프로그램을 화면을 세우지 않고 미리 준비: 한꺼번에 맡겨 두고(다른 일꾼이 만듦) 다 됐는지만 가끔 물어봄.
    three r128은 맡기자마자 결과를 물어봐서 멈추므로, 그 질문만 막아 두고 넘어감(나중에 그릴 때 다시 물어봄) */
@@ -980,6 +964,11 @@ const warm = async () => {
     }
     const tg = new T.WebGLRenderTarget(4, 4); for (const o of all) { const c = put(o); renderer.setRenderTarget(tg); renderer.render(s, cam0); renderer.setRenderTarget(null); s.remove(c); await breathe(); } tg.dispose(); // 아주 작게 한 번씩 그려 모양·그림도 미리 올림(장면 옮길 때 안 멈추게)
 };
+/* 계산대로 다가가 보기: 창밖과 차 안을 같은 자리·같은 배율로 당김(k 0~1). 핫팩부터 문까지는 늘 다 보이게 */
+function closeUp(k) {
+    scene.updateMatrixWorld(); const at = (x, y) => { tmp.set(x, y, -.9); shop.localToWorld(tmp); tmp.project(cam); return [(tmp.x + 1) / 2, (1 - tmp.y) / 2]; }, a = at(-1.0, 1.5), b = at(3.05, 1.5), z = 1 + (Math.max(1, Math.min(2.5, .92 / (b[0] - a[0]))) - 1) * k, w = innerWidth, h = innerHeight, s = 1 / z, c = at(1.02, 1.42);
+    const x = Math.min(1 - s, Math.max(0, mix(.5, c[0], k) - s / 2)), y = Math.min(1 - s, Math.max(0, mix(.5, c[1], k) - s / 2)); for (const q of [cam, uiCam]) q.setViewOffset(w, h, x * w, y * h, w * s, h * s); U.uPs.value = 620 * z; return z;
+}
 /* 고개를 돌리면 폰도 오른쪽으로 비켜남(px) */
 const phoneDx = k => k > 0 ? uiAt(new T.Vector3(1378, 796, 0))[0] - (cover.x + 1378 * cover.s) : 0;
 window.LRLook = { warm, phoneDx, setScene, enter, prep, frame, wreck, spotOf, drawSign, takeItem: k => { if (items[k]) { items[k].visible = false; dashItems[k].visible = true; } }, SCENES, renderer, resize };
