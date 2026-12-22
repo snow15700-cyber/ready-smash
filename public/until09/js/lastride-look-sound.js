@@ -5,6 +5,8 @@ window.LRSound = (() => {
 'use strict';
 /* wind 바람 · howl 바람 우는 소리 · road 바퀴 · heat 히터 · hiss 라디오 잡음 · hum 편의점 냉장고 */
 const MIX = {
+    office: { wind: .16, howl: .10, road: 0,   heat: 0,   hiss: 0,   hum: .55 },
+    shut:   { wind: .62, howl: .45, road: .5,  heat: .6,  hiss: 0,   hum: 0 },
     city:   { wind: .10, howl: 0,   road: .8,  heat: .7,  hiss: .10, hum: 0 },
     out:    { wind: .32, howl: .12, road: .7,  heat: .7,  hiss: .14, hum: 0 },
     cross:  { wind: .42, howl: .2,  road: .7,  heat: .7,  hiss: .16, hum: 0 },
@@ -88,6 +90,10 @@ const api = {
     door: on(() => { tone('sine', 988, 0, .045, .008, .8); tone('sine', 784, 0, .045, .008, 1.1, .42); }),                                                                                                              // 편의점 문 딩동
     take: on(() => { for (let i = 0; i < 5; i++) burst('highpass', 2800, .7, .022, .004, .04, i * .055 + Math.random() * .02); burst('lowpass', 500, 1, .10, .004, .07, .75, 0, 1); }),                                   // 비닐 부스럭 → 내려놓음
     sign: on(() => tone('triangle', 330, 392, .045, .02, .5)),
+    off: on(() => { burst('bandpass', 2200, 1.5, .09, .001, .025); burst('lowpass', 700, 1, .10, .002, .05, .015, 0, 1); }),                                                                                            // 딸깍(모니터·스탠드 끔)
+    keys: on(() => { for (let i = 0; i < 7; i++) tone('sine', 3100 + Math.random() * 2400, 0, .012, .002, .10, i * .07 + Math.random() * .04); }),
+    carDoor: on(() => { thump(.10, 72); burst('lowpass', 1400, .8, .10, .002, .10, .01, 260, 1); }),
+    ignite: on(() => { for (let i = 0; i < 9; i++) { burst('bandpass', 240 + i * 8, 2, .10, .02, .05, i * .085, 0, 1); tone('sawtooth', 92 + i * 2, 0, .010, .02, .05, i * .085, filt('lowpass', 500, .7, fx)); } tone('sawtooth', 70, 38, .045, .08, 1.5, .78, filt('lowpass', 230, .8, fx)); }), // 시동
     stall: on(() => { for (let i = 0; i < 6; i++) thump(.07 - i * .009, 48 - i * 3, i * (.17 + i * .03)); }),                                                                                                             // 시동이 꺼지며 털털
     hush: () => { if (!L) return; hushed = true; glide(out.gain, 0, .9); },
     scene, update, start,

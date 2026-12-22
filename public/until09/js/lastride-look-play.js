@@ -6,13 +6,13 @@
 const Q = new URLSearchParams(location.search), $ = i => document.getElementById(i), L = window.LR_SCRIPT, V = window.LRLook, A = window.LRSound;
 const FREEZE = Q.has('t') ? +Q.get('t') : null, AUTO = Q.has('pick') ? +Q.get('pick') - 1 : -1;
 if (Q.get('ui') === '0') document.body.classList.add('noui');
-const ORDER = ['city', 'out', 'cross', 'bridge', 'store', 'last'], LANES = [-6, -2, 2, 6];
+const ORDER = ['office', 'city', 'out', 'cross', 'bridge', 'store', 'last'], LANES = [-6, -2, 2, 6];
 const LONG = Q.get('len') === '1' ? 620 : 310;                                  // 한 구간 달리는 거리(m). 시안은 절반 길이
-const BASE = { city: L.stages[1].baseMin, out: L.stages[2].baseMin, cross: L.crossroad.baseMin, bridge: L.stages[3].baseMin, store: L.store.baseMin, last: L.stages[4].baseMin };
+const BASE = { office: 17 * 60 + 52, shut: 22 * 60 + 5, city: L.stages[1].baseMin, out: L.stages[2].baseMin, cross: L.crossroad.baseMin, bridge: L.stages[3].baseMin, store: L.store.baseMin, last: L.stages[4].baseMin };
 
 /* ───────── 이어지는 값 ───────── */
 let G, S, run = 0;
-const newGame = () => { G = { honest: 0, mom: 'call', route: 'home', item: '', pen: 0, crash: 0, chat: { '♥': [], '엄마': [] } }; };
+const newGame = () => { G = { honest: 0, mom: 'call', route: 'home', item: '', pen: 0, crash: 0, chat: { [L.prologue.chatTitle]: [], '♥': [], '엄마': [] } }; };
 
 /* ───────── 시간: 게임 시간 기준으로 기다리기. 장면이 바뀌면 옛 이야기는 그대로 멈춤 ───────── */
 const until = f => { const id = run; return new Promise(ok => S.wait.push([f, () => id === run && ok()])); };
@@ -65,6 +65,7 @@ function placeSpots() { for (const b of $('spots').children) { const k = b.datas
 
 /* ───────── 장면 ───────── */
 const DRIVE = {
+    office: [], shut: [],
     city: [[-2, 48, 9.2], [6, 78, 9.8], [2, 112, 10], [-6, 66, 10.4], [2, 24, 16.5], [-6, 150, 15.5]].map(([x, d, v], id) => ({ x, d, v, v0: v, id })),
     out: [[-2, 70, .14], [6, 105, -.3], [2, 150, -.1], [-6, 196, .35], [-2, 246, -.2]].map(([x, d, r], id) => ({ x, d, r, v: 0, haz: 1, id })),
     cross: [], store: [], last: [],
@@ -73,15 +74,16 @@ const DRIVE = {
 async function fade(on, white) { $('fade').classList.toggle('white', !!white); $('fade').classList.toggle('on', on); await wait(on ? 1.1 : 0.4); }
 
 async function start(name) {
-    run++; const drive = name === 'cross' ? 75 : name === 'store' ? 0 : name === 'last' ? LONG * 0.75 : LONG;
-    S = { name, t: 0, d: 0, v: name === 'store' ? 0 : 13, top: name === 'last' ? 9 : 13, x: name === 'store' ? 6 : -2, lane: name === 'store' ? 3 : 1, vx: 0, off: 0.02, red: 0, shake: 0, safe: 0, yaw: name === 'store' ? 0.74 : 0, pitch: name === 'store' ? 0.02 : name === 'cross' ? 0.05 : 0, stop: drive, stopZ: drive, signal: ['city', 'out', 'bridge'].includes(name), slide: name === 'bridge' ? 1 : 0, wait: [], cars: DRIVE[name].map(c => ({ ...c })) };
+    run++; const drive = name === 'cross' ? 75 : name === 'store' || name === 'office' ? 0 : name === 'shut' ? 34 : name === 'last' ? LONG * 0.75 : LONG, still = name === 'store' || name === 'office';
+    S = { name, t: 0, d: 0, v: still ? 0 : name === 'shut' ? 8 : 13, top: name === 'last' ? 9 : 13, x: name === 'store' ? 6 : -2, lane: name === 'store' ? 3 : 1, vx: 0, off: 0.02, red: 0, shake: 0, safe: 0, yaw: name === 'store' ? 0.74 : 0, pitch: name === 'store' ? 0.02 : name === 'cross' ? 0.05 : 0, stop: drive, stopZ: drive, signal: ['city', 'out', 'bridge'].includes(name), slide: name === 'bridge' ? 1 : 0, wait: [], cars: DRIVE[name].map(c => ({ ...c })) };
+    document.body.classList.toggle('office', name === 'office'); $('title').classList.remove('on');
     V.setScene(name, { parents: name === 'cross' ? G.mom === 'call' : G.route === 'parents', item: G.item, noHome: G.route === 'shelter' });
     $('spots').innerHTML = ''; document.body.classList.remove('spot'); $('opts').innerHTML = ''; $('draft').textContent = ''; $('reply').classList.remove('on'); $('noti').classList.remove('on'); $('call').classList.remove('on'); phoneUp(false); sub(''); thread('♥'); $('hint').classList.toggle('off', !S.signal || !!G.told);
     document.querySelectorAll('[data-scene]').forEach(b => b.classList.toggle('sel', b.dataset.scene === name));
     A.scene(name); fade(false); wait(7).then(() => { if (S.signal) { G.told = 1; $('hint').classList.add('off'); } });
     await SCENE[name]();
     if (name === 'last') { $('end').classList.add('on'); return; }
-    await fade(true); start(ORDER[ORDER.indexOf(name) + 1]);
+    await fade(true); start(name === 'bridge' && G.route === 'shelter' ? 'shut' : name === 'shut' ? 'store' : ORDER[ORDER.indexOf(name) + 1]);
 }
 async function events(list, span = 0.92) {
     for (const e of [...list].sort((a, b) => a.at - b.at)) {
@@ -98,6 +100,18 @@ async function answer(ch) {
     await replies(o.replies || [...o.repliesBase, ...(G.honest >= 2 ? o.repliesHonest2 : o.repliesHonest1)]);
 }
 const SCENE = {
+    async office() { // 프롤로그: TV → 김부장이 지운 문자 → 그의 문자 → 불 끄고 나감 → 제목
+        const p = L.prologue, w = p.chatTitle; let del; S.dead = 1; await wait(1.3); A.alert();
+        for (const n of p.news) { sub(n, 'radio'); await wait(1.7 + n.length * 0.062); } sub(''); thread(w); S.lookTo = 1; phoneUp(true); await wait(1.3);
+        for (const e of p.chatEvents) {
+            if (e.type === 'typing') { dots(1); await wait(e.dur / 1000); dots(0); }
+            else if (e.type === 'delete') { await wait(e.delay / 1000); del.textContent = e.text; del.className = 'he del'; await wait(0.8); }
+            else { await wait(e.delay / 1000); del = bubble('', 'he'); const b = document.createElement('small'); b.textContent = e.who; del.append(b, e.text); buzz(); A.msg(); }
+        }
+        await wait(1.8); say(p.bfMsg.text, 'he', '♥'); await wait(1.5); $('noti').classList.remove('on'); thread('♥'); await wait(0.9); await send(p.meAuto); await wait(0.3); phoneUp(false); await wait(0.9);
+        S.mon = 0; A.off(); await wait(1); S.lampOff = 1; A.off(); await wait(0.9); A.keys(); await wait(0.7); await fade(true);
+        $('title').classList.add('on'); await wait(0.7); A.carDoor(); await wait(1); A.ignite(); await wait(2); $('title').classList.remove('on'); await wait(0.5);
+    },
     async city() { G.honest = 0; events(L.stages[1].events); await stopped(); await until(() => G.chat['♥'].some(m => m[0].startsWith('길 막히면'))); await wait(0.8); await answer(L.stages[1].choice); await leave(); },
     async out() {
         events(L.stages[2].events); await stopped(); $('noti').classList.remove('on'); thread('엄마'); bubble('부재중 전화 2통', 'miss'); await wait(0.6);
@@ -119,9 +133,13 @@ const SCENE = {
     },
     async bridge() {
         const b = L.stages[3], ro = b.routeEvents[G.route]; if (G.mom === 'ignore') L.stages[2].choice.ignoreFollowUp.forEach((m, i) => wait(1.5 + i * 2.5).then(() => say(m.text, 'he', '엄마')));
-        const last = '근데 우리 내일 뭐 할까'; events([...b.radioEvents, ...ro.filter(e => e.text !== last)]); await stopped();
-        if (G.route === 'shelter') { sub(b.shutter.thought, 'think', 2.5); await send(b.shutter.meText); await replies(b.shutter.replies); } else await replies([{ type: 'msg', text: last }]);
+        const last = '근데 우리 내일 뭐 할까'; events([...b.radioEvents, ...ro.filter(e => e.text !== last)]); if (G.route === 'shelter') { await until(() => S.d > S.stop * 0.94); return; } // 다리를 건너면 시청 앞(shut)
+        await stopped(); await replies([{ type: 'msg', text: last }]);
         await wait(0.6); await answer(b.choice); await leave();
+    },
+    async shut() { // 시청 앞: 내려진 셔터
+        const b = L.stages[3]; await until(() => S.v < 0.05 && S.stop - S.d < 1); await wait(1.8); sub(b.shutter.thought, 'think', 3); await wait(3.2); phoneUp(true); await wait(1);
+        await send(b.shutter.meText); await replies(b.shutter.replies); await wait(0.6); await answer(b.choice); await wait(1.2); phoneUp(false); await wait(1.2);
     },
     async store() {
         phoneUp(false); await wait(0.7); A.door(); await wait(0.9); const list = G.route === 'parents' ? L.store.itemsParents : L.store.itemsDefault;
@@ -140,8 +158,8 @@ const move = k => { if (S.v > 2 && S.signal) { const l = S.lane; S.lane = Math.m
 function step(dt) {
     S.t += dt; for (let i = 0; i < S.wait.length; i++) if (S.wait[i][0]()) { S.wait.splice(i, 1)[0][1](); i--; }
     const left = S.stop - S.d, halt = !S.go && S.name !== 'last', want = halt ? Math.min(S.top, Math.sqrt(Math.max(0, left) * 5.2)) : S.top;
-    if (S.name === 'store') S.v = 0; else { S.v += (want - S.v) * Math.min(1, dt * (S.go || S.name === 'last' ? 0.7 : S.hold > S.t ? 1 : 5)); if (halt && left < 0.25) S.v = 0; }
-    S.d += S.v * dt; S.stopZ = S.stop - S.d;
+    if (S.name === 'store' || S.name === 'office') S.v = 0; else { S.v += (want - S.v) * Math.min(1, dt * (S.go || S.name === 'last' ? 0.7 : S.hold > S.t ? 1 : 5)); if (halt && left < 0.25) S.v = 0; }
+    S.look = (S.look || 0) + ((S.lookTo || 0) - (S.look || 0)) * Math.min(1, dt * 1.6); S.d += S.v * dt; S.stopZ = S.stop - S.d;
     S.red += ((S.signal && !S.go && left < 125 ? 1 : 0) - S.red) * Math.min(1, dt * 6);
     const [k, c] = S.slide ? [4.2, 2.5] : [9, 5.4]; S.vx += ((LANES[S.lane] - S.x) * k - S.vx * c) * dt; S.x += S.vx * dt; // 다리는 얼어서 밀림
     S.off = Math.min(0.72, 0.02 + (S.name === 'bridge' ? S.t * 0.011 : 0)); S.shake = Math.max(0, S.shake - dt * 1.4);
@@ -154,14 +172,15 @@ function hit(c) { A.hit(); S.safe = S.t + 1.8; S.shake = 1; S.v *= 0.25; S.hold 
 addEventListener('keydown', e => { if (e.repeat) return; if (e.code === 'ArrowLeft' || e.code === 'KeyA') move(-1); if (e.code === 'ArrowRight' || e.code === 'KeyD') move(1); const n = '123'.indexOf(e.key), o = $('opts').children.length || $('spots').children.length; if (n >= 0 && e.key && n < o) S.pick(n); });
 $('cv').addEventListener('pointerdown', e => move(e.clientX < innerWidth / 2 ? -1 : 1));
 document.querySelectorAll('[data-scene]').forEach(b => b.onclick = () => { b.blur(); paused = false; $('card').classList.remove('on'); $('end').classList.remove('on'); $('fade').classList.remove('on'); start(b.dataset.scene); });
-$('again').onclick = () => { newGame(); $('end').classList.remove('on'); $('fade').classList.remove('on'); start('city'); };
+$('again').onclick = () => { newGame(); $('end').classList.remove('on'); $('fade').classList.remove('on'); start('office'); };
+$('skip').textContent = '건너뛰기'; $('skip').onclick = () => { $('skip').blur(); start('city'); };
 
 const mute = () => { $('mute').textContent = A.muted ? '🔇' : '🔊'; }; mute(); $('mute').onclick = () => { A.mute(!A.muted); mute(); $('mute').blur(); };
 /* 시작 카드: 눌러야 소리가 나므로 꼭 한 번 누르게. 장면을 정해 열면 건너뜀 */
 let paused = false;
-const c0 = L.startCard; $('c-title').textContent = c0.title; $('c-sub').textContent = c0.subtitle; $('c-ear').textContent = c0.earphone; $('go').textContent = c0.startBtn;
+const c0 = L.startCard; $('c-title').textContent = $('title').textContent = c0.title; $('c-sub').textContent = c0.subtitle; $('c-ear').textContent = c0.earphone; $('go').textContent = c0.startBtn;
 if (FREEZE == null && !Q.has('scene')) { paused = true; $('card').classList.add('on'); }
-$('go').onclick = () => { A.start(); paused = false; $('card').classList.remove('on'); newGame(); start('city'); };
+$('go').onclick = () => { A.start(); paused = false; $('card').classList.remove('on'); newGame(); start('office'); };
 let last = 0, fn = 0, ft = 0, mm = '';
 function show() {
     V.frame(S); A.update(S); if ($('spots').children.length) placeSpots();
@@ -176,7 +195,7 @@ function loop(now) {
 newGame(); window.__look = { get S() { return S; }, get G() { return G; }, renderer: V.renderer, step, show, start };
 (async () => {
     await document.fonts.ready; if (Q.has('route')) G.route = Q.get('route'); if (Q.has('mom')) G.mom = Q.get('mom');
-    start(ORDER.includes(Q.get('scene')) ? Q.get('scene') : 'city');
+    start(ORDER.includes(Q.get('scene')) ? Q.get('scene') : Q.get('scene') === 'shut' ? 'shut' : 'office');
     if (FREEZE != null) { const n0 = run; for (let i = 0; i < FREEZE * 30 && run === n0; i++) { step(1 / 30); for (let k = 0; k < 8; k++) await 0; } show(); setTimeout(show, 1200); document.body.dataset.ready = '1'; return; }
     requestAnimationFrame(t => { last = t; loop(t); document.body.dataset.ready = '1'; });
 })();
