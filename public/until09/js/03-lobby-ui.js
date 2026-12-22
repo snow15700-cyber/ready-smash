@@ -92,7 +92,7 @@ function renderLobbyPanel() {
 // ❄️ 5번째 '마지막 퇴근길' = 이야기 코스 (누구나 바로, 12/22 사용자 확정): 고르는 게 아니라 누르면 그 화면으로. 못 본 엔딩은 이름을 숨기고 ●○로 몇 개인지만
 function storyCard() {
     const n = window.Smash ? Smash.ends.length : 0;
-    return `<button type="button" class="lb-card story" onclick="Smash.openStory()"><b>마지막 퇴근길</b><span>이야기 · 약 9분 · 엔딩 ${n}/4 <i class="dots" aria-hidden="true">${'●'.repeat(n)}${'○'.repeat(4 - n)}</i></span><span class="go" aria-hidden="true">▶</span></button>`;
+    return `<button type="button" class="lb-card story" onclick="Smash.openStory()"><i class="sn far" aria-hidden="true"></i><i class="sn" aria-hidden="true"></i><i class="cap" aria-hidden="true"></i><b>마지막 퇴근길</b><span class="mode">- 스토리 모드 -</span><span>엔딩 ${n}/4 <i class="dots" aria-hidden="true">${'●'.repeat(n)}${'○'.repeat(4 - n)}</i> · 약 9분</span><span class="go" aria-hidden="true">▶</span></button>`;
 }
 
 // ---- 잠긴 코스 (네온 출근길: 다른 코스 2개 클리어하면 열림, COURSE_INFO[k].unlock) ----
