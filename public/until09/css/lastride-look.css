@@ -61,7 +61,7 @@ html, body { height: 100%; background: #07090f; overflow: hidden; font-family: '
 #glass::before { content: ''; position: absolute; inset: 0; opacity: .5; background: var(--smudge) center / 100% 100%; } /* 손때·잔흠집 */
 #glint { opacity: 0; height: 34%; background: linear-gradient(transparent, rgba(255, 176, 100, .13) 45%, rgba(255, 214, 160, .18) 50%, rgba(255, 176, 100, .13) 55%, transparent); will-change: transform; }
 #homebar { position: absolute; z-index: 4; left: 34%; right: 34%; bottom: .42em; height: .24em; border-radius: 9px; background: rgba(255, 255, 255, .55); }
-#sub { position: fixed; left: 50%; top: calc(var(--top) + 112 * var(--u)); transform: translateX(-50%); width: max-content; max-width: min(78vw, 46em); text-align: center; line-height: 1.4; font-size: max(15px, calc(29 * var(--u))); padding: .28em .8em; border-radius: .5em; background: rgba(8, 10, 18, .5); opacity: 0; transition: opacity .6s; word-break: keep-all; pointer-events: none; }
+#sub { position: fixed; left: 50%; top: max(calc(var(--top) + 112 * var(--u)), calc(var(--mb, 0px) + 8px)); transform: translateX(-50%); width: max-content; max-width: min(78vw, 46em); text-align: center; line-height: 1.4; font-size: max(15px, calc(29 * var(--u))); padding: .28em .8em; border-radius: .5em; background: rgba(8, 10, 18, .5); opacity: 0; transition: opacity .6s; word-break: keep-all; pointer-events: none; }
 #sub { white-space: pre-wrap; }
 #sub.on { opacity: 1; }
 #sub.radio { color: #ffd9a3; } #sub.say { color: #fff; } #sub.think { color: #cfdcf2; font-style: italic; }

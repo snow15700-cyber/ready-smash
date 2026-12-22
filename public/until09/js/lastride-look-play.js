@@ -155,7 +155,8 @@ function stalled(n = 16, gap = 33, dimAt = 4) {
 /* 3 다리 = 얼음 + 꺼지는 가로등. 40m마다 선 가로등이 내가 다가가면 파직거리다 하나씩 꺼지고, 끝으로 갈수록 저 앞까지 다 꺼져 있음 */
 function lampsOut() {
     if (!S.lead) { S.lead = []; S.lamT = []; for (let k = 0; k < 40; k++) S.lead.push(k < 3 ? -99 : k < 9 ? (Math.random() < .2 ? -99 : 30 + Math.random() * 60 + (k - 3) * 9) : 110 + (k - 9) * 45); S.lm = new Array(12).fill(1); }
-    const k0 = Math.floor(S.d / 40); for (let i = 0; i < 12; i++) { const k = k0 + i; if (S.lamT[k] == null && S.d > k * 40 - S.lead[k]) { S.lamT[k] = S.t; if (k * 40 - S.d < 130) A.lamp(1 - (k * 40 - S.d) / 170); } const q = S.lamT[k] == null ? -1 : S.t - S.lamT[k]; S.lm[i] = q < 0 ? 1 : q > .75 ? 0 : Math.sin(q * 41) * Math.sin(q * 17 + 1) > .05 ? 1 - q * .6 : .06; }
+    const k0 = Math.floor(S.d / 40), kb = Math.ceil(S.d / 40), lit = k => { if (k < 0) return 1; if (S.lamT[k] == null && S.d > k * 40 - S.lead[k]) { S.lamT[k] = S.t; const g = Math.abs(k * 40 - S.d); if (g < 130) A.lamp(1 - g / 170); } const q = S.lamT[k] == null ? -1 : S.t - S.lamT[k]; return q < 0 ? 1 : q > .75 ? 0 : Math.sin(q * 41) * Math.sin(q * 17 + 1) > .05 ? 1 - q * .6 : .06; };
+    S.lb = S.lb || new Array(12).fill(1); for (let i = 0; i < 12; i++) { S.lm[i] = lit(k0 + i); S.lb[i] = lit(kb - i); } // lb = 룸미러에 비친, 지나온 가로등
 }
 /* 눈보라 세기 0~1: 5초쯤 뒤부터 몰아쳤다 잦아들었다. 신호 앞에선 잦아들어 신호등이 보임 */
 const gustAt = () => { const t = S.t - 4, w = t < 0 ? 0 : Math.pow(.5 - .5 * Math.cos(t / 10.5 * 6.283), .8), k = Math.min(1, Math.max(0, (S.stop - S.d - 25) / 60)); return (.30 + .70 * w * Math.min(1, t / 6 + .3)) * (.45 + .55 * k); };
