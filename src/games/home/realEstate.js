@@ -242,7 +242,7 @@ async function onBuy() {
   busy = false;
   if (r.status === 'ok') {
     playUI('coin'); renderMe();
-    const at = account.home?.lot ? ` · 🏘️ ${account.home.dong}동 ${account.home.lot}번 땅` : '';
+    const at = account.home?.lot ? ` · 🏘️ 내 땅 ${account.home.lot}번` : '';
     hud.toast((r.moved_from ? `🚚 ${plan.name}(으)로 이사했어요!` : `🎉 ${plan.name} — 내 집이 생겼어요!`) + at, 3200);
   } else if (r.status === 'same') hud.toast('🏠 이미 이 집에 살고 있어요', 2000);
   else if (r.status === 'coins') { hud.toast(`🪙 코인이 모자라요 (${fmt(r.price)}코인)`, 2200); if (account.player && Number.isFinite(r.coins)) account.player.coins = r.coins; }

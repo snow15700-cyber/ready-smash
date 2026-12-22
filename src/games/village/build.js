@@ -111,12 +111,13 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
   yield '얼음';
 
   // 집 (땅 틀: 앞줄 가운데 = 0,0)
-  const cuts = [], smokes = [], posts = {}, KIND = [['1-B', '1-A', '1-C'], ['2-B', '2-C', '2-A'], ['3-B', '3-A']];
+  const cuts = [], smokes = [], posts = {}, lit = {}, KIND = [['1-B', '1-A', '1-C'], ['2-B', '2-C', '2-A'], ['3-B', '3-A']];
   for (let i = 0; i < LOTS.length; i++) {
     const l = LOTS[i], k = 'h' + l.tier + (l.a < 0 ? 'w' : 'e'), cs = Math.cos(l.rot), sn = Math.sin(l.rot), W = l.w / 2 - 0.25, list = KIND[l.tier], own = mine?.lot === l.id, id = own ? mine.id : owners.get(l.id)?.house || list[i % list.length];
     const { box, rects, door, yaw } = readPlan(id), ox = -(box[0] - 0.4 + box[2] + 5.75) / 2, oz = -[4, 4.6, 5][l.tier] - box[3]; // 집+차고를 땅 가운데에
     P.frame(l.x, l.y, l.z, l.rot); const lot = P.at.clone(), at = lot.clone().multiply(new THREE.Matrix4().makeTranslation(ox, 0, oz)); if (own) { home = at; homeYaw = yaw; }
-    const { smoke } = own ? {} : liteHouse(P, k, id, at, { seed: i + 1 }); if (smoke) smokes.push({ v: smoke, s: 1 });
+    const gl = () => (P.k.get('glow') || []).length, g0 = gl();
+    const { smoke } = own ? {} : liteHouse(P, k, id, at, { seed: i + 1 }); if (smoke) smokes.push({ v: smoke, s: 1 }); lit[l.id] = [g0, gl()]; // 이 집 창·등 = glow 덩어리의 몇 번째부터 몇 번째
     P.at.copy(lot); { P.spill((box[0] + box[2]) / 2 + ox, 0, box[3] + oz + 1.3, 9, 0.75); P.light(door[0] + ox, 2.55, door[1] + oz + 0.2); }
     const gx = box[2] + GARAGE_DX + ox, gz = box[3] + oz + 0.1, dx = door[0] + ox, dz = door[1] + oz + 0.7;
     for (const [x0, z0, x1, z1] of [...rects.map((q) => [q[0] - 0.2, q[1] - 0.2, q[2] + 0.2, q[3] + 0.2]), [gx - ox - 1.9, box[3] - 4.7, gx - ox + 1.9, box[3] + 0.1]]) boxes.push({ x: l.x, z: l.z, rot: l.rot, lot: l.id, x0: x0 + ox, x1: x1 + ox, z0: z0 + oz, z1: z1 + oz });
@@ -171,7 +172,8 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
   P.frame(0, 0, 0); for (let i = 0; i < 15; i++) { const a = 95 + i * 12.2, r = 390 + rnd() * 50, [x, z] = pol(r, a), h = 34 + rnd() * 38; P.put('far', new THREE.ConeGeometry(60 + rnd() * 34, h, 6), 0xcdd6ea, x, h / 2 - 5, z, rnd() * 3); }
   yield '광장';
 
-  for (const [k, gs] of P.k) { const g = mergeGeometries(gs); gs.forEach((q) => q.dispose()); g.computeBoundingSphere(); mesh(g, k === 'glow' ? glowMat : k === 'flame' ? fireMat : mat, k !== 'glow' && k !== 'flame' && k !== 'road', k !== 'glow' && k !== 'flame'); yield '합치기'; }
+  const at = [0]; for (const g of P.k.get('glow')) at.push(at.at(-1) + g.attributes.position.count); let glowGeo = null;
+  for (const [k, gs] of P.k) { const g = mergeGeometries(gs); if (k === 'glow') glowGeo = g; gs.forEach((q) => q.dispose()); g.computeBoundingSphere(); mesh(g, k === 'glow' ? glowMat : k === 'flame' ? fireMat : mat, k !== 'glow' && k !== 'flame' && k !== 'road', k !== 'glow' && k !== 'flame'); yield '합치기'; }
 
   // 🌲 나무: 뒷산 숲 + 길가 빈 땅 (땅·길·계단·모이는 곳은 비움)
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), groups = [[], [], [], []];
@@ -193,8 +195,17 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
   const halo = halos([...lamps.map(([x, y, z]) => new THREE.Vector3(x, y + 3.94, z)), ...P.halo]); root.add(halo);
   yield '가로등';
   const smoke = chimneySmoke(smokes); root.add(smoke);
-  return { root, boxes, smoke, glow: glowMat, pool: P.poolMesh, halo, home, homeYaw, posts, myLot: mine?.lot ?? null };
+  // 🟡 접속한 사람 집만 창·등을 조금 더 밝게 (색만 고쳐 씀 → 그리기 그대로)
+  const col = glowGeo.attributes.color, base = col.array.slice(); let was = '';
+  const setLit = (list) => {
+    const k = [...list].sort().join(); if (k === was) return; was = k; col.array.set(base);
+    for (const id of list) if (lit[id]) brighten(col.array, at[lit[id][0]] * 3, at[lit[id][1]] * 3);
+    col.needsUpdate = true;
+  };
+  return { root, boxes, setLit, smoke, glow: glowMat, pool: P.poolMesh, halo, home, homeYaw, posts, myLot: mine?.lot ?? null };
 }
+
+export function brighten(a, from = 0, to = a.length) { for (let i = from; i < to; i += 3) { a[i] = a[i] * 1.4 + 0.07; a[i + 1] = a[i + 1] * 1.36 + 0.045; a[i + 2] = a[i + 2] * 1.2; } } // 따뜻한 쪽으로 조금 밝게
 
 /* 🌨️ 내리는 눈: 점 한 덩어리, 카메라 둘레 상자 안에서 돌고 돎 (움직임은 그래픽 카드가 계산) */
 export function snowfall(n = 600) {

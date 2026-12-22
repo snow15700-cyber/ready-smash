@@ -3,7 +3,7 @@
 // 집은 제자리(0,0)에 두고 카메라만 마을 좌표로 옮겨서 봄 → 걷기·가구·손님 자리 계산은 그대로.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { buildWinterVillage, snowfall, Pile } from '../village/build.js';
+import { buildWinterVillage, snowfall, brighten, Pile } from '../village/build.js';
 import { liteHouse } from '../village/liteHouse.js';
 import { makeSky } from '../village/sky.js';
 import { LOTS } from '../village/map.js';
@@ -23,7 +23,7 @@ function plateSprite(text, me) {
 const BUDGET = 14; // 한 장면에 마을 짓기에 쓰는 시간(ms)
 
 /* → Promise<{ setTime(kind, now), tick(now, dt), draw(ren, camera), scene, … }> · alive() = false면 짓다가 그만둠(null) */
-// land = { lot, nick, homes: [{lot, house, nick}] } — 서버가 준 내 땅 · 문패 이름 · 같은 동 사람들 (150)
+// land = { lot, nick, homes: [{lot, house, nick, on}] } — 이 집 땅 · 문패 이름 · 마을 사람들 (village/allot.js) · on = 접속 중(창이 조금 더 밝음)
 export async function buildHomeWinter(planId, start, alive = () => true, land = {}) {
   const plan = HOUSE_PLANS.find((p) => p.id === planId) || HOUSE_PLANS[0], mine = { lot: goodLot(land.lot, plan.id) ? land.lot : HOME_LOT[(plan.size || 1) - 1], id: plan.id };
   const owners = new Map((land.homes || []).filter((h) => h && goodLot(h.lot, h.house) && h.lot !== mine.lot).map((h) => [h.lot, h]));
@@ -45,19 +45,30 @@ export async function buildHomeWinter(planId, start, alive = () => true, land = 
   // 🚶 밖에 나갔을 때 보는 내 집: 이웃 집과 같은 가벼운 겉모습 (안에 있을 땐 진짜 집을 그리므로 숨김)
   const shell = new THREE.Group(); shell.visible = false; scene.add(shell);
   { const P = new Pile(); liteHouse(P, 'm', plan.id, world.home, { seed: 1, withGarage: true });
-    for (const [k, gs] of P.k) { const o = new THREE.Mesh(mergeGeometries(gs), k === 'glow' ? world.glow : new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON })); gs.forEach((q) => q.dispose()); o.receiveShadow = k !== 'glow'; o.matrixAutoUpdate = false; shell.add(o); } }
+    for (const [k, gs] of P.k) { const o = new THREE.Mesh(mergeGeometries(gs), k === 'glow' ? world.glow : new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON })); gs.forEach((q) => q.dispose()); if (k === 'glow' && land.nick) brighten(o.geometry.attributes.color.array); o.receiveShadow = k !== 'glow'; o.matrixAutoUpdate = false; shell.add(o); } }
   // 🪧 문패: 사람이 사는 집 우편함 위에 이름 (가까이 가면 보임)
-  const plates = [];
-  const plate = (lot, nick, me) => { if (!nick) return; const s = plateSprite(`${nick}의 집`, me); s.position.copy(world.posts[lot]); s.visible = false; scene.add(s); plates.push(s); };
+  const plates = new Map(); // 땅 → 문패
+  const plate = (lot, nick, me) => {
+    const old = plates.get(lot); if ((old?.userData.nick || '') === (nick || '')) return;
+    if (old) { scene.remove(old); old.material.map.dispose(); old.material.dispose(); plates.delete(lot); }
+    if (!nick) return;
+    const s = plateSprite(`${nick}의 집`, me); s.userData.nick = nick; s.position.copy(world.posts[lot]); s.visible = false; scene.add(s); plates.set(lot, s);
+  };
   if (land.nick) plate(mine.lot, land.nick, true);
-  for (const [lot, h] of owners) plate(lot, h.nick, false);
+  // 들어온 뒤 바뀐 것: 문패·불빛은 바로, 집 모양은 다음에 들어올 때 (마을이 한 덩어리라 다시 짓지 않음)
+  const setHomes = (homes) => {
+    const by = new Map(homes.filter((h) => goodLot(h.lot, h.house) && h.lot !== mine.lot).map((h) => [h.lot, h]));
+    for (const l of LOTS) if (l.id !== mine.lot) plate(l.id, by.get(l.id)?.nick, false);
+    world.setLit([...by.values()].filter((h) => h.on).map((h) => h.lot));
+  };
+  setHomes(land.homes || []);
   sky.bind(world);
   // 집 좌표 → 마을 좌표
   const toVillage = world.home.clone().multiply(new THREE.Matrix4().makeTranslation(0, FLOOR, 0)).multiply(new THREE.Matrix4().makeRotationY(-world.homeYaw));
   const cam = new THREE.PerspectiveCamera(); cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = false;
   const size = new THREE.Vector2();
   return {
-    scene, world, sky, shell, toVillage, cam, camFar: 900,
+    scene, world, sky, shell, setHomes, plates, toVillage, cam, camFar: 900,
     setTime: (kind, now) => { if ((kind || 'day') !== sky.kind) sky.setTime(kind, now); },
     tick(now, dt) { sky.tick(dt, now); },
     draw(ren, camera, now) {
@@ -69,7 +80,7 @@ export async function buildHomeWinter(planId, start, alive = () => true, land = 
       ren.render(scene, cam);
     },
     // 밖에 있을 때: 카메라가 이미 마을 좌표
-    drawOut(ren, camera, now) { for (const s of plates) { const d = s.position.distanceTo(camera.position); s.visible = d < 26 && d > 2.5; s.material.opacity = Math.min(1, (26 - d) / 5, (d - 2.5) / 2.5); } const px = ren.getDrawingBufferSize(size).y / 700; snow.tick(now, camera, px); world.smoke.tick(now, px); ren.render(scene, camera); },
+    drawOut(ren, camera, now) { for (const s of plates.values()) { const d = s.position.distanceTo(camera.position); s.visible = d < 26 && d > 2.5; s.material.opacity = Math.min(1, (26 - d) / 5, (d - 2.5) / 2.5); } const px = ren.getDrawingBufferSize(size).y / 700; snow.tick(now, camera, px); world.smoke.tick(now, px); ren.render(scene, camera); },
     dispose() {
       sky.sun.shadow.map?.dispose();
       scene.traverse((o) => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); } }); // 만화 단계 그림(gradientMap)은 같이 쓰는 것이라 그대로
