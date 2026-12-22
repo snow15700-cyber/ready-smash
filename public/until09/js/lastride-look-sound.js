@@ -6,6 +6,7 @@ window.LRSound = (() => {
 /* wind 바람 · howl 바람 우는 소리 · road 바퀴 · heat 히터 · hiss 라디오 잡음 · hum 편의점 냉장고 */
 const MIX = {
     office: { wind: .16, howl: .10, road: 0,   heat: 0,   hiss: 0,   hum: .55 },
+    table:  { wind: .17, howl: .12, road: 0,   heat: 0,   hiss: 0,   hum: .34 },
     room:   { wind: .20, howl: .16, road: 0,   heat: 0,   hiss: 0,   hum: .30 },
     shut:   { wind: .62, howl: .45, road: .5,  heat: .6,  hiss: 0,   hum: 0 },
     city:   { wind: .10, howl: 0,   road: .8,  heat: .7,  hiss: .10, hum: 0 },
@@ -16,7 +17,7 @@ const MIX = {
     last:   { wind: .95, howl: .8,  road: .45, heat: .35, hiss: 0,   hum: 0 }
 };
 const SONG = { url: null, vol: { city: .32, out: .22, cross: .14, bridge: .07 } }; // 노래 한 곡(라디오). 파일이 오면 url만 적기. 장면이 갈수록 멀어지고, 다리에서 cut()으로 끊기면 끝
-let ac, out, bed, fx, meter, N, L = null, cur = 'city', muted = false, hushed = false, radioUntil = 0, wip = -1, joint = 0, horn = 0, song = null, simT = 0;
+let ac, out, bed, fx, meter, N, L = null, cur = 'city', muted = false, hushed = false, radioUntil = 0, wip = -1, joint = 0, horn = 0, song = null, simT = 0, boil = 0;
 try { muted = localStorage.getItem('lastride_muted_v1') === '1'; } catch (e) {}
 
 const gain = (v, to) => { const g = ac.createGain(); g.gain.value = v; g.connect(to || bed); return g; };
@@ -64,6 +65,7 @@ function update(st) {
     if (!st.dead) { // 와이퍼: 화면의 와이퍼(3.4초마다 1.5초 왕복)와 같은 때에
         const c = t % 3.4, p = c < .75 ? 0 : c < 1.5 ? 1 : 2; if (p !== wip) { if (wip >= 0) { if (p === 0) sweep(1); else if (p === 1) { thud(.02); sweep(.8); } else thud(.03); } wip = p; }
     }
+    if (cur === 'table' && st.r && now > boil) { boil = now + .07 + Math.random() * .16; const k = Math.random(); tone('sine', 190 + k * 210, 330 + k * 260, .010 + .008 * k, .008, .05); }                                      // 찌개 보글보글
     if (cur === 'bridge') { const j = Math.floor(st.d / 20); if (j !== joint) { joint = j; if (st.v > 3) { thump(.05, 62); thump(.038, 58, .16 * 13 / st.v); } } }                                            // 다리 이음매 '덜컹덜컹'
     if (cur === 'city' && (horn -= dt) < 0) { horn = 5 + Math.random() * 7; farHorn(); }
 }
@@ -97,6 +99,7 @@ const api = {
     keys: on(() => { for (let i = 0; i < 7; i++) tone('sine', 3100 + Math.random() * 2400, 0, .012, .002, .10, i * .07 + Math.random() * .04); }),
     carDoor: on(() => { thump(.10, 72); burst('lowpass', 1400, .8, .10, .002, .10, .01, 260, 1); }),
     ignite: on(() => { for (let i = 0; i < 9; i++) { burst('bandpass', 240 + i * 8, 2, .10, .02, .05, i * .085, 0, 1); tone('sawtooth', 92 + i * 2, 0, .010, .02, .05, i * .085, filt('lowpass', 500, .7, fx)); } tone('sawtooth', 70, 38, .045, .08, 1.5, .78, filt('lowpass', 230, .8, fx)); }), // 시동
+    dish: on(() => { for (const [f, k, a] of [[2350, .030, 0], [3920, .016, .004], [5600, .008, .008], [2600, .014, .19]]) tone('sine', f, 0, k, .001, .22, a); burst('bandpass', 3200, 2, .03, .001, .02); }),                                                    // 숟가락이 그릇에 '달그락'
     enter: on(() => { for (let i = 0; i < 4; i++) thump(.045 + i * .008, 84, i * .42); burst('bandpass', 1900, 2, .09, .001, .03, 1.9); burst('lowpass', 900, 1, .07, .05, .30, 2.0, 500, 1); thump(.10, 66, 2.9); burst('bandpass', 1500, 1.6, .07, .001, .04, 2.93); }),                // 발소리 → 문 열리고 닫힘
     jam: on(() => { burst('bandpass', 1700, 2, .13, .001, .03); burst('bandpass', 1100, 2, .10, .001, .04, .07); thump(.12, 58, .16); burst('lowpass', 380, 1, .16, .02, .22, .17, 160, 1); }),                                         // 문이 눈에 막혀 '덜컥, 퍽'
     die: on(() => tone('sine', 440, 220, .03, .01, .35)),
