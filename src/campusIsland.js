@@ -1,6 +1,7 @@
 // 🏝️ 서쪽 섬 + 나무 다리 2개 + 🏠 내 집 건물 3채 (docs/dev/plaza.md 14장, 12/15 사용자 확정 W-3 · L-3)
 // 자리는 campusLayout.js ISLAND·ISLAND_BRIDGES·ISLAND_BUILDINGS · 걷기 막기는 arena-plaza.js. 움직이는 것 없음 → 광장 합치기(bakeArena)에 묶임.
 // 가볍게: 섬 땅 = 모양 하나 밀어내기(윗면 잔디 + 옆 바위), 울타리·갓돌은 작은 상자(합치면 재질별 몇 번), 진짜 빛 없음(밤 = 가로등 빛 웅덩이·창 불빛 판).
+import { FAR_ON, FAR_ROAD } from './games/village/farVillage.js';
 import * as THREE from 'three';
 import { addBox, std } from './arena-kit.js';
 import { pathMat } from './campusFloor.js';
@@ -86,6 +87,9 @@ export function buildIsland(root, { groundMat, lamp, tree, rnd }) {
       cuts.length = 0; const ts = [0, ...zs, 1];
       for (let k = 0; k < ts.length - 1; k++) { const tm = (ts[k] + ts[k + 1]) / 2; if (!atBridge(x0, z0 + (z1 - z0) * tm)) cuts.push([ts[k], ts[k + 1]]); }
     }
+    if (FAR_ON && Math.abs(x1 - x0) < 0.01 && x0 < cx) { // 🔗 서쪽 끝: 멀리 겨울 마을로 가는 돌다리 입구만큼 울타리를 틈 (차단기는 farVillage.js)
+      const [t0, t1] = [FAR_ROAD.z - FAR_ROAD.half - 0.4, FAR_ROAD.z + FAR_ROAD.half + 0.4].map((zz) => (zz - z0) / (z1 - z0)).sort((p, q) => p - q); cuts.length = 0; cuts.push([0, t0], [t1, 1]);
+    }
     for (const [t0, t1] of cuts) {
       const ax = x0 + (x1 - x0) * t0, az = z0 + (z1 - z0) * t0, bx = x0 + (x1 - x0) * t1, bz = z0 + (z1 - z0) * t1;
       const l = Math.hypot(bx - ax, bz - az), qx = (ax + bx) / 2, qz = (az + bz) / 2;
@@ -109,6 +113,7 @@ export function buildIsland(root, { groundMat, lamp, tree, rnd }) {
   // 길: 다리 사이 곧은 길 + 부동산 앞 둥근 마당 + 둘레길 → 다리 짧은 길
   const [bn, bs] = ISLAND_BRIDGES;
   road(g, [[I.x1 + 0.4, bn.z], [-50.5, bn.z + 0.4], [-51.2, 4], [-51.2, 15], [-50.5, bs.z], [I.x1 + 0.4, bs.z]]);
+  if (FAR_ON) road(g, [[-51.2, FAR_ROAD.z + 0.6], [-55, FAR_ROAD.z + 0.2], [I.x0 + 0.2, FAR_ROAD.z]]);
   const yard = new THREE.Mesh(new THREE.CircleGeometry(ISLAND_YARD[2], 40), pathMat()); yard.rotation.x = -Math.PI / 2; yard.position.set(ISLAND_YARD[0], 0.035, ISLAND_YARD[1]); yard.receiveShadow = true; g.add(yard);
   road(g, [[CLIFF.x0 - 0.3, bn.z], [-36.6, bn.z - 0.2], [-35.2, bn.z - 0.6]]);
   road(g, [[CLIFF.x0 - 0.3, bs.z], [-37.2, bs.z - 0.1], [-36.3, bs.z - 0.4]]);
