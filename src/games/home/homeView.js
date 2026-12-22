@@ -215,12 +215,13 @@ export function createHomeView(canvas, o) {
   // 🏘️ 집 바깥 = ❄️ 겨울 마을(homeWinter.js, village.md 12장, 12/22)
   //  비교용: ?village=hill = 예전 언덕 마을(homeHill.js) · ?village=flat = 예전 평지 마을(homeVillage.js) · ?village=0 = 마을 없이 초록 땅만
   const vq = new URLSearchParams(location.search).get('village') ?? '1', winter = !['0', 'flat', 'hill'].includes(vq);
-  const setVillTime = () => village?.setTime(winter && !win.id ? 'dusk' : timeKind); // 겨울 마을은 창밖을 안 골랐으면 해 질 무렵
-  if (winter && !homeBg) pending.push(import('./homeWinter.js').then((m) => m.buildHomeWinter(o.plan.id, 'dusk', () => !disposed, o.land)).then((v) => {
+  const VILL_TIME = 'night'; // 🌙 겨울 마을 기본 시간 (12/22 사용자: 해 질 무렵 → 밤)
+  const setVillTime = () => village?.setTime(winter && !win.id ? VILL_TIME : timeKind); // 겨울 마을은 창밖을 안 골랐으면 밤
+  if (winter && !homeBg) pending.push(import('./homeWinter.js').then((m) => m.buildHomeWinter(o.plan.id, VILL_TIME, () => !disposed, o.land)).then((v) => {
     if (!v) return;
     if (disposed) { v.dispose(); return; }
     village = v; ground.visible = false; scene.background = null; scene.fog.near = 800; scene.fog.far = 900; // 하늘·안개는 마을 쪽이 그림
-    v.setTime(win.id ? timeKind : 'dusk', true); if (/[?&]debug=1/.test(location.search)) window.__homeVillage = v;
+    v.setTime(win.id ? timeKind : VILL_TIME, true); if (/[?&]debug=1/.test(location.search)) window.__homeVillage = v;
     camera.far = Math.max(camera.far, v.camFar); camera.updateProjectionMatrix();
   }).catch((e) => console.warn('[겨울 마을 실패]', e)));
   else if (vq !== '0' && !winter) pending.push((vq === 'flat' ? import('./homeVillage.js') : import('./homeHill.js')).then((m) => {
