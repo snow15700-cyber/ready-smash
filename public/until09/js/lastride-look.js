@@ -51,7 +51,7 @@ const SCENES = {
 };
 const v3 = () => ({ value: new T.Vector3() });
 const U = { uT: { value: 0 }, uD: { value: 0 }, uX: { value: 0 }, uOff: { value: 0 }, uRed: { value: 0 }, uRedZ: { value: -400 }, uBlink: { value: 0 }, uN: { value: NOISE }, uAsp: { value: 16 / 9 }, uSg: { value: null },
-    uFog: v3(), uGlow: v3(), uLo: v3(), uHi: v3(), uSky: { value: new T.Vector2() }, uSt: { value: 0 }, uStc: { value: 1 }, uMtn: { value: 0 }, uWh: { value: 0 }, uFk: { value: 1 }, uLamp: { value: 1 }, uShop: { value: 0 }, uCov: { value: .8 }, uIn: { value: 0 }, uCa: { value: 0 }, uPt: { value: new T.Vector4() }, uPc: v3() };
+    uFog: v3(), uGlow: v3(), uLo: v3(), uHi: v3(), uSky: { value: new T.Vector2() }, uSt: { value: 0 }, uStc: { value: 1 }, uMtn: { value: 0 }, uWh: { value: 0 }, uFk: { value: 1 }, uLamp: { value: 1 }, uShop: { value: 0 }, uCov: { value: .8 }, uIn: { value: 0 }, uSn: { value: new T.Vector2() }, uSkyW: { value: 0 }, uCa: { value: 0 }, uPt: { value: new T.Vector4() }, uPc: v3() };
 const LIB = `
 uniform float uT,uD,uX,uOff,uRed,uRedZ,uBlink,uFk,uLamp,uShop,uCov; uniform sampler2D uN; uniform vec3 uFog,uGlow,uPc; uniform vec4 uPt;
 const vec3 AMB=vec3(1.,.66,.32);
@@ -98,9 +98,9 @@ void main(){vC=aC;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=mat3(modelMat
  gl_FragColor=vec4(fogIt(c,vW,g>.5?.0021:.0042),1.);}`);
 
 // 하늘 + 산 + 다가오는 하얀 벽
-const sky = new T.Mesh(new T.PlaneGeometry(5200, 2200), mat(`varying vec2 vP;void main(){vP=position.xy/900.;gl_Position=projectionMatrix*vec4(position.x,position.y+25.,-900.,1.);}`,
-`uniform vec3 uLo,uHi;uniform vec2 uSky;uniform float uSt,uStc,uMtn,uWh,uCa;varying vec2 vP;float f(vec2 p){return texture2D(uN,p).r;}
-void main(){vec2 p=vP;float t=uT*.0016;
+const sky = new T.Mesh(new T.PlaneGeometry(5200, 2200), mat(`varying vec2 vP;varying vec3 vR;void main(){vP=position.xy/900.;vR=vec3(position.xy,-900.)*mat3(viewMatrix);gl_Position=projectionMatrix*vec4(position.x,position.y+25.,-900.,1.);}`,
+`uniform vec3 uLo,uHi;uniform vec2 uSky;uniform float uSt,uStc,uMtn,uWh,uCa,uSkyW;varying vec2 vP;varying vec3 vR;float f(vec2 p){return texture2D(uN,p).r;}
+void main(){vec2 p=uSkyW>.5?vec2(atan(vR.x,-vR.z),vR.y/length(vR.xz)):vP;float t=uT*.0016; // uSkyW: 고개를 돌려도 하늘은 제자리
  vec3 c=mix(uLo,uHi,smoothstep(uSky.x,uSky.y,p.y));
  float st=step(.9985,h1(floor(p*420.)))*smoothstep(.4,.6,p.y);c+=st*.35+uCa*vec3(.85,.92,1.)*step(.9965,h1(floor(p*330.)))*(.35+.65*h1(floor(p*330.)+7.))*smoothstep(.02,.2,p.y);
  vec2 w=vec2(f(p*vec2(.35,.5)+t),texture2D(uN,p*.45-t*.7).g)-.5;
@@ -555,8 +555,8 @@ U.uV = { value: 12 }; let snowGeo;
 {
     const n = 4200, g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     const s = new Float32Array(n * 4); for (let i = 0; i < s.length; i++) s[i] = rnd(); g.setAttribute('aS', new T.InstancedBufferAttribute(s, 4)); snowGeo = g;
-    const o = new T.Mesh(g, mat(`uniform float uV,uAsp,uIn;attribute vec4 aS;varying vec2 vU;varying vec4 vC;void main(){vU=position.xy;
- vec3 b=vec3(46.,20.,78.);float sp=.7+aS.w;vec3 p=aS.xyz*b;p.y-=uT*2.1*sp;p.z+=uD*1.+uT*3.;p.x+=uT*1.3*sp+sin(uT*.7+aS.w*40.)*.5;p=mod(p,b)-vec3(23.,2.,78.);p.x+=cameraPosition.x;if(uIn>0.){p.z+=20.;p.y+=cameraPosition.y-9.;}
+    const o = new T.Mesh(g, mat(`uniform float uV,uAsp,uIn;uniform vec2 uSn;attribute vec4 aS;varying vec2 vU;varying vec4 vC;void main(){vU=position.xy;
+ vec3 b=vec3(46.,20.,78.);float sp=.7+aS.w;vec3 p=aS.xyz*b;p.y-=uT*2.1*sp;p.z+=uD*1.+uT*3.;p.x+=uT*1.3*sp+sin(uT*.7+aS.w*40.)*.5;p=mod(p,b)-vec3(23.,2.,78.);if(uIn>0.){p.xy+=uSn;p.z+=20.;}else p.x+=cameraPosition.x;
  vec3 d=vec3(-1.3,2.1*sp,-(uV+3.))*.022;vec4 A=projectionMatrix*viewMatrix*vec4(p,1.),B=projectionMatrix*viewMatrix*vec4(p+d,1.);
  vec2 a=A.xy/A.w,e=B.xy/B.w,dir=(e-a)*vec2(uAsp,1.);float L=length(dir);dir=L>1e-5?dir/L:vec2(0.,1.);float r=(.028+.03*aS.w)/A.w*2.;vec2 nn=vec2(-dir.y,dir.x);
  vec2 q=a*vec2(uAsp,1.)+dir*(position.y*(L+2.*r)-r)+nn*position.x*r;gl_Position=(viewMatrix*vec4(p,1.)).z>-uIn||A.w<1.6||B.w<1.?vec4(2.,2.,2.,1.):vec4(q/vec2(uAsp,1.),A.z/A.w,1.);
@@ -592,7 +592,7 @@ const inCv = document.createElement('canvas'); inCv.width = W; inCv.height = H;
         }
         g.restore();
     }
-    g.lineWidth = 9; g.strokeStyle = '#0b0a0b'; g.stroke(glass); g.stroke(side); g.lineWidth = 2; g.strokeStyle = 'rgba(150,175,215,.28)'; g.stroke(glass);
+    g.lineWidth = 9; g.strokeStyle = '#0b0a0b'; g.stroke(glass); g.stroke(P('M0 40 C80 60 150 92 176 150 L292 690 C298 722 288 742 262 750 L0 800')); g.lineWidth = 2; g.strokeStyle = 'rgba(150,175,215,.28)'; g.stroke(glass);
     // 왼쪽 거울
     g.save(); g.fillStyle = '#121318'; g.beginPath(); g.roundRect(-40, 560, 232, 142, 46); g.fill(); g.fillStyle = lin(0, 575, 0, 690, [0, '#1c2740'], [0.55, '#5c6d8c'], [0.6, '#8795ad'], [1, '#4d5a74']); g.beginPath(); g.roundRect(-30, 574, 208, 114, 36); g.fill();
     g.fillStyle = rad(70, 634, 0, 40, [0, 'rgba(255,190,110,.8)'], [1, 'rgba(255,190,110,0)']); g.fillRect(20, 594, 100, 80); g.restore();
@@ -646,21 +646,61 @@ const wipers = [[620, 742, 560], [1290, 726, 540]].map(([x, y, l]) => { const m 
 const cabin = flat(inTex, W, H); cabin.position.set(W / 2, H / 2, 0); cabin.scale.set(1.012, 1.02, 1); cabin.renderOrder = 2; ui.add(cabin);
 // 엔딩 ③: 유리가 얼고(uFr) 눈이 쌓임(uPi). 가운데 입김이 닿은 자리만 늦게 언다
 Object.assign(U, { uFr: { value: 0 }, uPi: { value: 0 }, uNt: { value: 0 } });
-const ice = (() => { const m = new T.Mesh(new T.PlaneGeometry(W, H), new T.ShaderMaterial({ uniforms: U, transparent: true, depthTest: false, depthWrite: false, side: T.DoubleSide, vertexShader: 'varying vec2 vP;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xy;gl_Position=projectionMatrix*viewMatrix*w;}',
+const ice = (() => { const m = new T.Mesh(new T.PlaneGeometry(W, H).translate(W / 2, H / 2, 0), new T.ShaderMaterial({ uniforms: U, transparent: true, depthTest: false, depthWrite: false, side: T.DoubleSide, vertexShader: 'varying vec2 vP;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=position.xy;gl_Position=projectionMatrix*viewMatrix*w;}',
     fragmentShader: `uniform sampler2D uN;uniform float uFr,uPi,uNt,uT;varying vec2 vP;float n(vec2 p){return texture2D(uN,p).r;}
 void main(){vec2 p=vP;float side=step(p.x,300.);
- float ed=mix(min(min(p.x-330.,1870.-p.x)*.9,min(p.y-92.,742.-p.y)*1.25),min(292.-p.x,min(p.y-60.,790.-p.y)),side)/330.;
+ float ed=mix(min(min(p.x-330.,1870.-p.x)*.9,min(p.y-92.,742.-p.y)*1.25),min(min(292.-p.x,p.x+1165.),min(p.y-60.,790.-p.y)),side)/330.;
  float br=.10*smoothstep(-.2,1.,sin(uT*1.5));vec2 q=(p-vec2(960.,360.))/vec2(330.,190.);                                    // 입김
  float big=n(p*.0011),mid=texture2D(uN,p*.0042).g,fine=texture2D(uN,p*vec2(.017,.013)).b;
  vec2 wp=p+(vec2(texture2D(uN,p*.0016).g,texture2D(uN,p*.0016+.37).b)-.5)*520.;float nee=max(1.-abs(texture2D(uN,wp*.0052).r-.5)*11.,(1.-abs(texture2D(uN,wp.yx*.0098+.2).g-.5)*10.)*.8);nee=max(nee,0.)*(.6+.6*fine); // 바늘 모양 결정
- float v=ed+(big-.5)*.55+(mid-.5)*.35-nee*.10+(.42+br)*exp(-dot(q,q))*(1.-side);
+ float v=ed+(big-.5)*.55+(mid-.5)*.35-nee*.10+(.42+br)*exp(-dot(q,q))*(1.-side)+.36*side*exp(-dot((p-vec2(-560.,400.))/vec2(270.,180.),(p-vec2(-560.,400.))/vec2(270.,180.)));
  float g=uFr*1.75-.12,a=smoothstep(g,g-.34,v)*smoothstep(0.,.06,uFr);
  vec3 c=mix(vec3(.30,.38,.52),vec3(.66,.74,.86),clamp(nee*.55+fine*.5+mid*.25,0.,1.))*mix(1.,.30,uNt);
  a*=.62+.38*clamp(nee+fine*.6+uFr-.4,0.,1.);
  float top=752.-uPi*600.-(n(vec2(p.x*.0006,.31))-.4)*260.*uPi-(texture2D(uN,vec2(p.x*.0023,.62)).g-.5)*34.;float s=smoothstep(top-6.,top+16.,p.y);                               // 유리에 쌓인 눈
  vec3 sn=mix(vec3(.62,.69,.80),vec3(.10,.13,.20),smoothstep(top,top+230.,p.y))*(.93+.14*fine)*mix(1.,.34,uNt);
- c=mix(c,sn,s);a=max(a,s*step(.01,uPi));gl_FragColor=vec4(c,a);}` })); m.position.set(W / 2, H / 2, 0); m.renderOrder = 1.5; m.visible = false; ui.add(m); return m; })();
-const handle = (() => { const c = document.createElement('canvas'); c.width = 320; c.height = 150; const g = c.getContext('2d'); g.fillStyle = '#080707'; g.beginPath(); g.roundRect(10, 16, 300, 118, 46); g.fill(); g.strokeStyle = 'rgba(255,196,140,.25)'; g.lineWidth = 3; g.stroke(); const l = g.createLinearGradient(0, 44, 0, 100); l.addColorStop(0, '#aeb8c8'); l.addColorStop(.4, '#6c7482'); l.addColorStop(1, '#2a2d35'); g.fillStyle = l; g.beginPath(); g.roundRect(44, 48, 226, 44, 22); g.fill(); const m = flat(new T.CanvasTexture(c), 200, 94); m.position.set(142, 960, 0); m.renderOrder = 3; ui.add(m); return m; })(); // 차 문 손잡이
+ c=mix(c,sn,s);a=max(a,s*step(.01,uPi));gl_FragColor=vec4(c,a);}` })); m.renderOrder = 1.5; m.visible = false; ui.add(m); return m; })();
+/* 운전석 왼쪽 문(엔딩 ③에서 고개를 돌려 봄): 앞 그림 왼쪽 끝에 경첩처럼 붙은 판. 좌표는 앞 그림에서 왼쪽으로 펼친 그대로(x -1500~0) */
+const DF = (H / 2) / Math.tan(25 * Math.PI / 180), DA = 1.287, uiEye = new T.PerspectiveCamera(); uiEye.matrixAutoUpdate = false;
+const door = (() => {
+    const c = document.createElement('canvas'); c.width = 1500; c.height = 1800; const g = c.getContext('2d'), P = s => new Path2D(s); g.translate(1500, 300);
+    const lin = (x0, y0, x1, y1, ...st) => { const l = g.createLinearGradient(x0, y0, x1, y1); st.forEach(([o, k]) => l.addColorStop(o, k)); return l; }, rad = (x, y, r, a, b) => { const l = g.createRadialGradient(x, y, 0, x, y, r); l.addColorStop(0, a); l.addColorStop(1, b); return l; }, rr = (x, y, w, h, r, f) => { g.fillStyle = f; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
+    const win = P('M20 40 L-1030 60 C-1110 62 -1134 96 -1140 150 L-1164 700 C-1168 768 -1140 796 -1080 797 L20 800Z');
+    g.fillStyle = lin(0, -300, 0, 800, [0, '#14100e'], [.3, '#2b231d'], [1, '#221b18']); g.fillRect(-1500, -300, 1500, 1800);
+    g.fillStyle = lin(-1500, 0, -1165, 0, [0, '#0d0b0b'], [.7, '#1d1816'], [1, '#33291f']); g.fillRect(-1500, -300, 335, 1800);                                   // 가운데 기둥 + 안전띠
+    g.save(); g.lineWidth = 66; g.strokeStyle = '#2a2c31'; g.beginPath(); g.moveTo(-1330, -300); g.bezierCurveTo(-1320, 300, -1360, 900, -1420, 1500); g.stroke(); g.lineWidth = 2; g.strokeStyle = 'rgba(170,185,210,.22)'; for (const k of [-28, -10, 10, 28]) { g.beginPath(); g.moveTo(-1330 + k, -300); g.bezierCurveTo(-1320 + k, 300, -1360 + k, 900, -1420 + k, 1500); g.stroke(); } g.restore();
+    g.globalCompositeOperation = 'destination-out'; g.fill(win); g.globalCompositeOperation = 'source-over'; g.save(); g.beginPath(); g.rect(-1500, -300, 1494, 1800); g.clip(); g.lineWidth = 13; g.strokeStyle = '#0b0a0b'; g.stroke(win); g.lineWidth = 2; g.strokeStyle = 'rgba(150,175,215,.30)'; g.stroke(win); g.restore();
+    rr(-40, 560, 232, 142, 46, '#121318'); rr(-30, 574, 208, 114, 36, lin(0, 575, 0, 690, [0, '#1c2740'], [.55, '#5c6d8c'], [.6, '#8795ad'], [1, '#4d5a74']));   // 앞 그림에서 이어지는 거울
+    // 문 안쪽 판
+    g.fillStyle = lin(0, 800, 0, 1500, [0, '#4a4040'], [.05, '#332a27'], [.16, '#241d1a'], [.45, '#1b1513'], [1, '#0b0909']); g.fillRect(-1172, 806, 1172, 700);
+    g.fillStyle = lin(0, 804, 0, 868, [0, '#6a6f80'], [.22, '#463f42'], [1, '#221b19']); g.fillRect(-1172, 804, 1172, 58); g.lineWidth = 3; g.strokeStyle = 'rgba(172,196,236,.5)'; g.stroke(P('M-1172 806 L0 806')); g.setLineDash([11, 8]); g.lineWidth = 2; g.strokeStyle = 'rgba(214,190,160,.34)'; g.stroke(P('M-1160 852 L0 852')); g.setLineDash([]);
+    g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.6)'; g.stroke(P('M-1172 1012 C-800 1002 -400 996 0 1000')); g.strokeStyle = 'rgba(160,180,215,.13)'; g.stroke(P('M-1172 1016 C-800 1006 -400 1000 0 1004'));
+    rr(-1060, 762, 18, 46, 8, lin(-1060, 0, -1042, 0, [0, '#3b3d44'], [.4, '#a4acba'], [1, '#2a2b30']));                                                         // 잠금 핀
+    rr(-742, 880, 348, 112, 50, '#070606'); g.lineWidth = 4; g.strokeStyle = lin(0, 880, 0, 992, [0, '#141212'], [1, '#6d6a70']); g.beginPath(); g.roundRect(-742, 880, 348, 112, 50); g.stroke(); g.fillStyle = rad(-560, 930, 190, 'rgba(70,82,110,.35)', 'rgba(0,0,0,0)'); g.fillRect(-742, 880, 348, 112); // 손잡이 홈
+    g.fillStyle = rad(-660, 1130, 640, 'rgba(0,0,0,.65)', 'rgba(0,0,0,0)'); g.fillRect(-1172, 1100, 1172, 260);
+    rr(-1090, 1052, 900, 96, 44, lin(0, 1052, 0, 1148, [0, '#6b6063'], [.10, '#40363a'], [.45, '#2a2220'], [1, '#120e0d'])); g.setLineDash([10, 8]); g.lineWidth = 2; g.strokeStyle = 'rgba(214,190,160,.28)'; g.stroke(P('M-1050 1078 L-230 1078')); g.setLineDash([]); // 팔걸이
+    for (const x of [-430, -340]) { rr(x, 1062, 66, 30, 9, '#0a0909'); rr(x + 5, 1064, 56, 18, 7, lin(0, 1064, 0, 1082, [0, '#5b5a60'], [1, '#26242a'])); g.fillStyle = '#ff9a4a'; g.fillRect(x + 28, 1086, 10, 3); }                                    // 창문 단추
+    rr(-1120, 1270, 800, 260, 40, '#070606'); rr(-1010, 1236, 210, 200, 6, '#8d8674'); rr(-990, 1222, 200, 200, 6, '#b1a88f'); g.strokeStyle = '#6f7f8f'; g.lineWidth = 3; g.stroke(P('M-980 1250 L-900 1262 L-860 1240 L-800 1268 M-930 1226 L-900 1262')); rr(-1130, 1310, 820, 260, 40, lin(0, 1310, 0, 1500, [0, '#4a4040'], [.05, '#2a2220'], [1, '#0d0a0a'])); // 접은 지도가 꽂힌 주머니
+    g.fillStyle = '#0a0808'; g.beginPath(); g.arc(-160, 1300, 116, 0, 7); g.fill(); g.fillStyle = 'rgba(120,125,140,.5)'; for (let y = -96; y < 100; y += 16) for (let x = -96; x < 100; x += 16) if (x * x + y * y < 9800) g.fillRect(-160 + x, 1300 + y, 4, 4);
+    g.globalCompositeOperation = 'source-atop'; g.fillStyle = rad(60, 960, 520, 'rgba(255,140,60,.26)', 'rgba(255,140,60,0)'); g.fillRect(-500, 500, 500, 900); g.fillStyle = lin(0, 800, 0, 1160, [0, 'rgba(140,168,224,.46)'], [1, 'rgba(110,140,200,0)']); g.fillRect(-1172, 800, 1172, 360); // 계기판 빛 + 창빛
+    for (let i = 0; i < 420; i++) { const x = -rnd() * 1170, y = 806 + Math.pow(rnd(), 3) * 90, r = 3 + rnd() * 16; g.fillStyle = rad(x, y, r, `rgba(214,228,244,${.05 + rnd() * .16})`, 'rgba(214,228,244,0)'); g.fillRect(x - r, y - r, r * 2, r * 2); } g.globalCompositeOperation = 'source-over'; // 문틈으로 번진 성에
+    const t = new T.CanvasTexture(c); t.minFilter = T.LinearFilter; t.generateMipmaps = false; const m = flat(t, 1500, 1800); m.geometry.translate(-750, 600, 0); m.scale.y = 1.02; m.rotation.y = DA; m.renderOrder = 2.2; ui.add(m); return m;
+})();
+const doorIce = new T.Mesh(new T.PlaneGeometry(1500, 1080).translate(-750, 540, 0), ice.material); doorIce.rotation.y = DA; doorIce.renderOrder = 1.6; ui.add(doorIce);
+const lever = (() => { // 당기는 손잡이: 앞쪽 끝을 축으로 움직임
+    const c = document.createElement('canvas'); c.width = 300; c.height = 90; const g = c.getContext('2d'), l = g.createLinearGradient(0, 14, 0, 74); l.addColorStop(0, '#e2e8f2'); l.addColorStop(.25, '#a3abb9'); l.addColorStop(.6, '#5e6573'); l.addColorStop(1, '#23252b'); g.fillStyle = 'rgba(0,0,0,.6)'; g.beginPath(); g.roundRect(8, 24, 286, 58, 28); g.fill(); g.fillStyle = l; g.beginPath(); g.moveTo(30, 18); g.lineTo(268, 12); g.quadraticCurveTo(292, 14, 292, 42); g.quadraticCurveTo(292, 70, 266, 72); g.lineTo(30, 62); g.quadraticCurveTo(10, 58, 10, 40); g.quadraticCurveTo(10, 20, 30, 18); g.fill(); g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(32, 23); g.lineTo(266, 17); g.stroke();
+    for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(232,241,252,${.1 + rnd() * .3})`; g.fillRect(14 + rnd() * 270, 18 + Math.pow(rnd(), 2) * 34, 1 + rnd() * 4, 1 + rnd() * 2); }
+    const m = flat(new T.CanvasTexture(c), 300, 90); m.geometry.translate(-140, 0, 0); m.rotation.order = 'YXZ'; m.renderOrder = 3; ui.add(m); return m; })();
+const onDoor = (x, y) => new T.Vector3(x * Math.cos(DA) - 8, y, -x * Math.sin(DA)); for (const m of [door, doorIce]) m.position.copy(onDoor(0, 0)); lever.position.copy(onDoor(-420, 936));
+for (const [y, h, c] of [[-360, 730, 0x17130f], [1438, 730, 0x0e0b0b]]) { const m = bar(W + 40, h, c); m.position.set(-20, y, 0); m.renderOrder = 1.9; ui.add(m); m.userData.ext = 1; } const doorOnly = [door, doorIce, lever, ...ui.children.filter(m => m.userData.ext)];
+/* 고개 돌린 만큼(k 0~1) 차 안을 봄. 0이면 앞 그림과 똑같음 */
+function turnHead(k, pull, bob) {
+    for (const m of doorOnly) m.visible = k > 0; if (!k) return null; doorIce.visible = ice.visible;
+    door.position.y = -10.8 + bob; lever.position.y = 936 + bob; lever.rotation.set(0, DA - pull * .30, pull * .07); door.rotation.y = DA + pull * .010;
+    uiEye.projectionMatrix.makePerspective((uiCam.left - W / 2) / DF, (uiCam.right - W / 2) / DF, (uiCam.top - H / 2) / DF, (uiCam.bottom - H / 2) / DF, 1, 9000); uiEye.projectionMatrixInverse.copy(uiEye.projectionMatrix).invert();
+    uiEye.matrix.makeRotationFromEuler(new T.Euler(.09 * k, TURN() * k, 0, 'YXZ')).setPosition(W / 2, H / 2, DF); uiEye.matrixWorld.copy(uiEye.matrix); uiEye.matrixWorldInverse.copy(uiEye.matrix).invert(); return uiEye;
+}
+const TURN = () => cam.aspect < 1.3 ? 1.16 : .98, uiAt = v => { v.project(uiEye); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; };
 const needles = [[540, 900], [766, 900]].map(([x, y]) => { const m = bar(78, 4.5, 0xff7a3a); m.position.set(x, y, 0); m.renderOrder = 3; ui.add(m); return m; });
 // 룸미러에 걸린 벙어리장갑 한 켤레 (둘의 흔적)
 const charm = (() => {
@@ -710,6 +750,7 @@ function setScene(n, o = {}) {
     cur = n; const c = SCENES[n]; base = c; for (const k in SHOW) for (const m of SHOW[k]) m.visible = false; for (const m of SHOW[n]) m.visible = true;
     U.uFog.value.set(...c.fog); U.uGlow.value.set(...c.glow); U.uLo.value.set(...c.lo); U.uHi.value.set(...c.hi); U.uSky.value.set(...c.sky);
     for (const [k, v] of [['uSt', c.st], ['uStc', c.stc], ['uMtn', c.mtn], ['uWh', c.wh], ['uFk', c.fk], ['uLamp', c.lamp], ['uShop', c.shop], ['uCov', c.cov]]) U[k].value = v;
+    U.uSkyW.value = ['room', 'table', 'last'].includes(n) ? 1 : 0; if (n === 'office') U.uSn.value.set(0, FL - 7.6); if (n === 'room') U.uSn.value.set(RP[0], RP[1] - 8); if (n === 'table') U.uSn.value.set(TP[0], TP[1] - 7.7); // 실내에서 본 눈도 제자리
     snowGeo.instanceCount = Math.round(4200 * c.snow); radioOff.visible = mirrorDim.visible = ['last', 'store', 'shut'].includes(n); U.uIn.value = n === 'office' ? 9 : n === 'room' || n === 'table' ? 3.2 : 0; ui.visible = !['office', 'room', 'table'].includes(n); road.visible = n !== 'room' && n !== 'table'; if (n === 'table') { bagOf.visible = o.item === 'tangerine'; clockHands(o.clock || 1412); } apts[1].material.depthTest = n === 'room'; if (n === 'room') { room1.visible = o.end === 1; room2.visible = o.end !== 1; for (const k in roomItem) roomItem[k].visible = o.item === k; U.uStm.value = o.end === 1 ? 1 : 0; } U.uPt.value.w = 0;
     home.visible = n === 'last' && !o.noHome; if (n === 'cross') drawSign(o.parents, -1);
     if (n === 'store') { items.choco.visible = !o.parents; items.tangerine.visible = !!o.parents; items.hotpack.visible = true; }
@@ -739,12 +780,13 @@ function frame(st) {
         const w = r.white; U.uRL.value = r.lamp; U.uHt.value = r.heat * (.93 + .07 * Math.sin(st.t * 5.1) * Math.sin(st.t * 2.3)); U.uRf.value = r.fr; U.uTwo.value = r.two; U.uTr.value = r.tr; U.uPx.value = cam.aspect < 1 ? .2 : .5; for (const [m, s, o] of phones) m.position.x = s * U.uPx.value + o; U.uPhA.value = r.phA; U.uPhB.value = r.phB; U.uOff.value = r.off;
         U.uRW.value.set(.035 + 1.0 * w, .055 + 1.05 * w, .11 + 1.1 * w); U.uWh.value = w; U.uFk.value = .75 + w * 9; U.uSt.value = .02 + w * .5; U.uFog.value.set(.13 + .75 * w, .17 + .74 * w, .27 + .68 * w);
     }
+    const turn = cur === 'last' && st.r ? st.r.turn : 0; if (turn) { cam.rotation.y += TURN() * turn; cam.rotation.x -= .09 * turn; }
     cam.fov = cam.aspect < 1 ? (cur === 'cross' || cur === 'store' || cur === 'shut' ? 80 : 66) : 50; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     const cyc = (st.t % 3.4) / 1.5, a = cyc < 1 && !st.dead ? Math.sin(cyc * Math.PI) : 0; wipers[0].rotation.z = -0.03 - a * 1.75; wipers[1].rotation.z = -0.02 - a * 1.75;
     needles[0].rotation.z = 2.45 + 4.52 * (st.dead ? 0 : 0.1 + br * 0.2 + Math.sin(st.t * 7) * 0.002); needles[1].rotation.z = 2.45 + 4.52 * br * 0.29;
     cabin.position.y = H / 2 + bob * 160; charm.rotation.z = Math.sin(st.t * 2.1) * 0.05 * (0.3 + br) + st.vx * 0.05 + Math.sin(st.t * 17) * 0.4 * sh;
     PU.uF.value = Math.floor(st.t * 24) % 97;
-    renderer.info.reset(); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam); renderer.render(ui, uiCam); renderer.setRenderTarget(null); renderer.render(post, uiCam);
+    renderer.info.reset(); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam); const eye = turnHead(turn, st.pull || 0, bob * 160); renderer.render(ui, eye || uiCam); renderer.setRenderTarget(null); renderer.render(post, uiCam);
 }
 /* 엔딩 ③ 차 안: e = { fr 성에, pi 쌓인 눈, nt 어두워짐, calm 바람이 잠깐 멎음, cab 차 안 밝기 } */
 const mix = (a, b, k) => a + (b - a) * k, tint = new Map();
@@ -758,10 +800,12 @@ function wreck(e) {
 /* 3D 속 물건의 화면 자리(누르는 곳을 얹기 위해): 표지판 칸 0~2, 편의점 물건 */
 function spotOf(k) {
     const at = (o, x, y, z) => { tmp.set(x, y, z); o.localToWorld(tmp); tmp.project(cam); return [(tmp.x + 1) / 2 * innerWidth, (1 - tmp.y) / 2 * innerHeight]; };
-    if (k === 'door') { const s = cover.s, x = cover.x + 42 * s; return x < 0 ? { x: innerWidth * .5 - 80, y: innerHeight * .62, w: 160, h: 58 } : { x, y: cover.y + 913 * s, w: 200 * s, h: 94 * s }; }
+    if (k === 'door') { const a = uiAt(onDoor(-755, 870)), b = uiAt(onDoor(-385, 1002)); return { x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: Math.abs(b[0] - a[0]), h: Math.abs(b[1] - a[1]) }; }
     scene.updateMatrixWorld();
     if (typeof k === 'number') { const a = at(gate, -7.5 + k * 5, 8.5, 0.1), b = at(gate, -2.5 + k * 5, 5.1, 0.1); return { x: a[0], y: a[1], w: b[0] - a[0], h: b[1] - a[1] }; }
     const c = { hotpack: -0.45, choco: 0.85, tangerine: 0.85, none: 2.42 }[k], a = at(shop, c - 0.55, 2.6, 0.1), b = at(shop, c + 0.55, 1.4, 0.1); return { x: a[0], y: a[1], w: b[0] - a[0], h: b[1] - a[1] };
 }
-window.LRLook = { setScene, frame, wreck, spotOf, drawSign, takeItem: k => { if (items[k]) { items[k].visible = false; dashItems[k].visible = true; } }, SCENES, renderer, resize };
+/* 고개를 돌리면 폰도 오른쪽으로 비켜남(px) */
+const phoneDx = k => k > 0 ? uiAt(new T.Vector3(1378, 796, 0))[0] - (cover.x + 1378 * cover.s) : 0;
+window.LRLook = { phoneDx, setScene, frame, wreck, spotOf, drawSign, takeItem: k => { if (items[k]) { items[k].visible = false; dashItems[k].visible = true; } }, SCENES, renderer, resize };
 })();
