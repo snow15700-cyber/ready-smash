@@ -88,7 +88,9 @@ function pineGeo() { // 눈 얹힌 전나무 한 그루 (약 80개)
   return mergeGeometries(P.k.get('t'));
 }
 
-export function* buildWinterVillage(scene) {
+// mine = { lot, id } → 그 땅은 이웃 집 대신 비워 둠(내 진짜 집 자리, 마당·차 길은 그대로) · 결과의 home = 집(길 쪽 틀)을 놓는 자리, homeYaw = 집이 길 쪽으로 돌아간 각
+export function* buildWinterVillage(scene, mine = null) {
+  let home = null, homeYaw = 0;
   const root = new THREE.Group(); root.name = 'winter-village'; scene.add(root);
   const P = new Pile(), rnd = seeded(5);
   const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON }), glowMat = new THREE.MeshBasicMaterial({ vertexColors: true }), fireMat = new THREE.MeshBasicMaterial({ vertexColors: true });
@@ -110,9 +112,10 @@ export function* buildWinterVillage(scene) {
   // 집 (땅 틀: 앞줄 가운데 = 0,0)
   const cuts = [], smokes = [], KIND = [['1-B', '1-A', '1-C'], ['2-B', '2-C', '2-A'], ['3-B', '3-A']];
   for (let i = 0; i < LOTS.length; i++) {
-    const l = LOTS[i], k = 'h' + l.tier + (l.a < 0 ? 'w' : 'e'), cs = Math.cos(l.rot), sn = Math.sin(l.rot), W = l.w / 2 - 0.25, list = KIND[l.tier], id = list[i % list.length];
-    const { box, rects, door } = readPlan(id), ox = -(box[0] - 0.4 + box[2] + 5.75) / 2, oz = -[4, 4.6, 5][l.tier] - box[3]; // 집+차고를 땅 가운데에
-    P.frame(l.x, l.y, l.z, l.rot); const lot = P.at.clone(), { smoke } = liteHouse(P, k, id, lot.clone().multiply(new THREE.Matrix4().makeTranslation(ox, 0, oz)), { seed: i + 1 }); if (smoke) smokes.push({ v: smoke, s: 1 });
+    const l = LOTS[i], k = 'h' + l.tier + (l.a < 0 ? 'w' : 'e'), cs = Math.cos(l.rot), sn = Math.sin(l.rot), W = l.w / 2 - 0.25, list = KIND[l.tier], own = mine?.lot === l.id, id = own ? mine.id : list[i % list.length];
+    const { box, rects, door, yaw } = readPlan(id), ox = -(box[0] - 0.4 + box[2] + 5.75) / 2, oz = -[4, 4.6, 5][l.tier] - box[3]; // 집+차고를 땅 가운데에
+    P.frame(l.x, l.y, l.z, l.rot); const lot = P.at.clone(), at = lot.clone().multiply(new THREE.Matrix4().makeTranslation(ox, 0, oz)); if (own) { home = at; homeYaw = yaw; }
+    const { smoke } = own ? {} : liteHouse(P, k, id, at, { seed: i + 1 }); if (smoke) smokes.push({ v: smoke, s: 1 });
     P.at.copy(lot); { P.spill((box[0] + box[2]) / 2 + ox, 0, box[3] + oz + 1.3, 9, 0.75); P.light(door[0] + ox, 2.55, door[1] + oz + 0.2); }
     const gx = box[2] + GARAGE_DX + ox, gz = box[3] + oz + 0.1, dx = door[0] + ox, dz = door[1] + oz + 0.7;
     for (const [x0, z0, x1, z1] of [...rects.map((q) => [q[0] - 0.2, q[1] - 0.2, q[2] + 0.2, q[3] + 0.2]), [gx - ox - 1.9, box[3] - 4.7, gx - ox + 1.9, box[3] + 0.1]]) boxes.push({ x: l.x, z: l.z, rot: l.rot, lot: l.id, x0: x0 + ox, x1: x1 + ox, z0: z0 + oz, z1: z1 + oz });
@@ -189,7 +192,7 @@ export function* buildWinterVillage(scene) {
   const halo = halos([...lamps.map(([x, y, z]) => new THREE.Vector3(x, y + 3.94, z)), ...P.halo]); root.add(halo);
   yield '가로등';
   const smoke = chimneySmoke(smokes); root.add(smoke);
-  return { root, boxes, smoke, glow: glowMat, pool: P.poolMesh, halo };
+  return { root, boxes, smoke, glow: glowMat, pool: P.poolMesh, halo, home, homeYaw };
 }
 
 /* 🌨️ 내리는 눈: 점 한 덩어리, 카메라 둘레 상자 안에서 돌고 돎 (움직임은 그래픽 카드가 계산) */

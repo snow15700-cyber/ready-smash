@@ -202,14 +202,22 @@ export function createHomeView(canvas, o) {
     canvas.parentElement?.appendChild(skipBtn);
   }
   let village = null, timeKind = null; // 🌙 밤·노을 창밖이면 마을도 밤 (이웃 창 불·가로등 빛)
-  // 🏘️ 집 바깥 = ⛰️ 언덕 마을(homeHill.js, AI 그림 V-1~V-7) — 12/21 사용자: 기본으로 켬
-  //  비교용: ?village=flat = 예전 평지 마을(homeVillage.js) · ?village=0 = 마을 없이 초록 땅만
-  const vq = new URLSearchParams(location.search).get('village') ?? '1';
-  if (vq !== '0') pending.push((vq === 'flat' ? import('./homeVillage.js') : import('./homeHill.js')).then((m) => {
+  // 🏘️ 집 바깥 = ❄️ 겨울 마을(homeWinter.js, village.md 12장, 12/22)
+  //  비교용: ?village=hill = 예전 언덕 마을(homeHill.js) · ?village=flat = 예전 평지 마을(homeVillage.js) · ?village=0 = 마을 없이 초록 땅만
+  const vq = new URLSearchParams(location.search).get('village') ?? '1', winter = !['0', 'flat', 'hill'].includes(vq);
+  const setVillTime = () => village?.setTime(winter && !win.id ? 'dusk' : timeKind); // 겨울 마을은 창밖을 안 골랐으면 해 질 무렵
+  if (winter && !homeBg) pending.push(import('./homeWinter.js').then((m) => m.buildHomeWinter(o.plan.id, 'dusk', () => !disposed)).then((v) => {
+    if (!v) return;
+    if (disposed) { v.dispose(); return; }
+    village = v; ground.visible = false; scene.background = null; scene.fog.near = 800; scene.fog.far = 900; // 하늘·안개는 마을 쪽이 그림
+    v.setTime(win.id ? timeKind : 'dusk', true); if (/[?&]debug=1/.test(location.search)) window.__homeVillage = v;
+    camera.far = Math.max(camera.far, v.camFar); camera.updateProjectionMatrix();
+  }).catch((e) => console.warn('[겨울 마을 실패]', e)));
+  else if (vq !== '0' && !winter) pending.push((vq === 'flat' ? import('./homeVillage.js') : import('./homeHill.js')).then((m) => {
     if (disposed) return;
     const v = (m.buildHillVillage || m.buildVillage)(kit, o.plan.id);
     scene.add(v.root); ground.visible = false;
-    village = v; v.setTime(timeKind); if (/[?&]debug=1/.test(location.search)) window.__homeVillage = v; // 시험용 (canalSpot 등)
+    village = v; setVillTime(); if (/[?&]debug=1/.test(location.search)) window.__homeVillage = v; // 시험용 (canalSpot 등)
     if (v.bake) console.info('[마을 합치기]', v.bake);
     // 🚗 ⑤ 도착 장면 (언덕 마을만) — 12/20 사용자: 보류 → ?arrive=1 일 때만
     if (/[?&]arrive=1/.test(location.search)) { drive = makeArrive(v, garage.userData.car, o.car || 'roadster', scene); if (drive) { showSkip(); if (/[?&]debug=1/.test(location.search)) window.__homeDrive = drive; } }
@@ -222,20 +230,20 @@ export function createHomeView(canvas, o) {
   const win = { scene: null, arena: null, marks: [], yaw: 0, id: null, job: 0, lights: [] };
   // 🌙 밤·노을 창밖이면 방도 저녁 빛 + 스탠드 (12/20 사용자: 어둡지 않게) — 경기장 id → 'night' | 'dusk'
   const WIN_TIME = { snow: 'night', cyber: 'night', evening: 'dusk' };
-  const DAY = { hc: hemi.color.clone(), hg: hemi.groundColor.clone(), hi: hemi.intensity, sc: sun.color.clone(), si: sun.intensity, sp: sun.position.clone(), bg: scene.background.clone() };
+  const DAY = { hc: hemi.color.clone(), hg: hemi.groundColor.clone(), hi: hemi.intensity, sc: sun.color.clone(), si: sun.intensity, sp: sun.position.clone(), bg: scene.background.clone() }, bg = scene.background; // bg = 방 뒤 색 (겨울 마을이면 안 씀)
   function roomTime(kind) { // null = 낮(처음 모습)
     for (const pl of win.lights) { scene.remove(pl); pl.dispose?.(); }
     win.lights = [];
     if (!kind) {
       hemi.color.copy(DAY.hc); hemi.groundColor.copy(DAY.hg); hemi.intensity = DAY.hi;
       sun.color.copy(DAY.sc); sun.intensity = DAY.si; sun.position.copy(DAY.sp);
-      scene.background.copy(DAY.bg); scene.fog.color.copy(DAY.bg); ground.material.color.set(0x9fcf7c);
+      bg.copy(DAY.bg); scene.fog.color.copy(DAY.bg); ground.material.color.set(0x9fcf7c);
       deco.setLampBoost?.(1);
     } else {
       const night = kind === 'night';
       hemi.color.set(night ? '#ffe6c4' : '#ffe2c2'); hemi.groundColor.set(night ? '#7a6252' : '#a07a5c'); hemi.intensity = night ? 1.25 : 1.35;
       sun.color.set(night ? '#9fb0e0' : '#ffad66'); sun.intensity = night ? 0.55 : 1.2; sun.position.set(-9, night ? 10 : 5, 6);
-      scene.background.set(night ? '#2b3158' : '#e9a066'); scene.fog.color.copy(scene.background);
+      bg.set(night ? '#2b3158' : '#e9a066'); scene.fog.color.copy(bg);
       ground.material.color.set(night ? 0x5f7f63 : 0x9fb878);
       for (const r of kit.rooms) { // 방마다 따뜻한 천장 불빛 하나 (그림자 없음)
         const pl = new THREE.PointLight(0xffc98a, night ? 1.6 : 1.0, Math.max(r.x1 - r.x0, r.z1 - r.z0) * 1.6 + 2, 1.4);
@@ -243,7 +251,7 @@ export function createHomeView(canvas, o) {
       }
       deco.setLampBoost?.(night ? 3 : 2); // 놓은 스탠드는 더 밝게
     }
-    timeKind = kind; village?.setTime(kind);
+    timeKind = kind; setVillTime();
   }
   function clearWin() {
     for (const w of win.marks) w.gl.remove(w.mk);
@@ -528,6 +536,12 @@ export function createHomeView(canvas, o) {
     }
     if (!st.path.length && mark.visible) { mark.material.opacity -= dt * 3; if (mark.material.opacity <= 0) mark.visible = false; }
   }
+  // 겨울 마을이면 마을 먼저 → 집을 그 위에 (깊이는 이어서)
+  function drawScene(now) {
+    if (!winter || !village) { ren.render(scene, camera); return; }
+    village.draw(ren, camera, now);
+    ren.autoClear = false; ren.render(scene, camera); ren.autoClear = true;
+  }
   function frame(t) {
     raf = requestAnimationFrame(frame);
     const now = t / 1000, dt = Math.min(0.05, last ? now - last : 0.016);
@@ -621,7 +635,8 @@ export function createHomeView(canvas, o) {
     // 벽 액자는 그 벽이 흐려지기 시작하면 아예 숨김 (12/19 사용자: 반투명 벽에 액자만 떠 보이지 않게)
     for (const it of deco.items) if (it.wall && it.obj) { const W = tall.find((q) => q.w === it.wall.w); it.obj.visible = !W || W.k > 0.97; }
     const winOn = drawWin();
-    ren.render(scene, camera);
+    if (winter) village?.tick(now, dt);
+    drawScene(now);
     if (winOn) { // 🪟 마법 창: 표시한 유리 자리에만 경기장 (깊이만 지우고)
       win.arena.tick?.(now, dt, null, null);
       ren.autoClear = false; ren.clearDepth(); ren.render(win.scene, camera); ren.autoClear = true;
@@ -632,7 +647,7 @@ export function createHomeView(canvas, o) {
     // 🔑 들어가기 화면(plazaHome.js): 마을·바깥 배경을 다 지었나 → 그림 준비(셰이더)·첫 화면 몇 장까지 (막 뒤에서)
     loaded: () => Promise.race([Promise.allSettled(pending), new Promise((r) => setTimeout(r, 9000))]),
     async warm() {
-      try { ren.compile(scene, camera); } catch (e) { console.warn('[내 집] 그림 준비', e); }
+      try { ren.compile(scene, camera); if (winter && village) ren.compile(village.scene, village.cam); } catch (e) { console.warn('[내 집] 그림 준비', e); }
       for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r));
     },
     stop() { on = false; cancelAnimationFrame(raf); keys.clear(); ptrs.clear(); },
@@ -643,6 +658,7 @@ export function createHomeView(canvas, o) {
       this.stop();
       disposed = true;
       skipBtn?.remove(); drive?.dispose(); win.job++; clearWin();
+      if (winter) village?.dispose();
       deco.dispose();
       for (const id of [...others.keys()]) dropOther(id);
       cats.dispose();
@@ -724,7 +740,7 @@ export function createHomeView(canvas, o) {
       ren.render(sc, cm);
       out.getContext('2d').drawImage(canvas, 0, H - px, px, px, 0, 0, px, px);
       ren.setViewport(0, 0, W / pr, H / pr);
-      ren.render(scene, camera);
+      drawScene(last);
       return out;
     },
     setWin, // 🌅 창밖 바꾸기 (꾸미기 미리보기 · 저장은 plazaHome) → Promise
@@ -733,6 +749,6 @@ export function createHomeView(canvas, o) {
     lookGarage: (on) => { focus = on ? { x: garX - 0.6 * Math.cos(RY) + 1.2 * Math.sin(RY), z: garZ + 0.6 * Math.sin(RY) + 1.2 * Math.cos(RY), yaw: 0.42 + RY, pitch: 0.42, dist: 8.5 } : null; },
     zones: () => kit.zones.map((z) => z.name), // 방 이름 (deco 차례)
     zoneHere: () => { const r = kit.rooms.find((q) => st.x >= q.x0 && st.x <= q.x1 && st.z >= q.z0 && st.z <= q.z1); return r ? r.zone : 0; }, // 지금 서 있는 방
-    debug: { get rules() { return rules; }, get cats() { return cats.debug(); }, catGo: (id, g) => cats.setGoal(id, g), st, cam, camera, walkTo, kit, scene, deco, others },
+    debug: { setWin, get rules() { return rules; }, get cats() { return cats.debug(); }, catGo: (id, g) => cats.setGoal(id, g), st, cam, camera, walkTo, kit, scene, deco, others },
   };
 }

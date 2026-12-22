@@ -1133,8 +1133,8 @@ $('btn-home')?.addEventListener('click', () => { playUI('click'); enter(); });
 let preHome = null;
 const prefetchHome = () => {
   if (preHome) return;
-  const vq = new URLSearchParams(location.search).get('village') ?? '1'; // 기본 = 언덕 마을 (12/21)
-  preHome = Promise.all([import('./homeView.js'), vq === 'flat' ? import('./homeVillage.js') : vq !== '0' ? import('./homeHill.js') : null]).catch(() => { preHome = null; });
+  const vq = new URLSearchParams(location.search).get('village') ?? '1'; // 기본 = ❄️ 겨울 마을 (12/22)
+  preHome = Promise.all([import('./homeView.js'), vq === 'flat' ? import('./homeVillage.js') : vq === 'hill' ? import('./homeHill.js') : vq !== '0' ? import('./homeWinter.js') : null]).catch(() => { preHome = null; });
 };
 for (const ev of ['pointerenter', 'pointerdown', 'focus']) $('btn-home')?.addEventListener(ev, prefetchHome);
 
