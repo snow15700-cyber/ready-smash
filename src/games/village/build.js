@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { TOON } from '../../outfits.js';
 import { ROADS, ROAD, LOTS, SPOTS, STEP_H, LAKE_R, LAKE_Y, BAY_Y, BRIDGE, PLAZA_AT, pol, S, groundY, nearRoad, shoreZ } from './map.js';
 import { liteHouse, readPlan, GARAGE_DX } from './liteHouse.js';
+import { buildSpots, sledPath, snowman } from './spots.js';
 
 const C = {
   snow: 0xf4f7fc, snow2: 0xe6edf7, bank: 0xffffff, asphalt: 0x626b78, slush: 0xa9b3c1, walk: 0xcfd3da, curb: 0xe9ebee, line: 0xf7f3e4,
@@ -108,52 +109,34 @@ export function* buildWinterVillage(scene) {
   for (let i = 0; i < LOTS.length; i++) {
     const l = LOTS[i], k = 'h' + l.tier + (l.a < 0 ? 'w' : 'e'), cs = Math.cos(l.rot), sn = Math.sin(l.rot), W = l.w / 2 - 0.25, list = KIND[l.tier], id = list[i % list.length];
     const { box, rects, door } = readPlan(id), ox = -(box[0] - 0.4 + box[2] + 5.75) / 2, oz = -[4, 4.6, 5][l.tier] - box[3]; // 집+차고를 땅 가운데에
-    P.frame(l.x, l.y, l.z, l.rot); const lot = P.at.clone(), { smoke } = liteHouse(P, k, id, lot.clone().multiply(new THREE.Matrix4().makeTranslation(ox, 0, oz)), { seed: i + 1 }); if (smoke) smokes.push(smoke);
+    P.frame(l.x, l.y, l.z, l.rot); const lot = P.at.clone(), { smoke } = liteHouse(P, k, id, lot.clone().multiply(new THREE.Matrix4().makeTranslation(ox, 0, oz)), { seed: i + 1 }); if (smoke) smokes.push({ v: smoke, s: 1 });
     P.at.copy(lot); const gx = box[2] + GARAGE_DX + ox, gz = box[3] + oz + 0.1, dx = door[0] + ox, dz = door[1] + oz + 0.7;
     for (const [x0, z0, x1, z1] of [...rects.map((q) => [q[0] - 0.2, q[1] - 0.2, q[2] + 0.2, q[3] + 0.2]), [gx - ox - 1.9, box[3] - 4.7, gx - ox + 1.9, box[3] + 0.1]]) boxes.push({ x: l.x, z: l.z, rot: l.rot, lot: l.id, x0: x0 + ox, x1: x1 + ox, z0: z0 + oz, z1: z1 + oz });
     P.box(k, 3.2, 0.05, -gz + 1, C.slush, gx, 0.03, gz / 2 + 0.4); P.box(k, 1.3, 0.05, -dz + 1, C.walk, dx, 0.03, dz / 2 + 0.4); // 차 길 · 문 길
     const wall = (a, b) => { if (b - a > 0.4) { P.box(k, b - a, 0.5, 0.3, C.stone, (a + b) / 2, 0.22, -0.1); P.box(k, b - a + 0.08, 0.14, 0.42, C.bank, (a + b) / 2, 0.53, -0.1); } }; // 앞 낮은 돌담
     const g = [[dx - 0.8, dx + 0.8], [gx - 1.8, gx + 1.8]]; wall(-W, g[0][0]); wall(g[0][1], g[1][0]); wall(g[1][1], W);
     for (const s of [-1, 1]) { P.box(k, 0.3, 0.5, l.depth * 0.7, C.stone, s * W * (l.tier ? 1 : 0.99), 0.22, -l.depth * 0.35 - 0.1); P.box(k, 0.42, 0.14, l.depth * 0.7, C.bank, s * W * (l.tier ? 1 : 0.99), 0.53, -l.depth * 0.35 - 0.1); }
+    { const mx = gx - 2.15, c = [0xd8483f, 0x2f6fb5, 0xf2c14e, 0x4c8a68][i % 4]; P.box(k, 0.1, 1, 0.1, C.wood, mx, 0.5, -0.55); P.box(k, 0.32, 0.28, 0.5, c, mx, 1.08, -0.5); P.box(k, 0.36, 0.09, 0.54, C.bank, mx, 1.26, -0.5); } // 우편함
+    if (i % 3 === 1 && gx - dx > 4.6) snowman(P, k, (gx + dx) / 2 - 0.4, -2.2, 0.2 - (i % 2) * 0.5, 0.85, i); // 마당 눈사람
     for (const [lx, rad] of [[gx, 2.1], [dx, 1.1]]) for (const zz of [0.2, 0.9]) cuts.push([l.x + lx * cs + zz * sn, l.z - lx * sn + zz * cs, rad]);
     yield '집';
   }
   // 계단 앞·쉼터·전망대로 들어가는 자리도 눈 둔덕을 비움
   for (const r of [35, 54.7, 65, 88, 98]) cuts.push([...pol(r, 0), 2.6]);
-  cuts.push([...pol(35, 103), 3.5], [5, 52, 4], [...pol(35, -113), 3]);
+  cuts.push([...pol(35, 103), 3.5], [5, 52, 4], [...pol(35, -113), 3], [...sledPath.at(-1), 2.4]);
 
   // 🛣️ 길 + 횡단보도
   for (const [id, pts] of Object.entries(ROADS)) { sweep(P, id === 'plaza' ? 'far' : 'road', id, pts, cuts); if (id === 't1' || id === 'e2') yield '길'; }
   crosswalk(P, 'road', 0, 0, -30, Math.PI / 2); crosswalk(P, 'road', 0, STEP_H, -60, Math.PI / 2); crosswalk(P, 'road', 0, STEP_H * 2, -93, Math.PI / 2); crosswalk(P, 'road', 0, 0, 46, 0); crosswalk(P, 'road', ...[pol(30, 103)].flatMap(([x, z]) => [x, 0, z]), -103 * Math.PI / 180 + Math.PI / 2);
   yield '길';
 
-  // 가운데 돌계단 + 층 경계 낮은 돌담
-  const stair = (r0, r1, y0) => {
-    const n = 12, run = (r1 - r0) / n; P.frame(0, y0, 0);
-    for (let i = 0; i < n; i++) { const h = ((i + 1) * STEP_H) / n; P.box('civic', 3.6, h + 0.4, run + 0.02, i % 2 ? C.walk : C.curb, 0, h / 2 - 0.2, -(r0 + (i + 0.5) * run)); }
-    for (const s of [-1, 1]) { P.box('civic', 0.4, 0.8, Math.hypot(r1 - r0, STEP_H) + 0.6, C.stone, s * 2, STEP_H / 2 + 0.35, -(r0 + r1) / 2, 0, Math.atan2(STEP_H, r1 - r0)); P.box('civic', 0.54, 0.16, Math.hypot(r1 - r0, STEP_H) + 0.7, C.bank, s * 2, STEP_H / 2 + 0.82, -(r0 + r1) / 2, 0, Math.atan2(STEP_H, r1 - r0)); }
-  };
-  const path = (r0, r1, y) => { P.frame(0, y, 0); P.box('civic', 3.2, 0.08, r1 - r0, C.walk, 0, 0.03, -(r0 + r1) / 2); };
-  stair(50.2, 54.9, 0); stair(83, 88, STEP_H); path(34.6, 50.3, 0); path(64.6, 83.1, STEP_H); path(97.6, 117, STEP_H * 2);
+  // 층 경계 낮은 돌담
   for (const [r, lim, y] of [[55.6, 94, STEP_H], [89, 47, STEP_H * 2]]) { // 비탈 위 난간 돌담 (보도 바깥)
     const da = 3.2; for (let a = -lim; a < lim; a += da) { const m = a + da / 2, [x, z] = pol(r - 0.9, m); if (Math.abs(m) * r * 0.01745 < 3) continue; const n = nearRoad(x, z); if (n && n.d < 4.9) continue; P.frame(x, groundY(x, z), z, -m * Math.PI / 180); const L = r * da * 0.01745; P.box('civic', L, 0.7, 0.34, C.stone, 0, 0.2, 0); P.box('civic', L + 0.04, 0.15, 0.46, C.bank, 0, 0.6, 0); }
   }
-  // 전망대
-  P.frame(0, STEP_H * 2, -120); P.box('civic', 11, 1.2, 7, C.stone2, 0, 0.5, 0); P.box('civic', 11.2, 0.16, 7.2, C.wood2, 0, 1.16, 0); for (let i = 0; i < 5; i++) P.box('civic', 3.2, 0.24 * (5 - i), 0.4, C.walk, 0, 0.12 * (5 - i), 3.7 + i * 0.4);
-  for (const x of [-5.3, -3.6, -2, 2, 3.6, 5.3]) P.box('civic', 0.12, 1, 0.12, C.iron, x, 1.7, 3.4); for (const s of [-1, 1]) P.box('civic', 3.4, 0.1, 0.12, C.iron, s * 3.65, 2.2, 3.4);
-  P.cyl('civic', 0.06, 0.1, 1.2, C.iron, 3.6, 1.8, 2.4, 6); P.put('civic', new THREE.CylinderGeometry(0.16, 0.22, 1, 8), C.brick, 3.6, 2.5, 2.4, 0, 1.4);
   // 호수 둘레 의자
   for (const a of [-150, -100, -60, -20, 20, 60, 100, 150]) { const [x, z] = pol(25.2, a); P.frame(x, 0, z, -a * Math.PI / 180); P.box('civic', 1.8, 0.1, 0.55, C.wood2, 0, 0.5, 0); P.box('civic', 1.8, 0.5, 0.08, C.wood2, 0, 0.85, -0.28); for (const s of [-0.7, 0.7]) P.box('civic', 0.1, 0.5, 0.5, C.iron, s, 0.25, 0); }
-  // 탁구 쉼터 + 모닥불
-  { const s = SPOTS.park; P.frame(s.x, 0, s.z, s.rot); P.box('civic', 13, 0.08, 10, C.walk, 0, 0.03, 0);
-    P.box('civic', 2.74, 0.08, 1.52, 0x2f6fb5, -2.6, 0.78, 0.4); P.box('civic', 2.74, 0.02, 0.04, C.bank, -2.6, 0.83, 0.4); P.box('civic', 0.04, 0.16, 1.7, C.bank, -2.6, 0.9, 0.4); for (const q of [-1, 1]) P.box('civic', 0.1, 0.76, 1.2, C.iron, -2.6 + q, 0.38, 0.4);
-    for (let i = 0; i < 7; i++) { const a = (i / 7) * 6.28; P.put('civic', new THREE.IcosahedronGeometry(0.28, 0), C.stone2, 3.4 + Math.cos(a) * 0.9, 0.16, Math.sin(a) * 0.9); } P.put('glow', new THREE.ConeGeometry(0.45, 1.1, 6), 0xff9a3d, 3.4, 0.65, 0); P.put('glow', new THREE.ConeGeometry(0.24, 0.8, 6), 0xffe08a, 3.4, 0.6, 0.18);
-    for (const a of [0.8, 2.4, 4.4]) P.put('civic', new THREE.CylinderGeometry(0.28, 0.28, 1.8, 7), C.wood, 3.4 + Math.cos(a) * 2.3, 0.3, Math.sin(a) * 2.3, -a, 1.5708); }
-  // 마을 문 + 간식 수레
-  P.frame(0, 0, 58); for (const s of [-1, 1]) { P.box('civic', 0.6, 5.2, 0.6, C.wood, s * 5.7, 2.6, 0); P.box('civic', 0.9, 0.3, 0.9, C.bank, s * 5.7, 5.3, 0); boxes.push({ x: s * 5.7, z: 58, rot: 0, x0: -0.4, x1: 0.4, z0: -0.4, z1: 0.4 }); }
-  P.box('civic', 13.4, 0.5, 0.5, C.wood2, 0, 5.75, 0); P.box('civic', 13.8, 0.3, 0.9, C.bank, 0, 6.13, 0);
-  P.frame(SPOTS.snack.x, 0, SPOTS.snack.z, -Math.PI / 2); P.box('civic', 3, 1.1, 1.5, 0xc94f45, 0, 0.75, 0); P.box('civic', 3.2, 0.1, 1.8, C.wood2, 0, 1.34, 0); for (const s of [-1.4, 1.4]) P.box('civic', 0.1, 1.5, 0.1, C.wood, s, 2.1, 0.6); P.box('civic', 3.7, 0.16, 2.3, 0xe9a13f, 0, 2.9, 0.1, 0, 0.12); P.box('civic', 3.7, 0.2, 2.2, C.bank, 0, 3.05, 0, 0, 0.12); P.box('glow', 2.6, 0.18, 0.1, C.glow, 0, 2.6, 0.9);
-  boxes.push({ x: SPOTS.snack.x, z: SPOTS.snack.z, rot: -Math.PI / 2, x0: -1.7, x1: 1.7, z0: -1, z1: 1 });
+  yield* buildSpots(P, boxes, smokes); // 📍 꾸밀 곳 6군데 (spots.js)
   yield '꾸밈';
 
   // 🌉 다리 (아치 옆벽 + 난간)
@@ -184,7 +167,7 @@ export function* buildWinterVillage(scene) {
 
   // 🌲 나무: 뒷산 숲 + 길가 빈 땅 (땅·길·계단·모이는 곳은 비움)
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), groups = [[], [], [], []];
-  const free = (x, z, pad) => { const n = nearRoad(x, z); if (n && n.d < 6.6 + pad) return false; for (const l of LOTS) { const dx = x - l.x, dz = z - l.z, c = Math.cos(l.rot), s = Math.sin(l.rot), lx = dx * c - dz * s, lz = dx * s + dz * c; if (Math.abs(lx) < l.w / 2 + pad && lz < 1 + pad && lz > -l.depth - pad) return false; } if (Math.abs(x) < 4.5 && z < 0) return false; if (Math.hypot(x, z + 120) < 9 || Math.hypot(x, z) < 26 || z > shoreZ(x) - 7) return false; for (const s of [SPOTS.park, SPOTS.snack]) if (Math.hypot(x - s.x, z - s.z) < 8.5) return false; return Math.hypot(x - SPOTS.sled.x, z - SPOTS.sled.z) > 17; };
+  const free = (x, z, pad) => { const n = nearRoad(x, z); if (n && n.d < 6.6 + pad) return false; for (const l of LOTS) { const dx = x - l.x, dz = z - l.z, c = Math.cos(l.rot), s = Math.sin(l.rot), lx = dx * c - dz * s, lz = dx * s + dz * c; if (Math.abs(lx) < l.w / 2 + pad && lz < 1 + pad && lz > -l.depth - pad) return false; } if (Math.abs(x) < 4.5 && z < 0) return false; if (Math.hypot(x, z + 120) < 9 || Math.hypot(x, z) < 26 || z > shoreZ(x) - 7) return false; for (const s of [SPOTS.park, SPOTS.snack]) if (Math.hypot(x - s.x, z - s.z) < 8.5) return false; const q = SPOTS.sled, u = q.run * Math.PI / 180; return Math.hypot(x - q.x, z - q.z) > 17 && Math.hypot(x - q.x - Math.sin(u) * 24, z - q.z - Math.cos(u) * 24) > 11 && !sledPath.some((p) => Math.hypot(x - p[0], z - p[1]) < 2.6); };
   const tree = (x, z, s) => { Q.setFromAxisAngle(UP, rnd() * 6.28); groups[(x > 0 ? 1 : 0) + (z > -60 ? 2 : 0)].push(M.compose(V.set(x, groundY(x, z) - 0.1, z), Q, Sc.set(s, s * (0.9 + rnd() * 0.3), s)).clone()); };
   let made = 0; for (let i = 0; i < 6000 && made < 330; i++) { const a = -128 + rnd() * 256, r = (Math.abs(a) < 48 ? 124 : Math.abs(a) < 80 ? 104 : 74) + Math.pow(rnd(), 1.5) * 85, [x, z] = pol(r, a); if (free(x, z, 1)) { tree(x, z, 1.1 + rnd() * 1.1); made++; } }
   for (let i = 0, k = 0; i < 4000 && k < 60; i++) { const [x, z] = pol(36 + rnd() * 70, -140 + rnd() * 280); if (free(x, z, 0.3)) { tree(x, z, 0.75 + rnd() * 0.45); k++; } }
@@ -227,12 +210,12 @@ export function snowfall(n = 600) {
   return o;
 }
 
-/* 굴뚝 연기: 점 한 덩어리 (움직임은 그래픽 카드가 계산) */
+/* 굴뚝 연기·수레 김 (s = 크기): 점 한 덩어리 (움직임은 그래픽 카드가 계산) */
 function chimneySmoke(list, per = 9) {
-  const pos = [], ph = []; list.forEach((v, i) => { for (let j = 0; j < per; j++) { pos.push(v.x, v.y, v.z); ph.push((j + (i * 0.37) % 1) / per); } });
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('ph', new THREE.Float32BufferAttribute(ph, 1));
+  const pos = [], ph = [], sz = []; list.forEach(({ v, s }, i) => { for (let j = 0; j < per; j++) { pos.push(v.x, v.y, v.z); sz.push(s); ph.push((j + (i * 0.37) % 1) / per); } });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('ph', new THREE.Float32BufferAttribute(ph, 1)); g.setAttribute('sz', new THREE.Float32BufferAttribute(sz, 1));
   const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, px: { value: 1 } },
-    vertexShader: 'attribute float ph;uniform float t,px;varying float k;void main(){float l=fract(t*.07+ph);vec3 q=position+vec3(l*l*2.2+sin(t*.6+ph*20.)*.18*l,l*4.2,l*.7);vec4 v=viewMatrix*modelMatrix*vec4(q,1.);k=smoothstep(0.,.12,l)*(1.-l)*smoothstep(1.,4.,-v.z);gl_PointSize=min(90.*px,px*(.45+l*1.5)*800./max(1.,-v.z));gl_Position=projectionMatrix*v;}',
+    vertexShader: 'attribute float ph,sz;uniform float t,px;varying float k;void main(){float l=fract(t*.07+ph);vec3 q=position+vec3(l*l*2.2+sin(t*.6+ph*20.)*.18*l,l*4.2,l*.7)*sz;vec4 v=viewMatrix*modelMatrix*vec4(q,1.);k=smoothstep(0.,.12,l)*(1.-l)*smoothstep(1.,4.,-v.z);gl_PointSize=min(90.*px,px*sz*(.45+l*1.5)*800./max(1.,-v.z));gl_Position=projectionMatrix*v;}',
     fragmentShader: 'varying float k;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(1.,.955,.95,smoothstep(.5,.1,d)*.42*k);}' });
   const o = new THREE.Points(g, m); o.frustumCulled = false; o.renderOrder = 4; o.tick = (t, px) => { m.uniforms.t.value = t; m.uniforms.px.value = px; };
   return o;

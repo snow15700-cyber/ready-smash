@@ -68,7 +68,7 @@ export const LOTS = TIERS.flatMap((t, k) => [...t.a.map((a) => -a).reverse(), ..
 /* ── 모이는 곳 */
 export const SPOTS = {
   lake: { x: 0, z: 0, name: '스케이트장' },
-  sled: { x: pol(80, -113)[0], z: pol(80, -113)[1], r: 19, h: 5.5, name: '눈썰매 언덕' },
+  sled: { x: pol(80, -113)[0], z: pol(80, -113)[1], r: 19, h: 5.5, run: 40, name: '눈썰매 언덕' },
   park: { x: pol(43, 103)[0], z: pol(43, 103)[1], rot: -103 * D, name: '탁구 쉼터' },
   snack: { x: 9, z: 52, name: '마을 문·간식 수레' },
   view: { x: 0, z: -120, name: '전망대' },
@@ -91,7 +91,10 @@ export function groundY(x, z) { // 땅 (길 둘레 포함)
   if (!n || (n.id === 'plaza' && z > BRIDGE[0] - 4)) return h;
   return n.y + (h - n.y) * S((n.d - 6) / 3.4);
 }
+export const STAIRS = [[50.2, 54.9, 0], [83, 88, STEP_H]]; // 가운데 돌계단 [아래 반지름, 위 반지름, 아래 높이]
 export function walkY(x, z) { // 사람·카메라가 딛는 높이
+  if (x > -1.9 && x < 1.9) for (const [r0, r1, y] of STAIRS) if (-z > r0 && -z < r1) return y + (STEP_H * (-z - r0)) / (r1 - r0) + 0.1;
+  if (z < -114.2 && z > -123.6) { const Y = STEP_H * 2; if (z < -116.4 && Math.abs(x) < 5.6) return Y + 1.25; if (z >= -116.4 && Math.abs(x) < 1.6) return Y + (1.25 * (-z - 114.2)) / 2.2; } // 전망대 마루 + 앞 계단
   if (Math.hypot(x, z) < LAKE_R) return LAKE_Y;
   const n = nearRoad(x, z);
   if (n && n.d < ROAD.half + ROAD.walk + 0.4) return n.y + (n.d > ROAD.half ? ROAD.curb : 0.02);
