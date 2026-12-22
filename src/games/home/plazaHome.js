@@ -3,7 +3,7 @@
 //  · 집에 있는 동안 광장 3D는 쉼(main.js body.home-on) · 광장 채널은 그대로 → 내 상태 칸 'hm'(1 = 집에 있음, ⚠️ 바꾸지 않기)
 //    다른 사람 화면: 광장에서 내 캐릭터가 안 보이고, 👥 사람 목록에 '🏠 집에 있음'(탁구 초대 버튼 없음, Q17). 놀러 가기는 5단계
 //  · 경기·낚시·대어잡이·09시 중에는 못 들어감(하던 것 먼저)
-import { account, catList, catPet, bfPhotos, checkAch, fishBagLoad, fishDex, fishDexImport, loadFurn, loadHome, loadShop, loadTankFish, loadVillage, myEquip, commuteMe, saveHomeCar, saveHomeDeco, saveHomeWin, saveHomeLayout, tankFree, tankPut } from '../../account.js';
+import { account, catList, catPet, bfPhotos, checkAch, fishBagLoad, fishDex, fishDexImport, loadFurn, loadHome, loadShop, loadTankFish, loadHomes, myEquip, commuteMe, saveHomeCar, saveHomeDeco, saveHomeWin, saveHomeLayout, tankFree, tankPut } from '../../account.js';
 import { SPECIES, scoreOfCm, sizeTier } from '../fishing/rules.js';
 import { stars } from '../fishing/market.js';
 import { TANK_SAMPLE, cmText } from './furnitureTank.js';
@@ -35,6 +35,7 @@ import { furnThumbs } from './homeDeco.js';
 import { WALLPAPERS, FLOORS, surfSwatch } from './surfaces.js';
 import { REALTY_FRONT } from './plazaRealty.js';
 import { HOME_CARS } from './homeCars.js';
+import { cleanSpot, layVillage, pickSpot, spotKey } from '../village/allot.js';
 
 // 🏆 6단계 전시 가구가 그릴 기록 (furnitureShow.js) — 내 집 = 내 기록 · 🚪 친구 집(visit) = 주인 화면이 보낸 기록(vis.home.sh)
 const ownedPaddles = () => [...(account.shop?.owned || [])].filter(isPaddle);
@@ -90,7 +91,7 @@ function ownSnapshot() {
     if (!(e.f in EMPTY_SHOW)) continue;
     sh[showKey(e.f, e.x, e.z)] = PHOTO_CAP[e.f] ? { rows: ownPhotoRows(e.f, e) } : ownShow(e.f, e);
   }
-  return { k: 'hd', plan: H.house, layout: H.layout || [], deco: H.deco || [], car: H.car || 'roadster', win: H.win || null, wyaw: H.wyaw || 0, dong: H.dong || null, lot: H.lot || null, nick: myNick(), sh, cats: ownCats().map((c) => ({ id: c.id, o: c.wear })) };
+  return { k: 'hd', plan: H.house, layout: H.layout || [], deco: H.deco || [], car: H.car || 'roadster', win: H.win || null, wyaw: H.wyaw || 0, dong: spot?.n || null, lot: spot?.lot || null, nick: myNick(), sh, cats: ownCats().map((c) => ({ id: c.id, o: c.wear })) };
 }
 // 🐱 6-6 우리 집 고양이들 (♥6 · 여러 마리 · 서버가 정할 때 확인, 여기선 보이기만) → [{ id, wear }]
 function ownCats() {
@@ -356,12 +357,22 @@ function build() {
   setHelp();
 }
 // ── 🚶 문 열고 나가 마을 걷기 (docs/dev/village.md 15장) — 1단계: 나 혼자 (집에 있는 친구 화면에서는 안 보이게)
-let nearK = null, swapping = false, dongNow = null; // dongNow = 지금 있는 마을의 동 (모델 하우스·모름 = null)
+let nearK = null, swapping = false;
+// 🏘️ 마을 자리 (village.md 16장): spot = 이번에 이 집이 놓인 곳 { n(마을 번호), lot } | null(모델 하우스·모름) · homesAll = 집 가진 모든 사람
+let spot = null, homesAll = [], landT = 0;
+const claims = () => new Map([...(plazaApi.people?.().values() || [])].filter((p) => p.vl && !p.guest).map((p) => [p.nick, p.vl])); // 지금 자기 집에 있는 사람들의 자리
+function villageHomes() {
+  if (!spot || !homesAll.length) return [];
+  const c = claims(), on = plazaApi.online?.() || new Set();
+  if (mode === 'own') c.set(myNick(), spot); else if (account.loggedIn) on.add(myNick()); // 나도 접속 중
+  if (mode === 'visit' && vis?.home) c.set(vis.home.nick, spot);
+  return layVillage(spot.n, homesAll, c, on);
+}
 const NEAR_TXT = { out: '🚪 문 열고 나가기', in: '🏠 집에 들어가기', plaza: '🏓 광장으로 가기' };
 function setNear(k) { nearK = k; const b = cover?.querySelector('.hm-near'); if (!b) return; if (k) b.innerHTML = `${NEAR_TXT[k]}${TOUCH() ? '' : ' <kbd>E</kbd>'}`; b.classList.toggle('on', !!k); }
 function useNear() { if (nearK === 'plaza') leave(); else if (nearK) swapDoor(nearK); }
 const nameText = () => { const plan = HOUSE_PLANS.find((p) => p.id === modelId); return mode === 'visit' ? `🏠 ${vis?.home?.nick || '친구'}님의 집` : plan ? `${mode === 'model' ? '🏡 모델 하우스' : '🏠'} ${plan.name} · ${SIZE_NAME[plan.size]}` : ''; };
-const setPlace = (pl) => { if (cover) cover.querySelector('.hm-name').textContent = pl ? `🏘️ ${dongNow ? `${dongNow}동` : '겨울 마을'} · ${pl}` : nameText(); };
+const setPlace = (pl) => { if (cover) cover.querySelector('.hm-name').textContent = pl ? `🏘️ ${spot?.n > 1 ? `${spot.n}번째 마을` : '겨울 마을'} · ${pl}` : nameText(); };
 function outUI() {
   const on = !!view?.isOut();
   cover.classList.toggle('outside', on);
@@ -1082,7 +1093,12 @@ async function go(plan, m) {
   await wait(260);
   document.body.classList.add('home-on'); // main.js: 광장 3D 쉬기
   inHome = true;
-  plazaApi.sendInfo?.(); // 다른 사람에게 '🏠 집에 있음'
+  // 🏘️ 어느 땅에 놓일지 먼저 정함 (늦거나 안 되면 장식 집만으로 지음)
+  spot = null;
+  homesAll = m === 'model' ? [] : (await Promise.race([loadHomes().catch(() => null), wait(2500)])) || [];
+  if (m === 'own' && account.home?.lot) { const on = plazaApi.online?.() || new Set(); spot = pickSpot(account.home.lot, claims(), new Set(homesAll.filter((h) => on.has(h.nick)).map((h) => h.lot))); }
+  else if (m === 'visit' && vis?.home?.lot) spot = { n: vis.home.dong, lot: vis.home.lot };
+  plazaApi.sendInfo?.(); // 다른 사람에게 '🏠 집에 있음' + 자리
   try {
     view?.dispose();
     keyStep(0);
@@ -1091,11 +1107,9 @@ async function go(plan, m) {
     if (m === 'own' && account.home?.cats?.length && !account.cats) await catList().catch(() => {}); // 🐱 우리 집 고양이 하트·옷
     if (m === 'own' && (account.home?.layout || []).some((e) => TANK_CAP[e.f] && !e.n)) await saveHomeLayout(account.home.layout).catch(() => {}); // 🐟 6-3 전에 놓은 수조 = 번호 받기
     keyStep(2);
-    // 🏘️ 내 땅(친구 집이면 주인 땅) + 같은 동 사람들 (150) — 늦거나 안 되면 장식 집만으로 지음
-    const L = m === 'own' ? account.home || {} : m === 'visit' ? vis.home : {};
-    dongNow = L.dong || null;
-    const [{ createHomeView }, homes] = await Promise.all([import('./homeView.js'), dongNow ? Promise.race([loadVillage(dongNow).catch(() => null), wait(2500)]) : null]);
-    const land = { lot: L.lot, nick: m === 'own' ? myNick() : m === 'visit' ? vis.home.nick : '', homes: homes || [] };
+    const { createHomeView } = await import('./homeView.js');
+    const land = { lot: spot?.lot, nick: m === 'own' ? myNick() : m === 'visit' ? vis.home.nick : '', homes: villageHomes() };
+    clearInterval(landT); landT = setInterval(() => view?.setHomes(villageHomes()), 3000); // 🏘️ 접속·나감에 맞춰 문패·불빛 (받은 광장 명단만 봄 = 보내는 것 없음)
     // 들어갈 때마다 새 그림판 (나올 때 그래픽 연결을 완전히 놓아서, 같은 그림판은 다시 못 씀)
     const cv = document.createElement('canvas'); cv.className = 'hm-cv';
     cover.querySelector('.hm-cv').replaceWith(cv);
@@ -1141,9 +1155,9 @@ async function leave(quiet = false, stay = false) {
   admit.clear(); invited.clear();
   cover.classList.remove('ppl-on');
   keyStep(1);
-  view?.dispose(); view = null;
+  clearInterval(landT); view?.dispose(); view = null;
   cover.classList.remove('editing');
-  inHome = false;
+  inHome = false; spot = null;
   cover.classList.add('to-plaza'); // 덮개 바탕을 비워 열쇠 구멍 너머로 광장이 보이게
   keyStep(2);
   document.body.classList.remove('home-on');
@@ -1213,6 +1227,8 @@ registerAddon({
 registerAddon({ id: 'homeDoor', key: 'hc', state: () => (inHome && mode === 'own' ? hostCode : null), clean: cleanCode, msgKind: 'hinv', onMsg: onInvite });
 // 🚪 5-2 문 규칙 (⚠️ 칸 이름 'hdr'·숫자 바꾸지 않기): 1 누구나 · 2 두드리기 · 3 잠금
 registerAddon({ id: 'homeDoorRule', key: 'hdr', state: () => (inHome && mode === 'own' ? door : null), clean: cleanDoor });
+// 🏘️ 마을 자리 (⚠️ 칸 이름 'vl' 바꾸지 않기): 내 집에 있는 동안 '마을 번호:땅'
+registerAddon({ id: 'homeSpot', key: 'vl', state: () => (inHome && mode === 'own' ? spotKey(spot) : null), clean: cleanSpot });
 // 👥 광장 사람 목록에서 '🏠 집에 있음' 줄 — 문 규칙대로 버튼 (초대받았으면 5분 동안 잠금·두드리기 없이)
 function homeRow(p) {
   if (!p.hc || !HOME_OPEN) return { where: '🏠 집에 있음' };

@@ -831,6 +831,7 @@ export function createHomeView(canvas, o) {
       f.bub.draw(text); f.bub.visible = true; f.bubT = performance.now() / 1000;
     },
     // 🚶 문 열고 나가기 (village.md 15장)
+    setHomes: (h) => village?.setHomes?.(h), // 🏘️ 마을 문패·불빛
     toDoor, goOut, goIn, isOut: () => !!out, canOut,
     myPos: () => ({ x: st.x, z: st.z, yaw: st.yaw, moving: st.moving }),
     // 📸 다른 장면(sc, cm)을 px×px 사진 한 장으로 (6-5 폴라로이드 — 이 렌더러를 빌려 씀, 새 WebGL 안 만듦)
