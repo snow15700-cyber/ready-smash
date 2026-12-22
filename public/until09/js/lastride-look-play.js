@@ -140,7 +140,8 @@ function traffic() {
 /* 2 외곽 = 눈보라 속에 버려진 차들. 비상등이 먼저 보이고, 뒤로 갈수록 미등만 희미한 차(dim)가 섞임 */
 function stalled() {
     const cars = []; let id = Math.random() * 16 | 0;
-    rows(16, r => Math.min(.6, .12 + r * .06), (row, l) => cars.push({ x: LANES[l] + (Math.random() - .5) * .5, lane: l, row, d: 62 + row * 33 + (Math.random() - .5) * 6, r: (Math.random() - .5) * .5, v: 0, haz: 1, dim: row > 3 && Math.random() < .35 ? 1 : 0, id: id++ }));
+    const turn = () => { const k = Math.random(), s = Math.random() < .5 ? -1 : 1; return k < .5 ? s * Math.random() * .3 : k < .87 ? s * (.35 + Math.random() * .55) : Math.PI + s * Math.random() * .5; }; // 반듯이 · 비스듬히 · 돌아 버려 앞을 보이는 차
+    rows(16, r => Math.min(.6, .12 + r * .06), (row, l) => cars.push({ x: LANES[l] + (Math.random() - .5) * .9, lane: l, row, d: 62 + row * 33 + (Math.random() - .5) * 11, r: turn(), v: 0, haz: 1, dim: row > 3 && Math.random() < .35 ? 1 : 0, id: id++ }));
     return cars;
 }
 /* 눈보라 세기 0~1: 5초쯤 뒤부터 몰아쳤다 잦아들었다. 신호 앞에선 잦아들어 신호등이 보임 */
@@ -161,7 +162,7 @@ async function fade(on, white) { $('fade').classList.toggle('white', !!white); $
 
 async function start(name) {
     run++; const drive = name === 'cross' ? 75 : ['store', 'office', 'room', 'table'].includes(name) ? 0 : name === 'shut' ? 34 : name === 'last' ? LONG * 0.75 : name === 'city' || name === 'out' ? 620 : LONG, still = ['store', 'office', 'room', 'table'].includes(name);
-    S = { name, t: 0, d: 0, v: still ? 0 : name === 'shut' ? 8 : 13, top: name === 'last' ? 9 : 13, x: name === 'store' ? 6 : -2, lane: name === 'store' ? 3 : 1, vx: 0, off: 0.02, red: 0, shake: 0, safe: 0, brk: 0, j: 0, jv: 0, k: 0, kv: 0, yaw: name === 'store' ? 0.74 : 0, pitch: name === 'store' ? 0.02 : name === 'cross' ? 0.05 : 0, stop: drive, stopZ: drive, signal: ['city', 'out', 'bridge'].includes(name), slide: name === 'bridge' ? 1 : 0, wait: [], evT: 6, cars: (typeof DRIVE[name] === 'function' ? DRIVE[name]() : DRIVE[name]).map(c => ({ ...c })) };
+    S = { name, t: 0, d: 0, v: still ? 0 : name === 'shut' ? 8 : 13, top: name === 'last' ? 9 : 13, x: name === 'store' ? 6 : -2, lane: name === 'store' ? 3 : 1, vx: 0, off: 0.02, red: 0, shake: 0, safe: 0, brk: 0, j: 0, jv: 0, k: 0, kv: 0, yaw: name === 'store' ? 0.74 : 0, pitch: name === 'store' ? 0.02 : name === 'cross' ? 0.05 : 0, stop: drive, stopZ: drive, signal: ['city', 'out', 'bridge'].includes(name), slide: name === 'bridge' ? 1 : 0, wait: [], evT: 6, cars: (typeof DRIVE[name] === 'function' ? DRIVE[name]() : DRIVE[name]).map(c => ({ ...c, ph: Math.random() * 6.3, bs: 4.5 + Math.random() * 1.5 })) };
     document.body.classList.toggle('office', name === 'office'); document.body.classList.toggle('room', name === 'room' || name === 'table'); $('phone').style.translate = ''; $('quote').className = ''; $('title').classList.remove('on'); $('quote').innerHTML = ''; $('line').classList.remove('on'); $('phone').classList.remove('dead'); bat(SIG[name][1]); $('sig').dataset.n = SIG[name][0]; $('lock').classList.remove('on'); kb(false); callUi(''); $('end').className = ''; $('end').querySelector('p').textContent = '여기서 엔딩으로 이어져요';
     V.setScene(name, { parents: name === 'cross' ? G.mom === 'call' : G.route === 'parents', item: G.item, end: G.honest >= 2 ? 1 : 2, noHome: G.route === 'shelter', clock: G.arr });
     $('spots').innerHTML = ''; document.body.classList.remove('spot'); $('opts').innerHTML = ''; setDraft(''); $('reply').classList.remove('on'); $('noti').classList.remove('on'); phoneUp(false); sub(''); thread('♥'); $('hint').classList.toggle('off', !S.signal || !!G.told);
@@ -361,7 +362,7 @@ function roll(c, dt) {
     if (c.dead) { if (c.slid == null) { // 옆 차가 없는 쪽으로 미끄러지고, 양쪽 다 있으면 옆 차도 같이 밀림
             const by = to => S.cars.filter(o => o !== c && !o.v0 && Math.abs(o.d - c.d) < 7 && (o.x - c.x) * to > .3 && (o.x - c.x) * to < 4.9); if (c.hit === 'rear' && by(c.to).length > by(-c.to).length && Math.abs(c.x - c.to * 2.7) < 9) c.to *= -1;
             c.slid = Math.max(-8.9, Math.min(8.9, c.x + c.to * 2.7)); for (const o of by(c.to)) if (!o.hit) { o.hit = 'push'; o.dead = 1; o.t = 0; o.to = c.to; o.v = c.v * .35; }
-        } c.v = Math.max(0, c.v - 5.5 * dt); c.x += (c.slid - c.x) * ease(1.5) * Math.min(1, c.t * 4); c.r += (-c.to * .2 - c.r) * ease(1.5); }
+        } c.v = Math.max(0, c.v - 5.5 * dt); c.x += (c.slid - c.x) * ease(1.5) * Math.min(1, c.t * 4); c.r += (Math.round(c.r / Math.PI) * Math.PI - c.to * .2 - c.r) * ease(1.5); }
     else if (!c.pull) { c.v = Math.max(0, c.v - 5.5 * dt); c.sx *= Math.exp(-dt * 2.4); c.x += c.sx * dt; c.w *= Math.exp(-dt * 2); c.r += c.w * dt; c.hz = c.t > .9;
         if (c.t > 1.5 && (c.t > 5 || !S.cars.some(o => o !== c && !o.hit && (o.x - c.x) * c.to > .5 && o.d > c.d - 9 && o.d < c.d + 14))) c.pull = 1; }
     else { const rem = c.to * 8.5 - c.x, end = Math.abs(rem) < .5; c.brake = end; c.v += ((end ? 0 : 4.6) - c.v) * ease(end ? 1.6 : 1.8); c.r += ((end ? 0 : -Math.max(-.5, Math.min(.5, rem * .3))) - c.r) * ease(2.4); c.x += -Math.sin(c.r) * c.v * dt; }
