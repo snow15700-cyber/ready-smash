@@ -141,14 +141,14 @@ export const ACHS = [
   A('cm_neon', 'commute', '네온 출근', '네온앤비욘', '네온 출근길 60초 버티기', 1, L),
   A('cm_neon_lap', 'commute', '한 바퀴 더', '서비스 10분 넣어드렸습니다', '네온 출근길에서 곡이 한 바퀴 돌 때까지 버티기 (약 2분 44초)', 2, L),
   A('cm_neon_max', 'commute', '네온 질주왕', '김부장.exe', '네온 출근길에서 곡 1.3배 구간까지 버티기 (약 7분 17초)', 3, L),
-  // ❄️ 마지막 퇴근길 (supabase/152_lastride.sql, 사용자 확정 12/22 — 엔딩마다 칭호 하나씩 · '무사고 도착' 칭호는 사용자가 바꿀 예정)
-  A('cm_last_first', 'commute', '마지막 퇴근길', '너에게 가는 길', '마지막 퇴근길을 끝까지 달리기', 1, L),
+  // ❄️ 마지막 퇴근길 (supabase/152_lastride.sql, 사용자 확정 12/22 — 엔딩마다 칭호 하나씩, 칭호 이름도 사용자가 정함)
+  A('cm_last_first', 'commute', '마지막 퇴근길', '네게 오는 길', '마지막 퇴근길을 끝까지 달리기', 1, L),
   A('cm_last_1', 'commute', '엔딩 ①', '같은 담요', '마지막 퇴근길에서 엔딩 ① 보기', 1, L),
-  A('cm_last_2', 'commute', '엔딩 ②', '내일 봐', '마지막 퇴근길에서 엔딩 ② 보기', 1, L),
-  A('cm_last_3', 'commute', '엔딩 ③', '거의 다 왔어', '마지막 퇴근길에서 엔딩 ③ 보기', 1, L),
-  A('cm_last_4', 'commute', '엔딩 ④', '집밥 먹으러 왔어', '마지막 퇴근길에서 엔딩 ④ 보기', 1, L),
-  A('cm_last_all', 'commute', '네 갈래 길', '내일 뭐 할까', '마지막 퇴근길 엔딩 4개 모두 보기', 3, L),
-  A('cm_last_clean', 'commute', '무사고 도착', '무사고 운전', '마지막 퇴근길을 한 번도 안 부딪히고 끝까지 달리기', 3, L),
+  A('cm_last_2', 'commute', '엔딩 ②', '내일이 오면', '마지막 퇴근길에서 엔딩 ② 보기', 1, L),
+  A('cm_last_3', 'commute', '엔딩 ③', '행방불명', '마지막 퇴근길에서 엔딩 ③ 보기', 1, L),
+  A('cm_last_4', 'commute', '엔딩 ④', '내가 태어난 그곳', '마지막 퇴근길에서 엔딩 ④ 보기', 1, L),
+  A('cm_last_all', 'commute', '네 갈래 길', '퇴근 완료했습니다', '마지막 퇴근길 엔딩 4개 모두 보기', 3, L),
+  A('cm_last_clean', 'commute', '무사고 도착', '조심조심', '마지막 퇴근길을 한 번도 안 부딪히고 끝까지 달리기', 3, L),
   // 🐋 다 같이 대어잡이 (supabase/70_bigfish_ach.sql, 사용자 확정 12/5 — 칭호도 사용자가 정함): 막 물고기를 잡으면 코인 + 사장님 옷(몸 + 머리, items.js BOSS_SETS)
   //   사람 2명 이상 탄 배만 인정 — 서버가 확인하고 지급(supabase/73)
   A('bf_act1', 'bigfish', '대어잡이 1막 클리어', '눈떠보니 원양어선', '🐋 대어잡이 1막 🐟 대어 잡기 (사람 2명 이상)', 1, { prize: '횟집 아저씨 옷·두건', live: true }),
@@ -182,5 +182,7 @@ export const GAG_PADDLES = ['toast', 'baguette', 'donut', 'pizza', 'melon', 'waf
 // 천적 칭호는 「(상대 닉네임) 공포증」 — x = 그 닉네임 (서버의 ach_n.nemesis)
 // 금빛 반짝 칭호 (보통 칭호 = 남색 알약과 다르게, 사용자 확정 12/2 — style.css .tpill.gold · scene.js 이름표)
 export const GOLD_TITLES = new Set(['dreamteam']);
-export const GOLD_TITLE_TEXT = new Set([...GOLD_TITLES].map((id) => ACH[id]?.title).filter(Boolean));
+// ❄️ '퇴근 완료했습니다'(마지막 퇴근길 엔딩 4개 모두, 사용자 12/22): 눈 내리는 밤길 + 전조등 불빛이 지나가면 켜지는 집 창문 — plaza.css .tpill.last · scene.js drawLastPill
+export const TITLE_FX = { ...Object.fromEntries([...GOLD_TITLES].map((id) => [id, 'gold'])), cm_last_all: 'last' };
+export const TITLE_FX_TEXT = new Map(Object.entries(TITLE_FX).map(([id, fx]) => [ACH[id]?.title, fx])); // 이름표는 칭호 글자만 받음
 export const titleText = (id, x) => (id === 'nemesis' ? `${x || '○○'} 공포증` : ACH[id]?.title || '');

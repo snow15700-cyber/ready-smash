@@ -495,3 +495,21 @@ html.lite-glass .pz-who, html.lite-glass .first-steps { backdrop-filter: none; -
 
 /* 💬 채팅 줄·목록이 열려 있으면 🎣 낚시하기 단추(#fish-ui, z 6)보다 위에 (12/17 사용자) */
 .lobby .pz-chat:has(.pz-qbar:not(.hidden), .pz-qlist:not(.hidden)) { z-index: 7; }
+/* ❄️ '퇴근 완료했습니다' (마지막 퇴근길 엔딩 4개 모두, 사용자 12/22): 해 진 밤길에 눈 + 전조등 불빛이 왼→오로 지나가면(4.8초마다) 오른쪽 집 창문이 환해짐. 머리 위 이름표도 같은 모양(scene.js drawLastPill) */
+.tpill.last, .gx .rank-panel .tpill.last, .gx .dress-panel .tpill.last, #ach-pop .tpill.last, .vi-card .tpill.last {
+  position: relative; overflow: visible; isolation: isolate; color: #fff; font-weight: 700; text-shadow: 0 1px 3px rgba(8,12,28,.85); padding-right: 2.1em !important;
+  background: linear-gradient(100deg, #141d38, #2f3d66 50%, #7d5558 80%, #d98f4e);
+  box-shadow: inset 0 0 0 1px rgba(214,228,255,.5), 0 0 10px rgba(255,170,90,.5), 0 2px 0 #0d1428; }
+.rank-list .who .tpill.last { max-width: 64%; }
+.tpill.last .tx { display: block; overflow: hidden; text-overflow: ellipsis; }
+.tpill.last::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+  background: linear-gradient(90deg, transparent, rgba(255,226,170,.75) 80%, transparent) no-repeat; background-size: 42% 100%; background-position: -90% 0; animation: lastBeam 4.8s linear infinite; }
+.tpill.last::after { content: ''; position: absolute; right: .85em; top: 50%; width: .72em; height: .82em; margin-top: -.38em; border-radius: 1px; box-sizing: border-box; border: 1px solid #5a3320;
+  background: linear-gradient(#5a3320, #5a3320) center / 1px 100% no-repeat, linear-gradient(#5a3320, #5a3320) center / 100% 1px no-repeat, #ffd98a; animation: lastWin 4.8s ease-in-out infinite; }
+.tpill.last .sn { position: absolute; inset: 1px; z-index: -1; border-radius: inherit; overflow: hidden; opacity: .85;
+  background: radial-gradient(circle, #fff 0 .7px, transparent 1.3px) 0 0 / 23px 17px, radial-gradient(circle, rgba(255,255,255,.8) 0 .5px, transparent 1.1px) 9px 6px / 15px 13px; animation: lastSnow 5s linear infinite; }
+.tpill.last .cap { position: absolute; left: .7em; right: .7em; top: -.2em; height: .46em; filter: drop-shadow(0 1px 1px rgba(10,16,36,.35));
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M0 6C3 1 9 1 16 2S30 0 40 1 58 3 66 1 88 0 94 2 99 5 100 6C97 8 94 6 90 7S82 10 77 7 66 5 60 7 50 10 45 7 32 5 26 7 16 10 12 7 4 8 0 6Z' fill='%23f4f8ff'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; }
+@keyframes lastBeam { 0%, 12% { background-position: -90% 0; } 60%, 100% { background-position: 190% 0; } }
+@keyframes lastWin { 0%, 38% { background-color: #c98a4c; box-shadow: 0 0 2px rgba(255,200,110,.4); } 56%, 84% { background-color: #ffe7a6; box-shadow: 0 0 8px 2px rgba(255,214,130,.95); } 100% { background-color: #c98a4c; box-shadow: 0 0 2px rgba(255,200,110,.4); } }
+@keyframes lastSnow { to { background-position: -23px 68px, -6px 58px; } }

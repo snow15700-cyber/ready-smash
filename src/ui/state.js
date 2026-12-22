@@ -1,5 +1,5 @@
 import { account } from '../account.js';
-import { GOLD_TITLES, titleText } from '../achievements.js';
+import { TITLE_FX, titleText } from '../achievements.js';
 import { createWorld } from '../scene.js';
 import { canWebGL2, showFatal, watchGL } from './crash.js';
 
@@ -17,9 +17,12 @@ export const world = makeWorld();
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // 칭호 알약 (이름표 위. 보통 칭호는 모두 같은 남색 — 2v2 '다음에 칠 사람' 노란 강조와 겹치지 않게). id = 업적 id
 // 금빛 칭호(GOLD_TITLES, 🤝 [드림팀])는 금색 + 반짝이 별 (style.css .tpill.gold)
-export const pillHtml = (id, text, off = false) => (GOLD_TITLES.has(id) && !off
+// ❄️ 'last' = '퇴근 완료했습니다' (plaza.css .tpill.last)
+export const pillHtml = (id, text, off = false) => (off ? `<span class="tpill off">${esc(text)}</span>`
+  : TITLE_FX[id] === 'last' ? `<span class="tpill last"><i class="sn"></i><i class="cap"></i><span class="tx">${esc(text)}</span></span>`
+  : TITLE_FX[id] === 'gold'
   ? `<span class="tpill gold">${esc(text)}<i class="gs a">✦</i><i class="gs b">✦</i></span>`
-  : `<span class="tpill${off ? ' off' : ''}">${esc(text)}</span>`);
+  : `<span class="tpill">${esc(text)}</span>`);
 export const tpill = (id, x) => (titleText(id, x) ? pillHtml(id, titleText(id, x)) : '');
 export const myNemesis = () => account.player?.nemesis || null; // 천적 칭호에 들어갈 닉네임
 // 휴대폰·태블릿(마우스 없음): 광장·혼자 하기·관전만, 사람 대결 탁구대 자리에는 못 선다. 주소에 ?mobile=1 이면 PC에서도 흉내.

@@ -17,9 +17,9 @@ import { addGroundAO, pxRatio, shadowSize } from './plazaLook.js';
 import { addShadowProxies } from './plazaShadow.js';
 import { installGrade, clearGrade } from './plazaGrade.js';
 import { makeHands, OFF_REST, OFF_MATCH } from './hands.js';
-import { GOLD_TITLE_TEXT } from './achievements.js';
+import { TITLE_FX_TEXT } from './achievements.js';
 
-// 머리 위 이름표 그리기 (칭호 알약 + 이름 알약). gold = 금빛 반짝 칭호 (style.css .tpill.gold와 같은 모양·움직임, t = 초)
+// 머리 위 이름표 그리기 (칭호 알약 + 이름 알약). fx 'gold' = 금빛 반짝 칭호 (plaza.css .tpill.gold와 같은 모양·움직임, t = 초)
 const goldStar = (g, x, y, r, a) => {
   if (a <= 0.01) return;
   g.save(); g.translate(x, y); g.rotate(a * Math.PI / 4); g.scale(a, a);
@@ -28,7 +28,45 @@ const goldStar = (g, x, y, r, a) => {
   for (let i = 0; i < 8; i++) { const rr = i % 2 ? r * 0.28 : r, an = i * Math.PI / 4 - Math.PI / 2; g.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); }
   g.closePath(); g.fill(); g.restore();
 };
-function drawTag(tag, text, on, title, gold, t, guest = false) {
+// ❄️ '퇴근 완료했습니다' 이름표: 눈 내리는 밤길, 전조등 불빛이 지나가면 집 창문이 환해짐 (plaza.css .tpill.last와 같은 모양·4.8초)
+function drawLastPill(g, c, title, t) {
+  const win = 46, tw = Math.min(500, g.measureText(title).width + 48 + win), x0 = (c.width - tw) / 2, y0 = 20, h = 68, k = (t % 4.8) / 4.8;
+  const sky = g.createLinearGradient(x0, y0, x0 + tw, y0 + h * 0.6);
+  sky.addColorStop(0, '#141d38'); sky.addColorStop(0.5, '#2f3d66'); sky.addColorStop(0.8, '#7d5558'); sky.addColorStop(1, '#d98f4e');
+  g.save();
+  g.shadowColor = 'rgba(255,170,90,.75)'; g.shadowBlur = 16;
+  g.fillStyle = '#0d1428'; g.beginPath(); g.roundRect(x0, y0 + 4, tw, h, h / 2); g.fill();
+  g.shadowBlur = 0;
+  g.fillStyle = sky; g.beginPath(); g.roundRect(x0, y0, tw, h, h / 2); g.fill();
+  g.clip();
+  const bw = tw * 0.42, bx = x0 - bw + Math.max(0, Math.min(1, (k - 0.12) / 0.48)) * (tw + bw); // 전조등 불빛
+  const beam = g.createLinearGradient(bx, 0, bx + bw, 0);
+  beam.addColorStop(0, 'rgba(255,226,170,0)'); beam.addColorStop(0.8, 'rgba(255,226,170,.75)'); beam.addColorStop(1, 'rgba(255,226,170,0)');
+  g.fillStyle = beam; g.fillRect(bx, y0, bw, h);
+  g.fillStyle = 'rgba(255,255,255,.85)';
+  for (let i = 0; i < 26; i++) { // 눈: 번호마다 자리·빠르기가 정해져 있음
+    const v = 9 + (i * 7) % 8, y = y0 + (i * 37 + t * v) % h, x = x0 + (((i * 71 - t * 5) % tw) + tw) % tw;
+    g.beginPath(); g.arc(x, y, 1.6 + (i % 3) * 0.6, 0, 7); g.fill();
+  }
+  g.restore();
+  g.strokeStyle = 'rgba(214,228,255,.6)'; g.lineWidth = 2; g.beginPath(); g.roundRect(x0 + 1, y0 + 1, tw - 2, h - 2, h / 2); g.stroke();
+  const lit = k < 0.38 ? 0 : k < 0.56 ? (k - 0.38) / 0.18 : k < 0.84 ? 1 : (1 - k) / 0.16, wx = x0 + tw - 60, wy = y0 + 18; // 집 창문
+  g.save();
+  g.shadowColor = `rgba(255,214,130,${0.4 + lit * 0.6})`; g.shadowBlur = 6 + lit * 20;
+  g.fillStyle = `rgb(${201 + 54 * lit},${138 + 93 * lit},${76 + 90 * lit})`; g.fillRect(wx, wy, 32, 36); if (lit > 0.5) g.fillRect(wx, wy, 32, 36);
+  g.restore();
+  g.strokeStyle = '#5a3320'; g.lineWidth = 3; g.strokeRect(wx, wy, 32, 36); g.beginPath(); g.moveTo(wx + 16, wy); g.lineTo(wx + 16, wy + 36); g.moveTo(wx, wy + 18); g.lineTo(wx + 32, wy + 18); g.stroke();
+  const cx0 = x0 + 28, cw = tw - 56; // 위에 쌓인 눈
+  g.save(); g.shadowColor = 'rgba(10,16,36,.45)'; g.shadowBlur = 4; g.shadowOffsetY = 2; g.fillStyle = '#f4f8ff'; g.beginPath(); g.moveTo(cx0, y0 + 3);
+  const edge = (i) => Math.sin(Math.PI / 2 * Math.min(1, Math.min(i, 40 - i) / 5)); // 양 끝은 뾰족하게
+  for (let i = 0; i <= 40; i++) g.lineTo(cx0 + cw * i / 40, y0 + 3 - edge(i) * (8 + Math.sin(i * 0.7) * 1.8));
+  for (let i = 40; i >= 0; i--) g.lineTo(cx0 + cw * i / 40, y0 + 3 + edge(i) * (3 + Math.max(0, Math.sin(i * 0.95)) * 5));
+  g.closePath(); g.fill(); g.restore();
+  const mid = x0 + 24 + (tw - 48 - win) / 2;
+  g.lineJoin = 'round'; g.lineWidth = 7; g.strokeStyle = 'rgba(12,18,40,.6)'; g.strokeText(title, mid, y0 + h / 2 + 6, tw - 48 - win);
+  g.fillStyle = '#fff'; g.fillText(title, mid, y0 + h / 2 + 6, tw - 48 - win);
+}
+function drawTag(tag, text, on, title, fx, t, guest = false) {
   const c = tag.material.map.image;
   const g = c.getContext('2d');
   g.clearRect(0, 0, c.width, c.height);
@@ -37,7 +75,8 @@ function drawTag(tag, text, on, title, gold, t, guest = false) {
   if (title) {
     g.font = 'bold 46px Jua, sans-serif';
     const tw = Math.min(500, g.measureText(title).width + 44), x0 = (c.width - tw) / 2;
-    if (gold) {
+    if (fx === 'last') drawLastPill(g, c, title, t);
+    else if (fx === 'gold') {
       const y0 = 18, h = 68;
       const grd = g.createLinearGradient(0, y0, 0, y0 + h);
       grd.addColorStop(0, '#fff2a8'); grd.addColorStop(0.55, '#ffc93c'); grd.addColorStop(1, '#f2a20c');
@@ -1183,7 +1222,7 @@ export function makeCharacter(paddleColor) {
     // 금빛 칭호(🤝 [드림팀] 등)는 빛줄기·별이 움직이므로 그려질 때만 다시 그림 (보통 칭호는 한 번만)
     // 사람이 많을 때 가볍게 (optimization.md 프레임 드랍 6-①): 가까우면(8m 안) 1초에 5번, 멀면 1초에 2번,
     // 한 번 그리는 화면에서 금빛 이름표는 2개까지만 다시 그림 (여럿이 같은 프레임에 몰리지 않게 — 나머지는 다음 프레임에)
-    const gold = !!title && GOLD_TITLE_TEXT.has(title);
+    const gold = (title && TITLE_FX_TEXT.get(title)) || ''; // 특별 칭호: 'gold' | 'last'
     tag.userData.draw = () => drawTag(tag, text, on, title, gold, performance.now() / 1000, guest);
     tag.userData.gold = gold;
     tag.onBeforeRender = gold ? (r, s, cam) => {
