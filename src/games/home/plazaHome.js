@@ -1,5 +1,5 @@
 // 🏠 내 집 들어가기 (docs/dev/home.md 2단계) — 광장 왼쪽 아래 [🏠 내 집] 버튼 → 문 열림 → 집 장면(homeView.js) → [🚪 광장으로] → 섬 차고 앞.
-//  · 집이 없으면 버튼이 [🏠 내 집 사기] → 섬 🏢 부동산으로 걸어가서 창을 엶 · 손님(로그인 안 함)은 버튼 없음(Q13)
+//  · 집이 없거나 손님이면 버튼이 [🏘️ 마을 가기] → 집 안을 거치지 않고 마을로 (village.md 24장)
 //  · 집에 있는 동안 광장 3D는 쉼(main.js body.home-on) · 광장 채널은 그대로 → 내 상태 칸 'hm'(1 = 집에 있음, ⚠️ 바꾸지 않기)
 //    다른 사람 화면: 광장에서 내 캐릭터가 안 보이고, 👥 사람 목록에 '🏠 집에 있음'(탁구 초대 버튼 없음, Q17). 놀러 가기는 5단계
 //  · 경기·낚시·대어잡이·09시 중에는 못 들어감(하던 것 먼저)
@@ -463,14 +463,14 @@ function villOpen() {
   villClose();
   const v = view;
   vill = openVillage({ n: spot?.n || 1, me: () => myLinkMe(false), view: () => (view === v && v?.isOut() ? v : null), hidden: (id) => !!plazaApi.people?.().get(id)?.hid, onCount: () => setPlace(), onSay: (p, m) => hearSay(p, m, 'v:' + p.id) });
-  if (mode === 'model') plazaApi.chat?.setHost(chatHost()); // 모델 하우스는 집 안에선 채팅이 없지만 마을에선 됨
+  if (mode === 'model' || mode === 'walk') plazaApi.chat?.setHost(chatHost()); // 모델 하우스는 집 안에선 채팅이 없지만 마을에선 됨
   plazaApi.sendInfo?.(); // 👥 목록에 '마을 산책 중'
 }
 function villClose(quiet = false) {
   if (!vill) return;
   vill.close(); vill = null;
   if (quiet) return;
-  if (mode === 'model') plazaApi.chat?.setHost(null);
+  if (mode === 'model' || mode === 'walk') plazaApi.chat?.setHost(null);
   plazaApi.sendInfo?.();
 }
 async function swapDoor(way) {
@@ -506,6 +506,7 @@ function setHelp(editing = false) {
     : editing
     ? (t ? '가구 고르기 → 놓을 곳 누르기 → ✔ 놓기 · 놓인 가구를 누르면 다시 들기' : '가구를 골라 놓을 곳을 클릭 · R 돌리기 · 놓인 가구를 클릭하면 다시 들기 · Esc 내려놓기 취소')
     : view?.isOut() && placeNow?.startsWith('⛸️') ? (t ? '⛸️ 누른 곳으로 미끄러져 가요 · 🏒 퍽을 누르면 달려가 부딪쳐요' : '⛸️ WASD로 밀기 · Space 힘주기 · 🏒 몸으로 부딪쳐 퍽을 골대에! · 🚂 친구 옆에서 E')
+    : view?.isOut() && mode === 'walk' ? (t ? '끌어서 돌리기 · 누른 곳으로 걷기 · 이웃 집 문을 누르면 가 봐요' : '클릭하거나 WASD로 걷기 · 이웃 집 문을 클릭하면 가 봐요')
     : view?.isOut() ? (t ? '끌어서 돌리기 · 누른 곳으로 걷기 · 내 집 문을 누르면 들어가요' : '클릭하거나 WASD로 걷기 · 집 문을 클릭하면 들어가요')
     : (t ? '끌어서 돌리기 · 두 손가락으로 가까이/멀리 · 누른 곳으로 걷기' : '끌어서 돌리기 · 휠 가까이/멀리 · 클릭하거나 WASD로 걷기 · 현관문을 클릭하면 마을로');
 }
@@ -1172,21 +1173,24 @@ const sayGot = new Map(), petGot = new Map();
 
 async function enter() {
   if (inHome || moving) return;
-  if (!account.loggedIn) { hud.toast('🔒 로그인하면 내 집을 가질 수 있어요', 2200); return; }
   const why = busyWhy();
   if (why) { hud.toast(why, 2200); return; }
+  if (!account.loggedIn) { await walkIn(); return; } // 손님 = 마을만
   if (!account.home) {
     const r = await loadHome();
     if (r.status !== 'ok') { hud.toast(r.status === 'guest' ? '🔒 로그인하면 내 집을 가질 수 있어요' : '잠깐 연결이 안 돼요. 다시 눌러 주세요', 2200); return; }
   }
   const plan = HOUSE_PLANS.find((p) => p.id === account.home?.house);
-  if (!plan) { // 집이 없음 → 부동산으로
-    hud.toast('🏢 아직 집이 없어요 · 섬의 부동산에서 살 수 있어요', 2400);
-    addon('realty')?.spots?.realestate?.();
-    return;
-  }
+  if (!plan) { await walkIn(); return; } // 집이 없음 → 마을만 (집 사기는 섬 부동산)
   await go(plan, 'own');
 }
+// 🏘️ 집 없는 사람·손님: 광장에서 바로 마을 길로 (12/22 사용자, village.md 24장) — 집 안을 거치지 않음
+async function walkIn() {
+  await go(HOUSE_PLANS[0], 'walk');
+  if (inHome && mode === 'walk') hud.toast(account.loggedIn ? '🏘️ 섬 부동산에서 집을 사면 이 마을에 내 집이 생겨요' : '🏘️ 겨울 마을에 왔어요 · 로그인하면 여기에 내 집도 가질 수 있어요', 3200);
+}
+// 마을이 둘 이상이면 지금 집에 있는 사람이 가장 많은 마을로 (같으면 앞 번호)
+const busyVillage = () => { const n = {}; for (const c of claims().values()) n[c.n] = (n[c.n] || 0) + 1; return +(Object.keys(n).sort((a, b) => n[b] - n[a] || a - b)[0] || 1); };
 // 🏡 모델 하우스 구경 (부동산 창 [👀 들어가 보기]) — 안 산 집도 혼자 들어가 걸어 보기 · 손님도 됨 · 내 집이면 그냥 내 집으로
 async function visit(id) {
   if (inHome || moving) return;
@@ -1206,17 +1210,17 @@ async function go(plan, m) {
   if (!cover) build();
   if (m === 'own') { hostCode = makeHomeCode(); admit.clear(); invited.clear(); invSent.clear(); for (const id of [...knocks.keys()]) dropKnock(id); } // 🚪 이번에 들어간 집 코드 (광장 상태 칸 'hc' → 친구 [🚪 놀러 가기])
   if (plazaApi.seat?.()) plazaApi.unseat?.(); // 탁구대 자리에서 내려옴
-  cover.querySelector('.hm-name').textContent = `${m === 'model' ? '🏡 모델 하우스' : '🏠'} ${plan.name} · ${SIZE_NAME[plan.size]}`;
+  cover.querySelector('.hm-name').textContent = m === 'walk' ? '🏘️ 겨울 마을' : `${m === 'model' ? '🏡 모델 하우스' : '🏠'} ${plan.name} · ${SIZE_NAME[plan.size]}`;
   renderBtnName();
   cover.querySelector('.hm-exit').textContent = m === 'model' ? '🏢 부동산으로' : '🚪 광장으로';
-  cover.classList.toggle('model', m === 'model');
+  cover.classList.toggle('model', m === 'model' || m === 'walk'); cover.classList.toggle('walk', m === 'walk');
   cover.classList.toggle('visit', m === 'visit');
   cover.classList.toggle('hosting', m === 'own');
   cover.classList.remove('emo-on', 'ppl-on', 'outside', 'can-out'); setNear(null);
   renderGuestsPill();
   if (m === 'own' && !account.furn) loadFurn().catch(() => {}); // ✏️ 꾸미기 목록 미리
   const t0 = performance.now();
-  keyShut(m === 'model' ? '모델 하우스 문을 여는 중…' : m === 'visit' ? '친구 집 문을 여는 중…' : '우리 집 문을 여는 중…'); // 🔑 열쇠 화면이 먼저 덮음
+  keyShut(m === 'walk' ? '겨울 마을로 가는 중…' : m === 'model' ? '모델 하우스 문을 여는 중…' : m === 'visit' ? '친구 집 문을 여는 중…' : '우리 집 문을 여는 중…'); // 🔑 열쇠 화면이 먼저 덮음
   playUI('click');
   await wait(260);
   if (performance.now() - cutAt < 4000) { cover.classList.remove('on', 'key-shut'); if (link) closeLink(); hostCode = null; vis = null; mode = 'own'; moving = false; return; }
@@ -1229,6 +1233,7 @@ async function go(plan, m) {
   homesAll = homes;
   if (m === 'own' && account.home?.lot) { const on = plazaApi.online?.() || new Set(); spot = pickSpot(account.home.lot, claims(), new Set(homesAll.filter((h) => on.has(h.nick)).map((h) => h.lot))); }
   else if (m === 'visit' && vis?.home?.lot) spot = { n: vis.home.dong, lot: vis.home.lot };
+  else if (m === 'walk') spot = { n: busyVillage() };
   const spotT = performance.now();
   plazaApi.sendInfo?.(); // 다른 사람에게 '🏠 집에 있음' + 자리
   try {
@@ -1246,7 +1251,7 @@ async function go(plan, m) {
       const me = plazaApi.myId?.() || '';
       if ([...(plazaApi.people?.().values() || [])].some((p) => spotKey(p.vl) === spotKey(spot) && p.id < me)) { spot = pickSpot(account.home.lot, claims()); plazaApi.sendInfo?.(); }
     }
-    const land = { lot: spot?.lot, nick: m === 'own' ? myNick() : m === 'visit' ? vis.home.nick : '', homes: villageHomes() };
+    const land = { walk: m === 'walk', lot: spot?.lot, nick: m === 'own' ? myNick() : m === 'visit' ? vis.home.nick : '', homes: villageHomes() };
     clearInterval(landT); landT = setInterval(refreshVillage, 3000); // 🏘️ 접속·나감에 맞춰 문패·불빛 (받은 광장 명단만 봄 = 보내는 것 없음)
     // 들어갈 때마다 새 그림판 (나올 때 그래픽 연결을 완전히 놓아서, 같은 그림판은 다시 못 씀)
     const cv = document.createElement('canvas'); cv.className = 'hm-cv';
@@ -1260,16 +1265,17 @@ async function go(plan, m) {
     setPov(false);
     view.start();
     if (m === 'own') openLink(hostCode, true); // 🚪 친구가 올 수 있게 집 채널을 엶
-    if (m !== 'model') plazaApi.chat?.setHost(chatHost()); // 💬 빠른 채팅 줄을 집 화면으로
+    if (m !== 'model' && m !== 'walk') plazaApi.chat?.setHost(chatHost()); // 💬 빠른 채팅 줄을 집 화면으로
     if (m === 'visit') { onPeople(people); link?.send({ k: 'pq' }); } // 손님: 문 앞에서 이미 받은 명단 (주인이 없으면 기다리기 시작) + 이제 화면이 있으니 '다들 어디 있어요?' (들어오는 중에 온 자리는 그릴 화면이 없어 버려졌음)
     keyStep(3); await ok(view.loaded()); // 🏘️ 마을·바깥 배경까지 다 지음
     keyStep(4); await ok(view.warm()); // 그림 준비(셰이더) + 첫 화면 몇 장
+    if (m === 'walk') { if (!view.goOut()) throw new Error('마을 없음'); refreshVillage(); villOpen(); for (let i = 0; i < 4; i++) await ok(new Promise((r) => requestAnimationFrame(r))); } // 🏘️ 막 뒤에서 바로 마을 길로
     keyStep(5);
     refreshVillage(); outUI(); // 🚶 마을을 다 지었으면 [마을로 나가기]
   } catch (e) {
     if (no !== goN) return; // ⚡ 빠른 매치 등으로 이미 나감
     console.error(e);
-    hud.toast('집을 불러오지 못했어요. 다시 눌러 주세요', 2400);
+    hud.toast(`${m === 'walk' ? '마을' : '집'}을 불러오지 못했어요. 다시 눌러 주세요`, 2400);
     moving = false;
     await leave(true);
     return;
@@ -1327,16 +1333,16 @@ async function leave(quiet = false, stay = false) {
   else if (!quiet) hud.toast('🏓 광장으로 나왔어요 · 섬 차고 앞', 1800);
 }
 
-// 광장 왼쪽 아래 버튼: 손님은 숨김 · 집이 없으면 '🏠 내 집 사기'
+// 광장 왼쪽 아래 버튼: 집이 있으면 '🏠 내 집' · 손님·집 없는 사람은 '🏘️ 마을 가기' (12/22 사용자)
 let btnKey = '';
 function renderBtn() {
   const b = $('btn-home');
   if (!b) return;
-  const has = account.home?.house, key = !HOME_OPEN || !account.loggedIn /* 🚧 내 집 닫힘이면 숨김 */ ? 'guest' : has ? 'home' : account.home ? 'buy' : 'home';
+  const has = account.home?.house, key = !HOME_OPEN /* 🚧 내 집 닫힘이면 숨김 */ ? 'shut' : !account.loggedIn || (account.home && !has) ? 'walk' : 'home';
   if (key === btnKey) return;
   btnKey = key;
-  b.classList.toggle('hidden', key === 'guest');
-  b.textContent = key === 'buy' ? '🏠 내 집 사기' : '🏠 내 집';
+  b.classList.toggle('hidden', key === 'shut');
+  b.textContent = key === 'walk' ? '🏘️ 마을 가기' : '🏠 내 집';
 }
 $('btn-home')?.addEventListener('click', () => { playUI('click'); enter(); });
 // 🔑 [🏠 내 집]에 마우스를 올리거나 누르는 순간 집 화면 코드를 미리 받아 둠 (열쇠 화면 시간 줄이기)
@@ -1361,19 +1367,19 @@ setInterval(() => { if (backTo && !inHome && !moving && !plazaApi.seat?.() && !p
 async function goBack() {
   const b = backTo; if (!b || inHome || moving) return;
   if (b.m !== 'model' && account.loggedIn && !account.home) await loadHome().catch(() => {});
-  if (b.m !== 'model' && account.home?.house) await enter(); else await visit(b.m === 'model' ? b.id : HOUSE_PLANS[0].id);
-  if (b.out && inHome && !moving && view?.canOut()) swapDoor('out');
+  if (b.m === 'walk' || (b.m !== 'model' && account.home?.house)) await enter(); else await visit(b.m === 'model' ? b.id : HOUSE_PLANS[0].id);
+  if (b.out && inHome && mode !== 'walk' && !moving && view?.canOut()) swapDoor('out');
 }
 registerAddon({
   id: 'home',
   key: 'hm', // 광장 상태 칸 (⚠️ 바꾸지 않기) — 1 = 내 집에 있음
-  state: () => (inHome ? (mode === 'model' ? 2 : mode === 'visit' ? 3 : 1) : null), // 1 = 내 집 · 2 = 🏡 모델 하우스 구경 · 3 = 🚪 친구 집에 놀러 감
+  state: () => (inHome ? (mode === 'model' || mode === 'walk' ? 2 : mode === 'visit' ? 3 : 1) : null), // 1 = 내 집 · 2 = 🏡 모델 하우스 구경 · 3 = 🚪 친구 집에 놀러 감
   clean: (v) => (v === 1 || v === 2 || v === 3 ? v : null),
   away: (p) => !!p.hm, // 광장에서 그 사람 캐릭터를 안 그림
   whoRow: (p) => (p.hm === 1 ? homeRow(p)
     : p.vo ? { where: '🏘️ 겨울 마을 산책 중' } : p.hm === 2 ? { where: '🏡 모델 하우스 구경 중' } : p.hm === 3 ? { where: '🚪 친구 집에 놀러 감' } : null),
   visit,
-  spots: { garage: () => (HOME_OPEN ? plazaApi.walkNear(GARAGE_FRONT, enter) : hud.toast(HOME_CLOSED_MSG, 2200)) }, // 🚗 섬 차고 누르기 = 내 집 가기 (12/22 사용자)
+  spots: { garage: () => (HOME_OPEN ? plazaApi.walkNear(GARAGE_FRONT, enter) : hud.toast(HOME_CLOSED_MSG, 2200)) }, // 🚗 섬 차고 누르기 = 내 집 가기 (12/22 사용자) · 집이 없으면 마을로
   yieldTo: () => { // ⚡ 빠른 매치 GO 등 다른 일이 화면을 가져갈 때
     cutAt = performance.now();
     if (!inHome) return;

@@ -254,6 +254,7 @@ html.lite-glass .hm-deco { backdrop-filter: none; -webkit-backdrop-filter: none;
 .hm-out { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: calc(max(18px, env(safe-area-inset-bottom)) + 62px); height: 46px; padding: 0 20px; border-radius: 999px; border: 0; cursor: pointer; display: none;
   font: 700 16px var(--font-ui); color: #fff; background: linear-gradient(135deg, #5b8fe0, #2f62b8); box-shadow: 0 6px 18px rgba(30,60,130,.35); }
 .home-cover.can-out .hm-out { display: block; }
+.home-cover.walk .hm-out { display: none; } /* 🏘️ 집 없이 마을만 */
 .hm-out:hover, .hm-near:hover { filter: brightness(1.06); }
 .hm-near { position: absolute; left: 50%; bottom: calc(max(26px, env(safe-area-inset-bottom)) + 92px); transform: translateX(-50%); height: 50px; padding: 0 24px; border-radius: 999px; border: 0; cursor: pointer; display: none; white-space: nowrap;
   font: 700 17px var(--font-ui); color: #22304f; background: #fff; box-shadow: 0 6px 20px rgba(20,30,60,.3); }

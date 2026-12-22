@@ -23,10 +23,11 @@ function plateSprite(text, me) {
 const BUDGET = 14; // 한 장면에 마을 짓기에 쓰는 시간(ms)
 
 /* → Promise<{ setTime(kind, now), tick(now, dt), draw(ren, camera), scene, … }> · alive() = false면 짓다가 그만둠(null) */
+// land.walk = 🏘️ 집 없이 마을만 걷기(광장에서 바로) → 내 집 자리를 비우지 않고 이웃 집으로
 // land = { lot, nick, homes: [{lot, house, nick, on}] } — 이 집 땅 · 문패 이름 · 마을 사람들 (village/allot.js) · on = 접속 중(창이 조금 더 밝음)
 export async function buildHomeWinter(planId, start, alive = () => true, land = {}) {
-  const plan = HOUSE_PLANS.find((p) => p.id === planId) || HOUSE_PLANS[0], mine = { lot: goodLot(land.lot, plan.id) ? land.lot : HOME_LOT[(plan.size || 1) - 1], id: plan.id };
-  const owners = new Map((land.homes || []).filter((h) => h && goodLot(h.lot, h.house) && h.lot !== mine.lot).map((h) => [h.lot, h]));
+  const plan = HOUSE_PLANS.find((p) => p.id === planId) || HOUSE_PLANS[0], mine = land.walk ? null : { lot: goodLot(land.lot, plan.id) ? land.lot : HOME_LOT[(plan.size || 1) - 1], id: plan.id };
+  const owners = new Map((land.homes || []).filter((h) => h && goodLot(h.lot, h.house) && h.lot !== mine?.lot).map((h) => [h.lot, h]));
   const scene = new THREE.Scene(), sky = makeSky(scene, start), snow = snowfall(); scene.add(snow);
   const job = buildWinterVillage(scene, mine, owners);
   let r = job.next();
@@ -39,12 +40,12 @@ export async function buildHomeWinter(planId, start, alive = () => true, land = 
   }
   const world = r.value;
   // 내 집 그림자: 눈에는 안 보이고 눈밭에 그림자만 드리우는 가벼운 집
-  { const P = new Pile(); liteHouse(P, 'm', plan.id, world.home, { seed: 1, withGarage: true });
+  if (mine) { const P = new Pile(); liteHouse(P, 'm', plan.id, world.home, { seed: 1, withGarage: true });
     const g = mergeGeometries(P.k.get('m')); for (const l of P.k.values()) l.forEach((q) => q.dispose());
     const o = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); o.castShadow = true; o.matrixAutoUpdate = false; scene.add(o); }
   // 🚶 밖에 나갔을 때 보는 내 집: 이웃 집과 같은 가벼운 겉모습 (안에 있을 땐 진짜 집을 그리므로 숨김)
   const shell = new THREE.Group(); shell.visible = false; scene.add(shell);
-  { const P = new Pile(); liteHouse(P, 'm', plan.id, world.home, { seed: 1, withGarage: true });
+  if (mine) { const P = new Pile(); liteHouse(P, 'm', plan.id, world.home, { seed: 1, withGarage: true });
     for (const [k, gs] of P.k) { const o = new THREE.Mesh(mergeGeometries(gs), k === 'glow' ? world.glow : new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON })); gs.forEach((q) => q.dispose()); if (k === 'glow' && land.nick) brighten(o.geometry.attributes.color.array); o.receiveShadow = k !== 'glow'; o.matrixAutoUpdate = false; shell.add(o); } }
   // 🪧 문패: 사람이 사는 집 우편함 위에 이름 (가까이 가면 보임)
   const plates = new Map(); // 땅 → 문패
@@ -54,17 +55,17 @@ export async function buildHomeWinter(planId, start, alive = () => true, land = 
     if (!nick) return;
     const s = plateSprite(`${nick}의 집`, me); s.userData.nick = nick; s.position.copy(world.posts[lot]); s.visible = false; scene.add(s); plates.set(lot, s);
   };
-  if (land.nick) plate(mine.lot, land.nick, true);
+  if (mine && land.nick) plate(mine.lot, land.nick, true);
   // 들어온 뒤 바뀐 것: 문패·불빛은 바로, 집 모양은 다음에 들어올 때 (마을이 한 덩어리라 다시 짓지 않음)
   const setHomes = (homes) => {
-    const by = new Map(homes.filter((h) => goodLot(h.lot, h.house) && h.lot !== mine.lot).map((h) => [h.lot, h]));
-    for (const l of LOTS) if (l.id !== mine.lot) plate(l.id, by.get(l.id)?.nick, false);
+    const by = new Map(homes.filter((h) => goodLot(h.lot, h.house) && h.lot !== mine?.lot).map((h) => [h.lot, h]));
+    for (const l of LOTS) if (l.id !== mine?.lot) plate(l.id, by.get(l.id)?.nick, false);
     world.setLit([...by.values()].filter((h) => h.on).map((h) => h.lot));
   };
   setHomes(land.homes || []);
   sky.bind(world);
   // 집 좌표 → 마을 좌표
-  const toVillage = world.home.clone().multiply(new THREE.Matrix4().makeTranslation(0, FLOOR, 0)).multiply(new THREE.Matrix4().makeRotationY(-world.homeYaw));
+  const toVillage = (world.home || new THREE.Matrix4()).clone().multiply(new THREE.Matrix4().makeTranslation(0, FLOOR, 0)).multiply(new THREE.Matrix4().makeRotationY(-(world.homeYaw || 0)));
   const cam = new THREE.PerspectiveCamera(); cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = false;
   const size = new THREE.Vector2();
   return {

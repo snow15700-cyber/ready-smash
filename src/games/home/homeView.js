@@ -17,7 +17,7 @@ import { createHomeCats } from './homeCat.js';
 import { buildRoof } from './roofs.js';
 import { makeArrive } from './homeArrive.js';
 import { HOME_SPEED, alongPath, restPath } from './homeWalk.js';
-import { villageRules, groundHit, placeName, GATE } from '../village/walk.js';
+import { villageRules, groundHit, placeName, GATE, gateSpot } from '../village/walk.js';
 import { walkY } from '../village/map.js';
 import { createSledRide, DOWN_YAW } from '../village/sledRide.js';
 import { createPuckPlay } from '../village/puckPlay.js';
@@ -471,14 +471,15 @@ export function createHomeView(canvas, o) {
   const turnTo = (a) => { cam.yaw += a; st.yaw += a; };
   const moveMe = (to) => { for (const m of [me.group, blob, mark]) to.add(m); st.path = []; keys.clear(); mark.visible = false; petGo = null; doorGo = null; cam.init = false; };
   function goOut() {
-    if (out || !canOut()) return false;
+    const G = o.land?.walk && village ? gateSpot() : null; // 🏘️ 집 없이 마을만
+    if (out || !(G || canOut())) return false;
     const f = new THREE.Vector3(door.x + door.nx * 1.15, 0, door.z + door.nz * 1.15).applyMatrix4(village.toVillage); // 문 앞
-    const e = new THREE.Euler().setFromRotationMatrix(village.toVillage, 'YXZ').y, R2 = (village.rules ||= villageRules(village.world.boxes)), p = R2.nearest(f.x, f.z);
+    const e = new THREE.Euler().setFromRotationMatrix(village.toVillage, 'YXZ').y, R2 = (village.rules ||= villageRules(village.world.boxes)), p = R2.nearest(G ? G.x : f.x, G ? G.z : f.z);
     if (!p) return false;
-    out = { front: p, turn: e, y: walkY(...p), dist: cam.dist };
+    out = { front: G ? [1e6, 1e6] : p, turn: e, y: walkY(...p), dist: cam.dist };
     moveMe(village.scene);
     st.x = p[0]; st.z = p[1]; turnTo(e);
-    st.yaw = Math.atan2(-door.nx, -door.nz) + e; cam.yaw = st.yaw; cam.pitch = cam.fp ? 0 : 0.3; if (!cam.fp) cam.dist = OUT_DIST; else cam.saved = OUT_DIST;
+    st.yaw = G ? G.yaw : Math.atan2(-door.nx, -door.nz) + e; cam.yaw = st.yaw; cam.pitch = cam.fp ? 0 : 0.3; if (!cam.fp) cam.dist = OUT_DIST; else cam.saved = OUT_DIST;
     rules = R2; village.shell.visible = true;
     sled ||= createSledRide({
       scene: village.scene, me: { st, y: 0, lean: 0 }, others, nearest: (x, z) => R2.nearest(x, z), myId: () => o.myId?.() || '', send: (m) => o.onSled?.send(m), count: () => o.onSled?.count() || 0,
