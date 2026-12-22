@@ -829,6 +829,8 @@ function resize() {
     cam.aspect = w / h; cam.updateProjectionMatrix(); U.uAsp.value = w / h;
     const st = document.documentElement.style, ps = Math.max(s, 158 / 276), pw2 = 276 * ps, ph2 = 540 * ps;
     let px = x + 1378 * s - pw2 / 2, py = y + 1046 * s - ph2; px = Math.min(px, w - pw2 - 8);
+    const short = w > h && h < 520; if (short) { px = w - pw2 - 8 - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sar')) || 0); py = h - ph2 + 10; } // 휴대폰 가로: 옆 차로를 안 가리게 오른쪽 끝에
+    document.body.classList.toggle('short', short); document.documentElement.style.setProperty('--sw', px + 'px');
     const us = Math.min((h * 0.86) / ph2, (w * 0.86) / pw2, 1.75);
     st.setProperty('--s', ps); st.setProperty('--px', px + 'px'); st.setProperty('--py', py + 'px'); st.setProperty('--top', Math.max(0, y) + 'px');
     const tx = w / h < 1.3 ? w / 2 : w * 0.74; st.setProperty('--us', us); st.setProperty('--ux', (tx - px - pw2 / 2) + 'px'); st.setProperty('--uy', (h * 0.95 - py - ph2) + 'px');

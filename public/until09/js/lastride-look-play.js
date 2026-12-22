@@ -331,7 +331,7 @@ async function closing(E, extra) { // 마지막 문장 → 엔딩 이름
 }
 
 /* ───────── 운전 ───────── */
-const move = k => { if (S.v > 2 && S.signal && !S.dodge) { const l = S.lane; S.lane = Math.max(0, Math.min(3, l + k)); if (l !== S.lane) A.skid(S.slide ? 1 : .5); } };
+const move = k => { if (!hold && S.v > 2 && S.signal && !S.dodge) { const l = S.lane; S.lane = Math.max(0, Math.min(3, l + k)); if (l !== S.lane) A.skid(S.slide ? 1 : .5); } };
 function step(dt) {
     S.t += dt; for (let i = 0; i < S.wait.length; i++) if (S.wait[i][0]()) { S.wait.splice(i, 1)[0][1](); i--; }
     const left = S.stop - S.d, halt = !S.go && S.name !== 'last', want = halt ? Math.min(S.top, Math.sqrt(Math.max(0, left) * 5.2)) : S.top;
@@ -377,7 +377,7 @@ function roll(c, dt) {
 
 addEventListener('keydown', e => { if (e.repeat) return; if (e.code === 'ArrowLeft' || e.code === 'KeyA') move(-1); if (e.code === 'ArrowRight' || e.code === 'KeyD') move(1); const n = '123'.indexOf(e.key), o = $('opts').children.length || $('spots').children.length; if (n >= 0 && e.key && n < o) S.pick(n); });
 $('cv').addEventListener('pointerdown', e => move(e.clientX < innerWidth / 2 ? -1 : 1));
-document.querySelectorAll('[data-scene]').forEach(b => b.onclick = () => { b.blur(); paused = false; $('card').classList.remove('on'); $('end').classList.remove('on'); $('fade').classList.remove('on'); go(b.dataset.scene); });
+document.querySelectorAll('[data-scene]').forEach(b => b.onclick = () => { b.blur(); toWide(); paused = false; $('card').classList.remove('on'); checkTurn(); $('end').classList.remove('on'); $('fade').classList.remove('on'); go(b.dataset.scene); });
 function go(n) { if (n === 'end3') { G.route = 'shelter'; G.jump = 1; n = 'last'; } if (n === 'end1' || n === 'end2') { G.route = 'home'; G.honest = n === 'end1' ? 2 : 0; G.arr = G.arr || 1392; n = 'room'; } if (n === 'end4') { G.route = 'parents'; G.mom = 'call'; G.love = Q.get('love') !== '0'; G.item = Q.get('item') || 'tangerine'; G.arr = G.arr || 1407; n = 'table'; } start(n); }
 $('again').onclick = () => { newGame(); $('end').classList.remove('on'); $('fade').classList.remove('on'); start('office'); };
 $('skip').textContent = '건너뛰기'; $('skip').onclick = () => { $('skip').blur(); start('city'); };
@@ -387,10 +387,18 @@ const mute = () => { $('mute').textContent = A.muted ? '🔇' : '🔊'; }; mute(
 let paused = false;
 const c0 = L.startCard; $('c-title').textContent = $('title').textContent = c0.title; $('c-sub').textContent = c0.subtitle; $('c-ear').textContent = c0.earphone; $('go').textContent = c0.startBtn;
 if (FREEZE == null && !Q.has('scene')) { paused = true; $('card').classList.add('on'); }
-$('go').onclick = () => { A.start(); paused = false; $('card').classList.remove('on'); newGame(); start('office'); };
+/* 휴대폰은 가로로: 세로면 안내를 띄우고 게임을 멈춤. 안드로이드는 전체 화면 + 저절로 가로, 아이폰은 직접 돌려야 함 */
+let hold = false, tallOk = false;
+const TOUCH = matchMedia('(pointer: coarse)').matches, canLock = !!(document.documentElement.requestFullscreen && screen.orientation && screen.orientation.lock);
+async function toWide() { if (!TOUCH || tallOk || !canLock) return; try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('landscape'); setTimeout(() => { if (hold) $('turn').classList.add('byhand'); }, 1500); } catch (e) { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); $('turn').classList.add('byhand'); } }
+function checkTurn() { const h = TOUCH && !tallOk && innerHeight > innerWidth && !$('card').classList.contains('on'); if (h === hold) return; hold = h; $('turn').classList.toggle('on', h); A.hold(h); }
+$('turn').classList.toggle('byhand', !canLock); $('t-wide').onclick = toWide; $('t-tall').onclick = () => { tallOk = true; checkTurn(); }; addEventListener('resize', checkTurn);
+$('go').onclick = () => { toWide(); A.start(); paused = false; $('card').classList.remove('on'); newGame(); start('office'); checkTurn(); };
+const has = (i, c) => $(i).classList.contains(c);
 let last = 0, fn = 0, ft = 0, mm = '';
 function show() {
     if (S.pullT) { const q = S.t - S.pullT; S.pull = q < .09 ? q / .09 : q < .24 ? 1 : Math.max(0, 1 - (q - .24) / .14); }
+    $('phone').classList.toggle('far', has('lock', 'on') || has('noti', 'on') || (has('phone', 'calling') && !has('reply', 'on'))); // 위쪽도 봐야 할 땐(잠금·알림·통화) 덜 당김
     V.wreck(S.e); V.frame(S); if (S.r && S.name === 'last') { const dx = S.r.turn > .0005 ? V.phoneDx(S.r.turn) : 0; $('phone').style.translate = dx ? (dx > 0 ? dx : 3 * innerWidth) + 'px 0' : ''; if ($('spots').children.length) placeSpots(); } A.update(S); if ($('spots').children.length) placeSpots();
     const m = Math.min(1439, BASE[S.name] + G.pen + Math.floor(S.t / 12) + (S.skip || 0)), tx = `${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; if (tx !== mm) $('ph-time').textContent = mm = clock = tx;
     const lit = S.v > .5 && (!S.lm || S.lm[1] > .3) && ['city', 'out', 'cross', 'bridge'].includes(S.name); if (lit !== S.lit) $('glint').style.opacity = (S.lit = lit) ? 1 : 0; if (lit) $('glint').style.transform = `translateY(${((S.d % 40) / 40 * 5.2 - 1.6) * 100}%)`; // 유리에 가로등이 스쳐 감
@@ -398,7 +406,7 @@ function show() {
     if ($('call').classList.contains('on')) { const c = S.callT ? S.t - S.callT | 0 : -1; $('call-t').textContent = $('call').classList.contains('in') ? '전화가 왔어요' : c < 0 ? '전화 거는 중…' : `00:${String(c).padStart(2, '0')}`; }
 }
 function loop(now) {
-    const raw = (now - last) / 1000; last = now; if (!paused) step(Math.min(0.05, raw)); show();
+    const raw = (now - last) / 1000; last = now; if (!paused && !hold) step(Math.min(0.05, raw)); show();
     fn++; ft += raw; if (ft > 1) { const i = V.renderer.info.render; $('perf').textContent = `${Math.round(fn / ft)}fps · 그리기 ${i.calls}번 · 삼각형 ${(i.triangles / 1000).toFixed(1)}천`; fn = ft = 0; }
     requestAnimationFrame(loop);
 }
@@ -408,6 +416,6 @@ newGame(); window.__look = { get S() { return S; }, get G() { return G; }, rende
     if (Q.has('honest')) G.honest = +Q.get('honest'); if (Q.has('item')) G.item = Q.get('item');
     go([...ORDER, 'shut', 'end1', 'end2', 'end3', 'end4'].includes(Q.get('scene')) ? Q.get('scene') : 'office');
     if (FREEZE != null) { const n0 = run; for (let i = 0; i < FREEZE * 30 && run === n0; i++) { step(1 / 30); for (let k = 0; k < 8; k++) await 0; } show(); setTimeout(show, 1200); document.body.dataset.ready = '1'; return; }
-    requestAnimationFrame(t => { last = t; loop(t); document.body.dataset.ready = '1'; });
+    checkTurn(); requestAnimationFrame(t => { last = t; loop(t); document.body.dataset.ready = '1'; });
 })();
 })();

@@ -43,7 +43,8 @@ function start() { // 처음 누른 순간에 부름
     { const g = L.hum = gain(0); osc('sine', 100, g); osc('sine', 200.6, gain(.4, g)); osc('triangle', 50, gain(.5, g)); }
     ac.onstatechange = null; scene(cur);
 }
-document.addEventListener('visibilitychange', () => { if (ac) { if (document.hidden) { ac.suspend(); song && song.el.pause(); } else { ac.resume(); song && song.el.play().catch(() => {}); } } });
+let held = false; const hold = on => { held = on; if (!ac) return; if (on) { ac.suspend(); song && song.el.pause(); } else { ac.resume(); song && song.el.play().catch(() => {}); } }; // 세로로 돌려 멈춘 동안
+document.addEventListener('visibilitychange', () => { if (ac) { if (document.hidden) { ac.suspend(); song && song.el.pause(); } else if (!held) { ac.resume(); song && song.el.play().catch(() => {}); } } });
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, start, { capture: true });
 
 function scene(n) {
@@ -80,6 +81,7 @@ const thump = (k, f, at = 0) => { tone('sine', f, f * .6, k, .006, .12, at); bur
 function farHorn() { const p = ac.createStereoPanner ? ac.createStereoPanner() : null, lp = filt('lowpass', 750, .7, p || bed); if (p) { p.pan.value = Math.random() * 1.6 - .8; p.connect(bed); } const n = Math.random() < .5 ? 1 : 2, f = 330 + Math.random() * 90; for (let i = 0; i < n; i++) { tone('square', f, 0, .018, .03, .35 + Math.random() * .4, i * .5, lp); tone('square', f * 1.26, 0, .014, .03, .35, i * .5, lp); } }
 const on = f => (...a) => { if (ac && ac.state === 'running' && !hushed) f(...a); };
 const api = {
+    hold,
     SONG, get song() { return song && { t: song.el.currentTime, paused: song.el.paused, g: song.g.gain.value }; },
     msg: on(() => { for (const k of [0, .16]) { tone('sine', 168, 0, .05, .01, .09, k); burst('lowpass', 420, 2, .05, .01, .08, k, 0, 1); } tone('sine', 784, 0, .035, .006, .3, .02); tone('sine', 1175, 0, .026, .006, .45, .11); }), // 거치대에서 드르륵 + 알림
     send: on(() => tone('sine', 520, 900, .035, .01, .13)),
