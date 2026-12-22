@@ -6,6 +6,7 @@
    ========================================== */
 let currentCarIndex = 0;
 let selectedTheme = 'morning';
+let storySel = false;   // ❄️ '마지막 퇴근길'을 골라 둠 (selectedTheme은 그대로 — 기록·랭킹·음악 표에 없는 이야기 코스라 따로)
 
 // 코스별 제목 · 시계 · 기다리는 사람
 const COURSE_INFO = {
@@ -35,7 +36,13 @@ function updateLobbyUI() {
     document.getElementById('lobbyPetTime').textContent = !userData.pet ? ''
         : pt >= 1 ? `${PET_EMOJI[userData.pet]} ${josaWa(petDisplayName(userData.pet))} 함께한 시간 ${fmtPetTime(pt)}`
         : `${PET_EMOJI[userData.pet]} ${josaWa(petDisplayName(userData.pet))} 첫 주행을 기다리는 중`;
-    document.getElementById('startBtn').disabled = !userData.ownedCars.includes(car.id);
+    if (storySel) {
+        document.getElementById('lobbyTitle').textContent = '마지막 퇴근길';
+        document.getElementById('lobbyWho').textContent = '내일이 오지 않는 저녁, 너에게 가는 길';
+        document.getElementById('lobbyGoSub').textContent = '마지막 퇴근길 · 약 9분';
+        document.getElementById('lsub-course').textContent = '마지막 퇴근길';
+    }
+    document.getElementById('startBtn').disabled = !storySel && !userData.ownedCars.includes(car.id);
     ['course', 'car', 'pet'].forEach(k => document.getElementById('ltab-' + k).classList.toggle('sel', k === lobbyTab));
     renderLobbyPanel();
     refreshLobbyCar();
@@ -50,11 +57,11 @@ function renderLobbyPanel() {
             const nc = (ci.neon ? ' neon' : '') + (ci.cls ? ' ' + ci.cls : '');   // 네온 출근길: 네온 상자 (출근길 아래 칸) · cls = 코스가 정한 덧붙일 모양
             if (courseLocked(k)) return `<button type="button" class="lb-card locked${nc}" onclick="selectTheme('${k}')"><i class="sw" style="background:${ci.swatch}"></i><b><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg> ${COURSE_NAMES[k]}</b><span>${ci.lockText(true)}</span></button>`;
             const rec = ci.recText ? ci.recText() : ci.endlessOnly ? (eb >= 60 ? `<svg class="ic" aria-hidden="true"><use href="#i-infinity"/></svg> ${eb.toFixed(1)}s` : best > 0 ? `최고 ${best.toFixed(1)}s` : '기록 없음') : best >= 60 ? (eb >= 60 ? `<svg class="ic" aria-hidden="true"><use href="#i-infinity"/></svg> ${eb.toFixed(1)}s` : '클리어 ✓') : best > 0 ? `최고 ${best.toFixed(1)}s` : '기록 없음';
-            return `<button type="button" class="lb-card${nc} ${k === selectedTheme ? 'sel' : ''}" onclick="selectTheme('${k}')"><i class="sw" style="background:${ci.swatch}"></i><b>${COURSE_NAMES[k]}</b><span>${ci.level} · ${rec}</span></button>`;
+            return `<button type="button" class="lb-card${nc} ${k === selectedTheme && !storySel ? 'sel' : ''}" onclick="selectTheme('${k}')"><i class="sw" style="background:${ci.swatch}"></i><b>${COURSE_NAMES[k]}</b><span>${ci.level} · ${rec}</span></button>`;
         }).join('') + storyCard() + '</div>';
         // 모드 선택: 일반(60초) / 무한모드 (그 코스를 클리어해야 열림)
         const open = endlessUnlocked(selectedTheme), eb = userData.endlessBest[selectedTheme] || 0;
-        html += `<div class="lb-mode" role="radiogroup" aria-label="모드">
+        html += storySel ? '<div class="lb-mode"><div class="lb-modebtn sel" style="grid-column:1/-1;cursor:default;text-align:center">스토리 모드<small>고르는 답에 따라 엔딩이 달라져요</small></div></div>' : `<div class="lb-mode" role="radiogroup" aria-label="모드">
             ${COURSE_INFO[selectedTheme].endlessOnly ? '' : `<button type="button" role="radio" aria-checked="${!endlessMode}" class="lb-modebtn ${!endlessMode ? 'sel' : ''}" onclick="setEndless(false)">일반 모드<small>${COURSE_INFO[selectedTheme].normalText || '60초 버티기'}</small></button>`}
             <button type="button" role="radio" aria-checked="${endlessMode}" class="lb-modebtn ${endlessMode ? 'sel endless' : ''} ${open ? '' : 'locked'}"${COURSE_INFO[selectedTheme].endlessOnly ? ' style="grid-column:1/-1"' : ''} onclick="setEndless(true)">${open ? '<svg class="ic" aria-hidden="true"><use href="#i-infinity"/></svg> 무한모드' : '<svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg> 무한모드'}<small>${open ? (COURSE_INFO[selectedTheme].endlessOnly ? (eb >= 60 ? `내 기록 ${eb.toFixed(1)}s · 곡이 돌 때마다 빨라져요` : '곡이 한 바퀴 돌 때마다 빨라져요') : eb >= 60 ? `내 기록 ${eb.toFixed(1)}s` : (COURSE_INFO[selectedTheme].endlessText || '지각해도 계속 달려요')) : `${COURSE_NAMES[selectedTheme]} 클리어하면 열려요`}</small></button>
         </div>`;
@@ -89,10 +96,14 @@ function renderLobbyPanel() {
     panel.innerHTML = html;
 }
 
-// ❄️ 5번째 '마지막 퇴근길' = 이야기 코스 (누구나 바로, 12/22 사용자 확정): 고르는 게 아니라 누르면 그 화면으로. 못 본 엔딩은 이름을 숨기고 ●○로 몇 개인지만
+// ❄️ 5번째 '마지막 퇴근길' = 이야기 코스 (누구나 바로, 12/22 사용자 확정): 카드를 누르면 고르고, 아래 [출발!]을 누르면 그 화면으로(startRace). 못 본 엔딩은 이름을 숨기고 ●○로 몇 개인지만
 function storyCard() {
     const n = window.Smash ? Smash.ends.length : 0;
-    return `<button type="button" class="lb-card story" onclick="Smash.openStory()"><i class="sn far" aria-hidden="true"></i><i class="sn" aria-hidden="true"></i><i class="cap" aria-hidden="true"></i><b>마지막 퇴근길</b><span class="mode">- 스토리 모드 -</span><span>엔딩 ${n}/4 <i class="dots" aria-hidden="true">${'●'.repeat(n)}${'○'.repeat(4 - n)}</i> · 약 9분</span><span class="go" aria-hidden="true">▶</span></button>`;
+    return `<button type="button" class="lb-card story ${storySel ? 'sel' : ''}" onclick="selectStory()"><i class="sn far" aria-hidden="true"></i><i class="sn" aria-hidden="true"></i><i class="cap" aria-hidden="true"></i><b>마지막 퇴근길</b><span class="mode">- 스토리 모드 -</span><span>엔딩 ${n}/4 <i class="dots" aria-hidden="true">${'●'.repeat(n)}${'○'.repeat(4 - n)}</i></span></button>`;
+}
+function selectStory() {
+    if (storySel || pendingTheme) return;
+    storySel = true; updateLobbyUI();
 }
 
 // ---- 잠긴 코스 (네온 출근길: 다른 코스 2개 클리어하면 열림, COURSE_INFO[k].unlock) ----

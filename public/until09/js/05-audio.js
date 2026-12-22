@@ -314,6 +314,7 @@ function fadeTransition(midAction) {
 // 버튼에서 부르는 함수
 function startRace() {               // 로비 '레이싱 시작' / 결과 '다시 시도하기'
     if (fading || intro || pendingTheme) return;   // 코스를 바꾸는 0.28초 동안엔 출발하지 않음
+    if (storySel && gameState === 'LOBBY') { if (window.Smash) Smash.openStory(); return; }   // ❄️ 마지막 퇴근길
     stopAllMusic(FADE_OUT);
     // 로비에서 출발: 페이드 없이 카메라가 돌아 차 뒤로 붙으며 시작 / 다시 시도하기: 기존 페이드
     if (gameState === 'LOBBY' && player.meshGroup) { startIntro(); return; }
