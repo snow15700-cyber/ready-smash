@@ -1,0 +1,339 @@
+/* ❄️ 마지막 퇴근길 — 새 화면의 이야기·조작 (docs/dev/commute/lastride.md 12-4)
+   글은 28-lastride-script.js(LR_SCRIPT)를 그대로 읽음. 화면은 lastride-look.js(LRLook).
+   /until09/lastride-look.html?scene=city|out|cross|bridge|store|last  &t=초(그 시각에서 멈춤) &pick=1~3(저절로 고르기) &ui=0 &len=1(기획 길이 50초) &q=0.7 */
+(() => {
+'use strict';
+const Q = new URLSearchParams(location.search), $ = i => document.getElementById(i), L = window.LR_SCRIPT, V = window.LRLook, A = window.LRSound;
+const FREEZE = Q.has('t') ? +Q.get('t') : null, AUTO = Q.has('pick') ? +Q.get('pick') - 1 : -1;
+if (Q.get('ui') === '0') document.body.classList.add('noui');
+const ORDER = ['office', 'city', 'out', 'cross', 'bridge', 'store', 'last'], LANES = [-6, -2, 2, 6];
+const LONG = Q.get('len') === '1' ? 620 : 310;                                  // 한 구간 달리는 거리(m). 시안은 절반 길이
+const BASE = { room: 23 * 60 + 40, table: 23 * 60 + 40, office: 17 * 60 + 52, shut: 22 * 60 + 5, city: L.stages[1].baseMin, out: L.stages[2].baseMin, cross: L.crossroad.baseMin, bridge: L.stages[3].baseMin, store: L.store.baseMin, last: L.stages[4].baseMin };
+
+/* ───────── 이어지는 값 ───────── */
+let G, S, run = 0;
+const newGame = () => { G = { honest: 0, mom: 'call', route: 'home', item: '', pen: 0, crash: 0, chat: {} }; for (const k in L.oldChat) G.chat[k] = L.oldChat[k].map(([day, at, side, t, by]) => [t, side, { day, at, by }]); };
+
+/* ───────── 시간: 게임 시간 기준으로 기다리기. 장면이 바뀌면 옛 이야기는 그대로 멈춤 ───────── */
+const until = f => { const id = run; return new Promise(ok => S.wait.push([f, () => id === run && ok()])); };
+const wait = sec => { const t = S.t + sec; return until(() => S.t >= t); };
+
+/* ───────── 폰 ───────── */
+let who = '♥', clock = '';
+const TEAM = L.prologue.chatTitle, SIG = { office: [4, 42], city: [4, 38], out: [3, 34], cross: [3, 31], bridge: [1, 27], shut: [2, 24], store: [2, 22], last: [1, 18], room: [1, 14], table: [2, 14] }; // 신호 칸·배터리: 밤이 깊을수록 줄어듦
+const svgUrl = b => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'>${b}</svg>`)}")`;
+const FACE = { // 프로필 사진: 사람 대신 물건
+    '♥': svgUrl("<rect width='80' height='80' fill='#232d4a'/><circle cx='16' cy='16' r='2' fill='#fff'/><circle cx='62' cy='12' r='2' fill='#fff'/><circle cx='68' cy='38' r='1.6' fill='#fff'/><path d='M0 64q40-12 80 0v16H0z' fill='#dfe8f7'/><g fill='#c8483c'><path d='M14 32q0-12 11-12t11 12v24H14z'/><path d='M34 40q8-8 10 0t-10 12z'/></g><rect x='12' y='52' width='26' height='9' rx='4' fill='#fff'/><g fill='#3f6fb5'><path d='M46 36q0-12 11-12t11 12v24H46z'/></g><rect x='44' y='56' width='26' height='9' rx='4' fill='#fff'/>"),
+    '엄마': svgUrl("<rect width='80' height='80' fill='#f0dcc0'/><path d='M0 58h80v22H0z' fill='#b98a5e'/><path d='M26 46h28l-4 24H30z' fill='#c2623f'/><path d='M40 48V28M40 44q-12-2-13-12M40 44q12-2 13-14' stroke='#5b8a4c' stroke-width='4' fill='none'/><g fill='#e4677a'><circle cx='40' cy='22' r='9'/><circle cx='26' cy='29' r='7'/><circle cx='54' cy='27' r='7'/></g><g fill='#ffd98a'><circle cx='40' cy='22' r='3'/><circle cx='26' cy='29' r='2.4'/><circle cx='54' cy='27' r='2.4'/></g>"),
+    [TEAM]: svgUrl("<rect width='80' height='80' fill='#4a566e'/><path d='M20 26h40v28H20z' fill='#cfd8e8'/><path d='M34 54h12v8H34zM26 62h28v4H26z' fill='#9eabc2'/><path d='M26 46l8-8 6 5 12-11' stroke='#4b78b8' stroke-width='3' fill='none'/>"),
+    '김부장': svgUrl("<rect width='80' height='80' fill='#2f5f52'/><path d='M0 54l26-26 16 16 12-10 26 22v24H0z' fill='#1c4238'/><path d='M26 28l7 7-7 4-6-4z' fill='#fff'/><circle cx='60' cy='18' r='7' fill='#ffd98a'/>"),
+    '박대리': svgUrl("<rect width='80' height='80' fill='#d9c7ad'/><path d='M22 30h30v24q0 10-10 10H32q-10 0-10-10z' fill='#fff'/><path d='M52 36q12 0 10 10t-12 8' stroke='#fff' stroke-width='5' fill='none'/><path d='M30 24q-4-6 0-10M40 24q-4-6 0-10' stroke='#fff' stroke-width='3' fill='none'/>")
+};
+const face = (el, w) => { el.style.backgroundImage = FACE[w] || FACE['♥']; return el; };
+const bat = n => { $('bat').textContent = n + '%'; $('bat').className = n <= 15 ? 'low' : ''; $('cell').firstChild.style.width = Math.max(6, n) + '%'; };
+const stat = on => { $('stat').textContent = on ? '입력 중…' : who === '♥' ? '활동 중' : ''; $('stat').className = on ? 'on' : ''; };
+let day = '';
+function thread(w) { who = w; $('who').textContent = w; face($('av'), w); $('phone').classList.toggle('mom', w === '엄마'); stat(0); fill(G.chat[w].slice(-12)); }
+function fill(list) { $('chat').innerHTML = ''; day = ''; for (const [t, s, m] of list) bubble(t, s, m).parentNode.classList.add('old'); const me = $('chat').querySelectorAll('.me'); if (me.length) mark(me[me.length - 1], '읽음'); }
+const chip = (t, c) => { const d = document.createElement('div'); d.className = c; d.textContent = t; $('chat').append(d); trim(); return d; };
+const trim = () => { while ($('chat').children.length > 16) $('chat').firstChild.remove(); };
+function mark(row, t) { row.t = t; row.lastChild.textContent = (t ? t + '\n' : '') + row.at; row.lastChild.classList.remove('hid'); }
+function bubble(t, side, m = {}) { // 같은 사람이 같은 시각에 이어 보내면 프로필은 처음에만, 시각은 마지막에만
+    const d = m.day || '오늘'; if (d !== day) chip(day = d, 'day');
+    const at = m.at || clock, dots = side.includes('dots'), row = document.createElement('div'), p = document.createElement('p'), time = document.createElement('time'), q = $('chat').lastElementChild; row.className = side; row.at = at; row.by = m.by || ''; p.textContent = t; time.textContent = dots ? '' : at;
+    if (m.by) { const b = document.createElement('small'); b.textContent = m.by; p.prepend(b); }
+    const same = q && q.at === at && q.by === row.by && q.classList.contains(side.split(' ')[0]); if (!same) row.classList.add('first'); else if (!dots && !q.t) q.lastChild.classList.add('hid');
+    if (side.startsWith('he')) { const a = document.createElement('i'); a.className = 'av'; row.append(face(a, m.by || who)); } row.append(p, time); $('chat').append(row); trim(); return p;
+}
+function say(t, side = 'he', w = who) { const m = { at: clock }; G.chat[w].push([t, side, m]); if (w === who) { dots(0); const p = bubble(t, side, m); if (side === 'me') sent(p.parentNode); } else noti(w, t); buzz(); side === 'me' ? A.send() : A.msg(); }
+function sent(row) { // 보내는 중(신호가 약할수록 오래) → 전송됨 → 읽음
+    for (const r of $('chat').querySelectorAll('.me')) if (r !== row && r.t) mark(r, ''); const n = SIG[S.name][0]; mark(row, '보내는 중'); wait(n < 2 ? 1.5 : n < 4 ? .6 : .25).then(() => { if (row.t === '보내는 중') mark(row, '전송됨'); return wait(.8); }).then(() => { if (row.t === '전송됨') mark(row, '읽음'); });
+}
+function dots(on, fade) { stat(on); const o = $('chat').querySelector('.dots:not(.gone)'); if (on) { if (!o) { const p = bubble('', 'he dots'); p.innerHTML = '<i></i><i></i><i></i>'; } } else if (o) { if (fade && FREEZE == null) { o.classList.add('gone'); setTimeout(() => o.remove(), 500); } else o.remove(); } }
+function noti(w, t) { const n = $('noti'), a = document.createElement('i'), d = document.createElement('div'), b = document.createElement('b'), c = document.createElement('time'); n.innerHTML = ''; a.className = 'av'; b.textContent = w; d.append(b, t); c.textContent = '지금'; n.append(face(a, w), d, c); n.classList.remove('on'); void n.offsetWidth; n.classList.add('on'); }
+function buzz() { $('phone').classList.remove('buzz'); void $('phone').offsetWidth; $('phone').classList.add('buzz'); }
+function callUi(w, incoming) { $('call-n').textContent = w; face($('call-av'), w); $('call').classList.toggle('in', !!incoming); $('call').classList.toggle('on', !!w); $('phone').classList.toggle('calling', !!w); }
+
+/* 화면 자판: 두벌식. 글자가 ㅇ → 으 → 응 처럼 쌓이고 누른 자리가 밝아짐 */
+const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ', JUNG = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ', JONG = ' ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ';
+const MIX = { ㅘ: 'ㅗㅏ', ㅙ: 'ㅗㅐ', ㅚ: 'ㅗㅣ', ㅝ: 'ㅜㅓ', ㅞ: 'ㅜㅔ', ㅟ: 'ㅜㅣ', ㅢ: 'ㅡㅣ', ㄳ: 'ㄱㅅ', ㄵ: 'ㄴㅈ', ㄶ: 'ㄴㅎ', ㄺ: 'ㄹㄱ', ㄻ: 'ㄹㅁ', ㄼ: 'ㄹㅂ', ㄽ: 'ㄹㅅ', ㄾ: 'ㄹㅌ', ㄿ: 'ㄹㅍ', ㅀ: 'ㄹㅎ', ㅄ: 'ㅂㅅ' }, SHIFT = { ㄲ: 'ㄱ', ㄸ: 'ㄷ', ㅃ: 'ㅂ', ㅆ: 'ㅅ', ㅉ: 'ㅈ', ㅒ: 'ㅐ', ㅖ: 'ㅔ', '?': '.', '!': '.', '…': '.' };
+function strokes(ch) { // 한 글자 → [화면에 보일 글자, 누른 자판] 목록
+    const c = ch.charCodeAt(0) - 0xac00; if (c < 0 || c > 11171) return [[ch, ch]];
+    const l = c / 588 | 0, v = JUNG[(c % 588) / 28 | 0], t = c % 28, syl = (vv, tt) => String.fromCharCode(0xac00 + l * 588 + JUNG.indexOf(vv) * 28 + tt), out = [[CHO[l], CHO[l]]];
+    [...(MIX[v] || v)].forEach((k, i) => out.push([syl(i ? v : k, 0), k])); if (t) [...(MIX[JONG[t]] || JONG[t])].forEach((k, i) => out.push([syl(v, i ? t : JONG.indexOf(k)), k])); return out;
+}
+const KEY = {}; for (const r of ['ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔ', 'ㅁㄴㅇㄹㅎㅗㅓㅏㅣ', '⇧ㅋㅌㅊㅍㅠㅜㅡ⌫', '①, .⏎']) { const d = document.createElement('div'); for (const k of r) { const i = document.createElement('i'); i.textContent = k === ' ' ? '한국어' : k === '①' ? '!#1' : k; if ('⇧⌫①⏎'.includes(k)) i.className = 'f'; if (k === ' ') i.className = 'sp'; KEY[k] = i; d.append(i); } $('kb').append(d); }
+let hot = []; const press = k => { hot.forEach(e => e.classList.remove('hit')); hot = [KEY[SHIFT[k] || k], SHIFT[k] && KEY['⇧']].filter(Boolean); hot.forEach(e => e.classList.add('hit')); };
+const kb = on => { $('phone').classList.toggle('kb', on); if (!on) press(''); }, setDraft = t => { $('draft').textContent = t; $('sendb').classList.toggle('on', !!t); };
+{ // 손때·잔흠집: 한 번만 그림
+    const c = document.createElement('canvas'); c.width = 276; c.height = 540; const g = c.getContext('2d'); let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+    for (let i = 0; i < 9; i++) { g.save(); g.translate(40 + r() * 200, 200 + r() * 320); g.rotate(-.5 + r()); g.scale(1, 1.4); for (let k = 2; k < 15; k += 1.7) { g.strokeStyle = `rgba(205,220,250,${.05 + r() * .06})`; g.lineWidth = .8; g.beginPath(); g.ellipse(0, k * .3, k, k, 0, r() * 2, 3 + r() * 3); g.stroke(); } g.restore(); }
+    for (let i = 0; i < 14; i++) { const x = r() * 276, y = r() * 540; g.strokeStyle = `rgba(230,238,255,${.05 + r() * .12})`; g.lineWidth = .6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + r() * 40 - 20, y + r() * 26); g.stroke(); }
+    $('glass').style.setProperty('--smudge', `url(${c.toDataURL()})`); document.querySelectorAll('.av[data-w]').forEach(e => face(e, e.dataset.w));
+}
+const phoneUp = on => $('phone').classList.toggle('up', on);
+
+/* 자막: radio 라디오 · say 통화 · think 속마음 */
+let subN = 0;
+function sub(t, kind = 'radio', sec = 0) { const n = ++subN; if (t) { $('sub').textContent = t; $('sub').className = kind; } $('sub').classList.toggle('on', !!t); if (t && sec) wait(sec).then(() => n === subN && sub('')); }
+
+/* 대본의 답장 묶음: 입력 중 → 문자 */
+async function replies(list, w = who) {
+    for (const r of list) {
+        if (r.type === 'typing') { dots(1); await wait(r.dur / 1000 * 0.8); }
+        else if (r.type === 'typingGhost') { dots(1); await wait(r.dur / 1000 * 0.8); dots(0, 1); await wait(1.2); }
+        else { dots(1); await wait(0.5 + (r.delay || 900) / 1000 * 0.9); say(r.text, 'he', w); }
+    }
+}
+/* 폰 답장 칸에서 고르기 → 고른 칸 돌려줌 */
+function pickReply(opts) {
+    return new Promise(ok => { const id = run; $('reply').classList.add('on'); kb(false); setDraft(''); $('opts').innerHTML = '';
+        const done = i => { if (id !== run || !$('opts').children.length) return; $('opts').innerHTML = ''; ok(opts[i]); };
+        opts.forEach((o, i) => { const b = document.createElement('button'); b.textContent = o.label; b.onclick = () => done(i); $('opts').append(b); });
+        S.pick = done; if (AUTO >= 0) done(Math.min(AUTO, opts.length - 1)); });
+}
+async function type(t, hesitate) { // 글자가 하나씩 써짐. 솔직한 말은 다 쓰고 망설이다 지웠다 다시 씀
+    const n = [...t].length, add = async (from, sec) => { for (let k = from; k < n; k++) { A.key(); for (const [c, key] of strokes(t[k])) { setDraft(t.slice(0, k) + c); press(key); await wait(sec); } } };
+    kb(true); await wait(0.35); await add(0, 0.042); if (hesitate) { press(''); await wait(hesitate / 1000); for (let k = n - 1; k >= 0; k--) { setDraft(t.slice(0, k)); press('⌫'); A.key(); await wait(0.045); } press(''); await wait(0.8); await add(0, 0.06); }
+    press(''); await wait(0.45); $('sendb').classList.add('hit'); await wait(0.12); $('sendb').classList.remove('hit'); setDraft(''); $('reply').classList.remove('on'); kb(false);
+}
+const send = async (t, hes) => { $('reply').classList.add('on'); await type(t, hes); say(t, 'me'); await wait(0.8); };
+
+/* 3D 속 물건을 직접 누르기: spots = [{ key, label }] */
+function pickSpot(spots, onHot) {
+    return new Promise(ok => { const id = run, box = $('spots'); box.innerHTML = '';
+        const done = i => { if (id !== run || !box.children.length) return; box.innerHTML = ''; document.body.classList.remove('spot'); ok(spots[i]); };
+        spots.forEach((s, i) => { const b = document.createElement('button'), e = document.createElement('span'); e.textContent = s.label; b.append(e); b.dataset.k = s.key; b.onclick = () => done(i); if (onHot) { b.onpointerenter = b.onfocus = () => onHot(s.key); b.onpointerleave = b.onblur = () => onHot(-1); } box.append(b); });
+        S.pick = done; document.body.classList.add('spot'); placeSpots(); if (AUTO >= 0) done(Math.min(AUTO, spots.length - 1)); });
+}
+function placeSpots() { for (const b of $('spots').children) { const k = b.dataset.k, r = V.spotOf(isNaN(k) ? k : +k); b.style.cssText = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`; } }
+
+/* ───────── 장면 ───────── */
+const DRIVE = {
+    office: [], shut: [], room: [], table: [],
+    city: [[-2, 48, 9.2], [6, 78, 9.8], [2, 112, 10], [-6, 66, 10.4], [2, 24, 16.5], [-6, 150, 15.5]].map(([x, d, v], id) => ({ x, d, v, v0: v, id })),
+    out: [[-2, 70, .14], [6, 105, -.3], [2, 150, -.1], [-6, 196, .35], [-2, 246, -.2]].map(([x, d, r], id) => ({ x, d, r, v: 0, haz: 1, id })),
+    cross: [], store: [], last: [],
+    bridge: [[-2, 120, .16, 1], [-6, 205, -.3, 1], [2, 262, .2, 1], [6, 70, 0, 0]].map(([x, d, r, haz], id) => ({ x, d, r, haz, v: haz ? 0 : 11.5, v0: 11.5, id }))
+};
+async function fade(on, white) { $('fade').classList.toggle('white', !!white); $('fade').classList.toggle('on', on); await wait(on ? 1.1 : 0.4); }
+
+async function start(name) {
+    run++; const drive = name === 'cross' ? 75 : ['store', 'office', 'room', 'table'].includes(name) ? 0 : name === 'shut' ? 34 : name === 'last' ? LONG * 0.75 : LONG, still = ['store', 'office', 'room', 'table'].includes(name);
+    S = { name, t: 0, d: 0, v: still ? 0 : name === 'shut' ? 8 : 13, top: name === 'last' ? 9 : 13, x: name === 'store' ? 6 : -2, lane: name === 'store' ? 3 : 1, vx: 0, off: 0.02, red: 0, shake: 0, safe: 0, yaw: name === 'store' ? 0.74 : 0, pitch: name === 'store' ? 0.02 : name === 'cross' ? 0.05 : 0, stop: drive, stopZ: drive, signal: ['city', 'out', 'bridge'].includes(name), slide: name === 'bridge' ? 1 : 0, wait: [], cars: DRIVE[name].map(c => ({ ...c })) };
+    document.body.classList.toggle('office', name === 'office'); document.body.classList.toggle('room', name === 'room' || name === 'table'); $('phone').style.translate = ''; $('quote').className = ''; $('title').classList.remove('on'); $('quote').innerHTML = ''; $('line').classList.remove('on'); $('phone').classList.remove('dead'); bat(SIG[name][1]); $('sig').dataset.n = SIG[name][0]; $('lock').classList.remove('on'); kb(false); callUi(''); $('end').className = ''; $('end').querySelector('p').textContent = '여기서 엔딩으로 이어져요';
+    V.setScene(name, { parents: name === 'cross' ? G.mom === 'call' : G.route === 'parents', item: G.item, end: G.honest >= 2 ? 1 : 2, noHome: G.route === 'shelter', clock: G.arr });
+    $('spots').innerHTML = ''; document.body.classList.remove('spot'); $('opts').innerHTML = ''; setDraft(''); $('reply').classList.remove('on'); $('noti').classList.remove('on'); phoneUp(false); sub(''); thread('♥'); $('hint').classList.toggle('off', !S.signal || !!G.told);
+    document.querySelectorAll('[data-scene]').forEach(b => b.classList.toggle('sel', b.dataset.scene === name));
+    A.scene(name); if (name !== 'room' && name !== 'table') fade(false); wait(7).then(() => { if (S.signal) { G.told = 1; $('hint').classList.add('off'); } });
+    await SCENE[name]();
+    if (name === 'last' && G.route === 'home') { start('room'); return; }
+    if (name === 'last' && G.route === 'parents') { start('table'); return; }
+    if (['last', 'room', 'table'].includes(name)) { $('end').classList.add('on'); return; }
+    await fade(true); start(name === 'bridge' && G.route === 'shelter' ? 'shut' : name === 'shut' ? 'store' : ORDER[ORDER.indexOf(name) + 1]);
+}
+async function events(list, span = 0.92) {
+    for (const e of [...list].sort((a, b) => a.at - b.at)) {
+        await until(() => S.d / S.stop >= e.at * span);
+        if (e.kind === 'radio') { sub(e.text, 'radio', 5); A.radio(5); if (e.staticFx) { A.cut(); wait(3.6).then(A.cut); } else A.alert(); } else if (e.kind === 'msg') say(e.text, 'he', e.who);
+        else if (e.kind === 'missed') noti('엄마', '부재중 전화' + ((G.miss = (G.miss || 0) + 1) % 2 ? '' : ' 2통')), buzz(), A.msg();
+        else if (e.kind === 'typingGhost') { dots(1); await wait(e.dur / 1000); dots(0, 1); }
+    }
+}
+const stopped = async () => { await until(() => S.v < 0.05 && S.stop - S.d < 1); await wait(0.6); phoneUp(true); sub(''); await wait(1.2); };
+const leave = async () => { await wait(1.2); phoneUp(false); $('noti').classList.remove('on'); S.go = 1; await wait(3.6); };
+async function answer(ch) {
+    const o = await pickReply(ch.options), h = o.honest || 0; G.honest += h; await send(o.label, o.hesitate);
+    await replies(o.replies || [...o.repliesBase, ...(G.honest >= 2 ? o.repliesHonest2 : o.repliesHonest1)]);
+}
+const SCENE = {
+    async office() { // 프롤로그: TV → 김부장이 지운 문자 → 그의 문자 → 불 끄고 나감 → 제목
+        const p = L.prologue, w = p.chatTitle; let del; S.dead = 1; await wait(1.3); A.alert();
+        for (const n of p.news) { sub(n, 'radio'); await wait(1.7 + n.length * 0.062); } sub(''); thread(w); $('lock-t').textContent = clock; $('lock-n').innerHTML = '<div><small>긴급 알림</small></div>'; $('lock-n').firstChild.append(p.news[0].replace(/^기상청 긴급 발표 — /, '')); $('lock').classList.add('on'); S.lookTo = 1; phoneUp(true); buzz(); await wait(2.6); $('lock').classList.remove('on'); await wait(1);
+        for (const e of p.chatEvents) {
+            if (e.type === 'typing') { dots(1); await wait(e.dur / 1000); dots(0); }
+            else if (e.type === 'delete') { await wait(e.delay / 1000); del.textContent = e.text; del.parentNode.classList.add('del'); await wait(0.8); }
+            else { await wait(e.delay / 1000); del = bubble(e.text, 'he', { by: e.who }); buzz(); A.msg(); }
+        }
+        await wait(1.8); say(p.bfMsg.text, 'he', '♥'); await wait(1.5); $('noti').classList.remove('on'); thread('♥'); await wait(0.9); await send(p.meAuto); await wait(0.3); phoneUp(false); await wait(0.9);
+        S.mon = 0; A.off(); await wait(1); S.lampOff = 1; A.off(); await wait(0.9); A.keys(); await wait(0.7); await fade(true);
+        $('title').classList.add('on'); await wait(0.7); A.carDoor(); await wait(1); A.ignite(); await wait(2); $('title').classList.remove('on'); await wait(0.5);
+    },
+    async city() { G.honest = 0; events(L.stages[1].events); await stopped(); await until(() => G.chat['♥'].some(m => m[0].startsWith('길 막히면'))); await wait(0.8); await answer(L.stages[1].choice); await leave(); },
+    async out() {
+        events(L.stages[2].events); await stopped(); $('noti').classList.remove('on'); thread('엄마'); chip('부재중 전화 2통', 'miss'); await wait(0.6);
+        const c = L.stages[2].choice, o = await pickReply(c.options); G.mom = o.mom; $('reply').classList.remove('on');
+        if (o.mom === 'text') { await send(o.sendText); await replies(o.replies, '엄마'); }
+        else if (o.mom === 'call') {
+            callUi('엄마'); S.callT = 0; A.ring(); await wait(3.4); S.callT = S.t; A.pickup(); phoneUp(false);
+            const talk = async list => { for (const l of list) { if (l.who === '침묵') { sub(''); await wait(2); continue; } sub(l.who === '생각' ? l.text : `${l.who}  ${l.text}`, l.who === '생각' ? 'think' : 'say'); await wait(1.5 + l.text.length * 0.075); } sub(''); };
+            await talk(c.momCall.lines); phoneUp(true); const w = await pickReply(c.momCall.lastWords); $('reply').classList.remove('on'); phoneUp(false); G.love = w.momLove;
+            await talk([{ who: '나', text: w.label }, ...w.replies]); A.hang(); callUi('');
+        }
+        await leave();
+    },
+    async cross() {
+        sub(L.crossroad.radio, 'radio', 6); A.radio(6); A.alert(); await until(() => S.v < 0.05 && S.stop - S.d < 1); await wait(0.8);
+        const can = L.crossroad.options.filter(o => !o.requireMomCall || G.mom === 'call'), id = { shelter: 0, home: 1, parents: 2 };
+        const s = await pickSpot(can.map(o => ({ key: id[o.id], label: o.label, o })), k => V.drawSign(G.mom === 'call', k)); V.drawSign(G.mom === 'call', s.key); G.route = s.o.id; A.sign();
+        await wait(0.8); phoneUp(true); await wait(1); await send(s.o.sendText); await replies(s.o.replies); await leave();
+    },
+    async bridge() {
+        const b = L.stages[3], ro = b.routeEvents[G.route]; if (G.mom === 'ignore') L.stages[2].choice.ignoreFollowUp.forEach((m, i) => wait(1.5 + i * 2.5).then(() => say(m.text, 'he', '엄마')));
+        const last = '근데 우리 내일 뭐 할까'; events([...b.radioEvents, ...ro.filter(e => e.text !== last)]); if (G.route === 'shelter') { await until(() => S.d > S.stop * 0.94); return; } // 다리를 건너면 시청 앞(shut)
+        await stopped(); await replies([{ type: 'msg', text: last }]);
+        await wait(0.6); await answer(b.choice); await leave();
+    },
+    async shut() { // 시청 앞: 내려진 셔터
+        const b = L.stages[3]; await until(() => S.v < 0.05 && S.stop - S.d < 1); await wait(1.8); sub(b.shutter.thought, 'think', 3); await wait(3.2); phoneUp(true); await wait(1);
+        await send(b.shutter.meText); await replies(b.shutter.replies); await wait(0.6); await answer(b.choice); await wait(1.2); phoneUp(false); await wait(1.2);
+    },
+    room: () => endingRoom(),
+    table: () => endingTable(),
+    async store() {
+        phoneUp(false); await wait(0.7); A.door(); await wait(0.9); const list = G.route === 'parents' ? L.store.itemsParents : L.store.itemsDefault;
+        const s = await pickSpot(list.map(o => ({ key: o.id, label: o.label }))); G.item = s.key === 'none' ? '' : s.key; if (G.item) { V.takeItem(G.item); A.take(); }
+        await wait(0.9); if (G.item) sub(L.store.thought, 'think'); await wait(3.4); sub('');
+    },
+    async last() {
+        const b = L.stages[4], sh = G.route === 'shelter';
+        if (G.jump) { G.jump = 0; S.v = S.top = 0; S.d = S.stop * 0.6; S.dead = 1; await wait(1); await ending3(); return; }
+        events(b.routeEvents[G.route]);
+        if (!sh) { await until(() => S.stop - S.d < 9); G.arr = Math.min(1430, BASE.last + G.pen + Math.floor(S.t / 12)); A.hush(); await fade(true, true); return; }
+        await until(() => S.d > S.stop * 0.4); S.top = 5; sub(b.shelterBreakdown.thought1, 'think'); await wait(5); S.top = 0; S.dead = 1; A.stall(); await until(() => S.v < 0.1); sub(b.shelterBreakdown.thought2, 'think'); await wait(3); sub(''); await ending3();
+    }
+};
+
+/* ───────── 엔딩 ③ 닿지 않는 길: 멈춘 차 안에서 그대로 ───────── */
+const ease = to => { Object.assign(S.eTo, to); };                              // 천천히 변하기
+const jump = to => { Object.assign(S.eTo, to); Object.assign(S.e, to); };      // 어두워진 사이 시간이 흐름
+const ok3 = l => (!l.ifItem || l.ifItem === G.item) && (l.ifHonestMin == null || G.honest >= l.ifHonestMin) && (l.ifHonestMax == null || G.honest <= l.ifHonestMax);
+async function lines3(list) {
+    for (const l of list.filter(ok3)) {
+        if (l.calm != null) l.calm ? ease({ calm: 1 }) : ease({ calm: 0 });
+        if (l.door) await tryDoor(); if (l.hold) { S.line = 0; sub(''); ease({ fr: .92, pi: .62, nt: .85, cab: .34 }); await wait(l.hold); continue; } // 대답이 없다: 바람만
+        const k = l.who === '생각' ? 'think' : 'say'; sub(k === 'think' ? l.text : `${l.who}  ${l.text}`, k); await wait(1.7 + l.text.length * 0.085 + (l.calm ? 2.2 : 0)); sub(''); await wait(l.calm === 0 ? 2.6 : 0.55); if (l.door) { tw({ turn: 0 }, 2.2); await wait(2.3); }
+    }
+}
+async function tryDoor() { // 고개를 왼쪽으로 돌려 직접 눌러 보는 차 문. 세 번 눌러도(또는 12초 지나도) 안 열림
+    tw({ turn: 1 }, 1.9); await wait(2.2);
+    return new Promise(ok => { const id = run, box = $('spots'), t0 = S.t; let n = 0, fin = 0; const done = () => { if (fin || id !== run) return; fin = 1; box.innerHTML = ''; document.body.classList.remove('spot'); wait(0.9).then(ok); };
+        const b = document.createElement('button'), e = document.createElement('span'); e.textContent = L.doorLabel; b.append(e); b.dataset.k = 'door'; b.onclick = () => { if (S.t < (S.jamT || 0)) return; S.jamT = S.t + 0.5; S.shake = 0.35; S.pullT = S.t; A.jam(); if (++n >= 3) done(); }; S.pick = () => b.onclick();
+        box.innerHTML = ''; box.append(b); document.body.classList.add('spot'); placeSpots(); until(() => S.t - t0 > 12).then(done); });
+}
+async function ending3() {
+    const E = L.endings[3], [a, b, c] = E.cuts; S.e = { fr: .10, pi: .02, nt: .05, calm: 0, cab: .92 }; S.eTo = { ...S.e }; S.r = { turn: 0, white: 0 }; S.tw = {}; $('hint').classList.add('off');
+    S.callT = 0; callUi('♥', 1); for (let i = 0; i < 2; i++) { buzz(); A.msg(); await wait(1.5); } const yes = $('call').querySelector('.yes'); yes.classList.add('hit'); await wait(.25); yes.classList.remove('hit'); callUi('');
+    S.km = S.kmTo = 2.4; S.callT = S.t; S.callB = 0; S.line = 1; A.pickup(); $('line').classList.add('on'); await wait(1); ease({ fr: .24, pi: .08, nt: .2, cab: .8 });
+    await lines3(a.lines); S.kmTo = 2.1; await wait(2.5); await fade(true);
+    jump({ fr: .42, pi: .2, nt: .45, cab: .62 }); S.callT = S.t; S.callB = 26 * 60 + 40; S.skip = 22; S.km = 2.0; S.kmTo = 1.7; bat(9); await wait(1.2); await fade(false); await wait(1.4);
+    await lines3(b.lines); await wait(2); await fade(true);
+    jump({ fr: .56, pi: .3, nt: .62, cab: .5 }); S.callT = S.t; S.callB = 48 * 60 + 12; S.skip = 38; S.km = 1.25; S.kmTo = 1.2; bat(2); await wait(1.2); await fade(false); await wait(1.6);
+    await lines3(c.lines); await wait(2.6); $('phone').classList.add('dead'); A.die(); ease({ fr: 1.1, pi: .85, nt: 1, cab: .08 }); await wait(5); await fade(true); await wait(0.8); A.hush(); await wait(2);
+    $('end').classList.add('dark'); await closing(E);
+}
+
+/* ───────── 엔딩 ①·② 그의 방: 창가에 앉은 자리에서 그대로 ───────── */
+const tw = (o, sec) => { for (const k in o) S.tw[k] = { a: S.r[k], b: o[k], t: S.t, s: sec }; };
+const okItem = l => !l.ifItem || l.ifItem === G.item;
+async function speak(l) { const k = l.who === '생각' || l.who === '지문' ? 'think' : 'say'; sub(k === 'think' ? l.text : `${l.who}  ${l.text}`, k); await wait(1.7 + l.text.length * 0.085); sub(''); await wait(0.6); }
+async function draft(l) { // 보내지 못한 글. 그의 폰은 같은 대화를 그의 쪽에서 봄(말풍선 좌우가 바뀜)
+    const he = l.draft === 'he'; thread('♥'); stat(0); $('stat').textContent = ''; bat(he ? 47 : SIG.room[1]);
+    fill(G.chat['♥'].slice(-5).map(([t, s, m]) => [t, he ? (s === 'me' ? 'he' : 'me') : s, m])); chip(he ? '21:40 · 작성 중' : '작성 중', 'miss'); setDraft(he ? l.text : ''); $('reply').classList.add('on'); kb(true); phoneUp(true); await wait(1.4);
+    if (!he) for (let i = 0; i < l.text.length; i++) { A.key(); for (const [c, key] of strokes(l.text[i])) { setDraft(l.text.slice(0, i) + c); press(key); await wait(0.2); } } press(''); await wait(he ? 5.2 : 2.8); phoneUp(false); await wait(1.1); kb(false);
+}
+async function endingRoom() {
+    const n = G.honest >= 2 ? 1 : 2, E = L.endings[n], [a, b, c] = E.cuts; S.dead = 1; S.tw = {}; $('hint').classList.add('off');
+    S.r = n === 1 ? { yaw: .13, pitch: -.22, fwd: .10, lamp: 1, heat: 1, fr: .08, two: 0, tr: 0, phA: 0, phB: 0, off: .12, white: 0 } : { yaw: 0, pitch: -.25, fwd: .06, lamp: 1, heat: .55, fr: .16, two: 0, tr: 0, phA: 0, phB: 0, off: .35, white: 0 };
+    await fade(true); await wait(0.6); A.enter(); await wait(3.6); for (const l of a.lines) await speak(l); await wait(0.5); await fade(false); await wait(1.4);
+    if (n === 1) {
+        tw({ pitch: -.17, fwd: .22 }, 16); for (const l of b.lines.filter(okItem)) await speak(l); await wait(1);
+        tw({ yaw: 0, pitch: -.035, fwd: .62 }, 7); tw({ off: .86, fr: .42 }, 30); await wait(3.6);
+        for (const l of c.lines) { if (l.dark) { await wait(1.6); tw({ off: .985, fr: .60, two: 1 }, 9); } if (l.last) await wait(1.2); await speak(l); }
+        await wait(1.5); tw({ off: 1.01, fr: .86, heat: .35 }, 6); await wait(6);
+    } else {
+        tw({ fwd: .16, off: .8, fr: .34 }, 34); for (const l of b.lines.filter(okItem)) { if (l.trem) { tw({ yaw: 0, pitch: -.40, fwd: .56 }, 4); tw({ tr: 1 }, 3); await wait(3.6); } await speak(l); }
+        await wait(1); tw({ pitch: -.20, fwd: .02, tr: 0 }, 5); await wait(3.4); tw({ lamp: 0 }, .25); A.off(); tw({ heat: .10 }, 3); await wait(2); tw({ phA: 1 }, .3); await wait(1.6);
+        for (const l of c.lines) { if (l.draft === 'me') { tw({ phB: 1 }, .3); await wait(1); } if (l.draft) await draft(l); else await speak(l); }
+        await wait(1); tw({ phA: 0 }, .5); await wait(2.4); tw({ phB: 0 }, .5); tw({ off: 1.01 }, 3); await wait(3);
+    }
+    tw({ white: 1 }, 7); await wait(6.4); await fade(true, true); A.hush(); await wait(1.6);
+    $('quote').classList.add('ink'); await closing(E, arrived());
+}
+const arrived = () => `${String(G.arr / 60 | 0).padStart(2, '0')}:${String(G.arr % 60).padStart(2, '0')} 도착 — 우리에게 남은 시간 ${1440 - G.arr}분`;
+/* ───────── 엔딩 ④ 본가 식탁: 내 자리에서 그대로. 부모님은 목소리와 '어느새 놓인 것'으로만 ───────── */
+async function endingTable() {
+    const E = L.endings[4], [a, b] = E.cuts; S.dead = 1; S.tw = {}; $('hint').classList.add('off');
+    S.r = { yaw: 0, pitch: -.40, fwd: .04, lamp: 1, heat: 0, fr: .08, two: 0, tr: 0, phA: 0, phB: 0, off: .10, white: 0, egg: 0, peel: 0 }; const home = { yaw: 0, pitch: -.42, fwd: .10 };
+    await fade(true); await wait(0.6); A.enter(); await wait(3.6); for (const l of a.lines) await speak(l); await wait(0.5); await fade(false); A.dish(); await wait(1.8);
+    const list = b.lines.filter(l => okItem(l) && (!l.ifMomLove || G.love)), voice = list.filter(l => !l.who.startsWith('📱')), msgs = list.filter(l => l.who === '📱 ♥'), mine = list.filter(l => l.who === '📱 나');
+    tw({ fwd: .10 }, 14); tw({ off: .72 }, 40);
+    for (const l of voice) { if (l.look) { tw({ yaw: -.62, pitch: -.16 }, 2.6); await wait(1.6); } await speak(l); if (l.look) { S.r.peel = 1; delete S.tw.peel; await wait(0.4); tw({ yaw: .10, pitch: -.44, fwd: .10 }, 2.8); await wait(2.6); A.dish(); } }
+    await wait(1.2); tw({ yaw: 0 }, 3); thread('♥'); tw({ phA: 1 }, .3); buzz(); A.msg(); await wait(1.8); phoneUp(true); await wait(1);
+    for (const [i, m] of msgs.entries()) { dots(1); await wait(1.5 + i * 0.5); say(m.text, 'he'); await wait(1.2); if (!i) { const tall = innerWidth < innerHeight; if (tall) phoneUp(false); tw({ yaw: cam0(), pitch: .045, fwd: .42 }, 4.5); tw({ off: 1.01 }, 7); await wait(8.5); S.r.egg = 1; if (tall) { phoneUp(true); await wait(1); } } else await wait(1.2); }
+    for (const m of mine) { await wait(1); await send(m.text, true); } await wait(2); phoneUp(false); $('reply').classList.remove('on'); tw({ phA: 0 }, 1.5); await wait(1.4);
+    tw({ yaw: .06, pitch: -.60, fwd: .24 }, 5); await wait(2.4); A.dish(); await wait(6);                                    // 내 밥에 계란말이가 하나 더
+    tw({ lamp: .30 }, .12); await wait(.3); tw({ lamp: .8 }, .1); await wait(.18); tw({ lamp: .35 }, .1); await wait(.5); tw({ lamp: 1 }, .5); await wait(2);  // 전등이 깜빡였다가 돌아옴
+    tw({ yaw: 0, pitch: -.20, fwd: .02 }, 7); tw({ fr: .5 }, 6); await wait(4); tw({ white: 1 }, 7); await wait(6.4); await fade(true, true); A.hush(); await wait(1.6);
+    $('quote').classList.add('ink'); await closing(E, arrived());
+}
+const cam0 = () => innerWidth > innerHeight ? -.10 : 0;                         // 가로 화면은 폰에 가리지 않게 살짝 비켜 봄
+async function closing(E, extra) { // 마지막 문장 → 엔딩 이름
+    $('quote').innerHTML = ''; for (const q of E.quote) { const p = document.createElement('p'); p.textContent = q; $('quote').append(p); void p.offsetWidth; p.classList.add('on'); await wait(3.4); }
+    const e = $('end').querySelector('p'); e.textContent = `엔딩 ${E.num} ${E.name}`; if (extra) { const s = document.createElement('small'); s.textContent = extra; e.prepend(s); } $('end').classList.add('low'); await wait(1);
+}
+
+/* ───────── 운전 ───────── */
+const move = k => { if (S.v > 2 && S.signal) { const l = S.lane; S.lane = Math.max(0, Math.min(3, l + k)); if (l !== S.lane) A.skid(S.slide ? 1 : .5); } };
+function step(dt) {
+    S.t += dt; for (let i = 0; i < S.wait.length; i++) if (S.wait[i][0]()) { S.wait.splice(i, 1)[0][1](); i--; }
+    const left = S.stop - S.d, halt = !S.go && S.name !== 'last', want = halt ? Math.min(S.top, Math.sqrt(Math.max(0, left) * 5.2)) : S.top;
+    if (['store', 'office', 'room', 'table'].includes(S.name)) S.v = 0; else { S.v += (want - S.v) * Math.min(1, dt * (S.go || S.name === 'last' ? 0.7 : S.hold > S.t ? 1 : 5)); if (halt && left < 0.25) S.v = 0; }
+    if (S.tw) for (const k in S.tw) { const w = S.tw[k], u = Math.min(1, (S.t - w.t) / w.s); S.r[k] = w.a + (w.b - w.a) * u * u * (3 - 2 * u); }
+    if (S.e) { const k = 1 - Math.exp(-dt * 0.32), q = 1 - Math.exp(-dt * 1.1); for (const n in S.e) S.e[n] += (S.eTo[n] - S.e[n]) * (n === 'calm' ? q : k); S.km += (S.kmTo - S.km) * (1 - Math.exp(-dt * 0.12)); }
+    S.look = (S.look || 0) + ((S.lookTo || 0) - (S.look || 0)) * Math.min(1, dt * 1.6); S.d += S.v * dt; S.stopZ = S.stop - S.d;
+    S.red += ((S.signal && !S.go && left < 125 ? 1 : 0) - S.red) * Math.min(1, dt * 6);
+    const [k, c] = S.slide ? [4.2, 2.5] : [9, 5.4]; S.vx += ((LANES[S.lane] - S.x) * k - S.vx * c) * dt; S.x += S.vx * dt; // 다리는 얼어서 밀림
+    S.off = Math.min(0.72, 0.02 + (S.name === 'bridge' ? S.t * 0.011 : 0)); S.shake = Math.max(0, S.shake - dt * 1.4);
+    const line = S.stop + 11;
+    for (const c2 of S.cars) { if (c2.v0) { let v = c2.v0; const wall = c2.d < S.d ? (Math.abs(c2.x - S.x) < 2 ? S.d - 9 : S.stop) : line; if (S.signal && !S.go && c2.d < line + 1) v = Math.min(v, Math.sqrt(Math.max(0, wall - c2.d) * 5)); c2.brake = v < c2.v0 - 1; c2.v += (v - c2.v) * Math.min(1, dt * 4); } c2.d += c2.v * dt;
+        if (S.t > S.safe && S.v > 4 && Math.abs(c2.x - S.x) < 1.75 && Math.abs(c2.d - S.d - 1.2) < 4) hit(c2); }
+}
+function hit(c) { A.hit(); S.safe = S.t + 1.8; S.shake = 1; S.v *= 0.25; S.hold = S.t + 1.5; G.pen = Math.min(35, G.pen + 5); c.d += 7; c.x += c.x > S.x ? 1.6 : -1.6; c.r = (c.r || 0) + (c.x > S.x ? -0.3 : 0.3); if (c.v0) { c.v0 = c.v = 0; c.haz = 1; } sub(L.crashThoughts[G.crash++ % 5], 'think', 2.4); $('pen').classList.remove('on'); void $('pen').offsetWidth; $('pen').classList.add('on'); }
+
+addEventListener('keydown', e => { if (e.repeat) return; if (e.code === 'ArrowLeft' || e.code === 'KeyA') move(-1); if (e.code === 'ArrowRight' || e.code === 'KeyD') move(1); const n = '123'.indexOf(e.key), o = $('opts').children.length || $('spots').children.length; if (n >= 0 && e.key && n < o) S.pick(n); });
+$('cv').addEventListener('pointerdown', e => move(e.clientX < innerWidth / 2 ? -1 : 1));
+document.querySelectorAll('[data-scene]').forEach(b => b.onclick = () => { b.blur(); paused = false; $('card').classList.remove('on'); $('end').classList.remove('on'); $('fade').classList.remove('on'); go(b.dataset.scene); });
+function go(n) { if (n === 'end3') { G.route = 'shelter'; G.jump = 1; n = 'last'; } if (n === 'end1' || n === 'end2') { G.route = 'home'; G.honest = n === 'end1' ? 2 : 0; G.arr = G.arr || 1392; n = 'room'; } if (n === 'end4') { G.route = 'parents'; G.mom = 'call'; G.love = Q.get('love') !== '0'; G.item = Q.get('item') || 'tangerine'; G.arr = G.arr || 1407; n = 'table'; } start(n); }
+$('again').onclick = () => { newGame(); $('end').classList.remove('on'); $('fade').classList.remove('on'); start('office'); };
+$('skip').textContent = '건너뛰기'; $('skip').onclick = () => { $('skip').blur(); start('city'); };
+
+const mute = () => { $('mute').textContent = A.muted ? '🔇' : '🔊'; }; mute(); $('mute').onclick = () => { A.mute(!A.muted); mute(); $('mute').blur(); };
+/* 시작 카드: 눌러야 소리가 나므로 꼭 한 번 누르게. 장면을 정해 열면 건너뜀 */
+let paused = false;
+const c0 = L.startCard; $('c-title').textContent = $('title').textContent = c0.title; $('c-sub').textContent = c0.subtitle; $('c-ear').textContent = c0.earphone; $('go').textContent = c0.startBtn;
+if (FREEZE == null && !Q.has('scene')) { paused = true; $('card').classList.add('on'); }
+$('go').onclick = () => { A.start(); paused = false; $('card').classList.remove('on'); newGame(); start('office'); };
+let last = 0, fn = 0, ft = 0, mm = '';
+function show() {
+    if (S.pullT) { const q = S.t - S.pullT; S.pull = q < .09 ? q / .09 : q < .24 ? 1 : Math.max(0, 1 - (q - .24) / .14); }
+    V.wreck(S.e); V.frame(S); if (S.r && S.name === 'last') { const dx = S.r.turn > .0005 ? V.phoneDx(S.r.turn) : 0; $('phone').style.translate = dx ? (dx > 0 ? dx : 3 * innerWidth) + 'px 0' : ''; if ($('spots').children.length) placeSpots(); } A.update(S); if ($('spots').children.length) placeSpots();
+    const m = Math.min(1439, BASE[S.name] + G.pen + Math.floor(S.t / 12) + (S.skip || 0)), tx = `${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; if (tx !== mm) $('ph-time').textContent = mm = clock = tx;
+    const lit = S.v > .5 && ['city', 'out', 'cross', 'bridge'].includes(S.name); if (lit !== S.lit) $('glint').style.opacity = (S.lit = lit) ? 1 : 0; if (lit) $('glint').style.transform = `translateY(${((S.d % 40) / 40 * 5.2 - 1.6) * 100}%)`; // 유리에 가로등이 스쳐 감
+    if (S.e && S.callT) { const c = S.callB + (S.t - S.callT | 0), p = n => String(n).padStart(2, '0'), k = S.km / 2.4; $('line-t').textContent = `${p(c / 3600 | 0)}:${p((c / 60 | 0) % 60)}:${p(c % 60)}`; $('km').textContent = `${S.km.toFixed(1)}km`; const q = $('path').getPointAtLength($('path').getTotalLength() * k); $('him').setAttribute('transform', `translate(${q.x} ${q.y})`); }
+    if ($('call').classList.contains('on')) { const c = S.callT ? S.t - S.callT | 0 : -1; $('call-t').textContent = $('call').classList.contains('in') ? '전화가 왔어요' : c < 0 ? '전화 거는 중…' : `00:${String(c).padStart(2, '0')}`; }
+}
+function loop(now) {
+    const raw = (now - last) / 1000; last = now; if (!paused) step(Math.min(0.05, raw)); show();
+    fn++; ft += raw; if (ft > 1) { const i = V.renderer.info.render; $('perf').textContent = `${Math.round(fn / ft)}fps · 그리기 ${i.calls}번 · 삼각형 ${(i.triangles / 1000).toFixed(1)}천`; fn = ft = 0; }
+    requestAnimationFrame(loop);
+}
+newGame(); window.__look = { get S() { return S; }, get G() { return G; }, renderer: V.renderer, step, show, start };
+(async () => {
+    await document.fonts.ready; if (Q.has('route')) G.route = Q.get('route'); if (Q.has('mom')) G.mom = Q.get('mom');
+    if (Q.has('honest')) G.honest = +Q.get('honest'); if (Q.has('item')) G.item = Q.get('item');
+    go([...ORDER, 'shut', 'end1', 'end2', 'end3', 'end4'].includes(Q.get('scene')) ? Q.get('scene') : 'office');
+    if (FREEZE != null) { const n0 = run; for (let i = 0; i < FREEZE * 30 && run === n0; i++) { step(1 / 30); for (let k = 0; k < 8; k++) await 0; } show(); setTimeout(show, 1200); document.body.dataset.ready = '1'; return; }
+    requestAnimationFrame(t => { last = t; loop(t); document.body.dataset.ready = '1'; });
+})();
+})();

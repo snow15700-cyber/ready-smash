@@ -505,18 +505,18 @@ async function sqlCheck() {
     must(json(`public.pingpong_home_car('', 'suv')`).status === 'no_session', '139: 로그인 없이 세워져요');
     psql(DB, `insert into public.pingpong_commute_save(player_id, cars) select id, string_to_array('${cars0}', ',') from public.pingpong_players where nick = '점검봇' on conflict (player_id) do update set cars = excluded.cars;`);
   }
-  // 150 🪑 중복 접속: 나중에 켠 화면만 · 본 서비스/테스트 따로 · 물어보기만 하면 last_seen 그대로 · 로그인 없이 X
+  // 151 🪑 중복 접속: 나중에 켠 화면만 · 본 서비스/테스트 따로 · 물어보기만 하면 last_seen 그대로 · 로그인 없이 X
   {
     const st = (s, take, env = 'test') => json(`public.pingpong_seat(${tk}, '${env}', '${s}', ${take})`).status;
-    must(st('aaaaaaaa', false) === 'ok', '150: 아무도 없는데 막혀요');
-    must(st('aaaaaaaa', true) === 'ok' && st('bbbbbbbb', true) === 'ok', '150: 자리를 못 가져가요');
-    must(st('aaaaaaaa', false) === 'taken' && st('bbbbbbbb', false) === 'ok', '150: 먼저 켠 화면이 안 멈추거나 새 화면이 멈춰요');
-    must(st('aaaaaaaa', false, 'main') === 'ok', '150: 테스트 버전 접속이 본 서비스를 멈춰요');
-    must(st('aaaaaaaa', true) === 'ok' && st('bbbbbbbb', false) === 'taken', '150: 여기서 이어하기가 안 돼요');
+    must(st('aaaaaaaa', false) === 'ok', '151: 아무도 없는데 막혀요');
+    must(st('aaaaaaaa', true) === 'ok' && st('bbbbbbbb', true) === 'ok', '151: 자리를 못 가져가요');
+    must(st('aaaaaaaa', false) === 'taken' && st('bbbbbbbb', false) === 'ok', '151: 먼저 켠 화면이 안 멈추거나 새 화면이 멈춰요');
+    must(st('aaaaaaaa', false, 'main') === 'ok', '151: 테스트 버전 접속이 본 서비스를 멈춰요');
+    must(st('aaaaaaaa', true) === 'ok' && st('bbbbbbbb', false) === 'taken', '151: 여기서 이어하기가 안 돼요');
     const seen = () => psql(DB, `select last_seen from public.pingpong_players where nick = '점검봇';`);
-    const s0 = seen(); st('aaaaaaaa', false); must(seen() === s0, '150: 물어보기만 했는데 접속 기록이 바뀌어요');
-    must(st('X', true) === 'bad' && st('aaaaaaaa', true, 'x') === 'bad', '150: 이상한 값이 들어가요');
-    must(json(`public.pingpong_seat('', 'test', 'aaaaaaaa', true)`).status === 'no_session', '150: 로그인 없이 돼요');
+    const s0 = seen(); st('aaaaaaaa', false); must(seen() === s0, '151: 물어보기만 했는데 접속 기록이 바뀌어요');
+    must(st('X', true) === 'bad' && st('aaaaaaaa', true, 'x') === 'bad', '151: 이상한 값이 들어가요');
+    must(json(`public.pingpong_seat('', 'test', 'aaaaaaaa', true)`).status === 'no_session', '151: 로그인 없이 돼요');
   }
   // 143·144 🐱 우리 집 고양이들: ♥6(60점)만 · 여러 마리 · 없는 고양이 X · 빼기 · 로그인 없이 X
   {
@@ -532,6 +532,23 @@ async function sqlCheck() {
     cc('black', false);
     must(json(`public.pingpong_home_cats('', 'cheese', true)`).status === 'no_session', '144: 로그인 없이 돼요');
     psql(DB, `delete from public.pingpong_cat c using public.pingpong_players p where c.player_id = p.id and p.nick = '점검봇' and c.cat_id in ('cheese','black');`);
+  }
+  // 150 🏘️ 땅·동: 사람마다 다른 땅 · 차면 2동 · 이사하면 옛 땅이 비고 다시 채워짐 · 같은 크기면 그대로
+  {
+    const ins = (n, house) => psql(DB, `with p as (insert into public.pingpong_players(nick, nick_key, pin_hash) values ('${n}', '${n}', 'x') returning id) insert into public.pingpong_home(player_id, house) select id, '${house}' from p;`);
+    const at = (n) => psql(DB, `select dong || '/' || lot from public.pingpong_home h join public.pingpong_players p on p.id = h.player_id where p.nick = '${n}';`).trim();
+    const move = (n, house) => psql(DB, `update public.pingpong_home h set house = '${house}' from public.pingpong_players p where p.id = h.player_id and p.nick = '${n}';`);
+    for (let i = 1; i <= 8; i++) ins('땅점검' + i, i % 2 ? '3-A' : '3-B');
+    const all = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => at('땅점검' + i));
+    must(new Set(all).size === 8 && all.slice(0, 6).every((a) => /^1\/3-[1-6]$/.test(a)) && all.slice(6).every((a) => /^2\/3-[1-6]$/.test(a)), '150: 땅 나누기가 이상해요: ' + all);
+    move('땅점검1', '3-B'); must(at('땅점검1') === all[0], '150: 같은 크기 집인데 땅이 바뀌어요');
+    move('땅점검1', '1-A'); must(/^1\/1-[1-8]$/.test(at('땅점검1')), '150: 이사한 땅이 이상해요: ' + at('땅점검1'));
+    ins('땅점검9', '3-A'); must(at('땅점검9') === all[0], '150: 빈 땅을 다시 안 줘요: ' + at('땅점검9'));
+    const v = json(`public.pingpong_home_village(2)`);
+    must(v.status === 'ok' && v.dongs === 2 && v.homes.length === 2 && v.homes.every((h) => h.nick && h.house && h.lot), '150: 2동 명단이 이상해요: ' + JSON.stringify(v));
+    must(json(`public.pingpong_home_village(0)`).status === 'bad', '150: 0동이 열려요');
+    const g = json(`public.pingpong_home_get(${tk})`); must(g.dong === 1 && g.lot?.[0] === g.house[0], '150: 내 땅이 안 와요: ' + JSON.stringify([g.house, g.dong, g.lot]));
+    psql(DB, `delete from public.pingpong_players where nick like '땅점검%';`);
   }
   // 67 감정표현 4칸: 안 가진 것 X (68부터 위 뽑기에서 감정표현이 나올 수 있어 먼저 비움)
   psql(DB, `delete from public.pingpong_inventory v using public.pingpong_players p where v.player_id = p.id and p.nick = '점검봇' and v.item_id like 'emote_%';`);

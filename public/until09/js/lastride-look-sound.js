@@ -1,0 +1,114 @@
+/* ❄️ 마지막 퇴근길 — 소리 (모두 Web Audio 합성음, docs/dev/commute/lastride.md 12-5)
+   계속 나는 소리(엔진·바퀴·바람·히터·라디오 잡음)는 장면별 숫자표 MIX, 한 번 나는 소리는 아래 함수들.
+   노래 파일이 오면 SONG.url에 주소만 적으면 됨(라디오 소리로 걸러짐). */
+window.LRSound = (() => {
+'use strict';
+/* wind 바람 · howl 바람 우는 소리 · road 바퀴 · heat 히터 · hiss 라디오 잡음 · hum 편의점 냉장고 */
+const MIX = {
+    office: { wind: .16, howl: .10, road: 0,   heat: 0,   hiss: 0,   hum: .55 },
+    table:  { wind: .17, howl: .12, road: 0,   heat: 0,   hiss: 0,   hum: .34 },
+    room:   { wind: .20, howl: .16, road: 0,   heat: 0,   hiss: 0,   hum: .30 },
+    shut:   { wind: .62, howl: .45, road: .5,  heat: .6,  hiss: 0,   hum: 0 },
+    city:   { wind: .10, howl: 0,   road: .8,  heat: .7,  hiss: .10, hum: 0 },
+    out:    { wind: .32, howl: .12, road: .7,  heat: .7,  hiss: .14, hum: 0 },
+    cross:  { wind: .42, howl: .2,  road: .7,  heat: .7,  hiss: .16, hum: 0 },
+    bridge: { wind: .60, howl: .4,  road: .75, heat: .65, hiss: .22, hum: 0 },
+    store:  { wind: .45, howl: .25, road: 0,   heat: .5,  hiss: 0,   hum: .8 },
+    last:   { wind: .95, howl: .8,  road: .45, heat: .35, hiss: 0,   hum: 0 }
+};
+const SONG = { url: null, vol: { city: .32, out: .22, cross: .14, bridge: .07 } }; // 노래 한 곡(라디오). 파일이 오면 url만 적기. 장면이 갈수록 멀어지고, 다리에서 cut()으로 끊기면 끝
+let ac, out, bed, fx, meter, N, L = null, cur = 'city', muted = false, hushed = false, radioUntil = 0, wip = -1, joint = 0, horn = 0, song = null, simT = 0, boil = 0;
+try { muted = localStorage.getItem('lastride_muted_v1') === '1'; } catch (e) {}
+
+const gain = (v, to) => { const g = ac.createGain(); g.gain.value = v; g.connect(to || bed); return g; };
+const filt = (type, f, q, to) => { const b = ac.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q || 0.7; b.connect(to); return b; };
+const noise = (to, rate = 1, brown) => { const s = ac.createBufferSource(); s.buffer = brown ? N.brown : N.white; s.loop = true; s.playbackRate.value = rate; s.connect(to); s.start(0, Math.random() * 3); return s; };
+const osc = (type, f, to) => { const o = ac.createOscillator(); o.type = type; o.frequency.value = f; o.connect(to); o.start(); return o; };
+const glide = (p, v, s = 0.3) => p.setTargetAtTime(v, ac.currentTime, s);
+function make(brown) { const n = ac.sampleRate * 4, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; if (brown) { l = (l + 0.02 * w) / 1.02; d[i] = l * 3.5; } else d[i] = w; } const k = 2000; for (let i = 0; i < k; i++) d[i] = d[i] * i / k + d[n - k + i] * (1 - i / k); return b; }
+
+function start() { // 처음 누른 순간에 부름
+    if (ac) { if (ac.state === 'suspended' && !document.hidden) ac.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; ac = new AC(); N = { white: make(0), brown: make(1) };
+    const lim = ac.createDynamicsCompressor(); lim.threshold.value = -12; lim.ratio.value = 8; meter = ac.createAnalyser(); meter.fftSize = 2048; lim.connect(meter); meter.connect(ac.destination);
+    out = ac.createGain(); out.gain.value = muted ? 0 : 0.9; out.connect(lim); bed = gain(.55, out); fx = gain(2.6, out); // 계속 나는 소리는 낮게, 짧은 소리는 또렷하게
+    L = {};
+    { const g = L.eng = gain(0), lp = L.engF = filt('lowpass', 150, .8, g); L.o1 = osc('sawtooth', 38, lp); L.o2 = osc('triangle', 76.6, lp); noise(filt('lowpass', 90, 1, gain(.5, g)), .8, 1); }      // 엔진
+    { const g = L.road = gain(0); L.roadF = filt('lowpass', 420, .5, g); noise(L.roadF, .9, 1); L.crunch = gain(0); noise(filt('bandpass', 1700, .8, L.crunch), 1); }                                     // 바퀴 + 눈 밟는 소리
+    { const g = L.wind = gain(0); L.windF = filt('bandpass', 380, .6, g); noise(L.windF, .7, 1); noise(filt('bandpass', 900, .5, gain(.10, g)), .8); }                                                    // 바람
+    { const g = L.howl = gain(0); L.h1 = filt('bandpass', 420, 16, g); L.h2 = filt('bandpass', 640, 20, gain(.6, g)); noise(L.h1, 1); noise(L.h2, 1.1); }                                                 // 문틈에서 우는 바람
+    { const g = L.heat = gain(0); noise(filt('lowpass', 650, .4, g), 1, 1); }
+    { const g = L.hiss = gain(0), bp = filt('bandpass', 2400, .6, g); noise(bp, 1); }
+    { const g = L.line = gain(0); noise(filt('bandpass', 1350, 1.1, g), .9); noise(filt('bandpass', 520, 2, gain(.7, g)), .8, 1); }                                                                                    // 전화 너머의 바람
+    { const g = L.hum = gain(0); osc('sine', 100, g); osc('sine', 200.6, gain(.4, g)); osc('triangle', 50, gain(.5, g)); }
+    ac.onstatechange = null; scene(cur);
+}
+document.addEventListener('visibilitychange', () => { if (ac) { if (document.hidden) { ac.suspend(); song && song.el.pause(); } else { ac.resume(); song && song.el.play().catch(() => {}); } } });
+for (const e of ['pointerdown', 'keydown']) addEventListener(e, start, { capture: true });
+
+function scene(n) {
+    cur = n; hushed = false; wip = -1; joint = 0; horn = 4; radioUntil = 0; if (!L) return; glide(out.gain, muted ? 0 : 0.9, .2);
+    const v = SONG.url && SONG.vol[n]; if (!v) return stopSong(.8); if (n === 'city') stopSong(.3);
+    if (!song) { const el = new Audio(SONG.url), src = ac.createMediaElementSource(el), g = gain(0, out); src.connect(filt('highpass', 380, .7, filt('lowpass', 3000, .8, g))); el.play().catch(() => {}); song = { el, g }; }
+}
+function stopSong(s) { if (!song) return; const o = song; song = null; glide(o.g.gain, 0, s); setTimeout(() => o.el.pause(), s * 5000); }
+/* 매 프레임: 빠르기·장면에 맞춰 계속 나는 소리의 크기를 옮김 */
+function update(st) {
+    if (!L || hushed) return; const m = MIX[cur], v = st.v / 13, t = st.t, now = ac.currentTime, dt = Math.max(0, t - simT); simT = t;
+    const gust = .55 + .3 * Math.sin(t * .37) + .25 * Math.sin(t * .83 + 1.3) * Math.sin(t * .21); // 바람이 불었다 잦아듦
+    glide(L.eng.gain, st.dead ? 0 : (cur === 'store' ? .05 : .085 + .05 * v), st.dead ? .5 : .25); const rpm = 36 + 30 * v + Math.sin(t * 7) * .5; glide(L.o1.frequency, rpm, .15); glide(L.o2.frequency, rpm * 2.015, .15); glide(L.engF.frequency, 130 + 150 * v, .2);
+    glide(L.road.gain, m.road * v * .30); glide(L.roadF.frequency, 260 + 260 * v); glide(L.crunch.gain, m.road * v * (cur === 'city' ? .004 : .014) * (.7 + .3 * Math.sin(t * 11)), .05);
+    const cal = (st.r ? 1 + 5 * st.r.white : 1) * (1 - .85 * (st.e ? st.e.calm : 0)), far = 1 - .35 * (st.e ? st.e.pi : 0); glide(L.line.gain, st.line ? .016 + .03 * Math.max(0, Math.sin(t * .9) * Math.sin(t * .37 + 1)) : 0, .25);
+    glide(L.wind.gain, m.wind * gust * .55 * cal * far, .8); glide(L.windF.frequency, (260 + 260 * gust) * far, .5); glide(L.howl.gain, m.howl * Math.max(0, gust - .35) * .55 * cal * far, .5); glide(L.h1.frequency, 360 + 190 * gust, .6); glide(L.h2.frequency, 560 + 260 * gust, .7);
+    glide(L.heat.gain, st.dead ? 0 : m.heat * .10, .8); glide(L.hiss.gain, (m.hiss * .05) + (now < radioUntil ? .035 : 0), .12); glide(L.hum.gain, m.hum * .035, .5);
+    if (song) glide(song.g.gain, (SONG.vol[cur] || 0) * (now < radioUntil ? .2 : 1), .3);
+    if (!st.dead) { // 와이퍼: 화면의 와이퍼(3.4초마다 1.5초 왕복)와 같은 때에
+        const c = t % 3.4, p = c < .75 ? 0 : c < 1.5 ? 1 : 2; if (p !== wip) { if (wip >= 0) { if (p === 0) sweep(1); else if (p === 1) { thud(.02); sweep(.8); } else thud(.03); } wip = p; }
+    }
+    if (cur === 'table' && st.r && now > boil) { boil = now + .07 + Math.random() * .16; const k = Math.random(); tone('sine', 190 + k * 210, 330 + k * 260, .010 + .008 * k, .008, .05); }                                      // 찌개 보글보글
+    if (cur === 'bridge') { const j = Math.floor(st.d / 20); if (j !== joint) { joint = j; if (st.v > 3) { thump(.05, 62); thump(.038, 58, .16 * 13 / st.v); } } }                                            // 다리 이음매 '덜컹덜컹'
+    if (cur === 'city' && (horn -= dt) < 0) { horn = 5 + Math.random() * 7; farHorn(); }
+}
+
+/* ───────── 한 번 나는 소리 ───────── */
+function env(g, peak, a, d, at = 0) { const t = ac.currentTime + at; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); return t + a + d + .05; }
+function tone(type, f, f2, peak, a, d, at = 0, to) { const g = gain(0, to || fx), o = ac.createOscillator(), t = ac.currentTime + at; o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + a + d); o.connect(g); o.start(t); o.stop(env(g, peak, a, d, at)); }
+function burst(type, f, q, peak, a, d, at = 0, f2, brown) { const g = gain(0, fx), b = filt(type, f, q, g), s = ac.createBufferSource(), t = ac.currentTime + at; if (f2) { b.frequency.setValueAtTime(f, t); b.frequency.linearRampToValueAtTime(f2, t + a + d); } s.buffer = brown ? N.brown : N.white; s.loop = true; s.connect(b); s.start(t, Math.random() * 3); s.stop(env(g, peak, a, d, at)); }
+const sweep = k => { burst('bandpass', 700, 1.4, .024 * k, .25, .45, 0, 1300); burst('bandpass', 2300, 9, .010 * k, .3, .3, .08, 1900); };
+const thud = k => burst('lowpass', 240, 1, k * 3, .005, .09, 0, 0, 1);
+const thump = (k, f, at = 0) => { tone('sine', f, f * .6, k, .006, .12, at); burst('lowpass', 300, .8, k * 1.6, .004, .08, at, 0, 1); };
+function farHorn() { const p = ac.createStereoPanner ? ac.createStereoPanner() : null, lp = filt('lowpass', 750, .7, p || bed); if (p) { p.pan.value = Math.random() * 1.6 - .8; p.connect(bed); } const n = Math.random() < .5 ? 1 : 2, f = 330 + Math.random() * 90; for (let i = 0; i < n; i++) { tone('square', f, 0, .018, .03, .35 + Math.random() * .4, i * .5, lp); tone('square', f * 1.26, 0, .014, .03, .35, i * .5, lp); } }
+const on = f => (...a) => { if (ac && ac.state === 'running' && !hushed) f(...a); };
+const api = {
+    SONG, get song() { return song && { t: song.el.currentTime, paused: song.el.paused, g: song.g.gain.value }; },
+    msg: on(() => { for (const k of [0, .16]) { tone('sine', 168, 0, .05, .01, .09, k); burst('lowpass', 420, 2, .05, .01, .08, k, 0, 1); } tone('sine', 784, 0, .035, .006, .3, .02); tone('sine', 1175, 0, .026, .006, .45, .11); }), // 거치대에서 드르륵 + 알림
+    send: on(() => tone('sine', 520, 900, .035, .01, .13)),
+    key: on(() => burst('bandpass', 2600 + Math.random() * 700, 2, .10, .001, .03)),
+    radio: on(sec => { radioUntil = ac.currentTime + sec; burst('bandpass', 1900, .6, .05, .01, .22); }),                                                                                                          // 방송 시작 '치직'
+    alert: on(() => { for (let i = 0; i < 3; i++) tone('triangle', 853, 0, .05, .01, .16, i * .3, filt('bandpass', 1100, .7, fx)); }),                                                                                // 긴급 방송 삑삑삑
+    cut: on(() => { if (cur === 'bridge') stopSong(.25); for (let i = 0; i < 9; i++) burst('bandpass', 900 + Math.random() * 2600, 1.2, .11, .003, .03 + Math.random() * .09, i * .11 + Math.random() * .08); }),                                             // 지지직 끊김
+    ring: on(() => { for (const k of [0, 2.0]) for (const f of [440, 480]) tone('sine', f, 0, .022, .03, .95, k); }),
+    pickup: on(() => { burst('bandpass', 1400, 1, .10, .005, .06); }),
+    hang: on(() => { for (const k of [0, .28]) tone('sine', 425, 0, .025, .01, .16, k); }),
+    hit: on(() => { thump(.2, 70); burst('lowpass', 900, .7, .22, .003, .28, 0, 200, 1); burst('bandpass', 3000, 2, .06, .002, .16, .03); }),
+    skid: on(k => burst('bandpass', 900, 1, .10 * k, .08, .35, 0, 600)),
+    door: on(() => { tone('sine', 988, 0, .045, .008, .8); tone('sine', 784, 0, .045, .008, 1.1, .42); }),                                                                                                              // 편의점 문 딩동
+    take: on(() => { for (let i = 0; i < 5; i++) burst('highpass', 2800, .7, .022, .004, .04, i * .055 + Math.random() * .02); burst('lowpass', 500, 1, .10, .004, .07, .75, 0, 1); }),                                   // 비닐 부스럭 → 내려놓음
+    sign: on(() => tone('triangle', 330, 392, .045, .02, .5)),
+    off: on(() => { burst('bandpass', 2200, 1.5, .09, .001, .025); burst('lowpass', 700, 1, .10, .002, .05, .015, 0, 1); }),                                                                                            // 딸깍(모니터·스탠드 끔)
+    keys: on(() => { for (let i = 0; i < 7; i++) tone('sine', 3100 + Math.random() * 2400, 0, .012, .002, .10, i * .07 + Math.random() * .04); }),
+    carDoor: on(() => { thump(.10, 72); burst('lowpass', 1400, .8, .10, .002, .10, .01, 260, 1); }),
+    ignite: on(() => { for (let i = 0; i < 9; i++) { burst('bandpass', 240 + i * 8, 2, .10, .02, .05, i * .085, 0, 1); tone('sawtooth', 92 + i * 2, 0, .010, .02, .05, i * .085, filt('lowpass', 500, .7, fx)); } tone('sawtooth', 70, 38, .045, .08, 1.5, .78, filt('lowpass', 230, .8, fx)); }), // 시동
+    dish: on(() => { for (const [f, k, a] of [[2350, .030, 0], [3920, .016, .004], [5600, .008, .008], [2600, .014, .19]]) tone('sine', f, 0, k, .001, .22, a); burst('bandpass', 3200, 2, .03, .001, .02); }),                                                    // 숟가락이 그릇에 '달그락'
+    enter: on(() => { for (let i = 0; i < 4; i++) thump(.045 + i * .008, 84, i * .42); burst('bandpass', 1900, 2, .09, .001, .03, 1.9); burst('lowpass', 900, 1, .07, .05, .30, 2.0, 500, 1); thump(.10, 66, 2.9); burst('bandpass', 1500, 1.6, .07, .001, .04, 2.93); }),                // 발소리 → 문 열리고 닫힘
+    jam: on(() => { burst('bandpass', 1700, 2, .13, .001, .03); burst('bandpass', 1100, 2, .10, .001, .04, .07); thump(.12, 58, .16); burst('lowpass', 380, 1, .16, .02, .22, .17, 160, 1); }),                                         // 문이 눈에 막혀 '덜컥, 퍽'
+    die: on(() => tone('sine', 440, 220, .03, .01, .35)),
+    stall: on(() => { for (let i = 0; i < 6; i++) thump(.07 - i * .009, 48 - i * 3, i * (.17 + i * .03)); }),                                                                                                             // 시동이 꺼지며 털털
+    hush: () => { if (!L) return; hushed = true; glide(out.gain, 0, 1.2); },
+    scene, update, start,
+    get muted() { return muted; }, mute(m) { muted = m; try { localStorage.setItem('lastride_muted_v1', m ? '1' : '0'); } catch (e) {} if (out && !hushed) glide(out.gain, m ? 0 : .9, .05); },
+    level() { if (!meter) return null; const d = new Float32Array(2048); meter.getFloatTimeDomainData(d); let s = 0, p = 0; for (const x of d) { s += x * x; p = Math.max(p, Math.abs(x)); } return [Math.sqrt(s / 2048), p]; },
+    get state() { return ac ? ac.state : 'none'; }
+};
+return api;
+})();

@@ -1695,7 +1695,7 @@ function localServerCore(fn, a) {
     const p = me(), H = ['1-A', '1-B', '1-C', '2-A', '2-B', '2-C', '3-A', '3-B'], PRICE = { 1: 2980, 2: 6980, 3: 14980 };
     const price = H.includes(a.p_house) ? PRICE[a.p_house[0]] : null;
     if (!p) out = { status: 'no_session' };
-    else if (fn === 'pingpong_home_get') out = { status: 'ok', house: p.house || null, moves: p.houseMoves || 0, layout: p.homeLayout || [], lver: p.homeLver || 0, deco: p.homeDeco || [], car: p.homeCar || 'roadster', cats: p.homeCats || (p.homeCat ? [p.homeCat] : []), win: p.homeWin || null, wyaw: p.homeWyaw || 0 };
+    else if (fn === 'pingpong_home_get') out = { status: 'ok', house: p.house || null, moves: p.houseMoves || 0, layout: p.homeLayout || [], lver: p.homeLver || 0, deco: p.homeDeco || [], car: p.homeCar || 'roadster', cats: p.homeCats || (p.homeCat ? [p.homeCat] : []), win: p.homeWin || null, wyaw: p.homeWyaw || 0, ...homeLot(db, p) };
     else if (!price) out = { status: 'bad' };
     else if (db.shopClosed && !(db.shopTesters || []).includes(p.id)) out = { status: 'shop_closed' };
     else if (p.house === a.p_house) out = { status: 'same', house: p.house };
@@ -1705,6 +1705,9 @@ function localServerCore(fn, a) {
       p.coins -= price; p.house = a.p_house; if (old) { p.houseMoves = (p.houseMoves || 0) + 1; p.homeLayout = []; p.homeDeco = []; p.homeLver = (p.homeLver || 0) + 1; } // 124: 이사하면 놓은 가구 비움 · 135: 벽지·바닥도
       out = { status: 'ok', house: p.house, coins: p.coins, price, moved_from: old };
     }
+  } else if (fn === 'pingpong_home_village') { // 150 🏘️ 그 동에 사는 사람들
+    const P = Object.values(db.players || {}).filter((q) => q.house).map((q) => ({ ...homeLot(db, q), house: q.house, nick: q.nick }));
+    out = Number.isInteger(a.p_dong) && a.p_dong > 0 ? { status: 'ok', dong: a.p_dong, dongs: Math.max(1, ...P.map((q) => q.dong)), homes: P.filter((q) => q.dong === a.p_dong).map(({ lot, house, nick }) => ({ lot, house, nick })) } : { status: 'bad' };
   } else if (fn === 'pingpong_home_save') { // 124 ✏️ 꾸미기 저장: 집 있어야 · 40개까지 · 가진 개수 안 · 집 바닥 네모 안(0.25m 단위 정수) · 모르는 칸 버림
     const p = me(), L = a.p_layout, MAX = 40, FURN = Object.keys(HOME_FURN_PRICE); // 136: 새 가구도 · 묶음(starter·set_*)은 못 놓음
     const BOX = { '1-A': [-10, -9, 10, 9], '1-B': [-10, -10, 10, 10], '1-C': [-10, -9, 14, 9], '2-A': [-20, -10, 20, 10], '2-B': [-16, -16, 12, 14], '2-C': [-20, -10, 20, 10], '3-A': [-20, -14, 20, 14], '3-B': [-26, -14, 26, 14] };
@@ -2169,7 +2172,7 @@ function localServerCore(fn, a) {
   } else if (fn === 'pingpong_logout') {
     delete db.sessions[a.p_token];
     out = { status: 'ok' };
-  } else if (fn === 'pingpong_seat') { // 150 🪑 중복 접속: 나중에 켠 화면만
+  } else if (fn === 'pingpong_seat') { // 151 🪑 중복 접속: 나중에 켠 화면만
     const p = me(), k = p && `${p.id}|${a.p_env}`;
     db.seats ||= {};
     if (!['main', 'test'].includes(a.p_env) || !/^[a-z0-9]{8,40}$/.test(a.p_seat || '')) out = { status: 'bad' };
@@ -2186,4 +2189,12 @@ function localServerCore(fn, a) {
   }
   save();
   return out || { status: 'error' };
+}
+// 150 🏘️ 땅 나누기 (서버 트리거와 같은 규칙): 1동부터 그 크기의 빈 땅, 가운데 번호부터 · 크기가 같으면 그대로
+function homeLot(db, p) {
+  if (!p.house) return { dong: null, lot: null };
+  if (p.homeLot?.[0] === p.house[0]) return { dong: p.homeDong, lot: p.homeLot };
+  const n = p.house[0] === '3' ? 6 : 8, mid = n / 2 + 1, order = Array.from({ length: n }, (_, i) => i + 1).sort((x, y) => Math.abs(x - mid) - Math.abs(y - mid) || x - y);
+  const used = new Set(Object.values(db.players || {}).filter((q) => q !== p && q.house && q.homeLot?.[0] === q.house[0]).map((q) => q.homeDong + '/' + q.homeLot));
+  for (let d = 1; ; d++) for (const i of order) { const lot = `${p.house[0]}-${i}`; if (!used.has(d + '/' + lot)) { p.homeDong = d; p.homeLot = lot; return { dong: d, lot }; } }
 }

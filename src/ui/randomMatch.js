@@ -24,7 +24,7 @@ css.textContent = `
 #rm { position: fixed; z-index: 11; top: var(--rm-top, 74px); left: var(--rm-left, clamp(16px, 2.2vw, 28px)); display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
   font-family: var(--font-ui, 'Pretendard Variable', system-ui, sans-serif); color: #fff; pointer-events: none; }
 #rm.hidden { display: none; }
-body:not(.fishing-on):not(.cover-on):has(#lobby .howto-pop:not(.hidden), #pz-who:not(.hidden)) #rm:not(.hit) { visibility: hidden; } /* 광장 안내 창·사람 목록이 뜨면 비켜 줌 (매칭 성공 알림은 그대로) */
+body:not(.fishing-on):not(.cover-on):not(.home-on):has(#lobby .howto-pop:not(.hidden), #pz-who:not(.hidden)) #rm:not(.hit) { visibility: hidden; } /* 광장 안내 창·사람 목록이 뜨면 비켜 줌 (매칭 성공 알림은 그대로) */
 #rm > * { pointer-events: auto; }
 /* 매칭 성공: 주황 테두리 깜박 */
 #rm .rm-hit { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 16px 12px 14px; border-radius: 20px; min-width: 260px;
@@ -42,6 +42,7 @@ body:not(.fishing-on):not(.cover-on):has(#lobby .howto-pop:not(.hidden), #pz-who
 #rm-wave { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 11; pointer-events: none; display: none; }
 #rm-wave.on { display: block; }
 body.cover-on #rm-wave { z-index: 259; }
+body.home-on #rm-wave { z-index: 61; } /* 🏠 내 집·마을 화면(열쇠 화면까지) 위 */
 /* GO 뒤 ~ 경기 소개 전: 클릭이 광장 바닥(걷기)으로 새서 탁구대를 벗어나지 않게 막음 (12/3 사용자) */
 #rm-block { position: fixed; inset: 0; z-index: 301; cursor: progress; display: none; }
 #rm-block.on { display: block; }
@@ -50,6 +51,7 @@ body.cover-on #rm-wave { z-index: 259; }
 /* 낚시 중: 왼쪽 위 장르·잡은 수·채팅 아래로 / 09시 덮개 위: 맨 위 구석 */
 body.fishing-on #rm { --rm-top: 12px; --rm-left: 16px; }
 body.cover-on #rm { --rm-top: 12px; --rm-left: 12px; z-index: 260; } /* 09시 덮개(z 200) 위 */
+body.home-on #rm { z-index: 62; }
 `;
 document.head.appendChild(css);
 
@@ -430,6 +432,7 @@ function blinkTitle() {
 
 registerAddon({
   id: 'randomMatch',
+  beat: true,
   key: 'rq', // 광장 상태 메시지의 칸 이름 (바꾸지 않기) — 예약만 실음
   state: () => ((rm.st === 'hit' || rm.st === 'go') && rm.rsv ? { r: rm.rsv } : null),
   clean: cleanRq,

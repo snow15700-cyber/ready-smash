@@ -74,7 +74,7 @@ export async function autoLogin() {
   if (r.status === 'no_session') { store.set(TOKEN_KEY, null); sessionLost = true; return 'none'; } // E-09: 열쇠가 있었는데 서버가 모른다 = 로그인이 풀림
   return 'error';
 }
-// 🪑 중복 접속 (150, ui/seat.js): take = 이 화면이 자리를 가져감 / 아니면 아직 내 자리인지 물어보기. ok | taken | no_session | error
+// 🪑 중복 접속 (151, ui/seat.js): take = 이 화면이 자리를 가져감 / 아니면 아직 내 자리인지 물어보기. ok | taken | no_session | error
 export const seatCall = (seat, take) => call('pingpong_seat', { p_token: token(), p_env: IS_TEST ? 'test' : 'main', p_seat: seat, p_take: take });
 // 내 숫자(코인·전적)만 다시 불러오기 — 상점·업적 목록은 그대로 (🐋 대어잡이 덮개에서 돌아올 때, supabase/105)
 export async function refreshMe() {
@@ -419,8 +419,15 @@ account.home = null;
 export async function loadHome() {
   if (!account.loggedIn) return { status: 'guest' };
   const r = await call('pingpong_home_get', { p_token: token() });
-  if (r.status === 'ok') account.home = { house: r.house || null, moves: r.moves || 0, layout: Array.isArray(r.layout) ? r.layout : [], lver: r.lver || 0, deco: Array.isArray(r.deco) ? r.deco : [], car: r.car || 'roadster', cats: Array.isArray(r.cats) ? r.cats : [] }; // 144: cats = 🐱 우리 집 고양이들 · 139: car = 🚗 집 앞 차고에 세운 09시 차
+  if (r.status === 'ok') account.home = { house: r.house || null, moves: r.moves || 0, layout: Array.isArray(r.layout) ? r.layout : [], lver: r.lver || 0, deco: Array.isArray(r.deco) ? r.deco : [], car: r.car || 'roadster', cats: Array.isArray(r.cats) ? r.cats : [], win: r.win || null, wyaw: r.wyaw || 0, dong: r.dong || null, lot: r.lot || null }; // 150: dong·lot = 🏘️ 내 땅 (SQL 실행 전엔 null) · 149: 창밖 · 144: cats = 🐱 우리 집 고양이들 · 139: car = 🚗 집 앞 차고에 세운 09시 차
   return r;
+}
+// 🏘️ 집 가진 사람 모두 (supabase/150_home_lot.sql, 서버는 '동'마다 나눠 줌) → [{ dong, lot, house, nick }] · 연결이 안 되면 null
+export async function loadHomes() {
+  const get = (d) => call('pingpong_home_village', { p_dong: d }), a = await get(1);
+  if (a.status !== 'ok') return null;
+  const more = await Promise.all(Array.from({ length: Math.min(7, (a.dongs || 1) - 1) }, (_, i) => get(i + 2)));
+  return [a, ...more].flatMap((r) => (Array.isArray(r.homes) ? r.homes.map((h) => ({ ...h, dong: r.dong })) : []));
 }
 // ✏️ 꾸미기 저장 (supabase/124_home_layout.sql, 🏠 내 집 3단계 ③): layout = [{f, x, z, r, t}] (x·z = 0.25m 단위 정수). 서버가 가진 개수·집 안인지 확인
 export async function saveHomeLayout(layout) {
@@ -481,8 +488,9 @@ export async function buyHome(house) {
   if (!account.loggedIn) return { status: 'guest' };
   const r = await call('pingpong_home_buy', { p_token: token(), p_house: house });
   if (r.status === 'ok') {
-    account.home = { house: r.house, moves: (account.home?.moves || 0) + (r.moved_from ? 1 : 0), layout: [], deco: [], car: account.home?.car || 'roadster', lver: (account.home?.lver || 0) + (r.moved_from ? 1 : 0) }; // 124: 이사하면 놓은 가구는 가진 가구로 · 135: 벽지·바닥도 처음 모습
+    account.home = { house: r.house, moves: (account.home?.moves || 0) + (r.moved_from ? 1 : 0), layout: [], deco: [], car: account.home?.car || 'roadster', lver: (account.home?.lver || 0) + (r.moved_from ? 1 : 0), win: account.home?.win || null, wyaw: account.home?.wyaw || 0, dong: null, lot: null }; // 124: 이사하면 놓은 가구는 가진 가구로 · 135: 벽지·바닥도 처음 모습
     if (account.player && Number.isFinite(r.coins)) account.player.coins = r.coins;
+    await loadHome().catch(() => {}); // 150: 새로 받은 땅
   }
   return r;
 }

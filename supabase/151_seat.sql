@@ -1,4 +1,4 @@
--- 150 🪑 중복 접속 막기 1단계: 같은 아이디는 '나중 접속만 남기기' (docs/dev/accounts.md 1-2 · 12/22 사용자 확정)
+-- 151 🪑 중복 접속 막기 1단계: 같은 아이디는 '나중 접속만 남기기' (docs/dev/accounts.md 1-2 · 12/22 사용자 확정)
 --  · 사람마다 '지금 게임을 켠 화면' 번호 하나만 기억. 새로 켠 화면이 자리를 가져가고(take), 먼저 켠 화면은 물어봤을 때 'taken'을 받고 멈춤
 --  · env = 'main' | 'test' (본 서비스와 테스트 버전은 같은 DB라 따로 셈)
 --      pingpong_seat(p_token, p_env, p_seat, p_take) → ok | taken | bad | no_session

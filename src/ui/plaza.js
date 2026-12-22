@@ -53,6 +53,9 @@ import { aiWaveStart, bub, bubbleArena, bubbleClip, bubbleFrame, bubbleHooks, bu
 
 export const PLAZA_MAX = 40;
 const SAY_GAP = 2; // 한 사람 2초에 한 번
+// 📡 내 상태 다시 알리기 (village.md 14장 ①, 12/22): 15초마다 보되, 마지막으로 보낸 것과 같으면 안 보냄 → 가만히 있으면 2분에 한 번.
+//  여럿이 같이 하는 일(탁구대·부른 김제빵·대어잡이·빠른 매치)은 놓치면 안 되니 예전처럼 15초마다. 놓친 사람은 'sq'로 그 사람에게만 물어봄
+const BEAT = 15000, BEAT_IDLE = 120000, ASK_WAIT = 2500, ASK_GAP = 5000, ASK_MAX = 3;
 const TRACK_GAP = 250; // 명단 정보 고치기 최소 간격(ms): 마구 클릭해도 서버에 몰리지 않게 (마지막 클릭은 꼭 보냄)
 const AFK_MS = 60000; // 탁구대에 서서 1분 동안 아무것도 안 하면 자리 비움 (plaza.md 2장)
 // 🔀 랜덤으로 사람 모으는 탁구대는 2분 (콘센트 longAfk)
@@ -91,7 +94,7 @@ const pz = {
   sayT: -9, lastSay: new Map(), seen: new Map(), gone: new Map(), away: new Map(), resOut: null, myRes: '', // seen·gone·away·resOut·myRes = 📜 기록 창(들어옴·나감·경기 결과)
   pending: null, route: [], face: null, // face: 서 있을 때 바라볼 쪽 (꾸미기 창에서 카메라 쪽으로 돌아섬, 걸으면 null)
   sendT: 0, sendTimer: 0, infoKey: '', infoCheckT: 0, shown: false,
-  list: [], states: new Map(), known: new Set(), resendT: 0, beatT: 0, // 명단(presence) · 받은 상태 'st'(id → 걷기·자리·준비) · 이미 본 id
+  list: [], states: new Map(), known: new Set(), resendT: 0, beatT: 0, sentAt: 0, sentKey: '', asks: new Map(), // 명단(presence) · 받은 상태 'st'(id → 걷기·자리·준비) · 이미 본 id
   // 탁구대: 내 자리 {t, s, at} · 준비 · 경기 채널 코드(내가 방장이면 이걸로) · 방금 끝난 경기(결과·코인) · 경기 채널로 가는 중
   seat: null, rdy: false, code: makeCode(), after: null, going: false, readyAt: 0, lastAct: Date.now(), tableT: 0, panelKey: '',
   // ⑤ 내가 부른 김제빵 {t, s, at, bye} (방장일 때) · 탁구대별 마지막 '사람 구해요' 시각 · 초대 보낸/받은 시각 · 김제빵 시각을 처음 본 때
@@ -133,8 +136,31 @@ function sendInfo() {
   const wait = TRACK_GAP - (performance.now() - pz.sendT);
   if (wait > 0) { pz.sendTimer = setTimeout(sendInfo, wait); return; }
   pz.sendT = performance.now();
+  pz.beatT = pz.sentAt = performance.now();
+  const s = myState();
+  pz.sentKey = JSON.stringify(s);
+  pz.link.send({ ...s, wa: Math.max(0, Date.now() - pz.myW.t) }); // wa = 걷기 시작한 지 몇 ms (PC 시계가 서로 달라도 되게, onState)
+}
+// 15초마다: 바뀐 것이 있거나 · 같이 하는 일 중이거나 · 2분이 지났을 때만
+function beat() {
   pz.beatT = performance.now();
-  pz.link.send(myState());
+  const together = pz.seat || pz.kim || addons().some((a) => a.beat && a.state?.() != null);
+  if (together || pz.beatT - pz.sentAt > BEAT_IDLE || JSON.stringify(myState()) !== pz.sentKey) sendInfo();
+}
+// 명단에는 있는데 상태를 못 받은 사람 → 그 사람에게만 '상태 알려 줘요' (한 사람 3번까지)
+function askMissing() {
+  const now = performance.now(), ids = [], here = new Set();
+  for (const m of pz.list) {
+    const id = m?.id;
+    if (typeof id !== 'string' || id === myId || here.has(id)) continue;
+    here.add(id);
+    if (pz.states.has(id)) { pz.asks.delete(id); continue; }
+    const q = pz.asks.get(id) || { t: now, last: -9e9, n: 0 };
+    pz.asks.set(id, q);
+    if (q.n < ASK_MAX && now - q.t > ASK_WAIT && now - q.last > ASK_GAP) { q.n++; q.last = now; ids.push(id); }
+  }
+  for (const id of pz.asks.keys()) if (!here.has(id)) pz.asks.delete(id);
+  if (ids.length) pz.link.send({ k: 'sq', id: myId, ids: ids.slice(0, 40) });
 }
 // 새 사람이 들어오면 내 상태를 한 번 더 (메시지는 들어오기 전 것을 못 받으니까). 여럿이 한꺼번에 와도 한 번으로 묶음
 function resendSoon() {
@@ -146,11 +172,11 @@ function connect() {
   pz.full = false;
   pz.at = Date.now();
   pz.people.clear(); pz.kimPpl = [];
-  const link = pz.link = joinPlaza((list) => onList(link, list), (m) => onMsg(link, m));
+  const link = pz.link = joinPlaza((list) => onList(link, list), (m) => onMsg(link, m), () => { if (pz.link === link) { link.send({ k: 'sq', id: myId, ids: [] }); sendInfo(); } }); // 끊겼다 다시 붙음 → 모두에게 한 번 물어봄(ids 비움 = 모두)
   pz.infoKey = infoKey();
   pz.sendT = 0;
   pz.list = [];
-  pz.states.clear();
+  pz.states.clear(); pz.asks.clear();
   pz.known = new Set([myId]);
   pz.seen = new Map(); // 📜 들어옴·나감은 붙은 뒤부터
   link.track(myInfo());
@@ -190,7 +216,7 @@ function onList(link, list) {
   pz.known = ids.add(myId);
   trackJoins(list);
   if (pz.resOut) { const m = pz.resOut; pz.resOut = null; setTimeout(() => { if (pz.link === link) link.send(m); }, 1500); } // 📜 방장: 방금 끝난 경기 결과를 광장에
-  // 나간 사람 상태는 2분 뒤에 버림 (명단에서 잠깐 빠졌다 돌아오는 사람은 바로 다시 보이게 — 상태 메시지는 15초마다만 다시 옴)
+  // 나간 사람 상태는 2분 뒤에 버림 (명단에서 잠깐 빠졌다 돌아오는 사람은 바로 다시 보이게 — 상태는 바뀔 때만 옴)
   const old = Date.now() - 120000;
   for (const [id, st] of pz.states) if (!ids.has(id) && st._t < old) pz.states.delete(id);
   rebuild();
@@ -237,7 +263,11 @@ function onRes(m) {
 function onState(m) {
   if (typeof m.id !== 'string' || !m.id || m.id.length > 16 || m.id === myId) return;
   if (pz.states.size > 120 && !pz.states.has(m.id)) return;
-  pz.states.set(m.id, { ...m, _t: Date.now() });
+  // ⏱️ 걷기 시각은 보낸 PC 시계라 그대로 쓰면 튐(느리면 건너뜀·빠르면 되돌아감, 12/22) → '받은 때 − wa'로 내 시계에 맞춤. 같은 걷기가 다시 오면 처음 맞춘 시각 그대로
+  const now = Date.now(), old = pz.states.get(m.id), wk = JSON.stringify(m.w ?? null);
+  let w = m.w;
+  if (w && typeof w === 'object' && fin(w.t)) w = { ...w, t: old?._wk === wk ? old.w.t : fin(m.wa) && m.wa >= 0 ? now - m.wa : old ? now : Math.min(w.t, now) }; // wa 없음 = 예전 버전
+  pz.states.set(m.id, { ...m, w, _wk: wk, _t: now });
   rebuild();
 }
 // 명단 + 상태 → 광장 사람들
@@ -284,6 +314,7 @@ function plazaFull() {
 function onMsg(link, m) {
   if (link !== pz.link || !m) return;
   if (m.k === 'st') { onState(m); return; }
+  if (m.k === 'sq') { if (Array.isArray(m.ids) && (!m.ids.length || m.ids.includes(myId)) && performance.now() - pz.sentAt > 3000) resendSoon(); return; } // 내 상태를 놓친 사람이 물어봄
   if (m.k === 'call') { onCall(m); return; }
   if (m.k === 'inv') { onInvite(m); return; }
   if (m.k === 'res') { if (typeof m.id === 'string') onRes(m); return; }
@@ -822,16 +853,13 @@ export function plazaFrame(now) {
   // 꾸미기·칭호·닉네임이 바뀌었으면 명단 정보 고치기 (1초마다 확인)
   if (pz.link && now - pz.infoCheckT > 1) {
     pz.infoCheckT = now;
+    askMissing();
     const k = infoKey();
     if (k !== pz.infoKey) { pz.infoKey = k; view.put(myFig()); pz.link.track(myInfo()); sendInfo(); } // 이름·꾸미기는 명단(4초에 한 번까지), 연승은 상태
   }
   // 👥 경기 중인 선수가 바뀌었으면 '광장 N명' 다시 (로비 채널은 따로 와서 1초마다 확인)
   if (now - pz.playT > 1) { pz.playT = now; if (JSON.stringify(playingPpl()) !== pz.playKey) renderCount(); }
-  // 가끔 내 상태를 다시 (메시지를 놓친 사람이 있어도 15초 안에 맞춰짐)
-  if (pz.link && performance.now() - pz.beatT > 15000) {
-    pz.beatT = performance.now();
-    sendInfo();
-  }
+  if (pz.link && performance.now() - pz.beatT > BEAT) beat(); // 가끔 내 상태를 다시
   // 자리 비움 (1분)
   if (pz.seat && !room && Date.now() - pz.lastAct > afkMs()) { const m = afkMs() / 60000; stepOff(); hud.toast(`${m}분 동안 아무것도 안 해서 탁구대에서 내려왔어요`, 2800); }
   // 꾸미기에서 배경·탁구대·탁구공을 입어 보러 들어가고 나올 때: 툭 바뀌지 않게 살짝 밝아지며
@@ -918,7 +946,8 @@ dressHooks.gachaIntro = (count) => (plazaShown() ? gachaIntro(count) : null);
 // 점검·디버그용
 // 광장에 붙는 콘텐츠가 쓰는 광장 정보 (ui/plazaAddons.js)
 Object.assign(plazaApi, {
-  view, people: () => pz.people, seat: () => pz.seat, myId: () => myId, chat: qc, // 💬 빠른 채팅 (🏠 내 집이 setHost로 빌려 씀)
+  view, people: () => pz.people, online: () => new Set([...pz.people.values(), ...pz.kimPpl, ...pz.playing].filter((p) => p.nick && !p.guest).map((p) => p.nick)), // 접속한 회원 닉네임 (경기·김제빵 중도)
+  seat: () => pz.seat, myId: () => myId, chat: qc, // 💬 빠른 채팅 (🏠 내 집이 setHost로 빌려 씀)
   send: (m) => pz.link?.send({ ...m, id: myId }), sendInfo,
   raining: () => !!sky && /비|소나기/.test(sky.label?.() || ''),
   walkTo, pos: () => posAt(pz.myW, Date.now()), walkNear, boardNote, boardX: BOARD_X,

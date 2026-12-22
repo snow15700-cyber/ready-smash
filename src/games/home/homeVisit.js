@@ -1,7 +1,7 @@
 // 🚪 친구 놀러 오기 (docs/dev/home.md 5단계 5-1) — 집 채널(net.js joinHome) 한 개를 주인·손님이 같이 씀.
 //  · 집 코드 = 주인이 집에 들어갈 때마다 새로 만든 무작위 6자 → 광장 상태 칸 'hc'로 알림(👥 목록 [🚪 놀러 가기])
 //  · 명단(presence, 들어올 때 한 번) = { id(광장 id), nick, look, title, g(손님), own(주인 1), at }
-//  · 메시지: 'q'(손님: 집 보여 주세요) → 'hd'(주인: 집 모습 + 전시 기록) · 'p'(걷기, 0.35초에 한 번까지) · 'emo'(감정표현) · 'bye'(주인 나감)
+//  · 메시지: 'q'(손님: 집 보여 주세요) → 'hd'(주인: 집 모습 + 전시 기록) · 'w'·'p'(걷기: 갈 길·선 자리, homeWalk.js) · 'emo'(감정표현) · 'bye'(주인 나감)
 //  · 받은 것은 믿지 않고 모양·길이를 확인 (보기만 다름 — 서버 기록은 안 바뀜). 집 모습은 주인 화면이 보낸 것 (서버를 안 거침: 주인이 있을 때만이라)
 import { joinHome } from '../../net.js';
 import { CAT_IDS, OUTFITS } from '../cats/rules.js';
@@ -12,7 +12,6 @@ import { SPECIES } from '../fishing/rules.js';
 
 export const HOME_MAX = 6; // 주인 포함 (Q11)
 export const OWNER_WAIT = 20000; // 주인이 명단에서 빠져도 이만큼은 기다림 (새로고침·잠깐 끊김)
-const POS_GAP = 350; // 걷기 소식 간격 (ms)
 
 const CODE_CH = 'abcdefghjkmnpqrstuvwxyz23456789';
 export function makeHomeCode() { let c = ''; for (let i = 0; i < 6; i++) c += CODE_CH[(Math.random() * CODE_CH.length) | 0]; return c; }
@@ -72,39 +71,29 @@ export function cleanHome(m) {
     cats.push({ id: c.id, wear: Object.fromEntries(OUTFITS.filter((x) => c.o?.[x.slot] === true).map((x) => [x.slot, true])) });
   }
   const win = ['commute', 'evening', 'picnic', 'beach', 'snow'].includes(m.win) ? m.win : null, wyaw = win ? (int(m.wyaw, 0, 345) ?? 0) - ((int(m.wyaw, 0, 345) ?? 0) % 15) : 0; // 🌅 창밖 (SQL 148)
-  return { plan, layout, deco, car: typeof m.car === 'string' && /^[a-z0-9_]{1,24}$/.test(m.car) ? m.car : 'roadster', win, wyaw, sh, nick: str(m.nick, 10) || '친구', cats };
+  return { plan, layout, deco, car: typeof m.car === 'string' && /^[a-z0-9_]{1,24}$/.test(m.car) ? m.car : 'roadster', win, wyaw, sh, nick: str(m.nick, 10) || '친구', cats, ...cleanLand(m) };
 }
+
+// 🏘️ 주인 집이 있는 동·땅 (150) — 모르면 null (대표 자리에 지음)
+const cleanLand = (m) => (int(m.dong, 1, 9999) && typeof m.lot === 'string' && /^[1-3]-[1-8]$/.test(m.lot) ? { dong: m.dong, lot: m.lot } : { dong: null, lot: null });
 
 // ── 집 채널 하나 (주인·손님 같이). me = { id, nick, look, title, g, own }
 //  onPeople([사람…]) = 나 빼고 · onMsg(m) = 다듬지 않은 메시지 (보낸 사람 id는 m.id)
-export function openHomeLink(code, me, { onPeople, onMsg }) {
-  let list = [], lastPos = 0, posT = 0, wantPos = null;
-  const link = joinHome(code, (raw) => {
+//  join = 다른 채널에 붙을 때 (🏘️ 마을, villageLink.js)
+export function openHomeLink(code, me, { onPeople, onMsg }, join = (a, b) => joinHome(code, a, b)) {
+  let list = [];
+  const link = join((raw) => {
     list = raw.map(cleanPerson).filter(Boolean);
     onPeople(list.filter((p) => p.id !== me.id));
   }, (m) => { if (m && typeof m === 'object' && okId(m.id) && m.id !== me.id) onMsg(m); });
   const at = Date.now();
   link.track({ id: me.id, nick: me.nick, look: me.look, title: me.title, g: me.g ? 1 : 0, own: me.own ? 1 : 0, at });
-  const sendPos = () => {
-    posT = 0;
-    if (!wantPos) return;
-    lastPos = performance.now();
-    link.send({ k: 'p', id: me.id, ...wantPos });
-    wantPos = null;
-  };
   return {
     at,
     // 명단 전체 (나 포함) — 먼저 들어온 순서
     all: () => [...list].sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1)),
     send: (m) => link.send({ ...m, id: me.id }),
-    // 걷기: 0.35초에 한 번까지 (마지막 자리만) · x·z는 cm 정수
-    pos(x, z, yaw, now = false) {
-      wantPos = { x: Math.round(x * 100), z: Math.round(z * 100), y: Math.round(yaw * 100) / 100 };
-      if (posT) return;
-      const wait = now ? 0 : Math.max(0, lastPos + POS_GAP - performance.now());
-      if (!wait) sendPos(); else posT = setTimeout(sendPos, wait);
-    },
-    leave() { clearTimeout(posT); link.leave(); },
+    leave() { link.leave(); },
   };
 }
 // 🚪 5-2 문 규칙: 1 = 🔓 누구나 · 2 = 🔔 두드리기(주인이 들여보냄) · 3 = 🔒 잠금(초대한 사람만) — 광장 상태 칸 'hdr' (⚠️ 숫자 바꾸지 않기)
@@ -119,7 +108,7 @@ export function cleanIds(a) {
 // 받은 이름 (두드린 사람이 'q'에 실어 보낸 닉네임 — 명단이 늦게 올 때만 씀)
 export const cleanNick = (v) => (typeof v === 'string' ? v.replace(/[<>&"'`]/g, '').slice(0, 12) : '');
 // 받은 걷기 'p' → [x, z, yaw] (m 단위) | null
-export function cleanPos(m) {
-  if (int(m.x, -3000, 3000) == null || int(m.z, -3000, 3000) == null) return null;
+export function cleanPos(m, max = 3000) {
+  if (int(m.x, -max, max) == null || int(m.z, -max, max) == null) return null;
   return [m.x / 100, m.z / 100, fin(m.y) ? m.y : null];
 }

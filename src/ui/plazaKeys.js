@@ -10,6 +10,7 @@ import { WALK_SPEED, clipWalk, posAt } from '../plazaView.js';
 const AHEAD = 1.6; // 한 구간 = 앞으로 이 시간(초)만큼 걸어갈 길
 const REFRESH = 0.6; // 남은 길이 이 시간(초)보다 짧아지면 다음 구간
 const ANGLE = 0.12; // 걷는 방향이 이만큼(rad) 바뀌면 새 구간 (화면은 바로, 보내기는 아래 SEND_GAP)
+const SHARP = 0.3, SHARP_GAP = 250; // 마지막으로 알린 방향에서 이만큼(rad) 넘게 꺾었으면 더 빨리 (친구 화면이 옛 방향으로 1m 넘게 가지 않게)
 const SEND_GAP = 500; // 돌면서 걸을 때 보내는 최소 간격(ms). 누르기·떼기·멈춤은 바로
 const SLIDE = [0.6, -0.6, 1.2, -1.2]; // 앞이 막혔을 때 비스듬히 미끄러져 볼 각도 (벽을 따라 걷기)
 
@@ -20,7 +21,7 @@ const KEYS = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', Ar
 export function initKeys(ctx) {
   const { pz, view } = ctx;
   const down = new Set(); // 'f' 'b' 'l' 'r'
-  const kb = { w: null, moving: false, sentT: 0, lastT: 0, leaveT: 0 };
+  const kb = { w: null, moving: false, sentT: 0, dirty: false, sentA: 0, lastT: 0, leaveT: 0 };
 
   const typing = (e) => { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable); };
   addEventListener('keydown', (e) => {
@@ -45,7 +46,15 @@ export function initKeys(ctx) {
   function setW(w, force, nowMs) {
     pz.myW = w; kb.w = w;
     view.put(ctx.myFig());
-    if (force || nowMs - kb.sentT > SEND_GAP) { kb.sentT = nowMs; ctx.sendInfo(); }
+    kb.dirty = true;
+    if (force) flush(nowMs, true);
+  }
+  // 아직 안 보낸 방향이 있으면 간격이 찼을 때 꼭 보냄 (12/22: 예전엔 간격 안에 꺾은 것은 빠져서 친구 화면이 옛 방향으로 가다 튐)
+  function flush(nowMs, force) {
+    if (!kb.dirty || pz.myW !== kb.w) return;
+    const w = kb.w, a = Math.atan2(-(w.to[0] - w.from[0]), -(w.to[1] - w.from[1])), da = a - kb.sentA;
+    if (!force && nowMs - kb.sentT < (Math.abs(Math.atan2(Math.sin(da), Math.cos(da))) > SHARP ? SHARP_GAP : SEND_GAP)) return;
+    kb.dirty = false; kb.sentA = a; kb.sentT = nowMs; ctx.sendInfo();
   }
   function stop(nowMs) {
     if (!kb.moving) return;
@@ -58,6 +67,7 @@ export function initKeys(ctx) {
   // 매 프레임 (plazaFrame)
   function frame(nowMs) {
     kb.lastT = nowMs;
+    flush(nowMs);
     if (!ctx.canMove()) { down.clear(); stop(nowMs); return; }
     const fwd = (down.has('f') ? 1 : 0) - (down.has('b') ? 1 : 0);
     const side = (down.has('r') ? 1 : 0) - (down.has('l') ? 1 : 0);
@@ -82,6 +92,7 @@ export function initKeys(ctx) {
     const changed = fresh || vChanged || Math.abs(dd) > 0.5; // 걷기 시작·방향 크게 바뀜·빠르기 바뀜은 바로 보냄
     kb.moving = true;
     setW({ from: [from[0], from[1]], to: [to[0], to[1]], t: nowMs, ...(v < 1 ? { v } : {}) }, changed, nowMs);
+    flush(nowMs);
   }
   return { frame, get moving() { return kb.moving; } };
 }
