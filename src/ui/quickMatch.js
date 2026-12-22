@@ -44,7 +44,7 @@ css.textContent = `
 #qm { position: fixed; z-index: 11; top: var(--qm-top, 74px); left: var(--qm-left, clamp(16px, 2.2vw, 28px)); width: var(--qm-w, 380px);
   font-family: var(--font-ui, 'Pretendard Variable', system-ui, sans-serif); color: #fff; pointer-events: none; }
 #qm.hidden { display: none; }
-body:not(.fishing-on):not(.cover-on):has(#lobby .howto-pop:not(.hidden), #pz-who:not(.hidden)) #qm { visibility: hidden; } /* 광장 안내 창·사람 목록이 뜨면 비켜 줌 */
+body:not(.fishing-on):not(.cover-on):not(.home-on):has(#lobby .howto-pop:not(.hidden), #pz-who:not(.hidden)) #qm { visibility: hidden; } /* 광장 안내 창·사람 목록이 뜨면 비켜 줌 */
 #qm button { font-family: inherit; color: #fff; border: 0; cursor: pointer; }
 /* 판 한 장 — 왼쪽 위 상태 알약과 같은 유리 */
 #qm .qm-board { pointer-events: auto; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 5px; padding: 5px; border-radius: 20px;
@@ -114,6 +114,7 @@ body:not(.fishing-on):not(.cover-on):has(#lobby .howto-pop:not(.hidden), #pz-who
 /* 낚시 중·09시 덮개 위 (옛 랜덤 매칭과 같은 자리) */
 body.fishing-on #qm { --qm-top: 12px; --qm-left: 16px; }
 body.cover-on #qm { --qm-top: 12px; --qm-left: 12px; z-index: 260; }
+body.home-on #qm { z-index: 16; } /* 🏘️ 겨울 마을 (내 집 화면 z 15 위) */
 body:has(#rm.hit) #qm { visibility: hidden; }
 #qm .qm-li.anniv-flash { animation: qmAnniv .55s ease-in-out 6 alternate; } /* 🎂 도장판에서 눌러 온 모집 줄 (ui/anniv.js) */
 @keyframes qmAnniv { from { box-shadow: 0 0 0 0 rgba(255,138,31,0); background: rgba(255,138,31,.08); } to { box-shadow: 0 0 0 3px rgba(255,138,31,.95); background: rgba(255,138,31,.38); } }
@@ -384,13 +385,23 @@ const plazaOn = (lobby) => lobby && lobby.classList.contains('plaza-on') && !lob
 const visible = () => !el.classList.contains('hidden');
 function vis() {
   const lobby = document.getElementById('lobby');
-  const on = QM_ON && (document.body.classList.contains('cover-on') || plazaOn(lobby));
+  // 🏘️ 내 집 화면: 마을에 나와 있으면 늘 · 집 안에선 모집·참가 중일 때만 (열쇠 화면·꾸미기·수조 창 중엔 숨김) — village.md 21장
+  const home = document.body.classList.contains('home-on') ? document.getElementById('home-cover') : null;
+  const homeOk = home && !['key-shut', 'editing', 'tanking', 'picking'].some((c) => home.classList.contains(c)) && (home.classList.contains('outside') || qm.mine || qm.join);
+  const on = QM_ON && (home ? !!homeOk : document.body.classList.contains('cover-on') || plazaOn(lobby));
   el.classList.toggle('hidden', !on);
   fishOffset(on);
   if (!on) { widen(document.querySelector('.pz-top'), 0); if (qm.menu) { qm.menu = false; render(); } return; }
   // 왼쪽 위 상태 알약(.pz-top) 바로 아래, 둘 다 '더 넓은 쪽' 폭으로 (사용자 12/8 — 설치 버튼이 있든 없든 저절로 맞음)
   // 낚시·09시 덮개 위에선 알약이 없어서 CSS 자리
   const top = document.querySelector('#lobby.plaza-on .pz-top');
+  if (home) { // 마을: 왼쪽 위 알약 줄 바로 아래
+    widen(top, 0);
+    const b = home.querySelector('.hm-top').getBoundingClientRect(), z = el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1, rmEl = document.getElementById('rm');
+    el.style.setProperty('--qm-left', `${b.left / z}px`); el.style.setProperty('--qm-top', `${(b.bottom + 8) / z}px`); el.style.setProperty('--qm-w', `${QM_MIN}px`);
+    rmEl?.style.setProperty('--rm-left', `${b.left / z}px`); rmEl?.style.setProperty('--rm-top', `${(b.bottom + 8) / z}px`);
+    return;
+  }
   const useTop = top && !document.body.classList.contains('fishing-on') && !document.body.classList.contains('cover-on');
   if (!useTop) { widen(top, 0); ['--rm-left', '--rm-top'].forEach((v) => document.getElementById('rm')?.style.removeProperty(v)); el.style.removeProperty('--qm-left'); el.style.removeProperty('--qm-top'); el.style.setProperty('--qm-w', `${QM_MIN}px`); return; }
   const z = el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1; // #qm에 걸린 화면 크기 다이얼(zoom)

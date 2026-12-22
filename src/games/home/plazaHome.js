@@ -1160,7 +1160,11 @@ async function visit(id) {
   if (why) { hud.toast(why, 2200); return; }
   await go(plan, account.loggedIn && account.home?.house === id ? 'own' : 'model');
 }
+// ⚡ 들어오는 중에 빠른 매치 GO가 오면 그 자리에서 그만둠 (yieldTo): goN = 이번에 들어온 번호, cutAt = 그만두라고 한 때
+let goN = 0, cutAt = -9e9, backTo = null; // backTo = 빠른 매치로 떠난 곳 { m, id, out } → 경기 뒤 [🏘️ 마을로 돌아가기]
 async function go(plan, m) {
+  const no = ++goN, ok = async (p) => { const v = await p; if (no !== goN) throw new Error('cut'); return v; };
+  backTo = null;
   mode = m; modelId = plan.id;
   moving = true;
   if (!cover) build();
@@ -1179,11 +1183,14 @@ async function go(plan, m) {
   keyShut(m === 'model' ? '모델 하우스 문을 여는 중…' : m === 'visit' ? '친구 집 문을 여는 중…' : '우리 집 문을 여는 중…'); // 🔑 열쇠 화면이 먼저 덮음
   playUI('click');
   await wait(260);
+  if (performance.now() - cutAt < 4000) { cover.classList.remove('on', 'key-shut'); if (link) closeLink(); hostCode = null; vis = null; mode = 'own'; moving = false; return; }
   document.body.classList.add('home-on'); // main.js: 광장 3D 쉬기
   inHome = true;
   // 🏘️ 어느 땅에 놓일지 먼저 정함 (늦거나 안 되면 장식 집만으로 지음)
   spot = null;
-  homesAll = m === 'model' ? [] : (await Promise.race([loadHomes().catch(() => null), wait(2500)])) || [];
+  const homes = m === 'model' ? [] : (await Promise.race([loadHomes().catch(() => null), wait(2500)])) || [];
+  if (no !== goN) return; // 그사이 나감
+  homesAll = homes;
   if (m === 'own' && account.home?.lot) { const on = plazaApi.online?.() || new Set(); spot = pickSpot(account.home.lot, claims(), new Set(homesAll.filter((h) => on.has(h.nick)).map((h) => h.lot))); }
   else if (m === 'visit' && vis?.home?.lot) spot = { n: vis.home.dong, lot: vis.home.lot };
   const spotT = performance.now();
@@ -1191,15 +1198,15 @@ async function go(plan, m) {
   try {
     view?.dispose();
     keyStep(0);
-    if (m === 'own') await showReady((account.home?.layout || []).map((e) => e.f));
+    if (m === 'own') await ok(showReady((account.home?.layout || []).map((e) => e.f)));
     keyStep(1);
-    if (m === 'own' && account.home?.cats?.length && !account.cats) await catList().catch(() => {}); // 🐱 우리 집 고양이 하트·옷
-    if (m === 'own' && (account.home?.layout || []).some((e) => TANK_CAP[e.f] && !e.n)) await saveHomeLayout(account.home.layout).catch(() => {}); // 🐟 6-3 전에 놓은 수조 = 번호 받기
+    if (m === 'own' && account.home?.cats?.length && !account.cats) await ok(catList().catch(() => {})); // 🐱 우리 집 고양이 하트·옷
+    if (m === 'own' && (account.home?.layout || []).some((e) => TANK_CAP[e.f] && !e.n)) await ok(saveHomeLayout(account.home.layout).catch(() => {})); // 🐟 6-3 전에 놓은 수조 = 번호 받기
     keyStep(2);
-    const { createHomeView } = await import('./homeView.js');
+    const { createHomeView } = await ok(import('./homeView.js'));
     // 거의 같은 순간에 들어온 사람과 땅이 같으면 id가 큰 쪽이 다시 고름
     if (spot && m === 'own') {
-      await wait(Math.max(0, 700 - (performance.now() - spotT)));
+      await ok(wait(Math.max(0, 700 - (performance.now() - spotT))));
       const me = plazaApi.myId?.() || '';
       if ([...(plazaApi.people?.().values() || [])].some((p) => spotKey(p.vl) === spotKey(spot) && p.id < me)) { spot = pickSpot(account.home.lot, claims()); plazaApi.sendInfo?.(); }
     }
@@ -1219,11 +1226,12 @@ async function go(plan, m) {
     if (m === 'own') openLink(hostCode, true); // 🚪 친구가 올 수 있게 집 채널을 엶
     if (m !== 'model') plazaApi.chat?.setHost(chatHost()); // 💬 빠른 채팅 줄을 집 화면으로
     if (m === 'visit') { onPeople(people); link?.send({ k: 'pq' }); } // 손님: 문 앞에서 이미 받은 명단 (주인이 없으면 기다리기 시작) + 이제 화면이 있으니 '다들 어디 있어요?' (들어오는 중에 온 자리는 그릴 화면이 없어 버려졌음)
-    keyStep(3); await view.loaded(); // 🏘️ 마을·바깥 배경까지 다 지음
-    keyStep(4); await view.warm(); // 그림 준비(셰이더) + 첫 화면 몇 장
+    keyStep(3); await ok(view.loaded()); // 🏘️ 마을·바깥 배경까지 다 지음
+    keyStep(4); await ok(view.warm()); // 그림 준비(셰이더) + 첫 화면 몇 장
     keyStep(5);
     refreshVillage(); outUI(); // 🚶 마을을 다 지었으면 [마을로 나가기]
   } catch (e) {
+    if (no !== goN) return; // ⚡ 빠른 매치 등으로 이미 나감
     console.error(e);
     hud.toast('집을 불러오지 못했어요. 다시 눌러 주세요', 2400);
     moving = false;
@@ -1231,12 +1239,14 @@ async function go(plan, m) {
     return;
   }
   await wait(Math.max(80, KEY_MIN - (performance.now() - t0))); // 너무 빨리 끝나도 잠깐은 보여 줌 (깜빡임 방지)
+  if (no !== goN) return;
   await keyOpen(); // '찰칵' 돌고 → 열쇠 구멍 모양으로 집이 열림
-  moving = false;
+  if (no === goN) moving = false;
 }
 
 // 지금 집(또는 마을)을 닫고 치움
 async function shutHere(title) {
+  goN++;
   await keyClose(title);
   closeTank();
   if (view?.deco.editing) view.deco.stop(true); // 저장 안 한 꾸미기는 버림
@@ -1311,6 +1321,13 @@ function frame() {
   renderBtn();
 }
 
+setInterval(() => { if (backTo && !inHome && !moving && !plazaApi.seat?.() && !plazaApi.busy?.()) backTo = null; }, 1500); // 자리에서 내려와 광장을 다니면 잊음
+async function goBack() {
+  const b = backTo; if (!b || inHome || moving) return;
+  if (b.m !== 'model' && account.loggedIn && !account.home) await loadHome().catch(() => {});
+  if (b.m !== 'model' && account.home?.house) await enter(); else await visit(b.m === 'model' ? b.id : HOUSE_PLANS[0].id);
+  if (b.out && inHome && !moving && view?.canOut()) swapDoor('out');
+}
 registerAddon({
   id: 'home',
   key: 'hm', // 광장 상태 칸 (⚠️ 바꾸지 않기) — 1 = 내 집에 있음
@@ -1321,7 +1338,15 @@ registerAddon({
     : p.vo ? { where: '🏘️ 겨울 마을 산책 중' } : p.hm === 2 ? { where: '🏡 모델 하우스 구경 중' } : p.hm === 3 ? { where: '🚪 친구 집에 놀러 감' } : null),
   visit,
   spots: { garage: () => (HOME_OPEN ? plazaApi.walkNear(GARAGE_FRONT, enter) : hud.toast(HOME_CLOSED_MSG, 2200)) }, // 🚗 섬 차고 누르기 = 내 집 가기 (12/22 사용자)
-  yieldTo: () => { if (inHome) leave(true, true); }, // ⚡ 빠른 매치 GO 등 다른 일이 화면을 가져갈 때
+  yieldTo: () => { // ⚡ 빠른 매치 GO 등 다른 일이 화면을 가져갈 때
+    cutAt = performance.now();
+    if (!inHome) return;
+    const b = { m: mode, id: modelId, out: !!view?.isOut() };
+    leave(true, true); backTo = b;
+  },
+  // 경기 뒤 자리 판: 마을(집)에서 빠른 매치로 왔으면 그리로 돌아가기 (village.md 21장)
+  afterBtn: (st, after) => (after && backTo ? `<button class="big" data-pzt="ad:home:back">${backTo.out ? '🏘️ 마을로 돌아가기' : '🏠 집으로 돌아가기'}</button>` : ''),
+  panelClick: (k) => { if (k === 'back') goBack(); },
   frame,
   hidden: renderBtn,
 });
