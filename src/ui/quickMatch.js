@@ -388,7 +388,8 @@ function vis() {
   // 🏘️ 내 집 화면: 마을에 나와 있으면 늘 · 집 안에선 모집·참가 중일 때만 (열쇠 화면·꾸미기·수조 창 중엔 숨김) — village.md 21장
   const home = document.body.classList.contains('home-on') ? document.getElementById('home-cover') : null;
   const homeOk = home && !['key-shut', 'editing', 'tanking', 'picking'].some((c) => home.classList.contains(c)) && (home.classList.contains('outside') || qm.mine || qm.join);
-  const on = QM_ON && (home ? !!homeOk : document.body.classList.contains('cover-on') || plazaOn(lobby));
+  // ❄️ 09시 '마지막 퇴근길'(이야기)을 보는 동안엔 모집·참가 중일 때만 (commute/lastride.md 11장)
+  const on = QM_ON && !(document.body.classList.contains('story-on') && !qm.mine && !qm.join) && (home ? !!homeOk : document.body.classList.contains('cover-on') || plazaOn(lobby));
   el.classList.toggle('hidden', !on);
   fishOffset(on);
   if (!on) { widen(document.querySelector('.pz-top'), 0); if (qm.menu) { qm.menu = false; render(); } return; }

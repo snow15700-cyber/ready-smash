@@ -51,7 +51,7 @@ function renderLobbyPanel() {
             if (courseLocked(k)) return `<button type="button" class="lb-card locked${nc}" onclick="selectTheme('${k}')"><i class="sw" style="background:${ci.swatch}"></i><b><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg> ${COURSE_NAMES[k]}</b><span>${ci.lockText(true)}</span></button>`;
             const rec = ci.recText ? ci.recText() : ci.endlessOnly ? (eb >= 60 ? `<svg class="ic" aria-hidden="true"><use href="#i-infinity"/></svg> ${eb.toFixed(1)}s` : best > 0 ? `최고 ${best.toFixed(1)}s` : '기록 없음') : best >= 60 ? (eb >= 60 ? `<svg class="ic" aria-hidden="true"><use href="#i-infinity"/></svg> ${eb.toFixed(1)}s` : '클리어 ✓') : best > 0 ? `최고 ${best.toFixed(1)}s` : '기록 없음';
             return `<button type="button" class="lb-card${nc} ${k === selectedTheme ? 'sel' : ''}" onclick="selectTheme('${k}')"><i class="sw" style="background:${ci.swatch}"></i><b>${COURSE_NAMES[k]}</b><span>${ci.level} · ${rec}</span></button>`;
-        }).join('') + '</div>';
+        }).join('') + storyCard() + '</div>';
         // 모드 선택: 일반(60초) / 무한모드 (그 코스를 클리어해야 열림)
         const open = endlessUnlocked(selectedTheme), eb = userData.endlessBest[selectedTheme] || 0;
         html += `<div class="lb-mode" role="radiogroup" aria-label="모드">
@@ -87,6 +87,12 @@ function renderLobbyPanel() {
         }).join('') + `<p class="lb-note">${userData.pet ? '조건을 달성하면 할인된 가격으로 입양할 수 있어요' : '지금은 반려동물 없이 달려요 · 카드를 누르면 태울 수 있어요'}</p></div>`;
     }
     panel.innerHTML = html;
+}
+
+// ❄️ 5번째 '마지막 퇴근길' = 이야기 코스 (누구나 바로, 12/22 사용자 확정): 고르는 게 아니라 누르면 그 화면으로. 못 본 엔딩은 이름을 숨기고 ●○로 몇 개인지만
+function storyCard() {
+    const n = window.Smash ? Smash.ends.length : 0;
+    return `<button type="button" class="lb-card story" onclick="Smash.openStory()"><b>마지막 퇴근길</b><span>이야기 · 약 9분 · 엔딩 ${n}/4 <i class="dots" aria-hidden="true">${'●'.repeat(n)}${'○'.repeat(4 - n)}</i></span><span class="go" aria-hidden="true">▶</span></button>`;
 }
 
 // ---- 잠긴 코스 (네온 출근길: 다른 코스 2개 클리어하면 열림, COURSE_INFO[k].unlock) ----

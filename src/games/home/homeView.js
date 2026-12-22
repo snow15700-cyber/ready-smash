@@ -17,7 +17,7 @@ import { createHomeCats } from './homeCat.js';
 import { buildRoof } from './roofs.js';
 import { makeArrive } from './homeArrive.js';
 import { HOME_SPEED, alongPath, restPath } from './homeWalk.js';
-import { villageRules, groundHit, placeName, GATE } from '../village/walk.js';
+import { villageRules, groundHit, placeName, GATE, gateSpot } from '../village/walk.js';
 import { walkY } from '../village/map.js';
 import { createSledRide, DOWN_YAW } from '../village/sledRide.js';
 import { createPuckPlay } from '../village/puckPlay.js';
@@ -468,7 +468,7 @@ export function createHomeView(canvas, o) {
     if (!st.path.length) return false;
     doorGo = lot ? 'd:' + lot : out ? 'in' : 'out'; return true;
   }
-  // 🚗 집 옆 차고 누르기 = 광장으로 (village.md 24장). 길 쪽 틀(길 = +z)에서 봄
+  // 🚗 집 옆 차고 누르기 = 광장으로 (village.md 25장). 길 쪽 틀(길 = +z)에서 봄
   const [grX, grZ] = garageSpotRoad(kit); let garT = 0; // 집 안에서 차고를 눌러 단추가 떠 있는 때까지(초)
   const isGarage = (x, z) => new THREE.Vector3(x, 0, z).applyMatrix4(village.world.home.clone().invert()).x > grX - 1.95; // 내 땅 건물 중 차고 쪽인가 (마을 좌표)
   function toGarage() { walkTo(...out.gar); if (st.path.length) doorGo = 'gar'; }
@@ -483,16 +483,17 @@ export function createHomeView(canvas, o) {
   const turnTo = (a) => { cam.yaw += a; st.yaw += a; };
   const moveMe = (to) => { for (const m of [me.group, blob, mark]) to.add(m); st.path = []; keys.clear(); mark.visible = false; petGo = null; doorGo = null; cam.init = false; };
   function goOut() {
-    if (out || !canOut()) return false;
+    const G = o.land?.walk && village ? gateSpot() : null; // 🏘️ 집 없이 마을만
+    if (out || !(G || canOut())) return false;
     const f = new THREE.Vector3(door.x + door.nx * 1.15, 0, door.z + door.nz * 1.15).applyMatrix4(village.toVillage); // 문 앞
-    const e = new THREE.Euler().setFromRotationMatrix(village.toVillage, 'YXZ').y, R2 = (village.rules ||= villageRules(village.world.boxes)), p = R2.nearest(f.x, f.z);
+    const e = new THREE.Euler().setFromRotationMatrix(village.toVillage, 'YXZ').y, R2 = (village.rules ||= villageRules(village.world.boxes)), p = R2.nearest(G ? G.x : f.x, G ? G.z : f.z);
     if (!p) return false;
-    const gp = new THREE.Vector3(grX, 0, grZ + 3.6).applyMatrix4(village.world.home); // 차고 앞 차 길
-    village.setCar?.(garage.userData.car.userData.carId);
-    out = { front: p, gar: R2.nearest(gp.x, gp.z) || p, turn: e, y: walkY(...p), dist: cam.dist };
+    const gp = G ? null : new THREE.Vector3(grX, 0, grZ + 3.6).applyMatrix4(village.world.home); // 차고 앞 차 길 (집 없이 마을만 = 내 차고 없음)
+    if (!G) village.setCar?.(garage.userData.car.userData.carId);
+    out = { front: G ? [1e6, 1e6] : p, gar: gp ? R2.nearest(gp.x, gp.z) || p : [1e6, 1e6], turn: e, y: walkY(...p), dist: cam.dist };
     moveMe(village.scene);
     st.x = p[0]; st.z = p[1]; turnTo(e);
-    st.yaw = Math.atan2(-door.nx, -door.nz) + e; cam.yaw = st.yaw; cam.pitch = cam.fp ? 0 : 0.3; if (!cam.fp) cam.dist = OUT_DIST; else cam.saved = OUT_DIST;
+    st.yaw = G ? G.yaw : Math.atan2(-door.nx, -door.nz) + e; cam.yaw = st.yaw; cam.pitch = cam.fp ? 0 : 0.3; if (!cam.fp) cam.dist = OUT_DIST; else cam.saved = OUT_DIST;
     rules = R2; village.shell.visible = true;
     sled ||= createSledRide({
       scene: village.scene, me: { st, y: 0, lean: 0 }, others, nearest: (x, z) => R2.nearest(x, z), myId: () => o.myId?.() || '', send: (m) => o.onSled?.send(m), count: () => o.onSled?.count() || 0,

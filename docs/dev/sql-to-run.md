@@ -15,6 +15,7 @@
 > ```
 
 ## 실행할 것
+- **`152_lastride.sql`**(12/22, test, **실행 전**) — ❄️ 09시 '마지막 퇴근길' 엔딩 기록·코인·업적(`commute/lastride.md` 11장): 표 `pingpong_story_runs`·`pingpong_story_ends` + 업적 7개(`cm_last_*`) + `pingpong_commute_story_me/start/finish`. 엔딩마다 처음 한 번 200코인. 기존 표·함수는 안 건드림. 실행 전엔 이야기는 끝까지 되고 끝 화면에 '기록을 보내지 못했어요'만 나옴. main 화면은 안 불러서 먼저 실행해도 됨.
 - **`151_seat.sql`**(12/22, test, **실행 전**) — 🪑 중복 접속 막기 1단계(`accounts.md` 1-2): 표 `pingpong_seats` + `pingpong_seat(token, env, seat, take)`. 실행 전에는 중복 접속을 안 막을 뿐 나머지는 그대로. main 화면은 이 함수를 안 불러서 먼저 실행해도 됨.
 - **`150_home_lot.sql`**(12/22, test, ✅ **실행 완료(12/22)**) — 🏘️ 겨울 마을 땅 나누기(`village.md` 16장): `pingpong_home.dong`·`lot` 칸 + 트리거(집을 사면 1동부터 빈 땅, 차면 2동) + 이미 집이 있는 사람 땅 나눠 주기 + `pingpong_home_get`이 dong·lot도 돌려줌(149 것 바꿈) + `pingpong_home_village(dong)`. 149 뒤에. 코인·가구·집은 안 건드림. 확인 = 마지막 줄의 homes와 lots 숫자가 같음. 실행 전엔 예전처럼 크기마다 같은 자리.
 - **`149_home_window.sql`**(12/21, test, ✅ **실행 완료(12/21)**) — 🌅 내 집 꾸미기 '창밖' 탭(`home.md` 8단계): `pingpong_home.win`·`wyaw` 칸 + `pingpong_home_get`이 win·wyaw도 돌려줌(144 것 바꿈) + `pingpong_home_win(token, win, yaw)`(가진 바깥 배경 bg_*만 · 구도 0~345, 15°씩). 실행 전에는 창밖 저장만 '연결이 안 돼요'(나머지 집 기능은 그대로).

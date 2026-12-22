@@ -5,6 +5,12 @@ import { nearRoad, shoreZ, walkY, SPOTS, STEP_H, LAKE_R, ROADS } from './map.js'
 const R = 0.35, CELL = 0.6, HASH = 8, EDGE = 128; // 몸 반지름 · 길 찾기 칸 · 막는 곳 모음 칸 · 걸을 수 있는 끝(뒷산 앞)
 export const GATE = ROADS.plaza.at(-1); // 광장 가는 길 끝 [x, z]
 
+// 🏘️ 광장에서 바로 온 사람이 서는 곳: 광장 길이 호수 둘레길과 만나기 조금 앞, 호수를 봄 (겹치지 않게 조금씩 흩어짐) → { x, z, yaw }
+export function gateSpot() {
+  const L = ROADS.plaza, d = ([x, z]) => Math.hypot(x, z), [x, z] = L.reduce((a, b) => (Math.abs(d(b) - 38) < Math.abs(d(a) - 38) ? b : a)), r = () => (Math.random() - 0.5) * 4;
+  return { x: x + r(), z: z + r(), yaw: Math.atan2(x, z) };
+}
+
 export function villageRules(boxes) {
   const map = new Map(), B = boxes.map((b) => ({ ...b, c: Math.cos(b.rot), s: Math.sin(b.rot) }));
   const key = (i, j) => i * 1000 + j;
