@@ -1202,7 +1202,7 @@
                     if (l.who === '생각') sub.innerHTML = `<span class="thought">${l.text}</span>`;
                     else if (l.who === '지문') sub.innerHTML = `<span class="stage">${l.text}</span>`;
                     else sub.innerHTML = `<span class="who">${l.who}</span><span>${l.text}</span>`;
-                    if (!(await wait(2300, true, 160))) return;
+                    if (!(await wait(l.hold ? l.hold * 1000 : 2300, true, 160))) return;
                 }
             }
         }
