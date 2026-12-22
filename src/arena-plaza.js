@@ -3,6 +3,7 @@
 // 탁구대 4대를 더한다. 북쪽 본관(떠 있는 유리 막대·필로티), 가운데 분수 + 구역(북 명예의 전당 · 서 상점 골목 · 남 경기 · 동 쉼터, plaza.md 8장),
 // 시계탑·게시판·빵집·포토존·푸드트럭·자판기·바다 전망대, 남·동쪽 바다(물결·돌고래). 자리는 src/campusLayout.js.
 // 움직이지 않는 것은 bakeArena로 합쳐서 가볍게 (scene.js의 setPlaza가 합친다). 나무·가로등·벤치 등은 무료 모델(InstancedMesh, src/campusModels.js).
+import { FAR_ON, FAR_ROAD } from './games/village/farVillage.js';
 import * as THREE from 'three';
 import { addBox, std } from './arena-kit.js';
 import { buildCampus } from './campusBuild.js';
@@ -66,6 +67,7 @@ const islandBlocks = () => {
 const HB = ISLAND_BUILDINGS, circ = ([x, z], r) => ({ x, z, r });
 const ISLAND_BLOCKS = [
   ...islandBlocks(),
+  ...(FAR_ON ? [flat(ISLAND.x0 - 1, ISLAND.x0 + 0.75, FAR_ROAD.z - 2.8, FAR_ROAD.z + 2.8)] : []), // 🚧 겨울 마을 다리 입구 차단기 (못 들어감)
   box(HB.garage, -2.75, 1.95, -2.45, 2.35), // 🚗 차고 (옆 화단까지 — 앞 돌길은 밟음)
   box(HB.realestate, -2.55, 2.5, -2.1, 2.8), // 🏢 부동산 (진열창 앞 꽃 상자까지 — 옆(+x) 문 앞은 열림)
   circ(toWorld(HB.realestate, -2.1, 3.85), 1.05), // 부동산 앞 탁구 원탁·의자
