@@ -109,7 +109,7 @@ export function buildCampus({ game = false } = {}) {
     const m = new THREE.Mesh(new THREE.SphereGeometry(26 + rnd() * 18, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: i % 2 ? 0x5d8a57 : 0x6f9a66, flatShading: true }));
     m.position.set(Math.cos(a) * r, SEA_Y - 6, Math.sin(a) * r); m.scale.y = 0.55 + rnd() * 0.3; if (!hidesHill(m.position.x, m.position.z)) root.add(m);
   }
-  if (FAR_KIND) { const fv = buildFarVillage(); root.add(fv.group); anim.push(fv.tick); } // 🔗 섬 너머 겨울 마을 시안 (?farvill=A|B|C, village.md 25장)
+  if (FAR_KIND) root.add(buildFarVillage()); // 🔗 섬 너머 멀리 겨울 마을 그림 시안 (?farvill=1|2, village.md 25장)
 
   // 광장 바닥 (회색 돌판)
   root.add(floorMesh(45, 44, 0, 11.5)); // 막돌 화강석 (src/campusFloor.js, 12/1 사용자 참고 사진)
