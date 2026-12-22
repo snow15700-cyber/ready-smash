@@ -513,12 +513,12 @@
                     {
                         image: 'table',
                         title: '식탁',
-                        desc: '김 오르는 찌개, 밥그릇 세 개. 하나에만 계란말이가 더 올려짐. 모서리에 폰',
+                        desc: '내 자리에서 본 식탁. 끓는 찌개, 밥 세 그릇. 폰을 보고 오면 내 밥에 계란말이가 하나 더 놓여 있음',
                         lines: [
                             { who: '아빠', text: '밥 먹자.' },
                             { who: '엄마', text: '많이 먹어.' },
                             { who: '엄마', text: '아까 전화로 그런 말 하니까 엄마 놀랐잖아.', ifMomLove: true },
-                            { who: '아빠', text: '귤은 뭐 하러 사 왔어. 집에 많은데.', ifItem: 'tangerine' },
+                            { who: '아빠', text: '귤은 뭐 하러 사 왔어. 집에 많은데.', look: 'dad', ifItem: 'tangerine' },
                             { who: '지문', text: '(그래도 하나 까서 내 앞에 둔다)', ifItem: 'tangerine' },
                             { who: '📱 ♥', text: '우리 집도 불 켜 놨어' },
                             { who: '📱 ♥', text: '나 괜찮아' },
