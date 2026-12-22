@@ -853,6 +853,7 @@ function drawSign(info) {
 registerAddon({
   id: 'bigfishCrew',
   order: 51, // 배(plazaBoat, 50)가 움직인 뒤에 사람을 얹음
+  beat: true,
   key: 'bf', // 광장 상태 칸 (⚠️ 바꾸지 않기) — 배 위 자리
   whoRow: (p) => (p.bf?.o === 1 || p.bf?.o === 2 ? { where: '🐋 대어잡이 중', btn: '🚶 선착장 가기', go: () => plazaApi.walkTo?.(DOCK_AT) } : null), // 👥 사람 목록 (plaza/basics.md 5장)
   state: () => (me.s != null ? { s: me.s, t: Math.round(me.t), o: me.o, ...(me.d ? { d: Math.round(me.d) } : {}), ...(me.o && me.c ? { c: me.c } : {}) } : null),

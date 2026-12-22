@@ -17,6 +17,7 @@ import { myNick, myNemesis } from '../../ui/state.js';
 import { myTitle } from '../../account.js';
 import { titleText } from '../../achievements.js';
 import { openHomeLink, makeHomeCode, cleanCode, cleanHome, cleanPos, showKey, HOME_MAX, OWNER_WAIT, DOOR, cleanDoor, KNOCK_WAIT, cleanIds, cleanNick } from './homeVisit.js';
+import { createWalkSender, cleanWalkMsg, HOME_SPEED } from './homeWalk.js';
 import { playUI, playMeow } from '../../audio.js';
 import { CAT_NAME, HOME_CAT_HEART, heartOf, heartProgress, heartsText } from '../cats/rules.js';
 import { COATS } from '../cats/models.js';
@@ -678,15 +679,13 @@ function openLink(code, own) {
   closeLink();
   people = [];
   link = openHomeLink(code, myLinkMe(own), { onPeople, onMsg: onHomeMsg });
-  // 내 걷기 보내기 (바뀔 때만 · 0.35초에 한 번까지는 homeVisit.js)
-  let last = null;
+  // 내 걷기 보내기: 자리를 계속 보내지 않고 '갈 길'만 (homeWalk.js)
+  walker = createWalkSender((m) => link?.send(m), HOME_SPEED);
   posTimer = setInterval(() => {
-    const q = view?.myPos();
-    if (!q || !link) return;
-    if (last && Math.hypot(q.x - last.x, q.z - last.z) < 0.03 && Math.abs(q.yaw - last.yaw) < 0.08) return;
-    last = q;
-    link.pos(q.x, q.z, q.yaw);
-  }, 120);
+    if (!view || !link || !inHome) return;
+    if (!people.length) { walker.reset(); return; } // 혼자면 안 보냄
+    walker.tick(view.walkInfo(), view.walkAhead, performance.now());
+  }, 80);
 }
 function closeLink(bye = false) {
   clearInterval(posTimer); posTimer = 0;
@@ -697,7 +696,7 @@ function closeLink(bye = false) {
   if (bye) { L.send({ k: 'bye' }); setTimeout(() => L.leave(), 400); } else L.leave();
   people = [];
 }
-let hdT = 0;
+let walker = null, hdT = 0;
 const sendHome = () => { clearTimeout(hdT); hdT = setTimeout(() => { if (link && mode === 'own' && inHome) { link.send(ownSnapshot()); sendIn(); for (const [id, g] of view?.catGoals() || []) link.send({ k: 'cat', ...packCatGoal(id, g) }); } }, 250); }; // 🐱 고양이 지금 할 일도 // 여럿이 한꺼번에 물어도 한 번
 const sendIn = () => { if (link && mode === 'own' && inHome) link.send({ k: 'in', ids: [...admit] }); }; // 들여보낸 손님 명단 (손님 화면은 이 사람들만 그림)
 const reply = (to, why) => link?.send({ k: 'no', to, why }); // 못 들어옴: lock · full · ban · busy(다음에)
@@ -711,7 +710,7 @@ function refreshPeople() {
 function onPeople(list) {
   const known = new Set(people.map((p) => p.id));
   people = list;
-  if (list.some((p) => !known.has(p.id))) { const q = view?.myPos(); if (q) link?.pos(q.x, q.z, q.yaw, true); } // 새 사람에게 내 자리
+  if (list.some((p) => !known.has(p.id))) walker?.reset(); // 새 사람에게 내 자리(걷는 중이면 갈 길)를 바로 한 번 더
   if (vis) {
     // 주인이 명단에서 빠지면 조금 기다렸다가 (새로고침·잠깐 끊김)
     if (list.some((p) => p.id === vis.host)) { clearTimeout(goneT); goneT = 0; }
@@ -877,6 +876,8 @@ function onHomeMsg(m) {
   }
   const p = people.find((q) => q.id === m.id && shown(q.id));
   if (!p && m.k !== 'bye') return;
+  if (m.k === 'pq') { walker?.reset(); return; } // 막 들어온 사람에게 내 자리 다시
+  if (m.k === 'w') { const a = cleanWalkMsg(m); if (a) view?.walkOther(p.id, a.s, a.p); return; }
   if (m.k === 'p') { const a = cleanPos(m); if (a) view?.moveOther(p.id, a[0], a[1], a[2]); return; }
   if (m.k === 'cpet') { // 🐱 누가 우리 집 고양이를 쓰다듬음 (연출만 · 주인에게 알림)
     const now = performance.now(), id = m.c;
@@ -1063,7 +1064,7 @@ async function go(plan, m) {
     view.start();
     if (m === 'own') openLink(hostCode, true); // 🚪 친구가 올 수 있게 집 채널을 엶
     if (m !== 'model') plazaApi.chat?.setHost(chatHost()); // 💬 빠른 채팅 줄을 집 화면으로
-    if (m === 'visit') onPeople(people); // 손님: 문 앞에서 이미 받은 명단 (주인이 없으면 기다리기 시작)
+    if (m === 'visit') { onPeople(people); link?.send({ k: 'pq' }); } // 손님: 문 앞에서 이미 받은 명단 (주인이 없으면 기다리기 시작) + 이제 화면이 있으니 '다들 어디 있어요?' (들어오는 중에 온 자리는 그릴 화면이 없어 버려졌음)
     keyStep(3); await view.loaded(); // 🏘️ 마을·바깥 배경까지 다 지음
     keyStep(4); await view.warm(); // 그림 준비(셰이더) + 첫 화면 몇 장
     keyStep(5);

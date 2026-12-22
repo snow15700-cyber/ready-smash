@@ -16,9 +16,10 @@ import { bubble } from '../../crowd.js';
 import { createHomeCats } from './homeCat.js';
 import { buildRoof } from './roofs.js';
 import { makeArrive } from './homeArrive.js';
+import { HOME_SPEED } from './homeWalk.js';
 
 export const HOME_CAM = { dist: 6.2, minDist: 2.4, maxDist: 11, pitch: 0.6, minPitch: 0.16, maxPitch: 1.3, lookY: 1.0, follow: 1.4, fpEyeY: 1.3, fpMinPitch: -0.6, fpMaxPitch: 0.8, fpFov: 70 };
-export const HOME_SPEED = 3.4; // m/s — 광장(5)보다 느리게: 방이 5m라 광장 빠르기면 한 걸음에 끝까지 감
+export { HOME_SPEED }; // 3.4 m/s — 광장(5)보다 느리게: 방이 5m라 광장 빠르기면 한 걸음에 끝까지 감
 const R = 0.28; // 캐릭터 몸 반지름 (벽에서 이만큼 떨어져 섬)
 const CELL = 0.1; // 길 찾기 칸
 const TOUCH_SLOP = 8;
@@ -374,7 +375,7 @@ export function createHomeView(canvas, o) {
     others.delete(id);
   }
   const spawn = rules.nearest(...(info.spawn || [0, 0])) || [0, 0];
-  const st = { x: spawn[0], z: spawn[1], yaw: 0.55 + RY + Math.PI, phase: 0, path: [], moving: false, emo: null }; // 처음엔 카메라(나) 쪽을 봄
+  const st = { x: spawn[0], z: spawn[1], yaw: 0.55 + RY + Math.PI, phase: 0, path: [], pathId: 0, head: 0, moving: false, emo: null }; // 처음엔 카메라(나) 쪽을 봄
   const meF = { get c() { return me; }, get emo() { return st.emo; }, set emo(v) { st.emo = v; } };
   // 🐱 우리 집 고양이들 (6-6, homeCat.js) — setCats([{ id, wear }]) · o.catAuth = 주인 화면(할 일을 정함) · o.onCatGoal(id, goal) · o.onCatClick(id) · o.onPet(id)
   let petGo = null; // 쓰다듬으러 가는 고양이 id
@@ -424,7 +425,7 @@ export function createHomeView(canvas, o) {
     if (!to) return;
     const path = rules.route([st.x, st.z], to);
     if (!path) return;
-    st.path = path; keys.clear();
+    st.path = path; st.pathId++; keys.clear();
     mark.position.x = to[0]; mark.position.z = to[1]; mark.visible = true; mark.material.opacity = 0.9;
   }
   const ptrs = new Map();
@@ -515,6 +516,7 @@ export function createHomeView(canvas, o) {
       if (d < 0.03) { st.path.shift(); } else { mx = dx / d; mz = dz / d; }
     }
     st.moving = !!(mx || mz);
+    const px0 = st.x, pz0 = st.z;
     if (st.moving) {
       let s = HOME_SPEED * dt;
       if (st.path.length) s = Math.min(s, Math.hypot(st.path[0][0] - st.x, st.path[0][1] - st.z));
@@ -524,6 +526,7 @@ export function createHomeView(canvas, o) {
         if (!moved) { st.moving = false; if (st.path.length) st.path = []; }
       }
       if (st.moving) {
+        if (Math.hypot(st.x - px0, st.z - pz0) > 1e-4) st.head = Math.atan2(-(st.x - px0), -(st.z - pz0)); // 진짜 걸어간 쪽 (벽 따라 미끄러지면 그쪽)
         let d = Math.atan2(-mx, -mz) - st.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
         st.yaw += d * (1 - Math.exp(-dt * 12));
         st.phase += dt * 11;
@@ -563,11 +566,13 @@ export function createHomeView(canvas, o) {
     if (st.emo) { if (st.moving) stopEmote(meF); else tickEmote(meF, now); }
     // 다른 사람 (받은 자리로 걸어감 · 3m 넘게 떨어지면 바로 옮김)
     for (const f of others.values()) {
+      while (f.path.length && Math.hypot(f.path[0][0] - f.x, f.path[0][1] - f.z) < 0.05) f.path.shift(); // 받은 길을 차례로
+      if (f.path.length) [f.tx, f.tz] = f.path[0]; else f.sp = 1.15;
       const dx = f.tx - f.x, dz = f.tz - f.z, d = Math.hypot(dx, dz);
       f.moving = d > 0.04;
       if (d > 3) { f.x = f.tx; f.z = f.tz; f.moving = false; }
       else if (f.moving) {
-        const s = Math.min(d, HOME_SPEED * 1.15 * dt);
+        const s = Math.min(d, HOME_SPEED * f.sp * dt);
         f.x += (dx / d) * s; f.z += (dz / d) * s; f.phase += dt * 11;
         let a = Math.atan2(-dx, -dz) - f.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); f.yaw += a * (1 - Math.exp(-dt * 12));
       } else { let a = f.ty - f.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); f.yaw += a * (1 - Math.exp(-dt * 8)); }
@@ -692,14 +697,28 @@ export function createHomeView(canvas, o) {
           c.setHold(true);
           const b = new THREE.Mesh(blobG, blobM); b.rotation.x = -Math.PI / 2; b.position.y = 0.06;
           scene.add(c.group); scene.add(b);
-          f = { c, blob: b, x: spawn[0], z: spawn[1], yaw: 0, tx: spawn[0], tz: spawn[1], ty: 0, phase: 0, moving: false, emo: null, key: '', bub: newBub(c.group), bubT: -9 };
+          f = { c, blob: b, x: spawn[0], z: spawn[1], yaw: 0, tx: spawn[0], tz: spawn[1], ty: 0, path: [], sp: 1.15, phase: 0, moving: false, emo: null, key: '', bub: newBub(c.group), bubT: -9 };
           others.set(p.id, f);
         }
         if (f.key !== key) { f.key = key; applyLook(f.c, p.look || {}); f.c.setTag(p.nick || '', false, p.title || '', !!p.guest); }
       }
       for (const id of [...others.keys()]) if (!keep.has(id)) dropOther(id);
     },
-    moveOther(id, x, z, yaw) { const f = others.get(id); if (!f) return; f.tx = x; f.tz = z; if (Number.isFinite(yaw)) f.ty = yaw; },
+    moveOther(id, x, z, yaw) { const f = others.get(id); if (!f) return; f.path = []; f.tx = x; f.tz = z; if (Number.isFinite(yaw)) f.ty = yaw; },
+    // 🚶 다른 사람이 걸어갈 길을 받음 (homeWalk.js): s에서 떠나 pts를 차례로. 소식이 온 만큼 늦었으면 조금 빨리 걸어 따라잡음
+    walkOther(id, s, pts) {
+      const f = others.get(id);
+      if (!f) return;
+      if (Math.hypot(s[0] - f.x, s[1] - f.z) > 3) { f.x = s[0]; f.z = s[1]; }
+      const len = (a) => pts.reduce((L, p) => { const d = Math.hypot(p[0] - a[0], p[1] - a[1]); a = p; return L + d; }, 0);
+      f.sp = clampN(len([f.x, f.z]) / Math.max(0.3, len(s)), 1, 1.6);
+      f.path = pts.map((p) => [p[0], p[1]]);
+      const b = pts[pts.length - 1], a = pts.length > 1 ? pts[pts.length - 2] : s;
+      f.ty = Math.atan2(-(b[0] - a[0]), -(b[1] - a[1]));
+    },
+    // 내 걷기를 알릴 때 쓰는 것 (homeWalk.js createWalkSender)
+    walkInfo: () => ({ x: st.x, z: st.z, yaw: st.yaw, moving: st.moving, path: st.path, pathId: st.pathId, head: st.head }),
+    walkAhead(a, L) { const dx = -Math.sin(a), dz = -Math.cos(a); let d = 0; while (d < L && rules.ok(st.x + dx * (d + 0.1), st.z + dz * (d + 0.1))) d += 0.1; return [st.x + dx * d, st.z + dz * d]; },
     // 😀 감정표현 (id = 'me' 이면 나) · 걷는 중이면 멈춤
     emote(id, key, sound = false) {
       const f = id === 'me' ? meF : others.get(id);
