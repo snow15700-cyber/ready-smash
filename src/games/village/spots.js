@@ -127,4 +127,13 @@ export function* buildSpots(P, boxes, puffs) {
     P.frame(7.6, 0, 48); snowman(P, k, 0, 0, -1.2, 1.15, 2); block(-0.4, 0.4, -0.4, 0.4);
     P.frame(-7.4, 0, 50.5); P.box(k, 0.16, 3, 0.16, C.wood, 0, 1.5, 0); P.box(k, 0.26, 0.12, 0.26, C.snow, 0, 3.04, 0); block(-0.2, 0.2, -0.2, 0.2); for (const [y, r, c] of [[2.65, -Math.PI / 2, C.blue], [2.2, Math.PI / 2, C.orange], [1.75, 2.3, C.green]]) { P.box(k, 0.95, 0.34, 0.07, c, Math.cos(r) * 0.45, y, -Math.sin(r) * 0.45, r); P.put(k, new THREE.CylinderGeometry(0.24, 0.24, 0.07, 3).rotateX(Math.PI / 2).rotateZ(-Math.PI / 2), c, Math.cos(r) * 1.0, y, -Math.sin(r) * 1.0, r); P.box(k, 0.95, 0.07, 0.12, C.snow, Math.cos(r) * 0.45, y + 0.2, -Math.sin(r) * 0.45, r); } lantern(P, k, -0.5, 0, 0.5, 1.1);
   } yield '마을 문';
+
+  // ⛄ 눈사람 마당: 만드는 받침 하나 + 완성한 눈사람 자리 셋 (놀이 = snowPlay.js, 자리 숫자 같게) · 뒤로 줄전구 · 눈삽
+  { const k = 'snowyard', s = SPOTS.snow; P.frame(s.x, 0, s.z, s.rot);
+    P.cyl(k, 1.1, 1.18, 0.14, C.wood3, 0, 0.07, 0, 16); P.cyl(k, 1.24, 1.34, 0.07, C.snow2, 0, 0.035, 0, 16); block(-0.6, 0.6, -0.6, 0.6);
+    for (const [x, z] of [[-3.6, -3.2], [0, -4.6], [3.6, -3.2]]) { P.cyl(k, 0.85, 0.92, 0.14, C.stone, x, 0.07, z, 12); P.cyl(k, 0.98, 1.08, 0.06, C.snow2, x, 0.03, z, 12); block(x - 0.5, x + 0.5, z - 0.5, z + 0.5); }
+    const ps = [[-6.4, -2], [-3.4, -6.6], [3.4, -6.6], [6.4, -2]]; for (const [x, z] of ps) { post(P, k, x, z, 3.1); block(x - 0.12, x + 0.12, z - 0.12, z + 0.12); } for (let i = 0; i < 3; i++) rope(P, k, [ps[i][0], 3.1, ps[i][1]], [ps[i + 1][0], 3.1, ps[i + 1][1]], 0.6, 0.8);
+    for (const q of [-1, 1]) { snowLamp(P, k, q * 2.1, 1.3, 0); P.light(q * 2.1, 0.2, 1.5); } P.spill(0, 0, 0, 9, 0.8); P.spill(0, 0, -4, 8, 0.5);
+    P.box(k, 0.05, 1.3, 0.05, C.wood, 5.4, 0.62, -0.6, 0, 0, 0.12); P.box(k, 0.42, 0.5, 0.05, C.blue, 5.47, 0.14, -0.6, 0, 0, 0.12); P.put(k, ball(1.1, 9, 6).scale(1.2, 0.5, 1), C.snow, 6.2, 0.05, -0.9);
+  } yield '눈사람 마당';
 }

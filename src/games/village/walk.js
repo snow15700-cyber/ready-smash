@@ -69,6 +69,7 @@ export function placeName(x, z) {
   if (near(SPOTS.sled, 19)) return '🛷 눈썰매 언덕';
   if (near(SPOTS.park, 9)) return '🏓 탁구 쉼터';
   if (near(SPOTS.view, 9)) return '🔭 전망대';
+  if (near(SPOTS.snow, 13)) return '⛄ 눈사람 마당';
   if (z > 66) return '🌉 광장 가는 길';
   if (z > 42 && Math.abs(x) < 18) return '⛩️ 마을 문';
   const y = walkY(x, z);

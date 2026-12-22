@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="robots" content="noindex" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>다른 곳에서 접속 중 · 준비하시고, 스매시!</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏓</text></svg>" />
+  <!-- 🪑 같은 아이디로 다른 곳에서 접속해서 멈춘 화면 (src/ui/seat.js, accounts.md 1-2). 게임 파일 없이 혼자 뜨는 가벼운 페이지 -->
+  <style>
+    html, body { height: 100%; margin: 0; }
+    body { display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box; text-align: center; color: #fff;
+      background: radial-gradient(ellipse at 50% 40%, #3b7fd6, #1F4E9C 70%); font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif; }
+    .ball { font-size: 64px; line-height: 1; }
+    h1 { margin: 12px 0 6px; font-size: 28px; word-break: keep-all; }
+    p { margin: 0; font-size: 15px; line-height: 1.6; color: #dfe6f5; word-break: keep-all; }
+    .code { font-size: 13px; color: #c3d4ee; margin-top: 18px; }
+    .btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 20px; }
+    a { display: inline-block; text-decoration: none; border-radius: 999px; padding: 11px 22px; font-weight: 700; font-size: 15px; color: #fff;
+      background: linear-gradient(135deg, #ff9a52, #f06a1f); box-shadow: 0 6px 18px rgba(200, 90, 20, .35); }
+    a:active { transform: scale(.97); }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="ball" aria-hidden="true">🏓</div>
+    <h1>다른 곳에서 접속해서 여기는 멈췄어요</h1>
+    <p>같은 아이디는 한 곳에서만 할 수 있어요.<br />여기서 이어하면 다른 쪽이 멈춰요.</p>
+    <div class="btns"><a id="go" href="/">여기서 이어하기</a></div>
+    <p class="code">내가 접속한 게 아니라면, 이어한 다음 메뉴에서 PIN을 바꿔 주세요.</p>
+  </main>
+  <script>document.getElementById('go').href = '/' + location.search;</script>
+</body>
+</html>

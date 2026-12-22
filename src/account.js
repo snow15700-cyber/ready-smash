@@ -1,7 +1,7 @@
 // PIN 계정: 진짜 정보는 서버(Supabase DB, supabase/01_accounts.sql)에 있고,
 // 브라우저에는 '로그인 열쇠(토큰)'만 기억한다. 열쇠가 지워져도 닉네임+PIN으로 다시 로그인하면 된다.
 // 서버 설정이 없으면(로컬 테스트) 브라우저 안의 가짜 서버(src/localServer.js)로 똑같이 동작한다.
-import { ONLINE, getClient } from './net.js';
+import { IS_TEST, ONLINE, getClient } from './net.js';
 import { ANNIV_EVENT_SID, annivOn } from './anniv/rules.js'; // 128 🎂
 import { isBadNick } from './nickRules.js';
 import { koreaDay } from './missions.js';
@@ -74,6 +74,8 @@ export async function autoLogin() {
   if (r.status === 'no_session') { store.set(TOKEN_KEY, null); sessionLost = true; return 'none'; } // E-09: 열쇠가 있었는데 서버가 모른다 = 로그인이 풀림
   return 'error';
 }
+// 🪑 중복 접속 (151, ui/seat.js): take = 이 화면이 자리를 가져감 / 아니면 아직 내 자리인지 물어보기. ok | taken | no_session | error
+export const seatCall = (seat, take) => call('pingpong_seat', { p_token: token(), p_env: IS_TEST ? 'test' : 'main', p_seat: seat, p_take: take });
 // 내 숫자(코인·전적)만 다시 불러오기 — 상점·업적 목록은 그대로 (🐋 대어잡이 덮개에서 돌아올 때, supabase/105)
 export async function refreshMe() {
   if (!account.loggedIn) return false;

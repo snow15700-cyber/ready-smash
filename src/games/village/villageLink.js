@@ -22,10 +22,11 @@ export function openVillage(o) {
     known = new Set(list.map((p) => p.id));
     if (!fresh.length) return;
     askT = performance.now() + ASK; asked = 0;
+    if (o.view()?.snow()?.rolling) setTimeout(() => o.view()?.snow()?.again(), 700); // ⛄ 굴리던 눈덩이
     if (o.view()?.sled()?.on) setTimeout(() => o.view()?.sled()?.again(), 600);
     // 내가 막 왔으면 내 자리를 보냄 · 원래 있던 사람들 중에선 한 명(id가 가장 작은 사람)만 모두의 자리를 알려 줌 (PC 시계는 서로 달라서 온 시각으로 안 고름)
     if (!was.size && performance.now() - openT < 3000) { walker.reset(); return; }
-    if (![...was].some((id) => id < me.id && known.has(id))) setTimeout(() => { const l = link && o.view()?.whereAll(me.id); if (l) link.send({ k: 'vs', l }); }, 400);
+    if (![...was].some((id) => id < me.id && known.has(id))) setTimeout(() => { const l = link && o.view()?.whereAll(me.id); if (l) link.send({ k: 'vs', l }); if (link) o.view()?.snow()?.welcome(); }, 400);
   }
   function onMsg(m) {
     const v = o.view(), p = people.find((q) => q.id === m.id);
@@ -41,13 +42,14 @@ export function openVillage(o) {
       return;
     }
     if (m.k === 'sl') { v.sled()?.onMsg('v:' + p.id, m); return; }
+    if (m.k === 'sm') { v.snow()?.onMsg('v:' + p.id, m); return; }
     if (m.k === 'pq') { if (Array.isArray(m.ids) && m.ids.includes(me.id)) walker.reset(); return; }
     const now = performance.now(), key = m.k + p.id;
     if (now - (got.get(key) ?? -9e9) < 1300) return;
     if (m.k === 'say') { got.set(key, now); o.onSay?.(p, m); return; }
     if (m.k === 'emo' && typeof m.e === 'string' && m.e.length <= 20 && emoteSlots(p.look).includes('emote_' + m.e)) { got.set(key, now); v.emote('v:' + p.id, m.e, true); }
   }
-  const open = () => { if (link || dead) return; known = new Set(); openT = performance.now(); walker.reset(); link = openHomeLink(null, o.me(), { onPeople, onMsg }, (a, b) => joinVillage(o.n, a, b)); };
+  const open = () => { if (link || dead) return; known = new Set(); openT = performance.now(); walker.reset(); o.view()?.snow()?.joined(); link = openHomeLink(null, o.me(), { onPeople, onMsg }, (a, b) => joinVillage(o.n, a, b)); };
   const shut = () => { if (!link) return; const L = link; link = null; L.leave(); setPeople([]); known = new Set(); };
   const onAct = () => { act = performance.now(); if (!link) open(); };
   const EV = ['pointerdown', 'keydown', 'wheel'];
@@ -68,7 +70,8 @@ export function openVillage(o) {
   open();
   return {
     send: (m) => { if (people.length) link?.send(m); },
-    get count() { return people.length; }, get on() { return !!link; },
+    get count() { return people.length; }, lead: () => !people.some((p) => p.id < me.id), // 여럿 중 한 명만 답할 때
+    get on() { return !!link; },
     close() { dead = true; clearInterval(timer); for (const e of EV) removeEventListener(e, onAct, { capture: true }); shut(); },
     idleNow() { act = -9e9; }, // 점검용
   };
