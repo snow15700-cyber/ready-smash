@@ -5,7 +5,7 @@ export const STEP_H = 2.4; // 층 높이
 export const ROAD = { half: 3, curb: 0.13, walk: 1.8, bank: 0.7 }; // 찻길 반폭 · 연석 높이 · 보도 폭 · 눈 둔덕 폭
 export const RING_R = 30, T1_R = 60, T2_R = 93, LAKE_R = 22;
 export const LAKE_Y = -0.22, BAY_Y = -1.1;
-export const BRIDGE = [76, 98]; // 다리 z 구간 (바다 위)
+export const BRIDGE = [76, 131]; // 다리에서 걷는 z 구간 (바다 위). 그 뒤로는 멀리 광장까지 보기만 (farPlaza.js)
 const D = Math.PI / 180;
 export const pol = (r, a) => [r * Math.sin(a * D), -r * Math.cos(a * D)];
 const clamp01 = (t) => Math.max(0, Math.min(1, t));
@@ -30,11 +30,8 @@ const flip = (pts) => pts.map(([x, z, y]) => [-x, z, y]);
 const add = (p, a, k) => [p[0] + Math.cos(a * D) * k, p[1] + Math.sin(a * D) * k]; // 원을 시계 방향으로 도는 쪽
 const e1 = bez(pol(T1_R, 96), add(pol(T1_R, 96), 96, 16), pol(RING_R + 16, 125), pol(RING_R, 125), STEP_H, 0);
 const e2 = bez(pol(T2_R, 50), add(pol(T2_R, 50), 50, 33), pol(T1_R + 40, 94), pol(T1_R, 92), STEP_H * 2, STEP_H);
-export const PLAZA_AT = [52, 186];
-const out = [
-  ...Array.from({ length: 48 }, (_, i) => { const z = 30 + (i * 70) / 48, t = (z - BRIDGE[0]) / (BRIDGE[1] - BRIDGE[0]); return [0, z, t > 0 && t < 1 ? 0.5 * Math.sin(Math.PI * t) ** 2 : 0]; }),
-  ...bez([0, 100], [0, 130], [16, 150], [38, 170], 0, 0),
-];
+export const bridgeY = (z) => 0.5 * S((z - BRIDGE[0]) / 12) + 5.1 * S((z - 150) / 180); // 다리 길 높이
+const out = Array.from({ length: 71 }, (_, i) => { const z = 30 + (i * 100) / 70; return [0, z, bridgeY(z)]; }); // 마을 문 → 다리 (곧게)
 export const ROADS = { ring: arc(RING_R, 0, 360, 0), t1: arc(T1_R, -96, 96, STEP_H), t2: arc(T2_R, -50, 50, STEP_H * 2), e1, w1: flip(e1), e2, w2: flip(e2), plaza: out };
 
 /* 길까지 거리 (빠르게 찾게 8m 칸에 나눠 담음) */
