@@ -823,7 +823,7 @@ function rearView(st) {
         for (const s of [-.62, .62]) hz ? spot(c.x + s * cs - e * 2.35 * sn2, .75, z + e * 2.35 * cs + s * sn2, 1, .5 * b, .08, 3.4 * b) : spot(c.x + s * cs - 2.35 * sn2, .68, z + 2.35 * cs + s * sn2, 1, .86, .62, 5.5); } // 따라오는 차 = 전조등, 버려진 차 = 비상등
     for (let i = gi; i < GL; i++) gCol[i * 4 + 3] = 0; glow.geometry.attributes.position.needsUpdate = glow.geometry.attributes.aC.needsUpdate = true;
     mcam.position.set(st.x, 1.6, 0); mcam.rotation.set(-.018 + Math.sin(st.t * 9) * .0008 * st.v / 13, st.vx * .010, 0); mcam.updateMatrixWorld();
-    renderer.setRenderTarget(mrt); renderer.clear(); renderer.render(scene, mcam); renderer.setRenderTarget(null);
+    renderer.setRenderTarget(mrt); renderer.clear(); renderer.render(scene, mcam); renderer.setRenderTarget(null); renderer.info.render.frame++; // 프레임 번호를 넘겨야 앞 화면을 그릴 때 불빛 자리(glow)를 새로 올림(안 넘기면 뒤쪽 불빛이 앞 화면에 섞여 깜빡임)
     gate.visible = gt; snowGeo.instanceCount = sn; U.uAsp.value = as; U.uBm.value = 1; U.uPs.value = 620; U.uPt.value.w = 0; U.uLo.value.copy(keep.lo); U.uGlow.value.copy(keep.glow);
 }
 // 룸미러에 걸린 벙어리장갑 한 켤레 (둘의 흔적)
