@@ -4,27 +4,33 @@
 <meta charset="UTF-8">
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>마지막 퇴근길 — 화면 시안 (강 다리)</title>
+<title>마지막 퇴근길 — 화면 시안</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="css/lastride-look.css">
 </head>
 <body>
 <canvas id="cv"></canvas>
-<div id="radio"></div>
-<div id="phone" aria-live="polite">
+<div id="sub" aria-live="polite"></div>
+<div id="spots"></div>
+<div id="phone">
   <div class="screen">
-    <div class="bar"><span id="ph-time">21:30</span><span>▂▄ 31%</span></div>
-    <div class="who">♥</div>
+    <div class="bar"><span id="ph-time">18:10</span><span id="pen">+5분</span><span>31%</span></div>
+    <div id="who">♥</div>
+    <div id="noti"></div>
     <div id="chat"></div>
     <div id="reply"><div id="draft"></div><div id="opts"></div></div>
+    <div id="call"><b>엄마</b><span id="call-t"></span></div>
   </div>
 </div>
 <div id="hint">◀ ▶ (A · D) 차선 옮기기 · 휴대폰은 화면 왼쪽/오른쪽 누르기</div>
+<div id="fade"></div>
+<div id="end"><p>여기서 엔딩으로 이어져요</p><button id="again">처음부터 다시</button></div>
 <div id="looks">
-  <button data-look="oil">A 유화</button><button data-look="film">B 영화</button><button data-look="crayon">C 크레파스</button>
-  <button id="again">처음부터</button><span id="perf"></span>
+  <button data-scene="city">1 시내</button><button data-scene="out">2 외곽</button><button data-scene="cross">갈림길</button><button data-scene="bridge">3 다리</button><button data-scene="store">편의점</button><button data-scene="last">4 마지막 길</button><span id="perf"></span>
 </div>
 <script src="js/lib/three.min.js"></script>
+<script src="js/28-lastride-script.js"></script>
 <script src="js/lastride-look.js"></script>
+<script src="js/lastride-look-play.js"></script>
 </body>
 </html>
