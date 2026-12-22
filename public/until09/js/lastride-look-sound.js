@@ -1,6 +1,6 @@
 /* ❄️ 마지막 퇴근길 — 소리 (모두 Web Audio 합성음, docs/dev/commute/lastride.md 12-5)
    계속 나는 소리(엔진·바퀴·바람·히터·라디오 잡음)는 장면별 숫자표 MIX, 한 번 나는 소리는 아래 함수들.
-   노래 파일이 오면 SONGS에 주소만 적으면 됨: radio = 라디오 소리로, clean = 깨끗하게. */
+   노래 파일이 오면 SONG.url에 주소만 적으면 됨(라디오 소리로 걸러짐). */
 window.LRSound = (() => {
 'use strict';
 /* wind 바람 · howl 바람 우는 소리 · road 바퀴 · heat 히터 · hiss 라디오 잡음 · hum 편의점 냉장고 */
@@ -12,7 +12,7 @@ const MIX = {
     store:  { wind: .45, howl: .25, road: 0,   heat: .5,  hiss: 0,   hum: .8 },
     last:   { wind: .95, howl: .8,  road: .45, heat: .35, hiss: 0,   hum: 0 }
 };
-const SONGS = { city: null, out: null, bridge: null, last: null }; // 예: { url: 'audio/lastride/song1.mp3', via: 'radio' }
+const SONG = { url: null, vol: { city: .32, out: .22, cross: .14, bridge: .07 } }; // 노래 한 곡(라디오). 파일이 오면 url만 적기. 장면이 갈수록 멀어지고, 다리에서 cut()으로 끊기면 끝
 let ac, out, bed, fx, meter, N, L = null, cur = 'city', muted = false, hushed = false, radioUntil = 0, wip = -1, joint = 0, horn = 0, song = null, simT = 0;
 try { muted = localStorage.getItem('lastride_muted_v1') === '1'; } catch (e) {}
 
@@ -38,14 +38,15 @@ function start() { // 처음 누른 순간에 부름
     { const g = L.hum = gain(0); osc('sine', 100, g); osc('sine', 200.6, gain(.4, g)); osc('triangle', 50, gain(.5, g)); }
     ac.onstatechange = null; scene(cur);
 }
-document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); });
+document.addEventListener('visibilitychange', () => { if (ac) { if (document.hidden) { ac.suspend(); song && song.el.pause(); } else { ac.resume(); song && song.el.play().catch(() => {}); } } });
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, start, { capture: true });
 
 function scene(n) {
     cur = n; hushed = false; wip = -1; joint = 0; horn = 4; radioUntil = 0; if (!L) return; glide(out.gain, muted ? 0 : 0.9, .2);
-    const s = SONGS[n]; if (song && (!s || s.url !== song.url)) { const o = song; glide(o.g.gain, 0, .8); setTimeout(() => o.el.pause(), 3500); song = null; }
-    if (s && !song) { const el = new Audio(s.url), src = ac.createMediaElementSource(el), g = gain(0); if (s.via === 'radio') src.connect(filt('highpass', 380, .7, filt('lowpass', 3000, .8, g))); else src.connect(g); el.play().catch(() => {}); song = { ...s, el, g }; glide(g.gain, s.via === 'radio' ? .32 : .5, 1); }
+    const v = SONG.url && SONG.vol[n]; if (!v) return stopSong(.8); if (n === 'city') stopSong(.3);
+    if (!song) { const el = new Audio(SONG.url), src = ac.createMediaElementSource(el), g = gain(0, out); src.connect(filt('highpass', 380, .7, filt('lowpass', 3000, .8, g))); el.play().catch(() => {}); song = { el, g }; }
 }
+function stopSong(s) { if (!song) return; const o = song; song = null; glide(o.g.gain, 0, s); setTimeout(() => o.el.pause(), s * 5000); }
 /* 매 프레임: 빠르기·장면에 맞춰 계속 나는 소리의 크기를 옮김 */
 function update(st) {
     if (!L || hushed) return; const m = MIX[cur], v = st.v / 13, t = st.t, now = ac.currentTime, dt = Math.max(0, t - simT); simT = t;
@@ -54,7 +55,7 @@ function update(st) {
     glide(L.road.gain, m.road * v * .30); glide(L.roadF.frequency, 260 + 260 * v); glide(L.crunch.gain, m.road * v * (cur === 'city' ? .004 : .014) * (.7 + .3 * Math.sin(t * 11)), .05);
     glide(L.wind.gain, m.wind * gust * .55, .4); glide(L.windF.frequency, 260 + 260 * gust, .5); glide(L.howl.gain, m.howl * Math.max(0, gust - .35) * .55, .5); glide(L.h1.frequency, 360 + 190 * gust, .6); glide(L.h2.frequency, 560 + 260 * gust, .7);
     glide(L.heat.gain, st.dead ? 0 : m.heat * .10, .8); glide(L.hiss.gain, (m.hiss * .05) + (now < radioUntil ? .035 : 0), .12); glide(L.hum.gain, m.hum * .035, .5);
-    if (song) glide(song.g.gain, (song.via === 'radio' ? .32 : .5) * (now < radioUntil ? .2 : 1), .3);
+    if (song) glide(song.g.gain, (SONG.vol[cur] || 0) * (now < radioUntil ? .2 : 1), .3);
     if (!st.dead) { // 와이퍼: 화면의 와이퍼(3.4초마다 1.5초 왕복)와 같은 때에
         const c = t % 3.4, p = c < .75 ? 0 : c < 1.5 ? 1 : 2; if (p !== wip) { if (wip >= 0) { if (p === 0) sweep(1); else if (p === 1) { thud(.02); sweep(.8); } else thud(.03); } wip = p; }
     }
@@ -72,12 +73,13 @@ const thump = (k, f, at = 0) => { tone('sine', f, f * .6, k, .006, .12, at); bur
 function farHorn() { const p = ac.createStereoPanner ? ac.createStereoPanner() : null, lp = filt('lowpass', 750, .7, p || bed); if (p) { p.pan.value = Math.random() * 1.6 - .8; p.connect(bed); } const n = Math.random() < .5 ? 1 : 2, f = 330 + Math.random() * 90; for (let i = 0; i < n; i++) { tone('square', f, 0, .018, .03, .35 + Math.random() * .4, i * .5, lp); tone('square', f * 1.26, 0, .014, .03, .35, i * .5, lp); } }
 const on = f => (...a) => { if (ac && ac.state === 'running' && !hushed) f(...a); };
 const api = {
+    SONG, get song() { return song && { t: song.el.currentTime, paused: song.el.paused, g: song.g.gain.value }; },
     msg: on(() => { for (const k of [0, .16]) { tone('sine', 168, 0, .05, .01, .09, k); burst('lowpass', 420, 2, .05, .01, .08, k, 0, 1); } tone('sine', 784, 0, .035, .006, .3, .02); tone('sine', 1175, 0, .026, .006, .45, .11); }), // 거치대에서 드르륵 + 알림
     send: on(() => tone('sine', 520, 900, .035, .01, .13)),
     key: on(() => burst('bandpass', 2600 + Math.random() * 700, 2, .10, .001, .03)),
     radio: on(sec => { radioUntil = ac.currentTime + sec; burst('bandpass', 1900, .6, .05, .01, .22); }),                                                                                                          // 방송 시작 '치직'
     alert: on(() => { for (let i = 0; i < 3; i++) tone('triangle', 853, 0, .05, .01, .16, i * .3, filt('bandpass', 1100, .7, fx)); }),                                                                                // 긴급 방송 삑삑삑
-    cut: on(() => { for (let i = 0; i < 9; i++) burst('bandpass', 900 + Math.random() * 2600, 1.2, .11, .003, .03 + Math.random() * .09, i * .11 + Math.random() * .08); }),                                             // 지지직 끊김
+    cut: on(() => { if (cur === 'bridge') stopSong(.25); for (let i = 0; i < 9; i++) burst('bandpass', 900 + Math.random() * 2600, 1.2, .11, .003, .03 + Math.random() * .09, i * .11 + Math.random() * .08); }),                                             // 지지직 끊김
     ring: on(() => { for (const k of [0, 2.0]) for (const f of [440, 480]) tone('sine', f, 0, .022, .03, .95, k); }),
     pickup: on(() => { burst('bandpass', 1400, 1, .10, .005, .06); }),
     hang: on(() => { for (const k of [0, .28]) tone('sine', 425, 0, .025, .01, .16, k); }),
