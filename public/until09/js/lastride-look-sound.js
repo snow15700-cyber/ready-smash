@@ -55,7 +55,7 @@ function stopSong(s) { if (!song) return; const o = song; song = null; glide(o.g
 /* 매 프레임: 빠르기·장면에 맞춰 계속 나는 소리의 크기를 옮김 */
 function update(st) {
     if (!L || hushed) return; const m = MIX[cur], v = st.v / 13, t = st.t, now = ac.currentTime, dt = Math.max(0, t - simT); simT = t;
-    const gust = .55 + .3 * Math.sin(t * .37) + .25 * Math.sin(t * .83 + 1.3) * Math.sin(t * .21); // 바람이 불었다 잦아듦
+    const gust = .55 + .3 * Math.sin(t * .37) + .25 * Math.sin(t * .83 + 1.3) * Math.sin(t * .21) + .9 * (cur === 'out' ? st.gust || 0 : 0); // 바람이 불었다 잦아듦
     glide(L.eng.gain, st.dead ? 0 : (cur === 'store' ? .05 : .085 + .05 * v), st.dead ? .5 : .25); const rpm = 36 + 30 * v + Math.sin(t * 7) * .5; glide(L.o1.frequency, rpm, .15); glide(L.o2.frequency, rpm * 2.015, .15); glide(L.engF.frequency, 130 + 150 * v, .2);
     glide(L.road.gain, m.road * v * .30); glide(L.roadF.frequency, 260 + 260 * v); glide(L.crunch.gain, m.road * v * (cur === 'city' ? .004 : .014) * (.7 + .3 * Math.sin(t * 11)), .05);
     const cal = (st.r ? 1 + 5 * st.r.white : 1) * (1 - .85 * (st.e ? st.e.calm : 0)), far = 1 - .35 * (st.e ? st.e.pi : 0); glide(L.line.gain, st.line ? .016 + .03 * Math.max(0, Math.sin(t * .9) * Math.sin(t * .37 + 1)) : 0, .25);

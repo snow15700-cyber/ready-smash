@@ -115,7 +115,7 @@ function placeSpots() { for (const b of $('spots').children) { const k = b.datas
 const DRIVE = {
     office: [], shut: [], room: [], table: [],
     city: () => traffic(),
-    out: [[-2, 70, .14], [6, 105, -.3], [2, 150, -.1], [-6, 196, .35], [-2, 246, -.2]].map(([x, d, r], id) => ({ x, d, r, v: 0, haz: 1, id })),
+    out: () => stalled(),
     cross: [], store: [], last: [],
     bridge: [[-2, 120, .16, 1], [-6, 205, -.3, 1], [2, 262, .2, 1], [6, 70, 0, 0]].map(([x, d, r, haz], id) => ({ x, d, r, haz, v: haz ? 0 : 11.5, v0: haz ? 0 : 11.5, id }))
 };
@@ -124,17 +124,27 @@ const DRIVE = {
 const FLOW = 8, ROW = 19;
 const openOf = (cars, row) => [0, 1, 2, 3].filter(l => !cars.some(c => c.row === row && c.lane === l && !c.hit));
 const reach = (from, to) => from.every(a => to.some(b => Math.abs(a - b) <= 1));
-function traffic() {
-    const cars = []; let open = [1], id = Math.random() * 24 | 0;
-    for (let row = 0; row < 11; row++) {
-        const want = row < 2 ? 2 : Math.random() < Math.min(.62, .15 + row * .07) ? 1 : 2, all = []; // want = 빈 차로 수
+function rows(n, one, put) { // one(row) = 빈 차로가 하나뿐일 확률
+    let open = [1];
+    for (let row = 0; row < n; row++) {
+        const want = row < 2 ? 2 : Math.random() < one(row) ? 1 : 2, all = []; // want = 빈 차로 수
         for (let m = 1; m < 15; m++) { const o = [0, 1, 2, 3].filter(l => m >> l & 1); if (reach(open, o)) all.push([o, Math.abs(o.length - want) * 3 + open.filter(l => o.includes(l)).length * 1.1 + Math.random() * 1.4]); }
-        const next = all.sort((a, b) => a[1] - b[1])[0][0];
-        for (const l of [0, 1, 2, 3]) if (!next.includes(l)) cars.push({ x: LANES[l], lane: l, row, d: 46 + row * ROW + (Math.random() - .5) * 4, v: FLOW, v0: FLOW, id: id++ % 24 });
-        open = next;
+        open = all.sort((a, b) => a[1] - b[1])[0][0]; for (const l of [0, 1, 2, 3]) if (!open.includes(l)) put(row, l);
     }
+}
+function traffic() {
+    const cars = []; let id = Math.random() * 24 | 0;
+    rows(11, r => Math.min(.62, .15 + r * .07), (row, l) => cars.push({ x: LANES[l], lane: l, row, d: 46 + row * ROW + (Math.random() - .5) * 4, v: FLOW, v0: FLOW, id: id++ % 24 }));
     return cars;
 }
+/* 2 외곽 = 눈보라 속에 버려진 차들. 비상등이 먼저 보이고, 뒤로 갈수록 미등만 희미한 차(dim)가 섞임 */
+function stalled() {
+    const cars = []; let id = Math.random() * 16 | 0;
+    rows(16, r => Math.min(.6, .12 + r * .06), (row, l) => cars.push({ x: LANES[l] + (Math.random() - .5) * .5, lane: l, row, d: 62 + row * 33 + (Math.random() - .5) * 6, r: (Math.random() - .5) * .5, v: 0, haz: 1, dim: row > 3 && Math.random() < .35 ? 1 : 0, id: id++ }));
+    return cars;
+}
+/* 눈보라 세기 0~1: 5초쯤 뒤부터 몰아쳤다 잦아들었다. 신호 앞에선 잦아들어 신호등이 보임 */
+const gustAt = () => { const t = S.t - 4, w = t < 0 ? 0 : Math.pow(.5 - .5 * Math.cos(t / 10.5 * 6.283), .8), k = Math.min(1, Math.max(0, (S.stop - S.d - 25) / 60)); return (.30 + .70 * w * Math.min(1, t / 6 + .3)) * (.45 + .55 * k); };
 /* 끼어들기(깜빡이 1초 → 내 앞으로)와 갑자기 서는 앞차. 피할 옆 차로가 있을 때만 일어남 */
 function jam(dt) {
     for (const c of S.cars) { if (c.hit) { c.sig = 0; continue; }
@@ -150,7 +160,7 @@ function jam(dt) {
 async function fade(on, white) { $('fade').classList.toggle('white', !!white); $('fade').classList.toggle('on', on); await wait(on ? 1.1 : 0.4); }
 
 async function start(name) {
-    run++; const drive = name === 'cross' ? 75 : ['store', 'office', 'room', 'table'].includes(name) ? 0 : name === 'shut' ? 34 : name === 'last' ? LONG * 0.75 : name === 'city' ? 620 : LONG, still = ['store', 'office', 'room', 'table'].includes(name);
+    run++; const drive = name === 'cross' ? 75 : ['store', 'office', 'room', 'table'].includes(name) ? 0 : name === 'shut' ? 34 : name === 'last' ? LONG * 0.75 : name === 'city' || name === 'out' ? 620 : LONG, still = ['store', 'office', 'room', 'table'].includes(name);
     S = { name, t: 0, d: 0, v: still ? 0 : name === 'shut' ? 8 : 13, top: name === 'last' ? 9 : 13, x: name === 'store' ? 6 : -2, lane: name === 'store' ? 3 : 1, vx: 0, off: 0.02, red: 0, shake: 0, safe: 0, brk: 0, j: 0, jv: 0, k: 0, kv: 0, yaw: name === 'store' ? 0.74 : 0, pitch: name === 'store' ? 0.02 : name === 'cross' ? 0.05 : 0, stop: drive, stopZ: drive, signal: ['city', 'out', 'bridge'].includes(name), slide: name === 'bridge' ? 1 : 0, wait: [], evT: 6, cars: (typeof DRIVE[name] === 'function' ? DRIVE[name]() : DRIVE[name]).map(c => ({ ...c })) };
     document.body.classList.toggle('office', name === 'office'); document.body.classList.toggle('room', name === 'room' || name === 'table'); $('phone').style.translate = ''; $('quote').className = ''; $('title').classList.remove('on'); $('quote').innerHTML = ''; $('line').classList.remove('on'); $('phone').classList.remove('dead'); bat(SIG[name][1]); $('sig').dataset.n = SIG[name][0]; $('lock').classList.remove('on'); kb(false); callUi(''); $('end').className = ''; $('end').querySelector('p').textContent = '여기서 엔딩으로 이어져요';
     V.setScene(name, { parents: name === 'cross' ? G.mom === 'call' : G.route === 'parents', item: G.item, end: G.honest >= 2 ? 1 : 2, noHome: G.route === 'shelter', clock: G.arr });
@@ -319,7 +329,7 @@ const move = k => { if (S.v > 2 && S.signal && !S.dodge) { const l = S.lane; S.l
 function step(dt) {
     S.t += dt; for (let i = 0; i < S.wait.length; i++) if (S.wait[i][0]()) { S.wait.splice(i, 1)[0][1](); i--; }
     const left = S.stop - S.d, halt = !S.go && S.name !== 'last', want = halt ? Math.min(S.top, Math.sqrt(Math.max(0, left) * 5.2)) : S.top;
-    const bk = S.cars.find(blocks); if (S.name === 'city') jam(dt); S.stuck = bk && S.v < 1 ? (S.stuck || 0) + dt : 0; let go2 = S.t < S.brk ? 0 : bk ? Math.min(want, Math.sqrt(Math.max(0, bk.d - S.d - 6) * 4)) : want; if (halt && left < 60) for (const c of S.cars) if (!c.hit && c.d > S.d && Math.abs(c.x - S.x) < 1.9) go2 = Math.min(go2, c.v + Math.sqrt(Math.max(0, c.d - S.d - 6.5) * 3)); /* 신호 앞에선 앞차에 맞춰 줄임 */ if (S.rec && S.v > want - 1) S.rec = 0; // 부딪힌 차가 비킬 때까지 뒤에서 기다림
+    const bk = S.cars.find(blocks); if (S.name === 'city') jam(dt); if (S.name === 'out') S.gust = (S.gust ?? .2) + (gustAt() - (S.gust ?? .2)) * Math.min(1, dt * 1.5), S.top = 13 - 3 * S.gust; /* 안 보이면 저절로 살살 */ S.stuck = bk && S.v < 1 ? (S.stuck || 0) + dt : 0; let go2 = S.t < S.brk ? 0 : bk ? Math.min(want, Math.sqrt(Math.max(0, bk.d - S.d - 6) * 4)) : want; if (halt && left < 60) for (const c of S.cars) if (!c.hit && c.v0 && c.d > S.d && Math.abs(c.x - S.x) < 1.9) go2 = Math.min(go2, c.v + Math.sqrt(Math.max(0, c.d - S.d - 6.5) * 3)); /* 신호 앞에선 앞차에 맞춰 줄임 */ if (S.rec && S.v > want - 1) S.rec = 0; // 부딪힌 차가 비킬 때까지 뒤에서 기다림
     if (['store', 'office', 'room', 'table'].includes(S.name)) S.v = 0; else { S.v += (go2 - S.v) * Math.min(1, dt * (go2 < S.v && S.rec ? 2.6 : S.go || S.name === 'last' ? 0.7 : S.rec ? .8 : 5)); if (halt && left < 0.25) S.v = 0; }
     if (S.tw) for (const k in S.tw) { const w = S.tw[k], u = Math.min(1, (S.t - w.t) / w.s); S.r[k] = w.a + (w.b - w.a) * u * u * (3 - 2 * u); }
     if (S.e) { const k = 1 - Math.exp(-dt * 0.32), q = 1 - Math.exp(-dt * 1.1); for (const n in S.e) S.e[n] += (S.eTo[n] - S.e[n]) * (n === 'calm' ? q : k); S.km += (S.kmTo - S.km) * (1 - Math.exp(-dt * 0.12)); }
@@ -331,6 +341,7 @@ function step(dt) {
     const line = S.stop + 11;
     for (const c2 of S.cars) { if (c2.hit) { roll(c2, dt); continue; } if (c2.v0) { let v = c2.slam ? 2.5 : c2.v0; if (c2.row != null && S.v < FLOW + 1) { const g = c2.d - S.d; if (g > 26) v = Math.min(v, S.v + 1); else if (g < -5) v = Math.min(v, S.v); } /* 내가 멈추면 앞뒤 줄도 밀림 */ for (const o of S.cars) if (o !== c2 && o.d > c2.d && Math.abs(o.x - c2.x) < 1.9) v = Math.min(v, Math.sqrt(Math.max(0, o.d - c2.d - 7) * 5)); // 앞차가 있으면 줄임
         const lead = c2.d < S.d || !S.cars.some(o => o !== c2 && !o.hit && Math.abs(o.x - c2.x) < 1.9 && o.d > S.d && o.d < c2.d), wall = c2.d < S.d ? (Math.abs(c2.x - S.x) < 2 ? S.d - 9 : S.stop) : line; if (lead && S.signal && !S.go && c2.d < line + 1) v = Math.min(v, Math.sqrt(Math.max(0, wall - c2.d) * 5)); c2.brake = v < c2.v0 - 1; c2.v += (v - c2.v) * Math.min(1, dt * 4); } c2.d += c2.v * dt;
+        { const dx = c2.x - S.x, g = c2.d - S.d; if (S.v <= 4 && Math.abs(dx) < 1.8 && g > -3.6 && g < 4.4) { S.x += (c2.x - Math.sign(dx) * 1.8 - S.x) * Math.min(1, dt * 9); if (S.vx * dx > 0) S.vx = 0; } } // 느릴 땐 옆 차에 막혀 못 밀고 들어감
         if (S.t > S.safe && S.v > 4 && Math.abs(c2.x - S.x) < 1.75 && Math.abs(c2.d - S.d - 1.2) < 4) hit(c2); }
 }
 /* ── 접촉 사고: 같은 차가 눈길에 밀림 → 브레이크등 → 비상등 → 길가로 비켜섬. 버려진 차(haz)는 옆으로 미끄러져 길이 트임 ── */
@@ -338,15 +349,19 @@ const blocks = c => c.hit && c.d > S.d && Math.abs(c.x - S.x) < 1.9 + 1.6 * Math
 function hit(c) {
     const dx = c.x - S.x, gap = c.d - S.d, side = Math.abs(dx) > .9 && gap < 4.6, back = !side && gap < 0, a = S.v, b = c.v, dv = Math.abs(a - b), f = Math.min(1.2, .45 + dv * .08);
     c.hit = side ? 'side' : 'rear'; c.t = 0; c.r = c.r || 0; c.dead = !!c.haz; c.to = side ? Math.sign(dx) : Math.sign(c.x - LANES[S.lane]) * (Math.abs(c.x - LANES[S.lane]) > 1 ? 1 : 0) || Math.sign(c.x); // 비켜설 쪽
-    A.hit(); setTimeout(() => A.skid(1), 90); S.safe = S.t + 1.2; S.shake = side ? .7 : 1; S.rec = 1;
+    A.hit(); setTimeout(() => A.skid(1), 90); S.safe = S.t + (side ? .3 : 1.2); const twice = S.t - (S.lastHit ?? -9) < 1.6; S.lastHit = S.t; // 튕겨서 잇달아 닿은 것은 한 번으로 침
+    S.shake = side ? .7 : 1; S.rec = 1;
     if (side) { S.vx = -Math.sign(dx) * 1.8; let l = 0; LANES.forEach((x, i) => { if (Math.abs(x - (S.x - Math.sign(dx) * 1.2)) < Math.abs(LANES[l] - (S.x - Math.sign(dx) * 1.2))) l = i; }); S.lane = l; S.v *= .8; S.kv = Math.sign(dx) * 11; S.jv += 4; c.sx = Math.sign(dx) * 2.2; c.w = -Math.sign(dx) * .35; }
     else if (back) { c.d = Math.min(c.d, S.d - 4.6); c.v = Math.min(b, a); S.v += 1; S.jv = -9; c.sx = 0; c.w = 0; }
     else { const m = (a + b) / 2; c.v = Math.max(b, m); S.v = Math.max(0, m - dv * .25); S.brk = S.t + 1.4; S.jv = 19 * f; S.kv = c.to * 3; c.sx = c.to * .5; c.w = -c.to * (.18 + dv * .03); }
-    const p0 = G.pen; G.pen = Math.min(35, p0 + 5); eta(G.pen > p0); sub(L.crashThoughts[G.crash++ % 5], 'think', 2.4); $('pen').classList.remove('on'); void $('pen').offsetWidth; $('pen').classList.add('on');
+    if (twice) return; const p0 = G.pen; G.pen = Math.min(35, p0 + 5); eta(G.pen > p0); sub(L.crashThoughts[G.crash++ % 5], 'think', 2.4); $('pen').classList.remove('on'); void $('pen').offsetWidth; $('pen').classList.add('on');
 }
 function roll(c, dt) {
     c.t += dt; const ease = k => Math.min(1, dt * k); c.brake = c.t < 1.5;
-    if (c.dead) { if (c.slid == null) c.slid = c.x + c.to * 2.7; c.v = Math.max(0, c.v - 5.5 * dt); c.x += (c.slid - c.x) * ease(1.5) * Math.min(1, c.t * 4); c.r += (-c.to * .2 - c.r) * ease(1.5); }
+    if (c.dead) { if (c.slid == null) { // 옆 차가 없는 쪽으로 미끄러지고, 양쪽 다 있으면 옆 차도 같이 밀림
+            const by = to => S.cars.filter(o => o !== c && !o.v0 && Math.abs(o.d - c.d) < 7 && (o.x - c.x) * to > .3 && (o.x - c.x) * to < 4.9); if (c.hit === 'rear' && by(c.to).length > by(-c.to).length && Math.abs(c.x - c.to * 2.7) < 9) c.to *= -1;
+            c.slid = Math.max(-8.9, Math.min(8.9, c.x + c.to * 2.7)); for (const o of by(c.to)) if (!o.hit) { o.hit = 'push'; o.dead = 1; o.t = 0; o.to = c.to; o.v = c.v * .35; }
+        } c.v = Math.max(0, c.v - 5.5 * dt); c.x += (c.slid - c.x) * ease(1.5) * Math.min(1, c.t * 4); c.r += (-c.to * .2 - c.r) * ease(1.5); }
     else if (!c.pull) { c.v = Math.max(0, c.v - 5.5 * dt); c.sx *= Math.exp(-dt * 2.4); c.x += c.sx * dt; c.w *= Math.exp(-dt * 2); c.r += c.w * dt; c.hz = c.t > .9;
         if (c.t > 1.5 && (c.t > 5 || !S.cars.some(o => o !== c && !o.hit && (o.x - c.x) * c.to > .5 && o.d > c.d - 9 && o.d < c.d + 14))) c.pull = 1; }
     else { const rem = c.to * 8.5 - c.x, end = Math.abs(rem) < .5; c.brake = end; c.v += ((end ? 0 : 4.6) - c.v) * ease(end ? 1.6 : 1.8); c.r += ((end ? 0 : -Math.max(-.5, Math.min(.5, rem * .3))) - c.r) * ease(2.4); c.x += -Math.sin(c.r) * c.v * dt; }

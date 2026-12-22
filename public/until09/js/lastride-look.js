@@ -43,7 +43,7 @@ const SCENES = {
     table:  { fog: [.13, .17, .27], glow: [.05, .03, .01], lo: [.09, .13, .24], hi: [.016, .028, .075], sky: [.05, .5], st: .02, stc: .8, mtn: 0, wh: 0, fk: .75, lamp: 0, shop: 0, cov: .8, snow: .6 },
     room:   { fog: [.13, .17, .27], glow: [.05, .03, .01], lo: [.09, .13, .24], hi: [.016, .028, .075], sky: [.05, .5], st: .02, stc: .8, mtn: 0, wh: 0, fk: .75, lamp: 0, shop: 0, cov: .8, snow: .6 },
     city:   { fog: [.235, .19, .27], glow: [.46, .20, .05], lo: [.66, .33, .20], hi: [.045, .06, .16], sky: [-.02, .40], st: -.06, stc: .5, mtn: 0, wh: 0, fk: .8, lamp: 1, shop: 1, cov: .40, snow: .3 },
-    out:    { fog: [.23, .28, .39], glow: [.10, .06, .015], lo: [.10, .14, .25], hi: [.016, .028, .075], sky: [.12, .5], st: .035, stc: .95, mtn: 1, wh: 0, fk: 1, lamp: .8, shop: 0, cov: 1.0, snow: .7 },
+    out:    { fog: [.23, .28, .39], glow: [.10, .06, .015], lo: [.10, .14, .25], hi: [.016, .028, .075], sky: [.12, .5], st: .035, stc: .95, mtn: 1, wh: 0, fk: 1, lamp: .8, shop: 0, cov: 1.0, snow: 1 },
     cross:  { fog: [.225, .275, .385], glow: [.07, .045, .01], lo: [.075, .11, .20], hi: [.016, .028, .075], sky: [.12, .5], st: .055, stc: .95, mtn: 1, wh: 0, fk: 1.1, lamp: .8, shop: 0, cov: 1.05, snow: .8 },
     bridge: { fog: [.235, .285, .385], glow: [.10, .055, .01], lo: [.075, .11, .21], hi: [.018, .03, .08], sky: [.2, .5], st: 0, stc: 1, mtn: 0, wh: 0, fk: 1, lamp: 1, shop: 0, cov: .8, snow: .65 },
     shut:   { fog: [.20, .25, .35], glow: [0, 0, 0], lo: [.07, .10, .19], hi: [.016, .028, .075], sky: [.2, .6], st: .10, stc: .8, mtn: 0, wh: .2, fk: 1.3, lamp: 0, shop: 0, cov: 1.4, snow: .75 },
@@ -589,12 +589,13 @@ function car(col, haz, van) {
 }
 const pool = { mv: [0x7a2c2e, 0x8b93a2, 0x2f4a72, 0x3c3f49, 0xa9a08e, 0x274a44].map((c, i) => car(c, 0, i === 3 || i === 4)), st: [0x7f8794, 0x35507a, 0x5b3a34, 0x6f7a6a].map((c, i) => car(c, 1, i === 3)) };
 
-for (let k = 0; k < 3; k++) for (let i = 0; i < 6; i++) { const m = pool.mv[i].clone(); pool.mv.push(m); pool.mv[i].parent.add(m); } // 막히는 시내: 같은 모양을 나눠 써서 24대까지
+for (let k = 0; k < 3; k++) for (let i = 0; i < 6; i++) { const m = pool.mv[i].clone(); pool.mv.push(m); pool.mv[i].parent.add(m); }
+for (let k = 0; k < 4; k++) for (let i = 0; i < 4; i++) { const m = pool.st[i].clone(); pool.st.push(m); pool.st[i].parent.add(m); } // 막히는 시내: 같은 모양을 나눠 써서 24대까지
 
 // 번짐 빛 (가로등·미등·신호) — 점 묶음 한 번
-const GL = 110, gPos = new Float32Array(GL * 3), gCol = new Float32Array(GL * 4), glow = (() => {
+U.uGf = { value: .003 }; const GL = 110, gPos = new Float32Array(GL * 3), gCol = new Float32Array(GL * 4), glow = (() => {
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(gPos, 3)); g.setAttribute('aC', new T.BufferAttribute(gCol, 4));
-    const p = new T.Points(g, mat(`attribute vec4 aC;varying vec3 vC;void main(){vC=aC.rgb;vec4 v=viewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;gl_PointSize=min(260.,aC.a*620./max(1.,-v.z));vC*=exp(v.z*.003);}`,
+    const p = new T.Points(g, mat(`attribute vec4 aC;uniform float uGf;varying vec3 vC;void main(){vC=aC.rgb;vec4 v=viewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;gl_PointSize=min(260.,aC.a*620./max(1.,-v.z));vC*=exp(v.z*uGf);}`,
         `varying vec3 vC;void main(){float r=length(gl_PointCoord-.5)*2.;float a=max(0.,1.-r);gl_FragColor=vec4(vC*(a*a*a*.7+smoothstep(.16,.05,r)*.8),1.);}`, { transparent: true, blending: T.AdditiveBlending, depthWrite: false }));
     p.frustumCulled = false; p.renderOrder = 5; scene.add(p); return p;
 })();
@@ -852,13 +853,17 @@ function frame(st) {
     gate.position.z = -st.stopZ - 23; home.position.set(-1, 0, -st.stopZ - 15); shut.position.set(-1.2, 0, -st.stopZ - 18.5);
     gi = 0; if (SCENES[cur].lamp && cur !== 'office') for (let i = 0; i < 9; i++) for (const s of [-1, 1]) spot(s * 8.1, 7.6, -(i * 40) + (st.d % 40), 1, 0.60, 0.25, 5.2);
     for (const k in pool) for (const m of pool[k]) m.visible = false; const n = { mv: 0, st: 0 };
-    for (const c of st.cars) { const z = st.d - c.d, k = c.haz ? 'st' : 'mv'; if (z > 7 || z < -420) continue; const m = pool[k][(c.id || 0) % pool[k].length]; if (m.visible) continue; m.visible = true; m.position.set(c.x, 0, z); m.rotation.y = c.r || 0; const cs = Math.cos(c.r || 0), sn = Math.sin(c.r || 0), b = U.uBlink.value, br = c.brake ? 1.7 : 1, hz = c.haz || c.hz;
-        for (const s of [-0.6, 0.6]) spot(c.x + s * cs + 2.3 * sn, 0.8, z + 2.35 * cs - s * sn, 1, hz ? 0.5 * b : 0.12, hz ? 0.08 : 0.06, hz ? Math.max(1.5 * b, c.brake ? 1.3 : 0) : 1.1 * br);
+    for (const c of st.cars) { const z = st.d - c.d, k = c.haz && !c.dim ? 'st' : 'mv'; if (z > 7 || z < (cur === 'out' ? -150 : -420)) continue; const m = pool[k][(c.id || 0) % pool[k].length]; if (m.visible) continue; m.visible = true; m.position.set(c.x, 0, z); m.rotation.y = c.r || 0; const cs = Math.cos(c.r || 0), sn = Math.sin(c.r || 0), b = U.uBlink.value, br = c.brake ? 1.7 : 1, hz = (c.haz && !c.dim) || c.hz, big = cur === 'out' ? .75 + Math.min(1, Math.max(0, (-z - 8) / 28)) * (.75 + 1.1 * (st.gust || 0)) : 1; // 눈보라에선 비상등이 번져 보임
+        if (c.dim) { for (const s of [-0.6, 0.6]) spot(c.x + s * cs + 2.3 * sn, 0.8, z + 2.35 * cs - s * sn, .5, .05, .03, .8); continue; }
+        for (const s of [-0.6, 0.6]) spot(c.x + s * cs + 2.3 * sn, 0.8, z + 2.35 * cs - s * sn, 1, hz ? 0.5 * b : 0.12, hz ? 0.08 : 0.06, hz ? big * Math.max(1.5 * b, c.brake ? 1.3 : 0) : 1.1 * br);
         if (c.sig && Math.sin(st.t * 10.5) > -.15) spot(c.x + c.sig * .86 * cs + 2.3 * sn, 0.86, z + 2.3 * cs - c.sig * .86 * sn, 1, .52, .08, 2.3); } // 깜빡이
     if (signal.visible) spot(-0.78, 6.5, sz + 0.4, 1, 0.14, 0.07, 4.2 * st.red);
     if (home.visible) { const z = home.position.z + 0.4; spot(-2.6, 3.4, z, 1, 0.66, 0.26, 7 + st.stopZ * 0.05); U.uPt.value.set(-2.6, 2.4, z + 3, 1.5); U.uPc.value.set(1, 0.62, 0.26); }
     if (cur === 'store') { U.uPt.value.set(10.5, 2.2, -8.4, 1.5); U.uPc.value.set(1, 0.88, 0.66); }
     for (let i = gi; i < GL; i++) gCol[i * 4 + 3] = 0; glow.geometry.attributes.position.needsUpdate = glow.geometry.attributes.aC.needsUpdate = true;
+    if (cur === 'out') { // 눈보라: 몰아칠 때(gust 1)는 차가 코앞에서야 보이고 불빛만 먼저 번져 보임
+        const w = st.gust || 0, F = SCENES.out.fog; U.uFk.value = 1.4 + 10 * w; U.uWh.value = .85 * w; U.uGf.value = .006 + .008 * w; U.uFog.value.set(mix(F[0], .30, w), mix(F[1], .345, w), mix(F[2], .435, w)); U.uSt.value = mix(SCENES.out.st, .5, w);
+    } else U.uGf.value = .003;
     const e0 = st.e, br = st.v / 13, sh = st.shake || 0, bob = Math.sin(st.t * 9) * 0.006 * br + Math.sin(st.t * 1.3) * 0.008 + Math.sin(st.t * 31) * 0.014 * sh, jo = st.j || 0, ro = st.k || 0; // jo 앞으로 쏠림 · ro 옆으로 쏠림(부딪혔을 때)
     cam.position.set(st.x - 0.35 + ro * .10, 1.72 + bob - Math.abs(jo) * .03, -jo * .22); cam.rotation.set(-0.028 + (st.pitch || 0) - jo * .055, -st.vx * 0.006 - (st.yaw || 0), st.vx * 0.004 - ro * .035 + Math.sin(st.t * 23) * 0.004 * sh, 'YXZ'); // 눈높이 1.72m (차선 폭 4m 기준)
     if (cur === 'office') { // 천천히 다가가는 카메라. 세로 화면이면 TV를 먼저 보다가 책상으로 돌아옴
