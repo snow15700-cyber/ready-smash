@@ -43,6 +43,15 @@ export function skateStep(s, x, z, dir, want, dt, ok) {
   }
   return { x: nx, z: nz, out: false };
 }
+// 클릭한 길 따라 밀기: 꺾이는 점 근처면 다음 점으로 · 끝점 앞에서는 멈출 만큼만 (path는 지나간 점을 지움) → { dir, want }
+export function skateSteer(path, x, z) {
+  while (path.length) {
+    const dx = path[0][0] - x, dz = path[0][1] - z, d = Math.hypot(dx, dz), last = path.length === 1;
+    if (d < (last ? 0.35 : 0.9)) { path.shift(); continue; }
+    return { dir: [dx / d, dz / d], want: last ? Math.sqrt(2 * 4.5 * Math.max(0, d - 0.25)) : null };
+  }
+  return { dir: null, want: null };
+}
 // Space 힘주기 (1초에 한 번) → true면 함
 export function skateBoost(s, ax, az, now) {
   if (now - (s.boostT ?? -9) < SKATE.boostGap) return false;
