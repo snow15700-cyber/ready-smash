@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TOON } from '../../outfits.js';
 import { ROADS, ROAD, LOTS, SPOTS, STEP_H, LAKE_R, LAKE_Y, BAY_Y, BRIDGE, PLAZA_AT, pol, S, groundY, nearRoad, shoreZ } from './map.js';
+import { liteHouse, readPlan, GARAGE_DX } from './liteHouse.js';
 
 const C = {
   snow: 0xf4f7fc, snow2: 0xe6edf7, bank: 0xffffff, asphalt: 0x626b78, slush: 0xa9b3c1, walk: 0xcfd3da, curb: 0xe9ebee, line: 0xf7f3e4,
@@ -15,7 +16,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const seeded = (s) => () => { s = (s * 16807 + 11) % 2147483647; return (s & 0xfffffff) / 0x10000000; };
 
 /* 모양 모으기: 구역(key)마다 한 덩어리. at = 놓는 틀(Matrix4) */
-class Pile {
+export class Pile {
   constructor() { this.k = new Map(); this.m = new THREE.Matrix4(); this.at = new THREE.Matrix4(); }
   put(key, g, color, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0) {
     if (g.index) { const n = g.toNonIndexed(); g.dispose(); g = n; }
@@ -27,53 +28,6 @@ class Pile {
   cyl(key, r0, r1, h, c, x, y, z, n = 8) { this.put(key, new THREE.CylinderGeometry(r0, r1, h, n), c, x, y, z); }
   frame(x, y, z, ry = 0) { this.at.makeRotationY(ry).setPosition(x, y, z); }
 }
-// 박공(세모) 기둥: 폭 w(x) · 높이 h · 길이 d(z)
-function prism(w, h, d) {
-  const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(0, h); s.closePath();
-  return new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }).translate(0, 0, -d / 2);
-}
-
-/* 🏠 이웃 집 껍데기 (1단계 = 자리·크기 보기용. 자세한 모습은 2단계). 틀: 앞(+z) = 길 쪽, 땅 앞줄 = z 0 */
-function gableHouse(P, k, w, d, h, rh, wall, r, x, z) { // 지붕 마루 = x 방향
-  P.box(k, w + 0.3, 0.3, d + 0.3, C.stone, x, 0.1, z); P.box(k, w, h, d, wall, x, h / 2 + 0.2, z);
-  P.put(k, prism(d, rh - 0.05, w - 0.02), wall, x, h + 0.2, z, Math.PI / 2);
-  const L = Math.hypot(d / 2 + 0.45, rh), ang = Math.atan2(rh, d / 2);
-  for (const s of [-1, 1]) { // 두꺼운 눈 지붕 두 장
-    P.box(k, w + 0.7, 0.14, L, C.wood, x, h + 0.2 + rh / 2 - 0.06, z + s * (d / 4 + 0.08), 0, s * ang);
-    P.box(k, w + 0.8, 0.3, L + 0.05, C.bank, x, h + 0.2 + rh / 2 + 0.17, z + s * (d / 4 + 0.08), 0, s * ang);
-  }
-  P.box(k, 0.6, 1.5, 0.6, C.brick, x - w * 0.3, h + rh + 0.2, z - d * 0.15); P.box(k, 0.72, 0.18, 0.72, C.bank, x - w * 0.3, h + rh + 1.02, z - d * 0.15);
-}
-const win = (P, k, x, y, z, w, h, c = C.glow) => { P.box(k, w + 0.2, h + 0.2, 0.08, C.bank, x, y, z); P.box('glow', w, h, 0.06, c, x, y, z + 0.04); P.box(k, 0.06, h, 0.05, C.bank, x, y, z + 0.08); };
-const door = (P, k, x, z, c) => { P.box(k, 1.15, 2.2, 0.08, C.bank, x, 1.3, z); P.box(k, 0.95, 2.05, 0.1, c, x, 1.23, z + 0.03); P.box(k, 1.6, 0.16, 0.9, C.stone, x, 0.12, z + 0.5); };
-function garage(P, k, x, z, w, d, wall) {
-  P.box(k, w, 2.5, d, wall, x, 1.25, z); P.box(k, w + 0.4, 0.34, d + 0.4, C.bank, x, 2.66, z);
-  P.box(k, w - 0.8, 2.0, 0.08, C.dark, x, 1.0, z + d / 2 + 0.02); for (let i = 1; i < 4; i++) P.box(k, w - 0.8, 0.05, 0.05, C.curb, x, i * 0.5, z + d / 2 + 0.07);
-}
-const WALLS = [[0xe9b48e, 0xd98f7c, 0xf0d6a4, 0xa9c3b4, 0xc7b3cf], [0xf1e2c8, 0xc98d74, 0xb8ccd8, 0xe3c58e, 0xd7d9c4], [0xf2efe9, 0xe3ddd3, 0xece6dd]];
-function house(P, k, l, i) {
-  const r = seeded(i * 97 + 13), wall = WALLS[l.tier][i % WALLS[l.tier].length], dc = [0x3f6fb5, 0xb5483f, 0x4c7a5e, 0x8a5a3c][i % 4];
-  if (l.tier === 0) {
-    gableHouse(P, k, 5.6, 5, 2.6, 1.9, wall, r, -2.6, -6.4); door(P, k, -3.7, -3.88, dc); win(P, k, -1.5, 1.6, -3.88, 1.6, 1.1); garage(P, k, 3.4, -6.6, 3.8, 4.8, wall);
-    return 3.4;
-  }
-  if (l.tier === 1) {
-    gableHouse(P, k, 9, 6.6, 2.9, 2.3, wall, r, -2.9, -7.6);
-    P.box(k, 3.4, 2.7, 1.6, wall, -5.2, 1.55, -3.9); P.put(k, prism(3.4, 1.5, 1.6), wall, -5.2, 2.9, -3.9); // 앞으로 나온 방
-    for (const s of [-1, 1]) P.box(k, 2.4, 0.3, 2.6, C.bank, -5.2 + s * 0.98, 3.85, -4.1, 0, 0, -s * 0.72);
-    win(P, k, -5.2, 1.7, -3.08, 1.9, 1.3); door(P, k, -2.5, -4.28, dc); win(P, k, 0.1, 1.7, -4.28, 1.7, 1.2);
-    P.box(k, 2.2, 0.26, 1.5, C.bank, -2.5, 2.7, -3.6); for (const s of [-0.9, 0.9]) P.box(k, 0.14, 2.5, 0.14, C.wood2, -2.5 + s, 1.35, -3.0);
-    garage(P, k, 5.1, -7.2, 4.4, 5.6, wall); return 5.1;
-  }
-  // 쓰리룸: 낮고 넓은 현대식 2층 (통창 · 나무 판벽 · 눈 쌓인 평지붕)
-  P.box(k, 13, 0.3, 8.4, C.stone, -3, 0.1, -9); P.box(k, 12.4, 3, 7.8, wall, -3, 1.7, -9); P.box(k, 8, 2.8, 6.4, wall, -4.6, 4.6, -9.4);
-  P.box(k, 13.4, 0.22, 8.8, C.dark, -3, 3.3, -8.8); P.box(k, 5, 0.34, 8.6, C.bank, 1.1, 3.55, -8.8); P.box(k, 9, 0.22, 7.6, C.dark, -4.6, 6.1, -9.2); P.box(k, 8.8, 0.42, 7.4, C.bank, -4.6, 6.4, -9.2);
-  P.box(k, 2.2, 2.7, 0.14, C.wood, 1.9, 1.7, -5.08); door(P, k, 1.9, -5.0, C.dark);
-  for (let j = 0; j < 4; j++) { win(P, k, -8.0 + j * 2.2, 1.75, -5.08, 1.9, 2.3, j === 2 ? C.glow2 : C.glow); if (j < 3) win(P, k, -7.0 + j * 2.4, 4.6, -6.18, 2.0, 1.9, j ? C.glow : C.glow2); }
-  P.box(k, 8, 0.8, 0.06, C.glass, -4.6, 3.8, -4.6);
-  garage(P, k, 6.7, -8.4, 5.2, 6.4, wall); return 6.7;
-}
-
 /* 🛣️ 길: 옆 모습(가로 위치·높이·색)을 길 따라 밀어 만듦. 다른 길 찻길과 겹치는 보도·둔덕은 뺌 */
 const h0 = ROAD.half, w0 = h0 + 0.18, w1 = h0 + ROAD.walk, b1 = w1 + ROAD.bank;
 const HALF = [[0, 0.03, C.asphalt], [h0 - 0.55, 0.03, C.slush], [h0, 0.03, C.curb], [h0, ROAD.curb, C.curb], [w0, ROAD.curb, C.walk], [w1, ROAD.curb, C.bank], [w1 + 0.2, 0.36, C.bank], [b1, -0.35, null]];
@@ -150,19 +104,19 @@ export function* buildWinterVillage(scene) {
   yield '얼음';
 
   // 집 (땅 틀: 앞줄 가운데 = 0,0)
-  const cuts = [];
+  const cuts = [], smokes = [], KIND = [['1-B', '1-A', '1-C'], ['2-B', '2-C', '2-A'], ['3-B', '3-A']];
   for (let i = 0; i < LOTS.length; i++) {
-    const l = LOTS[i], k = 'h' + l.tier + (l.a < 0 ? 'w' : 'e'), cs = Math.cos(l.rot), sn = Math.sin(l.rot), W = l.w / 2 - 0.25;
-    P.frame(l.x, l.y, l.z, l.rot);
-    const gx = house(P, k, l, i), [bx0, bx1, bz0, bz1] = [[-5.6, 5.4, -9.1, -3.8], [-7.6, 7.4, -11, -3], [-9.4, 9.4, -13.1, -5]][l.tier];
-    boxes.push({ x: l.x, z: l.z, rot: l.rot, x0: bx0, x1: bx1, z0: bz0, z1: bz1 });
-    const dx = [-3.7, -2.5, 1.9][l.tier], dz = [-3.4, -3, -4.6][l.tier], gz = [-4.2, -4.4, -5.2][l.tier];
+    const l = LOTS[i], k = 'h' + l.tier + (l.a < 0 ? 'w' : 'e'), cs = Math.cos(l.rot), sn = Math.sin(l.rot), W = l.w / 2 - 0.25, list = KIND[l.tier], id = list[i % list.length];
+    const { box, rects, door } = readPlan(id), ox = -(box[0] - 0.4 + box[2] + 5.75) / 2, oz = -[4, 4.6, 5][l.tier] - box[3]; // 집+차고를 땅 가운데에
+    P.frame(l.x, l.y, l.z, l.rot); const lot = P.at.clone(), { smoke } = liteHouse(P, k, id, lot.clone().multiply(new THREE.Matrix4().makeTranslation(ox, 0, oz)), { seed: i + 1 }); if (smoke) smokes.push(smoke);
+    P.at.copy(lot); const gx = box[2] + GARAGE_DX + ox, gz = box[3] + oz + 0.1, dx = door[0] + ox, dz = door[1] + oz + 0.7;
+    for (const [x0, z0, x1, z1] of [...rects.map((q) => [q[0] - 0.2, q[1] - 0.2, q[2] + 0.2, q[3] + 0.2]), [gx - ox - 1.9, box[3] - 4.7, gx - ox + 1.9, box[3] + 0.1]]) boxes.push({ x: l.x, z: l.z, rot: l.rot, lot: l.id, x0: x0 + ox, x1: x1 + ox, z0: z0 + oz, z1: z1 + oz });
     P.box(k, 3.2, 0.05, -gz + 1, C.slush, gx, 0.03, gz / 2 + 0.4); P.box(k, 1.3, 0.05, -dz + 1, C.walk, dx, 0.03, dz / 2 + 0.4); // 차 길 · 문 길
     const wall = (a, b) => { if (b - a > 0.4) { P.box(k, b - a, 0.5, 0.3, C.stone, (a + b) / 2, 0.22, -0.1); P.box(k, b - a + 0.08, 0.14, 0.42, C.bank, (a + b) / 2, 0.53, -0.1); } }; // 앞 낮은 돌담
     const g = [[dx - 0.8, dx + 0.8], [gx - 1.8, gx + 1.8]]; wall(-W, g[0][0]); wall(g[0][1], g[1][0]); wall(g[1][1], W);
     for (const s of [-1, 1]) { P.box(k, 0.3, 0.5, l.depth * 0.7, C.stone, s * W * (l.tier ? 1 : 0.99), 0.22, -l.depth * 0.35 - 0.1); P.box(k, 0.42, 0.14, l.depth * 0.7, C.bank, s * W * (l.tier ? 1 : 0.99), 0.53, -l.depth * 0.35 - 0.1); }
     for (const [lx, rad] of [[gx, 2.1], [dx, 1.1]]) for (const zz of [0.2, 0.9]) cuts.push([l.x + lx * cs + zz * sn, l.z - lx * sn + zz * cs, rad]);
-    if (i % 5 === 4) yield '집';
+    yield '집';
   }
   // 계단 앞·쉼터·전망대로 들어가는 자리도 눈 둔덕을 비움
   for (const r of [35, 54.7, 65, 88, 98]) cuts.push([...pol(r, 0), 2.6]);
@@ -246,7 +200,8 @@ export function* buildWinterVillage(scene) {
     const quads = [...lamps, fire].map(([x, y, z]) => { const g = new THREE.PlaneGeometry(8, 8, 2, 2).rotateX(-Math.PI / 2).translate(x, 0, z), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.max(y + 0.05, groundY(p.getX(i), p.getZ(i)) + 0.1)); return g; });
     const pool = new THREE.Mesh(mergeGeometries(quads), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, polygonOffset: true, polygonOffsetFactor: -2 })); pool.renderOrder = 2; root.add(pool); }
   yield '가로등';
-  return { root, boxes };
+  const smoke = chimneySmoke(smokes); root.add(smoke);
+  return { root, boxes, smoke };
 }
 
 /* 🌅 해 질 무렵 하늘·빛 (하늘은 밝게) + 한 번만 그리는 그림자 */
@@ -269,5 +224,16 @@ export function snowfall(n = 600) {
     fragmentShader: 'varying float k;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(1.,1.,1.,smoothstep(.5,.2,d)*.85*k);}' });
   const o = new THREE.Points(g, m); o.frustumCulled = false; o.renderOrder = 5;
   o.tick = (t, cam, px) => { m.uniforms.t.value = t; m.uniforms.cam.value.copy(cam.position); m.uniforms.px.value = px; };
+  return o;
+}
+
+/* 굴뚝 연기: 점 한 덩어리 (움직임은 그래픽 카드가 계산) */
+function chimneySmoke(list, per = 9) {
+  const pos = [], ph = []; list.forEach((v, i) => { for (let j = 0; j < per; j++) { pos.push(v.x, v.y, v.z); ph.push((j + (i * 0.37) % 1) / per); } });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('ph', new THREE.Float32BufferAttribute(ph, 1));
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, px: { value: 1 } },
+    vertexShader: 'attribute float ph;uniform float t,px;varying float k;void main(){float l=fract(t*.07+ph);vec3 q=position+vec3(l*l*2.2+sin(t*.6+ph*20.)*.18*l,l*4.2,l*.7);vec4 v=viewMatrix*modelMatrix*vec4(q,1.);k=smoothstep(0.,.12,l)*(1.-l)*smoothstep(1.,4.,-v.z);gl_PointSize=min(90.*px,px*(.45+l*1.5)*800./max(1.,-v.z));gl_Position=projectionMatrix*v;}',
+    fragmentShader: 'varying float k;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(1.,.955,.95,smoothstep(.5,.1,d)*.42*k);}' });
+  const o = new THREE.Points(g, m); o.frustumCulled = false; o.renderOrder = 4; o.tick = (t, px) => { m.uniforms.t.value = t; m.uniforms.px.value = px; };
   return o;
 }
