@@ -114,6 +114,9 @@ const api = {
         crash: () => { thump(.20 * k, 58); burst('lowpass', 1300, .8, .24 * k, .002, .5, 0, 260, 1); for (const f of [410, 655, 1130, 1780]) tone('triangle', f, f * .94, .030 * k, .001, .35 + Math.random() * .3, Math.random() * .04); burst('bandpass', 3600, 1.5, .07 * k, .001, .2, .02); },
         glass: () => { burst('highpass', 3200, .7, .10 * k, .001, .16); for (let i = 0; i < 12; i++) tone('sine', 2600 + Math.random() * 4600, 0, .013 * k, .001, .07 + Math.random() * .12, Math.random() * .45); },
         boom: () => { burst('bandpass', 1900, 1.2, .16 * k, .001, .07); tone('sine', 105, 42, .15 * k, .004, .5); burst('lowpass', 420, .8, .18 * k, .003, .45, .02, 110, 1); burst('bandpass', 3400, 3, .05 * k, .001, .16, .12); }, // 변압기 '펑'
+        twang: () => { for (const [f, g, a, d] of [[1450, 260, .05, .5], [210, 52, .07, 1.1], [640, 120, .035, .8]]) tone('sawtooth', f, g, a * k, .002, d, 0, filt('bandpass', f * .8, 1.2, fx)); burst('bandpass', 2600, 1, .08 * k, .02, .5, .03, 700); }, // 굵은 쇠줄이 끊겨 휘청
+        rumble: () => { burst('lowpass', 170, .8, .42 * k, .8, 4.6, 0, 70, 1); tone('sine', 46, 31, .10 * k, .6, 4.2); burst('bandpass', 420, .7, .06 * k, .8, 3.8, .3, 180, 1); },
+        splash: () => { burst('lowpass', 900, .6, .20 * k, .05, 1.5, 0, 240, 1); burst('highpass', 1500, .5, .030 * k, .12, 1.4, .08); },
         dark: () => { tone('sine', 120, 38, .08 * k, .02, 1.3); },
         thump: () => { thump(.22 * k, 48); burst('lowpass', 520, .7, .32 * k, .01, .9, 0, 120, 1); burst('highpass', 1800, .6, .035 * k, .10, 1.1, .1); } // 눈과 지붕이 '쿵' + 눈가루
     })[id]()),

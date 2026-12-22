@@ -52,10 +52,11 @@ const SCENES = {
 };
 const v3 = () => ({ value: new T.Vector3() });
 const U = { uT: { value: 0 }, uD: { value: 0 }, uX: { value: 0 }, uOff: { value: 0 }, uRed: { value: 0 }, uRedZ: { value: -400 }, uBlink: { value: 0 }, uN: { value: NOISE }, uAsp: { value: 16 / 9 }, uSg: { value: null }, uLm: { value: new Array(12).fill(1) }, uNt: { value: 1 },
-    uFog: v3(), uGlow: v3(), uLo: v3(), uHi: v3(), uSky: { value: new T.Vector2() }, uSt: { value: 0 }, uStc: { value: 1 }, uMtn: { value: 0 }, uWh: { value: 0 }, uFk: { value: 1 }, uLamp: { value: 1 }, uShop: { value: 0 }, uCov: { value: .8 }, uIn: { value: 0 }, uSn: { value: new T.Vector2() }, uSkyW: { value: 0 }, uCa: { value: 0 }, uPt: { value: new T.Vector4() }, uPc: v3(), uBm: { value: 1 }, uClip: { value: new T.Vector3(-1e6, 1e6, 1) }, uYw: { value: 0 }, uVil: { value: 1 } };
+    uFog: v3(), uGlow: v3(), uLo: v3(), uHi: v3(), uSky: { value: new T.Vector2() }, uSt: { value: 0 }, uStc: { value: 1 }, uMtn: { value: 0 }, uWh: { value: 0 }, uFk: { value: 1 }, uLamp: { value: 1 }, uShop: { value: 0 }, uCov: { value: .8 }, uIn: { value: 0 }, uSn: { value: new T.Vector2() }, uSkyW: { value: 0 }, uCa: { value: 0 }, uPt: { value: new T.Vector4() }, uPc: v3(), uBm: { value: 1 }, uClip: { value: new T.Vector3(-1e6, 1e6, 1) }, uYw: { value: 0 }, uVil: { value: 1 }, uGap: { value: new T.Vector2(1e9, 1e9) } };
 const LIB = `
-uniform float uT,uD,uX,uOff,uRed,uRedZ,uBlink,uFk,uLamp,uShop,uCov; uniform sampler2D uN; uniform vec3 uFog,uGlow,uPc; uniform vec4 uPt; uniform float uBm,uYw,uVil; uniform vec3 uClip;
+uniform float uT,uD,uX,uOff,uRed,uRedZ,uBlink,uFk,uLamp,uShop,uCov; uniform sampler2D uN; uniform vec3 uFog,uGlow,uPc; uniform vec4 uPt; uniform float uBm,uYw,uVil; uniform vec2 uGap; uniform vec3 uClip;
 bool cut(float z){float s=uClip.z*(uD-z);return s<uClip.x||s>uClip.y;} // 이 풍경이 있는 길 구간(m) 밖인가 (z: 앞 화면 1, 룸미러 -1)
+bool hole(vec3 w){float s=uClip.z*(uD-w.z)+sin(w.x*1.9)*.5+sin(w.x*5.3)*.25;return s>uGap.x&&s<uGap.y;} // 무너져 뚫린 다리 구간
 const vec3 AMB=vec3(1.,.66,.32);
 uniform float uLm[12],uNt;float lmp(float z){return uLm[int(clamp(floor((mod(uD,40.)-z)/40.+.5),0.,11.))];} // 가로등 하나하나의 밝기(다리에서 하나씩 꺼짐)
 float h1(vec2 p){p=fract(p*vec2(.1031,.1130));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
@@ -95,7 +96,7 @@ class Bag {
 /* 공통 재질: 위를 보는 면엔 눈, 가로등·전조등 빛, glow: 1=항상 켜짐 2=비상등 3=빨간불 */
 const solid = mat(`attribute vec4 aC;varying vec4 vC;varying vec3 vW,vN;
 void main(){vC=aC;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*w;}`,
-`varying vec4 vC;varying vec3 vW,vN;void main(){if(cut(vW.z))discard;
+`varying vec4 vC;varying vec3 vW,vN;void main(){if(cut(vW.z)||hole(vW))discard;
  vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;
  float sn=smoothstep(.45,.75,n.y+(texture2D(uN,vec2(vW.x,vW.z-uD)*.13).r-.5)*.4);
  vec3 a=mix(vC.rgb,vec3(.74,.80,.90),sn*step(vC.a,.5)*clamp(uCov+.05,0.,1.));
@@ -184,7 +185,7 @@ const apts = blocks(aptL, WY + 1.5, 0), city = blocks(cityL, 0, 1);
 
 // 도로
 const road = new T.Mesh(new T.PlaneGeometry(21, 640, 1, 1).rotateX(-Math.PI / 2).translate(0, 0, -300), mat(`varying vec3 vW;void main(){vW=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
-`varying vec3 vW;void main(){vec2 q=vec2(vW.x,vW.z-uD);float far=smoothstep(30.,130.,-vW.z);
+`varying vec3 vW;void main(){if(hole(vW))discard;vec2 q=vec2(vW.x,vW.z-uD);float far=smoothstep(30.,130.,-vW.z);
  float n=texture2D(uN,q*vec2(.09,.025)).r,m=texture2D(uN,q*vec2(.35,.12)).g,k=texture2D(uN,q*.021).b;
  float l=abs(mod(q.x+8.,4.)-2.);                                   // 차선 한가운데 0, 바퀴 자국은 0.8 근처
  float track=smoothstep(.55,.12,abs(l-.85)+(m-.5)*.28);
@@ -210,7 +211,6 @@ const bridge = (() => {
             for (let z = 0; z < 160; z += k < 2 ? 2.5 : 8) b.box(0.11, 1.05, 0.11, s * 9.7, 0.72, o - z, S1);
             const top = v(s * 4.6, 46, o - 80);
             b.rod(v(s * 11.6, -14, o - 80), v(s * 10.4, 16, o - 80), 1.15, S2); b.rod(v(s * 10.4, 16, o - 80), top, 0.95, S2);
-            for (let i = 1; i <= 7; i++) for (const e of [-1, 1]) b.rod(v(s * (4.9 + (7 - i) * 0.28), 44 - (7 - i) * 2.6, o - 80), v(s * 10.1, 0.6, o - 80 + e * i * 10.6), 0.09, 0x6b7a96);
         }
         b.box(20.5, 1.7, 1.7, 0, 15.6, o - 80, S2); b.box(9.4, 1.6, 1.6, 0, 45.5, o - 80, S2); b.box(0.5, 0.5, 0.5, 0, 47, o - 80, 0xff4433, 1);
     }
@@ -793,19 +793,19 @@ void main(){float o=smoothstep(.7,-.7,bx(vP,vec2(134.,36.),26.));if(o<.01)discar
 })();
 const keep = { lo: new T.Vector3(), glow: new T.Vector3() };
 function rearView(st) {
-    const rv = !REAR.includes('city') ? 0 : st.road && !st.e ? LK.rv : 0, ow = LK.ow; mirrorGlass.material.uniforms.uOn.value = rv; if (rv < .02 || mTurn++ % 2) return; span(st, -1);
+    const rv = !REAR.includes('city') ? 0 : st.road && !st.e ? Math.max(LK.rv, Math.min(1, (st.gl || 0) * 3)) : 0, ow = LK.ow; mirrorGlass.material.uniforms.uOn.value = rv; if (rv < .02 || (mTurn++ % 2 && !st.gl)) return; if (st.gl && mrt.height < 256) mrt.setSize(960, 256); /* 크게 볼 땐 또렷하게 */ span(st, -1);
     const sn = snowGeo.instanceCount, as = U.uAsp.value; keep.lo.copy(U.uLo.value); keep.glow.copy(U.uGlow.value);
-    U.uT.value = st.t; U.uD.value = -st.d; U.uV.value = -st.v; U.uX.value = st.x; U.uOff.value = st.off; U.uRed.value = 0; U.uBm.value = 0; U.uAsp.value = mcam.aspect; U.uPs.value = 420; { const k = U.uShop.value; U.uLo.value.multiplyScalar(1 - .5 * k); U.uGlow.value.multiplyScalar(1 - .55 * k); } // 노을은 앞쪽 하늘에만
+    U.uT.value = st.t; U.uD.value = -st.d; U.uV.value = -st.v; U.uX.value = st.x; U.uOff.value = st.off; U.uRed.value = 0; U.uBm.value = 0; U.uAsp.value = mcam.aspect; U.uPs.value = 420 * mrt.height / 128; { const k = U.uShop.value; U.uLo.value.multiplyScalar(1 - .5 * k); U.uGlow.value.multiplyScalar(1 - .55 * k); } // 노을은 앞쪽 하늘에만
     U.uPt.value.set(st.x, .7, -5, st.t < (st.brk || 0) ? .5 : .16); U.uPc.value.set(1, .10, .04); // 내 미등
     for (let i = 0; i < 12; i++) U.uLm.value[i] = st.lb ? st.lb[i] : 1;
     signal.visible = gate.visible = shop.visible = shut.visible = home.visible = false; snowGeo.instanceCount = Math.min(sn, 700); for (const [m, p] of reps) m.position.z = (p - st.d % p) % p;
     gi = 0; const z0 = (40 - st.d % 40) % 40; if (lampM.visible) for (let i = 0; i < 9; i++) for (const s of [-1, 1]) { const l = U.uLm.value[i]; if (l > .02 && z0 - i * 40 < -4 && inSpan(lampM, st.d + z0 - i * 40)) spot(s * 8.1, 7.6, z0 - i * 40, l, .60 * l, .25 * l, 5.2); }
     FALL.draw(st, -1); for (const k in pool) for (const m of pool[k]) m.visible = false;
     for (const c of st.cars) { const z = c.d - st.d; if (z > -3 || z < -140) continue; const k = c.haz && !c.dim ? 'st' : 'mv', m = pool[k][(c.id || 0) % pool[k].length]; if (m.visible) continue;
-        m.visible = true; m.position.set(c.x, 0, z); m.rotation.y = Math.PI - (c.r || 0); if (c.dim) continue; const cs = Math.cos(c.r || 0), sn2 = Math.sin(c.r || 0), e = cs > 0 ? 1 : -1, b = Math.sin(st.t * (c.bs || 5.2) + (c.ph || 0)) > -.1 ? 1 : .05, hz = c.haz || c.hz; if (k === 'st') m.material.uniforms.uBlink.value = b;
-        for (const s of [-.62, .62]) hz ? spot(c.x + s * cs - e * 2.35 * sn2, .75, z + e * 2.35 * cs + s * sn2, 1, .5 * b, .08, 3.4 * b) : spot(c.x + s * cs - 2.35 * sn2, .68, z + 2.35 * cs + s * sn2, 1, .86, .62, 5.5); } // 따라오는 차 = 전조등, 버려진 차 = 비상등
+        m.visible = true; const dn = FALL.sink(st, c.d); if (dn > 16) { m.visible = false; continue; } m.position.set(c.x, -dn, z); m.rotation.set(dn * .05, Math.PI - (c.r || 0), dn * .03); if (c.dim) continue; const cs = Math.cos(c.r || 0), sn2 = Math.sin(c.r || 0), e = cs > 0 ? 1 : -1, b = Math.sin(st.t * (c.bs || 5.2) + (c.ph || 0)) > -.1 ? 1 : .05, hz = c.haz || c.hz; if (k === 'st') m.material.uniforms.uBlink.value = b;
+        for (const s of [-.62, .62]) hz ? spot(c.x + s * cs - e * 2.35 * sn2, .75 - dn, z + e * 2.35 * cs + s * sn2, 1, .5 * b, .08, 3.4 * b) : spot(c.x + s * cs - 2.35 * sn2, .68, z + 2.35 * cs + s * sn2, 1, .86, .62, 5.5); } // 따라오는 차 = 전조등, 버려진 차 = 비상등
     for (let i = gi; i < GL; i++) gCol[i * 4 + 3] = 0; glow.geometry.attributes.position.needsUpdate = glow.geometry.attributes.aC.needsUpdate = true;
-    mcam.position.set(st.x, 1.6, 0); mcam.rotation.set(-.018 + Math.sin(st.t * 9) * .0008 * st.v / 13, st.vx * .010, 0); mcam.updateMatrixWorld();
+    const up = st.gl || 0; mcam.position.set(st.x * (1 - .5 * up), 1.6 + 3.2 * up, 0); /* 바라볼 땐 뚫린 바닥이 보이게 조금 높이서 */ mcam.rotation.set(-.018 - .062 * up + Math.sin(st.t * 9) * .0008 * st.v / 13, st.vx * .010, 0); mcam.updateMatrixWorld();
     renderer.setRenderTarget(mrt); renderer.clear(); renderer.render(scene, mcam); renderer.setRenderTarget(null); renderer.info.render.frame++; // 프레임 번호를 넘겨야 앞 화면을 그릴 때 불빛 자리(glow)를 새로 올림(안 넘기면 뒤쪽 불빛이 앞 화면에 섞여 깜빡임)
     U.uClip.value.z = 1; snowGeo.instanceCount = sn; U.uAsp.value = as; U.uBm.value = 1; U.uPs.value = 620; U.uPt.value.w = 0; U.uLo.value.copy(keep.lo); U.uGlow.value.copy(keep.glow);
 }
@@ -856,7 +856,7 @@ addEventListener('resize', resize); resize();
 /* ───────── 장면 바꾸기 · 매 프레임 ───────── */
 shut.rotation.y = 1.25; // 길 왼쪽에 비스듬히
 const FALL = window.LRFall({ T, U, LIB, mat, solid, Bag, reps, cityL, spot, scene }); // 무너지는 연출: lastride-fall.js
-const SHOW = { table: [ground, dining], room: [river, ...apts, room], office: [...city, signM, office], shut: [ground, shut], city: [...city, cityM, signM, lampM], out: [ground, outM, FALL.poles, lampM], cross: [ground, outM, FALL.poles, lampM, gate], bridge: [river, ...apts, bridge, lampM], store: [ground, shop], last: [ground, home] };
+const SHOW = { table: [ground, dining], room: [river, ...apts, room], office: [...city, signM, office], shut: [ground, shut], city: [...city, cityM, signM, lampM], out: [ground, outM, FALL.poles, lampM], cross: [ground, outM, FALL.poles, lampM, gate], bridge: [river, ...apts, bridge, FALL.cables, lampM], store: [ground, shop], last: [ground, home] };
 const tmp = new T.Vector3(), tmpY = new T.Vector3(0, 1, 0); let cur = 'bridge', base = null;
 function setScene(n, o = {}) {
     cur = n; const c = SCENES[n]; base = c; for (const k in SHOW) for (const m of SHOW[k]) m.visible = false; for (const m of SHOW[n]) m.visible = true;
@@ -869,8 +869,9 @@ function setScene(n, o = {}) {
 }
 /* ── 이어지는 길: 시내 → 외곽 → … → 마지막 길을 한 번도 끊지 않고 달림 ──
    st.segs = [{ name, from, to }] 길 위의 풍경 구간(m) · st.mk = { gate, shut, shop, home } 하나뿐인 것이 선 자리(m) · st.bl = { from, to, a, b } 하늘·안개·눈이 a~b m 사이에서 서서히 바뀜 */
-const LAND = { city: [...city, cityM, signM, lampM], out: [ground, outM, FALL.poles, lampM], cross: [ground, outM, FALL.poles, lampM], bridge: [river, ...apts, bridge, lampM], shut: [ground], store: [ground], last: [ground] }, lands = [...new Set(Object.values(LAND).flat())], ALL = [-1e6, 1e6];
-for (const m of lands) { m.span = ALL; m.onBeforeRender = () => { U.uClip.value.x = m.span[0]; U.uClip.value.y = m.span[1]; m.material.uniformsNeedUpdate = true; }; m.onAfterRender = () => { U.uClip.value.x = -1e6; U.uClip.value.y = 1e6; m.material.uniformsNeedUpdate = true; }; }
+const LAND = { city: [...city, cityM, signM, lampM], out: [ground, outM, FALL.poles, lampM], cross: [ground, outM, FALL.poles, lampM], bridge: [river, ...apts, bridge, FALL.cables, lampM], shut: [ground], store: [ground], last: [ground] }, lands = [...new Set(Object.values(LAND).flat())], ALL = [-1e6, 1e6];
+for (const m of lands) { m.span = ALL; m.onBeforeRender = () => { U.uClip.value.x = m.span[0]; U.uClip.value.y = m.span[1]; U.uGap.value.copy(FALL.gap); m.material.uniformsNeedUpdate = true; }; m.onAfterRender = () => { U.uClip.value.x = -1e6; U.uClip.value.y = 1e6; U.uGap.value.set(1e9, 1e9); m.material.uniformsNeedUpdate = true; }; }
+road.onBeforeRender = () => { U.uGap.value.copy(FALL.gap); road.material.uniformsNeedUpdate = true; }; road.onAfterRender = () => { U.uGap.value.set(1e9, 1e9); road.material.uniformsNeedUpdate = true; };
 const inSpan = (m, d) => d >= m.span[0] && d <= m.span[1];
 function span(st, dir) { // 지금 보이는 구간의 풍경만 켬. dir 1 앞 · -1 룸미러
     U.uClip.value.z = dir; if (!st.road) return; const a = dir > 0 ? st.d - 30 : st.d - 300, b = dir > 0 ? st.d + 620 : st.d + 10;
@@ -901,7 +902,7 @@ function frame(st) {
     if (st.road) { const on = (o, x, at, ok = 1) => { const z = st.d - at; o.visible = ok && at != null && z < 14 && z > -460; o.position.set(x, 0, z); }, M = st.mk; on(gate, 0, M.gate); on(shut, -17.5, M.shut); on(shop, 12.6, M.shop); on(home, -1, M.home, cur === 'last' && !st.noHome && U.uFk.value > 3.4); }
     gi = 0; if (st.road && lampM.visible) for (let i = 0; i < 9; i++) for (const s of [-1, 1]) { const l = st.lm ? st.lm[i] : 1; if (l > .02 && inSpan(lampM, st.d - st.d % 40 + i * 40)) spot(s * 8.1, 7.6, -(i * 40) + (st.d % 40), l, 0.60 * l, 0.25 * l, 5.2); }
     FALL.draw(st, 1); for (const k in pool) for (const m of pool[k]) m.visible = false; const fk = U.uFk.value, far = fk > 3 ? -150 : fk > 2 ? -260 : -420, ow = st.road ? LK.ow : 0;
-    for (const c of st.cars) { const z = st.d - c.d, k = c.haz && !c.dim ? 'st' : 'mv'; if (z > 7 || z < far) continue; const m = pool[k][(c.id || 0) % pool[k].length]; if (m.visible) continue; m.visible = true; m.position.set(c.x, 0, z); m.rotation.y = c.r || 0; const cs = Math.cos(c.r || 0), sn = Math.sin(c.r || 0), b = Math.sin(st.t * (c.bs || 5.2) + (c.ph || 0)) > -.1 ? 1 : .05, le = cs < 0 ? -2.35 : 2.35,  br = c.brake ? 1.7 : 1, hz = (c.haz && !c.dim) || c.hz, big = mix(1, .75 + Math.min(1, Math.max(0, (-z - 8) / 28)) * (.75 + 1.1 * (st.gust || 0)), ow); // 눈보라에선 비상등이 번져 보임
+    for (const c of st.cars) { const z = st.d - c.d, k = c.haz && !c.dim ? 'st' : 'mv'; if (z > 7 || z < far) continue; const m = pool[k][(c.id || 0) % pool[k].length]; if (m.visible) continue; m.visible = true; m.position.set(c.x, 0, z); m.rotation.set(0, c.r || 0, 0); const cs = Math.cos(c.r || 0), sn = Math.sin(c.r || 0), b = Math.sin(st.t * (c.bs || 5.2) + (c.ph || 0)) > -.1 ? 1 : .05, le = cs < 0 ? -2.35 : 2.35,  br = c.brake ? 1.7 : 1, hz = (c.haz && !c.dim) || c.hz, big = mix(1, .75 + Math.min(1, Math.max(0, (-z - 8) / 28)) * (.75 + 1.1 * (st.gust || 0)), ow); // 눈보라에선 비상등이 번져 보임
         if (k === 'st') m.material.uniforms.uBlink.value = b;
         if (c.dim) { for (const s of [-0.6, 0.6]) spot(c.x + s * cs + le * sn, 0.8, z + le * cs - s * sn, .5, .05, .03, .8); continue; }
         for (const s of [-0.6, 0.6]) spot(c.x + s * cs + le * sn, 0.8, z + le * cs - s * sn, 1, hz ? 0.5 * b : 0.12, hz ? 0.08 : 0.06, hz ? big * Math.max(1.5 * b, c.brake ? 1.3 : 0) : 1.1 * br);
@@ -924,7 +925,7 @@ function frame(st) {
     }
     const turn = cur === 'last' && st.r ? st.r.turn : 0; if (turn) { cam.rotation.y += TURN() * turn; cam.rotation.x -= .09 * turn; }
     const zk = st.zoom || 0; if (zk) { tmp.set(3.1 * zk * Math.sin(st.yaw), 0, -3.1 * zk * Math.cos(st.yaw)); cam.position.add(tmp); } if (shop.visible) SHOP.tick(st.t);
-    cam.fov = cam.aspect < 1 ? (st.road ? LK.fov : 66) : 50; cam.clearViewOffset(); uiCam.clearViewOffset(); cam.updateMatrixWorld(); const near = zk ? closeUp(zk) : 1;
+    cam.fov = cam.aspect < 1 ? (st.road ? LK.fov : 66) : 50; cam.clearViewOffset(); uiCam.clearViewOffset(); cam.updateMatrixWorld(); if (zk) closeUp(zk); else if (st.gl) toMirror(st.gl);
     const cyc = (st.t % 3.4) / 1.5, a = cyc < 1 && !st.dead ? Math.sin(cyc * Math.PI) * (1 - (st.zoom || 0)) : 0; wipers[0].rotation.z = -0.03 - a * 1.75; wipers[1].rotation.z = -0.02 - a * 1.75;
     needles[0].rotation.z = 2.45 + 4.52 * (st.dead ? 0 : 0.1 + br * 0.2 + Math.sin(st.t * 7) * 0.002); needles[1].rotation.z = 2.45 + 4.52 * br * 0.29;
     cabin.position.y = H / 2 + bob * 160; mirror.position.y = mirror.at + bob * 90; wheel.rotation.z = st.wh || 0; wheel.position.y = wheel.rim.position.y = 1180 + bob * 160; charm.rotation.z = Math.sin(st.t * 2.1) * 0.05 * (0.3 + br) + st.vx * 0.05 + Math.sin(st.t * 9) * 0.30 * sh + ro * .25;
@@ -968,6 +969,11 @@ const warm = async () => {
 function closeUp(k) {
     scene.updateMatrixWorld(); const at = (x, y) => { tmp.set(x, y, -.9); shop.localToWorld(tmp); tmp.project(cam); return [(tmp.x + 1) / 2, (1 - tmp.y) / 2]; }, a = at(-1.0, 1.5), b = at(3.05, 1.5), z = 1 + (Math.max(1, Math.min(2.5, .92 / (b[0] - a[0]))) - 1) * k, w = innerWidth, h = innerHeight, s = 1 / z, c = at(1.02, 1.42);
     const x = Math.min(1 - s, Math.max(0, mix(.5, c[0], k) - s / 2)), y = Math.min(1 - s, Math.max(0, mix(.5, c[1], k) - s / 2)); for (const q of [cam, uiCam]) q.setViewOffset(w, h, x * w, y * h, w * s, h * s); U.uPs.value = 620 * z; return z;
+}
+/* 룸미러로 시선이 감(k 0~1): 창밖과 차 안을 같은 자리·같은 배율로 당김 */
+function toMirror(k) {
+    const w = innerWidth, h = innerHeight, C = cover, mw = 268 * mirror.scale.x * C.s, z = 1 + (Math.min(3.4, Math.max(1.3, .6 * w / mw)) - 1) * k, s = 1 / z, px = (C.x + mirror.position.x * C.s) / w, py = (C.y + mirror.position.y * C.s) / h;
+    const x = Math.min(1 - s, Math.max(0, mix(.5, px, k) - s / 2)), y = Math.min(1 - s, Math.max(0, mix(.5, py, k) - s * mix(.5, .42, k))); for (const q of [cam, uiCam]) q.setViewOffset(w, h, x * w, y * h, w * s, h * s); U.uPs.value = 620 * z;
 }
 /* 고개를 돌리면 폰도 오른쪽으로 비켜남(px) */
 const phoneDx = k => k > 0 ? uiAt(new T.Vector3(1378, 796, 0))[0] - (cover.x + 1378 * cover.s) : 0;
