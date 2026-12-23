@@ -385,6 +385,7 @@ export function createHomeView(canvas, o) {
     if (!f) return;
     stopEmote(f);
     f.c.group.removeFromParent(); f.blob.removeFromParent();
+    f.c.group.traverse((o) => { if (o.isSprite && o.userData.draw) { o.material.map?.dispose(); o.material.dispose(); } }); // 이름표 그림은 사람마다 하나씩이라 바로 치움
     others.delete(id);
   }
   const spawn = rules.nearest(...(info.spawn || [0, 0])) || [0, 0];
@@ -619,7 +620,8 @@ export function createHomeView(canvas, o) {
   canvas.addEventListener('pointerup', onUp);
   canvas.addEventListener('pointercancel', onCancel);
   canvas.addEventListener('wheel', onWheel, { passive: false });
-  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  const onMenu = (e) => e.preventDefault();
+  canvas.addEventListener('contextmenu', onMenu);
   addEventListener('keydown', onKey);
   addEventListener('keyup', onKeyUp);
   addEventListener('blur', onBlur);
@@ -863,6 +865,7 @@ export function createHomeView(canvas, o) {
       cats.dispose();
       canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerup', onUp);
       canvas.removeEventListener('pointercancel', onCancel); canvas.removeEventListener('wheel', onWheel);
+      canvas.removeEventListener('contextmenu', onMenu); // 하나라도 남으면 치운 그림판 → 집·마을 전체가 메모리에 남음 (optimization.md 14번)
       removeEventListener('keydown', onKey); removeEventListener('keyup', onKeyUp); removeEventListener('blur', onBlur);
       // 집만 정리 (캐릭터 모양·옷 재질은 광장 사람들과 같이 쓰는 것이라 그대로 — 이 렌더러가 없어지면 여기 몫은 같이 사라짐)
       kit.root.traverse((m) => {
@@ -872,6 +875,7 @@ export function createHomeView(canvas, o) {
       });
       for (const mt of own) mt.dispose();
       own.clear();
+      me.group.removeFromParent();
       for (const m of [ground, mark, blob]) { m.geometry.dispose(); m.material.dispose(); }
       ren.dispose();
       ren.forceContextLoss?.();
