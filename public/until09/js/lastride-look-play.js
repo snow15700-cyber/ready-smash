@@ -41,7 +41,7 @@ const FACE = { // 프로필 사진: 사람 대신 물건
 };
 const face = (el, w) => { el.style.backgroundImage = FACE[w] || FACE['♥']; return el; };
 const bat = n => { $('bat').textContent = n + '%'; $('bat').className = n <= 15 ? 'low' : ''; $('cell').firstChild.style.width = Math.max(6, n) + '%'; };
-const stat = on => { $('stat').textContent = on ? '입력 중…' : who === '♥' ? '활동 중' : ''; $('stat').className = on ? 'on' : ''; };
+const stat = on => { $('stat').textContent = S && S.stat ? S.stat : on ? '입력 중…' : who === '♥' ? '활동 중' : ''; $('stat').className = on ? 'on' : ''; };
 let day = '';
 function thread(w) { who = w; $('who').textContent = w; face($('av'), w); $('phone').classList.toggle('mom', w === '엄마'); stat(0); fill(G.chat[w].slice(-12)); }
 function fill(list) { $('chat').innerHTML = ''; day = ''; for (const [t, s, m] of list) bubble(t, s, m).parentNode.classList.add('old'); const me = $('chat').querySelectorAll('.me'); if (me.length) mark(me[me.length - 1], '읽음'); }
@@ -50,14 +50,14 @@ const trim = () => { while ($('chat').children.length > 16) $('chat').firstChild
 function mark(row, t) { row.t = t; row.lastChild.textContent = (t ? t + '\n' : '') + row.at; row.lastChild.classList.remove('hid'); }
 function bubble(t, side, m = {}) { // 같은 사람이 같은 시각에 이어 보내면 프로필은 처음에만, 시각은 마지막에만
     const d = m.day || '오늘'; if (d !== day) chip(day = d, 'day');
-    const at = m.at || clock, dots = side.includes('dots'), row = document.createElement('div'), p = document.createElement('p'), time = document.createElement('time'), q = $('chat').lastElementChild; row.className = side; row.at = at; row.by = m.by || ''; p.textContent = t; time.textContent = dots ? '' : at;
+    const at = m.at || clock, dots = side.includes('dots'), row = document.createElement('div'), p = document.createElement('p'), time = document.createElement('time'), q = $('chat').lastElementChild; row.className = side; row.at = at; row.by = m.by || ''; p.textContent = t; time.textContent = dots ? '' : at; if (m.pic) { const im = new Image(); im.src = m.pic; im.alt = t; p.textContent = ''; p.className = 'pic'; p.append(im); }
     if (m.by) { const b = document.createElement('small'); b.textContent = m.by; p.prepend(b); }
     const same = q && q.at === at && q.by === row.by && q.classList.contains(side.split(' ')[0]); if (!same) row.classList.add('first'); else if (!dots && !q.t) q.lastChild.classList.add('hid');
     if (side.startsWith('he')) { const a = document.createElement('i'); a.className = 'av'; row.append(face(a, m.by || who)); } row.append(p, time); $('chat').append(row); trim(); return p;
 }
-function say(t, side = 'he', w = who) { const m = { at: clock }; G.chat[w].push([t, side, m]); if (w === who) { dots(0); const p = bubble(t, side, m); if (side === 'me') sent(p.parentNode); } else noti(w, t); buzz(); side === 'me' ? A.send() : A.msg(); }
+function say(t, side = 'he', w = who, pic) { const m = { at: clock }; if (pic) m.pic = pic; G.chat[w].push([t, side, m]); if (w === who) { dots(0); const p = bubble(t, side, m); if (side === 'me') sent(p.parentNode); } else noti(w, t); buzz(); side === 'me' ? A.send() : A.msg(); }
 function sent(row) { // 보내는 중(신호가 약할수록 오래) → 전송됨 → 읽음
-    for (const r of $('chat').querySelectorAll('.me')) if (r !== row && r.t) mark(r, ''); const n = SIG[S.name][0]; mark(row, '보내는 중'); wait(n < 2 ? 1.5 : n < 4 ? .6 : .25).then(() => { if (row.t === '보내는 중') mark(row, '전송됨'); return wait(.8); }).then(() => { if (row.t === '전송됨') mark(row, '읽음'); });
+    for (const r of $('chat').querySelectorAll('.me')) if (r !== row && r.t) mark(r, ''); const n = SIG[S.name][0]; mark(row, '보내는 중'); wait(n < 2 ? 1.5 : n < 4 ? .6 : .25).then(() => { if (row.t === '보내는 중') mark(row, '전송됨'); return wait(.8); }).then(() => { if (row.t === '전송됨' && !S.unread) mark(row, '읽음'); });
 }
 function dots(on, fade) { stat(on); const o = $('chat').querySelector('.dots:not(.gone)'); if (on) { if (!o) { const p = bubble('', 'he dots'); p.innerHTML = '<i></i><i></i><i></i>'; } } else if (o) { if (fade && FREEZE == null) { o.classList.add('gone'); setTimeout(() => o.remove(), 500); } else o.remove(); } }
 function noti(w, t) { const n = $('noti'), a = document.createElement('i'), d = document.createElement('div'), b = document.createElement('b'), c = document.createElement('time'); n.innerHTML = ''; a.className = 'av'; b.textContent = w; d.append(b, t); c.textContent = '지금'; n.append(face(a, w), d, c); n.classList.remove('on'); void n.offsetWidth; n.classList.add('on'); }
@@ -316,6 +316,7 @@ const SCENE = {
         if (!sh) { // 캄캄한 길 끝에 촛불 켠 창 하나 → 그 불만 보고 달림 → 집 앞에서 시동을 끄고 창을 올려다봄
             until(() => P() > .36).then(async () => { S.lit = 1; await wait(1.8); sub(b.lightThought[G.route], 'think', 3.4); });
             await until(() => S.stop - S.d < 13); S.top = 0; await until(() => S.v < .3); S.v = 0; G.arr = etaMin(); await wait(1);
+            if (G.route === 'parents') { const r = L.endings[4].arrive; $('noti').classList.remove('on'); thread('♥'); phoneUp(true); await wait(1); await pickReply([{ label: r.me }]); await send(r.me); await wait(.8); await replies([{ type: 'msg', text: r.he, delay: 1600 }]); await wait(2.4); phoneUp(false); await wait(.8); } // 어제는 '문 열어 놨어'였던 대답
             S.dead = 1; S.beam = 0; A.engineOff(); await wait(6.4); A.hush(); await fade(true); return;
         }
         await until(() => P() > 0.4); S.top = 5; sub(b.shelterBreakdown.thought1, 'think'); await wait(5); S.top = 0; S.dead = 1; A.stall(); await until(() => S.v < 0.1); sub(b.shelterBreakdown.thought2, 'think'); await wait(3); sub(''); await ending3();
@@ -347,7 +348,10 @@ async function ending3() {
     jump({ fr: .42, pi: .2, nt: .45, cab: .62 }); S.callT = S.t; S.callB = 26 * 60 + 40; S.skip = 22; S.km = 2.0; S.kmTo = 1.7; bat(9); await wait(1.2); await fade(false); await wait(1.4);
     await lines3(b.lines); await wait(2); await fade(true);
     jump({ fr: .56, pi: .3, nt: .62, cab: .5 }); S.callT = S.t; S.callB = 48 * 60 + 12; S.skip = 38; S.km = 1.25; S.kmTo = 1.2; bat(2); await wait(1.2); await fade(false); await wait(1.6);
-    await lines3(c.lines); await wait(2.6); $('phone').classList.add('dead'); A.die(); ease({ fr: 1.1, pi: .85, nt: 1, cab: .08 }); await wait(5); await fade(true); await wait(0.8); A.hush(); await wait(2);
+    await lines3(c.lines); await wait(2); S.line = 0; A.hang(); S.callT = 0; await wait(3.2);
+    phoneUp(true); await wait(1.4); noti('♥', E.last.he); buzz(); A.msg(); await wait(3.6); G.chat['♥'].push([E.last.he, 'he', { at: clock }]); $('noti').classList.remove('on'); $('line').classList.remove('on'); S.stat = E.last.stat; thread('♥'); await wait(2.2); // 지도는 1.2km 그대로인데 '다 왔어'
+    S.unread = 1; await pickReply([{ label: E.last.me }]); await send(E.last.me, 1300); await wait(1.5); bat(1); await wait(7);                                        // '전송됨'에서 멈춤
+    $('phone').classList.add('dead'); A.die(); ease({ fr: 1.1, pi: .85, nt: 1, cab: .08 }); await wait(5); await fade(true); await wait(0.8); A.hush(); await wait(2);
     $('end').classList.add('dark'); await closing(E);
 }
 
@@ -388,7 +392,7 @@ async function endingTable() {
     tw({ fwd: .10 }, 14); tw({ off: .93 }, 40);
     for (const l of voice) { if (l.look) { tw({ yaw: -.62, pitch: -.16 }, 2.6); await wait(1.6); } await speak(l); if (l.look) { S.r.peel = 1; delete S.tw.peel; await wait(0.4); tw({ yaw: .10, pitch: -.44, fwd: .10 }, 2.8); await wait(2.6); A.dish(); } }
     await wait(1.2); tw({ yaw: 0 }, 3); thread('♥'); tw({ phA: 1 }, .3); buzz(); A.msg(); await wait(1.8); phoneUp(true); await wait(1);
-    for (const [i, m] of msgs.entries()) { dots(1); await wait(1.5 + i * 0.5); say(m.text, 'he'); await wait(1.2); if (!i) { const tall = innerWidth < innerHeight; if (tall) phoneUp(false); tw({ yaw: cam0(), pitch: .045, fwd: .42 }, 4.5); tw({ off: 1.01 }, 7); await wait(8.5); S.r.egg = 1; if (tall) { phoneUp(true); await wait(1); } } else await wait(1.2); }
+    for (const [i, m] of msgs.entries()) { dots(1); await wait(1.5 + Math.min(2, i) * 0.5); say(m.text, 'he', who, m.pic); await wait(m.pic ? 4 : 1.2); if (m.window) { await wait(1); const tall = innerWidth < innerHeight; if (tall) phoneUp(false); tw({ yaw: cam0(), pitch: .045, fwd: .42 }, 4.5); tw({ off: 1.01 }, 7); await wait(8.5); S.r.egg = 1; if (tall) { phoneUp(true); await wait(1); } } else await wait(1.2); }
     for (const m of mine) { await wait(1); await send(m.text, true); } await wait(2); phoneUp(false); $('reply').classList.remove('on'); tw({ phA: 0 }, 1.5); await wait(1.4);
     tw({ yaw: .06, pitch: -.60, fwd: .24 }, 5); await wait(2.4); A.dish(); await wait(6);                                    // 내 밥에 계란말이가 하나 더
     tw({ lamp: .30 }, .12); await wait(.3); tw({ lamp: .8 }, .1); await wait(.18); tw({ lamp: .35 }, .1); await wait(.5); tw({ lamp: 1 }, .5); await wait(2);  // 랜턴 불이 잦아들었다가 돌아옴
@@ -457,7 +461,7 @@ function roll(c, dt) {
 addEventListener('keydown', e => { if (e.repeat) return; if (e.code === 'ArrowLeft' || e.code === 'KeyA') move(-1); if (e.code === 'ArrowRight' || e.code === 'KeyD') move(1); const n = '123'.indexOf(e.key), o = $('opts').children.length || $('spots').children.length || +$('ea').classList.contains('on'); if (n >= 0 && e.key && n < o) S.pick(n); });
 $('cv').addEventListener('pointerdown', e => move(e.clientX < innerWidth / 2 ? -1 : 1));
 document.querySelectorAll('[data-scene]').forEach(b => b.onclick = () => { b.blur(); toWide(); paused = false; $('card').classList.remove('on'); checkTurn(); $('end').classList.remove('on'); $('fade').classList.remove('on'); go(b.dataset.scene); });
-function go(n) { if (n === 'end3') { G.route = 'shelter'; G.jump = 1; n = 'last'; } if (n === 'end1' || n === 'end2') { G.route = 'home'; G.honest = n === 'end1' ? 2 : 0; G.arr = G.arr || 1392; n = 'room'; } if (n === 'end4') { G.route = 'parents'; G.mom = 'call'; G.love = Q.get('love') !== '0'; G.item = Q.get('item') || 'tangerine'; G.arr = G.arr || 1407; n = 'table'; } start(n); }
+function go(n) { if (n === 'end3') { G.route = 'shelter'; G.jump = 1; n = 'last'; } if (n === 'end1' || n === 'end2') { G.route = 'home'; G.honest = n === 'end1' ? 2 : 0; G.arr = G.arr || 1392; n = 'room'; } if (n === 'end4') { G.route = 'parents'; G.mom = 'call'; G.love = Q.get('love') !== '0'; G.item = Q.get('item') || 'tangerine'; G.arr = G.arr || 1407; const r = L.endings[4].arrive; if (!G.chat['♥'].some(m => m[0] === r.he)) G.chat['♥'].push([r.me, 'me', { at: '23:26' }], [r.he, 'he', { at: '23:26' }]); n = 'table'; } start(n); }
 const seen = (v = 1) => { try { return localStorage.getItem('lastride_seen_v' + v) === '1'; } catch (e) { return false; } }, first = () => seen(2) ? 'office' : 'yest'; // v1 = 끝까지 본 적 있음(사무실 건너뜀) · v2 = '어제'까지 본 적 있음
 $('again').onclick = () => { LINK.start(); dealTalk(); newGame(); G.fast = seen(); $('end').classList.remove('on'); $('fade').classList.remove('on'); start(first()); };
 $('skip').textContent = '건너뛰기'; $('skip').onclick = () => { $('skip').blur(); start(S.name === 'yest' ? 'office' : 'city'); };
