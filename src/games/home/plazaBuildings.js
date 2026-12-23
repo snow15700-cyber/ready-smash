@@ -2,7 +2,6 @@
 // 참고 그림: 차고 0-4 · 가구점 0-5 (docs/dev/ref/home/) · 부동산은 그림 전(프롬프트 home-prompts.md 0-7).
 // 그룹 +z = 앞(문). 바닥 = y 0. 글자 간판은 코드로(시안 그림엔 글자 없음).
 import * as THREE from 'three';
-import { makeCar } from '../../arena-cars.js';
 import { seeded } from '../../arena-kit.js';
 import { signTex } from '../../campusShops.js';
 import { COL, beamBetween, bush, rbox, toon, wall } from './homeBuild.js';
@@ -139,8 +138,8 @@ export function buildGarage({ light = true, car = null, open = false, plants = t
   const shut = (g.userData.shutter = []); // 광장 섬 차고: 차가 드나들 때 올라감 (campusIsland.js에서 한 덩어리로)
   for (let i = 0; i < slats; i++) shut.push(rbox(g, 2.48, 0.12, 0.04, toon(0xc3cad3), 0, B + 1.86 - i * 0.13, D / 2 + 0.02, 0.02));
   if (!open) shut.push(rbox(g, 0.5, 0.05, 0.06, toon(0x8a93a0), 0, B + 1.25, D / 2 + 0.06, 0.02));
-  // 안: 빨간 로드스터 + 작업대·공구판
-  const cm = car ? makeHomeCar(car, { parked: true }) : makeCar('roadster', 0xe0333c); cm.scale.setScalar(0.62); cm.rotation.y = Math.PI; cm.position.set(-0.3, B + 0.02, 0.35); g.add(cm);
+  // 안: 차(안 고르면 기본 로드스터 = 주황, homeCars.js) + 작업대·공구판
+  const cm = makeHomeCar(car || 'roadster', { parked: true }); cm.scale.setScalar(0.62); cm.rotation.y = Math.PI; cm.position.set(-0.3, B + 0.02, 0.35); g.add(cm);
   if (car) { const bb = new THREE.Box3().setFromObject(cm); cm.position.z += D / 2 - 0.08 - bb.max.z; } // 🚗 집 앞 차고: 차 앞을 문턱까지 (어두운 안쪽에 묻히지 않게)
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff0c8 })); bulb.position.set(0, B + 2.3, -0.3); g.add(bulb);
   if (light) { const inl = new THREE.PointLight(0xffe2b0, 2.2, 6, 1.4); inl.position.set(0, B + 2.1, 0); g.add(inl); } // 안 불빛 (어두운 굴 안 같지 않게)

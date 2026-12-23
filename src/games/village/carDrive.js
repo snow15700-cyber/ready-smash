@@ -7,15 +7,11 @@ import * as THREE from 'three';
 import { nearRoad, walkY, ROADS, BRIDGE, bridgeY } from './map.js';
 import { rideCar, PARK_K } from './carMesh.js';
 import { createSeat } from './carSeat.js';
+import { CAR, driveStep } from './driveStep.js';
 import { route, extend, laneOf, joinLane, bend, makeRun, nodeAt, fwd, yawOf, adiff, LANE } from './roadNet.js';
 import { createEngine, playCarHorn, playCarBump, playUI } from '../../audio.js';
 
-// 느낌 숫자 (시작값 — 사용자가 타 보고 고침)
-export const CAR = {
-  max: 12, acc: 6.5, brake: 13, coast: 2.4, back: 4, // m/초 · m/초²
-  steer: 0.66, side: 7.5, // 핸들 끝까지 꺾은 각(라디안) · 빠를 때 옆으로 버티는 힘(클수록 급하게 돎)
-  cam: 7.2, pitch: 0.3, // 카메라 거리 · 내려다보는 각
-};
+export { CAR }; // 느낌 숫자 = driveStep.js
 const K = PARK_K; // 차 크기 = 차고에 세운 차와 같음 (12/23 사용자 확정)
 const GATE = ROADS.plaza.at(-1), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
 
@@ -118,36 +114,15 @@ export function createCarDrive(o) {
   }
   function horn() { const n = performance.now(); if (on() && n - hornT > 500) { hornT = n; playCarHorn(); } }
 
-  /* 직접 운전 한 걸음 */
+  /* 직접 운전 한 걸음 (계산 = driveStep.js) */
+  const D = { x: 0, z: 0, yaw: 0, v: 0, turn: 0, stop: 0, brakeOn: false };
   function drive(dt, k) {
-    const gas = !wantOff && k.has('f'), brk = wantOff || k.has('b'), side = wantOff ? 0 : (k.has('l') ? 1 : 0) - (k.has('r') ? 1 : 0); // 왼쪽 = +
-    if (gas) v += (v < 0 ? CAR.brake : CAR.acc * (1.15 - (0.85 * v) / CAR.max)) * dt;
-    else if (brk && v > 0) { v = Math.max(0, v - CAR.brake * dt); stop = 0; }
-    else if (brk && !wantOff) { stop += dt; if (stop > 0.22) v = Math.max(-CAR.back, v - 5 * dt); }
-    else v -= Math.sign(v) * Math.min(Math.abs(v), (wantOff ? CAR.brake : CAR.coast) * dt);
-    v = clamp(v, -CAR.back, CAR.max); brakeOn = brk && v >= 0;
-    const lim = Math.min(CAR.steer, Math.atan((wb * CAR.side) / Math.max(1, v * v))); let want = side * lim;
-    if (!side && v > 2) { // 핸들을 놓으면 앞쪽 길 방향으로 살짝 맞춤
-      const f = fwd(yaw), n = nearRoad(x + f[0] * (wb + 1.5 + v * 0.45), z + f[1] * (wb + 1.5 + v * 0.45));
-      if (n) { let a = yawOf(n.B[0] - n.A[0], n.B[1] - n.A[1]); if (Math.abs(adiff(a, yaw)) > Math.PI / 2) a += Math.PI; const e = adiff(a, yaw); if (Math.abs(e) < 0.9) want = clamp((e * wb) / (1.2 + v * 0.3), -lim, lim); }
-    }
-    turn += (want - turn) * (1 - Math.exp(-dt * (side ? 7 : 9)));
-    const f0 = fwd(yaw), px = x, pz = z; yaw += (v / wb) * Math.tan(turn) * dt; const f = fwd(yaw); x += ((f0[0] + f[0]) / 2) * v * dt; z += ((f0[1] + f[1]) / 2) * v * dt;
-    // 찻길 안으로: 앞·뒤 바퀴 자리를 길 폭 안으로 밀어 넣고 차 방향을 다시 맞춤 (갈림길 모퉁이는 1m 넉넉히)
-    const F = [x + f[0] * wb, z + f[1] * wb], B = [x, z]; let hit = 0;
-    for (const q of [F, B]) { const n = nearRoad(...q); if (!n) continue; const n2 = nearRoad(q[0], q[1], n.id), L = 3 - car.half * K - 0.05 + clamp((7 - (n2?.d ?? 99)) / 3, 0, 1); if (n.d > L) { const m = (n.d - L) / n.d; hit = Math.max(hit, n.d - L); q[0] += (n.x - q[0]) * m; q[1] += (n.z - q[1]) * m; } }
-    if (hit) {
-      yaw = yawOf(F[0] - B[0], F[1] - B[1]); const g = fwd(yaw); x = (F[0] + B[0]) / 2 - (g[0] * wb) / 2; z = (F[1] + B[1]) / 2 - (g[1] * wb) / 2;
-      const real = ((x - px) * g[0] + (z - pz) * g[1]) / Math.max(dt, 1e-4), was = v; v = v > 0 ? clamp(real, 0, v) : clamp(real, v, 0);
-      if (Math.abs(was - v) > 1.6 && performance.now() - bumpT > 350) { bumpT = performance.now(); playCarBump(Math.abs(was - v) / 6); nod = 0.05; } else v *= Math.exp(-dt * 0.8);
-      if (gas && v < 2) { // 연석을 받고도 W를 누르면 차머리를 돌려 빠져나옴: 가까운 길 방향으로 · 정면이면 누른 핸들 쪽 · 길 끝(다리 차단기)이면 되돌아 나옴
-        const n = nearRoad(...F), l = ROADS[n.id], end = [l[0], l.at(-1)].some((q) => Math.hypot(q[0] - n.x, q[1] - n.z) < 0.6) && !((nearRoad(n.x, n.z, n.id)?.d ?? 99) < 3);
-        let e;
-        if (end) { const a = Math.hypot(l[0][0] - n.x, l[0][1] - n.z) < 0.6 ? l[1] : l.at(-2); e = adiff(yawOf(a[0] - n.x, a[1] - n.z), yaw); if (side && Math.abs(e) > 1 && Math.sign(e) !== side) e = side * (Math.PI * 2 - Math.abs(e)); }
-        else { e = adiff(yawOf(n.B[0] - n.A[0], n.B[1] - n.A[1]), yaw); if (Math.abs(e) > Math.PI / 2) e -= Math.sign(e) * Math.PI; if (side && Math.abs(e) > 1.2 && Math.sign(e) !== side) e += side * Math.PI; }
-        yaw += clamp(e, -1.6 * dt, 1.6 * dt); v = Math.max(v, 0.8);
-      }
-    }
+    const gas = !wantOff && k.has('f'), side = wantOff ? 0 : (k.has('l') ? 1 : 0) - (k.has('r') ? 1 : 0); // 왼쪽 = +
+    Object.assign(D, { x, z, yaw, v, turn, stop });
+    const hit = driveStep(D, { gas, brk: wantOff || k.has('b'), side, off: wantOff }, dt, wb, car.half * K);
+    ({ x, z, yaw, v, turn, stop, brakeOn } = D);
+    if (hit > 2.5 && performance.now() - bumpT > 350) { playCarBump(Math.min(1, hit / 8)); nod = 0.05; } // 툭
+    if (hit > 0.6) bumpT = performance.now(); // 긁으며 가는 동안엔 다시 안 울림
     if (wantOff && Math.abs(v) < 0.15) getOut();
     return gas ? 1 : 0;
   }

@@ -37,7 +37,8 @@ export function plazaTrip({ way, id, look, onEnd }) {
   const eye = new THREE.Vector3(), aim = new THREE.Vector3(), from = { pos: cam.position.clone(), look: view.camLook(), fov: cam.fov }, v3 = new THREE.Vector3();
   const ground = (x) => (x < GATE_X ? farBridgeAt(x)[1] : 0.05) + (x > IN_X - 3 && Math.abs(p.z - IN_Z) < 1 ? 0.13 * ss((DOOR_X + 0.4 - x) / 0.5) : 0);
   function end(why) { if (over) return; over = true; hud.remove(); removeEventListener('pointerdown', skip, true); removeEventListener('keydown', skip, true); onEnd(why); }
-  function skip(e) { if (t < 0.4 || e.target?.closest?.('#qm, #rm')) return; e.preventDefault?.(); e.stopPropagation?.(); end(out ? 'gone' : 'home'); }
+  const HOLD = /^(Key[WASD]|Arrow|Space|Shift|Control|Alt|Meta)/; // 몰고 오던 손: 운전 키와 누르고 있던 키는 건너뛰기가 아님
+  function skip(e) { if (e.type === 'keydown' && (e.repeat || HOLD.test(e.code))) return; if (t < 0.4 || e.target?.closest?.('#qm, #rm')) return; e.preventDefault?.(); e.stopPropagation?.(); end(out ? 'gone' : 'home'); }
   function pose() {
     const f = fwd(p.yaw), x1 = p.x + f[0] * wb, y0 = ground(p.x), y1 = ground(x1); y = (y0 + y1) / 2; tip = Math.atan2(y1 - y0, wb);
     const g = car.g; g.position.set(p.x + (f[0] * wb) / 2, y, p.z + (f[1] * wb) / 2); g.rotation.set(tip, p.yaw, 0); g.scale.setScalar(K);

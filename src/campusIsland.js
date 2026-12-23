@@ -129,7 +129,7 @@ export function buildIsland(root, { groundMat, lamp, tree, rnd }) {
   return g;
 }
 export const islandGarage = { shutter: null, car: null, id: 'roadster' }; // 셔터 · 세운 차 · 🚗 차로 마을에 드나들 때 움직이는 것 (village/plazaDrive.js)
-export function setIslandCar(id) { // 섬 차고에 세운 차 = 내 차 (집 없으면 빨간 로드스터)
+export function setIslandCar(id) { // 섬 차고에 세운 차 = 내 차 (집 없으면 주황 기본 로드스터)
   const G = islandGarage; if (!G.car || G.id === id) return;
   const g = flatCar(id); g.computeBoundingBox(); g.translate(0, 0, 0.35 - (g.boundingBox.min.z + g.boundingBox.max.z) / 2); g.computeBoundingSphere(); // 자리는 buildGarage의 차와 같게
   G.car.geometry.dispose(); G.car.geometry = g; G.id = id;
