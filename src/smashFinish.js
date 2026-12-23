@@ -286,17 +286,13 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       <div class="incsh" style="position:absolute;left:50%;top:73%;transform:translate(-50%,-50%);font-size:min(6.8vh,9.5vw);color:#ffffff;letter-spacing:.22em;text-shadow:.4vh .4vh 0 #00b85c,-.2vh -.2vh 0 #000,0 0 24px #00ff7f;opacity:0;white-space:nowrap">종말</div>`;
     ui.appendChild(inc);
     ui.inc = inc; ui.incv = inc.querySelector('.incv'); ui.inccr = inc.querySelector('.inccr'); ui.incgl = inc.querySelector('.incgl'); ui.incsh = inc.querySelector('.incsh');
-    // 👁️ 내가 파이널 프리즘 버스터를 당했을 때: 황금·진홍·무지개 광선 화이트아웃 + 사선 바이저 컷인(prism-cutin.webp) + '단죄'
+    // 👁️ 내가 파이널 프리즘 버스터를 당했을 때: 정면 진홍 직선 예고선 → 황금·진홍·무지개 초거대 광선 화이트아웃 + 잔광
     const pri = document.createElement('div');
     pri.style.cssText = 'position:absolute;inset:0;display:none;font-family:"Black Han Sans",Jua,sans-serif;';
     pri.innerHTML = `
-      <div class="priv" style="position:absolute;inset:0;background:radial-gradient(circle at 50% 48%,rgba(255,255,255,.92) 0%,rgba(255,216,77,.62) 40%,rgba(255,30,60,.52) 72%,rgba(16,2,8,.88) 100%);opacity:0"></div>
-      <div class="prigl" style="position:absolute;left:-6%;right:-6%;top:22%;height:42vh;opacity:0;background:linear-gradient(90deg,#ff1e3c,#ffd84d,#42f0ff);clip-path:polygon(0 16%,100% 0,100% 84%,0 100%)">
-        <div style="position:absolute;inset:1.1vh 0;background:#000;clip-path:polygon(0 16%,100% 0,100% 84%,0 100%)">
-          <img src="/smash-bg/prism-cutin.webp" alt="" style="width:100%;height:100%;object-fit:cover;object-position:50% 40%;filter:contrast(1.16) saturate(1.18)"/>
-        </div>
-      </div>
-      <div class="prish" style="position:absolute;left:50%;top:73%;transform:translate(-50%,-50%);font-size:min(6.8vh,9.5vw);color:#ffffff;letter-spacing:.22em;text-shadow:.4vh .4vh 0 #ff1e3c,-.2vh -.2vh 0 #000,0 0 26px #ffd84d;opacity:0;white-space:nowrap">단죄</div>`;
+      <div class="priv" style="position:absolute;inset:0;background:radial-gradient(circle at 50% 48%,rgba(255,255,255,.98) 0%,rgba(255,224,102,.82) 34%,rgba(255,30,60,.62) 68%,rgba(20,4,10,.88) 100%);opacity:0"></div>
+      <div class="prigl" style="position:absolute;left:0;right:0;top:50%;height:34vh;margin-top:-17vh;background:linear-gradient(180deg,transparent 0%,rgba(66,240,255,.65) 14%,rgba(255,216,77,.92) 30%,rgba(255,30,60,.98) 44%,#ffffff 50%,rgba(255,30,60,.98) 56%,rgba(255,216,77,.92) 70%,rgba(212,107,255,.65) 86%,transparent 100%);box-shadow:0 0 8vh #ffd84d;opacity:0;transform:scaleY(.04)"></div>
+      <div class="prish" style="position:absolute;left:50%;top:50%;width:min(58vh,58vw);height:min(58vh,58vw);margin-left:calc(min(58vh,58vw) / -2);margin-top:calc(min(58vh,58vw) / -2);border-radius:50%;border:.5vh solid rgba(255,255,255,.9);box-shadow:0 0 4vh #ffd84d,inset 0 0 4vh #ff1e3c;opacity:0;transform:scale(.3)"></div>`;
     ui.appendChild(pri);
     ui.pri = pri; ui.priv = pri.querySelector('.priv'); ui.prigl = pri.querySelector('.prigl'); ui.prish = pri.querySelector('.prish');
     return ui;
@@ -1219,11 +1215,15 @@ export function createSmashFinish(scene, camera, fx, sfx) {
         o.style.display = 'block'; o.fr.style.opacity = '0'; o.cr.style.opacity = '0';
         o.sam.style.display = 'none'; o.west.style.display = 'none'; o.bak.style.display = 'none'; o.fish.style.display = 'none'; o.neon.style.display = 'none'; o.met.style.display = 'none'; o.tri.style.display = 'none'; o.bo.style.display = 'none'; o.inc.style.display = 'none';
         o.pri.style.display = 'block';
-        const fade = e < 1.25 ? Math.min(1, lin(e, 0, 0.16)) : 1 - lin(e, 1.25, 1.68);
-        o.priv.style.opacity = fade.toFixed(2);
-        const gOp = e >= 0.22 && e < 1.48 ? Math.min(lin(e, 0.22, 0.36), 1 - lin(e, 1.22, 1.48)) : 0;
-        o.prigl.style.opacity = gOp.toFixed(2);
-        o.prish.style.opacity = (e >= 0.38 && e < 1.48 ? Math.min(lin(e, 0.38, 0.52), 1 - lin(e, 1.22, 1.48)) : 0).toFixed(2);
+        const hitK = e < 0.38 ? 0 : e < 1.18 ? Math.min(1, lin(e, 0.38, 0.48)) : 1 - lin(e, 1.18, 1.65);
+        o.priv.style.opacity = (hitK * 0.92).toFixed(2);
+        const beamOp = e < 0.38 ? Math.min(1, lin(e, 0.04, 0.16)) * 0.85 : hitK;
+        const beamSy = e < 0.38 ? 0.035 + 0.02 * Math.sin(e * 48) : 0.08 + 1.25 * ease(lin(e, 0.38, 0.54));
+        o.prigl.style.opacity = beamOp.toFixed(2);
+        o.prigl.style.transform = `scaleY(${beamSy.toFixed(3)})`;
+        const rk = lin(e, 0.38, 1.05);
+        o.prish.style.opacity = (e >= 0.38 && rk < 1 ? (1 - rk) * 0.92 : 0).toFixed(2);
+        o.prish.style.transform = `scale(${(0.3 + rk * 2.2).toFixed(3)})`;
       }
     }
     void dt;

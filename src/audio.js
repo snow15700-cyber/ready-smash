@@ -1081,24 +1081,24 @@ export function playSmashCut(kind, pos, e0 = 0, D = 3) {
     }
     noise(D - 0.66, 2600, 480, 0.18, 0.14);
   }
-  if (kind === 'prism') { // 시간표 = smashCutPrism.js WT_P (stage 0.14 · cutin 0.88 · glint 1.22 · beam 1.65)
-    // 0.14~0.85 직선 예고선 '피이잉—' 상승 + 프리즘 공명
-    sweep(0.14, 520, 2100, 0.72, 0.16, 'sine');
-    [[0.2, 880], [0.42, 1174.7], [0.64, 1568]].forEach(([e, f]) => {
-      const t = at2(e); if (t != null) mode(out, t, f, 0.11, 0.34);
+  if (kind === 'prism') { // 시간표 = smashCutPrism.js WT_P (zoom 0.15 · stage 0.50 · charge 1.55 · beam 1.92)
+    // 0.15 바이저 장착 '철컥!'
+    { const t = at2(0.15); if (t != null) { tick(out, t, 3400, 3.6, 0.52, 0.008); mode(out, t + 0.006, 220, 0.24, 0.16, 0.4); } }
+    // 0.50~1.72 직선 예고선 상승 '피이잉—' + 프리즘 고리 공명
+    sweep(0.50, 480, 2240, 1.22, 0.17, 'sine');
+    [[0.55, 880], [0.88, 1174.7], [1.22, 1568], [1.55, 2093]].forEach(([e, f]) => {
+      const t = at2(e); if (t != null) mode(out, t, f, 0.11, 0.36);
     });
-    // 0.88 바이저 '철컥!' + 사선 컷인
-    { const t = at2(0.88); if (t != null) { tick(out, t, 3400, 3.6, 0.5, 0.008); mode(out, t + 0.005, 196, 0.28, 0.16, 0.4); } }
-    // 1.22 바이저 중앙 섬광 '칭—!' (0.1초 정적 직전)
-    { const t = at2(1.22); if (t != null) { mode(out, t, 2960, 0.22, 0.42); mode(out, t + 0.015, 4435, 0.14, 0.36); } }
-    // 1.65 초거대 프리즘 빔 발사 '콰아아앙—!'
+    // 1.82 발사 0.1초 전 바이저 십자 안광 '칭—!'
+    { const t = at2(1.82); if (t != null) { mode(out, t, 2960, 0.22, 0.32); mode(out, t + 0.015, 4435, 0.14, 0.26); } }
+    // 1.92 초거대 3D 프리즘 빔 발사 '콰아아앙—!'
     {
-      const t = at2(1.65);
+      const t = at2(1.92);
       if (t != null) {
-        mode(out, t, 40, 1.0, 0.65, 0.36);
-        burst(out, t, { type: 'bandpass', f: 1200, f2: 5600, q: 0.7, amp: 0.78, a: 0.002, d: 0.48, sweep: 0.36 });
-        mode(out, t + 0.01, 1318.5, 0.16, 0.56); mode(out, t + 0.02, 1975.5, 0.12, 0.52);
-        crackle(out, t + 0.03, 24, 0.42, 2400, 9200, 0.24, 'highpass');
+        mode(out, t, 40, 1.0, 0.68, 0.36);
+        burst(out, t, { type: 'bandpass', f: 1200, f2: 5600, q: 0.7, amp: 0.8, a: 0.002, d: 0.52, sweep: 0.38 });
+        mode(out, t + 0.01, 1318.5, 0.16, 0.58); mode(out, t + 0.02, 1975.5, 0.12, 0.52);
+        crackle(out, t + 0.03, 24, 0.44, 2400, 9200, 0.24, 'highpass');
       }
     }
     noise(D - 0.66, 3200, 620, 0.18, 0.14);

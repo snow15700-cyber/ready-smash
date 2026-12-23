@@ -1,180 +1,271 @@
-// 👁️ 신화 스매시 '파이널 프리즘 버스터' — 진홍 광학 바이저 + 황금/무지개 프리즘 초거대 빔 (smash-legend.md 6-2):
-//   0.00~0.14 ❗ 예고 + 황금·진홍 만화 집중선 히트스톱
-//   0.14~0.88 성층권 궤도 성당(/smash-bg/prism.webp) + 전방 가는 직선 예고선(레이저 조준) + 3겹 황금/무지개 프리즘 고리 응축
-//   0.88~1.65 사선 일본 애니 바이저 컷인(/smash-bg/prism-cutin.webp, 14fps 리미티드 펀치) → 1.22 바이저 중앙 4각 섬광 + 무지개 프리즘 베기 + 1프레임 반전
-//   1.65~2.58 2프레임 흑백/진홍·황금 임팩트 → 진홍 핵 + 황금·무지개 프리즘 초거대 일직선 빔 + 3D 광선 돌진 + '光 파이널 프리즘 버스터' 사선 띠
+// 👁️ 신화 스매시 '파이널 프리즘 버스터' — 3D 시네마틱 진홍 광학 바이저 + 황금/무지개 프리즘 초거대 빔 (smash-legend.md 6-2):
+//   기존 신화 스매시(별의 심판 · 결계 : 삼위일체 · 이터널 블리자드)와 같은 순수 3D 시네마틱 톤(일본 애니 작화/집중선 없음).
+//   0.00~0.15 ❗ 예고·히트스톱
+//   0.15~0.50 3D 얼굴 스냅 줌: 내 캐릭터 얼굴에 진홍·황금 광학 바이저 장착 + 바이저 틈에서 진홍 안광 점화
+//   0.50~1.55 성층권 궤도 성당(/smash-bg/prism.webp) 로우 앵글: 전방 가는 직선 예고선(조준선) + 3겹 황금·무지개 프리즘 고리 응축 + 하단 사선 띠 '👁️ 파이널 프리즘 버스터'
+//   1.55~1.92 정면 클로즈업 바이저 과충전 + 십자 별빛 응축(0.1초 정적)
+//   1.92~2.58 '콰아아앙—!' 진홍 핵 + 황금·무지개 외곽 초거대 3D 일직선 프리즘 빔 발사 + 충격파 고리 + 화면 반동
 //   D-0.62 탁구대 복귀 · D-0.3 카메라 원복(공정함 유지)
 import * as THREE from 'three';
 import { fxTex } from './fx.js';
 import { canvasTex } from './util.js';
 
 export const WT_P = {
-  stage: 0.14,  // 성층권 성당 + 직선 예고선 + 프리즘 고리 응축
-  cutin: 0.88,  // 사선 일본 애니 바이저 컷인
-  glint: 1.22,  // 바이저 중앙 섬광 + 1프레임 반전
-  beam: 1.65,   // 2프레임 임팩트 → 초거대 프리즘 빔 발사!
+  zoom: 0.15,   // 3D 얼굴 스냅 줌 + 광학 바이저 장착
+  stage: 0.50,  // 성층권 성당 무대 + 직선 예고선 + 프리즘 고리 응축
+  charge: 1.55, // 정면 클로즈업 과충전 + 십자 섬광(정적)
+  beam: 1.92,   // 초거대 3D 프리즘 빔 발사!
 };
-const MOTES = 68;
+const MOTES = 72;
 
 const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const easeOut = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 - (1 - x) * (1 - x) * (1 - x));
-const easeIn = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * x);
+const back = (x) => { if (x <= 0) return 0; if (x >= 1) return 1; const s = 1.7; x -= 1; return 1 + x * x * ((s + 1) * x + s); };
 const lin = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a)));
 const rnd = (a, b) => a + Math.random() * (b - a);
 const spike = (e, at, up, down, amp) => (e < at - up ? 0 : e < at ? amp * (1 - (at - e) / up) : amp * (1 - lin(e, at, at + down)));
 
-function buildBetaFlashSvg(color = '#000000') {
-  const parts = [];
-  for (let i = 0; i < 48; i++) {
-    const a = (i / 48) * Math.PI * 2 + (i % 3) * 0.018;
-    const da = 0.018 + (i % 5) * 0.008;
-    const r0 = 185 + (i % 4) * 34;
-    const r1 = 640;
-    const x0 = 500 + Math.cos(a) * r0, y0 = 281 + Math.sin(a) * r0;
-    const x1 = 500 + Math.cos(a - da) * r1, y1 = 281 + Math.sin(a - da) * r1;
-    const x2 = 500 + Math.cos(a + da) * r1, y2 = 281 + Math.sin(a + da) * r1;
-    parts.push(`<polygon points="${x0.toFixed(1)},${y0.toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}" fill="${color}"/>`);
-  }
-  return parts.join('');
-}
-
-// 황금 + 무지개 프리즘 광학 링 텍스처
-function makePrismRingTex() {
-  return canvasTex(512, 512, (g, w, h) => {
-    const cx = w / 2, cy = h / 2;
-    g.clearRect(0, 0, w, h);
-    const cols = ['#ff2448', '#ffd84d', '#42f0ff', '#d46bff', '#ffffff'];
-    [224, 196, 168, 134].forEach((r, idx) => {
-      g.strokeStyle = cols[idx % cols.length];
-      g.shadowColor = cols[idx % cols.length];
-      g.shadowBlur = 12;
-      g.lineWidth = idx === 0 ? 7 : 3.5;
-      g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
-    });
-    // 8방위 광학 조준 눈금
-    g.strokeStyle = '#ffffff'; g.lineWidth = 3;
+// 바닥 황금·진홍 궤도 마법진 텍스처
+function prismFloorTex() {
+  return canvasTex(512, 512, (g, w) => {
+    const m = w / 2;
+    const gr = g.createRadialGradient(m, m, 10, m, m, m);
+    gr.addColorStop(0, 'rgba(255,220,120,0.42)');
+    gr.addColorStop(0.45, 'rgba(255,40,72,0.24)');
+    gr.addColorStop(0.82, 'rgba(66,240,255,0.12)');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, w);
+    g.strokeStyle = 'rgba(255,216,77,0.85)'; g.lineWidth = 4;
+    g.beginPath(); g.arc(m, m, 220, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = 'rgba(255,40,72,0.75)'; g.lineWidth = 3;
+    g.beginPath(); g.arc(m, m, 168, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 2.5;
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
       g.beginPath();
-      g.moveTo(cx + Math.cos(a) * 145, cy + Math.sin(a) * 145);
-      g.lineTo(cx + Math.cos(a) * 232, cy + Math.sin(a) * 232);
+      g.moveTo(m + Math.cos(a) * 140, m + Math.sin(a) * 140);
+      g.lineTo(m + Math.cos(a) * 232, m + Math.sin(a) * 232);
       g.stroke();
     }
   });
 }
 
-export function createPrismCut({ camera, fx, root, setCam, fitBg, stageShow, stageLight, topOf, onTex, getCanvas }) {
+// 황금·무지개 프리즘 광학 링 텍스처
+function makePrismRingTex() {
+  return canvasTex(512, 512, (g, w, h) => {
+    const cx = w / 2, cy = h / 2;
+    g.clearRect(0, 0, w, h);
+    const cols = ['#ff1e3c', '#ffd84d', '#42f0ff', '#d46bff'];
+    [224, 198, 172, 142].forEach((r, idx) => {
+      g.strokeStyle = cols[idx % cols.length];
+      g.shadowColor = cols[idx % cols.length];
+      g.shadowBlur = 10;
+      g.lineWidth = idx === 0 ? 6 : 3.5;
+      g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
+    });
+    g.strokeStyle = '#ffffff'; g.lineWidth = 2.5;
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      g.beginPath();
+      g.moveTo(cx + Math.cos(a) * 150, cy + Math.sin(a) * 150);
+      g.lineTo(cx + Math.cos(a) * 230, cy + Math.sin(a) * 230);
+      g.stroke();
+    }
+  });
+}
+
+// 내 3D 캐릭터 얼굴에 장착되는 진홍·황금 광학 바이저 3D 소품
+function makeVisorProp() {
+  const g = new THREE.Group();
+  // 흰색·황금 메탈릭 프레임(머리 앞면 곡면)
+  const frameMat = new THREE.MeshStandardMaterial({ color: '#f5f2ea', metalness: 0.55, roughness: 0.25 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: '#ffd84d', metalness: 0.72, roughness: 0.22, emissive: '#7a4a00', emissiveIntensity: 0.35 });
+  const lensMat = new THREE.MeshBasicMaterial({ color: '#ff1e3c', side: THREE.DoubleSide });
+  const slitMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+
+  const frame = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.174, 0.172, 0.088, 24, 1, true, Math.PI * 0.66, Math.PI * 0.68),
+    frameMat,
+  );
+  frame.position.y = 0.015;
+  g.add(frame);
+
+  const trimTop = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.177, 0.177, 0.014, 24, 1, true, Math.PI * 0.65, Math.PI * 0.70),
+    goldMat,
+  );
+  trimTop.position.y = 0.056;
+  g.add(trimTop);
+
+  const trimBot = trimTop.clone();
+  trimBot.position.y = -0.026;
+  g.add(trimBot);
+
+  const lens = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.176, 0.176, 0.044, 24, 1, true, Math.PI * 0.70, Math.PI * 0.60),
+    lensMat,
+  );
+  lens.position.y = 0.015;
+  g.add(lens);
+
+  const slit = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.179, 0.179, 0.014, 24, 1, true, Math.PI * 0.72, Math.PI * 0.56),
+    slitMat,
+  );
+  slit.position.y = 0.015;
+  g.add(slit);
+
+  // 양옆 귀 쪽 황금 다이얼(바이저 조절 장치)
+  const dialGeo = new THREE.CylinderGeometry(0.036, 0.036, 0.018, 16);
+  dialGeo.rotateZ(Math.PI / 2);
+  for (const s of [-1, 1]) {
+    const dial = new THREE.Mesh(dialGeo, goldMat);
+    dial.position.set(s * 0.168, 0.015, -0.04);
+    g.add(dial);
+  }
+
+  // 바이저 중앙 십자 섬광 스프라이트
+  const glint = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: fxTex('star4'), color: '#ffe484', transparent: true, opacity: 0,
+    depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+  }));
+  glint.position.set(0, 0.015, -0.195);
+  glint.renderOrder = 22;
+  g.add(glint);
+  g.userData.glint = glint;
+  g.userData.slitMat = slitMat;
+  g.userData.noFocus = true;
+  return g;
+}
+
+export function createPrismCut({ camera, fx, root, setCam, fitBg, stageShow, stageLight, topOf, onTex }) {
   const tA = new THREE.Vector3(), tB = new THREE.Vector3();
   const grp = new THREE.Group();
   grp.visible = false;
   root.add(grp);
 
-  // 0.14~0.88 무대: 전방 가는 직선 예고선(Lux R 조준선!) + 3겹 황금/무지개 프리즘 고리 응축
-  const aimLine = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.012, 0.012, 9.5, 8, 1, true),
-    new THREE.MeshBasicMaterial({ color: '#ff2448', transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }),
+  // 바닥 궤도 마법진
+  const floor = new THREE.Mesh(
+    new THREE.CircleGeometry(3.4, 36),
+    new THREE.MeshBasicMaterial({ map: prismFloorTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
   );
-  aimLine.rotation.x = Math.PI / 2;
-  aimLine.renderOrder = 14;
-  grp.add(aimLine);
+  floor.rotation.x = -Math.PI / 2;
+  grp.add(floor);
+
+  // 내 캐릭터 머리 위 3D 광학 바이저
+  const visor = makeVisorProp();
+
+  // 전방 가는 직선 예고선(조준선 — Lux R 스타일!)
+  const aimOuter = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.016, 0.016, 12, 8, 1, true),
+    new THREE.MeshBasicMaterial({ color: '#ff1e3c', transparent: true, opacity: 0.88, depthWrite: false, blending: THREE.AdditiveBlending }),
+  );
+  aimOuter.rotation.x = Math.PI / 2;
+  aimOuter.renderOrder = 14;
+  grp.add(aimOuter);
 
   const aimCore = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.005, 0.005, 9.5, 8, 1, true),
-    new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }),
+    new THREE.CylinderGeometry(0.006, 0.006, 12, 8, 1, true),
+    new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.96, depthWrite: false, blending: THREE.AdditiveBlending }),
   );
   aimCore.rotation.x = Math.PI / 2;
   aimCore.renderOrder = 15;
   grp.add(aimCore);
 
+  // 3겹 황금·무지개 프리즘 차징 고리
   const ringTex = makePrismRingTex();
   const chargeRings = [0, 1, 2].map((i) => {
     const m = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.9 - i * 0.32, 1.9 - i * 0.32),
-      new THREE.MeshBasicMaterial({ map: ringTex, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+      new THREE.PlaneGeometry(1.85 - i * 0.3, 1.85 - i * 0.3),
+      new THREE.MeshBasicMaterial({ map: ringTex, transparent: true, opacity: 0.88, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
     );
     m.renderOrder = 10 + i;
     grp.add(m);
     return m;
   });
 
-  // 1.72~2.58: 초거대 진홍·황금·무지개 일직선 빔 + 3D 광구 돌진!
+  // 눈앞 공에서 응축되는 황금·진홍 에너지 코어
+  const chargeOrb = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: fxTex('glow'), color: '#ffd84d', transparent: true, opacity: 0,
+    depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  chargeOrb.renderOrder = 18;
+  grp.add(chargeOrb);
+
+  // 1.92~2.58: 초거대 3D 프리즘 일직선 빔 (무지개 외곽 + 황금 + 진홍 + 순백 코어!)
   const beamGrp = new THREE.Group();
   beamGrp.visible = false;
   grp.add(beamGrp);
 
-  const beamOuter = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.55, 0.68, 8.5, 16, 1, true),
-    new THREE.MeshBasicMaterial({ color: '#ffd84d', transparent: true, opacity: 0.72, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+  const beamPrism = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.46, 0.56, 13, 20, 1, true),
+    new THREE.MeshBasicMaterial({ color: '#42f0ff', transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
   );
-  beamOuter.rotation.x = Math.PI / 2;
-  beamOuter.renderOrder = 19;
-  beamGrp.add(beamOuter);
+  beamPrism.rotation.x = Math.PI / 2;
+  beamPrism.renderOrder = 18;
+  beamGrp.add(beamPrism);
 
-  const beamMid = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.32, 0.4, 8.5, 16, 1, true),
-    new THREE.MeshBasicMaterial({ color: '#ff1e3c', transparent: true, opacity: 0.88, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+  const beamGold = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.32, 0.38, 13, 18, 1, true),
+    new THREE.MeshBasicMaterial({ color: '#ffd84d', transparent: true, opacity: 0.68, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
   );
-  beamMid.rotation.x = Math.PI / 2;
-  beamMid.renderOrder = 20;
-  beamGrp.add(beamMid);
+  beamGold.rotation.x = Math.PI / 2;
+  beamGold.renderOrder = 19;
+  beamGrp.add(beamGold);
+
+  const beamCrimson = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.20, 0.25, 13, 16, 1, true),
+    new THREE.MeshBasicMaterial({ color: '#ff1e3c', transparent: true, opacity: 0.92, depthWrite: false, side: THREE.DoubleSide }),
+  );
+  beamCrimson.rotation.x = Math.PI / 2;
+  beamCrimson.renderOrder = 20;
+  beamGrp.add(beamCrimson);
 
   const beamCore = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.16, 0.2, 8.5, 14, 1, true),
+    new THREE.CylinderGeometry(0.09, 0.11, 13, 14, 1, true),
     new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.98, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
   );
   beamCore.rotation.x = Math.PI / 2;
   beamCore.renderOrder = 21;
   beamGrp.add(beamCore);
 
-  const beamHalo = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: fxTex('glow'), color: '#ffd84d', transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+  // 발사구 거대 4각 섬광 + 충격파 고리 4겹
+  const muzzleStar = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: fxTex('star4'), color: '#ffffff', transparent: true, opacity: 1,
+    depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
   }));
-  beamHalo.renderOrder = 22;
-  beamGrp.add(beamHalo);
+  muzzleStar.renderOrder = 24;
+  beamGrp.add(muzzleStar);
 
-  const beamStar = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: fxTex('star4'), color: '#ffffff', transparent: true, opacity: 1, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
-  }));
-  beamStar.renderOrder = 24;
-  beamGrp.add(beamStar);
-
-  // 무지개 프리즘 충격파 링 3겹
-  const shockGeo = new THREE.RingGeometry(0.14, 0.19, 24);
-  const shockRings = ['#ff2448', '#ffd84d', '#42f0ff'].map((col) => {
+  const shockGeo = new THREE.RingGeometry(0.22, 0.29, 28);
+  const shockRings = ['#ffffff', '#ffd84d', '#ff1e3c', '#42f0ff'].map((col) => {
     const m = new THREE.Mesh(
       shockGeo,
       new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
     );
-    m.renderOrder = 23;
+    m.renderOrder = 22;
     beamGrp.add(m);
     return m;
   });
 
-  // 떠다니는 황금 프리즘 빛 알갱이
+  // 떠다니는 황금·프리즘 빛 알갱이
   const mPos = new Float32Array(MOTES * 3);
   const mGeo = new THREE.BufferGeometry();
   mGeo.setAttribute('position', new THREE.BufferAttribute(mPos, 3));
   const mPts = new THREE.Points(
     mGeo,
-    new THREE.PointsMaterial({ map: fxTex('dot'), color: '#ffe484', size: 0.04, transparent: true, opacity: 0.92, depthWrite: false, blending: THREE.AdditiveBlending }),
+    new THREE.PointsMaterial({ map: fxTex('star4'), color: '#ffe484', size: 0.11, transparent: true, opacity: 0.88, depthWrite: false, blending: THREE.AdditiveBlending }),
   );
   mPts.frustumCulled = false;
   grp.add(mPts);
   const motes = [];
-  for (let i = 0; i < MOTES; i++) motes.push({ x: rnd(-3.2, 3.2), y: rnd(0.1, 2.6), z: rnd(-2.4, 2.4), vy: rnd(0.24, 0.62), ph: rnd(0, Math.PI * 2) });
+  for (let i = 0; i < MOTES; i++) motes.push({ x: rnd(-3.4, 3.4), y: rnd(0.15, 3.0), z: rnd(-2.8, 2.8), vy: rnd(0.3, 0.72), ph: rnd(0, Math.PI * 2) });
 
-  // 배경 2장 미리 로드: 성층권 성당(/smash-bg/prism.webp) + 일본 애니 바이저 컷인(/smash-bg/prism-cutin.webp)
+  // 성층권 성당 배경(/smash-bg/prism.webp) 미리 로드
   let bgTex = null;
   let extTried = false;
-  let cutinPreloaded = false;
   function tryLoadExtBg() {
-    if (typeof Image === 'undefined') return;
-    if (!cutinPreloaded) {
-      cutinPreloaded = true;
-      const ci = new Image();
-      ci.src = '/smash-bg/prism-cutin.webp';
-    }
-    if (extTried) return;
+    if (extTried || typeof Image === 'undefined') return;
     extTried = true;
     const img = new Image();
     img.crossOrigin = 'anonymous';
@@ -191,130 +282,51 @@ export function createPrismCut({ camera, fx, root, setCam, fitBg, stageShow, sta
     tryLoadExtBg();
     if (bgTex || typeof document === 'undefined') return bgTex;
     bgTex = canvasTex(1024, 576, (g, w, h) => {
-      g.fillStyle = '#180c1c'; g.fillRect(0, 0, w, h);
+      const gr = g.createLinearGradient(0, 0, 0, h);
+      gr.addColorStop(0, '#0c1026'); gr.addColorStop(0.55, '#2c1428'); gr.addColorStop(1, '#5c301c');
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
     });
     onTex?.(bgTex);
     return bgTex;
   }
   const fallbackBg = new THREE.Color('#180c1c');
-  const darkBg = new THREE.Color('#0c040a');
 
-  // ── 화면 위 2D 일본 애니 작화 레이어 (z-index: 45, 대사 #smash-line z-index: 60 아래) ──
+  // ── 화면 위 2D: 영화 검은 띠 · 기존 신화 스매시 스타일 사선 필살기 띠 · 발사 섬광 (만화 집중선/애니 컷인 없음!) ──
   let ui = null;
   function overlay() {
     if (ui || typeof document === 'undefined') return ui;
     ui = document.createElement('div');
     ui.id = 'smash-cut-prism';
-    ui.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:45;overflow:hidden;display:none;font-family:"Black Han Sans",Jua,sans-serif;';
-    const betaDark = buildBetaFlashSvg('#000000');
-    const betaWhite = buildBetaFlashSvg('#ffffff');
+    ui.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:6;overflow:hidden;display:none;font-family:"Black Han Sans",Jua,sans-serif;';
     ui.innerHTML = `
-      <!-- 1) 히트스톱 황금·진홍 만화 집중선 (0.00~0.14) -->
-      <svg class="hsbeta" viewBox="0 0 1000 562" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;filter:drop-shadow(0 0 8px #ffd84d)">${betaWhite}</svg>
-
-      <!-- 2) 0.88~1.65 사선 일본 애니 바이저 컷인 (prism-cutin.webp + 황금/진홍 테두리 + 바이저 섬광) -->
-      <div class="cutwrap" style="position:absolute;inset:0;opacity:0">
-        <div class="cutrim" style="position:absolute;inset:-4%;background:linear-gradient(90deg,#ff1e3c,#ffd84d 50%,#42f0ff);clip-path:polygon(0 18%,100% 7%,100% 82%,0 93%)"></div>
-        <div class="cutink" style="position:absolute;inset:-4%;background:#000000;clip-path:polygon(0 19.8%,100% 8.8%,100% 80.2%,0 91.2%)"></div>
-        <div class="cutmask" style="position:absolute;inset:-4%;overflow:hidden;clip-path:polygon(0 21.4%,100% 10.4%,100% 78.6%,0 89.6%)">
-          <img class="cutimg" src="/smash-bg/prism-cutin.webp" alt="" style="width:100%;height:100%;object-fit:cover;object-position:50% 44%;transform:scale(1.05);filter:contrast(1.12) saturate(1.14)"/>
-        </div>
-        <!-- 1.22 바이저 중앙 황금·진홍 4각 섬광 + 무지개 프리즘 베기 -->
-        <svg class="gstar" viewBox="0 0 200 200" style="position:absolute;left:52.2%;top:43.5%;width:min(46vh,50vw);height:min(46vh,50vw);transform:translate(-50%,-50%) scale(0);opacity:0;filter:drop-shadow(0 0 16px #ffd84d)">
-          <path d="M100 0 L108 88 L200 100 L108 112 L100 200 L92 112 L0 100 L92 88 Z" fill="#ffffff"/>
-          <path d="M100 24 L106 91 L176 100 L106 109 L100 176 L94 109 L24 100 L94 91 Z" fill="#ff1e3c" opacity=".68"/>
-          <circle cx="100" cy="100" r="11" fill="#ffffff"/>
-        </svg>
-        <div class="gslash" style="position:absolute;left:-12%;right:-12%;top:43.5%;height:1.3vh;margin-top:-.65vh;background:linear-gradient(90deg,transparent 4%,#ff1e3c 22%,#ffd84d 38%,#ffffff 50%,#42f0ff 64%,#d46bff 80%,transparent 96%);box-shadow:0 0 2.2vh #ffffff,0 0 5vh #ffd84d;opacity:0;transform:rotate(-15deg) scaleX(0)"></div>
-      </div>
-
-      <!-- 3) 1.65~1.73 2프레임 흑백/진홍·황금 임팩트 프레임 -->
-      <div class="imp1" style="position:absolute;inset:0;background:#ffffff;opacity:0">
-        <svg viewBox="0 0 1000 562" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%">
-          ${betaDark}
-          <rect x="0" y="218" width="1000" height="126" fill="#000000"/>
-          <polygon points="0,281 420,248 500,145 580,248 1000,281 580,314 500,417 420,314" fill="#ffffff"/>
-        </svg>
-      </div>
-      <div class="imp2" style="position:absolute;inset:0;background:#12040a;opacity:0">
-        <svg viewBox="0 0 1000 562" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%">
-          ${betaWhite}
-          <rect x="0" y="196" width="1000" height="170" fill="#ff1e3c"/>
-          <rect x="0" y="232" width="1000" height="98" fill="#ffd84d"/>
-          <rect x="0" y="256" width="1000" height="50" fill="#ffffff"/>
-        </svg>
-      </div>
-
-      <!-- 4) 1.72~2.58 초거대 일직선 프리즘 빔(진홍 + 황금 + 무지개 굴절 + 집중선) -->
-      <svg class="bf" viewBox="0 0 1000 562" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;transform-origin:50% 48%">
-        <defs>
-          <linearGradient id="prismGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stop-color="#42f0ff" stop-opacity="0"/>
-            <stop offset="14%" stop-color="#42f0ff" stop-opacity=".85"/>
-            <stop offset="28%" stop-color="#ffd84d" stop-opacity=".95"/>
-            <stop offset="42%" stop-color="#ff1e3c" stop-opacity="1"/>
-            <stop offset="50%" stop-color="#ffffff" stop-opacity="1"/>
-            <stop offset="58%" stop-color="#ff1e3c" stop-opacity="1"/>
-            <stop offset="72%" stop-color="#ffd84d" stop-opacity=".95"/>
-            <stop offset="86%" stop-color="#d46bff" stop-opacity=".85"/>
-            <stop offset="100%" stop-color="#d46bff" stop-opacity="0"/>
-          </linearGradient>
-        </defs>
-        <g opacity=".42">${betaWhite}</g>
-        <!-- 무지개 외곽 굴절 광선 -->
-        <rect x="-20" y="120" width="1040" height="322" fill="url(#prismGrad)" style="filter:drop-shadow(0 0 18px #ffd84d)"/>
-        <!-- 진홍·황금 고속 스파크 선 -->
-        <g fill="none" stroke="#ffffff" stroke-width="4" opacity=".9">
-          <line x1="0" y1="242" x2="1000" y2="242"/>
-          <line x1="0" y1="320" x2="1000" y2="320"/>
-        </g>
-        <g fill="none" stroke="#ff1e3c" stroke-width="10" opacity=".85">
-          <polyline points="0,192 220,210 460,180 720,208 1000,188"/>
-          <polyline points="0,370 260,352 540,382 780,354 1000,374"/>
-        </g>
-      </svg>
-
-      <!-- 5) 영화 검은 띠 -->
+      <!-- 1) 영화 검은 띠 -->
       <div style="position:absolute;left:0;right:0;top:0;height:9.5vh;background:#000"></div>
       <div style="position:absolute;left:0;right:0;bottom:0;height:9.5vh;background:#000"></div>
 
-      <!-- 6) 섬광 (band보다 아래!) -->
-      <div class="flash" style="position:absolute;inset:0;background:radial-gradient(circle at 50% 48%,#ffffff 0%,#ffe680 30%,#ff1e3c 68%,#000000 100%);opacity:0"></div>
+      <!-- 2) 발사 순간 프리즘 섬광 (band 아래) -->
+      <div class="flash" style="position:absolute;inset:0;background:radial-gradient(circle at 50% 48%,#ffffff 0%,rgba(255,224,102,.85) 32%,rgba(255,30,60,.52) 68%,rgba(16,4,10,0) 100%);opacity:0"></div>
 
-      <!-- 7) 수묵 + 황금·진홍 사선 필살기 띠 (1.74~2.58, 섬광 위 레이어!) -->
-      <div class="band" style="position:absolute;left:-14vw;right:-14vw;bottom:14.5vh;padding:2.0vh 14vw;background:linear-gradient(90deg,transparent 0%,#080205 10%,#240812 50%,#080205 90%,transparent 100%);border-top:.45vh solid #ffd84d;border-bottom:.38vh solid #ff1e3c;box-shadow:0 0 30px rgba(255,216,77,.5);text-align:center;opacity:0;transform:rotate(-5deg) translateX(-115%)">
-        <div style="display:inline-flex;align-items:center;gap:1.4vw">
-          <span style="display:inline-block;padding:.35vh .95vw;background:linear-gradient(135deg,#ff1e3c,#ffd84d);border:.24vh solid #ffffff;color:#140308;font-size:min(4.0vh,5.4vw);line-height:1;letter-spacing:0;box-shadow:0 0 16px rgba(255,216,77,.8)">光</span>
-          <div style="text-align:left">
-            <div style="font-size:min(5.6vh,7.6vw);color:#ffffff;letter-spacing:.1em;line-height:1;text-shadow:.32vh .32vh 0 #ff1e3c,-.2vh -.2vh 0 #000,0 0 22px rgba(255,216,77,.95)">파이널 프리즘 버스터</div>
-            <div class="who" style="font-size:min(2.0vh,3.0vw);color:#ffe89c;letter-spacing:.16em;margin-top:.5vh;text-shadow:0 0 8px #000"></div>
-          </div>
-        </div>
+      <!-- 3) 기존 신화 스매시 톤의 사선 타이틀 띠 (0.62~2.45) -->
+      <div class="band" style="position:absolute;left:-14vw;right:-14vw;bottom:14vh;padding:2.0vh 14vw;background:linear-gradient(90deg,transparent 0%,rgba(22,6,14,.92) 12%,rgba(68,14,28,.94) 50%,rgba(22,6,14,.92) 88%,transparent 100%);border-top:.38vh solid #ffd84d;border-bottom:.32vh solid #ff1e3c;box-shadow:0 0 28px rgba(255,216,77,.42);text-align:center;opacity:0;transform:rotate(-4deg) translateX(-115%)">
+        <div style="font-size:min(5.6vh,7.4vw);color:#fffdf5;letter-spacing:.1em;line-height:1.05;text-shadow:0 0 18px rgba(255,216,77,.9),0 .3vh 0 #991028">👁️ 파이널 프리즘 버스터</div>
+        <div class="who" style="font-size:min(2.1vh,3.1vw);color:#ffe89c;letter-spacing:.15em;margin-top:.45vh;text-shadow:0 0 8px #000"></div>
       </div>`;
     document.body.appendChild(ui);
-    ui.hsbeta = ui.querySelector('.hsbeta');
-    ui.cutwrap = ui.querySelector('.cutwrap');
-    ui.cutimg = ui.querySelector('.cutimg');
-    ui.gstar = ui.querySelector('.gstar');
-    ui.gslash = ui.querySelector('.gslash');
-    ui.imp1 = ui.querySelector('.imp1');
-    ui.imp2 = ui.querySelector('.imp2');
-    ui.bf = ui.querySelector('.bf');
     ui.flash = ui.querySelector('.flash');
     ui.band = ui.querySelector('.band');
     ui.who = ui.querySelector('.who');
     return ui;
   }
 
-  function clearFilter(c) {
-    const cv = getCanvas?.();
-    if (cv && c?.filtered) { cv.style.filter = ''; c.filtered = false; }
+  function detachVisor(c) {
+    if (visor.parent) visor.parent.remove(visor);
+    if (c?.char?.body) { c.char.body.position.y = 0; c.char.body.rotation.x = 0; }
   }
 
   function hide(c) {
     grp.visible = false;
     beamGrp.visible = false;
-    clearFilter(c);
+    detachVisor(c);
     if (ui) ui.style.display = 'none';
   }
 
@@ -323,18 +335,11 @@ export function createPrismCut({ camera, fx, root, setCam, fitBg, stageShow, sta
     hide,
     start(c, label) {
       c.fired = false;
-      c.filtered = false;
+      c.visorOn = false;
       const o = overlay();
       if (o) {
         o.style.display = 'block';
         o.who.textContent = label || '';
-        o.hsbeta.style.opacity = '0';
-        o.cutwrap.style.opacity = '0';
-        o.gstar.style.opacity = '0';
-        o.gslash.style.opacity = '0';
-        o.imp1.style.opacity = '0';
-        o.imp2.style.opacity = '0';
-        o.bf.style.opacity = '0';
         o.flash.style.opacity = '0';
         o.band.style.opacity = '0';
       }
@@ -344,185 +349,193 @@ export function createPrismCut({ camera, fx, root, setCam, fitBg, stageShow, sta
       const ch = c.char, p = ch.group.position;
       const yaw = ch.group.rotation.y, f = Math.cos(yaw) >= 0 ? -1 : 1;
       const ret = D - 0.62;
-      const inStage = e >= WT_P.stage && e < ret;
+      const inStage = e >= WT_P.zoom && e < ret;
+
+      // 내 캐릭터 머리에 3D 광학 바이저 장착 (0.15~ret)
+      if (inStage && ch.head) {
+        if (visor.parent !== ch.head) ch.head.add(visor);
+        const popK = back(lin(e, WT_P.zoom, WT_P.zoom + 0.14));
+        visor.scale.setScalar(0.6 + 0.4 * popK);
+        const glint = visor.userData.glint;
+        const gk = Math.max(
+          spike(e, WT_P.zoom + 0.16, 0.04, 0.2, 0.9),
+          spike(e, WT_P.beam - 0.1, 0.06, 0.22, 1.35),
+        );
+        glint.material.opacity = Math.min(1, gk);
+        glint.scale.setScalar(0.18 + 0.58 * gk);
+        glint.material.rotation = e * 4.5;
+        visor.userData.slitMat.opacity = 0.72 + 0.28 * Math.sin(e * 38);
+      } else {
+        detachVisor(c);
+      }
 
       // ── 3D 전용 무대 & 조명 ──
       if (inStage) {
         grp.visible = true;
         stageShow.clear();
         stageShow.add(root);
-        const showChar = e < WT_P.cutin;
-        if (showChar) { stageShow.add(topOf(ch.group)); stageShow.add(topOf(ball)); }
-        else stageShow.add(topOf(ball));
+        stageShow.add(topOf(ch.group));
+        stageShow.add(topOf(ball));
 
-        stageLight.sky.set(showChar ? '#ffe6c4' : '#260812');
-        stageLight.ground.set(showChar ? '#361622' : '#080205');
-        stageLight.hi = showChar ? 1.65 : 0.7;
-        stageLight.sun.set(showChar ? '#fff0c8' : '#ffd84d');
-        stageLight.si = showChar ? 2.1 : 0.9;
-        stageLight.sunPos.set(1.4, 4.5, -f * 2.0);
+        const firing = e >= WT_P.beam;
+        stageLight.sky.set(firing ? '#fff2cc' : '#f4e0c8');
+        stageLight.ground.set(firing ? '#521828' : '#2a1220');
+        stageLight.hi = firing ? 2.1 : 1.65;
+        stageLight.sun.set(firing ? '#ffffff' : '#ffe6a8');
+        stageLight.si = firing ? 2.8 : 2.1;
+        stageLight.sunPos.set(1.5, 4.5, -f * 2.2);
 
-        const bg = showChar ? getBg() : null;
-        if (bg) fitBg(bg, 1.04 + 0.08 * lin(e, WT_P.stage, WT_P.cutin));
-        c.stage = { show: stageShow, bg: showChar ? (bg || fallbackBg) : darkBg, light: stageLight };
+        const bg = getBg();
+        if (bg) fitBg(bg, 1.03 + 0.09 * lin(e, WT_P.stage, ret));
+        c.stage = { show: stageShow, bg: bg || fallbackBg, light: stageLight };
 
-        // 0.14~0.88: 전방 가는 직선 예고선(Lux R 조준선!) + 3겹 프리즘 고리 응축
-        aimLine.visible = aimCore.visible = showChar;
-        chargeRings.forEach((m) => { m.visible = showChar; });
-        if (showChar) {
-          const rk = lin(e, WT_P.stage, WT_P.cutin);
-          const aimGrow = easeOut(lin(e, WT_P.stage, WT_P.stage + 0.18));
-          const pulse = 1 + Math.sin(e * 45) * 0.25;
-          aimLine.position.set(p.x, 1.04, p.z + f * 4.5);
-          aimLine.scale.set(pulse * (1 + rk * 1.4), aimGrow, pulse * (1 + rk * 1.4));
-          aimCore.position.set(p.x, 1.04, p.z + f * 4.5);
+        // 캐릭터 살짝 부양 + 발사 시 뒤로 살짝 반동
+        const lift = e >= WT_P.stage ? 0.18 * ease(lin(e, WT_P.stage, WT_P.stage + 0.35)) * (1 - lin(e, ret - 0.25, ret)) : 0;
+        const recoil = firing ? -0.14 * Math.exp(-(e - WT_P.beam) * 6) : 0;
+        ch.body.position.y = lift;
+        ch.body.rotation.x = recoil;
+
+        // 바닥 궤도 마법진
+        floor.visible = e >= WT_P.stage;
+        floor.position.set(p.x, 0.03, p.z);
+        floor.rotation.z = e * 1.4;
+        floor.scale.setScalar(0.3 + 0.8 * easeOut(lin(e, WT_P.stage, WT_P.stage + 0.35)));
+
+        // 0.50~1.92: 전방 가는 직선 예고선(조준선) + 3겹 황금·무지개 프리즘 고리 응축!
+        const aiming = e >= WT_P.stage && e < WT_P.beam;
+        aimOuter.visible = aimCore.visible = aiming;
+        chargeRings.forEach((m) => { m.visible = aiming; });
+        chargeOrb.visible = aiming;
+        if (aiming) {
+          const rk = lin(e, WT_P.stage, WT_P.beam);
+          const aimGrow = easeOut(lin(e, WT_P.stage, WT_P.stage + 0.22));
+          const hush = e >= WT_P.beam - 0.12 ? 0.35 : 1; // 발사 0.1초 전 숨 고르기 정적!
+          const pulse = (1 + Math.sin(e * 48) * 0.22) * hush;
+          const eyeY = 1.12 + lift;
+          aimOuter.position.set(p.x, eyeY, p.z + f * 6.0);
+          aimOuter.scale.set(pulse * (1 + rk * 1.5), aimGrow, pulse * (1 + rk * 1.5));
+          aimCore.position.set(p.x, eyeY, p.z + f * 6.0);
           aimCore.scale.set(pulse, aimGrow, pulse);
+
           chargeRings.forEach((m, i) => {
-            const k = easeOut(lin(e, WT_P.stage + i * 0.06, WT_P.stage + 0.34 + i * 0.06));
-            const squeeze = 1 - 0.32 * rk;
-            m.position.set(p.x, 1.04, p.z + f * (0.25 + i * 0.48 * (1 - 0.35 * rk)));
-            m.lookAt(p.x, 1.04, p.z + f * 5);
-            m.scale.setScalar((0.15 + 0.95 * k) * squeeze);
-            m.rotation.z = e * (i % 2 ? -3.4 : 3.4) + i;
+            const k = easeOut(lin(e, WT_P.stage + i * 0.07, WT_P.stage + 0.38 + i * 0.07));
+            const squeeze = 1 - 0.58 * ease(lin(e, WT_P.charge, WT_P.beam));
+            m.position.set(p.x, eyeY, p.z + f * (0.35 + i * 0.52 * squeeze));
+            m.lookAt(p.x, eyeY, p.z + f * 8);
+            m.scale.setScalar((0.18 + 0.95 * k) * squeeze);
+            m.rotation.z = e * (i % 2 ? -3.2 : 3.2) + i;
           });
+
+          chargeOrb.position.set(p.x, eyeY, p.z + f * 0.32);
+          chargeOrb.scale.setScalar(0.22 + 0.72 * rk * (e >= WT_P.beam - 0.12 ? 1.45 : 1));
+          chargeOrb.material.opacity = Math.min(1, rk * 1.4);
         }
 
-        // 떠다니는 황금 프리즘 빛 알갱이
+        // 1.92~2.58: 초거대 3D 프리즘 일직선 빔 발사!
+        const inBeam = e >= WT_P.beam && e < ret;
+        beamGrp.visible = inBeam;
+        if (inBeam) {
+          const tk = lin(e, WT_P.beam, ret);
+          const swell = easeOut(Math.min(1, tk / 0.11)) * (1 - 0.25 * lin(tk, 0.72, 1));
+          const pulse = 1 + Math.sin(e * 68) * 0.09;
+          const eyeY = 1.12 + lift;
+          beamGrp.position.set(p.x, eyeY, p.z + f * 6.6);
+          beamPrism.scale.set(swell * pulse * 1.05, 1, swell * pulse * 1.05);
+          beamGold.scale.set(swell * pulse, 1, swell * pulse);
+          beamCrimson.scale.set(swell * pulse, 1, swell * pulse);
+          beamCore.scale.set(swell * pulse, 1, swell * pulse);
+          muzzleStar.position.set(0, 0, -f * 6.25);
+          muzzleStar.scale.setScalar(1.4 + swell * 2.2);
+          muzzleStar.material.rotation = e * 6.5;
+
+          shockRings.forEach((m, i) => {
+            const rk = (tk * 2.9 + i * 0.25) % 1;
+            m.position.set(0, 0, -f * 6.2 + f * rk * 9.5);
+            m.rotation.z = e * (i % 2 ? -5 : 5);
+            m.scale.setScalar(0.7 + rk * 4.8);
+            m.material.opacity = (1 - rk) * 0.88;
+          });
+
+          if (!c.fired) {
+            c.fired = true;
+            fx.hit((emit) => {
+              emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.14, grow: 9.5, life: 0.38, speed: 0, up: 0, add: true });
+              emit({ tex: 'star4', n: 14, color: ['#ffffff', '#ffd84d', '#ff1e3c', '#42f0ff'], size: 0.16, grow: 5.5, life: 0.42, speed: 3.4, up: 0.4, add: true });
+              emit({ tex: 'dot', n: 26, color: ['#ffffff', '#ffd84d', '#ff1e3c', '#42f0ff'], size: 0.042, grow: 0.3, life: 0.48, speed: 5.2, up: 0.7, drag: 2.8, add: true });
+            }, [p.x, eyeY, p.z + f * 0.35], 3);
+          }
+        }
+
+        // 떠다니는 황금·프리즘 빛 알갱이
         for (let i = 0; i < MOTES; i++) {
           const s = motes[i];
-          const y = ((s.y + e * s.vy) % 2.55) + 0.05;
-          mPos[i * 3] = p.x + s.x + Math.sin(e * 2.2 + s.ph) * 0.14;
+          const y = ((s.y + e * s.vy) % 2.8) + 0.1;
+          mPos[i * 3] = p.x + s.x + Math.sin(e * 2.2 + s.ph) * 0.16;
           mPos[i * 3 + 1] = y;
-          mPos[i * 3 + 2] = p.z + s.z + Math.cos(e * 1.8 + s.ph) * 0.14;
+          mPos[i * 3 + 2] = p.z + s.z + Math.cos(e * 1.9 + s.ph) * 0.16;
         }
         mGeo.attributes.position.needsUpdate = true;
         mPts.visible = true;
       } else {
         grp.visible = false;
+        beamGrp.visible = false;
         c.stage = null;
       }
 
-      // ── 1.72~2.58: 초거대 진홍·황금·무지개 프리즘 빔 돌진! ──
-      const inBeam = e >= WT_P.beam + 0.07 && e < ret;
-      beamGrp.visible = inBeam;
-      if (inBeam) {
-        const tk = lin(e, WT_P.beam + 0.07, ret);
-        const swell = easeOut(Math.min(1, tk / 0.14)) * (1 - 0.25 * lin(tk, 0.72, 1));
-        const pulse = 1 + Math.sin(e * 62) * 0.08;
-        beamGrp.position.set(p.x, 1.02, p.z - f * 0.6);
-        beamOuter.scale.set(swell * pulse, 1, swell * pulse);
-        beamMid.scale.set(swell * pulse, 1, swell * pulse);
-        beamCore.scale.set(swell * pulse, 1, swell * pulse);
-        beamHalo.position.set(0, 0, f * (0.2 + easeIn(tk) * 1.9));
-        beamHalo.scale.setScalar(1.2 + swell * 2.4);
-        beamStar.position.copy(beamHalo.position);
-        beamStar.scale.setScalar(0.9 + swell * 1.9);
-        beamStar.material.rotation = e * 6;
-        shockRings.forEach((m, i) => {
-          const rk = (tk * 2.8 + i * 0.33) % 1;
-          m.position.set(0, 0, f * (-1.2 + rk * 3.4));
-          m.rotation.z = e * (i % 2 ? -4 : 4);
-          m.scale.setScalar(0.6 + rk * 5.2);
-          m.material.opacity = (1 - rk) * 0.9;
-        });
-        if (!c.fired) {
-          c.fired = true;
-          fx.hit((emit) => {
-            emit({ tex: 'star4', n: 12, color: ['#ffffff', '#ffd84d', '#ff1e3c', '#42f0ff'], size: 0.16, grow: 5.8, life: 0.36, speed: 3.0, up: 0.3, add: true });
-            emit({ tex: 'dot', n: 26, color: ['#ffffff', '#ffd84d', '#ff1e3c'], size: 0.04, grow: 0.3, life: 0.44, speed: 5.0, up: 0.8, drag: 3.0, add: true });
-          }, [p.x, 1.02, p.z], 3);
-        }
-      }
-
-      // ── 카메라 워크 ──
+      // ── 순수 3D 시네마틱 카메라 워크 ──
       const sh = (amp) => (Math.random() - 0.5) * amp;
       if (c.cam) {
-        if (e < WT_P.stage) {
-          const k = ease(e / WT_P.stage);
-          tA.set(p.x + f * 0.72, 1.12, p.z + f * (2.6 - k * 0.35));
-          tB.set(p.x, 1.02, p.z);
-          setCam(tA, tB, 46 - k * 5, k);
-        } else if (e < WT_P.cutin) {
-          const k = lin(e, WT_P.stage, WT_P.cutin);
-          tA.set(p.x + f * (0.55 - k * 0.38), 1.04 + k * 0.1, p.z + f * (2.75 - k * 0.55));
-          tB.set(p.x, 1.04, p.z);
-          setCam(tA, tB, 46 - k * 7, 1);
+        if (e < WT_P.zoom) {
+          const k = ease(e / WT_P.zoom);
+          tA.set(p.x + f * 0.45, 1.18, p.z + f * (2.2 - k * 1.1));
+          tB.set(p.x, 1.12, p.z);
+          setCam(tA, tB, 46 - k * 10, k);
+        } else if (e < WT_P.stage) {
+          // 0.15~0.50: 내 캐릭터 얼굴 + 진홍 광학 바이저 스냅 클로즈업!
+          const k = ease(lin(e, WT_P.zoom, WT_P.stage));
+          tA.set(p.x + f * (0.16 - k * 0.06), 1.14, p.z + f * (0.98 - k * 0.12));
+          tB.set(p.x, 1.12, p.z);
+          setCam(tA, tB, 34 - k * 3, 1);
+        } else if (e < WT_P.charge) {
+          // 0.50~1.55: 성층권 성당 로우 앵글 — 캐릭터 + 직선 예고선 + 회전 프리즘 고리
+          const k = ease(lin(e, WT_P.stage, WT_P.charge));
+          tA.set(p.x + f * (0.95 - k * 0.35), 0.92 + k * 0.24, p.z + f * (2.55 - k * 0.4));
+          tB.set(p.x, 1.12, p.z + f * 0.55);
+          setCam(tA, tB, 46 - k * 5, 1);
+        } else if (e < WT_P.beam) {
+          // 1.55~1.92: 바이저 정면 클로즈업 + 발사 직전 응축!
+          const k = ease(lin(e, WT_P.charge, WT_P.beam));
+          tA.set(p.x + f * (0.38 - k * 0.28), 1.24, p.z + f * (1.35 - k * 0.25));
+          tB.set(p.x, 1.24, p.z);
+          setCam(tA, tB, 38 - k * 6, 1);
         } else if (e < ret) {
-          const tk = Math.max(0, lin(e, WT_P.beam, ret));
-          const shake = tk > 0 ? 0.13 * (1 - tk * 0.45) : 0;
-          tA.set(p.x + sh(shake), 1.02 + sh(shake * 0.65), p.z + f * 2.15);
-          tB.set(p.x, 1.0, p.z - f * 1.4);
-          setCam(tA, tB, 54 - tk * 16, 1);
+          // 1.92~2.58: 초거대 3D 프리즘 빔 발사 — 캐릭터와 거대 광선이 한눈에 보이는 와이드 사선 3/4 앵글 + 반동!
+          const tk = lin(e, WT_P.beam, ret);
+          const shake = 0.09 * (1 - tk * 0.55);
+          tA.set(p.x + f * (2.65 + tk * 0.4) + sh(shake), 1.52 + sh(shake * 0.6), p.z + f * (2.85 + tk * 0.6));
+          tB.set(p.x, 1.15, p.z + f * 1.45);
+          setCam(tA, tB, 52 - tk * 6, 1);
         } else {
           const rk = 1 - ease(lin(e, ret, D - 0.3));
-          tA.set(p.x, 1.02, p.z + f * 2.15);
-          tB.set(p.x, 1.0, p.z);
-          setCam(tA, tB, 38, rk);
+          tA.set(p.x + f * 1.5, 1.28, p.z + f * 2.6);
+          tB.set(p.x, 1.12, p.z + f * 1.2);
+          setCam(tA, tB, 44, rk);
         }
       }
 
-      // ── 2D 일본 애니 작화 레이어 ──
+      // ── 2D 영화 띠 · 사선 타이틀 띠 · 발사 섬광 ──
       const o = overlay();
       if (!o) return;
-
-      o.hsbeta.style.opacity = e < WT_P.stage ? '0.92' : '0';
-
-      const inCutin = e >= WT_P.cutin && e < WT_P.beam;
-      if (inCutin) {
-        const snapIn = easeOut(lin(e, WT_P.cutin, WT_P.cutin + 0.08));
-        const stepT = Math.floor((e - WT_P.cutin) * 14) / 14;
-        const jx = e < WT_P.cutin + 0.12 || (e >= WT_P.glint && e < WT_P.glint + 0.12) ? Math.sin(stepT * 190) * 1.1 : 0;
-        const jy = e < WT_P.cutin + 0.12 || (e >= WT_P.glint && e < WT_P.glint + 0.12) ? Math.cos(stepT * 230) * 0.7 : 0;
-        o.cutwrap.style.opacity = '1';
-        o.cutwrap.style.transform = `translate(${((1 - snapIn) * -18 + jx).toFixed(2)}%, ${jy.toFixed(2)}%)`;
-        const invert = e >= WT_P.glint && e < WT_P.glint + 0.048;
-        o.cutimg.style.transform = `scale(${(1.04 + 0.1 * stepT).toFixed(3)})`;
-        o.cutimg.style.filter = invert
-          ? 'grayscale(1) invert(1) contrast(3.0) drop-shadow(0 0 12px #ffd84d)'
-          : 'contrast(1.14) saturate(1.16)';
-        const gk = spike(e, WT_P.glint, 0.02, 0.34, 1);
-        o.gstar.style.opacity = gk.toFixed(2);
-        o.gstar.style.transform = `translate(-50%,-50%) scale(${(0.2 + 1.2 * gk).toFixed(3)}) rotate(${(stepT * 26).toFixed(1)}deg)`;
-        const sk = spike(e, WT_P.glint, 0.015, 0.18, 1);
-        o.gslash.style.opacity = sk.toFixed(2);
-        o.gslash.style.transform = `rotate(-15deg) scaleX(${(0.15 + 0.95 * easeOut(lin(e, WT_P.glint - 0.015, WT_P.glint + 0.045))).toFixed(3)})`;
-      } else {
-        o.cutwrap.style.opacity = '0';
-      }
-
-      o.imp1.style.opacity = e >= WT_P.beam && e < WT_P.beam + 0.042 ? '1' : '0';
-      o.imp2.style.opacity = e >= WT_P.beam + 0.042 && e < WT_P.beam + 0.084 ? '1' : '0';
-
-      const inBf = e >= WT_P.beam + 0.07 && e < ret;
-      if (inBf) {
-        const tk = lin(e, WT_P.beam + 0.07, ret);
-        const pop = easeOut(Math.min(1, tk / 0.1));
-        const stepB = Math.floor((e - WT_P.beam) * 16);
-        const sy = 0.65 + pop * 0.5 + (stepB % 2 ? 0.08 : -0.05);
-        o.bf.style.opacity = (1 - lin(tk, 0.66, 0.98)).toFixed(2);
-        o.bf.style.transform = `scaleY(${sy.toFixed(3)})`;
-      } else {
-        o.bf.style.opacity = '0';
-      }
-
       o.flash.style.opacity = Math.max(
-        spike(e, WT_P.cutin, 0.01, 0.09, 0.42),
-        spike(e, WT_P.glint, 0.01, 0.1, 0.38),
-        spike(e, ret, 0.03, 0.18, 0.68),
+        spike(e, WT_P.stage, 0.02, 0.12, 0.35),
+        spike(e, WT_P.beam, 0.02, 0.22, 0.88),
+        spike(e, ret, 0.03, 0.18, 0.55),
       ).toFixed(2);
 
-      const b0 = 1.74, b1 = ret;
-      const inK = easeOut(lin(e, b0, b0 + 0.09)), outK = ease(lin(e, b1 - 0.09, b1));
+      const b0 = 0.62, b1 = 2.48;
+      const inK = easeOut(lin(e, b0, b0 + 0.12)), outK = ease(lin(e, b1 - 0.12, b1));
       o.band.style.opacity = e > b0 && e < b1 ? '1' : '0';
-      o.band.style.transform = `rotate(-5deg) translateX(${(1 - inK) * -108 + outK * 112 + (e - b0) * 3.2}%)`;
-
-      const cv = getCanvas?.();
-      if (cv) {
-        let filt = '';
-        if (e < WT_P.stage) filt = 'grayscale(1) contrast(2.2)';
-        if (filt) { cv.style.filter = filt; c.filtered = true; }
-        else if (c.filtered) { cv.style.filter = ''; c.filtered = false; }
-      }
+      o.band.style.transform = `rotate(-4deg) translateX(${(1 - inK) * -108 + outK * 112 + (e - b0) * 1.8}%)`;
       void dt;
     },
   };
