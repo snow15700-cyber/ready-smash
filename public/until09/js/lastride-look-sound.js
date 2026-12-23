@@ -1,6 +1,6 @@
 /* ❄️ 마지막 퇴근길 — 소리 (모두 Web Audio 합성음, docs/dev/commute/lastride.md 12-5)
    계속 나는 소리(엔진·바퀴·바람·히터·라디오 잡음)는 장면별 숫자표 MIX, 한 번 나는 소리는 아래 함수들.
-   노래 파일이 오면 SONG.url에 주소만 적으면 됨(라디오 소리로 걸러짐). */
+   노래는 옛 녹음 한 곡을 라디오 소리로 걸러 틂. */
 window.LRSound = (() => {
 'use strict';
 /* wind 바람 · howl 바람 우는 소리 · road 바퀴 · heat 히터 · hiss 라디오 잡음 · hum 편의점 냉장고 */
@@ -16,8 +16,10 @@ const MIX = {
     store:  { wind: .45, howl: .25, road: 0,   heat: .5,  hiss: 0,   hum: .8 },
     last:   { wind: .95, howl: .8,  road: .45, heat: .35, hiss: 0,   hum: 0 }
 };
-const SONG = { url: null, vol: { city: .32, out: .22, cross: .14, bridge: .07 } }; // 노래 한 곡(라디오). 파일이 오면 url만 적기. 장면이 갈수록 멀어지고, 다리에서 cut()으로 끊기면 끝
-let ac, out, bed, fx, meter, N, L = null, cur = 'city', muted = false, hushed = false, radioUntil = 0, wip = -1, joint = 0, horn = 0, song = null, simT = 0, boil = 0;
+const SONG = { // Love's Old Sweet Song(1884). 권리가 풀린 옛 녹음, 출처·권리 = docs/dev/commute/lastride-music-prompts.md
+    url: 'audio/song-' + (/[?&]song=2/.test(location.search) ? 'morgan-1904' : 'baker-1913') + '.mp3', coda: 'audio/song-trio-1911.mp3', // ?song=2 = 다른 가수와 비교
+    vol: { city: .38, out: .28, cross: .24, bridge: .20 }, codaVol: .30 }; // 라디오: 장면이 갈수록 멀어지고, 다리에서 cut()으로 끊기면 끝 · coda: 엔딩 ①·②·④의 연주
+let ac, out, bed, fx, meter, N, L = null, cur = 'city', muted = false, hushed = false, radioUntil = 0, wip = -1, joint = 0, horn = 0, song = null, coda = null, simT = 0, boil = 0;
 try { muted = localStorage.getItem('lastride_muted_v1') === '1'; } catch (e) {}
 
 const gain = (v, to) => { const g = ac.createGain(); g.gain.value = v; g.connect(to || bed); return g; };
@@ -43,16 +45,24 @@ function start() { // 처음 누른 순간에 부름
     { const g = L.hum = gain(0); osc('sine', 100, g); osc('sine', 200.6, gain(.4, g)); osc('triangle', 50, gain(.5, g)); }
     ac.onstatechange = null; scene(cur);
 }
-let held = false; const hold = on => { held = on; if (!ac) return; if (on) { ac.suspend(); song && song.el.pause(); } else { ac.resume(); song && song.el.play().catch(() => {}); } }; // 세로로 돌려 멈춘 동안
-document.addEventListener('visibilitychange', () => { if (ac) { if (document.hidden) { ac.suspend(); song && song.el.pause(); } else if (!held) { ac.resume(); song && song.el.play().catch(() => {}); } } });
+let held = false; const hold = on => { held = on; if (!ac) return; on ? ac.suspend() : ac.resume(); }; // 세로로 돌려 멈춘 동안
+document.addEventListener('visibilitychange', () => { if (ac) { if (document.hidden) ac.suspend(); else if (!held) ac.resume(); } });
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, start, { capture: true });
 
 function scene(n) {
-    cur = n; hushed = false; wip = -1; joint = 0; horn = 4; radioUntil = 0; if (!L) return; glide(out.gain, muted ? 0 : 0.9, .2);
+    cur = n; hushed = false; wip = -1; joint = 0; horn = 4; radioUntil = 0; if (!L) return; stopCoda(.3); glide(out.gain, muted ? 0 : 0.9, .2);
     const v = SONG.url && SONG.vol[n]; if (!v) return stopSong(.8); if (n === 'city') stopSong(.3);
-    if (!song) { const el = new Audio(SONG.url), src = ac.createMediaElementSource(el), g = gain(0, out); src.connect(filt('highpass', 380, .7, filt('lowpass', 3000, .8, g))); el.play().catch(() => {}); song = { el, g }; }
+    if (!song) { const g = gain(0, out); song = { g }; spin(song, SONG.url, filt('highpass', 380, .7, filt('lowpass', 3000, .8, g)), 0); }
 }
-function stopSong(s) { if (!song) return; const o = song; song = null; glide(o.g.gain, 0, s); setTimeout(() => o.el.pause(), s * 5000); }
+/* 노래는 통째로 읽어 틀기(아이폰은 누르지 않은 때의 <audio> 재생을 막음). 끝나면 6초 쉬고 다시 */
+const singer = document.getElementById('singer'); if (singer && /morgan/.test(SONG.url)) singer.textContent = 'Corinne Morgan 1904';
+const load = u => fetch(u).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).then(b => new Promise((ok, no) => ac.decodeAudioData(b, ok, no))).catch(() => null);
+async function spin(o, url, to, gap) {
+    const b = o.buf || (o.buf = await load(url)); if (!b || o.off) return; const s = o.src = ac.createBufferSource(); s.buffer = b; s.connect(to); o.t0 = ac.currentTime + gap; s.start(o.t0); s.onended = () => { if (!o.off && o === song) spin(o, url, to, 6); };
+}
+const drop = (o, s) => { o.off = 1; glide(o.g.gain, 0, s); if (o.src) o.src.stop(ac.currentTime + s * 5); };
+function stopSong(s) { if (song) { drop(song, s); song = null; } }
+function stopCoda(s) { if (coda) { drop(coda, s); coda = null; } }
 /* 매 프레임: 빠르기·장면에 맞춰 계속 나는 소리의 크기를 옮김 */
 function update(st) {
     if (!L || hushed) return; const m = MIX[cur], v = st.v / 13, t = st.t, now = ac.currentTime, dt = Math.max(0, t - simT); simT = t;
@@ -82,7 +92,8 @@ function farHorn() { const p = ac.createStereoPanner ? ac.createStereoPanner() :
 const on = f => (...a) => { if (ac && ac.state === 'running' && !hushed) f(...a); };
 const api = {
     hold,
-    SONG, get song() { return song && { t: song.el.currentTime, paused: song.el.paused, g: song.g.gain.value }; },
+    SONG, get song() { const f = o => o && o.t0 != null ? { t: +(ac.currentTime - o.t0).toFixed(1), g: +o.g.gain.value.toFixed(3) } : null; return { radio: f(song), coda: f(coda), state: ac && ac.state }; },
+    coda() { if (!L || coda) return; stopSong(.5); const o = coda = { g: gain(0, meter) }; glide(o.g.gain, muted ? 0 : SONG.codaVol, 2.5); spin(o, SONG.coda, filt('highpass', 150, .7, filt('lowpass', 4200, .7, o.g)), 0); }, // 다른 소리가 꺼져도(hush) 이어짐
     msg: on(() => { for (const k of [0, .16]) { tone('sine', 168, 0, .05, .01, .09, k); burst('lowpass', 420, 2, .05, .01, .08, k, 0, 1); } tone('sine', 784, 0, .035, .006, .3, .02); tone('sine', 1175, 0, .026, .006, .45, .11); }), // 거치대에서 드르륵 + 알림
     send: on(() => tone('sine', 520, 900, .035, .01, .13)),
     key: on(() => burst('bandpass', 2600 + Math.random() * 700, 2, .10, .001, .03)),
@@ -124,7 +135,7 @@ const api = {
     stall: on(() => { for (let i = 0; i < 6; i++) thump(.07 - i * .009, 48 - i * 3, i * (.17 + i * .03)); }),                                                                                                             // 시동이 꺼지며 털털
     hush: () => { if (!L) return; hushed = true; glide(out.gain, 0, 1.2); },
     scene, update, start,
-    get muted() { return muted; }, mute(m) { muted = m; try { localStorage.setItem('lastride_muted_v1', m ? '1' : '0'); } catch (e) {} if (out && !hushed) glide(out.gain, m ? 0 : .9, .05); },
+    get muted() { return muted; }, mute(m) { muted = m; try { localStorage.setItem('lastride_muted_v1', m ? '1' : '0'); } catch (e) {} if (out && !hushed) glide(out.gain, m ? 0 : .9, .05); if (coda) glide(coda.g.gain, m ? 0 : SONG.codaVol, .05); },
     level() { if (!meter) return null; const d = new Float32Array(2048); meter.getFloatTimeDomainData(d); let s = 0, p = 0; for (const x of d) { s += x * x; p = Math.max(p, Math.abs(x)); } return [Math.sqrt(s / 2048), p]; },
     get state() { return ac ? ac.state : 'none'; }
 };

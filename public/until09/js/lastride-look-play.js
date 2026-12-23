@@ -352,7 +352,7 @@ async function endingRoom() {
         for (const l of c.lines) { if (l.draft === 'me') { tw({ phB: 1 }, .3); await wait(1); } if (l.draft) await draft(l); else await speak(l); }
         await wait(1); tw({ phA: 0 }, .5); await wait(2.4); tw({ phB: 0 }, .5); tw({ off: 1.01 }, 3); await wait(3);
     }
-    tw({ white: 1 }, 7); await wait(6.4); await fade(true, true); A.hush(); await wait(1.6);
+    tw({ white: 1 }, 7); A.coda(); await wait(6.4); await fade(true, true); A.hush(); await wait(1.6);
     $('quote').classList.add('ink'); await closing(E, arrived());
 }
 const arrived = () => `${String(G.arr / 60 | 0).padStart(2, '0')}:${String(G.arr % 60).padStart(2, '0')} 도착 — 우리에게 남은 시간 ${1440 - G.arr}분`;
@@ -369,7 +369,7 @@ async function endingTable() {
     for (const m of mine) { await wait(1); await send(m.text, true); } await wait(2); phoneUp(false); $('reply').classList.remove('on'); tw({ phA: 0 }, 1.5); await wait(1.4);
     tw({ yaw: .06, pitch: -.60, fwd: .24 }, 5); await wait(2.4); A.dish(); await wait(6);                                    // 내 밥에 계란말이가 하나 더
     tw({ lamp: .30 }, .12); await wait(.3); tw({ lamp: .8 }, .1); await wait(.18); tw({ lamp: .35 }, .1); await wait(.5); tw({ lamp: 1 }, .5); await wait(2);  // 전등이 깜빡였다가 돌아옴
-    tw({ yaw: 0, pitch: -.20, fwd: .02 }, 7); tw({ fr: .5 }, 6); await wait(4); tw({ white: 1 }, 7); await wait(6.4); await fade(true, true); A.hush(); await wait(1.6);
+    tw({ yaw: 0, pitch: -.20, fwd: .02 }, 7); tw({ fr: .5 }, 6); await wait(4); tw({ white: 1 }, 7); A.coda(); await wait(6.4); await fade(true, true); A.hush(); await wait(1.6);
     $('quote').classList.add('ink'); await closing(E, arrived());
 }
 const cam0 = () => innerWidth > innerHeight ? -.10 : 0;                         // 가로 화면은 폰에 가리지 않게 살짝 비켜 봄
