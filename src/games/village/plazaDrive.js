@@ -30,7 +30,7 @@ let me = null; // 운전하는 나 (광장 캐릭터는 숨김, 한 번 만들�
 export function plazaTrip({ way, id, look, onEnd }) {
   shutNo++; const out = way === 'out', view = plazaApi.view, cam = world.camera, car = rideCar(id), wb = car.axle * 2 * K, seat = createSeat(me ||= makeCharacter('#e0333c'));
   applyLook(me, look); me.group.traverse((o) => { if (o.isMesh) o.castShadow = false; }); me.setTag?.(null);
-  view.root.add(car.g, me.group); seat.on(car); const haze = CROSS ? createHaze(world.scene, SHAPE.plaza, () => [car.g, me.group]) : null; let mist = out ? 0 : 1;
+  view.root.add(car.g, me.group); seat.on(car); const haze = CROSS ? createHaze(world.scene, SHAPE.plaza, [-1, 0, -GATE_X], () => [car.g, me.group]) : null; let mist = out ? 0 : 1;
   // 뒷바퀴 자리 길: 차고 안 ↔ 앞으로 나와 반 바퀴 ↔ 다리
   const deck = []; for (let x = TURN_X - 2; x > FAR_X[way]; x -= 2) deck.push([x, farBridgeAt(x)[2] + (CROSS ? (out ? 1 : -1) * SHAPE.plaza[0] * ss((-59 - x) / 7) : 0)]); // 다리에선 오른쪽 차선으로 (중앙선을 밟지 않게)
   const pts = out ? [[IN_X - wb / 2, IN_Z], [TURN_X - 1, IN_Z], ...bend([TURN_X, IN_Z], [1, 0], [TURN_X, Z], [-1, 0], 3.6), ...deck]

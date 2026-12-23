@@ -40,14 +40,14 @@ function paintRoad(night, tiles = 1) { // 무늬 한 칸(점선 간격)을 tiles
   return c;
 }
 let roadTex = null;
-function roadMesh(shape) {
+function roadMesh(shape, edge) { // edge = 다리 시작 [x, z 방향, 거리]: 그 안쪽(다리 위)에만 그림 → 다리에 오르기 전 돌길 위엔 도로가 안 보임
   const [sx, ox] = fit(shape);
   roadTex ||= [0, 1].map((n) => { const t = new THREE.CanvasTexture(paintRoad(n)); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; });
   const G = new THREE.PlaneGeometry(RO.x1 - RO.x0, RO.z1 - RO.z0, 1, 48).rotateX(-Math.PI / 2).translate((RO.x0 + RO.x1) / 2, RO.y, (RO.z0 + RO.z1) / 2);
-  const m = new THREE.Mesh(G, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { day: { value: roadTex[0] }, dark: { value: roadTex[1] }, night: { value: 0 }, a: { value: 0 }, ph: { value: 0 } },
+  const m = new THREE.Mesh(G, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { day: { value: roadTex[0] }, dark: { value: roadTex[1] }, night: { value: 0 }, edge: { value: new THREE.Vector3(...edge) }, free: { value: 0 }, a: { value: 0 }, ph: { value: 0 } },
     // 깊이만 멀수록 앞으로 당김 → 굽은 다리 바닥이 뚫고 올라오지 않고, 차는 그대로 앞에 보임
-    vertexShader: `varying vec2 q; void main(){ q = position.xz; vec4 v = modelViewMatrix * vec4(position.x * ${sx.toFixed(4)} + ${ox.toFixed(4)}, position.yz, 1.0); gl_Position = projectionMatrix * v; float d = -v.z; d = min(d - 0.12, 9.0 + (d - 9.0) * 0.6); vec4 c = projectionMatrix * vec4(v.xy, -max(d, 0.05), 1.0); if (v.z < -0.1) gl_Position.z = c.z / c.w * gl_Position.w; }`,
-    fragmentShader: `uniform sampler2D day, dark; uniform float night, a, ph; varying vec2 q; void main(){ vec2 u = vec2((q.x - ${RO.x0.toFixed(2)}) / ${(RO.x1 - RO.x0).toFixed(2)}, (q.y - ph) / ${RO.p.toFixed(1)}); vec4 c = mix(texture2D(day, u), texture2D(dark, u), night); c.a *= a * (1.0 - smoothstep(0.0, 1.0, (-q.y - 1.0) / ${(RO.far - 1).toFixed(1)})); gl_FragColor = c;\n#include <colorspace_fragment>\n}` }));
+    vertexShader: `uniform vec3 edge; varying vec2 q; varying float on; void main(){ q = position.xz; vec4 P = vec4(position.x * ${sx.toFixed(4)} + ${ox.toFixed(4)}, position.yz, 1.0), v = modelViewMatrix * P; on = dot((modelMatrix * P).xz, edge.xy) - edge.z; gl_Position = projectionMatrix * v; float d = -v.z; d = min(d - 0.12, 9.0 + (d - 9.0) * 0.6); vec4 c = projectionMatrix * vec4(v.xy, -max(d, 0.05), 1.0); if (v.z < -0.1) gl_Position.z = c.z / c.w * gl_Position.w; }`,
+    fragmentShader: `uniform sampler2D day, dark; uniform float night, a, ph, free; varying vec2 q; varying float on; void main(){ vec2 u = vec2((q.x - ${RO.x0.toFixed(2)}) / ${(RO.x1 - RO.x0).toFixed(2)}, (q.y - ph) / ${RO.p.toFixed(1)}); vec4 c = mix(texture2D(day, u), texture2D(dark, u), night); c.a *= a * smoothstep(0.0, 0.6, on + free) * (1.0 - smoothstep(0.0, 1.0, (-q.y - 1.0) / ${(RO.far - 1).toFixed(1)})); gl_FragColor = c;\n#include <colorspace_fragment>\n}` }));
   m.frustumCulled = false; m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.renderOrder = 900.5; m.userData.noBake = true; m.visible = false; return m;
 }
 function roadLayer(night, from, to) { // 막에 까는 같은 도로: 고정 카메라(crossCam)로 본 모양을 matrix3d로, 흐름은 transform만
@@ -67,8 +67,8 @@ function shade() { // 안개 속에서 차가 떠 보이지 않게 바퀴 밑 �
   if (!shadeTex) { const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d'); g.scale(1, 2); const r = g.createRadialGradient(32, 32, 8, 32, 32, 31); r.addColorStop(0, 'rgba(20,28,48,1)'); r.addColorStop(1, 'rgba(20,28,48,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); shadeTex = new THREE.CanvasTexture(c); }
   const m = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 5.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: shadeTex, transparent: true, depthWrite: false, fog: false, opacity: 0 })); m.position.y = 0.06; m.renderOrder = 901; m.userData.noBake = true; return m;
 }
-export function createHaze(scene, shape, cars, lights = () => []) {
-  const col = new THREE.Color(), keep = { c: new THREE.Color(), n: 0, f: 0 }; let k = 0, on = false, spared = [], blob = null; const road = roadMesh(shape), was = new THREE.Vector3(); scene.add(road);
+export function createHaze(scene, shape, edge, cars, lights = () => []) {
+  const col = new THREE.Color(), keep = { c: new THREE.Color(), n: 0, f: 0 }; let k = 0, on = false, spared = [], blob = null; const road = roadMesh(shape, edge), was = new THREE.Vector3(); scene.add(road);
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { color: { value: col }, dist: { value: 100 }, a: { value: 0 } },
     vertexShader: 'uniform float dist; void main(){ gl_Position = projectionMatrix * vec4(position.x / projectionMatrix[0][0] * dist, position.y / projectionMatrix[1][1] * dist, -dist, 1.0); }',
     fragmentShader: 'uniform vec3 color; uniform float a; void main(){ gl_FragColor = vec4(color, a);\n#include <colorspace_fragment>\n}' }));
@@ -86,7 +86,7 @@ export function createHaze(scene, shape, cars, lights = () => []) {
   return {
     set(t, night) { // t = 0 맑음 ~ 1 다 덮임
       k = ss(t); if (k < 0.002) k = 0; wall.visible = k > 0; over(k); road.visible = k > 0; const at = cars()[0].position, go = at.distanceTo(was); was.copy(at); if (!hold && go < 3) flow.p = (flow.p + go) % RO.p; if (!k) { if (spared.length) free(); return; }
-      if (!spared.length) spare(); col.copy(color(night)); wall.material.uniforms.a.value = ss(k * 1.35); blob.material.opacity = 0.42 * k; road.material.uniforms.a.value = RO.a * ss(k * 1.7 - 0.5); road.material.uniforms.night.value = night;
+      if (!spared.length) spare(); col.copy(color(night)); wall.material.uniforms.a.value = ss(k * 1.35); blob.material.opacity = 0.42 * k; road.material.uniforms.a.value = RO.a * ss(k * 1.7 - 0.5); road.material.uniforms.night.value = night; road.material.uniforms.free.value = 60 * ss((k - 0.88) / 0.12); /* 다 덮이면 막과 똑같게 끝까지 */
     },
     dispose() { k = 0; free(); over(0); for (const o of [road]) { o.removeFromParent(); o.geometry.dispose(); o.material.dispose(); } wall.removeFromParent(); wall.geometry.dispose(); wall.material.dispose(); scene.onBeforeRender = b0; scene.onAfterRender = a0; },
   };
