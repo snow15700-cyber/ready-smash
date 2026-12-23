@@ -11,11 +11,9 @@ import { hud } from '../../ui/hud.js';
 import { playUI } from '../../audio.js';
 import { FURNITURE } from './furniture.js';
 import { FURN_MAX, FURN_PRICE, STARTER, SETS, SURF_PRICE } from './rules.js';
-import { NEW_FURNITURE } from './furnitureNew.js';
+import { FURN_CATS, furnThumb } from './furnCats.js';
 import { WALLPAPERS, FLOORS } from './surfaces.js';
 import { aim, buildFor, disposeTree, makeStage, shootOne } from './furnStage.js';
-
-const THUMB_FILES = import.meta.glob('../../thumbs/furn/*.webp', { eager: true, query: '?no-inline', import: 'default' });
 
 const css = `
 #furnshop { position: fixed; inset: 0; z-index: 80; display: none; align-items: center; justify-content: center; background: rgba(8,16,34,.55); font-family: 'Pretendard Variable', system-ui, sans-serif; color: #fff; }
@@ -108,7 +106,6 @@ const PACKS = {
 };
 const isPack = (id) => Object.hasOwn(PACKS, id || '');
 const byId = Object.fromEntries(FURNITURE.map((f) => [f.id, f]));
-const NEW_IDS = new Set(NEW_FURNITURE.map((f) => f.id));
 const surfById = Object.fromEntries([...WALLPAPERS.map((w) => [w.id, { ...w, kind: 'w' }]), ...FLOORS.map((f) => [f.id, { ...f, kind: 'f' }])]);
 const isSurf = (id) => !!surfById[id];
 const isLim = (id) => (isPack(id) ? !!PACKS[id].lim : byId[id]?.set === 'winter'); // ❄️ 겨울 한정 상품 (12/21 사용자)
@@ -117,14 +114,15 @@ const packSum = (id) => PACKS[id].items.reduce((a, f) => a + (FURN_PRICE[f] || 0
 const packHad = (id, F) => (id === PACK ? !!F?.starter : !!F?.sets?.includes(id));
 const nameOf = (id) => (isPack(id) ? PACKS[id].name : isSurf(id) ? `${surfById[id].kind === 'w' ? '🎨' : '🪵'} ${surfById[id].name}` : `${byId[id].icon} ${byId[id].name}`);
 
-// 분류 탭 (12/21 C안) — 묶음 카드는 자기 탭에도 한 번 더
+// 분류 탭 (12/21 C안) — 가구 분류는 furnCats.js(집 꾸미기와 같이 씀) · 묶음 카드는 자기 탭에도 한 번 더
+const cat = (k) => FURN_CATS.find((c) => c.k === k);
 const TABS = [
   { k: 'pack', name: '🎁 묶음', ids: [PACK, 'set_pong', 'set_winter'], tip: '🎁 묶음은 한 사람 한 번만 살 수 있어요 · 따로 사는 것보다 싸요.' },
-  { k: 'base', name: '🏠 기본', ids: FURNITURE.filter((f) => !NEW_IDS.has(f.id) && !f.show).map((f) => f.id) },
-  { k: 'life', name: '🛋️ 생활', ids: FURNITURE.filter((f) => NEW_IDS.has(f.id) && !f.set && !f.show).map((f) => f.id) },
-  { k: 'pong', name: '🏓 탁구장', ids: ['set_pong', ...FURNITURE.filter((f) => f.set === 'pong').map((f) => f.id)], tip: '🏓 세트로 사면 싸요.' },
-  { k: 'winter', name: '❄️ 겨울', lim: true, ids: ['set_winter', ...FURNITURE.filter((f) => f.set === 'winter').map((f) => f.id)], tip: '❄️ <b>겨울 한정 상품</b>이에요 — 겨울 동안만 팔아요. 세트로 사면 싸요.' },
-  { k: 'show', name: '🏆 전시', ids: FURNITURE.filter((f) => f.show).map((f) => f.id), tip: '🏆 집에 놓으면 내 기록이 저절로 채워져요.' },
+  cat('base'),
+  cat('life'),
+  { ...cat('pong'), ids: ['set_pong', ...cat('pong').ids], tip: '🏓 세트로 사면 싸요.' },
+  { ...cat('winter'), lim: true, ids: ['set_winter', ...cat('winter').ids], tip: '❄️ <b>겨울 한정 상품</b>이에요 — 겨울 동안만 팔아요. 세트로 사면 싸요.' },
+  { ...cat('show'), tip: '🏆 집에 놓으면 내 기록이 저절로 채워져요.' },
   { k: 'wall', name: '🎨 벽지', ids: WALLPAPERS.map((w) => w.id), tip: '🎨 한 번 사면 모든 방에 몇 번이든 붙여요.' },
   { k: 'floor', name: '🪵 바닥', ids: FLOORS.map((f) => f.id), tip: '🪵 한 번 사면 모든 방에 몇 번이든 깔아요.' },
 ];
@@ -133,7 +131,7 @@ const tabOf = (id) => TABS.find((t) => t.ids.includes(id))?.k || 'pack';
 let el = null, cur = PACK, tab = 'pack', sure = false, busy = false, again = null; // again = 방금 산 가구 (다음은 한 번에)
 let fSt = 'idle'; // 가진 가구: 'load' 불러오는 중 · 'ok' · 'err' 서버 안 됨(123 실행 전 등)
 const thumbs = {}; // 그림 파일이 없을 때 그 자리에서 찍은 그림 (한 번 찍으면 계속 씀)
-const thumbOf = (id) => THUMB_FILES[`../../thumbs/furn/${id}.webp`] || thumbs[id] || '';
+const thumbOf = (id) => furnThumb(id) || thumbs[id] || '';
 
 /* ── 3D 미리보기: 그림판은 처음 열 때 한 번 만들고 계속 씀(닫으면 그리기만 멈춤) */
 let ren = null, st = null, shown = null, raf = 0, yaw = -0.5, drag = null, idleAt = 0, swingDir = 1;
