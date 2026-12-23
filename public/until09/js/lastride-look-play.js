@@ -101,7 +101,7 @@ async function blackout() { S.dark = 1; A.blackout(); await wait(2.2); }        
 
 /* 자막: radio 라디오 · say 통화 · think 속마음 */
 let subN = 0;
-function sub(t, kind = 'radio', sec = 0) { const n = ++subN; if (t) { $('sub').textContent = t; $('sub').className = kind; } $('sub').classList.toggle('on', !!t); if (t && sec) wait(sec).then(() => n === subN && sub('')); }
+function sub(t, kind = 'radio', sec = 0) { const n = ++subN; if (t) { const el = $('sub'), w = kind === 'say' && /^(.+?)  (?=\S)/.exec(t); el.textContent = w ? t.slice(w[0].length) : t; if (w) { const i = document.createElement('i'); i.textContent = w[1]; el.prepend(i, '  '); } el.className = kind; } /* 말하는 사람 이름은 흐리게: '그  그런 말 하지 마'가 '그 그런'으로 안 읽히게 */ $('sub').classList.toggle('on', !!t); if (t && sec) wait(sec).then(() => n === subN && sub('')); }
 
 /* 대본의 답장 묶음: 입력 중 → 문자 */
 async function replies(list, w = who) {
