@@ -133,7 +133,7 @@ let storyHintN = 0;
 function storyWho() {
     if (!storySel) return;
     const l = lastrideHints(window.Smash ? Smash.ends : []);
-    document.getElementById('lobbyWho').textContent = l.length ? `못 본 엔딩 힌트 · “${l[storyHintN % l.length]}”` : '내일이 오지 않는 저녁, 너에게 가는 길';
+    document.getElementById('lobbyWho').textContent = l.length ? `못 본 엔딩 힌트 · “${l[storyHintN % l.length]}”` : '내일이 오지 않는 저녁, 그에게 가는 길';
 }
 setInterval(() => { if (storySel && gameState === 'LOBBY') { storyHintN++; storyWho(); } }, 5000);
 function selectStory() {

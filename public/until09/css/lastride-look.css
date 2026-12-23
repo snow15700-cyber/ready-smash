@@ -65,7 +65,7 @@ html, body { height: 100%; background: #07090f; overflow: hidden; font-family: '
 #sub { position: fixed; left: 50%; top: max(calc(var(--top) + 112 * var(--u)), calc(var(--mb, 0px) + 8px)); transform: translateX(-50%); width: max-content; max-width: min(78vw, 46em); text-align: center; line-height: 1.4; font-size: max(15px, calc(29 * var(--u))); padding: .28em .8em; border-radius: .5em; background: rgba(8, 10, 18, .5); opacity: 0; transition: opacity .6s; word-break: keep-all; pointer-events: none; }
 #sub { white-space: pre-wrap; }
 #sub.on { opacity: 1; }
-#sub.radio { color: #ffd9a3; } #sub.say { color: #fff; } #sub.think { color: #cfdcf2; font-style: italic; }
+#sub.radio { color: #ffd9a3; } #sub.say { color: #fff; } #sub.say i { font-style: normal; font-size: .82em; opacity: .6; } #sub.think { color: #cfdcf2; font-style: italic; }
 #spots button { position: fixed; background: none; border: 2px solid transparent; border-radius: 10px; cursor: pointer; font: inherit; color: #fff; padding: 0; }
 #spots button:hover, #spots button:focus-visible { border-color: #ffd08a; box-shadow: 0 0 26px rgba(255, 200, 120, .45); outline: none; }
 #spots span { position: absolute; left: 50%; top: calc(100% + 8px); transform: translateX(-50%); width: max-content;  font-size: max(14px, calc(25 * var(--u))); line-height: 1.25; word-break: keep-all; padding: .35em .75em; border-radius: 99px; background: rgba(12, 14, 22, .84); border: 1px solid rgba(255, 208, 138, .5); }
