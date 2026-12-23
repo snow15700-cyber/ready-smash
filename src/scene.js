@@ -679,6 +679,8 @@ export function createWorld(canvas) {
     });
     return Promise.all([renderer.compileAsync(g, camera, scene).catch(() => {}), up]);
   }
+  // 광장에 곧 나올 것 하나(obj)만 뒤에서 미리 준비 — 장면에 안 넣고 셰이더만 (🐋 대어잡이 새 배가 나타날 때, plazaBoat.js)
+  const warmObjects = (obj) => (renderer.compileAsync ? renderer.compileAsync(obj, camera, scene).catch(() => {}) : Promise.resolve());
   let ballPrevY = 0, ballPrevVy = 0;
 
   const crowd = createCrowd(scene, makeCharacter); // 관중석 (관전 4단계): 관중도 선수와 같은 캐릭터
@@ -919,6 +921,7 @@ export function createWorld(canvas) {
     },
     setArena,
     warmArena,
+    warmObjects,
     prepObjects, // 🎒 경기 준비물 가방 (matchPrep.js)
     get prepLeft() { return prepJob.left; },
     smashObjs,

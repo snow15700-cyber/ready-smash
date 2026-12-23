@@ -10,14 +10,14 @@
 //    못 타는 때: 어느 팀이 출항 준비 중(부두 배에 앉아 있음) · 새 배가 들어오는 중 · 바다에 MAX_SEA팀
 //    상태 칸 bf.o: 0 = 배 위(부두) · 1 = 출항 준비(덮개, 아직 부두) · 2 = 바다 · 3 = 돌아와 사진·결과 보는 중(부두에 섬) · bf.d = 출항한 때(서버 시계) · bf.c = 방 코드(o 1~3)
 import * as THREE from 'three';
-import { BF_BOAT, BF_DOCK, PIER, SEA_Y } from '../../campusLayout.js';
+import { BF_BOAT, BF_DOCK, PIER, SEA_Y, heightAt } from '../../campusLayout.js';
 import { addon, plazaApi, registerAddon } from '../../ui/plazaAddons.js';
-import { berthOf, boatDocked, boatGo, boatOf, boatRemove, boatReset, boatTrip, dockReady, hasBoat, seatAt, tripKeys } from './plazaBoat.js';
+import { BOAT_ROUTE, berthOf, boatDip, boatDocked, boatGo, boatOf, boatPrep, boatRemove, boatReset, boatTrip, boatWarm, deckAt, dockReady, hasBoat, seatAt, seatLocal, tripKeys } from './plazaBoat.js';
 import { makeCode } from '../../net.js';
 import { srvNow, account, myEquip, refreshMe } from '../../account.js';
 import { hud } from '../../ui/hud.js';
 import { IS_MOBILE, esc, myNick, world } from '../../ui/state.js';
-import { playUI } from '../../audio.js';
+import { playFloor, playUI, playWhoosh } from '../../audio.js';
 import { BIG_FISH } from './fish.js';
 import { logNews } from '../../ui/plazaLog.js';
 import { makeCharacter } from '../../scene.js';
@@ -39,13 +39,15 @@ let unguard = null; // guardFrame 멈추기
 let panel = null, cover = null, white = null, frameEl = null, launchT = 0, scene = null, sceneT = 0;
 // 출항 ~ 귀항 동안 광장 클릭 막기 (12/7 사용자 — 출항 때 길가를 누르면 걸어 내려가던 문제, 🔀 랜덤 매칭 #rm-block과 같은 방식)
 //  덮개(z 200)보다 아래에 깔린 투명 막: 덮개가 숨어 광장 장면이 보일 때(출항 준비·출항·귀항)만 클릭을 먹음
-const BLOCK_TXT = { wait: '⛵ 출항 준비 중 · 선원이 모이면 떠나요', out: '⛵ 출항!', home: '🐋 귀항 중 · 곧 기념사진' };
+const BLOCK_TXT = { wait: '⛵ 출항 준비 중 · 선원이 모이면 떠나요' }; // 출항·귀항 영화 장면엔 글 없이 (12/23 — 검은 띠·자막만)
 const blockEl = Object.assign(document.createElement('div'), { id: 'bf-block', innerHTML: '<span></span>' });
 blockEl.style.cssText = 'position:fixed;inset:0;z-index:199;cursor:progress;display:none';
 blockEl.firstChild.style.cssText = "position:absolute;left:50%;top:18px;transform:translateX(-50%);padding:8px 16px;border-radius:999px;white-space:nowrap;font:700 14px var(--font-ui,'Pretendard Variable',system-ui,sans-serif);color:#fff;background:rgba(28,38,66,.82);border:1px solid rgba(255,255,255,.22)";
 for (const ev of ['pointerdown', 'pointerup', 'click', 'contextmenu', 'wheel']) blockEl.addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); }, { passive: false });
 document.body.appendChild(blockEl);
-function block(on, s) { blockEl.style.display = on ? 'block' : 'none'; if (on) blockEl.firstChild.textContent = BLOCK_TXT[s] || BLOCK_TXT.wait; }
+function block(on, s) { blockEl.style.display = on ? 'block' : 'none'; if (on) { blockEl.firstChild.textContent = BLOCK_TXT[s] || ''; blockEl.firstChild.style.display = BLOCK_TXT[s] ? '' : 'none'; } }
+// 🎬 영화 장면 동안 광장 화면(미션·빠른 매치·채팅·열린 창)을 숨김 — 3D와 검은 띠·자막만 (12/23, 📸 사진 찍기 photo.css와 같은 방식)
+const filmUi = (on) => document.body.classList.toggle('bf-film', on);
 let amHost = false, outCrew = [], sceneLeft = 6, homeFish = null; // 내가 선장인지 · 같이 나간 선원 id (맨 앞 = 선장) · 귀항 시 잡은 물고기
 let film = null, creditEl = null, creditKey = ''; // 🎬 광장 출항·귀항 장면 동안 위아래 검은 띠 + 영화 자막 (1단계)
 // on = 띠 보이기 / 걷기 · ratio = 21(21:9) · 16(16:9) · 0(얇게)
@@ -53,7 +55,7 @@ function filmBars(on, ratio = 21) {
   if (!on) filmCredit(null);
   if (!film && !on) return;
   if (!film) {
-    film = [0, 1].map((i) => { const d = document.createElement('div'); d.style.cssText = `position:fixed;left:0;right:0;${i ? 'bottom' : 'top'}:0;height:0;z-index:198;background:#000;pointer-events:none;transition:height .6s cubic-bezier(.2,.8,.3,1)`; document.body.append(d); return d; });
+    film = [0, 1].map((i) => { const d = document.createElement('div'); d.className = 'bf-bar'; d.style.cssText = `position:fixed;left:0;right:0;${i ? 'bottom' : 'top'}:0;height:0;z-index:198;background:#000;pointer-events:none;transition:height .6s cubic-bezier(.2,.8,.3,1)`; document.body.append(d); return d; });
     film[0].getBoundingClientRect(); // 0에서부터 스르륵
   }
   const H = innerHeight, W = innerWidth;
@@ -125,6 +127,82 @@ function rsvSeats() {
   for (const [id, p] of plazaApi.people?.() || []) { if (id === my) continue; const r = ad?.boatRsv?.(p); if (r) out.add(r.s); }
   return out;
 }
+// ── 🦶 배에 올라타기·내리기 (12/23 사용자: '순간이동 말고 올라타는 것처럼'): 부두 끝으로 걸어감 → 난간 너머로 폴짝 → 갑판을 걸어 제자리 → 바다 쪽 봄
+//  자리는 board() 순간에 이미 정해지고(소식·상태 그대로) 모습만 움직임 → 다른 사람 화면도 'bf 칸에 새로 나타남'을 보고 스스로 같은 동작 (추가 소식 0건)
+//  ⚡ 빠른 매치(rmPlace)로 온 나는 바로 자리에
+const rides = new Map(); // id → { on: 타기 / 내리기, t: 지난 초, from: 처음 자리, s, hop·land: 소리 한 번 }
+const aboardSeen = new Map(); // id → 자리 (지난 프레임에 부두 배에 있던 사람)
+const EDGE_X = BF_DOCK[1].x0 + 0.3, HOP_L = [0.15, -0.95], MID_L = [0.15, 0.6]; // 부두 끝 · 갑판에 내려서는 곳 · 선실을 돌아 나오는 곳 (배 기준)
+const RIDE = { walk: 3.6, crouch: 0.16, hop: 0.5, land: 0.16, off: 5.5, chase: 9 };
+const lerp = (a, b, k) => a + (b - a) * k, dist2 = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+function stepRide(id, f, dt) {
+  const r = rides.get(id); if (!r) return false;
+  const g = f.c.group, L = deckAt(...HOP_L), M = deckAt(...MID_L), S = deckAt(...seatLocal(r.s));
+  if (!L || !f.disp) { rides.delete(id); return false; }
+  r.t += dt;
+  const E = [EDGE_X, L.z], topY = PIER.y, w = r.on ? RIDE.walk : RIDE.off;
+  const deck = [dist2([L.x, L.z], [M.x, M.z]) / w, dist2([M.x, M.z], [S.x, S.z]) / w];
+  let t = r.t, x, y, z, dx = 0, dz = 0, walk = 0, sq = 0, lean = 0, done = false;
+  const seg = (a, b, k) => { x = lerp(a.x, b.x, k); y = lerp(a.y, b.y, k); z = lerp(a.z, b.z, k); dx = b.x - a.x; dz = b.z - a.z; walk = 1; };
+  const hop = (a, b, k) => { seg(a, b, k); y += Math.sin(k * Math.PI) * 0.85; walk = 0; lean = Math.cos(k * Math.PI) * -0.3; sq = -Math.sin(k * Math.PI) * 0.12; };
+  const e3 = { x: E[0], y: topY, z: E[1] };
+  if (r.on) {
+    const f3 = { x: r.from[0], y: topY, z: r.from[1] }, t0 = dist2(r.from, E) / w;
+    if (t < t0) seg(f3, e3, t / t0);
+    else if ((t -= t0) < RIDE.crouch) { seg(e3, L, 0); walk = 0; sq = Math.sin(t / RIDE.crouch * Math.PI / 2) * 0.22; }
+    else if ((t -= RIDE.crouch) < RIDE.hop) { if (!r.hop) { r.hop = 1; if (f.me) playWhoosh(); } hop(e3, L, t / RIDE.hop); }
+    else {
+      if (!r.land) { r.land = 1; boatDip(); if (f.me) playFloor(3.2); }
+      if ((t -= RIDE.hop) < RIDE.land) { seg(L, M, 0); walk = 0; sq = Math.sin(t / RIDE.land * Math.PI) * 0.26; }
+      else if ((t -= RIDE.land) < deck[0]) seg(L, M, t / deck[0]);
+      else if ((t -= deck[0]) < deck[1]) seg(M, S, t / deck[1]);
+      else { seg(S, S, 1); walk = 0; const at = seatAt(r.s); dx = -Math.sin(at.yaw); dz = -Math.cos(at.yaw); done = t - deck[1] > 0.35; } // 자리에서 바다 쪽으로 돌아섬
+    }
+  } else {
+    if (t < deck[1]) seg(S, M, t / deck[1]);
+    else if ((t -= deck[1]) < deck[0]) seg(M, L, t / deck[0]);
+    else if ((t -= deck[0]) < RIDE.hop) { if (!r.hop) { r.hop = 1; boatDip(); if (f.me) playWhoosh(); } hop(L, e3, t / RIDE.hop); }
+    else { // 부두에 내려선 뒤: 벌써 걷기 시작한 자리를 따라잡음
+      if (!r.land) { r.land = 1; if (f.me) playFloor(2.6); r.at = [E[0], E[1]]; }
+      const left = dist2(r.at, f.disp), k = left < 0.02 ? 1 : Math.min(1, RIDE.chase * dt / left);
+      dx = f.disp[0] - r.at[0]; dz = f.disp[1] - r.at[1]; walk = left > 0.05 ? 1 : 0;
+      r.at = [lerp(r.at[0], f.disp[0], k), lerp(r.at[1], f.disp[1], k)];
+      x = r.at[0]; z = r.at[1]; y = heightAt(x, z);
+      done = k >= 1 || t > 3;
+    }
+  }
+  g.position.set(x, y, z);
+  if (Math.hypot(dx, dz) > 0.01) { const d = Math.atan2(-dx, -dz) - f.yaw; f.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * (1 - Math.exp(-dt * 13)); }
+  g.rotation.y = f.yaw; g.visible = true;
+  g.scale.set(1 + sq * 0.4, 1 - sq, 1 + sq * 0.4);
+  if (walk) { r.ph = (r.ph || 0) + dt * 13; f.c.body.position.y += Math.abs(Math.sin(r.ph)) * 0.07; f.c.body.rotation.z = Math.sin(r.ph) * 0.05; f.c.body.rotation.x = -0.13; f.c.hands?.sway?.(performance.now() / 1000, 1, r.ph); } else if (lean) f.c.body.rotation.x = lean;
+  if (done) { rides.delete(id); g.scale.set(1, 1, 1); }
+  return true;
+}
+const rideOff = (id, f) => { const r = rides.get(id); if (r && f?.c.group.scale.y !== 1) f?.c.group.scale.set(1, 1, 1); rides.delete(id); };
+// 부두 배에 새로 탄 사람·내린 사람 찾기 (매 프레임) — 방금(5초 안) 부두 가까이에서 탄 사람만. 늦게 들어와 처음 보는 사람·⚡ 빠른 매치로 온 나는 바로 제자리
+function watchRides(list, figs, my) {
+  const nearDock = (f) => f?.disp && dist2(f.disp, DOCK_AT) < 5 && dockReady();
+  for (const c of list) {
+    if (aboardSeen.has(c.id)) { aboardSeen.set(c.id, c.s); const r = rides.get(c.id); if (r?.on) r.s = c.s; continue; }
+    aboardSeen.set(c.id, c.s);
+    const f = figs.get(c.id), p = f?.c.group.position;
+    rideOff(c.id, f);
+    if (nearDock(f) && p.x > EDGE_X - 0.4 && Math.abs(srvNow() - c.t) < 5000 && !(c.me && me.auto)) rides.set(c.id, { on: true, t: 0, from: [p.x, p.z], s: c.s });
+  }
+  for (const [id, s] of aboardSeen) {
+    if (list.some((c) => c.id === id)) continue;
+    const o = id === my ? (me.s != null ? 1 : 0) : (plazaApi.people?.()?.get(id)?.bf ? 1 : 0);
+    if (id === my && me.s != null && !me.o) continue; // 자리가 겹쳐 새 자리를 고르는 중
+    aboardSeen.delete(id);
+    if (o) continue; // 내린 게 아니라 출항
+    const f = figs.get(id), r = rides.get(id);
+    if (!nearDock(f) || plazaApi.busy?.() && id === my) { rideOff(id, f); continue; }
+    if (r?.on && !r.land) { rideOff(id, f); continue; } // 아직 부두 쪽이면 그냥 걸어감
+    rides.set(id, { on: false, t: 0, s });
+  }
+  for (const id of rides.keys()) if (!figs.has(id)) rides.delete(id);
+}
 let aboardOn = false;
 function syncAboard() {
   const on = me.s != null || !!cover;
@@ -143,7 +221,7 @@ function board() {
   const taken = new Set([...crew().map((c) => c.s), ...rsvSeats()]), s = SEAT_ORDER.find((x) => !taken.has(x));
   if (s == null) return hud.toast('🐋 배가 꽉 찼어요 (3명)', 2000);
   me.s = s; me.t = srvNow(); me.o = 0;
-  syncAboard();
+  syncAboard(); boatWarm();
   playUI('click');
   plazaApi.sendInfo?.();
   hud.toast(taken.size ? '🐋 배에 탔어요!' : '🐋 배에 탔어요! 먼저 탄 사람이 👑 선장이에요', 2000);
@@ -191,6 +269,7 @@ function crewPortrait(look, bossId) {
   st.textContent = `
 body.bf-on #rm, body.bf-on #rm-wave, body.bf-on #qm { display: none !important; }
 body.bf-aboard #break-banner { display: none !important; }
+body.bf-film > :not(#c):not(#bf-cover):not(#bf-block):not(#bf-credit):not(.bf-bar):not(.sm-crash):not(.sm-pill) { visibility: hidden !important; }
 #bf-panel {
   position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%); z-index: 60;
@@ -370,7 +449,7 @@ function ensurePanel() {
 }
 let panelKey = '';
 function drawPanel(list) {
-  const on = me.s != null && !me.o;
+  const on = me.s != null && !me.o && !rides.get(plazaApi.myId?.())?.on; // 올라타는 동안엔 창이 가리지 않게 (제자리에 서면 나옴)
   if (!on) { if (panel) panel.style.display = 'none'; panelKey = ''; return; }
   const p = ensurePanel(), cap = captain(list), amCap = cap?.me, n = list.length;
   const key = JSON.stringify([list.map((c) => [c.nick, c.s, c.me, lookKey(c.look)]), amCap, !!account.loggedIn]);
@@ -529,6 +608,7 @@ function mountCover(src) {
   frameEl.style.cssText = 'display:block;width:100%;height:100%;border:0;background:#0b1020';
   cover.appendChild(frameEl);
   white = document.createElement('div');
+  white.className = 'bf-bar';
   white.style.cssText = 'position:fixed;inset:0;z-index:201;background:#fff;opacity:0;pointer-events:none;transition:opacity .7s';
   document.body.append(cover, white);
   syncAboard();
@@ -602,6 +682,37 @@ function shotOf(now) {
   }
   return null;
 }
+// ⚡ 배에 타 있는 동안 영화 장면에 나올 곳(항구 앞바다·부두 바깥쪽)을 미리 그래픽 카드에 올려 둠 — 한 프레임에 몇 개씩, 화면 밖에서 (12/23)
+//  전엔 출항 순간 카메라가 처음 보는 쪽을 비추면서 물건 수십 개를 한꺼번에 올려 뚝 끊겼음
+let filmList = null, filmNow = [];
+function filmWarm() {
+  for (const o of filmNow) o.frustumCulled = true;
+  filmNow = [];
+  if (me.s == null || cover && scene !== 'wait') return;
+  const root = plazaApi.view?.root; if (!root) return;
+  if (!filmList) {
+    const cam = world.camera.clone(), fr = [], m4 = new THREE.Matrix4(), seen = new Set(), sp = new THREE.Sphere();
+    cam.fov = 50; cam.updateProjectionMatrix();
+    const add = (a, b) => { cam.position.copy(root.localToWorld(cv.set(...a))); cam.lookAt(root.localToWorld(lv.set(...b))); cam.updateMatrixWorld(); fr.push(new THREE.Frustum().setFromProjectionMatrix(m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))); };
+    for (const u of [0, 0.08, 0.16, 0.26, 0.4, 0.55, 0.75]) { // 출항 길을 따라 세 컷(shotOf)이 보는 곳
+      const p = BOAT_ROUTE.getPointAt(u), d = BOAT_ROUTE.getTangentAt(u);
+      if (u < 0.5) add([p.x - d.x * 12, SEA_Y + 5.2, p.z - d.z * 12], [p.x + d.x * 6, SEA_Y + 1.2, p.z + d.z * 6]);
+      if (u > 0.1 && u < 0.6) add([4, SEA_Y + 3.4, 64.5], [p.x, SEA_Y + 1.4, p.z]);
+      if (u > 0.3) add([p.x - d.x * 20, SEA_Y + 10, p.z - d.z * 20], [p.x + d.x * 14, SEA_Y, p.z + d.z * 14]);
+    }
+    add([-40, SEA_Y + 4.2, 69.5], [-28, SEA_Y + 1.6, 66]); add([-40, SEA_Y + 4.2, 69.5], [BF_BOAT.x - 4, SEA_Y + 1.6, BF_BOAT.z]);
+    add([BF_BOAT.x - 19, SEA_Y + 4.4, BF_BOAT.z - 4], [BF_BOAT.x - 3, SEA_Y + 1.6, BF_BOAT.z]);
+    filmList = [];
+    world.scene.traverseVisible((o) => {
+      if (!(o.isMesh || o.isPoints) || !o.frustumCulled || !o.geometry || seen.has(o.geometry)) return;
+      if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+      sp.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
+      if (fr.some((f) => f.intersectsSphere(sp))) { seen.add(o.geometry); filmList.push(o); }
+    });
+  }
+  filmNow = filmList.splice(0, 6);
+  for (const o of filmNow) o.frustumCulled = false;
+}
 function boatCam(now, dt) {
   const v = plazaApi.view, sh = cover && cover.style.opacity !== '1' ? shotOf(now) : null;
   if (!sh) { if (camS.on) camOff(); return; }
@@ -639,7 +750,7 @@ function closeCover(msg) {
   unguard?.(); unguard = null;
   cover = white = frameEl = null; scene = null; homeFish = null;
   rejoining = false; rejoinInfo = null; curVoyage = null;
-  document.body.classList.remove('cover-on', 'bf-on');
+  document.body.classList.remove('cover-on', 'bf-on'); filmUi(false);
   c.style.opacity = '0'; w.style.opacity = '0'; filmBars(false);
   for (const [, f] of plazaApi.view?.figs || []) if (f.c.group.scale.y !== 1) f.c.group.scale.set(1, 1, 1);
   setTimeout(() => { c.remove(); w.remove(); }, 600);
@@ -684,7 +795,7 @@ function onFrame(d) {
   const left = Math.max(1, Math.min(30, +d.left || 6)); sceneLeft = left;
   if (prev === 'home' && me.o === 2) { me.o = 3; plazaApi.sendInfo?.(); } // 배가 부두에 묶임 → 다른 사람 화면에선 부두에 섬
   const ratio = [0, 16, 21].includes(d.bar) ? d.bar : 21;
-  if (d.s === 'out' || d.s === 'home') filmBars(true, ratio);
+  if (d.s === 'out' || d.s === 'home') { filmBars(true, ratio); filmUi(true); }
   if (d.s === 'out') { // 광장에서 배가 떠남 → 끝나기 조금 전에 하얗게
     homeFish = null;
     showGame(false);
@@ -701,16 +812,18 @@ function onFrame(d) {
     const live = seaCrew();
     const cm = fish && Number.isInteger(d.cm) ? d.cm : null;
     if (live[0] === plazaApi.myId?.()) plazaApi.send?.({ k: 'bf', a: 'home', c: me.c, crew: live, fish, cm });
+    boatPrep(me.c, fish, cm); // ⚡ 하얘지는 동안 물고기를 미리 실음
     setTimeout(() => {
       if (scene !== 'home') return;
-      showGame(false); flash(false);
+      showGame(false);
+      requestAnimationFrame(() => requestAnimationFrame(() => scene === 'home' && flash(false))); // 광장을 한 번 그린 뒤에 걷음 (첫 장면 멈칫이 하얀 화면에 가려지게)
       boatGo(me.c, 'home', fish, { u0: 0.42, len: Math.max(4, left - 4 - 0.8 - 1.2), near: true, cm }); // 항구 앞바다부터 · 끝에 4초 돌아 묶임 (plazaBoat SPIN)
       setTimeout(() => scene === 'home' && flash(true), (left - 0.8 - 1.1) * 1000);
     }, 800);
   } else { // 대어잡이 화면 (막·투표·사진·결과)
     homeFish = null;
     if (prev === 'wait') flash(true);
-    setTimeout(() => { if (scene === d.s) { showGame(true); flash(false); filmBars(false); } }, prev === 'out' || prev === 'home' || prev === 'wait' ? 500 : 0);
+    setTimeout(() => { if (scene === d.s) { showGame(true); flash(false); filmBars(false); setTimeout(() => scene !== 'out' && scene !== 'home' && filmUi(false), 700); } }, prev === 'out' || prev === 'home' || prev === 'wait' ? 500 : 0);
   }
 }
 
@@ -724,7 +837,7 @@ function frame(now, p, walking) {
     else if (v) plazaVoyage.clear();
   }
   if (rejoinPop && !cover) rejoinPop.style.display = 'flex';
-  { const t = performance.now(), dt = camLast ? Math.min(0.1, (t - camLast) / 1000) : 0; camLast = t; boatCam(t, dt); }
+  const t = performance.now(), dt = camLast ? Math.min(0.1, (t - camLast) / 1000) : 0; camLast = t; boatCam(t, dt); filmWarm();
   if (me.s != null && !me.o && walking) leaveBoat('⬇️ 배에서 내렸어요');
   if (me.s != null && !me.o && plazaApi.busy?.()) leaveBoat();
   const list = crew();
@@ -738,8 +851,10 @@ function frame(now, p, walking) {
   autoDepart(list);
   const figs = plazaApi.view?.figs; if (!figs) return;
   const my = plazaApi.myId?.();
+  watchRides(list, figs, my);
   const put = (id, s, key = null) => {
     const f = figs.get(id); if (!f) return;
+    if (rides.has(id)) { if (key) rideOff(id, f); else if (stepRide(id, f, dt)) return; }
     const at = seatAt(s, key);
     if (!at) { if (key) f.c.group.visible = false; return; } // 그 팀 배가 아직 없음 (늦게 들어옴 — 곧 바다에)
     f.c.group.position.set(at.x, at.y, at.z);
@@ -754,6 +869,7 @@ function frame(now, p, walking) {
     put(my, me.s, key);
     for (const [id, q] of ppl) if (id !== my && (q.bf?.o === 1 || q.bf?.o === 2) && q.bf.c === me.c) put(id, q.bf.s, key);
   }
+  for (const [id, r] of rides) if (!r.on) stepRide(id, figs.get(id), dt); // 내리는 사람
   others(ppl, figs, put, list.length);
   // 출항 소식을 받고도 대어잡이가 너무 오래 시작 안 하면 (덮개 안이 멈춤) 접기
   if (cover && scene === 'wait' && now && performance.now() - launchT > 25000) { boatReset(me.c); closeCover('⛵ 출항을 못 했어요 (연결 확인)'); }
