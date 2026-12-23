@@ -6,7 +6,7 @@
             title: '마지막 퇴근길',
             subtitle: '내일이 오지 않는 저녁, 너에게 가는 길.',
             earphone: '🎧 이어폰을 끼면 더 좋아요',
-            meta: '약 9분 반 · 중간에 멈추지 않아요',
+            meta: '약 11분 · 중간에 멈추지 않아요',
             startBtn: '출발하기'
         },
 
@@ -611,6 +611,55 @@
         },
 
         doorLabel: '차 문을 연다',
+
+        /* 재회: 어제는 바로 열리던 문. 얼어서 안팎에서 같이 엶 */
+        reunion: { open: '문을 연다', frozen: '얼었다.', he: '안 열려? 잠깐만. 내가 밀게.', both: '같이 연다', count: '하나, 둘…' },
+
+        /* 남은 시간만큼만 함께 할 일을 고름(하나에 12분). end: 1 = 엔딩 ①에서만, 2 = ②에서만 · mom: 앞에서 엄마를 어떻게 했는지 */
+        together: {
+            each: 12,
+            left: '자정까지 {n}분.',
+            items: [
+                { id: 'mit', label: '장갑 말려 주기', lines: [
+                    { who: '나', text: '우리 이거, 한 짝씩 바꿔 끼자.' },
+                    { who: '그', text: '드디어?', swap: true },
+                    { who: '나', text: '아끼느라 그랬지.' },
+                    { who: '그', text: '아낄 게 따로 있지.', end: 1 },
+                    { who: '그', text: '내일부턴 아끼지 말자.', end: 2 }
+                ] },
+                { id: 'ramen', label: '라면 끓이기', label2: '라면 먹기', lines: [
+                    { who: '그', text: '물을 세 번 끓였어. 너 올 때까지.', end: 1 },
+                    { who: '나', text: '계란은?', end: 1 },
+                    { who: '그', text: '두 개.', end: 1 },
+                    { who: '나', text: '…따뜻하다.', end: 1 },
+                    { who: '그', text: '맛없으면 남겨.', end: 2 },
+                    { who: '나', text: '다 먹을 거야.', end: 2 },
+                    { who: '그', text: '내일은 네가 끓여.', end: 2 },
+                    { who: '나', text: '응. 계란 두 개.', end: 2 }
+                ] },
+                { id: 'call', label: '엄마에게 전화하기', lines: [
+                    { who: '엄마', text: '…딸?', mom: 'ignore' },
+                    { who: '나', text: '엄마. 아까 전화 못 받아서 미안.', mom: 'ignore' },
+                    { who: '엄마', text: '괜찮아. 지금 했잖아.', mom: 'ignore' },
+                    { who: '나', text: '나중에 전화한다고 했잖아.', mom: 'text' },
+                    { who: '엄마', text: '…정말 했네.', mom: 'text' },
+                    { who: '엄마', text: '또 했어? 무슨 일 있어?', mom: 'call' },
+                    { who: '나', text: '아니. 그냥 한 번 더.', mom: 'call' },
+                    { who: '엄마', text: '혼자 있는 거 아니지?' },
+                    { who: '나', text: '응. 같이 있어.' },
+                    { who: '엄마', text: '…그럼 됐다.' },
+                    { who: '나', text: '엄마, 사랑해.' },
+                    { who: '엄마', text: '알아. 엄마도. 따뜻하게 하고 있어.' }
+                ] },
+                { id: 'still', label: '아무것도 안 하고 같이 있기', lines: [
+                    { who: '나', text: '그냥 이러고 있자.' },
+                    { hold: 8 },
+                    { who: '그', text: '…좋다.' }
+                ] }
+            ]
+        },
+        breath: '꾹 눌러 입김 불기',
+        unsent: { fail: '보내지 못했어요', thought: '팔 닿는 곳에 있는데.' },
         closing: '오늘 퇴근길엔, 보고 싶은 사람에게 연락 한 통 해 보세요.'
     };
 

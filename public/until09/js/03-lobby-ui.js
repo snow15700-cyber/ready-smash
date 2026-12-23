@@ -41,7 +41,7 @@ function updateLobbyUI() {
         document.getElementById('lobbyPetTime').textContent = '';   // 이 코스엔 반려동물이 안 탐
         document.getElementById('lobbyTitle').textContent = '마지막 퇴근길';
         storyWho();
-        document.getElementById('lobbyGoSub').textContent = '마지막 퇴근길 · 약 9분 반';
+        document.getElementById('lobbyGoSub').textContent = '마지막 퇴근길 · 약 11분';
         document.getElementById('lsub-course').textContent = '마지막 퇴근길';
     }
     document.getElementById('startBtn').disabled = !storySel && !userData.ownedCars.includes(car.id);
