@@ -9,7 +9,7 @@ import { makeModel } from './games/fishing/models.js';
 import { makeNeonBike } from './smashCutNeon.js';
 import { triSealTex } from './smashCutTriangle.js';
 
-export const FINISH = { winter: 1.9, samurai: 1.9, western: 1.9, bakery: 1.9, fishing: 1.9, neon: 1.9, meteor: 1.9, triangle: 1.9, blackout: 1.9, incursion: 1.9 }; // 연출 id → 길이(초). 다음 서브 전에 끝나게 1.9초 이하
+export const FINISH = { winter: 1.9, samurai: 1.9, western: 1.9, bakery: 1.9, fishing: 1.9, neon: 1.9, meteor: 1.9, triangle: 1.9, blackout: 1.9, incursion: 1.9, prism: 1.9 }; // 연출 id → 길이(초). 다음 서브 전에 끝나게 1.9초 이하
 
 const lin = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a)));
 const back = (x) => { if (x <= 0) return 0; if (x >= 1) return 1; const s = 1.7; x -= 1; return 1 + x * x * ((s + 1) * x + s); };
@@ -286,6 +286,19 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       <div class="incsh" style="position:absolute;left:50%;top:73%;transform:translate(-50%,-50%);font-size:min(6.8vh,9.5vw);color:#ffffff;letter-spacing:.22em;text-shadow:.4vh .4vh 0 #00b85c,-.2vh -.2vh 0 #000,0 0 24px #00ff7f;opacity:0;white-space:nowrap">종말</div>`;
     ui.appendChild(inc);
     ui.inc = inc; ui.incv = inc.querySelector('.incv'); ui.inccr = inc.querySelector('.inccr'); ui.incgl = inc.querySelector('.incgl'); ui.incsh = inc.querySelector('.incsh');
+    // 👁️ 내가 파이널 프리즘 버스터를 당했을 때: 황금·진홍·무지개 광선 화이트아웃 + 사선 바이저 컷인(prism-cutin.webp) + '단죄'
+    const pri = document.createElement('div');
+    pri.style.cssText = 'position:absolute;inset:0;display:none;font-family:"Black Han Sans",Jua,sans-serif;';
+    pri.innerHTML = `
+      <div class="priv" style="position:absolute;inset:0;background:radial-gradient(circle at 50% 48%,rgba(255,255,255,.92) 0%,rgba(255,216,77,.62) 40%,rgba(255,30,60,.52) 72%,rgba(16,2,8,.88) 100%);opacity:0"></div>
+      <div class="prigl" style="position:absolute;left:-6%;right:-6%;top:22%;height:42vh;opacity:0;background:linear-gradient(90deg,#ff1e3c,#ffd84d,#42f0ff);clip-path:polygon(0 16%,100% 0,100% 84%,0 100%)">
+        <div style="position:absolute;inset:1.1vh 0;background:#000;clip-path:polygon(0 16%,100% 0,100% 84%,0 100%)">
+          <img src="/smash-bg/prism-cutin.webp" alt="" style="width:100%;height:100%;object-fit:cover;object-position:50% 40%;filter:contrast(1.16) saturate(1.18)"/>
+        </div>
+      </div>
+      <div class="prish" style="position:absolute;left:50%;top:73%;transform:translate(-50%,-50%);font-size:min(6.8vh,9.5vw);color:#ffffff;letter-spacing:.22em;text-shadow:.4vh .4vh 0 #ff1e3c,-.2vh -.2vh 0 #000,0 0 26px #ffd84d;opacity:0;white-space:nowrap">단죄</div>`;
+    ui.appendChild(pri);
+    ui.pri = pri; ui.priv = pri.querySelector('.priv'); ui.prigl = pri.querySelector('.prigl'); ui.prish = pri.querySelector('.prish');
     return ui;
   }
 
@@ -542,6 +555,29 @@ export function createSmashFinish(scene, camera, fx, sfx) {
   incBeam.position.y = 1.15;
   incBeam.renderOrder = 14;
   incRoot.add(incBeam);
+
+  // 👁️ 소품: 파이널 프리즘 버스터 마무리 (가는 직선 예고선 → 황금·진홍·순백 거대 일직선 광선 관통!)
+  const priRoot = new THREE.Group();
+  priRoot.visible = false;
+  root.add(priRoot);
+  const priAimMat = new THREE.MeshBasicMaterial({ color: '#ff1e3c', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const priAim = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 5.2, 8, 1, true), priAimMat);
+  priAim.rotation.x = Math.PI / 2;
+  priAim.position.y = 0.85;
+  priAim.renderOrder = 14;
+  priRoot.add(priAim);
+  const priBeamOuterMat = new THREE.MeshBasicMaterial({ color: '#ffd84d', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const priBeamOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 5.4, 14, 1, true), priBeamOuterMat);
+  priBeamOuter.rotation.x = Math.PI / 2;
+  priBeamOuter.position.y = 0.85;
+  priBeamOuter.renderOrder = 14;
+  priRoot.add(priBeamOuter);
+  const priBeamCoreMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const priBeamCore = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 5.4, 12, 1, true), priBeamCoreMat);
+  priBeamCore.rotation.x = Math.PI / 2;
+  priBeamCore.position.y = 0.85;
+  priBeamCore.renderOrder = 15;
+  priRoot.add(priBeamCore);
 
   let cur = null;
   function hide() {
@@ -1126,7 +1162,7 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       const o = overlay();
       if (o) {
         o.style.display = 'block'; o.fr.style.opacity = '0'; o.cr.style.opacity = '0';
-        o.sam.style.display = 'none'; o.west.style.display = 'none'; o.bak.style.display = 'none'; o.fish.style.display = 'none'; o.neon.style.display = 'none'; o.met.style.display = 'none'; o.tri.style.display = 'none'; o.bo.style.display = 'none';
+        o.sam.style.display = 'none'; o.west.style.display = 'none'; o.bak.style.display = 'none'; o.fish.style.display = 'none'; o.neon.style.display = 'none'; o.met.style.display = 'none'; o.tri.style.display = 'none'; o.bo.style.display = 'none'; o.pri.style.display = 'none';
         o.inc.style.display = 'block';
         const fade = e < 1.25 ? Math.min(1, lin(e, 0, 0.16)) : 1 - lin(e, 1.25, 1.68);
         o.incv.style.opacity = fade.toFixed(2);
@@ -1134,6 +1170,60 @@ export function createSmashFinish(scene, camera, fx, sfx) {
         const gOp = e >= 0.22 && e < 1.48 ? Math.min(lin(e, 0.22, 0.36), 1 - lin(e, 1.22, 1.48)) : 0;
         o.incgl.style.opacity = gOp.toFixed(2);
         o.incsh.style.opacity = (e >= 0.38 && e < 1.48 ? Math.min(lin(e, 0.38, 0.52), 1 - lin(e, 1.22, 1.48)) : 0).toFixed(2);
+      }
+    }
+    void dt;
+  }
+
+  // 👁️ 파이널 프리즘 버스터 마무리: 가는 진홍 예고선 조준 → 거대 황금·진홍·순백 일직선 광선 관통 → 털썩!
+  function prism(c, e, dt, cam) {
+    const ch = c.char, p = ch.group.position;
+    priRoot.position.set(p.x, 0, p.z);
+    if (cam && !c.me) pullCam(c, e, p);
+
+    const aK = e < 0.38 ? Math.min(1, lin(e, 0, 0.14)) : 0;
+    priAim.visible = !c.me && aK > 0.01;
+    priAimMat.opacity = aK * (0.7 + 0.3 * Math.sin(e * 48));
+
+    const bK = e < 0.38 ? 0 : e < 0.94 ? Math.min(1, lin(e, 0.38, 0.46)) : 1 - lin(e, 0.94, 1.14);
+    priBeamOuter.visible = priBeamCore.visible = !c.me && bK > 0.01;
+    const pulse = 0.85 + 0.28 * Math.sin(e * 58);
+    priBeamOuter.scale.set(pulse * bK, 1, pulse * bK);
+    priBeamCore.scale.set(pulse * bK, 1, pulse * bK);
+    priBeamOuterMat.opacity = 0.85 * bK;
+    priBeamCoreMat.opacity = 0.98 * bK;
+
+    if (e >= 0.38 && e < 0.94) {
+      ch.body.position.x = Math.sin(e * 95) * 0.04;
+    } else {
+      ch.body.position.x = 0;
+    }
+    if (e >= 0.4 && !c.sat) {
+      c.sat = true;
+      fx.hit((emit) => {
+        emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.11, grow: 8.2, life: 0.38, speed: 0, up: 0, add: true });
+        emit({ tex: 'ring', n: 1, color: '#ffd84d', size: 0.085, grow: 6.6, life: 0.48, speed: 0, up: 0, add: true, wait: 0.03 });
+        emit({ tex: 'star4', n: 16, color: ['#ffffff', '#ffd84d', '#ff1e3c', '#42f0ff'], size: 0.058, grow: 0.52, life: 0.56, speed: 3.3, up: 1.5, g: 3, add: true, spin: 10 });
+      }, [p.x, 0.85, p.z], 2);
+    }
+    const recover = 1 - lin(e, c.D - 0.25, c.D);
+    if (e >= 0.86) {
+      const sk = lin(e, 0.86, 0.96);
+      ch.body.position.y += -0.25 * sk * sk * recover;
+      ch.body.rotation.x = -0.25 * ease(sk) * recover;
+    }
+
+    if (c.me) {
+      const o = overlay();
+      if (o) {
+        o.style.display = 'block'; o.fr.style.opacity = '0'; o.cr.style.opacity = '0';
+        o.sam.style.display = 'none'; o.west.style.display = 'none'; o.bak.style.display = 'none'; o.fish.style.display = 'none'; o.neon.style.display = 'none'; o.met.style.display = 'none'; o.tri.style.display = 'none'; o.bo.style.display = 'none'; o.inc.style.display = 'none';
+        o.pri.style.display = 'block';
+        const fade = e < 1.25 ? Math.min(1, lin(e, 0, 0.16)) : 1 - lin(e, 1.25, 1.68);
+        o.priv.style.opacity = fade.toFixed(2);
+        const gOp = e >= 0.22 && e < 1.48 ? Math.min(lin(e, 0.22, 0.36), 1 - lin(e, 1.22, 1.48)) : 0;
+        o.prigl.style.opacity = gOp.toFixed(2);
+        o.prish.style.opacity = (e >= 0.38 && e < 1.48 ? Math.min(lin(e, 0.38, 0.52), 1 - lin(e, 1.22, 1.48)) : 0).toFixed(2);
       }
     }
     void dt;
@@ -1147,8 +1237,8 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       if (cur) this.stop();
       cur = { kind, char, me, t: now, D: FINISH[kind], smashed: false, flk: 0, cut: 0, sat: false, hat: null };
       root.visible = true;
-      if (ui) { ui.sam.style.display = 'none'; ui.west.style.display = 'none'; ui.bak.style.display = 'none'; ui.fish.style.display = 'none'; ui.neon.style.display = 'none'; ui.met.style.display = 'none'; ui.tri.style.display = 'none'; ui.bo.style.display = 'none'; ui.inc.style.display = 'none'; }
-      incRoot.visible = false;
+      if (ui) { ui.sam.style.display = 'none'; ui.west.style.display = 'none'; ui.bak.style.display = 'none'; ui.fish.style.display = 'none'; ui.neon.style.display = 'none'; ui.met.style.display = 'none'; ui.tri.style.display = 'none'; ui.bo.style.display = 'none'; ui.inc.style.display = 'none'; ui.pri.style.display = 'none'; }
+      incRoot.visible = priRoot.visible = false;
       if (kind === 'samurai') {
         samRoot.visible = true; westRoot.visible = bakRoot.visible = fishRoot.visible = neonRoot.visible = metRoot.visible = triRoot.visible = boRoot.visible = block.visible = floor.visible = false;
         const h = char.hatAt;
@@ -1205,6 +1295,12 @@ export function createSmashFinish(scene, camera, fx, sfx) {
         sfx?.(kind, [p.x, 0.8, p.z]);
         return;
       }
+      if (kind === 'prism') {
+        priRoot.visible = true; samRoot.visible = westRoot.visible = bakRoot.visible = fishRoot.visible = neonRoot.visible = metRoot.visible = triRoot.visible = boRoot.visible = block.visible = floor.visible = false;
+        const p = char.group.position;
+        sfx?.(kind, [p.x, 0.8, p.z]);
+        return;
+      }
       samRoot.visible = westRoot.visible = bakRoot.visible = fishRoot.visible = neonRoot.visible = metRoot.visible = triRoot.visible = boRoot.visible = false;
       block.visible = true; floor.visible = true;
       edges.visible = !me; // 내 캐릭터는 카메라 바로 앞이라 모서리 줄이 화면을 가로지름 → 내 화면은 서리·금(2D)이 맡음
@@ -1228,6 +1324,7 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       if (c.kind === 'triangle') { triangle(c, e, dt, cam); return; }
       if (c.kind === 'blackout') { blackout(c, e, dt, cam); return; }
       if (c.kind === 'incursion') { incursion(c, e, dt, cam); return; }
+      if (c.kind === 'prism') { prism(c, e, dt, cam); return; }
       const p = c.char.group.position;
       // 떨림: 갇혀서 부르르(조금씩 세게) · 깨진 뒤엔 덜덜(크게 → 잦아듦). 캐릭터 자리는 다음 프레임에 게임이 다시 정함
       const shiver = e < FT.smash ? 0.004 + 0.01 * lin(e, FT.shiver, FT.smash) : 0.025 * (1 - lin(e, FT.smash, c.D));

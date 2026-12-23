@@ -18,6 +18,7 @@ import { createMeteorCut } from './smashCutMeteor.js';
 import { createTriangleCut } from './smashCutTriangle.js';
 import { createBlackoutCut } from './smashCutBlackout.js';
 import { createIncursionCut } from './smashCutIncursion.js';
+import { createPrismCut } from './smashCutPrism.js';
 import { createCutLine } from './smashLine.js';
 
 export const CUT_INFO = {
@@ -31,6 +32,7 @@ export const CUT_INFO = {
   triangle: { name: '△ 결계 : 삼위일체', band: ['#130528', '#9333ea', '#e9b3ff'] }, // 장면은 smashCutTriangle.js
   blackout: { name: '🤫 블랙아웃', band: ['#050103', '#9e0020', '#ff2448'] }, // 장면은 smashCutBlackout.js
   incursion: { name: '🌀 종말의 인커전', band: ['#031109', '#00b85c', '#00ff7f'] }, // 장면은 smashCutIncursion.js
+  prism: { name: '👁️ 파이널 프리즘 버스터', band: ['#18050d', '#ff1e3c', '#ffd84d'] }, // 장면은 smashCutPrism.js
 };
 
 const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
@@ -267,10 +269,10 @@ export function createSmashCut(scene, camera, fx, sfx) {
   // light = 그림 파일만 받기(가벼움, 🎒 matchPrep 카운트다운 중) · 아니면 배경 그림까지 준비해서 돌려줌(그래픽 카드에 미리 올리게)
   function preload(kind, light = false) {
     if (kind === 'winter') return light ? tryLoadExtBg() : getBg();
-    const m = { samurai: sam, western: west, bakery: bak, fishing: fish, neon, meteor, triangle: tri, blackout: bo, incursion: inc }[kind];
+    const m = { samurai: sam, western: west, bakery: bak, fishing: fish, neon, meteor, triangle: tri, blackout: bo, incursion: inc, prism: pri }[kind];
     return m?.preload(light);
   }
-  // ⚔️ 천뢰일섬(天雷一閃) · 🤠 하이눈 매그넘 · 🍳 반숙 후라이 · 🎣 고양이 토스 · 🌃 네온 러시 · ☄️ 별의 심판 · △ 결계 : 삼위일체 · 🤫 블랙아웃 · 🌀 종말의 인커전
+  // ⚔️ 천뢰일섬(天雷一閃) · 🤠 하이눈 매그넘 · 🍳 반숙 후라이 · 🎣 고양이 토스 · 🌃 네온 러시 · ☄️ 별의 심판 · △ 결계 : 삼위일체 · 🤫 블랙아웃 · 🌀 종말의 인커전 · 👁️ 파이널 프리즘 버스터
   const cutCtx = { camera, fx, root, setCam: (...a) => setCam(...a), fitBg: (...a) => fitBg(...a), stageShow, stageLight, topOf, onTex: (t) => api.onTex?.(t), getCanvas: () => api.canvas };
   const sam = createSamuraiCut(cutCtx);
   const west = createWesternCut(cutCtx);
@@ -281,6 +283,7 @@ export function createSmashCut(scene, camera, fx, sfx) {
   const tri = createTriangleCut(cutCtx);
   const bo = createBlackoutCut(cutCtx);
   const inc = createIncursionCut(cutCtx);
+  const pri = createPrismCut(cutCtx);
   const line = createCutLine(); // 💬 대사 자막 (모든 컷신 공통)
 
   // ── 화면 위 2D: 영화 띠 · 서리 결정 테두리 · 사선 크리스탈 엠블럼 타이틀 띠 · 유리 파열 금 SVG · 번쩍 ──
@@ -388,6 +391,7 @@ export function createSmashCut(scene, camera, fx, sfx) {
     tri.hide(c);
     bo.hide(c);
     inc.hide(c);
+    pri.hide(c);
   }
 
   // ── 카메라 (원래 카메라 위치에서 섞어 들어갔다 나옴) ──
@@ -571,6 +575,7 @@ export function createSmashCut(scene, camera, fx, sfx) {
       if (kind === 'triangle') { tri.start(cur, label); sfx?.(kind, from, now - t, t0 - t); return; }
       if (kind === 'blackout') { bo.start(cur, label); sfx?.(kind, from, now - t, t0 - t); return; }
       if (kind === 'incursion') { inc.start(cur, label); sfx?.(kind, from, now - t, t0 - t); return; }
+      if (kind === 'prism') { pri.start(cur, label); sfx?.(kind, from, now - t, t0 - t); return; }
       for (const q of flakes) { q.r = rnd(0.3, 1.35); q.y = rnd(-0.45, 0.65); }
       const o = overlay();
       if (o) {
@@ -596,6 +601,7 @@ export function createSmashCut(scene, camera, fx, sfx) {
       if (c.kind === 'triangle') { tri.frame(c, e, D, dt, ball); return; }
       if (c.kind === 'blackout') { bo.frame(c, e, D, dt, ball); return; }
       if (c.kind === 'incursion') { inc.frame(c, e, D, dt, ball); return; }
+      if (c.kind === 'prism') { pri.frame(c, e, D, dt, ball); return; }
       winter(c, e, D, dt, ball);
       if (cam) camWinter(c, e, D);
       drawUI(c, e, D);
