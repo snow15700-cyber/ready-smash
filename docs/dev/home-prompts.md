@@ -219,6 +219,27 @@
 
 ---
 
+## 🪩 얼음 클럽 (12/23 — `iceclub.md`, 분위기 고르기용)
+- 세 장을 뽑아 분위기를 고름. 지금 마을과 그림체를 맞추려면 `ref/home/winter-step4-1222.jpg`를 같이 붙이고 앞에 `in the same art style as the attached image, `를 덧붙이기.
+- 공통 꼬리말의 `bright cheerful daylight` → `cozy blue winter night with colorful party lights, scene still clearly readable`
+- 파일: `docs/dev/ref/home/I-1-ice-disco.jpg`처럼 올리기.
+
+### I-1. 가 얼음 디스코 (추천안)
+`A round frozen lake in the middle of a cozy snowy village at night turned into an ice disco, a giant shiny mirror ball shaped like a ping pong ball floating above a small carved-ice DJ booth in the center, a chubby penguin DJ wearing headphones, eight chubby penguins dancing in two rows with bow ties, sunglasses and beanies, softly glowing pink, sky blue and amber square tiles under the ice, small round light spots sweeping over the snow, two chunky speakers, string lights on wooden poles around the lake, a few chubby round-headed toy figure characters skating and dancing, warm lit houses in the background`
+
+### I-2. 나 네온 클럽
+`A round frozen lake in the middle of a snowy village at night turned into a neon night club, purple and cyan neon outlines around the ice, thin laser beams crossing above, a tall wall of chunky speakers, a carved-ice DJ booth with a chubby penguin DJ in the center, eight chubby penguins with neon sunglasses dancing in sync, reflections on dark glossy ice, chubby round-headed toy figure characters dancing, snow-roofed houses in the background`
+
+### I-3. 다 오로라 축제
+`An outdoor winter music festival on a round frozen lake in a snowy village at night, a small open wooden stage with an ice DJ booth and a chubby penguin DJ, a row of eight chubby penguins dancing with raised wings, big green and violet aurora ribbons in the sky pulsing like sound waves, snowflake fireworks, string lights and small flags, chubby round-headed toy figure characters cheering on the ice, warm lit houses in the background`
+
+### 고른 그림 (얼음 클럽)
+| 컷 | 파일 | 고른 까닭 |
+|---|---|---|
+| 분위기 | (아직) | |
+
+---
+
 ## 나중 단계 (그 단계 시작할 때 프롬프트를 여기에 채움)
 - **1단계 👕 옷 세트**: 기존 '탁구 색 + 유리' 화면 안의 칸 3개라 그림은 **필요 없음**(원하면 화면 시안 스크린샷으로 고르기).
 - **2-2단계 🚗 차고 → 집 컷신**: 콘티 그림 5~6장(차고 문 열림 · 광장을 빠져나감 · 짧은 길 · 집 앞 도착 · 다 같이 내림).
