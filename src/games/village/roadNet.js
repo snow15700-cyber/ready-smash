@@ -20,6 +20,7 @@ for (const id of ['e1', 'w1', 'e2', 'w2', 'plaza']) for (const i of [first[id], 
   let b = -1; for (let j = 0; j < N.length; j++) if (N[j][2] !== id && (b < 0 || dist(i, j) < dist(i, b))) b = j;
   if (dist(i, b) < 1.7) link(i, b);
 }
+export const NODES = N.length;
 export const nodeAt = (x, z) => { let b = 0; for (let i = 1; i < N.length; i++) if (Math.hypot(N[i][0] - x, N[i][1] - z) < Math.hypot(N[b][0] - x, N[b][1] - z)) b = i; return b; };
 
 // 가장 짧은 길: 제자리에서 되돌아가기는 처음에만(값 UTURN) → { pts: 길 가운데 점들, back: 처음에 돌아야 하나, len }
@@ -57,7 +58,7 @@ export function resample(p, step = 0.4) {
   for (let i = 0; i <= n; i++) { const s = (L * i) / n; while (j < q.length - 2 && l[j + 1] < s) j++; const f = q.length > 1 ? (s - l[j]) / (l[j + 1] - l[j]) : 0, B = q[Math.min(j + 1, q.length - 1)]; o.push([q[j][0] + (B[0] - q[j][0]) * f, q[j][1] + (B[1] - q[j][1]) * f]); }
   return o;
 }
-const smooth = (q, k) => { for (; k > 0; k--) { const o = q; q = o.map((c, i) => (i && i < o.length - 1 ? [(o[i - 1][0] + 2 * c[0] + o[i + 1][0]) / 4, (o[i - 1][1] + 2 * c[1] + o[i + 1][1]) / 4] : c)); } return q; };
+export const smooth = (q, k) => { for (; k > 0; k--) { const o = q; q = o.map((c, i) => (i && i < o.length - 1 ? [(o[i - 1][0] + 2 * c[0] + o[i + 1][0]) / 4, (o[i - 1][1] + 2 * c[1] + o[i + 1][1]) / 4] : c)); } return q; };
 // 길 가운데 점들 → 오른쪽 차선 (모퉁이는 둥글게)
 export function laneOf(pts) {
   const p = resample(pts.map(([x, z]) => [x, z]), 1), c = smooth(p, 26), n = c.length; // 먼저 가운데 선을 둥글려야 안쪽 차선이 안 꼬임
@@ -96,7 +97,7 @@ export function makeRun(pts, { rev = false, max = 11, v0 = 0, vEnd = 0, side = 4
   let s = 0, v = v0, j = 0;
   const at = (q) => { while (j < n - 2 && l[j + 1] < q) j++; while (j > 0 && l[j] > q) j--; const f = Math.min(1, Math.max(0, (q - l[j]) / (l[j + 1] - l[j] || 1))), a = T[j] + (T[j + 1] - T[j]) * f; return { x: p[j][0] + (p[j + 1][0] - p[j][0]) * f, z: p[j][1] + (p[j + 1][1] - p[j][1]) * f, yaw: yawOf(Math.sin(a), Math.cos(a)) + (rev ? Math.PI : 0), want: V[j] + (V[j + 1] - V[j]) * f }; };
   return {
-    len: L, rev, get s() { return s; }, get v() { return v; }, get left() { return L - s; },
+    len: L, rev, opt: { rev, max, acc, dec, vEnd }, get s() { return s; }, get v() { return v; }, get left() { return L - s; },
     step(dt) { // → 자세 (끝이면 done)
       const w = Math.max(0.35, at(s).want); v += Math.max(-dec * 1.5 * dt, Math.min(acc * dt, w - v)); s = Math.min(L, s + v * dt);
       const o = at(s); o.done = s >= L - 0.02; o.v = rev ? -v : v; return o;

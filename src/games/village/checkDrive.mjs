@@ -1,6 +1,8 @@
 // 🚗 마을 운전 점검 (village.md 26장): node src/games/village/checkDrive.mjs — 22집 모두 다리·호수·꼭대기에서 집 앞까지 길이 있는지, 차가 찻길을 벗어나지 않는지, 가장 급한 모퉁이
 import { LOTS, ROADS, nearRoad } from './map.js';
 import { CAR, driveStep } from './driveStep.js';
+import { cleanCar, createCarSender, followStep, laneRun, rollCar, startCar } from './carLink.js';
+import { createClock } from './skateLink.js';
 import { route, laneOf, joinLane, makeRun, nodeAt, fwd } from './roadNet.js';
 
 const starts = { 다리: [ROADS.plaza.at(-1), 0], '다리(거꾸로)': [ROADS.plaza.at(-20), Math.PI], 호수: [ROADS.ring[30], Math.PI], 꼭대기: [ROADS.t2[20], -1.9] };
@@ -31,4 +33,28 @@ for (let r = 0; r < 60; r++) {
 }
 if (far > 3.6 || drop > 3) bad++;
 console.log(`직접 운전 ${km.toFixed(1)}km · 바퀴가 길 가운데에서 가장 멀리 ${far.toFixed(2)}m · 한 걸음에 가장 크게 느려짐 ${drop.toFixed(2)}m/초 · W 누르는데 거의 선 시간 ${((slow / n0) * 100).toFixed(1)}%`);
+// 서로 보이기(carLink.js): 보내는 화면 → (늦게) → 받는 화면. 두 화면 박자가 다르고 늦음이 들쭉날쭉해도 자리가 맞는지 · 소식 수
+for (const lag of [0, 60, 200]) {
+  let sent = 0, T = 0, sum = 0, cnt = 0, worst = 0, over = 0, jump = 0, dropped = 0, endErr = 0, bytes = 0;
+  for (let r = 0; r < 24; r++) {
+    const auto = r % 3 === 2, me = { x: 1.5, z: 100, yaw: 0, v: 6, turn: 0, stop: 0, id: 'suv', wb: WB, half: HALF, k: { gas: false, brk: false, off: false, side: 0 }, run: null, at: 0 }, mail = [], past = []; let other = null, oAt = 0, next = 0, clock = createClock();
+    const S = createCarSender((m) => { sent++; bytes = Math.max(bytes, JSON.stringify(m).length); mail.push([me.at + lag * (1 + rnd() * 0.5) + 4 + rnd() * 6, JSON.stringify(m)]); });
+    if (auto) { const l = LOTS[(r * 5) % LOTS.length], f = [Math.sin(l.rot), Math.cos(l.rot)]; me.run = laneRun(me, nodeAt(l.x + f[0] * 5.6, l.z + f[1] * 5.6), true); }
+    let tick = 0; const end = 34;
+    for (let t = 0; t < end; ) {
+      const dt = 0.012 + rnd() * 0.012; t += dt; me.at = t * 1000;
+      if (!auto && t > next) { next = t + 0.2 + rnd() * 1.4; me.k = t > end - 5 ? { gas: false, brk: t < end - 3.5, off: false, side: 0 } : { gas: rnd() < 0.8, brk: false, off: false, side: rnd() < 0.55 ? 0 : rnd() < 0.5 ? 1 : -1 }; if (!me.k.gas && t < end - 5) me.k.brk = rnd() < 0.4; }
+      if (me.run) { for (let left = dt; left > 1e-5 && me.run; left -= 1 / 60) if (followStep(me, me.run, Math.min(left, 1 / 60), WB)) { me.v = 0; me.run = null; } } else for (let left = dt; left > 1e-5; left -= 1 / 60) driveStep(me, me.k, Math.min(left, 1 / 60), WB, HALF);
+      past.push([t, me.x, me.z]); if (t > tick) { tick = t + 0.08; S.tick(me, 3); }
+      if (other) { rollCar(other, t - oAt); oAt = t; }
+      mail.sort((a, b) => a[0] - b[0]); while (mail.length && mail[0][0] <= t * 1000) { const m = JSON.parse(mail.shift()[1]), age = clock(m.t + 5000, t * 1000), b = age == null ? null : cleanCar(m); if (!b) { dropped++; continue; } startCar(b, WB, HALF); rollCar(b, age / 1000); if (other) jump = Math.max(jump, Math.hypot(b.x - other.x, b.z - other.z)); other = b; oAt = t; }
+      if (other && t > 1) { const w = t - Math.max(0, lag * 1.25 - 50) / 1000; while (past.length > 1 && past[1][0] < w) past.shift(); const e = Math.hypot(other.x - past[0][1], other.z - past[0][2]); // 늦은 만큼 전의 자리와 견줌 (남은 늘 조금 전 모습)
+        sum += e; cnt++; worst = Math.max(worst, e); if (e > 1.5) over++; }
+    }
+    T += end; endErr = Math.max(endErr, Math.hypot(other.x - me.x, other.z - me.z));
+  }
+  console.log(`서로 보이기 늦음 ${lag}ms: 초당 ${(sent / T).toFixed(2)}건(가장 긴 것 ${bytes}자) · 자리 차이 평균 ${(sum / cnt).toFixed(2)}m · 가장 큼 ${worst.toFixed(2)}m · 1.5m 넘은 때 ${((over / cnt) * 100).toFixed(1)}% · 고쳐 앉을 때 가장 멀리 ${jump.toFixed(2)}m · 다 멈춘 뒤 ${endErr.toFixed(2)}m · 버린 것 ${dropped}`);
+  if (endErr > 0.2 || sum / cnt > 0.6 || sent / T > 1.5) bad++;
+}
+for (const m of [null, {}, { x: 0, z: 9000, y: 0, v: 99999, u: 0, b: 1, s: 0, c: 'suv' }, { x: 0, z: 9000, y: 0, v: 0, u: 0, b: 0, s: 0, c: '<b>' }, { x: 0, z: 9000, y: 0, v: 0, u: 0, b: 0, s: 0, c: 'suv', g: 99999 }, { x: 0, z: 9000, y: 0, v: 0, u: 0, b: 0, s: 0, c: 'suv', p: [[9000, 9000]], m: 50, a: 50, d: 50, e: 0 }, { x: 25000, z: 0, y: 0, v: 0, u: 0, b: 0, s: 0, c: 'suv' }]) if (cleanCar(m)) { bad++; console.log('❌ 이상한 소식을 받음', JSON.stringify(m)); }
 console.log(bad ? `❌ ${bad}개` : '✅ 통과'); process.exit(bad ? 1 : 0);

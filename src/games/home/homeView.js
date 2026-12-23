@@ -25,6 +25,8 @@ import { createPuckPlay } from '../village/puckPlay.js';
 import { createTrain } from '../village/trainPlay.js';
 import { createSnowPlay } from '../village/snowPlay.js';
 import { createCarDrive, CAR } from '../village/carDrive.js';
+import { packCar } from '../village/carLink.js';
+import { createOtherCar, shareDetail } from '../village/otherCars.js';
 import { rollBody, packSkate, lostPush } from '../village/skateLink.js';
 import { LIFT, onIce, skateStep, skateSteer, skateBoost, addBlades, createTrails } from '../village/skate.js';
 
@@ -382,10 +384,11 @@ export function createHomeView(canvas, o) {
     e.a = c.a;
     if (c.done) { e.play.clear(); f.emo = null; }
   }
+  const offCar = (f) => { if (f.ride) { f.ride.dispose(); f.ride = null; } }; // 🚗 차에서 내림
   function dropOther(id) {
     const f = others.get(id);
     if (!f) return;
-    stopEmote(f);
+    stopEmote(f); offCar(f);
     f.c.group.removeFromParent(); f.blob.removeFromParent();
     f.c.group.traverse((o) => { if (o.isSprite && o.userData.draw) { o.material.map?.dispose(); o.material.dispose(); } }); // 이름표 그림은 사람마다 하나씩이라 바로 치움
     others.delete(id);
@@ -766,11 +769,19 @@ export function createHomeView(canvas, o) {
     me.tickOutfit(now, dt);
     if (st.emo) { if (st.moving) stopEmote(meF); else tickEmote(meF, now); }
     // 다른 사람: 받은 길을 시각으로 따라 걷고, 어긋난 만큼(ox, oz)은 몸을 안 돌리고 천천히 없앰
+    const cars = [];
     for (const [id, f] of others) { // f.out = 🏘️ 마을 바깥에 있는 사람 (마을 장면) · 지금 안 보이는 쪽은 쉼
       if (f.out !== !!out) continue;
       if (f.fresh) f.wait += dt; // 첫 자리 소식이 올 때까지 숨김 (1.5초 안 오면 문 앞에 보임, 그래도 첫 소식이 오면 바로 그 자리로)
       const rides = f.out && sled?.riding(id), tr = f.out && !rides ? train?.of(id) : null; // 🚂 tr = 앞사람을 따라가는 중
       if (f.sk && rides) f.sk = null;
+      if (rides) offCar(f);
+      if (f.ride) { // 🚗 운전 중: 받은 키·갈 길로 똑같이 굴림 (carLink.js)
+        const G = f.c.group, b = f.ride.b, was = f.ride; [f.x, f.z] = was.tick(dt, now, performance.now()); f.tx = f.x; f.tz = f.z; f.ty = f.yaw = was.yaw; f.y = was.car.g.position.y; f.ox = f.oz = 0; f.moving = false;
+        const d = Math.hypot(f.x - st.x, f.z - st.z); G.visible = d < 90; f.blob.visible = false; if (f.blades) f.blades.visible = false; trails?.lift(id); if (b) cars.push({ ride: was, d });
+        f.c.hands?.sway(now, 0, 0); was.sit(); f.c.tickOutfit(now, dt); if (f.bub.visible && now - f.bubT > 3) f.bub.visible = false;
+        continue;
+      }
       if (f.sk) { // ⛸️ 받은 속도·미는 쪽으로 똑같이 굴림 (skateLink.js) — 얼음 밖으로 나가면 다음 소식까지 걷기
         const b = f.sk, t1 = performance.now(); lostPush(b, t1);
         const gone = rollBody(b, (t1 - b.at) / 1000, rules.ok); b.at = t1;
@@ -801,6 +812,7 @@ export function createHomeView(canvas, o) {
       if (f.emo) { if (f.moving) stopEmote(f); else tickEmote(f, now); }
       if (f.bub.visible && now - f.bubT > 3) f.bub.visible = false;
     }
+    if (cars.length) shareDetail(cars, village.sky.kind);
     if (meBub.bub.visible && now - meBub.bubT > 3) meBub.bub.visible = false;
     cats.tick(now, dt, out ? FAR : st);
     if (mark.visible) mark.scale.setScalar(1 + Math.sin(now * 6) * 0.12);
@@ -939,7 +951,7 @@ export function createHomeView(canvas, o) {
           others.set(p.id, f);
         }
         f.nick = p.nick || '';
-        if (f.key !== key) { f.key = key; applyLook(f.c, p.look || {}); f.c.setTag(p.nick || '', false, p.title || '', !!p.guest); }
+        if (f.key !== key) { f.key = key; applyLook(f.c, p.look || {}); f.c.setTag(p.nick || '', false, p.title || '', !!p.guest); f.ride?.reseat(); }
       }
       for (const id of [...others.keys()]) if (!keep.has(id) && others.get(id).out === vill) dropOther(id);
     },
@@ -948,41 +960,46 @@ export function createHomeView(canvas, o) {
     whereAll(myId) {
       if (!out) return null;
       const cm = (v) => Math.round(v * 100), pt = ([x, z]) => [cm(x), cm(z)], row = (i, x, z, yaw, rest) => (rest?.length ? { i, s: [cm(x), cm(z)], p: rest.slice(0, 40).map(pt) } : { i, x: cm(x), z: cm(z), y: Math.round(yaw * 100) / 100 });
-      const l = [sk.on && !train?.on ? { i: myId, g: packSkate(this.walkInfo().skate) } : row(myId, st.x, st.z, st.yaw, st.path)];
-      for (const [id, f] of others) if (f.out && !f.fresh) l.push(f.sk ? { i: id.slice(2), g: packSkate(f.sk) } : row(id.slice(2), f.tx, f.tz, f.ty, f.walk ? restPath(f.walk.pts, OUT_SPEED * (performance.now() - f.walk.t) / 1000) : null));
+      const w = car?.wire(), l = [w ? { i: myId, r: packCar(w) } : sk.on && !train?.on ? { i: myId, g: packSkate(this.walkInfo().skate) } : row(myId, st.x, st.z, st.yaw, st.path)];
+      for (const [id, f] of others) if (f.out && !f.fresh) l.push(f.ride ? { i: id.slice(2), r: packCar({ ...f.ride.b, id: f.ride.car.id }) } : f.sk ? { i: id.slice(2), g: packSkate(f.sk) } : row(id.slice(2), f.tx, f.tz, f.ty, f.walk ? restPath(f.walk.pts, OUT_SPEED * (performance.now() - f.walk.t) / 1000) : null));
       return l;
     },
-    moveOther(id, x, z, yaw) { const f = others.get(id); if (!f) return; f.away = false; f.walk = f.sk = null; shift(f, x, z); if (Number.isFinite(yaw)) { f.ty = yaw; if (f.fresh) f.yaw = yaw; } f.fresh = false; },
+    moveOther(id, x, z, yaw) { const f = others.get(id); if (!f) return; offCar(f); f.away = false; f.walk = f.sk = null; shift(f, x, z); if (Number.isFinite(yaw)) { f.ty = yaw; if (f.fresh) f.yaw = yaw; } f.fresh = false; },
     // ⛸️ 얼음 위 다른 사람: 받은 몸을 늦은 만큼(age ms) 앞으로 감고, 화면과의 차이는 shift가 살살 없앰
     skateOther(id, b, age) {
       const f = others.get(id);
       if (!f || !out) return;
-      f.away = false; f.walk = null;
+      offCar(f); f.away = false; f.walk = null;
       rollBody(b, age / 1000, rules.ok); b.at = b.heard = performance.now(); f.sk = b;
       shift(f, b.x, b.z, 7); f.ty = b.yaw; if (f.fresh) f.yaw = b.yaw;
       f.fresh = false;
+    },
+    // 🚗 운전하는 다른 사람: b = carLink.js cleanCar
+    carOther(id, b, age) {
+      const f = others.get(id); if (!f || !out || sled?.riding(id)) return;
+      f.away = f.fresh = false; f.walk = f.sk = null; stopEmote(f); (f.ride ||= createOtherCar(village.scene, f.c)).set(b, age, performance.now());
     },
     iceOk: (x, z) => rules.ok(x, z), nickOf: (id) => others.get(id)?.nick || '친구',
     // 🚶 다른 사람이 걸어갈 길을 받음 (homeWalk.js): 받은 때부터 s → pts를 같은 빠르기로 (소식이 늦은 만큼 계속 조금 뒤에서 → 멈출 때 지나치지 않음)
     walkOther(id, s, pts) {
       const f = others.get(id);
       if (!f) return;
-      f.away = false; f.sk = null;
+      offCar(f); f.away = false; f.sk = null;
       f.walk = { pts: [s, ...pts], t: performance.now() };
       shift(f, s[0], s[1]);
       const e = alongPath(f.walk.pts, Infinity);
       f.ty = e.yaw; if (f.fresh) f.yaw = alongPath(f.walk.pts, 0).yaw;
       f.fresh = false;
     },
-    awayOther(id) { const f = others.get(id); if (f) f.away = f.fresh = true; }, // 🚶 마을에 나감 → 숨김 (돌아오면 자리 소식이 와서 다시 보임)
+    awayOther(id) { const f = others.get(id); if (f) { offCar(f); f.away = f.fresh = true; } }, // 🚶 마을에 나감 → 숨김 (돌아오면 자리 소식이 와서 다시 보임)
     // 내 걷기를 알릴 때 쓰는 것 (homeWalk.js createWalkSender)
-    walkInfo: () => ({ x: st.x, z: st.z, yaw: st.yaw, moving: st.moving, path: st.path, pathId: st.pathId, head: st.head, ride: !!sled?.on || !!car?.on, car: !!car?.on, train: !!train?.on, skate: out && sk.on && !sled?.on && !train?.on ? { at: sk.at, x: st.x, z: st.z, v: sk.v, dir: sk.keys ? skDir : null, path: st.path, pathId: st.pathId, yaw: st.yaw, kick: sk.kick || 0 } : null }),
+    walkInfo: () => ({ x: st.x, z: st.z, yaw: st.yaw, moving: st.moving, path: st.path, pathId: st.pathId, head: st.head, ride: !!sled?.on || !!car?.on, car: !!car?.on, wire: car?.wire() || null, train: !!train?.on, skate: out && sk.on && !sled?.on && !train?.on ? { at: sk.at, x: st.x, z: st.z, v: sk.v, dir: sk.keys ? skDir : null, path: st.path, pathId: st.pathId, yaw: st.yaw, kick: sk.kick || 0 } : null }),
     walkAhead(a, L) { const dx = -Math.sin(a), dz = -Math.cos(a); let d = 0; while (d < L && rules.ok(st.x + dx * (d + 0.1), st.z + dz * (d + 0.1))) d += 0.1; return [st.x + dx * d, st.z + dz * d]; },
     // 😀 감정표현 (id = 'me' 이면 나) · 걷는 중이면 멈춤
     emote(id, key, sound = false) {
       const f = id === 'me' ? meF : others.get(id);
       if (!f) return false;
-      if (id === 'me' && (st.moving || car?.on)) return false;
+      if (f.ride || (id === 'me' && (st.moving || car?.on))) return false;
       stopEmote(f);
       f.emo = { id: key, sound, play: null, t0: performance.now() / 1000 };
       return true;

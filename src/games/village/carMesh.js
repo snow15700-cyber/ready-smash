@@ -25,6 +25,8 @@ export function oneMesh(group, list) {
   for (const o of list) { o.traverse((m) => { if (m.isMesh) geos.push(painted(m).applyMatrix4(inv)); }); o.removeFromParent(); }
   const m = new THREE.Mesh(join(geos), new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON })); m.userData.noBake = true; group.add(m); return m;
 }
+// 멀리 달리는 차 = 한 덩어리 (앞 = −z, 원래 크기)
+function lowCar(id) { const car = makeHomeCar(id, { parked: true }), list = []; car.updateMatrixWorld(true); car.traverse((o) => { if (o.isMesh) list.push(painted(o)); }); return join(list); }
 const join = (list) => { const g = mergeGeometries(list); list.forEach((q) => q.dispose()); return g; };
 
 // 밖에서 보는 내 차 (열린 차고 안). 크기·자리는 homeGarage.js와 같음(0.62배, 앞이 문턱)
@@ -48,7 +50,7 @@ const SEAT = {
   sleigh: { x: 0, z: 0.14, y: 0.74, roof: 2.08, open: true },
 };
 
-// → { g(그룹, 앞 = −z, 원래 크기), wheels[{ m, front }], axle(가운데 ~ 바퀴), wr(바퀴 반지름), front(가운데 ~ 앞 끝), seat(h) → [x, 발 높이, z], slot(차고 안 자리), glass, brake(on), night(k), dispose }
+// → { g(그룹, 앞 = −z, 원래 크기), wheels[{ m, front }], axle(가운데 ~ 바퀴), wr(바퀴 반지름), front(가운데 ~ 앞 끝), seat(h) → [x, 발 높이, z], slot(차고 안 자리), glass, brake(on), night(k), low(on), dispose }
 export function rideCar(id) {
   const model = (HOME_CAR[id] || HOME_CAR.roadster).model, car = makeHomeCar(id, { parked: true }), body = [], glass = [], glow = [], tyre = new Map();
   car.updateMatrixWorld(true);
@@ -88,12 +90,16 @@ export function rideCar(id) {
   const beam = new THREE.Mesh(new THREE.PlaneGeometry(9, 15).rotateX(-Math.PI / 2), beamM); beam.position.set(0, 0.1, box3.min.z - 5.9); beam.renderOrder = 2; g.add(beam);
   const shadeM = new THREE.MeshBasicMaterial({ color: 0x0b1020, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, map: dot((x) => { x.filter = 'blur(9px)'; x.fillStyle = '#fff'; x.fillRect(22, 16, 84, 96); }) });
   const shade = new THREE.Mesh(new THREE.PlaneGeometry((box3.max.x - box3.min.x) * 1.15, (box3.max.z - box3.min.z) * 1.12).rotateX(-Math.PI / 2), shadeM); shade.position.y = 0.05; shade.renderOrder = 1; g.add(shade);
-  const S = SEAT[model];
+  const S = SEAT[model]; let low = null, isLow = false;
   return {
     id, g, tilt, wheels, axle, wr, front: -box3.min.z, back: box3.max.z, half: (CAR_SPECS[model]?.bw || 1.9) / 2, slot: slotOf(-box3.min.z * PARK_K), open: !!S.open, glass: glassM,
-    seat(h) { const low = S.roof - 0.06 - h * DRIVER_K; return [S.x, S.open ? Math.max(low, S.y - h * DRIVER_K * 0.55) : low, S.z]; },
+    seat(h) { const b = S.roof - 0.06 - h * DRIVER_K; return [S.x, S.open ? Math.max(b, S.y - h * DRIVER_K * 0.55) : b, S.z]; },
     brake(on) { const v = on ? 1 : 0.4; if (lc.getX(2) !== v) { for (const i of [2, 3]) lc.setXYZ(i, v, 0.1 * v, 0.1 * v); lc.needsUpdate = true; } },
-    night(k) { lm.opacity = 0.25 + 0.6 * k; beamM.opacity = 0.5 * k; beam.visible = k > 0.02; },
+    low(on) { // 여러 대일 때 멀리 있는 차: 그리기 1번짜리로 바꿈
+      if (on === isLow) return; isLow = on; if (on && !low) { low = new THREE.Mesh(lowCar(id), toon); tilt.add(low); }
+      for (const m of [...tilt.children, ...wheels.map((w) => w.m), shade]) m.visible = (m === low) === on; beam.visible = false;
+    },
+    night(k) { lm.opacity = 0.25 + 0.6 * k; beamM.opacity = 0.5 * k; beam.visible = k > 0.02 && !isLow; },
     dispose() { g.removeFromParent(); g.traverse((o) => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } }); },
   };
 }
