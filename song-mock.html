@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>심해 합주 — 노래 시안</title>
+  <!-- 🎼 심해 합주 1단계 노래 시안: 듣기만 하는 페이지 (docs/dev/bigfish-song.md). 소리 = scripts/song/render.py -->
+  <style>
+    :root { --drums: #ff6b5e; --bass: #5aa2ff; --melody: #ffd166; --ink: #0c1a33; --line: rgba(255,255,255,.2); --font: 'Pretendard Variable', Pretendard, system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; background: #14305c; color: #fff; font-family: var(--font); user-select: none; -webkit-user-select: none; }
+    button { font: inherit; color: inherit; border: 0; cursor: pointer; background: none; }
+    button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+    header { padding: max(14px, env(safe-area-inset-top)) 20px 10px; display: flex; align-items: center; gap: 10px 20px; flex-wrap: wrap; }
+    h1 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.01em; }
+    h1 small { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; color: rgba(255,255,255,.72); }
+    .ver { margin-left: auto; display: flex; padding: 4px; border-radius: 14px; background: rgba(8,18,40,.5); }
+    .ver button { padding: 9px 16px; border-radius: 10px; font-size: 15px; font-weight: 700; color: rgba(255,255,255,.75); }
+    .ver button[aria-pressed="true"] { background: #fff; color: var(--ink); }
+    #sky { position: relative; flex: 1; min-height: 120px; }
+    canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    .parts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 12px 20px 0; max-width: 900px; width: 100%; margin: 0 auto; }
+    .parts button { --c: var(--drums); min-height: 64px; padding: 10px 12px; border-radius: 16px; background: var(--c); color: var(--ink); font-size: 18px; font-weight: 800; transition: transform .12s, background .15s, color .15s; }
+    .parts button:active { transform: scale(.97); }
+    .parts button small { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; }
+    .parts button[aria-pressed="false"] { background: rgba(8,18,40,.45); color: rgba(255,255,255,.8); box-shadow: inset 0 0 0 2px var(--c); }
+    .parts [data-p="bass"] { --c: var(--bass); } .parts [data-p="melody"] { --c: var(--melody); }
+    .bar { max-width: 900px; width: 100%; margin: 0 auto; padding: 14px 20px 0; }
+    #seek { position: relative; display: flex; gap: 3px; height: 40px; }
+    #seek button { min-width: 0; padding: 0; border-radius: 8px; background: rgba(255,255,255,.14); font-size: 13px; font-weight: 700; overflow: hidden; white-space: nowrap; }
+    #seek button.on { background: rgba(255,255,255,.34); }
+    #pos { position: absolute; top: -4px; bottom: -4px; left: 0; width: 3px; margin-left: -1px; border-radius: 2px; background: #fff; pointer-events: none; }
+    .row { max-width: 900px; width: 100%; margin: 0 auto; padding: 12px 20px max(16px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    #play { min-width: 116px; padding: 13px 22px; border-radius: 14px; background: #D7262E; font-size: 17px; font-weight: 800; }
+    #play:disabled { opacity: .6; cursor: default; }
+    .ghost { padding: 12px 16px; border-radius: 14px; background: rgba(255,255,255,.14); font-size: 15px; font-weight: 700; }
+    .ghost[aria-pressed="true"] { background: #fff; color: var(--ink); }
+    #time { margin-left: auto; font-size: 14px; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.8); }
+    #msg { position: absolute; left: 0; right: 0; top: 16px; text-align: center; font-size: 15px; font-weight: 600; padding: 0 20px; pointer-events: none; }
+    @media (max-width: 560px) {
+      header { padding-left: 14px; padding-right: 14px; } .ver { margin-left: 0; width: 100%; } .ver button { flex: 1; padding: 9px 6px; font-size: 14px; }
+      .parts, .bar, .row { padding-left: 14px; padding-right: 14px; } .parts { gap: 8px; } .parts button { font-size: 16px; padding: 8px 6px; } #seek button { font-size: 11px; }
+      .ghost { flex: 1; padding: 12px 8px; font-size: 14px; } #time { margin: 0; width: 100%; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>산왕의 궁전에서 <small>심해 합주 노래 시안 · 그리그 작곡</small></h1>
+    <div class="ver" role="group" aria-label="편곡 고르기">
+      <button data-v="a" aria-pressed="true">A 오케스트라 록</button>
+      <button data-v="b" aria-pressed="false">B 네온 신스</button>
+    </div>
+  </header>
+  <div id="sky"><canvas id="cv"></canvas><div id="msg" role="status"></div></div>
+  <div class="parts" id="parts">
+    <button data-p="drums" aria-pressed="true">드럼<small>켜짐</small></button>
+    <button data-p="bass" aria-pressed="true">베이스<small>켜짐</small></button>
+    <button data-p="melody" aria-pressed="true">멜로디<small>켜짐</small></button>
+  </div>
+  <div class="bar"><div id="seek"><div id="pos"></div></div></div>
+  <div class="row">
+    <button id="play" disabled>불러오는 중</button>
+    <button class="ghost" id="sim" aria-pressed="false">놓치는 사람 흉내</button>
+    <button class="ghost" id="back" aria-pressed="true">반주 깔기</button>
+    <span id="time">0:00 / 0:00</span>
+  </div>
+  <script type="module" src="/src/games/song/mockPage.js"></script>
+</body>
+</html>
