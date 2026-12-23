@@ -32,7 +32,7 @@ import { HOUSE_PLANS } from './plans.js';
 import { FURN_MAX, SIZE_NAME, HOME_OPEN, HOME_CLOSED_MSG, TANK_CAP, PHOTO_CAP } from './rules.js';
 import { FURNITURE } from './furniture.js';
 import { SURF_PRICE } from './rules.js';
-import { furnThumbs } from './homeDeco.js';
+import { FURN_CATS, furnCatOf, furnThumb } from './furnCats.js';
 import { WALLPAPERS, FLOORS, surfSwatch } from './surfaces.js';
 import { REALTY_FRONT } from './plazaRealty.js';
 import { HOME_CARS } from './homeCars.js';
@@ -249,7 +249,7 @@ function build() {
     <div class="hm-deco">
       <div class="hmd-bar"><b class="hmd-title">✏️ 꾸미기</b><span class="hmd-n"></span><span class="hmd-sp"></span>
         <button type="button" class="hmd-btn hmd-cancel">↩️ 취소</button><button type="button" class="hmd-btn hmd-done">✅ 완료</button></div>
-      <div class="hmd-tabs"><button type="button" class="hmd-tab on" data-tab="furn">🛋️ 가구</button><button type="button" class="hmd-tab" data-tab="surf">🎨 벽지·바닥</button><button type="button" class="hmd-tab" data-tab="car">🚗 차고</button><button type="button" class="hmd-tab" data-tab="win">🌅 창밖</button></div>
+      <div class="hmd-tabs">${FURN_CATS.map((c) => `<button type="button" class="hmd-tab" data-tab="furn" data-cat="${c.k}">${c.name}</button>`).join('')}<button type="button" class="hmd-tab" data-tab="surf">🎨 벽지·바닥</button><button type="button" class="hmd-tab" data-tab="car">🚗 차고</button><button type="button" class="hmd-tab" data-tab="win">🌅 창밖</button></div>
       <div class="hmd-car"><div class="hmd-row"><b>내 차</b><div class="hmd-sws hmd-cars"></div></div><p class="hmd-cnote">09시에서 가진 차만 세울 수 있어요 · 🔒 차는 09시 차고 뽑기에서</p></div>
       <div class="hmd-win"><div class="hmd-row"><b>창밖</b><div class="hmd-sws hmd-wins"></div></div>
         <div class="hmd-row"><b>구도</b><div class="hmd-turn"><button type="button" class="hmd-btn" data-d="-1">◀</button><span class="hmd-deg">0°</span><button type="button" class="hmd-btn" data-d="1">▶</button></div></div>
@@ -347,7 +347,7 @@ function build() {
   });
   cover.querySelector('.hmd-stow').addEventListener('click', () => { playUI('click'); view?.deco.stow(); });
   cover.querySelector('.hmd-put').addEventListener('click', () => { if (view?.deco.place()) playUI('click'); });
-  cover.querySelector('.hmd-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { playUI('click'); setTab(b.dataset.tab); } });
+  cover.querySelector('.hmd-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { playUI('click'); setTab(b.dataset.tab, b.dataset.cat); } });
   cover.querySelector('.hmd-surf').addEventListener('click', (e) => {
     const r = e.target.closest('[data-room]');
     if (r) { playUI('click'); room = +r.dataset.room; renderSurf(); return; }
@@ -617,8 +617,9 @@ const isPhotoPick = () => !!PHOTO_CAP[view?.deco.state().held];
 async function openPick() {
   const s = view?.deco.state();
   if (!s || !PICKS.has(s.held)) return;
+  await showReady([s.held]); // 꾸미기를 열자마자 눌렀으면 아직 못 받았을 수 있음
+  if (view?.deco.state().held !== s.held) return;
   if (isPhotoPick()) {
-    await showReady([s.held]);
     const mod = await loadPhotoMod();
     pick = (s.heldP || mod.sortPhotos(account.bfPhotos || []).slice(0, pickCap()).map((r) => r.v)).filter(Boolean);
   } else pick = (s.heldP || autoPaddles(ownedPaddles())).filter(Boolean);
@@ -650,6 +651,7 @@ function renderPick() {
 
 // ── ✏️ 꾸미기 (3단계 ③): 가진 가구 목록 → 들기 → 격자에 놓기/돌리기/넣기 → [✅ 완료] = 서버에 한 번 저장
 let saving = false;
+const SHOW_IDS = ['paddleRack', 'trophyCase', 'bookshelf', 'tank', 'tankBig', 'photoFrame', 'photoBoard'];
 async function startEdit() {
   if (!view || mode !== 'own' || view.deco.editing) return;
   if (!account.furn) {
@@ -657,29 +659,33 @@ async function startEdit() {
     if (r.status !== 'ok') { hud.toast('잠깐 연결이 안 돼요. 다시 눌러 주세요', 2200); return; }
     if (!view) return;
   }
-  await showReady(['paddleRack', 'trophyCase', 'bookshelf', 'tank', 'tankBig', 'photoFrame', 'photoBoard']);
-  if (!view) return;
   closeTank();
-  decoSaved = normDeco(account.home?.deco); decoCur = normDeco(decoSaved); room = view.zoneHere(); tab = 'furn';
+  decoSaved = normDeco(account.home?.deco); decoCur = normDeco(decoSaved); room = view.zoneHere();
   carSaved = carCur = account.home?.car || 'roadster';
   winSaved = { id: account.home?.win || null, deg: account.home?.wyaw || 0 }; winCur = { ...winSaved };
-  view.deco.start();
+  const own = account.furn?.furn || {}, v = view, old = new Set(v.deco.items);
+  tab = 'furn'; heldWas = null; cat = (FURN_CATS.find((c) => c.ids.some((id) => own[id] > 0)) || FURN_CATS[0]).k; // 가진 가구가 있는 첫 분류부터
+  v.deco.start();
   setTab('furn');
-  if (!Object.entries(account.furn?.furn || {}).some(([k, n]) => n > 0 && !/^[wf]_/.test(k))) hud.toast('🛋️ 아직 가진 가구가 없어요 · 섬 가구점에서 살 수 있어요', 2800);
+  showReady(SHOW_IDS).then(() => { if (view === v && v.deco.editing) v.deco.refresh(SHOW_IDS, old); }).catch(() => {}); // 🏆 전시 기록은 창을 먼저 띄우고 받음 (기다리느라 늦게 뜨던 것)
+  if (!Object.entries(own).some(([k, n]) => n > 0 && !/^[wf]_/.test(k))) hud.toast('🛋️ 아직 가진 가구가 없어요 · 섬 가구점에서 살 수 있어요', 2800);
 }
 // ── 🎨 벽지·바닥 탭 (3단계 ④-3): 방 고르기 → 가진 벽지·바닥 누르면 바로 바뀜 → [✅ 완료] 때 배치와 같이 저장(SQL 135)
-let tab = 'furn', room = 0, decoSaved = [], decoCur = [];
+let tab = 'furn', cat = 'base', heldWas = null, room = 0, decoSaved = [], decoCur = [];
 const normDeco = (d) => (view?.zones() || []).map((_, i) => { const e = d?.[i] || {}; const o = {}; if (e.w) o.w = e.w; if (e.f) o.f = e.f; return o; });
 const decoDirty = () => JSON.stringify(decoCur) !== JSON.stringify(decoSaved);
-function setTab(t) {
+// 가구는 가구점과 같은 분류(furnCats.js)로 나눠 보여 줌: t = 'furn'이면 c = 분류
+function setTab(t, c) {
   tab = t;
+  if (c && c !== cat) { cat = c; cover.querySelector('.hmd-list').scrollLeft = 0; }
   if (t === 'surf' && view?.deco.state().held) view.deco.cancel(); // 들고 있던 가구는 내려놓기 취소
   if ((t === 'car' || t === 'win') && view?.deco.state().held) view.deco.cancel();
   cover.querySelector('.hm-deco').classList.toggle('win', t === 'win');
   cover.querySelector('.hm-deco').classList.toggle('surf', t === 'surf');
   cover.querySelector('.hm-deco').classList.toggle('car', t === 'car');
   view?.lookGarage(t === 'car'); // 🚗 카메라가 차고 앞으로
-  for (const b of cover.querySelectorAll('.hmd-tab')) b.classList.toggle('on', b.dataset.tab === t);
+  for (const b of cover.querySelectorAll('.hmd-tab')) b.classList.toggle('on', b.dataset.tab === t && (t !== 'furn' || b.dataset.cat === cat));
+  cover.querySelector('.hmd-tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); // 휴대폰: 탭 줄이 옆으로 밀림
   setHelp(!!view?.deco.editing);
   if (t === 'surf') renderSurf();
   if (t === 'win') { renderWins(); if (!account.shop) loadShop().then(() => { if (tab === 'win') renderWins(); }).catch(() => {}); }
@@ -731,7 +737,7 @@ function renderSurf() {
   const cur = decoCur[room] || {};
   for (const [k, list] of [['w', WALLPAPERS], ['f', FLOORS]]) {
     cover.querySelector(`.hmd-sws[data-k="${k}"]`).innerHTML = `<button type="button" class="hmd-sw${!cur[k] ? ' on' : ''}" data-s=""><i class="base"></i><span>처음 모습</span></button>`
-      + list.map((d) => `<button type="button" class="hmd-sw${cur[k] === d.id ? ' on' : ''}${own[d.id] > 0 ? '' : ' lock'}" data-s="${d.id}"><i style="background:${surfSwatch(d.id)}"></i><span>${d.name}</span></button>`).join('');
+      + list.map((d) => `<button type="button" class="hmd-sw${cur[k] === d.id ? ' on' : ''}${own[d.id] > 0 ? '' : ' lock'}" data-s="${d.id}">${furnThumb(d.id) ? `<i class="pic" style="background-image:url(${furnThumb(d.id)})"></i>` : `<i style="background:${surfSwatch(d.id)}"></i>`}<span>${d.name}</span></button>`).join('');
   }
 }
 function pickSurf(k, id) {
@@ -755,7 +761,8 @@ function renderDeco(s) {
   const own = account.furn?.furn || {}, placed = s.count, total = Object.values(placed).reduce((a, b) => a + b, 0);
   cover.querySelector('.hmd-n').textContent = `놓은 가구 ${total}/${FURN_MAX}`;
   cover.querySelector('.hmd-done').textContent = saving ? '💾 저장 중…' : s.dirty || decoDirty() || carCur !== carSaved || winDirty() ? '✅ 완료(저장)' : '✅ 완료';
-  if (s.held && tab !== 'furn') { setTab('furn'); return; } // 놓인 가구를 눌러 들면 가구 탭으로
+  const took = s.held && s.held !== heldWas; heldWas = s.held;
+  if (took && (tab !== 'furn' || cat !== furnCatOf(s.held))) { setTab('furn', furnCatOf(s.held)); return; } // 놓인 가구를 눌러 들면 그 가구 분류로 (들고 다른 분류를 구경하는 건 그대로)
   const heldRow = cover.querySelector('.hmd-held');
   heldRow.classList.toggle('on', !!s.held);
   if (s.held) {
@@ -766,17 +773,18 @@ function renderDeco(s) {
     cover.querySelector('.hmd-pick').style.display = PICKS.has(s.held) ? '' : 'none';
     cover.querySelector('.hmd-pick').textContent = PHOTO_CAP[s.held] ? '🐋 사진 고르기' : '🏓 탁구채 고르기';
   }
-  const key = JSON.stringify([s.held, placed, own]);
+  const key = JSON.stringify([cat, s.held, placed, own]);
   if (key === listKey) return; // 마우스를 움직일 때마다 다시 그리지 않게
   listKey = key;
-  const list = FURNITURE.filter((f) => own[f.id] > 0), TH = furnThumbs();
+  const any = FURNITURE.some((f) => own[f.id] > 0), C = FURN_CATS.find((c) => c.k === cat), list = FURNITURE.filter((f) => own[f.id] > 0 && C.ids.includes(f.id));
+  for (const b of cover.querySelectorAll('.hmd-tab[data-cat]')) b.classList.toggle('none', !FURN_CATS.find((c) => c.k === b.dataset.cat).ids.some((id) => own[id] > 0)); // 가진 게 없는 분류는 흐리게
   cover.querySelector('.hmd-list').innerHTML = list.length
     ? list.map((f) => {
       const left = own[f.id] - (placed[f.id] || 0), full = total >= FURN_MAX && s.held !== f.id;
       const why = left <= 0 ? '모두 놓았어요 · 가구점에서 더 살 수 있어요' : full ? `한 집에 ${FURN_MAX}개까지 놓을 수 있어요` : '';
-      return `<button type="button" class="hmd-card${s.held === f.id ? ' held' : ''}${why ? ' off' : ''}" data-f="${f.id}" data-why="${why}">${TH[f.id] ? `<img src="${TH[f.id]}" alt="">` : `<i>${f.icon}</i>`}<span>${f.name}</span><em>×${Math.max(0, left)}</em></button>`;
+      return `<button type="button" class="hmd-card${s.held === f.id ? ' held' : ''}${why ? ' off' : ''}" data-f="${f.id}" data-why="${why}">${furnThumb(f.id) ? `<u><img src="${furnThumb(f.id)}" alt=""></u>` : `<i>${f.icon}</i>`}<span>${f.name}</span><em>×${Math.max(0, left)}</em></button>`;
     }).join('')
-    : '<p class="hmd-empty">🛋️ 가진 가구가 없어요 · 섬 가구점에서 살 수 있어요</p>';
+    : `<p class="hmd-empty">🛋️ ${any ? '이 분류엔 가진 가구가' : '가진 가구가'} 없어요 · 섬 가구점에서 살 수 있어요</p>`;
 }
 async function finishEdit() {
   if (!view?.deco.editing || saving) return;

@@ -234,6 +234,11 @@ export function createDeco(o) {
     held.mark.parent?.remove(held.mark); held.mark.geometry.dispose();
     held = null;
   }
+  function redrawHeld() {
+    dropObj(held.obj); for (const m of held.own) m.dispose();
+    held.obj = makeFurniture(held.f, held); held.own = ghostify(held.obj); root.add(held.obj);
+    evalHeld();
+  }
   function evalHeld() {
     const res = check(held, null);
     held.ok = res.ok; held.t = res.t || 0;
@@ -375,9 +380,12 @@ export function createDeco(o) {
       const cap = { paddleRack: 3, photoFrame: 1, photoBoard: 5 }[held?.f];
       if (!cap) return;
       held.p = p ? p.slice(0, cap) : undefined;
-      dropObj(held.obj); for (const m of held.own) m.dispose();
-      held.obj = makeFurniture(held.f, held); held.own = ghostify(held.obj); root.add(held.obj);
-      evalHeld();
+      redrawHeld();
+    },
+    // 🏆 전시 기록을 늦게 받았을 때: 그 종류(ids) 중 들고 있는 것 + 그사이 새로 놓은 것(old에 없던 것)만 다시 그림
+    refresh(ids, old) {
+      for (const it of items) if (ids.includes(it.f) && !old.has(it)) draw(it);
+      if (held && ids.includes(held.f)) redrawHeld();
     },
     place() {
       if (!held) return false;
@@ -412,33 +420,4 @@ export function createDeco(o) {
     dispose() { dropHeld(); for (const it of items) dropObj(it.obj); scene.remove(root); markMat.dispose(); },
   };
   return api;
-}
-
-// 꾸미기 목록 그림 (가구마다 한 번 찍어 둠 — 그림 글자(🛏️ 등)는 아이콘으로 바뀌지 않는 것이 있어서). 작은 렌더러를 잠깐 썼다가 바로 정리
-const thumbs = {};
-export function furnThumbs() {
-  const todo = FURNITURE.map((f) => f.id).filter((id) => !thumbs[id]);
-  if (!todo.length) return thumbs;
-  let ren = null;
-  try {
-    ren = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-    ren.setSize(160, 160, false); ren.outputColorSpace = THREE.SRGBColorSpace; ren.setClearColor(0xffffff, 0);
-    const scene = new THREE.Scene();
-    scene.add(new THREE.HemisphereLight('#fff8ec', '#c9a57c', 1.7));
-    const sun = new THREE.DirectionalLight('#fff0d8', 1.8); sun.position.set(-4, 10, 8); scene.add(sun);
-    const cam = new THREE.PerspectiveCamera(30, 1, 0.05, 50);
-    for (const id of todo) {
-      const d = FURN_BY_ID[id], obj = makeFurniture(id);
-      obj.rotation.y = d.wall ? -0.35 : -0.6;
-      scene.add(obj);
-      const span = d.hang ? 0.7 : Math.max(d.w, d.d || 0.2, d.h), cy = d.hang ? 1.95 : d.wall ? 0 : d.h * 0.45;
-      const dir = new THREE.Vector3(0, d.wall || d.hang ? 0.25 : d.flat ? 1.4 : 0.6, 1).normalize();
-      cam.position.copy(dir.multiplyScalar(span * 2.3 + 0.3)).add(new THREE.Vector3(0, cy, 0)); cam.lookAt(0, cy, 0);
-      ren.render(scene, cam);
-      thumbs[id] = ren.domElement.toDataURL('image/png');
-      scene.remove(obj); dropObj(obj);
-    }
-  } catch { /* 그림이 없으면 글자만 */ }
-  ren?.dispose(); ren?.forceContextLoss?.();
-  return thumbs;
 }

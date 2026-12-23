@@ -97,13 +97,16 @@ html.lite-glass .hm-deco { backdrop-filter: none; -webkit-backdrop-filter: none;
   .hmd-btn { height: 32px; padding: 0 10px; font-size: 13px; }
   .hmd-card { width: 68px; height: 68px; border-radius: 13px; font-size: 11px; } .hmd-card i { font-size: 22px; }
 }
-.hmd-card img { width: 46px; height: 46px; object-fit: contain; pointer-events: none; }
-@media (max-width: 760px) { .hmd-card img { width: 34px; height: 34px; } }
+.hmd-card u { width: 74px; height: 54px; border-radius: 11px; overflow: hidden; background: #f1e4cf; pointer-events: none; } /* 가구점 목록 그림(240×180)을 가운데로 당겨서 */
+.hmd-card img { display: block; width: 100%; height: 100%; object-fit: cover; transform: scale(1.5); }
+@media (max-width: 760px) { .hmd-card u { width: 60px; height: 40px; border-radius: 9px; } }
 @media (max-width: 760px) { .home-cover.editing .hm-help { white-space: normal; width: max-content; max-width: calc(100% - 24px); text-align: center; } }
 /* 🎨 꾸미기 탭 (가구 | 벽지·바닥, 3단계 ④-3) */
-.hmd-tabs { display: flex; gap: 6px; }
-.hmd-tab { height: 32px; padding: 0 14px; border: 0; border-radius: 999px; cursor: pointer; font: 600 13.5px var(--font-ui); color: #fff; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
-.hmd-tab.on { background: #fff; color: #2b2a33; box-shadow: none; }
+.hmd-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.hmd-tabs::-webkit-scrollbar { display: none; }
+.hmd-tab { flex: none; height: 32px; padding: 0 12px; border: 0; border-radius: 999px; cursor: pointer; font: 600 13.5px var(--font-ui); color: #fff; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
+.hmd-tab.none { opacity: .5; }
+.hmd-tab.on { background: #fff; color: #2b2a33; box-shadow: none; opacity: 1; }
 .hmd-surf { display: none; flex-direction: column; gap: 6px; }
 .hm-deco.surf .hmd-surf { display: flex; }
 .hm-deco.surf .hmd-list, .hm-deco.surf .hmd-held { display: none; }
@@ -134,6 +137,8 @@ html.lite-glass .hm-deco { backdrop-filter: none; -webkit-backdrop-filter: none;
 .hmd-sws { display: flex; gap: 6px; overflow-x: auto; padding: 3px 2px; scrollbar-width: thin; }
 .hmd-sw { flex: 0 0 auto; width: 64px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0; border: 0; background: none; cursor: pointer; color: #fff; font: 600 11px var(--font-ui); }
 .hmd-sw i { display: block; width: 56px; height: 40px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,.2), inset 0 0 0 1px rgba(0,0,0,.08); position: relative; }
+.hmd-sw i.pic { background: #f1e4cf 50% 12% / 175% no-repeat; } /* 가구점 그림(방 모서리)에서 벽지는 벽 · 바닥은 바닥 쪽을 크게 */
+.hmd-sws[data-k="f"] .hmd-sw i.pic { background-position: 50% 88%; }
 .hmd-sw i.base { background: repeating-linear-gradient(45deg, #f5e8cf 0 8px, #e9dcc0 8px 16px); }
 .hmd-sw span { max-width: 64px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hmd-sw.on i { box-shadow: 0 0 0 3px #46c46a, 0 2px 5px rgba(0,0,0,.2); }
