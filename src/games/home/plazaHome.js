@@ -14,9 +14,10 @@ import { ACH } from '../../achievements.js';
 import { ITEM, swatch, emoteSlots } from '../../items.js';
 import { setShowSource, autoPaddles, isPaddle } from './furnitureShow.js';
 import { hud } from '../../ui/hud.js';
-import { myNick, myNemesis } from '../../ui/state.js';
+import { myNick, myNemesis, world } from '../../ui/state.js';
 import { myTitle } from '../../account.js';
 import { titleText } from '../../achievements.js';
+import { warmScenes } from './homeWarm.js';
 import { openHomeLink, makeHomeCode, cleanCode, cleanHome, cleanPos, showKey, HOME_MAX, OWNER_WAIT, DOOR, cleanDoor, KNOCK_WAIT, cleanIds, cleanNick } from './homeVisit.js';
 import { createWalkSender, cleanWalkMsg, HOME_SPEED } from './homeWalk.js';
 import { playUI, playMeow } from '../../audio.js';
@@ -1318,17 +1319,18 @@ async function go(plan, m, { car = false, since = performance.now() } = {}) { //
     view.setCats(m === 'own' ? ownCats() : m === 'visit' ? vis.home.cats : []);
     if (m === 'visit') for (const [id, g] of vis.catGoals) view.catGoal(id, g, true); // 문 앞에서 받은 고양이 자리
     setPov(false);
-    view.start();
+    view.start(true); // 🎁 그리기는 warm()이 끝난 뒤부터
     if (m === 'own') openLink(hostCode, true); // 🚪 친구가 올 수 있게 집 채널을 엶
     if (m !== 'model' && m !== 'walk') plazaApi.chat?.setHost(chatHost()); // 💬 빠른 채팅 줄을 집 화면으로
     if (m === 'visit') { onPeople(people); link?.send({ k: 'pq' }); } // 손님: 문 앞에서 이미 받은 명단 (주인이 없으면 기다리기 시작) + 이제 화면이 있으니 '다들 어디 있어요?' (들어오는 중에 온 자리는 그릴 화면이 없어 버려졌음)
     keyStep(3); await ok(view.loaded()); // 🏘️ 마을·바깥 배경까지 다 지음
-    keyStep(4); await ok(view.warm()); // 그림 준비(셰이더) + 첫 화면 몇 장
-    if (m === 'walk' || (car && view.canOut())) { // 🏘️ 막 뒤에서 바로 마을 길로 · 🚗 차로 왔으면 다리 위 운전석에
+    keyStep(4);
+    const outside = m === 'walk' || (car && view.canOut());
+    if (outside) { // 🏘️ 막 뒤에서 바로 마을 길로 · 🚗 차로 왔으면 다리 위 운전석에
       if (!view.goOut()) throw new Error('마을 없음');
       refreshVillage(); if (m === 'own') sendAway(); villOpen(); if (car) view.driveIn();
-      for (let i = 0; i < 4; i++) await ok(new Promise((r) => requestAnimationFrame(r)));
     }
+    await ok(view.warm()); // 그림 준비(셰이더·모양을 조금씩) + 첫 화면 몇 장
     keyStep(5);
     refreshVillage(); outUI(); // 🚶 마을을 다 지었으면 [마을로 나가기]
   } catch (e) {
@@ -1376,16 +1378,18 @@ async function leave(quiet = false, stay = false, car = false) { // car = 🚗 �
   await shutHere(undefined, car); // 열쇠 구멍 모양으로 닫힘 → 그대로 '광장으로 가는 중' 열쇠 화면
   cover.classList.add('to-plaza'); // 덮개 바탕을 비워 열쇠 구멍 너머로 광장이 보이게
   keyStep(2);
-  document.body.classList.remove('home-on');
+  if (!car || stay) document.body.classList.remove('home-on'); // 🚗 차로 오면 광장 그림을 올린 뒤에 (아래)
   const model = mode === 'model';
   mode = 'own';
   const mod = car && !stay ? await import('../village/plazaDrive.js').catch(() => null) : null;
   if (!stay) plazaApi.jump?.(mod ? mod.HOME_SPOT.p : model ? REALTY_FRONT : GARAGE_FRONT); // 내 집 = 섬 차고 앞 · 모델 하우스 = 부동산 진열창 앞 (카메라도 거기로)
   keyStep(3);
   plazaApi.sendInfo?.();
-  if (stay) { cover.classList.remove('on', 'key-shut', 'key-done', 'fade-out', 'to-plaza'); stormOff(cover); moving = false; return; }
+  if (stay) { cover.classList.remove('on', 'key-shut', 'key-done', 'fade-out', 'to-plaza'); stormOff(cover); moving = false; return; } // ⚡ 다른 화면이 바로 가져감 — 기다리지 않음
   const since = performance.now(); let why = '', came = null;
-  if (mod) { const f = plazaApi.view.figs.get(plazaApi.myId()); if (f) f.yaw = mod.HOME_SPOT.yaw; document.body.classList.add('trip-on'); came = new Promise((end) => { trip = mod.plazaTrip({ way: 'in', id: carId, look: myEquip(), onEnd: end }); trip.hold(); }); } // 🚗 다리 위에 세워 두고 // ⚡ 다른 화면이 바로 가져감 — 기다리지 않음
+  if (mod) { const f = plazaApi.view.figs.get(plazaApi.myId()); if (f) f.yaw = mod.HOME_SPOT.yaw; document.body.classList.add('trip-on'); came = new Promise((end) => { trip = mod.plazaTrip({ way: 'in', id: carId, look: myEquip(), onEnd: end }); trip.hold(); }); // 🚗 다리 위에 세워 두고
+    trip.frame(); await warmScenes(world.renderer, [{ scene: world.scene, cam: world.camera, view: true }], () => cutAt <= since).catch((e) => console.warn('[광장] 그림 준비', e)); } // 🎁 다리에서 보이는 광장을 조금씩 올림 (한 번에 올리면 눈보라가 끊김)
+  document.body.classList.remove('home-on');
   await plazaSettled(); // 광장 3D가 다시 부드럽게 돌 때까지 막 뒤에서 기다림
   keyStep(4); for (let i = 0; i < 2; i++) await new Promise((r) => requestAnimationFrame(r));
   keyStep(5);

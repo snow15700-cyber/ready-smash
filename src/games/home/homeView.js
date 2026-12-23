@@ -16,6 +16,7 @@ import { bubble } from '../../crowd.js';
 import { createHomeCats } from './homeCat.js';
 import { buildRoof } from './roofs.js';
 import { makeArrive } from './homeArrive.js';
+import { warmScenes, nextFrame } from './homeWarm.js';
 import { HOME_SPEED, alongPath, restPath } from './homeWalk.js';
 import { villageRules, groundHit, placeName, GATE, gateSpot } from '../village/walk.js';
 import { walkY, PARKING } from '../village/map.js';
@@ -133,7 +134,7 @@ function walkRules(kit, extra = []) {
 export function createHomeView(canvas, o) {
   const ren = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true }); // stencil = 🪟 마법 창
   ren.setPixelRatio(Math.min(devicePixelRatio, 2));
-  ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFSoftShadowMap;
+  ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFShadowMap; // PCFSoft라고 적으면 첫 그림자 때 three가 PCF로 바꿔서, 미리 준비한 셰이더(homeWarm.js)와 어긋나 물·차가 안 보임
   ren.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#cfe6f2');
@@ -726,12 +727,17 @@ export function createHomeView(canvas, o) {
     village.draw(ren, camera, now);
     ren.autoClear = false; ren.render(scene, camera); ren.autoClear = true;
   }
-  function frame(t) {
-    raf = requestAnimationFrame(frame);
-    const now = t / 1000, dt = Math.min(0.05, last ? now - last : 0.016);
-    sk.dt = last ? Math.min(0.3, now - last) : 0; last = now; sk.at = t;
+  let held = false; // 🎁 start(true) ~ warm() 끝: 그리기를 쉼
+  function fit() {
     const w = canvas.clientWidth | 0, h = canvas.clientHeight | 0;
     if (w && h && (canvas.width !== Math.round(w * ren.getPixelRatio()) || canvas.height !== Math.round(h * ren.getPixelRatio()))) { ren.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+  }
+  function frame(t) {
+    raf = requestAnimationFrame(frame);
+    if (held) { last = 0; return; } // 🎁 막 뒤에서 짓는 중: 안 보이는 그림을 그리지 않음 (막의 움직임이 끊기지 않게)
+    fit();
+    const now = t / 1000, dt = Math.min(0.05, last ? now - last : 0.016);
+    sk.dt = last ? Math.min(0.3, now - last) : 0; last = now; sk.at = t;
     if (car && out) { // 🚗 운전: 느린 PC에서도 같은 빠르기로 (sk.dt)
       car.tick(sk.dt || dt, keys, now);
       if (car.on && !ptrs.size && performance.now() - camT > 900 && !car.busy) { let d = car.yaw - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * (1 - Math.exp(-dt * (0.6 + 3 * car.speed))); } // 카메라가 차 뒤로 (끌어서 돌리면 잠깐 그대로)
@@ -866,12 +872,19 @@ export function createHomeView(canvas, o) {
     }
   }
   return {
-    start() { if (on) return; on = true; last = 0; raf = requestAnimationFrame(frame); },
+    start(hold = false) { if (on) return; on = true; held = hold; last = 0; if (hold) fit(); raf = requestAnimationFrame(frame); },
     // 🔑 들어가기 화면(plazaHome.js): 마을·바깥 배경을 다 지었나 → 그림 준비(셰이더)·첫 화면 몇 장까지 (막 뒤에서)
     loaded: () => Promise.race([Promise.allSettled(pending), new Promise((r) => setTimeout(r, 9000))]),
+    //  밖(마을)에 나가 있을 거면 goOut()을 먼저 부르고 warm() → 차·놀이 도구까지 같이 준비됨
     async warm() {
-      try { ren.compile(scene, camera); if (winter && village) ren.compile(village.scene, village.cam); } catch (e) { console.warn('[내 집] 그림 준비', e); }
-      for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r));
+      try {
+        const list = [];
+        if (winter && village) { if (!out) { village.cam.projectionMatrix.copy(camera.projectionMatrix); village.cam.projectionMatrixInverse.copy(camera.projectionMatrixInverse); } list.push({ scene: village.scene, cam: out ? camera : village.cam }); }
+        if (!o.land?.walk) { list.push({ scene, cam: camera }); if (win.scene) list.push({ scene: win.scene, cam: camera }); } // 집 없이 마을만이면 집은 안 봄
+        await warmScenes(ren, list, () => !disposed);
+      } catch (e) { console.warn('[내 집] 그림 준비', e); }
+      held = false;
+      for (let i = 0; i < 3 && !disposed; i++) await nextFrame();
     },
     stop() { on = false; cancelAnimationFrame(raf); keys.clear(); ptrs.clear(); },
     setFP,
@@ -1008,7 +1021,7 @@ export function createHomeView(canvas, o) {
       ren.render(sc, cm);
       out.getContext('2d').drawImage(canvas, 0, H - px, px, px, 0, 0, px, px);
       ren.setViewport(0, 0, W / pr, H / pr);
-      drawScene(last);
+      if (!held) drawScene(last);
       return out;
     },
     setWin, // 🌅 창밖 바꾸기 (꾸미기 미리보기 · 저장은 plazaHome) → Promise
