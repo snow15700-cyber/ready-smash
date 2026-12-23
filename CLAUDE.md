@@ -19,7 +19,7 @@
 | 경기 규칙·조작·판정·찬스볼·동기화·WebRTC/TURN | `docs/dev/gameplay.md` |
 | 💥 스매시 멈췄다 날아가기·스매시 연출 아이템(전설·신화) | `docs/dev/smash.md` · 전설 아이디어 `smash-legend.md` · 그림 프롬프트 `smash-prompts.md` |
 | 2v2·혼자 하기(김제빵)·휴대폰·관중석·응원·⚡ 빠른 매치(옛 🔀 랜덤 매칭 대신) | `docs/dev/modes.md` |
-| 계정·전적·랭킹·코인·보안·업적·칭호·쉬는 시간 보너스·🤝 다 같이 목표(주간 이벤트) | `docs/dev/accounts.md` |
+| 계정·전적·랭킹·코인·보안·업적·칭호·🤝 다 같이 목표(주간 이벤트) | `docs/dev/accounts.md` |
 | 상점·꾸미기·탁구채·몸·머리·얼굴·세트·뽑기 연출 | `docs/dev/shop.md` |
 | 탁구공 / 탁구대 / 배경(경기장) | `balls.md` / `tables.md` / `arenas.md` |
 | 광장 로비(탁구대·김제빵·거품 관전·화면 전환·캠퍼스 디자인·🏝️ 서쪽 섬 14장) | `docs/dev/plaza.md`(요약·장→파일 표) → `plaza/*.md` |
@@ -28,7 +28,7 @@
 | 고양이 친구 | `docs/dev/cats.md` |
 | 📝 필기 노트(`/memo.html`, 수업 중 위장)·🕵️ 라이어 게임 | `docs/dev/memo.md` |
 | 🎨 빈 문서 텔레스트레이션(그림 이어그리기) | `docs/dev/tele.md` |
-| 🏠 내 집(집·부동산·가구점·꾸미기·전시·놀러 가기·집 고양이) — **🚧 본 서비스(main)에서는 막아 둠**: `src/games/home/rules.js`의 `HOME_SWITCH` | `docs/dev/home.md`(108KB — 제목을 grep해 필요한 장만) · 그림 프롬프트 `home-prompts.md` |
+| 🏠 내 집(집·부동산·가구점·꾸미기·전시·놀러 가기·집 고양이) — **🚧 본 서비스(main)에서는 막아 둠**: `src/games/home/rules.js`의 `HOME_SWITCH` | `docs/dev/home.md`(가장 긴 문서 — 제목을 grep해 필요한 장만) · 그림 프롬프트 `home-prompts.md` |
 | ❄️ 겨울 마을(내 집 바깥: 걷기·눈썰매·눈사람·얼음 호수·광장 ↔ 마을). 모양을 바꾸면 먼 그림 다시 찍기: 마을 = `scripts/village-far-pic.cjs`, 광장·섬 = `scripts/plaza-far-pic.cjs` | `docs/dev/village.md`(필요한 장만) |
 | ✋ 떠 있는 손(탁구채·음식·낚싯대·쓰다듬기·포즈) | `docs/dev/hands.md` |
 | ❄️ 광장 눈싸움·경기 중 탁구대 보호막 | `docs/dev/snowball.md` |
@@ -44,18 +44,18 @@
 | 🎄 연말(크리스마스) 업데이트(`src/xmas/flag.js`, 끝내는 순서는 `sql-to-run.md`) | `docs/dev/xmas.md` |
 | 🚀 공개 출시 준비(보안·법무·운영 점검·할 일 ID표, 공개 범위는 아직 미정) | `docs/public-launch/HANDOVER.md`(세부 = 같은 폴더 감사 3종) |
 | **진행 상황**(무엇이 test/main에 있고 무엇이 테스트 전인지, 주제별 칸) | `docs/dev/status.md` |
-| **실행할 서버 SQL 목록** | `docs/dev/sql-to-run.md` |
+| **실행할 서버 SQL 목록**(맨 위 = 아직 실행 안 한 것 · 다음 번호) | `docs/dev/sql-to-run.md` |
 | 한 번에 테스트할 목록 | `docs/dev/test-checklist.md` |
 
 **지금 상태** (작업을 시작할 때 `docs/dev/status.md`에서 **그 주제 칸만** 읽는다 — `grep -n "^## "`로 찾기)
 - `test`가 `main`보다 많이 앞서 있음. 무엇이 어디까지 갔는지는 `status.md`와 git으로 확인.
-- 서버 SQL: `151`(중복 접속 막기)·`152`(마지막 퇴근길)·`120`(상점 닫아도 테스트 계정만 뽑기)은 **실행 전**. **다음 번호 `153`**. 실행 여부의 기준은 `sql-to-run.md`.
+- 서버 SQL의 **실행 안 한 번호·다음 번호는 `sql-to-run.md` 맨 위 한 곳에만** 적는다(여기나 다른 문서에 번호를 또 적지 않기).
 
 ## 어디서나 지킬 규칙
 - 매 프레임 순서 `game.decideHit` → `match.update` → `game.update`. 판정·물리는 결정론적(같은 입력 → 같은 결과).
 - 꾸미기 아이템은 **보기만 다름**(판정·네트워크 메시지 그대로). 예외: 💥 스매시 연출의 멈춤 시간(모두 0.7~1.1초 안, 🎬 전설 컷신은 4점+·랠리 30회+일 때 최대 4초, `smash.md`).
 - 브라우저가 보낸 숫자는 믿지 않는다(코인·전적·기록은 서버가 계산하거나 상한).
-- 서버 SQL: 새 번호 파일(`41_...sql`부터)로 추가, 여러 번 실행해도 되게, `sql-to-run.md`에 적기. 이름은 `pingpong_` 접두어(Supabase를 다른 게임과 공유). 표는 RLS로 잠그고 security definer 함수만 anon에. 로컬 PostgreSQL 16으로 먼저 시험(`service postgresql start`, `extensions` 스키마·`anon` 역할 흉내).
+- 서버 SQL: 새 번호 파일(다음 번호 = `sql-to-run.md` 맨 위)로 추가, 여러 번 실행해도 되게, `sql-to-run.md`에 적기. 이름은 `pingpong_` 접두어(Supabase를 다른 게임과 공유). 표는 RLS로 잠그고 security definer 함수만 anon에. 로컬 PostgreSQL 16으로 먼저 시험(`service postgresql start`, `extensions` 스키마·`anon` 역할 흉내).
 - 서버 규칙을 바꾸면 **로컬 가짜 서버**(`src/localServer.js`)도 같은 규칙으로.
 - 아이템 목록은 두 곳: `src/items.js`와 SQL insert. 바꾸면 **`npm run thumbs`**로 목록 그림 다시 찍기.
 
@@ -63,7 +63,7 @@
 - `src/physics.js` 공 궤적·판정·샷 계획 · `src/match.js` 경기 기준 로직(방장/혼자) · `src/game.js` 화면 쪽(이벤트·입력·상대 예측) · `src/scene.js` 3D · `src/audio.js` 합성음 · `src/util.js` 공용 도우미(새로 복사하지 말고 여기서).
 - `src/net.js` Supabase Realtime(경기 `pingpong-room-XXXX`, 광장 `pingpong-plaza`, 로비 `pingpong-lobby`) + 선수끼리 WebRTC(교실은 서울 TURN, `api/turn.js` + Vercel 환경 변수 `CF_TURN_KEY_ID`·`CF_TURN_API_TOKEN`). `?rtc=0`·`?turn=0`·`?lag=80`. 설정 없으면 같은 브라우저 탭끼리 BroadcastChannel.
 - `src/main.js` 시작점·매 프레임 루프. 화면은 `src/ui/*.js`(광장 `plaza.js`가 메인 화면, 공용 변수 `state.js`). **새 화면 파일은 `main.js` 맨 위에서 불러오기.**
-- `src/account.js` 서버 호출 · `src/items.js`·`paddles.js`·`outfits.js`·`balls.js`·`tables.js`·`arenas.js` 아이템 · `src/plazaView.js`·`campusBuild.js`·`plaza*.js` 광장 3D · `src/games/` 낚시·고양이 · `supabase/NN_*.sql` 서버.
+- `src/account.js` 서버 호출 · `src/items.js`·`paddles.js`·`outfits.js`·`balls.js`·`tables.js`·`arenas.js` 아이템 · `src/plazaView.js`·`campusBuild.js`·`plaza*.js` 광장 3D · `src/games/<게임>/` 낚시·고양이·대어잡이·내 집·겨울 마을·필기 노트·09시 · `supabase/NN_*.sql` 서버.
 
 ## 배포 (사용자 확정)
 - 새 작업은 **항상 `test` 브랜치에 먼저**(작업 브랜치에서 커밋 후 `git push origin HEAD:test`). Vercel 미리보기 주소에서 사용자가 테스트.
