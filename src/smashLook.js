@@ -65,8 +65,8 @@ export const SMASH_LOOKS = {
   },
   blackout: {
     name: '🤫 블랙아웃', legend: true,
-    glow: [[0, 'rgba(255,255,255,1)'], [0.28, 'rgba(218,242,255,0.96)'], [0.62, 'rgba(110,185,245,0.45)'], [1, 'rgba(10,18,34,0)']],
-    trail: { head: '#ffffff', tail: '#68b8ff', w: 0.058, len: 0.31, alpha: 0.96, add: true, zig: 0 }, // 칠흑을 가르는 은백·시안 한 줄기 빛
+    glow: [[0, 'rgba(255,255,255,1)'], [0.26, 'rgba(255,60,92,0.96)'], [0.62, 'rgba(228,0,43,0.52)'], [1, 'rgba(10,0,4,0)']],
+    trail: { head: '#ffffff', tail: '#e4002b', w: 0.064, len: 0.32, alpha: 0.98, add: true, zig: 0 }, // 칠흑을 가르는 진홍·순백 한 줄기 빛
   },
   comic: {
     name: '💢 만화',
@@ -339,20 +339,23 @@ function triMarkTex() {
     tri(m * 0.42, Math.PI, '#d46bff', 4);
   });
 }
-// 🤫 탁구대에 남는 동그란 스포트라이트 잔상 + 별빛 가루 (블랙아웃)
+// 🤫 탁구대에 남는 칠흑 원 + 진홍 균열 자국 (블랙아웃 v2)
 function spotDecalTex() {
   return canvasTex(256, 256, (g, w) => {
     const m = w / 2;
     const gr = g.createRadialGradient(m, m, 6, m, m, m * 0.96);
     gr.addColorStop(0, 'rgba(255,255,255,0.92)');
-    gr.addColorStop(0.38, 'rgba(195,232,255,0.52)');
-    gr.addColorStop(0.7, 'rgba(16,28,50,0.48)');
-    gr.addColorStop(1, 'rgba(4,8,16,0)');
+    gr.addColorStop(0.24, 'rgba(228,0,43,0.72)');
+    gr.addColorStop(0.62, 'rgba(12,2,6,0.82)');
+    gr.addColorStop(1, 'rgba(4,0,2,0)');
     g.fillStyle = gr; g.fillRect(0, 0, w, w);
-    g.strokeStyle = 'rgba(240,250,255,0.88)'; g.lineWidth = 4;
+    g.strokeStyle = 'rgba(228,0,43,0.95)'; g.lineWidth = 5; g.lineCap = 'round';
     g.beginPath(); g.arc(m, m, m * 0.72, 0, Math.PI * 2); g.stroke();
-    g.strokeStyle = 'rgba(130,205,255,0.55)'; g.lineWidth = 2;
-    g.beginPath(); g.arc(m, m, m * 0.52, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = '#ffffff'; g.lineWidth = 4;
+    g.beginPath();
+    g.moveTo(m - 92, m - 6); g.lineTo(m - 36, m - 14); g.lineTo(m, m); g.lineTo(m + 40, m + 12); g.lineTo(m + 92, m + 6);
+    g.moveTo(m, m); g.lineTo(m - 24, m + 56); g.moveTo(m, m); g.lineTo(m + 28, m - 52);
+    g.stroke();
   });
 }
 
@@ -559,7 +562,7 @@ export function createSmashLook(scene, camera, fx) {
     if (linesK <= 0.01 && fk <= 0.01 && frostK <= 0.01) { o.style.opacity = '0'; return; }
     o.style.opacity = '1';
     o.frost.style.background = look === 'blackout'
-      ? 'radial-gradient(ellipse at 50% 50%, rgba(2,4,10,0) 44%, rgba(4,8,16,.48) 76%, rgba(2,3,7,.88) 100%)'
+      ? 'radial-gradient(ellipse at 50% 50%, rgba(4,0,2,0) 42%, rgba(90,0,18,.48) 76%, rgba(2,0,2,.92) 100%)'
       : 'radial-gradient(ellipse at 50% 50%, rgba(255,255,255,0) 55%, rgba(200,235,255,.3) 75%, rgba(235,248,255,.75) 100%)';
     o.frost.style.opacity = frostK.toFixed(2);
     if (linesK > 0.01 && ballP) {
@@ -654,7 +657,7 @@ export function createSmashLook(scene, camera, fx) {
         if (c > 0.05 && t - embT > 0.08) {
           embT = t;
           fx.hit((emit) => {
-            emit({ tex: 'star4', n: 2, color: ['#ffffff', '#c8eaff'], size: 0.034 + 0.024 * c, grow: 0.32, life: 0.42, speed: 0.35, up: 0.18, drag: 2.2, add: true, spread: 0.15, spin: 8 });
+            emit({ tex: 'star4', n: 2, color: ['#ffffff', '#ff2448', '#ff8098'], size: 0.036 + 0.026 * c, grow: 0.34, life: 0.42, speed: 0.38, up: 0.2, drag: 2.2, add: true, spread: 0.15, spin: 8 });
           }, ballV.toArray(), 2);
         }
       }
@@ -756,12 +759,12 @@ export function createSmashLook(scene, camera, fx) {
         }, p, 2, fz);
         return;
       }
-      if (look === 'blackout') { // 🤫 스포트라이트 '탁!' 은백·시안 고리 + 십자 별빛
-        flashT = 0.03; flashCol = 'radial-gradient(circle, rgba(245,252,255,0.9) 0%, rgba(140,210,255,0.36) 52%, rgba(4,8,16,0.18) 100%)';
+      if (look === 'blackout') { // 🤫 어둠 찢김 '쩍!' 진홍·순백 고리 + 붉은 십자 별빛
+        flashT = 0.03; flashCol = 'radial-gradient(circle, rgba(255,255,255,0.9) 0%, rgba(228,0,43,0.48) 54%, rgba(6,0,3,0.22) 100%)';
         fx.hit((emit) => {
-          emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.1, grow: 8.6, life: 0.34, speed: 0, up: 0, add: true });
-          emit({ tex: 'ring', n: 1, color: '#8dd8ff', size: 0.075, grow: 6.6, life: 0.48, speed: 0, up: 0, add: true, wait: 0.03 });
-          emit({ tex: 'star4', n: 12, color: ['#ffffff', '#cbeaff'], size: 0.056, grow: 0.52, life: 0.44, speed: 3.3, up: 0.35, drag: 2.5, add: true, spin: 9 });
+          emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.1, grow: 8.8, life: 0.34, speed: 0, up: 0, add: true });
+          emit({ tex: 'ring', n: 1, color: '#e4002b', size: 0.08, grow: 7.0, life: 0.48, speed: 0, up: 0, add: true, wait: 0.03 });
+          emit({ tex: 'star4', n: 14, color: ['#ffffff', '#ff2448', '#ff8098'], size: 0.058, grow: 0.52, life: 0.44, speed: 3.5, up: 0.35, drag: 2.4, add: true, spin: 9 });
         }, p, 2, fz);
         return;
       }
@@ -879,12 +882,12 @@ export function createSmashLook(scene, camera, fx) {
         }, q, 2);
         return;
       }
-      if (look === 'blackout') { // 탁구대에 동그란 스포트라이트 잔상 + 별빛 가루
+      if (look === 'blackout') { // 탁구대에 칠흑 원 + 진홍 균열 자국 + 붉은 불티
         pop('spotlight', [p[0], TY + 0.004, p[2]], { flat: true, size: 0.58, life: 2.2 });
         fx.hit((emit) => {
-          emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.095, grow: 7.0, life: 0.38, speed: 0, up: 0, add: true });
-          emit({ tex: 'ring', n: 1, color: '#8dd8ff', size: 0.072, grow: 5.4, life: 0.5, speed: 0, up: 0, add: true, wait: 0.03 });
-          emit({ tex: 'star4', n: 10, color: ['#ffffff', '#cbeaff'], size: 0.048, grow: 0.46, life: 0.48, speed: 2.5, up: 1.6, g: 3.5, add: true, spin: 9 });
+          emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.095, grow: 7.2, life: 0.38, speed: 0, up: 0, add: true });
+          emit({ tex: 'ring', n: 1, color: '#e4002b', size: 0.075, grow: 5.8, life: 0.5, speed: 0, up: 0, add: true, wait: 0.03 });
+          emit({ tex: 'star4', n: 12, color: ['#ffffff', '#ff2448', '#ff8098'], size: 0.05, grow: 0.48, life: 0.48, speed: 2.7, up: 1.6, g: 3.5, add: true, spin: 9 });
         }, q, 2);
         return;
       }
@@ -955,7 +958,7 @@ export function smashImage(it, px = 128, noBg = false) {
   const c = document.createElement('canvas');
   c.width = c.height = px;
   const g = c.getContext('2d'), m = px / 2, k = px / 128;
-  const bg = { basic: ['#fff7d6', '#e7b84a'], fire: ['#ffe2a8', '#ff5a1c'], bolt: ['#e2f4ff', '#3d7dff'], comic: ['#ffffff', '#ffd23d'], winter: ['#f2fbff', '#3d8fe0'], samurai: ['#ffd89a', '#b3122a'], western: ['#ffe7a8', '#b85616'], bakery: ['#fff9e6', '#d88c3a'], fishing: ['#e0fcff', '#1687c9'], neon: ['#ff60c8', '#1c0840'], meteor: ['#d45cff', '#260836'], triangle: ['#d88aff', '#240848'], blackout: ['#cbe8ff', '#060c18'] }[id] || ['#ffffff', '#cccccc'];
+  const bg = { basic: ['#fff7d6', '#e7b84a'], fire: ['#ffe2a8', '#ff5a1c'], bolt: ['#e2f4ff', '#3d7dff'], comic: ['#ffffff', '#ffd23d'], winter: ['#f2fbff', '#3d8fe0'], samurai: ['#ffd89a', '#b3122a'], western: ['#ffe7a8', '#b85616'], bakery: ['#fff9e6', '#d88c3a'], fishing: ['#e0fcff', '#1687c9'], neon: ['#ff60c8', '#1c0840'], meteor: ['#d45cff', '#260836'], triangle: ['#d88aff', '#240848'], blackout: ['#ff2448', '#080104'] }[id] || ['#ffffff', '#cccccc'];
   const gr = g.createRadialGradient(m, m, 4 * k, m, m, 62 * k);
   gr.addColorStop(0, bg[0]); gr.addColorStop(1, bg[1]);
   if (!noBg) { g.fillStyle = gr; g.beginPath(); g.arc(m, m, 60 * k, 0, Math.PI * 2); g.fill(); }
@@ -1037,13 +1040,14 @@ export function smashImage(it, px = 128, noBg = false) {
     g.strokeStyle = '#d46bff'; g.lineWidth = 4 * k;
     path([[64, 92], [84, 56], [44, 56]]);
     g.stroke();
-  } else if (id === 'blackout') { // 빛나는 동글이 안경 + 십자 반짝
-    g.strokeStyle = '#ffffff'; g.lineWidth = 6 * k; g.shadowColor = '#8dd8ff'; g.shadowBlur = 10 * k;
-    g.fillStyle = 'rgba(210,238,255,0.28)';
+  } else if (id === 'blackout') { // 눈 없는 동글이 안경 + 진홍 십자 반짝
+    g.strokeStyle = '#ffffff'; g.lineWidth = 6 * k; g.shadowColor = '#e4002b'; g.shadowBlur = 12 * k;
+    g.fillStyle = 'rgba(24,4,10,0.82)';
     for (const cx of [38, 90]) { g.beginPath(); g.arc(cx * k, 66 * k, 22 * k, 0, Math.PI * 2); g.fill(); g.stroke(); }
     g.beginPath(); g.moveTo(60 * k, 63 * k); g.quadraticCurveTo(64 * k, 56 * k, 68 * k, 63 * k); g.stroke();
-    g.shadowBlur = 0; g.fillStyle = '#ffffff';
-    path([[32, 42], [35, 52], [45, 55], [35, 58], [32, 68], [29, 58], [19, 55], [29, 52]]); g.fill();
+    g.shadowBlur = 0; g.fillStyle = '#ff2448';
+    path([[32, 40], [35, 51], [47, 54], [35, 57], [32, 68], [29, 57], [17, 54], [29, 51]]); g.fill();
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(32 * k, 54 * k, 4.5 * k, 0, Math.PI * 2); g.fill();
   } else { // 기본: 반짝이는 공 + 고리
     g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 6 * k; g.beginPath(); g.arc(m, m, 40 * k, 0, Math.PI * 2); g.stroke();
     const st = 10; g.beginPath();
