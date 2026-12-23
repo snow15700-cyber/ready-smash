@@ -249,22 +249,17 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       <div class="tfl" style="position:absolute;inset:0;background:#f4d8ff;opacity:0"></div>`;
     ui.appendChild(tri);
     ui.tri = tri; ui.tv = tri.querySelector('.tv'); ui.tframe = tri.querySelector('.tframe'); ui.tfl = tri.querySelector('.tfl');
-    // 🤫 내가 블랙아웃을 당했을 때: 칠흑+진홍 비네트 + 눈 없는 동글이 안경 진홍 번쩍 + '쉿'
+    // 🤫 내가 블랙아웃을 당했을 때: 칠흑 암전 + 사선 일본 애니 컷인(blackout-cutin.webp) 번쩍 + '쉿'
     const bo = document.createElement('div');
     bo.style.cssText = 'position:absolute;inset:0;display:none;font-family:"Black Han Sans",Jua,sans-serif;';
     bo.innerHTML = `
-      <div class="bov" style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,rgba(28,0,8,.34) 0%,rgba(6,0,3,.88) 70%,rgba(2,0,2,.98) 100%);box-shadow:inset 0 0 22vh rgba(228,0,43,.58);opacity:0"></div>
-      <svg class="bogl" viewBox="0 0 220 96" style="position:absolute;left:50%;top:37%;width:min(40vh,58vw);height:auto;transform:translate(-50%,-50%);opacity:0;filter:drop-shadow(0 0 20px rgba(228,0,43,.95))">
-        <defs><linearGradient id="finBoL" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff"/><stop offset="50%" stop-color="#c6ccd4"/><stop offset="100%" stop-color="#140208"/></linearGradient></defs>
-        <circle cx="62" cy="48" r="30" fill="url(#finBoL)" stroke="#ffffff" stroke-width="4.5"/>
-        <circle cx="158" cy="48" r="30" fill="url(#finBoL)" stroke="#ffffff" stroke-width="4.5"/>
-        <path d="M92 46 Q110 36 128 46" fill="none" stroke="#ffffff" stroke-width="4.5"/>
-        <line x1="48" y1="30" x2="72" y2="64" stroke="#fff" stroke-width="6.5" stroke-linecap="round" opacity=".92"/>
-        <line x1="144" y1="30" x2="168" y2="64" stroke="#fff" stroke-width="6.5" stroke-linecap="round" opacity=".92"/>
-        <path d="M44 26 L48 10 L52 26 L68 30 L52 34 L48 50 L44 34 L28 30 Z" fill="#ff2448"/>
-        <circle cx="48" cy="30" r="5" fill="#ffffff"/>
-      </svg>
-      <div class="bosh" style="position:absolute;left:50%;top:62%;transform:translate(-50%,-50%);font-size:min(6.4vh,9vw);color:#ffffff;letter-spacing:.2em;text-shadow:0 0 22px #e4002b,0 0 40px rgba(228,0,43,.85);opacity:0;white-space:nowrap">쉿</div>`;
+      <div class="bov" style="position:absolute;inset:0;background:rgba(0,0,0,.86);box-shadow:inset 0 0 22vh rgba(228,0,43,.62);opacity:0"></div>
+      <div class="bogl" style="position:absolute;left:-6%;right:-6%;top:22%;height:42vh;opacity:0;background:#e4002b;clip-path:polygon(0 16%,100% 0,100% 84%,0 100%)">
+        <div style="position:absolute;inset:1.1vh 0;background:#000;clip-path:polygon(0 16%,100% 0,100% 84%,0 100%)">
+          <img src="/smash-bg/blackout-cutin.webp" alt="" style="width:100%;height:100%;object-fit:cover;object-position:50% 36%;filter:contrast(1.16) saturate(1.15)"/>
+        </div>
+      </div>
+      <div class="bosh" style="position:absolute;left:50%;top:72%;transform:translate(-50%,-50%);font-size:min(7.2vh,10vw);color:#ffffff;letter-spacing:.2em;text-shadow:.4vh .4vh 0 #e4002b,-.2vh -.2vh 0 #000,0 0 24px #e4002b;opacity:0;white-space:nowrap">쉿</div>`;
     ui.appendChild(bo);
     ui.bo = bo; ui.bov = bo.querySelector('.bov'); ui.bogl = bo.querySelector('.bogl'); ui.bosh = bo.querySelector('.bosh');
     return ui;

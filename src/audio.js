@@ -1009,34 +1009,35 @@ export function playSmashCut(kind, pos, e0 = 0, D = 3) {
     }
     noise(D - 0.68, 3000, 500, 0.2, 0.15); // 탁구대로 돌아옴
   }
-  if (kind === 'blackout') { // 시간표 = smashCutBlackout.js WT_K v2 (arena 0.14 · off [0.40,0.54,0.68,0.82] · dark 0.85 · glint 1.18 · tear 1.72)
+  if (kind === 'blackout') { // 시간표 = smashCutBlackout.js WT_K v3 (arena 0.14 · off [0.36,0.54,0.72] · cutin 0.80 · glint 1.15 · tear 1.65)
     // 0.14 히트스톱 직후 적막한 저음
-    { const t = at2(0.14); if (t != null) mode(out, t, 76, 0.3, 0.16, 0.36); }
-    // 0.40 · 0.54 · 0.68 · 0.82 경기장 4연타 도미노 차단기 '탁! 탁! 탁! 쿵!'
-    [[0.40, 2600, 146], [0.54, 2200, 118], [0.68, 1780, 88], [0.82, 1280, 52]].forEach(([e, hf, lf], i) => {
+    { const t = at2(0.14); if (t != null) mode(out, t, 72, 0.32, 0.16, 0.36); }
+    // 0.36 · 0.54 · 0.72 경기장 3컷 스냅 차단기 '탁! · 탁! · 쿵!'
+    [[0.36, 2600, 146], [0.54, 2000, 102], [0.72, 1300, 52]].forEach(([e, hf, lf], i) => {
       const t = at2(e);
       if (t != null) {
-        tick(out, t, hf, 3.4, 0.46 + i * 0.06, 0.009);
-        mode(out, t + 0.005, lf, 0.38 + i * 0.11, 0.12 + i * 0.05, 0.42);
+        tick(out, t, hf, 3.4, 0.48 + i * 0.08, 0.009);
+        mode(out, t + 0.005, lf, 0.4 + i * 0.14, 0.12 + i * 0.05, 0.42);
       }
     });
-    // 0.85 칠흑 정중앙 진홍 균열 열림 + 낮은 신스 드론
-    { const t = at2(0.85); if (t != null) burst(out, t, { type: 'bandpass', f: 1100, f2: 3400, q: 1.2, amp: 0.34, a: 0.005, d: 0.22, sweep: 0.2 }); }
-    sweep(0.88, 62, 48, 0.8, 0.16, 'sawtooth');
-    // 1.18 눈 없는 동글이 안경 번쩍 '칭—!' (날카로운 유리 + 진홍 배음)
-    { const t = at2(1.18); if (t != null) { mode(out, t, 2960, 0.22, 0.6); mode(out, t + 0.015, 4435, 0.14, 0.5); mode(out, t + 0.03, 5920, 0.08, 0.4); } }
-    // 1.72 공이 어둠을 '쩍—! 콰앙!' 찢고 돌진!
+    // 0.80 사선 애니 컷인 베어짐('슈악!') + 낮은 진홍 드론
+    { const t = at2(0.80); if (t != null) burst(out, t, { type: 'bandpass', f: 1400, f2: 4200, q: 1.1, amp: 0.42, a: 0.004, d: 0.2, sweep: 0.18 }); }
+    sweep(0.82, 60, 46, 0.8, 0.17, 'sawtooth');
+    // 1.15 왼쪽 안경알 '메가네 키란' '칭—!' (날카로운 유리 + 금속 배음)
+    { const t = at2(1.15); if (t != null) { mode(out, t, 2960, 0.24, 0.62); mode(out, t + 0.015, 4435, 0.15, 0.52); mode(out, t + 0.03, 5920, 0.09, 0.42); } }
+    // 1.65 흑섬식 먹물·진홍 번개 균열 '쩍—! 콰앙!'
     {
-      const t = at2(1.72);
+      const t = at2(1.65);
       if (t != null) {
-        tick(out, t, 3800, 2.8, 0.65, 0.01);
-        burst(out, t, { type: 'bandpass', f: 1400, f2: 5600, q: 0.9, amp: 0.64, a: 0.002, d: 0.28, sweep: 0.24 });
-        mode(out, t, 36, 1.0, 0.46, 0.36);
+        tick(out, t, 3900, 2.6, 0.68, 0.01);
+        burst(out, t, { type: 'bandpass', f: 1300, f2: 5800, q: 0.9, amp: 0.68, a: 0.002, d: 0.3, sweep: 0.24 });
+        crackle(out, t + 0.02, 24, 0.32, 2200, 8800, 0.32, 'highpass');
+        mode(out, t, 36, 1.0, 0.48, 0.36);
         mode(out, t + 0.01, 1760, 0.16, 0.48);
         mode(out, t + 0.02, 2637, 0.12, 0.44);
       }
     }
-    // 탁구대 조명 복귀 '탁!'
+    // 탁구대 조명 스냅 복귀 '탁!'
     { const t = at2(D - 0.62); if (t != null) { tick(out, t, 2800, 3, 0.36, 0.01); mode(out, t, 660, 0.1, 0.2); } }
   }
 }
