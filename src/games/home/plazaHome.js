@@ -274,6 +274,7 @@ function build() {
     <button type="button" class="hm-near"></button>
     <div class="hm-goal"><b></b><p></p></div>
     <div class="hm-ride"><b></b><p></p><div><button type="button" class="hmr-go">지금 출발</button><button type="button" class="hmr-off">내리기</button></div></div>
+    <div class="hm-car"></div>
     <div class="hm-snow"></div>
     <button type="button" class="hm-exit">🚪 광장으로</button>
     <div class="hm-fade"></div>
@@ -306,6 +307,7 @@ function build() {
     const b = e.target.closest('button'), s = view?.snow(); if (!b || !s || b.disabled) return;
     if (b.dataset.i) s.pick(+b.dataset.i, +b.dataset.v); else if (b.dataset.a === 'fin') s.finish(); else if (b.dataset.a === 'drop') { playUI('click'); s.letGo(); }
   });
+  cover.querySelector('.hm-car').addEventListener('click', (e) => { const k = e.target.closest('button')?.dataset.c; if (k) { if (k !== 'horn') playUI('click'); carLink.act(k); } }); // 🚗
   cover.querySelector('.hm-near').addEventListener('click', () => { playUI('click'); useNear(); });
   cover.querySelector('.hm-pov').addEventListener('click', () => { playUI('click'); view?.setFP(!view.isFP()); });
   cover.querySelector('.hm-edit').addEventListener('click', () => { playUI('click'); startEdit(); });
@@ -379,7 +381,7 @@ function villageHomes() {
   if (mode === 'visit' && vis?.home) c.set(vis.home.nick, spot);
   return layVillage(spot.n, homesAll, c, on);
 }
-const NEAR_TXT = { out: '🚪 문 열고 나가기', in: '🏠 집에 들어가기', plaza: '🏓 광장으로 가기', get gar() { return mode === 'model' ? '🏢 부동산으로 가기' : '🚗 광장으로 가기'; } };
+const NEAR_TXT = { out: '🚪 문 열고 나가기', in: '🏠 집에 들어가기', plaza: '🏓 광장으로 가기', park: '🅿️ 차고에 넣기', get gar() { return mode === 'model' ? '🏢 부동산으로 가기' : '🚗 광장으로 가기'; } };
 function setNear(k) {
   nearK = k;
   const b = cover?.querySelector('.hm-near'); if (!b) return;
@@ -389,6 +391,7 @@ function setNear(k) {
 }
 function useNear(k = nearK) {
   if (k === 'plaza' || k === 'gar') leave(); // 길 끝 · 🚗 집 옆 차고 (→ 섬 차고 앞)
+  else if (k === 'park') view?.car()?.park();
   else if (k?.startsWith('d:')) doorInfo(k.slice(2))?.go?.();
   else if (k?.startsWith('sl:')) sledInfo(k.slice(3))?.go?.();
   else if (k?.startsWith('sm:')) snowInfo(k.slice(3))?.go?.();
@@ -411,6 +414,26 @@ const sledLink = {
     b.classList.toggle('wait', !!u.wait); b.classList.toggle('push', !!u.push);
   },
 };
+// 🚗 내 차 운전 (village.md 26장, village/carDrive.js): 타기 단추 · 운전 중 빠르기와 [알아서 집까지]·[내리기]
+const RIDE_TXT = { home: '🚗 내 차 타기', road: '🚗 내 차 타기', call: '🚗 내 차 불러서 타기' };
+const carLink = {
+  seat: () => setHelp(),
+  ui(u) {
+    const b = cover?.querySelector('.hm-car'); if (!b) return;
+    const kb = (t) => (TOUCH() ? '' : ` <kbd>${t}</kbd>`), drive = !!u?.drive;
+    b.classList.toggle('on', !!u); b.classList.toggle('drive', drive); if (!u) return;
+    if (!drive) { b.innerHTML = `<button type="button" data-c="ride">${RIDE_TXT[u.ride]}${kb('F')}</button>`; b.dataset.k = ''; return; }
+    const key = `${u.auto}|${u.shot}|${u.home}`;
+    if (b.dataset.k !== key) { b.dataset.k = key; b.innerHTML = `<span class="hmc-kmh"><b></b> km/h</span>${u.shot ? '' : `${u.auto ? '<button type="button" data-c="manual">✋ 직접 운전</button>' : `<button type="button" data-c="home">🏠 알아서 집까지${kb('H')}</button>`}<button type="button" data-c="off">🚪 내리기${kb('F')}</button>`}<button type="button" data-c="horn" title="빵빵">📣</button>`; }
+    b.querySelector('b').textContent = u.kmh;
+  },
+  act(k) { const c = view?.car(); if (!c) return; if (k === 'ride') c.rideNear(); else if (k === 'home') c.goHome(); else if (k === 'manual') c.manual(); else if (k === 'off') c.off(); else if (k === 'horn') c.horn(); },
+};
+addEventListener('keydown', (e) => {
+  if ((e.code !== 'KeyF' && e.code !== 'KeyH') || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !inHome || moving || swapping || !view?.isOut()) return;
+  const c = view.car(); if (!c || ['INPUT', 'TEXTAREA'].includes(e.target?.tagName) || e.target?.isContentEditable) return;
+  if (e.code === 'KeyF') carLink.act(c.on ? 'off' : 'ride'); else if (c.on) c.goHome();
+});
 // 🏒 얼음 호수 퍽 (village.md 23장, village/puckPlay.js) — 골이면 큰 글자 2.4초
 let goalT = 0;
 const puckLink = {
@@ -505,6 +528,7 @@ function setHelp(editing = false) {
     ? '🚗 차를 누르면 집 앞 차고에 바로 세워져요 · ✅ 완료로 저장'
     : editing
     ? (t ? '가구 고르기 → 놓을 곳 누르기 → ✔ 놓기 · 놓인 가구를 누르면 다시 들기' : '가구를 골라 놓을 곳을 클릭 · R 돌리기 · 놓인 가구를 클릭하면 다시 들기 · Esc 내려놓기 취소')
+    : view?.car()?.on ? (t ? '🚗 길을 누르면 알아서 가요 · 끌어서 둘러보기' : '🚗 W 앞으로 · S 멈춤/뒤로 · A D 핸들 · 길을 클릭하면 알아서 감 · Space 빵빵')
     : view?.isOut() && placeNow?.startsWith('⛸️') ? (t ? '⛸️ 누른 곳으로 미끄러져 가요 · 🏒 퍽을 누르면 달려가 부딪쳐요' : '⛸️ WASD로 밀기 · Space 힘주기 · 🏒 몸으로 부딪쳐 퍽을 골대에! · 🚂 친구 옆에서 E')
     : view?.isOut() && mode === 'walk' ? (t ? '끌어서 돌리기 · 누른 곳으로 걷기 · 이웃 집 문을 누르면 가 봐요' : '클릭하거나 WASD로 걷기 · 이웃 집 문을 클릭하면 가 봐요')
     : view?.isOut() ? (t ? '끌어서 돌리기 · 누른 곳으로 걷기 · 내 집 문 = 들어가기 · 차고 = 나가기' : '클릭하거나 WASD로 걷기 · 집 문 클릭 = 들어가기 · 차고 클릭 = 나가기')
@@ -1258,7 +1282,7 @@ async function go(plan, m) {
     cover.querySelector('.hm-cv').replaceWith(cv);
     cover.classList.remove('editing');
     const H = m === 'own' ? account.home || {} : m === 'visit' ? vis.home : {};
-    view = createHomeView(cv, { plan, land, look: myEquip(), nick: myNick(), onPov: setPov, layout: H.layout || [], deco: H.deco || [], car: H.car || 'roadster', win: H.win || null, wyaw: H.wyaw || 0, onNear: setNear, onPlace: setPlace, onDoor: useNear, myId: () => plazaApi.myId?.() || '', onSnow: snowLink, onPuck: puckLink, onTrain: trainLink, onSled: sledLink, onDeco: renderDeco, onMsg: (t) => hud.toast(t, 1800), onUse: useFurn,
+    view = createHomeView(cv, { plan, land, look: myEquip(), nick: myNick(), onPov: setPov, layout: H.layout || [], deco: H.deco || [], car: H.car || 'roadster', win: H.win || null, wyaw: H.wyaw || 0, onNear: setNear, onPlace: setPlace, onDoor: useNear, myId: () => plazaApi.myId?.() || '', onSnow: snowLink, onPuck: puckLink, onTrain: trainLink, onSled: sledLink, drive: m === 'own', onCar: carLink, onDeco: renderDeco, onMsg: (t) => hud.toast(t, 1800), onUse: useFurn,
       catAuth: m === 'own', onCatGoal: (id, g) => link?.send({ k: 'cat', ...packCatGoal(id, g) }), onCatClick, onPet: onCatPet }); // 🐱 6-6
     view.setCats(m === 'own' ? ownCats() : m === 'visit' ? vis.home.cats : []);
     if (m === 'visit') for (const [id, g] of vis.catGoals) view.catGoal(id, g, true); // 문 앞에서 받은 고양이 자리

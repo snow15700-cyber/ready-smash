@@ -40,13 +40,13 @@ for (const [id, pts] of Object.entries(ROADS)) for (let i = 0; i < pts.length - 
   const A = pts[i], B = pts[i + 1], k = `${Math.floor((A[0] + B[0]) / 2 / CELL)},${Math.floor((A[1] + B[1]) / 2 / CELL)}`;
   if (!grid.has(k)) grid.set(k, []); grid.get(k).push([id, A, B]);
 }
-export function nearRoad(x, z, skip) { // → { d, y, id } (약 16m 안만, 없으면 null)
+export function nearRoad(x, z, skip) { // → { d, y, id, A, B, x, z } (약 16m 안만, 없으면 null)
   const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL); let best = null;
   for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (const [id, A, B] of grid.get(`${cx + i},${cz + j}`) || []) {
     if (id === skip) continue;
     const dx = B[0] - A[0], dz = B[1] - A[1], t = clamp01(((x - A[0]) * dx + (z - A[1]) * dz) / (dx * dx + dz * dz || 1));
     const d = Math.hypot(x - A[0] - dx * t, z - A[1] - dz * t);
-    if (!best || d < best.d) best = { d, y: A[2] + (B[2] - A[2]) * t, id };
+    if (!best || d < best.d) best = { d, y: A[2] + (B[2] - A[2]) * t, id, A, B, x: A[0] + dx * t, z: A[1] + dz * t }; // A·B = 가장 가까운 길 조각, x·z = 그 위의 점
   }
   return best;
 }

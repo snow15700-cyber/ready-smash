@@ -1362,6 +1362,35 @@ export function playTrain(vol = 1) {
   for (const [dt, hold] of [[0, 0.12], [0.24, 0.38]]) for (const [f, a] of [[466, 0.06], [587, 0.05], [698, 0.045]]) synthNote(out, t + dt, f, { type: 'triangle', amp: a, hold, rel: 0.2, lp: 2200 });
 }
 
+// 🚗 마을 운전 (village.md 26장) — 합성음. createEngine() = 계속 나는 엔진 소리 { set(빠르기 0~1, 밟는 정도 0~1), stop() }
+export function createEngine(vol = 1) {
+  if (!ctx) return { set() {}, stop() {} };
+  const t = at(), out = ctx.createGain(), lp = ctx.createBiquadFilter(), g2 = ctx.createGain(), wind = ctx.createBufferSource(), wf = ctx.createBiquadFilter(), wg = ctx.createGain();
+  const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(); o1.type = 'triangle'; o2.type = 'sawtooth'; g2.gain.value = 0.22;
+  out.gain.setValueAtTime(0, t); lp.type = 'lowpass'; lp.frequency.value = 260; lp.Q.value = 0.8;
+  o1.connect(lp); o2.connect(g2).connect(lp); lp.connect(out).connect(master);
+  wind.buffer = noiseBuf; wind.loop = true; wf.type = 'bandpass'; wf.frequency.value = 700; wf.Q.value = 0.5; wg.gain.value = 0; wind.connect(wf).connect(wg).connect(master); // 눈길에 구르는 바퀴 소리
+  for (const n of [o1, o2, wind]) n.start(t);
+  let off = false;
+  return {
+    set(k, load = 0) {
+      if (off) return; const n = ctx.currentTime, gear = k < 0.02 ? 0 : 0.35 + 0.65 * ((k * 2.6) % 1), f = 46 + 26 * k + 34 * gear * Math.min(1, k * 4); // 세 번쯤 '부웅' 하고 올라감
+      o1.frequency.setTargetAtTime(f, n, 0.09); o2.frequency.setTargetAtTime(f * 1.005, n, 0.09); lp.frequency.setTargetAtTime(220 + 380 * k + 260 * load, n, 0.1);
+      out.gain.setTargetAtTime((0.05 + 0.05 * k + 0.05 * load) * vol, n, 0.12); wg.gain.setTargetAtTime(0.028 * k * vol, n, 0.15);
+    },
+    stop() { if (off) return; off = true; const n = ctx.currentTime; out.gain.setTargetAtTime(0, n, 0.1); wg.gain.setTargetAtTime(0, n, 0.1); for (const q of [o1, o2, wind]) q.stop(n + 0.7); },
+  };
+}
+export function playCarHorn(vol = 1) { // 빵빵
+  if (!ctx) return;
+  const t = at(), out = ctx.createGain(); out.gain.value = 0.5 * vol; out.connect(master);
+  for (const dt of [0, 0.2]) for (const [f, a] of [[392, 0.07], [494, 0.06]]) synthNote(out, t + dt, f, { type: 'square', amp: a, hold: 0.11, rel: 0.09, lp: 1700 });
+}
+export function playCarBump(k = 1) { // 연석·눈 둔덕에 툭
+  if (!ctx) return;
+  const t = at(), out = chain(t, null, 0.3); out.gain.value = 0.5 * Math.min(1, k); mode(out, t, 78, 0.34, 0.07, 0.6); mode(out, t, 190, 0.08, 0.03);
+}
+
 // 🔀 랜덤 매칭 카운트다운 (modes.md 6장, 12/2 사용자 요청 — 레이싱 게임 시작 신호 느낌, 녹음 없이 합성)
 // 사용자가 준 참고 소리를 재 본 숫자: '삐' 3번은 1초 간격, 미(E5 ≈ 660Hz) + 아래 옥타브·배음 + 낮은 '둥', 0.25초 그대로 → 0.6초에 걸쳐 사라짐.
 // 마지막 'GO'는 한 옥타브 위 바닥음 + 시(B5 ≈ 990Hz)가 더해져 밝고, 0.4초 그대로 → 1초에 걸쳐 사라짐.

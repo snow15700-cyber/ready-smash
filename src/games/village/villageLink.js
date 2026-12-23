@@ -70,7 +70,7 @@ export function openVillage(o) {
     const now = performance.now(), v = o.view();
     if (document.hidden) { if (!hideT) { const s = link && people.length && v?.walkInfo().skate; if (s) skater.halt(s); } hideT ||= now; if (now - hideT > HIDDEN) shut(); return; }
     if (hideT) { if (now - hideT > HIDDEN) act = now; hideT = 0; if (!link) open(); }
-    if (now - act > IDLE && !v?.walkInfo().moving && !v?.walkInfo().ride) { shut(); return; }
+    if (now - act > IDLE && !v?.walkInfo().moving && (!v?.walkInfo().ride || v.walkInfo().car)) { shut(); return; } // 🚗 차에 앉아만 있는 것은 자리 비움
     if (!v || !link || !people.length) { again(); return; } // 혼자면 안 보냄
     const w = v.walkInfo(); if (!w.skate) skater.reset(); if (w.skate) { walker.reset(); skater.tick(w.skate, people.length, v.iceOk); } else if (w.ride || w.train) walker.reset(); else walker.tick(w, v.walkAhead, now); // 🛷 썰매 타는 동안은 안 보냄 (sledRide.js가 똑같이 계산) · 🚂 기차 뒷사람도
     if (askT && now > askT) { // 아직 자리를 모르는 사람에게만 (두 번까지)
