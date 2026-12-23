@@ -103,7 +103,7 @@ export const PLAZA = {
   maxZ: ARMS[0].z1 - 0.35, // 남·동쪽은 'ㄷ자' 낚시 선착장까지 (14장 1b — 항구·바다·계단 옆·절벽 끝은 아래 blocks로 막음)
   floorMin: PIER.y, // 가장 낮은 바닥 (바닥 클릭 계산용)
   heightAt, // 서 있는 바닥 높이 (데크 위 0.25m · 계단 · 낚시 판 −4.35m)
-  onPier, // 낚시 판 위인지 (4단계 ②: '🎣 낚시하기' 버튼)
+  onPier, // 낚시 판 위인지 (ui/fishing.js)
   // 돌계단 2개 — 데크 서쪽·동쪽 (plazaView.js planWalk: 광장 ↔ 낚시 판은 가까운 계단의 입구 top · 계단 아래 bottom을 지나감)
   stairs: STAIRS.map((S) => ({ ...S, top: [(S.x0 + S.x1) / 2, S.z0 - 0.7], bottom: [(S.x0 + S.x1) / 2, S.z1 + 0.5] })),
   gates: [{ in: (x, z) => onBfDock(x, z, 0.3) && x < PIER.x0 - 0.3, door: [PIER.x0 - 0.6, 44.2] }, ...(HOME_OPEN ? [ISLAND_GATE] : [])], // 🐋 대어잡이 부두 ↔ 선착장 (건너는 판 입구) · 🏝️ 섬 ↔ 광장 (다리 2개)
