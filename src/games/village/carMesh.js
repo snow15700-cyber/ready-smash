@@ -19,6 +19,12 @@ function painted(o, tint = null) {
   q.setAttribute('position', g.attributes.position); q.setAttribute('normal', g.attributes.normal); q.setAttribute('color', new THREE.BufferAttribute(col, 3)); q.applyMatrix4(o.matrixWorld);
   return q;
 }
+// 여러 물건 → 색 칠한 메시 하나 (group 틀 기준, 원래 것은 뺌) — 광장 섬 차고의 셔터·세운 차
+export function oneMesh(group, list) {
+  group.updateMatrixWorld(true); const inv = group.matrixWorld.clone().invert(), geos = [];
+  for (const o of list) { o.traverse((m) => { if (m.isMesh) geos.push(painted(m).applyMatrix4(inv)); }); o.removeFromParent(); }
+  const m = new THREE.Mesh(join(geos), new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON })); m.userData.noBake = true; group.add(m); return m;
+}
 const join = (list) => { const g = mergeGeometries(list); list.forEach((q) => q.dispose()); return g; };
 
 // 밖에서 보는 내 차 (열린 차고 안). 크기·자리는 homeGarage.js와 같음(0.62배, 앞이 문턱)

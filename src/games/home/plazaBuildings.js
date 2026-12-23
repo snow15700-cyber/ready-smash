@@ -136,8 +136,9 @@ export function buildGarage({ light = true, car = null, open = false, plants = t
   rbox(g, 2.9, 0.22, 0.32, blue, 0, B + 2.06, D / 2 + 0.1, 0.04);
   rbox(g, 2.66, 0.28, 0.34, blue, 0, B + 2.3, D / 2 + 0.06, 0.08);
   const slats = open ? 1 : 5; // 열림 = 말린 통 아래 한 줄만
-  for (let i = 0; i < slats; i++) rbox(g, 2.48, 0.12, 0.04, toon(0xc3cad3), 0, B + 1.86 - i * 0.13, D / 2 + 0.02, 0.02);
-  if (!open) rbox(g, 0.5, 0.05, 0.06, toon(0x8a93a0), 0, B + 1.25, D / 2 + 0.06, 0.02);
+  const shut = (g.userData.shutter = []); // 광장 섬 차고: 차가 드나들 때 올라감 (campusIsland.js에서 한 덩어리로)
+  for (let i = 0; i < slats; i++) shut.push(rbox(g, 2.48, 0.12, 0.04, toon(0xc3cad3), 0, B + 1.86 - i * 0.13, D / 2 + 0.02, 0.02));
+  if (!open) shut.push(rbox(g, 0.5, 0.05, 0.06, toon(0x8a93a0), 0, B + 1.25, D / 2 + 0.06, 0.02));
   // 안: 빨간 로드스터 + 작업대·공구판
   const cm = car ? makeHomeCar(car, { parked: true }) : makeCar('roadster', 0xe0333c); cm.scale.setScalar(0.62); cm.rotation.y = Math.PI; cm.position.set(-0.3, B + 0.02, 0.35); g.add(cm);
   if (car) { const bb = new THREE.Box3().setFromObject(cm); cm.position.z += D / 2 - 0.08 - bb.max.z; } // 🚗 집 앞 차고: 차 앞을 문턱까지 (어두운 안쪽에 묻히지 않게)
