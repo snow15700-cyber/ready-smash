@@ -90,7 +90,10 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
       takePhoto();
     }
     if (C.kind === 'photo' && !G.photo) takePhoto(); // 🌐 찰칵 전에 끝나면(선장이 나감 등) 지금 모습으로
-    G.cine = null; world.cine(null); withClock(t, C.then);
+    G.cine = null;
+    // 🐋 광장 배: 귀항·사진 다음은 바로 결과 창 → 선착장 모습 그대로 뒤에 남김 (12/23 — 전엔 결과 창 뒤가 다시 먼바다·낚시 화면으로 바뀌어 몰입이 끊김)
+    if (G.plaza && (C.kind === 'photo' || C.kind === 'home')) world.cineHold(); else world.cine(null);
+    withClock(t, C.then);
   }
   // 📸 찰칵 — 사진(정사각형 jpeg 주소)을 G.photo에 → 결과 창의 폴라로이드
   function takePhoto() { const C = G.cine; G.photo = world.snap(innerWidth, innerHeight); if (C) { C.snapped = true; C.ph.snapT = nowS() - C.t0; C.dur = C.ph.snapT + PH.after; } shutter(); }

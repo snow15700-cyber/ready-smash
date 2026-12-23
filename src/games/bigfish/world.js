@@ -742,7 +742,11 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
       if (kind === 'home') { if (F.land) mountNow(); else { F.mount = null; rack.visible = false; for (const L of lanes) { L.squash = 0; L.fail = null; } } }
       if (kind === 'photo') { if (F.land && !F.mount) mountNow(); for (const L of lanes) { L.rod.ungrip(L.ch.hands); L.rod.root.visible = false; L.ch.setTag(null); L.emo = null; L.squash = 0; } } // 📸 낚싯대 내려놓고 빈손으로 · 사진엔 이름표 없이
     },
-    snap, photoEmote, cineShift(s) { if (cine) cine.t0 -= s; }, setFish, fishPos: () => fish.position, fishShown: () => fish.visible, bobPos: (i) => lanes[i].bob.position,
+    snap, photoEmote,
+    warm: () => (renderer.compileAsync ? renderer.compileAsync(scene, wide).catch(() => {}) : Promise.resolve()), // ⚡ 셰이더를 뒤에서 미리 (화면을 멈추지 않고)
+    // 장면을 끝 모습 그대로 멈춰 둠 (결과 창 뒤) — 감정표현 소리는 그만
+    cineHold() { for (const L of lanes) if (L.emo) L.emo.sfx = false; },
+    cineShift(s) { if (cine) cine.t0 -= s; }, setFish, fishPos: () => fish.position, fishShown: () => fish.visible, bobPos: (i) => lanes[i].bob.position,
   };
   return api;
 }
