@@ -8,7 +8,7 @@ import { nearRoad, walkY, ROADS, BRIDGE, bridgeY } from './map.js';
 import { rideCar, PARK_K } from './carMesh.js';
 import { createSeat } from './carSeat.js';
 import { CAR, driveStep } from './driveStep.js';
-import { CROSS, MIST_IN, MIST_OUT, camPull, createHaze, crossCam, snapCar } from './crossing.js';
+import { CROSS, SHAPE, MIST_IN, MIST_OUT, camPull, createHaze, crossCam, snapCar } from './crossing.js';
 import { route, extend, laneOf, joinLane, bend, makeRun, nodeAt, fwd, yawOf, adiff, LANE } from './roadNet.js';
 import { createEngine, playCarHorn, playCarBump, playUI } from '../../audio.js';
 
@@ -29,7 +29,7 @@ export function createCarDrive(o) {
   let car = null, wb = 1.7, mode = 'home'; // mode: 'home' 차고 안 · 'road' 길가에 세움 · 'drive' 직접 운전 · 'auto' 저절로
   let x = 0, z = 0, yaw = 0, v = 0, turn = 0, y = 0, tip = 0, spin = 0, lean = 0, nod = 0, stop = 0, wantOff = false, bumpT = 0, hornT = 0, eng = null, shotOn = null, brakeOn = false, lift = 1;
   let jobs = [], after = null, rest = 0, uiKey = '', bar = 0, asked = false; // bar = 다리 차단기 열린 정도 · asked = 광장으로 가겠다고 알렸나
-  const S = createSeat(me), haze = CROSS ? createHaze(o.scene, () => [car.g, me.group], () => [village.world.pool, village.world.halo]) : null; let mist = 0, going = false; // 🌫️ 안개 정도 · 광장으로 떠나는 중
+  const S = createSeat(me), haze = CROSS ? createHaze(o.scene, SHAPE.village, () => [car.g, me.group], () => [village.world.pool, village.world.halo]) : null; let mist = 0, going = false; // 🌫️ 안개 정도 · 광장으로 떠나는 중
   const center = () => { const f = fwd(yaw); return [x + (f[0] * wb) / 2, z + (f[1] * wb) / 2]; };
 
   /* 바닥 높이: 찻길 · 연석 위 · 내 차 길과 차고 안 */

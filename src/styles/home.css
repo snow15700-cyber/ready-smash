@@ -344,6 +344,12 @@ html.lite-glass .hm-deco { backdrop-filter: none; -webkit-backdrop-filter: none;
 .home-cover.storm-shut.storm-open .hm-storm.cx-on { transition: opacity .35s linear; }
 .cx, .cx-bg, .cx-car, .cx-now, .cx canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .cx-to { opacity: 0; animation: cxTo 2.4s ease-in-out .3s forwards; }
+.cx-out { animation: cxOut 2.4s ease-in-out .3s forwards; }
+@keyframes cxOut { to { opacity: 0; } }
+.cx-road { position: absolute; inset: 0; overflow: hidden; }
+.cx-road > div { position: absolute; left: 0; top: 0; overflow: hidden; transform-origin: 0 0; }
+.cx-wide { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
+.cx .cx-road canvas { inset: auto; left: 0; will-change: transform; }
 .cx-now { opacity: 0; animation: cxTo .45s linear forwards; }
 @keyframes cxTo { to { opacity: 1; } }
 .cx-car { animation: cxBob .42s ease-in-out .3s infinite alternate; }

@@ -374,7 +374,7 @@ G.onLost = (a) => {
 //  광장 배 위가 대기실 → 여기선 바로 방에 들어가 선장이 모두 모이면(또는 8초 뒤 2명 이상) 출항. 출항·귀항 장면은 광장(덮개 밖)이 보여 줌 —
 //  장면이 바뀔 때마다 광장에 알림(postMessage 'bf': scene 'out'·'home'·null) · 결과 창 '🏠 광장으로' = back
 const PLAZA = params.get('plaza') === '1' && window.parent !== window;
-let plazaOutEnd = 0, plazaScene = 'wait';
+let plazaOutEnd = 0, plazaScene = 'wait', plazaSceneT = 0, warmS = 0, wasHid = false;
 const toPlaza = (m) => { try { window.parent.postMessage({ smash: 'bf', ...m }, location.origin); } catch { /* 안 됨 */ } };
 function plazaBack() { online.leave(); G.net = null; toPlaza({ ev: 'back' }); }
 if (PLAZA) {
@@ -382,6 +382,7 @@ if (PLAZA) {
   G.CINE.home = 14; // 광장에서 배가 들어오는 시간 (항구 앞바다부터 + 4초 돌아 묶임, plazaCrew.js)
   G.CINE.out = 8; // 광장에서 배가 떠나는 장면 (+ 3초 카운트) — 🎬 카메라가 배 뒤 → 등대 옆 → 수평선까지 보도록 4.4초에서 늘림 (사용자 B안 12/7)
   for (const id of ['start', 'fame', 'gear']) $(id).style.display = 'none';
+  document.querySelector('.tag')?.remove(); // 🧪 '시안' 딱지는 혼자 연습 페이지에만
   const code = params.get('room') || '', n = Math.min(3, Math.max(2, +params.get('n') || 2)), t0 = performance.now();
   const rejoinId = params.get('rejoin') || '';
   const abort = (why) => { online.leave(); toPlaza({ ev: 'abort', why }); };
@@ -412,17 +413,32 @@ if (PLAZA) {
     else if (G.mode === 'cine' && G.cine?.kind === 'home') { sc = 'home'; left = G.CINE.home; fish = G.R?.caught ? BIG_FISH[G.R.a]?.id || null : null; cm = fish ? G.R.size || null : null; }
     else if (!online.playing && G.mode === 'idle') return; // 아직 출항 전
     if (sc === plazaScene) return;
-    plazaScene = sc;
+    plazaScene = sc; plazaSceneT = now;
     toPlaza({ ev: 'scene', s: sc, left, fish, cm, bar: TUNE.cineBar }); // bar = 광장 장면에도 같은 검은 띠
   };
 }
 
+// ⚡ 광장 장면이 보이는 동안(출항 준비·출항·귀항) 덮개 뒤 대어잡이는 안 그림 (12/23 — 전엔 안 보이는데도 같이 그려 광장이 반토막 속도로 끊겼음)
+//  출항 준비 때 셰이더를 뒤에서 준비하고 한 장만 미리 그려 둠 · 화면이 하얘질 때(끝나기 1초 전)부터 다시 그림
+function behindPlaza() {
+  if (!PLAZA || params.get('rejoin') && plazaScene === 'wait') return false;
+  const now = performance.now() / 1000;
+  if (plazaScene === 'wait') {
+    if (warmS === 0) { warmS = 1; Promise.race([world.warm(), new Promise((r) => setTimeout(r, 3000))]).then(() => { warmS = 2; }); }
+    if (warmS === 2) { warmS = 3; return false; }
+    return true;
+  }
+  if (plazaScene === 'out') return now < plazaOutEnd - 0.9;
+  if (plazaScene === 'home') return now > plazaSceneT + 0.9 && now < plazaSceneT + G.CINE.home - 1;
+  return false;
+}
 // 🌐 칸마다 모습·이름표 (game.js가 자리 상태를 바꿀 때마다): 사람(h)·빈칸(e, 탭 숨김) = 그 사람 꾸미기 · 사장님(b) = 사장님
 G.onHumans = () => {
   if (!G.net) return;
   const stL = (l) => G.cur[G.toG(l)], people = [0, 1, 2].filter((l) => stL(l) !== 'b');
   const crewOf = (l) => seatCrew[G.toG(l)] || {};
   world.dressLanes(curSeed, people, G.toG, [0, 1, 2].map((l) => crewOf(l).look || null)); // 🎽 사람 칸 = 그 사람 꾸미기 (출항 때 받은 것)
+  if (PLAZA && plazaScene === 'wait') world.warm(); // 갈아입은 옷도 미리
   G.names = [0, 1, 2].map((l) => (people.includes(l) ? (l === ME ? meName() || seatNames[G.toG(l)] || '나' : seatNames[G.toG(l)] || '선원') : '사장님'));
   world.setNames(G.names, G.names.map((_, l) => (stL(l) === 'e' ? '🙈 자리 비움' : people.includes(l) ? crewOf(l).title || '' : '🍣 횟집')));
 };
@@ -556,7 +572,9 @@ function autoDpr(ft) {
   } else perf.good = 0;
 }
 renderer.setAnimationLoop((ms) => {
-  if (last) autoDpr(ms - last);
+  const hid = behindPlaza();
+  if (hid) { perf.sum = perf.n = 0; perf.calm = 1; } else if (last && !wasHid) autoDpr(ms - last); // 안 그리는 동안은 선명도도 안 바꿈
+  wasHid = hid;
   const rdt = last ? Math.max(0, Math.min(0.05, (ms - last) / 1000)) : 0; last = ms;
   const dt = G.frame(rdt);
   if (G.mode === 'result' && $('result').classList.contains('hide')) showResult();
@@ -570,6 +588,7 @@ renderer.setAnimationLoop((ms) => {
     canvas.style.filter = `saturate(${sat.toFixed(2)})`;
   } else if (canvas.style.filter) canvas.style.filter = '';
   world.update(dt, { act: actTheme, focusLane: live ? (G.R.focusLane ?? -1) : -1, spikeStep: live ? (G.R.spikeStep ?? -1) : -1, counterWarn: live ? !!G.R.counterWarn : false, spb: G.R?.sch?.spb ?? 0.5, depth: G.R ? (G.R.depth * 3) / G.R.need : 0, pulse: G.R?.pulse ?? 0, accent: G.R?.accent, hype: G.R?.hypeV ?? 0, mist: G.R?.fogV ?? 0, beat: live ? G.R.lastBeat : null });
+  if (hid) return;
   world.render(innerWidth, innerHeight);
   drawHud(hg, innerWidth, innerHeight, G, world);
 });

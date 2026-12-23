@@ -10,6 +10,7 @@ import { BF_BOAT } from '../../campusLayout.js';
 import { seaH } from '../../campusPier.js';
 import { BOAT, makeFishingBoat } from './boat.js';
 import { plazaApi, registerAddon } from '../../ui/plazaAddons.js';
+import { world } from '../../ui/state.js';
 import { playHorn } from '../../audio.js';
 
 // 오가는 길 (x, z): 부두 옆 → 남쪽 → 항구 앞바다(등대 남쪽) → 동쪽 바다 끝. 귀항은 거꾸로
@@ -35,9 +36,22 @@ const FADE_OUT = 1.5; // 선원이 다 내린 배가 사라지는 초
 let dock = null;
 const trips = new Map(); // 방 코드 → 바다에 나간(또는 돌아와 옆 칸에 붙은) 배
 const now = () => performance.now() / 1000;
+// ⚡ 배는 처음 한 번만 만들고(부두 배) 출항하는 팀 배는 그 복사본 — 모양(geometry)·그림은 같이 쓰고 재질만 따로 (12/23: 출항 순간 배를 통째로 새로 만들어 끊기던 것)
+let proto = null;
 function mk() {
-  const parts = makeFishingBoat(), boat = parts.boat;
-  boat.traverse((o) => { o.userData.noBake = true; if (o.isMesh) { o.castShadow = true; } });
+  let parts;
+  if (!proto) {
+    parts = proto = makeFishingBoat();
+    parts.boat.traverse((o) => { o.userData.noBake = true; if (o.isMesh) o.castShadow = true; });
+  } else {
+    if (dock) setAlpha(dock, 1); // 새 배가 나타나는 중이어도 복사본은 또렷하게
+    const boat = proto.boat.clone(true), mats = new Map();
+    const copy = (m) => { let c = mats.get(m); if (!c) mats.set(m, (c = m.clone())); return c; };
+    boat.traverse((o) => { if (o.material) o.material = Array.isArray(o.material) ? o.material.map(copy) : copy(o.material); });
+    boat.visible = true;
+    parts = { boat, flag: boat.children[proto.boat.children.indexOf(proto.flag)] };
+  }
+  const boat = parts.boat;
   plazaApi.view.root.add(boat);
   return { boat, parts, trip: null, cargo: null, cargoId: null, rack: null, berth: null, docked: false, fade: 0, u: 0, alpha: 1, mats: null, lastP: null, acc: 0 };
 }
@@ -65,6 +79,7 @@ function place(b, u, t, back = false, spin = -1) {
   // 물결 따라 살짝 기울기 (항구의 작은 배와 같은 식)
   boat.rotation.z = (seaH(p.x + 1.5 * Math.cos(yaw), p.z - 1.5 * Math.sin(yaw), t) - seaH(p.x - 1.5 * Math.cos(yaw), p.z + 1.5 * Math.sin(yaw), t)) * 0.06;
   boat.rotation.x = (seaH(p.x - Math.sin(yaw), p.z - Math.cos(yaw), t) - seaH(p.x + Math.sin(yaw), p.z + Math.cos(yaw), t)) * 0.08;
+  if (b.dip) { const q = t - b.dip; if (q > 1.6) b.dip = 0; else { const w = Math.sin(q * 7) * Math.exp(-q * 2.6); boat.position.y -= w * 0.1; boat.rotation.x += w * 0.035; } } // 🦶 누가 올라탐
   // 길 끝에서는 바다 속으로 가라앉듯 사라짐 (멀리 수평선 너머로 간 느낌)
   const k = u > 1 - FADE ? (1 - u) / FADE : 1;
   boat.visible = k > 0.02;
@@ -81,9 +96,22 @@ function setAlpha(b, a) {
     if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; }
   }
 }
+// ⚡ 배에 타면(출항 전에) 미리: 새 배가 스르륵 나타날 때 쓰는 '반투명 배' 셰이더 — 출항 장면 한가운데서 처음 만들면 멈칫함
+let warmed = false;
+export function boatWarm() {
+  if (warmed || !ensure()) return;
+  warmed = true;
+  const g = new THREE.Group(), seen = new Map();
+  dock.boat.traverse((o) => { if (o.isMesh && !Array.isArray(o.material) && !seen.has(o.material)) { const m = o.material.clone(); m.transparent = true; seen.set(o.material, m); const c = o.clone(false); c.material = m; g.add(c); } });
+  warmMats = [...seen.values()];
+  world.warmObjects(g);
+}
+let warmMats = []; // 셰이더가 지워지지 않게 들고 있음
 const easeIn = (x) => x * x * (3 - 2 * x) * 0.35 + x * x * 0.65; // 천천히 출발해 점점 빨리
 // 잡은 물고기를 갑판 거치대에 세로로 세워 싣기 (귀항, 사용자 확정 12/7 — 선원들과 겹치지 않게)
 async function load(b, id, cm = null) {
+  if (id && b.cargoId === id && b.cargoCm === cm) return; // 하얀 화면 동안 미리 실어 둠 (boatPrep)
+  b.cargoCm = cm;
   if (b.mats) { setAlpha(b, 1); b.mats = null; } // 물고기·거치대도 같이 투명해지게 다시 모음
   if (b.cargo) { b.boat.remove(b.cargo); b.cargo = null; }
   if (b.rack) b.rack.visible = false;
@@ -105,6 +133,8 @@ async function load(b, id, cm = null) {
   b.cargo = f; b.boat.add(f);
   if (b.mats) { const a = b.alpha; b.alpha = 1; b.mats = null; setAlpha(b, a); }
 }
+// ⚡ 귀항: 화면이 하얘지는 동안 물고기를 미리 실어 둠 (배가 보이고 나서 만들면 멈칫함)
+export function boatPrep(key, id, cm = null) { const b = trips.get(key); if (b) load(b, id, cm); }
 function freeBerth(b) {
   const used = new Set([...trips.values()].filter((x) => x !== b && x.berth && (x.docked || x.trip?.kind === 'home')).map((x) => x.berth));
   return BERTHS.find((x) => !used.has(x)) || BERTHS[0];
@@ -131,7 +161,9 @@ function drop(b) {
   b.gone = true;
   trips.delete(b.key);
   plazaApi.view?.root?.remove(b.boat);
-  b.boat.traverse((o) => { o.geometry?.dispose?.(); for (const m of [].concat(o.material || [])) { m.map?.dispose?.(); m.dispose?.(); } });
+  // 배 모양·그림은 부두 배와 같이 쓰니 그대로 두고, 재질과 실었던 물고기·거치대만 치움
+  for (const x of [b.cargo, b.rack]) if (x) { x.traverse((o) => { o.geometry?.dispose?.(); for (const m of [].concat(o.material || [])) { m.map?.dispose?.(); m.dispose?.(); } }); b.boat.remove(x); }
+  b.boat.traverse((o) => { for (const m of [].concat(o.material || [])) m.dispose?.(); });
 }
 // 🌊 배 뒤 하얀 물길 (사용자 B안 12/7): 움직이는 동안 배 꼬리 양쪽에서 거품 원판이 생겨 퍼지며 사라짐 (V자) — 배 여러 척이 같은 거품 묶음을 나눠 씀
 const WAKE_N = 160, WAKE_LIFE = 2.6, wake = [], wakeGeo = new THREE.CircleGeometry(1, 18).rotateX(-Math.PI / 2);
@@ -235,6 +267,15 @@ export function seatAt(s, key = null) {
   tv.set(SEAT_X[s] ?? 0, BOAT.deck - 0.05, SEAT_Z).applyMatrix4(b.boat.matrix);
   return { x: tv.x, y: tv.y, z: tv.z, yaw: b.boat.rotation.y + Math.PI, shown: b.boat.visible && !(key == null && dock.away) };
 }
+// 🦶 부두 배 갑판 위 한 점(배 기준 lx·lz) → 광장 좌표 (올라타는 동작, plazaCrew.js) · 갑판에 쿵 내려서면 배가 살짝 출렁
+export function deckAt(lx, lz) {
+  if (!ensure()) return null;
+  dock.boat.updateMatrix();
+  tv.set(lx, BOAT.deck - 0.05, lz).applyMatrix4(dock.boat.matrix);
+  return { x: tv.x, y: tv.y, z: tv.z };
+}
+export const seatLocal = (s) => [SEAT_X[s] ?? 0, SEAT_Z];
+export const boatDip = () => { if (dock) dock.dip = now(); };
 // 그 팀 배의 지금 길 (없거나 묶였으면 null) · 배가 있나 · 옆 칸에 묶였나
 export const boatTrip = (key) => trips.get(key)?.trip || null;
 export const hasBoat = (key) => trips.has(key);
@@ -251,7 +292,7 @@ export function boatRemove(key) {
   if (!b.boat.visible) { drop(b); return; }
   b.fade = now();
 }
-export { go as boatGo };
+export { go as boatGo, ROUTE as BOAT_ROUTE };
 // 출항이 안 됐을 때: 그 팀 배를 바로 치우고 부두 배를 그대로 보임
 export function boatReset(key) {
   const b = key && trips.get(key);

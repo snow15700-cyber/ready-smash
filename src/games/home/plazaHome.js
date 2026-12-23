@@ -1241,7 +1241,7 @@ async function driveOut(id, since) {
     const { plazaTrip } = await import('../village/plazaDrive.js');
     if (cut()) { moving = false; return false; }
     const why = await new Promise((end) => { trip = plazaTrip({ way: 'out', id, look: myEquip(), onEnd: end }); document.body.classList.add('trip-on'); trip.go(); });
-    if (why !== 'cut') { cover.classList.add('to-plaza'); if (CROSS) crossCover(cover, why === 'gone' ? await trip.snap() : null, trip.night, 1); stormShut(cover, '겨울 마을로 가는 중…'); await wait(STORM_IN); }
+    if (why !== 'cut') { cover.classList.add('to-plaza'); if (CROSS) crossCover(cover, why === 'gone' ? await trip.snap() : null, trip.night, 1, true); stormShut(cover, '겨울 마을로 가는 중…'); await wait(STORM_IN); }
     if (why === 'cut' || cut()) { stormGone(); endTrip(); moving = false; return false; }
   } catch (e) { console.error(e); endTrip(); stormGone(); } // 장면을 못 만들면 눈보라 없이 바로
   cover.classList.remove('to-plaza');
