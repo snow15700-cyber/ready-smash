@@ -14,9 +14,10 @@ import { ACH } from '../../achievements.js';
 import { ITEM, swatch, emoteSlots } from '../../items.js';
 import { setShowSource, autoPaddles, isPaddle } from './furnitureShow.js';
 import { hud } from '../../ui/hud.js';
-import { myNick, myNemesis } from '../../ui/state.js';
+import { myNick, myNemesis, world } from '../../ui/state.js';
 import { myTitle } from '../../account.js';
 import { titleText } from '../../achievements.js';
+import { warmScenes } from './homeWarm.js';
 import { openHomeLink, makeHomeCode, cleanCode, cleanHome, cleanPos, showKey, HOME_MAX, OWNER_WAIT, DOOR, cleanDoor, KNOCK_WAIT, cleanIds, cleanNick } from './homeVisit.js';
 import { createWalkSender, cleanWalkMsg, HOME_SPEED } from './homeWalk.js';
 import { playUI, playMeow } from '../../audio.js';
@@ -38,6 +39,10 @@ import { REALTY_FRONT } from './plazaRealty.js';
 import { HOME_CARS } from './homeCars.js';
 import { openVillage } from '../village/villageLink.js';
 import { cleanSpot, layVillage, pickSpot, spotKey } from '../village/allot.js';
+import { CROSS, crossArrive, crossCover } from '../village/crossing.js';
+import { STORM_IN, stormHtml, stormShut, stormText, stormOpen, stormOff } from '../village/stormScreen.js';
+import { FAR_ON, farGate } from '../village/farVillage.js';
+import { setIslandCar } from '../../campusIsland.js';
 
 // 🏆 6단계 전시 가구가 그릴 기록 (furnitureShow.js) — 내 집 = 내 기록 · 🚪 친구 집(visit) = 주인 화면이 보낸 기록(vis.home.sh)
 const ownedPaddles = () => [...(account.shop?.owned || [])].filter(isPaddle);
@@ -180,10 +185,12 @@ function keyShut(title, steps = KEY_STEPS) {
   cover.classList.add('on', 'key-shut');
 }
 function keyStep(i) {
+  stormText(cover, null, i < 0 ? '' : i < keySteps.length ? keySteps[i] + '…' : ''); // 🌨️ 차로 갈 때는 눈보라 화면에
   cover.querySelectorAll('.hk-pins i').forEach((p, k) => p.classList.toggle('on', k < i));
   cover.querySelector('.hk-step').textContent = i < 0 ? '' : i < keySteps.length ? keySteps[i] + '…' : '다 됐어요';
 }
 async function keyOpen() {
+  if (cover.classList.contains('storm-shut')) { await stormOpen(cover); return; }
   cover.classList.add('key-done'); playUI('click'); // 찰칵
   await wait(KEY_TURN);
   cover.classList.add('key-open');
@@ -192,7 +199,8 @@ async function keyOpen() {
   await wait(KEY_OPEN);
   cover.classList.remove('key-shut', 'key-done', 'key-open');
 }
-async function keyClose(title = '광장으로 가는 중…') {
+async function keyClose(title = '광장으로 가는 중…', car = false) { // car = 🚗 차로 (열쇠 대신 눈보라)
+  if (car || cover.classList.contains('storm-shut')) { const had = cover.classList.contains('storm-shut'); stormShut(cover, title); keySteps = KEY_BACK; if (!had) await wait(STORM_IN); return; }
   const h = keyHole(); h.style.transition = 'none'; h.style.transform = 'scale(60)';
   keySteps = KEY_BACK; keyStep(0);
   cover.querySelector('.hk-title').textContent = title;
@@ -274,9 +282,11 @@ function build() {
     <button type="button" class="hm-near"></button>
     <div class="hm-goal"><b></b><p></p></div>
     <div class="hm-ride"><b></b><p></p><div><button type="button" class="hmr-go">지금 출발</button><button type="button" class="hmr-off">내리기</button></div></div>
+    <div class="hm-car"></div>
     <div class="hm-snow"></div>
     <button type="button" class="hm-exit">🚪 광장으로</button>
     <div class="hm-fade"></div>
+    ${stormHtml}
     <div class="hm-key">
       <svg class="hk-lid" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"><defs>
         <radialGradient id="hk-bg" cx="50%" cy="46%" r="75%"><stop offset="0" stop-color="#2d5aa8" /><stop offset=".45" stop-color="#183566" /><stop offset="1" stop-color="#0d1d3d" /></radialGradient>
@@ -306,6 +316,7 @@ function build() {
     const b = e.target.closest('button'), s = view?.snow(); if (!b || !s || b.disabled) return;
     if (b.dataset.i) s.pick(+b.dataset.i, +b.dataset.v); else if (b.dataset.a === 'fin') s.finish(); else if (b.dataset.a === 'drop') { playUI('click'); s.letGo(); }
   });
+  cover.querySelector('.hm-car').addEventListener('click', (e) => { const k = e.target.closest('button')?.dataset.c; if (k) { if (k !== 'horn') playUI('click'); carLink.act(k); } }); // 🚗
   cover.querySelector('.hm-near').addEventListener('click', () => { playUI('click'); useNear(); });
   cover.querySelector('.hm-pov').addEventListener('click', () => { playUI('click'); view?.setFP(!view.isFP()); });
   cover.querySelector('.hm-edit').addEventListener('click', () => { playUI('click'); startEdit(); });
@@ -379,7 +390,7 @@ function villageHomes() {
   if (mode === 'visit' && vis?.home) c.set(vis.home.nick, spot);
   return layVillage(spot.n, homesAll, c, on);
 }
-const NEAR_TXT = { out: '🚪 문 열고 나가기', in: '🏠 집에 들어가기', plaza: '🏓 광장으로 가기', get gar() { return mode === 'model' ? '🏢 부동산으로 가기' : '🚗 광장으로 가기'; } };
+const NEAR_TXT = { out: '🚪 문 열고 나가기', in: '🏠 집에 들어가기', plaza: '🏓 광장으로 가기', get park() { return mode === 'walk' ? '🅿️ 주차장에 세우기' : '🅿️ 차고에 넣기'; }, get gar() { return mode === 'model' ? '🏢 부동산으로 가기' : '🚗 광장으로 가기'; } };
 function setNear(k) {
   nearK = k;
   const b = cover?.querySelector('.hm-near'); if (!b) return;
@@ -388,7 +399,9 @@ function setNear(k) {
   b.classList.toggle('on', on); b.classList.toggle('note', !!(D && !D.go));
 }
 function useNear(k = nearK) {
-  if (k === 'plaza' || k === 'gar') leave(); // 길 끝 · 🚗 집 옆 차고 (→ 섬 차고 앞)
+  if (k === 'plaza' && view?.car()?.on) leave(false, false, true); // 🚗 다리 끝에서 차로
+  else if (k === 'plaza' || k === 'gar') leave(); // 길 끝 · 🚗 집 옆 차고 (→ 섬 차고 앞)
+  else if (k === 'park') view?.car()?.park();
   else if (k?.startsWith('d:')) doorInfo(k.slice(2))?.go?.();
   else if (k?.startsWith('sl:')) sledInfo(k.slice(3))?.go?.();
   else if (k?.startsWith('sm:')) snowInfo(k.slice(3))?.go?.();
@@ -411,6 +424,27 @@ const sledLink = {
     b.classList.toggle('wait', !!u.wait); b.classList.toggle('push', !!u.push);
   },
 };
+// 🚗 내 차 운전 (village.md 26장, village/carDrive.js): 타기 단추 · 운전 중 빠르기와 [알아서 집까지]·[내리기]
+const RIDE_TXT = { home: '🚗 내 차 타기', road: '🚗 내 차 타기', call: '🚗 내 차 불러서 타기' };
+const carLink = {
+  exit: () => leave(false, false, true), // 광장 쪽 다리 끝까지 몰고 감
+  seat: () => setHelp(),
+  ui(u) {
+    const b = cover?.querySelector('.hm-car'); if (!b) return;
+    const kb = (t) => (TOUCH() ? '' : ` <kbd>${t}</kbd>`), drive = !!u?.drive;
+    b.classList.toggle('on', !!u); b.classList.toggle('drive', drive); if (!u) return;
+    if (!drive) { b.innerHTML = `<button type="button" data-c="ride">${mode === 'walk' ? RIDE_TXT[u.ride].replace('내 차', '차') : RIDE_TXT[u.ride]}${kb('F')}</button>`; b.dataset.k = ''; return; }
+    const key = `${u.auto}|${u.shot}|${u.home}`;
+    if (b.dataset.k !== key) { b.dataset.k = key; b.innerHTML = `<span class="hmc-kmh"><b></b> km/h</span>${u.shot ? '' : `${u.auto ? '<button type="button" data-c="manual">✋ 직접 운전</button>' : `<button type="button" data-c="home">${mode === 'walk' ? '🅿️ 알아서 주차장까지' : '🏠 알아서 집까지'}${kb('H')}</button>`}<button type="button" data-c="off">🚪 내리기${kb('F')}</button>`}<button type="button" data-c="horn" title="빵빵">📣</button>`; }
+    b.querySelector('b').textContent = u.kmh;
+  },
+  act(k) { const c = view?.car(); if (!c) return; if (k === 'ride') c.rideNear(); else if (k === 'home') c.goHome(); else if (k === 'manual') c.manual(); else if (k === 'off') c.off(); else if (k === 'horn') c.horn(); },
+};
+addEventListener('keydown', (e) => {
+  if ((e.code !== 'KeyF' && e.code !== 'KeyH') || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !inHome || moving || swapping || !view?.isOut()) return;
+  const c = view.car(); if (!c || ['INPUT', 'TEXTAREA'].includes(e.target?.tagName) || e.target?.isContentEditable) return;
+  if (e.code === 'KeyF') carLink.act(c.on ? 'off' : 'ride'); else if (c.on) c.goHome();
+});
 // 🏒 얼음 호수 퍽 (village.md 23장, village/puckPlay.js) — 골이면 큰 글자 2.4초
 let goalT = 0;
 const puckLink = {
@@ -505,8 +539,9 @@ function setHelp(editing = false) {
     ? '🚗 차를 누르면 집 앞 차고에 바로 세워져요 · ✅ 완료로 저장'
     : editing
     ? (t ? '가구 고르기 → 놓을 곳 누르기 → ✔ 놓기 · 놓인 가구를 누르면 다시 들기' : '가구를 골라 놓을 곳을 클릭 · R 돌리기 · 놓인 가구를 클릭하면 다시 들기 · Esc 내려놓기 취소')
+    : view?.car()?.on ? (t ? '🚗 길을 누르면 알아서 가요 · 끌어서 둘러보기' : '🚗 W 앞으로 · S 멈춤/뒤로 · A D 핸들 · 길을 클릭하면 알아서 감 · Space 빵빵')
     : view?.isOut() && placeNow?.startsWith('⛸️') ? (t ? '⛸️ 누른 곳으로 미끄러져 가요 · 🏒 퍽을 누르면 달려가 부딪쳐요' : '⛸️ WASD로 밀기 · Space 힘주기 · 🏒 몸으로 부딪쳐 퍽을 골대에! · 🚂 친구 옆에서 E')
-    : view?.isOut() && mode === 'walk' ? (t ? '끌어서 돌리기 · 누른 곳으로 걷기 · 이웃 집 문을 누르면 가 봐요' : '클릭하거나 WASD로 걷기 · 이웃 집 문을 클릭하면 가 봐요')
+    : view?.isOut() && mode === 'walk' ? (t ? '끌어서 돌리기 · 누른 곳으로 걷기 · 이웃 집 문을 누르면 가 봐요 · 🚗 주차장의 차도 타 봐요' : '클릭하거나 WASD로 걷기 · 이웃 집 문을 클릭하면 가 봐요 · 🚗 주차장의 차도 타 봐요')
     : view?.isOut() ? (t ? '끌어서 돌리기 · 누른 곳으로 걷기 · 내 집 문 = 들어가기 · 차고 = 나가기' : '클릭하거나 WASD로 걷기 · 집 문 클릭 = 들어가기 · 차고 클릭 = 나가기')
     : (t ? '끌어서 돌리기 · 두 손가락으로 가까이/멀리 · 누른 곳으로 걷기' : '끌어서 돌리기 · 휠 가까이/멀리 · 클릭하거나 WASD로 걷기 · 현관문을 클릭하면 마을로');
 }
@@ -1179,29 +1214,52 @@ const chatHost = () => ({
 });
 const sayGot = new Map(), petGot = new Map();
 
-async function enter() {
-  if (inHome || moving) return;
+// car = 🚗 섬 차고에서 차로 (village.md 26장 2단계): 다리를 건너 마을 길에서 운전 시작 · 단추([🏠 내 집]·[🏘️ 마을 가기])는 바로 집 안·마을 길
+async function enter(car = false) {
+  if (inHome || moving || trip) return;
+  const since = performance.now(); car = car === true && FAR_ON;
   const why = busyWhy();
   if (why) { hud.toast(why, 2200); return; }
-  if (!account.loggedIn) { await walkIn(); return; } // 손님 = 마을만
+  if (!account.loggedIn) { await walkIn(car, since); return; } // 손님 = 마을만
   if (!account.home) {
     const r = await loadHome();
     if (r.status !== 'ok') { hud.toast(r.status === 'guest' ? '🔒 로그인하면 내 집을 가질 수 있어요' : '잠깐 연결이 안 돼요. 다시 눌러 주세요', 2200); return; }
   }
   const plan = HOUSE_PLANS.find((p) => p.id === account.home?.house);
-  if (!plan) { await walkIn(); return; } // 집이 없음 → 마을만 (집 사기는 섬 부동산)
-  await go(plan, 'own');
+  if (!plan) { await walkIn(car, since); return; } // 집이 없음 → 마을만 (집 사기는 섬 부동산)
+  if (car && !(await driveOut(account.home.car || 'roadster', since))) return;
+  await go(plan, 'own', { car, since });
 }
 // 🏘️ 집 없는 사람·손님: 광장에서 바로 마을 길로 (12/22 사용자, village.md 24장) — 집 안을 거치지 않음
-async function walkIn() {
-  await go(HOUSE_PLANS[0], 'walk');
+async function walkIn(car = false, since = performance.now()) {
+  if (car && !(await driveOut('roadster', since))) return;
+  await go(HOUSE_PLANS[0], 'walk', { car, since });
   if (inHome && mode === 'walk') hud.toast(account.loggedIn ? '🏘️ 섬 부동산에서 집을 사면 이 마을에 내 집이 생겨요' : '🏘️ 겨울 마을에 왔어요 · 로그인하면 여기에 내 집도 가질 수 있어요', 3200);
+}
+// 🚗 광장에서 차가 달리는 장면 (village/plazaDrive.js). trip = 지금 장면. 다리에 올라 눈보라가 다 덮이면 true (이어서 go) · 빠른 매치 등으로 끊기면 false
+let trip = null;
+const plazaNight = () => farGate.night.value;
+const endTrip = (blend) => { trip?.dispose(blend); trip = null; document.body.classList.remove('trip-on'); };
+const stormGone = () => { stormOff(cover); cover.classList.remove('on', 'to-plaza'); };
+async function driveOut(id, since) {
+  const cut = () => cutAt > since;
+  moving = true; prefetchHome(); if (!cover) build();
+  if (plazaApi.seat?.()) plazaApi.unseat?.();
+  try {
+    const { plazaTrip } = await import('../village/plazaDrive.js');
+    if (cut()) { moving = false; return false; }
+    const why = await new Promise((end) => { trip = plazaTrip({ way: 'out', id, look: myEquip(), onEnd: end }); document.body.classList.add('trip-on'); trip.go(); });
+    if (why !== 'cut') { cover.classList.add('to-plaza'); if (CROSS) crossCover(cover, why === 'gone' ? await trip.snap() : null, trip.night, 1, true); stormShut(cover, '겨울 마을로 가는 중…'); await wait(STORM_IN); }
+    if (why === 'cut' || cut()) { stormGone(); endTrip(); moving = false; return false; }
+  } catch (e) { console.error(e); endTrip(); stormGone(); } // 장면을 못 만들면 눈보라 없이 바로
+  cover.classList.remove('to-plaza');
+  return true;
 }
 // 마을이 둘 이상이면 지금 집에 있는 사람이 가장 많은 마을로 (같으면 앞 번호)
 const busyVillage = () => { const n = {}; for (const c of claims().values()) n[c.n] = (n[c.n] || 0) + 1; return +(Object.keys(n).sort((a, b) => n[b] - n[a] || a - b)[0] || 1); };
 // 🏡 모델 하우스 구경 (부동산 창 [👀 들어가 보기]) — 안 산 집도 혼자 들어가 걸어 보기 · 손님도 됨 · 내 집이면 그냥 내 집으로
 async function visit(id) {
-  if (inHome || moving) return;
+  if (inHome || moving || trip) return;
   const plan = HOUSE_PLANS.find((p) => p.id === id);
   if (!plan) return;
   const why = busyWhy();
@@ -1210,7 +1268,7 @@ async function visit(id) {
 }
 // ⚡ 들어오는 중에 빠른 매치 GO가 오면 그 자리에서 그만둠 (yieldTo): goN = 이번에 들어온 번호, cutAt = 그만두라고 한 때
 let goN = 0, cutAt = -9e9, backTo = null; // backTo = 빠른 매치로 떠난 곳 { m, id, out } → 경기 뒤 [🏘️ 마을로 돌아가기]
-async function go(plan, m) {
+async function go(plan, m, { car = false, since = performance.now() } = {}) { // since = 들어가려고 누른 때 (그 뒤에 온 '그만둠'만 셈 — 막 나온 자리의 cutAt은 아님)
   const no = ++goN, ok = async (p) => { const v = await p; if (no !== goN) throw new Error('cut'); return v; };
   backTo = null;
   mode = m; modelId = plan.id;
@@ -1227,12 +1285,12 @@ async function go(plan, m) {
   cover.classList.remove('emo-on', 'ppl-on', 'outside', 'can-out'); setNear(null);
   renderGuestsPill();
   if (m === 'own' && !account.furn) loadFurn().catch(() => {}); // ✏️ 꾸미기 목록 미리
-  const t0 = performance.now();
-  keyShut(m === 'walk' ? '겨울 마을로 가는 중…' : m === 'model' ? '모델 하우스 문을 여는 중…' : m === 'visit' ? '친구 집 문을 여는 중…' : '우리 집 문을 여는 중…'); // 🔑 열쇠 화면이 먼저 덮음
-  playUI('click');
-  await wait(260);
-  if (performance.now() - cutAt < 4000) { cover.classList.remove('on', 'key-shut'); if (link) closeLink(); hostCode = null; vis = null; mode = 'own'; moving = false; return; }
+  const t0 = performance.now(), storm = cover.classList.contains('storm-shut');
+  if (storm) { keySteps = KEY_STEPS; keyStep(-1); } else keyShut(m === 'walk' ? '겨울 마을로 가는 중…' : m === 'model' ? '모델 하우스 문을 여는 중…' : m === 'visit' ? '친구 집 문을 여는 중…' : '우리 집 문을 여는 중…'); // 🔑 열쇠 화면이 먼저 덮음
+  if (!storm) { playUI('click'); await wait(260); }
+  if (cutAt > since) { endTrip(); cover.classList.remove('on', 'key-shut'); stormOff(cover); if (link) closeLink(); hostCode = null; vis = null; mode = 'own'; moving = false; return; }
   document.body.classList.add('home-on'); // main.js: 광장 3D 쉬기
+  endTrip();
   inHome = true;
   // 🏘️ 어느 땅에 놓일지 먼저 정함 (늦거나 안 되면 장식 집만으로 지음)
   spot = null;
@@ -1266,18 +1324,23 @@ async function go(plan, m) {
     cover.querySelector('.hm-cv').replaceWith(cv);
     cover.classList.remove('editing');
     const H = m === 'own' ? account.home || {} : m === 'visit' ? vis.home : {};
-    view = createHomeView(cv, { plan, land, look: myEquip(), nick: myNick(), onPov: setPov, layout: H.layout || [], deco: H.deco || [], car: H.car || 'roadster', win: H.win || null, wyaw: H.wyaw || 0, onNear: setNear, onPlace: setPlace, onDoor: useNear, myId: () => plazaApi.myId?.() || '', onSnow: snowLink, onPuck: puckLink, onTrain: trainLink, onSled: sledLink, onDeco: renderDeco, onMsg: (t) => hud.toast(t, 1800), onUse: useFurn,
+    view = createHomeView(cv, { plan, land, look: myEquip(), nick: myNick(), onPov: setPov, layout: H.layout || [], deco: H.deco || [], car: H.car || 'roadster', win: H.win || null, wyaw: H.wyaw || 0, onNear: setNear, onPlace: setPlace, onDoor: useNear, myId: () => plazaApi.myId?.() || '', onSnow: snowLink, onPuck: puckLink, onTrain: trainLink, onSled: sledLink, drive: m === 'own' || m === 'walk', onCar: carLink, onDeco: renderDeco, onMsg: (t) => hud.toast(t, 1800), onUse: useFurn,
       catAuth: m === 'own', onCatGoal: (id, g) => link?.send({ k: 'cat', ...packCatGoal(id, g) }), onCatClick, onPet: onCatPet }); // 🐱 6-6
     view.setCats(m === 'own' ? ownCats() : m === 'visit' ? vis.home.cats : []);
     if (m === 'visit') for (const [id, g] of vis.catGoals) view.catGoal(id, g, true); // 문 앞에서 받은 고양이 자리
     setPov(false);
-    view.start();
+    view.start(true); // 🎁 그리기는 warm()이 끝난 뒤부터
     if (m === 'own') openLink(hostCode, true); // 🚪 친구가 올 수 있게 집 채널을 엶
     if (m !== 'model' && m !== 'walk') plazaApi.chat?.setHost(chatHost()); // 💬 빠른 채팅 줄을 집 화면으로
     if (m === 'visit') { onPeople(people); link?.send({ k: 'pq' }); } // 손님: 문 앞에서 이미 받은 명단 (주인이 없으면 기다리기 시작) + 이제 화면이 있으니 '다들 어디 있어요?' (들어오는 중에 온 자리는 그릴 화면이 없어 버려졌음)
     keyStep(3); await ok(view.loaded()); // 🏘️ 마을·바깥 배경까지 다 지음
-    keyStep(4); await ok(view.warm()); // 그림 준비(셰이더) + 첫 화면 몇 장
-    if (m === 'walk') { if (!view.goOut()) throw new Error('마을 없음'); refreshVillage(); villOpen(); for (let i = 0; i < 4; i++) await ok(new Promise((r) => requestAnimationFrame(r))); } // 🏘️ 막 뒤에서 바로 마을 길로
+    keyStep(4);
+    const outside = m === 'walk' || (car && view.canOut());
+    if (outside) { // 🏘️ 막 뒤에서 바로 마을 길로 · 🚗 차로 왔으면 다리 위 운전석에
+      if (!view.goOut()) throw new Error('마을 없음');
+      refreshVillage(); if (m === 'own') sendAway(); villOpen(); if (car) view.driveIn();
+    }
+    await ok(view.warm()); // 그림 준비(셰이더·모양을 조금씩) + 첫 화면 몇 장
     keyStep(5);
     refreshVillage(); outUI(); // 🚶 마을을 다 지었으면 [마을로 나가기]
   } catch (e) {
@@ -1288,16 +1351,18 @@ async function go(plan, m) {
     await leave(true);
     return;
   }
-  await wait(Math.max(80, KEY_MIN - (performance.now() - t0))); // 너무 빨리 끝나도 잠깐은 보여 줌 (깜빡임 방지)
+  await wait(storm ? 0 : Math.max(80, KEY_MIN - (performance.now() - t0))); // 너무 빨리 끝나도 잠깐은 보여 줌 (깜빡임 방지)
   if (no !== goN) return;
+  if (CROSS && storm && view.car()?.on) { await crossArrive(cover, await view.snapCar()); if (no !== goN) return; } // 🌫️ 막을 지금 3D와 똑같게 맞춘 뒤
+  view.car()?.start(); // 🚗 눈이 걷히면서 바로 달림
   await keyOpen(); // '찰칵' 돌고 → 열쇠 구멍 모양으로 집이 열림
   if (no === goN) moving = false;
 }
 
 // 지금 집(또는 마을)을 닫고 치움
-async function shutHere(title) {
+async function shutHere(title, car = false) {
   goN++;
-  await keyClose(title);
+  await keyClose(title, car);
   closeTank();
   if (view?.deco.editing) view.deco.stop(true); // 저장 안 한 꾸미기는 버림
   villClose(true);
@@ -1316,27 +1381,37 @@ async function shutHere(title) {
 async function leaveHere(title) { moving = true; await shutHere(title); mode = 'own'; }
 
 // quiet: 알림 없이 · stay: 차고 앞으로 옮기지 않음(⚡ 빠른 매치처럼 다른 곳으로 옮겨 가는 중)
-async function leave(quiet = false, stay = false) {
-  if (!inHome || (moving && !quiet)) return;
-  moving = true;
-  const t0 = performance.now();
-  await shutHere(); // 열쇠 구멍 모양으로 닫힘 → 그대로 '광장으로 가는 중' 열쇠 화면
+async function leave(quiet = false, stay = false, car = false) { // car = 🚗 차로 다리를 건너서
+  if (!inHome || (moving && !quiet) || (swapping && car)) return;
+  moving = true; car &&= FAR_ON;
+  const t0 = performance.now(), carId = (mode === 'own' && account.home?.car) || 'roadster';
+  if (car) { const c = view.car(); c?.exit(); if (CROSS) { for (let i = 0; i < 60 && c?.on && c.mist < 1; i++) await wait(40); crossCover(cover, await view.snapCar(), c?.night ?? 1, plazaNight()); } } // 🌫️ 안개가 다 짙어진 뒤에 덮음
+  await shutHere(undefined, car); // 열쇠 구멍 모양으로 닫힘 → 그대로 '광장으로 가는 중' 열쇠 화면
   cover.classList.add('to-plaza'); // 덮개 바탕을 비워 열쇠 구멍 너머로 광장이 보이게
   keyStep(2);
-  document.body.classList.remove('home-on');
+  if (!car || stay) document.body.classList.remove('home-on'); // 🚗 차로 오면 광장 그림을 올린 뒤에 (아래)
   const model = mode === 'model';
   mode = 'own';
-  if (!stay) plazaApi.jump?.(model ? REALTY_FRONT : GARAGE_FRONT); // 내 집 = 섬 차고 앞 · 모델 하우스 = 부동산 진열창 앞 (카메라도 거기로)
+  const mod = car && !stay ? await import('../village/plazaDrive.js').catch(() => null) : null;
+  if (!stay) plazaApi.jump?.(mod ? mod.HOME_SPOT.p : model ? REALTY_FRONT : GARAGE_FRONT); // 내 집 = 섬 차고 앞 · 모델 하우스 = 부동산 진열창 앞 (카메라도 거기로)
   keyStep(3);
   plazaApi.sendInfo?.();
-  if (stay) { cover.classList.remove('on', 'key-shut', 'key-done', 'fade-out', 'to-plaza'); moving = false; return; } // ⚡ 다른 화면이 바로 가져감 — 기다리지 않음
+  if (stay) { cover.classList.remove('on', 'key-shut', 'key-done', 'fade-out', 'to-plaza'); stormOff(cover); moving = false; return; } // ⚡ 다른 화면이 바로 가져감 — 기다리지 않음
+  const since = performance.now(); let why = '', came = null;
+  if (mod) { const f = plazaApi.view.figs.get(plazaApi.myId()); if (f) f.yaw = mod.HOME_SPOT.yaw; document.body.classList.add('trip-on'); came = new Promise((end) => { trip = mod.plazaTrip({ way: 'in', id: carId, look: myEquip(), onEnd: end }); trip.hold(); }); // 🚗 다리 위에 세워 두고
+    trip.frame(); await warmScenes(world.renderer, [{ scene: world.scene, cam: world.camera, view: true }], () => cutAt <= since).catch((e) => console.warn('[광장] 그림 준비', e)); } // 🎁 다리에서 보이는 광장을 조금씩 올림 (한 번에 올리면 눈보라가 끊김)
+  document.body.classList.remove('home-on');
   await plazaSettled(); // 광장 3D가 다시 부드럽게 돌 때까지 막 뒤에서 기다림
   keyStep(4); for (let i = 0; i < 2; i++) await new Promise((r) => requestAnimationFrame(r));
   keyStep(5);
   await wait(Math.max(80, KEY_MIN - (performance.now() - t0)));
+  if (CROSS && trip) await crossArrive(cover, await trip.snap());
+  if (cutAt > since) trip?.cut(); else trip?.go(); // 눈이 걷히면서 바로 달림
   await keyOpen(); // '찰칵' → 열쇠 구멍 모양으로 광장이 열림
   cover.classList.remove('on', 'key-shut', 'key-done', 'fade-out', 'to-plaza');
+  if (came) { why = await came; endTrip(why !== 'cut'); }
   moving = false;
+  if (why === 'cut') return;
   if (model && !stay) { if (!quiet) addon('realty')?.reopen?.(modelId); } // 부동산 창을 그 집으로 다시 열기
   else if (!quiet) hud.toast('🏓 광장으로 나왔어요 · 섬 차고 앞', 1800);
 }
@@ -1362,7 +1437,10 @@ const prefetchHome = () => {
 };
 for (const ev of ['pointerenter', 'pointerdown', 'focus']) $('btn-home')?.addEventListener(ev, prefetchHome);
 
+let isleCar = '';
 function frame() {
+  trip?.frame();
+  { const c = (account.loggedIn && account.home?.house && account.home.car) || 'roadster'; if (c !== isleCar && HOME_OPEN && !trip) setIslandCar(isleCar = c); } // 🚗 섬 차고에 세운 차 = 내 차
   // 로그인한 사람은 집이 있는지 한 번 알아 둠 (버튼 글자 — 안 되면 30초 뒤 다시)
   if (HOME_OPEN && account.loggedIn && !account.home && !homeLoad.busy && performance.now() - homeLoad.at > 30000) {
     homeLoad.busy = true; homeLoad.at = performance.now();
@@ -1387,9 +1465,10 @@ registerAddon({
   whoRow: (p) => (p.hm === 1 ? homeRow(p)
     : p.vo ? { where: '🏘️ 겨울 마을 산책 중' } : p.hm === 2 ? { where: '🏡 모델 하우스 구경 중' } : p.hm === 3 ? { where: '🚪 친구 집에 놀러 감' } : null),
   visit,
-  spots: { garage: () => (HOME_OPEN ? plazaApi.walkNear(GARAGE_FRONT, enter) : hud.toast(HOME_CLOSED_MSG, 2200)) }, // 🚗 섬 차고 누르기 = 내 집 가기 (12/22 사용자) · 집이 없으면 마을로
+  spots: { garage: () => (HOME_OPEN ? plazaApi.walkNear(GARAGE_FRONT, () => enter(true)) : hud.toast(HOME_CLOSED_MSG, 2200)) }, // 🚗 섬 차고 누르기 = 차 타고 마을로 (12/23 사용자, 26장) · 집이 없으면 기본 로드스터로
+  takesOver: () => !!trip, noWalk: () => !!trip,
   yieldTo: () => { // ⚡ 빠른 매치 GO 등 다른 일이 화면을 가져갈 때
-    cutAt = performance.now();
+    cutAt = performance.now(); trip?.cut();
     if (!inHome) return;
     const b = { m: mode, id: modelId, out: !!view?.isOut() };
     leave(true, true); backTo = b;

@@ -1,8 +1,8 @@
 import { account, bannedText, changePin, checkGuestNick, claimDaily, cleanNick, fmtRecCode, getMyRanks, lastNick, login, logout, logoutAll, playAsGuest, recover, recoverCode, recoverInfo, signup, store, takeSessionLost, validPin } from '../account.js';
 import { initAudio, playUI } from '../audio.js';
 import { hud } from './hud.js';
-import { HOWTO_KEY, show } from './screen.js';
-import { $, esc } from './state.js';
+import { show } from './screen.js';
+import { $, esc, HOWTO_KEY } from './state.js';
 import { runAchCheck } from './titles.js';
 import { renderMissions } from './missions.js';
 import { renderFreeGacha } from './freeGacha.js';

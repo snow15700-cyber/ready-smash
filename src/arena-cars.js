@@ -23,7 +23,7 @@ const CARMAT = {
   orange: new THREE.MeshBasicMaterial({ color: 0xff9a1f }),
 };
 const PAINT = std(0xffffff), ACCENT = std(0xffffff);
-const CAR_SPECS = {
+export const CAR_SPECS = {
   roadster: { bw: 2.3, bl: 4.4, bh: 0.55, cy: 0.62, wr: 0.38 },
   santafe: { bw: 2.6, bl: 4.9, bh: 1.1, cy: 1.0, wr: 0.52 },
   pony: { bw: 2.1, bl: 3.9, bh: 0.75, cy: 0.72, wr: 0.36 },

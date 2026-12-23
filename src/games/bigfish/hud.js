@@ -63,6 +63,7 @@ let tutShade = 0; // 📖 연습 양옆 그늘 진하기 (0~1, 부드럽게 바�
 export function drawHud(g, W, H, G, world) {
   g.clearRect(0, 0, W, H);
   if (G.mode === 'cine' && G.cine) return drawCine(g, W, H, G);
+  if (G.mode === 'result' && G.plaza) return; // 🐋 광장 배: 결과 창 뒤는 선착장 모습만
   const rects = laneRects(W, H, G.me), port = rects[0].portrait;
   const u = port ? clamp(Math.min(W * 1.15, H) / 720, 0.62, 1.05) : rects[G.me].u;
   const R = G.R, S = R?.sch, rt = R ? G.rtNow() : 0;

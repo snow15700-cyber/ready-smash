@@ -4,7 +4,7 @@ import { resetScore } from './hud.js';
 import { endIntro } from './intro.js';
 import { syncLobby } from './lobbyList.js';
 import { openTutorial, refreshUpdDot, renderMe } from './login.js';
-import { $, game, setGame, setMatch, setPreview, world } from './state.js';
+import { $, game, HOWTO_KEY, setGame, setMatch, setPreview, world } from './state.js';
 
 export let curScreen = '';
 const WINDOWS = ['dress', 'rank'];
@@ -23,7 +23,6 @@ export function closeWindow() {
   }, WIN_OUT_MS);
 }
 export const WIN_OUT_MS = 200;
-export const HOWTO_KEY = 'smash-howto-seen'; // 치는 방법 창을 본 적 있는지 (처음 온 사람에게 한 번 자동으로 띄움)
 export function show(screen) {
   if (screen === 'lobby') {
     renderMe();
