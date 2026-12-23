@@ -23,8 +23,8 @@ const GLOW = {
 const T1 = [0.35, 1.15, 1.55], T2 = [1.6, 2.3];
 // 위로 더 올리는 컷신 (12/15 사용자: 별의 심판·결계 장면을 가림) → 위 검은 띠(8.5vh) 안에, 큰 줄은 작은 줄 자리로 올라감
 const UP = { meteor: true, triangle: true };
-// 정중앙 상단 단독 표시(아레나 소등~안경 번쩍 동안 또렷하게): [나타남, 다 씀, 사라짐 시작, 완전 사라짐]
-const MID = { blackout: [0.20, 0.64, 1.50, 1.68] };
+// 정중앙 상단 단독 표시(3컷 소등~애니 컷인 동안 또렷하게): [나타남, 다 씀, 사라짐 시작, 완전 사라짐]
+const MID = { blackout: [0.18, 0.58, 1.48, 1.64] };
 
 const lin = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a)));
 
@@ -49,18 +49,18 @@ export function createCutLine() {
       const a = i < 0 ? '' : line.slice(0, i + 1).trim(), b = i < 0 ? line : line.slice(i + 1).trim();
       const mid = MID[kind] || null;
       cur = { a: Array.from(a), b: Array.from(b), na: -1, nb: -1, up: !!UP[kind], mid };
-      el.style.top = mid ? '17.5vh' : cur.up ? '.6vh' : '11.5vh';
-      el.style.padding = cur.up ? '.4vh 2vw' : '1.4vh 2.4vw';
+      el.style.top = mid ? '5.2vh' : cur.up ? '.6vh' : '11.5vh';
+      el.style.padding = cur.up ? '.4vh 2vw' : mid ? '.6vh 2.4vw' : '1vh 2.4vw';
       el.style.transform = mid ? 'translateY(-50%)' : '';
-      el.style.background = mid ? 'radial-gradient(ellipse at 50% 50%,rgba(4,0,2,.88),rgba(20,0,6,.56) 46%,rgba(0,0,0,0) 78%)' : 'radial-gradient(ellipse at 50% 50%,rgba(0,0,0,.5),rgba(0,0,0,.28) 45%,rgba(0,0,0,0) 72%)';
+      el.style.background = mid ? 'linear-gradient(90deg,transparent 10%,rgba(0,0,0,.92) 26%,rgba(0,0,0,.92) 74%,transparent 90%)' : 'radial-gradient(ellipse at 50% 50%,rgba(0,0,0,.5),rgba(0,0,0,.28) 45%,rgba(0,0,0,0) 72%)';
       el.a.style.display = mid ? 'none' : '';
-      el.b.style.fontSize = mid ? 'min(5.2vh,7.2vw)' : cur.up ? 'min(4.4vh,2.6vw)' : 'min(4.4vh,6.4vw)'; // 띠 안 한 줄에 (긴 대사도)
+      el.b.style.fontSize = mid ? 'min(4.7vh,6.6vw)' : cur.up ? 'min(4.4vh,2.6vw)' : 'min(4.4vh,6.4vw)'; // 띠 안 한 줄에 (긴 대사도)
       el.b.style.letterSpacing = mid ? '.06em' : '.03em';
       el.b.style.whiteSpace = cur.up ? 'nowrap' : '';
       const g = GLOW[kind] || '#fff';
       el.a.style.textShadow = `0 0 .5vh #000, 0 0 1.4vh ${g}aa`;
       el.b.style.textShadow = mid
-        ? `0 0 .35vh #000, 0 .35vh 1vh #000, 0 0 2vh rgba(228,0,43,.96), 0 0 4.2vh rgba(228,0,43,.72)`
+        ? `.3vh .3vh 0 #e4002b, -.2vh -.2vh 0 #000, .2vh -.2vh 0 #000, -.2vh .2vh 0 #000, 0 0 1.6vh rgba(228,0,43,.85)`
         : `0 0 .25vh #000, 0 0 .25vh #000, 0 0 1.8vh ${g}, 0 0 4vh ${g}88`;
       el.a.textContent = ''; el.b.textContent = '';
       el.style.display = 'block';
