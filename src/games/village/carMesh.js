@@ -50,7 +50,7 @@ const SEAT = {
   sleigh: { x: 0, z: 0.14, y: 0.74, roof: 2.08, open: true },
 };
 
-// → { g(그룹, 앞 = −z, 원래 크기), wheels[{ m, front }], axle(가운데 ~ 바퀴), wr(바퀴 반지름), front(가운데 ~ 앞 끝), seat(h) → [x, 발 높이, z], slot(차고 안 자리), glass, brake(on), night(k), low(on), dispose }
+// → { g(그룹, 앞 = −z, 원래 크기), wheels[{ m, front }], axle(가운데 ~ 바퀴), wr(바퀴 반지름), front(가운데 ~ 앞 끝), seat(h) → [x, 발 높이, z], slot(차고 안 자리), glass, brake(on), night(k), low(on), fade(a), dispose }
 export function rideCar(id) {
   const model = (HOME_CAR[id] || HOME_CAR.roadster).model, car = makeHomeCar(id, { parked: true }), body = [], glass = [], glow = [], tyre = new Map();
   car.updateMatrixWorld(true);
@@ -71,7 +71,7 @@ export function rideCar(id) {
   const g = new THREE.Group(), tilt = new THREE.Group(), toon = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON }); g.rotation.order = 'YXZ'; g.add(tilt);
   tilt.add(new THREE.Mesh(join(body), toon));
   const glassM = new THREE.MeshBasicMaterial({ color: 0x23364a, transparent: true, opacity: 0.45, depthWrite: false }); if (glass.length) { const m = new THREE.Mesh(join(glass), glassM); m.renderOrder = 3; tilt.add(m); }
-  if (glow.length) tilt.add(new THREE.Mesh(join(glow), new THREE.MeshBasicMaterial({ vertexColors: true })));
+  const glowM = new THREE.MeshBasicMaterial({ vertexColors: true }); if (glow.length) tilt.add(new THREE.Mesh(join(glow), glowM));
   // 바퀴: 바퀴 가운데를 원점으로 옮긴 한 덩어리씩 + 도는 게 보이게 살 두 줄
   const wheels = []; let axle = 0.95, wr = 0.38;
   for (const list of tyre.values()) {
@@ -99,7 +99,12 @@ export function rideCar(id) {
       if (on === isLow) return; isLow = on; if (on && !low) { low = new THREE.Mesh(lowCar(id), toon); tilt.add(low); }
       for (const m of [...tilt.children, ...wheels.map((w) => w.m), shade]) m.visible = (m === low) === on; beam.visible = false;
     },
-    night(k) { lm.opacity = 0.25 + 0.6 * k; beamM.opacity = 0.5 * k; beam.visible = k > 0.02 && !isLow; },
+    night(k, off = false) { lm.opacity = off ? 0 : (0.25 + 0.6 * k) * this.alpha; beamM.opacity = 0.5 * k * this.alpha; beam.visible = k > 0.02 && !isLow; }, // off = 시동 끔
+    alpha: 1,
+    fade(a) { // 스르륵 (남의 차). night()은 그 뒤에
+      if (a === this.alpha) return; this.alpha = a; shadeM.opacity = 0.42 * a; glassM.opacity = 0.45 * a;
+      for (const m of [toon, glowM]) { m.opacity = a; if (m.transparent !== a < 1) { m.transparent = a < 1; m.needsUpdate = true; } }
+    },
     dispose() { g.removeFromParent(); g.traverse((o) => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } }); },
   };
 }

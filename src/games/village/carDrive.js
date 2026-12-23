@@ -20,7 +20,7 @@ const GATE = ROADS.plaza.at(-1), clamp = (v, a, b) => Math.max(a, Math.min(b, v)
 
 const OFF = { gas: false, brk: false, side: 0, off: false }; // 아무 키도 안 누름
 const DECK = CROSS ? 102 : 148, OUT_Z = CROSS ? 82 : GATE[1] - 4.5; // OUT_Z = 여기를 넘어 광장 쪽으로 몰면 광장으로 (다리 초입 — 끝까지 안 가도 됨, 12/23 사용자) · // 광장에서 온 차가 나타나는 다리 위 z (차단기 133.5 너머)
-/* o = { scene, st(내 자리), me(내 캐릭터), village, rules, home(집 틀 → 마을), lot(주차장인가), gar:[x, z](차고 앞 서는 곳), slot:[x, z](집 틀에서 본 차고 가운데), carId(), onUI(u|null), onSeat(탔나), onHome(), onExit()(광장 쪽 다리 끝까지 몰고 감) } */
+/* o = { scene, st(내 자리), me(내 캐릭터), village, rules, home(집 틀 → 마을), lot(주차장인가), gar:[x, z](차고 앞 서는 곳), slot:[x, z](집 틀에서 본 차고 가운데), carId(), onUI(u|null), onSeat(탔나), onHome(), onHorn(), onExit()(광장 쪽 다리 끝까지 몰고 감) } */
 export function createCarDrive(o) {
   const { st, me, village } = o, H = o.home, inv = H.clone().invert(), lotY = H.elements[13], [sx, sz] = o.slot, tv = new THREE.Vector3();
   const homeYaw = yawOf(H.elements[8], H.elements[10]); // 차고에서 길 쪽(집 틀 +z)을 보는 각
@@ -49,7 +49,7 @@ export function createCarDrive(o) {
     car?.dispose(); car = rideCar(id); car.g.visible = false; o.scene.add(car.g); wb = car.axle * 2 * K;
   }
   function seat() {
-    S.on(car); car.g.visible = true; village.showCar(false); eng ||= createEngine(); v = 0; turn = 0; wantOff = false; stop = 0; held = OFF; P.snap(); asked = false; going = false; o.onSeat(true);
+    at = performance.now(); S.on(car); car.g.visible = true; village.showCar(false); eng ||= createEngine(); v = 0; turn = 0; wantOff = false; stop = 0; held = OFF; P.snap(); asked = false; going = false; o.onSeat(true);
   }
   function unseat() {
     S.off(st.yaw); eng?.stop(); eng = null; jobs = []; after = null; shotOn = null; wantOff = false;
@@ -116,7 +116,7 @@ export function createCarDrive(o) {
     const c = center(), f = fwd(yaw), L = [f[1], -f[0]], s = car.half * K + 0.5, p = o.rules.nearest(c[0] + L[0] * s, c[1] + L[1] * s) || c;
     mode = 'road'; v = 0; [st.x, st.z] = p; st.yaw = yaw; unseat(); playUI('click'); o.onSeat(false);
   }
-  function horn() { const n = performance.now(); if (on() && n - hornT > 500) { hornT = n; playCarHorn(); } }
+  function horn() { const n = performance.now(); if (on() && n - hornT > 500) { hornT = n; playCarHorn(); o.onHorn?.(); } }
 
   /* 직접 운전 한 걸음 (계산 = driveStep.js) */
   const D = { x: 0, z: 0, yaw: 0, v: 0, turn: 0, stop: 0, brakeOn: false };
@@ -176,7 +176,8 @@ export function createCarDrive(o) {
   const wire = () => { const R = mode === 'auto' && (rest <= 0 || v) ? jobs[0] || null : null; return { at, x, z, yaw, v, turn, stop, id: car.id, wb, half: car.half * K, k: mode === 'drive' ? held : OFF, run: R }; };
   if (o.lot) { build(); stow(); }
   return {
-    wire: () => (on() ? wire() : null), tick, ride, park, goHome, driveTo, manual, off, horn, sit, shot, near, exit, eye: S.eye, start() { rest = 0; v = 0; },
+    wire: () => (on() ? wire() : null), standing: () => (mode === 'road' && car ? { x, z, yaw, id: car.id } : null), // 길가에 세워 둔 차
+    tick, ride, park, goHome, driveTo, manual, off, horn, sit, shot, near, exit, eye: S.eye, start() { rest = 0; v = 0; },
     snap: (ren, cam, draw) => snapCar(ren, o.scene, cam, [car.g, me.group], draw), get mist() { return mist; }, cine: (cam) => { if (haze && on()) crossCam(cam, car.g, camPull(mist)); }, get night() { return night(); },
     get on() { return on(); }, get busy() { return filming(); }, get y() { return P.y; }, get yaw() { return yaw; }, get speed() { return Math.min(1, Math.max(0, v) / CAR.max); },
     rideNear() { const w = near(); if (w) ride(w); },

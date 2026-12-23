@@ -1,7 +1,7 @@
 // 🚗 마을 운전 점검 (village.md 26장): node src/games/village/checkDrive.mjs — 22집 모두 다리·호수·꼭대기에서 집 앞까지 길이 있는지, 차가 찻길을 벗어나지 않는지, 가장 급한 모퉁이
 import { LOTS, ROADS, nearRoad } from './map.js';
 import { CAR, driveStep } from './driveStep.js';
-import { cleanCar, createCarSender, followStep, laneRun, rollCar, startCar } from './carLink.js';
+import { cleanCar, cleanStand, createCarSender, packStand, followStep, laneRun, rollCar, startCar } from './carLink.js';
 import { createClock } from './skateLink.js';
 import { route, laneOf, joinLane, makeRun, nodeAt, fwd } from './roadNet.js';
 
@@ -57,4 +57,5 @@ for (const lag of [0, 60, 200]) {
   if (endErr > 0.2 || sum / cnt > 0.6 || sent / T > 1.5) bad++;
 }
 for (const m of [null, {}, { x: 0, z: 9000, y: 0, v: 99999, u: 0, b: 1, s: 0, c: 'suv' }, { x: 0, z: 9000, y: 0, v: 0, u: 0, b: 0, s: 0, c: '<b>' }, { x: 0, z: 9000, y: 0, v: 0, u: 0, b: 0, s: 0, c: 'suv', g: 99999 }, { x: 0, z: 9000, y: 0, v: 0, u: 0, b: 0, s: 0, c: 'suv', p: [[9000, 9000]], m: 50, a: 50, d: 50, e: 0 }, { x: 25000, z: 0, y: 0, v: 0, u: 0, b: 0, s: 0, c: 'suv' }]) if (cleanCar(m)) { bad++; console.log('❌ 이상한 소식을 받음', JSON.stringify(m)); }
+{ const p = { x: 1.5, z: 60.25, yaw: 1.2, id: 'suv' }, q = cleanStand(packStand(p)); if (!q || Math.hypot(q.x - p.x, q.z - p.z) > 0.01 || q.id !== 'suv' || cleanStand(packStand(null)) || cleanStand({ x: 25000, z: 0, y: 0, c: 'suv' }) || cleanStand({ x: 'a', z: 0, y: 0, c: 'suv' })) { bad++; console.log('❌ 세워 둔 차 소식'); } }
 console.log(bad ? `❌ ${bad}개` : '✅ 통과'); process.exit(bad ? 1 : 0);

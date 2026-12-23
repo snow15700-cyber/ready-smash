@@ -23,7 +23,7 @@ export function createSeat(me) {
     steer(turn) { wheel.rotation.set(-0.42, 0, clamp(turn * 1.9, -1.1, 1.1)); },
     place(pitch, yaw, lean, fp) { // 차 그림을 옮긴 뒤 부름
       const G = me.group; tv.set(foot[0], foot[1], foot[2]).applyMatrix4(car.tilt.matrixWorld); G.position.copy(tv); G.scale.setScalar(K * DRIVER_K); G.rotation.order = 'YXZ'; G.rotation.set(pitch, yaw, -lean); me.body.position.y = 0; me.body.rotation.set(0, 0, 0);
-      eye.set(foot[0], foot[1] + 1.2 * DRIVER_K, foot[2]).applyMatrix4(car.tilt.matrixWorld); car.glass.opacity = fp ? 0.1 : 0.45;
+      eye.set(foot[0], foot[1] + 1.2 * DRIVER_K, foot[2]).applyMatrix4(car.tilt.matrixWorld); car.glass.opacity = (fp ? 0.1 : 0.45) * car.alpha;
     },
     dispose() { wheel.children.forEach((m) => m.geometry.dispose()); },
   };

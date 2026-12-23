@@ -427,6 +427,7 @@ const sledLink = {
 // 🚗 내 차 운전 (village.md 26장, village/carDrive.js): 타기 단추 · 운전 중 빠르기와 [알아서 집까지]·[내리기]
 const RIDE_TXT = { home: '🚗 내 차 타기', road: '🚗 내 차 타기', call: '🚗 내 차 불러서 타기' };
 const carLink = {
+  t: -9e9, horn() { const n = performance.now(); if (n - this.t > 1400) { this.t = n; vill?.send({ k: 'hn' }); } }, // 📣 남에게도
   exit: () => leave(false, false, true), // 광장 쪽 다리 끝까지 몰고 감
   seat: () => setHelp(),
   ui(u) {
