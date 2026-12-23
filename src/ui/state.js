@@ -3,6 +3,9 @@ import { TITLE_FX, titleText } from '../achievements.js';
 import { createWorld } from '../scene.js';
 import { canWebGL2, showFatal, watchGL } from './crash.js';
 
+// 치는 방법 창을 본 적 있는지 (처음 온 사람에게 한 번 자동으로 띄움). login.js가 불려 오는 순간 바로 쓰므로 여기에 둠 —
+// screen.js에 있을 땐 서로 불러오는 순서 때문에 아직 없는 값이라 오류 → 모두 '원래 하던 사람'이 됐음 (12/23 고침)
+export const HOWTO_KEY = 'smash-howto-seen';
 export const $ = (id) => document.getElementById(id);
 // 🛟 3D를 못 켜면 빈 화면 대신 안내 (HANDOVER L-15, ui/crash.js) — 안내를 띄운 뒤 그대로 멈춘다(throw)
 function makeWorld() {
