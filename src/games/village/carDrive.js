@@ -10,11 +10,11 @@ import { createEngine, playCarHorn, playCarBump, playUI } from '../../audio.js';
 
 // 느낌 숫자 (시작값 — 사용자가 타 보고 고침)
 export const CAR = {
-  k: +(new URLSearchParams(location.search).get('carsize') || PARK_K), // 차 크기 (09시 차 = 1, 차고에 세운 차 = 0.62) · 비교용 주소 ?carsize=0.72
   max: 12, acc: 6.5, brake: 13, coast: 2.4, back: 4, // m/초 · m/초²
   steer: 0.66, side: 7.5, // 핸들 끝까지 꺾은 각(라디안) · 빠를 때 옆으로 버티는 힘(클수록 급하게 돎)
   cam: 7.2, pitch: 0.3, // 카메라 거리 · 내려다보는 각
 };
+const K = PARK_K; // 차 크기 = 차고에 세운 차와 같음 (12/23 사용자 확정)
 const GATE = ROADS.plaza.at(-1), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
 
 /* o = { scene, st(내 자리), me(내 캐릭터), village, rules, gar:[x, z](차고 앞 서는 곳), slot:[x, z](집 틀에서 본 차고 가운데), carId(), onUI(u|null), onSeat(탔나), onHome() } */
@@ -26,7 +26,7 @@ export function createCarDrive(o) {
   const mouth = (() => { let b = null; for (let z = sz + 3; z < sz + 16; z += 0.1) { const p = toWorld(sx - 0.3, z), n = nearRoad(...p); if (n && (!b || n.d < b.d)) b = { ...n, hz: z }; } const l = Math.hypot(b.B[0] - b.A[0], b.B[1] - b.A[1]); return { x: b.x, z: b.z, t: [(b.B[0] - b.A[0]) / l, (b.B[1] - b.A[1]) / l], hz: b.hz, node: nodeAt(b.x, b.z) }; })();
   const axis = (z) => toWorld(sx - 0.3, z), outDir = fwd(homeYaw), inDir = [-outDir[0], -outDir[1]];
 
-  let car = null, wb = 1.7, mode = 'home', K = CAR.k; // mode: 'home' 차고 안 · 'road' 길가에 세움 · 'drive' 직접 운전 · 'auto' 저절로
+  let car = null, wb = 1.7, mode = 'home'; // mode: 'home' 차고 안 · 'road' 길가에 세움 · 'drive' 직접 운전 · 'auto' 저절로
   let x = 0, z = 0, yaw = 0, v = 0, turn = 0, y = 0, tip = 0, spin = 0, lean = 0, nod = 0, stop = 0, wantOff = false, bumpT = 0, hornT = 0, eng = null, shotOn = null, brakeOn = false, lift = 1;
   let jobs = [], after = null, rest = 0, foot = [0, 0, 0], tall = 1.35, uiKey = '';
   const eye = new THREE.Vector3(), wheel = new THREE.Group(); // wheel = 핸들 (캐릭터 몸에 붙음, 손이 잡음)
@@ -40,12 +40,11 @@ export function createCarDrive(o) {
     return n ? n.y + (n.d > 3.05 ? 0.13 : 0.03) : walkY(px, pz);
   }
   function setPose(p) { x = p[0]; z = p[1]; yaw = p[2]; }
-  const slotPose = () => { const c = axis(sz + car.slot[2]), f = fwd(homeYaw), h = car.axle * PARK_K; return [c[0] - f[0] * h, c[1] - f[1] * h, homeYaw]; }; // 차고 안에서는 늘 차고 크기
-  const setK = (k) => { K = k; wb = car.axle * 2 * k; };
+  const slotPose = () => { const c = axis(sz + car.slot[2]), f = fwd(homeYaw), h = wb / 2; return [c[0] - f[0] * h, c[1] - f[1] * h, homeYaw]; };
 
   function build() {
     const id = o.carId(); if (car?.id === id) return;
-    car?.dispose(); car = rideCar(id); car.g.visible = false; o.scene.add(car.g); setK(CAR.k);
+    car?.dispose(); car = rideCar(id); car.g.visible = false; o.scene.add(car.g); wb = car.axle * 2 * K;
   }
   function paddle(on) { const m = me.paddleModel; if (m) m.visible = on; if (me.handle) me.handle.visible = on && !m; if (me.blade) me.blade.visible = on && !m; }
   function seat() {
@@ -66,8 +65,8 @@ export function createCarDrive(o) {
     if (on()) return;
     build();
     if (from === 'road') { mode = 'drive'; seat(); return; }
-    if (from === 'call') { setK(CAR.k); setPose([LANE, GATE[1] - 2.5, 0]); mode = 'drive'; seat(); playCarHorn(0.6); return; }
-    setPose(slotPose()); setK(PARK_K); mode = 'auto'; seat();
+    if (from === 'call') { setPose([LANE, GATE[1] - 2.5, 0]); mode = 'drive'; seat(); playCarHorn(0.6); return; }
+    setPose(slotPose()); mode = 'auto'; seat();
     // 광장 다리로 가는 쪽을 보고 나감
     const R = route(mouth.x, mouth.z, yawOf(...mouth.t), nodeAt(...GATE)), h = R.back ? -1 : 1, T = [mouth.t[0] * h, mouth.t[1] * h], r = [-T[1], T[0]];
     const near = r[0] * inDir[0] + r[1] * inDir[1] > 0, a = axis(mouth.hz - (near ? 5.2 : 4.2)), b = [mouth.x + r[0] * LANE + T[0] * (near ? 3.6 : 4.4), mouth.z + r[1] * LANE + T[1] * (near ? 3.6 : 4.4)];
@@ -149,7 +148,6 @@ export function createCarDrive(o) {
     if (rest > 0 && !v) { rest -= dt; return 0; }
     const R = jobs[0]; if (!R) { const g = after; after = null; if (shotOn !== 'park') shotOn = null; g?.(); return 0; }
     const p = R.step(dt), d = adiff(p.yaw, yaw), was = v; x = p.x; z = p.z; turn += (clamp(Math.atan((wb * d) / Math.max(0.01, Math.abs(p.v) * dt)) * Math.sign(p.v || 1), -CAR.steer, CAR.steer) - turn) * (1 - Math.exp(-dt * 8)); yaw = p.yaw; v = p.v; brakeOn = Math.abs(v) < Math.abs(was) - 0.02;
-    if (shotOn === 'park' && R.rev) setK(mix(PARK_K, CAR.k, clamp(R.left / 5, 0, 1))); else if (shotOn === 'out') setK(mix(PARK_K, CAR.k, clamp((R.s - 1) / 4, 0, 1)));
     if (p.done) { const o0 = jobs.home; jobs = jobs.slice(1); jobs.home = o0; if (jobs.length) { v = 0; rest = 0.2; } }
     return Math.abs(v) > Math.abs(was) ? 0.7 : 0;
   }
@@ -198,6 +196,6 @@ export function createCarDrive(o) {
     canPark: () => on() && !shotOn && !jobs.home && nearMouth(), atGate: () => on() && !shotOn && Math.hypot(st.x - GATE[0], st.z - GATE[1]) < 9,
     leave() { if (on()) { st.yaw = yaw; unseat(); o.onSeat(false); } mode = 'home'; v = 0; if (car) car.g.visible = false; village.showCar(true); if (uiKey) { uiKey = ''; o.onUI(null); } }, // 집·광장으로 감 = 차는 차고로
     dispose() { if (on()) this.leave(); eng?.stop(); car?.dispose(); car = null; wheel.children.forEach((m) => m.geometry.dispose()); },
-    debug: { get s() { return { x, z, yaw, v, turn, mode, K, y, tip, jobs: jobs.length, shotOn, foot, tall }; }, set: (p, vv = 0) => { setPose(p); v = vv; mode = 'drive'; jobs = []; shotOn = null; lift = 0; }, mouth, parkRuns: (p) => { build(); return parkRuns(...p, 0); }, get car() { return car; } },
+    debug: { get s() { return { x, z, yaw, v, turn, mode, y, tip, jobs: jobs.length, shotOn, foot, tall }; }, set: (p, vv = 0) => { setPose(p); v = vv; mode = 'drive'; jobs = []; shotOn = null; lift = 0; }, mouth, parkRuns: (p) => { build(); return parkRuns(...p, 0); }, get car() { return car; } },
   };
 }
