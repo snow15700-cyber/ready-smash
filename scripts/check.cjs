@@ -2352,12 +2352,20 @@ async function browserChecks() {
       });
       must(camPick[0] === 'ground' && camPick[1] === 'closet', '카메라가 건물 앞에 있을 때 클릭이 이상해요: ' + camPick.join(', '));
       // 정해진 채팅: 목록 번호만, 2초에 한 번
-      await b.evaluate(() => { window.__smash.plaza.say('12'); window.__smash.plaza.say('13'); });
+      const said = await b.evaluate(() => ['301', '302'].map((c) => window.__smash.plaza.say(c))); // 301 = 🏓 한 판 할래요? (ui/plazaChat.js, 12/17부터 세 자리 번호)
       await waitFor(a, (id) => window.__smash.plaza.view.figs.get(id)?.bub.visible, bId, JOIN, '상대 머리 위 말풍선');
-      must(await b.evaluate(() => document.querySelector('#btn-say').disabled), '말하고 바로 또 말할 수 있어요 (2초에 한 번)');
+      must(said[0] === true && said[1] === false, '말하고 바로 또 말할 수 있어요 (2초에 한 번): ' + said.join(', '));
       // 가게: 랭킹 건물을 클릭 → 걸어가서 랭킹 화면 → 돌아오면 다시 광장
       await a.evaluate(() => { document.querySelector('#lb-free')?.classList.add('hidden'); document.querySelector('#updates')?.classList.add('hidden'); });
-      const pt = await a.evaluate(() => window.__smash.world.toScreen(0, 2.2, -7.5)); // 명예의 전당 (plaza.md 8장: 본관 앞 가운데)
+      // 명예의 전당 (plaza.md 8장: 본관 앞 가운데, z −7.5). 내가 선 자리에 따라 🎄 트리가 가운데를 가림(12/14부터) → 건물에서 안 가려진 곳을 찾아 누름
+      const pt = await a.evaluate(() => {
+        const { world, plaza } = window.__smash;
+        for (const y of [2.2, 3.2, 1.2, 4.2]) for (const x of [0, 2, -2, 3, -3, 4, -4, 5, -5]) {
+          const s = world.toScreen(x, y, -7.5);
+          if (s && document.elementFromPoint(s[0], s[1])?.id === 'c' && plaza.view.pick(s[0], s[1])?.shop?.id === 'rank') return s;
+        }
+        return world.toScreen(0, 2.2, -7.5);
+      });
       const under = await a.evaluate((pt) => { const el = document.elementFromPoint(pt[0], pt[1]), h = window.__smash.plaza.view.pick(pt[0], pt[1]); return `누른 곳: ${el ? el.id || el.tagName + '.' + el.className : '없음'} · 3D ${h ? h.shop?.id || h.spot?.id || JSON.stringify(h).slice(0, 80) : '없음'}`; }, pt);
       const rankWarn = []; a.on('console', (m) => { if (/\[rank\]/.test(m.text())) rankWarn.push(m.text().slice(0, 200)); });
       await a.mouse.click(pt[0], pt[1]);
