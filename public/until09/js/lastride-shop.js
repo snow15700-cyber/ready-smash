@@ -2,7 +2,7 @@
    건물·진열대·물건이 모두 입체. 한 덩어리 + 유리 + 고르는 물건 셋이라 그리기는 5번 안팎. 글자·포장 그림은 한 장(atlas)에 모음.
    자리: x 오른쪽 · y 위 · z 앞(유리벽이 z=0, 안쪽은 음수). 폭 13m, 유리벽 앞은 길. */
 'use strict';
-window.LRShop = ({ T, U, mat, CPU }) => {
+window.LRShop = ({ T, U, mat, CPU, FLAME, flick }) => {
 let seed = 77; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647, pickOf = a => a[R() * a.length | 0];
 const F = 'Pretendard, "Noto Sans KR", sans-serif', group = new T.Group(), V = (x, y, z) => new T.Vector3(x, y, z);
 
@@ -32,6 +32,7 @@ const uBags = [['감자칩', '#d8a21f', '#8f2b16'], ['새우칩', '#c94a3a', '#f
 const uPacks = [['비스킷', '#b7482f'], ['쿠키', '#365f8e'], ['웨하스', '#d6b04a'], ['크래커', '#4d8566'], ['사탕', '#b2588a'], ['껌', '#5d9ab5']].map(([t, c]) => cell(120, 84, (w, h) => { box(c, 0, 0, w, h); box('rgba(255,255,255,.88)', 10, 18, w - 20, 34, 6); txt(t, w / 2, 36, 26, c, 900); box('rgba(255,235,170,.9)', 14, 62, 50, 9, 3); }));
 const uOni = [['참치', '#e0812f'], ['김치', '#c23a35'], ['불고기', '#8b5a34']].map(([t, c]) => cell(110, 96, (w, h) => { box('#1d2a26', 0, 0, w, h); box('#f7f3e8', 36, 0, 38, h); box(c, 30, 40, 50, 28, 4); txt(t, 55, 55, t.length > 2 ? 17 : 21, '#fff', 900); }));
 const uDrink = ['#c8402e', '#e2a636', '#f1efe6', '#3f7e4e', '#2f62a0', '#8a5a34'].map((c, i) => cell(96, 40, (w, h) => { box(c, 0, 0, w, h); txt(['콜라', '오렌지', '우유', '녹차', '샘물', '커피'][i], 24, 21, 19, i === 2 ? '#2f62a0' : '#fff', 900); txt(['콜라', '오렌지', '우유', '녹차', '샘물', '커피'][i], 72, 21, 19, i === 2 ? '#2f62a0' : '#fff', 900); }));
+const uExit = cell(180, 70, (w, h) => { box('#1f8f5a', 0, 0, w, h, 4); txt('비상구', w / 2, h / 2 + 2, 46, '#f3fff6', 900); });
 const uTag = cell(512, 24, (w, h) => { box('#fbf7ea', 0, 0, w, h); for (let x = 6; x < w; x += 52) { box('#fff', x, 2, 44, 20, 2); box('#c7432f', x + 3, 5, 15, 13); box('#5f5a50', x + 22, 6, 18, 4); box('#8f897c', x + 22, 13, 13, 4); } });
 const uFloor = cell(256, 256, (w, h) => { box('#b9b1a2', 0, 0, w, h); for (let i = 0; i < 2; i++) for (let k = 0; k < 2; k++) box((i + k) % 2 ? '#a89f8f' : '#c3bbab', i * 128 + 2, k * 128 + 2, 124, 124); });
 const uHotFace = cell(240, 300, (w, h) => { box('#c33a26', 0, 0, w, h, 10); box('rgba(255,255,255,.22)', 0, 0, w, 12); const q = g.createRadialGradient(120, 130, 10, 120, 130, 110); q.addColorStop(0, '#ffcf5a'); q.addColorStop(1, 'rgba(240,120,40,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h); txt('핫팩', 120, 126, 84, '#fff8e4', 900); txt('하루 종일 따뜻하게', 120, 190, 24, '#ffe9b8', 800); g.strokeStyle = '#fff0c8'; g.lineWidth = 6; g.lineCap = 'round'; for (const x of [84, 120, 156]) { g.beginPath(); g.moveTo(x, 72); g.bezierCurveTo(x - 14, 56, x + 14, 44, x, 28); g.stroke(); } box('#ffe9b8', 40, 228, 160, 44, 22); txt('12시간', 120, 251, 28, '#a52c1a', 900); });
@@ -43,7 +44,7 @@ const uTangTag = cell(190, 90, (w, h) => { box('#fdf7e2', 0, 0, w, h, 6); txt('�
 const uIce = cell(240, 110, (w, h) => { box('#2b6ea3', 0, 0, w, h); txt('아이스크림', w / 2, 58, 44, '#eaf6ff', 900); });
 const tex = new T.CanvasTexture(cv); tex.anisotropy = 8;
 
-/* ───────── 도형 모으기: 색 + 그림 자리 + 빛 종류(k: 0 보통 · 1 켜진 것 · 2 깜빡이는 형광등 · 3 차가운 불) ───────── */
+/* ───────── 도형 모으기: 색 + 그림 자리 + 빛 종류(k: 0 보통 · 1 켜진 것 · 2 초(그림 자리 v가 높을수록 밝음) · 3 꺼진 등·간판) ───────── */
 class Pile {
     constructor() { this.p = []; this.n = []; this.c = []; this.u = []; }
     add(geo, m, col = 0xffffff, uv = null, k = 0, shade = null) {
@@ -59,20 +60,19 @@ class Pile {
     mesh(m) { const o = new T.BufferGeometry(), f = (k, a, n) => o.setAttribute(k, new T.Float32BufferAttribute(a, n)); f('position', this.p, 3); f('normal', this.n, 3); f('aC', this.c, 4); f('aU', this.u, 2); const q = new T.Mesh(o, m); q.frustumCulled = false; return q; }
 }
 
-/* ───────── 빛: 천장 형광등 네 줄(하나는 깜빡임) + 바깥은 가로등·전조등 ───────── */
+/* ───────── 빛: 정전이라 형광등은 다 꺼짐. 계산대 위의 초 하나 + 벽의 초록 비상등 + 유리로 들어온 내 전조등 ───────── */
 Object.assign(U, { uAt: { value: tex }, uFl: { value: 1 } });
-const inside = mat(`attribute vec4 aC;attribute vec2 aU;varying vec4 vC;varying vec2 vU;varying vec3 vW,vN,vM,vL;void main(){vC=aC;vU=aU;vL=position;vM=normal;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*w;}`,
+const CD = [.17, 1.06 + .165, -.735], inside = mat(`attribute vec4 aC;attribute vec2 aU;varying vec4 vC;varying vec2 vU;varying vec3 vW,vN,vM,vL;void main(){vC=aC;vU=aU;vL=position;vM=normal;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*w;}`,
 `uniform sampler2D uAt;uniform float uFl;varying vec4 vC;varying vec2 vU;varying vec3 vW,vN,vM,vL;
-float tb(float x,vec3 n){vec3 d=vec3(x-vL.x,2.92-vL.y,clamp(vL.z,-4.6,-.7)-vL.z);float q=dot(d,d);return (max(dot(n,d)/sqrt(q),0.)*.62+.38)/(1.+q*.34);}
+float pl(vec3 l,vec3 n,float w,float r){vec3 d=l-vL;float q=dot(d,d);return max((dot(n,d)/sqrt(q)+w)/(1.+w),0.)/(1.+q*r);}
 void main(){vec3 n=normalize(vN),m=normalize(vM);if(!gl_FrontFacing){n=-n;m=-m;}
  vec3 a=vC.rgb*texture2D(uAt,vU).rgb,c;float k=vC.a;
- if(k>2.5)c=a*1.05;else if(k>1.5)c=a*mix(.16,1.2,uFl);else if(k>.5)c=a*.98;
+ if(k>.5&&k<1.5)c=a*1.1;else if(k>1.5&&k<2.5){float h=vU.y;c=vC.rgb*vec3(1.,.74,.48)*(.20+1.0*h*h)*uFl;}
  else if(vL.z<.03&&vL.y<3.05&&abs(vL.x)<6.3){
-  float L=tb(-4.6,m)+tb(-1.5,m)+tb(1.5,m)*uFl+tb(4.6,m);
-  c=a*(vec3(.285,.268,.240)+vec3(.30,.27,.22)*max(0.,m.z)*smoothstep(-6.5,-.2,vL.z)+vec3(1.,.93,.80)*L*.70+vec3(.30,.55,.75)*.30*exp(-length(vL-vec3(-4.,1.2,-4.6))*.7));   // 냉장고 앞은 푸르스름
+  c=a*(vec3(.020,.026,.040)+vec3(1.,.60,.29)*pl(vec3(${CD.map(v => v.toFixed(3)).join(',')}),m,.55,.85)*1.25*uFl+vec3(.16,.62,.38)*pl(vec3(-3.6,2.6,-5.0),m,.4,.16)*.34+min(lightAt(vW),vec3(1.))*.13*(.35+.65*max(0.,m.z)));
  }else{float up=smoothstep(.45,.75,n.y+(texture2D(uN,vW.xz*.3+vU).r-.5)*.4);a=mix(a,vec3(.74,.80,.90),up*step(.03,vL.z+step(3.05,vL.y)));
   float sp=max(0.,vL.z)*.0+smoothstep(4.2,.0,vL.y)*exp(-max(vL.z,0.)*.45)*step(.02,vL.z);
-  c=a*(vec3(.24,.30,.44)*(.65+.45*n.y)*uNt+min(lightAt(vW),vec3(.9))*.40*(.5+.5*max(0.,n.z))+vec3(1.,.82,.55)*.55*sp*(.35+.65*max(0.,-m.z)));}
+  c=a*(vec3(.24,.30,.44)*(.65+.45*n.y)*uNt+min(lightAt(vW),vec3(.9))*.40*(.5+.5*max(0.,n.z))+vec3(1.,.60,.30)*.10*uFl*sp*exp(-abs(vL.x-.17)*.45)*(.35+.65*max(0.,-m.z)));}
  gl_FragColor=vec4(fogIt(c,vW,.0021),1.);}`);
 
 /* ───────── 건물 ───────── */
@@ -81,10 +81,11 @@ b.add(new T.PlaneGeometry(12.7, 5.4, 1, 1).rotateX(-Math.PI / 2), new T.Matrix4(
 for (let i = 0; i < 10; i++) for (let k = 0; k < 4; k++) b.pic(1.27, 1.35, -5.715 + i * 1.27, .165, -.675 - k * 1.35, uFloor, { rx: -Math.PI / 2 });
 b.pic(12.7, 2.9, 0, 1.6, DZ, WHITE, { col: WALL }); b.pic(5.4, 2.9, -W2, 1.6, -2.7, WHITE, { ry: Math.PI / 2, col: WALL }); b.pic(5.4, 2.9, W2, 1.6, -2.7, WHITE, { ry: -Math.PI / 2, col: WALL });
 b.pic(12.7, 5.4, 0, 3.04, -2.7, WHITE, { rx: Math.PI / 2, col: 0xcfcabd }); for (let i = 1; i < 10; i++) b.box(.02, .012, 5.4, -W2 + i * 1.27, 3.03, -2.7, 0x9d988c); for (let k = 1; k < 4; k++) b.box(12.7, .012, .02, 0, 3.03, -k * 1.35, 0x9d988c);
-for (const x of [-4.6, -1.5, 1.5, 4.6]) { b.box(.42, .05, 4, x, 3.0, -2.65, 0x8d8a82); b.box(.30, .03, 3.9, x, 2.96, -2.65, 0xfff4da, x === 1.5 ? 2 : 1); }
+for (const x of [-4.6, -1.5, 1.5, 4.6]) { b.box(.42, .05, 4, x, 3.0, -2.65, 0x8d8a82); b.box(.30, .03, 3.9, x, 2.96, -2.65, 0xc4c6c4); } // 꺼진 형광등
+b.box(.78, .34, .06, -3.6, 2.62, -5.33, 0x2a2f33); b.pic(.72, .28, -3.6, 2.62, -5.295, uExit, { k: 1 }); // 비상구 표시만 켜짐
 // 바깥벽·지붕·간판
 for (const s of [-1, 1]) { b.box(.3, 4.35, 5.8, s * 6.5, 2.17, -2.75, 0x59606c); b.box(.34, 3.1, .3, s * 6.36, 1.55, .02, 0x7d848f); } b.box(13.3, 4.35, .2, 0, 2.17, -5.6, 0x4a505b); b.box(13.3, .16, 5.9, 0, 4.36, -2.7, 0x59606c); b.box(13.2, .16, .5, 0, .08, .1, 0x8b8f96);
-b.box(13.3, 1.2, .5, 0, 3.72, .06, 0x3b4048); b.pic(12.9, 1.02, 0, 3.72, .32, uSign, { k: 1, col: 0xe8e4da }); b.box(13.2, .06, .66, 0, 3.12, .1, 0x2d323a); b.box(12.4, .03, .10, 0, 3.08, .30, 0xffe6b4, 1);
+b.box(13.3, 1.2, .5, 0, 3.72, .06, 0x3b4048); b.pic(12.9, 1.02, 0, 3.72, .32, uSign, { col: 0x8d8b84 }); b.box(13.2, .06, .66, 0, 3.12, .1, 0x2d323a); b.box(12.4, .03, .10, 0, 3.08, .30, 0x8f8b80);
 { // 지붕 눈: 가장자리가 울퉁불퉁 · 고드름
     const N = 46, geo = new T.PlaneGeometry(13.6, 1, N, 5), p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), k = .5 - p.getY(i), w = Math.sin(x * 1.7) * .05 + Math.sin(x * 4.3 + 1) * .03, a = k * 2.2; p.setXYZ(i, x, 4.42 + .30 * Math.cos(Math.min(1.57, a * .75)) + w * (1 - k) - (k > .8 ? (k - .8) * .5 : 0), -.55 + Math.min(1, k * 1.15) * (.98 + w)); } geo.computeVertexNormals(); b.add(geo, null, 0xc6d2e4);
     b.box(13.5, .28, 5.2, 0, 4.56, -3.1, 0xc6d2e4);
@@ -115,21 +116,25 @@ shelf(-4.2, -1.75, -1.7, 1.42, [.34, .68, 1.0, 1.3], [[.19, cup, .6, 2, .17], [.
 shelf(3.35, 6.1, -2.0, 1.75, [.34, .78, 1.2, 1.6], [[.29, (x, y, z) => bag(x, y, z, .27, .36), .62, 1], [.28, (x, y, z) => bag(x, y, z, .25, .34), .48, 1], [.28, (x, y, z) => bag(x, y, z, .25, .33), .55, 1], [.19, cup, .4, 2, .17]]);
 shelf(1.75, 6.1, -4.9, 2.2, [.34, .76, 1.18, 1.6, 2.02], [[.2, packB, .5, 2], [.19, cup, .55, 2, .17], [.2, packB, .4, 2], [.26, (x, y, z) => bag(x, y, z, .23, .3), .5, 1], [.19, cup, .35, 1]]);
 { // 음료 냉장고: 문 네 짝, 안은 차가운 불. 하나는 불이 나감
-    const x0 = -6.2, w = 1.18, z = -4.75; for (let i = 0; i < 4; i++) { const xm = x0 + w * (i + .5), dead = i === 2; b.pic(w, 2.1, xm, 1.3, z - .5, WHITE, { col: dead ? 0x20262e : 0x7fa9c2, k: dead ? 0 : 3 }); for (const s of [-1, 1]) if (!dead) b.box(.03, 1.95, .03, xm + s * .5, 1.3, z - .04, 0xdff2ff, 1);
+    const x0 = -6.2, w = 1.18, z = -4.75; for (let i = 0; i < 4; i++) { const xm = x0 + w * (i + .5), dead = i === 2; b.pic(w, 2.1, xm, 1.3, z - .5, WHITE, { col: dead ? 0x20262e : 0x55707f }); for (const s of [-1, 1]) if (!dead) b.box(.03, 1.95, .03, xm + s * .5, 1.3, z - .04, 0x9fb0bc);
         [.42, .84, 1.26, 1.68, 2.06].forEach((y, r) => { b.box(w - .06, .02, .42, xm, y, z - .26, dead ? 0x3a424c : 0x9db6c6); fill(xm - w / 2 + .07, xm + w / 2 - .07, y + .01, z - .14, .098, r % 2 ? can : bottle, .62, 1); });
         for (const s of [-1, 1]) b.box(.06, 2.15, .07, xm + s * w / 2, 1.3, z + .01, 0x4a515b); b.box(.03, .5, .05, xm + w / 2 - .13, 1.3, z + .06, 0xb9c0c8); }
     b.box(w * 4, .42, .5, x0 + w * 2, 2.56, z - .2, 0x2c6a8c); b.box(w * 4, .20, .5, x0 + w * 2, .26, z - .2, 0x3a424c);
 }
 // 계산대 뒤 벽: 작은 선반 + 불 켜진 차림표 + 벽시계
-b.box(3.0, 2.86, .08, .15, 1.6, -2.75, 0xb8ab94); for (let i = 0; i < 3; i++) { b.box(.96, .56, .05, -.85 + i * 1.0, 2.52, -2.68, 0x3a3d44); b.pic(.90, .50, -.85 + i * 1.0, 2.52, -2.65, uBoards[i], { k: 1, col: 0xd9d3c6 }); }
+b.box(3.0, 2.86, .08, .15, 1.6, -2.75, 0xb8ab94); for (let i = 0; i < 3; i++) { b.box(.96, .56, .05, -.85 + i * 1.0, 2.52, -2.68, 0x3a3d44); b.pic(.90, .50, -.85 + i * 1.0, 2.52, -2.65, uBoards[i], { col: 0x9c978c }); }
 for (const y of [1.36, 1.72]) { b.box(2.7, .025, .24, .15, y, -2.6, 0x7d6a50); fill(-1.15, 1.45, y + .013, -2.56, .19, y > 1.5 ? packB : can, .5, 1); }
 // 계산대
 const CT = 1.06; b.box(2.85, .84, .70, .15, .58, -1.10, 0x7a5a3c, 0, 0, (x, y, z) => .62 + .45 * y); for (let i = 0; i < 6; i++) b.box(.012, .80, .012, -1.03 + i * .474, .58, -.745, 0x4c3622); b.box(3.0, .06, .82, .15, CT - .03, -1.10, 0xb08c62); b.box(2.86, .10, .72, .15, .2, -1.1, 0x2e2a28);
-b.box(.02, .40, .02, .17, CT + .20, -1.275, 0x8d949e); b.box(.70, .40, .015, .17, CT + .40, -1.262, 0xb9ad92, 0, .03); b.pic(.69, .39, .17, CT + .40, -1.25, uNote, { ry: .03, k: 1, col: 0xd8d1c2 }); // 쪽지는 계산대 위에 세워 둠
+b.box(.02, .40, .02, .17, CT + .20, -1.275, 0x8d949e); b.box(.70, .40, .015, .17, CT + .40, -1.262, 0xb9ad92, 0, .03); b.pic(.69, .39, .17, CT + .40, -1.25, uNote, { ry: .03 }); // 쪽지는 계산대 위에 세워 둠
 { // 계산기 · 호빵 찜기 · 앞사람들이 두고 간 돈
-    b.box(.10, .20, .10, 1.36, CT + .10, -1.2, DARK); b.box(.44, .30, .05, 1.36, CT + .33, -1.2, DARK, 0, -.12); b.pic(.38, .24, 1.357, CT + .33, -1.172, uScreen, { k: 1, ry: -.12 }); b.box(.42, .10, .36, 1.36, CT + .05, -1.25, 0x3a3f48);
-    const x = -.98, z = -1.12; b.tube(.22, .24, .10, x, CT, z, 0x9aa0a8, null, 0, 18, false); for (const y of [.12, .30, .48]) { b.disc(.19, x, CT + y, z, 0xc9ced4, null, 0, 18); b.tube(.195, .195, .012, x, CT + y - .006, z, 0xe6eaee, null, 0, 18); } for (const [a, r, y] of [[.6, .10, .12], [2.4, .11, .12], [4.5, .10, .12], [1.2, .10, .30], [5.2, .09, .30]]) b.ball(.068, x + Math.cos(a) * r, CT + y + .042, z + Math.sin(a) * r, 0xf6eeda, .72); b.tube(.22, .22, .07, x, CT + .66, z, 0xb8402c, null, 0, 18, false); b.tube(.03, .03, .05, x, CT + .73, z, 0x2a2f38, null, 0, 8, false); b.disc(.17, x, CT + .655, z, 0xffdf9a, null, 1, 18); for (let i = 0; i < 6; i++) { const a = i * 1.047; b.box(.01, .56, .01, x + Math.cos(a) * .205, CT + .38, z + Math.sin(a) * .205, 0xc9ced4); }
+    b.box(.10, .20, .10, 1.36, CT + .10, -1.2, DARK); b.box(.44, .30, .05, 1.36, CT + .33, -1.2, DARK, 0, -.12); b.pic(.38, .24, 1.357, CT + .33, -1.172, uScreen, { col: 0x1a1d22, ry: -.12 }); b.box(.42, .10, .36, 1.36, CT + .05, -1.25, 0x3a3f48);
+    const x = -.98, z = -1.12; b.tube(.22, .24, .10, x, CT, z, 0x9aa0a8, null, 0, 18, false); for (const y of [.12, .30, .48]) { b.disc(.19, x, CT + y, z, 0xc9ced4, null, 0, 18); b.tube(.195, .195, .012, x, CT + y - .006, z, 0xe6eaee, null, 0, 18); } for (const [a, r, y] of [[.6, .10, .12], [2.4, .11, .12], [4.5, .10, .12], [1.2, .10, .30], [5.2, .09, .30]]) b.ball(.068, x + Math.cos(a) * r, CT + y + .042, z + Math.sin(a) * r, 0xf6eeda, .72); b.tube(.22, .22, .07, x, CT + .66, z, 0xb8402c, null, 0, 18, false); b.tube(.03, .03, .05, x, CT + .73, z, 0x2a2f38, null, 0, 8, false); b.disc(.17, x, CT + .655, z, 0x7c6c4c, null, 0, 18); for (let i = 0; i < 6; i++) { const a = i * 1.047; b.box(.01, .56, .01, x + Math.cos(a) * .205, CT + .38, z + Math.sin(a) * .205, 0xc9ced4); }
 b.box(.40, .035, .24, .17, CT + .018, -.98, 0x3f6a78); b.box(.36, .012, .20, .17, CT + .034, -.98, 0x24434e); for (const [bx, bz, r, a] of [[.10, -1.03, .28, -.42], [.24, -1.01, -.30, -.5], [.16, -.97, .08, -.62]]) b.pic(.24, .115, bx, CT + .085, bz, uBill, { rx: a, ry: r }); for (let i = 0; i < 9; i++) b.tube(.017, .017, .006, .02 + R() * .30, CT + .04, -.90 - R() * .05, i % 3 ? 0xc8ccd2 : 0xc79a4a, null, 0, 8, false);
+}
+{ // 계산대 앞쪽 접시에 초 하나
+    const [x, , z] = CD, V01 = [4 / AW, 0, 4 / AW, 1]; b.tube(.085, .062, .016, x, CT, z, 0xd9d3c6, null, 0, 24, false); b.tube(.036, .040, .12, x, CT + .014, z, 0xf2dfb8, V01, 2, 20, false); b.tube(.0014, .0014, .02, x, CT + .140, z, 0x15100c, null, 0, 5);
+    const f = new T.Mesh(new T.PlaneGeometry(.7, .7), mat('varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', FLAME + 'uniform float uFl;varying vec2 vU;void main(){gl_FragColor=vec4(flame(vec2((vU.x-.5)*.7,(vU.y-.5)*.7+.05),uFl,4.),1.);}', { transparent: true, depthWrite: false, blending: T.AdditiveBlending })); f.position.set(x, CT + .150 + .05, z); f.renderOrder = 3; group.add(f);
 }
 b.pic(1.0, .45, 5.35, .62, .62, uIce, { col: 0xffffff }); b.box(1.3, .82, .72, 5.35, .50, .25, 0xdfe6ec); b.box(1.32, .10, .74, 5.35, .95, .25, 0x8fa4b4); b.box(1.3, .14, .72, 5.35, 1.06, .25, 0xc6d2e4);                              // 문 앞 아이스크림 냉동고(눈에 덮임)
 // 바깥: 눈 덮인 파라솔 탁자·의자 · 바람에 밀려온 눈 더미 · 눈삽
@@ -167,7 +172,7 @@ const SPOT = { hotpack: [-.40, CT + .15, -.89, .62, .52], choco: [.74, CT + .14,
 /* 가져간 물건을 대시보드에 놓을 그림: 같은 입체를 가까이서 한 번 찍음 */
 function shoot(renderer, k) {
     const rt = new T.WebGLRenderTarget(256, 256, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }), s = new T.Scene(), m = items[k].clone(); m.visible = true; s.add(m); const c = SPOT[k], r = k === 'choco' ? .21 : .19, cam = new T.OrthographicCamera(-r, r, r, -r, .1, 9); cam.position.set(c[0] - .12, c[1] + .12, c[2] + 1.6); cam.lookAt(V(c[0] + (k === 'tangerine' ? -.05 : .02), c[1] - (k === 'choco' ? .055 : .005), c[2]));
-    const col = new T.Color(), a = renderer.getClearAlpha(); renderer.getClearColor(col); renderer.setClearColor(0, 0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(s, cam); renderer.setRenderTarget(null); renderer.setClearColor(col, a); return rt.texture;
+    const col = new T.Color(), a = renderer.getClearAlpha(); renderer.getClearColor(col); renderer.setClearColor(0, 0); U.uFl.value = 2.8; renderer.setRenderTarget(rt); renderer.clear(); renderer.render(s, cam); U.uFl.value = 1; renderer.setRenderTarget(null); renderer.setClearColor(col, a); return rt.texture;
 }
-return { group, items, sets, SPOT, shoot, tick: t => { const q = t % 7.3; U.uFl.value = q > 5.9 && q < 6.7 ? (Math.sin(q * 47) * Math.sin(q * 21 + 1) > -.15 ? 1 : .12) : 1; } };
+return { group, items, sets, SPOT, shoot, tick: t => { U.uFl.value = flick(t, 4); } };
 };

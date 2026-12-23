@@ -1,5 +1,5 @@
 // 🔗 겨울 마을에서 멀리 보이는 광장 (docs/dev/village.md 25장 3단계): 마을 문 앞 돌다리 → 바다 건너 진짜 광장을 찍은 그림(낮·밤, scripts/plaza-far-pic.cjs)
-// 걷는 곳은 다리 앞쪽(BRIDGE 끝 GATE)까지, 그 뒤는 보기만. 다리는 마을 덩어리('far')에 합쳐져 그리기 0번 추가 · 그림 1번
+// 걷는 곳은 다리 앞쪽(BRIDGE 끝 GATE)까지, 그 뒤는 보기만. 다리는 마을 덩어리('far')에 합쳐져 그리기 0번 추가 · 차단기 막대 1번 · 그림 1번
 import * as THREE from 'three';
 import { ROAD, BRIDGE, bridgeY } from './map.js';
 import { farPicture } from './farPic.js';
@@ -37,8 +37,9 @@ export function farBridge(P, C, lamps, boxes) {
     P.box('far', 1, 2, 1, C.stone, s * 4.5, y + 1, z); P.box('far', 1.24, 0.22, 1.24, C.bank, s * 4.5, y + 2.1, z);
     P.box('glow', 0.3, 0.42, 0.3, C.glow, s * 4.5, y + 2.42, z); P.light(s * 4.5, y + 2.45, z);
   }
-  const n = 13, L = 8, f = z - 0.1; for (let i = 0; i < n; i++) P.box('far', L / n, 0.24, 0.14, i % 2 ? 0xf7f4ee : 0xd8342c, -L / 2 + (L / n) * (i + 0.5), y + 1.15, f);
-  P.box('far', L, 0.06, 0.18, C.bank, 0, y + 1.3, f); P.box('far', L, 0.1, 0.1, C.wood, 0, y + 0.6, f);
-  const disc = (r, hex, d) => P.put('far', new THREE.CircleGeometry(r, 24), hex, 0, y + 1.15, f - 0.09 - d, Math.PI); disc(0.55, 0xffffff, 0); disc(0.48, 0xd8342c, 0.015); P.box('far', 0.62, 0.17, 0.02, 0xffffff, 0, y + 1.15, f - 0.12);
+  const n = 13, L = 8, f = z - 0.1; P.frame(0, 0, 0); for (let i = 0; i < n; i++) P.box('bar', L / n, 0.24, 0.14, i % 2 ? 0xf7f4ee : 0xd8342c, -(L / n) * (i + 0.5), 0, 0);
+  P.box('bar', L, 0.06, 0.18, C.bank, -L / 2, 0.15, 0); P.box('bar', L, 0.1, 0.1, C.wood, -L / 2, -0.55, 0);
+  const disc = (r, hex, d) => P.put('bar', new THREE.CircleGeometry(r, 24), hex, -L / 2, 0, -0.09 - d, Math.PI); disc(0.55, 0xffffff, 0); disc(0.48, 0xd8342c, 0.015); P.box('bar', 0.62, 0.17, 0.02, 0xffffff, -L / 2, 0, -0.12);
   boxes.push({ x: 0, z, rot: 0, x0: -7, x1: 7, z0: -0.5, z1: 3 }); // 걸어서는 못 지나감
+  return [L / 2, y + 1.15, f]; // 차단기 축(동쪽 끝) — 막대('bar')는 이 점을 원점으로 따로 그림, 차가 지나갈 때 올라감(carDrive.js)
 }

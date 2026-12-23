@@ -296,6 +296,7 @@ export const EMOJI_ICON = {
   "🚚": "truck",
   "🅿️": "square-parking",
   "🏠": "house",
+  "🏘️": "house",
   "🏟️": "landmark",
   "🚪": "door-open",
   "🐱": "cat",

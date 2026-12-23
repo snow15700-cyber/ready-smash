@@ -116,7 +116,7 @@ const myPid = () => (account.loggedIn ? account.player?.id ?? null : null);
 const inAI = () => game?.mode === 'ai';
 const myInfo = () => ({ id: myId, nick: myNick(), title: myTitle(), titleX: myNemesis(), look: myEquip(), at: pz.at, mob: IS_MOBILE, kim: inAI(), g: account.loggedIn ? 0 : 1 }); // g = 손님 (이름표에 '손님', N-01)
 // 자주 바뀌는 것은 메시지로: 걷기·탁구대 자리·준비·경기 채널 코드·연승·선수 번호
-const myState = () => ({ k: 'st', id: myId, w: pz.myW, seat: pz.seat, rdy: pz.rdy, code: pz.code, st: myStreak(), pid: myPid(), kc: pz.kim, ...addonStates() });
+const myState = () => ({ k: 'st', id: myId, w: keys.outW(), seat: pz.seat, rdy: pz.rdy, code: pz.code, st: myStreak(), pid: myPid(), kc: pz.kim, ...addonStates() });
 // 광장에 붙는 콘텐츠(낚시 등)는 ui/plazaAddons.js의 콘센트로 (cleanup.md 12번). 광장은 이름을 모르고 돌면서 부름
 function addonStates() { const o = {}; for (const a of addons()) if (a.key) o[a.key] = a.state?.() ?? null; return o; }
 function addonCleans(m) { const o = {}; for (const a of addons()) if (a.key) o[a.key] = a.clean?.(m[a.key]) ?? null; return o; }
@@ -139,7 +139,7 @@ function sendInfo() {
   pz.beatT = pz.sentAt = performance.now();
   const s = myState();
   pz.sentKey = JSON.stringify(s);
-  pz.link.send({ ...s, wa: Math.max(0, Date.now() - pz.myW.t) }); // wa = 걷기 시작한 지 몇 ms (PC 시계가 서로 달라도 되게, onState)
+  pz.link.send({ ...s, wa: Math.max(0, Date.now() - s.w.t) }); // wa = 걷기 시작한 지 몇 ms (PC 시계가 서로 달라도 되게, onState)
 }
 // 15초마다: 바뀐 것이 있거나 · 같이 하는 일 중이거나 · 2분이 지났을 때만
 function beat() {
