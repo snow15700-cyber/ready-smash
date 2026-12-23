@@ -34,9 +34,9 @@ const win = { scr: '', u: [0, 1], yaw0: null, look: '' };
 export const winFresh = (v) => { win.fresh = v; };
 
 // 매 프레임 (광장이 보일 때). p = 내 위치 [x, z]
-// busy = 콘텐츠(낚시 등)가 화면을 맡는 중 · gacha = 뽑기 기계 연출 카메라(없으면 null)
+// busy = 콘텐츠(낚시 등)가 화면을 맡는 중 · hideMe = 내 광장 캐릭터 숨김(보통 busy와 같음, 낚시하다 걸어서 자리 옮기는 동안만 보임) · gacha = 뽑기 기계 연출 카메라(없으면 null)
 // photo = 📸 셀카 카메라 자리(ui/photoCam.js photoFocus, 없으면 null) · cut = 콘텐츠가 잠깐 맡은 카메라(콘센트 camera(), 없으면 null)
-export function windowFrame(p, { view, pz, myFig, myLook, busy, gacha, photo, cut }) {
+export function windowFrame(p, { view, pz, myFig, myLook, busy, hideMe = busy, gacha, photo, cut }) {
   view.setInput(curScreen === 'lobby' && !busy && !cut);
   const scr = curScreen === 'dress' || curScreen === 'rank' ? curScreen : '';
   if (scr !== win.scr) {
@@ -52,7 +52,7 @@ export function windowFrame(p, { view, pz, myFig, myLook, busy, gacha, photo, cu
   }
   const login = curScreen === 'login' || curScreen === ''; // '' = 대기화면·자동 로그인 중 (광장 전경 카메라)
   const authedIntro = curScreen === '' && account.loggedIn; // 자동 로그인 완료된 대기화면: 광장 가운데 전경에서 내 캐릭터 뒤로 내려앉음
-  view.setMeHidden((login && !authedIntro) || busy); // 낚시 중엔 낚시 캐릭터(낚싯대 든)가 대신 서 있음
+  view.setMeHidden((login && !authedIntro) || hideMe); // 낚시 중엔 낚시 캐릭터(낚싯대 든)가 대신 서 있음
   if (cut) view.setFocus(cut);
   else if (gacha) view.setFocus(gacha);
   else if (login) {

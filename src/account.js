@@ -656,12 +656,19 @@ export function syncServerClock() {
     srvSyncing = null; return srvSynced;
   })());
 }
-export async function fishCast(x, aim, power, rain, z) {
+// alive() = 아직 그 던지기를 기다리는 중인가 (그만뒀으면 다시 안 물어봄)
+export async function fishCast(x, aim, power, rain, z, alive = () => true) {
   if (!account.loggedIn) return null;
   const args = { p_token: token(), p_x: x, p_z: z ?? null, p_aim: aim, p_power: power, p_rain: !!rain };
   let r = await call('pingpong_fish_cast', args);
   // 연결이 잠깐 끊겨 답을 못 받으면 두 번 더 물어봄 (12/3: 답이 없으면 이 브라우저가 대신 뽑아서 서버 도감·가방에 안 남던 것)
   for (let i = 0; i < 2 && r.status === 'error'; i++) { await new Promise((ok) => setTimeout(ok, 700)); r = await call('pingpong_fish_cast', args); }
+  // 바로 앞에 던지고 5초가 안 지났으면(86 쿨다운) 남은 만큼 기다렸다 다시 — 톡 눌러 바로 다시 던질 수 있게 된 뒤로 자주 걸림. 그동안 화면은 입질을 기다리는 모습
+  for (let i = 0; i < 2 && r.status === 'too_soon'; i++) {
+    await new Promise((ok) => setTimeout(ok, Math.min(5, Math.max(0.2, +r.wait || 1)) * 1000 + 60));
+    if (!alive()) return null;
+    r = await call('pingpong_fish_cast', args);
+  }
   return r.status === 'ok' ? r.cast : null;
 }
 // 잡았다/놓쳤다. 결과 { status, caught, coins, bonus, capped, first, rec, best, big, pieces, new: [{id, coins}], player }

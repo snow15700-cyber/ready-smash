@@ -155,7 +155,7 @@ const GO = {
   gacha: () => import('../ui/dress.js').then(async (m) => { await m.openDress('gacha'); document.getElementById('shop-tab-xmas')?.click(); }),
   walk: () => walk([29.6, 22.5], '🎄 Merry Christmas 앞이에요! 📸 사진 한 장 어때요?'),
   photo: () => import('../ui/photoCam.js').then((m) => m.photoDebug.open()),
-  fish: () => walk([11, (PIER.z0 + PIER.z1) / 2], "🎣 선착장 도착! '낚시하기'를 눌러 보세요"),
+  fish: () => walk([11, (PIER.z0 + PIER.z1) / 2], "🎣 선착장 도착! 바다를 톡 눌러 보세요"),
   sled: () => walk(PARKING.gate, '🚗 주차 빌딩에 도착! 건물을 누르면 출근길로 출발해요'),
   dress: () => import('../ui/dress.js').then((m) => m.openDress('closet')),
   snow: () => { const b = document.getElementById('btn-xmas-snow'); if (b && !b.classList.contains('on')) b.click(); },
