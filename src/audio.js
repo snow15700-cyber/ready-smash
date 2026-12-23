@@ -748,6 +748,10 @@ export function playSmashCharge(pos, dur, look = 'fire') {
     mode(out, t + dur * 0.28 + 0.02, 4435, 0.08, 0.32);
     return; // 요란한 기본 충전음 대신 고요하게
   }
+  if (look === 'incursion') { // 짧은 버전: 녹색 마법진 공명 + 차원 균열 스파크
+    [220, 329.6, 440, 659.3].forEach((f, i) => mode(out, t + dur * (0.08 + i * 0.18), f, 0.12, 0.26));
+    crackle(out, t + 0.06, 14, Math.min(0.8, dur), 2200, 7600, 0.18, 'bandpass');
+  }
   if (look === 'comic') { // 만화 '뿌우웅' 올라가는 휘파람 (기본 소리는 작게)
     const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(300, t); o.frequency.exponentialRampToValueAtTime(1400, end);
     const lfo = ctx.createOscillator(); lfo.frequency.value = 9; const lg = ctx.createGain(); lg.gain.value = 30; lfo.connect(lg).connect(o.frequency);
@@ -835,6 +839,11 @@ export function playSmashLaunch(pos, when, look = 'fire') {
     if (playSample('boHit', out, t, 0.95)) return;
     mode(out, t, 46, 0.8, 0.28, 0.42); // 음원 로딩 전 예외 대비 최소 저음
     return;
+  }
+  if (look === 'incursion') { // 🌀 인커전 차원 파열! 깊은 저음 붕괴 + 에메랄드 마법 화음
+    mode(out, t, 38, 0.92, 0.36, 0.42);
+    mode(out, t, 329.6, 0.16, 0.42); mode(out, t + 0.01, 493.9, 0.14, 0.44); mode(out, t + 0.02, 659.3, 0.12, 0.48);
+    crackle(out, t + 0.01, 18, 0.22, 2000, 8200, 0.24, 'bandpass');
   }
   if (look === 'bolt') { // 지지직 '파직!'
     const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(2600, t); o.frequency.exponentialRampToValueAtTime(120, t + 0.18);
@@ -1038,6 +1047,29 @@ export function playSmashCut(kind, pos, e0 = 0, D = 3) {
     // 1.15 왼쪽 안경알 번쩍 '칭!' (가벼운 유리 배음만)
     { const t = at2(1.15); if (t != null) { mode(out, t, 2960, 0.16, 0.45); mode(out, t + 0.015, 4435, 0.09, 0.36); } }
   }
+  if (kind === 'incursion') { // 시간표 = smashCutIncursion.js WT_I (stage 0.14 · cutin 0.82 · glint 1.18 · tear 1.65)
+    // 0.14~0.75 녹색 마법진 3겹 전개 화음 + 차원 저음 공명
+    [[0.14, 220], [0.28, 329.6], [0.42, 493.9], [0.56, 659.3]].forEach(([e, f]) => {
+      const t = at2(e); if (t != null) mode(out, t, f, 0.14, 0.45);
+    });
+    sweep(0.14, 52, 82, 0.68, 0.24, 'sawtooth');
+    // 0.82 사선 애니 컷인 베어짐 + 마력 응축
+    { const t = at2(0.82); if (t != null) burst(out, t, { type: 'bandpass', f: 1100, f2: 3800, q: 1.0, amp: 0.44, a: 0.004, d: 0.22, sweep: 0.2 }); }
+    sweep(0.84, 72, 148, 0.78, 0.22, 'triangle');
+    // 1.18 에메랄드 안광 '번쩍!'
+    { const t = at2(1.18); if (t != null) { mode(out, t, 2637, 0.2, 0.5); mode(out, t + 0.018, 3951, 0.12, 0.42); } }
+    // 1.65 인커전 차원 붕괴 폭발!
+    {
+      const t = at2(1.65);
+      if (t != null) {
+        mode(out, t, 34, 1.0, 0.56, 0.36);
+        burst(out, t, { type: 'lowpass', f: 1400, q: 0.6, amp: 0.72, a: 0.002, d: 0.34 });
+        crackle(out, t + 0.02, 26, 0.38, 1800, 8600, 0.3, 'bandpass');
+        mode(out, t + 0.01, 493.9, 0.16, 0.52); mode(out, t + 0.02, 740, 0.12, 0.48);
+      }
+    }
+    noise(D - 0.66, 2600, 480, 0.18, 0.14);
+  }
 }
 
 // ❗ 전설 스매시 예고 '띵!' (smashAlert.js) — 머리 위 '!'
@@ -1112,6 +1144,14 @@ export function playSmashFinish(kind, pos) {
       mode(out, t + e + 0.004, lf, 0.26 + i * 0.06, 0.1, 0.4);
     });
     playSample('boHit', out, t + 0.3, 0.85);
+  }
+  if (kind === 'incursion') { // 0.06 마법진 전개 → 0.42 에메랄드 광선 직격 + 차원 파열 → 0.86 털썩
+    [220, 329.6, 493.9].forEach((f, i) => mode(out, t + 0.06 + i * 0.05, f, 0.14, 0.38));
+    const s = t + 0.42;
+    mode(out, s, 38, 0.92, 0.42, 0.4);
+    burst(out, s, { type: 'bandpass', f: 1400, f2: 4200, q: 0.9, amp: 0.65, a: 0.003, d: 0.32, sweep: 0.22 });
+    crackle(out, s + 0.02, 22, 0.36, 2000, 8200, 0.26, 'bandpass');
+    mode(out, t + 0.86, 68, 0.5, 0.18, 0.4); // 털썩
   }
   if (kind === 'winter') {
     crackle(out, t, 34, 0.28, 2500, 9000, 0.28, 'highpass'); // 쩌저적 얼어붙음

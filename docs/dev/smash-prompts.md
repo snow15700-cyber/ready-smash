@@ -69,3 +69,5 @@
 | 👁️ 파이널 프리즘 버스터 | `public/smash-bg/prism.webp` | ✅ 적용 완료 (115KB, 사용자 그림) |
 | 🤫 블랙아웃 (아레나) | `public/smash-bg/blackout.webp` | ✅ 적용 완료 (58KB, 사용자 그림) |
 | 🤫 블랙아웃 (애니 컷인) | `public/smash-bg/blackout-cutin.webp` | ✅ 적용 완료 (99KB, 2번 시안 확정) |
+| 🌀 종말의 인커전 (배경) | `public/smash-bg/incursion.webp` | ✅ 적용 완료 (80KB) |
+| 🌀 종말의 인커전 (애니 컷인) | `public/smash-bg/incursion-cutin.webp` | ✅ 적용 완료 (110KB) |

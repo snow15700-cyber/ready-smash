@@ -12,19 +12,23 @@ export const CUT_LINES = {
   meteor: '신들이여, 이 땅의 오만을 내려다보라. 멸망의 궤적이 지금 이곳에 새겨지리니… 천공의 옥좌에서 내려꽂히는 종말의 성흔!',
   triangle: '빛과 어둠, 그리고 공허가 교차하는 곳… 감히 신의 영역을 넘보지 마라. 만물을 삼각의 심연에 봉인하는 절대 성역!',
   blackout: '불 좀 꺼줄래, 내 공 좀 보게.',
+  incursion: ['끝이 다가오는군....', '질서는 붕괴 끝에 완성되는 법....', '모든 세계의 끝은 하나뿐이다'],
 };
 // 대사 색 (띠 색과 맞춤): [글자 빛, 테두리]
 const GLOW = {
   winter: '#4ee0ff', samurai: '#ff3a4e', western: '#ffb347', bakery: '#ffcf3a',
   fishing: '#38d2e8', neon: '#ff38b8', meteor: '#b04cff', triangle: '#c07bff',
-  blackout: '#ff2448',
+  blackout: '#ff2448', incursion: '#00ff7f',
 };
 // 시간표 (컷신 시작부터 초): 앞부분 [나타남, 다 씀, 사라짐] · 뒷부분 [나타남, 다 씀] · 끝 = D - 0.3
 const T1 = [0.35, 1.15, 1.55], T2 = [1.6, 2.3];
 // 위로 더 올리는 컷신 (12/15 사용자: 별의 심판·결계 장면을 가림) → 위 검은 띠(8.5vh) 안에, 큰 줄은 작은 줄 자리로 올라감
 const UP = { meteor: true, triangle: true };
-// 정중앙 상단 단독 표시(3컷 소등~애니 컷인 동안 또렷하게): [나타남, 다 씀, 사라짐 시작, 완전 사라짐]
-const MID = { blackout: [0.18, 0.58, 1.48, 1.64] };
+// 상단 레터박스 단독 표시(무대~애니 컷인 동안 또렷하게): [나타남, 다 씀, 사라짐 시작, 완전 사라짐]
+const MID = {
+  blackout: [0.18, 0.58, 1.48, 1.64],
+  incursion: [0.18, 0.72, 1.48, 1.64],
+};
 
 const lin = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a)));
 
@@ -43,7 +47,8 @@ export function createCutLine() {
   }
   return {
     start(kind) {
-      const line = CUT_LINES[kind];
+      const raw = CUT_LINES[kind];
+      const line = Array.isArray(raw) ? raw[Math.floor(Math.random() * raw.length)] : raw;
       if (!line || !make()) { cur = null; return; }
       const i = line.indexOf('…');
       const a = i < 0 ? '' : line.slice(0, i + 1).trim(), b = i < 0 ? line : line.slice(i + 1).trim();
@@ -60,7 +65,7 @@ export function createCutLine() {
       const g = GLOW[kind] || '#fff';
       el.a.style.textShadow = `0 0 .5vh #000, 0 0 1.4vh ${g}aa`;
       el.b.style.textShadow = mid
-        ? `.3vh .3vh 0 #e4002b, -.2vh -.2vh 0 #000, .2vh -.2vh 0 #000, -.2vh .2vh 0 #000, 0 0 1.6vh rgba(228,0,43,.85)`
+        ? `.3vh .3vh 0 ${g}, -.2vh -.2vh 0 #000, .2vh -.2vh 0 #000, -.2vh .2vh 0 #000, 0 0 1.6vh ${g}cc`
         : `0 0 .25vh #000, 0 0 .25vh #000, 0 0 1.8vh ${g}, 0 0 4vh ${g}88`;
       el.a.textContent = ''; el.b.textContent = '';
       el.style.display = 'block';
