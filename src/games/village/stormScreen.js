@@ -2,7 +2,7 @@
 //  움직임은 CSS(transform·opacity)만 (home.css .hm-storm) — 마을을 짓느라 화면이 바빠도 부드럽게 돎. 열쇠 화면(plazaHome.js key…)과 부르는 법이 같음
 //  눈은 미리 그린 작은 그림 4장(FLAKE)을 크게 늘려 움직임, 와이퍼는 조각마다 따로 → 움직이는 동안 다시 칠하는 것이 없음 (optimization.md 15번)
 import { CROSS, crossOff } from './crossing.js';
-export const STORM_IN = 850, STORM_OUT = 900; // 덮이는 시간 · 걷히는 시간 (ms, home.css와 같게)
+export const STORM_IN = CROSS ? 320 : 850, STORM_OUT = CROSS ? 380 : 900; // 덮이는 시간 · 걷히는 시간 (ms, home.css와 같게)
 const FLAKE = 1024, WORLD = 1500; // 눈 그림 한 변(점) · 그 안에 담는 넓이(예전 CSS 무늬의 px)
 const arm = (x) => `<div class="hs-arm" style="left:${(x - 30) / 16}%"><svg viewBox="${x - 30} 225 60 680"><path d="M${x} 905 L${x} 330" stroke="#1b2230" stroke-width="11" stroke-linecap="round"/><path d="M${x - 13} 640 L${x - 13} 235" stroke="#10151f" stroke-width="15" stroke-linecap="round"/></svg></div>`;
 export const stormHtml = `<div class="hm-storm" aria-hidden="true">

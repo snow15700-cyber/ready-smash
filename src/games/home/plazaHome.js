@@ -39,7 +39,7 @@ import { REALTY_FRONT } from './plazaRealty.js';
 import { HOME_CARS } from './homeCars.js';
 import { openVillage } from '../village/villageLink.js';
 import { cleanSpot, layVillage, pickSpot, spotKey } from '../village/allot.js';
-import { CROSS, crossCover } from '../village/crossing.js';
+import { CROSS, crossArrive, crossCover } from '../village/crossing.js';
 import { STORM_IN, stormHtml, stormShut, stormText, stormOpen, stormOff } from '../village/stormScreen.js';
 import { FAR_ON, farGate } from '../village/farVillage.js';
 import { setIslandCar } from '../../campusIsland.js';
@@ -1241,7 +1241,7 @@ async function driveOut(id, since) {
     const { plazaTrip } = await import('../village/plazaDrive.js');
     if (cut()) { moving = false; return false; }
     const why = await new Promise((end) => { trip = plazaTrip({ way: 'out', id, look: myEquip(), onEnd: end }); document.body.classList.add('trip-on'); trip.go(); });
-    if (why !== 'cut') { cover.classList.add('to-plaza'); if (CROSS) crossCover(cover, trip.snap(), trip.night, 1); stormShut(cover, '겨울 마을로 가는 중…'); await wait(STORM_IN); }
+    if (why !== 'cut') { cover.classList.add('to-plaza'); if (CROSS) crossCover(cover, why === 'gone' ? await trip.snap() : null, trip.night, 1); stormShut(cover, '겨울 마을로 가는 중…'); await wait(STORM_IN); }
     if (why === 'cut' || cut()) { stormGone(); endTrip(); moving = false; return false; }
   } catch (e) { console.error(e); endTrip(); stormGone(); } // 장면을 못 만들면 눈보라 없이 바로
   cover.classList.remove('to-plaza');
@@ -1345,6 +1345,7 @@ async function go(plan, m, { car = false, since = performance.now() } = {}) { //
   }
   await wait(storm ? 0 : Math.max(80, KEY_MIN - (performance.now() - t0))); // 너무 빨리 끝나도 잠깐은 보여 줌 (깜빡임 방지)
   if (no !== goN) return;
+  if (CROSS && storm && view.car()?.on) { await crossArrive(cover, await view.snapCar()); if (no !== goN) return; } // 🌫️ 막을 지금 3D와 똑같게 맞춘 뒤
   view.car()?.start(); // 🚗 눈이 걷히면서 바로 달림
   await keyOpen(); // '찰칵' 돌고 → 열쇠 구멍 모양으로 집이 열림
   if (no === goN) moving = false;
@@ -1376,7 +1377,7 @@ async function leave(quiet = false, stay = false, car = false) { // car = 🚗 �
   if (!inHome || (moving && !quiet) || (swapping && car)) return;
   moving = true; car &&= FAR_ON;
   const t0 = performance.now(), carId = (mode === 'own' && account.home?.car) || 'roadster';
-  if (car) { const c = view.car(); c?.exit(); if (CROSS && c?.on) { for (let i = 0; i < 40 && c.on && c.z < 151; i++) await wait(80); crossCover(cover, view.snapCar(), c.night, plazaNight()); } } // 🌫️ 시안: 다리를 더 달린 뒤에 덮음
+  if (car) { const c = view.car(); c?.exit(); if (CROSS) { for (let i = 0; i < 60 && c?.on && c.mist < 1; i++) await wait(40); crossCover(cover, await view.snapCar(), c?.night ?? 1, plazaNight()); } } // 🌫️ 안개가 다 짙어진 뒤에 덮음
   await shutHere(undefined, car); // 열쇠 구멍 모양으로 닫힘 → 그대로 '광장으로 가는 중' 열쇠 화면
   cover.classList.add('to-plaza'); // 덮개 바탕을 비워 열쇠 구멍 너머로 광장이 보이게
   keyStep(2);
@@ -1396,6 +1397,7 @@ async function leave(quiet = false, stay = false, car = false) { // car = 🚗 �
   keyStep(4); for (let i = 0; i < 2; i++) await new Promise((r) => requestAnimationFrame(r));
   keyStep(5);
   await wait(Math.max(80, KEY_MIN - (performance.now() - t0)));
+  if (CROSS && trip) await crossArrive(cover, await trip.snap());
   if (cutAt > since) trip?.cut(); else trip?.go(); // 눈이 걷히면서 바로 달림
   await keyOpen(); // '찰칵' → 열쇠 구멍 모양으로 광장이 열림
   cover.classList.remove('on', 'key-shut', 'key-done', 'fade-out', 'to-plaza');

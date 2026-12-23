@@ -69,7 +69,7 @@ export function buildFarBridge() {
   const shape = (p, c2) => { const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(c2, 3)); G.computeVertexNormals(); return G; }, G = shape(pos, col);
   const mt = new THREE.MeshLambertMaterial({ vertexColors: true }); mt.userData.ao = true;
   mt.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', `#ifdef USE_FOG
-    gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, min(smoothstep(fogNear * 0.5, fogFar, vFogDepth), ${HAZE} + 0.12));
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, min(smoothstep(fogNear * 0.5, fogFar, vFogDepth), max(${HAZE} + 0.12, smoothstep(40.0, 8.0, fogFar))));
   #endif`); };
   mt.customProgramCacheKey = () => 'farBridge';
   const body = new THREE.Mesh(G, mt); body.userData.noBake = true; g.add(body);
