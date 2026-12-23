@@ -39,6 +39,22 @@
 
 ---
 
+## 4. 🗿 거신강림 : 딱밤 — 구름 위 거대 석조 신전 (`public/smash-bg/titan.webp`)
+1. `Colossal ancient floating stone temple arena above a vast sea of dramatic storm clouds, towering monolithic pillars framing the left and right edges, blinding golden divine sunbeams piercing down through dark slate-blue clouds onto an open marble platform center, epic mythical anime atmosphere`
+2. `Monumental sky sanctuary of weathered giant stone ruins and broken obelisks flanking the far sides, dramatic low-angle sky with massive golden-lit cumulus clouds parting behind a glowing pale horizon, floating dust motes and shockwave wind streaks, clean open center foreground`
+
+---
+
+## 5. 👁️ 최후의 섬광 — 빛의 성당 & 성층권 궤도 (`public/smash-bg/prism.webp`)
+1. `High-altitude celestial marble cathedral balcony overlooking a glowing horizon between twilight indigo space and radiant gold-white dawn clouds, symmetrical tall crystalline prism arches framing the left and right edges, faint crimson and rainbow light refractions radiating from the distant horizon, wide clean open center space`
+2. `Dramatic orbital energy citadel platform suspended above a curved sunlit planet rim, glowing gold and prism-colored light rings far in the background flanked by sleek dark-crimson and marble geometric pylons on both sides, epic sci-fi fantasy anime climax sky, crisp volumetric god rays, open center stage`
+
+## 6. 🤫 고요한 암전 (가제) — 결승전 대형 실내 아레나 (`public/smash-bg/blackout.webp`)
+1. `Massive dark indoor championship dome arena before a grand finale, towering steel roof trusses overhead lined with glowing rows of crisp white-silver stadium floodlights, symmetrical sweeping shadowed empty grandstand tiers on the left and right edges, cool misty spotlight beams converging downward onto a sleek dark polished center floor, deep navy and charcoal shadows, hushed tense cinematic atmosphere`
+2. `Dramatic grand esports and indoor sports coliseum viewed from a low center-stage angle, cavernous steel ceiling packed with luminous cool-white overhead light banks casting volumetric haze cones into darkness, vast darkened tiered seating fading into midnight blue shadow on both sides, minimal pale rim lights along curved upper balconies, wide empty dark glossy floor in the center`
+
+---
+
 ## 고른 그림
 | 전설 | 저장 경로 | 상태 |
 |---|---|---|
@@ -48,3 +64,6 @@
 | 🍳 반숙 후라이 스매시 | `public/smash-bg/bakery.webp` | ✅ 적용 완료 (86KB, 사용자 그림) |
 | 🎣 냥냥 월척 토스! | `public/smash-bg/fishing.webp` | ✅ 적용 완료 (75KB, 사용자 그림) |
 | 🌃 네온 출근 특급! | `public/smash-bg/neon.webp` | ✅ 적용 완료 (75KB, 사용자 그림) |
+| 🗿 타이탄 핑거 스냅 | `public/smash-bg/titan.webp` | ✅ 적용 완료 (108KB, 사용자 그림) |
+| 👁️ 파이널 프리즘 버스터 | `public/smash-bg/prism.webp` | ✅ 적용 완료 (115KB, 사용자 그림) |
+| 🤫 블랙아웃 | `public/smash-bg/blackout.webp` | ✅ 적용 완료 (58KB, 사용자 그림) |

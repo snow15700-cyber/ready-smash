@@ -63,6 +63,11 @@ export const SMASH_LOOKS = {
     glow: [[0, 'rgba(255,255,255,1)'], [0.28, 'rgba(228,150,255,0.96)'], [0.62, 'rgba(147,51,234,0.52)'], [1, 'rgba(56,12,110,0)']],
     trail: { head: '#f4d0ff', tail: '#9333ea', w: 0.082, len: 0.28, alpha: 0.98, add: true, zig: 0 }, // 선명한 보라·연보라 삼위일체 결계 띠
   },
+  blackout: {
+    name: '🤫 블랙아웃', legend: true,
+    glow: [[0, 'rgba(255,255,255,1)'], [0.28, 'rgba(218,242,255,0.96)'], [0.62, 'rgba(110,185,245,0.45)'], [1, 'rgba(10,18,34,0)']],
+    trail: { head: '#ffffff', tail: '#68b8ff', w: 0.058, len: 0.31, alpha: 0.96, add: true, zig: 0 }, // 칠흑을 가르는 은백·시안 한 줄기 빛
+  },
   comic: {
     name: '💢 만화',
     glow: [[0, 'rgba(255,255,255,1)'], [0.35, 'rgba(255,255,255,0.8)'], [0.7, 'rgba(255,240,120,0.3)'], [1, 'rgba(255,240,120,0)']],
@@ -334,6 +339,22 @@ function triMarkTex() {
     tri(m * 0.42, Math.PI, '#d46bff', 4);
   });
 }
+// 🤫 탁구대에 남는 동그란 스포트라이트 잔상 + 별빛 가루 (블랙아웃)
+function spotDecalTex() {
+  return canvasTex(256, 256, (g, w) => {
+    const m = w / 2;
+    const gr = g.createRadialGradient(m, m, 6, m, m, m * 0.96);
+    gr.addColorStop(0, 'rgba(255,255,255,0.92)');
+    gr.addColorStop(0.38, 'rgba(195,232,255,0.52)');
+    gr.addColorStop(0.7, 'rgba(16,28,50,0.48)');
+    gr.addColorStop(1, 'rgba(4,8,16,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, w);
+    g.strokeStyle = 'rgba(240,250,255,0.88)'; g.lineWidth = 4;
+    g.beginPath(); g.arc(m, m, m * 0.72, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = 'rgba(130,205,255,0.55)'; g.lineWidth = 2;
+    g.beginPath(); g.arc(m, m, m * 0.52, 0, Math.PI * 2); g.stroke();
+  });
+}
 
 export function createSmashLook(scene, camera, fx) {
   const glowTex = {};
@@ -478,7 +499,7 @@ export function createSmashLook(scene, camera, fx) {
   // ── 글자·터짐·그을음 (잠깐 보였다 사라지는 그림 몇 개) ──
   const pops = [];
   const texs = {};
-  const tex = (k) => texs[k] || (texs[k] = k === 'boom' ? boomTex() : k === 'scorch' ? scorchTex() : k === 'frost' ? frostTex() : k === 'slash' ? slashTex() : k === 'xcut' ? xcutTex() : k === 'muzzle' ? muzzlePopTex() : k === 'bullet' ? bulletTex() : k === 'flour' ? flourButterTex() : k === 'splash' ? splashTex() : k === 'neongrid' ? neonGridTex() : k === 'crater' ? craterTex() : k === 'trimark' ? triMarkTex() : k === 'kwang' ? wordTex('쾅!', '#ffffff', '#e8243c') : wordTex('퍽', '#ffe14d', '#1b1b1b'));
+  const tex = (k) => texs[k] || (texs[k] = k === 'boom' ? boomTex() : k === 'scorch' ? scorchTex() : k === 'frost' ? frostTex() : k === 'slash' ? slashTex() : k === 'xcut' ? xcutTex() : k === 'muzzle' ? muzzlePopTex() : k === 'bullet' ? bulletTex() : k === 'flour' ? flourButterTex() : k === 'splash' ? splashTex() : k === 'neongrid' ? neonGridTex() : k === 'crater' ? craterTex() : k === 'trimark' ? triMarkTex() : k === 'spotlight' ? spotDecalTex() : k === 'kwang' ? wordTex('쾅!', '#ffffff', '#e8243c') : wordTex('퍽', '#ffe14d', '#1b1b1b'));
   function pop(kind, p, o) {
     let m;
     if (o.flat) {
@@ -537,6 +558,9 @@ export function createSmashLook(scene, camera, fx) {
     if (t - frostT > 0.05) frostK = Math.max(0, frostK - dt * 3); // 모으기가 끝나면 서리가 녹음
     if (linesK <= 0.01 && fk <= 0.01 && frostK <= 0.01) { o.style.opacity = '0'; return; }
     o.style.opacity = '1';
+    o.frost.style.background = look === 'blackout'
+      ? 'radial-gradient(ellipse at 50% 50%, rgba(2,4,10,0) 44%, rgba(4,8,16,.48) 76%, rgba(2,3,7,.88) 100%)'
+      : 'radial-gradient(ellipse at 50% 50%, rgba(255,255,255,0) 55%, rgba(200,235,255,.3) 75%, rgba(235,248,255,.75) 100%)';
     o.frost.style.opacity = frostK.toFixed(2);
     if (linesK > 0.01 && ballP) {
       sv.copy(ballP).project(camera);
@@ -624,6 +648,15 @@ export function createSmashLook(scene, camera, fx) {
         fx.hit((emit) => {
           emit({ tex: 'star4', n: 3, color: ['#ffffff', '#e8a8ff', '#a855f7'], size: 0.034 + 0.026 * c, grow: 0.34, life: 0.44, speed: 0.55, up: 0.22, drag: 2.2, add: true, spread: 0.18, spin: 10 });
         }, ballV.toArray(), 2);
+      }
+      if (look === 'blackout' && ball.visible) { // 짧은 버전: 살짝 어두운 테두리(중심 공은 선명) + 은백·시안 별빛 반짝
+        frostK = 0.36 * c; frostT = t;
+        if (c > 0.05 && t - embT > 0.08) {
+          embT = t;
+          fx.hit((emit) => {
+            emit({ tex: 'star4', n: 2, color: ['#ffffff', '#c8eaff'], size: 0.034 + 0.024 * c, grow: 0.32, life: 0.42, speed: 0.35, up: 0.18, drag: 2.2, add: true, spread: 0.15, spin: 8 });
+          }, ballV.toArray(), 2);
+        }
       }
       if (look === 'fire' && c > 0.05 && ball.visible && t - embT > 0.05) { // 불씨가 위로 피어오름
         embT = t;
@@ -720,6 +753,15 @@ export function createSmashLook(scene, camera, fx) {
           emit({ tex: 'ring', n: 1, color: '#d46bff', size: 0.085, grow: 7.2, life: 0.48, speed: 0, up: 0, add: true, wait: 0.025 });
           emit({ tex: 'ring', n: 1, color: '#7c3aed', size: 0.07, grow: 6.0, life: 0.54, speed: 0, up: 0, add: true, wait: 0.05 });
           emit({ tex: 'star4', n: 15, color: ['#ffffff', '#e8a8ff', '#c026d3', '#8b5cf6'], size: 0.058, grow: 0.52, life: 0.46, speed: 3.5, up: 0.45, drag: 2.4, add: true, spin: 10 });
+        }, p, 2, fz);
+        return;
+      }
+      if (look === 'blackout') { // 🤫 스포트라이트 '탁!' 은백·시안 고리 + 십자 별빛
+        flashT = 0.03; flashCol = 'radial-gradient(circle, rgba(245,252,255,0.9) 0%, rgba(140,210,255,0.36) 52%, rgba(4,8,16,0.18) 100%)';
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.1, grow: 8.6, life: 0.34, speed: 0, up: 0, add: true });
+          emit({ tex: 'ring', n: 1, color: '#8dd8ff', size: 0.075, grow: 6.6, life: 0.48, speed: 0, up: 0, add: true, wait: 0.03 });
+          emit({ tex: 'star4', n: 12, color: ['#ffffff', '#cbeaff'], size: 0.056, grow: 0.52, life: 0.44, speed: 3.3, up: 0.35, drag: 2.5, add: true, spin: 9 });
         }, p, 2, fz);
         return;
       }
@@ -837,6 +879,15 @@ export function createSmashLook(scene, camera, fx) {
         }, q, 2);
         return;
       }
+      if (look === 'blackout') { // 탁구대에 동그란 스포트라이트 잔상 + 별빛 가루
+        pop('spotlight', [p[0], TY + 0.004, p[2]], { flat: true, size: 0.58, life: 2.2 });
+        fx.hit((emit) => {
+          emit({ tex: 'ring', n: 1, color: '#ffffff', size: 0.095, grow: 7.0, life: 0.38, speed: 0, up: 0, add: true });
+          emit({ tex: 'ring', n: 1, color: '#8dd8ff', size: 0.072, grow: 5.4, life: 0.5, speed: 0, up: 0, add: true, wait: 0.03 });
+          emit({ tex: 'star4', n: 10, color: ['#ffffff', '#cbeaff'], size: 0.048, grow: 0.46, life: 0.48, speed: 2.5, up: 1.6, g: 3.5, add: true, spin: 9 });
+        }, q, 2);
+        return;
+      }
       if (look === 'fire') {
         pop('scorch', [p[0], TY + 0.004, p[2]], { flat: true, size: 0.26, life: 1.3 });
         fx.hit((emit) => {
@@ -904,7 +955,7 @@ export function smashImage(it, px = 128, noBg = false) {
   const c = document.createElement('canvas');
   c.width = c.height = px;
   const g = c.getContext('2d'), m = px / 2, k = px / 128;
-  const bg = { basic: ['#fff7d6', '#e7b84a'], fire: ['#ffe2a8', '#ff5a1c'], bolt: ['#e2f4ff', '#3d7dff'], comic: ['#ffffff', '#ffd23d'], winter: ['#f2fbff', '#3d8fe0'], samurai: ['#ffd89a', '#b3122a'], western: ['#ffe7a8', '#b85616'], bakery: ['#fff9e6', '#d88c3a'], fishing: ['#e0fcff', '#1687c9'], neon: ['#ff60c8', '#1c0840'], meteor: ['#d45cff', '#260836'], triangle: ['#d88aff', '#240848'] }[id] || ['#ffffff', '#cccccc'];
+  const bg = { basic: ['#fff7d6', '#e7b84a'], fire: ['#ffe2a8', '#ff5a1c'], bolt: ['#e2f4ff', '#3d7dff'], comic: ['#ffffff', '#ffd23d'], winter: ['#f2fbff', '#3d8fe0'], samurai: ['#ffd89a', '#b3122a'], western: ['#ffe7a8', '#b85616'], bakery: ['#fff9e6', '#d88c3a'], fishing: ['#e0fcff', '#1687c9'], neon: ['#ff60c8', '#1c0840'], meteor: ['#d45cff', '#260836'], triangle: ['#d88aff', '#240848'], blackout: ['#cbe8ff', '#060c18'] }[id] || ['#ffffff', '#cccccc'];
   const gr = g.createRadialGradient(m, m, 4 * k, m, m, 62 * k);
   gr.addColorStop(0, bg[0]); gr.addColorStop(1, bg[1]);
   if (!noBg) { g.fillStyle = gr; g.beginPath(); g.arc(m, m, 60 * k, 0, Math.PI * 2); g.fill(); }
@@ -986,6 +1037,13 @@ export function smashImage(it, px = 128, noBg = false) {
     g.strokeStyle = '#d46bff'; g.lineWidth = 4 * k;
     path([[64, 92], [84, 56], [44, 56]]);
     g.stroke();
+  } else if (id === 'blackout') { // 빛나는 동글이 안경 + 십자 반짝
+    g.strokeStyle = '#ffffff'; g.lineWidth = 6 * k; g.shadowColor = '#8dd8ff'; g.shadowBlur = 10 * k;
+    g.fillStyle = 'rgba(210,238,255,0.28)';
+    for (const cx of [38, 90]) { g.beginPath(); g.arc(cx * k, 66 * k, 22 * k, 0, Math.PI * 2); g.fill(); g.stroke(); }
+    g.beginPath(); g.moveTo(60 * k, 63 * k); g.quadraticCurveTo(64 * k, 56 * k, 68 * k, 63 * k); g.stroke();
+    g.shadowBlur = 0; g.fillStyle = '#ffffff';
+    path([[32, 42], [35, 52], [45, 55], [35, 58], [32, 68], [29, 58], [19, 55], [29, 52]]); g.fill();
   } else { // 기본: 반짝이는 공 + 고리
     g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 6 * k; g.beginPath(); g.arc(m, m, 40 * k, 0, Math.PI * 2); g.stroke();
     const st = 10; g.beginPath();
@@ -1004,6 +1062,7 @@ export function smashImage(it, px = 128, noBg = false) {
 export const SMASH_ART_CROP = {
   winter: [60, 0, 440], samurai: [176, 0, 440], western: [130, 0, 440], bakery: [584, 0, 440],
   fishing: [180, 60, 440], neon: [296, 20, 440], meteor: [292, 90, 440], triangle: [584, 70, 440],
+  blackout: [292, 70, 440],
 };
 export function smashArtImage(it, px = 128, withSymbol = false) {
   const id = it?.fx, crop = SMASH_ART_CROP[id];
