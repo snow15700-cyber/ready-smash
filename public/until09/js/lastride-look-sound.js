@@ -9,6 +9,7 @@ const MIX = {
     table:  { wind: .19, howl: .13, road: 0,   heat: 0,   hiss: 0,   hum: 0 },
     room:   { wind: .22, howl: .17, road: 0,   heat: 0,   hiss: 0,   hum: 0 },
     shut:   { wind: .62, howl: .45, road: .5,  heat: .6,  hiss: 0,   hum: 0 },
+    yest:   { wind: .03, howl: 0,   road: .75, heat: .45, hiss: .08, hum: 0 },
     city:   { wind: .10, howl: 0,   road: .8,  heat: .7,  hiss: .10, hum: 0 },
     out:    { wind: .32, howl: .12, road: .7,  heat: .7,  hiss: .14, hum: 0 },
     cross:  { wind: .42, howl: .2,  road: .7,  heat: .7,  hiss: .16, hum: 0 },
@@ -18,7 +19,7 @@ const MIX = {
 };
 const SONG = { // Love's Old Sweet Song(1884). 권리가 풀린 옛 녹음, 출처·권리 = docs/dev/commute/lastride-music-prompts.md
     url: 'audio/song-baker-1913.mp3', coda: 'audio/song-trio-1911.mp3',
-    vol: { city: .38, out: .28, cross: .24, bridge: .20 }, codaVol: .30 }; // 라디오: 장면이 갈수록 멀어지고, 다리에서 cut()으로 끊기면 끝 · coda: 엔딩 ①·②·④의 연주
+    vol: { yest: .42, city: .38, out: .28, cross: .24, bridge: .20 }, codaVol: .30 }; // 라디오: 장면이 갈수록 멀어지고, 다리에서 cut()으로 끊기면 끝 · coda: 엔딩 ①·②·④의 연주
 let ac, out, bed, fx, meter, N, L = null, cur = 'city', muted = false, hushed = false, radioUntil = 0, wip = -1, joint = 0, horn = 0, song = null, coda = null, simT = 0, boil = 0;
 try { muted = localStorage.getItem('lastride_muted_v1') === '1'; } catch (e) {}
 
@@ -51,7 +52,7 @@ for (const e of ['pointerdown', 'keydown']) addEventListener(e, start, { capture
 
 function scene(n) {
     cur = n; hushed = false; wip = -1; joint = 0; horn = 4; radioUntil = 0; if (!L) return; stopCoda(.3); glide(out.gain, muted ? 0 : 0.9, .2);
-    const v = SONG.url && SONG.vol[n]; if (!v) return stopSong(.8); if (n === 'city') stopSong(.3);
+    const v = SONG.url && SONG.vol[n]; if (!v) return stopSong(.8); if (n === 'city' || n === 'yest') stopSong(.3);
     if (!song) { const g = gain(0, out); song = { g }; spin(song, SONG.url, filt('highpass', 380, .7, filt('lowpass', 3000, .8, g)), 0); }
 }
 /* 노래는 통째로 읽어 틀기(아이폰은 누르지 않은 때의 <audio> 재생을 막음). 끝나면 6초 쉬고 다시 */
@@ -71,8 +72,8 @@ function update(st) {
     const cal = (st.r ? 1 + 5 * st.r.white : 1) * (1 - .85 * (st.e ? st.e.calm : 0)) * (1 - .6 * (st.win || 0)), far = 1 - .35 * (st.e ? st.e.pi : 0); glide(L.line.gain, st.line ? .016 + .03 * Math.max(0, Math.sin(t * .9) * Math.sin(t * .37 + 1)) : 0, .25);
     glide(L.wind.gain, m.wind * gust * .55 * cal * far, .8); glide(L.windF.frequency, (260 + 260 * gust) * far, .5); glide(L.howl.gain, m.howl * Math.max(0, gust - .35) * .55 * cal * far, .5); glide(L.h1.frequency, 360 + 190 * gust, .6); glide(L.h2.frequency, 560 + 260 * gust, .7);
     glide(L.heat.gain, st.dead ? 0 : m.heat * .10, .8); glide(L.hiss.gain, (m.hiss * .05) + (now < radioUntil ? .035 : 0), .12); glide(L.hum.gain, m.hum * .035, .5);
-    if (song) glide(song.g.gain, (SONG.vol[cur] || 0) * (now < radioUntil ? .2 : 1), .3);
-    if (!st.dead) { // 와이퍼: 화면의 와이퍼(3.4초마다 1.5초 왕복)와 같은 때에
+    if (song) glide(song.g.gain, (st.dead && cur === 'yest' ? 0 : SONG.vol[cur] || 0) * (now < radioUntil ? .2 : 1), .3);
+    if (!st.dead && cur !== 'yest') { // 와이퍼: 화면의 와이퍼(3.4초마다 1.5초 왕복)와 같은 때에
         const c = t % 3.4, p = c < .75 ? 0 : c < 1.5 ? 1 : 2; if (p !== wip) { if (wip >= 0) { if (p === 0) sweep(1); else if (p === 1) { thud(.02); sweep(.8); } else thud(.03); } wip = p; }
     }
     if (cur === 'table' && st.r && now > boil) { boil = now + .07 + Math.random() * .16; const k = Math.random(); tone('sine', 190 + k * 210, 330 + k * 260, .010 + .008 * k, .008, .05); }                                      // 찌개 보글보글

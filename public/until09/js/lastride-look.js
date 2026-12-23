@@ -42,6 +42,7 @@ const SCENES = {
     office: { fog: [.40, .41, .47], glow: [.16, .09, .03], lo: [.70, .66, .66], hi: [.34, .37, .47], sky: [-.02, .5], st: -.02, stc: 1.1, mtn: 0, wh: 0, fk: .9, lamp: .5, shop: 1, cov: .8, snow: .45 },
     table:  { fog: [.075, .10, .165], glow: [0, 0, 0], lo: [.052, .076, .145], hi: [.012, .020, .055], sky: [.05, .5], st: .02, stc: .8, mtn: 0, wh: 0, fk: .75, lamp: 0, shop: 0, cov: .8, snow: .6 },
     room:   { fog: [.075, .10, .165], glow: [0, 0, 0], lo: [.052, .076, .145], hi: [.012, .020, .055], sky: [.05, .5], st: .02, stc: .8, mtn: 0, wh: 0, fk: .75, lamp: 0, shop: 0, cov: .8, snow: .6 },
+    yest:   { fog: [.085, .090, .165], glow: [.34, .17, .07], lo: [.20, .165, .27], hi: [.018, .028, .085], sky: [-.02, .42], st: -.06, stc: .5, mtn: 0, wh: 0, fk: .45, lamp: 1, shop: 1, cov: .22, snow: 0 }, // 어제: 맑은 저녁, 별
     city:   { fog: [.235, .19, .27], glow: [.46, .20, .05], lo: [.66, .33, .20], hi: [.045, .06, .16], sky: [-.02, .40], st: -.06, stc: .5, mtn: 0, wh: 0, fk: .8, lamp: 1, shop: 1, cov: .40, snow: .3 },
     out:    { fog: [.23, .28, .39], glow: [.10, .06, .015], lo: [.10, .14, .25], hi: [.016, .028, .075], sky: [.12, .5], st: .035, stc: .95, mtn: 1, wh: 0, fk: 1, lamp: .8, shop: 0, cov: 1.0, snow: 1 },
     cross:  { fog: [.225, .275, .385], glow: [.07, .045, .01], lo: [.075, .11, .20], hi: [.016, .028, .075], sky: [.12, .5], st: .055, stc: .95, mtn: 1, wh: 0, fk: 1.1, lamp: .8, shop: 0, cov: 1.05, snow: .8 },
@@ -290,17 +291,22 @@ const item = (kind) => { // 핫팩·초콜릿·귤 그림(그의 방 상 위)
 };
 // 마지막 길 끝: 정전된 동네에 촛불 켠 창 하나. homeA 그의 빌라(3층 창) · homeB 본가(외딴집)
 const home = new T.Group(), homeA = new T.Group(), homeB = new T.Group(), WIN = { a: [-3.5, 7.35, .06], b: [-1.6, 3.4, .06] }; scene.add(home); home.add(homeA, homeB); homeB.visible = false;
-const candleWin = (w, h, cups) => { // 촛불 하나로 밝은 창: 창턱의 초, 커튼에 번진 빛
-    const c = document.createElement('canvas'); c.width = 768; c.height = 560; const g = c.getContext('2d', CPU), cx = cups ? 452 : 384, l = g.createRadialGradient(cx, 372, 8, cx, 350, 560); l.addColorStop(0, '#f2b45e'); l.addColorStop(.16, '#d4863a'); l.addColorStop(.42, '#94501f'); l.addColorStop(.75, '#4e2612'); l.addColorStop(1, '#23120c'); g.fillStyle = l; g.fillRect(0, 0, 768, 560);
+const candleWin = (w, h, cups, lamp) => { // 촛불 하나로 밝은 창: 창턱의 초, 커튼에 번진 빛
+    const c = document.createElement('canvas'); c.width = 768; c.height = 560; const g = c.getContext('2d', CPU), cx = cups ? 452 : 384, l = g.createRadialGradient(cx, 372, 8, cx, 350, 560); l.addColorStop(0, '#f2b45e'); l.addColorStop(.16, '#d4863a'); l.addColorStop(.42, '#94501f'); l.addColorStop(.75, '#4e2612'); l.addColorStop(1, '#23120c'); g.fillStyle = l; g.fillRect(0, 0, 768, 560); if (lamp) { const q = g.createRadialGradient(384, 60, 20, 384, 120, 640); q.addColorStop(0, '#fff0c4'); q.addColorStop(.35, '#ffd68c'); q.addColorStop(1, '#c98440'); g.fillStyle = q; g.fillRect(0, 0, 768, 560); } // lamp = 어제, 전등을 켠 같은 창
     for (const s of [0, 1]) { g.save(); if (s) { g.translate(768, 0); g.scale(-1, 1); } const q = g.createLinearGradient(0, 0, 190, 0); q.addColorStop(0, 'rgba(70,28,12,.95)'); q.addColorStop(1, 'rgba(196,104,48,.80)'); g.fillStyle = q; g.beginPath(); g.moveTo(0, 0); g.lineTo(176, 0); g.bezierCurveTo(168, 220, 96, 330, 112, 560); g.lineTo(0, 560); g.fill(); g.strokeStyle = 'rgba(60,20,8,.5)'; g.lineWidth = 6; for (let i = 1; i < 5; i++) { g.beginPath(); g.moveTo(i * 35, 0); g.bezierCurveTo(i * 33, 210, i * 19, 330, i * 22, 560); g.stroke(); } g.restore(); }
     if (cups) for (const [x, col] of [[270, '#5c2016'], [346, '#22344c']]) { g.fillStyle = col; g.beginPath(); g.roundRect(x, 452, 50, 60, 8); g.fill(); g.strokeStyle = col; g.lineWidth = 9; g.beginPath(); g.arc(x + (x < 300 ? -4 : 54), 482, 14, 0, 7); g.stroke(); g.fillStyle = 'rgba(255,190,110,.55)'; g.fillRect(x + 42, 456, 5, 52); } // 창턱의 컵 두 개
-    g.fillStyle = '#f3d9a8'; g.beginPath(); g.roundRect(cx - 17, 420, 34, 92, 5); g.fill(); { const q = g.createLinearGradient(0, 420, 0, 512); q.addColorStop(0, 'rgba(255,196,96,.9)'); q.addColorStop(1, 'rgba(150,84,40,.9)'); g.fillStyle = q; g.fillRect(cx - 17, 420, 34, 92); }
-    { const q = g.createRadialGradient(cx, 392, 4, cx, 392, 130); q.addColorStop(0, 'rgba(255,244,200,1)'); q.addColorStop(.2, 'rgba(255,206,116,.75)'); q.addColorStop(1, 'rgba(255,170,70,0)'); g.fillStyle = q; g.fillRect(cx - 140, 250, 280, 280); } g.fillStyle = '#fffbe6'; g.beginPath(); g.moveTo(cx, 352); g.bezierCurveTo(cx + 20, 388, cx + 14, 414, cx, 416); g.bezierCurveTo(cx - 14, 414, cx - 20, 388, cx, 352); g.fill(); // 불꽃
+    if (!lamp) { g.fillStyle = '#f3d9a8'; g.beginPath(); g.roundRect(cx - 17, 420, 34, 92, 5); g.fill(); { const q = g.createLinearGradient(0, 420, 0, 512); q.addColorStop(0, 'rgba(255,196,96,.9)'); q.addColorStop(1, 'rgba(150,84,40,.9)'); g.fillStyle = q; g.fillRect(cx - 17, 420, 34, 92); }
+    { const q = g.createRadialGradient(cx, 392, 4, cx, 392, 130); q.addColorStop(0, 'rgba(255,244,200,1)'); q.addColorStop(.2, 'rgba(255,206,116,.75)'); q.addColorStop(1, 'rgba(255,170,70,0)'); g.fillStyle = q; g.fillRect(cx - 140, 250, 280, 280); } g.fillStyle = '#fffbe6'; g.beginPath(); g.moveTo(cx, 352); g.bezierCurveTo(cx + 20, 388, cx + 14, 414, cx, 416); g.bezierCurveTo(cx - 14, 414, cx - 20, 388, cx, 352); g.fill(); } // 불꽃
     g.fillStyle = '#2c1a10'; g.fillRect(0, 512, 768, 48); g.fillRect(0, 0, 768, 16); g.fillRect(0, 0, 16, 560); g.fillRect(752, 0, 16, 560); g.fillRect(cups ? 560 : 176, 0, 14, 560);
-    for (const [x, y] of [[0, 560], [768, 560], [0, 0], [768, 0]]) { const q = g.createRadialGradient(x, y, 10, x, y, 190); q.addColorStop(0, 'rgba(120,130,150,.30)'); q.addColorStop(1, 'rgba(120,130,150,0)'); g.fillStyle = q; g.fillRect(0, 0, 768, 560); } // 모서리 성에
+    if (!lamp) for (const [x, y] of [[0, 560], [768, 560], [0, 0], [768, 0]]) { const q = g.createRadialGradient(x, y, 10, x, y, 190); q.addColorStop(0, 'rgba(120,130,150,.30)'); q.addColorStop(1, 'rgba(120,130,150,0)'); g.fillStyle = q; g.fillRect(0, 0, 768, 560); } // 모서리 성에
     return photo(c, w, h, 1.2);
 };
 const winA = candleWin(2.3, 1.68, 1), winB = candleWin(4.9, 2.94, 0); winA.position.set(...WIN.a); homeA.add(winA); winB.position.set(...WIN.b); homeB.add(winB);
+const winY = candleWin(2.3, 1.68, 1, 1), litY = (() => { // 어제: 그의 창은 전등 빛, 이웃 창 몇 개와 현관도 켜져 있음
+    const c = document.createElement('canvas'), k = 80; c.width = 17 * k; c.height = 12.6 * k; const g = c.getContext('2d', CPU), P = (x, y, w, h, a, b) => { const X = (x - w / 2 + 8.5) * k, Y = (12.6 - y - h / 2) * k, q = g.createLinearGradient(0, Y, 0, Y + h * k); q.addColorStop(0, a); q.addColorStop(1, b); g.fillStyle = q; g.fillRect(X, Y, w * k, h * k); g.fillStyle = '#3a2c22'; if (w > 1.2) g.fillRect(X + w * .60 * k, Y, 6, h * k); };
+    for (const [x, f, w, a, b] of [[-7, 1, 1.7, '#ffdf9e', '#c98a48'], [-7, 3, 1.7, '#cfe0f2', '#7f95ad'], [6.6, 0, 2.3, '#ffd28a', '#b8743a'], [6.6, 2, 2.3, '#ffe6b4', '#d09a58'], [-3.5, 0, 2.3, '#e8b878', '#9a5c34']]) P(x, .5 + f * 2.9 + 1.05, w, 1.64, a, b); for (const f of [1, 2, 3]) P(2.4, .7 + f * 2.9, .96, .86, '#ffe9c0', '#d8a868'); for (const s of [-1, 1]) P(2.4 + s * .57, 1.26, 1.06, 2.36, '#ffe4ae', '#dc9c54');
+    const m = photo(c, 17, 12.6, .8); m.position.set(0, 6.3, .125); return m; })();
+winY.position.set(...WIN.a); homeA.add(winY, litY); winY.visible = litY.visible = false;
 { // 그의 빌라: 붉은 벽돌 4층. 다른 창은 모두 꺼져 있음
     const b = new Bag(), BR = 0x6a4238, FR = 0x9aa3b1, GL2 = 0x0b1019, FH = 2.9, y0 = .5; b.box(17, 12.6, 9, 0, 6.3, -4.56, BR); b.box(17.4, .9, 9.4, 0, 12.7, -4.56, 0x7b8390); for (let f = 1; f < 5; f++) b.box(17.16, .20, .30, 0, y0 + f * FH - .32, 0, 0x8a919d);
     const win = (x, f, w = 2.3, ac = 0) => { const y = y0 + f * FH + 1.05; if (Math.abs(x - WIN.a[0]) < .1 && f === 2) { b.box(w + .24, .10, .16, x, WIN.a[1] + .90, .06, FR); for (const s of [-1, 1]) b.box(.10, 1.78, .16, x + s * (w / 2 + .05), WIN.a[1], .06, FR); b.box(w + .5, .14, .42, x, WIN.a[1] - .92, .16, 0xb8c0cc); return; }
@@ -884,7 +890,7 @@ addEventListener('resize', resize); resize();
 /* ───────── 장면 바꾸기 · 매 프레임 ───────── */
 shut.rotation.y = 1.25; // 길 왼쪽에 비스듬히
 const FALL = window.LRFall({ T, U, LIB, mat, solid, Bag, reps, cityL, spot, scene }); // 무너지는 연출: lastride-fall.js
-const SHOW = { table: [ground, dining], room: [river, ...apts, room], office: [...city, signM, office], shut: [ground, shut], city: [...city, cityM, signM, lampM], out: [ground, outM, FALL.poles, lampM], cross: [ground, outM, FALL.poles, lampM, gate], bridge: [river, ...apts, bridge, FALL.cables, lampM], store: [ground, shop], last: [ground, home] };
+const SHOW = { yest: [...city, cityM, signM, lampM, ground, home], table: [ground, dining], room: [river, ...apts, room], office: [...city, signM, office], shut: [ground, shut], city: [...city, cityM, signM, lampM], out: [ground, outM, FALL.poles, lampM], cross: [ground, outM, FALL.poles, lampM, gate], bridge: [river, ...apts, bridge, FALL.cables, lampM], store: [ground, shop], last: [ground, home] };
 const tmp = new T.Vector3(), tmpY = new T.Vector3(0, 1, 0); let cur = 'bridge', base = null;
 function setScene(n, o = {}) {
     cur = n; const c = SCENES[n === 'last' && o.lost ? 'lost' : n]; base = c; for (const k in SHOW) for (const m of SHOW[k]) m.visible = false; for (const m of SHOW[n]) m.visible = true;
@@ -892,7 +898,7 @@ function setScene(n, o = {}) {
     for (const [k, v] of [['uSt', c.st], ['uStc', c.stc], ['uMtn', c.mtn], ['uWh', c.wh], ['uFk', c.fk], ['uLamp', c.lamp], ['uShop', c.shop], ['uCov', c.cov]]) U[k].value = v;
     U.uSkyW.value = ['room', 'table', 'last'].includes(n) ? 1 : 0; if (n === 'office') U.uSn.value.set(0, FL - 7.6); if (n === 'room') U.uSn.value.set(RP[0], RP[1] - 8); if (n === 'table') U.uSn.value.set(TP[0], TP[1] - 7.7); // 실내에서 본 눈도 제자리
     snowGeo.instanceCount = Math.round(4200 * c.snow); radioOff.visible = ['last', 'store', 'shut'].includes(n); U.uIn.value = n === 'office' ? 9 : n === 'room' || n === 'table' ? 3.2 : 0; ui.visible = !['office', 'room', 'table'].includes(n); road.visible = n !== 'room' && n !== 'table'; if (n === 'table') { bagOf.visible = o.item === 'tangerine'; clockHands(o.clock || 1412); } apts[1].material.depthTest = n === 'room'; if (n === 'room') { room1.visible = o.end === 1; room2.visible = o.end !== 1; for (const k in roomItem) roomItem[k].visible = o.item === k; U.uStm.value = o.end === 1 ? 1 : 0; } U.uPt.value.w = 0;
-    for (const m of lands) m.span = ALL; prep({ sign: 1, shop: 1, parents: o.parents });
+    winY.visible = litY.visible = n === 'yest'; winA.visible = n !== 'yest'; for (const m of lands) m.span = ALL; prep({ sign: 1, shop: 1, parents: o.parents });
     for (const k in dashItems) dashItems[k].visible = o.item === k;
 }
 /* ── 이어지는 길: 시내 → 외곽 → … → 마지막 길을 한 번도 끊지 않고 달림 ──
@@ -905,7 +911,7 @@ function span(st, dir) { // 지금 보이는 구간의 풍경만 켬. dir 1 앞 
     U.uClip.value.z = dir; if (!st.road) return; const a = dir > 0 ? st.d - 30 : st.d - 300, b = dir > 0 ? st.d + 620 : st.d + 10;
     for (const m of lands) { let g = null; for (const s of st.segs) { if (!LAND[s.name].includes(m) || s.to < a || s.from > b) continue; if (!g) g = [s.from, s.to]; else if (s.from <= g[1] + 1) g[1] = s.to; } m.visible = !!g; if (g) m.span = g; }
 }
-const COLD = { city: .25, out: .55, cross: .6, bridge: .7, shut: .85, store: .8, last: 1, lost: 1 }, NARROW = { cross: 80, store: 80, shut: 80 }, RV = { city: 1, out: 1, cross: 1, bridge: 1 }, SW = { shut: 1, store: 1, last: 1, lost: 1 }, NT = { shut: .36, store: .32, last: .24, lost: .7 }, CO = { shut: .46, store: .42, last: .27, lost: .8 }; // NT 정전 뒤 바깥의 어둑한 빛 · CO 차 안에 드는 바깥 빛
+const COLD = { yest: 0, city: .25, out: .55, cross: .6, bridge: .7, shut: .85, store: .8, last: 1, lost: 1 }, NARROW = { cross: 80, store: 80, shut: 80 }, RV = { yest: 1, city: 1, out: 1, cross: 1, bridge: 1 }, SW = { shut: 1, store: 1, last: 1, lost: 1 }, NT = { shut: .36, store: .32, last: .24, lost: .7 }, CO = { shut: .46, store: .42, last: .27, lost: .8 }; // NT 정전 뒤 바깥의 어둑한 빛 · CO 차 안에 드는 바깥 빛
 /* 한 장면의 하늘·안개·눈 숫자. 외곽은 눈보라 세기(gust), 다리는 꺼진 불(off)에 따라 달라짐 */
 function look(n, st) {
     if (n === 'last' && st.noHome) n = 'lost'; const c = SCENES[n], v = { fog: c.fog, glow: c.glow, lo: c.lo, hi: c.hi, sky: c.sky, uSt: c.st, uStc: c.stc, uMtn: c.mtn, uWh: c.wh, uFk: c.fk, uLamp: c.lamp, uShop: c.shop, uCov: c.cov, uNt: NT[n] || 1, uCo: CO[n] || 1, uGf: n === 'last' ? .002 : .003, uSkyW: SW[n] || 0, snow: c.snow, cold: COLD[n], rv: RV[n] || 0, fov: NARROW[n] || 66, ow: 0 };
@@ -927,7 +933,7 @@ function frame(st) {
     renderer.info.reset(); rearView(st); span(st, 1); if (st.road && !st.e) weather(st); U.uYw.value = st.road ? st.yaw || 0 : 0; U.uBm.value = st.beam == null ? 1 : st.beam; if (!st.road) U.uCo.value = 1;
     U.uT.value = st.t; U.uD.value = st.d; U.uX.value = st.x; U.uOff.value = st.off; U.uRed.value = st.red; U.uV.value = st.v; U.uBlink.value = Math.sin(st.t * 5.2) > -0.1 ? 1 : 0.05;
     const sz = -st.stopZ - 17; U.uRedZ.value = sz; signal.position.z = sz; signal.visible = !!st.signal && sz < 5; for (const [m, p] of reps) m.position.z = st.d % p;
-    if (st.road) { const on = (o, x, at, ok = 1) => { const z = st.d - at; o.visible = ok && at != null && z < 14 && z > -460; o.position.set(x, 0, z); }, M = st.mk; on(gate, 0, M.gate); on(shut, -17.5, M.shut); on(shop, 12.6, M.shop); on(home, -1, M.home, cur === 'last' && !st.noHome); }
+    if (st.road) { const on = (o, x, at, ok = 1) => { const z = st.d - at; o.visible = ok && at != null && z < 14 && z > -460; o.position.set(x, 0, z); }, M = st.mk; on(gate, 0, M.gate); on(shut, -17.5, M.shut); on(shop, 12.6, M.shop); on(home, -1, M.home, (cur === 'last' && !st.noHome) || cur === 'yest'); }
     gi = 0; if (st.road && lampM.visible) for (let i = 0; i < 9; i++) for (const s of [-1, 1]) { const l = st.lm ? st.lm[i] : 1; if (l > .02 && inSpan(lampM, st.d - st.d % 40 + i * 40)) spot(s * 8.1, 7.6, -(i * 40) + (st.d % 40), l, 0.60 * l, 0.25 * l, 5.2); }
     FALL.draw(st, 1); for (const k in pool) for (const m of pool[k]) m.visible = false; const fk = U.uFk.value, far = fk > 3 ? -150 : fk > 2 ? -260 : -420, ow = st.road ? LK.ow : 0;
     for (const c of st.cars) { const z = st.d - c.d, k = c.haz && !c.dim ? 'st' : 'mv'; if (z > 7 || z < far) continue; const m = pool[k][(c.id || 0) % pool[k].length]; if (m.visible) continue; m.visible = true; m.position.set(c.x, 0, z); m.rotation.set(0, c.r || 0, 0); const cs = Math.cos(c.r || 0), sn = Math.sin(c.r || 0), b = Math.sin(st.t * (c.bs || 5.2) + (c.ph || 0)) > -.1 ? 1 : .05, le = cs < 0 ? -2.35 : 2.35,  br = c.brake ? 1.7 : 1, hz = (c.haz && !c.dim) || c.hz, big = mix(1, .75 + Math.min(1, Math.max(0, (-z - 8) / 28)) * (.75 + 1.1 * (st.gust || 0)), ow); // 눈보라에선 비상등이 번져 보임
@@ -936,7 +942,8 @@ function frame(st) {
         for (const s of [-0.6, 0.6]) spot(c.x + s * cs + le * sn, 0.8, z + le * cs - s * sn, 1, hz ? 0.5 * b : 0.12, hz ? 0.08 : 0.06, hz ? big * Math.max(1.5 * b, c.brake ? 1.3 : 0) : 1.1 * br);
         if (c.sig && Math.sin(st.t * 10.5) > -.15) spot(c.x + c.sig * .86 * cs + 2.3 * sn, 0.86, z + 2.3 * cs - c.sig * .86 * sn, 1, .52, .08, 2.3); } // 깜빡이
     if (signal.visible) spot(-0.78, 6.5, sz + 0.4, 1, 0.14, 0.07, 4.2 * st.red);
-    if (home.visible) { const w = (st.cd || 0) * flick(st.t, 1), [x, y] = homeA.visible ? WIN.a : WIN.b, z = home.position.z; winA.material.uniforms.uK.value = winB.material.uniforms.uK.value = (1.2 - .34 * (st.win || 0)) * w; const cy = y - (homeA.visible ? .35 : .6); const g = w * (1 - .88 * (st.win || 0)); spot(x - 1, cy, z + .5, g, .60 * g, .23 * g, 1.7 + Math.max(0, st.stopZ) * .028); U.uPt.value.set(x - 1, y, z + 1.6, .30 * w); U.uPc.value.set(1, .56, .22); } // 세상에 불빛 하나
+    if (cur === 'yest') { const z = home.position.z, o = st.open || 0, far = Math.max(0, st.stopZ) * .02; U.uCa.value = .8; winY.material.uniforms.uK.value = .95; litY.material.uniforms.uK.value = .72 + .30 * o; spot(-4.5, 7.4, z + .5, .9, .62, .30, 1.3 + far); spot(1.4, 1.7, z + .6, 1, .72, .38, 2.2 + 4.5 * o + far); U.uPt.value.set(1.4, 1.8, z + 2, .30 + .5 * o); U.uPc.value.set(1, .68, .36); }
+    else if (home.visible) { const w = (st.cd || 0) * flick(st.t, 1), [x, y] = homeA.visible ? WIN.a : WIN.b, z = home.position.z; winA.material.uniforms.uK.value = winB.material.uniforms.uK.value = (1.2 - .34 * (st.win || 0)) * w; const cy = y - (homeA.visible ? .35 : .6); const g = w * (1 - .88 * (st.win || 0)); spot(x - 1, cy, z + .5, g, .60 * g, .23 * g, 1.7 + Math.max(0, st.stopZ) * .028); U.uPt.value.set(x - 1, y, z + 1.6, .30 * w); U.uPc.value.set(1, .56, .22); } // 세상에 불빛 하나
     if (shop.visible) { const z = shop.position.z, w = flick(st.t, 4), k = Math.min(1, Math.max(0, (-z - 14) / 40)); spot(13.2, 1.32, z - .4, w, .60 * w, .24 * w, 3.0 * k); spot(13.07, 2.6, z - 6.0, .20, .70, .42, 2.0 * k); U.uPt.value.set(12.4, 1.5, z + 1.4, .30 * w); U.uPc.value.set(1, .62, .30); } // 계산대의 초 하나 · 비상등
     for (let i = gi; i < GL; i++) gCol[i * 4 + 3] = 0; glow.geometry.attributes.position.needsUpdate = glow.geometry.attributes.aC.needsUpdate = true;
     if (!st.road) { U.uGf.value = .003; U.uNt.value = U.uNg.value = 1; } for (let i = 0; i < 12; i++) U.uLm.value[i] = st.lm ? st.lm[i] : 1;
@@ -953,8 +960,8 @@ function frame(st) {
     }
     const turn = cur === 'last' && st.r ? st.r.turn : 0; if (turn) { cam.rotation.y += TURN() * turn; cam.rotation.x -= .09 * turn; }
     const zk = st.zoom || 0; if (zk) { tmp.set(3.1 * zk * Math.sin(st.yaw), 0, -3.1 * zk * Math.cos(st.yaw)); cam.position.add(tmp); } if (shop.visible) SHOP.tick(st.t);
-    cam.fov = cam.aspect < 1 ? (st.road ? LK.fov : 66) : 50; cam.clearViewOffset(); uiCam.clearViewOffset(); U.uPs.value = 620; cam.updateMatrixWorld(); if (zk) closeUp(zk); else if (st.gl) toMirror(st.gl); else if (st.win && home.visible) toWindow(st.win);
-    const cyc = (st.t % 3.4) / 1.5, a = cyc < 1 && !st.dead ? Math.sin(cyc * Math.PI) * (1 - (st.zoom || 0)) : 0; wipers[0].rotation.z = -0.03 - a * 1.75; wipers[1].rotation.z = -0.02 - a * 1.75;
+    cam.fov = cam.aspect < 1 ? (st.road ? LK.fov : 66) : 50; cam.clearViewOffset(); uiCam.clearViewOffset(); U.uPs.value = 620; cam.updateMatrixWorld(); if (zk) closeUp(zk); else if (st.gl) toMirror(st.gl); else if (st.win && home.visible) toWindow(st.win); else if (st.door && home.visible) toWindow(st.door, 1);
+    const cyc = (st.t % 3.4) / 1.5, a = cyc < 1 && !st.dead && cur !== 'yest' ? Math.sin(cyc * Math.PI) * (1 - (st.zoom || 0)) : 0; wipers[0].rotation.z = -0.03 - a * 1.75; wipers[1].rotation.z = -0.02 - a * 1.75;
     needles[0].rotation.z = 2.45 + 4.52 * (st.dead ? 0 : 0.1 + br * 0.2 + Math.sin(st.t * 7) * 0.002); needles[1].rotation.z = 2.45 + 4.52 * br * 0.29;
     cabin.position.y = H / 2 + bob * 160; thermo.m.position.y = 850 + bob * 160; thermo.m.visible = !st.dead || !!st.e; if (st.temp != null) thermo.set(st.temp); mirror.position.y = mirror.at + bob * 90; wheel.rotation.z = st.wh || 0; wheel.position.y = wheel.rim.position.y = 1180 + bob * 160; charm.rotation.z = Math.sin(st.t * 2.1) * 0.05 * (0.3 + br) + st.vx * 0.05 + Math.sin(st.t * 9) * 0.30 * sh + ro * .25;
     { // 가로등과의 거리로 빛 띠 자리(uLp 0 앞 → 1 내 뒤). 정차 중엔 그 자리에 머무름
@@ -978,6 +985,7 @@ function spotOf(k) {
     if (k === 'door') { const a = uiAt(onDoor(-755, 870)), b = uiAt(onDoor(-385, 1002)); return { x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: Math.abs(b[0] - a[0]), h: Math.abs(b[1] - a[1]) }; }
     scene.updateMatrixWorld();
     if (typeof k === 'number') { const a = at(gate, -7.5 + k * 5, 8.5, 0.1), b = at(gate, -2.5 + k * 5, 5.1, 0.1); return { x: a[0], y: a[1], w: b[0] - a[0], h: b[1] - a[1] }; }
+    if (k === 'front') { const a = at(home, 1.2, 2.6, .1), b = at(home, 3.6, .1, .1); return { x: a[0], y: a[1], w: b[0] - a[0], h: b[1] - a[1] }; }
     const c = SHOP.SPOT[k], a = at(shop, c[0] - c[3] / 2, c[1] + c[4] / 2, c[2]), b = at(shop, c[0] + c[3] / 2, c[1] - c[4] / 2, c[2]); return { x: a[0], y: a[1], w: b[0] - a[0], h: b[1] - a[1] };
 }
 /* 그래픽 프로그램을 화면을 세우지 않고 미리 준비: 한꺼번에 맡겨 두고(다른 일꾼이 만듦) 다 됐는지만 가끔 물어봄.
@@ -1004,8 +1012,8 @@ function toMirror(k) {
     const x = Math.min(1 - s, Math.max(0, mix(.5, px, k) - s / 2)), y = Math.min(1 - s, Math.max(0, mix(.5, py, k) - s * mix(.5, .42, k))); for (const q of [cam, uiCam]) q.setViewOffset(w, h, x * w, y * h, w * s, h * s); U.uPs.value = 620 * z;
 }
 /* 마지막 길 끝: 시동을 끄고 촛불 켠 창을 올려다봄(k 0~1) */
-function toWindow(k) {
-    const [x, y] = homeA.visible ? WIN.a : WIN.b, w = innerWidth, h = innerHeight; scene.updateMatrixWorld(); tmp.set(x, y, .1); home.localToWorld(tmp); tmp.project(cam); const z = 1 + (homeA.visible ? 3.3 : 1.7) * k, s = 1 / z;
+function toWindow(k, door) { // door = 어제: 현관으로
+    const [x, y] = door ? [1.6, 2.6] : homeA.visible ? WIN.a : WIN.b, w = innerWidth, h = innerHeight; scene.updateMatrixWorld(); tmp.set(x, y, .1); home.localToWorld(tmp); tmp.project(cam); const z = 1 + (door ? 1.3 : homeA.visible ? 3.3 : 1.7) * k, s = 1 / z;
     const ox = Math.min(1 - s, Math.max(0, mix(.5, (tmp.x + 1) / 2, k) - s / 2)), oy = Math.min(1 - s, Math.max(0, mix(.5, (1 - tmp.y) / 2, k) - s / 2)); for (const q of [cam, uiCam]) q.setViewOffset(w, h, ox * w, oy * h, w * s, h * s); U.uPs.value = 620 * z;
 }
 /* 고개를 돌리면 폰도 오른쪽으로 비켜남(px) */
