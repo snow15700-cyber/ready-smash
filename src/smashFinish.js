@@ -9,7 +9,7 @@ import { makeModel } from './games/fishing/models.js';
 import { makeNeonBike } from './smashCutNeon.js';
 import { triSealTex } from './smashCutTriangle.js';
 
-export const FINISH = { winter: 1.9, samurai: 1.9, western: 1.9, bakery: 1.9, fishing: 1.9, neon: 1.9, meteor: 1.9, triangle: 1.9, blackout: 1.9 }; // 연출 id → 길이(초). 다음 서브 전에 끝나게 1.9초 이하
+export const FINISH = { winter: 1.9, samurai: 1.9, western: 1.9, bakery: 1.9, fishing: 1.9, neon: 1.9, meteor: 1.9, triangle: 1.9, blackout: 1.9, incursion: 1.9 }; // 연출 id → 길이(초). 다음 서브 전에 끝나게 1.9초 이하
 
 const lin = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a)));
 const back = (x) => { if (x <= 0) return 0; if (x >= 1) return 1; const s = 1.7; x -= 1; return 1 + x * x * ((s + 1) * x + s); };
@@ -262,6 +262,30 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       <div class="bosh" style="position:absolute;left:50%;top:72%;transform:translate(-50%,-50%);font-size:min(7.2vh,10vw);color:#ffffff;letter-spacing:.2em;text-shadow:.4vh .4vh 0 #e4002b,-.2vh -.2vh 0 #000,0 0 24px #e4002b;opacity:0;white-space:nowrap">쉿</div>`;
     ui.appendChild(bo);
     ui.bo = bo; ui.bov = bo.querySelector('.bov'); ui.bogl = bo.querySelector('.bogl'); ui.bosh = bo.querySelector('.bosh');
+    // 🌀 내가 종말의 인커전을 당했을 때: 차원 유리 균열 + 사선 애니 컷인(incursion-cutin.webp) + '종말'
+    const inc = document.createElement('div');
+    inc.style.cssText = 'position:absolute;inset:0;display:none;font-family:"Black Han Sans",Jua,sans-serif;';
+    inc.innerHTML = `
+      <div class="incv" style="position:absolute;inset:0;background:rgba(2,10,6,.82);box-shadow:inset 0 0 22vh rgba(0,255,127,.55);opacity:0"></div>
+      <svg class="inccr" viewBox="0 0 1000 562" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;opacity:0">
+        <g fill="none" stroke="#ff2a4b" stroke-width="5" style="filter:drop-shadow(0 0 10px #ff2a4b)">
+          <polyline points="0,90 190,170 310,150 480,275 680,190 840,220 1000,120"/>
+          <polyline points="480,275 340,410 180,450 20,540"/>
+          <polyline points="480,275 640,390 830,430 980,530"/>
+        </g>
+        <g fill="none" stroke="#00ff7f" stroke-width="2.5">
+          <polyline points="0,90 190,170 310,150 480,275 680,190 840,220 1000,120"/>
+          <polyline points="480,275 340,410 180,450 20,540"/>
+        </g>
+      </svg>
+      <div class="incgl" style="position:absolute;left:-6%;right:-6%;top:22%;height:42vh;opacity:0;background:linear-gradient(90deg,#00ff7f,#10b981,#ff2a4b);clip-path:polygon(0 16%,100% 0,100% 84%,0 100%)">
+        <div style="position:absolute;inset:1.1vh 0;background:#000;clip-path:polygon(0 16%,100% 0,100% 84%,0 100%)">
+          <img src="/smash-bg/incursion-cutin.webp" alt="" style="width:100%;height:100%;object-fit:cover;object-position:50% 38%;filter:contrast(1.16) saturate(1.16)"/>
+        </div>
+      </div>
+      <div class="incsh" style="position:absolute;left:50%;top:73%;transform:translate(-50%,-50%);font-size:min(6.8vh,9.5vw);color:#ffffff;letter-spacing:.22em;text-shadow:.4vh .4vh 0 #00b85c,-.2vh -.2vh 0 #000,0 0 24px #00ff7f;opacity:0;white-space:nowrap">종말</div>`;
+    ui.appendChild(inc);
+    ui.inc = inc; ui.incv = inc.querySelector('.incv'); ui.inccr = inc.querySelector('.inccr'); ui.incgl = inc.querySelector('.incgl'); ui.incsh = inc.querySelector('.incsh');
     return ui;
   }
 
@@ -474,6 +498,50 @@ export function createSmashFinish(scene, camera, fx, sfx) {
   const boSweat = new THREE.Sprite(new THREE.SpriteMaterial({ map: boSweatTex, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
   boSweat.renderOrder = 14;
   boRoot.add(boSweat);
+
+  // 🌀 소품: 종말의 인커전 마무리 (발밑 에메랄드 마법진 + 머리 위 차원 균열 + 에메랄드 광선 기둥)
+  const incRoot = new THREE.Group();
+  incRoot.visible = false;
+  root.add(incRoot);
+  const incFloorTex = canvasTex(256, 256, (g, w, h) => {
+    const m = w / 2;
+    g.strokeStyle = '#00ff7f'; g.lineWidth = 6; g.shadowColor = '#00ff7f'; g.shadowBlur = 12;
+    g.beginPath(); g.arc(m, m, 108, 0, Math.PI * 2); g.stroke();
+    g.lineWidth = 3.5;
+    for (let k = 0; k < 2; k++) {
+      g.beginPath();
+      for (let i = 0; i <= 3; i++) {
+        const a = (i / 3) * Math.PI * 2 + (k * Math.PI) / 3;
+        const x = m + Math.cos(a) * 98, y = m + Math.sin(a) * 98;
+        if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      }
+      g.stroke();
+    }
+    g.beginPath(); g.arc(m, m, 56, 0, Math.PI * 2); g.stroke();
+  });
+  const incFloorMat = new THREE.MeshBasicMaterial({ map: incFloorTex, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const incFloor = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 1.75), incFloorMat);
+  incFloor.rotation.x = -Math.PI / 2;
+  incFloor.position.y = 0.025;
+  incRoot.add(incFloor);
+
+  const incRiftTex = canvasTex(256, 128, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, w, 0);
+    gr.addColorStop(0, 'rgba(255,42,75,0)'); gr.addColorStop(0.25, 'rgba(255,42,75,0.95)');
+    gr.addColorStop(0.5, '#ffffff'); gr.addColorStop(0.75, 'rgba(0,255,127,0.95)'); gr.addColorStop(1, 'rgba(0,255,127,0)');
+    g.fillStyle = gr;
+    g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w / 2, h * 0.14); g.lineTo(w, h / 2); g.lineTo(w / 2, h * 0.86); g.closePath(); g.fill();
+  });
+  const incRift = new THREE.Sprite(new THREE.SpriteMaterial({ map: incRiftTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+  incRift.position.set(0, 2.15, 0);
+  incRift.renderOrder = 15;
+  incRoot.add(incRift);
+
+  const incBeamMat = new THREE.MeshBasicMaterial({ color: '#00ff7f', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const incBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 2.3, 12, 1, true), incBeamMat);
+  incBeam.position.y = 1.15;
+  incBeam.renderOrder = 14;
+  incRoot.add(incBeam);
 
   let cur = null;
   function hide() {
@@ -1001,7 +1069,7 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       const o = overlay();
       if (o) {
         o.style.display = 'block'; o.fr.style.opacity = '0'; o.cr.style.opacity = '0';
-        o.sam.style.display = 'none'; o.west.style.display = 'none'; o.bak.style.display = 'none'; o.fish.style.display = 'none'; o.neon.style.display = 'none'; o.met.style.display = 'none'; o.tri.style.display = 'none';
+        o.sam.style.display = 'none'; o.west.style.display = 'none'; o.bak.style.display = 'none'; o.fish.style.display = 'none'; o.neon.style.display = 'none'; o.met.style.display = 'none'; o.tri.style.display = 'none'; o.inc.style.display = 'none';
         o.bo.style.display = 'block';
         const vOp = e < BO.on ? Math.min(1, step) : 1 - lin(e, BO.on, BO.on + 0.36);
         o.bov.style.opacity = vOp.toFixed(2);
@@ -1012,6 +1080,65 @@ export function createSmashFinish(scene, camera, fx, sfx) {
     }
   }
 
+  // 🌀 종말의 인커전 마무리: 발밑 에메랄드 마법진 전개 → 머리 위 차원 균열 → 에메랄드 마력 광선 직격 → 차원 파편 + 털썩!
+  function incursion(c, e, dt, cam) {
+    const ch = c.char, p = ch.group.position;
+    incRoot.position.set(p.x, 0, p.z);
+    if (cam && !c.me) pullCam(c, e, p);
+
+    const fOut = 1 - lin(e, c.D - 0.38, c.D);
+    incFloor.visible = !c.me;
+    incFloor.scale.setScalar((0.2 + 0.9 * ease(lin(e, 0, 0.26))) * Math.max(0.01, fOut));
+    incFloor.rotation.z = e * 2.6;
+    incFloorMat.opacity = 0.9 * fOut;
+
+    const rK = e < 0.2 ? 0 : e < 1.05 ? ease(lin(e, 0.2, 0.38)) : 1 - lin(e, 1.05, 1.25);
+    incRift.visible = !c.me && rK > 0.01;
+    incRift.scale.set(1.65 * rK, 0.48 * rK, 1);
+    incRift.material.opacity = rK;
+
+    const bK = e < 0.42 ? 0 : e < 0.92 ? Math.min(1, lin(e, 0.42, 0.5)) : 1 - lin(e, 0.92, 1.08);
+    incBeam.visible = !c.me && bK > 0.01;
+    incBeam.scale.set(0.75 + 0.35 * Math.sin(e * 48), 1, 0.75 + 0.35 * Math.sin(e * 48));
+    incBeamMat.opacity = 0.84 * bK;
+
+    if (e >= 0.42 && e < 0.92) {
+      ch.body.position.x = Math.sin(e * 90) * 0.035;
+    } else {
+      ch.body.position.x = 0;
+    }
+    if (e >= 0.45 && !c.sat) {
+      c.sat = true;
+      fx.hit((emit) => {
+        emit({ tex: 'ring', n: 1, color: '#00ff7f', size: 0.1, grow: 7.6, life: 0.4, speed: 0, up: 0, add: true });
+        emit({ tex: 'ring', n: 1, color: '#ff2a4b', size: 0.08, grow: 6.2, life: 0.48, speed: 0, up: 0, add: true, wait: 0.03 });
+        emit({ tex: 'star4', n: 14, color: ['#ffffff', '#00ff7f', '#ff2a4b'], size: 0.055, grow: 0.5, life: 0.55, speed: 3.1, up: 1.5, g: 3, add: true, spin: 10 });
+      }, [p.x, 0.85, p.z], 2);
+    }
+    const recover = 1 - lin(e, c.D - 0.25, c.D);
+    if (e >= 0.86) {
+      const sk = lin(e, 0.86, 0.96);
+      ch.body.position.y += -0.25 * sk * sk * recover;
+      ch.body.rotation.x = -0.25 * ease(sk) * recover;
+    }
+
+    if (c.me) {
+      const o = overlay();
+      if (o) {
+        o.style.display = 'block'; o.fr.style.opacity = '0'; o.cr.style.opacity = '0';
+        o.sam.style.display = 'none'; o.west.style.display = 'none'; o.bak.style.display = 'none'; o.fish.style.display = 'none'; o.neon.style.display = 'none'; o.met.style.display = 'none'; o.tri.style.display = 'none'; o.bo.style.display = 'none';
+        o.inc.style.display = 'block';
+        const fade = e < 1.25 ? Math.min(1, lin(e, 0, 0.16)) : 1 - lin(e, 1.25, 1.68);
+        o.incv.style.opacity = fade.toFixed(2);
+        o.inccr.style.opacity = (e >= 0.1 ? fade : 0).toFixed(2);
+        const gOp = e >= 0.22 && e < 1.48 ? Math.min(lin(e, 0.22, 0.36), 1 - lin(e, 1.22, 1.48)) : 0;
+        o.incgl.style.opacity = gOp.toFixed(2);
+        o.incsh.style.opacity = (e >= 0.38 && e < 1.48 ? Math.min(lin(e, 0.38, 0.52), 1 - lin(e, 1.22, 1.48)) : 0).toFixed(2);
+      }
+    }
+    void dt;
+  }
+
   return {
     get active() { return !!cur; },
     // kind: 연출 id, char: 못 받은 사람 캐릭터, me: 내 캐릭터인가, now: 지금(초, 어떤 시계든 frame과 같게)
@@ -1020,7 +1147,8 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       if (cur) this.stop();
       cur = { kind, char, me, t: now, D: FINISH[kind], smashed: false, flk: 0, cut: 0, sat: false, hat: null };
       root.visible = true;
-      if (ui) { ui.sam.style.display = 'none'; ui.west.style.display = 'none'; ui.bak.style.display = 'none'; ui.fish.style.display = 'none'; ui.neon.style.display = 'none'; ui.met.style.display = 'none'; ui.tri.style.display = 'none'; ui.bo.style.display = 'none'; }
+      if (ui) { ui.sam.style.display = 'none'; ui.west.style.display = 'none'; ui.bak.style.display = 'none'; ui.fish.style.display = 'none'; ui.neon.style.display = 'none'; ui.met.style.display = 'none'; ui.tri.style.display = 'none'; ui.bo.style.display = 'none'; ui.inc.style.display = 'none'; }
+      incRoot.visible = false;
       if (kind === 'samurai') {
         samRoot.visible = true; westRoot.visible = bakRoot.visible = fishRoot.visible = neonRoot.visible = metRoot.visible = triRoot.visible = boRoot.visible = block.visible = floor.visible = false;
         const h = char.hatAt;
@@ -1071,6 +1199,12 @@ export function createSmashFinish(scene, camera, fx, sfx) {
         sfx?.(kind, [p.x, 0.8, p.z]);
         return;
       }
+      if (kind === 'incursion') {
+        incRoot.visible = true; samRoot.visible = westRoot.visible = bakRoot.visible = fishRoot.visible = neonRoot.visible = metRoot.visible = triRoot.visible = boRoot.visible = block.visible = floor.visible = false;
+        const p = char.group.position;
+        sfx?.(kind, [p.x, 0.8, p.z]);
+        return;
+      }
       samRoot.visible = westRoot.visible = bakRoot.visible = fishRoot.visible = neonRoot.visible = metRoot.visible = triRoot.visible = boRoot.visible = false;
       block.visible = true; floor.visible = true;
       edges.visible = !me; // 내 캐릭터는 카메라 바로 앞이라 모서리 줄이 화면을 가로지름 → 내 화면은 서리·금(2D)이 맡음
@@ -1093,6 +1227,7 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       if (c.kind === 'meteor') { meteor(c, e, dt, cam); return; }
       if (c.kind === 'triangle') { triangle(c, e, dt, cam); return; }
       if (c.kind === 'blackout') { blackout(c, e, dt, cam); return; }
+      if (c.kind === 'incursion') { incursion(c, e, dt, cam); return; }
       const p = c.char.group.position;
       // 떨림: 갇혀서 부르르(조금씩 세게) · 깨진 뒤엔 덜덜(크게 → 잦아듦). 캐릭터 자리는 다음 프레임에 게임이 다시 정함
       const shiver = e < FT.smash ? 0.004 + 0.01 * lin(e, FT.shiver, FT.smash) : 0.025 * (1 - lin(e, FT.smash, c.D));
