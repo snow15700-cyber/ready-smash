@@ -8,6 +8,7 @@ import { nearRoad, walkY, ROADS, BRIDGE, bridgeY } from './map.js';
 import { rideCar, PARK_K } from './carMesh.js';
 import { createSeat } from './carSeat.js';
 import { CAR, driveStep } from './driveStep.js';
+import { CROSS, createHaze, buildTunnel, snapCar } from './crossing.js';
 import { route, extend, laneOf, joinLane, bend, makeRun, nodeAt, fwd, yawOf, adiff, LANE } from './roadNet.js';
 import { createEngine, playCarHorn, playCarBump, playUI } from '../../audio.js';
 
@@ -15,7 +16,7 @@ export { CAR }; // 느낌 숫자 = driveStep.js
 const K = PARK_K; // 차 크기 = 차고에 세운 차와 같음 (12/23 사용자 확정)
 const GATE = ROADS.plaza.at(-1), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
 
-const DECK = 148; // 광장에서 온 차가 나타나는 다리 위 z (차단기 133.5 너머)
+const DECK = CROSS === 'tunnel' ? 157 : 148; // 광장에서 온 차가 나타나는 다리 위 z (차단기 133.5 너머)
 /* o = { scene, st(내 자리), me(내 캐릭터), village, rules, home(집 틀 → 마을), lot(주차장인가), gar:[x, z](차고 앞 서는 곳), slot:[x, z](집 틀에서 본 차고 가운데), carId(), onUI(u|null), onSeat(탔나), onHome(), onExit()(광장 쪽 다리 끝까지 몰고 감) } */
 export function createCarDrive(o) {
   const { st, me, village } = o, H = o.home, inv = H.clone().invert(), lotY = H.elements[13], [sx, sz] = o.slot, tv = new THREE.Vector3();
@@ -28,14 +29,14 @@ export function createCarDrive(o) {
   let car = null, wb = 1.7, mode = 'home'; // mode: 'home' 차고 안 · 'road' 길가에 세움 · 'drive' 직접 운전 · 'auto' 저절로
   let x = 0, z = 0, yaw = 0, v = 0, turn = 0, y = 0, tip = 0, spin = 0, lean = 0, nod = 0, stop = 0, wantOff = false, bumpT = 0, hornT = 0, eng = null, shotOn = null, brakeOn = false, lift = 1;
   let jobs = [], after = null, rest = 0, uiKey = '', bar = 0, asked = false; // bar = 다리 차단기 열린 정도 · asked = 광장으로 가겠다고 알렸나
-  const S = createSeat(me);
+  const S = createSeat(me), haze = createHaze(o.scene), tube = CROSS === 'tunnel' ? buildTunnel(Array.from({ length: 26 }, (_, i) => { const q = 141 + i * 2.2; return [0, bridgeY(q), q]; }), 3.15, 5.4) : null; let hz = 0; if (tube) o.scene.add(tube); // 🌫️ 사이 화면 시안
   const center = () => { const f = fwd(yaw); return [x + (f[0] * wb) / 2, z + (f[1] * wb) / 2]; };
 
   /* 바닥 높이: 찻길 · 연석 위 · 내 차 길과 차고 안 */
   function ground(px, pz) {
     const n = nearRoad(px, pz), p = inHome(px, pz);
     if (Math.abs(p.x - sx) < 2.2 && p.z < mouth.hz - 2.6 && p.z > sz - 3) return lotY + (o.lot ? 0.07 : mix(0.06, 0.18, clamp((sz + 2.6 - p.z) / 0.7, 0, 1)));
-    if (n?.id === 'plaza' && pz > BRIDGE[1] - 2) return bridgeY(pz) + 0.03;
+    if (pz > BRIDGE[1] - 2 && Math.abs(px) < 6) return bridgeY(pz) + 0.03;
     return n ? n.y + (n.d > 3.05 ? 0.13 : 0.03) : walkY(px, pz);
   }
   function setPose(p) { x = p[0]; z = p[1]; yaw = p[2]; }
@@ -61,8 +62,8 @@ export function createCarDrive(o) {
     if (from === 'road') { mode = 'drive'; seat(); return; }
     if (from === 'call') { setPose([LANE, GATE[1] - 2.5, 0]); mode = 'drive'; seat(); playCarHorn(0.6); return; }
     if (from === 'bridge') {
-      setPose([LANE, DECK, 0]); bar = 1; mode = 'auto'; seat();
-      run([makeRun([[LANE, DECK], [LANE, DECK - 32]], { max: 9, v0: 6.5, vEnd: 8 })], 'in', () => { mode = 'drive'; }); rest = 1e9; return;
+      setPose([LANE, DECK, 0]); bar = 1; mode = 'auto'; seat(); hz = 1;
+      run([makeRun([[LANE, DECK], [LANE, 116]], { max: 9, v0: 6.5, vEnd: 8 })], 'in', () => { mode = 'drive'; }); rest = 1e9; return;
     }
     setPose(slotPose()); mode = 'auto'; seat();
     // 광장 다리로 가는 쪽을 보고 나감
@@ -134,9 +135,11 @@ export function createCarDrive(o) {
     if (p.done) { const o0 = jobs.home; jobs = jobs.slice(1); jobs.home = o0; if (jobs.length) { v = 0; rest = 0.2; } }
     return Math.abs(v) > Math.abs(was) ? 0.7 : 0;
   }
+  const night = () => ({ night: 1, dusk: 0.55 })[village.sky.kind] || 0;
   function tick(dt, keys, now) {
     if (car) { const q = village.sky.kind; car.night(mode === 'home' ? 0 : q === 'night' ? 1 : q === 'dusk' ? 0.55 : 0); }
     { const f = fwd(yaw), up = on() && z > GATE[1] - 16 && (f[1] > 0.3 || shotOn === 'in' || z > GATE[1] - 1) ? 1 : 0, b = bar + clamp(up - bar, -dt / 0.9, dt / 0.7); if (b !== bar || shotOn === 'in') village.world.bar?.(bar = b); } // 🚧 차가 나갈 때·들어올 때만 올라감
+    if (haze) { const k = !on() ? 0 : shotOn === 'in' ? clamp((z - 114) / 30, 0, 1) : shotOn === 'exit' ? clamp((z - 127) / 24, 0, 1) : 0; hz += clamp(k * k * (3 - 2 * k) - hz, -dt * 0.5, dt * 1.2); haze.set(hz, night()); }
     if (!on()) { ui(); return; }
     if (mode === 'auto' && keys.size) manual();
     const v0 = v; let gas = 0; for (let left = Math.min(dt, 0.1); left > 1e-5 && on(); left -= 1 / 60) { const d = Math.min(left, 1 / 60); gas = mode === 'auto' ? auto(d) : drive(d, keys); }
@@ -177,11 +180,12 @@ export function createCarDrive(o) {
   if (o.lot) { build(); stow(); }
   return {
     tick, ride, park, goHome, driveTo, manual, off, horn, sit, shot, near, exit, eye: S.eye, start() { rest = 0; v = 0; },
+    snap: (ren, cam) => snapCar(ren, o.scene, cam, [car.g, me.group]), get z() { return z; }, get night() { return night(); },
     get on() { return on(); }, get busy() { return filming(); }, get y() { return y; }, get yaw() { return yaw; }, get speed() { return Math.min(1, Math.max(0, v) / CAR.max); },
     rideNear() { const w = near(); if (w) ride(w); },
     canPark: () => on() && !shotOn && !jobs.home && nearMouth(), atGate: () => on() && !shotOn && Math.hypot(st.x - GATE[0], st.z - GATE[1]) < 9,
     leave() { if (on()) { st.yaw = yaw; unseat(); o.onSeat(false); } mode = 'home'; stow(); if (uiKey) { uiKey = ''; o.onUI(null); } }, // 집·광장으로 감 = 차는 차고로
-    dispose() { if (on()) this.leave(); eng?.stop(); car?.dispose(); car = null; S.dispose(); },
+    dispose() { if (on()) this.leave(); eng?.stop(); haze?.dispose(); tube?.removeFromParent(); car?.dispose(); car = null; S.dispose(); },
     debug: { get s() { return { x, z, yaw, v, turn, mode, y, tip, jobs: jobs.length, shotOn, bar, foot: S.foot, tall: S.tall }; }, set: (p, vv = 0) => { setPose(p); v = vv; mode = 'drive'; jobs = []; shotOn = null; lift = 0; }, mouth, parkRuns: (p) => { build(); return parkRuns(...p, 0); }, get car() { return car; } },
   };
 }

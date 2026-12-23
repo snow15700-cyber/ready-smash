@@ -1,6 +1,7 @@
 // 🌨️ 차로 광장 ↔ 마을을 건널 때의 사이 화면 (village.md 26-3): 눈보라가 앞유리를 덮고 와이퍼가 움직이는 동안 불러옴 → 다 되면 바로 걷힘
 //  움직임은 CSS(transform·opacity)만 (home.css .hm-storm) — 마을을 짓느라 화면이 바빠도 부드럽게 돎. 열쇠 화면(plazaHome.js key…)과 부르는 법이 같음
 //  눈은 미리 그린 작은 그림 4장(FLAKE)을 크게 늘려 움직임, 와이퍼는 조각마다 따로 → 움직이는 동안 다시 칠하는 것이 없음 (optimization.md 15번)
+import { CROSS, crossOff } from './crossing.js';
 export const STORM_IN = 850, STORM_OUT = 900; // 덮이는 시간 · 걷히는 시간 (ms, home.css와 같게)
 const FLAKE = 1024, WORLD = 1500; // 눈 그림 한 변(점) · 그 안에 담는 넓이(예전 CSS 무늬의 px)
 const arm = (x) => `<div class="hs-arm" style="left:${(x - 30) / 16}%"><svg viewBox="${x - 30} 225 60 680"><path d="M${x} 905 L${x} 330" stroke="#1b2230" stroke-width="11" stroke-linecap="round"/><path d="M${x - 13} 640 L${x - 13} 235" stroke="#10151f" stroke-width="15" stroke-linecap="round"/></svg></div>`;
@@ -34,4 +35,4 @@ export function stormShut(cover, title) {
 }
 export function stormText(cover, title, sub) { const c = cover.querySelector('.hs-cap'); if (title != null) c.querySelector('b').textContent = title; if (sub != null) c.querySelector('span').textContent = sub; }
 export async function stormOpen(cover) { clearTimeout(fullT); cover.classList.remove('storm-full'); cover.classList.add('storm-open'); await new Promise((r) => setTimeout(r, STORM_OUT)); stormOff(cover); }
-export const stormOff = (cover) => { clearTimeout(fullT); if (cover.classList.contains('storm-shut')) snowOff(cover); cover.classList.remove('storm-shut', 'storm-open', 'storm-full'); };
+export const stormOff = (cover) => { clearTimeout(fullT); if (cover.classList.contains('storm-shut')) snowOff(cover); cover.classList.remove('storm-shut', 'storm-open', 'storm-full'); if (CROSS) crossOff(cover); };
