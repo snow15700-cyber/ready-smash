@@ -13,17 +13,18 @@ export const CUT_LINES = {
   triangle: '빛과 어둠, 그리고 공허가 교차하는 곳… 감히 신의 영역을 넘보지 마라. 만물을 삼각의 심연에 봉인하는 절대 성역!',
   blackout: '불 좀 꺼줄래, 내 공 좀 보게.',
   incursion: ['끝이 다가오는군....', '질서는 붕괴 끝에 완성되는 법....', '모든 세계의 끝은 하나뿐이다'],
+  prism: '어둠 속에 숨은 죄악이여, 단 한 줄기의 직선 아래 재가 되어 사라져라… 모든 어둠을 소각하는 단죄의 안광!',
 };
 // 대사 색 (띠 색과 맞춤): [글자 빛, 테두리]
 const GLOW = {
   winter: '#4ee0ff', samurai: '#ff3a4e', western: '#ffb347', bakery: '#ffcf3a',
   fishing: '#38d2e8', neon: '#ff38b8', meteor: '#b04cff', triangle: '#c07bff',
-  blackout: '#ff2448', incursion: '#00ff7f',
+  blackout: '#ff2448', incursion: '#00ff7f', prism: '#ffd84d',
 };
 // 시간표 (컷신 시작부터 초): 앞부분 [나타남, 다 씀, 사라짐] · 뒷부분 [나타남, 다 씀] · 끝 = D - 0.3
 const T1 = [0.35, 1.15, 1.55], T2 = [1.6, 2.3];
 // 위로 더 올리는 컷신 (12/15 사용자: 별의 심판·결계 장면을 가림) → 위 검은 띠(8.5vh) 안에, 큰 줄은 작은 줄 자리로 올라감
-const UP = { meteor: true, triangle: true };
+const UP = { meteor: true, triangle: true, prism: true };
 // 상단 레터박스 단독 표시(무대~애니 컷인 동안 또렷하게): [나타남, 다 씀, 사라짐 시작, 완전 사라짐]
 const MID = {
   blackout: [0.18, 0.58, 1.48, 1.64],

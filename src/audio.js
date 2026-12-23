@@ -752,6 +752,12 @@ export function playSmashCharge(pos, dur, look = 'fire') {
     [220, 329.6, 440, 659.3].forEach((f, i) => mode(out, t + dur * (0.08 + i * 0.18), f, 0.12, 0.26));
     crackle(out, t + 0.06, 14, Math.min(0.8, dur), 2200, 7600, 0.18, 'bandpass');
   }
+  if (look === 'prism') { // 짧은 버전: 바이저 '철컥' + 예고 광선 상승 '피이잉—'
+    tick(out, t, 3200, 3.2, 0.34, 0.008);
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(620, t + 0.04); o.frequency.exponentialRampToValueAtTime(2480, end);
+    const g2 = ctx.createGain(); g2.gain.setValueAtTime(0.0001, t + 0.04); g2.gain.exponentialRampToValueAtTime(0.11, end - 0.03); g2.gain.linearRampToValueAtTime(0, end);
+    o.connect(g2).connect(out); o.start(t + 0.04); o.stop(end + 0.02);
+  }
   if (look === 'comic') { // 만화 '뿌우웅' 올라가는 휘파람 (기본 소리는 작게)
     const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(300, t); o.frequency.exponentialRampToValueAtTime(1400, end);
     const lfo = ctx.createOscillator(); lfo.frequency.value = 9; const lg = ctx.createGain(); lg.gain.value = 30; lfo.connect(lg).connect(o.frequency);
@@ -844,6 +850,11 @@ export function playSmashLaunch(pos, when, look = 'fire') {
     mode(out, t, 38, 0.92, 0.36, 0.42);
     mode(out, t, 329.6, 0.16, 0.42); mode(out, t + 0.01, 493.9, 0.14, 0.44); mode(out, t + 0.02, 659.3, 0.12, 0.48);
     crackle(out, t + 0.01, 18, 0.22, 2000, 8200, 0.24, 'bandpass');
+  }
+  if (look === 'prism') { // 👁️ 파이널 프리즘 버스터! 초고음 섬광 + 중저음 광선 포효
+    mode(out, t, 44, 0.92, 0.36, 0.42);
+    burst(out, t, { type: 'bandpass', f: 1600, f2: 5200, q: 0.75, amp: 0.68, a: 0.002, d: 0.28, sweep: 0.22 });
+    mode(out, t, 1760, 0.14, 0.45); mode(out, t + 0.01, 2637, 0.1, 0.42);
   }
   if (look === 'bolt') { // 지지직 '파직!'
     const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(2600, t); o.frequency.exponentialRampToValueAtTime(120, t + 0.18);
@@ -1070,6 +1081,28 @@ export function playSmashCut(kind, pos, e0 = 0, D = 3) {
     }
     noise(D - 0.66, 2600, 480, 0.18, 0.14);
   }
+  if (kind === 'prism') { // 시간표 = smashCutPrism.js WT_P (stage 0.14 · cutin 0.88 · glint 1.22 · beam 1.65)
+    // 0.14~0.85 직선 예고선 '피이잉—' 상승 + 프리즘 공명
+    sweep(0.14, 520, 2100, 0.72, 0.16, 'sine');
+    [[0.2, 880], [0.42, 1174.7], [0.64, 1568]].forEach(([e, f]) => {
+      const t = at2(e); if (t != null) mode(out, t, f, 0.11, 0.34);
+    });
+    // 0.88 바이저 '철컥!' + 사선 컷인
+    { const t = at2(0.88); if (t != null) { tick(out, t, 3400, 3.6, 0.5, 0.008); mode(out, t + 0.005, 196, 0.28, 0.16, 0.4); } }
+    // 1.22 바이저 중앙 섬광 '칭—!' (0.1초 정적 직전)
+    { const t = at2(1.22); if (t != null) { mode(out, t, 2960, 0.22, 0.42); mode(out, t + 0.015, 4435, 0.14, 0.36); } }
+    // 1.65 초거대 프리즘 빔 발사 '콰아아앙—!'
+    {
+      const t = at2(1.65);
+      if (t != null) {
+        mode(out, t, 40, 1.0, 0.65, 0.36);
+        burst(out, t, { type: 'bandpass', f: 1200, f2: 5600, q: 0.7, amp: 0.78, a: 0.002, d: 0.48, sweep: 0.36 });
+        mode(out, t + 0.01, 1318.5, 0.16, 0.56); mode(out, t + 0.02, 1975.5, 0.12, 0.52);
+        crackle(out, t + 0.03, 24, 0.42, 2400, 9200, 0.24, 'highpass');
+      }
+    }
+    noise(D - 0.66, 3200, 620, 0.18, 0.14);
+  }
 }
 
 // ❗ 전설 스매시 예고 '띵!' (smashAlert.js) — 머리 위 '!'
@@ -1151,6 +1184,16 @@ export function playSmashFinish(kind, pos) {
     mode(out, s, 38, 0.92, 0.42, 0.4);
     burst(out, s, { type: 'bandpass', f: 1400, f2: 4200, q: 0.9, amp: 0.65, a: 0.003, d: 0.32, sweep: 0.22 });
     crackle(out, s + 0.02, 22, 0.36, 2000, 8200, 0.26, 'bandpass');
+    mode(out, t + 0.86, 68, 0.5, 0.18, 0.4); // 털썩
+  }
+  if (kind === 'prism') { // 0.04 예고 광선 상승 → 0.38 거대 프리즘 빔 관통 → 0.86 털썩
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(680, t + 0.04); o.frequency.exponentialRampToValueAtTime(2200, t + 0.37);
+    const g2 = ctx.createGain(); g2.gain.setValueAtTime(0.0001, t + 0.04); g2.gain.linearRampToValueAtTime(0.11, t + 0.28); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.38);
+    o.connect(g2).connect(out); o.start(t + 0.04); o.stop(t + 0.4);
+    const s = t + 0.38;
+    mode(out, s, 44, 0.92, 0.45, 0.4);
+    burst(out, s, { type: 'bandpass', f: 1400, f2: 5200, q: 0.75, amp: 0.72, a: 0.002, d: 0.38, sweep: 0.26 });
+    mode(out, s + 0.01, 1760, 0.14, 0.42);
     mode(out, t + 0.86, 68, 0.5, 0.18, 0.4); // 털썩
   }
   if (kind === 'winter') {
