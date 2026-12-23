@@ -3,18 +3,18 @@
    노래는 옛 녹음 한 곡을 라디오 소리로 걸러 틂. */
 window.LRSound = (() => {
 'use strict';
-/* wind 바람 · howl 바람 우는 소리 · road 바퀴 · heat 히터 · hiss 라디오 잡음 · hum 편의점 냉장고 */
+/* wind 바람 · howl 바람 우는 소리 · road 바퀴 · heat 히터 · hiss 라디오 잡음 · hum 사무실 전기 '웅'(다리에서 정전된 뒤로는 어디에도 없음) */
 const MIX = {
     office: { wind: .16, howl: .10, road: 0,   heat: 0,   hiss: 0,   hum: .55 },
-    table:  { wind: .17, howl: .12, road: 0,   heat: 0,   hiss: 0,   hum: .34 },
-    room:   { wind: .20, howl: .16, road: 0,   heat: 0,   hiss: 0,   hum: .30 },
+    table:  { wind: .19, howl: .13, road: 0,   heat: 0,   hiss: 0,   hum: 0 },
+    room:   { wind: .22, howl: .17, road: 0,   heat: 0,   hiss: 0,   hum: 0 },
     shut:   { wind: .62, howl: .45, road: .5,  heat: .6,  hiss: 0,   hum: 0 },
     city:   { wind: .10, howl: 0,   road: .8,  heat: .7,  hiss: .10, hum: 0 },
     out:    { wind: .32, howl: .12, road: .7,  heat: .7,  hiss: .14, hum: 0 },
     cross:  { wind: .42, howl: .2,  road: .7,  heat: .7,  hiss: .16, hum: 0 },
     bridge: { wind: .60, howl: .4,  road: .75, heat: .65, hiss: .22, hum: 0 },
-    store:  { wind: .45, howl: .25, road: 0,   heat: .5,  hiss: 0,   hum: .8 },
-    last:   { wind: .95, howl: .8,  road: .45, heat: .35, hiss: 0,   hum: 0 }
+    store:  { wind: .45, howl: .25, road: 0,   heat: .5,  hiss: 0,   hum: 0 },
+    last:   { wind: .85, howl: .7,  road: .45, heat: .35, hiss: 0,   hum: 0 }
 };
 const SONG = { // Love's Old Sweet Song(1884). 권리가 풀린 옛 녹음, 출처·권리 = docs/dev/commute/lastride-music-prompts.md
     url: 'audio/song-baker-1913.mp3', coda: 'audio/song-trio-1911.mp3',
@@ -68,7 +68,7 @@ function update(st) {
     const gust = .55 + .3 * Math.sin(t * .37) + .25 * Math.sin(t * .83 + 1.3) * Math.sin(t * .21) + .9 * (cur === 'out' ? st.gust || 0 : 0); // 바람이 불었다 잦아듦
     glide(L.eng.gain, st.dead ? 0 : (cur === 'store' ? .05 : .085 + .05 * v), st.dead ? .5 : .25); const rpm = 36 + 30 * v + Math.sin(t * 7) * .5; glide(L.o1.frequency, rpm, .15); glide(L.o2.frequency, rpm * 2.015, .15); glide(L.engF.frequency, 130 + 150 * v, .2);
     glide(L.road.gain, m.road * v * .30); glide(L.roadF.frequency, 260 + 260 * v); glide(L.crunch.gain, m.road * v * (cur === 'city' ? .004 : .014) * (.7 + .3 * Math.sin(t * 11)), .05);
-    const cal = (st.r ? 1 + 5 * st.r.white : 1) * (1 - .85 * (st.e ? st.e.calm : 0)), far = 1 - .35 * (st.e ? st.e.pi : 0); glide(L.line.gain, st.line ? .016 + .03 * Math.max(0, Math.sin(t * .9) * Math.sin(t * .37 + 1)) : 0, .25);
+    const cal = (st.r ? 1 + 5 * st.r.white : 1) * (1 - .85 * (st.e ? st.e.calm : 0)) * (1 - .6 * (st.win || 0)), far = 1 - .35 * (st.e ? st.e.pi : 0); glide(L.line.gain, st.line ? .016 + .03 * Math.max(0, Math.sin(t * .9) * Math.sin(t * .37 + 1)) : 0, .25);
     glide(L.wind.gain, m.wind * gust * .55 * cal * far, .8); glide(L.windF.frequency, (260 + 260 * gust) * far, .5); glide(L.howl.gain, m.howl * Math.max(0, gust - .35) * .55 * cal * far, .5); glide(L.h1.frequency, 360 + 190 * gust, .6); glide(L.h2.frequency, 560 + 260 * gust, .7);
     glide(L.heat.gain, st.dead ? 0 : m.heat * .10, .8); glide(L.hiss.gain, (m.hiss * .05) + (now < radioUntil ? .035 : 0), .12); glide(L.hum.gain, m.hum * .035, .5);
     if (song) glide(song.g.gain, (SONG.vol[cur] || 0) * (now < radioUntil ? .2 : 1), .3);
@@ -107,7 +107,9 @@ const api = {
     hit: on(() => { thump(.2, 70); burst('lowpass', 900, .7, .22, .003, .28, 0, 200, 1); burst('bandpass', 3000, 2, .06, .002, .16, .03); }),
     skid: on(k => burst('bandpass', 900, 1, .10 * k, .08, .35, 0, 600)),
     lamp: on(k => { burst('bandpass', 3400, 3, .035 * k, .002, .05); burst('bandpass', 2600, 4, .03 * k, .002, .04, .22); burst('bandpass', 3000, 3, .03 * k, .002, .05, .5); burst('lowpass', 420, 1, .09 * k, .003, .14, .72, 0, 1); }), // 가로등 파직 파직… 툭
-    door: on(() => { tone('sine', 988, 0, .045, .008, .8); tone('sine', 784, 0, .045, .008, 1.1, .42); }),                                                                                                              // 편의점 문 딩동
+    door: on(() => { for (const [f, k, p] of [[2480, 0, .030], [3130, .05, .022], [2510, .21, .018], [3170, .27, .012]]) { tone('sine', f, 0, p, .002, .55, k); tone('sine', f * 2.41, 0, p * .35, .001, .22, k); } }), // 편의점 문에 달린 종 딸랑(정전이라 딩동은 안 남)
+    puff: on(() => { burst('bandpass', 620, .8, .11, .05, .24, 0, 1500); burst('highpass', 2400, .6, .020, .05, .20, .01); }),                                                                            // 촛불을 '후'
+    engineOff: on(() => { burst('lowpass', 420, 1, .10, .003, .16, 0, 120, 1); tone('sine', 62, 34, .06, .01, .55); for (const [k, v] of [[1.5, 1], [2.3, .8], [3.6, .65], [5.3, .45]]) tone('triangle', 2900, 2500, .010 * v, .001, .05, k); }), // 시동을 끔 → 식는 엔진이 틱… 틱
     take: on(() => { for (let i = 0; i < 5; i++) burst('highpass', 2800, .7, .022, .004, .04, i * .055 + Math.random() * .02); burst('lowpass', 500, 1, .10, .004, .07, .75, 0, 1); }),                                   // 비닐 부스럭 → 내려놓음
     sign: on(() => tone('triangle', 330, 392, .045, .02, .5)),
     off: on(() => { burst('bandpass', 2200, 1.5, .09, .001, .025); burst('lowpass', 700, 1, .10, .002, .05, .015, 0, 1); }),                                                                                            // 딸깍(모니터·스탠드 끔)
