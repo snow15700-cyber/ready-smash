@@ -146,3 +146,10 @@ body.noui #looks, body.noui #hint { display: none; }
 #spots button[data-k='front'] { border-color: rgba(255, 208, 138, .3); }
 #sub.clock { top: 10px; }
 @media (max-aspect-ratio: 1/1) { #spots button[data-k='@mit'] span { left: 0; top: auto; bottom: calc(100% + 8px); transform: none; } #spots button[data-k='@still'] span { left: auto; right: 0; transform: none; } #sub.clock { top: 56px; } }
+
+/* 5단계 울 틈: 마지막 문장이 사라지고 까만 화면 → 맺음말 → 누르면 받은 것 */
+#fade.slow { transition: opacity 1s, background 3.6s; }
+#quote.out { opacity: 0; transition: opacity 1.4s; } #quote.last { color: #d9e0ee; font-size: clamp(18px, 2.1vw, 28px); padding-bottom: 8vh; }
+#next { position: fixed; inset: 0; display: none; background: none; border: 0; outline: none; cursor: pointer; font: inherit; color: #8f9bb3; -webkit-tap-highlight-color: transparent; } #next.on { display: block; }
+#next span { position: absolute; left: 0; right: 0; bottom: 9vh; font-size: 14px; opacity: 0; animation: nextIn 1.6s 1.2s forwards; } @keyframes nextIn { to { opacity: .8; } }
+#end.low.on { animation: endIn 1.4s; } @keyframes endIn { from { opacity: 0; } }

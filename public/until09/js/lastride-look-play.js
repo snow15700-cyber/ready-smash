@@ -213,7 +213,7 @@ async function start(name) { // 처음부터 새로 엶(단추·프롤로그·�
     if (name === 'yest') { G.now = G.chat['♥']; G.chat['♥'] = L.yesterday.before.map(([at, side, t]) => [t, side, { at }]); S.free = 1; S.cd = 1; } else if (G.now) { G.chat['♥'] = G.now; G.now = 0; }
     $('when').classList.remove('on'); document.body.classList.toggle('yest', name === 'yest'); $('fade').classList.remove('warm');
     const fast = (name === 'office' && G.fast) || (name === 'yest' && FREEZE == null); if (fast) $('fade').classList.add('on');
-    document.body.classList.toggle('office', name === 'office'); document.body.classList.toggle('room', name === 'room' || name === 'table'); $('phone').style.translate = ''; $('quote').className = ''; $('title').classList.remove('on'); $('quote').innerHTML = ''; $('line').classList.remove('on'); $('phone').classList.remove('dead'); $('lock').classList.remove('on'); kb(false); callUi(''); $('end').className = ''; $('end').querySelector('p').textContent = '여기서 엔딩으로 이어져요';
+    document.body.classList.toggle('office', name === 'office'); document.body.classList.toggle('room', name === 'room' || name === 'table'); $('phone').style.translate = ''; $('quote').className = ''; $('title').classList.remove('on'); $('quote').innerHTML = ''; $('line').classList.remove('on'); $('phone').classList.remove('dead'); $('lock').classList.remove('on'); kb(false); callUi(''); $('end').className = ''; $('next').classList.remove('on'); $('fade').classList.remove('slow'); document.body.classList.remove('ended'); $('end').querySelector('p').textContent = '여기서 엔딩으로 이어져요';
     $('noti').classList.remove('on'); $('ea').classList.remove('on'); phoneUp(false); sub(''); thread('♥');
     V.setScene(name, { parents: name === 'cross' || name === 'out' ? G.mom === 'call' : G.route === 'parents', item: G.item, end: G.honest >= 2 ? 1 : 2, clock: G.arr, lost: G.route === 'shelter' });
     if (road) { layout(name, 0); S.cars = carsOf(name, 0); if (name === 'store') S.x = 6; if (name === 'shut') S.x = -6; } setup(name); if (name !== 'room' && name !== 'table' && !fast) fade(false);
@@ -223,7 +223,7 @@ async function play(name) {
     for (;;) {
         await SCENE[name](); const next = nextOf(name);
         if (name === 'last' && G.route === 'home') return start('room'); if (name === 'last' && G.route === 'parents') return start('table');
-        if (['last', 'room', 'table'].includes(name)) { try { localStorage.setItem('lastride_seen_v2', '1'); } catch (e) {} LINK.finish(name === 'table' ? 4 : name === 'last' ? 3 : G.honest >= 2 ? 1 : 2, G.crash); try { localStorage.setItem('lastride_seen_v1', '1'); } catch (e) {} $('end').classList.add('on'); return; }
+        if (['last', 'room', 'table'].includes(name)) { $('end').classList.add('on'); return; }
         if (!ROAD.includes(name)) { await fade(true); return start(next); }
         depart(name, next); await until(() => S.d >= S.nd); arrive(next); name = next;                   // 화면을 한 번도 끄지 않고 다음 장면으로
     }
@@ -358,7 +358,7 @@ async function ending3() {
     phoneUp(true); await wait(1.4); noti('♥', E.last.he); buzz(); A.msg(); await wait(3.6); G.chat['♥'].push([E.last.he, 'he', { at: clock }]); $('noti').classList.remove('on'); $('line').classList.remove('on'); S.stat = E.last.stat; thread('♥'); await wait(2.2); // 지도는 1.2km 그대로인데 '다 왔어'
     S.unread = 1; await pickReply([{ label: E.last.me }]); await send(E.last.me, 1300); await wait(1.5); bat(1); await wait(7);                                        // '전송됨'에서 멈춤
     $('phone').classList.add('dead'); A.die(); ease({ fr: 1.1, pi: .85, nt: 1, cab: .08 }); await wait(5); await fade(true); await wait(0.8); A.hush(); await wait(2);
-    $('end').classList.add('dark'); await closing(E);
+    await closing(E, 3);
 }
 
 /* ───────── 엔딩 ①·② 그의 방: 창가에 앉은 자리에서 그대로 ───────── */
@@ -419,7 +419,7 @@ async function endingRoom() {
         await wait(1); tw({ phA: 0 }, .5); await wait(2.4); tw({ phB: 0 }, .5); tw({ off: 1.01 }, 3); await wait(3);
     }
     tw({ white: 1 }, 7); A.coda(); await wait(6.4); await fade(true, true); A.hush(); await wait(1.6);
-    $('quote').classList.add('ink'); await closing(E, arrived());
+    $('quote').classList.add('ink'); await closing(E, n, arrived());
 }
 const arrived = () => `${String(G.arr / 60 | 0).padStart(2, '0')}:${String(G.arr % 60).padStart(2, '0')} 도착 — 우리에게 남은 시간 ${1440 - G.arr}분`;
 /* ───────── 엔딩 ④ 본가 식탁: 내 자리에서 그대로. 부모님은 목소리와 '어느새 놓인 것'으로만 ───────── */
@@ -436,12 +436,20 @@ async function endingTable() {
     tw({ yaw: .06, pitch: -.60, fwd: .24 }, 5); await wait(2.4); A.dish(); await wait(6);                                    // 내 밥에 계란말이가 하나 더
     tw({ lamp: .30 }, .12); await wait(.3); tw({ lamp: .8 }, .1); await wait(.18); tw({ lamp: .35 }, .1); await wait(.5); tw({ lamp: 1 }, .5); await wait(2);  // 랜턴 불이 잦아들었다가 돌아옴
     tw({ yaw: 0, pitch: -.20, fwd: .02 }, 7); tw({ fr: .5 }, 6); await wait(4); tw({ white: 1 }, 7); A.coda(); await wait(6.4); await fade(true, true); A.hush(); await wait(1.6);
-    $('quote').classList.add('ink'); await closing(E, arrived());
+    $('quote').classList.add('ink'); await closing(E, 4, arrived());
 }
 const cam0 = () => innerWidth > innerHeight ? -.10 : 0;                         // 가로 화면은 폰에 가리지 않게 살짝 비켜 봄
-async function closing(E, extra) { // 마지막 문장 → 엔딩 이름
-    $('quote').innerHTML = ''; for (const q of E.quote) { const p = document.createElement('p'); p.textContent = q; $('quote').append(p); void p.offsetWidth; p.classList.add('on'); await wait(3.4); }
-    const e = $('end').querySelector('p'); e.textContent = `엔딩 ${E.num} ${E.name}`; if (extra) { const s = document.createElement('small'); s.textContent = extra; e.prepend(s); } $('end').classList.add('low'); await wait(1);
+async function closing(E, n, extra) { // 마지막 문장 → 까만 화면에 음악만 6초 → 맺음말 한 줄 → 누르면 그때 엔딩 이름·코인·힌트
+    LINK.finish(n, G.crash); for (const v of [1, 2]) try { localStorage.setItem('lastride_seen_v' + v, '1'); } catch (e) {} // 기록과 코인은 바로 보냄(여기서 나가도 안 잃게). 화면에는 누른 뒤에 보임
+    const q = $('quote'), line = t => { const p = document.createElement('p'); p.textContent = t; q.append(p); void p.offsetWidth; p.classList.add('on'); return p; }, e = $('end').querySelector('p');
+    q.innerHTML = ''; for (const t of E.quote) { line(t); await wait(3.4); } await wait(1.4);
+    q.classList.add('out'); await wait(1.4); $('fade').classList.add('slow'); $('fade').classList.remove('white'); await wait(3.6); q.className = 'last'; q.innerHTML = ''; await wait(6);
+    line(L.closing); await wait(3.2); await tapNext(); document.body.classList.add('ended');
+    e.textContent = `엔딩 ${E.num} ${E.name}`; if (extra) { const s = document.createElement('small'); s.textContent = extra; e.prepend(s); } $('end').classList.add('low', 'dark'); await wait(.9);
+}
+function tapNext() { // 화면 어디든 누르면(엔터·스페이스도) 이어짐. 저절로는 안 넘어감
+    return new Promise(ok => { const id = run, b = $('next'), go = () => { if (id !== run || !b.classList.contains('on')) return; b.classList.remove('on'); b.onclick = S.pick = null; ok(); };
+        b.firstChild.textContent = L.next; b.onclick = go; S.pick = go; b.classList.add('on'); b.focus({ preventScroll: true }); if (AUTO >= 0) go(); });
 }
 
 /* ───────── 운전 ───────── */
