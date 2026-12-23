@@ -17,7 +17,7 @@ const MIX = {
     last:   { wind: .95, howl: .8,  road: .45, heat: .35, hiss: 0,   hum: 0 }
 };
 const SONG = { // Love's Old Sweet Song(1884). 권리가 풀린 옛 녹음, 출처·권리 = docs/dev/commute/lastride-music-prompts.md
-    url: 'audio/song-' + (/[?&]song=2/.test(location.search) ? 'morgan-1904' : 'baker-1913') + '.mp3', coda: 'audio/song-trio-1911.mp3', // ?song=2 = 다른 가수와 비교
+    url: 'audio/song-baker-1913.mp3', coda: 'audio/song-trio-1911.mp3',
     vol: { city: .38, out: .28, cross: .24, bridge: .20 }, codaVol: .30 }; // 라디오: 장면이 갈수록 멀어지고, 다리에서 cut()으로 끊기면 끝 · coda: 엔딩 ①·②·④의 연주
 let ac, out, bed, fx, meter, N, L = null, cur = 'city', muted = false, hushed = false, radioUntil = 0, wip = -1, joint = 0, horn = 0, song = null, coda = null, simT = 0, boil = 0;
 try { muted = localStorage.getItem('lastride_muted_v1') === '1'; } catch (e) {}
@@ -55,7 +55,6 @@ function scene(n) {
     if (!song) { const g = gain(0, out); song = { g }; spin(song, SONG.url, filt('highpass', 380, .7, filt('lowpass', 3000, .8, g)), 0); }
 }
 /* 노래는 통째로 읽어 틀기(아이폰은 누르지 않은 때의 <audio> 재생을 막음). 끝나면 6초 쉬고 다시 */
-const singer = document.getElementById('singer'); if (singer && /morgan/.test(SONG.url)) singer.textContent = 'Corinne Morgan 1904';
 const load = u => fetch(u).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).then(b => new Promise((ok, no) => ac.decodeAudioData(b, ok, no))).catch(() => null);
 async function spin(o, url, to, gap) {
     const b = o.buf || (o.buf = await load(url)); if (!b || o.off) return; const s = o.src = ac.createBufferSource(); s.buffer = b; s.connect(to); o.t0 = ac.currentTime + gap; s.start(o.t0); s.onended = () => { if (!o.off && o === song) spin(o, url, to, 6); };
