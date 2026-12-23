@@ -249,19 +249,22 @@ export function createSmashFinish(scene, camera, fx, sfx) {
       <div class="tfl" style="position:absolute;inset:0;background:#f4d8ff;opacity:0"></div>`;
     ui.appendChild(tri);
     ui.tri = tri; ui.tv = tri.querySelector('.tv'); ui.tframe = tri.querySelector('.tframe'); ui.tfl = tri.querySelector('.tfl');
-    // 🤫 내가 블랙아웃을 당했을 때: 잠시 어두워지며 빛나는 동글이 안경 실루엣 + '쉿'
+    // 🤫 내가 블랙아웃을 당했을 때: 칠흑+진홍 비네트 + 눈 없는 동글이 안경 진홍 번쩍 + '쉿'
     const bo = document.createElement('div');
     bo.style.cssText = 'position:absolute;inset:0;display:none;font-family:"Black Han Sans",Jua,sans-serif;';
     bo.innerHTML = `
-      <div class="bov" style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,rgba(2,4,10,.32) 0%,rgba(2,4,10,.84) 72%,rgba(2,3,7,.96) 100%);opacity:0"></div>
-      <svg class="bogl" viewBox="0 0 220 92" style="position:absolute;left:50%;top:36%;width:min(38vh,56vw);height:auto;transform:translate(-50%,-50%);opacity:0;filter:drop-shadow(0 0 18px rgba(170,225,255,.95))">
-        <circle cx="62" cy="46" r="30" fill="rgba(220,242,255,.22)" stroke="#ffffff" stroke-width="4.5"/>
-        <circle cx="158" cy="46" r="30" fill="rgba(220,242,255,.22)" stroke="#ffffff" stroke-width="4.5"/>
-        <path d="M92 44 Q110 34 128 44" fill="none" stroke="#ffffff" stroke-width="4.5"/>
-        <line x1="48" y1="28" x2="72" y2="62" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".82"/>
-        <path d="M44 26 L48 12 L52 26 L66 30 L52 34 L48 48 L44 34 L30 30 Z" fill="#ffffff"/>
+      <div class="bov" style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,rgba(28,0,8,.34) 0%,rgba(6,0,3,.88) 70%,rgba(2,0,2,.98) 100%);box-shadow:inset 0 0 22vh rgba(228,0,43,.58);opacity:0"></div>
+      <svg class="bogl" viewBox="0 0 220 96" style="position:absolute;left:50%;top:37%;width:min(40vh,58vw);height:auto;transform:translate(-50%,-50%);opacity:0;filter:drop-shadow(0 0 20px rgba(228,0,43,.95))">
+        <defs><linearGradient id="finBoL" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff"/><stop offset="50%" stop-color="#c6ccd4"/><stop offset="100%" stop-color="#140208"/></linearGradient></defs>
+        <circle cx="62" cy="48" r="30" fill="url(#finBoL)" stroke="#ffffff" stroke-width="4.5"/>
+        <circle cx="158" cy="48" r="30" fill="url(#finBoL)" stroke="#ffffff" stroke-width="4.5"/>
+        <path d="M92 46 Q110 36 128 46" fill="none" stroke="#ffffff" stroke-width="4.5"/>
+        <line x1="48" y1="30" x2="72" y2="64" stroke="#fff" stroke-width="6.5" stroke-linecap="round" opacity=".92"/>
+        <line x1="144" y1="30" x2="168" y2="64" stroke="#fff" stroke-width="6.5" stroke-linecap="round" opacity=".92"/>
+        <path d="M44 26 L48 10 L52 26 L68 30 L52 34 L48 50 L44 34 L28 30 Z" fill="#ff2448"/>
+        <circle cx="48" cy="30" r="5" fill="#ffffff"/>
       </svg>
-      <div class="bosh" style="position:absolute;left:50%;top:62%;transform:translate(-50%,-50%);font-size:min(6.4vh,9vw);color:#ffffff;letter-spacing:.2em;text-shadow:0 0 20px rgba(170,225,255,.95);opacity:0;white-space:nowrap">쉿</div>`;
+      <div class="bosh" style="position:absolute;left:50%;top:62%;transform:translate(-50%,-50%);font-size:min(6.4vh,9vw);color:#ffffff;letter-spacing:.2em;text-shadow:0 0 22px #e4002b,0 0 40px rgba(228,0,43,.85);opacity:0;white-space:nowrap">쉿</div>`;
     ui.appendChild(bo);
     ui.bo = bo; ui.bov = bo.querySelector('.bov'); ui.bogl = bo.querySelector('.bogl'); ui.bosh = bo.querySelector('.bosh');
     return ui;
@@ -424,45 +427,57 @@ export function createSmashFinish(scene, camera, fx, sfx) {
     return m;
   });
 
-  // 🤫 소품: 상대 위만 '탁! 탁! 탁!' 꺼지는 어두운 원통 막 + 깜빡이는 흰 눈 2개 + 땀방울
+  // 🤫 소품: 상대 위만 '탁! 탁! 탁!' 꺼지는 칠흑 원통 + 눈 없는 반사 동글이 안경 + 진홍 수평 균열
   const boRoot = new THREE.Group();
   boRoot.visible = false;
   root.add(boRoot);
   const boShadeMat = new THREE.MeshBasicMaterial({
-    color: '#02040a', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide,
+    color: '#030003', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide,
   });
   const boShade = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.85, 2.25, 24, 1, true).translate(0, 1.125, 0), boShadeMat);
   boShade.renderOrder = 10;
   boRoot.add(boShade);
-  const boFloorMat = new THREE.MeshBasicMaterial({ color: '#02040a', transparent: true, opacity: 0, depthWrite: false });
+  const boFloorMat = new THREE.MeshBasicMaterial({ color: '#030003', transparent: true, opacity: 0, depthWrite: false });
   const boFloor = new THREE.Mesh(new THREE.CircleGeometry(1.15, 28), boFloorMat);
   boFloor.rotation.x = -Math.PI / 2;
   boFloor.position.y = 0.01;
   boRoot.add(boFloor);
-  const boEyesTex = canvasTex(128, 64, (g) => {
-    g.clearRect(0, 0, 128, 64);
-    g.fillStyle = '#ffffff';
-    g.beginPath(); g.ellipse(42, 32, 13, 18, 0, 0, Math.PI * 2); g.fill();
-    g.beginPath(); g.ellipse(86, 32, 13, 18, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#182436';
-    g.beginPath(); g.arc(42, 33, 5.5, 0, Math.PI * 2); g.fill();
-    g.beginPath(); g.arc(86, 33, 5.5, 0, Math.PI * 2); g.fill();
+  const boEyesTex = canvasTex(256, 112, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    const cy = h * 0.54, r = 34, lx = w * 0.5 - 48, rx = w * 0.5 + 48;
+    for (const x of [lx, rx]) {
+      const lg = g.createLinearGradient(x - r, cy - r, x + r, cy + r);
+      lg.addColorStop(0, '#ffffff'); lg.addColorStop(0.45, '#c6ced8'); lg.addColorStop(1, '#18030a');
+      g.fillStyle = lg; g.beginPath(); g.arc(x, cy, r, 0, Math.PI * 2); g.fill();
+      g.save(); g.beginPath(); g.arc(x, cy, r - 2, 0, Math.PI * 2); g.clip();
+      g.translate(x, cy); g.rotate(-0.56);
+      g.fillStyle = 'rgba(255,255,255,0.95)'; g.fillRect(-14, -r * 1.2, 12, r * 2.4);
+      g.restore();
+      g.strokeStyle = '#ffffff'; g.lineWidth = 4; g.beginPath(); g.arc(x, cy, r, 0, Math.PI * 2); g.stroke();
+    }
+    g.strokeStyle = '#ffffff'; g.lineWidth = 4;
+    g.beginPath(); g.moveTo(lx + r, cy - 2); g.quadraticCurveTo(w * 0.5, cy - 12, rx - r, cy - 2); g.stroke();
+    // 진홍 십자 섬광
+    g.fillStyle = '#ff2448';
+    const sx = lx - 12, sy = cy - 14;
+    g.beginPath();
+    g.moveTo(sx, sy - 24); g.lineTo(sx + 4, sy - 4); g.lineTo(sx + 26, sy); g.lineTo(sx + 4, sy + 4);
+    g.lineTo(sx, sy + 24); g.lineTo(sx - 4, sy + 4); g.lineTo(sx - 26, sy); g.lineTo(sx - 4, sy - 4);
+    g.closePath(); g.fill();
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(sx, sy, 4.5, 0, Math.PI * 2); g.fill();
   });
   const boEyes = new THREE.Sprite(new THREE.SpriteMaterial({ map: boEyesTex, transparent: true, depthWrite: false, depthTest: false }));
-  boEyes.renderOrder = 14;
+  boEyes.renderOrder = 15;
   boRoot.add(boEyes);
-  const boSweatTex = canvasTex(64, 96, (g) => {
-    g.fillStyle = '#8ad8ff';
-    g.strokeStyle = '#ffffff';
-    g.lineWidth = 4;
-    g.beginPath();
-    g.moveTo(32, 10);
-    g.bezierCurveTo(56, 48, 56, 82, 32, 82);
-    g.bezierCurveTo(8, 82, 8, 48, 32, 10);
-    g.fill(); g.stroke();
+  const boSweatTex = canvasTex(256, 64, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, w, 0);
+    gr.addColorStop(0, 'rgba(228,0,43,0)'); gr.addColorStop(0.22, 'rgba(228,0,43,0.95)');
+    gr.addColorStop(0.5, '#ffffff'); gr.addColorStop(0.78, 'rgba(228,0,43,0.95)'); gr.addColorStop(1, 'rgba(228,0,43,0)');
+    g.fillStyle = gr;
+    g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w / 2, h * 0.24); g.lineTo(w, h / 2); g.lineTo(w / 2, h * 0.76); g.closePath(); g.fill();
   });
-  const boSweat = new THREE.Sprite(new THREE.SpriteMaterial({ map: boSweatTex, transparent: true, depthWrite: false, depthTest: false }));
-  boSweat.renderOrder = 15;
+  const boSweat = new THREE.Sprite(new THREE.SpriteMaterial({ map: boSweatTex, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+  boSweat.renderOrder = 14;
   boRoot.add(boSweat);
 
   let cur = null;
@@ -960,19 +975,17 @@ export function createSmashFinish(scene, camera, fx, sfx) {
     boShadeMat.opacity = shadeOp * 0.9;
     boFloorMat.opacity = shadeOp * 0.72;
 
-    // 어둠 속 흰 눈 2개 깜빡임 + 파란 땀방울
+    // 어둠 속 진홍 수평 균열 + 눈 없는 반사 동글이 안경 번쩍!
     const inDark = e >= BO.off[2] && e < BO.on;
-    boEyes.visible = !c.me && inDark;
-    boSweat.visible = !c.me && inDark && e >= 0.44;
-    if (boEyes.visible) {
-      const blink = (e >= BO.blink[0] && e < BO.blink[0] + 0.08) || (e >= BO.blink[1] && e < BO.blink[1] + 0.08);
-      boEyes.position.set(0, 1.08, 0);
-      boEyes.scale.set(0.28, blink ? 0.025 : 0.14, 1);
-    }
-    if (boSweat.visible) {
-      const drop = lin(e, 0.44, BO.on);
-      boSweat.position.set(0.22, 1.24 - drop * 0.09, 0);
-      boSweat.scale.set(0.085, 0.125, 1);
+    boEyes.visible = boSweat.visible = !c.me && inDark;
+    if (inDark) {
+      const k = ease(lin(e, BO.off[2], BO.off[2] + 0.16));
+      boSweat.position.set(0, 1.12, 0);
+      boSweat.scale.set(1.15 * k, 0.24 * k, 1);
+      boSweat.material.opacity = 0.9 * k;
+      boEyes.position.set(0, 1.14, 0);
+      boEyes.scale.set(0.54 * k, 0.236 * k, 1);
+      boEyes.material.opacity = k;
     }
     // 불 켜지면 이미 털썩 주저앉아 있음!
     const recover = 1 - lin(e, c.D - 0.25, c.D);
@@ -984,8 +997,8 @@ export function createSmashFinish(scene, camera, fx, sfx) {
     if (e >= BO.on && !c.sat) {
       c.sat = true;
       fx.hit((emit) => {
-        emit({ tex: 'ring', n: 1, color: '#e6f6ff', size: 0.1, grow: 6.5, life: 0.35, speed: 0, up: 0, add: true });
-        emit({ tex: 'puff', n: 6, color: '#dce6f2', size: 0.075, grow: 2.2, life: 0.55, speed: 0.85, up: 0.2, drag: 3, alpha: 0.6 });
+        emit({ tex: 'ring', n: 1, color: '#ff2448', size: 0.1, grow: 7.2, life: 0.36, speed: 0, up: 0, add: true });
+        emit({ tex: 'puff', n: 6, color: '#2a0810', size: 0.075, grow: 2.2, life: 0.55, speed: 0.85, up: 0.2, drag: 3, alpha: 0.6 });
       }, [p.x, 0.08, p.z], 2);
     }
     // 내 화면: 잠시 어두워지며 빛나는 동글이 안경 실루엣 + '쉿'

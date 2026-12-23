@@ -28,7 +28,7 @@ export const CUT_INFO = {
   neon: { name: '🌃 네온 러시', band: ['#160730', '#ff38b8', '#42f0ff'] }, // 장면은 smashCutNeon.js
   meteor: { name: '☄️ 별의 심판', band: ['#160528', '#a428ff', '#ff6a22'] }, // 장면은 smashCutMeteor.js
   triangle: { name: '△ 결계 : 삼위일체', band: ['#130528', '#9333ea', '#e9b3ff'] }, // 장면은 smashCutTriangle.js
-  blackout: { name: '🤫 블랙아웃', band: ['#04060c', '#101828', '#d8f1ff'] }, // 장면은 smashCutBlackout.js
+  blackout: { name: '🤫 블랙아웃', band: ['#050103', '#9e0020', '#ff2448'] }, // 장면은 smashCutBlackout.js
 };
 
 const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
