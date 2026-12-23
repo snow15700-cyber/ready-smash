@@ -70,7 +70,7 @@ const bootMat = new THREE.MeshLambertMaterial({ color: 0xd8483f }), steelMat = n
 export const LIFT = 0.07; // 날 높이만큼 몸을 올림
 export function addBlades(group) {
   const b = new THREE.Group(); b.name = 'skate';
-  bladeGeo.forEach((geo, i) => b.add(new THREE.Mesh(geo, i % 2 ? steelMat : bootMat)));
+  bladeGeo.forEach((geo, i) => { const m = new THREE.Mesh(geo, i % 2 ? steelMat : bootMat); m.userData.keepOp = true; b.add(m); }); // keepOp = 모두가 같이 쓰는 재질이라 한 사람이 흐려져도 그대로
   b.visible = false; group.add(b);
   return b;
 }

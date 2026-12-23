@@ -54,6 +54,10 @@ export function cleanCar(m) {
   }
   return b;
 }
+// 길가에 세워 둔 차 'cs' { x, z, y, c } (없앰 = 빈 것) → { x, z, yaw, id } | null · standBody = 가만히 선 몸
+export const packStand = (p) => (p ? { x: cm(p.x), z: cm(p.z), y: Math.round(Math.atan2(Math.sin(p.yaw), Math.cos(p.yaw)) * 1000), c: p.id } : {});
+export function cleanStand(m) { const b = m && m.c != null ? cleanCar({ x: m.x, z: m.z, y: m.y, c: m.c, v: 0, u: 0, b: 0, s: 0 }) : null; return b && { x: b.x, z: b.z, yaw: b.yaw, id: b.id }; }
+export const standBody = (p) => ({ x: p.x, z: p.z, yaw: p.yaw, v: 0, turn: 0, stop: 0, brakeOn: false, k: NONE, run: null });
 // 받은 몸이 달릴 줄을 만듦 (wb·half를 넣은 뒤 한 번)
 export function startCar(b, wb, half) {
   b.wb = wb; b.half = half; const g = b.go; b.go = null; if (!g) return b;
