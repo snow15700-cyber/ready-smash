@@ -5,3 +5,4 @@ dist
 .vercel
 *.png
 !public/icons/*.png
+__pycache__
