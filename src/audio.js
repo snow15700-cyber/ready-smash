@@ -4,6 +4,8 @@ import meowShortUrl from './sounds/meow-short.mp3?url';
 import meowLongUrl from './sounds/meow-long.mp3?url';
 import siuUrl from './sounds/siu.mp3?url';
 import hornUrl from './sounds/ship-horn.mp3?url';
+import boHitUrl from './sounds/blackout-hit.mp3?url';
+import boCutUrl from './sounds/blackout-cut.mp3?url';
 import { playGenreBars } from './games/fishing/rhythm.js'; // 감정표현 22 배경 음악 // 😎 감정표현 17 SIUUUUUU 외침 녹음 (사용자가 준 파일, 12/3)
 let ctx = null;
 let master, dryBus, revSend, noiseBuf;
@@ -653,7 +655,7 @@ export function playRoar(pos) {
 // 🐱 고양이 '야옹' (cats.md): 녹음 2개(src/sounds/meow-*.mp3, 출처는 cats.md)
 // kind: 'hi' 짧은 '냥?'(누를 때·비빌 때·마중) | 'happy' 긴 '냐아앙~'(밥 먹고). voice = 재생 빠르기 배수(고양이마다 목소리 높이, models.js COATS.meow)
 // 내가 한 일에 대한 대답이라 거리와 상관없이 같은 크기(광장 카메라가 멀어도 들리게). 파일은 처음 소리를 켤 때 한 번 받아 둠(합쳐 약 15KB)
-const MEOW_URL = { hi: meowShortUrl, happy: meowLongUrl, siu: siuUrl, horn: hornUrl }; // siu = 감정표현 녹음 · horn = 🐋 대어잡이 배 경적 녹음 (같이 받아 둠)
+const MEOW_URL = { hi: meowShortUrl, happy: meowLongUrl, siu: siuUrl, horn: hornUrl, boHit: boHitUrl, boCut: boCutUrl }; // siu·horn·boHit·boCut 함께 미리 받아 둠
 const meowBuf = {};
 function loadMeows() {
   for (const [k, url] of Object.entries(MEOW_URL)) {
@@ -661,6 +663,18 @@ function loadMeows() {
     meowBuf[k] = fetch(url).then((r) => r.arrayBuffer()).then((b) => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))) // 옛 사파리는 콜백 방식만
       .then((buf) => (meowBuf[k] = buf)).catch(() => (meowBuf[k] = null));
   }
+}
+function playSample(key, out, when, gain = 1, offset = 0) {
+  const buf = meowBuf[key];
+  if (!(buf instanceof AudioBuffer)) { if (!buf) loadMeows(); return false; }
+  if (offset >= buf.duration) return true;
+  const s = ctx.createBufferSource();
+  s.buffer = buf;
+  const g = ctx.createGain();
+  g.gain.value = gain;
+  s.connect(g).connect(out);
+  s.start(when, offset);
+  return true;
 }
 export function playMeow(kind = 'hi', voice = 1) {
   if (!ctx) return;
@@ -817,10 +831,10 @@ export function playSmashLaunch(pos, when, look = 'fire') {
     mode(out, t, 587.3, 0.16, 0.4); mode(out, t, 880, 0.14, 0.42); mode(out, t, 1174.7, 0.12, 0.45);
     crackle(out, t + 0.01, 16, 0.18, 2800, 8800, 0.26, 'highpass');
   }
-  if (look === 'blackout') { // 🤫 스포트라이트 '탁!' + 서늘한 유리 잔향 + 저음 쿵
-    tick(out, t, 3400, 3, 0.5, 0.008);
-    mode(out, t, 46, 0.82, 0.28, 0.42);
-    mode(out, t + 0.01, 2637, 0.12, 0.42); mode(out, t + 0.02, 3951, 0.07, 0.36);
+  if (look === 'blackout') { // 🤫 타격시: 시네마틱 임팩트 음원(blackout-hit.mp3)만 깔끔하게 재생
+    if (playSample('boHit', out, t, 0.95)) return;
+    mode(out, t, 46, 0.8, 0.28, 0.42); // 음원 로딩 전 예외 대비 최소 저음
+    return;
   }
   if (look === 'bolt') { // 지지직 '파직!'
     const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(2600, t); o.frequency.exponentialRampToValueAtTime(120, t + 0.18);
@@ -1009,36 +1023,20 @@ export function playSmashCut(kind, pos, e0 = 0, D = 3) {
     }
     noise(D - 0.68, 3000, 500, 0.2, 0.15); // 탁구대로 돌아옴
   }
-  if (kind === 'blackout') { // 시간표 = smashCutBlackout.js WT_K v3 (arena 0.14 · off [0.36,0.54,0.72] · cutin 0.80 · glint 1.15 · tear 1.65)
-    // 0.14 히트스톱 직후 적막한 저음
-    { const t = at2(0.14); if (t != null) mode(out, t, 72, 0.32, 0.16, 0.36); }
-    // 0.36 · 0.54 · 0.72 경기장 3컷 스냅 차단기 '탁! · 탁! · 쿵!'
-    [[0.36, 2600, 146], [0.54, 2000, 102], [0.72, 1300, 52]].forEach(([e, hf, lf], i) => {
+  if (kind === 'blackout') { // 시간표 = smashCutBlackout.js WT_K v3 (off [0.36,0.54,0.72] · cutin 0.80 · glint 1.15 · tear 1.65)
+    // 0.36 · 0.54 · 0.72 경기장 3컷 스냅 차단기 '탁 · 탁 · 쿵'
+    [[0.36, 2500, 130], [0.54, 1950, 92], [0.72, 1350, 56]].forEach(([e, hf, lf], i) => {
       const t = at2(e);
       if (t != null) {
-        tick(out, t, hf, 3.4, 0.48 + i * 0.08, 0.009);
-        mode(out, t + 0.005, lf, 0.4 + i * 0.14, 0.12 + i * 0.05, 0.42);
+        tick(out, t, hf, 3.4, 0.42 + i * 0.06, 0.008);
+        mode(out, t + 0.004, lf, 0.32 + i * 0.1, 0.1 + i * 0.03, 0.4);
       }
     });
-    // 0.80 사선 애니 컷인 베어짐('슈악!') + 낮은 진홍 드론
-    { const t = at2(0.80); if (t != null) burst(out, t, { type: 'bandpass', f: 1400, f2: 4200, q: 1.1, amp: 0.42, a: 0.004, d: 0.2, sweep: 0.18 }); }
-    sweep(0.82, 60, 46, 0.8, 0.17, 'sawtooth');
-    // 1.15 왼쪽 안경알 '메가네 키란' '칭—!' (날카로운 유리 + 금속 배음)
-    { const t = at2(1.15); if (t != null) { mode(out, t, 2960, 0.24, 0.62); mode(out, t + 0.015, 4435, 0.15, 0.52); mode(out, t + 0.03, 5920, 0.09, 0.42); } }
-    // 1.65 흑섬식 먹물·진홍 번개 균열 '쩍—! 콰앙!'
-    {
-      const t = at2(1.65);
-      if (t != null) {
-        tick(out, t, 3900, 2.6, 0.68, 0.01);
-        burst(out, t, { type: 'bandpass', f: 1300, f2: 5800, q: 0.9, amp: 0.68, a: 0.002, d: 0.3, sweep: 0.24 });
-        crackle(out, t + 0.02, 24, 0.32, 2200, 8800, 0.32, 'highpass');
-        mode(out, t, 36, 1.0, 0.48, 0.36);
-        mode(out, t + 0.01, 1760, 0.16, 0.48);
-        mode(out, t + 0.02, 2637, 0.12, 0.44);
-      }
-    }
-    // 탁구대 조명 스냅 복귀 '탁!'
-    { const t = at2(D - 0.62); if (t != null) { tick(out, t, 2800, 3, 0.36, 0.01); mode(out, t, 660, 0.1, 0.2); } }
+    // 0.80 컷신 전용 음원(blackout-cut.mp3): 0.80~1.65 패닝 스윕 → 1.65 흑섬 임팩트 정타!
+    const cutStart = base + 0.80;
+    playSample('boCut', out, Math.max(ctx.currentTime, cutStart), 0.95, Math.max(0, e0 - 0.80));
+    // 1.15 왼쪽 안경알 번쩍 '칭!' (가벼운 유리 배음만)
+    { const t = at2(1.15); if (t != null) { mode(out, t, 2960, 0.16, 0.45); mode(out, t + 0.015, 4435, 0.09, 0.36); } }
   }
 }
 
@@ -1108,15 +1106,12 @@ export function playSmashFinish(kind, pos) {
     [1318, 1568, 1976, 1568].forEach((f, i) => mode(out, s + 0.14 + i * 0.14, f, 0.08, 0.18)); // 기절 별 띠링링
     mode(out, s + 0.1, 68, 0.5, 0.18, 0.4); // 털썩
   }
-  if (kind === 'blackout') { // 스포트라이트 '탁! 탁! 탁!' 꺼짐 → 눈 깜빡임 → 점등(이미 털썩!)
+  if (kind === 'blackout') { // 3컷 소등 '탁 · 탁 · 쿵' + 암전 임팩트(blackout-hit.mp3)
     [[0.06, 2300, 120], [0.18, 1850, 92], [0.3, 1450, 64]].forEach(([e, hf, lf], i) => {
-      tick(out, t + e, hf, 3, 0.36 + i * 0.05, 0.008);
-      mode(out, t + e + 0.005, lf, 0.3 + i * 0.08, 0.12, 0.4);
+      tick(out, t + e, hf, 3, 0.34 + i * 0.04, 0.008);
+      mode(out, t + e + 0.004, lf, 0.26 + i * 0.06, 0.1, 0.4);
     });
-    mode(out, t + 0.58, 1480, 0.08, 0.12); // 깜빡
-    mode(out, t + 0.88, 1568, 0.08, 0.12);
-    tick(out, t + 1.18, 3000, 3, 0.42, 0.009); // 점등 '탁!'
-    mode(out, t + 1.2, 68, 0.5, 0.18, 0.4); // 털썩
+    playSample('boHit', out, t + 0.3, 0.85);
   }
   if (kind === 'winter') {
     crackle(out, t, 34, 0.28, 2500, 9000, 0.28, 'highpass'); // 쩌저적 얼어붙음
