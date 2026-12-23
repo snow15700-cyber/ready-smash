@@ -66,6 +66,8 @@ export function joinRoom(code, me, handlers, { listen = false, rtc = false, chan
       if (p2p) { payload = p2p.stamp(payload); p2p.sendDirect(payload); }
       base.send(payload);
     },
+    // 한 사람에게 직접 길로만 (서버 메시지 0건). 직접 길이 안 열려 있으면 false — 안 가도 되는 소식(시계 맞추기, ui/room.js pingHost)만
+    sendTo(id, payload) { return !!p2p?.sendTo(id, tagFrom ? { from: me.id, ...payload } : payload); },
     leave() { p2p?.close(); p2p = null; base.leave(); },
     setHandlers(nh) { h = nh; },
     members: () => last,
@@ -260,6 +262,11 @@ function makeP2P(myId, sig, deliver, onDirect, ready = null) {
     sendDirect(payload) {
       const txt = JSON.stringify(payload);
       for (const p of peers.values()) if (p.dc?.readyState === 'open') try { p.dc.send(txt); } catch { /* 서버 길로도 가니까 괜찮음 */ }
+    },
+    sendTo(id, payload) {
+      const dc = peers.get(id)?.dc;
+      if (dc?.readyState !== 'open') return false;
+      try { dc.send(JSON.stringify(payload)); return true; } catch { return false; }
     },
     // 처음 받는 소식이면 true. 두 길 모두 순서대로 오므로 번호가 조금씩 엇갈릴 뿐이라 최근 것만 기억
     fresh(m) {
