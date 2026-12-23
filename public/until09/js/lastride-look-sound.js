@@ -137,6 +137,9 @@ const api = {
         thump: () => { thump(.22 * k, 48); burst('lowpass', 520, .7, .32 * k, .01, .9, 0, 120, 1); burst('highpass', 1800, .6, .035 * k, .10, 1.1, .1); } // 눈과 지붕이 '쿵' + 눈가루
     })[id]()),
     die: on(() => tone('sine', 440, 220, .03, .01, .35)),
+    knock: on(() => { for (const k of [0, .34, .68]) { thump(.15, 92, k); burst('bandpass', 1250, 1.6, .13, .001, .16, k + .004); burst('bandpass', 2700, 4, .035, .004, .30, k + .02); } }), // 셔터 '쾅쾅쾅' + 철판 떨림
+    warn: on(() => { for (const k of [0, .42, .84]) tone('triangle', 1040, 0, .040, .006, .16, k); }), // 계기판 경고음
+    plow: on(k => { burst('lowpass', 620, .7, .20 * k, .04, .42, 0, 180, 1); burst('highpass', 1500, .5, .028 * k, .05, .40); thump(.09 * k, 54, .05); }), // 눈 둔덕을 '퍽' 밀고 감
     stall: on(() => { for (let i = 0; i < 6; i++) thump(.07 - i * .009, 48 - i * 3, i * (.17 + i * .03)); }),                                                                                                             // 시동이 꺼지며 털털
     hush: () => { if (!L) return; hushed = true; glide(out.gain, 0, 1.2); },
     scene, update, start,

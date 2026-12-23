@@ -13,6 +13,14 @@ const BASE = { room: 23 * 60 + 40, table: 23 * 60 + 40, yest: 19 * 60 + 50, offi
 /* ───────── 이어지는 값 ───────── */
 let G, S, run = 0;
 /* 폰의 길 안내 띠: 엔딩에 나오는 '남은 시간'과 같은 숫자(마지막 길을 달리는 2분 포함) */
+/* 대피소 길의 위치 공유 띠: 내 문자를 보고 집을 나선 그의 점. 34분 뒤 길에서 멈추고 다시는 안 움직임 */
+const KM = { all: 17.2, he: 2.2, me: { cross: [0, 0], bridge: [3.6, 7.8], shut: [8.4, 9], store: [10.2, 10.8], last: [11.2, 12.6] } }, STUCK = 34; // 17.2 = 떠날 때 둘 사이 거리 · 셔터 앞 6.0 · 편의점 4.2 · 차가 멈춘 곳 2.4 (엔딩 ③의 지도로 이어짐)
+const hhmm = m => `${m / 60 | 0}:${String(m % 60).padStart(2, '0')}`, long = n => n < 60 ? `${n}분` : `${n / 60 | 0}시간${n % 60 ? ` ${n % 60}분` : ''}`, shutAt = () => G.goAt + 5, stuckFor = () => mins() - G.goAt - STUCK;
+function locate() {
+    const k = KM.me[S.name], L2 = S.lapse, f = L2 ? Math.min(1, (S.d - L2.a) / (L2.b - L2.a)) : 0, p = S.name === 'last' ? (S.d - S.d0) / (S.mk.wall - 4 - S.d0) : P(), to = L2 && KM.me[S.bl.to], me = to ? k[1] + (to[0] - k[1]) * f : k[0] + (k[1] - k[0]) * Math.max(0, Math.min(1, p));
+    const m = L2 ? L2.m + (L2.to - L2.m) * f : mins(), n = stuckFor(), he = KM.he * Math.max(0, Math.min(1, (m - G.goAt) / STUCK)), t = n > 0 ? long(n) + '째 같은 자리' : '이동 중';
+    $('loc-k').textContent = (KM.all - me - he).toFixed(1) + 'km'; if ($('loc-s').textContent !== t) $('loc-s').textContent = t; $('loc').classList.toggle('still', n > 0); $('loc-h').style.left = he / KM.all * 100 + '%'; $('loc-m').style.left = (1 - me / KM.all) * 100 + '%';
+}
 const etaMin = () => Math.min(1430, BASE.last + 2 + G.pen);
 function eta(bump) { const m = etaMin(); $('eta-a').textContent = `${m / 60 | 0}:${String(m % 60).padStart(2, '0')}`; $('eta-b').textContent = 1440 - m; if (bump) { $('eta').classList.remove('bump'); void $('eta').offsetWidth; $('eta').classList.add('bump'); } }
 /* 이번 판의 대화 벌(0~4): 섞은 순서대로 하나씩, 다섯 벌을 다 볼 때까지 안 겹침. ?talk=1~5로 골라 보기 */
@@ -193,7 +201,7 @@ const T = () => S.t - S.t0, P = () => (S.d - S.d0) / (S.stop - S.d0);          /
 const carsOf = (n, at) => (typeof DRIVE[n] === 'function' ? DRIVE[n]() : DRIVE[n]).map(c => ({ ...c, d: c.d + at, ph: Math.random() * 6.3, bs: 4.5 + Math.random() * 1.5 }));
 function layout(name, at) { // 이 장면이 시작하는 자리(at)에서 멈출 곳·앞에 보일 것을 놓음
     S.d0 = at; S.t0 = S.t; S.stop = S.stopZ = at + TAKE[name]; const [gap, seam] = JOIN[name] || [0, 0], next = nextOf(name), M = S.mk;
-    if (name === 'cross') M.gate = S.stop + 23; if (name === 'out') M.gate = S.stop + gap + TAKE.cross + 23; const put = (n, stop) => { if (n === 'shut') M.shut = stop + 12; if (n === 'store') M.shop = stop + 11; if (n === 'last' || n === 'yest') M.home = stop + 27; };
+    if (name === 'cross') M.gate = S.stop + 23; if (name === 'out') M.gate = S.stop + gap + TAKE.cross + 23; const put = (n, stop) => { if (n === 'shut') M.shut = stop + 12; if (n === 'store') M.shop = stop + 11; if (n === 'last' || n === 'yest') M.home = stop + 27; if (n === 'last' && G.route === 'shelter') M.wall = stop - TAKE.last + 172; };
     if (name === 'yest') S.segs = [{ name: 'city', from: -1e6, to: S.stop + 8 }, { name: 'last', from: S.stop + 8, to: 1e6 }];
     put(name, S.stop); if (next && TAKE[next]) put(next, S.stop + gap + TAKE[next]);
     const g = S.segs[S.segs.length - 1]; if (g && g.name !== name && name !== 'yest') g.name = name; if (!g) S.segs.push({ name, from: -1e6, to: 1e6 }); if (seam) { S.segs[S.segs.length - 1].to = S.stop + seam; S.segs.push({ name: next, from: S.stop + seam, to: 1e6 }); }
@@ -204,7 +212,7 @@ function setup(name) { // 폰·차선·신호
     if (name === 'cross') S.lane = 1; if (name === 'store') S.lane = 3; if (name === 'shut') S.lane = 0; if (name === 'last') S.lane = 1;
     bat(SIG[name][1]); $('sig').dataset.n = SIG[name][0]; $('spots').innerHTML = ''; document.body.classList.remove('spot'); $('opts').innerHTML = ''; setDraft(''); $('sendb').classList.remove('ask'); $('reply').classList.remove('on'); $('hint').classList.toggle('off', !S.signal || !!G.told);
     document.querySelectorAll('[data-scene]').forEach(b => b.classList.toggle('sel', b.dataset.scene === name));
-    $('phone').classList.toggle('nav', ['city', 'out', 'cross'].includes(name) || (['bridge', 'store', 'last'].includes(name) && G.route !== 'shelter')); $('eta').classList.remove('bump'); eta(); A.scene(name); wait(7).then(() => { if (S.signal) { G.told = 1; $('hint').classList.add('off'); } });
+    $('phone').classList.toggle('nav', ['city', 'out', 'cross'].includes(name) || (['bridge', 'store', 'last'].includes(name) && G.route !== 'shelter')); $('phone').classList.toggle('loc', G.route === 'shelter' && name !== 'cross' && ROAD.indexOf(name) > 2); $('eta').classList.remove('bump'); eta(); A.scene(name); wait(7).then(() => { if (S.signal) { G.told = 1; $('hint').classList.add('off'); } });
 }
 async function start(name) { // 처음부터 새로 엶(단추·프롤로그·엔딩)
     run++; const road = ROAD.includes(name) || name === 'yest', still = !road;
@@ -216,6 +224,7 @@ async function start(name) { // 처음부터 새로 엶(단추·프롤로그·�
     document.body.classList.toggle('office', name === 'office'); document.body.classList.toggle('room', name === 'room' || name === 'table'); $('phone').style.translate = ''; $('quote').className = ''; $('title').classList.remove('on'); $('quote').innerHTML = ''; $('line').classList.remove('on'); $('phone').classList.remove('dead'); $('lock').classList.remove('on'); kb(false); callUi(''); $('end').className = ''; $('next').classList.remove('on'); $('fade').classList.remove('slow'); document.body.classList.remove('ended'); $('end').querySelector('p').textContent = '여기서 엔딩으로 이어져요';
     $('noti').classList.remove('on'); $('ea').classList.remove('on'); phoneUp(false); sub(''); thread('♥');
     V.setScene(name, { parents: name === 'cross' || name === 'out' ? G.mom === 'call' : G.route === 'parents', item: G.item, end: G.honest >= 2 ? 1 : 2, clock: G.arr, lost: G.route === 'shelter' });
+    if (!G.goAt) G.goAt = BASE.cross; if (road) V.paper(hhmm(shutAt()));
     if (road) { layout(name, 0); S.cars = carsOf(name, 0); if (name === 'store') S.x = 6; if (name === 'shut') S.x = -6; } setup(name); if (name !== 'room' && name !== 'table' && !fast) fade(false);
     play(name);
 }
@@ -290,29 +299,32 @@ const SCENE = {
         sub(L.crossroad.radio, 'radio', 6); A.radio(6); A.alert(); await until(() => S.v < 0.05 && S.stop - S.d < 1); await wait(0.6); sub(''); phoneUp(true); await wait(1.2); await disaster('state'); phoneUp(false); await wait(0.9);
         const can = L.crossroad.options.filter(o => !o.requireMomCall || G.mom === 'call'), id = { shelter: 0, home: 1, parents: 2 };
         const s = await pickSpot(can.map(o => ({ key: id[o.id], label: o.label, o })), k => V.drawSign(G.mom === 'call', k)); V.drawSign(G.mom === 'call', s.key); G.route = s.o.id; A.sign();
-        await wait(0.8); phoneUp(true); await wait(1); await send(s.o.sendText); await replies(s.o.replies); await leave();
+        await wait(0.8); phoneUp(true); await wait(1); await send(s.o.sendText); if (G.route === 'shelter') { G.goAt = mins(); V.paper(hhmm(shutAt())); } await replies(s.o.replies); if (G.route === 'shelter') { await wait(.8); $('phone').classList.remove('nav'); $('phone').classList.add('loc'); buzz(); await wait(2.6); } await leave();
     },
     async bridge() {
         const b = L.stages[3], ro = b.routeEvents[G.route]; if (G.mom === 'ignore') L.stages[2].choice.ignoreFollowUp.forEach((m, i) => wait(1.5 + i * 2.5).then(() => say(m.text, 'he', '엄마')));
-        const ch = G.route === 'parents' ? b.choiceParents : b.choice, last = ch.prompt; events([...b.radioEvents, ...ro.filter(e => e.text !== last)]); if (G.route === 'shelter') { until(() => P() > 0.74).then(blackout).then(() => disaster('dark', 9)); await until(() => P() > 0.94); return; } // 다리를 건너면 시청 앞(shut)
+        const ch = G.route === 'parents' ? b.choiceParents : b.choice, last = ch.prompt; events([...b.radioEvents, ...ro.filter(e => e.text !== last)]); if (G.route === 'shelter') { until(() => P() > 0.61).then(() => sub(b.shutter.still, 'think', 3.6)); until(() => P() > 0.74).then(blackout).then(() => disaster('dark', 9)); await until(() => P() > 0.94); return; } // 다리를 건너면 시청 앞(shut)
         await until(() => S.v < 0.05 && S.stop - S.d < 1); await wait(0.8); await blackout(); phoneUp(true); sub(''); await wait(1); await disaster('dark'); await wait(1.2); await replies([...b.darkMsgs, { type: 'msg', text: last }]);
         await wait(0.6); await answer(ch); await leave();
     },
     async shut() { // 시청 앞: 내려진 셔터
-        const b = L.stages[3]; await parked(); await wait(1.2); sub(b.shutter.thought, 'think', 3); await wait(3.2); phoneUp(true); await wait(1);
-        await send(b.shutter.meText); await replies(b.shutter.replies); await wait(0.6); await answer(b.choice); await wait(1.2); phoneUp(false); await wait(1.2);
+        const b = L.stages[3], h = b.shutter; await parked(); await wait(1.2); await pickSpot([{ key: 'shut', label: h.knock }]); S.shake = .25; A.knock(); await wait(2.6); sub('안에서  ' + h.inside, 'say'); await wait(3.6); sub(''); await wait(.7);
+        sub(h.thought.replace('{t}', hhmm(shutAt())), 'think'); await wait(3.8); sub(''); phoneUp(true); await wait(1);
+        await send(b.shutter.meText); await replies(b.shutter.replies); await wait(0.6); await answer(b.choice); await wait(1.6); phoneUp(false); await wait(.9);
+        sub(h.stuck.replace('{n}', long(stuckFor())), 'think'); await wait(3.4); sub(''); phoneUp(true); await wait(1); const o = await pickReply([{ label: h.go }]); await send(o.label); await replies(h.goReplies); await wait(1.6); phoneUp(false); await wait(1.2);
     },
     room: () => endingRoom(),
     table: () => endingTable(),
     async store() {
-        await parked(); A.door(); S.zoomTo = 1; await wait(2.2); const list = G.route === 'parents' ? L.store.itemsParents : L.store.itemsDefault;
+        await parked(); if (G.route === 'shelter') { sub(L.store.shelterThought, 'think', 2.8); await wait(3); } A.door(); S.zoomTo = 1; await wait(2.2); const list = G.route === 'parents' ? L.store.itemsParents : L.store.itemsDefault;
         const s = await pickSpot(list.map(o => ({ key: o.id, label: o.label }))); G.item = s.key === 'none' ? '' : s.key; if (G.item) { V.takeItem(G.item); A.take(); }
         await wait(0.9); if (G.item) sub(L.store.thought, 'think'); await wait(2.2); S.zoomTo = 0; await wait(2); sub('');
     },
     async last() {
         const b = L.stages[4], sh = G.route === 'shelter';
-        if (G.jump) { G.jump = 0; S.v = S.top = 0; S.d = S.d0 + (S.stop - S.d0) * 0.6; S.dead = 1; await wait(1); await ending3(); return; }
+        if (G.jump) { G.jump = 0; S.v = S.top = 0; S.d = S.mk.wall - 4; S.warn = S.t - 9; $('phone').classList.remove('loc'); S.dead = 1; await wait(1); await ending3(); return; }
         events(b.routeEvents[G.route]);
+        if (sh) for (const [z, h] of V.BANKS.slice(0, -1)) until(() => S.d > S.mk.wall - z - 3).then(() => { S.jv += 2 + h * 8; S.shake = Math.max(S.shake, .12 + h * .35); A.plow(.35 + h); }); // 점점 높아지는 눈 둔덕
         if (!sh) { // 캄캄한 길 끝에 촛불 켠 창 하나 → 그 불만 보고 달림 → 집 앞에서 시동을 끄고 창을 올려다봄
             until(() => P() > .36).then(async () => { S.lit = 1; await wait(1.8); sub(b.lightThought[G.route], 'think', 3.4); });
             await until(() => S.stop - S.d < 13); S.top = 0; await until(() => S.v < .3); S.v = 0; G.arr = etaMin(); await wait(1);
@@ -320,7 +332,7 @@ const SCENE = {
             else { const Y = L.yesterday; $('noti').classList.remove('on'); thread('♥'); phoneUp(true); await wait(1); await pickReply([{ label: Y.arrive }]); await send(Y.arrive); await replies([{ type: 'msg', text: Y.open, delay: 900 }]); await wait(1.8); phoneUp(false); await wait(.8); } // 어제와 똑같은 두 마디
             S.dead = 1; S.beam = 0; A.engineOff(); await wait(6.4); if (G.route === 'home') await reunion(); A.hush(); await fade(true); return;
         }
-        await until(() => P() > 0.4); S.top = 5; sub(b.shelterBreakdown.thought1, 'think'); await wait(5); S.top = 0; S.dead = 1; A.stall(); await until(() => S.v < 0.1); sub(b.shelterBreakdown.thought2, 'think'); await wait(3); sub(''); await ending3();
+        const at = m => until(() => S.d > S.mk.wall - m), h = b.shelterBreakdown; await at(150); S.warn = S.t; A.warn(); sub(h.warn, 'think', 3.2); await at(100); S.top = 6.5; await at(62); S.top = 4.8; sub(h.thought1, 'think', 5); await at(30); S.top = 3.6; await at(9.4); S.top = 0; S.dead = 1; A.stall(); await until(() => S.v < 0.1); S.v = 0; $('phone').classList.remove('loc'); sub(h.thought2, 'think'); await wait(3.6); sub(''); await ending3();
     }
 };
 
@@ -533,6 +545,7 @@ function show() {
     V.wreck(S.e, S.cab); V.frame(S); { const zq = S.zoom || S.gl || S.win || S.door; if (zq || S.zoomed) { S.zoomed = zq > 0; $('phone').style.translate = S.zoomed ? `0 ${zq * 110}vh` : ''; } } /* 편의점에 다가가 볼 땐 폰을 내려 둠 */ if (S.r && S.name === 'last') { const dx = S.r.turn > .0005 ? V.phoneDx(S.r.turn) : 0; $('phone').style.translate = dx ? (dx > 0 ? dx : 3 * innerWidth) + 'px 0' : ''; if ($('spots').children.length) placeSpots(); } A.update(S); if ($('spots').children.length) placeSpots();
     const m = mins(), tx = `${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; S.temp = S.name === 'yest' ? -2 : cold(m); if (tx !== mm) $('ph-time').textContent = mm = clock = tx;
     const lit = S.v > .5 && (!S.lm || S.lm[1] > .3) && ['yest', 'city', 'out', 'cross', 'bridge'].includes(S.name); if (lit !== S.gln) $('glint').style.opacity = (S.gln = lit) ? 1 : 0; if (lit) $('glint').style.transform = `translateY(${((S.d % 40) / 40 * 5.2 - 1.6) * 100}%)`; // 유리에 가로등이 스쳐 감
+    if ($('phone').classList.contains('loc')) locate();
     if (S.e && S.callT) { const c = S.callB + (S.t - S.callT | 0), p = n => String(n).padStart(2, '0'), k = S.km / 2.4; $('line-t').textContent = `${p(c / 3600 | 0)}:${p((c / 60 | 0) % 60)}:${p(c % 60)}`; $('km').textContent = `${S.km.toFixed(1)}km`; const q = $('path').getPointAtLength($('path').getTotalLength() * k); $('him').setAttribute('transform', `translate(${q.x} ${q.y})`); }
     if ($('call').classList.contains('on')) { const c = S.callT ? S.t - S.callT | 0 : -1; $('call-t').textContent = $('call').classList.contains('in') ? '전화가 왔어요' : c < 0 ? '전화 거는 중…' : `00:${String(c).padStart(2, '0')}`; }
 }
