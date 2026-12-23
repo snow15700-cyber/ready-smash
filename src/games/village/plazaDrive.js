@@ -14,7 +14,7 @@ import { FAR_ROAD, farBridgeAt, farGate } from './farVillage.js';
 import { PARK_K, rideCar } from './carMesh.js';
 import { createSeat } from './carSeat.js';
 import { adiff, bend, fwd, makeRun } from './roadNet.js';
-import { CROSS, MIST_IN, MIST_OUT, camPull, createHaze, crossCam, onNextDraw, snapCar } from './crossing.js';
+import { CROSS, SHAPE, MIST_IN, MIST_OUT, camPull, createHaze, crossCam, onNextDraw, snapCar } from './crossing.js';
 
 const K = PARK_K, G = ISLAND_BUILDINGS.garage, Z = FAR_ROAD.z, GATE_X = ISLAND.x0 + 0.4;
 const [IN_X, IN_Z] = toWorld(G, -0.3, 0.35), DOOR_X = toWorld(G, 0, 2.2)[0], TURN_X = -52.2; // 차고 안 차 자리 · 셔터 · 돌아 나가는 자리
@@ -30,9 +30,9 @@ let me = null; // 운전하는 나 (광장 캐릭터는 숨김, 한 번 만들�
 export function plazaTrip({ way, id, look, onEnd }) {
   shutNo++; const out = way === 'out', view = plazaApi.view, cam = world.camera, car = rideCar(id), wb = car.axle * 2 * K, seat = createSeat(me ||= makeCharacter('#e0333c'));
   applyLook(me, look); me.group.traverse((o) => { if (o.isMesh) o.castShadow = false; }); me.setTag?.(null);
-  view.root.add(car.g, me.group); seat.on(car); const haze = CROSS ? createHaze(world.scene, () => [car.g, me.group]) : null; let mist = out ? 0 : 1;
+  view.root.add(car.g, me.group); seat.on(car); const haze = CROSS ? createHaze(world.scene, SHAPE.plaza, () => [car.g, me.group]) : null; let mist = out ? 0 : 1;
   // 뒷바퀴 자리 길: 차고 안 ↔ 앞으로 나와 반 바퀴 ↔ 다리
-  const deck = []; for (let x = TURN_X - 2; x > FAR_X[way]; x -= 2) deck.push([x, farBridgeAt(x)[2]]);
+  const deck = []; for (let x = TURN_X - 2; x > FAR_X[way]; x -= 2) deck.push([x, farBridgeAt(x)[2] + (CROSS ? (out ? 1 : -1) * SHAPE.plaza[0] * ss((-59 - x) / 7) : 0)]); // 다리에선 오른쪽 차선으로 (중앙선을 밟지 않게)
   const pts = out ? [[IN_X - wb / 2, IN_Z], [TURN_X - 1, IN_Z], ...bend([TURN_X, IN_Z], [1, 0], [TURN_X, Z], [-1, 0], 3.6), ...deck]
     : [...deck.reverse(), ...bend([TURN_X, Z], [1, 0], [TURN_X, IN_Z], [-1, 0], 3.6), [IN_X + wb / 2, IN_Z]];
   const run = makeRun(pts, { max: FAST[way], v0: out ? 0 : CROSS ? 10 : 7, vEnd: out ? FAST.out : 0, side: CROSS ? 9 : 6.8, acc: CROSS ? 8 : 5, dec: CROSS ? 9 : 6 });
