@@ -43,7 +43,7 @@ import { HOME_CARS } from './homeCars.js';
 import { carSeats } from '../village/carMesh.js';
 import { openVillage } from '../village/villageLink.js';
 import { createSnowFight } from '../village/snowFight.js';
-import { ASK_R, createRideAsk } from '../village/rideAsk.js';
+import { createRideAsk } from '../village/rideAsk.js';
 import { posAt } from '../../plazaView.js';
 import { cleanSpot, layVillage, pickIn, pickSpot, spotKey } from '../village/allot.js';
 import { crossArrive, crossCover } from '../village/crossing.js';
@@ -1346,18 +1346,19 @@ async function walkIn(car = false, since = performance.now()) {
   await go(HOUSE_PLANS[0], 'walk', { car, since, n });
   if (inHome && mode === 'walk') hud.toast(account.loggedIn ? '🏘️ 섬 부동산에서 집을 사면 이 마을에 내 집이 생겨요' : '🏘️ 겨울 마을에 왔어요 · 로그인하면 여기에 내 집도 가질 수 있어요', 3200);
 }
-// 👥 광장에서 친구와 같이 출발 (village.md 26-13의 4-2, village/rideAsk.js): 차고 앞 6m 안의 사람에게 묻고 → 같은 마을 번호로 · 저마다 자기 화면에서 같은 장면
+// 👥 광장에서 친구와 같이 출발 (village.md 26-13의 4-2, village/rideAsk.js): 차고 앞 6m 안의 사람에게 묻고 → 운전자가 [출발] → 같은 마을 번호로 · 저마다 자기 화면에서 같은 장면
 const lookOf = (id) => plazaApi.people?.().get(id)?.look || {}, inTrip = new Set(); // inTrip = 차에 탄 친구들 (광장에 서 있는 모습은 숨김)
-const canRide = () => HOME_OPEN && FAR_ON && !inHome && !moving && !trip && !busyWhy() && !plazaApi.seat?.() && !document.hidden;
-const nearGarage = () => [...(plazaApi.people?.().values() || [])].filter((p) => { if (p.hid || p.seat || !p.w || addons().some((a) => a.away?.(p))) return false; const q = posAt(p.w, Date.now()); return Math.hypot(q[0] - GARAGE_FRONT[0], q[1] - GARAGE_FRONT[1]) < ASK_R; }).map((p) => ({ id: p.id, nick: p.nick }));
+const rideFree = () => HOME_OPEN && FAR_ON && !inHome && !moving && !trip && !busyWhy() && !plazaApi.seat?.(), canRide = () => rideFree() && !document.hidden;
+const garageFar = () => { const p = plazaApi.pos(); return Math.hypot(p[0] - GARAGE_FRONT[0], p[1] - GARAGE_FRONT[1]); }; // 내가 차고 앞에서 떨어진 m
+const nearGarage = (r) => [...(plazaApi.people?.().values() || [])].filter((p) => { if (p.hid || p.seat || !p.w || addons().some((a) => a.away?.(p))) return false; const q = posAt(p.w, Date.now()); return Math.hypot(q[0] - GARAGE_FRONT[0], q[1] - GARAGE_FRONT[1]) < r; }).map((p) => ({ id: p.id, nick: p.nick }));
 const rideAsk = createRideAsk({
-  myId: () => plazaApi.myId?.() || '', person: (id) => plazaApi.people?.().get(id) || null, near: nearGarage, send: (m) => plazaApi.send(m), can: canRide, say: (t) => hud.toast(t, 2200), esc,
-  stay: () => { const p = plazaApi.pos(); return canRide() && Math.hypot(p[0] - GARAGE_FRONT[0], p[1] - GARAGE_FRONT[1]) < 3.5; }, onGo: (e) => rideWith(e).catch((x) => console.error(x)),
+  myId: () => plazaApi.myId?.() || '', person: (id) => plazaApi.people?.().get(id) || null, near: nearGarage, close: (r) => garageFar() < r, seats: carSeats, send: (m) => plazaApi.send(m), can: canRide, say: (t) => hud.toast(t, 2200), esc,
+  stay: () => rideFree() && garageFar() < 3.5, onGo: (e) => rideWith(e).catch((x) => console.error(x)),
 });
 registerAddon({ id: 'homeRide', msgKind: 'ride', onMsg: (m, from) => rideAsk.onMsg(m, from) });
 // 운전자: 물어보고 → { pals, n, since } | null(그만둠). pick() = 갈 마을 번호
 async function together(id, pick) {
-  const g = await rideAsk.gather(id, carSeats(id)); if (!g || !canRide()) return null;
+  const g = await rideAsk.gather(id); if (!g || !canRide()) return null;
   const n = pick(); rideAsk.go(g.l, g.asked, id, n);
   return { n, since: performance.now(), pals: g.l.map(([i, s]) => ({ id: i, s, look: lookOf(i) })) };
 }

@@ -67,7 +67,7 @@ for (const m of [null, {}, { x: 0, z: 9000, y: 0, v: 99999, u: 0, b: 1, s: 0, c:
 { // 👥 광장에서 같이 출발: 소식 거르기 · 같은 마을 안에서 땅 고르기
   const full = new Map(['3-1', '3-2', '3-3', '3-4', '3-5', '3-6'].map((lot, i) => ['p' + i, { n: 1, lot }])), go = { a: 'go', to: ['b'], c: 'suv', n: 2, l: [['b', 1]] }, good = [
     pickIn(1, '3-2', full) === null, pickIn(2, '3-2', full)?.lot === '3-2', pickSpot('3-2', full).n === 2, pickIn(1, '2-2', full)?.lot === '2-2',
-    cleanAsk(go)?.l[0][1] === 1, cleanAsk({ a: 'y', to: 'z' })?.to[0] === 'z', cleanAsk({ ...go, c: 'x' }, () => false)?.c === 'roadster', cleanAsk({ ...go, l: [['b', 99], [{}, 1], 'q'] })?.l.length === 0,
+    cleanAsk(go)?.l[0][1] === 1, cleanAsk({ a: 'y', to: 'z' })?.to[0] === 'z', cleanAsk({ a: 'o', to: 'z' })?.a === 'o', cleanAsk({ a: 'ask', to: ['z'] })?.l.length === 0, cleanAsk({ a: 'ask', to: ['z'], l: [['b', 1], ['c', 99]] })?.l.length === 1, cleanAsk({ ...go, c: 'x' }, () => false)?.c === 'roadster', cleanAsk({ ...go, l: [['b', 99], [{}, 1], 'q'] })?.l.length === 0,
     ...[{}, { a: 'ask' }, { a: 'ask', to: [1, {}] }, { ...go, n: 0 }, { ...go, n: 1.5 }, { ...go, n: '1' }, { ...go, l: null }, { a: 'zz', to: ['b'] }].map((m) => cleanAsk(m) === null)];
   if (good.includes(false)) { bad++; console.log('같이 출발 ❌', good.map((q, i) => (q ? '' : i)).join(' ')); } else console.log('같이 출발 소식·땅 고르기 ✅');
 }
