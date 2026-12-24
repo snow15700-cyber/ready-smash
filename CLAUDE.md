@@ -39,7 +39,7 @@
 | 😀 감정표현·🏆 승리 포즈(목록 = `emotes.xlsx`) | `docs/dev/emotes.md` |
 | 🔴 신화급 감정표현(12/24 기획 — 1호 🎤 월드 투어·100초에 한 번·[같이 하기] 확정, 장면표 초안 사용자 확인 전 · 뽑기 확률은 나중에) | `docs/dev/emotes-myth.md` · 그림 프롬프트 `emotes-prompts.md` |
 | 💬 빠른 채팅(로켓 리그식 숫자 두 번)·콜 단추·가리키기 | `docs/dev/chat.md` |
-| 🚗 09시까지 출근하세요(`public/until09/`)·광장 주차장·❄️ 5번째 코스 '마지막 퇴근길' | `docs/dev/commute.md`(요약·장→파일 표) → `commute/*.md`(마지막 퇴근길 = `lastride.md`·`lastride-review.md`·`lastride-music-prompts.md`) |
+| 🚗 09시까지 출근하세요(`public/until09/`)·광장 주차장·❄️ 5번째 코스 '마지막 퇴근길' | `docs/dev/commute.md`(요약·장→파일 표) → `commute/*.md`(마지막 퇴근길 = 새 방식 `lastride-warm.md` · 지금 게임 `lastride.md`·`lastride-review.md`·`lastride-music-prompts.md`) |
 | 📖 튜토리얼 창(광장 이동·탁구·낚시·09시 탭) | `docs/dev/tutorial.md` |
 | 📦 무료 3D 모델(GLB) 쓰기·코드 모형과 비교 | `docs/dev/glb.md` |
 | ✨ 특수효과 도구(`src/vfx/`) | `docs/dev/vfx.md` |
