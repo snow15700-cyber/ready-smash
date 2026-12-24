@@ -1219,6 +1219,21 @@ async function sqlCheck() {
         must(srvL[i] === p.x.toFixed(4) + ':' + p.z.toFixed(4), `36: 찌 자리가 서버와 화면이 달라요: ${q} 서버 ${srvL[i]} 화면 ${p.x.toFixed(4)}:${p.z.toFixed(4)}`);
         must(!R.WOOD.some((w) => p.x > w.x0 && p.x < w.x1 && p.z > w.z0 && p.z < w.z1), `36: 찌가 나무 판 위에 떨어져요: ${q} → ${p.x}, ${p.z}`);
       });
+      // 154 ⚓ 항구 세 줄: 찌·장르가 서버 == rules.js, 찌가 부두·테트라포드·서쪽 팔 위에 안 떨어짐, 마당 끝은 7m까지, 항구는 구역 없음(null)
+      {
+        const hs = [];
+        for (let i = 0; i < 180; i++) { const s = R.STANDS[R.HARBOR0 + (i % 3)], j = i * 0.6180339; hs.push([s.x0 - 0.6 + ((j * 3.1) % 1) * (s.x1 - s.x0 + 1.2), s.z0 - 0.4 + ((j * 7.7) % 1) * (s.z1 - s.z0 + 0.8), i % 9 ? ((i * 0.37) % 2) - 1 : i % 2 ? 1 : -1, i % 7 ? (i * 0.113) % 1 : 1]); }
+        const c2 = (k) => `array[${hs.map((q) => q[k]).join(',')}]::float8[]`;
+        const out = psql(DB, `select string_agg(round(l.x::numeric, 4) || ':' || round(l.z::numeric, 4) || ':' || coalesce(public.pingpong__fish_genre((${c2(0)})[n], (${c2(1)})[n]), 'off'), ' ' order by n) from generate_series(1, ${hs.length}) n, lateral public.pingpong__fish_land((${c2(0)})[n], (${c2(1)})[n], (${c2(2)})[n], (${c2(3)})[n]) l;`).split(' ');
+        hs.forEach((q, i) => {
+          const p = R.landingPoint(q[0], q[2], q[3], q[1]), g = R.standGenre(q[0], q[1]), [sx, sz] = R.clampStand(q[0], q[1]);
+          must(out[i] === `${p.x.toFixed(4)}:${p.z.toFixed(4)}:${g}`, `154: 항구 찌·장르가 서버와 화면이 달라요: ${q} 서버 ${out[i]} 화면 ${p.x.toFixed(4)}:${p.z.toFixed(4)}:${g}`);
+          must(g === 'off' && p.z > 47.7 && p.z < 63.2 && p.x > -29.6 && p.x < -6.7 && !(p.x < -22.1 && p.z < 59.3), `154: 항구 찌가 물이 아닌 곳에 떨어져요: ${q} → ${p.x}, ${p.z}`);
+          must(i % 3 !== 2 || Math.hypot(p.x - sx, p.z - sz) < 7.01, `154: 마당 끝에서 7m보다 멀리 갔어요: ${q}`);
+        });
+        const cnt = {}; for (let n = 0; n < 4000; n++) for (const b of R.slotBubbles(1e7 + n, 114)) cnt[b.genre] = (cnt[b.genre] || 0) + 1;
+        must(Object.keys(cnt).length === 4 && Object.values(cnt).every((v) => Math.abs(v - 2000) < 200), '154: 기포가 네 곳에 고르게 안 나와요: ' + JSON.stringify(cnt));
+      }
       // 46: 팔에서 가장 멀리 던진 부채꼴 끝이 둥근 원 (어느 방향이든 18m, 꺾이지 않음)
       for (const [sx, sz] of [[-4, 45.7], [-4, 51], [26, 46], [26, 56]]) for (let k = -1; k <= 1; k += 0.25) {
         const L = R.landingPoint(sx, k, 1, sz), d = Math.hypot(L.x - sx, L.z - sz);
@@ -1567,7 +1582,7 @@ async function sqlCheck() {
       const jsG = R.SPECIES.map((sp) => `${sp.id}:${sp.genre || '-'}`).sort().join(',');
       must(srvG === jsG, '물고기 장르가 서버와 달라요: ' + srvG);
       const pts = Array.from({ length: 80 }, (_, i) => [-7 + (i * 37) % 37, 38 + ((i * 13) % 21)]);
-      const srvS = psql(DB, `select string_agg(public.pingpong__fish_genre(x.a, x.b), ',' order by x.n) from unnest(array[${pts.map((q) => q[0]).join(',')}]::float8[], array[${pts.map((q) => q[1]).join(',')}]::float8[]) with ordinality as x(a, b, n);`);
+      const srvS = psql(DB, `select string_agg(coalesce(public.pingpong__fish_genre(x.a, x.b), 'off'), ',' order by x.n) from unnest(array[${pts.map((q) => q[0]).join(',')}]::float8[], array[${pts.map((q) => q[1]).join(',')}]::float8[]) with ordinality as x(a, b, n);`);
       must(srvS === pts.map(([x, z]) => R.standGenre(x, z)).join(','), '선 자리 장르가 서버와 달라요');
       for (const [x, z, g] of [[-4, 52, 'ballad'], [26, 52, 'rock'], [13, 44.6, 'jazz']]) {
         // 86: 던지기 쿨다운 5초 — JS 루프로 돌리며 매번 fish_cast_at을 10초 전으로 되돌린다

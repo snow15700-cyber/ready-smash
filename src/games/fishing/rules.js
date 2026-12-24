@@ -16,36 +16,42 @@ export const STANDS = [ // 서는 곳 (판 가장자리에서 조금 안쪽)
   { x0: -5.3, x1: 27.3, z0: 39.6, z1: 45.6 },
   { x0: -5.3, x1: -2.7, z0: 45.6, z1: 56.8 },
   { x0: 24.7, x1: 27.3, z0: 45.6, z1: 56.8 },
+  // ⚓ 항구 (20장 3단계, 154_fish_harbor.sql): 물 앞 줄에서만. h = 던지는 쪽 · max = 가장 멀리 · lo~hi = 찌가 넘어가면 안 되는 옆 선(부채꼴을 여기까지로 좁힘 → 부두·테트라포드·서쪽 팔·배 위에 안 떨어짐)
+  { x0: -21.6, x1: -7, z0: 43.2, z1: 44.9, h: 0, max: 18, lo: -22, hi: -6.8 }, // 해안 연결로 남쪽 줄 → 남쪽 바다
+  { x0: -26.6, x1: -25.2, z0: 50.2, z1: 52.6, h: Math.PI / 2, max: 18, lo: 48, hi: 63 }, // 항구 마당 동쪽 줄 → 동쪽(서쪽 팔 사이) 바다
+  { x0: -29.3, x1: -27.7, z0: 55.2, z1: 56.1, h: 0, max: 7, lo: -29.5, hi: -25.5 }, // 항구 마당 남쪽 끝 → 배가 드나드는 길이라 짧게(7m까지)
 ];
-// 13-3 ⑤ 자리 = 장르 (11/27 사용자 확정, 같은 날 바꿈): 가운데 앞 판 🎷 재즈 · 서쪽 팔 🎻 발라드 · 동쪽 팔 🎸 록 (STANDS 순서와 같음)
-export const STAND_GENRE = ['jazz', 'ballad', 'rock'];
-export const GENRE_LABEL = { jazz: '🎷 재즈', rock: '🎸 록', ballad: '🎻 발라드' };
-export function standGenre(x, z) {
-  const [cx, cz] = clampStand(x, z);
-  if (cz <= STANDS[0].z1 + 1e-6) return STAND_GENRE[0]; // 앞 판 (팔과 만나는 모서리 줄도 앞 판)
-  return cx < (STANDS[0].x0 + STANDS[0].x1) / 2 ? STAND_GENRE[1] : STAND_GENRE[2];
+export const HARBOR0 = 3; // 이 번호부터 항구
+// 자리 번호 (STANDS 순서) + 그 자리로 붙인 곳
+export function standAtOf(x, z) {
+  x = Number.isFinite(x) ? x : 13; z = Number.isFinite(z) ? z : STAND.z;
+  let i = 0, best = null, bd = Infinity;
+  STANDS.forEach((R, k) => {
+    const cx = clamp(x, R.x0, R.x1), cz = clamp(z, R.z0, R.z1), d = (cx - x) ** 2 + (cz - z) ** 2;
+    if (d < bd) { bd = d; best = [cx, cz]; i = k; }
+  });
+  if (i === 1 || i === 2) { if (best[1] <= STANDS[0].z1 + 1e-6) i = 0; } // 팔과 만나는 모서리 줄은 앞 판
+  return { i, x: best[0], z: best[1] };
 }
+// 13-3 ⑤ 자리 = 장르 (11/27 사용자 확정, 같은 날 바꿈): 가운데 앞 판 🎷 재즈 · 서쪽 팔 🎻 발라드 · 동쪽 팔 🎸 록 (STANDS 순서와 같음)
+//   ⚓ 항구 = 장르 없음('off'): 모든 물고기가 똑같이 랜덤 · 음악은 기본 곡 (12/23 사용자 확정)
+export const STAND_GENRE = ['jazz', 'ballad', 'rock', 'off', 'off', 'off'];
+export const GENRE_LABEL = { jazz: '🎷 재즈', rock: '🎸 록', ballad: '🎻 발라드', off: '⚓ 항구' };
+export const standGenre = (x, z) => STAND_GENRE[standAtOf(x, z).i];
 export const STAND = { z: 45.6, xMin: -5.3, xMax: 27.3, zBack: 39.6 }; // 기포를 뽑는 줄(앞 판 앞쪽) · 예전 이름 그대로
 export const CAST_MIN = 6, CAST_MAX = 18, CAST_ANG = 0.7, WOOD_PAD = 0.6;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-export const castDist = (power) => CAST_MIN + (CAST_MAX - CAST_MIN) * clamp(power, 0, 1);
+export const castMax = (x, z) => STANDS[standAtOf(x, z).i].max || CAST_MAX; // 그 자리에서 가장 멀리
+export const castDist = (power, max = CAST_MAX) => CAST_MIN + (max - CAST_MIN) * clamp(power, 0, 1);
 // 서는 곳 안으로: 가장 가까운 서는 곳 네모로 (같은 거리면 앞 것)
-export function clampStand(x, z) {
-  x = Number.isFinite(x) ? x : 13; z = Number.isFinite(z) ? z : STAND.z;
-  let best = null, bd = Infinity;
-  for (const R of STANDS) {
-    const cx = clamp(x, R.x0, R.x1), cz = clamp(z, R.z0, R.z1), d = (cx - x) ** 2 + (cz - z) ** 2;
-    if (d < bd) { bd = d; best = [cx, cz]; }
-  }
-  return best;
-}
+export function clampStand(x, z) { const s = standAtOf(x, z); return [s.x, s.z]; }
 // 'ㄷ자' 꼭짓점 (11/28 사용자 요청, 화면 전용 — 서버와 상관없음): 앞 판의 양 끝(팔과 만나는 곳)은 남쪽 앞이 팔(나무 판)이라 물이 없음
 //   → 여기서는 안 던지고 옆으로 옮겨 서고(castPlan.js), 앞 판에서 낚시 중 좌우로 걸어도 여기까지는 안 감
 export const DRY_PAD = 0.3;
 const FRONT_X = [WOOD[1].x1 + DRY_PAD, WOOD[2].x0 - DRY_PAD]; // 앞 판에서 낚시할 수 있는 x
 export function dryCorner(x, z) {
-  const [cx, cz] = clampStand(x, z);
-  return cz <= STANDS[0].z1 + 1e-6 && (cx < FRONT_X[0] || cx > FRONT_X[1]);
+  const s = standAtOf(x, z);
+  return s.i === 0 && (s.x < FRONT_X[0] || s.x > FRONT_X[1]);
 }
 // 낚시 중 좌우 걷기: 지금 서는 곳 네모 안에서만 (앞 판은 꼭짓점 빼고)
 export function walkStand(x, z, dx) {
@@ -55,15 +61,19 @@ export function walkStand(x, z, dx) {
 // 던지는 방향 (13-3 🐞 고침, 11/27 사용자 확정 · 45_fish_cast_dir.sql과 같게): 앞 판 = 남쪽(+z) · 서쪽 팔 = 서쪽 바다(−x) · 동쪽 팔 = 동쪽 바다(+x)
 //   h = 방향 각도 (방향 = (sin h, cos h)). 자리 나누기는 standGenre와 같음
 export function castHeading(x, z) {
-  const [cx, cz] = clampStand(x, z);
-  if (cz <= STANDS[0].z1 + 1e-6) return 0;
-  return cx < (STANDS[0].x0 + STANDS[0].x1) / 2 ? -Math.PI / 2 : Math.PI / 2;
+  const { i } = standAtOf(x, z);
+  return i >= HARBOR0 ? STANDS[i].h : i === 0 ? 0 : i === 1 ? -Math.PI / 2 : Math.PI / 2;
 }
 export const LAND_ZMIN = 43; // 팔에서 비스듬히 북쪽으로 던져도 절벽·땅(z 39 밑)에 안 떨어지게
 // 팔에서 부채꼴의 북쪽(절벽 쪽) 반만 좁힘 (46: 전에는 z 43에서 잘라 부채꼴 끝이 한쪽만 꺾여 보였음) — 가장 멀리(18m) 던져도 z 43까지만
 //   → 부채꼴 끝은 늘 둥근 원. 앞 판은 그대로 ±0.7
 export function aimAngle(sx, sz, aim) {
-  const h = castHeading(sx, sz), a = clamp(aim, -1, 1);
+  const s = standAtOf(sx, sz), a = clamp(aim, -1, 1);
+  if (s.i >= HARBOR0) { // ⚓ 가장 멀리 던져도 옆 선(lo~hi)을 안 넘게 양쪽을 좁힘
+    const R = STANDS[s.i], p = R.h ? s.z : s.x, toHi = R.h ? a > 0 : a < 0; // 남쪽을 보면 왼쪽(aim −)이 +x, 동쪽을 보면 오른쪽(aim +)이 +z
+    return -a * Math.min(CAST_ANG, Math.asin(clamp((toHi ? R.hi - p : p - R.lo) / R.max, 0, 1)));
+  }
+  const h = castHeading(sx, sz);
   if (!h) return -a * CAST_ANG;
   const north = Math.min(CAST_ANG, Math.asin(clamp((sz - LAND_ZMIN) / CAST_MAX, 0, 1)));
   const toNorth = h < 0 ? a > 0 : a < 0; // 서쪽을 보면 오른쪽(aim +)이 북쪽, 동쪽을 보면 왼쪽(aim −)
@@ -73,8 +83,9 @@ export function aimAngle(sx, sz, aim) {
 export function landingPoint(standX, aim, power, z = STAND.z) {
   const [sx, sz] = clampStand(standX, z ?? STAND.z);
   const h = castHeading(sx, sz);
-  const d = castDist(power), a = h + aimAngle(sx, sz, aim), ux = Math.sin(a), uz = Math.cos(a);
+  const d = castDist(power, castMax(sx, sz)), a = h + aimAngle(sx, sz, aim), ux = Math.sin(a), uz = Math.cos(a);
   let x = sx + ux * d, lz = sz + uz * d;
+  if (standAtOf(sx, sz).i >= HARBOR0) return { x, z: lz }; // ⚓ 부채꼴을 좁혀 두어서 늘 물 위
   for (let i = 0; i < 4; i++) {
     const R = WOOD.find((q) => x > q.x0 - WOOD_PAD && x < q.x1 + WOOD_PAD && lz > q.z0 - WOOD_PAD && lz < q.z1 + WOOD_PAD);
     if (!R) break;
@@ -102,6 +113,15 @@ export const BUBBLE_EDGE = [ // [서는 곳 번호 = STANDS·STAND_GENRE 순서]
   { x0: -5.3, x1: -5.3, z0: 46.5, z1: 56.8 }, // 서쪽 팔 바깥 줄
   { x0: 27.3, x1: 27.3, z0: 46.5, z1: 56.8 }, // 동쪽 팔 바깥 줄
 ];
+// ⚓ 항구 기포 (12/24, 154): 앞의 세 곳 시간표는 그대로 두고 항구 것만 따로 더함 — 칸마다 절반 확률로 1개.
+//   앞의 세 곳은 한 칸에 평균 1.5개를 셋이 나누니 한 곳에 0.5개 → 네 곳이 똑같이 나옴(원래 있던 자리는 줄지 않음)
+export const HARBOR_BUBBLE = { x0: -21.6, x1: -7, z: 44.9, seed: 55147 };
+function harborBubble(n, len) {
+  const H = HARBOR_BUBBLE, r = seeded(H.seed + n * 7919);
+  if (r() >= 0.5) return null;
+  const p = landingPoint(H.x0 + r() * (H.x1 - H.x0), r() * 2 - 1, 0.05 + r() * 0.9, H.z), start = n * len + r() * BUBBLE_JITTER;
+  return { id: `${n}-h`, x: p.x, z: p.z, start, end: start + BUBBLE_LIFE, genre: 'off' };
+}
 export function slotBubbles(n, len) {
   const r = seeded(91731 + n * 7919);
   const count = r() < 0.5 ? 1 : 2;
@@ -112,6 +132,7 @@ export function slotBubbles(n, len) {
     const start = n * len + r() * BUBBLE_JITTER;
     out.push({ id: `${n}-${i}`, x: p.x, z: p.z, start, end: start + BUBBLE_LIFE, genre: STAND_GENRE[k] });
   }
+  const hb = harborBubble(n, len); if (hb) out.push(hb);
   return out;
 }
 // 지금 보이는 기포들 (fade: 나타날 때·사라질 때 2초 동안 서서히)
@@ -176,7 +197,7 @@ export const ODDS = [[72, 25, 3], [45, 43, 12], [25, 55, 20]];
 export const isNight = (ms) => { const h = new Date(ms + 9 * 3600e3).getUTCHours(); return h >= 19 || h < 6; }; // 한국 시각 19~6시
 
 const pick = (arr, rnd) => arr[Math.floor(rnd() * arr.length)];
-// 13-3 ⑤: 고를 물고기 중 내 장르 것이 있고 다른 것도 있으면 70%로 내 장르 쪽, 아니면 그냥 아무거나 (SQL 48과 같은 규칙)
+// 13-3 ⑤ (⚓ 항구 'off'는 내 장르 것이 없으니 늘 똑같이 랜덤): 고를 물고기 중 내 장르 것이 있고 다른 것도 있으면 70%로 내 장르 쪽, 아니면 그냥 아무거나 (SQL 48과 같은 규칙)
 function pickZone(arr, genre, rnd) {
   const mine = arr.filter((s) => s.genre === genre), other = arr.filter((s) => s.genre !== genre);
   if (!mine.length || !other.length) return pick(arr, rnd);

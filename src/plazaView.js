@@ -397,6 +397,17 @@ export function createPlazaView(world, handlers) {
     if (c.done) { e.play.clear(); f.emo = null; }
   }
 
+  // 처음 보는 사람은 줄을 세워 한 프레임에 한 명씩 만든다 (12/24: 입장 순간 광장에 있던 사람을 모두 한 프레임에 만들어 멈칫하던 것).
+  // 다 만들면 셰이더를 그래픽 카드가 뒤에서 준비하게 하고, 끝난 뒤(늦어도 1.5초) 보이기 → 보이는 순간 멈칫 없음
+  const newQ = new Map(); // id → 가장 최근 p
+  const HOLD_MAX = 1500;
+  function prepFig(f) {
+    if (!f.hold) return;
+    const ok = () => { f.hold = 0; };
+    if (!world.renderer.compileAsync) { ok(); return; }
+    world.renderer.compileAsync(f.c.group, world.camera, world.scene).then(ok, ok);
+  }
+
   // 사람 한 명 그리기 정보 p = { id, nick(이름표 글자), title(글자), look, w, me, face(서 있을 때 바라볼 쪽, 없으면 null) }
   function put(p) {
     let f = figs.get(p.id) || unpark(p.id);
@@ -676,11 +687,12 @@ export function createPlazaView(world, handlers) {
       for (const [id, f] of figs) if (!keep.has(id)) { if (f.me) drop(id, f); else park(id, f); }
       const old = Date.now() - PARK_MS;
       for (const [id, pk] of parked) if (pk.at < old) drop(id, pk.f);
-      for (const p of list) put(p);
+      for (const id of newQ.keys()) if (!keep.has(id)) newQ.delete(id);
+      for (const p of list) { if (p.me || figs.has(p.id) || parked.has(p.id)) put(p); else newQ.set(p.id, p); }
     },
     put,
-    remove(id) { const f = figs.get(id) || parked.get(id)?.f; if (f) drop(id, f); },
-    clear() { for (const [id, f] of figs) drop(id, f); for (const [id, pk] of parked) drop(id, pk.f); },
+    remove(id) { newQ.delete(id); const f = figs.get(id) || parked.get(id)?.f; if (f) drop(id, f); },
+    clear() { newQ.clear(); for (const [id, f] of figs) drop(id, f); for (const [id, pk] of parked) drop(id, pk.f); },
     // 😀 감정표현 시작(emoteId) / 멈춤(null). 하는 중이면 처음부터 다시
     emote(id, emoteId, { sound = false } = {}) {
       const f = figs.get(id);
@@ -788,7 +800,8 @@ export function createPlazaView(world, handlers) {
       const camP = world.camera.position;
       // 화면 안에 보이는 범위 (지난 프레임 카메라 — 카메라는 아래에서 움직임). 화면 밖 사람은 몸 흔들기·손·옷 효과 계산을 건너뜀
       // (사람이 많을 때 가볍게, optimization.md 프레임 드랍 6-③. 자리·방향은 계속 계산해서 화면에 들어오면 바로 맞는 곳에)
-      for (const f of bakeQ) { bakeQ.delete(f); if (f.c.group.parent) bakeChar(f.c); break; } // 지운 사람은 건너뜀
+      if (bakeQ.size) { for (const f of bakeQ) { bakeQ.delete(f); if (f.c.group.parent) { bakeChar(f.c); prepFig(f); } break; } } // 지운 사람은 건너뜀
+      else for (const [id, p] of newQ) { newQ.delete(id); put(p).hold = performance.now(); break; }
       viewFr.setFromProjectionMatrix(projM.multiplyMatrices(world.camera.projectionMatrix, world.camera.matrixWorldInverse));
       for (const f of figs.values()) {
         if (!f.w) continue;
@@ -800,7 +813,8 @@ export function createPlazaView(world, handlers) {
         else if (e > 3) { f.disp[0] = tx; f.disp[1] = tz; } else { const k = 1 - Math.exp(-dt * 10); f.disp[0] += ex * k; f.disp[1] += ez * k; }
         const g = f.c.group;
         g.position.set(f.disp[0], PLAZA.heightAt?.(f.disp[0], f.disp[1]) || 0, f.disp[1]); // 전망대 데크 위면 조금 높이
-        g.visible = f.me ? !meHidden : !filter || filter(f, f.disp);
+        if (f.hold && performance.now() - f.hold > HOLD_MAX) f.hold = 0;
+        g.visible = f.me ? !meHidden : !f.hold && (!filter || filter(f, f.disp));
         const left = Math.hypot(f.w.to[0] - f.disp[0], f.w.to[1] - f.disp[1]);
         const moving = left > 0.04;
         if (moving) {
@@ -911,6 +925,7 @@ export function createPlazaView(world, handlers) {
           for (let i = 2; i <= 16; i++) {
             const f = i / 16, x = me.disp[0] - fx * c * f, z = me.disp[1] - fz * c * f, g = H(x, z);
             if (g > floorY + 0.5 && lookY + sy * f < g + 1.7) return true;
+            if ((PLAZA.camTrees || []).some((t) => Math.hypot(x - t[0], z - t[1]) < t[2] && lookY + sy * f < t[3])) return true; // 절벽 끝 나무 (⚓ 항구 뒤)
           }
           return false;
         };

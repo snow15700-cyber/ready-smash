@@ -21,6 +21,11 @@ export function createClubMusic(now, vol = 0.5) {
     get on() { return on; }, get vol() { return vol; }, get off() { return src ? heard() - nowPlaying(now()).sec : null; }, // off = 시계와 어긋난 초
     async start() { open(); on = true; ac.resume().catch(() => {}); try { await align(); } catch (e) { on = false; throw e; } },
     ready() { open(); return load(nowPlaying(now()).song); }, // 가까이 오면 미리 받아 풀어 둠
+    siren() { // 📣 DJ 나팔: 뿌 뿌 뿌우 (노래와 같은 크기 조절을 받음 → 스케이트장 밖에서는 안 들림)
+      if (!on || !ac || ac.state !== 'running') return; const g = ac.createGain(), f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2600; g.gain.value = 0; g.connect(f).connect(out);
+      const t = ac.currentTime + 0.02, L = [[0, 0.13], [0.19, 0.13], [0.38, 0.62]]; for (const [a, d] of L) { g.gain.setValueAtTime(0, t + a); g.gain.linearRampToValueAtTime(0.16, t + a + 0.015); g.gain.setValueAtTime(0.16, t + a + d - 0.05); g.gain.linearRampToValueAtTime(0, t + a + d); }
+      for (const hz of [466, 587, 698]) { const s = ac.createOscillator(); s.type = 'sawtooth'; s.frequency.setValueAtTime(hz, t); s.frequency.setValueAtTime(hz, t + 0.7); s.frequency.linearRampToValueAtTime(hz * 0.94, t + 1); s.connect(g); s.start(t); s.stop(t + 1.05); if (hz === 698) s.onended = () => f.disconnect(); }
+    },
     forget() { if (!on) bufs.clear(); },
     stop() { on = false; if (ac) cut(); },
     tick() { if (!on || busy || performance.now() - checked < 500) return; checked = performance.now(); if (ac.state !== 'running') { ac.resume().catch(() => {}); return; } const p = nowPlaying(now()); if (LIST[p.i].len - p.sec < 20) load(LIST[(p.i + 1) % LIST.length]).catch(() => {}); // 다음 곡 미리 받기
