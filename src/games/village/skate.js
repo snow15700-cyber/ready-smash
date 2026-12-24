@@ -12,15 +12,17 @@ export const SKATE = {
   boost: 2.6, boostMax: 9, boostGap: 1, // Space 힘주기 (더하는 m/초 · 이때 최고 · 다시 쓰기까지 초)
   bounce: 0.45, // 벽·호수 끝에 닿으면 튕기는 비율
   edge: LAKE_R - 0.35, // 이 안이 얼음 (몸 가운데 기준)
+  slowK: 0.6, // ❄️ 눈에 맞아 느려진 동안의 최고 (s.slow = 남은 초, village.md 28장)
 };
 export const onIce = (x, z) => Math.hypot(x, z) < SKATE.edge;
 
 // 한 프레임 미끄러지기. s = { v:[vx, vz], boostT } · dir = 미는 쪽 [x, z] 단위 | null · want = 이 빠르기까지만 (클릭 길 끝에서 멈추려고)
 //  ok(x, z) = 걸을 수 있는 곳 (막힌 곳 판정 = 마을 걷기 규칙) → { x, z, out(얼음 밖으로 나감) }
 export function skateStep(s, x, z, dir, want, dt, ok) {
-  const v = s.v;
+  const v = s.v, top = s.slow > 0 ? SKATE.max * SKATE.slowK : SKATE.max;
+  if (s.slow > 0) s.slow -= dt;
   if (dir) { // 미는 쪽으로 속도를 바꿈 (바꿀 수 있는 양 = 힘 × 시간 → 크게 돌아 나감)
-    const sp = Math.min(SKATE.max, want ?? SKATE.max), tx = dir[0] * sp, tz = dir[1] * sp;
+    const sp = Math.min(top, want ?? top), tx = dir[0] * sp, tz = dir[1] * sp;
     let dx = tx - v[0], dz = tz - v[1];
     const L = Math.hypot(dx, dz), m = SKATE.acc * dt * (Math.hypot(...v) > SKATE.max ? 0.5 : 1); // 힘주기 뒤 빠를 땐 천천히 내려옴
     if (L > m) { dx *= m / L; dz *= m / L; }

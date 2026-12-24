@@ -26,7 +26,7 @@ import { account, xmasSnowAch } from '../account.js';
 import { gotAch } from '../ui/titles.js';
 import { shieldAt, shieldCut, shieldHit, shieldFrame, shieldDebug } from './snowShield.js'; // 🛡️ 경기 중인 탁구대 보호막
 
-// 무대: 광장(PLAZA_S) 또는 마을. 없어도 되는 것 = ahead(id, 초) 그 사람이 갈 자리 · ground(광선) 누른 땅 · live 커서를 늘 다시 겨눔 · back(id, 초) 그만큼 전에 있던 자리 · slack(id) 맞는 반경 더하기 · pad 사람 누르는 칸 더하기 · loud(x, z) 거리별 소리 · meHidden() 1인칭이라 내 몸이 안 보임 · owner 던진 사람 화면만 맞음을 정함 + sendHits(맞은 id들) · onHitMe(dx, dz, p, 던진 사람) · onMode(켬) · cool(쿨타임 중)
+// 무대: 광장(PLAZA_S) 또는 마을. 없어도 되는 것 = ahead(id, 초) 그 사람이 갈 자리(lead초까지) · slow 꽉 찬 눈이 날아가는 시간 배수 · ground(광선) 누른 땅 · live 커서를 늘 다시 겨눔 · back(id, 초) 그만큼 전에 있던 자리 · slack(id) 맞는 반경 더하기 · pad 사람 누르는 칸 더하기 · loud(x, z) 거리별 소리 · meHidden() 1인칭이라 내 몸이 안 보임 · owner 던진 사람 화면만 맞음을 정함 + sendHits(맞은 id들) · onHits(맞은 id들, p, 던진 사람) 눈덩이 하나에 한 번 · onCharge(모은 정도 | null, 커서 x, y) · onMode(켬) · cool(쿨타임 중)
 const PLAZA_S = {
   shield: true, bound: [55, 75],
   get view() { return plazaApi.view; }, get camera() { return world.camera; }, get canvas() { return world.renderer?.domElement; },
@@ -306,7 +306,7 @@ function spawnPuff(x, y, z, count = 12) {
   }
 }
 
-const durOf = (dist, p) => Math.max(0.26, Math.min(1.25, dist / 13.5)) * (1 + (FULL.slow - 1) * p); // 날아가는 시간(초) — 큰 눈덩이는 느리게 (피할 틈)
+const durOf = (dist, p) => Math.max(0.26, Math.min(1.25, dist / 13.5)) * (1 + ((S.slow || FULL.slow) - 1) * p); // 날아가는 시간(초) — 큰 눈덩이는 느리게 (피할 틈)
 // late = 이미 날아온 시간(초, 마을: 소식이 늦게 온 만큼 앞에서 시작 → 모두의 화면에서 같은 때 떨어짐)
 function spawnSnowball(fromXZ, toXZ, senderId, targetY = null, p = 0, late = 0) {
   ensureScene();
@@ -362,7 +362,7 @@ function throwAt(targetXZ, targetId = null, p = 0) {
 
   let tx = targetXZ[0], tz = targetXZ[1];
   if (targetId && S.ahead) for (let i = 0; i < 2; i++) { // 🏘️ 달리는 사람: 떨어질 때 있을 자리로
-    const q = S.ahead(targetId, Math.min(LEAD_S, durOf(Math.hypot(tx - myPos[0], tz - myPos[1]), p)));
+    const q = S.ahead(targetId, Math.min(S.lead || LEAD_S, durOf(Math.hypot(tx - myPos[0], tz - myPos[1]), p)));
     if (q) [tx, tz] = q;
   }
   const dx = tx - myPos[0], dz = tz - myPos[1];
@@ -475,7 +475,7 @@ function pickTarget(cx, cy) {
 function cancelCharge(thrown = false) {
   if (!charge) return;
   const sent = charge.sent;
-  charge = null;
+  charge = null; S.onCharge?.(null);
   letGo(myIdOf());
   humStop();
   if (sent && !thrown) S.sendInfo(); // 👀 친구 화면의 '모으는 중'을 끝냄 (취소할 때만 1번)
@@ -673,8 +673,9 @@ function hitOne(id, f, b, now) {
   spawnPuff(gp.x, gp.y + 0.95, gp.z, 14 + Math.round(26 * b.p));
   if (b.p >= RING_P) spawnRing(gp.x, gp.y + 0.9, gp.z, b.p, now);
   if (b.sender === S.myId()) hitMark(gp, b.p, now); // 던진 나에게 손맛
-  if (f.me) { hurtFlash(b.p); achNote('got', now); S.onHitMe?.(dx / L, dz / L, b.p, b.sender); } // 내가 맞음
+  if (f.me) { hurtFlash(b.p); achNote('got', now); } // 내가 맞음
 }
+const tellHits = (ids, b) => { if (ids.length) S.onHits?.(ids, b.p, b.sender); };
 // 🏘️ 던진 사람이 알려 준 '맞은 사람들' — 그 사람이 방금 던진 눈덩이 하나에 한 번만, 떨어진 곳에서 너무 멀면 안 믿음
 const shots = new Map(); // 던진 사람 → 마지막 눈덩이
 function onHits(ids, who) {
@@ -682,13 +683,14 @@ function onHits(ids, who) {
   if (!b || !Array.isArray(ids) || now - b.t0 > b.dur + 3) return;
   shots.delete(who.id);
   const i = balls.indexOf(b); if (i >= 0) { grp?.remove(b.mesh); balls.splice(i, 1); } // 내 화면에선 아직 날아오던 중
-  let n = 0;
+  const got = [];
   for (const id of new Set(ids.slice(0, 8))) {
     const f = id !== who.id && S.view?.figs?.get(id); if (!f) continue;
     const gp = f.c.group.position; if (Math.hypot(gp.x - b.to.x, gp.z - b.to.z) > hitOf(b.p) + 6) continue;
-    hitOne(id, f, b, now); n++;
+    hitOne(id, f, b, now); got.push(id);
   }
-  if (n) playSnowSfx('hit', b.p, S.loud?.(b.to.x, b.to.z) ?? 1);
+  tellHits(got, b);
+  if (got.length) playSnowSfx('hit', b.p, S.loud?.(b.to.x, b.to.z) ?? 1);
 }
 // 던질 때 화면 살짝 튐 (FPS 반동, 보기만 — 겨누는 곳 그대로)
 function throwKick(p) {
@@ -813,7 +815,7 @@ function chargeFrame() {
   if (!charge && S.live && hover && mode) aimPt = pickTarget(hover[0], hover[1]);
   if (charge) aimPt = pickTarget(charge.cx, charge.cy) || aimPt; // 화면을 돌리거나 걸어도 커서 아래가 조준점 (모으는 동안만, 가벼운 상자·평면 검사)
   if (charge) {
-    humSet(p, now);
+    humSet(p, now); if (charge.sent) S.onCharge?.(p, charge.cx, charge.cy);
     if (p >= 1 && !charge.full) { charge.full = true; playSnowSfx('ding'); }
   }
   // 조준 원: 눈싸움 모드면 커서 자리(던질 수 있는 거리까지만), 모을수록 커지고 하늘색 → 금색
@@ -894,7 +896,7 @@ function frame() {
         }
         if (S.owner && b.p < RING_P && hits.length > 1) hits = [hits.find((h) => h[0] === b.aim) || hits.sort((q, r) => q[2] - r[2])[0]]; // 작은 눈은 한 명만 (🚂 다닥다닥 붙은 기차)
         for (const [id, f] of hits) hitOne(id, f, b, now);
-        if (S.owner && hits.length) S.sendHits(hits.map((h) => h[0]));
+        if (S.owner && hits.length) { const ids = hits.sort((q, r) => (r[0] === b.aim) - (q[0] === b.aim) || q[2] - r[2]).map((h) => h[0]); S.sendHits(ids); tellHits(ids, b); } // 겨눈 사람 → 가까운 사람 차례
       }
       const hitCount = hits.length;
       const hitSomeone = hitCount > 0;

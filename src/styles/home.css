@@ -282,6 +282,12 @@ body:has(#home-cover.who-on) #qm { visibility: hidden; } /* ⚡ 빠른 매치 �
 .home-cover:has(.hm-car.drive, .hm-ride.on) .hm-fight { display: none; }
 .hm-fight.on { color: #fff; background: linear-gradient(135deg, #3f9be8, #2360c4); box-shadow: 0 0 0 2px rgba(255,255,255,.7), 0 6px 18px rgba(30,60,120,.35); }
 @media (min-width: 761px) and (max-width: 1040px) { .home-cover.outside:not(:has(.hm-car.on)) .hm-help { bottom: calc(max(26px, env(safe-area-inset-bottom)) + 62px); } } /* 좁은 창: 안내 글을 단추 위로 */
+.vs-gauge { position: fixed; z-index: 7; transform: translate(-50%, -100%); pointer-events: none; text-align: center; } /* ❄️ 모으는 동안: 지금 던지면 기차가 어떻게 되나 (snowFight.js) */
+.vs-gauge b { display: inline-block; padding: 4px 12px; border-radius: 999px; font: 700 16px var(--font-ui); color: #fff; background: rgba(34,48,79,.82); white-space: nowrap; }
+.vs-gauge i { position: relative; display: block; width: 130px; height: 9px; margin: 6px auto 0; border-radius: 9px; overflow: hidden; background: rgba(20,32,58,.6); box-shadow: 0 0 0 2px rgba(255,255,255,.75); }
+.vs-gauge u { position: absolute; inset: 0 auto 0 0; background: #cfe6ff; }
+.vs-gauge s { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: rgba(255,255,255,.9); }
+.vs-gauge[data-t="1"] u { background: #58b7ff; } .vs-gauge[data-t="2"] u { background: #ffb13d; } .vs-gauge[data-t="3"] u { background: #ff5b4d; }
 .hm-fight.cooling { opacity: .7; }
 .hm-fight:hover { filter: brightness(1.05); }
 .hm-fight kbd { margin-left: 4px; padding: 2px 8px; border-radius: 6px; font: 700 13px var(--font-ui); color: #22304f; background: #fff; }
