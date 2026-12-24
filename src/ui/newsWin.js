@@ -8,10 +8,11 @@ import { openLightbox } from './lightbox.js';
 
 export function createNewsWin({ id, label, head, cards, hero = false, onGo, seenKeys }) {
   let el = null, page = 0, per = 3;
+  const badge = cards.some((c) => !c.vid); // 전부 영상이면 '▶ 움직이는 장면' 표시는 뺌
   const pages = () => Math.ceil(cards.length / per);
   const card = (c, i) => `
         <article class="xn-card">
-          <div class="xn-pic"><span class="xn-ph">${c.ico}</span><img alt="" />${c.vid || c.vidW ? '<video muted loop playsinline preload="none"></video><b class="xn-play">▶ 움직이는 장면</b>' : ''}${c.over || ''}<i class="xn-num">${i + 1}</i></div>
+          <div class="xn-pic"><span class="xn-ph">${c.ico}</span><img alt="" />${c.vid || c.vidW ? '<video muted loop playsinline preload="none"></video>' + (badge ? '<b class="xn-play">▶ 움직이는 장면</b>' : '') : ''}${c.over || ''}<i class="xn-num">${i + 1}</i></div>
           <div class="xn-txt"><b>${c.t}</b><p>${c.d}</p>${c.go ? `<button class="xn-go${c.big ? ' xn-cta' : ''}" type="button" data-go="${c.id}">${c.go} →</button>` : ''}</div>
         </article>`;
 
@@ -109,7 +110,7 @@ export function createNewsWin({ id, label, head, cards, hero = false, onGo, seen
       const vis = i >= page * per && i < (page + 1) * per, m = media(i), img = c.querySelector('img'), v = c.querySelector('video');
       if (i < (page + 2) * per && img.getAttribute('src') !== m.pic) { img.classList.remove('on'); img.src = m.pic; }
       if (!v) return;
-      c.querySelector('.xn-play').hidden = !m.vid;
+      if (badge) c.querySelector('.xn-play').hidden = !m.vid;
       if (!m.vid) { v.pause(); v.classList.remove('on'); return; }
       if (!vis) { v.pause(); return; }
       if (v.getAttribute('src') !== m.vid) { v.classList.remove('on'); v.src = m.vid; }

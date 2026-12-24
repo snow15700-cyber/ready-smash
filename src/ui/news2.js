@@ -1,4 +1,4 @@
-// ❄️ 겨울 맞이 대단장 2 (docs/dev/xmas.md 9-2장) — 12/24 업데이트(내 집·겨울 마을 등)를 사진·영상 카드로. 첫 쪽 = B안 '마을 크게'(12/24 사용자 확정)
+// ❄️ 겨울 맞이 대단장 2 (docs/dev/xmas.md 9-2장) — 12/24 업데이트(내 집·겨울 마을 등)를 영상 카드로(12/24 사용자: 전부 영상 · 사진은 불러오는 동안 먼저 보임). 첫 쪽 = B안 '마을 크게'(12/24 사용자 확정)
 // - 크리스마스 스위치와 상관없이 뜸(연말이 끝나도 남음) · 🚧 내 집을 닫으면(HOME_SWITCH) 안 뜸 · 시험: ?news2=1
 // - 사진·영상 = 실제 게임 3D를 scripts/news2/ 로 찍음 → public/news2/
 import { createNewsWin, openByUrl } from './newsWin.js';
@@ -12,15 +12,15 @@ const CARDS = [
   // 1쪽: 마을 크게 + 작은 카드 둘
   { id: 'village', ico: '🏘️', t: '겨울 마을', d: '호수를 둘러싼 눈 마을이에요. 접속한 사람들의 집이 한 마을에 모여요. 집이 없어도, 손님이어도 놀러 올 수 있어요!', go: '마을 가기', big: true, pic: P('village'), vid: V('village'), picW: P('village-wide'), vidW: V('village-wide') },
   { id: 'rink', ico: '🐧', t: '얼음 호수와 펭귄 클럽', d: '호수에 들어서면 저절로 스케이트를 신어요. DJ 펭귄 노래에 맞춰 같이 춤추고, 퍽을 쳐서 골도 넣어요.', go: '스케이트 타기', pic: P('rink'), vid: V('rink'), picW: P('rink-wide'), vidW: V('rink-wide') },
-  { id: 'home', ico: '🏠', t: '내 집이 생겼어요', d: '섬 부동산에서 집 8채를 둘러보고 골라요. 가구를 놓고 고양이도 데려와요. 원룸은 2,980코인!', go: '집 보러 가기', pic: P('home'), picW: P('home-wide') },
+  { id: 'home', ico: '🏠', t: '내 집이 생겼어요', d: '섬 부동산에서 집 8채를 둘러보고 골라요. 가구를 놓고 고양이도 데려와요. 원룸은 2,980코인!', go: '집 보러 가기', pic: P('home'), vid: V('home'), picW: P('home-wide'), vidW: V('home-wide') },
   // 2쪽: 집·마을에서 노는 법
-  { id: 'furnish', ico: '🛋️', t: '내 맘대로 꾸미고 전시해요', d: '🏓 탁구장 세트, ❄️ 겨울 오두막 세트까지! 내 탁구채와 트로피, 기록도 벽과 장에 전시해요.', go: '가구점 가기', pic: P('furnish') },
-  { id: 'door', ico: '🚪', t: '친구 집에 놀러 가요', d: '마을에서 친구 집 문을 직접 두드려 보세요. 집주인은 누구나 · 두드리기 · 잠금 중에 골라요.', go: '친구 집 찾아가기', pic: P('door') },
+  { id: 'furnish', ico: '🛋️', t: '내 맘대로 꾸미고 전시해요', d: '🏓 탁구장 세트, ❄️ 겨울 오두막 세트까지! 내 탁구채와 트로피, 기록도 벽과 장에 전시해요.', go: '가구점 가기', pic: P('furnish'), vid: V('furnish') },
+  { id: 'door', ico: '🚪', t: '친구 집에 놀러 가요', d: '마을에서 친구 집 문을 직접 두드려 보세요. 집주인은 누구나 · 두드리기 · 잠금 중에 골라요.', go: '친구 집 찾아가기', pic: P('door'), vid: V('door') },
   { id: 'car', ico: '🚗', t: '내 차로 마을까지', d: '섬 차고를 누르면 차를 타고 다리를 건너요. 마을에서는 직접 운전하고, 친구도 태울 수 있어요.', go: '차고로 가기', pic: P('car'), vid: V('car') },
   // 3쪽: 마을 밖 새 소식
-  { id: 'lastride', ico: '❄️', t: '09시 새 코스 \'마지막 퇴근길\'', d: '눈폭풍이 오는 밤, 그 사람에게 가는 이야기예요. 10분 안팎이고 엔딩은 4개! 소리를 켜고 해 보세요.', go: '주차장 가기', pic: P('lastride') },
-  { id: 'tele', ico: '🎨', t: '빈 문서 — 텔레스트레이션', d: '3~8명이 그림을 그리고, 다음 사람이 맞히고, 그걸 또 그려요. 웃긴 스케치북은 저장해요. (로그인 필요)', go: '빈 문서 열기', pic: P('tele') },
-  { id: 'fish', ico: '🎣', t: '낚시와 횟집이 편해졌어요', d: '바다를 톡 누르면 걸어가고, 꾹 누르면 던져요. 횟집에선 시세를 보고 비쌀 때 한 마리씩 팔아요.', go: '낚시하러 가기', pic: P('fish') },
+  { id: 'lastride', ico: '❄️', t: '09시 새 코스 \'마지막 퇴근길\'', d: '눈폭풍이 오는 밤, 그 사람에게 가는 이야기예요. 10분 안팎이고 엔딩은 4개! 소리를 켜고 해 보세요.', go: '주차장 가기', pic: P('lastride'), vid: V('lastride') },
+  { id: 'tele', ico: '🎨', t: '빈 문서 — 텔레스트레이션', d: '3~8명이 그림을 그리고, 다음 사람이 맞히고, 그걸 또 그려요. 웃긴 스케치북은 저장해요. (로그인 필요)', go: '빈 문서 열기', pic: P('tele'), vid: V('tele') },
+  { id: 'fish', ico: '🎣', t: '낚시와 횟집이 편해졌어요', d: '바다를 톡 누르면 걸어가고, 꾹 누르면 던져요. 횟집에선 시세를 보고 비쌀 때 한 마리씩 팔아요.', go: '낚시하러 가기', pic: P('fish'), vid: V('fish') },
 ];
 
 // 바로 가기: 카드 id → 할 일
@@ -47,7 +47,7 @@ export const news2Due = (fresh) => HOME_OPEN && win.due(fresh); // 저절로 한
 // 📢 업데이트 창 맨 위 '다시 보기' 배너 (ui/login.js renderUpdates)
 export const news2Card = () => (HOME_OPEN ? `
   <section class="upd-xmas-news">
-    <div><b>❄️ 겨울 맞이 대단장 2</b><p>바다 건너 우리 마을! 새 소식 ${CARDS.length}가지를 사진과 영상으로</p></div>
+    <div><b>❄️ 겨울 맞이 대단장 2</b><p>바다 건너 우리 마을! 새 소식 ${CARDS.length}가지를 영상으로</p></div>
     <button type="button" data-news="2">다시 보기 →</button>
   </section>` : '');
 openByUrl('news2', win.open);
