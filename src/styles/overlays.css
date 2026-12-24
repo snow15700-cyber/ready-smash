@@ -80,9 +80,9 @@
   overflow: hidden;
 }
 #entry-bar-fill {
-  width: 0; height: 100%; border-radius: 999px;
+  width: 100%; height: 100%; border-radius: 999px; transform: translateX(-100%); /* 밀어 넣기: 본 화면이 바빠도 부드럽게 */
   background: linear-gradient(90deg, #9be2ff, var(--tt-ball, #ff8a1f), var(--tt-red-glow, #ff3b42));
-  transition: width .08s linear;
+  transition: transform .22s linear;
 }
 .entry-status { margin: 10px 0 0; font: 600 14px/1.3 var(--font-ui); color: rgba(255,255,255,.92); text-shadow: 0 1px 4px rgba(0,0,0,.28); }
 .entry-enter { display: flex; flex-direction: column; align-items: center; gap: 8px; }
