@@ -43,6 +43,7 @@ export function openVillage(o) {
     if (m.k === 'pk') { const age = clockOf(p.id)(m.t, performance.now(), 'pk'); if (age != null) v.puck()?.onMsg(p.id, m, age); return; } // 🏒 숨긴 사람이 친 퍽도 모두 같게
     if (o.hidden(p.id)) return;
     if (m.k === 'tr') { v.train()?.onMsg(p.id, m); return; } // 🚂 기차놀이
+    if (m.k === 'sb') { const age = m.c != null || m.y != null ? 0 : clockOf(p.id)(m.t, performance.now(), 'sb'); if (age != null) v.fight()?.onMsg(p.id, m, age); return; } // ❄️ 눈싸움
     if (m.k === 'dc') { v.party()?.onMsg(p.id, m); return; } // 🕺 같이 춤추기
     if (m.k === 'w' || m.k === 'cr') v.party()?.moved(p.id);
     if (m.k === 'rd') { v.pals()?.onMsg(p.id, m); return; } // 👥 친구 차에 타고 내림
@@ -69,6 +70,7 @@ export function openVillage(o) {
     const now = performance.now(), key = m.k + p.id;
     if (now - (got.get(key) ?? -9e9) < 1300) return;
     if (m.k === 'say') { got.set(key, now); o.onSay?.(p, m); return; }
+    if (m.k === 'ch') { v.carHit(p.id, m); return; } // 💥 그 사람 차에 치임
     if (m.k === 'hn') { got.set(key, now); v.hornOther('v:' + p.id); return; } // 📣 빵빵 (한 사람이 1.3초에 한 번)
     if (m.k === 'emo' && typeof m.e === 'string' && m.e.length <= 20 && emoteSlots(p.look).includes('emote_' + m.e)) { got.set(key, now); v.emote('v:' + p.id, m.e, true); }
   }
@@ -96,7 +98,7 @@ export function openVillage(o) {
   open();
   return {
     send: (m) => { if (people.length) put(m); },
-    get count() { return people.length; }, lead: () => !people.some((p) => p.id < me.id), // 여럿 중 한 명만 답할 때
+    get count() { return people.length; }, get people() { return people; }, lead: () => !people.some((p) => p.id < me.id), // 여럿 중 한 명만 답할 때
     get on() { return !!link; },
     close() { dead = true; clearInterval(timer); for (const e of EV) removeEventListener(e, onAct, { capture: true }); shut(); },
     idleNow() { act = -9e9; }, // 점검용

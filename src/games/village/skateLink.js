@@ -1,7 +1,7 @@
 // ⛸️ 스케이트를 서로 부드럽게 보이기 (docs/dev/village.md 23장 2단계) — 화면(three) 없음
 //  자리를 계속 보내지 않음: '자리·속도·미는 쪽(또는 갈 길)·때'를 미는 쪽이 바뀔 때만 보내고, 받는 쪽도 같은 규칙(skateStep)으로 굴림.
 //  보내는 쪽은 '남의 화면 속 나'(그림자 몸)를 같이 굴려 보다가 진짜 나와 어긋나면 그때 다시 보냄 → 가만히 미끄러지는 동안 0건
-//  메시지 'sk' { x, z(cm), v:[cm/s], d(미는 각 ×100 | 없음), p(갈 길 cm | 없음), y(보는 각 ×100), t(보낸 사람 시계 ms) }
+//  메시지 'sk' { x, z(cm), v:[cm/s], d(미는 각 ×100 | 없음), p(갈 길 cm | 없음), y(보는 각 ×100), s(눈에 맞아 느린 시간 1/100초 | 없음), t(보낸 사람 시계 ms) }
 import { SKATE, onIce, skateStep, skateSteer } from './skate.js';
 
 const GAP = 250, ERR = 0.35, REST = 0.08, TURN = 0.12, REFRESH = 5000, LOST = 9000, FAR = 26000; // 가장 짧은 간격 ms · 어긋남 m(움직일 때·섰을 때) · 미는 쪽 바뀜(라디안) · 계속 밀 때 다시 알림 · 소식 끊김 · 자리 끝 cm
@@ -22,15 +22,16 @@ export function rollBody(b, sec, ok) {
   }
   return false;
 }
-export const packSkate = (b) => ({ x: cm(b.x), z: cm(b.z), v: b.v.map(cm), y: cm(b.yaw), ...(b.path.length ? { p: b.path.slice(0, 40).map((q) => q.map(cm)) } : b.dir ? { d: cm(angOf(b.dir)) } : {}) });
+export const packSkate = (b) => ({ x: cm(b.x), z: cm(b.z), v: b.v.map(cm), y: cm(b.yaw), ...(b.slow > 0 ? { s: cm(b.slow) } : {}), ...(b.path.length ? { p: b.path.slice(0, 40).map((q) => q.map(cm)) } : b.dir ? { d: cm(angOf(b.dir)) } : {}) });
 // 받은 것 → 몸 | null (남이 보낸 숫자는 끝을 정해서)
 export function cleanSkate(m) {
   const int = (n, max) => Number.isInteger(n) && Math.abs(n) <= max;
   if (!m || !int(m.x, FAR) || !int(m.z, FAR) || !onIce(m.x / 100, m.z / 100) || !int(m.y, 100000) || !Array.isArray(m.v) || m.v.length !== 2 || !m.v.every((n) => int(n, MAX_V))) return null;
   if (m.d != null && !int(m.d, 1000)) return null;
   if (m.p != null && !(Array.isArray(m.p) && m.p.length <= 40 && m.p.every((q) => Array.isArray(q) && q.length === 2 && q.every((n) => int(n, FAR))))) return null;
+  if (m.s != null && !(int(m.s, 500) && m.s >= 0)) return null;
   const a = (m.d ?? 0) / 100;
-  return { x: m.x / 100, z: m.z / 100, v: m.v.map((n) => n / 100), yaw: m.y / 100, dir: m.d != null ? [-Math.sin(a), -Math.cos(a)] : null, path: (m.p || []).map((q) => q.map((n) => n / 100)), push: false };
+  return { x: m.x / 100, z: m.z / 100, v: m.v.map((n) => n / 100), yaw: m.y / 100, dir: m.d != null ? [-Math.sin(a), -Math.cos(a)] : null, path: (m.p || []).map((q) => q.map((n) => n / 100)), slow: (m.s || 0) / 100, push: false };
 }
 // 소식이 얼마나 늦게 왔나(ms): PC 시계가 서로 달라 '가장 빨리 온 소식'과 견줌 · 나보다 먼저 보낸 것이 나중에 오면 null (🏒 퍽도 같이 씀)
 export function createClock() {
@@ -61,7 +62,7 @@ export function createSkateSender(send) {
           || err > ERR || (slow && (err > REST || (wait > 500 && adiff(q.yaw, b.yaw) > 0.3))) || (a != null && wait > REFRESH);
       }
       if (!go) return;
-      b = { x: q.x, z: q.z, v: [...q.v], dir: path ? null : q.dir, path: q.path.map((p) => [...p]), yaw: q.yaw, push: false };
+      b = { x: q.x, z: q.z, v: [...q.v], dir: path ? null : q.dir, path: q.path.map((p) => [...p]), yaw: q.yaw, slow: q.slow || 0, push: false };
       at = sentT = q.at; pathId = q.pathId; kick = q.kick; ang = a;
       send({ k: 'sk', ...packSkate(b), t: Math.round(q.at) });
     },

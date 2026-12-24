@@ -35,7 +35,7 @@
 | ❄️ 겨울 마을(내 집 바깥: 걷기·눈썰매·눈사람·얼음 호수·광장 ↔ 마을). 모양을 바꾸면 먼 그림 다시 찍기: 마을 = `scripts/village-far-pic.cjs`, 광장·섬 = `scripts/plaza-far-pic.cjs` | `docs/dev/village.md`(필요한 장만) |
 | 🪩 얼음 클럽(마을 가운데 호수에 노래·춤추며 돌아다니는 펭귄, 시안 `/village-mock.html?v=rink`) | `docs/dev/iceclub.md` · 그림 프롬프트 `home-prompts.md` |
 | ✋ 떠 있는 손(탁구채·음식·낚싯대·쓰다듬기·포즈) | `docs/dev/hands.md` |
-| ❄️ 광장 눈싸움·경기 중 탁구대 보호막 | `docs/dev/snowball.md` |
+| ❄️ 광장 눈싸움·경기 중 탁구대 보호막 (마을 눈싸움·기차 끊기 = `village.md` 28장) | `docs/dev/snowball.md` |
 | 😀 감정표현·🏆 승리 포즈(목록 = `emotes.xlsx`) | `docs/dev/emotes.md` |
 | 🔴 신화급 감정표현(12/24 기획 — 1호 🎤 월드 투어·100초에 한 번·[같이 하기] 확정, 장면표 초안 사용자 확인 전 · 뽑기 확률은 나중에) | `docs/dev/emotes-myth.md` · 그림 프롬프트 `emotes-prompts.md` |
 | 💬 빠른 채팅(로켓 리그식 숫자 두 번)·콜 단추·가리키기 | `docs/dev/chat.md` |

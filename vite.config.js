@@ -37,6 +37,7 @@ export default defineConfig({
         chatMock: fileURLToPath(new URL('./chat-mock.html', import.meta.url)), // 💬 채팅 새로 짜기 0단계 시안 (docs/dev/chat.md)
         homeEnter: fileURLToPath(new URL('./home-enter-mock.html', import.meta.url)), // 🏠 내 집 들어가기 화면 3안 시안 (docs/dev/home.md 2단계)
         fishShopMock: fileURLToPath(new URL('./fish-shop-mock.html', import.meta.url)), // 🍣 횟집 판매창 재디자인 0단계 시안 (docs/dev/fishing/market.md 7-1)
+        fishItems: fileURLToPath(new URL('./fish-items.html', import.meta.url)), // 🎣 낚싯대·찌 아이템 0단계 시안 (docs/dev/fishing/items.md)
         turnMock: fileURLToPath(new URL('./turn-mock.html', import.meta.url)), // 🟨 내 차례 · 🟥 찬스볼 경고 테두리 0단계 시안 (docs/dev/modes.md 1장)
         glbMock: fileURLToPath(new URL('./glb-mock.html', import.meta.url)), // 📦 코드 모형 ↔ 무료 GLB 비교 시안 (docs/dev/glb.md)
         songMock: fileURLToPath(new URL('./song-mock.html', import.meta.url)), // 🎼 심해 합주 1단계 노래 시안 (docs/dev/bigfish-song.md)

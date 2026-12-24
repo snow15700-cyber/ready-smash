@@ -105,8 +105,8 @@ export function cleanRide(m) {
 export function cleanAsk(m, car = () => true) {
   const to = Array.isArray(m.to) ? m.to.filter(goodId).slice(0, 30) : goodId(m.to) ? [m.to] : [], c = typeof m.c === 'string' && car(m.c) ? m.c : 'roadster';
   if (!to.length) return null;
-  if (m.a === 'ask') return { a: 'ask', to, c };
-  if (m.a === 'y' || m.a === 'n' || m.a === 'x') return { a: m.a, to };
-  if (m.a !== 'go' || !Number.isInteger(m.n) || m.n < 1 || m.n > 9 || !Array.isArray(m.l)) return null;
-  return { a: 'go', to, c, n: m.n, l: m.l.filter((e) => Array.isArray(e) && goodId(e[0]) && goodSeat(e[1])).slice(0, 6).map(([i, s]) => [i, s]) };
+  if (['y', 'n', 'o', 'x'].includes(m.a)) return { a: m.a, to };
+  const l = Array.isArray(m.l) ? m.l.filter((e) => Array.isArray(e) && goodId(e[0]) && goodSeat(e[1])).slice(0, 6).map(([i, s]) => [i, s]) : null; // 탄 사람들
+  if (m.a === 'ask') return { a: 'ask', to, c, l: l || [] };
+  return m.a === 'go' && l && Number.isInteger(m.n) && m.n >= 1 && m.n <= 9 ? { a: 'go', to, c, n: m.n, l } : null;
 }

@@ -2,6 +2,8 @@
 // 좌표는 광장 좌표(m). 바다 = 남쪽(+z), 바다 평균 높이 y = −12, 자갈 해변 z 43~53.
 import * as THREE from 'three';
 import { addBox, canvasTex, std } from '../../arena-kit.js';
+import { buildRodItem, hasRod } from './rods.js';
+import { buildBobItem, hasBob } from './bobs.js';
 
 import { SEA_Y } from '../../campusLayout.js'; // 광장 바다 높이 (낚시 12장: −6)
 // 선착장 자리(PIER)는 campusLayout.js, 던지기 계산(STAND·landingPoint 등)은 rules.js에서 바로 불러 쓰기
@@ -33,7 +35,9 @@ export function showPaddle(c) {
 }
 
 // ── 낚싯대: 마디 8개가 이어져 있어서 끝으로 갈수록 휜다
-export function makeRod() {
+//   id = 낚싯대 아이템(rods.js, docs/dev/fishing/items.md) — 없거나 모르는 이름이면 기본 파란 낚싯대. 길이·마디·줄이 나오는 끝은 모두 같음
+export function makeRod(id) {
+  if (hasRod(id)) return rodApi(buildRodItem(id));
   const root = new THREE.Group();
   const segs = [];
   const N = 8, L = 2.5;
@@ -55,6 +59,10 @@ export function makeRod() {
   addBox(handle, 0.03, 0.025, 0.025, std(0xff8a3d), 0.02, 0.1, 0);
   segs[0].add(reel);
   const tip = new THREE.Object3D(); tip.position.y = L / N; segs[N - 1].add(tip);
+  return rodApi({ root, tip, segs, reelHandle: handle, dx: 0, butt: 0, posed() {}, hit() {}, caught() {}, tick() {} });
+}
+function rodApi(R) {
+  const { root, tip, segs, reelHandle: handle } = R, N = segs.length;
   // bend: 0~1 (끝이 아래로 휨), side: −1~1 (옆으로), pitch: 대 전체 각도(라디안, 0 = 앞으로 눕힘)
   const pose = (pitch, bend, side = 0, jit = 0) => {
     segs[0].rotation.set(pitch, 0, 0);
@@ -63,6 +71,7 @@ export function makeRod() {
       segs[i].rotation.x = -bend * 0.42 * k + jit * k * 0.03;
       segs[i].rotation.z = side * bend * 0.12 * k;
     }
+    R.posed(bend);
   };
   // 떠 있는 손(hands.md 4단계): 탁구채 손 = 릴 손잡이 끝(감으면 같이 돎) · 반대 손 = 손잡이 아래쪽. h = char.hands
   const gripHands = (h) => { if (!h) return; h.holdIn(segs[0], -0.005, 0.07, 0); h.gripPaddleIn(handle, 0.042, 0.1, 0); };
@@ -70,11 +79,11 @@ export function makeRod() {
   // 자리: k 0 = 두 손에 쥠(몸 앞) · 1 = 발 옆 판에 세워 둠 (감정표현·물고기를 들어 올리는 동안 손이 비게)
   // turn = 그동안 캐릭터가 돌아선 각도 (낚싯대는 바다 쪽 그대로 서 있게 되돌려 둠)
   const place = (k, turn = 0) => {
-    const x = 0.24 + 0.36 * k, z = -0.12 - 0.1 * k, c = Math.cos(turn), s = Math.sin(turn);
-    root.position.set(x * c - z * s, 0.92 - 0.88 * k, x * s + z * c);
+    const x = 0.24 + R.dx + 0.36 * k, z = -0.12 - 0.1 * k, c = Math.cos(turn), s = Math.sin(turn);
+    root.position.set(x * c - z * s, 0.92 - (0.88 - R.butt) * k, x * s + z * c); // butt = 손잡이 아래로 나온 만큼 띄워 세움
     root.rotation.y = -turn;
   };
-  return { root, tip, reelHandle: handle, pose, place, grip: gripHands, ungrip: ungripHands };
+  return { root, tip, reelHandle: handle, dx: R.dx, pose, place, grip: gripHands, ungrip: ungripHands, hit: R.hit, caught: R.caught, tick: R.tick }; // hit·caught·tick = 아이템 효과 (기본은 아무것도 안 함)
 }
 
 // ── 낚싯줄: 대 끝 → 찌, 처짐(slack)과 떨림(vib)
@@ -103,7 +112,8 @@ export function makeLine() {
 }
 
 // ── 긴 막대찌 + 빛나는 끝 (사용자 확정 11/25): 잠기면 막대가 쏙 사라짐. 원점 = 물에 뜨는 자리(물 높이)
-export function makeBobber() {
+export function makeBobber(id) { // id = 찌 아이템(bobs.js) — 없으면 기본. userData.tick·hit·alert는 아이템에만
+  if (hasBob(id)) return buildBobItem(id);
   const g = new THREE.Group();
   const body = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.5, 10), new THREE.MeshLambertMaterial({ color: 0xff4a2a, emissive: 0x401006 }));
   body.position.y = 0.1; // 물 위로 0.35m, 아래 0.15m

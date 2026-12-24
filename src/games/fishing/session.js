@@ -5,7 +5,7 @@
 //   줄다리기: 화면 가운데 기본 원에 줄어드는 원이 닿을 때 누르기(박자에 맞춰 연속) → 거리 게이지
 //   등급 숨기기: 누구나 일반 리듬으로 시작, 희귀·전설이면 마지막 큰 노트 뒤 "무겁다!" → 리듬이 한 단계씩 올라감. 잡을 때 공개
 // createFishing(opt): 장면·카메라는 부르는 쪽 것. 화면 그리기·입력 연결도 부르는 쪽(page.js · ui/fishing.js)
-//   opt = { scene, camera, isOnline(), rainNow(), clock() 서버 시각 ms, canWalk, onEvent(ev), viewH() }
+//   opt = { gear: { rod, bob } 낚싯대·찌 아이템(items.md), scene, camera, isOnline(), rainNow(), clock() 서버 시각 ms, canWalk, onEvent(ev), viewH() }
 //   onEvent: { k: 'cast', to: [x, z] } · { k: 'bite' } · { k: 'catch', c, cm, grade } · { k: 'miss' } · { k: 'ready' }
 import * as THREE from 'three';
 import { makeCharacter } from '../../scene.js';
@@ -24,6 +24,7 @@ import { breakAt } from '../../breaks.js';
 import { audioCtx, audioLag, clockOff, initSound, quietSound, snd, tickSound } from './sound.js';
 import { makePhrase, makeSong, playBeat, playFinish, playMelody, playRelease } from './rhythm.js';
 import { hidePaddle, makeBobber, makeBubbleFx, makeFishModel, makeLine, makeRod, makeSplashes, seaHeight, showPaddle } from './world.js';
+import { makeWhaleCatch } from './pingWhale.js';
 import { stopEmote, tickEmote } from '../../emotes.js';
 import { playEmoteSfx } from '../../audio.js';
 import { drawHud, zoomRect } from './hud.js';
@@ -50,13 +51,14 @@ export function createFishing(opt) {
   me.handle.visible = false; me.blade.visible = false;
   me.group.rotation.y = Math.PI; // 바다(+z)를 봄
   scene.add(me.group);
-  const rod = makeRod();
+  const rod = makeRod(opt.gear?.rod);
   rod.place(0);
   me.group.add(rod.root);
   rod.root.traverse((o) => { if (o.isMesh) o.userData.keepOp = true; }); // 캐릭터가 반투명해도 낚싯대는 또렷하게
   rod.grip(me.hands); // 양손으로 쥐기 (hands.md 4단계)
   const line = makeLine(); scene.add(line.line);
-  const bobber = makeBobber(); scene.add(bobber);
+  const bobber = makeBobber(opt.gear?.bob); scene.add(bobber);
+  const whaleFx = opt.gear?.rod === 'rod_whale' ? makeWhaleCatch(scene) : null; // 🐋 신화 낚싯대: 잡는 순간 큰 고래 (보기만 — 잡기 연출 길이는 그대로)
 
   // ── 상태
   const S = {
@@ -481,6 +483,7 @@ export function createFishing(opt) {
       return;
     }
     const p = res === 'Perfect';
+    rod.hit(p); bobber.userData.hit?.(p);
     R.hits++; if (p) R.perfects++; heatAdd(R, p); BEAT.hit = 1; // 박자 친구들(13-3): 재즈 물개가 몸을 흔듦
     R.pcombo = p ? R.pcombo + 1 : 0; if (p && R.pcombo >= 2) n.combo = R.pcombo; // Perfect 연속: '×3' 글자
     if (n.tailOf) playRelease(R.song, n.beat, p); // 긴 노트 끝
@@ -526,6 +529,7 @@ export function createFishing(opt) {
     const T = { monster: { slow: 0.7, stamp: 1.9, end: 3.6, drops: 90, pow: 2.6, shake: 26 }, huge: { slow: 0.45, stamp: 1.4, end: 2.7, drops: 60, pow: 2, shake: 18 }, big: { slow: 0.3, stamp: 1.1, end: 2.1, drops: 40, pow: 1.6, shake: 10 } }[tier?.id] || { slow: 0.2, stamp: 1.0, end: 1.9, drops: 30, pow: 1.3, shake: 0 };
     S.land = { from: new THREE.Vector3(S.bob.x, y, S.bob.z), stamped: false, sc, tier, T, pull: clamp((sc - 2) * 0.55, 0, 1.8) };
     M.position.copy(S.land.from); // 다시 쓰는 모형이라 지난번 자리에 한 프레임 보이지 않게
+    rod.caught(); whaleFx?.start(clamp(1.9 + sc * 0.6, 2.4, 4.6));
     S.slow = T.slow; S.hop = null; S.shake = Math.max(S.shake, T.shake);
     fx.burst(S.bob.x, y, S.bob.z, T.drops, T.pow); snd.splash(1.2 + (T.pow - 1.3)); buzz(tier ? [60, 40, 160, 40, 220] : [30, 40, 80]);
     say(tier?.id === 'monster' ? '콰아아아앙!!!' : tier?.id === 'huge' ? '촤아아악!!' : '촤아악!', { at: bobAbove(1.2 + sc * 0.4), size: 40 + (sc - 1) * 14, life: 0.9, shake: tier ? 6 : 0 });
@@ -677,7 +681,8 @@ export function createFishing(opt) {
     }
     bobber.visible = S.mode === 'cast' || (S.bobLanded && S.mode !== 'result');
     bobber.position.copy(S.bob);
-    bobber.rotation.set(Math.sin(S.now * 1.3) * 0.08 + S.dipV * 0.01, 0, Math.cos(S.now * 1.1) * 0.08);
+    bobber.rotation.set(Math.sin(S.now * 1.3) * 0.08 + S.dipV * 0.01, bobber.userData.tick ? Math.PI + dir() - 0.35 : 0, /* 아이템 찌는 앞면(문어 얼굴 등)이 나를 봄 */ Math.cos(S.now * 1.1) * 0.08);
+    bobber.userData.alert?.(S.mode === 'cast' || S.mode === 'fight' || (S.ev?.kind === 'real' && S.ev.fired)); // 🐙 날아갈 때·진짜 입질 뒤에만 눈을 뜸 (기다리는 동안엔 힌트가 되지 않게 잠)
     bobber.userData.glow.material.opacity = 0.6 + 0.4 * Math.sin(S.now * 5);
 
     // 낚싯대: 젖히기 스프링 + 휨(박자마다 '두근')
@@ -689,6 +694,8 @@ export function createFishing(opt) {
     S.bend += (wantBend - S.bend) * Math.min(1, rdt * 10);
     S.rodKick *= 1 - Math.min(1, rdt * 7);
     rod.pose(S.rodPitch + S.rodKick * 0.25, clamp(S.bend + S.rodKick * 0.35, -0.3, 1.2), S.R ? S.R.side * 0.3 : 0, 0);
+    rod.tick(S.now, rdt, S.R && S.mode === 'fight' ? { heat: S.R.heatV || 0, pulse: BEAT.pulse } : undefined); bobber.userData.tick?.(S.now, rdt, S.mode === 'cast' ? 0 : S.dip * 0.95); // 아이템 효과 (기본은 없음)
+    if (whaleFx?.on) whaleFx.tick(S.now, rdt, S.mode === 'land' ? clamp(S.t / S.land.T.stamp, 0, 1) : 1, S.model.position, seaHeight(S.bob.x, S.bob.z, S.now), dir(), camera.position.y - 0.4 + 0.12 * Math.hypot(S.model.position.x - camera.position.x, S.model.position.z - camera.position.z));
     if (S.mode === 'fight' && S.R) rod.reelHandle.rotation.x -= rdt * (6 + S.R.reel * 30); // 맞추면 빨리 감기 · 놓치면 거꾸로 '지이익'
     // 맞출 때 물고기가 물 위로 살짝 튐
     if (S.hop && S.model) {

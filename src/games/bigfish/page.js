@@ -35,7 +35,7 @@ const DPR_STEPS = [2, 1.5, 1.25, 1, 0.85]; // 0.85 = 3D만 살짝 흐리게 (글
 let dprCap = 9; // 자동으로 낮춘 한도 (9 = 안 낮춤)
 const dprNow = () => (DPR_FIX ? Math.min(DPR_FIX, devicePixelRatio || 1) : Math.min(dprMax(), dprCap));
 renderer.setPixelRatio(dprNow());
-const world = makeWorld(renderer, { me: ME, boss: params.get('boss') }); // 🍣 사장님 모습: 판마다 무작위 (?boss=a|b|c 면 고정)
+const world = makeWorld(renderer, { me: ME, boss: params.get('boss'), gear: [0, 1, 2].map((i) => ({ rod: (params.get('rod') || '').split(',')[params.get('rod')?.includes(',') ? i : i - ME], bob: (params.get('bob') || '').split(',')[params.get('bob')?.includes(',') ? i : i - ME] })) }); // ?rod=rod_whale&bob=bob_octo = 내 칸만 · 쉼표로 셋이면 칸마다 (낚시 아이템 시안) // 🍣 사장님 모습: 판마다 무작위 (?boss=a|b|c 면 고정)
 const G = createGame({ world, me: ME });
 // 이름표: 시안이라 계정 연결 전 — 나 = '나', CPU = 횟집 사장님 (칭호 자리 보기용)
 world.setNames(G.names.map((n, i) => (i === ME ? '나' : n)), G.names.map((n, i) => (i === ME ? '' : '🍣 횟집')));
