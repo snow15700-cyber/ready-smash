@@ -163,7 +163,7 @@ export function createCarDrive(o) {
   }
   const pose = (dt, now) => P.put(car, { x, z, yaw, v, turn }, wb, dt, now);
   // 캐릭터를 운전석에 (homeView가 몸 움직임을 정한 뒤 부름)
-  const sit = (fp) => S.place(P.pitch, yaw, P.lean, fp);
+  const sit = (fp) => S.place(P.pitch, yaw, P.lean, fp, { show: mist < 0.1, speed: (Math.abs(v) * 3.6) / 60, night: night() }); // 안개 속에선 카메라가 밖으로 나감 = 바깥 몸통
   // 차고에서 나오고 넣을 때 보는 자리: 길 건너 비스듬히 위 (차 뒤는 집 안이라)
   const filming = () => shotOn === 'out' || shotOn === 'park';
   function shot() {

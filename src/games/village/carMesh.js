@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { TOON } from '../../outfits.js';
 import { CAR_SPECS } from '../../arena-cars.js';
 import { HOME_CAR, makeHomeCar } from '../home/homeCars.js';
+import { carInside, insideOf } from './carInside.js';
 
 export const PARK_K = 0.62; // 차고에 세운 차 크기 (homeGarage.js와 같음)
 
@@ -71,9 +72,9 @@ export function rideCar(id) {
   });
   if (model !== 'sleigh') { const s = CAR_SPECS[model]; slab(s.bw * 0.84, 0.32, s.bl * 0.9, 0, 0.28, 0, 0x15171b); } // 차 밑바닥 (캐릭터 아랫몸이 바퀴 사이로 안 보이게)
   const g = new THREE.Group(), tilt = new THREE.Group(), toon = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON }); g.rotation.order = 'YXZ'; g.add(tilt);
-  tilt.add(new THREE.Mesh(join(body), toon));
-  const glassM = new THREE.MeshBasicMaterial({ color: 0x23364a, transparent: true, opacity: 0.45, depthWrite: false }); if (glass.length) { const m = new THREE.Mesh(join(glass), glassM); m.renderOrder = 3; tilt.add(m); }
-  const glowM = new THREE.MeshBasicMaterial({ vertexColors: true }); if (glow.length) tilt.add(new THREE.Mesh(join(glow), glowM));
+  const shell = [new THREE.Mesh(join(body), toon)]; tilt.add(shell[0]);
+  const glassM = new THREE.MeshBasicMaterial({ color: 0x23364a, transparent: true, opacity: 0.45, depthWrite: false }); if (glass.length) { const m = new THREE.Mesh(join(glass), glassM); m.renderOrder = 3; tilt.add(m); shell.push(m); }
+  const glowM = new THREE.MeshBasicMaterial({ vertexColors: true }); if (glow.length) { const m = new THREE.Mesh(join(glow), glowM); tilt.add(m); shell.push(m); }
   // 바퀴: 바퀴 가운데를 원점으로 옮긴 한 덩어리씩 + 도는 게 보이게 살 두 줄
   const wheels = []; let axle = 0.95, wr = 0.38;
   for (const list of tyre.values()) {
@@ -92,7 +93,7 @@ export function rideCar(id) {
   const beam = new THREE.Mesh(new THREE.PlaneGeometry(9, 15).rotateX(-Math.PI / 2), beamM); beam.position.set(0, 0.1, box3.min.z - 5.9); beam.renderOrder = 2; g.add(beam);
   const shadeM = new THREE.MeshBasicMaterial({ color: 0x0b1020, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, map: dot((x) => { x.filter = 'blur(9px)'; x.fillStyle = '#fff'; x.fillRect(22, 16, 84, 96); }) });
   const shade = new THREE.Mesh(new THREE.PlaneGeometry((box3.max.x - box3.min.x) * 1.15, (box3.max.z - box3.min.z) * 1.12).rotateX(-Math.PI / 2), shadeM); shade.position.y = 0.05; shade.renderOrder = 1; g.add(shade);
-  const S = SEAT[model]; let low = null, isLow = false;
+  const S = SEAT[model]; let low = null, isLow = false, room = null, inn = false; // room = 1인칭에서 보는 차 안
   return {
     id, g, tilt, wheels, axle, wr, front: -box3.min.z, back: box3.max.z, half: (CAR_SPECS[model]?.bw || 1.9) / 2, slot: slotOf(-box3.min.z * PARK_K), open: !!S.open, glass: glassM,
     seats: PALS[model].length,
@@ -108,7 +109,10 @@ export function rideCar(id) {
       if (a === this.alpha) return; this.alpha = a; shadeM.opacity = 0.42 * a; glassM.opacity = 0.45 * a;
       for (const m of [toon, glowM]) { m.opacity = a; if (m.transparent !== a < 1) { m.transparent = a < 1; m.needsUpdate = true; } }
     },
-    dispose() { g.removeFromParent(); g.traverse((o) => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } }); },
+    // 👀 1인칭: 차 안을 보이고 바깥 몸통은 숨김 → 눈 자리 [x, y, z](원래 크기) | null(차 안 모양이 없는 차)
+    get eye() { return insideOf(id)?.eye || null; },
+    inside(on, hand, speed = 0, turn = 0, night = 0) { if (!insideOf(id)) return; if (on && !room) { room = carInside(id, hand); tilt.add(room.g); } if (on !== inn) { inn = on; if (room) room.g.visible = on; for (const m of shell) m.visible = !on; } if (on) room.set(speed, turn, night); },
+    dispose() { room?.dispose(); room = null; g.removeFromParent(); g.traverse((o) => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } }); },
   };
 }
 export const carSeats = (id) => PALS[(HOME_CAR[id] || HOME_CAR.roadster).model].length; // 👥 태울 수 있는 친구 수
