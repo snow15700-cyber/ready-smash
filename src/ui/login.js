@@ -15,6 +15,7 @@ import { markStep, renderFirstSteps, startFirstSteps } from './firstSteps.js';
 import { peekUnseen } from '../gachaUnseen.js'; // 🎁 못 본 뽑기 결과
 import { teaserCard } from '../xmas/teaserTime.js'; // 🎄 연말 예고 카드 (docs/dev/xmas.md 7장)
 import { newsCard, newsDue, openNews } from '../xmas/news.js'; // ❄️ 겨울 맞이 대단장 창 (docs/dev/xmas.md 9장)
+import { news2Card, news2Due, openNews2 } from './news2.js'; // ❄️ 겨울 맞이 대단장 2 (9-2장)
 import { countUp } from '../util.js';
 
 /* ───────── 로그인 (PIN 계정 / 손님) ───────── */
@@ -204,7 +205,7 @@ const MOVE_CARD = `
 function renderUpdates(m) {
   if (updRendered) return;
   updRendered = true;
-  $('upd-list').innerHTML = iconize(newsCard() + teaserCard() + MOVE_CARD + m.UPDATES.map((u, i) => `
+  $('upd-list').innerHTML = iconize(news2Card() + newsCard() + teaserCard() + MOVE_CARD + m.UPDATES.map((u, i) => `
   <section class="upd-day${i === 0 ? ' open' : ''}">
     <button type="button" class="upd-head" aria-expanded="${i === 0}"><span class="upd-date">${u.date}</span>${i === 0 ? '<span class="upd-new">NEW</span>' : ''}${u.tag ? `<span class="upd-tag">${u.tag}</span>` : ''}<span class="upd-arrow">▾</span></button>
     <div class="upd-body">
@@ -221,7 +222,8 @@ function toggleUpdDay(sec) {
   syncUpdProg();
 }
 $('upd-list').addEventListener('click', (e) => {
-  if (e.target.closest('[data-news]')) { playUI('click'); closeUpdates(); openNews(); return; } // ❄️ 대단장 다시 보기
+  const nw = e.target.closest('[data-news]');
+  if (nw) { playUI('click'); closeUpdates(); (nw.dataset.news === '2' ? openNews2 : openNews)(); return; } // ❄️ 대단장 다시 보기
   const head = e.target.closest('.upd-head');
   if (head) { playUI('click'); toggleUpdDay(head.parentElement); return; }
   const b = e.target.closest('[data-cm]');
@@ -276,7 +278,7 @@ export function autoUpdates() {
   if (updAutoDone) return;
   if ($('lobby').classList.contains('hidden') || document.querySelector('.howto-pop:not(.hidden)')) { updAutoAt = 0; return; } // 로그인한 뒤 광장(로비)에서만
   if (!updMod) { loadUpdates().catch(() => {}); return; }
-  const news = newsDue(FRESH); // ❄️ 연말이 켜진 뒤 처음: 업데이트 창 대신 대단장 창 (N 표시는 남음)
+  const news = news2Due(FRESH) ? openNews2 : newsDue(FRESH) ? openNews : null; // ❄️ 아직 안 봤으면 업데이트 창 대신 대단장 창 (N 표시는 남음) · 둘 다 안 봤으면 2탄만
   if (!news && updSeen(updMod.LATEST_UPDATE)) { updAutoDone = true; return; }
   let moving = false;
   try { moving = !!sessionStorage.getItem('smash-cm-move'); } catch { /* 무시 */ }
@@ -285,7 +287,7 @@ export function autoUpdates() {
   if (!updAutoAt) { updAutoAt = now; return; }
   if (now - updAutoAt < 1200) return;
   updAutoDone = true;
-  if (news) { openNews(); return; }
+  if (news) { news(); return; }
   $('btn-updates').click();
 }
 const closeUpdates = () => $('updates').classList.add('hidden');

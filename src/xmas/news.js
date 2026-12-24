@@ -1,10 +1,8 @@
 // ❄️ 겨울 맞이 대단장 안내 창 (docs/dev/xmas.md 9장) — 크리스마스로 바뀐 것을 사진 카드로 넘겨 보기
 // - PC 한 쪽에 카드 3장 / 폰(좁은 화면) 1장 · 좌우 ◀ ▶ · 아래 점 · 키보드 ←→ · 밀어 넘기기
 // - 1단계(12/13) 창 · 2단계(12/13) 실제 게임 사진 + 영상 · 12/13 피드백: 15장(5쪽), 2쪽 = 🏓 탁구, 영상 4개(트리 소원 컷씬·경기장·랠리·눈싸움) · 뜨는 때·다시 보기·바로 가기는 3단계. 시험: ?xmasnews=1 → 광장이 보이면 한 번 열림 · __smash.xmasNews.open()
-import { watchIcons } from '../emojiIcons.js';
-import { playUI } from '../audio.js';
 import { SEASON_XMAS } from './flag.js';
-import { openLightbox } from '../ui/lightbox.js';
+import { createNewsWin, openByUrl } from '../ui/newsWin.js'; // 창 틀 (2탄 ui/news2.js와 같이 씀)
 import { plazaApi } from '../ui/plazaAddons.js';
 import { hud } from '../ui/hud.js';
 import { BF_DOCK, PARKING, PIER } from '../campusLayout.js';
@@ -42,111 +40,6 @@ const OVER = {
   coin: '<span class="xn-coins"><i><b>+50</b>이기면</i><i><b>+30</b>져도</i><i><b>1.5초</b>09시 1코인</i></span>',
 };
 
-let el = null, page = 0, per = 3;
-const pages = () => Math.ceil(NEWS.length / per);
-
-function build() {
-  el = document.createElement('div');
-  el.id = 'xmas-news';
-  el.className = 'howto-pop gx xn-pop hidden';
-  el.innerHTML = `
-  <div class="xn-win" role="dialog" aria-label="겨울 맞이 대단장">
-    <button class="xn-x" type="button" aria-label="닫기">✕</button>
-    <header class="xn-head">
-      <b class="xn-title">❄️ 겨울 맞이 대단장</b>
-      <span class="xn-sub">12.14 크리스마스 업데이트 · 바뀐 것 ${NEWS.length}가지</span>
-    </header>
-    <div class="xn-stage">
-      <button class="xn-arr prev" type="button" aria-label="이전">◀</button>
-      <div class="xn-view"><div class="xn-track">${NEWS.map(([ico, t, d, go, pic, vid], i) => `
-        <article class="xn-card">
-          <div class="xn-pic"><span class="xn-ph">${ico}</span><img alt="" data-src="${PIC(pic)}" />${vid ? `<video muted loop playsinline preload="none" data-src="${VID(pic)}"></video><b class="xn-play">▶ 움직이는 장면</b>` : ''}${OVER[pic] || ''}<i class="xn-num">${i + 1}</i></div>
-          <div class="xn-txt"><b>${t}</b><p>${d}</p>${go ? `<button class="xn-go" type="button" data-go="${pic}">${go} →</button>` : ''}</div>
-        </article>`).join('')}</div></div>
-      <button class="xn-arr next" type="button" aria-label="다음">▶</button>
-    </div>
-    <footer class="xn-foot">
-      <div class="xn-dots"></div>
-      <button class="xn-done" type="button">광장으로 가기</button>
-    </footer>
-  </div>`;
-  document.body.appendChild(el);
-  const $q = (s) => el.querySelector(s);
-  $q('.xn-x').onclick = () => { playUI('click'); close(); };
-  $q('.xn-done').onclick = () => { playUI('click'); close(); };
-  $q('.prev').onclick = () => go(page - 1);
-  $q('.next').onclick = () => go(page + 1);
-  el.addEventListener('click', (e) => {
-    if (e.target === el) { close(); return; }
-    const d = e.target.closest('.xn-dots i');
-    if (d) { go(+d.dataset.p); return; }
-    const b = e.target.closest('[data-go]');
-    if (b) { playUI('click'); close(); onGo(b.dataset.go); }
-  });
-  for (const img of el.querySelectorAll('img')) img.addEventListener('load', () => img.classList.add('on'));
-  for (const v of el.querySelectorAll('video')) v.addEventListener('playing', () => v.classList.add('on'));
-  // 밀어 넘기기 (폰·터치패드 끌기)
-  let sx = null, moved = false;
-  const view = $q('.xn-view');
-  view.addEventListener('pointerdown', (e) => { sx = e.clientX; moved = false; });
-  view.addEventListener('pointermove', (e) => { if (sx != null && Math.abs(e.clientX - sx) > 10) moved = true; });
-  view.addEventListener('pointerup', (e) => {
-    if (sx == null) return;
-    const dx = e.clientX - sx; sx = null;
-    if (Math.abs(dx) > 40) go(page + (dx < 0 ? 1 : -1));
-  });
-  view.addEventListener('pointercancel', () => { sx = null; });
-  view.addEventListener('click', (e) => {
-    if (moved) return;
-    const pic = e.target.closest('.xn-pic');
-    if (!pic) return;
-    const v = pic.querySelector('video'), img = pic.querySelector('img');
-    const src = v ? (v.currentSrc || v.src || v.dataset.src) : (img?.currentSrc || img?.src || img?.dataset.src);
-    if (!src) return;
-    playUI('click');
-    const title = pic.closest('.xn-card')?.querySelector('b')?.textContent?.trim() || '';
-    openLightbox({ src, type: v ? 'video' : 'image', alt: title, caption: title });
-  });
-  window.addEventListener('keydown', (e) => {
-    if (el.classList.contains('hidden')) return;
-    if (e.key === 'ArrowRight') go(page + 1);
-    else if (e.key === 'ArrowLeft') go(page - 1);
-    else if (e.key === 'Escape') close();
-    else return;
-    e.preventDefault(); e.stopPropagation();
-  }, true); // 광장 키(←→ 걷기)보다 먼저
-  window.addEventListener('resize', () => { if (!el.classList.contains('hidden')) layout(); });
-  watchIcons(el);
-}
-
-function layout() {
-  const n = innerWidth < 760 ? 1 : 3;
-  if (n !== per) { page = Math.floor((page * per) / n); per = n; }
-  el.style.setProperty('--xn-per', per);
-  el.querySelector('.xn-dots').innerHTML = Array.from({ length: pages() }, (_, i) => `<i data-p="${i}"></i>`).join('');
-  go(page, true);
-}
-
-function go(p, quiet = false) {
-  p = Math.max(0, Math.min(pages() - 1, p));
-  if (p !== page && !quiet) playUI('click');
-  page = p;
-  el.querySelector('.xn-track').style.transform = `translateX(${-100 * page}%)`;
-  el.querySelectorAll('.xn-dots i').forEach((d, i) => d.classList.toggle('on', i === page));
-  el.querySelector('.prev').disabled = page === 0;
-  el.querySelector('.next').disabled = page === pages() - 1;
-  el.querySelector('.xn-done').classList.toggle('last', page === pages() - 1);
-  // 보이는 쪽(+다음 쪽) 사진만 그때 불러오기 · 영상은 보이는 쪽에서만 재생 (노트북 저사양 규칙)
-  const cards = el.querySelectorAll('.xn-card');
-  cards.forEach((c, i) => {
-    const vis = i >= page * per && i < (page + 1) * per;
-    if (i < (page + 2) * per) { const img = c.querySelector('img'); if (img.dataset.src) { img.src = img.dataset.src; delete img.dataset.src; } }
-    const v = c.querySelector('video');
-    if (!v) return;
-    if (vis) { if (v.dataset.src) { v.src = v.dataset.src; delete v.dataset.src; } v.play().catch(() => {}); } else v.pause();
-  });
-}
-
 // 바로 가기 (3단계, 12/13): 카드 id → 할 일. 모듈은 누를 때 불러옴(창을 열 때 무거운 것까지 안 불러오게)
 const walk = (pt, msg) => plazaApi.walkNear?.(pt, () => msg && hud.toast(msg, 3200));
 const GO = {
@@ -161,19 +54,14 @@ const GO = {
   snow: () => { const b = document.getElementById('btn-xmas-snow'); if (b && !b.classList.contains('on')) b.click(); },
   bigfish: () => walk([BF_DOCK[1].x0 + 2, 51.5], '🐋 항구 도착! 배에 올라 친구들과 대어잡이를 시작해요'),
 };
-const onGo = (id) => { try { GO[id]?.()?.catch?.((e) => console.warn('[xmas-news]', e)); } catch (e) { console.warn('[xmas-news]', e); } };
+const win = createNewsWin({
+  id: 'xmas-news', label: '겨울 맞이 대단장', onGo: GO, seenKeys: ['smash-xmas-news-seen'],
+  head: `<b class="xn-title">❄️ 겨울 맞이 대단장</b><span class="xn-sub">12.14 크리스마스 업데이트 · 바뀐 것 ${NEWS.length}가지</span>`,
+  cards: NEWS.map(([ico, t, d, go, id, vid]) => ({ ico, t, d, go, id, pic: PIC(id), vid: vid ? VID(id) : '', over: OVER[id] })),
+});
 
 // 저절로 한 번 (ui/login.js autoUpdates): 연말이 켜진 뒤, 이 브라우저에서 아직 안 본 '원래 하던 사람'만
-const SEEN_KEY = 'smash-xmas-news-seen';
-export function newsDue(fresh) {
-  if (!SEASON_XMAS) return false;
-  try {
-    if (localStorage.getItem(SEEN_KEY)) return false;
-    if (fresh) { localStorage.setItem(SEEN_KEY, '1'); return false; } // 처음 하는 사람은 안 띄움(바뀐 것을 알릴 대상이 아님) — 📢 다시 보기로는 볼 수 있음
-    return true;
-  } catch { return false; }
-}
-const markSeen = () => { try { localStorage.setItem(SEEN_KEY, '1'); } catch { /* 무시 */ } };
+export const newsDue = (fresh) => SEASON_XMAS && win.due(fresh);
 // 📢 업데이트 창 맨 위 '다시 보기' 배너 (ui/login.js renderUpdates)
 export const newsCard = () => (SEASON_XMAS ? `
   <section class="upd-xmas-news">
@@ -181,24 +69,6 @@ export const newsCard = () => (SEASON_XMAS ? `
     <button type="button" data-news="1">다시 보기 →</button>
   </section>` : '');
 
-export function openNews(startPage = 0) {
-  if (!el) build();
-  page = startPage;
-  el.classList.remove('hidden');
-  document.body.classList.add('news-cover'); // 창이 떠 있는 동안 광장 3D 쉬기 (main.js 루프, 12/14 약한 노트북)
-  layout();
-}
-// '봤다'는 창을 직접 닫을 때 적음 — 열자마자 게임이 팅기면(3D 못 그림 등) 다음 접속에 다시 뜨게 (사용자 요청 12/14)
-export function close() { if (el && !el.classList.contains('hidden')) markSeen(); document.body.classList.remove('news-cover'); el?.classList.add('hidden'); el?.querySelectorAll('video').forEach((v) => v.pause()); }
-export const newsOpen = () => !!el && !el.classList.contains('hidden');
-
-// 시험: ?xmasnews=1 → 광장(로비)이 보이고 다른 창이 없을 때 한 번
-if (new URLSearchParams(location.search).get('xmasnews') === '1') {
-  const t = setInterval(() => {
-    const lobby = document.getElementById('lobby');
-    if (!lobby || lobby.classList.contains('hidden') || document.querySelector('.howto-pop:not(.hidden)')) return;
-    clearInterval(t);
-    setTimeout(() => openNews(), 600);
-  }, 300);
-}
+export const openNews = win.open, close = win.close, newsOpen = win.isOpen;
+openByUrl('xmasnews', win.open);
 export const xmasNewsDebug = { open: openNews, close, NEWS };

@@ -1257,6 +1257,13 @@ async function enter(car = false) {
   const id = account.home.car || 'roadster', T = await together(id, () => (account.home.lot ? pickSpot(account.home.lot, claims()).n : 1)); if (!T) return;
   if (await driveOut(id, T.since, 0, T.pals)) await go(plan, 'own', { car, since: T.since, n: T.n });
 }
+// 🏘️ 마을 길로 바로 (❄️ 대단장 2 바로 가기, ui/news2.js): 내 집이 있으면 들어갔다가 곧바로 문밖으로 · 없으면·손님이면 마을만 → 마을에 섰나
+async function toVillage() {
+  if (!HOME_OPEN) { hud.toast(HOME_CLOSED_MSG, 2200); return false; }
+  await enter();
+  if (inHome && mode === 'own' && !moving && view?.canOut()) await swapDoor('out');
+  return inHome && !moving && !!view?.isOut();
+}
 async function homeReady() { // 내 집 정보를 읽어 둠 → 됐나
   if (!account.home) {
     const r = await loadHome();
@@ -1562,7 +1569,7 @@ registerAddon({
   away: (p) => !!p.hm || inTrip.has(p.id), // 광장에서 그 사람 캐릭터를 안 그림
   whoRow: (p) => (p.hm === 1 ? homeRow(p)
     : p.vo ? { where: '🏘️ 겨울 마을 산책 중' } : p.hm === 2 ? { where: '🏡 모델 하우스 구경 중' } : p.hm === 3 ? { where: '🚪 친구 집에 놀러 감' } : null),
-  visit,
+  visit, toVillage,
   spots: { garage: () => (HOME_OPEN ? plazaApi.walkNear(GARAGE_FRONT, () => enter(true)) : hud.toast(HOME_CLOSED_MSG, 2200)) }, // 🚗 섬 차고 누르기 = 차 타고 마을로 (12/23 사용자, 26장) · 집이 없으면 기본 로드스터로
   takesOver: () => !!trip, noWalk: () => !!trip,
   yieldTo: () => { // ⚡ 빠른 매치 GO 등 다른 일이 화면을 가져갈 때

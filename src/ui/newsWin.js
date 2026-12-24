@@ -1,0 +1,156 @@
+// ❄️ 큰 소식 창 틀 (docs/dev/xmas.md 9장) — 사진 카드로 넘겨 보는 창. 1탄 = xmas/news.js · 2탄 = ui/news2.js
+// - PC 한 쪽에 카드 3장 / 폰(좁은 화면) 1장 · 좌우 ◀ ▶ · 아래 점 · 키보드 ←→ · 밀어 넘기기
+// cards = [{ ico, t, d, go(바로 가기 글), id, pic, vid?, picW?, vidW?(PC의 큰 첫 쪽에서만 쓰는 가로 사진·영상), over?, big?(주황 큰 단추) }]
+// hero = true면 PC 첫 쪽은 1번 카드를 크게 + 2·3번을 오른쪽에 작게
+import { watchIcons } from '../emojiIcons.js';
+import { playUI } from '../audio.js';
+import { openLightbox } from './lightbox.js';
+
+export function createNewsWin({ id, label, head, cards, hero = false, onGo, seenKeys }) {
+  let el = null, page = 0, per = 3;
+  const pages = () => Math.ceil(cards.length / per);
+  const card = (c, i) => `
+        <article class="xn-card">
+          <div class="xn-pic"><span class="xn-ph">${c.ico}</span><img alt="" />${c.vid || c.vidW ? '<video muted loop playsinline preload="none"></video><b class="xn-play">▶ 움직이는 장면</b>' : ''}${c.over || ''}<i class="xn-num">${i + 1}</i></div>
+          <div class="xn-txt"><b>${c.t}</b><p>${c.d}</p>${c.go ? `<button class="xn-go${c.big ? ' xn-cta' : ''}" type="button" data-go="${c.id}">${c.go} →</button>` : ''}</div>
+        </article>`;
+
+  function build() {
+    el = document.createElement('div');
+    el.id = id;
+    el.className = `howto-pop gx xn-pop${hero ? ' xn-hero' : ''} hidden`;
+    const list = cards.map(card);
+    el.innerHTML = `
+  <div class="xn-win" role="dialog" aria-label="${label}">
+    <button class="xn-x" type="button" aria-label="닫기">✕</button>
+    <header class="xn-head">${head}</header>
+    <div class="xn-stage">
+      <button class="xn-arr prev" type="button" aria-label="이전">◀</button>
+      <div class="xn-view"><div class="xn-track">${hero ? `<div class="xn-first">${list.slice(0, 3).join('')}</div>${list.slice(3).join('')}` : list.join('')}</div></div>
+      <button class="xn-arr next" type="button" aria-label="다음">▶</button>
+    </div>
+    <footer class="xn-foot">
+      <div class="xn-dots"></div>
+      <button class="xn-done" type="button">광장으로 가기</button>
+    </footer>
+  </div>`;
+    document.body.appendChild(el);
+    const $q = (s) => el.querySelector(s);
+    $q('.xn-x').onclick = () => { playUI('click'); close(); };
+    $q('.xn-done').onclick = () => { playUI('click'); close(); };
+    $q('.prev').onclick = () => go(page - 1);
+    $q('.next').onclick = () => go(page + 1);
+    el.addEventListener('click', (e) => {
+      if (e.target === el) { close(); return; }
+      const d = e.target.closest('.xn-dots i');
+      if (d) { go(+d.dataset.p); return; }
+      const b = e.target.closest('[data-go]');
+      if (b) { playUI('click'); close(); try { onGo[b.dataset.go]?.()?.catch?.((err) => console.warn('[news]', err)); } catch (err) { console.warn('[news]', err); } }
+    });
+    for (const img of el.querySelectorAll('img')) img.addEventListener('load', () => img.classList.add('on'));
+    for (const v of el.querySelectorAll('video')) v.addEventListener('playing', () => v.classList.add('on'));
+    // 밀어 넘기기 (폰·터치패드 끌기)
+    let sx = null, moved = false;
+    const view = $q('.xn-view');
+    view.addEventListener('pointerdown', (e) => { sx = e.clientX; moved = false; });
+    view.addEventListener('pointermove', (e) => { if (sx != null && Math.abs(e.clientX - sx) > 10) moved = true; });
+    view.addEventListener('pointerup', (e) => {
+      if (sx == null) return;
+      const dx = e.clientX - sx; sx = null;
+      if (Math.abs(dx) > 40) go(page + (dx < 0 ? 1 : -1));
+    });
+    view.addEventListener('pointercancel', () => { sx = null; });
+    view.addEventListener('click', (e) => { // 사진·영상을 누르면 크게
+      if (moved) return;
+      const pic = e.target.closest('.xn-pic');
+      if (!pic) return;
+      const i = [...el.querySelectorAll('.xn-pic')].indexOf(pic), m = media(i), src = m.vid || m.pic;
+      playUI('click');
+      openLightbox({ src, type: m.vid ? 'video' : 'image', alt: cards[i].t, caption: cards[i].t });
+    });
+    window.addEventListener('keydown', (e) => {
+      if (el.classList.contains('hidden')) return;
+      if (e.key === 'ArrowRight') go(page + 1);
+      else if (e.key === 'ArrowLeft') go(page - 1);
+      else if (e.key === 'Escape') close();
+      else return;
+      e.preventDefault(); e.stopPropagation();
+    }, true); // 광장 키(←→ 걷기)보다 먼저
+    window.addEventListener('resize', () => { if (!el.classList.contains('hidden')) layout(); });
+    watchIcons(el);
+  }
+
+  // 지금 화면 폭에서 쓸 사진·영상 (큰 첫 쪽은 가로 사진)
+  function media(i) {
+    const c = cards[i], w = hero && per === 3 && i < 3;
+    return { pic: (w && c.picW) || c.pic, vid: (w ? c.vidW : c.vid) || '' };
+  }
+
+  function layout() {
+    const n = innerWidth < 760 ? 1 : 3;
+    if (n !== per) { page = Math.floor((page * per) / n); per = n; }
+    el.style.setProperty('--xn-per', per);
+    el.classList.toggle('xn-one', per === 1);
+    el.querySelector('.xn-dots').innerHTML = Array.from({ length: pages() }, (_, i) => `<i data-p="${i}"></i>`).join('');
+    go(page, true);
+  }
+
+  function go(p, quiet = false) {
+    p = Math.max(0, Math.min(pages() - 1, p));
+    if (p !== page && !quiet) playUI('click');
+    page = p;
+    el.querySelector('.xn-track').style.transform = `translateX(${-100 * page}%)`;
+    el.querySelectorAll('.xn-dots i').forEach((d, i) => d.classList.toggle('on', i === page));
+    el.querySelector('.prev').disabled = page === 0;
+    el.querySelector('.next').disabled = page === pages() - 1;
+    el.querySelector('.xn-done').classList.toggle('last', page === pages() - 1);
+    // 보이는 쪽(+다음 쪽) 사진만 그때 불러오기 · 영상은 보이는 쪽에서만 재생 (노트북 저사양 규칙)
+    el.querySelectorAll('.xn-card').forEach((c, i) => {
+      const vis = i >= page * per && i < (page + 1) * per, m = media(i), img = c.querySelector('img'), v = c.querySelector('video');
+      if (i < (page + 2) * per && img.getAttribute('src') !== m.pic) { img.classList.remove('on'); img.src = m.pic; }
+      if (!v) return;
+      c.querySelector('.xn-play').hidden = !m.vid;
+      if (!m.vid) { v.pause(); v.classList.remove('on'); return; }
+      if (!vis) { v.pause(); return; }
+      if (v.getAttribute('src') !== m.vid) { v.classList.remove('on'); v.src = m.vid; }
+      v.play().catch(() => {});
+    });
+  }
+
+  const isOpen = () => !!el && !el.classList.contains('hidden');
+  function open(startPage = 0) {
+    if (!el) build();
+    page = startPage;
+    el.classList.remove('hidden');
+    document.body.classList.add('news-cover'); // 창이 떠 있는 동안 광장 3D 쉬기 (main.js 루프, 12/14 약한 노트북)
+    layout();
+  }
+  // '봤다'는 창을 직접 닫을 때 적음 — 열자마자 게임이 팅기면(3D 못 그림 등) 다음 접속에 다시 뜨게 (사용자 요청 12/14)
+  function close() {
+    if (isOpen()) markSeen();
+    document.body.classList.remove('news-cover');
+    el?.classList.add('hidden');
+    el?.querySelectorAll('video').forEach((v) => v.pause());
+  }
+  const markSeen = () => { try { for (const k of seenKeys) localStorage.setItem(k, '1'); } catch { /* 무시 */ } };
+  // 저절로 띄울까: 이 브라우저에서 아직 안 본 '원래 하던 사람'만. 처음 하는 사람은 본 걸로 적어 둠(바뀐 것을 알릴 대상이 아님) — 📢 다시 보기로는 볼 수 있음
+  function due(fresh) {
+    try {
+      if (localStorage.getItem(seenKeys[0])) return false;
+      if (fresh) { markSeen(); return false; }
+      return true;
+    } catch { return false; }
+  }
+  return { open, close, isOpen, due };
+}
+
+// 시험용 주소 꼬리표(?xmasnews=1 · ?news2=1): 광장(로비)이 보이고 다른 창이 없을 때 한 번
+export function openByUrl(key, open) {
+  if (new URLSearchParams(location.search).get(key) !== '1') return;
+  const t = setInterval(() => {
+    const lobby = document.getElementById('lobby');
+    if (!lobby || lobby.classList.contains('hidden') || document.querySelector('.howto-pop:not(.hidden)')) return;
+    clearInterval(t);
+    setTimeout(() => open(), 600);
+  }, 300);
+}

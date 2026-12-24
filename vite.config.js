@@ -40,7 +40,6 @@ export default defineConfig({
         turnMock: fileURLToPath(new URL('./turn-mock.html', import.meta.url)), // 🟨 내 차례 · 🟥 찬스볼 경고 테두리 0단계 시안 (docs/dev/modes.md 1장)
         glbMock: fileURLToPath(new URL('./glb-mock.html', import.meta.url)), // 📦 코드 모형 ↔ 무료 GLB 비교 시안 (docs/dev/glb.md)
         songMock: fileURLToPath(new URL('./song-mock.html', import.meta.url)), // 🎼 심해 합주 1단계 노래 시안 (docs/dev/bigfish-song.md)
-        news2Mock: fileURLToPath(new URL('./news2-mock.html', import.meta.url)), // ❄️ 겨울 맞이 대단장 2 첫 쪽 시안 (docs/dev/xmas.md 9-2장)
         memo: fileURLToPath(new URL('./memo.html', import.meta.url)), // 📝 필기 노트(수업 중 미니게임) — docs/dev/memo.md
         admin: fileURLToPath(new URL('./admin.html', import.meta.url)), // 🛠️ 관리자 화면 (src/admin/, HANDOVER A-01·A-07)
       },
