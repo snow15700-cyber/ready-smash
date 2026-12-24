@@ -92,7 +92,7 @@ function pineGeo() { // 눈 얹힌 전나무 한 그루 (약 80개)
 
 // mine = { lot, id } → 그 땅은 이웃 집 대신 비워 둠(내 진짜 집 자리, 마당·차 길은 그대로) · 결과의 home = 집(길 쪽 틀)을 놓는 자리, homeYaw = 집이 길 쪽으로 돌아간 각
 // owners = Map(땅 번호 → { house, nick }) 진짜 사람이 사는 집 (150) · 나머지 땅은 장식 집 · 결과의 posts = 우편함 자리(이름표)
-export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
+export function* buildWinterVillage(scene, mine = null, owners = new Map(), { club = false } = {}) {
   let home = null, homeYaw = 0;
   const root = new THREE.Group(); root.name = 'winter-village'; scene.add(root);
   const P = new Pile(), rnd = seeded(5);
@@ -108,7 +108,7 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
     g.setAttribute('color', new THREE.Float32BufferAttribute(a, 3)); mesh(g, landMat, false).position.y = LAKE_Y;
     const b = new THREE.CircleGeometry(700, 48).rotateX(-Math.PI / 2); b.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: b.attributes.position.count }, () => new THREE.Color(C.bay).toArray()).flat(), 3)); const s = mesh(b, landMat, false); s.position.y = BAY_Y;
     root.children.forEach((o) => o.updateMatrix());
-    P.frame(0, LAKE_Y, 0); for (let i = 0; i < 9; i++) { const r = 4 + i * 1.9, a0 = rnd() * 6.28; P.put('civic', new THREE.RingGeometry(r, r + 0.07, 26, 1, a0, 1.2 + rnd() * 2.2).rotateX(-Math.PI / 2), C.bank, (rnd() - 0.5) * 4, 0.02, (rnd() - 0.5) * 4); } // 스케이트 자국
+    P.frame(0, LAKE_Y, 0); for (let i = 0; i < 9; i++) { const r = 4 + i * 1.9, a0 = rnd() * 6.28, w = 1.2 + rnd() * 2.2, x = (rnd() - 0.5) * 4, z = (rnd() - 0.5) * 4; if (!club) P.put('civic', new THREE.RingGeometry(r, r + 0.07, 26, 1, a0, w).rotateX(-Math.PI / 2), C.bank, x, 0.02, z); } // 스케이트 자국
   }
   yield '얼음';
 
@@ -147,7 +147,7 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
   }
   // 호수 둘레 의자
   for (const a of [-150, -100, -60, -20, 20, 60, 100, 150]) { const [x, z] = pol(25.2, a); P.frame(x, 0, z, -a * Math.PI / 180); P.box('civic', 1.8, 0.1, 0.55, C.wood2, 0, 0.5, 0); P.box('civic', 1.8, 0.5, 0.08, C.wood2, 0, 0.85, -0.28); for (const s of [-0.7, 0.7]) P.box('civic', 0.1, 0.5, 0.5, C.iron, s, 0.25, 0); }
-  yield* buildSpots(P, boxes, smokes); // 📍 꾸밀 곳 6군데 (spots.js)
+  yield* buildSpots(P, boxes, smokes, club); // 📍 꾸밀 곳 6군데 (spots.js)
   yield '꾸밈';
 
   // 🌉 마을 문 앞 돌다리 → 🏛️ 멀리 광장 (farPlaza.js)
