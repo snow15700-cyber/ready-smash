@@ -1048,6 +1048,18 @@ export function createHomeView(canvas, o) {
     },
     // 🚶 문 열고 나가기 (village.md 15장)
     setHomes: (h) => { if (!village?.setHomes) return; village.setHomes(h); doorLots = h.map((q) => q.lot).filter((l) => l !== village.world.myLot && village.world.fronts[l]); }, // 🏘️ 마을 문패·불빛·문 앞 단추
+    palPlace: (id) => { const f = others.get('v:' + id); return out && f?.out && !f.fresh ? `${fleet?.of('v:' + id) ? '🚗 운전 중 · ' : ''}${placeName(f.x, f.z)}` : ''; }, // 지금 있는 곳 이름
+    // 👥 마을 사람 앞(1.2m)까지 걸어가기 → 못 가면 까닭
+    toPal(id) {
+      const f = others.get('v:' + id);
+      if (!out || !f?.out || f.fresh) return '아직 어디 있는지 몰라요 · 잠시 뒤 다시 눌러 주세요';
+      if (inCar()) return '🚗 차에서 내린 뒤 갈 수 있어요';
+      if (sled?.on || train?.on) return '타고 있는 것에서 내린 뒤 갈 수 있어요';
+      const dx = st.x - f.x, dz = st.z - f.z, d = Math.hypot(dx, dz);
+      if (d < 1.6) return '바로 옆에 있어요!';
+      walkTo(f.x + (dx / d) * 1.2, f.z + (dz / d) * 1.2);
+      return st.path.length ? '' : '지금은 걸어서 갈 수 없는 곳에 있어요';
+    },
     toDoor, toSled, sled: () => sled, snow: () => snow, puck: () => puck, train: () => train, party: () => party, car: () => car, pals: () => pals, snapCar: () => (car?.on || car?.fogged ? car.snap(ren, camera, (grab) => { drawScene(last); grab(); }) : null), driveIn() { if (!car) return false; car.ride('bridge'); cam.init = false; return true; },
     // 👥 친구 차로 같이 오고 감 (village.md 26-13의 4-2): rideIn 다리에서 운전자를 기다림 → fogIn 앉은 뒤 안개 속에서 시작 → fogGo(-1 걷힘 · 1 짙어짐)
     rideIn(id, s) { const p = rules.nearest(LANE, 81) || [st.x, st.z]; [st.x, st.z] = p; st.path = []; st.yaw = cam.yaw = 0; pals?.come(id, s); cam.init = false; },
