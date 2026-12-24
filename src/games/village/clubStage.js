@@ -77,12 +77,15 @@ export function createStage(root) {
     fragmentShader: 'varying float k,c,a;void main(){vec2 p=gl_PointCoord-.5;float s=sin(a),o=cos(a);p=mat2(o,-s,s,o)*p;float d=length(p),g=atan(p.y,p.x),arm=abs(sin(g*3.))*d;float f=max(smoothstep(.055,.02,arm)*step(d,.46),smoothstep(.13,.09,d));f=max(f,smoothstep(.03,.0,abs(d-.27))*smoothstep(.12,.05,arm));vec3 q=c<.5?vec3(1.):c<.75?vec3(1.,.80,.90):vec3(.78,.93,1.);gl_FragColor=vec4(q,f*k);if(gl_FragColor.a<.02)discard;}' });
   const flakes = keep(new THREE.Points(fg, flakeM)); flakes.frustumCulled = false; flakes.renderOrder = 6; flakes.visible = false;
 
+  let warm = 0, spin = 0;
   const pop = (b) => Math.exp(-(((b % 1) + 1) % 1) * 5); // 박자마다 툭 (1 → 0)
   // beat = 노래 박 · since = 터진 뒤 몇 초(아니면 -1) · calm = 조용한 구간인지 · t = 초 · night 0~1 · px = 화면 배율
   return {
-    tick({ beat, since, calm, t, night, px }) {
-      const p = pop(beat) * (calm ? 0.35 : 1), hot = since >= 0 ? Math.max(0, 1 - since / 3.5) : 0;
-      ball.rotation.y = t * 0.55; for (const m of [ballM, starM]) { m.uniforms.t.value = t % 1000; m.uniforms.n.value = night; m.uniforms.hit.value = Math.max(p * 0.5, hot); } starM.uniforms.px.value = px;
+    // heat = 같이 춤추는 사람 수(2명부터 공이 빨라지고 4명부터 눈꽃이 계속 날림) · bar = 16박 마디가 시작된 뒤 몇 초
+    tick({ beat, since, calm, t, night, px, dt = 0, heat = 0, bar = 9 }) {
+      warm += (Math.min(1, Math.max(0, (heat - 1) / 3)) - warm) * (1 - Math.exp(-dt * 1.5)); spin += dt * warm * 2.2; const hit0 = since >= 0; if (!hit0 && heat >= 4 && bar < 5) since = bar;
+      const p = pop(beat) * (calm ? 0.35 : 1), hot = hit0 ? Math.max(0, 1 - since / 3.5) : 0;
+      ball.rotation.y = t * 0.55 + spin; for (const m of [ballM, starM]) { m.uniforms.t.value = t % 1000; m.uniforms.n.value = night; m.uniforms.hit.value = Math.max(p * 0.5, hot, warm * 0.7); } starM.uniforms.px.value = px;
       let i = 0; for (const [x, z, ry] of SPK) for (const [y, r] of [[0.5, 0.28], [1.17, 0.175]]) { const c = Math.cos(ry), s = Math.sin(ry), o = 0.33 + p * 0.05; cone.setMatrixAt(i++, M.compose(V.set(x + o * s, SPK_Y + y, z + o * c), Q.setFromEuler(E.set(0, ry, 0)), Sc.set(r, r, r * (0.55 + p * 1.1)))); } cone.instanceMatrix.needsUpdate = true;
       for (const s of [-1, 1]) disc.setMatrixAt(s < 0 ? 0 : 1, M.compose(V.set(s * 0.58 - 0.03, DESK.y + DESK.h + 0.115, 1.04), Q.setFromEuler(E.set(0, s > 0 ? -t * 3.5 + Math.sin(beat * PI * 4) * 0.5 : -t * 3.5, 0)), Sc.set(1, 1, 1))); disc.instanceMatrix.needsUpdate = true;
       for (let k = 0; k < BARS; k++) { const a = PI * (0.17 + 0.66 * (k / (BARS - 1))); if (Math.abs(a - PI / 2) < 0.27) { bars.setMatrixAt(k, M.makeScale(0, 0, 0)); continue; } const h = 0.05 + (calm ? 0.1 : 0.32) * (0.35 * Math.abs(Math.sin(beat * 1.7 + k * 1.9)) + 0.65 * p * (0.6 + 0.4 * Math.sin(k * 2.3 + Math.floor(beat)))); bars.setMatrixAt(k, M.compose(V.set(Math.cos(a) * 1.435, DESK.y - 0.01, Math.sin(a) * 1.435), Q.setFromEuler(E.set(0, PI / 2 - a, 0)), Sc.set(1, Math.max(0.03, h), 1))); } bars.instanceMatrix.needsUpdate = true;

@@ -83,7 +83,7 @@ export async function buildHomeWinter(planId, start, alive = () => true, land = 
   return {
     scene, world, sky, club, shell, setCar, showCar, setHomes, plates, toVillage, cam, camFar: 900,
     setTime: (kind, now) => { if ((kind || 'day') !== sky.kind) sky.setTime(kind, now); },
-    tick(now, dt, me = null, near = [], h = 700) { sky.tick(dt, now); club.tick(dt, me, near, world.halo.visible ? world.halo.material.opacity : 0, h / 700); }, // me = 밖에 있는 나 · near = 펭귄이 피할 것
+    tick(now, dt, me = null, near = [], h = 700, heat = 0) { sky.tick(dt, now); club.tick(dt, me, near, world.halo.visible ? world.halo.material.opacity : 0, h / 700, heat); }, // me = 밖에 있는 나 · near = 펭귄이 피할 것
     draw(ren, camera, now) {
       camera.updateMatrixWorld();
       cam.matrixWorld.multiplyMatrices(toVillage, camera.matrixWorld); cam.matrixWorldInverse.copy(cam.matrixWorld).invert();

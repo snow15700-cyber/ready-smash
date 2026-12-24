@@ -79,6 +79,8 @@ export function danceAt(song, beat, i, o, { w = null, own = null, only = null } 
   const p = flow(song, b, (m, u, q, a) => MOVES[own && ORDER.includes(m) ? own(a, m) : m](u, q, o));
   return w?.go > 0 ? lerp(p, w.mode === 'slide' ? belly(w, b) : waddle(b), w.go) : p;
 }
+// 🏒 골! 만세: p에 k만큼 섞음 (c = 골 뒤 몇 초, 초마다 두 번 남짓 폴짝)
+export const cheerPose = (p, c, k) => lerp(p, MOVES.jump(1, c * 2.3), k);
 // 🎧 DJ: 한 날개는 헤드폰, 한 날개는 판 긁기 · 터지면 만세
 const djMix = (b) => { const d = down(b), s = sin(PI * b * 0.5); return pose({ roll: s * 0.06, sq: d * 0.09, hx: d * 0.24, hy: s * 0.3, wl: 2.35, wr: 0.75 + 0.3 * sin(TAU * b * 2) }); };
 export const djAt = (song, beat) => flow(song, beat, (m, u, b) => (m === 'jump' || m === 'crouch' ? MOVES[m](u, b) : djMix(b)));

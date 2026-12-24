@@ -9,7 +9,7 @@ import { cleanSkate, createClock, createSkateSender } from './skateLink.js';
 import { emoteSlots } from '../../items.js';
 
 export const VILLAGE_SPEED = 5, VILLAGE_SHOW = 24; // 걷기 m/s · 그리는 사람 수
-const FAR = 26000, IDLE = 180000, HIDDEN = 60000, ASK = 2500; // 자리 끝(cm) · 자리 비움(ms) · 되묻기(ms)
+const FAR = 26000, IDLE = 180000, DANCE = 600000, HIDDEN = 60000, ASK = 2500; // 자리 끝(cm) · 자리 비움(ms) · 되묻기(ms)
 
 // o = { n(마을 번호), me(), view(), hidden(id) → 숨긴 사람, onCount(명), onSay(사람, m), sayOk } → { send, close, count }
 export function openVillage(o) {
@@ -33,9 +33,9 @@ export function openVillage(o) {
     if (o.view()?.snow()?.rolling) setTimeout(() => o.view()?.snow()?.again(), 700); // ⛄ 굴리던 눈덩이
     if (o.view()?.sled()?.on) setTimeout(() => o.view()?.sled()?.again(), 600);
     // 내가 막 왔으면 내 자리를 보냄 · 원래 있던 사람들 중에선 한 명(id가 가장 작은 사람)만 모두의 자리를 알려 줌 (PC 시계는 서로 달라서 온 시각으로 안 고름)
-    if (!was.size && performance.now() - openT < 3000) { again(); o.view()?.pals()?.again(); return; }
+    if (!was.size && performance.now() - openT < 3000) { again(); o.view()?.pals()?.again(); o.view()?.party()?.again(); return; }
     if (fresh.some((p) => p.id === o.view()?.pals()?.driver)) o.view().pals().again(); // 👥 먼저 와서 기다리던 운전자가 옴
-    if (![...was].some((id) => id < me.id && known.has(id))) setTimeout(() => { const l = link && o.view()?.whereAll(me.id); if (l) link.send({ k: 'vs', l }); if (link) { o.view()?.snow()?.welcome(); o.view()?.puck()?.welcome(); o.view()?.train()?.welcome(); o.view()?.pals()?.welcome(); } }, 400);
+    if (![...was].some((id) => id < me.id && known.has(id))) setTimeout(() => { const l = link && o.view()?.whereAll(me.id); if (l) link.send({ k: 'vs', l }); if (link) { o.view()?.snow()?.welcome(); o.view()?.puck()?.welcome(); o.view()?.train()?.welcome(); o.view()?.pals()?.welcome(); o.view()?.party()?.welcome(); } }, 400);
   }
   function onMsg(m) {
     const v = o.view(), p = people.find((q) => q.id === m.id);
@@ -43,6 +43,8 @@ export function openVillage(o) {
     if (m.k === 'pk') { const age = clockOf(p.id)(m.t, performance.now(), 'pk'); if (age != null) v.puck()?.onMsg(p.id, m, age); return; } // 🏒 숨긴 사람이 친 퍽도 모두 같게
     if (o.hidden(p.id)) return;
     if (m.k === 'tr') { v.train()?.onMsg(p.id, m); return; } // 🚂 기차놀이
+    if (m.k === 'dc') { v.party()?.onMsg(p.id, m); return; } // 🕺 같이 춤추기
+    if (m.k === 'w' || m.k === 'cr') v.party()?.moved(p.id);
     if (m.k === 'rd') { v.pals()?.onMsg(p.id, m); return; } // 👥 친구 차에 타고 내림
     if (m.k === 'w' || m.k === 'sk' || m.k === 'cr' || m.k === 'p') { v.train()?.moved(p.id); v.pals()?.moved(p.id); }
     if (m.k === 'w') { const a = cleanWalkMsg(m, FAR); if (a) v.walkOther('v:' + p.id, a.s, a.p); return; }
@@ -63,14 +65,14 @@ export function openVillage(o) {
     }
     if (m.k === 'sl') { v.sled()?.onMsg('v:' + p.id, m); return; }
     if (m.k === 'sm') { v.snow()?.onMsg('v:' + p.id, m); return; }
-    if (m.k === 'pq') { if (Array.isArray(m.ids) && m.ids.includes(me.id)) { again(); v.train()?.again(); v.pals()?.again(); } return; }
+    if (m.k === 'pq') { if (Array.isArray(m.ids) && m.ids.includes(me.id)) { again(); v.train()?.again(); v.pals()?.again(); v.party()?.again(); } return; }
     const now = performance.now(), key = m.k + p.id;
     if (now - (got.get(key) ?? -9e9) < 1300) return;
     if (m.k === 'say') { got.set(key, now); o.onSay?.(p, m); return; }
     if (m.k === 'hn') { got.set(key, now); v.hornOther('v:' + p.id); return; } // 📣 빵빵 (한 사람이 1.3초에 한 번)
     if (m.k === 'emo' && typeof m.e === 'string' && m.e.length <= 20 && emoteSlots(p.look).includes('emote_' + m.e)) { got.set(key, now); v.emote('v:' + p.id, m.e, true); }
   }
-  const open = () => { if (link || dead) return; known = new Set(); openT = performance.now(); clocks.clear(); again(); o.view()?.snow()?.joined(); o.view()?.puck()?.joined(); o.view()?.train()?.joined(); o.view()?.pals()?.joined(); link = openHomeLink(null, o.me(), { onPeople, onMsg }, (a, b) => joinVillage(o.n, a, b)); };
+  const open = () => { if (link || dead) return; known = new Set(); openT = performance.now(); clocks.clear(); again(); o.view()?.snow()?.joined(); o.view()?.puck()?.joined(); o.view()?.train()?.joined(); o.view()?.pals()?.joined(); o.view()?.party()?.joined(); link = openHomeLink(null, o.me(), { onPeople, onMsg }, (a, b) => joinVillage(o.n, a, b)); };
   const shut = () => { if (!link) return; const L = link; link = null; L.leave(); setPeople([]); known = new Set(); };
   const onAct = () => { act = performance.now(); if (!link) open(); };
   const EV = ['pointerdown', 'keydown', 'wheel'];
@@ -80,7 +82,7 @@ export function openVillage(o) {
     if (document.hidden) { if (!hideT) { const w = link && people.length && v?.walkInfo(); if (w?.skate) skater.halt(w.skate); if (w?.wire) driver.halt(w.wire); } hideT ||= now; if (now - hideT > HIDDEN) shut(); return; }
     if (hideT) { if (now - hideT > HIDDEN) act = now; hideT = 0; if (!link) open(); }
     if (v?.walkInfo().carried) act = now; // 👥 친구 차가 달리는 동안은 자리 비움 아님
-    if (now - act > IDLE && !v?.walkInfo().moving && (!v?.walkInfo().ride || v.walkInfo().car)) { shut(); return; } // 🚗 차에 앉아만 있는 것은 자리 비움
+    if (now - act > (v?.walkInfo().dance ? DANCE : IDLE) && !v?.walkInfo().moving && (!v?.walkInfo().ride || v.walkInfo().car)) { shut(); return; } // 🚗 차에 앉아만 있는 것은 자리 비움
     if (!v || !link || !people.length) { again(); return; } // 혼자면 안 보냄
     const w = v.walkInfo(); if (!w.skate) skater.reset(); if (!w.wire) driver.reset();
     if (w.wire) still = ''; else { const m = packStand(w.stand), key = w.stand ? JSON.stringify(m) : ''; if (key !== still) { still = key; put({ k: 'cs', ...m }); } } // 🚗 내린 차 (걷기 소식보다 먼저)
