@@ -43,4 +43,9 @@ A game item sheet of 3 legendary fishing floats side by side, evenly spaced, all
 ## 고른 그림
 | 번호 | 파일 | 고른 까닭 |
 |---|---|---|
-| (아직 없음) | | |
+| 1 | `ref/fish/1-rods-rare.webp` | 12/24 사용자 수용 |
+| 2 | `ref/fish/2-rods-legend.webp` | 〃 |
+| 3 | `ref/fish/3-rod-whale.webp` | 〃 |
+| 4 | `ref/fish/4-whale-catch.webp` | 〃 |
+| 5 | `ref/fish/5-bobs-rare.webp` | 〃 (월척 깃발만 제외) |
+| 6 | `ref/fish/6-bobs-legend.webp` | 〃 |
