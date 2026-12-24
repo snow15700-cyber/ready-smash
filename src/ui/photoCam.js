@@ -6,7 +6,7 @@
 // 7-3a (12/10 사용자 확정): 📷 후면 = 늘 1인칭(내 눈에 보이는 풍경, 내가 나오는 사진은 셀카에서 둘레를 돌아 찍음) + 휠·두 손가락 = 망원 줌(×1~×4)
 //      · 찍은 사진은 이 기기 앨범(ui/photoAlbum.js)에 최근 30장 자동 보관 · [앨범] 버튼 (폴라로이드는 버리고 7-3b 네컷으로)
 // 📱 찍는 동안 손에 폰을 듦(친구들에게도 보임) → ui/photoPhone.js
-// 🏘️ 찍는 곳(at) = 광장(plazaAt) | 겨울 마을(home/plazaHome.js의 photoAt → openPhoto(곳)). 화면·앨범·폰은 같이 쓰고 카메라·그림판만 곳마다 다름 (village.md 28장)
+// 🏘️ 찍는 곳(at) = 광장(plazaAt) | 겨울 마을(home/plazaHome.js의 photoAt → openPhoto(곳)). 화면·앨범·폰은 같이 쓰고 카메라·그림판만 곳마다 다름 (village.md 29장)
 // 켜지 않으면 매 프레임 하는 일 0 (photoAfterRender·photoFocus가 바로 돌아감).
 import { account, myEquip } from '../account.js';
 import { playCountdown, playUI } from '../audio.js';

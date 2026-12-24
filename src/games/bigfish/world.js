@@ -56,7 +56,7 @@ const ACT_THEMES = [
 // 물 높이 (바다 판을 Z0로 옮겨 놓았으므로 판 기준 좌표로)
 export const waterY = (x, z, t) => seaHeight(x, z - Z0, t) - SEA_Y;
 
-export function makeWorld(renderer, { me = 1, boss = null } = {}) {
+export function makeWorld(renderer, { me = 1, boss = null, gear = [] } = {}) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false; // ⚡ 최적화(12/8): 그림자는 해 기준이라 칸마다 같음 → 한 프레임에 한 번만 (render 맨 앞 needsUpdate)
@@ -101,11 +101,11 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
     if (i === me) ch.setFace(makeFace('dots'));
     else dressBoss(ch, boss || 'a'); // 🍣 횟집 사장님(CPU) — A·B·C (boss.js), 판마다 dressBosses가 다시 입힘
     holder.add(ch.group);
-    const rod = makeRod();
-    rod.root.position.set(0.24, 0.92, -0.12); ch.group.add(rod.root);
+    const rod = makeRod(gear[i]?.rod); // 낚싯대·찌 아이템 (fishing/items.md) — 혼자 낚시와 같은 모형
+    rod.place(0); ch.group.add(rod.root);
     rod.grip(ch.hands);
     const line = makeLine(); scene.add(line.line);
-    const bob = makeBobber(); scene.add(bob);
+    const bob = makeBobber(gear[i]?.bob); scene.add(bob);
     const cam = new THREE.PerspectiveCamera(46, 0.6, 0.1, 600);
     return { i, x, ch, squash: 0, rod, line, bob, cam, bend: 0.3, kick: 0, wob: 0, tug: 0, dip: 0, pitchV: 0, pitch: -0.7, shake: 0 };
   });
@@ -340,6 +340,8 @@ export function makeWorld(renderer, { me = 1, boss = null } = {}) {
       L.dip += ((L.tug > 0.15 ? 1 : 0) - L.dip) * Math.min(1, dt * 14);
       const by = waterY(L.x, BOB_Z, t) - L.dip * 0.8;
       L.bob.position.set(L.x + Math.sin(t * 17) * L.tug * 0.1, by, BOB_Z);
+      const g01 = L.kick > (L.kick0 || 0) + 0.3; L.kick0 = L.kick; if (g01) { L.rod.hit(L.kick > 1); L.bob.userData.hit?.(L.kick > 1); } // 맞춘 순간 (kick이 새로 튐)
+      L.rod.tick(t, dt, { heat: hy * 3, pulse: st.pulse || 0 }); L.bob.userData.tick?.(t, dt, L.dip * 0.8); L.bob.userData.alert?.(L.tug > 0.15 || L.kick > 0.15);
       L.bob.userData.glow.material.opacity = 0.6 + 0.4 * Math.sin(t * 5);
       L.ch.group.updateMatrixWorld(true);
       L.rod.tip.getWorldPosition(tipW);
