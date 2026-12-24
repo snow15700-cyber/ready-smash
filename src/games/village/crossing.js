@@ -1,4 +1,4 @@
-// 🌫️ 광장 ↔ 마을 사이 화면 = 바다 안개 (docs/dev/village.md 26-11의 2-2). ?cross=old 면 예전 눈보라 화면
+// 🌫️ 광장 ↔ 마을 사이 화면 = 바다 안개 (docs/dev/village.md 26-11의 2-2). 막을 닫고 여는 틀 = stormScreen.js
 //  이음새 없애는 법: 넘어가는 순간 양쪽 모두 화면에 '안개색 + 흘러가는 도로 + 내 차'만 남고, 셋 다 같은 자리에 있게 함
 //   1) 안개가 짙어지는 동안 카메라가 차에 고정된 자리(crossCam)로 모임 → 휠로 고른 거리·1인칭·화면 크기와 상관없이 늘 같음. 걷힐 때 원래 거리로 돌아감
 //   2) 다 짙어지면 차 말고는 모두 안개색 (차는 안개를 덜 먹음, spare). 도로는 진짜 대신 차에 붙은 한 벌(RO)을 깖 = 광장·마을·막이 같은 그림, 같은 시계(flow)로 흐름
@@ -6,7 +6,6 @@
 //   4) 흐르는 안개·지나가는 등(.cx-over)은 처음부터 끝까지 한 겹으로 이어짐 (화면 요소라 불러오는 동안에도 움직임)
 import * as THREE from 'three';
 
-export const CROSS = typeof location === 'undefined' || new URLSearchParams(location.search).get('cross') !== 'old';
 export const MIST_IN = 1.0, MIST_OUT = 1.5; // 짙어지는 시간 · 걷히는 시간 (초)
 const ss = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
 const DAY = new THREE.Color(0xe3ebf1), NIGHT = new THREE.Color(0x4d5f8c), NEAR = 0.5, FAR = 3.2; // 안개 낮 색 · 밤 색 · 가장 짙을 때 시작·끝(m)
@@ -138,16 +137,16 @@ function over(k) {
 
 /* ── 막 (stormScreen.js의 막 안에 넣음). shot = snapCar (건너뛰면 null) · from·to = 떠나는 쪽·닿는 쪽의 밤 정도 */
 export function crossCover(cover, shot, from, to, home) { // home = 마을로 가는 중
-  const s = cover.querySelector('.hm-storm'); s.querySelector('.cx')?.remove(); s.classList.add('cx-on'); if (!hold) flow.t0 = performance.now() - (flow.p / V) * 1000; hold = true; over(live);
+  const s = cover.querySelector('.hm-storm'); s.querySelector('.cx')?.remove(); if (!hold) flow.t0 = performance.now() - (flow.p / V) * 1000; hold = true; over(live);
   const el = document.createElement('div'); el.className = 'cx'; el.innerHTML = `<div class="cx-bg cx-from" style="background:${color(from).getStyle()}"></div><div class="cx-bg cx-to" style="background:${color(to).getStyle()}"></div><div class="cx-car"></div>`;
   const way = home ? [SHAPE.plaza, SHAPE.village] : [SHAPE.village, SHAPE.plaza], roads = (Math.abs(to - from) > 0.05 ? [from, to] : [to]).map((n) => roadLayer(n, ...way)); roads.forEach((r, i) => { if (roads[1]) r.el.classList.add(i ? 'cx-to' : 'cx-out'); el.querySelector('.cx-car').before(r.el); });
   const car = shot?.car; if (car) { el.querySelector('.cx-from').style.background = shot.fog; const w = el.querySelector('.cx-car'); w.append(car);
     if (Math.abs(to - from) > 0.2) { const b = document.createElement('canvas'), g = b.getContext('2d'); b.width = car.width; b.height = car.height; b.className = 'cx-to'; if (to < from) g.filter = 'brightness(1.5)'; g.drawImage(car, 0, 0); g.filter = 'none'; if (to > from) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(26,36,78,.5)'; g.fillRect(0, 0, b.width, b.height); } w.append(b); } } // 가는 동안 닿는 쪽 밝기로 서서히
-  s.insertBefore(el, s.querySelector('.hs-sky').nextSibling); roads.forEach((r) => r.run());
+  s.prepend(el); roads.forEach((r) => r.run());
 }
 const ARRIVE = 450;
 export async function crossArrive(cover, shot) { // 다 불러옴 → 막을 지금 3D 화면 그대로로 겹쳐 바꿈
   const el = cover.querySelector('.cx'); if (!el || !shot) return;
   const d = document.createElement('div'); d.className = 'cx-bg cx-now'; d.style.background = shot.fog; el.querySelector('.cx-road').before(d); shot.car.className = 'cx-now'; el.append(shot.car); await new Promise((r) => setTimeout(r, ARRIVE + 40));
 }
-export function crossOff(cover) { const s = cover.querySelector('.hm-storm'); s?.classList.remove('cx-on'); s?.querySelector('.cx')?.remove(); if (hold) { flow.p = flowed(); hold = false; over(live); } }
+export function crossOff(cover) { cover.querySelector('.hm-storm .cx')?.remove(); if (hold) { flow.p = flowed(); hold = false; over(live); } }
