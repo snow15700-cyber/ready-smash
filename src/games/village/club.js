@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TOON } from '../../outfits.js';
 import { LAKE_Y } from './map.js';
-import { danceAt, djAt, secAt } from './clubDance.js';
+import { danceAt, djAt, secAt, cheerPose } from './clubDance.js';
 import { createStage } from './clubStage.js';
 import { WALKERS, planOf, walkAt, ownMove } from './clubWalk.js';
 
@@ -78,16 +78,16 @@ export function createClub(scene) {
     if (!hit) { const k = Math.exp(-dt * 1.3); d.ox *= k; d.oz *= k; } d.hop = Math.max(0, d.hop - dt / 0.5);
   }
   // beat = 노래의 몇 번째 박 (소수) · seed = 몇 번째 되풀이인지(nowPlaying) · only = 그 춤만(제자리)
-  function tick(song, beat, { seed = 0, only = null, near = [], dt = 0.016, t = 0, night = 1, px = 1 } = {}) {
+  function tick(song, beat, { seed = 0, only = null, near = [], dt = 0.016, t = 0, night = 1, px = 1, heat = 0, cheer = -1 } = {}) { // heat = 같이 춤추는 사람 수 · cheer = 골 뒤 몇 초(없으면 −1)
     const last = only ? undefined : song.drops.findLast((q) => q <= beat), since = last === undefined ? -1 : secAt(song, beat) - secAt(song, last);
-    stage.tick({ beat, since: since < 6 ? since : -1, calm: !only && song.calm.some(([p, q]) => beat >= p && beat < q), t, night, px }); mesh.material.color.setScalar(1 + 0.35 * night); // 밤에는 무대 불빛을 받은 듯 조금 밝게
+    stage.tick({ beat, since: since < 6 ? since : -1, calm: !only && song.calm.some(([p, q]) => beat >= p && beat < q), t, night, px, dt, heat, bar: secAt(song, beat) - secAt(song, Math.floor(beat / 16) * 16) }); const up = cheer < 0 || cheer > 2.6 ? 0 : Math.min(1, cheer / 0.15, (2.6 - cheer) / 0.5); mesh.material.color.setScalar(1 + 0.35 * night); // 밤에는 무대 불빛을 받은 듯 조금 밝게
     const plan = planOf(song, seed), at = list.map((d, i) => (d.dj ? { x: d.x, z: d.z, yaw: d.yaw, go: 0 } : walkAt(plan, i, only ? 0 : beat)));
     for (let i = 0; i < WALKERS.length; i++) for (let j = i + 1; j < WALKERS.length; j++) { // 지나가다 부딪히면 서로 조금 밀림
       const p = list[i], q = list[j], dx = at[i].x + p.ox - at[j].x - q.ox, dz = at[i].z + p.oz - at[j].z - q.oz, l = Math.hypot(dx, dz) || 0.01, R = 0.38 * (p.s + q.s); if (l >= R) continue;
       const k = ((R - l) / l) * Math.min(0.5, dt * 6); p.ox += dx * k; p.oz += dz * k; q.ox -= dx * k; q.oz -= dz * k;
     }
     list.forEach((d, i) => {
-      const { B } = d, w = at[i], p = d.dj ? djAt(song, beat) : danceAt(song, beat, i, d.o, { w, only, own: (a, m) => ownMove(seed, i, a, m) });
+      const { B } = d, w = at[i]; let p = d.dj ? djAt(song, beat) : danceAt(song, beat, i, d.o, { w, only, own: (a, m) => ownMove(seed, i, a, m) }); if (up) p = cheerPose(p, cheer + (i % 4) * 0.06, up * (1 - (w.go || 0)));
       if (!d.dj) dodge(d, w.x, w.z, near, dt); const yaw = w.yaw, c = Math.cos(yaw), s = Math.sin(yaw), y = p.y + (d.hop > 0 ? 0.55 * 4 * d.hop * (1 - d.hop) : 0) + p.sl * 0.26;
       const x = w.x + (d.ox || 0) + p.x * c * d.s, z = w.z + (d.oz || 0) - p.x * s * d.s; B.root.position.set(x, d.y + y * d.s, z); B.root.rotation.y = yaw + p.yaw; B.root.scale.setScalar(d.s);
       B.body.rotation.set(p.pitch + p.sl * 1.42, 0, p.roll); B.body.position.z = -p.sl * 0.42; B.body.scale.set(1 + p.sq * 0.45, 1 - p.sq, 1 + p.sq * 0.45); // 엎드리면 몸 가운데가 발 자리에 오게

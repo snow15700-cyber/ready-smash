@@ -4,6 +4,7 @@
 //       물체를 그리는 그 자리에서 바로 함. 그릇·마무리 한 번이 통째로 빠짐.
 //  - 톤 매핑을 켰다 껐다 하면 셰이더를 새로 만들어 '툭' → 늘 켜 두고, 광장이 안 보이면 amt 0 = 예전과 똑같은 계산 길(안개 순서까지)
 //  - 예전처럼 안개를 먼저 섞고 색보정 (three.js 기본은 색보정 뒤에 안개라 순서를 바꿈, amt > 0일 때만)
+//  - 안개색은 화면용 밝기로 들어오므로 색보정 앞에서는 계산용 밝기로 바꿔 섞음 (안 바꾸면 밤바다 끝이 희뿌연 띠로 보임, 12/24 사용자 확정)
 //  - 값(시간대마다 바뀜)은 모든 재질이 같은 물건을 가리키게 해서 한 번만 바꾸면 됨
 // 보기만 다름 — 판정·네트워크와 상관없음.
 import * as THREE from 'three';
@@ -47,7 +48,7 @@ vec3 CustomToneMapping( vec3 c0 ) {
   C.tonemapping_fragment = `
 #if defined( TONE_MAPPING )
   if ( gradeA.x > 0.0 ) {
-    ${FOG}
+    ${FOG.replaceAll('fogColor', 'sRGBTransferEOTF( vec4( fogColor, 1.0 ) ).rgb')}
     gl_FragColor.rgb = toneMapping( gl_FragColor.rgb );
   }
 #endif

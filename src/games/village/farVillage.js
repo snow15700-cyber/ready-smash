@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { dotTex } from '../../arena-kit.js';
 import { SEA_Y, ISLAND } from '../../campusLayout.js';
-import { farPicture } from './farPic.js';
+import { farFog, farPicture } from './farPic.js';
+import { buildFarLights } from './farLights.js';
 import { HOME_OPEN } from '../home/rules.js';
 
 const FAR = { x: -300, z: -8, w: 420 }; // 그림 자리·폭(m)
@@ -27,6 +28,7 @@ export function buildFarVillage() {
   const h = FAR.w / 5, night = farGate.night, o = farPicture('day', 'night', { w: FAR.w, h, night, haze: HAZE, shore: SHORE, ends: 0.22 });
   o.name = 'farVillage'; o.rotation.y = Math.PI / 2; o.position.set(FAR.x, SEA_Y + h * (0.5 - SHORE), FAR.z);
   o.renderOrder = -7; o.userData.noBake = true; o.userData.nightFx = (k) => { night.value = k; };
+  const li = buildFarLights(FAR.w, h, night, HAZE); if (li) { o.add(li); o.userData.tick = li.userData.tick; } // 🏠✨ 접속한 사람 집 불빛
   return o;
 }
 
@@ -68,15 +70,13 @@ export function buildFarBridge() {
   }
   const shape = (p, c2) => { const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(c2, 3)); G.computeVertexNormals(); return G; }, G = shape(pos, col);
   const mt = new THREE.MeshLambertMaterial({ vertexColors: true }); mt.userData.ao = true;
-  mt.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', `#ifdef USE_FOG
-    gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, min(smoothstep(fogNear * 0.5, fogFar, vFogDepth), max(${HAZE} + 0.12, smoothstep(40.0, 8.0, fogFar))));
-  #endif`); };
+  mt.onBeforeCompile = (sh) => farFog(sh, (c) => `gl_FragColor.rgb = mix(gl_FragColor.rgb, ${c}, min(smoothstep(fogNear * 0.5, fogFar, vFogDepth), max(${HAZE} + 0.12, smoothstep(40.0, 8.0, fogFar))));`);
   mt.customProgramCacheKey = () => 'farBridge';
   const body = new THREE.Mesh(G, mt); body.userData.noBake = true; g.add(body);
   { const o = new THREE.Mesh(shape(keep[2], keep[3]), mt); o.userData.noBake = true; o.position.set(bar.x, 0.98, bar.z); g.add(o); farGate.bar = o; }
   const HG = new THREE.BufferGeometry(); HG.setAttribute('position', new THREE.Float32BufferAttribute(dots.flatMap((d) => d.slice(0, 3)), 3)); HG.setAttribute('sz', new THREE.Float32BufferAttribute(dots.map((d) => d[3]), 1));
-  const HM = new THREE.PointsMaterial({ map: dotTex(), color: 0xffb45e, size: 1, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  const HM = new THREE.PointsMaterial({ map: dotTex(), color: 0xff8a30, size: 1, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false }); // 색 보정에서 뺌 = 주황빛 그대로
   HM.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('uniform float size;', 'uniform float size;\nattribute float sz;').replace('gl_PointSize = size;', 'gl_PointSize = size * sz;'); };
-  const halo = new THREE.Points(HG, HM); halo.visible = false; halo.userData.noBake = true; halo.userData.nightFx = (k) => { HM.opacity = 0.45 * k; halo.visible = k > 0.02; }; g.add(halo);
+  const halo = new THREE.Points(HG, HM); halo.visible = false; halo.userData.noBake = true; halo.userData.nightFx = (k) => { HM.opacity = 0.75 * k; halo.visible = k > 0.02; }; g.add(halo);
   return g;
 }
