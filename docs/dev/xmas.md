@@ -451,7 +451,8 @@ export const SEASON_XMAS = Q.has('xmas') ? Q.get('xmas') === '1' : (auto면 지�
 - **코드**: 창 틀 `src/ui/newsWin.js`(1탄과 같이 씀) · 카드·바로 가기 `src/ui/news2.js` · 모양 `src/styles/news.css`(`.xn-hero` = 첫 쪽 크게). [마을 가기] = `plazaHome.js toVillage()`(집이 있으면 들어갔다가 곧바로 문밖으로).
 - **뜨는 때**: 원래 하던 사람에게 광장에서 한 번, 📢 업데이트 창 대신. 본 기록 = `smash-news2-seen`(닫을 때 적음, 1탄 기록도 같이 적어 두 창이 연달아 안 뜸) · 처음 하는 사람은 안 뜸 · 크리스마스 스위치와 상관없음 · 내 집을 닫으면(`HOME_SWITCH`) 안 뜸 · 📢 맨 위 배너로 다시 보기 · 시험 주소 `?news2=1`.
 - **사진·영상**: `public/news2/`(모두 2.3MB, 보이는 쪽과 다음 쪽만 불러옴) · 다시 찍기 = `scripts/news2/`(village·home·etc.cjs, 쓰는 법은 파일 맨 위). 밤 사진은 webp로 바꿀 때 `-gamma 1.14`로 밝게.
-- **남은 일**: 사용자 테스트 → 단톡방용 그림 한 장과 짧은 글 → main은 사용자가 정함(홍보 제안 = 12/28 월요일부터).
+- **단톡방용 그림**: `docs/dev/ref/news2-poster.jpg`(4:5, 다시 만들기 = `scripts/news2/poster.cjs`) — 크리스마스 뒤에 올리므로 산타 옷은 뺌.
+- **남은 일**: 사용자 테스트 → main은 사용자가 정함(홍보 제안 = 12/28 월요일부터).
 - **안 하기로 한 것**: 첫 쪽 A안(같은 크기 카드 3장).
 
 ## 남은 일

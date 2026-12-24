@@ -8,6 +8,7 @@ if (!OUT) { console.log('임시폴더를 적어 주세요'); process.exit(1); }
 fs.mkdirSync(OUT, { recursive: true });
 const P = {
   A: { body: 'body_padding', head: 'head_beanie', face: 'face_happy' }, B: { body: 'body_xmas_knit', head: 'head_xmas_muff', face: 'face_blush' },
+  C: { body: 'body_penguin', face: 'face_happy' },
   D: { body: 'body_uniform', head: 'head_band', face: 'face_sparkle' }, F: { body: 'body_xmas_santa', head: 'head_xmas_santa', face: 'face_happy' },
   G: { body: 'body_overalls', head: 'head_cat', face: 'face_sparkle' }, H: { body: 'body_bungeo', face: 'face_star' },
 };
@@ -18,6 +19,7 @@ const ICE_W = [['G', -3.6, 2.6, 0.2, 'hello', 1], ['D', -2.3, 3.6, 0.1, 'dance',
 const SHOTS = {
   village: { size: [1600, 1200], vsize: [800, 600], to: [0.5, 2.6, 34], cam: [0, 2.3, 33], at: [0, 2.25, -30], fov: 44, who: [['A', -2.1, 25.9, 0.15, 'hello'], ['B', -0.8, 25.4, 0.05, 'heart'], ['F', 0.7, 25.5, -0.05, 'v'], ['G', 2, 26, -0.2, 'hello']] },
   'village-wide': { size: [2000, 1250], vsize: [1120, 700], cam: [-1.2, 2.7, 34.5], to: [-0.6, 3.1, 35.6], at: [-1, 2.5, -30], fov: 37, who: LINE },
+  poster: { size: [2160, 1840], cam: [-1.2, 2.55, 33.6], at: [-1.2, 6.2, -30], fov: 52, who: LINE.map((w) => (w[0] === 'F' ? ['C', ...w.slice(1)] : w)) }, // 단톡방용 그림 (poster.cjs)
   rink: { size: [1600, 1200], vsize: [800, 600], cam: [0.7, 2.1, 12.4], to: [-0.5, 2.1, 12.4], at: [-0.1, 1.45, 0], fov: 40, who: ICE },
   'rink-wide': { size: [1800, 620], vsize: [960, 330], cam: [0.5, 1.9, 13], to: [-0.5, 1.9, 13], at: [0.1, 1.2, 0], fov: 18.5, who: ICE_W },
   door: { size: [1600, 1200], lot: '1-6', fov: 42, who: [] },
