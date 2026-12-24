@@ -87,3 +87,17 @@ export function createCarSender(send) {
     halt(q) { b = null; send({ k: 'cr', ...packCar({ ...q, v: 0, k: NONE, run: null }), t: Math.round(performance.now()) }); }, // 창이 가려짐 → 남의 화면에서 혼자 계속 달리지 않게
   };
 }
+
+/* 👥 친구 태우기 (carRiders.js): 자리 정하기·받은 소식 거르기. link = Map(탄 사람 → { c: 운전자, s: 자리 1~ }) */
+const goodId = (s) => typeof s === 'string' && s.length > 0 && s.length <= 64, goodSeat = (s) => Number.isInteger(s) && s >= 1 && s <= 6;
+
+// 빈자리 (n = 태울 수 있는 친구 수) → 자리 번호 | 0(꽉 참) · me = 나는 빼고 봄
+export function freeSeat(link, c, n, me = null) { const used = new Set([...link].filter(([i, L]) => L.c === c && i !== me).map(([, L]) => L.s)); for (let s = 1; s <= n; s++) if (!used.has(s)) return s; return 0; }
+// 같은 자리에 둘이 앉음 → id 작은 쪽이 임자. 내가 옮길 자리 | 0(못 탐) | null(그대로)
+export function settleSeat(link, me, n) { const L = link.get(me); if (!L) return null; for (const [i, q] of link) if (i < me && q.c === L.c && q.s === L.s) return freeSeat(link, L.c, n, me); return null; }
+export function cleanRide(m) {
+  if (Array.isArray(m.l)) return { l: m.l.slice(0, 60).filter((e) => Array.isArray(e) && goodId(e[0]) && goodId(e[1]) && e[0] !== e[1] && goodSeat(e[2])) };
+  if (m.o === 1 || m.o === 2 || m.o === 3) return { o: m.o };
+  if (m.c === 0) return { c: 0 };
+  return goodId(m.c) && goodSeat(m.s) ? { c: m.c, s: m.s } : null;
+}

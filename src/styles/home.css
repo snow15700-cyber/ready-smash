@@ -300,6 +300,7 @@ html.lite-glass .hm-deco { backdrop-filter: none; -webkit-backdrop-filter: none;
 .hm-car button:hover { filter: brightness(1.08); }
 .hm-car kbd { margin-left: 4px; padding: 2px 7px; border-radius: 6px; font: 700 12px var(--font-ui); color: #22304f; background: #e6ebf5; }
 .hmc-kmh { min-width: 104px; padding: 0 14px; height: 46px; box-sizing: border-box; display: inline-flex; align-items: baseline; justify-content: center; gap: 4px; border-radius: 999px; color: #22304f; background: #fff; font: 700 13px/46px var(--font-ui); }
+.hmc-pal { padding: 0 18px; height: 46px; border-radius: 999px; color: #22304f; background: #fff; font: 700 15px/46px var(--font-ui); max-width: 46vw; overflow: hidden; text-overflow: ellipsis; }
 .hmc-kmh b { font: 800 25px/46px var(--font-ui); font-variant-numeric: tabular-nums; min-width: 32px; text-align: right; }
 .home-cover.editing .hm-car, .home-cover:not(.outside) .hm-car { display: none; }
 

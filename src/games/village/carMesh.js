@@ -49,8 +49,10 @@ const SEAT = {
   grandeur: { x: -0.45, z: -0.1, y: top('grandeur') - 0.05, roof: top('grandeur') + 0.66 },
   sleigh: { x: 0, z: 0.14, y: 0.74, roof: 2.08, open: true },
 };
+// 친구 자리 1번부터: [x, 운전석에서 뒤로, 위로] — 수는 사용자 확정(12/23): 로드스터·눈썰매 1 · SUV 4 · 나머지 3
+const back = (x, z) => [[x, 0], [-x, z], [x, z]], PALS = { roadster: [[0.45, 0]], pony: back(0.42, 1), sonata: back(0.42, 1), grandeur: back(0.45, 1.05), santafe: [[0.5, 0], [-0.55, 1.15], [0.55, 1.15], [0, 1.15]], sleigh: [[0, 0.95, 0.12]] };
 
-// → { g(그룹, 앞 = −z, 원래 크기), wheels[{ m, front }], axle(가운데 ~ 바퀴), wr(바퀴 반지름), front(가운데 ~ 앞 끝), seat(h) → [x, 발 높이, z], slot(차고 안 자리), glass, brake(on), night(k), low(on), fade(a), dispose }
+// → { g(그룹, 앞 = −z, 원래 크기), wheels[{ m, front }], axle(가운데 ~ 바퀴), wr(바퀴 반지름), front(가운데 ~ 앞 끝), seat(h, 자리 0 = 운전석) → [x, 발 높이, z], seats(태울 친구 수), slot(차고 안 자리), glass, brake(on), night(k), low(on), fade(a), dispose }
 export function rideCar(id) {
   const model = (HOME_CAR[id] || HOME_CAR.roadster).model, car = makeHomeCar(id, { parked: true }), body = [], glass = [], glow = [], tyre = new Map();
   car.updateMatrixWorld(true);
@@ -93,7 +95,8 @@ export function rideCar(id) {
   const S = SEAT[model]; let low = null, isLow = false;
   return {
     id, g, tilt, wheels, axle, wr, front: -box3.min.z, back: box3.max.z, half: (CAR_SPECS[model]?.bw || 1.9) / 2, slot: slotOf(-box3.min.z * PARK_K), open: !!S.open, glass: glassM,
-    seat(h) { const b = S.roof - 0.06 - h * DRIVER_K; return [S.x, S.open ? Math.max(b, S.y - h * DRIVER_K * 0.55) : b, S.z]; },
+    seats: PALS[model].length,
+    seat(h, i = 0) { const b = S.roof - 0.06 - h * DRIVER_K, y = S.open ? Math.max(b, S.y - h * DRIVER_K * 0.55) : b, q = PALS[model][i - 1]; return q ? [q[0], y + (q[2] || 0), S.z + q[1]] : [S.x, y, S.z]; },
     brake(on) { const v = on ? 1 : 0.4; if (lc.getX(2) !== v) { for (const i of [2, 3]) lc.setXYZ(i, v, 0.1 * v, 0.1 * v); lc.needsUpdate = true; } },
     low(on) { // 여러 대일 때 멀리 있는 차: 그리기 1번짜리로 바꿈
       if (on === isLow) return; isLow = on; if (on && !low) { low = new THREE.Mesh(lowCar(id), toon); tilt.add(low); }

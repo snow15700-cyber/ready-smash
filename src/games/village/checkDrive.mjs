@@ -1,7 +1,7 @@
 // 🚗 마을 운전 점검 (village.md 26장): node src/games/village/checkDrive.mjs — 22집 모두 다리·호수·꼭대기에서 집 앞까지 길이 있는지, 차가 찻길을 벗어나지 않는지, 가장 급한 모퉁이
 import { LOTS, ROADS, nearRoad } from './map.js';
 import { CAR, driveStep } from './driveStep.js';
-import { cleanCar, cleanStand, createCarSender, packStand, followStep, laneRun, rollCar, startCar } from './carLink.js';
+import { cleanRide, freeSeat, settleSeat, cleanCar, cleanStand, createCarSender, packStand, followStep, laneRun, rollCar, startCar } from './carLink.js';
 import { createClock } from './skateLink.js';
 import { route, laneOf, joinLane, makeRun, nodeAt, fwd } from './roadNet.js';
 
@@ -58,4 +58,9 @@ for (const lag of [0, 60, 200]) {
 }
 for (const m of [null, {}, { x: 0, z: 9000, y: 0, v: 99999, u: 0, b: 1, s: 0, c: 'suv' }, { x: 0, z: 9000, y: 0, v: 0, u: 0, b: 0, s: 0, c: '<b>' }, { x: 0, z: 9000, y: 0, v: 0, u: 0, b: 0, s: 0, c: 'suv', g: 99999 }, { x: 0, z: 9000, y: 0, v: 0, u: 0, b: 0, s: 0, c: 'suv', p: [[9000, 9000]], m: 50, a: 50, d: 50, e: 0 }, { x: 25000, z: 0, y: 0, v: 0, u: 0, b: 0, s: 0, c: 'suv' }]) if (cleanCar(m)) { bad++; console.log('❌ 이상한 소식을 받음', JSON.stringify(m)); }
 { const p = { x: 1.5, z: 60.25, yaw: 1.2, id: 'suv' }, q = cleanStand(packStand(p)); if (!q || Math.hypot(q.x - p.x, q.z - p.z) > 0.01 || q.id !== 'suv' || cleanStand(packStand(null)) || cleanStand({ x: 25000, z: 0, y: 0, c: 'suv' }) || cleanStand({ x: 'a', z: 0, y: 0, c: 'suv' })) { bad++; console.log('❌ 세워 둔 차 소식'); } }
+{ // 친구 태우기: 빈자리 · 같은 자리에 둘 · 이상한 소식
+  const L = new Map([['b', { c: 'z', s: 1 }], ['c', { c: 'z', s: 1 }], ['d', { c: 'z', s: 2 }], ['e', { c: 'y', s: 3 }]]), good = [freeSeat(L, 'z', 3) === 3, freeSeat(L, 'z', 2) === 0, freeSeat(L, 'y', 1) === 1, settleSeat(L, 'b', 3) === null, settleSeat(L, 'c', 3) === 3, settleSeat(L, 'c', 2) === 0, settleSeat(L, 'd', 3) === null,
+    cleanRide({ c: 'z', s: 2 })?.s === 2, cleanRide({ c: 0 })?.c === 0, cleanRide({ o: 3 })?.o === 3, ...[{}, { c: 'z' }, { c: 'z', s: 0 }, { c: 'z', s: 1.5 }, { c: 'z', s: 99 }, { c: {}, s: 1 }, { c: 'x'.repeat(65), s: 1 }, { o: 9 }].map((m) => cleanRide(m) === null), cleanRide({ l: [['a', 'b', 1], ['a', 'a', 1], ['a', 'b', 'x'], null] }).l.length === 1];
+  if (good.includes(false)) { bad++; console.log('친구 태우기 자리 ❌', good.map((q, i) => (q ? '' : i)).join(' ')); } else console.log('친구 태우기 자리·거르기 ✅');
+}
 console.log(bad ? `❌ ${bad}개` : '✅ 통과'); process.exit(bad ? 1 : 0);

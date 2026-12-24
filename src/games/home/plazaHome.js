@@ -394,7 +394,7 @@ const NEAR_TXT = { out: '🚪 문 열고 나가기', in: '🏠 집에 들어가�
 function setNear(k) {
   nearK = k;
   const b = cover?.querySelector('.hm-near'); if (!b) return;
-  const D = k?.startsWith('d:') ? doorInfo(k.slice(2)) : k?.startsWith('sl:') ? sledInfo(k.slice(3)) : k?.startsWith('sm:') ? snowInfo(k.slice(3)) : k?.startsWith('tr:') ? trainInfo(k.slice(3)) : null, on = !!(k && (D || NEAR_TXT[k]));
+  const D = k?.startsWith('d:') ? doorInfo(k.slice(2)) : k?.startsWith('sl:') ? sledInfo(k.slice(3)) : k?.startsWith('sm:') ? snowInfo(k.slice(3)) : k?.startsWith('tr:') ? trainInfo(k.slice(3)) : k?.startsWith('rd:') ? palInfo(k.slice(3)) : null, on = !!(k && (D || NEAR_TXT[k]));
   if (on) { const h = `${D ? D.text : NEAR_TXT[k]}${TOUCH() || (D && !D.go) ? '' : ' <kbd>E</kbd>'}`; if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; } }
   b.classList.toggle('on', on); b.classList.toggle('note', !!(D && !D.go));
 }
@@ -406,6 +406,7 @@ function useNear(k = nearK) {
   else if (k?.startsWith('sl:')) sledInfo(k.slice(3))?.go?.();
   else if (k?.startsWith('sm:')) snowInfo(k.slice(3))?.go?.();
   else if (k?.startsWith('tr:')) trainInfo(k.slice(3))?.go?.();
+  else if (k?.startsWith('rd:')) palInfo(k.slice(3))?.go?.();
   else if (k) swapDoor(k);
 }
 // 🛷 눈썰매 (village.md 19장, village/sledRide.js)
@@ -430,21 +431,26 @@ const carLink = {
   t: -9e9, horn() { const n = performance.now(); if (n - this.t > 1400) { this.t = n; vill?.send({ k: 'hn' }); } }, // 📣 남에게도
   exit: () => leave(false, false, true), // 광장 쪽 다리 끝까지 몰고 감
   seat: () => setHelp(),
+  // 👥 친구 태우기 (village/carRiders.js): 집 앞에 내려 준 친구 = 5분 동안 초대받은 것과 같음 (12/23 사용자)
+  send: (m) => vill?.send(m), say: (t) => hud.toast(t, 2200),
+  out(why, ids) { if (why === 1 && mode === 'own') for (const id of ids) invited.add(id); if (ids.length && why < 3) hud.toast('👋 친구를 내려 주고 주차해요', 1800); },
+  outOf(why, id) { const n = view?.nickOf('v:' + id); if (why === 1) gotInv.set(id, Date.now()); hud.toast(why === 1 ? `🏠 ${n}님 집에 도착! 문 앞에서 들어갈 수 있어요` : why === 2 ? '🅿️ 도착! 주차장 앞이에요' : `🏓 ${n}님은 광장으로 갔어요`, 2800); },
   ui(u) {
     const b = cover?.querySelector('.hm-car'); if (!b) return;
     const kb = (t) => (TOUCH() ? '' : ` <kbd>${t}</kbd>`), drive = !!u?.drive;
     b.classList.toggle('on', !!u); b.classList.toggle('drive', drive); if (!u) return;
+    if (u.pal) { b.classList.add('drive'); b.dataset.k = ''; b.innerHTML = `<span class="hmc-pal">🚗 ${esc(u.pal)}님 차</span><button type="button" data-c="off">${u.want ? '🚪 멈추면 내려요' : '🚪 내리기'}${kb('F')}</button>`; return; } // 👥 옆자리
     if (!drive) { b.innerHTML = `<button type="button" data-c="ride">${mode === 'walk' ? RIDE_TXT[u.ride].replace('내 차', '차') : RIDE_TXT[u.ride]}${kb('F')}</button>`; b.dataset.k = ''; return; }
     const key = `${u.auto}|${u.shot}|${u.home}`;
     if (b.dataset.k !== key) { b.dataset.k = key; b.innerHTML = `<span class="hmc-kmh"><b></b> km/h</span>${u.shot ? '' : `${u.auto ? '<button type="button" data-c="manual">✋ 직접 운전</button>' : `<button type="button" data-c="home">${mode === 'walk' ? '🅿️ 알아서 주차장까지' : '🏠 알아서 집까지'}${kb('H')}</button>`}<button type="button" data-c="off">🚪 내리기${kb('F')}</button>`}<button type="button" data-c="horn" title="빵빵">📣</button>`; }
     b.querySelector('b').textContent = u.kmh;
   },
-  act(k) { const c = view?.car(); if (!c) return; if (k === 'ride') c.rideNear(); else if (k === 'home') c.goHome(); else if (k === 'manual') c.manual(); else if (k === 'off') c.off(); else if (k === 'horn') c.horn(); },
+  act(k) { const q = view?.pals(); if (q?.on) { if (k === 'off') q.off(); return; } const c = view?.car(); if (!c) return; if (k === 'ride') c.rideNear(); else if (k === 'home') c.goHome(); else if (k === 'manual') c.manual(); else if (k === 'off') c.off(); else if (k === 'horn') c.horn(); },
 };
 addEventListener('keydown', (e) => {
   if ((e.code !== 'KeyF' && e.code !== 'KeyH') || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !inHome || moving || swapping || !view?.isOut()) return;
-  const c = view.car(); if (!c || ['INPUT', 'TEXTAREA'].includes(e.target?.tagName) || e.target?.isContentEditable) return;
-  if (e.code === 'KeyF') carLink.act(c.on ? 'off' : 'ride'); else if (c.on) c.goHome();
+  const c = view.car(), pal = view.pals()?.on; if ((!c && !pal) || ['INPUT', 'TEXTAREA'].includes(e.target?.tagName) || e.target?.isContentEditable) return;
+  if (e.code === 'KeyF') carLink.act(pal || c.on ? 'off' : 'ride'); else if (c?.on) c.goHome();
 });
 // 🏒 얼음 호수 퍽 (village.md 23장, village/puckPlay.js) — 골이면 큰 글자 2.4초
 let goalT = 0;
@@ -458,6 +464,7 @@ const puckLink = {
 };
 // 🚂 얼음 위 기차놀이 (village.md 23장, village/trainPlay.js)
 const trainInfo = (id) => { const t = view?.train(); return !t ? null : id === 'off' ? { text: '👋 손 놓기', go: () => { playUI('click'); t.free(); } } : { text: `🚂 ${esc(view.nickOf('v:' + id))}님 뒤에 붙기`, go: () => t.hold(id) }; };
+const palInfo = (id) => { const q = view?.pals(), n = view && esc(view.nickOf('v:' + id)); return q && (q.full(id) ? { text: `🚗 ${n}님 차는 자리가 꽉 찼어요` } : { text: `🚗 ${n}님 차 타기`, go: () => q.sit(id) }); }; // 👥
 const trainLink = { send: (m) => vill?.send(m), say: (t) => hud.toast(t, 2200) };
 // ⛄ 눈사람 만들기 (village.md 22장, village/snowPlay.js)
 const snowInfo = (k) => { const s = view?.snow(); return s && { roll: { text: '⛄ 눈덩이 굴리기', go: s.roll }, put: { text: '⬆️ 눈덩이 올리기', go: s.put }, small: { text: '조금 더 굴려서 키워 오세요' }, look: { text: '⛄ 받침 앞으로 가서 같이 꾸며요' } }[k]; };
@@ -540,6 +547,7 @@ function setHelp(editing = false) {
     ? '🚗 차를 누르면 집 앞 차고에 바로 세워져요 · ✅ 완료로 저장'
     : editing
     ? (t ? '가구 고르기 → 놓을 곳 누르기 → ✔ 놓기 · 놓인 가구를 누르면 다시 들기' : '가구를 골라 놓을 곳을 클릭 · R 돌리기 · 놓인 가구를 클릭하면 다시 들기 · Esc 내려놓기 취소')
+    : view?.pals()?.on ? (t ? '🚗 친구가 운전해요 · 끌어서 둘러보기' : '🚗 친구가 운전해요 · 끌어서 둘러보기 · F 내리기')
     : view?.car()?.on ? (t ? '🚗 길을 누르면 알아서 가요 · 끌어서 둘러보기' : '🚗 W 앞으로 · S 멈춤/뒤로 · A D 핸들 · 길을 클릭하면 알아서 감 · Space 빵빵')
     : view?.isOut() && placeNow?.startsWith('⛸️') ? (t ? '⛸️ 누른 곳으로 미끄러져 가요 · 🏒 퍽을 누르면 달려가 부딪쳐요' : '⛸️ WASD로 밀기 · Space 힘주기 · 🏒 몸으로 부딪쳐 퍽을 골대에! · 🚂 친구 옆에서 E')
     : view?.isOut() && mode === 'walk' ? (t ? '끌어서 돌리기 · 누른 곳으로 걷기 · 이웃 집 문을 누르면 가 봐요 · 🚗 주차장의 차도 타 봐요' : '클릭하거나 WASD로 걷기 · 이웃 집 문을 클릭하면 가 봐요 · 🚗 주차장의 차도 타 봐요')
