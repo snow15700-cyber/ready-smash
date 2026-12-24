@@ -11,7 +11,7 @@ import { playUI } from '../../audio.js';
 import { alongPath } from '../home/homeWalk.js';
 
 const NAMES = ['🐌 느리게', '✂️ 줄 끊기', '💥 뒤쪽 모두', '🌪️ 기차 해체'];
-const BIG = 1.8, LEAD = 1.8; // 꽉 찬 눈이 날아가는 시간 배수 (광장 3.2 — 달리는 기차는 그러면 못 맞힘) · 사람이 갈 자리를 이만큼(초) 앞까지 셈
+const LEAD = 1.8; // 사람이 갈 자리를 이만큼(초) 앞까지 셈
 const WALK = 5, PAD = 0.25, SLACK = 0.3, NEAR = 12, FAR = 45; // 걷기 m/초 · 사람 누르기 쉽게 m · 스케이트 타는 사람은 이만큼 넓게 맞음 m · 소리가 그대로인 거리 ~ 안 들리는 거리 m
 
 // o = { scene, camera, canvas, layer(글자·번쩍 층을 넣을 곳), st, sk, me(캐릭터), others, rules(), train(), fp() 1인칭인가, can() 던질 수 있나, shown(id, f) 맞을 수 있는 친구인가, zoom(k), myId(), send(m), onMode(켬), cool(b), before() 던지기 직전 }
@@ -32,7 +32,7 @@ export function createSnowFight(o) {
     bar.style.left = `${Math.max(90, Math.min(innerWidth - 90, x))}px`; bar.style.top = `${Math.max(120, y - 46)}px`;
   }
   const stage = {
-    shield: false, owner: true, bound: [260, 260], live: true, pad: PAD, lift: 0.03, slow: BIG, lead: LEAD, camera: o.camera, canvas: o.canvas,
+    shield: false, owner: true, bound: [260, 260], live: true, pad: PAD, lift: 0.03, lead: LEAD, camera: o.camera, canvas: o.canvas,
     view: { root: o.scene, figs, canInput: o.can, setZoom: o.zoom },
     drawH: () => o.canvas.height, layer: () => o.layer, y: walkY,
     pos: () => [o.st.x, o.st.z], myId: o.myId, people: () => people,

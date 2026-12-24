@@ -26,7 +26,7 @@ import { account, xmasSnowAch } from '../account.js';
 import { gotAch } from '../ui/titles.js';
 import { shieldAt, shieldCut, shieldHit, shieldFrame, shieldDebug } from './snowShield.js'; // 🛡️ 경기 중인 탁구대 보호막
 
-// 무대: 광장(PLAZA_S) 또는 마을. 없어도 되는 것 = ahead(id, 초) 그 사람이 갈 자리(lead초까지) · slow 꽉 찬 눈이 날아가는 시간 배수 · ground(광선) 누른 땅 · live 커서를 늘 다시 겨눔 · back(id, 초) 그만큼 전에 있던 자리 · slack(id) 맞는 반경 더하기 · pad 사람 누르는 칸 더하기 · loud(x, z) 거리별 소리 · meHidden() 1인칭이라 내 몸이 안 보임 · owner 던진 사람 화면만 맞음을 정함 + sendHits(맞은 id들) · onHits(맞은 id들, p, 던진 사람) 눈덩이 하나에 한 번 · onCharge(모은 정도 | null, 커서 x, y) · onMode(켬) · cool(쿨타임 중)
+// 무대: 광장(PLAZA_S) 또는 마을. 없어도 되는 것 = ahead(id, 초) 그 사람이 갈 자리(lead초까지) · ground(광선) 누른 땅 · live 커서를 늘 다시 겨눔 · back(id, 초) 그만큼 전에 있던 자리 · slack(id) 맞는 반경 더하기 · pad 사람 누르는 칸 더하기 · loud(x, z) 거리별 소리 · meHidden() 1인칭이라 내 몸이 안 보임 · owner 던진 사람 화면만 맞음을 정함 + sendHits(맞은 id들) · onHits(맞은 id들, p, 던진 사람) 눈덩이 하나에 한 번 · onCharge(모은 정도 | null, 커서 x, y) · onMode(켬) · cool(쿨타임 중)
 const PLAZA_S = {
   shield: true, bound: [55, 75],
   get view() { return plazaApi.view; }, get camera() { return world.camera; }, get canvas() { return world.renderer?.domElement; },
@@ -43,7 +43,7 @@ const HIT_RADIUS = 0.88; // 피격 판정 반경(m) — 안 모았을 때
 // ⭐ 모아 던지기 숫자 (여기만 바꾸면 됨). p = 모은 정도 0~1
 const CHARGE_S = 4; // 꽉 차는 데 걸리는 시간(초) — 12/14 큰 눈덩이 1.5 → 4
 const TAP_S = 0.12; // 이보다 짧게 누르면 안 모은 작은 눈덩이 (p = 0)
-const FULL = { size: 5, range: 24, hit: 1.7, slow: 3.2, walk: 0.15 }; // 꽉 찼을 때: 눈덩이 크기 배수(12/14 3.2 → 5) · 거리(m) · 맞는 반경(m) · 날아가는 시간 배수(24m = 약 4초, 12/14 2.0 → 3.2) · 걷는 빠르기(원래의 15%, 12/14 40 → 15)
+const FULL = { size: 5, range: 24, hit: 1.7, slow: 1.8, walk: 0.15 }; // 꽉 찼을 때: 눈덩이 크기 배수(12/14 3.2 → 5) · 거리(m) · 맞는 반경(m) · 날아가는 시간 배수(24m = 약 2.3초, 12/24 3.2 → 1.8 — 마을과 같게) · 걷는 빠르기(원래의 15%, 12/14 40 → 15)
 const ZOOM_MAX = 0.32; // 모으는 동안 당겨지는 정도 (화각 1 → 1.32배 좁게)
 const VIGNETTE = 0.6; // 모으는 동안 가장자리 어둡게 (꽉 찼을 때 진하기)
 const rangeOf = (p) => MAX_RANGE + (FULL.range - MAX_RANGE) * p;
@@ -306,7 +306,7 @@ function spawnPuff(x, y, z, count = 12) {
   }
 }
 
-const durOf = (dist, p) => Math.max(0.26, Math.min(1.25, dist / 13.5)) * (1 + ((S.slow || FULL.slow) - 1) * p); // 날아가는 시간(초) — 큰 눈덩이는 느리게 (피할 틈)
+const durOf = (dist, p) => Math.max(0.26, Math.min(1.25, dist / 13.5)) * (1 + (FULL.slow - 1) * p); // 날아가는 시간(초) — 큰 눈덩이는 느리게 (피할 틈)
 // late = 이미 날아온 시간(초, 마을: 소식이 늦게 온 만큼 앞에서 시작 → 모두의 화면에서 같은 때 떨어짐)
 function spawnSnowball(fromXZ, toXZ, senderId, targetY = null, p = 0, late = 0) {
   ensureScene();
