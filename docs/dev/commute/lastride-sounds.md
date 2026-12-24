@@ -71,7 +71,7 @@
 - Pixabay 안내: 무료로 쓸 수 있고 이름 표시는 의무가 아님. 파일만 따로 나눠 주거나 파는 것은 안 됨. 게임에 섞어 쓰는 것은 다른 작품을 만드는 것으로 봄(<https://pixabay.com/service/terms/>, <https://pixabay.com/service/license/>. 12/24 검색으로 확인, 원문 전체를 읽은 것은 아님).
 
 ## 어떻게 들어가 있나 (Claude)
-- 파일 = `public/until09/audio/lr/`(63개, 모두 합쳐 약 1.2MB, mp3 모노 64~80kbps, 크기를 같게 맞춤). 출처·라이선스 = 같은 폴더 `CREDITS.txt`(earshot은 MIT라 **지우면 안 됨**).
+- 파일 = `public/until09/audio/lr/`(63개, 모두 합쳐 약 1MB, mp3 모노 64~80kbps, 크기를 같게 맞춤). 출처·라이선스 = 같은 폴더 `CREDITS.txt`(earshot은 MIT라 **지우면 안 됨**).
 - `js/lastride-sound-files.js` = 파일표 `ONE`(크기·빠르기 흔들림·겹치는 수)·이어지는 소리 `LOOP`. **소리 크기는 여기 숫자만 고치면 됨.**
 - `js/lastride-look-sound.js` 아래쪽 `REAL` = 어떤 함수가 어떤 파일을 쓰는지. 파일을 아직 못 읽었으면 옛 합성음이 대신 남. 지금 게임과 새 방식(`?warm=1`) 둘 다 씀.
 - 이어지는 소리(엔진·바람·시내·사무실·보글보글)는 앞뒤 .15초를 덧대어 이음매 없이 돌림. 엔진은 빠르기, 바람은 세기에 따라 바뀜.
