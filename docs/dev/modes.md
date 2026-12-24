@@ -41,7 +41,7 @@
 
 ## 5. 링크 미리보기 (카톡 등)
 - **세 칸 사진**(12/2 사용자 확정): 위에 가로로 긴 제목 "준비하시고, 스매시!" + 왼쪽 선착장에서 고등어 월척(57.6cm 🏆 도장) · 가운데 강당 탁구(김제빵과 랠리) · 오른쪽 출근길 자동차(웰시코기). 모두 실제 게임 화면을 Playwright로 멈춰 찍어 이어 붙임. 문구 **"월척을 낚고, 복식을 하고, 출근길까지 !"**.
-- `index.html og:*` + `public/og.jpg`(1200×630, 주소 끝 `?v=2` — 사진을 바꾸면 숫자 올리기), 주소는 `https://ready-smash.vercel.app/` 고정.
+- `index.html og:*` + `public/og.jpg`(1200×630, 주소 끝 `?v=3` — 사진을 바꾸면 숫자 올리기), 주소는 `https://ready-smash.vercel.app/` 고정. · 그림 = ❄️ 겨울 마을(12/24, 다시 만들기 `scripts/news2/poster.cjs … og`)
 - 바꾼 뒤엔 카카오 공유 디버거(developers.kakao.com/tool/debugger/sharing)에서 '캐시 초기화'.
 
 ## 6. ⚡ 빠른 매치 (12/8 사용자 확정 — 예전 🔀 랜덤 매칭을 대신함, 1~4단계 test)

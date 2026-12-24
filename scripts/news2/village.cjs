@@ -12,7 +12,7 @@ const P = {
   D: { body: 'body_uniform', head: 'head_band', face: 'face_sparkle' }, F: { body: 'body_xmas_santa', head: 'head_xmas_santa', face: 'face_happy' },
   G: { body: 'body_overalls', head: 'head_cat', face: 'face_sparkle' }, H: { body: 'body_bungeo', face: 'face_star' },
 };
-// who = [옷, x, z, 카메라 쪽에서 돌린 각, 감정표현, 얼음 위?] · to = 영상에서 4초 동안 카메라가 가는 곳 · car = { id, a0, a1(고리길 각도), seats }
+// who = [옷, x, z, 카메라 쪽에서 돌린 각, 감정표현, 얼음 위?, 탁구채 들기?] · to = 영상에서 4초 동안 카메라가 가는 곳 · car = { id, a0, a1(고리길 각도), seats }
 const LINE = [['H', -4.6, 26.2, 0.1, 'dance'], ['A', -3.2, 26, 0.15, 'hello'], ['B', -1.9, 25.5, 0.05, 'heart'], ['F', -0.5, 25.5, -0.05, 'v'], ['G', 0.9, 25.8, -0.1, 'hello'], ['D', 2.2, 26, -0.1, 'v']];
 const ICE = [['G', -2.5, 5.3, 0.2, 'hello', 1], ['D', -1.1, 6.1, 0.1, 'dance', 1], ['B', 0.9, 6.0, -0.1, 'dance', 1], ['A', 2.5, 5.3, -0.2, 'hello', 1]];
 const ICE_W = [['G', -3.6, 2.6, 0.2, 'hello', 1], ['D', -2.3, 3.6, 0.1, 'dance', 1], ['B', 2.3, 3.6, -0.1, 'dance', 1], ['A', 3.5, 2.8, -0.2, 'hello', 1]];
@@ -20,6 +20,7 @@ const SHOTS = {
   village: { size: [1600, 1200], vsize: [800, 600], to: [0.5, 2.6, 34], cam: [0, 2.3, 33], at: [0, 2.25, -30], fov: 44, who: [['A', -2.1, 25.9, 0.15, 'hello'], ['B', -0.8, 25.4, 0.05, 'heart'], ['F', 0.7, 25.5, -0.05, 'v'], ['G', 2, 26, -0.2, 'hello']] },
   'village-wide': { size: [2000, 1250], vsize: [1120, 700], cam: [-1.2, 2.7, 34.5], to: [-0.6, 3.1, 35.6], at: [-1, 2.5, -30], fov: 37, who: LINE },
   poster: { size: [2160, 1840], cam: [-1.2, 2.55, 33.6], at: [-1.2, 6.2, -30], fov: 52, who: LINE.map((w) => (w[0] === 'F' ? ['C', ...w.slice(1)] : w)) }, // 단톡방용 그림 (poster.cjs)
+  og: { size: [2400, 1260], cam: [0, 2.3, 31.3], at: [0, 3.2, -30], fov: 37, who: [['H', -2.7, 25.9, 0.1, 'dance'], ['A', -1.4, 25.7, 0.15, '', 0, 1], ['C', 0, 25.4, 0, 'dance'], ['G', 1.4, 25.7, -0.1, '', 0, 1], ['D', 2.7, 25.9, -0.1, 'v']] }, // 링크 미리보기 (poster.cjs)
   rink: { size: [1600, 1200], vsize: [800, 600], cam: [0.7, 2.1, 12.4], to: [-0.5, 2.1, 12.4], at: [-0.1, 1.45, 0], fov: 40, who: ICE },
   'rink-wide': { size: [1800, 620], vsize: [960, 330], cam: [0.5, 1.9, 13], to: [-0.5, 1.9, 13], at: [0.1, 1.2, 0], fov: 18.5, who: ICE_W },
   door: { size: [1600, 1200], lot: '1-6', fov: 42, who: [] },
@@ -46,7 +47,7 @@ const SHOTS = {
           const c0 = at(5.6, 1.5); s.cam = [c0[0], y + 2.0, c0[1]]; const t = at(0, 0.2); s.at = [t[0], y + 1.2, t[1]]; s.fov = 50;
           s.who = [['G', ...at(1.0, -0.1), 0.1, 'hello'], ['A', ...at(1.6, 1.3), -0.1, 'hello'], ['B', ...at(1.5, -1.35), 0.1, 'heart']]; s.door = at(-1, 0);
         }
-        ppl = s.who.map(([l, x, z, yaw, em, ice], i) => { const c = person(looks[l]); let y = walkY(x, z); if (ice) { addBlades(c.group).visible = true; y = -0.22 + LIFT; } c.group.position.set(x, y, z); if (s.door && i === 0) face(c, s.cam[0] - x + 3, s.cam[2] - z); else face(c, s.cam[0] - x, s.cam[2] - z); c.group.rotation.y += yaw; c.group.updateMatrixWorld(true); return { c, em, e: playEmote(c, em), off: i * 0.13 }; });
+        ppl = s.who.map(([l, x, z, yaw, em, ice, pad], i) => { const c = person(looks[l]); if (pad) { c.setHold?.(false); c.blade.rotateX(Math.PI); } let y = walkY(x, z); if (ice) { addBlades(c.group).visible = true; y = -0.22 + LIFT; } c.group.position.set(x, y, z); if (s.door && i === 0) face(c, s.cam[0] - x + 3, s.cam[2] - z); else face(c, s.cam[0] - x, s.cam[2] - z); c.group.rotation.y += yaw; c.group.updateMatrixWorld(true); return { c, em, e: em ? playEmote(c, em) : null, off: i * 0.13 }; });
         if (s.car) { const g = rideCar(s.car.id), R = createPose(); scene.add(g.g); car = { g, R, seats: s.car.seats.map((l, i) => { const c = person(looks[l]), S = createSeat(c); S.on(g, i); return S; }) }; }
       },
       draw(k, W, H, type) { // k = 0~1
@@ -57,7 +58,7 @@ const SHOTS = {
           car.R.put(car.g, st, car.g.axle * 2 * 0.62, dt, t); car.g.night(1); car.g.brake(false); for (const S of car.seats) { S.steer(0.15); S.place(car.R.pitch, st.yaw, car.R.lean, false); }
           const [cx, cz] = ring(a + 11, 30.6); C = [cx, walkY(cx, cz) + 1.7, cz]; A = [car.g.g.position.x, car.g.g.position.y + 0.85, car.g.g.position.z];
         }
-        for (const m of ppl) { const c = emoteCurve(m.em, 0.9 + t + m.off, 9), len = c.done || c.a === 0; m.e.tick(5 + t, len ? 1 : Math.max(0.0001, c.k), 0, c.a || 0.9); m.c.tickOutfit?.(3 + t, dt); }
+        for (const m of ppl) { if (!m.e) { m.c.tickHands?.(3 + t, dt); continue; } const c = emoteCurve(m.em, 0.9 + t + m.off, 9), len = c.done || c.a === 0; m.e.tick(5 + t, len ? 1 : Math.max(0.0001, c.k), 0, c.a || 0.9); m.c.tickOutfit?.(3 + t, dt); }
         const cc = cam.clone(); cc.fov = s.fov; cc.aspect = W / H; cc.position.set(...C); cc.lookAt(...A); cc.updateProjectionMatrix(); cc.updateMatrixWorld(true);
         if (club) { const n = V.now(); club.tick(n.song, 41.5 + t * 2, { seed: 7, dt, t: 3 + t, night: 1, px: H / 750, near: [] }); }
         world.smoke.tick(30 + t, H / 700); sky.tick(dt, 20 + t); scene.children.find((o) => o.isPoints)?.tick?.(20 + t, cc, H / 700);
