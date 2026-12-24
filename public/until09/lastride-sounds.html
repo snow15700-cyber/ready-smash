@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>마지막 퇴근길 소리 듣기</title>
+<!-- 소리 고르기용(만드는 사람만 씀). 목록 = docs/dev/commute/lastride-sounds.md -->
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10151f;color:#e8edf5;font:16px/1.5 system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}main{max-width:720px;margin:auto;padding:24px 16px 80px}
+h1{font-size:22px;margin:0 0 6px}h2{font-size:16px;margin:28px 0 8px;color:#9fb4d1}p{margin:0 0 6px;color:#b6c2d4}
+.r{display:grid;grid-template-columns:38px 1fr auto auto;gap:8px;align-items:center;padding:7px 0;border-top:1px solid #232c3b}.r b{color:#7f93b0;font-variant-numeric:tabular-nums}.r small{display:block;color:#8b9ab0;font-size:13px}
+button{min-height:44px;min-width:76px;padding:0 12px;border:0;border-radius:10px;background:#2f6fed;color:#fff;font:inherit;cursor:pointer}button.o{background:#2a3446;color:#cfd9e8}button.on{outline:3px solid #ffd27a}button:focus-visible{outline:3px solid #fff}button:disabled{opacity:.35}
+@media(max-width:480px){button{min-width:62px;padding:0 8px;font-size:15px}}
+</style></head><body><main>
+<h1>마지막 퇴근길 소리 듣기</h1><p>새 소리와 옛 소리를 번갈아 눌러 보고, 마음에 안 드는 <b>번호</b>만 알려 주세요.</p><p id="st" role="status">아무 단추나 누르면 소리를 읽어요.</p><div id="list"></div></main>
+<script src="js/lastride-sound-files.js"></script><script src="js/lastride-look-sound.js"></script>
+<script>
+const A = LRSound, F = LRFiles, Z = { wind: 0, howl: 0, road: 0, heat: 0, hiss: 0, hum: 0, town: 0, boil: 0 }; A.scene('office'); let bed = null, v = 0, dead = true, t0 = performance.now();
+const fall = id => () => A.fall(id, 1), many = (f, n, ms) => () => { for (let i = 0; i < n; i++) setTimeout(f, i * ms); };
+const L = [['다리 (구해 주신 소리)', [['03', '부딪힘', () => A.hit()], ['04', '미끄러짐', () => A.skid(1)], ['05', '정전', () => A.blackout()], ['06', '가까운 쿵', fall('thump'), '3개가 번갈아'], ['07', '다리 무너짐', fall('crash'), '2개가 번갈아'], ['08', '땅 울림', fall('rumble')], ['09', '쇠 비틀림', fall('groan'), '2개가 번갈아'], ['10', '쇠줄 끊김', fall('twang')], ['11', '얼음덩이', fall('glass')], ['12', '불꽃', fall('zap')], ['13', '물에 떨어짐', fall('splash')], ['14', '짐 쏟아짐', fall('crate')]]],
+['다리 (Claude가 구한 소리)', [['01', '엔진', { eng: 1 }, '계속 남'], ['10b', '작은 쇠 끊김', fall('snap')], ['15', '쇠줄 휘두름', fall('swing')], ['16', '뛰어넘기', fall('jump')], ['17', '내려앉음', fall('land')]]],
+['눈보라·차', [['18', '바람', { wind: .9, howl: .5 }, '계속 남'], ['20', '눈 밟는 소리', many(() => A.step(1), 6, 520)], ['21', '입김', () => A.breath(1)], ['22', '차 문', () => A.carDoor()], ['23', '시동 꺼짐', () => A.stall()], ['23b', '시동 걸기', () => A.ignite()], ['25', '와이퍼', 'wipe']]],
+['폰·시내', [['26', '문자 옴', () => A.msg()], ['27', '문자 보냄', () => A.send()], ['28', '타자', many(() => A.key(), 9, 130)], ['32', '시내 소음', { town: 1 }, '계속 남 · 옛 것은 없음'], ['32b', '먼 경적', () => A.farHorn()], ['33', '사무실', { hum: .55 }, '계속 남']]],
+['집·엔딩', [['34', '언 현관문', () => A.creak()], ['34b', '문이 막힘', () => A.jam()], ['34c', '발소리와 문', () => A.enter()], ['35', '셔터 두드림', () => A.knock()], ['36', '촛불 끄기', () => A.puff()], ['36b', '성냥', () => F.play('match'), '나중에 씀'], ['37', '담요', () => F.play('cloth'), '나중에 씀'], ['38', '찌개·라면', { boil: 1 }, '계속 남'], ['39', '그릇', () => A.dish()], ['40', '열쇠', () => A.keys()], ['41', '비닐', () => A.take()], ['42', '스위치', () => A.off()]]]];
+const stop = () => { bed = null; dead = true; v = 0; A.solo(Z); document.querySelectorAll('.on').forEach(b => b.classList.remove('on')); };
+function go(f, real, b) { A.start(); const same = b.classList.contains('on'); stop(); if (same) return; A.useReal(real); if (typeof f === 'function') return f(); if (f === 'wipe') { for (let i = 0; i < 3; i++) { setTimeout(() => A.wipe(1), i * 1900); setTimeout(() => A.wipe(.8), i * 1900 + 750); } return; } b.classList.add('on'); bed = f; if (f.eng) { dead = false; v = 13; } A.solo({ ...Z, ...f }); }
+for (const [h, rows] of L) { const H = document.createElement('h2'); H.textContent = h; list.append(H); for (const [n, name, f, memo] of rows) { const r = document.createElement('div'); r.className = 'r'; r.innerHTML = `<b>${n}</b><span>${name}${memo ? `<small>${memo}</small>` : ''}</span>`; for (const real of [1, 0]) { const b = document.createElement('button'); b.textContent = real ? '새 소리' : '옛 소리'; b.setAttribute('aria-label', n + ' ' + name + ' ' + b.textContent); if (!real) { b.className = 'o'; if (f.town || /나중에/.test(memo)) b.disabled = true; } b.onclick = () => go(f, real, b); r.append(b); } list.append(r); } }
+A.solo(Z); setInterval(() => { const t = (performance.now() - t0) / 1000; A.update({ v, t, dead, d: 0 }); const all = Object.values(F.ONE).flatMap(o => o[0]).length + 6, n = Object.keys(F.buf).length; if (A.state !== 'none') st.textContent = n < all ? `소리 읽는 중… ${n}/${all}` : '모두 읽었어요.'; }, 40);
+</script></body></html>

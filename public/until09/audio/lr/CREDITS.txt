@@ -1,0 +1,34 @@
+마지막 퇴근길 소리 출처 (Sound credits)
+
+1) hit skid blackout boom1-3 crash1-2 rumble groan1-2 twang glass zap splash crate
+   : 만든 사람이 직접 구해 온 파일을 잘라 씀
+
+2) step1-5 의 일부: Kenney "Impact Sounds" (CC0 1.0, https://kenney.nl)
+   npm game-sound-effects 0.2.5
+
+3) 나머지: earshot by Leon Lin (MIT, https://github.com/Leonxlnx/earshot)
+   npm @storytype/sounds-earshot 1.6.1, 잘라서 크기를 맞춤
+   바탕 녹음(CC0): BigSoundBank.com (Joseph Sardin), Kinoton 외 freesound.org 여러분
+
+---- earshot licence ----
+MIT License
+
+Copyright (c) 2026 Leon Lin
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

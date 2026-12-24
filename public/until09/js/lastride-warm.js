@@ -155,7 +155,7 @@ async function esc() {
     await fade(true); start('walk');
 }
 function bump(kind, x) { // 구멍·얼음을 밟음: 덜컹하고 느려짐
-    const S = C.S; S.bumps++; S.safe = S.t + .9; S.shake = 1; S.rec = 1; S.brk = S.t + .25; S.v = Math.max(7, S.v * .42); S.jv += 13; S.kv += (Math.random() < .5 ? -1 : 1) * 5; A.hit(); boom(kind === 'pit' ? 'crash' : 'glass', .8);
+    const S = C.S; S.bumps++; S.safe = S.t + .9; S.shake = 1; S.rec = 1; S.brk = S.t + .25; S.v = Math.max(7, S.v * .42); S.jv += 13; S.kv += (Math.random() < .5 ? -1 : 1) * 5; A.hit(); boom(kind === 'pit' ? 'crash' : kind === 'box' ? 'crate' : 'glass', .8);
 }
 const tip = (S, k, t, sec) => { if (S['h' + k]) return; S['h' + k] = 1; hint(t, sec); };
 /* 구간마다 다른 동작: 미끄러지는 차(되돌아 피하기) · 트럭(계속 비키기) · 기울기(버티기) · 쇠줄(반대쪽) · 끊긴 길(올라타기) */
@@ -165,7 +165,7 @@ function patterns(S, dt) {
     /* 트럭 */
     if (T) {
         if (!T.on && T.d - S.d < 78) { T.on = 1; T.next = S.t + 1.5; boom('groan', .4); } if (T.on && !T.y) { const g = T.d - S.d, v = T.d > T.end ? 6 : clamp(S.v + (43 - g) * .8, 0, 28); T.v += (v - T.v) * Math.min(1, dt * 3); if (T.to == null) T.to = T.x; const x = T.x; T.x += (T.to - T.x) * Math.min(1, dt * 3.4); T.vx = (T.x - x) / Math.max(dt, .001); T.r = -T.vx * .035; T.brake = S.t > T.next - .5; T.sig = Math.abs(T.to - T.x) > .4; T.d += T.v * dt;
-            if (S.t > T.next && T.d < T.end && T.d - S.d < 60 && T.d - S.d > 37) { T.n++; T.next = S.t + 1.35; const l = S.lane, side = l === 0 ? 1 : l === 3 ? -1 : Math.random() < .5 ? -1 : 1, L2 = T.n > 1 && l > 0 && l < 3 ? [l, l + side] : [l]; for (const i of L2) S.boxes.push({ x: LANES[i], x0: T.x, d: T.d - 4 - Math.random() * 2, t: S.t, T: .42 }); boom('snap', .5); A.fall('thump', .5); T.to = LANES[clamp(l + (Math.random() < .5 ? 0 : -side), 0, 3)]; }      // 내 앞에 쏟음. 바로 옆 차선 하나는 늘 비어 있음
+            if (S.t > T.next && T.d < T.end && T.d - S.d < 60 && T.d - S.d > 37) { T.n++; T.next = S.t + 1.35; const l = S.lane, side = l === 0 ? 1 : l === 3 ? -1 : Math.random() < .5 ? -1 : 1, L2 = T.n > 1 && l > 0 && l < 3 ? [l, l + side] : [l]; for (const i of L2) S.boxes.push({ x: LANES[i], x0: T.x, d: T.d - 4 - Math.random() * 2, t: S.t, T: .42 }); boom('snap', .5); A.fall('crate', .9); T.to = LANES[clamp(l + (Math.random() < .5 ? 0 : -side), 0, 3)]; }      // 내 앞에 쏟음. 바로 옆 차선 하나는 늘 비어 있음
             if (T.d >= T.end) { T.y = .001; T.ft = S.t; const l = LANES.reduce((b, x, i) => Math.abs(x - T.x) < Math.abs(LANES[b] - T.x) ? i : b, 0); S.pits.push({ x: LANES[l], d0: T.d - 4.5, d1: T.d + 5, hw: 2.1, t: S.t, wait: 0, fell: 1 }); S.pits.sort((a, b) => a.d0 - b.d0); boom('crash', 1, .5); boom('groan', .9); } } // 트럭이 꺼진 길로 사라짐
         else if (T.y) T.y = 4.4 * (S.t - T.ft) ** 2 + .001;
     }
@@ -175,12 +175,12 @@ function patterns(S, dt) {
         if (S.t > t.next) { t.next = S.t + 1.05; const l = clamp(S.lane + t.s, 0, 3); if (l !== S.lane) { S.lane = l; A.skid(1.2); S.kv += t.s * 2.5; } boom('groan', .35, .15); } }
     S.tilt += (tl - S.tilt) * Math.min(1, dt * 2.6);
     /* 흔들리는 쇠줄 */
-    for (const w of S.swings) { const g = w.d - S.d; if (!w.on && g < sp * 2.2) { w.on = 1; boom('twang', .5); } if (w.p != null && w.p > 1 && g <= 1 && !w.hit) { w.hit = 1; const x = w.at(1); if (Math.abs(S.x - x) < 2.5 && S.t > S.safe) { bump('rock'); S.kv += Math.sign(S.x - x || 1) * 6; const n = clamp(S.lane - Math.sign(x), 0, 3); S.lane = n; } else A.fall('thump', .3); } w.p = g; }
+    for (const w of S.swings) { const g = w.d - S.d; if (!w.on && g < sp * 2.2) { w.on = 1; boom('twang', .5); } if (w.p != null && w.p > 1 && g <= 1 && !w.hit) { w.hit = 1; const x = w.at(1); if (Math.abs(S.x - x) < 2.5 && S.t > S.safe) { bump('rock'); S.kv += Math.sign(S.x - x || 1) * 6; const n = clamp(S.lane - Math.sign(x), 0, 3); S.lane = n; } A.fall('swing', 1); } w.p = g; }
     /* 마지막: 끊긴 길 뛰어넘기 */
     if (J && !J.done) { if (S.d > J.d0 - 95) tip(S, 'jump', '길이 끊겼다! 붉은 불빛 사이로 올라타요', 3.4); const on = Math.abs(S.x - J.x) < 2.3, g = J.d0 - S.d;
-        if (!S.air && g < 10 && g > 0) { S.hop = on ? 1.5 * clamp((10 - g) / 10) : Math.max(0, S.hop - dt * 6); S.pitch = on ? .12 : 0; } if (!S.air && g <= 0) { S.air = { t: S.t, ok: on && S.hop > .8, v: on ? 21 : 19, y: S.hop }; S.lane0 = S.lane; S.shake = .4; A.fall(on ? 'thump' : 'crash', .8); }
+        if (!S.air && g < 10 && g > 0) { S.hop = on ? 1.5 * clamp((10 - g) / 10) : Math.max(0, S.hop - dt * 6); S.pitch = on ? .12 : 0; } if (!S.air && g <= 0) { S.air = { t: S.t, ok: on && S.hop > .8, v: on ? 21 : 19, y: S.hop }; S.lane0 = S.lane; S.shake = .4; A.fall(on ? 'thump' : 'crash', .8); if (on) A.fall('jump', 1); }
         if (S.air) { const a = S.air, T2 = a.ok ? 1.6 : 1.12, u = (S.t - a.t) / T2; S.v = a.v; S.safe = S.t + .6; S.hop = a.ok ? a.y * (1 - u) + 4 * E.hop * u * (1 - u) : a.y * (1 - u) + 1.4 * u - 2.6 * u * u; S.pitch = a.ok ? .11 - .20 * u : .03 - .10 * u;
-            if (u >= 1) { S.air = null; J.done = 1; S.shake = 1; S.jv += a.ok ? 12 : 16; boom('boom', 1, 1); boom('thump', 1); S.pitch = 0; if (a.ok) S.hop = 0; else { S.v = 4; S.brk = S.t + .8; S.lift = S.t; A.hit(); A.skid(1); late(); } } } }
+            if (u >= 1) { S.air = null; J.done = 1; S.shake = 1; S.jv += a.ok ? 12 : 16; boom('boom', .8, 1); boom('land', 1); S.pitch = 0; if (a.ok) S.hop = 0; else { S.v = 4; S.brk = S.t + .8; S.lift = S.t; A.hit(); A.skid(1); late(); } } } }
     if (J && J.done && S.hop) S.hop += -S.hop * Math.min(1, dt * 4);
 }
 function late() { const G = C.G; G.pen = Math.min(35, G.pen + 5); eta(true); G.bat = (G.bat ?? 27) - 10; bat(Math.max(1, G.bat)); $('pen').classList.remove('on'); void $('pen').offsetWidth; $('pen').classList.add('on'); }
