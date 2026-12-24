@@ -1,5 +1,5 @@
 // 🚗 남의 차 그리기 (docs/dev/village.md 26-12): 받은 몸(carLink.js)을 굴려 차를 놓고 그 사람 캐릭터를 운전석에 앉힘 · 길가에 세워 둔 차 · 빵빵 크기
-//  가까운 NEAR대만 자세히(바퀴·유리·불빛), 나머지는 한 덩어리(그리기 1번) · FAR m 밖은 안 그림 · 서로·사람은 통과 (12/23 사용자 확정)
+//  가까운 NEAR대만 자세히(바퀴·유리·불빛), 나머지는 한 덩어리(그리기 1번) · FAR m 밖은 안 그림 · 부딪힘 = carBump.js
 //  스르륵 나타나고 사라짐 = 소식 없이 자리로 정함: 차고·주차장(길에서 벗어난 만큼) · 다리 초입(z 82~102) (12/23 사용자 확정)
 import { nearRoad } from './map.js';
 import { rideCar, PARK_K } from './carMesh.js';
@@ -7,9 +7,10 @@ import { HOME_CAR } from '../home/homeCars.js';
 import { createSeat } from './carSeat.js';
 import { createPose } from './carPose.js';
 import { adiff } from './roadNet.js';
+import { CAR } from './driveStep.js';
 import { carCenter, lostCar, rollCar, standBody, startCar } from './carLink.js';
 
-const NEAR = 4, FAR = 90, SNAP = 9, FADE = 0.45, HOP = 0.32, SAME = 3; // 자세히 그리는 수 · 보이는 거리 m · 이보다 어긋나면 바로 옮김 m · 나타나고 사라지는 초 · 타고 내리는 초 · 세워 둔 그 차를 탄 것으로 보는 거리 m
+const NEAR = 4, FAR = 90, SNAP = 9, FADE = 0.45, HOP = 0.32, SAME = 3, UNPUSH = 700; // 자세히 그리는 수 · 보이는 거리 m · 이보다 어긋나면 바로 옮김 m · 나타나고 사라지는 초 · 타고 내리는 초 · 세워 둔 그 차를 탄 것으로 보는 거리 m · 💥 민 뒤 이만큼(ms) 소식이 없으면 되돌림
 const YARD = [4, 6.4], DECK = [82, 102], EAR = 55; // 길 가운데에서 이만큼 벗어나면 사라짐(차고·주차장) · 다리에서 사라지는 z · 빵빵이 들리는 거리 m
 const NIGHT = { night: 1, dusk: 0.55 }, ss = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); }, to = (a, b, m) => a + Math.min(m, Math.max(-m, b - a));
 
@@ -20,7 +21,7 @@ export const hornVol = (d) => 0.9 * (1 - d / EAR) ** 1.5 || 0; // 가까울수�
 /* 차 한 대. 탄 사람(c)은 board/unboard */
 function createOtherCar(scene, id) {
   const car = rideCar(id), P = createPose(), s = { x: 0, z: 0, yaw: 0, v: 0, turn: 0 }, wb = car.axle * 2 * PARK_K, half = car.half * PARK_K; scene.add(car.g); car.g.visible = false;
-  let far = false, b = null, ox = 0, oz = 0, oy = 0, v0 = 0, alpha = 0, S = null, who = null, hop = null, op = 1, cx = 0, cz = 0;
+  let far = false, b = null, ox = 0, oz = 0, oy = 0, v0 = 0, alpha = 0, S = null, who = null, hop = null, op = 1, cx = 0, cz = 0, real = null, pushT = 0; // real = 💥 내 화면에서 밀기 전 그대로 굴러가는 몸
   const take = (q) => { const first = !b; ox = s.x - q.x; oz = s.z - q.z; oy = adiff(s.yaw, q.yaw); if (first || Math.hypot(ox, oz) > SNAP) { ox = oz = oy = 0; v0 = q.v; P.snap(); } b = q; [cx, cz] = carCenter(b); };
   const want = () => { // 보여야 하는 정도 0~1
     if (R.dying) return 0;
@@ -29,8 +30,8 @@ function createOtherCar(scene, id) {
   };
   let dark = 0; const R = {
     id, car, dying: false, mine: false, /* 👥 내가 타고 있음 = 다리에서도 안 사라짐 */ full() { if (!this.mine) { this.mine = true; if (cz > DECK[0]) alpha = 1; } }, d: 0, get b() { return b; }, get yaw() { return s.yaw; }, get y() { return car.g.position.y; }, get alpha() { return alpha; }, get driver() { return who; },
-    set(q, age, now) { startCar(q, wb, half); rollCar(q, age / 1000); q.at = q.heard = now; take(q); }, // 새 소식: 늦은 만큼(age ms) 앞으로 감고, 화면과의 차이는 살살 없앰
-    stand(p, now) { const q = standBody(p); q.wb = wb; q.half = half; q.at = q.heard = now; take(q); },
+    set(q, age, now) { startCar(q, wb, half); rollCar(q, age / 1000); q.at = q.heard = now; real = null; take(q); }, // 새 소식: 늦은 만큼(age ms) 앞으로 감고, 화면과의 차이는 살살 없앰
+    stand(p, now) { const q = standBody(p); q.wb = wb; q.half = half; q.at = q.heard = now; real = null; take(q); },
     board(c, seen) { // seen = 걷던 모습이 보이고 있었음 → 그 자리에서 운전석으로 올라탐
       who = c; op = c.group.userData.op != null ? parseFloat(c.group.userData.op) : 1; hop = seen ? { t: 0, p: c.group.position.clone(), k: c.group.scale.x } : null; if (!seen) op = 0; S = createSeat(c); S.on(car);
     },
@@ -40,6 +41,7 @@ function createOtherCar(scene, id) {
     reseat() { S?.on(car); }, // 옷·탁구채를 바꿔 입음
     tick(dt, now, t) { // → 차 가운데 [x, z]
       lostCar(b, t); rollCar(b, (t - b.at) / 1000); b.at = t;
+      if (real) { lostCar(real, t); rollCar(real, (t - real.at) / 1000); real.at = t; if (t - pushT > UNPUSH) { const q = real; real = null; take(q); } } // 💥 그 사람 화면에선 안 부딪혔음 → 살살 제자리로
       const e = Math.exp(-dt * 4); ox *= e; oz *= e; oy *= e;
       s.x = b.x + ox; s.z = b.z + oz; s.yaw = b.yaw + oy; s.v = b.v; s.turn = b.turn; [cx, cz] = carCenter({ ...s, wb });
       P.sway(s, wb, v0, dt); v0 = b.v; P.put(car, s, wb, dt, now); if (!who) car.tilt.position.y = 0; // 세워 둔 차 = 시동 꺼짐
@@ -54,6 +56,9 @@ function createOtherCar(scene, id) {
       return op > 0.05;
     },
     host: () => ({ car, x: cx, z: cz, y: car.g.position.y, yaw: s.yaw, pitch: P.pitch, lean: P.lean, v: b.v, gas: b.k?.gas || !!b.run, alpha: R.dying ? 0 : alpha, half, busy: !!b.run, night: dark, show: !far || car.open }), // 👥 탄 친구가 앉을 때 (carRiders.js)
+    // 💥 부딪힐 수 있나 = 직접 운전 중이고 또렷이 보임 → 차 크기까지 | null · 내 차에 밀림(다음 소식이 올 때까지, 안 오면 되돌림)
+    solid: () => (who && !b.run && !b.go && !R.dying && alpha > 0.9 ? { x: cx, z: cz, yaw: s.yaw, v: b.v, half, front: car.front * PARK_K, back: car.back * PARK_K } : null),
+    push(dx, dz, v) { real ||= { ...b }; pushT = performance.now(); b.x += dx; b.z += dz; b.v = Math.max(-CAR.back, Math.min(CAR.max, v)); },
     detail(on, sky) { far = !on; dark = sky; car.low(!on); car.night(who ? sky : 0, !who); if (who) who.body.visible = on || car.open; }, // 멀리 있는 차는 유리가 까매서 운전자를 안 그림
     dispose() { this.unboard(); car.dispose(); },
   };

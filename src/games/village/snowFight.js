@@ -96,6 +96,7 @@ export function createSnowFight(o) {
       if (m.c != null) { const c = snowFight.cleanCharge(m.c); if (c) people.set(id, { sc: c }); else people.delete(id); return; }
       people.delete(id); snowFight.onMsg(m, { id }, age / 1000);
     },
+    knock: (id, yaw, p, fly) => { const f = figs.get(id), s = f?.me ? o.st : f; return !!f && snowFight.knock(id, -Math.sin(yaw), -Math.cos(yaw), p, fly, stage.loud(s.x, s.z)); }, // 🚗 차에 치임 (carBump.js)
     leave() { snowFight.leave(stage); gauge(null); figs.clear(); people.clear(); vel.clear(); turn.clear(); },
     debug: { figs, people, vel, stage, fight: snowFight },
   };

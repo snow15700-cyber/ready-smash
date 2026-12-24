@@ -4,6 +4,7 @@ import { CAR, driveStep } from './driveStep.js';
 import { pickIn, pickSpot } from './allot.js';
 import { cleanAsk, cleanRide, freeSeat, settleSeat, cleanCar, cleanStand, createCarSender, packStand, followStep, laneRun, rollCar, startCar } from './carLink.js';
 import { createClock } from './skateLink.js';
+import { BUMP, HIT, cleanHit, createBumper, hitPerson, packHit } from './carBump.js';
 import { route, laneOf, joinLane, makeRun, nodeAt, fwd } from './roadNet.js';
 
 const starts = { 다리: [ROADS.plaza.at(-1), 0], '다리(거꾸로)': [ROADS.plaza.at(-20), Math.PI], 호수: [ROADS.ring[30], Math.PI], 꼭대기: [ROADS.t2[20], -1.9] };
@@ -70,5 +71,19 @@ for (const m of [null, {}, { x: 0, z: 9000, y: 0, v: 99999, u: 0, b: 1, s: 0, c:
     cleanAsk(go)?.l[0][1] === 1, cleanAsk({ a: 'y', to: 'z' })?.to[0] === 'z', cleanAsk({ a: 'o', to: 'z' })?.a === 'o', cleanAsk({ a: 'ask', to: ['z'] })?.l.length === 0, cleanAsk({ a: 'ask', to: ['z'], l: [['b', 1], ['c', 99]] })?.l.length === 1, cleanAsk({ ...go, c: 'x' }, () => false)?.c === 'roadster', cleanAsk({ ...go, l: [['b', 99], [{}, 1], 'q'] })?.l.length === 0,
     ...[{}, { a: 'ask' }, { a: 'ask', to: [1, {}] }, { ...go, n: 0 }, { ...go, n: 1.5 }, { ...go, n: '1' }, { ...go, l: null }, { a: 'zz', to: ['b'] }].map((m) => cleanAsk(m) === null)];
   if (good.includes(false)) { bad++; console.log('같이 출발 ❌', good.map((q, i) => (q ? '' : i)).join(' ')); } else console.log('같이 출발 소식·땅 고르기 ✅');
+}
+{ // 💥 부딪힘 (carBump.js)
+  const car = (x, z, yaw, v) => ({ x, z, yaw, v, half: HALF, front: 1.4, back: 1.4 }), ok = [];
+  const pair = (a, b, sec) => { let hit = 0, near = 99; const B = createBumper({ cars: () => [{ id: 'b', q: b, push: (dx, dz, v) => { b.x += dx; b.z += dz; b.v = v; } }], people: () => [], onHit() {} }); for (let t = 0; t < sec; t += 1 / 60) { for (const q of [a, b]) { q.x -= Math.sin(q.yaw) * q.v / 60; q.z -= Math.cos(q.yaw) * q.v / 60; if (q.hold) q.v = q.hold; } const h = B.cars(a, 1 / 60); if (h) { a.x += h.dx; a.z += h.dz; a.v = h.v; hit = Math.max(hit, h.hit); } near = Math.min(near, Math.hypot(a.x - b.x, a.z - b.z)); } return { hit, near, a, b }; };
+  let r = pair(car(0, 40, 0, 8), car(0, 34, 0, 0), 1); ok.push(r.hit > 7.5, r.b.v > 3, r.a.v < 4, r.a.z > r.b.z); // 뒤에서 받음 = 앞차가 밀려 나감
+  r = pair(car(0, 40, 0, 8), car(0, 30, Math.PI, 8), 1.2); ok.push(r.hit > 15, r.a.v < 0, r.b.v < 0, r.near > 1.5); // 마주 받음
+  r = pair({ ...car(0, 40, 0, 3), hold: 3 }, car(0, 36, Math.PI / 2, 0), 6); ok.push(r.a.z < 32); // 길을 막고 서 있어도 결국 지나감
+  r = pair(car(0, BUMP.end + 8, 0, 8), car(0, BUMP.end + 4, 0, 0), 0.4); ok.push(r.hit === 0); // 다리에서는 통과
+  for (const fps of [6, 15, 30, 60]) { let a = car(0, 45, 0, 12), hit = 0; const b = car(0.2, 30, Math.PI, 12), B = createBumper({ cars: () => [{ id: 'b', q: b, push: (dx, dz, v) => { b.x += dx; b.z += dz; b.v = v; } }], people: () => [], onHit() {} }); for (let t = 0; t < 1.5; t += 1 / fps) { a.z -= (Math.cos(a.yaw) * a.v) / fps; const h = B.cars(a, 1 / fps); if (h) { a = { ...a, x: a.x + h.dx, z: a.z + h.dz, v: h.v }; hit = Math.max(hit, h.hit); } b.z -= (Math.cos(b.yaw) * b.v) / fps; } ok.push(hit > 20 && a.z > b.z); } // 느린 화면에서도 서로 뛰어넘지 않음
+  const h = hitPerson(car(0, 0, 0, 10), 0.3, -1.5), s = hitPerson(car(0, 0, 0, 4), -0.3, -1.5), back = hitPerson(car(0, 0, 0, -3), 0, 1.5);
+  ok.push(h?.p === 1, -Math.sin(h?.yaw) > 0.5, -Math.cos(h?.yaw) < 0, s?.p < 0.9, -Math.sin(s?.yaw) < -0.5, back && Math.cos(back.yaw) < 0, !hitPerson(car(0, 0, 0, 1.5), 0, -1.5), !hitPerson(car(0, 0, 0, 10), 0.6, 0.8), !hitPerson(car(0, 0, 0, 10), 1.2, -1.5), !hitPerson(car(0, 0, 0, 10), 0, 1.5));
+  let n = 0; const P = createBumper({ cars: () => [], people: () => [{ id: 'p', x: 0, z: -1.4 }], onHit: () => n++ }); for (let t = 0; t < HIT.rest * 2 - 50; t += 16) P.people(car(0, 0, 0, 10), t); ok.push(n === 2, P.take('q', 0), !P.take('q', 100), P.take('q', HIT.rest));
+  const m = cleanHit(packHit('p', h)); ok.push(m?.id === 'p', Math.abs(m.yaw - h.yaw) < 0.01, m.p === 1, ...[null, {}, { y: 'p', d: 999, p: 1 }, { y: 'p', d: 1, p: 101 }, { y: {}, d: 1, p: 1 }, { y: 'x'.repeat(65), d: 1, p: 1 }, { y: 'p', d: NaN, p: 1 }].map((q) => cleanHit(q) === null));
+  if (ok.some((q) => !q)) { bad++; console.log('부딪힘 ❌', ok.map((q, i) => (q ? '' : i)).join(' ')); } else console.log('부딪힘(차끼리·사람)·소식 거르기 ✅');
 }
 console.log(bad ? `❌ ${bad}개` : '✅ 통과'); process.exit(bad ? 1 : 0);

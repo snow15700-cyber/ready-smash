@@ -20,7 +20,7 @@ const GATE = ROADS.plaza.at(-1), clamp = (v, a, b) => Math.max(a, Math.min(b, v)
 
 const OFF = { gas: false, brk: false, side: 0, off: false }; // 아무 키도 안 누름
 const DECK = 102, OUT_Z = 82; // 광장에서 온 차가 나타나는 다리 위 z · 여기를 넘어 광장 쪽으로 몰면 광장으로 (다리 초입 — 끝까지 안 가도 됨, 12/23 사용자)
-/* o = { scene, st(내 자리), me(내 캐릭터), village, rules, home(집 틀 → 마을), lot(주차장인가), gar:[x, z](차고 앞 서는 곳), slot:[x, z](집 틀에서 본 차고 가운데), carId(), onUI(u|null), onSeat(탔나), onHome(), onHorn(), onExit()(광장 쪽 다리 끝까지 몰고 감), guests()(태운 친구 수), onOut(1 집 앞 | 2 주차장 | 3 광장으로)(친구를 내려 줌), riding()(내가 친구 차에 탔나), bodies()(내 차에 탄 친구들의 몸) } */
+/* o = { scene, st(내 자리), me(내 캐릭터), village, rules, home(집 틀 → 마을), lot(주차장인가), gar:[x, z](차고 앞 서는 곳), slot:[x, z](집 틀에서 본 차고 가운데), carId(), onUI(u|null), onSeat(탔나), onHome(), onHorn(), onExit()(광장 쪽 다리 끝까지 몰고 감), guests()(태운 친구 수), onOut(1 집 앞 | 2 주차장 | 3 광장으로)(친구를 내려 줌), riding()(내가 친구 차에 탔나), bodies()(내 차에 탄 친구들의 몸), bump(carBump.js 부딪힘) } */
 export function createCarDrive(o) {
   const { st, me, village } = o, H = o.home, inv = H.clone().invert(), lotY = H.elements[13], [sx, sz] = o.slot, tv = new THREE.Vector3();
   const homeYaw = yawOf(H.elements[8], H.elements[10]); // 차고에서 길 쪽(집 틀 +z)을 보는 각
@@ -145,6 +145,12 @@ export function createCarDrive(o) {
     if (done) { const o0 = jobs.home; jobs = jobs.slice(1); jobs.home = o0; if (jobs.length) { v = 0; rest = 0.2; } }
     return Math.abs(v) > Math.abs(was) ? 0.7 : 0;
   }
+  // 💥 남의 차에 밀리고 사람을 침 (carBump.js) · 차고·다리 장면 중엔 통과
+  function knock(dt, now) {
+    if (shotOn || !o.bump) return; const c = center(), q = { x: c[0], z: c[1], yaw, v, half: car.half * K, front: car.front * K, back: car.back * K };
+    if (mode === 'drive') { const h = o.bump.cars(q, dt); if (h) { x += h.dx; z += h.dz; v = clamp(h.v, -CAR.back, CAR.max); if (h.hit > 0.8 && performance.now() - bumpT > 250) { playCarBump(0.35 + Math.min(0.65, h.hit / 10)); P.bump(); } if (h.hit > 0.8) bumpT = performance.now(); } }
+    o.bump.people(q, now, dt);
+  }
   const night = () => ({ night: 1, dusk: 0.55 })[village.sky.kind] || 0;
   function tick(dt, keys, now) {
     if (car) { const q = village.sky.kind; car.night(mode === 'home' ? 0 : q === 'night' ? 1 : q === 'dusk' ? 0.55 : 0); }
@@ -155,6 +161,7 @@ export function createCarDrive(o) {
     if (mode === 'auto' && keys.size) manual();
     const v0 = v; let gas = 0; for (let left = Math.min(dt, 0.3); left > 1e-5 && on(); left -= 1 / 60) { const d = Math.min(left, 1 / 60); gas = mode === 'auto' ? auto(d) : drive(d, keys); }
     if (!on()) { ui(); return; }
+    knock(dt, performance.now());
     at = now * 1000; P.sway({ v, turn }, wb, v0, dt); pose(dt, now);
     car.brake(brakeOn || Math.abs(v) < 0.1); eng?.set(Math.min(1, Math.abs(v) / CAR.max), gas); S.steer(turn);
     const c = center(); st.x = c[0]; st.z = c[1]; st.yaw = yaw; st.path = []; st.moving = false;
@@ -186,7 +193,7 @@ export function createCarDrive(o) {
   return {
     host: (fp) => { if (!on()) return null; const c = center(); return { car, x: c[0], z: c[1], y: P.y, yaw, pitch: P.pitch, lean: P.lean, v, alpha: 1, half: car.half * K, show: true, fp }; }, // 👥 내가 태운 친구가 앉을 때 (carRiders.js)
     wire: () => (on() ? wire() : null), standing: () => (mode === 'road' && car ? { x, z, yaw, id: car.id } : null), // 길가에 세워 둔 차
-    tick, ride, park, goHome, driveTo, manual, off, horn, sit, shot, near, exit, eye: S.eye, start() { rest = 0; v = 0; },
+    thump() { P.bump(); }, tick, ride, park, goHome, driveTo, manual, off, horn, sit, shot, near, exit, eye: S.eye, start() { rest = 0; v = 0; },
     snap: (ren, cam, draw) => snapCar(ren, o.scene, cam, pal ? pal.groups() : mine(), draw), get mist() { return mist; }, cine: (cam) => { if (on() || pal) crossCam(cam, on() ? car.g : pal.groups()[0], camPull(mist)); },
     palFog(groups, way, k = mist) { if (on() || (!groups && !pal)) return; if (!groups) { haze.set(0, night()); pal = null; mist = 0; return; } pal = { groups, way }; mist = k; }, palWay(way) { if (pal) pal.way = way; }, get fogged() { return !!pal; }, get night() { return night(); },
     get on() { return on(); }, get busy() { return filming(); }, get y() { return P.y; }, get yaw() { return yaw; }, get speed() { return Math.min(1, Math.max(0, v) / CAR.max); },

@@ -70,6 +70,7 @@ export function openVillage(o) {
     const now = performance.now(), key = m.k + p.id;
     if (now - (got.get(key) ?? -9e9) < 1300) return;
     if (m.k === 'say') { got.set(key, now); o.onSay?.(p, m); return; }
+    if (m.k === 'ch') { v.carHit(p.id, m); return; } // 💥 그 사람 차에 치임
     if (m.k === 'hn') { got.set(key, now); v.hornOther('v:' + p.id); return; } // 📣 빵빵 (한 사람이 1.3초에 한 번)
     if (m.k === 'emo' && typeof m.e === 'string' && m.e.length <= 20 && emoteSlots(p.look).includes('emote_' + m.e)) { got.set(key, now); v.emote('v:' + p.id, m.e, true); }
   }

@@ -585,11 +585,11 @@ function reactFrame(now) {
     springStep(r.lean, w, dt); springStep(r.push, w, dt); springStep(r.squash, w * 1.5, dt);
     r.flash = Math.max(0, r.flash - dt * (r.flash / REACT.flashTime + 1));
     // 넘어졌다 일어남: 기울기 0 → 90° (넘어지기) → 누워 있기 → 일어나기, 그동안 맞은 쪽으로 밀려 보임
-    let downA = 0, downX = 0;
+    let downA = 0, downX = 0; const fly = r.down?.fly ?? DOWN.fly;
     if (r.down) {
       const e = now - r.down.t0, T = DOWN;
       if (e < T.fall) { const k = e / T.fall; downA = k * k; downX = k; }
-      else if (e < T.fall + T.lie) { downA = 1; downX = 1; if (!r.down.bump) { r.down.bump = true; if (f) spawnPuff(f.c.group.position.x + r.dx * T.fly, f.c.group.position.y + 0.2, f.c.group.position.z + r.dz * T.fly, 16); } }
+      else if (e < T.fall + T.lie) { downA = 1; downX = 1; if (!r.down.bump) { r.down.bump = true; if (f) spawnPuff(f.c.group.position.x + r.dx * fly, f.c.group.position.y + 0.2, f.c.group.position.z + r.dz * fly, 16); } }
       else if (e < T.fall + T.lie + T.up) { const k = (e - T.fall - T.lie) / T.up, s = 1 - k * k * (3 - 2 * k); downA = s; downX = s; }
       else r.down = null;
     }
@@ -602,7 +602,7 @@ function reactFrame(now) {
     }
     const g = f.c.group;
     // 밀림 (맞은 쪽으로)
-    const push = r.push.x + downX * DOWN.fly;
+    const push = r.push.x + downX * fly;
     g.position.x += r.dx * push; g.position.z += r.dz * push;
     // 젖혀짐·넘어짐: 발을 축으로 머리가 맞은 쪽으로 (yaw는 그대로)
     const ang = Math.min(Math.PI / 2, r.lean.x + downA * (Math.PI / 2 - 0.08));
@@ -674,6 +674,14 @@ function hitOne(id, f, b, now) {
   if (b.p >= RING_P) spawnRing(gp.x, gp.y + 0.9, gp.z, b.p, now);
   if (b.sender === S.myId()) hitMark(gp, b.p, now); // 던진 나에게 손맛
   if (f.me) { hurtFlash(b.p); achNote('got', now); } // 내가 맞음
+}
+// 🚗 마을에서 차에 치임 (village/carBump.js): 눈덩이 맞은 동작 그대로, 업적·연속·✕ 표시는 없음. (dx, dz) = 날아가는 쪽 · fly = 넘어질 때 날아가 보이는 거리 m · vol = 거리별 소리
+function knock(id, dx, dz, p, fly, vol = 1) {
+  const f = S.view?.figs?.get(id), now = performance.now() / 1000; if (!f) return false;
+  const gp = f.c.group.position; hitReact(id, f, dx, dz, p, now); const r = react.get(id); if (r.down) r.down.fly = fly;
+  spawnPuff(gp.x, gp.y + 0.6, gp.z, 14 + Math.round(20 * p)); if (p >= RING_P) spawnRing(gp.x, gp.y + 0.5, gp.z, p, now);
+  if (f.me) hurtFlash(p); if (p >= DOWN_P && vol > 0.02) setTimeout(() => playSnowSfx('thud', 1, vol), DOWN.fall * 1000);
+  return true;
 }
 const tellHits = (ids, b) => { if (ids.length) S.onHits?.(ids, b.p, b.sender); };
 // 🏘️ 던진 사람이 알려 준 '맞은 사람들' — 그 사람이 방금 던진 눈덩이 하나에 한 번만, 떨어진 곳에서 너무 멀면 안 믿음
@@ -1028,7 +1036,7 @@ function setStage(next) {
 export const snowFight = {
   enter: (stage) => setStage(stage),
   leave(stage) { if (S === stage) setStage(PLAZA_S); }, // 다른 무대로 이미 바뀌었으면 그대로
-  frame, onMsg, onHits, setMode, grab: GRAB, aim: aimMove, chargeState: myChargeState, cleanCharge,
+  frame, onMsg, onHits, knock, setMode, grab: GRAB, aim: aimMove, chargeState: myChargeState, cleanCharge,
   get mode() { return mode; }, get charging() { return !!charge; }, throwAt, balls, holds,
 };
 
