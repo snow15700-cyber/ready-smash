@@ -12,6 +12,7 @@ import { GRADE_MAT, setGrade } from './plazaGrade.js';
 import { createPlazaDust, DUST_WX } from './plazaDust.js';
 import { CLIFF, SEA_Y } from './campusLayout.js';
 import { SEA2, SEA_U } from './campusFx.js';
+import { FAR_ON } from './games/village/farVillage.js';
 import { WX2, WXU, createRain2, createSnow2 } from './plazaWeather2.js';
 import { createNeonSky, NEON_SKY } from './plazaNeon.js';
 import { SEASON_XMAS } from './xmas/flag.js';
@@ -309,6 +310,7 @@ export function createPlazaSky(world) {
   if (xmasSnow) root.add(xmasSnow.root);
   const dust = DUST_ON ? createPlazaDust(plaza) : null;
   if (dust) root.add(dust.root);
+  WXU.west.value = FAR_ON && !/[?&]snowedge=0/.test(location.search) ? 1 : 0; // 🏔️ 섬 서쪽 끝 눈 (끄고 비교 ?snowedge=0)
   const grass0 = plaza.grass.material.color.clone(), snowGrass = new THREE.Color('#eef3f7');
   // 지금 보이는 값 (목표로 천천히 다가감)
   const cur = { look: null, wx: { ...WX.clear }, rain: 0, snow: 0, snowCover: 0, xmasSnow: 0 };

@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { WX2, WXU } from './plazaWeather2.js';
+import { ISLAND } from './campusLayout.js';
 import { PIER } from './campusLayout.js';
 import { hold } from './perfProbe.js';
 
@@ -101,6 +102,7 @@ export function liteGuard(now, world) {
 // ───── 흉내 낸 구석 그늘 (C·D): 서 있는 면(벽·기둥·나무 밑동)의 땅에 가까운 부분을 조금 어둡게 ─────
 // 땅 높이(0)~1.1m 사이를 서서히. 바닥처럼 누운 면은 그대로, 땅보다 많이 아래(절벽·바다)는 그대로.
 // ?wx2=1 (비·눈 새 모습 시안, plazaWeather2.js): 같은 계산에 '위를 향한 면에 눈 쌓임(H)'·'젖은 바닥(C)'도 붙임 — B에서도 붙임
+const FAR_Z = 2.4; // 마을로 가는 길 (farVillage.js FAR_ROAD.z — 서로 불러오지 않게 숫자로)
 const BASE = THREE.Material.prototype.onBeforeCompile;
 export function addGroundAO(mt) {
   if ((LOOK < 2 && !WX2) || !(mt.isMeshLambertMaterial || mt.isMeshPhongMaterial) || mt.transparent || mt.userData.ao) return mt;
@@ -128,7 +130,7 @@ export function addGroundAO(mt) {
           float aoK = (1.0 - smoothstep(0.0, 1.4, aoH)) * step(-0.2, aoH) * (1.0 - vAoUp);
           diffuseColor.rgb *= 1.0 - aoAmt * aoK;
         }${SW ? SNOW_WET : ''}`)
-      .replace('#include <common>', SW ? '#include <common>\nvarying float vSnUp;\nuniform float snowTop;\nuniform float wet;\nuniform vec3 wetCol;' : '#include <common>');
+      .replace('#include <common>', SW ? '#include <common>\nvarying float vSnUp;\nuniform float snowTop;\nuniform float west;\nuniform float wet;\nuniform vec3 wetCol;' + WEST_SNOW : '#include <common>');
   };
   mt.customProgramCacheKey = () => (SW ? 'groundAO2' : 'groundAO');
   mt.needsUpdate = true; // 소품 모델은 늦게 와서 이미 한 번 그려졌을 수 있음 → 다시 준비
@@ -138,11 +140,23 @@ export function addGroundAO(mt) {
 // H 위를 향한 면(지붕·나뭇잎·벤치 윗면·잔디밭·선착장 판·먼 산)에 눈. 1m 칸마다 조금씩 덜 쌓여 얼룩덜룩
 // C 젖은 바닥: 누운 면 + 땅 높이(광장 0 · 선착장 판 PIER.y, 0.6m 아래)만 살짝 진하게 + 하늘빛 (어둡게 만들지 않게 0.85배까지만)
 // 맑은 날(snowTop == 0 && wet == 0)에는 uniform 분기로 전체 연산을 건너뜀
+// 🏔️ 섬 서쪽 끝(마을 다리 쪽)으로 갈수록 눈이 얼룩얼룩 → 하얗게 (village.md 27장). 마을로 가는 길은 바퀴 자리 두 줄만 옅게 녹음
+const WEST_SNOW = `
+  float westSnow(vec3 w) {
+    vec2 p = w.xz;
+    float n = sin(p.x * 1.3 + sin(p.y * 0.9) * 1.4) * sin(p.y * 1.1 + sin(p.x * 0.7 + 2.0) * 1.6) + 0.45 * sin(p.x * 3.1 + p.y * 1.7) * sin(p.y * 2.9 - p.x * 1.3);
+    float g = (${ISLAND.x0 + 9.5} - p.x) / 9.0; // 0 = 길가 ~ 1 = 서쪽 끝
+    float k = smoothstep(0.34, 0.62, g + n * 0.17);
+    float r = abs(p.y - ${FAR_Z}); // 마을로 가는 길 가운데에서
+    float tr = (1.0 - smoothstep(0.22, 0.42, abs(r - 0.72))) * step(w.y, 0.12);
+    return k * 0.92 * (1.0 - 0.72 * tr);
+  }`;
 const SNOW_WET = `
-        if (snowTop > 0.005 || wet > 0.005) {
+        bool wsOn = west > 0.5 && vAoW.x < ${ISLAND.x0 + 11}.0 && vAoW.x > ${ISLAND.x0 - 3}.0 && abs(vAoW.z - ${(ISLAND.z0 + ISLAND.z1) / 2}.0) < ${(ISLAND.z1 - ISLAND.z0) / 2 + 3}.0;
+        if (wsOn || snowTop > 0.005 || wet > 0.005) {
           float snK = smoothstep(0.55, 0.85, vSnUp);
           float snN = fract(sin(dot(floor(vAoW.xz * 1.5), vec2(12.9898, 78.233))) * 43758.5453);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.94, 0.97, 1.0), snowTop * snK * (0.7 + 0.3 * snN));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.94, 0.97, 1.0), max(snowTop * (0.7 + 0.3 * snN), wsOn ? westSnow(vAoW) : 0.0) * snK);
           float wH = vAoW.y, wP = vAoW.y - (${PIER.y.toFixed(2)});
           float wK = smoothstep(0.9, 0.98, vSnUp) * ((1.0 - smoothstep(0.1, 0.6, wH)) * step(-0.2, wH) + (1.0 - smoothstep(0.1, 0.6, wP)) * step(-0.2, wP));
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.85 + wetCol * 0.1, wet * wK);

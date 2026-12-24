@@ -14,7 +14,8 @@ import { seaHeight } from './games/fishing/world.js';
 
 export const WX2 = new URLSearchParams(location.search).get('wx2') !== '0'; // 기본으로 켬 (사용자 확정 11/29), ?wx2=0 이면 예전 비·눈
 // 재질 계산(plazaLook.js addGroundAO)이 같이 쓰는 값: 지붕 위 눈 0~1 · 젖은 바닥 0~1 · 젖은 바닥에 비치는 하늘색
-export const WXU = { snowTop: { value: 0 }, wet: { value: 0 }, wetCol: { value: new THREE.Color('#9fb4d0') } };
+// west = 🏔️ 겨울 마을 쪽 섬 서쪽 끝에 늘 조금 쌓인 눈 (village.md 27장, plazaSky.js가 켬)
+export const WXU = { snowTop: { value: 0 }, west: { value: 0 }, wet: { value: 0 }, wetCol: { value: new THREE.Color('#9fb4d0') } };
 
 const FLOOR = { x0: -22, x1: 22, z0: -10, z1: 33 }; // 광장 돌바닥 (campusBuild.js floor)
 const onFloor = (x, z) => x > FLOOR.x0 && x < FLOOR.x1 && z > FLOOR.z0 && z < FLOOR.z1 && Math.hypot(x, z - 2) > 5.2; // 분수 물 빼고

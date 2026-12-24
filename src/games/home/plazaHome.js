@@ -46,6 +46,7 @@ import { cleanSpot, layVillage, pickIn, pickSpot, spotKey } from '../village/all
 import { crossArrive, crossCover } from '../village/crossing.js';
 import { STORM_IN, stormHtml, stormShut, stormText, stormOpen, stormOff } from '../village/stormScreen.js';
 import { FAR_ON, farGate } from '../village/farVillage.js';
+import { farLights } from '../village/farLights.js';
 import { setIslandCar } from '../../campusIsland.js';
 
 // 🏆 6단계 전시 가구가 그릴 기록 (furnitureShow.js) — 내 집 = 내 기록 · 🚪 친구 집(visit) = 주인 화면이 보낸 기록(vis.home.sh)
@@ -1502,6 +1503,23 @@ const prefetchHome = () => {
   preHome = Promise.all([import('./homeView.js'), vq === 'flat' ? import('./homeVillage.js') : vq === 'hill' ? import('./homeHill.js') : vq !== '0' ? import('./homeWinter.js') : null]).catch(() => { preHome = null; });
 };
 for (const ev of ['pointerenter', 'pointerdown', 'focus']) $('btn-home')?.addEventListener(ev, prefetchHome);
+
+// 🏠✨ 광장에서 보이는 먼 마을: 접속한 사람 집에 불빛 (village.md 27장) — 3초마다 받은 광장 명단만 봄 · 집 목록은 처음 한 번 + 내 집이 바뀌면 + 10분마다 서버에서
+const FAR_HOMES = 600000;
+let farAt = -1e9, farMine = '', farBusy = false;
+async function farTick() {
+  if (document.hidden || inHome || moving || !plazaApi.view) return;
+  const my = account.loggedIn ? `${account.home?.house || ''}${account.home?.lot || ''}` : '', now = performance.now();
+  if (!farBusy && (now - farAt > FAR_HOMES || (my !== farMine && now - farAt > 5000))) {
+    farBusy = true; farAt = now; farMine = my;
+    const h = await loadHomes().catch(() => null); farBusy = false;
+    if (h) homesAll = h; else farAt = performance.now() - FAR_HOMES + 60000; // 안 되면 1분 뒤 다시
+    if (inHome || moving) return;
+  }
+  const on = plazaApi.online?.() || new Set(); if (account.loggedIn) on.add(myNick());
+  farLights.set(layVillage(busyVillage(), homesAll, claims(), on).filter((h) => h.on).map((h) => h.lot));
+}
+if (FAR_ON) setInterval(farTick, 3000);
 
 let isleCar = '';
 function frame() {
