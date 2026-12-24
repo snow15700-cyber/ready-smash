@@ -1,4 +1,35 @@
-# ❄️ '마지막 퇴근길' 엔딩 컷 — AI 그림 프롬프트 (12/22 영화 느낌으로 모두 새로 씀)
+# 🌍 '마지막 퇴근길' 참고 그림 프롬프트 (12/24 새 기획 `lastride-warm.md`용)
+
+> **게임에 넣지 않고 목표로만 봄.** 뽑은 그림은 `docs/dev/ref/lastride/`에 칸 제목 이름으로. 사용자가 준 첫 그림 = `sky-1.webp`(색과 분위기의 기준). 같은 색이 나오게 그 그림을 참고 그림으로 함께 넣으면 좋음.
+
+**sky-city** — 🌆 시내 18:10: 길 끝을 채운 지구
+```
+Driver's point of view through a wide car windshield, a long snowy downtown avenue at dusk packed with stopped cars, red brake lights. At the far end of the avenue a colossal second Earth fills the gap between the skyscrapers, lit by sunset, showing East Asia and the Korean peninsula, clouds and oceans. Far behind the buildings hundreds of thin missile trails silently rise toward it. Cold icy-blue shadows against distant fiery-orange light, sparse snowflakes, vast scale, quiet and melancholic, beautiful and majestic, cinematic IMAX film still, hyper-realistic, no people, no body parts, no text, no logos, no flags, no watermark, 16:9
+```
+
+**sky-hill** — 🛣️ 외곽 20:00: 언덕 꼭대기
+```
+View from the crest of a snowy country road at night. A colossal second Earth covers half the sky above dark fields, its night side glowing with golden city lights across East Asia. Snowflakes hang motionless in midair. A few abandoned cars float slightly above the road. Thin glowing missile trails arc between the horizon and the other planet like a bridge of light, tiny orange blooms on its surface. Small utility poles and a church steeple silhouetted against the planet. Cold icy-blue shadows against distant fiery-orange light, sparse snowflakes, vast scale, quiet and melancholic, beautiful and majestic, cinematic IMAX film still, hyper-realistic, no people, no body parts, no text, no logos, no flags, no watermark, 16:9
+```
+
+**sky-bridge** — 🌉 다리 21:30: 긴 뜀 (1단계 목표 그림, 먼저 뽑기)
+```
+Driver's point of view through a wide car windshield, the car is airborne in a long slow leap over a gap in a broken cable-stayed bridge, chunks of road deck and debris floating weightless in the air. Almost the entire sky is filled by the surface of another Earth, its curved edge touching both horizons, with an identical illuminated bridge and city visible on it. Missiles crossing between the two worlds, silent distant explosions reflected in the frozen river below. Cold icy-blue shadows against distant fiery-orange light, sparse snowflakes, vast scale, quiet and melancholic, beautiful and majestic, cinematic IMAX film still, hyper-realistic, no people, no body parts, no text, no logos, no flags, no watermark, 16:9
+```
+
+**sky-walk** — 🌨️ 걷기 23:00: 거꾸로 선 도시
+```
+First-person view from a snowy residential street at night, looking up. The entire sky is another city hanging upside down like a ceiling, terrifyingly close, all its windows dark except one single tiny warm light. Snow and small objects, an umbrella, a scarf, drift upward from the ground into the sky. Dark powerless houses below, one candlelit window at the end of the street. Cold icy-blue shadows against distant fiery-orange light, sparse snowflakes, vast scale, quiet and melancholic, beautiful and majestic, cinematic IMAX film still, hyper-realistic, no people, no body parts, no text, no logos, no flags, no watermark, 16:9
+```
+
+**sky-end** — 🎬 엔딩 자정: 두 촛불
+```
+View from inside a dark cozy room through a large window at midnight. Outside, the rooftops of an upside-down city hang just above our own rooftops. One candle glows on this windowsill, and directly opposite, in an upside-down window of the other city, an identical candle glows. Snow falling from both worlds meets in the narrow gap between them. Two mugs, a knitted blanket, one red mitten and one blue mitten float gently in the air of the room. Cold icy-blue shadows against distant fiery-orange light, sparse snowflakes, vast scale, quiet and melancholic, beautiful and majestic, cinematic IMAX film still, hyper-realistic, no people, no body parts, no text, no logos, no flags, no watermark, 16:9
+```
+
+---
+
+# ❄️ (옛것) 엔딩 컷 — AI 그림 프롬프트 (12/22 영화 느낌으로 모두 새로 씀)
 
 > ⛔ **안 씀(12/22 사용자: AI 그림 티가 나서 뺌).** 엔딩은 게임 화면(3D)으로 이어서 만든다 → `lastride.md` 12-7. 아래는 장면 생각을 볼 때만 참고.
 
