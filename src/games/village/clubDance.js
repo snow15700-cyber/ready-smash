@@ -1,16 +1,22 @@
 // 🐧 얼음 클럽 춤 순서 (docs/dev/iceclub.md 5장) — 화면(three) 없음 · 박자(beat)만 넣으면 누구 화면에서나 같은 자세
 // 박자 b는 노래의 몇 번째 박인지(소수). 정수 = 쿵 하는 순간 → 몸이 가장 낮음
-export const SONGS = { // first = 첫 박(초) · drops = 터지는 박 (곡이 바뀌면 여기만)
-  temp: { src: '/until09/audio/gaiden.mp3', bpm: 113.2, first: 0.085, len: 167.549, drops: [32, 64, 120, 184, 232, 280] }, // 1단계 임시 곡 (09시 네온 코스, Pixabay)
-};
-export const LIST = [SONGS.temp]; // 이 순서로 끝없이 되풀이
+// 🎵 노래 네 곡 (12/24 사용자가 고름, public/club, 56kbps 모노로 줄이고 크기를 -15LUFS로 맞춤 — iceclub.md 4장)
+// len = 파일 길이(초) · grid = [초, 박] 표(사이는 곧게 이음 — party 두 곡은 빠르기가 126.9 → 128.8로 조금씩 변해서) · drops = 터지는 박(8의 배수) · calm = 박자가 비는 조용한 구간 [박, 박]
+export const LIST = [
+  { src: '/club/disco.mp3', name: 'Disco', by: 'sub_clair', len: 141.087, grid: [[0.022, 0], [140.711, 272]], drops: [32, 64, 128, 192, 232], calm: [[104, 124]] },
+  { src: '/club/party.mp3', name: 'Party Music', by: 'Aurec', len: 110.524, grid: [[0.028, 0], [7.598, 16], [15.146, 32], [22.686, 48], [30.22, 64], [37.744, 80], [45.258, 96], [52.759, 112], [60.25, 128], [67.734, 144], [75.211, 160], [82.684, 176], [90.149, 192], [97.602, 208], [105.032, 224]], drops: [40, 72, 136, 168, 208], calm: [[0, 32], [104, 132]] },
+  { src: '/club/night.mp3', name: 'Night Club', by: 'AtlasAudio', len: 214.491, grid: [[0.021, 0], [212.48, 432]], drops: [16, 48, 112, 144, 176, 304, 336, 368], calm: [[0, 12], [80, 108], [272, 300]] },
+  { src: '/club/party2.mp3', name: 'Party Music', by: 'Kiravale', len: 198.06, grid: [[0.035, 0], [7.598, 16], [15.156, 32], [22.711, 48], [30.263, 64], [37.812, 80], [45.357, 96], [52.898, 112], [60.434, 128], [67.965, 144], [75.49, 160], [83.011, 176], [90.526, 192], [98.037, 208], [105.544, 224], [113.047, 240], [120.546, 256], [128.042, 272], [135.534, 288], [143.021, 304], [150.503, 320], [157.979, 336], [165.449, 352], [172.912, 368], [180.369, 384], [187.822, 400], [195.275, 416]], drops: [64, 96, 128, 192, 256, 336, 384], calm: [[288, 332]] },
+]; // 이 순서로 끝없이 되풀이
+const along = (g, v, a, b) => { let i = 1; while (i < g.length - 1 && g[i][a] < v) i++; const p = g[i - 1], q = g[i]; return p[b] + ((v - p[a]) * (q[b] - p[b])) / (q[a] - p[a]); }; // 표에서 찾기 (끝 바깥은 같은 기울기로)
+export const beatAt = (song, sec) => along(song.grid, sec, 0, 1);
+export const secAt = (song, beat) => along(song.grid, beat, 1, 0);
 // 이 순간(서버 시계 ms) 모두가 듣는 곳 → { song, sec, seed }. 시계만 같으면 언제 들어와도 같은 곡 같은 초
 export function nowPlaying(ms) {
   const all = LIST.reduce((a, q) => a + q.len, 0), t = ms / 1000, turn = Math.floor(t / all); let sec = t - turn * all, i = 0;
   while (i < LIST.length - 1 && sec >= LIST[i].len) sec -= LIST[i++].len;
   return { song: LIST[i], i, sec, seed: (turn * LIST.length + i) % 100000 };
 }
-export const beatAt = (song, sec) => ((sec - song.first) * song.bpm) / 60;
 
 const { PI, sin, cos, max, min, floor, abs } = Math, TAU = PI * 2;
 const clamp = (t) => max(0, min(1, t)), S = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
@@ -49,9 +55,10 @@ const ORDER = ['step', 'flap', 'twirl', 'tail', 'wave'];
 export function moveAt(song, b) {
   const D = song.drops; let last = -1, next = Infinity; for (const d of D) { if (d <= b) last = d; else { next = d; break; } }
   if (next - b <= 4) return ['crouch', next - 4, next];
-  if (last < 0) { if (next - b <= 8) return ['sway', next - 8, next - 4]; last = 0; } // 첫 터짐 앞의 빈 네 박
+  const c = (last < 0 || b >= last + 8) && song.calm.find(([p, q]) => b < q && b >= p); if (c) { const a = floor(b / 8) * 8; return ['sway', a, min(a + 8, c[1], next - 4)]; }
+  if (last < 0) last = 0; // 첫 터짐 앞
   else if (b < last + 8) return ['jump', last, last + 8];
-  const k = floor((b - last) / 8), n = D.indexOf(last) + 1, a = last + k * 8, z = min(a + 8, next - 4); return [z - a < 8 ? 'step' : ORDER[mod(k + n * 2, 5)], a, z]; // 네 박만 남으면 뒤돌지 않는 춤
+  const k = floor((b - last) / 8), n = D.indexOf(last) + 1, a = last + k * 8, z = min(a + 8, next - 4, song.calm.find(([p]) => p > b)?.[0] ?? Infinity); return [z - a < 8 ? 'step' : ORDER[mod(k + n * 2, 5)], a, z]; // 네 박만 남으면 뒤돌지 않는 춤
 }
 const lerp = (p, q, k) => { const o = {}; for (const n of KEYS) o[n] = p[n] + (q[n] - p[n]) * k; return o; };
 // 춤이 바뀌기 직전 0.35박은 다음 춤과 섞음 · 웅크림 → 점프만 바로(0.12박)

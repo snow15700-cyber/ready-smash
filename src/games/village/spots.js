@@ -2,6 +2,7 @@
 // 모두 Pile(build.js)에 쌓아 구역별 한 덩어리. 불빛은 'glow' 색칠뿐(진짜 불빛 0). 크리스마스 장식은 안 씀(1월 말까지 어울리게)
 import * as THREE from 'three';
 import { GOAL } from './puckSim.js';
+import { boothParts } from './clubStage.js';
 import { SPOTS, PARKING, STEP_H, LAKE_Y, pol, groundY, nearRoad } from './map.js';
 
 const C = { snow: 0xffffff, snow2: 0xeaf0fa, wood: 0x8a5a3c, wood2: 0xa97650, wood3: 0xc08a5a, iron: 0x3a4350, stone: 0xa39c98, stone2: 0x8d8787, walk: 0xcfd3da, ice: 0xb7dff0, ice2: 0xe2f5fb, ice3: 0x8fc8e6, warm: 0xffd48a, warm2: 0xffbf6b, red: 0xd8483f, blue: 0x2f6fb5, yellow: 0xf2c14e, green: 0x4c8a68, black: 0x2b303b, orange: 0xf08a3c };
@@ -9,10 +10,10 @@ const D = Math.PI / 180;
 const ball = (r, n = 8, m = 6) => new THREE.SphereGeometry(r, n, m);
 
 // 줄전구: 지금 틀 안의 두 점 사이 (전선 = 가는 네모 줄 · 알 = 8면체)
-function rope(P, k, a, b, sag = 0.5, gap = 0.7) {
+function rope(P, k, a, b, sag = 0.5, gap = 0.7, bulbs = true) {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(3, Math.round(L / gap)), at = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t], ry = Math.atan2(b[0] - a[0], b[2] - a[2]), m = Math.min(8, n);
   for (let i = 0; i < m; i++) { const p = at(i / m), q = at((i + 1) / m), h = Math.hypot(q[0] - p[0], q[2] - p[2]); P.put(k, new THREE.CylinderGeometry(0.014, 0.014, Math.hypot(h, q[1] - p[1]), 3, 1, true).rotateX(Math.PI / 2), C.iron, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2, ry, -Math.atan2(q[1] - p[1], h)); }
-  for (let i = 1; i < n; i++) { const p = at(i / n); P.put('glow', new THREE.OctahedronGeometry(0.075), i % 3 ? 0xffe2a0 : 0xffc56e, p[0], p[1] - 0.08, p[2]); }
+  if (bulbs) for (let i = 1; i < n; i++) { const p = at(i / n); P.put('glow', new THREE.OctahedronGeometry(0.075), i % 3 ? 0xffe2a0 : 0xffc56e, p[0], p[1] - 0.08, p[2]); }
 }
 const post = (P, k, x, z, h, y = 0) => { P.cyl(k, 0.07, 0.09, h, C.wood, x, y + h / 2, z, 6); P.cyl(k, 0.11, 0.09, 0.1, C.snow, x, y + h + 0.04, z, 6); };
 function lantern(P, k, x, y, z, s = 1) { P.box(k, 0.3 * s, 0.06, 0.3 * s, C.iron, x, y + 0.03, z); P.box('glow', 0.2 * s, 0.3 * s, 0.2 * s, 0xffdc94, x, y + 0.21 * s, z); P.light(x, y + 0.21 * s, z); P.put(k, new THREE.ConeGeometry(0.26 * s, 0.2 * s, 4), C.iron, x, y + 0.46 * s, z, Math.PI / 4); P.put(k, new THREE.ConeGeometry(0.2 * s, 0.13 * s, 4), C.snow, x, y + 0.54 * s, z, Math.PI / 4); }
@@ -43,7 +44,7 @@ const SLED_UP = 72;
 export const sledPath = (() => { const s = SPOTS.sled, o = []; for (let r = 2.6; r < 30; r += 0.62) { const [dx, dz] = pol(r, SLED_UP), x = s.x + dx, z = s.z + dz, n = nearRoad(x, z); o.push([x, z]); if (n && n.d < 5) break; } return o; })();
 
 /* 하나씩 짓기 (한 곳마다 yield → 화면이 안 멈춤). boxes = 걷기 막기, puffs = 김·연기 나오는 곳 { v, s } */
-// club = 🪩 얼음 클럽(iceclub.md): 가운데 조각 대신 DJ 받침, 펭귄은 club.js (골대·퍽 자리는 그대로)
+// club = 🪩 얼음 클럽(iceclub.md): 가운데 조각 대신 DJ 자리(clubStage.js), 줄전구 알·펭귄은 club.js (골대·퍽 자리는 그대로)
 export function* buildSpots(P, boxes, puffs, club = false) {
   const block = (x0, x1, z0, z1) => { const e = P.at.elements; boxes.push({ x: e[12], z: e[14], rot: Math.atan2(e[8], e[0]), x0, x1, z0, z1 }); };
   const puff = (x, y, z, s) => puffs.push({ v: new THREE.Vector3(x, y, z).applyMatrix4(P.at), s });
@@ -51,7 +52,7 @@ export function* buildSpots(P, boxes, puffs, club = false) {
   // ⛸️ 스케이트장: 얼음 조각(탁구채와 공) · 둘레 줄전구 · 작은 골대 · 펭귄
   { const k = 'lake'; P.frame(0, LAKE_Y, 0);
     P.cyl(k, 2.3, 2.9, 0.5, C.snow, 0, 0.22, 0, 14); P.cyl(k, 1.5, 1.8, 0.4, C.ice2, 0, 0.62, 0, 10); block(-2.6, 2.6, -2.6, 2.6);
-    if (!club) {
+    if (club) boothParts(P, k); else {
     const o = P.at.clone(); P.at.multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, 0.35, -0.42, 'YXZ')).setPosition(-0.55, 0.7, 0)); // 탁구채: 비스듬히 꽂힘 (손잡이 아래, 판 위)
     P.put(k, new THREE.CylinderGeometry(0.34, 0.46, 1.15, 8).scale(1, 1, 0.62), 0xf4fbfe, 0, 0.5, 0); P.box(k, 0.72, 0.1, 0.5, C.ice3, 0, 0.98, 0);
     const blade = (r, d, c, z, r1 = 0) => { const h = new THREE.Shape(); h.moveTo(-0.42 * (r1 ? 0 : 1) - r1, r1 ? 0.62 : 0); h.lineTo(r1 || 0.42, r1 ? 0.62 : 0); for (let i = 0; i <= 20; i++) { const t = -0.95 + (i / 20) * (Math.PI + 1.9); h.lineTo(Math.cos(t) * r, 1.95 + Math.sin(t) * r * 1.06); } h.closePath(); P.put(k, new THREE.ExtrudeGeometry(h, { depth: d, bevelEnabled: false }).translate(0, 0, -d / 2), c, 0, 0.95, z); };
@@ -67,7 +68,7 @@ export function* buildSpots(P, boxes, puffs, club = false) {
     }
     P.frame(0, LAKE_Y, GOAL.z); P.put(k, new THREE.RingGeometry(1.5, 1.58, 32).rotateX(-Math.PI / 2), C.red, 0, 0.026, 0); P.put(k, new THREE.CircleGeometry(0.12, 12).rotateX(-Math.PI / 2), C.red, 0, 0.026, 0); P.frame(0, LAKE_Y, 0); // 가운데 자리 표시
     if (!club) for (const [x, z, r] of [[-7, -9.5, 0.4], [-4.4, -11.6, -0.3], [6.4, -10.6, 0.1], [9.2, -8.2, -0.9]]) penguin(P, k, x, z, r, LAKE_Y - LAKE_Y);
-    const pole = (a) => pol(23.4, a); for (let i = 0; i < 12; i++) { const a = pole(15 + i * 30), b = pole(45 + i * 30); post(P, k, a[0], a[1], 3.3, 0.15); rope(P, k, [a[0], 3.4, a[1]], [b[0], 3.4, b[1]], 0.75, 1.0); }
+    const pole = (a) => pol(23.4, a); for (let i = 0; i < 12; i++) { const a = pole(15 + i * 30), b = pole(45 + i * 30); post(P, k, a[0], a[1], 3.3, 0.15); rope(P, k, [a[0], 3.4, a[1]], [b[0], 3.4, b[1]], 0.75, 1.0, !club); }
   } yield '스케이트장';
 
   // 🛷 눈썰매 언덕 (타는 썰매 2대는 sledRide.js): 얼음 미끄럼길 2줄 + 출발대 + 오르는 계단 + 멈춤 눈벽

@@ -2,6 +2,8 @@
 // '멋대로 돌아다니는' 것처럼 보이지만 씨앗(몇 번째 되풀이인지)으로 미리 짠 것 → 같은 순간이면 누구 화면에서나 같은 자리, 보내는 소식 0건
 // 때는 노래의 박. 춤 한 칸(8박)에 맞춰: 무리째 옮기기(뒤뚱 걷기·배 미끄럼) · 한두 마리만 자리 바꾸기 · 혼자 배로 한 바퀴 · 돌아보기. 웅크림·점프 때는 아무도 안 움직임
 // 노래가 끝날 땐 모두 처음 자리로 → 노래가 넘어가도 자리가 이어짐
+import { beatAt } from './clubDance.js';
+
 const { PI, sin, cos, atan2, hypot, max, min, floor, abs } = Math, D = PI / 180;
 const S = (t) => { t = max(0, min(1, t)); return t * t * (3 - 2 * t); };
 export const FLOCKS = [ // s = 펭귄마다 크기 · gap = 서로 떨어진 거리(m) · side = 처음 서는 쪽(서 −1 · 동 +1)
@@ -18,7 +20,7 @@ const segDist = (p, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = max
 
 // 한 곡치 계획: 펭귄마다 { go: 옮기기 목록, face: 돌아보기 목록 } (박 순서)
 function makePlan(song, seed) {
-  const R = rand((seed * 7919 + 17) | 0), pick = (a, b) => a + (b - a) * R(), nSeg = floor((((song.len - song.first) * song.bpm) / 60) / 8);
+  const R = rand((seed * 7919 + 17) | 0), pick = (a, b) => a + (b - a) * R(), nSeg = floor(beatAt(song, song.len) / 8);
   const jump = (k) => song.drops.includes(k * 8), tense = (k) => song.drops.includes((k + 1) * 8), free = (k) => k > 0 && k < nSeg && !jump(k) && !tense(k);
   const W = WALKERS.map(() => ({ go: [], face: [] }));
   const F = FLOCKS.map((f, fi) => { const ids = WALKERS.flatMap((w, i) => (w.f === fi ? [i] : [])); return { ...f, fi, ids, c: HOME[fi], slot: f.s.map((_, m) => m), turn: 0, jit: f.s.map(() => [0, 0]), since: 0, until: 0 }; });

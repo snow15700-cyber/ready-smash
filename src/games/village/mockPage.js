@@ -1,5 +1,5 @@
 // ❄️ 겨울 마을 1단계 시안 (village-mock.html, docs/dev/village.md 7장) — 게임과 연결 없음
-// 🪩 얼음 클럽(iceclub.md) 1단계: 호수를 돌아다니며 춤추는 펭귄 두 무리 + 임시 노래(서버 시계로 모두 같은 곳) (?v=rink · 예전 호수 = &club=0 · &move=step|flap|twirl|tail|wave|jump · &beat=숫자 = 그 박에 멈춤)
+// 🪩 얼음 클럽(iceclub.md) 1단계: 호수를 돌아다니며 춤추는 펭귄 두 무리 + DJ 자리·미러볼·노래 네 곡(서버 시계로 모두 같은 곳) (?v=rink · 예전 호수 = &club=0 · &move=step|flap|twirl|tail|wave|jump · &beat=숫자 = 그 박에 멈춤)
 // 주소: ?v=all|lake|plaza|up|top|rink|sled|park|deck|steps|gate|cart|one|two|three (구도) · &shot=1 (단추 숨김) · &snow=0 · &time=day|night · ?pair=1 (부동산 집과 나란히)
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -10,7 +10,7 @@ import { makeSky } from './sky.js';
 import { createClub } from './club.js';
 import { createClubMusic } from './clubMusic.js';
 import { srvNow, syncServerClock } from '../../account.js';
-import { nowPlaying, beatAt, moveAt, MOVE_NAMES } from './clubDance.js';
+import { LIST, nowPlaying, beatAt, secAt, moveAt, MOVE_NAMES } from './clubDance.js';
 import { walkY, driveRoute, shoreZ, nearRoad } from './map.js';
 
 const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
@@ -20,7 +20,7 @@ const PR = Math.min(devicePixelRatio, 2); ren.setPixelRatio(PR); ren.shadowMap.e
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, 0.3, 900), CLUB = q.get('club') !== '0', sky = makeSky(scene, ['day', 'night', 'dusk'].includes(q.get('time')) ? q.get('time') : CLUB && q.get('v') === 'rink' ? 'night' : 'dusk'), { sun } = sky, snow = snowfall(); scene.add(snow); snow.visible = q.get('snow') !== '0';
 const orbit = new OrbitControls(cam, canvas); orbit.enableDamping = true; orbit.maxPolarAngle = Math.PI * 0.485; orbit.minDistance = 4; orbit.maxDistance = 260;
 const VIEWS = { // [이름, 카메라, 보는 곳]
-  all: ['전체', [62, 58, 104], [0, 2, -36]], lake: ['호숫가', [9, 2.3, 27.5], [-16, 3.6, -40]], plaza: ['광장 쪽', [-7, 12.5, -62], [18, 0, 90]], one: ['원룸 줄', [2.5, 3.6, -25.5], [20, 2, -40]], two: ['투룸 줄', [9, 6.4, -51], [27, 4.4, -73]], three: ['쓰리룸 줄', [11, 9.6, -83], [32, 7, -104]], rink: CLUB ? ['🪩 얼음 클럽', [1.2, 4.6, 5.2], [0, 0.3, -7]] : ['⛸️ 스케이트장', [11, 5, 17], [-1.5, 1.2, 0]], sled: ['🛷 눈썰매 언덕', [-42, 9, 58], [-68, 2.4, 37]], park: ['🏓 탁구 쉼터', [32, 4.6, 6], [43, 1.2, 10]], deck: ['🔭 전망대', [8.5, 9.6, -109], [0, 6.6, -121]], steps: ['🪜 돌계단', [3.5, 3, -40], [-0.6, 2, -54]], gate: ['⛩️ 마을 문', [1.6, 2.6, 71], [1.8, 3.4, 56]], cart: ['🐟 붕어빵 수레', [3.2, 2.5, 48.6], [9, 1.6, 52]], up: ['맨 위에서', [2, 8.8, -114], [6, -1, 30]], top: ['위에서 보기', [0, 235, 22], [0, 0, 20]],
+  all: ['전체', [62, 58, 104], [0, 2, -36]], lake: ['호숫가', [9, 2.3, 27.5], [-16, 3.6, -40]], plaza: ['광장 쪽', [-7, 12.5, -62], [18, 0, 90]], one: ['원룸 줄', [2.5, 3.6, -25.5], [20, 2, -40]], two: ['투룸 줄', [9, 6.4, -51], [27, 4.4, -73]], three: ['쓰리룸 줄', [11, 9.6, -83], [32, 7, -104]], rink: CLUB ? ['🪩 얼음 클럽', [2.2, 3.4, 8.4], [-0.2, 1.5, -3]] : ['⛸️ 스케이트장', [11, 5, 17], [-1.5, 1.2, 0]], sled: ['🛷 눈썰매 언덕', [-42, 9, 58], [-68, 2.4, 37]], park: ['🏓 탁구 쉼터', [32, 4.6, 6], [43, 1.2, 10]], deck: ['🔭 전망대', [8.5, 9.6, -109], [0, 6.6, -121]], steps: ['🪜 돌계단', [3.5, 3, -40], [-0.6, 2, -54]], gate: ['⛩️ 마을 문', [1.6, 2.6, 71], [1.8, 3.4, 56]], cart: ['🐟 붕어빵 수레', [3.2, 2.5, 48.6], [9, 1.6, 52]], up: ['맨 위에서', [2, 8.8, -114], [6, -1, 30]], top: ['위에서 보기', [0, 235, 22], [0, 0, 20]],
 };
 let mode = 'orbit', view = 'all', world = null; const keys = new Set(); let hold = false;
 const me = makeCharacter('#e0333c'), body = me.root || me.group || me; const st = { x: 4, z: 44, yaw: Math.PI, cy: 0, cp: 0.24, dist: 6.5 }; body.visible = false; scene.add(body);
@@ -45,7 +45,8 @@ if (club) {
   const add = (t, f, m) => { const b = document.createElement('button'); b.textContent = t; if (m !== undefined) b.dataset.m = m; b.onclick = f; bar.append(b); return b; }, mark = () => { for (const b of bar.querySelectorAll('[data-m]')) b.classList.toggle('on', b.dataset.m === (only || (shift ? '-' : ''))); };
   const play = async () => { const b = $('song'); b.disabled = true; b.textContent = '노래 받는 중'; try { await music.start(); b.textContent = '⏸ 노래 끄기'; } catch { b.textContent = '노래를 못 받았어요. 다시 누르기'; } b.disabled = false; b.classList.toggle('on', music.on); };
   add('▶ 노래 켜기', () => { if (!music.on) return play(); music.stop(); $('song').textContent = '▶ 노래 켜기'; $('song').classList.remove('on'); }).id = 'song';
-  add('🌐 모두와 같은 때', () => { only = null; shift = 0; mark(); }, ''); add('🎉 터지는 곳 듣기', () => { only = null; const { song, sec } = nowPlaying(clock()); shift += (song.first + ((song.drops[0] - 10) * 60) / song.bpm - sec) * 1000; mark(); play(); }, '-');
+  add('🌐 모두와 같은 때', () => { only = null; shift = 0; mark(); }, ''); add('🎉 터지는 곳 듣기', () => { only = null; const { song, sec } = nowPlaying(clock()); const b = beatAt(song, sec), d = song.drops.find((q) => q > b + 12) ?? song.drops[0]; shift += (secAt(song, d - 10) - sec) * 1000; mark(); play(); }, '-');
+  add('⏭ 다음 곡', () => { only = null; const { song, sec } = nowPlaying(clock()); shift += (song.len - sec + 0.2) * 1000; mark(); play(); });
   for (const [k, n] of Object.entries(MOVE_NAMES)) add(n, () => { only = k; mark(); }, k); mark();
 }
 const nav = $('nav'), btn = (t, k, f) => { const b = document.createElement('button'); b.textContent = t; if (k) b.dataset.k = k; b.onclick = f; nav.append(b); return b; };
@@ -76,7 +77,7 @@ let last = 0, acc = 0, fr = 0; const stat = $('stat');
 function loop(ms) {
   requestAnimationFrame(loop); const dt = Math.min(0.05, (ms - last) / 1000 || 0.016); acc += (ms - last) || 0; last = ms; const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
   if (canvas.width !== Math.floor(w * PR) || canvas.height !== Math.floor(h * PR)) { ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
-  if (world) { step(dt); if (club) { const p = clubNow(); club.tick(p.song, p.beat, { seed: p.seed, only, dt, near: mode === 'walk' ? [{ x: st.x, z: st.z, r: 0.5 }] : [] }); music.tick(); } world.smoke.tick(ms / 1000, PR * (h / 700)); } sky.tick(dt, ms / 1000); snow.tick(ms / 1000, cam, PR * (h / 700)); ren.render(scene, cam);
+  if (world) { step(dt); if (club) { const p = clubNow(); club.tick(p.song, p.beat, { seed: p.seed, only, dt, t: ms / 1000, night: world.halo.visible ? world.halo.material.opacity : 0, px: PR * (h / 700), near: mode === 'walk' ? [{ x: st.x, z: st.z, r: 0.5 }] : [] }); music.tick(); } world.smoke.tick(ms / 1000, PR * (h / 700)); } sky.tick(dt, ms / 1000); snow.tick(ms / 1000, cam, PR * (h / 700)); ren.render(scene, cam);
   if (++fr && acc > 1000) { stat.textContent = `${Math.round((fr * 1000) / acc)}fps · 그리기 ${ren.info.render.calls}번 · 삼각형 ${(ren.info.render.triangles / 10000).toFixed(1)}만`; fr = 0; acc = 0; }
 }
 // 나눠 짓기: 한 화면에 한 조각씩 (?pair=1 = 부동산 집과 나란히 보기, comparePage.js)

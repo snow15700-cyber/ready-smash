@@ -1,6 +1,6 @@
 // 🎵 얼음 클럽 노래 (docs/dev/iceclub.md 4장): 서버 시계로 정한 '지금 모두가 듣는 곳'에 맞춰 틂 → 언제 들어와도 같은 순간
 // now() = 맞춘 시각(ms). 켜 둔 동안 tick()을 자주 부르면 0.08초 넘게 어긋날 때만 다시 맞춤(다른 창을 보고 와도, 노트북이 쉬었다 와도)
-import { nowPlaying } from './clubDance.js';
+import { LIST, nowPlaying } from './clubDance.js';
 
 export function createClubMusic(now, vol = 0.5) {
   let ac = null, out = null, src = null, fade = null, t0 = 0, playing = -1, on = false, busy = false, checked = 0; const bufs = new Map();
@@ -12,6 +12,7 @@ export function createClubMusic(now, vol = 0.5) {
     if (busy) return; busy = true;
     try {
       const buf = await load(nowPlaying(now()).song); if (!on) return; const at = ac.currentTime + 0.06, p = nowPlaying(now() + (0.06 + lag()) * 1000); if (nowPlaying(now()).i !== p.i) return; // 곡이 바뀌는 순간 → 다음 번에
+      for (const k of bufs.keys()) if (k !== LIST[p.i].src && k !== LIST[(p.i + 1) % LIST.length].src) bufs.delete(k); // 풀어 놓은 소리는 커서(한 곡 약 40MB) 지금 곡과 다음 곡만 둠
       cut(); src = ac.createBufferSource(); fade = ac.createGain(); fade.gain.setValueAtTime(0, at); fade.gain.linearRampToValueAtTime(1, at + 0.03); src.buffer = buf; src.connect(fade).connect(out); src.start(at, p.sec); t0 = at - p.sec; playing = p.i;
     } finally { busy = false; }
   }
@@ -19,7 +20,8 @@ export function createClubMusic(now, vol = 0.5) {
     get on() { return on; }, get off() { return src ? heard() - nowPlaying(now()).sec : null; }, // off = 시계와 어긋난 초
     async start() { ac ||= new AudioContext(); if (!out) { out = ac.createGain(); out.gain.value = vol; out.connect(ac.destination); } on = true; try { await ac.resume(); await align(); } catch (e) { on = false; throw e; } },
     stop() { on = false; if (ac) cut(); },
-    tick() { if (!on || busy || performance.now() - checked < 500) return; checked = performance.now(); const p = nowPlaying(now()); if (!src || p.i !== playing || Math.abs(heard() - p.sec) > 0.08) align().catch(() => {}); },
+    tick() { if (!on || busy || performance.now() - checked < 500) return; checked = performance.now(); const p = nowPlaying(now()); if (LIST[p.i].len - p.sec < 20) load(LIST[(p.i + 1) % LIST.length]).catch(() => {}); // 다음 곡 미리 받기
+      if (!src || p.i !== playing || Math.abs(heard() - p.sec) > 0.08) align().catch(() => {}); },
     volume(v) { vol = v; if (out) out.gain.setTargetAtTime(v, ac.currentTime, 0.1); },
   };
 }
