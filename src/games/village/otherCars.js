@@ -20,7 +20,7 @@ export const hornVol = (d) => 0.9 * (1 - d / EAR) ** 1.5 || 0; // 가까울수�
 /* 차 한 대. 탄 사람(c)은 board/unboard */
 function createOtherCar(scene, id) {
   const car = rideCar(id), P = createPose(), s = { x: 0, z: 0, yaw: 0, v: 0, turn: 0 }, wb = car.axle * 2 * PARK_K, half = car.half * PARK_K; scene.add(car.g); car.g.visible = false;
-  let b = null, ox = 0, oz = 0, oy = 0, v0 = 0, alpha = 0, S = null, who = null, hop = null, op = 1, cx = 0, cz = 0;
+  let far = false, b = null, ox = 0, oz = 0, oy = 0, v0 = 0, alpha = 0, S = null, who = null, hop = null, op = 1, cx = 0, cz = 0;
   const take = (q) => { const first = !b; ox = s.x - q.x; oz = s.z - q.z; oy = adiff(s.yaw, q.yaw); if (first || Math.hypot(ox, oz) > SNAP) { ox = oz = oy = 0; v0 = q.v; P.snap(); } b = q; [cx, cz] = carCenter(b); };
   const want = () => { // 보여야 하는 정도 0~1
     if (R.dying) return 0;
@@ -53,7 +53,8 @@ function createOtherCar(scene, id) {
       if (hop) { hop.t += dt / HOP; const k = ss(hop.t), G = who.group; if (hop.t >= 1) hop = null; else { G.position.lerpVectors(hop.p, G.position, k); G.position.y += 0.3 * Math.sin(k * Math.PI); G.scale.setScalar(hop.k + (G.scale.x - hop.k) * k); } }
       return op > 0.05;
     },
-    detail(on, sky) { car.low(!on); car.night(who ? sky : 0, !who); if (who) who.body.visible = on || car.open; }, // 멀리 있는 차는 유리가 까매서 운전자를 안 그림
+    host: () => ({ car, x: cx, z: cz, y: car.g.position.y, yaw: s.yaw, pitch: P.pitch, lean: P.lean, v: b.v, gas: b.k?.gas || !!b.run, alpha: R.dying ? 0 : alpha, half, busy: !!b.run, show: !far || car.open }), // 👥 탄 친구가 앉을 때 (carRiders.js)
+    detail(on, sky) { far = !on; car.low(!on); car.night(who ? sky : 0, !who); if (who) who.body.visible = on || car.open; }, // 멀리 있는 차는 유리가 까매서 운전자를 안 그림
     dispose() { this.unboard(); car.dispose(); },
   };
   return R;
@@ -73,7 +74,7 @@ export function createFleet(scene) {
   const away = (R) => { if (R) { R.dying = true; ghosts.add(R); } };
   const near = (R, p, id) => R && R.id === id && Math.hypot(R.b.x - p.x, R.b.z - p.z) < SAME;
   return {
-    of: (id) => on.get(id) || null,
+    of: (id) => on.get(id) || null, ids: () => on.keys(),
     drive(id, c, b, age, seen) {
       let R = on.get(id); const cid = carId(b.id);
       if (R && R.id !== cid) { R.unboard(); away(R); R = null; seen = false; }

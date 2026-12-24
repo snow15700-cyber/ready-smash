@@ -25,6 +25,7 @@ import { createPuckPlay } from '../village/puckPlay.js';
 import { createTrain } from '../village/trainPlay.js';
 import { createSnowPlay } from '../village/snowPlay.js';
 import { createCarDrive, CAR } from '../village/carDrive.js';
+import { createRiders, STILL } from '../village/carRiders.js';
 import { packCar, packStand } from '../village/carLink.js';
 import { createFleet, hopOut, hornVol } from '../village/otherCars.js';
 import { rollBody, packSkate, lostPush } from '../village/skateLink.js';
@@ -389,7 +390,7 @@ export function createHomeView(canvas, o) {
   function dropOther(id) {
     const f = others.get(id);
     if (!f) return;
-    stopEmote(f); if (f.out) fleet?.drop(id); if (f.hop?.op < 1) f.c.setOpacity(1, 1);
+    stopEmote(f); if (f.out) { pals?.gone(id.slice(2)); fleet?.drop(id); } if (f.hop?.op < 1) f.c.setOpacity(1, 1);
     f.c.group.removeFromParent(); f.blob.removeFromParent();
     f.c.group.traverse((o) => { if (o.isSprite && o.userData.draw) { o.material.map?.dispose(); o.material.dispose(); } }); // 이름표 그림은 사람마다 하나씩이라 바로 치움
     others.delete(id);
@@ -405,6 +406,7 @@ export function createHomeView(canvas, o) {
   let blockKey = '';
   let snow = null; // ⛄ 눈사람 만들기 (처음 나갈 때 만듦)
   let sled = null; // 🛷 마을 눈썰매 (처음 나갈 때 만듦)
+  let pals = null, carU = null, palU = null; const inCar = () => !!car?.on || !!pals?.on, carUI = () => o.onCar?.ui(palU || carU); // 👥 친구 차에 타기 (carRiders.js)
   let puck = null, train = null; // 🏒 얼음 호수 퍽 · 🚂 기차놀이
   let car = null, camT = 0, camWas = null; // 🚗 내 차 운전 (village.md 26장, 내 집일 때만) · camT = 마지막으로 끌어서 돌린 때 · camWas = 타기 전 카메라 거리
   let trails = null; const sk = { on: false, push: false, v: [0, 0], boostT: -9 }; // ⛸️ 날 자국 · 내 스케이트 (village.md 23장)
@@ -481,9 +483,9 @@ export function createHomeView(canvas, o) {
   const [grX, grZ] = garageSpotRoad(kit); let garT = 0; // 집 안에서 차고를 눌러 단추가 떠 있는 때까지(초)
   const isGarage = (x, z) => new THREE.Vector3(x, 0, z).applyMatrix4(village.world.home.clone().invert()).x > grX - 1.95; // 내 땅 건물 중 차고 쪽인가 (마을 좌표)
   // 🚗 타고 내림: 카메라를 차에 맞춤 → 내리면 되돌림
-  function onSeat(on) {
+  function onSeat(on, yaw = car?.yaw) {
     st.path = []; st.moving = false; doorGo = null; mark.visible = false; keys.clear(); if (st.emo) stopEmote(meF);
-    if (on) { if (snow?.rolling) snow.letGo(); camWas = cam.fp ? cam.saved : cam.dist; cam.yaw = car.yaw; if (cam.fp) { cam.saved = CAR.cam; cam.pitch = 0; } else { cam.dist = CAR.cam; cam.pitch = CAR.pitch; } }
+    if (on) { if (snow?.rolling) snow.letGo(); camWas = cam.fp ? cam.saved : cam.dist; cam.yaw = yaw; if (cam.fp) { cam.saved = CAR.cam; cam.pitch = 0; } else { cam.dist = CAR.cam; cam.pitch = CAR.pitch; } }
     else { if (cam.fp) cam.saved = camWas ?? OUT_DIST; else cam.dist = camWas ?? OUT_DIST; if (out) out.y = walkY(st.x, st.z); }
     o.onCar?.seat(on);
   }
@@ -519,14 +521,20 @@ export function createHomeView(canvas, o) {
     puck ||= createPuckPlay({ scene: village.scene, trails: () => trails, myId: () => o.myId?.() || 'me', name: (id) => id === (o.myId?.() || 'me') ? o.nick || '나' : others.get('v:' + id)?.nick || '친구', send: (m) => o.onPuck?.send(m), lead: () => o.onPuck?.lead() ?? true, guard: (x, z) => [...others.values()].some((f) => f.out && !f.fresh && Math.hypot(f.x - x, f.z - z) < 4), me: () => ({ on: sk.on && !sled?.on, x: st.x, z: st.z, v: sk.v }), height: () => canvas.height, onGoal: (n, s) => o.onPuck?.goal(n, s) });
     train ||= createTrain({ scene: village.scene, me: { st, sk }, others, myId: () => o.myId?.() || 'me', name: (id) => id === (o.myId?.() || 'me') ? o.nick || '나' : others.get('v:' + id)?.nick || '친구', send: (m) => o.onTrain?.send(m), ok: (x, z) => rules.ok(x, z), height: () => canvas.height, onChange: () => { if (near?.startsWith('tr:')) near = ''; }, say: (t) => o.onTrain?.say(t) });
     const lotM = G && new THREE.Matrix4().makeRotationY(PARKING.rot).setPosition(PARKING.x, 0, PARKING.z), lotGar = G && new THREE.Vector3(PARKING.gar[0], 0, PARKING.gar[1]).applyMatrix4(lotM); // 🅿️ 집이 없으면 마을 문 앞 주차장이 차고 노릇
-    if (o.drive && (G || village.world.home)) car ||= createCarDrive({ scene: village.scene, st, me, village, rules: R2, home: G ? lotM : village.world.home, lot: !!G, gar: G ? [lotGar.x, lotGar.z] : out.gar, slot: G ? PARKING.slot : [grX, grZ], carId: () => garage.userData.car.userData.carId || 'roadster', onUI: (u) => o.onCar?.ui(u), onSeat, onHome: () => { cam.yaw = st.yaw + 0.35; if (!G) toDoor(); }, onExit: () => o.onCar?.exit(), onHorn: () => o.onCar?.horn() });
+    if (o.drive && (G || village.world.home)) car ||= createCarDrive({ scene: village.scene, st, me, village, rules: R2, home: G ? lotM : village.world.home, lot: !!G, gar: G ? [lotGar.x, lotGar.z] : out.gar, slot: G ? PARKING.slot : [grX, grZ], carId: () => garage.userData.car.userData.carId || 'roadster', onUI: (u) => { carU = u; carUI(); }, onSeat, guests: () => pals?.guests().length || 0, onOut: (why) => o.onCar?.out(why, pals.out(why)), riding: () => !!pals?.on, onHome: () => { cam.yaw = st.yaw + 0.35; if (!G) toDoor(); }, onExit: () => o.onCar?.exit(), onHorn: () => o.onCar?.horn() });
+    pals ||= createRiders({
+      me, st, others, myId: () => o.myId?.() || 'me', name: (id) => others.get('v:' + id)?.nick || '친구', send: (m) => o.onCar?.send(m), say: (t) => o.onCar?.say(t), nearest: (x, z) => rules.nearest(x, z), onUI: (u) => { palU = u; carUI(); },
+      host: (id) => (id === (o.myId?.() || 'me') ? car?.host(cam.fpK > 0.5) : (() => { const h = fleet?.of('v:' + id)?.host(); if (h) h.fp = cam.fpK > 0.5; return h || null; })()), hosts: () => [...(fleet?.ids() || [])].map((k) => k.slice(2)),
+      onSeat: (on, yaw) => { sk.on = false; onSeat(on, yaw); }, onOut: (why, id) => o.onCar?.outOf(why, id),
+      clear: (id) => { const k = 'v:' + id, f = others.get(k); offCar(k, f); f.walk = f.sk = null; f.moving = false; stopEmote(f); if (f.hop) { f.c.group.scale.setScalar(1); f.hop = null; } },
+    });
     snow ||= createSnowPlay({ scene: village.scene, st, others, myId: () => o.myId?.() || 'me', nick: () => o.nick || '', send: (m) => o.onSnow?.send(m), lead: () => o.onSnow?.lead() ?? true, store: `smash-snow-${o.onSnow?.village?.() || 1}`, plate: (t) => village.plate(t), onUI: (u) => o.onSnow?.ui(u), onSay: (t) => o.onSnow?.say(t) });
     { const fx = -Math.sin(st.yaw), fz = -Math.cos(st.yaw); for (const L of [4.5, 3.5, 2.5]) { const q = [p[0] + fx * L, p[1] + fz * L]; if (R2.clear(p, q)) { st.path = [q]; st.pathId++; break; } } } // 마당 앞까지 몇 걸음 저절로 (카메라가 벽에 안 막히게)
     return true;
   }
   function goIn() {
     if (!out) return;
-    car?.leave(); sled?.leave(); snow?.leave(); train?.free(); sk.on = false; trails?.lift('me');
+    pals?.leave(); car?.leave(); sled?.leave(); snow?.leave(); train?.free(); sk.on = false; trails?.lift('me');
     for (const [id, f] of [...others]) if (f.out) dropOther(id);
     fleet?.dispose(); fleet = null;
     turnTo(-out.turn); const d = out.dist; out = null;
@@ -541,14 +549,15 @@ export function createHomeView(canvas, o) {
     const d = (x, z) => Math.hypot(st.x - x, st.z - z);
     const sl = out && sled && !sled.on ? sled.near(st.x, st.z) : -1;
     const tr = out && sk.on && !sled?.on ? train?.near() : null;
-    const n = car?.on ? (car.canPark() ? 'park' : car.atGate() ? 'plaza' : null) : sled?.on ? null : tr ? 'tr:' + tr : sl >= 0 ? 'sl:' + sl : out && sled?.atBottom(st.x, st.z) ? 'sl:up' : out ? (d(...out.gar) < 2.2 && d(...out.gar) < d(...out.front) ? 'gar' : d(...out.front) < 2.2 ? 'in' : d(GATE[0], GATE[1]) < 9 ? 'plaza' : nearLot(d) || (snow?.near() ? 'sm:' + snow.near() : null)) : garT > performance.now() / 1000 && !st.moving && !deco.editing ? 'gar' : canOut() && d(door.x, door.z) < 1.5 ? 'out' : null;
+    const pal = out && !car?.on && !sled?.on ? pals?.near() : null;
+    const n = car?.on ? (car.canPark() ? 'park' : car.atGate() ? 'plaza' : null) : sled?.on || pals?.on ? null : pal ? 'rd:' + pal : tr ? 'tr:' + tr : sl >= 0 ? 'sl:' + sl : out && sled?.atBottom(st.x, st.z) ? 'sl:up' : out ? (d(...out.gar) < 2.2 && d(...out.gar) < d(...out.front) ? 'gar' : d(...out.front) < 2.2 ? 'in' : d(GATE[0], GATE[1]) < 9 ? 'plaza' : nearLot(d) || (snow?.near() ? 'sm:' + snow.near() : null)) : garT > performance.now() / 1000 && !st.moving && !deco.editing ? 'gar' : canOut() && d(door.x, door.z) < 1.5 ? 'out' : null;
     if (n !== near) { near = n; o.onNear?.(n); }
     const pl = out ? placeName(st.x, st.z) : '';
     if (pl !== place) { place = pl; o.onPlace?.(pl); }
     if (doorGo && !st.path.length) { const g = doorGo; doorGo = null; if (n === g) o.onDoor?.(n); }
   }
   // 🛷 언덕 위 썰매까지 걸어가서 바로 타기
-  function toSled(l = 0) { if (!out || !sled || sled.on) return; walkTo(...sled.spot(l)); if (st.path.length) doorGo = 'sl:' + l; }
+  function toSled(l = 0) { if (!out || !sled || sled.on || inCar()) return; walkTo(...sled.spot(l)); if (st.path.length) doorGo = 'sl:' + l; }
   const maxDist = () => (out ? OUT_MAX : HOME_CAM.maxDist);
   const ptrs = new Map();
   let pinch0 = 0, pd0 = 0, on = false;
@@ -585,6 +594,7 @@ export function createHomeView(canvas, o) {
     if (deco.editing && deco.tap(ndc, e.pointerType !== 'mouse')) return; // ✏️ 가구 집기·놓기 (빈 곳이면 걷기)
     ray.setFromCamera(ndc, camera);
     if (out && train?.on) { train.hint(); return; } // 🚂 붙어 있음 = 맨 앞이 운전
+    if (pals?.on) { pals.hint(); return; } // 👥 친구가 운전 중
     if (sled?.on) { sled.act(); return; } // 🛷 앉아 있음 = 누르면 밀기
     if (car?.on) { // 🚗 운전 중: 길을 누르면 저절로 그리로 · 내 집을 누르면 차고에 넣기까지
       const h = groundHit(ray.ray.origin, ray.ray.direction, rules);
@@ -747,17 +757,18 @@ export function createHomeView(canvas, o) {
       car.tick(sk.dt || dt, keys, now);
       if (car.on && !ptrs.size && performance.now() - camT > 900 && !car.busy) { let d = car.yaw - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * (1 - Math.exp(-dt * (0.6 + 3 * car.speed))); } // 카메라가 차 뒤로 (끌어서 돌리면 잠깐 그대로)
     }
-    if (!sled?.on && !car?.on) step(dt); else { st.moving = false; st.path = []; mark.visible = false; }
+    if (pals?.mine && !ptrs.size && performance.now() - camT > 900) { let d = pals.mine.yaw - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * (1 - Math.exp(-dt * (0.6 + 3 * Math.min(1, Math.max(0, pals.mine.v) / CAR.max)))); }
+    if (!sled?.on && !inCar()) step(dt); else { st.moving = false; st.path = []; mark.visible = false; }
     if (out) { sled?.tick(dt); if (sled?.on && snow?.rolling) snow.letGo(); snow?.tick(dt); train?.tick(dt, now); puck?.tick(dt); }
     if (!!sled?.on !== sat) { sat = !sat; if (sat) { cam.yaw = DOWN_YAW + 0.22; cam.pitch = cam.fp ? 0 : 0.3; if (!cam.fp) cam.dist = Math.min(cam.dist, 6.5); } } // 🛷 앉으면 내려가는 쪽을 봄 (끌어서 돌리기는 그대로)
     lookNear();
     if (car?.on) out.y = car.y; else if (sled?.on) out.y = sled.me.y; else if (out) out.y += (walkY(st.x, st.z) - out.y) * (1 - Math.exp(-dt * 14));
-    const by = out ? out.y : 0; // 발밑 높이 (집 안 = 0)
+    let by = out ? out.y : 0; // 발밑 높이 (집 안 = 0)
     outArena?.tick?.(now, dt, null, null);
     // 캐릭터
     const g = me.group;
     g.position.set(st.x, by + (out ? 0 : 0.05), st.z); g.rotation.y = st.yaw; blob.position.y = by + (out ? 0.03 : 0.06); mark.position.y = out ? walkY(mark.position.x, mark.position.z) + 0.05 : 0.07;
-    blob.position.x = st.x; blob.position.z = st.z; blob.visible = g.visible && !sled?.on && !car?.on;
+    blob.position.x = st.x; blob.position.z = st.z; blob.visible = g.visible && !sled?.on && !inCar();
     const skating = !!(out && sk.on && !sled?.on), walkK = st.moving && !skating ? 1 : 0;
     meBlades.visible = skating;
     me.body.position.y = walkK * Math.abs(Math.sin(st.phase)) * 0.07 + Math.sin(now * 2.2) * 0.006 + (skating ? LIFT : 0);
@@ -777,6 +788,10 @@ export function createHomeView(canvas, o) {
       const rides = f.out && sled?.riding(id), tr = f.out && !rides ? train?.of(id) : null; // 🚂 tr = 앞사람을 따라가는 중
       if (f.sk && rides) f.sk = null;
       if (rides) offCar(id, f);
+      if (f.out && pals?.riding(id.slice(2))) { // 👥 친구 차에 탄 사람: 자리는 아래 pals.tick이
+        f.moving = false; f.walk = f.sk = null; f.blob.visible = false; if (f.blades) f.blades.visible = false; trails?.lift(id); f.c.hands?.sway(now, 0, 0); f.c.tickOutfit(now, dt); if (f.bub.visible && now - f.bubT > 3) f.bub.visible = false;
+        continue;
+      }
       const R = f.out && fleet?.of(id);
       if (R) { // 🚗 운전 중: 받은 키·갈 길로 똑같이 굴림 (carLink.js)
         const G = f.c.group; [f.x, f.z] = R.tick(dt, now, performance.now()); f.tx = f.x; f.tz = f.z; f.ty = f.yaw = R.yaw; f.y = R.y; f.ox = f.oz = 0; f.moving = false;
@@ -814,7 +829,7 @@ export function createHomeView(canvas, o) {
       if (f.emo) { if (f.moving) stopEmote(f); else tickEmote(f, now); }
       if (f.bub.visible && now - f.bubT > 3) f.bub.visible = false;
     }
-    if (out) fleet?.tick(dt, now, st, village.sky.kind);
+    if (out) { fleet?.tick(dt, now, st, village.sky.kind); pals?.tick(dt); if (pals?.mine) by = out.y = pals.mine.y; }
     if (meBub.bub.visible && now - meBub.bubT > 3) meBub.bub.visible = false;
     cats.tick(now, dt, out ? FAR : st);
     if (mark.visible) mark.scale.setScalar(1 + Math.sin(now * 6) * 0.12);
@@ -840,11 +855,11 @@ export function createHomeView(canvas, o) {
     }
     let lx = ox + fx * 0.6, ly = by + HOME_CAM.lookY, lz = oz + fz * 0.6;
     if (car?.on) { const h = car.shot(); if (h && cam.fpK < 0.5) { [px, py, pz] = h.eye; [lx, ly, lz] = h.look; } } // 🚗 차고에서 나오고 넣을 때 = 길 건너에서 봄
-    const E = car?.on ? car.eye : null, ex = E ? E.x : st.x, ez = E ? E.z : st.z, eyeY = E ? E.y : by + HOME_CAM.fpEyeY + (st.moving ? Math.abs(Math.sin(st.phase)) * 0.03 : 0); // 1인칭 눈 자리 (운전 중 = 운전석)
+    const E = car?.on ? car.eye : pals?.mine?.eye || null, ex = E ? E.x : st.x, ez = E ? E.z : st.z, eyeY = E ? E.y : by + HOME_CAM.fpEyeY + (st.moving ? Math.abs(Math.sin(st.phase)) * 0.03 : 0); // 1인칭 눈 자리 (운전 중 = 운전석)
     const fpP = clampN(cam.pitch, HOME_CAM.fpMinPitch, HOME_CAM.fpMaxPitch);
     px += (ex - px) * fpE; py += (eyeY - py) * fpE; pz += (ez - pz) * fpE;
     lx += (ex + fx * Math.cos(fpP) * 8 - lx) * fpE; ly += (eyeY - Math.sin(fpP) * 8 - ly) * fpE; lz += (ez + fz * Math.cos(fpP) * 8 - lz) * fpE;
-    const k = cam.init ? 1 - Math.exp(-dt * (F ? 4 : cam.fpK > 0.8 ? (car?.on ? 60 : 24) : car?.busy ? 3.5 : 10)) : 1; // 차고 보기는 천천히 날아감
+    const k = cam.init ? 1 - Math.exp(-dt * (F ? 4 : cam.fpK > 0.8 ? (inCar() ? 60 : 24) : car?.busy ? 3.5 : 10)) : 1; // 차고 보기는 천천히 날아감
     cam.pos.lerp(tv.set(px, py, pz), k); cam.look.lerp(tv.set(lx, ly, lz), k); cam.init = true;
     camera.position.copy(cam.pos); camera.lookAt(cam.look);
     const dv = drive?.tick(dt, cam.pos, cam.look); // 🚗 도착 장면: 차 따라가는 카메라 → 끝에 평소 카메라로
@@ -852,7 +867,7 @@ export function createHomeView(canvas, o) {
     else if (drive) { drive = null; skipBtn?.remove(); skipBtn = null; }
     const baseFov = Math.min(80, Math.max(55, (2 * Math.atan(Math.tan(0.4) / camera.aspect) * 180) / Math.PI));
     const fov = baseFov + (Math.max(baseFov, HOME_CAM.fpFov) - baseFov) * fpE;
-    const fv = fov + (sled?.on ? (sledK += (sled.speed() - sledK) * (1 - Math.exp(-dt * 4))) : car?.on ? (sledK += (car.speed * 0.8 - sledK) * (1 - Math.exp(-dt * 4))) : (sledK = 0)) * 12; // 🛷🚗 빠를수록 넓게
+    const fv = fov + (sled?.on ? (sledK += (sled.speed() - sledK) * (1 - Math.exp(-dt * 4))) : inCar() ? (sledK += ((car?.on ? car.speed : Math.min(1, Math.abs(pals.mine?.v || 0) / CAR.max)) * 0.8 - sledK) * (1 - Math.exp(-dt * 4))) : (sledK = 0)) * 12; // 🛷🚗 빠를수록 넓게
     // 가까운 끝: 마을에선 멀게 → 먼 곳의 얇은 것(길 흰 줄·지붕 창)이 안 깜빡임 (0.08이면 먼 거리를 못 가림)
     const nr = out ? (cam.fpK > 0.02 ? 0.12 : 0.3) : 0.08;
     if (Math.abs(camera.fov - fv) > 0.01 || camera.near !== nr) { camera.fov = fv; camera.near = nr; camera.updateProjectionMatrix(); }
@@ -909,7 +924,7 @@ export function createHomeView(canvas, o) {
       car?.dispose(); car = null; sled?.leave(); goIn(); // 나(옷·모자 재질은 광장과 같이 씀)를 마을 장면에서 빼 놓고 치움
       disposed = true;
       skipBtn?.remove(); drive?.dispose(); win.job++; clearWin();
-      trails?.dispose(); trails = null; puck?.dispose(); puck = null; train?.dispose(); train = null;
+      trails?.dispose(); trails = null; puck?.dispose(); puck = null; train?.dispose(); train = null; pals?.dispose(); pals = null;
       if (winter) village?.dispose();
       deco.dispose();
       for (const id of [...others.keys()]) dropOther(id);
@@ -953,7 +968,7 @@ export function createHomeView(canvas, o) {
           others.set(p.id, f);
         }
         f.nick = p.nick || '';
-        if (f.key !== key) { f.key = key; applyLook(f.c, p.look || {}); f.c.setTag(p.nick || '', false, p.title || '', !!p.guest); fleet?.of(p.id)?.reseat(); }
+        if (f.key !== key) { f.key = key; applyLook(f.c, p.look || {}); f.c.setTag(p.nick || '', false, p.title || '', !!p.guest); fleet?.of(p.id)?.reseat(); if (vill) pals?.reseat(p0.id); }
       }
       for (const id of [...others.keys()]) if (!keep.has(id) && others.get(id).out === vill) dropOther(id);
     },
@@ -999,13 +1014,13 @@ export function createHomeView(canvas, o) {
     },
     awayOther(id) { const f = others.get(id); if (f) { offCar(id, f); f.away = f.fresh = true; } }, // 🚶 마을에 나감 → 숨김 (돌아오면 자리 소식이 와서 다시 보임)
     // 내 걷기를 알릴 때 쓰는 것 (homeWalk.js createWalkSender)
-    walkInfo: () => ({ x: st.x, z: st.z, yaw: st.yaw, moving: st.moving, path: st.path, pathId: st.pathId, head: st.head, ride: !!sled?.on || !!car?.on, car: !!car?.on, wire: car?.wire() || null, stand: car?.standing() || null, train: !!train?.on, skate: out && sk.on && !sled?.on && !train?.on ? { at: sk.at, x: st.x, z: st.z, v: sk.v, dir: sk.keys ? skDir : null, path: st.path, pathId: st.pathId, yaw: st.yaw, kick: sk.kick || 0 } : null }),
+    walkInfo: () => ({ x: st.x, z: st.z, yaw: st.yaw, moving: st.moving, path: st.path, pathId: st.pathId, head: st.head, ride: !!sled?.on || inCar(), car: inCar(), carried: Math.abs(pals?.mine?.v || 0) > STILL, wire: car?.wire() || null, stand: car?.standing() || null, train: !!train?.on, skate: out && sk.on && !sled?.on && !train?.on ? { at: sk.at, x: st.x, z: st.z, v: sk.v, dir: sk.keys ? skDir : null, path: st.path, pathId: st.pathId, yaw: st.yaw, kick: sk.kick || 0 } : null }),
     walkAhead(a, L) { const dx = -Math.sin(a), dz = -Math.cos(a); let d = 0; while (d < L && rules.ok(st.x + dx * (d + 0.1), st.z + dz * (d + 0.1))) d += 0.1; return [st.x + dx * d, st.z + dz * d]; },
     // 😀 감정표현 (id = 'me' 이면 나) · 걷는 중이면 멈춤
     emote(id, key, sound = false) {
       const f = id === 'me' ? meF : others.get(id);
       if (!f) return false;
-      if (fleet?.of(id) || (id === 'me' && (st.moving || car?.on))) return false;
+      if (fleet?.of(id) || (id === 'me' ? st.moving || inCar() : pals?.riding(id.slice(2)))) return false;
       stopEmote(f);
       f.emo = { id: key, sound, play: null, t0: performance.now() / 1000 };
       return true;
@@ -1032,7 +1047,7 @@ export function createHomeView(canvas, o) {
     },
     // 🚶 문 열고 나가기 (village.md 15장)
     setHomes: (h) => { if (!village?.setHomes) return; village.setHomes(h); doorLots = h.map((q) => q.lot).filter((l) => l !== village.world.myLot && village.world.fronts[l]); }, // 🏘️ 마을 문패·불빛·문 앞 단추
-    toDoor, toSled, sled: () => sled, snow: () => snow, puck: () => puck, train: () => train, car: () => car, snapCar: () => (car?.on ? car.snap(ren, camera, (grab) => { drawScene(last); grab(); }) : null), driveIn() { if (!car) return false; car.ride('bridge'); cam.init = false; return true; }, goOut, goIn, isOut: () => !!out, canOut,
+    toDoor, toSled, sled: () => sled, snow: () => snow, puck: () => puck, train: () => train, car: () => car, pals: () => pals, snapCar: () => (car?.on ? car.snap(ren, camera, (grab) => { drawScene(last); grab(); }) : null), driveIn() { if (!car) return false; car.ride('bridge'); cam.init = false; return true; }, goOut, goIn, isOut: () => !!out, canOut,
     myPos: () => ({ x: st.x, z: st.z, yaw: st.yaw, moving: st.moving }),
     // 📸 다른 장면(sc, cm)을 px×px 사진 한 장으로 (6-5 폴라로이드 — 이 렌더러를 빌려 씀, 새 WebGL 안 만듦)
     //  화면 왼쪽 아래 칸에 그리고 바로 그림판에 옮긴 뒤 원래 집 화면을 다시 그림 → 한 장면 사이라 깜빡임 없음
@@ -1053,6 +1068,6 @@ export function createHomeView(canvas, o) {
     lookGarage: (on) => { focus = on ? { x: garX - 0.6 * Math.cos(RY) + 1.2 * Math.sin(RY), z: garZ + 0.6 * Math.sin(RY) + 1.2 * Math.cos(RY), yaw: 0.42 + RY, pitch: 0.42, dist: 8.5 } : null; },
     zones: () => kit.zones.map((z) => z.name), // 방 이름 (deco 차례)
     zoneHere: () => { const r = kit.rooms.find((q) => st.x >= q.x0 && st.x <= q.x1 && st.z >= q.z0 && st.z <= q.z1); return r ? r.zone : 0; }, // 지금 서 있는 방
-    debug: { sk, get fleet() { return fleet; }, get train() { return train; }, get puck() { return puck; }, get me() { return me; }, get car() { return car; }, setCar: (id) => { setGarageCar(garage, id); village?.setCar?.(id); }, get trails() { return trails; }, goOut, setWin, get rules() { return rules; }, get cats() { return cats.debug(); }, catGo: (id, g) => cats.setGoal(id, g), st, cam, camera, walkTo, door, get out() { return out; }, get village() { return village; }, kit, scene, deco, others, get sled() { return sled; }, get snow() { return snow; } },
+    debug: { sk, get fleet() { return fleet; }, get train() { return train; }, get pals() { return pals; }, get puck() { return puck; }, get me() { return me; }, get car() { return car; }, setCar: (id) => { setGarageCar(garage, id); village?.setCar?.(id); }, get trails() { return trails; }, goOut, setWin, get rules() { return rules; }, get cats() { return cats.debug(); }, catGo: (id, g) => cats.setGoal(id, g), st, cam, camera, walkTo, door, get out() { return out; }, get village() { return village; }, kit, scene, deco, others, get sled() { return sled; }, get snow() { return snow; } },
   };
 }

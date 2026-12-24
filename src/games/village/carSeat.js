@@ -9,11 +9,11 @@ export function createSeat(me) {
   const paddle = (on) => { const m = me.paddleModel; if (m) m.visible = on; if (me.handle) me.handle.visible = on && !m; if (me.blade) me.blade.visible = on && !m; };
   return {
     eye, get foot() { return foot; }, get tall() { return tall; },
-    on(c) {
+    on(c, i = 0) { // i = 자리 (0 = 운전석, 1~ = 친구 자리: 핸들 없음)
       car = c; const b = new THREE.Box3(), q = new THREE.Box3(); me.group.updateMatrixWorld(true); // 앉은 키 = 모자까지 (너무 큰 것은 지붕 위로)
       me.body.traverse((m) => { if (m.isMesh && m.visible && m.geometry.attributes.position && !m.material.transparent) { q.setFromObject(m, false); if (!q.isEmpty()) b.union(q); } });
-      tall = clamp((b.isEmpty() ? 1.35 : b.max.y - me.group.position.y) / me.group.scale.y, 1.3, 1.6); foot = car.seat(tall);
-      paddle(false); me.body.add(wheel); const h = me.hands;
+      tall = clamp((b.isEmpty() ? 1.35 : b.max.y - me.group.position.y) / me.group.scale.y, 1.3, 1.6); foot = car.seat(tall, i);
+      paddle(false); if (i) return; me.body.add(wheel); const h = me.hands;
       if (h) { h.gripPaddleIn(wheel, 0.15, 0.02, 0.01); h.holdIn(wheel, -0.15, 0.02, 0.01); }
     },
     off(yaw) {
@@ -21,9 +21,9 @@ export function createSeat(me) {
       wheel.removeFromParent(); paddle(true); me.group.scale.setScalar(1); me.group.rotation.set(0, yaw, 0); car = null;
     },
     steer(turn) { wheel.rotation.set(-0.42, 0, clamp(turn * 1.9, -1.1, 1.1)); },
-    place(pitch, yaw, lean, fp) { // 차 그림을 옮긴 뒤 부름
+    place(pitch, yaw, lean, fp) { // 차 그림을 옮긴 뒤 부름 (fp = 1인칭인가 → 유리 맑게 · null = 유리는 그대로)
       const G = me.group; tv.set(foot[0], foot[1], foot[2]).applyMatrix4(car.tilt.matrixWorld); G.position.copy(tv); G.scale.setScalar(K * DRIVER_K); G.rotation.order = 'YXZ'; G.rotation.set(pitch, yaw, -lean); me.body.position.y = 0; me.body.rotation.set(0, 0, 0);
-      eye.set(foot[0], foot[1] + 1.2 * DRIVER_K, foot[2]).applyMatrix4(car.tilt.matrixWorld); car.glass.opacity = (fp ? 0.1 : 0.45) * car.alpha;
+      eye.set(foot[0], foot[1] + 1.2 * DRIVER_K, foot[2]).applyMatrix4(car.tilt.matrixWorld); if (fp !== null) car.glass.opacity = (fp ? 0.1 : 0.45) * car.alpha;
     },
     dispose() { wheel.children.forEach((m) => m.geometry.dispose()); },
   };
