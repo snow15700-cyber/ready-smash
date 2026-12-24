@@ -750,6 +750,8 @@ export function createPlazaView(world, handlers) {
     setCamOff(on) { camOff = on; },
     // 카메라가 벽 밖으로 안 나가게: fn(나[x,z], 카메라[x,z]) → 0~1 (카메라를 나 쪽으로 당기는 비율, 광장 좌표). null이면 그대로
     setCamClamp(fn) { camClamp = fn; },
+    // 🪧 콘텐츠가 만든 떠 있는 판도 탁구대 판처럼 (가까우면 흐리게·거품 안에서 숨김). off() = true면 숨김
+    addSign(sign, off) { root.add(sign.sp); tables.push({ sign, off }); },
     // 탁구대 자리 칸·표지판·김제빵·걷기 표시 (광장 것: 거품 안에서는 숨김)
     setPlazaBits(on) { for (const T of tables) { T.sign.sp.visible = on && T.sign.sp.visible; for (const m of T.marks || []) m.g.visible = on; if (T.rune) T.rune.visible = on && T.rune.visible; } kim.c.group.visible = on; plazaBits = on; },
     // 걷기·돌리기·휠 받기 (창이 떠 있는 동안은 끔)
@@ -855,7 +857,7 @@ export function createPlazaView(world, handlers) {
       // 카메라 바로 앞의 탁구대 표지판은 흐리게 (화면을 가리지 않게)
       for (const T of tables) {
         if (T.rune?.visible) { T.r1.rotation.z = now * 0.25; T.r2.rotation.z = -now * 0.4; }
-        if (!plazaBits) { T.sign.sp.visible = false; continue; }
+        if (!plazaBits || T.off?.()) { T.sign.sp.visible = false; continue; }
         const d = toWorld(tmpV.copy(T.sign.sp.position)).distanceTo(camP);
         T.sign.sp.material.opacity = Math.min(1, Math.max(0, (d - 3.5) / 3));
         T.sign.sp.visible = T.sign.sp.material.opacity > 0.02;

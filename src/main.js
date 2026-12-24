@@ -59,6 +59,7 @@ import './ui/myPortrait.js'; // 🪪 내 증명사진 → 📝 필기 노트 라
 import './ui/glow.js'; // ✨ 하루 첫 입장·광장 사람 늘면 은은하게 깜빡 (design.md 7장)
 import { commuteDebug } from './games/commute/plazaCommute.js'; // 🚗 주차장 → 09시까지 출근하세요 (commute.md)
 import { realtyDebug } from './games/home/plazaRealty.js'; // 🏢 서쪽 섬 부동산 → 집 사기 창 (docs/dev/home.md 7단계)
+import './games/home/garageSign.js'; // 🪧 섬 차고 위 '겨울 마을 가기' 상자 (docs/dev/village.md 26-9)
 import { furnDebug } from './games/home/plazaFurn.js'; // 🛋️ 서쪽 섬 가구점 → 가구점 창 (docs/dev/home.md 3단계)
 import { homeDebug } from './games/home/plazaHome.js'; // 🏠 내 집 들어가기 — 광장 왼쪽 아래 [🏠 내 집] (docs/dev/home.md 2단계)
 import { bfBoatDebug } from './games/bigfish/plazaBoat.js'; // 🐋 대어잡이 배 — 광장 선착장 (bigfish.md 8-7)
