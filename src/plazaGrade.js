@@ -21,6 +21,9 @@ export const GU = {
   r: { x: 1, y: 1, z: 0, w: 0 }, // 그리는 화면 크기(픽셀)
 };
 
+// 시안(사용자 고르기 전): 안개색을 색보정 앞의 밝기 단위로 바꿔 섞음 → 예전 마무리 그리기(?grade=post)와 같은 먼 곳 색. 지금 기본은 화면용 밝기 그대로라 먼 곳이 희뿌예짐 (village.md 27장)
+const FOG_FIX = new URLSearchParams(location.search).get('fogfix') === '1';
+
 let done = false;
 export function installGrade(renderer) {
   if (!GRADE_MAT || done) return;
@@ -47,7 +50,7 @@ vec3 CustomToneMapping( vec3 c0 ) {
   C.tonemapping_fragment = `
 #if defined( TONE_MAPPING )
   if ( gradeA.x > 0.0 ) {
-    ${FOG}
+    ${FOG_FIX ? FOG.replaceAll('fogColor', 'sRGBTransferEOTF( vec4( fogColor, 1.0 ) ).rgb') : FOG}
     gl_FragColor.rgb = toneMapping( gl_FragColor.rgb );
   }
 #endif
