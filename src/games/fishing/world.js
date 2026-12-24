@@ -19,6 +19,19 @@ export function seaHeight(x, z, t) {
 
 // 선착장·계단은 이제 광장 장면(buildCampus → src/campusPier.js)에 들어 있음 — 시안에서 따로 안 더함
 
+// 낚싯대를 든 동안 탁구채 감추기 / 다시 보이기 (c = makeCharacter)
+export function hidePaddle(c) {
+  if (c.handle) c.handle.visible = false;
+  if (c.blade) c.blade.visible = false;
+  if (c.paddleModel) c.paddleModel.visible = false;
+}
+export function showPaddle(c) {
+  const model = c.paddleModel;
+  if (model) model.visible = true;
+  if (c.handle) c.handle.visible = !model;
+  if (c.blade) c.blade.visible = !model;
+}
+
 // ── 낚싯대: 마디 8개가 이어져 있어서 끝으로 갈수록 휜다
 export function makeRod() {
   const root = new THREE.Group();
@@ -54,7 +67,14 @@ export function makeRod() {
   // 떠 있는 손(hands.md 4단계): 탁구채 손 = 릴 손잡이 끝(감으면 같이 돎) · 반대 손 = 손잡이 아래쪽. h = char.hands
   const gripHands = (h) => { if (!h) return; h.holdIn(segs[0], -0.005, 0.07, 0); h.gripPaddleIn(handle, 0.042, 0.1, 0); };
   const ungripHands = (h) => { if (!h) return; if (h.holding === segs[0]) h.release(); if (h.paddleHeld === handle) h.releasePaddle(); };
-  return { root, tip, reelHandle: handle, pose, grip: gripHands, ungrip: ungripHands };
+  // 자리: k 0 = 두 손에 쥠(몸 앞) · 1 = 발 옆 판에 세워 둠 (감정표현·물고기를 들어 올리는 동안 손이 비게)
+  // turn = 그동안 캐릭터가 돌아선 각도 (낚싯대는 바다 쪽 그대로 서 있게 되돌려 둠)
+  const place = (k, turn = 0) => {
+    const x = 0.24 + 0.36 * k, z = -0.12 - 0.1 * k, c = Math.cos(turn), s = Math.sin(turn);
+    root.position.set(x * c - z * s, 0.92 - 0.88 * k, x * s + z * c);
+    root.rotation.y = -turn;
+  };
+  return { root, tip, reelHandle: handle, pose, place, grip: gripHands, ungrip: ungripHands };
 }
 
 // ── 낚싯줄: 대 끝 → 찌, 처짐(slack)과 떨림(vib)

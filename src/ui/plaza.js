@@ -951,8 +951,8 @@ dressHooks.gachaIntro = (count) => (plazaShown() ? gachaIntro(count) : null);
 // 광장에 붙는 콘텐츠가 쓰는 광장 정보 (ui/plazaAddons.js)
 Object.assign(plazaApi, {
   view, people: () => pz.people, online: () => new Set([...pz.people.values(), ...pz.kimPpl, ...pz.playing].filter((p) => p.nick && !p.guest).map((p) => p.nick)), // 접속한 회원 닉네임 (경기·김제빵 중도)
-  seat: () => pz.seat, myId: () => myId, chat: qc, // 💬 빠른 채팅 (🏠 내 집이 setHost로 빌려 씀)
-  send: (m) => pz.link?.send({ ...m, id: myId }), sendInfo,
+  seat: () => pz.seat, myId: () => myId, chat: qc, // 💬 빠른 채팅 (🏠 내 집·🎣 낚시가 setHost로 빌려 씀)
+  send: (m) => pz.link?.send({ ...m, id: myId }), sendInfo, say,
   raining: () => !!sky && /비|소나기/.test(sky.label?.() || ''),
   walkTo, pos: () => posAt(pz.myW, Date.now()), walkNear, boardNote,
   // 지금 걸어가서 할 일(walkTo의 then) · 남은 길(m) — 🎣 걸어가서 던지기가 끝까지 가는지, 언제 카메라를 이어갈지

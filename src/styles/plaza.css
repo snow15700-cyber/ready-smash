@@ -400,7 +400,7 @@ body.is-test .lobby.plaza-on .pz-invite { top: 148px; }
 .lobby .pz-log-fold:hover { background: rgba(14,22,44,.68); color: #fff; }
 .pz-log-wrap.folded .pz-log { display: none; }
 .pz-log-wrap.empty, .lobby:not(.plaza-on) .pz-log-wrap { display: none; }
-body.fishing-on #lobby > #pz-log-wrap { visibility: visible !important; opacity: 1 !important; left: 16px; bottom: 16px; } /* 낚시 중: 왼쪽 아래 (위쪽은 장르 자리·잡은 수) */
+body.fishing-on #lobby > #pz-log-wrap { visibility: visible !important; opacity: 1 !important; left: 16px; bottom: 64px; } /* 낚시 중: 왼쪽 아래, 💬 채팅 단추 위 (위쪽은 장르 자리·잡은 수) */
 body.fishing-on .pz-log { pointer-events: none; }
 @media (max-width: 560px) { .pz-log-wrap { display: none !important; } }
 

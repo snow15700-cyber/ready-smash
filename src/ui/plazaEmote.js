@@ -1,6 +1,6 @@
 // 😀 광장 감정표현 (docs/dev/emotes.md 3단계): 말하기 단추 → '감정표현' 칸 → 옷장에서 고른 4개 중 하나 → 내 캐릭터가 하고, 광장 사람들에게도 보임
 // 광장 콘센트(ui/plazaAddons.js)로 붙음. 메시지 { k: 'emo', id, e: 동작 키 } — 받는 쪽은 그 사람이 고른 4칸에 있는 것만, 너무 잦으면 무시
-// 못 쓸 때: 음식을 들었거나·앉아 있거나·낚시 중 (각 콘텐츠의 noEmote가 알려 줌). 걸으면 멈춤(plaza.js)
+// 못 쓸 때: 음식을 들었거나·앉아 있거나·🎣 물고기를 낚는 중(찌 던지기·줄다리기·들어 올리기) (각 콘텐츠의 noEmote가 알려 줌). 걸으면 멈춤(plaza.js)
 // 보기만 다름 (판정·경기 메시지 그대로)
 import { account, myEquip } from '../account.js';
 import { ITEM, emoteSlots, swatch } from '../items.js';
@@ -43,7 +43,7 @@ export function doEmote(key) {
   const now = performance.now() / 1000;
   if (now - lastSend < GAP) return false;
   lastSend = now;
-  plazaApi.view.emote(plazaApi.myId(), key, { sound: true });
+  if (!addons().some((a) => a.playMine?.(key))) plazaApi.view.emote(plazaApi.myId(), key, { sound: true });
   plazaApi.send({ k: 'emo', e: key });
   return true;
 }
@@ -52,7 +52,7 @@ export function doEmote(key) {
 function onEmo(m, p) {
   if (!p || typeof m.e !== 'string' || m.e.length > 20) return;
   if (!emoteSlots(p.look).includes('emote_' + m.e)) return; // 그 사람이 고른 4칸에 있는 것만
-  if (blocked(p)) return; // 음식·의자·낚시 중인 사람은 안 함 (그 사람 화면과 같게)
+  if (blocked(p)) return; // 음식·의자·물고기를 들어 올리는 사람은 안 함 (그 사람 화면과 같게)
   const now = performance.now() / 1000;
   if (now - (lastGot.get(p.id) ?? -9) < GAP * 0.9) return;
   lastGot.set(p.id, now);

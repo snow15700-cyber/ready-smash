@@ -10,7 +10,7 @@ import { camInvert } from '../../camPrefs.js';
 import { houseKit, setGrid, WALL_H } from './homeBuild.js';
 import { createDeco } from './homeDeco.js';
 import { addHomeGarage, garageSpot, setGarageCar, garageSpotRoad, roadRooms, rot } from './homeGarage.js';
-import { emoteCurve, emoteSfx, playEmote } from '../../emotes.js';
+import { stopEmote, tickEmote } from '../../emotes.js';
 import { playCarHorn, playEmoteSfx } from '../../audio.js';
 import { bubble } from '../../crowd.js';
 import { createHomeCats } from './homeCat.js';
@@ -375,17 +375,6 @@ export function createHomeView(canvas, o) {
   const others = new Map(); // id → { c, blob, x, z(보이는 자리), yaw, tx, tz, ty(진짜 자리·방향), ox, oz(어긋남), walk, fresh(자리 소식 전), phase, moving, emo, key }
   // 진짜 자리를 (x, z)로: 보이는 자리는 그대로 두고 차이를 어긋남으로 (3m 넘거나 처음이면 바로)
   const shift = (f, x, z, far = 3) => { f.ox = f.x - x; f.oz = f.z - z; if (f.fresh || Math.hypot(f.ox, f.oz) > far) f.ox = f.oz = 0; f.tx = x; f.tz = z; };
-  const EMOTE_HOLD = 1.6;
-  const stopEmote = (f) => { if (f.emo?.play) f.emo.play.clear(); f.emo = null; };
-  function tickEmote(f, now) {
-    const e = f.emo;
-    if (!e.play) { e.play = playEmote(f.c, e.id); e.a = 0; }
-    const c = emoteCurve(e.id, now - e.t0, EMOTE_HOLD);
-    e.play.tick(now, c.k, c.dip, c.a);
-    if (e.sound) for (const k of emoteSfx(e.id, e.a, c.a)) playEmoteSfx(k);
-    e.a = c.a;
-    if (c.done) { e.play.clear(); f.emo = null; }
-  }
   let fleet = null; // 🚗 남의 차 (otherCars.js)
   const offCar = (id, f) => { const h = fleet?.off(id); if (h) f.hop = h; }; // 🚗 차에서 내림
   function dropOther(id) {
@@ -787,7 +776,7 @@ export function createHomeView(canvas, o) {
     if (skating && st.moving && Math.hypot(...sk.v) > 0.6) trails?.put('me', st.x, st.z, st.head, st.phase, now); else trails?.lift('me');
     if (car?.on) car.sit(cam.fpK > 0.5);
     me.tickOutfit(now, dt);
-    if (st.emo) { if (st.moving) stopEmote(meF); else tickEmote(meF, now); }
+    if (st.emo) { if (st.moving) stopEmote(meF); else tickEmote(meF, now, playEmoteSfx); }
     // 다른 사람: 받은 길을 시각으로 따라 걷고, 어긋난 만큼(ox, oz)은 몸을 안 돌리고 천천히 없앰
     for (const [id, f] of others) { // f.out = 🏘️ 마을 바깥에 있는 사람 (마을 장면) · 지금 안 보이는 쪽은 쉼
       if (f.out !== !!out) continue;
@@ -833,7 +822,7 @@ export function createHomeView(canvas, o) {
       f.c.hands?.sway(now, fIce ? (push ? 0.6 : 0.15) : k, fIce ? ph : f.phase); if (tr) holdFront(f.c.hands);
       if (fIce && f.moving) trails?.put(id, f.x, f.z, tr ? tr.head : sv ? Math.atan2(-f.sk.v[0], -f.sk.v[1]) : f.yaw, ph, now); else if (f.out) trails?.lift(id);
       f.c.tickOutfit(now, dt);
-      if (f.emo) { if (f.moving) stopEmote(f); else tickEmote(f, now); }
+      if (f.emo) { if (f.moving) stopEmote(f); else tickEmote(f, now, playEmoteSfx); }
       if (f.bub.visible && now - f.bubT > 3) f.bub.visible = false;
     }
     if (out) { fleet?.tick(dt, now, st, village.sky.kind); pals?.tick(dt); if (pals?.mine) by = out.y = pals.mine.y; }

@@ -23,7 +23,9 @@ import { ITEM, makePaddle, paddleImage } from '../../items.js';
 import { breakAt } from '../../breaks.js';
 import { audioCtx, audioLag, clockOff, initSound, quietSound, snd, tickSound } from './sound.js';
 import { makePhrase, makeSong, playBeat, playFinish, playMelody, playRelease } from './rhythm.js';
-import { makeBobber, makeBubbleFx, makeFishModel, makeLine, makeRod, makeSplashes, seaHeight } from './world.js';
+import { hidePaddle, makeBobber, makeBubbleFx, makeFishModel, makeLine, makeRod, makeSplashes, seaHeight, showPaddle } from './world.js';
+import { stopEmote, tickEmote } from '../../emotes.js';
+import { playEmoteSfx } from '../../audio.js';
 import { drawHud, zoomRect } from './hud.js';
 import { BEAT } from './beat.js';
 import { makeBeatFx } from './beatFx.js';
@@ -49,7 +51,7 @@ export function createFishing(opt) {
   me.group.rotation.y = Math.PI; // 바다(+z)를 봄
   scene.add(me.group);
   const rod = makeRod();
-  rod.root.position.set(0.24, 0.92, -0.12);
+  rod.place(0);
   me.group.add(rod.root);
   rod.root.traverse((o) => { if (o.isMesh) o.userData.keepOp = true; }); // 캐릭터가 반투명해도 낚싯대는 또렷하게
   rod.grip(me.hands); // 양손으로 쥐기 (hands.md 4단계)
@@ -624,6 +626,8 @@ export function createFishing(opt) {
   }
 
   // ── 매 프레임
+  const emo = { c: me, emo: null, held: true }; // 내 감정표현 (held = 낚싯대를 쥐고 있음)
+  let emoTurn = 0, rodDown = 0; // 0 쥠 ~ 1 발 옆에 세워 둠
   const tipW = new THREE.Vector3();
   function update(dt, rdt) {
     S.t += dt; S.now = performance.now() / 1000; // 바다 물결 시각(광장·시안 모두 performance.now 기준)
@@ -636,8 +640,9 @@ export function createFishing(opt) {
     if (S.B) tickBeatClock(rdt);
     me.group.position.set(S.standX, DECK, S.standZ);
     S.face += wrap(Math.PI + dir() - S.face) * (1 - Math.exp(-rdt * 9)); // 던지는 쪽으로 부드럽게 돌아섬
-    me.group.rotation.y = S.face;
-    S.op += clamp((S.mode === 'ready' ? 1 : 0.4) - S.op, -rdt * 3, rdt * 3);
+    emoTurn += ((emo.emo ? Math.PI : 0) - emoTurn) * Math.min(1, rdt * 9); if (emoTurn < 0.01) emoTurn = 0;
+    me.group.rotation.y = S.face + emoTurn; // 감정표현 동안은 카메라 쪽으로 돌아섬 (뒷모습이면 안 보여서)
+    S.op += clamp((S.mode === 'ready' || emo.emo ? 1 : 0.4) - S.op, -rdt * 3, rdt * 3);
     me.setOpacity(Math.round(S.op * 10) / 10, 1); // 낚시하는 동안 내 캐릭터 반투명 (내 화면에서만, 사용자 요청) — 툭 바뀌지 않게 0.2초
     if (S.R) S.R.rt = rtNow();
 
@@ -677,7 +682,8 @@ export function createFishing(opt) {
     bobber.userData.glow.material.opacity = 0.6 + 0.4 * Math.sin(S.now * 5);
 
     // 낚싯대: 젖히기 스프링 + 휨(박자마다 '두근')
-    const pitch0 = S.mode === 'fight' ? -0.75 : S.mode === 'ready' ? -0.95 : -1.05;
+    rodDown += ((emo.emo ? 1 : 0) - rodDown) * Math.min(1, rdt * 12); rod.place(rodDown, emoTurn);
+    const pitch0 = emo.emo ? -0.5 : S.mode === 'fight' ? -0.75 : S.mode === 'ready' ? -0.95 : -1.05;
     S.rodPitchV += ((pitch0 - S.rodPitch) * 140 - S.rodPitchV * 11) * rdt;
     S.rodPitch += S.rodPitchV * rdt;
     const wantBend = S.mode === 'fight' ? 0.45 + S.stage * 0.15 : S.mode === 'land' ? 0.7 * (1 - clamp(S.t, 0, 1)) : (S.ev?.kind === 'real' && S.ev.fired) ? 0.4 : 0.05;
@@ -703,6 +709,7 @@ export function createFishing(opt) {
     BEAT.genre = standGenre(S.standX, S.standZ); // 박자 친구들은 내 자리 장르 것만 춤 (13-3)
     Object.assign(BEAT.fx, { sea: !!TUNE.bSea, pier: !!TUNE.bPier, body: !!TUNE.bBody });
     beatFx.update(rdt, { bob: S.bob, now: S.now, me, mode: S.mode });
+    if (emo.emo) { if (canEmote()) tickEmote(emo, S.now, playEmoteSfx); if (!emo.emo || !canEmote()) emoteEnd(); }
     me.group.updateMatrixWorld(true);
     rod.tip.getWorldPosition(tipW);
 
@@ -765,6 +772,19 @@ export function createFishing(opt) {
   }
 
 
+  // ── 😀 내 감정표현 (emotes.md): 던지기 전 · 입질을 기다리는 동안 · 결과 카드에서만. 낚싯대는 발 옆에 세워 두고, 진짜 입질이 오거나 기를 모으면 바로 다시 쥠
+  function canEmote() { return ['ready', 'wait', 'result'].includes(S.mode) && !S.charge && !S.follow && !(S.ev?.kind === 'real' && S.ev.fired); }
+  function emoteEnd() { if (emo.held) return; emo.held = true; stopEmote(emo); hidePaddle(me); rod.grip(me.hands); }
+  function emote(id) {
+    if (!canEmote()) return false;
+    emoteEnd();
+    emo.held = false;
+    rod.ungrip(me.hands); showPaddle(me);
+    S.op = 1; me.setOpacity(1, 1); // 반투명을 먼저 풀고 시작 (하는 도중에 바꾸면 소품 색이 틀어짐)
+    emo.emo = { id, sound: true, play: null, t0: performance.now() / 1000 };
+    return true;
+  }
+
   // ── 부르는 쪽이 쓰는 것
   const keyDown = (e) => {
     if (e.repeat || dexOpen()) return;
@@ -805,12 +825,13 @@ export function createFishing(opt) {
   // 그 자리에 서서 시작 / 그만
   function standAt(x, z) { [S.standX, S.standZ] = clampStand(x, z); S.turn = 0; S.aim = 0; } // ㄷ자 선착장: 가장 가까운 서는 곳 (rules.js)
   // 걸어서 자리 옮기기 (광장): 광장 캐릭터가 걷는 동안 카메라만 따라감 (낚시 캐릭터는 숨김). h = 가서 던질 쪽. cut = 카메라 방향을 바로 맞춤(처음 들어올 때)
-  function follow(x, z, h, cut = false) { S.standX = x; S.standZ = z; S.turn = 0; S.follow = { h }; S.charge = null; if (cut) Object.assign(S.cam, { h, yaw: 0, pitch: 0 }); me.group.visible = false; }
+  function follow(x, z, h, cut = false) { S.standX = x; S.standZ = z; S.turn = 0; S.follow = { h }; S.charge = null; if (cut) Object.assign(S.cam, { h, yaw: 0, pitch: 0 }); emoteEnd(); me.group.visible = false; }
   // 자리에 도착: 낚시 캐릭터가 이어받음. yaw = 광장 캐릭터가 보던 쪽 · cut = 카메라 방향을 바로 바다로 (처음 들어올 때)
   function arrive(x, z, yaw, cut = false) { S.follow = null; standAt(x, z); S.face = yaw; S.op = 1; if (cut) Object.assign(S.cam, { h: head(), yaw: 0, pitch: 0 }); me.group.visible = true; }
   // 광장: 낚시를 그만두면 숨겨 두고 다음에 다시 씀 (만들기 한 번)
   function setActive(on) {
     if (!on) {
+      emoteEnd(); emoTurn = 0;
       if (S.castId) { fishFinish(S.castId, false, false); S.castId = null; }
       toReady();
       bubbleFx.update([], S.now, 0, seaHeight);
@@ -821,5 +842,5 @@ export function createFishing(opt) {
     }
     me.group.visible = on;
   }
-  return { S, me, dbg, frame, renderZoom, hud, press, release, cancel, charge, chargeTo, turnTo, hint, canCast, onCard, swapPress, look, follow, arrive, toReady, keyDown, keyUp, resumeAfter, standAt, setActive, busy: () => S.mode !== 'ready' && S.mode !== 'result', zoomOn, camera };
+  return { S, me, dbg, frame, renderZoom, hud, press, release, cancel, charge, chargeTo, turnTo, hint, canCast, onCard, swapPress, look, follow, arrive, toReady, keyDown, keyUp, resumeAfter, standAt, setActive, emote, canEmote, busy: () => S.mode !== 'ready' && S.mode !== 'result', zoomOn, camera };
 }

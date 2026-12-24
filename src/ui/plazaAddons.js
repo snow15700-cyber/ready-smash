@@ -18,6 +18,7 @@
 //   walkMul()     내 걷는 빠르기 배수(0.4~1) 또는 null — 광장이 0.2 단위로 끊어 걷기 구간에 v로 실어 보냄 (❄️ 눈덩이 모으기, snowball.md 2-1)
 //   face(사람)     다른 사람이 볼 방향(라디안) 또는 null
 //   noEmote(사람)  😀 감정표현을 못 하는 이유(글) 또는 null — 사람 = 다른 사람(없으면 나). 음식·의자·낚시 (ui/plazaEmote.js)
+//   playMine(key) 😀 내 감정표현을 콘텐츠가 자기 캐릭터로 보여 줄 때 true (🎣 낚시 화면은 광장 캐릭터가 숨어 있음)
 //   frame(now, 내 자리, 걷는 중)  광장이 보이는 동안 매 프레임 — order 순서대로 부름
 //   hidden()      광장이 안 보일 때(경기·랭킹·꾸미기 창 등) 매 프레임
 //   panelExtra(st)   탁구대 자리 판 아래 줄에 붙일 HTML (st = 내 탁구대 tableState). 버튼은 data-pzt="ad:<id>:<키>" → panelClick(키, st)

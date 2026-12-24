@@ -35,7 +35,7 @@ export function initQuickChat(deps) {
   box.className = 'qc-match pz-chat-m hidden';
   document.body.appendChild(box);
   let mode = 'plaza', mst = null; // mst = 경기 채팅 상태 (0.2초마다)
-  // 🏠 다른 화면이 잠깐 빌려 씀 (내 집 5단계 — setHost): { el(줄을 옮겨 붙일 곳 · .pz-chat), say(c), emote(key), ctx(), canKey() } | null
+  // 🏠 다른 화면이 잠깐 빌려 씀 (🏠 내 집 · 🎣 낚시 — setHost): { el(줄을 옮겨 붙일 곳 · .pz-chat), say(c), emote(key), ctx(), canKey() } | null
   let host = null;
   const inMatch = () => mode === 'match';
   const sayNow = (c) => (inMatch() ? deps.matchSay(c) : host ? host.say(c) : deps.say(c));
@@ -220,7 +220,7 @@ export function initQuickChat(deps) {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     const t = e.target;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-    if (e.code === 'Escape' && (open !== null || (barShown() && !inMatch()))) { byBtn = false; showBar(false); return; }
+    if (e.code === 'Escape' && (open !== null || (barShown() && !inMatch()))) { byBtn = false; showBar(false); if (host) e.preventDefault(); return; } // 빌려 쓰는 화면(🎣 낚시)은 defaultPrevented를 보고 같은 Esc로 안 닫음
     const m = /^(?:Digit|Numpad)([0-9])$/.exec(e.code);
     if (!m || !(inMatch() ? mst?.gap && mst.left > 0 && !MATCH_OFF.has(+m[1]) || (open !== null && +m[1] >= 1 && +m[1] <= items.length) : (host || deps).canKey())) return;
     const n = +m[1];
@@ -244,7 +244,8 @@ export function initQuickChat(deps) {
     },
     // 🏠 내 집(5단계): 키캡 줄·목록을 그 화면으로 옮겨 붙임 · null = 광장으로 되돌림
     setHost(h) {
-      if (inMatch() || h === host) return;
+      if (h === host) return;
+      if (inMatch()) { if (!h) host = null; return; } // 경기로 넘어간 뒤 빌린 화면이 닫힘: 줄은 경기 끝나면(toPlaza) 광장으로
       dropPop(); closeList(); heard = null; byBtn = false;
       host = h || null;
       const to = host ? host.el : home;

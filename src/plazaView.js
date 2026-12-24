@@ -8,7 +8,7 @@ import { BUBBLE_IN, PLAZA } from './arena-plaza.js';
 import { SHOP_D } from './campusShops.js';
 import { bubble } from './crowd.js';
 import { applyLook } from './items.js';
-import { emoteCurve, emoteSfx, playEmote } from './emotes.js';
+import { stopEmote, tickEmote } from './emotes.js';
 import { playEmoteSfx } from './audio.js';
 import { holdPose } from './ui/stage.js';
 import { createKimRunners } from './plazaKim.js';
@@ -384,18 +384,7 @@ export function createPlazaView(world, handlers) {
   const camObs = [...PLAZA.shops.map((s) => ({ ...s.rect, y1: s.h + 3 })), ...(PLAZA.camBlocks || [])];
 
   // 😀 감정표현 (emotes.md): 준비 → 포즈(일반은 EMOTE_HOLD초 유지, 고급·전설은 정해진 길이) → 돌아오기, 한 번 하고 끝
-  // 걷기 흔들기 다음에 불러서 몸 자세를 감정표현이 덮어씀. sound: 고급·전설 효과음(내 것만)
-  const EMOTE_HOLD = 1.6;
-  function stopEmote(f) { if (f.emo?.play) f.emo.play.clear(); f.emo = null; }
-  function tickEmote(f, now) {
-    const e = f.emo;
-    if (!e.play) { e.play = playEmote(f.c, e.id); e.a = 0; }
-    const c = emoteCurve(e.id, now - e.t0, EMOTE_HOLD);
-    e.play.tick(now, c.k, c.dip, c.a);
-    if (e.sound) for (const k of emoteSfx(e.id, e.a, c.a)) playEmoteSfx(k);
-    e.a = c.a;
-    if (c.done) { e.play.clear(); f.emo = null; }
-  }
+  // 걷기 흔들기 다음에 불러서 몸 자세를 감정표현이 덮어씀. sound: 고급·전설 효과음(내 것만) — emotes.js tickEmote·stopEmote
 
   // 처음 보는 사람은 줄을 세워 한 프레임에 한 명씩 만든다 (12/24: 입장 순간 광장에 있던 사람을 모두 한 프레임에 만들어 멈칫하던 것).
   // 다 만들면 셰이더를 그래픽 카드가 뒤에서 준비하게 하고, 끝난 뒤(늦어도 1.5초) 보이기 → 보이는 순간 멈칫 없음
@@ -850,7 +839,7 @@ export function createPlazaView(world, handlers) {
         f.c.body.rotation.z = walkK * Math.sin(f.phase) * 0.05;
         f.c.hands.sway(now, walkK, f.phase); // 빈손 살랑 (hands.md)
         if (f.me || dist < NEAR_TICK) f.c.tickOutfit(now, dt);
-        if (f.emo) tickEmote(f, now);
+        if (f.emo) tickEmote(f, now, playEmoteSfx);
       }
       for (const b of spotBubs.values()) if (b.visible && now - b.userData.t > 4) b.visible = false;
       runners.update(now, dt);

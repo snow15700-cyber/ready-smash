@@ -971,6 +971,20 @@ export function emoteSfx(id, a0, a1) {
   return (EMOTES[id].sfx || []).filter(([s]) => s > a0 && s <= a1 || (a0 <= 0 && s === 0 && a1 > 0)).map(([, kind]) => kind);
 }
 
+// ── 캐릭터 하나(f = { c, emo })의 감정표현 한 번: 광장·🏠 내 집·🎣 낚시가 같이 씀
+// f.emo = { id, sound, play: null, t0(초) }를 넣어 두고 매 프레임 tickEmote → 끝나면 f.emo = null. sfx = audio.js playEmoteSfx
+export const EMOTE_HOLD = 1.6; // 일반 포즈 유지 시간 (고급·전설은 정해진 길이)
+export function stopEmote(f) { if (f.emo?.play) f.emo.play.clear(); f.emo = null; }
+export function tickEmote(f, now, sfx) {
+  const e = f.emo;
+  if (!e.play) { e.play = playEmote(f.c, e.id); e.a = 0; }
+  const c = emoteCurve(e.id, now - e.t0, EMOTE_HOLD);
+  e.play.tick(now, c.k, c.dip, c.a);
+  if (e.sound) for (const k of emoteSfx(e.id, e.a, c.a)) sfx(k);
+  e.a = c.a;
+  if (c.done) stopEmote(f);
+}
+
 // ── 캐릭터에 감정표현 걸기. handScale = 감정표현 동안 손 크기 배수(시안에서 비교). 돌려줌 { tick(t, k, dip), clear() }
 export function playEmote(char, id, { handScale = 1, run = 2 } = {}) { // run = 달려오는 거리(m, 17 SIUUUUUU)
   const def = EMOTES[id], body = char.body, h = char.hands;
