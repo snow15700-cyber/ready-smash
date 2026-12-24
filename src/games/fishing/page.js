@@ -10,7 +10,7 @@ import { openSyncCal } from './syncCal.js';
 import { PIER, SEA_Y } from '../../campusLayout.js';
 import { isSea, planCast } from './castPlan.js';
 import { STAND } from './rules.js';
-import { TUNE, createFishing, dexOpen, initSound, openDex } from './session.js';
+import { HOLD_MS, TUNE, createFishing, dexOpen, initSound, openDex } from './session.js';
 import { makeCat } from '../cats/models.js';
 import { BEAT } from './beat.js';
 
@@ -61,15 +61,16 @@ autoLogin().then(async (r) => {
   useServerDex(fishDex, fishDexImport);
 });
 
-// ── 조작: 바다를 톡 = 거기로 던지기(먼 자리면 순간이동 — 걸어가는 건 광장에서만) · 끌기 = 둘러보기 · 입질·리듬은 누르는 순간 (catch.md 4-1)
+// ── 조작: 꾹 = 힘 모아 던지기 · 바다 톡 = 그 앞으로 자리 옮기기(순간이동 — 걸어가는 건 광장에서만) · 끌기 = 둘러보기 · 입질·리듬은 누르는 순간 (catch.md 4-1)
 const ray = new THREE.Raycaster(), seaPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -SEA_Y), hitP = new THREE.Vector3();
 let ptr = null;
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
-  if (S.mode === 'ready' || S.mode === 'result') { initSound(); ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, moved: false }; } else F.press({ x: e.clientX, y: e.clientY });
+  if (S.mode === 'ready' || S.mode === 'result') { initSound(); ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, moved: false }; if (F.canCast()) setTimeout((p) => { if (ptr === p && !p.moved && F.charge(p.x, p.y)) p.hold = true; }, HOLD_MS, ptr); } else F.press({ x: e.clientX, y: e.clientY });
 });
 addEventListener('pointermove', (e) => {
   if (!ptr || ptr.id !== e.pointerId) return;
+  if (ptr.hold) { F.chargeTo(e.clientX, e.clientY); return; }
   if (Math.hypot(e.clientX - ptr.x0, e.clientY - ptr.y0) > 8) ptr.moved = true;
   if (ptr.moved) F.look(e.clientX - ptr.x, e.clientY - ptr.y);
   ptr.x = e.clientX; ptr.y = e.clientY;
@@ -77,16 +78,17 @@ addEventListener('pointermove', (e) => {
 addEventListener('pointerup', (e) => {
   F.release();
   const p = ptr; ptr = null;
-  if (!p || p.id !== e.pointerId || p.moved || F.swapPress({ x: e.clientX, y: e.clientY }) || !F.canCast()) return;
-  if (F.onCard(e.clientX, e.clientY)) { F.again(); return; }
+  if (!p || p.id !== e.pointerId || p.moved || p.hold || F.swapPress({ x: e.clientX, y: e.clientY }) || !F.canCast()) return;
+  if (F.onCard(e.clientX, e.clientY)) { F.toReady(); return; }
   ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera);
   if (!ray.ray.intersectPlane(seaPlane, hitP) || !isSea(hitP.x, hitP.z)) return;
   const plan = planCast(hitP.x, hitP.z, [S.standX, S.standZ]);
-  if (!plan.stay) F.standAt(plan.x, plan.z);
-  F.castAt(plan.tx, plan.tz);
+  if (Math.hypot(plan.x - S.standX, plan.z - S.standZ) > 0.6) F.standAt(plan.x, plan.z);
+  if (S.mode === 'result') F.toReady();
+  F.turnTo(plan.tx, plan.tz);
 });
-addEventListener('pointercancel', () => { ptr = null; F.release(); });
-addEventListener('blur', () => { ptr = null; F.release(); });
+addEventListener('pointercancel', () => { ptr = null; F.cancel(); });
+addEventListener('blur', () => { ptr = null; F.cancel(); });
 addEventListener('keydown', F.keyDown);
 addEventListener('keyup', F.keyUp);
 for (const b of document.querySelectorAll('#move button')) {
