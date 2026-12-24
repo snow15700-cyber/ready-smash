@@ -89,7 +89,7 @@ export function createCarSender(send) {
 }
 
 /* 👥 친구 태우기 (carRiders.js): 자리 정하기·받은 소식 거르기. link = Map(탄 사람 → { c: 운전자, s: 자리 1~ }) */
-const goodId = (s) => typeof s === 'string' && s.length > 0 && s.length <= 64, goodSeat = (s) => Number.isInteger(s) && s >= 1 && s <= 6;
+export const goodId = (s) => typeof s === 'string' && s.length > 0 && s.length <= 64, goodSeat = (s) => Number.isInteger(s) && s >= 1 && s <= 6;
 
 // 빈자리 (n = 태울 수 있는 친구 수) → 자리 번호 | 0(꽉 참) · me = 나는 빼고 봄
 export function freeSeat(link, c, n, me = null) { const used = new Set([...link].filter(([i, L]) => L.c === c && i !== me).map(([, L]) => L.s)); for (let s = 1; s <= n; s++) if (!used.has(s)) return s; return 0; }
@@ -100,4 +100,13 @@ export function cleanRide(m) {
   if (m.o === 1 || m.o === 2 || m.o === 3) return { o: m.o };
   if (m.c === 0) return { c: 0 };
   return goodId(m.c) && goodSeat(m.s) ? { c: m.c, s: m.s } : null;
+}
+// 광장에서 같이 출발 소식 'ride' (rideAsk.js) 거르기 · car(c) = 있는 차인가
+export function cleanAsk(m, car = () => true) {
+  const to = Array.isArray(m.to) ? m.to.filter(goodId).slice(0, 30) : goodId(m.to) ? [m.to] : [], c = typeof m.c === 'string' && car(m.c) ? m.c : 'roadster';
+  if (!to.length) return null;
+  if (m.a === 'ask') return { a: 'ask', to, c };
+  if (m.a === 'y' || m.a === 'n' || m.a === 'x') return { a: m.a, to };
+  if (m.a !== 'go' || !Number.isInteger(m.n) || m.n < 1 || m.n > 9 || !Array.isArray(m.l)) return null;
+  return { a: 'go', to, c, n: m.n, l: m.l.filter((e) => Array.isArray(e) && goodId(e[0]) && goodSeat(e[1])).slice(0, 6).map(([i, s]) => [i, s]) };
 }

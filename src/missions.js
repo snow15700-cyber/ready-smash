@@ -27,7 +27,7 @@ export const MISSIONS = {
   // 🎣 낚시
   fish_3:    { cat: 'fish', ico: 'target',  name: '물고기 3마리 낚기',          desc: '선착장에서 물고기 3마리 잡기', goal: 3 },
   fish_5:    { cat: 'fish', ico: 'target',  name: '물고기 5마리 낚기',          desc: '선착장에서 물고기 5마리 잡기', goal: 5 },
-  fish_sell: { cat: 'fish', ico: 'tag',     name: '횟집에 물고기 팔기',         desc: '횟집에서 물고기 1번 이상 팔기' },
+  fish_sell: { cat: 'fish', ico: 'tag',     name: '물고기 팔기',                desc: '횟집(시세)이나 가방(도매가)에서 물고기 1번 이상 팔기' },
   bf_play:   { cat: 'fish', ico: 'users',   name: '대어잡이 1판 참여하기',      desc: '다 같이 대어잡이 출항 1판 끝내기' },
   fish_xmas: { cat: 'fish', ico: 'sparkle', name: '크리스마스 물고기 1마리 낚기', desc: '크리스마스 한정 물고기 1마리 잡기' },
 

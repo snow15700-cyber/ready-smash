@@ -31,7 +31,7 @@ document.addEventListener('pointerover', (e) => {
   if (e.pointerType !== 'mouse' || !canHover()) return;
   const el = e.target?.closest?.(SEL);
   if (!el || el === lastEl) return;
-  if (el.disabled || el.getAttribute('aria-disabled') === 'true' || el.closest('[data-no-hover-sfx], .item-grid, .t-list, .rank-list, .pz-phrases, #fshop, #dex, #anniv .an-grid')) return;
+  if (el.disabled || el.getAttribute('aria-disabled') === 'true' || el.closest('[data-no-hover-sfx], .item-grid, .t-list, .rank-list, .pz-phrases, #fshop, #fbag, #dex, #anniv .an-grid')) return;
   lastEl = el;
   playUI('hover');
 }, true);

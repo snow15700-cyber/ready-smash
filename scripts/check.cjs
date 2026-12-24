@@ -1392,6 +1392,40 @@ async function sqlCheck() {
     const fq2 = json(`public.pingpong_fish_finish(${tk}, 'chk', true, true, 3)`);
     must(fq2.sold && fq2.coins === Math.floor(MK.priceOf('seabream', Date.now(), 3) / 10), '꽉 찬 가방 바로 팔기에 별 값이 안 들어가요: ' + JSON.stringify(fq2).slice(0, 200));
     psql(DB, `delete from public.pingpong_fish_bag where player_id = (select id from public.pingpong_players where nick = '점검봇');`);
+    // 153 🎒 도매가: 값 == market.js wsPrice · 종류/마리 수/모두 팔기 == wsPlan · 🛒에 안 셈 · 한도는 횟집과 같이 · 꽉 찬 가방은 _ws = 도매가, 옛 이름 = 시세
+    {
+      const who = `(select id from public.pingpong_players where nick = '점검봇')`;
+      const srvW = psql(DB, `select string_agg(id || ':' || public.pingpong__fish_ws(id), ',' order by id collate "C") from public.pingpong_fish where kind = 'fish';`).trim();
+      const FR3 = await import(path.join(ROOT, 'src', 'games', 'fishing', 'rules.js'));
+      const jsW = FR3.SPECIES.map((s) => `${s.id}:${MK.wsPrice(s.id)}`).sort().join(',');
+      must(srvW === jsW && MK.wsPrice('mackerel') === 30 && MK.wsPrice('seabream') === 120 && MK.wsPrice('dragon') === 240, '153: 도매가가 서버와 달라요: ' + srvW + ' / ' + jsW);
+      const soldN = () => +psql(DB, `select coalesce(sum(n), 0) from public.pingpong_fish_sold;`);
+      const load = [{ id: 'mackerel', q: 0, n: 2 }, { id: 'mackerel', q: 3, n: 2 }, { id: 'seabream', q: 1, n: 3 }, { id: 'xm_smelt', q: 2, n: 2 }], n0 = soldN();
+      psql(DB, `insert into public.pingpong_fish_bag(player_id, fish_id, q, n) values ${load.map((b) => `(${who}, '${b.id}', ${b.q}, ${b.n})`).join(', ')}; update public.pingpong_players set fish_day = (now() at time zone 'Asia/Seoul')::date, fish_day_coins = 0 where nick = '점검봇';`);
+      const same = (r, w) => r.status === 'ok' && r.coins === w.coins && r.kept === w.kept && JSON.stringify(r.sold.map((x) => [x.id, x.n, x.price, x.q])) === JSON.stringify(w.sold);
+      let bag = load, used = 0;
+      for (const [id, n] of [['mackerel', 1], ['mackerel', 2], ['seabream', null]]) {
+        const w = MK.wsPlan(bag, { id, n }), r = json(`public.pingpong_fish_wholesale(${tk}, '${id}', ${n ?? 'null'})`);
+        used += w.coins; bag = r.bag;
+        must(same(r, w) && r.day_coins === used, `153: 도매 팔기(${id} ${n ?? '모두'})가 market.js와 달라요: ` + JSON.stringify([r, w]).slice(0, 400));
+      }
+      must(bag.map((b) => `${b.id}${b.q}x${b.n}`).sort().join(',') === 'mackerel3x1,xm_smelt2x2', '153: 별 적은 것부터 안 팔려요: ' + JSON.stringify(bag).slice(0, 200));
+      psql(DB, `update public.pingpong_players set fish_day_coins = 3996 where nick = '점검봇';`);
+      const wa = MK.wsPlan(bag, { left: 4 }), ra = json(`public.pingpong_fish_wholesale(${tk})`);
+      must(same(ra, wa) && ra.kept === 2 && ra.day_coins <= 4000, '153: 도매 하루 한도가 이상해요: ' + JSON.stringify([ra, wa]).slice(0, 400));
+      psql(DB, `update public.pingpong_players set fish_day_coins = 4000 where nick = '점검봇';`);
+      must(json(`public.pingpong_fish_wholesale(${tk})`).status === 'capped', '153: 한도가 다 찼는데 도매로 팔렸어요');
+      must(json(`public.pingpong_fish_wholesale(${tk}, null, 0)`).status === 'bad' && json(`public.pingpong_fish_wholesale('없는토큰')`).status === 'no_session', '153: 이상한 값을 받아 줬어요');
+      psql(DB, `update public.pingpong_players set fish_day_coins = 0 where nick = '점검봇'; delete from public.pingpong_fish_bag where player_id = ${who};`);
+      must(json(`public.pingpong_fish_wholesale(${tk})`).status === 'empty', '153: 빈 가방을 팔았어요');
+      psql(DB, `insert into public.pingpong_fish_bag(player_id, fish_id, q, n) values (${who}, 'horse', 1, 30);`);
+      setCast('fish', 'seabream', 'rare', 50);
+      const fw = json(`public.pingpong_fish_finish_ws(${tk}, 'chk', true, true, 3)`);
+      must(fw.sold && fw.ws && fw.coins === 12 && fw.day_coins === 12 && soldN() === n0, '153: 꽉 찬 가방이 도매가로 안 팔려요: ' + JSON.stringify(fw).slice(0, 200));
+      psql(DB, `update public.pingpong_players set fish_day_coins = 0 where nick = '점검봇'; delete from public.pingpong_fish_bag where player_id = ${who};
+        update public.pingpong_fish_dex set n = n - 1 where fish_id = 'seabream' and player_id = ${who};
+        delete from public.pingpong_fish_log where id in (select id from public.pingpong_fish_log where player_id = ${who} order by id desc limit 1);`);
+    }
     // 138 🎒 한 마리씩 크기: 잡으면 cm 줄 · 크기 모름 = n − 줄 · 저절로 빠지면 크기 모름 → 가운데 크기부터 · 한 마리만 골라 팔기
     {
       const ones = () => psql(DB, `select coalesce(string_agg((cm::float8)::text, ',' order by cm desc), '') from public.pingpong_fish_one o join public.pingpong_players p on p.id = o.player_id where p.nick = '점검봇';`).trim();

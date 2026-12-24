@@ -1,7 +1,7 @@
 // 🚗 친구 태우기 (docs/dev/village.md 26-13): 멈춰 있는 친구 차에 올라타 옆자리·뒷자리에 앉아 감
 //  보내는 것은 '누구 차 몇 번 자리 / 내림'뿐. 앉은 자리는 모두 자기 화면의 그 차에서 계산 → 타고 있는 동안 소식 0건
 //  내릴지는 본인 화면이 정함. 운전자가 내리거나 나가면(차가 없어지면) 저절로 · 탄 사람에게서 걷기·스케이트·운전 소식이 오면 = 이미 내린 것
-//  메시지 'rd': { c: 운전자 id, s: 자리 1~ } 탐 · { c: 0 } 내림 · { o: 1 집 앞 | 2 주차장 | 3 광장으로 } 운전자가 모두 내려 줌 · 새로 온 사람에게 { l: [[탄 사람, 운전자, 자리], …] }
+//  메시지 'rd': { c: 운전자 id, s: 자리 1~ } 탐 · { c: 0 } 내림 · { o: 1 집 앞 | 2 주차장 | 3 광장으로 } 운전자가 모두 내려 줌 (3 = 내리지 않고 같이 광장으로) · 새로 온 사람에게 { l: [[탄 사람, 운전자, 자리], …] }
 import { createSeat } from './carSeat.js';
 import { PARK_K } from './carMesh.js';
 import { CAR } from './driveStep.js';
@@ -13,7 +13,7 @@ const HOP = 0.32, FADE = 0.45, WAIT = 6; // 올라타는 초 · 스르륵 초 ·
 const ss = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
 
 /* o = { me(내 캐릭터), st, others: Map('v:'+id → f), myId(), name(id), send(m), nearest(x, z), say(글), onUI(u|null), onSeat(탔나, 방향),
-        host(id) → 그 사람이 모는 차 { car, x, z, y, yaw, pitch, lean, v, gas, alpha, half, show, own, fp } | null, hosts() → 차를 모는 남의 id들, clear(id)(걷기·운전을 멈춤), onOut(why, 운전자) } */
+        host(id) → 그 사람이 모는 차 { car, x, z, y, yaw, pitch, lean, v, gas, alpha, half, show, own, fp } | null, hosts() → 차를 모는 남의 id들, clear(id)(걷기·운전을 멈춤), onOut(why, 운전자), full(id)(그 차를 다리에서도 또렷하게) } */
 export function createRiders(o) {
   const link = new Map(), body = new Map(); // 탄 사람 id → { c, s, on, wait } · → { S, who, car, hop, op, at }
   const my = () => o.myId(), fOf = (id) => o.others.get('v:' + id), has = (id) => id === my() || !!fOf(id)?.out, whoOf = (id) => (id === my() ? o.me : fOf(id)?.c);
@@ -33,7 +33,7 @@ export function createRiders(o) {
   function drop(id, tell = true) { // 내림
     const L = link.get(id); if (!L) return; link.delete(id); detach(id);
     if (id === my()) { mine = null; want = false; eng?.stop(); eng = null; if (tell) o.send({ k: 'rd', c: 0 }); o.onSeat(false, o.st.yaw); ui(); }
-    else if (L.c === my() && L.on) o.say(`🚗 ${o.name(id)}님이 내렸어요`);
+    else if (L.c === my() && L.on && !L.hush) o.say(`🚗 ${o.name(id)}님이 내렸어요`);
   }
   function hold(c, s) { link.set(my(), { c, s }); o.send({ k: 'rd', c, s }); }
   function sit(c) {
@@ -44,12 +44,15 @@ export function createRiders(o) {
 
   function put(id, dt) {
     const L = link.get(id), me = id === my();
+    if (me && (L.come || L.bye) && !o.host(L.c)) return; // 🌫️ 광장에서 같이 왔는데 운전자가 아직 · 같이 광장으로 가는 중 (화면은 막·안개, 그만둘 때는 plazaHome.js가 정함)
     if (!has(id) || !has(L.c)) { if (me) o.say(`🚗 ${o.name(L.c)}님이 나갔어요`); drop(id); return; }
     const h = o.host(L.c);
     if (!h || L.s > h.car.seats) { if (me && L.on) o.say(`🚗 ${o.name(L.c)}님이 운전을 마쳤어요`); if (L.on || me || (L.wait = (L.wait || 0) + dt) > WAIT) drop(id); return; }
     if (me) {
       const s = settleSeat(link, id, h.car.seats); if (s === 0) { o.say('🚗 자리가 꽉 찼어요'); drop(id); return; } if (s) { hold(L.c, s); detach(id); put(id, dt); return; }
-      if ((want && Math.abs(h.v) < STILL) || h.alpha < 0.5) { drop(id); playUI('click'); return; } // 멈추면 내림 · 차가 사라지는 중(차고·다리)이면 바로
+      o.full(L.c); if (h.alpha > 0.9) L.seen = true;
+      if (!L.bye && ((want && Math.abs(h.v) < STILL) || (L.seen && h.alpha < 0.5))) { drop(id); playUI('click'); return; } // 멈추면 내림 · 차가 사라지는 중(차고·다리)이면 바로
+      if (L.come) { L.come = false; eng ||= createEngine(); o.onSeat(true, h.yaw); }
     }
     let b = body.get(id); if (b && (b.car !== h.car || b.s !== L.s || b.who !== whoOf(id))) { detach(id); b = null; }
     if (!L.on) { L.on = true; if (L.c === my()) { o.say(`🚗 ${o.name(id)}님이 탔어요`); playUI('clunk'); } }
@@ -72,12 +75,22 @@ export function createRiders(o) {
     },
     full: (id) => { const h = o.host(id); return !h || !freeSeat(link, id, h.car.seats); },
     sit,
-    off() { if (!link.has(my())) return; if (mine && Math.abs(mine.v) >= STILL) { want = !want; o.say(want ? '🚪 차가 멈추면 내려요' : '🚗 계속 타고 가요'); ui(); } else { drop(my()); playUI('click'); } }, // 달리는 중이면 멈출 때 · 다시 누르면 취소
+    // 🌫️ 광장에서 친구와 같이 옴: 자리를 잡아 두고 운전자를 기다림 → here = 앉았고 차가 달리기 시작했나
+    come(c, s) { if (link.has(my())) return; link.set(my(), { c, s, come: true }); o.send({ k: 'rd', c, s }); ui(); },
+    get here() { const L = link.get(my()), h = L && !L.come && o.host(L.c); return !!(h && mine && (Math.abs(h.v) > 0.5 || h.z < 98)); },
+    get waiting() { return !!link.get(my())?.come; },
+    quit() { if (link.has(my())) drop(my()); }, // 기다리기 그만둠
+    // 운전자가 다리로 나감 → 나도 같이 (내리지 않음) → { car, seat } | null
+    bye() { const L = link.get(my()), h = L && o.host(L.c); if (!h) return null; L.bye = true; want = false; ui(); return { car: h.car.id, seat: L.s, driver: L.c }; },
+    mates(c) { return [...link].filter(([i, L]) => L.c === c && i !== my()).map(([i, L]) => ({ id: i, s: L.s })); }, // 그 차에 탄 나 말고 다른 친구들
+    bodies(c) { return [...body].filter(([i]) => link.get(i)?.c === c).map(([, b]) => b.who.group); },
+    off() { if (!link.has(my()) || link.get(my()).bye || link.get(my()).come) return; if (mine && Math.abs(mine.v) >= STILL) { want = !want; o.say(want ? '🚪 차가 멈추면 내려요' : '🚗 계속 타고 가요'); ui(); } else { drop(my()); playUI('click'); } }, // 달리는 중이면 멈출 때 · 다시 누르면 취소
     hint() { o.say(`🚗 ${o.name(link.get(my()).c)}님이 운전해요`); },
-    out(why) { const g = this.guests(); if (!g.length) return g; for (const i of g) { link.get(i).on = false; drop(i); } o.send({ k: 'rd', o: why }); return g; }, // 운전자: 모두 내려 줌
+    out(why) { const g = this.guests(); if (!g.length) return g; if (why === 3) { for (const i of g) link.get(i).hush = true; o.send({ k: 'rd', o: 3 }); return g; } for (const i of g) { link.get(i).on = false; drop(i); } o.send({ k: 'rd', o: why }); return g; }, // 운전자: 모두 내려 줌
     onMsg(id, raw) {
       const m = cleanRide(raw); if (!m) return;
       if (m.l) { for (const [a, c, s] of m.l) if (a !== my() && !link.has(a)) link.set(a, { c, s }); }
+      else if (m.o === 3) { if (link.get(my())?.c === id) o.onOut(3, id); }
       else if (m.o) { for (const [i, L] of [...link]) if (L.c === id) { drop(i); if (i === my()) o.onOut(m.o, id); } }
       else if (m.c === 0) drop(id);
       else if (m.c !== id) { const L = link.get(id); if (L?.c === m.c) L.s = m.s; else { drop(id); link.set(id, { c: m.c, s: m.s }); } }
