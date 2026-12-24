@@ -68,7 +68,7 @@ function shade() { // 안개 속에서 차가 떠 보이지 않게 바퀴 밑 �
   const m = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 5.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: shadeTex, transparent: true, depthWrite: false, fog: false, opacity: 0 })); m.position.y = 0.06; m.renderOrder = 901; m.userData.noBake = true; return m;
 }
 export function createHaze(scene, shape, edge, cars, lights = () => []) {
-  const col = new THREE.Color(), keep = { c: new THREE.Color(), n: 0, f: 0 }; let k = 0, on = false, spared = [], blob = null; const road = roadMesh(shape, edge), was = new THREE.Vector3(); scene.add(road);
+  const col = new THREE.Color(), keep = { c: new THREE.Color(), n: 0, f: 0 }; let k = 0, on = false, spared = [], blob = null, who = ''; const road = roadMesh(shape, edge), was = new THREE.Vector3(); scene.add(road);
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { color: { value: col }, dist: { value: 100 }, a: { value: 0 } },
     vertexShader: 'uniform float dist; void main(){ gl_Position = projectionMatrix * vec4(position.x / projectionMatrix[0][0] * dist, position.y / projectionMatrix[1][1] * dist, -dist, 1.0); }',
     fragmentShader: 'uniform vec3 color; uniform float a; void main(){ gl_FragColor = vec4(color, a);\n#include <colorspace_fragment>\n}' }));
@@ -78,15 +78,16 @@ export function createHaze(scene, shape, edge, cars, lights = () => []) {
   scene.onBeforeRender = function (...a) { b0.apply(this, a); const F = scene.fog; if (!k || on || !F) return; on = true; keep.c.copy(F.color); keep.n = F.near; keep.f = F.far; const e = Math.pow(k, 0.75); now.f = F.far = keep.f * Math.pow(FAR / keep.f, e); now.n = F.near = keep.n * Math.pow(NEAR / keep.n, e); F.color.lerp(col, ss(k * 2.5)); wall.material.uniforms.dist.value = Math.max(BACK, F.far * 0.98); { const g = cars()[0]; road.matrixWorld.compose(g.position, g.quaternion, ONE); road.material.uniforms.ph.value = flowed(); } for (const o of lights()) if (o) { dim.push([o.material, o.material.opacity]); o.material.opacity *= 1 - ss(k * 1.3); } };
   scene.onAfterRender = function (...a) { if (on) { on = false; for (const [m, v] of dim) m.opacity = v; dim.length = 0; scene.fog.color.copy(keep.c); scene.fog.near = keep.n; scene.fog.far = keep.f; } a0.apply(this, a); };
   const free = () => { for (const [o, b, a] of spared) { o.onBeforeRender = b; o.onAfterRender = a; } spared = []; if (blob) { blob.removeFromParent(); blob.geometry.dispose(); blob.material.dispose(); blob = null; } };
+  const names = () => cars().map((g) => g.id).join();
   function spare() {
-    const L = cars(); blob = shade(); L[0].add(blob);
+    const L = cars(); who = names(); blob = shade(); L[0].add(blob);
     for (const g of L) g.traverse((o) => { if (!o.isMesh) return; const b = o.onBeforeRender, a = o.onAfterRender; spared.push([o, b, a]);
       o.onBeforeRender = function (...r) { if (on) { scene.fog.near = Math.max(now.n, CAR_FOG[0]); scene.fog.far = Math.max(now.f, CAR_FOG[1]); } b.apply(this, r); }; o.onAfterRender = function (...r) { if (on) { scene.fog.near = now.n; scene.fog.far = now.f; } a.apply(this, r); }; });
   }
   return {
     set(t, night) { // t = 0 맑음 ~ 1 다 덮임
       k = ss(t); if (k < 0.002) k = 0; wall.visible = k > 0; over(k); road.visible = k > 0; const at = cars()[0].position, go = at.distanceTo(was); was.copy(at); if (!hold && go < 3) flow.p = (flow.p + go) % RO.p; if (!k) { if (spared.length) free(); return; }
-      if (!spared.length) spare(); col.copy(color(night)); wall.material.uniforms.a.value = ss(k * 1.35); blob.material.opacity = 0.42 * k; road.material.uniforms.a.value = RO.a * ss(k * 1.7 - 0.5); road.material.uniforms.night.value = night; road.material.uniforms.free.value = 60 * ss((k - 0.88) / 0.12); /* 다 덮이면 막과 똑같게 끝까지 */
+      if (spared.length && who !== names()) free(); if (!spared.length) spare(); /* 늦게 온 친구가 앉으면 다시 */ col.copy(color(night)); wall.material.uniforms.a.value = ss(k * 1.35); blob.material.opacity = 0.42 * k; road.material.uniforms.a.value = RO.a * ss(k * 1.7 - 0.5); road.material.uniforms.night.value = night; road.material.uniforms.free.value = 60 * ss((k - 0.88) / 0.12); /* 다 덮이면 막과 똑같게 끝까지 */
     },
     dispose() { k = 0; free(); over(0); for (const o of [road]) { o.removeFromParent(); o.geometry.dispose(); o.material.dispose(); } wall.removeFromParent(); wall.geometry.dispose(); wall.material.dispose(); scene.onBeforeRender = b0; scene.onAfterRender = a0; },
   };

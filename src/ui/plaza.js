@@ -969,7 +969,7 @@ Object.assign(plazaApi, {
   stepOff, // 🔀 다시 랜덤 등: 탁구대에서 내려와 2.5m 옆으로
   place: rmPlace, jump: rmJump, pulled: () => (pulled && performance.now() - pulled.t < 1500 ? pulled.msg : null), inGame: () => !!room?.inGame, after: () => !!pz.after, resetCam: () => view.resetCam(true), table: tableState, renderTables: () => renderTables(true),
   // 🔀 탁구대에서 모으기가 끝나면 서 있던 사람은 바로 준비 완료 (다 모이면 바로 시작)
-  isReady: () => !!pz.rdy,
+  isReady: () => !!pz.rdy, refresh: () => rebuild(), // 🚗 숨기는 사람이 바뀌었을 때 (같이 차 타는 장면)
   setReady: () => { if (!pz.seat || room || pz.rdy) return; pz.rdy = true; pz.lastAct = Date.now(); view.put(myFig()); sendInfo(); renderTables(true); },
 });
 // 🔀 랜덤 매칭 GO: 예약된 자리로 순간이동 + 준비 완료 (하던 낚시·09시·창은 닫힘 — 낚시는 자리가 생기면 저절로 멈춤, ui/fishing.js)

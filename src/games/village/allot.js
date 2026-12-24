@@ -10,12 +10,13 @@ const near = (lot) => lots(lot[0]).sort((a, b) => Math.abs(a[2] - lot[2]) - Math
 
 // 내가 집에 들어갈 때 자리 고르기. claims = Map(닉네임 → {n, lot}) 지금 집에 있는 사람들 · busy = 접속했지만 집엔 없는 사람들의 땅(되도록 피함)
 export function pickSpot(lot, claims, busy = new Set()) {
-  const taken = new Set([...claims.values()].map(spotKey));
-  for (let n = 1; n < 10; n++) {
-    const free = near(lot).filter((l) => !taken.has(`${n}:${l}`));
-    if (free.length) return { n, lot: free.find((l) => l === lot || !busy.has(l)) || free[0] };
-  }
+  for (let n = 1; n < 10; n++) { const s = pickIn(n, lot, claims, busy); if (s) return s; }
   return { n: 9, lot };
+}
+// 마을 n 안에서만 (🚗 친구 차로 같이 갈 때, 26-13) → 자리 | null(빈 땅 없음)
+export function pickIn(n, lot, claims, busy = new Set()) {
+  const taken = new Set([...claims.values()].map(spotKey)), free = near(lot).filter((l) => !taken.has(`${n}:${l}`));
+  return free.length ? { n, lot: free.find((l) => l === lot || !busy.has(l)) || free[0] } : null;
 }
 // 마을 n에 놓을 집들 → [{ lot, house, nick, on(접속 중) }] · homes = 집 가진 모든 사람 [{nick, house, dong, lot}] (동 → 땅 순서)
 export function layVillage(n, homes, claims, online) {
