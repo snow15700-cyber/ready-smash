@@ -3,7 +3,7 @@
 //   → 아래 왼쪽 종류 줄(내 가방 물고기 = 평소보다 비싼 순 · 그 아래 '다른 물고기 시세') · 오른쪽 그 물고기 한 마리씩(cm·별·값·[팔기])
 //   '평소' = 지난 24번 쉬는 시간 평균, ±12%↑ = 🔺 비싸요(빨강) / 🔻 싸요(파랑). 칸은 낮게(사용자: 세로폭 줄이기).
 // 규칙은 market.js, 코인은 서버(account.js fishSell·fishSellOne)가 그 순간 시세로 — 서버·SQL은 그대로(138 한 마리 팔기 · 종류 팔기).
-// 낚시 화면 오른쪽 위 '🍣 횟집' 버튼 · 선착장 횟집 건물·📈 칠판을 눌러도(ui/fishing.js openMarket) 엶
+// 시세로 파는 곳은 여기뿐 — 선착장 횟집 건물·📈 칠판까지 걸어가야 열림(ui/fishing.js openMarket). 어디서나 도매가로 파는 🎒 가방 창은 bag.js
 import { watchIcons } from '../../emojiIcons.js';
 import { FOOD_LABEL } from '../props/rules.js';
 import { account, fishBagLoad, fishNews, fishSell, fishSellOne, marketNow } from '../../account.js';

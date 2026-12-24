@@ -566,7 +566,7 @@ export function createFishing(opt) {
         if (!S.result?.ok || S.result.c !== c) return;
         if (x.status === 'unsure') { S.result.srvNote = '연결이 끊겼어요 · 📖 도감에서 확인해 주세요'; emit({ k: 'bag' }); return; }
         if (x.status !== 'ok') { S.result.srvNote = x.status === 'too_fast' ? '너무 빨라서 인정 안 됨' : '서버 기록 실패'; return; }
-        Object.assign(S.result, { first: x.first, rec: x.rec, best: x.best, coins: x.coins, bonus: x.bonus, capped: x.capped, pieces: x.pieces, bagged: x.bagged, sold: x.sold, bagN: Array.isArray(x.bag) ? x.bag.reduce((a, b) => a + b.n, 0) : null });
+        Object.assign(S.result, { first: x.first, rec: x.rec, best: x.best, coins: x.coins, bonus: x.bonus, capped: x.capped, pieces: x.pieces, bagged: x.bagged, sold: x.sold, ws: x.ws, bagN: Array.isArray(x.bag) ? x.bag.reduce((a, b) => a + b.n, 0) : null });
         if (x.bagged || x.sold) emit({ k: 'bag' });
         if (x.swap) S.result.swap = { ...x.swap, state: 'ask' }; // 61 🎒 물어보기 (hud.js drawSwap)
         if (x.pieces) S.result.c = { ...c, dup: true };

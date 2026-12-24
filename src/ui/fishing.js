@@ -46,7 +46,7 @@ root.innerHTML = `
   <canvas id="fish-hud" class="fish-hud hidden"></canvas>
   <div id="fish-genre" class="fish-genre hidden"></div>
   <div id="fish-bar" class="fish-bar hidden">
-    <button id="fish-shop" class="hidden" type="button">🍣 횟집</button>
+    <button id="fish-bag" class="hidden" type="button">🎒 가방</button>
     <button id="fish-cats" class="hidden" type="button">🐱</button>
     <button id="fish-snd" class="snd-btn" type="button">🔊</button>
     <button id="fish-sync" type="button" title="박자 맞추기">🎵</button>
@@ -69,6 +69,7 @@ css.textContent = `
 .fish-bar { position: absolute; right: 16px; top: 14px; display: flex; gap: 8px; }
 .fish-bar button { height: 40px; padding: 0 16px; border-radius: 999px; font-weight: 700; font-size: 15px; color: #fff; background: rgba(15,25,50,.55); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); backdrop-filter: blur(8px); }
 .fish-bar #fish-stop { background: rgba(224,51,60,.85); }
+.fish-bar #fish-bag.full { background: rgba(232,89,12,.92); }
 .fish-genre { position: absolute; left: 16px; top: 12px; height: 32px; padding: 0 14px; display: flex; align-items: center; border-radius: 999px; font: 800 14px var(--font-ui, system-ui); color: #fff; background: rgba(15,25,50,.55); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); backdrop-filter: blur(8px); pointer-events: none; animation: fishFade .8s ease .7s both; } /* 13-3 ⑤ 이 자리 장르 — 밑에 '잡은 물고기 n마리'(hud.js, y 52)가 있어서 그 위에 (휴대폰은 오른쪽 버튼 줄과 안 겹치게 그 아래) */
 .fish-ui .hidden { display: none !important; }
 body.fish-fade #lobby > *:not(#fish-ui), body.fish-fade #lb-free, body.fish-fade .lb-bottom, body.fish-fade .lb-icons { transition: opacity .5s ease, visibility 0s; }
@@ -82,13 +83,19 @@ $('fish-start').addEventListener('click', (e) => { e.stopPropagation(); start();
 $('fish-stop').addEventListener('click', (e) => { e.stopPropagation(); stop(); });
 $('fish-dex').addEventListener('click', (e) => { e.stopPropagation(); if (F && !F.busy()) mod.openDex(); });
 $('fish-sync').addEventListener('click', (e) => { e.stopPropagation(); if (F && !F.busy()) mod.openSyncCal(); }); // 🎵 박자 맞추기 (fishing.md 18장) — 던지기 전·잡은 뒤에 언제든
-// 🍣 횟집 (fishing.md 14-6, 1a: 낚시 화면 버튼 — 선착장 건물은 1b). 35 전 서버·손님이면 가방을 몰라서 숨김
-let shopMod = null;
-$('fish-shop').addEventListener('click', async (e) => {
-  e.stopPropagation();
-  if (F?.busy()) { toastHud.toast('물고기를 다 낚은 뒤에 가요', 1800); return; }
-  openShopWin();
-});
+// 🎒 가방 (fishing/market.md 7장): 낚시 화면에서는 도매가로만 팔고, 시세로 팔려면 🍣 횟집까지 걸어감. 손님이면 가방을 몰라서 숨김
+let shopMod = null, bagMod = null;
+const saleOpen = () => !!(shopMod?.shopOpen() || bagMod?.bagOpen()); // 횟집·가방 창
+const closeSale = () => { shopMod?.closeShop(); bagMod?.closeBag(); };
+$('fish-bag').addEventListener('click', (e) => { e.stopPropagation(); openBagWin(); });
+export async function openBagWin() {
+  if (on && F?.busy()) { toastHud.toast('물고기를 다 낚은 뒤에 열어요', 1800); return; }
+  if (!account.loggedIn) { toastHud.toast('🎒 로그인하면 잡은 물고기가 가방에 모여요', 2400); return; }
+  try { bagMod ||= await import('../games/fishing/bag.js'); } catch { toastHud.toast('가방을 불러오지 못했어요. 다시 눌러 주세요', 2200); return; }
+  bagMod.openBag({ onSold: () => { renderMe(); bagBtn(); }, onWalk: walkToMarket });
+}
+// 낚시를 그만하고 횟집 문 앞까지 걸어가서 횟집 창 (건물을 누른 것과 같음)
+export function walkToMarket() { if (on || goal) stop(); plazaApi.spot('market'); }
 async function openShopWin() {
   try { shopMod ||= await import('../games/fishing/shop.js'); } catch { toastHud.toast('횟집을 불러오지 못했어요. 다시 눌러 주세요', 2200); return; }
   const g = F && mod?.TUNE.genre; // 13-3 ⑤ 낚시 중이면 지금 자리 장르를 시세표에
@@ -101,17 +108,20 @@ async function openMarket() {
   openShopWin();
 }
 function bagBtn() {
-  const b = account.fishBag, el = $('fish-shop');
+  const b = account.fishBag, el = $('fish-bag');
   el.classList.toggle('hidden', !account.loggedIn || !Array.isArray(b));
   $('fish-cats').classList.toggle('hidden', !account.loggedIn || !Array.isArray(b)); // 🐱 내 고양이 (cats.md 3c, 35 전 서버면 숨김)
-  if (Array.isArray(b)) el.textContent = `🍣 횟집 · 🎒 ${b.reduce((a, x) => a + x.n, 0)}/30`;
+  if (!Array.isArray(b)) return;
+  const n = b.reduce((a, x) => a + x.n, 0);
+  el.textContent = `🎒 가방 ${n}/30`;
+  el.classList.toggle('full', n >= 30); // 꽉 참 = 주황 (이제 잡으면 저절로 도매가로 팔림)
 }
 $('fish-cats').addEventListener('click', async (e) => {
   e.stopPropagation();
   if (F?.busy()) { toastHud.toast('물고기를 다 낚은 뒤에 봐요', 1800); return; }
   (await import('../games/cats/myCats.js')).openMyCats();
 });
-for (const id of ['fish-start', 'fish-stop', 'fish-sync', 'fish-dex', 'fish-shop', 'fish-cats']) $(id).addEventListener('pointerdown', (e) => e.stopPropagation());
+for (const id of ['fish-start', 'fish-stop', 'fish-sync', 'fish-dex', 'fish-bag', 'fish-cats']) $(id).addEventListener('pointerdown', (e) => e.stopPropagation());
 
 // ── 시작 · 그만
 // 팔 안쪽 울타리(src/campusPier.js): 내가 낚시하는 동안은 숨김 (카메라·찌를 가리지 않게, 11/28 사용자 요청)
@@ -335,7 +345,7 @@ function onEvent(ev) {
 // ── 입력 (낚시 중에만): 입질·리듬은 누르는 순간 바로 · 던지기 전·결과 카드·걷는 중에는 꾹 = 힘 모아 던지기, 톡 = 자리 옮기기/걷기, 끌기 = 둘러보기
 const cv = world.renderer.domElement;
 let ptr = null; // 톡·꾹·끌기 중 무엇인지 보는 중 { id, x, y, x0, y0, moved, hold(기 모으는 중) }
-const winOpen = () => shopMod?.shopOpen() || !!sndBox;
+const winOpen = () => saleOpen() || !!sndBox;
 const idle = () => walk || F.S.mode === 'ready' || F.S.mode === 'result';
 cv.addEventListener('contextmenu', (e) => { if (on) e.preventDefault(); });
 cv.addEventListener('pointerdown', (e) => {
@@ -399,9 +409,9 @@ addEventListener('keydown', (e) => {
   stop();
 }, true);
 addEventListener('keydown', (e) => {
-  if (!on && e.code === 'Escape' && shopMod?.shopOpen()) { shopMod.closeShop(); return; } // 광장에서 연 횟집 창
+  if (!on && e.code === 'Escape' && saleOpen()) { closeSale(); return; } // 광장에서 연 횟집·가방 창
   if (!on || typing(e)) return;
-  if (shopMod?.shopOpen()) { if (e.code === 'Escape') shopMod.closeShop(); return; } // 횟집 창이 떠 있으면 낚시 키 안 먹음
+  if (saleOpen()) { if (e.code === 'Escape') closeSale(); return; } // 횟집·가방 창이 떠 있으면 낚시 키 안 먹음
   if (e.code === 'Escape') { if (!mod.dexOpen()) stop(); return; }
   if ((MOVE_KEYS.has(e.code) && !F.S.charge) || walk || sndBox) return;
   F.keyDown(e); // 스페이스: 꾹 눌러 던지기(←→ 방향) · 챔질 · 리듬
@@ -601,7 +611,7 @@ registerAddon({
   },
   spot: () => (on && F ? (walk && goal ? { x: goal.x, z: goal.z, mode: 'ready' } : { x: F.S.standX, z: F.S.standZ, mode: F.S.mode }) : null), // 고양이가 옆에 앉을 자리
   frame,
-  hidden: () => { if (on || goal) stop(); shopMod?.closeShop(); $('fish-start').classList.add('hidden'); pierBubbles(0, null); },
+  hidden: () => { if (on || goal) stop(); closeSale(); $('fish-start').classList.add('hidden'); pierBubbles(0, null); },
 });
 // main.js: 3D를 그린 뒤 (찌 확대 창 · 낚시 화면 글자)
 export function fishAfterRender() {
