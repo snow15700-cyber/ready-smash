@@ -30,7 +30,7 @@
 | 고양이 친구 | `docs/dev/cats.md` |
 | 📝 필기 노트(`/memo.html`, 수업 중 위장)·🕵️ 라이어 게임 | `docs/dev/memo.md` |
 | 🎨 빈 문서 텔레스트레이션(그림 이어그리기) | `docs/dev/tele.md` |
-| 🏠 내 집(집·부동산·가구점·꾸미기·전시·놀러 가기·집 고양이) — **🚧 본 서비스(main)에서는 막아 둠**: `src/games/home/rules.js`의 `HOME_SWITCH` | `docs/dev/home.md`(가장 긴 문서 — 제목을 grep해 필요한 장만) · 그림 프롬프트 `home-prompts.md` |
+| 🏠 내 집(집·부동산·가구점·꾸미기·전시·놀러 가기·집 고양이) — **다음 main 업데이트 때 겨울 마을과 같이 열림**(12/24 사용자, 스위치 = `src/games/home/rules.js`의 `HOME_SWITCH`) | `docs/dev/home.md`(가장 긴 문서 — 제목을 grep해 필요한 장만) · 그림 프롬프트 `home-prompts.md` |
 | ❄️ 겨울 마을(내 집 바깥: 걷기·눈썰매·눈사람·얼음 호수·광장 ↔ 마을). 모양을 바꾸면 먼 그림 다시 찍기: 마을 = `scripts/village-far-pic.cjs`, 광장·섬 = `scripts/plaza-far-pic.cjs` | `docs/dev/village.md`(필요한 장만) |
 | 🪩 얼음 클럽(마을 가운데 호수에 노래·춤추며 돌아다니는 펭귄, 시안 `/village-mock.html?v=rink`) | `docs/dev/iceclub.md` · 그림 프롬프트 `home-prompts.md` |
 | ✋ 떠 있는 손(탁구채·음식·낚싯대·쓰다듬기·포즈) | `docs/dev/hands.md` |
