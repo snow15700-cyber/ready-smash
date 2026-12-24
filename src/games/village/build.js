@@ -92,7 +92,7 @@ function pineGeo() { // 눈 얹힌 전나무 한 그루 (약 80개)
 
 // mine = { lot, id } → 그 땅은 이웃 집 대신 비워 둠(내 진짜 집 자리, 마당·차 길은 그대로) · 결과의 home = 집(길 쪽 틀)을 놓는 자리, homeYaw = 집이 길 쪽으로 돌아간 각
 // owners = Map(땅 번호 → { house, nick }) 진짜 사람이 사는 집 (150) · 나머지 땅은 장식 집 · 결과의 posts = 우편함 자리(이름표)
-export function* buildWinterVillage(scene, mine = null, owners = new Map(), { club = false } = {}) {
+export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
   let home = null, homeYaw = 0;
   const root = new THREE.Group(); root.name = 'winter-village'; scene.add(root);
   const P = new Pile(), rnd = seeded(5);
@@ -147,7 +147,7 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map(), { cl
   }
   // 호수 둘레 의자
   for (const a of [-150, -100, -60, -20, 20, 60, 100, 150]) { const [x, z] = pol(25.2, a); P.frame(x, 0, z, -a * Math.PI / 180); P.box('civic', 1.8, 0.1, 0.55, C.wood2, 0, 0.5, 0); P.box('civic', 1.8, 0.5, 0.08, C.wood2, 0, 0.85, -0.28); for (const s of [-0.7, 0.7]) P.box('civic', 0.1, 0.5, 0.5, C.iron, s, 0.25, 0); }
-  yield* buildSpots(P, boxes, smokes, club); // 📍 꾸밀 곳 6군데 (spots.js)
+  yield* buildSpots(P, boxes, smokes); // 📍 꾸밀 곳 6군데 (spots.js)
   yield '꾸밈';
 
   // 🌉 마을 문 앞 돌다리 → 🏛️ 멀리 광장 (farPlaza.js)

@@ -1,5 +1,5 @@
 // ❄️ 겨울 마을 1단계 시안 (village-mock.html, docs/dev/village.md 7장) — 게임과 연결 없음
-// 🪩 얼음 클럽(iceclub.md) 1단계: 호수를 돌아다니며 춤추는 펭귄 두 무리 + DJ 자리·미러볼·노래 네 곡(서버 시계로 모두 같은 곳) (?v=rink · 예전 호수 = &club=0 · &move=step|flap|twirl|tail|wave|jump · &beat=숫자 = 그 박에 멈춤)
+// 🪩 얼음 클럽(iceclub.md): 호수를 돌아다니며 춤추는 펭귄 두 무리 + DJ 자리·미러볼·노래 네 곡(서버 시계로 모두 같은 곳) (?v=rink · &move=step|flap|twirl|tail|wave|jump · &beat=숫자 = 그 박에 멈춤)
 // 주소: ?v=all|lake|plaza|up|top|rink|sled|park|deck|steps|gate|cart|one|two|three (구도) · &shot=1 (단추 숨김) · &snow=0 · &time=day|night · ?pair=1 (부동산 집과 나란히)
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -17,10 +17,10 @@ const q = new URLSearchParams(location.search), $ = (id) => document.getElementB
 if (q.get('shot') === '1') document.body.classList.add('shot');
 const canvas = $('cv'), ren = new THREE.WebGLRenderer({ canvas, antialias: true });
 const PR = Math.min(devicePixelRatio, 2); ren.setPixelRatio(PR); ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFSoftShadowMap; ren.outputColorSpace = THREE.SRGBColorSpace;
-const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, 0.3, 900), CLUB = q.get('club') !== '0', sky = makeSky(scene, ['day', 'night', 'dusk'].includes(q.get('time')) ? q.get('time') : CLUB && q.get('v') === 'rink' ? 'night' : 'dusk'), { sun } = sky, snow = snowfall(); scene.add(snow); snow.visible = q.get('snow') !== '0';
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, 0.3, 900), sky = makeSky(scene, ['day', 'night', 'dusk'].includes(q.get('time')) ? q.get('time') : q.get('v') === 'rink' ? 'night' : 'dusk'), { sun } = sky, snow = snowfall(); scene.add(snow); snow.visible = q.get('snow') !== '0';
 const orbit = new OrbitControls(cam, canvas); orbit.enableDamping = true; orbit.maxPolarAngle = Math.PI * 0.485; orbit.minDistance = 4; orbit.maxDistance = 260;
 const VIEWS = { // [이름, 카메라, 보는 곳]
-  all: ['전체', [62, 58, 104], [0, 2, -36]], lake: ['호숫가', [9, 2.3, 27.5], [-16, 3.6, -40]], plaza: ['광장 쪽', [-7, 12.5, -62], [18, 0, 90]], one: ['원룸 줄', [2.5, 3.6, -25.5], [20, 2, -40]], two: ['투룸 줄', [9, 6.4, -51], [27, 4.4, -73]], three: ['쓰리룸 줄', [11, 9.6, -83], [32, 7, -104]], rink: CLUB ? ['🪩 얼음 클럽', [2.2, 3.4, 8.4], [-0.2, 1.5, -3]] : ['⛸️ 스케이트장', [11, 5, 17], [-1.5, 1.2, 0]], sled: ['🛷 눈썰매 언덕', [-42, 9, 58], [-68, 2.4, 37]], park: ['🏓 탁구 쉼터', [32, 4.6, 6], [43, 1.2, 10]], deck: ['🔭 전망대', [8.5, 9.6, -109], [0, 6.6, -121]], steps: ['🪜 돌계단', [3.5, 3, -40], [-0.6, 2, -54]], gate: ['⛩️ 마을 문', [1.6, 2.6, 71], [1.8, 3.4, 56]], cart: ['🐟 붕어빵 수레', [3.2, 2.5, 48.6], [9, 1.6, 52]], up: ['맨 위에서', [2, 8.8, -114], [6, -1, 30]], top: ['위에서 보기', [0, 235, 22], [0, 0, 20]],
+  all: ['전체', [62, 58, 104], [0, 2, -36]], lake: ['호숫가', [9, 2.3, 27.5], [-16, 3.6, -40]], plaza: ['광장 쪽', [-7, 12.5, -62], [18, 0, 90]], one: ['원룸 줄', [2.5, 3.6, -25.5], [20, 2, -40]], two: ['투룸 줄', [9, 6.4, -51], [27, 4.4, -73]], three: ['쓰리룸 줄', [11, 9.6, -83], [32, 7, -104]], rink: ['🪩 얼음 클럽', [2.2, 3.4, 8.4], [-0.2, 1.5, -3]], sled: ['🛷 눈썰매 언덕', [-42, 9, 58], [-68, 2.4, 37]], park: ['🏓 탁구 쉼터', [32, 4.6, 6], [43, 1.2, 10]], deck: ['🔭 전망대', [8.5, 9.6, -109], [0, 6.6, -121]], steps: ['🪜 돌계단', [3.5, 3, -40], [-0.6, 2, -54]], gate: ['⛩️ 마을 문', [1.6, 2.6, 71], [1.8, 3.4, 56]], cart: ['🐟 붕어빵 수레', [3.2, 2.5, 48.6], [9, 1.6, 52]], up: ['맨 위에서', [2, 8.8, -114], [6, -1, 30]], top: ['위에서 보기', [0, 235, 22], [0, 0, 20]],
 };
 let mode = 'orbit', view = 'all', world = null; const keys = new Set(); let hold = false;
 const me = makeCharacter('#e0333c'), body = me.root || me.group || me; const st = { x: 4, z: 44, yaw: Math.PI, cy: 0, cp: 0.24, dist: 6.5 }; body.visible = false; scene.add(body);
@@ -38,7 +38,7 @@ function ui() {
 }
 /* 🐧 얼음 클럽: 서버 시계로 정한 '지금 모두가 듣는 곳' — 노래를 꺼 둬도 펭귄은 그 박자로 춤 */
 let shift = 0, only = MOVE_NAMES[q.get('move')] ? q.get('move') : null, fixed = q.has('beat') ? +q.get('beat') : null; // shift = 터지는 곳을 미리 들으려고 나만 옮긴 만큼(ms)
-const club = CLUB ? createClub(scene) : null, bar = $('club'), clock = () => srvNow() + shift, music = createClubMusic(clock);
+const club = createClub(scene), bar = $('club'), clock = () => srvNow() + shift, music = createClubMusic(clock);
 const clubNow = () => { const p = nowPlaying(clock()); return { ...p, beat: fixed ?? beatAt(p.song, p.sec) }; };
 if (club) {
   syncServerClock().catch(() => {}); // 서버가 없으면(내 컴퓨터에서 열 때) PC 시계로
@@ -81,5 +81,5 @@ function loop(ms) {
   if (++fr && acc > 1000) { stat.textContent = `${Math.round((fr * 1000) / acc)}fps · 그리기 ${ren.info.render.calls}번 · 삼각형 ${(ren.info.render.triangles / 10000).toFixed(1)}만`; fr = 0; acc = 0; }
 }
 // 나눠 짓기: 한 화면에 한 조각씩 (?pair=1 = 부동산 집과 나란히 보기, comparePage.js)
-if (q.get('pair')) import('./comparePage.js').then((m) => m.run({ scene, cam, orbit, ren, sun, snow, nav: $('nav') })); else { const job = buildWinterVillage(scene, null, new Map(), { club: CLUB }), log = []; const next = () => { const t = performance.now(), r = job.next(); log.push([r.done ? '끝' : r.value, +(performance.now() - t).toFixed(1)]); if (!r.done) return requestAnimationFrame(next); world = r.value; sky.bind(world); $('load').hidden = true; let tri = 0, n = 0; world.root.traverse((o) => { if (o.isMesh) { const g = o.geometry; tri += ((g.index ? g.index.count : g.attributes.position.count) / 3) * (o.count ?? 1); n++; } }); window.__village = { sky, log, tri: Math.round(tri), meshes: n, cam, orbit, st, ren, scene, setMode, setView, world, club, step, keys, music, now: clubNow, setBeat: (b, m = null) => { fixed = b; only = m; }, get mode() { return mode; }, drive: (d) => { dist = d; } }; }; next(); }
+if (q.get('pair')) import('./comparePage.js').then((m) => m.run({ scene, cam, orbit, ren, sun, snow, nav: $('nav') })); else { const job = buildWinterVillage(scene, null, new Map()), log = []; const next = () => { const t = performance.now(), r = job.next(); log.push([r.done ? '끝' : r.value, +(performance.now() - t).toFixed(1)]); if (!r.done) return requestAnimationFrame(next); world = r.value; sky.bind(world); $('load').hidden = true; let tri = 0, n = 0; world.root.traverse((o) => { if (o.isMesh) { const g = o.geometry; tri += ((g.index ? g.index.count : g.attributes.position.count) / 3) * (o.count ?? 1); n++; } }); window.__village = { sky, log, tri: Math.round(tri), meshes: n, cam, orbit, st, ren, scene, setMode, setView, world, club, step, keys, music, now: clubNow, setBeat: (b, m = null) => { fixed = b; only = m; }, get mode() { return mode; }, drive: (d) => { dist = d; } }; }; next(); }
 if (!q.get('pair')) setView(VIEWS[q.get('v')] ? q.get('v') : 'all'); requestAnimationFrame(loop);

@@ -14,7 +14,7 @@ import { FAR_ROAD, farBridgeAt, farGate } from './farVillage.js';
 import { PARK_K, rideCar } from './carMesh.js';
 import { createSeat } from './carSeat.js';
 import { adiff, bend, fwd, makeRun } from './roadNet.js';
-import { CROSS, SHAPE, MIST_IN, MIST_OUT, camPull, createHaze, crossCam, onNextDraw, snapCar } from './crossing.js';
+import { SHAPE, MIST_IN, MIST_OUT, camPull, createHaze, crossCam, onNextDraw, snapCar } from './crossing.js';
 
 const K = PARK_K, G = ISLAND_BUILDINGS.garage, Z = FAR_ROAD.z, GATE_X = ISLAND.x0 + 0.4;
 const [IN_X, IN_Z] = toWorld(G, -0.3, 0.35), DOOR_X = toWorld(G, 0, 2.2)[0], TURN_X = -52.2; // 차고 안 차 자리 · 셔터 · 돌아 나가는 자리
@@ -24,7 +24,7 @@ const ASIDE = [[0, 0], [1.3, 0.5], [0.1, 1.4], [1.5, 1.9], [0.4, 2.8]], NEXT = 0
 export const homeSpot = (s = 0) => { const a = ASIDE[s] || ASIDE[4]; return { p: [OUT_PATH[3][0] + a[0], OUT_PATH[3][1] + a[1]], yaw: -1.05 }; };
 const HOP = 0.38, WALK = 4.2; // 내리는 시간 · 걷는 빠르기
 let shutNo = 0; // 셔터 내리는 중 (새로 출발하면 그만둠)
-const FAST = CROSS ? { out: 11, in: 11 } : { out: 8.5, in: 8 }, FAR_X = CROSS ? { out: -100, in: -73 } : { out: -100, in: -76 }, MIST_X = -57; // MIST_X = 여기부터 안개가 짙어짐 · 빠르기 m/초 · 떠날 때 달리는 끝(그 전에 막이 덮음) · 돌아올 때 나타나는 곳
+const FAST = { out: 11, in: 11 }, FAR_X = { out: -100, in: -73 }, MIST_X = -57; // MIST_X = 여기부터 안개가 짙어짐 · 빠르기 m/초 · 떠날 때 달리는 끝(그 전에 막이 덮음) · 돌아올 때 나타나는 곳
 const EYE = [-46.6, 3.1, -0.9]; // 차고 앞을 보는 자리 (길 건너)
 const ss = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); }, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -35,19 +35,19 @@ export function plazaTrip({ way, id, look, seat: mySeat = 0, pals = [], onEnd })
   const cast = [{ c: (me ||= makeCharacter('#e0333c')), look, s: mySeat }, ...pals.filter((q) => q.s !== mySeat && q.s <= car.seats).map((q, i) => ({ c: (extras[i] ||= makeCharacter('#3c7be0')), look: q.look || {}, s: q.s }))];
   view.root.add(car.g); for (const q of cast) { applyLook(q.c, q.look); q.c.group.traverse((o) => { if (o.isMesh) o.castShadow = false; }); q.c.setTag?.(null); view.root.add(q.c.group); q.S = createSeat(q.c); q.S.on(car, q.s); q.foot = null; }
   const groups = [car.g, ...cast.map((q) => q.c.group)], show = (on) => { for (const g of groups) g.visible = on; };
-  const haze = CROSS ? createHaze(world.scene, SHAPE.plaza, [-1, 0, -GATE_X], () => groups) : null; let mist = out ? 0 : 1;
+  const haze = createHaze(world.scene, SHAPE.plaza, [-1, 0, -GATE_X], () => groups); let mist = out ? 0 : 1;
   // 뒷바퀴 자리 길: 차고 안 ↔ 앞으로 나와 반 바퀴 ↔ 다리
-  const deck = []; for (let x = TURN_X - 2; x > FAR_X[way]; x -= 2) deck.push([x, farBridgeAt(x)[2] + (CROSS ? (out ? 1 : -1) * SHAPE.plaza[0] * ss((-59 - x) / 7) : 0)]); // 다리에선 오른쪽 차선으로 (중앙선을 밟지 않게)
+  const deck = []; for (let x = TURN_X - 2; x > FAR_X[way]; x -= 2) deck.push([x, farBridgeAt(x)[2] + (out ? 1 : -1) * SHAPE.plaza[0] * ss((-59 - x) / 7)]); // 다리에선 오른쪽 차선으로 (중앙선을 밟지 않게)
   const pts = out ? [[IN_X - wb / 2, IN_Z], [TURN_X - 1, IN_Z], ...bend([TURN_X, IN_Z], [1, 0], [TURN_X, Z], [-1, 0], 3.6), ...deck]
     : [...deck.reverse(), ...bend([TURN_X, Z], [1, 0], [TURN_X, IN_Z], [-1, 0], 3.6), [IN_X + wb / 2, IN_Z]];
-  const run = makeRun(pts, { max: FAST[way], v0: out ? 0 : CROSS ? 10 : 7, vEnd: out ? FAST.out : 0, side: CROSS ? 9 : 6.8, acc: CROSS ? 8 : 5, dec: CROSS ? 9 : 6 });
+  const run = makeRun(pts, { max: FAST[way], v0: out ? 0 : 10, vEnd: out ? FAST.out : 0, side: 9, acc: 8, dec: 9 });
   const hud = document.createElement('div'); hud.id = 'trip-skip'; hud.textContent = '아무 데나 누르면 건너뛰기';
   let p = run.at(0), v = 0, y = 0, tip = 0, spin = 0, lean = 0, turn = 0, gate = out ? 0 : 1, shut = out ? 0 : 1, t = 0, last = 0, eng = null, going = false, over = false, dead = false;
   const eye = new THREE.Vector3(), aim = new THREE.Vector3(), from = { pos: cam.position.clone(), look: view.camLook(), fov: cam.fov }, v3 = new THREE.Vector3();
   const ground = (x) => (x < GATE_X ? farBridgeAt(x)[1] : 0.05) + (x > IN_X - 3 && Math.abs(p.z - IN_Z) < 1 ? 0.13 * ss((DOOR_X + 0.4 - x) / 0.5) : 0);
   function end(why) { if (over) return; over = true; hud.remove(); removeEventListener('pointerdown', skip, true); removeEventListener('keydown', skip, true); onEnd(why); }
   const HOLD = /^(Key[WASD]|Arrow|Space|Shift|Control|Alt|Meta)/; // 몰고 오던 손: 운전 키와 누르고 있던 키는 건너뛰기가 아님
-  function skip(e) { if (e.type === 'keydown' && (e.repeat || HOLD.test(e.code))) return; if (t < 0.4 || e.target?.closest?.('#qm, #rm')) return; e.preventDefault?.(); e.stopPropagation?.(); end(out ? (CROSS ? 'skip' : 'gone') : 'home'); }
+  function skip(e) { if (e.type === 'keydown' && (e.repeat || HOLD.test(e.code))) return; if (t < 0.4 || e.target?.closest?.('#qm, #rm')) return; e.preventDefault?.(); e.stopPropagation?.(); end(out ? 'skip' : 'home'); }
   function pose() {
     const f = fwd(p.yaw), x1 = p.x + f[0] * wb, y0 = ground(p.x), y1 = ground(x1); y = (y0 + y1) / 2; tip = Math.atan2(y1 - y0, wb);
     const g = car.g; g.position.set(p.x + (f[0] * wb) / 2, y, p.z + (f[1] * wb) / 2); g.rotation.set(tip, p.yaw, 0); g.scale.setScalar(K);
@@ -81,15 +81,15 @@ export function plazaTrip({ way, id, look, seat: mySeat = 0, pals = [], onEnd })
     if (dead) return;
     const now = performance.now() / 1000, dt = Math.min(0.1, now - (last || now)); last = now;
     if (going) t += dt;
-    const roll = going && t > (out ? (CROSS ? 0.4 : 0.55) : 0); // 떠날 땐 셔터가 먼저 올라감
+    const roll = going && t > (out ? 0.4 : 0); // 떠날 땐 셔터가 먼저 올라감
     for (let left = roll ? dt : 0; left > 1e-5; left -= 1 / 60) { const d = Math.min(left, 1 / 60), q = run.step(d), dy = adiff(q.yaw, p.yaw); if (q.v > 0.05) turn += (clamp(Math.atan((wb * dy) / (q.v * d)), -0.66, 0.66) - turn) * (1 - Math.exp(-d * 9)); p = q; v = q.v; spin -= (v * d) / (car.wr * K); }
     if (!out && run.left < 0.05) { walkOut(dt); return; }
     lean += (clamp((v * v * Math.tan(turn)) / wb, -8, 8) * 0.009 - lean) * (1 - Math.exp(-dt * 6));
     const up = out ? p.x < TURN_X + 3 && p.z > IN_Z + 1.5 : p.x < GATE_X + 4, open = p.x > IN_X - 3 && Math.abs(p.z - IN_Z) < 1.6 && !over; // 🚧 차단기 · 셔터
     gate = clamp(gate + (up ? dt / 0.75 : -dt / 0.8), 0, 1); farGate.set(gate); shut = clamp(shut + (open || !out ? dt / 0.5 : -dt / 0.7), 0, 1); if (islandGarage.shutter) islandGarage.shutter.position.y = 0.5 * ss(shut);
     car.night(farGate.night.value); car.brake(!out && p.x > -58 && v < 5); eng?.set(Math.min(1, v / 12), roll && out ? 0.5 : 0);
-    pose(); shoot(dt, !eye.lengthSq()); if (haze) { mist = clamp(mist + (out ? (p.x < MIST_X ? dt / MIST_IN : 0) : going ? -dt / MIST_OUT : 0), 0, 1); haze.set(mist, farGate.night.value); crossCam(cam, car.g, camPull(mist)); }
-    if ((out && run.left < 0.05) || (out && (haze ? mist >= 1 : p.x < GATE_X - 3.5))) end(out ? 'gone' : 'home');
+    pose(); shoot(dt, !eye.lengthSq()); mist = clamp(mist + (out ? (p.x < MIST_X ? dt / MIST_IN : 0) : going ? -dt / MIST_OUT : 0), 0, 1); haze.set(mist, farGate.night.value); crossCam(cam, car.g, camPull(mist));
+    if ((out && run.left < 0.05) || (out && mist >= 1)) end(out ? 'gone' : 'home');
   }
   p = { ...p, yaw: out ? -Math.PI / 2 : run.at(0).yaw }; pose(); // 준비: 그림(셰이더)을 미리 데워 둠
   if (out) { show(false); world.renderer?.compileAsync?.(view.root, cam, world.scene).catch(() => {}); }
@@ -101,14 +101,14 @@ export function plazaTrip({ way, id, look, seat: mySeat = 0, pals = [], onEnd })
       from.pos.copy(cam.position); from.look.copy(view.camLook()); from.fov = cam.fov; view.setCamOff(true);
       document.body.append(hud); addEventListener('pointerdown', skip, true); addEventListener('keydown', skip, true);
     },
-    hold() { view.setCamOff(true); if (islandGarage.car) islandGarage.car.visible = false; }, // 돌아올 때 눈보라 뒤에서 첫 자리에 세워 둠
+    hold() { view.setCamOff(true); if (islandGarage.car) islandGarage.car.visible = false; }, // 돌아올 때 안개 뒤에서 첫 자리에 세워 둠
     get going() { return going; }, snap: () => snapCar(world.renderer, world.scene, cam, groups, (grab) => onNextDraw(world.renderer, world.scene, cam, grab)),
     get night() { return farGate.night.value; },
     cut() { end('cut'); },
     // 치우고 광장 카메라로 (blend = 지금 자리에서 부드럽게 넘어감)
     dispose(blend) {
       if (dead) return; dead = true; if (!over) { over = true; hud.remove(); removeEventListener('pointerdown', skip, true); removeEventListener('keydown', skip, true); }
-      eng?.stop(); haze?.dispose(); for (const q of cast) { if (!q.foot) q.S.off(0); q.c.body.position.y = 0; q.c.body.rotation.set(0, 0, 0); q.S.dispose(); q.c.group.removeFromParent(); } car.dispose(); farGate.set(0);
+      eng?.stop(); haze.dispose(); for (const q of cast) { if (!q.foot) q.S.off(0); q.c.body.position.y = 0; q.c.body.rotation.set(0, 0, 0); q.S.dispose(); q.c.group.removeFromParent(); } car.dispose(); farGate.set(0);
       const S = islandGarage.shutter, no = ++shutNo; if (S) { if (out0 < 0) S.position.y = 0; else { let k = shut, l = performance.now(); const down = (n) => { if (no !== shutNo) return; k = Math.max(0, k - (n - l) / 700); l = n; S.position.y = 0.5 * ss(k); if (k > 0) requestAnimationFrame(down); }; requestAnimationFrame(down); } } // 걸어 나온 뒤엔 셔터가 스르륵 내려감
       if (islandGarage.car) islandGarage.car.visible = true;
       if (blend) view.blendFrom(cam.position, aim, cam.fov, 0.9); view.setCamOff(false);
