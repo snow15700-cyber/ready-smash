@@ -591,7 +591,7 @@ export function createPlazaView(world, handlers) {
       if (e.buttons & 2) turnBy(dx, dy);
       return;
     }
-    if (!p) { const h = pick(e.clientX, e.clientY); canvas.style.cursor = h && !h.ground ? 'pointer' : ''; return; }
+    if (!p) { const h = pick(e.clientX, e.clientY); canvas.style.cursor = h && (!h.ground || handlers.hot?.(h.ground)) ? 'pointer' : ''; return; }
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
     p.x = e.clientX; p.y = e.clientY;
     if (Math.hypot(p.x - p.x0, p.y - p.y0) > TOUCH_SLOP) p.moved = true;
@@ -622,7 +622,10 @@ export function createPlazaView(world, handlers) {
     ptrs.delete(e.pointerId);
     if (p.grab) { grab?.up(e); return; }
     if (!active() || p.moved || p.btn !== 0 || performance.now() - p.t0 > 900) return;
-    const h = pick(e.clientX, e.clientY);
+    act(pick(e.clientX, e.clientY));
+  };
+  // 누른 것 하기 (낚시 화면이 자기 누름을 광장에 넘길 때도 씀 — view.tap)
+  const act = (h) => {
     if (h?.extra) h.extra.click();
     else if (h?.shop) handlers.onShop?.(h.shop);
     else if (h?.spot) handlers.onSpot?.(h.spot, h.at);
@@ -668,6 +671,8 @@ export function createPlazaView(world, handlers) {
     isFirstPerson: () => cam.fp,
     onPov(fn) { cam.onPov = fn; fn?.(cam.fp); },
     pick,
+    tap(px, py) { act(pick(px, py)); }, // 화면의 그 점을 누른 것처럼
+    walkable: (x, z) => x >= PLAZA.minX && x <= PLAZA.maxX && z >= PLAZA.minZ && z <= PLAZA.maxZ && !inside([x, z]), // 거기 설 수 있나
     setVisible(on) {
       root.visible = on;
       canvas.style.touchAction = on ? 'none' : '';

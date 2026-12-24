@@ -219,6 +219,21 @@
 
 ---
 
+## 🪩 얼음 클럽 (12/23 — `iceclub.md`, ✅ 분위기 = 얼음 디스코)
+- 2단계(스탠딩 미러볼·DJ 자리·스피커)의 목표 그림. 지금 마을과 그림체를 맞추려면 `ref/home/winter-step4-1222.jpg`를 같이 붙이고 앞에 `in the same art style as the attached image, `를 덧붙이기.
+- 공통 꼬리말의 `bright cheerful daylight` → `cozy blue winter night with colorful party lights, scene still clearly readable`
+- 파일: `docs/dev/ref/home/I-1-ice-disco.jpg`처럼 올리기.
+
+### I-1. 얼음 디스코
+`An open-air round frozen lake in the middle of a cozy snowy village at night turned into an ice disco, a small carved-ice DJ booth in the center with a chubby penguin DJ wearing headphones, a standing mirror ball on a tripod floor stand next to the booth, plain natural ice floor without any glowing tiles, one group of four big chubby penguins and one group of five small fluffy gray baby penguins wandering, dancing and belly-sliding on the ice, some with bow ties, sunglasses and beanies, two small red hockey goals on the far side, two chunky speakers, string lights on wooden poles around the lake, a few chubby round-headed toy figure characters dancing on the ice, warm lit houses in the background`
+
+### 고른 그림 (얼음 클럽)
+| 컷 | 파일 | 고른 까닭 |
+|---|---|---|
+| I-1 | (아직) | |
+
+---
+
 ## 나중 단계 (그 단계 시작할 때 프롬프트를 여기에 채움)
 - **1단계 👕 옷 세트**: 기존 '탁구 색 + 유리' 화면 안의 칸 3개라 그림은 **필요 없음**(원하면 화면 시안 스크린샷으로 고르기).
 - **2-2단계 🚗 차고 → 집 컷신**: 콘티 그림 5~6장(차고 문 열림 · 광장을 빠져나감 · 짧은 길 · 집 앞 도착 · 다 같이 내림).

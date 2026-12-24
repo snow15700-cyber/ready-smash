@@ -38,7 +38,7 @@ const LINK = (() => {
         start() { seq++; lines([]); document.body.classList.remove('ended'); run = play && me() && api.storyStart ? ask(() => api.storyStart()) : null; },
         async finish(n, hits) {
             if (!play) return;
-            document.body.classList.add('ended'); const id = seq, seen = keep(n), left = l => `본 엔딩 ${l.length}/4`;
+            const id = seq, seen = keep(n), left = l => `본 엔딩 ${l.length}/4`;
             if (!me()) { lines([left(seen), '로그인하면 처음 보는 엔딩마다 코인과 칭호를 받아요']); hints(seen); return; }
             lines([left(seen)]);
             const r0 = await run, r = r0 && r0.run ? await ask(() => api.storyFinish(r0.run, n, hits)) : null;

@@ -1,6 +1,6 @@
 # 계정·전적·랭킹·코인·부정 방지·업적·미션
 
-> **지금 모습만**(11/27 정리). 서버 SQL `01`~`40` 진짜 Supabase에 모두 실행됨. 새 SQL은 `41_...sql`부터(`sql-to-run.md`).
+> **지금 모습만**(11/27 정리). 서버 SQL `01`~`40` 진짜 Supabase에 모두 실행됨. 그 뒤 실행 여부·다음 번호는 `sql-to-run.md` 맨 위.
 > 서버 규칙을 바꾸면 로컬 가짜 서버(`src/localServer.js`, 브라우저 localStorage `smash-local-db`)도 같은 규칙으로.
 
 ## 1. PIN 계정

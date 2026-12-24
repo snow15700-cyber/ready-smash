@@ -656,25 +656,33 @@ export function syncServerClock() {
     srvSyncing = null; return srvSynced;
   })());
 }
-export async function fishCast(x, aim, power, rain, z) {
+// alive() = 아직 그 던지기를 기다리는 중인가 (그만뒀으면 다시 안 물어봄)
+export async function fishCast(x, aim, power, rain, z, alive = () => true) {
   if (!account.loggedIn) return null;
   const args = { p_token: token(), p_x: x, p_z: z ?? null, p_aim: aim, p_power: power, p_rain: !!rain };
   let r = await call('pingpong_fish_cast', args);
   // 연결이 잠깐 끊겨 답을 못 받으면 두 번 더 물어봄 (12/3: 답이 없으면 이 브라우저가 대신 뽑아서 서버 도감·가방에 안 남던 것)
   for (let i = 0; i < 2 && r.status === 'error'; i++) { await new Promise((ok) => setTimeout(ok, 700)); r = await call('pingpong_fish_cast', args); }
+  // 바로 앞에 던지고 5초가 안 지났으면(86 쿨다운) 남은 만큼 기다렸다 다시 — 톡 눌러 바로 다시 던질 수 있게 된 뒤로 자주 걸림. 그동안 화면은 입질을 기다리는 모습
+  for (let i = 0; i < 2 && r.status === 'too_soon'; i++) {
+    await new Promise((ok) => setTimeout(ok, Math.min(5, Math.max(0.2, +r.wait || 1)) * 1000 + 60));
+    if (!alive()) return null;
+    r = await call('pingpong_fish_cast', args);
+  }
   return r.status === 'ok' ? r.cast : null;
 }
 // 잡았다/놓쳤다. 결과 { status, caught, coins, bonus, capped, first, rec, best, big, pieces, new: [{id, coins}], player }
 // q = 품질 별 0~3 (41_fish_quality.sql). 41을 아직 안 돌린 서버면 별 없이 한 번 더 (가방엔 ★로)
 export async function fishFinish(castId, ok, perfect, q = null) {
   if (!account.loggedIn || !castId) return { status: 'guest' };
-  const args = { p_token: token(), p_cast: castId, p_ok: !!ok, p_perfect: !!perfect };
-  let r = await call('pingpong_fish_finish', q == null ? args : { ...args, p_q: q });
-  if (r.status === 'error' && q != null && ONLINE) r = await call('pingpong_fish_finish', args);
+  // _ws = 가방이 꽉 차 저절로 팔리면 도매가로 (153). 153 전 서버엔 없어서 오류 → 옛 것으로(시세로 팔림)
+  const args = { p_token: token(), p_cast: castId, p_ok: !!ok, p_perfect: !!perfect, ...(q == null ? {} : { p_q: q }) };
+  let r = await call('pingpong_fish_finish_ws', args);
+  if (r.status === 'error' && ONLINE) r = await call('pingpong_fish_finish', args);
   // 그래도 연결 오류면 잠깐 뒤 한 번 더. 'no_cast'면 앞의 것이 사실 서버에 닿았던 것 → 가방만 다시 받고 'unsure'
   if (r.status === 'error' && ONLINE) {
     await new Promise((ok) => setTimeout(ok, 1500));
-    r = await call('pingpong_fish_finish', q == null ? args : { ...args, p_q: q });
+    r = await call('pingpong_fish_finish', args);
     if (r.status === 'no_cast') { await fishBagLoad(); return { status: 'unsure' }; }
   }
   if (r.player) account.player = { ...EMPTY_STATS, ...r.player };
@@ -734,6 +742,16 @@ export async function fishSell(id = null, q = null) {
 export async function fishSellOne(one, id = null, q = null) {
   if (!account.loggedIn) return { status: 'guest' };
   const r = await call('pingpong_fish_sell_one', one != null ? { p_token: token(), p_id: one } : { p_token: token(), p_fish: id, p_q: q });
+  if (r.player) account.player = { ...EMPTY_STATS, ...r.player };
+  if (Array.isArray(r.bag)) account.fishBag = r.bag;
+  setFishDay(r);
+  return r;
+}
+// 🎒 가방에서 도매가로 팔기 (153_fish_wholesale.sql): id = 종류 또는 null(모두) · n = 몇 마리(별 적은 것부터) 또는 null(다)
+// 결과 { status: ok | capped | empty, coins, sold: [{ id, q, n, price }], kept, bag }
+export async function fishWholesale(id = null, n = null) {
+  if (!account.loggedIn) return { status: 'guest' };
+  const r = await call('pingpong_fish_wholesale', { p_token: token(), p_fish: id, p_n: n });
   if (r.player) account.player = { ...EMPTY_STATS, ...r.player };
   if (Array.isArray(r.bag)) account.fishBag = r.bag;
   setFishDay(r);

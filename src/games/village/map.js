@@ -40,13 +40,13 @@ for (const [id, pts] of Object.entries(ROADS)) for (let i = 0; i < pts.length - 
   const A = pts[i], B = pts[i + 1], k = `${Math.floor((A[0] + B[0]) / 2 / CELL)},${Math.floor((A[1] + B[1]) / 2 / CELL)}`;
   if (!grid.has(k)) grid.set(k, []); grid.get(k).push([id, A, B]);
 }
-export function nearRoad(x, z, skip) { // → { d, y, id } (약 16m 안만, 없으면 null)
+export function nearRoad(x, z, skip) { // → { d, y, id, A, B, x, z } (약 16m 안만, 없으면 null)
   const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL); let best = null;
   for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (const [id, A, B] of grid.get(`${cx + i},${cz + j}`) || []) {
     if (id === skip) continue;
     const dx = B[0] - A[0], dz = B[1] - A[1], t = clamp01(((x - A[0]) * dx + (z - A[1]) * dz) / (dx * dx + dz * dz || 1));
     const d = Math.hypot(x - A[0] - dx * t, z - A[1] - dz * t);
-    if (!best || d < best.d) best = { d, y: A[2] + (B[2] - A[2]) * t, id };
+    if (!best || d < best.d) best = { d, y: A[2] + (B[2] - A[2]) * t, id, A, B, x: A[0] + dx * t, z: A[1] + dz * t }; // A·B = 가장 가까운 길 조각, x·z = 그 위의 점
   }
   return best;
 }
@@ -71,6 +71,8 @@ export const SPOTS = {
   view: { x: 0, z: -120, name: '전망대' },
   snow: { x: 24, z: 46, rot: Math.atan2(-24, -46), name: '눈사람 마당' }, // 앞(+z) = 호수 쪽
 };
+// 🅿️ 집 없는 사람·손님이 차를 세우는 작은 주차장 (마을 문 안쪽 서쪽, 26장 2단계): 틀 +z = 광장 길 쪽 · slot = 내 차 칸(차고 틀처럼 차는 x −0.3), gar = 내려서 서는 곳
+export const PARKING = { x: -9.6, z: 40.6, rot: 90 * D, w: 6.6, z0: -1.7, z1: 5, slot: [-1.25, 0.5], gar: [0.1, 1.4] };
 export const shoreZ = (x) => 68 + 4 * Math.sin(x * 0.045) + 2 * Math.sin(x * 0.11 + 1);
 
 /* ── 높이: 층 땅 + 뒷산 + 눈썰매 언덕 + 바다, 길 둘레는 길 높이에 맞춰 평평하게 */

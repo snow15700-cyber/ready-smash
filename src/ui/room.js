@@ -25,10 +25,14 @@ export let room = null;
    자리·준비는 광장 명단에서 모든 PC가 같은 규칙으로 정한다 (src/ui/plaza.js). 모두 준비되면 선수마다
    이 경기 채널(pingpong-room-XXXX, XXXX = 방장이 광장 명단에 올려 둔 코드)에 들어온다.
    방장(그 탁구대에 처음 선 사람)은 선수가 다 들어오면 'go' → 지금 경기 화면(방장 배경). 끝나면 채널을 나가 광장으로.
-   경기 중 주고받는 것(ping/pong·go·ev·in·skip)은 예전 방과 똑같다 → 선수 부담 그대로.
+   경기 중 주고받는 것: ping/pong(시계, pingHost)·go·ev·in·skip.
    선수끼리는 WebRTC 직접 연결로도 같이 보낸다 (net.js joinRoom rtc, 먼저 온 것만 씀 — 이 파일의 처리는 그대로) */
 export const myId = Math.random().toString(36).slice(2, 10);
 export const TEAM_NAME = ['A팀', 'B팀'];
+// ⏱️ 참가자 → 방장 시계 맞추기(ping/pong), 서버 메시지 아끼기 (12/23, gameplay.md 6장)
+// 처음 PING_WARM번(약 8초, 경기 소개 동안)은 두 길 모두로 자주 → 그 뒤엔 직접 길로만(서버 0건).
+// 직접 길이 없거나 DIRECT_OK초 동안 답이 없으면 서버 길로 PING_SLOW번에 한 번(2.8초)
+const PING_EVERY = 700, PING_WARM = 12, PING_SLOW = 4, DIRECT_OK = 3;
 const GO_WAIT = 9000; // 이 시간 안에 경기가 시작되지 않으면 광장으로 (상대 PC가 못 들어옴 등)
 // 광장이 정하는 일 (plaza.js가 연결): onEnd(끝난 방, why) · onResult(방) — 코인 정산이 늦게 올 때
 export const roomHooks = { onEnd: null, onResult: null };
@@ -43,7 +47,7 @@ export function enterTable(code, host, mode, t, players, h2h = {}) {
     code, host, me, mode, pt: t, want: players, members: [], hostM: host ? me : null,
     inGame: false, players: null, result: '',
     h2h: { ...h2h }, // 상대 pid → { wins, losses } (1v1 상대 전적, 광장에서 미리 불러 둠)
-    pings: [], pingN: 0, offset: 0, timer: 0,
+    pings: [], pingN: 0, dirAt: -9e9, offset: 0, timer: 0, // dirAt: 직접 길로 답을 받은 마지막 시각
     lag: {}, // 방장: 참가자 id → 그 PC까지 소식이 가는 시간(초, 편도). 참가자가 ping에 실어 보냄 (match.js RECV_LAG_MAX)
   };
   const r0 = room;
@@ -57,13 +61,19 @@ export function enterTable(code, host, mode, t, players, h2h = {}) {
   netPill(useRtc ? { n: 0, of: 0 } : null);
   crowdJoin(code); // 관중석 채널: 선수는 듣기만 (관중 수·응원)
   // 참가자 PC: 방장과 시계 맞추기
-  room.timer = setInterval(() => {
-    if (!room || room.host || !room.hostM) return;
-    room.link.send({ k: 'ping', n: ++room.pingN, t1: performance.now() / 1000, from: myId, to: room.hostM.id, lat: typicalLag() });
-  }, 700);
+  room.timer = setInterval(pingHost, PING_EVERY);
   room.goWait = setTimeout(() => { if (room === r0 && !room.inGame) endRoom('timeout', '상대와 연결하지 못했어요. 다시 준비해 주세요'); }, GO_WAIT);
   announceRoom();
   return true;
+}
+
+function pingHost() {
+  if (!room || room.host || !room.hostM) return;
+  const now = performance.now() / 1000, n = ++room.pingN, to = room.hostM.id;
+  const m = { k: 'ping', n, t1: now, from: myId, to, lat: typicalLag() };
+  if (n <= PING_WARM) { room.link.send(m); return; }
+  const direct = room.link.sendTo(to, { ...m, d: 1 }); // d = 직접 길로만 묻고 답하기
+  if (!(direct && now - room.dirAt < DIRECT_OK) && n % PING_SLOW === 0) room.link.send(m);
 }
 
 export function leaveRoom() {
@@ -149,14 +159,22 @@ function onRoomMsg(m) {
     case 'skip': // 경기 전 연출 건너뛰기 (선수 모두가 누르면 넘어감)
       addSkip(m.from);
       break;
-    case 'ping':
-      if (room.host && typeof m.lat === 'number') room.lag[m.from] = Math.min(1, Math.max(0, m.lat));
-      if (room.host) room.link.send({ k: 'pong', n: m.n, t1: m.t1, th: performance.now() / 1000, to: m.from });
+    case 'ping': {
+      if (!room.host) break;
+      if (typeof m.lat === 'number') room.lag[m.from] = Math.min(1, Math.max(0, m.lat));
+      const pong = { k: 'pong', n: m.n, t1: m.t1, th: performance.now() / 1000, to: m.from };
+      if (m.d) room.link.sendTo(m.from, { ...pong, d: 1 }); // 직접 길로 온 것은 직접 길로만 답함
+      else room.link.send(pong);
       break;
+    }
     case 'pong': {
       const now = performance.now() / 1000;
       const rtt = now - m.t1;
-      room.pings.push({ rtt, off: m.th + rtt / 2 - now });
+      if (m.d) {
+        if (rtt > 1) break; // 직접 길이 잠깐 막혔다 한꺼번에 풀린 옛 답 → 지연 계산에 안 넣음
+        room.dirAt = now;
+      }
+      room.pings.push({ rtt, off: m.th + rtt / 2 - now, at: now });
       if (room.pings.length > 12) room.pings.shift();
       const best = room.pings.reduce((a, b) => (b.rtt < a.rtt ? b : a));
       room.offset = best.off;
@@ -259,7 +277,7 @@ function startOnline(mode, players) {
     },
     emit: (ev) => {
       if (game) game.onEvent(ev);
-      if (room) room.link.send({ k: 'ev', ev });
+      if (room) room.link.send({ k: 'ev', ev, th: performance.now() / 1000 }); // th = 보낸 시각 (관전 시계 맞추기, plazaBubble.js)
       if (room && ev.type === 'point') { room.score = ev.score; announceRoom(); } // 로비 방 목록의 점수
     },
   }));
@@ -305,7 +323,9 @@ function netPill(d) {
 // 가장 빠른 값이 아니라 '보통 느린 쪽'을 써서 와이파이가 들쭉날쭉해도 공이 늦게 나타나지 않게
 function typicalLag() {
   if (!room.pings.length) return 0;
-  const r = room.pings.map((p) => p.rtt).sort((a, b) => a - b);
+  // 서버 길로 천천히(2.8초마다) 물을 땐 12개가 34초치라 너무 옛것 → 최근 것(약 6개)만. 0.7초마다면 12개 모두(예전 그대로)
+  const now = performance.now() / 1000, recent = room.pings.filter((p) => now - p.at < (PING_EVERY / 1000) * PING_SLOW * 6 + 1);
+  const r = (recent.length ? recent : room.pings).map((p) => p.rtt).sort((a, b) => a - b);
   return Math.round((r[Math.floor((r.length - 1) * 0.75)] / 2) * 1000) / 1000;
 }
 

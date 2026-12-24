@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TOON } from '../../outfits.js';
-import { ROADS, ROAD, LOTS, SPOTS, STEP_H, LAKE_R, LAKE_Y, BAY_Y, BRIDGE, pol, groundY, nearRoad, shoreZ } from './map.js';
+import { ROADS, ROAD, LOTS, SPOTS, PARKING, STEP_H, LAKE_R, LAKE_Y, BAY_Y, BRIDGE, pol, groundY, nearRoad, shoreZ } from './map.js';
 import { liteHouse, readPlan, GARAGE_DX } from './liteHouse.js';
 import { buildSpots, sledPath, snowman } from './spots.js';
 import { halos } from './sky.js';
@@ -108,7 +108,7 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
     g.setAttribute('color', new THREE.Float32BufferAttribute(a, 3)); mesh(g, landMat, false).position.y = LAKE_Y;
     const b = new THREE.CircleGeometry(700, 48).rotateX(-Math.PI / 2); b.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: b.attributes.position.count }, () => new THREE.Color(C.bay).toArray()).flat(), 3)); const s = mesh(b, landMat, false); s.position.y = BAY_Y;
     root.children.forEach((o) => o.updateMatrix());
-    P.frame(0, LAKE_Y, 0); for (let i = 0; i < 9; i++) { const r = 4 + i * 1.9, a0 = rnd() * 6.28; P.put('civic', new THREE.RingGeometry(r, r + 0.07, 26, 1, a0, 1.2 + rnd() * 2.2).rotateX(-Math.PI / 2), C.bank, (rnd() - 0.5) * 4, 0.02, (rnd() - 0.5) * 4); } // 스케이트 자국
+    P.frame(0, LAKE_Y, 0); for (let i = 0; i < 9; i++) { const r = 4 + i * 1.9, a0 = rnd() * 6.28, w = 1.2 + rnd() * 2.2, x = (rnd() - 0.5) * 4, z = (rnd() - 0.5) * 4; P.put('civic', new THREE.RingGeometry(r, r + 0.07, 26, 1, a0, w).rotateX(-Math.PI / 2), C.bank, x, 0.02, z); } // 스케이트 자국
   }
   yield '얼음';
 
@@ -134,7 +134,7 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
   }
   // 계단 앞·쉼터·전망대로 들어가는 자리도 눈 둔덕을 비움
   for (const r of [35, 54.7, 65, 88, 98]) cuts.push([...pol(r, 0), 2.6]);
-  cuts.push([...pol(35, 103), 3.5], [5, 52, 4], [...pol(35, -113), 3], [...sledPath.at(-1), 2.4]);
+  cuts.push([PARKING.x + 5, PARKING.z, 3.9], [...pol(35, 103), 3.5], [5, 52, 4], [...pol(35, -113), 3], [...sledPath.at(-1), 2.4]);
 
   // 🛣️ 길 + 횡단보도
   for (const [id, pts] of Object.entries(ROADS)) { sweep(P, id === 'plaza' ? 'far' : 'road', id, pts, cuts); if (id === 't1' || id === 'e2') yield '길'; }
@@ -151,18 +151,18 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
   yield '꾸밈';
 
   // 🌉 마을 문 앞 돌다리 → 🏛️ 멀리 광장 (farPlaza.js)
-  const farLamps = [], farNight = { value: 0 }; farBridge(P, C, farLamps, boxes); root.add(farPlaza(farNight));
+  const farLamps = [], farNight = { value: 0 }; const pivot = farBridge(P, C, farLamps, boxes); let bar = null; root.add(farPlaza(farNight));
   // 먼 산 (안개 속)
   P.frame(0, 0, 0); for (let i = 0; i < 15; i++) { const a = 95 + i * 12.2, r = 390 + rnd() * 50, [x, z] = pol(r, a), h = 34 + rnd() * 38; P.put('far', new THREE.ConeGeometry(60 + rnd() * 34, h, 6), 0xcdd6ea, x, h / 2 - 5, z, rnd() * 3); }
   yield '광장';
 
   const at = [0]; for (const g of P.k.get('glow')) at.push(at.at(-1) + g.attributes.position.count); let glowGeo = null;
-  for (const [k, gs] of P.k) { const g = mergeGeometries(gs); if (k === 'glow') glowGeo = g; gs.forEach((q) => q.dispose()); g.computeBoundingSphere(); mesh(g, k === 'glow' ? glowMat : k === 'flame' ? fireMat : mat, k !== 'glow' && k !== 'flame' && k !== 'road', k !== 'glow' && k !== 'flame'); yield '합치기'; }
+  for (const [k, gs] of P.k) { const g = mergeGeometries(gs); if (k === 'glow') glowGeo = g; gs.forEach((q) => q.dispose()); g.computeBoundingSphere(); mesh(g, k === 'glow' ? glowMat : k === 'flame' ? fireMat : mat, k !== 'glow' && k !== 'flame' && k !== 'road', k !== 'glow' && k !== 'flame'); if (k === 'bar') { bar = root.children.at(-1); bar.position.set(...pivot); bar.updateMatrix(); } yield '합치기'; }
 
   // 🌲 나무: 뒷산 숲 + 길가 빈 땅 (땅·길·계단·모이는 곳은 비움)
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), groups = [[], [], [], []];
   const free = (x, z, pad) => { const n = nearRoad(x, z); if (n && n.d < 6.6 + pad) return false; for (const l of LOTS) { const dx = x - l.x, dz = z - l.z, c = Math.cos(l.rot), s = Math.sin(l.rot), lx = dx * c - dz * s, lz = dx * s + dz * c; if (Math.abs(lx) < l.w / 2 + pad && lz < 1 + pad && lz > -l.depth - pad) return false; } if (Math.abs(x) < 4.5 && z < 0) return false; if (Math.hypot(x, z + 120) < 9 || Math.hypot(x, z) < 26 || z > shoreZ(x) - 7) return false; for (const s of [SPOTS.park, SPOTS.snack]) if (Math.hypot(x - s.x, z - s.z) < 8.5) return false; if (Math.hypot(x - SPOTS.snow.x, z - SPOTS.snow.z) < 13) return false; const q = SPOTS.sled, u = q.run * Math.PI / 180; return Math.hypot(x - q.x, z - q.z) > 17 && Math.hypot(x - q.x - Math.sin(u) * 24, z - q.z - Math.cos(u) * 24) > 11 && !sledPath.some((p) => Math.hypot(x - p[0], z - p[1]) < 2.6); };
-  const tree = (x, z, s) => { Q.setFromAxisAngle(UP, rnd() * 6.28); groups[(x > 0 ? 1 : 0) + (z > -60 ? 2 : 0)].push(M.compose(V.set(x, groundY(x, z) - 0.1, z), Q, Sc.set(s, s * (0.9 + rnd() * 0.3), s)).clone()); };
+  const tree = (x, z, s) => { Q.setFromAxisAngle(UP, rnd() * 6.28); M.compose(V.set(x, groundY(x, z) - 0.1, z), Q, Sc.set(s, s * (0.9 + rnd() * 0.3), s)); if (Math.hypot(x - PARKING.x - 1, z - PARKING.z) > 7) groups[(x > 0 ? 1 : 0) + (z > -60 ? 2 : 0)].push(M.clone()); }; // 주차장 자리 나무만 뺌 (다른 나무 자리는 그대로)
   let made = 0; for (let i = 0; i < 6000 && made < 330; i++) { const a = -128 + rnd() * 256, r = (Math.abs(a) < 48 ? 124 : Math.abs(a) < 80 ? 104 : 74) + Math.pow(rnd(), 1.5) * 85, [x, z] = pol(r, a); if (free(x, z, 1)) { tree(x, z, 1.1 + rnd() * 1.1); made++; } }
   for (let i = 0, k = 0; i < 4000 && k < 60; i++) { const [x, z] = pol(36 + rnd() * 70, -140 + rnd() * 280); if (free(x, z, 0.3)) { tree(x, z, 0.75 + rnd() * 0.45); k++; } }
   const pg = pineGeo(); for (const list of groups) { const o = new THREE.InstancedMesh(pg, mat, list.length); list.forEach((m, i) => o.setMatrixAt(i, m)); o.castShadow = true; o.receiveShadow = false; o.computeBoundingSphere(); root.add(o); }
@@ -186,7 +186,8 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
     for (const id of list) if (lit[id]) brighten(col.array, at[lit[id][0]] * 3, at[lit[id][1]] * 3);
     col.needsUpdate = true;
   };
-  return { root, farNight, boxes, setLit, smoke, glow: glowMat, pool: P.poolMesh, halo, home, homeYaw, posts, fronts, myLot: mine?.lot ?? null };
+  const setBar = (t) => { bar.rotation.z = -1.38 * t * t * (3 - 2 * t); bar.updateMatrix(); bar.matrixWorldNeedsUpdate = true; }; // 🚧 다리 차단기: 0 내려짐 · 1 올라감
+  return { root, bar: setBar, farNight, boxes, setLit, smoke, glow: glowMat, pool: P.poolMesh, halo, home, homeYaw, posts, fronts, myLot: mine?.lot ?? null };
 }
 
 export function brighten(a, from = 0, to = a.length) { for (let i = from; i < to; i += 3) { a[i] = a[i] * 1.4 + 0.07; a[i + 1] = a[i + 1] * 1.36 + 0.045; a[i + 2] = a[i + 2] * 1.2; } } // 따뜻한 쪽으로 조금 밝게

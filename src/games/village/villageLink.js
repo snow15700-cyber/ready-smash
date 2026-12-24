@@ -4,6 +4,7 @@
 import { joinVillage } from '../../net.js';
 import { openHomeLink, cleanPos } from '../home/homeVisit.js';
 import { createWalkSender, cleanWalkMsg } from '../home/homeWalk.js';
+import { cleanCar, cleanStand, createCarSender, packStand } from './carLink.js';
 import { cleanSkate, createClock, createSkateSender } from './skateLink.js';
 import { emoteSlots } from '../../items.js';
 
@@ -18,8 +19,9 @@ export function openVillage(o) {
   const clockOf = (id) => { let c = clocks.get(id); if (!c) clocks.set(id, c = createClock()); return c; };
   let lagAt = 0;
   const put = (m) => { if (!LAG) { link?.send(m); return; } const L = link, now = performance.now(); lagAt = Math.max(lagAt + 1, now + LAG * (1 + Math.random() * 0.5)); setTimeout(() => { if (link === L) L?.send(m); }, lagAt - now); };
-  const me = o.me(), walker = createWalkSender(put, VILLAGE_SPEED), skater = createSkateSender(put);
-  const again = () => { walker.reset(); skater.reset(); };
+  const me = o.me(), walker = createWalkSender(put, VILLAGE_SPEED), skater = createSkateSender(put), driver = createCarSender(put);
+  let still = ''; // 마지막으로 알린 '세워 둔 내 차'
+  const again = () => { walker.reset(); skater.reset(); driver.reset(); still = ''; };
   const setPeople = (list) => { people = list; o.view()?.setPeople(list.filter((p) => !o.hidden(p.id)).slice(0, VILLAGE_SHOW), true); o.onCount?.(list.length); };
   function onPeople(list) {
     const was = known, fresh = list.filter((p) => !was.has(p.id));
@@ -31,8 +33,9 @@ export function openVillage(o) {
     if (o.view()?.snow()?.rolling) setTimeout(() => o.view()?.snow()?.again(), 700); // ⛄ 굴리던 눈덩이
     if (o.view()?.sled()?.on) setTimeout(() => o.view()?.sled()?.again(), 600);
     // 내가 막 왔으면 내 자리를 보냄 · 원래 있던 사람들 중에선 한 명(id가 가장 작은 사람)만 모두의 자리를 알려 줌 (PC 시계는 서로 달라서 온 시각으로 안 고름)
-    if (!was.size && performance.now() - openT < 3000) { again(); return; }
-    if (![...was].some((id) => id < me.id && known.has(id))) setTimeout(() => { const l = link && o.view()?.whereAll(me.id); if (l) link.send({ k: 'vs', l }); if (link) { o.view()?.snow()?.welcome(); o.view()?.puck()?.welcome(); o.view()?.train()?.welcome(); } }, 400);
+    if (!was.size && performance.now() - openT < 3000) { again(); o.view()?.pals()?.again(); return; }
+    if (fresh.some((p) => p.id === o.view()?.pals()?.driver)) o.view().pals().again(); // 👥 먼저 와서 기다리던 운전자가 옴
+    if (![...was].some((id) => id < me.id && known.has(id))) setTimeout(() => { const l = link && o.view()?.whereAll(me.id); if (l) link.send({ k: 'vs', l }); if (link) { o.view()?.snow()?.welcome(); o.view()?.puck()?.welcome(); o.view()?.train()?.welcome(); o.view()?.pals()?.welcome(); } }, 400);
   }
   function onMsg(m) {
     const v = o.view(), p = people.find((q) => q.id === m.id);
@@ -40,14 +43,19 @@ export function openVillage(o) {
     if (m.k === 'pk') { const age = clockOf(p.id)(m.t, performance.now(), 'pk'); if (age != null) v.puck()?.onMsg(p.id, m, age); return; } // 🏒 숨긴 사람이 친 퍽도 모두 같게
     if (o.hidden(p.id)) return;
     if (m.k === 'tr') { v.train()?.onMsg(p.id, m); return; } // 🚂 기차놀이
-    if (m.k === 'w' || m.k === 'sk' || m.k === 'p') v.train()?.moved(p.id);
+    if (m.k === 'rd') { v.pals()?.onMsg(p.id, m); return; } // 👥 친구 차에 타고 내림
+    if (m.k === 'w' || m.k === 'sk' || m.k === 'cr' || m.k === 'p') { v.train()?.moved(p.id); v.pals()?.moved(p.id); }
     if (m.k === 'w') { const a = cleanWalkMsg(m, FAR); if (a) v.walkOther('v:' + p.id, a.s, a.p); return; }
     if (m.k === 'sk') { const c = clockOf(p.id), b = cleanSkate(m), age = b && c(m.t, performance.now()); if (b && age != null) v.skateOther('v:' + p.id, b, age); return; } // ⛸️
+    if (m.k === 'cr') { const b = cleanCar(m), age = b && clockOf(p.id)(m.t, performance.now()); if (b && age != null) v.carOther('v:' + p.id, b, age); return; } // 🚗
+    if (m.k === 'cs') { v.standOther('v:' + p.id, cleanStand(m)); return; } // 🚗 길가에 세움
     if (m.k === 'p') { const a = cleanPos(m, FAR); if (a) v.moveOther('v:' + p.id, ...a); return; }
     if (m.k === 'vs' && Array.isArray(m.l)) {
       for (const e of m.l.slice(0, 40)) {
         if (!e || typeof e.i !== 'string' || !v.isFresh('v:' + e.i)) continue; // 아직 자리를 모르는 사람만
         const g = e.g && cleanSkate(e.g); if (g) { v.skateOther('v:' + e.i, g, 60); continue; }
+        const q = e.q && cleanStand(e.q); if (q) v.standOther('v:' + e.i, q);
+        const c = e.r && cleanCar(e.r); if (c) { v.carOther('v:' + e.i, c, 60); continue; }
         const w = Array.isArray(e.p) ? cleanWalkMsg(e, FAR) : null, a = w ? null : cleanPos(e, FAR);
         if (w) v.walkOther('v:' + e.i, w.s, w.p); else if (a) v.moveOther('v:' + e.i, ...a);
       }
@@ -55,24 +63,28 @@ export function openVillage(o) {
     }
     if (m.k === 'sl') { v.sled()?.onMsg('v:' + p.id, m); return; }
     if (m.k === 'sm') { v.snow()?.onMsg('v:' + p.id, m); return; }
-    if (m.k === 'pq') { if (Array.isArray(m.ids) && m.ids.includes(me.id)) { again(); v.train()?.again(); } return; }
+    if (m.k === 'pq') { if (Array.isArray(m.ids) && m.ids.includes(me.id)) { again(); v.train()?.again(); v.pals()?.again(); } return; }
     const now = performance.now(), key = m.k + p.id;
     if (now - (got.get(key) ?? -9e9) < 1300) return;
     if (m.k === 'say') { got.set(key, now); o.onSay?.(p, m); return; }
+    if (m.k === 'hn') { got.set(key, now); v.hornOther('v:' + p.id); return; } // 📣 빵빵 (한 사람이 1.3초에 한 번)
     if (m.k === 'emo' && typeof m.e === 'string' && m.e.length <= 20 && emoteSlots(p.look).includes('emote_' + m.e)) { got.set(key, now); v.emote('v:' + p.id, m.e, true); }
   }
-  const open = () => { if (link || dead) return; known = new Set(); openT = performance.now(); clocks.clear(); again(); o.view()?.snow()?.joined(); o.view()?.puck()?.joined(); o.view()?.train()?.joined(); link = openHomeLink(null, o.me(), { onPeople, onMsg }, (a, b) => joinVillage(o.n, a, b)); };
+  const open = () => { if (link || dead) return; known = new Set(); openT = performance.now(); clocks.clear(); again(); o.view()?.snow()?.joined(); o.view()?.puck()?.joined(); o.view()?.train()?.joined(); o.view()?.pals()?.joined(); link = openHomeLink(null, o.me(), { onPeople, onMsg }, (a, b) => joinVillage(o.n, a, b)); };
   const shut = () => { if (!link) return; const L = link; link = null; L.leave(); setPeople([]); known = new Set(); };
   const onAct = () => { act = performance.now(); if (!link) open(); };
   const EV = ['pointerdown', 'keydown', 'wheel'];
   for (const e of EV) addEventListener(e, onAct, { passive: true, capture: true });
   const timer = setInterval(() => {
     const now = performance.now(), v = o.view();
-    if (document.hidden) { if (!hideT) { const s = link && people.length && v?.walkInfo().skate; if (s) skater.halt(s); } hideT ||= now; if (now - hideT > HIDDEN) shut(); return; }
+    if (document.hidden) { if (!hideT) { const w = link && people.length && v?.walkInfo(); if (w?.skate) skater.halt(w.skate); if (w?.wire) driver.halt(w.wire); } hideT ||= now; if (now - hideT > HIDDEN) shut(); return; }
     if (hideT) { if (now - hideT > HIDDEN) act = now; hideT = 0; if (!link) open(); }
-    if (now - act > IDLE && !v?.walkInfo().moving && !v?.walkInfo().ride) { shut(); return; }
+    if (v?.walkInfo().carried) act = now; // 👥 친구 차가 달리는 동안은 자리 비움 아님
+    if (now - act > IDLE && !v?.walkInfo().moving && (!v?.walkInfo().ride || v.walkInfo().car)) { shut(); return; } // 🚗 차에 앉아만 있는 것은 자리 비움
     if (!v || !link || !people.length) { again(); return; } // 혼자면 안 보냄
-    const w = v.walkInfo(); if (!w.skate) skater.reset(); if (w.skate) { walker.reset(); skater.tick(w.skate, people.length, v.iceOk); } else if (w.ride || w.train) walker.reset(); else walker.tick(w, v.walkAhead, now); // 🛷 썰매 타는 동안은 안 보냄 (sledRide.js가 똑같이 계산) · 🚂 기차 뒷사람도
+    const w = v.walkInfo(); if (!w.skate) skater.reset(); if (!w.wire) driver.reset();
+    if (w.wire) still = ''; else { const m = packStand(w.stand), key = w.stand ? JSON.stringify(m) : ''; if (key !== still) { still = key; put({ k: 'cs', ...m }); } } // 🚗 내린 차 (걷기 소식보다 먼저)
+    if (w.wire) { walker.reset(); driver.tick(w.wire, people.length); } else if (w.skate) { walker.reset(); skater.tick(w.skate, people.length, v.iceOk); } else if (w.ride || w.train) walker.reset(); else walker.tick(w, v.walkAhead, now); // 🛷 썰매 타는 동안은 안 보냄 (sledRide.js가 똑같이 계산) · 🚂 기차 뒷사람도
     if (askT && now > askT) { // 아직 자리를 모르는 사람에게만 (두 번까지)
       const ids = people.filter((p) => v.isFresh('v:' + p.id)).map((p) => p.id).slice(0, 40);
       if (ids.length) link.send({ k: 'pq', ids });

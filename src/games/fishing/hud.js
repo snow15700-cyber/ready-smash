@@ -46,7 +46,7 @@ export function drawHud(g, W, H, { S, TUNE, camera, zoomCam, zoom, caught }) {
   if (S.bubbleNote && S.mode !== 'fight' && S.mode !== 'land') {
     const a = clamp(Math.min(S.bubbleNote.t * 4, (3 - S.bubbleNote.t) * 2), 0, 1);
     g.globalAlpha = a;
-    const txt = S.bubbleNote.mine || !S.bubbleNote.genre ? '🫧 내 앞 바다에 기포가 올라와요! 근처에 던지면 귀한 물고기가 잘 와요' : `🫧 ${GENRE_LABEL[S.bubbleNote.genre]} 자리 바다에 기포가 올라와요`; // 13-3 🫧 어느 자리인지
+    const txt = S.bubbleNote.mine || !S.bubbleNote.genre ? '🫧 내 앞에 기포! 거기까지 꾹 눌러 던져요' : `🫧 ${GENRE_LABEL[S.bubbleNote.genre]} 자리 바다에 기포가 올라와요`; // 13-3 🫧 어느 자리인지
     zoomAt(g, K, W / 2, 0);
     g.font = UI(700, clamp(m * 0.026, 12, 16)); const tw = g.measureText(txt).width + 28;
     glass(g, W / 2 - tw / 2, 58, tw, 34, 17); g.fillStyle = '#bff3ff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, W / 2, 76);
@@ -88,10 +88,10 @@ export function drawHud(g, W, H, { S, TUNE, camera, zoomCam, zoom, caught }) {
       g.restore();
     }
   }
-  // 준비: 떨어질 자리 표시 (누르는 동안 방향·세기를 따라 움직임, 안 누를 때는 가운데 중간에 흐리게)
-  if (S.mode === 'ready') {
+  // 준비: 떨어질 자리 표시 (누르는 동안 방향·세기를 따라 움직임, 안 누를 때는 보는 쪽 중간에 흐리게)
+  if (S.mode === 'ready' && !S.follow) {
     const on = !!S.charge;
-    const L = landingPoint(S.standX, on ? S.aim : 0, on ? S.power : 0.5, S.standZ);
+    const L = landingPoint(S.standX, S.aim, on ? S.power : 0.5, S.standZ);
     const p = proj(new THREE.Vector3(L.x, seaHeight(L.x, L.z, S.now), L.z));
     if (p.ok) {
       const r = (on ? 13 : 9) * u * (1.15 - S.power * 0.35), pulse = 1 + Math.sin(S.now * 6) * 0.08;
@@ -268,13 +268,13 @@ export function drawHud(g, W, H, { S, TUNE, camera, zoomCam, zoom, caught }) {
   // 안내 문구 (아래)
   const E = S.ev;
   const hints = {
-    ready: S.charge ? (S.power >= 1 ? '최대! 놓으면 던져요' : S.charge.key ? '꾹… 오래 누를수록 멀리 · ←→ 방향' : '꾹… 오래 누를수록 멀리 · 좌우로 밀어 방향')
-      : S.hint?.txt || '꾹 눌러 기 모으기 → 떼면 던지기 · 누른 채 좌우로 방향',
+    ready: S.follow ? '' : S.charge ? (S.power >= 1 ? '최대! 놓으면 던져요' : S.charge.key ? '꾹… 오래 누를수록 멀리 · ←→ 방향' : '꾹… 오래 누를수록 멀리 · 누른 쪽으로')
+      : S.hint?.txt || '꾹 눌러 힘 모으기 → 떼면 던지기 · 끌면 둘러보기',
     cast: '',
     wait: S.alertT >= 0 ? '지금!' : E || S.evI >= 0 ? "참기… '!'가 뜨면 누르기" : "기다려요… '!'가 뜨면 누르기",
     fight: S.R && (S.R.rt ?? 0) > S.R.t0 - 2 * S.R.spb ? '원이 닿을 때 누르기 · 박자에 맞춰' : '',
     land: '',
-    result: S.t > 0.7 ? (S.result?.swap && S.result.swap.state !== 'done' ? '넣을지 놓아줄지 골라 주세요' : '눌러서 다시 던지기') : '',
+    result: S.t > 0.7 ? (S.result?.swap && S.result.swap.state !== 'done' ? '넣을지 놓아줄지 골라 주세요' : '꾹 눌러 다시 던지기 · 땅을 톡 누르면 걸어가요') : '',
   };
   const hint = hints[S.mode];
   if (hint) {
@@ -302,6 +302,7 @@ function drawResult(g, W, H, S, u) {
   const a = clamp(S.t * 4, 0, 1), pop = (0.9 + 0.1 * Math.min(1, S.t * 5)) * uiScale(); // 🔍 카드 크기(넣기·놓아주기 단추 자리도 pop으로 따라감)
   const SW = R.ok && R.swap ? 92 : 0; // 61 🎒 바꿔 넣기 물어보기 칸
   const cw = Math.min(340, W - 32), ch = R.ok ? (R.coins != null || R.srvNote ? 356 : 326) + SW : 160;
+  R.card = { x: W / 2 - (cw / 2) * pop, y: H * 0.45 - (ch / 2) * pop, w: cw * pop, h: ch * pop }; // 카드 위를 톡 = 카드 닫기 (session.js onCard)
   g.save(); g.globalAlpha = a; g.translate(W / 2, H * 0.45); g.scale(pop, pop);
   glass(g, -cw / 2, -ch / 2, cw, ch, 24);
   g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -342,7 +343,7 @@ function drawResult(g, W, H, S, u) {
     if (R.coins != null || R.srvNote) { // 서버(로그인)에서 받은 코인
       g.font = UI(800, 14); g.fillStyle = R.srvNote ? '#ff9a9a' : '#ffd23a';
       if (SW) drawSwap(g, W, H, R, cw, ch, pop);
-      else g.fillText(R.srvNote || (c.kind === 'fish' ? (R.bagged ? `🎒 가방에 넣었어요 ${R.bagN}/30 · 🍣 횟집에서 팔아요` : R.capped ? '🎒 가방이 꽉 차고 오늘 판매 한도도 다 차서 놓아줬어요' : `${R.sold ? '🎒 가방이 꽉 차서 바로 팔았어요 · ' : ''}🪙 +${R.coins}코인${R.bonus ? ' (☕ +50%)' : ''}`) : c.kind === 'paddle' ? (R.pieces ? `🧩 조각 +${R.pieces}` : '🎽 옷장에 들어갔어요!') : '🪙 코인 0 (잡동사니)'), 0, ch / 2 - 22);
+      else g.fillText(R.srvNote || (c.kind === 'fish' ? (R.bagged ? `🎒 가방에 넣었어요 ${R.bagN}/30 · 🍣 횟집에서 팔아요` : R.capped ? '🎒 가방이 꽉 차고 오늘 판매 한도도 다 차서 놓아줬어요' : `${R.sold ? `🎒 가방이 꽉 차서 ${R.ws ? '도매가로' : '바로'} 팔았어요 · ` : ''}🪙 +${R.coins}코인${R.bonus ? ' (☕ +50%)' : ''}`) : c.kind === 'paddle' ? (R.pieces ? `🧩 조각 +${R.pieces}` : '🎽 옷장에 들어갔어요!') : '🪙 코인 0 (잡동사니)'), 0, ch / 2 - 22);
     }
   } else {
     g.font = JUA(28); g.fillStyle = '#fff'; g.fillText(R.title, 0, -26);

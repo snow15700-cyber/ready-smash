@@ -101,7 +101,10 @@ const pz = {
   kim: null, callT: {}, invT: new Map(), invGotT: new Map(), kimSeen: new Map(), popFor: null,
   playing: [], playKey: '', playT: 0, nickMem: new Map(), // 👥 경기 중인 선수 (광장 채널 밖, 로비 채널 선수 명단에서) · 광장에서 본 이름 기억
 };
-const view = createPlazaView(world, { onGround: (pt) => walkTo(pt), onShop: goShop, onSpot, onTable, onSeat, onKim, onPerson });
+const view = createPlazaView(world, {
+  onGround: (pt) => { if (!addons().some((a) => a.ground?.(pt))) walkTo(pt); }, // 🎣 바다를 누르면 낚시가 맡음 (콘센트 ground)
+  hot: (pt) => addons().some((a) => a.hot?.(pt)), onShop: goShop, onSpot, onTable, onSeat, onKim, onPerson,
+});
 const povBtn = $('pz-pov');
 if (povBtn) {
   view.onPov((fp) => { povBtn.textContent = fp ? '👁️ 1인칭' : '👁️ 3인칭'; povBtn.classList.toggle('on', fp); });
@@ -116,11 +119,12 @@ const myPid = () => (account.loggedIn ? account.player?.id ?? null : null);
 const inAI = () => game?.mode === 'ai';
 const myInfo = () => ({ id: myId, nick: myNick(), title: myTitle(), titleX: myNemesis(), look: myEquip(), at: pz.at, mob: IS_MOBILE, kim: inAI(), g: account.loggedIn ? 0 : 1 }); // g = 손님 (이름표에 '손님', N-01)
 // 자주 바뀌는 것은 메시지로: 걷기·탁구대 자리·준비·경기 채널 코드·연승·선수 번호
-const myState = () => ({ k: 'st', id: myId, w: pz.myW, seat: pz.seat, rdy: pz.rdy, code: pz.code, st: myStreak(), pid: myPid(), kc: pz.kim, ...addonStates() });
+const myState = () => ({ k: 'st', id: myId, w: keys.outW(), seat: pz.seat, rdy: pz.rdy, code: pz.code, st: myStreak(), pid: myPid(), kc: pz.kim, ...addonStates() });
 // 광장에 붙는 콘텐츠(낚시 등)는 ui/plazaAddons.js의 콘센트로 (cleanup.md 12번). 광장은 이름을 모르고 돌면서 부름
 function addonStates() { const o = {}; for (const a of addons()) if (a.key) o[a.key] = a.state?.() ?? null; return o; }
 function addonCleans(m) { const o = {}; for (const a of addons()) if (a.key) o[a.key] = a.clean?.(m[a.key]) ?? null; return o; }
 const addonBusy = () => addons().some((a) => a.takesOver?.());
+const addonHides = () => addons().some((a) => a.takesOver?.() && !a.showMe?.());
 function addonCam() { for (const a of addons()) { const f = a.camera?.(); if (f) return f; } return null; } // 콘텐츠가 잠깐 맡은 카메라 (🎬 소원 달기 컷씬)
 function addonFace(p) { for (const a of addons()) { const f = a.face?.(p); if (f != null) return f; } return null; }
 const tagOf = (nick, rdy) => (rdy ? `${nick} ✅` : nick);
@@ -139,7 +143,7 @@ function sendInfo() {
   pz.beatT = pz.sentAt = performance.now();
   const s = myState();
   pz.sentKey = JSON.stringify(s);
-  pz.link.send({ ...s, wa: Math.max(0, Date.now() - pz.myW.t) }); // wa = 걷기 시작한 지 몇 ms (PC 시계가 서로 달라도 되게, onState)
+  pz.link.send({ ...s, wa: Math.max(0, Date.now() - s.w.t) }); // wa = 걷기 시작한 지 몇 ms (PC 시계가 서로 달라도 되게, onState)
 }
 // 15초마다: 바뀐 것이 있거나 · 같이 하는 일 중이거나 · 2분이 지났을 때만
 function beat() {
@@ -908,7 +912,7 @@ export function plazaFrame(now) {
   plap('광장 준비(접속·명단·화면 전환)', pt); pt = pnow();
   renderTables();
   plap('탁구대 표시', pt); pt = pnow();
-  windowFrame(p, { view, pz, myFig, myLook, busy: addonBusy(), gacha: gachaFocus(performance.now() / 1000), photo: photoFocus(), cut: addonCam() });
+  windowFrame(p, { view, pz, myFig, myLook, busy: addonBusy(), hideMe: addonHides(), gacha: gachaFocus(performance.now() / 1000), photo: photoFocus(), cut: addonCam() });
   plap('카메라·창', pt);
   // 😀 옷장에서 고른 감정표현을 내 캐릭터가 해 봄 (내 화면에서만, 고를 때마다 처음부터)
   const emo = (curScreen === 'dress' && preview?.emote) || null, ek = emo ? `${emo.id}@${emo.at}` : '';
@@ -950,7 +954,11 @@ Object.assign(plazaApi, {
   seat: () => pz.seat, myId: () => myId, chat: qc, // 💬 빠른 채팅 (🏠 내 집이 setHost로 빌려 씀)
   send: (m) => pz.link?.send({ ...m, id: myId }), sendInfo,
   raining: () => !!sky && /비|소나기/.test(sky.label?.() || ''),
-  walkTo, pos: () => posAt(pz.myW, Date.now()), walkNear, boardNote, boardX: BOARD_X,
+  walkTo, pos: () => posAt(pz.myW, Date.now()), walkNear, boardNote,
+  // 지금 걸어가서 할 일(walkTo의 then) · 남은 길(m) — 🎣 걸어가서 던지기가 끝까지 가는지, 언제 카메라를 이어갈지
+  pending: () => pz.pending,
+  left: () => { let a = posAt(pz.myW, Date.now()), d = 0; for (const b of [pz.myW.to, ...pz.route]) { d += Math.hypot(b[0] - a[0], b[1] - a[1]); a = b; } return d; },
+  boardX: BOARD_X,
   // 🧭 처음 할 일 카드 '가기 ›' (ui/firstSteps.js): 김제빵 탁구대 · 가게(shop 뽑기방 · closet 옷장)로 걸어가서 열기
   kim: onKim, goShop: (id) => { const s = PLAZA.shops.find((x) => x.id === id); if (s) goShop(s); },
   // 🎂 도장판 '바로 가기' (ui/anniv.js): 그 자리를 누른 것과 같음 (트럭·횟집·주차장·트리·배) · 경기 중인 탁구대로 가서 관전 (없으면 false)
@@ -961,7 +969,7 @@ Object.assign(plazaApi, {
   stepOff, // 🔀 다시 랜덤 등: 탁구대에서 내려와 2.5m 옆으로
   place: rmPlace, jump: rmJump, pulled: () => (pulled && performance.now() - pulled.t < 1500 ? pulled.msg : null), inGame: () => !!room?.inGame, after: () => !!pz.after, resetCam: () => view.resetCam(true), table: tableState, renderTables: () => renderTables(true),
   // 🔀 탁구대에서 모으기가 끝나면 서 있던 사람은 바로 준비 완료 (다 모이면 바로 시작)
-  isReady: () => !!pz.rdy,
+  isReady: () => !!pz.rdy, refresh: () => rebuild(), // 🚗 숨기는 사람이 바뀌었을 때 (같이 차 타는 장면)
   setReady: () => { if (!pz.seat || room || pz.rdy) return; pz.rdy = true; pz.lastAct = Date.now(); view.put(myFig()); sendInfo(); renderTables(true); },
 });
 // 🔀 랜덤 매칭 GO: 예약된 자리로 순간이동 + 준비 완료 (하던 낚시·09시·창은 닫힘 — 낚시는 자리가 생기면 저절로 멈춤, ui/fishing.js)

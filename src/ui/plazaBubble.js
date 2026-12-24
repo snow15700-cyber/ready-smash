@@ -311,7 +311,9 @@ function onMsg(m) {
   }
   if (m.k !== 'ev' || !m.ev || typeof m.ev !== 'object') return;
   const ev = m.ev;
-  if (typeof ev.t === 'number' && (ev.type === 'shot' || ev.type === 'toss')) clock(ev.t);
+  // 시계: 방장이 소식마다 실어 보내는 '보낸 시각' th (선수끼리 시계 맞추기는 직접 길로만 가서 여기선 거의 안 들림, room.js pingHost)
+  if (typeof m.th === 'number') clock(m.th);
+  else if (typeof ev.t === 'number' && (ev.type === 'shot' || ev.type === 'toss')) clock(ev.t);
   if (Array.isArray(ev.score) && ev.score.length === 2) { bub.score = ev.score.map((v) => v | 0); renderBar(); }
   if (!bub.game) return;
   if (!bub.live) {

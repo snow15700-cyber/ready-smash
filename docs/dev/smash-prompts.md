@@ -49,9 +49,10 @@
 1. `High-altitude celestial marble cathedral balcony overlooking a glowing horizon between twilight indigo space and radiant gold-white dawn clouds, symmetrical tall crystalline prism arches framing the left and right edges, faint crimson and rainbow light refractions radiating from the distant horizon, wide clean open center space`
 2. `Dramatic orbital energy citadel platform suspended above a curved sunlit planet rim, glowing gold and prism-colored light rings far in the background flanked by sleek dark-crimson and marble geometric pylons on both sides, epic sci-fi fantasy anime climax sky, crisp volumetric god rays, open center stage`
 
-## 6. 🤫 고요한 암전 (가제) — 결승전 대형 실내 아레나 (`public/smash-bg/blackout.webp`)
+## 6. 🤫 블랙아웃 — 결승전 대형 실내 아레나 (`public/smash-bg/blackout.webp`) + 일본 애니 사선 컷인 (`public/smash-bg/blackout-cutin.webp`)
 1. `Massive dark indoor championship dome arena before a grand finale, towering steel roof trusses overhead lined with glowing rows of crisp white-silver stadium floodlights, symmetrical sweeping shadowed empty grandstand tiers on the left and right edges, cool misty spotlight beams converging downward onto a sleek dark polished center floor, deep navy and charcoal shadows, hushed tense cinematic atmosphere`
 2. `Dramatic grand esports and indoor sports coliseum viewed from a low center-stage angle, cavernous steel ceiling packed with luminous cool-white overhead light banks casting volumetric haze cones into darkness, vast darkened tiered seating fading into midnight blue shadow on both sides, minimal pale rim lights along curved upper balconies, wide empty dark glossy floor in the center`
+3. *(v3 일본 애니 컷인 — 눈 없는 동글이 안경 번쩍 + '쉿', 3색 셀 셰이딩)* `Japanese anime sakuga keyframe cut-in illustration, Jujutsu Kaisen and Persona 5 style, stark 3-color cel shading using ONLY jet black, vivid crimson red (#E4002B), and stark pure white, sharp hard-edged ink shadows and manga halftone screentone, an enigmatic dark silhouetted anime figure with head slightly tilted down, upper face completely submerged in deep pitch-black ink shadow so NO eyes are visible at all, wearing thin silver-framed round eyeglasses whose circular lenses are 100% solid blinding opaque pure-white light reflection with a sharp four-point anime star glint on the left lens, raising one right hand with the index finger clearly held upright in front of the lips in an unmistakable quiet 'shh' gesture while the other three fingers are curled into the fist, dramatic crimson-red and black hand-drawn sumi-e ink speedlines bursting behind, no pupils, no visible eyes, no text, no logos, no watermark, 16:9`
 
 ---
 
@@ -66,4 +67,7 @@
 | 🌃 네온 출근 특급! | `public/smash-bg/neon.webp` | ✅ 적용 완료 (75KB, 사용자 그림) |
 | 🗿 타이탄 핑거 스냅 | `public/smash-bg/titan.webp` | ✅ 적용 완료 (108KB, 사용자 그림) |
 | 👁️ 파이널 프리즘 버스터 | `public/smash-bg/prism.webp` | ✅ 적용 완료 (115KB, 사용자 그림) |
-| 🤫 블랙아웃 | `public/smash-bg/blackout.webp` | ✅ 적용 완료 (58KB, 사용자 그림) |
+| 🤫 블랙아웃 (아레나) | `public/smash-bg/blackout.webp` | ✅ 적용 완료 (58KB, 사용자 그림) |
+| 🤫 블랙아웃 (애니 컷인) | `public/smash-bg/blackout-cutin.webp` | ✅ 적용 완료 (99KB, 2번 시안 확정) |
+| 🌀 종말의 인커전 (배경) | `public/smash-bg/incursion.webp` | ✅ 적용 완료 (80KB) |
+| 🌀 종말의 인커전 (애니 컷인) | `public/smash-bg/incursion-cutin.webp` | ✅ 적용 완료 (110KB) |

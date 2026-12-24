@@ -4,6 +4,8 @@ import meowShortUrl from './sounds/meow-short.mp3?url';
 import meowLongUrl from './sounds/meow-long.mp3?url';
 import siuUrl from './sounds/siu.mp3?url';
 import hornUrl from './sounds/ship-horn.mp3?url';
+import boHitUrl from './sounds/blackout-hit.mp3?url';
+import boCutUrl from './sounds/blackout-cut.mp3?url';
 import { playGenreBars } from './games/fishing/rhythm.js'; // 감정표현 22 배경 음악 // 😎 감정표현 17 SIUUUUUU 외침 녹음 (사용자가 준 파일, 12/3)
 let ctx = null;
 let master, dryBus, revSend, noiseBuf;
@@ -653,7 +655,7 @@ export function playRoar(pos) {
 // 🐱 고양이 '야옹' (cats.md): 녹음 2개(src/sounds/meow-*.mp3, 출처는 cats.md)
 // kind: 'hi' 짧은 '냥?'(누를 때·비빌 때·마중) | 'happy' 긴 '냐아앙~'(밥 먹고). voice = 재생 빠르기 배수(고양이마다 목소리 높이, models.js COATS.meow)
 // 내가 한 일에 대한 대답이라 거리와 상관없이 같은 크기(광장 카메라가 멀어도 들리게). 파일은 처음 소리를 켤 때 한 번 받아 둠(합쳐 약 15KB)
-const MEOW_URL = { hi: meowShortUrl, happy: meowLongUrl, siu: siuUrl, horn: hornUrl }; // siu = 감정표현 녹음 · horn = 🐋 대어잡이 배 경적 녹음 (같이 받아 둠)
+const MEOW_URL = { hi: meowShortUrl, happy: meowLongUrl, siu: siuUrl, horn: hornUrl, boHit: boHitUrl, boCut: boCutUrl }; // siu·horn·boHit·boCut 함께 미리 받아 둠
 const meowBuf = {};
 function loadMeows() {
   for (const [k, url] of Object.entries(MEOW_URL)) {
@@ -661,6 +663,18 @@ function loadMeows() {
     meowBuf[k] = fetch(url).then((r) => r.arrayBuffer()).then((b) => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))) // 옛 사파리는 콜백 방식만
       .then((buf) => (meowBuf[k] = buf)).catch(() => (meowBuf[k] = null));
   }
+}
+function playSample(key, out, when, gain = 1, offset = 0) {
+  const buf = meowBuf[key];
+  if (!(buf instanceof AudioBuffer)) { if (!buf) loadMeows(); return false; }
+  if (offset >= buf.duration) return true;
+  const s = ctx.createBufferSource();
+  s.buffer = buf;
+  const g = ctx.createGain();
+  g.gain.value = gain;
+  s.connect(g).connect(out);
+  s.start(when, offset);
+  return true;
 }
 export function playMeow(kind = 'hi', voice = 1) {
   if (!ctx) return;
@@ -733,6 +747,16 @@ export function playSmashCharge(pos, dur, look = 'fire') {
     mode(out, t + dur * 0.28, 2960, 0.14, 0.36);
     mode(out, t + dur * 0.28 + 0.02, 4435, 0.08, 0.32);
     return; // 요란한 기본 충전음 대신 고요하게
+  }
+  if (look === 'incursion') { // 짧은 버전: 녹색 마법진 공명 + 차원 균열 스파크
+    [220, 329.6, 440, 659.3].forEach((f, i) => mode(out, t + dur * (0.08 + i * 0.18), f, 0.12, 0.26));
+    crackle(out, t + 0.06, 14, Math.min(0.8, dur), 2200, 7600, 0.18, 'bandpass');
+  }
+  if (look === 'prism') { // 짧은 버전: 바이저 '철컥' + 예고 광선 상승 '피이잉—'
+    tick(out, t, 3200, 3.2, 0.34, 0.008);
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(620, t + 0.04); o.frequency.exponentialRampToValueAtTime(2480, end);
+    const g2 = ctx.createGain(); g2.gain.setValueAtTime(0.0001, t + 0.04); g2.gain.exponentialRampToValueAtTime(0.11, end - 0.03); g2.gain.linearRampToValueAtTime(0, end);
+    o.connect(g2).connect(out); o.start(t + 0.04); o.stop(end + 0.02);
   }
   if (look === 'comic') { // 만화 '뿌우웅' 올라가는 휘파람 (기본 소리는 작게)
     const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(300, t); o.frequency.exponentialRampToValueAtTime(1400, end);
@@ -817,10 +841,20 @@ export function playSmashLaunch(pos, when, look = 'fire') {
     mode(out, t, 587.3, 0.16, 0.4); mode(out, t, 880, 0.14, 0.42); mode(out, t, 1174.7, 0.12, 0.45);
     crackle(out, t + 0.01, 16, 0.18, 2800, 8800, 0.26, 'highpass');
   }
-  if (look === 'blackout') { // 🤫 스포트라이트 '탁!' + 서늘한 유리 잔향 + 저음 쿵
-    tick(out, t, 3400, 3, 0.5, 0.008);
-    mode(out, t, 46, 0.82, 0.28, 0.42);
-    mode(out, t + 0.01, 2637, 0.12, 0.42); mode(out, t + 0.02, 3951, 0.07, 0.36);
+  if (look === 'blackout') { // 🤫 타격시: 시네마틱 임팩트 음원(blackout-hit.mp3)만 깔끔하게 재생
+    if (playSample('boHit', out, t, 0.95)) return;
+    mode(out, t, 46, 0.8, 0.28, 0.42); // 음원 로딩 전 예외 대비 최소 저음
+    return;
+  }
+  if (look === 'incursion') { // 🌀 인커전 차원 파열! 깊은 저음 붕괴 + 에메랄드 마법 화음
+    mode(out, t, 38, 0.92, 0.36, 0.42);
+    mode(out, t, 329.6, 0.16, 0.42); mode(out, t + 0.01, 493.9, 0.14, 0.44); mode(out, t + 0.02, 659.3, 0.12, 0.48);
+    crackle(out, t + 0.01, 18, 0.22, 2000, 8200, 0.24, 'bandpass');
+  }
+  if (look === 'prism') { // 👁️ 파이널 프리즘 버스터! 초고음 섬광 + 중저음 광선 포효
+    mode(out, t, 44, 0.92, 0.36, 0.42);
+    burst(out, t, { type: 'bandpass', f: 1600, f2: 5200, q: 0.75, amp: 0.68, a: 0.002, d: 0.28, sweep: 0.22 });
+    mode(out, t, 1760, 0.14, 0.45); mode(out, t + 0.01, 2637, 0.1, 0.42);
   }
   if (look === 'bolt') { // 지지직 '파직!'
     const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(2600, t); o.frequency.exponentialRampToValueAtTime(120, t + 0.18);
@@ -1009,34 +1043,65 @@ export function playSmashCut(kind, pos, e0 = 0, D = 3) {
     }
     noise(D - 0.68, 3000, 500, 0.2, 0.15); // 탁구대로 돌아옴
   }
-  if (kind === 'blackout') { // 시간표 = smashCutBlackout.js WT_K (zoom 0.14 · glint 0.34 · stage 0.62 · off [0.76,0.94,1.12,1.30,1.48] · beat 1.72 · tear 1.92)
-    // 0.14 스냅 줌: 소리가 뚝 끊기는 적막한 저음
-    { const t = at2(0.14); if (t != null) mode(out, t, 82, 0.28, 0.16, 0.35); }
-    // 0.34 눈 없는 동글이 안경 번쩍 '칭!' (맑은 유리 배음)
-    { const t = at2(0.34); if (t != null) { mode(out, t, 2960, 0.2, 0.56); mode(out, t + 0.015, 4435, 0.12, 0.48); mode(out, t + 0.03, 5920, 0.07, 0.4); } }
-    // 0.76 · 0.94 · 1.12 · 1.30 · 1.48 천장 조명 5단계 도미노 차단기 '탁! 탁! 탁! 퍽! 쿵!'
-    [[0.76, 2600, 148], [0.94, 2280, 128], [1.12, 1980, 106], [1.3, 1650, 82], [1.48, 1250, 56]].forEach(([e, hf, lf], i) => {
+  if (kind === 'blackout') { // 시간표 = smashCutBlackout.js WT_K v3 (off [0.36,0.54,0.72] · cutin 0.80 · glint 1.15 · tear 1.65)
+    // 0.36 · 0.54 · 0.72 경기장 3컷 스냅 차단기 '탁 · 탁 · 쿵'
+    [[0.36, 2500, 130], [0.54, 1950, 92], [0.72, 1350, 56]].forEach(([e, hf, lf], i) => {
       const t = at2(e);
       if (t != null) {
-        tick(out, t, hf, 3.4, 0.42 + i * 0.055, 0.009);
-        mode(out, t + 0.005, lf, 0.34 + i * 0.09, 0.11 + i * 0.045, 0.42);
+        tick(out, t, hf, 3.4, 0.42 + i * 0.06, 0.008);
+        mode(out, t + 0.004, lf, 0.32 + i * 0.1, 0.1 + i * 0.03, 0.4);
       }
     });
-    // 1.72 칠흑 속 심장박동 '쿵… 쿵'
-    { const t = at2(1.72); if (t != null) { mode(out, t, 50, 0.64, 0.18, 0.38); mode(out, t + 0.14, 44, 0.38, 0.16, 0.4); } }
-    // 1.92 공이 어둠을 '쩍!' 찢고 튀어나오는 균열 + 서브 임팩트
+    // 0.80 컷신 전용 음원(blackout-cut.mp3): 0.80~1.65 패닝 스윕 → 1.65 흑섬 임팩트 정타!
+    const cutStart = base + 0.80;
+    playSample('boCut', out, Math.max(ctx.currentTime, cutStart), 0.95, Math.max(0, e0 - 0.80));
+    // 1.15 왼쪽 안경알 번쩍 '칭!' (가벼운 유리 배음만)
+    { const t = at2(1.15); if (t != null) { mode(out, t, 2960, 0.16, 0.45); mode(out, t + 0.015, 4435, 0.09, 0.36); } }
+  }
+  if (kind === 'incursion') { // 시간표 = smashCutIncursion.js WT_I (stage 0.14 · cutin 0.82 · glint 1.18 · tear 1.65)
+    // 0.14~0.75 녹색 마법진 3겹 전개 화음 + 차원 저음 공명
+    [[0.14, 220], [0.28, 329.6], [0.42, 493.9], [0.56, 659.3]].forEach(([e, f]) => {
+      const t = at2(e); if (t != null) mode(out, t, f, 0.14, 0.45);
+    });
+    sweep(0.14, 52, 82, 0.68, 0.24, 'sawtooth');
+    // 0.82 사선 애니 컷인 베어짐 + 마력 응축
+    { const t = at2(0.82); if (t != null) burst(out, t, { type: 'bandpass', f: 1100, f2: 3800, q: 1.0, amp: 0.44, a: 0.004, d: 0.22, sweep: 0.2 }); }
+    sweep(0.84, 72, 148, 0.78, 0.22, 'triangle');
+    // 1.18 에메랄드 안광 '번쩍!'
+    { const t = at2(1.18); if (t != null) { mode(out, t, 2637, 0.2, 0.5); mode(out, t + 0.018, 3951, 0.12, 0.42); } }
+    // 1.65 인커전 차원 붕괴 폭발!
+    {
+      const t = at2(1.65);
+      if (t != null) {
+        mode(out, t, 34, 1.0, 0.56, 0.36);
+        burst(out, t, { type: 'lowpass', f: 1400, q: 0.6, amp: 0.72, a: 0.002, d: 0.34 });
+        crackle(out, t + 0.02, 26, 0.38, 1800, 8600, 0.3, 'bandpass');
+        mode(out, t + 0.01, 493.9, 0.16, 0.52); mode(out, t + 0.02, 740, 0.12, 0.48);
+      }
+    }
+    noise(D - 0.66, 2600, 480, 0.18, 0.14);
+  }
+  if (kind === 'prism') { // 시간표 = smashCutPrism.js WT_P (zoom 0.15 · stage 0.50 · charge 1.55 · beam 1.92)
+    // 0.15 바이저 장착 '철컥!'
+    { const t = at2(0.15); if (t != null) { tick(out, t, 3400, 3.6, 0.52, 0.008); mode(out, t + 0.006, 220, 0.24, 0.16, 0.4); } }
+    // 0.50~1.72 직선 예고선 상승 '피이잉—' + 프리즘 고리 공명
+    sweep(0.50, 480, 2240, 1.22, 0.17, 'sine');
+    [[0.55, 880], [0.88, 1174.7], [1.22, 1568], [1.55, 2093]].forEach(([e, f]) => {
+      const t = at2(e); if (t != null) mode(out, t, f, 0.11, 0.36);
+    });
+    // 1.82 발사 0.1초 전 바이저 십자 안광 '칭—!'
+    { const t = at2(1.82); if (t != null) { mode(out, t, 2960, 0.22, 0.32); mode(out, t + 0.015, 4435, 0.14, 0.26); } }
+    // 1.92 초거대 3D 프리즘 빔 발사 '콰아아앙—!'
     {
       const t = at2(1.92);
       if (t != null) {
-        tick(out, t, 3800, 2.8, 0.62, 0.01);
-        burst(out, t, { type: 'bandpass', f: 1600, f2: 5200, q: 1.0, amp: 0.56, a: 0.003, d: 0.24, sweep: 0.22 });
-        mode(out, t, 38, 0.96, 0.42, 0.38);
-        mode(out, t + 0.01, 1760, 0.16, 0.48);
-        mode(out, t + 0.02, 2637, 0.12, 0.44);
+        mode(out, t, 40, 1.0, 0.68, 0.36);
+        burst(out, t, { type: 'bandpass', f: 1200, f2: 5600, q: 0.7, amp: 0.8, a: 0.002, d: 0.52, sweep: 0.38 });
+        mode(out, t + 0.01, 1318.5, 0.16, 0.58); mode(out, t + 0.02, 1975.5, 0.12, 0.52);
+        crackle(out, t + 0.03, 24, 0.44, 2400, 9200, 0.24, 'highpass');
       }
     }
-    // 탁구대 조명 복귀 '탁!'
-    { const t = at2(D - 0.62); if (t != null) { tick(out, t, 2800, 3, 0.34, 0.01); mode(out, t, 660, 0.1, 0.2); } }
+    noise(D - 0.66, 3200, 620, 0.18, 0.14);
   }
 }
 
@@ -1106,15 +1171,30 @@ export function playSmashFinish(kind, pos) {
     [1318, 1568, 1976, 1568].forEach((f, i) => mode(out, s + 0.14 + i * 0.14, f, 0.08, 0.18)); // 기절 별 띠링링
     mode(out, s + 0.1, 68, 0.5, 0.18, 0.4); // 털썩
   }
-  if (kind === 'blackout') { // 스포트라이트 '탁! 탁! 탁!' 꺼짐 → 눈 깜빡임 → 점등(이미 털썩!)
+  if (kind === 'blackout') { // 3컷 소등 '탁 · 탁 · 쿵' + 암전 임팩트(blackout-hit.mp3)
     [[0.06, 2300, 120], [0.18, 1850, 92], [0.3, 1450, 64]].forEach(([e, hf, lf], i) => {
-      tick(out, t + e, hf, 3, 0.36 + i * 0.05, 0.008);
-      mode(out, t + e + 0.005, lf, 0.3 + i * 0.08, 0.12, 0.4);
+      tick(out, t + e, hf, 3, 0.34 + i * 0.04, 0.008);
+      mode(out, t + e + 0.004, lf, 0.26 + i * 0.06, 0.1, 0.4);
     });
-    mode(out, t + 0.58, 1480, 0.08, 0.12); // 깜빡
-    mode(out, t + 0.88, 1568, 0.08, 0.12);
-    tick(out, t + 1.18, 3000, 3, 0.42, 0.009); // 점등 '탁!'
-    mode(out, t + 1.2, 68, 0.5, 0.18, 0.4); // 털썩
+    playSample('boHit', out, t + 0.3, 0.85);
+  }
+  if (kind === 'incursion') { // 0.06 마법진 전개 → 0.42 에메랄드 광선 직격 + 차원 파열 → 0.86 털썩
+    [220, 329.6, 493.9].forEach((f, i) => mode(out, t + 0.06 + i * 0.05, f, 0.14, 0.38));
+    const s = t + 0.42;
+    mode(out, s, 38, 0.92, 0.42, 0.4);
+    burst(out, s, { type: 'bandpass', f: 1400, f2: 4200, q: 0.9, amp: 0.65, a: 0.003, d: 0.32, sweep: 0.22 });
+    crackle(out, s + 0.02, 22, 0.36, 2000, 8200, 0.26, 'bandpass');
+    mode(out, t + 0.86, 68, 0.5, 0.18, 0.4); // 털썩
+  }
+  if (kind === 'prism') { // 0.04 예고 광선 상승 → 0.38 거대 프리즘 빔 관통 → 0.86 털썩
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(680, t + 0.04); o.frequency.exponentialRampToValueAtTime(2200, t + 0.37);
+    const g2 = ctx.createGain(); g2.gain.setValueAtTime(0.0001, t + 0.04); g2.gain.linearRampToValueAtTime(0.11, t + 0.28); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.38);
+    o.connect(g2).connect(out); o.start(t + 0.04); o.stop(t + 0.4);
+    const s = t + 0.38;
+    mode(out, s, 44, 0.92, 0.45, 0.4);
+    burst(out, s, { type: 'bandpass', f: 1400, f2: 5200, q: 0.75, amp: 0.72, a: 0.002, d: 0.38, sweep: 0.26 });
+    mode(out, s + 0.01, 1760, 0.14, 0.42);
+    mode(out, t + 0.86, 68, 0.5, 0.18, 0.4); // 털썩
   }
   if (kind === 'winter') {
     crackle(out, t, 34, 0.28, 2500, 9000, 0.28, 'highpass'); // 쩌저적 얼어붙음
@@ -1363,6 +1443,35 @@ export function playTrain(vol = 1) {
   if (!ctx) return;
   const t = at(), out = ctx.createGain(); out.gain.value = 0.5 * vol; out.connect(master);
   for (const [dt, hold] of [[0, 0.12], [0.24, 0.38]]) for (const [f, a] of [[466, 0.06], [587, 0.05], [698, 0.045]]) synthNote(out, t + dt, f, { type: 'triangle', amp: a, hold, rel: 0.2, lp: 2200 });
+}
+
+// 🚗 마을 운전 (village.md 26장) — 합성음. createEngine() = 계속 나는 엔진 소리 { set(빠르기 0~1, 밟는 정도 0~1), stop() }
+export function createEngine(vol = 1) {
+  if (!ctx) return { set() {}, stop() {} };
+  const t = at(), out = ctx.createGain(), lp = ctx.createBiquadFilter(), g2 = ctx.createGain(), wind = ctx.createBufferSource(), wf = ctx.createBiquadFilter(), wg = ctx.createGain();
+  const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(); o1.type = 'triangle'; o2.type = 'sawtooth'; g2.gain.value = 0.22;
+  out.gain.setValueAtTime(0, t); lp.type = 'lowpass'; lp.frequency.value = 260; lp.Q.value = 0.8;
+  o1.connect(lp); o2.connect(g2).connect(lp); lp.connect(out).connect(master);
+  wind.buffer = noiseBuf; wind.loop = true; wf.type = 'bandpass'; wf.frequency.value = 700; wf.Q.value = 0.5; wg.gain.value = 0; wind.connect(wf).connect(wg).connect(master); // 눈길에 구르는 바퀴 소리
+  for (const n of [o1, o2, wind]) n.start(t);
+  let off = false;
+  return {
+    set(k, load = 0) {
+      if (off) return; const n = ctx.currentTime, gear = k < 0.02 ? 0 : 0.35 + 0.65 * ((k * 2.6) % 1), f = 46 + 26 * k + 34 * gear * Math.min(1, k * 4); // 세 번쯤 '부웅' 하고 올라감
+      o1.frequency.setTargetAtTime(f, n, 0.09); o2.frequency.setTargetAtTime(f * 1.005, n, 0.09); lp.frequency.setTargetAtTime(220 + 380 * k + 260 * load, n, 0.1);
+      out.gain.setTargetAtTime((0.05 + 0.05 * k + 0.05 * load) * vol, n, 0.12); wg.gain.setTargetAtTime(0.028 * k * vol, n, 0.15);
+    },
+    stop() { if (off) return; off = true; const n = ctx.currentTime; out.gain.setTargetAtTime(0, n, 0.1); wg.gain.setTargetAtTime(0, n, 0.1); for (const q of [o1, o2, wind]) q.stop(n + 0.7); },
+  };
+}
+export function playCarHorn(vol = 1) { // 빵빵
+  if (!ctx) return;
+  const t = at(), out = ctx.createGain(); out.gain.value = 0.5 * vol; out.connect(master);
+  for (const dt of [0, 0.2]) for (const [f, a] of [[392, 0.07], [494, 0.06]]) synthNote(out, t + dt, f, { type: 'square', amp: a, hold: 0.11, rel: 0.09, lp: 1700 });
+}
+export function playCarBump(k = 1) { // 연석·눈 둔덕에 툭
+  if (!ctx) return;
+  const t = at(), out = chain(t, null, 0.3); out.gain.value = 0.5 * Math.min(1, k); mode(out, t, 78, 0.34, 0.07, 0.6); mode(out, t, 190, 0.08, 0.03);
 }
 
 // 🔀 랜덤 매칭 카운트다운 (modes.md 6장, 12/2 사용자 요청 — 레이싱 게임 시작 신호 느낌, 녹음 없이 합성)

@@ -1392,6 +1392,40 @@ async function sqlCheck() {
     const fq2 = json(`public.pingpong_fish_finish(${tk}, 'chk', true, true, 3)`);
     must(fq2.sold && fq2.coins === Math.floor(MK.priceOf('seabream', Date.now(), 3) / 10), '꽉 찬 가방 바로 팔기에 별 값이 안 들어가요: ' + JSON.stringify(fq2).slice(0, 200));
     psql(DB, `delete from public.pingpong_fish_bag where player_id = (select id from public.pingpong_players where nick = '점검봇');`);
+    // 153 🎒 도매가: 값 == market.js wsPrice · 종류/마리 수/모두 팔기 == wsPlan · 🛒에 안 셈 · 한도는 횟집과 같이 · 꽉 찬 가방은 _ws = 도매가, 옛 이름 = 시세
+    {
+      const who = `(select id from public.pingpong_players where nick = '점검봇')`;
+      const srvW = psql(DB, `select string_agg(id || ':' || public.pingpong__fish_ws(id), ',' order by id collate "C") from public.pingpong_fish where kind = 'fish';`).trim();
+      const FR3 = await import(path.join(ROOT, 'src', 'games', 'fishing', 'rules.js'));
+      const jsW = FR3.SPECIES.map((s) => `${s.id}:${MK.wsPrice(s.id)}`).sort().join(',');
+      must(srvW === jsW && MK.wsPrice('mackerel') === 30 && MK.wsPrice('seabream') === 120 && MK.wsPrice('dragon') === 240, '153: 도매가가 서버와 달라요: ' + srvW + ' / ' + jsW);
+      const soldN = () => +psql(DB, `select coalesce(sum(n), 0) from public.pingpong_fish_sold;`);
+      const load = [{ id: 'mackerel', q: 0, n: 2 }, { id: 'mackerel', q: 3, n: 2 }, { id: 'seabream', q: 1, n: 3 }, { id: 'xm_smelt', q: 2, n: 2 }], n0 = soldN();
+      psql(DB, `insert into public.pingpong_fish_bag(player_id, fish_id, q, n) values ${load.map((b) => `(${who}, '${b.id}', ${b.q}, ${b.n})`).join(', ')}; update public.pingpong_players set fish_day = (now() at time zone 'Asia/Seoul')::date, fish_day_coins = 0 where nick = '점검봇';`);
+      const same = (r, w) => r.status === 'ok' && r.coins === w.coins && r.kept === w.kept && JSON.stringify(r.sold.map((x) => [x.id, x.n, x.price, x.q])) === JSON.stringify(w.sold);
+      let bag = load, used = 0;
+      for (const [id, n] of [['mackerel', 1], ['mackerel', 2], ['seabream', null]]) {
+        const w = MK.wsPlan(bag, { id, n }), r = json(`public.pingpong_fish_wholesale(${tk}, '${id}', ${n ?? 'null'})`);
+        used += w.coins; bag = r.bag;
+        must(same(r, w) && r.day_coins === used, `153: 도매 팔기(${id} ${n ?? '모두'})가 market.js와 달라요: ` + JSON.stringify([r, w]).slice(0, 400));
+      }
+      must(bag.map((b) => `${b.id}${b.q}x${b.n}`).sort().join(',') === 'mackerel3x1,xm_smelt2x2', '153: 별 적은 것부터 안 팔려요: ' + JSON.stringify(bag).slice(0, 200));
+      psql(DB, `update public.pingpong_players set fish_day_coins = 3996 where nick = '점검봇';`);
+      const wa = MK.wsPlan(bag, { left: 4 }), ra = json(`public.pingpong_fish_wholesale(${tk})`);
+      must(same(ra, wa) && ra.kept === 2 && ra.day_coins <= 4000, '153: 도매 하루 한도가 이상해요: ' + JSON.stringify([ra, wa]).slice(0, 400));
+      psql(DB, `update public.pingpong_players set fish_day_coins = 4000 where nick = '점검봇';`);
+      must(json(`public.pingpong_fish_wholesale(${tk})`).status === 'capped', '153: 한도가 다 찼는데 도매로 팔렸어요');
+      must(json(`public.pingpong_fish_wholesale(${tk}, null, 0)`).status === 'bad' && json(`public.pingpong_fish_wholesale('없는토큰')`).status === 'no_session', '153: 이상한 값을 받아 줬어요');
+      psql(DB, `update public.pingpong_players set fish_day_coins = 0 where nick = '점검봇'; delete from public.pingpong_fish_bag where player_id = ${who};`);
+      must(json(`public.pingpong_fish_wholesale(${tk})`).status === 'empty', '153: 빈 가방을 팔았어요');
+      psql(DB, `insert into public.pingpong_fish_bag(player_id, fish_id, q, n) values (${who}, 'horse', 1, 30);`);
+      setCast('fish', 'seabream', 'rare', 50);
+      const fw = json(`public.pingpong_fish_finish_ws(${tk}, 'chk', true, true, 3)`);
+      must(fw.sold && fw.ws && fw.coins === 12 && fw.day_coins === 12 && soldN() === n0, '153: 꽉 찬 가방이 도매가로 안 팔려요: ' + JSON.stringify(fw).slice(0, 200));
+      psql(DB, `update public.pingpong_players set fish_day_coins = 0 where nick = '점검봇'; delete from public.pingpong_fish_bag where player_id = ${who};
+        update public.pingpong_fish_dex set n = n - 1 where fish_id = 'seabream' and player_id = ${who};
+        delete from public.pingpong_fish_log where id in (select id from public.pingpong_fish_log where player_id = ${who} order by id desc limit 1);`);
+    }
     // 138 🎒 한 마리씩 크기: 잡으면 cm 줄 · 크기 모름 = n − 줄 · 저절로 빠지면 크기 모름 → 가운데 크기부터 · 한 마리만 골라 팔기
     {
       const ones = () => psql(DB, `select coalesce(string_agg((cm::float8)::text, ',' order by cm desc), '') from public.pingpong_fish_one o join public.pingpong_players p on p.id = o.player_id where p.nick = '점검봇';`).trim();
@@ -1538,11 +1572,12 @@ async function sqlCheck() {
       for (const [x, z, g] of [[-4, 52, 'ballad'], [26, 52, 'rock'], [13, 44.6, 'jazz']]) {
         // 86: 던지기 쿨다운 5초 — JS 루프로 돌리며 매번 fish_cast_at을 10초 전으로 되돌린다
         const csAll = [];
-        for (let i = 0; i < 300; i++) {
+        const common = (c) => c.kind === 'fish' && R.CATCH[c.item]?.grade === 'common';
+        for (let i = 0; i < 300 || (i < 900 && csAll.filter(common).length <= 150); i++) { // 그 자리에 마침 기포가 떠 있으면 일반이 72 → 25%로 줄어(게임 규칙) 300번으론 모자람 → 더 던져서 셈 (12/23)
           psql(DB, `update public.pingpong_players set fish_cast_at = now() - interval '10 seconds' where nick = '점검봇';`);
           csAll.push(json(`public.pingpong_fish_cast(${tk}, ${x}, ${z}, 0, 0.5, false)`).cast);
         }
-        const cs = csAll.filter((c) => c.kind === 'fish' && R.CATCH[c.item]?.grade === 'common');
+        const cs = csAll.filter(common);
         const share = cs.filter((c) => R.CATCH[c.item].genre === g).length / cs.length;
         must(cs.length > 80 && share > 0.58 && share < 0.82, `${g} 자리 일반 물고기 중 그 장르가 ${Math.round(share * 100)}%예요(약 70%여야) — 일반 물고기 ${cs.length}마리 / 던지기 ${csAll.length}번(잡힌 것 ${csAll.filter(Boolean).length})`);
       }
@@ -2000,7 +2035,8 @@ const tabInfo = (page) => page.evaluate(() => new Promise((res) => {
   let n = 0; const f = () => (++n < 3 ? requestAnimationFrame(f) : (fr = `${Math.round((performance.now() - t0) / 3)}ms`)); requestAnimationFrame(f);
   setTimeout(() => { bc.close(); info(fr + ` · 채널에 들린 사람 ${[...heard].join('/')}`); }, 2500);
 })).catch(() => '상태 못 읽음');
-const waitFor = (page, fn, arg, ms = 30000, what = '') => page.waitForFunction(fn, arg, { timeout: ms }).catch(async () => { throw new Error(`시간 초과: ${what || fn.toString().slice(0, 120)} (${await tabInfo(page)})`); });
+// 기다리는 시간은 최소 20초 — 되면 바로 넘어가니 빠른 PC는 그대로, 느린 GitHub PC에서 5초를 넘겨 가끔 빨간불이던 것만 없앰 (12/23)
+const waitFor = (page, fn, arg, ms = 30000, what = '') => page.waitForFunction(fn, arg, { timeout: Math.max(ms, 20000) }).catch(async () => { throw new Error(`시간 초과: ${what || fn.toString().slice(0, 120)} (${await tabInfo(page)})`); });
 
 async function startVite() {
   const env = { ...process.env, VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '', NO_COLOR: '1', FORCE_COLOR: '0' };
@@ -2032,6 +2068,11 @@ async function browserChecks() {
     // deviceScaleFactor 0.4: 화면 배치(CSS 1280×720)는 그대로, 3D는 점 개수 약 1/6로 그림 — 그래픽 카드 없는 점검 PC(특히 GitHub)는
     // 화면 1장에 2~3초 걸려 여기저기 시간 초과가 났다 (CLAUDE.md 테스트 요령의 devicePixelRatio 0.4)
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 0.4 });
+    // 광장에서 저절로 한 번 뜨는 안내 창(❄️ 대단장 xmas/news.js · 🎂 도장판 ui/anniv.js)은 모든 탭에서 본 걸로 — 대단장 창이 떠 있으면 게임이 뒤 3D를 쉬게 해서
+    // 탁구대·배경 바꾸기가 내내 실패했음 (12/23 고침, 게임 고장 아님). 이런 창을 새로 만들면 여기에 그 '봤다' 이름도 넣기
+    await ctx.addInitScript(() => { try { for (const k of ['smash-xmas-news-seen', 'smash-anniv-intro']) localStorage.setItem(k, '1'); } catch { /* 무시 */ } });
+    // 탁구대·배경이 안 바뀔 때 이유 가르기: 화면을 다 덮는 창이 있으면 main.js 루프가 3D를 쉬게 함
+    const covered = () => page.evaluate(() => ['gacha-on', 'cover-on', 'photo-cover', 'news-cover', 'home-on'].filter((c) => document.body.classList.contains(c)).join(', ')).then((c) => (c ? ` — 화면을 덮는 창(${c})이 떠 있어서 3D가 쉬는 중` : ''));
     const errs = [];
     const page = await ctx.newPage();
     watch(page, '게임', errs);
@@ -2087,11 +2128,14 @@ async function browserChecks() {
 
     // 휴대폰(?mobile=1)과 쉬는 시간 알림(?clock=시각): 113(12/14) 쉬는 시간 +50% 폐기 → 쉬는 시간이어도 띠가 안 뜸
     await step('화면: 휴대폰 로비 · 쉬는 시간 알림', async () => {
+      await page.evaluate(() => { window.__smashPause = true; }); // 앞 탭은 쉬게 — 느린 PC에서 두 탭이 같이 광장을 그리느라 로그인 화면이 60초를 넘겼음 (12/23)
       const p = await ctx.newPage();
       watch(p, '휴대폰', errs);
+      let boost = '';
+      try { // 실패해도 탭을 닫음 — 전에는 남은 탭이 계속 그려서 뒤 점검(뽑기·시안 페이지)까지 줄줄이 시간 초과 (12/23)
       const shown = async (q, sel) => {
         await p.goto(`${URL}/?debug=1&intro=0&acct=9&${q}`, { timeout: LOAD }); // 86: window.__smash는 ?debug일 때만 노출
-        await waitFor(p, () => window.__smash?.world && !document.querySelector('#login').classList.contains('hidden'), null, 60000, '로그인 화면 (' + q + ')');
+        await waitFor(p, () => window.__smash?.world && !document.querySelector('#login').classList.contains('hidden'), null, LOAD, '로그인 화면 (' + q + ')');
         await p.fill('#login-nick', '점검폰');
         await guestIn(p);
         await waitFor(p, () => !document.querySelector('#lobby').classList.contains('hidden'), null, JOIN, '로비 (' + q + ')');
@@ -2099,7 +2143,7 @@ async function browserChecks() {
       };
       const t = await shown('clock=09:53', '#break-banner');
       // 🎉 이번 주 +150% 기간(breaks.js BOOST, 12/13까지)에는 쉬는 시간 +50% 띠 대신 '이번 주 코인 +150%' 띠가 늘 보인다 → 그 기간엔 그 띠를 본다
-      const boost = await p.evaluate(async () => { const m = await import('/src/breaks.js'); const b = m.boostAt(); return b ? `+${b.pct}%` : ''; });
+      boost = await p.evaluate(async () => { const m = await import('/src/breaks.js'); const b = m.boostAt(); return b ? `+${b.pct}%` : ''; });
       if (boost) {
         must(t.includes(boost) && /이번 주 코인/.test(t) && /일 남음/.test(t), `이번 주 ${boost} 기간인데 알림이 이상해요: ` + t);
         must((await shown('mobile=1&clock=09:53', '#break-banner')).includes(boost), `휴대폰 로비에 이번 주 ${boost} 알림이 없어요`);
@@ -2112,7 +2156,10 @@ async function browserChecks() {
       must(await p.evaluate(() => document.body.classList.contains('mobile') && !window.__smash.plaza.pz.seat && /PC에서만/.test((document.querySelector('#mobile-why')?.textContent || '') + document.querySelector('#toast').textContent)), '휴대폰인데 탁구대 자리에 서져요'); // E-15: 처음 한 번은 안내 창, 그다음은 알림
       const off = await shown('clock=10:20', '#break-banner');
       must(boost ? off.includes(boost) : !off, boost ? `이번 주 ${boost} 띠가 쉬는 시간 밖(10:20)에 안 보여요` : '쉬는 시간이 아닌데 알림이 떠요');
-      await p.close();
+      } finally {
+        await p.close().catch(() => {});
+        await page.evaluate(() => { window.__smashPause = false; }).catch(() => {});
+      }
       flush();
       return (boost ? `이번 주 ${boost} 띠(09:53·10:20 모두)` : '09:53·10:20 모두 숨김(쉬는 시간 +50% 폐기)') + ' · 휴대폰은 자리에 못 섬';
     });
@@ -2339,12 +2386,20 @@ async function browserChecks() {
       });
       must(camPick[0] === 'ground' && camPick[1] === 'closet', '카메라가 건물 앞에 있을 때 클릭이 이상해요: ' + camPick.join(', '));
       // 정해진 채팅: 목록 번호만, 2초에 한 번
-      await b.evaluate(() => { window.__smash.plaza.say('12'); window.__smash.plaza.say('13'); });
+      const said = await b.evaluate(() => ['301', '302'].map((c) => window.__smash.plaza.say(c))); // 301 = 🏓 한 판 할래요? (ui/plazaChat.js, 12/17부터 세 자리 번호)
       await waitFor(a, (id) => window.__smash.plaza.view.figs.get(id)?.bub.visible, bId, JOIN, '상대 머리 위 말풍선');
-      must(await b.evaluate(() => document.querySelector('#btn-say').disabled), '말하고 바로 또 말할 수 있어요 (2초에 한 번)');
+      must(said[0] === true && said[1] === false, '말하고 바로 또 말할 수 있어요 (2초에 한 번): ' + said.join(', '));
       // 가게: 랭킹 건물을 클릭 → 걸어가서 랭킹 화면 → 돌아오면 다시 광장
       await a.evaluate(() => { document.querySelector('#lb-free')?.classList.add('hidden'); document.querySelector('#updates')?.classList.add('hidden'); });
-      const pt = await a.evaluate(() => window.__smash.world.toScreen(0, 2.2, -7.5)); // 명예의 전당 (plaza.md 8장: 본관 앞 가운데)
+      // 명예의 전당 (plaza.md 8장: 본관 앞 가운데, z −7.5). 내가 선 자리에 따라 🎄 트리가 가운데를 가림(12/14부터) → 건물에서 안 가려진 곳을 찾아 누름
+      const pt = await a.evaluate(() => {
+        const { world, plaza } = window.__smash;
+        for (const y of [2.2, 3.2, 1.2, 4.2]) for (const x of [0, 2, -2, 3, -3, 4, -4, 5, -5]) {
+          const s = world.toScreen(x, y, -7.5);
+          if (s && document.elementFromPoint(s[0], s[1])?.id === 'c' && plaza.view.pick(s[0], s[1])?.shop?.id === 'rank') return s;
+        }
+        return world.toScreen(0, 2.2, -7.5);
+      });
       const under = await a.evaluate((pt) => { const el = document.elementFromPoint(pt[0], pt[1]), h = window.__smash.plaza.view.pick(pt[0], pt[1]); return `누른 곳: ${el ? el.id || el.tagName + '.' + el.className : '없음'} · 3D ${h ? h.shop?.id || h.spot?.id || JSON.stringify(h).slice(0, 80) : '없음'}`; }, pt);
       const rankWarn = []; a.on('console', (m) => { if (/\[rank\]/.test(m.text())) rankWarn.push(m.text().slice(0, 200)); });
       await a.mouse.click(pt[0], pt[1]);
@@ -2615,7 +2670,7 @@ async function browserChecks() {
         } finally { w.setTable = orig; }
         return { out };
       });
-      must(!r.fail, `탁구대 ${r.fail}이(가) 안 바뀌어요` + (errs.length ? '\n' + [...new Set(errs.splice(0))].slice(0, 4).join('\n') : ''));
+      must(!r.fail, `탁구대 ${r.fail}이(가) 안 바뀌어요` + (r.fail ? await covered() : '') + (errs.length ? '\n' + [...new Set(errs.splice(0))].slice(0, 4).join('\n') : ''));
       flush();
       return `${r.out.length}종`;
     });
@@ -2640,7 +2695,7 @@ async function browserChecks() {
       // 경기장 거품 안 걸을 수 있는 범위 (src/arenaWalls.js): 교실은 벽이 가깝고, 해변은 벽이 없음(8m = 거품 나가기)
       const wl = await page.evaluate(async () => { const m = await import('/src/arenas.js'); const c = m.buildArena('classroom').walls, b = m.buildArena('beach').walls; return [c.x1, c.z1, b.x1]; });
       must(wl[0] > 4 && wl[0] < 7 && wl[1] <= 8 && wl[2] === 8, '배경 벽 재기가 이상해요: ' + wl.join(', '));
-      must(!r.fail, `배경 ${r.fail}이(가) 안 바뀌어요` + (errs.length ? '\n' + [...new Set(errs.splice(0))].slice(0, 4).join('\n') : ''));
+      must(!r.fail, `배경 ${r.fail}이(가) 안 바뀌어요` + (r.fail ? await covered() : '') + (errs.length ? '\n' + [...new Set(errs.splice(0))].slice(0, 4).join('\n') : ''));
       flush();
       return '합친 물건 ' + r.out.join(', ');
     });
@@ -2650,7 +2705,7 @@ async function browserChecks() {
       await step(`화면: ${ready} 페이지 (${file})`, async () => {
         const p = await ctx.newPage();
         watch(p, file, errs);
-        await p.goto(`${URL}/${file}`, { timeout: 90000 }); // 시안 페이지는 3D 모형을 많이 지어서 느린 PC(CI)에선 오래 걸린다
+        await p.goto(`${URL}/${file}`, { timeout: LOAD }); // 시안 페이지는 3D 모형을 많이 지어서 느린 PC(CI)에선 오래 걸린다
         await p.waitForLoadState('load');
         await p.waitForTimeout(2500);
         let note = '';
@@ -2674,7 +2729,7 @@ async function browserChecks() {
           must(cards === want.n, `도감 물고기 칸이 ${want.n}개(기본 ${want.base} + 🎄 ${want.xmas} + 🐋 대어잡이 ${want.big})가 아니에요: ${cards}`);
           // 로그인(가짜 서버) → 던지면 서버가 정하고, 잡으면 코인·도감·월척 랭킹 (28과 같은 규칙)
           await p.evaluate(async () => { const A = await import('/src/account.js'); await A.signup('낚시점검', '1234'); });
-          await p.reload(); await p.waitForFunction(() => window.__fish?.online(), null, { timeout: 60000 });
+          await p.reload({ timeout: LOAD }); await p.waitForFunction(() => window.__fish?.online(), null, { timeout: LOAD });
           await p.evaluate(() => { const F = window.__fish; F.TUNE.fish = 'random'; F.S.mode = 'ready'; F.cast(0, 0.5); });
           await p.waitForFunction(() => window.__fish.S.castId && (window.__fish.hold = true), null, { timeout: 60000 }); // 서버 답이 오면 입질 멈춤
           await p.waitForFunction(() => window.__fish.S.mode === 'wait' && window.__fish.S.fish && window.__fish.S.castId, null, { timeout: 60000 });

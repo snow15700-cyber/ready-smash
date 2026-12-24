@@ -9,6 +9,8 @@
 .hm-pill { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 999px; font: 600 15px var(--font-ui); color: #fff; border: 0;
   background: rgba(28,38,66,.55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); }
 button.hm-pill { cursor: pointer; }
+.hm-song { display: none; }
+.home-cover.on-ice .hm-song { display: inline-flex; }
 button.hm-pill:hover { background: rgba(28,38,66,.72); }
 .hm-exit { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); height: 52px; padding: 0 24px; border-radius: 999px; border: 0; cursor: pointer;
   font: 700 17px var(--font-ui); color: #fff; background: linear-gradient(135deg, #ff9a52, #f06a1f); box-shadow: 0 6px 18px rgba(200,90,20,.35); }
@@ -24,7 +26,19 @@ html.lite-glass .hm-pill { backdrop-filter: none; -webkit-backdrop-filter: none;
 .home-cover.key-closing .hm-key { transition: none; }
 /* 광장으로 갈 때: 집 그림은 치우고 바탕을 비움 → 열쇠 구멍 너머 = 광장. 광장 화면 단추들보다 위에 */
 .home-cover.to-plaza { background: transparent; z-index: 60; }
-.home-cover.to-plaza > :not(.hm-key) { display: none !important; }
+.home-cover.to-plaza > :not(.hm-key, .hm-storm) { display: none !important; }
+/* 🌨️ 차로 광장 ↔ 마을을 건널 때 (village.md 26장, src/games/village/stormScreen.js): 안개가 덮음 → 걷힘 (안의 그림 = 아래 .cx-*). transform·opacity만 */
+.hm-storm { position: absolute; inset: 0; z-index: 31; overflow: hidden; background: #e3ebf1; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .3s linear, visibility 0s .3s; }
+.home-cover.storm-shut .hm-storm { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .3s linear, visibility 0s; }
+.home-cover.storm-shut.storm-open .hm-storm { opacity: 0; pointer-events: none; transition: opacity .35s linear; }
+/* 다 덮인 동안: 막 뒤는 안 그림(유리 단추의 흐림 계산까지) */
+.home-cover.storm-full > :not(.hm-storm, .hm-cv) { visibility: hidden; } /* 그림판(.hm-cv)은 그대로 — 숨기면 그 일이 밀렸다가 걷히는 순간 한꺼번에 함 */
+.hs-cap { position: absolute; left: 0; right: 0; bottom: max(5%, calc(env(safe-area-inset-bottom) + 18px)); text-align: center; }
+.hs-cap b { display: inline-block; padding: 9px 24px; border-radius: 999px; font: 400 clamp(17px, 3.2vmin, 26px) 'Jua', var(--font-ui); color: #fff; background: rgba(28,38,66,.72); }
+.hs-cap span { display: block; margin-top: 7px; min-height: 1.3em; font: 600 13px var(--font-ui); color: #eaf1fb; text-shadow: 0 1px 3px rgba(20,30,55,.9); }
+/* 🚗 광장에서 차로 떠나거나 돌아오는 장면 동안 (village/plazaDrive.js) — 광장 단추 숨김 + 누르면 건너뛰기 */
+body.trip-on #lobby { visibility: hidden; }
+#trip-skip { position: fixed; left: 50%; bottom: max(26px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 14; padding: 8px 18px; border-radius: 999px; pointer-events: none; font: 600 14px var(--font-ui, sans-serif); color: #fff; background: rgba(28,38,66,.55); }
 .hk-lid { position: absolute; inset: 0; width: 100%; height: 100%; }
 .hk-hole { transform-box: fill-box; transform-origin: 50% 18.3%; transform: scale(0); } /* 원 가운데(금 판의 열쇠 구멍 자리)에서 커짐 */
 .hk-in { position: absolute; inset: 0; transition: opacity .25s; }
@@ -97,13 +111,16 @@ html.lite-glass .hm-deco { backdrop-filter: none; -webkit-backdrop-filter: none;
   .hmd-btn { height: 32px; padding: 0 10px; font-size: 13px; }
   .hmd-card { width: 68px; height: 68px; border-radius: 13px; font-size: 11px; } .hmd-card i { font-size: 22px; }
 }
-.hmd-card img { width: 46px; height: 46px; object-fit: contain; pointer-events: none; }
-@media (max-width: 760px) { .hmd-card img { width: 34px; height: 34px; } }
+.hmd-card u { width: 74px; height: 54px; border-radius: 11px; overflow: hidden; background: #f1e4cf; pointer-events: none; } /* 가구점 목록 그림(240×180)을 가운데로 당겨서 */
+.hmd-card img { display: block; width: 100%; height: 100%; object-fit: cover; transform: scale(1.5); }
+@media (max-width: 760px) { .hmd-card u { width: 60px; height: 40px; border-radius: 9px; } }
 @media (max-width: 760px) { .home-cover.editing .hm-help { white-space: normal; width: max-content; max-width: calc(100% - 24px); text-align: center; } }
 /* 🎨 꾸미기 탭 (가구 | 벽지·바닥, 3단계 ④-3) */
-.hmd-tabs { display: flex; gap: 6px; }
-.hmd-tab { height: 32px; padding: 0 14px; border: 0; border-radius: 999px; cursor: pointer; font: 600 13.5px var(--font-ui); color: #fff; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
-.hmd-tab.on { background: #fff; color: #2b2a33; box-shadow: none; }
+.hmd-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.hmd-tabs::-webkit-scrollbar { display: none; }
+.hmd-tab { flex: none; height: 32px; padding: 0 12px; border: 0; border-radius: 999px; cursor: pointer; font: 600 13.5px var(--font-ui); color: #fff; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
+.hmd-tab.none { opacity: .5; }
+.hmd-tab.on { background: #fff; color: #2b2a33; box-shadow: none; opacity: 1; }
 .hmd-surf { display: none; flex-direction: column; gap: 6px; }
 .hm-deco.surf .hmd-surf { display: flex; }
 .hm-deco.surf .hmd-list, .hm-deco.surf .hmd-held { display: none; }
@@ -134,6 +151,8 @@ html.lite-glass .hm-deco { backdrop-filter: none; -webkit-backdrop-filter: none;
 .hmd-sws { display: flex; gap: 6px; overflow-x: auto; padding: 3px 2px; scrollbar-width: thin; }
 .hmd-sw { flex: 0 0 auto; width: 64px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0; border: 0; background: none; cursor: pointer; color: #fff; font: 600 11px var(--font-ui); }
 .hmd-sw i { display: block; width: 56px; height: 40px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,.2), inset 0 0 0 1px rgba(0,0,0,.08); position: relative; }
+.hmd-sw i.pic { background: #f1e4cf 50% 12% / 175% no-repeat; } /* 가구점 그림(방 모서리)에서 벽지는 벽 · 바닥은 바닥 쪽을 크게 */
+.hmd-sws[data-k="f"] .hmd-sw i.pic { background-position: 50% 88%; }
 .hmd-sw i.base { background: repeating-linear-gradient(45deg, #f5e8cf 0 8px, #e9dcc0 8px 16px); }
 .hmd-sw span { max-width: 64px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hmd-sw.on i { box-shadow: 0 0 0 3px #46c46a, 0 2px 5px rgba(0,0,0,.2); }
@@ -264,6 +283,19 @@ html.lite-glass .hm-deco { backdrop-filter: none; -webkit-backdrop-filter: none;
 .hm-fade { position: absolute; inset: 0; z-index: 25; background: #16223f; opacity: 0; pointer-events: none; transition: opacity .26s ease; }
 .hm-fade.on { opacity: 1; pointer-events: auto; }
 .hm-near.note { color: #fff; background: rgba(28,38,66,.72); box-shadow: none; cursor: default; font-weight: 600; font-size: 15px; height: 42px; pointer-events: none; }
+/* 🚗 내 차 운전 (village.md 26장): 가까이 가면 [내 차 타기] · 운전 중 = 빠르기 + 단추 줄 */
+.hm-car { position: absolute; left: 50%; bottom: calc(max(26px, env(safe-area-inset-bottom)) + 34px); transform: translateX(-50%); display: none; align-items: center; gap: 8px; white-space: nowrap; }
+.hm-car.on { display: flex; }
+.hm-car button { height: 46px; padding: 0 18px; border: 0; border-radius: 999px; cursor: pointer; font: 700 16px var(--font-ui); color: #fff; background: linear-gradient(135deg, #ff9a52, #f06a1f); box-shadow: 0 6px 18px rgba(120,50,10,.32); }
+.hm-car.drive button { background: rgba(28,38,66,.78); box-shadow: none; border: 1px solid rgba(255,255,255,.22); }
+.hm-car.drive button[data-c='horn'] { width: 46px; padding: 0; }
+.hm-car button:hover { filter: brightness(1.08); }
+.hm-car kbd { margin-left: 4px; padding: 2px 7px; border-radius: 6px; font: 700 12px var(--font-ui); color: #22304f; background: #e6ebf5; }
+.hmc-kmh { min-width: 104px; padding: 0 14px; height: 46px; box-sizing: border-box; display: inline-flex; align-items: baseline; justify-content: center; gap: 4px; border-radius: 999px; color: #22304f; background: #fff; font: 700 13px/46px var(--font-ui); }
+.hmc-pal { padding: 0 18px; height: 46px; border-radius: 999px; color: #22304f; background: #fff; font: 700 15px/46px var(--font-ui); max-width: 46vw; overflow: hidden; text-overflow: ellipsis; }
+.hmc-kmh b { font: 800 25px/46px var(--font-ui); font-variant-numeric: tabular-nums; min-width: 32px; text-align: right; }
+.home-cover.editing .hm-car, .home-cover:not(.outside) .hm-car { display: none; }
+
 /* 🛷 눈썰매 글 (village.md 19장) */
 .hm-ride { position: absolute; left: 50%; top: 17%; transform: translateX(-50%); display: none; text-align: center; color: #fff; text-shadow: 0 2px 12px rgba(20,30,60,.6); pointer-events: none; width: min(92vw, 560px); }
 .hm-ride.on { display: block; }
@@ -303,3 +335,24 @@ html.lite-glass .hm-deco { backdrop-filter: none; -webkit-backdrop-filter: none;
 .hm-goal p { margin: 4px 0 0; font-size: 18px; font-weight: 700; }
 @keyframes hmGoal { 0% { opacity: 0; scale: .5; } 10% { opacity: 1; scale: 1.12; } 18% { scale: 1; } 82% { opacity: 1; } 100% { opacity: 0; } }
 @media (max-width: 760px) { .hm-goal b { font-size: 34px; } }
+
+/* 🌫️ 광장 ↔ 마을 바다 안개 (village/crossing.js): .cx = 막(안개색 + 찍은 차) · .cx-over = 3D와 막 위에 걸쳐 이어지는 흐르는 안개·등. transform·opacity만 */
+.cx, .cx-bg, .cx-car, .cx-now, .cx canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cx-to { opacity: 0; animation: cxTo 2.4s ease-in-out .3s forwards; }
+.cx-out { animation: cxOut 2.4s ease-in-out .3s forwards; }
+@keyframes cxOut { to { opacity: 0; } }
+.cx-road { position: absolute; inset: 0; overflow: hidden; }
+.cx-road > div { position: absolute; left: 0; top: 0; overflow: hidden; transform-origin: 0 0; }
+.cx-wide { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
+.cx .cx-road canvas { inset: auto; left: 0; will-change: transform; }
+.cx-now { opacity: 0; animation: cxTo .45s linear forwards; }
+@keyframes cxTo { to { opacity: 1; } }
+.cx-car { animation: cxBob .42s ease-in-out .3s infinite alternate; }
+@keyframes cxBob { from { transform: none; } to { transform: translateY(.2%); } }
+.cx-over { position: fixed; inset: 0; z-index: 61; overflow: hidden; pointer-events: none; visibility: hidden; } /* 막(.to-plaza 60)보다 위 */
+.cx-over.on { visibility: visible; }
+.cx-over:not(.on) i { animation: none; }
+.cx-lamp { position: absolute; left: 50%; top: 45%; width: 26vmin; height: 26vmin; margin: -13vmin; border-radius: 50%; background: radial-gradient(circle, #fff3d2 0 5%, rgba(255,200,110,.75) 12%, rgba(255,170,80,.22) 38%, transparent 68%); animation: cxLamp 2.4s linear calc(var(--i) * -.8s) infinite; will-change: transform, opacity; }
+@keyframes cxLamp { 0% { transform: translate(calc(var(--s) * 7vmin), -4vmin) scale(.12); opacity: 0; } 35% { transform: translate(calc(var(--s) * 13vmin), -8vmin) scale(.24); opacity: .55; } 70% { transform: translate(calc(var(--s) * 30vmin), -18vmin) scale(.5); opacity: 1; } 88% { transform: translate(calc(var(--s) * 68vmin), -40vmin) scale(1.1); opacity: 1; } 100% { transform: translate(calc(var(--s) * 150vmin), -88vmin) scale(2.4); opacity: .4; } }
+.cx-puff { position: absolute; left: 50%; top: 50%; width: 90vmax; height: 60vmax; margin: -30vmax -45vmax; background-size: 100% 100%; opacity: 0; animation: cxPuff 3.6s linear calc(var(--i) * -.6s) infinite; will-change: transform, opacity; }
+@keyframes cxPuff { 0% { transform: translate(calc(var(--x) * .2vw), calc(var(--y) * .2vh)) scale(.25); opacity: 0; } 45% { opacity: .5; } 100% { transform: translate(calc(var(--x) * 1.9vw), calc(var(--y) * 1.9vh)) scale(1.9); opacity: 0; } }
