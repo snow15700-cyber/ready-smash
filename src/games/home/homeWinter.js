@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { buildWinterVillage, snowfall, brighten, Pile } from '../village/build.js';
 import { liteHouse, readPlan, GARAGE_DX } from '../village/liteHouse.js';
 import { flatCar } from '../village/carMesh.js';
+import { createClubLive } from '../village/clubLive.js';
 import { makeSky } from '../village/sky.js';
 import { LOTS } from '../village/map.js';
 import { TOON } from '../../outfits.js';
@@ -74,15 +75,15 @@ export async function buildHomeWinter(planId, start, alive = () => true, land = 
     world.setLit([...by.values()].filter((h) => h.on).map((h) => h.lot));
   };
   setHomes(land.homes || []);
-  sky.bind(world);
+  sky.bind(world); const club = createClubLive(scene); // 🪩 얼음 클럽 (iceclub.md)
   // 집 좌표 → 마을 좌표
   const toVillage = (world.home || new THREE.Matrix4()).clone().multiply(new THREE.Matrix4().makeTranslation(0, FLOOR, 0)).multiply(new THREE.Matrix4().makeRotationY(-(world.homeYaw || 0)));
   const cam = new THREE.PerspectiveCamera(); cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = false;
   const size = new THREE.Vector2();
   return {
-    scene, world, sky, shell, setCar, showCar, setHomes, plates, toVillage, cam, camFar: 900,
+    scene, world, sky, club, shell, setCar, showCar, setHomes, plates, toVillage, cam, camFar: 900,
     setTime: (kind, now) => { if ((kind || 'day') !== sky.kind) sky.setTime(kind, now); },
-    tick(now, dt) { sky.tick(dt, now); },
+    tick(now, dt, me = null, near = [], h = 700) { sky.tick(dt, now); club.tick(dt, me, near, world.halo.visible ? world.halo.material.opacity : 0, h / 700); }, // me = 밖에 있는 나 · near = 펭귄이 피할 것
     draw(ren, camera, now) {
       camera.updateMatrixWorld();
       cam.matrixWorld.multiplyMatrices(toVillage, camera.matrixWorld); cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
@@ -95,7 +96,7 @@ export async function buildHomeWinter(planId, start, alive = () => true, land = 
     plate: (t) => plateSprite(t, false),
     drawOut(ren, camera, now) { for (const s of plates.values()) { const d = s.position.distanceTo(camera.position); s.visible = d < 26 && d > 2.5; s.material.opacity = Math.min(1, (26 - d) / 5, (d - 2.5) / 2.5); } const px = ren.getDrawingBufferSize(size).y / 700; snow.tick(now, camera, px); world.smoke.tick(now, px); ren.render(scene, camera); },
     dispose() {
-      sky.sun.shadow.map?.dispose();
+      club.dispose(); sky.sun.shadow.map?.dispose();
       scene.traverse((o) => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); } }); // 만화 단계 그림(gradientMap)은 같이 쓰는 것이라 그대로
     },
   };

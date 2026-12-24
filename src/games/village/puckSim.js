@@ -12,7 +12,7 @@ export const PUCK = {
   start: [0, 11],
 };
 export const GOAL = { x: 11, z: 11, half: 1.6, deep: 1.1, h: 1.35 }; // 양쪽 골대(±x) · 입구 반폭 · 깊이 · 높이 (spots.js도 이 숫자로 지음)
-const ROUND = [[0, 0, 3.2], [-7, -9.5, 0.4], [-4.4, -11.6, 0.4], [6.4, -10.6, 0.4], [9.2, -8.2, 0.4]]; // 얼음 조각 · 펭귄
+const ROUND = [[0, 0, 3.2]]; // DJ 자리 (돌아다니는 펭귄은 퍽을 뛰어넘음 — clubLive.js)
 const { half: H, deep: D } = GOAL, WALLS = [[-H, 0, -H, -D], [H, 0, H, -D], [-H, -D, H, -D]]; // 골대 옆·뒤 [옆, 앞뒤 …] (골대 안쪽 = −)
 export const STEP = 1 / 120;
 
@@ -34,7 +34,7 @@ export function stepPuck(p) {
   keepIn(p, res);
   return res;
 }
-// 호수 끝·조각·펭귄 밖으로
+// 호수 끝·DJ 자리 밖으로
 export function keepIn(p, res = { wall: 0 }) {
   for (const [x, z, r] of ROUND) { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz) || 1e-6, R = r + PUCK.r; if (d < R) { p.x = x + (dx / d) * R; p.z = z + (dz / d) * R; res.wall = Math.max(res.wall, bounce(p, dx / d, dz / d, PUCK.wall)); } }
   const r = Math.hypot(p.x, p.z);

@@ -11,17 +11,21 @@ export function createClubMusic(now, vol = 0.5) {
   async function align() {
     if (busy) return; busy = true;
     try {
-      const buf = await load(nowPlaying(now()).song); if (!on) return; const at = ac.currentTime + 0.06, p = nowPlaying(now() + (0.06 + lag()) * 1000); if (nowPlaying(now()).i !== p.i) return; // 곡이 바뀌는 순간 → 다음 번에
+      const buf = await load(nowPlaying(now()).song); if (!on || !ac) return; const at = ac.currentTime + 0.06, p = nowPlaying(now() + (0.06 + lag()) * 1000); if (nowPlaying(now()).i !== p.i) return; // 곡이 바뀌는 순간 → 다음 번에
       for (const k of bufs.keys()) if (k !== LIST[p.i].src && k !== LIST[(p.i + 1) % LIST.length].src) bufs.delete(k); // 풀어 놓은 소리는 커서(한 곡 약 40MB) 지금 곡과 다음 곡만 둠
       cut(); src = ac.createBufferSource(); fade = ac.createGain(); fade.gain.setValueAtTime(0, at); fade.gain.linearRampToValueAtTime(1, at + 0.03); src.buffer = buf; src.connect(fade).connect(out); src.start(at, p.sec); t0 = at - p.sec; playing = p.i;
     } finally { busy = false; }
   }
+  const open = () => { ac ||= new AudioContext(); if (!out) { out = ac.createGain(); out.gain.value = 0; out.connect(ac.destination); out.gain.setTargetAtTime(vol, ac.currentTime, 0.15); } };
   return {
-    get on() { return on; }, get off() { return src ? heard() - nowPlaying(now()).sec : null; }, // off = 시계와 어긋난 초
-    async start() { ac ||= new AudioContext(); if (!out) { out = ac.createGain(); out.gain.value = vol; out.connect(ac.destination); } on = true; try { await ac.resume(); await align(); } catch (e) { on = false; throw e; } },
+    get on() { return on; }, get vol() { return vol; }, get off() { return src ? heard() - nowPlaying(now()).sec : null; }, // off = 시계와 어긋난 초
+    async start() { open(); on = true; ac.resume().catch(() => {}); try { await align(); } catch (e) { on = false; throw e; } },
+    ready() { open(); return load(nowPlaying(now()).song); }, // 가까이 오면 미리 받아 풀어 둠
+    forget() { if (!on) bufs.clear(); },
     stop() { on = false; if (ac) cut(); },
-    tick() { if (!on || busy || performance.now() - checked < 500) return; checked = performance.now(); const p = nowPlaying(now()); if (LIST[p.i].len - p.sec < 20) load(LIST[(p.i + 1) % LIST.length]).catch(() => {}); // 다음 곡 미리 받기
+    tick() { if (!on || busy || performance.now() - checked < 500) return; checked = performance.now(); if (ac.state !== 'running') { ac.resume().catch(() => {}); return; } const p = nowPlaying(now()); if (LIST[p.i].len - p.sec < 20) load(LIST[(p.i + 1) % LIST.length]).catch(() => {}); // 다음 곡 미리 받기
       if (!src || p.i !== playing || Math.abs(heard() - p.sec) > 0.08) align().catch(() => {}); },
-    volume(v) { vol = v; if (out) out.gain.setTargetAtTime(v, ac.currentTime, 0.1); },
+    volume(v) { vol = v; if (out) out.gain.setTargetAtTime(v, ac.currentTime, 0.12); },
+    dispose() { on = false; if (ac) { cut(); bufs.clear(); ac.close().catch(() => {}); ac = out = null; } },
   };
 }
