@@ -101,7 +101,7 @@ export function rideCar(id) {
     brake(on) { const v = on ? 1 : 0.4; if (lc.getX(2) !== v) { for (const i of [2, 3]) lc.setXYZ(i, v, 0.1 * v, 0.1 * v); lc.needsUpdate = true; } },
     low(on) { // 여러 대일 때 멀리 있는 차: 그리기 1번짜리로 바꿈
       if (on === isLow) return; isLow = on; if (on && !low) { low = new THREE.Mesh(lowCar(id), toon); tilt.add(low); }
-      for (const m of [...tilt.children, ...wheels.map((w) => w.m), shade]) m.visible = (m === low) === on; beam.visible = false;
+      for (const m of [...tilt.children, ...wheels.map((w) => w.m), shade]) if (m !== room?.g) m.visible = (m === low) === on; beam.visible = false;
     },
     night(k, off = false) { lm.opacity = off ? 0 : (0.25 + 0.6 * k) * this.alpha; beamM.opacity = 0.5 * k * this.alpha; beam.visible = k > 0.02 && !isLow; }, // off = 시동 끔
     alpha: 1,
@@ -109,9 +109,10 @@ export function rideCar(id) {
       if (a === this.alpha) return; this.alpha = a; shadeM.opacity = 0.42 * a; glassM.opacity = 0.45 * a;
       for (const m of [toon, glowM]) { m.opacity = a; if (m.transparent !== a < 1) { m.transparent = a < 1; m.needsUpdate = true; } }
     },
-    // 👀 1인칭: 차 안을 보이고 바깥 몸통은 숨김 → 눈 자리 [x, y, z](원래 크기) | null(차 안 모양이 없는 차)
-    get eye() { return insideOf(id)?.eye || null; },
-    inside(on, hand, speed = 0, turn = 0, night = 0) { if (!insideOf(id)) return; if (on && !room) { room = carInside(id, hand); tilt.add(room.g); } if (on !== inn) { inn = on; if (room) room.g.visible = on; for (const m of shell) m.visible = !on; } if (on) room.set(speed, turn, night); },
+    // 👀 1인칭: 차 안을 보이고 바깥 몸통은 숨김 · 눈 자리 [x, y, z](원래 크기, 뒷자리는 앞 의자 사이로) | null(차 안 모양이 없는 차) · body = 차 안이 보일 때 앉은 사람의 발 (지붕에 맞춰 낮춘 seat 대신)
+    eye(i = 0) { const E = insideOf(id)?.eye, q = PALS[model][i - 1]; return !E || !q ? E || null : q[1] < 0.5 ? [-E[0], E[1], E[2]] : [q[0] * 0.6, E[1] + 0.1, E[2] + q[1] - 0.2]; },
+    body(i = 0) { const E = inn && insideOf(id)?.eye, q = PALS[model][i - 1]; return E ? [q ? q[0] : E[0], E[1] - 1.2 * DRIVER_K, E[2] + (q ? q[1] : 0)] : null; },
+    inside(on, hand, speed = 0, turn = 0, night = 0, seat = 0) { if (!insideOf(id)) return; if (on && !room) { room = carInside(id, hand); tilt.add(room.g); } if (on !== inn) { inn = on; if (room) room.g.visible = on; for (const m of shell) m.visible = !on; } if (on) room.set(speed, turn, night, seat); },
     dispose() { room?.dispose(); room = null; g.removeFromParent(); g.traverse((o) => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } }); },
   };
 }

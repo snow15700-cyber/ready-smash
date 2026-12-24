@@ -27,7 +27,7 @@ function createOtherCar(scene, id) {
     if (!R.mine && cz > DECK[0] && (cz > DECK[1] - 3 || b.run?.opt.vEnd > 0)) return Math.min(1, Math.max(0, (DECK[1] - cz) / (DECK[1] - DECK[0] - 2)));
     return 1 - ss(((nearRoad(cx, cz)?.d ?? 99) - YARD[0]) / (YARD[1] - YARD[0]));
   };
-  const R = {
+  let dark = 0; const R = {
     id, car, dying: false, mine: false, /* 👥 내가 타고 있음 = 다리에서도 안 사라짐 */ full() { if (!this.mine) { this.mine = true; if (cz > DECK[0]) alpha = 1; } }, d: 0, get b() { return b; }, get yaw() { return s.yaw; }, get y() { return car.g.position.y; }, get alpha() { return alpha; }, get driver() { return who; },
     set(q, age, now) { startCar(q, wb, half); rollCar(q, age / 1000); q.at = q.heard = now; take(q); }, // 새 소식: 늦은 만큼(age ms) 앞으로 감고, 화면과의 차이는 살살 없앰
     stand(p, now) { const q = standBody(p); q.wb = wb; q.half = half; q.at = q.heard = now; take(q); },
@@ -53,8 +53,8 @@ function createOtherCar(scene, id) {
       if (hop) { hop.t += dt / HOP; const k = ss(hop.t), G = who.group; if (hop.t >= 1) hop = null; else { G.position.lerpVectors(hop.p, G.position, k); G.position.y += 0.3 * Math.sin(k * Math.PI); G.scale.setScalar(hop.k + (G.scale.x - hop.k) * k); } }
       return op > 0.05;
     },
-    host: () => ({ car, x: cx, z: cz, y: car.g.position.y, yaw: s.yaw, pitch: P.pitch, lean: P.lean, v: b.v, gas: b.k?.gas || !!b.run, alpha: R.dying ? 0 : alpha, half, busy: !!b.run, show: !far || car.open }), // 👥 탄 친구가 앉을 때 (carRiders.js)
-    detail(on, sky) { far = !on; car.low(!on); car.night(who ? sky : 0, !who); if (who) who.body.visible = on || car.open; }, // 멀리 있는 차는 유리가 까매서 운전자를 안 그림
+    host: () => ({ car, x: cx, z: cz, y: car.g.position.y, yaw: s.yaw, pitch: P.pitch, lean: P.lean, v: b.v, gas: b.k?.gas || !!b.run, alpha: R.dying ? 0 : alpha, half, busy: !!b.run, night: dark, show: !far || car.open }), // 👥 탄 친구가 앉을 때 (carRiders.js)
+    detail(on, sky) { far = !on; dark = sky; car.low(!on); car.night(who ? sky : 0, !who); if (who) who.body.visible = on || car.open; }, // 멀리 있는 차는 유리가 까매서 운전자를 안 그림
     dispose() { this.unboard(); car.dispose(); },
   };
   return R;

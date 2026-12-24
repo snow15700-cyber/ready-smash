@@ -4,7 +4,7 @@ import { DRIVER_K, PARK_K } from './carMesh.js';
 const K = PARK_K, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function createSeat(me) {
-  const wheel = new THREE.Group(), tv = new THREE.Vector3(), eye = new THREE.Vector3(); let foot = [0, 0, 0], tall = 1.35, car = null, seatNo = 0, turnNow = 0; // wheel = 핸들 (캐릭터 몸에 붙음, 손이 잡음)
+  const wheel = new THREE.Group(), tv = new THREE.Vector3(), eye = new THREE.Vector3(); let foot = [0, 0, 0], tall = 1.35, car = null, seatNo = 0, turnNow = 0, inside = false; // wheel = 핸들 (캐릭터 몸에 붙음, 손이 잡음)
   { const m = new THREE.MeshToonMaterial({ color: 0x23262d }); wheel.add(new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.022, 8, 22), m), new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.035, 0.02), m)); wheel.position.set(0, 0.76, -0.37); wheel.rotation.order = 'YXZ'; }
   const paddle = (on) => { const m = me.paddleModel; if (m) m.visible = on; if (me.handle) me.handle.visible = on && !m; if (me.blade) me.blade.visible = on && !m; };
   return {
@@ -18,13 +18,12 @@ export function createSeat(me) {
     },
     off(yaw) {
       const h = me.hands; if (h) { if (h.paddleHeld === wheel) h.releasePaddle(); if (h.holding === wheel) h.release(); }
-      wheel.removeFromParent(); paddle(true); me.group.scale.setScalar(1); me.group.rotation.set(0, yaw, 0); car?.inside(false); car = null;
+      wheel.removeFromParent(); paddle(true); me.group.scale.setScalar(1); me.group.rotation.set(0, yaw, 0); if (inside) car.inside(false); inside = false; car = null;
     },
     steer(turn) { turnNow = turn; wheel.rotation.set(-0.42, 0, clamp(turn * 1.9, -1.1, 1.1)); },
-    place(pitch, yaw, lean, fp, now = null) { // now = { show(차 안을 보이나), speed 0~1, night } — 운전하는 나만
-      // 차 그림을 옮긴 뒤 부름 (fp = 1인칭인가 → 유리 맑게 · null = 유리는 그대로)
-      const G = me.group; tv.set(foot[0], foot[1], foot[2]).applyMatrix4(car.tilt.matrixWorld); G.position.copy(tv); G.scale.setScalar(K * DRIVER_K); G.rotation.order = 'YXZ'; G.rotation.set(pitch, yaw, -lean); me.body.position.y = 0; me.body.rotation.set(0, 0, 0);
-      const E = now && !seatNo ? car.eye : null; if (now) car.inside(!!(fp && now.show && !seatNo), me.hands?.off?.material.color.getHex() ?? 0xffffff, now.speed, turnNow, now.night);
+    place(pitch, yaw, lean, fp, now = null) { // 차 그림을 옮긴 뒤 부름 (fp = 1인칭인가 → 유리 맑게 · null = 유리는 그대로) · now = { show(차 안을 보이나), speed 0~1, night } — 내 자리만
+      if (now) car.inside((inside = now.show), me.hands?.off?.material.color.getHex() ?? 0xffffff, now.speed, turnNow, now.night, seatNo);
+      const G = me.group, F = car.body(seatNo) || foot, E = now && car.eye(seatNo); tv.set(...F).applyMatrix4(car.tilt.matrixWorld); G.position.copy(tv); G.scale.setScalar(K * DRIVER_K); G.rotation.order = 'YXZ'; G.rotation.set(pitch, yaw, -lean); me.body.position.y = 0; me.body.rotation.set(0, 0, 0);
       (E ? eye.set(...E) : eye.set(foot[0], foot[1] + 1.2 * DRIVER_K, foot[2])).applyMatrix4(car.tilt.matrixWorld); if (fp !== null) car.glass.opacity = (fp ? 0.1 : 0.45) * car.alpha;
     },
     dispose() { wheel.children.forEach((m) => m.geometry.dispose()); },

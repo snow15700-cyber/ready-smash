@@ -397,7 +397,8 @@ export function createHomeView(canvas, o) {
   let blockKey = '';
   let snow = null; // ⛄ 눈사람 만들기 (처음 나갈 때 만듦)
   let sled = null; // 🛷 마을 눈썰매 (처음 나갈 때 만듦)
-  let pals = null, carU = null, palU = null; const inCar = () => !!car?.on || !!pals?.on, carUI = () => o.onCar?.ui(palU || carU); // 👥 친구 차에 타기 (carRiders.js)
+  let pals = null, carU = null, palU = null; const inCar = () => !!car?.on || !!pals?.on, deepIn = () => cam.fpK > 0.85, // 🚗 1인칭 카메라가 눈 자리까지 옴 = 차 안을 그림
+    carUI = () => o.onCar?.ui(palU || carU); // 👥 친구 차에 타기 (carRiders.js)
   let puck = null, train = null, party = null; // 🏒 얼음 호수 퍽 · 🚂 기차놀이 · 🕺 같이 춤추기
   let car = null, camT = 0, camWas = null; // 🚗 내 차 운전 (village.md 26장, 내 집일 때만) · camT = 마지막으로 끌어서 돌린 때 · camWas = 타기 전 카메라 거리
   let trails = null; const sk = { on: false, push: false, v: [0, 0], boostT: -9 }; // ⛸️ 날 자국 · 내 스케이트 (village.md 23장)
@@ -516,7 +517,7 @@ export function createHomeView(canvas, o) {
     if (o.drive && (G || village.world.home)) car ||= createCarDrive({ scene: village.scene, st, me, village, rules: R2, home: G ? lotM : village.world.home, lot: !!G, gar: G ? [lotGar.x, lotGar.z] : out.gar, slot: G ? PARKING.slot : [grX, grZ], carId: () => garage.userData.car.userData.carId || 'roadster', onUI: (u) => { carU = u; carUI(); }, onSeat, guests: () => pals?.guests().length || 0, onOut: (why) => o.onCar?.out(why, pals.out(why)), riding: () => !!pals?.on, bodies: () => pals?.bodies(o.myId?.() || 'me') || [], onHome: () => { cam.yaw = st.yaw + 0.35; if (!G) toDoor(); }, onExit: () => o.onCar?.exit(), onHorn: () => o.onCar?.horn() });
     pals ||= createRiders({
       me, st, others, myId: () => o.myId?.() || 'me', name: (id) => others.get('v:' + id)?.nick || '친구', send: (m) => o.onCar?.send(m), say: (t) => o.onCar?.say(t), nearest: (x, z) => rules.nearest(x, z), onUI: (u) => { palU = u; carUI(); },
-      host: (id) => (id === (o.myId?.() || 'me') ? car?.host(cam.fpK > 0.5) : (() => { const h = fleet?.of('v:' + id)?.host(); if (h) h.fp = cam.fpK > 0.5; return h || null; })()), hosts: () => [...(fleet?.ids() || [])].map((k) => k.slice(2)),
+      host: (id) => (id === (o.myId?.() || 'me') ? car?.host(cam.fpK > 0.5) : (() => { const h = fleet?.of('v:' + id)?.host(); if (h) { h.fp = cam.fpK > 0.5; h.deep = deepIn(); } return h || null; })()), hosts: () => [...(fleet?.ids() || [])].map((k) => k.slice(2)),
       onSeat: (on, yaw) => { sk.on = false; onSeat(on, yaw); }, onOut: (why, id) => o.onCar?.outOf(why, id), full: (id) => fleet?.of('v:' + id)?.full(),
       clear: (id) => { const k = 'v:' + id, f = others.get(k); offCar(k, f); f.walk = f.sk = null; f.moving = false; stopEmote(f); if (f.hop) { f.c.group.scale.setScalar(1); f.hop = null; } },
     });
@@ -776,7 +777,7 @@ export function createHomeView(canvas, o) {
     me.hands?.sway(now, skating ? (sk.push ? 0.6 : 0.15) : walkK, st.phase);
     if (skating && train?.on) holdFront(me.hands);
     if (skating && st.moving && Math.hypot(...sk.v) > 0.6) trails?.put('me', st.x, st.z, st.head, st.phase, now); else trails?.lift('me');
-    if (car?.on) car.sit(cam.fpK > 0.5);
+    if (car?.on) car.sit(cam.fpK > 0.5, deepIn());
     me.tickOutfit(now, dt);
     party?.body(o.myId?.() || 'me', me, meBlades, !st.emo, dt);
     if (st.emo) { if (st.moving) stopEmote(meF); else tickEmote(meF, now, playEmoteSfx); }
@@ -859,7 +860,7 @@ export function createHomeView(canvas, o) {
     const fpP = clampN(cam.pitch, HOME_CAM.fpMinPitch, HOME_CAM.fpMaxPitch);
     px += (ex - px) * fpE; py += (eyeY - py) * fpE; pz += (ez - pz) * fpE;
     lx += (ex + fx * Math.cos(fpP) * 8 - lx) * fpE; ly += (eyeY - Math.sin(fpP) * 8 - ly) * fpE; lz += (ez + fz * Math.cos(fpP) * 8 - lz) * fpE;
-    const k = cam.init ? 1 - Math.exp(-dt * (F ? 4 : cam.fpK > 0.8 ? (inCar() ? 60 : 24) : car?.busy ? 3.5 : 10)) : 1; // 차고 보기는 천천히 날아감
+    const k = cam.init ? 1 - Math.exp(-dt * (F ? 4 : cam.fpK > 0.8 ? (inCar() ? (deepIn() ? 1e6 : 60) : 24) : car?.busy ? 3.5 : 10)) : 1; // 차고 보기는 천천히 날아감
     cam.pos.lerp(tv.set(px, py, pz), k); cam.look.lerp(tv.set(lx, ly, lz), k); cam.init = true;
     camera.position.copy(cam.pos); camera.lookAt(cam.look);
     const dv = drive?.tick(dt, cam.pos, cam.look); // 🚗 도착 장면: 차 따라가는 카메라 → 끝에 평소 카메라로
