@@ -3,6 +3,7 @@
 // 폰 모양은 상점 '스마트폰' 탁구채(paddles.js phone()) 재활용 — 뒤쪽 카메라 렌즈가 앞(찍는 쪽)을 봄. 빛(전설 연출)은 끔.
 // 친구 화면: 광장 상태 메시지(st)의 칸 'ph' 하나(1 = 셀카 · 2 = 후면), 사진 모드를 켜고 끄고 바꿀 때만 보냄(photoCam.js → plazaApi.sendInfo).
 // 들고 있는 동안 탁구채는 숨김. 음식을 들고 있으면(반대 손이 바쁨) 후면도 한 손. 감정표현 하는 동안은 폰을 잠깐 숨김.
+// 🏘️ 겨울 마을: 같은 폰을 createPhones로 (home/plazaHome.js) — 친구 폰은 이미 오는 광장 상태 칸 'ph'를 그대로 봄(마을 채널 소식 0건)
 // 나는 후면(1인칭)에선 내 몸이 안 보이니 폰도 안 보임(몸에 붙어 있어서 같이 숨음).
 import * as THREE from 'three';
 import { makePaddle } from '../paddles.js';
@@ -20,8 +21,6 @@ const POSE = {
 const Z90 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
 const UP = new THREE.Vector3(0, 1, 0), m4 = new THREE.Matrix4(), tmp = new THREE.Vector3();
 
-// held: 사람 id → { f, mode, holder, two }
-const held = new Map();
 let tpl = null;
 function model() {
   if (tpl) return tpl;
@@ -50,14 +49,12 @@ function build(f, mode) {
   if (two) h.holdIn(holder, 0, L.s * (HALF + 0.012), -0.018);
   return { f, mode, holder, two };
 }
-function drop(id) {
-  const o = held.get(id); if (!o) return;
+function letGo(o) {
   const c = o.f.c, h = c.hands;
   if (h.paddleHeld === o.holder) h.releasePaddle();
   if (h.holding === o.holder) h.release();
   o.holder.removeFromParent();
   showPaddle(c);
-  held.delete(id);
 }
 function hidePaddle(c) {
   if (c.handle) c.handle.visible = false;
@@ -70,29 +67,37 @@ function showPaddle(c) {
   if (c.handle) c.handle.visible = !model;
   if (c.blade) c.blade.visible = !model;
 }
-// 그 사람이 폰을 드는 방식: null · 'self' · 'back'
-function wantOf(id, f, people) {
-  if (!f?.c) return null;
-  if (f.me) return photoHold();
-  const v = people.get(id)?.ph;
+// 다른 사람(광장 id)이 폰을 드는 방식: null · 'self' · 'back'
+export function palHold(id) {
+  const v = plazaApi.people?.().get(id)?.ph;
   return v === 1 ? 'self' : v === 2 ? 'back' : null;
 }
-
+// 한 장면의 폰들. wantOf(id, f) → null · 'self' · 'back' · figs = Map(id → { c, emo })
+export function createPhones(wantOf) {
+  const held = new Map(); // 사람 id → { f, mode, holder, two }
+  const want = (id, f) => (f?.c ? wantOf(id, f) : null);
+  const drop = (id) => { const o = held.get(id); if (o) { letGo(o); held.delete(id); } };
+  return {
+    held,
+    tick(figs) {
+      for (const [id, o] of held) {
+        const f = figs.get(id);
+        if (f !== o.f || want(id, f) !== o.mode) drop(id); // 나갔거나·바꿨거나·내려놓음
+      }
+      for (const [id, f] of figs) {
+        const mode = want(id, f);
+        if (!mode) continue;
+        const o = held.get(id) || held.set(id, build(f, mode)).get(id);
+        hidePaddle(f.c);
+        o.holder.visible = !f.emo; // 감정표현 동안은 폰을 내려놓음 (손은 감정표현 손으로 바뀜)
+      }
+    },
+    clear() { for (const id of [...held.keys()]) drop(id); },
+  };
+}
+const phones = createPhones((id, f) => (f.me ? photoHold() : palHold(id))), held = phones.held;
 function frame() {
-  const view = plazaApi.view, people = plazaApi.people?.();
-  if (!view || !people) return;
-  const figs = view.figs;
-  for (const [id, o] of held) {
-    const f = figs.get(id);
-    if (f !== o.f || wantOf(id, f, people) !== o.mode) drop(id); // 나갔거나·바꿨거나·내려놓음
-  }
-  for (const [id, f] of figs) {
-    const mode = wantOf(id, f, people);
-    if (!mode) continue;
-    const o = held.get(id) || held.set(id, build(f, mode)).get(id);
-    hidePaddle(f.c);
-    o.holder.visible = !f.emo; // 감정표현 동안은 폰을 내려놓음 (손은 감정표현 손으로 바뀜)
-  }
+  if (plazaApi.view && plazaApi.people?.()) phones.tick(plazaApi.view.figs);
 }
 
 registerAddon({
@@ -103,7 +108,7 @@ registerAddon({
   clean: (v) => (v === 1 || v === 2 ? v : null),
   holds: (id) => held.has(id), // 낚싯대는 이 사람 건너뜀 (ui/fishing.js)
   frame,
-  hidden: () => { for (const id of [...held.keys()]) drop(id); },
+  hidden: () => phones.clear(),
 });
 
 export const photoPhoneDebug = { held };
