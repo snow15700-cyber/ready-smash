@@ -43,6 +43,7 @@ export function openVillage(o) {
     if (m.k === 'pk') { const age = clockOf(p.id)(m.t, performance.now(), 'pk'); if (age != null) v.puck()?.onMsg(p.id, m, age); return; } // 🏒 숨긴 사람이 친 퍽도 모두 같게
     if (o.hidden(p.id)) return;
     if (m.k === 'tr') { v.train()?.onMsg(p.id, m); return; } // 🚂 기차놀이
+    if (m.k === 'sb') { const age = m.c != null || m.y != null ? 0 : clockOf(p.id)(m.t, performance.now(), 'sb'); if (age != null) v.fight()?.onMsg(p.id, m, age); return; } // ❄️ 눈싸움
     if (m.k === 'dc') { v.party()?.onMsg(p.id, m); return; } // 🕺 같이 춤추기
     if (m.k === 'w' || m.k === 'cr') v.party()?.moved(p.id);
     if (m.k === 'rd') { v.pals()?.onMsg(p.id, m); return; } // 👥 친구 차에 타고 내림

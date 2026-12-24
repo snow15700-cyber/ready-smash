@@ -267,6 +267,16 @@ html.lite-glass .hm-deco { backdrop-filter: none; -webkit-backdrop-filter: none;
 .home-cover.model:not(.outside) .hm-chat, .home-cover.editing .hm-chat { display: none; }
 .hm-say { height: 52px; padding: 0 24px; border-radius: 999px; border: 0; cursor: pointer; font: 700 17px var(--font-ui); color: #fff; background: var(--tt-blue-hi, #2f6bff); box-shadow: 0 6px 18px rgba(30,60,160,.3); }
 .hm-say:hover { filter: brightness(1.06); }
+/* ❄️ 마을 눈싸움 (village.md 28장): 채팅 단추 옆 · 바깥에서만, 차·썰매에 타면 숨김 */
+.hm-row { display: flex; gap: 8px; align-items: center; }
+.hm-fight { display: none; height: 52px; padding: 0 20px; border-radius: 999px; border: 0; cursor: pointer; white-space: nowrap; font: 700 17px var(--font-ui); color: #22304f; background: #e9f4ff; box-shadow: 0 6px 18px rgba(30,60,120,.3); }
+.home-cover.outside .hm-fight { display: block; }
+.home-cover:has(.hm-car.drive, .hm-ride.on) .hm-fight { display: none; }
+.hm-fight.on { color: #fff; background: linear-gradient(135deg, #3f9be8, #2360c4); box-shadow: 0 0 0 2px rgba(255,255,255,.7), 0 6px 18px rgba(30,60,120,.35); }
+@media (min-width: 761px) and (max-width: 1040px) { .home-cover.outside:not(:has(.hm-car.on)) .hm-help { bottom: calc(max(26px, env(safe-area-inset-bottom)) + 62px); } } /* 좁은 창: 안내 글을 단추 위로 */
+.hm-fight.cooling { opacity: .7; }
+.hm-fight:hover { filter: brightness(1.05); }
+.hm-fight kbd { margin-left: 4px; padding: 2px 8px; border-radius: 6px; font: 700 13px var(--font-ui); color: #22304f; background: #fff; }
 .home-cover .pz-qbar button.qmute { display: none; }
 
 /* 🚶 문 열고 나가 마을 걷기 (village.md 15장): [마을로 나가기 / 집으로] · 가까이 가면 뜨는 단추 · 문 드나들 때 잠깐 덮는 막 */

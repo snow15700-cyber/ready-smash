@@ -1,6 +1,7 @@
 // 🚂 얼음 위 기차놀이 (docs/dev/village.md 23장 4단계): 친구 뒤에 붙으면 맨 앞이 달린 길을 줄줄이 따라감
 //  보내는 것은 '누구 뒤에 붙음 / 손 놓음'뿐. 뒷사람 자리는 모두 자기 화면에서 '맨 앞이 지나간 길'로 계산 → 붙어 있는 동안 스케이트 소식 0건
 //  손을 놓을지는 본인 화면만 정함 (앞사람이 얼음 밖으로 나감·접속 끊김이면 저절로). 붙은 사람에게서 걷기·스케이트 소식이 오면 = 이미 놓은 것
+//  ❄️ 눈덩이에 맞으면 맞은 사람만 떨어지고 나머지는 이어짐 (28장, 맞은 사람 화면이 정함) → { f: 0, hit: 1, to: 떨어진 자리의 앞사람 | 0(맨 앞이었음), by: 던진 사람 }
 //  메시지 'tr': { f: 앞사람 id | 0(놓음) } · 새로 온 사람에게 { l: [[뒷사람, 앞사람], …] }
 import { onIce } from './skate.js';
 import { LAKE_Y } from './map.js';
@@ -47,6 +48,16 @@ export function sample(T, x, z, D) {
   return { x: px, z: pz, hx, hz, short: left };
 }
 
+// 💥 id만 줄에서 빠지고 바로 뒷사람은 앞에 이어짐. 맨 앞이 빠지면 둘째가 새 맨 앞 (link를 고침, 모두의 화면에서 같은 답)
+export function cutOut(link, id, to) {
+  const front = link.get(id) ?? (to || null), back = [...link].filter(([, f]) => f === id).map(([a]) => a).sort();
+  link.delete(id);
+  const f = front && front !== id && !back.includes(front) ? front : null, head = f || back.shift();
+  if (!f && head) link.delete(head);
+  for (const a of back) link.set(a, head);
+}
+const FALL = { keep: 0.4, side: 3, more: 2, stun: 0.5 }; // 떨어질 때: 달리던 빠르기 남는 비율 · 옆으로 튕기는 m/초(꽉 모은 눈이면 + more) · 못 미는 초
+
 // o = { scene, me: { st, sk }, others: Map('v:'+id → f), myId(), name(id), send(m), count(), ok(x, z), height(), onChange(), say(글) }
 export function createTrain(o) {
   const link = new Map(), trails = new Map(), info = new Map(); // 뒤 → 앞 · 맨 앞 id → 지나간 길 · 뒷사람 id → { v, head, phase, push, ox, oz, key }
@@ -55,8 +66,28 @@ export function createTrain(o) {
   const has = (id) => { if (!id) return false; if (id === my()) return true; const f = o.others.get('v:' + id); return !!f && f.out && !f.fresh; };
   const chains = () => chainsOf(link, has), chainOf = (id) => chains().find((L) => L.includes(id)) || [id];
   const tell = (f) => o.send({ k: 'tr', f });
-  function hold(f) { link.set(my(), f); tell(f); o.onChange?.(); }
+  function hold(f) { link.set(my(), f); fell.delete(my()); tell(f); o.onChange?.(); }
   function free() { if (!link.delete(my())) return; info.delete(my()); tell(0); o.me.st.path = []; o.onChange?.(); }
+
+  // 줄이 바뀐 뒤 내 끈도 바뀌었으면 내가 알림 (못 받은 화면·예전 버전도 같은 줄이 되게)
+  const fell = new Map(); // 막 떨어진 사람 → 때 (둘이 한꺼번에 맞으면 떨어진 사람 뒤에 잇지 않게)
+  function cut(id, to) {
+    const t = performance.now(); for (const [k, q] of fell) if (t - q > 1500) fell.delete(k);
+    const was = link.get(my()); cutOut(link, id, fell.has(to) ? 0 : to); fell.set(id, t); const now = link.get(my());
+    if (now !== was && id !== my()) { if (!now) { info.delete(my()); o.me.st.path = []; } tell(now || 0); }
+    mine = chainOf(my()); o.onChange?.();
+  }
+  // ❄️ 내가 눈덩이에 맞음 (dx, dz = 날아온 쪽) → 기차에 있었으면 옆으로 튕겨 나감
+  function knock(dx, dz, p, by) {
+    const L = chainOf(my()), st = o.me.st, sk = o.me.sk; if (L.length < 2) return false;
+    const to = link.get(my()) || 0; cut(my(), to); info.delete(my());
+    o.send({ k: 'tr', f: 0, hit: 1, to, by });
+    const v = Math.hypot(...sk.v), s = FALL.side + FALL.more * p; let ax = dx, az = dz;
+    if (v > 0.5) { const nx = -sk.v[1] / v, nz = sk.v[0] / v, d = nx * dx + nz * dz < 0 ? -1 : 1; ax = nx * d; az = nz * d; } // 달리던 길의 옆으로 (기차와 안 겹치게)
+    sk.v = [sk.v[0] * FALL.keep + ax * s, sk.v[1] * FALL.keep + az * s]; sk.stun = FALL.stun; sk.kick = (sk.kick || 0) + 1; st.path = [];
+    o.say(`💥 ${by && by !== my() ? o.name(by) + '님 ' : ''}눈덩이에 맞아 기차에서 떨어졌어요!`);
+    return true;
+  }
 
   function tick(dt, now) {
     const me = my(), st = o.me.st, sk = o.me.sk;
@@ -113,7 +144,7 @@ export function createTrain(o) {
     sparks.tick(now, o.height());
   }
   return {
-    tick, free, hold: (f) => { playUI('click'); hold(f); },
+    tick, free, knock, hold: (f) => { playUI('click'); hold(f); },
     get on() { return link.has(my()) && has(link.get(my())); }, // 내가 누구 뒤에 붙어 있음
     of: (key) => info.get(key.slice(2)) || null, mine: () => info.get(my()) || null, size: () => mine.length,
     // 얼음 위에서 가까운 친구 → 그 줄 맨 뒤 사람 id | 'off'(붙어 있음) | null
@@ -128,12 +159,17 @@ export function createTrain(o) {
     onMsg(id, m) {
       const good = (s) => typeof s === 'string' && s.length > 0 && s.length <= 64;
       if (Array.isArray(m.l)) { for (const e of m.l.slice(0, 40)) if (Array.isArray(e) && good(e[0]) && good(e[1]) && e[0] !== e[1] && e[0] !== my() && !link.has(e[0])) link.set(e[0], e[1]); }
-      else if (m.f === 0) link.delete(id); else if (good(m.f) && m.f !== id) link.set(id, m.f);
+      else if (m.f === 0 && m.hit === 1) { // 💥 눈에 맞아 떨어짐
+        const mate = chainOf(id).includes(my()), n = o.name(id);
+        cut(id, good(m.to) ? m.to : 0);
+        if (m.by === my()) o.say(`💥 ${n}님을 기차에서 떨어뜨렸어요!`); else if (mate) o.say(`💥 ${n}님이 눈덩이에 맞아 떨어졌어요`);
+        return;
+      } else if (m.f === 0) link.delete(id); else if (good(m.f) && m.f !== id) { link.set(id, m.f); fell.delete(id); }
       o.onChange?.();
     },
     moved(id) { if (link.delete(id)) o.onChange?.(); }, // 스스로 움직인다는 소식 = 손을 놓음
     again() { if (link.has(my())) tell(link.get(my())); },
-    joined() { link.clear(); info.clear(); },
+    joined() { link.clear(); info.clear(); fell.clear(); },
     welcome() { const l = [...link].filter(([a, b]) => has(a) && has(b)).slice(0, 40); if (l.length) o.send({ k: 'tr', l }); },
     dispose() { sparks.dispose(); }, debug: { link, trails, info, chains },
   };
