@@ -736,6 +736,12 @@ export function createHomeView(canvas, o) {
     }
     if (!st.path.length && mark.visible) { mark.material.opacity -= dt * 3; if (mark.material.opacity <= 0) mark.visible = false; }
   }
+  // 🪩 얼음 클럽 펭귄이 피할 것: 나·친구(차면 넓게) · 굴러오는 퍽은 뛰어넘음 (iceclub.md 5장)
+  function clubNear() {
+    const L = [], put = (x, z, r, jump) => { if (x * x + z * z < 625) L.push({ x, z, r, jump }); };
+    put(st.x, st.z, car?.on ? 1.6 : 0.5); for (const f of others.values()) if (f.out && !f.fresh) put(f.x, f.z, 0.5);
+    if (puck) put(puck.p.x, puck.p.z, 0.4, Math.hypot(puck.p.vx, puck.p.vz) > 1); return L;
+  }
   // 겨울 마을이면 마을 먼저 → 집을 그 위에 (깊이는 이어서)
   function drawScene(now) {
     if (out) { village.drawOut(ren, camera, now); return; }
@@ -872,7 +878,7 @@ export function createHomeView(canvas, o) {
     // 가까운 끝: 마을에선 멀게 → 먼 곳의 얇은 것(길 흰 줄·지붕 창)이 안 깜빡임 (0.08이면 먼 거리를 못 가림)
     const nr = out ? (cam.fpK > 0.02 ? 0.12 : 0.3) : 0.08;
     if (Math.abs(camera.fov - fv) > 0.01 || camera.near !== nr) { camera.fov = fv; camera.near = nr; camera.updateProjectionMatrix(); }
-    if (out) { car?.cine(camera); trails?.tick(now); village.tick(now, dt); drawScene(now); return; } // 🚶 마을에 나가 있음 = 집 안은 안 그림 (벽 흐리기·마법 창 등 건너뜀)
+    if (out) { car?.cine(camera); trails?.tick(now); village.tick(now, dt, st, clubNear(), canvas.height); drawScene(now); return; } // 🚶 마을에 나가 있음 = 집 안은 안 그림 (벽 흐리기·마법 창 등 건너뜀)
     tickRoof(dv ? Math.max(fpE, 1 - dv.b) : fpE); // 도착 장면 동안은 지붕 보임 (밖에서 보는 집)
     // 가리는 벽 흐리게 (1인칭이면 다 보이게 — 벽이 바로 앞에 있으니)
     const cp = [cam.pos.x, cam.pos.z], mp = [ox, oz];
@@ -916,7 +922,7 @@ export function createHomeView(canvas, o) {
       held = false;
       for (let i = 0; i < 3 && !disposed; i++) await nextFrame();
     },
-    stop() { on = false; cancelAnimationFrame(raf); keys.clear(); ptrs.clear(); },
+    stop() { on = false; village?.club?.hush(); cancelAnimationFrame(raf); keys.clear(); ptrs.clear(); },
     setFP,
     isFP: () => cam.fp,
     deco,
