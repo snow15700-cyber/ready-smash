@@ -149,7 +149,7 @@ export function createCarDrive(o) {
   function tick(dt, keys, now) {
     if (car) { const q = village.sky.kind; car.night(mode === 'home' ? 0 : q === 'night' ? 1 : q === 'dusk' ? 0.55 : 0); }
     { const f = fwd(yaw), up = on() && z > GATE[1] - 16 && (f[1] > 0.3 || shotOn === 'in' || z > GATE[1] - 1) ? 1 : 0, b = bar + clamp(up - bar, -dt / 0.9, dt / 0.7); if (b !== bar || shotOn === 'in') village.world.bar?.(bar = b); } // 🚧 차가 나갈 때·들어올 때만 올라감
-    if (haze) { mist = !on() ? 0 : clamp(mist + (going ? dt / MIST_IN : shotOn === 'in' && rest > 0 ? 0 : -dt / MIST_OUT), 0, 1); haze.set(mist, night()); }
+    if (haze && car) { /* 아직 차를 안 꺼냈으면(단추로 집에 온 때) 쉼 */ mist = !on() ? 0 : clamp(mist + (going ? dt / MIST_IN : shotOn === 'in' && rest > 0 ? 0 : -dt / MIST_OUT), 0, 1); haze.set(mist, night()); }
     if (!on()) { ui(); return; }
     if (mode === 'auto' && keys.size) manual();
     const v0 = v; let gas = 0; for (let left = Math.min(dt, 0.3); left > 1e-5 && on(); left -= 1 / 60) { const d = Math.min(left, 1 / 60); gas = mode === 'auto' ? auto(d) : drive(d, keys); }
