@@ -61,7 +61,7 @@ autoLogin().then(async (r) => {
   useServerDex(fishDex, fishDexImport);
 });
 
-// ── 조작: 꾹 = 힘 모아 던지기 · 안 닿는 바다 톡 = 자리 옮기기(순간이동 — 걸어가는 건 광장에서만) · 끌기 = 둘러보기 · 입질·리듬은 누르는 순간 (catch.md 4-1)
+// ── 조작: 꾹 = 힘 모아 던지기 · 바다 톡 = 그 앞으로 자리 옮기기(순간이동 — 걸어가는 건 광장에서만) · 끌기 = 둘러보기 · 입질·리듬은 누르는 순간 (catch.md 4-1)
 const ray = new THREE.Raycaster(), seaPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -SEA_Y), hitP = new THREE.Vector3();
 let ptr = null;
 canvas.addEventListener('pointerdown', (e) => {
@@ -83,7 +83,7 @@ addEventListener('pointerup', (e) => {
   ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera);
   if (!ray.ray.intersectPlane(seaPlane, hitP) || !isSea(hitP.x, hitP.z)) return;
   const plan = planCast(hitP.x, hitP.z, [S.standX, S.standZ]);
-  if (!plan.stay) F.standAt(plan.x, plan.z);
+  if (Math.hypot(plan.x - S.standX, plan.z - S.standZ) > 0.6) F.standAt(plan.x, plan.z);
   if (S.mode === 'result') F.toReady();
   F.turnTo(plan.tx, plan.tz);
 });

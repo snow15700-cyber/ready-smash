@@ -1,6 +1,6 @@
 // 광장에서 낚시하기 (docs/dev/fishing.md 12장, 사용자 확정 11/25)
 //  · 🌊 바다를 톡 누르면(광장 어디서든) 알맞은 자리로 걸어가고, 카메라가 낚시 화면으로 이어짐 (pier.md 3장, 자리 고르기 castPlan.js)
-//    낚시 중에도 같은 조작: 꾹 = 힘 모아 던지기(catch.md 4-1) · 안 닿는 바다 톡 = 자리 옮기기 · 땅 톡·WASD = 그만하고 걷기 · 끌기 = 둘러보기
+//    낚시 중에도 같은 조작: 꾹 = 힘 모아 던지기(catch.md 4-1) · 바다 톡 = 그 앞으로 자리 옮기기 · 땅 톡·WASD = 그만하고 걷기 · 끌기 = 둘러보기
 //  · 낚시 중: 화면은 낚시 시안과 같음(src/games/fishing/session.js), 다른 사람은 반투명으로 보이고 채팅은 화면 왼쪽에 (나는 보기만)
 //  · 다른 사람에게는 걷기처럼 내 상태(fi: 낚시 중·찌 자리)와 '잡았다' 한 번만 (광장 채널). 경기 중인 선수 PC에는 안 감(광장 채널 밖)
 //  · 희귀·전설·전설 탁구채를 낚으면 광장 모두에게 알림
@@ -32,7 +32,7 @@ const OTHERS_OP = 0.35; // 낚시하는 동안 다른 사람 반투명 (사용�
 const BLEND_IN = 1.3, BLEND_OUT = 1.2; // 광장 카메라 ↔ 낚시 카메라 넘어가는 시간(초) — 랭킹·꾸미기 창처럼 카메라가 따라감
 const camFrom = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 55, t: 1 };
 const camTo = new THREE.Vector3();
-const NEAR = 6; // 자리까지 남은 길이 이만큼(m, 약 1.2초)이면 걸어가는 동안 카메라가 먼저 낚시 화면으로 이어짐
+const NEAR = 3; // 자리까지 남은 길이 이만큼(m, 약 0.6초)이면 걸어가는 동안 카메라가 먼저 낚시 화면으로 이어짐
 let F = null, mod = null, dexMod = null, lastT = 0, hiddenAt = 0;
 // on = 낚시 화면 · walk = 낚시 화면인데 걸어가는 중(광장 캐릭터가 걷고 카메라가 따라감)
 // goal = 낚시하러 가는 곳 { x, z(설 자리), tx, tz(노리는 바다), fn(도착하면 할 일) } — 광장에서 걸어가는 동안은 on = false
@@ -204,7 +204,7 @@ async function go(plan) {
   prepare();
   const p = myPos(), d = Math.hypot(p[0] - g.x, p[1] - g.z);
   if (on && !walk) {
-    if (d < 0.6) { // 지금 자리에서 닿는 바다: 그쪽으로 돌아서고 던지는 법을 알려 줌
+    if (d < 0.6) { // 이미 그 앞에 서 있음: 그쪽으로 돌아서고 던지는 법을 알려 줌
       goal = null; hideRing();
       if (F.S.mode === 'result') F.toReady();
       F.turnTo(g.tx, g.tz); F.hint('꾹— 누르고 있다가 떼면 던져요'); return;
@@ -544,7 +544,7 @@ function frame(now, p, walking) {
   ringFrame(now);
   othersFrame(now, lastFrameT ? Math.min(0.1, now - lastFrameT) : 0.016); lastFrameT = now; // 계단·선착장에서는 낚싯대 (나·다른 사람)
   pierBubbles(now, p);
-  // 걸어가다 자리가 가까워지면(판 위, 남은 길 6m) 카메라가 먼저 낚시 화면으로 이어짐
+  // 걸어가다 자리가 가까워지면(판 위, 남은 길 3m) 카메라가 먼저 낚시 화면으로 이어짐
   if (goal && !on && F && PLAZA.onPier(p[0], p[1]) && plazaApi.left() < NEAR) { enter(); walk = true; F.follow(p[0], p[1], castHeading(goal.x, goal.z), true); }
   if (!on) return;
   const pulled = plazaApi.pulled?.(); // 🔀 랜덤 매칭 GO로 다른 곳(🐋 배)에 옴
