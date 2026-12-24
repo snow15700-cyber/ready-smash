@@ -40,7 +40,7 @@ export function clampStand(x, z) {
   return best;
 }
 // 'ㄷ자' 꼭짓점 (11/28 사용자 요청, 화면 전용 — 서버와 상관없음): 앞 판의 양 끝(팔과 만나는 곳)은 남쪽 앞이 팔(나무 판)이라 물이 없음
-//   → 여기서는 '🎣 낚시하기' 버튼이 꺼지고, 앞 판에서 낚시 중 좌우로 걸어도 여기까지는 안 감
+//   → 여기서는 안 던지고 옆으로 옮겨 서고(castPlan.js), 앞 판에서 낚시 중 좌우로 걸어도 여기까지는 안 감
 export const DRY_PAD = 0.3;
 const FRONT_X = [WOOD[1].x1 + DRY_PAD, WOOD[2].x0 - DRY_PAD]; // 앞 판에서 낚시할 수 있는 x
 export function dryCorner(x, z) {

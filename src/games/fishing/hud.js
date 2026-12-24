@@ -1,14 +1,13 @@
 // 낚시 화면 (2D 캔버스, 3D 위에 겹침) — 리듬 방식 (fishing.md 8장)
-//  준비: 꾹 누르는 동안 예상 범위(옅은 흰 부채꼴 + 지금 세기 흰 호) · 떨어질 자리 · 세기 막대(박 눈금) · 붉어짐(17장) · 기포 표시 / 입질: 찌 확대 창 테두리 · '!' / 줄다리기: 가운데 기본 원 + 줄어드는 원 · 거리 게이지
+//  준비: 마우스가 가리키는 바다에 떨어질 자리 고리 · 기포 표시 / 입질: 찌 확대 창 테두리 · '!' / 줄다리기: 가운데 기본 원 + 줄어드는 원 · 거리 게이지
 //  공통: 의성어 · 판정 · 집중선 컷인 · 도장 '쾅' · 결과 카드 (소리 없이도 손맛)
 import * as THREE from 'three';
 import { GRADE } from './data.js';
 // 줄어드는 원 색 (등급 색과 따로 — 희귀는 바다 파랑에 묻혀 연분홍, 12/2 사용자 확정)
 const RING_COLOR = { common: '#ffb02e', rare: '#F8BED7', legend: GRADE.legend.color };
-import { CATCH, GENRE_LABEL, PADDLE_DUP_PIECES, castDist, ineName, landingPoint } from './rules.js';
+import { CATCH, GENRE_LABEL, PADDLE_DUP_PIECES, ineName } from './rules.js';
 import { seaHeight } from './world.js';
 import { stars } from './market.js';
-import { SEA_Y } from '../../campusLayout.js';
 import { uiScale, zoomAt } from '../../util.js';
 import { drawBaseRing, drawBurst, drawHoldBand, drawNoteRing, glass, heatColor, mix, outText, rr } from './ring.js';
 
@@ -46,75 +45,22 @@ export function drawHud(g, W, H, { S, TUNE, camera, zoomCam, zoom, caught }) {
   if (S.bubbleNote && S.mode !== 'fight' && S.mode !== 'land') {
     const a = clamp(Math.min(S.bubbleNote.t * 4, (3 - S.bubbleNote.t) * 2), 0, 1);
     g.globalAlpha = a;
-    const txt = S.bubbleNote.mine || !S.bubbleNote.genre ? '🫧 내 앞 바다에 기포가 올라와요! 근처에 던지면 귀한 물고기가 잘 와요' : `🫧 ${GENRE_LABEL[S.bubbleNote.genre]} 자리 바다에 기포가 올라와요`; // 13-3 🫧 어느 자리인지
+    const txt = S.bubbleNote.mine || !S.bubbleNote.genre ? '🫧 내 앞에 기포! 톡 누르면 거기로 던져요' : `🫧 ${GENRE_LABEL[S.bubbleNote.genre]} 자리 바다에 기포가 올라와요`; // 13-3 🫧 어느 자리인지
     zoomAt(g, K, W / 2, 0);
     g.font = UI(700, clamp(m * 0.026, 12, 16)); const tw = g.measureText(txt).width + 28;
     glass(g, W / 2 - tw / 2, 58, tw, 34, 17); g.fillStyle = '#bff3ff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, W / 2, 76);
     g.restore(); g.globalAlpha = 1;
   }
 
-  // 기 모으기(17장): 화면 전체가 조금씩 붉어짐(가장자리부터) + 박마다 숨 쉬듯
-  if (S.chargeV > 0.01) {
-    const pulse = S.B ? S.B.pulse * S.B.pulse : 0, a = S.chargeV * (0.32 + pulse * 0.18);
-    const grd = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.hypot(W, H) * 0.6);
-    grd.addColorStop(0, `rgba(255,60,30,${a * 0.12})`); grd.addColorStop(1, `rgba(230,20,20,${a})`);
-    g.fillStyle = grd; g.fillRect(0, 0, W, H);
-  }
-  // 예상 범위 (17장, 11/27 사용자 요청 '세련되게'): 끝까지 모으면 닿는 부채꼴 전체 = 옅은 흰 면(약 10%) + 가는 테두리,
-  //   (물결을 안 따라 평평하게) 지금 세기 = 은은하게 빛나는 흰 호(누를수록 앞으로), 모은 만큼은 아주 살짝 더 밝게. 방향 = 떨어질 자리까지 가는 흰 선 + 거리 글자
-  if (S.mode === 'ready' && S.charge) {
-    const fade = clamp((S.now - S.charge.t0) / 0.18, 0, 1), beat = S.B ? S.B.pulse * S.B.pulse : 0, full = S.power >= 1;
-    const at = (aim, pw) => { const L = landingPoint(S.standX, aim, pw, S.standZ); return proj(new THREE.Vector3(L.x, SEA_Y, L.z)); }; // 평평한 바다 높이 (물결 따라 출렁이지 않게, 11/27 사용자 요청)
-    const arc = (pw) => { const pts = []; for (let i = 0; i <= 24; i++) pts.push(at(-1 + i / 12, pw)); return pts; };
-    const inner = arc(0), outer = arc(S.power), max = arc(1);
-    const path = (pts, move = true) => pts.forEach((q, i) => (i || !move ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y)));
-    const band = (o, i) => { g.beginPath(); path(o); for (let k = i.length - 1; k >= 0; k--) g.lineTo(i[k].x, i[k].y); g.closePath(); };
-    if ([...inner, ...max].every((q) => q.ok)) {
-      g.save(); g.globalAlpha = fade; g.lineJoin = 'round'; g.lineCap = 'round';
-      band(max, inner); g.fillStyle = 'rgba(255,255,255,.10)'; g.fill(); // 끝까지 닿는 범위 전체
-      g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.28)'; g.stroke();
-      band(outer, inner); g.fillStyle = `rgba(255,255,255,${0.07 + beat * 0.04})`; g.fill(); // 지금까지 모은 만큼
-      g.shadowColor = 'rgba(255,255,255,.9)'; g.shadowBlur = 10 + beat * 8; // 지금 세기 호 (빛나는 흰 선)
-      g.lineWidth = (full ? 3 : 2.2) + beat * 1.2; g.strokeStyle = 'rgba(255,255,255,.95)'; g.beginPath(); path(outer); g.stroke();
-      g.shadowBlur = 0;
-      const p0 = at(S.aim, 0), p1 = at(S.aim, S.power); // 방향: 가장 가까운 곳 → 떨어질 자리
-      if (p0.ok && p1.ok) {
-        const lg = g.createLinearGradient(p0.x, p0.y, p1.x, p1.y); lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(1, 'rgba(255,255,255,.75)');
-        g.lineWidth = 1.5; g.strokeStyle = lg; g.beginPath(); g.moveTo(p0.x, p0.y); g.lineTo(p1.x, p1.y); g.stroke();
-        g.font = UI(700, 13 * u); g.textAlign = 'center'; g.textBaseline = 'bottom';
-        g.lineJoin = 'round'; g.lineWidth = 3.5; g.strokeStyle = 'rgba(10,20,38,.78)'; g.strokeText(`${Math.round(castDist(S.power))}m`, p1.x, p1.y - 12 * u);
-        g.fillStyle = 'rgba(255,255,255,.95)'; g.fillText(`${Math.round(castDist(S.power))}m`, p1.x, p1.y - 12 * u);
-      }
-      g.restore();
-    }
-  }
-  // 준비: 떨어질 자리 표시 (누르는 동안 방향·세기를 따라 움직임, 안 누를 때는 가운데 중간에 흐리게)
-  if (S.mode === 'ready') {
-    const on = !!S.charge;
-    const L = landingPoint(S.standX, on ? S.aim : 0, on ? S.power : 0.5, S.standZ);
-    const p = proj(new THREE.Vector3(L.x, seaHeight(L.x, L.z, S.now), L.z));
+  // 떨어질 자리 고리: 마우스가 바다 위에 있을 때 (던지기 전·결과 카드) — 누르면 거기로 던짐
+  if (S.hover && !S.follow && (S.mode === 'ready' || S.mode === 'result')) {
+    const [hx, hz] = S.hover, p = proj(new THREE.Vector3(hx, seaHeight(hx, hz, S.now), hz));
     if (p.ok) {
-      const r = (on ? 13 : 9) * u * (1.15 - S.power * 0.35), pulse = 1 + Math.sin(S.now * 6) * 0.08;
+      const r = 12 * u, pulse = 1 + Math.sin(S.now * 6) * 0.08;
       g.save(); g.translate(p.x, p.y); g.scale(pulse, pulse);
-      g.lineWidth = 3; g.strokeStyle = 'rgba(10,25,45,.45)'; g.beginPath(); g.ellipse(0, 0, r, r * 0.45, 0, 0, 7); g.stroke();
-      g.lineWidth = 2; g.strokeStyle = on ? '#fff' : 'rgba(255,255,255,.6)'; g.beginPath(); g.ellipse(0, 0, r, r * 0.45, 0, 0, 7); g.stroke();
-      g.fillStyle = on ? '#fff' : 'rgba(255,255,255,.6)'; g.beginPath(); g.ellipse(0, 0, 3, 1.6, 0, 0, 7); g.fill();
-      g.restore();
-    }
-    // 세기 막대 (누르는 동안): 가까이 ~ 멀리, 박 눈금(4박이면 3줄)
-    if (S.charge || S.power > 0.01) {
-      const tw = 180 * u, ch = 12 * u, x0 = W / 2 - tw / 2, y0 = H - (W < 560 ? 168 : 128); // 휴대폰은 손가락·화면 아래 막대에 안 가리게 더 위로
-      zoomAt(g, K, W / 2, H);
-      glass(g, x0 - 12, y0 - 26, tw + 24, ch + 36, 12);
-      g.font = UI(700, 12); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(`세기 ${Math.round(castDist(S.power))}m`, W / 2, y0 - 13);
-      g.textAlign = 'left'; g.fillStyle = 'rgba(255,255,255,.6)'; g.fillText('가까이', x0, y0 - 13);
-      g.textAlign = 'right'; g.fillText('멀리', x0 + tw, y0 - 13);
-      g.fillStyle = 'rgba(255,255,255,.18)'; rr(g, x0, y0, tw, ch, 6); g.fill();
-      const grd = g.createLinearGradient(x0, 0, x0 + tw, 0); grd.addColorStop(0, '#7fe3a0'); grd.addColorStop(0.5, '#ffd23a'); grd.addColorStop(1, '#FF8A1F');
-      g.fillStyle = grd; rr(g, x0, y0, tw * clamp(S.power, 0, 1), ch, 6); g.fill();
-      const nb = TUNE.chargeBeats || 4; g.fillStyle = 'rgba(10,25,45,.45)';
-      for (let i = 1; i < nb; i++) g.fillRect(x0 + tw * i / nb - 1, y0, 2, ch);
+      g.lineWidth = 4; g.strokeStyle = 'rgba(10,25,45,.45)'; g.beginPath(); g.ellipse(0, 0, r, r * 0.45, 0, 0, 7); g.stroke();
+      g.lineWidth = 2; g.strokeStyle = '#fff'; g.beginPath(); g.ellipse(0, 0, r, r * 0.45, 0, 0, 7); g.stroke();
+      g.fillStyle = '#fff'; g.beginPath(); g.ellipse(0, 0, 3, 1.6, 0, 0, 7); g.fill();
       g.restore();
     }
   }
@@ -268,13 +214,12 @@ export function drawHud(g, W, H, { S, TUNE, camera, zoomCam, zoom, caught }) {
   // 안내 문구 (아래)
   const E = S.ev;
   const hints = {
-    ready: S.charge ? (S.power >= 1 ? '최대! 놓으면 던져요' : S.charge.key ? '꾹… 오래 누를수록 멀리 · ←→ 방향' : '꾹… 오래 누를수록 멀리 · 좌우로 밀어 방향')
-      : S.hint?.txt || '꾹 눌러 기 모으기 → 떼면 던지기 · 누른 채 좌우로 방향',
+    ready: S.follow ? '' : '바다를 톡 누르면 거기로 던져요 · 끌면 둘러보기',
     cast: '',
     wait: S.alertT >= 0 ? '지금!' : E || S.evI >= 0 ? "참기… '!'가 뜨면 누르기" : "기다려요… '!'가 뜨면 누르기",
     fight: S.R && (S.R.rt ?? 0) > S.R.t0 - 2 * S.R.spb ? '원이 닿을 때 누르기 · 박자에 맞춰' : '',
     land: '',
-    result: S.t > 0.7 ? (S.result?.swap && S.result.swap.state !== 'done' ? '넣을지 놓아줄지 골라 주세요' : '눌러서 다시 던지기') : '',
+    result: S.t > 0.7 ? (S.result?.swap && S.result.swap.state !== 'done' ? '넣을지 놓아줄지 골라 주세요' : '바다를 톡 → 다시 던지기 · 땅을 누르면 걸어가요') : '',
   };
   const hint = hints[S.mode];
   if (hint) {
@@ -302,6 +247,7 @@ function drawResult(g, W, H, S, u) {
   const a = clamp(S.t * 4, 0, 1), pop = (0.9 + 0.1 * Math.min(1, S.t * 5)) * uiScale(); // 🔍 카드 크기(넣기·놓아주기 단추 자리도 pop으로 따라감)
   const SW = R.ok && R.swap ? 92 : 0; // 61 🎒 바꿔 넣기 물어보기 칸
   const cw = Math.min(340, W - 32), ch = R.ok ? (R.coins != null || R.srvNote ? 356 : 326) + SW : 160;
+  R.card = { x: W / 2 - (cw / 2) * pop, y: H * 0.45 - (ch / 2) * pop, w: cw * pop, h: ch * pop }; // 카드 위를 톡 = 방금 그 자리로 다시 (session.js onCard)
   g.save(); g.globalAlpha = a; g.translate(W / 2, H * 0.45); g.scale(pop, pop);
   glass(g, -cw / 2, -ch / 2, cw, ch, 24);
   g.textAlign = 'center'; g.textBaseline = 'middle';
