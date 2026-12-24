@@ -17,6 +17,8 @@ import { hud } from '../../ui/hud.js';
 import { myNick, myNemesis, world } from '../../ui/state.js';
 import { myTitle } from '../../account.js';
 import { titleText } from '../../achievements.js';
+import { closePhoto, openPhoto, photoAfterRender, photoHold } from '../../ui/photoCam.js';
+import { createPhones, palHold } from '../../ui/photoPhone.js';
 import { warmScenes } from './homeWarm.js';
 import { clubSong, toggleClubSong } from '../village/clubSwitch.js';
 import { openHomeLink, makeHomeCode, cleanCode, cleanHome, cleanPos, showKey, HOME_MAX, OWNER_WAIT, DOOR, cleanDoor, KNOCK_WAIT, cleanIds, cleanNick } from './homeVisit.js';
@@ -255,7 +257,7 @@ function build() {
   cover.id = 'home-cover';
   cover.className = 'home-cover';
   cover.innerHTML = `<canvas class="hm-cv"></canvas>
-    <div class="hm-top"><span class="hm-pill hm-name"></span><button type="button" class="hm-pill hm-count" title="지금 접속한 사람 보기"></button><button type="button" class="hm-pill hm-pov" title="시점 전환 (휠 확대/축소로도 가능)">👁️ 3인칭</button><button type="button" class="hm-pill hm-edit">✏️ 꾸미기</button><button type="button" class="hm-pill hm-emo" title="감정표현">😊 감정표현</button><button type="button" class="hm-pill hm-song"></button><button type="button" class="hm-pill hm-guests" title="문 규칙 · 손님 · 초대"></button></div>
+    <div class="hm-top"><span class="hm-pill hm-name"></span><button type="button" class="hm-pill hm-count" title="지금 접속한 사람 보기"></button><button type="button" class="hm-pill hm-pov" title="시점 전환 (휠 확대/축소로도 가능)">👁️ 3인칭</button><button type="button" class="hm-pill hm-edit">✏️ 꾸미기</button><button type="button" class="hm-pill hm-emo" title="감정표현">😊<span class="hm-pt">감정표현</span></button><button type="button" class="hm-pill hm-photo" title="사진 찍기">📸<span class="hm-pt">사진</span></button><button type="button" class="hm-pill hm-song"></button><button type="button" class="hm-pill hm-guests" title="문 규칙 · 손님 · 초대"></button></div>
     <div class="hm-emos"></div>
     <div class="hm-ppl"></div>
     <div class="hm-who"></div>
@@ -333,6 +335,7 @@ function build() {
   cover.querySelector('.hm-guests').addEventListener('click', () => { playUI('click'); cover.classList.remove('emo-on', 'who-on'); if (cover.classList.toggle('ppl-on')) renderPpl(); });
   cover.querySelector('.hm-count').addEventListener('click', (e) => { playUI('click'); e.currentTarget.blur(); cover.classList.remove('emo-on', 'ppl-on'); cover.classList.toggle('who-on'); renderWho(); });
   cover.querySelector('.hm-who').addEventListener('click', onWhoClick);
+  cover.querySelector('.hm-photo').addEventListener('click', (e) => { e.currentTarget.blur(); playUI('click'); cover.classList.remove('emo-on', 'ppl-on', 'who-on'); openPhoto(photoAt); });
   cover.querySelector('.hm-ppl').addEventListener('click', onPplClick);
   cover.querySelector('.hm-say').addEventListener('click', (e) => { e.stopPropagation(); playUI('click'); cover.classList.remove('emo-on', 'ppl-on', 'who-on'); plazaApi.chat?.toggle(); });
   cover.querySelector('.hm-knocks').addEventListener('click', (e) => {
@@ -459,10 +462,25 @@ const carLink = {
   act(k) { const q = view?.pals(); if (q?.on) { if (k === 'off') q.off(); return; } const c = view?.car(); if (!c) return; if (k === 'ride') c.rideNear(); else if (k === 'home') c.goHome(); else if (k === 'manual') c.manual(); else if (k === 'off') c.off(); else if (k === 'horn') c.horn(); },
 };
 addEventListener('keydown', (e) => {
-  if ((e.code !== 'KeyF' && e.code !== 'KeyH') || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !inHome || moving || swapping || !view?.isOut()) return;
+  if ((e.code !== 'KeyF' && e.code !== 'KeyH') || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !inHome || moving || swapping || shooting() || !view?.isOut()) return;
   const c = view.car(), pal = view.pals()?.on; if ((!c && !pal) || ['INPUT', 'TEXTAREA'].includes(e.target?.tagName) || e.target?.isContentEditable) return;
   if (e.code === 'KeyF') carLink.act(pal || c.on ? 'off' : 'ride'); else if (c?.on) c.goHome();
 });
+// 📸 집 안·마을에서 사진 찍기 (village.md 29장): 화면·앨범은 광장과 같은 ui/photoCam.js, 카메라는 homeView.js photo
+const shooting = () => document.body.classList.contains('photo-on');
+const photoAt = {
+  ok: () => inHome && !moving && !swapping && !!view?.photo.ok(), no: '🚗🛷 내린 뒤에 찍을 수 있어요',
+  canvas: () => cover.querySelector('.hm-cv'),
+  start: () => view.photo.start(), mode: (m) => view?.photo.mode(m), zoom: (k) => view?.photo.zoom(k), hook: (fn) => view?.photo.hook(fn), end: () => view?.photo.end(),
+  emote: (k) => doHomeEmote(k),
+};
+// 📱 손에 든 폰: 나 = 셀카 때만(후면은 1인칭이라 안 보임) · 친구(집 = id · 마을 = 'v:' + id) = 광장 상태 칸 'ph'
+const rawId = (id) => (id.startsWith('v:') ? id.slice(2) : id);
+const phones = createPhones((id) => (id === 'me' ? (photoHold() === 'self' ? 'self' : null) : palHold(rawId(id))));
+const photoLink = {
+  frame(me, others) { if (photoHold() || phones.held.size || [...others.keys()].some((k) => palHold(rawId(k)))) phones.tick(new Map([['me', me], ...others])); },
+  drawn: () => photoAfterRender(photoAt), end: () => phones.clear(),
+};
 // 🏒 얼음 호수 퍽 (village.md 23장, village/puckPlay.js) — 골이면 큰 글자 2.4초
 let goalT = 0;
 const puckLink = {
@@ -568,6 +586,7 @@ function villClose(quiet = false) {
 }
 async function swapDoor(way) {
   if (swapping || moving || !view || !inHome || view.deco.editing) return;
+  closePhoto();
   swapping = true;
   const v = view, fade = cover.querySelector('.hm-fade');
   fade.classList.add('on');
@@ -583,7 +602,7 @@ async function swapDoor(way) {
 const sendAway = () => link?.send({ k: 'away' });
 addEventListener('keydown', (e) => {
   if ((e.code === 'KeyE' || e.code === 'Space') && view?.sled()?.on && !['INPUT', 'TEXTAREA'].includes(e.target?.tagName)) { e.preventDefault(); if (!e.repeat) view.sled().act(); return; } // 🛷 밀기
-  if (e.code !== 'KeyE' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !nearK || !inHome || moving) return;
+  if (e.code !== 'KeyE' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !nearK || !inHome || moving || shooting()) return;
   if (['INPUT', 'TEXTAREA'].includes(e.target?.tagName) || e.target?.isContentEditable || view?.deco.editing) return;
   useNear();
 });
@@ -1385,7 +1404,7 @@ async function go(plan, m, { car = false, since = performance.now(), n = 0, ride
   const no = ++goN, ok = async (p) => { const v = await p; if (no !== goN) throw new Error('cut'); return v; };
   backTo = null;
   mode = m; modelId = plan.id;
-  moving = true;
+  closePhoto(); moving = true; // 📸 광장에서 찍던 중이면 먼저 끝냄
   if (!cover) build();
   if (m === 'own') { hostCode = makeHomeCode(); admit.clear(); invited.clear(); invSent.clear(); for (const id of [...knocks.keys()]) dropKnock(id); } // 🚪 이번에 들어간 집 코드 (광장 상태 칸 'hc' → 친구 [🚪 놀러 가기])
   if (plazaApi.seat?.()) plazaApi.unseat?.(); // 탁구대 자리에서 내려옴
@@ -1437,7 +1456,7 @@ async function go(plan, m, { car = false, since = performance.now(), n = 0, ride
     cover.querySelector('.hm-cv').replaceWith(cv);
     cover.classList.remove('editing');
     const H = m === 'own' ? account.home || {} : m === 'visit' ? vis.home : {};
-    view = createHomeView(cv, { plan, land, look: myEquip(), nick: myNick(), onPov: setPov, layout: H.layout || [], deco: H.deco || [], car: H.car || 'roadster', win: H.win || null, wyaw: H.wyaw || 0, onNear: setNear, onPlace: setPlace, onDoor: useNear, myId: () => plazaApi.myId?.() || '', onSnow: snowLink, onPuck: puckLink, onTrain: trainLink, onDance: danceLink, onSled: sledLink, drive: m === 'own' || m === 'walk', onCar: carLink, onDeco: renderDeco, onMsg: (t) => hud.toast(t, 1800), onUse: useFurn,
+    view = createHomeView(cv, { plan, land, look: myEquip(), nick: myNick(), onPov: setPov, layout: H.layout || [], deco: H.deco || [], car: H.car || 'roadster', win: H.win || null, wyaw: H.wyaw || 0, onNear: setNear, onPlace: setPlace, onDoor: useNear, myId: () => plazaApi.myId?.() || '', onSnow: snowLink, onPuck: puckLink, onTrain: trainLink, onDance: danceLink, photo: photoLink, onSled: sledLink, drive: m === 'own' || m === 'walk', onCar: carLink, onDeco: renderDeco, onMsg: (t) => hud.toast(t, 1800), onUse: useFurn,
       catAuth: m === 'own', onCatGoal: (id, g) => link?.send({ k: 'cat', ...packCatGoal(id, g) }), onCatClick, onPet: onCatPet }); // 🐱 6-6
     view.setCats(m === 'own' ? ownCats() : m === 'visit' ? vis.home.cats : []);
     if (m === 'visit') for (const [id, g] of vis.catGoals) view.catGoal(id, g, true); // 문 앞에서 받은 고양이 자리
@@ -1479,7 +1498,7 @@ async function go(plan, m, { car = false, since = performance.now(), n = 0, ride
 
 // 지금 집(또는 마을)을 닫고 치움
 async function shutHere(title, car = false) {
-  goN++;
+  closePhoto(); goN++;
   await keyClose(title, car);
   closeTank();
   if (view?.deco.editing) view.deco.stop(true); // 저장 안 한 꾸미기는 버림
@@ -1501,7 +1520,7 @@ async function leaveHere(title) { moving = true; await shutHere(title); mode = '
 // quiet: 알림 없이 · stay: 차고 앞으로 옮기지 않음(⚡ 빠른 매치처럼 다른 곳으로 옮겨 가는 중)
 async function leave(quiet = false, stay = false, car = false, ride = null) { // car = 🚗 차로 다리를 건너서 · ride = 👥 친구 차 옆자리에서 { car, seat, driver, pals: [{ id, s }] }
   if (!inHome || (moving && !quiet) || (swapping && car)) return;
-  moving = true; car &&= FAR_ON;
+  closePhoto(); moving = true; car &&= FAR_ON;
   const t0 = performance.now(), carId = ride?.car || (mode === 'own' && account.home?.car) || 'roadster', seat = ride?.seat || 0;
   const pals = car ? (ride?.pals || view.pals()?.mates(plazaApi.myId?.()) || []).map((p) => ({ ...p, look: lookOf(p.id) })) : [];
   if (car) { const c = view.car(); if (ride) view.fogGo(1); else c?.exit(); for (let i = 0; i < 60 && (c?.on || c?.fogged) && c.mist < 1; i++) await wait(40); crossCover(cover, await view.snapCar(), c?.night ?? 1, plazaNight()); if (!ride && pals.length) await wait(350); /* 친구 화면이 차를 다 찍을 때까지 채널에 남음 */ } // 🌫️ 안개가 다 짙어진 뒤에 덮음

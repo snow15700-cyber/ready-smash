@@ -6,6 +6,7 @@
 // 7-3a (12/10 사용자 확정): 📷 후면 = 늘 1인칭(내 눈에 보이는 풍경, 내가 나오는 사진은 셀카에서 둘레를 돌아 찍음) + 휠·두 손가락 = 망원 줌(×1~×4)
 //      · 찍은 사진은 이 기기 앨범(ui/photoAlbum.js)에 최근 30장 자동 보관 · [앨범] 버튼 (폴라로이드는 버리고 7-3b 네컷으로)
 // 📱 찍는 동안 손에 폰을 듦(친구들에게도 보임) → ui/photoPhone.js
+// 🏘️ 찍는 곳(at) = 광장(plazaAt) | 겨울 마을(home/plazaHome.js의 photoAt → openPhoto(곳)). 화면·앨범·폰은 같이 쓰고 카메라·그림판만 곳마다 다름 (village.md 29장)
 // 켜지 않으면 매 프레임 하는 일 0 (photoAfterRender·photoFocus가 바로 돌아감).
 import { account, myEquip } from '../account.js';
 import { playCountdown, playUI } from '../audio.js';
@@ -73,14 +74,30 @@ const TIPS = {
 };
 watchCount((n) => { q('.pc-n').textContent = n ? String(n) : ''; });
 
-// 광장에서 아무것도 안 하고 있을 때만 (경기·낚시·창이 열려 있으면 안 됨)
-const canShoot = () => !game && curScreen === 'lobby' && !fishDebug.on;
+// 찍는 곳: { ok() 지금 찍어도 되나, no 안 될 때 안내, canvas(), start(), mode('self'|'back'), zoom(배율), hook(fn|null), end(), emote(동작) }
+const plazaAt = {
+  ok: () => !game && curScreen === 'lobby' && !fishDebug.on, // 광장에서 아무것도 안 하고 있을 때만 (경기·낚시·창이 열려 있으면 안 됨)
+  canvas: () => world.renderer.domElement,
+  start() { ph.wasFp = !!plazaApi.view?.isFirstPerson(); },
+  mode(m) {
+    const v = plazaApi.view;
+    if (m === 'back') { v?.setFirstPerson(true); return; }
+    if (v?.isFirstPerson()) v.setFirstPerson(false, CAM.fpRestoreDist); // 셀카는 늘 내가 보이게
+    ph.yaw0 = v?.cam.yaw ?? 0; // 여기서부터 끈 만큼 내 둘레를 돈다
+  },
+  zoom: (k) => plazaApi.view?.setZoom(k),
+  hook: (fn) => plazaApi.view?.setZoomHook(fn),
+  end() { const v = plazaApi.view; if (v && v.isFirstPerson() !== ph.wasFp) v.setFirstPerson(ph.wasFp, CAM.fpRestoreDist); }, // 원래 보던 시점으로
+  emote: doEmote,
+};
+let at = plazaAt;
 
-function open() {
+export function openPhoto(where = plazaAt) {
   if (ph.on) return;
-  if (!canShoot()) { hud.toast('지금은 사진을 찍을 수 없어요', 1800); return; }
+  if (!where.ok()) { hud.toast(where.no || '지금은 사진을 찍을 수 없어요', 1800); return; }
+  at = where;
   ph.on = true;
-  ph.wasFp = !!plazaApi.view?.isFirstPerson();
+  at.start();
   document.body.classList.add('photo-on');
   el.classList.remove('hidden');
   setMode(ph.mode);
@@ -88,15 +105,15 @@ function open() {
   renderOpts();
   plazaApi.sendInfo?.(); // 📱 친구들 화면에서 폰을 듦 (ui/photoPhone.js)
 }
-function close() {
+export function closePhoto() {
   if (!ph.on) return;
   ph.on = ph.want = false;
   stopCount();
   hideResult();
   setNameTagsHidden(false);
   setZoomOn(false);
-  const v = plazaApi.view;
-  if (v && v.isFirstPerson() !== ph.wasFp) v.setFirstPerson(ph.wasFp, CAM.fpRestoreDist); // 원래 보던 시점으로
+  at.end();
+  at = plazaAt;
   document.body.classList.remove('photo-on');
   el.classList.add('hidden');
   plazaApi.sendInfo?.(); // 📱 폰 내려놓기
@@ -106,12 +123,12 @@ function close() {
 function setZoom(k) {
   ph.zoom = Math.min(ZOOM_MAX, Math.max(1, k));
   if (ph.zoom < 1.03) ph.zoom = 1;
-  plazaApi.view?.setZoom(ph.zoom);
+  at.zoom(ph.zoom);
   zoomEl.textContent = `×${ph.zoom.toFixed(1)}`;
   zoomEl.classList.toggle('hidden', ph.zoom === 1);
 }
 function setZoomOn(on) {
-  plazaApi.view?.setZoomHook(on ? (f) => setZoom(ph.zoom * f) : null);
+  at.hook(on ? (f) => setZoom(ph.zoom * f) : null);
   if (!on) ph.zoom = 1;
   setZoom(ph.zoom);
 }
@@ -120,16 +137,9 @@ function setZoomOn(on) {
 function setMode(m) {
   ph.mode = m;
   if (!ph.on) return; // 열기 전이면 기억만
-  const v = plazaApi.view;
-  if (m === 'self') {
-    setZoomOn(false);
-    if (v?.isFirstPerson()) v.setFirstPerson(false, CAM.fpRestoreDist); // 셀카는 늘 내가 보이게
-    ph.yaw0 = v?.cam.yaw ?? 0; // 여기서부터 끈 만큼 내 둘레를 돈다
-    renderPoses();
-  } else {
-    v?.setFirstPerson(true);
-    setZoomOn(true);
-  }
+  if (m === 'self') setZoomOn(false);
+  at.mode(m);
+  if (m === 'self') renderPoses(); else setZoomOn(true);
   posesEl.classList.toggle('hidden', m !== 'self');
   for (const b of el.querySelectorAll('.pc-mode')) b.classList.toggle('on', b.dataset.mode === m);
   q('.pc-tip').textContent = TIPS[m];
@@ -147,7 +157,7 @@ function renderOpts() {
 // 셀카: 내가 보는 쪽 앞, 셀카봉 높이에서 내 얼굴을 본다. 끌기(cam.yaw·pitch) = 내 둘레 돌기·높이, 휠(cam.dist) = 멀리/가까이
 // 후면: 1인칭이 풀렸으면 다시 1인칭으로
 export function photoFocus() {
-  if (!ph.on) return null;
+  if (!ph.on || at !== plazaAt) return null;
   const v = plazaApi.view;
   if (ph.mode === 'back') { if (v && !v.isFirstPerson()) v.setFirstPerson(true); return null; }
   const me = v?.figs.get(plazaApi.myId());
@@ -203,13 +213,13 @@ function shootNow() {
   flashEl.classList.remove('go'); void flashEl.offsetWidth; flashEl.classList.add('go');
 }
 
-// main.js: world.render() 바로 뒤에 매 프레임
-export function photoAfterRender() {
+// 3D를 그린 바로 뒤에 매 프레임: 광장 = main.js world.render() 뒤 · 마을 = homeView.js drawScene() 뒤(where = 그 찍는 곳)
+export function photoAfterRender(where = plazaAt) {
   if (!ph.on) return;
-  if (!canShoot()) { close(); return; } // 가게로 걸어가 창이 열리거나 경기·낚시가 시작되면 끝
+  if (at !== where || !at.ok()) { closePhoto(); return; } // 가게로 걸어가 창이 열리거나 경기·낚시가 시작되면 끝
   if (!ph.want) return;
   ph.want = false;
-  const src = world.renderer.domElement;
+  const src = at.canvas();
   const c = document.createElement('canvas');
   c.width = src.width; c.height = src.height;
   c.getContext('2d').drawImage(src, 0, 0);
@@ -241,8 +251,8 @@ function showAlbum() {
   openAlbum(() => { if (ph.on) el.classList.remove('hidden'); });
 }
 
-$('btn-photo').addEventListener('click', () => { playUI('click'); open(); });
-q('.pc-close').addEventListener('click', () => { playUI('click'); close(); });
+$('btn-photo').addEventListener('click', () => { playUI('click'); openPhoto(); });
+q('.pc-close').addEventListener('click', () => { playUI('click'); closePhoto(); });
 q('.pc-shutter').addEventListener('click', shoot);
 q('.pc-save').addEventListener('click', save);
 q('.pc-copy').addEventListener('click', copy);
@@ -253,13 +263,13 @@ q('.pc-timer').addEventListener('click', () => { playUI('click'); ph.timer = !ph
 q('.pc-tags').addEventListener('click', () => { playUI('click'); ph.noTags = !ph.noTags; setNameTagsHidden(ph.noTags); renderOpts(); });
 posesEl.addEventListener('click', (e) => {
   const b = e.target.closest('[data-emo]');
-  if (b) doEmote(b.dataset.emo);
+  if (b) at.emote(b.dataset.emo);
 });
 enableWheelX(posesEl);
 addEventListener('keydown', (e) => {
   if (!ph.on || e.code !== 'Escape') return;
   e.stopPropagation();
-  if (!resultEl.classList.contains('hidden')) hideResult(); else if (ph.cd) stopCount(); else close();
+  if (!resultEl.classList.contains('hidden')) hideResult(); else if (ph.cd) stopCount(); else closePhoto();
 }, true);
 
-export const photoDebug = { get on() { return ph.on; }, get mode() { return ph.mode; }, get zoom() { return ph.zoom; }, open, close, shoot, setMode, setZoom };
+export const photoDebug = { get on() { return ph.on; }, get mode() { return ph.mode; }, get zoom() { return ph.zoom; }, open: () => openPhoto(), close: closePhoto, shoot, setMode, setZoom };
