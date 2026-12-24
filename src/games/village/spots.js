@@ -43,7 +43,7 @@ const SLED_UP = 72;
 export const sledPath = (() => { const s = SPOTS.sled, o = []; for (let r = 2.6; r < 30; r += 0.62) { const [dx, dz] = pol(r, SLED_UP), x = s.x + dx, z = s.z + dz, n = nearRoad(x, z); o.push([x, z]); if (n && n.d < 5) break; } return o; })();
 
 /* 하나씩 짓기 (한 곳마다 yield → 화면이 안 멈춤). boxes = 걷기 막기, puffs = 김·연기 나오는 곳 { v, s } */
-// club = 🪩 얼음 클럽(iceclub.md): 조각·골대·펭귄 장식 없이 DJ 받침만 (펭귄 = club.js)
+// club = 🪩 얼음 클럽(iceclub.md): 가운데 조각 대신 DJ 받침, 펭귄은 club.js (골대·퍽 자리는 그대로)
 export function* buildSpots(P, boxes, puffs, club = false) {
   const block = (x0, x1, z0, z1) => { const e = P.at.elements; boxes.push({ x: e[12], z: e[14], rot: Math.atan2(e[8], e[0]), x0, x1, z0, z1 }); };
   const puff = (x, y, z, s) => puffs.push({ v: new THREE.Vector3(x, y, z).applyMatrix4(P.at), s });
@@ -57,6 +57,7 @@ export function* buildSpots(P, boxes, puffs, club = false) {
     const blade = (r, d, c, z, r1 = 0) => { const h = new THREE.Shape(); h.moveTo(-0.42 * (r1 ? 0 : 1) - r1, r1 ? 0.62 : 0); h.lineTo(r1 || 0.42, r1 ? 0.62 : 0); for (let i = 0; i <= 20; i++) { const t = -0.95 + (i / 20) * (Math.PI + 1.9); h.lineTo(Math.cos(t) * r, 1.95 + Math.sin(t) * r * 1.06); } h.closePath(); P.put(k, new THREE.ExtrudeGeometry(h, { depth: d, bevelEnabled: false }).translate(0, 0, -d / 2), c, 0, 0.95, z); };
     blade(1.6, 0.2, 0xf4fbfe, 0); for (const s of [-1, 1]) blade(1.55, 0.1, s > 0 ? 0x6fb6e0 : 0xe58a94, s * 0.14, 1.0); P.put(k, new THREE.CircleGeometry(0.62, 3, 1.9, 1.0), 0xb9e2f4, -0.35, 3.0, 0.2); P.at.copy(o);
     P.put(k, ball(0.42, 12, 8), 0xf4fbfe, 1.7, 1.15, 0.75); for (const a of [40, 160, 280]) { const [x, z] = pol(2.05, a); P.put('glow', ball(0.12, 6, 4), 0xfff0c8, x, 0.62, z); P.light(x, 0.62, z); } P.spill(0, 0.02, 0, 10, 0.5);
+    }
     for (const s of [-1, 1]) { // 🏒 골대 (크기 = puckSim.js GOAL, 몸으로 치는 놀이라 넓게)
       const { half: H, deep: D, h } = GOAL, tilt = Math.atan2(D * 0.45, h), bar = 0.1; P.frame(s * GOAL.x, LAKE_Y, GOAL.z, -s * Math.PI / 2);
       for (const x of [-H, H]) { P.box(k, bar, h, bar, C.red, x, h / 2, 0); P.box(k, 0.07, 0.07, D, C.red, x, 0.05, -D / 2); P.box(k, 0.06, h / Math.cos(tilt), 0.06, C.snow, x, h / 2, -D * 0.775, 0, tilt); P.box(k, 0.07, 0.07, D * 0.55, C.red, x, h, -D * 0.275); }
@@ -65,8 +66,7 @@ export function* buildSpots(P, boxes, puffs, club = false) {
       P.put(k, new THREE.PlaneGeometry(H * 2, 0.09).rotateX(-Math.PI / 2), C.red, 0, 0.026, 0.05); block(-H - 0.1, H + 0.1, -D - 0.1, 0.05);
     }
     P.frame(0, LAKE_Y, GOAL.z); P.put(k, new THREE.RingGeometry(1.5, 1.58, 32).rotateX(-Math.PI / 2), C.red, 0, 0.026, 0); P.put(k, new THREE.CircleGeometry(0.12, 12).rotateX(-Math.PI / 2), C.red, 0, 0.026, 0); P.frame(0, LAKE_Y, 0); // 가운데 자리 표시
-    for (const [x, z, r] of [[-7, -9.5, 0.4], [-4.4, -11.6, -0.3], [6.4, -10.6, 0.1], [9.2, -8.2, -0.9]]) penguin(P, k, x, z, r, LAKE_Y - LAKE_Y);
-    }
+    if (!club) for (const [x, z, r] of [[-7, -9.5, 0.4], [-4.4, -11.6, -0.3], [6.4, -10.6, 0.1], [9.2, -8.2, -0.9]]) penguin(P, k, x, z, r, LAKE_Y - LAKE_Y);
     const pole = (a) => pol(23.4, a); for (let i = 0; i < 12; i++) { const a = pole(15 + i * 30), b = pole(45 + i * 30); post(P, k, a[0], a[1], 3.3, 0.15); rope(P, k, [a[0], 3.4, a[1]], [b[0], 3.4, b[1]], 0.75, 1.0); }
   } yield '스케이트장';
 

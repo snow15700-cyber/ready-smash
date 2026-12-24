@@ -1,12 +1,13 @@
-// 🪩 얼음 클럽 3D (docs/dev/iceclub.md) — 1단계: 춤추는 펭귄 13마리(춤꾼 3마리씩 네 무리 + DJ)
-// 펭귄 전부 = 뼈대 있는 한 덩어리(그리기 1번) + 발밑 그늘(1번). 춤 = clubDance.js(박자만 보고 정해짐 → 보내는 소식 0건)
+// 🪩 얼음 클럽 3D (docs/dev/iceclub.md) — 1단계: 돌아다니며 춤추는 펭귄 두 무리(어른 4 · 꼬마 5) + DJ
+// 펭귄 전부 = 뼈대 있는 한 덩어리(그리기 1번) + 발밑 그늘(1번). 춤 = clubDance.js · 다니는 길 = clubWalk.js (둘 다 시각만 보고 정해짐 → 보내는 소식 0건)
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TOON } from '../../outfits.js';
-import { LAKE_Y, pol } from './map.js';
+import { LAKE_Y } from './map.js';
 import { danceAt, djAt } from './clubDance.js';
+import { WALKERS, planOf, walkAt, ownMove } from './clubWalk.js';
 
-const C = { coat: 0x2d3550, coat2: 0x38507a, coat3: 0x3d3f52, white: 0xfbfcff, orange: 0xff9a3c, black: 0x1b2030, pink: 0xf59ab0, red: 0xe2504a, blue: 0x3b82d6, yellow: 0xf6c445, mint: 0x59c3a5, steel: 0x596377 };
+const C = { coat: 0x2d3550, coat2: 0x38507a, coat3: 0x3d3f52, white: 0xfbfcff, orange: 0xff9a3c, black: 0x1b2030, pink: 0xf59ab0, red: 0xe2504a, blue: 0x3b82d6, yellow: 0xf6c445, mint: 0x59c3a5, steel: 0x596377, fluff: 0x93a3bd, fluff2: 0xa9b3c4 };
 const { PI } = Math, BONES = ['root', 'body', 'head', 'wl', 'wr', 'fl', 'fr'], N = BONES.length;
 const HEAD_Y = 0.78, HIP = 0.1, SHOULDER = [0.29, 0.66]; // 뼈 자리 (m, 크기 1일 때)
 const ball = (r, w = 10, h = 6, ...a) => new THREE.SphereGeometry(r, w, h, ...a);
@@ -21,12 +22,12 @@ function patch([rx, ry, rz], [dx, dy], w, h, n = 12) {
 const BODY = [0.36, 0.403, 0.338], HEAD = [0.312, 0.288, 0.3];
 
 // 펭귄 한 마리 모양: [모양, 색, 뼈] (앞 = +z)
-function parts(coat, hat, dj) {
+function parts(coat, hat, dj, baby) {
   const L = [], add = (b, c, g, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { L.push([g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')).setPosition(x, y, z)), c, b]); };
   add('body', coat, ball(1).scale(...BODY), 0, 0.44, 0);
   add('body', C.white, patch(BODY, [0, -0.08], 0.86, 1.02), 0, 0.44, 0); // 배
-  add('body', coat, new THREE.ConeGeometry(0.13, 0.3, 4), 0, 0.22, -0.38, -1.75); // 꽁지
-  add('head', coat, ball(1).scale(...HEAD), 0, 0.98, 0);
+  add('body', coat, new THREE.ConeGeometry(0.13, 0.3, 4), 0, 0.17, -0.34, -2.35); // 꽁지
+  add('head', baby ? C.coat3 : coat, ball(1).scale(...HEAD), 0, 0.98, 0);
   for (const s of [-1, 1]) {
     add('head', C.white, patch(HEAD, [s * 0.36, 0.0], 0.5, 0.62, 10), 0, 0.98, 0); // 얼굴 두 동그라미
     add('head', C.pink, new THREE.CircleGeometry(0.042, 7), s * 0.2, 0.9, 0.268, 0, s * 0.62);
@@ -44,18 +45,13 @@ function parts(coat, hat, dj) {
   return L;
 }
 
-// 자리: 네 무리(남 · 서 · 북 · 동)가 저마다 바깥을 보고 섬 — 어느 쪽에서 와도 앞모습이 보임. 가운데(반지름 3m)는 DJ
-const HATS = ['shades', 'bow', 'beanie', 'ribbon', 'shades', 'bow', 'beanie', 'shades', 'ribbon', 'bow', 'beanie', 'shades'];
-export const DANCERS = [180, 270, 0, 90].flatMap((a, c) => [[10.4, 0, 1.24], [8.7, -11, 1.08], [8.7, 11, 1.08]].map(([r, da, s], j) => {
-  const [x, z] = pol(r, a + da), k = c * 3 + (j === 0 ? 1 : j === 1 ? 0 : 2);
-  return { x, z, yaw: Math.atan2(...pol(1, a)), s, o: k / 12, hat: HATS[c * 3 + j], coat: [C.coat, C.coat2, C.coat3][(c + j) % 3] };
-}));
+const HATS = ['shades', 'bow', 'beanie', 'none', 'none', 'ribbon', 'beanie', 'none', 'bow'], COATS = [C.coat, C.coat2, C.coat3, C.coat, C.fluff, C.fluff2, C.fluff, C.fluff2, C.fluff];
 export const DJ_SPOT = { x: 0, y: 0.82, z: 0, yaw: 0, s: 1.3 };
 
 export function createClub(scene) {
-  const list = [...DANCERS.map((d) => ({ ...d, y: 0 })), { ...DJ_SPOT, coat: C.coat, hat: 'none', dj: true }], geos = [], bones = [], col = new THREE.Color();
+  const list = [...WALKERS.map((d, i) => ({ ...d, y: 0, hat: HATS[i], coat: COATS[i], ox: 0, oz: 0, hop: 0 })), { ...DJ_SPOT, coat: C.coat, hat: 'none', dj: true }], geos = [], bones = [], col = new THREE.Color();
   list.forEach((d, i) => {
-    for (const [g0, c, b] of parts(d.coat, d.hat, d.dj)) {
+    for (const [g0, c, b] of parts(d.coat, d.hat, d.dj, d.baby)) {
       const g = g0.index ? g0.toNonIndexed() : g0, n = g.attributes.position.count, cs = new Float32Array(n * 3), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4); col.set(c);
       for (let k = 0; k < n; k++) { col.toArray(cs, k * 3); si[k * 4] = i * N + BONES.indexOf(b); sw[k * 4] = 1; }
       g.deleteAttribute('uv'); g.setAttribute('color', new THREE.BufferAttribute(cs, 3)); g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); geos.push(g);
@@ -68,19 +64,33 @@ export function createClub(scene) {
   const root = new THREE.Group(); root.name = 'ice-club'; root.position.y = LAKE_Y + 0.01;
   const mesh = new THREE.SkinnedMesh(geo, new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON })); for (const d of list) root.add(d.B.root);
   root.add(mesh); root.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(bones, inv), new THREE.Matrix4()); mesh.bindMode = 'attached';
-  geo.boundingSphere = mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 13); mesh.castShadow = false; // 마을 그림자는 한 번만 찍음 → 움직이는 펭귄은 발밑 그늘로
+  geo.boundingSphere = mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 22); mesh.castShadow = false; // 마을 그림자는 한 번만 찍음 → 움직이는 펭귄은 발밑 그늘로
   const shade = new THREE.InstancedMesh(new THREE.CircleGeometry(0.42, 14).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0x24406e, transparent: true, opacity: 0.32, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }), list.length); shade.renderOrder = 2; shade.frustumCulled = false; root.add(shade);
   scene.add(root);
   const M = new THREE.Matrix4();
-  // beat = 노래의 몇 번째 박 (소수) · only = 그 춤만
-  function tick(song, beat, only = null) {
+  // 가까이 온 것 피하기 (보기만, 저마다 자기 화면에서): near = [{ x, z, r, jump }] · 사람이면 옆으로 비켜 줌 · jump(퍽)면 폴짝 뛰어넘음
+  function dodge(d, x, z, near, dt) {
+    let hit = false; for (const n of near) {
+      const dx = x + d.ox - n.x, dz = z + d.oz - n.z, l = Math.hypot(dx, dz) || 0.01, R = 0.42 * d.s + n.r; if (l >= R) continue;
+      if (n.jump) { if (d.hop <= 0) d.hop = 1; continue; } hit = true; const k = (R - l) * Math.min(1, dt * 14); d.ox += (dx / l) * k; d.oz += (dz / l) * k;
+    }
+    if (!hit) { const k = Math.exp(-dt * 1.3); d.ox *= k; d.oz *= k; } d.hop = Math.max(0, d.hop - dt / 0.5);
+  }
+  // beat = 노래의 몇 번째 박 (소수) · seed = 몇 번째 되풀이인지(nowPlaying) · only = 그 춤만(제자리)
+  function tick(song, beat, { seed = 0, only = null, near = [], dt = 0.016 } = {}) {
+    const plan = planOf(song, seed), at = list.map((d, i) => (d.dj ? { x: d.x, z: d.z, yaw: d.yaw, go: 0 } : walkAt(plan, i, only ? 0 : beat)));
+    for (let i = 0; i < WALKERS.length; i++) for (let j = i + 1; j < WALKERS.length; j++) { // 지나가다 부딪히면 서로 조금 밀림
+      const p = list[i], q = list[j], dx = at[i].x + p.ox - at[j].x - q.ox, dz = at[i].z + p.oz - at[j].z - q.oz, l = Math.hypot(dx, dz) || 0.01, R = 0.38 * (p.s + q.s); if (l >= R) continue;
+      const k = ((R - l) / l) * Math.min(0.5, dt * 6); p.ox += dx * k; p.oz += dz * k; q.ox -= dx * k; q.oz -= dz * k;
+    }
     list.forEach((d, i) => {
-      const p = d.dj ? djAt(song, beat) : danceAt(song, beat, i, d.o, only), { B } = d, c = Math.cos(d.yaw), s = Math.sin(d.yaw);
-      const x = d.x + p.x * c * d.s, z = d.z - p.x * s * d.s; B.root.position.set(x, d.y + p.y * d.s, z); B.root.rotation.y = d.yaw + p.yaw; B.root.scale.setScalar(d.s);
-      B.body.rotation.set(p.pitch, 0, p.roll); B.body.scale.set(1 + p.sq * 0.45, 1 - p.sq, 1 + p.sq * 0.45);
-      B.head.rotation.set(p.hx, p.hy, p.hz); B.wl.rotation.z = -p.wl; B.wr.rotation.z = p.wr;
-      B.fl.position.y = p.fl; B.fr.position.y = p.fr; B.fl.rotation.x = -p.fl * 2; B.fr.rotation.x = -p.fr * 2;
-      const k = d.s * (1 - Math.min(0.45, p.y * 0.7)); shade.setMatrixAt(i, M.makeScale(k, 1, k).setPosition(x, d.y + 0.02, z));
+      const { B } = d, w = at[i], p = d.dj ? djAt(song, beat) : danceAt(song, beat, i, d.o, { w, only, own: (a, m) => ownMove(seed, i, a, m) });
+      if (!d.dj) dodge(d, w.x, w.z, near, dt); const yaw = w.yaw, c = Math.cos(yaw), s = Math.sin(yaw), y = p.y + (d.hop > 0 ? 0.55 * 4 * d.hop * (1 - d.hop) : 0) + p.sl * 0.26;
+      const x = w.x + (d.ox || 0) + p.x * c * d.s, z = w.z + (d.oz || 0) - p.x * s * d.s; B.root.position.set(x, d.y + y * d.s, z); B.root.rotation.y = yaw + p.yaw; B.root.scale.setScalar(d.s);
+      B.body.rotation.set(p.pitch + p.sl * 1.42, 0, p.roll); B.body.position.z = -p.sl * 0.42; B.body.scale.set(1 + p.sq * 0.45, 1 - p.sq, 1 + p.sq * 0.45); // 엎드리면 몸 가운데가 발 자리에 오게
+      B.head.rotation.set(p.hx - p.sl * 1.05, p.hy, p.hz); B.wl.rotation.z = -p.wl; B.wr.rotation.z = p.wr;
+      for (const [f, l] of [[B.fl, p.fl], [B.fr, p.fr]]) { f.position.set(0, l + p.sl * 0.02, -p.sl * 0.62); f.rotation.x = -l * 2 + p.sl * 1.5; }
+      const k = d.s * (1 - Math.min(0.45, (y - p.sl * 0.26) * 0.7)); shade.setMatrixAt(i, M.makeScale(k, 1, k * (1 + p.sl * 0.5)).setPosition(x, d.y + 0.02, z));
     });
     shade.instanceMatrix.needsUpdate = true;
   }

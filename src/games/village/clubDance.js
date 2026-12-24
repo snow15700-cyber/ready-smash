@@ -3,6 +3,13 @@
 export const SONGS = { // first = 첫 박(초) · drops = 터지는 박 (곡이 바뀌면 여기만)
   temp: { src: '/until09/audio/gaiden.mp3', bpm: 113.2, first: 0.085, len: 167.549, drops: [32, 64, 120, 184, 232, 280] }, // 1단계 임시 곡 (09시 네온 코스, Pixabay)
 };
+export const LIST = [SONGS.temp]; // 이 순서로 끝없이 되풀이
+// 이 순간(서버 시계 ms) 모두가 듣는 곳 → { song, sec, seed }. 시계만 같으면 언제 들어와도 같은 곡 같은 초
+export function nowPlaying(ms) {
+  const all = LIST.reduce((a, q) => a + q.len, 0), t = ms / 1000, turn = Math.floor(t / all); let sec = t - turn * all, i = 0;
+  while (i < LIST.length - 1 && sec >= LIST[i].len) sec -= LIST[i++].len;
+  return { song: LIST[i], i, sec, seed: (turn * LIST.length + i) % 100000 };
+}
 export const beatAt = (song, sec) => ((sec - song.first) * song.bpm) / 60;
 
 const { PI, sin, cos, max, min, floor, abs } = Math, TAU = PI * 2;
@@ -12,8 +19,8 @@ const down = (b) => 0.5 + 0.5 * cos(TAU * b); // 1 = 박자에 가장 낮게
 const side = (b) => { const s = cos(PI * b); return Math.sign(s) * Math.pow(abs(s), 0.6); }; // 박마다 왼쪽·오른쪽 (끝에서 살짝 머묾)
 const hop = (t, h, d = 0.8) => (t < 0 || t > d ? 0 : h * 4 * (t / d) * (1 - t / d)); // t = 뛴 뒤 몇 박
 
-// 자세: x 옆으로 · y 뜬 높이 · yaw 돌기 · roll 옆 기울기 · pitch 앞(+)·뒤 · sq 눌림(+)·늘어남(−) · hx·hy·hz 고개 · wl·wr 날개 벌림(0 붙임 ~ 2.6 만세) · fl·fr 발 들기
-const KEYS = ['x', 'y', 'yaw', 'roll', 'pitch', 'sq', 'hx', 'hy', 'hz', 'wl', 'wr', 'fl', 'fr'];
+// 자세: x 옆으로 · y 뜬 높이 · yaw 돌기 · roll 옆 기울기 · pitch 앞(+)·뒤 · sq 눌림(+)·늘어남(−) · hx·hy·hz 고개 · wl·wr 날개 벌림(0 붙임 ~ 2.6 만세) · fl·fr 발 들기 · sl 배 깔고 엎드림(0~1)
+const KEYS = ['x', 'y', 'yaw', 'roll', 'pitch', 'sq', 'hx', 'hy', 'hz', 'wl', 'wr', 'fl', 'fr', 'sl'];
 const pose = (o) => { const p = {}; for (const k of KEYS) p[k] = o[k] || 0; return p; };
 
 // u = 이 춤이 시작된 뒤 박 (0~8) · b = 노래 박 · o = 원을 도는 차례(0~1)
@@ -34,6 +41,7 @@ const MOVES = {
   crouch: (u, b) => { const k = S(u / 3.4), j = sin(TAU * b * 4) * 0.03 * k; return pose({ x: j, sq: 0.06 + k * 0.27, hx: k * 0.28, roll: j, wl: 0.15 - k * 0.1, wr: 0.15 - k * 0.1 }); }, // 터지기 직전 네 박
   sway: (u, b) => { const s = sin(PI * b * 0.5); return pose({ roll: s * 0.12, hz: -s * 0.1, hx: 0.05, wl: 0.3, wr: 0.3, sq: 0.03 * down(b) }); }, // 조용한 데
 };
+MOVES.look = (u, b) => { const t = u / 8, h = sin(TAU * t) * 0.85; return pose({ hy: h, hz: h * 0.12, sq: 0.05 * down(b), wl: 0.25 + 0.12 * down(b), wr: 0.25 + 0.12 * down(b), roll: 0.03 * side(b / 2) }); }; // 두리번두리번
 export const MOVE_NAMES = { step: '뒤뚱 스텝', flap: '날개 파닥', tail: '꽁지 흔들기', twirl: '빙글', wave: '파도타기', jump: '점프' };
 const ORDER = ['step', 'flap', 'twirl', 'tail', 'wave'];
 
@@ -47,17 +55,22 @@ export function moveAt(song, b) {
 }
 const lerp = (p, q, k) => { const o = {}; for (const n of KEYS) o[n] = p[n] + (q[n] - p[n]) * k; return o; };
 // 춤이 바뀌기 직전 0.35박은 다음 춤과 섞음 · 웅크림 → 점프만 바로(0.12박)
-function flow(song, b, f) {
-  const [m, a, z] = moveAt(song, b), p = f(m, b - a, b);
-  if (m === 'jump' && b - a < 0.12) return lerp(f('crouch', 4, b), p, S((b - a) / 0.12));
+function flow(song, b, f) { // f(춤, 시작한 뒤 박, 노래 박, 시작 박)
+  const [m, a, z] = moveAt(song, b), p = f(m, b - a, b, a);
+  if (m === 'jump' && b - a < 0.12) return lerp(f('crouch', 4, b, a - 4), p, S((b - a) / 0.12));
   if (z - b > 0.35 || m === 'crouch') return p;
-  const [m2, a2] = moveAt(song, z + 0.001); return lerp(p, f(m2, max(0, b - a2), b), S(1 - (z - b) / 0.35));
+  const [m2, a2] = moveAt(song, z + 0.001); return lerp(p, f(m2, max(0, b - a2), b, a2), S(1 - (z - b) / 0.35));
 }
-// i번째 펭귄(원 차례 o)의 자세. only = 그 춤만 되풀이(시안에서 골라 보기)
-export function danceAt(song, beat, i, o, only = null) {
+// 걷는 자세: 반 박마다 한 걸음 뒤뚱 · 배 미끄럼: 폴짝 엎드려 쭉
+const waddle = (b) => { const s = side(b * 2), d = down(b * 2); return pose({ roll: -s * 0.2, hz: s * 0.14, pitch: 0.08, sq: d * 0.06, wl: 0.6 + s * 0.15, wr: 0.6 - s * 0.15, fl: max(0, -s) * 0.13, fr: max(0, s) * 0.13 }); };
+const belly = (w, b) => { const k = S(w.since / 0.55) * (1 - S((0.75 - w.left) / 0.6)); return pose({ sl: k, y: hop(w.since, 0.3, 0.6) + hop(0.75 - w.left, 0.25, 0.65), roll: 0.12 * sin(PI * b) * k, wl: 0.5 + 0.5 * k + 0.12 * sin(TAU * b) * k, wr: 0.5 + 0.5 * k - 0.12 * sin(TAU * b) * k }); };
+// i번째 펭귄(파도 차례 o)의 자세. w = walkAt 결과 · own(시작 박, 다 같이 추는 춤) = 저마다 추는 춤 · only = 그 춤만 되풀이(시안에서 골라 보기)
+export function danceAt(song, beat, i, o, { w = null, own = null, only = null } = {}) {
   const b = beat - (i % 3) * 0.025; // 조금씩 늦게 → 기계처럼 안 보임
   if (only === 'jump') { const u = mod(b, 16); return u >= 12 ? MOVES.crouch(u - 12, b) : u < 8 ? MOVES.jump(u, b) : MOVES.step(0, b); }
-  return only ? MOVES[only](mod(b, 8), b, o) : flow(song, b, (m, u, q) => MOVES[m](u, q, o));
+  if (only) return MOVES[only](mod(b, 8), b, o);
+  const p = flow(song, b, (m, u, q, a) => MOVES[own && ORDER.includes(m) ? own(a, m) : m](u, q, o));
+  return w?.go > 0 ? lerp(p, w.mode === 'slide' ? belly(w, b) : waddle(b), w.go) : p;
 }
 // 🎧 DJ: 한 날개는 헤드폰, 한 날개는 판 긁기 · 터지면 만세
 const djMix = (b) => { const d = down(b), s = sin(PI * b * 0.5); return pose({ roll: s * 0.06, sq: d * 0.09, hx: d * 0.24, hy: s * 0.3, wl: 2.35, wr: 0.75 + 0.3 * sin(TAU * b * 2) }); };
