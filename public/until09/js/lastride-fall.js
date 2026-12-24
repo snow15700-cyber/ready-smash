@@ -92,7 +92,7 @@ const dropAt = i => 1.0 + (NS - 1 - i) * .23; // i 0 = 나에게 가장 가까�
 const towerOf = f => Math.floor((f.at - 20 - 60) / 160) * 160 + 60, sinkOf = (f, i, q) => { const u = q - dropAt(i); return u <= 0 ? 0 : 4.2 * u * u; };
 
 /* ───────── 불꽃·유리·눈가루: 점 묶음 한 번. 색은 더해짐(a 0)·덮음(a) ───────── */
-const N = 420, bp = new Float32Array(N * 3), bc = new Float32Array(N * 4), bk = new Float32Array(N * 3); let n = 0; const bits = (() => {
+const N = window.LRWarmView ? 1100 : 420, bp = new Float32Array(N * 3), bc = new Float32Array(N * 4), bk = new Float32Array(N * 3); let n = 0; const bits = (() => {
     const g = new T.BufferGeometry(); for (const [k, a, c] of [['position', bp, 3], ['aC', bc, 4], ['aK', bk, 3]]) g.setAttribute(k, new T.BufferAttribute(a, c));
     const m = mat(`attribute vec4 aC;attribute vec3 aK;uniform float uPs;varying vec4 vC;varying vec2 vK;void main(){vK=aK.xy;vec4 v=viewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;gl_PointSize=min(420.,aK.z*uPs*1.75/max(1.,-v.z));float f=exp(-pow(-v.z*.0042*uFk,1.35));vC=aC*f;}`,
 `varying vec4 vC;varying vec2 vK;void main(){vec2 p=(gl_PointCoord-.5)*2.;float c=cos(vK.y),s=sin(vK.y);p=vec2(p.x*c-p.y*s,p.x*s+p.y*c);float a;
@@ -165,6 +165,7 @@ function draw(st, dir) {
         if (f.k === 'glass') { if (q < 0) continue; set(glass); glass.position.x = f.s * (f.e - .05); uq.value = q; const m = glass.children[0]; m.position.set(0, f.y, f.z); if (front) for (let i = 0; i < 3; i++) { const Z = z + f.z + (i + .51) * 3.1; shards(q - i * .16, f.s * (f.e - .2), f.y + 1.8, Z, f.s, 100 + i * 9); if (i === 1) { puff(q - 1.45, f.s * (f.e - 2.4), .3, Z, 14, 140, 3, .5, 2, .6); puff(q - .1, f.s * (f.e - .6), f.y + 1.4, Z, 8, 141, 1.8, .2, 1.3, .5); } } }
         if (f.k === 'roof') { set(house); house.position.x = f.s * f.x; slabs.forEach(([o, s], i) => o.rotation.z = -s * slab(q - .1 - i * .1)); lit.visible = q < 1.5 && U.uVil.value > .5 || (q > 1.5 && q < 2.1 && Math.sin(q * 60) > .4); if (front) { const X = f.s * f.x; for (const s of [-1, 1]) puff(q - .25, X + s * 5.6, HH, z + 3, 9, 200 + s, 1.6, -.4, 1.5, .55); puff(q - 1.42, X, HH + .3, z + 1, 70, 210, 7.5, 4.6, 4.5, .72, .62); puff(q - 1.5, X, .8, z + HD / 2 + 1, 30, 220, 8.5, 1.4, 3.6, .66, .5); } }
     }
+    if (api.extra) api.extra(st, dir, { sparks, puff, put, flash });
     if (dir < 0) return bitsOut(); if (st.road) { U.uPt.value.w = 0; if (pt) U.uPt.value.w = pt * 4; }
     bitsOut();
 }
@@ -173,5 +174,5 @@ function bitsOut() {
 }
 /* 룸미러에 비친 차가 무너진 자리에 있으면 같이 떨어진 깊이(m) */
 const sink = (st, d) => { const f = (st.fx || []).find(o => o.k === 'deck' && o.t != null); if (!f) return 0; const i = Math.floor((f.at - d) / SL); return i < 0 || i >= NS ? 0 : sinkOf(f, i, st.t - f.t); };
-return { poles, cables, gap, plan, step, draw, sink };
+const api = { poles, cables, gap, plan, step, draw, sink, extra: null, deck, chunks, tower, uCt, SL }; return api;
 };

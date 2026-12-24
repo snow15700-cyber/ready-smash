@@ -15,6 +15,8 @@ const MIX = {
     cross:  { wind: .42, howl: .2,  road: .7,  heat: .7,  hiss: .16, hum: 0 },
     bridge: { wind: .60, howl: .4,  road: .75, heat: .65, hiss: .22, hum: 0 },
     store:  { wind: .45, howl: .25, road: 0,   heat: .5,  hiss: 0,   hum: 0 },
+    esc:    { wind: .60, howl: .4,  road: .85, heat: .5,  hiss: 0,   hum: 0 }, // 새 놀이 방식(?warm=1): 다리 탈출 · 걷기
+    walk:   { wind: .95, howl: .75, road: 0,   heat: 0,   hiss: 0,   hum: 0 },
     last:   { wind: .85, howl: .7,  road: .45, heat: .35, hiss: 0,   hum: 0 }
 };
 const SONG = { // Love's Old Sweet Song(1884). 권리가 풀린 옛 녹음, 출처·권리 = docs/dev/commute/lastride-music-prompts.md
@@ -66,7 +68,7 @@ function stopCoda(s) { if (coda) { drop(coda, s); coda = null; } }
 /* 매 프레임: 빠르기·장면에 맞춰 계속 나는 소리의 크기를 옮김 */
 function update(st) {
     if (!L || hushed) return; const m = MIX[cur], v = st.v / 13, t = st.t, now = ac.currentTime, dt = Math.max(0, t - simT); simT = t;
-    const gust = .55 + .3 * Math.sin(t * .37) + .25 * Math.sin(t * .83 + 1.3) * Math.sin(t * .21) + .9 * (cur === 'out' ? st.gust || 0 : 0); // 바람이 불었다 잦아듦
+    const gust = cur === 'walk' && st.w ? (.30 + .10 * Math.sin(t * .5) + 1.35 * st.w.blow) * (1 - .8 * st.w.fin) : .55 + .3 * Math.sin(t * .37) + .25 * Math.sin(t * .83 + 1.3) * Math.sin(t * .21) + .9 * (cur === 'out' ? st.gust || 0 : 0); // 바람이 불었다 잦아듦
     glide(L.eng.gain, st.dead ? 0 : (cur === 'store' ? .05 : .085 + .05 * v), st.dead ? .5 : .25); const rpm = 36 + 30 * v + Math.sin(t * 7) * .5; glide(L.o1.frequency, rpm, .15); glide(L.o2.frequency, rpm * 2.015, .15); glide(L.engF.frequency, 130 + 150 * v, .2);
     glide(L.road.gain, m.road * v * .30); glide(L.roadF.frequency, 260 + 260 * v); glide(L.crunch.gain, m.road * v * (cur === 'city' ? .004 : .014) * (.7 + .3 * Math.sin(t * 11)), .05);
     const cal = (st.r ? 1 + 5 * st.r.white : 1) * (1 - .85 * (st.e ? st.e.calm : 0)) * (1 - .6 * (st.win || 0)), far = 1 - .35 * (st.e ? st.e.pi : 0); glide(L.line.gain, st.line ? .016 + .03 * Math.max(0, Math.sin(t * .9) * Math.sin(t * .37 + 1)) : 0, .25);
@@ -77,7 +79,7 @@ function update(st) {
         const c = t % 3.4, p = c < .75 ? 0 : c < 1.5 ? 1 : 2; if (p !== wip) { if (wip >= 0) { if (p === 0) sweep(1); else if (p === 1) { thud(.02); sweep(.8); } else thud(.03); } wip = p; }
     }
     if (cur === 'table' && st.r && now > boil) { boil = now + .07 + Math.random() * .16; const k = Math.random(); tone('sine', 190 + k * 210, 330 + k * 260, .010 + .008 * k, .008, .05); }                                      // 찌개 보글보글
-    if (cur === 'bridge') { const j = Math.floor(st.d / 20); if (j !== joint) { joint = j; if (st.v > 3) { thump(.05, 62); thump(.038, 58, .16 * 13 / st.v); } } }                                            // 다리 이음매 '덜컹덜컹'
+    if (cur === 'bridge' || (cur === 'esc' && st.land)) { const j = Math.floor(st.d / 20); if (j !== joint) { joint = j; if (st.v > 3) { thump(.05, 62); thump(.038, 58, .16 * 13 / st.v); } } }                                            // 다리 이음매 '덜컹덜컹'
     if (cur === 'city' && (horn -= dt) < 0) { horn = 5 + Math.random() * 7; farHorn(); }
 }
 
@@ -137,6 +139,7 @@ const api = {
         thump: () => { thump(.22 * k, 48); burst('lowpass', 520, .7, .32 * k, .01, .9, 0, 120, 1); burst('highpass', 1800, .6, .035 * k, .10, 1.1, .1); } // 눈과 지붕이 '쿵' + 눈가루
     })[id]()),
     die: on(() => tone('sine', 440, 220, .03, .01, .35)),
+    step: on(k => { burst('bandpass', 1500 + Math.random() * 500, .9, .085 * k, .02, .10); burst('highpass', 2600, .6, .028 * k, .03, .12, .05); thump(.035 * k, 60); }), // 눈 밟는 소리 '뽀드득'
     knock: on(() => { for (const k of [0, .34, .68]) { thump(.15, 92, k); burst('bandpass', 1250, 1.6, .13, .001, .16, k + .004); burst('bandpass', 2700, 4, .035, .004, .30, k + .02); } }), // 셔터 '쾅쾅쾅' + 철판 떨림
     warn: on(() => { for (const k of [0, .42, .84]) tone('triangle', 1040, 0, .040, .006, .16, k); }), // 계기판 경고음
     plow: on(k => { burst('lowpass', 620, .7, .20 * k, .04, .42, 0, 180, 1); burst('highpass', 1500, .5, .028 * k, .05, .40); thump(.09 * k, 54, .05); }), // 눈 둔덕을 '퍽' 밀고 감
