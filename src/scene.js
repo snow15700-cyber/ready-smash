@@ -16,6 +16,7 @@ import { bakeArena } from './arena-bake.js';
 import { addGroundAO, pxRatio, shadowSize } from './plazaLook.js';
 import { addShadowProxies } from './plazaShadow.js';
 import { installGrade, clearGrade } from './plazaGrade.js';
+import { warmPlaza } from './plazaWarm.js';
 import { makeHands, OFF_REST, OFF_MATCH } from './hands.js';
 import { TITLE_FX_TEXT } from './achievements.js';
 
@@ -232,14 +233,16 @@ export function createWorld(canvas) {
   const loadArenas = () => (arenaLoad ||= import('./arenas.js').then((m) => (arenaMod = m)).catch((e) => { arenaLoad = null; console.warn('[배경] 불러오기 실패', e); }));
   // (12/2 고침: '한가할 때'만 기다리면 광장이 계속 그려져서 그때가 안 와 결국 안 받았음 → 3초 안에는 꼭 받는다)
   setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(loadArenas, { timeout: 3000 }) : loadArenas()), 4000);
+  let wantArena = 'gym'; // 마지막으로 시킨 배경 (받는 중·짓는 중인지 arenaBusy로 앎)
   function setArena(id) {
     if (urlBg) id = urlBg;
     id = id || 'gym';
+    wantArena = id;
     if (id === arenaId) { if (pending) { disposeArena(pending.a.root); pending = null; } return; }
     if (pending) { if (pending.id === id) return; disposeArena(pending.a.root); pending = null; }
     if (id !== 'gym' && !arenaMod) { loadArenas(); return; }
     const next = id === 'gym' ? null : arenaMod.buildArena(id);
-    if (id !== 'gym' && !next) { if (arenaId) return; id = 'gym'; }
+    if (id !== 'gym' && !next) { if (arenaId) { wantArena = arenaId; return; } id = 'gym'; wantArena = id; }
     const a = next || gymArena();
     // 새 배경의 그림 준비(셰이더 컴파일)를 화면을 멈추지 않고 먼저 끝낸 뒤 바꿔 끼운다
     if (arenaId && renderer.compileAsync) {
@@ -923,6 +926,13 @@ export function createWorld(canvas) {
     prepTextures: (texs) => upTex(texs.filter((t) => t?.isTexture)), // 그림을 프레임마다 4ms씩 그래픽 카드에
     loadArenas, // 배경 코드(arenas.js) 미리 받기 — 약속
     get arenaPending() { return pending?.id || null; },
+    get arenaBusy() { return !!pending || arenaId !== wantArena; }, // 시킨 배경이 아직 안 지어짐 (로딩 창이 기다림)
+    // 🚪 로딩 창 뒤에서 광장을 통째로 미리 준비 (plazaWarm.js) — 경기 배경·탁구대·선수·스매시 소품은 빼고(경기 준비물 가방이 함)
+    warmPlaza(opt) {
+      const w = warmPlaza({ renderer, scene, camera, skip: [arena?.root, table, ...smashObjs, ...team.flat().map((c) => c.group)], ...opt });
+      world.plazaWarmInfo = w.info;
+      return w;
+    },
     setPlaza,
     // 덮개(뽑기 화면 등)를 걷기 직전: 다음 프레임에 지금 카메라에 보이는 것 중 아직 그림 준비(셰이더)가 안 된 것만 골라
     // 그래픽 카드가 따로 준비하게 하고(warmView), 끝날 때까지 그리지 않는다.

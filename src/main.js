@@ -169,12 +169,15 @@ function dressCam(now) {
   lobbyDemo.update(now, world.chars, world, rallySound);
 }
 // 처음 열면: 대기·인트로 화면(entrySplash) 뒤에서 자동 로그인·광장 3D 준비를 끝낸 뒤 입장
+let plazaPrep = null; // 로딩 창 뒤 광장 통째 준비 (plazaWarm.js)
 entrySplash.init((r) => {
+  plazaPrep?.stop(); // 아주 느려서 다 못 끝낸 채 들어가면 그만 (작은 칸에 그리는 게 화면에 보이지 않게)
   if (r === 'ok') { showLobby(); checkDaily(); }
   else showLogin(r === 'error' ? '서버에 연결하지 못해 자동 로그인을 못 했어요. 다시 로그인하거나 손님으로 해 주세요' : '');
 });
 (async () => {
   const r = await autoLogin();
+  if (r === 'ok' && arenaOf(myEquip()) && arenaOf(myEquip()) !== 'gym') world.loadArenas(); // 내 경기 배경 코드를 미리 (입장 뒤가 아니라 로딩 창 뒤에서 짓게)
   entrySplash.setAuthDone(r);
 })();
 /* ───────── 매 프레임 ───────── */
@@ -266,10 +269,13 @@ function loop() {
   if (entrySplash.active) {
     if (!entryPlazaHooked && world.plaza) {
       entryPlazaHooked = true;
-      (world.plaza.ready || Promise.resolve()).finally(() => entrySplash.setPlazaReady());
+      (world.plaza.ready || Promise.resolve()).finally(() => {
+        entrySplash.setPlazaReady();
+        if (entrySplash.active) plazaPrep = world.warmPlaza({ canDraw: () => entrySplash.canDraw3D, onProgress: (k) => entrySplash.setPrep(k) });
+      });
     }
     entrySplash.start();
-    if (world.isWarm) entrySplash.markWarmFrame();
+    if (world.isWarm && !world.arenaBusy) entrySplash.markWarmFrame(); // 내 경기 배경까지 지어진 뒤부터 셈
   }
   pt = pnow();
   photoAfterRender(); // 📸 사진 찍기: 셔터 누른 프레임을 그린 바로 뒤에 담기 (켜지 않으면 바로 돌아감)
