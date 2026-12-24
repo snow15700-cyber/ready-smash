@@ -1,0 +1,85 @@
+# 🔊 '마지막 퇴근길' 소리 목록 — Pixabay에서 찾을 것 (12/24)
+
+> ✅ 사용자: 코드로 만든 소리가 별로 → **사용자가 Pixabay에서 찾아옴.** 기획은 `lastride-warm.md`. 다 찾지 않아도 되고, **⭐ 1순위 17개부터** 바꾸면 다리 장면이 가장 크게 달라짐.
+
+## 찾는 법
+1. 아래 파란 검색어를 누르면 Pixabay 검색 결과가 열림. 마음에 드는 것을 내려받기.
+2. 파일 이름 앞에 **번호만** 붙이기(예: `09-아무이름.mp3`). '3개'라고 적힌 것은 `09a`, `09b`, `09c`.
+3. 모아서 Claude와의 대화에 올리기(압축 파일도 됨). 한 번에 다 안 올려도 됨.
+4. 자르기·크기 맞추기·이어 붙이기·용량 줄이기는 Claude가 함. **길이가 조금 안 맞아도 괜찮음.**
+
+## 고르는 기준
+- 배경 음악이나 사람 말이 섞이지 않은 것. '이어짐'은 처음부터 끝까지 크기가 고른 것.
+- **다리(1순위)는 묵직하고 낮게**, 날카로운 '쾅'보다 '쿵'과 '우르릉'. **나머지는 작고 조용하게.**
+- Claude는 소리를 들을 수 없어 어울리는지는 사용자가 판단. 헷갈리면 두세 개 올려서 게임 안에서 비교.
+
+## ⭐ 1순위 — 다리 탈출 (지금 게임에 바로 넣을 수 있음)
+| 번호 | 소리 | 느낌 | 검색어 | 길이·개수 | 지금 코드 |
+|---|---|---|---|---|---|
+| 01 | 엔진 | 차 안에서 듣는 달리는 소리(밖에서 듣는 소리 말고) | [car interior](https://pixabay.com/sound-effects/search/car%20interior/) · [car driving inside](https://pixabay.com/sound-effects/search/car%20driving%20inside/) · [engine loop](https://pixabay.com/sound-effects/search/engine%20loop/) | 이어짐 10초+ | `eng` |
+| 02 | 바퀴 | 눈 덮인 길을 구르는 소리 | [tires on snow](https://pixabay.com/sound-effects/search/tires%20on%20snow/) · [road noise](https://pixabay.com/sound-effects/search/road%20noise/) · [car on gravel](https://pixabay.com/sound-effects/search/car%20on%20gravel/) | 이어짐 10초+ | `road` |
+| 03 | 부딪힘 | 가벼운 접촉 사고 | [car crash](https://pixabay.com/sound-effects/search/car%20crash/) · [car hit](https://pixabay.com/sound-effects/search/car%20hit/) | 1~2초, 2개 | `hit` |
+| 04 | 미끄러짐 | 얼음길 타이어 | [tire skid](https://pixabay.com/sound-effects/search/tire%20skid/) · [car skid](https://pixabay.com/sound-effects/search/car%20skid/) | 1~2초 | `skid` |
+| 05 | 정전 | 도시 전기가 한꺼번에 내려감 | [power down](https://pixabay.com/sound-effects/search/power%20down/) · [power outage](https://pixabay.com/sound-effects/search/power%20outage/) | 2~3초 | `blackout` |
+| 06 | 가까운 '쿵' | 다리 토막이 떨어질 때마다. 낮고 묵직한 것 | [heavy impact](https://pixabay.com/sound-effects/search/heavy%20impact/) · [deep impact](https://pixabay.com/sound-effects/search/deep%20impact/) · [concrete impact](https://pixabay.com/sound-effects/search/concrete%20impact/) | 1~2초, 3개 | `fall.thump·boom` |
+| 07 | 다리 무너짐 | 콘크리트가 갈라지고 떨어짐 | [building collapse](https://pixabay.com/sound-effects/search/building%20collapse/) · [concrete debris](https://pixabay.com/sound-effects/search/concrete%20debris/) · [falling rocks](https://pixabay.com/sound-effects/search/falling%20rocks/) | 3~6초, 2개 | `fall.crash·boom` |
+| 08 | 땅 울림 | 뒤에서 계속 무너지며 따라오는 소리 | [earthquake](https://pixabay.com/sound-effects/search/earthquake/) · [deep rumble](https://pixabay.com/sound-effects/search/deep%20rumble/) · [rumble loop](https://pixabay.com/sound-effects/search/rumble%20loop/) | 이어짐 8초+ | `fall.rumble` |
+| 09 | 쇠 비틀림 | 다리 뼈대가 우는 소리 | [metal creak](https://pixabay.com/sound-effects/search/metal%20creak/) · [metal groan](https://pixabay.com/sound-effects/search/metal%20groan/) | 2~4초, 2개 | `fall.groan` |
+| 10 | 쇠줄 끊김 | 굵은 줄이 '팅' 끊김 | [cable snap](https://pixabay.com/sound-effects/search/cable%20snap/) · [metal snap](https://pixabay.com/sound-effects/search/metal%20snap/) | 1~2초 | `fall.twang` |
+| 11 | 얼음덩이 | 커다란 얼음이 길에 떨어져 깨짐 | [ice breaking](https://pixabay.com/sound-effects/search/ice%20breaking/) · [ice smash](https://pixabay.com/sound-effects/search/ice%20smash/) · [glass shatter](https://pixabay.com/sound-effects/search/glass%20shatter/) | 1~2초, 2개 | `fall.glass` |
+| 12 | 불꽃 | 끊어진 전선이 지지직 | [electric spark](https://pixabay.com/sound-effects/search/electric%20spark/) · [electricity zap](https://pixabay.com/sound-effects/search/electricity%20zap/) | 1~2초, 2개 | `fall.zap` |
+| 13 | 물에 떨어짐 | 다리 토막이 강에 빠짐 | [big splash](https://pixabay.com/sound-effects/search/big%20splash/) · [large water splash](https://pixabay.com/sound-effects/search/large%20water%20splash/) | 2~3초 | `fall.splash` |
+| 14 | 짐 쏟아짐 | 트럭에서 나무 상자가 떨어져 구름 | [wooden crate](https://pixabay.com/sound-effects/search/wooden%20crate/) · [box fall](https://pixabay.com/sound-effects/search/box%20fall/) · [crate break](https://pixabay.com/sound-effects/search/crate%20break/) | 1~2초, 2개 | 새로 |
+| 15 | 쇠줄 휘두름 | 무거운 것이 바람을 가르며 지나감 | [heavy whoosh](https://pixabay.com/sound-effects/search/heavy%20whoosh/) · [swing whoosh](https://pixabay.com/sound-effects/search/swing%20whoosh/) | 1~2초, 2개 | 새로 |
+| 16 | 뛰어넘기 | 차가 떠오르는 순간과 떠 있는 동안의 바람 | [deep whoosh](https://pixabay.com/sound-effects/search/deep%20whoosh/) · [air whoosh](https://pixabay.com/sound-effects/search/air%20whoosh/) | 1~2초 | 새로 |
+| 17 | 내려앉음 | 차가 '쿵' 떨어지고 출렁임 | [car landing](https://pixabay.com/sound-effects/search/car%20landing/) · [car suspension](https://pixabay.com/sound-effects/search/car%20suspension/) · [heavy impact](https://pixabay.com/sound-effects/search/heavy%20impact/) | 1초, 2개 | 새로 |
+
+## 2순위 — 눈보라·차
+| 번호 | 소리 | 느낌 | 검색어 | 길이·개수 | 지금 코드 |
+|---|---|---|---|---|---|
+| 18 | 바람 | 넓은 눈벌판의 바람. 휘파람 소리가 너무 세지 않은 것 | [winter wind](https://pixabay.com/sound-effects/search/winter%20wind/) · [cold wind](https://pixabay.com/sound-effects/search/cold%20wind/) · [blizzard](https://pixabay.com/sound-effects/search/blizzard/) | 이어짐 20초+ | `wind·howl` |
+| 19 | 돌풍 | 갑자기 세게 몰아침 | [wind gust](https://pixabay.com/sound-effects/search/wind%20gust/) · [strong wind](https://pixabay.com/sound-effects/search/strong%20wind/) | 3~5초, 2개 | `wind` |
+| 20 | 눈 밟는 소리 | 한 걸음씩 뽀드득. 여러 걸음이 이어진 파일도 됨(잘라 씀) | [footsteps snow](https://pixabay.com/sound-effects/search/footsteps%20snow/) · [walking in snow](https://pixabay.com/sound-effects/search/walking%20in%20snow/) | 걸음 6번+ | `step` |
+| 21 | 숨소리 | 추위 속 조용한 숨. 과장된 연기는 안 됨 | [breathing](https://pixabay.com/sound-effects/search/breathing/) · [female breathing](https://pixabay.com/sound-effects/search/female%20breathing/) | 5초+ | `breath` |
+| 22 | 차 문 | 열고 닫기 | [car door open](https://pixabay.com/sound-effects/search/car%20door%20open/) · [car door close](https://pixabay.com/sound-effects/search/car%20door%20close/) | 1~2초씩 | `carDoor` |
+| 23 | 시동 꺼짐 | 엔진이 멎음 | [engine stop](https://pixabay.com/sound-effects/search/engine%20stop/) · [car engine off](https://pixabay.com/sound-effects/search/car%20engine%20off/) | 2~3초 | `engineOff·stall` |
+| 24 | 히터 | 차 안 바람 나오는 소리(2단계에서 씀) | [car heater](https://pixabay.com/sound-effects/search/car%20heater/) · [air vent](https://pixabay.com/sound-effects/search/air%20vent/) · [fan noise](https://pixabay.com/sound-effects/search/fan%20noise/) | 이어짐 10초+ | `heat` |
+| 25 | 와이퍼 |  | [windshield wiper](https://pixabay.com/sound-effects/search/windshield%20wiper/) | 2초+ | `sweep` |
+
+## 3순위 — 폰·라디오·시내
+| 번호 | 소리 | 느낌 | 검색어 | 길이·개수 | 지금 코드 |
+|---|---|---|---|---|---|
+| 26 | 문자 옴 | 실제 폰 알림과 헷갈리지 않는 부드러운 소리 | [message notification](https://pixabay.com/sound-effects/search/message%20notification/) · [soft notification](https://pixabay.com/sound-effects/search/soft%20notification/) | 1초 | `msg` |
+| 27 | 문자 보냄 |  | [message sent](https://pixabay.com/sound-effects/search/message%20sent/) · [swoosh](https://pixabay.com/sound-effects/search/swoosh/) | 1초 | `send` |
+| 28 | 타자 | 폰 자판 톡톡 | [phone typing](https://pixabay.com/sound-effects/search/phone%20typing/) · [keyboard typing](https://pixabay.com/sound-effects/search/keyboard%20typing/) | 3초+ | `key` |
+| 29 | 전화 신호·끊김 |  | [phone ringing](https://pixabay.com/sound-effects/search/phone%20ringing/) · [phone hang up](https://pixabay.com/sound-effects/search/phone%20hang%20up/) | 3초+ | `ring·pickup·hang` |
+| 30 | 재난 알림 | 실제 재난문자 소리와 **똑같은 것은 안 됨**(수업 중 놀람) | [alert](https://pixabay.com/sound-effects/search/alert/) · [warning beep](https://pixabay.com/sound-effects/search/warning%20beep/) | 1~2초 | `alert·ea` |
+| 31 | 라디오 잡음 | 채널이 지지직 섞임 | [radio static](https://pixabay.com/sound-effects/search/radio%20static/) · [radio tuning](https://pixabay.com/sound-effects/search/radio%20tuning/) | 5초+ | `radio·cut·hiss` |
+| 32 | 시내 소음 | 막힌 길. 멀리 경적 | [traffic jam](https://pixabay.com/sound-effects/search/traffic%20jam/) · [distant car horn](https://pixabay.com/sound-effects/search/distant%20car%20horn/) | 이어짐 20초+ | `farHorn` |
+| 33 | 사무실 | 형광등과 환풍기의 낮은 소리 | [office ambience](https://pixabay.com/sound-effects/search/office%20ambience/) · [fluorescent hum](https://pixabay.com/sound-effects/search/fluorescent%20hum/) | 이어짐 10초+ | `hum` |
+
+## 4순위 — 엔딩(집 안)
+| 번호 | 소리 | 느낌 | 검색어 | 길이·개수 | 지금 코드 |
+|---|---|---|---|---|---|
+| 34 | 현관문 | 얼어붙은 문을 힘주어 엶 | [door creak](https://pixabay.com/sound-effects/search/door%20creak/) · [door open](https://pixabay.com/sound-effects/search/door%20open/) | 2~3초 | `creak·jam·enter` |
+| 35 | 셔터 두드림 | 닫힌 대피소 | [metal door knock](https://pixabay.com/sound-effects/search/metal%20door%20knock/) · [metal banging](https://pixabay.com/sound-effects/search/metal%20banging/) | 2초 | `knock` |
+| 36 | 성냥·촛불 | 켜기와 후 불기 | [match strike](https://pixabay.com/sound-effects/search/match%20strike/) · [blow candle](https://pixabay.com/sound-effects/search/blow%20candle/) | 1~2초씩 | `puff` |
+| 37 | 담요 | 천이 스치는 소리 | [blanket](https://pixabay.com/sound-effects/search/blanket/) · [fabric rustle](https://pixabay.com/sound-effects/search/fabric%20rustle/) | 1~2초 | 새로 |
+| 38 | 라면 끓음 | 냄비에서 보글보글 | [boiling water](https://pixabay.com/sound-effects/search/boiling%20water/) · [boiling pot](https://pixabay.com/sound-effects/search/boiling%20pot/) | 이어짐 5초+ | `table` |
+| 39 | 그릇·컵 | 상에 놓거나 가볍게 부딪힘 | [dishes](https://pixabay.com/sound-effects/search/dishes/) · [ceramic clink](https://pixabay.com/sound-effects/search/ceramic%20clink/) | 1초, 2개 | `dish` |
+
+## 🎵 음악
+- 라디오 노래와 엔딩 연주는 그대로(Love's Old Sweet Song, `lastride-music-prompts.md`).
+
+## 사용 조건
+- Pixabay 안내: 무료로 쓸 수 있고 이름 표시는 의무가 아님. 파일만 따로 나눠 주거나 파는 것은 안 됨. 게임에 섞어 쓰는 것은 다른 작품을 만드는 것으로 봄(<https://pixabay.com/service/terms/>, <https://pixabay.com/service/license/>. 12/24 검색으로 확인, 원문 전체를 읽은 것은 아님).
+- 받은 파일은 아래 표에 적음(이름·만든 사람·주소).
+
+## 넣는 법 (Claude)
+- `public/until09/audio/lr/`에 mp3(모노 64~96kbps), 모두 합쳐 **3MB 안쪽**. 장면에 들어가기 전에 그 장면 것만 읽음.
+- `lastride-look-sound.js`의 함수 이름은 그대로 두고 속만 파일 재생으로 바꿈('지금 코드' 칸). 아직 못 찾은 소리는 찾을 때까지 지금 것을 쓰고, 끝까지 남은 것은 사용자에게 알림.
+
+## 받은 파일
+| 번호 | 파일 | 만든 사람 | 주소 |
+|---|---|---|---|
+| (아직 없음) | | | |

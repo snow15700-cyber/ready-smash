@@ -2,7 +2,8 @@
 /* ❄️ 마지막 퇴근길 — 새 놀이 방식(만드는 중, docs/dev/commute/lastride-warm.md). ?warm=1 일 때만 읽음
    1단계 = 장면 둘을 거칠게: esc 다리 탈출 · walk 눈보라 걷기 (글은 모두 임시. 3단계에서 28-lastride-script.js로 옮김)
    앞쪽 절반 LRWarmView = 보이는 것(lastride-look.js가 부름) · 뒤쪽 절반 LRWarm = 놀이(lastride-look-play.js가 부름)
-   S.ct 떨어진 다리 토막 { 토막 번호: 떨어진 때 } · S.col 무너짐의 앞끝(m) · S.pits 꺼지는 차선 · S.rocks 떨어지는 얼음 · S.w 걷기 값
+   S.ct 떨어진 다리 토막 { 토막 번호: 떨어진 때 } · S.col 무너짐의 앞끝(m) · S.pits 꺼지는 차선 · S.rocks 떨어지는 얼음 · S.truck 짐 쏟는 트럭 · S.boxes 쏟아진 짐 · S.swings 흔들리는 쇠줄 · S.jump 마지막 뛰어넘기 · S.tilt 다리 기울기 · S.w 걷기 값
+   ?pat=slide|half|truck|tilt|swing 그 패턴이 맨 먼저 나옴(시험용)
    ?bat=0~40 걷기에서 남은 배터리(=통화 시간, 기본 40) */
 const LRW = { SL: 11, WARN: 1.75, GR: 9.8, H0: 15, PIT: 7, clamp: (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ease: k => k * k * (3 - 2 * k) };
 
@@ -23,6 +24,15 @@ const rings = many(8, (() => { // 얼음 길에 비친, 떨어지는 얼음의 �
     const m = new T.Mesh(new T.PlaneGeometry(6, 6).rotateX(-Math.PI / 2), new T.ShaderMaterial({ uniforms: { uK: { value: 0 }, uT: U.uT }, transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, vertexShader: 'varying vec2 vU;void main(){vU=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
         fragmentShader: 'uniform float uK,uT;varying vec2 vU;void main(){float r=length(vU),R=mix(.92,.42,uK),a=smoothstep(.13,.0,abs(r-R))*.8+smoothstep(R,.0,r)*.55*uK;a*=min(1.,uK*5.)*(.8+.2*sin(uT*26.));gl_FragColor=vec4(vec3(.42,.66,1.)*a,1.);}' })); scene.add(m); return m; })());
 for (const m of rings.slice(1)) m.material = m.material.clone(), m.material.uniforms.uT = U.uT; for (const m of rings) m.renderOrder = 4;
+
+const truck = many(1, (() => { // 도망치는 트럭(뒤에서 본 모습이 +z)
+    const b = new Bag(); b.box(2.5, 2.5, 5.6, 0, 2.05, -.4, 0x8794ab); b.box(2.6, .22, 5.8, 0, 3.4, -.4, 0xc4d0e4); b.box(2.1, 2.1, .1, 0, 1.98, 2.42, 0x05070c); b.box(2.5, .22, 6.8, 0, .72, -.8, 0x2a3040); b.box(2.3, 1.9, 1.7, 0, 1.75, -4.2, 0x7a3b34);
+    for (const s of [-1, 1]) { b.box(1.05, 2.1, .08, s * 1.72, 1.98, 2.75, 0x6b7890, 0, 0, 0); for (const z of [1.5, .4, -3.9]) b.box(.35, .95, .95, s * 1.05, .48, z, 0x0c0e14); b.box(.3, .16, .06, s * 1.0, .78, 2.62, 0xff3a22, 1); } for (let i = 0; i < 4; i++) b.box(.85, .7, .3, -.5 + (i % 2) * 1, 1.3 + (i >> 1) * .75, 2.36, 0x9a7a52); return b.mesh(inner); })())[0];
+const boxes = many(10, (() => { const b = new Bag(); b.box(1.7, 1.25, 1.4, 0, .63, 0, 0xa9865a); b.box(1.74, .1, .3, 0, 1.24, 0, 0xe9dcc0); b.box(1.74, .1, 1.44, 0, .64, 0, 0x7b5f3e); b.box(1.0, .8, .9, 1.0, .4, .7, 0x8fa0ba, 0, .1); return b.mesh(inner); })());
+const swing = many(5, (() => { // 끊어져 흔들리는 쇠줄: 꼭대기를 축으로 돎. 끝에 콘크리트 덩이
+    const b = new Bag(); b.box(.22, 25, .22, 0, -12.5, 0, 0x54688c, 1); b.box(.44, 1.0, .44, 0, -24.4, 0, 0x4b566c); b.box(2.5, 1.9, 1.6, 0, -25.7, 0, 0xb4c0d6, 0, .16); b.box(1.5, 1.2, 1.9, .5, -26.3, .1, 0x727f98, 0, -.3); for (let i = 0; i < 5; i++) b.box(.07, 1.3, .07, -.9 + i * .45, -27, .3, 0x8a5a40, 0, (i - 2) * .25); return b.mesh(inner); })());
+const ramp = many(1, (() => { // 뒤쪽이 들린 상판: 여기로 올라타면 뛰어넘음
+    const b = new Bag(), a = Math.atan2(1.5, 10); b.box(3.9, .45, 10.2, 0, .55, 0, 0x414c62, 0, 0, a); b.box(3.4, 1.2, .5, 0, .7, -4.6, 0x434e63); for (const s of [-1, 1]) for (let i = 0; i < 5; i++) b.box(.16, .16, 1.0, s * 1.78, .92 + (i - 2) * .295, -(i - 2) * 1.97, 0xffb25a, 1, 0, a); return b.mesh(inner); })())[0];
 
 /* ── 걷기 화면에 덮는 그림: 가장자리부터 어는 성에 · 날리는 눈 결 · 입김 · 촛불이 있는 쪽의 따뜻한 빛 ── */
 const wu = { uN: U.uN, uT: U.uT, uAsp: U.uAsp, uCold: { value: 0 }, uBlow: { value: 0 }, uBr: { value: 0 }, uSide: { value: 0 }, uDk: { value: 0 } }, ui = new T.Scene();
@@ -49,7 +59,7 @@ function look(n, st, v) {
 let at0 = 0, at1 = null;
 function frame(st, cur) {
     if (mirror.at !== at1) at0 = mirror.at; const up = cur === 'esc' ? st.mup || 0 : 0, k = (mirror.mk || 1) * (1 + .5 * up); mirror.scale.set(k, k, 1); charm.scale.setScalar(.84 * (1 - .62 * up)); /* 장갑이 길을 가리지 않게 */ mirror.at = at1 = at0 + 24 * (mirror.mk || 1) * up; // 쫓길 때는 룸미러가 1.5배
-    U.uGs.value = 0; U.uDs.value = cur === 'walk' ? 1 : 0; if (cur === 'esc') U.uBm.value *= 1 + .5 * clamp(st.off); if (cur !== 'walk') return;
+    U.uGs.value = 0; U.uDs.value = cur === 'walk' ? 1 : 0; if (cur === 'esc') { U.uBm.value *= 1 + .5 * clamp(st.off); cam.rotation.z += .10 * (st.tilt || 0); cam.position.y += st.hop || 0; } if (cur !== 'walk') return;
     const w = st.w; U.uVil.value = 0; if (st.dead) U.uBm.value = 0; U.uGs.value = w.gs; if (!w.out) return;
     const z = home.position.z, dx = WIN.a[0] + home.position.x - (st.x - .35), aim = Math.atan2(dx, -z), y = 1.55 - .55 * w.duck + Math.abs(Math.sin(w.ph)) * .055 * w.go - .03 * w.go, sway = Math.sin(w.ph) * .018 * w.go;
     cam.position.set(st.x - .35 + sway * 1.6, y, 0); const lift = Math.atan2(WIN.a[1] * .45, Math.max(12, -z)); cam.rotation.set(lift - .02 - .20 * w.duck - .05 * w.blow + Math.sin(st.t * 1.4) * .006 + Math.sin(st.t * 27) * .004 * w.blow, -(aim + w.yaw) + Math.sin(st.t * 21) * .003 * w.blow, sway * .5, 'YXZ');
@@ -59,13 +69,20 @@ function frame(st, cur) {
 const h = (i, s) => { const v = Math.sin(i * 127.1 + s * 311.7) * 43758.5453; return v - Math.floor(v); };
 const sink = (st, d) => { const t = st.ct && st.ct[Math.floor(d / SL)]; return t == null ? 0 : 4.2 * (st.t - t) ** 2; };
 FALL.extra = (st, dir, { sparks, puff, put }) => {
-    for (const l of [lips, slabs, rocks, rings]) for (const m of l) m.visible = false; const hl = U.uHl.value; for (const v of hl) v.set(1e9, 1e9, 0, 0); if (!st.ct) return;
+    for (const l of [lips, slabs, rocks, rings, boxes, swing]) for (const m of l) m.visible = false; truck.visible = ramp.visible = false; const hl = U.uHl.value, hw = U.uHw.value; for (const v of hl) v.set(1e9, 1e9, 0, 0); if (!st.ct) return;
     const Z = p => dir > 0 ? st.d - p : p - st.d; let i = 0;
-    for (const p of st.pits) { if (p.d1 < st.d - 6 || p.t == null || i > 7) continue; const q = st.t - p.t, op = q - p.wait; hl[i].set(p.d0, p.d1, p.x, op > 0 ? 1 : clamp(q / p.wait) * .98 + .01);
-        if (dir > 0) { const z = Z(p.d1); for (let k = 0; k < 3; k++) sparks((q + k * .31) % 1.1, p.x + (h(k, p.x + 9) - .5) * 4, .1, z + 7 * h(k, 3), op > 0 ? 5 : 9, 40 + k, .55); const f = .5 + .5 * Math.sin(st.t * 31 + p.d0) * Math.sin(st.t * 13); for (const s of [-1, 1]) spot(p.x + s * 2.1, .15, z + (s > 0 ? 6.6 : .3), 1, .50, .16, op > 0 ? .8 + .6 * f : 1.0 + 1.3 * f); // 끊어진 전선 불꽃: 어두워도 자리가 보이게
-            if (op > 0) { lips[i].visible = true; lips[i].position.set(p.x, 0, z - .35); if (op < 1.6) { const m = slabs[i % 4]; m.visible = true; m.position.set(p.x, -.05 - 4.6 * op * op, z + 3.5); m.rotation.set(-.35 * op * op, 0, (h(p.d0, 1) - .5) * 1.1 * op); } puff(op, p.x, .2, z + 3.5, 16, 700 + i, 3.6, 1.6, 1.7, .85, .42); } } i++; }
+    for (const p of st.pits) { if (p.d1 < st.d - 6 || p.t == null || i > 7) continue; const q = st.t - p.t, op = q - p.wait, ws = p.hw / 2.1, ls = (p.d1 - p.d0) / 7; hw[i] = p.hw; hl[i].set(p.d0, p.d1, p.x, op > 0 ? 1 : clamp(q / p.wait) * .98 + .01);
+        if (dir > 0) { const z = Z(p.d1); for (let k = 0; k < 3; k++) sparks((q + k * .31) % 1.1, p.x + (h(k, p.x + 9) - .5) * 4 * ws, .1, z + 7 * ls * h(k, 3), op > 0 ? 5 : 9, 40 + k, .55); const f = .5 + .5 * Math.sin(st.t * 31 + p.d0) * Math.sin(st.t * 13); for (const s of [-1, 1]) spot(p.x + s * p.hw, .15, z + (s > 0 ? 7 * ls - .4 : .3), 1, .50, .16, op > 0 ? .8 + .6 * f : 1.0 + 1.3 * f); // 끊어진 전선 불꽃: 어두워도 자리가 보이게
+            if (op > 0) { lips[i].visible = true; lips[i].position.set(p.x, 0, z - .35); lips[i].scale.set(ws, 1, ls); if (op < 1.6) { const m = slabs[i % 4]; m.visible = true; m.position.set(p.x, -.05 - 4.6 * op * op, z + 3.5 * ls); m.scale.set(ws, 1, ls); m.rotation.set(-.35 * op * op, 0, (h(p.d0, 1) - .5) * 1.1 * op); } puff(op, p.x, .2, z + 3.5 * ls, 16, 700 + i, 3.6 * ws, 1.6, 1.7, .85, .42); } } i++; }
     i = 0; for (const r of st.rocks) { if (r.t == null || r.d < st.d - 8 || i > 7) continue; const q = st.t - r.t, z = Z(r.d); if (dir < 0) continue; const m = rocks[i], y = r.gone ? 0 : Math.max(0, H0 - .5 * GR * q * q); m.visible = true; m.position.set(r.x + (r.sx || 0), y, z); m.scale.setScalar(r.gone ? .55 : 1); m.rotation.set(y > 0 ? q * 2.2 : 0, h(r.d, 5) * 6 + (y > 0 ? q : 0), 0); m.updateMatrix();
         if (q < WARN) { const g = rings[i]; g.visible = true; g.position.set(r.x, .04, z); g.material.uniforms.uK.value = clamp(q / WARN); for (let k = 0; k < 5; k++) { const u = (q * 1.6 + h(k, 6)) % 1, c = .8 * (1 - u); put(r.x + (h(k, 7) - .5) * 2.4, y + 1 + u * 5, z, .5 * c, .75 * c, 1 * c, 0, 1, k + q * 7, .16); } const nr = clamp((-z - 9) / 14); spot(r.x, Math.max(.6, y), z, .16 * nr, .27 * nr, .45 * nr, 1.2); } else { const u = q - WARN; puff(u, r.x, .2, z, 12, 800 + i, 3.0, 1.0, 1.1, .55, .34); for (let k = 0; k < 16 && u < 1; k++) { const a = h(k, 11) * 6.28, v = 2 + 5 * h(k, 12), Y = .2 + (2 + 4 * h(k, 13)) * u - 4.9 * u * u; if (Y > .05) put(r.x + Math.cos(a) * v * u, Y, z + Math.sin(a) * v * u, .55, .78, 1, .6, 1, k + u * 9, .17); } const nr = clamp((-z - 9) / 14); spot(r.x + (r.sx || 0), .8, z, .09 * nr, .15 * nr, .25 * nr, 1.1); } i++; }
+    if (dir > 0) {
+        const K = st.truck, J = st.jump;
+        if (K && K.d > st.d - 8 && K.d < st.d + 420 && !(K.y > 16)) { const z = Z(K.d); truck.visible = true; truck.position.set(K.x, -(K.y || 0), z); truck.rotation.set(-(K.y || 0) * .10, K.r || 0, (K.vx || 0) * -.02); if (!(K.y > 3)) for (const s of [-1, 1]) { spot(K.x + s, .8 - (K.y || 0), z + 2.7, 1, .12, .06, K.brake ? 3.2 : 1.5); if (K.sig && Math.sin(st.t * 14) > 0) spot(K.x + s, 1.1, z + 2.7, 1, .55, .1, 2.2); } if (K.y > 0) puff(st.t - K.ft, K.x, .2, z, 18, 900, 4, 2, 1.8, .85, .42); }
+        i = 0; for (const b of st.boxes) { if (b.d < st.d - 6 || i > 9) continue; const m = boxes[i++], q = st.t - b.t, u = clamp(q / b.T), y = b.gone ? 0 : 1.4 * (1 - u * u) + (q > b.T ? .7 * Math.abs(Math.sin((q - b.T) * 7)) * Math.exp(-(q - b.T) * 5) : 0), z = Z(b.d); m.visible = true; m.position.set(b.x0 + (b.x - b.x0) * u + (b.sx || 0), y, z); m.rotation.set(-(1 - u) * 2.6, h(b.t, 2) * 2 - 1, 0); puff(q - b.T, b.x, .2, z, 8, 920 + i, 2, .8, .9, .55, .34); const nr = clamp((-z - 6) / 14); spot(b.x, .9, z + .8, .30 * nr, .22 * nr, .13 * nr, 1.2); }
+        i = 0; for (const w of st.swings) { const g = w.d - st.d; if (g < -8 || g > 170 || i > 4) continue; const m = swing[i++], x = w.at(g), a = Math.asin(clamp(x / 26, -.9, .9)), z = -g; m.visible = true; m.position.set(0, 27.4, z); m.rotation.set(0, 0, a); const ex = 26 * Math.sin(a), ey = 27.4 - 26 * Math.cos(a), f = .6 + .4 * Math.sin(st.t * 37 + w.d); spot(ex, ey - .2, z + 1.2, 1, .52, .16, 2.4 * f); for (let k = 0; k < 2; k++) sparks((st.t * 1.3 + k * .5) % 1, ex, .3, z + .6, 9, 940 + k + Math.floor(st.t * 1.3 + k * .5), .55); }
+        if (J && J.d1 > st.d - 20 && J.d0 < st.d + 260) { const z = Z(J.d0); ramp.visible = true; ramp.position.set(J.x, 0, z + 5); const f = .7 + .3 * Math.sin(st.t * 23) * Math.sin(st.t * 9); for (const s of [-1, 1]) { spot(J.x + s * 1.8, .5, z + 9.8, 1, .34, .12, 3.0 * f); spot(J.x + s * 1.8, 1.7, z + .3, 1, .34, .12, 3.0 * f); } for (let k = 0; k < 2; k++) sparks((st.t * 1.1 + k * .5) % 1, J.x + (k ? 1.8 : -1.8), .6, z + 9.6, 10, 960 + k, .5); } // 양옆의 붉은 신호탄: 여기로
+    }
     if (st.col == null) return; const E = Math.floor(st.col / SL), edge = E * SL; if (st.col > 0) FALL.gap.set(-1e6, edge); if (dir > 0 || st.col <= 0) return;
     /* 룸미러: 앞끝에서 가까운 토막 12개가 차례로 떨어짐 */
     FALL.deck.visible = true; FALL.deck.scale.z = -1; FALL.deck.position.z = edge - st.d; U.uNt.value = Math.max(U.uNt.value, .8);
@@ -92,7 +109,7 @@ window.LRWarm = C => {
 const { SL, WARN, PIT, clamp, ease } = LRW, { $, Q, V, A, LANES, BASE, SIG, wait, until, sub, say, replies, pickReply, send, fade, rows, phoneUp, thread, reunion, bat, eta, start, AUTO } = C;
 BASE.esc = BASE.bridge; BASE.walk = BASE.last + 4; SIG.esc = [1, 27]; SIG.walk = [1, 40];
 /* ── 숫자 한 곳 ── */
-const E = { dark: 105, boom: 205, first: 312, land: 82 * SL, slow: 13, fast: 19, keep: 45, from: 64, warnPit: 2.7, waitPit: 1.0, warnRock: 2.7 };   // land 902m. 빠르기 m/초 · 미리 알리는 때 초
+const E = { dark: 105, boom: 205, first: 312, land: 109 * SL, slow: 13, fast: 19, keep: 45, from: 64, warnPit: 2.7, waitPit: 1.0, warnRock: 2.7, hop: 2.4 };   // land 1199m. 빠르기 m/초 · 미리 알리는 때 초
 const K = { len: 100, calm: 22, walk: 1.75, turn: 1.15, every: 8, warn: 1.3, blow: [3, 4], back: 1.5, cold: .17, warm: .16 };
 const LINES = ['나 창가야. 초 켜 놨어. 보여?', '바람 세게 불면 그냥 앉아 있어. 천천히 와도 돼.', '라면 물 올려 놨다. 너 오면 바로 넣게.', '…나 말 많지. 끊기면 심심할까 봐.', '장갑은 꼈지? 하나는 나 줘. 바꿔 끼기로 했잖아.', '다 오면 문자해. 문 열어 놓을게.'];
 const end = t => { $('end').querySelector('p').textContent = t; $('end').classList.add('on', 'dark'); }, hint = (t, sec) => { const e = $('hint'), S = C.S; e.textContent = t; e.classList.remove('off'); wait(sec).then(() => S === C.S && e.classList.add('off')); };
@@ -101,12 +118,23 @@ const end = t => { $('end').querySelector('p').textContent = t; $('end').classLi
 function layout(name) {
     const S = C.S; document.body.classList.remove('run'); S.wm = 1; S.d0 = 0; S.t0 = S.t; S.fx = []; S.cars = [];
     if (name === 'esc') {
-        S.stop = S.stopZ = E.land + 95; S.segs = [{ name: 'esc', from: -1e6, to: E.land }, { name: 'last', from: E.land, to: 1e6 }]; S.pits = []; S.rocks = []; S.ct = {}; S.col = null; S.mup = 0;
+        S.stop = S.stopZ = E.land + 95; S.segs = [{ name: 'esc', from: -1e6, to: E.land }, { name: 'last', from: E.land, to: 1e6 }]; S.pits = []; S.rocks = []; S.boxes = []; S.swings = []; S.truck = S.jump = null; S.tilts = []; S.tilt = S.hop = 0; S.ct = {}; S.col = null; S.mup = 0;
         let id = Math.random() * 16 | 0; const car = (l, d) => S.cars.push({ x: LANES[l] + (Math.random() - .5) * .7, lane: l, d, r: Math.random() < .5 ? (Math.random() - .5) * .9 : Math.PI + (Math.random() - .5) * .6, v: 0, haz: 1, id: id++, ph: Math.random() * 6.3, bs: 4.5 + Math.random() * 1.5 });
         for (const [l, d] of [[1, 70], [0, 74], [2, 118], [3, 121], [1, 166]]) car(l, d);                                       // 몸 풀기: 늘 같은 자리
-        const at = []; for (let d = E.first; d < E.land - 24;) { at.push(d); d += 45 - 9 * (d - E.first) / (E.land - E.first) + Math.random() * 3; }   // 뒤로 갈수록 촘촘히 45 → 36m
-        let n = 0; rows(at.length, r => Math.min(.5, .08 + r * .04), (r, l) => { const k = (n++ + (Math.random() * 1.6 | 0)) % 3, d = at[r] + (Math.random() - .5) * 5, x = LANES[l]; if (k === 0) car(l, d); else if (k === 1) S.pits.push({ x, d0: d - PIT / 2, d1: d + PIT / 2, t: null, wait: E.waitPit }); else S.rocks.push({ x, d, t: null }); });
-        S.fx.push({ k: 'cable', at: 540 });
+        let d = E.first; const F = 'slide half truck tilt swing'.split(' ').sort(() => Math.random() - .5), P = Q.get('pat'); if (F.includes(P)) F.splice(F.indexOf(P), 1), F.unshift(P);                                                  // 하나씩, 판마다 다른 순서
+        const pit = (x, d0, d1, hw = 2.1, o = {}) => S.pits.push(Object.assign({ x, d0, d1, hw, t: null, wait: E.waitPit }, o)), shift = (a, b) => S.cars[S.cars.length - 1].slide = { a: LANES[a], b: LANES[b], ...{ t: null } }, any = a => a[Math.random() * a.length | 0];
+        const mixed = (n, gap, tight) => { const d0 = d; let k = Math.random() * 3 | 0; rows(n, () => tight, (r, l) => { const at = d0 + r * gap + (Math.random() - .5) * 4, x = LANES[l]; k++; if (k % 3 === 0) car(l, at); else if (k % 3 === 1) pit(x, at - PIT / 2, at + PIT / 2); else S.rocks.push({ x, d: at, t: null }); }); d += n * gap; };
+        const PAT = {
+            slide() { for (let i = 0; i < 3; i++, d += 34) { const a = any([0, 1, 2, 3]), b = any([0, 1, 2, 3].filter(l => Math.abs(l - a) > 1)), c = any([0, 1, 2, 3].filter(l => l !== a && l !== b)); car(a, d); shift(a, b); S.cars[S.cars.length - 1].slide.near = 1; if (i) car(c, d + 2); } },      // 비어 보이던 차선으로 앞차가 빙글 미끄러져 들어옴
+            half() { let s = any([-1, 1]); for (let i = 0; i < 2; i++, s = -s, d += 60) { pit(s * 4, d, d + 34, 4.1); car(any(s > 0 ? [0, 1] : [2, 3]), d + 20); } d -= 14; },                                                             // 두 차선이 길게 꺼짐: 오른쪽 → 왼쪽
+            truck() { S.truck = { d: d + 12, x: LANES[any([1, 2])], v: 0, end: d + 134, n: 0, next: 0, y: 0 }; d += 146; },
+            tilt() { const s = any([-1, 1]), low = l => s > 0 ? 3 - l : l; S.tilts.push({ a: d - 34, b: d + 92, s, n: 0 }); for (const [from, to, at] of [[2, 0, 0], [1, 0, 20], [3, 1, 38], [1, 0, 44], [2, 0, 62], [2, 1, 80], [1, 0, 84]]) { car(low(from), d + at); shift(low(from), low(to)); } d += 104; }, // 낮은 쪽으로 차들이 쏠려 쌓임
+            swing() { for (let i = 0; i < 4; i++, d += 29) { const s = i ? -S.swings[S.swings.length - 1].s * (Math.random() < .75 ? 1 : -1) : any([-1, 1]), a = .95 + Math.random() * .5, w = Math.random() < .5 ? 1 : -1; S.swings.push({ d, s, at: g => 8.4 * s * Math.sin(Math.PI / 2 + w * (Math.PI / 2 - a) + Math.max(0, g) / E.fast * 1.9), hit: 0 }); if (i % 2) car(s > 0 ? 0 : 3, d + 3); } }
+        };
+        mixed(2, 42, 0); d += 4; for (const n of F) { PAT[n](); d += 16; } mixed(Math.max(1, Math.floor((E.land - 92 - d) / 36)), 36, .5);
+        { const l = any([0, 1, 2, 3]); S.jump = { x: LANES[l], lane: l, d0: E.land - 46, d1: E.land - 22 }; pit(0, S.jump.d0, S.jump.d1, 9.7, { full: 1, lead: 5, wait: .7 }); }                                                          // 마지막: 길이 통째로 끊김. 들린 상판이 있는 차선으로
+        S.cars.sort((a, b) => a.d - b.d).forEach((c, i) => c.id = i);
+        S.fx.push({ k: 'cable', at: 540 }, { k: 'cable', at: 860 });
     } else {
         S.stop = S.stopZ = 60 + K.len + 13; S.segs = [{ name: 'walk', from: -1e6, to: 1e6 }]; S.mk = { home: S.stop, wall: 46 }; S.x = -2; S.v = 6; S.cd = S.lit = 1; S.dark = 9; S.off = 1.02; S.lm = new Array(12).fill(0); S.lb = new Array(12).fill(0);
         S.w = { out: 0, on: 0, yaw: 0, drift: 0, cold: .12, blow: 0, pre: 0, fin: 0, duck: 0, br: 0, go: 0, ph: 0, gs: 0, side: 0, lost: 0, next: 6.5, still: 0, T: 0, gusts: 0, duckOk: 0, turned: 0 };
@@ -129,22 +157,50 @@ async function esc() {
 function bump(kind, x) { // 구멍·얼음을 밟음: 덜컹하고 느려짐
     const S = C.S; S.bumps++; S.safe = S.t + .9; S.shake = 1; S.rec = 1; S.brk = S.t + .25; S.v = Math.max(7, S.v * .42); S.jv += 13; S.kv += (Math.random() < .5 ? -1 : 1) * 5; A.hit(); boom(kind === 'pit' ? 'crash' : 'glass', .8);
 }
+const tip = (S, k, t, sec) => { if (S['h' + k]) return; S['h' + k] = 1; hint(t, sec); };
+/* 구간마다 다른 동작: 미끄러지는 차(되돌아 피하기) · 트럭(계속 비키기) · 기울기(버티기) · 쇠줄(반대쪽) · 끊긴 길(올라타기) */
+function patterns(S, dt) {
+    const sp = Math.max(12, S.v), T = S.truck, J = S.jump;
+    for (const c of S.cars) { const s = c.slide; if (!s || c.hit) continue; if (s.t == null) { if (s.near ? c.d - S.d < sp * 2.5 : s.go) { s.t = S.t; s.T = s.near ? 1.2 : 1.1 + Math.random() * .5; s.r = c.r; if (s.near || Math.random() < .5) A.skid(1.6); } else continue; } const u = clamp((S.t - s.t) / s.T), k = 1 - (1 - u) ** 2; c.x = s.a + (s.b - s.a) * k; c.r = s.r - Math.sign(s.b - s.a) * (s.near ? 5.2 : .9) * k; }
+    /* 트럭 */
+    if (T) {
+        if (!T.on && T.d - S.d < 78) { T.on = 1; T.next = S.t + 1.5; boom('groan', .4); } if (T.on && !T.y) { const g = T.d - S.d, v = T.d > T.end ? 6 : clamp(S.v + (43 - g) * .8, 0, 28); T.v += (v - T.v) * Math.min(1, dt * 3); if (T.to == null) T.to = T.x; const x = T.x; T.x += (T.to - T.x) * Math.min(1, dt * 3.4); T.vx = (T.x - x) / Math.max(dt, .001); T.r = -T.vx * .035; T.brake = S.t > T.next - .5; T.sig = Math.abs(T.to - T.x) > .4; T.d += T.v * dt;
+            if (S.t > T.next && T.d < T.end && T.d - S.d < 60 && T.d - S.d > 37) { T.n++; T.next = S.t + 1.35; const l = S.lane, side = l === 0 ? 1 : l === 3 ? -1 : Math.random() < .5 ? -1 : 1, L2 = T.n > 1 && l > 0 && l < 3 ? [l, l + side] : [l]; for (const i of L2) S.boxes.push({ x: LANES[i], x0: T.x, d: T.d - 4 - Math.random() * 2, t: S.t, T: .42 }); boom('snap', .5); A.fall('thump', .5); T.to = LANES[clamp(l + (Math.random() < .5 ? 0 : -side), 0, 3)]; }      // 내 앞에 쏟음. 바로 옆 차선 하나는 늘 비어 있음
+            if (T.d >= T.end) { T.y = .001; T.ft = S.t; const l = LANES.reduce((b, x, i) => Math.abs(x - T.x) < Math.abs(LANES[b] - T.x) ? i : b, 0); S.pits.push({ x: LANES[l], d0: T.d - 4.5, d1: T.d + 5, hw: 2.1, t: S.t, wait: 0, fell: 1 }); S.pits.sort((a, b) => a.d0 - b.d0); boom('crash', 1, .5); boom('groan', .9); } } // 트럭이 꺼진 길로 사라짐
+        else if (T.y) T.y = 4.4 * (S.t - T.ft) ** 2 + .001;
+    }
+    for (const b of S.boxes) if (!b.gone && S.t > S.safe && S.t - b.t > b.T && Math.abs(b.d - S.d - 1.4) < 1.9 && Math.abs(S.x - b.x) < 1.85) { b.gone = 1; b.sx = (S.x > b.x ? -1 : 1) * 2.4; bump('box'); }
+    /* 기울기 */
+    let tl = 0; for (const t of S.tilts) { if (S.d < t.a || S.d > t.b) { if (S.d > t.a && !t.off) { t.off = 1; boom('groan', .7, .3); } continue; } tl = t.s; if (!t.on) { t.on = 1; t.next = S.t + 1.7; boom('groan', 1, .7); boom('rumble', .8); tip(S, 'tilt', t.s > 0 ? '다리가 기운다! ← 왼쪽으로 버텨요' : '다리가 기운다! → 오른쪽으로 버텨요', 3); for (const c of S.cars) if (c.slide && !c.slide.near && c.d > t.a && c.d < t.b + 20) c.slide.go = 1; }
+        if (S.t > t.next) { t.next = S.t + 1.05; const l = clamp(S.lane + t.s, 0, 3); if (l !== S.lane) { S.lane = l; A.skid(1.2); S.kv += t.s * 2.5; } boom('groan', .35, .15); } }
+    S.tilt += (tl - S.tilt) * Math.min(1, dt * 2.6);
+    /* 흔들리는 쇠줄 */
+    for (const w of S.swings) { const g = w.d - S.d; if (!w.on && g < sp * 2.2) { w.on = 1; boom('twang', .5); } if (w.p != null && w.p > 1 && g <= 1 && !w.hit) { w.hit = 1; const x = w.at(1); if (Math.abs(S.x - x) < 2.5 && S.t > S.safe) { bump('rock'); S.kv += Math.sign(S.x - x || 1) * 6; const n = clamp(S.lane - Math.sign(x), 0, 3); S.lane = n; } else A.fall('thump', .3); } w.p = g; }
+    /* 마지막: 끊긴 길 뛰어넘기 */
+    if (J && !J.done) { if (S.d > J.d0 - 95) tip(S, 'jump', '길이 끊겼다! 붉은 불빛 사이로 올라타요', 3.4); const on = Math.abs(S.x - J.x) < 2.3, g = J.d0 - S.d;
+        if (!S.air && g < 10 && g > 0) { S.hop = on ? 1.5 * clamp((10 - g) / 10) : Math.max(0, S.hop - dt * 6); S.pitch = on ? .12 : 0; } if (!S.air && g <= 0) { S.air = { t: S.t, ok: on && S.hop > .8, v: on ? 21 : 19, y: S.hop }; S.lane0 = S.lane; S.shake = .4; A.fall(on ? 'thump' : 'crash', .8); }
+        if (S.air) { const a = S.air, T2 = a.ok ? 1.6 : 1.12, u = (S.t - a.t) / T2; S.v = a.v; S.safe = S.t + .6; S.hop = a.ok ? a.y * (1 - u) + 4 * E.hop * u * (1 - u) : a.y * (1 - u) + 1.4 * u - 2.6 * u * u; S.pitch = a.ok ? .11 - .20 * u : .03 - .10 * u;
+            if (u >= 1) { S.air = null; J.done = 1; S.shake = 1; S.jv += a.ok ? 12 : 16; boom('boom', 1, 1); boom('thump', 1); S.pitch = 0; if (a.ok) S.hop = 0; else { S.v = 4; S.brk = S.t + .8; S.lift = S.t; A.hit(); A.skid(1); late(); } } } }
+    if (J && J.done && S.hop) S.hop += -S.hop * Math.min(1, dt * 4);
+}
+function late() { const G = C.G; G.pen = Math.min(35, G.pen + 5); eta(true); G.bat = (G.bat ?? 27) - 10; bat(Math.max(1, G.bat)); $('pen').classList.remove('on'); void $('pen').offsetWidth; $('pen').classList.add('on'); }
 function stepEsc(S, dt) {
     if (S.dark && S.blk) for (let i = 0; i < 12; i++) { const q = S.t - S.blk - i * .05; if (q > .5) S.lm[i] = S.lb[i] = 0; else if (q > 0 && Math.sin(q * 60) > 0) S.lm[i] *= .2; }
     if (S.glT) { const q = S.t - S.glT, a = clamp(q / .35) * clamp((1.55 - q) / .4); S.gl = ease(a) * .85; if (q > 2) S.glT = 0; }
     S.mup += ((S.run ? 1 : 0) - S.mup) * Math.min(1, dt * 2); if (S.run) S.top += (E.fast - S.top) * Math.min(1, dt * 1.4);
+    patterns(S, dt);
     for (const c of S.cars) if (c.dead && c.hit === 'rear' && c.d > S.d) { const to = c.to || 1; if (Math.abs(c.x - S.x) < 2.3) c.x += to * dt * 8; }           // 들이받은 차는 옆으로 튕겨 길이 막히지 않게
     const sp = Math.max(12, S.v);
-    for (const p of S.pits) { if (p.t == null) { if (p.d0 - S.d < sp * E.warnPit) { p.t = S.t; boom('snap', .7); boom('zap', .5); } continue; } if (!p.fell && S.t - p.t > p.wait) { p.fell = 1; boom('thump', .7, .25); } if (p.fell && !p.hit && S.t > S.safe && S.d > p.d0 - .8 && S.d < p.d1 - .5 && Math.abs(S.x - p.x) < 1.9) { p.hit = 1; bump('pit'); } }
+    for (const p of S.pits) { if (p.t == null) { if (p.d0 - S.d < sp * (p.lead || E.warnPit)) { p.t = S.t; boom('snap', .7); boom('zap', .5); } continue; } if (!p.fell && S.t - p.t > p.wait) { p.fell = 1; boom('thump', .7, .25); } if (p.fell && !p.full && S.t > S.safe && !(p.hit > S.t) && S.d > p.d0 - .8 && S.d < p.d1 - .5 && Math.abs(S.x - p.x) < p.hw - .2) { p.hit = S.t + (p.hw > 3 ? 1.3 : 99); bump('pit'); if (p.hw > 3) S.lane = p.x > 0 ? 1 : 2; } }   // 넓은 구멍은 남은 쪽으로 가까스로 올라섬
     for (const r of S.rocks) { if (r.t == null) { if (r.d - S.d < sp * E.warnRock) { r.t = S.t; boom('glass', .35); } continue; } const u = S.t - r.t - WARN; if (!r.fell && u > 0) { r.fell = 1; boom('glass', .9, .22); A.fall('thump', .5); } if (r.fell && !r.gone && S.t > S.safe && Math.abs(r.d - S.d - 1.4) < 2 && Math.abs(S.x - r.x) < 1.95) { r.gone = 1; r.sx = (S.x > r.x ? -1 : 1) * 2.6; bump('rock'); } }
     if (S.col == null || S.d > E.land + 40) return; /* ── 따라오는 무너짐: 깨끗이 달리면 55m쯤 뒤, 부딪히면 가까워짐 ── */
     const g = S.d - S.col, want = S.hold > S.t ? 0 : S.run ? (g > 70 ? 21 : g > E.keep ? 19 + (g - E.keep) * .1 : g < 24 ? 16.2 : 17.5) : S.esc2 ? 15 : 8; S.colV += (want - S.colV) * Math.min(1, dt * 3); const was = Math.floor(S.col / SL); S.col = Math.min(E.land, S.col + S.colV * dt); if (S.run) S.best = Math.min(S.best, g);
     for (let n = was; n < Math.floor(S.col / SL); n++) { S.ct[n] = S.t; const k = clamp(1.15 - g / 85, .2, 1); boom(n % 2 ? 'thump' : 'crash', .25 + .7 * k, .10 + .5 * k * k); if (n % 5 === 0) boom('rumble', .5 + .5 * k); if ((n + 2) % 4 === 0) A.fall('splash', .4 + .4 * k); if (Math.abs(n * SL - Math.round((n * SL - 60) / 160) * 160 - 60) < SL) { boom('groan', 1, .5); boom('twang', .8); } }
     if (g < 45 && S.run) S.shake = Math.max(S.shake, .5 * (1 - g / 45));
     if (g < 7 && S.run && !(S.hold > S.t)) { // 따라잡힘: 뒷바퀴가 걸렸다 가까스로 빠져나옴. 끝나지 않음
-        S.caught++; S.hold = S.t + 3.4; S.safe = S.t + 2.4; S.brk = S.t + .9; S.v = 5; S.lift = S.t; S.shake = 1; S.jv -= 16; S.kv += 7; boom('crash', 1, 1); boom('groan', 1); A.skid(1); const G = C.G; G.pen = Math.min(35, G.pen + 5); eta(true); G.bat = (G.bat ?? 27) - 10; bat(Math.max(1, G.bat)); $('pen').classList.remove('on'); void $('pen').offsetWidth; $('pen').classList.add('on');
+        S.caught++; S.hold = S.t + 3.4; S.safe = S.t + 2.4; S.brk = S.t + .9; S.v = 5; S.lift = S.t; S.shake = 1; S.jv -= 16; S.kv += 7; boom('crash', 1, 1); boom('groan', 1); A.skid(1); late();
     }
-    if (S.lift) { const q = S.t - S.lift; S.pitch = .13 * clamp(q / .2) * clamp((1.3 - q) / .4); if (q > 1.4) { S.lift = 0; S.pitch = 0; } }
+    if (S.lift && !S.air) { const q = S.t - S.lift; S.pitch = .13 * clamp(q / .2) * clamp((1.3 - q) / .4); if (q > 1.4) { S.lift = 0; S.pitch = 0; } }
 }
 
 /* ───────── 눈보라 걷기 ───────── */

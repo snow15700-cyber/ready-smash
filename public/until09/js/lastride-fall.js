@@ -134,7 +134,7 @@ function step(st, A) { // st.calm = 무너지는 동안 눈보라가 잠깐 잦�
             if (f.k === 'poles') { if (st.d > f.from - 65) st.calm = true; if (st.d < f.from || (w > .24 && st.d < f.to)) continue; f.at = Math.ceil((st.d + 58 - 20) / 40) * 40 + 20; } // 눈보라가 잦아든 틈에
             else if (f.k === 'deck') { if (!st.go && st.d < f.from + 40 || st.d < f.from) continue; f.at = st.d + Math.max(0, st.v * 3.5 - 17); f.t = st.t; f.c = 0; continue; } // 다리를 거의 벗어났을 때. at = 무너짐이 멈추는 곳: 마지막 토막이 떨어질 때 내 차는 17m쯤 앞에 있음
             else if (f.k === 'roof' && g < 128 && (st.calm = true), f.k === 'roof' ? g > 88 || (w > .17 && g > 70) : g > ({ sign: 70, glass: 58, cable: 92, ice: 64 })[f.k]) continue; if (f.at - st.d < 16) continue; f.t = st.t; f.c = 0; }
-        const q = st.t - f.t, C = CUE[f.k]; if (f.k === 'deck') { const a = clamp((q - .35) / 1.0) * clamp((6.2 - q) / 1.1); st.gl = a * a * (3 - 2 * a); } // 시선이 룸미러로 갔다가 돌아옴 if (st.name === 'out' && q < 4.5) st.calm = true; while (f.c < C.length && q >= C[f.c][0]) { const [, id, k, sh, kv] = C[f.c++]; if (kv) st.kv = (st.kv || 0) + kv; A.fall(id, k); if (sh) st.shake = Math.max(st.shake || 0, sh); }
+        const q = st.t - f.t, C = CUE[f.k]; if (f.k === 'deck') { const a = clamp((q - .35) / 1.0) * clamp((6.2 - q) / 1.1); st.gl = a * a * (3 - 2 * a); } /* 시선이 룸미러로 갔다가 돌아옴 */ if (st.name === 'out' && q < 4.5) st.calm = true; while (f.c < C.length && q >= C[f.c][0]) { const [, id, k, sh, kv] = C[f.c++]; if (kv) st.kv = (st.kv || 0) + kv; A.fall(id, k); if (sh) st.shake = Math.max(st.shake || 0, sh); }
     }
 }
 

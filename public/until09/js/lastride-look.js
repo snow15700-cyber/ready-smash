@@ -56,11 +56,11 @@ const SCENES = {
 const v3 = () => ({ value: new T.Vector3() });
 const U = { uT: { value: 0 }, uD: { value: 0 }, uX: { value: 0 }, uOff: { value: 0 }, uRed: { value: 0 }, uRedZ: { value: -400 }, uBlink: { value: 0 }, uN: { value: NOISE }, uAsp: { value: 16 / 9 }, uSg: { value: null }, uLm: { value: new Array(12).fill(1) }, uNt: { value: 1 }, uNg: { value: 1 },
     uFog: v3(), uGlow: v3(), uLo: v3(), uHi: v3(), uSky: { value: new T.Vector2() }, uSt: { value: 0 }, uStc: { value: 1 }, uMtn: { value: 0 }, uWh: { value: 0 }, uFk: { value: 1 }, uLamp: { value: 1 }, uShop: { value: 0 }, uCov: { value: .8 }, uIn: { value: 0 }, uSn: { value: new T.Vector2() }, uSkyW: { value: 0 }, uCa: { value: 0 }, uPt: { value: new T.Vector4() }, uPc: v3(), uBm: { value: 1 }, uClip: { value: new T.Vector3(-1e6, 1e6, 1) }, uYw: { value: 0 }, uVil: { value: 1 }, uGap: { value: new T.Vector2(1e9, 1e9) } };
-if (WARM) U.uGs = { value: 0 }, U.uDs = { value: 0 }, /* 눈밭의 푸른 기를 누름(걷기) */ U.uHl = { value: Array.from({ length: 8 }, () => new T.Vector4(1e9, 1e9, 0, 0)) }; // 다리 탈출에서 꺼진 차선: [시작 m, 끝 m, 가로 자리, 1이면 뚫림]
+if (WARM) U.uGs = { value: 0 }, U.uDs = { value: 0 }, /* 눈밭의 푸른 기를 누름(걷기) */ U.uHl = { value: Array.from({ length: 8 }, () => new T.Vector4(1e9, 1e9, 0, 0)) }, U.uHw = { value: new Array(8).fill(2.1) }; /* 구멍 반너비 */ // 다리 탈출에서 꺼진 차선: [시작 m, 끝 m, 가로 자리, 1이면 뚫림]
 const LIB = `
 uniform float uT,uD,uX,uOff,uRed,uRedZ,uBlink,uFk,uLamp,uShop,uCov; uniform sampler2D uN; uniform vec3 uFog,uGlow,uPc; uniform vec4 uPt; uniform float uBm,uYw,uVil; uniform vec2 uGap; uniform vec3 uClip;
 bool cut(float z){float s=uClip.z*(uD-z);return s<uClip.x||s>uClip.y;} // 이 풍경이 있는 길 구간(m) 밖인가 (z: 앞 화면 1, 룸미러 -1)
-${WARM ? `uniform vec4 uHl[8];bool pit(vec3 w){if(w.y>3.)return false;float s=uClip.z*(uD-w.z),j=sin(w.x*3.1)*.45+sin(w.x*7.7+s)*.2,k=sin(s*2.3)*.3+sin(s*6.1)*.14;for(int i=0;i<8;i++){vec4 h=uHl[i];if(h.w>=1.&&s+j>h.x&&s+j<h.y&&abs(w.x-h.z)+k<2.1)return true;}return false;}` : ''}
+${WARM ? `uniform vec4 uHl[8];uniform float uHw[8];bool pit(vec3 w){if(w.y>3.)return false;float s=uClip.z*(uD-w.z),j=sin(w.x*3.1)*.45+sin(w.x*7.7+s)*.2,k=sin(s*2.3)*.3+sin(s*6.1)*.14;for(int i=0;i<8;i++){vec4 h=uHl[i];if(h.w>=1.&&s+j>h.x&&s+j<h.y&&abs(w.x-h.z)+k<uHw[i])return true;}return false;}` : ''}
 bool hole(vec3 w){${WARM ? 'if(pit(w))return true;' : ''}float s=uClip.z*(uD-w.z)+sin(w.x*1.9)*.5+sin(w.x*5.3)*.25;return s>uGap.x&&s<uGap.y;} // 무너져 뚫린 다리 구간
 const vec3 AMB=vec3(1.,.66,.32);
 uniform float uLm[12],uNt,uNg;float lmp(float z){return uLm[int(clamp(floor((mod(uD,40.)-z)/40.+.5),0.,11.))];} // 가로등 하나하나의 밝기(다리에서 하나씩 꺼짐)
@@ -208,7 +208,7 @@ const road = new T.Mesh(new T.PlaneGeometry(21, 640, 1, 1).rotateX(-Math.PI / 2)
  float w=max(fwidth(q.x),.02),ln=abs(mod(q.x+2.,4.)-2.),ed=abs(abs(q.x)-8.);                                   // 차로 사이(-4·0·4) 점선 3개 + 길 양쪽 끝 실선
  float line=max(smoothstep(.08+w,.08,ln)*step(abs(q.x),6.)*step(fract(q.y/9.),.5),smoothstep(.08+w,.08,ed));
  vec3 a=mix(asp,snow,cover);a=mix(a,vec3(.80,.80,.78),line*.35*(1.-cover*.7));
- ${WARM ? `float rm=0.,ck=0.,sd=uClip.z*(uD-vW.z);for(int i=0;i<8;i++){vec4 h=uHl[i];if(h.w<=0.)continue;float e=max(abs(vW.x-h.z)-2.1,max(h.x-sd,sd-h.y));
+ ${WARM ? `float rm=0.,ck=0.,sd=uClip.z*(uD-vW.z);for(int i=0;i<8;i++){vec4 h=uHl[i];if(h.w<=0.)continue;float e=max(abs(vW.x-h.z)-uHw[i],max(h.x-sd,sd-h.y));
   if(h.w>=1.)rm=max(rm,smoothstep(.95,.1,e));else{float z=abs(texture2D(uN,q*.10).r-.5),y=abs(texture2D(uN,q*.23+.4).g-.5);ck=max(ck,max(smoothstep(.10+w,.02,abs(e+.1+(m-.5)*.5)),step(e,.0)*max(smoothstep(.045,.0,z),smoothstep(.03,.0,y)))*min(1.,h.w*2.5));}} // 갈라지는 금 · 부서진 가장자리
  a=mix(a,vec3(.86,.90,.98),rm*.85);a=mix(a,vec3(.006,.008,.014),ck);` : ''}
  vec3 L=vec3(.26,.32,.46)*uNt+lightAt(vW);vec3 c=a*L;${WARM ? 'c+=a*rm*.16;' : ''}
