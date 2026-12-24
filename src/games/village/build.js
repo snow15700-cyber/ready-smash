@@ -108,7 +108,7 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map(), { cl
     g.setAttribute('color', new THREE.Float32BufferAttribute(a, 3)); mesh(g, landMat, false).position.y = LAKE_Y;
     const b = new THREE.CircleGeometry(700, 48).rotateX(-Math.PI / 2); b.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: b.attributes.position.count }, () => new THREE.Color(C.bay).toArray()).flat(), 3)); const s = mesh(b, landMat, false); s.position.y = BAY_Y;
     root.children.forEach((o) => o.updateMatrix());
-    P.frame(0, LAKE_Y, 0); for (let i = 0; i < 9; i++) { const r = 4 + i * 1.9, a0 = rnd() * 6.28, w = 1.2 + rnd() * 2.2, x = (rnd() - 0.5) * 4, z = (rnd() - 0.5) * 4; if (!club) P.put('civic', new THREE.RingGeometry(r, r + 0.07, 26, 1, a0, w).rotateX(-Math.PI / 2), C.bank, x, 0.02, z); } // 스케이트 자국
+    P.frame(0, LAKE_Y, 0); for (let i = 0; i < 9; i++) { const r = 4 + i * 1.9, a0 = rnd() * 6.28, w = 1.2 + rnd() * 2.2, x = (rnd() - 0.5) * 4, z = (rnd() - 0.5) * 4; P.put('civic', new THREE.RingGeometry(r, r + 0.07, 26, 1, a0, w).rotateX(-Math.PI / 2), C.bank, x, 0.02, z); } // 스케이트 자국
   }
   yield '얼음';
 
