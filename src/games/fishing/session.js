@@ -1,6 +1,6 @@
 // 낚시 한 판의 규칙·연출 (시안 fishing.html과 광장이 같이 씀) — docs/dev/fishing.md 8~12장
-//   던지기(catch.md 4-1): 바다를 톡 누르면 그 점으로 던짐(castAt — 6~18m, 부채꼴 ±40°, 자리 고르기는 castPlan.js). 스페이스 = 방금 던진 곳으로 다시(again)
-//     던지는 순간 박자 시작 → 입질 기다리는 동안 드럼·베이스로 가볍게 계속(S.B). 기포(모두가 같은 곳) 가까이면 희귀·전설 ↑
+//   던지기(catch.md 4-1): 꾹 누르는 순간 박자 시작 → 오래 누를수록 멀리(6~18m, TUNE.chargeBeats박에 끝까지), 방향 = 누른 쪽(부채꼴 ±40°), 떼면 던짐
+//     박자는 던지기·입질 기다리는 동안에도 드럼·베이스로 가볍게 계속(S.B). 기포(모두가 같은 곳) 가까이면 희귀·전설 ↑
 //   입질: 톡(약한 떨림) · 가짜 풍덩(약한 떨림 2~3번)은 참고, 진짜는 찌가 쏙 + '!' + 강한 떨림 → 빨리 누르기
 //   줄다리기: 화면 가운데 기본 원에 줄어드는 원이 닿을 때 누르기(박자에 맞춰 연속) → 거리 게이지
 //   등급 숨기기: 누구나 일반 리듬으로 시작, 희귀·전설이면 마지막 큰 노트 뒤 "무겁다!" → 리듬이 한 단계씩 올라감. 잡을 때 공개
@@ -31,6 +31,7 @@ import { makeBeatFx } from './beatFx.js';
 export { TUNE, openDex, dexOpen, initSound };
 export { openSyncCal } from './syncCal.js';
 
+export const HOLD_MS = 200; // 이보다 오래 누르고 있으면 '꾹'(기 모으기), 짧으면 '톡'
 export function createFishing(opt) {
   const { scene, camera } = opt;
   const isOn = () => !!opt.isOnline?.();
@@ -58,7 +59,7 @@ export function createFishing(opt) {
   // ── 상태
   const S = {
     mode: 'ready', camLook: new THREE.Vector3(), t: 0, now: 0, holding: false, standX: 13, standZ: STAND.z, walk: 0,
-    B: null, power: 0, aim: 0, last: null, hover: null, // last = 방금 던진 {aim, power, x, z(선 자리)} · hover = 마우스가 가리키는 바다 점 [x, z]
+    charge: null, chargeV: 0, B: null, power: 0, hint: null, aim: 0, // charge = 기 모으는 중 { t0, key(스페이스로), full } · aim = 방향(던지기 전에도 남아 있음 — 스페이스는 이쪽으로)
     turn: 0, face: Math.PI, op: 1, follow: null, // turn = 찌 쪽으로 튼 각 · follow = 걸어가는 중(광장 캐릭터를 카메라가 따라감) { h: 바라볼 쪽 }
     cam: { h: 0, yaw: 0, pitch: 0 }, // 카메라가 보는 쪽(부드럽게 따라감) + 끌어서 둘러본 만큼
     cast: null, bob: new THREE.Vector3(), dip: 0, dipV: 0, bobLanded: false, near: 0,
@@ -137,7 +138,7 @@ export function createFishing(opt) {
   function judge(txt, color = '#fff', sub = '') { S.judge = { txt, color, sub, t: 0 }; }
   const bobAbove = (h = 0.6) => S.bob.clone().add(new THREE.Vector3(0, h, 0));
 
-  // ── 조작: 바다 톡 = 던지기(부르는 쪽이 castAt) · 입질·리듬은 누르는 순간 press · 스페이스 = 다시 던지기/챔질/리듬
+  // ── 조작: 꾹 누르기(기 모으기) → 떼면 던지기 · 입질·리듬은 누르는 순간 press · 톡·끌기를 가르는 것은 부르는 쪽(ui/fishing.js·page.js, HOLD_MS)
   const nowS = () => performance.now() / 1000;
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   function press(p = {}) {
@@ -146,22 +147,54 @@ export function createFishing(opt) {
     S.holding = true;
     if (S.mode === 'wait') pressWait();
     else if (S.mode === 'fight') pressNote();
-    else if (p.key) again();
+    else if (p.key) charge(null, null, true);
   }
-  function release() { S.holding = false; if (S.mode === 'fight') releaseNote(); }
+  function release(key = false) {
+    S.holding = false;
+    if (S.mode === 'fight') releaseNote();
+    if (S.charge && S.charge.key === key && S.mode === 'ready') { chargeNow(); S.charge = null; castTo(S.aim, S.power); }
+  }
+  // 누르다가 취소(휴대폰 제스처·창 밖으로): 던지지 않고 박자도 멈춤
+  function cancel() { S.holding = false; if (S.mode === 'fight') releaseNote(); if (S.charge) { S.charge = null; S.power = 0; if (S.mode === 'ready') S.B = null; } }
   // 지금 던져도 되나: 던지기 전, 또는 결과 카드가 뜨고 0.7초 뒤(리듬을 두드리던 손에 바로 던져지지 않게 · 🎒 넣을지 물어보는 중엔 안 됨)
-  const canCast = () => !S.follow && (S.mode === 'ready' || (S.mode === 'result' && S.t > 0.7 && !(S.result?.swap && S.result.swap.state !== 'done')));
-  function castNow(aim, power) { if (!canCast()) return false; if (S.mode === 'result') toReady(); castTo(aim, power); return true; }
-  // 바다 점 (x, z)로 던지기 — 지금 선 자리에서 (자리 고르기·걷기는 부르는 쪽)
-  function castAt(x, z) { const a = aimFor(S.standX, S.standZ, x, z); return castNow(a.aim, a.power); }
-  // 방금 던진 곳으로 다시 (처음이거나 자리를 옮겼으면 정면 12m)
-  function again() { const L = S.last && Math.hypot(S.last.x - S.standX, S.last.z - S.standZ) < 0.6 ? S.last : null; return castNow(L ? L.aim : 0, L ? L.power : 0.5); }
+  const canCast = () => !S.follow && !S.charge && (S.mode === 'ready' || (S.mode === 'result' && S.t > 0.7 && !(S.result?.swap && S.result.swap.state !== 'done')));
+  // 기 모으기 시작 (px, py = 누른 화면 점 → 그쪽으로 · 스페이스는 지금 방향 그대로, ←→로 바꿈)
+  function charge(px, py, key = false) {
+    if (!canCast()) return false;
+    if (S.mode === 'result') toReady();
+    S.charge = { t0: nowS(), key, full: false }; S.power = 0; S.hint = null;
+    if (!key) S.aim = aimScreen(px, py);
+    startBeatClock(); snd.charge(0);
+    return true;
+  }
+  function chargeTo(px, py) { if (S.charge && !S.charge.key) S.aim = aimScreen(px, py); }
+  // 화면의 그 점이 가리키는 쪽 → 부채꼴 −1 ~ 1 (바다면 그 점, 하늘·발밑이면 그 방향 먼 바다)
+  const aimRay = new THREE.Raycaster(), aimNdc = new THREE.Vector2();
+  function aimScreen(px, py) {
+    camera.updateMatrixWorld();
+    aimRay.setFromCamera(aimNdc.set((px / innerWidth) * 2 - 1, 1 - (py / innerHeight) * 2), camera);
+    const o = aimRay.ray.origin, d = aimRay.ray.direction, t = d.y < -0.02 ? (SEA_Y - o.y) / d.y : 60;
+    let x = o.x + d.x * t, z = o.z + d.z * t;
+    if (Math.hypot(x - S.standX, z - S.standZ) < 5) { x = S.standX + d.x * 60; z = S.standZ + d.z * 60; }
+    return aimFor(S.standX, S.standZ, x, z).aim;
+  }
+  // 세기 = 누른 박 수 ÷ TUNE.chargeBeats (박자 시계로 셈 — 4박이면 4박째에 끝까지). 끝에 닿으면 '최대!'
+  function chargeNow() {
+    const C = S.charge; if (!C || !S.B) return;
+    const beats = (nowS() - C.t0) / S.B.spb;
+    S.power = clamp(beats / (TUNE.chargeBeats || 4), 0, 1);
+    if (S.power >= 1 && !C.full) { C.full = true; snd.chargeFull(); buzz(30); say('최대!', { sx: 0.5, sy: 0.44, size: 36, color: '#ff6a3a', life: 0.7, shake: 3 }); }
+  }
+  // 톡 누른 바다 (x, z) 쪽으로 돌아서기 (던지지는 않음)
+  function turnTo(x, z) { S.aim = aimFor(S.standX, S.standZ, x, z).aim; S.turn = turnOf(S.aim); }
+  const turnOf = (aim) => aimAngle(S.standX, S.standZ, aim) * (innerWidth < (opt.viewH?.() || innerHeight) ? 0.9 : 0.6); // 옆으로 던지면 몸·카메라도 그쪽으로 (세로 화면은 폭이 좁아서 거의 다)
+  const hint = (txt) => { S.hint = { txt, t: 0 }; }; // 아래 안내 글을 잠깐 바꿈
   // 결과 카드 위를 눌렀나 (화면 좌표, hud.js가 자리를 적어 둠)
   const onCard = (x, y) => { const c = S.mode === 'result' && S.result?.card; return !!c && x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h; };
   // 끌어서 둘러보기 (던지기 전·결과 카드·걷는 중, 광장처럼 화면을 잡아끄는 방향): 던지면 저절로 바다 쪽으로 돌아옴
   function look(dx, dy) { S.cam.yaw = wrap(S.cam.yaw + dx * 0.006); S.cam.pitch = clamp(S.cam.pitch - dy * 0.004, -0.3, 0.9); }
 
-  // ── 던지는 순간부터 흐르는 박자: 던지는 때가 첫 박. 던지기·입질 기다리는 동안 드럼·베이스만 가볍게.
+  // ── 던지기 전부터 흐르는 박자: 누르는 순간이 첫 박. 기 모으기·던지기·입질 기다리는 동안 드럼·베이스만 가볍게.
   //   곡은 일반 리듬(고등어 BPM) — 등급은 숨기니까 누구나 같게. 줄다리기가 시작되면 그쪽 음악이 이어받음(S.B = null)
   function startBeatClock() {
     const song = makeSong(stageRhythm(0)), ac = audioCtx(); // 장르가 있으면 그 장르 음악·빠르기 (13-3)
@@ -174,7 +207,8 @@ export function createFishing(opt) {
     if (beat !== B.lastBeat) {
       B.lastBeat = beat; B.pulse = 1;
       BEAT.n = beat + 90000; BEAT.pulse = 1; BEAT.accent = beat % 4 === 0; BEAT.side = -BEAT.side;
-      S.rodKick = Math.max(S.rodKick, 0.12);
+      S.rodKick = Math.max(S.rodKick, S.charge ? 0.25 : 0.12);
+      if (S.charge && beat > 0 && !S.charge.full) snd.charge(Math.min(1, beat / (TUNE.chargeBeats || 4))); // 기 모으는 동안 박마다 한 음씩 올라감
     }
     B.pulse = Math.max(0, B.pulse - rdt / (B.spb * 0.5));
     BEAT.on = true; BEAT.spb = B.spb; BEAT.phase = (rt / B.spb) % 1;
@@ -183,9 +217,9 @@ export function createFishing(opt) {
   // ── 던지기
   function castTo(aim, power) {
     if (S.mode !== 'ready') return;
-    S.aim = aim; S.power = power; S.last = { aim, power, x: S.standX, z: S.standZ }; S.hover = null;
-    S.turn = aimAngle(S.standX, S.standZ, aim) * (innerWidth < (opt.viewH?.() || innerHeight) ? 0.9 : 0.6); // 옆으로 던지면 몸·카메라도 그쪽으로 (세로 화면은 폭이 좁아서 거의 다)
-    startBeatClock();
+    S.charge = null; S.aim = aim; S.power = power;
+    S.turn = turnOf(aim);
+    if (!S.B) startBeatClock(); // 디버그로 바로 던져도 박자는 흐르게
     const p = landingPoint(S.standX, aim, power, S.standZ);
     const tier = power < 0.34 ? 0 : power < 0.72 ? 1 : 2; // 글자·소리용
     const to = new THREE.Vector3(p.x, 0, p.z);
@@ -585,7 +619,7 @@ export function createFishing(opt) {
   function toReady() {
     if (S.mode !== 'ready') emit({ k: 'ready' });
     setMode('ready');
-    S.result = null; S.R = null; S.stage = 0; S.land = null; S.stamp = null; S.cutin = null; S.bobLanded = false; S.ev = null; S.B = null;
+    S.result = null; S.R = null; S.stage = 0; S.land = null; S.stamp = null; S.cutin = null; S.bobLanded = false; S.ev = null; S.power = 0; S.charge = null; S.B = null;
     if (S.model) { scene.remove(S.model); S.model = null; }
   }
 
@@ -593,8 +627,12 @@ export function createFishing(opt) {
   const tipW = new THREE.Vector3();
   function update(dt, rdt) {
     S.t += dt; S.now = performance.now() / 1000; // 바다 물결 시각(광장·시안 모두 performance.now 기준)
-    if (S.mode === 'ready' && S.walk && opt.canWalk) S.standX = walkStand(S.standX, S.standZ, S.walk * 2.4 * dt);
-    if (S.B && S.mode !== 'cast' && S.mode !== 'wait') S.B = null; // 결과·그만두기 → 박자 멈춤
+    if (S.mode === 'ready' && S.walk && opt.canWalk && !S.charge) S.standX = walkStand(S.standX, S.standZ, S.walk * 2.4 * dt);
+    if (S.hint) { S.hint.t += rdt; if (S.hint.t > 2.4) S.hint = null; }
+    if (S.charge?.key && S.walk) S.aim = clamp(S.aim + S.walk * rdt * 1.6, -1, 1); // 스페이스로 모으는 동안 ←→ = 방향
+    if (S.B && S.mode !== 'cast' && S.mode !== 'wait' && !S.charge) S.B = null; // 결과·그만두기 → 박자 멈춤
+    if (S.charge) chargeNow();
+    S.chargeV += ((S.charge ? S.power : 0) - S.chargeV) * Math.min(1, rdt * (S.charge ? 10 : 6)); // 기 모으기 연출(확대·붉어짐) — 떼면 빨리 풀림
     if (S.B) tickBeatClock(rdt);
     me.group.position.set(S.standX, DECK, S.standZ);
     S.face += wrap(Math.PI + dir() - S.face) * (1 - Math.exp(-rdt * 9)); // 던지는 쪽으로 부드럽게 돌아섬
@@ -711,8 +749,9 @@ export function createFishing(opt) {
     const R = S.mode === 'fight' ? S.R : null;
     camera.rotateZ((R ? R.tilt * 0.035 : 0) + roll * cs);
     const beat = R ? R.pulse * R.pulse * R.pulseAmp * (0.007 + S.stage * 0.0025) * cs : 0;
-    const pre = S.B ? S.B.pulse * S.B.pulse * 0.003 * cs : 0; // 입질을 기다리는 동안은 박마다 아주 살짝 두근
-    const fov = (innerWidth < (opt.viewH?.() || innerHeight) ? 72 : 55) * (1 - (R ? R.bump : 0) * 0.025) * (1 - k * 0.045) * (1 - beat) * (1 - pre);
+    // 기 모으기: 누를수록 확대(최대 약 8%) + 박마다 두근(모을수록 세게) · 기다리는 동안은 아주 살짝
+    const pre = S.B ? S.B.pulse * S.B.pulse * (S.charge ? 0.005 + S.chargeV * 0.007 : 0.003) * cs : 0;
+    const fov = (innerWidth < (opt.viewH?.() || innerHeight) ? 72 : 55) * (1 - (R ? R.bump : 0) * 0.025) * (1 - k * 0.045) * (1 - beat) * (1 - S.chargeV * 0.08) * (1 - pre);
     if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
   }
   // 찌 확대 창 카메라: 찌 자리의 물 높이를 따라 오르내려서, 파도가 있어도 창 안에서 찌가 제자리 → 잠기는 게 또렷
@@ -729,12 +768,12 @@ export function createFishing(opt) {
   // ── 부르는 쪽이 쓰는 것
   const keyDown = (e) => {
     if (e.repeat || dexOpen()) return;
-    if (e.code === 'Space') { e.preventDefault(); press({ key: true }); } // 던지기 전·결과 카드에서는 방금 그 자리로 다시 던지기
+    if (e.code === 'Space') { e.preventDefault(); press({ key: true }); } // 던지기 전·결과 카드에서는 꾹 눌러 기 모으기 (←→ 방향)
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') S.walk = -1;
     if (e.code === 'ArrowRight' || e.code === 'KeyD') S.walk = 1;
   };
   const keyUp = (e) => {
-    if (e.code === 'Space') release();
+    if (e.code === 'Space') release(true);
     if (['ArrowLeft', 'KeyA', 'ArrowRight', 'KeyD'].includes(e.code)) S.walk = 0;
   };
   // 한 프레임: 챔질 멈춤(hitstop)·느린 동작 → 규칙·연출 → 카메라
@@ -761,12 +800,12 @@ export function createFishing(opt) {
   // 탭이 숨겨졌다 돌아오면 리듬 시계를 밀어 줌 (진짜 시계라서)
   function resumeAfter(d) {
     if (S.mode === 'wait' && d > 0) S.w0 += d;
-    if (S.B && d > 0) { S.B.base += d; S.B.sched = Math.max(S.B.sched, Math.floor((nowS() - S.B.base) / S.B.spb) + 1); }
+    if (S.B && d > 0) { S.B.base += d; S.B.sched = Math.max(S.B.sched, Math.floor((nowS() - S.B.base) / S.B.spb) + 1); if (S.charge) S.charge.t0 += d; }
     if (S.R && d > 0) { S.R.base += d; S.R.sched = Math.max(S.R.sched, Math.floor((rtNow() - S.R.t0) / S.R.spb) + 1); } }
   // 그 자리에 서서 시작 / 그만
-  function standAt(x, z) { [S.standX, S.standZ] = clampStand(x, z); S.turn = 0; } // ㄷ자 선착장: 가장 가까운 서는 곳 (rules.js)
+  function standAt(x, z) { [S.standX, S.standZ] = clampStand(x, z); S.turn = 0; S.aim = 0; } // ㄷ자 선착장: 가장 가까운 서는 곳 (rules.js)
   // 걸어서 자리 옮기기 (광장): 광장 캐릭터가 걷는 동안 카메라만 따라감 (낚시 캐릭터는 숨김). h = 가서 던질 쪽. cut = 카메라 방향을 바로 맞춤(처음 들어올 때)
-  function follow(x, z, h, cut = false) { S.standX = x; S.standZ = z; S.turn = 0; S.follow = { h }; S.hover = null; if (cut) Object.assign(S.cam, { h, yaw: 0, pitch: 0 }); me.group.visible = false; }
+  function follow(x, z, h, cut = false) { S.standX = x; S.standZ = z; S.turn = 0; S.follow = { h }; S.charge = null; if (cut) Object.assign(S.cam, { h, yaw: 0, pitch: 0 }); me.group.visible = false; }
   // 자리에 도착: 낚시 캐릭터가 이어받음. yaw = 광장 캐릭터가 보던 쪽 · cut = 카메라 방향을 바로 바다로 (처음 들어올 때)
   function arrive(x, z, yaw, cut = false) { S.follow = null; standAt(x, z); S.face = yaw; S.op = 1; if (cut) Object.assign(S.cam, { h: head(), yaw: 0, pitch: 0 }); me.group.visible = true; }
   // 광장: 낚시를 그만두면 숨겨 두고 다음에 다시 씀 (만들기 한 번)
@@ -778,9 +817,9 @@ export function createFishing(opt) {
       quietSound(); // 파도 소리 끄기
       BEAT.on = false; beatFx.hide();
       line.line.visible = false; bobber.visible = false;
-      S.follow = null; S.last = null; S.hover = null;
+      S.follow = null; S.charge = null; S.chargeV = 0; S.power = 0; S.hint = null;
     }
     me.group.visible = on;
   }
-  return { S, me, dbg, frame, renderZoom, hud, press, release, castAt, again, canCast, onCard, swapPress, look, follow, arrive, toReady, keyDown, keyUp, resumeAfter, standAt, setActive, busy: () => S.mode !== 'ready' && S.mode !== 'result', zoomOn, camera };
+  return { S, me, dbg, frame, renderZoom, hud, press, release, cancel, charge, chargeTo, turnTo, hint, canCast, onCard, swapPress, look, follow, arrive, toReady, keyDown, keyUp, resumeAfter, standAt, setActive, busy: () => S.mode !== 'ready' && S.mode !== 'result', zoomOn, camera };
 }

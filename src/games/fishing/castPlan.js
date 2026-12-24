@@ -1,4 +1,4 @@
-// 🌊 바다 톡 눌러 던지기 (fishing/catch.md 4-1): 누른 바다 점 → 어디에 서서(x, z) 어느 쪽(aim)으로 얼마나 세게(power) 던질지
+// 🌊 바다 톡 → 어디에 서서(x, z) 던지면 거기에 닿나 (fishing/pier.md 3장) · 누른 바다 점 → 방향(aim)
 //   화면 전용 계산(three 없음). 서버에는 예전과 똑같이 '선 자리·aim·power'만 가고, 찌 자리는 서버도 rules.js landingPoint로 직접 계산 → SQL 그대로.
 import { CLIFF, LH_BASES, PIER, STAIRS, onBfDock, onWood, stairAt } from '../../campusLayout.js';
 import { CAST_MAX, CAST_MIN, STANDS, WOOD, aimAngle, castHeading, clampStand, dryCorner, landingPoint } from './rules.js';
@@ -65,6 +65,7 @@ export function planCast(tx, tz, from, { taken = [], free = () => true, here: ke
     let b = null, bc = Infinity;
     const tryAt = (x, z, stay) => {
       const a = aimFor(x, z, gx, gz);
+      if (Math.abs(a.diff - a.turn) < 0.03 && dist(x, z, gx, gz) < CAST_MAX) a.err = 0; // 방향이 맞고 닿는 거리면 됨 (세기는 꾹 누르는 만큼)
       const cost = Math.max(0, a.err - 0.3) * 4 + (stay ? 0 : walkLen(fx, fz, x, z) + 0.6 + Math.max(0, 45.6 - z) * 1.6) + Math.abs(a.turn) // 새 자리는 되도록 앞줄 (뒤쪽은 계단이 카메라를 가림)
        
         + (crosses(x, z, a.x, a.z) ? 6 : 0) + (taken.some((q) => dist(q[0], q[1], x, z) < 1.1) ? 9 : 0);
