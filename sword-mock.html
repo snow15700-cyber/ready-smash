@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="robots" content="noindex, nofollow" /> <!-- 시안 페이지: 검색에 안 나오게 (HANDOVER L-16) -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3주차 수업 정리</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='2' width='22' height='28' rx='3' fill='%235b6b7f'/%3E%3Crect x='9' y='9' width='14' height='2' fill='%23fff'/%3E%3Crect x='9' y='14' width='14' height='2' fill='%23fff'/%3E%3Crect x='9' y='19' width='9' height='2' fill='%23fff'/%3E%3C/svg%3E" />
+  <!-- ⚔️ 검 강화 1단계 시안 (docs/dev/sword.md 7장) — 네트워크·서버 없음. ?lv=6&funny=leek&money=50000 로 바로 그 상태 -->
+  <style>
+    .try { border: 1px dashed #c4c9d0; border-radius: 6px; padding: 10px 12px; margin-top: 10px; font-size: 12.5px; color: #5f6368; line-height: 1.6; }
+    .try b { color: #3c4043; } .try .r { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 5px; } .try .r > span { flex: 0 0 74px; }
+    .try .g { display: flex; flex-wrap: wrap; gap: 4px; }
+    .try button { border: 1px solid #dadce0; background: #fff; border-radius: 4px; padding: 2px 8px; font-size: 12px; color: #3c4043; }
+    .try button.on { background: #e8f0fe; border-color: #aecbfa; color: #0b57d0; font-weight: 600; }
+    .doc-t h1 { font-size: 21px; margin: 0 0 8px; } .doc-t p, .doc-t li { font-size: 13.5px; line-height: 1.75; margin: 0; } .doc-t ul { margin: 2px 0; padding-left: 20px; }
+    .side:not(.sized):not(.folded) { width: 340px; }
+    @media (max-width: 820px) { .side:not(.sized):not(.folded) { width: 290px; } }
+    @media (max-width: 560px) { .side:not(.folded):not([hidden]) { height: 66%; } }
+    @media (orientation: portrait) and (min-width: 561px) { .side:not(.sized):not(.folded) { width: auto; } .body:not(:has(.side.sized)):has(.side:not(.folded)) .canvas { flex-basis: 42% !important; } }
+    .fold[hidden], .thread[hidden] { display: none !important; } .th-hd .link { flex: none; white-space: nowrap; } .th-hd .path { white-space: nowrap; }
+    #game { flex: 1; min-height: 0; display: flex; }
+  </style>
+</head>
+<body class="shared">
+  <div class="A">
+    <header class="top">
+      <div class="logo">✎</div>
+      <div style="min-width:0">
+        <div class="ttl-row"><input id="title" value="3주차 수업 정리" aria-label="문서 제목" style="width:130px" /><span id="saved">모든 변경사항이 저장됨</span></div>
+        <nav class="menu"><button>파일</button><button>수정</button><button class="w2">보기</button><button>삽입</button><button class="w">서식</button><button class="w">도구</button></nav>
+      </div>
+      <div class="right"><button class="online"><span class="dot"></span>7명 온라인</button></div>
+    </header>
+    <div class="tools"><button>↶</button><button>↷</button><span class="sep"></span><select><option>본문</option></select><span class="sep"></span><button><b>B</b></button><button><i>I</i></button><button><u>U</u></button><span class="sep"></span><button>•☰</button><button>1☰</button></div>
+    <div class="body">
+      <div class="canvas"><div class="page doc-t">
+        <h1>3주차 수업 정리</h1>
+        <p>진짜 화면에서는 이 자리에 내 필기가 그대로 있어요.</p>
+        <div class="try"><b>시험용 단추</b> — 진짜 게임에는 없어요. Esc = 게임 칸 숨기기 · 칸 사이 손잡이를 끌면 크기 조절
+          <div class="r"><span>검 바꾸기</span><div class="g" id="t-lv"></div></div>
+          <div class="r"><span>다음 결과</span><div class="g" id="t-next"></div></div>
+          <div class="r"><span>돈</span><div class="g"><button id="t-rich">+1,000,000</button><button id="t-reset">처음부터</button></div></div>
+        </div>
+      </div></div>
+      <div class="grip" id="grip" title="끌어서 칸 크기 조절"></div>
+      <aside class="side" id="side">
+        <button class="fold" id="fold" title="펼치기 (Esc)" hidden><span class="ic">💬</span><span class="lbl">채팅</span><span class="arr"></span></button>
+        <div class="thread" id="thread">
+          <div class="th-hd"><span class="path">💬 목록 › <b>도구 관리</b></span><button class="link" id="hunt" title="시험용 — 진짜로는 사냥에서 벌어요">사냥 +5,000</button><button class="link fold-x" id="fold-x" style="margin-left:0" title="접기 (Esc)">접기</button></div>
+          <div id="game"></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+  <script type="module" src="/src/games/sword/mock.js"></script>
+</body>
+</html>
