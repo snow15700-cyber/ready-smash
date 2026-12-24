@@ -97,7 +97,7 @@ export function openVillage(o) {
   open();
   return {
     send: (m) => { if (people.length) put(m); },
-    get count() { return people.length; }, lead: () => !people.some((p) => p.id < me.id), // 여럿 중 한 명만 답할 때
+    get count() { return people.length; }, get people() { return people; }, lead: () => !people.some((p) => p.id < me.id), // 여럿 중 한 명만 답할 때
     get on() { return !!link; },
     close() { dead = true; clearInterval(timer); for (const e of EV) removeEventListener(e, onAct, { capture: true }); shut(); },
     idleNow() { act = -9e9; }, // 점검용

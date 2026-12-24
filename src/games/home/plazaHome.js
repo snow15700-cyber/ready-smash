@@ -256,9 +256,10 @@ function build() {
   cover.id = 'home-cover';
   cover.className = 'home-cover';
   cover.innerHTML = `<canvas class="hm-cv"></canvas>
-    <div class="hm-top"><span class="hm-pill hm-name"></span><button type="button" class="hm-pill hm-pov" title="시점 전환 (휠 확대/축소로도 가능)">👁️ 3인칭</button><button type="button" class="hm-pill hm-edit">✏️ 꾸미기</button><button type="button" class="hm-pill hm-emo" title="감정표현">😊 감정표현</button><button type="button" class="hm-pill hm-song"></button><button type="button" class="hm-pill hm-guests" title="문 규칙 · 손님 · 초대"></button></div>
+    <div class="hm-top"><span class="hm-pill hm-name"></span><button type="button" class="hm-pill hm-count" title="지금 접속한 사람 보기"></button><button type="button" class="hm-pill hm-pov" title="시점 전환 (휠 확대/축소로도 가능)">👁️ 3인칭</button><button type="button" class="hm-pill hm-edit">✏️ 꾸미기</button><button type="button" class="hm-pill hm-emo" title="감정표현">😊 감정표현</button><button type="button" class="hm-pill hm-song"></button><button type="button" class="hm-pill hm-guests" title="문 규칙 · 손님 · 초대"></button></div>
     <div class="hm-emos"></div>
     <div class="hm-ppl"></div>
+    <div class="hm-who"></div>
     <div class="hm-knocks"></div>
     <div class="hm-deco">
       <div class="hmd-bar"><b class="hmd-title">✏️ 꾸미기</b><span class="hmd-n"></span><span class="hmd-sp"></span>
@@ -330,10 +331,12 @@ function build() {
   cover.querySelector('.hm-pov').addEventListener('click', () => { playUI('click'); view?.setFP(!view.isFP()); });
   cover.querySelector('.hm-edit').addEventListener('click', () => { playUI('click'); startEdit(); });
   { const b = cover.querySelector('.hm-song'), paint = () => { b.innerHTML = clubSong() ? '🎵 노래 켬' : '🔇 노래 끔'; b.title = clubSong() ? '얼음 클럽 노래 끄기' : '얼음 클럽 노래 켜기'; }; paint(); b.addEventListener('click', () => { playUI('click'); toggleClubSong(); paint(); b.blur(); }); } // 🪩 스케이트장에서만 보임
-  cover.querySelector('.hm-emo').addEventListener('click', () => { playUI('click'); cover.classList.remove('ppl-on'); if (cover.classList.toggle('emo-on')) renderEmos(); });
-  cover.querySelector('.hm-guests').addEventListener('click', () => { playUI('click'); cover.classList.remove('emo-on'); if (cover.classList.toggle('ppl-on')) renderPpl(); });
+  cover.querySelector('.hm-emo').addEventListener('click', () => { playUI('click'); cover.classList.remove('ppl-on', 'who-on'); if (cover.classList.toggle('emo-on')) renderEmos(); });
+  cover.querySelector('.hm-guests').addEventListener('click', () => { playUI('click'); cover.classList.remove('emo-on', 'who-on'); if (cover.classList.toggle('ppl-on')) renderPpl(); });
+  cover.querySelector('.hm-count').addEventListener('click', (e) => { playUI('click'); e.currentTarget.blur(); cover.classList.remove('emo-on', 'ppl-on'); cover.classList.toggle('who-on'); renderWho(); });
+  cover.querySelector('.hm-who').addEventListener('click', onWhoClick);
   cover.querySelector('.hm-ppl').addEventListener('click', onPplClick);
-  cover.querySelector('.hm-say').addEventListener('click', (e) => { e.stopPropagation(); playUI('click'); cover.classList.remove('emo-on', 'ppl-on'); plazaApi.chat?.toggle(); });
+  cover.querySelector('.hm-say').addEventListener('click', (e) => { e.stopPropagation(); playUI('click'); cover.classList.remove('emo-on', 'ppl-on', 'who-on'); plazaApi.chat?.toggle(); });
   cover.querySelector('.hm-knocks').addEventListener('click', (e) => {
     const b = e.target.closest('[data-yes],[data-no]'), id = b?.closest('[data-k]')?.dataset.k;
     if (!id) return;
@@ -531,7 +534,34 @@ function doorInfo(lot) {
 function refreshVillage() { layNow = villageHomes(); view?.setHomes(layNow); if (nearK?.startsWith('d:')) setNear(nearK); }
 const nameText = () => { const plan = HOUSE_PLANS.find((p) => p.id === modelId); return mode === 'visit' ? `🏠 ${vis?.home?.nick || '친구'}님의 집` : plan ? `${mode === 'model' ? '🏡 모델 하우스' : '🏠'} ${plan.name} · ${SIZE_NAME[plan.size]}` : ''; };
 let placeNow = '', vill = null; // vill = 🏘️ 마을 채널 (바깥에 나와 있는 동안만, village.md 17장)
-const setPlace = (pl = placeNow) => { const ice = pl?.startsWith('⛸️'), was = placeNow?.startsWith('⛸️'); placeNow = pl; if (cover && ice !== was) setHelp(); cover?.classList.toggle('on-ice', !!ice); const n = vill?.count || 0; if (cover) cover.querySelector('.hm-name').textContent = pl ? `🏘️ ${spot?.n > 1 ? `${spot.n}번째 마을` : '겨울 마을'} · ${pl}${n ? ` · 👥 ${n + 1}` : ''}` : nameText(); };
+const setPlace = (pl = placeNow) => { const ice = pl?.startsWith('⛸️'), was = placeNow?.startsWith('⛸️'); placeNow = pl; if (cover && ice !== was) setHelp(); cover?.classList.toggle('on-ice', !!ice); if (cover) cover.querySelector('.hm-name').textContent = pl ? `🏘️ ${spot?.n > 1 ? `${spot.n}번째 마을` : '겨울 마을'} · ${pl}` : nameText(); };
+// 👥 마을에서 접속한 사람 보기 (village.md 17장): 왼쪽 위 [👥 마을 N명 · 전체 M명] → 이 마을 사람(🚶 가기) + 다른 곳에 있는 사람(🚪 놀러 가기 등)
+let whoHtml = '';
+function whoNow() {
+  const here = [...(vill?.people || [])].sort((a, b) => a.nick.localeCompare(b.nick, 'ko')), ids = new Set(here.map((p) => p.id));
+  return { here, away: (plazaApi.who?.() || []).filter((p) => !ids.has(p.id)) };
+}
+function renderWho() {
+  if (!cover || !vill) return;
+  const { here, away } = whoNow(), b = cover.querySelector('.hm-count'), t = `👥 마을 ${here.length + 1}명${away.length ? `<span class="all"> · 전체 ${here.length + 1 + away.length}명</span>` : ''}`;
+  if (b.dataset.t !== t) b.innerHTML = b.dataset.t = t; // 글자끼리 비교하면 안 됨 (이모지가 그림으로 바뀌어 있음)
+  if (!cover.classList.contains('who-on')) return;
+  const ppl = plazaApi.people?.(), hid = (p) => !!(p.hid || ppl?.get(p.id)?.hid);
+  const row = (p, sub, btn) => `<div class="hpp-row"><span>${esc(p.nick)}${p.guest ? ' <small>손님</small>' : ''}${sub ? `<br><small>${esc(sub)}</small>` : ''}</span>${btn}</div>`;
+  const html = `<div class="hpp-sec">🏘️ 지금 이 마을에 ${here.length + 1}명</div>
+    <div class="hpp-row"><span>${esc(myNick())} (나)${account.loggedIn ? '' : ' <small>손님</small>'}</span></div>
+    ${here.map((p) => (hid(p) ? row(p, '🙈 숨긴 사람', '') : row(p, view?.palPlace(p.id), `<button type="button" data-to="${esc(p.id)}">🚶 가기</button>`))).join('')}
+    <div class="hpp-sec">🌏 다른 곳에 ${away.length}명</div>
+    ${away.map((p) => row(p, hid(p) ? '🙈 숨긴 사람' : p.where, p.btn && !hid(p) ? `<button type="button" data-ad="${esc(p.id)}">${esc(p.btn)}</button>` : '')).join('') || '<p class="hpp-empty">아무도 없어요</p>'}`;
+  if (html !== whoHtml) cover.querySelector('.hm-who').innerHTML = whoHtml = html;
+}
+function onWhoClick(e) {
+  const b = e.target.closest('button'); if (!b) return;
+  playUI('click');
+  if (b.dataset.to) { const no = view?.toPal(b.dataset.to); if (no) { hud.toast(no, 1800); return; } } else whoNow().away.find((p) => p.id === b.dataset.ad)?.go?.();
+  cover.classList.remove('who-on');
+}
+setInterval(() => { if (inHome && vill && !document.hidden) renderWho(); }, 1000); // 다른 곳 사람이 바뀐 것
 function outUI() {
   const on = !!view?.isOut();
   cover.classList.toggle('outside', on);
@@ -542,13 +572,14 @@ function outUI() {
 function villOpen() {
   villClose();
   const v = view;
-  vill = openVillage({ n: spot?.n || 1, me: () => myLinkMe(false), view: () => (view === v && v?.isOut() ? v : null), hidden: (id) => !!plazaApi.people?.().get(id)?.hid, onCount: () => setPlace(), onSay: (p, m) => hearSay(p, m, 'v:' + p.id) });
+  vill = openVillage({ n: spot?.n || 1, me: () => myLinkMe(false), view: () => (view === v && v?.isOut() ? v : null), hidden: (id) => !!plazaApi.people?.().get(id)?.hid, onCount: () => renderWho(), onSay: (p, m) => hearSay(p, m, 'v:' + p.id) });
   if (mode === 'model' || mode === 'walk') plazaApi.chat?.setHost(chatHost()); // 모델 하우스는 집 안에선 채팅이 없지만 마을에선 됨
   plazaApi.sendInfo?.(); // 👥 목록에 '마을 산책 중'
+  renderWho();
 }
 function villClose(quiet = false) {
   if (!vill) return;
-  vill.close(); vill = null;
+  vill.close(); vill = null; cover?.classList.remove('who-on');
   if (quiet) return;
   if (mode === 'model' || mode === 'walk') plazaApi.chat?.setHost(null);
   plazaApi.sendInfo?.();
@@ -1383,7 +1414,7 @@ async function go(plan, m, { car = false, since = performance.now(), n = 0, ride
   cover.classList.toggle('model', m === 'model' || m === 'walk'); cover.classList.toggle('walk', m === 'walk');
   cover.classList.toggle('visit', m === 'visit');
   cover.classList.toggle('hosting', m === 'own');
-  cover.classList.remove('emo-on', 'ppl-on', 'outside', 'can-out'); setNear(null);
+  cover.classList.remove('emo-on', 'ppl-on', 'who-on', 'outside', 'can-out'); setNear(null);
   renderGuestsPill();
   if (m === 'own' && !account.furn) loadFurn().catch(() => {}); // ✏️ 꾸미기 목록 미리
   const t0 = performance.now(), storm = cover.classList.contains('storm-shut');
@@ -1477,7 +1508,7 @@ async function shutHere(title, car = false) {
   hostCode = null; vis = null;
   for (const id of [...knocks.keys()]) dropKnock(id);
   admit.clear(); invited.clear();
-  cover.classList.remove('ppl-on');
+  cover.classList.remove('ppl-on', 'who-on');
   keyStep(1);
   clearInterval(landT); view?.dispose(); view = null;
   cover.classList.remove('editing');

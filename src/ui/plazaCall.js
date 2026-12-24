@@ -164,6 +164,16 @@ function whereText(p) {
 const repBtn = (nick) => (account.loggedIn ? `<button type="button" class="rep" data-rep="${esc(nick)}" title="신고하기" aria-label="${esc(nick)}님 신고하기">🚩</button>` : '');
 // 👤 손님 딱지 (N-01): 회원과 같은 이름이어도 구별되게
 const gTag = (p) => (p.guest ? '<em class="g-chip">손님</em>' : '');
+// 🏓 경기 중인 선수 한 줄 (광장 채널 밖, plaza.js playingPpl)
+const playText = (p) => `🏓 ${p.t != null ? `${p.t + 1}번 탁구대 · ` : ''}${p.vs.length ? `vs ${p.vs.join('·')}${waGwa(p.vs.at(-1))} 탁구 중` : '탁구 중'}`;
+// 👥 나 말고 접속한 모든 사람 [{ id, nick, guest, hid, where, btn, go }] — btn·go는 콘텐츠가 정한 것만(🏠 놀러 가기 등) · 🏘️ 마을 사람 목록이 씀
+export function whoList() {
+  const row = (p, where, r) => ({ id: p.id, nick: p.nick, guest: !!p.guest, hid: !!p.hid, where, btn: r?.btn || '', go: r?.go });
+  return [
+    ...[...pz.people.values()].sort((a, b) => a.nick.localeCompare(b.nick, 'ko')).map((p) => { const r = adRow(p); return row(p, r ? r.where : whereText(p), r); }),
+    ...pz.playing.map((p) => row(p, playText(p))), ...pz.kimPpl.map((p) => row(p, whereText(p))),
+  ];
+}
 let whoQ = '';
 function ensureWhoShell(el) {
   let inp = el.querySelector('#pz-who-q');
@@ -213,12 +223,9 @@ export function renderWho() {
   const kimPpl = pz.kimPpl.filter((p) => matchNick(p.nick));
   const meShow = matchNick(myNick());
   const me = meShow ? `<li><span class="who"><b>${esc(myNick())} (나)${account.loggedIn ? '' : '<em class="g-chip">손님</em>'}</b><small>${pz.seat ? `🏓 ${pz.seat.t + 1}번 탁구대` : '광장'}</small></span></li>` : '';
-  // 🏓 경기 중인 선수 (광장 채널 밖, plaza.js playingPpl): 'vs ○○와 탁구 중' + [👀 관전하기] = 그 탁구대 누르기
-  const playRow = (p) => {
-    const vs = p.vs.length ? `vs ${p.vs.join('·')}${waGwa(p.vs.at(-1))} 탁구 중` : '탁구 중';
-    return `<li><span class="who"><b>${esc(p.nick)}</b><small>🏓 ${p.t != null ? `${p.t + 1}번 탁구대 · ` : ''}${esc(vs)}</small></span>`
-      + (p.t != null ? `<button type="button" data-watch="${p.t}">👀 관전하기</button>` : '') + repBtn(p.nick) + '</li>';
-  };
+  // 🏓 경기 중인 선수: 'vs ○○와 탁구 중' + [👀 관전하기] = 그 탁구대 누르기
+  const playRow = (p) => `<li><span class="who"><b>${esc(p.nick)}</b><small>${esc(playText(p))}</small></span>`
+    + (p.t != null ? `<button type="button" data-watch="${p.t}">👀 관전하기</button>` : '') + repBtn(p.nick) + '</li>';
   const mainRows = `${me}${shown.map(row).join('')}${playing.map(playRow).join('')}${kimPpl.map(row).join('')}`;
   const html = (mainRows ? `<ul>${mainRows}</ul>` : (q && !hid.length ? `<p>'${esc(whoQ.trim())}'에 맞는 사람이 없어요</p>` : ''))
     + (hid.length ? `<h4 class="who-hid-h">🙈 숨긴 사람 ${hid.length}명</h4><ul>${hid.map(hidRow).join('')}</ul>` : '')
