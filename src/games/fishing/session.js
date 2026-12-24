@@ -627,7 +627,7 @@ export function createFishing(opt) {
 
   // ── 매 프레임
   const emo = { c: me, emo: null, held: true }; // 내 감정표현 (held = 낚싯대를 쥐고 있음)
-  let emoTurn = 0, rodDown = 0; // 0 쥠 ~ 1 발 옆에 세워 둠
+  let rodDown = 0; // 0 쥠 ~ 1 발 옆에 세워 둠
   const tipW = new THREE.Vector3();
   function update(dt, rdt) {
     S.t += dt; S.now = performance.now() / 1000; // 바다 물결 시각(광장·시안 모두 performance.now 기준)
@@ -640,8 +640,7 @@ export function createFishing(opt) {
     if (S.B) tickBeatClock(rdt);
     me.group.position.set(S.standX, DECK, S.standZ);
     S.face += wrap(Math.PI + dir() - S.face) * (1 - Math.exp(-rdt * 9)); // 던지는 쪽으로 부드럽게 돌아섬
-    emoTurn += ((emo.emo ? Math.PI : 0) - emoTurn) * Math.min(1, rdt * 9); if (emoTurn < 0.01) emoTurn = 0;
-    me.group.rotation.y = S.face + emoTurn; // 감정표현 동안은 카메라 쪽으로 돌아섬 (뒷모습이면 안 보여서)
+    me.group.rotation.y = S.face; // 감정표현도 바다를 본 채로 (사용자 확정 12/24)
     S.op += clamp((S.mode === 'ready' || emo.emo ? 1 : 0.4) - S.op, -rdt * 3, rdt * 3);
     me.setOpacity(Math.round(S.op * 10) / 10, 1); // 낚시하는 동안 내 캐릭터 반투명 (내 화면에서만, 사용자 요청) — 툭 바뀌지 않게 0.2초
     if (S.R) S.R.rt = rtNow();
@@ -682,7 +681,7 @@ export function createFishing(opt) {
     bobber.userData.glow.material.opacity = 0.6 + 0.4 * Math.sin(S.now * 5);
 
     // 낚싯대: 젖히기 스프링 + 휨(박자마다 '두근')
-    rodDown += ((emo.emo ? 1 : 0) - rodDown) * Math.min(1, rdt * 12); rod.place(rodDown, emoTurn);
+    rodDown += ((emo.emo ? 1 : 0) - rodDown) * Math.min(1, rdt * 12); rod.place(rodDown);
     const pitch0 = emo.emo ? -0.5 : S.mode === 'fight' ? -0.75 : S.mode === 'ready' ? -0.95 : -1.05;
     S.rodPitchV += ((pitch0 - S.rodPitch) * 140 - S.rodPitchV * 11) * rdt;
     S.rodPitch += S.rodPitchV * rdt;
@@ -831,7 +830,7 @@ export function createFishing(opt) {
   // 광장: 낚시를 그만두면 숨겨 두고 다음에 다시 씀 (만들기 한 번)
   function setActive(on) {
     if (!on) {
-      emoteEnd(); emoTurn = 0;
+      emoteEnd();
       if (S.castId) { fishFinish(S.castId, false, false); S.castId = null; }
       toReady();
       bubbleFx.update([], S.now, 0, seaHeight);

@@ -506,8 +506,8 @@ function othersFrame(now, dt) {
     if (down !== o.down) { o.down = down; if (down) { if (!o.lift) o.rod.ungrip(f.c.hands); showPaddle(f.c); } else o.rod.grip(f.c.hands); }
     if (!f.emo) hidePaddle(f.c);
     o.dk += ((down ? 1 : 0) - o.dk) * Math.min(1, dt * 12); 
-    // 낚시꾼은 감정표현을 하거나 잡은 물고기를 자랑하는 동안 사람들 쪽(뭍)으로 돌아섬 — 뒤에서 보는 사람이 많아서
-    o.turn += ((o.lift || (down && people.get(id)?.fi) ? Math.PI : 0) - o.turn) * Math.min(1, dt * 9); if (o.turn < 0.01) o.turn = 0;
+    // 잡은 물고기를 들어 올리는 동안만 사람들 쪽(뭍)으로 돌아섬 · 감정표현은 바다를 본 채로 (사용자 확정 12/24)
+    o.turn += ((o.lift ? Math.PI : 0) - o.turn) * Math.min(1, dt * 9); if (o.turn < 0.01) o.turn = 0;
     if (o.turn) f.c.group.rotation.y += o.turn; // 광장이 매 프레임 바다 쪽으로 다시 놓은 뒤에 더함
     o.rod.place(o.dk, o.turn);
     const fi = f.me ? null : people.get(id)?.fi;
