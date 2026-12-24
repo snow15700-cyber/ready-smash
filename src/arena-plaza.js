@@ -153,6 +153,7 @@ export const PLAZA = {
     ...(SEASON_XMAS ? CAMPFIRE_BLOCKS : []),
     ...ISLAND_BLOCKS,
   ],
+  camTrees: [[-16.4, 36.8, 2.2, 5.6], [-14.2, 37.6, 1.7, 4.6], [-11.8, 36.5, 2, 5]], // ⚓ 항구에 서면 카메라 자리와 겹치는 절벽 끝 나무 [x, z, 반지름, 높이] (campusBuild.js addCluster) → 카메라를 더 위로
   // 카메라가 못 들어가는 곳 (가게·건물·본관 기둥·유리 막대). 가게는 따로 더함
   camBlocks: [
     box(SPOTS.clock, -1.3, 1.3, -1.3, 1.3, { y1: 11 }),

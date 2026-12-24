@@ -12,7 +12,7 @@ import { activeBubbles, ALL_LEGEND_PADDLES, CATCH, GENRE_LABEL, landingPoint, st
 import { isSea, planCast } from '../games/fishing/castPlan.js';
 import { initSound, quietSound } from '../games/fishing/sound.js';
 import { makeBobber, makeBubbleFx, makeLine, makeRod, makeSplashes, seaHeight } from '../games/fishing/world.js';
-import { PIER, SEA_Y, STAIRS, stairAt } from '../campusLayout.js';
+import { BF_DOCK, PIER, SEA_Y, STAIRS, onBfDock, stairAt } from '../campusLayout.js';
 import { camInvert } from '../camPrefs.js';
 import { addon, plazaApi, registerAddon } from './plazaAddons.js';
 import { pinFind } from './chatPin.js';
@@ -28,6 +28,7 @@ import { setVolLevel, volume } from '../volume.js';
 import { initAudio, playUI } from '../audio.js';
 import { watchIcons } from '../emojiIcons.js';
 
+const onSpot = (x, z) => PLAZA.onPier(x, z) || (onBfDock(x, z, 0.3) && !stairAt(x, z)); // 낚시할 수 있는 판 위 (선착장 + ⚓ 항구, 20장 3단계)
 const OTHERS_OP = 0.35; // 낚시하는 동안 다른 사람 반투명 (사용자 확정)
 const BLEND_IN = 1.3, BLEND_OUT = 1.2; // 광장 카메라 ↔ 낚시 카메라 넘어가는 시간(초) — 랭킹·꾸미기 창처럼 카메라가 따라감
 const camFrom = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 55, t: 1 };
@@ -99,7 +100,7 @@ export function walkToMarket() { if (on || goal) stop(); plazaApi.spot('market')
 async function openShopWin() {
   try { shopMod ||= await import('../games/fishing/shop.js'); } catch { toastHud.toast('횟집을 불러오지 못했어요. 다시 눌러 주세요', 2200); return; }
   const g = F && mod?.TUNE.genre; // 13-3 ⑤ 낚시 중이면 지금 자리 장르를 시세표에
-  shopMod.openShop({ genre: GENRE_LABEL[g] ? g : null, onSold: () => { renderMe(); bagBtn(); } });
+  shopMod.openShop({ genre: g !== 'off' && GENRE_LABEL[g] ? g : null, onSold: () => { renderMe(); bagBtn(); } });
 }
 // 선착장 🍣 횟집 건물·📈 칠판을 누르면 (14장 1b, ui/plaza.js onSpot → 문 앞까지 걸어간 뒤) 낚시 안 해도 횟집 창
 async function openMarket() {
@@ -228,7 +229,7 @@ function reach(g) {
   if (goal !== g) return;
   goal = null;
   const p = plazaApi.pos();
-  if (!F || curScreen !== 'lobby' || plazaApi.seat() || !PLAZA.onPier(p[0], p[1])) { hideRing(); if (on) stop(); return; } // 길이 막혀 판까지 못 옴 등
+  if (!F || curScreen !== 'lobby' || plazaApi.seat() || !onSpot(p[0], p[1])) { hideRing(); if (on) stop(); return; } // 길이 막혀 판까지 못 옴 등
   arrive(p); hideRing();
   F.turnTo(g.tx, g.tz);
 }
@@ -433,7 +434,7 @@ addEventListener('resize', () => { if (on) resize(); });
 //   나·다른 사람 모두, 각 PC가 캐릭터 위치로 계산 (메시지 없음 · 보기만 다름)
 const others = new Map(); // id → { rod, bob, line, b, at }
 const tipW = new THREE.Vector3(), toV = new THREE.Vector3();
-const rodZone = (x, z) => { const s = stairAt(x, z); return (!!s && s.side !== 'harbor') || PLAZA.onPier(x, z); };
+const rodZone = (x, z) => !!stairAt(x, z) || onSpot(x, z);
 const CARRY_PITCH = -0.32; // 들고 걸을 때: 거의 세워서 조금 앞으로
 function otherOf(id, f) {
   let o = others.get(id);
@@ -517,7 +518,7 @@ const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 
 // ── 낚시 안 할 때도 낚시터(계단에 들어선 순간부터 판 위)에서는 기포가 보임 (11/25 사용자: 그래야 자리를 옮겨 다님)
 //  낚시 중에는 낚시 화면(session.js)이 같은 기포를 그림. 시각 = 서버 시각(모든 사람이 같은 곳·같은 때)
-const inPierZone = (p) => p[1] > STAIRS[0].z0 - 0.3 && p[0] > PIER.x0 - 0.5 && p[0] < PIER.x1 + 0.5;
+const inPierZone = (p) => p[1] > STAIRS[0].z0 - 0.3 && p[0] > BF_DOCK[0].x0 - 0.5 && p[0] < PIER.x1 + 0.5;
 let pb = null, pbSync = false;
 const pbSeen = new Set();
 // 💬 📍 '🫧 여기 기포!' — 지금 올라와 있는 기포 중 40m 안 가장 가까운 자리
@@ -544,7 +545,7 @@ function pierBubbles(now, p) {
 function frame(now, p, walking) {
   // 안내 단추: 낚시 판 위에 서 있거나(누르면 그 자리에서 시작), 걸어가는 중
   if (goal && (plazaApi.pending() !== goal.fn && !walk) && mod) { goal = null; hideRing(); } // 다른 데를 누르거나 WASD로 걸으면 던지러 가던 것은 그만
-  const can = !on && curScreen === 'lobby' && !plazaApi.seat() && !sndBox && (!!goal || (!walking && PLAZA.onPier(p[0], p[1])));
+  const can = !on && curScreen === 'lobby' && !plazaApi.seat() && !sndBox && (!!goal || (!walking && onSpot(p[0], p[1])));
   startBtn.classList.toggle('hidden', !can);
   if (can) {
     const t = goal ? '🎣 낚시하러 가는 중… · 땅을 누르면 취소' : `🌊 바다를 톡 누르면 낚시해요 · ${GENRE_LABEL[standGenre(p[0], p[1])]}`; // 13-3 ⑤ 이 자리 장르
@@ -555,7 +556,7 @@ function frame(now, p, walking) {
   othersFrame(now, lastFrameT ? Math.min(0.1, now - lastFrameT) : 0.016); lastFrameT = now; // 계단·선착장에서는 낚싯대 (나·다른 사람)
   pierBubbles(now, p);
   // 걸어가다 자리가 가까워지면(판 위, 남은 길 3m) 카메라가 먼저 낚시 화면으로 이어짐
-  if (goal && !on && F && PLAZA.onPier(p[0], p[1]) && plazaApi.left() < NEAR) { enter(); walk = true; F.follow(p[0], p[1], castHeading(goal.x, goal.z), true); }
+  if (goal && !on && F && onSpot(p[0], p[1]) && plazaApi.left() < NEAR) { enter(); walk = true; F.follow(p[0], p[1], castHeading(goal.x, goal.z), true); }
   if (!on) return;
   const pulled = plazaApi.pulled?.(); // 🔀 랜덤 매칭 GO로 다른 곳(🐋 배)에 옴
   if (pulled) {

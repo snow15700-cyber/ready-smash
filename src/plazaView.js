@@ -925,6 +925,7 @@ export function createPlazaView(world, handlers) {
           for (let i = 2; i <= 16; i++) {
             const f = i / 16, x = me.disp[0] - fx * c * f, z = me.disp[1] - fz * c * f, g = H(x, z);
             if (g > floorY + 0.5 && lookY + sy * f < g + 1.7) return true;
+            if ((PLAZA.camTrees || []).some((t) => Math.hypot(x - t[0], z - t[1]) < t[2] && lookY + sy * f < t[3])) return true; // 절벽 끝 나무 (⚓ 항구 뒤)
           }
           return false;
         };
