@@ -16,7 +16,7 @@ export const TUNE = {
   heatC: 1, // 16장 C 2단계: 같은 겹 수로 기본 원 둘레·화면 가장자리 빛이 주황 → 분홍 → 금색. 1 = 켬 — 11/26 사용자 확정: 광장에도
   chargeBeats: 4, // 17장: 끝까지 기 모으는 데 걸리는 박 수 (11/27 사용자 확정: 기본 4박, 시안 ⚙️에서 8박도)
   cam: 2, // 카메라 연출 세기 (박자 두근·단계 확대·기울기): 0 끔 · 1 약 · 2 보통 · 3 강
-  genre: 'off', // 13-3 ⑤ 장르: 'off' = 장르 전 음악 · 'jazz' · 'rock' · 'ballad'. 광장은 선 자리로 정함(ui/fishing.js start → rules.js standGenre), 시안은 ⚙️
+  genre: 'off', // 13-3 ⑤ 장르: 'off' = 장르 전 음악 · 'jazz' · 'rock' · 'ballad'. 광장은 선 자리로 정함(ui/fishing.js start → rules.js standGenre), ⚓ 항구 = 'off' · 시안은 ⚙️
 };
 
 // 13-3 ⑤ 장르 (11/27 사용자 확정): 장르 = 곡 분위기·노트 모양, 단계 = 그 안에서 점점 빠르게. bpm = 일반·희귀·전설 단계

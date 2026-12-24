@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { GRADE } from './data.js';
 // 줄어드는 원 색 (등급 색과 따로 — 희귀는 바다 파랑에 묻혀 연분홍, 12/2 사용자 확정)
 const RING_COLOR = { common: '#ffb02e', rare: '#F8BED7', legend: GRADE.legend.color };
-import { CATCH, GENRE_LABEL, PADDLE_DUP_PIECES, castDist, ineName, landingPoint } from './rules.js';
+import { CATCH, GENRE_LABEL, PADDLE_DUP_PIECES, castDist, castMax, ineName, landingPoint } from './rules.js';
+const mNow = (S) => Math.round(castDist(S.power, castMax(S.standX, S.standZ))); // 지금 세기로 몇 m (항구 마당 끝은 7m까지)
 import { seaHeight } from './world.js';
 import { stars } from './market.js';
 import { SEA_Y } from '../../campusLayout.js';
@@ -82,8 +83,8 @@ export function drawHud(g, W, H, { S, TUNE, camera, zoomCam, zoom, caught }) {
         const lg = g.createLinearGradient(p0.x, p0.y, p1.x, p1.y); lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(1, 'rgba(255,255,255,.75)');
         g.lineWidth = 1.5; g.strokeStyle = lg; g.beginPath(); g.moveTo(p0.x, p0.y); g.lineTo(p1.x, p1.y); g.stroke();
         g.font = UI(700, 13 * u); g.textAlign = 'center'; g.textBaseline = 'bottom';
-        g.lineJoin = 'round'; g.lineWidth = 3.5; g.strokeStyle = 'rgba(10,20,38,.78)'; g.strokeText(`${Math.round(castDist(S.power))}m`, p1.x, p1.y - 12 * u);
-        g.fillStyle = 'rgba(255,255,255,.95)'; g.fillText(`${Math.round(castDist(S.power))}m`, p1.x, p1.y - 12 * u);
+        g.lineJoin = 'round'; g.lineWidth = 3.5; g.strokeStyle = 'rgba(10,20,38,.78)'; g.strokeText(`${mNow(S)}m`, p1.x, p1.y - 12 * u);
+        g.fillStyle = 'rgba(255,255,255,.95)'; g.fillText(`${mNow(S)}m`, p1.x, p1.y - 12 * u);
       }
       g.restore();
     }
@@ -107,7 +108,7 @@ export function drawHud(g, W, H, { S, TUNE, camera, zoomCam, zoom, caught }) {
       zoomAt(g, K, W / 2, H);
       glass(g, x0 - 12, y0 - 26, tw + 24, ch + 36, 12);
       g.font = UI(700, 12); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(`세기 ${Math.round(castDist(S.power))}m`, W / 2, y0 - 13);
+      g.fillText(`세기 ${mNow(S)}m`, W / 2, y0 - 13);
       g.textAlign = 'left'; g.fillStyle = 'rgba(255,255,255,.6)'; g.fillText('가까이', x0, y0 - 13);
       g.textAlign = 'right'; g.fillText('멀리', x0 + tw, y0 - 13);
       g.fillStyle = 'rgba(255,255,255,.18)'; rr(g, x0, y0, tw, ch, 6); g.fill();
