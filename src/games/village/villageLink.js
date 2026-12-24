@@ -33,7 +33,8 @@ export function openVillage(o) {
     if (o.view()?.snow()?.rolling) setTimeout(() => o.view()?.snow()?.again(), 700); // ⛄ 굴리던 눈덩이
     if (o.view()?.sled()?.on) setTimeout(() => o.view()?.sled()?.again(), 600);
     // 내가 막 왔으면 내 자리를 보냄 · 원래 있던 사람들 중에선 한 명(id가 가장 작은 사람)만 모두의 자리를 알려 줌 (PC 시계는 서로 달라서 온 시각으로 안 고름)
-    if (!was.size && performance.now() - openT < 3000) { again(); return; }
+    if (!was.size && performance.now() - openT < 3000) { again(); o.view()?.pals()?.again(); return; }
+    if (fresh.some((p) => p.id === o.view()?.pals()?.driver)) o.view().pals().again(); // 👥 먼저 와서 기다리던 운전자가 옴
     if (![...was].some((id) => id < me.id && known.has(id))) setTimeout(() => { const l = link && o.view()?.whereAll(me.id); if (l) link.send({ k: 'vs', l }); if (link) { o.view()?.snow()?.welcome(); o.view()?.puck()?.welcome(); o.view()?.train()?.welcome(); o.view()?.pals()?.welcome(); } }, 400);
   }
   function onMsg(m) {

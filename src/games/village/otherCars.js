@@ -24,11 +24,11 @@ function createOtherCar(scene, id) {
   const take = (q) => { const first = !b; ox = s.x - q.x; oz = s.z - q.z; oy = adiff(s.yaw, q.yaw); if (first || Math.hypot(ox, oz) > SNAP) { ox = oz = oy = 0; v0 = q.v; P.snap(); } b = q; [cx, cz] = carCenter(b); };
   const want = () => { // 보여야 하는 정도 0~1
     if (R.dying) return 0;
-    if (cz > DECK[0] && (cz > DECK[1] - 3 || b.run?.opt.vEnd > 0)) return Math.min(1, Math.max(0, (DECK[1] - cz) / (DECK[1] - DECK[0] - 2)));
+    if (!R.mine && cz > DECK[0] && (cz > DECK[1] - 3 || b.run?.opt.vEnd > 0)) return Math.min(1, Math.max(0, (DECK[1] - cz) / (DECK[1] - DECK[0] - 2)));
     return 1 - ss(((nearRoad(cx, cz)?.d ?? 99) - YARD[0]) / (YARD[1] - YARD[0]));
   };
   const R = {
-    id, car, dying: false, d: 0, get b() { return b; }, get yaw() { return s.yaw; }, get y() { return car.g.position.y; }, get alpha() { return alpha; }, get driver() { return who; },
+    id, car, dying: false, mine: false, /* 👥 내가 타고 있음 = 다리에서도 안 사라짐 */ full() { if (!this.mine) { this.mine = true; if (cz > DECK[0]) alpha = 1; } }, d: 0, get b() { return b; }, get yaw() { return s.yaw; }, get y() { return car.g.position.y; }, get alpha() { return alpha; }, get driver() { return who; },
     set(q, age, now) { startCar(q, wb, half); rollCar(q, age / 1000); q.at = q.heard = now; take(q); }, // 새 소식: 늦은 만큼(age ms) 앞으로 감고, 화면과의 차이는 살살 없앰
     stand(p, now) { const q = standBody(p); q.wb = wb; q.half = half; q.at = q.heard = now; take(q); },
     board(c, seen) { // seen = 걷던 모습이 보이고 있었음 → 그 자리에서 운전석으로 올라탐

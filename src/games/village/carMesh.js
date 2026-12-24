@@ -111,3 +111,4 @@ export function rideCar(id) {
     dispose() { g.removeFromParent(); g.traverse((o) => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } }); },
   };
 }
+export const carSeats = (id) => PALS[(HOME_CAR[id] || HOME_CAR.roadster).model].length; // 👥 태울 수 있는 친구 수
