@@ -18,7 +18,7 @@ export function trailPoints() {
   let len = 0;
   cache = pts.map((p, i) => {
     if (i) len += p.distanceTo(pts[i - 1]);
-    const q = pts[(i + 1) % pts.length], o = pts[(i - 1 + pts.length) % pts.length];
+    const e = pts.length - 1, q = pts[i === e ? 1 : i + 1], o = pts[i === 0 ? e - 1 : i - 1]; // 고리: 첫 점 = 끝 점 → 둘이 같은 방향이어야 이음매가 안 벌어짐
     const d = new THREE.Vector3().subVectors(q, o).setY(0).normalize();
     return { x: p.x, z: p.z, s: len, dx: d.x, dz: d.z, w: trailWidth(p.x, p.z) };
   });

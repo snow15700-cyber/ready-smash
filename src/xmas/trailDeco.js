@@ -6,7 +6,7 @@
 //   그림자 안 드리움 · liteGuard 단계가 내려가면 랜턴·나무 장식·빛 번짐 개수를 줄임(InstancedMesh.count)
 import * as THREE from 'three';
 import { canvasTex, seeded } from '../arena-kit.js';
-import { CLIFF, ISLAND_BRIDGES, TRAIL_BENCHES } from '../campusLayout.js';
+import { CLIFF, ISLAND_BRIDGES, PITCH, PITCH_TREES, TRAIL_BENCHES } from '../campusLayout.js';
 import { trailPoints } from '../campusTrail.js';
 import { lite } from '../plazaLook.js';
 import { photoClear } from './photoSpots.js';
@@ -20,14 +20,14 @@ const underRoof = (x, z) => ROOF.some((r) => inR(r, x, z));
 // 놓으면 안 되는 곳 (광장 돌바닥·축구장·주차 빌딩·본관 기둥·전망대 데크·땅 끝·낚시 게시판·벤치)
 const NO = [
   { x0: -22.5, x1: 22.5, z0: -10.5, z1: 33.5 }, // 광장 돌바닥
-  { x0: -33.5, x1: -24.5, z0: -14, z1: 6 }, // 축구장
+  { ...PITCH, z0: PITCH.z0 - 1, z1: PITCH.z1 + 1 }, // 축구장 (+ 골대 뒤)
   { x0: -34.35, x1: -22.85, z0: 17, z1: 33 }, // 🚗 주차 빌딩
   { x0: -7.5, x1: -0.5, z0: -28.5, z1: -19.5 }, { x0: 10, x1: 16, z0: -24, z1: -16 }, { x0: -34, x1: -30, z0: -27, z1: -21 }, // 본관 기둥
   { x0: 4, x1: 18, z0: 32.3, z1: 39 }, // 전망대 데크
 ];
-function blocked(x, z, m = 0.3, pitch = true) {
+function blocked(x, z, m = 0.3) {
   if (x < CLIFF.x0 + 0.5 || x > 33.2 || z < -30.3 || z > 38.2) return true;
-  if (NO.some((r) => (pitch || r !== NO[1]) && inR(r, x, z, m))) return true; // 랜턴은 축구장 가장자리에 서도 됨
+  if (NO.some((r) => inR(r, x, z, m)) || PITCH_TREES.some(([a, b]) => Math.hypot(x - a, z - b) < 1.2 + m)) return true;
   if (Math.hypot(x + 2.6, z - 35.4) < 1.4) return true; // 낚시 게시판
   if (x < CLIFF.x0 + 4.5 && ISLAND_BRIDGES.some((B) => Math.abs(z - B.z) < B.w / 2 + 0.9)) return true; // 🏝️ 섬 다리로 가는 길 입구
   if (TRAIL_BENCHES.some((B) => Math.hypot(x - B.x, z - B.z) < 1.6)) return true;
@@ -139,7 +139,7 @@ export function buildTrailDeco(anim) {
   S.forEach((p, i) => {
     if (i % 5 === 0) for (const sd of [-1, 1]) { // 2.5m마다 양쪽 랜턴
       const [x, z] = side(p, sd * (p.w / 2 + 0.35));
-      if (blocked(x, z, 0.15, false)) continue;
+      if (blocked(x, z, 0.15)) continue;
       lanterns.push({ x, z, ry: rnd() * 0.6, k: i / 5 });
       hl.push({ p: [x, 0.32, z], c: '#ffb04a', k: i / 5 });
     }

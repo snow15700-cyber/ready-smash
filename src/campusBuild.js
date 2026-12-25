@@ -8,8 +8,9 @@ import { floorMesh, pathMesh } from './campusFloor.js';
 import { closetShop, fameShop, gachaShop } from './campusShops.js';
 import { addLampGlow, makeDolphins, makeSea } from './campusFx.js';
 import { buildIsland } from './campusIsland.js';
-import { CLIFF, DECK, FOUNTAIN, KIM_SPOT, LAWNS, PARKING, PATHS, SEA_Y, SHOP_SPOTS, SPAWN, SPOTS, TABLE_SPOTS, TRAIL_BENCHES } from './campusLayout.js';
+import { CLIFF, DECK, FOUNTAIN, KIM_SPOT, LAWNS, PARKING, PATHS, PITCH, PITCH_TREES, SEA_Y, SHOP_SPOTS, SPAWN, SPOTS, TABLE_SPOTS, TRAIL_BENCHES } from './campusLayout.js';
 import { trailMesh } from './campusTrail.js';
+import { buildPitch } from './campusPitch.js';
 import { buildParkingLot } from './games/commute/parkingLot.js';
 import { buildPierArea } from './campusPier.js';
 import { bakery, board, clockTower, FISH_NOTES, deck, foodTruck, fountain, photoZone, vending } from './campusProps.js';
@@ -136,10 +137,7 @@ export function buildCampus({ game = false } = {}) {
     root.add(floorMesh(w, d, x, z));
     for (const s of [-1, 1]) { addBox(root, w + T, 0.1, T, curb, x, 0.05, z + s * d / 2); addBox(root, T, 0.1, d - T, curb, x + s * w / 2, 0.05, z); }
   }
-  // 서쪽 밖 축구장 (사진 2, 줄무늬)
-  const pitchT = canvasTex(256, 512, (g) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#4caf50' : '#5cbf5f'; g.fillRect(0, i * 64, 256, 64); } g.strokeStyle = '#fff'; g.lineWidth = 6; g.strokeRect(8, 8, 240, 496); g.beginPath(); g.moveTo(8, 256); g.lineTo(248, 256); g.stroke(); g.beginPath(); g.arc(128, 256, 40, 0, 7); g.stroke(); });
-  const pitch = new THREE.Mesh(new THREE.PlaneGeometry(9, 20), new THREE.MeshLambertMaterial({ map: pitchT }));
-  pitch.rotation.x = -Math.PI / 2; pitch.position.set(-29, 0.01, -4); root.add(pitch);
+  root.add(buildPitch()); // ⚽ 서쪽 밖 축구장 (사진 2, 줄무늬) + 골대 2개
 
   // 본관: 떠 있는 유리 막대 2개 + 검은 돌 기둥 (사진 1·2)
   const hall = buildMainHall(root, rnd); // 다듬은 본관 (src/campusBuilding.js)
@@ -178,12 +176,14 @@ export function buildCampus({ game = false } = {}) {
   root.add(shore); // 북쪽 절반 해안 (울타리·바위·축대)
   root.add(pier); // 전망대 옆 돌계단 · 바로 밑 바위 턱 · 나무 선착장 (낚시터)
   // 가장자리 가로등·벤치·소나무
+  const moved = [...PITCH_TREES];
   for (const sx of [-1, 1]) {
     for (const z of [-6, 6, 18, 30]) { const l = lamp(); l.position.set(sx * 22.3, 0, z); l.rotation.y = sx > 0 ? Math.PI : 0; root.add(l); }
     for (const z of [9, 20]) { const b = bench(); b.position.set(sx * 21.6, 0, z); b.rotation.y = sx * Math.PI / 2; root.add(b); } // 양쪽 다 광장 쪽을 봄 (11/28 사용자 — 전엔 서쪽 줄이 바깥을 봄)
     for (let i = 0; i < 8; i++) {
       const t = tree(0.9 + rnd() * 0.5); t.position.set(sx * (24.5 + rnd() * 2), 0, -8 + i * 5.2 + rnd());
       if (sx < 0 && Math.abs(t.position.z - PARKING.z) < PARKING.w / 2 + 1.5) continue; // 🚗 주차장 자리(서쪽 밖)는 비움 (commute.md 3장) — rnd는 그대로 불러서 다른 나무 자리 안 바뀜
+      if (sx < 0 && t.position.z < PITCH.z1 && moved.length) { const [x, z] = moved.shift(); t.position.set(x, 0, z); } // ⚽ 축구장 안에 서게 되는 나무는 밖으로
       root.add(t);
     }
   }
