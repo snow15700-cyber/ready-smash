@@ -2,6 +2,7 @@
 import { plazaApi, registerAddon } from '../../ui/plazaAddons.js';
 import { ISLAND_BUILDINGS, toWorld } from '../../campusLayout.js';
 import { hud } from '../../ui/hud.js';
+import { closeDoor, doorFrame, doorReady, openDoor, prepDoor } from './plazaShopDoor.js';
 import { HOME_OPEN, HOME_CLOSED_MSG } from './rules.js';
 
 const FU = ISLAND_BUILDINGS.furniture;
@@ -9,11 +10,12 @@ export const FURN_FRONT = toWorld(FU, -0.6, 3.4); // 유리 문(가게 왼쪽)�
 let mod = null, req = null;
 const load = () => (req ||= import('./furnShop.js').catch((e) => { req = null; throw e; })); // 누르는 순간부터 받기 시작 (걸어가는 동안)
 async function open(id) {
-  try { mod ||= await load(); } catch { hud.toast('가구점을 불러오지 못했어요. 다시 눌러 주세요', 2200); return; }
-  mod.openFurnShop(typeof id === 'string' ? id : undefined);
+  try { mod ||= await load(); await doorReady(); } catch { hud.toast('가구점을 불러오지 못했어요. 다시 눌러 주세요', 2200); return; }
+  mod.openFurnShop(typeof id === 'string' ? id : undefined, { fx: openDoor('furniture'), onClose: closeDoor }); // 🎬 문이 열리며 창이 뜸
 }
 registerAddon({
   id: 'furnshop',
-  spots: { furniture: () => (HOME_OPEN ? (load().catch(() => {}), plazaApi.walkNear(FURN_FRONT, open)) : hud.toast(HOME_CLOSED_MSG, 2200)) }, // 🚧 닫힘이면 안내만
+  spots: { furniture: () => (HOME_OPEN ? (load().catch(() => {}), prepDoor('furniture'), plazaApi.walkNear(FURN_FRONT, open)) : hud.toast(HOME_CLOSED_MSG, 2200)) }, // 🚧 닫힘이면 안내만
+  frame: doorFrame, // 섬 두 가게의 문 (부동산 것도 여기서)
 });
 export const furnDebug = { open };

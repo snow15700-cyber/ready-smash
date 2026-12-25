@@ -262,9 +262,9 @@ async function fetchHome() {
   firstLoad = false;
   if (el?.classList.contains('open')) render();
 }
-let firstLoad = true;
+let firstLoad = true, viewT = 0;
 
-let opt = {}; // 🏘️ 마을에서 열 때 { visit(id) 들어가 보기, onClose } (plazaHome.js)
+let opt = {}; // 🏘️ 마을에서 열 때 { visit(id) 들어가 보기, onClose, fx 🎬 문에서 나오기 { pop(창), lag } } (plazaHome.js)
 export function openRealty(id, o = {}) {
   if (!el) build();
   opt = o;
@@ -272,13 +272,14 @@ export function openRealty(id, o = {}) {
   cur = PLANS.find((p) => p.id === (id || mine)) || cur;
   sure = false; firstLoad = !account.home;
   el.classList.add('open');
-  startView();
-  render();
+  clearTimeout(viewT);
+  if (o.fx) { render(); o.fx.pop(el); viewT = setTimeout(() => { if (el.classList.contains('open') && !ren) { startView(); render(); } }, o.fx.lag); } // 무거운 3D 준비는 창이 다 커진 뒤 (안 끊기게)
+  else if (!ren) { startView(); render(); }
   fetchHome();
 }
 export function closeRealty() {
   if (!el?.classList.contains('open')) return;
-  el.classList.remove('open');
+  el.classList.remove('open', 'shop-pop'); clearTimeout(viewT);
   stopView();
   const f = opt.onClose; opt = {}; f?.();
 }

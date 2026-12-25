@@ -470,17 +470,17 @@ const FURN_NAME = (id) => { const f = FURNITURE.find((q) => q.id === id); return
 async function openShop(k, id) {
   const ok = () => outNow() || (k === 'furn' && inHome && !moving && !swapping && !!view?.inStore());
   if (shop || shopBusy || !ok()) return;
-  shopBusy = true; playUI('click'); closePhoto();
+  shopBusy = true; closePhoto(); const fx = k === 'real' ? view.shopFx() : null; if (!fx) playUI('click'); // 🎬 부동산 = 누르는 순간 문이 열림 (cutscene.md 4-3장)
   const v = view, [m] = await Promise.all([(k === 'furn' ? import('./furnShop.js') : import('./realEstate.js')).catch(() => null), k === 'real' && account.loggedIn && !account.home ? loadHome().catch(() => {}) : 0]);
   shopBusy = false;
-  if (!m) { hud.toast('가게를 불러오지 못했어요. 다시 눌러 주세요', 2200); return; }
-  if (view !== v || !ok()) return; // 기다리는 동안 다른 곳으로 감
+  if (!m) { v?.shopShut(); hud.toast('가게를 불러오지 못했어요. 다시 눌러 주세요', 2200); return; }
+  if (view !== v || !ok()) { v?.shopShut(); return; } // 기다리는 동안 다른 곳으로 감
   if (k === 'furn') { shop = m.closeFurnShop; m.openFurnShop(id, { onClose: () => { shop = null; } }); return; }
   const knew = !!account.home, was = account.home?.house;
   shop = m.closeRealty;
   m.openRealty(id, {
-    visit: (q) => { shop = null; visitFromShop(q); },
-    onClose: () => { shop = null; if (knew && account.home?.house && account.home.house !== was) moveIn(); }, // 🚚 집을 샀음 → 창을 닫으면 새 집으로
+    fx, visit: (q) => { shop = null; v.shopShut(); visitFromShop(q); },
+    onClose: () => { shop = null; v.shopShut(); if (knew && account.home?.house && account.home.house !== was) moveIn(); }, // 🚚 집을 샀음 → 창을 닫으면 새 집으로
   });
 }
 const shutShop = () => { const close = shop; shop = null; close?.(); };

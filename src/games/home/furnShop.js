@@ -313,7 +313,7 @@ function pick(id) {
 }
 
 let onShut = null; // 🏘️ 마을에서 열 때 (plazaHome.js)
-export function openFurnShop(id, { onClose = null } = {}) {
+export function openFurnShop(id, { onClose = null, fx = null } = {}) {
   if (!el) build();
   onShut = onClose;
   if (el.classList.contains('open')) { if (id) { if (tabOf(id) !== tab) { tab = tabOf(id); fillList(); } pick(id); } return; } // 이미 열려 있으면 고르기만
@@ -324,12 +324,13 @@ export function openFurnShop(id, { onClose = null } = {}) {
   fillList();
   render();
   // 3D는 창이 먼저 그려진 다음 프레임에 (창이 바로 뜨게)
-  requestAnimationFrame(() => setTimeout(() => { if (el.classList.contains('open') && !raf) startView(); }, 0));
+  fx?.pop(el); // 🎬 문에서 커지며 나옴 (cutscene.md 4-3장) → 3D는 다 커진 뒤
+  requestAnimationFrame(() => setTimeout(() => { if (el.classList.contains('open') && !raf) startView(); }, fx?.lag || 0));
   fetchFurn();
 }
 export function closeFurnShop() {
   if (!el?.classList.contains('open')) return;
-  el.classList.remove('open');
+  el.classList.remove('open', 'shop-pop');
   stopView();
   const f = onShut; onShut = null; f?.();
 }

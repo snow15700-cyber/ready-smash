@@ -405,3 +405,10 @@ body.tt-back #lobby { visibility: hidden; } /* 고리가 덮는 동안 뒤에 �
 @keyframes cxPuff { 0% { transform: translate(calc(var(--x) * .2vw), calc(var(--y) * .2vh)) scale(.25); opacity: 0; } 45% { opacity: .5; } 100% { transform: translate(calc(var(--x) * 1.9vw), calc(var(--y) * 1.9vh)) scale(1.9); opacity: 0; } }
 /* 🛋️ 마을 가구점 안 (village.md 30장): 마을 놀이 단추는 숨김 */
 .home-cover.in-store :is(.hm-fight, .hm-dance, .hm-car, .hm-snow) { display: none !important; }
+/* 🎬 문이 열리며 창이 뜨는 가게 (village/shopDoor.js popFrom, cutscene.md 4-3장): 창이 문 자리에서 커지며 나옴 + 문에서 번지는 따뜻한 빛 */
+#realty.shop-pop, #furnshop.shop-pop { animation: shop-dim .5s ease both; }
+#realty.shop-pop .box, #furnshop.shop-pop .box { transform-origin: var(--pop-x) var(--pop-y); animation: shop-pop .5s cubic-bezier(.45, .05, .2, 1) both; }
+#realty.shop-pop::before, #furnshop.shop-pop::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(circle at var(--lit-x) var(--lit-y), rgba(255, 244, 208, .95) 0, rgba(255, 214, 138, .5) 16%, rgba(255, 214, 138, 0) 46%); animation: shop-lit .5s ease both; }
+@keyframes shop-dim { from { background-color: rgba(8, 16, 34, 0); } }
+@keyframes shop-pop { 0% { transform: scale(.05); opacity: 0; } 30% { opacity: 1; } 100% { transform: none; opacity: 1; } }
+@keyframes shop-lit { 0% { opacity: 0; } 45% { opacity: 1; } 100% { opacity: 0; } }
