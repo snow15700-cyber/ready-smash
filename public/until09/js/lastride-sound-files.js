@@ -9,7 +9,7 @@ const ONE = { // 이름: [파일(여러 개면 번갈아), 크기, 빠르기 흔
     step: ['step1 step2 step3 step4 step5', .18, .1, 3], breath: ['breath', .02, .06, 1], cardoor: ['cardoor', .4, .04, 1], ignite: ['ignite', .3, 0, 1], wipe1: ['wipe1', .03, .03, 1], wipe2: ['wipe2', .024, .03, 1],
     vibrate: ['vibrate', .12, 0, 1], ping: ['ping', .07, 0, 1], send: ['send', .09, 0, 1], key: ['key1 key2 key3', .06, .1, 4], horn: ['horn', .16, .12, 2],
     icecrack: ['icecrack', .2, .05, 1], creak: ['creak', .2, .05, 1], latch: ['latch', .16, .05, 2], thud: ['thud', .3, .08, 3], floor: ['floor', .24, .08, 3], dooropen: ['dooropen', .26, .05, 1], doorshut: ['doorshut', .45, .05, 1], metal: ['metal', .22, .03, 3], knock: ['knock', .3, .05, 3], bell: ['bell', .1, 0, 1],
-    dish: ['dish1 dish2 dish3', .1, .08, 2], bag: ['bag', .08, .05, 1], keys: ['keys', .1, .05, 1], click: ['click', .09, .05, 2], puff: ['puff', .13, .05, 1], match: ['match', .2, .03, 1], cloth: ['cloth', .16, .06, 2]
+    dish: ['dish1 dish2 dish3', .1, .08, 2], bag: ['bag', .08, .05, 1], keys: ['keys', .1, .05, 1], click: ['click', .09, .05, 2], puff: ['puff', .13, .05, 1], match: ['match', .2, .03, 1], sing: ['sing1 sing2 sing3', .42, .06, 2], tick: ['tick1 tick2 tick3 tick4', .5, .15, 4], heart: ['heart', .30, 0, 1], cloth: ['cloth', .16, .06, 2]
 };
 const LOOP = ['l-engine', 'l-wind1', 'l-wind2', 'l-city', 'l-boil', 'l-room'], PAD = .15; // 앞뒤 .15초는 이음매용 덧댐
 const buf = {}, live = {}, last = {}; let ac = null, to = null, old = false;

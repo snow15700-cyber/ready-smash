@@ -71,7 +71,7 @@
 - Pixabay 안내: 무료로 쓸 수 있고 이름 표시는 의무가 아님. 파일만 따로 나눠 주거나 파는 것은 안 됨. 게임에 섞어 쓰는 것은 다른 작품을 만드는 것으로 봄(<https://pixabay.com/service/terms/>, <https://pixabay.com/service/license/>. 12/24 검색으로 확인, 원문 전체를 읽은 것은 아님).
 
 ## 어떻게 들어가 있나 (Claude)
-- 파일 = `public/until09/audio/lr/`(63개, 모두 합쳐 약 1MB, mp3 모노 64~80kbps, 크기를 같게 맞춤). 출처·라이선스 = 같은 폴더 `CREDITS.txt`(earshot은 MIT라 **지우면 안 됨**).
+- 파일 = `public/until09/audio/lr/`(71개, 모두 합쳐 약 1.2MB, mp3 모노 64~80kbps, 크기를 같게 맞춤). 출처·라이선스 = 같은 폴더 `CREDITS.txt`(earshot은 MIT라 **지우면 안 됨**).
 - `js/lastride-sound-files.js` = 파일표 `ONE`(크기·빠르기 흔들림·겹치는 수)·이어지는 소리 `LOOP`. **소리 크기는 여기 숫자만 고치면 됨.**
 - `js/lastride-look-sound.js` 아래쪽 `REAL` = 어떤 함수가 어떤 파일을 쓰는지. 파일을 아직 못 읽었으면 옛 합성음이 대신 남. 지금 게임과 새 방식(`?warm=1`) 둘 다 씀.
 - 이어지는 소리(엔진·바람·시내·사무실·보글보글)는 앞뒤 .15초를 덧대어 이음매 없이 돌림. 엔진은 빠르기, 바람은 세기에 따라 바뀜.
@@ -87,6 +87,7 @@
 | 21~23 · 25 | breath · cardoor · ignite(느려지게 틀어 시동 꺼짐) · wipe1~2 | earshot |
 | 26~28 · 32 · 33 | vibrate+ping · send · key1~3 · l-city · horn · l-room | earshot |
 | 34~39 | icecrack+creak · latch · thud · floor · dooropen · doorshut · metal+knock · puff · match · cloth · l-boil · dish1~3 | earshot (match·cloth는 아직 쓰는 곳 없음) |
+| 43~45 | sing1~3(얼음 울음 = 얼음 깨지는 녹음에 '높은 소리가 먼저 닿는' 성질을 입힘) · tick1~4 · heart | OpenGameArt(CC0) + earshot |
 | 그 밖 | snap · bell · keys · bag · click | earshot |
 
 **아직 코드로 만든 것**: 02 바퀴 · 19 돌풍(바람 크기로 나타냄) · 24 히터 · 29 전화 신호 · 30 재난 알림 · 31 라디오 잡음. 원래 '쉬이' 하는 잡음이나 '뚜—' 하는 신호음이라 코드 소리도 진짜와 비슷함. 거슬리면 찾아서 바꿈.
