@@ -41,7 +41,7 @@ html.quiet-hud:not(#q) {
   #scope-view .top { top: calc(46px * var(--qh-s)); gap: calc(26px * var(--qh-s)); align-items: baseline; padding: 0; border-radius: 0; background: none; backdrop-filter: none; font: 500 calc(21px * var(--qh-s))/1.4 var(--font-ui); color: var(--qh-c); }
   #scope-view .top .t { font-weight: 600; color: var(--qh-gold); font-variant-numeric: tabular-nums; }
   #scope-view .top button { padding: 0; border-radius: 0; background: none; color: #fff3d8; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 7px; }
-  #scope-view .card { bottom: calc(40px * var(--qh-s)); width: auto; padding: 0; border: 0; border-radius: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; font: 400 calc(19px * var(--qh-s))/1.6 var(--font-ui); color: var(--qh-c2); text-shadow: var(--qh-sh); }
+  #scope-view .card { overflow: visible; box-shadow: none; bottom: calc(40px * var(--qh-s)); width: auto; padding: 0; border: 0; border-radius: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; font: 400 calc(19px * var(--qh-s))/1.6 var(--font-ui); color: var(--qh-c2); text-shadow: var(--qh-sh); }
   #scope-view .card b { font: 700 calc(28px * var(--qh-s))/1.5 var(--qw-serif); color: var(--qh-c); } #scope-view .ic { display: none; }
   #scope-view .found { font: 700 calc(40px * var(--qh-s))/1.2 var(--qw-serif); color: var(--qh-c); text-shadow: var(--qa-ink); }
 
