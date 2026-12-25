@@ -1,6 +1,6 @@
 // 뽑기 장면 새 디자인 시안: 일본 가챠샵 (docs/dev/gacha-shop.md, 12/25 사용자 "일본 가챠샵에서 하는 것처럼") — gacha-mock.html에서만 씀
-//  순서: 가게(기계가 가득한 벽) → 다가감 → 동전 → 손잡이를 끌어 돌리기(드르륵) → 캡슐이 툭 → 캡슐을 톡톡톡(캡슐 색 = 등급) → 뿅
-//  전설·신화: 돌리다가 손잡이가 묵직해지며 기계 등이 모두 꺼짐 → 캡슐이 열리면 기계 등이 가운데부터 차례로 켜짐
+//  순서: 가게(기계가 가득한 벽) → 다가감 → 동전 → 손잡이를 끌어 돌리기(드르륵) → 캡슐이 툭 → 캡슐을 톡톡톡(흰 캡슐 → 저절로 색이 올라 등급을 알림) → 뿅
+//  전설·신화: 금색으로 오르는 순간 기계 등이 모두 꺼짐 → 캡슐이 열리면 기계 등이 가운데부터 차례로 켜짐
 //  10회: 손잡이를 돌리면 캡슐 10개가 쟁반으로 → 하나씩 눌러 열기
 //  가볍게: 이웃 기계 44대는 같은 모양을 한 번에 그림(InstancedMesh), 그림자는 가운데 기계 둘레만
 import * as THREE from 'three';
@@ -189,10 +189,10 @@ for (let i = 0; i < 260; i++) pile(0.02); drawPile();
 /* ───────── 뽑힌 캡슐 (열리는 것) ───────── */
 const glowT = canvasTex(128, 128, (c) => { const g = c.createRadialGradient(64, 64, 4, 64, 64, 62); g.addColorStop(0, '#ffffff'); g.addColorStop(0.3, '#ffffff70'); g.addColorStop(1, '#ffffff00'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); });
 const gLo = new THREE.SphereGeometry(1, 40, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), gUp = new THREE.SphereGeometry(1, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2), gRim = new THREE.CylinderGeometry(1.035, 1.035, 0.13, 40, 1, true), gRoll = new THREE.CylinderGeometry(0.3, 0.3, 1.0, 20);
-function makeCap(grade) {
-  const [col, upCol] = CAPC[grade], hot = high(grade); // 반지름 1. lo = 색 반쪽 · up = 투명 반쪽(돌리면 열림) · 안에 돌돌 만 종이
+function makeCap() { // 모두 흰색으로 나옴 → 색은 rise()로 저절로 오름
+  const [col, upCol] = CAPC.common; // 반지름 1. lo = 색 반쪽 · up = 투명 반쪽(돌리면 열림) · 안에 돌돌 만 종이
   const g = new THREE.Group(), lo = new THREE.Group(), up = new THREE.Group(); g.add(lo, up);
-  const m = std(col, hot ? { metalness: 0.3, roughness: 0.3, envMapIntensity: 1, emissive: col, emissiveIntensity: 0.3 } : { roughness: 0.3, envMapIntensity: 0.6, emissive: col, emissiveIntensity: 0.26, side: THREE.DoubleSide }); m.side = THREE.DoubleSide;
+  const m = std(col, { roughness: 0.3, envMapIntensity: 0.6, emissive: col, emissiveIntensity: 0.26, side: THREE.DoubleSide }); m.side = THREE.DoubleSide;
   add(lo, gLo, m); const rim = add(lo, gRim, m, 0, -0.03, 0); rim.material = m;
   const um = std(upCol, { transparent: true, opacity: 0.5, roughness: 0.08, envMapIntensity: 1.5, side: THREE.DoubleSide, depthWrite: false }); add(up, gUp, um).castShadow = false; add(up, new THREE.TorusGeometry(1.0, 0.03, 8, 48), std(0xffffff, { transparent: true, opacity: 0.6, roughness: 0.2 }), 0, 0.05, 0).rotation.x = Math.PI / 2;
   const roll = add(lo, gRoll, std(0xfbf5e6, { roughness: 0.9 }), 0, 0.12, 0); roll.rotation.z = 1.1;
@@ -229,7 +229,7 @@ const res = (it) => { const e = $('res'); if (!it) { e.className = 'res'; return
 const btns = (list) => { $('btns').className = `btns${list ? ' on' : ''}`; $('btns').innerHTML = (list || []).map(([k, t, m]) => `<button data-k="${k}"${m ? ' class="main"' : ''}>${t}</button>`).join(''); };
 
 /* ───────── 뽑기 한 판 ───────── */
-let mode = 'idle', want = Q.get('g') || 'random', next = null, turned = 0, turnMax = Math.PI * 2, stuckAt = 0, coins = 4820, props = [], caps10 = [];
+let mode = 'idle', want = Q.get('g') || 'random', next = null, turned = 0, turnMax = Math.PI * 2, coins = 4820, props = [], caps10 = [];
 const roll = (g) => { const r = Math.random(); const gr = g !== 'random' ? g : r < 0.68 ? 'common' : r < 0.93 ? 'rare' : r < 0.98 ? 'legend' : 'myth'; if (Q.get('item')) return ITEMS.find((i) => i.id === Q.get('item')); const L = ITEMS.filter((i) => i.grade === gr && (i.pool === 'char' || gr === 'myth') && forSale(i) && big(i.id)); return L[Math.floor(Math.random() * L.length)]; };
 const waitTap = (m) => { mode = m; return new Promise((r) => { next = r; if (AUTO) setTimeout(() => { if (next === r) act(); }, 450); }); };
 function act() { const n = next; if (n) { next = null; n(); } }
@@ -244,7 +244,6 @@ async function play(n) {
   const my = ++gen; tws.clear(); next = null; const dead = () => gen !== my;
   props.forEach(kill); props = []; caps10 = []; tray.visible = false; conf.visible = false; res(null); btns(null); lampReset(); setLamp(1); veil.visible = false; veil.material.opacity = 0; mode = 'busy'; hint('');
   const items = Array.from({ length: n }, () => roll(n === 1 ? want : 'random')); if (n > 1 && want !== 'random') items[3] = roll(want); else if (n > 1) items[6] = roll('rare');
-  const top = items.some((i) => high(i.grade));
   coins -= n === 1 ? 100 : 900; $('coin').textContent = coins.toLocaleString();
   await go('near', camP.z > 5 ? 1.5 : 0.6); if (dead()) return;
   // 동전
@@ -252,18 +251,16 @@ async function play(n) {
   await tw(0.34, (k) => { coin.position.set(lerp(-0.62, -0.31, k), lerp(-0.42, -0.12, k) + Math.sin(k * 3.14) * 0.08, lerp(0.7, 0.12, k)); coin.rotation.y = k * Math.PI * 1.5; }, E.out); if (dead()) return;
   await tw(0.16, (k) => { coin.position.z = lerp(0.12, -0.02, k); }, E.in); coin.visible = false; if (dead()) return;
   // 손잡이: 끌어서 한 바퀴 (누르기만 하면 반 바퀴씩)
-  turned = 0; stuckAt = top ? Math.PI * 1.3 : 0; arrow.visible = true; go('dial', 0.6);
+  turned = 0; arrow.visible = true; go('dial', 0.6);
   hint(n === 1 ? '손잡이를 잡고 오른쪽으로 돌려요' : '손잡이를 돌리면 열 개가 쏟아져요');
   await waitTap('turn'); if (dead()) return; mode = 'busy'; arrow.visible = false; hint('');
   if (n === 1) await one(items[0], dead); else await ten(items, dead);
 }
 let dialA = 0, lastTick = 0;
-function turnBy(d) { // 한쪽으로만 도는 톱니
+function turnBy(d) { // 한쪽으로만 도는 톱니 (등급과 상관없이 늘 똑같이 — 미리 들키지 않게)
   if (mode !== 'turn' || d <= 0) return;
-  if (stuckAt && turned >= stuckAt) d *= 0.3; // 전설: 묵직
   const was = turned; turned = Math.min(turnMax, turned + d); dialA -= turned - was;
-  if (stuckAt && was < stuckAt && turned >= stuckAt) { hint('어, 손잡이가 묵직해요'); lightsOut(); shake = 0.02; }
-  const n = Math.floor(turned / (Math.PI / 6)); if (n !== lastTick) { lastTick = n; S.tick(stuckAt && turned >= stuckAt ? 1.5 : 1); if (n % 2) { S.rattle(); stir(0.8); } }
+  const n = Math.floor(turned / (Math.PI / 6)); if (n !== lastTick) { lastTick = n; S.tick(); if (n % 2) { S.rattle(); stir(0.8); } }
   if (turned >= turnMax) { lastTick = 0; act(); }
 }
 const autoTurn = (a) => { let was = 0; return tw(0.42, (k) => { turnBy((k - was) * a); was = k; }, E.io); };
@@ -275,14 +272,41 @@ async function drop(c, r, sp = 1) {
   await tw(0.42 * sp, (k) => { c.position.set(0, y0 + Math.abs(Math.sin(k * Math.PI * 2)) * 0.035 * (1 - k), lerp(-0.2, -0.03, k)); c.rotation.x = k * 2.6; flap.rotation.x = -Math.sin(Math.min(1, k * 1.3) * Math.PI) * 0.45; if (k > 0.5 && !hit) { hit = true; S.knock(0.5); } }, E.out);
 }
 async function one(it, dead) {
-  const hi = high(it.grade), c = makeCap(it.grade); c.visible = false; scene.add(c); props.push(c); // 떨어지기 전엔 숨김: 안 그러면 원래 크기(화면 가득)로 잠깐 보임
-  go('out', 0.5); await wait(0.12); await drop(c, 0.066, hi ? 1.5 : 1); if (dead()) return;
+  const hi = high(it.grade), c = makeCap(); c.visible = false; scene.add(c); props.push(c); // 떨어지기 전엔 숨김: 안 그러면 원래 크기(화면 가득)로 잠깐 보임
+  go('out', 0.5); await wait(0.12); await drop(c, 0.066); if (dead()) return;
   hint('캡슐을 집어요'); await waitTap('pick'); if (dead()) return; mode = 'busy'; hint(''); A.playUI('click');
   go('open', 0.75); setVeil(0.4);
   const a = c.position.clone(), sx = c.rotation.x; // 손에 든 것처럼 눈앞으로
   await tw(0.75, (k) => { flap.rotation.x = -Math.sin(Math.min(1, k * 2.4) * Math.PI) * 0.9; c.position.set(0, lerp(a.y, 0.03, k), lerp(a.z, 1.5, Math.min(1, k * 1.05))); c.position.y += Math.sin(k * 3.14) * 0.04; c.scale.setScalar(lerp(0.066, 0.17, k)); c.rotation.set(lerp(sx, 0.28, k), k * 0.6, lerp(0, -0.14, k)); }); if (dead()) return;
+  await reveal(c, it.grade, dead); if (dead()) return;
   await openCap(c, it, dead); if (dead()) return;
   res(it); mode = 'done'; await wait(hi ? 1.6 : 0.5); if (dead()) return; hint(''); btns([['1', '한 번 더', 1], ['10', '열 번 뽑기']]);
+}
+// 캡슐 색 오르기 (12/25 사용자 확정 '가만히 두면 색이 변하게'): 흰 → 보라 → 금 → 진홍, 등급만큼만
+const colA = new THREE.Color();
+function tremble(c, dur, amp) { const z = c.rotation.z; S.rattle(); return tw(dur, (k) => { c.rotation.z = z + Math.sin(k * dur * 62) * amp * Math.sin(k * Math.PI); }, E.lin); }
+function rise(c, grade, soft = false) { // 한 단계: 틈에서 빛이 터지며 색이 바뀜
+  const { m, um } = c.P, [lo, up] = CAPC[grade].map(C), m0 = m.color.clone(), u0 = um.color.clone(), s0 = c.scale.x, hot = high(grade), mt = m.metalness;
+  if (!soft) A.playGacha(hot ? 'upLegend' : 'upRare'); else A.playGacha(hot ? 'upLegend' : 'ting');
+  if (hot) shake = soft ? 0.015 : 0.03;
+  return tw(hot ? 0.5 : 0.38, (k) => {
+    const q = E.out(Math.min(1, k * 1.8)); m.color.copy(colA.lerpColors(m0, lo, q)); m.emissive.copy(m.color); m.metalness = lerp(mt, hot ? 0.3 : 0, q); um.color.lerpColors(u0, up, q);
+    tint(c, GC[grade], k < 0.25 ? k * 4 : lerp(1, 0.22, (k - 0.25) / 0.75)); c.P.glow.material.opacity *= 2.2; c.scale.setScalar(s0 * (1 + Math.sin(k * Math.PI) * (hot ? 0.13 : 0.08)));
+  }, E.lin);
+}
+async function reveal(c, g, dead) { // 1회: 눈앞에 든 채로. 처음 떨림은 모든 등급이 똑같음
+  await wait(0.15); await tremble(c, 0.5, 0.06); if (dead() || g === 'common') return;
+  await rise(c, 'rare'); if (dead() || g === 'rare') return;
+  await wait(0.3); await Promise.all([tremble(c, 0.5, 0.1), lightsOut()]); if (dead()) return; await rise(c, 'legend'); if (dead() || g === 'legend') return;
+  await wait(0.35); await tremble(c, 0.4, 0.14); if (!dead()) await rise(c, 'myth');
+}
+async function revealTen(dead) { // 10회: 다 같이 떨림 → 고급부터 하나씩 보라 → 전설·신화는 마지막에 크게
+  const of = (f) => caps10.filter((q) => f(q.it.grade)), hot = of(high), all = (L, f) => Promise.all(L.map((q) => f(q.c)));
+  await wait(0.2); await all(caps10, (c) => tremble(c, 0.45, 0.06)); if (dead()) return;
+  await Promise.all(of((g) => g === 'rare').map(async (q, i) => { await wait(i * 0.18); if (!dead()) await rise(q.c, 'rare', true); })); if (dead() || !hot.length) return;
+  await wait(0.35); await all(hot, (c) => rise(c, 'rare', true)); await wait(0.2); await Promise.all([all(hot, (c) => tremble(c, 0.5, 0.1)), lightsOut()]); if (dead()) return; await all(hot, (c) => rise(c, 'legend', true));
+  const my = hot.filter((q) => q.it.grade === 'myth'); if (my.length && !dead()) { await wait(0.3); await all(my, (c) => tremble(c, 0.4, 0.14)); if (!dead()) await all(my, (c) => rise(c, 'myth', true)); }
+  await wait(0.3); if (!dead()) { const a = shopK; await tw(0.5, (k) => setLamp(lerp(a, 1, k))); }
 }
 // 톡톡톡: ① 틈에서 빛 ② 비틀림(등급 색) ③ 뿅
 async function openCap(c, it, dead) {
@@ -290,7 +314,7 @@ async function openCap(c, it, dead) {
   for (let i = 0; i < 3; i++) {
     hint(['캡슐을 톡톡톡 두드려 열어요', '한 번 더', high(g) ? '열려요' : '마지막'][i]);
     await waitTap('open'); if (dead()) return; mode = 'busy';
-    [S.crack, S.twist, S.twist][i](); if (i === 1 && g !== 'common') A.playGacha(high(g) ? 'upLegend' : 'upRare'); if (i === 2 && high(g)) A.playGacha('riser');
+    [S.crack, S.twist, S.twist][i](); if (i === 2 && high(g)) A.playGacha('riser');
     const k0 = P.seam.material.opacity, amp = 0.05 + i * 0.04;
     await tw(i === 2 ? (high(g) ? 0.75 : 0.22) : 0.3, (k) => {
       tint(c, steps[i][0], lerp(k0, steps[i][1], k)); P.up.rotation.y = -(i + k) * 0.75; P.up.position.y = 0.05 * (i + k);
@@ -313,13 +337,13 @@ async function openCap(c, it, dead) {
 async function ten(items, dead) {
   tray.visible = true; go('out', 0.4); await wait(0.25); if (dead()) return; const jobs = [];
   items.forEach((it, i) => {
-    const hi = high(it.grade), c = makeCap(it.grade); c.visible = false; scene.add(c); props.push(c); caps10.push({ c, it, i, open: false });
+    const c = makeCap(); c.visible = false; scene.add(c); props.push(c); caps10.push({ c, it, i, open: false });
     jobs.push((async () => { await wait(i * 0.17); if (dead()) return; stir(0.5); S.tick(0.8); await drop(c, 0.066, 0.55); if (dead()) return;
       const a = c.position.clone(), b = slot(i); let h = false; await tw(0.6, (k) => { const f = k < 0.72 ? k / 0.72 : 1, y = k < 0.72 ? lerp(a.y, b.y, f * f) + Math.sin(f * 3.14) * 0.2 : b.y + Math.sin((k - 0.72) / 0.28 * 3.14) * 0.05; if (f === 1 && !h) { h = true; S.knock(0.6); } c.position.set(lerp(a.x, b.x, E.out(k)), y, lerp(a.z, b.z, E.out(k))); c.scale.setScalar(lerp(0.066, TR, k)); c.rotation.set(2.6 + k * 4 - (k > 0.9 ? 0 : 0), i, lerp(0, 0.3, k)); }, E.lin);
       const r0 = c.rotation.clone(); await tw(0.2, (k) => c.rotation.set(lerp(r0.x, 6.283 + 0.35, k), lerp(i, 0.3, k), lerp(0.3, (i % 3 - 1) * 0.18, k))); })());
   });
   setTimeout(() => { if (!dead()) go('tray', 1.1); }, 750);
-  await Promise.all(jobs); if (dead()) return; if (shopK < 0.5) { const a = shopK; await tw(0.5, (k) => setLamp(lerp(a, 1, k))); } if (dead()) return;
+  await Promise.all(jobs); if (dead()) return; await revealTen(dead); if (dead()) return;
   tenReady();
 }
 function tenReady() { const left = caps10.filter((q) => !q.open); if (!left.length) { mode = 'done'; hint(''); btns([['10', '열 번 더', 1], ['1', '한 번 뽑기']]); return; } mode = 'tray'; hint(left.every((q) => high(q.it.grade)) ? '빛나는 캡슐이 남았어요. 눌러서 열어요' : '캡슐을 눌러 열어요'); btns(left.some((q) => !high(q.it.grade)) ? [['all', '모두 열기']] : null); $('hint').style.bottom = left.some((q) => !high(q.it.grade)) ? '130px' : ''; if (AUTO) setTimeout(() => (left.some((q) => !high(q.it.grade)) ? openAll() : openTray(left[0])), 900); }
@@ -379,5 +403,5 @@ function frame(now) {
   shake = Math.max(0, shake - dt * 0.06); cam.position.copy(camP); cam.position.x += Math.sin(t * 0.5) * 0.02 + (Math.random() - 0.5) * shake; cam.position.y += (Math.random() - 0.5) * shake; cam.lookAt(camL);
   renderer.render(scene, cam);
 }
-window.__gm = { play, caps: () => props.filter((c) => c.P && c.visible).map((c) => [c.scale.x, c.position.z]), state: () => mode, info: () => renderer.info.render, setWant: (g) => { want = g; }, dial: () => scr(dialPos), left: () => { const q = caps10.find((o) => !o.open); return q && scr(q.c.position); } }; // 점검용
+window.__gm = { play, caps: () => props.filter((c) => c.P && c.visible).map((c) => [c.scale.x, c.position.z, c.P.m.color.getHexString()]), lamp: () => shopK, grades: () => caps10.map((q) => [q.it.grade, q.c.P.m.color.getHexString()]), state: () => mode, info: () => renderer.info.render, setWant: (g) => { want = g; }, dial: () => scr(dialPos), left: () => { const q = caps10.find((o) => !o.open); return q && scr(q.c.position); } }; // 점검용
 drawPosters().then(() => { drawSign(); drawPrice(); drawMain(); requestAnimationFrame(frame); play(+(Q.get('n') || 1)); });
