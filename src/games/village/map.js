@@ -76,6 +76,14 @@ export const PARK_TT = [-2.7, 0.3];
 export const PARK_TABLE = (() => { const s = SPOTS.park, c = Math.cos(s.rot), n = Math.sin(s.rot), [x, z] = PARK_TT; return [s.x + x * c + z * n, s.z - x * n + z * c]; })();
 // 🅿️ 집 없는 사람·손님이 차를 세우는 작은 주차장 (마을 문 안쪽 서쪽, 26장 2단계): 틀 +z = 광장 길 쪽 · slot = 내 차 칸(차고 틀처럼 차는 x −0.3), gar = 내려서 서는 곳
 export const PARKING = { x: -9.6, z: 40.6, rot: 90 * D, w: 6.6, z0: -1.7, z1: 5, slot: [-1.25, 0.5], gar: [0.1, 1.4] };
+// 🛋️🏢 마을 가게 (30장, ✅ 12/25 사용자: A안 = 마을 입구 양옆): 틀 = 앞벽 가운데, 앞(+z) = 호수 쪽 · door = 문 가운데 [x, z] · stand = 문 앞에 서는 곳 [x, z] · bays = 튀어나온 진열창(걷기 막기) · extra = 화분·알림판
+export const SHOP_BAY = 1;
+const shop = (a, r, o) => { const [x, z] = pol(r, a); return { a, x, z, rot: -a * D, ...o, front: [x + o.stand[0] * Math.cos(a * D) - o.stand[1] * Math.sin(a * D), z + o.stand[0] * Math.sin(a * D) + o.stand[1] * Math.cos(a * D)] }; };
+export const SHOPS = {
+  furn: shop(-146, 38.8, { name: '🛋️ 가구점', w: 11.5, d: 7.7, h: 8.2, door: [-0.7, 0], stand: [-0.7, 1.7], path: 1.6, bays: [[-5.5, -2.05], [0.65, 5.5]], extra: [[-2.55, -1.95, 1, 1.6], [0.55, 1.15, 1, 1.6]] }),
+  real: shop(140, 38.4, { name: '🏢 부동산', w: 6.2, d: 4.8, h: 5.6, door: [2.1, 0], stand: [2.1, 1.6], path: 1.4, bays: [[-2.9, 1.2]], extra: [[-4.3, -3.1, 0.5, 1.3], [3.25, 3.85, 0.1, 0.8]] }),
+};
+export const inShop = (x, z, pad = 0) => Object.values(SHOPS).find((s) => { const dx = x - s.x, dz = z - s.z, c = Math.cos(s.rot), n = Math.sin(s.rot), lx = dx * c - dz * n, lz = dx * n + dz * c; return Math.abs(lx) < s.w / 2 + pad && lz < SHOP_BAY + pad && lz > -s.d - pad; });
 export const shoreZ = (x) => 68 + 4 * Math.sin(x * 0.045) + 2 * Math.sin(x * 0.11 + 1);
 
 /* ── 높이: 층 땅 + 뒷산 + 눈썰매 언덕 + 바다, 길 둘레는 길 높이에 맞춰 평평하게 */
