@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TOON } from '../../outfits.js';
 import { bubble } from '../../crowd.js';
+import { GOLD, INK, QUIET, worldText } from '../../quietTag.js';
 import { canvasTex } from '../../arena-kit.js';
 import { houseKit, setGrid, rbox, toon, floorRect, wallpaperMat, COL, WALL_H } from '../home/homeBuild.js';
 import { FURNITURE, makeFurniture } from '../home/furniture.js';
@@ -33,6 +34,7 @@ function sign(text, w, h, { sub = '', bg = '#7a4a2c', fg = '#fff3dc', size = 0.5
 }
 // 이름표 (이름 + 값)
 function priceTag(id) {
+  if (QUIET()) { const s = worldText([[furnName(id), 46, INK], [`${won(FURN_PRICE[id] || SURF_PRICE)} 코인`, 38, GOLD]], 0.34); s.material.depthTest = false; s.renderOrder = 18; s.visible = false; return s; } // 🌙 PC: 상자 없이 글자만
   const c = document.createElement('canvas'), g = c.getContext('2d'), n = furnName(id), p = `${won(FURN_PRICE[id] || SURF_PRICE)} 코인`; g.font = `400 46px ${F}`;
   const w = c.width = Math.ceil(max(g.measureText(n).width, 150)) + 64; c.height = 128; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillStyle = '#fffaf0'; g.beginPath(); g.roundRect(4, 4, w - 8, 120, 26); g.fill(); g.strokeStyle = '#b9804e'; g.lineWidth = 6; g.stroke();
@@ -239,7 +241,7 @@ export function createStore(o) {
         for (const q of W.mats) { const tr = W.k < 1 || q.userData.tr; if (q.transparent !== tr) { q.transparent = tr; q.needsUpdate = true; } q.opacity = q.userData.op * W.k; q.depthWrite = W.k > 0.5 && !q.userData.tr; } for (const e of W.extra) e.visible = W.k > 0.9; if (W.out) for (const e of [W.w.mesh.userData.trim, ...W.base]) if (e) e.visible = W.k > 0.5;
       }
       const L = cur.tags.map((t) => ({ t, d: dBox(t.it.box, me.x, me.z) })).filter((q) => q.d < 1.7 && seen(q.t.it, me.x, me.z) && (!q.t.it.wall || q.t.it.wall.k > 0.9)).sort((a, b) => (b.t.it.key === near) - (a.t.it.key === near) || a.d - b.d).slice(0, 3).map((q) => q.t);
-      for (const t of cur.tags) { const w = L.includes(t) ? 1 : 0; if (!w && !t.k) continue; if (!t.s) { t.s = priceTag(t.it.id); t.s.position.set(t.it.x + t.it.face[0] * 0.12, t.it.top + 0.26, t.it.z + t.it.face[1] * 0.12); cur.root.add(t.s); } t.k += (w - t.k) * (1 - Math.exp(-dt * 12)); if (!w && t.k < 0.02) t.k = 0; t.s.visible = t.k > 0; t.s.material.opacity = t.k * (t.it.key === near ? 1 : 0.8); const z = (t.it.key === near ? 0.38 : 0.29) * (0.7 + 0.3 * t.k) * (fp > 0.5 ? 0.62 : 1), r = t.s.material.map.image.width / 128; t.s.scale.y += (z - t.s.scale.y) * min(1, dt * 12); t.s.scale.x = t.s.scale.y * r; }
+      for (const t of cur.tags) { const w = L.includes(t) ? 1 : 0; if (!w && !t.k) continue; if (!t.s) { t.s = priceTag(t.it.id); t.s.position.set(t.it.x + t.it.face[0] * 0.12, t.it.top + 0.26, t.it.z + t.it.face[1] * 0.12); cur.root.add(t.s); } t.k += (w - t.k) * (1 - Math.exp(-dt * 12)); if (!w && t.k < 0.02) t.k = 0; t.s.visible = t.k > 0; t.s.material.opacity = t.k * (t.it.key === near ? 1 : 0.8); const z = (t.it.key === near ? 0.38 : 0.29) * (0.7 + 0.3 * t.k) * (fp > 0.5 ? 0.62 : 1), r = t.s.material.map.image.width / t.s.material.map.image.height; t.s.scale.y += (z - t.s.scale.y) * min(1, dt * 12); t.s.scale.x = t.s.scale.y * r; }
     },
     draw(ren, camera, hide) { if (dirty) { dirty = false; sun.shadow.needsUpdate = true; const v = hide.map((h) => h.visible); hide.forEach((h) => { h.visible = false; }); const fl = cur.walls.map((w) => w.w.mesh.castShadow); for (const w of cur.walls) if (w.out) { w.w.mesh.castShadow = false; w.w.mesh.userData.trim?.traverse((q) => { q.castShadow = false; }); } ren.render(scene, camera); cur.walls.forEach((w, i) => { w.w.mesh.castShadow = fl[i]; }); hide.forEach((h, i) => { h.visible = v[i]; }); } ren.render(scene, camera); },
     redraw() { dirty = true; },

@@ -234,6 +234,7 @@ function tick() {
     el.classList.toggle('vil', vil);
   }
   root.classList.toggle('qh-on', on);
+  root.classList.toggle('qh-home', body.classList.contains('home-on') && !!c?.classList.contains('on') && !vil && !c.classList.contains('outside')); // 🏠 집 안: 모집 중 줄도 글자만
   root.classList.toggle('qh-fish', !on && plaza && body.classList.contains('fishing-on')); // 🎣 낚시 중: 빠른 매치 판도 글자만 (quietFish.css)
   if (!on) { seenKey = ''; if (page) openPage(''); return; }
   const key = vil ? 'v' : 'p';

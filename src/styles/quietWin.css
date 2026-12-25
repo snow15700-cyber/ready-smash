@@ -139,6 +139,13 @@ html.quiet-hud:not(#q) {
   .gx .t-list .a-name { font-size: 18px; font-weight: 500; color: var(--qh-c); }
   .gx .t-list .a-cond { font-size: 15px; color: var(--qw-dim); }
 
+  /* 칭호 = 상자 없는 고운바탕 글자 (머리 위 이름표와 같은 모양, src/quietTag.js) · 금빛 = 빛줄기가 지나가는 금색 글자 + 별 · 퇴근 완료 = 밤하늘→전조등 빛 글자 */
+  :is(.gx .rank-panel, .gx .dress-panel, #ach-pop, .vi-card, #goal-gift, body) .tpill:not(.off) { padding: 0 !important; border-radius: 0; background: none; box-shadow: none; font-family: var(--qw-serif); font-weight: 700; color: var(--qh-c2); }
+  :is(.gx .rank-panel, .gx .dress-panel, #ach-pop, .vi-card, body) .tpill:is(.gold, .last) { overflow: visible; color: transparent; text-shadow: none; -webkit-background-clip: text; background-clip: text; background-size: 250% 100%; }
+  :is(.gx .rank-panel, .gx .dress-panel, #ach-pop, .vi-card, body) .tpill.gold { background-image: linear-gradient(100deg, #ffc861 42%, #fffbe6 50%, #ffc861 58%); animation: qTitle 2.4s ease-in-out infinite; }
+  :is(.gx .rank-panel, .gx .dress-panel, #ach-pop, .vi-card, body) .tpill.last { background-image: linear-gradient(100deg, #bcd0ff 0, #dfe7ff 38%, #fffdf2 50%, #fff1cf 60%, #ffbe78); animation: qTitle 4.8s ease-in-out infinite; }
+  .tpill:is(.gold, .last)::before, .tpill.last :is(.sn, .cap) { display: none; }
+  .gx .t-list .tpill { font-size: 15px; } .gx .t-now .tpill { font-size: 18px; }
   .gx .dress-panel .tpill.off { padding: 0; background: none; box-shadow: none; color: #9d9189; font-weight: 400; }
 
   /* ── 가운데 창: 업데이트 · 튜토리얼 · 안내 ── */
@@ -373,3 +380,4 @@ html.quiet-hud:not(#q) {
 /* 먹은 음식 표시: 곳 이름 아래 글로 */
 html.qh-on #food-pill { zoom: var(--qh-s) !important; left: 54px !important; top: 136px !important; padding: 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; color: var(--qh-c2); text-shadow: var(--qh-sh); font: 400 18px/1.4 var(--font-ui); }
 html.qh-on:has(#pz-who:not(.hidden)) #food-pill { visibility: hidden; }
+@keyframes qTitle { 0%, 25% { background-position: 100% 0; } 80%, 100% { background-position: 0 0; } }

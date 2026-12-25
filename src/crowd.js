@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { HALF_W } from './physics.js';
 import { applyLook } from './items.js';
+import { QUIET, drawQuietBubble } from './quietTag.js';
 
 export const CROWD_MAX = 12;
 const TEAM_COLOR = ['#ff8a3d', '#2f6bc2']; // 응원 팀: 발밑 빛 고리 (A팀 주황, B팀 파랑, 안 고르면 없음)
@@ -41,6 +42,7 @@ export function bubble() {
   sp.position.y = 1.52; // 이름표와 같은 기준점
   sp.visible = false;
   sp.draw = (text) => {
+    if (QUIET()) { drawQuietBubble(sp, text); return; } // 🌙 PC 새 모양 (quietTag.js)
     const g = c.getContext('2d');
     g.clearRect(0, 0, c.width, c.height);
     g.font = 'bold 56px Jua, sans-serif';

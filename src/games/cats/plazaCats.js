@@ -5,6 +5,7 @@
 //  · 내 고양이 창(3c)은 아직
 import { watchIcons } from '../../emojiIcons.js';
 import * as THREE from 'three';
+import { QUIET, popInk } from '../../quietTag.js';
 import { account, catFeed, catList, catPet, marketNow, syncServerClock } from '../../account.js';
 import { heightAt, onPier } from '../../campusLayout.js';
 import { addon, plazaApi, registerAddon } from '../../ui/plazaAddons.js';
@@ -262,6 +263,7 @@ function walkPath(c, path, d) {
 const textTex = (txt, color) => {
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 64;
   const x = cv.getContext('2d'); x.font = 'bold 44px Jua, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  if (QUIET()) { const love = txt === '💕'; popInk(x, love ? '♥' : txt, 64, 34, love ? '#ff9db0' : '#ffe3b0'); return new THREE.CanvasTexture(cv); }
   x.lineWidth = 8; x.strokeStyle = '#fff'; x.strokeText(txt, 64, 34); x.fillStyle = color; x.fillText(txt, 64, 34);
   return new THREE.CanvasTexture(cv);
 };

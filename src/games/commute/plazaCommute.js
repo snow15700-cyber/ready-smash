@@ -12,6 +12,7 @@ import { gotAch } from '../../ui/titles.js';
 import { ACH } from '../../achievements.js';
 import { CM_COURSES, CM_COURSE_NAME, cmDevOk } from './rules.js';
 import { PARKING, toWorld } from '../../campusLayout.js';
+import { PLATE_INK, QUIET, UI, plate, wide } from '../../quietTag.js';
 import { fillBg, flakes, holly, roofTheme, snowCap } from '../../plazaSigns.js';
 import { hud } from '../../ui/hud.js';
 import { esc, myNick } from '../../ui/state.js';
@@ -120,6 +121,7 @@ function makeSign() {
   sp.draw = (n) => {
     const g = c.getContext('2d');
     g.clearRect(0, 0, c.width, c.height);
+    if (QUIET()) { const s = `${n}명 출근 중`, f = `600 52px ${UI}`, w = wide(f, s) + 60; g.textAlign = 'center'; g.textBaseline = 'middle'; plate(g, (c.width - w) / 2, 34, w, 88, 18, 12); g.font = f; g.fillStyle = PLATE_INK; g.fillText(s, c.width / 2, 80); tex.needsUpdate = true; return; } // 🌙 PC 새 모양
     const text = `🚗 ${n}명 출근 중!`;
     g.font = 'bold 56px Jua, sans-serif';
     const w = Math.min(490, g.measureText(text).width + 70), h = 96, x = (c.width - w) / 2, y = 20;

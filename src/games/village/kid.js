@@ -3,6 +3,7 @@
 //  · 한 물건 앞에 HOLD초 서 있으면 달려와서 그 물건 자랑 (들어온 동안 물건마다 한 번, 가만히 있으면 둘레 것까지 셋) · 사면 고맙시오 · 나가면 문 앞까지 배웅(seeOff)
 import * as THREE from 'three';
 import { makeClerk } from './clerk.js';
+import { PLATE_INK, QUIET, UI, plate, whenFonts } from '../../quietTag.js';
 import { BYE, OWNER_THANKS, PITCH, SHY, THANKS } from './kidLines.js';
 
 const SIZE = 0.6, HOLD = 3, WALK = 2.1, RUN = 4.6, NEAR = 1.25, FAR = 2.9; // 크기 · 오래 보는 시간(초) · 빠르기(m/s) · 이보다 가까우면 비켜나고 멀면 따라감(m)
@@ -12,13 +13,15 @@ const readT = (t) => 1.9 + t.length * 0.1; // 글 길이에 맞춰 떠 있는 �
 // 말풍선: 두 줄까지, 화면 크기와 상관없이 읽히는 글자 (긴 말은 crowd.js 것에 안 들어감)
 export function talkBubble() {
   const c = document.createElement('canvas'), g = c.getContext('2d'), tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, sizeAttenuation: false, fog: false })), v = new THREE.Vector3(), F = "400 44px Jua, 'Pretendard Variable', sans-serif"; s.renderOrder = 23; s.visible = false; let W = 1, H = 1, k = 0;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, sizeAttenuation: false, fog: false })), v = new THREE.Vector3(), Q = QUIET(), F = Q ? `600 40px ${UI}` : "400 44px Jua, 'Pretendard Variable', sans-serif"; let said = ''; s.renderOrder = 23; s.visible = false; let W = 1, H = 1, k = 0;
   return {
-    s, set(text) {
+    s, set(text, again) {
+      said = text; if (Q && !again) whenFonts(text, [F], () => { if (said === text && s.visible) this.set(text, true); }); // 글꼴을 늦게 받으면 한 번 더
       g.font = F; const L = []; if (g.measureText(text).width > 560) { const w = text.split(' '); let i = 1, best = 1, bd = 1e9; for (; i < w.length; i++) { const d = max(g.measureText(w.slice(0, i).join(' ')).width, g.measureText(w.slice(i).join(' ')).width); if (d < bd) { bd = d; best = i; } } L.push(w.slice(0, best).join(' '), w.slice(best).join(' ')); } else L.push(text);
       W = c.width = Math.ceil(max(...L.map((l) => g.measureText(l).width))) + 64; H = c.height = L.length * 56 + 60; g.font = F; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillStyle = '#fffaf0'; g.strokeStyle = '#3f6fb5'; g.lineWidth = 6; g.lineJoin = 'round'; const h = H - 22, m = W / 2; g.beginPath(); g.roundRect(4, 4, W - 8, h - 4, 30); g.fill(); g.stroke(); g.beginPath(); g.moveTo(m - 15, h - 3); g.lineTo(m, H - 3); g.lineTo(m + 15, h - 3); g.fill(); g.stroke(); g.fillRect(m - 14, h - 9, 28, 8);
-      g.fillStyle = '#2b3350'; L.forEach((l, i) => g.fillText(l, m, 38 + i * 56)); tex.dispose(); tex.needsUpdate = true; k = 0; s.visible = true; // 크기가 바뀌므로 새로 올림
+      const h = H - 22, m = W / 2; if (Q) plate(g, 8, 6, W - 16, H - 28, 15, 11); else {
+        g.fillStyle = '#fffaf0'; g.strokeStyle = '#3f6fb5'; g.lineWidth = 6; g.lineJoin = 'round'; g.beginPath(); g.roundRect(4, 4, W - 8, h - 4, 30); g.fill(); g.stroke(); g.beginPath(); g.moveTo(m - 15, h - 3); g.lineTo(m, H - 3); g.lineTo(m + 15, h - 3); g.fill(); g.stroke(); g.fillRect(m - 14, h - 9, 28, 8); }
+      g.fillStyle = Q ? PLATE_INK : '#2b3350'; L.forEach((l, i) => g.fillText(l, m, 38 + i * 56)); tex.dispose(); tex.needsUpdate = true; if (!again) k = 0; s.visible = true; // 크기가 바뀌므로 새로 올림
     },
     // 화면 글자 크기 맞추기 + 화면 밖으로 잘리지 않게 옆으로 밀기
     fit(cam, dt) {
