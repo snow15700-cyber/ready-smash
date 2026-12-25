@@ -34,7 +34,7 @@ function loadGacha() {
    패널은 오른쪽, 왼쪽에는 내 캐릭터(입어 보기)와 고른 아이템을 크게 보여 주는 카드(#spot). */
 let dressTab = 'closet'; // closet | gacha | title
 export const dressTabNow = () => dressTab;
-// 광장이 연결 (ui/plaza.js → ui/plazaGacha.js): gachaIntro(count) = 뽑기 기계에서 캡슐이 굴러 나오는 연출 (Promise, 못 하면 바로 끝남)
+// 광장이 연결 (ui/plaza.js → ui/plazaGacha.js): gachaIntro() = 카메라가 뽑기방 문으로 들어가는 연출 (Promise, 못 하면 바로 끝남)
 export const dressHooks = { gachaIntro: null, smashDemo: null, smashBusy: null }; // smashDemo(look) = 랠리에서 내가 스매시 (main.js) // 광장 카메라가 뽑기 탭이면 뽑기 기계를 비춘다 (ui/plaza.js)
 let shopTab = 'char'; // 뽑기 통 (char | arena | xmas)
 let closetCat = 'head'; // 옷장에서 보는 카테고리
@@ -493,7 +493,7 @@ function renderGacha() {
   if (open && free > 0) $('gacha-desc').insertAdjacentHTML('afterbegin', `<div class="free-row">🎁 무료 뽑기 <b>${free}회</b> 남았어요<small>🎉 무료 뽑기 횟수는 모든 뽑기 통에서 <b>같이 쓰는</b> 횟수예요. 나눠서 뽑아 보세요!</small></div>`);
 }
 
-// 뽑기: 광장 뽑기 기계 연출 뒤 가챠샵 화면(src/gachaShop.js)이 뜨고, 서버 결과가 오면 동전부터 시작한다.
+// 뽑기: 뽑기방 문으로 들어가 가챠샵 화면(src/gachaShop.js)이 뜨고, 서버 결과가 오면 동전부터 시작한다.
 // 연출 화면의 '한 번 더'는 여기로 다시 오고, '나가기'를 누르면 결과를 오른쪽 목록에 남기고 가장 좋은 것을 입혀 보여 준다.
 let lastPull = null;
 const pullPool = () => shopTab;
@@ -514,10 +514,10 @@ async function doGacha(count) {
     setMsg('');
     $('gacha-result').innerHTML = '';
     lastPull = null;
-    // 광장 뽑기 기계: 동전 → 손잡이 → 캡슐이 굴러 나와 연출 화면으로 (plaza.md 19장 ⓒ). 서버 요청·연출 모듈 로딩은 그동안 같이
+    // 광장: 카메라가 뽑기방 문으로 들어감 (plaza.md 7장 ⓒ). 서버 요청·연출 모듈 로딩은 그동안 같이
     req = gacha(pool, count);
     const canPay = !account.shopClosed && ((account.shop?.free ?? 0) > 0 || (account.player?.coins ?? 0) >= (GACHA_PRICE[count] ?? 0)); // 코인이 모자라거나 상점이 닫혔으면 연출 없이 바로 안내
-    if (canPay) await (dressHooks.gachaIntro?.(count) || null);
+    if (canPay) await (dressHooks.gachaIntro?.() || null);
     let gs;
     try { gs = await gachaP; } catch {
       document.body.classList.remove('pz-gacha');

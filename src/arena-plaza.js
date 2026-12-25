@@ -13,7 +13,7 @@ import { ISLAND_LAMPS } from './campusIsland.js';
 import { ARMS, CLIFF, BF_BOAT, BF_DOCK, SEA_Y, onBfDock, BOARD, CAT_NOOK, DECK, FOUNTAIN, heightAt, KIM_SPOT, LIGHTHOUSES, MARKET, onPier, PARKING, PIER, PLANTERS, SHOP_SPOTS, STAIRS, SPAWN, SPOTS, TABLE_SPOTS, toWorld } from './campusLayout.js';
 import { DECK_TELE_Z } from './campusProps.js';
 import { ALLEY_LAMPS, REST_PLANTERS, SIGNPOST, STATUE } from './plazaInner.js';
-import { GACHA_OUT, SHOP_D } from './campusShops.js';
+import { SHOP_D } from './campusShops.js';
 import { SEASON_XMAS } from './xmas/flag.js';
 import { CAMPFIRE_BLOCKS } from './xmas/cozy.js';
 import { TREE_HIT, treeHitRadius } from './xmas/tree.js';
@@ -189,7 +189,7 @@ export const PLAZA = {
   // 김제빵이 뛰어나오는 곳 (빵집 문 앞) — plazaKim.js
   kimHome: toWorld(SPOTS.bakery, -1.55, FZ + 1.2), // 문(doorX −1.55) 앞
   // 뽑기 연출(ui/plaza.js): 캡슐 나오는 곳(뽑기방 안쪽 좌표)과 그 가게
-  gacha: { shop: GACHA, out: GACHA_OUT },
+  gacha: { shop: GACHA },
 };
 
 // 광장 탁구대 (가벼운 모양: 판·흰 선·네트·다리). 경기는 경기 화면(방장 배경)에서 하고, 광장 탁구대는 보기만

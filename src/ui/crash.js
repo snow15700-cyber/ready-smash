@@ -81,7 +81,7 @@ const MODE_KO = { idle: '시작 전', turn: '손잡이 돌리는', pick: '캡슐
 function phaseNow() {
   const g = window.__gachaInfo?.();
   if (g?.active) return `뽑기 ${g.n}회 '${MODE_KO[g.mode] || g.mode}' 중(연 지 ${g.t}초)${g.exiting ? ' · 나가는 중' : ''}`;
-  if (document.body.classList.contains('pz-gacha')) return '뽑기 기계 연출 중';
+  if (document.body.classList.contains('pz-gacha')) return '뽑기방 들어가는 중';
   return '뽑기 밖';
 }
 export function noteGL(kind) { // kind: '3D 꺼짐' | '2D 리셋' | '3D 돌아옴' (gachaShop.js·gachaShow.js도 부름)
