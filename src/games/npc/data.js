@@ -1,7 +1,7 @@
 // 🧭 숨은 단골들 — 누가 · 어디에 · 무엇을 · 무슨 말 · 보상 (docs/dev/npc.md 3·4·6장, 12/25 사용자 확정). 화면 없음 → 게임·시안·나중에 로컬 가짜 서버가 같이 씀
 // quests[i] = [수첩에 적는 부탁, 목표 숫자, 세는 말, 부탁하는 말, 다 했을 때 말]
 export const REWARDS = [ // ①~⑤
-  { coins: 300 }, { coins: 600, free: 3 }, { coins: 1200, free: 5, item: 'head' }, { coins: 2400, free: 7, item: 'title' }, { coins: 3600, free: 15, item: 'body' }, // 12/25 사용자 확정
+  { coins: 200 }, { coins: 500, free: 3 }, { coins: 1000, free: 5, item: 'head' }, { coins: 1600, free: 7, item: 'title' }, { coins: 2800, free: 15, item: 'body' }, // 12/25 사용자 확정
 ];
 export const FOUND = { coins: 100 };
 export const PARTY = { coins: 1500, free: 10 }, MASTER = { coins: 3000, free: 30 };
