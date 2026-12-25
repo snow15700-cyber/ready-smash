@@ -23,7 +23,7 @@ const HOLD = {
   baker(c) { applyLook(c, { paddle: 'paddle_pan' }); },
   angler(c) { hidePaddle(c); const r = makeRod(); r.place(0); c.group.add(r.root); r.grip(c.hands); return (t) => r.pose(-0.95 + sin(t * 0.8) * 0.03, 0.12 + sin(t * 1.3) * 0.05); },
   late(c) { // 서류 가방
-    hidePaddle(c); const b = new THREE.Group(); c.group.add(b); b.position.set(0.42, 0, 0.02); b.rotation.y = 0.35;
+    hidePaddle(c); const b = new THREE.Group(); c.group.add(b); c.bag = b; b.position.set(0.42, 0, 0.02); b.rotation.y = 0.35;
     add(b, new THREE.BoxGeometry(0.3, 0.22, 0.09), lam('#7b4e30'), 0, 0.11, 0); add(b, new THREE.BoxGeometry(0.31, 0.02, 0.1), lam('#5d3921'), 0, 0.145, 0); add(b, new THREE.BoxGeometry(0.03, 0.035, 0.1), lam('#f0c24a'), 0, 0.14, -0.004); add(b, new THREE.TorusGeometry(0.045, 0.01, 6, 14, PI), lam('#5d3921'), 0, 0.22, 0);
   },
   butler(c) { // 방울 막대
