@@ -12,6 +12,7 @@ import { liteHouse, readPlan } from '../village/liteHouse.js';
 import { realShop } from '../village/shops.js';
 import { SHOPS } from '../village/map.js';
 import { bigKey } from './realKey.js';
+import { noIcon } from '../../ui/nearPin.js';
 
 const UP = 0.42, CATCH = 1.9, LIT0 = 2.2, LIT1 = 3.15, BACK = 3.3, JUMP = 3.42, END = 4.5, FADE = 0.22, SLOW = 9000; // 초: 열쇠가 떠오름 · 손에 쏙 · 첫 창·마지막 창 · 돌아섬 · 만세 · 끝 / 걷히는 시간 · 느린 기기 끝(ms)
 const SEED = { '1-A': 5, '1-B': 5, '1-C': 5, '2-A': 5, '2-B': 8, '2-C': 7, '3-A': 8, '3-B': 5 }; // 모든 창이 켜지고 커튼이 노란 씨앗 (liteHouse는 가끔 불 꺼진 창을 섞음)
@@ -197,7 +198,7 @@ export function createKeyCut(box, ren) {
     play({ plan, look, text, sub, later = '나중에', enter, done }) {
       end(true); ready(plan, look);
       const el = document.createElement('div'), v = ren.getSize(new THREE.Vector2()), cv = ren.domElement; el.className = 'kcut'; el.tabIndex = -1;
-      el.innerHTML = '<div class="say"></div><div class="btns"><button type="button" class="in">🏠 들어가 보기</button><button type="button" class="later"></button></div>'; const say = el.querySelector('.say'); say.textContent = text; el.querySelector('.later').textContent = later; if (sub) { const s = document.createElement('small'); s.textContent = sub; say.append(s); }
+      el.innerHTML = `<div class="say"></div><div class="btns"><button type="button" class="in">${noIcon('🏠 들어가 보기')}</button><button type="button" class="later"></button></div>`; const say = el.querySelector('.say'); say.textContent = noIcon(text); el.querySelector('.later').textContent = noIcon(later); if (sub) { const s = document.createElement('small'); s.textContent = noIcon(sub); say.append(s); }
       const L = live = { el, done, raf: 0, slow: 0, w: 0, h: 0, keep: [v.x, v.y, ren.getPixelRatio()] }; el.prepend(cv); box.appendChild(el);
       ren.setPixelRatio(Math.min(devicePixelRatio, 1.5)); size(L);
       let t = 0, last = 0, cue = 0, finAt = 0; const cues = [[0.12, 'glint'], [UP, 'up'], [CATCH, 'catch'], ...R.lamps.map((l, i) => [l.at, 'lamp', i]), [JUMP, 'home']];

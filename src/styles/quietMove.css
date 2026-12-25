@@ -1,0 +1,44 @@
+/* 🌙 오갈 때 덮는 화면과 짧은 연출의 글자 (docs/dev/design.md 4-9장, 12/25 사용자 시안 A) — PC만
+   집 ↔ 광장 = 선으로 그려지는 집·탁구대(그림 = games/home/lineDoor.js). 나머지는 연출은 그대로, 글자만 상자 없이 */
+.hk-cv { display: none; }
+html.quiet-hud:not(#q) {
+  --qv-ink: 0 0 2px #181226, 0 1px 3px #181226, 0 0 10px #181226d9, 0 0 22px #181226b3;
+  .hk-cv { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+  .hm-key.solid { background: #1e182d; }
+  :is(.hk-lid, .hk-wrap) { display: none; }
+  .hk-in { transition-duration: .15s; }
+  .hk-cap { top: 76%; } .home-cover.key-closing .hk-cap { opacity: 0; }
+  .hk-cap b { font: 700 calc(38px * var(--qh-s))/1.3 var(--qw-serif); color: var(--qh-c); text-shadow: none; }
+  .hk-cap span { margin-top: calc(8px * var(--qh-s)); min-height: 1.4em; font: 500 calc(19px * var(--qh-s))/1.4 var(--font-ui); color: var(--qw-dim, #c9bda9); }
+
+  /* 🌫️ 차로 건널 때 안개 화면 (밤낮 어디서나 읽히게 크림 글자 + 짙은 그림자) */
+  .hs-cap { bottom: 0; padding: calc(120px * var(--qh-s)) 0 calc(56px * var(--qh-s)); background: linear-gradient(#120e2000, #120e208c); } /* 흰 안개에서도 읽히게 아래만 어둡게 */
+  .hs-cap b { padding: 0; border-radius: 0; background: none; font: 700 calc(34px * var(--qh-s))/1.3 var(--qw-serif); color: #fff3d8; text-shadow: var(--qv-ink); }
+  .hs-cap span { margin-top: calc(6px * var(--qh-s)); font: 500 calc(19px * var(--qh-s))/1.4 var(--font-ui); color: var(--qh-c); text-shadow: var(--qv-ink); }
+  #trip-skip, #xw-cut .xw-cut-skip { padding: 0; border-radius: 0; background: none; font: 500 calc(19px * var(--qh-s))/1.4 var(--font-ui); color: var(--qh-c); text-shadow: var(--qv-ink); }
+  #trip-skip { bottom: calc(44px * var(--qh-s)); }
+  #xw-cut .xw-cut-bar { background: #1e182d; } #xw-cut .xw-cut-skip { right: calc(54px * var(--qh-s)); }
+
+  /* ⏰ 지각이다! */
+  .lc-say { font: 700 min(9.4vmin, 78px)/1.15 var(--qw-serif); color: #fff3d8; -webkit-text-stroke: 0; text-shadow: 0 0 3px #181226, 0 0 5px #181226, 0 3px 8px #181226, 0 0 24px #181226, 0 0 56px #181226cc; }
+
+  /* 🤝 매칭 성공 → 3·2·1 (파동은 그대로, 크림색) */
+  #rm .rm-hit { min-width: 0; gap: calc(18px * var(--qh-s)); padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; animation: none; backdrop-filter: none; text-shadow: var(--qv-ink); }
+  #rm { zoom: 1; }
+  #rm .rm-hit::before { content: ''; position: absolute; z-index: -1; inset: calc(-60px * var(--qh-s)) calc(-70px * var(--qh-s)); background: radial-gradient(closest-side, #120e20b8, #120e2094 45%, #120e2000); } /* 밝은 곳에서도 읽히게 글자 뒤만 어둡게 */
+  #rm .rm-hit .rm-n { width: calc(76px * var(--qh-s)); height: calc(76px * var(--qh-s)); border-radius: 50%; background: var(--qh-c); box-shadow: 0 0 0 calc(4px * var(--qh-s)) #efe0c247, 0 3px 14px #120e20b3; font: 700 calc(38px * var(--qh-s))/1 var(--font-ui); color: var(--qw-ink); text-shadow: none; }
+  #rm .rm-hit .rm-n svg { display: block; width: calc(44px * var(--qh-s)); height: auto; fill: var(--qw-ink); }
+  #rm .rm-hit .rm-n .ic { fill: none; width: calc(38px * var(--qh-s)); height: calc(38px * var(--qh-s)); }
+  #rm .rm-hit .rm-t1 { font: 700 calc(32px * var(--qh-s))/1.25 var(--qw-serif); color: #fff3d8; }
+  #rm .rm-hit .rm-t2 { margin-top: calc(3px * var(--qh-s)); font: 500 calc(19px * var(--qh-s))/1.4 var(--font-ui); color: var(--qh-c); }
+  #rm .rm-hit .rm-t3 { margin-top: 0; font: 500 calc(18px * var(--qh-s))/1.45 var(--font-ui); color: var(--qh-c); opacity: 1; }
+  #rm-block span { top: calc(48px * var(--qh-s)); padding: 0; border: 0; border-radius: 0; background: none; font: 500 calc(21px * var(--qh-s))/1.4 var(--font-ui); color: #fff3d8; text-shadow: var(--qv-ink); }
+
+  /* 🏠 집 산 순간 · 🐱 고양이 데려오기 (창 안의 짧은 장면) */
+  #realty .kcut .say, #mycats .hcut p { padding: 0; border-radius: 0; background: none; box-shadow: none; font: 700 34px/1.3 var(--qw-serif); color: #fff3d8; text-shadow: var(--qv-ink); }
+  #mycats .hcut p { font-size: 28px; color: var(--qw-ink); text-shadow: none; } /* 밝은 벽 위라 짙은 글자 */
+  #realty .kcut .say small { margin-top: 4px; font: 500 17px/1.4 var(--font-ui); color: var(--qh-c); }
+  #realty .kcut .btns button { height: 48px; padding: 0 24px; border: 0; border-radius: 5px; background: var(--qh-c); box-shadow: none; font: 700 17px var(--font-ui); color: var(--qw-ink); text-shadow: none; }
+  #realty .kcut .btns button.later { background: var(--qw); box-shadow: inset 0 0 0 1px var(--qw-rim); font-weight: 500; color: var(--qh-c); }
+}
+@media (prefers-reduced-motion: reduce) { html.quiet-hud:not(#q) .hk-in { transition: none; } }
