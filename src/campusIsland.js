@@ -113,12 +113,12 @@ export function buildIsland(root, { groundMat, lamp, tree, rnd }) {
   }
   // 길: 다리 사이 곧은 길 + 부동산 앞 둥근 마당 + 둘레길 → 다리 짧은 길
   const [bn, bs] = ISLAND_BRIDGES;
-  road(g, [[I.x1 + 0.4, bn.z], [-50.5, bn.z + 0.4], [-51.2, 4], [-51.2, 15], [-50.5, bs.z], [I.x1 + 0.4, bs.z]]);
+  road(g, [[I.x1 - 0.2, bn.z], [-50.5, bn.z + 0.4], [-51.2, 4], [-51.2, 15], [-50.5, bs.z], [I.x1 - 0.2, bs.z]]); // 돌길은 다리 나무판 앞 돌 턱에서 끝남
   if (FAR_ON) road(g, [[-51.2, FAR_ROAD.z + 0.6], [-55, FAR_ROAD.z + 0.2], [I.x0 + 0.2, FAR_ROAD.z]]);
   const yard = new THREE.Mesh(new THREE.CircleGeometry(ISLAND_YARD[2], 40), pathMat()); yard.rotation.x = -Math.PI / 2; yard.position.set(ISLAND_YARD[0], 0.035, ISLAND_YARD[1]); yard.receiveShadow = true; g.add(yard);
-  road(g, [[CLIFF.x0 - 0.3, bn.z], [-36.6, bn.z - 0.2], [-35.2, bn.z - 0.6]]);
-  road(g, [[CLIFF.x0 - 0.3, bs.z], [-37.2, bs.z - 0.1], [-36.3, bs.z - 0.4]]);
-  for (const B of ISLAND_BRIDGES) bridge(g, B.z, B.w);
+  road(g, [[CLIFF.x0 + 0.4, bn.z], [-36.6, bn.z - 0.2], [-35.2, bn.z - 0.6]]);
+  road(g, [[CLIFF.x0 + 0.4, bs.z], [-37.2, bs.z - 0.1], [-36.3, bs.z - 0.4]]);
+  for (const B of ISLAND_BRIDGES) { bridge(g, B.z, B.w); addBox(g, 0.46, 0.12, B.w, cap, I.x1, 0.02, B.z).receiveShadow = true; } // 섬 쪽 돌 턱 (광장 쪽 턱은 해안 갓돌)
   if (!HOME_OPEN) for (const B of ISLAND_BRIDGES) roadblock(g, B.z, B.w); // 🚧 내 집 닫힘: 다리 광장 쪽 끝에 공사 중 차단봉 (걷기는 arena-plaza.js가 막음)
   buildShowPads(g); // 🚗 강화 전시대 (12/25: 차고를 없앤 자리, carup.md 4-1) — 세운 차·이름표는 games/carup/plazaCarup.js
   // 건물 2채
