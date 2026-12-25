@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { addBox, std } from './arena-kit.js';
 import { buildCampus } from './campusBuild.js';
 import { fillProps } from './campusModels.js';
-import { GOAL, PITCH, ISLAND, ISLAND_BRIDGES, ISLAND_BUILDINGS, ISLAND_SHOW, onIsland, onIslandBridge } from './campusLayout.js';
+import { GOAL, PITCH, POND_BLOCKS, ISLAND, ISLAND_BRIDGES, ISLAND_BUILDINGS, ISLAND_SHOW, onIsland, onIslandBridge } from './campusLayout.js';
 import { ISLAND_LAMPS } from './campusIsland.js';
 import { ARMS, CLIFF, BF_BOAT, BF_DOCK, SEA_Y, onBfDock, BOARD, CAT_NOOK, DECK, FOUNTAIN, heightAt, KIM_SPOT, LIGHTHOUSES, MARKET, onPier, PARKING, PIER, PLANTERS, SHOP_SPOTS, STAIRS, SPAWN, SPOTS, TABLE_SPOTS, toWorld } from './campusLayout.js';
 import { DECK_TELE_Z } from './campusProps.js';
@@ -121,6 +121,7 @@ export const PLAZA = {
     flat(KIM.rect.x0, KIM.rect.x1, KIM.rect.z0, KIM.rect.z1),
     flat(KIM.chef[0] - 0.3, KIM.chef[0] + 0.3, KIM.z - 0.3, KIM.z + 0.3),
     ...[[PITCH.z0 + PITCH.line - GOAL.d, PITCH.z0 + PITCH.line], [PITCH.z1 - PITCH.line, PITCH.z1 - PITCH.line + GOAL.d]].map(([z0, z1]) => flat((PITCH.x0 + PITCH.x1 - GOAL.w) / 2, (PITCH.x0 + PITCH.x1 + GOAL.w) / 2, z0, z1)), // ⚽ 축구장 골대 2개
+    ...POND_BLOCKS.map((r) => ({ ...flat(...r), north: true })), // 🌿 본관 아래 연못 (나무다리로 건넘) · north = 북쪽으로 갈 때만 길 찾기 모서리로 씀
     box(SPOTS.clock, -1.3, 1.3, -1.3, 1.3),
     box(SPOTS.board, -1.8, 1.8, -0.35, 0.35),
     box(SPOTS.fishBoard, -1.8, 1.8, -0.35, 0.35), // 낚시 게시판 (서쪽 계단 위 풀밭)

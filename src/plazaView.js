@@ -148,7 +148,8 @@ export function planWalk(from, to) {
   const pad = 0.62; // 모서리에서 조금 떨어져서 (clipWalk 여유 0.35보다 넉넉히)
   const corners = [];
   const west = Math.min(from[0], end[0]) < -37; // 🏝️ 섬 쪽 막기(o.west)의 모서리는 섬 쪽으로 갈 때만 (광장 안 길 찾기가 느려지지 않게)
-  for (const o of obstacles()) if (west || !o.west) for (const [x, z] of cornersOf(o, pad)) {
+  const north = Math.min(from[1], end[1]) < -15; // 🌿 본관 아래 연못도 같은 식 (그쪽으로 갈 때만)
+  for (const o of obstacles()) if ((west || !o.west) && (north || !o.north)) for (const [x, z] of cornersOf(o, pad)) {
     if (x >= P.minX && x <= P.maxX && z >= P.minZ && z <= P.maxZ && !inside([x, z])) corners.push([x, z]);
   }
   let best = null, bd = Infinity;
@@ -425,7 +426,7 @@ export function createPlazaView(world, handlers) {
   // 화면 좌표 → 광장 (가게면 그 가게, 아니면 바닥 점)
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), hitP = new THREE.Vector3();
   // 바닥 클릭: 높이가 다른 바닥(데크 0.25 · 계단 · 낚시 판 −4.35)을 광선이 처음 만나는 곳 — 높이 0 평면만 보면 낚시 판을 누를 때 그 위 빈 공중이 눌림
-  const H_MIN = Math.min(0, PLAZA.floorMin ?? 0) - 0.1, H_MAX = 0.4; // 가장 낮은 바닥(낚시 판) ~ 데크보다 조금 위
+  const H_MIN = Math.min(0, PLAZA.floorMin ?? 0) - 0.1, H_MAX = 0.75; // 가장 낮은 바닥(낚시 판) ~ 연못 다리 꼭대기보다 조금 위
   function groundHit(r, out) {
     const H = PLAZA.heightAt || (() => 0), o = r.origin, d = r.direction;
     if (d.y > -1e-4) return false;

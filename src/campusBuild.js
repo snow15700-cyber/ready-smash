@@ -11,7 +11,7 @@ import { buildIsland } from './campusIsland.js';
 import { CLIFF, DECK, FOUNTAIN, KIM_SPOT, LAWNS, PARKING, PATHS, PITCH, PITCH_TREES, SEA_Y, SHOP_SPOTS, SPAWN, SPOTS, TABLE_SPOTS, TRAIL_BENCHES } from './campusLayout.js';
 import { trailMesh } from './campusTrail.js';
 import { buildPitch } from './campusPitch.js';
-import { buildUnder, UNDER } from './campusUnder.js';
+import { buildUnder } from './campusUnder.js';
 import { buildParkingLot } from './games/commute/parkingLot.js';
 import { buildPierArea } from './campusPier.js';
 import { bakery, board, clockTower, FISH_NOTES, deck, foodTruck, fountain, photoZone, vending } from './campusProps.js';
@@ -138,7 +138,7 @@ export function buildCampus({ game = false } = {}) {
     root.add(floorMesh(w, d, x, z));
     for (const s of [-1, 1]) { addBox(root, w + T, 0.1, T, curb, x, 0.05, z + s * d / 2); addBox(root, T, 0.1, d - T, curb, x + s * w / 2, 0.05, z); }
   }
-  if (UNDER) root.add(buildUnder(lamp)); // 🏛️ 본관 아래 꾸미기 시안 (?under=a|b|c)
+  root.add(buildUnder(lamp)); // 🌿 본관 아래 연못 정원
   root.add(buildPitch()); // ⚽ 서쪽 밖 축구장 (사진 2, 줄무늬) + 골대 2개
 
   // 본관: 떠 있는 유리 막대 2개 + 검은 돌 기둥 (사진 1·2)

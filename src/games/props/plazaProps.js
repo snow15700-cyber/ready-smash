@@ -8,7 +8,7 @@ import { uiScale } from '../../util.js';
 import * as THREE from 'three';
 import { account, plazaBuy } from '../../account.js';
 import { playUI } from '../../audio.js';
-import { PIER, SPOTS, TRAIL_BENCHES, toWorld } from '../../campusLayout.js';
+import { PIER, SPOTS, POND_BENCHES, TRAIL_BENCHES, toWorld } from '../../campusLayout.js';
 import { VEND_OUT } from '../../campusProps.js';
 import { hud } from '../../ui/hud.js';
 import { renderMe } from '../../ui/login.js';
@@ -63,6 +63,12 @@ for (const [n, B] of TRAIL_BENCHES.entries()) {
     const [x, z] = toWorld(B, lx, 0.05);
     SEATS.push({ x, z, y: BENCH_Y, yaw: B.yaw, stand: toWorld(B, lx, -0.95), group: `tr${n}` });
   }
+}
+
+// 🌿 본관 아래 연못 정원 벤치 2개 (campusLayout.js POND_BENCHES) — 맨 끝에 붙임(번호 보존)
+for (const [n, B] of POND_BENCHES.entries()) for (const lx of [-0.42, 0.42]) {
+  const [x, z] = toWorld(B, lx, 0.05);
+  SEATS.push({ x, z, y: BENCH_Y, yaw: B.yaw, stand: toWorld(B, lx, -0.95), group: `pd${n}` });
 }
 
 // ── 내 상태 · 다른 사람 모습 ──
