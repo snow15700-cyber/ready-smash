@@ -486,7 +486,7 @@ function drawPanel(list) {
       + `<button type="button" class="bf-btn off" data-k="off">⬇️ 내리기</button>`
     : `<span class="bf-wait">🎬 출항 대기 중…</span>`
       + `<button type="button" class="bf-btn off" data-k="off">⬇️ 내리기</button>`;
-  p.innerHTML = `<div class="bf-perf"></div><div class="bf-body">`
+  const html = `<div class="bf-perf"></div><div class="bf-body">`
     + `<div class="bf-head">`
       + `<div><div class="bf-eyebrow">🎬 CASTING · 선원 탑승</div><div class="bf-title">🐋 다 같이 대어잡이</div></div>`
       + `<div class="bf-stat ${statCls}">${statTxt}</div>`
@@ -495,6 +495,7 @@ function drawPanel(list) {
     + `<div class="bf-tip">${tip}${account.loggedIn ? '' : '<div><span class="bf-guest">손님은 업적을 못 받아요</span></div>'}</div>`
     + `<div class="bf-acts">${acts}</div>`
     + `</div><div class="bf-perf"></div>`;
+  p.innerHTML = document.documentElement.classList.contains('quiet-hud') ? html.replace(/\p{Extended_Pictographic}\uFE0F? ?/gu, '') : html; // 🌙 조용한 창은 그림 글자 없이
 }
 
 // ── ⛵ 출항: 선장 → 광장 소식 (방 코드 + 선원 id) → 선원마다 launch

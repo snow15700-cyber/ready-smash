@@ -87,12 +87,12 @@ html.quiet-hud { --qh-c: #efe0c2; --qh-c2: #eadfca; --qh-gold: #ffd48a; --qh-sh:
 
 /* ── 예전 자리 숨기기 (단추는 살아 있어서 새 화면이 대신 누름) ── */
 html.quiet-hud #lobby :is(.lb-me, .lb-free, .lb-bottom, #pz-xmas-gift), html.quiet-hud #lobby .pz-top { display: none; }
-html.quiet-hud body:not(.tt-watch) #lobby .pz-chat > :is(.pz-chat-row, .pz-say) { display: none; } /* 쉼터 관전 중엔 아래 아이콘이 없어서 채팅 단추를 남김 */
+html.quiet-hud body:not(.tt-watch) #lobby .pz-chat:not(.fish-chat) > :is(.pz-chat-row, .pz-say) { display: none; } /* 쉼터 관전 중엔 아래 아이콘이 없어서 채팅 단추를 남김 */
 html.quiet-hud .home-cover.outside :is(.hm-top, .hm-row, .hm-exit, .hm-out) { display: none; }
 
 /* ── 남아 있는 것들의 자리·모양 맞추기 ── */
 html.quiet-hud #lobby .pz-who { left: var(--qh-edge); top: var(--qh-top); }
-html.quiet-hud #lobby .pz-chat { bottom: var(--qh-b); }
+html.quiet-hud #lobby .pz-chat:not(.fish-chat) { bottom: var(--qh-b); }
 html.quiet-hud #lobby .pz-chat .pz-help { position: static; }
 html.quiet-hud #lobby .pz-help, html.quiet-hud .home-cover.outside .hm-help { padding: 0; background: none; box-shadow: none; border: 0; font: 400 calc(18px * var(--qh-s) / var(--ui-scale))/1.4 var(--font-ui); color: var(--qh-c2); text-shadow: var(--qh-sh); }
 html.quiet-hud #lobby .pz-bub { bottom: calc(var(--qh-b) + 44px); }

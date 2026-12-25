@@ -111,19 +111,21 @@ export function initQuickChat(deps) {
   }
   function render(k) {
     const cat = CATS.find((c) => c.k === k);
-    let head = cat.title || `${cat.ic} ${cat.name}`, sub = '', body = '';
+    const quiet = document.documentElement.classList.contains('quiet-hud') && !inMatch(); // 🌙 조용한 화면: 그림 없이 이름만
+    const bare = (t) => (quiet ? String(t).replace(/^[^가-힣\w'"]+/, '') : t);
+    let head = quiet ? cat.name : cat.title || `${cat.ic} ${cat.name}`, sub = '', body = '';
     items = [];
     if (k === 1) {
       const s = inMatch() ? matchList(mst?.pt, mst?.team) : sceneList((host || deps).ctx());
-      sub = `<span class="qs">${esc(s.label)}</span>`;
+      sub = `<span class="qs">${esc(bare(s.label))}</span>`;
       items = s.list.map((c) => ({ c }));
-      body = s.list.map((c, i) => row(i + 1, c, SLOT_Q[i])).join('');
+      body = s.list.map((c, i) => row(i + 1, c, bare(SLOT_Q[i]))).join('');
     } else if (k === 2) {
       const h = fresh();
       const l = answerListFor(h, inMatch());
       if (h) sub = `<div class="qto">↩ ${esc(h.nick)}님에게 — "${esc(phraseText(String(h.c), h.v) || '')}"</div>`;
       items = l.map((c) => ({ c }));
-      body = l.map((c, i) => row(i + 1, c, SLOT_A[i])).join('');
+      body = l.map((c, i) => row(i + 1, c, bare(SLOT_A[i]))).join('');
     } else if (cat.emote) {
       if (!account.loggedIn) body = '<p class="qmsg">로그인하면 감정표현을 쓸 수 있어요</p>';
       else {

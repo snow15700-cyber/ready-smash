@@ -55,7 +55,7 @@ export function renderFirstSteps() {
       const ok = st.done.includes(s.id);
       return `<div class="fs-li${ok ? ' done' : ''}"><i>${ok ? '✓' : ''}</i><span>${s.html}</span>${ok ? '' : `<button type="button" class="fs-go" data-fs="${s.id}">가기 ›</button>`}</div>`;
     }).join('')}
-    <p class="fs-foot">오늘의 미션(오른쪽 위)도 매일 3개씩 바뀌어요</p>`;
+    <p class="fs-foot">오늘의 미션(${document.documentElement.classList.contains('quiet-hud') ? '메뉴 안' : '오른쪽 위'})도 매일 3개씩 바뀌어요</p>`;
   box.classList.remove('hidden');
 }
 
