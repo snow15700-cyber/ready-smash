@@ -9,21 +9,29 @@ import { $, game, HOWTO_KEY, setGame, setMatch, setPreview, world } from './stat
 export let curScreen = '';
 const WINDOWS = ['dress', 'rank'];
 // 창 닫기: 창이 오른쪽으로 쏙 들어간 뒤 광장으로 (카메라는 그때부터 내 등 뒤로 돌아온다)
-let closing = 0;
+let closing = 0, closingEl = null;
+// 닫히는 중에 다른 화면이 열리면 앞 창 닫기는 거기서 끝 — 안 그러면 새 창의 [닫기]가 무시돼 창이 남았다 (화면이 잠깐 멈출 때, 12/25)
+function endClosing() {
+  if (!closing) return;
+  clearTimeout(closing);
+  closing = 0;
+  closingEl.classList.remove('win-out');
+}
 export function closeWindow() {
   const scr = curScreen;
   if (!WINDOWS.includes(scr) || closing) return;
   const el = $(scr);
   el.classList.remove('win-in');
   el.classList.add('win-out');
+  closingEl = el;
   closing = setTimeout(() => {
-    closing = 0;
-    el.classList.remove('win-out');
+    endClosing();
     if (curScreen === scr) show('lobby');
   }, WIN_OUT_MS);
 }
 export const WIN_OUT_MS = 200;
 export function show(screen) {
+  endClosing();
   if (screen === 'lobby') {
     renderMe();
     let seen = true;
