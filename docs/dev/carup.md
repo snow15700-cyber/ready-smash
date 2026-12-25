@@ -6,14 +6,14 @@
 **한 줄**: 09시를 달려 번 부품으로 내 차를 강화하고, 바뀐 차를 마을·09시·전시대에서 자랑한다.
 
 ## 0. 🔜 이어 갈 때는 여기부터 (새 대화)
-**지금 상태 = 1·2단계 시안(`/carup-mock.html`·`/carup-forge-mock.html`) · 3단계 서버(SQL 155 실행 완료) · 4-1 전시대·강화 창 + 내 차 고르기(SQL 156 실행 완료) + 4-2 마을 차 + 4-3 09시 차·부품 줄 + 4-4 광장 알림 + 🏅 업적 11개(SQL 157 실행 전) test, 모두 사용자 테스트 전.** 1장(확정)은 다시 묻지 않기.
+**지금 상태 = 1·2단계 시안(`/carup-mock.html`·`/carup-forge-mock.html`) · 3단계 서버(SQL 155 실행 완료) · 4-1 전시대·강화 창 + 내 차 고르기(SQL 156 실행 완료) + 4-2 마을 차 + 4-3 09시 차·부품 줄 + 4-4 광장 알림 + 🏅 업적 11개(SQL 157 실행 완료) test, 모두 사용자 테스트 전.** 1장(확정)은 다시 묻지 않기.
 - 코드: `carup-mock.html` · `carup-forge-mock.html` · `src/games/carup/{levels,rules,carTuner,sculptKit,roadsterBodies,suvLightBodies,driftTimeBodies,showroomStage,forgeAnim,mockPage,forgeMockPage}.js` · `vite.config.js`(`carupMock`, `carupForgeMock`) · `supabase/155_carup.sql` · `supabase/check_l01.sql` · `src/localServer.js` · `src/account.js`.
 - 4-1 코드(진짜 광장): `plazaStage.js`(바닥·자리·공구함 — 광장에 합침) · `idleCar.js`(세워 둔 차 = 재질별로 합친 튜닝카, 한 대 그리기 약 6~12번) · `plazaCarup.js`(광장 콘텐츠 `carup`: 세운 차·상위 3대·카메라·서버 부르기·실시간 구경 `cu` 메시지·암전) · `carupPanel.js` + `src/styles/quietCarup.css`(고르는 창·강화 창). 자리 숫자는 모두 `campusLayout.js ISLAND_SHOW`.
 - 확정된 AI 참고 그림 v2: `docs/dev/ref/carup/1-lineup.jpg`~`4-dented.jpg` (`carup-prompts.md`).
 - 4-2 코드(마을): `lookCode.js`·`carLook.js`·`tunedMesh.js` · `village/carMesh.js`·`carFx.js` (5-3장).
 - 4-3 코드(09시): `carShape.js`(광장이 모양을 숫자로) → `public/until09/js/27-tuned-car.js`(09시가 다시 지음) · `commute/plazaCommute.js`·`commute/lateCut.js` (5-4장).
 - 4-4·업적 코드: `news.js`(광장 소식) · `rules.js`의 `carupStat`·`carupAch` · `supabase/157_carup_ach.sql` (5-5장).
-- **다음 할 일**: SQL 157 실행 → 4-1~4-4 사용자 테스트 → 5장 5단계(부스터·점프·변신).
+- **다음 할 일**: 4-1~4-4·업적 사용자 테스트 → 5장 5단계(부스터·점프·변신).
 
 | 볼 코드 | 왜 |
 |---|---|

@@ -1108,6 +1108,9 @@ async function sqlCheck() {
     }
     // 103 🎄 소원 여러 개: 늘 새 소원 · 30초 간격(wait) · 한국 날짜 하루 5개(limit) · 어제 것은 안 셈
     {
+      // 아래에서 소원 시각을 31초씩 5번(약 2분 반) 뒤로 미룸 → 한국 자정 무렵이면 날짜가 갈려 개수가 달라짐: 23:59:30~00:03:00에는 지나갈 때까지 기다림
+      const kst = +psql(DB, `select extract(epoch from (now() at time zone 'Asia/Seoul')::time);`), hold = kst < 180 ? 180 - kst : kst > 86370 ? 86580 - kst : 0;
+      if (hold > 0) psql(DB, `select pg_sleep(${hold});`);
       const P = json(`public.pingpong_signup('점검여러소원', '1234')`), tp = `'${P.token}'`;
       const sv = (t) => json(`public.pingpong_xmas_wish_save(${tp}, '${t}', 'cane', true)`);
       const back = (iv) => psql(DB, `update public.pingpong_xmas_wishes set created_at = created_at - interval '${iv}' where player_id = '${P.player.id}';`);
@@ -1115,8 +1118,8 @@ async function sqlCheck() {
       must(s1.status === 'ok' && s1.today === 1 && s1.max === 5 && s1.is_new === true, '103: 첫 소원이 이상해요: ' + JSON.stringify(s1).slice(0, 200));
       const sw = sv('바로 또');
       must(sw.status === 'wait' && sw.wait > 0 && sw.wait <= 30 && json(`public.pingpong_xmas_wishes_list(${tp})`).my_wait > 0, '103: 30초 안에 또 달려요: ' + JSON.stringify(sw));
-      for (const t of ['둘', '셋', '넷', '다섯']) { back('1 minute'); must(sv(t).status === 'ok', '103: 하루 5개 안인데 안 달려요'); }
-      back('1 minute');
+      for (const t of ['둘', '셋', '넷', '다섯']) { back('31 seconds'); must(sv(t).status === 'ok', '103: 하루 5개 안인데 안 달려요'); }
+      back('31 seconds');
       const sl = sv('여섯');
       must(sl.status === 'limit' && sl.max === 5, '103: 하루 6번째가 달려요: ' + JSON.stringify(sl));
       const ll = json(`public.pingpong_xmas_wishes_list(${tp})`);
