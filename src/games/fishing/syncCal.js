@@ -66,12 +66,13 @@ function draw() {
     // 원: 바깥 고리가 줄어들어 가운데 원에 닿는 순간 = 소리 나는 순간 (낚시 리듬 노트와 같은 느낌)
     const cv = root.querySelector('canvas'), g = cv.getContext('2d'), W = cv.width, c = W / 2;
     g.clearRect(0, 0, W, W);
+    const q = document.documentElement.classList.contains('quiet-hud'), Y = q ? '239,224,194' : '255,211,107';
     const ph = (((now - t0) / SPB) % 1 + 1) % 1, r0 = 46;
-    g.lineWidth = 8; g.strokeStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(c, c, r0, 0, Math.PI * 2); g.stroke();
+    g.lineWidth = q ? 5 : 8; g.strokeStyle = q ? '#efe0c2' : 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(c, c, r0, 0, Math.PI * 2); g.stroke();
     const flash = Math.max(0, 1 - ph / 0.18);
-    if (now >= t0) { g.fillStyle = `rgba(255,211,107,${0.85 * flash})`; g.beginPath(); g.arc(c, c, r0 - 4, 0, Math.PI * 2); g.fill(); }
+    if (now >= t0) { g.fillStyle = `rgba(${Y},${0.85 * flash})`; g.beginPath(); g.arc(c, c, r0 - 4, 0, Math.PI * 2); g.fill(); }
     const r = r0 + (1 - ph) * 95;
-    g.lineWidth = 6; g.strokeStyle = `rgba(255,211,107,${0.35 + 0.65 * ph})`; g.beginPath(); g.arc(c, c, r, 0, Math.PI * 2); g.stroke();
+    g.lineWidth = 6; g.strokeStyle = `rgba(${Y},${0.35 + 0.65 * ph})`; g.beginPath(); g.arc(c, c, r, 0, Math.PI * 2); g.stroke();
   }
   raf = requestAnimationFrame(draw);
 }

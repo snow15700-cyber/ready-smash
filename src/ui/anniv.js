@@ -17,6 +17,8 @@ import { mobileBlocked } from './mobileWhy.js';
 import { addon, plazaApi } from './plazaAddons.js';
 import { QM_ON, qmFor, qmGo } from './quickMatch.js';
 import { $, esc } from './state.js';
+import { iconize } from '../emojiIcons.js';
+import { QUIET } from '../quietTag.js';
 
 // ── 칸 글자 (순서 = rules.js ANNIV_STAMPS) ──
 // go: 바로 가기 종류 — qm(빠른 매치 종류들) · fn(그 장소로) · gotxt = 버튼 글자
@@ -79,6 +81,8 @@ function load(force = false) {
   loading = annivGet().then((r) => { loadedAt = Date.now(); if (r?.status !== 'ok') account.anniv = null; }).finally(() => { loading = null; renderAnniv(); if (open) draw(); });
   return loading;
 }
+
+const quiet = (h) => (QUIET() ? iconize(h.replace(/🍢/g, '☕')) : h); // 🌙 조용한 화면: 컬러 이모지 대신 선 아이콘 (design.md 4-10장)
 
 // ── 스타일 ──
 const css = document.createElement('style');
@@ -226,7 +230,7 @@ export function renderAnniv() {
   const can = ANNIV_TIERS.some((t, i) => n >= t.need && !got.has(i + 1));
   line.classList.remove('hidden');
   line.classList.toggle('claim', can);
-  const html = `<span data-emoji>🎂</span> 한 달 도장판 <span class="la-pb"><b style="width:${(n / 16) * 100}%"></b></span>`
+  const html = `${QUIET() ? '' : '<span data-emoji>🎂</span> '}한 달 도장판 <span class="la-pb"><b style="width:${(n / 16) * 100}%"></b></span>`
     + (can ? '<span class="la-dot">보상 받기</span>' : '')
     + `<span class="la-n">${account.loggedIn ? `${n}/16` : '로그인하면 참여'} ›</span>`;
   if (line.dataset.h !== html) { line.dataset.h = html; line.innerHTML = html; }
@@ -270,7 +274,7 @@ function draw() {
   const sub = stampOpen()
     ? `${M(ANNIV_START)} ~ ${M(ANNIV_END - 1)} · 순서는 상관없어요 · 하루에 몰아서 해도 돼요`
     : `도장 찍기는 끝났어요 · 보상은 ${M(ANNIV_CLAIM_END - 1)}까지 받을 수 있어요`;
-  let h = `<div class="an-win"><div class="an-hd"><div><h2>🎂 오픈 한 달 기념 도장판</h2><div class="an-sub">${sub}</div></div>`
+  let h = `<div class="an-win"><div class="an-hd"><div><h2>${QUIET() ? '' : '🎂 '}오픈 한 달 기념 도장판</h2><div class="an-sub">${sub}</div></div>`
     + `<div class="an-cnt">${n} / 16</div><button class="an-x" type="button" data-a="x" aria-label="닫기">✕</button></div>`;
   if (guest) h += '<div class="an-note">🔑 로그인하면 도장을 모으고 보상을 받을 수 있어요</div>';
   else if (!d) h += '<div class="an-note">불러오는 중…</div>';
@@ -300,7 +304,7 @@ function draw() {
   });
   h += `</div><div class="an-foot">칸을 누르면 하는 방법과 바로 가기가 나와요 · 김제빵 랠리·응원·네컷·사람과 랠리 칸은 도장판이 나온 뒤에 한 것부터 세요</div>`;
   h += popHtml(st, d) + '</div>';
-  box.innerHTML = h;
+  box.innerHTML = quiet(h);
   placePop();
 }
 
@@ -412,7 +416,7 @@ export function stampBang(ids, n = countOf(data()), got = gotOf(data())) {
     : next ? `<span class="nx">🎁 ${next.need}칸 보상까지 ${next.need - n}칸</span>` : '<span class="nx">🎉 16칸을 다 모았어요!</span>';
   const ink = [[-30, -22], [34, -18], [-26, 30], [30, 28], [0, -36], [-38, 4]]
     .map(([x, y], i) => `<i style="left:${30 + (i % 3)}px;top:${29 + (i % 2) * 2}px;--dx:${x}px;--dy:${y}px"></i>`).join('');
-  bang.innerHTML = `<div class="ab-st">참<br>잘했어요${ink}</div><div class="ab-tx"><b><em>쾅!</em> 도장 찍었어요 · ${n}/16</b><span>${esc(names)}</span>${nx}</div>`;
+  bang.innerHTML = quiet(`<div class="ab-st">참<br>잘했어요${ink}</div><div class="ab-tx"><b><em>쾅!</em> 도장 찍었어요 · ${n}/16</b><span>${esc(names)}</span>${nx}</div>`);
   bang.classList.remove('hidden', 'out', 'shake');
   void bang.offsetWidth; // 다시 찍힐 때도 처음부터
   playUI('stamp');
@@ -439,13 +443,13 @@ const intro = Object.assign(document.createElement('div'), { id: 'anniv-intro', 
 document.body.appendChild(intro);
 const D = (ms) => { const d = new Date(ms + 9 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${'일월화수목금토'[d.getUTCDay()]})`; };
 export function openIntro() {
-  intro.innerHTML = `<div class="ai-win" role="dialog" aria-label="오픈 한 달 기념 도장판 안내"><div class="ai-top"><div class="ai-st">참<br>잘했어요</div><div class="ai-cake">🎂</div>`
+  intro.innerHTML = quiet(`<div class="ai-win" role="dialog" aria-label="오픈 한 달 기념 도장판 안내"><div class="ai-top"><div class="ai-st">참<br>잘했어요</div><div class="ai-cake">🎂</div>`
     + `<h2>오픈 한 달, 고마워요!</h2><p>11월 16일 문을 연 '준비하시고, 스매시!'가 벌써 한 달이 됐어요.<br>쉬는 시간마다 함께 놀아 줘서 정말 고마워요 🙇</p></div>`
     + `<div class="ai-body"><b class="h">그래서 준비했어요 — 한 달 기념 도장판</b>`
     + `${D(ANNIV_START)} ~ ${D(ANNIV_END - 1)} 열흘 동안 광장 곳곳의 놀거리 <b>16칸</b>을 해 보고 도장을 모아요. 김제빵 랠리, 고양이 밥 주기, 2대2, 대어잡이… 안 해 본 것도 이번 기회에!`
     + `<div class="ai-tiers">${ANNIV_TIERS.map((t) => `<div><b>${t.need}칸</b>🪙 ${t.coins.toLocaleString()}<br>무료 뽑기 ${t.free}회</div>`).join('')}</div>`
     + `<div class="ai-note">순서는 상관없고 하루에 몰아서 해도 돼요 · 오늘의 미션과 같은 일을 하면 같이 찍혀요 · 보상은 ${D(ANNIV_CLAIM_END - 1)}까지 받을 수 있어요 · 언제든 오늘의 미션 카드 아래 🎂 줄을 눌러 다시 볼 수 있어요</div>`
-    + `<div class="ai-btns"><button type="button" class="ai-later" data-i="later">나중에 볼게요</button><button type="button" class="ai-go" data-i="go">🎂 도장판 보기</button></div></div></div>`;
+    + `<div class="ai-btns"><button type="button" class="ai-later" data-i="later">나중에 볼게요</button><button type="button" class="ai-go" data-i="go">${QUIET() ? '' : '🎂 '}도장판 보기</button></div></div></div>`);
   intro.classList.remove('hidden');
   playUI('stamp');
 }

@@ -30,6 +30,7 @@ export function style() { // 안내 창 모양(.sm-crash·.sm-card·.sm-b) — u
   document.head.appendChild(s);
 }
 const reload = () => location.reload();
+export const plain = (t) => (document.documentElement.classList.contains('quiet-hud') ? t.replace(/^[^\p{L}\p{N}]+/u, '') : t); // 🌙 조용한 화면: 글 앞 그림 글자 없이
 
 // ── 오류 모아 두기 (최근 20개) — 나중에 Sentry 같은 서비스를 정하면 여기서 보낸다
 const ERR_KEY = 'smash-errs';
@@ -56,7 +57,7 @@ export function showFatal(err) {
   d.innerHTML = `<div class="sm-card"><div class="em">🖥️</div><h2>3D 화면을 켤 수 없어요</h2>
 <p style="text-align:left">1. 크롬·엣지 창을 <b>모두 닫고</b> 다시 열어 주세요<br>2. 그래도 안 되면 브라우저 설정에서<br>&nbsp;&nbsp;&nbsp;&nbsp;<b>'그래픽 가속 사용'</b>을 켜 주세요</p>
 <small>엣지: 설정 → 시스템 및 성능 · 크롬: 설정 → 시스템</small>
-<div class="sm-btns"><button class="sm-b" data-a="re">🔄 다시 시도</button></div></div>`;
+<div class="sm-btns"><button class="sm-b" data-a="re">${plain('🔄 다시 시도')}</button></div></div>`;
   d.querySelector('[data-a=re]').onclick = reload;
   document.body.appendChild(d);
 }
@@ -129,7 +130,7 @@ function showLost() {
   lostEl.className = 'sm-crash soft';
   lostEl.innerHTML = `<div class="sm-card"><div class="em">⏸️</div><h2>화면이 잠깐 멈췄어요</h2>
 <p>컴퓨터가 잠시 바빴나 봐요.<br>새로고침하면 다시 이어서 놀 수 있어요.<br>(코인·기록은 그대로예요)</p>
-<div class="sm-btns"><button class="sm-b">🔄 새로고침</button></div>
+<div class="sm-btns"><button class="sm-b">${plain('🔄 새로고침')}</button></div>
 <small>저절로 돌아오면 이 창은 사라져요</small>
 <small class="why" style="white-space:pre-line;opacity:.6;font-size:11px;margin-top:10px;user-select:text"></small></div>`;
   lostEl.querySelector('button').onclick = reload;
@@ -146,8 +147,8 @@ function showPill(text) {
   const p = pill = document.createElement('div');
   p.className = 'sm-pill';
   p.setAttribute('role', 'status');
-  p.innerHTML = `<span></span><button class="sm-b">🔄 새로고침</button><button class="x" aria-label="닫기">✕</button>`;
-  p.firstChild.textContent = text;
+  p.innerHTML = `<span></span><button class="sm-b">${plain('🔄 새로고침')}</button><button class="x" aria-label="닫기">✕</button>`;
+  p.firstChild.textContent = plain(text);
   p.querySelector('.sm-b').onclick = reload;
   const hide = () => { p.classList.remove('show'); setTimeout(() => p.remove(), 300); if (pill === p) pill = null; };
   p.querySelector('.x').onclick = hide;

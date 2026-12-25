@@ -201,7 +201,7 @@ function card(s, anim, idx) {
   const d = document.createElement('div'); d.className = `card ${junk ? 'junk' : s.grade}${show ? '' : ' no'}${anim ? ' stagger-in' : ''}`;
   if (anim) d.style.setProperty('--i', Math.min(idx, 11));
   d.appendChild(modelImage(s.id, !show).cloneNode());
-  const gr = junk ? '' : `<span class="gr" style="background:${GRADE[s.grade].color}">${GRADE[s.grade].label}</span>`;
+  const gr = junk ? '' : `<span class="gr" style="--g:${GRADE[s.grade].color};background:var(--g)">${GRADE[s.grade].label}</span>`;
   const cond = s.cond && s.id !== 'xm_dev' ? `<span class="cond" title="${COND[s.cond].label}">${COND[s.cond].icon}</span>` : '';
   const tier = !junk && got && !old ? sizeTier(scoreOfCm(s.id, e.best)) : null; // 등급은 그 물고기 보통 크기 대비 (fishing.md 13장)
   const sub = !got ? (s.cond && s.id !== 'xm_dev' ? COND[s.cond].label : '아직 못 잡았어요') : old ? '예전에 잡았어요' : junk ? `${e.n}개` : `${e.n}마리 · 최고 <span class="${tier ? 'big' : ''}">${e.best}cm${tier ? ' ' + tier.icon : ''}</span>`;
@@ -218,7 +218,7 @@ function bigCard(b, anim, idx) {
   d.appendChild(modelImage(b.id, !show).cloneNode());
   const tier = got ? bfTierOfCm(b.act - 1, e.best) : null;
   const sub = !got ? `대어잡이 ${b.act}막에서` : `${e.n}마리 · 최고 <span class="${tier ? 'big' : ''}">${e.best}cm${tier ? ' ' + tier.icon : ''}</span>`;
-  d.insertAdjacentHTML('beforeend', `<span class="gr" style="background:#5ad1ff">${b.grade}</span><span class="cond" title="대어잡이">🐋</span><div class="rev">${got ? `${b.grade} · 대어잡이 ${b.act}막` : `협동 ${b.act}막`}</div><div class="n">${show ? b.name : '???'}</div><div class="s">${sub}</div>`);
+  d.insertAdjacentHTML('beforeend', `<span class="gr" style="--g:#5ad1ff;background:var(--g)">${b.grade}</span><span class="cond" title="대어잡이">🐋</span><div class="rev">${got ? `${b.grade} · 대어잡이 ${b.act}막` : `협동 ${b.act}막`}</div><div class="n">${show ? b.name : '???'}</div><div class="s">${sub}</div>`);
   return d;
 }
 // 👨‍💻 개발자 물고기는 연말이 끝나도 낚임(SQL 117) → 기본 줄에, 🎄 표시 없이

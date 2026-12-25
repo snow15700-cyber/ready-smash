@@ -20,5 +20,6 @@
 @import './styles/quietHome.css'; /* 🌙 조용한 경기 화면 (html.quiet-hud일 때만) */
 @import './styles/quietAct.css'; /* 🌙 상호작용 안내 (문 열기 E) */
 @import './styles/quietMove.css'; /* 🌙 집 ↔ 광장 선 그림 · 화면을 덮는 연출의 글자 */
+@import './styles/quietEtc.css'; /* 🌙 사진·도장판 안내·박자 맞추기·오류·공지·빠른 이동·딱지 */
 @import './styles/quietCarup.css'; /* 🚗 강화 전시대 창 */
 @import './styles/uiScale.css'; /* 🔍 화면 80% 다이얼 — 맨 끝 */

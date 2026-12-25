@@ -274,7 +274,7 @@ function render() {
   const mine = list.find((r) => r.me);
   const rows = list.filter((r) => !r.me);
   let html = `<div class="qm-board">${qm.menu ? menuHtml(list) : headHtml(list)}${mine ? mineHtml(mine) : ''}${rows.map(rowHtml).join('')}</div>`;
-  const quiet = ['qh-on', 'qh-home'].some((c) => document.documentElement.classList.contains(c)); // 🌙 조용한 HUD: 그림 글자 없이 글만
+  const quiet = document.documentElement.classList.contains('quiet-hud'); // 🌙 조용한 HUD: 그림 글자 없이 글만
   if (quiet) html = html.replace(/(?:🏓|🐋|👑|✅|⏱)\s?/gu, '');
   // 시간·문구를 뺀 모양이 같으면 다시 그리지 않음 (버튼 위 마우스 안내가 안 깜박이게)
   const key = quiet + html.replace(/<span data-at="[^"]*">[^<]*<\/span>/g, '').replace(/<div class="qm-fun">[^<]*<\/div>/, '');
@@ -394,10 +394,8 @@ function vis() {
   const on = QM_ON && !(document.body.classList.contains('story-on') && !qm.mine && !qm.join) && (home ? !!homeOk : document.body.classList.contains('cover-on') || plazaOn(lobby));
   el.classList.toggle('hidden', !on);
   fishOffset(on);
-  if (on && document.documentElement.classList.contains('qh-on')) { // 🌙 조용한 HUD(광장·마을): 자리는 styles/quietHud.css, 매칭 성공 카드는 곳 이름 아래
+  if (on && document.documentElement.classList.contains('qh-on')) { // 🌙 조용한 HUD(광장·마을): 자리는 styles/quietHud.css, 매칭 성공은 styles/quietEtc.css (같은 오른쪽 아래)
     ['--qm-left', '--qm-top', '--qm-w'].forEach((v) => el.style.removeProperty(v));
-    const b = document.querySelector('.qh-place')?.getBoundingClientRect(), rmEl = document.getElementById('rm'), zr = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-scale')) || 1;
-    if (b?.width) { rmEl?.style.setProperty('--rm-left', `${b.left / zr}px`); rmEl?.style.setProperty('--rm-top', `${(b.bottom + 10) / zr}px`); }
     return;
   }
   if (!on) { widen(document.querySelector('.pz-top'), 0); if (qm.menu) { qm.menu = false; render(); } return; }

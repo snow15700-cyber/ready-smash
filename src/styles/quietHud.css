@@ -117,29 +117,29 @@ html.quiet-hud .home-cover.door-cut > #qh, html.quiet-hud .home-cover.editing > 
 html.qh-on #qm { zoom: var(--qh-s) !important; left: auto; top: auto; right: 176px; bottom: 46px; width: auto; max-width: 560px; color: var(--qh-c); }
 html.qh-home #qm { zoom: var(--qh-s) !important; left: auto; top: auto; right: 54px; bottom: 148px; width: auto; max-width: 560px; color: var(--qh-c); } /* 집 안: 나가기 글자 위 (예전엔 유리 판이 손님·감정표현 창을 덮었음) */
 html.qh-on.qh-menu-on #qm { visibility: hidden; }
-html:is(.qh-on, .qh-fish, .qh-home) #qm.pz-glow .qm-board::after { display: none; }
-html:is(.qh-on, .qh-fish, .qh-home) #qm .qm-board { width: auto; gap: 10px; padding: 0; align-items: flex-end; background: none !important; border: 0; box-shadow: none !important; backdrop-filter: none !important; text-shadow: var(--qh-sh); }
-html:is(.qh-on, .qh-fish, .qh-home) #qm :is(.qm-head, .qm-close, .qm-seats, .qm-spin, .qm-beta, .qm-sub2, .qm-k b, .qm-li .ico) { display: none; }
-html:is(.qh-on, .qh-fish, .qh-home) #qm .qm-menu { flex-direction: column; align-items: flex-end; gap: 0; order: 2; }
-html:is(.qh-on, .qh-fish, .qh-home) #qm :is(.qm-k, .qm-k:hover) { flex: none; height: auto; padding: 0; border: 0; border-radius: 0; background: none !important; box-shadow: none; color: var(--qh-c); font-weight: 400; font-size: 25px; line-height: 46px; text-shadow: var(--qh-sh); }
-html:is(.qh-on, .qh-fish, .qh-home) #qm .qm-k span { flex-direction: row; gap: 12px; line-height: inherit; }
-html:is(.qh-on, .qh-fish, .qh-home) #qm .qm-k small { font-size: 20px; line-height: inherit; font-weight: 400; opacity: 1; color: #c9bda9; }
-html:is(.qh-on, .qh-fish, .qh-home) #qm .qm-k:hover:not(.dis) { color: #fff3d8; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 8px; }
-html:is(.qh-on, .qh-fish, .qh-home) #qm .qm-k.dis { color: #a99e90; }
-html:is(.qh-on, .qh-fish, .qh-home) #qm .qm-full { order: 1; padding: 0; font-size: 18px; font-weight: 400; color: var(--qh-c2); }
-html:is(.qh-on, .qh-fish, .qh-home) #qm .qm-li { flex-wrap: nowrap; justify-content: flex-end; gap: 14px; padding: 0; background: none !important; border: 0; box-shadow: none !important; }
-html:is(.qh-on, .qh-fish, .qh-home) #qm .qm-li:is(.mine, .joined) { flex-wrap: wrap; }
-html:is(.qh-on, .qh-fish, .qh-home) #qm .qm-li .who { flex: none; min-width: 0; flex-direction: row; align-items: baseline; gap: 10px; }
-html:is(.qh-on, .qh-fish, .qh-home) #qm .qm-li .who b, html:is(.qh-on, .qh-fish, .qh-home) #qm .qm-kind { flex: none; font-size: 22px; font-weight: 400; }
-html:is(.qh-on, .qh-fish, .qh-home) #qm .qm-li .who span { font-size: 17px; font-weight: 400; opacity: 1; color: #c9bda9; }
-html:is(.qh-on, .qh-fish, .qh-home) #qm .qm-time { font-size: 22px; font-weight: 500; color: var(--qh-gold); }
-html:is(.qh-on, .qh-fish, .qh-home) #qm .qm-cnt { padding: 0; background: none; font-size: 22px; font-weight: 500; color: var(--qh-gold); }
-html:is(.qh-on, .qh-fish, .qh-home) #qm :is(.qm-btn, .qm-ask button) { height: auto; padding: 0; border: 0; background: none !important; box-shadow: none !important; font-size: 22px; line-height: 1.5; font-weight: 600; color: #fff3d8 !important; text-shadow: var(--qh-sh); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
-html:is(.qh-on, .qh-fish, .qh-home) #qm :is(.qm-btn.out, .qm-ask button.no) { font-weight: 400; color: #c9bda9 !important; }
-html:is(.qh-on, .qh-fish, .qh-home) #qm .qm-line { justify-content: flex-end; gap: 14px; padding: 0; }
-html:is(.qh-on, .qh-fish, .qh-home) #qm :is(.qm-names, .qm-done, .qm-wait) { flex: 0 1 auto !important; font-size: 19px; font-weight: 400; color: var(--qh-c2); }
-html:is(.qh-on, .qh-fish, .qh-home) #qm .qm-ask { flex-basis: 100%; display: flex; justify-content: flex-end; align-items: baseline; gap: 18px; padding: 0; border: 0; background: none !important; font-size: 20px; }
-html:is(.qh-on, .qh-fish, .qh-home) #qm .qm-ask b { font-weight: 400; }
-html:is(.qh-on, .qh-fish, .qh-home) #qm [data-tip]:hover::after { left: auto; right: 0; top: auto; bottom: 100%; padding: 0; border: 0; background: none; font-size: 17px; line-height: 1.4; font-weight: 400; color: var(--qh-c2); }
+html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm.pz-glow .qm-board::after { display: none; }
+html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm .qm-board { width: auto; gap: 10px; padding: 0; align-items: flex-end; background: none !important; border: 0; box-shadow: none !important; backdrop-filter: none !important; text-shadow: var(--qh-sh); }
+html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm :is(.qm-head, .qm-close, .qm-seats, .qm-spin, .qm-beta, .qm-sub2, .qm-k b, .qm-li .ico) { display: none; }
+html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm .qm-menu { flex-direction: column; align-items: flex-end; gap: 0; order: 2; }
+html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm :is(.qm-k, .qm-k:hover) { flex: none; height: auto; padding: 0; border: 0; border-radius: 0; background: none !important; box-shadow: none; color: var(--qh-c); font-weight: 400; font-size: 25px; line-height: 46px; text-shadow: var(--qh-sh); }
+html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm .qm-k span { flex-direction: row; gap: 12px; line-height: inherit; }
+html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm .qm-k small { font-size: 20px; line-height: inherit; font-weight: 400; opacity: 1; color: #c9bda9; }
+html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm .qm-k:hover:not(.dis) { color: #fff3d8; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 8px; }
+html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm .qm-k.dis { color: #a99e90; }
+html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm .qm-full { order: 1; padding: 0; font-size: 18px; font-weight: 400; color: var(--qh-c2); }
+html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm .qm-li { flex-wrap: nowrap; justify-content: flex-end; gap: 14px; padding: 0; background: none !important; border: 0; box-shadow: none !important; }
+html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm .qm-li:is(.mine, .joined) { flex-wrap: wrap; }
+html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm .qm-li .who { flex: none; min-width: 0; flex-direction: row; align-items: baseline; gap: 10px; }
+html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm .qm-li .who b, html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm .qm-kind { flex: none; font-size: 22px; font-weight: 400; }
+html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm .qm-li .who span { font-size: 17px; font-weight: 400; opacity: 1; color: #c9bda9; }
+html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm .qm-time { font-size: 22px; font-weight: 500; color: var(--qh-gold); }
+html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm .qm-cnt { padding: 0; background: none; font-size: 22px; font-weight: 500; color: var(--qh-gold); }
+html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm :is(.qm-btn, .qm-ask button) { height: auto; padding: 0; border: 0; background: none !important; box-shadow: none !important; font-size: 22px; line-height: 1.5; font-weight: 600; color: #fff3d8 !important; text-shadow: var(--qh-sh); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
+html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm :is(.qm-btn.out, .qm-ask button.no) { font-weight: 400; color: #c9bda9 !important; }
+html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm .qm-line { justify-content: flex-end; gap: 14px; padding: 0; }
+html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm :is(.qm-names, .qm-done, .qm-wait) { flex: 0 1 auto !important; font-size: 19px; font-weight: 400; color: var(--qh-c2); }
+html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm .qm-ask { flex-basis: 100%; display: flex; justify-content: flex-end; align-items: baseline; gap: 18px; padding: 0; border: 0; background: none !important; font-size: 20px; }
+html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm .qm-ask b { font-weight: 400; }
+html:is(.qh-on, .qh-fish, .qh-home, .qh-cover) #qm [data-tip]:hover::after { left: auto; right: 0; top: auto; bottom: 100%; padding: 0; border: 0; background: none; font-size: 17px; line-height: 1.4; font-weight: 400; color: var(--qh-c2); }
 
 @media (prefers-reduced-motion: reduce) { #qh *, #qh *::after { animation: none !important; transition: none !important; } #qh .qh-play.glow u::after { opacity: .8; } }
