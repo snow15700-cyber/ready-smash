@@ -8,6 +8,7 @@ import { account, myEquip } from '../account.js';
 import { ITEM, emoteSlots, swatch } from '../items.js';
 import { ic } from '../icons.js';
 import { CATS, MATCH_OFF, SLOT_A, SLOT_Q, answerListFor, callButtons, matchList, meaningOf, myPhrase, phraseHint, phraseText, sceneList } from './plazaChat.js';
+import { X } from './quietIcons.js';
 import { $, IS_MOBILE, esc } from './state.js';
 
 const HEAR_M = 15, HEAR_MS = 8000, IDLE_MS = 6000;
@@ -41,6 +42,15 @@ export function initQuickChat(deps) {
   const sayNow = (c) => (inMatch() ? deps.matchSay(c) : host ? host.say(c) : deps.say(c));
   const paintMute = () => { mute.innerHTML = deps.muted() ? '<span>🔇</span>' : '<span>🔊</span>'; mute.title = deps.muted() ? '상대 말 꺼짐 (누르면 켜기)' : '상대 말 끄기'; };
   list.classList.add('pz-qlist');
+  // 📱 휴대폰 조용한 화면(광장·마을): 아래에서 올라오는 판 = 제목 + 분류 탭 + 목록 (모양 styles/quietMobile.css). 저절로 안 닫히고, 말하면 닫힘
+  const root = document.documentElement.classList, top = document.createElement('div');
+  const sheet = () => root.contains('quiet-m') && root.contains('qh-on') && !inMatch();
+  top.className = 'qc-top';
+  top.innerHTML = `<b></b><button type="button" class="qc-x" aria-label="닫기">${X}</button>`;
+  if (root.contains('quiet-m')) list.before(top);
+  top.addEventListener('click', (e) => { e.stopPropagation(); if (e.target.closest('.qc-x')) { deps.click(); byBtn = false; showBar(false); } });
+  const mount = (to) => { to.prepend(bar); to.prepend(list); if (root.contains('quiet-m')) to.prepend(top); };
+  let lastCat = 1;
 
   let open = null; // 열린 분류 번호 | null
   let items = []; // 지금 목록의 [{ c } | { emo }]
@@ -96,22 +106,23 @@ export function initQuickChat(deps) {
 
   const barShown = () => !bar.classList.contains('hidden');
   const fresh = () => (heard && Date.now() - heard.t < HEAR_MS ? heard : null);
-  function showBar(on) { if (inMatch()) on = true; bar.classList.toggle('hidden', !on); if (!on) closeList(); } // 경기 중엔 줄이 늘 보임
+  function showBar(on) { if (inMatch()) on = true; bar.classList.toggle('hidden', !on); root.toggle('qc-open', on && sheet()); if (!on) closeList(); } // 경기 중엔 줄이 늘 보임
   function closeList() { open = null; list.classList.add('hidden'); clearTimeout(idle); paintKeys(); }
-  function poke() { clearTimeout(idle); idle = setTimeout(() => { if (!list.matches(':hover')) { closeList(); if (!byBtn) showBar(false); } else poke(); }, IDLE_MS); }
+  function poke() { clearTimeout(idle); if (sheet()) return; idle = setTimeout(() => { if (!list.matches(':hover')) { closeList(); if (!byBtn) showBar(false); } else poke(); }, IDLE_MS); }
   function paintKeys() {
     for (const b of bar.querySelectorAll('[data-qk]')) b.classList.toggle('on', +b.dataset.qk === open);
     bar.querySelector('[data-qk="2"]').classList.toggle('hear', !!fresh());
   }
 
+  const bareP = (t) => (sheet() ? t.replace(/^(\p{Extended_Pictographic}[\u200d\uFE0F]*)+\s*|\s*(\p{Extended_Pictographic}[\u200d\uFE0F]*)+$/gu, '') || t : t); // 📱 목록에선 앞뒤 그림 글자 없이 (보내는 말은 그대로)
   function row(n, c, tag) {
     const p = myPhrase(c);
-    return p ? `<button type="button" class="ql" data-qn="${n}"><b>${n}</b><span>${esc(p.text)}</span>${tag ? `<i>${tag}</i>` : ''}</button>`
-      : `<button type="button" class="ql off" disabled><b>${n}</b><span>${esc(phraseHint(c))}</span>${tag ? `<i>${tag}</i>` : ''}</button>`;
+    return p ? `<button type="button" class="ql" data-qn="${n}"><b>${n}</b><span>${esc(bareP(p.text))}</span>${tag ? `<i>${tag}</i>` : ''}</button>`
+      : `<button type="button" class="ql off" disabled><b>${n}</b><span>${esc(bareP(phraseHint(c)))}</span>${tag ? `<i>${tag}</i>` : ''}</button>`;
   }
   function render(k) {
     const cat = CATS.find((c) => c.k === k);
-    const quiet = document.documentElement.classList.contains('quiet-hud'); // 🌙 조용한 화면: 그림 없이 이름만
+    const quiet = root.contains('quiet-hud') || sheet(); // 🌙 조용한 화면: 그림 없이 이름만
     const bare = (t) => (quiet ? String(t).replace(/^[^가-힣\w'"]+/, '') : t);
     let head = quiet ? cat.name : cat.title || `${cat.ic} ${cat.name}`, sub = '', body = '';
     items = [];
@@ -147,12 +158,14 @@ export function initQuickChat(deps) {
   }
   function openCat(k) {
     if (inMatch() && (MATCH_OFF.has(k) || !mst?.gap || mst.left <= 0)) return; // 경기 중: 랠리 중·다 말함·탁구와 먼 분류는 안 열림
-    if (open === k) { closeList(); return; }
+    if (open === k) { if (!sheet()) closeList(); return; }
     open = k;
+    if (sheet()) { top.firstChild.textContent = k ? '채팅' : '감정표현'; root.toggle('qc-emo', !k); if (k > 2) lastCat = k; list.scrollTop = 0; }
     render(k);
     list.classList.remove('hidden');
     if (!barShown()) showBar(true);
     paintKeys();
+    if (sheet()) bar.querySelector('.on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
     poke();
   }
   function choose(n) {
@@ -164,7 +177,7 @@ export function initQuickChat(deps) {
     if (sayNow(it.c)) { myLast = it.c; done(); }
     return true;
   }
-  function done() { closeList(); if (!byBtn) showBar(false); }
+  function done() { closeList(); if (!byBtn || sheet()) { byBtn = false; showBar(false); } }
 
   bar.addEventListener('click', (e) => {
     if (e.target.closest('.qmute')) { e.stopPropagation(); deps.click(); deps.setMuted(!deps.muted()); paintMute(); return; }
@@ -180,7 +193,7 @@ export function initQuickChat(deps) {
     if (b) { e.stopPropagation(); choose(+b.dataset.qn); }
   });
   list.addEventListener('pointermove', poke, { passive: true });
-  function toggle() { if (barShown()) { byBtn = false; showBar(false); } else { byBtn = true; showBar(true); } }
+  function toggle() { if (barShown()) { byBtn = false; showBar(false); } else { byBtn = true; showBar(true); if (sheet()) openCat(fresh() ? 2 : lastCat); } }
   $('btn-say').addEventListener('click', (e) => {
     e.stopPropagation();
     deps.click();
@@ -200,7 +213,7 @@ export function initQuickChat(deps) {
   function toPlaza() {
     mode = 'plaza';
     closeList();
-    home.prepend(bar); home.prepend(list);
+    mount(home);
     box.classList.add('hidden');
     box.classList.remove('rally');
     for (const b of bar.querySelectorAll('[data-qk].off')) b.classList.remove('off'); // 경기 때 흐린 4·5·8·0 되살리기 (12/17 버그)
@@ -251,7 +264,7 @@ export function initQuickChat(deps) {
       dropPop(); closeList(); heard = null; byBtn = false;
       host = h || null;
       const to = host ? host.el : home;
-      to.prepend(bar); to.prepend(list);
+      mount(to);
       showBar(false);
     },
     toggle,

@@ -22,6 +22,15 @@ const load = () => {
 };
 const save = (st) => { try { localStorage.setItem(KEY(account.nick), JSON.stringify(st)); } catch { /* 저장 안 되는 브라우저: 이번만 */ } };
 
+// 📱 휴대폰 조용한 화면(ui/quietHud.js): 카드 대신 '처음 할 일' 한 줄 + 메뉴 판의 목록
+const plain = (h) => h.replace(/<[^>]+>/g, '').replace(/^[^가-힣]+/, '');
+export function stepsNow() {
+  const st = load();
+  if (!st || st.closed) return null;
+  const list = STEPS.map((s) => ({ id: s.id, t: plain(s.html), ok: st.done.includes(s.id) })), left = list.filter((s) => !s.ok);
+  return left.length ? { n: list.length - left.length, next: left[0].t, list } : null;
+}
+
 const box = document.createElement('div');
 box.id = 'first-steps';
 box.className = 'first-steps hidden';
@@ -59,16 +68,15 @@ export function renderFirstSteps() {
   box.classList.remove('hidden');
 }
 
-box.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-fs]');
-  if (!b) return;
-  if (b.dataset.fs === 'x') {
+box.addEventListener('click', (e) => { const b = e.target.closest('[data-fs]'); if (b) stepsAct(b.dataset.fs); });
+export function stepsAct(id) {
+  if (id === 'x') {
     playUI('click');
     const st = load();
     if (st) { st.closed = true; save(st); }
     renderFirstSteps();
-    hud.toast(`📖 튜토리얼은 ${IS_MOBILE ? '왼쪽 아래 버튼' : '오른쪽 위 메뉴'}에서 언제든 다시 볼 수 있어요`, 2600);
+    hud.toast(`📖 튜토리얼은 ${document.documentElement.classList.contains('quiet-m') ? '메뉴' : IS_MOBILE ? '왼쪽 아래 버튼' : '오른쪽 위 메뉴'}에서 언제든 다시 볼 수 있어요`, 2600);
     return;
   }
-  STEPS.find((s) => s.id === b.dataset.fs)?.go();
-});
+  STEPS.find((s) => s.id === id)?.go();
+}

@@ -441,7 +441,7 @@ function mountButton() {
     e.stopPropagation();
     playUI('click');
     setMode(!mode);
-    if (mode) hud.toast('❄️ 바닥이나 친구를 눌러 던져요 · 꾹 누르면 크게 모아서 멀리! (ESC 종료)', 2600);
+    if (mode) hud.toast('❄️ 바닥이나 친구를 눌러 던져요 · 꾹 누르면 크게 모아서 멀리!' + (document.body.classList.contains('mobile') ? '' : ' (ESC 종료)'), 2600);
     btn.blur();
   });
   row.appendChild(btn);

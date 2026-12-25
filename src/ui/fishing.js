@@ -28,7 +28,7 @@ import { renderMe } from './login.js';
 import { $, IS_MOBILE, myNick, world } from './state.js';
 import { paintSoundBtns } from './soundBtn.js';
 import { plazaPlace } from './placeNames.js';
-import { QUIET } from './quietHud.js';
+import { QUIET, QUIET_M } from './quietHud.js';
 import { setVolLevel, volume } from '../volume.js';
 import { initAudio, playUI } from '../audio.js';
 import { watchIcons } from '../emojiIcons.js';
@@ -63,7 +63,8 @@ root.innerHTML = `
 ($('lobby') || document.body).appendChild(root);
 paintSoundBtns(); // 🔊 단추 그림 (soundBtn.js)
 const QH = QUIET; // 🌙 조용한 모양 (design.md 4-3장): 이모지 없이 글자만
-if (QH) { $('fish-start').textContent = '바다를 누르면 낚시해요'; $('fish-cats').textContent = '고양이'; $('fish-sync').textContent = '박자 맞추기'; $('fish-dex').textContent = '도감'; }
+if (QH || QUIET_M) $('fish-start').textContent = '바다를 누르면 낚시해요'; // 광장 선착장에 뜨는 글
+if (QH) { $('fish-cats').textContent = '고양이'; $('fish-sync').textContent = '박자 맞추기'; $('fish-dex').textContent = '도감'; }
 const hudCv = $('fish-hud'), hg = hudCv.getContext('2d');
 const css = document.createElement('style');
 css.textContent = `
@@ -608,7 +609,7 @@ function frame(now, p, walking) {
   startBtn.classList.toggle('hidden', !can);
   if (can) {
     const t = goal ? '🎣 낚시하러 가는 중… · 땅을 누르면 취소' : `🌊 바다를 톡 누르면 낚시해요 · ${GENRE_LABEL[standGenre(p[0], p[1])]}`; // 13-3 ⑤ 이 자리 장르
-    if (startBtn.dataset.t !== t) { startBtn.dataset.t = t; startBtn.textContent = QH ? t.replace(/\p{Extended_Pictographic}\uFE0F?\s*/gu, '').trim() : t; startBtn.classList.toggle('going', !!goal); } // 글 속 이모지는 선 아이콘으로 바뀌므로(emojiIcons.js) 마지막 글을 따로 기억
+    if (startBtn.dataset.t !== t) { startBtn.dataset.t = t; startBtn.textContent = QH || QUIET_M ? t.replace(/\p{Extended_Pictographic}\uFE0F?\s*/gu, '').trim() : t; startBtn.classList.toggle('going', !!goal); } // 글 속 이모지는 선 아이콘으로 바뀌므로(emojiIcons.js) 마지막 글을 따로 기억
   }
   if (can && !mod) loadFish(); // 판에 들어서면 미리 불러 둠
   ringFrame(now);

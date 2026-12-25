@@ -4,7 +4,7 @@
 //    + 다음 쉬는 시간 🔥 대박 물고기 미리 보기 (시세는 회차 씨앗으로 정해져 있어 화면이 계산 — market.js nextPeriod·prices)
 //  · 내 화면에서만 (던진 공·돌고래는 남에게 안 보임, 네트워크 0). 로그인해야 씀
 import { watchIcons } from '../../emojiIcons.js';
-import { QUIET } from '../../quietTag.js';
+import { QUIET_PC as QUIET } from '../../quietTag.js';
 import { noIcon } from '../../ui/nearPin.js';
 import * as THREE from 'three';
 import { account, plazaBuy, srvNow } from '../../account.js';

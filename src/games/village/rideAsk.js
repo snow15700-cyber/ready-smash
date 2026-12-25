@@ -4,7 +4,7 @@
 import { HOME_CAR } from '../home/homeCars.js';
 import { cleanAsk } from './carLink.js';
 import { playUI } from '../../audio.js';
-import { QUIET } from '../../quietTag.js';
+import { QUIET_PC as QUIET } from '../../quietTag.js';
 import { noIcon } from '../../ui/nearPin.js';
 
 export const ASK_R = 6, KEEP_R = 7; // 묻는 거리 m · 이만큼 멀어지면 상자가 닫히고 저절로 내림
