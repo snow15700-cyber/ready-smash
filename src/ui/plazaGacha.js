@@ -78,7 +78,6 @@ const flash = Object.assign(document.createElement('div'), { className: 'pz-flas
 document.body.appendChild(flash);
 export function gachaIntro(count) {
   if (gm || curScreen !== 'dress' || dressTabNow() !== 'gacha' || !world.plaza?.knob) return null;
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
   const n = count >= 10 ? 3 : 1; // 10회는 캡슐 셋이 우르르
   const caps = Array.from({ length: n }, (_, i) => {
     const g = makeCap(CAP_COLS[(Math.random() * CAP_COLS.length) | 0]);
