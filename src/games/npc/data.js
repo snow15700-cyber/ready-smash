@@ -22,13 +22,13 @@ export const NPCS = [
     ],
   },
   {
-    id: 'angler', name: '낚시 영감', role: '섬 뒤편의 터줏대감', map: '광장', place: '서쪽 섬 가구점 뒤 바닷가', hidden: true,
+    id: 'angler', name: '낚시 영감', role: '섬 뒤편의 터줏대감', map: '광장', place: '서쪽 섬 북쪽 끝 절벽 아래 갯바위', hidden: true,
     look: { hat: 'npc_angler', outfit: 'npc_angler', face: 'happy', beard: true }, items: { head: '미끼 벙거지', body: '낚시 조끼와 가슴 장화' }, title: '물때를 아는 사람',
     idle: '쉿. 물고기가 듣고 있어.',
     hello: ['허, 여길 다 찾아오고. 발소리가 작은 걸 보니 낚시할 줄 아는구먼.', '잔치? 빈손으론 못 가지. 자네가 좀 거들어.'],
     quests: [
       ['물고기 10마리', 10, '마리', '우선 열 마리. 크기는 안 따져.', '손이 비린내를 기억하기 시작했구먼.'],
-      ['희귀 물고기 8마리', 8, '마리', '이번엔 귀한 놈으로 여덟. 기포 옆을 노려.', '눈이 좋아졌어. 물이 아니라 물속을 보는구먼.'],
+      ['희귀 물고기 8마리', 8, '마리', '이번엔 귀한 놈으로 여덟. 기포 옆을 노려.', '눈이 좋아졌어. 물이 아니라 물속을 보는구먼.', '전설 물고기도 함께 세요'],
       ['월척 3마리', 3, '마리', '큰 놈 셋. 팔이 아니라 박자로 당기는 거야.', '이 모자, 내가 삼십 년 썼네. 자네한테 더 어울려.'],
       ['전설 물고기 3마리', 3, '마리', '전설이라는 게 있지. 셋이면 나도 믿겠네.', '세 번이면 운이 아니야. 실력이지.'],
       ['대물 1마리', 1, '마리', '마지막이야. 내가 평생 놓친 그놈, 대물 하나.', '그놈이야… 그놈이 맞아. 이 조끼, 이제 자네가 입게.', '월척 12마리를 잡아도 돼요'],
@@ -48,7 +48,7 @@ export const NPCS = [
     ],
   },
   {
-    id: 'butler', name: '고양이 집사', role: '여섯 분을 모시는 몸', map: '광장', place: '동쪽 숲길 나무 뒤', hidden: true,
+    id: 'butler', name: '고양이 집사', role: '여섯 분을 모시는 몸', map: '광장', place: '남동쪽 절벽 끝 큰 나무 위', hidden: true,
     look: { hat: 'npc_butler', outfit: 'npc_butler', face: 'sparkle' }, items: { head: '머리 위 낮잠 고양이', body: '집사 연미복' }, title: '고양이님의 집사',
     idle: '목소리를 낮춰 주십시오. 위에서 주무십니다.',
     hello: ['쉿. 머리 위 이분이 방금 잠드셨습니다.', '잔치에 가고 싶지만, 여섯 분의 식사가 먼저입니다.', '손이 모자라니 도와주시겠습니까?'],
@@ -101,8 +101,8 @@ export const NPCS = [
   },
 ];
 // 지금 게임에 나와 있는 사람 (서버 pingpong__npc_open과 같게 — 단계마다 늘어남)
-export const OPEN = ['baker', 'late'];
-// 진행 세기 (서버 159 pingpong__npc_rally·pingpong__npc_eval과 같은 규칙 — 로컬 가짜 서버가 씀)
+export const OPEN = ['baker', 'late', 'angler', 'butler'];
+// 진행 세기 (서버 161 pingpong__npc_rally·pingpong__npc_eval·pingpong__npc_fed와 같은 규칙 — 로컬 가짜 서버가 씀)
 export const NEON_LAP = 163.4; // 네온 노래 한 바퀴(초)
 export const goalOf = (id, step) => NPC[id]?.quests[step]?.[1] ?? null;
 export const rallyCount = (step, n, hits) => Math.min(goalOf('baker', step), step === 2 || step === 4 ? Math.max(n, hits) : n + hits); // ①②④ 합 · ③⑤ 한 랠리
@@ -111,5 +111,13 @@ export function runCount(step, n, runs) { // runs = 부탁을 받은 뒤 시작�
   const v = step === 0 ? best('morning') : step === 2 ? best('evening', 'night') : step === 4 ? (best('gaiden') >= NEON_LAP ? 164 : best('gaiden')) : Math.round(sum * 10) / 600;
   return Math.max(n, Math.min(goalOf('late', step), Math.floor(v)));
 }
+export const BIG = 88, HUGE = 110, HUGE_ALT = 12, PAL_PTS = 50; // 월척·대물(fishing/rules.js SIZE_TIERS) · 대물 대신 월척 몇 마리 · 단짝 ♥5(cats/rules.js)
+export function fishCount(step, n, fish) { // fish = 부탁을 받은 뒤 잡은 물고기 [{ grade, s(크기 점수) }]
+  const c = (f) => fish.filter(f).length, big = c((x) => x.s >= BIG);
+  const v = step === 0 ? fish.length : step === 1 ? c((x) => x.grade !== 'common') : step === 2 ? big : step === 3 ? c((x) => x.grade === 'legend') : c((x) => x.s >= HUGE) || big >= HUGE_ALT ? 1 : 0;
+  return Math.max(n, Math.min(goalOf('angler', step), v));
+}
+// cats = [{ pts, touch(마지막으로 쓰다듬은 때) }] · at = 부탁을 받은 때. ②③④ 밥은 줄 때마다 하나씩 더함
+export const catCount = (step, n, cats, at) => Math.max(n, Math.min(goalOf('butler', step), step === 0 ? cats.filter((c) => c.touch >= at).length : step === 4 ? cats.filter((c) => c.pts >= PAL_PTS).length : n));
 export const NPC = Object.fromEntries(NPCS.map((n) => [n.id, n]));
 export const fmt = (n) => Number(n).toLocaleString('ko-KR');
