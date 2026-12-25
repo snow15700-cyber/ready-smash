@@ -20,7 +20,7 @@ const mapFn = `(THREE, ren, scene, cam, spots, hide) => {
     else for (let k = 0; k < n; k++) { const q = spots[k], r = Math.hypot(X - q.at[0], (Y - q.at[1]) * 0.7, Z - q.at[2]); if (r < q.r || k === n - 1) { v = (k + Math.min(k === n - 1 ? 1 : 0.96, r / q.r)) / n; break; } }
     im.data[d] = Math.round(v * 255); im.data[d + 1] = sky * 255; im.data[d + 2] = 0; im.data[d + 3] = 255;
   }
-  x.putImageData(im, 0, 0); return c.toDataURL('image/png');
+  x.putImageData(im, 0, 0); return c.toDataURL('image/webp', 1); // 1 = 무손실 (PNG는 .gitignore라 안 올라감)
 }`;
 const LAUNCH = { args: ['--no-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-swiftshader', '--use-angle=swiftshader'] };
 
@@ -46,7 +46,7 @@ async function plaza(b) {
     k.position.set(...S.cam.p); k.fov = S.cam.fov; k.aspect = 16 / 9; k.updateProjectionMatrix(); k.up.set(0, 1, 0); k.lookAt(...S.cam.l); k.updateMatrixWorld(); w.renderer.shadowMap.needsUpdate = true; w.render();
     const pic = webp(cv); return { pic, inn, hud: webp(im, 0.9), map: eval(mapSrc)(THREE, w.renderer, w.scene, k, S.spots, () => false) };
   }, [SPOT.plaza, mapFn, shot.toString('base64')]);
-  save(`plaza-${WHAT}.webp`, r.pic); save(`plaza-in-${WHAT}.webp`, r.inn); if (WHAT === 'evening') { save('plaza-map.png', r.map); save('plaza-hud.webp', r.hud); }
+  save(`plaza-${WHAT}.webp`, r.pic); save(`plaza-in-${WHAT}.webp`, r.inn); if (WHAT === 'evening') { save('plaza-map.webp', r.map); save('plaza-hud.webp', r.hud); }
 }
 
 async function home(b) {
@@ -69,7 +69,7 @@ async function home(b) {
     const lamps = S.lights.map(([x, y, z, col, i, d]) => { const l = new THREE.PointLight(col, i, d, 1.6); l.position.set(x, y, z); r.add(l); return l; });
     const cam = new THREE.PerspectiveCamera(S.cam.fov, 16 / 9, 0.1, 200), at = (q) => { cam.position.set(...q.p); cam.fov = q.fov; cam.updateProjectionMatrix(); cam.lookAt(...q.l); cam.updateMatrixWorld(); };
     const snap = () => { for (let i = 0; i < 3; i++) { r.traverse((o) => o.userData.tick?.(3 + i * 0.05)); ren.render(sc, cam); } return ren.domElement.toDataURL('image/webp', 0.86); };
-    const o = {}; at(S.cam); o['home.webp'] = snap(); o['home-map.png'] = eval(mapSrc)(THREE, ren, sc, cam, S.spots, () => false);
+    const o = {}; at(S.cam); o['home.webp'] = snap(); o['home-map.webp'] = eval(mapSrc)(THREE, ren, sc, cam, S.spots, () => false);
     at(S.inn); o['home-in.webp'] = snap(); return o;
   }, [SPOT.home, mapFn]);
   for (const [n, u] of Object.entries(out)) save(n, u);

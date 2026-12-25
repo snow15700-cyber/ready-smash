@@ -18,6 +18,8 @@ const out3 = (k) => 1 - (1 - k) ** 3, in3 = (k) => k ** 3, io = (k) => (k < 0.5 
 // ───────── 3D 장면 그림 (WebGL) ─────────
 const glc = $('gl'), gl = glc.getContext('webgl', { antialias: false }), cv = $('cv'), x = cv.getContext('2d');
 const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; };
+const fail = (t) => { $('msg').textContent = t; };
+if (!gl) { fail('이 브라우저에서는 3D 그림을 못 써요. 브라우저의 그래픽 가속을 켜 주세요'); throw new Error('WebGL 없음'); }
 const pr = gl.createProgram();
 gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 p; varying vec2 v; void main(){ v = p * .5 + .5; gl_Position = vec4(p, 0., 1.); }'));
 gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, `precision highp float; varying vec2 v;
@@ -50,7 +52,7 @@ gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_COLORSPAC
 const imgs = new Map();
 const load = (n) => imgs.get(n) || (imgs.set(n, (async () => { const i = new Image(); i.src = `/mock/entry/${n}`; await i.decode(); return i; })()), imgs.get(n));
 async function setPics() {
-  const h = O.at === 'home', L = await Promise.all((h ? ['home.webp', 'home-map.png', 'home-in.webp'] : [`plaza-${O.t}.webp`, 'plaza-map.png', `plaza-in-${O.t}.webp`]).map(load));
+  const h = O.at === 'home', L = await Promise.all((h ? ['home.webp', 'home-map.webp', 'home-in.webp'] : [`plaza-${O.t}.webp`, 'plaza-map.webp', `plaza-in-${O.t}.webp`]).map(load));
   L.forEach((im, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex[i]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); });
 }
 
@@ -189,7 +191,7 @@ function lab() {
   $('lab').classList.toggle('hide', O.lab === '0');
   $('lab').innerHTML = LAB.filter(([k]) => !(k === 't' && O.at === 'home')).map(([k, l]) => `<div>${l.map(([v, n]) => `<button data-k="${k}" data-v="${v}" class="${O[k] === v ? 'on' : ''}">${n}</button>`).join('')}</div>`).join('') + '<button class="re">다시 보기</button>';
 }
-async function run() { lab(); T = null; await setPics(); start(); }
+async function run() { lab(); T = null; try { await setPics(); } catch (e) { console.error(e); fail('그림을 불러오지 못했어요. 새로고침해 주세요'); return; } start(); }
 $('lab').addEventListener('click', (e) => { e.stopPropagation(); const b = e.target.closest('button'); if (!b) return; if (b.dataset.k) O[b.dataset.k] = b.dataset.v; run(); });
 $('other').addEventListener('click', (e) => { e.stopPropagation(); O.at = 'plaza'; run(); });
 addEventListener('click', enter); addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') enter(); });
