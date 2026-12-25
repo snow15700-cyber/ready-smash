@@ -150,6 +150,7 @@ const PAGES = {
       if (canOut) list.push(item('house', c.classList.contains('in-store') ? '마을로' : '집으로'));
       if (c.classList.contains('hosting')) list.push(item('guests', '우리 집 손님'));
       if (c.classList.contains('on-ice')) list.push(item('song', '노래 고르기'));
+      if (hasBook()) list.push(item('regulars', '단골 수첩'));
     } else if (shown($('btn-home'))) list.push(item('home', /마을/.test($('btn-home').textContent) ? '겨울 마을로' : '내 집으로'));
     list.push(item('mission', '오늘의 미션', mission));
     if (!village) {

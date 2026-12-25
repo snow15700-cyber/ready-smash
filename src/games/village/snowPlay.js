@@ -58,7 +58,7 @@ const okKey = (k) => typeof k === 'string' && k.length > 0 && k.length <= 40;
 const nm = (s) => (typeof s === 'string' ? s.slice(0, 12) : '');
 const whoText = (w) => (w.length > 3 ? `${w.slice(0, 2).join(' · ')} 외 ${w.length - 2}명` : w.join(' · '));
 
-// o = { scene, st(내 자리), others: Map('v:id' → f), myId(), nick(), send(m), lead()(마을에서 내가 답할 차례인가), store(마을 번호 열쇠), plate(글) → 이름표, onUI(상태|null), onSay(글) }
+// o = { scene, st(내 자리), others: Map('v:id' → f), myId(), nick(), send(m), lead()(마을에서 내가 답할 차례인가), store(마을 번호 열쇠), plate(글) → 이름표, onUI(상태|null), onSay(글), onMade()(내가 거든 눈사람 완성) }
 export function createSnowPlay(o) {
   const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON }), white = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: TOON });
   const root = new THREE.Group(); o.scene.add(root);
@@ -151,6 +151,7 @@ export function createSnowPlay(o) {
   }
   function done(i, q, r) {
     if (!stand(i, q, true)) return;
+    if (r === S.r && (q.key.startsWith(`${o.myId()}:`) || [...S.p.keys()].some((k) => k.startsWith(`${o.myId()}:`)))) o.onMade?.(); // 🧭 내가 눈을 올렸거나 완성을 누른 눈사람
     if (r >= S.r) S = fresh(r + 1);
     spray(Y.x, wip.position.y + 1.4, Y.z, 60, 1.6); playUI('rare'); playWhoosh(); o.onSay(`⛄ 완성! ${whoText(q.w)}${q.w.length ? '의 눈사람' : ''} · 30분 동안 마당에 서 있어요`); changed();
   }

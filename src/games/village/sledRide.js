@@ -26,7 +26,7 @@ function sledGeo(color) {
   return mergeGeometries(L);
 }
 
-// o = { scene, me: { st, y, lean }, others: Map(id → f), myId(), send(m), count()(같이 있는 사람 수), nick(id), nearest(x, z), onUI(상태|null), onSeats(), onEnd() }
+// o = { scene, me: { st, y, lean }, others: Map(id → f), myId(), send(m), count()(같이 있는 사람 수), nick(id), nearest(x, z), onUI(상태|null), onSeats(), onEnd(), onPush(점수 0~100), onRide()(도착) }
 export function createSledRide(o) {
   const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON });
   const sleds = [0xd8483f, 0x3f74c8].map((c, i) => { const g = new THREE.Group(), m = new THREE.Mesh(sledGeo(c), mat); m.castShadow = true; g.add(m); g.rotation.order = 'YXZ'; o.scene.add(g); return { g, back: 0, lane: i }; });
@@ -66,7 +66,7 @@ export function createSledRide(o) {
     if (d < -3200) { at = now() + 3000; o.send({ k: 'sl', a: 'go', in: 3000 }); ui(); return; }
     if (d < PUSH_FROM || d > PUSH_TO || tried) return;
     tried = true; const q = Math.round(100 * Math.max(0, 1 - Math.max(0, Math.abs(d) - 70) / 480));
-    push.me = q; o.send({ k: 'sl', a: 'push', q }); playUI(q > 75 ? 'rare' : 'point'); result = q > 75 ? '✨ 완벽한 출발!' : q > 40 ? '👍 좋은 출발!' : '조금 빗나갔어요'; ui();
+    push.me = q; o.send({ k: 'sl', a: 'push', q }); playUI(q > 75 ? 'rare' : 'point'); result = q > 75 ? '✨ 완벽한 출발!' : q > 40 ? '👍 좋은 출발!' : '조금 빗나갔어요'; o.onPush?.(q); ui();
   }
   function onMsg(id, m) { // id = 'v:…'
     const ms = Number.isFinite(m.in) ? Math.max(0, Math.min(WAIT, m.in)) : null;
@@ -127,7 +127,7 @@ export function createSledRide(o) {
     }
     if (at && t > 0) {
       const end = Math.max(...[0, 1].filter((l) => seats.some((k, s) => k && laneOf(s) === l)).map(timeOf));
-      if (!ran && t >= end) ran = finish();
+      if (!ran && t >= end) { ran = finish(); if (mine >= 0) { o.onRide?.(); if (!tried) o.onPush?.(0); } }
       if (t > end + (HOP + BACK) / 1000) { // 내려서 옆에 섬
         for (const [s, k] of seats.entries()) {
           if (!k) continue;

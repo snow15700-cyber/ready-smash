@@ -1,0 +1,116 @@
+// 🧭 숨은 단골들 — 말하기·단골 수첩 (docs/dev/npc.md 5·7장). 광장(plazaNpc.js)과 겨울 마을(villageNpc.js)이 같이 씀
+//  무대 H = { root(말풍선을 붙일 곳), camera(), at(id) → 말풍선 자리 [x, y, z], onTalk(말하는 중인가) } — 부르는 쪽이 open(id, H)으로 넘김
+import { account, npcClaim, npcMe, npcMeet, npcTake } from '../../account.js';
+import { initAudio, playUI } from '../../audio.js';
+import { hud } from '../../ui/hud.js';
+import { renderMe } from '../../ui/login.js';
+import { talkBubble } from '../village/kid.js';
+import { NPC, OPEN, fmt } from './data.js';
+import { npcDoneToast } from './done.js';
+import { PICS } from './pics.js';
+import { RIDDLE_STEP, riddleRows } from './starData.js';
+import { bookHtml, talkHtml } from './talkUi.js';
+
+const { min, max } = Math;
+let ui = null, bub = null, talk = null, book = null, host = null, askT = 0;
+
+export const uiSize = () => min(1.25, max(0.5, min(innerWidth / 1600, innerHeight / 900)));
+function build() {
+  if (ui) return;
+  ui = document.createElement('div'); ui.id = 'npc-ui'; document.body.append(ui); bub = talkBubble(); bub.s.visible = false;
+  ui.addEventListener('pointerdown', (e) => e.stopPropagation());
+  ui.addEventListener('click', (e) => {
+    const one = e.target.closest('.nb-one'); if (one && book) { playUI('click'); book.sel = one.dataset.npc; drawBook(); return; }
+    const a = e.target.closest('[data-act]')?.dataset.act; if (!a) return;
+    if (a === 'next') next(); else if (a === 'book') { playUI('click'); openBook(talk?.id); } else if (book) closeBook(); else close();
+  });
+  const size = () => ui.style.setProperty('--s', uiSize()); addEventListener('resize', size); size();
+}
+export const opened = () => (account.loggedIn && account.npcOpen ? OPEN.filter((id) => account.npcOpen.includes(id)) : OPEN);
+export const mine = (id) => account.npc?.[id] || null;
+export const talkNow = () => talk, bookNow = () => book, busy = () => !!(talk || book);
+export const off = () => account.loggedIn && account.npc === false; // 서버에 아직 없음 (SQL 실행 전) → 아무도 없는 것처럼
+export function ask() { // 아직 안 읽었으면 한 번 (1분에 한 번까지)
+  const t = performance.now() / 1000; if (!account.loggedIn || account.npc !== null || t < askT) return;
+  askT = t + 60; npcMe().then((r) => r.status === 'ok' && npcDoneToast());
+}
+
+/* ── 말하기 ── */
+export async function open(id, H) {
+  if (talk || book) return; build();
+  initAudio(); playUI('click'); host = H; H.root.add(bub.s); H.onTalk?.(true);
+  const n = NPC[id], t = talk = { id, stage: '', hello: 0, line: '', btn: '', busy: false, got: null };
+  if (!account.loggedIn) return set({ stage: 'guest', line: n.hello[0], btn: '닫기', got: ['손님이에요', '로그인하면 부탁을 들을 수 있어요', ''] });
+  if (!mine(id)) {
+    set({ stage: 'hello', line: n.hello[0], btn: '듣기' });
+    const r = await npcMeet(id); if (talk !== t) return;
+    if (r.status !== 'ok') { close(); return fail(); }
+    if (r.got) { playUI('coin'); renderMe(); set({ got: ['숨은 단골을 찾았어요', `<b>${fmt(r.got.coins)}</b>코인`, ''] }); }
+    return;
+  }
+  now();
+  if (mine(id).on) { const r = await npcMe(); if (talk === t && !t.busy && r.status === 'ok' && t.stage === 'doing') now(); } // 진행을 다시 셈
+}
+// 지금 진행에 맞는 말
+function now() {
+  const n = NPC[talk.id], m = mine(talk.id), q = n.quests[m.step], subs = [['book', '수첩 보기']];
+  if (m.step >= 5) set({ stage: 'end', line: n.idle, btn: '또 올게요', got: null, subs });
+  else if (!m.on) set({ stage: 'offer', line: q[3], btn: '들어줄게요', got: null, subs: [['close', '나중에']] });
+  else if (m.n >= m.goal) set({ stage: 'done', line: q[4], btn: '보상 받기', got: null, subs: [] });
+  else set({ stage: 'doing', line: n.idle, btn: '더 하고 올게요', got: null, subs });
+}
+function set(o) { const line = talk.line; Object.assign(talk, o); if (talk.line !== line || !bub.s.visible) bub.set(talk.line); draw(); }
+function draw() {
+  if (book) return; const m = talk && mine(talk.id);
+  ui.innerHTML = talk ? talkHtml({ npc: NPC[talk.id], step: m ? m.step : null, prog: m ? min(m.n, m.goal || m.n) : 0, big: m?.big, ...talk }) : '';
+}
+const fail = () => hud.toast('지금은 이야기할 수 없어요. 잠시 뒤 다시 와 주세요', 2600);
+export async function next() {
+  if (!talk || talk.busy || book) return; const t = talk, n = NPC[t.id]; playUI('click');
+  if (t.stage === 'hello') {
+    if (t.hello < n.hello.length - 1) { t.hello++; return set({ line: n.hello[t.hello], btn: t.hello < n.hello.length - 1 ? '듣기' : '어떤 부탁인데요?', got: null }); }
+    return mine(t.id) ? now() : null; // 아직 서버 대답을 기다리는 중
+  }
+  if (t.stage === 'offer') {
+    set({ busy: true }); const r = await npcTake(t.id); if (talk !== t) return; t.busy = false;
+    if (r.status !== 'ok') { close(); return fail(); }
+    const m = mine(t.id); close();
+    if (t.id === 'star' && RIDDLE_STEP.includes(m.step)) openBook('star'); // 수수께끼 글은 수첩에
+    else hud.toast(`부탁을 받았어요. ${n.quests[m.step][0]}`, 3400);
+    return;
+  }
+  if (t.stage === 'done') {
+    set({ busy: true }); const r = await npcClaim(t.id); if (talk !== t) return; t.busy = false;
+    if (r.status !== 'ok' || !r.got) { if (r.status === 'not_yet') return now(); close(); return fail(); }
+    playUI(r.got.item || r.got.title ? 'legend' : 'rare'); setTimeout(() => playUI('coin'), 400); renderMe();
+    const L = [`<b>${fmt(r.got.coins)}</b>코인`]; if (r.got.free) L.push(`무료 뽑기 <b>${r.got.free}</b>회`);
+    const slot = r.got.item?.startsWith('head') ? 'head' : r.got.item ? 'body' : ''; if (slot) L.push(n.items[slot]); if (r.got.title) L.push(`칭호 ‘${n.title}’`);
+    return set({ stage: 'got', btn: r.got.step < 5 ? '다음 부탁 듣기' : '고마워요', got: ['받았어요', L.join(', '), slot ? '꾸미기의 옷장에서 입을 수 있어요' : r.got.title ? '꾸미기의 칭호에서 달 수 있어요' : ''] });
+  }
+  if (t.stage === 'got' && mine(t.id).step < 5) return now();
+  close();
+}
+export function close() {
+  if (!talk) return; const H = host; talk = null; host = null; bub.s.visible = false; bub.s.removeFromParent(); if (!book) ui.innerHTML = '';
+  H?.onTalk?.(false);
+}
+// 매 프레임: 말풍선 자리 (말하는 사람이 있는 화면이 부름)
+export function tickBubble(dt) { if (talk && host && bub.s.visible) { bub.s.position.set(...host.at(talk.id)); bub.fit(host.camera(), dt); } }
+
+/* ── 단골 수첩 (메뉴 '단골 수첩' · 이야기 중 '수첩 보기') ── */
+export const hasBook = () => !!account.npc && Object.keys(account.npc).length > 0;
+export async function openBook(sel) {
+  if (!hasBook()) return; build(); book = { sel: sel || 'baker' }; if (bub) bub.s.visible = false; drawBook();
+  const b = book, r = await npcMe(); if (book === b && r.status === 'ok') drawBook();
+}
+function drawBook() { ui.innerHTML = bookHtml(Object.fromEntries(Object.values(account.npc || {}).map((m) => [m.id, { found: 1, step: m.step, on: m.on, prog: m.n, big: m.big, rows: m.id === 'star' && m.on ? riddleRows(m) : null }])), PICS, book.sel, opened()); const R = ui.querySelector('.nb-riddle'); if (R) { const S = ui.querySelector('.nb-side'); S.scrollTop = R.closest('li').offsetTop - S.offsetTop - 8; } } // 수수께끼는 바로 보이게
+export function closeBook(quiet = false) { if (!book) return; book = null; if (!quiet) playUI('click'); if (talk && !quiet) { bub.set(talk.line); draw(); } else ui.innerHTML = ''; }
+
+const typing = (t) => t && (['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) || t.isContentEditable);
+addEventListener('keydown', (e) => {
+  if (!(book || talk) || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
+  if (!['KeyE', 'Escape', 'Enter', 'Space'].includes(e.code)) return;
+  if ((e.code === 'Enter' || e.code === 'Space') && ui.contains(document.activeElement)) return; // 초점이 있는 단추가 스스로 눌림
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (e.code === 'Escape') { if (book) closeBook(); else close(); } else if (!book) next();
+}, true);

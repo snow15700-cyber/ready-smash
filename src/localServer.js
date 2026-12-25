@@ -23,7 +23,7 @@ import { FURN_PRICE as HOME_FURN_PRICE, STARTER as HOME_STARTER, SETS as HOME_SE
 import { GOAL_WEEKS, goalRunOk } from './teamGoal.js';
 import { BF_HOME_COINS, bfLostCoins, BF_DAY_CAP, bfSizeBonus } from './games/bigfish/coins.js'; // 105 🐋 대어잡이 판마다 코인
 import { isBadNick } from './nickRules.js';
-import { FOUND as NPC_FOUND, NPC, BIG as NPC_BIG, OPEN as NPC_OPEN, REWARDS as NPC_REWARDS, catCount, fishCount, goalOf as npcGoal, rallyCount, runCount } from './games/npc/data.js'; // 159 🧭 숨은 단골들
+import { FOUND as NPC_FOUND, NPC, BIG as NPC_BIG, OPEN as NPC_OPEN, REWARDS as NPC_REWARDS, DID_OF as NPC_DID_OF, catCount, didCount, fishCount, goalOf as npcGoal, starCount, rallyCount, runCount } from './games/npc/data.js'; // 159 🧭 숨은 단골들
 import { CATS as LIAR_CATS } from './games/memo/words.js'; // 132 🕵️ 라이어 제시어
 import { ANNIV_STAMPS, ANNIV_GOAL, ANNIV_TIERS, ANNIV_EVENT_SID, ANNIV_FOODS, ANNIV_START, ANNIV_END, ANNIV_CLAIM_END, annivOn } from './anniv/rules.js'; // 128 🎂 한 달 도장판 // 86: 닉네임 금칙어 (서버 pingpong__bad_nick과 같게)
 import {
@@ -1745,6 +1745,10 @@ function localServerCore(fn, a) {
         food: fb > 0 && give === raw ? p.food : null, food_coins: give === raw ? fb : 0, food_pct: fp,
         day_coins: used + give, day_max: cap, capped: give < raw || used + give >= cap, npc: npcRally(p, hits), player: pj(p) };
     }
+  } else if (fn === 'pingpong_npc_did') { // 163 🏔️ 마을 셋: 화면이 알려 준 일 (너무 빠르면 거절)
+    const p = me(), id = Object.hasOwn(NPC_DID_OF, a.p_kind) ? NPC_DID_OF[a.p_kind] : null, r = id && p?.npc?.[id];
+    if (!p) out = { status: 'no_session' }; else if (!id || !Number.isInteger(a.p_n)) out = { status: 'bad' }; else if (!r) out = { status: 'skip' };
+    else { const x = didCount(id, r, a.p_kind, a.p_n, now); out = x.status === 'ok' ? { ...x, id, step: r.step, n: r.n, goal: npcGoal(id, r.step), got: r.got || [] } : x; }
   } else if (/^pingpong_npc_(me|meet|take|claim)$/.test(fn)) { // 159·161 🧭 숨은 단골들 (npc.md) — SQL과 같은 규칙
     const p = me(), id = a.p_npc, act = fn.slice(13);
     if (!p) out = { status: 'no_session' };
@@ -1754,6 +1758,7 @@ function localServerCore(fn, a) {
       const evalMore = () => { // 161
         const f = N.angler, c = N.butler;
         if (f?.at && f.step < 5) { const L = (db.fishLog || []).filter((x) => x.pid === p.id && x.at >= f.at).map((x) => ({ grade: FR.CATCH[x.id]?.grade, s: x.s ?? x.cm })); f.n = fishCount(f.step, f.n, L); f.big = f.step === 4 ? L.filter((x) => x.s >= NPC_BIG).length : null; }
+        { const s = N.star; if (s?.at && s.step === 4) s.n = starCount(s.n, Object.entries(N).filter(([k, x]) => k !== 'star' && x.step >= 5).length); } // 163
         if (c?.at && c.step < 5) c.n = catCount(c.step, c.n, Object.values(p.cats || {}).map((x) => ({ pts: x.pts, touch: x.touchAt || 0 })), c.at);
       };
       evalLate(); evalMore();
@@ -1774,7 +1779,7 @@ function localServerCore(fn, a) {
           got = { npc: id, step: r.step, coins: w.coins, free: w.free || 0, item, title };
         }
       }
-      out = bad ? { status: bad } : { status: 'ok', open: NPC_OPEN, npc: Object.entries(N).map(([k, x]) => ({ id: k, step: x.step, on: !!x.at, n: x.n, goal: npcGoal(k, x.step), big: x.big ?? null })), ...(got ? { got } : {}), player: pj(p) };
+      out = bad ? { status: bad } : { status: 'ok', open: NPC_OPEN, npc: Object.entries(N).map(([k, x]) => ({ id: k, step: x.step, on: !!x.at, n: x.n, goal: npcGoal(k, x.step), big: x.big ?? null, got: x.at && x.did >= x.at ? x.got || [] : [] })), ...(got ? { got } : {}), player: pj(p) };
     }
   } else if (fn === 'local_test_coins') {
     const p = me();

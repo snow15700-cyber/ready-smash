@@ -67,14 +67,14 @@ export const NPCS = [
     hello: ['꽥꽥. 저는 평범한 펭귄입니다.', '…지퍼 봤어요? 제발 조용히 해 주세요. 여기 노래가 너무 좋단 말이에요.', '의심 안 받게 옆에서 같이 좀 놀아 줘요.'],
     quests: [
       ['얼음 클럽에서 1분 춤추기', 60, '초', '일단 1분만 같이 춤춰요. 둘이면 덜 수상하잖아요.', '아무도 몰라요! 우리 완벽해요!'],
-      ['퍽 10골', 10, '골', '펭귄들이 저보고 하키 할 줄 아냐고 물어봐요. 열 골만 대신.', '저 이제 에이스로 소문났어요. 큰일 났다.'],
-      ['노래 한 곡 끝까지 춤추기', 1, '곡', '한 곡을 처음부터 끝까지. 중간에 멈추면 들켜요.', '두건 하나 더 있어요. 써요. 이제 우리 둘 다 펭귄이에요.'],
+      ['퍽 10골', 10, '골', '펭귄들이 저보고 하키 할 줄 아냐고 물어봐요. 열 골만 대신.', '저 이제 에이스로 소문났어요. 큰일 났다.', '얼음 호수에서 몸으로 부딪쳐 골대에 넣어요'],
+      ['노래 한 곡 끝까지 춤추기', 1, '곡', '한 곡을 처음부터 끝까지. 중간에 멈추면 들켜요.', '두건 하나 더 있어요. 써요. 이제 우리 둘 다 펭귄이에요.', '새 노래가 시작될 때부터 춤추고 있어야 해요'],
       ['퍽 합쳐 80골', 80, '골', '결승전이래요. 여든 골이면 전설의 펭귄이 된대요.', '진짜 펭귄이 사인해 달래요. 발 도장으로요.'],
       ['1분 안에 퍽 4골', 4, '골', '대장 펭귄이 시험을 낸대요. 1분 안에 네 골!', '대장이 처음부터 알고 있었대요. 지퍼 때문에. 이 옷은 당신 거예요.'],
     ],
   },
   {
-    id: 'snowkid', name: '눈사람 아이', role: '숨바꼭질 사흘째', map: '마을', place: '눈사람 마당', hidden: true, size: 0.76,
+    id: 'snowkid', name: '눈사람 아이', role: '숨바꼭질 사흘째', map: '마을', place: '동쪽 바닷가 숲 나무 사이', hidden: true, size: 0.76,
     look: { hat: 'npc_snowkid', outfit: 'npc_snowkid', face: 'blush' }, items: { head: '빨간 양동이', body: '퐁신 눈사람 옷' }, title: '숨바꼭질 챔피언',
     idle: '…….', idle2: '에취!',
     hello: ['…….', '……에취!', '아 들켰다! 사흘이나 버텼는데! 술래가 너예요?', '들켰으니까 이제 나랑 놀아야 돼요. 규칙이에요.'],
@@ -83,26 +83,26 @@ export const NPCS = [
       ['눈사람 2개 완성', 2, '개', '숨을 데가 모자라요. 눈사람 친구 둘만 만들어 줘요.', '우아, 이제 어디 숨었는지 모르겠죠?'],
       ["눈썰매 '힘껏 밀기' 거의 완벽하게 3번", 3, '번', "'출발!' 할 때 딱 맞춰서 밀기. 그거 세 번!", '슈웅! 너무 멋있어서 양동이 줄게요. 하나 더 있어요.'],
       ['눈사람 8개 완성', 8, '개', '눈사람 마을을 만들 거예요. 여덟 개!', '이 정도면 봄까지 안 들켜요.'],
-      ['거의 완벽하게 5번 연속', 5, '번', '이거 되면 인정. 완벽하게 밀기 다섯 번 연속!', '인정! 이 옷 입으면 이제 숨바꼭질 챔피언이에요.'],
+      ['거의 완벽하게 5번 연속', 5, '번', '이거 되면 인정. 완벽하게 밀기 다섯 번 연속!', '인정! 이 옷 입으면 이제 숨바꼭질 챔피언이에요.', '한 번 빗나가면 처음부터 다시 세요'],
     ],
   },
   {
-    id: 'star', name: '별 보는 사람', role: '전망대의 밤 손님', map: '마을', place: '꼭대기 전망대', hidden: true,
+    id: 'star', name: '별 보는 사람', role: '전망대의 밤 손님', map: '마을', place: '꼭대기 전망대 바람막이 뒤', hidden: true,
     look: { hat: 'npc_star', outfit: 'npc_star', face: 'dots' }, items: { head: '작은 천문대', body: '별자리 망토' }, title: '별을 세는 사람',
     idle: '만 삼백이십… 아, 어디까지 셌더라.',
     hello: ['여기까지 올라온 사람은 오랜만이에요.', '별을 세다 몇 조각 떨어뜨렸어요. 광장까지 굴러간 것 같은데.', '잔치에는 별을 가져가고 싶어요. 도와줄래요?'],
     quests: [
       ['별 조각 5개 줍기', 5, '개', '먼저 다섯 조각. 가까이 가면 반짝여요.', '따뜻하네요. 방금까지 누가 쥐고 있던 것처럼.'],
-      ['수수께끼 3곳 찾기', 3, '곳', '별이 떨어진 자리를 수수께끼로 적어 뒀어요. 세 군데예요.', '제 글씨를 알아보다니. 저도 가끔 못 읽는데.'],
+      ['수수께끼 3곳 찾기', 3, '곳', '별이 떨어진 자리를 수수께끼로 적어 뒀어요. 세 군데예요.', '제 글씨를 알아보다니. 저도 가끔 못 읽는데.', '답인 곳에 가서 잠깐 서 있으면 돼요'],
       ['별 조각 20개 줍기', 20, '개', '스무 조각이면 별자리 하나를 고칠 수 있어요.', '북두칠성이 다시 일곱 개예요. 천문대 하나 나눠 줄게요.'],
-      ['어려운 수수께끼 5곳', 5, '곳', '이번 건 어려워요. 저도 답을 잊은 게 하나 있어요.', '그래요, 거기였어요. 오래전에 제가 앉아 있던 자리.'],
+      ['어려운 수수께끼 5곳', 5, '곳', '이번 건 어려워요. 저도 답을 잊은 게 하나 있어요.', '그래요, 거기였어요. 오래전에 제가 앉아 있던 자리.', '답인 곳에 가서 잠깐 서 있으면 돼요'],
       ['다른 세 사람의 마지막 부탁 끝내기', 3, '명', '마지막 별은 하늘에 없어요. 세 사람의 가장 어려운 부탁 속에 있죠.', '다 셌어요. 마지막 별은 당신이었네요. 이 망토, 밤에 따뜻해요.'],
     ],
   },
 ];
 // 지금 게임에 나와 있는 사람 (서버 pingpong__npc_open과 같게 — 단계마다 늘어남)
-export const OPEN = ['baker', 'late', 'angler', 'butler'];
-// 진행 세기 (서버 161 pingpong__npc_rally·pingpong__npc_eval·pingpong__npc_fed와 같은 규칙 — 로컬 가짜 서버가 씀)
+export const OPEN = ['baker', 'late', 'angler', 'butler', 'penguin', 'snowkid', 'star'];
+// 진행 세기 (서버 161·163 pingpong__npc_rally·pingpong__npc_eval·pingpong__npc_fed와 같은 규칙 — 로컬 가짜 서버가 씀)
 export const NEON_LAP = 163.4; // 네온 노래 한 바퀴(초)
 export const goalOf = (id, step) => NPC[id]?.quests[step]?.[1] ?? null;
 export const rallyCount = (step, n, hits) => Math.min(goalOf('baker', step), step === 2 || step === 4 ? Math.max(n, hits) : n + hits); // ①②④ 합 · ③⑤ 한 랠리
@@ -119,5 +119,24 @@ export function fishCount(step, n, fish) { // fish = 부탁을 받은 뒤 잡은
 }
 // cats = [{ pts, touch(마지막으로 쓰다듬은 때) }] · at = 부탁을 받은 때. ②③④ 밥은 줄 때마다 하나씩 더함
 export const catCount = (step, n, cats, at) => Math.max(n, Math.min(goalOf('butler', step), step === 0 ? cats.filter((c) => c.touch >= at).length : step === 4 ? cats.filter((c) => c.pts >= PAL_PTS).length : n));
+// 🏔️ 마을 셋(163): 화면이 '했다'고 알리면 서버가 센다. DID = 단계마다 받는 소식 · GAP = 하나에 걸리는 최소 시간(초) — 서버 pingpong_npc_did와 같게
+export const DID = { penguin: ['dance', 'goal', 'song', 'goal', 'rush'], snowkid: ['sled', 'snowman', 'push', 'snowman', 'push'], star: ['piece', 'riddle', 'piece', 'riddle', null] };
+export const GAP = { dance: 1, goal: 3, song: 100, rush: 3, sled: 8, snowman: 25, push: 8, piece: 2, riddle: 3 };
+export const DID_OF = Object.fromEntries(Object.entries(DID).flatMap(([id, L]) => L.filter(Boolean).map((k) => [k, id])));
+export const PIECES_N = 36; // 별 조각 수 (starData.js)
+// r = { step, n, at(받은 때 ms), did(마지막 소식), got: [번호] } 를 고치고 → { status, took } (서버와 같은 규칙)
+export function didCount(id, r, kind, v, now) {
+  const g = goalOf(id, r.step); if (r.step >= 5 || !r.at || DID[id][r.step] !== kind) return { status: 'skip' };
+  if (r.n >= g) return { status: 'ok', took: 1 };
+  const fresh = !(r.did >= r.at), since = (now - (fresh ? r.at : r.did)) / 1000, gap = GAP[kind], late = (s) => ({ status: 'fast', wait: Math.max(1, Math.ceil(s)) });
+  if (fresh) r.got = [];
+  let took = 1;
+  if (kind === 'push' && v !== 1) { if (v !== 0) return { status: 'bad' }; if (r.step === 4) r.n = 0; return { status: 'ok', took: 0 }; } // 빗나감: 연속이면 처음부터
+  if (kind === 'rush') { if (!(v >= 1 && v <= g)) return { status: 'bad' }; const s = (now - r.at) / 1000; if (s < v * gap) return late(v * gap - s); r.n = Math.max(r.n, v); took = v; }
+  else if (kind === 'piece' || kind === 'riddle') { if (!(v >= 0 && v < (kind === 'piece' ? PIECES_N : g))) return { status: 'bad' }; if (r.got.includes(v)) return { status: 'ok', took: 1 }; if (since < gap) return late(gap - since); r.got.push(v); r.n = Math.min(g, r.got.length); }
+  else { if (!(v >= 1 && v <= 60) || ((kind === 'push' || kind === 'song') && v !== 1)) return { status: 'bad' }; if (since < gap) return late(gap - since); took = Math.min(v, Math.floor(since / gap)); r.n = Math.min(g, r.n + took); }
+  r.did = now; return { status: 'ok', took };
+}
+export const starCount = (n, others) => Math.max(n, Math.min(goalOf('star', 4), others)); // 별 ⑤ = 다른 단골 중 마지막 부탁까지 끝낸 사람 수 (전에 끝냈어도)
 export const NPC = Object.fromEntries(NPCS.map((n) => [n.id, n]));
 export const fmt = (n) => Number(n).toLocaleString('ko-KR');

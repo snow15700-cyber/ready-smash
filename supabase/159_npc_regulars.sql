@@ -1,5 +1,5 @@
 -- 159 🧭 숨은 단골들 1단계 — 김제빵·지각 대리의 단계별 부탁 (docs/dev/npc.md, 12/25 사용자 확정)
--- ⚠️ 현행 아님(P-06): pingpong__npc_open·pingpong__npc_goal·pingpong__npc_eval·pingpong__npc_json → 161번 (고칠 땐 그 번호 파일을)
+-- ⚠️ 현행 아님(P-06): pingpong__npc_open·pingpong__npc_goal·pingpong__npc_eval·pingpong__npc_json → 163번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 됨. 147·158 뒤 (147을 다시 실행하면 159도 다시).
 --  · 한 사람(NPC)마다 부탁 5개. 말을 걸어 '받은 뒤에 한 것'부터 셈. 다 하면 돌아가 말을 걸어 보상을 받고 다음 부탁.
 --  · 보상: 찾음 100(숨은 사람만) · ① 200 · ② 500+뽑기 3 · ③ 1000+5+머리 · ④ 1600+7+칭호 · ⑤ 2800+15+옷 — src/games/npc/data.js와 같게

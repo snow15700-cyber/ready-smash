@@ -95,7 +95,7 @@ html.quiet-m:not(#q) {
   #lobby :is(.lb-me, .lb-free, .lb-bottom, #pz-xmas-gift, .pz-top, .first-steps) { display: none; }
   body:not(.tt-watch) #lobby .pz-chat:not(.fish-chat) > :is(.pz-chat-row, .pz-say) { display: none; }
   .home-cover.outside :is(.hm-top, .hm-row, .hm-exit, .hm-out) { display: none; }
-  .home-cover:is(.door-cut, .editing) > #qhm, body.trip-on #qhm { visibility: hidden; }
+  .home-cover:is(.door-cut, .editing, .npc-talk) > #qhm, body.trip-on #qhm { visibility: hidden; }
   .home-cover:not(.outside) > #qhm { display: none; }
   #lobby.plaza-on { background: none; }
 

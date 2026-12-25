@@ -328,7 +328,7 @@ body.tt-back #lobby { visibility: hidden; } /* 고리가 덮는 동안 뒤에 �
 .hm-fade.warm { background: radial-gradient(circle at 50% 46%, #fde6b6 0, #fbdca2 45%, #f3c986 100%); }
 .hm-fade.snow { background: radial-gradient(circle at 50% 46%, #ffffff 0, #e6effd 42%, #bfd2f1 100%); }
 .hm-fade.soft { background: radial-gradient(circle at 50% 46%, #fffaf0 0, #fbeed6 55%, #f1dcb8 100%); }
-.home-cover.door-cut > :is(.hm-top, .hm-chat, .hm-help, .hm-out, .hm-near, .hm-exit, .hm-dance, .hm-emos, .hm-ppl, .hm-who, .hm-tt, .hm-snow, .hm-car, .hm-ride) { visibility: hidden; }
+.home-cover:is(.door-cut, .npc-talk) > :is(.hm-top, .hm-chat, .hm-help, .hm-out, .hm-near, .hm-exit, .hm-dance, .hm-emos, .hm-ppl, .hm-who, .hm-tt, .hm-snow, .hm-car, .hm-ride) { visibility: hidden; }
 .hm-near.note { color: #fff; background: rgba(28,38,66,.72); box-shadow: none; cursor: default; font-weight: 600; font-size: 15px; height: 42px; pointer-events: none; }
 /* 🚗 내 차 운전 (village.md 26장): 가까이 가면 [내 차 타기] · 운전 중 = 빠르기 + 단추 줄 */
 .hm-car { position: absolute; left: 50%; bottom: calc(max(26px, env(safe-area-inset-bottom)) + 34px); transform: translateX(-50%); display: none; align-items: center; gap: 8px; white-space: nowrap; }

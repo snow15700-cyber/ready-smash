@@ -30,7 +30,7 @@ export function createSparks(scene) {
   };
 }
 
-// o = { scene, trails(), myId(), name(id), send(m), lead(), guard(x, z) → 그 둘레에 다른 사람이 있나, me() → { on(얼음 위), x, z, v }, height() → 화면 높이 px, onGoal(이름, km/h) }
+// o = { scene, trails(), myId(), name(id), send(m), lead(), guard(x, z) → 그 둘레에 다른 사람이 있나, me() → { on(얼음 위), x, z, v }, height() → 화면 높이 px, onGoal(이름, km/h), onMine()(내가 넣음) }
 export function createPuckPlay(o) {
   const p = { x: PUCK.start[0], z: PUCK.start[1], vx: 0, vz: 0 }, S = { n: 0, by: null, goal: 0 };
   let at = performance.now(), hitT = -1e9, back = 0, netT = 0, pend = null, ox = 0, oz = 0, was = null, bang = 0, roll = 0; const later = [];
@@ -59,7 +59,7 @@ export function createPuckPlay(o) {
     party(side, now / 1000); playCrowd('roar', 1, null, 4); o.onGoal(o.name(by), Math.round(speed * 3.6));
   }
   const center = () => { [p.x, p.z] = PUCK.start; p.vx = p.vz = 0; S.goal = 0; back = netT = 0; pend = null; ox = oz = 0; };
-  const declare = (side, speed, t) => { pend = null; S.n++; say({ g: side, s: Math.round(speed * 100), t: Math.round(t) }); score(side, S.by, speed, t); };
+  const declare = (side, speed, t) => { pend = null; S.n++; say({ g: side, s: Math.round(speed * 100), t: Math.round(t) }); score(side, S.by, speed, t); if (S.by === o.myId()) o.onMine?.(); };
   const say = (extra) => o.send({ k: 'pk', n: S.n, ...packPuck(p), ...extra });
 
   // 때(ms) t까지 굴림. me = 내 몸(있으면 부딪힘까지)

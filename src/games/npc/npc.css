@@ -56,6 +56,10 @@
 .nb-steps .num { font-size: 19px; color: var(--dim); font-variant-numeric: tabular-nums; }
 .nb-steps strong { font-size: 19px; font-weight: 600; }
 .nb-steps small { display: block; margin-top: 5px; font-size: 15px; color: var(--dim); }
+.nb-riddle { grid-column: 2 / -1; list-style: none; margin: 2px 0 8px; padding: 0; display: grid; gap: 8px; }
+.nb-steps .nb-riddle li { display: block; min-height: 0; padding: 0 0 0 12px; border: 0; border-left: 2px solid var(--line); font-size: 16px; line-height: 1.5; color: var(--c2); }
+.nb-steps .nb-riddle li.ok { color: var(--dim); border-left-color: var(--gold); }
+.nb-riddle b { margin-left: 8px; font-weight: 600; color: var(--gold); }
 .nb-steps p { font-size: 15px; line-height: 1.45; text-align: right; color: var(--dim); }
 .nb-steps .now .num { color: var(--gold); }
 .nb-steps .now p { color: var(--c2); }

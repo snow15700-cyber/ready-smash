@@ -323,6 +323,13 @@ function takeNpc(r) {
   return r || { status: 'error' };
 }
 const npcCall = async (act, id) => (account.loggedIn ? takeNpc(await call('pingpong_npc_' + act, { p_token: token(), ...(id ? { p_npc: id } : {}) })) : { status: 'guest' });
+// 163 🏔️ 마을 단골의 부탁: 방금 한 일 알리기 (games/npc/did.js) → { status, id, step, n, goal, took, got } · 'fast' = 너무 빠름(wait초 뒤 다시)
+export async function npcDidCall(kind, v) {
+  if (!account.loggedIn) return { status: 'guest' };
+  const r = (await call('pingpong_npc_did', { p_token: token(), p_kind: kind, p_n: v })) || { status: 'error' }, m = account.npc?.[r.id];
+  if (r.status === 'ok' && m && m.step === r.step) Object.assign(m, { n: r.n, goal: r.goal, got: r.got });
+  return r;
+}
 // 부탁을 받았고 아직 덜 했으면 진행을 다시 셈 (잡기·밥 주기·쓰다듬기 뒤)
 const npcSync = (id) => { const m = account.npc?.[id]; if (m?.on && m.n < m.goal) npcMe(); };
 export const npcMe = () => npcCall('me'), npcMeet = (id) => npcCall('meet', id), npcTake = (id) => npcCall('take', id), npcClaim = (id) => npcCall('claim', id);

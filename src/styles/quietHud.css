@@ -121,7 +121,7 @@ html.quiet-hud .home-cover.outside .hm-help.qh-old { opacity: 0; }
 html.quiet-hud .home-cover.outside:has(.hm-chat .pz-qbar:not(.hidden)) :is(.hm-help, .hm-near, .hm-dance) { visibility: hidden; } /* 채팅 줄을 연 동안은 비켜 줌 */
 html.quiet-hud .home-cover.outside :is(.hm-emos, .hm-ppl, .hm-who) { left: calc(54px * var(--qh-s)); top: calc(140px * var(--qh-s)); }
 html.quiet-hud .home-cover.outside .hm-chat { zoom: var(--ui-scale); left: 50%; bottom: var(--qh-b); transform: translateX(-50%); align-items: center; }
-html.quiet-hud .home-cover.door-cut > #qh, html.quiet-hud .home-cover.editing > #qh { visibility: hidden; }
+html.quiet-hud .home-cover:is(.door-cut, .npc-talk) > #qh, html.quiet-hud .home-cover.editing > #qh { visibility: hidden; }
 
 /* ── ⚡ 빠른 매치 판: 동그라미 왼쪽에 글만 (낚시·09시에선 예전 그대로) ── */
 html.qh-on #qm { zoom: var(--qh-s) !important; left: auto; top: auto; right: 176px; bottom: 46px; width: auto; max-width: 560px; color: var(--qh-c); }
