@@ -71,6 +71,9 @@ export const SPOTS = {
   view: { x: 0, z: -120, name: '전망대' },
   snow: { x: 24, z: 46, rot: Math.atan2(-24, -46), name: '눈사람 마당' }, // 앞(+z) = 호수 쪽
 };
+// 🏓 쉼터 탁구대 가운데 (쉼터 틀 [x, z] = spots.js가 짓는 자리 · 마을 좌표 = 다가가면 단추, 31장)
+export const PARK_TT = [-2.7, 0.3];
+export const PARK_TABLE = (() => { const s = SPOTS.park, c = Math.cos(s.rot), n = Math.sin(s.rot), [x, z] = PARK_TT; return [s.x + x * c + z * n, s.z - x * n + z * c]; })();
 // 🅿️ 집 없는 사람·손님이 차를 세우는 작은 주차장 (마을 문 안쪽 서쪽, 26장 2단계): 틀 +z = 광장 길 쪽 · slot = 내 차 칸(차고 틀처럼 차는 x −0.3), gar = 내려서 서는 곳
 export const PARKING = { x: -9.6, z: 40.6, rot: 90 * D, w: 6.6, z0: -1.7, z1: 5, slot: [-1.25, 0.5], gar: [0.1, 1.4] };
 // 🛋️🏢 마을 가게 (30장, ✅ 12/25 사용자: A안 = 마을 입구 양옆): 틀 = 앞벽 가운데, 앞(+z) = 호수 쪽 · door = 문 가운데 [x, z] · stand = 문 앞에 서는 곳 [x, z] · bays = 튀어나온 진열창(걷기 막기) · extra = 화분·알림판
