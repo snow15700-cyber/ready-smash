@@ -57,6 +57,7 @@ html.quiet-hud { --qh-c: #efe0c2; --qh-c2: #eadfca; --qh-gold: #ffd48a; --qh-sh:
 #qh:not([data-page]) .qh-menu { display: none; }
 #qh:not([data-page='']) :is(.qh-get, .qh-play) { visibility: hidden; }
 #qh:not([data-page]) :is(.qh-get, .qh-play) { visibility: visible; }
+body.trip-on #qh :is(.qh-get, .qh-play) { visibility: hidden !important; } /* 차로 드나드는 장면·강화 창(home.css의 trip-on)에선 이 둘도 숨김 */
 #qh .qh-list button { display: block; width: fit-content; margin-left: auto; font-size: 25px; line-height: 50px; white-space: nowrap; }
 #qh .qh-list i { margin-left: 14px; }
 #qh .qh-list button:hover { color: #fff3d8; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 8px; }

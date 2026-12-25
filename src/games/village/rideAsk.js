@@ -1,4 +1,4 @@
-// 🚗 광장에서 같이 출발하기 (docs/dev/village.md 26-13의 4-2): 섬 차고를 누르면 6m 안의 사람에게 '○○의 차를 탈까요?'를 묻고, 운전자가 [출발]을 누를 때까지 기다렸다가 탄 사람과 함께 떠남
+// 🚗 광장에서 같이 출발하기 (docs/dev/village.md 26-13의 4-2): 섬 전시대에서 [겨울 마을 출발]을 누르면 6m 안의 사람에게 '○○의 차를 탈까요?'를 묻고, 운전자가 [출발]을 누를 때까지 기다렸다가 탄 사람과 함께 떠남
 //  광장 채널 메시지 'ride': 운전자 { a:'ask', to:[id…], c: 차, l:[[탄 사람, 자리]…] }(처음 · 탄 사람이 바뀔 때 · 늦게 온 사람 · BEAT마다) → 받은 사람 { a:'y' 탐 | 'n' 거절 | 'o' 내림, to: 운전자 }
 //   → 운전자 { a:'go', to, l, n: 마을 번호, c } · { a:'x', to } 그만둠. 누가 탔는지는 운전자의 l이 기준(남은 자리 = 차 자리 − l)
 import { HOME_CAR } from '../home/homeCars.js';
@@ -56,7 +56,7 @@ export function createRideAsk(o) {
       const p = o.person(got.from), me = o.myId();
       if (!p || now() - got.beat > LOST) { shut('🚗 차가 떠나지 않았어요'); return; }
       if (!o.can()) { shut(); return; }
-      if (!o.close(KEEP_R)) { shut('🚗 차고에서 멀어져서 차에서 내렸어요'); return; }
+      if (!o.close(KEEP_R)) { shut('🚗 전시대에서 멀어져서 차에서 내렸어요'); return; }
       const free = Math.max(0, o.seats(got.c) - got.l.filter((e) => e[0] !== me).length - (got.want ? 1 : 0)), n = `<b>${o.esc(p.nick || '친구')}</b>`;
       if (got.want) show(`<p>✅ ${n}의 차에 탔어요! 출발을 기다려요</p>${carLine(got.c, free)}<div><button type="button" class="small" data-r="o">🚪 내리기</button></div>`, press);
       else show(`<p>🚗 ${n}의 차를 탈까요?</p>${carLine(got.c, free)}<div><button type="button" class="big" data-r="y"${free ? '' : ' disabled'}>${free ? '🚗 탈래요' : '자리가 꽉 찼어요'}</button><button type="button" class="small" data-r="n">🙏 다음에</button></div>`, press);
@@ -87,7 +87,7 @@ export function createRideAsk(o) {
   return {
     // 운전자: 기다림 → [출발] { l: [[id, 자리]…], asked: 소식을 기다리는 사람들 } | null(그만둠) · 근처에 아무도 없으면 바로
     gather(c) {
-      if (mine) { finish(true); return Promise.resolve(null); } // 차고를 또 누름 = [출발]
+      if (mine) { finish(true); return Promise.resolve(null); } // 또 고름 = [출발]
       shut(); if (!o.near(ASK_R).length) return Promise.resolve({ l: [], asked: [] });
       return new Promise((ok) => { mine = { c, seats: o.seats(c), ok, beat: now(), ans: new Map(), nick: new Map(), at: new Map() }; run(); }); // 처음 묻기 = 첫 watch()
     },

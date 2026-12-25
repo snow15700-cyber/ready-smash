@@ -1,5 +1,5 @@
 // 🎥 광장에서 차로 떠날 때 카메라 (docs/dev/village.md 26-14): 타도 보던 시점 그대로 → 차가 유턴하기 시작하면 같이 움직여 → 유턴이 끝날 때 차 뒤
-//  · 유턴 중에는 차 꽁무니를 바로 쫓지 않음(시작할 때 차 뒤 = 차고 안) → '다 돈 뒤의 차 뒤'(늘 동쪽)로, 차를 가로지르지 않게 차 둘레를 돌아서 감
+//  · 유턴 중에는 차 꽁무니를 바로 쫓지 않음(시작할 때 차 뒤 = 전시대 뒤쪽) → '다 돈 뒤의 차 뒤'(늘 동쪽)로, 차를 가로지르지 않게 차 둘레를 돌아서 감
 //  · 예외: 1인칭·많이 확대 = 보던 쪽 그대로 뒤로 물러남 · 차고가 화면 밖 = 자리는 그대로, 고개만 돌림 · 차고에 가려 안 보임 = 길 건너 자리
 import * as THREE from 'three';
 import { adiff } from './roadNet.js';
@@ -11,7 +11,7 @@ export function leaveCam(cam, from, me, g) {
   const pos = from.pos.clone(), look = from.look.clone(), [dx, dz] = g.door, v = new THREE.Vector3(), eye = new THREE.Vector3(), aim = new THREE.Vector3();
   const dir = look.clone().sub(pos).setY(0); if (dir.lengthSq() < 1e-6) dir.set(-1, 0, 0); dir.normalize();
   if (Math.hypot(pos.x - me[0], pos.y - 1.1, pos.z - me[1]) < NEAR) { const p = clamp(Math.asin(clamp((pos.y - look.y) / (pos.distanceTo(look) || 1), -1, 1)), 0.32, 0.8); look.set(me[0], 1.1, me[1]); pos.copy(look).addScaledVector(dir, -BACK * Math.cos(p)); pos.y += BACK * Math.sin(p); }
-  if (pos.x < dx && Math.abs(pos.z - dz) < 3.6) { pos.set(...g.eye); look.set(dx, 0.9, dz); } // 차고 뒤·지붕 위
+  if (pos.x < dx && Math.abs(pos.z - dz) < 3.6) { pos.set(...g.eye); look.set(dx, 0.9, dz); } // 전시대 뒤
   else { // 셔터와 도는 자리가 화면에 다 들어오나
     const c = cam.clone(); c.position.copy(pos); c.lookAt(look); c.updateMatrixWorld(true);
     if ([[dx, dz], [dx + 3, dz]].some(([x, z]) => { v.set(x, 0.8, z).project(c); return v.z > 1 || Math.abs(v.x) > 0.9 || Math.abs(v.y) > 0.9; })) look.set(dx + 1.5, 0.9, dz);

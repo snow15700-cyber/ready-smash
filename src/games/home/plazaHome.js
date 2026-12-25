@@ -30,7 +30,7 @@ import { cleanCatGoal, packCatGoal } from './homeCat.js';
 import { myPhrase, phraseText } from '../../ui/plazaChat.js';
 import { logSay } from '../../ui/plazaLog.js';
 import { addon, addons, plazaApi, registerAddon } from '../../ui/plazaAddons.js';
-import { ISLAND_BUILDINGS, toWorld } from '../../campusLayout.js';
+import { ISLAND_SHOW } from '../../campusLayout.js';
 import { watchIcons } from '../../emojiIcons.js';
 import { HOUSE_PLANS } from './plans.js';
 import { FURN_MAX, SIZE_NAME, HOME_OPEN, HOME_CLOSED_MSG, TANK_CAP, PHOTO_CAP } from './rules.js';
@@ -54,7 +54,7 @@ import { villagePlace } from '../village/placeName.js';
 import { createShelterPlay } from '../village/shelterPlay.js';
 import { isVt, vtN, vtOf } from '../../tableIds.js';
 import { farLights } from '../village/farLights.js';
-import { setIslandCar } from '../../campusIsland.js';
+import { openShowChoice } from '../carup/plazaCarup.js';
 
 // 🏆 6단계 전시 가구가 그릴 기록 (furnitureShow.js) — 내 집 = 내 기록 · 🚪 친구 집(visit) = 주인 화면이 보낸 기록(vis.home.sh)
 const ownedPaddles = () => [...(account.shop?.owned || [])].filter(isPaddle);
@@ -180,7 +180,7 @@ export async function showReady(ids) {
   if (jobs.length) await Promise.race([Promise.allSettled(jobs), wait(2500)]);
 }
 
-export const GARAGE_FRONT = toWorld(ISLAND_BUILDINGS.garage, 0, 3.4); // 섬 차고 셔터 앞 돌길 (나올 때 서는 곳)
+export const GARAGE_FRONT = ISLAND_SHOW.front; // 섬 강화 전시대 앞 (나올 때 서는 곳)
 // 🔑 들어가기 화면 (12/20 사용자: 문 막 → '금 열쇠' · 시안 /home-enter-mock.html ①): 열쇠가 구멍에 들어가 흔들리는 동안 막 뒤에서 모두 불러옴
 //  핀 5개 = 가구 그림 · 고양이 · 집 짓기 · 마을 짓기 · 그림 준비 → 다 되면 '찰칵' 돌고 열쇠 구멍 모양으로 집이 열림. 움직임은 CSS만(무거운 계산 중에도 부드럽게)
 const KEY_STEPS = ['가구 그림 준비', '고양이 데려오기', '집 짓기', '마을 짓기', '그림 준비'];
@@ -1418,7 +1418,7 @@ const chatHost = () => ({
 });
 const sayGot = new Map(), petGot = new Map();
 
-// car = 🚗 섬 차고에서 차로 (village.md 26장 2단계): 다리를 건너 마을 길에서 운전 시작 · 단추([🏠 내 집]·[🏘️ 마을 가기])는 바로 집 안·마을 길
+// car = 🚗 섬 전시대에서 차로 (village.md 26장 2단계): 다리를 건너 마을 길에서 운전 시작 · 단추([🏠 내 집]·[🏘️ 마을 가기])는 바로 집 안·마을 길
 async function enter(car = false) {
   if (inHome || moving || trip) return;
   const since = performance.now(); car = car === true && FAR_ON;
@@ -1455,7 +1455,7 @@ async function walkIn(car = false, since = performance.now()) {
 // 👥 광장에서 친구와 같이 출발 (village.md 26-13의 4-2, village/rideAsk.js): 차고 앞 6m 안의 사람에게 묻고 → 운전자가 [출발] → 같은 마을 번호로 · 저마다 자기 화면에서 같은 장면
 const lookOf = (id) => plazaApi.people?.().get(id)?.look || {}, inTrip = new Set(); // inTrip = 차에 탄 친구들 (광장에 서 있는 모습은 숨김)
 const rideFree = () => HOME_OPEN && FAR_ON && !inHome && !moving && !trip && !busyWhy() && !plazaApi.seat?.(), canRide = () => rideFree() && !document.hidden;
-const garageFar = () => { const p = plazaApi.pos(); return Math.hypot(p[0] - GARAGE_FRONT[0], p[1] - GARAGE_FRONT[1]); }; // 내가 차고 앞에서 떨어진 m
+const garageFar = () => { const p = plazaApi.pos(); return Math.hypot(p[0] - GARAGE_FRONT[0], p[1] - GARAGE_FRONT[1]); }; // 내가 전시대 앞에서 떨어진 m
 const nearGarage = (r) => [...(plazaApi.people?.().values() || [])].filter((p) => { if (p.hid || p.seat || !p.w || addons().some((a) => a.away?.(p))) return false; const q = posAt(p.w, Date.now()); return Math.hypot(q[0] - GARAGE_FRONT[0], q[1] - GARAGE_FRONT[1]) < r; }).map((p) => ({ id: p.id, nick: p.nick }));
 const rideAsk = createRideAsk({
   myId: () => plazaApi.myId?.() || '', person: (id) => plazaApi.people?.().get(id) || null, near: nearGarage, close: (r) => garageFar() < r, seats: carSeats, send: (m) => plazaApi.send(m), can: canRide, say: (t) => hud.toast(t, 2200), esc,
@@ -1660,7 +1660,7 @@ async function leave(quiet = false, stay = false, car = false, ride = null) { //
   const model = mode === 'model'; villBack = null;
   mode = 'own';
   const mod = car && !stay ? await import('../village/plazaDrive.js').catch(() => null) : null;
-  if (!stay) plazaApi.jump?.(mod ? mod.homeSpot(seat).p : model ? REALTY_FRONT : GARAGE_FRONT); // 내 집 = 섬 차고 앞 · 모델 하우스 = 부동산 진열창 앞 (카메라도 거기로)
+  if (!stay) plazaApi.jump?.(mod ? mod.homeSpot(seat).p : model ? REALTY_FRONT : GARAGE_FRONT); // 내 집 = 섬 전시대 앞 · 모델 하우스 = 부동산 진열창 앞 (카메라도 거기로)
   keyStep(3);
   plazaApi.sendInfo?.();
   if (stay) { cover.classList.remove('on', 'key-shut', 'key-done', 'fade-out', 'to-plaza'); stormOff(cover); moving = false; return; } // ⚡ 다른 화면이 바로 가져감 — 기다리지 않음
@@ -1680,7 +1680,7 @@ async function leave(quiet = false, stay = false, car = false, ride = null) { //
   moving = false;
   if (why === 'cut') return;
   if (model && !stay) { if (!quiet) addon('realty')?.reopen?.(modelId); } // 부동산 창을 그 집으로 다시 열기
-  else if (!quiet) hud.toast('🏓 광장으로 나왔어요 · 섬 차고 앞', 1800);
+  else if (!quiet) hud.toast('🏓 광장으로 나왔어요 · 섬 전시대 앞', 1800);
 }
 
 // 광장 왼쪽 아래 버튼: 집이 있으면 '🏠 내 집' · 손님·집 없는 사람은 '🏘️ 마을 가기' (12/22 사용자)
@@ -1721,10 +1721,8 @@ async function farTick() {
 }
 if (FAR_ON) setInterval(farTick, 3000);
 
-let isleCar = '';
 function frame() {
   trip?.frame();
-  { const c = (account.loggedIn && account.home?.house && account.home.car) || 'roadster'; if (c !== isleCar && HOME_OPEN && !trip) setIslandCar(isleCar = c); } // 🚗 섬 차고에 세운 차 = 내 차
   // 로그인한 사람은 집이 있는지 한 번 알아 둠 (버튼 글자 — 안 되면 30초 뒤 다시)
   if (HOME_OPEN && account.loggedIn && !account.home && !homeLoad.busy && performance.now() - homeLoad.at > 30000) {
     homeLoad.busy = true; homeLoad.at = performance.now();
@@ -1760,7 +1758,7 @@ registerAddon({
   whoRow: (p) => (p.wt ? { where: '👀 마을 탁구 쉼터에서 관전 중' } : p.hm === 1 ? homeRow(p)
     : p.vo ? { where: VO[p.vo] } : p.hm === 2 ? { where: '🏡 모델 하우스 구경 중' } : p.hm === 3 ? { where: '🚪 친구 집에 놀러 감' } : null),
   visit, toVillage,
-  spots: { garage: () => (HOME_OPEN ? plazaApi.walkNear(GARAGE_FRONT, () => enter(true)) : hud.toast(HOME_CLOSED_MSG, 2200)) }, // 🚗 섬 차고 누르기 = 차 타고 마을로 (12/23 사용자, 26장) · 집이 없으면 기본 로드스터로
+  spots: { garage: () => (HOME_OPEN ? plazaApi.walkNear(GARAGE_FRONT, () => openShowChoice(() => enter(true))) : hud.toast(HOME_CLOSED_MSG, 2200)) }, // 🚗 섬 전시대 누르기 = [차 강화하기]·[겨울 마을 출발] 고르는 창 (12/25 사용자, carup.md) → 출발 = 차 타고 마을로 (26장) · 집이 없으면 기본 로드스터로
   takesOver: () => !!trip, noWalk: () => !!trip || shelter.joining,
   yieldTo: () => { // ⚡ 빠른 매치 GO 등 다른 일이 화면을 가져갈 때
     cutAt = performance.now(); rideAsk.cancel(); trip?.cut();

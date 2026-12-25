@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { addBox, std } from './arena-kit.js';
 import { buildCampus } from './campusBuild.js';
 import { fillProps } from './campusModels.js';
-import { ISLAND, ISLAND_BRIDGES, ISLAND_BUILDINGS, onIsland, onIslandBridge } from './campusLayout.js';
+import { ISLAND, ISLAND_BRIDGES, ISLAND_BUILDINGS, ISLAND_SHOW, onIsland, onIslandBridge } from './campusLayout.js';
 import { ISLAND_LAMPS } from './campusIsland.js';
 import { ARMS, CLIFF, BF_BOAT, BF_DOCK, SEA_Y, onBfDock, BOARD, CAT_NOOK, DECK, FOUNTAIN, heightAt, KIM_SPOT, LIGHTHOUSES, MARKET, onPier, PARKING, PIER, PLANTERS, SHOP_SPOTS, STAIRS, SPAWN, SPOTS, TABLE_SPOTS, toWorld } from './campusLayout.js';
 import { DECK_TELE_Z } from './campusProps.js';
@@ -68,7 +68,9 @@ const HB = ISLAND_BUILDINGS, circ = ([x, z], r) => ({ x, z, r });
 const ISLAND_BLOCKS = [
   ...islandBlocks(),
   ...(FAR_ON ? [flat(ISLAND.x0 - 1, ISLAND.x0 + 0.75, FAR_ROAD.z - 2.8, FAR_ROAD.z + 2.8)] : []), // 🚧 겨울 마을 다리 입구 차단기 (못 들어감)
-  box(HB.garage, -2.75, 1.95, -2.45, 2.35), // 🚗 차고 (옆 화단까지 — 앞 돌길은 밟음)
+  circ([ISLAND_SHOW.x, ISLAND_SHOW.z], ISLAND_SHOW.r + 0.1), // 🚗 강화 전시대 가운데 자리
+  flat(-60.4, -56.7, -9.1, -0.95), // 전시대 뒤 상위 3대
+  flat(-53.7, -52.45, -9.1, -7.75), // 공구함·타이어
   box(HB.realestate, -2.55, 2.5, -2.1, 2.8), // 🏢 부동산 (진열창 앞 꽃 상자까지 — 옆(+x) 문 앞은 열림)
   circ(toWorld(HB.realestate, -2.1, 3.85), 1.05), // 부동산 앞 탁구 원탁·의자
   circ(toWorld(HB.realestate, 2.85, 2.1), 0.35), // 문 옆 나무 의자
@@ -91,7 +93,6 @@ function snapIsland([x, z]) {
 }
 for (const o of ISLAND_BLOCKS) o.west = true; // plazaView.js planWalk: 광장 안 길 찾기에서는 이 모서리들을 안 봄
 const ISLAND_CAM = [ // 카메라 막기 (지붕 꼭대기 — 부동산은 열쇠·굴뚝까지)
-  box(HB.garage, -2.0, 2.0, -2.5, 2.4, { y1: 3.2 }),
   box(HB.realestate, -2.7, 2.7, -2.4, 2.4, { y1: 5.4 }),
   box(HB.furniture, -3.6, 3.6, -2.5, 2.5, { y1: 4.9 }),
 ];
@@ -182,7 +183,8 @@ export const PLAZA = {
     { id: 'market', x: MARKET.x, z: MARKET.z, y: PIER.y, yaw: 0, box: [-MARKET.w / 2, MARKET.w / 2, -MARKET.d / 2, MARKET.d / 2 + 0.6, 4.3], door: MARKET.door }, // 🍣 횟집 (지붕 초밥을 눌러도) (낚시 14장 1b) — 문 앞으로 걸어가 횟집 창
     { id: 'bfboat', x: BF_BOAT.x, z: BF_BOAT.z, y: SEA_Y, yaw: BF_BOAT.yaw, box: [-5.7, 5.7, -1.8, 1.8, 7] }, // 🐋 대어잡이 배 → 부두로 걸어가 배에 타기 (src/games/bigfish/plazaCrew.js)
     { id: 'furniture', ...HB.furniture, box: [-3.45, 3.45, -2.4, 2.9, 4.9] }, // 🛋️ 서쪽 섬 가구점 → 가구점 창 (src/games/home/plazaFurn.js, home.md 3단계)
-    { id: 'garage', ...HB.garage, box: [-1.9, 1.95, -2.45, 2.35, 4.9] }, // 🚗 서쪽 섬 차고(위 안내 상자까지) → 차로 겨울 마을 (src/games/home/plazaHome.js · garageSign.js)
+    { id: 'garage', x: ISLAND_SHOW.x, z: ISLAND_SHOW.z, yaw: 0, box: [-2.1, 2.1, -2.1, 2.1, 4.7], round: [2.1, 4.7] }, // 🚗 서쪽 섬 강화 전시대(위 안내 상자까지) → 강화·겨울 마을 고르는 창 (src/games/home/plazaHome.js · carup/plazaCarup.js)
+    { id: 'garage', x: ISLAND_SHOW.rear[0].x, z: ISLAND_SHOW.z, yaw: 0, box: [-1.6, 1.6, -4.05, 4.05, 2.9] }, // 전시대 뒤 상위 3대도
     { id: 'realestate', ...HB.realestate, box: [-2.7, 2.7, -2.4, 2.9, 5.4] }, // 🏢 서쪽 섬 부동산 (지붕 금 열쇠까지) → 집 사기 창 (src/games/home/plazaRealty.js, home.md 7단계)
     { id: 'market', x: BOARD.x, z: BOARD.z, y: PIER.y, yaw: 0, box: [-BOARD.w / 2, BOARD.w / 2, -0.3, 0.3, 2.1], door: MARKET.door }, // 📈 시세 칠판도 같은 창
   ],
