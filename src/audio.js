@@ -1290,6 +1290,13 @@ export function playDoor(open, bell = false) {
   tick(out, t + 0.04, 520, 1.4, 0.05, 0.09); if (!bell) { mode(out, t + 0.05, 156, 0.03, 0.12); return; }
   for (const [d, a] of [[0.12, 1], [0.27, 0.7], [0.44, 0.4]]) for (const [f, k, l] of [[2349, 0.03, 0.2], [3729, 0.014, 0.12], [6100, 0.006, 0.06]]) mode(out, t + d, f * (d > 0.2 && d < 0.4 ? 1.122 : 1), k * a, l);
 }
+// 🎁 가구 상자 (cutscene.md 4-5장): '쿵' → 리본 '사락' → 뚜껑 '뽁!' (때 = giftBox.js 숫자)
+export function playBox() {
+  if (!ctx) return;
+  const t = at(), out = chain(t, null, 0.35), a = t + 0.17, b = t + 0.42;
+  mode(out, a, 92, 0.2, 0.07, 0.6); tick(out, a, 360, 1.1, 0.16, 0.03); tick(out, t + 0.27, 3400, 1.2, 0.05, 0.05);
+  mode(out, b, 520, 0.1, 0.035, -0.45); tick(out, b, 1500, 1.5, 0.08, 0.012); [1047, 1319, 1568].forEach((f, i) => mode(out, b + 0.07 + i * 0.055, f, 0.045, 0.16));
+}
 // 🚗 09시 '지각이다!' (cutscene.md 4-4장): alarm = 자명종 '따르르릉' · skid = 타이어 '끼이익'
 export function playLate(kind) {
   if (!ctx) return;

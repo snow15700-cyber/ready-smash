@@ -8,11 +8,12 @@ import { watchIcons } from '../../emojiIcons.js';
 import { account, buyFurn, loadFurn, loadShop } from '../../account.js';
 import { renderMe } from '../../ui/login.js';
 import { hud } from '../../ui/hud.js';
-import { playUI } from '../../audio.js';
+import { playBox, playUI } from '../../audio.js';
 import { FURNITURE } from './furniture.js';
 import { FURN_MAX, FURN_PRICE, STARTER, SETS, SURF_PRICE } from './rules.js';
 import { FURN_CATS, furnThumb } from './furnCats.js';
 import { WALLPAPERS, FLOORS } from './surfaces.js';
+import { createGift } from './giftBox.js';
 import { aim, buildFor, disposeTree, makeStage, shootOne } from './furnStage.js';
 
 const css = `
@@ -152,7 +153,9 @@ function shootNext() {
   for (const img of el.querySelectorAll(`.card[data-id="${id}"] img`)) img.src = thumbs[id];
   if (shown) aim(st.cam, shown);
 }
+let gift = null, lastT = 0; // 🎁 산 순간 상자 (giftBox.js)
 function show(id) {
+  gift?.end();
   if (shown) { st.scene.remove(shown.root); disposeTree(shown.root); }
   shown = buildFor(id);
   st.scene.add(shown.root); aim(st.cam, shown);
@@ -168,6 +171,7 @@ function loop(t) {
     if (yaw > -0.2) { yaw = -0.2; swingDir = -1; } else if (yaw < -1.25) { yaw = -1.25; swingDir = 1; }
   }
   shown.root.rotation.y = yaw;
+  gift?.tick(Math.min(0.1, (t - lastT) / 1000), yaw); lastT = t;
   ren.render(st.scene, st.cam);
 }
 function startView() {
@@ -184,6 +188,7 @@ function startView() {
   raf = requestAnimationFrame(loop);
 }
 function stopView() {
+  gift?.end();
   cancelAnimationFrame(raf); raf = 0;
   if (shown) { st.scene.remove(shown.root); disposeTree(shown.root); shown = null; }
 }
@@ -283,7 +288,7 @@ async function onBuy() {
   const id = cur, r = await buyFurn(id);
   busy = false;
   if (r.status === 'ok') {
-    playUI('coin'); renderMe(); bought++; again = isPack(id) || isSurf(id) ? null : id;
+    playUI('coin'); renderMe(); bought++; if (raf && shown && cur === id) { (gift ||= createGift()).start(st.scene, shown); playBox(); } again = isPack(id) || isSurf(id) ? null : id;
     hud.toast(isPack(id) ? `${PACKS[id].name} — 가구 ${PACKS[id].items.length}개가 들어왔어요!` : isSurf(id) ? `${surfById[id].kind === 'w' ? '🎨' : '🪵'} ${surfById[id].name}을(를) 샀어요! 모든 방에 쓸 수 있어요` : `🛋️ ${byId[id].name.replace(/ · .*/, '')}을(를) 샀어요! (가진 ${r.furn?.[id] || 1}개)`, 2600);
   } else if (r.status === 'coins') { hud.toast(`🪙 코인이 모자라요 (${fmt(r.price)}코인)`, 2200); if (account.player && Number.isFinite(r.coins)) account.player.coins = r.coins; }
   else if (r.status === 'had' && isSurf(id)) { hud.toast('🎨 이미 가지고 있어요', 2000); if (account.furn) account.furn.furn[id] = 1; }

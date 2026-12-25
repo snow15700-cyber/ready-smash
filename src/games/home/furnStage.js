@@ -34,10 +34,11 @@ function buildOne(id) {
   const r = Math.max(0.55, Math.hypot(it.w, it.d || 0.5) / 2 + 0.25);
   const base = new THREE.Mesh(new THREE.CylinderGeometry(r, r + 0.04, 0.08, 40), toon(0xf8efdf)); base.position.y = -0.04; g.add(base);
   const f = makeFurniture(id);
-  if (it.hang) { base.visible = false; g.add(f); return { root: g, span: 1.3, cy: 2.0 }; } // 천장 등: 공 둘레만
+  if (it.hang) { base.visible = false; g.add(f); return { root: g, span: 1.3, cy: 2.0, item: f, size: [0.8, 0.8, 0.8], base: 1.6, pivot: 2.0 }; } // 천장 등: 공 둘레만
   if (it.wall) { wall(g, [-0.55, -0.06], [0.55, -0.06], { h: 1.3, paint: COL.cream }); f.position.set(0, 0.68, 0.02); }
   g.add(f);
-  return { root: g, span: Math.max(it.w, it.d || 0.3, it.wall ? 1.3 : it.h) + 0.5, cy: it.wall ? 0.68 : Math.max(0.12, it.h * 0.45) };
+  return { root: g, span: Math.max(it.w, it.d || 0.3, it.wall ? 1.3 : it.h) + 0.5, cy: it.wall ? 0.68 : Math.max(0.12, it.h * 0.45),
+    item: f, size: [Math.max(0.55, it.w + 0.1), it.wall ? 0.9 : Math.max(0.4, it.h + 0.06), Math.max(0.5, (it.d || 0.3) + 0.1)], base: it.wall ? 0.24 : 0 }; // item·size·base = 🎁 상자 (giftBox.js)
 }
 // 🎁 묶음: 원룸 1-A에 놓은 모습
 function buildPack(id) {
@@ -47,7 +48,7 @@ function buildPack(id) {
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
   for (const q of kit.rooms) { x0 = Math.min(x0, q.x0); x1 = Math.max(x1, q.x1); z0 = Math.min(z0, q.z0); z1 = Math.max(z1, q.z1); }
   const g = new THREE.Group(); r.position.set(-(x0 + x1) / 2, 0, -(z0 + z1) / 2); g.add(r);
-  return { root: g, span: Math.max(x1 - x0, z1 - z0), cy: 0.7, pack: true };
+  return { root: g, span: Math.max(x1 - x0, z1 - z0), cy: 0.7, pack: true, item: g, size: [3.2, 2.2, 3.2] };
 }
 // 🎨 벽지·바닥: 작은 방 모서리 (바닥 2.5m + 뒤·왼쪽 벽) — 벽지는 나무 마루 위, 바닥은 크림 벽 안에서
 function buildSurf(id) {
@@ -56,7 +57,7 @@ function buildSurf(id) {
   kit.wall([0, 0], [S, 0], { paint: COL.cream, h: 2.0 }).wall([0, S], [0, 0], { paint: COL.cream, h: 2.0 });
   kit.restyle([d.kind === 'w' ? { w: id } : { w: 'w_cream', f: id }]); setGrid(kit, false);
   const g = new THREE.Group(); kit.root.position.set(-S / 2, 0, -S / 2); g.add(kit.root);
-  return { root: g, span: 2.2, cy: 0.55, dist: 7.4, up: 0.95, swing: true };
+  return { root: g, span: 2.2, cy: 0.55, dist: 7.4, up: 0.95, swing: true, item: g, size: [1.5, 1.1, 1.5] };
 }
 export const buildFor = (id) => (PACK_SPOTS[id] ? buildPack(id) : surfById[id] ? buildSurf(id) : buildOne(id));
 export function aim(cam, o) {

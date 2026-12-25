@@ -234,6 +234,29 @@
 
 ---
 
+## 🔑 집 사는 순간 (12/25 — `cutscene.md` 4-5장, 5단계 집 사기 장면 · 지금 필요)
+- 장면 셋이 4.5초 동안 이어짐: 지붕의 금 열쇠가 떠오름 → 내 손으로 → 새 집 창문에 불이 켜짐. **K-3이 가장 중요**(하나만 뽑는다면 이것).
+- 지금 마을과 그림체를 맞추려면 `ref/home/winter-step4-1222.jpg`(마을)를 같이 붙이고 앞에 `in the same art style as the attached image, `를 덧붙이기.
+- 공통 꼬리말의 `bright cheerful daylight` → `cozy blue snowy evening light with warm golden glow, scene still clearly readable`
+- 파일: `docs/dev/ref/home/K-3-lights-on.jpg`처럼 올리기(채팅에 붙여도 됨).
+
+### K-1. 지붕의 금 열쇠가 떠오름
+`A cute small real estate office in a snowy village at dusk, the giant shiny golden house key from its rooftop is magically lifting off and spinning up into the air, sparkling golden light trail and small star sparkles around it, snow puffs falling off the key, warm light glowing from the display window with tiny house models, soft falling snow, dynamic low camera angle looking up at the key`
+
+### K-2. 열쇠가 내 손에
+`A chubby round-headed toy figure character standing in front of a dark unlit cozy cottage in a snowy village at dusk, holding out both hands to catch a glowing golden house key floating down from above, the golden light of the key illuminating the happy face and the snow around the feet, the house behind has all its windows dark, soft falling snow, seen from the front at eye level`
+
+### K-3. 새 집에 불이 켜짐 (가장 중요)
+1. `A chubby round-headed toy figure character joyfully raising a golden house key high in the air in front of a brand new cozy cottage with snow on the roof, the windows lighting up one by one with warm golden light, smoke rising from the chimney, warm light spilling onto the snowy yard, a small ribbon bow on the front door, tiny sparkles and confetti in the air, snowy village at dusk in the background, three-quarter front view`
+2. (이사·큰 집) `A chubby round-headed toy figure character seen from behind, holding a golden house key, looking up at a big beautiful two-story-feeling villa with large glass windows, half of the windows already glowing warm gold and the others still dark, a few moving boxes on the snowy path, soft falling snow, magical and proud moment, wide shot`
+
+### 고른 그림 (집 사는 순간)
+| 컷 | 파일 | 고른 까닭 |
+|---|---|---|
+| K-1 · K-2 · K-3 | (아직) | |
+
+---
+
 ## 나중 단계 (그 단계 시작할 때 프롬프트를 여기에 채움)
 - **1단계 👕 옷 세트**: 기존 '탁구 색 + 유리' 화면 안의 칸 3개라 그림은 **필요 없음**(원하면 화면 시안 스크린샷으로 고르기).
 - **2-2단계 🚗 차고 → 집 컷신**: 콘티 그림 5~6장(차고 문 열림 · 광장을 빠져나감 · 짧은 길 · 집 앞 도착 · 다 같이 내림).

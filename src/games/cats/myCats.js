@@ -8,6 +8,7 @@ import { esc } from '../../ui/state.js';
 import { CAT_NAME, CAT_IDS, HOME_CAT_HEART, OUTFITS, canWear, heartOf, heartProgress, heartsText } from './rules.js';
 import { HOME_OPEN } from '../home/rules.js';
 import { COATS, makeCat, setCatWear } from './models.js';
+import { createHomeCut } from './homeCut.js';
 import { followChoice, setFollowing } from './plazaCats.js';
 import { isFollowing } from './follow.js';
 
@@ -15,7 +16,7 @@ const css = document.createElement('style');
 css.textContent = `
 #mycats { position: fixed; inset: 0; z-index: 80; display: none; align-items: center; justify-content: center; background: rgba(8,16,34,.45); backdrop-filter: blur(4px); font-family: 'Pretendard Variable', system-ui, sans-serif; color: #fff; }
 #mycats.open { display: flex; }
-#mycats .box { width: min(440px, calc(100vw - 36px)); max-height: calc(100vh - 64px); max-height: calc(100dvh - 72px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); display: flex; flex-direction: column; border-radius: 22px; background: rgba(15,25,50,.9); border: 1px solid rgba(255,255,255,.18); overflow: hidden; }
+#mycats .box { position: relative; width: min(440px, calc(100vw - 36px)); max-height: calc(100vh - 64px); max-height: calc(100dvh - 72px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); display: flex; flex-direction: column; border-radius: 22px; background: rgba(15,25,50,.9); border: 1px solid rgba(255,255,255,.18); overflow: hidden; }
 #mycats .top { display: flex; align-items: center; gap: 10px; padding: 14px 16px 4px; }
 #mycats h3 { margin: 0; font: 400 22px Jua, sans-serif; flex: 1; }
 #mycats .sub { padding: 0 16px; font-size: 12px; color: rgba(255,255,255,.7); }
@@ -101,7 +102,8 @@ function catPic(id, outfit) {
 }
 
 let open = false, busy = false, timer = 0;
-export function closeMyCats() { open = false; el.classList.remove('open'); clearInterval(timer); }
+let cut = null; // 🏠 우리 집 고양이가 된 순간 (homeCut.js)
+export function closeMyCats() { cut?.end(); open = false; el.classList.remove('open'); clearInterval(timer); }
 export async function openMyCats() {
   if (!account.loggedIn) { hud.toast('🐱 로그인하면 고양이와 친해질 수 있어요', 2200); return; }
   open = true; el.classList.add('open');
@@ -153,6 +155,7 @@ async function setHomeCat(id) {
   const off = !!account.home?.cats?.includes(id);
   const r = await saveHomeCat(id, !off).catch(() => ({ status: 'err' }));
   busy = false;
+  if (r.status === 'ok' && !off && open) { catPic(id, account.cats?.[id]?.outfit); await (cut ||= createHomeCut(el.querySelector('.box'), snap.renderer)).play(id, account.cats?.[id]?.outfit, CAT_NAME[id]); }
   if (r.status === 'ok') hud.toast(off ? `🐱 ${CAT_NAME[id]}는 이제 우리 집에 없어요` : `🏠 ${CAT_NAME[id]}가 우리 집 고양이가 됐어요! · 내 집에 들어가면 만날 수 있어요`, 2600);
   else hud.toast({ locked: `♥${HOME_CAT_HEART}이 되면 데려갈 수 있어요`, no_house: '🏢 집이 있어야 해요 · 섬의 부동산에서 살 수 있어요' }[r.status] || '잠깐 연결이 안 돼요. 다시 눌러 주세요', 2200);
   render();
