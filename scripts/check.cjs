@@ -2177,7 +2177,7 @@ async function sqlCheck() {
       must(ids(a2) === 'cu_fix,cu_lv5,cu_lv8' && a2.coins === c0 + 90 && a2.player.coins === c0 + 90, '157: 5·8강·수리 업적 오류: ' + JSON.stringify([a2.new, a2.coins - c0]));
       const a3 = go(); must(ids(a3) === 'cu_streak5' && ids(go()) === '', '157: 5연속 성공 오류(또는 두 번 줌): ' + JSON.stringify(a3.new));
       log([`'suv', 6, 1, false, false, false, true, false`, ...Array(9).fill(`'suv', 6, 6, false, true, true, false, false`)]);
-      must(ids(go()) === 'cu_dent,cu_zero', '157: 찌그러짐·1강 추락 오류(보호 9번인데 보험왕?)');
+      must(ids(go()) === 'cu_dent,cu_zero', '157: 찌그러짐·1강 추락 오류(보호 9번인데 줌?)');
       log([`'suv', 6, 6, false, true, true, false, false`, `'suv', 10, 11, true, false, false, false, false`, `'suv', 12, 13, true, false, false, false, false`]);
       must(ids(go()) === 'cu_guard10,cu_lv11,cu_lv13', '157: 보호 10번·11·13강 오류');
       psql(DB, `insert into public.pingpong_carup_cars(player_id, car_id, lv) select '${id7}', c, 5 from unnest(array['suv','light','drift']) c;`);
