@@ -57,9 +57,23 @@ const star = (g, x, y, r, a) => { // 금빛 칭호의 작은 별 (a = 반짝 0~1
   if (a < 0.03) return; g.save(); g.translate(x, y); g.rotate(a * Math.PI / 4); g.globalAlpha = a; g.fillStyle = '#ffe9b8'; g.beginPath();
   for (let i = 0; i < 8; i++) { const q = (i % 2 ? r * 0.28 : r) * a, n = i * Math.PI / 4 - Math.PI / 2; g.lineTo(Math.cos(n) * q, Math.sin(n) * q); } g.fill(); g.restore();
 };
+// 🧭 숨은 단골들의 두 칭호 (npc.md 6장, 12/25 사용자 확정): 'snow' 축제의 주인공 = 눈 쌓인 빨간 글자 + 눈송이 · 'stars' 부탁은 저에게 = 글자를 감싼 일곱 별 별자리
+const DIPPER = [[-0.56, 2], [-0.36, -25], [-0.16, -31], [0.02, -24], [0.2, -33], [0.38, -26], [0.57, 0]];
+const NPC_FX = {
+  snow(g, text, x, y, w, t) {
+    const q = g.createLinearGradient(0, y - 15, 0, y + 14); for (const [k, c] of [[0, '#ffffff'], [0.3, '#ffffff'], [0.36, '#ff8a78'], [1, '#f0564e']]) q.addColorStop(k, c); ink(g, text, x, y, q);
+    g.fillStyle = '#fff'; for (let i = 0; i < 12; i++) { g.beginPath(); g.arc(x - w / 2 - 8 + ((i * 53 + t * 4) % (w + 16)), y - 26 + ((i * 31 + t * 8) % 44), 1.2 + (i % 3) * 0.5, 0, 7); g.fill(); }
+  },
+  stars(g, text, x, y, w, t) {
+    const q = g.createLinearGradient(0, y - 15, 0, y + 15), P = DIPPER.map(([a, b]) => [x + a * (w + 10), y + b]); for (const [k, c] of [[0, '#fff6da'], [0.5, '#cfd3ff'], [1, '#a994f5']]) q.addColorStop(k, c); ink(g, text, x, y, q);
+    g.save(); g.strokeStyle = '#dfe0ffb0'; g.lineWidth = 1.6; g.shadowColor = '#120e20'; g.shadowBlur = 4; g.beginPath(); P.forEach((p) => g.lineTo(...p)); g.stroke();
+    P.forEach(([X, Y], i) => { const k = 0.6 + 0.4 * Math.sin(t * 2.6 + i * 1.7), r = 5 + 4 * k; g.shadowColor = '#ffe9a8'; g.shadowBlur = 9 * k; g.fillStyle = '#fff3c9'; g.beginPath(); for (let j = 0; j < 8; j++) { const a = j * Math.PI / 4 - Math.PI / 2, z = j % 2 ? r * 0.3 : r; g.lineTo(X + Math.cos(a) * z, Y + Math.sin(a) * z); } g.fill(); }); g.restore();
+  },
+};
 // 특별 칭호는 글자 자체가 빛남: 'gold' = 금빛 글자 + 빛줄기 + 별 · 'last' = 밤하늘→전조등 빛 글자 + 눈
 function title(g, text, fx, x, y, w, t) {
-  g.font = TITLE; const x0 = x - w / 2, q = g.createLinearGradient(x0, 0, x0 + w, 0);
+  g.font = TITLE; if (NPC_FX[fx]) { NPC_FX[fx](g, text, x, y, w, t); return; }
+  const x0 = x - w / 2, q = g.createLinearGradient(x0, 0, x0 + w, 0);
   if (!fx) { // 보통 칭호: 양옆 작은 마름모
     ink(g, text, x, y, INK2); g.save(); g.shadowColor = '#120e20'; g.shadowBlur = 4; g.fillStyle = '#efe0c2cc';
     for (const s of [-1, 1]) { g.save(); g.translate(x + s * (w / 2 + 15), y + 1); g.rotate(Math.PI / 4); g.fillRect(-3.5, -3.5, 7, 7); g.restore(); } g.restore(); return;
@@ -75,7 +89,7 @@ function title(g, text, fx, x, y, w, t) {
 export function drawQuietTag(sp, text, on, ttl, fx, t, guest) {
   keepTag(sp, (s) => drawQuietTag(s, text, on, ttl, fx, t, guest));
   const rdy = / ✅$/.test(text), name = rdy ? text.slice(0, -2) : text, tails = [guest && ['손님', '#cfc3b0'], rdy && ['준비', GOLD]].filter(Boolean);
-  const nw = wide(NAME, name), gw = tails.reduce((a, [s]) => a + wide(SUB, s) + 9, 0), tw = ttl ? wide(TITLE, ttl) : 0, W = Math.max(nw + gw, tw + 40) + 36, H = ttl ? 112 : 66, y = H - 32;
+  const nw = wide(NAME, name), gw = tails.reduce((a, [s]) => a + wide(SUB, s) + 9, 0), tw = ttl ? wide(TITLE, ttl) : 0, W = Math.max(nw + gw, tw + 40) + 36, H = ttl ? (fx === 'stars' ? 128 : 112) : 66, y = H - 32;
   paint(sp, W, H, (g) => {
     let x = (W - nw - gw) / 2; g.font = NAME; ink(g, name, x + nw / 2, y, on === 'next' ? GOLD : on ? '#fff6df' : INK);
     if (on) { g.save(); g.shadowColor = 'rgba(18,14,32,.9)'; g.shadowBlur = 5; g.fillStyle = GOLD; g.fillRect(x, y + 23, nw, 4); g.restore(); }

@@ -23,6 +23,7 @@ export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', 
 // ❄️ 'last' = '퇴근 완료했습니다' (plaza.css .tpill.last)
 export const pillHtml = (id, text, off = false) => (off ? `<span class="tpill off">${esc(text)}</span>`
   : TITLE_FX[id] === 'last' ? `<span class="tpill last"><i class="sn"></i><i class="cap"></i><span class="tx">${esc(text)}</span></span>`
+  : ['snow', 'stars'].includes(TITLE_FX[id]) ? `<span class="tpill ${TITLE_FX[id]}">${esc(text)}</span>` // 🧭 숨은 단골들의 두 칭호
   : TITLE_FX[id] === 'gold'
   ? `<span class="tpill gold">${esc(text)}<i class="gs a">✦</i><i class="gs b">✦</i></span>`
   : `<span class="tpill">${esc(text)}</span>`);

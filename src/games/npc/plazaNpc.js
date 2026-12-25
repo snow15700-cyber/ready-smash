@@ -7,6 +7,7 @@ import { IS_MOBILE, world } from '../../ui/state.js';
 import { addons, plazaApi, registerAddon } from '../../ui/plazaAddons.js';
 import { npcDoneToast } from './done.js';
 import { createNpc } from './people.js';
+import { endParty, partyCam, partyDebug, partyKey, partyOn, playParty, tickParty } from './party.js';
 import { createStars } from './stars.js';
 import * as T from './talk.js';
 
@@ -37,6 +38,7 @@ const H = { // 말하기 무대 (talk.js)
   get root() { return plazaApi.view.root; }, camera: () => world.camera,
   at: (id) => { const S = SPOT[id], B = S.out || S.at; return [B[0], B[1] + S.h, B[2]]; },
   onTalk: (on) => document.body.classList.toggle('trip-on', on), // 광장 단추 숨김 (home.css)
+  party: (kind, got) => playParty(kind, got, plazaApi.view), // 🎉 겨울 잔치·완전 정복 장면
 };
 const here = () => { const t = T.talkNow(); return t && SPOT[t.id] ? t : null; }; // 광장 사람과 말하는 중
 const open = (id) => T.open(id, H);
@@ -44,11 +46,12 @@ const open = (id) => T.open(id, H);
 /* ── 매 프레임 ── */
 const typing = (t) => t && (['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) || t.isContentEditable);
 addEventListener('keydown', (e) => {
+  if (partyOn() && !e.ctrlKey && !e.metaKey && !e.altKey && ['KeyE', 'Escape', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) partyKey(e.code); return; }
   if (e.code !== 'KeyE' || !nearId || T.busy() || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
   e.preventDefault(); e.stopImmediatePropagation(); open(nearId);
 }, true);
 
-const free = () => !T.busy() && !plazaApi.seat?.() && !plazaApi.busy?.() && !plazaApi.inBubble?.() && !document.querySelector('.howto-pop:not(.hidden)') && !document.body.matches('.trip-on, .cover-on, .home-on, .photo-on, .intro') && !addons().some((a) => a.id !== 'npc' && a.takesOver?.());
+const free = () => !T.busy() && !partyOn() && !plazaApi.seat?.() && !plazaApi.busy?.() && !plazaApi.inBubble?.() && !document.querySelector('.howto-pop:not(.hidden)') && !document.body.matches('.trip-on, .cover-on, .home-on, .photo-on, .intro') && !addons().some((a) => a.id !== 'npc' && a.takesOver?.());
 function frame(_, p) {
   const view = plazaApi.view; if (!view) return; if (!pin) build();
   const rt = performance.now() / 1000, dt = min(0.05, rt - (last || rt)); last = rt;
@@ -72,17 +75,17 @@ function frame(_, p) {
     const x = ok ? (nx * 0.5 + 0.5) * innerWidth + (v.x > nx ? -46 * s - pin.offsetWidth : 46 * s) : innerWidth / 2, y = ok ? (0.5 - ny * 0.5) * innerHeight : innerHeight * 0.6;
     pin.style.transform = `translate(${max(16, min(innerWidth - pin.offsetWidth - 16, x)).toFixed(1)}px, ${max(120 * s, min(innerHeight - 200 * s, y)).toFixed(1)}px)`;
   }
-  if (talk) T.tickBubble(dt); else if (!T.busy()) npcDoneToast();
+  if (partyOn()) tickParty(); else if (talk) T.tickBubble(dt); else if (!T.busy()) npcDoneToast();
   (stars ||= createStars(view.root, 'plaza', PLAZA.heightAt)).tick(rt, dt, p, !off && !T.busy());
 }
-const quit = () => { T.closeBook(true); if (here()) T.close(); };
-function hidden() { nearId = ''; pin?.classList.remove('on'); if (here() || (T.bookNow() && !document.body.classList.contains('home-on'))) quit(); } // 마을에서 연 수첩은 그대로
+const quit = () => { endParty(); T.closeBook(true); if (here()) T.close(); };
+function hidden() { nearId = ''; pin?.classList.remove('on'); if (partyOn() || here() || (T.bookNow() && !document.body.classList.contains('home-on'))) quit(); } // 마을에서 연 수첩은 그대로
 
 registerAddon({
   id: 'npc',
-  takesOver: () => !!here(), noWalk: () => !!T.bookNow(),
-  camera: () => { const S = SPOT[here()?.id]; return S ? { pos: S.cam[0], look: S.cam[1], dur: 0.6 } : null; },
+  takesOver: () => !!here() || partyOn(), noWalk: () => !!T.bookNow(),
+  camera: () => { if (partyOn()) return partyCam(); const S = SPOT[here()?.id]; return S ? { pos: S.cam[0], look: S.cam[1], dur: 0.6 } : null; },
   yieldTo: quit, // ⚡ 이야기 중에 빠른 매치가 잡힘
   frame, hidden,
 });
-export const npcDebug = { SPOT, people, open, next: T.next, close: T.close, openBook: T.openBook, get talk() { return T.talkNow(); }, get near() { return nearId; }, get stars() { return stars; } };
+export const npcDebug = { SPOT, people, open, next: T.next, close: T.close, openBook: T.openBook, get talk() { return T.talkNow(); }, get near() { return nearId; }, get stars() { return stars; }, playParty: (k, got = null) => playParty(k, got, plazaApi.view), party: partyDebug };

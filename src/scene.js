@@ -1234,7 +1234,7 @@ export function makeCharacter(paddleColor) {
     // 금빛 칭호(🤝 [드림팀] 등)는 빛줄기·별이 움직이므로 그려질 때만 다시 그림 (보통 칭호는 한 번만)
     // 사람이 많을 때 가볍게 (optimization.md 프레임 드랍 6-①): 가까우면(8m 안) 1초에 5번, 멀면 1초에 2번,
     // 한 번 그리는 화면에서 금빛 이름표는 2개까지만 다시 그림 (여럿이 같은 프레임에 몰리지 않게 — 나머지는 다음 프레임에)
-    const gold = (title && TITLE_FX_TEXT.get(title)) || ''; // 특별 칭호: 'gold' | 'last'
+    const gold = (title && TITLE_FX_TEXT.get(title)) || ''; // 특별 칭호: 'gold' | 'last' | 'snow' | 'stars'
     tag.userData.draw = () => drawTag(tag, text, on, title, gold, performance.now() / 1000, guest);
     tag.userData.gold = gold;
     tag.onBeforeRender = gold ? (r, s, cam) => {

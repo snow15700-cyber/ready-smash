@@ -315,7 +315,7 @@ function takeAnniv(r) {
 function takeNpc(r) {
   if (r?.status === 'ok') {
     account.player = { ...EMPTY_STATS, ...r.player };
-    account.npc = Object.fromEntries(r.npc.map((x) => [x.id, x])); account.npcOpen = r.open || null; // 서버에 나와 있는 사람만 (새 사람의 SQL을 아직 안 돌렸으면 안 보임)
+    account.npc = Object.fromEntries(r.npc.map((x) => [x.id, x])); account.npcOpen = r.open || null; account.npcParty = r.party || null; // 서버에 나와 있는 사람만 (새 사람의 SQL을 아직 안 돌렸으면 안 보임)
     if (r.got?.item) account.shop?.owned?.add(r.got.item);
     if (r.got?.free && account.shop) account.shop.free = (account.shop.free || 0) + r.got.free;
     if (r.got?.title && account.ach) account.ach.got.set(r.got.title, new Date().toISOString());
@@ -333,6 +333,8 @@ export async function npcDidCall(kind, v) {
 // 부탁을 받았고 아직 덜 했으면 진행을 다시 셈 (잡기·밥 주기·쓰다듬기 뒤)
 const npcSync = (id) => { const m = account.npc?.[id]; if (m?.on && m.n < m.goal) npcMe(); };
 export const npcMe = () => npcCall('me'), npcMeet = (id) => npcCall('meet', id), npcTake = (id) => npcCall('take', id), npcClaim = (id) => npcCall('claim', id);
+// 164 🎉 겨울 잔치('party')·완전 정복('master') 보상 받기 — 'already' = 다른 창에서 이미 받음
+export const npcParty = async (kind) => (account.loggedIn ? takeNpc(await call('pingpong_npc_party', { p_token: token(), p_kind: kind })) : { status: 'guest' });
 
 export async function annivGet() {
   if (!account.loggedIn) return { status: 'guest' };

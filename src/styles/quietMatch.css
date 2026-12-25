@@ -83,7 +83,7 @@ html.quiet-hud:not(#q) {
   .vi-card .nm, .vi-card .nm:is(.t0, .t1) { padding: 0 0 8px; border-radius: 0; background: none; box-shadow: 0 4px 0 -1px var(--tc); color: #f7efdf; font: 700 clamp(38px, 4.6vw, 66px)/1.2 var(--font-ui); letter-spacing: -.02em; text-shadow: 0 2px 4px #1b1220cc, 0 0 20px #120e2099; }
   .vi-card .nm.t0 { --tc: var(--tt-red-hi); } .vi-card .nm.t1 { --tc: #6f9be0; }
   .vi-card .nm small { padding: 0; background: none; font-size: .38em; font-weight: 500; color: var(--qh-gold); vertical-align: .3em; }
-  .vi-card .tpill:not(.gold, .last) { padding: 0; border-radius: 0; background: none; box-shadow: none; color: var(--qh-c2); font-size: 20px; font-weight: 400; text-shadow: var(--qh-sh); }
+  .vi-card .tpill:not(.gold, .last, .snow, .stars) { padding: 0; border-radius: 0; background: none; box-shadow: none; color: var(--qh-c2); font-size: 20px; font-weight: 400; text-shadow: var(--qh-sh); }
   .vi-streak { margin-top: 10px; padding: 0; background: none; box-shadow: none; color: var(--qh-gold); font-size: 21px; font-weight: 500; text-shadow: var(--qh-sh); }
   .vi-vs { font: 700 132px/1 var(--qw-serif); letter-spacing: .02em; color: #f7efdf; text-shadow: 0 3px 6px #1b1220cc, 0 0 40px #120e20b3; }
   .vi-num span { color: #f7efdf; text-shadow: 0 3px 8px #1b1220cc, 0 0 50px #120e20b3; }

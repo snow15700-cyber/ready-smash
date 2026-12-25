@@ -50,10 +50,10 @@ const ACT = {
   star: (t, b, k) => { b.rotation.set(-0.16 * (1 - k) + 0.04 * k, sin(t * 0.35) * 0.2 * (1 - k), 0); },
 };
 
-export function createNpc(id) {
+export function createNpc(id, bare = false) { // bare = 빈손 (잔치의 낚시 영감: 낚싯대가 화면을 가로질러서)
   const d = NPC[id], c = makeCharacter('#e0333c'), root = new THREE.Group(); root.add(c.group); c.group.rotation.y = PI; root.scale.setScalar(d.size || 1); // root의 앞 = +z
   const face = (f) => { if (c.npcFace !== f) { c.npcFace = f; c.setFace(makeFace(f)); } };
-  const hold = HOLD[id]?.(c), act = ACT[id]; // 물건 먼저 (applyLook이 옷을 벗김)
+  const hold = bare ? hidePaddle(c) : HOLD[id]?.(c), act = ACT[id]; // 물건 먼저 (applyLook이 옷을 벗김)
   c.setOutfit(makeOutfit(d.look.outfit, c)); c.setHat(makeHat(d.look.hat, c)); face(d.look.face); if (d.look.beard) beard(c.body);
   let k = 0;
   return {
@@ -61,7 +61,7 @@ export function createNpc(id) {
     tick(t, dt, talking = false) {
       k += ((talking ? 1 : 0) - k) * min(1, dt * 9); if (id === 'late') face(talking ? 'sweat' : 'sleepy');
       c.body.position.set(0, 0, 0); act(t, c.body, k); c.body.position.y += k * Math.abs(sin(t * 6)) * 0.008;
-      c.tickOutfit(t, dt); hold?.(t, dt); if (id !== 'angler') c.hands?.sway(t);
+      c.tickOutfit(t, dt); hold?.(t, dt); if (id !== 'angler' || bare) c.hands?.sway(t);
     },
   };
 }

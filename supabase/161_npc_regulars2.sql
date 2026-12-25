@@ -1,5 +1,5 @@
 -- 161 🧭 숨은 단골들 2단계 — 낚시 영감·고양이 집사 (docs/dev/npc.md, 12/25 사용자 요청)
--- ⚠️ 현행 아님(P-06): pingpong__npc_open·pingpong__npc_goal·pingpong__npc_eval·pingpong__npc_json → 163번 (고칠 땐 그 번호 파일을)
+-- ⚠️ 현행 아님(P-06): pingpong__npc_open·pingpong__npc_goal·pingpong__npc_eval → 163번 / pingpong__npc_json → 164번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 됨. 159 뒤 (159나 58을 다시 실행하면 161도 다시).
 --  · 보상·받기·찾기 규칙은 159 그대로(찾음 100 · 200/500/1000/1600/2800 · 뽑기 0/3/5/7/15). 새 사람 둘과 세는 법만 더함
 --  · 낚시 영감 = 잡은 물고기 기록(pingpong_fish_log)에서 부탁을 받은 뒤 잡은 것: 10마리 · 희귀 이상 8 · 월척(점수 88) 3 · 전설 3 · 대물(110) 1 또는 월척 12
