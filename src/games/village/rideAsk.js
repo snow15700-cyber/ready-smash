@@ -20,7 +20,7 @@ export function createRideAsk(o) {
   }
   const hide = () => { html = ''; if (el) { el.classList.add('hidden'); el.innerHTML = ''; } };
   const run = () => { clearInterval(T); T = setInterval(tick, 200); tick(); }, idle = () => { if (!mine && !got) { clearInterval(T); hide(); } };
-  const carLine = (c, free) => `<p class="pzr-car">차량 : <b>${o.esc((HOME_CAR[c] || HOME_CAR.roadster).name)}</b> <span class="${free ? '' : 'full'}">(남은자리 ${free}/${o.seats(c)})</span></p>`;
+  const carLine = (c, free) => `<p class="pzr-car">차량 : <b>${o.esc((HOME_CAR[c] || HOME_CAR.roadster).name)}</b> · ${o.seats(c) + 1}인용 <span class="${free ? '' : 'full'}">(남은자리 ${free}/${o.seats(c)})</span></p>`;
 
   /* 운전자 */
   const riders = () => [...mine.ans].filter(([, v]) => v === 'y').sort((a, b) => mine.at.get(a[0]) - mine.at.get(b[0])).map(([i], k) => [i, k + 1]); // 먼저 탄 차례
