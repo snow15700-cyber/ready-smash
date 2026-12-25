@@ -22,7 +22,8 @@ import { AI_NAME, KIM_ID } from '../match.js';
 import { BREADS, KIM_READY_MS } from '../plazaKim.js';
 import { breakAt, breakLines, nowMs as breakNow } from '../breaks.js';
 import { boardsFrame } from './plazaBoards.js';
-import { gachaFocus, gachaFrame, gachaIntro } from './plazaGacha.js';
+import * as gachaKnob from './plazaGacha.js';
+import * as gachaDoor from './plazaGachaDoor.js';
 import { windowFrame, winFresh } from './plazaWinCam.js';
 import { photoFocus } from './photoCam.js'; // 📸 셀카 카메라 (docs/dev/xmas.md 7-2)
 import { CALL_GAP, KIM_WAIT, callKim, initCall, kimBye, kimCan, kimCheck, needText, onCall, onInvite, onPerson, renderWho, whoList, sendCall, sendInvite, syncKimRuns } from './plazaCall.js';
@@ -53,6 +54,9 @@ import { BUBBLE_IN } from '../arena-plaza.js';
 import { prepHeavy, prepStart } from '../matchPrep.js';
 import { aiWaveStart, bub, bubbleArena, bubbleClip, bubbleFrame, bubbleHooks, bubbleLeave, bubbleSeated, matchWaveDebug, matchWaveOut, rememberPlazaEnv, setSeated, stop as bubbleStop, warmWave } from './plazaBubble.js';
 
+
+// 뽑기로 넘어가는 연출: 기본 = 문 앞 노란 기계(사용자 확정) · ?gdoor=1 = 문으로 들어가기 비교안
+const { gachaFocus, gachaFrame, gachaIntro } = new URLSearchParams(location.search).get('gdoor') === '1' ? gachaDoor : gachaKnob;
 export const PLAZA_MAX = 40;
 const SAY_GAP = 2; // 한 사람 2초에 한 번
 // 📡 내 상태 다시 알리기 (village.md 14장 ①, 12/22): 15초마다 보되, 마지막으로 보낸 것과 같으면 안 보냄 → 가만히 있으면 2분에 한 번.

@@ -1555,7 +1555,7 @@ export function playCountdown(kind = 'beep', when = null) {
   return out; // 랜덤 매칭이 깨지면 미리 예약한 소리를 끄려고 (ui/randomMatch.js)
 }
 
-// ── 뽑기 연출 소리 (src/gachaShow.js) ──
+// ── 뽑기 연출 소리 (src/gachaShop.js 가챠샵 · gachaShow.js 예전 화면) ──
 // 길게 차오르는 음 (부드럽게 시작해서 사라짐)
 function swell(dest, when, f, dur, { type = 'sine', amp = 0.1, a = 0.01, f2 = null } = {}) {
   const o = ctx.createOscillator(), g = ctx.createGain();
@@ -1577,6 +1577,8 @@ function hiss(dest, when, dur, { f = 2000, f2 = null, q = 1, amp = 0.2, a = 0.00
 }
 // kind: tap 두드림 | pop 공이 깨짐 | ting 고급 공 | upRare 보라로 바뀜 | upLegend 금빛으로 바뀜 | riser 날아옴
 //       shine 전설 섬광 | choir 전설 화음 | launch 폭죽 올라감 | firework 폭죽 터짐
+//       upMyth 진홍으로 바뀜(12/25 사용자 '금색보다 더 묵직하게': 땅울림이 차오르다 0.55초에 쿵 + 낮은 단조 화음 + 큰 징의 여운)
+//       가챠샵: coin 동전 | tick 손잡이 톱니 | rattle 캡슐 달그락 | knock 툭 · knock2 작게 툭 | capCrack 틈이 벌어짐 | twist 비틀기 | capPop 뿅 | dark 기계 등이 꺼짐
 export function playGacha(kind) {
   if (!ctx) return;
   const t = at();
@@ -1590,6 +1592,24 @@ export function playGacha(kind) {
     swell(out, t, 110, 1.4, { type: 'triangle', amp: 0.12, a: 0.6 });
     [784, 988, 1175, 1568].forEach((f, i) => swell(out, t + 0.75 + i * 0.07, f, 0.7, { amp: 0.07 }));
   }
+  else if (kind === 'upMyth') {
+    const b = t + 0.55, lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.8; // 화음은 어둡게 시작해 쿵 할 때만 살짝 열림
+    lp.frequency.setValueAtTime(140, t); lp.frequency.exponentialRampToValueAtTime(520, b); lp.frequency.exponentialRampToValueAtTime(1900, b + 0.1); lp.frequency.exponentialRampToValueAtTime(180, b + 2.2); lp.connect(out);
+    hiss(out, t, 0.6, { type: 'lowpass', f: 90, f2: 420, q: 1, amp: 0.4, a: 0.5 }); // 땅울림이 차오름
+    swell(lp, t, 55, 0.62, { type: 'sawtooth', amp: 0.2, a: 0.5, f2: 73.4 });
+    swell(out, b, 150, 0.5, { amp: 0.4, a: 0.004, f2: 48 }); swell(out, b, 74, 1.7, { amp: 0.26, a: 0.006, f2: 36 }); // 쿵
+    hiss(out, b, 0.4, { type: 'lowpass', f: 700, f2: 90, q: 0.8, amp: 0.55, a: 0.003 }); swell(out, b + 0.26, 98, 0.8, { amp: 0.24, a: 0.005, f2: 44 }); // 뒤따르는 작은 쿵
+    for (const f of [73.4, 146.8, 174.6, 220, 293.7]) for (const d of [-0.005, 0.005]) swell(lp, b, f * (1 + d), 2.4, { type: 'sawtooth', amp: 0.085, a: 0.03 }); // 낮은 단조 화음
+    [[1, 0.1], [1.48, 0.09], [2.09, 0.09], [2.76, 0.07], [4.1, 0.035]].forEach(([r, amp]) => swell(out, b, 98 * r, 3, { amp, a: 0.01 })); // 큰 징
+  }
+  else if (kind === 'coin') { swell(out, t, 3100, 0.25, { amp: 0.04, a: 0.002 }); swell(out, t + 0.05, 4300, 0.3, { amp: 0.03, a: 0.002 }); hiss(out, t + 0.22, 0.05, { f: 2400, q: 3, amp: 0.25, a: 0.001 }); hiss(out, t + 0.3, 0.08, { f: 900, q: 2, amp: 0.35, a: 0.001 }); }
+  else if (kind === 'tick') { hiss(out, t, 0.035, { f: 1500 + Math.random() * 400, q: 2.5, amp: 0.45, a: 0.001 }); hiss(out, t, 0.05, { f: 420, q: 1.5, amp: 0.45, a: 0.001 }); }
+  else if (kind === 'rattle') { for (let i = 0; i < 3; i++) hiss(out, t + Math.random() * 0.1, 0.04, { f: 1100 + Math.random() * 1400, q: 4, amp: 0.12, a: 0.001 }); }
+  else if (kind === 'knock' || kind === 'knock2') { const v = kind === 'knock' ? 1 : 0.5; hiss(out, t, 0.06, { f: 760, q: 3, amp: 0.65 * v, a: 0.001 }); swell(out, t, 340, 0.07, { type: 'triangle', amp: 0.14 * v, a: 0.002, f2: 230 }); }
+  else if (kind === 'capCrack') { hiss(out, t, 0.05, { f: 2600, q: 1.2, amp: 0.5, a: 0.001 }); hiss(out, t + 0.02, 0.07, { f: 1200, q: 2, amp: 0.35, a: 0.001 }); }
+  else if (kind === 'twist') { for (let i = 0; i < 5; i++) hiss(out, t + i * 0.035, 0.03, { f: 1900 + i * 160, q: 5, amp: 0.2, a: 0.001 }); }
+  else if (kind === 'capPop') { swell(out, t, 420, 0.1, { amp: 0.28, a: 0.002, f2: 900 }); hiss(out, t, 0.09, { f: 1500, q: 0.8, amp: 0.45, a: 0.001 }); }
+  else if (kind === 'dark') { hiss(out, t, 0.16, { f: 180, q: 1, amp: 0.8, a: 0.002 }); swell(out, t, 82, 0.4, { type: 'triangle', amp: 0.28, a: 0.004, f2: 55 }); }
   else if (kind === 'riser') hiss(out, t, 0.9, { f: 400, f2: 6000, q: 2, amp: 0.12, a: 0.8 });
   else if (kind === 'shine') { hiss(out, t, 0.25, { f: 6000, q: 0.7, amp: 0.15 }); swell(out, t, 2093, 1.2, { amp: 0.06 }); }
   else if (kind === 'choir') {
