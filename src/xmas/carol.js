@@ -3,6 +3,7 @@
 //   '지금 시각 ÷ 7곡 전체 길이'의 나머지로 몇 번째 곡 몇 초인지 정함 → 모두 같은 곡 같은 곳(기기 시계 차이만큼만 어긋남)
 // - 소리 크기: 트리 옆 25% → 광장 가장자리·선착장·산책로 12% (기존 소리 버튼 volume.js · M키 곱함) · Web Audio 음량이라 아이폰도 됨
 // - 끔(바로): 🎣 낚시하기 중(body.fishing-on)·🐋 대어잡이 배에 탐(bf-aboard)·09시/대어잡이 덮개(cover-on — 이때 광장 프레임이 안 돌아서 body 클래스를 지켜봄)
+//   · 🏘️ 내 집·겨울 마을(home-on — 여기도 광장 프레임이 안 돎)·마을 탁구 쉼터 관전(tt-watch)
 //   · 탁구 경기(배경 '눈 오는 밤'일 때만 켬)
 // - 정각 종소리는 Web Audio 합성 그대로 (시계탑 clockBakery.js)
 import { SEASON_XMAS } from './flag.js';
@@ -29,7 +30,7 @@ const TREE_X = FOUNTAIN[0], TREE_Z = FOUNTAIN[1];
 const NEAR = 6, EDGE = 34; // m: NEAR 안 = 25%, EDGE 밖(선착장·산책로 포함) = 12%, 그 사이는 조금씩
 const VOL_NEAR = 0.25, VOL_EDGE = 0.12;
 const VOL_MATCH = 0.12; // 탁구 경기 '눈 오는 밤' 배경 (가장자리와 같게)
-const BLOCK = ['fishing-on', 'bf-aboard', 'cover-on']; // body에 이 중 하나라도 있으면 바로 끔
+const BLOCK = ['fishing-on', 'bf-aboard', 'cover-on', 'home-on', 'tt-watch']; // body에 이 중 하나라도 있으면 바로 끔
 const blocked = () => BLOCK.some((c) => document.body.classList.contains(c));
 const PAUSE_AFTER = 20; // 초: 이만큼 계속 꺼져 있으면 멈춤 → 다시 켤 때 시계로 다시 맞춤
 const DRIFT = 1.5; // 초: 시계와 이만큼 어긋나면 다시 맞춤
