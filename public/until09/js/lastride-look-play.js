@@ -33,7 +33,7 @@ const newGame = () => { G = { honest: 0, mom: 'call', route: 'home', item: '', p
     const Y = L.yesterday; G.chat['♥'] = [...[...Y.before, ...Y.texts.map((e, i) => [`19:5${i + 1}`, 'he', e.text]), ['19:54', 'me', Y.arrive], ['19:54', 'he', Y.open]].map(([at, side, t]) => [t, side, { day: '어제', at }]), ...G.old]; }; // 어제 만난 이야기 + 그날 밤 문자
 
 /* ───────── 시간: 게임 시간 기준으로 기다리기. 장면이 바뀌면 옛 이야기는 그대로 멈춤 ───────── */
-const WNAMES = window.LRWarm ? ['esc', 'walk'] : []; let WM = null;                // 새 놀이 방식(?warm=1): 맨 아래에서 연결
+const WNAMES = window.LRWarm ? ['esc', 'ice'] : []; let WM = null;                // 새 놀이 방식(?warm=1): 맨 아래에서 연결
 const until = f => { const id = run; return new Promise(ok => S.wait.push([f, () => id === run && ok()])); };
 const wait = sec => { const t = S.t + sec; return until(() => S.t >= t); };
 
@@ -226,7 +226,7 @@ async function start(name) { // 처음부터 새로 엶(단추·프롤로그·�
     $('noti').classList.remove('on'); $('ea').classList.remove('on'); phoneUp(false); sub(''); thread('♥');
     V.setScene(name, { parents: name === 'cross' || name === 'out' ? G.mom === 'call' : G.route === 'parents', item: G.item, end: G.honest >= 2 ? 1 : 2, clock: G.arr, lost: G.route === 'shelter' });
     if (!G.goAt) G.goAt = BASE.cross; if (road) V.paper(hhmm(shutAt()));
-    document.body.classList.toggle('walk', name === 'walk'); if (WNAMES.includes(name)) WM.layout(name); else if (road) { layout(name, 0); S.cars = carsOf(name, 0); if (name === 'store') S.x = 6; if (name === 'shut') S.x = -6; } setup(name); if (name !== 'room' && name !== 'table' && !fast) fade(false);
+    document.body.classList.toggle('ice', name === 'ice'); if (WNAMES.includes(name)) WM.layout(name); else if (road) { layout(name, 0); S.cars = carsOf(name, 0); if (name === 'store') S.x = 6; if (name === 'shut') S.x = -6; } setup(name); if (name !== 'room' && name !== 'table' && !fast) fade(false);
     play(name);
 }
 async function play(name) {

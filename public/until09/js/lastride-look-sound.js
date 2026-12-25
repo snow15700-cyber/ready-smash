@@ -16,8 +16,8 @@ const MIX = {
     cross:  { wind: .42, howl: .2,  road: .7,  heat: .7,  hiss: .16, hum: 0 },
     bridge: { wind: .60, howl: .4,  road: .75, heat: .65, hiss: .22, hum: 0 },
     store:  { wind: .45, howl: .25, road: 0,   heat: .5,  hiss: 0,   hum: 0 },
-    esc:    { wind: .60, howl: .4,  road: .85, heat: .5,  hiss: 0,   hum: 0 }, // 새 놀이 방식(?warm=1): 다리 탈출 · 걷기
-    walk:   { wind: .95, howl: .75, road: 0,   heat: 0,   hiss: 0,   hum: 0 },
+    esc:    { wind: .60, howl: .4,  road: .85, heat: .5,  hiss: 0,   hum: 0 }, // 새 놀이 방식(?warm=1): 다리 탈출 · 얼음 위에서
+    ice:    { wind: .50, howl: .30, road: 0,   heat: 0,   hiss: 0,   hum: 0 },
     last:   { wind: .85, howl: .7,  road: .45, heat: .35, hiss: 0,   hum: 0 }
 };
 const SONG = { // Love's Old Sweet Song(1884). 권리가 풀린 옛 녹음, 출처·권리 = docs/dev/commute/lastride-music-prompts.md
@@ -74,7 +74,7 @@ function stopCoda(s) { if (coda) { drop(coda, s); coda = null; } }
 /* 매 프레임: 빠르기·장면에 맞춰 계속 나는 소리의 크기를 옮김 */
 function update(st) {
     if (!L || hushed) return; const m = solo || MIX[cur], v = st.v / 13, t = st.t, now = ac.currentTime, dt = Math.max(0, t - simT); simT = t;
-    const gust = cur === 'walk' && st.w ? (.30 + .10 * Math.sin(t * .5) + 1.35 * st.w.blow) * (1 - .8 * st.w.fin) : .55 + .3 * Math.sin(t * .37) + .25 * Math.sin(t * .83 + 1.3) * Math.sin(t * .21) + .9 * (cur === 'out' ? st.gust || 0 : 0); // 바람이 불었다 잦아듦
+    const gust = cur === 'ice' && st.w ? (.42 + .16 * Math.sin(t * .5)) * (1 - .7 * st.w.fin) * (1 - .55 * st.w.dg) : .55 + .3 * Math.sin(t * .37) + .25 * Math.sin(t * .83 + 1.3) * Math.sin(t * .21) + .9 * (cur === 'out' ? st.gust || 0 : 0); // 바람이 불었다 잦아듦
     glide(L.eng.gain, st.dead ? 0 : (cur === 'store' ? .05 : .085 + .05 * v), st.dead ? .5 : .25); const rpm = 36 + 30 * v + Math.sin(t * 7) * .5; glide(L.o1.frequency, rpm, .15); glide(L.o2.frequency, rpm * 2.015, .15); glide(L.engF.frequency, 130 + 150 * v, .2);
     if (L.engB) { glide(L.engB.playbackRate, .75 + .55 * v, .2); glide(L.engR.frequency, 380 + 420 * v, .2); glide(L.windR.frequency, 500 + 1100 * gust, .5); glide(L.town.gain, real && (solo ? solo.town : cur === 'city') ? .28 : 0, .8); glide(L.boil.gain, real && (solo ? solo.boil : cur === 'table' && st.r) ? .28 : 0, .4); glide(L.tone.gain, real ? m.hum * .05 : 0, .5); }
     glide(L.road.gain, st.air ? 0 : m.road * v * .30, st.air ? .05 : .3); glide(L.roadF.frequency, 260 + 260 * v); glide(L.crunch.gain, m.road * v * (cur === 'city' ? .004 : .014) * (.7 + .3 * Math.sin(t * 11)), .05);
@@ -149,6 +149,7 @@ const api = {
         dark: () => { tone('sine', 120, 38, .08 * k, .02, 1.3); },
         thump: () => { thump(.22 * k, 48); burst('lowpass', 520, .7, .32 * k, .01, .9, 0, 120, 1); burst('highpass', 1800, .6, .035 * k, .10, 1.1, .1); } // 눈과 지붕이 '쿵' + 눈가루
     })[id]()),
+    ice: on((n, k = 1, rate = 1) => F.play(n, k, 0, rate)), // 얼음: sing 멀리서 욺 · tick 갈라짐 · heart 심장(파일만)
     die: on(() => tone('sine', 440, 220, .03, .01, .35)),
     step: on(k => { burst('bandpass', 1500 + Math.random() * 500, .9, .085 * k, .02, .10); burst('highpass', 2600, .6, .028 * k, .03, .12, .05); thump(.035 * k, 60); }), // 눈 밟는 소리 '뽀드득'
     knock: on(() => { for (const k of [0, .34, .68]) { thump(.15, 92, k); burst('bandpass', 1250, 1.6, .13, .001, .16, k + .004); burst('bandpass', 2700, 4, .035, .004, .30, k + .02); } }), // 셔터 '쾅쾅쾅' + 철판 떨림

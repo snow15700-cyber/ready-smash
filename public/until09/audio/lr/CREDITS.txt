@@ -6,6 +6,8 @@
 2) step1-5 의 일부: Kenney "Impact Sounds" (CC0 1.0, https://kenney.nl)
    npm game-sound-effects 0.2.5
 
+   sing1-3 의 일부, tick1-4: OpenGameArt 얼음 녹음 (CC0 1.0, 같은 묶음), 잘라서 울림을 입힘
+
 3) 나머지: earshot by Leon Lin (MIT, https://github.com/Leonxlnx/earshot)
    npm @storytype/sounds-earshot 1.6.1, 잘라서 크기를 맞춤
    바탕 녹음(CC0): BigSoundBank.com (Joseph Sardin), Kinoton 외 freesound.org 여러분

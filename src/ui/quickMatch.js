@@ -116,7 +116,7 @@ body.fishing-on #qm { --qm-top: 12px; --qm-left: 16px; }
 body.cover-on #qm { --qm-top: 12px; --qm-left: 12px; z-index: 260; }
 body.home-on #qm { z-index: 16; } /* 🏘️ 겨울 마을 (내 집 화면 z 15 위) */
 body:has(#rm.hit) #qm { visibility: hidden; }
-#qm :is(.qm-li, .qm-menu).anniv-flash { animation: qmAnniv .55s ease-in-out 6 alternate; } /* 🎂 도장판에서 눌러 온 모집 줄 (ui/anniv.js) */
+#qm .qm-li.anniv-flash { animation: qmAnniv .55s ease-in-out 6 alternate; } /* 🎂 도장판에서 눌러 온 모집 줄 (ui/anniv.js) */
 @keyframes qmAnniv { from { box-shadow: 0 0 0 0 rgba(255,138,31,0); background: rgba(255,138,31,.08); } to { box-shadow: 0 0 0 3px rgba(255,138,31,.95); background: rgba(255,138,31,.38); } }
 #qm .qm-ask { flex-basis: 100%; margin: 2px 0 0 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 10px; border-radius: 12px;
   background: rgba(242,107,29,.2); border: 1px solid rgba(255,154,60,.6); }
@@ -594,23 +594,11 @@ export function qmGo(kinds) {
     id = plazaApi.myId?.() || 'me';
   }
   render();
-  flash(id);
+  requestAnimationFrame(() => {
+    const row = el.querySelector(`[data-r="${CSS.escape(id)}"]`);
+    if (row) { row.classList.remove('anniv-flash'); void row.offsetWidth; row.classList.add('anniv-flash'); }
+  });
   return '';
-}
-const flash = (id) => requestAnimationFrame(() => {
-  const row = el.querySelector(id ? `[data-r="${CSS.escape(id)}"]` : '.qm-menu');
-  if (row) { row.classList.remove('anniv-flash'); void row.offsetWidth; row.classList.add('anniv-flash'); }
-});
-// 🏓 겨울 마을 쉼터 탁구대의 둘째 단추 (village.md 31장): 하던 모집·참가 → 그 줄 깜박 · 남의 탁구 모집 → 참가 · 없으면 왼쪽 위 종류 고르기를 펼침
-export function qmTable(go = false) { // → 단추 글 ('' = 안 보임)
-  if (!QM_ON) return '';
-  const f = qmFor(['single', 'double']), on = qm.mine || qm.join;
-  if (go) {
-    if (!on && f.rec) join(f.rec.id);
-    else if (!on) { qm.menu = true; playUI('click'); }
-    render(); flash(qm.mine ? plazaApi.myId?.() || 'me' : qm.join?.h || '');
-  }
-  return on ? '⚡ 빠른 매치 기다리는 중' : f.rec ? `⚡ ${esc(f.rec.nick)}님과 ${f.rec.t} (${f.rec.n}/${f.rec.max})` : '⚡ 같이 칠 사람 찾기';
 }
 
 // 점검용: __smash.qm.fake([{ id, nick, qm: {k|j, at} }]) — 가짜 사람을 광장에 있는 것처럼 (스크린샷·혼자 시험)
