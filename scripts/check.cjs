@@ -644,13 +644,13 @@ async function sqlCheck() {
     must(f.rows.length === 2 && f.rows[0].cm === 700 && f.rows[0].act === 1 && f.rows[0].names.length === 2 && f.rows[0].guests === 1 && f.rows[1].cm === 168 && f.rows[1].guests === 1 && !f.rows[0].me && f.me === null,
       '74: 명예의 전당이 이상해요: ' + JSON.stringify(f));
     must(fm.rows[0].me && fm.me?.rank === 1 && fm.me.cm === 700, '74: 명예의 전당 내 기록이 이상해요: ' + JSON.stringify(fm.me));
-    // 105 💰 판마다 코인: 귀항 80·180·320 + 크기 보너스(월척 20·대물 50·괴물 100) · 실패 50 · 한 배 한 번 · 하루 1500
+    // 105 💰 판마다 코인: 귀항 120·180·320(160) + 크기 보너스(월척 20·대물 50·괴물 100) · 실패 80(160, 2분 30초 안 되면 50) · 한 배 한 번 · 하루 1500
     const coinsNow = () => json(`public.pingpong_me(${tk})`).player.coins;
     const hv = home(V, 2), cA = coinsNow(), hv2 = home(V, 2);
     must(hv.pay?.kind === 'home' && hv.pay.base === 180 && hv.pay.bonus === 0 && hv.pay.coins === 180 && hv2.pay.coins === 180 && coinsNow() === cA,
       '105: 2막 귀항 코인이 이상하거나 두 번 받아요: ' + JSON.stringify({ hv: hv.pay, hv2: hv2.pay }));
     const hx = home(X, 1);
-    must(hx.pay?.base === 80 && hx.pay.bonus === 20 && hx.pay.coins === 100, '105: 1막 700cm(월척) 귀항 코인이 이상해요: ' + JSON.stringify(hx.pay));
+    must(hx.pay?.base === 120 && hx.pay.bonus === 20 && hx.pay.coins === 140, '160: 1막 700cm(월척) 귀항 코인이 이상해요: ' + JSON.stringify(hx.pay));
     must(+psql(DB, `select public.pingpong__bf_bonus(1, 770);`) === 50 && +psql(DB, `select public.pingpong__bf_bonus(3, 1560);`) === 100 && +psql(DB, `select public.pingpong__bf_bonus(2, 700);`) === 0,
       '105: 크기 보너스 등급이 이상해요');
     const { bfSizeBonus } = await import(path.join(ROOT, 'src', 'games', 'bigfish', 'coins.js'));
@@ -670,12 +670,22 @@ async function sqlCheck() {
     json(`public.pingpong_bf_clear(${tk}, ${Y}, 1, 500)`);
     must(home(Y, 1).status === 'lost', '105: 끊겼다고 한 배에서 들고 돌아올 수 있어요');
     // 하루 한도: 오늘 받은 합을 3990으로 → 다음 배 참여 50 중 10만 (147: 1500 → 4000)
-    psql(DB, `update public.pingpong_bf_pay set coins = 3990 - 50 - 100 where voyage_id = ${V};`);
+    psql(DB, `update public.pingpong_bf_pay set coins = 3990 - 50 - 140 where voyage_id = ${V};`);
     const Z = "'7a000000-0000-4000-8000-000000000005'";
     json(`public.pingpong_bf_join(${tk}, ${Z}, null)`); json(`public.pingpong_bf_join(null, ${Z}, 'guestz1')`);
     psql(DB, `update public.pingpong_bf_voyages set started_at = now() - interval '30 seconds' where id = ${Z};`);
     const lz = lost(Z, 1);
     must(lz.pay?.coins === 10 && lz.pay.cut === true && lz.pay.day_coins === 4000 && lz.pay.day_cap === 4000, '147: 대어잡이 하루 4000 한도가 이상해요: ' + JSON.stringify(lz.pay));
+    // 160: 2분 30초 넘게 탄 배는 끊겨도 80 · 149초는 50 (106 셈을 안 건드리게 다른 사람으로)
+    {
+      const L = json(`public.pingpong_signup('점검끊김', '1234')`), tl = `'${L.token}'`;
+      const pays = [149, 151].map((s, i) => { const W = `'7a000000-0000-4000-8000-00000000016${i}'`;
+        json(`public.pingpong_bf_join(${tl}, ${W}, null)`); json(`public.pingpong_bf_join(null, ${W}, 'guestw${i}')`);
+        psql(DB, `update public.pingpong_bf_voyages set started_at = now() - interval '${s} seconds' where id = ${W};`);
+        const r = lost(W, 1, tl); lost(W, 1, tl); return r.pay?.coins; });
+      must(pays.join() === '50,80' && json(`public.pingpong_me(${tl})`).player.coins === 130, '160: 줄 끊김 코인이 이상해요(149초 50 · 151초 80 · 한 번만): ' + pays);
+      psql(DB, `delete from public.pingpong_bf_voyages where id::text like '7a000000-0000-4000-8000-00000000016%'; delete from public.pingpong_players where nick = '점검끊김';`);
+    }
     // 106 🏅 업적 8개: 출항(끝까지) 수 · 1막 귀항 수 · 같이 탄 사람은 ach_n에, 코인이 한도로 0이어도 셈
     const nOf = () => JSON.parse(psql(DB, `select ach_n::text from public.pingpong_players where nick = '점검봇';`));
     const n0 = nOf();
@@ -1201,7 +1211,7 @@ async function sqlCheck() {
       json(`public.pingpong_match_result(${tc}, '${m7}', true, 2, 1)`); json(`public.pingpong_match_result(${td}, '${m7}', false, 0, 0)`);
       const r7 = json(`public.pingpong_match_result(${tc}, '${m7}', true, 2, 1)`);
       const c7 = (l) => r7.coins?.items.find((i) => i.label === l)?.coins;
-      must(r7.status === 'ok' && c7('경기 참여') === 30 && c7('승리') === 50 && c7('퍼펙트 3연속 ×2') === 30 && c7('랠리 10회 이상 ×1') === 10
+      must(r7.status === 'ok' && c7('경기 참여 (2분 30초가 안 된 판)') === 30 && c7('승리') === 50 && c7('퍼펙트 3연속 ×2') === 30 && c7('랠리 10회 이상 ×1') === 10
         && (BST ? c7('🎉 이번 주 +150%') === 180 && !r7.coins.items.some((i) => /쉬는 시간/.test(i.label)) : !r7.coins.items.some((i) => /이번 주/.test(i.label))),
         '77: 경기 코인(기본 + 이번 주 +150%)이 이상해요: ' + JSON.stringify(r7.coins).slice(0, 300));
       json(`public.pingpong_ai_start(${tc})`);
@@ -2068,6 +2078,8 @@ async function sqlCheck() {
       insert into public.pingpong_match_players(match_id, player_id, side) values ('${mid2}', '${pid1}', 0);
       update public.pingpong_players set last_match_at = null where id = '${pid1}';`);
     const mr2 = json(`public.pingpong_match_result(${tk1}, '${mid2}', false, 0, 0)`);
+    const join160 = [mr1, mr2].map((r) => r.coins.items.find((i) => /^경기 참여/.test(i.label))?.coins);
+    must(join160.join() === '30,50' && mr1.coins.total === 80 && mr2.coins.total === 80, '160: 탁구 참여 코인(60초 30 · 240초 50)이 이상해요: ' + JSON.stringify([mr1.coins, mr2.coins]));
     must(mr2.status === 'ok' && mr2.car_parts === 50, '158: 보통 탁구 한 판 부품이 50이 아니에요: ' + JSON.stringify(mr2).slice(0, 300));
 
     const setCast = (cid) => psql(DB, `update public.pingpong_players set fish_cast = jsonb_build_object(
