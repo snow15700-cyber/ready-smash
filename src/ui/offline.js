@@ -2,7 +2,7 @@
 //  브라우저가 'offline'을 알리면 1.5초 기다렸다가(잠깐 끊김은 무시) 아래 가운데에 계속 떠 있는 알림.
 //  다시 'online'이 되면 '✅ 다시 연결됐어요'를 3초 보여 주고 사라짐.
 //  와이파이는 붙어 있는데 서버만 안 될 때는 여기서 못 알아챔(E-11 몫).
-import { style } from './crash.js';
+import { plain, style } from './crash.js';
 
 const CSS = `
 .sm-net{bottom:calc(22px + var(--sa-b, 0px));z-index:99999}
@@ -29,7 +29,7 @@ function show(kind, text) {
   }
   el.className = `sm-pill sm-net ${kind}`;
   el.innerHTML = '<span></span>' + (kind === 'off' ? '<span class="spin" aria-hidden="true"></span>' : '');
-  el.firstChild.textContent = text;
+  el.firstChild.textContent = plain(text);
   requestAnimationFrame(() => el?.classList.add('show'));
 }
 function hide() {

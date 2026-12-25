@@ -36,4 +36,3 @@ html.qh-fish #qm .qm-go:hover { filter: none; color: #fff3d8; text-decoration: u
 html.qh-fish #qm :is(.qm-line, .qm-ask, .qm-li) { justify-content: flex-start; }
 html.qh-fish #qm .qm-board .qm-close { display: block; width: auto; height: auto; padding: 6px 0 0; border: 0 !important; border-radius: 0; background: none !important; box-shadow: none !important; font-size: 0; }
 html.qh-fish #qm .qm-board .qm-close::after { content: '닫기'; font-size: 20px; color: #c9bda9; text-shadow: var(--qh-sh); }
-html.qh-fish #rm { --rm-left: 54px !important; --rm-top: 142px !important; }

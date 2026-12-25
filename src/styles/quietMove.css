@@ -26,7 +26,7 @@ html.quiet-hud:not(#q) {
   #rm .rm-hit { min-width: 0; gap: calc(18px * var(--qh-s)); padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; animation: none; backdrop-filter: none; text-shadow: var(--qv-ink); }
   #rm { zoom: 1; }
   #rm .rm-hit::before { content: ''; position: absolute; z-index: -1; inset: calc(-60px * var(--qh-s)) calc(-70px * var(--qh-s)); background: radial-gradient(closest-side, #120e20b8, #120e2094 45%, #120e2000); } /* 밝은 곳에서도 읽히게 글자 뒤만 어둡게 */
-  #rm .rm-hit .rm-n { width: calc(76px * var(--qh-s)); height: calc(76px * var(--qh-s)); border-radius: 50%; background: var(--qh-c); box-shadow: 0 0 0 calc(4px * var(--qh-s)) #efe0c247, 0 3px 14px #120e20b3; font: 700 calc(38px * var(--qh-s))/1 var(--font-ui); color: var(--qw-ink); text-shadow: none; }
+  #rm .rm-hit .rm-n { width: calc(82px * var(--qh-s)); height: calc(82px * var(--qh-s)); border-radius: 50%; background: var(--qh-c); box-shadow: 0 0 0 calc(4px * var(--qh-s)) #efe0c247, 0 3px 14px #120e20b3; font: 700 calc(38px * var(--qh-s))/1 var(--font-ui); color: var(--qw-ink); text-shadow: none; }
   #rm .rm-hit .rm-n svg { display: block; width: calc(44px * var(--qh-s)); height: auto; fill: var(--qw-ink); }
   #rm .rm-hit .rm-n .ic { fill: none; width: calc(38px * var(--qh-s)); height: calc(38px * var(--qh-s)); }
   #rm .rm-hit .rm-t1 { font: 700 calc(32px * var(--qh-s))/1.25 var(--qw-serif); color: #fff3d8; }

@@ -5,6 +5,10 @@
 // - 휴대폰에선 안 보임. 낚시 중에도 왼쪽 아래에 그대로 보임(예전 낚시 화면 옆 채팅 줄을 대신함)
 import { store } from '../account.js';
 import { $, IS_MOBILE, esc } from './state.js';
+import { noIcon } from './nearPin.js';
+import { QUIET } from '../quietTag.js';
+
+const news = (t) => (QUIET() ? noIcon(t).replace(/\s*🌟$/u, '') : t); // 🌙 조용한 화면: 소식 줄 앞뒤 그림 글자 없이
 
 const KEEP = 40; // 이만큼만 들고 있음 (창에는 최근 몇 줄, 위로 굴리면 더)
 const FOLD_KEY = 'pingpong_chatlog_fold';
@@ -33,10 +37,10 @@ function draw() {
   if (!box()) return;
   wrap.classList.toggle('empty', !lines.length);
   wrap.classList.toggle('folded', folded);
-  btn.textContent = folded ? `💬 채팅 펴기 ▴${unread ? ` · 새 글 ${unread}` : ''}` : '접기 ▾';
+  btn.textContent = QUIET() ? (folded ? `채팅 펴기${unread ? ` · 새 글 ${unread}` : ''}` : '접기') : folded ? `💬 채팅 펴기 ▴${unread ? ` · 새 글 ${unread}` : ''}` : '접기 ▾';
   if (folded) return;
   const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 24; // 위로 굴려 보는 중이면 그 자리 그대로
-  el.innerHTML = lines.map((l) => (l.nick != null ? `<div><b>${esc(l.nick)}${l.g ? '<em class="g-chip">손님</em>' : ''}</b>${esc(l.text)}</div>` : `<div class="news">${esc(l.text)}</div>`)).join('');
+  el.innerHTML = lines.map((l) => (l.nick != null ? `<div><b>${esc(l.nick)}${l.g ? '<em class="g-chip">손님</em>' : ''}</b>${esc(l.text)}</div>` : `<div class="news">${esc(news(l.text))}</div>`)).join('');
   if (atEnd) el.scrollTop = el.scrollHeight;
 }
 function push(l) {

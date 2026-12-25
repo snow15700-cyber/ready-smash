@@ -2,6 +2,7 @@
 // 그리기는 ui/fourcut.js. 이 창이 떠 있는 동안도 광장 3D는 쉰다(앨범이 건 body.photo-cover 그대로).
 // 칸 자르기: 미리 보기에서 칸을 눌러 고르고 → 끌기 = 옮기기 · 휠/두 손가락/아래 막대 = 확대(×1~×3) · [처음대로]
 // 마지막에 고른 배치·프레임은 이 기기에 기억(smash-fourcut).
+import { noIcon } from './nearPin.js';
 import { annivEvent } from '../account.js';
 import { playUI } from '../audio.js';
 import { ic } from '../icons.js';
@@ -58,7 +59,7 @@ const remember = () => { try { localStorage.setItem(PREF, JSON.stringify({ layou
 function renderFrames() {
   q('.fc-frames').innerHTML = frameList().map((f) => {
     const bg = Array.isArray(f.bg) ? `linear-gradient(160deg, ${f.bg[0]}, ${f.bg[1]})` : f.bg;
-    return `<button type="button" data-fr="${f.id}"><i style="background:${bg}"><b style="color:${f.accent}">!</b></i>${f.name}</button>`;
+    return `<button type="button" data-fr="${f.id}"><i style="background:${bg}"><b style="color:${f.accent}">!</b></i>${noIcon(f.name)}</button>`;
   }).join('');
 }
 function syncSide() {

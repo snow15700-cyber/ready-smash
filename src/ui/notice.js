@@ -5,6 +5,7 @@
 //  같이 받은 shop_closed는 account.shopClosed에 기억(🚨 상점 닫기 — 뽑기 연출 건너뛰기용).
 import { account, getNotice, store } from '../account.js';
 import { watchIcons } from '../emojiIcons.js';
+import { QUIET } from '../quietTag.js';
 
 const EVERY = 5 * 60 * 1000;
 const HIDE_KEY = 'smash-notice-hidden';
@@ -48,7 +49,7 @@ function render(n) {
     watchIcons(el);
   }
   el.className = `sm-notice ${n.level === 'warn' ? 'warn' : 'info'}`;
-  el.querySelector('.t').textContent = `${n.level === 'warn' ? '⚠️' : '📢'} ${n.text}`;
+  el.querySelector('.t').textContent = QUIET() ? n.text : `${n.level === 'warn' ? '⚠️' : '📢'} ${n.text}`;
   requestAnimationFrame(() => {
     if (!el) return;
     el.classList.add('show');
