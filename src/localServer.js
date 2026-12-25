@@ -7,6 +7,8 @@ import { XMAS_GIFTS, xmasDupCoins } from './xmas/rewards.js'; // 100 🎄 선물
 import { ACH, REWARD, GAG_PADDLES } from './achievements.js';
 // 업적과 같이 주는 아이템 (supabase/70 pingpong_ach_items와 같게): 🐋 대어잡이 막 클리어 = 사장님 옷 몸 + 머리
 const ACH_ITEMS = Object.fromEntries(BOSS_SETS.map((b) => [b.ach, ['body_' + b.outfit, 'head_' + b.hat]]));
+// 159 🧭 김제빵 부탁: 랠리가 끝날 때마다
+function npcRally(p, hits) { const r = p.npc?.baker; if (!r?.at || r.step >= 5) return null; r.n = rallyCount(r.step, r.n, hits); return { id: 'baker', n: r.n, goal: npcGoal('baker', r.step) }; }
 function achItems(p, id) { for (const it of ACH_ITEMS[id] || []) { p.owned ||= []; if (!p.owned.includes(it)) p.owned.push(it); } }
 import { boostAt, breakAt, breakBonusAt, nowMs } from './breaks.js';
 import { koreaDay, missionsFor, MISSION_ALL, MISSION_COIN, MISSION_XMAS_ALL, xmasMissionsOn } from './missions.js';
@@ -21,6 +23,7 @@ import { FURN_PRICE as HOME_FURN_PRICE, STARTER as HOME_STARTER, SETS as HOME_SE
 import { GOAL_WEEKS, goalRunOk } from './teamGoal.js';
 import { BF_HOME_COINS, BF_LOST_COINS, BF_DAY_CAP, bfSizeBonus } from './games/bigfish/coins.js'; // 105 🐋 대어잡이 판마다 코인
 import { isBadNick } from './nickRules.js';
+import { FOUND as NPC_FOUND, NPC, OPEN as NPC_OPEN, REWARDS as NPC_REWARDS, goalOf as npcGoal, rallyCount, runCount } from './games/npc/data.js'; // 159 🧭 숨은 단골들
 import { CATS as LIAR_CATS } from './games/memo/words.js'; // 132 🕵️ 라이어 제시어
 import { ANNIV_STAMPS, ANNIV_GOAL, ANNIV_TIERS, ANNIV_EVENT_SID, ANNIV_FOODS, ANNIV_START, ANNIV_END, ANNIV_CLAIM_END, annivOn } from './anniv/rules.js'; // 128 🎂 한 달 도장판 // 86: 닉네임 금칙어 (서버 pingpong__bad_nick과 같게)
 import {
@@ -1738,7 +1741,33 @@ function localServerCore(fn, a) {
       p.coins = (p.coins || 0) + give;
       out = { status: 'ok', coins: give, bonus: give < raw ? 0 : brk, bonus_pct: brkPct, set: sb && give === raw ? setLabel(st.set, st.full) : null, set_coins: give === raw ? sb : 0,
         food: fb > 0 && give === raw ? p.food : null, food_coins: give === raw ? fb : 0, food_pct: fp,
-        day_coins: used + give, day_max: cap, capped: give < raw || used + give >= cap, player: pj(p) };
+        day_coins: used + give, day_max: cap, capped: give < raw || used + give >= cap, npc: npcRally(p, hits), player: pj(p) };
+    }
+  } else if (/^pingpong_npc_(me|meet|take|claim)$/.test(fn)) { // 159 🧭 숨은 단골들 (npc.md) — SQL과 같은 규칙
+    const p = me(), id = a.p_npc, act = fn.slice(13);
+    if (!p) out = { status: 'no_session' };
+    else {
+      const N = (p.npc ||= {}); let got = null, bad = '';
+      const evalLate = () => { const r = N.late; if (r?.at && r.step < 5) r.n = runCount(r.step, r.n, Object.values(db.cmRuns || {}).filter((x) => x.pid === p.id && x.fin && !x.dropped && x.at >= r.at)); };
+      evalLate();
+      const r = Object.hasOwn(N, id) ? N[id] : null;
+      if (act === 'meet') {
+        if (!NPC_OPEN.includes(id)) bad = 'bad';
+        else if (!r) { N[id] = { found: now, step: 0, at: 0, n: 0 }; if (NPC[id].hidden) { p.coins = (p.coins || 0) + NPC_FOUND.coins; got = { npc: id, step: 0, coins: NPC_FOUND.coins, free: 0 }; } }
+      } else if (act !== 'me' && !r) bad = 'not_found';
+      else if (act === 'take') { if (!r.at && r.step < 5) Object.assign(r, { at: now, n: 0 }); }
+      else if (act === 'claim') {
+        if (!r.at || r.step >= 5 || r.n < npcGoal(id, r.step)) bad = 'not_yet';
+        else {
+          const w = NPC_REWARDS[r.step], item = w.item === 'head' || w.item === 'body' ? `${w.item}_npc_${id}` : null, title = w.item === 'title' ? 'npc_' + id : null;
+          p.coins = (p.coins || 0) + w.coins; p.free = (p.free ?? 50) + (w.free || 0);
+          if (item) { p.owned ||= []; if (!p.owned.includes(item)) p.owned.push(item); }
+          if (title) { p.ach ||= {}; p.ach[title] ||= new Date(now).toISOString(); }
+          Object.assign(r, { step: r.step + 1, at: 0, n: 0 });
+          got = { npc: id, step: r.step, coins: w.coins, free: w.free || 0, item, title };
+        }
+      }
+      out = bad ? { status: bad } : { status: 'ok', open: NPC_OPEN, npc: Object.entries(N).map(([k, x]) => ({ id: k, step: x.step, on: !!x.at, n: x.n, goal: npcGoal(k, x.step) })), ...(got ? { got } : {}), player: pj(p) };
     }
   } else if (fn === 'local_test_coins') {
     const p = me();

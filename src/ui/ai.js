@@ -8,6 +8,7 @@ import { show, stopGame } from './screen.js';
 import { game, match, setGame, setMatch, world } from './state.js';
 import { gotAch, runAchCheck } from './titles.js';
 import { markStep } from './firstSteps.js';
+import { npcDoneToast } from '../games/npc/done.js';
 
 /* ───────── 혼자 하기 (AI 상대) ───────── */
 const GUEST_BEST_KEY = 'smash-ai-best'; // 손님의 최고 랠리 기록 (이 브라우저에만)
@@ -50,6 +51,7 @@ export function startAI() {
       if (hits >= 2) annivEvent('ai20', hits); // 🎂 도장판 '김제빵 랠리 20번' (aiRally가 서버에 랠리 시각을 남긴 뒤)
       if ((account.player?.best_rally || 0) > before) runAchCheck(); // 최고 기록 업적
       if (account.aiCapped && !capTold && game === g) { capTold = true; hud.toast(`오늘 혼자 하기 코인(${boostAt() ? AI_DAY_MAX_BOOST : AI_DAY_MAX})은 다 받았어요! 내일 또 모아요`, 3200); }
+      npcDoneToast(); // 🧭 김제빵 부탁을 다 했으면
       if (!got) return;
       aiCoins += got;
       if (game === g) { playUI('coin'); hud.stats(game.stats); }

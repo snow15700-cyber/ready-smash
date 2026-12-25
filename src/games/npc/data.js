@@ -1,17 +1,18 @@
-// 🧭 숨은 단골들 — 누가 · 어디에 · 무엇을 · 무슨 말 · 보상 (docs/dev/npc.md 3·4·6장, 12/25 사용자 확정). 화면 없음 → 게임·시안·나중에 로컬 가짜 서버가 같이 씀
+// 🧭 숨은 단골들 — 누가 · 어디에(place = 찾은 뒤에만 보여 줌) · 무엇을 · 무슨 말 · 보상 (docs/dev/npc.md 3·4·6장, 12/25 사용자 확정). 화면 없음 → 게임·시안·나중에 로컬 가짜 서버가 같이 씀
 // quests[i] = [수첩에 적는 부탁, 목표 숫자, 세는 말, 부탁하는 말, 다 했을 때 말]
 export const REWARDS = [ // ①~⑤
   { coins: 200 }, { coins: 500, free: 3 }, { coins: 1000, free: 5, item: 'head' }, { coins: 1600, free: 7, item: 'title' }, { coins: 2800, free: 15, item: 'body' }, // 12/25 사용자 확정
 ];
 export const FOUND = { coins: 100 };
-export const PARTY = { coins: 1500, free: 10 }, MASTER = { coins: 3000, free: 30 };
+// 모두의 ③ = 겨울 잔치 · 모두의 ⑤ = 완전 정복: 코인 대신 특별한 칭호 (12/25 사용자 확정, 칭호 글자는 예시)
+export const PARTY = { title: '겨울 잔치의 주인공', free: 10 }, MASTER = { title: '모두의 단골', free: 30 };
 
 export const NPCS = [
   {
     id: 'baker', name: '김제빵', role: '빵집 주인', map: '광장', place: '김제빵 탁구대', hidden: false,
     look: { hat: 'npc_baker', outfit: 'npc_baker', face: 'mustache' }, items: { head: '황금 조리모', body: '제빵 명장 조리복' }, title: '빵집 VIP',
-    hint: '언제나 탁구대 앞에 있어요.', idle: '반죽은 재워 뒀고… 한 판 칠 사람?',
-    hello: ['어서 와요! 마침 잘 왔어요.', '겨울 잔치를 열려는데 단골 여섯 명이 통 안 보여요.', '이 수첩 받아요. 찾으면 안부 좀 전해 주고요.'],
+    idle: '반죽은 재워 뒀고… 한 판 칠 사람?',
+    hello: ['어서 와요! 마침 잘 왔어요.', '겨울 잔치를 열려는데 단골들이 통 안 보여요.', '이 수첩 받아요. 찾으면 안부 좀 전해 주고요.'],
     quests: [
       ['김제빵과 랠리 합쳐 100번', 100, '번', '잔치 전에 몸부터 풀어야죠. 랠리 합쳐서 백 번만!', '반죽보다 손이 먼저 풀렸네요.'],
       ['랠리 합쳐 500번', 500, '번', '오븐이 달궈질 때까지 오백 번 더 쳐 볼까요?', '빵이 다 구워졌는데 몰랐어요. 재밌어서.'],
@@ -23,7 +24,7 @@ export const NPCS = [
   {
     id: 'angler', name: '낚시 영감', role: '섬 뒤편의 터줏대감', map: '광장', place: '서쪽 섬 가구점 뒤 바닷가', hidden: true,
     look: { hat: 'npc_angler', outfit: 'npc_angler', face: 'happy', beard: true }, items: { head: '미끼 벙거지', body: '낚시 조끼와 가슴 장화' }, title: '물때를 아는 사람',
-    hint: '가구점 뒤에서 누가 콧노래를 불러요. 비린내도 조금.', idle: '쉿. 물고기가 듣고 있어.',
+    idle: '쉿. 물고기가 듣고 있어.',
     hello: ['허, 여길 다 찾아오고. 발소리가 작은 걸 보니 낚시할 줄 아는구먼.', '잔치? 빈손으론 못 가지. 자네가 좀 거들어.'],
     quests: [
       ['물고기 10마리', 10, '마리', '우선 열 마리. 크기는 안 따져.', '손이 비린내를 기억하기 시작했구먼.'],
@@ -34,9 +35,9 @@ export const NPCS = [
     ],
   },
   {
-    id: 'late', name: '지각 대리', role: '오늘도 늦은 회사원', map: '광장', place: '주차 빌딩 뒤 벽', hidden: true,
+    id: 'late', name: '지각 대리', role: '오늘도 늦은 회사원', map: '광장', place: '주차 빌딩 경사로 옆 덤불 뒤', hidden: true,
     look: { hat: 'npc_late', outfit: 'npc_late', face: 'sleepy' }, items: { head: '까치집과 안대', body: '위는 출근 아래는 잠옷' }, title: '5분만 더 대리',
-    hint: '주차 빌딩 뒤에서 코 고는 소리가 나요.', idle: '드르렁… 네, 부장님… 거의 다 왔습니다…',
+    idle: '드르렁… 네, 부장님… 거의 다 왔습니다…',
     hello: ['헉! 지금 몇 시예요?', '…아, 부장님인 줄 알았잖아요. 저 여기 있는 거 비밀이에요.', '대신 출근 좀 해 주시면 안 돼요?'],
     quests: [
       ['출근길 60초 버티기', 60, '초', '출근길 딱 1분만요. 저는 1분 더 잘게요.', '벌써요? 저는 아직 양말도 못 신었는데.'],
@@ -49,7 +50,7 @@ export const NPCS = [
   {
     id: 'butler', name: '고양이 집사', role: '여섯 분을 모시는 몸', map: '광장', place: '동쪽 숲길 나무 뒤', hidden: true,
     look: { hat: 'npc_butler', outfit: 'npc_butler', face: 'sparkle' }, items: { head: '머리 위 낮잠 고양이', body: '집사 연미복' }, title: '고양이님의 집사',
-    hint: '동쪽 숲길 나무 뒤에서 누가 방울을 흔들어요.', idle: '목소리를 낮춰 주십시오. 위에서 주무십니다.',
+    idle: '목소리를 낮춰 주십시오. 위에서 주무십니다.',
     hello: ['쉿. 머리 위 이분이 방금 잠드셨습니다.', '잔치에 가고 싶지만, 여섯 분의 식사가 먼저입니다.', '손이 모자라니 도와주시겠습니까?'],
     quests: [
       ['서로 다른 고양이 3마리 쓰다듬기', 3, '마리', '우선 세 분께 인사를 드리시지요. 머리부터 천천히.', '세 분 모두 불쾌해하지 않으셨습니다. 대단한 일입니다.'],
@@ -62,7 +63,7 @@ export const NPCS = [
   {
     id: 'penguin', name: '가짜 펭귄', role: '얼음 클럽의 열한 번째 펭귄', map: '마을', place: '얼음 클럽 펭귄들 사이', hidden: true,
     look: { hat: 'npc_penguin', outfit: 'npc_penguin', face: 'sweat' }, items: { head: '펭귄 두건', body: '지퍼 펭귄 잠옷' }, title: '진짜 펭귄 아님',
-    hint: '펭귄 중에 한 마리, 배에 지퍼가 있어요.', idle: '꽥? …아니, 펭귄은 뭐라고 울더라.',
+    idle: '꽥? …아니, 펭귄은 뭐라고 울더라.',
     hello: ['꽥꽥. 저는 평범한 펭귄입니다.', '…지퍼 봤어요? 제발 조용히 해 주세요. 여기 노래가 너무 좋단 말이에요.', '의심 안 받게 옆에서 같이 좀 놀아 줘요.'],
     quests: [
       ['얼음 클럽에서 1분 춤추기', 60, '초', '일단 1분만 같이 춤춰요. 둘이면 덜 수상하잖아요.', '아무도 몰라요! 우리 완벽해요!'],
@@ -75,7 +76,7 @@ export const NPCS = [
   {
     id: 'snowkid', name: '눈사람 아이', role: '숨바꼭질 사흘째', map: '마을', place: '눈사람 마당', hidden: true, size: 0.76,
     look: { hat: 'npc_snowkid', outfit: 'npc_snowkid', face: 'blush' }, items: { head: '빨간 양동이', body: '퐁신 눈사람 옷' }, title: '숨바꼭질 챔피언',
-    hint: '눈사람 마당의 눈사람 하나가 가끔 재채기를 해요.', idle: '…….', idle2: '에취!',
+    idle: '…….', idle2: '에취!',
     hello: ['…….', '……에취!', '아 들켰다! 사흘이나 버텼는데! 술래가 너예요?', '들켰으니까 이제 나랑 놀아야 돼요. 규칙이에요.'],
     quests: [
       ['눈썰매 3번 타기', 3, '번', '썰매 세 번 타고 오기! 나는 여기서 세고 있을게요.', '하나, 둘, 셋! 진짜 세 번이다!'],
@@ -88,7 +89,7 @@ export const NPCS = [
   {
     id: 'star', name: '별 보는 사람', role: '전망대의 밤 손님', map: '마을', place: '꼭대기 전망대', hidden: true,
     look: { hat: 'npc_star', outfit: 'npc_star', face: 'dots' }, items: { head: '작은 천문대', body: '별자리 망토' }, title: '별을 세는 사람',
-    hint: '마을에서 가장 높은 곳에 불빛이 하나 늦게까지 켜져 있어요.', idle: '만 삼백이십… 아, 어디까지 셌더라.',
+    idle: '만 삼백이십… 아, 어디까지 셌더라.',
     hello: ['여기까지 올라온 사람은 오랜만이에요.', '별을 세다 몇 조각 떨어뜨렸어요. 광장까지 굴러간 것 같은데.', '잔치에는 별을 가져가고 싶어요. 도와줄래요?'],
     quests: [
       ['별 조각 5개 줍기', 5, '개', '먼저 다섯 조각. 가까이 가면 반짝여요.', '따뜻하네요. 방금까지 누가 쥐고 있던 것처럼.'],
@@ -99,5 +100,16 @@ export const NPCS = [
     ],
   },
 ];
+// 지금 게임에 나와 있는 사람 (서버 pingpong__npc_open과 같게 — 단계마다 늘어남)
+export const OPEN = ['baker', 'late'];
+// 진행 세기 (서버 159 pingpong__npc_rally·pingpong__npc_eval과 같은 규칙 — 로컬 가짜 서버가 씀)
+export const NEON_LAP = 163.4; // 네온 노래 한 바퀴(초)
+export const goalOf = (id, step) => NPC[id]?.quests[step]?.[1] ?? null;
+export const rallyCount = (step, n, hits) => Math.min(goalOf('baker', step), step === 2 || step === 4 ? Math.max(n, hits) : n + hits); // ①②④ 합 · ③⑤ 한 랠리
+export function runCount(step, n, runs) { // runs = 부탁을 받은 뒤 시작해서 끝낸 09시 판 [{ course, secs }]
+  const best = (...cs) => Math.max(0, ...runs.filter((r) => cs.includes(r.course)).map((r) => r.secs)), sum = runs.reduce((t, r) => t + r.secs, 0);
+  const v = step === 0 ? best('morning') : step === 2 ? best('evening', 'night') : step === 4 ? (best('gaiden') >= NEON_LAP ? 164 : best('gaiden')) : Math.round(sum * 10) / 600;
+  return Math.max(n, Math.min(goalOf('late', step), Math.floor(v)));
+}
 export const NPC = Object.fromEntries(NPCS.map((n) => [n.id, n]));
 export const fmt = (n) => Number(n).toLocaleString('ko-KR');

@@ -1,5 +1,5 @@
 -- 준비하시고, 스매시! — 107: 탁구·김제빵·09시 코인 새 규칙 + 경기 중 나가면 그때 점수로 정산 (accounts.md 3장·4장, 사용자 확정 12/13)
--- ⚠️ 현행 아님(P-06, 이 파일 함수는 모두 뒤 파일이 다시 만듦 — 표·데이터만 여기서): pingpong_ai_rally·pingpong_commute_me → 147번 / pingpong_match_result·pingpong_commute_finish → 158번 (고칠 땐 그 번호 파일을)
+-- ⚠️ 현행 아님(P-06, 이 파일 함수는 모두 뒤 파일이 다시 만듦 — 표·데이터만 여기서): pingpong_commute_me → 147번 / pingpong_match_result·pingpong_commute_finish → 158번 / pingpong_ai_rally → 159번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 106 다음에.
 --  · 1대1·2대2: 참여 30 · 승리 +50 / 패배 +30 · 퍼펙트 3연속마다 15(한 판 100까지) · 랠리 10회마다 10(한 판 100까지)
 --               · 2·4·6…연승마다 +15 · 하루 경기 코인 1500까지 (86: 500)

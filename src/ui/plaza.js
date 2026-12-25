@@ -985,7 +985,7 @@ Object.assign(plazaApi, {
     renderTables();
   },
   // 👀 쉼터 경기 관전 (village.md 31장): 거품 관전을 그대로 씀. 광장에선 쉼터를 탁구대 VT_AT 자리로 치고 걸음 (p = 탁구대 기준 [x, z], yaw = 보는 쪽)
-  bub, watching: () => pz.watch,
+  bub, inBubble: () => bub.phase !== 'off', watching: () => pz.watch,
   watchOn: (t, p, yaw) => {
     if (!pz.watch) { pz.watchW = pz.myW; bub.block = ''; } // 돌아갈 광장 자리
     pz.watch = t; const T = PLAZA.tables[VT_AT], q = [T.x + p[0], T.z + p[1]];

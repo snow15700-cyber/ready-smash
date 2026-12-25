@@ -111,7 +111,7 @@ export function computeShot({ mode, seed, shotIdx, rally, segs, serve, side, t, 
 // 공이 올 때마다 아래 확률로 어떻게 칠지 정한다. 가끔 BAD(약한 공)를 줘서 찬스볼 연습이 되게
 // smash = 내 찬스볼이 오면 스매시로 받아칠 확률, dir = 왼쪽/가운데/오른쪽으로 보낼 확률
 export const AI_NAME = '탁구왕 김제빵';
-export const AI_LOOK = { paddle: 'paddle_pan', head: 'head_chef', body: 'body_apron' }; // 김제빵 꾸미기 (프라이팬·요리사 모자·앞치마)
+export const AI_LOOK = { paddle: 'paddle_pan', head: 'head_npc_baker', body: 'body_npc_baker', face: 'face_mustache' }; // 김제빵 꾸미기 (프라이팬 + '제빵 명장' 옷 = 숨은 단골 보상과 같은 옷, npc.md 6장)
 export const KIM_ID = 'kim'; // 광장 2대2에서 김제빵이 선 자리의 선수 id (방장 PC의 AI)
 export const AI = { perfect: 0.22, good: 0.42, block: 0.18, bad: 0.18, smash: 0.5, dir: [0.35, 0.3, 0.35] };
 const AI_DT = { perfect: [0, 0.02], good: [0.05, 0.09], bad: [0.11, 0.16], block: [0, 0.04] };

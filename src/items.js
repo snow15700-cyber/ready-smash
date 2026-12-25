@@ -6,6 +6,8 @@ import { TABLES, makeTable } from './tables.js';
 import { HATS, makeHat } from './hats.js';
 import { FACE_LIST, makeFace } from './faces.js';
 import { ACCS, makeAcc } from './accs.js';
+import './games/npc/looks.js'; // 🧭 숨은 단골 옷·머리 (addOutfit·addHat)
+import { NPCS, OPEN } from './games/npc/data.js';
 import { HAND_R } from './hands.js';
 import { SEASON_XMAS } from './xmas/flag.js';
 import { smashImage, smashArtImage } from './smashLook.js';
@@ -90,6 +92,8 @@ export const BOSS_SETS = [
   { ach: 'bf_act2', outfit: 'boss_market', hat: 'boss_towel', body: '수산시장 고무 앞치마', head: '수건 머리띠' },
   { ach: 'bf_act3', outfit: 'boss_sushi', hat: 'boss_hachi', body: '스시 장인 조리복', head: '꽈배기 머리띠' },
 ];
+// 🧭 숨은 단골 보상 (npc.md 6장, supabase/159): 세 번째 부탁 = 머리 · 마지막 부탁 = 옷. 뽑기·구매 X. 게임에 나온 사람 것만
+const NPC_SETS = NPCS.filter((n) => OPEN.includes(n.id));
 export const ITEMS = [
   paddle('paddle_red', '빨강 탁구채', 'default', '#e0333c'),
   paddle('paddle_blue', '파랑 탁구채', 'common', '#2f6fe0'),
@@ -139,10 +143,12 @@ export const ITEMS = [
   ...OUTFITS.map((o) => ({ id: 'body_' + o.id, cat: 'body', name: o.name, grade: o.grade, outfit: o.id, ...(o.pool ? { pool: o.pool } : {}), ...(o.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),
   // 🐋 대어잡이 사장님 옷 (bigfish.md 2d): 뽑기·구매 X(sale: false) — 막 클리어 업적(ach)을 깨면 몸 + 머리를 같이 받음 (사용자 12/5)
   ...BOSS_SETS.map((b) => ({ id: 'body_' + b.outfit, cat: 'body', name: b.body, grade: 'rare', outfit: b.outfit, sale: false, ach: b.ach })),
+  ...NPC_SETS.map((n) => ({ id: 'body_npc_' + n.id, cat: 'body', name: n.items.body, grade: 'rare', outfit: n.look.outfit, sale: false, npc: true })),
   // 머리 (모양은 hats.js) · 얼굴 (그림은 faces.js, 얼굴에 직접 그리는 것만). 기본 = 없음
   { id: 'head_none', cat: 'head', name: '없음', grade: 'default' },
   ...HATS.map((h) => ({ id: 'head_' + h.id, cat: 'head', name: h.name, grade: h.grade, hat: h.id, ...(h.pool ? { pool: h.pool } : {}), ...(h.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),
   ...BOSS_SETS.map((b) => ({ id: 'head_' + b.hat, cat: 'head', name: b.head, grade: 'rare', hat: b.hat, sale: false, ach: b.ach })),
+  ...NPC_SETS.map((n) => ({ id: 'head_npc_' + n.id, cat: 'head', name: n.items.head, grade: 'rare', hat: n.look.hat, sale: false, npc: true })),
   { id: 'face_none', cat: 'face', name: '없음', grade: 'default' },
   ...FACE_LIST.map((f) => ({ id: 'face_' + f.id, cat: 'face', name: f.name, grade: f.grade, face: f.id, ...(f.pool ? { pool: f.pool } : {}), ...(f.pool === 'xmas' ? { sale: SEASON_XMAS } : {}) })),
   // 악세사리 (모양은 accs.js, 모자·얼굴과 동시 착용). 기본 = 없음
