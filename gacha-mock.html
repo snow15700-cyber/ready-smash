@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>뽑기 장면 시안 (가챠샵)</title>
+<!-- 뽑기 장면 새 디자인 시안 — 일본 가챠샵 (docs/dev/gacha-shop.md, 코드 src/gachaMock.js). 진짜 뽑기와 연결 안 됨: 코인·옷장 그대로
+     주소: ?g=common|rare|legend|myth &n=1|10 &auto=1(저절로 진행) &speed=3(빨리 돌리기) &item=아이템id — 뒤 셋은 점검용 -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Batang:wght@700&display=swap" rel="stylesheet" />
+<script type="module">import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';</script>
+<style>
+  :root { --c: #efe0c2; --gold: #ffd48a; --sh: 0 1px 2px #120e20e6, 0 0 6px #120e2099, 0 0 16px #120e2099; --serif: 'Gowun Batang', 'Nanum Myeongjo', Batang, serif; --s: clamp(.5, min(100vw / 1600, 100vh / 900), 1.25); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1e182d; color: var(--c); font-family: 'Pretendard Variable', Pretendard, system-ui, 'Malgun Gothic', sans-serif; user-select: none; -webkit-user-select: none; }
+  #cv { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .shade { position: fixed; inset: 0; pointer-events: none; background: linear-gradient(#17142aa6, #17142a00 18%, #17142a00 68%, #17142ab8); }
+  .ui { position: fixed; inset: 0; pointer-events: none; zoom: var(--s); text-shadow: var(--sh); }
+  .place { position: absolute; left: 54px; top: 46px; } .place b { display: block; font: 700 39px/1.15 var(--serif); } .place span { display: block; margin-top: 6px; font-size: 21px; }
+  .coins { position: absolute; right: 54px; top: 50px; font-size: 30px; font-weight: 500; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 12px; }
+  .coins i { width: 26px; height: 26px; border-radius: 50%; background: #e9b44c; box-shadow: inset 0 0 0 3px #f7d58a; }
+  .hint { position: absolute; left: 0; right: 0; bottom: 66px; text-align: center; font-size: 24px; transition: opacity .25s; } .hint.off { opacity: 0; }
+  .res { position: absolute; left: 0; right: 0; bottom: 126px; text-align: center; opacity: 0; } .res.on { opacity: 1; animation: up .4s ease-out; }
+  .res small { display: block; font-size: 23px; font-weight: 600; } .res b { display: block; margin: 4px 0 6px; font: 700 52px/1.2 var(--serif); } .res span { font-size: 21px; }
+  @keyframes up { from { opacity: 0; transform: translateY(12px); } }
+  .btns { position: absolute; left: 0; right: 0; bottom: 48px; display: none; justify-content: center; gap: 14px; } .btns.on { display: flex; }
+  button { pointer-events: auto; font: 500 20px 'Pretendard Variable', Pretendard, sans-serif; height: 56px; padding: 0 30px; border: 0; border-radius: 5px; cursor: pointer; color: var(--c); background: #1e182dd9; box-shadow: inset 0 0 0 1px #efe0c25c; }
+  button.main { background: var(--c); color: #3a2c3f; font-weight: 700; box-shadow: none; } button:hover { filter: brightness(1.08); }
+  .lab { position: absolute; left: 54px; top: 150px; font-size: 16px; } .lab div { margin-top: 6px; display: flex; gap: 16px; } .lab button { all: unset; pointer-events: auto; cursor: pointer; font-size: 18px; color: #c9bda9; padding-bottom: 3px; } .lab button.on { color: var(--c); box-shadow: inset 0 -2px var(--gold); }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas><div class="shade"></div>
+<div class="ui">
+  <div class="place"><b>뽑기방</b><span>캐릭터 뽑기</span></div>
+  <div class="coins"><i></i><span id="coin">4,820</span></div>
+  <div class="res" id="res"></div>
+  <div class="hint off" id="hint"></div>
+  <div class="btns" id="btns"></div>
+  <div class="lab">시안 전용: 나올 등급 고르기<div id="lab"></div></div>
+</div>
+<script type="module" src="/src/gachaMock.js"></script>
+</body>
+</html>

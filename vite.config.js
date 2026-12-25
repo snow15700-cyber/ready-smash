@@ -28,6 +28,7 @@ export default defineConfig({
         outfits: fileURLToPath(new URL('./outfits.html', import.meta.url)), // scripts/make-thumbs.cjs 썸네일 생성용
         fishing: fileURLToPath(new URL('./fishing.html', import.meta.url)), // scripts/check.cjs 낚시·횟집 점검용
         wishmap: fileURLToPath(new URL('./wishmap.html', import.meta.url)), // 🕸️ 소원 마인드맵 시안 (docs/dev/xmas.md)
+        gachaMock: fileURLToPath(new URL('./gacha-mock.html', import.meta.url)), // 뽑기 장면 새 디자인 시안: 가챠샵 (docs/dev/gacha-shop.md)
         villageMock: fileURLToPath(new URL('./village-mock.html', import.meta.url)), // ❄️ 겨울 마을 1단계 시안 (docs/dev/village.md)
         homeMock: fileURLToPath(new URL('./home-mock.html', import.meta.url)), // 🏠 내 집 0단계 시안 (docs/dev/home.md)
         homeWalls: fileURLToPath(new URL('./home-walls-mock.html', import.meta.url)), // 🧱 내 집 벽 다 메우기 + 카메라 쪽 벽 3안 시안 (docs/dev/home.md 9장)
