@@ -4,6 +4,8 @@
 import { HOME_CAR } from '../home/homeCars.js';
 import { cleanAsk } from './carLink.js';
 import { playUI } from '../../audio.js';
+import { QUIET } from '../../quietTag.js';
+import { noIcon } from '../../ui/nearPin.js';
 
 export const ASK_R = 6, KEEP_R = 7; // 묻는 거리 m · 이만큼 멀어지면 상자가 닫히고 저절로 내림
 const DROP_R = 7.5, BEAT = 5000, LOST = 14000, AGAIN = 6000; // 운전자가 명단에서 빼는 거리 m · 다시 알리는 틈 · 소식이 끊긴 것으로 치는 때 · 거절한 뒤 같은 사람이 다시 물을 수 있는 때 ms
@@ -50,16 +52,16 @@ export function createRideAsk(o) {
     if (mine) {
       if (!o.stay()) { finish(false); return; }
       watch();
-      const chips = [...mine.ans].map(([i, v]) => `<span class="${v}">${v === 'y' ? '✅' : v === 'n' ? '🙏' : '💭'} ${o.esc(mine.nick.get(i))}</span>`).join('') || '<span>근처에 사람이 없어요</span>';
-      show(`<p>🚗 같이 탈 사람을 기다려요</p>${carLine(mine.c, mine.seats - riders().length)}<p class="pzr-who">${chips}</p><div><button type="button" class="big" data-r="go">🚗 출발</button><button type="button" class="small" data-r="x">그만두기</button></div>`, (r) => finish(r === 'go'));
+      const chips = [...mine.ans].map(([i, v]) => `<span class="${v}">${QUIET() ? `${o.esc(mine.nick.get(i))} ${v === 'y' ? '탔어요' : v === 'n' ? '다음에' : '고민 중'}` : `${v === 'y' ? '✅' : v === 'n' ? '🙏' : '💭'} ${o.esc(mine.nick.get(i))}`}</span>`).join('') || '<span>근처에 사람이 없어요</span>';
+      show(`<p>${noIcon('🚗 ')}같이 탈 사람을 기다려요</p>${carLine(mine.c, mine.seats - riders().length)}<p class="pzr-who">${chips}</p><div><button type="button" class="big" data-r="go">${noIcon('🚗 출발')}</button><button type="button" class="small" data-r="x">그만두기</button></div>`, (r) => finish(r === 'go'));
     } else if (got) {
       const p = o.person(got.from), me = o.myId();
       if (!p || now() - got.beat > LOST) { shut('🚗 차가 떠나지 않았어요'); return; }
       if (!o.can()) { shut(); return; }
       if (!o.close(KEEP_R)) { shut('🚗 전시대에서 멀어져서 차에서 내렸어요'); return; }
       const free = Math.max(0, o.seats(got.c) - got.l.filter((e) => e[0] !== me).length - (got.want ? 1 : 0)), n = `<b>${o.esc(p.nick || '친구')}</b>`;
-      if (got.want) show(`<p>✅ ${n}의 차에 탔어요! 출발을 기다려요</p>${carLine(got.c, free)}<div><button type="button" class="small" data-r="o">🚪 내리기</button></div>`, press);
-      else show(`<p>🚗 ${n}의 차를 탈까요?</p>${carLine(got.c, free)}<div><button type="button" class="big" data-r="y"${free ? '' : ' disabled'}>${free ? '🚗 탈래요' : '자리가 꽉 찼어요'}</button><button type="button" class="small" data-r="n">🙏 다음에</button></div>`, press);
+      if (got.want) show(`<p>${noIcon('✅ ')}${n}의 차에 탔어요! 출발을 기다려요</p>${carLine(got.c, free)}<div><button type="button" class="small" data-r="o">${noIcon('🚪 내리기')}</button></div>`, press);
+      else show(`<p>${noIcon('🚗 ')}${n}의 차를 탈까요?</p>${carLine(got.c, free)}<div><button type="button" class="big" data-r="y"${free ? '' : ' disabled'}>${free ? noIcon('🚗 탈래요') : '자리가 꽉 찼어요'}</button><button type="button" class="small" data-r="n">${noIcon('🙏 다음에')}</button></div>`, press);
     } else idle();
   }
   function onAsk(m, id) {

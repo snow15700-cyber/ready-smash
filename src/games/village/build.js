@@ -115,7 +115,7 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
   yield '얼음';
 
   // 집 (땅 틀: 앞줄 가운데 = 0,0)
-  const cuts = [], smokes = [], posts = {}, lit = {}, fronts = {}, KIND = [['1-B', '1-A', '1-C'], ['2-B', '2-C', '2-A'], ['3-B', '3-A']];
+  const cuts = [], smokes = [], posts = {}, lit = {}, fronts = {}, doors = {}, KIND = [['1-B', '1-A', '1-C'], ['2-B', '2-C', '2-A'], ['3-B', '3-A']];
   for (let i = 0; i < LOTS.length; i++) {
     const l = LOTS[i], k = 'h' + l.tier + (l.a < 0 ? 'w' : 'e'), cs = Math.cos(l.rot), sn = Math.sin(l.rot), W = l.w / 2 - 0.25, list = KIND[l.tier], own = mine?.lot === l.id, id = own ? mine.id : owners.get(l.id)?.house || list[i % list.length];
     const { box, rects, door, yaw } = readPlan(id), ox = -(box[0] - 0.4 + box[2] + 5.75) / 2, oz = -[4, 4.6, 5][l.tier] - box[3]; // 집+차고를 땅 가운데에
@@ -123,7 +123,7 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
     const gl = () => (P.k.get('glow') || []).length, g0 = gl();
     const { smoke } = own ? {} : liteHouse(P, k, id, at, { seed: i + 1 }); if (smoke) smokes.push({ v: smoke, s: 1 }); lit[l.id] = [g0, gl()]; // 이 집 창·등 = glow 덩어리의 몇 번째부터 몇 번째
     P.at.copy(lot); { P.spill((box[0] + box[2]) / 2 + ox, 0, box[3] + oz + 1.3, 9, 0.75); P.light(door[0] + ox, 2.55, door[1] + oz + 0.2); }
-    const gx = box[2] + GARAGE_DX + ox, gz = box[3] + oz + 0.1, dx = door[0] + ox, dz = door[1] + oz + 0.7; { const f = new THREE.Vector3(dx, 0, dz + 0.45).applyMatrix4(P.at); fronts[l.id] = [f.x, f.z]; } // 현관문 앞
+    const gx = box[2] + GARAGE_DX + ox, gz = box[3] + oz + 0.1, dx = door[0] + ox, dz = door[1] + oz + 0.7; { const f = new THREE.Vector3(dx, 0, dz + 0.45).applyMatrix4(P.at); fronts[l.id] = [f.x, f.z]; const q = new THREE.Vector3(dx, 1.5, dz - 0.6).applyMatrix4(P.at); doors[l.id] = [q.x, q.y, q.z]; } // 현관문 앞
     for (const [x0, z0, x1, z1] of [...rects.map((q) => [q[0] - 0.2, q[1] - 0.2, q[2] + 0.2, q[3] + 0.2]), [gx - ox - 1.9, box[3] - 4.7, gx - ox + 1.9, box[3] + 0.1]]) boxes.push({ x: l.x, z: l.z, rot: l.rot, lot: l.id, x0: x0 + ox, x1: x1 + ox, z0: z0 + oz, z1: z1 + oz });
     P.box(k, 3.2, 0.05, -gz + 1, C.slush, gx, 0.03, gz / 2 + 0.4); P.box(k, 1.3, 0.05, -dz + 1, C.walk, dx, 0.03, dz / 2 + 0.4); // 차 길 · 문 길
     const wall = (a, b) => { if (b - a > 0.4) { P.box(k, b - a, 0.5, 0.3, C.stone, (a + b) / 2, 0.22, -0.1); P.box(k, b - a + 0.08, 0.14, 0.42, C.bank, (a + b) / 2, 0.53, -0.1); } }; // 앞 낮은 돌담
@@ -192,7 +192,7 @@ export function* buildWinterVillage(scene, mine = null, owners = new Map()) {
     col.needsUpdate = true;
   };
   const setBar = (t) => { bar.rotation.z = -1.38 * t * t * (3 - 2 * t); bar.updateMatrix(); bar.matrixWorldNeedsUpdate = true; }; // 🚧 다리 차단기: 0 내려짐 · 1 올라감
-  return { root, bar: setBar, farNight, boxes, setLit, smoke, glow: glowMat, pool: P.poolMesh, halo, home, homeYaw, posts, fronts, myLot: mine?.lot ?? null };
+  return { root, bar: setBar, farNight, boxes, setLit, smoke, glow: glowMat, pool: P.poolMesh, halo, home, homeYaw, posts, fronts, doors, myLot: mine?.lot ?? null };
 }
 
 export function brighten(a, from = 0, to = a.length) { for (let i = from; i < to; i += 3) { a[i] = a[i] * 1.4 + 0.07; a[i + 1] = a[i + 1] * 1.36 + 0.045; a[i + 2] = a[i + 2] * 1.2; } } // 따뜻한 쪽으로 조금 밝게

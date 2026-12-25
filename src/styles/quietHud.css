@@ -109,10 +109,6 @@ html.quiet-hud #lobby .pz-call button { padding: 4px 0; background: none; border
 html.quiet-hud .home-cover.outside .hm-help { bottom: var(--qh-b); transition: opacity .8s; }
 html.quiet-hud .home-cover.outside .hm-help.qh-old { opacity: 0; }
 html.quiet-hud .home-cover.outside:has(.hm-chat .pz-qbar:not(.hidden)) :is(.hm-help, .hm-near, .hm-dance) { visibility: hidden; } /* 채팅 줄을 연 동안은 비켜 줌 */
-html.quiet-hud .home-cover.outside :is(.hm-near, .hm-dance) { bottom: calc(var(--qh-b) + 34px); }
-html.quiet-hud .home-cover.outside .hm-near.on + .hm-dance { bottom: calc(var(--qh-b) + 92px); }
-html.quiet-hud .home-cover.outside .hm-dance.stop { bottom: calc(var(--qh-b) + 30px); }
-html.quiet-hud .home-cover.outside .hm-car { bottom: calc(var(--qh-b) + 30px); }
 html.quiet-hud .home-cover.outside :is(.hm-emos, .hm-ppl, .hm-who) { left: calc(54px * var(--qh-s)); top: calc(140px * var(--qh-s)); }
 html.quiet-hud .home-cover.outside .hm-chat { zoom: var(--ui-scale); left: 50%; bottom: var(--qh-b); transform: translateX(-50%); align-items: center; }
 html.quiet-hud .home-cover.door-cut > #qh, html.quiet-hud .home-cover.editing > #qh { visibility: hidden; }

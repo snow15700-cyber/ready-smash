@@ -10,7 +10,6 @@ html.quiet-hud:not(#q) {
   .fish-genre .ic { display: none; }
 
   #fish-ui .fish-bar { zoom: var(--qh-s); right: 54px; top: 50px; gap: 30px; align-items: center; }
-  #fish-ui .fish-start { zoom: var(--qh-s); bottom: 150px; height: 46px; font-size: 19px; }
 
   .fish-bar button { height: auto; padding: 0; border-radius: 0; background: none !important; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
     font-size: 22px; line-height: 1.4; font-weight: 400; color: var(--qh-c); text-shadow: var(--qh-sh); font-variant-numeric: tabular-nums; }
