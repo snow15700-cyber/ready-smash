@@ -28,11 +28,11 @@ import {
   TICKET_PRICES as CARUP_TICKET_PRICES, TICKET_DAY_MAX as CARUP_TICKET_DAY_MAX,
   PROTECT_MIN_LV as CARUP_PROTECT_MIN_LV, DENT_DROP as CARUP_DENT_DROP,
   NOTIFY_SUCCESS_LV as CARUP_NOTIFY_SUCCESS_LV, NOTIFY_FAIL_MIN_LV as CARUP_NOTIFY_FAIL_MIN_LV,
-  DAY_PARTS_MAX as CARUP_DAY_PARTS_MAX, DAY_OTHER_PARTS_MAX as CARUP_DAY_OTHER_PARTS_MAX,
-  MATCH_PARTS as CARUP_MATCH_PARTS, FISH_PARTS as CARUP_FISH_PARTS,
-  BIGFISH_PARTS_HOME as CARUP_BF_HOME_PARTS, BIGFISH_PARTS_LOST as CARUP_BF_LOST_PARTS,
+  DAY_PARTS_MAX as CARUP_DAY_PARTS_MAX,
+  FISH_PARTS as CARUP_FISH_PARTS,
+  BIGFISH_PARTS_HOME as CARUP_BF_HOME_PARTS, carupLostParts,
   bonusPctForCar as carupBonusPctCalc, rollEnhance as carupRollEnhance,
-  carupCommuteParts, carupCommuteCoinBonus, carupStat, carupAch,
+  carupCommuteParts, carupMatchParts, carupCommuteCoinBonus, carupStat, carupAch,
 } from './games/carup/rules.js'; // 155 🚗 자동차 강화
 
 // 49 🚚 광장 음식 효과: at 시각에 남아 있으면 kind의 %
@@ -54,8 +54,7 @@ function carupGrantParts(p, amount, source, now) {
   const vDay = w.day === today ? w.dayParts || 0 : 0;
   const vOther = w.day === today ? w.dayOtherParts || 0 : 0;
   const isOther = source !== 'commute';
-  let rem = Math.max(0, CARUP_DAY_PARTS_MAX - vDay);
-  if (isOther) rem = Math.min(rem, Math.max(0, CARUP_DAY_OTHER_PARTS_MAX - vOther));
+  const rem = Math.max(0, CARUP_DAY_PARTS_MAX - vDay); // 158: 하루 300만
   const give = Math.min(Math.floor(amount), rem);
   if (give > 0 || w.day !== today) {
     w.parts = (w.parts || 0) + give;
@@ -97,7 +96,7 @@ function carupStateJson(p, db, now) {
       day_parts: w.day === today ? w.dayParts || 0 : 0,
       day_parts_max: CARUP_DAY_PARTS_MAX,
       day_other_parts: w.day === today ? w.dayOtherParts || 0 : 0,
-      day_other_max: CARUP_DAY_OTHER_PARTS_MAX,
+      day_other_max: CARUP_DAY_PARTS_MAX,
       ticket_bought: w.ticketDay === today ? w.ticketBought || 0 : 0,
       ticket_max: CARUP_TICKET_DAY_MAX,
       ticket_prices: [...CARUP_TICKET_PRICES],
@@ -879,7 +878,7 @@ function localServerCore(fn, a) {
       const coins = Math.min(base + bonus, Math.max(0, BF_DAY_CAP - used()));
       pay = v.pay[p.id] = { kind, act, base, bonus, coins };
       p.bfDayCoins = used() + coins; p.bfDay = day; p.coins = (p.coins || 0) + coins;
-      carParts = carupGrantParts(p, kind === 'home' ? (CARUP_BF_HOME_PARTS[act - 1] || 15) : CARUP_BF_LOST_PARTS, 'bigfish', now); // 155
+      carParts = carupGrantParts(p, kind === 'home' ? (CARUP_BF_HOME_PARTS[act - 1] || 30) : carupLostParts((now - v.at) / 1000), 'bigfish', now); // 155·158
       // 106 🏅 업적 8개: 출항 수 · 1막 귀항 수 · 같이 탄 사람(로그인, 10명까지)은 achN에
       const n = (p.achN ||= {}), ok = [];
       n.bf_voy = (n.bf_voy || 0) + 1;
@@ -1306,7 +1305,7 @@ function localServerCore(fn, a) {
         const h = db.h2h[p.id + '>' + opp] ||= [0, 0];
         h[a.p_won ? 0 : 1]++;
       }
-      const carParts = join && !disputed ? carupGrantParts(p, CARUP_MATCH_PARTS, 'match', now) : 0; // 155
+      const carParts = join && !disputed ? carupGrantParts(p, carupMatchParts((now - m.at) / 1000), 'match', now) : 0; // 155·158
       out = { status: 'ok', disputed, timeout: timeoutSettle, quit, capped, match_day_coins: mUsed + total, match_day_max: DAY_MAX, car_parts: carParts, player: pj(p), h2h: opp ? h2h(p, opp) : null, coins: { total, items } };
     }
   } else if (fn === 'pingpong_daily') {
@@ -1570,7 +1569,7 @@ function localServerCore(fn, a) {
         Object.assign(r, { fin: now, secs: s, coins: give });
         p.cmDay = today; p.cmDayCoins = used + give;
         p.coins = (p.coins || 0) + give;
-        const carParts = carupGrantParts(p, carupCommuteParts(s, cb).total, 'commute', now); // 155
+        const carParts = carupGrantParts(p, carupCommuteParts(s, cb, r.mode === 'endless').total, 'commute', now); // 155
         const st = CM.cmRunStat(a.p_stat, s, r.car); // 52: 입양 조건 기록 (판마다 상한)
         sv.st.jumps += st.j; sv.st.slows += st.sl; sv.st.quotes = Math.min(sv.st.quotes + st.q, 999);
         if (r.course === 'evening' && r.mode === 'endless') sv.st.ee++;

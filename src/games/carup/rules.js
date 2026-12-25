@@ -14,16 +14,17 @@ export const BONUS_BY_TIER = { basic: 0, bronze: 5, silver: 10, gold: 15, platin
 export const CARUP_CARS = ['roadster', 'suv', 'light', 'drift', 'time']; // 눈썰매('sleigh') 제외
 export const MAX_LV = 13;
 export const DAY_PARTS_MAX = 300;
-export const DAY_OTHER_PARTS_MAX = 100;
-export const COMMUTE_PARTS_RUN_MAX = 60;
-export const MATCH_PARTS = 20;
-export const FISH_PARTS = 5;
-export const BIGFISH_PARTS_HOME = [15, 25, 35]; // 1·2·3막 귀항
-export const BIGFISH_PARTS_LOST = 10;
+// 158: 실제로 걸리는 시간 기준 — 09시 1분 약 15개, 나머지 1분 약 10개 (carup.md 5-6). 서버 supabase/158_carup_parts.sql과 같게
+export const SEC_PER_PART = 3; // 09시 3초에 1개 · 짧게 끝난 탁구도
+export const COMMUTE_PARTS_RUN_MAX = 60; // 무한 3분
+export const MATCH_PARTS = 50;
+export const FISH_PARTS = 7;
+export const BIGFISH_PARTS_HOME = [30, 50, 70]; // 1·2·3막 귀항
+export const carupLostParts = (secs) => Math.max(10, Math.min(60, Math.floor(secs / 6))); // 대어잡이 줄이 끊겨도 배를 탄 시간만큼 1분에 10개
 export const TICKET_DAY_MAX = 3;
 
-export function carupCommuteParts(secs, bonusPct = 0) {
-  const base = Math.min(Math.max(0, Math.floor(Number(secs) || 0)), COMMUTE_PARTS_RUN_MAX);
+export function carupCommuteParts(secs, bonusPct = 0, endless = false) {
+  const s = Math.max(0, Number(secs) || 0), base = Math.min(Math.floor((endless ? s : Math.min(s, 60)) / SEC_PER_PART), COMMUTE_PARTS_RUN_MAX);
   const bonus = bonusPct > 0 && base > 0 ? Math.ceil((base * bonusPct) / 100) : 0;
   return { base, bonus, total: base + bonus };
 }
@@ -31,6 +32,8 @@ export function carupCommuteParts(secs, bonusPct = 0) {
 export function carupCommuteCoinBonus(baseCoins, bonusPct = 0) {
   return bonusPct > 0 && baseCoins > 0 ? Math.ceil((baseCoins * bonusPct) / 100) : 0;
 }
+
+export const carupMatchParts = (secs) => Math.max(0, Math.min(MATCH_PARTS, Math.floor(secs / SEC_PER_PART)));
 
 // key = 현재 단계 (1..12) → 다음 단계 도전
 // failDrops[i] = 실패 시 (i + 1)강으로 떨어질 확률(%) — 합계 100

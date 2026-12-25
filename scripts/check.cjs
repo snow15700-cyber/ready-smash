@@ -2049,20 +2049,26 @@ async function sqlCheck() {
     }
 
     // 4. 부품 수급 + 상한 (09시 · 탁구 · 낚시/_ws · 대어잡이)
-    const runCm = (car, secs) => {
+    const runCm = (car, secs, mode = 'normal') => {
       const rid = psql(DB, `insert into public.pingpong_commute_runs(player_id, course, mode, car, started_at)
-        values ('${pid1}', 'morning', 'normal', '${car}', now() - interval '120 seconds') returning id;`).trim();
+        values ('${pid1}', 'morning', '${mode}', '${car}', now() - interval '400 seconds') returning id;`).trim();
       return json(`public.pingpong_commute_finish(${tk1}, '${rid}', ${secs}, '{}'::jsonb)`);
     };
     const cm1 = runCm('roadster', 60);
-    must(cm1.status === 'ok' && cm1.base === 48 && cm1.car_bonus_pct === 0 && cm1.car_coins === 0 && cm1.car_parts === 60,
+    must(cm1.status === 'ok' && cm1.base === 48 && cm1.car_bonus_pct === 0 && cm1.car_coins === 0 && cm1.car_parts === 20, // 158: 3초에 1개
       '155: 09시 1강 로드스터 부품/덤이 이상해요: ' + JSON.stringify(cm1).slice(0, 300));
 
     const mid1 = '15500000-0000-4000-8000-000000000001';
     psql(DB, `insert into public.pingpong_matches(id, mode, started_at) values ('${mid1}', '1v1', now() - interval '60 seconds');
       insert into public.pingpong_match_players(match_id, player_id, side) values ('${mid1}', '${pid1}', 0);`);
     const mr1 = json(`public.pingpong_match_result(${tk1}, '${mid1}', true, 0, 0)`);
-    must(mr1.status === 'ok' && mr1.car_parts === 20, '155: 탁구 부품이 20이 아니에요: ' + JSON.stringify(mr1.car_parts));
+    must(mr1.status === 'ok' && mr1.car_parts === 20, '158: 60초 만에 끝난 탁구 부품이 20(3초에 1개)이 아니에요: ' + JSON.stringify(mr1.car_parts));
+    const mid2 = '15500000-0000-4000-8000-000000000002';
+    psql(DB, `insert into public.pingpong_matches(id, mode, started_at) values ('${mid2}', '1v1', now() - interval '240 seconds');
+      insert into public.pingpong_match_players(match_id, player_id, side) values ('${mid2}', '${pid1}', 0);
+      update public.pingpong_players set last_match_at = null where id = '${pid1}';`);
+    const mr2 = json(`public.pingpong_match_result(${tk1}, '${mid2}', false, 0, 0)`);
+    must(mr2.status === 'ok' && mr2.car_parts === 50, '158: 보통 탁구 한 판 부품이 50이 아니에요: ' + JSON.stringify(mr2).slice(0, 300));
 
     const setCast = (cid) => psql(DB, `update public.pingpong_players set fish_cast = jsonb_build_object(
       'id', '${cid}', 'kind', 'fish', 'item', 'mackerel', 'grade', 'common', 'cm', 30.0, 's', 30.0,
@@ -2071,36 +2077,40 @@ async function sqlCheck() {
     const ff1 = json(`public.pingpong_fish_finish(${tk1}, 'c155a', true, false, 1)`);
     setCast('c155b');
     const ff2 = json(`public.pingpong_fish_finish_ws(${tk1}, 'c155b', true, false, 1)`);
-    must(ff1.status === 'ok' && ff1.car_parts === 5 && ff2.status === 'ok' && ff2.car_parts === 5,
-      '155: 낚시/_ws 부품이 5가 아니에요: ' + JSON.stringify([ff1.car_parts, ff2.car_parts]));
+    must(ff1.status === 'ok' && ff1.car_parts === 7 && ff2.status === 'ok' && ff2.car_parts === 7,
+      '158: 낚시/_ws 부품이 7이 아니에요: ' + JSON.stringify([ff1.car_parts, ff2.car_parts]));
 
-    const v1 = '15500000-0000-4000-8000-000000000011', v2 = '15500000-0000-4000-8000-000000000012';
-    psql(DB, `insert into public.pingpong_bf_voyages(id) values ('${v1}'), ('${v2}');`);
+    const v1 = '15500000-0000-4000-8000-000000000011', v2 = '15500000-0000-4000-8000-000000000012', v3 = '15500000-0000-4000-8000-000000000013';
+    psql(DB, `insert into public.pingpong_bf_voyages(id, started_at) values ('${v1}', now() - interval '200 seconds'), ('${v2}', now() - interval '285 seconds'), ('${v3}', now());`);
     const bf1 = JSON.parse(psql(DB, `select public.pingpong__bf_pay('${pid1}', '${v1}', 'home', 2, 180, 0)::text;`));
     const bf1Dup = JSON.parse(psql(DB, `select public.pingpong__bf_pay('${pid1}', '${v1}', 'home', 2, 180, 0)::text;`));
     const bf2 = JSON.parse(psql(DB, `select public.pingpong__bf_pay('${pid1}', '${v2}', 'lost', 1, 50, 0)::text;`));
-    must(bf1.car_parts === 25 && bf1Dup.car_parts === 0 && bf2.car_parts === 10,
-      '155: 대어잡이 부품 지급/중복 방지가 이상해요: ' + JSON.stringify([bf1.car_parts, bf1Dup.car_parts, bf2.car_parts]));
+    const bf3 = JSON.parse(psql(DB, `select public.pingpong__bf_pay('${pid1}', '${v3}', 'lost', 1, 50, 0)::text;`));
+    must(bf1.car_parts === 50 && bf1Dup.car_parts === 0 && bf2.car_parts === 47 && bf3.car_parts === 10,
+      '158: 대어잡이 부품(2막 귀항 50 · 285초 끊김 47 · 바로 끊김 10)/중복 방지가 이상해요: ' + JSON.stringify([bf1.car_parts, bf1Dup.car_parts, bf2.car_parts, bf3.car_parts]));
 
-    // 기타 하루 상한 100 확인 (현재 20 + 5 + 5 + 25 + 10 = 65 → +50 요청 시 35만, 다음 +5는 0)
-    const capOther = +psql(DB, `select public.pingpong__carup_grant_parts('${pid1}', 50, 'match');`);
-    const overOther = +psql(DB, `select public.pingpong__carup_grant_parts('${pid1}', 5, 'fish');`);
-    must(capOther === 35 && overOther === 0, `155: 기타 하루 100 상한 오류: ${capOther}/${overOther}`);
+    // 158: 탁구·낚시·대어잡이 합쳐 100 상한은 없음 (지금 20 + 50 + 7 + 7 + 50 + 47 + 10 = 191)
+    const st158 = json(`public.pingpong_carup_me(${tk1})`).wallet;
+    must(st158.day_other_parts === 191 && st158.day_parts === 211 && st158.day_other_max === 300, '158: 기타 하루 100 상한이 남아 있어요: ' + JSON.stringify(st158));
+    psql(DB, `update public.pingpong_carup_wallet set day_parts = 0, day_other_parts = 0, parts = 0 where player_id = '${pid1}';`);
+    const cmE = runCm('roadster', 95, 'endless'), cmL = runCm('roadster', 390, 'endless'), cmN = runCm('roadster', 95);
+    must(cmE.car_parts === 31 && cmL.car_parts === 60 && cmN.car_parts === 20, '158: 09시 무한 95초 31 · 390초 60 · 일반 95초 20이 아니에요: ' + JSON.stringify([cmE.car_parts, cmL.car_parts, cmN.car_parts]));
 
     // 09시 백금(+20%) 덤 · 찌그러지면 0% · 전체 하루 300 상한
     psql(DB, `insert into public.pingpong_carup_cars(player_id, car_id, lv, dented) values ('${pid1}', 'roadster', 11, false)
       on conflict (player_id, car_id) do update set lv = 11, dented = false;`);
     const cmBonus = runCm('roadster', 60);
-    must(cmBonus.car_bonus_pct === 20 && cmBonus.car_coins === 10 && cmBonus.car_parts === 72,
+    must(cmBonus.car_bonus_pct === 20 && cmBonus.car_coins === 10 && cmBonus.car_parts === 24,
       '155: 백금 09시 +20% 덤 오류: ' + JSON.stringify({ b: cmBonus.car_bonus_pct, c: cmBonus.car_coins, p: cmBonus.car_parts }));
     psql(DB, `update public.pingpong_carup_cars set dented = true where player_id = '${pid1}' and car_id = 'roadster';`);
     const cmDent = runCm('roadster', 60);
-    must(cmDent.car_bonus_pct === 0 && cmDent.car_coins === 0 && cmDent.car_parts === 60,
+    must(cmDent.car_bonus_pct === 0 && cmDent.car_coins === 0 && cmDent.car_parts === 20,
       '155: 찌그러진 차 덤 0% 오류: ' + JSON.stringify({ b: cmDent.car_bonus_pct, c: cmDent.car_coins, p: cmDent.car_parts }));
-    // 현재 day_parts = 60 + 100 + 72 + 60 = 292 → 다음 60초는 8만
+    // 현재 day_parts = 31 + 60 + 20 + 24 + 20 = 155 → 탁구로 137 더(292) → 다음 60초는 8만
+    psql(DB, `select public.pingpong__carup_grant_parts('${pid1}', 137, 'match');`);
     const cmCap = runCm('roadster', 60);
     const wCap = json(`public.pingpong_carup_me(${tk1})`).wallet;
-    must(cmCap.car_parts === 8 && wCap.day_parts === 300 && wCap.day_other_parts === 100 && wCap.parts === 300,
+    must(cmCap.car_parts === 8 && wCap.day_parts === 300 && wCap.day_other_parts === 137 && wCap.parts === 300,
       '155: 전체 하루 300 상한 오류: ' + JSON.stringify({ got: cmCap.car_parts, wCap }));
 
     // 5. 강화 판정 · 공용 5회 천장 · 보호권 · 찌그러짐 & 복구
@@ -2240,7 +2250,8 @@ async function sqlCheck() {
 
     // 정리 (다음 L-06 · check_l01 점검 전 깨끗하게)
     psql(DB, `delete from public.pingpong_matches where id = '${mid1}';
-      delete from public.pingpong_bf_voyages where id in ('${v1}', '${v2}');
+      delete from public.pingpong_matches where id = '${mid2}';
+      delete from public.pingpong_bf_voyages where id in ('${v1}', '${v2}', '${v3}');
       delete from public.pingpong_players where id in ('${pid1}', '${p2}', '${p3}', '${p4}', '${p5}');
       update public.pingpong_config set value = 'false' where key = 'shop_closed';`);
   }

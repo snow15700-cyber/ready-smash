@@ -1,5 +1,5 @@
 -- 준비하시고, 스매시! — 83: 🎄 연말 5단계 09시 루돌프 눈썰매(sleigh) + 반려동물 루돌프(rudolph)
--- ⚠️ 현행 아님(P-06): pingpong_commute_finish → 155번 (고칠 땐 그 번호 파일을)
+-- ⚠️ 현행 아님(P-06): pingpong_commute_finish → 158번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 안전합니다. (75·77·81 다음에)
 --
 --  · 차량 'sleigh'(루돌프 눈썰매):
