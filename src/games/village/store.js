@@ -68,7 +68,7 @@ function markLive(g) {
   tick(0.3); const a = snap(); tick(1.9); const b = snap(); a.forEach(([o, k], i) => { if (k !== b[i][1]) o.userData.live = true; });
 }
 
-/* o = { walkRules(kit), segCross(a, b, c, d), clerk(옷차림) } → 층마다 필요할 때 짓는 가게 */
+/* o = { walkRules(kit), segCross(a, b, c, d) } → 층마다 필요할 때 짓는 가게 */
 export function createStore(o) {
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#5b6c9c');
   scene.add(new THREE.HemisphereLight('#fff6e6', '#c9a07a', 1.55));
@@ -131,7 +131,7 @@ export function createStore(o) {
       const bell = new THREE.Mesh(new THREE.SphereGeometry(0.075, 18, 9, 0, PI * 2, 0, PI / 2), toon(0xf2c14e)); bell.position.set(s * 0.12, 0.925, 0.25); bell.castShadow = true; g.add(bell); const kn = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), toon(0xf2c14e)); kn.position.set(s * 0.12, 1.008, 0.25); g.add(kn);
       for (let i = 0; i < 4; i++) rbox(g, 0.24, 0.035, 0.32, toon([0x3f6fb5, 0xff8a3d, 0x59b0a4, 0xfff3dc][i]), 0, 0.93 + i * 0.036, 0.72, 0.01).rotation.y = (i - 1.5) * 0.12; // 견본 책
       kit.blocks.push([c.x - 0.36, c.z - 1.1, c.x + 0.36, c.z + 1.1]);
-      clerk = makeClerk(o.clerk); clerk.group.position.set(c.x + s * 0.95, Y, c.z + 0.35); clerk.group.rotation.y = s * 0.75; clerk.group.userData.live = true; root.add(clerk.group);
+      clerk = makeClerk(); clerk.group.position.set(c.x + s * 0.95, Y, c.z + 0.35); clerk.group.rotation.y = s * 0.75; clerk.group.userData.live = true; root.add(clerk.group);
       const p = clerk.group.position; kit.blocks.push([p.x - 0.18, p.z - 0.18, p.x + 0.18, p.z + 0.18]);
       const sh = new THREE.Mesh(new THREE.CircleGeometry(0.42, 24), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.16, depthWrite: false })); sh.rotation.x = -PI / 2; sh.position.set(p.x, Y + 0.012, p.z); root.add(sh); clerk.group.traverse((m) => { m.castShadow = false; });
       items.push({ id: 'clerk', key: 'ck', box: new THREE.Box3(new THREE.Vector3(p.x - 0.36, 0, p.z - 0.36), new THREE.Vector3(p.x + 0.36, 1.35, p.z + 0.36)), top: 1.3, x: p.x, z: p.z, face: [sin(clerk.group.rotation.y), cos(clerk.group.rotation.y)], soft: -0.25 });

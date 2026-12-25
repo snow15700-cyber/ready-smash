@@ -585,7 +585,7 @@ export function createHomeView(canvas, o) {
   }
   // 🛋️ 마을 가구점 안 (village/store.js): 문 앞에서 코드·모양을 미리 준비(prepStore) → 막 뒤에서 들어감. 마을은 닫고(goIn) 나올 때 가게 문 앞에서 다시 엶
   let prep = null;
-  const prepStore = () => (prep ||= import('../village/store.js').then((m) => { if (disposed) return null; shopM = m.createStore({ walkRules, segCross, clerk: new URLSearchParams(location.search).get('clerk') || 'vest' }); shopM.speed = m.STORE_SPEED; shopM.build(0); return shopM; }).catch((e) => { prep = null; console.warn('[가구점]', e); return null; }));
+  const prepStore = () => (prep ||= import('../village/store.js').then((m) => { if (disposed) return null; shopM = m.createStore({ walkRules, segCross }); shopM.speed = m.STORE_SPEED; shopM.build(0); return shopM; }).catch((e) => { prep = null; console.warn('[가구점]', e); return null; }));
   function putStore(from) { const p = store.enterAt(from); st.x = p.x; st.z = p.z; st.path = []; st.yaw = p.yaw; cam.yaw = cam.fp ? p.yaw : p.look ?? p.yaw; rules = store.rules; doorGo = null; mark.visible = false; petGo = null; keys.clear(); cam.init = false; if (st.emo) stopEmote(meF); near = ''; store.redraw(); lookNear(); }
   async function goStore() {
     const S = await prepStore(); if (!S || !out || disposed) return false;
