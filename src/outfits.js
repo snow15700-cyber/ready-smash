@@ -2733,3 +2733,7 @@ BUILD.boss_uncle = (root) => {
   });
   bossApron(root, bossApronTex('#24305a', '#f4efe2', 'since 1998'), 0.22, 0.9, { strap: '#1a2240' });
 };
+
+// 다른 파일에서 같은 방식으로 옷을 더할 때 (🧭 숨은 단골들 src/games/npc/looks.js) — 그리기 도우미 묶음 + 등록
+export const OUTFIT_KIT = { skin, band, mesh, lam, phong, lathe, M, py, FX, RX, LX, TW, BY0, BY1, circle, star, heart, leaf, text, buttons, grain, shade, scatter, stitch, atSides, shoes, cheerWatch };
+export function addOutfit(id, build, { ownArms = false, hatAt = null } = {}) { BUILD[id] = build; if (ownArms) OWN_ARMS.add(id); if (hatAt) HAT_AT[id] = hatAt; }

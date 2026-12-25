@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ko" class="quiet-hud">
+<head>
+  <meta charset="UTF-8" />
+  <!-- 🚧 진짜 서비스에서는 시안·시험용 주소 꼬리표를 지운다 (docs/public-launch/HANDOVER.md P-05) — 다른 시안 페이지와 같음 -->
+  <script>(function () {
+    var H = ['ready-smash.vercel.app'];
+    if (!location.search || ('%VITE_VERCEL_ENV%' !== 'production' && H.indexOf(location.hostname) < 0)) return;
+    try { history.replaceState(history.state, '', location.pathname + location.hash); } catch (e) {}
+  })();</script>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>숨은 단골들 시안</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Batang:wght@700&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div id="ui"></div>
+  <script type="module" src="/src/games/npc/mockPage.js"></script>
+</body>
+</html>
