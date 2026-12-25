@@ -92,7 +92,7 @@ export const BOSS_SETS = [
   { ach: 'bf_act2', outfit: 'boss_market', hat: 'boss_towel', body: '수산시장 고무 앞치마', head: '수건 머리띠' },
   { ach: 'bf_act3', outfit: 'boss_sushi', hat: 'boss_hachi', body: '스시 장인 조리복', head: '꽈배기 머리띠' },
 ];
-// 🧭 숨은 단골 보상 (npc.md 6장, supabase/158): 세 번째 부탁 = 머리 · 마지막 부탁 = 옷. 뽑기·구매 X. 게임에 나온 사람 것만
+// 🧭 숨은 단골 보상 (npc.md 6장, supabase/159): 세 번째 부탁 = 머리 · 마지막 부탁 = 옷. 뽑기·구매 X. 게임에 나온 사람 것만
 const NPC_SETS = NPCS.filter((n) => OPEN.includes(n.id));
 export const ITEMS = [
   paddle('paddle_red', '빨강 탁구채', 'default', '#e0333c'),

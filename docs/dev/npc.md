@@ -73,7 +73,7 @@
 - 광장 = `src/games/npc/` + `registerAddon`, 마을 = 마을 상호작용(E)에. 멀면 안 그림.
 - 서버: 새 표(사람·NPC·단계·진행)와 말 걸기·보상 함수. 부탁 목록·보상 숫자는 `src/games/npc/`와 SQL 두 곳, 로컬 가짜 서버도 같은 규칙.
 - 말하기 화면은 `design.md` 0장 모양: NPC 머리 위 말풍선(사용자 확정) + 아래 가운데 크림색 단추 하나(E). 휴대폰은 '말 걸기'를 누름.
-- 1단계 코드: `plazaNpc.js`(자리 `SPOT`·E 글쇠·카메라·대화·수첩) · `done.js`(다 했어요 알림) · `account.js` `npcMe/npcMeet/npcTake/npcClaim` · 서버 `supabase/158_npc_regulars.sql`(김제빵 = 랠리를 저장할 때, 지각 대리 = 부탁을 받은 뒤 시작해서 끝낸 09시 판을 세어 계산).
+- 1단계 코드: `plazaNpc.js`(자리 `SPOT`·E 글쇠·카메라·대화·수첩) · `done.js`(다 했어요 알림) · `account.js` `npcMe/npcMeet/npcTake/npcClaim` · 서버 `supabase/159_npc_regulars.sql`(김제빵 = 랠리를 저장할 때, 지각 대리 = 부탁을 받은 뒤 시작해서 끝낸 09시 판을 세어 계산).
 - 사람을 더할 때 고칠 곳: `data.js` `OPEN`·`place` · `plazaNpc.js` `SPOT` · 새 SQL(`pingpong__npc_open`·목표·아이템 2개·칭호) · `achievements.js` · `localServer.js` · `npm run thumbs`.
 - 수첩 얼굴 그림 = `pics/`(모습을 바꾸면 `scripts/npc-pics.cjs`). 광장 김제빵의 옷도 '제빵 명장'으로 바뀜(`match.js` `AI_LOOK`).
 

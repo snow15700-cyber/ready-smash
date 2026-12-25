@@ -102,7 +102,7 @@ export const NPCS = [
 ];
 // 지금 게임에 나와 있는 사람 (서버 pingpong__npc_open과 같게 — 단계마다 늘어남)
 export const OPEN = ['baker', 'late'];
-// 진행 세기 (서버 158 pingpong__npc_rally·pingpong__npc_eval과 같은 규칙 — 로컬 가짜 서버가 씀)
+// 진행 세기 (서버 159 pingpong__npc_rally·pingpong__npc_eval과 같은 규칙 — 로컬 가짜 서버가 씀)
 export const NEON_LAP = 163.4; // 네온 노래 한 바퀴(초)
 export const goalOf = (id, step) => NPC[id]?.quests[step]?.[1] ?? null;
 export const rallyCount = (step, n, hits) => Math.min(goalOf('baker', step), step === 2 || step === 4 ? Math.max(n, hits) : n + hits); // ①②④ 합 · ③⑤ 한 랠리

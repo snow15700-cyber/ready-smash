@@ -83,7 +83,7 @@ export function createPanel(on) {
         <div class="cu-pity"><span>보호권 없이 ${PITY_MAX}번 강화하면 1장</span><i>${Array.from({ length: PITY_MAX }, (_, i) => `<u class="${i < w.pity ? 'on' : ''}"></u>`).join('')}</i></div>
       </div>
       <button type="button" class="cu-main cu-go" data-do="go"${s.busy || poor ? ' disabled' : ''}>${s.busy ? '강화 준비 중…' : poor ? `부품이 모자라요 (${w.part_cost || PART_COST}개 필요)` : `${next}강 도전하기<small>부품 ${w.part_cost || PART_COST}개 · 약 ${Math.round(sec)}초</small>`}</button>` : ''}
-      <p class="cu-dim cu-how">오늘 모은 부품 ${fmt(w.day_parts)}/${fmt(w.day_parts_max)} · 09시에서 가장 많이, 탁구·낚시·대어잡이에서도 조금 모여요.</p>
+      <p class="cu-dim cu-how">오늘 모은 부품 ${fmt(w.day_parts)}/${fmt(w.day_parts_max)} · 09시·탁구·낚시·대어잡이를 하면 모여요.</p>
       <div class="cu-log">${(s.data.recent || []).slice(0, 4).map((r) => `<div><span>${SHORT_NAME[r.car_id] || ''} ${r.protected ? `${r.from_lv}강` : `${r.from_lv} → ${r.to_lv}강`}</span><span class="${r.ok ? 'gold' : r.protected ? 'blue' : 'bad'}">${r.ok ? (r.recovered ? '성공 · 복구' : '성공') : r.protected ? '보호권으로 유지' : r.became_dented ? '찌그러짐' : '실패'}</span></div>`).join('')}</div>`;
   }
 

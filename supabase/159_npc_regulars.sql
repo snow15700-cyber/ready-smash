@@ -1,11 +1,11 @@
--- 158 🧭 숨은 단골들 1단계 — 김제빵·지각 대리의 단계별 부탁 (docs/dev/npc.md, 12/25 사용자 확정)
--- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 됨. 147·157 뒤 (147을 다시 실행하면 158도 다시).
+-- 159 🧭 숨은 단골들 1단계 — 김제빵·지각 대리의 단계별 부탁 (docs/dev/npc.md, 12/25 사용자 확정)
+-- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 됨. 147·158 뒤 (147을 다시 실행하면 159도 다시).
 --  · 한 사람(NPC)마다 부탁 5개. 말을 걸어 '받은 뒤에 한 것'부터 셈. 다 하면 돌아가 말을 걸어 보상을 받고 다음 부탁.
 --  · 보상: 찾음 100(숨은 사람만) · ① 200 · ② 500+뽑기 3 · ③ 1000+5+머리 · ④ 1600+7+칭호 · ⑤ 2800+15+옷 — src/games/npc/data.js와 같게
 --  · 세는 법: 김제빵 = pingpong_ai_rally가 랠리마다 더함(그 함수를 147에서 그대로 옮기고 한 줄만 더함) ·
 --             지각 대리 = 09시 판 기록(pingpong_commute_runs)에서 부탁을 받은 뒤 시작한 판
 --  · 함수: pingpong_npc_me(토큰) · pingpong_npc_meet/take/claim(토큰, 사람) — 찾음 · 부탁 받기 · 보상 받기
---  · 확인: 마지막 줄 done = 'ok 158' · supabase/check_l01.sql 결과 0줄.
+--  · 확인: 마지막 줄 done = 'ok 159' · supabase/check_l01.sql 결과 0줄.
 
 create table if not exists public.pingpong_npc (
   player_id uuid not null references public.pingpong_players(id) on delete cascade,
@@ -216,10 +216,10 @@ begin
     'set', case when sb > 0 and give = raw then st.label else null end, 'set_coins', case when give = raw then sb else 0 end,
     'food', case when fb > 0 and give = raw then pl.food else null end, 'food_coins', case when give = raw then fb else 0 end, 'food_pct', fp,
     'day_coins', used + give, 'day_max', cap, 'capped', give < raw or used + give >= cap, 'boost', bp,
-    'npc', pingpong__npc_rally(pl.id, hits),   -- 158 🧭 김제빵 부탁 진행
+    'npc', pingpong__npc_rally(pl.id, hits),   -- 159 🧭 김제빵 부탁 진행
     'player', pingpong__player_json(pl));
 end $$;
 revoke all on function public.pingpong_ai_rally(text, int) from public;
 grant execute on function public.pingpong_ai_rally(text, int) to anon, authenticated;
 
-select 'ok 158' as done;
+select 'ok 159' as done;

@@ -1,5 +1,5 @@
 -- 준비하시고, 스매시! — 138: 🎒 가방이 물고기를 한 마리씩(cm) 기억 + 🐟 수조에 잡은 물고기 넣기 (🏠 내 집 6-3, docs/dev/home.md · 사용자 확정 12/18)
--- ⚠️ 현행 아님(P-06): pingpong_home_save → 141번 / pingpong_fish_sell_one → 147번 / pingpong_fish_finish → 155번 (고칠 땐 그 번호 파일을)
+-- ⚠️ 현행 아님(P-06): pingpong_home_save → 141번 / pingpong_fish_sell_one → 147번 / pingpong_fish_finish → 158번 (고칠 땐 그 번호 파일을)
 -- Supabase 대시보드 → SQL Editor에 붙여 넣고 Run. 여러 번 실행해도 괜찮다. 137 다음에.
 -- ⚠️ 117(또는 86·61)을 나중에 다시 실행했다면 138도 다시 실행 (잡기·바꾸기 함수를 이 파일이 덮어씀)
 --

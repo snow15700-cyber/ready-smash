@@ -1,5 +1,5 @@
 -- 155 🚗 강화하시고, 출발! — 자동차 강화(1~13강, 피파온라인 확률) 서버·부품·보호권·전시대 상위 3대 (docs/dev/carup.md 3단계)
--- ⚠️ 현행 아님(P-06): pingpong_carup_enhance → 157번 (고칠 땐 그 번호 파일을)
+-- ⚠️ 현행 아님(P-06): pingpong_carup_enhance → 157번 / pingpong__carup_grant_parts·pingpong__carup_state_json·pingpong_commute_finish·pingpong_match_result·pingpong_fish_finish·pingpong__bf_pay → 158번 (고칠 땐 그 번호 파일을)
 --  · 새 표 3개(모두 RLS 켜짐 · anon/authenticated 권한 없음 · 정책 0개):
 --    - pingpong_carup_wallet (부품 · 보호권 · 공용 5회 천장 · 하루 부품 한도 300/기타 100 · 하루 보호권 구매 3장)
 --    - pingpong_carup_cars   (차 5종 roadster·suv·light·drift·time 별 단계 1..13 · 찌그러짐 · 달성 시각)

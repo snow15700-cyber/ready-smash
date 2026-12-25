@@ -1,5 +1,5 @@
 -- 147 💰 놀이마다 하루 코인 한도 → 각각 4000 (12/20 사용자 요청)
--- ⚠️ 현행 아님(P-06): pingpong_match_result·pingpong_commute_finish·pingpong_fish_finish·pingpong__bf_pay → 155번 / pingpong_ai_rally → 158번 (고칠 땐 그 번호 파일을)
+-- ⚠️ 현행 아님(P-06): pingpong_match_result·pingpong_commute_finish·pingpong_fish_finish·pingpong__bf_pay → 158번 / pingpong_ai_rally → 159번 (고칠 땐 그 번호 파일을)
 --  · 🏓 탁구 1대1·2대2 1500 → 4000 · 🤖 김제빵 1000(이벤트 2500) → 4000 · 🚗 09시 1500(이벤트 3750) → 4000
 --  · 🎣 낚시 판매 1000 → 4000 · 🐋 대어잡이 1500 → 4000
 --  · 🕵️ 라이어 · 🎨 텔레스트레이션: '하루 30판' → '하루 4000코인'(그 게임에서 오늘 받은 코인 합)
