@@ -16,6 +16,7 @@ async function open(id) {
 }
 registerAddon({
   id: 'realty',
+  yieldTo: () => mod?.closeRealty(), // ⚡ 창을 연 채 빠른 매치가 잡히면 닫음
   spots: { realestate: () => (HOME_OPEN ? (load().catch(() => {}), prepDoor('realestate'), plazaApi.walkNear(REALTY_FRONT, open)) : hud.toast(HOME_CLOSED_MSG, 2200)) }, // 🚧 닫힘이면 안내만
   reopen: (id) => open(id), // 🏡 모델 하우스에서 나오면 그 집으로 다시 엶 (plazaHome.js)
 });

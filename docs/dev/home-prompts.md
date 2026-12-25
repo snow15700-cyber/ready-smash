@@ -234,7 +234,7 @@
 
 ---
 
-## 🔑 집 사는 순간 (12/25 — `cutscene.md` 4-5장, 5단계 집 사기 장면 · 지금 필요)
+## 🔑 집 사는 순간 (12/25 — `cutscene.md` 4-5장, 5단계 집 사기 장면 · K-3으로 만듦)
 - 장면 셋이 4.5초 동안 이어짐: 지붕의 금 열쇠가 떠오름 → 내 손으로 → 새 집 창문에 불이 켜짐. **K-3이 가장 중요**(하나만 뽑는다면 이것).
 - 지금 마을과 그림체를 맞추려면 `ref/home/winter-step4-1222.jpg`(마을)를 같이 붙이고 앞에 `in the same art style as the attached image, `를 덧붙이기.
 - 공통 꼬리말의 `bright cheerful daylight` → `cozy blue snowy evening light with warm golden glow, scene still clearly readable`
@@ -253,7 +253,7 @@
 ### 고른 그림 (집 사는 순간)
 | 컷 | 파일 | 고른 까닭 |
 |---|---|---|
-| K-1 · K-2 · K-3 | (아직) | |
+| **K-3 새 집에 불이 켜짐** | `ref/home/K-3-lights-on.jpg` | 12/25 사용자가 고름 → `keyCut.js` 마지막 화면의 목표 (K-1·K-2는 안 뽑음) |
 
 ---
 

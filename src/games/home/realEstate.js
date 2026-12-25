@@ -3,11 +3,12 @@
 // ✅ 12/15 사용자: 집은 한 채만(새로 사면 이사, 코인은 안 돌려줌) · 크기 순서 없이 아무거나 바로.
 import * as THREE from 'three';
 import { watchIcons } from '../../emojiIcons.js';
-import { account, buyHome, loadHome } from '../../account.js';
+import { account, buyHome, loadHome, myEquip } from '../../account.js';
 import { renderMe } from '../../ui/login.js';
 import { hud } from '../../ui/hud.js';
 import { playUI } from '../../audio.js';
 import { addon } from '../../ui/plazaAddons.js';
+import { IS_TEST } from '../../net.js';
 import { houseKit } from './homeBuild.js';
 import { buildRoof } from './roofs.js';
 import { HOUSE_PLANS } from './plans.js';
@@ -53,6 +54,7 @@ const css = `
 #realty .card img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 9px; background: linear-gradient(#cfe6f2, #f4ead8); }
 #realty .card.on { box-shadow: inset 0 0 0 2px #fff; background: rgba(255,255,255,.16); }
 #realty .card .tag { position: absolute; right: 6px; top: 6px; padding: 1px 6px; border-radius: 99px; background: var(--tt-blue, #2f6fd6); font-size: 10.5px; }
+#realty .foot .demo { margin-top: 8px; padding: 7px 13px; font-size: 12.5px; background: rgba(255,255,255,.14); }
 #realty .foot { margin-top: 10px; font-size: 12px; color: rgba(255,255,255,.62); line-height: 1.5; }
 @media (max-width: 680px) { #realty .body { grid-template-columns: 1fr; } }
 `;
@@ -130,12 +132,27 @@ function showHouse(plan) {
 }
 function loop(t) {
   raf = requestAnimationFrame(loop);
-  if (!ren || !house) return;
+  if (!ren || !house || cut?.on) return; // 🔑 집 산 장면이 그림판을 쓰는 중
   sizeRen();
   if (!drag && t > idleAt) yaw += 0.0045; // 손을 떼고 2초 뒤부터 천천히 빙글
   house.root.rotation.y = yaw;
   ren.render(scene, cam);
 }
+// 🔑 집을 산 순간 장면 (keyCut.js, cutscene.md 4-5장): [정말 살래요]를 묻는 동안 미리 받아서 만들어 둠
+let cut = null, cutMod = null, cutReady = null;
+const getCut = async () => (cutMod ||= await import('./keyCut.js'));
+async function prepCut() {
+  const r = ren, plan = cur;
+  try { await getCut(); } catch { return; } // 못 받으면 예전처럼 글로만 알림
+  if (!sure && !busy || !r || ren !== r || cur !== plan) return;
+  cut ||= cutMod.createKeyCut(el.querySelector('.box'), ren); cut.prep(plan, myEquip());
+}
+async function demo() { // 🧪 테스트 버전에만: 사지 않고 고른 집으로 장면만
+  const r = ren, plan = cur; try { await getCut(); } catch { return; } if (!r || ren !== r || cur !== plan || busy) return;
+  cut ||= cutMod.createKeyCut(el.querySelector('.box'), ren); cut.play({ plan, look: myEquip(), text: `🎉 ${plan.name}, 내 집이 생겼어요!`, sub: '🧪 미리 보기 — 정말 산 것은 아니에요', enter: goIn, done: giveBack });
+}
+function giveBack() { const v = el.querySelector('.view'); if (ren) v.prepend(ren.domElement); } // 그림판을 미리보기로
+function goIn() { const id = cur.id, v = opt.visit || addon('home')?.visit; opt = {}; closeRealty(); v?.(id); } // 🏡 모델 하우스 구경 · 내 집이면 내 집으로 (plazaHome.js)
 function startView() {
   const box = el.querySelector('.view');
   const canvas = document.createElement('canvas');
@@ -151,6 +168,7 @@ function startView() {
   raf = requestAnimationFrame(loop);
 }
 function stopView() {
+  cut?.dispose(); cut = null;
   cancelAnimationFrame(raf); raf = 0;
   if (house) { disposeTree(house.root); house = null; }
   if (ren) { ren.dispose(); ren.forceContextLoss?.(); ren.domElement.remove(); ren = null; }
@@ -168,7 +186,7 @@ function build() {
       <div class="info"><h4><span class="nm"></span><small class="sz"></small></h4><div class="nt"></div><div class="rooms"></div></div>
       <div class="buy"><span class="pr"></span><button type="button" class="go"></button></div><div class="warn"></div></div>
     <div class="panel list">${grp(1)}${grp(2)}${grp(3)}
-      <div class="foot">🔑 집은 <b>한 채</b>만 가질 수 있어요. 다른 집을 사면 그 집으로 <b>이사</b>해요 (살던 집 코인은 돌려받지 않아요).<br>🏠 산 집은 광장 왼쪽 아래 <b>[🏠 내 집]</b> 버튼으로 들어가요 · 🚧 가구 놓기는 곧 열려요!</div></div></div></div>`;
+      <div class="foot">🔑 집은 <b>한 채</b>만 가질 수 있어요. 다른 집을 사면 그 집으로 <b>이사</b>해요 (살던 집 코인은 돌려받지 않아요).<br>🏠 산 집은 광장 왼쪽 아래 <b>[🏠 내 집]</b> 버튼으로 들어가요 · 🚧 가구 놓기는 곧 열려요!${IS_TEST || import.meta.env.DEV ? '<br><button type="button" class="demo">🎬 집 산 장면 보기 (테스트 버전에만, 코인 안 씀)</button>' : ''}</div></div></div></div>`;
   document.body.appendChild(el); watchIcons(el);
   for (const ev of ['pointerdown', 'pointerup', 'keydown', 'wheel']) el.addEventListener(ev, (e) => { e.stopPropagation(); if (ev === 'keydown' && e.key === 'Escape') closeRealty(); });
   el.addEventListener('click', (e) => {
@@ -176,12 +194,13 @@ function build() {
     const c = e.target.closest('.card');
     if (c) { pick(c.dataset.id); return; }
     if (e.target.closest('.go')) onBuy();
+    if (e.target.closest('.demo')) demo();
     if (e.target.closest('.roofbtn')) { // 🏠 지붕 벗겨 방 배치 보기 ↔ 🏠 지붕 덮기
       playUI('click'); roofOn = !roofOn; if (house) house.roof.visible = roofOn;
       e.target.closest('.roofbtn').textContent = roofOn ? '🏠 지붕 벗기기' : '🏠 지붕 덮기';
       return;
     }
-    if (e.target.closest('.peek')) { playUI('click'); const id = cur.id, v = opt.visit || addon('home')?.visit; opt = {}; closeRealty(); v?.(id); } // 🏡 모델 하우스 구경 (plazaHome.js)
+    if (e.target.closest('.peek')) { playUI('click'); goIn(); }
   });
   // 끌어서 돌리기
   const v = el.querySelector('.view');
@@ -236,14 +255,16 @@ function pick(id) {
 }
 async function onBuy() {
   if (busy) return;
-  if (!sure) { sure = true; playUI('click'); render(); return; } // 두 번 눌러야 삼 (실수 막기)
+  if (!sure) { sure = true; playUI('click'); render(); cutReady = prepCut(); return; } // 두 번 눌러야 삼 (실수 막기)
   sure = false; busy = true; render();
   const plan = cur, r = await buyHome(plan.id);
   busy = false;
   if (r.status === 'ok') {
     playUI('coin'); renderMe();
-    const at = account.home?.lot ? ` · 🏘️ 내 땅 ${account.home.lot}번` : '';
-    hud.toast((r.moved_from ? `🚚 ${plan.name}(으)로 이사했어요!` : `🎉 ${plan.name} — 내 집이 생겼어요!`) + at, 3200);
+    await Promise.race([cutReady, new Promise((f) => setTimeout(f, 1500))]); // 빨리 두 번 눌렀으면 장면이 준비될 때까지 잠깐
+    const lot = account.home?.lot ? `🏘️ 내 땅 ${account.home.lot}번` : '';
+    if (cut && ren && cur === plan && el?.classList.contains('open')) cut.play({ plan, look: myEquip(), text: r.moved_from ? `🚚 ${plan.name}, 새 집으로 이사했어요!` : `🎉 ${plan.name}, 내 집이 생겼어요!`, sub: lot, later: opt.moves ? '🏢 더 둘러보기' : '나중에', enter: () => { playUI('click'); goIn(); }, done: giveBack });
+    else hud.toast((r.moved_from ? `🚚 ${plan.name}(으)로 이사했어요!` : `🎉 ${plan.name} — 내 집이 생겼어요!`) + (lot && ` · ${lot}`), 3200);
   } else if (r.status === 'same') hud.toast('🏠 이미 이 집에 살고 있어요', 2000);
   else if (r.status === 'coins') { hud.toast(`🪙 코인이 모자라요 (${fmt(r.price)}코인)`, 2200); if (account.player && Number.isFinite(r.coins)) account.player.coins = r.coins; }
   else if (r.status === 'shop_closed') hud.toast('🚨 지금은 상점이 잠시 닫혀 있어요', 2400);
@@ -264,7 +285,7 @@ async function fetchHome() {
 }
 let firstLoad = true;
 
-let opt = {}; // 🏘️ 마을에서 열 때 { visit(id) 들어가 보기, onClose } (plazaHome.js)
+let opt = {}; // 🏘️ 마을에서 열 때 { visit(id) 들어가 보기, onClose, moves = 집을 샀으면 창을 닫을 때 새 집으로 } (plazaHome.js)
 export function openRealty(id, o = {}) {
   if (!el) build();
   opt = o;
@@ -275,6 +296,7 @@ export function openRealty(id, o = {}) {
   startView();
   render();
   fetchHome();
+  if (account.loggedIn) setTimeout(() => getCut().catch(() => {}), 400); // 장면 파일은 창이 뜬 뒤 미리 받아 둠
 }
 export function closeRealty() {
   if (!el?.classList.contains('open')) return;

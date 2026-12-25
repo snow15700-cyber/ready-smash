@@ -83,7 +83,7 @@ function* terrain() {
   return g;
 }
 
-function pineGeo() { // 눈 얹힌 전나무 한 그루 (약 80개)
+export function pineGeo() { // 눈 얹힌 전나무 한 그루 (약 80개)
   const P = new Pile(); P.put('t', new THREE.CylinderGeometry(0.14, 0.2, 0.9, 5, 1, true), C.wood, 0, 0.45, 0);
   for (const [r, h, y, c] of [[1.35, 1.7, 1.5, C.pine], [1.08, 1.5, 2.45, C.pine2], [0.76, 1.35, 3.35, C.pine]]) {
     P.put('t', new THREE.ConeGeometry(r, h, 7, 1, false), c, 0, y, 0, y); P.put('t', new THREE.ConeGeometry(r * 0.74, h * 0.72, 7, 1, true), C.bank, 0, y + h * 0.2, 0, y);
@@ -210,7 +210,7 @@ export function snowfall(n = 600) {
 }
 
 /* 굴뚝 연기·수레 김 (s = 크기): 점 한 덩어리 (움직임은 그래픽 카드가 계산) */
-function chimneySmoke(list, per = 9) {
+export function chimneySmoke(list, per = 9) {
   const pos = [], ph = [], sz = []; list.forEach(({ v, s }, i) => { for (let j = 0; j < per; j++) { pos.push(v.x, v.y, v.z); sz.push(s); ph.push((j + (i * 0.37) % 1) / per); } });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('ph', new THREE.Float32BufferAttribute(ph, 1)); g.setAttribute('sz', new THREE.Float32BufferAttribute(sz, 1));
   const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, px: { value: 1 }, c: { value: new THREE.Color(1, 0.955, 0.95) } },

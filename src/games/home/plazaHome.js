@@ -479,6 +479,7 @@ async function openShop(k, id) {
   const knew = !!account.home, was = account.home?.house;
   shop = m.closeRealty;
   m.openRealty(id, {
+    moves: true,
     visit: (q) => { shop = null; v.shopShut(); visitFromShop(q); },
     onClose: () => { shop = null; v.shopShut(); if (knew && account.home?.house && account.home.house !== was) moveIn(); }, // 🚚 집을 샀음 → 창을 닫으면 새 집으로
   });

@@ -1297,6 +1297,16 @@ export function playBox() {
   mode(out, a, 92, 0.2, 0.07, 0.6); tick(out, a, 360, 1.1, 0.16, 0.03); tick(out, t + 0.27, 3400, 1.2, 0.05, 0.05);
   mode(out, b, 520, 0.1, 0.035, -0.45); tick(out, b, 1500, 1.5, 0.08, 0.012); [1047, 1319, 1568].forEach((f, i) => mode(out, b + 0.07 + i * 0.055, f, 0.045, 0.16));
 }
+// 🔑 집을 산 순간 (cutscene.md 4-5장): glint 반짝 '띠링' · up 휘릭 · catch 열쇠 '찰랑' · lamp 창에 불 '톡'(i마다 음이 올라감) · home 짧은 축하
+export function playKeyHome(kind, i = 0) {
+  if (!ctx) return;
+  const t = at(), out = chain(t, null, 0.4);
+  if (kind === 'glint') [1568, 2093, 2637].forEach((f, k) => mode(out, t + k * 0.06, f, 0.045, 0.2));
+  else if (kind === 'up') { tick(out, t, 1500, 0.8, 0.05, 0.22); [784, 988, 1175, 1568].forEach((f, k) => mode(out, t + 0.05 + k * 0.07, f, 0.035, 0.12)); }
+  else if (kind === 'catch') { mode(out, t, 330, 0.12, 0.06, 0.4); for (const [d, f] of [[0, 3520], [0.05, 4186], [0.11, 3136], [0.16, 3951]]) { mode(out, t + d, f, 0.04, 0.09); tick(out, t + d, f * 1.3, 6, 0.04, 0.015); } }
+  else if (kind === 'lamp') { const f = [523, 587, 659, 784, 880][i % 5]; tick(out, t, 2200, 1.6, 0.08, 0.012); mode(out, t + 0.01, f, 0.13, 0.16); mode(out, t + 0.01, f * 2, 0.04, 0.12); }
+  else [[0, 523], [0.09, 659], [0.18, 784], [0.3, 1047], [0.3, 784], [0.3, 659]].forEach(([d, f]) => { mode(out, t + d, f, 0.1, d < 0.3 ? 0.14 : 0.5); mode(out, t + d, f * 2, 0.03, d < 0.3 ? 0.1 : 0.35); });
+}
 // 🚗 09시 '지각이다!' (cutscene.md 4-4장): alarm = 자명종 '따르르릉' · skid = 타이어 '끼이익'
 export function playLate(kind) {
   if (!ctx) return;

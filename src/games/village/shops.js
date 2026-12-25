@@ -97,7 +97,7 @@ function furnShop(P, s, puffs) {
 /* 🏢 부동산: 파란 지붕에 큰 금 열쇠(shopKey) */
 const RH = 3.0, RR = 2.35; // 벽 높이 · 지붕 높이
 const SX = -1.55; // 간판 가운데
-function realShop(P, s, puffs) {
+export function realShop(P, s, puffs) {
   const { w: W, d: DP } = s, H = RH, dx = s.door[0], h = RR;
   P.box(K, W + 0.36, 0.3, DP + 0.3, C.stone, 0, 0.1, -DP / 2); P.box(K, W, H, DP, C.cream, 0, H / 2 + 0.1, -DP / 2);
   for (const x of [-W / 2 + 0.09, dx - 0.78, W / 2 - 0.09]) P.box(K, 0.18, H, 0.14, C.wood2, x, H / 2 + 0.1, 0.04); P.box(K, W + 0.1, 0.2, 0.18, C.wood2, 0, H, 0.05);

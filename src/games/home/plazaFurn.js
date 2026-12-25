@@ -16,6 +16,7 @@ async function open(id) {
 }
 registerAddon({
   id: 'furnshop',
+  yieldTo: () => mod?.closeFurnShop(), // ⚡ 창을 연 채 빠른 매치가 잡히면 닫음
   spots: { furniture: () => (HOME_OPEN ? (load().catch(() => {}), prepDoor('furniture'), plazaApi.walkNear(FURN_FRONT, open)) : hud.toast(HOME_CLOSED_MSG, 2200)) }, // 🚧 닫힘이면 안내만
   frame: doorFrame, // 섬 두 가게의 문 (부동산 것도 여기서)
 });
