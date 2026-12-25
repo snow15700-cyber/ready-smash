@@ -271,10 +271,10 @@ function build() {
       <div class="hmd-bar"><b class="hmd-title">✏️ 꾸미기</b><span class="hmd-n"></span><span class="hmd-sp"></span>
         <button type="button" class="hmd-btn hmd-cancel">↩️ 취소</button><button type="button" class="hmd-btn hmd-done">✅ 완료</button></div>
       <div class="hmd-tabs">${FURN_CATS.map((c) => `<button type="button" class="hmd-tab" data-tab="furn" data-cat="${c.k}">${c.name}</button>`).join('')}<button type="button" class="hmd-tab" data-tab="surf">🎨 벽지·바닥</button><button type="button" class="hmd-tab" data-tab="car">🚗 차고</button><button type="button" class="hmd-tab" data-tab="win">🌅 창밖</button></div>
-      <div class="hmd-car"><div class="hmd-row"><b>내 차</b><div class="hmd-sws hmd-cars"></div></div><p class="hmd-cnote">09시에서 가진 차만 세울 수 있어요 · 🔒 차는 09시 차고 뽑기에서</p></div>
+      <div class="hmd-car"><div class="hmd-row"><b>내 차</b><div class="hmd-sws hmd-cars"></div></div><p class="hmd-cnote">09시에서 가진 차만 세울 수 있어요 · 🔒 잠긴 차는 09시 차고 뽑기에서</p></div>
       <div class="hmd-win"><div class="hmd-row"><b>창밖</b><div class="hmd-sws hmd-wins"></div></div>
         <div class="hmd-row"><b>구도</b><div class="hmd-turn"><button type="button" class="hmd-btn" data-d="-1">◀</button><span class="hmd-deg">0°</span><button type="button" class="hmd-btn" data-d="1">▶</button></div></div>
-        <p class="hmd-cnote">🪟 집 <b>안에서</b> 창을 보면 고른 풍경이 보여요(밖은 그대로 마을) · 1인칭(휠로 가까이)이 잘 보여요 · 🔒 배경은 상점 🏓 탁구 뽑기에서</p></div>
+        <p class="hmd-cnote">🪟 집 <b>안에서</b> 창을 보면 고른 풍경이 보여요(밖은 그대로 마을) · 1인칭(휠로 가까이)이 잘 보여요 · 🔒 잠긴 배경은 상점 🏓 탁구 뽑기에서</p></div>
       <div class="hmd-surf"><div class="hmd-rooms"></div>
         <div class="hmd-row"><b>벽지</b><div class="hmd-sws" data-k="w"></div></div>
         <div class="hmd-row"><b>바닥</b><div class="hmd-sws" data-k="f"></div></div></div>
@@ -732,7 +732,7 @@ const TOUCH = () => matchMedia('(pointer: coarse)').matches;
 function setHelp(editing = false) {
   const t = TOUCH();
   cover.querySelector('.hm-help').textContent = editing && tab === 'surf'
-    ? '방을 고르고 벽지·바닥을 누르면 바로 바뀌어요 · ✅ 완료로 저장 (🔒 = 가구점에서 사기)'
+    ? '방을 고르고 벽지·바닥을 누르면 바로 바뀌어요 · ✅ 완료로 저장 · 잠긴 것은 가구점에서 살 수 있어요'
     : editing && tab === 'win'
     ? '🌅 풍경을 누르면 창밖이 바로 바뀌어요 · ◀ ▶ 로 구도 돌리기 · 집 안에서 창을 보면 보여요 · ✅ 완료로 저장'
     : editing && tab === 'car'
