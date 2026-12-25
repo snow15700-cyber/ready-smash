@@ -2,16 +2,17 @@
 //  · 판정은 서버(account.carupEnhance)가 하고, 받은 결과로 연출(forgeAnim.js)만 돌림 → 다른 사람에겐 'cu' 메시지로 같은 연출
 //  · 바닥·자리는 plazaStage.js(광장에 합침), 세워 둔 차는 idleCar.js(합친 차), 연출 중인 차만 진짜 튜닝카
 import * as THREE from 'three';
-import { account, carupBuyTicket, carupEnhance, carupMe, carupTop3 } from '../../account.js';
+import { account, carupBuyTicket, carupEnhance, carupMe, carupTop3, commuteMe, loadHome, saveHomeCar } from '../../account.js';
 import { createEngine, initAudio, playUI } from '../../audio.js';
 import { islandGarage } from '../../campusIsland.js';
 import { ISLAND_SHOW } from '../../campusLayout.js';
 import { hud } from '../../ui/hud.js';
 import { addon, addons, plazaApi, registerAddon } from '../../ui/plazaAddons.js';
 import { world } from '../../ui/state.js';
+import { HOME_CARS } from '../home/homeCars.js';
 import { PARK_K } from '../village/carMesh.js';
 import { farGate } from '../village/farVillage.js';
-import { choiceOpen, closeChoice, createPanel, openChoice, SHORT_NAME } from './carupPanel.js';
+import { closeChoice, createPanel, openChoice, SHORT_NAME } from './carupPanel.js';
 import { buildTunedCar } from './carTuner.js';
 import { applyForgeFrame, createForgeFx, getAnimPlan } from './forgeAnim.js';
 import { dressLive, idleCar } from './idleCar.js';
@@ -25,7 +26,7 @@ const ss = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t);
 const V = () => new THREE.Vector3();
 
 let P = null; // 3D (처음 섬 가까이 왔을 때 만듦)
-let panel = null, open = false, sel = 'roadster', ticket = false, busy = false, failed = false; // 강화 창
+let panel = null, open = '', sel = 'roadster', ticket = false, busy = false, failed = false, paint = null, pickN = 0, wantCar = '', saving = Promise.resolve(); // open = '' | 'choice'(고르는 창) | 'up'(강화 창) · sel = 강화 창에서 보는 차
 let top = [], topAt = -1e9, topWait = false, meFor = null, meWait = false, meAt = -1e9; // 상위 3대 · 내 정보를 읽은 사람
 const shows = []; // 지금 하는 강화들 [{ id, nick, car, plan, t0, at, mine }]
 let cur = null; // 가운데에 보이는 강화
@@ -73,7 +74,8 @@ function buildFx() {
 // ── 세워 둔 차
 const mine = () => (account.loggedIn && meFor === account.player?.id ? account.carup : null);
 const carOf = (id) => mine()?.cars.find((c) => c.car_id === id) || null;
-const homeCar = () => (account.loggedIn && account.home?.house && account.home.car) || 'roadster'; // 집에 세운 차 (타고 마을로 가는 차)
+const homeCar = () => (account.loggedIn && account.home?.car) || 'roadster'; // 내 차 = 타고 다니는 차·전시대에 서는 차·집 옆 차고 차 (SQL 139·156)
+const owned = (id) => id === 'roadster' || !!account.cmSave?.cars?.includes(id) || !!carOf(id)?.owned; // 09시에서 가진 차
 function setIdle(holder, slot, id, lv, dented) {
   const key = id ? `${id}:${lv}:${dented ? 1 : 0}` : ''; if (slot.key === key) return false;
   slot.key = key; slot.car?.dispose(); slot.car = null; if (!id) return true;
@@ -82,7 +84,7 @@ function setIdle(holder, slot, id, lv, dented) {
 const midSlot = { key: '', car: null };
 function idleFrame(now) { // 한 프레임에 한 대씩만 새로 지음
   if (account.loggedIn && !mine() && now - (P.since ||= now) < 4) return; // 내 단계를 읽는 동안은 기다림
-  const id = open ? sel : homeCar(), c = carOf(id);
+  const id = open === 'up' ? sel : homeCar(), c = carOf(id);
   if (setIdle(P.mid, midSlot, id, c?.lv || 1, !!c?.dented)) return;
   for (let i = 0; i < 3; i++) {
     const s = P.slots[i], e = top[i];
@@ -98,25 +100,41 @@ const cleanTop = (rows) => (Array.isArray(rows) ? rows : []).filter((r) => r && 
 function loadTop() { if (topWait) return; topWait = true; topAt = performance.now(); carupTop3().then((r) => { if (r) top = cleanTop(r); }).catch(() => {}).finally(() => { topWait = false; }); }
 function loadMe() {
   if (meWait || !account.loggedIn) return; meWait = true; meAt = performance.now(); const who = account.player?.id;
-  carupMe().then((r) => { failed = r.status !== 'ok'; if (!failed) { meFor = who; if (!shows.length) top = cleanTop(r.top3); } }).catch(() => { failed = true; }).finally(() => { meWait = false; draw(); });
+  carupMe().then((r) => { failed = r.status !== 'ok'; if (!failed) { meFor = who; if (!shows.length) top = cleanTop(r.top3); } }).catch(() => { failed = true; }).finally(() => { meWait = false; draw(); drawChoice(); });
 }
 
 // ── 강화 창 열고 닫기
-const draw = () => { if (panel && open) panel.render({ data: mine(), coins: account.player?.coins || 0, car: sel, ticket, busy, playing: !!cur?.mine, fail: failed }); };
-export function openShowChoice(go) { // 전시대를 누름 (plazaHome.js spots.garage)
-  if (open || choiceOpen()) return;
-  playUI('click'); openChoice({ guest: !account.loggedIn, onUp: openUp, onGo: go });
-}
-function openUp() {
-  const view = plazaApi.view; if (open || !P || !account.loggedIn || plazaApi.busy?.() || plazaApi.seat?.()) return;
-  initAudio(); playUI('click'); open = true; failed = false;
-  panel ||= createPanel({ close: () => { if (!busy) { playUI('click'); closeUp(); } }, pick: (id) => { sel = id; ticket = false; playUI('click'); draw(); }, ticket: () => { ticket = !ticket; playUI('click'); draw(); }, buy, go: enhance, reload: loadMe });
-  const h = homeCar(); sel = IDS.includes(h) ? h : 'roadster'; ticket = false;
-  loadMe(); draw(); panel.show(true); document.body.classList.add('trip-on'); // 광장 단추 숨김 (home.css)
+const draw = () => { if (panel && open === 'up') panel.render({ data: mine(), coins: account.player?.coins || 0, car: sel, ride: homeCar(), ticket, busy, playing: !!cur?.mine, fail: failed }); };
+const drawChoice = () => { if (open === 'choice') paint?.({ guest: !account.loggedIn, car: homeCar(), fail: failed, cars: account.home && account.cmSave ? HOME_CARS.map(({ id }) => { const c = carOf(id); return { id, own: owned(id), lv: IDS.includes(id) ? c?.lv || 1 : 0, dented: !!c?.dented }; }) : null }); };
+export function openShowChoice(go) { // 전시대를 누름 (plazaHome.js spots.garage) → 카메라가 전시대 앞으로 + 고르는 창
+  const view = plazaApi.view; if (open || plazaApi.busy?.() || plazaApi.seat?.()) return;
+  if (!P) build();
+  initAudio(); playUI('click'); open = 'choice'; failed = false; document.body.classList.add('trip-on'); // 광장 단추 숨김 (home.css)
   const cam = world.camera; P.shot = { t: 0, pos: cam.position.clone(), look: view.camLook(), fov: cam.fov }; view.setCamOff(true);
+  paint = openChoice({ up: openUp, car: pickCar, x: () => { playUI('click'); shut(); }, go: () => { playUI('click'); shut(); setTimeout(() => { if (!open && !plazaApi.busy?.()) go(); }, 700); } }); // 카메라가 내게 돌아온 뒤 출발 (떠나는 장면이 그 자리에서 이어짐)
+  drawChoice(); if (!account.loggedIn) return;
+  loadMe(); Promise.all([account.home ? 0 : loadHome(), account.cmSave ? 0 : commuteMe()]).then(() => { if (!account.home || !account.cmSave) failed = true; }).catch(() => { failed = true; }).finally(drawChoice);
 }
-function closeUp(blend = true) {
-  if (!open) return; open = false; panel.show(false); document.body.classList.remove('trip-on');
+// 내 차 바꾸기: 바로 바뀌어 보이고 저장 — 안 되면 되돌림
+async function pickCar(id) {
+  if (!account.home || id === homeCar()) return;
+  if (!owned(id)) { hud.toast(id === 'sleigh' ? '아직 없는 차예요. 눈썰매는 연말 출석 선물이에요' : '아직 없는 차예요. 09시 차고 뽑기(25코인)에서 얻어요', 2400); return; }
+  const was = account.home.car, n = ++pickN; playUI('click'); account.home.car = wantCar = id; draw(); drawChoice();
+  const r = await (saving = saving.then(() => saveHomeCar(id)).catch(() => null)); // 빨리 여러 번 눌러도 누른 차례대로 저장
+  if (n !== pickN) { if (account.home) account.home.car = wantCar; return; }
+  if (r?.status === 'ok') return;
+  if (account.home) account.home.car = was; draw(); drawChoice();
+  hud.toast(r?.status === 'no_house' ? '아직은 집이 있어야 차를 바꿀 수 있어요' : MSG[r?.status] || '잠깐 연결이 안 돼요. 다시 눌러 주세요', 2400);
+}
+function openUp() { // 고르는 창 → 강화 창
+  if (open !== 'choice' || !account.loggedIn) return;
+  closeChoice(); playUI('click'); open = 'up'; failed = false;
+  panel ||= createPanel({ close: () => { if (!busy) { playUI('click'); shut(); } }, pick: (id) => { sel = id; ticket = false; playUI('click'); draw(); }, ride: () => pickCar(sel), ticket: () => { ticket = !ticket; playUI('click'); draw(); }, buy, go: enhance, reload: loadMe });
+  const h = homeCar(); sel = IDS.includes(h) ? h : 'roadster'; ticket = false;
+  loadMe(); draw(); panel.show(true);
+}
+function shut(blend = true) { // 창을 닫고 카메라를 나에게
+  if (!open) return; open = ''; closeChoice(); panel?.show(false); document.body.classList.remove('trip-on');
   const cam = world.camera, view = plazaApi.view; if (blend && P.shot) view.blendFrom(cam.position, P.look || view.camLook(), cam.fov, 0.9); view.setCamOff(false); P.shot = null;
 }
 const MSG = { no_session: '로그인이 풀렸어요. 다시 로그인해 주세요', not_owned: '아직 없는 차예요', max_lv: '이미 가장 높은 단계예요', bad_protect: `보호권은 ${PROTECT_MIN_LV}강부터 쓸 수 있어요`, no_ticket: '보호권이 없어요', no_parts: '부품이 모자라요', shop_closed: '지금은 상점을 잠시 닫았어요. 코인은 그대로예요', limit: '보호권은 하루 3장까지 살 수 있어요', no_coins: '코인이 모자라요', guest: '로그인하면 강화할 수 있어요' };
@@ -226,15 +244,15 @@ function frame(_, me) {
   nightFrame(); if (open) camFrame(dt, !!(f && cur?.mine));
 }
 function away() { // 광장이 안 보임 (경기·다른 화면) → 창·연출 정리
-  closeChoice(); if (open) closeUp(false); if (cur || shows.length) { const own = shows.some((s) => s.mine); for (const s of shows) if (s !== cur) s.start?.dispose(); shows.length = 0; stopShow(); if (own) busy = false; }
+  if (open) shut(false); if (cur || shows.length) { const own = shows.some((s) => s.mine); for (const s of shows) if (s !== cur) s.start?.dispose(); shows.length = 0; stopShow(); if (own) busy = false; }
 }
 registerAddon({
-  id: 'carup', order: 5, msgKind: 'cu', onMsg, frame, hidden: () => { if (P && (open || cur || shows.length || choiceOpen())) away(); },
-  takesOver: () => open, noWalk: () => open || choiceOpen(), yieldTo: away,
-  onStage: () => open || !!cur, // 전시대 위 안내 상자를 숨길 때 (home/garageSign.js)
+  id: 'carup', order: 5, msgKind: 'cu', onMsg, frame, hidden: () => { if (P && (open || cur || shows.length)) away(); },
+  takesOver: () => !!open, noWalk: () => !!open, yieldTo: away,
+  onStage: () => !!open || !!cur, // 전시대 위 안내 상자를 숨길 때 (home/garageSign.js)
 });
 addEventListener('keydown', (e) => { // 이 창이 떠 있을 때는 Esc를 먼저 받음 (빠른 채팅 줄·메뉴가 가로채지 않게)
-  if (e.key !== 'Escape' || !(choiceOpen() || open)) return;
-  e.preventDefault(); e.stopImmediatePropagation(); if (choiceOpen()) closeChoice(); else if (!busy) closeUp();
+  if (e.key !== 'Escape' || !open) return;
+  e.preventDefault(); e.stopImmediatePropagation(); if (!busy) shut();
 }, true);
-export const carupDebug = { get P() { return P; }, get cur() { return cur; }, shows, midSlot, openUp, closeUp, openShowChoice, enhance, onMsg, get top() { return top; }, state: () => ({ open, sel, ticket, busy }), levels: CARUP_LEVELS };
+export const carupDebug = { get P() { return P; }, get cur() { return cur; }, shows, midSlot, openUp, closeUp: shut, openShowChoice, pickCar, enhance, onMsg, get top() { return top; }, state: () => ({ open, sel, ticket, busy }), levels: CARUP_LEVELS };

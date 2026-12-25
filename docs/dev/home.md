@@ -267,7 +267,7 @@
 - 6-4 ② 🚗 차 고르기 + 저장 (12/18 test, SQL `139_home_car.sql` 실행 완료(12/18), 사용자 테스트 완료(12/18)):
   - ✏️ 꾸미기 세 번째 탭 **[🚗 차고]** → 카메라가 차고 앞으로 천천히 날아감(`homeView.js lookGarage`) · 09시 차 6칸(색 칸 + 이름, 안 가진 차 = 🔒 '09시 차고 뽑기에서') · 누르면 바로 바뀜(`setGarageCar`) · [✅ 완료] 때 저장 · [↩️ 취소] = 들어올 때 차로.
   - 가진 차 = `account.cmSave.cars`(없으면 탭을 열 때 `commuteMe()`로 불러옴) · 로드스터는 누구나.
-  - 서버 `pingpong_home.car`(null = 로드스터) · `pingpong_home_get`이 `car`도 돌려줌 · `pingpong_home_car(token, car)` → ok | no_house | not_owned(09시에서 안 가진 차) | bad | no_session · 이사해도 차는 그대로 · 가짜 서버·`check.cjs` 139 같게.
+  - (12/25: 섬 전시대에서도 고름·집 없어도 — `carup.md` 5-2, SQL 156) 서버 `pingpong_home.car`(null = 로드스터) · `pingpong_home_get`이 `car`도 돌려줌 · `pingpong_home_car(token, car)` → ok | not_owned(09시에서 안 가진 차) | bad | no_session · 이사해도 차는 그대로 · 가짜 서버·`check.cjs` 139 같게.
   - 모델 하우스는 늘 로드스터 · 손님(5단계)에게도 주인 차가 보이게는 5단계에서.
 - **6-4 끝(②까지)** — 6-4 사용자 테스트 완료(12/18).
 - 6-5 🐋 대어잡이 폴라로이드(R12) — **12/18 기획 시작**:

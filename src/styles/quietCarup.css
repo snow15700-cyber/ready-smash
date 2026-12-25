@@ -14,11 +14,18 @@
 .cu-root .cu-text:hover { color: #fff3d8; background: none; }
 .cu-root .gold { color: var(--qh-gold); } .cu-root .bad { color: var(--bad); } .cu-root .blue { color: #a7c8f0; }
 
-#carup-choice { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: #120e2099; }
-#carup-choice .cu-card { zoom: var(--cu-s, 1); width: 400px; max-width: calc(100vw / var(--cu-s, 1) - 32px); box-sizing: border-box; padding: 28px 30px 18px; display: flex; flex-direction: column; gap: 10px; border-radius: 6px; background: var(--qw); box-shadow: 0 20px 60px #0008; }
+#carup-choice { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: flex-end; padding-right: 5vw; background: linear-gradient(90deg, #120e2000 45%, #120e2080); } /* 왼쪽 = 바뀌는 차가 보이게 */
+#carup-choice .cu-card { zoom: var(--cu-s, 1); width: 460px; max-width: calc(100vw / var(--cu-s, 1) - 32px); box-sizing: border-box; padding: 28px 30px 18px; display: flex; flex-direction: column; gap: 10px; border-radius: 6px; background: var(--qw); box-shadow: 0 20px 60px #0008; }
 #carup-choice h2 { margin: 0; color: var(--qh-c); font: 700 27px/1.3 var(--qw-serif); }
-#carup-choice p { margin: 0 0 8px; font-size: 16px; line-height: 1.5; color: var(--qh-c2); }
-#carup-choice button { height: 48px; font-size: 18px; } #carup-choice .cu-text { height: 36px; font-size: 16px; }
+#carup-choice p { margin: 0; font-size: 16px; line-height: 1.5; color: var(--qh-c2); }
+#carup-choice p small { margin-left: 6px; font-size: 15px; color: var(--qw-dim); } #carup-choice p.cu-dim { margin-bottom: 10px; font-size: 15px; color: var(--qw-dim); }
+#carup-choice .cu-cars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#carup-choice .cu-cars button { height: 62px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 16px; color: var(--qh-c2); box-shadow: inset 0 0 0 1px var(--qw-line); }
+#carup-choice .cu-cars button:hover { background: #efe0c21f; } #carup-choice .cu-cars b { font-size: 16px; font-weight: 500; color: var(--qw-dim); font-variant-numeric: tabular-nums; }
+#carup-choice .cu-cars .dent b { color: var(--bad); } #carup-choice .cu-cars .lock { opacity: .5; }
+#carup-choice .cu-cars .on { color: var(--qh-gold); box-shadow: inset 0 0 0 2px var(--qh-gold); } #carup-choice .cu-cars .on b { color: var(--qh-gold); }
+#carup .cu-ride { align-self: flex-start; height: 36px; padding: 0 14px; font-size: 16px; }
+#carup-choice .cu-card > button { height: 48px; font-size: 18px; } #carup-choice .cu-card > .cu-text { height: 36px; font-size: 16px; }
 
 #carup { position: fixed; inset: 0; z-index: 16; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .35s, visibility .35s; }
 #carup.on { opacity: 1; visibility: visible; }
@@ -72,6 +79,7 @@
 @media (orientation: landscape) { #carup.playing :is(.cu-impact, .cu-roll, .cu-strip) { left: 43%; } } /* 차가 있는 쪽 가운데 */
 @media (max-width: 780px) and (orientation: portrait) {
   .cu-root { --cu-s: 1 !important; }
+  #carup-choice { align-items: flex-end; justify-content: center; padding: 0 0 max(16px, env(safe-area-inset-bottom)); background: linear-gradient(#120e2000 40%, #120e2080); }
   #carup .cu-top { left: 18px; top: max(14px, env(safe-area-inset-top)); } #carup h1 { font-size: 26px; } #carup .cu-res { font-size: 16px; gap: 14px; margin-top: 4px; }
   #carup .cu-panel { left: 0; top: auto; width: auto; max-height: 56dvh; padding: 30px 20px max(16px, env(safe-area-inset-bottom)); background: linear-gradient(#1b162b00, #1b162bf5 26px); }
   #carup .cu-go { position: sticky; bottom: 0; box-shadow: 0 0 0 8px #1b162b !important; border-radius: 5px; } /* 늘 보이게 */

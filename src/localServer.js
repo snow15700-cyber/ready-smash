@@ -1904,11 +1904,10 @@ function localServerCore(fn, a) {
       if (i < 0) out = { status: 'no_fish', fish: list() };
       else { p.homeFish.splice(i, 1); out = { status: 'ok', fish: list() }; }
     } else out = { status: 'bad' };
-  } else if (fn === 'pingpong_home_car') { // 139 🚗 집 앞 차고: 09시 차 6대 중 · 가진 차만(로드스터는 누구나) · 집 있어야
+  } else if (fn === 'pingpong_home_car') { // 139·156 🚗 내 차: 09시 차 6대 중 · 가진 차만(로드스터는 누구나) · 집 없어도
     const p = me(), CARS = ['roadster', 'suv', 'light', 'drift', 'time', 'sleigh'];
     if (!p) out = { status: 'no_session' };
     else if (!CARS.includes(a.p_car)) out = { status: 'bad' };
-    else if (!p.house) out = { status: 'no_house' };
     else if (a.p_car !== 'roadster' && !(p.cm?.cars || ['roadster']).includes(a.p_car)) out = { status: 'not_owned' };
     else { p.homeCar = a.p_car; out = { status: 'ok', car: a.p_car }; }
   } else if (fn === 'pingpong_home_win') { // 149 🌅 창밖: 가진 바깥 경기장(bg_*)만 · 없음(null) = 마을 · 구도 0~345 · 15°씩 · 집 있어야

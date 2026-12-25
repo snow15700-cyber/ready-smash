@@ -490,7 +490,7 @@ async function sqlCheck() {
       delete from public.pingpong_fish_bag b using public.pingpong_players p where b.player_id = p.id and p.nick = '점검봇';`);
     psql(DB, `update public.pingpong_players set coins = ${+c0 || 0} where nick = '점검봇';`);
   }
-  // 139 🚗 집 앞 차고: 09시 차 6대 중 · 가진 차만(로드스터는 누구나) · 집 있어야 · 처음 = 로드스터 · 이사해도 그대로
+  // 139·156 🚗 내 차: 09시 차 6대 중 · 가진 차만(로드스터는 누구나) · 집 없어도 · 처음 = 로드스터 · 이사해도 그대로
   {
     const ck = (c) => json(`public.pingpong_home_car(${tk}, '${c}')`);
     const cars0 = psql(DB, `select coalesce(array_to_string(cars, ','), 'roadster') from public.pingpong_commute_save s join public.pingpong_players p on p.id = s.player_id where p.nick = '점검봇';`).trim() || 'roadster';
@@ -503,6 +503,21 @@ async function sqlCheck() {
     const k1 = ck('suv');
     must(k1.status === 'ok' && k1.car === 'suv' && json(`public.pingpong_home_get(${tk})`).car === 'suv', '139: SUV 세우기가 이상해요: ' + JSON.stringify(k1));
     must(json(`public.pingpong_home_car('', 'suv')`).status === 'no_session', '139: 로그인 없이 세워져요');
+    { // 156: 집이 없어도 고를 수 있고, 예전에 집에서 고른 차(home.car)도 이어짐
+      const own = (q) => psql(DB, q).trim(), who = `(select id from public.pingpong_players where nick = '점검봇')`;
+      own(`update public.pingpong_commute_save set ride = null where player_id = ${who};`);
+      must(json(`public.pingpong_home_get(${tk})`).car === 'suv', '156: 예전에 집에서 고른 차가 사라져요');
+      const h0 = json(`public.pingpong_home_get(${tk})`);
+      own(`create table public.zz_home_keep as select * from public.pingpong_home where player_id = ${who}; delete from public.pingpong_home where player_id = ${who};`);
+      try {
+        const n0 = json(`public.pingpong_home_get(${tk})`); must(n0.house === null && n0.car === 'roadster', '156: 집 없는 사람의 처음 차가 이상해요: ' + JSON.stringify(n0));
+        must(ck('suv').status === 'ok' && json(`public.pingpong_home_get(${tk})`).car === 'suv', '156: 집이 없으면 차를 못 골라요');
+        must(json(`public.pingpong_home_get(${tk})`).house === null, '156: 차를 골랐는데 집이 생겼어요');
+        must(ck('time').status === 'not_owned', '156: 안 가진 차가 골라져요');
+      } finally { own(`insert into public.pingpong_home select * from public.zz_home_keep; drop table public.zz_home_keep;`); }
+      must(json(`public.pingpong_home_get(${tk})`).house === h0.house, '156: 점검 뒤 집이 안 돌아왔어요');
+      own(`update public.pingpong_commute_save set ride = null where player_id = ${who};`);
+    }
     psql(DB, `insert into public.pingpong_commute_save(player_id, cars) select id, string_to_array('${cars0}', ',') from public.pingpong_players where nick = '점검봇' on conflict (player_id) do update set cars = excluded.cars;`);
   }
   // 152 ❄️ 마지막 퇴근길: 엔딩마다 처음 한 번 200 · 업적 · 너무 빠르면 X · 두 번 보내도 한 번 · 남의 판·이상한 번호·로그인 없이 X

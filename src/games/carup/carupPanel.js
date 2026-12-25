@@ -9,27 +9,35 @@ const TIER_NAME = (lv) => (lv >= 11 ? '백금' : lv >= 8 ? '금' : lv >= 5 ? '�
 const fmt = (n) => (Number(n) || 0).toLocaleString('ko-KR');
 const fit = (el) => { const f = () => el.style.setProperty('--cu-s', Math.max(0.68, Math.min(1.25, innerWidth / 1600, innerHeight / 900)).toFixed(3)); f(); addEventListener('resize', f); };
 
-// ── 고르는 창: [차 강화하기] / [겨울 마을 출발]
+// ── 고르는 창: 내 차 고르기(타고 다닐 차 = 전시대에 서는 차) + [차 강화하기] / [겨울 마을 출발]
+//  on = { up, go, x, car(차) } · render({ guest, car(지금 내 차), cars: [{ id, lv, dented, own }]|null, fail })
 let choice = null;
 export const choiceOpen = () => !!choice;
-export function closeChoice() { choice?.remove(); choice = null; }
-export function openChoice({ guest, onUp, onGo }) {
+export function closeChoice() { choice?.el.remove(); choice = null; }
+export function openChoice(on) {
   closeChoice();
-  const el = choice = document.createElement('div'); el.id = 'carup-choice'; el.className = 'cu-root';
-  el.innerHTML = `<div class="cu-card" role="dialog" aria-label="강화 전시대">
-    <h2>강화 전시대</h2>
-    <p>${guest ? '강화는 로그인하면 할 수 있어요. 손님은 구경할 수 있어요.' : '내 차를 강화하거나, 차를 타고 겨울 마을로 떠나요.'}</p>
-    <button type="button" class="${guest ? 'cu-rim' : 'cu-main'}" data-do="up"${guest ? ' disabled' : ''}>차 강화하기</button>
-    <button type="button" class="${guest ? 'cu-main' : 'cu-rim'}" data-do="go">겨울 마을 출발</button>
-    <button type="button" class="cu-text" data-do="x">닫기</button></div>`;
+  const el = document.createElement('div'); el.id = 'carup-choice'; el.className = 'cu-root'; choice = { el };
+  el.innerHTML = '<div class="cu-card" role="dialog" aria-label="강화 전시대"></div>';
   el.addEventListener('click', (e) => {
-    const k = e.target === el ? 'x' : e.target.closest('button')?.dataset.do; if (!k) return;
-    closeChoice(); if (k === 'up') onUp(); else if (k === 'go') onGo();
+    const b = e.target.closest('button'); if (b?.disabled) return;
+    if (b?.dataset.car) on.car(b.dataset.car); else if (e.target === el) on.x(); else if (b) on[b.dataset.do]?.();
   });
-  fit(el); document.body.append(el); el.querySelector('.cu-main')?.focus({ preventScroll: true });
+  fit(el); document.body.append(el); let first = true;
+  return (s) => {
+    const at = document.activeElement?.closest?.('#carup-choice') && document.activeElement.dataset.car, mine = s.cars?.find((c) => c.id === s.car);
+    el.firstChild.innerHTML = `<h2>강화 전시대</h2>
+      ${s.guest ? '<p>강화는 로그인하면 할 수 있어요. 손님은 구경할 수 있어요.</p>' : `<p>내 차 <small>타고 다니고, 여기에 세워 둘 차예요.</small></p>
+      ${s.cars ? `<div class="cu-cars" role="radiogroup" aria-label="내 차">${s.cars.map((c) => `<button type="button" role="radio" data-car="${c.id}" aria-checked="${c.id === s.car}" class="${c.id === s.car ? 'on' : ''}${c.own ? '' : ' lock'}${c.dented ? ' dent' : ''}"><span>${SHORT_NAME[c.id]}</span><b>${!c.own ? '잠김' : c.lv ? `${c.lv}강` : '강화 없음'}</b></button>`).join('')}</div>
+      <p class="cu-dim">${mine && !mine.lv ? '눈썰매는 타고 다닐 수만 있고 강화는 안 돼요.' : '잠긴 차는 09시 차고 뽑기에서 얻어요.'}</p>` : `<p class="cu-dim">${s.fail ? '내 차를 불러오지 못했어요. 창을 닫고 다시 눌러 주세요.' : '내 차를 불러오는 중…'}</p>`}`}
+      <button type="button" class="${s.guest ? 'cu-rim' : 'cu-main'}" data-do="up"${s.guest ? ' disabled' : ''}>차 강화하기</button>
+      <button type="button" class="${s.guest ? 'cu-main' : 'cu-rim'}" data-do="go">겨울 마을 출발</button>
+      <button type="button" class="cu-text" data-do="x">닫기</button>`;
+    if (at) el.querySelector(`[data-car="${at}"]`)?.focus({ preventScroll: true }); else if (first) el.querySelector('.cu-main')?.focus({ preventScroll: true });
+    first = false;
+  };
 }
 
-// ── 강화 창 + 연출 글자. on = { close, pick(차), ticket(), buy(), go() }
+// ── 강화 창 + 연출 글자. on = { close, pick(차), ride(), ticket(), buy(), go() }
 export function createPanel(on) {
   const el = document.createElement('div'); el.id = 'carup'; el.className = 'cu-root';
   el.innerHTML = `<div class="cu-shade"></div><div class="cu-vig"></div><div class="cu-desat"></div><div class="cu-flash"></div>
@@ -46,7 +54,7 @@ export function createPanel(on) {
   });
   fit(el); document.body.append(el);
 
-  // s = { data: {wallet, cars, recent}|null, coins, car, ticket, busy, playing, fail }
+  // s = { data: {wallet, cars, recent}|null, coins, car(보고 있는 차), ride(내 차), ticket, busy, playing, fail }
   function render(s) {
     el.classList.toggle('playing', !!s.playing);
     const w = s.data?.wallet, C = Object.fromEntries((s.data?.cars || []).map((c) => [c.car_id, c]));
@@ -63,6 +71,7 @@ export function createPanel(on) {
         <div class="cu-row"><div class="cu-lv"><small>${TIER_NAME(lv)}</small>${lv}강 · ${L.label}</div><span class="${c.dented ? 'bad' : 'gold'}">09시 +${bonusPctForCar(lv, !!c.dented)}%</span></div>
         <p>${next ? `다음 ${next}강 · ${CARUP_LEVELS[next].label}` : '가장 높은 단계예요.'}${next ? `<small>${CARUP_LEVELS[next].desc}</small>` : ''}</p>
         ${c.dented ? '<p class="bad">찌그러졌어요. 다음 강화에 성공하면 말끔해져요.</p>' : ''}
+        ${s.ride === s.car ? '<p class="cu-dim">지금 내 차예요.</p>' : `<button type="button" class="cu-rim cu-ride" data-do="ride"${s.busy ? ' disabled' : ''}>이 차를 내 차로</button>`}
       </div>
       ${next ? `<div class="cu-sec">
         <div class="cu-prob"><div><small>성공</small><b class="gold">${ok}%</b></div><div><small>실패</small><b>${100 - ok}%</b></div></div>
