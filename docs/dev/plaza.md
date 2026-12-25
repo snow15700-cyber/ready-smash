@@ -33,6 +33,11 @@
 `src/arena-plaza.js`(광장 자리·걷기 막기 `PLAZA`) · `src/plazaView.js`(3D 뷰·걷기·카메라·클릭) · `src/ui/plaza.js`(채널·채팅·자리·화면 흐름) · `src/campusLayout.js`(모든 자리) · `src/campusBuild.js buildCampus`(실제 광장 3D 빌드) · `src/plazaSky.js`·`plazaLook.js`(하늘·분위기) · `src/ui/plazaBubble.js`(관전 거품) · `ui/plazaCall.js`(구해요·초대·사람 목록·김제빵 부르기) · `ui/plazaWinCam.js`(창 카메라) · `ui/plazaGacha.js`(뽑기 연출) · `src/games/props/`(물건). 디버그 `window.__smash.plaza`.
 
 ## 12. 남은 일
+- **⛰️ 북서쪽 다듬기**(12/25 사용자 요청, 단계마다 멈추고 테스트):
+  - ① 땅 채우기 ✅ test(사용자 테스트 전) — 서쪽·동쪽 절벽(바위 + 돌 축대 + 울타리)을 북쪽 끝까지 잇고 본관 뒤 북쪽 면도 채움(`campusPier.js`, 북쪽 절반 = `northShore` 덩어리) · 북서쪽 돌기둥 둘레 돌바닥.
+  - ② 축구장·길: 나무 3그루를 축구장 밖으로 · 축구장을 조금 줄여 둘레길과 안 겹치게 · 골대 2개·골문 앞 선 · 랜턴은 경기장 선 밖 · 둘레길 이음매 쐐기 틈(고리 시작점 −33.6, −12.2) · 섬 다리 나무판 위로 올라온 돌길.
+  - ③ 본관 아래 빈 잔디 꾸미기(돌바닥·벤치·화단, 시안부터).
+  - 다 끝나면 먼 그림(`scripts/plaza-far-pic.cjs`)·접속 화면 그림(`scripts/entry-pics.cjs`) 다시 찍기.
 - **🏝️ 서쪽 섬**(14장, 12/15 test, 사용자 테스트 완료 — `plaza/island.md` 남은 일): 건물 누르면 하는 일은 `home.md` 다음 단계.
 - **🚶 광장 바깥 🎄 연말 둘레길**(12/12 기획, `docs/dev/xmas.md` 8단계 — 한 바퀴 ~200m·본관 밑 기둥 길·줄전구 터널·사진 명소, 새 대화에서 시안부터)
 - **👥 경기·대어잡이 중인 사람도 광장 N명에 세기**(12/9 만듦, **main에 올림(12/9 사용자 요청), 사용자 테스트 전** — `plaza/basics.md` 5장): 탁구 선수는 로비 채널 선수 명단에 이름을 더해 숫자·목록에 넣고 [👀 관전하기] · 대어잡이는 '🐋 대어잡이 중' + [🚶 선착장 가기].

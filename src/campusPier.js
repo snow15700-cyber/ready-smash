@@ -162,48 +162,55 @@ export function buildPierArea(anim = null) {
   // ── 3단 해안 절벽 (coast-polish.md 1·2단계, C안): 광장 남·서·동 끝을 바다 속까지 꽉 채움
   //   아래 = 바위 암반 지반(SEA_Y−3 ~ top+1.1) · 위 = 돌 축대 옹벽(석축 텍스처) · 꼭대기 = 돌 갓돌 + 낮은 나무 울타리(계단·데크 입구 개방)
   const wallBot = SEA_Y - 3, midY = top + 1.1, lowH = midY - wallBot, upH = -0.03 - midY;
-  const addCliffRun = (x0, x1, z0, z1, alongX) => {
+  // 북쪽 절반(축구장 옆·본관 뒤)의 울타리·바위·북쪽 축대는 한 덩어리로: 구역(28m)마다 나뉘지 않게 dyn → 그리기 몇 번. campusBuild.js가 root에 바로 붙임
+  const shore = new THREE.Group(); shore.name = 'northShore'; shore.userData.dyn = shore.userData.staticShadow = true;
+  const addCliffRun = (x0, x1, z0, z1, alongX, north = false, to = north ? shore : g) => { // north = 바깥이 북쪽(−z)
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
-    addBox(g, w, lowH, d, rock, cx, wallBot + lowH / 2, cz);
+    addBox(to, w, lowH, d, rock, cx, wallBot + lowH / 2, cz);
     const inset = 0.18;
-    const uw = alongX ? w : Math.max(0.5, w - inset), ud = alongX ? Math.max(0.5, d - inset) : d;
-    const ucx = alongX ? cx : cx + (x0 < 0 ? inset / 2 : -inset / 2), ucz = alongX ? cz - inset / 2 : cz;
-    addTexBox(g, uw, upH, ud, wallStone, ucx, midY + upH / 2, ucz, 5.2, 2.8);
-    addBox(g, alongX ? w : 0.45, 0.14, alongX ? 0.45 : d, stoneTop, alongX ? cx : (x0 < 0 ? x0 + 0.25 : x1 - 0.25), midY + 0.04, alongX ? z1 - 0.2 : cz); // 중간 단차 띠
+    const uw = alongX ? w - (north ? 0.5 : 0) : Math.max(0.5, w - inset), // 북쪽 축대는 양 끝을 서·동쪽 축대 안쪽으로 숨김 (모서리에 세로 이음 자국이 안 보이게)
+      ud = alongX ? Math.max(0.5, d - inset) : d;
+    const ucx = alongX ? cx : cx + (x0 < 0 ? inset / 2 : -inset / 2), ucz = alongX ? cz + (north ? inset / 2 : -inset / 2) : cz;
+    addTexBox(to, uw, upH, ud, wallStone, ucx, midY + upH / 2, ucz, 5.2, 2.8);
+    addBox(to, alongX ? w : 0.45, 0.14, alongX ? 0.45 : d, stoneTop, alongX ? cx : (x0 < 0 ? x0 + 0.25 : x1 - 0.25), midY + 0.04, alongX ? (north ? z0 + 0.2 : z1 - 0.2) : cz); // 중간 단차 띠
   };
   // 남쪽 전체 절벽 (x: CLIFF.x0 ~ 34.2, z = 39)
   addCliffRun(C.x0, C.x1, C.face - 4.4, C.face, true);
-  // 서쪽 해안 절벽 (주차장·축구장 밑, x = CLIFF.x0, z: 8 ~ 39) · 동쪽 해안 절벽 (x = 34.2, z: 18 ~ 39)
-  addCliffRun(C.x0, C.x0 + 4.4, 8, C.face - 0.02, false);
-  addCliffRun(C.x1 - 4.4, C.x1, 18, C.face - 0.02, false);
+  // 서쪽(축구장·주차장 밑)·동쪽 해안은 북쪽 끝까지 + 북쪽(본관 뒤) — 땅 둘레를 빈틈없이 한 바퀴 (12/25)
+  addCliffRun(C.x0, C.x0 + 4.4, C.back + 0.2, C.face - 0.02, false);
+  addCliffRun(C.x1 - 4.4, C.x1, C.back + 0.2, C.face - 0.02, false);
+  addCliffRun(C.x0, C.x1, C.back, C.back + 4.4, true, true);
   // 상단 갓돌 + 낮은 나무 난간 (계단 3곳과 데크 자리만 개방 — 같은 wood/woodDark 재질이라 bakeArena가 한 번에 합침)
   const capX = [[C.x0, STAIRS[2].x0], [STAIRS[2].x1, STAIRS[0].x0], [STAIRS[1].x1, 34.2]];
   for (const [x0, x1] of capX) addBox(g, x1 - x0, 0.12, 0.48, stoneTop, (x0 + x1) / 2, 0.02, C.face - 0.24).receiveShadow = true;
-  addBox(g, 0.48, 0.12, C.face - 8, stoneTop, C.x0 + 0.24, 0.02, (8 + C.face) / 2).receiveShadow = true;
-  addBox(g, 0.48, 0.12, C.face - 18, stoneTop, C.x1 - 0.24, 0.02, (18 + C.face) / 2).receiveShadow = true;
-  const coastFence = (x0, z0, x1, z1) => {
+  for (const x of [C.x0 + 0.24, C.x1 - 0.24]) addBox(g, 0.48, 0.12, C.face - C.back, stoneTop, x, 0.02, (C.back + C.face) / 2).receiveShadow = true;
+  addBox(shore, C.x1 - C.x0, 0.12, 0.48, stoneTop, (C.x0 + C.x1) / 2, 0.02, C.back + 0.24).receiveShadow = true;
+  const coastFence = (x0, z0, x1, z1, to = g) => {
     const L = Math.hypot(x1 - x0, z1 - z0);
     if (L < 0.8) return;
     const n = Math.max(1, Math.round(L / 1.9));
     for (let i = 0; i <= n; i++) {
       const k = i / n, px = x0 + (x1 - x0) * k, pz = z0 + (z1 - z0) * k;
-      addBox(g, 0.11, 0.86, 0.11, woodDark, px, 0.49, pz).castShadow = true;
-      addBox(g, 0.15, 0.05, 0.15, wood, px, 0.94, pz);
+      addBox(to, 0.11, 0.86, 0.11, woodDark, px, 0.49, pz).castShadow = true;
+      addBox(to, 0.15, 0.05, 0.15, wood, px, 0.94, pz);
     }
     const alongX = Math.abs(x1 - x0) >= Math.abs(z1 - z0);
     for (const ry of [0.38, 0.74]) {
-      addBox(g, alongX ? L : 0.07, 0.08, alongX ? 0.07 : L, wood, (x0 + x1) / 2, ry, (z0 + z1) / 2).castShadow = true;
+      addBox(to, alongX ? L : 0.07, 0.08, alongX ? 0.07 : L, wood, (x0 + x1) / 2, ry, (z0 + z1) / 2).castShadow = true;
     }
   };
   coastFence(C.x0 + 0.3, C.face - 0.24, STAIRS[2].x0 - 0.18, C.face - 0.24);
   coastFence(STAIRS[2].x1 + 0.18, C.face - 0.24, STAIRS[0].x0 - 0.18, C.face - 0.24);
   coastFence(STAIRS[1].x1 + 0.18, C.face - 0.24, 33.9, C.face - 0.24);
-  { // 서쪽 해안(주차장 뒤 바다 끝) — 🏝️ 섬 나무 다리 자리는 열어 둠 (plaza.md 14장)
-    let z0 = 10;
-    for (const B of ISLAND_BRIDGES.filter((q) => q.z > 10).sort((a, b) => a.z - b.z)) { coastFence(C.x0 + 0.24, z0, C.x0 + 0.24, B.z - B.w / 2 - 0.1); z0 = B.z + B.w / 2 + 0.1; }
-    coastFence(C.x0 + 0.24, z0, C.x0 + 0.24, C.face - 0.24);
+  { // 서쪽 해안(축구장·주차장 뒤 바다 끝) — 🏝️ 섬 나무 다리 자리는 열어 둠 (plaza.md 14장)
+    let z0 = C.back + 0.24;
+    const N = 9; // 여기부터 북쪽은 shore
+    const run = (a, b) => { if (a < N) coastFence(C.x0 + 0.24, a, C.x0 + 0.24, Math.min(b, N), shore); if (b > N) coastFence(C.x0 + 0.24, Math.max(a, N), C.x0 + 0.24, b); };
+    for (const B of [...ISLAND_BRIDGES].sort((a, b) => a.z - b.z)) { run(z0, B.z - B.w / 2 - 0.1); z0 = B.z + B.w / 2 + 0.1; }
+    run(z0, C.face - 0.24);
   }
-  coastFence(C.x1 - 0.24, 18, C.x1 - 0.24, C.face - 0.24); // 동쪽 해안
+  coastFence(C.x1 - 0.24, C.back + 0.24, C.x1 - 0.24, 18, shore); coastFence(C.x1 - 0.24, 18, C.x1 - 0.24, C.face - 0.24); // 동쪽 해안
+  coastFence(C.x0 + 0.24, C.back + 0.24, C.x1 - 0.24, C.back + 0.24, shore); // 북쪽 (본관 뒤)
   // 남쪽 절벽 앞 울퉁불퉁 해안 바위 (계단·횟집·고양이 쉼터·항구 연결로 담 안 침범하게)
   const behind = (x) => STAIRS.some((S) => x > S.x0 - 1 && x < S.x1 + 1) || (x > BF_DOCK[0].x0 - 0.8 && x < PIER.x0 + 0.3) || (x > MARKET.x - MARKET.w / 2 - 0.5 && x < MARKET.x + MARKET.w / 2 + 0.5) || (x > CAT_NOOK.x0 && x < CAT_NOOK.x1);
   for (let x = C.x0 + 0.8; x <= C.x1 - 0.8; x += 2.6) {
@@ -225,6 +232,15 @@ export function buildPierArea(anim = null) {
   }
   for (const [x, s] of [[C.x0 - 0.6, 3.2], [C.x1 + 0.6, 3.0]]) {
     const b = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 0), rockDark); b.position.set(x, SEA_Y + 1.6, C.face - 0.5); b.scale.set(0.95, 1.25, 0.95); b.castShadow = true; g.add(b);
+  }
+
+  { // 북쪽 절반 물가 바위 (12/25) — 난수는 따로 써서 다른 바위·선착장 자리는 그대로. 섬 다리 기둥 자리는 비움
+    const rn = seeded(1225);
+    const put = (x, z, sx, sz, r) => { const b = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), rn() < 0.5 ? rock : rockDark); b.position.set(x, SEA_Y + 0.9 + rn() * 1.4, z); b.scale.set(sx, 1.05, sz); b.rotation.y = rn() * 3; b.castShadow = true; shore.add(b); };
+    for (let z = 8.4; z > C.back + 1; z -= 3.6) if (!ISLAND_BRIDGES.some((B) => Math.abs(z - B.z) < B.w / 2 + 1.2)) put(C.x0 - 0.3, z, 0.65, 1.2, 1.6 + rn() * 1.2);
+    for (let z = 16.2; z > C.back + 1; z -= 3.8) put(C.x1 + 0.3, z, 0.65, 1.2, 1.5 + rn() * 1.1);
+    for (let x = C.x0 + 3; x < C.x1 - 2; x += 4.2) put(x + rn(), C.back - 0.3, 1.2, 0.65, 1.5 + rn() * 1.3);
+    for (const [x, s] of [[C.x0 - 0.4, 3.1], [C.x1 + 0.4, 3.0]]) put(x, C.back - 0.3, 0.95, 0.95, s); // 모서리 큰 바위
   }
 
   // ── 나무 선착장 'ㄷ자': 앞 판(절벽에 붙음) + 양 끝 팔 2개. 널빤지는 모두 남북으로
@@ -734,5 +750,6 @@ export function buildPierArea(anim = null) {
     addBox(g, 0.08, 1.05, 0.08, woodDark, ax, 0.52, S.z0 - 0.52);
   }
   g.add(mergeByMat(sg, 'pierStairs'));
+  g.userData.shore = shore;
   return g;
 }
