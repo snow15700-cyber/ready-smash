@@ -4,6 +4,8 @@
 //    + 다음 쉬는 시간 🔥 대박 물고기 미리 보기 (시세는 회차 씨앗으로 정해져 있어 화면이 계산 — market.js nextPeriod·prices)
 //  · 내 화면에서만 (던진 공·돌고래는 남에게 안 보임, 네트워크 0). 로그인해야 씀
 import { watchIcons } from '../../emojiIcons.js';
+import { QUIET } from '../../quietTag.js';
+import { noIcon } from '../../ui/nearPin.js';
 import * as THREE from 'three';
 import { account, plazaBuy, srvNow } from '../../account.js';
 import { playUI } from '../../audio.js';
@@ -115,7 +117,7 @@ function jackpotNote() {
   const where = { jazz: '가운데 앞 판', ballad: '서쪽 팔', rock: '동쪽 팔' }[f.genre];
   const today = Math.floor((srvNow() + 9 * 3600e3) / 86400e3);
   const when = np.day === today ? `오늘 ${periodLabel(np)}` : np.day === today + 1 ? `내일 ${periodLabel(np)}` : `다음 평일 ${periodLabel(np)}`;
-  return `🔭 저 멀리 보이는 다음 시세 (${when})<br><b>🔥 대박 = ${f.emoji} ${f.name}</b><br>${GENRE_LABEL[f.genre]} 자리(${where})에서 잘 나와요`;
+  return `${noIcon('🔭 ')}저 멀리 보이는 다음 시세 (${when})<br><b>${noIcon('🔥 ')}대박 = ${noIcon(`${f.emoji} ${f.name}`)}</b><br>${noIcon(GENRE_LABEL[f.genre])} 자리(${where})에서 잘 나와요`;
 }
 function onScope(sp) {
   if (scope) return;
@@ -132,7 +134,7 @@ function onScope(sp) {
 }
 function startScope(x) {
   const el = document.createElement('div'); el.id = 'scope-view';
-  el.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice"><defs><mask id="scope-holes"><rect x="-200" y="-200" width="500" height="500" fill="#fff"/><circle cx="35" cy="50" r="24"/><circle cx="65" cy="50" r="24"/></mask></defs><rect x="-200" y="-200" width="500" height="500" fill="#0b1420" fill-opacity=".95" mask="url(#scope-holes)"/></svg><div class="top"><span class="t">🔭 ${SCOPE.life}초</span><span class="n">🐬 0마리</span><span>· 끌어서 둘러보기</span><button>그만 보기</button></div><div class="card">${jackpotNote()}</div><div class="found">🐬 찾았다!</div>`;
+  el.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice"><defs><mask id="scope-holes"><rect x="-200" y="-200" width="500" height="500" fill="#fff"/><circle cx="35" cy="50" r="24"/><circle cx="65" cy="50" r="24"/></mask></defs><rect x="-200" y="-200" width="500" height="500" fill="#0b1420" fill-opacity=".95" mask="url(#scope-holes)"/></svg><div class="top"><span class="t">${noIcon(`🔭 ${SCOPE.life}초`)}</span><span class="n">${QUIET() ? '돌고래' : '🐬'} 0마리</span><span>${QUIET() ? '' : '· '}끌어서 둘러보기</span><button>그만 보기</button></div><div class="card">${jackpotNote()}</div><div class="found">${noIcon('🐬 찾았다!')}</div>`;
   el.querySelector('button').onclick = () => stopScope();
   el.querySelector('.top').addEventListener('pointerdown', (e) => e.stopPropagation());
   document.body.appendChild(el); watchIcons(el);
@@ -176,7 +178,7 @@ function scopeFrame(rt, dt) {
   const s = scope;
   if (!s) return;
   const a = rt - s.t0, left = Math.max(0, Math.ceil(SCOPE.life - a));
-  if (left !== s.leftShown) { s.leftShown = left; s.el.querySelector('.t').textContent = `🔭 ${left}초`; }
+  if (left !== s.leftShown) { s.leftShown = left; s.el.querySelector('.t').textContent = noIcon(`🔭 ${left}초`); }
   if (a > SCOPE.life) { stopScope(); return; }
   // 카메라: 망원경 눈 대는 곳 → 바다(+z). 처음 0.6초 동안 확대
   const want = s.zoom ?? SCOPE.fov[0];
@@ -194,7 +196,7 @@ function scopeFrame(rt, dt) {
     d.getWorldPosition(tmpV).sub(cam.position).normalize();
     if (tmpV.angleTo(fwd) < THREE.MathUtils.degToRad(cam.fov) * 0.4) {
       s.counted.add(key); s.found++;
-      s.el.querySelector('.n').textContent = `🐬 ${s.found}마리`;
+      s.el.querySelector('.n').textContent = `${QUIET() ? '돌고래' : '🐬'} ${s.found}마리`;
       const f = s.el.querySelector('.found'); f.classList.add('pop'); setTimeout(() => f.classList.remove('pop'), 900);
       playUI('coin');
     }

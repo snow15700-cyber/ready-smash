@@ -334,7 +334,6 @@ html.quiet-hud:not(#q) {
   #bf-panel :is(.bf-card, .bf-card.cap, .bf-card.crew, .bf-card.empty) { border: 0; border-radius: 4px; box-shadow: none; }
   #bf-panel :is(.bf-role, .bf-card.cap .bf-role, .bf-card.crew .bf-role, .bf-card.empty .bf-role) { background: #120e2066; color: var(--qh-c); font-weight: 500; }
 
-  .fish-ui .fish-start { bottom: 190px; border-radius: 5px; background: var(--qh-c); color: var(--qw-ink); box-shadow: 0 6px 18px #0005; font-weight: 700; } .fish-ui .fish-start.going { background: var(--qw-pop); color: var(--qh-c); font-weight: 500; }
   #bf-panel { zoom: var(--qh-s); bottom: 126px; } #bf-panel * { font-family: var(--font-ui); } #bf-panel .bf-title { font-family: var(--qw-serif); } #bf-panel .bf-title .ic, #bf-panel .bf-title [data-emoji] { display: none; }
   #bf-panel .bf-tip { color: var(--qh-c2); font-size: 14px; }
   #bf-panel .bf-btn, #bf-panel .bf-btn.off { border: 0; border-radius: 5px; background: none; box-shadow: inset 0 0 0 1px var(--qw-rim); color: var(--qh-c); font-weight: 500; }
@@ -358,11 +357,7 @@ html.quiet-hud:not(#q) {
   .home-cover.outside .hpp-row { padding: 9px 0; background: none; border: 0; border-bottom: 1px solid var(--qw-line); border-radius: 0; font-size: 17px; }
   .home-cover.outside :is(.hm-ppl, .hm-who, .hm-emos, .hm-snow) button { background: none; border: 0; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--qw-rim); color: var(--qh-c); font-weight: 500; }
   .home-cover.outside .hm-snow button.sel { box-shadow: inset 0 0 0 2px var(--qh-gold); }
-  .home-cover.outside :is(.hm-near:not(.note), .hm-dance:not(.stop), .hm-car:not(.drive) button, .hm-snow .hms-fin:not(:disabled)) { background: var(--qh-c); color: var(--qw-ink); border: 0; border-radius: 5px; box-shadow: 0 6px 18px #0005; font: 700 18px/1.4 var(--font-ui); }
-  .home-cover.outside :is(.hm-near.note, .hm-dance.stop, .hm-car.drive button) { background: var(--qw-pop); color: var(--qh-c); border: 0; border-radius: 5px; box-shadow: none; font: 500 17px/1.4 var(--font-ui); }
-  .home-cover.outside :is(.hm-near, .hm-dance, .hm-car) { zoom: var(--qh-s); }
-  .home-cover.outside :is(.hm-near, .hm-dance) { bottom: 164px; } .home-cover.outside .hm-near.on + .hm-dance { bottom: 224px; } .home-cover.outside :is(.hm-dance.stop, .hm-car) { bottom: 160px; }
-  .home-cover.outside :is(.hm-near, .hm-dance, .hm-car) kbd { background: none; padding: 0 0 0 4px; color: inherit; opacity: .7; font: inherit; }
+  .home-cover.outside .hm-snow .hms-fin:not(:disabled) { background: var(--qh-c); color: var(--qw-ink); border: 0; border-radius: 5px; box-shadow: 0 6px 18px #0005; font: 700 18px/1.4 var(--font-ui); }
 
   /* ── 도장판 · 다 같이 목표 선물 ── */
   #anniv .an-sub { color: var(--qw-dim); font-weight: 400; } #anniv .an-hd h2 .ic { display: none; }
