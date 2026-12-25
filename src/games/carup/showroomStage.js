@@ -151,7 +151,7 @@ export function createShowroomStage(scene, renderer) {
   const hemi = new THREE.HemisphereLight(0xd6d9f5, 0x8e86a2, 1.35);
   const sun = new THREE.DirectionalLight(0xffcfa0, 1.85);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 20, bottom: -20, near: 4, far: 95 });
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.04;
@@ -492,14 +492,36 @@ export function createShowroomStage(scene, renderer) {
     for (const p of lampPools) p.material.opacity = c.lampGlow * 0.34;
   }
 
-  // 연출 중 극적인 조명 어둡기 조절 (0 = 평소, 0.55 = 11~13강 절정)
-  function applyDramaDim(dimAmt = 0) {
-    const k = Math.max(0, Math.min(0.65, dimAmt));
+  // 연출 중 극적인 조명 어둡기 + 채도 빠짐 조절 (CSS filter 없이 3D 색·조명만으로 렉 0)
+  const _cTmp = new THREE.Color();
+  const _cGray = new THREE.Color();
+  const desatHex = (hex, amt, out) => {
+    _cTmp.setHex(hex);
+    if (amt <= 0.001) { out.copy(_cTmp); return; }
+    const lum = _cTmp.r * 0.299 + _cTmp.g * 0.587 + _cTmp.b * 0.114;
+    _cGray.setRGB(lum, lum, lum);
+    out.copy(_cTmp).lerp(_cGray, amt);
+  };
+
+  function applyStageMood(dimAmt = 0, desatAmt = 0, rimHex = null) {
+    const dim = Math.max(0, Math.min(0.65, dimAmt));
+    const des = Math.max(0, Math.min(1, desatAmt));
     const c = curLight;
-    hemi.intensity = c.hemiI * (1 - k * 0.62);
-    sun.intensity = c.sunI * (1 - k * 0.68);
-    scene.environmentIntensity = c.envI * (1 - k * 0.35);
-    rimMat.color.setHex(k > 0.15 ? 0x62f2ff : 0xffdf99);
+    hemi.intensity = c.hemiI * (1 - dim * 0.58);
+    sun.intensity = c.sunI * (1 - dim * 0.65);
+    scene.environmentIntensity = c.envI * (1 - dim * 0.35);
+    desatHex(c.hemiUp, des, hemi.color);
+    desatHex(c.hemiDown, des, hemi.groundColor);
+    desatHex(c.sunCol, des, sun.color);
+    desatHex(c.fog, des, scene.fog.color);
+    desatHex(c.snow, des, snowMat.color);
+    desatHex(c.brick, des, brickMat.color);
+    desatHex(c.sea, des, seaMat.color);
+    rimMat.color.setHex(rimHex != null ? rimHex : (dim > 0.12 ? 0xf5c542 : 0xffdf99));
+  }
+
+  function applyDramaDim(dimAmt = 0) {
+    applyStageMood(dimAmt, 0, null);
   }
 
   applyTime('dusk');
@@ -507,6 +529,7 @@ export function createShowroomStage(scene, renderer) {
   return {
     padCenter,
     applyTime,
+    applyStageMood,
     applyDramaDim,
     setTop3,
     updateCrowd,

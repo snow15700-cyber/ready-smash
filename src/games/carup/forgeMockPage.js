@@ -1,5 +1,6 @@
-// 🏝️ '강화하시고, 출발!' 2단계 시안 (/carup-forge-mock.html) — 광장 섬 전시대 + 최대 20초 강화 연출
+// 🏝️ '강화하시고, 출발!' 2단계 시안 (/carup-forge-mock.html) — 광장 섬 전시대 + 3박자 타격감 강화 연출
 //  - 서버·SQL 없음 · 모든 결과는 rules.js로 브라우저에서 계산 · 건너뛰기 없음
+//  - AMD 내장 그래픽/Iris Xe 최적화: backdrop-filter 0 · CSS saturate 0 · InstancedMesh 1회 그리기 · 결과 차 미리 조립
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CARUP_CARS, CARUP_LEVELS, MAX_LEVEL, tierOfLevel } from './levels.js';
@@ -48,7 +49,7 @@ const freshState = () => ({
 });
 
 let st = freshState();
-let animating = null; // { plan, t, carId, isNpc, swapLv, swapDented, toastDone, finishApplied }
+let animating = null; // { plan, t, carId, isNpc, toastDone }
 let toastTimer = 0;
 
 // ── URL 파라미터
@@ -56,12 +57,16 @@ const q = new URLSearchParams(location.search);
 if (q.get('shot') === '1') document.body.classList.add('shot');
 if (['day', 'dusk', 'night'].includes(q.get('time'))) st.time = q.get('time');
 
-// ── Three.js 렌더러 · 장면 · 카메라
+// ── Three.js 렌더러 · 장면 · 카메라 (내장 그래픽 최적화)
 const canvas = $('cv');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: true,
+  preserveDrawingBuffer: q.get('shot') === '1',
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
 
@@ -94,22 +99,56 @@ function applyCameraPreset(name, instant = false) {
 }
 applyCameraPreset('owner', false);
 
-// ── 중앙 자동차 & 뒤 상위 3대 관리
+// ── 중앙 자동차 & 결과 차 미리 조립 캐시 (교체 시 1프레임 멈칫 제거)
 let centerCar = null;
 let centerCarKey = '';
+let pendingCar = null; // { key, obj }
+let prevCar = null;    // { key, obj }
+
+function disposeCache(entry) {
+  if (!entry) return;
+  entry.obj.root.removeFromParent();
+  entry.obj.dispose();
+}
+function clearCarCaches() {
+  disposeCache(pendingCar); pendingCar = null;
+  disposeCache(prevCar); prevCar = null;
+}
+
 function mountCenterCar(carId, lv, dented) {
   const key = `${carId}:${lv}:${dented ? 1 : 0}`;
-  if (key === centerCarKey && centerCar) return;
-  if (centerCar) {
-    centerCar.root.removeFromParent();
-    centerCar.dispose();
-    centerCar = null;
+  if (key === centerCarKey && centerCar) {
+    centerCar.root.visible = true;
+    return;
   }
-  centerCar = buildTunedCar(carId, { level: lv, dented });
-  centerCar.root.position.set(stage.padCenter.x, stage.padCenter.y, stage.padCenter.z);
-  centerCar.root.rotation.y = Math.PI - 0.34;
-  scene.add(centerCar.root);
+  const oldEntry = centerCar ? { key: centerCarKey, obj: centerCar } : null;
+  if (oldEntry) oldEntry.obj.root.visible = false;
+
+  if (pendingCar && pendingCar.key === key) {
+    centerCar = pendingCar.obj;
+    pendingCar = null;
+  } else if (prevCar && prevCar.key === key) {
+    centerCar = prevCar.obj;
+    prevCar = null;
+  } else {
+    centerCar = buildTunedCar(carId, { level: lv, dented });
+    centerCar.root.position.set(stage.padCenter.x, stage.padCenter.y, stage.padCenter.z);
+    centerCar.root.rotation.y = Math.PI - 0.34;
+    scene.add(centerCar.root);
+  }
+  centerCar.root.visible = true;
+  centerCar.root.scale.set(1, 1, 1);
   centerCarKey = key;
+
+  if (oldEntry) {
+    if (animating) {
+      if (!pendingCar) pendingCar = oldEntry;
+      else if (!prevCar) prevCar = oldEntry;
+      else disposeCache(oldEntry);
+    } else {
+      disposeCache(oldEntry);
+    }
+  }
 }
 
 function refreshTop3() {
@@ -126,10 +165,44 @@ function refreshTop3() {
 function refreshCenterIdle() {
   const cs = st.cars[st.selectedCar];
   mountCenterCar(st.selectedCar, cs.lv, cs.dented);
+  if (centerCar) {
+    centerCar.root.position.set(stage.padCenter.x, stage.padCenter.y, stage.padCenter.z);
+    centerCar.root.rotation.set(0, Math.PI - 0.34, 0);
+    centerCar.root.scale.set(1, 1, 1);
+  }
 }
 
 refreshTop3();
 refreshCenterIdle();
+
+// ── 오버레이 DOM 캐시
+const elVignette = $('stage-vignette');
+const elDesat = $('desat-veil');
+const elFlash = $('white-flash');
+const elStrip = $('hud-strip');
+const elRoulette = $('roulette-bar');
+const elRCells = $('r-cells');
+const elRCap = $('r-cap');
+const elImpact = $('impact-tag');
+const elImpTitle = $('imp-title');
+const elImpSub = $('imp-sub');
+
+let lastRouletteKey = '';
+let rCellNodes = [];
+let lastImpactKey = '';
+
+function resetOverlays() {
+  elVignette.style.opacity = '0';
+  elDesat.style.opacity = '0';
+  elFlash.style.opacity = '0';
+  elStrip.hidden = true;
+  elRoulette.hidden = true;
+  elImpact.hidden = true;
+  elImpact.classList.remove('pop');
+  lastRouletteKey = '';
+  rCellNodes = [];
+  lastImpactKey = '';
+}
 
 // ── 상단 광장 알림 토스트
 function showToast(text, kind = 'warn', durMs = 4500) {
@@ -230,7 +303,7 @@ function renderUI() {
       <span class="bonus${cs.dented ? ' zero' : ''}">09시 +${bonus}%</span>
     </div>
     ${nextMeta ? `<div class="unlock-line">다음 <b>${nextLv}강</b>: ${nextMeta.label} <span style="opacity:.7">(${nextMeta.desc})</span></div>` : `<div class="unlock-line">👑 최고 단계(13강)에 도달했어요!</div>`}
-    ${cs.dented ? `<div class="dent-warn">💥 찌그러진 상태! 다음 강화에 성공하면 말끔하게 고쳐져요.</div>` : ''}
+    ${cs.dented ? `<div class="dent-warn">💥 찌그러진 상태! 다음 강화에 성공하면 복구돼요.</div>` : ''}
   `;
 
   if (nextLv) {
@@ -281,17 +354,19 @@ function renderUI() {
     pips.append(d);
   }
 
-  // 강화하기 버튼 (예상 연출 길이 표시 · 건너뛰기 없음)
+  // 강화하기 버튼 (연출 중 비활성화로 연타 방지)
   const goBtn = $('btn-go');
   const estPlan = nextLv ? getAnimPlan(cs.lv, { ok: true, toLv: nextLv }) : null;
-  const estSec = estPlan ? Math.round(estPlan.totalDur) : 0;
+  const estSec = estPlan ? estPlan.totalDur.toFixed(1) : '0';
   const noParts = nextLv && st.parts < PART_COST;
   goBtn.disabled = Boolean(animating) || st.guest || !nextLv || noParts;
-  goBtn.innerHTML = !nextLv
+  goBtn.innerHTML = animating
+    ? `강화 중…`
+    : !nextLv
     ? `최고 단계 달성`
     : noParts
     ? `부품이 모자라요 (⚙️ ${PART_COST} 필요)`
-    : `🔧 강화하기 (⚙️ ${PART_COST})<small>${cs.lv}→${nextLv}강 · 약 ${estSec}초${cs.lv >= 4 ? ' · 건너뛰기 없음' : ''}</small>`;
+    : `🔧 강화하기 (⚙️ ${PART_COST})<small>${cs.lv}→${nextLv}강 · 약 ${estSec}초 · 건너뛰기 없음</small>`;
   $('guest-note').hidden = !st.guest;
 
   const logEl = $('log');
@@ -300,54 +375,74 @@ function renderUI() {
     : `<div style="opacity:.6">아직 기록이 없어요.</div>`;
 }
 
-// ── 연출 HUD 갱신
+// ── 연출 HUD 갱신 (짧은 인디케이터 + DOM 재사용 룰렛)
 function renderAnimHud(plan, frame) {
-  const hud = $('hud-anim');
-  const pop = $('result-pop');
   if (!frame || !frame.hud.active) {
-    hud.hidden = true;
-    pop.hidden = true;
+    resetOverlays();
     return;
   }
   const h = frame.hud;
-  hud.hidden = false;
-  hud.className = h.phase === 'beat4' ? 'beat4' : h.phase === 'result_ok' ? 'ok' : h.phase === 'result_protect' ? 'protect' : (h.phase.startsWith('fail') || h.phase === 'result_fail') ? 'fail' : '';
+  elVignette.style.opacity = String(frame.dimAmt.toFixed(3));
+  elDesat.style.opacity = String(frame.desatAmt.toFixed(3));
+  elFlash.style.opacity = String(Math.min(0.85, frame.flashAmt * 0.85).toFixed(3));
+
+  // 하단 1줄 진행 스트립
+  elStrip.hidden = false;
   const tier = tierOfLevel(h.targetLv);
   $('hud-badge').textContent = `${h.fromLv}→${h.targetLv}강`;
   $('hud-badge').style.background = tier.color;
-  $('hud-title').textContent = h.label;
-  $('hud-sub').textContent = h.sub;
-  $('hud-fill').style.width = `${Math.round(h.gauge)}%`;
+  const fill = $('hud-fill');
+  fill.style.width = `${Math.round(h.progress * 100)}%`;
+  fill.style.background = tier.color;
   $('hud-shield').hidden = !h.shieldOn;
-  $('hud-shield').textContent = h.shieldState === 'block' ? '🛡️ 방어 성공!' : '🛡️ 보호 중';
+  $('hud-shield').textContent = h.shieldState === 'block' ? '🛡️ 방어' : '🛡️ 보호';
   $('hud-clock').textContent = `${Math.min(plan.totalDur, animating.t).toFixed(1)} / ${plan.totalDur.toFixed(1)}s`;
 
-  // 두 번 떨림 하락 룰렛
-  const rWrap = $('roulette');
+  // 짧은 숫자 하락 룰렛 (노드 1회 생성 후 classList만 토글)
   if (h.roulette) {
-    rWrap.hidden = false;
-    const cells = $('r-cells');
-    cells.innerHTML = '';
-    const hi = Math.round(h.roulette.curLvFloat);
-    for (let lv = h.roulette.minLv; lv <= h.roulette.maxLv; lv++) {
-      const div = document.createElement('div');
-      const isDent = lv <= h.roulette.dentThresholdLv;
-      div.className = `r-cell${isDent ? ' dent' : ''}${lv === hi ? ' hit' : ''}`;
-      div.textContent = `${lv}`;
-      cells.append(div);
+    elRoulette.hidden = false;
+    const { minLv, maxLv, dentThresholdLv, curLvFloat } = h.roulette;
+    const rKey = `${minLv}:${maxLv}:${dentThresholdLv}`;
+    if (rKey !== lastRouletteKey) {
+      lastRouletteKey = rKey;
+      elRCells.innerHTML = '';
+      rCellNodes = [];
+      for (let lv = minLv; lv <= maxLv; lv++) {
+        const div = document.createElement('div');
+        div.className = `r-cell${lv <= dentThresholdLv ? ' dent' : ''}`;
+        div.textContent = `${lv}`;
+        elRCells.append(div);
+        rCellNodes.push({ lv, el: div });
+      }
+      if (dentThresholdLv >= minLv) {
+        elRCap.textContent = `💥 ${minLv}~${dentThresholdLv}강`;
+        elRCap.hidden = false;
+      } else {
+        elRCap.hidden = true;
+      }
     }
+    const hi = Math.round(curLvFloat);
+    for (const item of rCellNodes) item.el.classList.toggle('hit', item.lv === hi);
   } else {
-    rWrap.hidden = true;
+    elRoulette.hidden = true;
   }
 
-  // 결과 배너
-  if (h.resultBanner) {
-    pop.hidden = false;
-    pop.className = h.resultBanner.kind;
-    $('res-title').textContent = h.resultBanner.title;
-    $('res-sub').textContent = h.resultBanner.sub;
+  // 짧은 결과 인디케이터 (+1 강화! / 🛡️ 방어! / 실패 / 💥 찌그러짐)
+  if (h.impact) {
+    const iKey = `${h.impact.kind}:${h.impact.text}:${h.impact.sub}`;
+    elImpact.hidden = false;
+    elImpact.className = h.impact.kind;
+    if (iKey !== lastImpactKey) {
+      lastImpactKey = iKey;
+      elImpTitle.textContent = h.impact.text;
+      elImpSub.textContent = h.impact.sub || '';
+      elImpSub.hidden = !h.impact.sub;
+      void elImpact.offsetWidth;
+      elImpact.classList.add('pop');
+    }
   } else {
-    pop.hidden = true;
+    elImpact.hidden = true;
+    lastImpactKey = '';
   }
 }
 
@@ -378,12 +473,25 @@ function startEnhance({ carId = st.selectedCar, isNpc = false, forceLv = null, f
   // 11강 이상 도전 예고 (광장 위 한 줄 알림)
   if (plan.targetLv >= ANNOUNCE_START_LV) {
     const who = isNpc ? '김제빵' : '나';
-    showToast(`📣 ${who}님이 ${SHORT_NAME[carId]} ${plan.fromLv}→${plan.targetLv}강에 도전합니다! (구경하기)`, 'warn', 6500);
+    showToast(`📣 ${who} · ${SHORT_NAME[carId]} ${plan.fromLv}→${plan.targetLv}강 도전`, 'warn', 6500);
+  }
+
+  // 시작 차 고정 + 결과 차 미리 조립 (흰 플래시 교체 순간 멈칫 0)
+  clearCarCaches();
+  mountCenterCar(carId, cs.lv, cs.dented);
+  const resKey = `${carId}:${res.toLv}:${res.dented ? 1 : 0}`;
+  if (resKey !== centerCarKey) {
+    const obj = buildTunedCar(carId, { level: res.toLv, dented: res.dented });
+    obj.root.visible = false;
+    obj.root.position.set(stage.padCenter.x, stage.padCenter.y, stage.padCenter.z);
+    obj.root.rotation.y = Math.PI - 0.34;
+    scene.add(obj.root);
+    pendingCar = { key: resKey, obj };
   }
 
   controls.enabled = false;
-  animating = { plan, t: 0, carId, isNpc, toastDone: false, finishApplied: false };
-  mountCenterCar(carId, cs.lv, cs.dented);
+  resetOverlays();
+  animating = { plan, t: 0, carId, isNpc, toastDone: false };
   renderUI();
 }
 
@@ -401,24 +509,24 @@ function finalizeAnimation(anim) {
       if (st.pity >= PITY_MAX) {
         st.pity = 0;
         st.tickets += 1;
-        addLog('🎟️ 5회 도전 보너스! 공용 보호권 +1장', 'prot');
+        addLog('🎟️ 5회 보너스 · 보호권 +1', 'prot');
       }
     }
     if (st.tickets <= 0 || cs.lv < PROTECT_MIN_LV) st.useTicket = false;
     const tag = `${SHORT_NAME[carId]} ${r.fromLv}→${r.toLv}강`;
-    if (r.ok) addLog(`성공! ${tag}${r.recovered ? ' (복구)' : ''}`, 'ok');
+    if (r.ok) addLog(`+1 강화! ${tag}${r.recovered ? ' (복구)' : ''}`, 'ok');
     else if (r.protected) addLog(`방어! ${SHORT_NAME[carId]} ${r.fromLv}강 유지`, 'prot');
-    else addLog(`실패… ${tag}${r.becameDented ? ' 💥' : ''}`, 'bad');
+    else addLog(`실패 ${tag}${r.becameDented ? ' 💥' : ''}`, 'bad');
     refreshTop3();
   }
   animating = null;
   controls.enabled = true;
   fx.reset();
-  stage.applyDramaDim(0);
+  stage.applyStageMood(0, 0, null);
+  clearCarCaches();
   applyCameraPreset(st.spectator ? 'spectator' : 'owner', false);
   refreshCenterIdle();
-  $('hud-anim').hidden = true;
-  $('result-pop').hidden = true;
+  resetOverlays();
   renderUI();
 }
 
@@ -427,12 +535,12 @@ function maybeTriggerResultToast(anim) {
   const { plan, t, carId, isNpc } = anim;
   const r = plan.res;
   const who = isNpc ? '김제빵' : '나';
-  if (r.ok && t >= plan.chargeDur && r.toLv >= NOTIFY_SUCCESS_LV) {
+  if (r.ok && t >= plan.revealStart && r.toLv >= NOTIFY_SUCCESS_LV) {
     anim.toastDone = true;
-    showToast(`🎉 축하합니다! ${who}님이 ${SHORT_NAME[carId]} ${r.toLv}강에 성공했어요!`, 'good', 5000);
+    showToast(`🎉 ${who} · ${SHORT_NAME[carId]} ${r.toLv}강 성공!`, 'good', 4500);
   } else if (!r.ok && !r.protected && r.fromLv >= NOTIFY_FAIL_MIN_LV && r.drop >= DENT_DROP && t >= plan.dropLandAt) {
     anim.toastDone = true;
-    showToast(`💥 앗! ${who}님의 ${SHORT_NAME[carId]}가 ${r.fromLv}→${r.toLv}강으로 떨어져 찌그러졌어요…`, 'bad', 5000);
+    showToast(`💥 ${who} · ${SHORT_NAME[carId]} ${r.fromLv}→${r.toLv}강 찌그러짐`, 'bad', 4500);
   }
 }
 
@@ -452,7 +560,7 @@ $('ch-close').onclick = () => { $('choice-bg').hidden = true; };
 $('ch-enhance').onclick = () => { $('choice-bg').hidden = true; };
 $('ch-village').onclick = () => {
   $('choice-bg').hidden = true;
-  showToast('🚗 진짜 게임에서는 여기서 내 차를 타고 겨울 마을로 출발해요!', 'warn', 3500);
+  showToast('🚗 진짜 게임에서는 여기서 겨울 마을로 출발해요!', 'warn', 3200);
 };
 $('btn-protect').onclick = () => {
   if (st.cars[st.selectedCar].lv < PROTECT_MIN_LV || st.tickets <= 0) return;
@@ -485,7 +593,7 @@ $('dev-reset').onclick = () => {
   st = freshState();
   stage.applyTime(st.time);
   refreshTop3(); refreshCenterIdle(); renderUI();
-  showToast('시안 상태를 처음으로 되돌렸어요.', 'warn', 2400);
+  showToast('초기화 완료', 'warn', 2000);
 };
 
 addEventListener('resize', () => {
@@ -497,7 +605,7 @@ renderer.setSize(innerWidth, innerHeight);
 
 renderUI();
 
-// ── 프레임 루프
+// ── 프레임 루프 (매 프레임 applyForgeFrame 1회만 호출)
 let tNow = 0;
 let last = performance.now();
 function applyFrameAt(anim, dt) {
@@ -508,18 +616,16 @@ function applyFrameAt(anim, dt) {
     plan: anim.plan, t: anim.t,
   });
   mountCenterCar(anim.carId, frame.swapLv, frame.swapDented);
-  // 교체 직후에도 같은 프레임 위치/자세 재적용
   if (centerCar) {
-    applyForgeFrame({
-      fx, carObj: centerCar, padCenter: stage.padCenter,
-      camera, baseCam, spectatorView: st.spectator,
-      plan: anim.plan, t: anim.t,
-    });
+    const tf = frame.carTransform;
+    centerCar.root.position.set(tf.x, tf.y, tf.z);
+    centerCar.root.rotation.set(tf.rx, tf.ry, tf.rz);
+    centerCar.root.scale.set(tf.sx, tf.sy, tf.sz);
     centerCar.update(dt, tNow, {
       drive: frame.drive, boost: frame.boost, doors: false, night: stage.getNight(),
     });
   }
-  stage.applyDramaDim(frame.dimAmt);
+  stage.applyStageMood(frame.dimAmt, frame.desatAmt, frame.rimHex);
   stage.updateCrowd(dt, tNow, frame.crowdMood, frame.crowdCount);
   renderAnimHud(anim.plan, frame);
   maybeTriggerResultToast(anim);
@@ -575,6 +681,8 @@ window.__carupForge = {
   },
   startDemo({ carId = st.selectedCar, fromLv = st.cars[carId].lv, forceRes = 'ok', useTicket = false, isNpc = false } = {}) {
     if (animating) finalizeAnimation(animating);
+    clearTimeout(toastTimer);
+    $('plaza-toast').hidden = true;
     if (!isNpc) {
       st.selectedCar = carId;
       st.cars[carId].lv = fromLv;
@@ -587,9 +695,8 @@ window.__carupForge = {
   },
   seek(sec) {
     if (!animating) return;
-    animating.t = Math.max(0, Math.min(animating.plan.totalDur - 0.05, sec));
-    // 군중 위치도 여러 스텝 웜업해 모인 상태로 즉시 보이게
-    for (let i = 0; i < 20; i++) {
+    animating.t = Math.max(0, Math.min(animating.plan.totalDur - 0.02, sec));
+    for (let i = 0; i < 16; i++) {
       tNow += 0.08;
       applyFrameAt(animating, 0.08);
     }
