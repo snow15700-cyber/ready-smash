@@ -13,7 +13,7 @@ import { canJet, followStep, laneRun } from './carLink.js';
 import { CAR, TOP, driveStep } from './driveStep.js';
 import { SHAPE, MIST_IN, MIST_OUT, camPull, createHaze, crossCam, snapCar } from './crossing.js';
 import { route, bend, makeRun, nodeAt, fwd, yawOf, LANE } from './roadNet.js';
-import { createEngine, playBoost, playCarHorn, playCarBump, playCarJump, playUI } from '../../audio.js';
+import { createEngine, playBoost, playCarHorn, playCarBump, playCarJump, playCarMorph, playUI } from '../../audio.js';
 
 export { CAR }; // 느낌 숫자 = driveStep.js
 const K = PARK_K; // 차 크기 = 차고에 세운 차와 같음 (12/23 사용자 확정)
@@ -130,7 +130,7 @@ export function createCarDrive(o) {
   // 🔥 9강 부스터 (carup.md 5-7): 누르는 동안 불꽃 + 오래 누를수록 빨라짐(3초에 최고 1.3배, driveStep.js heatUp). 찌그러진 차는 '푸슉'만, 안 빨라짐
   function boost(v) {
     v = !!v && on() && !!car?.canBoost; if (v === boostKey) return; boostKey = v; car?.boost(v);
-    if (v) playBoost(car.dented); eng?.boost(v && !car.dented); ui();
+    if (v) playBoost(car.dented); if (car?.canMorph && on()) playCarMorph(v); eng?.boost(v && !car.dented); ui();
   }
 
   // 🛹 10강 점프: 핸들을 꺾은 쪽으로 한 바퀴 (안 꺾었으면 오른쪽). 자리·빠르기는 그대로
