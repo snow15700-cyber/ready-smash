@@ -379,6 +379,7 @@ export function createHomeView(canvas, o) {
   // 진짜 자리를 (x, z)로: 보이는 자리는 그대로 두고 차이를 어긋남으로 (3m 넘거나 처음이면 바로)
   const shift = (f, x, z, far = 3) => { f.ox = f.x - x; f.oz = f.z - z; if (f.fresh || Math.hypot(f.ox, f.oz) > far) f.ox = f.oz = 0; f.tx = x; f.tz = z; };
   let fleet = null; // 🚗 남의 차 (otherCars.js)
+  const floorOf = (f) => Math.round(f.tx / (shopM?.floorDx || 1)); // 🛋️ 가구점 안 사람이 있는 층 (0부터)
   const offCar = (id, f) => { const h = fleet?.off(id); if (h) f.hop = h; }; // 🚗 차에서 내림
   function dropOther(id) {
     const f = others.get(id);
@@ -585,8 +586,10 @@ export function createHomeView(canvas, o) {
   }
   // 🛋️ 마을 가구점 안 (village/store.js): 문 앞에서 코드·모양을 미리 준비(prepStore) → 막 뒤에서 들어감. 마을은 닫고(goIn) 나올 때 가게 문 앞에서 다시 엶
   let prep = null;
-  const prepStore = () => (prep ||= import('../village/store.js').then((m) => { if (disposed) return null; shopM = m.createStore({ walkRules, segCross }); shopM.speed = m.STORE_SPEED; shopM.build(0); return shopM; }).catch((e) => { prep = null; console.warn('[가구점]', e); return null; }));
-  function putStore(from) { const p = store.enterAt(from); st.x = p.x; st.z = p.z; st.path = []; st.yaw = p.yaw; cam.yaw = cam.fp ? p.yaw : p.look ?? p.yaw; rules = store.rules; doorGo = null; mark.visible = false; petGo = null; keys.clear(); cam.init = false; if (st.emo) stopEmote(meF); near = ''; store.redraw(); lookNear(); }
+  const prepStore = () => (prep ||= import('../village/store.js').then((m) => { if (disposed) return null; shopM = m.createStore({ walkRules, segCross }); shopM.speed = m.STORE_SPEED; shopM.floorDx = m.FLOOR_DX; shopM.build(0); return shopM; }).catch((e) => { prep = null; console.warn('[가구점]', e); return null; }));
+  let storeFl = 0; // 👥 남에게 알리는 내 층 (자리를 옮긴 뒤에 바뀜)
+  const flDx = () => (store ? storeFl * shopM.floorDx : 0);
+  function putStore(from) { const p = store.enterAt(from); [st.x, st.z] = store.rules.nearest(p.x + (Math.random() - 0.5) * 0.9, p.z) || [p.x, p.z]; storeFl = store.at; st.path = []; st.yaw = p.yaw; cam.yaw = cam.fp ? p.yaw : p.look ?? p.yaw; rules = store.rules; doorGo = null; mark.visible = false; petGo = null; keys.clear(); cam.init = false; if (st.emo) stopEmote(meF); near = ''; store.redraw(); lookNear(); }
   async function goStore() {
     const S = await prepStore(); if (!S || !out || disposed) return false;
     S.show(0); await warmScenes(ren, [{ scene: S.scene, cam: camera }], () => !disposed); if (!out || disposed) return false;
@@ -598,7 +601,7 @@ export function createHomeView(canvas, o) {
     store.build(n); store.show(n); await warmScenes(ren, [{ scene: store.scene, cam: camera }], () => !disposed); if (!store) return false;
     putStore(d > 0 ? 'up' : 'dn'); return true;
   }
-  function leaveStore() { if (!store) return false; store = null; rules = homeRules; moveMe(scene); near = ''; const f = door && rules.nearest(door.x - door.nx * 0.9, door.z - door.nz * 0.9) || spawn; [st.x, st.z] = f; if (!goOut()) return false; atShop('furn'); return true; }
+  function leaveStore() { if (!store) return false; for (const [id, f] of [...others]) if (f.shop) dropOther(id); store = null; rules = homeRules; moveMe(scene); near = ''; const f = door && rules.nearest(door.x - door.nx * 0.9, door.z - door.nz * 0.9) || spawn; [st.x, st.z] = f; if (!goOut()) return false; atShop('furn'); return true; }
   function toStoreItem(it) { if (store.near(st) === it.key && !st.moving) { doorGo = null; st.path = []; near = it.key; o.onNear?.(near); o.onDoor?.(near); return; } const p = store.spot(it); if (!p) return; walkTo(...p); if (st.path.length) doorGo = it.key; else o.onDoor?.(it.key); }
   function lookStore() {
     let n = store.near(st);
@@ -841,7 +844,7 @@ export function createHomeView(canvas, o) {
   // 겨울 마을이면 마을 먼저 → 집을 그 위에 (깊이는 이어서)
   function drawScene(now) {
     if (out) { village.drawOut(ren, camera, now); return; }
-    if (store) { store.draw(ren, camera, [me.group, blob, mark]); return; }
+    if (store) { store.draw(ren, camera, [me.group, blob, mark, ...[...others.values()].filter((f) => f.shop).flatMap((f) => [f.c.group, f.blob])]); return; }
     if (!winter || !village) { ren.render(scene, camera); return; }
     village.draw(ren, camera, now);
     ren.autoClear = false; ren.render(scene, camera); ren.autoClear = true;
@@ -888,7 +891,7 @@ export function createHomeView(canvas, o) {
     if (st.emo) { if (st.moving) stopEmote(meF); else tickEmote(meF, now, playEmoteSfx); }
     // 다른 사람: 받은 길을 시각으로 따라 걷고, 어긋난 만큼(ox, oz)은 몸을 안 돌리고 천천히 없앰
     for (const [id, f] of others) { // f.out = 🏘️ 마을 바깥에 있는 사람 (마을 장면) · 지금 안 보이는 쪽은 쉼
-      if (f.out !== !!out) continue;
+      if (f.out !== !!out || !!f.shop !== !!store) continue; // f.shop = 🛋️ 가구점 안 사람
       if (f.fresh) f.wait += dt; // 첫 자리 소식이 올 때까지 숨김 (1.5초 안 오면 문 앞에 보임, 그래도 첫 소식이 오면 바로 그 자리로)
       const rides = f.out && sled?.riding(id), tr = f.out && !rides ? train?.of(id) : null; // 🚂 tr = 앞사람을 따라가는 중
       if (f.sk && rides) f.sk = null;
@@ -909,7 +912,7 @@ export function createHomeView(canvas, o) {
         f.tx = b.x; f.tz = b.z; f.ty = b.yaw;
         if (gone) { f.sk = null; const rest = b.path.length ? b.path : b.dir ? [[b.x + b.dir[0] * 3, b.z + b.dir[1] * 3]] : []; if (rest.length) f.walk = { pts: [[b.x, b.z], ...rest], t: t1 }; }
       }
-      const q = f.walk ? alongPath(f.walk.pts, (f.out ? OUT_SPEED : HOME_SPEED) * (performance.now() - f.walk.t) / 1000) : null;
+      const q = f.walk ? alongPath(f.walk.pts, (f.out ? OUT_SPEED : f.shop ? store.speed : HOME_SPEED) * (performance.now() - f.walk.t) / 1000) : null;
       if (q) { f.tx = q.x; f.tz = q.z; if (q.done) f.walk = null; }
       const sv = tr ? tr.v : f.sk ? Math.hypot(...f.sk.v) : 0;
       f.moving = !!f.walk || sv > 0.15;
@@ -917,13 +920,14 @@ export function createHomeView(canvas, o) {
       f.x = f.tx + f.ox; f.z = f.tz + f.oz;
       if (tr) f.phase = tr.phase; else if (f.sk) { if (f.sk.push) f.phase += dt * (2.2 + sv * 0.35); } else if (f.moving) f.phase += dt * 11;
       let a = (q ? q.yaw : f.ty) - f.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); f.yaw += a * (1 - Math.exp(-dt * (tr ? 9 : f.sk ? 7 : f.moving ? 12 : 8)));
-      f.c.group.visible = f.blob.visible = f.out ? !f.fresh && Math.hypot(f.x - st.x, f.z - st.z) < 90 : !f.away && (!f.fresh || f.wait > 1.5);
+      f.c.group.visible = f.blob.visible = f.out ? !f.fresh && Math.hypot(f.x - st.x, f.z - st.z) < 90 : f.shop ? !f.fresh && floorOf(f) === store.at : !f.away && (!f.fresh || f.wait > 1.5);
       if (f.out && !rides) { const y = walkY(f.x, f.z); f.y = f.y == null ? y : f.y + (y - f.y) * (1 - Math.exp(-dt * 14)); f.blob.position.y = f.y + 0.03; } else if (rides) f.blob.visible = false;
       const fIce = f.out && !rides && onIce(f.x, f.z), G = f.c.group, k = f.moving && !fIce ? 1 : 0, ph = f.sk || tr ? f.phase : f.phase * 0.3, push = tr ? tr.push : f.sk ? f.sk.push : f.moving; // ⛸️ 얼음 위 친구도 날·기울기·날 자국 (소식 0건)
       (f.blades ||= addBlades(G)).visible = fIce;
-      G.position.set(f.x, f.out ? f.y : 0.05, f.z); G.rotation.y = f.yaw;
+      const gx = f.shop ? f.x - store.at * store.floorDx : f.x; if (f.shop && !f.met && !f.fresh) { f.met = true; if (floorOf(f) === 0 && store.at === 0) store.palIn(now); }
+      G.position.set(gx, f.out ? f.y : 0.05, f.z); G.rotation.y = f.yaw;
       if (f.hop && hopOut(f.hop, f.c, dt)) f.hop = null; // 🚗 방금 차에서 내림
-      f.blob.position.x = f.x; f.blob.position.z = f.z;
+      f.blob.position.x = gx; f.blob.position.z = f.z;
       f.c.body.position.y = k * Math.abs(Math.sin(f.phase)) * 0.07 + Math.sin(now * 2.2 + f.x) * 0.006 + (fIce ? LIFT : 0);
       f.c.body.rotation.x += ((rides ? f.lean || 0 : fIce ? (f.moving ? -0.24 : -0.08) : f.moving ? (f.out && snow?.rolls(id) ? -0.3 : -0.13) : 0) - f.c.body.rotation.x) * (1 - Math.exp(-dt * 10));
       if (fIce) f.c.body.rotation.z += ((f.moving ? Math.sin(ph) * (push ? 0.14 : 0.05) : 0) - f.c.body.rotation.z) * (1 - Math.exp(-dt * 10));
@@ -1065,8 +1069,8 @@ export function createHomeView(canvas, o) {
     // 같은 집 사람들 [{ id, nick, look, title, guest }] — 없어진 사람은 치우고, 새 사람은 문 앞에서 시작
     //  vill = 🏘️ 마을 바깥 사람들 (others에는 'v:' + id로)
     setPeople(list, vill = false) {
-      if (vill && !out) return;
-      const keep = new Set(), home = vill ? village.scene : scene;
+      if (vill && !out && !store) return;
+      const shop = vill && !out, keep = new Set(), home = shop ? store.scene : vill ? village.scene : scene; // shop = 🛋️ 가구점 안
       for (const p0 of list) {
         const p = vill ? { ...p0, id: 'v:' + p0.id } : p0;
         keep.add(p.id);
@@ -1077,21 +1081,21 @@ export function createHomeView(canvas, o) {
           c.setHold(true);
           const b = new THREE.Mesh(blobG, blobM); b.rotation.x = -Math.PI / 2; b.position.y = 0.06;
           home.add(c.group); home.add(b); c.group.visible = b.visible = false;
-          f = { out: vill, c, blob: b, x: spawn[0], z: spawn[1], yaw: 0, tx: spawn[0], tz: spawn[1], ty: 0, ox: 0, oz: 0, walk: null, fresh: true, wait: 0, phase: 0, moving: false, emo: null, key: '', bub: newBub(c.group), bubT: -9 };
+          f = { out: vill && !shop, shop, c, blob: b, x: spawn[0], z: spawn[1], yaw: 0, tx: spawn[0], tz: spawn[1], ty: 0, ox: 0, oz: 0, walk: null, fresh: true, wait: 0, phase: 0, moving: false, emo: null, key: '', bub: newBub(c.group), bubT: -9 };
           others.set(p.id, f);
         }
         f.nick = p.nick || '';
-        if (f.key !== key) { f.key = key; applyLook(f.c, p.look || {}); f.c.setTag(p.nick || '', false, p.title || '', !!p.guest); fleet?.of(p.id)?.reseat(); if (vill) pals?.reseat(p0.id); }
+        if (f.key !== key) { f.key = key; applyLook(f.c, p.look || {}); f.c.setTag(p.nick || '', false, p.title || '', !!p.guest); fleet?.of(p.id)?.reseat(); if (vill && !shop) pals?.reseat(p0.id); }
       }
-      for (const id of [...others.keys()]) if (!keep.has(id) && others.get(id).out === vill) dropOther(id);
+      for (const id of [...others.keys()]) if (!keep.has(id) && (others.get(id).out || others.get(id).shop) === vill) dropOther(id);
     },
     isFresh: (id) => !!others.get(id)?.fresh, // 아직 자리를 모르는 사람
     // 마을 사람 모두(나 포함)의 지금 자리·갈 길 (새로 온 사람에게 한 번에, villageLink.js)
     whereAll(myId) {
-      if (!out) return null;
+      if (!out && !store) return null;
       const cm = (v) => Math.round(v * 100), pt = ([x, z]) => [cm(x), cm(z)], row = (i, x, z, yaw, rest) => (rest?.length ? { i, s: [cm(x), cm(z)], p: rest.slice(0, 40).map(pt) } : { i, x: cm(x), z: cm(z), y: Math.round(yaw * 100) / 100 });
-      const w = car?.wire(), l = [w ? { i: myId, r: packCar(w) } : sk.on && !train?.on ? { i: myId, g: packSkate(this.walkInfo().skate) } : row(myId, st.x, st.z, st.yaw, st.path)];
-      for (const [id, f] of others) if (f.out && !f.fresh) { const R = fleet?.of(id), q = fleet?.standing(id), e = R ? { i: id.slice(2), r: packCar({ ...R.b, id: R.id }) } : f.sk ? { i: id.slice(2), g: packSkate(f.sk) } : row(id.slice(2), f.tx, f.tz, f.ty, f.walk ? restPath(f.walk.pts, OUT_SPEED * (performance.now() - f.walk.t) / 1000) : null); if (q) e.q = packStand(q); l.push(e); }
+      const w = car?.wire(), l = [w ? { i: myId, r: packCar(w) } : sk.on && !train?.on ? { i: myId, g: packSkate(this.walkInfo().skate) } : row(myId, st.x + flDx(), st.z, st.yaw, st.path.map(([x, z]) => [x + flDx(), z]))];
+      for (const [id, f] of others) if ((f.out || f.shop) && !f.fresh) { const R = fleet?.of(id), q = fleet?.standing(id), e = R ? { i: id.slice(2), r: packCar({ ...R.b, id: R.id }) } : f.sk ? { i: id.slice(2), g: packSkate(f.sk) } : row(id.slice(2), f.tx, f.tz, f.ty, f.walk ? restPath(f.walk.pts, (f.shop ? store.speed : OUT_SPEED) * (performance.now() - f.walk.t) / 1000) : null); if (q) e.q = packStand(q); l.push(e); }
       const q = car?.standing(); if (q) l[0].q = packStand(q);
       return l;
     },
@@ -1133,12 +1137,12 @@ export function createHomeView(canvas, o) {
     },
     awayOther(id) { const f = others.get(id); if (f) { offCar(id, f); f.away = f.fresh = true; } }, // 🚶 마을에 나감 → 숨김 (돌아오면 자리 소식이 와서 다시 보임)
     // 내 걷기를 알릴 때 쓰는 것 (homeWalk.js createWalkSender)
-    walkInfo: () => ({ x: st.x, z: st.z, yaw: st.yaw, moving: st.moving, path: st.path, pathId: st.pathId, head: st.head, ride: !!sled?.on || inCar(), car: inCar(), carried: Math.abs(pals?.mine?.v || 0) > STILL, wire: car?.wire() || null, stand: car?.standing() || null, train: !!train?.on, dance: !!party?.on, skate: out && sk.on && !sled?.on && !train?.on ? { at: sk.at, x: st.x, z: st.z, v: sk.v, dir: sk.keys ? skDir : null, path: st.path, pathId: st.pathId, yaw: st.yaw, slow: sk.slow || 0, kick: sk.kick || 0 } : null }),
-    walkAhead(a, L) { const dx = -Math.sin(a), dz = -Math.cos(a); let d = 0; while (d < L && rules.ok(st.x + dx * (d + 0.1), st.z + dz * (d + 0.1))) d += 0.1; return [st.x + dx * d, st.z + dz * d]; },
+    walkInfo: () => ({ x: st.x + flDx(), z: st.z, yaw: st.yaw, moving: st.moving, path: store && storeFl ? st.path.map(([x, z]) => [x + flDx(), z]) : st.path, pathId: st.pathId, head: st.head, ride: !!sled?.on || inCar(), car: inCar(), carried: Math.abs(pals?.mine?.v || 0) > STILL, wire: car?.wire() || null, stand: car?.standing() || null, train: !!train?.on, dance: !!party?.on, skate: out && sk.on && !sled?.on && !train?.on ? { at: sk.at, x: st.x, z: st.z, v: sk.v, dir: sk.keys ? skDir : null, path: st.path, pathId: st.pathId, yaw: st.yaw, slow: sk.slow || 0, kick: sk.kick || 0 } : null }),
+    walkAhead(a, L) { const dx = -Math.sin(a), dz = -Math.cos(a); let d = 0; while (d < L && rules.ok(st.x + dx * (d + 0.1), st.z + dz * (d + 0.1))) d += 0.1; return [st.x + flDx() + dx * d, st.z + dz * d]; },
     // 😀 감정표현 (id = 'me' 이면 나) · 걷는 중이면 멈춤
     emote(id, key, sound = false) {
       const f = id === 'me' ? meF : others.get(id);
-      if (!f) return false;
+      if (!f || (f.shop && (!store || floorOf(f) !== store.at))) return false; // 다른 층 = 안 보이고 안 들림
       if (fleet?.of(id) || (id === 'me' ? st.moving || inCar() : pals?.riding(id.slice(2)))) return false;
       stopEmote(f);
       f.emo = { id: key, sound, play: null, t0: performance.now() / 1000 };
@@ -1166,16 +1170,17 @@ export function createHomeView(canvas, o) {
     },
     // 🚶 문 열고 나가기 (village.md 15장)
     setHomes: (h) => { if (!village?.setHomes) return; village.setHomes(h); doorLots = h.map((q) => q.lot).filter((l) => l !== village.world.myLot && village.world.fronts[l]); }, // 🏘️ 마을 문패·불빛·문 앞 단추
-    palPlace: (id) => { const f = others.get('v:' + id); return out && f?.out && !f.fresh ? `${fleet?.of('v:' + id) ? '🚗 운전 중 · ' : ''}${placeName(f.x, f.z)}` : ''; }, // 지금 있는 곳 이름
+    palPlace: (id) => { const f = others.get('v:' + id); if (f?.shop && store && !f.fresh) return store.floors[floorOf(f)]?.name || ''; return out && f?.out && !f.fresh ? `${fleet?.of('v:' + id) ? '🚗 운전 중 · ' : ''}${placeName(f.x, f.z)}` : ''; }, // 지금 있는 곳 이름
     // 👥 마을 사람 앞(1.2m)까지 걸어가기 → 못 가면 까닭
     toPal(id) {
       const f = others.get('v:' + id);
-      if (!out || !f?.out || f.fresh) return '아직 어디 있는지 몰라요 · 잠시 뒤 다시 눌러 주세요';
+      if (!(out && f?.out) && !(store && f?.shop) || f.fresh) return '아직 어디 있는지 몰라요 · 잠시 뒤 다시 눌러 주세요';
       if (inCar()) return '🚗 차에서 내린 뒤 갈 수 있어요';
       if (sled?.on || train?.on) return '타고 있는 것에서 내린 뒤 갈 수 있어요';
-      const dx = st.x - f.x, dz = st.z - f.z, d = Math.hypot(dx, dz);
+      if (f.shop && floorOf(f) !== store.at) return `${store.floors[floorOf(f)]?.name || '다른 층'}에 있어요 · 🪜 계단으로 가 보세요`;
+      const fx = f.shop ? f.x - flDx() : f.x, dx = st.x - fx, dz = st.z - f.z, d = Math.hypot(dx, dz);
       if (d < 1.6) return '바로 옆에 있어요!';
-      walkTo(f.x + (dx / d) * 1.2, f.z + (dz / d) * 1.2);
+      const to = [fx + (dx / d) * 1.2, f.z + (dz / d) * 1.2]; if (store) { const q = rules.nearest(...to); if (q) walkTo(...q); } else walkTo(...to);
       return st.path.length ? '' : '지금은 걸어서 갈 수 없는 곳에 있어요';
     },
     // 🏓 쉼터 탁구대 (31장): 자리로 걸어가기 · 판·칸 모습 + 서 있는 사람은 탁구대를 봄 · 화면에서 탁구대 자리(px)
@@ -1188,7 +1193,7 @@ export function createHomeView(canvas, o) {
     driverAt(id) { const f = others.get('v:' + id); return !f?.out ? 0 : f.fresh || fleet?.of('v:' + id) ? 1 : 2; },
     rideOff(id) { pals?.quit(); car?.palFog(null); const f = others.get('v:' + id), p = f?.out && !f.fresh ? rules.nearest(f.x + 1.2, f.z) : rules.nearest(LANE, 81); if (p) [st.x, st.z] = p; st.path = []; cam.init = false; return !!(f?.out && !f.fresh); },
     fogGo(way, k) { const id = pals?.driver, hc = id && fleet?.of('v:' + id)?.car; if (!hc) { car?.palWay(way); return false; } /* 그사이 내렸으면 안개만 마저 */ if (k) cam.init = false; car?.palFog(() => [hc.g, me.group, ...pals.bodies(id).filter((g) => g !== me.group)], way, k); return true; },
-    goOut, goIn, isOut: () => !!out, canOut, photo, goStore, storeFloor, leaveStore, prepStore, inStore: () => !!store, isAway: () => !!(out || store), storeSay: (t) => store?.say(t, performance.now() / 1000), storeHello: () => store?.hello(performance.now() / 1000),
+    goOut, goIn, isOut: () => !!out, canOut, photo, goStore, storeFloor, leaveStore, prepStore, inStore: () => !!store, storeSpeed: () => store?.speed, isAway: () => !!(out || store), storeSay: (t) => store?.say(t, performance.now() / 1000), storeHello: () => store?.hello(performance.now() / 1000),
     myPos: () => ({ x: st.x, z: st.z, yaw: st.yaw, moving: st.moving }),
     // 📸 다른 장면(sc, cm)을 px×px 사진 한 장으로 (6-5 폴라로이드 — 이 렌더러를 빌려 씀, 새 WebGL 안 만듦)
     //  화면 왼쪽 아래 칸에 그리고 바로 그림판에 옮긴 뒤 원래 집 화면을 다시 그림 → 한 장면 사이라 깜빡임 없음

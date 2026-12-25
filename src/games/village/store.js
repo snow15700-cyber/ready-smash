@@ -13,7 +13,7 @@ import { THEMES, FLOORS, DESK_ROOM } from './storeRooms.js';
 import { makeClerk } from './clerk.js';
 
 export const STORE_X = 6, STORE_Z = 4.5; // 안 크기 12 × 9m
-export const STORE_SPEED = 4.2;
+export const STORE_SPEED = 4.2, FLOOR_DX = 40; // 걷기 m/s · 👥 소식에 실을 때 층마다 x에 더하는 거리 (층 번호를 따로 안 보냄)
 const AISLE = 1, Z0 = -3.4, Z1 = -0.4, Y = 0.05, T = 0.08, PART = 3.4, PART_H = 2; // 통로 반 폭 · 계단(뒤 → 앞) · 바닥 윗면 · 칸막이 반 두께·길이·높이
 const byId = Object.fromEntries(FURNITURE.map((f) => [f.id, f])), surf = Object.fromEntries([...WALLPAPERS, ...FLOOR_ITEMS].map((s) => [s.id, s]));
 const F = "Jua, 'Pretendard Variable', sans-serif", won = (n) => n.toLocaleString('ko-KR');
@@ -190,7 +190,7 @@ export function createStore(o) {
   const seen = (it, x, z) => !cur.part.some((W) => o.segCross([x, z], [it.x + it.face[0] * 0.15, it.z + it.face[1] * 0.15], W.a, W.b)); // 칸막이 너머 것은 뺌
   const spot = (it) => { if (it.key === 'dn') return [0, (Z0 - STORE_Z) / 2]; if (it.key === 'up') return [0, Z1 + 0.55]; if (it.key === 'sx') return [0, STORE_Z - 0.45]; const hx = (it.box.max.x - it.box.min.x) / 2, hz = (it.box.max.z - it.box.min.z) / 2, d = abs(it.face[0]) * hx + abs(it.face[1]) * hz + 0.45; return cur.rules.nearest(it.x + it.face[0] * d, it.z + it.face[1] * d); }; // 그 앞에 서는 곳
   const pt = new THREE.Vector3(), floorY = new THREE.Plane(new THREE.Vector3(0, 1, 0), -Y);
-  let greetAt = -99;
+  let greetAt = -99, palAt = -99;
   const S = {
     scene, spot, floors: FLOORS, get at() { return at; }, get cur() { return cur; }, get rules() { return cur.rules; },
     build(n) { return (built[n] ||= build(n)); },
@@ -199,6 +199,7 @@ export function createStore(o) {
     enterAt: (from) => (from === 'up' ? { x: 0, z: (Z0 - STORE_Z) / 2, yaw: PI, look: 0 } : from === 'dn' ? { x: 0, z: Z1 + 0.7, yaw: PI } : { x: 0, z: STORE_Z - 0.75, yaw: 0 }),
     hello(now) { if (!cur.clerk || now - greetAt < 60) return; greetAt = now; cur.clerk.tick(now, 0.016, null); cur.clerk.greet(); cur.say('어서 오세요! 천천히 보세요', now + 0.6); },
     say: (t, now) => cur.say(t, now),
+    palIn(now) { if (!cur.clerk || now - palAt < 8 || now - greetAt < 6) return; palAt = now; cur.clerk.greet(); cur.say('어서 오세요!', now); }, // 👥 친구가 문으로 들어옴
     // 가장 가까운 것 (보는 쪽 우선) → 'it:bed' | 'ck' | 'up' | 'dn' | 'sx' | null
     near(st) { let best = null, bd = 1.05; const fx = -sin(st.yaw), fz = -cos(st.yaw); for (const it of cur.items) { const d = nearD(it, st.x, st.z); if (d > (it.nb ? 0.6 : 1.2) || !seen(it, st.x, st.z)) continue; const dx = it.x - st.x, dz = it.z - st.z, l = hypot(dx, dz) || 1, s = d + it.soft - 0.4 * ((dx * fx + dz * fz) / l); if (s < bd) { bd = s; best = it; } } return best?.key || null; },
     item: (key) => cur.items.find((i) => i.key === key),

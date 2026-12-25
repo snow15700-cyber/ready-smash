@@ -396,5 +396,5 @@ body.tt-back #lobby { visibility: hidden; } /* 고리가 덮는 동안 뒤에 �
 @keyframes cxLamp { 0% { transform: translate(calc(var(--s) * 7vmin), -4vmin) scale(.12); opacity: 0; } 35% { transform: translate(calc(var(--s) * 13vmin), -8vmin) scale(.24); opacity: .55; } 70% { transform: translate(calc(var(--s) * 30vmin), -18vmin) scale(.5); opacity: 1; } 88% { transform: translate(calc(var(--s) * 68vmin), -40vmin) scale(1.1); opacity: 1; } 100% { transform: translate(calc(var(--s) * 150vmin), -88vmin) scale(2.4); opacity: .4; } }
 .cx-puff { position: absolute; left: 50%; top: 50%; width: 90vmax; height: 60vmax; margin: -30vmax -45vmax; background-size: 100% 100%; opacity: 0; animation: cxPuff 3.6s linear calc(var(--i) * -.6s) infinite; will-change: transform, opacity; }
 @keyframes cxPuff { 0% { transform: translate(calc(var(--x) * .2vw), calc(var(--y) * .2vh)) scale(.25); opacity: 0; } 45% { opacity: .5; } 100% { transform: translate(calc(var(--x) * 1.9vw), calc(var(--y) * 1.9vh)) scale(1.9); opacity: 0; } }
-/* 🛋️ 마을 가구점 안 (village.md 30장): 마을 사람·채팅·놀이 단추는 숨김 */
-.home-cover.in-store :is(.hm-count, .hm-who, .hm-chat, .hm-fight, .hm-dance, .hm-car, .hm-snow) { display: none !important; }
+/* 🛋️ 마을 가구점 안 (village.md 30장): 마을 놀이 단추는 숨김 */
+.home-cover.in-store :is(.hm-fight, .hm-dance, .hm-car, .hm-snow) { display: none !important; }

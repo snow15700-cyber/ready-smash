@@ -11,7 +11,7 @@ import { emoteSlots } from '../../items.js';
 export const VILLAGE_SPEED = 5, VILLAGE_SHOW = 24; // 걷기 m/s · 그리는 사람 수
 const FAR = 26000, IDLE = 180000, DANCE = 600000, HIDDEN = 60000, ASK = 2500; // 자리 끝(cm) · 자리 비움(ms) · 되묻기(ms)
 
-// o = { n(마을 번호), me(), view(), hidden(id) → 숨긴 사람, onCount(명), onSay(사람, m), sayOk } → { send, close, count }
+// o = { n(마을 번호 · 가구점 안이면 '번호-shop'), speed(걷기 m/s, 없으면 마을), me(), view(), hidden(id) → 숨긴 사람, onCount(명), onSay(사람, m), sayOk } → { send, close, count }
 export function openVillage(o) {
   let link = null, people = [], known = new Set(), act = performance.now(), hideT = 0, askT = 0, asked = 0, openT = 0, dead = false;
   const got = new Map(); // 사람 id → 마지막 말·감정표현 때
@@ -19,7 +19,7 @@ export function openVillage(o) {
   const clockOf = (id) => { let c = clocks.get(id); if (!c) clocks.set(id, c = createClock()); return c; };
   let lagAt = 0;
   const put = (m) => { if (!LAG) { link?.send(m); return; } const L = link, now = performance.now(); lagAt = Math.max(lagAt + 1, now + LAG * (1 + Math.random() * 0.5)); setTimeout(() => { if (link === L) L?.send(m); }, lagAt - now); };
-  const me = o.me(), walker = createWalkSender(put, VILLAGE_SPEED), skater = createSkateSender(put), driver = createCarSender(put);
+  const me = o.me(), walker = createWalkSender(put, o.speed || VILLAGE_SPEED), skater = createSkateSender(put), driver = createCarSender(put);
   let still = ''; // 마지막으로 알린 '세워 둔 내 차'
   const again = () => { walker.reset(); skater.reset(); driver.reset(); still = ''; };
   const setPeople = (list) => { people = list; o.view()?.setPeople(list.filter((p) => !o.hidden(p.id)).slice(0, VILLAGE_SHOW), true); o.onCount?.(list.length); };

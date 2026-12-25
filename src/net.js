@@ -405,7 +405,7 @@ export function joinMemo(code, onList, onMsg) {
 // 🏠 친구 놀러 오기 채널 (docs/dev/home.md 5단계): 주인이 집에 들어갈 때 만든 무작위 집 코드마다 하나 (계정 id를 채널 이름에 안 드러냄).
 // 명단(presence) = 집에 있는 사람(이름·꾸미기, 들어올 때 한 번) · 메시지 = 집 배치('hd', 주인)·걷기('p')·감정표현('emo')·주인 나감('bye')
 export const HOME_PREFIX = IS_TEST ? 'pingpong-test-home-' : 'pingpong-home-';
-// 🏘️ 겨울 마을 바깥 (village.md 17장): 마을 번호마다 채널 하나, 바깥에 나와 있는 동안만
+// 🏘️ 겨울 마을 바깥 (village.md 17장): 마을 번호마다 채널 하나, 바깥에 나와 있는 동안만 · '<번호>-shop' = 그 마을 가구점 안 (30장)
 export function joinVillage(n, onList, onMsg) {
   const ch = (IS_TEST ? 'pingpong-test-village-' : 'pingpong-village-') + n;
   return ONLINE ? lobbySupabase(ch, onList, onMsg) : lobbyLocal(ch, onList, onMsg);

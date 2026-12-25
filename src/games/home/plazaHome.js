@@ -634,6 +634,7 @@ function doorInfo(lot) {
 }
 function refreshVillage() { layNow = villageHomes(); view?.setHomes(layNow); if (nearK?.startsWith('d:')) setNear(nearK); }
 const nameText = () => { const plan = HOUSE_PLANS.find((p) => p.id === modelId); return mode === 'visit' ? `🏠 ${vis?.home?.nick || '친구'}님의 집` : plan ? `${mode === 'model' ? '🏡 모델 하우스' : '🏠'} ${plan.name} · ${SIZE_NAME[plan.size]}` : ''; };
+const VO = { 1: '🏘️ 겨울 마을 산책 중', 2: '🛋️ 마을 가구점 구경 중' };
 let placeNow = '', vill = null; // vill = 🏘️ 마을 채널 (바깥에 나와 있는 동안만, village.md 17장)
 const setPlace = (pl = placeNow) => { const ice = pl?.startsWith('⛸️'), was = placeNow?.startsWith('⛸️'); placeNow = pl; if (cover && ice !== was) setHelp(); cover?.classList.toggle('on-ice', !!ice); if (cover) cover.querySelector('.hm-name').textContent = pl ? `🏘️ ${spot?.n > 1 ? `${spot.n}번째 마을` : '겨울 마을'} · ${pl}` : nameText(); };
 // 👥 마을에서 접속한 사람 보기 (village.md 17장): 왼쪽 위 [👥 마을 N명 · 전체 M명] → 이 마을 사람(🚶 가기) + 다른 곳에 있는 사람(🚪 놀러 가기 등)
@@ -644,12 +645,12 @@ function whoNow() {
 }
 function renderWho() {
   if (!cover || !vill) return;
-  const { here, away } = whoNow(), b = cover.querySelector('.hm-count'), t = `👥 마을 ${here.length + 1}명${away.length ? `<span class="all"> · 전체 ${here.length + 1 + away.length}명</span>` : ''}`;
+  const { here, away } = whoNow(), shop = !!view?.inStore(), b = cover.querySelector('.hm-count'), t = `👥 ${shop ? '가구점' : '마을'} ${here.length + 1}명${away.length ? `<span class="all"> · 전체 ${here.length + 1 + away.length}명</span>` : ''}`;
   if (b.dataset.t !== t) b.innerHTML = b.dataset.t = t; // 글자끼리 비교하면 안 됨 (이모지가 그림으로 바뀌어 있음)
   if (!cover.classList.contains('who-on')) return;
   const ppl = plazaApi.people?.(), hid = (p) => !!(p.hid || ppl?.get(p.id)?.hid);
   const row = (p, sub, btn) => `<div class="hpp-row"><span>${esc(p.nick)}${p.guest ? ' <small>손님</small>' : ''}${sub ? `<br><small>${esc(sub)}</small>` : ''}</span>${btn}</div>`;
-  const html = `<div class="hpp-sec">🏘️ 지금 이 마을에 ${here.length + 1}명</div>
+  const html = `<div class="hpp-sec">${shop ? '🛋️ 지금 가구점 안에' : '🏘️ 지금 이 마을에'} ${here.length + 1}명</div>
     <div class="hpp-row"><span>${esc(myNick())} (나)${account.loggedIn ? '' : ' <small>손님</small>'}</span></div>
     ${here.map((p) => (hid(p) ? row(p, '🙈 숨긴 사람', '') : row(p, view?.palPlace(p.id), `<button type="button" data-to="${esc(p.id)}">🚶 가기</button>`))).join('')}
     <div class="hpp-sec">🌏 다른 곳에 ${away.length}명</div>
@@ -670,10 +671,11 @@ function outUI() {
   cover.querySelector('.hm-out').textContent = on ? '🏠 집으로' : '🏘️ 마을로 나가기';
   setHelp();
 }
+const none = () => null, NO_PLAY = { sled: none, snow: none, puck: none, train: none, party: none, fight: none, pals: none, skateOther: none, carOther: none, standOther: none, carHit: none, hornOther: none }; // 가게 안에는 마을 놀이가 없음
 function villOpen() {
   villClose();
-  const v = view;
-  vill = openVillage({ n: spot?.n || 1, me: () => myLinkMe(false), view: () => (view === v && v?.isOut() ? v : null), hidden: (id) => !!plazaApi.people?.().get(id)?.hid, onCount: () => renderWho(), onSay: (p, m) => hearSay(p, m, 'v:' + p.id) });
+  const v = view, shop = !!v?.inStore(), on = shop ? Object.assign(Object.create(v), NO_PLAY) : v; // 🛋️ 가구점 안 = 그 마을 가게 채널 (안 사람끼리만, village.md 30장)
+  vill = openVillage({ n: shop ? `${spot?.n || 1}-shop` : spot?.n || 1, speed: shop ? v.storeSpeed() : 0, me: () => myLinkMe(false), view: () => (view === v && (shop ? v.inStore() : v?.isOut()) ? on : null), hidden: (id) => !!plazaApi.people?.().get(id)?.hid, onCount: () => renderWho(), onSay: (p, m) => hearSay(p, m, 'v:' + p.id) });
   if (mode === 'model' || mode === 'walk') plazaApi.chat?.setHost(chatHost()); // 모델 하우스는 집 안에선 채팅이 없지만 마을에선 됨
   plazaApi.sendInfo?.(); // 👥 목록에 '마을 산책 중'
   renderWho();
@@ -693,9 +695,9 @@ async function swapDoor(way) {
   fade.classList.add('on');
   await wait(280);
   if (view === v) {
-    if (way === 'store') { if (await v.goStore()) { villClose(); hello = true; } else hud.toast('가구점을 불러오지 못했어요. 다시 눌러 주세요', 2200); }
+    if (way === 'store') { if (await v.goStore()) { villClose(true); villOpen(); hello = true; } else hud.toast('가구점을 불러오지 못했어요. 다시 눌러 주세요', 2200); }
     else if (way === 'up' || way === 'dn') await v.storeFloor(way === 'up' ? 1 : -1);
-    else if (way === 'store-out') { if (v.leaveStore()) villOpen(); }
+    else if (way === 'store-out') { if (v.leaveStore()) { villClose(true); villOpen(); } }
     else if (way === 'out') { if (v.goOut()) { sendAway(); villOpen(); } } else { villClose(); v.goIn(); walker?.reset(); }
     outUI();
     for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r)); // 처음 나갈 때 그림 준비를 막 뒤에서
@@ -1737,7 +1739,7 @@ registerAddon({
   clean: (v) => (v === 1 || v === 2 || v === 3 ? v : null),
   away: (p) => !!p.hm || inTrip.has(p.id), // 광장에서 그 사람 캐릭터를 안 그림
   whoRow: (p) => (p.hm === 1 ? homeRow(p)
-    : p.vo ? { where: '🏘️ 겨울 마을 산책 중' } : p.hm === 2 ? { where: '🏡 모델 하우스 구경 중' } : p.hm === 3 ? { where: '🚪 친구 집에 놀러 감' } : null),
+    : p.vo ? { where: VO[p.vo] } : p.hm === 2 ? { where: '🏡 모델 하우스 구경 중' } : p.hm === 3 ? { where: '🚪 친구 집에 놀러 감' } : null),
   visit, toVillage,
   spots: { garage: () => (HOME_OPEN ? plazaApi.walkNear(GARAGE_FRONT, () => enter(true)) : hud.toast(HOME_CLOSED_MSG, 2200)) }, // 🚗 섬 차고 누르기 = 차 타고 마을로 (12/23 사용자, 26장) · 집이 없으면 기본 로드스터로
   takesOver: () => !!trip, noWalk: () => !!trip,
@@ -1769,10 +1771,10 @@ registerAddon({ id: 'homeDoorRule', key: 'hdr', state: () => (inHome && mode ===
 // 🏘️ 마을 자리 (⚠️ 칸 이름 'vl' 바꾸지 않기): 내 집에 있는 동안 '마을 번호:땅'
 registerAddon({ id: 'homeSpot', key: 'vl', state: () => (inHome && mode === 'own' ? spotKey(spot) : null), clean: cleanSpot });
 // 🏘️ 마을 바깥에 나와 있음 (⚠️ 칸 이름 'vo' 바꾸지 않기)
-registerAddon({ id: 'homeOut', key: 'vo', state: () => (inHome && vill ? 1 : null), clean: (v) => (v === 1 ? 1 : null) });
+registerAddon({ id: 'homeOut', key: 'vo', state: () => (inHome && vill ? (view?.inStore() ? 2 : 1) : null), clean: (v) => (v === 1 || v === 2 ? v : null) }); // 1 마을 · 2 가구점 안
 // 👥 광장 사람 목록에서 '🏠 집에 있음' 줄 — 문 규칙대로 버튼 (초대받았으면 5분 동안 잠금·두드리기 없이)
 function homeRow(p) {
-  const at = p.vo ? '🏘️ 겨울 마을 산책 중' : '🏠 집에 있음';
+  const at = p.vo ? VO[p.vo] : '🏠 집에 있음';
   if (!p.hc || !HOME_OPEN) return { where: at };
   const d = p.hdr || 1, inv = invOk(p.id);
   if (d === 3 && !inv) return { where: `${at} · 🔒 잠김` };
