@@ -54,6 +54,7 @@ function setUser(player, token) {
   account.shop = null;
   account.outfitSets = null;
   account.home = null;
+  account.npc = null;
   account.furn = null;
   account.ach = null;
   account.nick = player.nick;
@@ -135,6 +136,7 @@ function clearLogin() {
   account.player = null;
   account.myRanks = null;
   account.shop = null;
+  account.npc = null;
   account.ach = null;
   account.missions = null;
 }
@@ -309,6 +311,20 @@ function takeAnniv(r) {
   }
   return r || { status: 'error' };
 }
+// 158 🧭 숨은 단골들 (docs/dev/npc.md): account.npc = { id: { step(끝낸 수), on(받았나), n, goal } } · null = 아직 안 읽음 · false = 서버에 없음(SQL 전)
+function takeNpc(r) {
+  if (r?.status === 'ok') {
+    account.player = { ...EMPTY_STATS, ...r.player };
+    account.npc = Object.fromEntries(r.npc.map((x) => [x.id, x]));
+    if (r.got?.item) account.shop?.owned?.add(r.got.item);
+    if (r.got?.free && account.shop) account.shop.free = (account.shop.free || 0) + r.got.free;
+    if (r.got?.title && account.ach) account.ach.got.set(r.got.title, new Date().toISOString());
+  } else if (account.npc == null && r?.status === 'error') account.npc = false;
+  return r || { status: 'error' };
+}
+const npcCall = async (act, id) => (account.loggedIn ? takeNpc(await call('pingpong_npc_' + act, { p_token: token(), ...(id ? { p_npc: id } : {}) })) : { status: 'guest' });
+export const npcMe = () => npcCall('me'), npcMeet = (id) => npcCall('meet', id), npcTake = (id) => npcCall('take', id), npcClaim = (id) => npcCall('claim', id);
+
 export async function annivGet() {
   if (!account.loggedIn) return { status: 'guest' };
   return takeAnniv(await call('pingpong_anniv', { p_token: token() }));
@@ -343,6 +359,7 @@ export async function aiRally(hits) {
   if (r.status !== 'ok') return 0;
   account.player = { ...EMPTY_STATS, ...r.player };
   account.aiCapped = !!r.capped;
+  if (r.npc && account.npc?.[r.npc.id]) Object.assign(account.npc[r.npc.id], { n: r.npc.n, goal: r.npc.goal }); // 🧭 김제빵 부탁 진행 (158)
   return r.coins || 0;
 }
 
@@ -840,7 +857,9 @@ export async function commuteStart(course, mode, car, pet) {
 // stat = { j: 이번 판 점프, sl: 감속, q: 새로 본 대사 수 } (52, 서버가 판마다 상한)
 export async function commuteFinish(run, secs, stat = {}) {
   if (!account.loggedIn || !run) return { status: 'guest' };
-  return takeCm(await call('pingpong_commute_finish', { p_token: token(), p_run: run, p_secs: Math.floor(secs * 10) / 10, p_stat: stat }));
+  const r = takeCm(await call('pingpong_commute_finish', { p_token: token(), p_run: run, p_secs: Math.floor(secs * 10) / 10, p_stat: stat }));
+  if (account.npc?.late?.on) npcMe(); // 🧭 지각 대리 부탁 진행 (158)
+  return r;
 }
 // 152 ❄️ 마지막 퇴근길: 본 엔딩 { ends: [1..4] } · 시작 { run } · 끝 { first, coins, ends, new }
 export async function storyMe() {

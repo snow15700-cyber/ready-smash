@@ -9,6 +9,7 @@ import { VOL_LEVELS, setVolLevel, volLevel } from '../volume.js';
 import { addon, plazaApi } from './plazaAddons.js';
 import { qIcon } from './quietIcons.js';
 import { plazaPlace } from './placeNames.js';
+import { hasBook, openBook } from '../games/npc/plazaNpc.js';
 import { QM_ON, qm, toggleQm } from './quickMatch.js';
 import { $, IS_MOBILE, esc } from './state.js';
 
@@ -102,6 +103,7 @@ const keep = (f) => () => { f(); setTimeout(paintPage, 60); }; // 메뉴를 연 
 const hm = (c) => () => cover().querySelector(c);
 const MENU = {
   gift: go('pz-xmas-gift'), free: go('lb-free'), anniv: go('lb-anniv'),
+  regulars: () => { playUI('click'); openPage(''); openBook(); },
   home: go('btn-home'), plaza: go(hm('.hm-exit')), house: go(hm('.hm-out')), guests: go(hm('.hm-guests')), song: go(hm('.hm-song')),
   mission: () => { playUI('click'); openPage('mission'); }, record: () => { playUI('click'); openPage('record'); }, set: () => { playUI('click'); openPage('set'); },
   back: () => { playUI('click'); openPage('main'); },
@@ -130,6 +132,7 @@ const PAGES = {
     } else if (shown($('btn-home'))) list.push(item('home', /마을/.test($('btn-home').textContent) ? '겨울 마을로' : '내 집으로'));
     list.push(item('mission', '오늘의 미션', mission));
     if (!village) {
+      if (hasBook()) list.push(item('regulars', '단골 수첩'));
       if (shown($('lb-anniv')) && !$('lb-anniv').classList.contains('claim')) list.push(item('anniv', '한 달 도장판', /\d+\/\d+/.exec($('lb-anniv').textContent)?.[0] || ''));
       if (account.loggedIn) list.push(item('record', '내 순위'));
       list.push(item('news', '업데이트', shown($('upd-dot')) ? '새 글' : ''), item('help', '튜토리얼'));

@@ -195,7 +195,7 @@ function withXmasTop(list, card) {
 // 아이템 카드: 가진 것 먼저(없는 건 🔒 흐리게). 없는 건 '크게 보기' 카드에서 사기
 let lastGridKey = '';
 const cardRevHtml = (it, have, isOn) => {
-  const txt = isOn ? '장착 중' : have ? gradeName(it.grade) : it.ach ? '업적' : GRADES[it.grade] ? `${GRADES[it.grade].buy.toLocaleString()}` : gradeName(it.grade);
+  const txt = isOn ? '장착 중' : have ? gradeName(it.grade) : it.ach ? '업적' : it.npc ? '단골 보상' : GRADES[it.grade] ? `${GRADES[it.grade].buy.toLocaleString()}` : gradeName(it.grade);
   return `<span class="card-rev">${esc(txt)}</span>`;
 };
 const skelCardsHtml = (n = 8) => Array.from({ length: n }, () => '<li class="card skel-card" aria-hidden="true"><span class="skel sk-img"></span><span class="skel sk-ln"></span></li>').join('');
@@ -407,6 +407,7 @@ function renderSpot() {
 function buyButtons(it) {
   if (it.grade === 'default') return '';
   if (it.ach) return `<span class="pill ach">🏆 업적 「${ACH[it.ach]?.name || ''}」 보상</span>`; // 뽑기·구매 X — 업적으로만 (대어잡이 사장님 옷)
+  if (it.npc) return '<span class="pill ach">숨은 단골의 부탁을 들어주면 받아요</span>'; // 🧭 npc.md 6장
   if (SALE_OFF.has(it.id)) return '<span class="pill">판매 중지</span>'; // 🏷️ 관리자가 판매를 멈춤 (98) — 이미 가진 사람은 그대로
   const p = account.player || {};
   const g = GRADES[it.grade];
@@ -751,7 +752,7 @@ $('item-grid').addEventListener('click', (e) => {
   // 옷장: 가진 것을 누르면 바로 장착. 나머지는 입어 보기
   if (dressTab === 'closet' && owns(it.id) && equipped(myEquip(), it.cat).id !== it.id) { doEquip(it); return; }
   select(it.id);
-  setMsg(owns(it.id) ? '' : it.ach ? `🔒 아직 없어요. 칭호 탭의 업적 「${ACH[it.ach]?.name || ''}」을 깨면 받아요` : '🔒 아직 없어요. 왼쪽 카드에서 바로 사거나 뽑기로 얻을 수 있어요');
+  setMsg(owns(it.id) ? '' : it.ach ? `🔒 아직 없어요. 칭호 탭의 업적 「${ACH[it.ach]?.name || ''}」을 깨면 받아요` : it.npc ? '🔒 아직 없어요. 숨은 단골의 부탁을 들어주면 받아요' : '🔒 아직 없어요. 왼쪽 카드에서 바로 사거나 뽑기로 얻을 수 있어요');
   renderDress();
 });
 // 닫힌 뽑기의 '지금 들어 있는 것' 목록: 누르면 왼쪽 '크게 보기'에 (배경이면 미리 보기)

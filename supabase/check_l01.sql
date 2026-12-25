@@ -19,6 +19,7 @@ with expected(name) as (
     'pingpong_ai_ach', 'pingpong_ai_rally', 'pingpong_ai_start', 'pingpong_bf_clear', 'pingpong_bf_fame', 
     'pingpong_bf_fame_all', 'pingpong_bf_home', 'pingpong_bf_join', 'pingpong_bf_lost', 'pingpong_bf_photos', 'pingpong_bf_pose', 'pingpong_buy', 'pingpong_cat_feed', 
     'pingpong_cat_list', 'pingpong_cat_pet', 'pingpong_cat_wear', 'pingpong_change_pin', 'pingpong_chat_me', 
+    'pingpong_npc_me', 'pingpong_npc_meet', 'pingpong_npc_take', 'pingpong_npc_claim',  -- 158 🧭 숨은 단골들
     'pingpong_carup_me', 'pingpong_carup_enhance', 'pingpong_carup_buy_ticket', 'pingpong_carup_top3',  -- 155 🚗 자동차 강화
     'pingpong_commute_adopt', 'pingpong_commute_board', 'pingpong_commute_fame_join', 
     'pingpong_commute_fame_rename', 'pingpong_commute_finish', 'pingpong_commute_gacha', 'pingpong_commute_me', 
