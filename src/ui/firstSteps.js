@@ -6,7 +6,7 @@ import { account } from '../account.js';
 import { playUI } from '../audio.js';
 import { hud } from './hud.js';
 import { plazaApi } from './plazaAddons.js';
-import { $ } from './state.js';
+import { $, IS_MOBILE } from './state.js';
 
 const KEY = (nick) => `smash-first-steps:${nick}`;
 const STEPS = [
@@ -67,7 +67,7 @@ box.addEventListener('click', (e) => {
     const st = load();
     if (st) { st.closed = true; save(st); }
     renderFirstSteps();
-    hud.toast('📖 튜토리얼은 왼쪽 아래 버튼으로 언제든 다시 볼 수 있어요', 2600);
+    hud.toast(`📖 튜토리얼은 ${IS_MOBILE ? '왼쪽 아래 버튼' : '오른쪽 위 메뉴'}에서 언제든 다시 볼 수 있어요`, 2600);
     return;
   }
   STEPS.find((s) => s.id === b.dataset.fs)?.go();

@@ -1,0 +1,237 @@
+// 🌙 조용한 HUD (docs/dev/design.md 4장, 12/25 사용자 '이대로 만들기') — 광장·겨울 마을 PC 화면의 새 메인 메뉴
+//  · 상자·유리 없이 크림색 글자와 그림 아이콘만. 왼쪽 위 = 곳 이름·사람 수 / 오른쪽 위 = 코인·메뉴·받을 것 / 가운데 아래 = 하는 일 4개 / 오른쪽 아래 = 빠른 매치
+//  · 하는 일은 원래 단추(숨겨 둠)를 대신 눌러 줌 → 규칙·코드는 그대로, 보이는 곳만 바뀜. 값(코인·사람 수·미션)도 원래 자리에서 읽음
+//  · 판(#qh) 하나를 광장(#lobby)과 마을(#home-cover) 사이로 옮겨 다님 → 낚시·사진·문 연출 때 숨는 규칙을 그대로 따름
+//  · 휴대폰은 아직 예전 화면. PC에서 예전 화면과 비교 = 주소에 ?hud=old
+import { playUI } from '../audio.js';
+import { account } from '../account.js';
+import { VOL_LEVELS, setVolLevel, volLevel } from '../volume.js';
+import { plazaApi } from './plazaAddons.js';
+import { qIcon } from './quietIcons.js';
+import { QM_ON, qm, toggleQm } from './quickMatch.js';
+import { $, IS_MOBILE, esc } from './state.js';
+
+export const QUIET = !IS_MOBILE && new URLSearchParams(location.search).get('hud') !== 'old';
+const root = document.documentElement, body = document.body;
+const NAMES_MS = 10000; // 들어온 뒤 아이콘 이름을 보여 주는 시간
+const ACTS = [['chat', '채팅', '1'], ['emote', '감정표현', '0'], ['snow', '눈싸움', 'Q'], ['photo', '사진', '']];
+const COIN = '<svg class="qh-coin" width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="url(#qh-ball)"/><path d="M5 13c8 4 18 4 26 0" fill="none" stroke="#8a4a1c" stroke-opacity=".5" stroke-width="1.6"/></svg>';
+const BARS = '<svg width="60" height="34" viewBox="0 0 60 34" aria-hidden="true"><path d="M15 5h30v3H15zM15 15.5h30v3H15zM15 26h30v3H15z"/><circle cx="7" cy="17" r="2.5"/><circle cx="53" cy="17" r="2.5"/><circle cx="11" cy="11" r="1.3"/><circle cx="11" cy="23" r="1.3"/><circle cx="49" cy="11" r="1.3"/><circle cx="49" cy="23" r="1.3"/></svg>';
+
+let el = null, village = false, page = '', namesT = 0, seenKey = '';
+const q = (s) => el.querySelector(s);
+const cover = () => $('home-cover');
+const shown = (b) => !!b && !b.classList.contains('hidden');
+const press = (b) => b?.click();
+const set = (n, html) => { if (n.dataset.h !== html) { n.dataset.h = html; n.innerHTML = html; } };
+const count = (b) => /(\d+)명/.exec(b?.textContent || '')?.[1] || '1';
+
+function build() {
+  el = document.createElement('div');
+  el.id = 'qh';
+  el.innerHTML = `<svg width="0" height="0" class="qh-defs" aria-hidden="true"><defs>
+      <linearGradient id="qh-ink" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f8e9c9"/><stop offset="1" stop-color="#cdb587"/></linearGradient>
+      <radialGradient id="qh-ball" cx=".36" cy=".3" r=".8"><stop stop-color="#ffd9a0"/><stop offset=".55" stop-color="#ee9a45"/><stop offset="1" stop-color="#a95a22"/></radialGradient></defs></svg>
+    <div class="qh-shade"></div>
+    <button type="button" class="qh-place" title="지금 있는 사람 보기"><b></b><span></span></button>
+    <div class="qh-menu" role="dialog" aria-label="메뉴"><div class="qh-list"></div><div class="qh-set"></div></div>
+    <div class="qh-me"><button type="button" class="qh-coins"></button><button type="button" class="qh-bars" aria-label="메뉴" aria-expanded="false">${BARS}</button></div>
+    <button type="button" class="qh-get"></button>
+    <div class="qh-act">${ACTS.map(([k, t, key]) => `<button type="button" data-k="${k}" aria-label="${t}">${qIcon(k, 46)}<em>${t}${key ? ` <i>${key}</i>` : ''}</em></button>`).join('')}</div>
+    <button type="button" class="qh-play"><u>${qIcon('bat', 50)}</u><span>빠른 매치</span></button>`;
+  $('lobby').prepend(el);
+  q('.qh-set').append($('me-menu')); // ⚙️ 설정 = 예전 톱니바퀴 메뉴를 통째로 (단추·스위치 그대로)
+  if (!QM_ON) q('.qh-play').remove();
+
+  el.addEventListener('pointerdown', (e) => e.stopPropagation()); // 광장 걷기로 안 넘어가게
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || b.closest('#me-menu')) return;
+    e.stopPropagation();
+    if (e.detail) b.blur(); // 마우스로 눌렀으면 스페이스·엔터가 또 누르지 않게
+    if (b.dataset.k) act(b.dataset.k);
+    else if (b.dataset.m) MENU[b.dataset.m]?.();
+    else if (b.matches('.qh-place')) { openPage(''); press(village ? cover().querySelector('.hm-count') : $('pz-count')); }
+    else if (b.matches('.qh-bars')) { playUI('click'); openPage(page ? '' : 'main'); }
+    else if (b.matches('.qh-coins')) { if (!account.loggedIn) press($('btn-logout')); }
+    else if (b.matches('.qh-get')) { const g = gifts(); if (g.length === 1) MENU[g[0][0]](); else { playUI('click'); openPage('main'); } }
+    else if (b.matches('.qh-play')) { $('qm').classList.remove('pz-glow'); toggleQm(); paint(); }
+  });
+  // 바깥을 누르면 닫기 (열려 있던 마을 사람 목록·손님 판도)
+  document.addEventListener('pointerdown', (e) => {
+    const t = e.target.closest ? e.target : null;
+    if (page && !t?.closest('.qh-menu, .qh-bars, .qh-get')) openPage('');
+    if (qm.menu && root.classList.contains('qh-on') && !t?.closest('#qm, .qh-play')) toggleQm(false);
+    if (village && !t?.closest('.hm-who, .hm-ppl, .qh-place, .qh-menu')) cover()?.classList.remove('who-on', 'ppl-on');
+  }, true);
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !(page || (qm.menu && root.classList.contains('qh-on')))) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (page && page !== 'main') openPage('main'); else { openPage(''); toggleQm(false); }
+  }, true);
+  addEventListener('hud:missions', () => openPage('mission')); // 게시판 '오늘의 미션' 종이 (ui/plaza.js)
+  new MutationObserver(paintCoins).observe($('me-coins'), { childList: true, characterData: true, subtree: true, attributes: true });
+  addEventListener('resize', fit);
+  fit(); paintCoins(); tick();
+  setInterval(tick, 250);
+}
+// 1600×900에서 정한 크기를 화면에 맞춰 같이 줄이고 늘림
+function fit() { root.style.setProperty('--qh-s', Math.max(0.68, Math.min(1.25, innerWidth / 1600, innerHeight / 900)).toFixed(3)); }
+
+function act(k) {
+  openPage('');
+  if (k === 'chat') press(village ? cover().querySelector('.hm-say') : $('btn-say'));
+  else if (k === 'emote') { playUI('click'); plazaApi.chat?.open(0); }
+  else if (k === 'snow') press(village ? cover().querySelector('.hm-fight') : $('btn-xmas-snow'));
+  else if (k === 'photo') press(village ? cover().querySelector('.hm-photo') : $('btn-photo'));
+}
+
+// 받을 것: [메뉴 이름, 글, 값]
+function gifts() {
+  if (village) return [];
+  const free = $('lb-free'), out = [];
+  if ($('pz-xmas-gift')?.classList.contains('ready')) out.push(['gift', '오늘의 선물', '열기']);
+  if (shown(free)) out.push(['free', '무료 뽑기', `${free.dataset.left}회`]);
+  if (shown($('lb-anniv')) && $('lb-anniv').classList.contains('claim')) out.push(['anniv', '한 달 도장판', '보상 받기']);
+  return out;
+}
+
+const go = (id) => () => { openPage(''); press(typeof id === 'string' ? $(id) : id()); };
+const keep = (f) => () => { f(); setTimeout(paintPage, 60); }; // 메뉴를 연 채로 값만 바뀜
+const hm = (c) => () => cover().querySelector(c);
+const MENU = {
+  gift: go('pz-xmas-gift'), free: go('lb-free'), anniv: go('lb-anniv'),
+  home: go('btn-home'), plaza: go(hm('.hm-exit')), house: go(hm('.hm-out')), guests: go(hm('.hm-guests')), song: go(hm('.hm-song')),
+  mission: () => { playUI('click'); openPage('mission'); }, record: () => { playUI('click'); openPage('record'); }, set: () => { playUI('click'); openPage('set'); },
+  back: () => { playUI('click'); openPage('main'); },
+  news: go('btn-updates'), help: go('btn-howto'), install: go('pz-install'), full: go('pz-full'), login: go('btn-logout'),
+  sound: keep(() => { setVolLevel(volLevel() + 1); playUI('click'); }),
+  carol: keep(() => press($('pz-xmas-carol'))),
+  pov: keep(() => press(village ? cover().querySelector('.hm-pov') : $('pz-pov'))),
+  wins: () => rank('wins'), fish: () => rank('fish'), cm: () => rank('cm'),
+};
+const rank = (k) => { openPage(''); press($('me-stats').querySelector(`[data-rank="${k}"]`)); };
+const plain = (s) => s.replace(/[^\p{L}\p{N}\s%/.,~·+-]/gu, '').trim(); // 그림 글자를 뺀 글
+const item = (m, t, v = '', cls = '') => `<button type="button" data-m="${m}"${cls ? ` class="${cls}"` : ''}>${esc(t)}${v ? `<i>${esc(v)}</i>` : ''}</button>`;
+
+const PAGES = {
+  main() {
+    const c = cover(), mission = $('lb-missions')?.querySelector('.lm-n')?.textContent.trim() || '';
+    const vol = VOL_LEVELS[volLevel()].label.replace(/^소리\s*:?\s*/, ''), pov = plain((village ? c.querySelector('.hm-pov') : $('pz-pov')).textContent);
+    const canOut = village && c.classList.contains('can-out') && (!c.classList.contains('walk') || c.classList.contains('in-store'));
+    const list = gifts().map(([m, t, v]) => item(m, t, v, 'gold'));
+    if (!account.loggedIn && !village) list.push(item('login', '로그인', '', 'gold'));
+    if (village) {
+      list.push(item('plaza', '광장으로'));
+      if (canOut) list.push(item('house', c.classList.contains('in-store') ? '마을로' : '집으로'));
+      if (c.classList.contains('hosting')) list.push(item('guests', '우리 집 손님'));
+      if (c.classList.contains('on-ice')) list.push(item('song', '노래 고르기'));
+    } else if (shown($('btn-home'))) list.push(item('home', /마을/.test($('btn-home').textContent) ? '겨울 마을로' : '내 집으로'));
+    list.push(item('mission', '오늘의 미션', mission));
+    if (!village) {
+      if (shown($('lb-anniv')) && !$('lb-anniv').classList.contains('claim')) list.push(item('anniv', '한 달 도장판', /\d+\/\d+/.exec($('lb-anniv').textContent)?.[0] || ''));
+      if (account.loggedIn) list.push(item('record', '내 순위'));
+      list.push(item('news', '업데이트', shown($('upd-dot')) ? '새 글' : ''), item('help', '튜토리얼'));
+    }
+    list.push(item('sound', '소리', vol));
+    if (!village && $('pz-xmas-carol')) list.push(item('carol', '캐럴', $('pz-xmas-carol').classList.contains('off') ? '꺼짐' : '켜짐'));
+    list.push(item('pov', '시점', pov));
+    if (shown($('pz-full'))) list.push(item('full', document.fullscreenElement ? '전체화면 끄기' : '전체화면'));
+    if (!village && shown($('pz-install'))) list.push(item('install', '바탕화면에 설치'));
+    list.push(item('set', '설정'));
+    return list.join('');
+  },
+  mission() {
+    const box = $('lb-missions'), rows = [...box.querySelectorAll('.lm-list li')].map((li) => {
+      const s = li.querySelector('span'), n = s.querySelector('em')?.textContent.trim() || '', done = li.classList.contains('done');
+      return `<p class="qh-row${done ? ' done' : ''}">${esc(s.firstChild.textContent.trim())}${n ? ` ${esc(n)}` : ''}<i>${done ? '받음' : esc(li.querySelector('small').textContent)}</i></p>`;
+    });
+    const note = plain(box.querySelector('.lm-note')?.textContent || '');
+    return `${back('오늘의 미션')}${rows.join('') || '<p class="qh-row">불러오는 중</p>'}${note ? `<p class="qh-note">${esc(note)}</p>` : ''}`;
+  },
+  record() {
+    const rows = [...$('me-stats').querySelectorAll('.me-stat')].map((s) => {
+      const v = s.querySelector('b').textContent, name = { wins: '탁구 총 승리', fish: '낚시 이번 주' }[s.dataset.rank] || `09시 ${plain(s.textContent.replace(v, '')).replace('09시', '')}`.trim();
+      return item(s.dataset.rank, name, v === '-' ? '기록 없음' : v);
+    });
+    return `${back(`${account.nick || ''}님의 순위`)}${rows.join('')}`;
+  },
+  set: () => back('설정'),
+};
+const back = (t) => `<button type="button" data-m="back" class="qh-back" aria-label="${esc(t)}, 메뉴로 돌아가기">${esc(t)}</button>`;
+
+function openPage(p) {
+  if (p && qm.menu) toggleQm(false);
+  if (p) { cover()?.classList.remove('who-on', 'ppl-on', 'emo-on'); $('pz-who').classList.add('hidden'); }
+  if (page === p) { if (p) paintPage(); return; }
+  page = p;
+  el.dataset.page = p;
+  root.classList.toggle('qh-menu-on', !!p);
+  q('.qh-bars').setAttribute('aria-expanded', String(!!p));
+  if (p) paintPage();
+}
+const paintPage = () => { if (page) set(q('.qh-list'), PAGES[page]()); };
+
+// 코인: 바뀔 때마다 숫자를 옮겨 적고 살짝 커졌다 돌아옴 (150ms)
+let coinT = 0;
+function paintCoins() {
+  const n = $('me-coins').querySelector('.coin-num')?.textContent, b = q('.qh-coins'), had = b.dataset.h;
+  set(b, account.loggedIn && n != null ? `${COIN}<span>${esc(n)}</span>` : '<span class="login">로그인하기</span>');
+  b.disabled = account.loggedIn;
+  if (!had || had === b.dataset.h || !account.loggedIn || performance.now() - coinT < 200) return;
+  coinT = performance.now();
+  b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+}
+
+function paint() {
+  const c = cover();
+  const name = !village ? '탁구 광장' : c.classList.contains('in-store') ? '가구점' : '겨울 마을';
+  const time = village ? (c.classList.contains('in-store') ? '' : '밤') : (plazaApi.sky?.() || '').split(' · ')[0].replace(/^\S+\s/, '');
+  const src = village ? c.querySelector('.hm-count') : $('pz-count');
+  const full = !village && /꽉/.test(src.textContent);
+  set(q('.qh-place b'), name);
+  set(q('.qh-place span'), full ? '사람이 꽉 찼어요' : `${time ? `${time}, ` : ''}${count(src)}명`);
+  const g = gifts();
+  set(q('.qh-get'), g.length ? `받을 것 <i>${g.length}</i>` : '');
+  q('.qh-get').hidden = !g.length;
+  q('.qh-bars').classList.toggle('new', shown($('upd-dot')) && !village);
+  const snow = village ? c.querySelector('.hm-fight') : $('btn-xmas-snow'), sb = q('[data-k="snow"]');
+  const ride = village && !!c.querySelector('.hm-car.drive, .hm-ride.on');
+  sb.hidden = !snow || ride || (village && c.classList.contains('in-store'));
+  sb.classList.toggle('on', !!snow?.classList.contains('on'));
+  const play = q('.qh-play');
+  if (play) {
+    set(play.querySelector('span'), qm.mine ? '모집 중' : qm.menu ? '닫기' : qm.join ? '참가했어요' : '빠른 매치');
+    el.classList.toggle('picking', qm.menu);
+    play.classList.toggle('glow', $('qm').classList.contains('pz-glow') || !!qm.mine);
+  }
+}
+
+function tick() {
+  const c = cover(), lobby = $('lobby');
+  const vil = body.classList.contains('home-on') && !!c?.classList.contains('outside') && !c.classList.contains('key-shut');
+  const plaza = !body.classList.contains('home-on') && lobby.classList.contains('plaza-on') && !lobby.classList.contains('hidden');
+  const on = (vil || plaza) && !body.classList.contains('fishing-on') && !body.classList.contains('cover-on');
+  if (on && vil !== village) { // 광장 ↔ 마을: 판을 옮김
+    openPage(''); village = vil;
+    if (vil) c.querySelector('.hm-cv').after(el); else lobby.prepend(el);
+    el.classList.toggle('vil', vil);
+  }
+  root.classList.toggle('qh-on', on);
+  if (!on) { seenKey = ''; if (page) openPage(''); return; }
+  const key = vil ? 'v' : 'p';
+  if (key !== seenKey) { seenKey = key; namesT = performance.now() + NAMES_MS; } // 들어온 뒤 10초는 이름을 보여 줌
+  el.classList.toggle('names', performance.now() < namesT);
+  paint();
+  if (page && page !== 'set') paintPage();
+  if (vil) help(c.querySelector('.hm-help'));
+}
+// 마을 조작 안내: 글이 바뀔 때마다 12초만 (광장 안내와 같은 뜻)
+let helpTxt = '', helpAt = 0;
+function help(h) {
+  if (h.textContent !== helpTxt) { helpTxt = h.textContent; helpAt = performance.now(); }
+  h.classList.toggle('qh-old', performance.now() - helpAt > 12000);
+}
+
+if (QUIET) { root.classList.add('quiet-hud'); build(); }
+export const quietDebug = { openPage: (p) => openPage(p), tick, get page() { return page; } };

@@ -424,6 +424,7 @@ function walkNear(pt, f) {
 }
 // 오늘의 미션 카드: 접혀 있으면 펼치고 반짝
 function showMissions() {
+  if (document.documentElement.classList.contains('quiet-hud')) { dispatchEvent(new Event('hud:missions')); return; } // 🌙 조용한 HUD: 메뉴의 미션 쪽을 엶
   const el = $('lb-missions');
   if (!el || el.classList.contains('hidden')) { hud.toast('오늘의 미션은 오른쪽 위 내 카드에 있어요', 2200); return; }
   if (el.classList.contains('folded')) el.querySelector('.lm-head')?.click();
@@ -966,6 +967,7 @@ Object.assign(plazaApi, {
   who: whoList, // 👥 나 말고 접속한 모든 사람과 지금 있는 곳 (🏘️ 마을의 사람 목록)
   seat: () => pz.seat, myId: () => myId, chat: qc, // 💬 빠른 채팅 (🏠 내 집·🎣 낚시가 setHost로 빌려 씀)
   send: (m) => pz.link?.send({ ...m, id: myId }), sendInfo, say,
+  sky: () => sky?.label?.() || '', // '☀️ 한낮 · 맑음 · …' (🌙 조용한 HUD의 '한낮, 12명')
   raining: () => !!sky && /비|소나기/.test(sky.label?.() || ''),
   walkTo, pos: () => posAt(pz.myW, Date.now()), walkNear, boardNote,
   // 지금 걸어가서 할 일(walkTo의 then) · 남은 길(m) — 🎣 걸어가서 던지기가 끝까지 가는지, 언제 카메라를 이어갈지

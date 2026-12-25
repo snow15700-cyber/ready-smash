@@ -56,6 +56,7 @@ import './ui/settings.js'; // ⚙️ 설정: 화면 돌리기 좌우·상하 반
 import { rmDebug } from './ui/randomMatch.js'; // 🔀 랜덤 매칭 (modes.md 6장)
 import { qmDebug } from './ui/quickMatch.js'; // ⚡ 빠른 매치 1단계 시안 (modes.md 6-0, ?qm=A|B|C)
 import './ui/myPortrait.js'; // 🪪 내 증명사진 → 📝 필기 노트 라이어 프로필 (memo.md 3장)
+import { quietDebug } from './ui/quietHud.js'; // 🌙 조용한 HUD: 광장·겨울 마을 PC 메인 메뉴 (design.md 4장)
 import './ui/glow.js'; // ✨ 하루 첫 입장·광장 사람 늘면 은은하게 깜빡 (design.md 7장)
 import { commuteDebug } from './games/commute/plazaCommute.js'; // 🚗 주차장 → 09시까지 출근하세요 (commute.md)
 import { realtyDebug } from './games/home/plazaRealty.js'; // 🏢 서쪽 섬 부동산 → 집 사기 창 (docs/dev/home.md 7단계)

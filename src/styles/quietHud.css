@@ -1,0 +1,146 @@
+/* 🌙 조용한 HUD (docs/dev/design.md 4장, src/ui/quietHud.js) — 광장·겨울 마을 PC 화면.
+   상자·흐림·네온 없이 크림색 글자 + 속이 찬 그림 아이콘. 숫자는 1600×900 기준이고 --qh-s(화면에 맞춘 배율)로 같이 커지고 작아짐.
+   html.quiet-hud = 새 화면을 쓰는 PC · html.qh-on = 지금 광장이나 마을에 새 화면이 떠 있음 */
+html.quiet-hud { --qh-c: #efe0c2; --qh-c2: #eadfca; --qh-gold: #ffd48a; --qh-sh: 0 1px 2px #120e20e6, 0 0 6px #120e2099, 0 0 16px #120e2099;
+  --qh-edge: calc(54px * var(--qh-s) / var(--ui-scale)); --qh-top: calc(136px * var(--qh-s) / var(--ui-scale)); --qh-b: calc(126px * var(--qh-s) / var(--ui-scale)); } /* 옛 요소(화면 80%)를 새 자리에 맞출 때 쓰는 길이 */
+
+#qh { position: absolute; inset: 0; pointer-events: none; zoom: var(--qh-s, 1) !important; color: var(--qh-c); font-family: var(--font-ui); text-align: left; }
+#qh .qh-defs { position: absolute; }
+#qh .qh-shade { position: absolute; inset: 0; background: linear-gradient(#17142ab0, #17142a00 17%, #17142a00 80%, #17142aa0); }
+#qh .qh-shade::after { content: ''; position: absolute; right: 0; bottom: 0; width: 720px; height: 460px; background: radial-gradient(ellipse at 100% 100%, #1b162be6 20%, #1b162b00 70%); opacity: 0; transition: opacity .2s; }
+#qh.picking .qh-shade::after { opacity: 1; } /* 빠른 매치 종류를 고르는 동안 오른쪽 아래를 어둡게 */
+#qh button { all: unset; box-sizing: border-box; cursor: pointer; pointer-events: auto; font-family: inherit; text-shadow: var(--qh-sh); -webkit-tap-highlight-color: transparent; }
+#qh button[hidden] { display: none; }
+#qh button:focus-visible { outline: 2px solid #fff3d8; outline-offset: 5px; border-radius: 4px; }
+#qh svg { display: block; fill: url(#qh-ink); filter: drop-shadow(0 1px 2px #120e20cc); }
+#qh i { font-style: normal; color: var(--qh-gold); }
+
+#qh .qh-place { position: absolute; left: 54px; top: 46px; }
+#qh .qh-place b { display: block; font: 700 39px/1.15 'Gowun Batang', 'Nanum Myeongjo', Batang, serif; letter-spacing: -.01em; }
+#qh .qh-place span { display: block; margin-top: 6px; font-size: 22px; line-height: 1.3; font-weight: 400; color: var(--qh-c2); font-variant-numeric: tabular-nums; }
+#qh .qh-place:hover b { color: #fff3d8; }
+
+#qh .qh-me { position: absolute; right: 52px; top: 50px; z-index: 2; display: flex; align-items: center; gap: 44px; }
+#qh .qh-coins { display: flex; align-items: center; gap: 12px; font-size: 32px; font-weight: 500; line-height: 1.2; color: #f7efdf; font-variant-numeric: tabular-nums; cursor: default; }
+#qh .qh-coins:not(:disabled) { cursor: pointer; }
+#qh .qh-coins .login { font-size: 24px; }
+#qh.vil .qh-coins .login { display: none; }
+#qh .qh-coins span { display: inline-block; transform-origin: 0 60%; }
+#qh .qh-coins.pop span { animation: qhPop .15s ease-out; }
+@keyframes qhPop { 0% { transform: scale(1.25); } 100% { transform: none; } }
+#qh .qh-bars { position: relative; padding: 5px 0; }
+#qh .qh-bars.new::after { content: ''; position: absolute; right: -2px; top: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--qh-gold); box-shadow: 0 0 0 2px #2c2438; }
+#qh .qh-get { position: absolute; right: 122px; top: 100px; font-size: 22px; line-height: 1.3; color: var(--qh-c2); }
+
+#qh .qh-act { position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); display: flex; gap: 48px; }
+#qh .qh-act button { position: relative; transition: transform .15s; }
+#qh .qh-act button:hover { transform: translateY(-3px); }
+#qh .qh-act em { position: absolute; left: 50%; top: 50px; transform: translateX(-50%); font-style: normal; font-size: 18px; line-height: 1.3; white-space: nowrap; opacity: 0; transition: opacity .2s; }
+#qh .qh-act button:is(:hover, :focus-visible, .on) em, #qh.names .qh-act em { opacity: 1; }
+#qh .qh-act button.on, #qh .qh-act button.on i { color: #fff3d8; }
+#qh .qh-act button.on svg { fill: var(--qh-gold); }
+
+#qh .qh-play { position: absolute; right: 52px; bottom: 38px; display: grid; justify-items: center; gap: 7px; font-size: 20px; line-height: 1.3; font-weight: 600; }
+#qh .qh-play u { position: relative; display: grid; place-items: center; width: 82px; height: 82px; border-radius: 50%; text-decoration: none; background: linear-gradient(#fbf0d6, #dcc498); box-shadow: 0 0 0 3px #2c2438, 0 0 0 5px #e9d6b0, 0 6px 18px #0007; transition: transform .15s; }
+#qh .qh-play svg { fill: #3a2c3f; filter: none; }
+#qh .qh-play:hover u { transform: scale(1.05); }
+#qh .qh-play:active u { transform: scale(.96); }
+#qh .qh-play.glow u::after { content: ''; position: absolute; inset: -9px; border-radius: 50%; border: 2px solid var(--qh-gold); animation: qhGlow 2.4s ease-in-out infinite; }
+@keyframes qhGlow { 0%, 100% { opacity: 0; transform: scale(.94); } 50% { opacity: .9; transform: none; } }
+
+/* 메뉴: 오른쪽 어둠 위 글 목록 */
+#qh .qh-menu { display: none; position: absolute; z-index: 1; right: 0; top: 0; bottom: 0; width: 560px; box-sizing: border-box; padding: 140px 52px 30px 0; overflow-y: auto; scrollbar-width: none; text-align: right;
+  background: linear-gradient(90deg, #1b162b00, #1b162be0 45%); pointer-events: auto; }
+#qh:not([data-page='']) .qh-menu { display: block; }
+#qh:not([data-page]) .qh-menu { display: none; }
+#qh:not([data-page='']) :is(.qh-get, .qh-play) { visibility: hidden; }
+#qh:not([data-page]) :is(.qh-get, .qh-play) { visibility: visible; }
+#qh .qh-list button { display: block; width: fit-content; margin-left: auto; font-size: 25px; line-height: 50px; white-space: nowrap; }
+#qh .qh-list i { margin-left: 14px; }
+#qh .qh-list button:hover { color: #fff3d8; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 8px; }
+#qh .qh-list button.gold { color: var(--qh-gold); }
+#qh .qh-list .qh-back { margin-bottom: 14px; font: 700 30px/1.4 'Gowun Batang', 'Nanum Myeongjo', Batang, serif; }
+#qh .qh-back::before { content: ''; display: inline-block; width: 11px; height: 11px; margin: 0 14px 4px 0; border: solid currentColor; border-width: 0 0 2.5px 2.5px; transform: rotate(45deg); }
+#qh .qh-row { margin: 0; font-size: 22px; line-height: 42px; text-shadow: var(--qh-sh); }
+#qh .qh-row.done { opacity: .6; }
+#qh .qh-note { margin: 12px 0 0 auto; max-width: 400px; font-size: 18px; line-height: 1.5; color: var(--qh-c2); text-shadow: var(--qh-sh); }
+
+/* 설정 = 예전 톱니바퀴 메뉴(#me-menu)를 글 목록 모양으로 */
+#qh .qh-set { display: none; }
+#qh[data-page='set'] .qh-set { display: block; }
+#qh #me-menu { all: unset; display: flex !important; flex-direction: column; align-items: flex-end; }
+#qh #me-menu > button.hidden { display: none; }
+#qh #me-menu :is(button, .me-legal) { all: unset; cursor: pointer; pointer-events: auto; font: 400 23px/46px var(--font-ui); color: var(--qh-c); text-shadow: var(--qh-sh); white-space: nowrap; }
+#qh #me-menu > button.hidden { display: none; }
+#qh #me-menu :is(button, .me-legal):hover { color: #fff3d8; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 8px; }
+#qh #me-menu :is(button, .me-legal):focus-visible, #qh #me-menu input:focus-visible { outline: 2px solid #fff3d8; outline-offset: 3px; }
+#qh #me-menu :is(svg, .emo-t svg) { display: none; }
+#qh #me-menu :is(.me-cam, .me-qual) { all: unset; display: flex; flex-direction: column; align-items: flex-end; margin: 8px 0; }
+#qh #me-menu .me-cam-h { padding: 0; font-size: 18px; line-height: 32px; opacity: 1; color: #c9bda9; text-shadow: var(--qh-sh); }
+#qh #me-menu .me-cam label { all: unset; display: flex; align-items: center; gap: 16px; font-size: 23px; line-height: 44px; cursor: pointer; text-shadow: var(--qh-sh); }
+#qh #me-menu .me-cam input { background: #6d6379; }
+#qh #me-menu .me-cam input:checked { background: #d9a659; }
+#qh #me-menu .me-qual-btns { padding: 0; gap: 28px; }
+#qh #me-menu .me-qual-btns button { flex: none; opacity: .65; }
+#qh #me-menu .me-qual-btns button.on { opacity: 1; color: var(--qh-gold); }
+#qh.vil #me-menu > :is(#btn-pin, #btn-rec, #btn-sync, #btn-logout, #btn-logout-all) { display: none; } /* 그 창들은 광장에서 */
+
+/* ── 예전 자리 숨기기 (단추는 살아 있어서 새 화면이 대신 누름) ── */
+html.quiet-hud #lobby :is(.lb-me, .lb-free, .lb-bottom, #pz-xmas-gift), html.quiet-hud #lobby .pz-top { display: none; }
+html.quiet-hud body:not(.tt-watch) #lobby .pz-chat > :is(.pz-chat-row, .pz-say) { display: none; } /* 쉼터 관전 중엔 아래 아이콘이 없어서 채팅 단추를 남김 */
+html.quiet-hud .home-cover.outside :is(.hm-top, .hm-row, .hm-exit, .hm-out) { display: none; }
+
+/* ── 남아 있는 것들의 자리·모양 맞추기 ── */
+html.quiet-hud #lobby .pz-who { left: var(--qh-edge); top: var(--qh-top); }
+html.quiet-hud #lobby .pz-chat { bottom: var(--qh-b); }
+html.quiet-hud #lobby .pz-chat .pz-help { position: static; }
+html.quiet-hud #lobby .pz-help, html.quiet-hud .home-cover.outside .hm-help { padding: 0; background: none; box-shadow: none; border: 0; font: 400 calc(18px * var(--qh-s) / var(--ui-scale))/1.4 var(--font-ui); color: var(--qh-c2); text-shadow: var(--qh-sh); }
+html.quiet-hud #lobby .pz-bub { bottom: calc(var(--qh-b) + 44px); }
+html.quiet-hud #lobby .pz-pop:not(.pz-invite) { bottom: calc(var(--qh-b) + 10px); }
+html.quiet-hud #lobby > .pz-log-wrap { left: var(--qh-edge); bottom: calc(30px * var(--qh-s) / var(--ui-scale)); }
+html.quiet-hud body:not(.fishing-on) .pz-log { padding: 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; color: var(--qh-c2); text-shadow: var(--qh-sh); font-weight: 400; }
+html.quiet-hud body:not(.fishing-on) .pz-log :is(b, .news) { color: var(--qh-c); }
+html.quiet-hud body:not(.fishing-on) #lobby .pz-log-fold { padding: 0; background: none; border: 0; box-shadow: none; color: #c9bda9; text-shadow: var(--qh-sh); }
+html.quiet-hud #lobby :is(.break-banner, .pz-call) { background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; color: var(--qh-c); text-shadow: var(--qh-sh); }
+html.quiet-hud #lobby .pz-call button { padding: 4px 0; background: none; border: 0; box-shadow: none; color: var(--qh-gold); text-shadow: var(--qh-sh); text-decoration: underline; text-underline-offset: 5px; }
+
+html.quiet-hud .home-cover.outside .hm-help { bottom: var(--qh-b); transition: opacity .8s; }
+html.quiet-hud .home-cover.outside .hm-help.qh-old { opacity: 0; }
+html.quiet-hud .home-cover.outside:has(.hm-chat .pz-qbar:not(.hidden)) :is(.hm-help, .hm-near, .hm-dance) { visibility: hidden; } /* 채팅 줄을 연 동안은 비켜 줌 */
+html.quiet-hud .home-cover.outside :is(.hm-near, .hm-dance) { bottom: calc(var(--qh-b) + 34px); }
+html.quiet-hud .home-cover.outside .hm-near.on + .hm-dance { bottom: calc(var(--qh-b) + 92px); }
+html.quiet-hud .home-cover.outside .hm-dance.stop { bottom: calc(var(--qh-b) + 30px); }
+html.quiet-hud .home-cover.outside .hm-car { bottom: calc(var(--qh-b) + 30px); }
+html.quiet-hud .home-cover.outside :is(.hm-emos, .hm-ppl, .hm-who) { left: calc(54px * var(--qh-s)); top: calc(140px * var(--qh-s)); }
+html.quiet-hud .home-cover.outside .hm-chat { zoom: var(--ui-scale); left: 50%; bottom: var(--qh-b); transform: translateX(-50%); align-items: center; }
+html.quiet-hud .home-cover.door-cut > #qh, html.quiet-hud .home-cover.editing > #qh { visibility: hidden; }
+
+/* ── ⚡ 빠른 매치 판: 동그라미 왼쪽에 글만 (낚시·09시에선 예전 그대로) ── */
+html.qh-on #qm { zoom: var(--qh-s) !important; left: auto; top: auto; right: 176px; bottom: 46px; width: auto; max-width: 560px; color: var(--qh-c); }
+html.qh-on.qh-menu-on #qm { visibility: hidden; }
+html.qh-on #qm.pz-glow .qm-board::after { display: none; }
+html.qh-on #qm .qm-board { width: auto; gap: 10px; padding: 0; align-items: flex-end; background: none !important; border: 0; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; text-shadow: var(--qh-sh); }
+html.qh-on #qm :is(.qm-head, .qm-close, .qm-seats, .qm-spin, .qm-beta, .qm-sub2, .qm-k b, .qm-li .ico) { display: none; }
+html.qh-on #qm .qm-menu { flex-direction: column; align-items: flex-end; gap: 0; order: 2; }
+html.qh-on #qm :is(.qm-k, .qm-k:hover) { flex: none; height: auto; padding: 0; border: 0; border-radius: 0; background: none !important; box-shadow: none; color: var(--qh-c); font-weight: 400; font-size: 25px; line-height: 46px; text-shadow: var(--qh-sh); }
+html.qh-on #qm .qm-k span { flex-direction: row; gap: 12px; line-height: inherit; }
+html.qh-on #qm .qm-k small { font-size: 20px; line-height: inherit; font-weight: 400; opacity: 1; color: #c9bda9; }
+html.qh-on #qm .qm-k:hover:not(.dis) { color: #fff3d8; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 8px; }
+html.qh-on #qm .qm-k.dis { color: #a99e90; }
+html.qh-on #qm .qm-full { order: 1; padding: 0; font-size: 18px; font-weight: 400; color: var(--qh-c2); }
+html.qh-on #qm .qm-li { flex-wrap: nowrap; justify-content: flex-end; gap: 14px; padding: 0; background: none !important; border: 0; box-shadow: none !important; }
+html.qh-on #qm .qm-li:is(.mine, .joined) { flex-wrap: wrap; }
+html.qh-on #qm .qm-li .who { flex: none; min-width: 0; flex-direction: row; align-items: baseline; gap: 10px; }
+html.qh-on #qm .qm-li .who b, html.qh-on #qm .qm-kind { flex: none; font-size: 22px; font-weight: 400; }
+html.qh-on #qm .qm-li .who span { font-size: 17px; font-weight: 400; opacity: 1; color: #c9bda9; }
+html.qh-on #qm .qm-time { font-size: 22px; font-weight: 500; color: var(--qh-gold); }
+html.qh-on #qm .qm-cnt { padding: 0; background: none; font-size: 22px; font-weight: 500; color: var(--qh-gold); }
+html.qh-on #qm :is(.qm-btn, .qm-ask button) { height: auto; padding: 0; border: 0; background: none !important; box-shadow: none !important; font-size: 22px; line-height: 1.5; font-weight: 600; color: #fff3d8 !important; text-shadow: var(--qh-sh); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
+html.qh-on #qm :is(.qm-btn.out, .qm-ask button.no) { font-weight: 400; color: #c9bda9 !important; }
+html.qh-on #qm .qm-line { justify-content: flex-end; gap: 14px; padding: 0; }
+html.qh-on #qm :is(.qm-names, .qm-done, .qm-wait) { flex: 0 1 auto !important; font-size: 19px; font-weight: 400; color: var(--qh-c2); }
+html.qh-on #qm .qm-ask { flex-basis: 100%; display: flex; justify-content: flex-end; align-items: baseline; gap: 18px; padding: 0; border: 0; background: none !important; font-size: 20px; }
+html.qh-on #qm .qm-ask b { font-weight: 400; }
+html.qh-on #qm [data-tip]:hover::after { left: auto; right: 0; top: auto; bottom: 100%; padding: 0; border: 0; background: none; font-size: 17px; line-height: 1.4; font-weight: 400; color: var(--qh-c2); }
+
+@media (prefers-reduced-motion: reduce) { #qh *, #qh *::after { animation: none !important; transition: none !important; } #qh .qh-play.glow u::after { opacity: .8; } }

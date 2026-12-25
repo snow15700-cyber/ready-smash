@@ -238,7 +238,7 @@ export function renderWho() {
   pz.whoHtml = html;
 }
 function toggleWho(show = $('pz-who').classList.contains('hidden')) {
-  const el = $('pz-who'), top = document.querySelector('.pz-top');
+  const el = $('pz-who'), top = document.querySelector('#lobby .qh-place') || document.querySelector('.pz-top'); // 🌙 조용한 HUD면 곳 이름 아래
   el.classList.toggle('hidden', !show);
   if (!show) { whoQ = ''; const inp = el.querySelector('#pz-who-q'); if (inp) inp.value = ''; }
   if (show && top && el.offsetParent) el.style.top = `${(top.getBoundingClientRect().bottom - el.offsetParent.getBoundingClientRect().top) / (el.currentCSSZoom || 1) + 8}px`; // 알약 바로 아래 (휴대폰은 두 줄일 수 있음)

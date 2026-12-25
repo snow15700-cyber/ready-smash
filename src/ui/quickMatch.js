@@ -273,9 +273,11 @@ function render() {
   const list = shown();
   const mine = list.find((r) => r.me);
   const rows = list.filter((r) => !r.me);
-  const html = `<div class="qm-board">${qm.menu ? menuHtml(list) : headHtml(list)}${mine ? mineHtml(mine) : ''}${rows.map(rowHtml).join('')}</div>`;
+  let html = `<div class="qm-board">${qm.menu ? menuHtml(list) : headHtml(list)}${mine ? mineHtml(mine) : ''}${rows.map(rowHtml).join('')}</div>`;
+  const quiet = document.documentElement.classList.contains('qh-on'); // 🌙 조용한 HUD: 그림 글자 없이 글만
+  if (quiet) html = html.replace(/(?:🏓|🐋|👑|✅|⏱)\s?/gu, '');
   // 시간·문구를 뺀 모양이 같으면 다시 그리지 않음 (버튼 위 마우스 안내가 안 깜박이게)
-  const key = html.replace(/<span data-at="[^"]*">[^<]*<\/span>/g, '').replace(/<div class="qm-fun">[^<]*<\/div>/, '');
+  const key = quiet + html.replace(/<span data-at="[^"]*">[^<]*<\/span>/g, '').replace(/<div class="qm-fun">[^<]*<\/div>/, '');
   if (key !== lastHtml) {
     lastHtml = key;
     el.innerHTML = html;
@@ -392,6 +394,12 @@ function vis() {
   const on = QM_ON && !(document.body.classList.contains('story-on') && !qm.mine && !qm.join) && (home ? !!homeOk : document.body.classList.contains('cover-on') || plazaOn(lobby));
   el.classList.toggle('hidden', !on);
   fishOffset(on);
+  if (on && document.documentElement.classList.contains('qh-on')) { // 🌙 조용한 HUD(광장·마을): 자리는 styles/quietHud.css, 매칭 성공 카드는 곳 이름 아래
+    ['--qm-left', '--qm-top', '--qm-w'].forEach((v) => el.style.removeProperty(v));
+    const b = document.querySelector('.qh-place')?.getBoundingClientRect(), rmEl = document.getElementById('rm'), zr = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-scale')) || 1;
+    if (b?.width) { rmEl?.style.setProperty('--rm-left', `${b.left / zr}px`); rmEl?.style.setProperty('--rm-top', `${(b.bottom + 10) / zr}px`); }
+    return;
+  }
   if (!on) { widen(document.querySelector('.pz-top'), 0); if (qm.menu) { qm.menu = false; render(); } return; }
   // 왼쪽 위 상태 알약(.pz-top) 바로 아래, 둘 다 '더 넓은 쪽' 폭으로 (사용자 12/8 — 설치 버튼이 있든 없든 저절로 맞음)
   // 낚시·09시 덮개 위에선 알약이 없어서 CSS 자리
@@ -437,6 +445,12 @@ if (QM_ON) {
   setInterval(tickText, 250);
   for (const ev of ['pointerdown', 'keydown', 'wheel']) addEventListener(ev, () => { qm.lastAct = Date.now(); }, { capture: true, passive: true });
   render();
+}
+
+// 🌙 조용한 HUD의 오른쪽 아래 동그라미 (ui/quietHud.js): 종류 고르기 열고 닫기
+export function toggleQm(on = !qm.menu) {
+  if (!QM_ON || qm.menu === on || (on && qm.mine)) return;
+  qm.menu = on; playUI('click'); render();
 }
 
 el.addEventListener('click', (e) => {
@@ -563,7 +577,7 @@ registerAddon({
   panelClick: (k) => {
     if (k !== 'again' || qm.mine || !qm.lastKind) return;
     const list = shown(), k2 = qm.lastKind;
-    if (list.length >= MAX_REC) { hud.toast('지금은 모집이 3개라 꽉 찼어요 · 왼쪽 위 모집에 참가해 보세요', 2800); return; }
+    if (list.length >= MAX_REC) { hud.toast('지금은 모집이 3개라 꽉 찼어요 · 떠 있는 모집에 참가해 보세요', 2800); return; }
     if (k2 === 'bf' && (boatBusy() || list.some((r) => r.k === 'bf'))) { hud.toast(boatBusy() ? '누군가 배에 타고 있어요' : '이미 대어잡이 선원을 모으는 중이에요', 2600); return; }
     startRecruit(k2);
   },
@@ -586,8 +600,8 @@ export function qmGo(kinds) {
   if (!id && f.rec) { join(f.rec.id); id = f.rec.id; }
   if (!id) {
     const k = kinds[0];
-    if (qm.mine) return '이미 다른 종류를 모집 중이에요 · 왼쪽 위 판에서 취소하고 다시 눌러 주세요';
-    if (f.full) return '지금은 모집이 3개라 꽉 찼어요 · 왼쪽 위 모집에 참가해 보세요';
+    if (qm.mine) return '이미 다른 종류를 모집 중이에요 · 빠른 매치에서 취소하고 다시 눌러 주세요';
+    if (f.full) return '지금은 모집이 3개라 꽉 찼어요 · 떠 있는 모집에 참가해 보세요';
     if (k === 'bf' && f.bfBusy) return boatBusy() ? '누군가 배에 타고 있어요' : '이미 대어잡이 선원을 모으는 중이에요';
     startRecruit(k);
     if (!qm.mine) return '지금은 모집을 시작할 수 없어요';

@@ -253,6 +253,7 @@ export function initQuickChat(deps) {
       showBar(false);
     },
     toggle,
+    open(n) { openCat(n); }, // 그 분류를 바로 (🌙 조용한 HUD의 '감정표현' = 0번)
     frame() { if (pop) place(); }, // 광장 매 프레임 (단추가 있을 때만 일함)
     close() { if (inMatch()) return; byBtn = false; showBar(false); },
     hide() { dropPop(); if (inMatch()) return; byBtn = false; showBar(false); }, // 광장을 떠날 때

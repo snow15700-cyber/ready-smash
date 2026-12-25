@@ -53,7 +53,7 @@ function frame() {
   if (now - seenAt < 2500) return; // 광장이 보이고 조금 뒤
   tipDone = true;
   try { localStorage.setItem(TIP, today()); } catch {}
-  if (can) hud.toast(IS_MOBILE ? '⛶ 왼쪽 위 전체화면 단추로 더 크게 즐겨요!' : '⛶ 왼쪽 위 전체화면 단추나 F11로 더 크게 즐겨요!', 4200);
+  if (can) hud.toast(IS_MOBILE ? '⛶ 왼쪽 위 전체화면 단추로 더 크게 즐겨요!' : '⛶ F11을 누르거나 메뉴의 전체화면으로 더 크게 즐겨요!', 4200);
   else if (!IS_MOBILE) hud.toast('F11을 누르면 전체화면으로 더 크게 즐길 수 있어요!', 4200);
 }
 registerAddon({ id: 'fullTip', order: 60, frame });

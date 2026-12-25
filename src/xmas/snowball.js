@@ -407,6 +407,16 @@ function setMode(on) {
   S.onMode?.(mode);
 }
 
+// ⌨️ 광장에서도 Q = 눈싸움 (마을과 같은 키, 12/25)
+const NO_Q = '.fishing-on, .home-on, .cover-on, .bf-on, .bf-aboard, .photo-on, .trip-on, .pz-seated, .pz-bubble, .scope-on, .tt-watch, .tt-back, .intro';
+addEventListener('keydown', (e) => {
+  if (e.code !== 'KeyQ' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !btnEl || document.body.matches(NO_Q)) return;
+  const lobby = document.getElementById('lobby');
+  if (!lobby.classList.contains('plaza-on') || lobby.classList.contains('hidden') || lobby.querySelector('.howto-pop:not(.hidden)')) return;
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName) || e.target?.isContentEditable) return;
+  btnEl.click();
+});
+
 function mountButton() {
   if (btnEl) return;
   const say = document.getElementById('btn-say');
