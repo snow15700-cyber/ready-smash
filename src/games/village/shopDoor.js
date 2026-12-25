@@ -8,7 +8,7 @@ import { makeDoor, swing } from './doorLeaf.js';
 const OPEN = 0.42, SHUT = 0.34;
 
 export function createShopDoor({ ren, camera }) {
-  const doors = {}; let cur = null, dir = 0, k = 0;
+  const doors = {}; let cur = null, dir = 0, k = 0, hush = false;
   // f = { kind(doorLeaf.js SPEC), scene 붙일 곳, x, y, z, rot }
   const prep = (f) => {
     const d = (doors[f.kind] ||= makeDoor(f.kind)); if (d.g.parent === f.scene) return d;
@@ -18,8 +18,9 @@ export function createShopDoor({ ren, camera }) {
   const hide = () => { if (cur) cur.g.visible = false; cur = null; dir = 0; k = 0; };
   return {
     prep,
-    open(f) { const d = prep(f); if (cur !== d) hide(); cur = d; dir = 1; d.g.visible = true; d.fade(1); playDoor(true, !!d.S.bell); },
-    close() { if (!cur || dir < 0) return; dir = -1; k = Math.min(1, k); playDoor(false); },
+    open(f, quiet = false) { // quiet = 소리 없이 (먼 문)
+       const d = prep(f); if (cur !== d) hide(); cur = d; dir = 1; d.g.visible = true; d.fade(1); hush = quiet; if (!hush) playDoor(true, !!d.S.bell); },
+    close() { if (!cur || dir < 0) return; dir = -1; k = Math.min(1, k); if (!hush) playDoor(false); },
     tick(dt) {
       if (!cur) return; dt = Math.min(0.1, dt); k = dir > 0 ? Math.min(1, k + dt / OPEN) : k - dt / SHUT; if (k <= 0 && dir < 0) { hide(); return; }
       cur.set(dir > 0 ? swing(k) : k * k * (3 - 2 * k));

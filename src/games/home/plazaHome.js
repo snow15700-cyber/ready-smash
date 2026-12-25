@@ -475,7 +475,7 @@ async function openShop(k, id) {
   shopBusy = false;
   if (!m) { v?.shopShut(); hud.toast('가게를 불러오지 못했어요. 다시 눌러 주세요', 2200); return; }
   if (view !== v || !ok()) { v?.shopShut(); return; } // 기다리는 동안 다른 곳으로 감
-  if (k === 'furn') { shop = m.closeFurnShop; m.openFurnShop(id, { onClose: () => { shop = null; } }); return; }
+  if (k === 'furn') { shop = m.closeFurnShop; v.storeBusy(true, id); m.openFurnShop(id, { onClose: (n) => { shop = null; v.storeBusy(false); if (n) v.storeThanks(); } }); return; } // 🐧 n = 산 개수 → 닫으면 고맙다고 함
   const knew = !!account.home, was = account.home?.house;
   shop = m.closeRealty;
   m.openRealty(id, {

@@ -283,7 +283,7 @@ async function onBuy() {
   const id = cur, r = await buyFurn(id);
   busy = false;
   if (r.status === 'ok') {
-    playUI('coin'); renderMe(); again = isPack(id) || isSurf(id) ? null : id;
+    playUI('coin'); renderMe(); bought++; again = isPack(id) || isSurf(id) ? null : id;
     hud.toast(isPack(id) ? `${PACKS[id].name} — 가구 ${PACKS[id].items.length}개가 들어왔어요!` : isSurf(id) ? `${surfById[id].kind === 'w' ? '🎨' : '🪵'} ${surfById[id].name}을(를) 샀어요! 모든 방에 쓸 수 있어요` : `🛋️ ${byId[id].name.replace(/ · .*/, '')}을(를) 샀어요! (가진 ${r.furn?.[id] || 1}개)`, 2600);
   } else if (r.status === 'coins') { hud.toast(`🪙 코인이 모자라요 (${fmt(r.price)}코인)`, 2200); if (account.player && Number.isFinite(r.coins)) account.player.coins = r.coins; }
   else if (r.status === 'had' && isSurf(id)) { hud.toast('🎨 이미 가지고 있어요', 2000); if (account.furn) account.furn.furn[id] = 1; }
@@ -312,9 +312,10 @@ function pick(id) {
   render();
 }
 
-let onShut = null; // 🏘️ 마을에서 열 때 (plazaHome.js)
+let onShut = null, bought = 0; // 🏘️ 마을에서 열 때 (plazaHome.js) onClose(이번에 산 개수)
 export function openFurnShop(id, { onClose = null } = {}) {
   if (!el) build();
+  if (!el.classList.contains('open')) bought = 0;
   onShut = onClose;
   if (el.classList.contains('open')) { if (id) { if (tabOf(id) !== tab) { tab = tabOf(id); fillList(); } pick(id); } return; } // 이미 열려 있으면 고르기만
   if (id && (isPack(id) || byId[id] || isSurf(id))) cur = id;
@@ -331,6 +332,6 @@ export function closeFurnShop() {
   if (!el?.classList.contains('open')) return;
   el.classList.remove('open');
   stopView();
-  const f = onShut; onShut = null; f?.();
+  const f = onShut; onShut = null; f?.(bought);
 }
 export const furnShopOpen = () => !!el?.classList.contains('open');

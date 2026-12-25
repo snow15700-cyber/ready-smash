@@ -11,6 +11,7 @@ import { FURN_PRICE, SURF_PRICE } from '../home/rules.js';
 import { WALLPAPERS, FLOORS as FLOOR_ITEMS } from '../home/surfaces.js';
 import { THEMES, FLOORS, DESK_ROOM } from './storeRooms.js';
 import { makeClerk } from './clerk.js';
+import { createKid, ownerThanks, talkBubble } from './kid.js';
 
 export const STORE_X = 7.5, STORE_Z = 5.7; // 안 크기 15 × 11.4m (12/25 사용자: 12 × 9에서 넓힘)
 export const STORE_SPEED = 4.2, FLOOR_DX = 40; // 걷기 m/s · 👥 소식에 실을 때 층마다 x에 더하는 거리 (층 번호를 따로 안 보냄)
@@ -169,7 +170,7 @@ export function createStore(o) {
       for (let i = 0; i < 9; i++) { const z = Z0 + dz * (i + 0.5), y = -dy * (i + 1); rbox(st, AISLE * 2, 0.06, dz + 0.04, wood, 0, y, z, 0.012); rbox(st, AISLE * 2, dy, 0.03, cream, 0, y + dy / 2, z - dz / 2, 0); }
       for (const s of [-1, 1]) { rbox(st, 0.05, WALL_H * 0.75, Z1 - Z0, toon(0xe9d9bd), s * (AISLE + 0.02), -WALL_H * 0.375, (Z0 + Z1) / 2, 0); newel(s * AISLE, Z0, Y); newel(s * AISLE, Z1, Y); rail(s * AISLE, Z0, Y + 0.95, Z1, Y + 0.95); for (let z = Z0 + 0.3; z < Z1 - 0.1; z += 0.3) post(s * AISLE, z, Y, 0.93); kit.blocks.push(s < 0 ? [-AISLE - 0.02, Z0, -AISLE + 0.02, Z1] : [AISLE - 0.02, Z0, AISLE + 0.02, Z1]); }
       rbox(st, AISLE * 2, 0.07, 0.07, wood2, 0, Y + 0.95, Z1, 0.03); for (let x = -0.7; x < 0.8; x += 0.35) post(x, Z1, Y, 0.93); kit.blocks.push([-AISLE, Z1 - 0.02, AISLE, Z1 + 0.02]);
-{ // 아래층은 그리지 않고 노란 빛만 (12/25 사용자): 아래로 갈수록 밝아지는 네 벽 + 바닥
+      { // 아래층은 그리지 않고 노란 빛만 (12/25 사용자): 아래로 갈수록 밝아지는 네 벽 + 바닥
         const H = WALL_H * 0.72, g = new THREE.BoxGeometry(AISLE * 2 - 0.02, H, Z1 - Z0 - 0.02), n = g.attributes.position, c = new Float32Array(n.count * 3), lo = new THREE.Color(0xffe0a0), hi = new THREE.Color(0xe9c78c); g.setIndex([...g.index.array].filter((_, i) => i < 12 || i >= 18)); // 윗면은 뺌
         for (let i = 0; i < n.count; i++) (n.getY(i) > 0 ? hi : lo).toArray(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3));
         const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })); m.position.set(0, -H / 2, (Z0 + Z1) / 2); m.userData.live = true; root.add(m); }
@@ -186,19 +187,29 @@ export function createStore(o) {
     for (const w of W) { const own = new Map(); for (const g of [w.w.mesh, w.w.mesh.userData.trim, ...w.base]) g?.traverse((m) => { if (!m.isMesh) return; const f = (mt) => { if (!own.has(mt)) { const c = mt.clone(); c.userData.op = mt.opacity; c.userData.tr = mt.transparent; own.set(mt, c); } return own.get(mt); }; m.material = Array.isArray(m.material) ? m.material.map(f) : f(m.material); }); w.mats = [...own.values()]; }
     const tags = items.filter((i) => i.key.startsWith('it:')).map((it) => ({ it, s: null, k: 0 }));
     root.traverse((m) => { if (m.isMesh && !m.material.transparent) m.receiveShadow = true; });
-    return { root, kit, items, ticks, walls: W, part, ceil, tags, clerk, rules: o.walkRules(kit), say(t, now) { if (!bub) return; bub.draw(t); bub.visible = true; bubT = now; }, bubTick(now) { if (bub?.visible && now - bubT > 3.6) bub.visible = false; } };
+    const rules = o.walkRules(kit), kid = createKid(n % 2 ? 0x3aa36b : 0xf2b632); { const p = rules.nearest(n ? -2.4 : 2.2, n ? -0.9 : 3.4); kid.put(p[0], p[1], PI); } root.add(kid.root); // 🐧 층마다 꼬마 펭귄 (1층 노란 나비넥타이 · 2층 초록)
+    return { root, kit, items, ticks, walls: W, kid, part, ceil, tags, clerk, rules, say(t, now) { if (!bub) return; bub.draw(t); bub.visible = true; bubT = now; }, bubTick(now) { if (bub?.visible && now - bubT > 3.6) bub.visible = false; } };
   }
 
   const dBox = (b, x, z) => hypot(max(b.min.x - x, 0, x - b.max.x), max(b.min.z - z, 0, z - b.max.z));
   const nearD = (it, x, z) => (it.nb ? hypot(max(it.nb[0] - x, 0, x - it.nb[2]), max(it.nb[1] - z, 0, z - it.nb[3])) : dBox(it.box, x, z));
   const seen = (it, x, z) => !cur.part.some((W) => o.segCross([x, z], [it.x + it.face[0] * 0.15, it.z + it.face[1] * 0.15], W.a, W.b)); // 칸막이 너머 것은 뺌
   const spot = (it) => { if (it.key === 'dn') return [0, (Z0 - STORE_Z) / 2]; if (it.key === 'up') return [0, Z1 + 0.55]; if (it.key === 'sx') return [0, STORE_Z - 0.45]; const hx = (it.box.max.x - it.box.min.x) / 2, hz = (it.box.max.z - it.box.min.z) / 2, d = abs(it.face[0]) * hx + abs(it.face[1]) * hz + 0.45; return cur.rules.nearest(it.x + it.face[0] * d, it.z + it.face[1] * d); }; // 그 앞에 서는 곳
+  // 🐧 꼬마가 자랑할 물건: 자세히 본 것 → 바로 앞의 것 → (이미 말했으면) 손 닿는 둘레의 것. 위아래로 걸린 견본·책상 위 액자도 차례가 옴
+  function talkOf(near, me) {
+    const T = cur.kid.told, it = cur.items.find((i) => i.key === near); if (asked && !busy) { const a = cur.items.find((i) => i.key === asked); if (a && !T.has(asked) && hypot(a.x - me.x, a.z - me.z) < 3) return a; asked = ''; }
+    if (!it || (it.key.startsWith('it:') && !T.has(it.key))) return it; let best = null, bd = 1.5; for (const q of cur.items) { if (!q.key.startsWith('it:') || T.has(q.key)) continue; const d = dBox(q.box, me.x, me.z); if (d < bd && seen(q, me.x, me.z)) { bd = d; best = q; } } return best || it;
+  }
   const pt = new THREE.Vector3(), floorY = new THREE.Plane(new THREE.Vector3(0, 1, 0), -Y);
-  let greetAt = -99, palAt = -99;
+  let greetAt = -99, palAt = -99, owe = 0, busy = false, asked = '', ty = null, tyT = 0; // owe = 주인이 '감사합니다' 할 때 (0 = 없음, -1 = 1층에 내려오면)
   const S = {
     scene, spot, floors: FLOORS, get at() { return at; }, get cur() { return cur; }, get rules() { return cur.rules; },
     build(n) { return (built[n] ||= build(n)); },
-    show(n) { S.build(n); if (cur) cur.root.visible = false; at = n; cur = built[n]; cur.root.visible = true; ground.position.y = n ? -3.4 : -0.3; dirty = true; return cur; },
+    show(n) { S.build(n); if (cur) cur.root.visible = false; at = n; cur = built[n]; cur.root.visible = true; ground.position.y = n ? -3.4 : -0.3; dirty = true; if (!n && owe < 0) owe = performance.now() / 1000 + 1.6; return cur; },
+    // 🐧 꼬마 펭귄 (kid.js): 가게에 새로 들어옴 · 창이 열린 동안 · 사고 창을 닫음 → 꼬마 '고맙시오' + 주인 '감사합니다'
+    visit() { owe = tyT = 0; busy = false; asked = ''; if (ty) ty.s.visible = false; for (const b of built) if (b) { b.kid.fresh(); if (b.kid.root.parent !== b.root) { b.kid.end(); b.root.add(b.kid.root); const p = b.rules.nearest(2.2, 3.4); b.kid.put(p[0], p[1], PI); } } },
+    busy(on, id) { busy = on; if (on) asked = id ? 'it:' + id : ''; }, // id = 자세히 본 물건 → 안 사고 닫으면 그 물건 자랑
+     thanks(now) { asked = ''; const t = cur.kid.thanks(!!cur.clerk); owe = cur.clerk ? now + t : -1; }, get kid() { return cur?.kid; },
     // 들어올 때 서는 곳 (from: 'door' 문 안쪽 · 'up' 아래층에서 올라옴 · 'dn' 위층에서 내려옴) → { x, z, yaw, look: 3인칭 카메라가 보는 쪽 } (2층은 뒤쪽 테마 방 두 칸이 바로 보이게)
     enterAt: (from) => (from === 'up' ? { x: 0, z: (Z0 - STORE_Z) / 2, yaw: PI, look: 0 } : from === 'dn' ? { x: 0, z: Z1 + 0.7, yaw: PI, look: 0 } : { x: 0, z: STORE_Z - 0.75, yaw: 0 }),
     hello(now) { if (!cur.clerk || now - greetAt < 60) return; greetAt = now; cur.clerk.tick(now, 0.016, null); cur.clerk.greet(); cur.say('어서 오세요! 천천히 보세요', now + 0.6); },
@@ -216,7 +227,10 @@ export function createStore(o) {
     item: (key) => cur.items.find((i) => i.key === key),
     // 누른 것: 가구·점원·계단·문이 바닥·벽보다 먼저 닿으면 그것, 아니면 바닥 [x, z]
     hit(ray) { let best = null, bd = 1e9; for (const it of cur.items) { if (it.flat || (it.wall && it.wall.k < 0.6)) continue; const p = ray.intersectBox(it.box, pt); if (!p) continue; const d = p.distanceTo(ray.origin); if (d < bd) { bd = d; best = it; } } const f = ray.intersectPlane(floorY, pt); if (best && (!f || f.distanceTo(ray.origin) > bd - 0.02)) return { it: best }; return f ? { at: [f.x, f.z] } : null; },
-    tick(now, dt, me, cp, fp, near) {
+    tick(now, dt, me, cp, fp, near, cam) {
+      if (owe > 0 && now >= owe && cur.clerk && !busy) { owe = 0; cur.clerk.greet(); ty ||= talkBubble(); scene.add(ty.s); ty.set((cam && ty.pin(cam, pt.copy(cur.clerk.group.position).setY(1.45)) ? '주인 펭귄: ' : '') + ownerThanks()); tyT = 4.6; } // 주인이 화면 밖이면 그쪽 가장자리에 뜸
+      if (tyT > 0 && cam) { tyT -= dt; if (tyT <= 0 || !cur.clerk) { tyT = 0; ty.s.visible = false; } else { ty.pin(cam, pt.copy(cur.clerk.group.position).setY(1.45)); ty.fit(cam, dt); } }
+      if (cam && cur.kid.root.parent === cur.root) cur.kid.tick(now, dt, me, cam, cur.rules, talkOf(near, me), busy);
       for (const f of cur.ticks) f(now); cur.clerk?.tick(now, dt, me); cur.bubTick(now); cur.ceil.visible = fp > 0.55;
       const c = [cp.x, cp.z], m = [me.x, me.z];
       for (const W of cur.walls) {
@@ -229,7 +243,7 @@ export function createStore(o) {
     },
     draw(ren, camera, hide) { if (dirty) { dirty = false; sun.shadow.needsUpdate = true; const v = hide.map((h) => h.visible); hide.forEach((h) => { h.visible = false; }); const fl = cur.walls.map((w) => w.w.mesh.castShadow); for (const w of cur.walls) if (w.out) { w.w.mesh.castShadow = false; w.w.mesh.userData.trim?.traverse((q) => { q.castShadow = false; }); } ren.render(scene, camera); cur.walls.forEach((w, i) => { w.w.mesh.castShadow = fl[i]; }); hide.forEach((h, i) => { h.visible = v[i]; }); } ren.render(scene, camera); },
     redraw() { dirty = true; },
-    dispose() { for (const b of built) { if (!b) continue; b.clerk?.dispose(); b.root.traverse((m) => { m.geometry?.dispose?.(); for (const mt of [].concat(m.material || [])) if (!mt.isMeshToonMaterial) { mt.map?.dispose(); mt.dispose(); } }); for (const w of b.walls) w.mats.forEach((q) => q.dispose()); } sun.shadow.map?.dispose(); built.length = 0; cur = null; },
+    dispose() { for (const b of built) { if (!b) continue; b.clerk?.dispose(); b.kid.dispose(); b.root.traverse((m) => { m.geometry?.dispose?.(); for (const mt of [].concat(m.material || [])) if (!mt.isMeshToonMaterial) { mt.map?.dispose(); mt.dispose(); } }); for (const w of b.walls) w.mats.forEach((q) => q.dispose()); } sun.shadow.map?.dispose(); ty?.dispose(); built.length = 0; cur = null; },
   };
   return S;
 }
