@@ -79,12 +79,11 @@ function close(msg = '🏓 광장으로 돌아왔어요') {
 addEventListener('message', (e) => {
   if (e.origin === location.origin && e.data?.smash === 'until09-back') close(e.data.why === 'rm' ? '⚡ 빠른 매치로 탁구대에 왔어요 · 출근길은 기록 없이 끝났어요' : undefined); // why 'rm' = 랜덤 매칭 GO (ui/plaza.js rmPlace)
 });
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const lateOff = (now) => { late?.dispose(now); late = null; setTimeout(() => { if (!late) document.body.classList.remove('trip-on'); }, cover ? 360 : 0); }; // 덮개가 다 나타난 뒤에 광장 단추를 되돌림
 async function go() {
   if (cover || late) return;
   const view = plazaApi.view, was = plazaApi.pos?.();
-  let lib = lateMod; if (calm() || !view) lib = null; else if (!lib) try { lib = await Promise.race([loadLate(), new Promise((r) => setTimeout(r, 1200))]); } catch (e) { console.warn('[출근길] 연출', e); }
+  let lib = lateMod; if (!view) lib = null; else if (!lib) try { lib = await Promise.race([loadLate(), new Promise((r) => setTimeout(r, 1200))]); } catch (e) { console.warn('[출근길] 연출', e); }
   if (cover || late || plazaApi.busy?.() || document.body.classList.contains('home-on')) return;
   const p = plazaApi.pos?.(); if (was && p && Math.hypot(p[0] - was[0], p[1] - was[1]) > 1.5) return; // 기다리는 사이 다른 데로 감
   if (!lib || document.hidden) { hud.toast('🚗 출근길로 출발! 09시까지 출근하세요', 1200); open(); return; }
@@ -321,7 +320,7 @@ registerAddon({
   clean: (v) => (v === 1 ? 1 : null),
   msgKind: 'cm', // 53: 광장 소식 (처음 클리어 · 무한 신기록)
   onMsg: onNews,
-  spots: { parking: () => { if (!calm()) loadLate().catch(() => {}); plazaApi.walkNear(PARKING.gate, go); } }, // 걸어가는 동안 연출 코드를 받아 둠
+  spots: { parking: () => { loadLate().catch(() => {}); plazaApi.walkNear(PARKING.gate, go); } }, // 걸어가는 동안 연출 코드를 받아 둠
   takesOver: () => !!late, noWalk: () => !!late,
   yieldTo: () => { if (!late) return; late.cut(); close(''); }, // ⚡ 연출 중에 빠른 매치가 잡힘 → 09시를 안 열고 경기로
   frame,

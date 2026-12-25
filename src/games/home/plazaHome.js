@@ -691,25 +691,22 @@ function villClose(quiet = false) {
   if (mode === 'model' || mode === 'walk') plazaApi.chat?.setHost(null);
   plazaApi.sendInfo?.();
 }
-// 🎬 가게 문·우리 집 현관·가구점 계단 (cutscene.md): 5분 안에 같은 쪽으로 또 지나가면 절반 길이 · '움직임 줄이기'면 짧은 남색 막 그대로
+// 🎬 가게 문·우리 집 현관·가구점 계단 (cutscene.md): 5분 안에 같은 쪽으로 또 지나가면 절반 길이 · 기기의 '애니메이션 끄기' 설정은 따르지 않음(12/25 사용자 확정)
 const DOOR_AGAIN = 5 * 60000, doorSeen = {};
 const LIGHT = { store: 'warm', in: 'warm', 'store-out': 'snow', out: 'snow', up: 'soft', dn: 'soft' }; // 화면을 덮는 빛 (home.css .hm-fade)
-const cutWay = () => !matchMedia('(prefers-reduced-motion: reduce)').matches;
 async function swapDoor(way) {
   if (swapping || moving || !view || !inHome || view.deco.editing) return;
   closePhoto();
   swapping = true;
   const v = view, fade = cover.querySelector('.hm-fade'); let hello = false;
-  const cut = cutWay(), q = cut && performance.now() - (doorSeen[way] ?? -1e9) < DOOR_AGAIN ? 0.5 : 1; let why = '', ok = true;
+  const q = performance.now() - (doorSeen[way] ?? -1e9) < DOOR_AGAIN ? 0.5 : 1; let why = '', ok = true;
   const lit = (ms, on) => { fade.style.transitionDuration = ms + 'ms'; fade.classList.toggle('on', on); };
   fade.className = 'hm-fade'; fade.style.transitionDuration = '';
-  if (cut) {
-    doorSeen[way] = performance.now(); fade.classList.add(LIGHT[way]); cover.classList.add('door-cut');
-    why = await v.doorGone(way, { q, light: (ms) => lit(ms, true) });
-    if (why === 'far') { lit(240, true); await wait(260); why = 'done'; } // 문에서 먼 곳에서 단추를 누름
-    else if (why === 'skip' || why === 'late') { lit(120, true); await wait(130); }
-  } else { fade.classList.add('on'); await wait(280); }
-  if (view === v && !(cut && moving)) { // moving = ⚡ 연출 도중 빠른 매치가 화면을 가져감
+  doorSeen[way] = performance.now(); fade.classList.add(LIGHT[way]); cover.classList.add('door-cut');
+  why = await v.doorGone(way, { q, light: (ms) => lit(ms, true) });
+  if (why === 'far') { lit(240, true); await wait(260); why = 'done'; } // 문에서 먼 곳에서 단추를 누름
+  else if (why === 'skip' || why === 'late') { lit(120, true); await wait(130); }
+  if (view === v && !moving) { // moving = ⚡ 연출 도중 빠른 매치가 화면을 가져감
     if (way === 'store') { if (await v.goStore()) { villClose(true); villOpen(); hello = true; } else if (view === v && !moving) { ok = false; hud.toast('가구점을 불러오지 못했어요. 다시 눌러 주세요', 2200); } }
     else if (way === 'up' || way === 'dn') ok = await v.storeFloor(way === 'up' ? 1 : -1);
     else if (way === 'store-out') { if (v.leaveStore()) { villClose(true); villOpen(); } }
@@ -717,12 +714,10 @@ async function swapDoor(way) {
     outUI();
     for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r)); // 처음 나갈 때 그림 준비를 막 뒤에서
   }
-  if (cut) {
-    const play = why === 'done' && ok && view === v && !moving, come = play ? v.doorCome(way, { q }) : v.doorEnd();
-    lit(play ? 340 * q : 160, false); if (hello && view === v) { v.storeHello(); hello = false; }
-    await come; cover.classList.remove('door-cut');
-  } else fade.classList.remove('on');
-  swapping = false; if (hello && view === v) v.storeHello();
+  const play = why === 'done' && ok && view === v && !moving, come = play ? v.doorCome(way, { q }) : v.doorEnd();
+  lit(play ? 340 * q : 160, false); if (hello && view === v) v.storeHello();
+  await come; cover.classList.remove('door-cut');
+  swapping = false;
 }
 const sendAway = () => link?.send({ k: 'away' });
 addEventListener('keydown', (e) => {

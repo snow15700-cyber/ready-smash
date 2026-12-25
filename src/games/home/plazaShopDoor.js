@@ -14,7 +14,7 @@ export const prepDoor = (id) => (req ||= import('../village/shopDoor.js').then((
 export const doorReady = () => Promise.race([req, new Promise((r) => setTimeout(r, 700))]); // 창보다 문짝이 늦게 오면 잠깐 기다림 (안 와도 창은 뜸)
 // 문 열기 → 창 쪽에 넘길 것 { pop(창), lag } · 문에서 멀거나 아직 못 불러왔으면 null (창만 바로 뜸)
 export function openDoor(id) {
-  const f = doors && plazaApi.view?.root.visible && spot(id), p = plazaApi.pos(); if (!f || mod.calm() || Math.hypot(p[0] - f.x, p[1] - f.z) > 7) return null;
+  const f = doors && plazaApi.view?.root.visible && spot(id), p = plazaApi.pos(); if (!f || Math.hypot(p[0] - f.x, p[1] - f.z) > 7) return null;
   const at = doors.open(f); return { pop: (el) => mod.popFrom(el, at), lag: mod.POP_MS };
 }
 export const closeDoor = () => doors?.close();
