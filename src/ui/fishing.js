@@ -27,6 +27,8 @@ import { curScreen } from './screen.js';
 import { renderMe } from './login.js';
 import { $, IS_MOBILE, myNick, world } from './state.js';
 import { paintSoundBtns } from './soundBtn.js';
+import { plazaPlace } from './placeNames.js';
+import { QUIET } from './quietHud.js';
 import { setVolLevel, volume } from '../volume.js';
 import { initAudio, playUI } from '../audio.js';
 import { watchIcons } from '../emojiIcons.js';
@@ -60,6 +62,8 @@ root.innerHTML = `
   <div id="fish-chat" class="pz-chat fish-chat hidden"><button id="fish-say" class="pz-say" type="button" title="채팅 · 감정표현">💬<span class="t"> 채팅</span></button></div>`;
 ($('lobby') || document.body).appendChild(root);
 paintSoundBtns(); // 🔊 단추 그림 (soundBtn.js)
+const QH = QUIET; // 🌙 조용한 모양 (design.md 4-3장): 이모지 없이 글자만
+if (QH) { $('fish-start').textContent = '바다를 누르면 낚시해요'; $('fish-cats').textContent = '고양이'; $('fish-sync').textContent = '박자 맞추기'; $('fish-dex').textContent = '도감'; }
 const hudCv = $('fish-hud'), hg = hudCv.getContext('2d');
 const css = document.createElement('style');
 css.textContent = `
@@ -125,7 +129,7 @@ function bagBtn() {
   $('fish-cats').classList.toggle('hidden', !account.loggedIn || !Array.isArray(b)); // 🐱 내 고양이 (cats.md 3c, 35 전 서버면 숨김)
   if (!Array.isArray(b)) return;
   const n = b.reduce((a, x) => a + x.n, 0);
-  el.textContent = `🎒 가방 ${n}/30`;
+  el.textContent = `${QH ? '' : '🎒 '}가방 ${n}/30`;
   el.classList.toggle('full', n >= 30); // 꽉 참 = 주황 (이제 잡으면 저절로 도매가로 팔림)
 }
 $('fish-cats').addEventListener('click', async (e) => {
@@ -252,7 +256,8 @@ function arrive(p) {
   F.arrive(p[0], p[1], f?.yaw ?? Math.PI, first);
   const genre = standGenre(p[0], p[1]); // 13-3 ⑤ 선 자리 = 장르
   mod.TUNE.genre = genre;
-  $('fish-genre').textContent = `${GENRE_LABEL[genre]} 자리`;
+  if (QH) { const g = $('fish-genre'); g.textContent = plazaPlace(p[0], p[1]); g.dataset.g = genre === 'off' ? '' : `${GENRE_LABEL[genre].replace(/^\P{L}+/u, '')} 자리`; } // 큰 글자 = 서 있는 구역, 장르는 아래 줄(hud.js)
+  else $('fish-genre').textContent = `${GENRE_LABEL[genre]} 자리`;
   $('fish-genre').classList.remove('hidden');
 }
 // 낚시 화면 안에서 다른 자리로 걷기 시작: 광장 캐릭터가 낚시 캐릭터 자리에서 이어받음
@@ -262,7 +267,7 @@ function walkOn() {
   if (f) f.yaw = F.me.group.rotation.y;
   walk = true;
   F.follow(F.S.standX, F.S.standZ, castHeading(goal.x, goal.z));
-  $('fish-genre').classList.add('hidden');
+  if (!QH) $('fish-genre').classList.add('hidden');
 }
 // '🌊 바다를 톡…' 단추를 직접 누르면: 서 있는 곳에서 바로 (휴대폰에서 바다가 화면에 안 보일 때도)
 function start() {
@@ -596,7 +601,7 @@ function frame(now, p, walking) {
   startBtn.classList.toggle('hidden', !can);
   if (can) {
     const t = goal ? '🎣 낚시하러 가는 중… · 땅을 누르면 취소' : `🌊 바다를 톡 누르면 낚시해요 · ${GENRE_LABEL[standGenre(p[0], p[1])]}`; // 13-3 ⑤ 이 자리 장르
-    if (startBtn.dataset.t !== t) { startBtn.dataset.t = t; startBtn.textContent = t; startBtn.classList.toggle('going', !!goal); } // 글 속 이모지는 선 아이콘으로 바뀌므로(emojiIcons.js) 마지막 글을 따로 기억
+    if (startBtn.dataset.t !== t) { startBtn.dataset.t = t; startBtn.textContent = QH ? t.replace(/\p{Extended_Pictographic}\uFE0F?\s*/gu, '').trim() : t; startBtn.classList.toggle('going', !!goal); } // 글 속 이모지는 선 아이콘으로 바뀌므로(emojiIcons.js) 마지막 글을 따로 기억
   }
   if (can && !mod) loadFish(); // 판에 들어서면 미리 불러 둠
   ringFrame(now);

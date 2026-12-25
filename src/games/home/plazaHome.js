@@ -50,6 +50,7 @@ import { crossArrive, crossCover } from '../village/crossing.js';
 import { STORM_IN, stormHtml, stormShut, stormText, stormOpen, stormOff } from '../village/stormScreen.js';
 import { FAR_ON, farGate } from '../village/farVillage.js';
 import { PARK_BY, PARK_TABLE } from '../village/map.js';
+import { villagePlace } from '../village/placeName.js';
 import { createShelterPlay } from '../village/shelterPlay.js';
 import { isVt, vtN, vtOf } from '../../tableIds.js';
 import { farLights } from '../village/farLights.js';
@@ -1789,7 +1790,7 @@ registerAddon({ id: 'homeDoorRule', key: 'hdr', state: () => (inHome && mode ===
 // 🏘️ 마을 자리 (⚠️ 칸 이름 'vl' 바꾸지 않기): 내 집에 있는 동안 '마을 번호:땅'
 registerAddon({ id: 'homeSpot', key: 'vl', state: () => (inHome && mode === 'own' ? spotKey(spot) : null), clean: cleanSpot });
 // 🏘️ 마을 바깥에 나와 있음 (⚠️ 칸 이름 'vo' 바꾸지 않기)
-registerAddon({ id: 'homeOut', key: 'vo', state: () => (inHome && vill ? (view?.inStore() ? 2 : 1) : null), clean: (v) => (v === 1 || v === 2 ? v : null) }); // 1 마을 · 2 가구점 안
+registerAddon({ id: 'homeOut', key: 'vo', state: () => (inHome && vill ? (view?.inStore() ? 2 : 1) : null), clean: (v) => (v === 1 || v === 2 ? v : null), where: () => { const p = view?.isOut() && view.myPos(); return p ? villagePlace(p.x, p.z, layNow, account.loggedIn ? myNick() : '') : ''; } }); // where = 📍 왼쪽 위 곳 이름(quietHud.js) · 1 마을 · 2 가구점 안
 // 👀 쉼터 경기를 관전 중 (⚠️ 칸 이름 'wt' 바꾸지 않기): 그 탁구대 번호 — 같은 번호끼리만 경기장 안에서 서로 보임
 registerAddon({ id: 'shelterWatch', key: 'wt', state: () => plazaApi.watching?.() || null, clean: (v) => (isVt(v) ? v : null) });
 // 👥 광장 사람 목록에서 '🏠 집에 있음' 줄 — 문 규칙대로 버튼 (초대받았으면 5분 동안 잠금·두드리기 없이)

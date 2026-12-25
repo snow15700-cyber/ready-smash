@@ -1,10 +1,13 @@
 // 리듬 '타이밍 원' 그리기 (2D 캔버스) — 혼자 낚시 줄다리기(hud.js)와 🐋 대어잡이(bigfish/hud.js)가 같이 씀
 // 약속(fishing/catch.md 4-4): 가운데 고정된 기본 원에, 줄어드는 원이 닿을 때 누르기. 모양을 바꾸면 두 게임이 같이 바뀜.
 const JUA = (px) => `${Math.round(px)}px Jua, 'Pretendard Variable', sans-serif`;
+// 🌙 조용한 모양 (design.md 0장·4-3장): 광장 PC에서 연 낚시만 (대어잡이는 다른 페이지라 예전 모양 그대로)
+export const quiet = () => document.documentElement.classList.contains('quiet-hud');
+export const SERIF = (px) => `700 ${Math.round(px)}px 'Gowun Batang', Batang, serif`;
 
 // 글자 + 진한 테두리 (의성어·판정 글자)
-export function outText(g, txt, x, y, px, col, lw = 6) {
-  g.font = JUA(px); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+export function outText(g, txt, x, y, px, col, lw = 6, font = '') {
+  g.font = font || (quiet() ? `900 ${Math.round(px * 0.94)}px 'Pretendard Variable', system-ui, sans-serif` : JUA(px)); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
   g.lineWidth = lw; g.strokeStyle = 'rgba(10,25,45,.75)'; g.strokeText(txt, x, y);
   g.fillStyle = col; g.fillText(txt, x, y);
 }

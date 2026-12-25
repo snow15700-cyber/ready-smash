@@ -1,0 +1,40 @@
+/* 🌙 조용한 낚시 화면 (docs/dev/design.md 4-3장, 12/25) — 광장 PC만. 캔버스에 그리는 글·게이지·결과 카드는 src/games/fishing/hud.js(quiet())
+   왼쪽 위 = 자리 이름 + 잡은 수 + 빠른 매치 / 오른쪽 위 = 글자 단추 / 가운데 아래 = 안내 글 / 오른쪽 아래 = 찌 확대 창 / 왼쪽 아래 = 채팅 */
+html.quiet-hud:not(#q) {
+  .fish-ui::before { content: ''; position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .8s;
+    background: linear-gradient(#1e162894, #1e162800 170px), linear-gradient(0deg, #1e1628a6, #1e162800 190px); }
+  .fishing-on .fish-ui::before { opacity: 1; }
+
+  #fish-ui .fish-genre { zoom: var(--qh-s); left: 54px; top: 46px; height: auto; padding: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+    font: 700 39px/1.15 var(--qw-serif); letter-spacing: -.01em; color: var(--qh-c); text-shadow: var(--qh-sh); }
+  .fish-genre .ic { display: none; }
+
+  #fish-ui .fish-bar { zoom: var(--qh-s); right: 54px; top: 50px; gap: 30px; align-items: center; }
+  #fish-ui .fish-start { zoom: var(--qh-s); bottom: 150px; height: 46px; font-size: 19px; }
+
+  .fish-bar button { height: auto; padding: 0; border-radius: 0; background: none !important; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+    font-size: 22px; line-height: 1.4; font-weight: 400; color: var(--qh-c); text-shadow: var(--qh-sh); font-variant-numeric: tabular-nums; }
+  .fish-bar button:hover { color: #fff3d8; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 7px; }
+  .fish-bar #fish-bag.full { color: var(--qh-gold); }
+  .fish-bar #fish-stop { font-weight: 600; color: #fff3d8; }
+  .fish-bar #fish-snd .ic { width: 24px; height: 24px; filter: drop-shadow(0 1px 3px #0009); }
+
+  .lobby #fish-ui .fish-chat { zoom: var(--qh-s); left: 54px; bottom: 44px; gap: 16px; }
+  .lobby #fish-ui .fish-chat .pz-say { height: auto; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+    font-size: 22px; font-weight: 400; color: var(--qh-c); text-shadow: var(--qh-sh); }
+  .lobby #fish-ui .fish-chat .pz-say:hover { color: #fff3d8; }
+  .fishing-on #lobby > #pz-log-wrap { left: calc(54px * var(--qh-s) / var(--ui-scale)); bottom: calc(92px * var(--qh-s) / var(--ui-scale)); }
+}
+/* ⚡ 빠른 매치 판: 잡은 수 아래에 글자만 */
+html.qh-fish #qm { zoom: var(--qh-s) !important; left: 54px; top: 142px; width: auto; max-width: 460px; color: var(--qh-c); }
+html.qh-fish #qm.pz-glow .qm-go { color: var(--qh-gold); }
+html.qh-fish #qm .qm-board { align-items: flex-start; }
+html.qh-fish #qm .qm-menu { align-items: flex-start; }
+html.qh-fish #qm .qm-board .qm-head { display: block; min-height: 0; padding: 0; border: 0; background: none !important; box-shadow: none !important; font-size: 22px; font-weight: 400; color: var(--qh-c); text-shadow: var(--qh-sh); }
+html.qh-fish #qm :is(.qm-head .ic, .qm-hd) { display: none; }
+html.qh-fish #qm .qm-go { height: auto; padding: 0; border: 0 !important; border-radius: 0; background: none !important; box-shadow: none !important; font: inherit; color: inherit; }
+html.qh-fish #qm .qm-go:hover { filter: none; color: #fff3d8; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 7px; }
+html.qh-fish #qm :is(.qm-line, .qm-ask, .qm-li) { justify-content: flex-start; }
+html.qh-fish #qm .qm-board .qm-close { display: block; width: auto; height: auto; padding: 6px 0 0; border: 0 !important; border-radius: 0; background: none !important; box-shadow: none !important; font-size: 0; }
+html.qh-fish #qm .qm-board .qm-close::after { content: '닫기'; font-size: 20px; color: #c9bda9; text-shadow: var(--qh-sh); }
+html.qh-fish #rm { --rm-left: 54px !important; --rm-top: 142px !important; }

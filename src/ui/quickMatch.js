@@ -218,7 +218,7 @@ function headHtml(list) {
   const hd = qm.join ? '참가했어요 · 시작되기 전까지 하던 일을 계속 할 수 있어요'
     : qm.mine ? '모집 중 · 하던 일을 계속 해도 돼요'
       : others ? `<b>${others}개</b> 모집 중 · 참가해도 하던 일 계속 OK` : '같이 할 사람을 모아 보세요';
-  return `<div class="qm-head">${qm.mine ? '' : '<button class="qm-go" data-a="open" type="button">⚡ 빠른 매치</button>'}<span class="qm-hd">${hd}</span></div>`;
+  return `<div class="qm-head">${qm.mine ? '' : '<button class="qm-go" data-a="open" type="button">' + (document.documentElement.classList.contains('quiet-hud') ? '' : '⚡ ') + '빠른 매치</button>'}<span class="qm-hd">${hd}</span></div>`;
 }
 function mineHtml(r) {
   const k = KINDS[r.k], full = r.people.length >= k.max;
