@@ -10,7 +10,7 @@ const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const lobbyLookAt = new THREE.Vector3(0, 1.3, 0);   // 로비 카메라가 마지막으로 보던 곳 (출발 연출 시작점)
 const SHOTS = [
     { dur: 7, pose(p) { const a = -0.55 + p * 0.5, r = 8.2; return [V3(Math.sin(a) * r, 2.1 + p * 0.4, -Math.cos(a) * r), V3(0, 1.3, 0)]; } },          // 앞쪽 3/4 로우앵글
-    { dur: 6, pose(p) { const m = PetKit.mountPoint(), mx = m.x || 0, y = m.y + 0.55, a = -0.5 + p * 0.6, r = m.puller ? 3.8 : 3.0;                         // 반려동물 클로즈업 (루돌프는 앞쪽 위, 나머지는 뒤쪽 위)
+    { dur: 6, pose(p) { const m = PetKit.mountPoint(), mx = m.x || 0, y = m.y + 0.55, a = (m.win ? 0.7 : -0.5) + p * 0.6, r = m.puller ? 3.8 : 3.0;                         // 반려동물 클로즈업 (루돌프는 앞쪽 위, 나머지는 뒤쪽 위)
         return [V3(mx + Math.sin(a) * r + 0.4, y + 0.7, m.z + (m.puller ? -Math.cos(a) : Math.cos(a)) * r), V3(mx, y, m.z)]; } },
     { dur: 7, pose(p) { return [V3(7.2, 1.4, 2.6 - p * 5.2), V3(0, 1.1, 0.8 - p * 1.6)]; } },                                                                // 옆에서 나란히
     { dur: 6, pose(p) { const a = 0.35 - p * 0.7; return [V3(Math.sin(a) * 10, 6.5 - p * 1.2, 9.5), V3(0, 0.8, -6)]; } }                                    // 뒤쪽 하이앵글
@@ -18,6 +18,7 @@ const SHOTS = [
 const BLEND = 1.4;
 const easeIO = x => x * x * (3 - 2 * x);
 const clamp01 = x => Math.max(0, Math.min(1, x));
+const clampTo = (x, a, b) => Math.max(a, Math.min(b, x));
 function lobbyCut(i, glance) { shotIdx = i; shotT = 0; if (glance) glanceT0 = lobbyT - 5.6; }
 
 function refreshLobbyCar(force) {
@@ -67,10 +68,15 @@ function updateLobby(dt) {
     const pet = PetKit.current;
     if (pet && !pet.def.puller) {
         const m = PetKit.mountPoint();
-        const want = Math.atan2(pos.x - (m.x || 0), pos.z - m.z) - (pet.def.faceSign > 0 ? 0 : Math.PI);
-        const cyc = ((lobbyT - glanceT0) % 9 + 9) % 9;
-        const g = easeIO(clamp01((cyc - 6) / 0.6)) * (1 - easeIO(clamp01((cyc - 8.1) / 0.6)));
-        const target = Math.atan2(Math.sin(want), Math.cos(want)) * g;
+        const toCam = Math.atan2(pos.x - (m.x || 0), pos.z - m.z);
+        let target;
+        if (m.win) target = PetKit.turn(clampTo(toCam < -Math.PI / 2 ? toCam + 2 * Math.PI : toCam, -0.2, 3.4));   // 창밖으로 얼굴을 내밀면 늘 카메라를 봄 (차 안쪽으로는 안 돌림)
+        else {
+            const want = toCam - (pet.def.faceSign > 0 ? 0 : Math.PI);
+            const cyc = ((lobbyT - glanceT0) % 9 + 9) % 9;
+            const g = easeIO(clamp01((cyc - 6) / 0.6)) * (1 - easeIO(clamp01((cyc - 8.1) / 0.6)));
+            target = Math.atan2(Math.sin(want), Math.cos(want)) * g;
+        }
         pet.holder.rotation.y += (target - pet.holder.rotation.y) * Math.min(1, dt * 3);
     }
     camera.position.copy(pos).add(car.position);

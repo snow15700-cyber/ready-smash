@@ -419,13 +419,23 @@ return { group: g, tie: { parent: head, type: 'head', y: 0.09, z: 0.0, r: 0.135,
     // 차종별 탑승 자리 (방석 바닥 높이 · 앞뒤 위치 · 좌우 x · seat = 오픈카 조수석/썰매 선물 위). 오픈카는 운전자 옆 조수석 (12/7 사용자 확정, driver.md)
     const MOUNT = {
         roadster: { x: 0.46, y: 1.245, z: 0.58, seat: 1 },
-        santafe:  { y: 2.70, z: 0.90 },
-        pony:     { y: 2.00, z: 0.45 },
-        sonata:   { y: 1.35, z: 0.35 },
-        grandeur: { y: 1.83, z: 0.15 },
+        // 🐾 지붕 있는 차 = 조수석에서 창밖으로 얼굴 (12/25 사용자 확정, driver.md): x = 옆 창 자리(강화한 차는 27-tuned-car.js가 다시 잼) · y = 창틀 높이
+        santafe:  { win: 1, x: 1.16, y: 1.55, z: 0.07 },
+        pony:     { win: 1, x: 0.90, y: 1.10, z: 0.52 },
+        sonata:   { win: 1, x: 0.90, y: 0.80, z: 0.52 },
+        grandeur: { win: 1, x: 1.02, y: 1.12, z: 0.17 },
         sleigh:   { x: 0.42, y: 1.38, z: 1.18, seat: 1 }
     };
     // 🦌 루돌프가 앞에서 끌 때 차종별 연결 위치 (rudZ = 루돌프 중심 z, frontZ/frontY/frontX = 차 앞범퍼·썰매 앞 고삐 연결점)
+    // 창밖으로 내밀 때 크기 k · 창틀 아래로 묻히는 깊이 d (얼굴이 창틀 바로 위에 오게)
+    const WIN = { corgi: { k: 0.86, d: 0.375 }, cat: { k: 1.19, d: 0.125 }, hamster: { k: 0.97, d: 0.065 }, rabbit: { k: 0.845, d: 0.375 }, parrot: { k: 0.98, d: 0.20 }, turtle: { k: 1.09, d: -0.015 } };
+    const LOOK_ME = 0.39;   // 달릴 때 = 뒤에 있는 나를 돌아봄(사용자 확정). 0 = 뒤, π/2 = 오른쪽, π = 앞
+    // 창틀 아래 몸은 잘라 냄 (문을 안 뚫게). 차가 뛰거나 부딪혀 돌면 자르는 면도 같이 움직임
+    const winPlane = new THREE.Plane(), winLocal = new THREE.Plane(), WIN_CLIP = [winPlane];
+    function clipPet(c, on) {
+        c.root.traverse(o => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.clippingPlanes = on ? WIN_CLIP : null; }); });
+        if (on) renderer.localClippingEnabled = true;
+    }
     const PULL_MOUNT = {
         sleigh:   { rudZ: -2.02, frontZ: -0.82, frontY: 0.78, frontX: 0.66 },
         roadster: { rudZ: -3.38, frontZ: -2.18, frontY: 0.58, frontX: 0.68 },
@@ -452,7 +462,7 @@ return { group: g, tie: { parent: head, type: 'head', y: 0.09, z: 0.0, r: 0.135,
         return (reinsCache[carModel] = g);
     }
     const cache = {};
-    let cur = null, model = 'roadster';
+    let cur = null, model = 'roadster', seat = null, ride = null;   // seat = 지금 앉은 자리 · ride = 탄 차
     function get(id) {
         if (cache[id]) return cache[id];
         const def = PETS.find(p => p.id === id) || PETS[0];
@@ -480,6 +490,8 @@ return { group: g, tie: { parent: head, type: 'head', y: 0.09, z: 0.0, r: 0.135,
             model = carModel;
             if (carMesh && carMesh.userData) delete carMesh.userData._sleighRig;
             if (cur && cur.root.parent) cur.root.parent.remove(cur.root);
+            if (cur && seat && seat.win) { clipPet(cur, false); cur.root.rotation.z = 0; if (cur.base) cur.base.visible = true; }
+            seat = null; ride = carMesh;
             if (!id) { cur = null; return null; }   // 반려동물 없이
             cur = get(id);
             if (cur.def.puller) {
@@ -494,6 +506,16 @@ return { group: g, tie: { parent: head, type: 'head', y: 0.09, z: 0.0, r: 0.135,
                 return cur;
             }
             const mt = MOUNT[carModel] || MOUNT.pony;
+            seat = mt;
+            if (mt.win) {
+                const w = WIN[cur.id] || WIN.corgi;
+                seat = Object.assign({}, mt, carMesh.userData.petWin);   // petWin = 강화한 차의 옆 창 자리
+                cur.root.position.set(seat.x - 0.09, seat.y - w.d, seat.z); cur.root.rotation.z = -0.2; cur.root.scale.setScalar(w.k);
+                cur.base.visible = false; cur.holder.scale.setScalar(1); cur.holder.position.y = 0;
+                clipPet(cur, true); winLocal.setComponents(0, 1, 0, -seat.y); winPlane.copy(winLocal);
+                carMesh.add(cur.root); cur.holder.rotation.y = this.turn(LOOK_ME);
+                return cur;
+            }
             // 오픈카 조수석: 가죽 시트 크기에 방석·찻잔을 맞춰 등받이를 안 뚫게, 지붕 차는 원래 크기(1)로 복원
             if (mt.seat) {
                 if (cur.def.prop) {   // 햄스터 찻잔
@@ -504,7 +526,7 @@ return { group: g, tie: { parent: head, type: 'head', y: 0.09, z: 0.0, r: 0.135,
                     cur.root.scale.setScalar(1); cur.base.scale.set(0.60, 1.05, 0.60); cur.holder.scale.setScalar(0.80); cur.holder.position.y = 0.18;
                 }
             } else {
-                cur.root.position.set(mt.x || 0, carMesh.userData.petY || mt.y, mt.z);   // petY = 강화해서 낮아진 지붕 (27-tuned-car.js)
+                cur.root.position.set(mt.x || 0, mt.y, mt.z);
                 cur.root.scale.setScalar(1); cur.base.scale.setScalar(1); cur.holder.scale.setScalar(1); cur.holder.position.y = cur.def.holderY ?? 0.17;
             }
             cur.holder.rotation.y = 0;
@@ -516,13 +538,17 @@ return { group: g, tie: { parent: head, type: 'head', y: 0.09, z: 0.0, r: 0.135,
                 const pm = PULL_MOUNT[model] || PULL_MOUNT.pony;
                 return { x: 0, y: 0.55, z: pm.rudZ, puller: true };
             }
-            return MOUNT[model] || MOUNT.pony;
+            return seat || MOUNT[model] || MOUNT.pony;
         },
+        // 얼굴이 보는 쪽 → holder.rotation.y (종류마다 얼굴이 앞·뒤로 만들어져 있음)
+        turn: a => a - (cur && cur.def.faceSign < 0 ? Math.PI : 0),
         get current() { return cur; },
         tick(t, j, dt) {
             if (!cur) return;
             cur.model.update(reduceMotion ? 0 : t, j);
-            if (!lobbyMode && !cur.def.puller) cur.holder.rotation.y += (0 - cur.holder.rotation.y) * Math.min(1, dt * 3);
+            const win = seat && seat.win;
+            if (win && ride) { ride.updateMatrixWorld(true); winPlane.copy(winLocal).applyMatrix4(ride.matrixWorld); }
+            if (!lobbyMode && !cur.def.puller) cur.holder.rotation.y += ((win ? this.turn(LOOK_ME) : 0) - cur.holder.rotation.y) * Math.min(1, dt * 3);
         }
     };
 })();

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { KIT } from '../fishing/models.js';
 import { COATS, makeCat, setCatWear } from './models.js';
 import { playDoor, playMeow } from '../../audio.js';
+import { noIcon } from '../../ui/nearPin.js';
 
 const RUN0 = 0.3, RUN1 = 1.15, HOP = 0.32, RUB = 1.4, END = 2.75, FADE = 0.22; // 초: 뛰기 시작 · 다 옴(마지막 HOP초는 폴짝) · 비비기 · 끝 · 걷히는 시간
 const DOOR = { x: -0.42, z: -2.3, w: 0.98, h: 1.62 };
@@ -67,7 +68,7 @@ export function createHomeCut(box, ren) {
   function play(id, wear, name) {
     end(); R ||= room();
     return new Promise((done) => {
-      const el = document.createElement('div'), p = document.createElement('p'), v = new THREE.Vector2(), cv = ren.domElement, w = box.clientWidth, h = box.clientHeight; el.className = 'hcut'; p.textContent = `🏠 ${subj(name)} 우리 집에 왔어요!`; el.append(cv, p); box.appendChild(el);
+      const el = document.createElement('div'), p = document.createElement('p'), v = new THREE.Vector2(), cv = ren.domElement, w = box.clientWidth, h = box.clientHeight; el.className = 'hcut'; p.textContent = noIcon(`🏠 ${subj(name)} 우리 집에 왔어요!`); el.append(cv, p); box.appendChild(el);
       ren.getSize(v); const m = makeCat(id); setCatWear(m, wear || {}); R.scene.add(m);
       const L = live = { el, m, done, raf: 0, keep: [v.x, v.y, ren.getPixelRatio()], img() { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.getContext('2d').drawImage(cv, 0, 0); cv.replaceWith(c); } }; // img = 걷히는 동안 마지막 그림 (그림판은 바로 돌려줌)
       ren.setPixelRatio(Math.min(devicePixelRatio, 1.5)); ren.setSize(w, h, false); ren.setClearColor(0xf6dfb8, 1); R.cam.aspect = w / h; R.cam.updateProjectionMatrix();
