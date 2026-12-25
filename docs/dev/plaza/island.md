@@ -28,7 +28,7 @@
   - 섬 ↔ 광장 길 찾기 = **다리 한가운데를 '문'으로**(`PLAZA.gates`의 `doors` 2개 — 돌아가는 길이 짧은 다리) · 섬 둘레 바다를 누르면 가까운 땅으로(`PLAZA.snapEnd`).
   - 가볍게: 섬 막기에는 `o.west` 표시 → 광장 안 길 찾기(`plazaView.js planWalk·clipWalk`)는 이 막기를 안 봄(길 찾기 한 번 약 81 → 72ms, 헤드리스).
 - 바닥 높이 `heightAt`: 섬·다리 위 = 0 (`onIsland`·`onIslandBridge`).
-- 서쪽 해안 울타리(`campusPier.js`)는 남쪽 다리 자리만 열림 · 연말 둘레길 랜턴(`xmas/trailDeco.js`)도 다리 입구엔 안 놓음 · 바다 물가 옥색(`campusFx.js uShore`)에 섬 추가(9칸).
+- 서쪽 해안 울타리(`campusPier.js`)는 북쪽 끝까지 이어지고 다리 두 자리만 열림 · 연말 둘레길 랜턴(`xmas/trailDeco.js`)도 다리 입구엔 안 놓음 · 바다 물가 옥색(`campusFx.js uShore`)에 섬 추가(9칸).
 - **밤 불빛**: 가로등 4개(바닥 빛 웅덩이·빛 번짐) · 가게 안 따뜻한 불빛 판(`plazaBuildings.js nightPanel` — 부동산 진열장 뒤·가구점 안, `userData.glow [0, 0.85]`) · 금 열쇠가 밤에 더 반짝(`[0.35, 1.25]`). **진짜 빛(PointLight) 없음**.
 - **무게**: 섬 그룹은 `userData.dyn`(합치기를 섬 안에서만) → 화면 밖이면 안 그림. 광장 첫 화면은 섬을 숨겨도 그리기 횟수가 같음(= 섬 때문에 늘지 않음). 섬 앞마당에 서면 그리기 약 90번 · 삼각형 약 29만(헤드리스, 밤). 기와는 비스듬한 판 약 300장(InstancedMesh 2개).
 - 시안: `home-mock.html?v=M-3`(실제 광장 지도) · `W-1~3`(땅 3안) · `L-1~3`(배치 3안) · `M-0b`(8m 재는 법) · `B-3`(부동산과 참고 그림 나란히).
