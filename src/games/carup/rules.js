@@ -185,3 +185,26 @@ export function computeTop3(playerEntry, npcs = []) {
     .sort((a, b) => (b.lv - a.lv) || ((a.achievedAt ?? 0) - (b.achievedAt ?? 0)))
     .slice(0, 3);
 }
+
+// 🏅 업적 (서버 pingpong__carup_ach = supabase/157_carup_ach.sql과 같게) — st = 지금까지의 강화 기록을 센 것
+export function carupStat(st, carId, res) {
+  st.n = (st.n || 0) + 1; st.best = Math.max(st.best || 1, res.toLv);
+  if (res.protected) st.guard = (st.guard || 0) + 1;
+  if (res.becameDented) st.dent = true;
+  if (res.recovered) st.fix = true;
+  if (res.fromLv >= 6 && res.toLv === 1) st.zero = true;
+  st.run ||= {}; st.run[carId] = res.ok ? (st.run[carId] || 0) + 1 : 0;
+  return st;
+}
+export function carupAch(st, carId, cars) {
+  const ok = [];
+  for (const lv of [5, 8, 11, 13]) if (st.best >= lv) ok.push('cu_lv' + lv);
+  if (st.n >= 100) ok.push('cu_try100');
+  if (st.run?.[carId] >= 5) ok.push('cu_streak5');
+  if (CARUP_CARS.every((id) => (cars[id]?.lv || 1) >= 5)) ok.push('cu_all5');
+  if (st.guard >= 10) ok.push('cu_guard10');
+  if (st.dent) ok.push('cu_dent');
+  if (st.fix) ok.push('cu_fix');
+  if (st.zero) ok.push('cu_zero');
+  return ok;
+}
