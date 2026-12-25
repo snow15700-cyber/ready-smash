@@ -1,6 +1,6 @@
 // 🧭 숨은 단골들 — 말하기 화면 + 단골 수첩 (design.md 0장 조용한 모양). 화면 조각만: 무엇을 보일지는 부르는 쪽이 넘김
 import './npc.css';
-import { FOUND, NPC, NPCS, REWARDS, fmt } from './data.js';
+import { FOUND, MASTER, NPC, NPCS, PARTY, REWARDS, allStep, fmt } from './data.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 export const NUM = ['첫 번째', '두 번째', '세 번째', '네 번째', '마지막'];
@@ -27,7 +27,9 @@ export function talkHtml(v) {
 // 수첩: s = { id: { found, step(끝낸 수 0~5), on(받았나), prog, rows(별 보는 사람의 수수께끼 [[글, 찾았나]]) } } · pics = { id: 얼굴 그림 주소 } · sel = 고른 사람 · ids = 지금 나와 있는 사람
 // 위치 힌트는 하나도 없음(12/25 사용자): 못 찾은 사람은 모두 똑같은 빈 그림자. 장소는 찾은 뒤에만 보임
 const SHADOW = '<svg class="nb-who" viewBox="0 0 66 74" aria-hidden="true"><circle cx="33" cy="30" r="15"/><path d="M7 74c0-17 11-26 26-26s26 9 26 26z"/></svg>';
-export function bookHtml(s, pics, sel, ids = NPCS.map((n) => n.id)) {
+// 맨 아래 줄: 잔치·정복 (모두 나와 있을 때만). got = 받았나 { party, master } | null
+const goals = (s, ids, got) => (ids.length < NPCS.length ? '' : `<footer>${[PARTY, MASTER].map((e) => { const k = allStep(s, ids, e.step); return `<div><strong>${esc(e.name)}</strong><span>모두의 ${NUM[e.step - 1]} 부탁까지</span>${got?.[e.id] ? '<em>받았어요</em>' : k === ids.length ? '<em>김제빵에게 가 보세요</em>' : `<span><b>${k}</b> / ${ids.length}명</span>`}</div>`; }).join('')}</footer>`);
+export function bookHtml(s, pics, sel, ids = NPCS.map((n) => n.id), got = null) {
   const all = ids.map((id) => NPC[id]), L = [...all.filter((n) => s[n.id]?.found), ...all.filter((n) => !s[n.id]?.found).map(() => null)]; // 못 찾은 사람은 뒤에 이름 없이
   const hid = all.filter((n) => n.hidden), found = hid.filter((n) => s[n.id]?.found).length, n = s[sel]?.found ? NPC[sel] : sel === '?' && L.includes(null) ? null : L[0], me = (n && s[n.id]) || {};
   let first = true;
@@ -40,5 +42,5 @@ export function bookHtml(s, pics, sel, ids = NPCS.map((n) => n.id)) {
     ? `<div class="nb-head"><img src="${pics[n.id] || ''}" alt=""><div><h3>${esc(n.name)}</h3><p>${esc(n.role)}</p><p class="dim">${esc(n.map)}, ${esc(n.place)}</p></div></div>
       <ol class="nb-steps">${n.quests.map((q, i) => { const st = i < me.step ? 'done' : i === me.step ? 'now' : 'later'; return `<li class="${st}"><span class="num">${i + 1}</span><div><strong>${st === 'later' ? '아직 비밀' : esc(q[0])}</strong>${st === 'now' && me.on ? `<div class="nq-prog">${bar(me.prog, q[1])}<span><b>${fmt(me.prog)}</b> / ${fmt(q[1])}${q[2]}</span></div>${q[5] ? `<small>${esc(q[5])}${more(me.big)}</small>` : ''}` : ''}${st === 'now' && !me.on ? '<small>찾아가서 말을 걸면 부탁을 들을 수 있어요</small>' : ''}</div><p>${st === 'done' ? '받았어요' : rewardParts(n, i).join('<br>')}</p>${st === 'now' && me.rows ? `<ul class="nb-riddle">${me.rows.map(([t, ok]) => `<li class="${ok ? 'ok' : ''}">${esc(t)}${ok ? '<b>찾았어요</b>' : ''}</li>`).join('')}</ul>` : ''}</li>`; }).join('')}</ol>`
     : `<div class="nb-hint">${SHADOW}<h3>아직 못 찾은 단골</h3><p>어디에 있는지는 아무도 몰라요.</p><small>찾으면 <b>${FOUND.coins}</b>코인</small></div>`;
-  return `<div class="nb-back" data-act="close"></div><section class="nb" role="dialog" aria-label="단골 수첩"><header><h2>단골 수첩</h2><p>숨은 단골 <b>${found}</b> / ${hid.length}명</p><button class="nq-sub" data-act="close">닫기</button></header><div class="nb-body"><nav>${list}</nav><div class="nb-side">${side}</div></div>${ids.length === NPCS.length ? '<footer>모두의 세 번째 부탁까지 들어주면 김제빵의 겨울 잔치가 열려요.</footer>' : ''}</section>`;
+  return `<div class="nb-back" data-act="close"></div><section class="nb" role="dialog" aria-label="단골 수첩"><header><h2>단골 수첩</h2><p>숨은 단골 <b>${found}</b> / ${hid.length}명</p><button class="nq-sub" data-act="close">닫기</button></header><div class="nb-body"><nav>${list}</nav><div class="nb-side">${side}</div></div>${goals(s, ids, got)}</section>`;
 }

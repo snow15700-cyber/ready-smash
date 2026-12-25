@@ -77,6 +77,7 @@ const LIGHT_B = {
   night: { top: '#081032', hor: '#1a2a5a', hs: '#5a74bc', hg: '#262a40', hi: 0.85, sc: '#a8c4ff', si: 0.75, el: 50, az: 0.4, fw: 0, fn: 0.9, sr: 4, vg: 0.24 },
 };
 if (LOOK >= 1) for (const k of Object.keys(LIGHT_B)) Object.assign(P[k], LIGHT_B[k]);
+P.party = { ...P.evening, top: '#232a66', hor: '#d9806c', hs: '#ffe2cc', hg: '#a8785c', hi: 1.35, sc: '#ffc27a', si: 1.5, el: 38, az: 0.62 }; // 🎉 겨울 잔치(npc/party.js skyHold)만: 해 질 녘 하늘 + 전구 빛 같은 따뜻한 빛
 
 // ───── 마무리 값 자동 계산 (모든 시간대·날씨) ─────
 // L: 지금 섞인 시간대 값, W: 날씨 값, glowK: 불빛 정도(밤·흐림 1에 가까움)
@@ -121,9 +122,12 @@ export function phaseAt(m) {
   if (m < set + 20) return 'sunset';
   return 'evening';
 }
+// 🎉 잠깐 다른 시간대로 (겨울 잔치 npc/party.js: 해 질 녘 + 맑음, null = 원래대로). 섞지 않고 바로 바뀜 → 까만 화면일 때 부르기
+let held = null, jump = false;
+export function skyHold(phase) { if (held === phase) return; held = phase; jump = true; }
 // 시간대 모습 (섞인 값). ?sky= 이면 그 시간대 그대로
 function lookAt(m) {
-  const forced = Q.get('sky');
+  const forced = held || Q.get('sky');
   if (forced && P[forced]) return { ...P[forced] };
   const ks = keys();
   const mm = m < ks[0][0] ? m + 1440 : m;
@@ -339,12 +343,12 @@ export function createPlazaSky(world) {
       // 날씨: 15분마다 받기
       if (!Q.get('wx') && Date.now() - weather.at > 15 * 60e3) fetchWeather();
       // 시간대 목표: 1초마다 다시 계산
-      if (now - lookT > 1 || !target) {
-        lookT = now;
+      if (now - lookT > 1 || !target || jump) {
+        lookT = now; if (jump) { jump = false; cur.look = null; }
         const m = kstMinutes();
         target = lookAt(m);
         state.phase = Q.get('sky') && P[Q.get('sky')] && Q.get('sky') !== 'dawn' ? Q.get('sky') : phaseAt(m);
-        state.wx = currentWx();
+        state.wx = held ? 'clear' : currentWx();
         tw = WX[state.wx];
       }
       const first = !cur.look;

@@ -190,6 +190,8 @@ export const ACHS = [
   A('npc_snowkid', 'event', '숨은 단골의 놀이', '숨바꼭질 챔피언', '어느 숨은 단골의 네 번째 부탁 들어주기', 2, { ...L, gift: '단골 부탁' }),
   A('npc_star', 'event', '숨은 단골의 밤', '별을 세는 사람', '어느 숨은 단골의 네 번째 부탁 들어주기', 2, { ...L, gift: '단골 부탁' }),
   A('npc_butler', 'event', '숨은 단골의 정성', '고양이님의 집사', '어느 숨은 단골의 네 번째 부탁 들어주기', 2, { ...L, gift: '단골 부탁' }),
+  A('npc_party', 'event', '겨울 잔치', '축제의 주인공', '숨은 단골 모두의 세 번째 부탁까지 들어주기', 3, { ...L, gift: '무료 뽑기 10' }), // SQL 164 (이름·모양 12/25 사용자 확정)
+  A('npc_master', 'event', '모두의 단골', '부탁은 저에게', '숨은 단골 모두의 마지막 부탁까지 들어주기', 3, { ...L, gift: '무료 뽑기 30' }),
   A('dreamteam', 'event', '다 같이 목표', '드림팀', '🤝 다 같이 목표를 채운 주에 물고기 1마리나 09시 1판(10초 넘게)', 3, { ...L, gift: '무료 뽑기 30' }),
 ];
 
@@ -203,6 +205,6 @@ export const GAG_PADDLES = ['toast', 'baguette', 'donut', 'pizza', 'melon', 'waf
 // 금빛 반짝 칭호 (보통 칭호 = 남색 알약과 다르게, 사용자 확정 12/2 — style.css .tpill.gold · scene.js 이름표)
 export const GOLD_TITLES = new Set(['dreamteam']);
 // ❄️ '퇴근 완료했습니다'(마지막 퇴근길 엔딩 4개 모두, 사용자 12/22): 눈 내리는 밤길 + 지나가는 전조등 불빛 — plaza.css .tpill.last · scene.js drawLastPill
-export const TITLE_FX = { ...Object.fromEntries([...GOLD_TITLES].map((id) => [id, 'gold'])), cm_last_all: 'last' };
+export const TITLE_FX = { ...Object.fromEntries([...GOLD_TITLES].map((id) => [id, 'gold'])), cm_last_all: 'last', npc_party: 'snow', npc_master: 'stars' }; // 🧭 snow = 눈 쌓인 빨간 글자 · stars = 별자리 (npc.md 6장)
 export const TITLE_FX_TEXT = new Map(Object.entries(TITLE_FX).map(([id, fx]) => [ACH[id]?.title, fx])); // 이름표는 칭호 글자만 받음
 export const titleText = (id, x) => (id === 'nemesis' ? `${x || '○○'} 공포증` : ACH[id]?.title || '');

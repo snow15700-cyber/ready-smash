@@ -510,6 +510,9 @@ html.lite-glass .pz-who, html.lite-glass .first-steps { backdrop-filter: none; -
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M0 6C3 1 9 1 16 2S30 0 40 1 58 3 66 1 88 0 94 2 99 5 100 6C97 8 94 6 90 7S82 10 77 7 66 5 60 7 50 10 45 7 32 5 26 7 16 10 12 7 4 8 0 6Z' fill='%23f4f8ff'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; }
 @keyframes lastBeam { 0%, 12% { background-position: -90% 0; } 60%, 100% { background-position: 190% 0; } }
 @keyframes lastSnow { to { background-position: -23px 68px, -6px 58px; } }
+/* 🧭 숨은 단골들의 두 칭호 — 예전 모양(?hud=old)의 알약. 새 모양은 quietWin.css */
+.tpill.snow, .gx .rank-panel .tpill.snow, .gx .dress-panel .tpill.snow, #ach-pop .tpill.snow, .vi-card .tpill.snow { color: #fff; font-weight: 700; background: linear-gradient(#fff 14%, #f0645a 15%, #c93f3b); text-shadow: 0 1px 2px #5a1414; }
+.tpill.stars, .gx .rank-panel .tpill.stars, .gx .dress-panel .tpill.stars, #ach-pop .tpill.stars, .vi-card .tpill.stars { color: #fff3c9; font-weight: 700; background: linear-gradient(#232a63, #6b5bb8); box-shadow: inset 0 0 0 1px #dfe0ff80; }
 /* 🚗 ○○의 차를 탈까요? (games/village/rideAsk.js) */
 .pz-ride .pzr-car { font-size: 14px; color: rgba(255,255,255,.82); } .pz-ride .pzr-car span { white-space: nowrap; font-variant-numeric: tabular-nums; } .pz-ride .pzr-car .full { color: #ffb4a8; }
 .lobby .pz-ride button:disabled { opacity: .5; }

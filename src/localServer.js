@@ -23,7 +23,7 @@ import { FURN_PRICE as HOME_FURN_PRICE, STARTER as HOME_STARTER, SETS as HOME_SE
 import { GOAL_WEEKS, goalRunOk } from './teamGoal.js';
 import { BF_HOME_COINS, bfLostCoins, BF_DAY_CAP, bfSizeBonus } from './games/bigfish/coins.js'; // 105 🐋 대어잡이 판마다 코인
 import { isBadNick } from './nickRules.js';
-import { FOUND as NPC_FOUND, NPC, BIG as NPC_BIG, OPEN as NPC_OPEN, REWARDS as NPC_REWARDS, DID_OF as NPC_DID_OF, catCount, didCount, fishCount, goalOf as npcGoal, starCount, rallyCount, runCount } from './games/npc/data.js'; // 159 🧭 숨은 단골들
+import { FOUND as NPC_FOUND, NPC, BIG as NPC_BIG, OPEN as NPC_OPEN, PARTIES as NPC_PARTIES, allStep, REWARDS as NPC_REWARDS, DID_OF as NPC_DID_OF, catCount, didCount, fishCount, goalOf as npcGoal, starCount, rallyCount, runCount } from './games/npc/data.js'; // 159 🧭 숨은 단골들
 import { CATS as LIAR_CATS } from './games/memo/words.js'; // 132 🕵️ 라이어 제시어
 import { ANNIV_STAMPS, ANNIV_GOAL, ANNIV_TIERS, ANNIV_EVENT_SID, ANNIV_FOODS, ANNIV_START, ANNIV_END, ANNIV_CLAIM_END, annivOn } from './anniv/rules.js'; // 128 🎂 한 달 도장판 // 86: 닉네임 금칙어 (서버 pingpong__bad_nick과 같게)
 import {
@@ -1749,7 +1749,7 @@ function localServerCore(fn, a) {
     const p = me(), id = Object.hasOwn(NPC_DID_OF, a.p_kind) ? NPC_DID_OF[a.p_kind] : null, r = id && p?.npc?.[id];
     if (!p) out = { status: 'no_session' }; else if (!id || !Number.isInteger(a.p_n)) out = { status: 'bad' }; else if (!r) out = { status: 'skip' };
     else { const x = didCount(id, r, a.p_kind, a.p_n, now); out = x.status === 'ok' ? { ...x, id, step: r.step, n: r.n, goal: npcGoal(id, r.step), got: r.got || [] } : x; }
-  } else if (/^pingpong_npc_(me|meet|take|claim)$/.test(fn)) { // 159·161 🧭 숨은 단골들 (npc.md) — SQL과 같은 규칙
+  } else if (/^pingpong_npc_(me|meet|take|claim|party)$/.test(fn)) { // 159·161 🧭 숨은 단골들 (npc.md) — SQL과 같은 규칙
     const p = me(), id = a.p_npc, act = fn.slice(13);
     if (!p) out = { status: 'no_session' };
     else {
@@ -1763,7 +1763,11 @@ function localServerCore(fn, a) {
       };
       evalLate(); evalMore();
       const r = Object.hasOwn(N, id) ? N[id] : null;
-      if (act === 'meet') {
+      if (act === 'party') { // 164 🎉 겨울 잔치·완전 정복
+        const E = Object.hasOwn(NPC_PARTIES, a.p_kind) ? NPC_PARTIES[a.p_kind] : null;
+        if (!E) bad = 'bad'; else if (allStep(N, NPC_OPEN, E.step) < NPC_OPEN.length) bad = 'not_yet'; else if (p.npcParty?.[E.id]) bad = 'already';
+        else { (p.npcParty ||= {})[E.id] = 1; p.free = (p.free ?? 50) + E.free; const title = 'npc_' + E.id; p.ach ||= {}; p.ach[title] ||= new Date(now).toISOString(); got = { npc: E.id, step: E.step, coins: 0, free: E.free, title }; }
+      } else if (act === 'meet') {
         if (!NPC_OPEN.includes(id)) bad = 'bad';
         else if (!r) { N[id] = { found: now, step: 0, at: 0, n: 0 }; if (NPC[id].hidden) { p.coins = (p.coins || 0) + NPC_FOUND.coins; got = { npc: id, step: 0, coins: NPC_FOUND.coins, free: 0 }; } }
       } else if (act !== 'me' && !r) bad = 'not_found';
@@ -1779,7 +1783,7 @@ function localServerCore(fn, a) {
           got = { npc: id, step: r.step, coins: w.coins, free: w.free || 0, item, title };
         }
       }
-      out = bad ? { status: bad } : { status: 'ok', open: NPC_OPEN, npc: Object.entries(N).map(([k, x]) => ({ id: k, step: x.step, on: !!x.at, n: x.n, goal: npcGoal(k, x.step), big: x.big ?? null, got: x.at && x.did >= x.at ? x.got || [] : [] })), ...(got ? { got } : {}), player: pj(p) };
+      out = bad ? { status: bad } : { status: 'ok', open: NPC_OPEN, party: { party: !!p.npcParty?.party, master: !!p.npcParty?.master }, npc: Object.entries(N).map(([k, x]) => ({ id: k, step: x.step, on: !!x.at, n: x.n, goal: npcGoal(k, x.step), big: x.big ?? null, got: x.at && x.did >= x.at ? x.got || [] : [] })), ...(got ? { got } : {}), player: pj(p) };
     }
   } else if (fn === 'local_test_coins') {
     const p = me();

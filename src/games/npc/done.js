@@ -1,10 +1,12 @@
 // 🧭 부탁을 다 했을 때 한 번 알림 (npc.md 5장) — 광장(plazaNpc.js)과 김제빵 랠리 중(ui/ai.js)이 같이 씀
 import { account } from '../../account.js';
 import { hud } from '../../ui/hud.js';
-import { NPC } from './data.js';
+import { NPC, OPEN, partyReady } from './data.js';
 
 const told = new Set();
 export function npcDoneToast() {
+  const ev = partyReady(account.npc, account.npcParty, account.npcOpen || OPEN), pk = `${account.player?.id}:${ev}`;
+  if (ev && !told.has(pk)) { told.add(pk); hud.toast(ev === 'party' ? '김제빵이 겨울 잔치 준비를 마쳤대요. 찾아가 보세요' : '김제빵이 꼭 전할 말이 있대요. 찾아가 보세요', 4200); return; } // 🎉 잔치 (164)
   for (const m of Object.values(account.npc || {})) {
     const key = `${account.player?.id}:${m.id}:${m.step}`;
     if (!m.on || !(m.n >= m.goal) || told.has(key) || !NPC[m.id]) continue;

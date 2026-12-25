@@ -4,8 +4,19 @@ export const REWARDS = [ // ①~⑤
   { coins: 200 }, { coins: 500, free: 3 }, { coins: 1000, free: 5, item: 'head' }, { coins: 1600, free: 7, item: 'title' }, { coins: 2800, free: 15, item: 'body' }, // 12/25 사용자 확정
 ];
 export const FOUND = { coins: 100 };
-// 모두의 ③ = 겨울 잔치 · 모두의 ⑤ = 완전 정복: 코인 대신 특별한 칭호 (12/25 사용자 확정, 칭호 글자는 예시)
-export const PARTY = { title: '겨울 잔치의 주인공', free: 10 }, MASTER = { title: '모두의 단골', free: 30 };
+// 모두의 ③ = 겨울 잔치 · 모두의 ⑤ = 완전 정복: 코인 대신 특별한 칭호 (12/25 사용자 확정 — 이름·모양도: 눈 쌓인 글자 · 별자리). 서버 164와 같게
+// ask = 김제빵이 부르는 말 · say = 잔치 장면(party.js)에서 차례로 하는 말 (마지막 줄 = 다 같이)
+export const PARTY = {
+  id: 'party', step: 3, free: 10, name: '겨울 잔치', title: '축제의 주인공', ask: '단골들이 다 온대요! 잔치를 시작해도 될까요?',
+  say: [['baker', '다들 와 줬네요! 빵이 아직 따뜻해요.'], ['late', '저… 오늘은 안 늦었죠? 처음이에요.'], ['angler', '빈손으론 못 오지. 제일 큰 놈으로 가져왔네.'], ['butler', '고양이님께서 케이크를 마음에 들어 하십니다.'],
+    ['penguin', '펭귄도 빵 먹어요. 진짜 펭귄이라서요.'], ['snowkid', '나 이제 안 숨을래. 여기가 더 따뜻해!'], ['star', '오늘은 하늘보다 여기가 더 반짝이네요.'], ['baker', '모두 당신이 찾아 준 덕분이에요. 자, 다 같이!']],
+};
+export const MASTER = {
+  id: 'master', step: 5, free: 30, name: '모두의 단골', title: '부탁은 저에게', ask: '모두가 당신한테 할 말이 있대요. 잠깐 와 볼래요?',
+  say: [['baker', '끝까지 다 들어줄 줄은 몰랐어요.'], ['late', '이제 알람 말고 당신을 믿고 잘게요.'], ['angler', '자네는 이제 손님이 아니야. 여기 사람이지.'], ['butler', '고양이님께서 당신의 무릎을 허락하셨습니다.'],
+    ['penguin', '당신한테만 말할게요. 저 사실… 펭귄이에요.'], ['snowkid', '다음엔 내가 술래 할게. 꼭 또 놀자!'], ['star', '별 일곱 개가 이어졌어요. 이 별자리는 당신 거예요.'], ['baker', '부탁할 게 생기면 또 당신한테 갈게요. 자, 다 같이!']],
+};
+export const PARTIES = { party: PARTY, master: MASTER };
 
 export const NPCS = [
   {
@@ -139,4 +150,7 @@ export function didCount(id, r, kind, v, now) {
 }
 export const starCount = (n, others) => Math.max(n, Math.min(goalOf('star', 4), others)); // 별 ⑤ = 다른 단골 중 마지막 부탁까지 끝낸 사람 수 (전에 끝냈어도)
 export const NPC = Object.fromEntries(NPCS.map((n) => [n.id, n]));
+// 잔치를 열 수 있나 → 'party' | 'master' | null. m = account.npc(진행) · got = 받았나 { party, master }(서버에 164가 없으면 null) · ids = 나와 있는 사람
+export const allStep = (m, ids, step) => ids.filter((id) => (m?.[id]?.step || 0) >= step).length;
+export const partyReady = (m, got, ids = OPEN) => (got && m && [PARTY, MASTER].find((e) => !got[e.id] && ids.length > 0 && allStep(m, ids, e.step) === ids.length)?.id) || null;
 export const fmt = (n) => Number(n).toLocaleString('ko-KR');

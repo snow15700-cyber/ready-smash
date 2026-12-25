@@ -144,7 +144,12 @@ html.quiet-hud:not(#q) {
   :is(.gx .rank-panel, .gx .dress-panel, #ach-pop, .vi-card, body) .tpill:is(.gold, .last) { overflow: visible; color: transparent; text-shadow: none; -webkit-background-clip: text; background-clip: text; background-size: 250% 100%; }
   :is(.gx .rank-panel, .gx .dress-panel, #ach-pop, .vi-card, body) .tpill.gold { background-image: linear-gradient(100deg, #ffc861 42%, #fffbe6 50%, #ffc861 58%); animation: qTitle 2.4s ease-in-out infinite; }
   :is(.gx .rank-panel, .gx .dress-panel, #ach-pop, .vi-card, body) .tpill.last { background-image: linear-gradient(100deg, #bcd0ff 0, #dfe7ff 38%, #fffdf2 50%, #fff1cf 60%, #ffbe78); animation: qTitle 4.8s ease-in-out infinite; }
-  .tpill:is(.gold, .last)::before, .tpill.last :is(.sn, .cap) { display: none; }
+  .tpill:is(.gold, .last)::before, .tpill.snow::before, .tpill.last :is(.sn, .cap) { display: none; }
+  /* 🧭 숨은 단골들: 눈 쌓인 빨간 글자 · 일곱 별 별자리 (src/quietTag.js NPC_FX와 같은 모양) */
+  :is(.gx .rank-panel, .gx .dress-panel, #ach-pop, .vi-card, .nq-talk, body) .tpill:is(.snow, .stars) { position: relative; overflow: visible; color: transparent; text-shadow: none; -webkit-background-clip: text; background-clip: text; }
+  :is(.gx .rank-panel, .gx .dress-panel, #ach-pop, .vi-card, .nq-talk, body) .tpill.snow { background-image: linear-gradient(#fff 40%, #ff8a78 46%, #f0564e 80%); }
+  :is(.gx .rank-panel, .gx .dress-panel, #ach-pop, .vi-card, .nq-talk, body) .tpill.stars { margin-top: .55em; background-image: linear-gradient(#fff6da 20%, #cfd3ff 55%, #a994f5 85%); }
+  .tpill.stars::before { content: ''; position: absolute; left: -.55em; right: -.55em; top: -.42em; height: 1.1em; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 34' preserveAspectRatio='none'%3E%3Cpath d='M8 28L38 12 72 7 104 13 136 6 166 11 192 27' fill='none' stroke='%23dfe0ff' stroke-opacity='.7' vector-effect='non-scaling-stroke'/%3E%3Cg stroke='%23fff3c9' stroke-width='6' stroke-linecap='round'%3E%3Cpath vector-effect='non-scaling-stroke' d='M8 28h.01M38 12h.01M72 7h.01M104 13h.01M136 6h.01M166 11h.01M192 27h.01'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat; animation: npcStars 1.8s ease-in-out infinite alternate; }
   .gx .t-list .tpill { font-size: 15px; } .gx .t-now .tpill { font-size: 18px; }
   .gx .dress-panel .tpill.off { padding: 0; background: none; box-shadow: none; color: #9d9189; font-weight: 400; }
 
@@ -375,4 +380,5 @@ html.quiet-hud:not(#q) {
 /* 먹은 음식 표시: 곳 이름 아래 글로 */
 html.qh-on #food-pill { zoom: var(--qh-s) !important; left: 54px !important; top: 136px !important; padding: 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; color: var(--qh-c2); text-shadow: var(--qh-sh); font: 400 18px/1.4 var(--font-ui); }
 html.qh-on:has(#pz-who:not(.hidden)) #food-pill { visibility: hidden; }
+@keyframes npcStars { from { opacity: .55; } }
 @keyframes qTitle { 0%, 25% { background-position: 100% 0; } 80%, 100% { background-position: 0 0; } }

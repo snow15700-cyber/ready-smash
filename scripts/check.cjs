@@ -2278,7 +2278,7 @@ async function sqlCheck() {
       delete from public.pingpong_players where id in ('${pid1}', '${p2}', '${p3}', '${p4}', '${p5}');
       update public.pingpong_config set value = 'false' where key = 'shop_closed';`);
   }
-  { // 159·161·163 🧭 숨은 단골들: 손님·모르는 사람 X · 찾음 100 한 번 · 받은 뒤에 한 것만 · 덜 했으면 보상 X · 보상 숫자·아이템·칭호 · 다섯 번째 뒤엔 끝
+  { // 159·161·163·164 🧭 숨은 단골들: 손님·모르는 사람 X · 찾음 100 한 번 · 받은 뒤에 한 것만 · 덜 했으면 보상 X · 보상 숫자·아이템·칭호 · 다섯 번째 뒤엔 끝
     const s8 = json(`public.pingpong_signup('점검단골', '1234')`), t8 = `'${s8.token}'`, id8 = psql(DB, `select id from public.pingpong_players where nick = '점검단골';`).trim();
     const row = (r, id) => r.npc.find((x) => x.id === id), purse = () => psql(DB, `select coins || '|' || free_pulls from public.pingpong_players where id = '${id8}';`).trim().split('|').map(Number);
     const rally = (n) => { psql(DB, `update public.pingpong_players set ai_at = now() - interval '2 hours' where id = '${id8}';`); return json(`public.pingpong_ai_rally(${t8}, ${n})`); };
@@ -2330,9 +2330,15 @@ async function sqlCheck() {
       must(r.status === 'ok' && c2 - c1 === COIN[i] && f2 - f1 === FREE[i], `159: ${id} ${i + 1}번째 보상이 이상해요 ${c2 - c1}코인·${f2 - f1}회 ` + JSON.stringify(r.got || r));
       must(row(r, id).step === i + 1 && !row(r, id).on, `159: ${id} 단계가 안 올라가요`);
       must(json(`public.pingpong_npc_claim(${t8}, '${id}')`).status === 'not_yet', `159: ${id} 보상을 두 번 받아요`);
+      if (id === 'star' && i >= 1) { // 164: 마지막 사람이 ③·⑤를 끝내야 잔치·정복 (그 전엔 거절, 한 번씩만)
+        const party = (k) => { const [a0, b0] = purse(), x = json(`public.pingpong_npc_party(${t8}, '${k}')`), [a1, b1] = purse(); return { ...x, dc: a1 - a0, df: b1 - b0 }; };
+        if (i === 1) { must(party('party').status === 'not_yet' && party('master').status === 'not_yet' && party('x').status === 'bad' && json(`public.pingpong_npc_party('', 'party')`).status === 'no_session', '164: 덜 했는데 잔치가 열려요'); must(r.party && !r.party.party && !r.party.master, '164: 잔치 받음 표시가 이상해요'); }
+        if (i === 2) { const x = party('party'); must(x.status === 'ok' && x.df === 10 && x.dc === 0 && x.got.title === 'npc_party' && x.party.party && !x.party.master, '164: 잔치 보상이 이상해요 ' + JSON.stringify(x.got || x)); const y = party('party'); must(y.status === 'already' && y.df === 0 && party('master').status === 'not_yet', '164: 잔치를 두 번 받아요'); }
+        if (i === 4) { const x = party('master'); must(x.status === 'ok' && x.df === 30 && x.dc === 0 && x.party.master, '164: 정복 보상이 이상해요 ' + JSON.stringify(x.got || x)); const y = party('master'); must(y.status === 'already' && y.df === 0, '164: 정복을 두 번 받아요'); }
+      }
     }
     must(psql(DB, `select string_agg(item_id, ',' order by item_id) from public.pingpong_inventory where player_id = '${id8}' and item_id like '%npc%';`).trim() === ['body', 'head'].flatMap((c) => ['angler', 'baker', 'butler', 'late', 'penguin', 'snowkid', 'star'].map((n) => `${c}_npc_${n}`)).join(','), '159: 보상 옷이 안 들어왔어요');
-    must(psql(DB, `select count(*) from public.pingpong_ach_got where player_id = '${id8}' and ach_id like 'npc\\_%';`).trim() === '7', '159: 칭호가 안 들어왔어요');
+    must(psql(DB, `select count(*) from public.pingpong_ach_got where player_id = '${id8}' and ach_id like 'npc\\_%';`).trim() === '9', '159: 칭호가 안 들어왔어요');
     must(json(`public.pingpong_set_title(${t8}, 'npc_late')`).status === 'ok', '159: 받은 칭호를 못 달아요');
     must(!row(json(`public.pingpong_npc_take(${t8}, 'late')`), 'late').on, '159: 다 끝난 단골이 부탁을 또 해요');
     must(psql(DB, `select public.pingpong__item_lock('body_npc_late');`).trim() === 'ach', '159: 단골 옷을 관리자가 팔 수 있어요');
