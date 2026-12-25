@@ -270,12 +270,12 @@ const autoTurn = (a) => { let was = 0; return tw(0.42, (k) => { turnBy((k - was)
 
 // 구멍 안에서 툭 떨어져 앞으로 굴러 나옴
 async function drop(c, r, sp = 1) {
-  c.scale.setScalar(r); const y0 = -0.528 + r; let hit = false;
+  c.scale.setScalar(r); c.position.set(0, -0.3, -0.2); c.visible = true; const y0 = -0.528 + r; let hit = false;
   await tw(0.3 * sp, (k) => c.position.set(0, lerp(-0.3, y0, k * k), -0.2), E.lin); S.knock(1);
   await tw(0.42 * sp, (k) => { c.position.set(0, y0 + Math.abs(Math.sin(k * Math.PI * 2)) * 0.035 * (1 - k), lerp(-0.2, -0.03, k)); c.rotation.x = k * 2.6; flap.rotation.x = -Math.sin(Math.min(1, k * 1.3) * Math.PI) * 0.45; if (k > 0.5 && !hit) { hit = true; S.knock(0.5); } }, E.out);
 }
 async function one(it, dead) {
-  const hi = high(it.grade), c = makeCap(it.grade); scene.add(c); props.push(c);
+  const hi = high(it.grade), c = makeCap(it.grade); c.visible = false; scene.add(c); props.push(c); // 떨어지기 전엔 숨김: 안 그러면 원래 크기(화면 가득)로 잠깐 보임
   go('out', 0.5); await wait(0.12); await drop(c, 0.066, hi ? 1.5 : 1); if (dead()) return;
   hint('캡슐을 집어요'); await waitTap('pick'); if (dead()) return; mode = 'busy'; hint(''); A.playUI('click');
   go('open', 0.75); setVeil(0.4);
@@ -314,7 +314,7 @@ async function ten(items, dead) {
   tray.visible = true; go('out', 0.4); await wait(0.25); if (dead()) return; const jobs = [];
   items.forEach((it, i) => {
     const hi = high(it.grade), c = makeCap(it.grade); c.visible = false; scene.add(c); props.push(c); caps10.push({ c, it, i, open: false });
-    jobs.push((async () => { await wait(i * 0.17); if (dead()) return; c.visible = true; stir(0.5); S.tick(0.8); await drop(c, 0.066, 0.55); if (dead()) return;
+    jobs.push((async () => { await wait(i * 0.17); if (dead()) return; stir(0.5); S.tick(0.8); await drop(c, 0.066, 0.55); if (dead()) return;
       const a = c.position.clone(), b = slot(i); let h = false; await tw(0.6, (k) => { const f = k < 0.72 ? k / 0.72 : 1, y = k < 0.72 ? lerp(a.y, b.y, f * f) + Math.sin(f * 3.14) * 0.2 : b.y + Math.sin((k - 0.72) / 0.28 * 3.14) * 0.05; if (f === 1 && !h) { h = true; S.knock(0.6); } c.position.set(lerp(a.x, b.x, E.out(k)), y, lerp(a.z, b.z, E.out(k))); c.scale.setScalar(lerp(0.066, TR, k)); c.rotation.set(2.6 + k * 4 - (k > 0.9 ? 0 : 0), i, lerp(0, 0.3, k)); }, E.lin);
       const r0 = c.rotation.clone(); await tw(0.2, (k) => c.rotation.set(lerp(r0.x, 6.283 + 0.35, k), lerp(i, 0.3, k), lerp(0.3, (i % 3 - 1) * 0.18, k))); })());
   });
@@ -379,5 +379,5 @@ function frame(now) {
   shake = Math.max(0, shake - dt * 0.06); cam.position.copy(camP); cam.position.x += Math.sin(t * 0.5) * 0.02 + (Math.random() - 0.5) * shake; cam.position.y += (Math.random() - 0.5) * shake; cam.lookAt(camL);
   renderer.render(scene, cam);
 }
-window.__gm = { play, state: () => mode, info: () => renderer.info.render, setWant: (g) => { want = g; }, dial: () => scr(dialPos), left: () => { const q = caps10.find((o) => !o.open); return q && scr(q.c.position); } }; // 점검용
+window.__gm = { play, caps: () => props.filter((c) => c.P && c.visible).map((c) => [c.scale.x, c.position.z]), state: () => mode, info: () => renderer.info.render, setWant: (g) => { want = g; }, dial: () => scr(dialPos), left: () => { const q = caps10.find((o) => !o.open); return q && scr(q.c.position); } }; // 점검용
 drawPosters().then(() => { drawSign(); drawPrice(); drawMain(); requestAnimationFrame(frame); play(+(Q.get('n') || 1)); });
