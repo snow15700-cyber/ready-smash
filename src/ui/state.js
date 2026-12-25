@@ -39,6 +39,7 @@ export const IS_MOBILE = new URLSearchParams(location.search).has('mobile')
 export const MOBILE_MSG = '🔒 사람 대결은 PC에서만 해요'; // 처음 한 번은 이유 창 (ui/mobileWhy.js, HANDOVER E-15)
 if (IS_MOBILE) {
   document.body.classList.add('mobile');
+  if (new URLSearchParams(location.search).get('hud') !== 'old') document.documentElement.classList.add('quiet-m'); // 🌙 휴대폰 조용한 모양 (docs/dev/quiet-mobile.md)
 }
 export const myNick = () => account.nick || '플레이어';
 export const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];

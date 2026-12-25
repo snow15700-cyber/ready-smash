@@ -1,12 +1,19 @@
-// 🌙 머리 위 이름표·칭호·말풍선 '조용한 모양' (docs/dev/design.md 4-7장, 12/25 사용자 확정 B안) — PC만(html.quiet-hud). 휴대폰·?hud=old는 예전 알약 그대로
+// 🌙 머리 위 이름표·칭호·말풍선 '조용한 모양' (docs/dev/design.md 4-7장, 12/25 사용자 확정 B안) — PC(html.quiet-hud)·휴대폰(html.quiet-m). ?hud=old는 예전 알약 그대로
 //  · 이름 = 상자 없이 크림색 글자 + 짙은 테두리, 나 = 금색 밑줄, 다음에 칠 사람(2대2) = 금색 글자 + 밑줄 · 칭호 = 고운바탕 + 양옆 작은 마름모 · 말 = 크림색 판
 import * as THREE from 'three';
 import { pxRatio } from './plazaLook.js';
 
-export const QUIET = () => document.documentElement.classList.contains('quiet-hud');
+const root = document.documentElement.classList;
+export const QUIET = () => root.contains('quiet-hud') || root.contains('quiet-m'); // 3D 위 글자·이름표·문 열기 안내
+export const QUIET_PC = () => root.contains('quiet-hud'); // 창·HUD처럼 CSS와 짝인 것 (휴대폰은 단계마다 옮김, quiet-mobile.md)
 export const UI = "'Pretendard Variable', Pretendard, sans-serif", SERIF = "'Gowun Batang', 'Nanum Myeongjo', Batang, serif";
 export const INK = '#efe0c2', INK2 = '#eadfca', GOLD = '#ffd48a', PLATE = '#efe0c2', PLATE_INK = '#3a2c3f';
 const K = 0.000664; // 그림 1칸 = 화면 크기 (sizeAttenuation 끈 스프라이트)
+// 📱 눕힌 휴대폰: 이름표는 화면 높이에 맞춰 작아져서 못 읽게 됨 → 낮은 화면에서만 키움. 돌리면 떠 있는 것을 다시 그림
+const LOW = () => (root.contains('quiet-m') ? Math.min(1.6, Math.max(1, 480 / innerHeight)) : 1), tags = new Map();
+let turnT = 0, lowWas = LOW();
+addEventListener('resize', () => { if (root.contains('quiet-m')) { clearTimeout(turnT); turnT = setTimeout(() => { if (LOW() === lowWas) return; lowWas = LOW(); for (const [r, f] of tags) { const s = r.deref(); if (s?.parent) f(s); else tags.delete(r); } }, 250); } });
+const keepTag = (sp, f) => { if (!root.contains('quiet-m')) return; const r = (sp.userData.wr ||= new WeakRef(sp)); if (!tags.has(r) && tags.size > 80) for (const k of tags.keys()) if (!k.deref()?.parent) tags.delete(k); tags.set(r, f); };
 const pen = document.createElement('canvas').getContext('2d'); // 글자 폭 재기
 export const wide = (font, t) => { pen.font = font; return pen.measureText(t).width; };
 
@@ -66,6 +73,7 @@ function title(g, text, fx, x, y, w, t) {
 }
 // 이름표 (scene.js setTag). on = true 나 · 'next' 다음에 칠 사람
 export function drawQuietTag(sp, text, on, ttl, fx, t, guest) {
+  keepTag(sp, (s) => drawQuietTag(s, text, on, ttl, fx, t, guest));
   const rdy = / ✅$/.test(text), name = rdy ? text.slice(0, -2) : text, tails = [guest && ['손님', '#cfc3b0'], rdy && ['준비', GOLD]].filter(Boolean);
   const nw = wide(NAME, name), gw = tails.reduce((a, [s]) => a + wide(SUB, s) + 9, 0), tw = ttl ? wide(TITLE, ttl) : 0, W = Math.max(nw + gw, tw + 40) + 36, H = ttl ? 112 : 66, y = H - 32;
   paint(sp, W, H, (g) => {
@@ -73,20 +81,20 @@ export function drawQuietTag(sp, text, on, ttl, fx, t, guest) {
     if (on) { g.save(); g.shadowColor = 'rgba(18,14,32,.9)'; g.shadowBlur = 5; g.fillStyle = GOLD; g.fillRect(x, y + 23, nw, 4); g.restore(); }
     x += nw; g.font = SUB; for (const [s, col] of tails) { const w = wide(SUB, s); ink(g, s, x + 9 + w / 2, y + 4, col, 0.8); x += w + 9; }
     if (ttl) title(g, ttl, fx, W / 2, y - 46, tw, t);
-  }, { k: K * (sp.userData.small ? 0.8 : 1), cy: 32 / H }); // small = 관중석 (crowd.js)
+  }, { k: K * LOW() * (sp.userData.small ? 0.8 : 1), cy: 32 / H }); // small = 관중석 (crowd.js)
 }
 export function watchTagFonts(text, ttl, redraw) { whenFonts(`${text}손님준비`, [NAME, SUB], redraw); if (ttl) whenFonts(ttl, [TITLE], redraw); }
 
 // 말풍선 (crowd.js bubble): 이름표 바로 위, 칭호가 있으면 그 위
 export function drawQuietBubble(sp, text) {
   const L = twoLines(SAY, text, 520), tw = Math.min(600, Math.max(...L.map((l) => wide(SAY, l)))), W = tw + 60, h = 16 + L.length * 40, H = h + 30;
-  const go = () => paint(sp, W, H, (g) => { plate(g, 10, 8, W - 20, h); g.font = SAY; g.fillStyle = PLATE_INK; L.forEach((l, i) => g.fillText(l, W / 2, 8 + 29 + i * 40, 600)); }, { cy: (8 - (sp.parent?.userData.tagTitle ? 84 : 42)) / H });
+  const go = () => paint(sp, W, H, (g) => { plate(g, 10, 8, W - 20, h); g.font = SAY; g.fillStyle = PLATE_INK; L.forEach((l, i) => g.fillText(l, W / 2, 8 + 29 + i * 40, 600)); }, { k: K * LOW(), cy: (8 - (sp.parent?.userData.tagTitle ? 84 : 42)) / H });
   sp.userData.said = text; go(); whenFonts(text, [SAY], () => { if (sp.userData.said === text) go(); });
 }
 // 장소 말풍선 (plazaView.js spotBubble): 꼬리 끝이 그 자리
 export function drawQuietSpot(sp, text) {
   const L = twoLines(SAY, text, 560), W = Math.min(1000, Math.max(...L.map((l) => wide(SAY, l)))) + 64, h = 20 + L.length * 42, H = h + 24;
-  const go = () => paint(sp, W, H, (g) => { plate(g, 8, 8, W - 16, h, 14); g.font = SAY; g.fillStyle = PLATE_INK; L.forEach((l, i) => g.fillText(l, W / 2, 8 + 32 + i * 42, 1000)); });
+  const go = () => paint(sp, W, H, (g) => { plate(g, 8, 8, W - 16, h, 14); g.font = SAY; g.fillStyle = PLATE_INK; L.forEach((l, i) => g.fillText(l, W / 2, 8 + 32 + i * 42, 1000)); }, { k: K * LOW() });
   sp.userData.said = text; go(); whenFonts(text, [SAY], () => { if (sp.userData.said === text) go(); });
 }
 

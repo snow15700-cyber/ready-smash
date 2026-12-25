@@ -10,7 +10,7 @@ import { hud } from './hud.js';
 import { addon, plazaApi, registerAddon } from './plazaAddons.js';
 import { IS_MOBILE } from './state.js';
 import { noIcon } from './nearPin.js';
-import { QUIET } from '../quietTag.js';
+import { QUIET_PC as QUIET } from '../quietTag.js';
 import { qIcon } from './quietIcons.js';
 import { myEquip } from '../account.js';
 import { prepHeavy, prepStart, stop as prepStop } from '../matchPrep.js';

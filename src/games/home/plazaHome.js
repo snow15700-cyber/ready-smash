@@ -33,7 +33,7 @@ import { addon, addons, plazaApi, registerAddon } from '../../ui/plazaAddons.js'
 import { ISLAND_SHOW } from '../../campusLayout.js';
 import { watchIcons } from '../../emojiIcons.js';
 import { createNearPin, noIcon } from '../../ui/nearPin.js';
-import { QUIET } from '../../quietTag.js';
+import { QUIET_PC as QUIET } from '../../quietTag.js';
 import { createLineKey, lineStep, lineTitle } from './lineKey.js'; // 🌙 조용한 모양: 열쇠 대신 선으로 그린 집·탁구대
 import { HOUSE_PLANS } from './plans.js';
 import { FURN_MAX, SIZE_NAME, HOME_OPEN, HOME_CLOSED_MSG, TANK_CAP, PHOTO_CAP } from './rules.js';

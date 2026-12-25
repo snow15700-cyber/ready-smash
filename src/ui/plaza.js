@@ -425,7 +425,7 @@ function walkNear(pt, f) {
 }
 // 오늘의 미션 카드: 접혀 있으면 펼치고 반짝
 function showMissions() {
-  if (document.documentElement.classList.contains('quiet-hud')) { dispatchEvent(new Event('hud:missions')); return; } // 🌙 조용한 HUD: 메뉴의 미션 쪽을 엶
+  if (/\bquiet-(hud|m)\b/.test(document.documentElement.className)) { dispatchEvent(new Event('hud:missions')); return; } // 🌙 조용한 HUD: 메뉴의 미션 쪽을 엶
   const el = $('lb-missions');
   if (!el || el.classList.contains('hidden')) { hud.toast('오늘의 미션은 오른쪽 위 내 카드에 있어요', 2200); return; }
   if (el.classList.contains('folded')) el.querySelector('.lm-head')?.click();

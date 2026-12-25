@@ -429,6 +429,13 @@ return { group: g, tie: { parent: head, type: 'head', y: 0.09, z: 0.0, r: 0.135,
     // 🦌 루돌프가 앞에서 끌 때 차종별 연결 위치 (rudZ = 루돌프 중심 z, frontZ/frontY/frontX = 차 앞범퍼·썰매 앞 고삐 연결점)
     // 창밖으로 내밀 때 크기 k · 창틀 아래로 묻히는 깊이 d (얼굴이 창틀 바로 위에 오게)
     const WIN = { corgi: { k: 0.86, d: 0.375 }, cat: { k: 1.19, d: 0.125 }, hamster: { k: 0.97, d: 0.065 }, rabbit: { k: 0.845, d: 0.375 }, parrot: { k: 0.98, d: 0.20 }, turtle: { k: 1.09, d: -0.015 } };
+    // 강화한 오픈카는 의자가 깊어서, 키 작은 친구는 높은 방석을 하나 더 받쳐 줌 (등받이에 안 가리게)
+    const LIFT = { cat: 0.4, hamster: 0.42, turtle: 0.42 };
+    function booster(c, h) {
+        if (!h) { if (c.boost) c.boost.visible = false; return; }
+        if (!c.boost) { c.boost = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.35, 1, 28), M(c.def.cushion, 0.9)); c.boost.castShadow = true; c.root.add(c.boost); }
+        const k = c.root.scale.x; c.boost.visible = true; c.boost.scale.set(1 / k, h / k, 1 / k); c.boost.position.y = -h / 2 / k;
+    }
     const LOOK_ME = 0.39;   // 달릴 때 = 뒤에 있는 나를 돌아봄(사용자 확정). 0 = 뒤, π/2 = 오른쪽, π = 앞
     // 창틀 아래 몸은 잘라 냄 (문을 안 뚫게). 차가 뛰거나 부딪혀 돌면 자르는 면도 같이 움직임
     const winPlane = new THREE.Plane(), winLocal = new THREE.Plane(), WIN_CLIP = [winPlane];
@@ -494,6 +501,7 @@ return { group: g, tie: { parent: head, type: 'head', y: 0.09, z: 0.0, r: 0.135,
             seat = null; ride = carMesh;
             if (!id) { cur = null; return null; }   // 반려동물 없이
             cur = get(id);
+            booster(cur, 0);
             if (cur.def.puller) {
                 const pm = PULL_MOUNT[carModel] || PULL_MOUNT.pony;
                 cur.root.position.set(0, 0.08, pm.rudZ);
@@ -505,11 +513,10 @@ return { group: g, tie: { parent: head, type: 'head', y: 0.09, z: 0.0, r: 0.135,
                 carMesh.add(cur.root);
                 return cur;
             }
-            const mt = MOUNT[carModel] || MOUNT.pony;
+            const mt = Object.assign({}, MOUNT[carModel] || MOUNT.pony, carMesh.userData.petAt);   // petAt = 강화한 차에서 다시 잰 자리 (27-tuned-car.js): 옆 창 · 오픈카 조수석
             seat = mt;
             if (mt.win) {
                 const w = WIN[cur.id] || WIN.corgi;
-                seat = Object.assign({}, mt, carMesh.userData.petWin);   // petWin = 강화한 차의 옆 창 자리
                 cur.root.position.set(seat.x - 0.09, seat.y - w.d, seat.z); cur.root.rotation.z = -0.2; cur.root.scale.setScalar(w.k);
                 cur.base.visible = false; cur.holder.scale.setScalar(1); cur.holder.position.y = 0;
                 clipPet(cur, true); winLocal.setComponents(0, 1, 0, -seat.y); winPlane.copy(winLocal);
@@ -518,6 +525,7 @@ return { group: g, tie: { parent: head, type: 'head', y: 0.09, z: 0.0, r: 0.135,
             }
             // 오픈카 조수석: 가죽 시트 크기에 방석·찻잔을 맞춰 등받이를 안 뚫게, 지붕 차는 원래 크기(1)로 복원
             if (mt.seat) {
+                const lift = mt.deep && LIFT[cur.id] || 0; mt.y += lift;
                 if (cur.def.prop) {   // 햄스터 찻잔
                     cur.root.position.set(mt.x || 0, mt.y + 0.005, mt.z - 0.04);
                     cur.root.scale.setScalar(0.76); cur.base.scale.setScalar(1); cur.holder.scale.setScalar(1); cur.holder.position.y = cur.def.holderY ?? 0.17;
@@ -525,6 +533,7 @@ return { group: g, tie: { parent: head, type: 'head', y: 0.09, z: 0.0, r: 0.135,
                     cur.root.position.set(mt.x || 0, mt.y, mt.z);
                     cur.root.scale.setScalar(1); cur.base.scale.set(0.60, 1.05, 0.60); cur.holder.scale.setScalar(0.80); cur.holder.position.y = 0.18;
                 }
+                booster(cur, lift);
             } else {
                 cur.root.position.set(mt.x || 0, mt.y, mt.z);
                 cur.root.scale.setScalar(1); cur.base.scale.setScalar(1); cur.holder.scale.setScalar(1); cur.holder.position.y = cur.def.holderY ?? 0.17;

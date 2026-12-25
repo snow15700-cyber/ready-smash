@@ -2,18 +2,22 @@
 //  · 상자·유리 없이 크림색 글자와 그림 아이콘만. 왼쪽 위 = 곳 이름·사람 수 / 오른쪽 위 = 코인·메뉴·받을 것 / 가운데 아래 = 하는 일 4개 / 오른쪽 아래 = 빠른 매치
 //  · 하는 일은 원래 단추(숨겨 둠)를 대신 눌러 줌 → 규칙·코드는 그대로, 보이는 곳만 바뀜. 값(코인·사람 수·미션)도 원래 자리에서 읽음
 //  · 판(#qh) 하나를 광장(#lobby)과 마을(#home-cover) 사이로 옮겨 다님 → 낚시·사진·문 연출 때 숨는 규칙을 그대로 따름
-//  · 휴대폰은 아직 예전 화면. PC에서 예전 화면과 비교 = 주소에 ?hud=old
+//  · 📱 휴대폰(QUIET_M, docs/dev/quiet-mobile.md A안) = 같은 값·같은 동작에 배치만 다름: 아래 한 줄에 다섯 개(메뉴까지), 메뉴는 아래에서 올라오는 판. 모양은 styles/quietMobile.css, 판 이름은 #qhm(PC 모양이 안 섞이게)
+//  · 예전 화면과 비교 = 주소에 ?hud=old (PC·휴대폰 둘 다)
 import { playUI } from '../audio.js';
 import { account, carupMe } from '../account.js';
 import { VOL_LEVELS, setVolLevel, volLevel } from '../volume.js';
 import { addon, plazaApi } from './plazaAddons.js';
-import { qIcon } from './quietIcons.js';
+import { X, qIcon } from './quietIcons.js';
 import { plazaPlace } from './placeNames.js';
 import { hasBook, openBook } from '../games/npc/plazaNpc.js';
 import { QM_ON, qm, toggleQm } from './quickMatch.js';
+import { stepsNow, stepsAct } from './firstSteps.js';
 import { $, IS_MOBILE, esc } from './state.js';
 
-export const QUIET = !IS_MOBILE && new URLSearchParams(location.search).get('hud') !== 'old';
+const NEW = new URLSearchParams(location.search).get('hud') !== 'old';
+export const QUIET = !IS_MOBILE && NEW; // PC
+export const QUIET_M = IS_MOBILE && NEW; // 휴대폰: 광장·마을 화면만 (여는 창·낚시·경기는 다음 단계)
 const root = document.documentElement, body = document.body;
 const NAMES_MS = 10000; // 들어온 뒤 아이콘 이름을 보여 주는 시간
 const ACTS = [['chat', '채팅', '1'], ['emote', '감정표현', '0'], ['snow', '눈싸움', 'Q'], ['photo', '사진', '']];
@@ -30,10 +34,19 @@ const count = (b) => /(\d+)명/.exec(b?.textContent || '')?.[1] || '1';
 
 function build() {
   el = document.createElement('div');
-  el.id = 'qh';
-  el.innerHTML = `<svg width="0" height="0" class="qh-defs" aria-hidden="true"><defs>
+  el.id = QUIET_M ? 'qhm' : 'qh';
+  const defs = `<svg width="0" height="0" class="qh-defs" aria-hidden="true"><defs>
       <linearGradient id="qh-ink" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f8e9c9"/><stop offset="1" stop-color="#cdb587"/></linearGradient>
-      <radialGradient id="qh-ball" cx=".36" cy=".3" r=".8"><stop stop-color="#ffd9a0"/><stop offset=".55" stop-color="#ee9a45"/><stop offset="1" stop-color="#a95a22"/></radialGradient></defs></svg>
+      <radialGradient id="qh-ball" cx=".36" cy=".3" r=".8"><stop stop-color="#ffd9a0"/><stop offset=".55" stop-color="#ee9a45"/><stop offset="1" stop-color="#a95a22"/></radialGradient></defs></svg>`;
+  el.innerHTML = QUIET_M ? `${defs}
+    <div class="qh-shade"></div>
+    <button type="button" class="qh-place"><b></b><span></span></button>
+    <button type="button" class="qh-todo" hidden></button>
+    <div class="qh-me"><div class="qh-wal"><button type="button" class="qh-coins"></button><dl class="qh-more"></dl></div></div>
+    <button type="button" class="qh-get"></button>
+    <div class="qh-act">${ACTS.map(([k, t]) => `<button type="button" data-k="${k}">${qIcon(k, 36)}<em>${t}</em></button>`).join('')}<button type="button" class="qh-bars" aria-expanded="false"><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M7 14h46v5H7zM7 27.5h46v5H7zM7 41h46v5H7z"/></svg><em>메뉴</em></button></div>
+    <div class="qh-dim"></div>
+    <div class="qh-menu" role="dialog" aria-label="메뉴"><b class="qh-t">메뉴</b><button type="button" class="qh-x" aria-label="닫기">${X}</button><div class="qh-list"></div><div class="qh-set"></div></div>` : `${defs}
     <div class="qh-shade"></div>
     <button type="button" class="qh-place" title="지금 있는 사람 보기"><b></b><span></span></button>
     <div class="qh-menu" role="dialog" aria-label="메뉴"><div class="qh-list"></div><div class="qh-set"></div></div>
@@ -43,26 +56,31 @@ function build() {
     <button type="button" class="qh-play"><u>${qIcon('bat', 50)}</u><span>빠른 매치</span></button>`;
   $('lobby').prepend(el);
   q('.qh-set').append($('me-menu')); // ⚙️ 설정 = 예전 톱니바퀴 메뉴를 통째로 (단추·스위치 그대로)
-  if (!QM_ON) q('.qh-play').remove();
+  if (!QM_ON) q('.qh-play')?.remove();
 
   el.addEventListener('pointerdown', (e) => e.stopPropagation()); // 광장 걷기로 안 넘어가게
   el.addEventListener('click', (e) => {
+    if (e.target.matches('.qh-dim')) { e.stopPropagation(); openPage(''); plazaApi.chat?.close(); return; } // 📱 판 바깥을 누르면 닫기만 (걸어가지 않게)
     const b = e.target.closest('button');
     if (!b || b.closest('#me-menu')) return;
     e.stopPropagation();
     if (e.detail) b.blur(); // 마우스로 눌렀으면 스페이스·엔터가 또 누르지 않게
     if (b.dataset.k) act(b.dataset.k);
     else if (b.dataset.m) MENU[b.dataset.m]?.();
+    else if (b.dataset.fs) { openPage(''); stepsAct(b.dataset.fs); }
+    else if (b.matches('.qh-x')) { playUI('click'); openPage(''); }
+    else if (b.matches('.qh-todo')) { playUI('click'); openPage('todo'); }
     else if (b.matches('.qh-place')) { openPage(''); press(village ? cover().querySelector('.hm-count') : $('pz-count')); }
     else if (b.matches('.qh-bars')) { playUI('click'); openPage(page ? '' : 'main'); }
-    else if (b.matches('.qh-coins')) { if (!account.loggedIn) press($('btn-logout')); }
+    else if (b.matches('.qh-coins')) { if (!account.loggedIn) press($('btn-logout')); else if (QUIET_M) tapMore(); }
     else if (b.matches('.qh-get')) { const g = gifts(); if (g.length === 1) MENU[g[0][0]](); else { playUI('click'); openPage('main'); } }
     else if (b.matches('.qh-play')) { $('qm').classList.remove('pz-glow'); toggleQm(); paint(); }
   });
   // 바깥을 누르면 닫기 (열려 있던 마을 사람 목록·손님 판도)
   document.addEventListener('pointerdown', (e) => {
     const t = e.target.closest ? e.target : null;
-    if (page && !t?.closest('.qh-menu, .qh-bars, .qh-get')) openPage('');
+    if (page && !t?.closest('.qh-menu, .qh-bars, .qh-get, .qh-dim')) openPage('');
+    if (el.classList.contains('more-on') && !t?.closest('.qh-wal')) el.classList.remove('more-on');
     if (qm.menu && root.classList.contains('qh-on') && !t?.closest('#qm, .qh-play')) toggleQm(false);
     if (village && !t?.closest('.hm-who, .hm-ppl, .qh-place, .qh-menu')) cover()?.classList.remove('who-on', 'ppl-on');
   }, true);
@@ -75,8 +93,8 @@ function build() {
   new MutationObserver(paintCoins).observe($('me-coins'), { childList: true, characterData: true, subtree: true, attributes: true });
   q('.qh-wal').addEventListener('pointerenter', moreOn);
   q('.qh-wal').addEventListener('pointerleave', () => { moreIn = false; });
-  addEventListener('resize', fit);
-  fit(); paintCoins(); tick();
+  if (!QUIET_M) { addEventListener('resize', fit); fit(); } // 📱 휴대폰 크기는 quietMobile.css의 --m
+  paintCoins(); tick();
   setInterval(tick, 250);
 }
 // 1600×900에서 정한 크기를 화면에 맞춰 같이 줄이고 늘림
@@ -120,6 +138,7 @@ const plain = (s) => s.replace(/[^\p{L}\p{N}\s%/.,~·+-]/gu, '').trim(); // 그�
 const item = (m, t, v = '', cls = '') => `<button type="button" data-m="${m}"${cls ? ` class="${cls}"` : ''}>${esc(t)}${v ? `<i>${esc(v)}</i>` : ''}</button>`;
 
 const PAGES = {
+  todo: () => { const s = stepsNow(); return `${back('처음 할 일')}${s ? s.list.map((x) => (x.ok ? `<p class="qh-row done">${esc(x.t)}<i>했어요</i></p>` : `<button type="button" data-fs="${x.id}">${esc(x.t)}<i>가기</i></button>`)).join('') : ''}<button type="button" data-fs="x" class="dim">그만 보기</button>`; },
   main() {
     const c = cover(), mission = $('lb-missions')?.querySelector('.lm-n')?.textContent.trim() || '';
     const vol = VOL_LEVELS[volLevel()].label.replace(/^소리\s*:?\s*/, ''), pov = plain((village ? c.querySelector('.hm-pov') : $('pz-pov')).textContent);
@@ -174,7 +193,7 @@ function openPage(p) {
   el.dataset.page = p;
   root.classList.toggle('qh-menu-on', !!p);
   q('.qh-bars').setAttribute('aria-expanded', String(!!p));
-  if (p) paintPage();
+  if (p) { paintPage(); q('.qh-menu').scrollTop = 0; }
 }
 const paintPage = () => { if (page) set(q('.qh-list'), PAGES[page]()); };
 
@@ -183,7 +202,7 @@ let coinT = 0;
 function paintCoins() {
   const n = $('me-coins').querySelector('.coin-num')?.textContent, b = q('.qh-coins'), had = b.dataset.h;
   set(b, account.loggedIn && n != null ? `${COIN}<span>${esc(n)}</span>` : '<span class="login">로그인하기</span>');
-  b.disabled = account.loggedIn;
+  b.disabled = account.loggedIn && !QUIET_M; // 📱 휴대폰은 누르면 부품·조각 수가 나옴
   q('.qh-wal').classList.toggle('mine', !!account.loggedIn);
   paintMore();
   if (!had || had === b.dataset.h || !account.loggedIn || performance.now() - coinT < 200) return;
@@ -194,6 +213,11 @@ function paintCoins() {
 // 코인에 마우스를 대면 아래에 강화 부품·퍼즐 조각 수 (보이고 숨기는 것은 quietHud.css)
 //  조각은 내 기록에 늘 있고, 부품은 서버에만 있어서 댈 때 다시 읽음(5초 안이면 읽은 것 그대로). 읽는 동안은 전에 읽은 수
 const MORE_MS = 5000;
+let moreT = 0;
+function tapMore() { // 📱 코인을 누르면 5초 동안 아래에
+  playUI('click'); clearTimeout(moreT);
+  if (el.classList.toggle('more-on')) { moreOn(); moreT = setTimeout(() => el.classList.remove('more-on'), 5000); }
+}
 let moreIn = false, moreAt = 0, moreOf = null, moreWait = false, moreFail = false;
 function moreOn() {
   moreIn = true;
@@ -242,6 +266,10 @@ function paint() {
   const ride = village && !!c.querySelector('.hm-car.drive, .hm-ride.on');
   sb.hidden = !snow || ride || (village && c.classList.contains('in-store'));
   sb.classList.toggle('on', !!snow?.classList.contains('on'));
+  if (QUIET_M) {
+    const s = village ? null : stepsNow(), t = q('.qh-todo'); set(t, s ? `처음 할 일: ${esc(s.next)} <i>${s.n}/${s.list.length}</i>` : ''); t.hidden = !s;
+    q('[data-k="chat"]').classList.toggle('new', !!document.querySelector('#pz-qbar .hear')); // 나한테 온 말에 대답할 수 있는 8초
+  }
   const play = q('.qh-play');
   if (play) {
     set(play.querySelector('span'), qm.mine ? '모집 중' : qm.menu ? '닫기' : qm.join ? '참가했어요' : '빠른 매치');
@@ -264,6 +292,7 @@ function tick() {
   root.classList.toggle('qh-home', body.classList.contains('home-on') && !!c?.classList.contains('on') && !vil && !c.classList.contains('outside')); // 🏠 집 안: 모집 중 줄도 글자만
   root.classList.toggle('qh-fish', !on && plaza && body.classList.contains('fishing-on')); // 🎣 낚시 중: 빠른 매치 판도 글자만 (quietFish.css)
   root.classList.toggle('qh-cover', !on && body.classList.contains('cover-on')); // 🚗 09시 화면 위: 빠른 매치를 오른쪽 아래 글자로 (quietEtc.css)
+  if (!on && root.classList.contains('qc-open')) plazaApi.chat?.close();
   if (!on) { seenKey = ''; if (page) openPage(''); return; }
   const key = vil ? 'v' : 'p';
   if (key !== seenKey) { seenKey = key; placeNow = ''; namesT = performance.now() + NAMES_MS; } // 들어온 뒤 10초는 이름을 보여 줌
@@ -279,5 +308,6 @@ function help(h) {
   h.classList.toggle('qh-old', performance.now() - helpAt > 12000);
 }
 
-if (QUIET) { root.classList.add('quiet-hud'); build(); }
+if (QUIET) root.classList.add('quiet-hud'); // 휴대폰의 quiet-m은 state.js가 먼저 붙임
+if (QUIET || QUIET_M) build();
 export const quietDebug = { openPage: (p) => openPage(p), tick, get page() { return page; } };
