@@ -46,7 +46,7 @@
 | ✨ 특수효과 도구(`src/vfx/`) | `docs/dev/vfx.md` |
 | 🚪 접속 화면(1안·2안 랜덤, 광장용·집용)·집에서 시작하기 | `docs/dev/entry.md` |
 | 화면 디자인(🌙 광장·마을 PC 메인 메뉴 '조용한 HUD' = 4장, **화면 모양 기준 = 0장**)·업데이트 내역(`src/updates.js`) | `docs/dev/design.md` |
-| 🧹 옛 모양 찾아 바꾸기(닉네임·칭호·말풍선·상호작용 E 박스·열쇠 화면, 새 대화용 프롬프트) | `docs/dev/quiet-sweep.md` |
+| 🧹 옛 모양 찾아 바꾸기(닉네임·칭호·말풍선·상호작용 E 박스·열쇠 화면) | `docs/dev/quiet-sweep.md` |
 | 코드 정리 / 최적화 순서표 | `cleanup.md` / `optimization.md` |
 | 🎂 오픈 한 달 기념 도장판(12/16~12/25) | `docs/dev/anniversary.md` |
 | 🎄 연말(크리스마스) 업데이트(`src/xmas/flag.js`, 끝내는 순서는 `sql-to-run.md`) | `docs/dev/xmas.md` |

@@ -3,57 +3,59 @@
 > 사용자(12/25): "파란 열쇠 화면을 포함해서, 아직 옛날 방식이 곳곳에 너무 많이 보여. 특히 **물건 상호작용 때 뜨는 작은 박스(문 열기 E)**, **플레이어 닉네임·칭호** 등등. 한번 시간 들여서 찾아봐야 할 것 같아."
 > 모양 기준 = `design.md` 0장. 다 끝나면 이 문서는 지우고 결과만 `design.md` 4장에 남긴다.
 
-## 1. 새 대화에 붙여 넣을 프롬프트
-```
-게임 화면을 '조용한 모양'(짙은 보라 + 크림색 + 고운바탕)으로 바꾸는 중인데, 아직 옛날 모양이 곳곳에 남아 있어.
-특히 물건 상호작용할 때 뜨는 작은 박스(문 열기 E), 플레이어 닉네임, 칭호, 집에서 광장으로 갈 때 나오는 파란 열쇠 화면이 눈에 띄어.
-시간을 들여서 남은 곳을 전부 찾아 새 모양으로 바꿔 줘.
+## 1. 지금 어디까지
+0단계(화면마다 찍어 찾기) 끝 — 2장이 그 목록. **1~3단계는 시안을 보여 주고 사용자가 고르기를 기다리는 중**(2-1장). 고르면 1 → 2 → 3 → 4단계를 하나씩, 단계마다 test에 올리고 멈춤.
+새 대화에서 이어받을 때: "docs/dev/quiet-sweep.md 와 design.md 0장을 읽고 다음 단계를 진행해"라고 하면 됨.
 
-먼저 docs/dev/quiet-sweep.md 와 docs/dev/design.md 0장을 읽고, quiet-sweep.md 3장 순서대로 진행해.
-- 0단계: 게임을 실제로 켜서 화면마다 찍어 보고 2장 목록에 빠진 곳을 더 찾은 뒤, 한눈에 보이는 목록을 보여 줘.
-- 닉네임·칭호·상호작용 박스·열쇠 화면은 바로 만들지 말고, 진짜 게임 화면 위에 얹은 시안을 2~3개씩 스크린샷으로 보여 줘. 내가 고를게.
-- 단계마다 test에 올리고 멈춰서 내가 테스트하게 해 줘.
-- 로그인 화면은 다른 대화에서 하고 있으니 건드리지 마. 휴대폰도 제외(PC만).
-```
-
-## 2. 지금까지 찾은 곳 (코드만 보고 찾음 — 화면으로는 아직 확인 안 함)
-### ㉮ 3D 위에 떠 있는 것 (그림판에 직접 그려서 CSS로는 안 바뀜 — 그래서 빠졌음)
+## 2. 옛 모양이 남은 곳 (12/25 게임을 켜서 확인 · ★ = 화면으로 새로 찾은 것 · ○ = 코드로만 봄)
+### ㉮ 3D 위에 떠 있는 것 (그림판에 직접 그려서 CSS로는 안 바뀜)
 | 무엇 | 지금 | 코드 |
 |---|---|---|
-| **닉네임** | Jua + 알약(나 = 노랑, 남 = 회색), '손님' 표시 | `src/scene.js` `drawTag`·`drawGuestName` — 광장·경기·마을·집·관중석·대어잡이가 **모두 이 함수** |
-| **칭호** | Jua + 남색 알약, 금빛 [드림팀], 눈 내리는 '퇴근 완료했습니다' | `src/scene.js` `drawTag`(기본·`gold`)·`drawLastPill`. 창 안의 칭호는 `plaza.css .tpill`, 꾸미기 칭호 탭 |
+| **닉네임**·손님 표시 | Jua + 알약(나 = 노랑, 남 = 회색) | `src/scene.js` `drawTag`·`drawGuestName` — 광장·경기·마을·집·관중석이 모두 이 함수 |
+| **칭호** | Jua + 남색 알약, 금빛 [드림팀], 눈 내리는 '퇴근 완료했습니다' | `scene.js` `drawTag`·`drawLastPill`. 창 안의 칭호는 `plaza.css .tpill`, 꾸미기 칭호 탭 ○ |
 | 채팅·응원 말풍선 | 흰 알약 + Jua | `src/crowd.js` `bubble()`(광장 `plazaView.js say`도 이것) |
 | 김제빵·장소 말풍선 | Jua, 빵색 테두리 | `src/plazaView.js` `spotBubble()` |
-| 마을 아이·점원 말풍선 | 파란 테두리 + Jua | `src/games/village/kid.js` `talkBubble()`(`clerk.js`도 확인) |
-| 가구점 가구 이름·값 | 확인 필요 | `src/games/village/store.js` '이름표' |
+| 마을 아이·점원 말풍선 | 파란 테두리 + Jua | `src/games/village/kid.js` `talkBubble()` |
+| ★ '○○의 집' 문패 | 노란 알약 + 갈색 테두리 | `src/games/home/homeWinter.js` `plateSprite()` |
+| ★ 가구점 가구 이름·값표 | Jua | `src/games/village/store.js` `priceTag()` |
+| 고양이 말풍선 ○ · ★ 낚시 친구 말풍선 | Jua | `cats/plazaCats.js`·`matchCat.js`·`models.js` · `fishing/friends.js` |
 | '🚗 n명 출근 중' | 알약 | `src/games/commute/plazaCommute.js` `makeSign()` |
-| 고양이 말풍선·야옹 | 확인 필요 | `src/games/cats/plazaCats.js`·`models.js`·`matchCat.js` |
-| 푸드트럭·시계탑 등 물건 위 표시 | 확인 필요 | `src/games/props/models.js`·`clockBakery.js` |
-| 탁구대·배·09시 위 안내판 | 눈꽃 판(흰 바탕) | `src/plazaSigns.js` — ⚠️ 사용자 확정(12/13), 4장 |
+| 탁구대·배·09시 위 안내판 | 눈꽃 판(흰 바탕) | `src/plazaSigns.js` — ⚠️ 사용자 확정(12/13), 바꿀지 물어보는 중 |
 
 ### ㉯ 상호작용 안내 (문 열기 E)
-- 집·마을 `.hm-near`: 글 = `src/games/home/plazaHome.js` `NEAR_TXT`·`doorInfo`·`sledInfo`·`snowInfo`·`trainInfo`(글마다 이모지, `<kbd>E</kbd>`), 모양 = `home.css` 303·323·332줄. **마을(`.outside`)만** `quietWin.css` 345~347줄에서 크림색 상자로 바뀌었고, 사용자는 그것도 옛 모양으로 느낌 → 상자 없이 글자 + 작은 E를 1순위로.
-- 같이 뜨는 것: `.hm-dance`(춤)·`.hm-car`(차, 속도 `.hmc-kmh`·`.hmc-pal`)·`.hm-snow`(눈사람)·`.hm-fight`·`.vs-gauge`(눈싸움)·`.hm-ride`(같이 타기)·`.hml-me`.
-- 광장: 같이 타기 `.pz-ride`(`village/rideAsk.js`), 자리 화살표 `.pz-pinarrow`, `#prop-pop`(푸드트럭·자판기 카드), 망원경 `#scope-view`(`props/sights.js`), 경기 관전 판 `.pz-bub`(`plazaBubble.js`).
+- `.hm-near`: 글 = `src/games/home/plazaHome.js` `NEAR_TXT`·`doorInfo`·`sledInfo`·`snowInfo`·`storeInfo`, 모양 = `home.css`. 마을 = 크림 상자(`quietWin.css`), **집 안 = 아직 흰 알약**.
+- `.hm-dance`(춤 G) · `.hm-car`(내 차 F) · ★ 운전 중 속도 `.hmc-kmh` 흰 알약 · `.hm-snow`(눈사람 막대 판) · 눈썰매 숫자 글 · `.hm-ride`·`.pz-ride`(같이 타기).
+- ★ 광장 선착장 '바다를 톡 누르면 낚시해요' `#fish-start` 크림 상자 · 망원경 `#scope-view`(유리 카드·빨간 단추).
 
 ### ㉰ 화면을 덮는 연출
-- **금 열쇠 화면**(파란 바탕 + 금 자물쇠): `home.css` 25~70줄 `.hm-key`·`.hk-*`, `plazaHome.js` `keyShut`·`keyStep`·`keyOpen`·`keyClose`. 새 접속 화면(`entry.md`)의 2안 집 그림(선으로 그린 집, 문이 열림)과 짝을 맞추는 안을 넣기.
-- 차로 건널 때 안개 글자 `.hs-cap`(알약 + Jua), 건너뛰기 `#trip-skip`: `home.css`, `village/stormScreen.js`.
-- 빠른 매치 3·2·1 `#rm`(유리 알약, `ui/randomMatch.js`) · 09시 '지각이다!' `.lc-say` · 집 산 순간 `.kcut`(`home/keyCut.js`) · 고양이 데려오기 `.hcut`(`cats/homeCut.js`) · 소원 연출 `#xw-cut`(`xmas.css`).
+- **금 열쇠 화면**(집에 들어갈 때·광장으로 나올 때): `home.css` `.hm-key`·`.hk-*`, `plazaHome.js` `keyShut`·`keyStep`·`keyOpen`·`keyClose`.
+- 차로 건널 때 안개 글자 `.hs-cap`, 건너뛰기 `#trip-skip` 알약 · 매칭 성공 카드 `#rm`(주황 테두리·이모지) · ○ '지각이다!' `.lc-say` · 집 산 순간 `.kcut` · 고양이 데려오기 `.hcut` · 소원 `#xw-cut`.
 
-### ㉱ 창 안에 남은 조각 (Jua·유리·알약)
-- 사진 찍기·앨범·네컷 전체 `photo.css`(`.pc-*`·`.pa-*`·`.fc-*`) — 큰 덩어리
-- 횟집 `fishing/shop.js`(Jua 숫자) · 가방 `bag.js` · 도감 `dex.js` · 박자 맞추기 `syncCal.js` · 낚시 게시판 `board.js`
-- 가구점 `furnShop.js`·부동산 `realEstate.js`의 '한정·보유' 딱지 · 대어잡이 선원 판 `plazaCrew.js` · 도장판 `ui/anniv.js` · 선물·소원 창 `xmas.css`
-- 그래픽 오류 안내 `ui/crash.js` · 인터넷 끊김 `offline.js` · 공지 띠 `notice.js` · 빠른 이동 `cmdPalette.js` · 새 버전 안내 `frameGuard.js`
-- 옛 뽑기 `gachaShow.css`는 `?gacha=old`에서만 나오므로 제외.
+### ㉱ 창 안에 남은 조각
+- 사진 찍기·결과 카드·앨범·네컷 전체 `photo.css` — 큰 덩어리.
+- 도장판 이모지·딱지, ★ 도장판 안내 창 `#anniv-intro`(남색·주황) · 박자 맞추기 창 `syncCal.js` · 3D 오류 창 `crash.js` · 새 버전·오류 알약 `.sm-pill` · 공지 띠 `notice.js` · 빠른 이동 창 `cmdPalette.js`(Ctrl+K).
+- ★ 음식 효과 표시 `#food-pill`(낚시·랭킹에서만 옛 유리 알약) · ★ 랭킹 화면 왼쪽 위의 옛 빠른 매치 유리 판.
+- 가구점·부동산의 파란 '한정·내 집·지금 사는 집' 딱지 · 도감 등급 딱지 · 푸드트럭 창 × 글꼴 · 광장 기록 줄 이모지.
 
-### 0단계에서 더 찾는 법
-코드 찾기: `Jua` · `backdrop-filter` · `border-radius: 999px` · 캔버스 `roundRect`/`.font =` · 화면 글자의 이모지(`src/emojiIcons.js`가 선 아이콘으로 바꾸는 곳 포함).
-화면으로 찾기(이쪽이 중요): `npm run build` 뒤 미리보기에서 `?debug=1&lite=1&intro=0`으로 광장·낚시터·항구·서쪽 섬·마을·가구점·호수·집 안·꾸미기·차 타기·눈싸움·경기(시작~결과)·관전·사진 찍기를 돌며 한 장씩. 집에서 시작 = `?start=home`. 페이지 안에서 보이는 요소의 계산된 글꼴·흐림·둥글기를 훑으면 빠진 것을 빨리 찾음.
+### ㉲ 돌다가 찾은 겹침 오류
+1. ~~마을에서 집에 들어오면 마을 글자가 안 사라지고 집 글자와 겹침~~ → 고침(12/25, `quietHome.css`).
+2. 차고 앞 '광장으로 가기 E'와 '내 차 타기 F'가 겹침, 운전 중 주차 안내도 운전 단추 뒤에 겹침 → 2단계에서.
+3. 차로 건널 때 안개 글자가 어두운 색이라 밤에 안 읽힘 → 3단계에서.
+4. 사진 찍는 동안 '받을 것'·빠른 매치 단추가 남아 있음 · 낚시에서 `#food-pill`이 곳 이름을 덮음 → 4단계에서.
+
+**이미 새 모양이라 볼 필요 없는 곳**: 광장·마을 HUD, 메뉴, 채팅 줄, 사람 창, 랭킹, 선물 창, 업데이트 창, 낚시 글자 단추, 경기 화면, 알림 글, 대어잡이.
+
+## 2-1. 시안 (12/25 보여 줌, 사용자가 고르기 전)
+| | A | B | C |
+|---|---|---|---|
+| 닉네임·칭호·말풍선 | 글자만, 나 = 금색 글자, 말도 글자만 | 글자만, 나 = 금색 밑줄, 칭호 양옆 마름모, 말 = 크림 판 | 이름 뒤 짙은 보라 작은 판, 나 = 금색 글자, 말 = 짙은 판 |
+| 상호작용 안내 | 얇은 테두리 네모 E + 글자(화면 아래) | 크림 동그라미 E + 글자(화면 아래) | 동그라미 E가 문·물건 옆에 떠 있음 |
+| 열쇠 화면 | 선으로 그린 집이 준비되는 만큼 그려지고 문이 열림(접속 화면 2안과 짝, 광장 갈 때는 탁구대 선) | 열쇠 연출 그대로, 색·그림만 새로, 열쇠 구멍 모양으로 열림 | 문틈 빛 한 줄이 벌어지며 열림 |
+
+같이 물어본 것: 특별 칭호([드림팀]·'퇴근 완료했습니다')를 금빛·눈빛 **글자**로 바꿀지 그대로 둘지 · 눈꽃 안내판을 바꿀지.
 
 ## 3. 순서 (단계마다 test에 올리고 멈춤)
-0. 화면을 돌며 찾기 → 2장 목록 채우기 → 사용자에게 보여 주기
+0. ~~화면을 돌며 찾기 → 2장 목록 채우기 → 사용자에게 보여 주기~~ 끝
 1. **닉네임·칭호·말풍선**(㉮) — 시안 고르기 → 만들기
 2. **상호작용 안내**(㉯) — 시안 고르기 → 만들기
 3. **열쇠 화면과 덮는 연출**(㉰) — 시안 고르기 → 만들기
