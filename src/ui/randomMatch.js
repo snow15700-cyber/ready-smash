@@ -9,6 +9,9 @@ import { PLAZA } from '../arena-plaza.js';
 import { hud } from './hud.js';
 import { addon, plazaApi, registerAddon } from './plazaAddons.js';
 import { IS_MOBILE } from './state.js';
+import { noIcon } from './nearPin.js';
+import { QUIET } from '../quietTag.js';
+import { qIcon } from './quietIcons.js';
 import { myEquip } from '../account.js';
 import { prepHeavy, prepStart, stop as prepStop } from '../matchPrep.js';
 
@@ -71,6 +74,7 @@ function ease(x) {
   for (let k = 0; k < 18; k++) { t = (lo + hi) / 2; if (bez(.3, .45, t) < x) lo = t; else hi = t; }
   return bez(.5, 1, t);
 }
+const tint = (c, a) => `rgba(${QUIET() ? '239,224,194' : c},${a})`; // 🌙 조용한 화면은 크림색 파동
 function waveFrame(now) {
   const W = waveEl.width, H = waveEl.height, k = waveDpr;
   wctx.clearRect(0, 0, W, H);
@@ -86,16 +90,16 @@ function waveFrame(now) {
     // 안쪽 연한 주황 (예전 radial-gradient: 반지름 55%부터 가장자리로 진해짐) — 안쪽 45% 띠만 칠함
     const band = R * .45, rin = R - band / 2;
     const gr = wctx.createRadialGradient(x, y, R * .55, x, y, R);
-    gr.addColorStop(0, 'rgba(255,138,42,0)'); gr.addColorStop(.67, 'rgba(255,138,42,.14)'); gr.addColorStop(1, 'rgba(255,170,90,.28)');
+    gr.addColorStop(0, tint('255,138,42', 0)); gr.addColorStop(.67, tint('255,138,42', .14)); gr.addColorStop(1, tint('255,170,90', .28));
     wctx.strokeStyle = gr; wctx.lineWidth = band;
     wctx.beginPath(); wctx.arc(x, y, rin, 0, Math.PI * 2); wctx.stroke();
     // 번지는 빛 (blur 대신 굵고 연한 선 세 겹)
-    wctx.strokeStyle = 'rgba(255,138,42,.06)'; wctx.lineWidth = w + 26 * k; wctx.stroke();
-    wctx.strokeStyle = 'rgba(255,138,42,.12)'; wctx.lineWidth = w + 14 * k; wctx.stroke();
-    wctx.strokeStyle = 'rgba(255,138,42,.22)'; wctx.lineWidth = w + 6 * k; wctx.stroke();
+    wctx.strokeStyle = tint('255,138,42', .06); wctx.lineWidth = w + 26 * k; wctx.stroke();
+    wctx.strokeStyle = tint('255,138,42', .12); wctx.lineWidth = w + 14 * k; wctx.stroke();
+    wctx.strokeStyle = tint('255,138,42', .22); wctx.lineWidth = w + 6 * k; wctx.stroke();
     // 고리 (테두리 선은 원 안쪽으로 붙어 있었으므로 반 두께만큼 안으로)
     wctx.beginPath(); wctx.arc(x, y, Math.max(1, R - w / 2), 0, Math.PI * 2);
-    wctx.strokeStyle = 'rgba(255,150,60,.95)'; wctx.lineWidth = w; wctx.stroke();
+    wctx.strokeStyle = tint('255,150,60', .95); wctx.lineWidth = w; wctx.stroke();
   }
   wctx.globalAlpha = 1;
   if (rings.length) waveRaf = requestAnimationFrame(waveFrame);
@@ -265,9 +269,9 @@ function render() {
   el.classList.toggle('hit', rm.st === 'hit');
   if (IS_MOBILE || rm.st !== 'hit') { el.innerHTML = ''; return; } // 휴대폰: 아무것도 안 보임
   const f = rm.found || {}, n = hitNum();
-  el.innerHTML = `<div class="rm-hit"><div class="rm-n${n === '🏓' || n === '🐋' ? ' ico' : ''}"><span>${n}</span></div><div>`
-    + `<div class="rm-t1">${f.boat ? '🐋' : '🏓'} 매칭 성공!</div><div class="rm-t2">하던 일을 마무리해 주세요</div>`
-    + (f.boat ? `<div class="rm-t3">🐋 대어잡이 배 · ${f.n}명${f.vs ? ` · 같이 ${f.vs}` : ''} — 곧 배로 이동해요</div></div></div>`
+  el.innerHTML = `<div class="rm-hit"><div class="rm-n${n === '🏓' || n === '🐋' ? ' ico' : ''}"><span>${n === '🏓' && QUIET() ? qIcon('bat', 40) : n}</span></div><div>`
+    + `<div class="rm-t1">${noIcon(`${f.boat ? '🐋' : '🏓'} 매칭 성공!`)}</div><div class="rm-t2">하던 일을 마무리해 주세요</div>`
+    + (f.boat ? `<div class="rm-t3">${noIcon('🐋 대어잡이 배')} · ${f.n}명${f.vs ? ` · 같이 ${f.vs}` : ''} — 곧 배로 이동해요</div></div></div>`
       : `<div class="rm-t3">${f.t || 1}번 탁구대 · ${MODE_TXT[f.mode] || '1대1'}${f.vs ? ` · vs ${f.vs}` : ''} — 곧 이동해요</div></div></div>`);
 }
 
@@ -330,7 +334,7 @@ for (const ev of ['pointerdown', 'pointerup', 'click', 'contextmenu', 'wheel']) 
 document.body.appendChild(blockEl);
 const BLOCK_MAX = 4000;
 let blockAt = 0;
-function block(on, boat = false) { blockAt = on ? Date.now() : 0; blockEl.classList.toggle('on', on); if (on) blockEl.firstChild.textContent = BLOCK_TXT[boat ? 'b' : 't']; }
+function block(on, boat = false) { blockAt = on ? Date.now() : 0; blockEl.classList.toggle('on', on); if (on) blockEl.firstChild.textContent = noIcon(BLOCK_TXT[boat ? 'b' : 't']); }
 setInterval(() => { // 풀기: 경기 소개 시작 · 시간 넘김 · 탁구대에서 내려옴(연결 실패 등) · 🐋 출항(덮개)·배에서 내림
   const there = plazaApi.seat?.() || crewAd()?.aboard?.();
   if (blockAt && (document.body.classList.contains('intro') || document.body.classList.contains('cover-on') || Date.now() - blockAt > BLOCK_MAX || (rm.st !== 'go' && !there))) block(false);

@@ -51,6 +51,13 @@ export const TRAIL = [
 export const PITCH = { x0: -32.2, x1: -23.9, z0: -10.9, z1: 5.7, line: 0.25 };
 export const GOAL = { w: 3, h: 1.7, d: 0.9 }; // 골대 (남·북 선 가운데, 그물은 선 바깥쪽)
 export const PITCH_TREES = [[-28.2, 12.6], [-32.2, 12.4], [-36.9, -13.8]]; // 축구장 안에 있던 나무 3그루의 새 자리 (벤치 뒤 2 · 북서쪽 잔디 1)
+// 🌿 본관 아래 연못 정원 (campusUnder.js, 12/25 사용자 확정). x·z = 나무다리 가운데(남북으로 놓임), dx = 연못이 다리에서 옆으로 비킨 만큼
+export const POND = { x: -18.2, z: -23.6, dx: -0.35, L: 6.6, w: 1.7, h: 0.62 };
+export const POND_BENCHES = [{ x: -25.1, z: -24.2, yaw: -Math.PI / 2 }, { x: -11.1, z: -23.2, yaw: Math.PI / 2 }]; // 둘 다 연못을 봄
+export const POND_MOUTHS = [[-19.0, -16.5], [-23.8, -16.5], [-12.1, -16.7]]; // 둘레길에서 정원으로 들어가는 길목 (연말 랜턴이 안 막게)
+export const POND_BLOCKS = [[-5.25, -3.7, -2.1, 2.1], [-3.7, -POND.w / 2, -3.3, 3.3], [POND.w / 2, 3.7, -3.3, 3.3], [3.7, 5.45, -2.1, 2.1]].map(([a, b, c, d]) => [POND.x + a, POND.x + b, POND.z + c, POND.z + d]); // 걷기 막기 (다리 폭만 비움)
+export const pondBridgeY = (z) => 0.065 + POND.h * Math.sin(Math.PI * Math.min(1, Math.max(0, (z - POND.z) / POND.L + 0.5))); // 다리 나무판 윗면
+export const onPondBridge = (x, z) => Math.abs(x - POND.x) < POND.w / 2 && Math.abs(z - POND.z) < POND.L / 2;
 export const TRAIL_W = 2.2; // 길 폭 (어디나 같음 — 12/13 주차 빌딩 뒤도 넓힘)
 // 둘레길 벤치 3개 (yaw = 벤치 그룹 돌림, 앉으면 −z 쪽을 봄): 축구장 옆(축구장을 봄) · 동쪽 숲길(바다를 봄) · 남동쪽 바다 언덕(바다를 봄)
 export const TRAIL_BENCHES = [
@@ -141,6 +148,7 @@ export function heightAt(x, z) {
   const S = stairAt(x, z);
   if (S) return stairY(z, S);
   if (z > CLIFF.face - 0.01) return PIER.y; // 절벽 남쪽(선착장·항구·바다) — 바다 위에서 카메라가 광장(0m)으로 오인해 막히는 버그 방지
+  if (onPondBridge(x, z)) return pondBridgeY(z); // 🌿 연못 정원 나무다리
   if (x < CLIFF.x0 && (onIsland(x, z) || onIslandBridge(x, z))) return 0; // 🏝️ 서쪽 섬·나무 다리 (광장과 같은 높이)
   if (x < CLIFF.x0 || x > CLIFF.x1) return SEA_Y; // 서·동쪽 해안 바깥 바다
   return 0;
