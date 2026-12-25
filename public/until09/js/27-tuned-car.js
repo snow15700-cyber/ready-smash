@@ -38,13 +38,14 @@ const TunedCar = (() => {
         });
         return k;
     }
-    // 날렵해진 지붕: 운전석 위 지붕 높이(머리가 들어가게, 26-driver.js mount) · 반려동물 방석이 닿는 높이(08-pets.js mount)
-    const PET_Z = { santafe: 0.90, pony: 0.45, sonata: 0.35, grandeur: 0.15 };   // 08-pets.js MOUNT의 z
+    // 날렵해진 지붕: 운전석 위 지붕 높이(머리가 들어가게, 26-driver.js mount) · 반려동물이 얼굴을 내미는 옆 창 자리(08-pets.js mount)
+    const PET_WIN = { santafe: [1.55, 0.17], pony: [1.10, 0.62], sonata: [0.93, 0.62], grandeur: [1.12, 0.27] };   // [창틀 높이, z] = 08-pets.js MOUNT보다 0.1 뒤(사이드미러에 안 가리게)
     function roofOf(k, model) {
         const s = Driver.SEAT[model]; if (!s || model === 'roadster') return {};
         const list = [k.body, k.glass].filter(Boolean).map(g => new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })));
-        const hit = (x, z) => { const h = new THREE.Raycaster(new THREE.Vector3(x, 9, z), new THREE.Vector3(0, -1, 0)).intersectObjects(list)[0]; return h ? h.point.y : 0; };
-        const y = hit(s.x, s.z), z = PET_Z[model], out = { roof: y && y < s.roof ? y - 0.03 : null, pet: Math.max(hit(0, z), hit(0.25, z), hit(-0.25, z), hit(0, z + 0.25), hit(0, z - 0.25)) || null };
+        const hit = (from, dir) => { const h = new THREE.Raycaster(new THREE.Vector3(...from), new THREE.Vector3(...dir)).intersectObjects(list)[0]; return h && h.point; };
+        const up = hit([s.x, 9, s.z], [0, -1, 0]), [y, z] = PET_WIN[model], side = hit([9, y + 0.22, z], [-1, 0, 0]);
+        const out = { roof: up && up.y < s.roof ? up.y - 0.03 : null, pet: side ? { x: side.x, y, z } : null };
         list.forEach(m => m.material.dispose()); return out;
     }
     function build(k, model) {
@@ -59,7 +60,7 @@ const TunedCar = (() => {
             const b = glowSprite(0xff2a2a, 1.3); b.position.set(sd * h.x, h.y, k.sh.rearZ + 0.15); car.add(b);
         });
         k.top = k.top || roofOf(k, model);
-        car.userData.tuned = k; car.userData.roof = k.top.roof; car.userData.petY = k.top.pet; car.userData.ownMats = [];
+        car.userData.tuned = k; car.userData.roof = k.top.roof; car.userData.petWin = k.top.pet; car.userData.ownMats = [];
         return car;
     }
 
