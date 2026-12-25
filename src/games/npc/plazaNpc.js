@@ -18,12 +18,12 @@ import { bookHtml, talkHtml } from './talkUi.js';
 
 const { hypot, atan2, exp, min, max, sin, cos } = Math, PI = Math.PI, K = PLAZA.kim.chef;
 // 자리: at = 평소 있는 곳 [x, y, z] · near = 여기서 r(m) 안에 서야 말을 걸 수 있음 · out = 말할 때 서는 곳(없으면 at 그대로) — 온몸이 다 보이는 자리(12/25 사용자)
-//       cam = 말할 때 카메라 [자리, 보는 곳] · h = 말풍선 높이 · hop = 나올 때 뛰어오르는 높이 · pin = E 글쇠 자리(없으면 at) · rock = 앉은 갯바위 · lie = 누워 있음(at = 발 자리, 머리는 yaw 반대쪽)
+//       cam = 말할 때 카메라 [자리, 보는 곳] · h = 말풍선 높이 · hop = 나올 때 뛰어오르는 높이 · pin = E 글쇠 자리(없으면 at) · rock = 앉은 갯바위 · lie = 누워 있음(at = 발 자리, 머리는 yaw 반대쪽) · lean = 숨어 있을 때 앞으로 숙인 각도(집사: 몸은 잎 속, 얼굴만 밖)
 const SPOT = {
   baker: { at: [K[0], 0, K[1]], near: [K[0], K[1]], r: 1.9, h: 1.86, cam: [[K[0] - 2.35, 1.5, K[1] + 0.75], [K[0], 0.92, K[1]]] },
   late: { at: [-30.5, 0.2, 19.6], pin: [-31.2, 1.2, 19.6], lie: true, out: [-29.2, 0, 15.8], hop: 0.4, yaw: PI / 2, near: [-31.2, 16.35], r: 1.15, h: 1.66, cam: [[-30.2, 1.5, 12.2], [-29.2, 0.66, 15.8]] },
   angler: { at: [-61.6, -4.75, -13.2], yaw: -2.4, near: [-58.6, -9.95], pin: [-58.6, 1.2, -9.95], r: 0.7, h: 1.7, rock: 1.5, cam: [[-64.6, -3.1, -16.4], [-61.6, -3.98, -13.2]] },
-  butler: { at: [31.05, 1.05, 36.45], out: [28.9, 0, 34.9], hop: 0.4, yaw: 0.8, near: [30.7, 36.1], pin: [30.7, 1.2, 36.1], r: 0.7, h: 1.72, cam: [[27.6, 1.5, 31.4], [28.9, 0.68, 34.9]] },
+  butler: { at: [30.36, 2.75, 35.845], lean: 0.25, out: [28.9, 0, 34.9], hop: 0.4, yaw: 3.4, near: [30.7, 36.1], pin: [30.7, 1.2, 36.1], r: 0.7, h: 1.72, cam: [[27.6, 1.5, 31.4], [28.9, 0.68, 34.9]] },
 };
 const people = {}; // 내가 세운 사람 { npc, up(0 숨음 ~ 1 일어섬) }
 let ui = null, pin = null, bub = null, talk = null, book = null, nearId = '', askT = 0, last = 0;
@@ -142,6 +142,7 @@ function frame(_, p) {
     const on = talk?.id === id; o.up += ((on ? 1 : 0) - o.up) * (1 - exp(-dt * (on ? 9 : 4))); o.n.root.visible = !off && d < 30; if (o.n.rock) o.n.rock.visible = o.n.root.visible; if (!o.n.root.visible) continue;
     const A = S.at, B = S.out || A, u = o.up; o.n.root.position.set(A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * u + (S.hop || 0) * 4 * u * (1 - u), A[2] + (B[2] - A[2]) * u);
     const ty = atan2(S.cam[0][0] - B[0], S.cam[0][2] - B[2]) - S.yaw; o.n.root.rotation.y = S.yaw + atan2(sin(ty), cos(ty)) * u; // 숨은 방향 → 카메라 보기
+    if (S.lean) { const c = o.n.char, out = u > 0.12; o.n.root.rotation.x = S.lean * (1 - u); c.arm.visible = out; c.hands.setShown(out); } // 숨어 있을 땐 손·방울 막대도 감춤
     if (S.lie) { o.n.root.rotation.x = (u - 1) * PI / 2; if (o.n.char.bag) o.n.char.bag.position.z = 0.02 - 0.14 * (1 - u); }
     o.n.tick(rt, dt, on && !['doing', 'end'].includes(talk.stage)); // 다 듣고 나면 다시 졸면서 말함
   }
