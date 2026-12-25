@@ -48,7 +48,7 @@ export const STAGE = {
     tree(g, -1.15, -0.9, 1.25, '#5a9a4c'); tree(g, 2.2, -3.2, 1.2); tree(g, -3.6, -3, 1.3, '#6bab57'); tree(g, 0.4, -5, 1.5, '#4f8f48'); tree(g, 5.4, -4.5, 1.2);
     for (let i = 0; i < 40; i++) { const x = (r() - 0.5) * 9, z = -r() * 5 + 1.2; put(g, new THREE.ConeGeometry(0.03, 0.14, 4), '#6fa552', x, 0.07, z); if (i % 4 === 0) ball(g, 0.035, ['#fff', '#ffd76a', '#f7a3b7'][i % 3], x + 0.08, 0.13, z, 8); }
     const L = [['mackerel', 0.72, 0.42, -0.6, 'sit'], ['tuxedo', -0.72, 0.5, 0.55, 'nod'], ['calico', 1.35, -0.1, -0.7, 'loaf']].map(([id, x, z, ry, pose], i) => { const c = makeCat(id); c.position.set(x, 0, z); c.rotation.y = ry; c.scale.setScalar(0.75); c.traverse((o) => { if (o.isMesh) o.castShadow = true; }); g.add(c); return [c, pose, i]; });
-    for (const [x, z, c] of [[0.42, 0.78, '#e77c6a'], [-0.35, 0.85, '#6aa7e7']]) { cyl(g, 0.12, 0.14, 0.06, c, x, 0.03, z, 22); cyl(g, 0.1, 0.1, 0.02, '#a8703f', x, 0.055, z, 18); }
+    for (const [x, z, c] of [[1.15, 0.62, '#e77c6a'], [-1.15, 0.55, '#6aa7e7']]) { cyl(g, 0.12, 0.14, 0.06, c, x, 0.03, z, 22); cyl(g, 0.1, 0.1, 0.02, '#a8703f', x, 0.055, z, 18); }
     return (t) => L.forEach(([c, pose, i]) => c.userData.anim(t + i * 1.7, pose));
   } },
   penguin: { light: SNOW, build(g) {

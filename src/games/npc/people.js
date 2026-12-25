@@ -27,7 +27,7 @@ const HOLD = {
     add(b, new THREE.BoxGeometry(0.3, 0.22, 0.09), lam('#7b4e30'), 0, 0.11, 0); add(b, new THREE.BoxGeometry(0.31, 0.02, 0.1), lam('#5d3921'), 0, 0.145, 0); add(b, new THREE.BoxGeometry(0.03, 0.035, 0.1), lam('#f0c24a'), 0, 0.14, -0.004); add(b, new THREE.TorusGeometry(0.045, 0.01, 6, 14, PI), lam('#5d3921'), 0, 0.22, 0);
   },
   butler(c) { // 방울 막대
-    hidePaddle(c); const s = new THREE.Group(); c.arm.add(s); add(s, new THREE.CylinderGeometry(0.008, 0.01, 0.42, 8), lam('#caa36a'), 0, 0.2, 0);
+    hidePaddle(c); const s = new THREE.Group(); c.arm.add(s); s.position.z = c.handle.position.z; add(s, new THREE.CylinderGeometry(0.008, 0.01, 0.42, 8), lam('#caa36a'), 0, 0.2, 0);
     const tip = new THREE.Group(); tip.position.y = 0.41; s.add(tip); add(tip, new THREE.CylinderGeometry(0.003, 0.003, 0.17, 5), lam('#f3ead8'), 0, -0.085, -0.02); add(tip, new THREE.SphereGeometry(0.028, 14, 10), lam('#f3c23a'), 0, -0.18, -0.02);
     for (const q of [-1, 1]) { const f = add(tip, new THREE.SphereGeometry(0.03, 10, 8), lam(q < 0 ? '#ef6f7c' : '#6fb7ef'), q * 0.022, -0.14, -0.02); f.scale.set(0.4, 1.25, 0.25); f.rotation.z = q * 0.4; }
     return (t) => { const k = max(0, sin(t * 0.9)); tip.rotation.z = sin(t * 7) * 0.5 * k; };
