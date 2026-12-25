@@ -431,18 +431,23 @@ function goShop(s) {
   walkTo(s.door, { then: () => SHOP_OPEN[s.id]?.() });
 }
 // 김제빵 탁구대 (③): 걸어가서 혼자 하기. 누구나 동시에 (각자 자기 PC에서, 네트워크 안 씀). 휴대폰도 됨
-function onKim() {
-  playUI('click');
-  const p = posAt(pz.myW, Date.now()), k = PLAZA.kim.spot;
-  // 혼자 하기 시작: 내 배경으로 물결 (19장 ⓓ). 끝나면 plazaFrame이 거꾸로 물결
-  // 🎒 누른 순간 경기 준비물 가방(matchPrep.js): 나·김제빵 꾸미기 입히기 + 셰이더·물결 준비를 걸어가는 동안 (가방을 껐으면 예전처럼 물결 준비만)
+// 혼자 하기 시작: 내 배경으로 물결 (19장 ⓓ). 끝나면 plazaFrame이 거꾸로 물결
+const kimGo = () => { aiWaveStart(); startAI(); pz.aiT = true; };
+// 🎒 누른 순간 경기 준비물 가방(matchPrep.js): 나·김제빵 꾸미기 입히기 + 셰이더·물결 준비를 걸어가는 동안 (가방을 껐으면 예전처럼 물결 준비만)
+function kimPrep() {
   const players = [{ id: myId, side: 0, slot: 0, me: true }, { id: KIM_ID, side: 1, slot: 0 }];
   if (prepStart({ players, looks: new Map([[myId, myEquip()], [KIM_ID, AI_LOOK]]), hostId: myId, mode: 'ai' })) prepHeavy();
   else warmWave();
-  const go = () => { aiWaveStart(); startAI(); pz.aiT = true; };
-  if (Math.hypot(p[0] - k[0], p[1] - k[1]) < 1.0) { unseat(); go(); return; }
-  walkTo(k, { then: go });
 }
+function onKim() {
+  playUI('click');
+  const p = posAt(pz.myW, Date.now()), k = PLAZA.kim.spot;
+  kimPrep();
+  if (Math.hypot(p[0] - k[0], p[1] - k[1]) < 1.0) { unseat(); kimGo(); return; }
+  walkTo(k, { then: kimGo });
+}
+// 🏓 겨울 마을 쉼터에서 (village.md 31장): 막 뒤에서 김제빵 탁구대로 옮기고 준비 → 시작하는 함수 (지금 안 되면 null)
+function kimHere() { if (!rmJump(PLAZA.kim.spot)) return null; kimPrep(); return kimGo; }
 
 // ───── 탁구대 (plaza.md 2장) ─────
 // 탁구대 t의 지금 모습: 모든 PC가 같은 명단으로 같은 결과를 낸다 (같은 칸 → 먼저 선 사람, 시각이 같으면 id 순)
@@ -871,7 +876,7 @@ export function plazaFrame(now) {
   if (apv !== pz.apv) { pz.apv = apv; world.renderer.domElement.animate?.([{ opacity: 0.15 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' }); }
   const shown = plazaShown();
   // 혼자 하기가 끝나 광장으로: 경기장이 걷히며 광장 (19장 ⓓ)
-  if (pz.aiT && !inAI()) { pz.aiT = false; if (shown) matchWaveOut('kim', myEquip()); }
+  if (pz.aiT && !inAI()) { pz.aiT = false; if (!addons().some((a) => a.aiEnd?.()) && shown) matchWaveOut('kim', myEquip()); } // aiEnd = 🏘️ 마을 쉼터에서 왔으면 물결 대신 마을로
   world.setPlaza(shown && !bubbleArena()); // 경기장 거품 안(또는 물결 중)이면 경기장 배경 (plazaBubble.js가 둘을 섞음)
   // 김제빵 탁구대 가까이(6m) 오면 경기 배경·물결 그림 준비를 미리 (누르자마자 시작해도 첫 판 멈춤 없게, 배경마다 한 번)
   plap('광장 준비(접속·명단·화면 전환)', pt); pt = pnow();
@@ -961,7 +966,7 @@ Object.assign(plazaApi, {
   left: () => { let a = posAt(pz.myW, Date.now()), d = 0; for (const b of [pz.myW.to, ...pz.route]) { d += Math.hypot(b[0] - a[0], b[1] - a[1]); a = b; } return d; },
   boardX: BOARD_X,
   // 🧭 처음 할 일 카드 '가기 ›' (ui/firstSteps.js): 김제빵 탁구대 · 가게(shop 뽑기방 · closet 옷장)로 걸어가서 열기
-  kim: onKim, goShop: (id) => { const s = PLAZA.shops.find((x) => x.id === id); if (s) goShop(s); },
+  kim: onKim, kimHere, goShop: (id) => { const s = PLAZA.shops.find((x) => x.id === id); if (s) goShop(s); },
   // 🎂 도장판 '바로 가기' (ui/anniv.js): 그 자리를 누른 것과 같음 (트럭·횟집·주차장·트리·배) · 경기 중인 탁구대로 가서 관전 (없으면 false)
   spot: (id) => { const sp = PLAZA.spots.find((x) => x.id === id); if (sp) onSpot(sp, [0, 0, 0]); return !!sp; },
   watchAny: () => { for (let t = 0; t < NT; t++) if (tableState(t).busy) { onTable(t); return true; } return false; },
