@@ -2,12 +2,13 @@
 //  · 판정은 서버(account.carupEnhance)가 하고, 받은 결과로 연출(forgeAnim.js)만 돌림 → 다른 사람에겐 'cu' 메시지로 같은 연출
 //  · 바닥·자리는 plazaStage.js(광장에 합침), 세워 둔 차는 idleCar.js(합친 차), 연출 중인 차만 진짜 튜닝카
 import * as THREE from 'three';
-import { account, carupBuyTicket, carupEnhance, carupMe, carupTop3, commuteMe, loadHome, saveHomeCar } from '../../account.js';
+import { account, carupAchDone, carupBuyTicket, carupEnhance, carupMe, carupTop3, commuteMe, loadHome, saveHomeCar } from '../../account.js';
 import { createEngine, initAudio, playUI } from '../../audio.js';
 import { islandGarage } from '../../campusIsland.js';
 import { ISLAND_SHOW } from '../../campusLayout.js';
 import { hud } from '../../ui/hud.js';
 import { addon, addons, plazaApi, registerAddon } from '../../ui/plazaAddons.js';
+import { gotAch } from '../../ui/titles.js';
 import { world } from '../../ui/state.js';
 import { HOME_CARS } from '../home/homeCars.js';
 import { PARK_K } from '../village/carMesh.js';
@@ -17,6 +18,7 @@ import { buildTunedCar } from './carTuner.js';
 import { applyForgeFrame, createForgeFx, getAnimPlan } from './forgeAnim.js';
 import { dressLive, idleCar } from './idleCar.js';
 import { CARUP_CARS, CARUP_LEVELS, MAX_LEVEL } from './levels.js';
+import { tellNews } from './news.js';
 import { DENT_DROP, ENHANCE_TABLE, PROTECT_MIN_LV } from './rules.js';
 
 const S = ISLAND_SHOW, IDS = CARUP_CARS.map((c) => c.id), YAW = Math.PI, ORDER = 40; // ORDER = 암전 판 그리는 순서 (이보다 뒤에 그린 것만 환함)
@@ -152,6 +154,7 @@ const warm = (list) => { // 새 재질을 미리 데워 둠 (시작할 때 멈�
   const vis = list.map((o) => o.visible); list.forEach((o) => { o.visible = true; }); let p; try { p = world.renderer.compileAsync(P.root, world.camera, world.scene); } catch { p = null; } list.forEach((o, i) => { o.visible = vis[i]; });
   return Promise.race([Promise.resolve(p).catch(() => {}), new Promise((f) => { setTimeout(f, 1200); })]);
 };
+const giveAch = (r) => { if (carupAchDone(r)) { gotAch({ status: 'ok', new: r.new }); draw(); } }; // 🏅 새 업적은 연출이 끝난 뒤에 알림 (157)
 async function enhance() {
   const c = carOf(sel); if (busy || !c?.owned || c.lv >= MAX_LEVEL) return;
   const id = sel, use = ticket && c.lv >= PROTECT_MIN_LV && mine().wallet.tickets > 0, was = { lv: c.lv, dented: !!c.dented };
@@ -159,11 +162,12 @@ async function enhance() {
   const a = live(id, was.lv, was.dented), ready = warm([a.root, P.fx.root]);
   const r = await carupEnhance(id, use).catch(() => null);
   if (r?.status !== 'ok') { a.dispose(); busy = false; oops(r); draw(); return; }
-  if (r.from_lv !== was.lv) { a.dispose(); busy = false; hud.toast(`${r.to_lv}강이 됐어요`, 2400); draw(); return; } // 다른 창에서 단계가 바뀌어 있었음 → 연출 없이
-  await ready; if (!open) { a.dispose(); busy = false; topAt = -1e9; return; }
+  if (r.from_lv !== was.lv) { a.dispose(); busy = false; hud.toast(`${r.to_lv}강이 됐어요`, 2400); giveAch(r); draw(); return; } // 다른 창에서 단계가 바뀌어 있었음 → 연출 없이
+  await ready; if (!open) { a.dispose(); busy = false; topAt = -1e9; giveAch(r); return; }
   const res = { ok: r.ok, fromLv: r.from_lv, toLv: r.to_lv, drop: r.drop, protected: r.protected, dented: r.dented, becameDented: r.became_dented, recovered: r.recovered, usedProtection: r.used_ticket };
   plazaApi.send?.({ k: 'cu', c: IDS.indexOf(id), f: r.from_lv, t: r.to_lv, u: r.used_ticket ? 1 : 0, b: was.dented ? 1 : 0 });
-  shows.push({ id: '', nick: '나', car: id, plan: getAnimPlan(r.from_lv, res), t0: performance.now(), mine: true, start: a, pity: r.pity_ticket });
+  const plan = getAnimPlan(r.from_lv, res); tellNews('', account.nick, id, plan, true);
+  shows.push({ id: '', nick: '나', car: id, plan, t0: performance.now(), mine: true, start: a, pity: r.pity_ticket, got: r });
 }
 // 남이 보낸 강화 (모양·숫자를 확률표와 맞춰 확인 — 보기만 하는 것이라 코인·기록과 상관없음)
 function cleanShow(m) {
@@ -175,8 +179,10 @@ function cleanShow(m) {
   const dent = f - t >= DENT_DROP; return { ok: false, fromLv: f, toLv: t, drop: f - t, protected: false, dented: was || dent, becameDented: dent, recovered: false, usedProtection: false };
 }
 function onMsg(m, from) {
-  const res = cleanShow(m); if (!res || !P || shows.some((s) => s.id === from.id) || shows.length > 12) return;
-  shows.push({ id: from.id, nick: from.nick, car: IDS[m.c], plan: getAnimPlan(res.fromLv, res), t0: performance.now(), mine: false });
+  const res = cleanShow(m); if (!res) return;
+  const plan = getAnimPlan(res.fromLv, res); tellNews(from.id, from.nick, IDS[m.c], plan, false); // 멀리 있어도 소식은 받음
+  if (!P || shows.some((s) => s.id === from.id) || shows.length > 12) return;
+  shows.push({ id: from.id, nick: from.nick, car: IDS[m.c], plan, t0: performance.now(), mine: false });
 }
 const best = () => shows.reduce((a, s) => (!a || s.mine || (!a.mine && (s.plan.fromLv > a.plan.fromLv || (s.plan.fromLv === a.plan.fromLv && s.t0 > a.t0))) ? s : a), null); // 내 것 먼저 → 가장 높은 단계(동률이면 최근, 사용자 확정)
 function begin(s) {
@@ -190,7 +196,7 @@ function stopShow() {
 }
 function finish(s) {
   const own = s.mine; stopShow(); topAt = performance.now() - TOP_EVERY + (own ? 0 : 1500 + Math.random() * 3000); // 뒤 3대 다시 읽기 (여럿이 한꺼번에 안 부르게 조금씩 늦춰서)
-  if (!own) return; busy = false; panel?.anim(null, null); if (s.pity) hud.toast('보호권 1장을 얻었어요', 2600);
+  if (!own) return; busy = false; panel?.anim(null, null); if (s.pity) hud.toast('보호권 1장을 얻었어요', 2600); giveAch(s.got);
   if (carOf(s.car)?.lv < PROTECT_MIN_LV || !(mine()?.wallet.tickets > 0)) ticket = false; draw();
 }
 const LINE = (s, h) => { const r = s.plan.res, i = h.impact; return !i || i.text === '실패' ? `${r.fromLv} → ${r.fromLv + 1}강 도전${r.usedProtection ? ' · 보호권' : ''}` : r.ok ? `${r.toLv}강 성공${r.recovered ? ' · 복구' : ''}` : r.protected ? `보호권으로 ${r.fromLv}강 유지` : `${r.fromLv} → ${r.toLv}강${r.becameDented ? ' · 찌그러짐' : ''}`; };
@@ -244,7 +250,7 @@ function frame(_, me) {
   nightFrame(); if (open) camFrame(dt, !!(f && cur?.mine));
 }
 function away() { // 광장이 안 보임 (경기·다른 화면) → 창·연출 정리
-  if (open) shut(false); if (cur || shows.length) { const own = shows.some((s) => s.mine); for (const s of shows) if (s !== cur) s.start?.dispose(); shows.length = 0; stopShow(); if (own) busy = false; }
+  if (open) shut(false); if (cur || shows.length) { const own = shows.find((s) => s.mine); for (const s of shows) if (s !== cur) s.start?.dispose(); shows.length = 0; stopShow(); if (own) { busy = false; giveAch(own.got); } }
 }
 registerAddon({
   id: 'carup', order: 5, msgKind: 'cu', onMsg, frame, hidden: () => { if (P && (open || cur || shows.length)) away(); },

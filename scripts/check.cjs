@@ -2156,6 +2156,40 @@ async function sqlCheck() {
     const recRes = json(`public.pingpong_carup_enhance(${tk1}, 'roadster', false)`);
     must(recRes.ok && recRes.recovered && !recRes.dented && recRes.to_lv === 2, '155: 성공 시 복구 오류: ' + JSON.stringify(recRes).slice(0, 300));
 
+    // 157 🏅 강화 업적 11개: 기록으로 판정 · 한 번만 · 코인 · 돌려주는 칸(new·player) · 도우미 잠금
+    {
+      let blocked = true;
+      try { q(`select public.pingpong__carup_ach('${pid1}', 'roadster');`); blocked = false; } catch { /* 막힘 */ }
+      must(blocked, '157: 브라우저가 업적 함수를 직접 불러요');
+      const p7 = json(`public.pingpong_signup('점검카업7', '1234')`), id7 = p7.player.id, tk7 = `'${p7.token}'`;
+      const got = () => psql(DB, `select coalesce(string_agg(ach_id, ',' order by ach_id), '') from public.pingpong_ach_got where player_id = '${id7}' and ach_id like 'cu\\_%';`).trim();
+      psql(DB, `insert into public.pingpong_carup_wallet(player_id, parts) values ('${id7}', 1000);`);
+      const log = (rows) => psql(DB, `insert into public.pingpong_carup_log(player_id, car_id, from_lv, to_lv, ok, protected, used_ticket, became_dented, recovered) values ${rows.map((r) => `('${id7}', ${r})`).join(',')};`);
+      const go = () => { // 1강 → 2강 (늘 성공)
+        psql(DB, `insert into public.pingpong_carup_cars(player_id, car_id, lv) values ('${id7}', 'roadster', 1) on conflict (player_id, car_id) do update set lv = 1;`);
+        return json(`public.pingpong_carup_enhance(${tk7}, 'roadster', false)`);
+      };
+      const ids = (r) => r.new.map((n) => n.id).sort().join();
+      const c0 = p7.player.coins, a1 = go();
+      must(a1.status === 'ok' && ids(a1) === '' && a1.player.coins === c0, '157: 첫 강화에 업적이 나와요: ' + JSON.stringify(a1.new));
+      log([`'roadster', 4, 5, true, false, false, false, false`, `'roadster', 7, 8, true, false, false, false, true`]);
+      const a2 = go();
+      must(ids(a2) === 'cu_fix,cu_lv5,cu_lv8' && a2.coins === c0 + 90 && a2.player.coins === c0 + 90, '157: 5·8강·수리 업적 오류: ' + JSON.stringify([a2.new, a2.coins - c0]));
+      const a3 = go(); must(ids(a3) === 'cu_streak5' && ids(go()) === '', '157: 5연속 성공 오류(또는 두 번 줌): ' + JSON.stringify(a3.new));
+      log([`'suv', 6, 1, false, false, false, true, false`, ...Array(9).fill(`'suv', 6, 6, false, true, true, false, false`)]);
+      must(ids(go()) === 'cu_dent,cu_zero', '157: 찌그러짐·1강 추락 오류(보호 9번인데 보험왕?)');
+      log([`'suv', 6, 6, false, true, true, false, false`, `'suv', 10, 11, true, false, false, false, false`, `'suv', 12, 13, true, false, false, false, false`]);
+      must(ids(go()) === 'cu_guard10,cu_lv11,cu_lv13', '157: 보호 10번·11·13강 오류');
+      psql(DB, `insert into public.pingpong_carup_cars(player_id, car_id, lv) select '${id7}', c, 5 from unnest(array['suv','light','drift']) c;`);
+      log(Array(100).fill(`'suv', 2, 1, false, false, false, false, false`));
+      must(ids(go()) === 'cu_try100', '157: 강화 100번 오류 (차 5대가 아직인데 줌?)');
+      psql(DB, `insert into public.pingpong_carup_cars(player_id, car_id, lv) values ('${id7}', 'time', 5);`);
+      must(ids(go()) === '', '157: 로드스터가 1~2강인데 차 5대 업적을 줘요');
+      psql(DB, `update public.pingpong_carup_cars set lv = 5 where player_id = '${id7}'; select public.pingpong__carup_ach('${id7}', 'roadster');`);
+      must(got().split(',').length === 11 && +psql(DB, `select coins from public.pingpong_players where id = '${id7}';`) === c0 + 660, '157: 업적 11개·코인 660 오류: ' + got());
+      psql(DB, `delete from public.pingpong_players where id = '${id7}';`);
+    }
+
     // 13강 최대 단계 거절
     psql(DB, `update public.pingpong_carup_cars set lv = 13 where player_id = '${pid1}' and car_id = 'roadster';`);
     must(json(`public.pingpong_carup_enhance(${tk1}, 'roadster', false)`).status === 'max_lv', '155: 13강에서 또 강화돼요');

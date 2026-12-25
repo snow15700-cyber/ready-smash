@@ -989,7 +989,16 @@ export async function carupMe() {
 }
 export async function carupEnhance(car, useTicket = false) {
   if (!account.loggedIn) return { status: 'guest' };
-  return takeCarup(await call('pingpong_carup_enhance', { p_token: token(), p_car: car, p_use_ticket: !!useTicket }));
+  const r = await call('pingpong_carup_enhance', { p_token: token(), p_car: car, p_use_ticket: !!useTicket });
+  const { player, ...rest } = r || {}; takeCarup(rest); // 157: 업적 코인은 연출이 끝난 뒤(carupAchDone)에 — 결과가 먼저 새지 않게
+  return r;
+}
+// 157: 강화 업적을 내 기록·코인에 넣기 (연출이 끝난 뒤 부름)
+export function carupAchDone(r) {
+  if (!r?.new?.length || !account.loggedIn || (r.player && r.player.id !== account.player?.id)) return false;
+  if (r.player) account.player = { ...account.player, coins: r.player.coins };
+  if (account.ach) for (const n of r.new) account.ach.got.set(n.id, new Date().toISOString());
+  return true;
 }
 export async function carupBuyTicket() {
   if (!account.loggedIn) return { status: 'guest' };
