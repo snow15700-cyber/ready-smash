@@ -23,9 +23,102 @@ import { BF_HOME_COINS, BF_LOST_COINS, BF_DAY_CAP, bfSizeBonus } from './games/b
 import { isBadNick } from './nickRules.js';
 import { CATS as LIAR_CATS } from './games/memo/words.js'; // 132 🕵️ 라이어 제시어
 import { ANNIV_STAMPS, ANNIV_GOAL, ANNIV_TIERS, ANNIV_EVENT_SID, ANNIV_FOODS, ANNIV_START, ANNIV_END, ANNIV_CLAIM_END, annivOn } from './anniv/rules.js'; // 128 🎂 한 달 도장판 // 86: 닉네임 금칙어 (서버 pingpong__bad_nick과 같게)
+import {
+  CARUP_CARS, MAX_LV as CARUP_MAX_LV, PART_COST as CARUP_PART_COST, PITY_MAX as CARUP_PITY_MAX,
+  TICKET_PRICES as CARUP_TICKET_PRICES, TICKET_DAY_MAX as CARUP_TICKET_DAY_MAX,
+  PROTECT_MIN_LV as CARUP_PROTECT_MIN_LV, DENT_DROP as CARUP_DENT_DROP,
+  NOTIFY_SUCCESS_LV as CARUP_NOTIFY_SUCCESS_LV, NOTIFY_FAIL_MIN_LV as CARUP_NOTIFY_FAIL_MIN_LV,
+  DAY_PARTS_MAX as CARUP_DAY_PARTS_MAX, DAY_OTHER_PARTS_MAX as CARUP_DAY_OTHER_PARTS_MAX,
+  MATCH_PARTS as CARUP_MATCH_PARTS, FISH_PARTS as CARUP_FISH_PARTS,
+  BIGFISH_PARTS_HOME as CARUP_BF_HOME_PARTS, BIGFISH_PARTS_LOST as CARUP_BF_LOST_PARTS,
+  bonusPctForCar as carupBonusPctCalc, rollEnhance as carupRollEnhance,
+  carupCommuteParts, carupCommuteCoinBonus,
+} from './games/carup/rules.js'; // 155 🚗 자동차 강화
 
 // 49 🚚 광장 음식 효과: at 시각에 남아 있으면 kind의 %
 const foodAt = (p, kind, at, won = false) => (p?.food && (p.foodUntil || 0) > at ? foodPct(p.food, kind, won) : 0);
+
+// 155 🚗 자동차 강화 로컬 상태 도우미 (supabase/155_carup.sql과 같은 규칙)
+function carupEnsure(p) {
+  return (p.carup ||= { parts: 0, tickets: 0, pity: 0, day: null, dayParts: 0, dayOtherParts: 0, ticketDay: null, ticketBought: 0, cars: {}, log: [], logSeq: 0 });
+}
+function carupBonusPct(p, carId) {
+  if (!CARUP_CARS.includes(carId)) return 0;
+  const c = p?.carup?.cars?.[carId];
+  return carupBonusPctCalc(c?.lv || 1, !!c?.dented);
+}
+function carupGrantParts(p, amount, source, now) {
+  if (!p || !(amount > 0)) return 0;
+  const w = carupEnsure(p);
+  const today = koreaDay(now);
+  const vDay = w.day === today ? w.dayParts || 0 : 0;
+  const vOther = w.day === today ? w.dayOtherParts || 0 : 0;
+  const isOther = source !== 'commute';
+  let rem = Math.max(0, CARUP_DAY_PARTS_MAX - vDay);
+  if (isOther) rem = Math.min(rem, Math.max(0, CARUP_DAY_OTHER_PARTS_MAX - vOther));
+  const give = Math.min(Math.floor(amount), rem);
+  if (give > 0 || w.day !== today) {
+    w.parts = (w.parts || 0) + give;
+    w.day = today;
+    w.dayParts = vDay + give;
+    w.dayOtherParts = vOther + (isOther ? give : 0);
+  }
+  return give;
+}
+function carupTop3(db, now) {
+  const best = [];
+  for (const pl of Object.values(db.players || {})) {
+    if (pl.bannedUntil && pl.bannedUntil > now) continue;
+    let pick = null;
+    for (const carId of CARUP_CARS) {
+      const c = pl.carup?.cars?.[carId];
+      if (!c || (c.lv || 1) < 2) continue;
+      const at = c.achievedAt || 0;
+      if (!pick || c.lv > pick.lv || (c.lv === pick.lv && (at < pick.at || (at === pick.at && carId < pick.car_id)))) {
+        pick = { player_id: pl.id, nick: pl.nick, car_id: carId, lv: c.lv, dented: !!c.dented, at };
+      }
+    }
+    if (pick) best.push(pick);
+  }
+  best.sort((a, b) => (b.lv - a.lv) || (a.at - b.at) || (a.car_id < b.car_id ? -1 : a.car_id > b.car_id ? 1 : 0) || (a.player_id < b.player_id ? -1 : a.player_id > b.player_id ? 1 : 0));
+  return best.slice(0, 3).map(({ nick, car_id, lv, dented, at }) => ({ nick, car_id, lv, dented, achieved_at: new Date(at).toISOString() }));
+}
+function carupStateJson(p, db, now) {
+  const w = p.carup || {};
+  const today = koreaDay(now);
+  const ownedList = p.cm?.cars || ['roadster'];
+  return {
+    wallet: {
+      parts: w.parts || 0,
+      tickets: w.tickets || 0,
+      pity: w.pity || 0,
+      pity_max: CARUP_PITY_MAX,
+      part_cost: CARUP_PART_COST,
+      day_parts: w.day === today ? w.dayParts || 0 : 0,
+      day_parts_max: CARUP_DAY_PARTS_MAX,
+      day_other_parts: w.day === today ? w.dayOtherParts || 0 : 0,
+      day_other_max: CARUP_DAY_OTHER_PARTS_MAX,
+      ticket_bought: w.ticketDay === today ? w.ticketBought || 0 : 0,
+      ticket_max: CARUP_TICKET_DAY_MAX,
+      ticket_prices: [...CARUP_TICKET_PRICES],
+    },
+    cars: CARUP_CARS.map((carId) => {
+      const c = w.cars?.[carId];
+      const lv = c?.lv || 1;
+      const dented = !!c?.dented;
+      return {
+        car_id: carId,
+        lv,
+        dented,
+        owned: carId === 'roadster' || ownedList.includes(carId),
+        bonus_pct: carupBonusPctCalc(lv, dented),
+        achieved_at: c?.achievedAt ? new Date(c.achievedAt).toISOString() : null,
+      };
+    }),
+    top3: carupTop3(db, now),
+    recent: (w.log || []).slice(0, 15),
+  };
+}
 
 // 한국 월요일 0시 (이번 주 월척)
 function fishWeekStart(now) {
@@ -117,6 +210,7 @@ function localFish(fn, a, p, db, now) {
     if (!a.p_ok) { p.achN.fish_pr = 0; return { status: 'ok', caught: false, player: null }; }
     const stage = c.kind === 'junk' ? 'junk' : c.grade;
     if ((now - c.at) / 1000 < FR.MIN_SEC[stage]) return { status: 'too_fast' };
+    const carParts = (c.kind === 'fish' || c.kind === 'paddle') ? carupGrantParts(p, CARUP_FISH_PARTS, 'fish', now) : 0; // 155
     // 35: 물고기는 가방에, 꽉 찼으면 그 자리에서 지금 시세로 (분당 주머니는 안 씀)
     let base = 0, brk = 0, brkPct = 50, bagged = false, sold = false, capped = false, swap = null;
     const q = Math.min(3, Math.max(0, Math.round(a.p_q ?? MK.QUAL_DEF) || 0)); // 41: 별은 범위만 자름
@@ -166,7 +260,7 @@ function localFish(fn, a, p, db, now) {
     const fresh = [];
     for (const id of FISH_ACH) if (ok[id] && !p.ach[id]) { p.ach[id] = new Date(now).toISOString(); p.coins += REWARD[ACH[id].grade]; achItems(p, id); fresh.push({ id, coins: REWARD[ACH[id].grade] }); }
     const { at, ...cast } = c;
-    return { status: 'ok', caught: true, cast, q: c.kind === 'fish' ? q : null, coins: total, bonus: Math.min(brk, total), bonus_pct: brkPct, capped, day_coins: fishUsed(p), day_cap: MK.DAY_CAP, bagged, sold, ws: sold && !!ws, bag: bagList(p), first, rec, best, big: c.kind === 'fish' && (c.s ?? c.cm) >= FR.BIG_CM, pieces, swap, new: fresh };
+    return { status: 'ok', caught: true, cast, q: c.kind === 'fish' ? q : null, coins: total, bonus: Math.min(brk, total), bonus_pct: brkPct, capped, day_coins: fishUsed(p), day_cap: MK.DAY_CAP, bagged, sold, ws: sold && !!ws, bag: bagList(p), first, rec, best, big: c.kind === 'fish' && (c.s ?? c.cm) >= FR.BIG_CM, pieces, swap, car_parts: carParts, new: fresh };
   }
   if (fn === 'pingpong_fish_swap') { // 61 🎒: 가방에서 가장 싼 1마리를 놓아주고 넣기 (p_yes) · 아니면 방금 잡은 것을 놓아줌
     const s = p.fishSwap; p.fishSwap = null;
@@ -780,10 +874,12 @@ function localServerCore(fn, a) {
     v.pay ||= {};
     let pay = v.pay[p.id];
     const fresh = [];
+    let carParts = 0; // 155
     if (!pay) {
       const coins = Math.min(base + bonus, Math.max(0, BF_DAY_CAP - used()));
       pay = v.pay[p.id] = { kind, act, base, bonus, coins };
       p.bfDayCoins = used() + coins; p.bfDay = day; p.coins = (p.coins || 0) + coins;
+      carParts = carupGrantParts(p, kind === 'home' ? (CARUP_BF_HOME_PARTS[act - 1] || 15) : CARUP_BF_LOST_PARTS, 'bigfish', now); // 155
       // 106 🏅 업적 8개: 출항 수 · 1막 귀항 수 · 같이 탄 사람(로그인, 10명까지)은 achN에
       const n = (p.achN ||= {}), ok = [];
       n.bf_voy = (n.bf_voy || 0) + 1;
@@ -801,7 +897,7 @@ function localServerCore(fn, a) {
       p.ach ||= {};
       for (const id of ok) if (!p.ach[id] && ACH[id]) { p.ach[id] = new Date(now).toISOString(); p.coins += REWARD[ACH[id].grade]; fresh.push({ id, coins: REWARD[ACH[id].grade] }); }
     }
-    return { status: 'ok', player: pj(p), got: Object.entries(p.ach || {}).map(([x, at]) => ({ id: x, at })), new: fresh,
+    return { status: 'ok', player: pj(p), got: Object.entries(p.ach || {}).map(([x, at]) => ({ id: x, at })), new: fresh, car_parts: carParts,
       pay: { ...pay, cut: pay.coins < pay.base + pay.bonus, day_coins: used(), day_cap: BF_DAY_CAP } };
   }
   const h2h = (p, opp) => { const h = db.h2h[p.id + '>' + opp] || [0, 0]; return { wins: h[0], losses: h[1] }; };
@@ -1210,7 +1306,8 @@ function localServerCore(fn, a) {
         const h = db.h2h[p.id + '>' + opp] ||= [0, 0];
         h[a.p_won ? 0 : 1]++;
       }
-      out = { status: 'ok', disputed, timeout: timeoutSettle, quit, capped, match_day_coins: mUsed + total, match_day_max: DAY_MAX, player: pj(p), h2h: opp ? h2h(p, opp) : null, coins: { total, items } };
+      const carParts = join && !disputed ? carupGrantParts(p, CARUP_MATCH_PARTS, 'match', now) : 0; // 155
+      out = { status: 'ok', disputed, timeout: timeoutSettle, quit, capped, match_day_coins: mUsed + total, match_day_max: DAY_MAX, car_parts: carParts, player: pj(p), h2h: opp ? h2h(p, opp) : null, coins: { total, items } };
     }
   } else if (fn === 'pingpong_daily') {
     const p = me();
@@ -1461,14 +1558,19 @@ function localServerCore(fn, a) {
     } else if (fn === 'pingpong_commute_finish') {
       const r = db.cmRuns?.[a.p_run];
       if (!r || r.pid !== p.id || r.dropped) out = { status: 'none' };
-      else if (r.fin) out = { status: 'done', secs: r.secs, coins: r.coins, player: pj(p), save: save(), new: [] };
+      else if (r.fin) out = { status: 'done', secs: r.secs, coins: r.coins, car_bonus_pct: 0, car_coins: 0, car_parts: 0, player: pj(p), save: save(), new: [] };
       else {
         const s = Math.floor(Math.min(Math.max(+a.p_secs || 0, 0), (now - r.at) / 1000 + CM.CM_SLACK, 3600) * 10) / 10;
         const bp = boostAt(nowMs()) ? 150 : 0, cap = bp ? CM.CM_DAY_MAX_BOOST : CM.CM_DAY_MAX; // 77: 🎉 이번 주 +150% · 하루 2500
-        const raw = CM.cmCoins(s, r.car, r.mode, bp), give = Math.min(raw, Math.max(cap - used, 0));
+        const b0 = Math.floor(Math.round((r.mode === 'endless' ? s : Math.min(s, 60)) * 10) / 15);
+        const cmBase = (r.car === 'roadster' || r.car === 'sleigh') ? Math.floor(b0 * 1.2) : b0;
+        const cb = carupBonusPct(p, r.car); // 155
+        const carCoin = carupCommuteCoinBonus(cmBase, cb);
+        const raw = CM.cmCoins(s, r.car, r.mode, bp) + carCoin, give = Math.min(raw, Math.max(cap - used, 0));
         Object.assign(r, { fin: now, secs: s, coins: give });
         p.cmDay = today; p.cmDayCoins = used + give;
         p.coins = (p.coins || 0) + give;
+        const carParts = carupGrantParts(p, carupCommuteParts(s, cb).total, 'commute', now); // 155
         const st = CM.cmRunStat(a.p_stat, s, r.car); // 52: 입양 조건 기록 (판마다 상한)
         sv.st.jumps += st.j; sv.st.slows += st.sl; sv.st.quotes = Math.min(sv.st.quotes + st.q, 999);
         if (r.course === 'evening' && r.mode === 'endless') sv.st.ee++;
@@ -1492,6 +1594,7 @@ function localServerCore(fn, a) {
         if (fm && (fm.eb || 0) < s) { Object.assign(fm, { eb: s, ebAt: now, car: r.car, renameUntil: now + CM.CM_RENAME_MS }); fameUp = true; }
         const fresh = cmGrant(CM.cmRunAch(s, r.mode, r.course));
         out = { status: 'ok', secs: s, coins: give, raw, day_coins: used + give, day_max: cap, capped: give < raw || used + give >= cap,
+          car_bonus_pct: cb, car_coins: carCoin, car_parts: carParts,
           course: r.course, mode: r.mode, first_clear: firstClear, rec, prev, top_new: topNew, fame_up: fameUp, new: fresh, player: pj(p), save: save() };
       }
     } else if (fn === 'pingpong_commute_story_me') out = { status: 'ok', ends: [...(p.storyEnds || [])] }; // 152 ❄️ 마지막 퇴근길
@@ -2133,6 +2236,74 @@ function localServerCore(fn, a) {
       row.reports = reps.length;
       if (reps.length >= Math.max(db.xmasHideReports || 3, 1)) row.hidden = true;
       out = { status: 'ok', wish_id: row.id, hidden: !!row.hidden };
+    }
+  } else if (fn === 'pingpong_carup_top3') { // 155 🚗 자동차 강화 상위 3대 (손님도)
+    out = { status: 'ok', rows: carupTop3(db, now) };
+  } else if (fn === 'pingpong_carup_me') { // 155 🚗 내 자동차 강화 상태
+    const p = me();
+    out = p ? { status: 'ok', coins: p.coins || 0, ...carupStateJson(p, db, now) } : { status: 'no_session' };
+  } else if (fn === 'pingpong_carup_buy_ticket') { // 155 🚗 보호권 코인 구매 (하루 3장: 200·300·500)
+    const p = me();
+    if (!p) out = { status: 'no_session' };
+    else if (db.shopClosed) out = { status: 'shop_closed' };
+    else {
+      const w = carupEnsure(p), today = koreaDay(now);
+      const bought = w.ticketDay === today ? w.ticketBought || 0 : 0;
+      if (bought >= CARUP_TICKET_DAY_MAX) out = { status: 'limit', bought, max: CARUP_TICKET_DAY_MAX };
+      else {
+        const price = CARUP_TICKET_PRICES[bought];
+        if ((p.coins || 0) < price) out = { status: 'no_coins', price, coins: p.coins || 0 };
+        else {
+          p.coins = (p.coins || 0) - price;
+          w.tickets = (w.tickets || 0) + 1;
+          w.ticketDay = today;
+          w.ticketBought = bought + 1;
+          out = { status: 'ok', price, bought: bought + 1, max: CARUP_TICKET_DAY_MAX, tickets: w.tickets, coins: p.coins, player: pj(p), ...carupStateJson(p, db, now) };
+        }
+      }
+    }
+  } else if (fn === 'pingpong_carup_enhance') { // 155 🚗 강화 판정
+    const p = me(), carId = a.p_car, useTicket = !!a.p_use_ticket;
+    if (!p) out = { status: 'no_session' };
+    else if (!CARUP_CARS.includes(carId)) out = { status: 'bad' };
+    else if (carId !== 'roadster' && !(p.cm?.cars || ['roadster']).includes(carId)) out = { status: 'not_owned' };
+    else {
+      const w = carupEnsure(p);
+      const c = (w.cars[carId] ||= { lv: 1, dented: false, achievedAt: now });
+      if (c.lv >= CARUP_MAX_LV) out = { status: 'max_lv', lv: c.lv };
+      else if (useTicket && c.lv < CARUP_PROTECT_MIN_LV) out = { status: 'bad_protect' };
+      else if (useTicket && (w.tickets || 0) < 1) out = { status: 'no_ticket', tickets: w.tickets || 0 };
+      else if ((w.parts || 0) < CARUP_PART_COST) out = { status: 'no_parts', need: CARUP_PART_COST, parts: w.parts || 0 };
+      else {
+        const res = carupRollEnhance({ lv: c.lv, dented: !!c.dented, useTicket });
+        c.lv = res.toLv;
+        c.dented = res.dented;
+        if (res.toLv !== res.fromLv) c.achievedAt = now;
+        w.parts = (w.parts || 0) - CARUP_PART_COST;
+        w.tickets = (w.tickets || 0) - (useTicket ? 1 : 0);
+        let pityTicket = false;
+        if (!useTicket) {
+          w.pity = (w.pity || 0) + 1;
+          if (w.pity >= CARUP_PITY_MAX) { w.pity = 0; w.tickets += 1; pityTicket = true; }
+        }
+        w.log ||= [];
+        w.logSeq = (w.logSeq || 0) + 1;
+        w.log.unshift({
+          id: w.logSeq, car_id: carId, from_lv: res.fromLv, to_lv: res.toLv,
+          ok: res.ok, protected: res.protected, used_ticket: useTicket,
+          became_dented: res.becameDented, recovered: res.recovered, at: new Date(now).toISOString(),
+        });
+        if (w.log.length > 15) w.log.length = 15;
+        const notifyOk = res.ok && res.toLv >= CARUP_NOTIFY_SUCCESS_LV;
+        const notifyFail = !res.ok && !res.protected && res.fromLv >= CARUP_NOTIFY_FAIL_MIN_LV && res.drop >= CARUP_DENT_DROP;
+        out = {
+          status: 'ok', car_id: carId, ok: res.ok, from_lv: res.fromLv, to_lv: res.toLv,
+          drop: res.drop, protected: res.protected, used_ticket: useTicket,
+          dented: res.dented, became_dented: res.becameDented, recovered: res.recovered,
+          pity_ticket: pityTicket, notify_success: notifyOk, notify_fail: notifyFail,
+          coins: p.coins || 0, ...carupStateJson(p, db, now),
+        };
+      }
     }
   } else if (fn === 'pingpong_notice') { // 96 📢 공지 + 상점 닫기 (로컬은 db.notice·db.shopClosed, 기본 없음)
     const n = db.notice && db.notice.text && (!db.notice.until || db.notice.until > now) ? db.notice : null;

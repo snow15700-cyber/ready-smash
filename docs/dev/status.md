@@ -55,7 +55,7 @@
 
 ## 🚗 자동차 강화 (옛 ⚔️ 검 강화)
 
-- 🚗 **강화하시고, 출발!**(자동차 강화, `carup.md`): **1단계(`/carup-mock.html`, 차 5종 5·8·11강 차체 진화) + 2단계(`/carup-forge-mock.html`, 공식 '조용한 모양' HUD + 5강↑ 급암전·하늘 변화(은 스포트라이트/금 폭풍/백금 오로라)·성공 2겹 에너지 파장·파도타기 구경꾼 + 3박자 타격감 `1~4강 2.2~4.5초 / 5~7강 5.5~7.8초 / 8~10강 8.3~10.2초 / 11~13강 11~13초`) test(12/25), 사용자 테스트 전** — `src/games/carup/{rules,showroomStage,forgeAnim,forgeMockPage}.js`, 서버·SQL 없음 → 다음 = 사용자 테스트·세부 숫자 확정 → 3단계(서버: 부품·강화·저장 SQL + 가짜 서버)
+- 🚗 **강화하시고, 출발!**(자동차 강화, `carup.md`): **1단계(`/carup-mock.html`, 차 5종 5·8·11강 차체 진화) + 2단계(`/carup-forge-mock.html`, 공식 '조용한 모양' HUD + 5강↑ 급암전·하늘 변화·에너지 파장·3박자 타격감) + 3단계(서버: `supabase/155_carup.sql` · `src/localServer.js` · `src/account.js` · `scripts/check.cjs` PostgreSQL 16 통과) test(12/25), SQL `155` 실행 전** → 다음 = 사용자 SQL 실행·확인 → 4단계(마을·09시에서 강화한 차 보이기 + 광장 알림)
 
 ## 📝 필기 노트·라이어
 
