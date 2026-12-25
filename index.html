@@ -47,32 +47,27 @@
   <noscript><link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Batang:wght@700&display=swap" rel="stylesheet" /></noscript>
   <link rel="stylesheet" href="/src/style.css" />
   <style>
-    /* 첫 프레임 깜빡임 방지: JS·CSS 받기 전부터 바로 탁구대 파랑 대기화면 표시 */
-    .entry-splash{position:fixed;inset:0;z-index:9000;background:radial-gradient(circle at 50% 34%,#2f69c8 0%,#1f4e9c 54%,#15346b 100%);overflow:hidden;user-select:none}
+    /* 첫 프레임 깜빡임 방지: JS·CSS 받기 전부터 바로 접속 화면 바탕색 (휴대폰은 아직 예전 파랑) */
+    .entry-splash{position:fixed;inset:0;z-index:9000;background:#1e182d;overflow:hidden;user-select:none}
+    .entry-splash.old{background:radial-gradient(circle at 50% 34%,#2f69c8 0%,#1f4e9c 54%,#15346b 100%)}
     .entry-splash.hidden{display:none!important}
+    .entry-ui{opacity:0}
   </style>
 </head>
 <body>
   <canvas id="c"></canvas>
 
-  <!-- 링크 접속 대기·시네마틱 인트로 화면 (src/ui/entrySplash.js) -->
+  <!-- 접속 화면: 첫 연출 + 로딩 (src/ui/entrySplash.js, docs/dev/entry.md) -->
   <div id="entry-splash" class="entry-splash">
+    <canvas id="entry-gl" class="entry-cv"></canvas>
+    <div class="entry-shade"></div>
     <canvas id="entry-cv" class="entry-cv"></canvas>
-    <div id="entry-ui" class="entry-ui hidden">
-      <div id="entry-logo" class="entry-logo">준비하시고,<span>스매시!</span></div>
-      <div class="entry-foot">
-        <div id="entry-bar-wrap" class="entry-bar-wrap">
-          <div class="entry-bar"><div id="entry-bar-fill"></div></div>
-          <p id="entry-status" class="entry-status">광장 문을 여는 중…</p>
-        </div>
-        <div id="entry-enter" class="entry-enter hidden">
-          <button type="button" class="entry-enter-btn">아무 곳이나 클릭해서 입장</button>
-          <p class="entry-enter-sub">클릭하면 소리와 함께 광장으로 들어가요</p>
-        </div>
-      </div>
+    <div class="entry-ui">
+      <div class="entry-title"><b>준비하시고, 스매시!</b><p id="entry-msg"></p></div>
+      <button type="button" id="entry-other">광장에서 시작하기</button>
     </div>
   </div>
-  <script>if(/[?&]intro=0(?:&|$)/.test(location.search))document.getElementById('entry-splash').classList.add('hidden');</script>
+  <script>(function(c){if(/[?&]intro=0(?:&|$)/.test(location.search))c.add('hidden');if(/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||/[?&]hud=old/.test(location.search))c.add('old')})(document.getElementById('entry-splash').classList);</script>
 
   <div id="hud" class="hidden">
     <div id="turn-border" aria-hidden="true"><div class="tb y"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i></div><div class="tb rd"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i></div></div>

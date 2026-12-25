@@ -7,7 +7,7 @@ import { runAchCheck } from './titles.js';
 import { renderMissions } from './missions.js';
 import { renderFreeGacha } from './freeGacha.js';
 import { openRank } from './rank.js';
-import { plazaApi } from './plazaAddons.js';
+import { addon, plazaApi } from './plazaAddons.js';
 import { PARKING } from '../campusLayout.js';
 import { CM_COURSE_NAME } from '../games/commute/rules.js';
 import { iconize } from '../emojiIcons.js';
@@ -332,7 +332,7 @@ async function doLogin() {
   msg.textContent = '확인 중…';
   const r = await login(nick, pin);
   busy = false;
-  if (r.status === 'ok') { msg.textContent = ''; showLobby(); hud.toast(`어서 와요, ${account.nick}님!`); checkDaily(); return; }
+  if (r.status === 'ok') { msg.textContent = ''; showLobby(); hud.toast(`어서 와요, ${account.nick}님!`); checkDaily(); addon('home')?.startIfDue?.(); return; }
   if (r.status === 'no_user') {
     msg.textContent = '';
     $('signup-nick').textContent = `'${nick}'`;

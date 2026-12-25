@@ -16,6 +16,7 @@ import { bubble } from '../../crowd.js';
 import { createHomeCats } from './homeCat.js';
 import { buildRoof } from './roofs.js';
 import { makeArrive } from './homeArrive.js';
+import { pickSpots, takeShot } from './entryShot.js';
 import { warmScenes, nextFrame } from './homeWarm.js';
 import { HOME_SPEED, alongPath, restPath } from './homeWalk.js';
 import { villageRules, groundHit, placeName, GATE, gateSpot } from '../village/walk.js';
@@ -900,6 +901,45 @@ export function createHomeView(canvas, o) {
     ren.render(scene, camera);
     ren.autoClear = true;
   }
+  // 가리는 벽 흐리게 (cp 카메라 · mp 나 · low = 지금 3인칭으로 위에서 보는 중 · f = 이번에 얼마나 따라갈지 0~1)
+  function fadeWalls(cp, mp, low, f1) {
+    for (const W of tall) {
+      const near = W.beam && segDist(cp[0], cp[1], W.a[0], W.a[1], W.b[0], W.b[1]) < 1.8; // 머리 위 보·처마는 카메라 바로 옆이어도
+      let face = false;
+      if (W.out) { // 바깥면이 카메라 쪽을 봄 (정면 1면 · 대각선 2면) — 45도 근처에서 깜빡이지 않게 켜고 끄는 문턱을 다르게
+        const dx = cp[0] - W.mid[0], dz = cp[1] - W.mid[1], f = (dx * W.out[0] + dz * W.out[1]) / (Math.hypot(dx, dz) || 1);
+        W.on = W.on ? f > 0.04 : f > 0.12; face = W.on;
+      }
+      const want = low && (face || near || segCross(cp, mp, W.a, W.b)) ? WALL_FADE : 1;
+      if (Math.abs(W.k - want) < 0.005) continue;
+      W.k += (want - W.k) * f1;
+      if (Math.abs(W.k - want) < 0.01) W.k = want;
+      for (const m of W.mats) { m.transparent = W.k < 1 || m.userData.tr0; m.opacity = (m.userData.op0 ?? 1) * W.k; m.depthWrite = W.k > 0.5; m.needsUpdate = true; }
+      const sh = W.k > 0.5; // 흐린 벽(창틀·문틀까지)은 그림자도 안 만듦 (방이 어두워지지 않게)
+      if (W.sh !== sh) { W.sh = sh; W.w.mesh.castShadow = sh; W.w.mesh.userData.trim?.traverse((m) => { if (m.isMesh) m.castShadow = sh; }); }
+    }
+    // 벽 액자는 그 벽이 흐려지기 시작하면 아예 숨김 (12/19 사용자: 반투명 벽에 액자만 떠 보이지 않게)
+    for (const it of deco.items) if (it.wall && it.obj) { const W = tall.find((q) => q.w === it.wall.w); it.obj.visible = !W || W.k > 0.97; }
+  }
+  // 🚪 접속 화면에 쓸 사진 (entryShot.js): 막 들어왔을 때의 카메라로 한 장 — 찍고 나면 자리·카메라·벽을 되돌리고 다시 그림
+  function entryShot() {
+    if (out || store || drive || disposed || !on) return null;
+    const g = me.group, now = performance.now() / 1000, yaw = 0.55 + RY, fx = -Math.sin(yaw), fz = -Math.cos(yaw), hd = Math.cos(HOME_CAM.pitch) * HOME_CAM.dist, m0 = [spawn[0], 0.05, spawn[1]];
+    const was = { p: g.position.clone(), yaw: g.rotation.y, vis: g.visible, mark: mark.visible, cp: camera.position.clone(), cq: camera.quaternion.clone(), fov: camera.fov, asp: camera.aspect, ck: coverK, gar: garage.visible };
+    const put = (p, y) => { g.position.set(...p); g.rotation.y = y; blob.position.x = p[0]; blob.position.z = p[2]; };
+    try {
+      put(m0, yaw + Math.PI); g.visible = true; mark.visible = false; if (st.op !== 1) me.setOpacity(1, 1);
+      camera.position.set(m0[0] - fx * hd, HOME_CAM.lookY + Math.sin(HOME_CAM.pitch) * HOME_CAM.dist, m0[2] - fz * hd); camera.lookAt(m0[0] + fx * 0.6, HOME_CAM.lookY, m0[2] + fz * 0.6);
+      camera.fov = 55; camera.aspect = 16 / 9; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+      if (veiled) { coverK = 1; garage.visible = false; } tickRoof(0); fadeWalls([camera.position.x, camera.position.z], [m0[0], m0[2]], true, 1);
+      const spots = pickSpots({ items: deco.items, cats: cats.ids().map((id) => cats.pos(id)).filter(Boolean), me: m0, camera, inside: (x, z) => homeRules.ok(x, z) });
+      return takeShot({ ren, scene, camera, draw: () => drawScene(now, 0), spots, me: m0 });
+    } finally {
+      put(was.p.toArray(), was.yaw); g.visible = was.vis; mark.visible = was.mark; if (st.op !== 1) me.setOpacity(st.op ?? 1, 1);
+      camera.position.copy(was.cp); camera.quaternion.copy(was.cq); camera.fov = was.fov; camera.aspect = was.asp; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+      const fpE = ease(clampN(cam.fpK, 0, 1)); tickRoof(fpE); fadeWalls([was.cp.x, was.cp.z], [st.x, st.z], cam.fpK < 0.5, 1); coverK = was.ck; garage.visible = was.gar; drawScene(now, 0);
+    }
+  }
   let held = false; // 🎁 start(true) ~ warm() 끝: 그리기를 쉼
   function fit() {
     const w = canvas.clientWidth | 0, h = canvas.clientHeight | 0;
@@ -1047,23 +1087,7 @@ export function createHomeView(canvas, o) {
     tickRoof(dv ? Math.max(fpE, 1 - dv.b) : Math.max(fpE, selfRoof)); // 도착 장면 동안은 지붕 보임 (밖에서 보는 집)
     // 가리는 벽 흐리게 (1인칭이면 다 보이게 — 벽이 바로 앞에 있으니)
     const eye = cutting ? camera.position : cam.pos, cp = [eye.x, eye.z], mp = [ox, oz], snap1 = doorCut.on && !cutting; // snap1 = 🎬 빛에 덮인 동안은 한 번에
-    for (const W of tall) {
-      const near = W.beam && segDist(cp[0], cp[1], W.a[0], W.a[1], W.b[0], W.b[1]) < 1.8; // 머리 위 보·처마는 카메라 바로 옆이어도
-      let face = false;
-      if (W.out) { // 바깥면이 카메라 쪽을 봄 (정면 1면 · 대각선 2면) — 45도 근처에서 깜빡이지 않게 켜고 끄는 문턱을 다르게
-        const dx = cp[0] - W.mid[0], dz = cp[1] - W.mid[1], f = (dx * W.out[0] + dz * W.out[1]) / (Math.hypot(dx, dz) || 1);
-        W.on = W.on ? f > 0.04 : f > 0.12; face = W.on;
-      }
-      const want = cam.fpK < 0.5 && !(dv && dv.b < 0.5) && (face || near || segCross(cp, mp, W.a, W.b)) ? WALL_FADE : 1;
-      if (Math.abs(W.k - want) < 0.005) continue;
-      W.k += (want - W.k) * (snap1 ? 1 : 1 - Math.exp(-dt * 10));
-      if (Math.abs(W.k - want) < 0.01) W.k = want;
-      for (const m of W.mats) { m.transparent = W.k < 1 || m.userData.tr0; m.opacity = (m.userData.op0 ?? 1) * W.k; m.depthWrite = W.k > 0.5; m.needsUpdate = true; }
-      const sh = W.k > 0.5; // 흐린 벽(창틀·문틀까지)은 그림자도 안 만듦 (방이 어두워지지 않게)
-      if (W.sh !== sh) { W.sh = sh; W.w.mesh.castShadow = sh; W.w.mesh.userData.trim?.traverse((m) => { if (m.isMesh) m.castShadow = sh; }); }
-    }
-    // 벽 액자는 그 벽이 흐려지기 시작하면 아예 숨김 (12/19 사용자: 반투명 벽에 액자만 떠 보이지 않게)
-    for (const it of deco.items) if (it.wall && it.obj) { const W = tall.find((q) => q.w === it.wall.w); it.obj.visible = !W || W.k > 0.97; }
+    fadeWalls(cp, mp, cam.fpK < 0.5 && !(dv && dv.b < 0.5), snap1 ? 1 : 1 - Math.exp(-dt * 10));
     if (veiled) {
       const want = focus && !cam.fp ? 0 : roofK > 0.97 ? 0 : 1; // 1인칭·셀카 = 지붕이 다 덮인 뒤 걷힘 · 🚗 차고 탭 = 마을 속 차고
       coverK = coverK < 0 || snap1 || Math.abs(want - coverK) < 0.01 ? want : coverK + (want - coverK) * (1 - Math.exp(-dt * 8));
@@ -1091,6 +1115,7 @@ export function createHomeView(canvas, o) {
       held = false;
       for (let i = 0; i < 3 && !disposed; i++) await nextFrame();
     },
+    entryShot,
     stop() { on = false; village?.club?.hush(); cancelAnimationFrame(raf); keys.clear(); fight?.cancel(); ptrs.clear(); },
     setFP,
     isFP: () => cam.fp,

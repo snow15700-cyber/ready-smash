@@ -1,5 +1,7 @@
-// 🚪 접속 화면 시안 그림 찍기 (docs/dev/entry.md) — 실제 광장·집을 찍고, '공이 닿은 곳부터 깨어나는 순서' 그림(map)도 같이 만듦
-// 쓰는 법: npx vite --port 5199 를 켜 둔 채  node scripts/entry-pics.cjs evening | noon | home   → public/mock/entry/
+// 🚪 접속 화면 그림 찍기 (docs/dev/entry.md) — 실제 광장을 찍고, '공이 닿은 곳부터 깨어나는 순서' 그림(map)도 같이 만듦
+// 쓰는 법: npx vite --port 5199 를 켜 둔 채
+//   node scripts/entry-pics.cjs plaza [x|n] [시간대…]  → public/entry/ (게임이 쓰는 것. x = 🎄 연말 장식 · n = 평소 · 시간대를 안 적으면 6개 모두)  광장 모양을 바꾸면 다시 찍기
+//   node scripts/entry-pics.cjs evening | noon | home  → public/mock/entry/ (시안 페이지용)
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 const BASE = process.env.BASE || 'http://localhost:5199', OUT = path.join(__dirname, '../public/mock/entry/'), WHAT = process.argv[2] || 'evening';
 const SPOT = require('./entry-spots.json'); // 카메라·공이 닿는 곳 (시안 페이지 src/entryMock.js와 같이 씀)
@@ -49,6 +51,30 @@ async function plaza(b) {
   save(`plaza-${WHAT}.webp`, r.pic); save(`plaza-in-${WHAT}.webp`, r.inn); if (WHAT === 'evening') { save('plaza-map.webp', r.map); save('plaza-hud.webp', r.hud); }
 }
 
+// 게임이 쓰는 광장 그림: 시간대마다 한 장 + 순서 그림 한 장
+async function real(b, sea, list) {
+  const OUT2 = path.join(__dirname, '../public/entry/'); fs.mkdirSync(OUT2, { recursive: true });
+  for (const [i, sky] of list.entries()) {
+    const p = await b.newPage({ viewport: { width: 1600, height: 900 } }); p.on('pageerror', (e) => console.log('오류', e.message));
+    await p.addInitScript(() => { localStorage.setItem('smash-howto-seen', '1'); });
+    await p.goto(`${BASE}/?intro=0&debug=1&wx=clear&sky=${sky}&xmas=${sea === 'x' ? 1 : 0}`);
+    await p.waitForFunction(() => window.__smash?.world?.plaza && window.__smash.world.isWarm, null, { timeout: 80000 });
+    await p.evaluate(() => window.__smash.world.plaza.ready); await p.waitForTimeout(6000);
+    await p.evaluate(() => { window.__smashPause = true; }); await p.waitForTimeout(700);
+    const S = SPOT[sea === 'x' ? 'plaza' : 'plazaN'];
+    const r = await p.evaluate(async ([S, mapSrc, map]) => {
+      const THREE = await import('/node_modules/.vite/deps/three.js'), w = __smash.world, k = w.camera, cv = w.renderer.domElement;
+      w.scene.traverse((o) => { if (o.isSprite && o.material.map?.image?.width > o.material.map?.image?.height * 1.3) o.visible = false; });
+      k.position.set(...S.cam.p); k.fov = S.cam.fov; k.aspect = 16 / 9; k.updateProjectionMatrix(); k.up.set(0, 1, 0); k.lookAt(...S.cam.l); k.updateMatrixWorld(); w.renderer.shadowMap.needsUpdate = true; w.render();
+      const c = document.createElement('canvas'); c.width = 1600; c.height = 900; c.getContext('2d').drawImage(cv, 0, 0, 1600, 900);
+      return { pic: c.toDataURL('image/webp', 0.82), map: map && eval(mapSrc)(THREE, w.renderer, w.scene, k, S.spots, () => false) };
+    }, [S, mapFn, i === 0]);
+    const put = (n, u) => { fs.writeFileSync(OUT2 + n, Buffer.from(u.split(',')[1], 'base64')); console.log(n, Math.round(fs.statSync(OUT2 + n).size / 1024) + 'KB'); };
+    put(`${sea}-${sky}.webp`, r.pic); if (r.map) put(`${sea}-map.webp`, r.map);
+    await p.close();
+  }
+}
+
 async function home(b) {
   const p = await b.newPage({ viewport: { width: 320, height: 240 } }); p.on('pageerror', (e) => console.log('오류', e.message));
   await p.route('**/blank.html', (r) => r.fulfill({ contentType: 'text/html', body: '<body></body>' })); await p.goto(BASE + '/blank.html');
@@ -74,4 +100,4 @@ async function home(b) {
   }, [SPOT.home, mapFn]);
   for (const [n, u] of Object.entries(out)) save(n, u);
 }
-(async () => { const b = await chromium.launch(LAUNCH); await (WHAT === 'home' ? home : plaza)(b); await b.close(); })().catch((e) => { console.log('X', e.message); process.exit(1); });
+(async () => { const b = await chromium.launch(LAUNCH); const PH = ['morning', 'noon', 'afternoon', 'sunset', 'evening', 'night'], a = process.argv.slice(3); await (WHAT === 'plaza' ? real(b, a[0] || 'x', a.length > 1 ? a.slice(1) : PH) : (WHAT === 'home' ? home : plaza)(b)); await b.close(); })().catch((e) => { console.log('X', e.message); process.exit(1); });

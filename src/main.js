@@ -27,7 +27,8 @@ import './ui/seat.js'; // 🪑 중복 접속: 같은 아이디는 나중에 켠 
 import './ui/soundBtn.js';
 import './ui/hoverSfx.js'; // 🖱️ 주요 버튼 마우스 호버 '틱' 소리 (design.md 1-1장)
 import './ui/cmdPalette.js'; // ⌘ Ctrl+K 빠른 이동 커맨드 팔레트
-import { autoLogin, buyItem, equipItem, gacha, myEquip, testBan, testCoins } from './account.js';
+import { guessStart, homeDue, noteStart } from './ui/startPlace.js';
+import { account, loadHome, autoLogin, buyItem, equipItem, gacha, myEquip, testBan, testCoins } from './account.js';
 import { initAudio, playUI, setEcho, setListener, setQuiet } from './audio.js';
 import { applyLook, arenaOf, ballOf, tableOf } from './items.js';
 import { prepBusy, prepLook } from './matchPrep.js';
@@ -45,6 +46,7 @@ import { show, stopGame } from './ui/screen.js';
 import { $, game, match, preview, world } from './ui/state.js';
 import { smoothstep as ease } from './util.js';
 import { plazaDebug, plazaFrame } from './ui/plaza.js';
+import { addon } from './ui/plazaAddons.js';
 import { fishAfterRender, fishDebug } from './ui/fishing.js'; // 광장 낚시 (fishing.md 12장)
 import { catsDebug } from './games/cats/plazaCats.js'; // 🐱 선착장 고양이 (cats.md)
 import { propsDebug } from './games/props/plazaProps.js'; // 🚚🥤🪑 광장 물건 상호작용 (plaza.md 10장)
@@ -171,20 +173,40 @@ function dressCam(now) {
   const rallySound = !$('lobby').classList.contains('hidden') || !$('dress').classList.contains('hidden');
   lobbyDemo.update(now, world.chars, world, rallySound);
 }
-// 처음 열면: 대기·인트로 화면(entrySplash) 뒤에서 자동 로그인·광장 3D 준비를 끝낸 뒤 입장
-let plazaPrep = null; // 로딩 창 뒤 광장 통째 준비 (plazaWarm.js)
-entrySplash.init((r) => {
+// 처음 열면: 접속 화면(entrySplash) 뒤에서 자동 로그인·광장(또는 내 집) 준비를 끝낸 뒤 입장
+let plazaPrep = null, entryPlazaHooked = false; // 로딩 창 뒤 광장 통째 준비 (plazaWarm.js)
+let entryOther = false; // [광장에서 시작하기]를 누름
+function toPlazaStart() { // 집 대신 광장에서 시작 (누름 · 집 준비가 안 됨)
+  if (entryOther) return;
+  entryOther = true; addon('home')?.drop?.(); entrySplash.setPlace('plaza');
+  if (entryPlazaHooked) prepPlaza();
+}
+function prepPlaza() {
+  if (plazaPrep || !entrySplash.active) return;
+  plazaPrep = { stop() { plazaPrep.off = true; } };
+  (world.plaza.ready || Promise.resolve()).finally(() => {
+    entrySplash.setPlazaReady();
+    if (entrySplash.active && !plazaPrep.off) plazaPrep = world.warmPlaza({ onProgress: (k) => entrySplash.setPrep(k) });
+  });
+}
+async function prepHome() { // 🏠 집에서 시작 (docs/dev/entry.md): 광장은 짓기만 해 두고 집을 준비
+  const ok = await addon('home')?.prepare((k) => entrySplash.setHome(k));
+  if (ok) entrySplash.setHome(1); else toPlazaStart();
+}
+entrySplash.init({ at: guessStart(), onOther: toPlazaStart, onEnter: (r, at) => {
   plazaPrep?.stop(); // 아주 느려서 다 못 끝낸 채 들어가면 그만 (작은 칸에 그리는 게 화면에 보이지 않게)
-  if (r === 'ok') { showLobby(); checkDaily(); }
+  if (r === 'ok') { showLobby(); if (at === 'home') addon('home').arrive(); checkDaily(); noteStart(); }
   else showLogin(r === 'error' ? '서버에 연결하지 못해 자동 로그인을 못 했어요. 다시 로그인하거나 손님으로 해 주세요' : '');
-});
+} });
 (async () => {
   const r = await autoLogin();
   if (r === 'ok' && arenaOf(myEquip()) && arenaOf(myEquip()) !== 'gym') world.loadArenas(); // 내 경기 배경 코드를 미리 (입장 뒤가 아니라 로딩 창 뒤에서 짓게)
+  if (r === 'ok' && entrySplash.active && homeDue()) await Promise.race([loadHome().catch(() => {}), new Promise((q) => setTimeout(q, 5000))]); // 집이 있나 (집에서 시작할 차례일 때만 물어봄)
+  if (!entryOther) entrySplash.setPlace(r === 'ok' && entrySplash.active && homeDue() && account.home?.house ? 'home' : 'plaza');
   entrySplash.setAuthDone(r);
 })();
 /* ───────── 매 프레임 ───────── */
-let shadowT = -1e9, shadowSun = null, entryPlazaHooked = false;
+let shadowT = -1e9, shadowSun = null;
 const shadowLast = { tx: 1e9, tz: 1e9, dx: 0, dy: 0, dz: 0 };
 function loop() {
   // 뽑기 연출 화면(src/gachaShow.js)이 화면을 다 덮는 동안에는 뒤의 3D 장면을 쉬게 한다 (느린 PC)
@@ -194,7 +216,7 @@ function loop() {
   const bc = document.body.classList;
   // 🏠 내 집(src/games/home/plazaHome.js, body.home-on)도 같이 쉼 — 집 장면은 따로 그림
   if (!game && !match && (bc.contains('gacha-on') || bc.contains('cover-on') || bc.contains('photo-cover') || bc.contains('news-cover') || (bc.contains('home-on') && !bc.contains('tt-join')))) { requestAnimationFrame(loop); return; }
-  // 링크 접속 대기·인트로 화면(src/ui/entrySplash.js): 시네마틱 스매시 재생 중(0~2.18초)이나 클릭 대기 중엔 뒤 3D를 쉬게 한다
+  // 접속 화면(src/ui/entrySplash.js): 준비 중이거나 누르기를 기다리는 동안엔 뒤 3D를 쉬게 한다
   if (entrySplash.pause3D()) { requestAnimationFrame(loop); return; }
   // 점검용(scripts/check.cjs): 쉬고 있는 탭은 그리기를 멈춤 — 헤드리스 브라우저는 그래픽 카드 없이 그려서 여러 탭이 동시에 광장을 그리면 다른 탭이 멈춘다. 일반 사용자는 안 씀
   if (window.__smashPause) { requestAnimationFrame(loop); return; }
@@ -273,10 +295,7 @@ function loop() {
   if (entrySplash.active) {
     if (!entryPlazaHooked && world.plaza) {
       entryPlazaHooked = true;
-      (world.plaza.ready || Promise.resolve()).finally(() => {
-        entrySplash.setPlazaReady();
-        if (entrySplash.active) plazaPrep = world.warmPlaza({ canDraw: () => entrySplash.canDraw3D, onProgress: (k) => entrySplash.setPrep(k) });
-      });
+      entrySplash.placed.then((at) => (at === 'home' && !entryOther ? prepHome() : prepPlaza()));
     }
     entrySplash.start();
     if (world.isWarm && !world.arenaBusy) entrySplash.markWarmFrame(); // 내 경기 배경까지 지어진 뒤부터 셈
