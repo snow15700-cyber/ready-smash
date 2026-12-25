@@ -9,16 +9,21 @@ export const CAR = {
   steer: 0.66, side: 7.5, // 핸들 끝까지 꺾은 각(라디안) · 빠를 때 옆으로 버티는 힘(클수록 급하게 돎)
   curb: 14, rub: 0.25, // 연석: 정면으로 받을수록 빨리 멈춤 · 스치며 갈 때 살짝 느려짐
   cam: 7.2, pitch: 0.3, // 카메라 거리 · 내려다보는 각
+  boost: 1.3, jetUp: 3, jetDown: 0.8, // 🔥 9강 부스터: 끝까지 데웠을 때 최고 빠르기 배수 · 다 데우는 초 · 떼면 식는 초 (carup.md 5-7)
 };
+export const TOP = CAR.max * CAR.boost; // 어떤 차든 이보다 빠를 수 없음
+// 🔥 부스터 데우기: s.jet(켬) → s.j 0~1 (오래 누를수록 큼) → 지금 최고 빠르기 배수. 받는 쪽(carLink.js)도 같은 계산
+export function heatUp(s, dt, go = true) { s.j = Math.min(1, Math.max(0, (s.j || 0) + (s.jet && go ? dt / CAR.jetUp : -dt / CAR.jetDown))); return 1 + (CAR.boost - 1) * s.j; }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /* → 연석을 받은 세기(m/초, 0 = 안 받음) — 소리·흔들림용 */
 export function driveStep(s, { gas, brk, side, off }, dt, wb, half) {
-  if (gas) s.v += (s.v < 0 ? CAR.brake : CAR.acc * (1.15 - (0.85 * s.v) / CAR.max)) * dt;
+  const max = CAR.max * heatUp(s, dt, !brk && !off);
+  if (gas) s.v += (s.v < 0 ? CAR.brake : CAR.acc * (1.15 - (0.85 * s.v) / max)) * dt;
   else if (brk && s.v > 0) { s.v = Math.max(0, s.v - CAR.brake * dt); s.stop = 0; }
   else if (brk && !off) { s.stop += dt; if (s.stop > 0.22) s.v = Math.max(-CAR.back, s.v - 5 * dt); }
   else s.v -= Math.sign(s.v) * Math.min(Math.abs(s.v), (off ? CAR.brake : CAR.coast) * dt);
-  s.v = clamp(s.v, -CAR.back, CAR.max); s.brakeOn = brk && s.v >= 0;
+  s.v = clamp(s.v, -CAR.back, max); s.brakeOn = brk && s.v >= 0;
   const lim = Math.min(CAR.steer, Math.atan((wb * CAR.side) / Math.max(1, s.v * s.v))); let want = side * lim;
   if (!side && s.v > 2) { // 핸들을 놓으면 앞쪽 길 방향으로 살짝 맞춤
     const f = fwd(s.yaw), n = nearRoad(s.x + f[0] * (wb + 1.5 + s.v * 0.45), s.z + f[1] * (wb + 1.5 + s.v * 0.45));

@@ -5,15 +5,15 @@
 //  · 자리 = 뒷바퀴 가운데. 남에게는 wire()를 carLink.js가 보냄 → 남의 화면은 otherCars.js
 import * as THREE from 'three';
 import { nearRoad, ROADS, BRIDGE } from './map.js';
-import { rideCar, PARK_K } from './carMesh.js';
+import { JUMP, rideCar, PARK_K } from './carMesh.js';
 import { createSeat } from './carSeat.js';
 import { createPose, roadFloor } from './carPose.js';
 import { createCarFx } from './carFx.js';
-import { followStep, laneRun } from './carLink.js';
-import { CAR, driveStep } from './driveStep.js';
+import { canJet, followStep, laneRun } from './carLink.js';
+import { CAR, TOP, driveStep } from './driveStep.js';
 import { SHAPE, MIST_IN, MIST_OUT, camPull, createHaze, crossCam, snapCar } from './crossing.js';
 import { route, bend, makeRun, nodeAt, fwd, yawOf, LANE } from './roadNet.js';
-import { createEngine, playBoost, playCarHorn, playCarBump, playUI } from '../../audio.js';
+import { createEngine, playBoost, playCarHorn, playCarBump, playCarJump, playCarMorph, playUI } from '../../audio.js';
 
 export { CAR }; // 느낌 숫자 = driveStep.js
 const K = PARK_K; // 차 크기 = 차고에 세운 차와 같음 (12/23 사용자 확정)
@@ -31,7 +31,7 @@ export function createCarDrive(o) {
   const axis = (z) => toWorld(sx - 0.3, z), outDir = fwd(homeYaw), inDir = [-outDir[0], -outDir[1]];
 
   let car = null, wb = 1.7, mode = 'home'; // mode: 'home' 차고 안 · 'road' 길가에 세움 · 'drive' 직접 운전 · 'auto' 저절로
-  let x = 0, z = 0, yaw = 0, v = 0, turn = 0, stop = 0, held = OFF, at = 0, wantOff = false, toPark = false, bumpT = 0, hornT = 0, eng = null, shotOn = null, brakeOn = false, boostKey = false;
+  let x = 0, z = 0, yaw = 0, v = 0, turn = 0, stop = 0, held = OFF, at = 0, wantOff = false, toPark = false, bumpT = 0, hornT = 0, eng = null, shotOn = null, brakeOn = false, boostKey = false, heat = 0, airT = -1e9, flew = false; // heat = 🔥 부스터가 데워진 정도 0~1
   let jobs = [], after = null, rest = 0, uiKey = '', bar = 0, asked = false; // bar = 다리 차단기 열린 정도 · asked = 광장으로 가겠다고 알렸나
   const S = createSeat(me), P = createPose(ground), haze = createHaze(o.scene, SHAPE.village, [0, 1, BRIDGE[0]], () => (pal ? pal.groups() : mine()), () => [village.world.pool, village.world.halo]); let mist = 0, going = false, pal = null; const mine = () => [car.g, me.group, ...(o.bodies?.() || [])]; // 🌫️ 안개 정도 · 광장으로 떠나는 중 · pal = 👥 친구 차에 탄 나의 안개 { groups(), way: 1 짙어짐 | 0 그대로 | -1 걷힘 }
   const fx = createCarFx(o.scene);
@@ -54,7 +54,7 @@ export function createCarDrive(o) {
     toPark = false; at = performance.now(); S.on(car); car.g.visible = true; village.showCar(false); eng ||= createEngine(); v = 0; turn = 0; wantOff = false; stop = 0; held = OFF; P.snap(); asked = false; going = false; o.onSeat(true);
   }
   function unseat() {
-    boostKey = false; car?.boost(false); S.off(st.yaw); eng?.stop(); eng = null; jobs = []; after = null; shotOn = null; wantOff = false;
+    boostKey = false; heat = 0; flew = false; car?.boost(false); car?.land(); S.off(st.yaw); eng?.stop(); eng = null; jobs = []; after = null; shotOn = null; wantOff = false;
   }
 
   // 차고(주차장)에 세워 둠: 집 차고는 집 그림의 차(showCar), 주차장은 타는 차를 그대로 세움
@@ -127,37 +127,45 @@ export function createCarDrive(o) {
   }
   function horn() { const n = performance.now(); if (on() && n - hornT > 500) { hornT = n; playCarHorn(); o.onHorn?.(); } }
 
-  // 🔥 9강 부스터 (carup.md 5-7): 누르는 동안만 불꽃. 빠르기·길은 그대로(보기만). 찌그러진 차는 '푸슉'
+  // 🔥 9강 부스터 (carup.md 5-7): 누르는 동안 불꽃 + 오래 누를수록 빨라짐(3초에 최고 1.3배, driveStep.js heatUp). 찌그러진 차는 '푸슉'만, 안 빨라짐
   function boost(v) {
     v = !!v && on() && !!car?.canBoost; if (v === boostKey) return; boostKey = v; car?.boost(v);
-    if (v) playBoost(car.dented); eng?.boost(v && !car.dented); ui();
+    if (v) playBoost(car.dented); if (car?.canMorph && on()) playCarMorph(v); eng?.boost(v && !car.dented); ui();
+  }
+
+  // 🛹 10강 점프: 핸들을 꺾은 쪽으로 한 바퀴 (안 꺾었으면 오른쪽). 자리·빠르기는 그대로
+  const canJump = () => on() && !!car?.canJump && !shotOn;
+  function jump() {
+    if (!canJump() || car.air || performance.now() - airT < JUMP.rest) return false;
+    const d = (held.side || (Math.abs(turn) > 0.05 ? turn : -1)) > 0 ? 1 : -1; car.jump(d); flew = true; playCarJump(); o.onJump?.(d); return true;
   }
 
   /* 직접 운전 한 걸음 (계산 = driveStep.js) */
-  const D = { x: 0, z: 0, yaw: 0, v: 0, turn: 0, stop: 0, brakeOn: false };
+  const D = { x: 0, z: 0, yaw: 0, v: 0, turn: 0, stop: 0, brakeOn: false, j: 0, jet: false };
+  const jetOn = () => boostKey && canJet(car.lk);
   function drive(dt, k) {
-    const gas = !wantOff && k.has('f'), side = wantOff ? 0 : (k.has('l') ? 1 : 0) - (k.has('r') ? 1 : 0); // 왼쪽 = +
-    Object.assign(D, { x, z, yaw, v, turn, stop }); held = { gas, brk: wantOff || k.has('b'), side, off: wantOff };
+    const jet = jetOn(), gas = !wantOff && (k.has('f') || (jet && !k.has('b'))), side = wantOff ? 0 : (k.has('l') ? 1 : 0) - (k.has('r') ? 1 : 0); // 왼쪽 = +
+    Object.assign(D, { x, z, yaw, v, turn, stop, j: heat, jet }); held = { gas, brk: wantOff || k.has('b'), side, off: wantOff };
     const hit = driveStep(D, held, dt, wb, car.half * K);
-    ({ x, z, yaw, v, turn, stop, brakeOn } = D);
+    ({ x, z, yaw, v, turn, stop, brakeOn, j: heat } = D);
     if (hit > 2.5 && performance.now() - bumpT > 350) { playCarBump(Math.min(1, hit / 8)); P.bump(); } // 툭
     if (hit > 0.6) bumpT = performance.now(); // 긁으며 가는 동안엔 다시 안 울림
-    if (wantOff && Math.abs(v) < 0.15) { if (toPark) { toPark = false; dropPark(parkRuns(x, z, yaw, 0)); } else getOut(); }
+    if (wantOff && Math.abs(v) < 0.15 && !car.air) { if (toPark) { toPark = false; dropPark(parkRuns(x, z, yaw, 0)); } else getOut(); }
     return gas ? 1 : 0;
   }
   /* 저절로: 줄 따라가기 (앞 → 멈춤 → 뒤) */
   function auto(dt) {
     if (rest > 0 && !v) { rest -= dt; return 0; }
     const R = jobs[0]; if (!R) { const g = after; after = null; if (shotOn !== 'park' && shotOn !== 'exit') shotOn = null; g?.(); return 0; }
-    const was = v; Object.assign(D, { x, z, yaw, v, turn }); const done = followStep(D, R, dt, wb); ({ x, z, yaw, v, turn, brakeOn } = D);
+    const was = v; Object.assign(D, { x, z, yaw, v, turn, j: heat, jet: jetOn() }); const done = followStep(D, R, dt, wb); ({ x, z, yaw, v, turn, brakeOn, j: heat } = D);
     if (done) { const o0 = jobs.home; jobs = jobs.slice(1); jobs.home = o0; if (jobs.length) { v = 0; rest = 0.2; } }
     return Math.abs(v) > Math.abs(was) ? 0.7 : 0;
   }
   // 💥 남의 차에 밀리고 사람을 침 (carBump.js) · 차고·다리 장면 중엔 통과
   function knock(dt, now) {
     if (shotOn || !o.bump) return; const c = center(), q = { x: c[0], z: c[1], yaw, v, half: car.half * K, front: car.front * K, back: car.back * K };
-    if (mode === 'drive') { const h = o.bump.cars(q, dt); if (h) { x += h.dx; z += h.dz; v = clamp(h.v, -CAR.back, CAR.max); if (h.hit > 0.8 && performance.now() - bumpT > 250) { playCarBump(0.35 + Math.min(0.65, h.hit / 10)); P.bump(); } if (h.hit > 0.8) bumpT = performance.now(); } }
-    o.bump.people(q, now, dt);
+    if (mode === 'drive') { const h = o.bump.cars(q, dt); if (h) { x += h.dx; z += h.dz; v = clamp(h.v, -CAR.back, TOP); if (h.hit > 0.8 && performance.now() - bumpT > 250) { playCarBump(0.35 + Math.min(0.65, h.hit / 10)); P.bump(); } if (h.hit > 0.8) bumpT = performance.now(); } }
+    if (car.up < 0.7) o.bump.people(q, now, dt); // 🛹 떠 있으면 사람 위로 지나감
   }
   const night = () => ({ night: 1, dusk: 0.55 })[village.sky.kind] || 0;
   function tick(dt, keys, now) {
@@ -171,7 +179,7 @@ export function createCarDrive(o) {
     const v0 = v; let gas = 0; for (let left = Math.min(dt, 0.3); left > 1e-5 && on(); left -= 1 / 60) { const d = Math.min(left, 1 / 60); gas = mode === 'auto' ? auto(d) : drive(d, keys); }
     if (!on()) { ui(); return; }
     knock(dt, performance.now());
-    at = now * 1000; P.sway({ v, turn }, wb, v0, dt); pose(dt, now);
+    at = now * 1000; P.sway({ v, turn }, wb, v0, dt); pose(dt, now); if (flew && !car.air) { flew = false; airT = performance.now(); P.bump(); playCarBump(0.6); }
     car.brake(brakeOn || Math.abs(v) < 0.1); eng?.set(Math.min(1, Math.abs(v) / CAR.max), gas); S.steer(turn);
     const c = center(); st.x = c[0]; st.z = c[1]; st.yaw = yaw; st.path = []; st.moving = false;
     if (mode === 'drive' && !asked && v > 0.4 && z > OUT_Z && fwd(yaw)[1] > 0.7) { asked = true; o.onExit?.(); } else if (z < OUT_Z - 5.5) asked = false; // 다리 끝까지 몰고 가면 = 광장으로
@@ -193,19 +201,19 @@ export function createCarDrive(o) {
     return Math.hypot(o.gar[0] - st.x, o.gar[1] - st.z) < 2.6 ? 'home' : st.z > OUT_Z - 4 && Math.abs(st.x) < 6 ? 'call' : null;
   }
   function ui() {
-    const w = near(), u = on() ? { drive: true, kmh: Math.round(Math.abs(v) * 3.6), back: v < -0.1, auto: mode === 'auto', shot: shotOn, home: !!jobs.home, boost: car.canBoost ? (boostKey ? 2 : 1) : 0 } : w ? { ride: w === 'home' && mode === 'road' ? 'call' : w } : null, k = JSON.stringify(u);
+    const w = near(), u = on() ? { drive: true, kmh: Math.round(Math.abs(v) * 3.6), back: v < -0.1, auto: mode === 'auto', shot: shotOn, home: !!jobs.home, boost: car.canBoost ? (boostKey ? 2 : 1) : 0, jump: canJump() } : w ? { ride: w === 'home' && mode === 'road' ? 'call' : w } : null, k = JSON.stringify(u);
     if (k !== uiKey) { uiKey = k; o.onUI(u); }
   }
   // 남에게 알릴 지금 모습 (carLink.js createCarSender)
-  const wire = () => { const R = mode === 'auto' && (rest <= 0 || v) ? jobs[0] || null : null; return { at, x, z, yaw, v, turn, stop, id: car.id, lk: car.lk, boost: boostKey, wb, half: car.half * K, k: mode === 'drive' ? held : OFF, run: R }; };
+  const wire = () => { const R = mode === 'auto' && (rest <= 0 || v) ? jobs[0] || null : null; return { at, x, z, yaw, v, turn, stop, id: car.id, lk: car.lk, boost: boostKey, j: heat, jet: jetOn(), wb, half: car.half * K, k: mode === 'drive' ? held : OFF, run: R }; };
   if (o.lot) { build(); stow(); }
   return {
-    host: (fp) => { if (!on()) return null; const c = center(); return { car, x: c[0], z: c[1], y: P.y, yaw, pitch: P.pitch, lean: P.lean, v, alpha: 1, half: car.half * K, show: true, fp }; }, // 👥 내가 태운 친구가 앉을 때 (carRiders.js)
+    host: (fp) => { if (!on()) return null; const c = center(); return { car, x: c[0], z: c[1], y: P.y, yaw, pitch: P.pitch, lean: P.lean, v, roll: car.roll, alpha: 1, half: car.half * K, show: true, fp }; }, // 👥 내가 태운 친구가 앉을 때 (carRiders.js)
     wire: () => (on() ? wire() : null), standing: () => (mode === 'road' && car ? { x, z, yaw, id: car.id, lk: car.lk } : null), // 길가에 세워 둔 차
-    thump() { P.bump(); }, tick, ride, park, goHome, driveTo, manual, off, horn, boost, get canBoost() { return on() && !!car?.canBoost; }, sit, shot, near, exit, eye: S.eye, start() { rest = 0; v = 0; car?.arrive(); /* ✨ 13강 전용 등장 */ },
+    thump() { P.bump(); }, tick, ride, park, goHome, driveTo, manual, off, horn, boost, get canBoost() { return on() && !!car?.canBoost; }, jump, get canJump() { return on() && !!car?.canJump; }, get roll() { return on() ? car.roll : 0; }, sit, shot, near, exit, eye: S.eye, start() { rest = 0; v = 0; car?.arrive(); /* ✨ 13강 전용 등장 */ },
     snap: (ren, cam, draw) => snapCar(ren, o.scene, cam, pal ? pal.groups() : mine(), draw), get mist() { return mist; }, cine: (cam) => { if (on() || pal) crossCam(cam, on() ? car.g : pal.groups()[0], camPull(mist)); },
     palFog(groups, way, k = mist) { if (on() || (!groups && !pal)) return; if (!groups) { haze.set(0, night()); pal = null; mist = 0; return; } pal = { groups, way }; mist = k; }, palWay(way) { if (pal) pal.way = way; }, get fogged() { return !!pal; }, get night() { return night(); },
-    get on() { return on(); }, get busy() { return filming(); }, get y() { return P.y; }, get yaw() { return yaw; }, get speed() { return Math.min(1, Math.max(0, v) / CAR.max); },
+    get on() { return on(); }, get busy() { return filming(); }, get y() { return P.y; }, get yaw() { return yaw; }, get speed() { return Math.min(CAR.boost, Math.max(0, v) / CAR.max); },
     rideNear() { const w = near(); if (w) ride(w); },
     canPark: () => on() && !shotOn && !wantOff && !jobs.home && nearMouth(), atGate: () => on() && !shotOn && st.z > OUT_Z - 12 && Math.abs(st.x) < 6,
     leave() { if (on()) { st.yaw = yaw; unseat(); o.onSeat(false); } mode = 'home'; stow(); if (uiKey) { uiKey = ''; o.onUI(null); } }, // 집·광장으로 감 = 차는 차고로

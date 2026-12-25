@@ -11,7 +11,7 @@ import { houseKit, setGrid, WALL_H } from './homeBuild.js';
 import { createDeco } from './homeDeco.js';
 import { addHomeGarage, garageSpot, setGarageCar, garageSpotRoad, roadRooms, rot } from './homeGarage.js';
 import { stopEmote, tickEmote } from '../../emotes.js';
-import { playCarBump, playCarHorn, playEmoteSfx } from '../../audio.js';
+import { playCarBump, playCarHorn, playCarJump, playEmoteSfx } from '../../audio.js';
 import { bubble } from '../../crowd.js';
 import { createHomeCats } from './homeCat.js';
 import { buildRoof } from './roofs.js';
@@ -408,7 +408,7 @@ export function createHomeView(canvas, o) {
   let shelter = null, seatTo = null, seatCam = 0; // 🏓 쉼터 탁구대 자리 칸·판 · 서러 가는 자리 (31장)
   const faceTable = (x, z) => Math.atan2(x - PARK_TABLE[0], z - PARK_TABLE[1]);
   let sled = null; // 🛷 마을 눈썰매 (처음 나갈 때 만듦)
-  let pals = null, carU = null, palU = null; const inCar = () => !!car?.on || !!pals?.on, deepIn = () => cam.fpK > 0.85, // 🚗 1인칭 카메라가 눈 자리까지 옴 = 차 안을 그림
+  const rollQ = new THREE.Quaternion(); let pals = null, carU = null, palU = null; const inCar = () => !!car?.on || !!pals?.on, deepIn = () => cam.fpK > 0.85, // 🚗 1인칭 카메라가 눈 자리까지 옴 = 차 안을 그림
     carUI = () => o.onCar?.ui(palU || carU); // 👥 친구 차에 타기 (carRiders.js)
   let puck = null, train = null, party = null; // 🏒 얼음 호수 퍽 · 🚂 기차놀이 · 🕺 같이 춤추기
   let fight = null, zoomK = 1; // ❄️ 눈싸움 (village.md 28장, plazaHome이 만드는 법을 넘겨 줌) · 모으는 동안 당겨 보기
@@ -565,7 +565,7 @@ export function createHomeView(canvas, o) {
     party ||= createParty({ st, sk, others, myId: () => o.myId?.() || 'me', at: () => village.club.at(), busy: () => !!sled?.on || !!train?.on || inCar(), send: (m) => o.onDance?.send(m), onUI: (u) => o.onDance?.ui(u) });
     train ||= createTrain({ scene: village.scene, me: { st, sk }, others, myId: () => o.myId?.() || 'me', name: (id) => id === (o.myId?.() || 'me') ? o.nick || '나' : others.get('v:' + id)?.nick || '친구', send: (m) => o.onTrain?.send(m), ok: (x, z) => rules.ok(x, z), height: () => canvas.height, onChange: () => { if (near?.startsWith('tr:')) near = ''; }, say: (t) => o.onTrain?.say(t) });
     const lotM = G && new THREE.Matrix4().makeRotationY(PARKING.rot).setPosition(PARKING.x, 0, PARKING.z), lotGar = G && new THREE.Vector3(PARKING.gar[0], 0, PARKING.gar[1]).applyMatrix4(lotM); // 🅿️ 집이 없으면 마을 문 앞 주차장이 차고 노릇
-    if (o.drive && (G || village.world.home)) car ||= createCarDrive({ scene: village.scene, st, me, village, rules: R2, home: G ? lotM : village.world.home, lot: !!G, gar: G ? [lotGar.x, lotGar.z] : out.gar, slot: G ? PARKING.slot : [grX, grZ], ren, carLook: carLk, carId: () => garage.userData.car.userData.carId || 'roadster', onUI: (u) => { carU = u; carUI(); }, onSeat, guests: () => pals?.guests().length || 0, onOut: (why) => o.onCar?.out(why, pals.out(why)), riding: () => !!pals?.on, bodies: () => pals?.bodies(o.myId?.() || 'me') || [], onHome: () => { cam.yaw = st.yaw + 0.35; if (!G) toDoor(); }, onExit: () => o.onCar?.exit(), onHorn: () => o.onCar?.horn(), bump: bumper });
+    if (o.drive && (G || village.world.home)) car ||= createCarDrive({ scene: village.scene, st, me, village, rules: R2, home: G ? lotM : village.world.home, lot: !!G, gar: G ? [lotGar.x, lotGar.z] : out.gar, slot: G ? PARKING.slot : [grX, grZ], ren, carLook: carLk, carId: () => garage.userData.car.userData.carId || 'roadster', onUI: (u) => { carU = u; carUI(); }, onSeat, guests: () => pals?.guests().length || 0, onOut: (why) => o.onCar?.out(why, pals.out(why)), riding: () => !!pals?.on, bodies: () => pals?.bodies(o.myId?.() || 'me') || [], onHome: () => { cam.yaw = st.yaw + 0.35; if (!G) toDoor(); }, onExit: () => o.onCar?.exit(), onHorn: () => o.onCar?.horn(), onJump: (d) => o.onCar?.send({ k: 'cj', d }), bump: bumper });
     pals ||= createRiders({
       me, st, others, myId: () => o.myId?.() || 'me', name: (id) => others.get('v:' + id)?.nick || '친구', send: (m) => o.onCar?.send(m), say: (t) => o.onCar?.say(t), nearest: (x, z) => rules.nearest(x, z), onUI: (u) => { palU = u; carUI(); },
       host: (id) => (id === (o.myId?.() || 'me') ? car?.host(cam.fpK > 0.5) : (() => { const h = fleet?.of('v:' + id)?.host(); if (h) { h.fp = cam.fpK > 0.5; h.deep = deepIn(); } return h || null; })()), hosts: () => [...(fleet?.ids() || [])].map((k) => k.slice(2)),
@@ -793,7 +793,7 @@ export function createHomeView(canvas, o) {
   const typing = (e) => { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); };
   const onKey = (e) => {
     if (e.code === 'Space' && on && out && sk.on && !sled?.on && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) skatePush(); return; } // ⛸️ 힘주기
-    if (on && car?.on && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'Space') { e.preventDefault(); if (!e.repeat) car.horn(); return; } // 🚗 빵빵
+    if (on && car?.on && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey && (e.code === 'Space' || e.code === 'KeyB')) { e.preventDefault(); if (!e.repeat) { if (e.code === 'Space' && car.canJump) car.jump(); else car.horn(); } return; } // 🚗 빵빵 · 🛹 10강부터 Space = 점프, 빵빵은 B
     if (on && car?.on && !typing(e) && (e.code === 'ShiftLeft' || e.code === 'ShiftRight')) { if (!e.repeat) car.boost(true); return; } // 🔥 9강 부스터 (누르는 동안)
     const k = KEYS[e.code];
     if (on && deco.editing && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { // ✏️ R 돌리기 · Esc 내려놓기 취소 · Delete 넣기
@@ -1092,12 +1092,13 @@ export function createHomeView(canvas, o) {
     const k = cam.init ? 1 - Math.exp(-dt * (F ? 4 : cam.fpK > 0.8 ? (inCar() ? (deepIn() ? 1e6 : 60) : 24) : car?.busy ? 3.5 : 10)) : 1; // 차고 보기는 천천히 날아감
     cam.pos.lerp(tv.set(px, py, pz), k); cam.look.lerp(tv.set(lx, ly, lz), k); cam.init = true;
     camera.position.copy(cam.pos); camera.lookAt(cam.look);
+    { const a = fpE > 0.5 ? car?.on ? car.roll : pals?.mine?.roll || 0 : 0; if (a) camera.quaternion.premultiply(rollQ.setFromAxisAngle(tv.set(Math.sin(car?.on ? car.yaw : pals.mine.yaw), 0, Math.cos(car?.on ? car.yaw : pals.mine.yaw)), a)); } // 🛹 1인칭: 차와 같이 한 바퀴
     const dv = drive?.tick(dt, cam.pos, cam.look); // 🚗 도착 장면: 차 따라가는 카메라 → 끝에 평소 카메라로
     if (dv) { camera.position.copy(dv.pos); camera.lookAt(dv.look); g.visible = false; blob.visible = false; }
     else if (drive) { drive = null; skipBtn?.remove(); skipBtn = null; }
     const baseFov = Math.min(80, Math.max(55, (2 * Math.atan(Math.tan(0.4) / camera.aspect) * 180) / Math.PI));
     const fov = baseFov + (Math.max(baseFov, HOME_CAM.fpFov) - baseFov) * fpE;
-    const fv = fov + (sled?.on ? (sledK += (sled.speed() - sledK) * (1 - Math.exp(-dt * 4))) : inCar() ? (sledK += ((car?.on ? car.speed : Math.min(1, Math.abs(pals.mine?.v || 0) / CAR.max)) * 0.8 - sledK) * (1 - Math.exp(-dt * 4))) : (sledK = 0)) * 12; // 🛷🚗 빠를수록 넓게
+    const fv = fov + (sled?.on ? (sledK += (sled.speed() - sledK) * (1 - Math.exp(-dt * 4))) : inCar() ? (sledK += ((car?.on ? car.speed : Math.min(CAR.boost, Math.abs(pals.mine?.v || 0) / CAR.max)) * 0.8 - sledK) * (1 - Math.exp(-dt * 4))) : (sledK = 0)) * 12; // 🛷🚗 빠를수록 넓게
     // 가까운 끝: 마을에선 멀게 → 먼 곳의 얇은 것(길 흰 줄·지붕 창)이 안 깜빡임 (0.08이면 먼 거리를 못 가림)
     const zk = shot ? shot.k : zoomK, fz1 = zk > 1.001 ? (2 * Math.atan(Math.tan((fv * Math.PI) / 360) / zk) * 180) / Math.PI : fv; // 📸 망원 줌 · ❄️ 눈덩이 모으는 동안 당겨 봄
     const nr = out ? (cam.fpK > 0.02 ? 0.12 : 0.3) : 0.08;
@@ -1233,6 +1234,7 @@ export function createHomeView(canvas, o) {
       if (struck(h.id, h) && me1) o.onCar?.say(`💥 쿵! ${others.get('v:' + id).nick || '친구'}님 차에 부딪혔어요`);
     },
     hornOther(id) { const f = others.get(id); if (f && out && fleet?.of(id)) { const v = hornVol(Math.hypot(f.x - st.x, f.z - st.z)); if (v > 0.02) playCarHorn(v); } }, // 📣 가까울수록 크게
+    jumpOther(id, d) { const f = others.get(id), R = f && out && fleet?.of(id); if (!R || !R.jump(d)) return; const v = hornVol(Math.hypot(R.b.x - st.x, R.b.z - st.z)); if (v > 0.02) playCarJump(v); }, // 🛹
     iceOk: (x, z) => rules.ok(x, z), nickOf: (id) => others.get(id)?.nick || '친구',
     // 🚶 다른 사람이 걸어갈 길을 받음 (homeWalk.js): 받은 때부터 s → pts를 같은 빠르기로 (소식이 늦은 만큼 계속 조금 뒤에서 → 멈출 때 지나치지 않음)
     walkOther(id, s, pts) {

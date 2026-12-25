@@ -21,7 +21,7 @@ html.quiet-hud:not(#q) {
   .hmc-kmh b { min-width: calc(62px * var(--qh-s)); font: 600 calc(42px * var(--qh-s))/1 var(--font-ui); color: #fff3d8; }
   .hmc-pal { height: auto; padding: 0; border-radius: 0; background: none; font: 500 calc(21px * var(--qh-s))/1.3 var(--font-ui); color: var(--qh-c); text-shadow: var(--qa-ink); }
   .home-cover .hm-car.drive button[data-c='horn'] { width: auto; }
-  .home-cover .hm-car.drive button[data-c='boost'] kbd { width: auto; padding: 0 calc(12px * var(--qh-s)); border-radius: calc(17px * var(--qh-s)); font-size: calc(15px * var(--qh-s)); } .home-cover .hm-car.drive button[data-c='boost'].on { color: var(--qh-gold); } .home-cover .hm-car.drive button[data-c='boost'].on kbd { background: var(--qh-gold); }
+  .home-cover .hm-car.drive button:is([data-c='boost'], [data-c='jump']) kbd { width: auto; padding: 0 calc(12px * var(--qh-s)); border-radius: calc(17px * var(--qh-s)); font-size: calc(15px * var(--qh-s)); } .home-cover .hm-car.drive button[data-c='boost'].on { color: var(--qh-gold); } .home-cover .hm-car.drive button[data-c='boost'].on kbd { background: var(--qh-gold); }
 
   /* 눈썰매 숫자 · 퍽 골 · 눈덩이 모으는 막대 */
   .hm-ride, .hm-goal { color: var(--qh-c); text-shadow: var(--qa-ink); }

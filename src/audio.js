@@ -1519,6 +1519,21 @@ export function playBoost(fizz = false) { // 🔥 부스터 켜는 순간 '푸�
   f.frequency.setValueAtTime(fizz ? 1800 : 260, t); f.frequency.exponentialRampToValueAtTime(fizz ? 500 : 1300, t + L * 0.5);
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(fizz ? 0.12 : 0.2, t + 0.03); g.gain.setTargetAtTime(0, t + L * 0.4, L / 4); s.connect(f).connect(g).connect(master); s.start(t); s.stop(t + L * 2);
 }
+export function playCarJump(vol = 1) { // 🛹 10강 점프: 가스로 '푸쉭' 떠올라 '휘익' 돎
+  if (!ctx) return;
+  const t = at(), out = ctx.createGain(); out.gain.value = vol; out.connect(master);
+  for (const [when, L, f0, f1, q, a] of [[0.08, 0.3, 2600, 700, 0.7, 0.2], [0.32, 0.55, 420, 1500, 1.6, 0.13], [0.36, 0.4, 3200, 2200, 0.8, 0.05]]) {
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), T = t + when; s.buffer = noiseBuf; s.loop = true; f.type = 'bandpass'; f.Q.value = q;
+    f.frequency.setValueAtTime(f0, T); f.frequency.exponentialRampToValueAtTime(f1, T + L); g.gain.setValueAtTime(0, T); g.gain.linearRampToValueAtTime(a, T + L * 0.2); g.gain.setTargetAtTime(0, T + L * 0.5, L / 5); s.connect(f).connect(g).connect(out); s.start(T); s.stop(T + L * 2);
+  }
+}
+export function playCarMorph(open = true) { // 🪽 13강 변신: '철컥' + 맑게 올라가는 소리 · 접을 때는 낮은 '착'
+  if (!ctx) return;
+  const t = at(), out = ctx.createGain(); out.gain.value = 0.8; out.connect(master);
+  mode(out, t + 0.02, open ? 320 : 240, 0.13, 0.05, 0.7); if (!open) return;
+  mode(out, t + 0.3, 210, 0.2, 0.08, 0.6); mode(out, t + 0.31, 940, 0.05, 0.05);
+  [[587, 0.05], [880, 0.13], [1175, 0.21], [1760, 0.31]].forEach(([f, d]) => synthNote(out, t + d, f, { type: 'triangle', amp: 0.045, hold: 0.05, rel: 0.45 }));
+}
 export function playCarHorn(vol = 1) { // 빵빵
   if (!ctx) return;
   const t = at(), out = ctx.createGain(); out.gain.value = 0.5 * vol; out.connect(master);

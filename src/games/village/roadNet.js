@@ -88,19 +88,24 @@ export function joinLane(x, z, yaw, lane, back) {
 }
 
 /* 달릴 줄: 굽은 곳·끝에서 미리 줄이는 빠르기까지 한 번에 셈 → at(s) = { x, z, yaw } */
-export function makeRun(pts, { rev = false, max = 11, v0 = 0, vEnd = 0, side = 4.6, acc = 5, dec = 5.5 } = {}) {
+//  top = 🔥 부스터로 더 낼 수 있는 배수 (모퉁이·멈추는 곳은 그대로 지킴)
+export function makeRun(pts, { rev = false, max = 11, v0 = 0, vEnd = 0, side = 4.6, acc = 5, dec = 5.5, top = 1 } = {}) {
   const p = resample(pts), l = cum(p), n = p.length, L = l[n - 1], V = new Float64Array(n);
   const tan = (i) => { const A = p[Math.max(0, i - 1)], B = p[Math.min(n - 1, i + 1)]; return Math.atan2(B[0] - A[0], B[1] - A[1]); };
   const T = [tan(0)]; for (let i = 1; i < n; i++) T.push(T[i - 1] + adiff(tan(i), T[i - 1]));
-  for (let i = 0; i < n; i++) { const a = Math.max(0, i - 2), b = Math.min(n - 1, i + 2), k = Math.abs(T[b] - T[a]) / Math.max(0.1, l[b] - l[a]); V[i] = Math.min(max, Math.sqrt(side / Math.max(k, 1e-4))); }
+  for (let i = 0; i < n; i++) { const a = Math.max(0, i - 2), b = Math.min(n - 1, i + 2), k = Math.abs(T[b] - T[a]) / Math.max(0.1, l[b] - l[a]); V[i] = Math.min(max * top, Math.sqrt(side / Math.max(k, 1e-4))); }
   V[n - 1] = Math.min(V[n - 1], vEnd); for (let i = n - 2; i >= 0; i--) V[i] = Math.min(V[i], Math.sqrt(V[i + 1] ** 2 + 2 * dec * (l[i + 1] - l[i])));
   let s = 0, v = v0, j = 0;
   const at = (q) => { while (j < n - 2 && l[j + 1] < q) j++; while (j > 0 && l[j] > q) j--; const f = Math.min(1, Math.max(0, (q - l[j]) / (l[j + 1] - l[j] || 1))), a = T[j] + (T[j + 1] - T[j]) * f; return { x: p[j][0] + (p[j + 1][0] - p[j][0]) * f, z: p[j][1] + (p[j + 1][1] - p[j][1]) * f, yaw: yawOf(Math.sin(a), Math.cos(a)) + (rev ? Math.PI : 0), want: V[j] + (V[j + 1] - V[j]) * f }; };
   return {
-    len: L, rev, opt: { rev, max, acc, dec, vEnd }, get s() { return s; }, get v() { return v; }, get left() { return L - s; },
-    step(dt) { // → 자세 (끝이면 done)
-      const w = Math.max(0.35, at(s).want); v += Math.max(-dec * 1.5 * dt, Math.min(acc * dt, w - v)); s = Math.min(L, s + v * dt);
+    len: L, rev, opt: { rev, max, acc, dec, vEnd, top }, get s() { return s; }, get v() { return v; }, get left() { return L - s; },
+    step(dt, k = 1) { // → 자세 (끝이면 done) · k = 부스터 배수
+      const w = Math.max(0.35, Math.min(max * k, at(s).want)); v += Math.max(-dec * 1.5 * dt, Math.min(acc * dt, w - v)); s = Math.min(L, s + v * dt);
       const o = at(s); o.done = s >= L - 0.02; o.v = rev ? -v : v; return o;
+    },
+    seek(x, z, v1) { // 그 자리에서 이어 감 (앞뒤 15m 안에서 가장 가까운 곳, 1m 넘게 떨어졌으면 false)
+      let b = null; for (let q = Math.max(0, s - 15); q <= Math.min(L, s + 15); q += 0.1) { const o = at(q), d = Math.hypot(o.x - x, o.z - z); if (!b || d < b.d) b = { d, q }; }
+      if (!b || b.d > 1) return false; s = b.q; v = v1; return true;
     },
     at, pts: p,
   };
