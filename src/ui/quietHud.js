@@ -13,11 +13,11 @@ import { plazaPlace } from './placeNames.js';
 import { hasBook, openBook } from '../games/npc/plazaNpc.js';
 import { QM_ON, qm, toggleQm } from './quickMatch.js';
 import { stepsNow, stepsAct } from './firstSteps.js';
-import { $, IS_MOBILE, esc } from './state.js';
+import { $, IS_MOBILE, QUIET_M, esc } from './state.js';
 
 const NEW = new URLSearchParams(location.search).get('hud') !== 'old';
 export const QUIET = !IS_MOBILE && NEW; // PC
-export const QUIET_M = IS_MOBILE && NEW; // 휴대폰: 광장·마을 화면만 (여는 창·낚시·경기는 다음 단계)
+export { QUIET_M }; // 휴대폰 (state.js)
 const root = document.documentElement, body = document.body;
 const NAMES_MS = 10000; // 들어온 뒤 아이콘 이름을 보여 주는 시간
 const ACTS = [['chat', '채팅', '1'], ['emote', '감정표현', '0'], ['snow', '눈싸움', 'Q'], ['photo', '사진', '']];

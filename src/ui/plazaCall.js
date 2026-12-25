@@ -7,7 +7,7 @@ import { PLAZA } from '../arena-plaza.js';
 import { posAt } from '../plazaView.js';
 import { hud } from './hud.js';
 import { myId, room } from './room.js';
-import { $, IS_MOBILE, esc, myNick } from './state.js';
+import { $, IS_MOBILE, QUIET_M, esc, myNick } from './state.js';
 import { addons } from './plazaAddons.js';
 import { isVt, tName } from '../tableIds.js';
 import { hideNick, unhideNick } from './plazaHide.js'; // 🙈 이 사람 숨기기 (HANDOVER E-14)
@@ -70,6 +70,15 @@ export function onPerson(id) {
   playUI('click');
   pz.popFor = id;
   const st = pz.seat && tableState(pz.seat.t);
+  // 📱 휴대폰은 탁구대에 못 서서 초대가 늘 막힘 → 사람 목록과 같은 단추(가기·숨기기·신고)를 줄로 (onWho가 받음)
+  if (QUIET_M) {
+    const ad = !p.kim && adRow(p), line = (d, t) => `<button type="button" ${d}>${esc(t)}</button>`;
+    $('pz-pop').innerHTML = `${popX}<b>${esc(p.nick)}</b><small>${esc([p.title, ad ? ad.where : whereText(p)].filter(Boolean).join(' · '))}</small>`
+      + (ad ? (ad.btn ? line(`data-ad="${esc(ad.ad)}" data-pid="${esc(id)}"`, ad.btn) : '') : p.kim ? '' : line(`data-go="${esc(id)}"`, '이 사람에게 가기'))
+      + line(`data-hide="${esc(id)}"`, '이 사람 숨기기') + (account.loggedIn ? line(`data-rep="${esc(p.nick)}"`, '신고하기') : '');
+    $('pz-pop').classList.remove('hidden');
+    return;
+  }
   const why = inviteWhy(p);
   $('pz-pop').innerHTML = `<b>${esc(p.nick)}</b>${p.title ? `<small>${esc(p.title)}</small>` : ''}`
     + `<button type="button" class="big" data-inv ${why ? 'disabled' : ''}>🏓 ${st ? `${tName(st.t)}로 ` : ''}초대하기</button>${why ? `<p>${why}</p>` : ''}<button type="button" class="small" data-x>닫기</button>`;
@@ -177,10 +186,11 @@ export function whoList() {
   ];
 }
 let whoQ = '';
+const popX = QUIET_M ? '<button type="button" class="mw-x" data-x aria-label="닫기"></button>' : ''; // 📱 판 오른쪽 위 ✕ (quietMobileWin.css)
 function ensureWhoShell(el) {
   let inp = el.querySelector('#pz-who-q');
   if (inp) return { h: el.querySelector('.pz-who-h'), inp, body: el.querySelector('.pz-who-body') };
-  el.innerHTML = '<h4 class="pz-who-h"></h4><input type="search" id="pz-who-q" class="pz-who-q hidden" placeholder="닉네임으로 찾기…" autocomplete="off" spellcheck="false"><div class="pz-who-body"></div>';
+  el.innerHTML = popX + '<h4 class="pz-who-h"></h4><input type="search" id="pz-who-q" class="pz-who-q hidden" placeholder="닉네임으로 찾기…" autocomplete="off" spellcheck="false"><div class="pz-who-body"></div>';
   inp = el.querySelector('#pz-who-q');
   inp.addEventListener('input', () => { whoQ = inp.value; pz.whoHtml = ''; renderWho(); });
   inp.addEventListener('keydown', (e) => {
@@ -231,9 +241,9 @@ export function renderWho() {
   const mainRows = `${me}${shown.map(row).join('')}${playing.map(playRow).join('')}${kimPpl.map(row).join('')}`;
   const html = (mainRows ? `<ul>${mainRows}</ul>` : (q && !hid.length ? `<p>'${esc(whoQ.trim())}'에 맞는 사람이 없어요</p>` : ''))
     + (hid.length ? `<h4 class="who-hid-h">🙈 숨긴 사람 ${hid.length}명</h4><ul>${hid.map(hidRow).join('')}</ul>` : '')
-    + (st ? '' : '<p>탁구대에 서 있으면 [🏓 초대] 버튼이 생겨요</p>')
+    + (st || QUIET_M ? '' : '<p>탁구대에 서 있으면 [🏓 초대] 버튼이 생겨요</p>') // 📱 휴대폰은 탁구대에 못 섬
     + '<p>숨기면 내 화면에서만 캐릭터·이름표·말풍선·채팅이 안 보여요</p>'
-    + (account.loggedIn ? '<p>🚩 = 운영자에게 신고 (욕설·도배·사칭 등)</p>' : '');
+    + (account.loggedIn && !QUIET_M ? '<p>🚩 = 운영자에게 신고 (욕설·도배·사칭 등)</p>' : '');
   if (html !== pz.whoHtml) body.innerHTML = html;
   pz.whoHtml = html;
 }
@@ -246,7 +256,8 @@ function toggleWho(show = $('pz-who').classList.contains('hidden')) {
   renderWho();
 }
 $('pz-count').addEventListener('click', () => { if (pz.full) return; playUI('click'); toggleWho(); });
-$('pz-who').addEventListener('click', (e) => {
+function onWho(e) {
+  if (e.target.closest('.mw-x')) { playUI('click'); toggleWho(false); return; }
   const hb = e.target.closest('[data-hide]'), ub = e.target.closest('[data-unhide]');
   if (hb) { askHide(hb.dataset.hide); return; }
   const rb = e.target.closest('[data-rep]');
@@ -271,7 +282,12 @@ $('pz-who').addEventListener('click', (e) => {
   const now = Date.now(), at = posAt(p.w, now), me = posAt(pz.myW, now);
   const dx = me[0] - at[0], dz = me[1] - at[1], d = Math.hypot(dx, dz) || 1;
   walkTo(d < 1.2 ? me : [at[0] + (dx / d) * 1, at[1] + (dz / d) * 1]);
-});
+}
+$('pz-who').addEventListener('click', onWho);
+if (QUIET_M) {
+  $('pz-pop').addEventListener('click', (e) => { if (e.target.closest('[data-go],[data-ad],[data-hide],[data-rep]')) { $('pz-pop').classList.add('hidden'); onWho(e); } });
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('#pz-pop')) { $('pz-pop').classList.add('hidden'); rep = null; } if (!e.target.closest?.('#pz-who, #pz-count, .qh-place')) toggleWho(false); }, true); // 판 바깥을 누르면 닫기
+}
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('#pz-who, #pz-count')) $('pz-who').classList.add('hidden'); });
 let invTimer = 0;
 export function onInvite(m) {

@@ -30,7 +30,7 @@ export function style() { // 안내 창 모양(.sm-crash·.sm-card·.sm-b) — u
   document.head.appendChild(s);
 }
 const reload = () => location.reload();
-export const plain = (t) => (document.documentElement.classList.contains('quiet-hud') ? t.replace(/^[^\p{L}\p{N}]+/u, '') : t); // 🌙 조용한 화면: 글 앞 그림 글자 없이
+export const plain = (t) => (/quiet-(hud|m)\b/.test(document.documentElement.className) ? t.replace(/^[^\p{L}\p{N}]+/u, '') : t); // 🌙 조용한 화면: 글 앞 그림 글자 없이
 
 // ── 오류 모아 두기 (최근 20개) — 나중에 Sentry 같은 서비스를 정하면 여기서 보낸다
 const ERR_KEY = 'smash-errs';
