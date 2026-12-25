@@ -62,6 +62,9 @@ for (const m of [null, {}, { x: 0, z: 9000, y: 0, v: 99999, u: 0, b: 1, s: 0, c:
 { // 🚗 강화한 모습 숫자(l): 그대로 닿고, 이상한 값·옛 화면(없음)은 순정 0
   const at = (l) => cleanCar({ x: 0, z: 9000, y: 0, v: 0, u: 0, b: 0, s: 0, c: 'suv', ...(l === undefined ? null : { l }) })?.lk, st = cleanStand(packStand({ x: 1.5, z: 60.25, yaw: 0, id: 'suv', lk: 17 }))?.lk;
   if (at(26) !== 26 || st !== 17 || [undefined, 0, 1, 2, 28, 5.5, '9', null, {}].some((l) => at(l) !== 0)) { bad++; console.log('❌ 강화한 모습 숫자'); } else console.log('강화한 모습 숫자 ✅'); }
+{ // 🔥 부스터(n): 켜고 끄는 순간 한 번씩만 보냄 · 움직임 숫자는 그대로 · 이상한 값은 꺼짐
+  const l = [], S = createCarSender((m) => l.push(m)), base = { x: 0, z: 90, yaw: 0, v: 0, turn: 0, stop: 0, id: 'suv', lk: 18, wb: WB, half: HALF, k: { gas: false, brk: false, side: 0, off: false }, run: null }; for (let t = 0; t < 4000; t += 50) S.tick({ ...base, at: t, boost: t >= 1000 && t < 3000 }, 1);
+  const on = cleanCar({ ...l[1] }), bad1 = [2, '1', true, null].some((n) => cleanCar({ ...l[1], n })?.boost !== false); if (l.length !== 3 || l[0].n || l[1].n !== 1 || l[2].n || !on?.boost || bad1) { bad++; console.log('❌ 부스터 소식', l.length); } else console.log('부스터 소식 ✅'); }
 { const p = { x: 1.5, z: 60.25, yaw: 1.2, id: 'suv' }, q = cleanStand(packStand(p)); if (!q || Math.hypot(q.x - p.x, q.z - p.z) > 0.01 || q.id !== 'suv' || cleanStand(packStand(null)) || cleanStand({ x: 25000, z: 0, y: 0, c: 'suv' }) || cleanStand({ x: 'a', z: 0, y: 0, c: 'suv' })) { bad++; console.log('❌ 세워 둔 차 소식'); } }
 { // 친구 태우기: 빈자리 · 같은 자리에 둘 · 이상한 소식
   const L = new Map([['b', { c: 'z', s: 1 }], ['c', { c: 'z', s: 1 }], ['d', { c: 'z', s: 2 }], ['e', { c: 'y', s: 3 }]]), good = [freeSeat(L, 'z', 3) === 3, freeSeat(L, 'z', 2) === 0, freeSeat(L, 'y', 1) === 1, settleSeat(L, 'b', 3) === null, settleSeat(L, 'c', 3) === 3, settleSeat(L, 'c', 2) === 0, settleSeat(L, 'd', 3) === null,

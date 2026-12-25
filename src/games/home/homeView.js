@@ -794,6 +794,7 @@ export function createHomeView(canvas, o) {
   const onKey = (e) => {
     if (e.code === 'Space' && on && out && sk.on && !sled?.on && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) skatePush(); return; } // ⛸️ 힘주기
     if (on && car?.on && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'Space') { e.preventDefault(); if (!e.repeat) car.horn(); return; } // 🚗 빵빵
+    if (on && car?.on && !typing(e) && (e.code === 'ShiftLeft' || e.code === 'ShiftRight')) { if (!e.repeat) car.boost(true); return; } // 🔥 9강 부스터 (누르는 동안)
     const k = KEYS[e.code];
     if (on && deco.editing && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { // ✏️ R 돌리기 · Esc 내려놓기 취소 · Delete 넣기
       if (e.code === 'KeyR') { deco.rotate(); return; }
@@ -807,8 +808,8 @@ export function createHomeView(canvas, o) {
     doorGo = null;
     keys.add(k);
   };
-  const onKeyUp = (e) => { const k = KEYS[e.code]; if (k) keys.delete(k); };
-  const onBlur = () => keys.clear();
+  const onKeyUp = (e) => { if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') car?.boost(false); const k = KEYS[e.code]; if (k) keys.delete(k); };
+  const onBlur = () => { keys.clear(); car?.boost(false); };
   canvas.addEventListener('pointerdown', onDown);
   canvas.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerup', onUp);

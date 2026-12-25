@@ -351,7 +351,8 @@ function build() {
     const b = e.target.closest('button'), s = view?.snow(); if (!b || !s || b.disabled) return;
     if (b.dataset.i) s.pick(+b.dataset.i, +b.dataset.v); else if (b.dataset.a === 'fin') s.finish(); else if (b.dataset.a === 'drop') { playUI('click'); s.letGo(); }
   });
-  cover.querySelector('.hm-car').addEventListener('click', (e) => { const k = e.target.closest('button')?.dataset.c; if (k) { if (k !== 'horn') playUI('click'); carLink.act(k); } }); // 🚗
+  cover.querySelector('.hm-car').addEventListener('click', (e) => { const k = e.target.closest('button')?.dataset.c; if (k && k !== 'boost') { if (k !== 'horn') playUI('click'); carLink.act(k); } }); // 🚗
+  cover.querySelector('.hm-car').addEventListener('pointerdown', (e) => { if (!e.target.closest('[data-c="boost"]')) return; e.preventDefault(); view?.car()?.boost(true); const end = () => { view?.car()?.boost(false); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); }; addEventListener('pointerup', end); addEventListener('pointercancel', end); }); // 🔥 부스터 단추 = 누르는 동안
   fightLink.paint(false); cover.querySelector('.hm-fight').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); fightLink.toggle(); });
   cover.querySelector('.hm-dance').addEventListener('click', (e) => { e.currentTarget.blur(); danceLink.toggle(); });
   cover.querySelector('.hm-near').addEventListener('click', () => { playUI('click'); useNear(); });
@@ -567,9 +568,9 @@ const carLink = {
     b.classList.toggle('on', !!u); b.classList.toggle('drive', drive); if (!u) return;
     if (u.pal) { b.classList.add('drive'); b.dataset.k = ''; b.innerHTML = `<span class="hmc-pal">${noIcon('🚗 ')}${esc(u.pal)}님 차</span><button type="button" data-c="off">${noIcon(u.want ? '🚪 멈추면 내려요' : '🚪 내리기')}${kb('F')}</button>`; return; } // 👥 옆자리
     if (!drive) { b.innerHTML = `<button type="button" data-c="ride">${noIcon(mode === 'walk' ? RIDE_TXT[u.ride].replace('내 차', '차') : RIDE_TXT[u.ride])}${kb('F')}</button>`; b.dataset.k = ''; return; }
-    const key = `${u.auto}|${u.shot}|${u.home}`;
-    if (b.dataset.k !== key) { b.dataset.k = key; b.innerHTML = `<span class="hmc-kmh"><b></b> km/h</span>${u.shot ? '' : `${u.auto ? `<button type="button" data-c="manual">${noIcon('✋ 직접 운전')}</button>` : `<button type="button" data-c="home">${noIcon(mode === 'walk' ? '🅿️ 알아서 주차장까지' : '🏠 알아서 집까지')}${kb('H')}</button>`}<button type="button" data-c="off">${noIcon('🚪 내리기')}${kb('F')}</button>`}<button type="button" data-c="horn" title="빵빵">${noIcon('📣') || '빵빵'}</button>`; }
-    b.querySelector('b').textContent = u.kmh;
+    const key = `${u.auto}|${u.shot}|${u.home}|${!!u.boost}`;
+    if (b.dataset.k !== key) { b.dataset.k = key; b.innerHTML = `<span class="hmc-kmh"><b></b> km/h</span>${u.shot ? '' : `${u.auto ? `<button type="button" data-c="manual">${noIcon('✋ 직접 운전')}</button>` : `<button type="button" data-c="home">${noIcon(mode === 'walk' ? '🅿️ 알아서 주차장까지' : '🏠 알아서 집까지')}${kb('H')}</button>`}<button type="button" data-c="off">${noIcon('🚪 내리기')}${kb('F')}</button>`}${u.boost ? `<button type="button" data-c="boost">부스터${kb('Shift')}</button>` : ''}<button type="button" data-c="horn" title="빵빵">${noIcon('📣') || '빵빵'}</button>`; }
+    b.querySelector('b').textContent = u.kmh; b.querySelector('[data-c="boost"]')?.classList.toggle('on', u.boost === 2);
   },
   act(k) { const q = view?.pals(); if (q?.on) { if (k === 'off') q.off(); return; } const c = view?.car(); if (!c) return; if (k === 'ride') c.rideNear(); else if (k === 'home') c.goHome(); else if (k === 'manual') c.manual(); else if (k === 'off') c.off(); else if (k === 'horn') c.horn(); },
 };
@@ -761,7 +762,7 @@ function setHelp(editing = false) {
     : editing
     ? (t ? '가구 고르기 → 놓을 곳 누르기 → ✔ 놓기 · 놓인 가구를 누르면 다시 들기' : '가구를 골라 놓을 곳을 클릭 · R 돌리기 · 놓인 가구를 클릭하면 다시 들기 · Esc 내려놓기 취소')
     : view?.pals()?.on ? (t ? '🚗 친구가 운전해요 · 끌어서 둘러보기' : '🚗 친구가 운전해요 · 끌어서 둘러보기 · F 내리기')
-    : view?.car()?.on ? (t ? '🚗 길을 누르면 알아서 가요 · 끌어서 둘러보기' : '🚗 W 앞으로 · S 멈춤/뒤로 · A D 핸들 · 길을 클릭하면 알아서 감 · Space 빵빵')
+    : view?.car()?.on ? (t ? '🚗 길을 누르면 알아서 가요 · 끌어서 둘러보기' : '🚗 W 앞으로 · S 멈춤/뒤로 · A D 핸들 · 길을 클릭하면 알아서 감 · Space 빵빵' + (view.car().canBoost ? ' · Shift 부스터' : ''))
     : view?.fight()?.on ? (t ? '❄️ 누른 곳으로 던지기 · 꾹 = 세게 · 🚂 다른 기차를 끊어요!' : '❄️ 클릭 = 던지기 · 꾹 = 세게 · WASD 움직이기 · 🚂 다른 기차를 끊어요!')
     : view?.inStore() ? (t ? '끌어서 돌리기 · 누른 곳으로 걷기 · 가구를 누르면 자세히 봐요' : '클릭하거나 WASD로 걷기 · 가구를 클릭하면 자세히 봐요 · 휠 가까이/멀리')
     : view?.isOut() && placeNow?.startsWith('⛸️') ? (t ? '⛸️ 누른 곳으로 미끄러져 가요 · 🏒 퍽을 누르면 달려가 부딪쳐요' : '⛸️ WASD로 밀기 · Space 힘주기 · 🏒 몸으로 부딪쳐 퍽을 골대에! · 🚂 친구 옆에서 E · 🕺 G 춤추기')
