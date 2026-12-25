@@ -185,7 +185,7 @@ export function createGame({ world, me = 1, names = ['사장님', '나', '사장
     G.R = R; G.mode = 'play'; G.vote = null; G.msgs.length = 0;
     if (tut) {
       say(-1, `📖 ${a + 1}막 연습`, { size: 54, color: '#8fe0ff', y: 0.3, life: 1.7, rise: 0, tag: 'banner' });
-      say(-1, '실패해도 괜찮아요 · 다 같이 건너뛰기 ▶▶ 하면 바로 시작', { size: 22, y: 0.39, life: 1.7, rise: 0, tag: 'banner2' });
+      say(-1, '실패해도 괜찮아요 · 다 같이 건너뛰기를 누르면 바로 시작', { size: 22, y: 0.39, life: 1.7, rise: 0, tag: 'banner2' });
     } else {
       say(-1, ACT_CHAPTERS[a] || `${a + 1}막 · ${BIG_FISH[a].grade} ${REWARDS[a]}`, { size: 48, color: '#ffd23a', y: 0.28, life: 1.45, rise: 0, tag: 'banner' });
       say(-1, `${BIG_FISH[a].grade} ${REWARDS[a]} · ${sch.bpm} BPM · ${Math.round(sch.timeOf(sch.total))}초 · 한 방 ${R.need}번`, { size: 22, y: 0.38, life: 1.45, rise: 0, tag: 'banner2' });

@@ -18,6 +18,8 @@ import { account, autoLogin, bfClear, bfFame, bfHome, bfJoin, bfLost, bfPose, my
 import { ACH, titleText } from '../../achievements.js';
 import { emoteSlots } from '../../items.js';
 import { BIG_FISH, bfTierOfCm, fameDate, fameNames } from './fish.js';
+import { quiet } from '../fishing/ring.js';
+import { plain, qS } from './quietDraw.js';
 
 const params = new URLSearchParams(location.search);
 readUrl();
@@ -56,6 +58,7 @@ function resize() {
   const w = innerWidth, h = innerHeight, d = dprNow(), hd = Math.max(Math.min(1, devicePixelRatio || 1), d); // 글자 HUD는 1 아래로 안 내림
   renderer.setPixelRatio(d);
   renderer.setSize(w, h, false);
+  document.documentElement.style.setProperty('--qh-s', qS(w, h).toFixed(3));
   hud.width = w * hd; hud.height = h * hd; hg.setTransform(hd, 0, 0, hd, 0, 0);
 }
 addEventListener('resize', resize);
@@ -64,6 +67,20 @@ resize();
 
 // ── 시작·결과 창
 const $ = (id) => document.getElementById(id);
+// 🌙 조용한 모양: 창 안 글에서 그림 글자를 뺌 (글이 바뀔 때마다 부름). 예전 모양이면 아무것도 안 함
+function tidy(...els) {
+  if (!quiet()) return;
+  for (const el of els) {
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n; (n = w.nextNode());) { if (n.parentElement.closest('.v-sname, .awWho, .who, .crRow b, .seat, #polCap2')) continue; /* 사람 이름은 그대로 */ const t = n.data, a = t.replace(/(?![★◀▶])\p{Extended_Pictographic}\uFE0F? ?/gu, ''); if (a !== t) n.data = a; }
+  }
+}
+const tierTxt = (t) => (t ? ' ' + (quiet() ? t.label : t.icon) : ''); // 🏆 → '월척'
+if (quiet()) {
+  tidy($('start'), $('fame'), $('lobby'), $('rejoin'), $('vote'), $('result'));
+  $('lbCopy').textContent = '복사'; $('startMsg').innerHTML = $('startMsg').innerHTML.replace('(주황 테두리)', '(가운데)');
+  document.fonts?.load("700 40px 'Gowun Batang'", '출항제막연습잔잔한바다의거인황혼표류자최종전설이깨어난').catch(() => {}); // 캔버스 제목 글꼴 미리
+}
 let seed = params.get('seed') ? +params.get('seed') >>> 0 : null;
 // 몇 막부터 (시안 테스트용, 사용자 12/5): 시작 창의 1막·2막·3막 단추 · 주소 ?act=2
 let from = Math.min(2, Math.max(0, (+params.get('act') || 1) - 1));
@@ -100,15 +117,17 @@ function showResult() {
   const cmTag = (a) => {
     const v = r.sizes[a]; if (!v) return '';
     const t = bfTierOfCm(a, v);
-    return ` ${v}cm${t ? ' ' + t.icon : ''}`;
+    return ` ${v}cm${tierTxt(t)}`;
   };
   const pol = $('polaroid');
+  $('result').classList.toggle('pic', !!(r.photo && r.caught.length)); // 🌙 사진이 있으면 왼쪽 사진 · 오른쪽 글
   if (r.photo && r.caught.length) {
     const last = r.caught[r.caught.length - 1], d = new Date();
     $('polImg').src = r.photo;
     $('polCap').textContent = `${REWARDS[last]}${cmTag(last)}!`;
     $('polCap2').textContent = `${d.getMonth() + 1}/${d.getDate()} · ${G.names.join(' · ')}`;
     $('polCap3').textContent = r.caught.length > 1 ? `그 전에 잡은 것: ${r.caught.slice(0, -1).map((a) => REWARDS[a] + cmTag(a)).join(' · ')}` : '';
+    tidy(pol);
     pol.dataset.cap = $('polCap').textContent; pol.dataset.cap2 = $('polCap2').textContent; pol.dataset.cap3 = $('polCap3').textContent;
     pol.classList.remove('hide'); pol.style.animation = 'none'; void pol.offsetWidth; pol.style.animation = '';
   } else pol.classList.add('hide');
@@ -132,10 +151,10 @@ function showResult() {
     ? r.caught.map((a) => `${REWARDS[a]}${cmTag(a)}`).join(' · ')
     : `${REWARDS[r.lostAt ?? r.act] || '대어'} (아쉽게 놓침)`;
   $('rCredits').innerHTML = `
-    <div class="crHead">🎬 END CREDITS</div>
+    <div class="crHead">${quiet() ? '엔딩 크레딧' : '🎬 END CREDITS'}</div>
     <div class="crRow"><span>주연</span><b>${esc(castList.join(' · '))}</b></div>
     <div class="crRow"><span>선장</span><b>${esc(captainName)}</b></div>
-    <div class="crRow"><span>출연 대어</span><b>${esc(fishCredits)}</b></div>
+    <div class="crRow"><span>출연 대어</span><b>${esc(quiet() ? plain(fishCredits) : fishCredits)}</b></div>
     <div class="crRow"><span>촬영일</span><b>${dateStr}</b></div>`;
   // 🏆 4단계 B급 어워드 6종 (기록이 있는 항목 위주로 깔끔하게 배정)
   const aw = r.award;
@@ -170,6 +189,7 @@ function showResult() {
   document.querySelector('#result .actPick').classList.toggle('hide', on);
   $('toLobby').classList.toggle('hide', !on);
   $('toLobby').textContent = G.plaza ? '🏠 광장으로' : online.isHost() ? '⛵ 같은 배로 다시 (대기실)' : '⛵ 대기실로';
+  tidy($('result'));
   $('result').classList.remove('hide');
 }
 // 💾 폴라로이드 통째 저장 (사용자 확정 12/5): 하얀 테두리 + 손글씨까지 한 장(png) — 휴대폰은 공유 창(갤러리 저장·카톡), PC는 내려받기
@@ -193,7 +213,7 @@ async function savePolaroid() {
 $('polSave').addEventListener('click', savePolaroid);
 // 📸 포즈 고르기 단추 (기념사진, 내 감정표현 4칸) — 키보드 1~4
 function buildPose() {
-  $('posePick').innerHTML = G.mySlots.map((k, i) => `<button type="button" data-k="${k}"><span class="emo">${EMOTES[k].emo || '😀'}</span>${EMOTES[k].name}<kbd>${i + 1}</kbd></button>`).join('');
+  $('posePick').innerHTML = G.mySlots.map((k, i) => `<button type="button" data-k="${k}"><span class="emo">${EMOTES[k].emo || '😀'}</span><span>${EMOTES[k].name}</span><kbd>${i + 1}</kbd></button>`).join('');
   for (const b of document.querySelectorAll('#posePick button')) { b.addEventListener('pointerdown', (e) => e.stopPropagation()); b.addEventListener('click', () => G.photoPick(b.dataset.k)); }
 }
 buildPose();
@@ -241,10 +261,11 @@ function renderLobby(st) {
   $('result').classList.add('hide'); $('start').classList.add('hide'); $('lobby').classList.remove('hide');
   $('lbCode').textContent = st.code;
   const byseat = {}; for (const m of st.members) if (st.seats[m.id] != null) byseat[st.seats[m.id]] = m;
-  $('lbSeats').innerHTML = [0, 1, 2].map((s) => { const m = byseat[s]; return `<div class="seat${m ? ' on' : ''}${m?.id === st.me ? ' me' : ''}">${m ? `${m.id === st.hostId ? '👑 ' : '🙋 '}${esc(m.nick)}${m.id === st.me ? ' (나)' : ''}` : '🍣 빈자리 (사장님)'}</div>`; }).join('');
+  $('lbSeats').innerHTML = [0, 1, 2].map((s) => { const m = byseat[s]; return `<div class="seat${m ? ' on' : ''}${m?.id === st.me ? ' me' : ''}">${m ? `${quiet() ? '' : m.id === st.hostId ? '👑 ' : '🙋 '}${esc(m.nick)}${m.id === st.me ? ' (나)' : ''}${quiet() && m.id === st.hostId ? '<small>선장</small>' : ''}` : quiet() ? '빈자리 (사장님)' : '🍣 빈자리 (사장님)'}</div>`; }).join('');
   const n = Object.keys(byseat).length;
   $('lbGo').classList.toggle('hide', !st.isHost);
   $('lbGo').disabled = n < 2;
+  queueMicrotask(() => tidy($('lbMsg')));
   $('lbMsg').innerHTML = (st.isHost ? (n < 2 ? '친구에게 코드를 알려 주세요 · <b>2명 이상</b>이면 출항할 수 있어요' : `${n}명 탔어요! 빈자리는 횟집 사장님이 채워요`) : st.synced ? '선장(👑)이 출항하면 시작해요' : '⏱️ 서버 시계 맞추는 중…') + (account.loggedIn ? `<br><small>🏆 막을 잡으면 업적·사장님 옷 → ${esc(account.nick)}</small>` : '<br><small>손님은 업적을 못 받아요 (광장에서 로그인하면 받아요)</small>') + (st.online ? '' : '<br><i>(서버 설정이 없는 곳이라 같은 브라우저 탭끼리만 돼요)</i>');
 }
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -277,7 +298,7 @@ function beginOnline(m) {
   // ⛵ 출항 신호 3초 뒤 다 같이 시작 (모두 소식을 받을 시간) — 그동안 대기실에 3·2·1
   const t = online.local(m.at), tick = () => {
     const left = t - performance.now() / 1000;
-    if (left > 0.05) { $('lbMsg').innerHTML = `⛵ <b>${Math.ceil(left)}</b>초 뒤 출항!`; $('lbGo').classList.add('hide'); startT = setTimeout(tick, Math.min(250, left * 1000)); return; }
+    if (left > 0.05) { $('lbMsg').innerHTML = `⛵ <b>${Math.ceil(left)}</b>초 뒤 출항!`; tidy($('lbMsg')); $('lbGo').classList.add('hide'); startT = setTimeout(tick, Math.min(250, left * 1000)); return; }
     $('lobby').classList.add('hide');
     G.start(m.seed, m.from || 0, t);
     $('seedNow').textContent = m.seed;
@@ -305,13 +326,14 @@ async function loadFame() {
   list.innerHTML = f.rows.length ? f.rows.map((r) => {
     const tier = bfTierOfCm(r.act - 1, r.cm);
     return `<li class="${r.me ? 'me' : ''}"><span class="no${r.rank <= 3 ? ' m' + r.rank : ''}">${r.rank}</span>`
-      + `<span class="fish">${BIG_FISH[r.act - 1]?.title || '🐟'}${tier ? ` ${tier.icon}` : ''} <small>· ${r.act}막</small></span><span class="cm">${r.cm}<small>cm</small></span>`
+      + `<span class="fish">${BIG_FISH[r.act - 1]?.title || '🐟'}${tierTxt(tier)} <small>· ${r.act}막</small></span><span class="cm">${r.cm}<small>cm</small></span>`
       + `<span class="who">${fameNames(r, esc)} · ${fameDate(r.at)}</span></li>`;
   }).join('')
     : '<li class="msg">아직 들고 돌아온 물고기가 없어요.<br>첫 번째 이름을 올려 보세요!</li>';
   const myTier = f.me ? bfTierOfCm(f.me.act - 1, f.me.cm) : null;
   mine.innerHTML = !account.loggedIn ? '로그인하면 이름을 올릴 수 있어요 (손님은 같이 타기만)'
-    : f.me ? `내 최고 <b>${f.me.rank}위</b> · ${BIG_FISH[f.me.act - 1]?.title || ''} ${f.me.cm}cm${myTier ? ' ' + myTier.icon : ''}` : '같이 잡고 선착장까지 들고 오면 올라가요';
+    : f.me ? `내 최고 <b>${f.me.rank}위</b> · ${BIG_FISH[f.me.act - 1]?.title || ''} ${f.me.cm}cm${tierTxt(myTier)}` : '같이 잡고 선착장까지 들고 오면 올라가요';
+  tidy(list, mine);
 }
 $('fameBtn').addEventListener('click', () => { $('fame').classList.add('open'); loadFame(); });
 document.querySelector('#fame .close').addEventListener('click', () => $('fame').classList.remove('open'));
@@ -339,7 +361,7 @@ function showCoins() {
       + (payRes.new || []).map((n) => (ACH[n.id] ? `<br>🏆 업적 「${esc(ACH[n.id].name)}」 +${n.coins}코인 · 칭호 [${esc(ACH[n.id].title)}]` : '')).join(''); // 106
   } else if (payRes?.status === 'alone') h = '<small>사람 2명 이상 탄 배만 코인이 나와요</small>';
   else if (payRes === 'wait') h = '<small>💰 코인 확인 중…</small>';
-  el.innerHTML = h; el.classList.toggle('hide', !h);
+  el.innerHTML = h; tidy(el); el.classList.toggle('hide', !h);
 }
 const gotPay = (what) => (r) => {
   payRes = r;
@@ -478,10 +500,10 @@ function syncVote() {
   $('vote').dataset.k = vKey;
 
   const fishName = BIG_FISH[act]?.title || REWARDS[act] || '대어';
-  $('vEyebrow').textContent = `🎬 INTERMISSION · ${act + 1}막 완료`;
+  $('vEyebrow').textContent = quiet() ? `${act + 1}막 끝` : `🎬 INTERMISSION · ${act + 1}막 완료`;
   if (V.decided) {
     $('vTitle').textContent = V.decided.go ? '🔥 묻고 더블로 간다!!' : V.decided.lane < 0 ? '⛵ 아무도 안 골라 귀항!' : '⛵ 안전하게 귀항한다!';
-    $('vTimer').textContent = '✓';
+    $('vTimer').textContent = quiet() ? '' : '✓';
     $('vTimer').classList.remove('urgent');
   } else if (G.mode === 'roulette') {
     $('vTitle').textContent = '🎰 운명의 룰렛 회전 중…';
@@ -517,6 +539,7 @@ function syncVote() {
     const winTag = i === winLane ? '<span class="v-winTag">★ 확정!</span>' : '';
     return `<div class="${cls}">${winTag}<div class="v-sname">${nm}${meTag}</div><div class="v-spick">${pickTxt}</div></div>`;
   }).join('');
+  tidy($('vote'));
 }
 
 // ── 조작: 스페이스 · 클릭/터치
@@ -632,7 +655,7 @@ $('copyUrl').addEventListener('click', async () => {
 $('syncBtn').addEventListener('click', () => { if (G.mode !== 'play') openSyncCal(); else toast('판이 끝난 뒤에 열 수 있어요'); });
 $('soundBtn').addEventListener('click', () => { FISH_TUNE.sound = !FISH_TUNE.sound; initSound(); setSoundOn(FISH_TUNE.sound); $('soundBtn').textContent = FISH_TUNE.sound ? '🔊 소리 켬' : '🔇 소리 끔'; });
 let toastT = 0;
-function toast(msg, ms = 2200) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
+function toast(msg, ms = 2200) { const t = $('toast'); t.textContent = quiet() ? plain(msg) : msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
 
 // ── 🌐 다시 타기 (사용자 확정 12/7, bigfish.md 8-5): 이 컴퓨터가 탔던 배를 기억 → 새로고침·창 닫음 뒤 '다시 타시겠어요?'
 //    판이 끝날 때까지 탈 수 있음 (판이 끝나면 지움). 광장 배는 plazaCrew.js가 기억·창을 맡음
@@ -644,7 +667,7 @@ $('waitBar').addEventListener('click', (e) => {
 function waitBar(html) {
   const b = $('waitBar');
   b.classList.toggle('hide', !html);
-  if (html) b.innerHTML = `<span>${html}</span>` + (G.plaza ? '<button type="button" data-out="1">🏠 광장으로</button>' : '');
+  if (html) { b.innerHTML = `<span>${html}</span>` + (G.plaza ? '<button type="button" data-out="1">🏠 광장으로</button>' : ''); tidy(b); }
 }
 const voyage = {
   KEY: 'bf-voyage',

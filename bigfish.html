@@ -7,7 +7,7 @@
        게임 파일보다 먼저 돌아야 해서 여기(머리)에 둠 — 묶음 파일 순서와 상관없이 맨 처음. test 미리보기·내 컴퓨터·점검(check.cjs)에서는 아무것도 안 함.
        Vercel이 production을 알려 주지 않을 때(L-04 미확인)를 대비해 진짜 주소도 같이 봄 — 새 도메인을 달면 H에 추가. -->
   <script>(function () {
-    var H = ['ready-smash.vercel.app'], K = (window.parent !== window && new URLSearchParams(location.search).get('plaza') === '1') ? ['plaza', 'room', 'host', 'n', 'nick', 'rejoin', 'ui'] : [];
+    var H = ['ready-smash.vercel.app'], K = (window.parent !== window && new URLSearchParams(location.search).get('plaza') === '1') ? ['plaza', 'room', 'host', 'n', 'nick', 'rejoin', 'ui', 'hud'] : [];
     if (!location.search || ('%VITE_VERCEL_ENV%' !== 'production' && H.indexOf(location.hostname) < 0)) return;
     var q = new URLSearchParams(location.search), d = [];
     q.forEach(function (v, k) { if (K.indexOf(k) < 0 && d.indexOf(k) < 0) d.push(k); });
@@ -20,7 +20,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>🐋 다 같이 대어잡이 시안</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Gaegu:wght@700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Gaegu:wght@700&family=Gowun+Batang:wght@700&display=swap" rel="stylesheet" />
   <style>
     * { box-sizing: border-box; }
     html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe2f7; touch-action: none; user-select: none; -webkit-user-select: none; font-family: 'Pretendard Variable', system-ui, sans-serif; }
@@ -323,6 +323,9 @@
     .tag, #gear, #panel, .card, #fame, #waitBar, #posePick, #vote, #skip { zoom: var(--ui-scale); }
   </style>
   <script>{ const u = parseFloat(new URLSearchParams(location.search).get('ui')); if (u > 0.3 && u <= 1.5) document.documentElement.style.setProperty('--ui-scale', u); }</script>
+  <!-- 🌙 조용한 모양 (docs/dev/design.md 4-6장): PC만 · ?hud=old = 예전 모양(비교용, 광장이 넘겨 줌) · 휴대폰 판정은 ui/state.js IS_MOBILE과 같은 규칙 -->
+  <script>{ const q = new URLSearchParams(location.search), n = navigator; const mob = q.has('mobile') || n.userAgentData?.mobile === true || /Android|iPhone|iPad|iPod|Mobile|SamsungBrowser|KAKAOTALK|NAVER/i.test(n.userAgent || '') || matchMedia('(pointer: coarse)').matches; if (!mob && q.get('hud') !== 'old') document.documentElement.classList.add('quiet-hud'); }</script>
+  <link rel="stylesheet" href="/src/styles/quietBigfish.css" />
 </head>
 <body>
   <canvas id="c"></canvas>

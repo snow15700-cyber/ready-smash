@@ -9,6 +9,7 @@
 //  · 🚤 여러 팀 출항(A안, 사용자 확정 12/13): 팀 = 방 코드(bf.c). 한 팀이 떠나면 부두엔 새 배가 들어와 다음 팀이 탈 수 있음(plazaBoat.js) — 바다엔 최대 MAX_SEA팀
 //    못 타는 때: 어느 팀이 출항 준비 중(부두 배에 앉아 있음) · 새 배가 들어오는 중 · 바다에 MAX_SEA팀
 //    상태 칸 bf.o: 0 = 배 위(부두) · 1 = 출항 준비(덮개, 아직 부두) · 2 = 바다 · 3 = 돌아와 사진·결과 보는 중(부두에 섬) · bf.d = 출항한 때(서버 시계) · bf.c = 방 코드(o 1~3)
+import { quiet } from '../fishing/ring.js'; // 🌙 조용한 모양 (PC) — 덮개 글·자막·다시 타기 창 모양은 styles/quietWin.css
 import * as THREE from 'three';
 import { BF_BOAT, BF_DOCK, PIER, SEA_Y, heightAt } from '../../campusLayout.js';
 import { addon, plazaApi, registerAddon } from '../../ui/plazaAddons.js';
@@ -45,7 +46,7 @@ blockEl.style.cssText = 'position:fixed;inset:0;z-index:199;cursor:progress;disp
 blockEl.firstChild.style.cssText = "position:absolute;left:50%;top:18px;transform:translateX(-50%);padding:8px 16px;border-radius:999px;white-space:nowrap;font:700 14px var(--font-ui,'Pretendard Variable',system-ui,sans-serif);color:#fff;background:rgba(28,38,66,.82);border:1px solid rgba(255,255,255,.22)";
 for (const ev of ['pointerdown', 'pointerup', 'click', 'contextmenu', 'wheel']) blockEl.addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); }, { passive: false });
 document.body.appendChild(blockEl);
-function block(on, s) { blockEl.style.display = on ? 'block' : 'none'; if (on) { blockEl.firstChild.textContent = BLOCK_TXT[s] || ''; blockEl.firstChild.style.display = BLOCK_TXT[s] ? '' : 'none'; } }
+function block(on, s) { blockEl.style.display = on ? 'block' : 'none'; if (on) { blockEl.firstChild.textContent = quiet() ? (BLOCK_TXT[s] || '').replace('⛵ ', '') : BLOCK_TXT[s] || ''; blockEl.firstChild.style.display = BLOCK_TXT[s] ? '' : 'none'; } }
 // 🎬 영화 장면 동안 광장 화면(미션·빠른 매치·채팅·열린 창)을 숨김 — 3D와 검은 띠·자막만 (12/23, 📸 사진 찍기 photo.css와 같은 방식)
 const filmUi = (on) => document.body.classList.toggle('bf-film', on);
 let amHost = false, outCrew = [], sceneLeft = 6, homeFish = null; // 내가 선장인지 · 같이 나간 선원 id (맨 앞 = 선장) · 귀항 시 잡은 물고기
@@ -88,7 +89,8 @@ function filmCredit(label, main, big = false, serif = false) {
   }
   creditEl.style.opacity = '0';
   const font = serif ? "'Noto Serif KR', Georgia, 'Pretendard Variable', serif" : big ? "Jua, 'Pretendard Variable', system-ui, sans-serif" : "var(--font-ui,'Pretendard Variable',system-ui,sans-serif)";
-  creditEl.innerHTML = (label ? `<div style="font:700 13px var(--font-ui,'Pretendard Variable',system-ui,sans-serif);letter-spacing:6px;color:rgba(255,224,140,.92);margin-bottom:6px">${esc(label)}</div>` : '')
+  if (quiet()) creditEl.innerHTML = (label ? `<small>${esc(label).replace(' ', '')}</small>` : '') + `<b class="${big ? 'big' : ''}">${esc(main).replace(/\p{Extended_Pictographic}\uFE0F? ?/gu, '')}</b>`;
+  else creditEl.innerHTML = (label ? `<div style="font:700 13px var(--font-ui,'Pretendard Variable',system-ui,sans-serif);letter-spacing:6px;color:rgba(255,224,140,.92);margin-bottom:6px">${esc(label)}</div>` : '')
     + `<div style="font:${big ? '400 clamp(32px,5.6vw,60px)' : serif ? '700 clamp(22px,3.6vw,38px)' : '800 clamp(22px,3.6vw,40px)'}/1.25 ${font};letter-spacing:${big ? '2px' : '3px'};color:${big ? '#fff8df' : '#ffffff'}">${esc(main)}</div>`;
   creditEl.getBoundingClientRect();
   creditEl.style.opacity = '1';
@@ -566,7 +568,8 @@ function showRejoinPop(v) {
   rejoinPop = document.createElement('div');
   rejoinPop.id = 'bf-rejoin';
   rejoinPop.style.cssText = 'position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,16,32,.42);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)';
-  rejoinPop.innerHTML = `<div style="width:min(380px,calc(100vw - 32px));padding:22px 20px 18px;border-radius:24px;color:#fff;text-align:center;background:rgba(15,25,50,.88);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22),0 18px 40px rgba(0,0,0,.38);font-family:var(--font-ui,'Pretendard Variable',system-ui,sans-serif)">`
+  if (quiet()) rejoinPop.innerHTML = '<div class="rj"><h3>진행 중인 배가 있어요</h3><p>아직 바다에 있으면 <b>다음 막부터</b> 다시 같이 해요<br><small>그동안은 횟집 사장님이 대신 낚고 있어요</small></p><button type="button" class="go" data-k="go">다시 타기</button><button type="button" data-k="no">안 탈래요</button></div>';
+  else rejoinPop.innerHTML = `<div style="width:min(380px,calc(100vw - 32px));padding:22px 20px 18px;border-radius:24px;color:#fff;text-align:center;background:rgba(15,25,50,.88);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22),0 18px 40px rgba(0,0,0,.38);font-family:var(--font-ui,'Pretendard Variable',system-ui,sans-serif)">`
     + `<h3 style="margin:0 0 8px;font:700 22px var(--font-ui,'Pretendard Variable',system-ui,sans-serif)">🐋 진행 중인 배가 있어요</h3>`
     + `<p style="margin:0 0 16px;font-size:14px;line-height:1.55;color:rgba(255,255,255,.82)">아직 바다에 있으면 <b>다음 막부터</b> 다시 같이 해요<br><small style="opacity:.76">(그동안은 횟집 사장님이 대신 낚고 있어요)</small></p>`
     + `<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">`
@@ -632,7 +635,7 @@ function launch(code, host, n) {
   block(true, 'wait');
 }
 // 🔍 광장 주소의 ?ui= (화면 크기 비교)를 대어잡이 화면에도 넘김
-const withUi = (q) => { const u = new URLSearchParams(location.search).get('ui'); if (u) q.set('ui', u); return q; };
+const withUi = (q) => { const u = new URLSearchParams(location.search).get('ui'); if (u) q.set('ui', u); if (!quiet()) q.set('hud', 'old'); return q; }; // 🌙 조용한 모양도 광장과 똑같이 (휴대폰·?hud=old = 예전 모양)
 function launchRejoin(v) {
   if (cover) return;
   closeRejoinPop(); drawSign(null);

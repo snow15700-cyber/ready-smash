@@ -55,8 +55,7 @@ html.quiet-hud { --qh-c: #efe0c2; --qh-c2: #eadfca; --qh-gold: #ffd48a; --qh-sh:
   background: linear-gradient(90deg, #1b162b00, #1b162be0 45%); pointer-events: auto; }
 #qh:not([data-page='']) .qh-menu { display: block; }
 #qh:not([data-page]) .qh-menu { display: none; }
-#qh:not([data-page='']) :is(.qh-get, .qh-play) { visibility: hidden; }
-#qh:not([data-page]) :is(.qh-get, .qh-play) { visibility: visible; }
+#qh[data-page]:not([data-page='']) :is(.qh-get, .qh-play) { visibility: hidden; } /* 보이기로 되돌리는 줄을 따로 두면 사진·출항 장면에서 HUD를 숨겨도 이 둘만 남음 */
 #qh .qh-list button { display: block; width: fit-content; margin-left: auto; font-size: 25px; line-height: 50px; white-space: nowrap; }
 #qh .qh-list i { margin-left: 14px; }
 #qh .qh-list button:hover { color: #fff3d8; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 8px; }

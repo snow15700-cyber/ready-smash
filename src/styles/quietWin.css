@@ -333,6 +333,15 @@ html.quiet-hud:not(#q) {
   #bf-panel .bf-btn, #bf-panel .bf-btn.off { border: 0; border-radius: 5px; background: none; box-shadow: inset 0 0 0 1px var(--qw-rim); color: var(--qh-c); font-weight: 500; }
   #bf-panel .bf-btn.go { background: var(--qh-c); box-shadow: none; color: var(--qw-ink); font-weight: 700; }
   #bf-panel .bf-me { background: var(--qh-gold); color: var(--qw-ink); border-radius: 3px; box-shadow: none; }
+  /* 출항 준비 글 · 영화 자막 · 다시 타기 창 (게임 안 화면은 quietBigfish.css) */
+  #bf-block > span { zoom: var(--qh-s); top: 44px !important; padding: 0 !important; border: 0 !important; background: none !important; color: var(--qh-c) !important; font: 500 22px/1.5 var(--font-ui) !important; text-shadow: var(--qh-sh); }
+  #bf-credit small { display: block; margin-bottom: 4px; font: 400 calc(20px * var(--qh-s))/1.4 var(--font-ui); color: var(--qh-c2); }
+  #bf-credit b { font: 700 calc(42px * var(--qh-s))/1.3 var(--qw-serif); letter-spacing: -.01em; color: var(--qh-c); } #bf-credit b.big { font-size: calc(60px * var(--qh-s)); }
+  #bf-rejoin { zoom: 1; background: #120e2099 !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+  #bf-rejoin .rj { zoom: var(--qh-s); width: 470px; padding: 30px 34px 28px; border-radius: 6px; background: var(--qw); box-shadow: 0 20px 60px #0008; color: var(--qh-c); font-family: var(--font-ui); }
+  #bf-rejoin h3 { margin: 0 0 10px; font: 700 28px/1.3 var(--qw-serif); } #bf-rejoin p { margin: 0 0 20px; font-size: 18px; line-height: 1.6; color: var(--qh-c2); } #bf-rejoin p b { font-weight: 600; color: #fff3d8; } #bf-rejoin small { font-size: 16px; color: var(--qw-dim); }
+  #bf-rejoin button { margin-right: 10px; padding: 11px 26px; border: 0; border-radius: 5px; background: none; box-shadow: inset 0 0 0 1px var(--qw-rim); color: var(--qh-c); font: 500 19px/1.4 var(--font-ui); cursor: pointer; } #bf-rejoin button:hover { background: #efe0c21f; }
+  #bf-rejoin button.go { background: var(--qh-c); box-shadow: none; color: var(--qw-ink); font-weight: 700; } #bf-rejoin button.go:hover { background: #fff3d8; }
 
   /* ── 겨울 마을의 작은 판과 단추 ── */
   .home-cover.outside :is(.hm-ppl, .hm-who, .hm-emos, .hm-snow) { zoom: var(--qh-s); padding: 18px 22px; background: var(--qw-pop); border: 0; border-radius: 6px; box-shadow: 0 8px 28px #0006; backdrop-filter: none; -webkit-backdrop-filter: none; color: var(--qh-c); font-size: 17px; }

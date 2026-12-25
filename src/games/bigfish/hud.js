@@ -6,15 +6,26 @@ import { TUNE, at } from './tune.js';
 import { ACT_CHAPTERS, REWARDS, depthLabel } from './game.js';
 import { laneRects } from './layout.js';
 import { uiScale, zoomAt } from '../../util.js';
-import { drawBaseRing, drawBurst, drawHoldBand, drawNoteRing, glass, heatColor, mix, outText, rr } from '../fishing/ring.js';
+import { drawBaseRing, drawBurst, drawHoldBand, drawNoteRing, glass, heatColor, mix, outText, quiet, rr, SERIF } from '../fishing/ring.js';
+import { PRE, Q, bar as qBar, fishMark, hintBand, qS, soft, splitLines, word } from './quietDraw.js'; // 🌙 조용한 모양 (PC, html.quiet-hud)
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const RING = '#ffb02e', BANG = '#ffd23a', CTR = '#ff5a4a', RELAY = '#38d9ff', HEAVE = '#3ee08a', CHEER = '#ffe066'; // 버티기 · 한 방 · 반격(3막) · 릴레이 · 다 같이 영차 · 응원하기
+const BANG_Q = '#ffd347'; // 큰 느낌표 노랑 (원 색과 짝)
 const UI = (w, px) => `${w} ${Math.round(px)}px 'Pretendard Variable', system-ui, sans-serif`;
+const out = (g, txt, x, y, px, col, lw, serif = false) => (quiet() ? word(g, txt, x, y, px, col, serif) : outText(g, txt, x, y, px, col, lw));
+const HINT_DOTS = [['🟠', RING], ['🔵', RELAY], ['🟡', BANG], ['🟣', '#d9c2ff'], ['🟢', HEAVE], ['🔴', CTR]]; // 설명 띠 앞 고리 색
+// 떠오르는 글자 하나: 작은 설명 줄 = 그림자 글자 · 막 제목(banner)·잡은 순간 = 고운바탕 · 나머지 외침 = 색 + 단단한 그림자
+function drawMsg(g, m, u, big = false) {
+  const px = m.size * u;
+  if (quiet() && m.lane < 0 && m.size <= 26) return soft(g, m.txt, 0, 0, PRE(500, Math.round(px)), m.color === '#ffffff' || m.color === '#fff' ? Q.ink : m.color);
+  out(g, m.txt, 0, 0, px, m.color, Math.max(4, px * 0.16), big || m.tag === 'banner');
+}
 
 // 🎬 안 A 분할선·내 칸 마감: 생짜 흰 막대 대신 짙은 다크 프레임(6px + 얇은 하이라이트) + 내 칸 코너 브래킷·은은한 글로우
 function drawSplitFrame(g, W, H, rects, me, alpha = 1, prog = 1, showMe = true) {
   if (alpha <= 0.01 || prog <= 0.01) return;
+  if (quiet()) return splitLines(g, W, H, rects, me, alpha, prog, showMe);
   const port = rects[0].portrait;
   g.save();
   g.globalAlpha = alpha;
@@ -66,7 +77,7 @@ export function drawHud(g, W, H, G, world) {
   if (G.mode === 'result' && G.plaza) return; // 🐋 광장 배: 결과 창 뒤는 선착장 모습만
   const rects = laneRects(W, H, G.me), port = rects[0].portrait;
   const u = port ? clamp(Math.min(W * 1.15, H) / 720, 0.62, 1.05) : rects[G.me].u;
-  const R = G.R, S = R?.sch, rt = R ? G.rtNow() : 0;
+  const R = G.R, S = R?.sch, rt = R ? G.rtNow() : 0, qt = quiet(), K = qS(W, H); // qt = 🌙 조용한 모양 · K = 그 글자 크기 배율
 
   // 🎬 막 사이 시네마틱 투표·룰렛: 플레이 HUD(수심계·원·분할선)는 걷어내고 21:9 검은 영화 띠 + 은은한 가장자리 비네팅만
   if (G.vote && (G.mode === 'vote' || G.mode === 'roulette')) {
@@ -90,7 +101,7 @@ export function drawHud(g, W, H, G, world) {
       const x = r ? r.cx : W / 2, k = m.t / m.life;
       const pop = k < 0.12 ? 0.6 + (k / 0.12) * 0.5 : k < 0.22 ? 1.1 - (k - 0.12) : 1;
       g.save(); g.globalAlpha = k > 0.65 ? 1 - (k - 0.65) / 0.35 : 1; g.translate(x, Math.max(bar + 48 * u, H * m.y) - k * m.rise); g.scale(pop, pop);
-      outText(g, m.txt, 0, 0, m.size * u, m.color, Math.max(4, m.size * u * 0.16));
+      drawMsg(g, m, u, true);
       g.restore();
     }
     if (R.flash > 0) { g.fillStyle = `rgba(255,255,255,${R.flash * 0.42})`; g.fillRect(0, 0, W, H); }
@@ -112,7 +123,7 @@ export function drawHud(g, W, H, G, world) {
     const sw = W * (port ? Math.min(0.14, TUNE.tutShadeW) : TUNE.tutShadeW), a = TUNE.tutShade * tutShade;
     for (const [x0, x1] of [[0, sw], [W, W - sw]]) {
       const sg = g.createLinearGradient(x0, 0, x1, 0);
-      sg.addColorStop(0, `rgba(6,12,30,${a})`); sg.addColorStop(0.45, `rgba(6,12,30,${a * 0.55})`); sg.addColorStop(1, 'rgba(6,12,30,0)');
+      const sc = qt ? '30,22,40' : '6,12,30'; sg.addColorStop(0, `rgba(${sc},${a})`); sg.addColorStop(0.45, `rgba(${sc},${a * 0.55})`); sg.addColorStop(1, `rgba(${sc},0)`);
       g.fillStyle = sg; g.fillRect(Math.min(x0, x1), 0, sw, H);
     }
   }
@@ -160,7 +171,7 @@ export function drawHud(g, W, H, G, world) {
     if (pk > 0) { g.fillStyle = `rgba(255,255,255,${pk * 0.28})`; g.beginPath(); g.arc(x, cy, pr, 0, 7); g.fill(); }
     if (hv > 0.02) { // 기본 원 둘레 빛 (열기)
       const gr = g.createRadialGradient(x, cy, pr * 0.9, x, cy, pr * (1.5 + hv * 0.25 + beatK * 0.25));
-      gr.addColorStop(0, `rgba(${hc},${Math.min(1, hv / 2) * (0.5 + R.pulse * 0.3)})`); gr.addColorStop(1, `rgba(${hc},0)`);
+      gr.addColorStop(0, `rgba(${hc},${Math.min(1, hv / 2) * (0.5 + R.pulse * 0.3) * (qt ? 0.55 : 1)})`); gr.addColorStop(1, `rgba(${hc},0)`);
       g.fillStyle = gr; g.beginPath(); g.arc(x, cy, pr * 2.6, 0, 7); g.fill();
     }
     if (R.hypeFlash > 0) { const k = 1 - R.hypeFlash; g.globalAlpha = R.hypeFlash; g.lineWidth = 6 * lu; g.strokeStyle = `rgb(${hc})`; g.beginPath(); g.arc(x, cy, pr * (1 + k * 3), 0, 7); g.stroke(); g.globalAlpha = 1; } // 한 단계 오를 때 빛 고리
@@ -199,8 +210,8 @@ export function drawHud(g, W, H, G, world) {
     if (inLabel) { // 기본 원 가운데: 릴레이 = 순서 번호(전체 순서 1·2·3…) · 영차 = '영차!'
       const { e } = inLabel, rel = e.kind === 'relay';
       g.globalAlpha = Math.max(0.35, inLabel.a);
-      if (rel) outText(g, `${e.ri + 1}`, x, cy + 2 * lu, br * 1.15, '#bff3ff', 6 * lu);
-      else outText(g, '영차!', x, cy + 2 * lu, br * 0.62, '#c8ffd9', 5 * lu);
+      if (rel) out(g, `${e.ri + 1}`, x, cy + 2 * lu, br * 1.15, '#bff3ff', 6 * lu);
+      else out(g, '영차!', x, cy + 2 * lu, br * 0.62, '#c8ffd9', 5 * lu);
       g.globalAlpha = 1;
     }
     // 📣 '!' 응원하기 작은 원 (둘·셋 박, '!' 안 받은 칸 — 안 눌러도 벌칙 없음)
@@ -213,7 +224,7 @@ export function drawHud(g, W, H, G, world) {
       const r = Math.min(br * 0.85 * (1 + Math.max(0, k) * 2.1), maxR * 0.9);
       drawNoteRing(g, x, cy, r, lu * 0.85, CHEER, { alpha: clamp((1 - k) / 0.25, 0, 1) * 0.92 });
     }
-    if (hasCheer) outText(g, '📣 응원하기!', x, cy + br + 32 * lu, 16 * lu, '#ffe875', 4);
+    if (hasCheer) out(g, '📣 응원하기!', x, cy + br + 32 * lu, 16 * lu, '#ffe875', 4);
   }
   // 판정 (맞춘 원) + Perfect 불꽃 — 혼자 낚시 ring.js 그대로 유지 (안 A)
   for (const e of R.marks) {
@@ -221,8 +232,8 @@ export function drawHud(g, W, H, G, world) {
     const lr = rects[e.lane], x = lr.cx, cy = lr.cy, br = lr.br, lu = lr.u, mine = lr.mine, spike = e.big;
     const col = e.res === 'Perfect' ? '#ffb02e' : e.res === 'Good' ? '#7fe3a0' : '#c9d3e0';
     g.globalAlpha = 1 - kk;
-    outText(g, e.res, x, cy - br - 22 * lu - kk * 20, (e.res === 'Perfect' ? 28 : 24) * lu * (spike ? 1.3 : 1), col, 5);
-    if (mine && e.res !== 'Perfect' && Math.abs(e.d) < 0.29) outText(g, e.d < 0 ? `◀ ${e.res === 'Miss' ? '너무' : '조금'} 빨라요` : `${e.res === 'Miss' ? '너무' : '조금'} 늦어요 ▶`, x, cy + br + 24 * lu + kk * 10, 15 * lu, e.d < 0 ? '#8fd0ff' : '#ffb3a0', 4);
+    out(g, e.res, x, cy - br - 22 * lu - kk * 20, (e.res === 'Perfect' ? 28 : 24) * lu * (spike ? 1.3 : 1), col, 5);
+    if (mine && e.res !== 'Perfect' && Math.abs(e.d) < 0.29) out(g, e.d < 0 ? `◀ ${e.res === 'Miss' ? '너무' : '조금'} 빨라요` : `${e.res === 'Miss' ? '너무' : '조금'} 늦어요 ▶`, x, cy + br + 24 * lu + kk * 10, 15 * lu, e.d < 0 ? '#8fd0ff' : '#ffb3a0', 4);
     if (e.res !== 'Miss') { g.lineWidth = 4; g.strokeStyle = col; g.beginPath(); g.arc(x, cy, br * (1 + kk * 0.8), 0, 7); g.stroke(); }
     g.globalAlpha = 1;
     if (e.res === 'Perfect') drawBurst(g, x, cy, br, lu, kk, spike);
@@ -234,7 +245,7 @@ export function drawHud(g, W, H, G, world) {
     const sr = rects[e.lane], sx = sr.cx, scy = sr.cy, sbr = sr.br, su = sr.u;
     if (e.boost >= 1) {
       const glow = g.createRadialGradient(sx, scy, sbr * 0.6, sx, scy, sbr * 2.5);
-      glow.addColorStop(0, e.boost >= 2 ? 'rgba(255,160,45,.55)' : 'rgba(255,230,110,.48)');
+      glow.addColorStop(0, e.boost >= 2 ? `rgba(255,160,45,${qt ? 0.36 : 0.55})` : `rgba(255,230,110,${qt ? 0.3 : 0.48})`);
       glow.addColorStop(1, 'rgba(255,215,70,0)');
       g.fillStyle = glow; g.beginPath(); g.arc(sx, scy, sbr * 2.5, 0, 7); g.fill();
       g.save(); g.strokeStyle = e.boost >= 2 ? 'rgba(255,175,60,.72)' : 'rgba(255,232,120,.62)'; g.lineWidth = 5 * su; g.setLineDash([12 * su, 8 * su]);
@@ -245,15 +256,17 @@ export function drawHud(g, W, H, G, world) {
       g.restore();
     }
     const pop = rt - t0 < 0.12 ? 0.5 + (rt - t0) / 0.12 * 0.7 : 1.2 - Math.min(0.2, (rt - t0 - 0.12));
-    const badgeY = port ? sr.y + (sr.top ? Math.max(76, sr.h * 0.34) : Math.min(92 * su, sr.h * 0.18)) : 136 * su;
+    const badgeY = port ? sr.y + (sr.top ? Math.max(76, sr.h * 0.34) : Math.min(92 * su, sr.h * 0.18)) : (qt ? 168 : 136) * su;
     g.save(); g.translate(sx, badgeY); g.scale(pop, pop);
+    if (qt) { word(g, '!', 0, 0, (e.boost >= 1 ? 128 : 112) * su, e.boost >= 2 ? '#ff9428' : BANG_Q); g.restore(); continue; } // 동그라미 없이 큰 느낌표 하나 (응원받으면 더 크게)
     g.fillStyle = e.boost >= 2 ? '#ff9428' : e.boost >= 1 ? '#ffe875' : '#ffd23a'; g.beginPath(); g.arc(0, 0, (e.boost >= 1 ? 38 : 34) * su, 0, 7); g.fill();
     g.lineWidth = 5 * su; g.strokeStyle = e.boost >= 1 ? '#fff7d0' : 'rgba(10,25,45,.7)'; g.stroke();
-    outText(g, e.boost >= 1 ? '📣!' : '!', 0, 2 * su, (e.boost >= 1 ? 34 : 50) * su, '#ffffff', 6);
+    out(g, e.boost >= 1 ? '📣!' : '!', 0, 2 * su, (e.boost >= 1 ? 34 : 50) * su, '#ffffff', 6);
     g.restore();
   }
   // 💪 '끌어올려!!' 연타 게이지 (12/8): 화면 가운데 큰 막대(40%·70% 눈금) + 남은 시간 + 칸마다 누른 수
-  if (R.mash) {
+  if (R.mash && qt) drawMashQuiet(g, W, H, G, rects, u, port);
+  else if (R.mash) {
     const M = R.mash, v = M.view, k = v.gauge, lo = TUNE.mashLo ?? 0.4, hi = TUNE.mashHi ?? 0.7;
     const bw = Math.min(W * 0.62, 640 * u), bh = 30 * u, bx = W / 2 - bw / 2, by = H * (port ? 0.36 : 0.4);
     const shake = !M.fin && G.pressFx > 0 ? G.pressFx * 3 * u : 0;
@@ -263,12 +276,12 @@ export function drawHud(g, W, H, G, world) {
     if (k > 0) { g.fillStyle = col; rr(g, bx, by, Math.max(bh, bw * k), bh, bh / 2); g.fill(); }
     if (k >= 1) { g.globalAlpha = 0.5 + 0.5 * Math.sin(performance.now() / 80); g.lineWidth = 4 * u; g.strokeStyle = '#fff7c0'; rr(g, bx - 6 * u, by - 6 * u, bw + 12 * u, bh + 12 * u, (bh + 12 * u) / 2); g.stroke(); g.globalAlpha = 1; }
     for (const f of [lo, hi]) { const x = bx + bw * f; g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(x - 1.5 * u, by - 4 * u, 3 * u, bh + 8 * u); } // 40%·70% 눈금 (주사위 글자는 안 보임, 사용자 12/8)
-    outText(g, `${Math.round(k * 100)}%`, W / 2, by + bh / 2 + 1, 22 * u, '#ffffff', 5);
-    if (!M.fin) outText(g, `${v.left.toFixed(1)}초`, bx + bw + 46 * u, by + bh / 2, 20 * u, '#ffffff', 4);
+    out(g, `${Math.round(k * 100)}%`, W / 2, by + bh / 2 + 1, 22 * u, '#ffffff', 5);
+    if (!M.fin) out(g, `${v.left.toFixed(1)}초`, bx + bw + 46 * u, by + bh / 2, 20 * u, '#ffffff', 4);
     g.restore();
     for (let l = 0; l < 3; l++) { // 칸마다 누른 수 (기본 원 아래)
       const lr = rects[l], n = v.taps[G.toG ? G.toG(l) : l] || 0;
-      outText(g, `💪 ${n}`, lr.cx, lr.cy + lr.br + 30 * lr.u, 22 * lr.u, l === G.me ? '#ffd23a' : '#ffffff', 5);
+      out(g, `💪 ${n}`, lr.cx, lr.cy + lr.br + 30 * lr.u, 22 * lr.u, l === G.me ? '#ffd23a' : '#ffffff', 5);
     }
   }
   // 💤 쉬는 중 (2막 쉬는 제약: 한 방 친 사람 · 꾹 버틴 사람) — 머리 위 이름표 위
@@ -277,6 +290,7 @@ export function drawHud(g, W, H, G, world) {
     const lr = rects[rs.lane], lu = lr.u;
     const hp = world.toScreen(rs.lane, world.tagPos(rs.lane), W, H);
     const x = lr.cx, y = Math.max(lr.y + (lr.top ? 68 : 26), hp.y - 54 * lu);
+    if (qt) { soft(g, rs.why === 'reel' ? "쉬는 중 · 다음 '!' 패스" : '한숨 돌리는 중', x, y, PRE(500, Math.round(18 * Math.max(0.8, lu))), '#dcc9ff'); continue; }
     g.font = UI(800, 13 * lu + 1); const txt = rs.why === 'reel' ? (lr.top ? "💤 다음 '!' 패스" : "💤 쉬는 중 · 다음 '!' 패스") : '💤 한숨 돌리는 중', tw = g.measureText(txt).width + 18;
     g.fillStyle = 'rgba(120,90,200,.78)'; rr(g, x - tw / 2, y - 12 * lu, tw, 24 * lu, 12 * lu); g.fill();
     g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, x, y + 1);
@@ -289,6 +303,12 @@ export function drawHud(g, W, H, G, world) {
     const x = clamp(lr.cx, lr.x + 48, lr.x + lr.w - 48), y = Math.max(lr.y + (lr.top ? 68 : 26), hp.y - 48 * lu) - k * 14 * lu;
     const a = k < 0.12 ? k / 0.12 : k > 0.75 ? 1 - (k - 0.75) / 0.25 : 1;
     g.save(); g.globalAlpha = a;
+    if (qt) {
+      g.font = PRE(600, Math.round(19 * lu)); const tw = g.measureText(bb.txt).width + 26 * lu, bh = 34 * lu;
+      g.fillStyle = 'rgba(30,24,45,.91)'; rr(g, x - tw / 2, y - bh / 2, tw, bh, 4); g.fill();
+      g.beginPath(); g.moveTo(x - 6 * lu, y + bh / 2); g.lineTo(x + 6 * lu, y + bh / 2); g.lineTo(x, y + bh / 2 + 7 * lu); g.closePath(); g.fill();
+      g.fillStyle = Q.ink; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(bb.txt, x, y + 1); g.restore(); continue;
+    }
     g.font = UI(800, 16 * lu + 1); const tw = Math.max(52 * lu, g.measureText(bb.txt).width + 24 * lu), bh = 28 * lu;
     g.fillStyle = 'rgba(255,255,255,.94)'; g.strokeStyle = 'rgba(20,35,65,.35)'; g.lineWidth = 2;
     rr(g, x - tw / 2, y - bh / 2, tw, bh, 14 * lu); g.fill(); g.stroke();
@@ -310,12 +330,12 @@ export function drawHud(g, W, H, G, world) {
     }
     const pop = k < 0.12 ? 0.6 + (k / 0.12) * 0.5 : k < 0.22 ? 1.1 - (k - 0.12) : 1;
     g.save(); g.globalAlpha = k > 0.65 ? 1 - (k - 0.65) / 0.35 : 1; g.translate(x, baseY - k * m.rise); g.scale(pop, pop);
-    if (m.tag === 'hint') { // 📖 연습 설명: 어두운 띠 위에 또렷하게 (12/8)
+    if (m.tag === 'hint' && !quiet()) { // 📖 연습 설명: 어두운 띠 위에 또렷하게 (12/8)
       g.font = UI(800, m.size * lu); const tw = Math.min(W * 0.96, g.measureText(m.txt).width * 1.08 + 44 * lu), th = m.size * lu * 1.6;
       g.fillStyle = 'rgba(8,20,40,.72)'; rr(g, -tw / 2, -th / 2, tw, th, th / 2); g.fill();
       g.lineWidth = 2; g.strokeStyle = 'rgba(143,224,255,.7)'; g.stroke();
     }
-    outText(g, m.txt, 0, 0, m.size * lu, m.color, Math.max(4, m.size * lu * 0.16));
+    if (quiet() && m.tag === 'hint') hintBand(g, m.txt, m.size * lu * 0.92, W, HINT_DOTS); else drawMsg(g, m, lu);
     g.restore();
   }
   // 🎬 2단계 '!' 4박 집중 모드: 위아래 검은 영화 띠 살짝 좁혀 들어옴 · 한 방 Perfect 순간 확 열리며 번쩍 (수심계·원은 안 가림)
@@ -332,8 +352,9 @@ export function drawHud(g, W, H, G, world) {
   // 한 방 성공: 화면 번쩍
   if (R.flash > 0) { g.fillStyle = `rgba(255,255,255,${R.flash * 0.35})`; g.fillRect(0, 0, W, H); }
 
+  if (qt) drawDepthQuiet(g, W, G, R, S, rt, K, hv, beatK, hc);
   // 수심계 (가운데 위 — 세로 모바일에선 좁아지지 않게 W - 28까지 확장 + 컴팩트 높이)
-  {
+  else {
     zoomAt(g, uiScale(), W / 2, 0); // 🔍 수심계 창 크기 80% (design.md 6-2)
     const w = port ? Math.min(310, W - 46) : Math.min(300, W * 0.36);
     const padX = port ? 12 : 14, boxH = port ? 52 : 64, x = W / 2 - w / 2, y = port ? 8 : 14;
@@ -368,9 +389,50 @@ export function drawHud(g, W, H, G, world) {
   if (!R.tut && rt < S.timeOf(8) && rt > S.timeOf(-1)) { // 연습 땐 파란 안내 글이 대신
     g.globalAlpha = 0.9;
     const tipTxt = port ? '내 칸(아래)에 원이 오면 · 닿을 때 터치!' : '내 칸에 원이 오면 · 원이 닿을 때 스페이스(클릭)';
-    outText(g, tipTxt, W / 2, H - (port ? 46 : 92 * u + 14), (port ? 15 : 17 * u), '#fff', 5);
+    if (qt) soft(g, tipTxt, W / 2, H - 74 * K, PRE(500, Math.round(24 * K)));
+    else out(g, tipTxt, W / 2, H - (port ? 46 : 92 * u + 14), (port ? 15 : 17 * u), '#fff', 5);
     g.globalAlpha = 1;
   }
+}
+
+// 🌙 수심계 (조용한 모양): 상자 없이 — 왼쪽 '1막 참치' · 오른쪽 빠르기·걸어 둔 것 / 얇은 막대 위를 물고기 그림자가 수면으로 / 수심 글자 / 남은 시간 줄
+function drawDepthQuiet(g, W, G, R, S, rt, K, hv, beatK, hc) {
+  const top = g.createLinearGradient(0, 0, 0, 150 * K);
+  top.addColorStop(0, 'rgba(30,22,40,.62)'); top.addColorStop(1, 'rgba(30,22,40,0)'); g.fillStyle = top; g.fillRect(0, 0, W, 150 * K);
+  zoomAt(g, K, W / 2, 0);
+  const w = Math.min(430, W / K - 40), x = W / 2 - w / 2, y = 62, n = R.need + 1;
+  const bet = G.run?.caught.length ? `걸어 둔 ${G.run.caught.map((a) => REWARDS[a]).join(' ')} · ` : '';
+  soft(g, R.tut ? `${R.a + 1}막 연습` : `${R.a + 1}막 ${REWARDS[R.a]}`, x, 29, SERIF(27), Q.ink, 'left');
+  soft(g, `${bet}${S.bpm} BPM`, x + w, 31, PRE(400, 18), Q.sub, 'right');
+  const fill = clamp(R.depth / (n - 1), 0, 1);
+  qBar(g, x, y, w, 5, fill, hv > 0.02 ? `rgb(${mix('255,212,138', hc, Math.min(1, hv / 2) * 0.7)})` : Q.gold);
+  for (let i = 0; i < n; i++) {
+    const px = x + (w * i) / (n - 1), done = i <= R.depth;
+    g.fillStyle = 'rgba(24,16,34,.75)'; g.fillRect(px - 2.5, y - 5, 5, 15); g.fillStyle = done ? Q.gold : Q.ink; g.fillRect(px - 1, y - 3.5, 2, 12);
+    soft(g, depthLabel(i, R.need), px, y + 25, PRE(i === R.depth ? 700 : 400, 17), i === R.depth ? Q.gold : Q.sub, i ? (i === n - 1 ? 'right' : 'center') : 'left');
+  }
+  fishMark(g, x + w * fill, y + 2, 1 + hv * 0.08 + beatK * hv * 0.05, Q.gold); // 가까워질수록 크게 · 박마다 통통
+  // 남은 시간: 얇은 줄 (15% 아래면 빨강 · 추가시간 = 박마다 깜빡, 사용자 12/5)
+  const left = clamp(1 - rt / S.timeOf(S.total), 0, 1), ty = y + 43;
+  if (R.ot) g.globalAlpha = 0.2 + 0.8 * R.pulse;
+  g.fillStyle = 'rgba(24,16,34,.5)'; g.fillRect(x - 1, ty - 1, w + 2, 4);
+  g.fillStyle = R.ot || left < 0.15 ? Q.red : 'rgba(239,224,194,.8)'; g.fillRect(x, ty, R.ot ? w : w * left, 2);
+  g.globalAlpha = 1;
+  g.restore();
+}
+// 🌙 연타 막대 (조용한 모양): 각진 막대 + 40%·70% 눈금, 아래 왼쪽 % · 오른쪽 남은 초, 칸마다 누른 수
+function drawMashQuiet(g, W, H, G, rects, u, port) {
+  const M = G.R.mash, v = M.view, k = v.gauge, lo = TUNE.mashLo ?? 0.4, hi = TUNE.mashHi ?? 0.7;
+  const w = Math.min(W * 0.62, 640 * u), h = 20 * u, x = W / 2 - w / 2, y = H * (port ? 0.36 : 0.4), sh = !M.fin && G.pressFx > 0 ? G.pressFx * 3 * u : 0;
+  g.save(); g.translate((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh);
+  g.fillStyle = 'rgba(30,24,45,.88)'; g.fillRect(x - 4, y - 4, w + 8, h + 8);
+  g.fillStyle = k >= hi ? Q.gold : k >= lo ? '#ffab6b' : Q.red; g.fillRect(x, y, w * k, h);
+  if (k >= 1) { g.globalAlpha = 0.5 + 0.5 * Math.sin(performance.now() / 80); g.lineWidth = 3 * u; g.strokeStyle = '#fff3dc'; g.strokeRect(x - 4, y - 4, w + 8, h + 8); g.globalAlpha = 1; }
+  g.fillStyle = Q.ink; for (const f of [lo, hi]) g.fillRect(x + w * f - 1, y - 8 * u, 2, h + 16 * u);
+  soft(g, `${Math.round(k * 100)}%`, x, y + h + 26 * u, PRE(700, Math.round(30 * u)), k >= hi ? Q.gold : '#fff3dc', 'left');
+  if (!M.fin) soft(g, `${v.left.toFixed(1)}초`, x + w, y + h + 25 * u, PRE(500, Math.round(24 * u)), Q.ink, 'right');
+  g.restore();
+  for (let l = 0; l < 3; l++) { const r = rects[l]; soft(g, `${v.taps[G.toG ? G.toG(l) : l] || 0}번`, r.cx, r.cy + r.br + 30 * r.u, PRE(700, Math.round(24 * r.u)), l === G.me ? Q.gold : Q.ink); }
 }
 
 // 🎬 이어지는 장면 (2f + 1단계 영화 연출): 한 화면 — 위 큰 글씨 · 위아래 영화 띠 · 처음·끝 하얗게 번짐 · '클릭/스페이스로 건너뛰기'
@@ -414,18 +476,24 @@ function drawCine(g, W, H, G) {
   const cur = (lines || []).filter((l) => t >= l[0]).pop();
   if (cur && splitK < 0.7) {
     const k = Math.min(1, (t - cur[0]) / 0.35), fadeOut = splitK > 0 ? 1 - splitK / 0.7 : 1;
-    const y = C.kind === 'fail' ? H * 0.48 : C.kind === 'encounter' ? bar + 42 * u + (1 - k) * 16 * u : Math.max(H * 0.2, bar + 50 * u) + (1 - k) * 20 * u; // 띠가 두꺼워도 글씨는 띠 아래
+    const y = C.kind === 'fail' ? H * 0.48 : C.kind === 'encounter' ? bar + 42 * u + (1 - k) * 16 * u : quiet() && C.kind === 'photo' ? bar + 44 * u : Math.max(H * 0.2, bar + 50 * u) + (1 - k) * 20 * u; // 띠가 두꺼워도 글씨는 띠 아래
     g.globalAlpha = k * fadeOut;
-    outText(g, cur[1], W / 2, y, (C.kind === 'fail' ? 62 : 54) * u, C.kind === 'encounter' ? '#fff3c4' : '#ffffff', 8 * u);
-    if (cur[2]) outText(g, cur[2], W / 2, y + (C.kind === 'encounter' ? 46 : 52) * u, 24 * u, C.kind === 'fail' ? '#d8e0ec' : '#cfe8ff', 5 * u);
+    if (quiet()) { soft(g, cur[1], W / 2, y, SERIF((C.kind === 'fail' ? 56 : 50) * u)); if (cur[2]) soft(g, cur[2], W / 2, y + (C.kind === 'fail' ? 60 : 52) * u, PRE(400, Math.round(22 * u)), Q.sub); g.globalAlpha = 1; }
+    else {
+    out(g, cur[1], W / 2, y, (C.kind === 'fail' ? 62 : 54) * u, C.kind === 'encounter' ? '#fff3c4' : '#ffffff', 8 * u);
+    if (cur[2]) out(g, cur[2], W / 2, y + (C.kind === 'encounter' ? 46 : 52) * u, 24 * u, C.kind === 'fail' ? '#d8e0ec' : '#cfe8ff', 5 * u);
     g.globalAlpha = 1;
+    }
   }
   if (bar > 12) {
     g.font = UI(600, Math.max(11, 14 * u)); g.textAlign = 'right'; g.textBaseline = 'middle';
     const skipNote = G.net && G.humans.length > 1 && C.skips?.size ? ` (${C.skips.size}/${G.humans.length})` : '';
+    if (quiet()) { g.font = PRE(400, Math.round(19 * qS(W, H))); g.fillStyle = Q.dim; g.fillText(`클릭이나 스페이스로 건너뛰기${skipNote}`, W - 54 * qS(W, H), H - bar / 2); }
+    else {
     const txt = `클릭 / 스페이스로 건너뛰기 ▶▶${skipNote}`;
     g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = 'rgba(8,14,28,.72)'; g.strokeText(txt, W - 20 * u, H - bar / 2);
     g.fillStyle = 'rgba(255,255,255,.88)'; g.fillText(txt, W - 20 * u, H - bar / 2);
+    }
   }
   let fade = C.kind === 'encounter'
     ? Math.max(0, 1 - t / 0.28) // 조우 컷 끝은 분할로 자연스럽게 이어짐 (하얀 번쩍 없음)
