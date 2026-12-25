@@ -3,6 +3,7 @@
 html.quiet-hud:not(#q) {
   .home-cover:not(.outside)::after { content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none; background: linear-gradient(#1e162899, #1e162800 170px), linear-gradient(0deg, #1e1628a6, #1e162800 180px); }
   .home-cover:is(.to-plaza, .outside)::after { display: none; }
+  .home-cover:not(.outside) > #qh { display: none; } /* 마을에서 집에 들어오면 마을 글자가 안 지워지고 겹치던 것 (12/25) */
   .home-cover:not(.outside) > :is(.hm-top, .hm-help, .hm-out, .hm-exit, .hm-deco) { z-index: 2; }
 
   /* ── 떠 있는 것 ── */
