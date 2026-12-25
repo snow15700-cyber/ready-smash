@@ -49,8 +49,9 @@ export function createVillageNpc(o) {
     shot = { pos: e, q: new THREE.Quaternion().setFromRotationMatrix(m), a: best };
   }
   // 🕺 춤 부탁 세기: 1분(합쳐) · 노래 한 곡 끝까지
-  let sec0 = 0, full = '', told = '';
-  function dance(dt) {
+  let sec0 = 0, full = '', told = '', clock = 0;
+  function dance() {
+    const c = performance.now() / 1000, dt = min(1, c - (clock || c)); clock = c; // 진짜 흐른 시간 (느린 컴퓨터에서도 1분은 1분)
     const on = !!o.party()?.on, M = wants('dance'), S = wants('song');
     if (M && on) sec0 += dt; if (M ? sec0 >= 10 || (!on && sec0 >= 1) || sec0 + M.n >= M.goal : (sec0 = 0)) { const n = Math.floor(sec0); if (n > 0 && npcDid('dance', n)) sec0 -= n; }
     if (!S) { full = told = ''; return; }
@@ -82,7 +83,7 @@ export function createVillageNpc(o) {
         u.n.root.position.set(q[0], y + 0.02, q[1]); u.n.root.rotation.y = u.yaw; u.shade.position.set(q[0], y + 0.035, q[1]); u.n.tick(t, dt, talking && !['doing', 'end'].includes(now.stage));
         if (!T.busy() && o.free() && d < P[id].r) near = id;
       }
-      dance(dt); stars.tick(t, dt, [o.st.x, o.st.z], !off && o.free() && !T.busy());
+      dance(); stars.tick(t, dt, [o.st.x, o.st.z], !off && o.free() && !T.busy());
       if (now) T.tickBubble(dt); else if (!T.busy()) npcDoneToast();
     },
     // 평소 카메라가 정해진 뒤에 부름 → 말하는 동안 그 사람 앞으로 (0.5초)
