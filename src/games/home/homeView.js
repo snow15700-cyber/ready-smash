@@ -54,6 +54,7 @@ function segDist(px, pz, ax, az, bx, bz) {
   return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
 }
 // 두 선분이 겹치는지 (xz) — 카메라 가림
+const IN_BG = '#2a2438'; // 🌌 집 안 3인칭에서 집 둘레 색 (남보라, 12/25 사용자 B-1)
 const WALL_FADE = 0.2; // 흐린 벽 진하기 (A안 20%)
 export function segCross(a, b, c, d) {
   const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
@@ -249,10 +250,33 @@ export function createHomeView(canvas, o) {
   //  ① 집을 평소대로 그림 ② 안쪽을 향한 유리 자리에 표시(스텐실 1 — 가구·창틀·캐릭터가 앞에 있으면 표시 안 됨) ③ 깊이만 지우고 그 자리에만 경기장 ④ 옅은 유리 빛
   //  12/21: 꾸미기 '🌅 창밖' 탭에서 고르고 저장(o.win·o.wyaw, SQL 149) · 시험용 주소 ?homewin=beach&winyaw=180 도 그대로
   const qs = new URLSearchParams(location.search);
-  const win = { scene: null, arena: null, marks: [], yaw: 0, id: null, job: 0, lights: [] };
+  const win = { scene: null, arena: null, tints: [], yaw: 0, id: null, job: 0, lights: [] };
   // 🌙 밤·노을 창밖이면 방도 저녁 빛 + 스탠드 (12/20 사용자: 어둡지 않게) — 경기장 id → 'night' | 'dusk'
   const WIN_TIME = { snow: 'night', cyber: 'night', evening: 'dusk' };
   const DAY = { hc: hemi.color.clone(), hg: hemi.groundColor.clone(), hi: hemi.intensity, sc: sun.color.clone(), si: sun.intensity, sp: sun.position.clone(), bg: scene.background.clone() }, bg = scene.background; // bg = 방 뒤 색 (겨울 마을이면 안 씀)
+  // 🌌 집 안 = 창문으로만 바깥이 보임 (home.md 9단계 ③, 12/25). 그리는 순서: 바깥(마을) → 창·열린 현관문 자리에 표시(스텐실) → 표시 없는 곳을 남보라로 덮음 → (고른 창밖이면) 창 자리에 경기장 → 깊이를 지우고 집
+  //  집을 맨 나중에 그려서 가구·이름표·흐린 벽이 창 앞에 있어도 그대로 보임. 덮개는 1인칭(지붕이 다 덮임)·🚗 차고 보기에서 걷힘(coverK 0)
+  const veiled = winter && !homeBg; // 비교용 마을(?village=·?homebg=)은 예전처럼 다 보이고 마법 창은 없음
+  if (veiled) { scene.background = null; ground.visible = false; }
+  const blank = new THREE.Scene(), marks = new THREE.Scene(), veil = new THREE.Scene(), flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  blank.background = new THREE.Color(IN_BG);
+  const markMat = (ref) => new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false, side: THREE.DoubleSide, stencilWrite: true, stencilRef: ref, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
+  const veilM = new THREE.MeshBasicMaterial({ color: IN_BG, transparent: true, depthTest: false, depthWrite: false, fog: false, stencilWrite: true, stencilRef: 0, stencilFunc: THREE.EqualStencilFunc });
+  { const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), veilM); q.frustumCulled = false; veil.add(q); }
+  const panes = []; // 창 유리마다: gl 유리 · mk 표시(1) · c 가운데 · inN 방 안쪽 방향
+  {
+    const inRoom = (x, z) => kit.rooms.some((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1), mm = markMat(1);
+    kit.root.updateMatrixWorld(true);
+    kit.root.traverse((gl) => {
+      if (!gl.userData.glass) return;
+      const c = new THREE.Vector3(), n = new THREE.Vector3(0, 0, 1);
+      gl.getWorldPosition(c); n.transformDirection(gl.matrixWorld);
+      const inN = inRoom(c.x + n.x * 0.4, c.z + n.z * 0.4) ? n : n.negate();
+      const mk = new THREE.Mesh(gl.geometry, mm); mk.matrixAutoUpdate = false; mk.matrix.copy(gl.matrixWorld); marks.add(mk);
+      panes.push({ gl, mk, c, inN });
+    });
+  }
+  let coverK = -1, doorMk = null; // coverK = 덮개 진하기 · doorMk = 🎬 문이 열린 동안 현관문 자리 표시(2 = 늘 마을, 고른 창밖 아님)
   function roomTime(kind) { // null = 낮(처음 모습)
     for (const pl of win.lights) { scene.remove(pl); pl.dispose?.(); }
     win.lights = [];
@@ -276,9 +300,8 @@ export function createHomeView(canvas, o) {
     timeKind = kind; setVillTime();
   }
   function clearWin() {
-    for (const w of win.marks) w.gl.remove(w.mk);
     win.scene?.traverse((m) => { m.geometry?.dispose?.(); for (const mt of [].concat(m.material || [])) mt.dispose?.(); });
-    win.scene = win.arena = null; win.marks = [];
+    win.scene = win.arena = null; win.tints = [];
   }
   // 창밖 바꾸기 (id = null → 창밖 없음 = 그냥 마을) · deg = 구도(경기장을 집 가운데 기준으로 돌림, 15°씩)
   function setWin(id, deg = 0) {
@@ -306,36 +329,15 @@ export function createHomeView(canvas, o) {
       const ls = new THREE.DirectionalLight(a.light.sun[0], a.light.sun[1]); ls.position.set(...a.light.sun[2]); ws.add(ls);
       const eq = (mt) => { mt.stencilWrite = true; mt.stencilRef = 1; mt.stencilFunc = THREE.EqualStencilFunc; mt.stencilZPass = mt.stencilFail = mt.stencilZFail = THREE.KeepStencilOp; };
       ws.traverse((m) => { if (m.material) [].concat(m.material).forEach(eq); });
-      // 유리마다: 표시용(색 안 칠함) + 경기장 위 옅은 유리 빛 · 안쪽 방향(inN)
+      // 경기장 위 옅은 유리 빛
       const tint = new THREE.MeshBasicMaterial({ color: 0xdff1ff, transparent: true, opacity: 0.12, depthTest: false, depthWrite: false, side: THREE.DoubleSide, fog: false }); eq(tint);
-      const markMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, transparent: true, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
-      const inRoom = (x, z) => kit.rooms.some((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1);
-      kit.root.updateMatrixWorld(true);
-      const glass = []; kit.root.traverse((m) => { if (m.userData.glass) glass.push(m); });
-      for (const gl of glass) {
-        const c = new THREE.Vector3(), n = new THREE.Vector3(0, 0, 1);
-        gl.getWorldPosition(c); n.transformDirection(gl.matrixWorld);
-        const inN = inRoom(c.x + n.x * 0.4, c.z + n.z * 0.4) ? n.clone() : n.clone().negate();
-        const mk = new THREE.Mesh(gl.geometry, markMat); mk.renderOrder = 50; gl.add(mk);
-        const tn = new THREE.Mesh(gl.geometry, tint); tn.matrixAutoUpdate = false; tn.matrix.copy(gl.matrixWorld); tn.renderOrder = 10; ws.add(tn);
-        win.marks.push({ gl, mk, tn, c, inN });
-      }
+      win.tints = panes.map((w) => { const tn = new THREE.Mesh(w.gl.geometry, tint); tn.matrixAutoUpdate = false; tn.matrix.copy(w.gl.matrixWorld); tn.renderOrder = 10; ws.add(tn); return tn; });
       win.scene = ws; win.arena = a;
       roomTime(WIN_TIME[id] || null);
       camera.far = Math.max(camera.far, a.far || 200); camera.updateProjectionMatrix();
     }).catch((e) => console.warn('[마법 창 실패]', e));
   }
   { const w0 = o.win ?? qs.get('homewin'), y0 = o.wyaw ?? +(qs.get('winyaw') || 0); if (w0) pending.push(setWin(w0, y0)); else win.yaw = (y0 * Math.PI) / 180; }
-  function drawWin() {
-    if (!win.scene) return;
-    const cp = camera.position;
-    let any = false;
-    for (const w of win.marks) { // 카메라가 유리 안쪽에 있을 때만 (바깥에서 보면 그냥 유리)
-      const on = (cp.x - w.c.x) * w.inN.x + (cp.y - w.c.y) * w.inN.y + (cp.z - w.c.z) * w.inN.z > 0 && w.gl.parent.visible !== false;
-      w.mk.visible = w.tn.visible = on; any ||= on;
-    }
-    return any;
-  }
   // 높은 벽: 카메라를 가리면 흐리게 — 재질을 벽마다 따로 (만화 재질은 광장 건물과 같이 쓰는 것이라 복사해서)
   //  🎨 벽지·바닥을 바꾸면(kit.restyle) 벽 면 재질이 같이 쓰는 것으로 바뀜 → cloneWalls()로 다시 복사(이미 복사한 것은 그대로, 안 쓰게 된 것은 지움)
   const own = new Set();
@@ -744,7 +746,7 @@ export function createHomeView(canvas, o) {
     if (!deco.editing) { const cid = cats.hit(ray); if (cid) { o.onCatClick?.(cid); return; } } // 🐱 고양이 누르기 = 쓰다듬기
     if (shot) { if (ray.ray.intersectPlane(floor, hit)) walkTo(hit.x, hit.z); return; } // 📸 사진 찍는 중 = 걷기·고양이만
     if (!deco.editing && o.onUse) { const it = deco.pick(ndc); if (it && o.onUse(it)) return; } // 누르면 무언가 하는 가구 (📚 도감 책장)
-    if (!deco.editing && hitsGarage(ray.ray)) { garT = performance.now() / 1000 + 8; return; } // 🚗 집 안에서 차고 = [광장으로 가기] 단추 (바로 나가지 않게)
+    if (!deco.editing && garage.visible && hitsGarage(ray.ray)) { garT = performance.now() / 1000 + 8; return; } // 🚗 집 안에서 차고 = [광장으로 가기] 단추 (바로 나가지 않게)
     if (ray.ray.intersectPlane(floor, hit)) walkTo(hit.x, hit.z);
   };
   // 🏓 쉼터 탁구대를 눌렀나 → 칸 번호 | -1(탁구대) | null
@@ -876,13 +878,27 @@ export function createHomeView(canvas, o) {
     put(st.x, st.z, car?.on ? 1.6 : 0.5); for (const f of others.values()) if (f.out && !f.fresh) put(f.x, f.z, 0.5);
     if (puck) put(puck.p.x, puck.p.z, 0.4, Math.hypot(puck.p.vx, puck.p.vz) > 1); return L;
   }
-  // 겨울 마을이면 마을 먼저 → 집을 그 위에 (깊이는 이어서)
-  function drawScene(now) {
+  function drawScene(now, dt = 0) {
     if (out) { village.drawOut(ren, camera, now); return; }
     if (store) { store.draw(ren, camera, [me.group, blob, mark, ...[...others.values()].filter((f) => f.shop).flatMap((f) => [f.c.group, f.blob])]); return; }
-    if (!winter || !village) { ren.render(scene, camera); return; }
-    village.draw(ren, camera, now);
-    ren.autoClear = false; ren.render(scene, camera); ren.autoClear = true;
+    if (veiled) drawIn(now, dt); else ren.render(scene, camera);
+  }
+  // 🌌 집 안 그리기 (위 '창문으로만' 순서)
+  function drawIn(now, dt) {
+    const cp = camera.position, open = !!doorMk?.visible; let any = false;
+    panes.forEach((w, i) => { // 카메라가 유리 안쪽에 있을 때만 (바깥에서 보면 그냥 유리)
+      const on = (cp.x - w.c.x) * w.inN.x + (cp.y - w.c.y) * w.inN.y + (cp.z - w.c.z) * w.inN.z > 0 && w.gl.parent.visible;
+      w.mk.visible = on; w.gl.visible = !on; if (win.tints[i]) win.tints[i].visible = on; any ||= on;
+    });
+    const vill = village && (coverK < 1 || open || (any && !win.scene)); // 마을이 보일 곳이 있을 때만 그림
+    if (vill) village.draw(ren, camera, now); else ren.render(blank, camera);
+    ren.autoClear = false;
+    if (any || open) ren.render(marks, camera);
+    if (vill && coverK > 0) { veilM.opacity = coverK; ren.render(veil, flat); }
+    if (any && win.scene) { win.arena.tick?.(now, dt, null, null); ren.clearDepth(); ren.render(win.scene, camera); }
+    if (coverK > 0 || (any && win.scene)) ren.clearDepth();
+    ren.render(scene, camera);
+    ren.autoClear = true;
   }
   let held = false; // 🎁 start(true) ~ warm() 끝: 그리기를 쉼
   function fit() {
@@ -1048,13 +1064,16 @@ export function createHomeView(canvas, o) {
     }
     // 벽 액자는 그 벽이 흐려지기 시작하면 아예 숨김 (12/19 사용자: 반투명 벽에 액자만 떠 보이지 않게)
     for (const it of deco.items) if (it.wall && it.obj) { const W = tall.find((q) => q.w === it.wall.w); it.obj.visible = !W || W.k > 0.97; }
-    const winOn = drawWin();
-    if (winter) village?.tick(now, dt);
-    drawScene(now);
-    if (winOn) { // 🪟 마법 창: 표시한 유리 자리에만 경기장 (깊이만 지우고)
-      win.arena.tick?.(now, dt, null, null);
-      ren.autoClear = false; ren.clearDepth(); ren.render(win.scene, camera); ren.autoClear = true;
+    if (veiled) {
+      const want = focus && !cam.fp ? 0 : roofK > 0.97 ? 0 : 1; // 1인칭·셀카 = 지붕이 다 덮인 뒤 걷힘 · 🚗 차고 탭 = 마을 속 차고
+      coverK = coverK < 0 || snap1 || Math.abs(want - coverK) < 0.01 ? want : coverK + (want - coverK) * (1 - Math.exp(-dt * 8));
+      garage.visible = !!focus || (garage.visible && coverK < 0.5 && !cam.fp); // 🚗 차고는 차고 탭에서만
+      const cutIn = doorCut.here(scene) && !!door;
+      if (cutIn && !doorMk) { doorMk = new THREE.Mesh(new THREE.PlaneGeometry(door.w, 2.1), markMat(2)); doorMk.position.set(door.x, 1.05, door.z); doorMk.rotation.y = homeRot; marks.add(doorMk); }
+      if (doorMk) doorMk.visible = cutIn && (camera.position.x - door.x) * door.nx + (camera.position.z - door.z) * door.nz < 0;
+      village?.tick(now, dt);
     }
+    drawScene(now, dt);
     o.photo?.drawn();
   }
   return {
@@ -1099,6 +1118,7 @@ export function createHomeView(canvas, o) {
       for (const mt of own) mt.dispose();
       own.clear();
       me.group.removeFromParent();
+      for (const q of [marks, veil]) q.traverse((m) => { m.geometry?.dispose(); m.material?.dispose(); });
       for (const m of [ground, mark, blob]) { m.geometry.dispose(); m.material.dispose(); }
       ren.dispose();
       ren.forceContextLoss?.();
